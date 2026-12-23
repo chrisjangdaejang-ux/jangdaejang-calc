@@ -104,7 +104,7 @@ check('숫자는 공개 자료 파일에서만(brief·today·temp)', /DATA \+ 'b
 check('자료가 없으면 숫자를 지어내지 않음', /오늘 소식을 아직 받지 못했어요/.test(js));
 check('같은 말 반복 없음: 큰 숫자로 보이는 값은 제목에서 뺌', /head = head\.replace\(nums\[0\]\.v, ''\)/.test(js));
 check('다른 스크립트(오늘 카드·시장 온도)는 화면을 다 읽은 뒤 채움', /document\.addEventListener\('DOMContentLoaded', start\)/.test(js));
-check('PC 두 칸(1024px 이상) · 휴대폰 한 줄 순서(대표 12/15: 질문→오늘→최근 상담→바로가기→주간 브리핑→소식→바닥 · 12/19 #381: 바로가기 뒤 어떤 부동산인가요·자료 계기판)', /@media \(min-width: 1024px\)[\s\S]*grid-template-columns: minmax\(0, 1fr\) 360px/.test(css) && /\.h2-ask \{ order: 1; \} \.h2-today \{ order: 2; \} \.h2-cont \{ order: 3; \} \.h2-go \{ order: 4; \} \.h2-kind \{ order: 5; \} \.h2-dash \{ order: 6; \} \.h2-wk \{ order: 7; \} \.h2-news \{ order: 8; \} \.h2-ft \{ order: 9; \}/.test(css));
+check('PC 두 칸(1024px 이상) · 휴대폰 한 줄 순서(대표 12/15: 질문→오늘→최근 상담→바로가기→주간 브리핑→소식→바닥 · 12/23 대표: 기능(무엇을 도와드릴까요)을 위로, 부동산 종류별(어떤 부동산인가요)은 맨 아래 · PC도 같은 순서)', /@media \(min-width: 1024px\)[\s\S]*grid-template-columns: minmax\(0, 1fr\) 360px/.test(css) && /\.h2-ask \{ order: 1; \} \.h2-today \{ order: 2; \} \.h2-cont \{ order: 3; \} \.h2-go \{ order: 1; \} \.h2-dash \{ order: 5; \} \.h2-wk \{ order: 6; \} \.h2-news \{ order: 7; \} \.h2-kind \{ order: 8; \} \.h2-ft \{ order: 9; \}/.test(css) && /grid-template-areas: \"ask side\" \"go side\" \"strat side\" \"dash side\" \"wk side\" \"news side\" \"kind side\" \"ft ft\"/.test(css));
 try { new Function(js); check('home2.js 문법', true); } catch (e) { check('home2.js 문법', false, e.message); }
 
 try { require('./home-greeting-test.js'); check('요일·시간·계정 인사 회귀', true); } catch (e) { check('요일·시간·계정 인사 회귀', false, e.message); }

@@ -714,11 +714,13 @@
       }
       case 'transfer_tax': {
         const sd = rg && rg.code ? T.sdOf(rg.code) : '', gu = rg && rg.code ? (rg.name || '').split(' ').pop() : '';
-        sum.push(a.acq ? `산 때 ${whenKo(a.acq)}` : '', a.acqp ? `산 가격 ${won(a.acqp)}` : '', a.salep ? `팔 가격 ${won(a.salep)}` : '', a.hh ? `우리 세대 ${a.hh}주택` : '', a.rs_months != null ? `실제로 산 기간 ${a.rs_months}개월` : a.live === 'acq' ? '산 날부터 쭉 거주' : '', rgName);
-        return out('tax/#' + hs('cgt', { ad: isoD(a.acq), ap: a.acqp, sp: a.salep, hs: a.hh, rm: a.rs_months, sd: sd && sd !== '그 밖의 지역' ? sd : '', gu: sd && sd !== '그 밖의 지역' ? gu : '' }), sum);
+        const rsM = a.live === 'acq' && !(a.rs_months > 0) ? null : a.rs_months;   // 쭉 거주 + 0개월(AI 모순) → 쭉 거주로(계산 도구와 같게)
+        sum.push(a.acq ? `산 때 ${whenKo(a.acq)}` : '', a.acqp ? `산 가격 ${won(a.acqp)}` : '', a.salep ? `팔 가격 ${won(a.salep)}` : '', a.hh ? `우리 세대 ${a.hh}주택` : '', rsM != null ? `실제로 산 기간 ${rsM}개월` : a.live === 'acq' ? '산 날부터 쭉 거주' : '', rgName);
+        return out('tax/#' + hs('cgt', { ad: isoD(a.acq), ap: a.acqp, sp: a.salep, hs: a.hh, rm: rsM, sd: sd && sd !== '그 밖의 지역' ? sd : '', gu: sd && sd !== '그 밖의 지역' ? gu : '' }), sum);
       }
       case 'acq_tax': {
-        sum.push(a.price ? `집값 ${won(a.price)}` : '', a.houses ? `사고 나면 ${a.houses}주택` : '', a.over85 === 'y' ? '전용 85㎡ 초과' : '', a.first === 'y' ? '생애최초' : '', rgName);
+        const nk = { offi: '오피스텔', comm: '상가', building: '건물', land: '토지', farmland: '농지' }[a.kind];   // 주택 외는 '집값'·집 수가 아님(운영 12/23 '강남 상가 12억' → '집값 12억 원')
+        sum.push(a.price ? `${nk ? nk + ' 매매가' : '집값'} ${won(a.price)}` : '', a.houses && !nk ? `사고 나면 ${a.houses}주택` : '', a.over85 === 'y' ? '전용 85㎡ 초과' : '', a.first === 'y' ? '생애최초' : '', rgName);
         return out('tax/#' + hs('acq', { pr: a.price, n: a.houses, o85: a.over85 === 'y' ? 1 : '', fh: a.first === 'y' ? 1 : '' }), sum);
       }
       case 'comp_tax': {
@@ -1066,6 +1068,8 @@
       if (name === 'parcel_info') { const APc = APC(), pp = APc && (APc.want(t) || APc.parse(t)); if (pp) args = Object.assign({}, args, { addr: pp.addr }); }   // AI 에는 가린 주소 — 조회는 이 기기에서 사용자가 쓴 원래 주소로
       try { if (root.JDJ_ASTAGE) root.JDJ_ASTAGE(STAGE[name] || '자료 확인 중'); } catch (e) {}
       const g = groundArgs(name, args, texts, prior, { today: E.today, bot: (info.turns || []).filter(x => x && x.r === 'b').map(x => String(x.t || '')).slice(-3), G: E.G, ex: { sgg: E.sggList || [], sido: E.sidoList || [] } });
+      /* 주택 외(오피스텔·상가·건물·토지) 취득세는 집 수와 상관없음 — 사용자가 집 수를 말하지 않았다고 되묻지 않게(12/23 운영 '강남 상가 12억 취득세'가 houses 근거 없음으로 ask_user → 표 없는 답) */
+      if (name === 'acq_tax' && /^(offi|comm|building|land|farmland)$/.test(String((args && args.kind) || ''))) { g.miss = (g.miss || []).filter(k => k !== 'houses'); if (g.args) { g.args = Object.assign({}, g.args); delete g.args.houses; } }
       /* calc #385: 주택 매수 대출(loan_limit·afford) — 지역 구분은 대화의 실제 지역에서만(같은 지역이면 그대로), 매매가는 금액 역할대로(예산·보증금·불분명한 금액으로 바꾸지 않음) */
       let fixA = [];
       if (DS && scope && DS.HOUSE_BUY_TOOLS[name]) {
@@ -1105,7 +1109,8 @@
       /* 계산기 문장(q)은 assume 의 가정 값을 함께 읽게 덧붙임(12/16 재시험 — 가정은 assume 에만 적고 q 에는 없어 calc_card need) */
       if (assumed && g.args && typeof g.args.q === 'string' && g.args.q.indexOf(assumed) < 0) g.args = Object.assign({}, g.args, { q: (g.args.q + ' (' + assumed + ')').slice(0, 300) });
       /* 상가·건물·오피스텔·토지 취득세를 주택 세율 도구(acq_tax)로 부르면 1~3%로 틀림 → 주택 아님 4.6% 안내(rule_info)로(부동산 종류×세금 조합 점검 12/11 — '상가 5억 취득세'가 550만 원으로 나옴) */
-      if (name === 'acq_tax' && nonRes(t)) { const rr = await T.run({ id: 'c', tool: 'rule_info', args: { q: /취득세/.test(t) ? t : t + ' 취득세' } }, E); if (rr && rr.ok) { prior.push({ tool: 'rule_info', r: rr }); return rr; } }
+      /* AI 가 주택 외 kind 를 제대로 넣었으면 acq_tax 그대로(계산표) — 주택 세율로 부를 때만 규칙 안내로(12/23 운영 T0·T1·T2·T4 표 없음) */
+      if (name === 'acq_tax' && nonRes(t) && !(g.args && /^(offi|comm|building|land|farmland)$/.test(String(g.args.kind || '')))) { const rr = await T.run({ id: 'c', tool: 'rule_info', args: { q: /취득세/.test(t) ? t : t + ' 취득세' } }, E); if (rr && rr.ok) { prior.push({ tool: 'rule_info', r: rr }); return rr; } }
       /* 순위 기간(상식 시험 12/18 — '올해·최근 3개월·작년'을 물어도 늘 최근 1년으로 찾던 것): 이번 말에 기간이 있으면 그 기간, '그다음은?'처럼 종류·기간 없이 이어 물으면 앞에서 말한 기간 */
       if (name === 'nonres_rank' && !(g.args && g.args.period)) { const pk = rankPeriod(t, info.turns); if (pk) g.args = Object.assign({}, g.args, { period: pk }); }
       /* 재건축·재개발 어림의 매수가(price): 사용자가 말한 금액이 아니면(앞 도구의 후보 진입가 등) '말씀하신 값'으로 표시하지 않게 표시(12/23 운영 매트릭스 재개발-2-0 춘천 '0.9억(말씀하신 값)') */
