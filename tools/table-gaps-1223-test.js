@@ -41,6 +41,14 @@ const E = { T, today: '2026-12-23', ADJ: { isAdjusted: () => false } };
   const HY = require('../assets/assistant-hybrid.js'), cvO = (await AT.run({ id: 'x', tool: 'acq_tax', args: { price: 30000, kind: 'offi' } }, E)).value.calcView;
   const tD = '결론 1,380만 원이에요.\n\n세금 구성\n| 항목 | 금액 |\n|---|---|\n| 취득세 | 1,200만 원 |\n| 지방교육세 | 120만 원 |\n| 합계 | 1,380만 원 |\n\n주의 문장이에요.', tK = '비교\n| 지역 | 금액 |\n|---|---|\n| 해운대 | 1,200만 원 |\n| 수영 | 3억 2,000만 원 |';
   check('⑭ 계산표와 같은 금액만 담은 AI 본문 표는 뺌(제목 줄 포함) · 계산표에 없는 금액이 있는 표는 그대로', HY.stripCalcDupMd(tD, [cvO]) === '결론 1,380만 원이에요.\n\n주의 문장이에요.' && HY.stripCalcDupMd(tK, [cvO]) === tK);
+  /* 운영 12/23 20턴 대화 L2-14 '팔 때 양도세는? 5년 보유 후 6억에 판다면'(상가 5억 매수 대화): 판 값·보유 기간·집 수가 '근거 없음'으로 막혀 표 없는 답 */
+  const L2 = ['그럼 상가 5억에 월세 250이면?', '세금까지 생각하면?', '팔 때 양도세는? 5년 보유 후 6억에 판다면'];
+  const ga = HY.groundArgs('transfer_tax', { acq: '2021', acqp: 50000, salep: 60000, hh: 1, kind: 'comm', sale_date: '2026', assume: 'x' }, L2, [], { today: '2026-12-23' });
+  const gb = HY.groundArgs('transfer_tax', { acq: '2019', acqp: 50000, salep: 60000, hh: 1, kind: 'comm', sale_date: '2026' }, L2, [], { today: '2026-12-23' });
+  const gc = HY.groundArgs('transfer_tax', { acq: '2021', acqp: 50000, salep: 60000, hh: 2, sale_date: '2026' }, L2, [], { today: '2026-12-23' });
+  check('⑮ \'5년 보유 후 6억에 판다면\': 판 값(판다면)·산 날/판 날(해 차이 5년)·상가 집 수 → 되묻지 않음 · 해 차이가 다르면(7년) 막음 · 주택 집 수는 그대로 물음', ga.miss.length === 0 && ga.args.salep === 60000 && gb.miss.join() === 'acq,sale_date' && gc.miss.join() === 'hh', [ga.miss, gb.miss, gc.miss]);
+  const DS = require('../assets/asst-deal-scope.js');
+  check('⑯ \'6억에 판다면\'의 금액은 매매가(산 값)가 아님 — \'고친 금액: 매매가 5억 → 6억\' 안 생김 · \'5억에 사면\'은 매매가', DS.amountsOf('팔 때 양도세는? 5년 보유 후 6억에 판다면', G)[0].role === '' && DS.amountsOf('5억에 사면 취득세?', G)[0].role === 'price');
   const AS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-tools.js'), 'utf8');
   check('③ area_trades: 동 거래가 없으면 시·군·구 전체로 + "최근 신고된 거래가 없어" 밝힘', /if \(\(!G0 \|\| !G0\.length\) && a\.dong\)/.test(AS) && /최근 신고된 거래가 없어/.test(AS));
   console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);
