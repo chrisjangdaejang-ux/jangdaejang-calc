@@ -36,8 +36,14 @@ html.home2 body { background: var(--bg, #F7F9F8); color: var(--text, #192D32); }
 .h2-f .h2-send:hover { background: var(--brand-strong, #096F55); }
 .h2-f .h2-send svg { width: 20px; height: 20px; stroke: #FFFFFF; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .h2-f button:focus-visible, .h2-ex button:focus-visible, .h2-strat a:focus-visible, .h2-go a:focus-visible, .h2-my a:focus-visible { outline: 3px solid var(--brand, #087F60); outline-offset: 2px; }
-.h2-vmsg { margin: 6px 2px 0; font-size: 12.5px; font-weight: 700; color: var(--warn, #B45309); }
-.h2-vmsg:empty { display: none; }
+/* 말로 묻기 줄(공용 voice.js attach): 홈에서는 답을 이 화면에서 읽지 않으니 '답 방식' 고르기는 숨기고 안내 글(jv-msg)만. 처음 동의 안내(.jv-ok)는 공용 그대로 */
+.h2-vbar { margin: 6px 2px 0; }
+.h2-vbar > span:first-child, .h2-vbar .jv-seg, .h2-vbar .jv-stop { display: none !important; }
+.h2-vbar .jv-msg { color: var(--warn, #B45309); font-size: 12.5px; }
+.h2-vbar:not(:has(.jv-msg:not(:empty))) { display: none; }
+.h2-ask .jv-ok { border-color: var(--brand-line, #B8DDD0); }
+.h2-ask .jv-ok-b button[data-ok="1"] { background: var(--brand, #087F60); border-color: var(--brand, #087F60); }
+.h2-f .jv-mic.on { animation: none; }
 .h2-ex { display: flex; gap: 7px; margin: 10px -16px 0; padding: 0 36px 0 16px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent); }
 .h2-ex::-webkit-scrollbar { display: none; }
 .h2-ex button { flex: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--line, #E1E8E5); border-radius: 999px; background: var(--surface-muted, #F1F5F3); color: var(--text, #192D32); font: inherit; font-size: 13.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }

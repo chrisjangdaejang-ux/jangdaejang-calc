@@ -147,9 +147,7 @@
       + '<form class="h2-f" id="h2F" role="search" novalidate>'
       + '<svg class="h2-ai-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.1 5.6L20 10.7l-5.9 2.1L12 18.5l-2.1-5.7L4 10.7l5.9-2.1z"/><path d="M19 16.5v3M17.5 18h3"/></svg>'
       + '<label for="h2Q" style="position:absolute;left:-9999px">질문</label><input id="h2Q" type="search" enterkeyhint="send" autocomplete="off" maxlength="200" placeholder="궁금한 것을 편하게 적어 주세요">'
-      + '<button type="button" class="h2-mic" id="h2Mic" aria-label="음성으로 물어보기"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg></button>'
       + '<button type="submit" class="h2-send" data-track="home2_ask" aria-label="질문 보내기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form>'
-      + '<p class="h2-vmsg" id="h2VMsg" role="status" aria-live="polite"></p>'
       + '<div class="h2-ex" role="group" aria-label="이렇게 물어보세요">' + EX.map(function (t) { return '<button type="button" data-ex="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>'
       + '</section>'
       + '<div class="h2-side">'
@@ -199,25 +197,15 @@
     if (old) old.parentNode.insertBefore(m, old); else document.body.appendChild(m);
 
     $('h2F').addEventListener('submit', function (e) { e.preventDefault(); ask($('h2Q').value); });
-    var mic = $('h2Mic'), vmsg = $('h2VMsg'), busy = false;
-    if (mic) {
-      mic.addEventListener('click', function () {
-        var V = window.JDJ_VOICE;
-        if (!V || !V.canListen || !V.canListen()) {
-          if (vmsg) vmsg.textContent = '글로 적어 주세요';
-          $('h2Q').focus();
-          return;
-        }
-        if (busy) { try { V.abort(); } catch (e) {} return; }
-        busy = true; mic.classList.add('on'); if (vmsg) vmsg.textContent = '';
-        V.listen(function (t) { $('h2Q').value = t; }).then(function (txt) {
-          busy = false; mic.classList.remove('on');
-          if (txt) { $('h2Q').value = txt; ask(txt); }
-        }, function (err) {
-          busy = false; mic.classList.remove('on');
-          if (vmsg && err && err.message) vmsg.textContent = err.message;
-        });
-      });
+    /* 말로 묻기(대표 12/2 결정 1차 포함): 공용 JDJ_VOICE.attach 만 써요 — 스위치(VOICE_ENABLED)·미지원 브라우저면 마이크 단추 자체가 없고,
+       처음 한 번은 공용 안내·동의(개인정보처리방침 #voice)를 거친 뒤에만 듣기 시작(ChatGPT 12/23 #537 개인정보 P0). 따로 듣기(listen)·자동 전송 경로를 만들지 않음 */
+    var V = window.JDJ_VOICE;
+    if (V && typeof V.attach === 'function') {
+      try {
+        var vh = V.attach({ form: $('h2F'), input: $('h2Q'), from: 'home2', base: SITE, onVoice: function (t) { ask(t); return null; } });
+        if (vh && vh.btn) { vh.btn.classList.add('h2-mic'); vh.btn.setAttribute('aria-label', '말로 묻기'); }
+        if (vh && vh.bar) vh.bar.classList.add('h2-vbar');
+      } catch (e) {}
     }
     m.querySelector('.h2-ex').addEventListener('click', function (e) { var b = e.target.closest('[data-ex]'); if (b) ask(b.getAttribute('data-ex')); });
     $('h2Pwa').addEventListener('click', function () { if (window.JDJ_PWA && window.JDJ_PWA.install) window.JDJ_PWA.install(); });
