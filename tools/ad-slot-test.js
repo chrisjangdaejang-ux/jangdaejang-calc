@@ -66,7 +66,7 @@ const doc = read('docs/ad_slots.md');
   }
   check('분양 화면 자체 광고 = 분양가 비교 리포트(pro/developer)', A.pick([], 'bunyang_top', 'bunyang', TODAY).link.endsWith('/pro/developer/'), '');
   check('중개사 화면 자체 광고 = 중개사 플러스(요금제 바로 고름)', /중개사 플러스$/.test(A.pick([], 'agent_end', 'agent', TODAY).title) && A.pick([], 'agent_end', 'agent', TODAY).link.endsWith('brief/subscribe/?p=brief_pro_plus'), '');
-  check('홈 자체 광고: 상단 = 내 집 시세(바로 아래 브리핑 카드와 겹치지 않게), 끝 = 모닝 브리핑 7일 무료', A.pick([], 'home_top', 'home', TODAY).id === 'house_mine' && /모닝 브리핑 7일 무료$/.test(A.pick([], 'home_end', 'home', TODAY, ['house_mine']).title), '');
+  check('홈 자체 광고: 상단 = 내 집 시세(바로 아래 브리핑 카드와 겹치지 않게), 끝 = 주간 실거래 동향(12/23 구형 모닝 브리핑 광고 중단)', A.pick([], 'home_top', 'home', TODAY).id === 'house_mine' && /실거래 동향$/.test(A.pick([], 'home_end', 'home', TODAY, ['house_mine']).title), '');
   check('같은 화면 두 번째 칸은 다른 자체 광고', A.pick([], 'rank_end', 'rank', TODAY, ['house_brief']).id === 'house_mine', '');
   check('기간 지난 광고 → 자체 광고', A.pick([ad({ cat: 'mine', industry: '이사', end: '2026-12-05' })], 'mine_end', 'mine', TODAY).house, '');
   check('기간 안 광고 → 유료 광고', A.pick([ad({ cat: 'mine', industry: '이사' })], 'mine_end', 'mine', TODAY).id === 'a1', '');
@@ -82,7 +82,7 @@ const doc = read('docs/ad_slots.md');
     if (a.house) check(`${c}${top ? ' 상단' : ''} 자체: '광고' 대신 '집예보 소식' 표시`, /<span class="jas-tag jas-own">집예보 소식<\/span>/.test(h) && !/<span class="jas-tag">광고<\/span>/.test(h) && !h.includes('sponsored'), h);
     else check(`${c}${top ? ' 상단' : ''} 유료: '광고' 표시`, /<span class="jas-tag">광고<\/span>/.test(h) && !h.includes('jas-own'), '');
   }
-  check('자체 브리핑 안내 → 구독 화면, 어느 칸에서 왔는지(cta=slot_칸)', /href="[^"]*brief\/subscribe\/\?cta=slot_home_end"/.test(A.html(A.houseAd('brief'), 'home_end', 'home')) && /data-bcta-at="slot_home_end"/.test(A.html(A.houseAd('brief'), 'home_end', 'home')), A.html(A.houseAd('brief'), 'home_end', 'home'));
+  check('자체 브리핑 안내(12/23~): 구형 모닝 브리핑·7일 무료·구독 화면 없이 무료 주간 동향(weekly/)으로', /href="[^"]*weekly\/(\?[^"]*)?"/.test(A.html(A.houseAd('brief'), 'home_end', 'home')) && !/모닝 브리핑|7일 무료|매일 아침|brief\/subscribe/.test(A.html(A.houseAd('brief'), 'home_end', 'home')), A.html(A.houseAd('brief'), 'home_end', 'home'));
   check('유료 광고 링크에는 cta 를 붙이지 않음', !A.html(paid, 'jeonse_end', 'jeonse').includes('cta='), '');
   check('유료 광고 링크는 sponsored·새 창', /rel="sponsored noopener nofollow"/.test(A.html(paid, 'x', 'jeonse')), '');
   check('누름 기록용 data-track·data-ad-id', /data-track="adslot_jeonse_end" data-ad-id="a1"/.test(A.html(paid, 'jeonse_end', 'jeonse')), '');
@@ -142,7 +142,7 @@ const doc = read('docs/ad_slots.md');
   const j = JSON.parse(read('data/ads.json'));
   check('data/ads.json: ads 배열', Array.isArray(j.ads), typeof j.ads);
   const sw = read('sw.js');
-  check('sw.js: ad-slot.js v5·aplus v46 미리 저장', sw.includes('/assets/ad-slot.js?v=9') && sw.includes('/assets/aplus.css?v=50'), '');
+  check('sw.js: ad-slot.js v5·aplus v46 미리 저장', sw.includes('/assets/ad-slot.js?v=10') && sw.includes('/assets/aplus.css?v=50'), '');
   const adp = read('ad/index.html');
   check('/ad/: 광고 위치 안내 칸', adp.includes('id="slots"') && adp.includes('광고 위치 안내'), '');
   const slotSec = adp.slice(adp.indexOf('id="slots"'), adp.indexOf('id="target"'));
