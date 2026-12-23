@@ -70,11 +70,12 @@ let fail = 0, n = 0; const check = (k, ok, x) => { n++; if (!ok) { fail++; conso
     const badT = TB.filter(([t, e]) => JSON.stringify(L.cyTotalBad(t, R)) !== JSON.stringify(e)).map(([t]) => [t, L.cyTotalBad(t, R)]);
     const fixed = L.cyTotalFix('청약 가점은 29점입니다. 총점은 27점입니다. 신혼부부 특공을 보세요.', R);
     check(`④ 총점 검증: 상충(29·27)·단독 '27점입니다'·비교 단지 점수 구분(${TB.length}개) · 다시 써도 틀리면 틀린 문장을 빼고 도구 결과로`, !badT.length && !/27점/.test(fixed) && /총점 29점/.test(fixed), [badT, fixed]); }
-  { const G1 = await H.needGate('acq_tax', { price: 60000, houses: 2 }, ['6억 집 사면 2주택 되는데 취득세?'], {}), G2 = await H.needGate('acq_tax', { price: 60000, houses: 2, gu: '마포구' }, ['마포 6억 집 2주택 취득세'], {}),
+  { const IXF = { ixP: () => Promise.resolve(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'cy', 'index.json'), 'utf8'))) };
+    const G1 = await H.needGate('acq_tax', { price: 60000, houses: 2 }, ['6억 집 사면 2주택 되는데 취득세?'], IXF), G2 = await H.needGate('acq_tax', { price: 60000, houses: 2, gu: '마포구' }, ['마포 6억 집 2주택 취득세'], IXF), G7 = await H.needGate('acq_tax', { price: 60000, houses: 2, kind: 'apt', gu: '강남구', code: '11680' }, ['6억 집 사면 2주택 되는데 취득세?'], IXF),
       G3 = await H.needGate('acq_tax', { price: 30000, kind: 'offi' }, ['오피스텔 3억 취득세'], {}), G4 = await H.needGate('loan_limit', { price: 60000, income: 6000 }, ['연봉 6천인데 6억 집 대출 얼마나 돼?'], {}),
       G5 = await H.needGate('loan_limit', { price: 60000 }, ['6억 집 대출 대충 얼마야?'], {}), G6 = await H.needGate('afford', { income: 6000, cash: 20000 }, ['연봉 6천 현금 2억이면 서울에서 얼마짜리 집 살 수 있어?'], {});
-    check('⑤ 되묻기(세금·대출): 2주택 취득세 지역 모름 → 지역 물음 · 지역 있으면 계산 · 주택 외는 집 수·지역 안 물음(#569) · 대출 지역·집 보유 모름 → 한 번에 물음(이유·단추) · \'대충\'이면 계산 · 지역 말하면 무주택 기준 계산',
-      G1 && G1.need.join() === 'region' && /조정대상지역/.test(G1.ask.why) && G2 == null && G3 == null && G4 && G4.need.join() === 'own,region' && G4.ask.opts.indexOf('대충 계산해 줘') >= 0 && G5 == null && G6 == null, [G1 && G1.need, G2, G3, G4 && G4.need, G5, G6]); }
+    check('⑤ 되묻기(세금·대출): 2주택 취득세 지역 모름(AI 가 지어 넣은 강남구 코드는 근거 아님) → 지역 물음 · 지역 있으면 계산 · 주택 외는 집 수·지역 안 물음(#569) · 대출 지역·집 보유 모름 → 한 번에 물음(이유·단추) · \'대충\'이면 계산 · 지역 말하면 무주택 기준 계산',
+      G1 && G1.need.join() === 'region' && /조정대상지역/.test(G1.ask.why) && G2 == null && G3 == null && G4 && G4.need.join() === 'own,region' && G4.ask.opts.indexOf('대충 계산해 줘') >= 0 && G5 == null && G6 == null && G7 && G7.need.join() === 'region', [G1 && G1.need, G2, G3, G4 && G4.need, G5, G6, G7]); }
   { const ADJ = require('../tax/adjusted-areas.js'), T = require('../tax/tax-engine.js'), FXI = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'cy', 'index.json'), 'utf8'));
     const E1 = { T, ADJ, today: '2026-12-24', ixP: () => Promise.resolve(FXI) };
     const c1 = await H.guCode('마포구', ['마포구야'], E1), c2 = await H.guCode('중구', ['아파트'], E1), c3 = await H.guCode('분당구', ['아파트'], E1);

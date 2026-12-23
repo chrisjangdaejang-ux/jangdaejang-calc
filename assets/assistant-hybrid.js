@@ -973,8 +973,11 @@
     const all = (utexts || []).join(' '), rough = /(대충|대략|어림|대강|러프|가정해서|알아서)/.test(all);
     if (rough || !/^(loan_limit|afford|acq_tax)$/.test(name)) return null;
     const ownSaid = /(무주택|집\s*(이\s*)?없|1주택|2주택|3주택|다주택|한\s*채|두\s*채|세\s*채|\d\s*채|집\s*(이|을|한\s*채)?\s*(있|가지)|갈아타|처분\s*조건|생애\s*최초|첫\s*집|(전세|월세|반전세)\s*(살|사는|거주)|세\s*살)/.test(all);   // 전세·월세로 살고 있으면 보통 무주택 — 계산하되 가정에 밝힘(도구 기본 무주택)
-    let regionSaid = !!(a.code || a.gu || a.region || a.group);
-    if (!regionSaid) { const AR = ARK(), ix = E && (E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null)); regionSaid = !!(AR && ix && AR.regionOf(all, ix)) || /(서울|경기|인천|수도권|지방|부산|대구|광주|대전|울산|세종|강원|충북|충남|전북|전남|경북|경남|제주|규제\s*지역|조정|투기)/.test(all); }
+    /* 지역은 사용자 말에서만 — AI 가 넣은 code·gu 는 근거가 아님(운영 시험 12/24 TX1: 말하지 않은 '서울 강남구'를 넣어 계산) */
+    let regionSaid = false;
+    { const AR = ARK(), ix = E && (E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null)); const G0 = (E && E.G) || GC(), ex = G0 && G0.extract ? (() => { try { return G0.extract(all, { sgg: (E && E.sggList) || [], sido: (E && E.sidoList) || [] }); } catch (e) { return null; } })() : null;
+      regionSaid = !!(AR && ix && AR.regionOf(all, ix)) || !!(ex && ex.region) || /(서울|경기|인천|수도권|지방|부산|대구|광주|대전|울산|세종|강원|충북|충남|전북|전남|경북|경남|제주|규제\s*지역|조정|투기)/.test(all)
+        || /[가-힣]{1,5}(?:구|군)(?=\s|$|[^가-힣]|에|의|은|는|이|야|으로|로)/.test(all) || /(?<!(다|역|혹|당|동|잠|임|수|즉|항|개|평|결|무))[가-힣]{1,4}시(?=\s|$|[^가-힣]|에|의|은|는|이|야)/.test(all); }
     const ask = [];
     if (name === 'acq_tax') { if (/^(offi|comm|building|land|farmland)$/.test(String(a.kind || ''))) return null; /* 주택 외는 집 수·지역을 묻지 않음(#569) */ const h = +a.houses || 0; if (h >= 2 && !regionSaid) ask.push(['region', '집이 있는 지역(시·군·구)', '조정대상지역이면 2주택 취득세가 8%, 아니면 1~3%라 수천만 원 달라져요']); }
     else {
@@ -1328,7 +1331,8 @@
     const lastU = (info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || '')).pop() || '';
     const lastB = (info0.turns || []).filter(x => x && x.r === 'b').map(x => String(x.t || '')).pop() || '';
     const supply = /\d/.test(String(t || '')) && /(알려\s*주|알려주|어떻게\s*되|인가요\s*\?|있으신가요|몇\s*(년|명|개월)|아니라|아니고)/.test(lastB + ' ' + String(t || ''));   // 비서가 물은 값을 답한 말·고쳐 말한 값('3년이 아니라 4년')도 계산 질문
-    const calcViews = supply || CALC_Q.test(String(t || '')) || (String(t || '').length <= 30 && /(말고|는\s*[?？]?$|은\s*[?？]?$|도\s*[?？]?$|어때|바꾸|바꿔)/.test(String(t || '')) && CALC_Q.test(lastU)) ? calcViewsOf(r.results) : [];   // '해운대 말고 수영구는?'처럼 앞 계산 질문을 이어 바꾸는 짧은 말도 계산
+    const numCalc = /\d/.test(String(t || '')) && (r.results || []).some(x => x && /^(chungyak|acq_tax|transfer_tax|loan_limit|afford|switch_funds)$/.test(x.tool) && x.r && x.r.ok && (x.r.calcView || (x.r.value && x.r.value.calcView)));   // 숫자를 말한 이어 묻기('무주택 3년이고 부양가족 1명')로 계산이 된 턴
+    const calcViews = numCalc || supply || CALC_Q.test(String(t || '')) || (String(t || '').length <= 30 && /(말고|는\s*[?？]?$|은\s*[?？]?$|도\s*[?？]?$|어때|바꾸|바꿔)/.test(String(t || '')) && CALC_Q.test(lastU)) ? calcViewsOf(r.results) : [];   // '해운대 말고 수영구는?'처럼 앞 계산 질문을 이어 바꾸는 짧은 말도 계산
     if (calcViews.length) { msg.hy.calcViews = calcViews; msg.hy.t = stripCalcDupMd(msg.hy.t, calcViews); }
     /* 12/22 대표 22:08 구조화 답: 그래프용 자료(도구 값만 — answer-schema chartsOf)·질문 성격 판단용 도구 이름 */
     { const ch = AS() ? AS().chartsOf(r.results) : []; if (ch.length) msg.hy.charts = ch; msg.hy.tools = (r.results || []).map(x => x && x.tool).filter(Boolean).slice(0, 12); }
