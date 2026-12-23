@@ -67,7 +67,7 @@ check('첨부: 서류 점검 연결(창 메모리 CHK, 닫으면 지움)', /let 
 const atChk = AT.slice(AT.indexOf('async function chkLib'), AT.indexOf('/* ---------- 상태(이 창 메모리에만)'));
 check('첨부 서류 점검 코드: 전송·저장 없음', !/(fetch\(|sendBeacon|localStorage|sessionStorage|jdjStat)/.test(atChk));
 const PG = rd('jeonse/safety/index.html');
-check('전세 안전 점검 화면: 계약 전 서류 안내', /doc-check\.js\?v=3/.test(PG) && /JDJ_DOCCHK\.guideHtml\(\{ upload: !!\(window\.JDJ_SITE && JDJ_SITE\.ATTACH_ENABLED === true\) \}\)/.test(PG));
+check('전세 안전 점검 화면: 계약 전 서류 안내', /doc-check\.js\?v=4/.test(PG) && /JDJ_DOCCHK\.guideHtml\(\{ upload: !!\(window\.JDJ_SITE && JDJ_SITE\.ATTACH_ENABLED === true\) \}\)/.test(PG));
 
 /* ChatGPT 12/23 13:09 (4) 독립 재현: 차임(월세) 칸을 보증금으로 더하던 것 · 확정일자 미확인인데 초록·선순위 0원 */
 R = C.read('fixd', '확정일자 부여현황\n보증금 (원) 차임(원)\n201호 120,000,000 1,000,000');
