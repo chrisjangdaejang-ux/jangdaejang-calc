@@ -25,6 +25,7 @@ const E = { T, today: '2026-12-23', ADJ: { isAdjusted: () => false } };
   const HS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-hybrid.js'), 'utf8');
   check('⑦ 취득세·양도세 질문엔 계산기 카드를 미리 붙이지 않음(AI 가 계산표 도구를 부르게)', /if \(!follow && !\/\(취득세\|양도세\|양도소득세\)\/\.test\(t\)\) qs\.splice\(1, 0, \['calc_card', t\]\)/.test(HS));
   check('⑧ 주택 외 kind 를 넣은 acq_tax 는 규칙 안내로 바꾸지 않음(계산표 유지) — 주택 세율로 부를 때만 바꿈', /nonRes\(t\) && !\(g\.args && \/\^\(offi\|comm\|building\|land\|farmland\)\$\/\.test/.test(HS));
+  check('⑨ 주택 외 취득세는 집 수 근거가 없어도 되묻지 않음(houses 를 miss 에서 뺌)', /if \(name === 'acq_tax' && \/\^\(offi\|comm\|building\|land\|farmland\)\$\/\.test\(String\(\(args && args\.kind\) \|\| ''\)\)\) \{ g\.miss = \(g\.miss \|\| \[\]\)\.filter\(k => k !== 'houses'\)/.test(HS));
   const AS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-tools.js'), 'utf8');
   check('③ area_trades: 동 거래가 없으면 시·군·구 전체로 + "최근 신고된 거래가 없어" 밝힘', /if \(\(!G0 \|\| !G0\.length\) && a\.dong\)/.test(AS) && /최근 신고된 거래가 없어/.test(AS));
   console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);
