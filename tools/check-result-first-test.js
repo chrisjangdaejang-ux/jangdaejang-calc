@@ -8,7 +8,10 @@ ok(/id="ckSum" hidden><span id="ckSumT"><\/span><button type="button" id="ckEdit
 ok(h.includes('.ckSum[hidden]{display:none}'), '결과 없을 때 요약 줄 숨김');
 ok(/\$\('ckSumT'\)\.textContent = sumText\(base, o\);\s*showTop\(true\);/.test(h), '결과가 그려진 뒤(afterRender)에만 결과 먼저');
 ok(!/\$\('res'\)\.scrollIntoView\(\{ behavior: 'smooth'/.test(h), '입력 칸 아래로 미끄러지는 스크롤 대신 맨 위');
-ok(/\$\('ckEdit'\)\.addEventListener\('click', \(\) => \{ showTop\(false\); \$\('formBox'\)\.scrollIntoView/.test(h), '[조건 바꾸기] → 입력 칸 다시(결과 유지)');
+ok(/\$\('ckEdit'\)\.addEventListener\('click', \(\) => \{ showTop\(false\); ckLeave\(\(\) => \$\('formBox'\)\.scrollIntoView/.test(h), '[조건 바꾸기] → 입력 칸 다시(결과 유지)');
+/* 12/23 대표 지시(뒤로가기 위치 불일치): 결과를 띄우면 기록 한 칸('매물 넣기') — 위 '←'·휴대폰 뒤로 가기가 홈이 아니라 입력으로 */
+ok(/history\.pushState\(JDJ_BACK\.st\(\{ ckr: 1 \}, '매물 넣기'\)/.test(h) && /if \(!fromPop && !ckState\(\)/.test(h), '결과 뜰 때 한 번만 기록 쌓기(다시 평가해도 더 쌓지 않음)');
+ok(/addEventListener\('popstate', \(\) => \{\s*if \(ckState\(\)\) return;[\s\S]{0,200}showTop\(false, true\)/.test(h), '뒤로 가기 → 결과 먼저 풀고 입력으로');
 ok(/\$\('ckNew'\)\.addEventListener\('click', \(\) => \{ showTop\(false\); \$\('res'\)\.innerHTML = '';/.test(h), '[다른 매물] → 처음 입력');
 ok(/if \(!keep\) \{ \$\('res'\)\.innerHTML = ''; if \(\$\('ckSum'\)\) showTop\(false\); \}/.test(h), '종류 바꾸면 결과 먼저 풀기');
 console.log(fail ? `check-result-first-test: ${fail} FAIL` : 'check-result-first-test: ok');
