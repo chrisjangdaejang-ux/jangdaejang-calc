@@ -375,6 +375,27 @@
   const GIFT_ACQ_SRC = [{ t: '지방세법 제11조(무상취득 3.5%)', url: 'https://www.law.go.kr/법령/지방세법/제11조' }, { t: '지방세법 제13조의2(조정대상지역 3억 원 이상 증여 취득 12% 중과·1세대1주택자 배우자·직계존비속 증여 제외)', url: 'https://www.law.go.kr/법령/지방세법/제13조의2' },
     { t: '상속세 및 증여세법 제53조(증여재산공제 — 10년 합산)', url: 'https://www.law.go.kr/법령/상속세및증여세법/제53조' }, { t: '상속세 및 증여세법 제26조·제56조(세율)', url: 'https://www.law.go.kr/법령/상속세및증여세법/제26조' },
     { t: '뉴시스 2025.12.31 — 행정안전부 2026년 지방세법 개정 안내(증여 3.5%·조정대상지역 3억 원 이상 12%·1주택자 배우자·자녀 증여 제외)', url: 'https://www.newsis.com/view/NISX20251231_0003461784' }];
+  /** 부부 공동명의 종부세(engine #367 12/22 MX058 — AI 가 calc_card 로 '공시 18억 다가구, 부부 공동명의 50대50 종부세'를 물으면 재산세만 말하고 종부세는 '확인된 숫자로 말하기 어려워요'):
+      각자 공시가격 절반 × 9억 공제(종합부동산세법 제8조) × 2명 vs 1세대 1주택 특례(제10조의2, 12억 공제·세액공제) — tax-engine compTax 그대로 */
+  function jointCptCard(q, G, TX) {
+    if (!/(종부세|종합부동산세|보유세)/.test(q) || !/(공동\s*명의|부부\s*공동|공동\s*소유|반반\s*명의|50\s*(?:[:：대]|대\s*)\s*50|지분\s*(?:반|절반|50))/.test(q)) return null;
+    if (!TX || !TX.compTax || /(법인|[23두세]\s*주택|다주택|주택\s*[23두세]\s*채)/.test(q)) return null;
+    const ms = (G && G.moneys ? G.moneys(q) : []).filter(x => x.v >= 10000); if (!ms.length) return null;
+    const pm = /공시\s*(?:가격|가)?\s*(?:은|는|이|가|도)?\s*(?:약\s*)?(\d+(?:\.\d+)?\s*억(?:\s*\d[\d,]*\s*(?:천\s*)?만)?)/.exec(q);
+    const pub = (pm && G.moneys(pm[1])[0] ? G.moneys(pm[1])[0].v : ms.slice().sort((x, y) => y.v - x.v)[0].v) * 1e4;
+    const age = (/만?\s*(\d{2})\s*세/.exec(q) || [])[1], yrs = (/(\d{1,2})\s*년\s*(?:동안\s*)?(?:보유|가졌|갖고|살았)/.exec(q) || [])[1];
+    const half = TX.compTax({ prices: [pub / 2], one: false }), one = TX.compTax({ prices: [pub], one: true, age: +age || 0, years: +yrs || 0 });
+    const sum = half.total * 2, W = x => wonX(Math.round(x / 1e4)), better = sum < one.total ? 'joint' : sum > one.total ? 'one' : 'same';
+    const head = `부부 50:50 공동명의면 종부세는 각자 9억 원 공제로 ${half.base > 0 ? `한 사람 ${W(half.total)} × 2명 = ${W(sum)}` : '두 사람 모두 0원(공제 안)'}이고, 1세대 1주택 특례로 신청하면 ${W(one.total)}이에요 — ${better === 'joint' ? '각자 9억 공제가 더 적어요' : better === 'one' ? '특례 신청이 더 적어요' : '두 방법이 같아요'}`;
+    const nums = [
+      { k: '공동명의(각자 9억 공제)', v: half.base > 0 ? W(sum) : '0원', s: `한 사람 공시가격 ${W(pub / 2)} − 공제 9억 원 = ${half.base > 0 ? `과세표준 ${W(half.base)} → ${W(half.total)}(농어촌특별세 포함) × 2명` : '공제 안이라 종부세 없음'}` },
+      { k: '1세대 1주택 특례 신청', v: W(one.total), s: `공시가격 ${W(pub)} − 공제 12억 원${one.credit ? ` · 고령·장기보유 세액공제 ${Math.round(one.creditRate * 100)}%` : ''} (종합부동산세법 제10조의2 — 9월 16~30일 신청)` },
+      { k: '재산세', v: W(one.props.reduce((s2, x) => s2 + x.total, 0)), s: '집 한 채 기준 세액을 지분대로 나눠 내요 — 공동명의로 합계가 줄지 않아요' }
+    ];
+    const lines = ['특례는 부부 가운데 한 사람을 납세자로 보고 1세대 1주택처럼 계산해요(나이·보유 기간 세액공제는 그 사람 기준).', /\d{2}\s*세/.test(q) ? '' : '나이(만 60세 이상)·보유 기간(5년 이상)이 길면 특례 쪽 세액공제가 커져 결과가 바뀔 수 있어요.'].filter(Boolean);
+    return ok({ head, nums, lines, asOf: `세법 기준일 ${TX.AS_OF || ''}`.trim() }, {}, [{ t: '종합부동산세법 제8·9·10조의2(국가법령정보센터)', url: 'https://www.law.go.kr/법령/종합부동산세법' }]);
+  }
+
   function giftAcqCard(q, G, TX) {
     if (!/증여/.test(q) || !/취득세/.test(q) || !TX || !TX.giftTax || !TX.giftAcqTax) return null;
     if (/(부담부|대출\s*(?:끼|승계|넘)|전세\s*(?:끼|승계)|손자|손녀|손주|상가|건물|토지|땅|오피스텔|분양권|입주권|법인)/.test(q)) return null;   // 빚 넘기기·세대생략·주택 아닌 것은 다른 계산(길잡이 증여·종류별 안내)
@@ -473,6 +494,7 @@
       if (kind === 'info') { const zc = await zordCard(q, P); if (zc) return zc; }   // 용도지역 건폐율·용적률은 지역 조례 값(계산·주제 카드보다 먼저)
       if (kind === 'calc' || kind === 'topic') {   // 증여 취득세 + 증여세(매매 세율로 계산하던 것 — 12/16)
         let gc = null; try { gc = giftAcqCard(q, G, root.JDJ_TAX || req('../tax/tax-engine.js')); } catch (e) { gc = null; } if (gc) return gc;
+        let jc = null; try { jc = jointCptCard(q, G, root.JDJ_TAX || req('../tax/tax-engine.js')); } catch (e) { jc = null; } if (jc) return jc;
       }
       if (kind === 'calc' || kind === 'info' || kind === 'topic') {
         const mc = mathCard(q, G);
@@ -589,12 +611,12 @@
         /* 상가·건물·토지·농지·오피스텔·법인 주택의 취득세·양도세·중개보수·전환율·보유세(대표 12/10 22:27): 주택 계산기로 보내지 않고 종류별 공용 함수 카드(guide-core INFO id kind_*) */
         if (G.infoAnswer) { const K = G.infoAnswer(q, { tool: true }); if (K && /^kind_/.test(K.id)) { const sr = (K.src || []).map(k => D.src && D.src[k]).filter(Boolean).map(x => ({ t: x.nm, url: x.url || '' })); const o = ok(K, {}, sr); o.value.calc = K.id; return o; } }
         /* 주택 계산기가 맞지 않는 질문은 계산기 몫이 아님(실제 AI 대량 시험 12/10): 땅·농지·임야 양도세(주택 수를 되물음 — M2329) · 청약 계약금·중도금·전매·일정(가점 생년월일을 되물음 — M1225) */
-        const qh = q.replace(/집\s*사보는|처음\s*집|무주택\S*/g, '');   // '무주택'(이미 말한 조건이 붙은 질문)의 '주택'은 집 종류가 아님
+        const qh = q.replace(/집\s*사보는|처음\s*집|무주택\S*|(?:비|非)\s*주택|주택\s*(?:외|이\s*아닌|아닌|아님|말고)/g, '');   // '주택 외 부동산 기준'(12/23 재시험 MX050 — AI 가 calc_card 에 이렇게 적어 주택 계산기 3,960만으로 감)   // '무주택'(이미 말한 조건이 붙은 질문)의 '주택'은 집 종류가 아님
         if (/(토지|땅|임야|농지|대지|나대지)/.test(q) && !/(아파트|주택|빌라|오피스텔|집)/.test(qh)) return nomatch();
         /* 전세·월세에 들어가는 세입자 돈 질문은 매매 대출 한도 계산기 몫이 아님(집값을 되묻던 것) → 안내(rule_info 전세대출 보통 한도)로 */
         if (G.infoAnswer && /(전세|월세|보증금)/.test(q) && (G.infoAnswer(q.replace(/\s*(?:현금|연봉)\s*\S+|\s*무주택/g, m => m), { tool: true }) || {}).id === 'rent_in') return nomatch();
         /* 상가·건물·오피스텔 취득세는 주택 계산기(1~3%) 몫이 아님 → 안내(rule_info 4.6%)로(부동산 종류×세금 조합 점검 12/11) */
-        if (/취득세/.test(q) && /(상가|건물|빌딩|근생|근린생활|오피스텔|공장|창고|사무실|지식산업센터)/.test(q) && !/(아파트|빌라|다세대|연립|단독|다가구|주택|분양권|입주권)/.test(qh)) return nomatch();
+        if (/취득세/.test(q) && /(상가|건물|빌딩|근생|근린생활|오피스텔|공장|창고|사무실|지식산업센터)/.test(q) && !/(아파트|빌라|다세대|연립|단독|다가구|주택|분양권|입주권)/.test(qh)) return { ok: false, why: 'nomatch', hint: '상가·건물·오피스텔 취득세는 주택 계산기가 아니라 acq_tax(kind comm·building·offi, price, houses 1)로 — 4.6%(취득세 4%·지방교육세 0.4%·농어촌특별세 0.2%)' };
         if (/(청약|분양|당첨)/.test(q) && /(계약금|중도금|잔금|전매|일정|공고|발표)/.test(q) && !/(가점|점수|몇\s*점)/.test(q)) return nomatch();
         const st = G.chatStart(q, D, ctx, { m: {}, from: {} }); if (!st.id) return nomatch();
         const sc = D.sc.find(x => x.id === st.id); if (!sc) return nomatch();
