@@ -84,6 +84,7 @@
     stats: '<path d="M4 20V11M10 20V5M16 20v-7M21 20H3"/>',
     map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>',
     buy: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M12 12.5v4M10 14.5h4"/>',
+    reg: '<path d="M6 3.5h9l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/><path d="M15 3.5V8h4M8.5 12h7M8.5 15.5h5"/>',
     jsafe: '<path d="M12 3.5 4.5 6.5v5.5c0 4.4 3.2 7.6 7.5 8.5 4.3-.9 7.5-4.1 7.5-8.5V6.5z"/><path d="m9 12 2 2 4-4"/>',
     cy: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="m12 12.5.9 1.8 2 .3-1.4 1.4.3 2-1.8-1-1.8 1 .3-2-1.4-1.4 2-.3z"/>',
     loan: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',
@@ -97,7 +98,7 @@
      아니면 첫 칸은 부동산 통계(stats/ — 종류별 거래량·월별 흐름, engine #109·calc #380). 지도(map/)와 같은 켜기 값. 미래가치 코드는 지우지 않음 */
   function fvOn() { try { return (window.JDJ_SITE && window.JDJ_SITE.FUTURE_ENABLED === true) || /[?&]preview=fv(&|$)/.test(location.search) || localStorage.getItem('jdj_fv_preview') === '1'; } catch (e) { return false; } }
   var GO = [
-    fvOn() ? ['value/', 'value', '미래가치'] : ['stats/', 'stats', '부동산 통계'], ['map/', 'map', '지도·시세'], ['buy/', 'buy', '내 집 마련'],
+    fvOn() ? ['value/', 'value', '미래가치'] : ['stats/', 'stats', '부동산 통계'], ['map/', 'map', '지도·시세'], ['registry/', 'reg', '등기부 분석'],
     ['jeonse/safety/', 'jsafe', '전세 안전'], ['chungyak/', 'cy', '청약·분양'], ['loan/', 'loan', '대출 한도'],
     ['tax/', 'tax', '세금 계산'], ['check/', 'check', '매물 평가'], ['all/', 'all', '전체 기능']
   ];
@@ -106,7 +107,7 @@
   var STRATS = [
     ['switch/', 'sw', '내 집 갈아타기', '매도·매수 자금', 'st-main', ''],
     ['switch/timing/', 'timing', '전월세 갈아타기 타이밍', '', 'st-hi', '24개월 비교'],
-    ['buy/', 'buy', GO[2][2], '예산·대출', '', ''],
+    ['buy/', 'buy', '내 집 마련', '예산·대출', '', ''],
     ['jeonse/safety/', 'jsafe', '전세 안전 진단', '보증금 점검', '', '']
   ];
   /* 어떤 부동산인가요(대표 12/16·12/17·12/19 원룸·투룸 추가 — 11칸, 줄 맞춤은 home2.css) '모든 종류의 부동산 카테고리가 보이게', engine #381) — 누르면 그 종류의 지역 통계 검색 → 그래프 → 지도로 이어지는 화면.
@@ -130,7 +131,7 @@
     rent: '<circle cx="8" cy="12" r="4"/><path d="M12 12h8.5M17 12v3M20 12v2.5"/>',
     oneroom: '<path d="M3 19.5V9.5M3 15h18v4.5M21 15v-2.5a2.5 2.5 0 0 0-2.5-2.5H11v5"/><circle cx="7" cy="12" r="1.8"/>'
   };
-  var EX = ['우리 집 시세', '전세 3억 추천', '양도세 계산', '등기부 확인', '청약 가점'];
+  var EX = ['우리 집 시세', '전세 3억 추천', '양도세 계산', GO[2][2], '청약 가점'];
   var KAKAO = 'https://pf.kakao.com/_UxnzuV';
 
   function skel() { return '<div class="h2-lab">' + TODAY_T + '</div><div class="h2-sk w"></div><div class="h2-sk"></div>'; }
@@ -207,7 +208,7 @@
         if (vh && vh.bar) vh.bar.classList.add('h2-vbar');
       } catch (e) {}
     }
-    m.querySelector('.h2-ex').addEventListener('click', function (e) { var b = e.target.closest('[data-ex]'); if (b) ask(b.getAttribute('data-ex')); });
+    m.querySelector('.h2-ex').addEventListener('click', function (e) { var b = e.target.closest('[data-ex]'); if (!b) return; var ex = b.getAttribute('data-ex'); if (ex === GO[2][2]) { location.href = SITE + 'registry/'; return; } ask(ex); });
     $('h2Pwa').addEventListener('click', function () { if (window.JDJ_PWA && window.JDJ_PWA.install) window.JDJ_PWA.install(); });
     $('h2More').addEventListener('click', function () {
       var p = $('h2Pan'), open = p.hidden; p.hidden = !open;
