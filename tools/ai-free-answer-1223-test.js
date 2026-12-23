@@ -20,16 +20,25 @@ let fail = 0, n = 0; const check = (k, ok, x) => { n++; if (!ok) { fail++; conso
   check('① 앞 계산 질문을 이어 바꾸는 짧은 말(\'해운대 말고 수영구는?\')은 계산 카드 유지', /말고\|는\\s\*\[\?？\]\?\$/.test(HS) && /CALC_Q\.test\(lastU\)/.test(HS));
   const S2 = AS.build({ kind: 'ai', t: '답', tbl: { cap: '예정 공고', head: ['단지'], rows: [['A']] }, tbl2: { cap: '비교군 지난 청약 결과 — 최근 모집공고 순', head: ['단지', '경쟁률'], rows: [['B', '7.3:1']] } });
   check('③ 청약 예정 공고 표 아래 주변 지난 당첨 결과 표(tbl2)도 화면 표로', S2.tables.length === 2 && S2.tables[1].rows[0][1] === '7.3:1' && /hy\.tbl2 = \{ cap: v\.tbl\.cap/.test(HS), S2.tables.map(t => t.cap));
+  /* 주제 바뀜(ChatGPT 12/23 운영 재현: 집합건물·월세 대화 뒤 청약 질문이 '토지를 월세 150만 원에 임차' 조건표를 끌고 옴) */
+  const U = ['서울 마포구 공덕동 오피스텔 호실 시세 얼마야? 월세 150 받을 수 있어?', '그 호실 대지권은 어떻게 확인해?'];
+  check('④ 새 주제(청약) 질문은 앞 대화 조건(월세 150)을 끌고 오지 않음 · \'그 집 팔면\'·\'세금까지 생각하면?\'·\'5년 보유 후 6억에 판다면\' 같은 이어 묻기는 유지',
+    H.topicSwitch('결혼한 지 2년 됐고 청약저축 내 명의로 7년 2개월 납입했고 경기도 성남시 분당구에 거주 중인데 어떤 청약 넣으면 좋을까?', { users: U }) === true
+    && H.topicSwitch('그 집 팔면 양도세는 얼마나 나와? 5년 보유', { users: ['마포 래미안 시세 얼마야?'] }) === false
+    && H.topicSwitch('세금까지 생각하면?', { users: ['그럼 상가 5억에 월세 250이면?'] }) === false
+    && H.topicSwitch('팔 때 양도세는? 5년 보유 후 6억에 판다면', { users: ['대출 3억 받으면 수익률은? 금리 4.5%', '세금까지 생각하면?'] }) === false);
   /* ② 청약 가점 */
   const a1 = await AT.TOOLS.chungyak.run({ acc_years: 7 }, {}), a2 = await AT.TOOLS.chungyak.run({ acc_years: 7, rough: 'y' }, {}), a3 = await AT.TOOLS.chungyak.run({ nohome_years: 5, deps: 3, acc_years: 10 }, {});
   check('② 통장 7년만 → 일부 점수(9점) 안 내고 무주택 기간·부양가족 수를 한 번에 물음(왜 묻는지·대충 선택)', !a1.ok && a1.need.join() === 'nohome_years,deps' && /무주택 기간.*부양가족 수.*를 함께 알려 주세요/.test(a1.ask.t) && /이걸 여쭤보는 이유/.test(a1.ask.why) && a1.ask.opts.indexOf('대충 범위로 알려 줘') >= 0, a1);
   check('② \'대충\'(rough y)이면 빠진 항목은 최저~최고 범위로(16~76점)와 가정을 밝힘 · 세 항목 다 있으면 총점 44점', a2.ok && a2.value.range.join() === '16,76' && /대충/.test(a2.value.calcView.result.label) && a3.ok && a3.value.total === 44 && a3.value.calcView.result.value === '44점', [a2.value && a2.value.range, a3.value && a3.value.total]);
   check('② 도구 설명: 일부 점수만 내지 말고 그 질문을 · 대충이면 rough y', /일부 점수만 내지 말고 그 질문을 하세요/.test(AT.TOOLS.chungyak.d) && /rough y/.test(AT.TOOLS.chungyak.d) && AT.TOOLS.chungyak.d.length <= 600);
+  const b1 = await AT.TOOLS.chungyak.run({ acc_months: 86, nohome_years: 3, deps: 1 }, {}), b2 = await AT.TOOLS.chungyak.run({ acc_months: 86, deps: 1, homeown: 'y' }, {}), b3 = await AT.TOOLS.chungyak.run({ acc_months: 86, nohome_years: 3, deps: 1, spouse_acc_months: 30 }, {});
+  check('② 통장 7년 2개월(86개월) → 9점(공용 청약 엔진 점수표) · 집 있음 → 무주택 0점(물을 필요 없음) · 배우자 통장 2년 6개월 → +3점(17점 한도)', b1.ok && b1.value.total === 27 && /7년 2개월/.test(b1.value.head) && b2.ok && b2.value.total === 19 && b3.ok && b3.value.total === 30, [b1.value && b1.value.head, b2.value && b2.value.total, b3.value && b3.value.total]);
   /* ② 근거: '결혼 2년'의 2 를 무주택 2년으로 넣거나 부양가족 0명을 지어 넣지 않음 — 가점 항목은 그 말 가까이의 숫자만 */
   const g1 = H.groundArgs('chungyak', { nohome_years: 2, deps: 0, acc_years: 7 }, ['결혼 2년, 청약저축 본인 7년2개월, 성남 분당, 어떤 청약?'], [], { today: '2026-12-23' });
   const g2 = H.groundArgs('chungyak', { nohome_years: 3, deps: 1, acc_years: 7 }, ['무주택 3년이고 부양가족은 아내 1명이야', '결혼 2년, 청약저축 본인 7년2개월, 성남 분당, 어떤 청약?'], [], { today: '2026-12-23' });
   check('② 청약 가점 항목 근거: \'결혼 2년\'→무주택 2년·부양가족 0명은 막고 통장 7년만 통과 · \'무주택 3년·부양가족 1명\'은 통과', g1.miss.join() === 'nohome_years,deps' && g1.args.acc_years === 7 && g2.miss.length === 0, [g1, g2.miss]);
-  check('② 가정(assume)으로 청약 가점 항목을 채우지 않음 · 빠지면 도구의 되묻기(규칙 50 \'흔한 값 넣고 다시\' 안 붙임)', /chungyak: \{ nohome_years: 1, deps: 1, acc_years: 1 \}/.test(HS) && /res\.ask\.key === 'cy_score'/.test(HS));
+  check('② 가정(assume)으로 청약 가점 항목을 채우지 않음 · 빠지면 도구의 되묻기(규칙 50 \'흔한 값 넣고 다시\' 안 붙임)', /chungyak: \{ nohome_years: 1, deps: 1, acc_years: 1 \}/.test(HS) && /res\.ask\.key === 'cy_score'\) res = Object\.assign\(\{\}, res, \{ retry: '규칙 50\(청약 가점\)/.test(HS));
   /* ③ 청약 공고·주변 결과 */
   const FX = path.join(__dirname, 'fixtures', 'cy'), get = p => { try { return JSON.parse(fs.readFileSync(path.join(FX, p.replace(/\//g, '_') + '.json'), 'utf8')); } catch (e) { return null; } };
   const J = get('chungyak/notices'), ix = get('index');

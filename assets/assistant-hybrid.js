@@ -592,10 +592,12 @@
       /* engine #440 P0(12/22 운영 재시험 M2TAX#1 '매도가도 7억 원이라고 가정할 경우 양도세 0원'): 양도세 판 값이 산 값과 같은데 사용자가 그 금액을 '팔·매도·양도' 말과 함께 쓴 적이 없으면 AI 가 지어낸 판 값 → 묻기 */
       /* 판 값은 사용자가 '팔·매도·양도' 말과 함께 말한 금액이거나 시세 도구 결과 금액일 때만(앞 답에서 AI 가 예로 든 '8억'으로 계산하던 것 — 12/22 TX3) */
       /* 청약 가점 항목은 그 말 가까이에 있는 숫자만(운영 12/23 '결혼 2년 …'의 2를 무주택 2년으로, 부양가족을 0명으로 넣어 '20점'을 지어내던 것) */
-      if (name === 'chungyak' && (k === 'nohome_years' || k === 'deps' || k === 'acc_years')) {
+      if (name === 'chungyak' && (k === 'nohome_years' || k === 'deps' || k === 'acc_years' || k === 'acc_months' || k === 'spouse_acc_months')) {
         const all = texts.join(' \n '), num = re => { const m = re.exec(all); return m ? +m[1] : null; };
         if (k === 'nohome_years') ok = num(/무주택[^\d\n]{0,8}(\d{1,2})\s*년/) === +v;
         else if (k === 'acc_years') { const m = /(통장|청약\s*(?:저축|예금|부금)|가입)[^\d\n]{0,10}(\d{1,2})\s*년/.exec(all); ok = !!m && +m[2] === Math.floor(+v); }
+        else if (k === 'acc_months' || k === 'spouse_acc_months') { const sp = k === 'spouse_acc_months', re = sp ? /(배우자|아내|남편|와이프)[^\n]{0,14}?(?:통장|청약|가입)[^\d\n]{0,8}(\d{1,2})\s*년(?:\s*(\d{1,2})\s*개월)?/g : /(통장|청약\s*(?:저축|예금|부금)|가입|납입)[^\d\n]{0,10}(\d{1,2})\s*년(?:\s*(\d{1,2})\s*개월)?/g;
+          ok = [...all.matchAll(re)].some(m => +m[2] * 12 + (+m[3] || 0) === +v); }
         else ok = num(/부양\s*가족[^\d\n]{0,12}(\d)\s*명/) === +v || (+v === 0 && /(부양\s*가족\s*(?:은|는)?\s*(?:없|0)|혼자\s*살|1인\s*가구)/.test(all));
       }
       if (name === 'transfer_tax' && k === 'salep') ok = saleSaid(+v, texts) || prior.some(p => p && /^(recent_trades|danji_find|danji_compare|market_lookup|parcel_info|nonres_rank)$/.test(p.tool) && p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(Math.round(+v))) >= 0);
@@ -611,9 +613,14 @@
     /* 양도세 'N년 보유 후 6억에 판다면'(운영 12/23 20턴 대화 L2-14): 사용자는 날짜 대신 보유 기간을 말함 — AI 가 넣은 산 날·판 날의 해 차이가 그 N년과 같으면 지어낸 값이 아님(같은 보유 기간이면 세금이 같음).
        판 날을 빼고 산 날만 넣었으면 오늘 기준 N년 전과 같을 때 */
     if (name === 'transfer_tax' && (miss.indexOf('acq') >= 0 || miss.indexOf('sale_date') >= 0)) {
-      const m = /(\d{1,2})\s*년\s*(?:동안\s*)?(?:보유|갖고|가지고|들고|있다가|살다가|뒤|후|지나)/.exec(texts.join(' ')), N = m ? +m[1] : 0;
+      /* 마지막으로 말한 보유 기간('7년 보유가 아니라 5년 보유 후' → 5년 — ChatGPT 12/23 검증) */
+      const HRX = /(\d{1,2})\s*년\s*(?:동안\s*)?(?:보유|갖고|가지고|들고|있다가|살다가|뒤|후|지나)/g, ms0 = [...String(texts[0] || '').matchAll(HRX)], ms = ms0.length ? ms0 : [...texts.slice(1).join(' ').matchAll(HRX)], N = ms.length ? +ms[ms.length - 1][1] : 0;   // 이번 말 먼저, 없으면 앞 말
       const yr = x => +String(x || '').slice(0, 4) || 0, ya = yr(args && args.acq), ys = args && args.sale_date ? yr(args.sale_date) : y0;
-      if (N > 0 && ya > 0 && ys > 0 && ys - ya === N) { ['acq', 'sale_date'].forEach(k => { if (args[k] != null && miss.indexOf(k) >= 0) { out[k] = args[k]; miss.splice(miss.indexOf(k), 1); } }); }
+      /* 달·날까지 넣었으면 실제 만 보유 기간이 N년이어야(2021-12-31 → 2026-01-01 은 만 4년 — ChatGPT 12/23 검증) */
+      const fine = x => /^\d{4}-\d{2}/.test(String(x || '')), ym = x => { const m2 = /^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(String(x)); return m2 ? +m2[1] * 12 + +m2[2] - 1 + (m2[3] ? (+m2[3] - 1) / 31 : 0) : 0; };
+      const sdv = args && args.sale_date ? args.sale_date : (ctx && ctx.today) || '';
+      const heldOk = fine(args && args.acq) && fine(sdv) ? Math.floor((ym(sdv) - ym(args.acq)) / 12 + 1e-9) === N : ys - ya === N;
+      if (N > 0 && ya > 0 && ys > 0 && heldOk) { ['acq', 'sale_date'].forEach(k => { if (args[k] != null && miss.indexOf(k) >= 0) { out[k] = args[k]; miss.splice(miss.indexOf(k), 1); } }); }
     }
     /* 주택 외(상가·건물·토지·농지) 양도세는 집 수와 상관없음 — 도구가 hh 1 로 계산(설명 그대로). 집 수 근거가 없다고 되묻지 않게(취득세 houses 와 같은 원인) */
     if (name === 'transfer_tax' && /^(comm|building|land|farmland)$/.test(String((args && args.kind) || '')) && miss.indexOf('hh') >= 0) { miss.splice(miss.indexOf('hh'), 1); out.hh = 1; }
@@ -1081,7 +1088,20 @@
   /* 대표 12/21 22:53 '외부 AI 가 직접 이해하고 집예보 수치만 넣는다' (나)단계: 시세 조회(단지·지역 매매·전월세)는 낱말 규칙이 미리 계산해 카드로 먼저 붙이지 않고
      AI 가 질문을 이해한 뒤 market_lookup·danji_find·recent_trades 도구를 직접 부름(필지 parcel_info 는 (가)단계에서 이미). AI 장애 때 길잡이 경로는 그대로 */
   const AI_SELF = { market_lookup: 1 };
-  async function chatAnswer(gw, E, t, info, hst) {
+  /** 주제 바뀜: 이번 말이 스스로 선 질문(25자 이상)이고, 주제(청약·세금·임차·대출·매매 시세)가 앞 두 사용자 말과 하나도 겹치지 않으며, 앞 대상을 가리키는 말('그 집·아까')이 없을 때 */
+  const TOPIC = { cy: /(청약|분양|특공|특별\s*공급|가점|당첨|커트라인)/, tax: /(취득세|양도세|양도소득세|종부세|종합부동산세|재산세|증여세|상속세|세금)/, lease: /(전세|월세|보증금|임대료|세입자|임차)/, loan: /(대출|LTV|DSR|이자|금리)/i, buy: /(시세|실거래|매매|사면|살까|매수|팔면|매도)/ };
+  const topicsOf = x => Object.keys(TOPIC).filter(k => TOPIC[k].test(String(x || '')));
+  function topicSwitch(t, info) {
+    const q = String(t || '').trim(); if (q.length < 25 || /(그\s*(집|호실|단지|건물|땅|곳|거|오피스텔|아파트|상가)|이\s*(집|호실|단지|건물)|앞에서|아까|방금|위에서|말한|말씀한)/.test(q)) return false;
+    const cur = topicsOf(q); if (!cur.length) return false;
+    const us = (info && Array.isArray(info.users) && info.users.length ? info.users.map(String) : ((info && info.turns) || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).filter(x => x.trim() !== q).slice(-2);
+    if (!us.length) return false;
+    const prev = new Set([].concat(...us.map(topicsOf))); if (!prev.size) return false;
+    return cur.every(k => !prev.has(k));
+  }
+  async function chatAnswer(gw, E, t, info0, hst) {
+    /* 주제가 바뀐 새 질문이면 앞 대화의 사실·조건표(월세 150·토지 임차)를 이번 질문에 끌고 오지 않음(운영 12/23 ChatGPT 재현: 집합건물·월세 대화 뒤 청약 질문에 '분당구에서 토지를 월세 150만 원에 임차하려는 상황이라면…') — AI 는 대화 흐름(turns)을 그대로 봄 */
+    const sw = topicSwitch(t, info0), info = sw ? Object.assign({}, info0, { users: [], turns: [], bots: [], ctxCard: null }) : info0;
     const shopOnly = shopRequest(t, info);
     const T = TL(), card = (info.turns || []).filter(x => x && x.k === 'card').map(x => String(x.t || ''));
     const texts = [t].concat((info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat(Array.isArray(info.users) ? info.users.map(String).slice(-40) : []).concat(card), prior = [];   // 대화 전체 사용자 말도 근거(최근 6줄 밖 연봉·현금 — 도구 인자에서 빠지지 않게)
@@ -1093,7 +1113,7 @@
     const DS = DSC(), scope = DS ? scopeOf(t, info, E) : null, blk = DS && scope ? DS.blockOf(scope) : '';
     pre.forEach(p => prior.push({ tool: p.tool, r: p.r }));
     if (typeof info.onPre === 'function') { const pc = preCard(pre); if (pc) try { info.onPre(pc); } catch (e) { /* 화면 쪽 실패는 답에 영향 없음 */ } }   // v20 먼저 보여 주기
-    const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today, hq: info.hq || '', known: info.parcelQ ? '' : knownOf(t, info), ctab: info.parcelQ ? '' : ctabOf(t, info, E), pre, preMs }, async (name, args) => {   // parcelQ: 새 주소 질문 — 앞 대화의 금액 조건표는 보내지 않음(대화는 보냄)
+    const r = await gw.chat({ text: t, turns: info0.turns || [], pending: null, tools: T.NAMES, today: E.today, hq: info.hq || '', known: info.parcelQ ? '' : knownOf(t, info), ctab: info.parcelQ ? '' : ctabOf(t, info, E), pre, preMs }, async (name, args) => {   // parcelQ: 새 주소 질문 — 앞 대화의 금액 조건표는 보내지 않음(대화는 보냄)
       if (shopOnly && name === 'budget_search') return { ok: false, why: 'non_housing_search', need: ['상업용 조건을 유지하세요. 주택 검색 결과로 대체하지 말고 상업용 자료의 확인 범위와 추가 확인 방법을 안내하세요.'] };
       if (blk && DS.HOUSE_BUY_TOOLS[name]) { const gd = Object.assign({ tool: name }, DS.guide(scope, name)); prior.push({ tool: name, r: gd }); return gd; }   // calc #385: 한도 숫자 없이 안내
       /* calc #385(ChatGPT 12/20 06:33 MX029#2): 막힌 대화(상가·임차)라도 '금리가 오르면 이자가 얼마나 늘어요'는 부동산 종류와 무관한 단순 이자 계산 — 한도 안내로 바꾸지 않고 규칙 안내(rule_info rate_rise)로 */
@@ -1170,7 +1190,8 @@
       }
       if (assumed && res && typeof res === 'object') res = Object.assign({}, res, { assumed: '가정: ' + assumed });
       /* 도구가 값이 모자라다(need·args)고 하면, 가정할 수 있는 칸이면 AI 에게 '흔한 값을 그 인자에 넣어 다시 부르라'고 알려 줌(12/16 재시험 — assume 은 적고 값은 안 넣어 need 로 끝난 afford·chungyak·calc_card) */
-      if (res && !res.ok && (res.why === 'need' || res.why === 'args') && !(res.ask && res.ask.key === 'cy_score')) { const sp2 = (T.TOOLS[name] || {}).args || {}, nd = [].concat(res.need || [], res.miss || [], res.bad || []).filter(k => sp2[k] && { money: 1, int: 1, when: 1, enum: 1 }[sp2[k].type]);
+      if (res && !res.ok && res.ask && res.ask.key === 'cy_score') res = Object.assign({}, res, { retry: '규칙 50(청약 가점): 사용자 글에 있는 항목(무주택 기간·부양가족 수·통장 기간)은 인자로 넣어 다시 부르고, 글에 없는 항목은 지어내지 말고 ask 의 질문을 그대로 하세요(일부 점수만 말하지 않기)' });
+      else if (res && !res.ok && (res.why === 'need' || res.why === 'args')) { const sp2 = (T.TOOLS[name] || {}).args || {}, nd = [].concat(res.need || [], res.miss || [], res.bad || []).filter(k => sp2[k] && { money: 1, int: 1, when: 1, enum: 1 }[sp2[k].type]);
         if (nd.length) res = Object.assign({}, res, { retry: `규칙 50: ${nd.join('·')} 를 가장 흔한 경우로 가정해 그 인자에 값으로 넣고 assume 에 가정을 적어 이 도구를 다시 부르세요(되묻기로 끝내지 않기)` }); }
       prior.push({ tool: name, r: res }); return res;
     });
@@ -1638,7 +1659,7 @@
   }
   const cssOf = () => ((AV() || {}).CSS || '');   // 글 모양(CSS)도 assets/answer-render.js 로(12/22)
 
-  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, cyPre, rsCases, CALC_Q, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
+  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, cyPre, rsCases, CALC_Q, topicSwitch, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);
