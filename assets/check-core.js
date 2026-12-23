@@ -369,12 +369,45 @@
     if (qc && nc && sc >= 0.3) sc += qc === nc ? 0.5 : -1;   // 차수는 이름이 어느 정도 맞을 때만(상지리츠빌4차 ≠ 이편한세상4차)
     return sc;
   }
+  /** 글에 쓴 이름이 단지 이름에 얼마나 들어 있나(0~1, 글 쪽 두 글자 묶음 기준) — '삼성래미안' ↔ '강변래미안' 0.5, ↔ '당산삼성래미안4차' 1.
+      차수·'아파트'·끝 '단지'·단지 이름 앞 동 이름은 빼고 봐요(12/23 대표 지시 — 이름 비슷한 다른 단지를 바로 고르지 않게) */
+  function nameCover(q, name, dong) {
+    var dn = String(dong || '').split(' ').pop().replace(/\d*동(\d+가)?$/, ''), strip = function (s) { s = nmNorm(s).replace(/\d+차/g, '').replace(/단지$/, ''); return dn && s.indexOf(dn) === 0 && s.length > dn.length + 1 ? s.slice(dn.length) : s; };
+    var qs = strip(q), ns = strip(name); if (!qs || !ns) return 0;
+    if (ns.indexOf(qs) >= 0) return 1;
+    var a = grams(qs), b = grams(ns); if (!a.n) return 0;
+    var c = 0; for (var k in a.g) if (b.g[k]) c++;
+    return c / a.n;
+  }
+  /** 바로 고른 단지보다 글 이름을 더 많이 담은 단지가 같은 지역에 있나 → 그 단지들(있으면 바로 고르지 말고 물어봐요). 글에 차수가 있으면 차수가 같은 단지만 셈 */
+  function betterNamed(q, sel, pool) {
+    if (!sel || !q) return [];
+    var best = function (d) { return [d.apt].concat(d.al || []).reduce(function (m, n) { return Math.max(m, nameCover(q, n, d.dong)); }, 0); };
+    var s0 = best(sel); if (s0 >= 0.99) return [];
+    var qc = chaOf(q);
+    return (pool || []).filter(function (d) { return d && d.key !== sel.key && (!qc || chaOf(d.apt) === qc) && best(d) > s0 + 0.2 && best(d) >= 0.75; });
+  }
   /** 자료의 동('영월읍 하송리'·'송천동1가')이 글의 동·읍·면·리와 맞나(글에 '하송리'만 써도) */
+  /* 법정동 맞추기(12/23 대표 지시 — 주소+법정동 교차 확인): 글에 쓴 동이 자료의 법정동과 이름만 조금 다를 때
+     · 자료 '성수동1가'·'당산동3가' ↔ 글 '성수동'·'당산동' (법정동 '…동N가')
+     · 글 행정동 '성수1가1동' → 법정동 '성수동1가', '잠실3동'·'목1동'·'상계10동' → '잠실동'·'목동'·'상계동'
+     이름이 다른 동(성수동 ↔ 송정동)은 여전히 안 맞아요 */
+  function dongVariants(w) {
+    w = String(w || ''); var out = [w], m;
+    if ((m = /^(.+?)(\d+)가\d*동$/.exec(w))) out.push(m[1] + '동' + m[2] + '가', m[1] + m[2] + '가');
+    else if ((m = /^(.+?)\d+동$/.exec(w)) && m[1].length >= 1) out.push(m[1] + '동');
+    return out;
+  }
+  function legalBase(w) { var m = /^(.+동)\d+가$/.exec(String(w || '')); return m ? m[1] : ''; }
   function dongHit(dd, dong) {
     if (!dong) return true; dd = String(dd || '');
     if (dd === dong) return true;
     var a = dd.split(' '), b = String(dong).split(' ');
-    return b.every(function (w) { return a.indexOf(w) >= 0; });
+    return b.every(function (w) {
+      if (a.indexOf(w) >= 0) return true;
+      var vs = dongVariants(w);
+      return a.some(function (x) { return vs.indexOf(x) >= 0 || (legalBase(x) && vs.indexOf(legalBase(x)) >= 0); });
+    });
   }
   /** groups: 단지 묶음 목록({ code, dong, apt, al, n }) → 그 지역(동·읍·면·리 / 시·군·구 이름 sgg — sggOf(code) 로 이름)에서 이름이 맞는 단지(점수 순). 점수 0.4 미만은 버림 */
   function inRegion(groups, reg, name, sggOf) {
@@ -585,7 +618,7 @@
     toMan: toMan, parsePrice: parsePrice, parseArea: parseArea, pickAptBand: pickAptBand, commonPyeongRange: commonPyeongRange, parseFloor: parseFloor, guessType: guessType, nameHint: nameHint, parseListing: parseListing, looksLikeListing: looksLikeListing,
     normTrades: normTrades, floorGroup: floorGroup, floorFactor: floorFactor, evaluate: evaluate, diffWord: diffWord, rankText: rankText, similarBands: similarBands, peers: peers,
     gapCash: gapCash, loanHint: loanHint, yieldOf: yieldOf, commStat: commStat,
-    prefillUrl: prefillUrl, hasAmount: hasAmount, readShare: readShare, stash: stash, take: take,
+    nameCover: nameCover, betterNamed: betterNamed, prefillUrl: prefillUrl, hasAmount: hasAmount, readShare: readShare, stash: stash, take: take,
     cleanSeen: cleanSeen, seenParse: seenParse, seenId: seenId, seenSig: seenSig, seenAdd: seenAdd, seenSet: seenSet, seenDel: seenDel, seenHtml: seenHtml, SEEN_CSS: SEEN_CSS, seenWire: seenWire, takeOpen: takeOpen, OPEN_KEY: OPEN_KEY, TYPE_KO: TYPE_KO, seenLoad: seenLoad, seenSave: seenSave, nearWant: nearWant, priceLine: priceLine, inDong: inDong, nameFirst: nameFirst, tailNumOk: tailNumOk, tailNumClash: tailNumClash, inRegion: inRegion, dongHit: dongHit, nameScore: nameScore, sggNear: sggNear, RADII: RADII, pyToExcl: pyToExcl };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   if (root) root.JDJ_CHECK = API;

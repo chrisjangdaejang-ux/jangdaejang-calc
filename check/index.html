@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<script src="../assets/check-core.js?v=14"></script>
+<script src="../assets/check-core.js?v=15"></script>
 <script>/* 공유하기(안드로이드 [공유] → [집예보])로 받은 글: 다른 스크립트(통계 포함)가 주소를 읽기 전에 꺼내 두고, 주소창에서 바로 지워요(금액이 주소에 남지 않게). 서버·통계로 보내지 않아요. */
 (function () { try { var r = window.JDJ_CHECK.readShare(location.search, location.pathname, location.hash); if (r.text) { window.__JDJ_SHARED = r.text; history.replaceState(null, '', r.clean); } } catch (e) {} })();</script>
 <link rel="manifest" href="../manifest.webmanifest">
@@ -30,8 +30,8 @@
 <script src="../assets/mine-core.js?v=29"></script>
 <script src="../assets/ask-core.js?v=18"></script>
 <script src="../assets/ask.js?v=26"></script>
-<script src="../assets/price-sheet.js?v=37"></script>
-<script src="../assets/plain-words.js?v=23"></script>
+<script src="../assets/price-sheet.js?v=38"></script>
+<script src="../assets/plain-words.js?v=24"></script>
 <script src="../assets/products.js?v=11"></script>
 <script src="../assets/land-core.js?v=3"></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
@@ -411,6 +411,21 @@ async function findApt(query, locationHint) {
   let selected = selectionIsClear ? list[0] : inReg.length === 1 ? inReg[0] : exact.length === 1 ? exact[0] : null;
   /* 글 이름 끝 번호('가락타운2')와 고른 단지 번호('가락타운3')가 다르면 바로 고르지 않고 물어요(화면 실사용 시험 12/22) */
   if (selected && (!CK.tailNumOk(locationHint.name, [selected.apt].concat(selected.al || [])) || CK.tailNumClash(locationHint.name, selected.apt))) selected = null;   // 본 이름 번호가 다르면 별명이 맞아도 물어요
+  /* 이름이 비슷하기만 한 다른 단지를 바로 고르지 않게(12/23 대표 지시 · 화면 실사용 시험 12/23: '당산동 삼성래미안' → '강변래미안'을 바로 골랐음 — 실제는 당산동5가 '당산삼성래미안4차').
+     같은 지역(법정동 '…동N가' 포함)에 글 이름을 더 많이 담은 단지가 있으면 그 단지들을 맨 위에 두고 고르게 해요 */
+  if (selected && locationHint.name && (dong || sgg) && window.JDJ_ASK && window.JDJ_ASK.nameGroups) {
+    const A = window.JDJ_ASK, ng = await A.nameGroups().catch(() => null);
+    const pool = list.concat(ng ? CK.inRegion([...ng.values()], { dong, sgg }, locationHint.name, sggName).filter(d => matchesPlace(d) && matchesNumber(d)) : []);
+    const better = CK.betterNamed(locationHint.name, selected, pool);
+    if (better.length) {
+      const sds = [...new Set(better.map(d => d.sd).filter(Boolean))];
+      if (sds.length && A.loadSido) await Promise.all(sds.map(sd => A.loadSido(sd).catch(() => null)));
+      const G = (A.groups && A.groups()) || new Map();
+      const full = better.map(d => list.find(x => x.key === d.key && x.code === d.code) || G.get(d.sd + '|' + d.key)).filter(Boolean);
+      full.slice().reverse().forEach(d => { const i = list.indexOf(d); if (i >= 0) list.splice(i, 1); list.unshift(d); });
+      if (full.length) selected = null;
+    }
+  }
   S.hint = (r && r.hint) || null;
   return { list: list.slice(0, 8), selected };
 }
@@ -866,7 +881,7 @@ async function evalApt(o, request) {
     : '<p class="basis" style="margin:0">이 평형 최근 3년 자료에 직거래 기록이 없어요.</p>';
   const dirSepHtml = `<div class="dir-card"><div class="dir-txt"><b>직거래 빼고 보기</b><small id="ckDirSub">${directDeals.length ? `기본: 전체(직거래 ${directDeals.length}건 포함) 표시 중` : '기본: 전체(직거래 포함) 표시 중 · 최근 직거래 없음'}</small></div><label class="dir-sw" aria-label="직거래 빼고 보기"><input type="checkbox" id="ckDirSw" role="switch" aria-checked="false"><span class="track" aria-hidden="true"></span></label></div><div id="ckDirBox" class="ck-dir-box">${dirRowsHtml}</div>`;
   if (r && r.pts.length) {
-    html += `<div class="sec"><h2>${o.kind === 'sale' ? '최근 거래 사이 어디쯤일까요' : '이 평형 최근 매매 거래'}<small>${esc(CK.ymLabel(r.from))}~${esc(CK.ymLabel(r.to))} 매매 실거래 ${r.n}건을 전용 ${area}㎡로 환산해 싼 것부터 놓았어요. 직거래는 아래에서 '직거래'로 함께 보여 드려요.</small></h2>
+    html += `<div class="sec"><h2>${o.kind === 'sale' ? '최근 거래 사이 어디쯤일까요' : '이 평형 최근 매매 거래'}<small>${esc(CK.ymLabel(r.from))}~${esc(CK.ymLabel(r.to))} 매매 실거래 ${r.n}건(직거래 제외)을 전용 ${area}㎡로 환산해 싼 것부터 놓았어요. 직거래는 아래에 '직거래'로 따로 보여 드려요.</small></h2>
       <div class="dots" id="dots"></div>${o.kind === 'sale' ? `<p><b>${esc(CK.rankText(r, o.price))}</b></p>` : ''}${dirSepHtml}</div>`;
   } else {
     html += `<div class="sec"><h2>최근 직거래 내역</h2>${dirSepHtml}</div>`;
@@ -1095,12 +1110,27 @@ function sumText(base, o) {
   const ar = base.area > 0 ? `${Math.round(base.area * 10) / 10}㎡` : '';
   return [base.apt, ar, pr].filter(Boolean).join(' · ');
 }
-function showTop(on) {
+/* 결과를 띄우면 기록 한 칸(jbn·jbl)을 쌓아, 위 '←' 단추와 휴대폰 뒤로 가기가 집으로 나가지 않고 '매물 넣기'로 돌아오게(12/23 대표 지시 — 뒤로가기 위치 불일치).
+   결과 화면에서 다시 평가해도 칸을 더 쌓지 않음. '조건 바꾸기'·'다른 매물'은 그 칸을 거둬 단추 글자가 바로 '← 홈으로'로 돌아옴 */
+const ckState = () => !!(history.state && history.state.ckr);
+function showTop(on, fromPop) {
   document.body.classList.toggle('rtop', !!on); $('ckSum').hidden = !on;
-  if (on) window.scrollTo(0, 0);
+  if (on) {
+    window.scrollTo(0, 0);
+    if (!fromPop && !ckState() && window.JDJ_BACK && JDJ_BACK.st) { try { history.pushState(JDJ_BACK.st({ ckr: 1 }, '매물 넣기'), ''); JDJ_BACK.refresh(); } catch (e) {} }
+  }
 }
-$('ckEdit').addEventListener('click', () => { showTop(false); $('formBox').scrollIntoView({ block: 'start' }); });
-$('ckNew').addEventListener('click', () => { showTop(false); $('res').innerHTML = ''; $('formBox').hidden = true; window.scrollTo(0, 0); const f = S.mode === 'paste' ? $('ptxt') : $('dq'); if (f && !f.closest('[hidden]')) f.focus(); });
+let ckAfterPop = null;
+function ckLeave(fn) { if (ckState()) { ckAfterPop = fn; history.back(); } else fn(); }
+addEventListener('popstate', () => {
+  if (ckState()) return;
+  const fn = ckAfterPop; ckAfterPop = null;
+  if (document.body.classList.contains('rtop')) showTop(false, true);
+  if (fn) fn(); else if (!$('formBox').hidden) $('formBox').scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
+  if (window.JDJ_BACK) setTimeout(() => JDJ_BACK.refresh(), 0);
+});
+$('ckEdit').addEventListener('click', () => { showTop(false); ckLeave(() => $('formBox').scrollIntoView({ block: 'start' })); });
+$('ckNew').addEventListener('click', () => { showTop(false); $('res').innerHTML = ''; $('formBox').hidden = true; ckLeave(() => { window.scrollTo(0, 0); const f = S.mode === 'paste' ? $('ptxt') : $('dq'); if (f && !f.closest('[hidden]')) f.focus(); }); });
 
 /* ───────── 평가 카드(PNG, 이 기기 안 canvas) ───────── */
 async function makeCard(base, o, r) {

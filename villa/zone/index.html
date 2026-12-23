@@ -179,14 +179,7 @@ h1 em{font-style:normal;color:var(--brand-strong)}
 .zsheet-title{font-size:17px;font-weight:900;color:var(--text);line-height:1.3;word-break:keep-all}
 .zsheet-loc{font-size:13px;color:var(--text-sub);margin-top:2px}
 .zsheet-close{flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font-size:18px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
-.zarea-bar{display:flex;align-items:center;gap:6px;margin-top:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}
-.zarea-bar::-webkit-scrollbar{display:none}
-.zarea-lbl{flex:none;font-size:12.5px;font-weight:800;color:var(--text-sub);margin-right:2px;white-space:nowrap}
-.zarea-chips{display:flex;gap:6px;flex:none}
-.zarea-chips button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--brand-line);background:var(--surface);color:var(--brand-strong);font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}
-.zarea-chips button.on{background:var(--brand);border-color:var(--brand);color:#fff}
 .zsheet-body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 16px 24px;flex:1;min-height:0}
-.zarea-note{background:var(--brand-soft);border:1px solid var(--brand-line);border-radius:10px;padding:8px 11px;font-size:13px;color:var(--brand-strong);font-weight:700;margin:0 0 10px;line-height:1.5}
 @media(min-width:960px){.zsheet,.zsheet-dim{display:none!important}}
 </style>
 <script src="../../assets/back.js?v=8" defer></script>
@@ -264,15 +257,6 @@ h1 em{font-style:normal;color:var(--brand-strong)}
       </div>
       <button type="button" class="zsheet-close" id="zSheetClose" aria-label="구역 요약 닫기">✕</button>
     </div>
-    <div class="zarea-bar" aria-label="전용면적 고정 필터">
-      <span class="zarea-lbl">전용면적</span>
-      <div class="zarea-chips" id="zAreaChips" role="group" aria-label="전용면적 선택">
-        <button type="button" data-area="" class="on">전체</button>
-        <button type="button" data-area="59">59㎡</button>
-        <button type="button" data-area="84">84㎡</button>
-        <button type="button" data-area="102">102㎡+</button>
-      </div>
-    </div>
   </div>
   <div class="zsheet-body" id="zSheetBody"></div>
 </section>
@@ -291,7 +275,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
     } catch (e) {}
     return false;
   })();
-  const S = { type: '', stage: '', sido: '', gu: '', q: '', mv: false, ok: false, sort: 'soon', shown: 20, sel: null, area: '' };
+  const S = { type: '', stage: '', sido: '', gu: '', q: '', mv: false, ok: false, sort: 'soon', shown: 20, sel: null };
   let D = null, MAP = null, SH = [], PINS = [], types = R.TYPES, zoneSlugs = {}, nationalReady = false, centers = {}, guCenters = {};
   const SEOUL = '서울특별시';
   const titleOf = z => types[z.t] || R.typeName(z);
@@ -359,14 +343,10 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
     $('zSheetBadges').innerHTML = tb;
     $('zSheetTitle').textContent = z.n || '구역 요약';
     $('zSheetLoc').textContent = loc + (z.new ? ` · 계획 ${z.new.toLocaleString('ko-KR')}세대` : '');
-    const areaLabel = S.area === '59' ? '59㎡ (25평대)' : S.area === '84' ? '84㎡ (34평대)' : S.area === '102' ? '102㎡+ (40평대 이상)' : '전체 평형';
-    const calcHref = JB.SITE + 'villa/calc/' + (S.area ? '?area=' + encodeURIComponent(S.area) : '');
-    const areaNote = `<div class="zarea-note">선택 전용면적: <b>${esc(areaLabel)}</b> · 분담금 계산기와 주변 시세 비교에 기준 면적으로 연결돼요.</div>`;
-    const body = areaNote + stageLine(z) + spBox(z)
-      + `<div class="links" style="margin:10px 0"><a href="${JB.SITE}villa/z/${encodeURIComponent(zoneSlugs[z.id] || RC.slug(z.id))}/" data-track="redev_to_zone_page">구역 페이지(고시·사업 정보·판정)<span>›</span></a><a href="${esc(calcHref)}">선택 면적(${esc(areaLabel)}) 분담금·수익 계산기<span>›</span></a></div>`
+    const body = stageLine(z) + spBox(z)
+      + `<div class="links" style="margin:10px 0"><a href="${JB.SITE}villa/z/${encodeURIComponent(zoneSlugs[z.id] || RC.slug(z.id))}/" data-track="redev_to_zone_page">구역 페이지(고시·사업 정보·판정)<span>›</span></a><a href="${JB.SITE}villa/calc/">분담금·수익 계산기<span>›</span></a></div>`
       + detail(z);
     $('zSheetBody').innerHTML = body;
-    [...$('zAreaChips').querySelectorAll('button')].forEach(b => b.classList.toggle('on', b.dataset.area === S.area));
   }
   function openZoneSheet(z) {
     if (!z) return;
@@ -426,11 +406,6 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
     $('fDone').onclick = () => { openSheet(false); $('map').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     $('zSheetClose').onclick = closeZoneSheet;
     $('zSheetDim').onclick = closeZoneSheet;
-    $('zAreaChips').onclick = e => {
-      const b = e.target.closest('button[data-area]'); if (!b) return;
-      S.area = b.dataset.area;
-      if (sheetZone) renderZoneSheet(sheetZone);
-    };
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
         if ($('zSheet').classList.contains('open')) closeZoneSheet();

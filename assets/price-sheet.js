@@ -117,11 +117,25 @@
     const dt = d => /^20\d\d\./.test(d) ? `<span class="jps-yy">20</span>${esc(d.slice(2))}` : esc(d);
     const PYc = 3.305785, sups = list.map(t => supAt(u, t.area)), anySup = sups.some(Boolean);
     const pyl = a => Math.round(a / PYc * 10) / 10, unitOf = (amt, a) => amt > 0 && a > 0 ? Math.round(amt * PYc / a) : 0;
-    const row = (t, i) => { const sp = sups[i], su = sp ? unitOf(t.amt, sp) : 0; return `<tr${i >= show ? ' class="jps-more" hidden' : ''}><td class="jps-dt">${dt(t.date)}</td><td class="n">${sp ? `<b class="jps-pyh">${Math.round(sp / PYc)}평형</b><br><small>공급 ${Math.round(sp * 10) / 10}㎡ · 전용 ${t.area}㎡(${pyl(t.area)}평)</small>` : `전용 ${t.area}㎡<br><small>(${pyl(t.area)}평) · 평형 확인 중</small>`}${t.floor != null ? `<br><small>${t.floor}층</small>` : ''}</td><td class="n"><b>${m.won(t.amt)}</b>${t.hi || t.type === '직거래' ? '<br>' : ''}${t.hi ? '<span class="jps-new" title="그 전까지 같은 평형·같은 전용면적 최고가보다 높은 거래">신고가</span>' : ''}${t.type === '직거래' ? `${t.hi ? ' ' : ''}<small class="jps-dir">직거래</small>` : ''}${su ? `<br><small class="jps-pp">평형 기준 평당 ${su.toLocaleString()}만</small>` : ''}${t.ppy > 0 ? `<br><small class="jps-pp">전용 기준 3.3㎡당 ${t.ppy.toLocaleString()}만</small>` : ''}</td></tr>`; };
-    return `<div class="jps-tbl"><table><thead><tr><th>계약일</th><th class="n">평형·전용·층</th><th class="n">거래금액</th></tr></thead><tbody>${(lock ? list.slice(0, show) : list).map(row).join('')}</tbody></table></div>`
+    const row = (t, i) => { const sp = sups[i], su = sp ? unitOf(t.amt, sp) : 0, dc = t.type === '직거래' ? ' jps-dirrow' : ''; return `<tr data-ar="${+t.area}"${i >= show ? ` class="jps-more${dc}" hidden` : dc ? ` class="${dc.trim()}"` : ''}><td class="jps-dt">${dt(t.date)}</td><td class="n">${sp ? `<b class="jps-pyh">${Math.round(sp / PYc)}평형</b><br><small>공급 ${Math.round(sp * 10) / 10}㎡ · 전용 ${t.area}㎡(${pyl(t.area)}평)</small>` : `전용 ${t.area}㎡<br><small>(${pyl(t.area)}평) · 평형 확인 중</small>`}${t.floor != null ? `<br><small>${t.floor}층</small>` : ''}</td><td class="n"><b>${m.won(t.amt)}</b>${t.hi || t.type === '직거래' ? '<br>' : ''}${t.hi ? '<span class="jps-new" title="그 전까지 같은 평형·같은 전용면적 최고가보다 높은 거래">신고가</span>' : ''}${t.type === '직거래' ? `${t.hi ? ' ' : ''}<small class="jps-dir">직거래</small>` : ''}${su ? `<br><small class="jps-pp">평형 기준 평당 ${su.toLocaleString()}만</small>` : ''}${t.ppy > 0 ? `<br><small class="jps-pp">전용 기준 3.3㎡당 ${t.ppy.toLocaleString()}만</small>` : ''}</td></tr>`; };
+    /* 직거래 포함/빼고 보기(대표 12/21: 모든 거래 그대로 + 직거래 표기 → 기본은 '포함', 끄면 목록에서만 숨김. 시세 계산은 원래대로 직거래 제외) */
+    const nDir = list.filter(t => t.type === '직거래').length;
+    const ownSw = typeof document !== 'undefined' && document.getElementById && document.getElementById('dirCard');   // 화면이 자기 직거래 스위치를 두면(내 집 시세 — 제미나이 #552) 목록 스위치는 그리지 않음
+    const dirSw = nDir && !ownSw ? `<label class="jps-dirsw"><input type="checkbox" data-jps-dir checked> 직거래 포함해서 보기 <small>(${nDir}건)</small></label>` : '';
+    /* 같은 평형대 안 전용면적 칩(engine #403·12/23 대표): 84㎡대에 84.8·84.88·84.97㎡처럼 다른 타입이 섞이면 칩으로 한 타입만 보게.
+       opts.ar(고른 전용면적) → 그 칩, opts.fixArea(지도 핀) → 거래가 가장 많은 타입으로 처음부터 고정, 그 밖엔 '전체' */
+    const arN = new Map(); list.forEach(t => { const a = +t.area; if (a > 0) arN.set(a, (arN.get(a) || 0) + 1); });
+    let arChips = '';
+    if (arN.size > 1 && !lock) {
+      const ars = [...arN.keys()].sort((a, b) => a - b), want = opts && +opts.ar > 0 ? ars.reduce((x, a) => Math.abs(a - opts.ar) < Math.abs(x - opts.ar) ? a : x, ars[0]) : 0;
+      const top = [...arN.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
+      const on = want && Math.abs(want - opts.ar) < 0.6 ? want : opts && opts.fixArea ? top : 0;
+      arChips = `<div class="jps-archips" role="group" aria-label="전용면적 고르기" data-jps-ar0="${on}" data-jps-show="${show}"><button type="button" data-jps-ar="0" aria-pressed="${!on}">전체 <small>${list.length}</small></button>${ars.map(a => `<button type="button" data-jps-ar="${a}" aria-pressed="${a === on}">전용 ${a}㎡ <small>${arN.get(a)}</small></button>`).join('')}</div>`;
+    }
+    return arChips + dirSw + `<div class="jps-tbl"><table><thead><tr><th>계약일</th><th class="n">평형·전용·층</th><th class="n">거래금액</th></tr></thead><tbody>${(lock ? list.slice(0, show) : list).map(row).join('')}</tbody></table></div>`
       + (lock ? auth().gate(`최근 거래 ${show}건을 보여 드렸어요. 나머지 <b>${list.length - show}건</b>과 3년보다 이전 시세는 <b>무료 로그인하면 전부 볼 수 있어요</b>. 결제는 필요 없어요.`, '카카오 간편 로그인(무료)하고 전부 보기', 'trades')
         : list.length > show ? `<button type="button" class="jps-morebtn" data-jps-more>더보기 (${list.length - show}건 더)</button>` : '')
-      + `<p class="jps-note">평당가는 보통 평형(공급면적)으로 말해요. 같은 집이라도 전용면적으로 나누면 더 높게 나와요. ${anySup ? '평형은 건축물대장 공급면적 기준이라 분양 때 부르던 평형과 1평 안팎 다를 수 있어요. 평형 기준 평당 = 거래금액 × 3.3058 ÷ 공급면적. ' : ''}${sups.some(x => !x) ? '평형 확인 중 = 건축물대장에서 이 면적의 공급면적을 아직 확인하지 못한 거래예요(짐작해서 채우지 않아요). ' : ''}국토교통부 실거래 신고 기준, 해제(취소) 신고 거래는 뺐어요. 전용 기준 3.3㎡당 = 거래금액 × 3.3058 ÷ 전용면적. 직거래는 목록에만 표시하고 시세 계산에서는 빼요.${ur.pend ? ` ${+ur.pend.slice(4, 6)}월 계약은 아직 신고 기간(계약 뒤 30일)이라 앞으로 더 들어올 수 있어요(시세 계산에는 아직 넣지 않았어요).` : ''}${list.some(t => t.hi) ? ' <span class="jps-new">신고가</span> = 그 전날까지 같은 평형·같은 전용면적에서 가장 높았던 값보다 비싸게 거래된 경우(수집 자료 기준, 직거래 제외).' : ''}</p>`;
+      + `<p class="jps-note">평당가는 보통 평형(공급면적)으로 말해요. 같은 집이라도 전용면적으로 나누면 더 높게 나와요. ${anySup ? '평형은 건축물대장 공급면적 기준이라 분양 때 부르던 평형과 1평 안팎 다를 수 있어요. 평형 기준 평당 = 거래금액 × 3.3058 ÷ 공급면적. ' : ''}${sups.some(x => !x) ? '평형 확인 중 = 건축물대장에서 이 면적의 공급면적을 아직 확인하지 못한 거래예요(짐작해서 채우지 않아요). ' : ''}국토교통부 실거래 신고 기준, 해제(취소) 신고 거래는 뺐어요. 전용 기준 3.3㎡당 = 거래금액 × 3.3058 ÷ 전용면적. 직거래는 목록에만 표시하고 시세 계산에서는 빼요.${ur.pend ? ` ${+ur.pend.slice(4, 6)}월 계약은 아직 신고 기간(계약 뒤 30일)이라 앞으로 더 들어올 수 있어요(시세 계산에는 아직 넣지 않았어요).` : ' 실거래는 계약 뒤 30일 안에 신고하므로 최근 한 달 계약은 앞으로 더 들어올 수 있어요.'}${list.some(t => t.hi) ? ' <span class="jps-new">신고가</span> = 그 전날까지 같은 평형·같은 전용면적에서 가장 높았던 값보다 비싸게 거래된 경우(수집 자료 기준, 직거래 제외).' : ''}</p>`;
   }
   // #109 공용 실거래: 기존 공개 전월세 개별 계약을 같은 목록에 연결.
   function rentIdentity(u) {
@@ -176,7 +190,9 @@
   function tradesHtml(u,months,opts) {
     const sale=saleTradesHtml(u,months,opts),id=rentIdentity(u);
     if(!id||frozenPage())return sale;
-    return '<div data-jps-trade-tabs="'+esc(JSON.stringify(id))+'" data-jps-show="'+esc((opts&&opts.show)||10)+'"><div class="jps-seg" role="group" aria-label="실거래 유형"><button type="button" data-jps-kind="sale" class="on" aria-pressed="true">매매</button><button type="button" data-jps-kind="jeonse" aria-pressed="false">전세</button><button type="button" data-jps-kind="monthly" aria-pressed="false">월세</button></div><div data-jps-trade-body>'+sale+'<p class="jps-note">개별 매매 목록은 최근 3년치예요.</p></div></div>';
+    /* opts.kind('jeonse'·'monthly'): 조건 검색(전세·월세)에서 온 지도 핀 → 그 탭으로 바로 열기(engine #168 · 12/23 — 검색→지도→단지에서 월세 조건이 사라지던 것) */
+    const k0=opts&&/^(jeonse|monthly)$/.test(opts.kind||'')?opts.kind:'';
+    return '<div data-jps-trade-tabs="'+esc(JSON.stringify(id))+'" data-jps-show="'+esc((opts&&opts.show)||10)+'"'+(k0?' data-jps-kind0="'+k0+'"':'')+'><div class="jps-seg" role="group" aria-label="실거래 유형"><button type="button" data-jps-kind="sale" class="on" aria-pressed="true">매매</button><button type="button" data-jps-kind="jeonse" aria-pressed="false">전세</button><button type="button" data-jps-kind="monthly" aria-pressed="false">월세</button></div><div data-jps-trade-body>'+sale+'<p class="jps-note">개별 매매 목록은 최근 3년치예요.</p></div></div>';
   }
   function wireTradeTabs(box) {
     box.querySelectorAll('[data-jps-trade-tabs]').forEach(w=>{
@@ -199,6 +215,7 @@
           body.innerHTML='<p class="jps-note" role="status">전월세 자료를 불러오지 못했어요. 거래가 없다는 뜻은 아니에요. <a href="'+esc(rentHref(id))+'">전월세 화면에서 다시 확인</a></p>';
         }
       });
+      const k0=w.dataset.jpsKind0,b0=k0&&w.querySelector('[data-jps-kind="'+k0+'"]');if(b0)b0.click();
     });
   }
   /** 3년보다 이전 연도별 매매 시세: t = histOf 결과(월별 시세), before = 이 연월(YYYYMM)보다 앞만. 로그인 잠금이면 빈 문자열 */
@@ -214,15 +231,37 @@
       + ys.map(y => `<tr><td class="jps-dt">${y}년<br><small>${by[y].s.length}개월</small></td><td class="n"><b>${tv(m.won(avg(by[y].s)))}</b></td><td class="n">${by[y].j.length ? tv(m.won(avg(by[y].j))) : '-'}</td></tr>`).join('')
       + `</tbody></table></div><p class="jps-note">국토교통부 실거래 월별 시세(그 달까지 3개월 중간값 × 전용면적)를 연도마다 평균 낸 값이에요(연도 아래 숫자 = 시세가 있는 달 수). 개별 거래 목록은 최근 3년치만 있어요.</p></details>`;
   }
-  /** tradesHtml 의 '더보기' 단추 연결 */
-  function wireMore(box) {
-    wireTradeTabs(box);
-    box.querySelectorAll('[data-jps-more]').forEach(b => b.onclick = () => {
-      const t = b.previousElementSibling, rest = [...t.querySelectorAll('tr.jps-more')];
+  function wireMoreBtn(b) {
+    b.onclick = () => {
+      const t = b.previousElementSibling, rest = [...t.querySelectorAll('tr.jps-more')].filter(r => !r.classList.contains('jps-arout'));
       rest.slice(0, 20).forEach(r => { r.hidden = false; r.classList.remove('jps-more'); });
       const left = rest.length - 20;
       if (left > 0) b.textContent = `더보기 (${left}건 더)`; else b.remove();
+    };
+  }
+  /** tradesHtml 의 '더보기' 단추 연결 */
+  function wireMore(box) {
+    wireTradeTabs(box);
+    box.querySelectorAll('.jps-archips').forEach(g => {
+      let t = g.nextElementSibling; while (t && !t.classList.contains('jps-tbl')) t = t.nextElementSibling;
+      if (!t) return;
+      const show = +g.dataset.jpsShow || 10;
+      const apply = a => {
+        g.querySelectorAll('[data-jps-ar]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.jpsAr === a)));
+        const rows = [...t.querySelectorAll('tbody tr')]; let k = 0;
+        rows.forEach(r => { const hit = !a || +r.dataset.ar === a; r.classList.toggle('jps-arout', !hit); if (hit) { const more = k >= show; r.hidden = more; r.classList.toggle('jps-more', more); k++; } });
+        let mb = t.nextElementSibling && t.nextElementSibling.matches('[data-jps-more]') ? t.nextElementSibling : null;
+        const left = Math.max(0, k - show);
+        if (left && !mb) { mb = document.createElement('button'); mb.type = 'button'; mb.className = 'jps-morebtn'; mb.setAttribute('data-jps-more', ''); t.after(mb); wireMoreBtn(mb); }
+        if (mb) { if (left) mb.textContent = `더보기 (${left}건 더)`; else mb.remove(); }
+      };
+      g.querySelectorAll('[data-jps-ar]').forEach(b => b.onclick = () => apply(+b.dataset.jpsAr));
+      const a0 = +g.dataset.jpsAr0 || 0; if (a0) apply(a0);
     });
+    box.querySelectorAll('[data-jps-dir]').forEach(c => c.onchange = () => {
+      const w = c.closest('label'), t = w && w.nextElementSibling; if (t) t.classList.toggle('jps-nodir', !c.checked);
+    });
+    box.querySelectorAll('[data-jps-more]').forEach(wireMoreBtn);
   }
 
   /* ---------- 작은 차트 ---------- */
@@ -618,7 +657,7 @@
 .jps-ch{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0 6px}.jps-ch h4{margin:0}
 .jps-lg i.j{background:#14A06B}
 .jps-past{margin-top:12px}.jps-past summary{cursor:pointer;font-weight:700;font-size:15px;min-height:44px;display:flex;align-items:center}
-.jps-morebtn{font:inherit;font-size:14px;font-weight:700;width:100%;min-height:44px;margin-top:8px;border:1px solid #E5E8EB;border-radius:12px;background:#fff;color:#3E4754;cursor:pointer}
+.jps-archips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px}.jps-archips button{font:inherit;font-size:13.5px;min-height:36px;padding:4px 11px;border:1px solid #D1D6DB;border-radius:999px;background:#fff;color:#3E4754;cursor:pointer}.jps-archips button small{color:#8B95A1;font-size:12px;margin-left:2px}.jps-archips button[aria-pressed="true"]{border-color:currentColor;color:var(--brand,#4338CA);font-weight:700;background:#F5F4FD}.jps-tbl tr.jps-arout{display:none}.jps-dirsw{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:#4E5968;margin:2px 0 6px;min-height:32px;cursor:pointer}.jps-dirsw input{width:18px;height:18px;margin:0}.jps-nodir .jps-dirrow{display:none}.jps-morebtn{font:inherit;font-size:14px;font-weight:700;width:100%;min-height:44px;margin-top:8px;border:1px solid #E5E8EB;border-radius:12px;background:#fff;color:#3E4754;cursor:pointer}
 .jps-note{font-size:13px;color:#4E5968;line-height:1.6;margin:6px 0 0}
 .jps-sp{margin:0 0 6px;padding:6px 10px;border-radius:8px;background:#FFF7E6;color:#8A5A00;font-weight:700}
 .jps-loan{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:8px;border-radius:14px;background:#EEEDFB;color:#4338CA!important;font-weight:700;font-size:15.5px;text-decoration:none}
