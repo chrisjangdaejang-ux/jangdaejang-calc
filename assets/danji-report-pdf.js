@@ -13,8 +13,8 @@
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   const CORE = () => root.JDJ_DRPT || (typeof require === 'function' ? require('./danji-report-core.js') : null);
   const W = 595.28, H = 841.89, ML = 42, MR = 42, TOP = 74, BOT = 76, CW = W - ML - MR;
-  const BRAND = { name: '집예보', url: 'chrisjangdaejang-ux.github.io/jangdaejang-calc', color: '#4338CA', mint: '#5EEAD4' };
-  const C = { brand: '#4338CA', ink: '#191F28', sub: '#4E5968', muted: '#6B7684', line: '#E5E8EB', bg: '#F2F4F6', soft: '#EEF0FF', warn: '#B45309', red: '#C2410C', white: '#FFFFFF', gray: '#9AA4B2' };
+  const BRAND = { name: '집예보', url: 'chrisjangdaejang-ux.github.io/jangdaejang-calc', color: '#087F60', mint: '#A7F3D0' };
+  const C = { brand: '#087F60', brandStrong: '#096F55', ink: '#192D32', sub: '#4A5E63', muted: '#5E7277', line: '#E1E8E5', bg: '#F7F9F8', soft: '#E5F5EF', warn: '#B45309', red: '#C92A2A', white: '#FFFFFF', gray: '#9AA4B2' };
   /* 글꼴에 없는 글자 바꾸기(나눔고딕에 ㎡·㎞·①… 없음) */
   const SAFE = [[/㎡/g, 'm²'], [/㎞/g, 'km'], [/℃/g, '°C'], [/①/g, '(1)'], [/②/g, '(2)'], [/③/g, '(3)'], [/✓/g, 'V'], [/−/g, '-'], [/\u00a0/g, ' ']];
 
@@ -90,7 +90,7 @@
     this.line(t, ML + (no ? bw + 8 : 0), this.y + 2, 14.5, { bold: true });
     this.y += 24; this.hline(ML, W - MR, this.y, { color: C.ink, t: 0.9 }); this.y += 10;
   };
-  Writer.prototype.h3 = function (t, keep) { this.ensure(20 + (keep || 60)); this.line(t, ML, this.y, 11.5, { bold: true, color: C.brand }); this.y += 19; };
+  Writer.prototype.h3 = function (t, keep) { this.ensure(20 + (keep || 60)); this.line(t, ML, this.y, 11.5, { bold: true, color: C.brandStrong }); this.y += 19; };
   /** 표: cols = [{h, w(비율), al('l'|'r'|'c')}], rows = [[칸 글 | {t, sub, bold, color}]] — 줄 단위로 쪽을 넘기고 머리를 다시 그림 */
   Writer.prototype.table = function (cols, rows, o) {
     o = o || {}; const size = o.size || 9.2, lh = size * 1.42, pad = 5, x0 = o.x || ML, tw = o.w || CW, sumW = cols.reduce((a, c) => a + c.w, 0);
@@ -130,9 +130,9 @@
     const rowsN = Math.ceil(items.length / cols); this.ensure(rowsN * (bh + gap));
     items.forEach((it, i) => {
       const x = ML + (i % cols) * (bw + gap), y = this.y + Math.floor(i / cols) * (bh + gap);
-      this.rect(x, y, bw, bh, { fill: it.key ? C.soft : '#F8F9FA', stroke: it.key ? '#C7CCF5' : C.line });
-      this.line(it.k, x + 10, y + 9, 9, { color: C.muted, bold: true });
-      const vs = it.v.length > 16 ? 15 : 17; this.line(it.v, x + 10, y + 24, vs, { bold: true, color: it.key ? C.brand : C.ink });
+      this.rect(x, y, bw, bh, { fill: it.key ? C.soft : '#F7F9F8', stroke: it.key ? '#B8DDD0' : C.line });
+      this.line(it.k, x + 10, y + 9, 9, { color: C.sub, bold: true });
+      const vs = it.v.length > 16 ? 15 : 17; this.line(it.v, x + 10, y + 24, vs, { bold: true, color: it.key ? C.brandStrong : C.ink });
       const sub = this.wrap(it.d || '', 8.2, bw - 20); sub.slice(0, 2).forEach((ln, k) => this.line(ln, x + 10, y + 45 + k * 10.5, 8.2, { color: C.muted }));
     });
     this.y += rowsN * (bh + gap) + 2;
@@ -173,7 +173,7 @@
     const tk = niceTicks(0, mx, 3).filter(v => v <= Math.max(mx, 1) * 1.001 || v === 0); const top = Math.max(mx, tk[tk.length - 1] || 1);
     const sy = v => y1 - v / top * (y1 - y0);
     tk.forEach(v => { this.hline(x0, x1, sy(v), { color: C.line, t: 0.5 }); this.line(String(v), x0 - 5, sy(v) - 4, 7.5, { color: C.muted, align: 'right' }); });
-    T.cnt.forEach((c, i) => { if (c > 0) this.rect(x0 + i * bw + 1, sy(c), Math.max(1, bw - 2), y1 - sy(c), { fill: T.pending && T.months[i] === T.pending ? '#C7CCF5' : '#6E78D8' }); });
+    T.cnt.forEach((c, i) => { if (c > 0) this.rect(x0 + i * bw + 1, sy(c), Math.max(1, bw - 2), y1 - sy(c), { fill: T.pending && T.months[i] === T.pending ? '#B8DDD0' : '#087F60' }); });
     [0, Math.round((n - 1) / 3), Math.round((n - 1) * 2 / 3), n - 1].forEach(i => this.line(CORE().ymDot(T.months[i]), x0 + i * bw + bw / 2, y1 + 5, 7.5, { color: C.muted, align: i === 0 ? 'left' : i === n - 1 ? 'right' : 'center' }));
     this.y += ch + 6;
   };
@@ -186,10 +186,9 @@
     const logo = 'M0 4.4 Q0 0 4.4 0 H15.6 Q20 0 20 4.4 V15.6 Q20 20 15.6 20 H4.4 Q0 20 0 15.6 Z';
     pages.forEach((pg, i) => {
       const { width: pw, height: ph } = pg.getSize(), L = 42, Rr = pw - 42;
-      /* 워터마크(옅게, 가운데 비스듬히) */
-      const wm = w.clean(o.wm || BRAND.name), ws = 96, wf = F.bold, tw = wf.widthOfTextAtSize(wm, ws);
-      const ang = 32 * Math.PI / 180;
-      pg.drawText(wm, { x: pw / 2 - Math.cos(ang) * tw / 2 + Math.sin(ang) * ws * 0.35, y: ph / 2 - Math.sin(ang) * tw / 2 - Math.cos(ang) * ws * 0.35, size: ws, font: wf, color: col(BRAND.color), opacity: 0.045, rotate: PL.degrees(32) });
+      /* 워터마크(여백 전용·연함 — 오른쪽 바깥 여백에만 세로 표시해 그래프·표·숫자를 가리지 않음) */
+      const wm = w.clean(o.wm || BRAND.name), ws = 9.5, wf = F.bold, tw = wf.widthOfTextAtSize(wm, ws);
+      pg.drawText(wm, { x: pw - 14, y: ph / 2 - tw / 2, size: ws, font: wf, color: col(BRAND.color), opacity: 0.14, rotate: PL.degrees(90) });
       /* 머리글: 로고 + 집예보 · 오른쪽 문서 이름 */
       pg.drawSvgPath(logo, { x: L, y: ph - 24, scale: 0.9, color: col(BRAND.color) });
       pg.drawSvgPath('M4 9.6 L10 4.6 L16 9.6', { x: L, y: ph - 24, scale: 0.9, borderColor: col('#FFFFFF'), borderWidth: 1.3 });
@@ -279,18 +278,18 @@
     /* 표지 */
     w.newPage();
     const cy = TOP + 6; w.rect(ML, cy, CW, 250, { fill: C.brand });
-    w.line('단지 리포트(검증 자료)', ML + 22, cy + 22, 11, { bold: true, color: '#C7CCF5' });
+    w.line('단지 리포트(검증 자료)', ML + 22, cy + 22, 11, { bold: true, color: '#D7F2E8' });
     let ty = cy + 44; w.wrap(d.apt, 28, CW - 44, true).slice(0, 3).forEach(ln => { w.line(ln, ML + 22, ty, 28, { bold: true, color: C.white }); ty += 36; });
-    w.line(d.addr + (d.jibun ? '' : ''), ML + 22, ty + 4, 12.5, { color: '#E0E3FF' }); ty += 26;
+    w.line(d.addr + (d.jibun ? '' : ''), ML + 22, ty + 4, 12.5, { color: '#E5F5EF' }); ty += 26;
     const chips = (d.pyeong ? [`${d.pyeong}평형`, `공급 ${m2(Math.round(d.sup * 10) / 10)} · 전용 ${m2(d.area)}`] : [`${d.band}`, `전용 ${m2(d.area)}(${d.py}평) · 평형 확인 중`]).concat(d.built ? [`${d.built}년 준공`] : []);
-    let cx = ML + 22; chips.forEach(t => { const tw = w.width(t, 10, true) + 16; w.rect(cx, ty, tw, 20, { fill: '#5B52D6' }); w.line(t, cx + 8, ty + 5, 10, { bold: true, color: C.white }); cx += tw + 6; });
-    ty += 34; w.line(`발행 ${R.issued.ko}(한국 시간)`, ML + 22, ty, 10, { color: '#E0E3FF' });
-    w.line(`실거래 자료: ${R.period.gotKo}까지 신고된 거래`, ML + 22, ty + 15, 10, { color: '#E0E3FF' });
+    let cx = ML + 22; chips.forEach(t => { const tw = w.width(t, 10, true) + 16; w.rect(cx, ty, tw, 20, { fill: '#096F55' }); w.line(t, cx + 8, ty + 5, 10, { bold: true, color: C.white }); cx += tw + 6; });
+    ty += 34; w.line(`발행 ${R.issued.ko}(한국 시간)`, ML + 22, ty, 10, { color: '#E5F5EF' });
+    w.line(`실거래 자료: ${R.period.gotKo}까지 신고된 거래`, ML + 22, ty + 15, 10, { color: '#E5F5EF' });
     w.y = cy + 250 + 18;
     if (d.bands.length > 1) { w.para(`이 단지의 다른 평형: ${d.bands.filter(b => b.band !== d.band).map(b => `${b.band}(전용 ${m2(b.area)}, 3년 거래 ${b.n}건)`).join(' · ')} — 평형마다 따로 리포트를 만들 수 있어요.`, { size: 9, color: C.muted }); }
     const tocN = (o.preview ? 3 : 9) + (!o.preview && R.appendix && R.appendix.trades12.length > R.recent.length ? 1 : 0) + (!o.preview && R.appendix && R.appendix.rents12.length > (R.rent ? R.rent.recent.length : 0) ? 1 : 0);
     w.h3(o.preview ? '미리 보기에 담긴 쪽(결제하면 전체 9개 장 + 부록)' : '이 리포트에 담긴 것', 150); const tocY = w.y; w.y += tocN * 17 + 10;
-    w.rect(ML, w.y, CW, 64, { fill: '#F8F9FA', stroke: C.line });
+    w.rect(ML, w.y, CW, 64, { fill: '#F7F9F8', stroke: C.line });
     const yy = w.y; w.y += 9;
     w.para('이 리포트는 국토교통부 실거래가 등 공공기관 자료만으로 만들었어요. 숫자마다 기간과 출처를 함께 적었고, 앞으로의 가격을 말하지 않아요. 특정 단지를 사거나 팔라고 권하지 않는 참고 자료예요.', { size: 9.2, x: ML + 12, w: CW - 24, color: C.sub });
     w.y = yy + 72;
