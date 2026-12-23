@@ -12,7 +12,7 @@
   const K = () => root.JDJ_DRPT || (typeof require === 'function' ? require('./danji-report-core.js') : null);
   const M = () => root.JDJ_DCMP || (typeof require === 'function' ? require('./danji-compare-core.js') : null);
   const W = 595.28, H = 841.89, ML = 42, MR = 42, TOP = 74, CW = W - ML - MR;
-  const Cc = { brand: '#4338CA', ink: '#191F28', sub: '#4E5968', muted: '#6B7684', line: '#E5E8EB', bg: '#F2F4F6', soft: '#EEF0FF', white: '#FFFFFF', gray: '#9AA4B2' };
+  const Cc = { brand: '#087F60', brandStrong: '#096F55', ink: '#192D32', sub: '#4A5E63', muted: '#5E7277', line: '#E1E8E5', bg: '#F7F9F8', soft: '#E5F5EF', white: '#FFFFFF', gray: '#9AA4B2' };
   const DOC = '단지 비교 패키지(검증 자료)';
 
   function niceTicks(lo, hi, n) {
@@ -69,20 +69,20 @@
     /* 표지 */
     w.newPage();
     const cy = TOP + 6, boxH = 118 + it.length * 52; w.rect(ML, cy, CW, boxH, { fill: Cc.brand });
-    w.line(DOC, ML + 22, cy + 22, 11, { bold: true, color: '#C7CCF5' });
+    w.line(DOC, ML + 22, cy + 22, 11, { bold: true, color: '#D7F2E8' });
     w.line(`단지 ${it.length}곳 나란히 보기`, ML + 22, cy + 42, 24, { bold: true, color: Cc.white });
     let ty = cy + 82;
     it.forEach(x => {
-      w.rect(ML + 22, ty, 22, 22, { fill: x.color === Cc.brand ? '#5B52D6' : x.color }); w.line(x.id, ML + 33, ty + 5, 12, { bold: true, color: Cc.white, align: 'center' });
+      w.rect(ML + 22, ty, 22, 22, { fill: x.color === '#4338CA' || x.color === Cc.brand ? '#096F55' : x.color }); w.line(x.id, ML + 33, ty + 5, 12, { bold: true, color: Cc.white, align: 'center' });
       const nm = w.wrap(x.name, 15, CW - 90, true)[0]; w.line(nm, ML + 52, ty + 2, 15, { bold: true, color: Cc.white });
-      w.line(`${x.R.danji.addr} · ${m.bandText(x.R.danji)}(${m.bandSub(x.R.danji).replace(/㎡/g, 'm²')})${x.R.danji.built ? ` · ${x.R.danji.built}년 준공` : ''}`.slice(0, 80), ML + 52, ty + 22, 9.2, { color: '#E0E3FF' });
+      w.line(`${x.R.danji.addr} · ${m.bandText(x.R.danji)}(${m.bandSub(x.R.danji).replace(/㎡/g, 'm²')})${x.R.danji.built ? ` · ${x.R.danji.built}년 준공` : ''}`.slice(0, 80), ML + 52, ty + 22, 9.2, { color: '#E5F5EF' });
       ty += 52;
     });
-    w.line(`발행 ${C.issued.ko}(한국 시간) · 실거래 자료: ${C.period.gotKo}까지 신고된 거래`, ML + 22, cy + boxH - 26, 9.5, { color: '#E0E3FF' });
+    w.line(`발행 ${C.issued.ko}(한국 시간) · 실거래 자료: ${C.period.gotKo}까지 신고된 거래`, ML + 22, cy + boxH - 26, 9.5, { color: '#E5F5EF' });
     w.y = cy + boxH + 18;
     const tocN = o.preview ? 2 : 9;
     w.h3(o.preview ? '미리 보기에 담긴 쪽(결제하면 전체 9개 장)' : '이 리포트에 담긴 것', 150); const tocY = w.y; w.y += tocN * 17 + 10;
-    w.rect(ML, w.y, CW, 64, { fill: '#F8F9FA', stroke: Cc.line });
+    w.rect(ML, w.y, CW, 64, { fill: '#F7F9F8', stroke: Cc.line });
     const yy = w.y; w.y += 9;
     w.para('이 비교는 국토교통부 실거래가 등 공공기관 자료만으로 만들었어요. 단지마다 같은 기간·같은 계산 규칙을 썼고, 숫자마다 기간과 출처를 적었어요. 앞으로의 가격을 말하지 않으며, 어느 단지를 사거나 팔라고 권하지 않는 참고 자료예요.', { size: 9.2, x: ML + 12, w: CW - 24, color: Cc.sub });
     w.y = yy + 72;
@@ -106,7 +106,7 @@
 
     /* 3. 차이 요약 */
     w.h2(3, '차이 요약(사실만)', { newPage: true });
-    C.diff.forEach(d => { w.ensure(40); const y0 = w.y; w.line(d.k, ML, w.y, 9.6, { bold: true, color: Cc.brand }); w.y = y0; w.para(d.t, { x: ML + 82, w: CW - 82, size: 9.6, after: 7 }); });
+    C.diff.forEach(d => { w.ensure(40); const y0 = w.y; w.line(d.k, ML, w.y, 9.6, { bold: true, color: Cc.brandStrong }); w.y = y0; w.para(d.t, { x: ML + 82, w: CW - 82, size: 9.6, after: 7 }); });
 
     /* 4. 최근 실거래 */
     w.h2(4, '최근 매매 실거래(단지마다 5건)', { newPage: true });
