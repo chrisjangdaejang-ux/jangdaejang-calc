@@ -1352,7 +1352,11 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       if (C().askStale && C().askStale(PAT)) TPEND = null;   // 이어지는 상담 주제도 2시간·날짜가 바뀌면 버림
       PAT = Date.now();
       /* 가리키는 말 풀기(engine #239 비서톡 연속 상담): '그거·그 집·이렇게' → 방금 대화의 대상(소식 카드·단지 카드), '아니 ○○ 말한 거야' → ○○로 대상 바꾸기(assets/asst-topics.js, 비용 0원) */
-      if (t && qv === undefined) {
+      /* 대표 12/23 09:01 · engine #333 처분표(A1~A8): 실제 AI 가 켜진 기기에서 사람이 적은 자연어는 상태(길잡이·조건 찾기가 묻는 중, 이어지는 주제)와 상관없이
+         외부 AI 가 먼저 이해 — 아래 로컬 의도 판정(문장 바꾸기·후보 이어 묻기·기간·순위·조건 이어 묻기·옆 단지·전세 되받기)은 AI 꺼짐·장애 때만. 숫자는 AI 가 부르는 집예보 도구로 */
+      if (o.liveReady && o.hybrid && t && qv === undefined && !btn) { try { await o.liveReady(); } catch (e) {} }
+      const aiOn = !!(o.hybrid && o.llmFirst && t && qv === undefined && !btn && o.llmFirst());
+      if (t && qv === undefined && !aiOn) {
         if (!root.JDJ_ATOPIC) await script('assets/asst-topics.js?v=30');
         const RW = root.JDJ_ATOPIC ? root.JDJ_ATOPIC.rewrite(t, prev) : null;
         if (RW) { if (RW.sw) { LOG[LOG.length - 1].subj = RW.subj; bot(RW.say); TPEND = null; } t = RW.t; }
@@ -1379,12 +1383,12 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
          '옆 단지랑 비교해줘'→ 같은 동·같은 면적대 단지 시세 나란히(nearAnswer). 길잡이·조건 찾기·지역 되묻기·주제 상담이 묻는 중이면 그쪽이 먼저 */
       if (t && !root.JDJ_ACTX) await script('assets/asst-ctx.js?v=6');
       /* 후보 되묻기 뒤 이어 묻기(47 문서 10장 남은 것): 바로 앞이 단지 후보 단추면 '그럼 전세는?'·'59는?'을 그 후보들의 같은 거래·면적 단추로 다시(대상을 지어내지 않음) */
-      if (t && qv === undefined && root.JDJ_ACTX && root.JDJ_ACTX.pickFollow) {
+      if (t && qv === undefined && !aiOn && root.JDJ_ACTX && root.JDJ_ACTX.pickFollow) {
         const PF = root.JDJ_ACTX.pickFollow(t, prev);
         if (PF) { stat('guide_ctx', { k: 'pick' }); bot(PF.ask.t, { why: PF.ask.why, quick: PF.ask.quick }); save(); paint(); return; }
       }
       /* #239: 날짜가 명시된 실제 계약은 AI/3개월 시세 카드 전에 계약일 자료로 답한다. */
-      if(t && qv===undefined && !(ST&&ST.id&&!ST.done&&ST.asked) && !(HQS&&HQS.asked&&root.JDJ_HQ&&root.JDJ_HQ.alive(HQS))){
+      if(t && qv===undefined && !aiOn && !(ST&&ST.id&&!ST.done&&ST.asked) && !(HQS&&HQS.asked&&root.JDJ_HQ&&root.JDJ_HQ.alive(HQS))){
         const sP=root.JDJ_ACTX&&root.JDJ_ACTX.subject?root.JDJ_ACTX.subject(prev):null;
         if(/이번\s*주|지난\s*주|최근\s*7\s*일|오늘|어제|이번\s*달|지난\s*달/.test(t)||(sP&&sP.period)){
           if(!root.JDJ_AMKT||!root.JDJ_AMKT.periodAnswer)await script('assets/asst-market.js?v=18');
@@ -1398,7 +1402,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       }
       /* 지역 안 단지 순위(대표 12/12 08:03 휴대폰 P0 — '대구에서 가장 비싼 아파트는?'이 '가장동' 단지 후보 되묻기로 간 것, assets/asst-rank.js):
          '가장·제일·비싼·싼·거래 많은'은 의도 말. 말한 시·도·구 안에서만 공개 실거래로 순위(기준 기간 함께) — 실제 AI 먼저인 기기에서도 단지 이름 찾기보다 먼저(자료 숫자는 같은 파일) */
-      if (t && qv === undefined && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS))) {   // 단추('~더 보여줘'·'~대구 3.3㎡당…')도 여기서
+      if (t && qv === undefined && !aiOn && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS))) {   // 단추('~더 보여줘'·'~대구 3.3㎡당…')도 여기서
         if (!root.JDJ_ARANK) await script('assets/asst-rank.js?v=8').catch(() => null);
         const RK = root.JDJ_ARANK;
         /* 순위 카드 바로 뒤 이어 묻기('3.3㎡당 순으로'·'84㎡만'·'수성구만'·'10억 이하만'·'더 보여줘' — 대표 12/12 09:56): 앞 순위 조건에 바꾼 것만 얹어 다시 */
@@ -1460,8 +1464,8 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         PA.msgs.forEach(m => { if (m.card) bot('', { card: m.card, links: (m.links || []).map(abs), sid: m.sid || 'topic_plan', pl: m.pl }); else bot(m.t, { why: m.why || undefined, quick: m.quick && m.quick.length ? m.quick : null }); });
         ST = null; TPEND = null; save(); paint(); return true;
       };
-      if (await planTry(aiFirstOn ? 'follow' : null)) return;
-      if (t && qv === undefined && !MPEND && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS)) && !(TPEND && root.JDJ_ATOPIC && root.JDJ_ATOPIC.isFollow(t, TPEND))) {
+      if (!aiOn && await planTry(aiFirstOn ? 'follow' : null)) return;
+      if (t && qv === undefined && !aiOn && !MPEND && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS)) && !(TPEND && root.JDJ_ATOPIC && root.JDJ_ATOPIC.isFollow(t, TPEND))) {
         const asking = !!(ST && ST.id && !ST.done && ST.asked);   // 길잡이가 묻는 중이면 '종부세는?'·'전세는?'(새 주제 말)만 — 숫자 답처럼 보이는 말('59는?')은 길잡이 답으로
         let FW = root.JDJ_ACTX ? root.JDJ_ACTX.follow(t, prev) : null;
         if (FW && asking && ['holdtax', 'deal'].indexOf(FW.why) < 0 && !(FW.why === 'money' && /^(그럼|그러면)?\s*(취득세|세금)/.test(t))) FW = null;
@@ -1469,7 +1473,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         if (FW && FW.t) { stat('guide_ctx', { k: FW.why }); t = FW.t; }
       }
       /* '그럼 전세는?'·'월세는요?'를 계산 질문(중개보수·취득세 등) 뒤에 물으면 바로 앞 대상이 없어 못 알아듣던 것(12/10 연속 30턴 시험) → 이 대화에서 마지막으로 본 단지로 이어 받음(오늘·2시간 안, 단지가 없으면 뒤에서 되묻기) */
-      if (t && qv === undefined && !btn && !MPEND && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS))) {
+      if (t && qv === undefined && !btn && !aiOn && !MPEND && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS))) {
         const dl0 = /^(?:그럼|그러면|그리고|혹시)?\s*(전세|월세|반전세|매매|전셋값)\s*(?:는|은|도|가|시세|가격|값)?\s*(?:요|얼마|얼마야|얼마예요|어때|어때요|는요|은요)?\s*[?？.!~]*$/.exec(t);
         if (dl0) {
           let d0 = null; const now = Date.now();
@@ -1493,7 +1497,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       /* 실제 AI 먼저(대표 2026-12-10 10:41 ② '외부 AI 의 언어 이해·자연스러운 대화를 충분히 활용' — engine #239 · 47 문서 12장):
          실제 AI 가 연결된 기기(미리 보기 시험 코드, 또는 대표 승인 뒤 일반 공개 스위치)면 사람이 적은 문장은 언어모델이 먼저 이해하고, 숫자는 집예보 도구(규칙 상담 모듈 포함 — assets/asst-rule-tools.js)
          결과만으로 답해요(llm-gateway numGuard 숫자 검증 + 재시도 1번). 실패·한도·숫자 검증 탈락이면 아래 규칙 경로 그대로(지금과 같은 답). 단추·묻는 중인 답·조건 찾기 되묻기는 규칙 경로 */
-      if (o.hybrid && o.llmFirst && t && qv === undefined && !btn && !MPEND && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS)) && !(TPEND && root.JDJ_ATOPIC && root.JDJ_ATOPIC.isFollow(t, TPEND)) && o.llmFirst()) {
+      if (aiOn || (o.hybrid && o.llmFirst && t && qv === undefined && !btn && !MPEND && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS)) && !(TPEND && root.JDJ_ATOPIC && root.JDJ_ATOPIC.isFollow(t, TPEND)) && o.llmFirst())) {   // A8: AI 켜짐 + 자연어면 묻던 상태와 상관없이 AI 먼저
         /* v20 먼저 보여 주기(대표 12/10 18:55 — 서버 왕복 약 4.7초를 기다리는 동안 빈 화면이던 것, 화면 쪽만·비용 0원):
            ① 보내자마자 '확인하고 있어요' 진행 표시(단계: 자료 찾는 중 → 계산 중 → 정리 중) ② 규칙 상담 모듈이 미리 계산한 확실한 숫자 카드가 있으면(assistant-hybrid preCard) 진행 표시 위에 바로
            ③ 실제 AI 문장이 오면 그 카드 아래에 이어 붙임(카드는 한 번만) ④ AI 가 실패하거나 AI_WAIT(카드 있으면 12초·없으면 20초) 안에 안 오면: 카드를 보여 줬으면 카드 + 화면 링크로 마무리, 아니면 아래 규칙 경로 그대로(실패를 알리는 말 없이) */
@@ -1528,7 +1532,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
             if (preM && m.hy && m.hy.kind === 'ai') { const a0 = preM.hy.asOf || [], s0 = (preM.hy.src || []).map(x => x.t); m = Object.assign({}, m, { hy: Object.assign({}, m.hy, { asOf: (m.hy.asOf || []).filter(x => a0.indexOf(x) < 0), src: (m.hy.src || []).filter(x => s0.indexOf(x && x.t) < 0) }) }); }
             LOG.push(Object.assign({ id: uid(), at: Date.now() }, m));
           });
-          if (ST && ST.done) ST = null; TPEND = null; save();
+          if (ST && (ST.done || aiOn)) ST = null; TPEND = null; if (aiOn) { VPEND = RPEND = SPEND = LPEND = ''; MPEND = null; KPEND = null; } save();   // AI 가 답했으면 묻던 규칙 흐름은 접음(다음 말도 AI 먼저)
           if (preM && o.keepPre) { paint(true); o.keepPre(preM.id); } else paint();
           return;
         }

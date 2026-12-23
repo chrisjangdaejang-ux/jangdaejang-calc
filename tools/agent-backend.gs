@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v203 변경 요약 한 줄(대표 12/23 09:01 · engine #333·#489 · calc #544): 도구 cy_notices·cy_nearby 허용 + LLM_SYS 0-10(청약 예정 → 비교군 순서). 비용 변화 없음. 되돌리기: v202.
  * v202 변경 요약 한 줄(12/23 운영 재시험): LLM_SYS 0-8 정렬 기준은 표에 있는 칸·실제 순서 · 0-9 갈아타기 돈 계산은 switch_funds 결과 그대로, 말하지 않은 지금 집 대출을 넣지 않음. 비용·도구 수 변화 없음. 되돌리기: v201.
  * v201 변경 요약 한 줄(대표 12/22 22:08 ② 답 생성 단계 구조화): LLM_SYS 0-8 — 결론·소제목·표("정렬: ○○ 순")·주의할 점·출처·기준일 순서, 질문 성격별 구성. 화면 answer-schema.js 가 같은 순서로 읽음 · 숫자 검증 다시 쓰기(llmFix)에 '정정해서…' 말 금지·판 값 가정 금지. 되돌리기: v200.
  * v200 변경 요약 한 줄(대표 12/22 22:08 '모닝브리핑 중단 지시에도 발송' · engine #71 · calc #530 통합): 구형 일일 모닝 브리핑 중단 스위치 하나(bDailyStopped_, 기본 BRIEF_DAILY_STOP='owner' — 스크립트 속성 없이도 대표·운영자 계정 차단)를 7·9시 정기·보완·카카오, 보류·대기 뒤 재개, [추가], 운영자 분할, 브랜드 메시지, 동네 파트너, briefMail 최종 관문이 모두 봄. 0통이면 '재개' 운영 메일 없음. 비서톡·주간 브리핑·별도 동의 알림·만료/결제/정리 그대로. 새 트리거·비밀값·비용 없음. 되돌리기: v199. 시험: node tools/brief-stop-test.js
@@ -15445,7 +15446,7 @@ const LLM_FX0 = 1450, LLM_BUDGET0 = 500000, LLM_DAY0 = 500000,   // v104 대표 
 const LLM_MAX_OUT = { luna: 4000, sol: 3000 }, LLM_EFFORT = { luna: 'none', sol: 'low' };
 const LLM_MAX_BODY = 160000, LLM_MAX_TEXT = 600, LLM_TURNS = 6, LLM_TURN_LEN = 200;
 const LLM_TOOL_NAMES = ['danji_find', 'price_trend', 'cy_scores', 'redev_pick', 'recent_trades', 'danji_compare', 'transfer_tax', 'acq_tax', 'loan_limit', 'switch_funds', 'reg_check', 'comp_tax', 'chungyak', 'redev_stage', 'redev_zone', 'redev_value', 'future_plans', 'trade_volume', 'region_stats', 'future_value', 'supply_info', 'danji_facility',
-  'market_lookup', 'presale_notice', 'consult_topic', 'life_info', 'near_station', 'home_search', 'rule_info', 'calc_card', 'news_rates', 'parcel_info', 'public_stats', 'region_rank', 'nonres_rank', 'villa_gap', 'afford', 'budget_search'];   // v109 parcel_info(주소 → 공시지가·개별주택가격·토지특성·토지이용계획) · public_stats(COFIX·주택구입부담·공사비·토지소유·산업단지·생활인구·음식점)   // v87 future_plans · v88 trade_volume · v89 region_stats(동네 구성 통계) · v100 규칙 상담 모듈 9종(화면 assets/asst-rule-tools.js — 시세·청약 공고·주제 상담·생활·역·조건 찾기·제도·계산기·뉴스/금리)
+  'market_lookup', 'presale_notice', 'consult_topic', 'life_info', 'near_station', 'home_search', 'rule_info', 'calc_card', 'news_rates', 'parcel_info', 'public_stats', 'region_rank', 'nonres_rank', 'villa_gap', 'afford', 'budget_search', 'cy_notices', 'cy_nearby'];   // v203 cy_notices(청약 진행·예정 공고 — 지역·단지)·cy_nearby(비교군 당첨 결과) — engine #333·#489·calc #544   // v109 parcel_info(주소 → 공시지가·개별주택가격·토지특성·토지이용계획) · public_stats(COFIX·주택구입부담·공사비·토지소유·산업단지·생활인구·음식점)   // v87 future_plans · v88 trade_volume · v89 region_stats(동네 구성 통계) · v100 규칙 상담 모듈 9종(화면 assets/asst-rule-tools.js — 시세·청약 공고·주제 상담·생활·역·조건 찾기·제도·계산기·뉴스/금리)
 const LLM_SLOTS = ['sell_name', 'buy_name', 'salep', 'buyp', 'acq', 'acqp', 'hh', 'rs', 'rs_years', 'income', 'price', 'cash', 'debt', 'own', 'region', 'area', 'pub', 'resident', 'year', 'age', 'hold_years'];
 const LLM_ACTIONS = { llm: 1, llmStatus: 1, llmEval: 1, aiUsage: 1, betaJoin: 1, betaLink: 1, wkSync: 1, webList: 1 };   // v103 wkSync: 새 AI 상담 서버(Cloudflare Workers) 사용액·알림   // v101 aiUsage(두 AI 시험 토큰)·betaJoin(지인 베타 링크 기기)·betaLink(대표 — 링크 복사)   // v100 llmEval: 대표 기기 실제 AI 표본 시험 결과(숫자만) 저장
 /* v98 일반 공개(대표 2026-12-09 09:54 '다른 사람들도 실제 사용하는 것처럼'): 스크립트 속성 LLM_PUBLIC=1 일 때만 시험 코드 없는 기기도 받음(기본 꺼짐 — 처리방침 AI 국외 이전 항목 공개 뒤).
@@ -15471,6 +15472,7 @@ const LLM_SYS = [
   '0-7. 첫 문단은 질문에 대한 실질 답(가장 유력한 활용·결론·핵심 숫자)으로 시작한다. "○○라고 모두 되는 건 아니다·지번에 따라 달라진다·허가가 보장되지 않는다·먼저 확인해야 한다" 같은 주의·한계 문장은 첫 문단과 첫 소제목에 쓰지 않고, 본문 뒤쪽 **주의할 점** 소제목 한곳에 모은다.',
   '0-8. 답 구조(화면이 이 순서로 읽어 결론·소제목·표·주의·출처 칸을 만든다 — assets/answer-schema.js): ① 첫 문단 = 핵심 결론 2~3문장(최종 금액·가장 유력한 선택·핵심 숫자) ② 그 아래 **굵은 소제목** 2~5개로 나눈 분석 ③ 비교 대상이 둘 이상이거나 순위·기간별·지목별 값이면 표(| 칸 | 칸 | 꼴, 머리 줄 아래 |---| 줄)로 쓰고, 표 바로 위 줄에 "정렬: ○○ 순"(예: 정렬: 최저 가점 낮은 순 · 정렬: 최근 계약일 순)을 쓴다(정렬 기준은 표에 있는 칸 이름으로 쓰고 줄을 실제로 그 순서대로 놓는다 — 표에 없는 값을 기준이라고 쓰지 않는다) ④ 주의·한계는 마지막 소제목 **주의할 점** 아래 "- " 목록으로만 ⑤ 집예보 도구 숫자를 썼으면 맨 끝에 "출처·기준일: ○○(YYYY년 M월 D일 기준)" 한 줄 — 날짜는 도구의 실제 날짜(월만 있으면 월까지) ⑥ 끝 질문 하나. 질문 성격별: 세금·대출·청약 가점 계산 → 결론에 최종 금액, 계산 단계는 화면이 도구 계산표로 보여 주므로 본문은 핵심 단계만 / 단지·지역 비교·순위 → 표 필수 / 거래량·가격 흐름 → 기간별 표(그래프는 화면이 도구 자료로 그린다) / 땅·개발 상담 → 규모 계산 + 활용 순위 + 예시 배분 표 / 제도 질문 → 요건 목록 + 예시. 짧은 확인·인사는 이 구조 없이 짧게.',
   '0-9. 갈아타기 돈 계산(판 값·살 값을 말한 질문): 이미 붙은 switch_funds 결과가 있으면 그 손에 남는 돈·필요한 돈·부족/여유 숫자를 그대로 쓴다. 사용자가 "대출 3억 받을 수 있어"처럼 말한 대출은 새 집 대출이다 — 사용자가 말하지 않은 지금 집 대출(갚을 대출)을 넣어 계산하지 않는다(있을 수 있다는 말은 주의할 점에 한 줄).',
+  '0-10. 청약 예정·분양 예정·지금 접수 중·예상 커트라인 질문은 cy_notices(region·name·status)를 먼저 부르고, 예정 단지마다 cy_nearby(no)로 비교 단지 지난 결과를 붙인다. 답 순서: ① 진행·예정 단지(일정·주택형·분양가) ② 단지별 비교군 표(모집공고일·전용·당첨 가점 최저·평균·최고·경쟁률, basis 의 비교 기준 그대로) ③ 가늠(예측 아님). 끝난 단지 목록으로 예정 단지를 대신하지 않고, 공고가 없으면 없다고 먼저 말한 뒤 분양 후보(candidates — 확정 아님)를 따로 적는다. 같은 표를 두 번 쓰지 않는다.',
   '0-5. 글 모양: **굵은 소제목**, "- " 목록, "1. " 번호 목록, 필요하면 간단한 표(| 칸 | 칸 | 꼴, 머리 줄 아래 |---| 줄)를 쓴다. 링크·코드·# 제목은 쓰지 않는다.',
   '규칙',
   '1. 집예보 수치 항목(규칙 0-2 — 특정 단지·지역·주소의 실거래·시세·공시가격·건축물대장·평형·분양가·거래량·공공 통계)과 이 사람에게 맞춘 세액·대출 한도 계산은 반드시 도구 결과에 있는 값만 쓴다(기억한 시세·거래가 금지). 법정 기준·제도 숫자 같은 일반 지식 숫자는 규칙 0-2대로 쓴다. 필요한 값이 없으면 도구를 부르되, 사용자가 말하지 않은 계산 조건은 규칙 50대로 흔한 경우를 가정(assume)해 먼저 계산하고, 가정할 수 없는 것(어느 단지·어느 지역)만 되묻는다.',
@@ -15931,7 +15933,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v202';
+const SERVER_VERSION = 'v203';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

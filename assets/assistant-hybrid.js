@@ -80,7 +80,7 @@
     const t = String(text || '').trim(), f = flatOf(t), G = GC();
     /* 비서가 방금 물었는데 '네'·'아니요'·'응'으로 답하면 실제 AI 가 앞 질문을 이어 받음(20~30턴 실제 AI 시험 12/10 Actions 48557220706 — 짧은 답이 규칙 경로로 빠져 빈 답 38건) */
     const replyToAsk = !!(info.live && !info.btn && t.length <= 12 && YESNO.test(f) && botAsked(info.turns));
-    if ((t.length < 2 && !replyToAsk) || t.length > 400) return false;
+    if (!t || (t.length < 2 && !replyToAsk && !(info.live && !info.btn)) || t.length > 400) return false;   // AI 켜짐이면 한 글자 말('네')도 AI 가(engine #333)
     const live = hst && hst.goal && Date.now() - (hst.at || 0) < 3 * 864e5;
     if (live && (hst.need || []).length && !askOff(t, hst)) return true;     // 이어지는 답(2시간·날짜가 바뀌었거나 새 질문이면 아님 — 대표 12/8)
     if (live && SLOTW.test(f) && t.length <= 60) return true;                  // 조건 정정('아 거주는 5년이었어')
@@ -88,7 +88,7 @@
        규칙 길잡이는 실패·한도 초과·꺼짐일 때 대체 경로로만(handle 이 null·fallback 을 돌려주면 부르는 쪽이 길잡이로) */
     if (info.live) {
       if (info.btn) return false;
-      if (GREET.test(f) && t.length <= 12 && !replyToAsk) return false;
+      /* 인사·짧은 말도 AI 가(engine #333 — 로컬 정형 답 0) */
       if (info.guideBusy && SIMPLE_ANS.test(t)) return false;
       return true;
     }
@@ -1130,8 +1130,9 @@
       if (nr && String(msg.hy.t || '').indexOf(nr.r.value.noteHead) < 0) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n**' + nr.r.value.noteHead + '**\n' + nr.r.value.notes.map(x => '- ' + x).join('\n'); }
     msg.hy.cond = condOf((r.results || []).filter(x => x && x.pre).map(x => ({ tool: x.tool, args: saidArgs(x.tool, x.args, texts) })).concat(used), { t, E, links: msg.hy.links });
     /* 예산·통근 단지 찾기: 추천 순 표(먼저 3곳)와 [전체 N곳 보기]·[넓은 면적순]·[금액 낮은 순] 단추를 답에 그대로 — 고객이 원하는 쪽으로 범위를 좁혀 고르게(대표 12/15 13:31) */
-    const bsr = (r.results || []).filter(x => x && (x.tool === 'budget_search' || x.tool === 'cy_scores' || x.tool === 'redev_pick') && x.r && x.r.ok && x.r.tbl).pop();   // cy_scores: 지역 청약 당첨 가점 단지 예시 표(12/17)
-    if (bsr) { const v = bsr.r; if (Array.isArray(v.tradeTables)) msg.hy.tradeTables = v.tradeTables; msg.hy.tbl = { cap: v.tbl.cap, head: v.tbl.head, rows: v.tbl.rows, hrefs: Array.isArray(v.tbl.hrefs) ? v.tbl.hrefs : undefined }; if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 7); }   // 7개: 전체 보기·순서 바꾸기 + 비슷한 다른 종류(빌라·원룸·아파트)·전세↔월세(대표 12/16 21:33)
+    const tbls = (r.results || []).filter(x => x && (x.tool === 'budget_search' || x.tool === 'cy_scores' || x.tool === 'redev_pick' || x.tool === 'cy_notices' || x.tool === 'cy_nearby') && x.r && x.r.ok && x.r.tbl);
+    const bsr = tbls.filter(x => x.tool === 'cy_notices').pop() || tbls.pop();   // 청약 예정 + 비교군: 표 칸은 예정 단지 먼저(비교군은 AI 본문 표·문장으로 — #489)   // cy_scores: 지역 청약 당첨 가점 단지 예시 표(12/17)
+    if (bsr) { const v = bsr.r; if (Array.isArray(v.tradeTables)) msg.hy.tradeTables = v.tradeTables; if (!dupTbl(v.tbl, msg.hy.t)) msg.hy.tbl = { cap: v.tbl.cap, head: v.tbl.head, rows: v.tbl.rows, hrefs: Array.isArray(v.tbl.hrefs) ? v.tbl.hrefs : undefined }; if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 7); }   // 7개: 전체 보기·순서 바꾸기 + 비슷한 다른 종류(빌라·원룸·아파트)·전세↔월세(대표 12/16 21:33)
     /* 집 찾기 결과가 없거나(조건 안 맞음) 오피스텔·빌라 순위(nonres_rank)일 때도 '비슷한 다른 종류' 단추 */
     if (!bsr) { const qx = (r.results || []).filter(x => x && (x.tool === 'budget_search' || x.tool === 'nonres_rank') && x.r && Array.isArray(x.r.quick) && x.r.quick.length).pop(); if (qx) msg.hy.quick = qx.r.quick.slice(0, 5); }
     /* 단지 비교 표(대표 12/16 15:49 — 경쟁 AI 는 두 단지를 표로 한눈에): danji_compare 결과를 표로, 재건축 단지면 redev_zone 의 진행 단계·착공 예상 줄을 더함(경쟁 AI 표에 없는 줄) */
@@ -1154,6 +1155,16 @@
     return { msgs: [msg], hst: pst || hst || null, trace: { chat: 1, provider: 'server', live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed || 0, dropped0: r.dropped0 || [], tools: r.results.map(x => x.tool), pick: r.pick, res: r.results.map(x => ({ tool: x.tool, args: x.args, r: x.r })).concat((r.cands || []).filter(c => !r.results.some(x => x.pre && x.tool === c.tool && JSON.stringify(x.args) === JSON.stringify(c.args))).map(c => ({ tool: c.tool, args: c.args, r: c.r, cand: 1 }))), lat: r.lat || null, pre: r.results.filter(x => x.pre).length, cand: (r.cands || []).length } };   // v18 lat(서버 왕복별 ms·도구 ms·미리 계산 ms)·pre(미리 계산으로 붙인 도구 수)   // v101 res: 도구 결과(두 AI 실제 AI 시험 채점 — 숫자 근거 대조용, 화면에는 안 보임)
   }
 
+  /** 도구 표와 AI 본문 표가 같은 대상을 두 번 보여 주는지(engine #333 처분 B8 · #489 대전 — 규칙 표 + AI 표가 같은 단지 목록): 도구 표 첫 칸 이름 중 2곳 이상(또는 전부)이 AI 본문 마크다운 표 줄에 있으면 true */
+  function dupTbl(tbl, text) {
+    if (!tbl || !Array.isArray(tbl.rows) || !tbl.rows.length) return false;
+    const rows = String(text || '').split('\n').filter(l => /^\s*\|.*\|\s*$/.test(l) && !/^\s*\|[\s:|-]+\|\s*$/.test(l));
+    if (rows.length < 2) return false;
+    const nz = x => String(x || '').replace(/\*\*/g, '').replace(/\([^)]*\)/g, '').replace(/[\s·›>]/g, ''), body = rows.map(nz).join('\n');
+    const names = tbl.rows.map(r => nz(String(r && r[0] || '').replace(/^\S+[구군시]\s+/, ''))).filter(x => x.length >= 3);
+    const hit = names.filter(n => body.indexOf(n) >= 0 || body.indexOf(n.slice(0, Math.max(3, Math.min(8, n.length)))) >= 0).length;
+    return hit >= Math.min(2, names.length);
+  }
   /* ---------- 최근 거래 자동 덧붙임(calc #411) ----------
      도구 인자의 종류 → 공용 목록 종류(assets/trade-list.js KINDS). 토지·공장·상권 임대·청약은 개별 계약 공개 목록이 없거나(토지) 거래가 아니라(청약) 붙이지 않음 */
   const TRADE_KIND = {
@@ -1247,13 +1258,13 @@
             /* 대표 12/21 22:53: AI 가 켜져 있으면 AI 가 질문을 직접 이해하고 parcel_info 도구를 스스로 불러 집예보 수치로 답(규칙 미리 계산 카드 없음). 실패·장애일 때만 정해진 답 */
             if (info.live && gw && gw.chat && !o.parcelPre) {
               const C = await chatAnswer(gw, E, t, Object.assign({}, info, { noPre: true, parcelQ: 1 }), hst).catch(() => null);
-              if (C && C.msgs && C.trace && (C.trace.tools || []).indexOf('parcel_info') >= 0) return C;
+              if (C && C.msgs) return C;   // engine #333 처분 B2: AI 가 답했으면 그대로(parcel_info 를 안 불렀다고 버리고 로컬 표로 바꾸지 않음) — 로컬 표는 AI 실패 때만
             }
             const R = await parcelAnswer(t, info); if (R) return R;
           }
         } }
-      const sw = SR();
-      if (sw) {
+      const sw = SR(), aiNow = !!(info.first && info.live && gw && gw.chat);   // engine #333 처분 B3·B5·B6: AI 켜진 자연어 첫 처리는 AI 먼저
+      if (sw && !aiNow) {
         const result = await sw.answer(t, info, hst, E, TL());
         if (result) return result;
         if (hst && hst.goal === 'switch_recommend') hst = null;
@@ -1265,6 +1276,7 @@
         try { const fr = await AF.maybe(t, hst, E); if (fr) return fr; } catch (e) { /* 미래 계획 경로가 실패하면 아래 기존 경로 */ }
       }
       if (!route(t, hst, info)) return null;
+      if (aiNow) { const C = await chatAnswer(gw, E, t, info, hst); return C.msgs ? C : { fallback: 'chat:' + C.fallback }; }   // 이어지는 계획 상담(종부세 단지 고르기·칸 채우기)도 AI 가 — 앞 조건은 조건표(ctab)·대화로
       const G = GC(), T = TL(), live = hst && hst.goal && Date.now() - (hst.at || 0) < 3 * 864e5;
       let P, S, H;
       /* 종부세 단지 후보 고르기(단추·이름) — 계획 없이 바로 그 단지 공시가격으로(비용 0원) */
@@ -1479,7 +1491,7 @@
   }
   const cssOf = () => ((AV() || {}).CSS || '');   // 글 모양(CSS)도 assets/answer-render.js 로(12/22)
 
-  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, fundsPre, rsCases, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
+  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, preQs, preTools, fundsPre, rsCases, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);
