@@ -100,9 +100,9 @@ body.dat-lock{overflow:hidden}`;
   /* 등기부 분석은 기존 파일 그대로(전세 안전 점검·지킴이와 같은 판정) — 처음 필요할 때만 불러옴 */
   async function regLibs(base) {
     loadCss(base + 'assets/diag.css?v=1');
-    await loadJs(base + 'assets/guard-core.js?v=7', () => !!root.JDJ_GUARD);
+    await loadJs(base + 'assets/guard-core.js?v=8', () => !!root.JDJ_GUARD);
     await loadJs(base + 'assets/diag.js?v=1', () => !!root.JDJ_DIAG);
-    await loadJs(base + 'assets/reg-upload.js?v=4', () => !!root.JDJ_REGUP);
+    await loadJs(base + 'assets/reg-upload.js?v=5', () => !!root.JDJ_REGUP);
   }
 
   /* 계약 전 서류 점검(assets/doc-check.js — 대표 12/12 09:45): 신탁원부·전입세대확인서·확정일자 부여현황·납세증명서·중개대상물 확인·설명서 등 */
@@ -307,12 +307,13 @@ body.dat-lock{overflow:hidden}`;
       box.innerHTML = `<section class="dat-sum"><h3>${TXT.regHead}</h3><ul>${parts}</ul>${pgs}</section>${warnWeak}${ocrN ? `<p class="dat-warn">${TXT.regOcr}</p>` : ''}<div data-reg></div>${tail}`;
       try {
         await regLibs(BASE);
-        const reg = root.JDJ_GUARD.parseText(all);
+        const reg = root.JDJ_GUARD.parseText(all, { weak: pages.filter(p => p.weak).map(p => p.n) });   // 흐린 쪽도 판독 상태에(engine #279 12/23 P0)
         if (!reg.ok) box.querySelector('[data-reg]').innerHTML = `<p class="dat-warn">${TXT.regFail}</p>`;
         else {
           root.JDJ_REGUP.render(box.querySelector('[data-reg]'), reg, { base: BASE });
           /* 계약 전 서류 점검: 등기부 채권최고액 합계를 모아서 보기에 */
-          try { const C = await chkLib(BASE), sum = root.JDJ_GUARD.parseReg(reg); if (C && sum) { chk().debt = sum.senior || 0; chk().read.reg = 1; chk().reg = reg; box.querySelector('[data-reg]').insertAdjacentHTML('afterend', combineHtml()); bindCombine(box); } } catch (e) {}
+          /* 판독 불가(갑구·을구·금액·쪽 일부를 못 읽음)면 채권최고액 합계·'등기부 읽음'을 모아서 보기에 넣지 않음 — 0원·빠진 금액이 안전처럼 보이지 않게 */
+          try { const C = await chkLib(BASE), G = root.JDJ_GUARD, sum = G.summary ? G.summary(reg) : G.parseReg(reg); if (C && sum && !sum.unsure) { chk().debt = sum.senior || 0; chk().read.reg = 1; chk().reg = reg; box.querySelector('[data-reg]').insertAdjacentHTML('afterend', combineHtml()); bindCombine(box); } } catch (e) {}
           try { if (await insLib(BASE)) { box.querySelector('[data-reg]').insertAdjacentHTML('beforebegin', insHtml()); bindIns(box); } } catch (e) {}
         }
       } catch (e) { box.querySelector('[data-reg]').innerHTML = `<p class="dat-warn">${TXT.regFail}</p>`; }
