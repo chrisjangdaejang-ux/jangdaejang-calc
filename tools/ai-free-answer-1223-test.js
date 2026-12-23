@@ -1,0 +1,45 @@
+/* 대표 12/23 22:42·22:46 — '결혼 2년, 청약저축 본인 7년2개월, 성남 분당, 어떤 청약?' 답이 결론 상자·핵심 수치 칸·'가점 9점' 카드로 양식화되고
+   집예보 청약 예정 단지·주변 경쟁률/커트라인은 안 나오던 것.
+   ① AI 답 본문 그대로: 결론 상자(hy-lead)·핵심 수치 타일(kpis) 없음, 계산 카드는 계산을 물었을 때만(CALC_Q)
+   ② 청약 가점: 세 항목 중 빠진 게 있으면 일부 점수를 내지 않고 빠진 항목만 한 번에 물음(왜 묻는지·'대충' 선택) — 대충이면 범위
+   ③ 청약 질문 + 지역 → cy_notices(그 시·군·구에 없으면 같은 시·도 — 밝힘)·cy_nearby 를 미리 붙임(cyPre)
+   실행: node tools/ai-free-answer-1223-test.js (자료는 tools/fixtures/cy 사본 — 없으면 ③ 건너뜀 표시) */
+'use strict';
+const fs = require('fs'), path = require('path');
+const AT = require('../assets/assistant-tools.js'), H = require('../assets/assistant-hybrid.js'), AS = require('../assets/answer-schema.js'), AR = require('../assets/answer-render.js'), CY = require('../assets/asst-cy-notices.js');
+let fail = 0, n = 0; const check = (k, ok, x) => { n++; if (!ok) { fail++; console.log('✗ ' + k, x !== undefined ? JSON.stringify(x).slice(0, 500) : ''); } else console.log('✓ ' + k); };
+(async () => {
+  /* ① 화면 구조 */
+  const S = AS.build({ kind: 'ai', t: '분당구에는 지금 공고가 없어요. 신혼부부 특공을 먼저 보세요.\n\n본문 설명이에요.', nums: [{ what: '가입 개수', value: '1인 1계좌', basis: 'x' }] });
+  const h = AR.body(S, { esc: s => String(s) });
+  check('① 결론 문단은 상자(hy-lead) 없이 본문 그대로 · 핵심 수치 타일 없음', !/hy-lead/.test(h) && /분당구에는 지금 공고가 없어요/.test(h) && S.kpis.length === 0 && !/hy-k/.test(h.replace(/hy-ai|hy-explain|hy-evidence/g, '')), h.slice(0, 300));
+  const calcQ = ['서울 강남구 상가 12억 사면 취득세?', '월세 60이면 수익률 다시 계산해줘', '공실 3개월 가정하면?', '팔 때 양도세는? 5년 보유 후 6억에 판다면', '제주 계획관리지역 1000㎡ 땅에 몇 평까지 지어?', '무주택 5년 부양가족 3명이면 가점 몇 점?'];
+  const plainQ = ['결혼 2년, 청약저축 본인 7년2개월, 성남 분당, 어떤 청약?', '신혼부부 특공 조건이 뭐야?', '마포 아파트 시세', '청약통장 은행 바꿀 수 있어?'];
+  check('① 계산 카드는 계산을 물었을 때만(금액·세금·수익률·가점·~이면?) — 제도·자격·시세 질문엔 안 붙임', calcQ.every(q => H.CALC_Q.test(q)) && plainQ.every(q => !H.CALC_Q.test(q)), { calc: calcQ.filter(q => !H.CALC_Q.test(q)), plain: plainQ.filter(q => H.CALC_Q.test(q)) });
+  const HS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-hybrid.js'), 'utf8');
+  check('① 앞 계산 질문을 이어 바꾸는 짧은 말(\'해운대 말고 수영구는?\')은 계산 카드 유지', /말고\|는\\s\*\[\?？\]\?\$/.test(HS) && /CALC_Q\.test\(lastU\)/.test(HS));
+  /* ② 청약 가점 */
+  const a1 = await AT.TOOLS.chungyak.run({ acc_years: 7 }, {}), a2 = await AT.TOOLS.chungyak.run({ acc_years: 7, rough: 'y' }, {}), a3 = await AT.TOOLS.chungyak.run({ nohome_years: 5, deps: 3, acc_years: 10 }, {});
+  check('② 통장 7년만 → 일부 점수(9점) 안 내고 무주택 기간·부양가족 수를 한 번에 물음(왜 묻는지·대충 선택)', !a1.ok && a1.need.join() === 'nohome_years,deps' && /무주택 기간.*부양가족 수.*를 함께 알려 주세요/.test(a1.ask.t) && /이걸 여쭤보는 이유/.test(a1.ask.why) && a1.ask.opts.indexOf('대충 범위로 알려 줘') >= 0, a1);
+  check('② \'대충\'(rough y)이면 빠진 항목은 최저~최고 범위로(16~76점)와 가정을 밝힘 · 세 항목 다 있으면 총점 44점', a2.ok && a2.value.range.join() === '16,76' && /대충/.test(a2.value.calcView.result.label) && a3.ok && a3.value.total === 44 && a3.value.calcView.result.value === '44점', [a2.value && a2.value.range, a3.value && a3.value.total]);
+  check('② 도구 설명: 일부 점수만 내지 말고 그 질문을 · 대충이면 rough y', /일부 점수만 내지 말고 그 질문을 하세요/.test(AT.TOOLS.chungyak.d) && /rough y/.test(AT.TOOLS.chungyak.d) && AT.TOOLS.chungyak.d.length <= 600);
+  /* ③ 청약 공고·주변 결과 */
+  const FX = path.join(__dirname, 'fixtures', 'cy'), get = p => { try { return JSON.parse(fs.readFileSync(path.join(FX, p.replace(/\//g, '_') + '.json'), 'utf8')); } catch (e) { return null; } };
+  const J = get('chungyak/notices'), ix = get('index');
+  if (!J) { console.log('… ③ 공고 자료 사본 없음 — 건너뜀'); }
+  else {
+    const o = CY.notices({ region: '경기 성남시 분당구' }, J, '2026-12-23', ix);
+    check('③ 자료 사본: 분당구는 진행·예정 공고 0곳(사본 기준)', o.ok && o.value.n === 0);
+    const E = { today: '2026-12-23', loadAux: p => Promise.resolve(get(p)), ixP: () => Promise.resolve(ix) };
+    const w = await CY.runNotices({ region: '경기 성남시 분당구' }, E);
+    check('③ 시·군·구에 공고가 없으면 같은 시·도(경기) 실제 공고를 \'없음 → 대신\'으로 밝혀 보여 줌', w.ok && w.value.n > 0 && /분당구에는 지금/.test(w.value.head) && /대신 같은 시·도\(경기\)/.test(w.value.head) && /분당구에는 없음 →/.test(w.tbl.cap) && w.value.items.every(x => x.sido === '경기도'), w.value && w.value.head);
+    const nb = await CY.runNearby({ region: '경기 성남시 분당구' }, E);
+    check('③ 주변 지난 당첨 결과: 수정구가 섞이면 이름표도 \'같은 시(성남시)\'(분당구라고 하지 않음)', nb.ok && nb.value.n > 0 && (nb.value.items.every(c => /분당구/.test(c.gu)) ? /분당구/.test(nb.value.scope) : /같은 시\(성남시\)/.test(nb.value.scope)), nb.value && nb.value.scope);
+    const c = await H.cyPre('결혼 2년, 청약저축 본인 7년2개월, 성남 분당, 어떤 청약?', E);
+    check('③ cyPre: \'성남 분당\' → 분당구로 좁혀 cy_notices + cy_nearby 를 미리 붙임', Array.isArray(c) && c.length === 2 && c[0].tool === 'cy_notices' && /분당구/.test(c[0].args.region) && c[1].tool === 'cy_nearby', c && c.map(x => [x.tool, x.args]));
+    const c2 = await H.cyPre('신혼부부 특공 조건이 뭐야?', E), c3 = await H.cyPre('마포 아파트 시세', E);
+    check('③ cyPre: 지역 없는 청약 질문·청약 아닌 질문은 붙이지 않음', c2 == null && c3 == null, [c2, c3]);
+  }
+  console.log(`\n${n - fail}/${n} 통과`);
+  process.exit(fail ? 1 : 0);
+})();
