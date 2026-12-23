@@ -258,7 +258,7 @@
   /* kind: 부동산 종류(대표 12/10 22:27 — 아파트·빌라·단독·다가구는 주택 세율, 오피스텔·상가·건물·토지 4.6%, 농지 3.4%), corp=y 법인 주택 12% — tax-engine acqTaxKind(화면·규칙 경로와 같은 함수) */
   const KIND_OPTS = ['apt', 'villa', 'dandok', 'dagagu', 'offi', 'comm', 'building', 'land', 'farmland'];
   TOOLS.acq_tax = { t: '취득세', d: '이미 집이 있는데 예전 집을 팔 예정이면 temp=y(일시적 2주택), 본인·배우자가 집을 가진 적 없으면 first=y(생애최초 감면). kind: apt 아파트·villa 빌라·dandok 단독·dagagu 다가구(주택 세율) / offi 오피스텔·comm 상가·building 건물·land 토지·farmland 농지(주택 아님 — houses 는 1). 법인이 사면 corp=y. 입주권·분양권을 살 때: 입주권은 철거 전이면 주택(houses·price=권리가액+프리미엄), 철거 뒤면 kind land(토지 4.6%) — 단계를 모르면 두 경우를 각각 계산해 표로, 분양권은 살 때 취득세 없이 준공 때 분양가+프리미엄 기준(price)으로 계산.',
-    args: { price: { type: 'money', req: 1 }, houses: { type: 'int', min: 1, max: 4, req: 1 }, code: { type: 'code' }, gu: { type: 'str' }, over85: { type: 'enum', opts: ['y', 'n'] }, temp: { type: 'enum', opts: ['y', 'n'] }, first: { type: 'enum', opts: ['y', 'n'] }, kind: { type: 'enum', opts: KIND_OPTS }, corp: { type: 'enum', opts: ['y', 'n'] } },
+    args: { price: { type: 'money', req: 1 }, houses: { type: 'int', min: 1, max: 4 }, code: { type: 'code' }, gu: { type: 'str' }, over85: { type: 'enum', opts: ['y', 'n'] }, temp: { type: 'enum', opts: ['y', 'n'] }, first: { type: 'enum', opts: ['y', 'n'] }, kind: { type: 'enum', opts: KIND_OPTS }, corp: { type: 'enum', opts: ['y', 'n'] } },
     run(a, E) {
       const adj = a.code || a.gu ? E.ADJ.isAdjusted(sdOf(a.code || ''), a.gu || '', E.today, { code: a.code }) === true : false;
       const nonHouse = a.kind && E.T.isHouseKind && !E.T.isHouseKind(a.kind);
@@ -272,6 +272,7 @@
           basis: [`세율 ${Math.round(k.rate * 10000) / 100}% — ${k.why}`, `지방교육세 ${Math.round(k.eduRate * 10000) / 100}% · 농어촌특별세 ${Math.round(k.farmRate * 10000) / 100}% 포함`], asOf: `세법 기준일 ${E.T.AS_OF}`,
           assume: (k.notes || []).slice(0, 2), src: [{ t: a.corp === 'y' ? '지방세법 제13조의2(법인 주택 중과)' : '지방세법 제11조 제1항 제7호(주택 외 유상취득)', url: 'https://www.law.go.kr/법령/지방세법' }] };
       }
+      if (!(+a.houses >= 1)) return { ok: false, why: 'need', need: ['houses'], ask: { t: '이번에 사면 세대가 가진 집이 몇 채가 되나요?', why: '주택 취득세는 산 뒤 집 수(1채·2채·3채 이상)에 따라 세율이 1~12%로 달라져요' } };   // 주택 외(오피스텔·상가·건물·토지)는 집 수 없이 계산(12/23 매트릭스 V6 — houses 를 빼고 부르면 인자 오류로 표 없는 답)
       const r = E.T.acqTax({ price: a.price * 1e4, houses: a.houses, adj, over85: a.over85 === 'y', temp: a.temp === 'y' && a.houses === 2, first: a.first === 'y' });
       const pct = x => `${Math.round(x * 100000) / 1000}%`;
       const calcView = { title: '취득세 계산', inputs: [cvRow('매매가', a.price * 1e4), cvRow('취득 뒤 주택 수', `${a.houses}채`), cvRow('조정대상지역', adj ? '예' : '아니요'), cvRow('전용 85㎡ 초과', a.over85 === 'y' ? '예' : '아니요(85㎡ 이하로 계산)')].concat(a.first === 'y' ? [cvRow('생애최초', '예')] : []),

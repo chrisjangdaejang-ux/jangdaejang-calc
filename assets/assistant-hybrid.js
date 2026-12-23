@@ -816,7 +816,7 @@
     const switchPick = SR() && SR().requested(t, SR().usersOf(info || {}));
     const ctxQ = follow && !switchPick ? tail(users.slice(-2).concat([t]).join(' ')) : t;
     const qs = [['consult_topic', ctxQ], ['rule_info', t], ['news_rates', t], ['presale_notice', ctxQ], ['market_lookup', ctxQ]];   // 뉴스·금리·청약 일정·시세는 해당 질문이 아니면 nomatch(붙지 않음)
-    if (!follow) qs.splice(1, 0, ['calc_card', t]);
+    if (!follow && !/(취득세|양도세|양도소득세)/.test(t)) qs.splice(1, 0, ['calc_card', t]);   // 취득세·양도세 금액은 AI 가 계산표 도구(acq_tax·transfer_tax)를 부르게 — 계산기 카드를 미리 붙이면 표 없는 답이 됨(12/23 매트릭스 V6·V7)
     if (/거래\s*(량|건수|많|적|늘|줄|없|안\s*되)/.test(t)) for (let i = qs.length - 1; i >= 0; i--) if (qs[i][0] === 'market_lookup') qs.splice(i, 1);   // 거래가 많은지·줄었는지는 거래량 도구(trade_volume) 몫 — 시세 카드를 미리 붙이지 않음   // 계산기는 새 질문만(짧은 이어지는 말 '현금 4억 있어'·'대출 4억이면?'을 계산기 혼자 읽으면 집 예산·담보 대출 같은 엉뚱한 계산이 나와서)
     if (ctxQ !== t) qs.push(['rule_info', ctxQ]);
     if (card && /(분양|청약)/.test(card) && /(현금|가진\s*돈|모은\s*돈|자기\s*자금|여윳돈)/.test(t)) qs.unshift(['consult_topic', tail(card + ' ' + t)]);
