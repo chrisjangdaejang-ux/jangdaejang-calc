@@ -1105,7 +1105,8 @@
       /* 계산기 문장(q)은 assume 의 가정 값을 함께 읽게 덧붙임(12/16 재시험 — 가정은 assume 에만 적고 q 에는 없어 calc_card need) */
       if (assumed && g.args && typeof g.args.q === 'string' && g.args.q.indexOf(assumed) < 0) g.args = Object.assign({}, g.args, { q: (g.args.q + ' (' + assumed + ')').slice(0, 300) });
       /* 상가·건물·오피스텔·토지 취득세를 주택 세율 도구(acq_tax)로 부르면 1~3%로 틀림 → 주택 아님 4.6% 안내(rule_info)로(부동산 종류×세금 조합 점검 12/11 — '상가 5억 취득세'가 550만 원으로 나옴) */
-      if (name === 'acq_tax' && nonRes(t)) { const rr = await T.run({ id: 'c', tool: 'rule_info', args: { q: /취득세/.test(t) ? t : t + ' 취득세' } }, E); if (rr && rr.ok) { prior.push({ tool: 'rule_info', r: rr }); return rr; } }
+      /* AI 가 주택 외 kind 를 제대로 넣었으면 acq_tax 그대로(계산표) — 주택 세율로 부를 때만 규칙 안내로(12/23 운영 T0·T1·T2·T4 표 없음) */
+      if (name === 'acq_tax' && nonRes(t) && !(g.args && /^(offi|comm|building|land|farmland)$/.test(String(g.args.kind || '')))) { const rr = await T.run({ id: 'c', tool: 'rule_info', args: { q: /취득세/.test(t) ? t : t + ' 취득세' } }, E); if (rr && rr.ok) { prior.push({ tool: 'rule_info', r: rr }); return rr; } }
       /* 순위 기간(상식 시험 12/18 — '올해·최근 3개월·작년'을 물어도 늘 최근 1년으로 찾던 것): 이번 말에 기간이 있으면 그 기간, '그다음은?'처럼 종류·기간 없이 이어 물으면 앞에서 말한 기간 */
       if (name === 'nonres_rank' && !(g.args && g.args.period)) { const pk = rankPeriod(t, info.turns); if (pk) g.args = Object.assign({}, g.args, { period: pk }); }
       /* 재건축·재개발 어림의 매수가(price): 사용자가 말한 금액이 아니면(앞 도구의 후보 진입가 등) '말씀하신 값'으로 표시하지 않게 표시(12/23 운영 매트릭스 재개발-2-0 춘천 '0.9억(말씀하신 값)') */
