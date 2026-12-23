@@ -628,7 +628,7 @@
          이제 start.cand(서버 v144 가 <참고 후보> 블록으로 — 질문과 맞을 때만 근거, 아니면 무시하고 도구를 직접 호출)로 보내요. 맞는 후보면 AI 가 첫 왕복에서 바로 답해 속도 이득은 그대로.
          숫자 확인 허용 글에는 후보 숫자를 넣되, 실제로 답에 쓰인 후보(답에 후보 고유 숫자가 있음)만 결과·근거 목록에 남겨요 */
       const pre = (Array.isArray(req && req.pre) ? req.pre : []).filter(p => p && p.tool && p.r && typeof p.r === 'object' && p.r.ok !== false).slice(0, 3);
-      const cands = pre.map(p => ({ tool: p.tool, args: p.args || {}, r: p.r, s: slimOf(p.r).slice(0, p.bundle ? 3600 : 1400) }));   // 근거 묶음(asst-parcel — engine #464)은 잘리지 않게 3,600자
+      const cands = pre.map(p => ({ tool: p.tool, args: p.args || {}, r: p.r, show: !!p.show, s: slimOf(p.r).slice(0, p.bundle ? 3600 : 1400) }));   // 근거 묶음(asst-parcel — engine #464)은 잘리지 않게 3,600자
       if (cands.length) { start.cand = cands.map(c => `[${c.tool} ${JSON.stringify(c.args)}] ${c.s}`).join('\n').slice(0, 4500); lat.preN = cands.length; }
       cands.forEach(c => srcs.push(c.s));
       const kinds = kindContext(req);
@@ -640,7 +640,8 @@
       }
       let priceConflict = false;
       const candNums = c => { const mine = new Set(numsOf(c.s).filter(x => +x >= 100).map(nrm)), base = allowSet([String((req && req.text) || '')].concat(userTexts)); return Array.from(mine).filter(x => !base.has(x)); };
-      const candUsed = text => cands.filter(c => { const ns = candNums(c); if (!ns.length) return false; const an = new Set(numsOf(text).map(nrm)); return ns.some(x => an.has(x)); });
+      /* show: 집예보 자료를 꼭 보여 줄 후보(청약 지역 공고·주변 당첨 결과 — 대표 12/23 22:46): AI 글에 숫자를 옮기지 않았어도 표로 붙임 */
+      const candUsed = text => cands.filter(c => { if (c.show) return true; const ns = candNums(c); if (!ns.length) return false; const an = new Set(numsOf(text).map(nrm)); return ns.some(x => an.has(x)); });
       /* v100 숫자 검증층(대표 12/10 10:41 ② — 숫자는 집예보 계산기·자료 결과만): 최종 답에 도구 결과·사용자 글에 없는 숫자가 있으면 그 답을 거절하고
          '이 숫자들은 근거가 없다 — 도구로 확인하거나 빼고 다시 써라'를 한 번 돌려보냄(재시도 1번 — v13 부터 답이 크게 깨질 때만). 그래도 남으면 그 문장을 빼고(numGuard), 다 빠지면 자체 경로 */
       for (let round = round0; round <= ROUNDS + 1; round++) {
