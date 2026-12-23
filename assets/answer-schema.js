@@ -25,7 +25,7 @@
 (function (root) {
   'use strict';
   const MISS = /^\s*(?:[-*·•]\s*)?(?:\*\*)?놓치기 쉬운 점\s*(?:\*\*)?\s*[:：]/;
-  const CALC_TOOLS = /^(acq_tax|transfer_tax|comp_tax|loan_limit|afford|switch_funds|switch_recommend|chungyak|calc_card|redev_value)$/;
+  const CALC_TOOLS = /^(acq_tax|transfer_tax|comp_tax|loan_limit|afford|switch_funds|switch_recommend|region_lease|chungyak|calc_card|redev_value)$/;
   /** 기준 줄 중복 빼기: 같은 줄 두 번, 답 글에 이미 그 날짜·기간이 그대로 있는 줄 */
   function dedupAsOf(a, text) {
     const t = String(text || '').replace(/\s/g, ''), seen = {};
