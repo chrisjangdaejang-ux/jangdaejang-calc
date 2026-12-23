@@ -369,7 +369,27 @@
     i = H.findIndex(h => { const hb = bi(h), hit = kb.filter(b => hb.indexOf(b) >= 0).length; return hit >= Math.min(2, kb.length); });
     return i;
   }
+  /** 줄 없는 마크다운 표(머리 줄 + 구분 줄만 — 운영 12/23 BS '| 단지 | … |'가 글자로 그대로 보임)는 빼고, 바로 위 '정렬:' 줄도 함께 뺌 */
+  function dropEmptyTables(text) {
+    const L = String(text || '').split('\n'), cells = l => { const x = String(l || '').trim(); return /^\|.*\|$/.test(x) ? x.slice(1, -1).split('|').map(c => c.trim()) : null; };
+    const isSep = l => { const c = cells(l); return !!(c && c.every(x => /^:?-{3,}:?$/.test(x))); }, nextNB = k => { while (k < L.length && !L[k].trim()) k++; return k; };
+    const drop = new Set();
+    for (let i = 0; i < L.length; i++) {
+      const h = cells(L[i]); if (!h || isSep(L[i])) continue;
+      const si = nextNB(i + 1); if (si >= L.length || !isSep(L[si])) continue;
+      const ri = si === i + 1 ? si + 1 : nextNB(si + 1), r = cells(L[ri]);
+      if (si === i + 1 && r && !isSep(L[ri]) && r.length === h.length) continue;   // 정상 표(머리 줄 바로 아래 구분 줄 + 줄)
+      if (si === i + 1 && !(r && !isSep(L[ri]))) { drop.add(i); drop.add(si); }
+      else if (si > i + 1) { drop.add(i); drop.add(si); }   // 빈 줄로 끊긴 머리 줄·구분 줄 — 화면에 글자로 보임
+    }
+    L.forEach((l, k) => { if (isSep(l) && !drop.has(k)) { const p = k - 1; if (!(p >= 0 && cells(L[p]) && !drop.has(p))) drop.add(k); } });   // 머리 줄 없는 구분 줄
+    if (!drop.size) return String(text || '');
+    /* 지운 표 바로 위 '정렬:' 줄도 */
+    [...drop].sort((a, b) => a - b).forEach(k => { let p = k - 1; while (p >= 0 && !L[p].trim()) p--; if (p >= 0 && /^\s*(?:\*\*)?\s*정렬\s*[:：]/.test(L[p]) && !drop.has(p)) drop.add(p); });
+    return L.filter((l, k) => !drop.has(k)).join('\n').replace(/\n{3,}/g, '\n\n');
+  }
   function sortFix(text) {
+    text = dropEmptyTables(text);
     const t = String(text || ''); if (t.indexOf('정렬') < 0 || t.indexOf('|') < 0) return t;
     const L = t.split('\n'), cells = l => { const x = String(l || '').trim(); return /^\|.*\|$/.test(x) ? x.slice(1, -1).split('|').map(c => c.trim()) : null; };
     for (let i = 0; i < L.length; i++) {
@@ -380,7 +400,7 @@
       if (!head || !sep || sep.length !== head.length || !sep.every(x => /^:?-{3,}:?$/.test(x))) continue;
       let k = j + 2; const rows = []; while (k < L.length && cells(L[k]) && cells(L[k]).length === head.length) { rows.push(L[k]); k++; }
       if (rows.length < 2) continue;
-      const basis = sm[2], rc = /^(최근|최신|오래된)\s*(.+?)\s*순\s*$/.exec(basis);   // '최근 계약일 순'
+      const basis = sm[2], rc = SORT_DESC.test(basis.replace(/^(최근|최신)\s*/, '')) || SORT_ASC.test(basis) ? null : /^(최근|최신|오래된)\s*(.+?)\s*순\s*$/.exec(basis);   // '최근 계약일 순'(높은·낮은 말이 따로 있으면 '최근'은 기준 말의 일부 — 운영 RANK '최근 거래 총액 높은 순')
       const dir = rc ? (rc[1] === '오래된' ? 1 : -1) : SORT_DESC.test(basis) ? -1 : SORT_ASC.test(basis) ? 1 : 0;
       if (!dir) continue;   // '가나다순'·'지역별' 같은 말은 그대로
       const key = (rc ? rc[2] : basis.replace(SORT_DESC, '').replace(SORT_ASC, '')).replace(/(이|가|은|는|이\s*|가\s*)$/, '').replace(/\s*(기준|으로|로)\s*$/, '').trim();
@@ -707,7 +727,7 @@
     }
     return items;
   }
-  const API = { OURS, fitItems, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView, leadFirst, sortFix, sortCellNum, fundSlots };
+  const API = { OURS, fitItems, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView, leadFirst, sortFix, sortCellNum, fundSlots, dropEmptyTables };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_LLM = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -65,6 +65,8 @@ function dayLine(om, st, today) {
   const live = mine.filter(x => x.status === 'claimed').length ? ' (보내는 중 기록 있음)' : '';
   return '대표 원고 오늘: ' + om.id + ' 보내지 않음' + live + ' — 사유: ' + (why ? String(why.result).replace(/https?:\/\/\S+/g, '[주소]').slice(0, 160) + ' (' + hm(why.at) + ')' : '발송 기록 없음');
 }
+const hmK = ms => new Date(Number(ms || 0) + 9 * 3600000).toISOString().slice(11, 16);
+const post = (api, body) => fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow' }).then(x => x.json()).catch(() => null);
 module.exports = { plan, diag, dayLine };
 if (require.main === module) (async () => {
   const tok = process.env.PUSH_TOKEN;
@@ -81,6 +83,23 @@ if (require.main === module) (async () => {
   const dl = dayLine(om, st, today); console.log(dl);   // 12/22 아침 보고용 한 줄
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, dl + '\n');
   try { const tg = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushOmTargets', tok }), redirect: 'follow' }).then(x => x.json()).catch(() => null); const pl = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushList', tok, mode: 'm', n: 50 }), redirect: 'follow' }).then(x => x.json()).catch(() => null); diag(st, tg, today, 3, pl).forEach(l => console.log('  ' + l)); } catch (e) { console.log('  진단 실패'); }
+  /* 12/23 v204: 알림 신청 줄 진단(번호 앞 6자·만든날·마지막 도착·마지막 열림·대표·키 — 주소 없음) · 기기별 접수(to)·다시 보냄 · 시험 알림 결과 */
+  try {
+    const dg = await post(api, { action: 'pushDiag', tok });
+    if (dg && dg.ok) dg.rows.forEach(x => console.log('  알림 줄 ' + x.id6 + ' 아침 ' + x.m + ' 대표 ' + x.own + ' 키 ' + x.key + ' 만든날 ' + x.made + ' 마지막 도착 ' + (x.arrive || '-') + ' 마지막 열림 ' + (x.open || '-')));
+    ((st && st.ledger) || []).filter(x => x && x.day === today && (x.to && x.to.length || x.resent)).forEach(x => console.log('  기기별 접수 ' + x.mid + ' → ' + (x.to || []).join(',') + (x.resent ? ' · 다시 보냄 ' + hmK(x.resent) + '(' + (x.rok || 0) + ')' : '')));
+    const t = st && st.omt;
+    if (t && t.req) console.log('  시험 알림(omt) 요청 ' + hmK(t.req) + ' · 가져감 ' + (t.taken ? hmK(t.taken) : '-') + ' · 보냄 ' + (t.done ? hmK(t.done) + (t.r ? '(' + t.r.okN + '/' + t.r.n + ')' : '') : '-') + ' · 휴대폰 수신 ' + (t.ack ? hmK(t.ack) + '(' + (t.acks || []).join(',') + ')' : '없음'));
+    /* 수동 실행 + tools/om-test-req.json 의 day 가 오늘 + 오늘 대표 기기 다시 연결(device:bind) 기록이 있으면 대표 휴대폰 시험 알림(omt — 원고 아님) 한 번 요청. 30분 안 요청이 있으면 안 함(두 번째 수동 실행은 결과만 봄). 서버가 하루 5번·15분 대기로 다시 막음 */
+    const rq = (() => { try { return JSON.parse(fs.readFileSync(path.join(root, 'tools/om-test-req.json'), 'utf8')); } catch (e) { return null; } })();
+    const dayOfK = ms => new Date(Number(ms || 0) + 9 * 3600000).toISOString().slice(0, 10);
+    const bound = ((st && st.log) || []).filter(e => e && e.mid === 'device' && /^device:bind /.test(String(e.result || '')) && dayOfK(e.at) === today).pop();   // 오늘 대표 세션으로 지금 휴대폰이 대표 기기로 다시 이어졌을 때만
+    if (bound) console.log('  대표 기기 다시 연결 ' + hmK(bound.at) + ' — ' + String(bound.result).slice(0, 40));
+    if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' && rq && rq.day === today && bound && !(t && t.req && t.req > bound.at && Date.now() - t.req < 30 * 60000)) {
+      const q = await post(api, { action: 'omTestReq', tok });
+      console.log('  시험 알림 요청: ' + (q && q.ok ? (q.pending ? '이미 대기 중' : '접수 ' + hmK(q.at) + ' — Cloudflare 10분 실행이 보냄') : '실패 ' + ((q && q.err) || '')));
+    }
+  } catch (e) { console.log('  진단(알림 줄) 실패'); }
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '대표 비서톡 표시 확인: ' + p.why + '\n');
   process.exit(p.ok ? 0 : 1);
 })();
