@@ -102,7 +102,7 @@
     ['tax/', 'tax', '세금 계산'], ['check/', 'check', '매물 평가'], ['all/', 'all', '전체 기능']
   ];
   /* 핵심 전략 2×2 — 내 집 갈아타기(진한 민트 최우선) · 전월세 갈아타기 타이밍(24개월 비교) · 내 집 마련 · 전세 안전 진단 */
-  var TODAY_T = '오늘 나에게 중요한 것', SET_AREA = '내 동네 정하기', MORE_T = '더 보기', WK_NO = '이번 주 브리핑을 아직 받지 못했어요.', HI_T = '신고가', UPD_T = ' 갱신';
+  var TODAY_T = '오늘 나에게 중요한 것', SET_AREA = '내 동네 정하기', MORE_T = '더 보기', WK_NO = '이번 주 실거래 동향을 아직 불러오지 못했어요.', HI_T = '신고가', UPD_T = ' 갱신';
   var STRATS = [
     ['switch/', 'sw', '내 집 갈아타기', '매도·매수 자금', 'st-main', ''],
     ['switch/timing/', 'timing', '전월세 갈아타기 타이밍', '', 'st-hi', '24개월 비교'],
@@ -170,9 +170,9 @@
       + '</nav></section>'
       + '<section class="h2-card h2-dash" id="h2Dash" hidden aria-labelledby="h2DT"></section>'
       + '<section class="h2-card h2-wk" id="h2Wk" aria-labelledby="h2WT">'
-      + '<div class="h2-hd"><h2 id="h2WT">주간 브리핑</h2><small id="h2WAt"></small></div>'
+      + '<div class="h2-hd"><h2 id="h2WT">주간 실거래 동향</h2><small id="h2WAt"></small></div>'
       + '<p class="h2-one h2-wl" id="h2WL">불러오는 중…</p>'
-      + '<div class="h2-act"><a class="p" id="h2WGo" href="' + esc(SITE + 'weekly/') + '" data-track="home2_weekly">주간 브리핑 보기</a><a id="h2Brief" href="' + esc(SITE + 'brief/subscribe/?cta=home_card') + '" data-track="home2_brief">매일 아침 받기</a></div>'
+      + '<div class="h2-act"><a class="p" id="h2WGo" href="' + esc(SITE + 'weekly/') + '" data-track="home2_weekly">주간 동향 보기</a></div>'
       + '</section>'
       + '<section class="h2-card h2-news" id="h2News" aria-labelledby="h2NT">'
       + '<div class="h2-hd"><h2 id="h2NT">오늘의 집값 소식</h2><small id="h2At"></small></div>'
@@ -295,6 +295,15 @@
     try { var r = JSON.parse(lget('jdj_home_region') || 'null'); if (r && /^\d{5}$/.test(r.g || '')) return r.g; if (r && /^s\d\d$/.test(r.sd || '') && r.sd !== 's00') return r.sd; } catch (e) {}
     return 'kr';
   }
+  /* 시장 온도 기준일(대표 12/23 '12/21 계산'은 갱신이 멈춘 것처럼 보임 · 통계는 실제 자료 날짜로 표기):
+     시장 온도는 매주 월요일 한 번 계산(엔진 market_temp.py week_of). 계산일 대신 실제 자료 날짜 —
+     부동산원 주간 지수 조사일(wk.wd 또는 rsd.wd) + 실거래 기준 달(lm). 둘 다 없을 때만 계산일. */
+  function tempBasis(I, r) {
+    var md = function (d) { var m = /^\d{4}-(\d\d)-(\d\d)$/.exec(String(d || '')); return m ? (+m[1]) + '/' + (+m[2]) : ''; };
+    var wd = md((r && r.wk && r.wk.wd) || (r && r.rsd && r.rsd.wd)), lm = /^\d{6}$/.test(String((r && r.lm) || (I && I.lm) || '')) ? +String((r && r.lm) || I.lm).slice(4) + '월 거래까지' : '';
+    if (wd || lm) return [wd ? '부동산원 ' + wd + ' 주' : '', lm].filter(Boolean).join(' · ');
+    return I && I.asof ? md(I.asof) + ' 계산' : '';
+  }
   function drawTemp() {
     var TP = window.JDJ_TEMP, code = myArea(), au = asstUrl('');
     var set = au ? '<a href="' + esc(au) + '" data-track="home2_today_set">' + SET_AREA + '</a>' : '';
@@ -304,7 +313,7 @@
       if (!s || s.l == null) { drawEmpty(); return; }
       var tu = SITE + 'temp/' + (code !== 'kr' && TP.region(I, code) ? '?g=' + encodeURIComponent(code) : '');
       var bars = ''; for (var i = 0; i < 5; i++) bars += '<i' + (i <= s.l ? ' style="background:' + s.color + '"' : '') + '></i>';
-      $('h2Today').innerHTML = '<div class="h2-lab">' + TODAY_T + '<small>' + esc((I && I.asof ? String(I.asof).slice(5).replace('-', '/') + ' 계산' : '')) + '</small></div>'
+      $('h2Today').innerHTML = '<div class="h2-lab">' + TODAY_T + '<small>' + esc(tempBasis(I, r)) + '</small></div>'
         + '<p class="h2-head">' + esc(r.nm) + ' 시장 온도</p>'
         + '<p class="h2-big"><b style="color:' + s.fg + '">' + esc(s.t) + '</b><small>5단계 중 ' + (s.l + 1) + '단계</small></p>'
         + '<div class="h2-meter" aria-hidden="true">' + bars + '</div>'

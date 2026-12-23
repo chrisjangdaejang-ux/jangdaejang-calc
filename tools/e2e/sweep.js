@@ -151,8 +151,8 @@ async function inspect2(page) {
     /* ⑥ 글자 겹침(첫 세 화면 높이 안, 떠 있는 칸 제외) */
     const fixedAnc = el => { for (let p = el; p && p !== document.body; p = p.parentElement) { const s = getComputedStyle(p).position; if (s === 'fixed' || s === 'sticky') return true; } return false; };
     /* 글자 조각(줄마다 실제 글자가 차지한 칸 — 여러 줄로 꺾인 글의 바깥 네모가 아니라)끼리 비교 */
-    /* 넘침 숨김 조상 칸 밖(접힌 칸·가로 스크롤 띠 밖)에 있는 글자 조각은 사람 눈에 안 보이므로 뺌 */
-    const clipBoxes = el => { const cs = []; for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const s = getComputedStyle(p); if (/(hidden|clip|auto|scroll)/.test(s.overflowX + s.overflowY)) cs.push(p.getBoundingClientRect()); } return cs; };
+    /* 넘침 숨김 조상 칸 밖(접힌 칸·가로 스크롤 띠 밖)에 있는 글자 조각은 사람 눈에 안 보이므로 뺌 — 자기 자신의 줄 수 자르기(line-clamp)도 포함(12/23 홈 주간 카드 오탐) */
+    const clipBoxes = el => { const cs = []; for (let p = el; p && p !== document.body; p = p.parentElement) { const s = getComputedStyle(p); if (/(hidden|clip|auto|scroll)/.test(s.overflowX + s.overflowY)) cs.push(p.getBoundingClientRect()); } return cs; };
     const textRects = el => { const rs = [], cs = clipBoxes(el), W = document.documentElement.clientWidth; for (const n of el.childNodes) if (n.nodeType === 3 && n.nodeValue.trim()) { const rg = document.createRange(); rg.selectNodeContents(n); for (const r of rg.getClientRects()) if (r.width > 3 && r.height > 3 && r.right > 0 && r.left < W && cs.every(c => r.left + 2 >= c.left && r.right - 2 <= c.right && r.top + 2 >= c.top && r.bottom - 2 <= c.bottom)) rs.push(r); } return rs; };
     /* 가로 띠의 넘김 화살표(›·‹ — 일부러 칩 위에 떠 있음)·화면 읽기 프로그램 전용 글(.sr)은 뺌 */
     const arrow = el => /^[›‹<>❯❮→←]$/.test((el.innerText || '').trim()) || /(^|\s)(cr-nx|cr-pv|nx|prev|next)(\s|$)/.test(typeof el.className === 'string' ? el.className : '');

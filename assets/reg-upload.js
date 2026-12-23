@@ -221,7 +221,7 @@
         ocr = await ocrPages(D, pages, base, msg);
         text = ocr.text;
       }
-      const reg = G.parseText(text);
+      const reg = G.parseText(text, ocr ? { weak: ocr.weak } : null);   // 흐린 쪽 번호도 판독 상태(q)에 — 다 읽지 못하면 '안전'·0원·자동 입력 없음(engine #279 12/23 P0)
       if (!ocr) {
         if (!reg.ok) return bad('notreg', diag(text, null));
         text = '';                                                 // 원문 글자는 바로 버림(나눈 줄은 이 화면을 그리는 동안만 기기 메모리에)
@@ -243,16 +243,21 @@
     }
     function show(reg) {
       const sum = render(res, reg, opt);
-      msg(`다 읽었어요. 지워지지 않은 근저당·전세권 등 ${sum.liens.length}건을 찾았어요. 원본과 꼭 맞춰 보세요.`, 'ok');
       if (root.jdjStat) try { root.jdjStat('feature_use', { feature: 'regup' }); } catch (e) {}   // 집계에는 '썼다'만(내용 없음)
-      if (opt.onReg) opt.onReg(reg);                               // 중개사 확인·설명서 칸 보조(같은 기기 안)
+      if (opt.onReg) opt.onReg(reg);                               // 중개사 확인·설명서 칸 보조(같은 기기 안 — 못 읽은 칸은 '원본 확인'으로 나감)
+      if (sum.unsure) {                                            // 판독 불가: 선순위 채권 칸에 0원·일부 금액을 자동으로 넣지 않음
+        errStat('partial');
+        msg(`판독 불가 — 원본 확인 필요. 읽지 못한 곳: ${(sum.q.miss || []).map(z => z.t).join(' · ')}. 선순위 채권 칸에 자동으로 넣지 않았어요.`, 'err');
+        return;
+      }
+      msg(`다 읽었어요. 지워지지 않은 근저당·전세권 등 ${sum.liens.length}건을 찾았어요. 원본과 꼭 맞춰 보세요.`, 'ok');
       if (opt.onResult) opt.onResult(sum);
     }
   }
   /** 결과 한 벌: 진단(diag.js) + 쉽게 읽는 등기부 + 내 보증금 순서(참고 계산) + 특약 문구 예시. 업체 열람 결과(같은 모양)도 이 함수로 그려요 */
   function render(box, reg, opt) {
     opt = opt || {}; style();
-    const base = opt.base || '', sum = G.parseReg(reg), dep0 = opt.dep ? opt.dep() : 0, price0 = opt.price ? opt.price() : 0;
+    const base = opt.base || '', sum = G.summary ? G.summary(reg) : G.parseReg(reg), dep0 = opt.dep ? opt.dep() : 0, price0 = opt.price ? opt.price() : 0;
     const rep = G.regReport(sum, { dep: dep0 });
     box.innerHTML = '<div data-ru-dg></div>' + G.easyView(reg, { brand: typeof opt.brand === 'function' ? opt.brand() : opt.brand }) + `<section class="sim" aria-labelledby="simT"><h3 id="simT">내 보증금 순서 — 참고 계산</h3>
       <small>집이 경매로 팔린다고 가정하고, 나보다 앞선 권리(을구 근저당·전세권 등 합계)를 먼저 빼면 내 보증금이 얼마나 남는지 단순하게 계산해요. 법률 판단이 아니라 참고 계산이에요.</small>
@@ -267,6 +272,7 @@
     const n = id => Number(String(box.querySelector('#' + id).value || '').replace(/[^\d.]/g, '')) || 0;
     const sim = () => {
       const r = G.simulate({ price: n('simP'), ratio: n('simR') / 100, dep: n('simD'), senior: sum.senior }), out = box.querySelector('[data-sim-out]');
+      if (sum.unsure) { out.innerHTML = '<span style="color:#B42318;font-weight:800">등기부 일부를 읽지 못해 앞선 권리 합계를 확정할 수 없어요.</span> 원본 을구의 지워지지 않은 근저당·전세권 금액을 확인한 뒤 전세 안전 점검의 선순위 채권 칸에 직접 넣어 계산해 주세요.'; return; }
       if (!(n('simP') > 0) || !(n('simD') > 0)) { out.innerHTML = '집값과 내 보증금을 넣으면 계산해 드려요.'; return; }
       out.innerHTML = `예상 매각가 <b>${G.man(r.sale)}</b> − 앞선 권리 <b>${G.man(r.ahead)}</b> → 돌려받을 수 있는 보증금 <b>${G.man(r.back.lo)} ~ ${G.man(r.back.hi)}</b>${r.short > 0 ? `<br><span style="color:#B42318;font-weight:800">최대 ${G.man(r.short)}을(를) 돌려받지 못할 수 있어요.</span>` : '<br><span style="color:#0E7A4F;font-weight:800">이 가정에서는 보증금 전액이 남아요.</span>'}<br><small>범위는 팔릴 비율을 ${Math.round(r.ratio * 100) - 10}%~${Math.round(r.ratio * 100)}%로 놓고 계산했어요.</small>`;
     };

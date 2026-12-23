@@ -88,7 +88,11 @@
       + '<button type="button" class="bn-x" aria-label="이 안내 닫기" data-bcta-x="' + esc(at) + '">×</button>';
   }
 
-  var api = { AT: AT, STRIP_PAGES: STRIP_PAGES, HIDE_DAYS: HIDE_DAYS, subUrl: subUrl, stripDue: stripDue, preview: preview, dateLabel: dateLabel, placeName: placeName, homeHtml: homeHtml, nudgeHtml: nudgeHtml, kst: kst, addDays: addDays };
+  /* 대표 12/23 19시 재지시(engine #71): 구형 '매일 아침 모닝 브리핑 · 7일 무료' 홍보는 모든 화면에서 비노출.
+     매일 아침 소식은 비서톡(휴대폰 알림), 메일 브리핑은 주간(월요일)으로 바뀜. 함수는 남겨 두고(시험·되돌리기용) 화면에 그리지만 않음.
+     되돌리기: OFF = false 한 줄. 기존 구독자 화면(brief/·brief/manage/)·결제·환불은 이 파일과 무관하게 그대로. */
+  var OFF = true;
+  var api = { OFF: OFF, AT: AT, STRIP_PAGES: STRIP_PAGES, HIDE_DAYS: HIDE_DAYS, subUrl: subUrl, stripDue: stripDue, preview: preview, dateLabel: dateLabel, placeName: placeName, homeHtml: homeHtml, nudgeHtml: nudgeHtml, kst: kst, addDays: addDays };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof document === 'undefined') return;
   if (root.JDJ_BRIEFCTA) return;
@@ -234,7 +238,7 @@
   /* ---------- 3) 관심 단지 ★ 넣은 직후(assets/watch.js 알림 줄) ---------- */
   /** p = 관심 단지 {code, dong, apt} — 보여도 되면 한 줄 HTML, 아니면 '' (한 화면 한 번) */
   function starLine(p) {
-    if (!p || CLOSED || subbed() || muted() || (FIRST && FIRST !== 'watch_star')) return '';
+    if (OFF || !p || CLOSED || subbed() || muted() || (FIRST && FIRST !== 'watch_star')) return '';
     FIRST = 'watch_star'; stat('watch_star', 'view');
     var dn = okDn(p.dong) ? p.dong : '';
     return '<span class="bcta-tl">' + (dn ? esc(dn) : '이 동네') + ' 새 거래도 매일 아침 받아 볼까요? <a href="' + esc(subUrl('watch_star', p.code, dn)) + '" data-track="bcta_watch_star" data-bcta-at="watch_star">7일 무료로 받아 보기 ›</a></span>';
@@ -274,6 +278,6 @@
     root.addEventListener('scroll', go, { passive: true });
   }
 
-  function start() { home(); scan(); watchDom(); strip(); }
+  function start() { if (OFF) return; home(); scan(); watchDom(); strip(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })(typeof window !== 'undefined' ? window : globalThis);
