@@ -209,7 +209,7 @@
       if (!hd) return;
       var mb = document.createElement('button'); mb.type = 'button'; mb.className = 'jsrch jai-map'; mb.setAttribute('aria-label', '집예보에 물어보기'); mb.setAttribute('data-track', 'ai_top_map');
       mb.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 13.8 9l5.7 1.8-5.7 1.9L12 18.5l-1.8-5.8L4.5 10.8 10.2 9z"/></svg><span>물어보기</span>';
-      mb.style.cssText = 'border:0;background:none;cursor:pointer;font:inherit;color:#4338CA';
+      mb.style.cssText = 'border:0;background:none;cursor:pointer;font:inherit;color:var(--brand-strong,#096F55)';
       hd.classList.add('jtop-s'); hd.appendChild(mb); mb.addEventListener('click', function () { open('', mb); });
       return;
     }

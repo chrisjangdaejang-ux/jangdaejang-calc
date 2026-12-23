@@ -21,7 +21,7 @@
 .rf-v.rf-v .binding{display:inline-block;margin-top:12px;padding:5px 10px;border-radius:8px;background:rgba(255,255,255,.12);color:#fff;font-size:13.5px;font-weight:800}
 .rf-v.rf-v .binding:empty{display:none}
 .rf-v.rf-v b,.rf-v.rf-v strong{color:#fff}
-.rf-v.rf-v a{color:#C9C6F2}
+.rf-v.rf-v a{color:var(--brand-line,#B8DDD0)}
 .rf-v.rf-v .up,.rf-v.rf-v .upv{color:#FF8A94}
 .rf-v.rf-v .dn,.rf-v.rf-v .down{color:#8DB6FF}
 .rf-v.rf-v small{color:#B9BFCC}
@@ -41,7 +41,7 @@
 .rf-fct b small{font-size:13px;font-weight:700}
 .rf-bar{position:relative;display:grid;grid-template-columns:repeat(5,1fr);gap:3px;height:12px;margin-top:12px}
 .rf-bar i{border-radius:3px}
-.rf-bar i:nth-child(1){background:#3A4354}.rf-bar i:nth-child(2){background:#4F4F8C}.rf-bar i:nth-child(3){background:#6862C9}.rf-bar i:nth-child(4){background:#8C86EE}.rf-bar i:nth-child(5){background:#B9B5FF}
+.rf-bar i:nth-child(1){background:#3A4354}.rf-bar i:nth-child(2){background:var(--brand-strong,#096F55)}.rf-bar i:nth-child(3){background:var(--brand,#087F60)}.rf-bar i:nth-child(4){background:var(--brand,#087F60)}.rf-bar i:nth-child(5){background:var(--brand-line,#B8DDD0)}
 .rf-pin{position:absolute;top:-7px;width:4px;height:26px;margin-left:-2px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px var(--rf-ink)}
 .rf-lb{display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:12.5px;color:#B9BFCC}
 .rf-fcn{margin:10px 0 0;font-size:14.5px;line-height:1.6;color:#E3E6EC}
@@ -80,7 +80,7 @@
 details.rf-src{border-top:1px solid var(--line,#E5E8EB);margin:24px 0 0;padding:0}
 details.rf-src>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;cursor:pointer;list-style:none;font-weight:700;font-size:15px;color:var(--rf-ink2)}
 details.rf-src>summary::-webkit-details-marker{display:none}
-details.rf-src>summary::after{content:'펼치기';flex:none;font-size:14px;font-weight:700;color:var(--blue,#4338CA)}
+details.rf-src>summary::after{content:'펼치기';flex:none;font-size:14px;font-weight:700;color:var(--blue,#087F60)}
 details.rf-src[open]>summary::after{content:'접기'}
 details.rf-src>:not(summary){font-size:14px;line-height:1.7;color:var(--rf-ink3)}
 
@@ -88,15 +88,15 @@ details.rf-src>:not(summary){font-size:14px;line-height:1.7;color:var(--rf-ink3)
 .rf-next.rf-next{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
 @media(min-width:1024px){.rf-next.rf-next{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}}
 .rf-next.rf-next>a{position:relative;display:flex;flex-direction:column;justify-content:center;min-height:72px;margin:0;padding:14px 44px 14px 16px;border-radius:14px;border:1px solid var(--line,#E5E8EB);background:#fff;color:var(--rf-ink);text-decoration:none;box-shadow:none}
-.rf-next.rf-next>a::after{content:'›';position:absolute;right:16px;top:50%;transform:translateY(-52%);font-size:22px;font-weight:900;color:var(--blue,#4338CA)}
-.rf-next.rf-next>a:first-child{border:2px solid var(--blue,#4338CA);background:var(--blue-l,#EEEDFB)}
-.rf-next.rf-next>a:hover{border-color:var(--blue,#4338CA)}
+.rf-next.rf-next>a::after{content:'›';position:absolute;right:16px;top:50%;transform:translateY(-52%);font-size:22px;font-weight:900;color:var(--blue,#087F60)}
+.rf-next.rf-next>a:first-child{border:2px solid var(--blue,#087F60);background:var(--blue-l,#E5F5EF)}
+.rf-next.rf-next>a:hover{border-color:var(--blue,#087F60)}
 .rf-next.rf-next>a b{display:block;font-size:16px;font-weight:800;line-height:1.4;color:var(--rf-ink)}
 .rf-next.rf-next>a small{display:block;margin-top:2px;font-size:13.5px;font-weight:500;line-height:1.45;color:var(--rf-ink3)}
 .rf-next.rf-next>a .go{display:none}
 /* 길잡이 '이어서 하면 좋은 것'(assets/guide-next.js)도 같은 모양 */
 .gnx.gnx a{border:1px solid var(--line,#E5E8EB);background:#fff;min-height:72px}
-.gnx.gnx li:first-child a{border:2px solid var(--blue,#4338CA);background:var(--blue-l,#EEEDFB)}
+.gnx.gnx li:first-child a{border:2px solid var(--blue,#087F60);background:var(--blue-l,#E5F5EF)}
 @media print{.rf-v.rf-v{background:#fff;color:#000;border:2px solid #000}.rf-v.rf-v *{color:#000!important}.rf-fc{background:#fff;border:1px solid #999}}
 .rf-warn.rf-warn:has(.tips:empty){display:none}
 .rf-warn.rf-warn .tip{background:#fff}
@@ -132,7 +132,7 @@ nav.rf-next{margin-top:16px}
 .gcard.gcard details.gsrc{border-top:1px solid var(--line,#E5E8EB);margin-top:16px}
 .gcard.gcard details.gsrc>summary{justify-content:space-between;min-height:48px;list-style:none;font-size:14.5px;color:var(--rf-ink2)}
 .gcard.gcard details.gsrc>summary::-webkit-details-marker{display:none}
-.gcard.gcard details.gsrc>summary::after{content:'펼치기';font-size:14px;color:var(--blue,#4338CA)}
+.gcard.gcard details.gsrc>summary::after{content:'펼치기';font-size:14px;color:var(--blue,#087F60)}
 .gcard.gcard details.gsrc[open]>summary::after{content:'접기'}
 @media(min-width:768px){.gcard.gcard .gnums{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}.gcard.gcard .gnums>div:last-child:nth-child(odd){grid-column:auto}}
 /* PC 오른쪽 요약 칸(assets/layout.js 가 핵심 숫자 줄을 복사)에만 보이는 칸 — 본문에서는 결론 카드가 같은 값을 보여 주므로 숨김 */

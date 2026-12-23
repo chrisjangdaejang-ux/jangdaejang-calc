@@ -183,13 +183,13 @@
     var st = document.createElement('style'); st.id = 'jbk-css';
     st.textContent =
       '.jbk{position:sticky;top:var(--jdj-back-top,64px);z-index:35;background:#fff;box-sizing:border-box;width:100%;margin:0 auto;padding-top:6px;padding-bottom:6px;display:flex;flex-wrap:wrap;align-items:center;column-gap:12px;row-gap:2px;font-family:inherit}' +
-      '.jbk-btn{display:inline-flex;align-items:center;gap:2px;min-height:44px;padding:0 14px 0 12px;border:1px solid #D5DEEC;border-radius:12px;background:#fff;color:#4338CA;font-size:15px;font-weight:700;line-height:1.2;text-decoration:none;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;box-shadow:0 1px 2px rgba(15,23,42,.04)}' +
+      '.jbk-btn{display:inline-flex;align-items:center;gap:2px;min-height:44px;padding:0 14px 0 12px;border:1px solid var(--brand-line,#B8DDD0);border-radius:12px;background:#fff;color:var(--brand-strong,#096F55);font-size:15px;font-weight:700;line-height:1.2;text-decoration:none;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;box-shadow:0 1px 2px rgba(25,45,50,.04)}' +
       '.jbk-inline{min-width:44px;justify-content:center;padding:0;margin-inline-end:8px}' +
-      '.jbk-btn:hover{background:#F3F7FF;border-color:#B9CBF3}' +
-      '.jbk-btn:focus-visible{outline:3px solid rgba(67,56,202,.35);outline-offset:2px}' +
-      '.jbk-bc{display:flex;flex-wrap:wrap;align-items:center;min-width:0;font-size:13.5px;color:#6B7684;line-height:1.3}' +
-      '.jbk-bc a{display:inline-flex;align-items:center;min-height:44px;color:#4E5968;text-decoration:none;padding:0 2px}' +
-      '.jbk-bc a:hover{color:#4338CA;text-decoration:underline}' +
+      '.jbk-btn:hover{background:var(--brand-soft,#E5F5EF);border-color:var(--brand,#087F60)}' +
+      '.jbk-btn:focus-visible{outline:3px solid var(--focus-ring,rgba(8,127,96,.38));outline-offset:2px}' +
+      '.jbk-bc{display:flex;flex-wrap:wrap;align-items:center;min-width:0;font-size:13.5px;color:#4A5E63;line-height:1.3}' +
+      '.jbk-bc a{display:inline-flex;align-items:center;min-height:44px;color:#4A5E63;text-decoration:none;padding:0 2px}' +
+      '.jbk-bc a:hover{color:var(--brand-strong,#096F55);text-decoration:underline}' +
       '.jbk-bc i{font-style:normal;color:#B0B8C1;padding:0 5px}' +
       '.jbk-bc b{font-weight:700;color:#333D4B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw;display:inline-block;vertical-align:middle}' +
       '.jbk-solo{flex:none;padding-left:12px;padding-right:12px;padding-bottom:6px}' +

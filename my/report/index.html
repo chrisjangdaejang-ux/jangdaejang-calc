@@ -106,7 +106,7 @@ svg.ch{display:block;width:100%;height:auto;margin:10px 0 0}
 .cta h2{margin:0 0 4px;font-size:17px;font-weight:900}
 .cta p{margin:0 0 10px;font-size:14.5px;color:var(--sub);line-height:1.6}
 .empty{padding:22px 18px;border-radius:18px;border:1px dashed var(--line);text-align:center;color:var(--sub);line-height:1.65;max-width:640px}
-.empty a{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 16px;margin:10px 4px 0;border-radius:12px;background:var(--blue-l);color:var(--blue);font-weight:800;text-decoration:none}
+.empty a{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 16px;margin:10px 4px 0;border-radius:12px;background:var(--blue-l);color:var(--brand-strong,#096F55);font-weight:800;text-decoration:none}
 .shared{margin:0 0 12px;padding:10px 14px;border-radius:12px;background:var(--blue-l);color:var(--blue-d);font-size:14.5px;line-height:1.55;max-width:560px}
 .note{margin:16px 0 0;font-size:13px;color:var(--sub2);line-height:1.6;max-width:760px}
 @media(max-width:400px){.fr{grid-template-columns:1fr 1fr}.fr label:first-child{grid-column:1/-1}.rc .kp b{font-size:19px}}
@@ -305,8 +305,8 @@ function drawNet(c){
   if (H.length >= 2) {
     const w = 320, h = 120, pad = 26, xs = H.map((x, i) => pad + i * (w - pad * 2) / (H.length - 1)), vs = H.map(x => x[2] - x[3]);
     const lo = Math.min(...vs), hi = Math.max(...vs), sp = hi - lo || 1, ys = vs.map(v => h - 24 - (v - lo) / sp * (h - 48));
-    chart = `<svg class="ch" viewBox="0 0 ${w} ${h}" role="img" aria-label="순자산 흐름 ${H.length}번 기록"><polyline fill="none" stroke="#4338CA" stroke-width="2.5" points="${xs.map((x, i) => x.toFixed(1) + ',' + ys[i].toFixed(1)).join(' ')}"/>
-      ${xs.map((x, i) => `<circle cx="${x.toFixed(1)}" cy="${ys[i].toFixed(1)}" r="3.5" fill="#4338CA"/>`).join('')}
+    chart = `<svg class="ch" viewBox="0 0 ${w} ${h}" role="img" aria-label="순자산 흐름 ${H.length}번 기록"><polyline fill="none" stroke="#087F60" stroke-width="2.5" points="${xs.map((x, i) => x.toFixed(1) + ',' + ys[i].toFixed(1)).join(' ')}"/>
+      ${xs.map((x, i) => `<circle cx="${x.toFixed(1)}" cy="${ys[i].toFixed(1)}" r="3.5" fill="#087F60"/>`).join('')}
       <text x="${pad}" y="${h - 4}" font-size="11" fill="#4E5968">${esc(RC.md(H[0][0]))}</text><text x="${w - pad}" y="${h - 4}" font-size="11" fill="#4E5968" text-anchor="end">${esc(RC.md(H[H.length - 1][0]))}</text></svg>`;
   }
   out.innerHTML = `<div class="nw"><span>최근 시세(공식 숫자)</span><b>${esc(RC.won(c.price.v))}</b><span>대출 잔액(내가 적은 값)</span><b>− ${esc(RC.won(loan))}</b><span class="tot">순자산</span><b>${esc(RC.won(n.net))}</b></div>

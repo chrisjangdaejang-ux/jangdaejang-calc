@@ -10,14 +10,14 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   /** 한국 시각 'YYYY-MM-DD HH:mm' */
   function issued(now) { const t = new Date((now ? +now : Date.now()) + 9 * 3600000).toISOString(); return `${t.slice(0, 10)} ${t.slice(11, 16)}`; }
-  const LOGO = '<svg width="18" height="18" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#4338CA"/><path d="M29 47 V78 H71 V47 Z" fill="#fff"/><path d="M20 51 L50 26 L80 51" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg>';
+  const LOGO = '<svg width="18" height="18" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#087F60"/><path d="M29 47 V78 H71 V47 Z" fill="#fff"/><path d="M20 51 L50 26 L80 51" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg>';
   function css() {
     return '@page{size:A4;margin:12mm 12mm 14mm;@bottom-right{content:counter(page) " / " counter(pages);font:700 8pt sans-serif;color:#191F28}}'
-      + '.jpb-h{position:fixed;top:0;left:0;right:0;height:11mm;display:flex;align-items:center;gap:6px;border-bottom:1px solid #A5A9E8;font:700 13px sans-serif;color:#191F28;background:#fff}'
+      + '.jpb-h{position:fixed;top:0;left:0;right:0;height:11mm;display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--brand-line,#B8DDD0);font:700 13px sans-serif;color:#191F28;background:#fff}'
       + '.jpb-h small{margin-left:auto;font:400 10px sans-serif;color:#6B7684}'
       + '.jpb-f{position:fixed;bottom:0;left:0;right:0;height:10mm;border-top:1px solid #E5E8EB;font:400 9px/1.45 sans-serif;color:#4E5968;background:#fff;padding-top:2px}'
       + '.jpb-f i{display:block;font-style:normal;color:#6B7684}'
-      + '.jpb-w{position:fixed;top:45%;left:0;right:0;text-align:center;transform:rotate(-32deg);font:900 110px sans-serif;color:#4338CA;opacity:.05;pointer-events:none;z-index:0}'
+      + '.jpb-w{position:fixed;top:45%;left:0;right:0;text-align:center;transform:rotate(-32deg);font:900 110px sans-serif;color:var(--brand,#087F60);opacity:.05;pointer-events:none;z-index:0}'
       + 'table.jpb{width:100%;border-collapse:collapse}table.jpb>thead>tr>td,table.jpb>tfoot>tr>td,table.jpb>tbody>tr>td{padding:0;border:0}'
       + '.jpb-sh{height:14mm}.jpb-sf{height:12mm}'
       + '@media screen{.jpb-h,.jpb-f{position:static}.jpb-w,.jpb-sh,.jpb-sf{display:none}}'

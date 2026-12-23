@@ -50,9 +50,9 @@ h2.sec small{display:block;font-size:14px;font-weight:500;color:var(--sub2);lett
 .flt{background:var(--gray);border-radius:20px;padding:16px;display:grid;gap:12px;margin-top:16px}
 .flt .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media(max-width:520px){.flt .two{grid-template-columns:1fr}}
-.adcGo{display:flex;align-items:center;gap:10px;min-height:52px;margin:10px 0 12px;padding:10px 14px;border:1px solid #D4D1F5;border-radius:14px;background:#F5F8FF;color:var(--text);text-decoration:none;line-height:1.45;word-break:keep-all}
+.adcGo{display:flex;align-items:center;gap:10px;min-height:52px;margin:10px 0 12px;padding:10px 14px;border:1px solid var(--brand-line,#B8DDD0);border-radius:14px;background:var(--brand-soft,#E5F5EF);color:var(--text);text-decoration:none;line-height:1.45;word-break:keep-all}
 .adcGo>span:nth-child(2){flex:1;min-width:0}.adcGo b{font-size:15.5px}.adcGo small{display:block;font-size:13.5px;color:var(--sub2)}
-.adcGo .ic svg{width:24px;height:24px;fill:none;stroke:#4338CA;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}.adcGo .go{color:#4338CA;font-weight:800}
+.adcGo .ic svg{width:24px;height:24px;fill:none;stroke:var(--brand,#087F60);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}.adcGo .go{color:var(--brand,#087F60);font-weight:800}
 .fold{border:1px solid var(--line);border-radius:14px;background:#fff}
 .fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:6px 14px;font-weight:800;font-size:15px}
 .fold>summary::-webkit-details-marker{display:none}
@@ -68,7 +68,7 @@ h2.sec small{display:block;font-size:14px;font-weight:500;color:var(--sub2);lett
 .flt select{width:100%;min-height:48px;padding:0 12px;border:1px solid var(--line);border-radius:12px;font:inherit;font-size:16px;font-weight:700;background:#fff;color:var(--text)}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chips button{font:inherit;font-size:14px;font-weight:700;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--sub);cursor:pointer}
-.chips button.on{border-color:var(--blue);background:var(--blue-l);color:var(--blue)}
+.chips button.on{border-color:var(--blue);background:var(--blue-l);color:var(--brand-strong,#096F55)}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:18px 0 10px}
 .bar .sum{font-size:15px;color:var(--sub)}
 .bar .sum b{color:var(--text)}
@@ -84,7 +84,7 @@ h2.sec small{display:block;font-size:14px;font-weight:500;color:var(--sub2);lett
 .card .ln b{color:var(--text)}
 .st{display:inline-block;font-size:13.5px;font-weight:700;border-radius:6px;padding:1px 8px;margin-right:6px;vertical-align:1px;white-space:nowrap}
 .st.on{background:var(--blue);color:#fff}
-.st.pre{background:var(--blue-l);color:var(--blue)}
+.st.pre{background:var(--blue-l);color:var(--brand-strong,#096F55)}
 .st.wait{background:#FFF4E0;color:#8A5A00}
 .st.mv{background:var(--pos-l);color:var(--pos)}
 .st.plan{background:var(--gray);color:var(--sub)}
@@ -416,7 +416,7 @@ function loadLeaflet() {
     const s = document.createElement('script'); s.src = base + 'leaflet.js'; s.onload = () => ok(); s.onerror = () => { LF = null; no(new Error('leaflet')); }; document.head.appendChild(s); });
   return LF;
 }
-const COLOR = { on: '#4338CA', pre: '#7FA3FF', mv: '#0E7A4F', plan: '#8B95A1', wait: '#E5A100' };
+const COLOR = { on: '#087F60', pre: '#7FA3FF', mv: '#0E7A4F', plan: '#8B95A1', wait: '#E5A100' };
 async function drawMap() {
   try { await loadLeaflet(); } catch (e) { $('mapNote').textContent = '지도를 불러오지 못했어요. 목록으로 확인해 주세요.'; return; }
   if (!MAP) {

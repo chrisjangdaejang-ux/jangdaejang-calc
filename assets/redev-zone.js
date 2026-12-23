@@ -21,7 +21,7 @@
     ['gfa', '연면적', '㎡'], ['sale', '분양 세대', '세대'], ['rental', '임대 세대', '세대'], ['rental_rt', '임대 비율', '%'], ['old_hh', '기존 세대', '세대'],
     ['zone_prev', '용도지역(사업 전)', ''], ['zone_after', '용도지역(사업 뒤)', ''], ['members', '조합원 수', '명'], ['bldgs', '동 수', '동'],
     ['contractor', '시공사', ''], ['operator', '사업 주체', ''], ['operator_type', '사업시행자 유형', '']];
-  var GK = { rights: '#B45309', mgmt: '#C2410C', impl: '#4338CA', union: '#7C3AED', cmte: '#0F766E', zone: '#1D4ED8', moa: '#0E7490', small: '#0E7490', lift: '#B91C1C', done: '#15803D', transfer: '#15803D', promo: '#6D28D9', etc: '#4E5968' };
+  var GK = { rights: '#B45309', mgmt: '#C2410C', impl: '#087F60', union: '#0E7490', cmte: '#0F766E', zone: '#1D4ED8', moa: '#0E7490', small: '#0E7490', lift: '#B91C1C', done: '#15803D', transfer: '#15803D', promo: '#096F55', etc: '#4E5968' };
 
   function ymd(d) { d = String(d || ''); if (/^\d{6}$/.test(d)) return R.ym(d); if (/^\d{4}-\d{2}-\d{2}/.test(d)) return d.slice(0, 4) + '년 ' + (+d.slice(5, 7)) + '월 ' + (+d.slice(8, 10)) + '일'; return d; }
   /* 짧은 출처: '서울 열린데이터광장 서울플랜+ 정비사업 현황(OA-23112, OpenAPI)' → '서울플랜+ 정비사업 현황' (전체 이름·주소는 페이지 아래 출처 목록에) */

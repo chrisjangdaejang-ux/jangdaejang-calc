@@ -73,7 +73,7 @@
   var CSS = ''
     + '.jsh-grp{display:flex;align-items:center;gap:8px;min-width:0}.jdj-right>.jsh-grp{order:-1}'
     + '.jsh-btn{font:inherit;display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;min-width:44px;min-height:44px;padding:0 12px;border:1px solid #C9D8FB;border-radius:999px;background:#EEF3FF;color:#1E4FCC;font-size:14.5px;font-weight:800;letter-spacing:-.2px;cursor:pointer;white-space:nowrap;line-height:1}'
-    + '.jsh-btn svg{width:18px;height:18px;flex:none}.jsh-btn:hover{background:#E1EAFF}.jsh-btn:focus-visible{outline:3px solid #4338CA;outline-offset:2px}'
+    + '.jsh-btn svg{width:18px;height:18px;flex:none}.jsh-btn:hover{background:#E1EAFF}.jsh-btn:focus-visible{outline:3px solid var(--brand,#087F60);outline-offset:2px}'
     + 'header.top>.jsh-btn{margin-left:auto}'
     + '@media(max-width:599px){.jsh-btn{padding:0;width:44px}.jsh-btn span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.jsh-grp{gap:6px}}'   /* 휴대폰: 그림만(글자는 화면 읽기용으로 남김) — 머리줄이 한 줄에 잘림 없이 */
     + '@media(max-width:359px){header.top:has(>.logo){gap:8px;padding-left:12px;padding-right:12px}header.top>.logo{font-size:16px;gap:6px}header.top>.logo~nav{gap:8px}}'   /* 자동으로 만든 단지·지역 화면(assets/seo.css: 로고+메뉴) 320px 에서도 한 줄 */

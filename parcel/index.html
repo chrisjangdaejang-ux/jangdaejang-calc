@@ -6,22 +6,32 @@
 <!-- #493 (대표 2026-12-21 22:40): 지번·도로명 주소로 찾는 필지 상세. 주소는 이 탭 sessionStorage 로만 받음(주소창·저장·기록 없음).
      건축물대장·공시 자료(서버 landAddr full=1) + 같은 읍면동 공개 실거래 + 세 방법 추정 — 내 비서와 같은 assets/asst-parcel.js -->
 <style>
-:root{font-family:"Noto Sans KR",system-ui,-apple-system,"Malgun Gothic",sans-serif;color:#1f2330;background:#f4f5f9;line-height:1.6;-webkit-text-size-adjust:100%}
-*{box-sizing:border-box}body{margin:0}main{max-width:1080px;margin:auto;padding:18px 16px 56px}a{color:#3f33b0}
-.back{display:inline-block;padding:8px 0;font-weight:700;text-decoration:none}
+:root,[data-theme="mint"]{
+  --brand:#087F60;--brand-strong:#096F55;--brand-soft:#E5F5EF;--brand-line:#B8DDD0;
+  --bg:#F7F9F8;--surface:#FFFFFF;--surface-muted:#F1F5F3;--line:#E1E8E5;--line2:#EDF2F0;
+  --text:#192D32;--text-sub:#4A5E63;--focus-ring:rgba(8,127,96,.38);--focus-soft:rgba(8,127,96,.16);
+  font-family:"Noto Sans KR",system-ui,-apple-system,"Malgun Gothic",sans-serif;color:var(--text);background:var(--bg);line-height:1.6;-webkit-text-size-adjust:100%
+}
+[data-theme="blue"]{
+  --brand:#1D4ED8;--brand-strong:#1E40AF;--brand-soft:#EFF6FF;--brand-line:#BFDBFE;
+  --bg:#F6F8FC;--surface:#FFFFFF;--surface-muted:#F1F5F9;--line:#E2E8F0;--line2:#EEF2F6;
+  --text:#182230;--text-sub:#475569;--focus-ring:rgba(29,78,216,.38);--focus-soft:rgba(29,78,216,.15);
+}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text)}main{max-width:1080px;margin:auto;padding:18px 16px 56px}a{color:var(--brand-strong)}
+.back{display:inline-block;padding:8px 0;font-weight:700;text-decoration:none;color:var(--brand-strong)}
 h1{font-size:clamp(21px,4.6vw,28px);line-height:1.3;margin:8px 0 4px;word-break:keep-all}
-.sub{color:#555c6b;font-size:14.5px;margin:0 0 12px;word-break:keep-all}
-.card{background:#fff;border:1px solid #e4e6ee;border-radius:16px;padding:16px;margin-top:12px}
+.sub{color:var(--text-sub);font-size:14.5px;margin:0 0 12px;word-break:keep-all}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:12px}
 .card p{margin:0 0 10px;font-size:15.5px;word-break:keep-all}.card p:last-child{margin-bottom:0}
 h2{font-size:16px;margin:0 0 8px;word-break:keep-all}
-.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14.5px}th,td{text-align:left;padding:10px 9px;border-bottom:1px solid #eceef3;vertical-align:top}
-thead th{background:#f1effa;font-size:13.5px;white-space:nowrap}tbody th{color:#4a5060;font-weight:600;white-space:nowrap}
-td{font-variant-numeric:tabular-nums}.note{color:#555c6b;font-size:13px;margin:6px 0 0}
-.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.acts a,.acts button{font:inherit;font-weight:800;font-size:15px;border-radius:12px;padding:0 16px;min-height:48px;display:inline-flex;align-items:center;text-decoration:none;cursor:pointer;border:1.5px solid #4433bb;background:#fff;color:#3f33b0}
-.acts .p{background:#4433bb;color:#fff}
-.muted{color:#555c6b;font-size:13.5px;word-break:keep-all}#status{font-size:15px}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14.5px}th,td{text-align:left;padding:10px 9px;border-bottom:1px solid var(--line2);vertical-align:top}
+thead th{background:var(--brand-soft);color:var(--brand-strong);font-size:13.5px;white-space:nowrap}tbody th{color:var(--text-sub);font-weight:600;white-space:nowrap}
+td{font-variant-numeric:tabular-nums}.note{color:var(--text-sub);font-size:13px;margin:6px 0 0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.acts a,.acts button{font:inherit;font-weight:800;font-size:15px;border-radius:12px;padding:0 16px;min-height:48px;display:inline-flex;align-items:center;text-decoration:none;cursor:pointer;border:1.5px solid var(--brand-line);background:#fff;color:var(--brand-strong)}
+.acts .p{background:var(--brand);border-color:var(--brand);color:#fff}
+.muted{color:var(--text-sub);font-size:13.5px;word-break:keep-all}#status{font-size:15px}
 [hidden]{display:none!important}
-:focus-visible{outline:3px solid #8473f4;outline-offset:2px}
+:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
 @media(max-width:640px){main{padding:12px 12px 48px}.card{padding:13px}
   .cmp table,.cmp tbody,.cmp tr,.cmp td,.cmp tbody th{display:block;width:100%}.cmp thead{display:none}
   .cmp tr{border:1px solid #e4e6ee;border-radius:12px;padding:8px 12px;margin:0 0 10px}

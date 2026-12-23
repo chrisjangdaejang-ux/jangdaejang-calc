@@ -396,7 +396,7 @@
     + '.cyj-k.ok{background:#E9F6EF;color:#0E7A4F}.cyj-k.no{background:#F2F4F6;color:#6B7684}.cyj-k.ck{background:#FFF6E5;color:#A15C07}'
     + '.cyj-s{font-size:13.5px;color:#4E5968;line-height:1.5;margin-top:3px;overflow-wrap:anywhere;word-break:keep-all}.cyj-s b{color:#191F28;margin-right:3px}'
     + '.cyj-b{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}.cyj-b li{background:#F7F8FA;border-radius:10px;padding:7px 10px;font-size:13.5px;line-height:1.5;min-width:0}.cyj-b b{display:block;font-size:12.5px;color:#4E5968}'
-    + '.cyj-r{display:block;font-weight:800;color:#191F28;overflow-wrap:anywhere}.cyj-g{display:block;font-weight:700;color:#3730A3}.cyj-b small,.cyj>li>small{display:block;font-size:12px;color:#6B7684;line-height:1.45;overflow-wrap:anywhere}'
+    + '.cyj-r{display:block;font-weight:800;color:#191F28;overflow-wrap:anywhere}.cyj-g{display:block;font-weight:700;color:var(--brand-strong,#096F55)}.cyj-b small,.cyj>li>small{display:block;font-size:12px;color:#6B7684;line-height:1.45;overflow-wrap:anywhere}'
     + '.cyj-v{font-style:normal;font-size:11.5px;font-weight:800;border-radius:6px;padding:0 6px;margin-left:4px;background:#FFF6E5;color:#A15C07;white-space:nowrap}'
     + '.cyj-w{font-size:12.5px;color:#9A3412;line-height:1.5;margin:6px 0 0;overflow-wrap:anywhere}.cyj-t td small{display:block;font-size:12px;color:#0E7A4F;font-weight:700}'
     + '.cy .ok{display:inline-block;margin-top:8px;font-size:13.5px;font-weight:700;color:#0E7A4F}';

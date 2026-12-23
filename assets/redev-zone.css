@@ -1,7 +1,7 @@
 /* 재개발·재건축 구역 페이지·구역 목록(villa/z/)·분담금 계산기(villa/calc/) 공용 모양 — 휴대폰(390px) 먼저 */
 .wrap{max-width:1040px;margin:0 auto;padding:14px 16px 72px}
 .top .badge{margin-left:auto}
-.zshare{font:inherit;font-size:14.5px;font-weight:700;color:var(--blue);background:var(--blue-l);border:0;border-radius:999px;min-height:40px;padding:0 14px;cursor:pointer}
+.zshare{font:inherit;font-size:14.5px;font-weight:700;color:var(--blue-d,var(--brand-strong,#096F55));background:var(--blue-l);border:0;border-radius:999px;min-height:40px;padding:0 14px;cursor:pointer}
 .tag{display:block;color:var(--blue);font-size:13.5px;font-weight:900;letter-spacing:.06em}
 .zh1{font-size:clamp(24px,6.4vw,34px);font-weight:900;letter-spacing:-.04em;line-height:1.25;margin:4px 0 6px;word-break:keep-all}
 .zh2,.zsec h2{font-size:19px;font-weight:900;letter-spacing:-.02em;margin:0 0 10px}
@@ -40,8 +40,8 @@
 .zsec{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0;scroll-margin-top:118px}
 .tl{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid #DDE3EA}
 .tl li{position:relative;padding:0 0 12px 8px;font-size:15px}
-.tl li:before{content:'';position:absolute;left:-21px;top:5px;width:10px;height:10px;border-radius:50%;background:#A5B4FC}
-.tl li.cur:before{background:var(--blue);box-shadow:0 0 0 4px rgba(67,56,202,.18)}
+.tl li:before{content:'';position:absolute;left:-21px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--brand-line,#B8DDD0)}
+.tl li.cur:before{background:var(--blue);box-shadow:0 0 0 4px var(--focus-soft,rgba(8,127,96,.18))}
 .tl li b{font-weight:900}
 .tl li small{display:block;color:var(--muted);font-size:13.5px;line-height:1.5}
 .sp{margin-top:6px;background:#F2F6FF;border-radius:12px;padding:10px 12px;font-size:14.5px;line-height:1.6;word-break:keep-all}

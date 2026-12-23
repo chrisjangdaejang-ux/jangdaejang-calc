@@ -73,7 +73,7 @@
     w.line(`단지 ${it.length}곳 나란히 보기`, ML + 22, cy + 42, 24, { bold: true, color: Cc.white });
     let ty = cy + 82;
     it.forEach(x => {
-      w.rect(ML + 22, ty, 22, 22, { fill: x.color === '#4338CA' || x.color === Cc.brand ? '#096F55' : x.color }); w.line(x.id, ML + 33, ty + 5, 12, { bold: true, color: Cc.white, align: 'center' });
+      w.rect(ML + 22, ty, 22, 22, { fill: x.color === Cc.brand ? '#096F55' : x.color }); w.line(x.id, ML + 33, ty + 5, 12, { bold: true, color: Cc.white, align: 'center' });
       const nm = w.wrap(x.name, 15, CW - 90, true)[0]; w.line(nm, ML + 52, ty + 2, 15, { bold: true, color: Cc.white });
       w.line(`${x.R.danji.addr} · ${m.bandText(x.R.danji)}(${m.bandSub(x.R.danji).replace(/㎡/g, 'm²')})${x.R.danji.built ? ` · ${x.R.danji.built}년 준공` : ''}`.slice(0, 80), ML + 52, ty + 22, 9.2, { color: '#E5F5EF' });
       ty += 52;

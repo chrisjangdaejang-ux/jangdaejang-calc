@@ -11,7 +11,7 @@
   const K = () => root.JDJ_DRPT || (typeof require === 'function' ? require('./danji-report-core.js') : null);
   const PRODUCT = { id: 'danji_pack', name: '단지 비교 패키지(검증 자료)', amount: 14900, tiers: { 2: 14900, 3: 19900 }, min: 2, max: 3 };   // 대표 12/20 18:16 값 변경
   const LET = ['A', 'B', 'C'];
-  const COLORS = ['#4338CA', '#0F766E', '#C2410C'];
+  const COLORS = ['#087F60', '#1D4ED8', '#C2410C'];
   /* 결과(C) 맨 위 칸 이름 — 이 목록 밖의 칸은 만들지 않아요(시험이 확인) */
   const FIELDS = ['v', 'product', 'issued', 'items', 'period', 'table', 'periods', 'diff', 'trend', 'rent', 'life', 'redev', 'checklist', 'sources', 'limits', 'notes', 'file'];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

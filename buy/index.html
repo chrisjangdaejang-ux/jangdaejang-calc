@@ -140,10 +140,10 @@ tr.cliff td{background:rgba(162,59,42,.06)}
 <link rel="stylesheet" href="../assets/aplus.css?v=50">
 <script src="../assets/nw.js?v=1" defer></script>
 <style id="tone">/* 색 규칙: 금색은 로고 별·헤더 배지·점수 링에만, 나머지 강조는 파랑. 버튼 모서리 14px·알약 999px */
-:root{--gold:#4338CA}
+:root{--gold:var(--brand,#087F60)}
 .premium .pt{color:var(--blue)}
 .mpinw.on .mpin{background:var(--blue)}.mpinw.on .mpin:after{border-top-color:var(--blue)}
-.st.pre{background:var(--blue-l);color:var(--blue)}
+.st.pre{background:var(--blue-l);color:var(--brand-strong,#096F55)}
 .why li::marker{color:var(--blue)}
 .btn{border-radius:14px}
 </style>
@@ -174,7 +174,7 @@ body.wiz #form select{min-height:52px;font-size:17px;border-color:#fff}
 .wizhead .meta b{color:var(--blue)}
 .quick{gap:6px;flex-wrap:wrap;margin-top:12px}
 .quick button{font:inherit;font-size:14px;font-weight:700;min-height:44px;padding:0 14px;border-radius:999px;background:#fff;color:var(--sub);border:1px solid transparent;cursor:pointer}
-.quick button.on{border-color:var(--blue);color:var(--blue);background:var(--blue-l)}
+.quick button.on{border-color:var(--blue);color:var(--brand-strong,#096F55);background:var(--blue-l)}
 .wiznav{display:none}
 body.wiz .wiznav{display:flex;gap:8px;margin-top:4px}
 .wiznav .btn{min-height:56px;border-radius:16px;font-size:17px}
@@ -204,7 +204,7 @@ body.wiz .wiznav{display:flex;gap:8px;margin-top:4px}
 .banddet[open]>summary:after{transform:rotate(-135deg);margin-bottom:-2px}
 .banddet:not(.all) tr.far{display:none}
 .banddet tr.next td{font-weight:700}
-.bandall{display:block;width:100%;margin-top:10px;min-height:44px;font:inherit;font-size:15px;font-weight:700;color:var(--blue);background:var(--blue-l);border:0;border-radius:12px;cursor:pointer}
+.bandall{display:block;width:100%;margin-top:10px;min-height:44px;font:inherit;font-size:15px;font-weight:700;color:var(--brand-strong,#096F55);background:var(--blue-l);border:0;border-radius:12px;cursor:pointer}
 .premlink{margin:8px 0 0;text-align:right;font-size:14px}
 .premlink a{color:var(--sub2);text-decoration:none;font-weight:700;display:inline-flex;align-items:center;min-height:44px}
 .premlink a:hover{color:var(--blue)}

@@ -9,9 +9,9 @@
   'use strict';
   const PY = 3.3058;
   const TYPES = {
-    c: { id: 'c', name: '구분상가·사무실', short: '구분상가', color: '#7B3FC4', area: '전용' },
-    g: { id: 'g', name: '통건물', short: '통건물', color: '#1F4E8C', area: '연면적' },
-    l: { id: 'l', name: '땅', short: '땅', color: '#2E7D4F', area: '토지' }
+    c: { id: 'c', name: '구분상가·사무실', short: '구분상가', color: '#087F60', area: '전용' },
+    g: { id: 'g', name: '통건물', short: '통건물', color: '#192D32', area: '연면적' },
+    l: { id: 'l', name: '땅', short: '땅', color: '#096F55', area: '토지' }
   };
   /* 용도(원자료 건물 주용도) → 거르기 묶음 */
   const USES = [{ id: '', t: '모든 용도' }, { id: 'n', t: '근린생활' }, { id: 'o', t: '업무' }, { id: 's', t: '판매' }, { id: 'h', t: '숙박' }, { id: 'f', t: '공장·창고' }, { id: 'x', t: '그 밖' }];
