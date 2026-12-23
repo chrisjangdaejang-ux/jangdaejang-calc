@@ -1132,7 +1132,7 @@
       if (nr && String(msg.hy.t || '').indexOf(nr.r.value.noteHead) < 0) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n**' + nr.r.value.noteHead + '**\n' + nr.r.value.notes.map(x => '- ' + x).join('\n'); }
     msg.hy.cond = condOf((r.results || []).filter(x => x && x.pre).map(x => ({ tool: x.tool, args: saidArgs(x.tool, x.args, texts) })).concat(used), { t, E, links: msg.hy.links });
     /* 예산·통근 단지 찾기: 추천 순 표(먼저 3곳)와 [전체 N곳 보기]·[넓은 면적순]·[금액 낮은 순] 단추를 답에 그대로 — 고객이 원하는 쪽으로 범위를 좁혀 고르게(대표 12/15 13:31) */
-    const tbls = (r.results || []).filter(x => x && (x.tool === 'budget_search' || x.tool === 'cy_scores' || x.tool === 'redev_pick' || x.tool === 'cy_notices' || x.tool === 'cy_nearby' || x.tool === 'switch_recommend') && x.r && x.r.ok && x.r.tbl);
+    const tbls = (r.results || []).filter(x => x && (x.tool === 'budget_search' || x.tool === 'cy_scores' || x.tool === 'redev_pick' || x.tool === 'cy_notices' || x.tool === 'cy_nearby' || x.tool === 'switch_recommend' || x.tool === 'region_rank') && x.r && x.r.ok && x.r.tbl);
     const bsr = tbls.filter(x => x.tool === 'cy_notices').pop() || tbls.pop();   // 청약 예정 + 비교군: 표 칸은 예정 단지 먼저(비교군은 AI 본문 표·문장으로 — #489)   // cy_scores: 지역 청약 당첨 가점 단지 예시 표(12/17)
     if (bsr) { const v = bsr.r; if (Array.isArray(v.tradeTables)) msg.hy.tradeTables = v.tradeTables; if (!dupTbl(v.tbl, msg.hy.t)) msg.hy.tbl = { cap: v.tbl.cap, head: v.tbl.head, rows: v.tbl.rows, hrefs: Array.isArray(v.tbl.hrefs) ? v.tbl.hrefs : undefined }; if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 7); }   // 7개: 전체 보기·순서 바꾸기 + 비슷한 다른 종류(빌라·원룸·아파트)·전세↔월세(대표 12/16 21:33)
     /* 집 찾기 결과가 없거나(조건 안 맞음) 오피스텔·빌라 순위(nonres_rank)일 때도 '비슷한 다른 종류' 단추 */
@@ -1163,7 +1163,7 @@
     const rows = String(text || '').split('\n').filter(l => /^\s*\|.*\|\s*$/.test(l) && !/^\s*\|[\s:|-]+\|\s*$/.test(l));
     if (rows.length < 2) return false;
     const nz = x => String(x || '').replace(/\*\*/g, '').replace(/\([^)]*\)/g, '').replace(/[\s·›>]/g, ''), body = rows.map(nz).join('\n');
-    const names = tbl.rows.map(r => nz(String(r && r[0] || '').replace(/^\S+[구군시]\s+/, ''))).filter(x => x.length >= 3);
+    const names = tbl.rows.map(r => { const w = String(r && r[0] || '').replace(/^\d+\.\s*/, '').replace(/\([^)]*\)/g, '').trim().split(/\s+/); const last = w.pop() || ''; return nz(last.length >= 3 ? last : (w.pop() || '') + last); }).filter(x => x.length >= 3);   // 첫 칸의 단지 이름(앞 순위 번호·구·동 빼고 마지막 낱말)
     const hit = names.filter(n => body.indexOf(n) >= 0 || body.indexOf(n.slice(0, Math.max(3, Math.min(8, n.length)))) >= 0).length;
     return hit >= Math.min(2, names.length);
   }
