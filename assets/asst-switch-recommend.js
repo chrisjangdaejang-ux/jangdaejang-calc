@@ -172,7 +172,42 @@
     }, search);
   }
 
-  const api = { inputs, usersOf, requested, answer };
+  /** engine #333 처분 B3 — 데이터 도구 switch_recommend(외부 AI 가 질문을 이해해 인자로 부름): 판 값·현금·남은 대출·양도세 → 새 집 검색 상한(취득비용·중개보수 반영) → 실거래 후보(budget_search)
+      a: { sale(만 원, 필수), cash, debt, tax, included('y' 현금에 판 돈 포함), cap, region, area, commute_to, commute_max } */
+  async function tool(a, E, Tools) {
+    a = a || {}; const won = Tools.won, sale = +a.sale || 0;
+    if (!(sale > 0)) return { ok: false, why: 'need', need: ['sale'], ask: { t: '지금 집을 얼마에 팔 예정인가요?' } };
+    if (!E || !E.L || !E.L.brokerSale || !E.L.costDetail) return { ok: false, why: 'nodata' };
+    const cash = +a.cash || 0, debt = a.debt != null && a.debt !== '' ? +a.debt : null, tax = a.tax != null && a.tax !== '' ? +a.tax : null, included = a.included === 'y';
+    const area = +a.area > 0 ? +a.area : null, cap = +a.cap > 0 ? +a.cap : Infinity;
+    const saleCost = E.L.brokerSale(sale).broker;
+    const available = Math.floor(included ? cash : sale + cash - saleCost - (debt || 0) - (tax || 0));
+    let low = 0, high = Math.max(0, Math.min(cap, available));
+    while (low < high) { const price = Math.ceil((low + high) / 2), costs = E.L.costDetail(price, { own: 'none' }, !area || area > 85); if (price + costs.total <= available) low = price; else high = price - 1; }
+    const max = low, costs = max > 0 ? E.L.costDetail(max, { own: 'none' }, !area || area > 85) : null;
+    const assume = ['먼저 팔고 추가 대출 없이 사는 경우(새 집 1주택 취득)', debt == null ? '남은 대출은 말씀하지 않아 0원으로 봤어요' : '', tax == null ? '양도세는 말씀하지 않아 빼지 않았어요' : '', included ? '말씀하신 현금에 판 돈이 들어 있다고 보고 한 번만 셈했어요' : ''].filter(Boolean);
+    const calcView = { title: '갈아타기 예산(새 집 검색 상한)', inputs: [{ label: '판 값', value: won(sale) }].concat(cash ? [{ label: '가진 현금', value: won(cash) }] : []),
+      result: { label: '새 집 상한(취득비용 포함해 맞춤)', value: won(max) },
+      rows: (included ? [{ label: '쓸 수 있는 돈(현금 — 판 돈 포함)', value: won(cash) }] : [{ label: '판 값', value: won(sale) }, { label: '가진 현금', value: won(cash) }, { label: '매도 중개보수', value: '-' + won(Math.round(saleCost)) }].concat(debt ? [{ label: '남은 대출', value: '-' + won(debt) }] : [], tax ? [{ label: '양도세', value: '-' + won(tax) }] : []))
+        .concat([{ label: '쓸 수 있는 돈', value: won(available) }], costs ? [{ label: '새 집 취득세·중개보수 등', value: won(Math.round(costs.total)) }] : [], [{ label: '새 집 상한', value: won(max) }]) };
+    const base = { ok: true, value: { head: max > 0 ? `팔고 옮길 때 새 집 검색 상한 약 ${won(max)}(쓸 수 있는 돈 ${won(available)}에서 취득비용 빼고)` : '이 조건으로는 새 집에 쓸 돈이 남지 않아요', max, available, calcView, items: [], total: 0 },
+      basis: [`쓸 수 있는 돈 = ${included ? '현금(판 돈 포함)' : `판 값 ${won(sale)} + 현금 ${won(cash)} − 매도 중개보수 ${won(Math.round(saleCost))}${debt ? ` − 남은 대출 ${won(debt)}` : ''}${tax ? ` − 양도세 ${won(tax)}` : ''}`} = ${won(available)}`, '새 집 상한 = 가격 + 취득세·중개보수 등이 쓸 수 있는 돈 안에 드는 최대 가격'], assume };
+    if (!(max > 0)) return base;
+    const args = { deal: 'sale', kind: 'apt', region: String(a.region || '서울'), max, n: '5', sort: 'best' };
+    if (area) args.area = area; if (a.commute_to) { args.commute_to = String(a.commute_to); args.commute_max = +a.commute_max || 40; }
+    const r = await Tools.run({ id: 'switch-recommend', tool: 'budget_search', args }, E);
+    if (!r || !r.ok || !r.value) { base.value.note = (r && r.value && r.value.head) || (r && r.ask && r.ask.t) || '실거래 후보를 찾지 못했어요'; return base; }
+    const v = r.value;
+    base.value.items = (v.items || []).slice(0, 5).map(x => ({ dong: x.dong, apt: x.apt, area: x.area, price: x.price, commute: x.commute, trades6: x.trades6 }));
+    base.value.total = v.total; base.value.rows = base.value.items.map(x => `${x.dong} ${x.apt} 전용 ${x.area}㎡ 최근 거래 중간값 ${won(x.price)}${x.commute ? ` · 통근 약 ${x.commute}분` : ` · 6개월 ${x.trades6}건`}`);
+    base.value.head += ` — ${args.region} 실거래 후보 ${v.total}곳 중 ${base.value.items.length}곳`;
+    base.asOf = r.asOf; base.src = r.src;
+    base.tbl = { cap: `${args.region} 갈아타기 후보 — 최근 실거래 중간값 · 상한 약 ${won(max)} · 추천 순`, head: ['단지', '전용', '거래가(중간값)', '비교 기준'],
+      rows: base.value.items.map(x => [`${x.dong} ${x.apt}`, `${x.area}㎡`, won(x.price), x.commute ? `통근 약 ${x.commute}분` : `6개월 ${x.trades6}건`]), hrefs: (v.items || []).slice(0, 5).map(x => x.detail) };
+    return base;
+  }
+
+  const api = { inputs, usersOf, requested, answer, tool };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.JDJ_SWITCH_RECOMMEND = api;
 })(typeof window !== 'undefined' ? window : globalThis);
