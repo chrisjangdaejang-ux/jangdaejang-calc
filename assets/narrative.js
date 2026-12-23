@@ -689,7 +689,7 @@
       if (vsPk != null) parts.push(P.pkIsNow ? '최근 3년 중 가장 높은 값이에요' : `최근 3년 최고였던 ${ymKo(P.pkAt)}보다 ${r1(-vsPk * 100)}% 낮아요`);
       const sum = `${Gs('평당')} ${won(P.now)}으로 ${parts.join(', ')}` + (lg != null ? (lead ? `. ${c.dong} 대장 단지예요.` : `. ${c.dong} 대장 ${f.ln || '단지'}보다 ${Math.round((1 - lg) * 100)}% 낮아요.`) : '.');
       const area = c.area || null;
-      const fact = `${c.apt} ${c.band || ''} ${G('평당')} 시세는 ${ymKo(P.at)} 기준 ${won(P.now)}이에요` + (area ? `(전용 ${area}㎡ 한 채 약 ${eok(P.now * area / 3.3058)}).` : '.');
+      const fact = `${c.apt} ${c.band || ''} ${G('평당')} 시세는 ${ymKo(P.at)} 기준 ${won(P.now)}이에요` + (area ? `(전용 ${area}㎡ 한 채 약 ${won(Math.round(P.now * area / 3.3058 / 100) * 100)}).` : '.');
       const cmp = [P.gu ? `${SG} 아파트 전체 ${G('평당')} 시세는 ${won(P.gu)}` + (P.sd ? `, ${SD} ${P.nsd}개 ${UNIT} 중간값은 ${J(won(P.sd), '이에요', '예요')}.` : '이에요.') : '',
         P.pk && !P.pkIsNow ? `${c.apt}의 최근 3년 최고 시세는 ${ymKo(P.pkAt)} ${J(won(P.pk), '이었어요', '였어요')}.` : '',
         lg != null && !lead ? `${c.dong} 대장 단지 ${f.ln || ''}는 같은 평형 기준 ${c.apt}보다 ${Math.round((1 / lg - 1) * 100)}% 비싸요.` : ''].filter(Boolean).join(' ');

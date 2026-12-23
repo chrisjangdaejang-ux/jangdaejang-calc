@@ -186,10 +186,12 @@
     const logo = 'M0 4.4 Q0 0 4.4 0 H15.6 Q20 0 20 4.4 V15.6 Q20 20 15.6 20 H4.4 Q0 20 0 15.6 Z';
     pages.forEach((pg, i) => {
       const { width: pw, height: ph } = pg.getSize(), L = 42, Rr = pw - 42;
-      /* 워터마크(옅게, 가운데 비스듬히) */
-      const wm = w.clean(o.wm || BRAND.name), ws = 96, wf = F.bold, tw = wf.widthOfTextAtSize(wm, ws);
-      const ang = 32 * Math.PI / 180;
-      pg.drawText(wm, { x: pw / 2 - Math.cos(ang) * tw / 2 + Math.sin(ang) * ws * 0.35, y: ph / 2 - Math.sin(ang) * tw / 2 - Math.cos(ang) * ws * 0.35, size: ws, font: wf, color: col(BRAND.color), opacity: 0.045, rotate: PL.degrees(32) });
+      /* 워터마크: 본문(그래프·표·숫자) 위에 겹치지 않게 양쪽 여백(본문 밖 42pt)에 세로로 옅게 — 12/23 대표 지시(가운데 큰 비스듬한 글씨가 그래프·숫자를 덮던 것 없앰).
+         미리 보기 PDF 는 '미리 보기'를 같은 자리에 조금 더 진하게 */
+      const wm = w.clean(o.wm ? `${BRAND.name} · ${o.wm}` : BRAND.name), ws = o.wm ? 11 : 9, wf = F.bold, tw = wf.widthOfTextAtSize(wm, ws), wop = o.wm ? 0.32 : 0.22;
+      const mid = (ph - 50 + 58) / 2;   // 머리글 선(ph-50)과 바닥글 선(58) 사이 가운데
+      pg.drawText(wm, { x: L / 2 + ws * 0.35, y: mid - tw / 2, size: ws, font: wf, color: col(BRAND.color), opacity: wop, rotate: PL.degrees(90) });
+      pg.drawText(wm, { x: pw - L / 2 - ws * 0.35, y: mid + tw / 2, size: ws, font: wf, color: col(BRAND.color), opacity: wop, rotate: PL.degrees(-90) });
       /* 머리글: 로고 + 집예보 · 오른쪽 문서 이름 */
       pg.drawSvgPath(logo, { x: L, y: ph - 24, scale: 0.9, color: col(BRAND.color) });
       pg.drawSvgPath('M4 9.6 L10 4.6 L16 9.6', { x: L, y: ph - 24, scale: 0.9, borderColor: col('#FFFFFF'), borderWidth: 1.3 });
