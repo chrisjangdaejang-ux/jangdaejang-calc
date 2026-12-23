@@ -1258,7 +1258,8 @@
             /* 대표 12/21 22:53: AI 가 켜져 있으면 AI 가 질문을 직접 이해하고 parcel_info 도구를 스스로 불러 집예보 수치로 답(규칙 미리 계산 카드 없음). 실패·장애일 때만 정해진 답 */
             if (info.live && gw && gw.chat && !o.parcelPre) {
               const C = await chatAnswer(gw, E, t, Object.assign({}, info, { noPre: true, parcelQ: 1 }), hst).catch(() => null);
-              if (C && C.msgs) return C;   // engine #333 처분 B2: AI 가 답했으면 그대로(parcel_info 를 안 불렀다고 버리고 로컬 표로 바꾸지 않음) — 로컬 표는 AI 실패 때만
+              if (C && C.msgs && C.trace && (C.trace.tools || []).indexOf('parcel_info') >= 0) return C;
+              /* engine #333 처분 B2(ChatGPT 7973113677 보완): 주소 질문에 필수 자료(parcel_info)를 안 부른 AI 답은 성공으로 안 침 → 아래 parcelAnswer 가 공적 자료(parcel_info 결과)를 붙여 AI 에게 다시 요청(문장은 AI), AI 가 그래도 실패하면 정해진 문장 + 표(장애 예외) */
             }
             const R = await parcelAnswer(t, info); if (R) return R;
           }

@@ -31,7 +31,7 @@ const SETS = [
   { id: 'hq-ask', turns: [['삼성동 청담동에서 방 4개 있는 아파트 찾아줘', 'fail'], ['매매로 10억 이하', 'ok']] },
   { id: 'topic-follow', turns: [['상가 8억 월세 300이면 수익률은?', 'fail'], ['공실 두 달 가정하면?', 'ok']] }
 ];
-const fakeDone = q => JSON.stringify({ ok: true, live: true, tier: 'luna', model: 'fake', pct: 50, round: 1, srv: 'wk', won: 0, ms: 5, step: 'final', text: `${MARK} — 질문을 외부 AI 가 먼저 받았어요.` });
+const fakeDone = q => JSON.stringify({ ok: true, live: true, tier: 'luna', model: 'fake', pct: 50, round: 1, srv: 'wk', won: 0, ms: 5, step: 'final', text: `${MARK} — 질문을 외부 AI 가 먼저 받았어요. 이 답은 호출 추적 시험용 가짜 답이라 숫자 없이 짧은 설명만 담았어요. 실제 운영에서는 집예보 도구 결과로 답해요.` });
 (async () => {
   const b = await chromium.launch(), out = [];
   for (const S of SETS) {
