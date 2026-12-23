@@ -23,6 +23,7 @@ const E = { L, T: TX, G, today: '2026-12-23' };
   check('1억 아래 금액은 만 원으로(취득세 어림 0억 → 360만)', /if \(Math\.abs\(m\) < 10000\)/.test(DS));
   const H = require('../assets/assistant-hybrid.js'), t = { rows: [['1. 수성구 범어동 두산위브더제니스', 'x'], ['2. 수성구 범어동 힐스테이트범어', 'y']] };
   check('표 하나: AI 본문 표가 같은 단지면 도구 순위 표 뺌(순위 번호·구·동 앞말 빼고 단지 이름으로)', H.dupTbl(t, '| 순위 | 단지 |\n|---|---|\n| 1 | 범어동 두산위브더제니스 |\n| 2 | 범어동 힐스테이트범어 |') && !H.dupTbl(t, '1위는 두산위브더제니스예요.') && H.dupTbl({ rows: [['서구 대전도안 라온프라이빗', 'a']] }, '| 단지 | 일정 |\n|---|---|\n| 대전도안 라온프라이빗 | 12/29 |'));
+  check('표 하나(2회차): 같은 단지 AI 표와 그 위 정렬 줄은 본문에서 빼고 도구 표를 남김 · 다른 표는 그대로', H.stripDupMd('결론.\n\n정렬: 높은 순\n\n| 순위 | 단지 |\n|---|---|\n| 1 | 범어동 두산위브더제니스 |\n| 2 | 힐스테이트범어 |\n\n끝.', t) === '결론.\n\n끝.' && H.stripDupMd('| a | b |\n|---|---|\n| 다른단지 | 1 |', t) === '| a | b |\n|---|---|\n| 다른단지 | 1 |');
   const TS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-tools.js'), 'utf8');
   check('순위 도구가 표(정렬 기준 포함)를 줌 · 화면은 AI 가 표를 안 쓰면 도구 표로(운영: 대구 순위 표 0개)', /sort_basis: SB, head: metric === 'vol'/.test(TS) && /x\.tool === 'region_rank' \|\| x\.tool === 'nonres_rank'\) && x\.r && x\.r\.ok && x\.r\.tbl/.test(HS));
   console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);
