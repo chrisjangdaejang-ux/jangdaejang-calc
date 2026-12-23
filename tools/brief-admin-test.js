@@ -98,8 +98,8 @@ const MARKET = { date: '2026-11-21', name: '집예보 모닝 브리핑', win: { 
 vm.createContext(ctx);
 // v200: 운영자 계정은 구형 일일 브리핑 중단 스위치(BRIEF_DAILY_STOP='owner')로 멈춤 — 이 파일은 스위치를 끈('off') 상태의 나눠 보내기 동작만 검증(중단 자체는 tools/brief-stop-test.js)
 const SRC0 = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
-if (!/const BRIEF_DAILY_STOP = 'owner';/.test(SRC0)) throw new Error('BRIEF_DAILY_STOP 기본값이 owner 가 아님');
-const SRC = require('./pg-mock')(SRC0.replace("const BRIEF_DAILY_STOP = 'owner';", "const BRIEF_DAILY_STOP = 'off';"));
+if (!/const BRIEF_DAILY_STOP = 'all';/.test(SRC0)) throw new Error('BRIEF_DAILY_STOP 기본값이 all 이 아님(v210)');
+const SRC = require('./pg-mock')(SRC0.replace(/const BRIEF_DAILY_STOP = '[a-z]+';[^\n]*/, "const BRIEF_DAILY_STOP = 'off';").replace('const BRIEF_SALE_CLOSED = true;', 'const BRIEF_SALE_CLOSED = false;'));   // v210 판매 끝 스위치는 끈 채로 운영자 모드 논리만   // 운영자 모드 시험은 발송 경로를 열어 둔 채(off)
 vm.runInContext(SRC + '\n;globalThis.__T = { BC, UC, SC, UH, SSH, BRIEF_ADMIN_LIM, BRIEF_MAX, PAID_OPEN, hashOf, briefDaily, briefState, bRows, briefAreas, briefAgg, bIsAdmin };', ctx);
 const T = ctx.__T;
 const post = b => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(b) } }).s);

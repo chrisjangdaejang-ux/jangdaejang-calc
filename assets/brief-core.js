@@ -63,6 +63,29 @@
       return { areas: out, added, missing };
     },
     TRIAL_DAYS: 7,
+    /* 대표 12/23 22:40 확정(engine #71·#388): 모닝 브리핑(매일 메일)은 새로 팔지 않음 — 매일 아침 소식은 무료 비서톡, 유료는 주간 브리핑 구독(일반용·전문가용, 매주 월요일).
+       가격이 정해지기 전이라 주간 구독은 '출시 예정'만(결제 단추 없음). 이미 산 이용권의 남은 기간 확인·해지·환불(brief/manage/)은 그대로.
+       서버 tools/agent-backend.gs BRIEF_SALE_CLOSED 도 true(새 체험·이용권 주문·요금제 올리기 거절). 되돌리기: 두 곳을 false */
+    CLOSED: true,
+    /** 판매 끝 안내(구독 화면·브리핑 소개 화면 공용). base = 사이트 맨 위 주소(예: '../../') */
+    closedHtml(base, o) {
+      base = base || ''; o = o || {};
+      const TALK = (typeof window !== 'undefined' && window.JDJ_SITE && window.JDJ_SITE.ASSISTANT_ENABLED === true) ? base + 'assistant/' : base + 'solve/?chat=1';   // 내 비서가 켜졌을 때만 비서, 아니면 상담 대화
+      return `<section class="bclosed" aria-labelledby="bclH" style="border:1px solid #E5E8EB;border-radius:16px;padding:18px 16px;background:#fff;margin:12px 0">
+        <span class="tag">안내</span>
+        <h${o.h || 1} id="bclH" style="margin:8px 0 6px">매일 아침 메일(모닝 브리핑)은<br>새로 신청을 받지 않아요</h${o.h || 1}>
+        <p class="lead">매일 아침 소식은 이제 <b>무료 비서톡</b>으로 받아요. 카카오 간편 로그인을 하면 내 비서 화면에서 매일 아침 관심 동네·단지 소식과 오늘의 중요한 부동산 뉴스를 볼 수 있어요.</p>
+        <a class="btn primary" style="width:100%" href="${TALK}" data-track="brief_closed_talk">무료 비서톡 보기</a>
+        <h2 style="margin:18px 0 6px;font-size:18px">주간 브리핑 구독 <small style="font-size:13px;color:#6B7684;font-weight:700">출시 예정</small></h2>
+        <p>매주 월요일, 한 주 동안 달라진 점을 깊이 있게 정리해 보내 드릴 예정이에요.</p>
+        <ul style="margin:6px 0;padding-left:20px;line-height:1.7">
+          <li><b>일반용</b> — 내가 고른 지역·부동산 최대 3곳의 이번 주 거래·가격 변화, 이번 주 핵심 이슈가 내 부동산에 주는 영향, 다음 주에 볼 것</li>
+          <li><b>전문가용</b> — 직군(주택·상가·건물·토지·시행·분양·방송·강연 등)에 맞춘 지표, 주력 지역·부동산, 직접 요청한 분석을 매주 반복, 편집할 수 있는 표·그래프와 PDF</li>
+        </ul>
+        <p class="note">가격과 신청 방법은 정해지면 이 화면에서 알려 드려요. 지금은 결제를 받지 않아요. 무료 주간 실거래 동향은 <a href="${base}weekly/">주간 실거래 동향</a>에서 매주 월요일에 볼 수 있어요.</p>
+        <p class="note">이미 모닝 브리핑 이용권을 산 분은 <a href="${base}brief/manage/">내 구독 관리</a>에서 남은 기간을 확인하고 해지·환불(받지 못한 날만큼 일할 환불)을 요청할 수 있어요. <a href="${base}refund/#brief">환불 정책</a></p>
+      </section>`;
+    },
     REF: { months: 1, yearMax: 12 },        // 친구 초대 보상(서버 BRIEF_REF 와 같음)
     /** 급매 목록: 기준(%)이 10이면 자료의 urgent 그대로, 다르면 urgent + urgent_lo(5~10% 후보)에서 기준 이상만 — 서버 bUrgent 와 같음 */
     urgentFor(S, thr) {

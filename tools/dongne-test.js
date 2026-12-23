@@ -111,7 +111,7 @@ function server(opts) {
       base64Decode: s => Array.from(Buffer.from(s, 'base64')), base64Encode: b => Buffer.from(typeof b === 'string' ? b : b.map(x => x & 255)).toString('base64'), newBlob: (bytes, type, name) => ({ bytes, type, name }) },
     UrlFetchApp: { fetch(url, o) { fetches.push({ url, o }); const r = (opts.fetch || (() => null))(url, o); if (!r) throw new Error('network'); return { getResponseCode: () => r.code || 200, getContentText: () => JSON.stringify(r.body) }; } } };
   vm.createContext(ctx);
-  let src = require('./pg-mock')(GS);   // 결제대행사 호출을 시험 주소 pg.test 로(실제 서버 pgBill 은 자동결제 미제공 — 늘 거절)
+  let src = require('./pg-mock')(GS).replace('const BRIEF_SALE_CLOSED = true;', 'const BRIEF_SALE_CLOSED = false;').replace(/const BRIEF_DAILY_STOP = '[a-z]+';/, "const BRIEF_DAILY_STOP = 'owner';");   // v210 이전 논리(동네 파트너 아침 브리핑) 시험 — 판매 끝·전원 중단은 tools/brief-closed-test.js   // 결제대행사 호출을 시험 주소 pg.test 로(실제 서버 pgBill 은 자동결제 미제공 — 늘 거절)
   if (opts.open) src = src.replace('const DONGNE_ENABLED = false;', 'const DONGNE_ENABLED = true;');
   if (opts.billing) src = src.replace('const BILLING_OPEN = false;', 'const BILLING_OPEN = true;').replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;');
   vm.runInContext(src + '\n;globalThis.__T = { UC, SC, UH, SSH, BH, BC, DPC, DPPC, DPEC, BRAC, hashOf, dpAll, dpDaily, dpPickDay, dpPickReset, brBillDaily: baBillDaily, briefExpiry, brTrialEnded: baTrialEnded, bKey, DP_RULE, ymd, dpUid, dpPlusFor, dpPlusBriefs, userBriefMap, dpOfferTick };', ctx);
