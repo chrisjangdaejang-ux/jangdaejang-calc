@@ -25,11 +25,13 @@ function seed() {
     log.push({ who: 'me', t: '어제 질문 ' + (i + 1), id: 'yq' + i, at: y + i * 120e3 });
     log.push({ who: 'bot', t: '어제 답 ' + (i + 1) + ' — ' + long.repeat(4), id: 'ya' + i, at: y + i * 120e3 + 60e3 });
   }
-  const t0 = now - 3 * 3600e3;
+  /* 오늘 원고·대화는 한국 시각 '오늘' 안에 둠 — 3시간 전으로만 잡으면 00~03시(KST) 실행 때 어제 날짜가 돼 날짜 줄이 1개뿐(12/23 02:51 site_qa 실패) */
+  const kstMid = Math.floor((now + 9 * 3600e3) / 864e5) * 864e5 - 9 * 3600e3;
+  const t0 = Math.max(now - 3 * 3600e3, kstMid + 1e3), step = Math.max(1e3, Math.min(300e3, (now - t0) / 7));
   log.push({ who: 'bot', om: 1, id: 'om:test1219', at: t0, t: '좋은 아침이에요.\n오늘 아침 소식 첫 줄이에요.\n' + long.repeat(6) + '\n오늘 원고 끝 줄이에요.', choices: [] });
   for (let i = 0; i < 6; i++) {
-    log.push({ who: 'me', t: '오늘 질문 ' + (i + 1), id: 'tq' + i, at: t0 + (i + 1) * 300e3 });
-    log.push({ who: 'bot', t: '오늘 답 ' + (i + 1) + ' — ' + long.repeat(5), id: 'ta' + i, at: t0 + (i + 1) * 300e3 + 30e3 });
+    log.push({ who: 'me', t: '오늘 질문 ' + (i + 1), id: 'tq' + i, at: t0 + (i + 1) * step });
+    log.push({ who: 'bot', t: '오늘 답 ' + (i + 1) + ' — ' + long.repeat(5), id: 'ta' + i, at: t0 + (i + 1) * step + step / 10 });
   }
   localStorage.setItem('jdj_asst_thread', JSON.stringify({ v: 1, st: null, log, meta: {} }));
   localStorage.setItem('jdj_nick', '장대장');

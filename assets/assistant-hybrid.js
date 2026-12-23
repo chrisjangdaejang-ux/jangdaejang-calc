@@ -840,7 +840,36 @@
     }
     /* 지역 조례 건폐율·용적률 카드(asst-rule-tools zordCard — 12/22 제주 계획관리 80%)는 두 장 제한에 밀리지 않게 늘 붙임 */
     if (!out.some(x => x.r.zord)) { const z = rs.find(x => x && x.r && x.r.ok && x.r.zord); if (z) out.push(z); }
+    /* 금액만 있는 갈아타기('10억에 팔고 13억 집으로, 양도세 3천·대출 3억') — 순자금 도구로 먼저 계산해 맨 앞에 붙임(12/23 운영 SWT: AI 가 식 계산기에 말하지 않은 '기존 대출 3억'을 넣고, 다시 쓰기에서 '13억 − 10억 − 3억 = 3억 부족'으로 틀림) */
+    { const f = await fundsPre(t, E).catch(() => null); if (f) { out.unshift(f); if (out.length > 3) out.length = 3; } }
     return out;
+  }
+  /** 양도세 산 기간 두 경우 → 안 살았음 값(계산표) + cases[안 살았음, 산 날부터 계속 삶] + 물을 말. 둘 중 하나라도 계산 못 하면 null */
+  async function rsCases(T, args, E) {
+    const run = live => Promise.resolve(T.run({ id: 'c', tool: 'transfer_tax', args: Object.assign({}, args, { live }) }, E)).catch(() => null);
+    const a = await run('none'), b = await run('acq');
+    if (!a || !a.ok || !a.value || !b || !b.ok || !b.value || a.value.total == null || b.value.total == null) return null;
+    const W = TL().won, cases = [{ label: '실제로 안 살았으면', total: a.value.total, text: W(a.value.total) }, { label: '산 날부터 계속 살았으면', total: b.value.total, text: W(b.value.total) }];
+    return Object.assign({}, a, { value: Object.assign({}, a.value, { cases }),
+      basis: [`실제로 산 기간을 몰라 두 경우로 계산: 안 살았으면 ${W(a.value.total)} · 산 날부터 계속 살았으면 ${W(b.value.total)}(지방소득세 포함)`].concat(a.basis || []),
+      assume: (a.assume || []).concat(['실제로 산(거주) 기간을 몰라 두 경우로 계산했어요 — 계산표는 안 살았을 때 값이에요']),
+      ask: { key: 'rs', why: '실제로 산 기간에 따라 비과세·장기보유특별공제가 달라져 세금이 크게 달라져요' },
+      msg: '두 경우 세액을 모두 말하고, 실제로 몇 년 살았는지 물어보세요(한 경우만 골라 단정하지 마세요).' });
+  }
+  const LGW = () => root.JDJ_LLM || (typeof require === 'function' ? (() => { try { return require('./llm-gateway.js'); } catch (e) { return null; } })() : null);
+  /** 금액만 있는 갈아타기 질문 → switch_funds 결과(취득세는 말하지 않았으면 acq_tax 1주택 기준, 대출·양도세는 말한 값만 — 말하지 않았으면 0원으로 두고 가정에 적음). 아니면 null */
+  async function fundsPre(t, E) {
+    const LG = LGW(), G = GC(), T = TL(); if (!LG || !LG.fundSlots || !G || !T || !T.run) return null;
+    if (!/(갈아타|팔고|팔아서|매도하고|처분하고)/.test(String(t || ''))) return null;
+    const s = LG.fundSlots(String(t), G); if (!s.salep || !s.buyp || s.salep === s.buyp) return null;
+    let btax = s.buy_tax;
+    if (btax == null) { const at = await Promise.resolve(T.run({ id: 'pa', tool: 'acq_tax', args: { price: s.buyp, houses: 1 } }, E)).catch(() => null); if (!at || !at.ok || !at.value) return null; btax = at.value.total; }
+    const args = Object.assign({ sale: s.salep, tax: s.cgt_tax != null ? s.cgt_tax : 0, buy: s.buyp, buy_tax: btax, loan: s.loan_amt != null ? s.loan_amt : 0 }, s.debt ? { debt: s.debt } : {}, s.cash ? { cash: s.cash } : {});
+    const r = await Promise.resolve(T.run({ id: 'pf', tool: 'switch_funds', args }, E)).catch(() => null);
+    if (!r || !r.ok || !r.value) return null;
+    const add = [s.cgt_tax == null ? '양도세는 말씀하지 않아 0원으로 뺐어요(빼기 전 금액)' : '', s.loan_amt == null ? '새 대출은 말씀하지 않아 0원으로 계산했어요' : '', s.buy_tax == null ? '취득세는 살 집 1채(1주택) 기준으로 계산했어요' : '', s.debt ? '' : '지금 집 대출은 말씀하지 않아 갚을 대출 0원으로 봤어요'].filter(Boolean);
+    r.assume = (Array.isArray(r.assume) ? r.assume.filter(a => !/갚을 대출은 없다고/.test(a)) : []).concat(add);
+    return { tool: 'switch_funds', args, r };
   }
   const AMT = '\\d[\\d,.]*\\s*(?:억(?:\\s*\\d[\\d,]*\\s*(?:천\\s*만?|만))?|천\\s*만|천|만)\\s*원?';
   const KNOWN = [
@@ -1065,6 +1094,9 @@
       /* 순위 기간(상식 시험 12/18 — '올해·최근 3개월·작년'을 물어도 늘 최근 1년으로 찾던 것): 이번 말에 기간이 있으면 그 기간, '그다음은?'처럼 종류·기간 없이 이어 물으면 앞에서 말한 기간 */
       if (name === 'nonres_rank' && !(g.args && g.args.period)) { const pk = rankPeriod(t, info.turns); if (pk) g.args = Object.assign({}, g.args, { period: pk }); }
       let res = await T.run({ id: 'c', tool: name, args: g.args }, E);
+      /* 양도세: 판 값·산 값·산 때는 있는데 실제로 산 기간만 모르면(need rs) — 두 경우(안 살았음·산 날부터 계속 삶)로 계산해 함께 주고 산 기간을 물음
+         (12/23 운영 양도세 이어 묻기 5회 중 TF1: need 로 끝나 세액 없이 '양도차익 6억'만, 다른 회차는 거주 0개월 가정 한 가지만 — 답이 회차마다 달랐던 것) */
+      if (name === 'transfer_tax' && res && !res.ok && res.why === 'need' && Array.isArray(res.need) && res.need.length === 1 && res.need[0] === 'rs') res = (await rsCases(T, g.args, E)) || res;
       let dsrPend = false;
       if (DS && scope && DS.HOUSE_BUY_TOOLS[name] && DS.debtUnknown && DS.debtUnknown(scope) && !(+(g.args || {}).debt > 0) && !(+(g.args || {}).debt_pay > 0)) dsrPend = true;
       if (fixA.length && res && res.ok) res = Object.assign({}, res, { assume: (res.assume || []).filter(x => !(dsrPend && /다른 대출은 없다고 봤어요/.test(x))).concat(fixA) });
@@ -1447,7 +1479,7 @@
   }
   const cssOf = () => ((AV() || {}).CSS || '');   // 글 모양(CSS)도 assets/answer-render.js 로(12/22)
 
-  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
+  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, fundsPre, rsCases, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);
