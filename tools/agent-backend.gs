@@ -14953,7 +14953,7 @@ function pushSub(b) {
   if (own === 1) ownerCurBind(id, rows.concat([[uKey(id), '', m, g, today, '', today, ky, 1]]));
   return { ok: true, id, k: !!ky, o: own === 1 ? 1 : 0 };
 }
-/* v205 기기 진단 한 줄(화면 asst-push.js dgOf): 'sb31|tab|v834|granted|push:granted' 같은 모양만 — 번호 앞 6자 → [시각, 글] 최근 10대.
+/* v205 기기 진단 한 줄(화면 asst-push.js dgOf): 'sb31|tab|v835|granted|push:granted' 같은 모양만 — 번호 앞 6자 → [시각, 글] 최근 10대.
    어느 브라우저(삼성 인터넷 sb·크롬 cr)·홈 화면 앱(app)/탭(tab)·실제로 돌고 있는 서비스 워커 판·알림 허용 상태인지 — 대표에게 휴대폰 설정을 정확히 안내하려고 */
 function pushDgPlan(m, id6, dg, now) {
   const o = m && typeof m === 'object' && !Array.isArray(m) ? m : {};

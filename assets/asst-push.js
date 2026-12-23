@@ -40,7 +40,7 @@
   }
   /* 12/23 v205 기기 진단(대표 12/23 '비서톡 알림 안 왔는데?' — 푸시 서비스는 받았다는데 휴대폰은 조용함): 어느 브라우저(삼성 인터넷 sb·크롬 cr + 큰 판 번호)인지,
      홈 화면 앱(app)인지 탭(tab)인지, 이 기기에서 실제로 돌고 있는 서비스 워커 판(저장소 이름 jdj-v…), 서비스 워커 상태(a 실행 중·w 대기·i 설치 중), 알림 허용(n:)·푸시 허용(p:)만.
-     → 'sb31|tab|v834|a1w0i0|n:granted|p:granted'. 알림 주소·키·이름·위치는 넣지 않아요 */
+     → 'sb31|tab|v835|a1w0i0|n:granted|p:granted'. 알림 주소·키·이름·위치는 넣지 않아요 */
   function dgOf(r) {
     try {
       var ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '', m = /SamsungBrowser\/(\d+)/.exec(ua) || null, c = m ? null : /Chrome\/(\d+)/.exec(ua);
