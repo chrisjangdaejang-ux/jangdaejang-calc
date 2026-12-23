@@ -238,3 +238,36 @@ html.home2 body { background: var(--bg, #F7F9F8); color: var(--text, #192D32); }
   .h2-kind nav > a { grid-column: span 3; }
   .h2-kind nav > a:nth-child(n+9) { grid-column: span 4; }
 }
+
+/* 2026-12-23 최종 홈 배열(PC·모바일 공통): ① 검색창 → ② 나에게 맞는 부동산 전략 → ③ 무엇을 도와드릴까요 → ④ 어떤 부동산인가요 → ⑤ 집예보가 모은 자료 → ⑥ 주간 브리핑 및 부동산 소식 */
+html.home2 .h2m > .h2-ask { order: 1; }
+html.home2 .h2m .h2-today { order: 2; }
+html.home2 .h2m > .h2-strat { order: 3; }
+html.home2 .h2m > .h2-go { order: 4; }
+html.home2 .h2m > .h2-kind { order: 5; }
+html.home2 .h2m > .h2-dash { order: 6; }
+html.home2 .h2m > .h2-wk { order: 7; }
+html.home2 .h2m > .h2-news { order: 8; }
+html.home2 .h2m .h2-cont { order: 9; }
+html.home2 .h2m .h2-my { order: 10; }
+html.home2 .h2m > .h2-ft { order: 11; }
+@media (min-width: 1024px) {
+  html.home2 .h2m {
+    grid-template-areas:
+      "ask side"
+      "strat side"
+      "go side"
+      "kind side"
+      "dash side"
+      "wk side"
+      "news side"
+      "ft ft";
+  }
+}
+
+/* 등기부 분석 강조 카드: 연한 민트(#E5F5EF) 배경 + 진한 민트(#087F60) 테두리 + 고대비(#096F55, 5.46:1 PASS) */
+.h2-go a.h2-go-reg { background: var(--brand-soft, #E5F5EF); border: 1.5px solid var(--brand, #087F60); color: var(--brand-strong, #096F55); }
+.h2-go a.h2-go-reg:hover { background: var(--brand-soft, #E5F5EF); border-color: var(--brand-strong, #096F55); color: var(--text, #192D32); }
+.h2-go a.h2-go-reg .ic { background: var(--surface, #FFFFFF); }
+.h2-wk .h2-wk-meta { margin: 4px 0 2px; font-size: 12.5px; font-weight: 800; color: var(--brand-strong, #096F55); }
+

@@ -57,7 +57,7 @@ async function fromAccount(){
   const s = G.sess(); if (!s || !API) return;
   const j = await post('guardMine', { s }); if (!j || !j.ok) return;
   (j.items || []).slice().reverse().forEach(save);
-  $('plan').innerHTML = `회원 무료 자리 ${j.allow}곳 중 ${j.used}곳 사용 중${j.sub ? '(모닝 브리핑 구독자)' : ''}${j.left > 0 ? ` · <a href="../#apply">무료로 한 곳 더 켜기 ›</a>` : ' · 더 지킬 집은 집 1곳마다 월 ' + G.won(G.cfg().extra) + '이에요.'}`;
+  $('plan').innerHTML = `회원 무료 자리 ${j.allow}곳 중 ${j.used}곳 사용 중${j.sub ? '(주간 브리핑 구독자)' : ''}${j.left > 0 ? ` · <a href="../#apply">무료로 한 곳 더 켜기 ›</a>` : ' · 더 지킬 집은 집 1곳마다 월 ' + G.won(G.cfg().extra) + '이에요.'}`;
 }
 async function show(){
   const a = mine();

@@ -91,14 +91,16 @@
     check: '<path d="M4 7h16M4 12h10M4 17h7"/><circle cx="17.5" cy="16.5" r="3"/><path d="m20 19 2 2"/>',
     all: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>',
     sw: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
-    timing: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5v4.5l3 2"/>'
+    timing: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5v4.5l3 2"/>',
+    reg: '<path d="M6 3.5h9l3 3v14H6z"/><path d="M9 10h6M9 14h4"/><path d="m14.5 16.5 1.5 1.5 3-3"/>',
+    cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M8 14h4M8 17h6"/>'
   };
   /* 미래가치는 2차 출시(대표 12/04·12/18) — assets/config.js FUTURE_ENABLED 가 true(또는 이 기기 미리 보기 ?preview=fv · jdj_fv_preview=1)일 때만 첫 칸이 미래가치,
      아니면 첫 칸은 부동산 통계(stats/ — 종류별 거래량·월별 흐름, engine #109·calc #380). 지도(map/)와 같은 켜기 값. 미래가치 코드는 지우지 않음 */
   function fvOn() { try { return (window.JDJ_SITE && window.JDJ_SITE.FUTURE_ENABLED === true) || /[?&]preview=fv(&|$)/.test(location.search) || localStorage.getItem('jdj_fv_preview') === '1'; } catch (e) { return false; } }
   var GO = [
-    fvOn() ? ['value/', 'value', '미래가치'] : ['stats/', 'stats', '부동산 통계'], ['map/', 'map', '지도·시세'], ['buy/', 'buy', '내 집 마련'],
-    ['jeonse/safety/', 'jsafe', '전세 안전'], ['chungyak/', 'cy', '청약·분양'], ['loan/', 'loan', '대출 한도'],
+    fvOn() ? ['value/', 'value', '미래가치'] : ['stats/', 'stats', '부동산 통계'], ['map/', 'map', '지도·시세'], ['jeonse/guard/', 'reg', '등기부 분석'],
+    ['mine/calendar/', 'cal', '임대차 관리'], ['chungyak/', 'cy', '청약·분양'], ['loan/', 'loan', '대출 한도'],
     ['tax/', 'tax', '세금 계산'], ['check/', 'check', '매물 평가'], ['all/', 'all', '전체 기능']
   ];
   /* 핵심 전략 2×2 — 내 집 갈아타기(진한 민트 최우선) · 전월세 갈아타기 타이밍(24개월 비교) · 내 집 마련 · 전세 안전 진단 */
@@ -106,7 +108,7 @@
   var STRATS = [
     ['switch/', 'sw', '내 집 갈아타기', '매도·매수 자금', 'st-main', ''],
     ['switch/timing/', 'timing', '전월세 갈아타기 타이밍', '', 'st-hi', '24개월 비교'],
-    ['buy/', 'buy', GO[2][2], '예산·대출', '', ''],
+    ['buy/', 'buy', '내 집 마련', '예산·대출', '', ''],
     ['jeonse/safety/', 'jsafe', '전세 안전 진단', '보증금 점검', '', '']
   ];
   /* 어떤 부동산인가요(대표 12/16·12/17·12/19 원룸·투룸 추가 — 11칸, 줄 맞춤은 home2.css) '모든 종류의 부동산 카테고리가 보이게', engine #381) — 누르면 그 종류의 지역 통계 검색 → 그래프 → 지도로 이어지는 화면.
@@ -130,7 +132,7 @@
     rent: '<circle cx="8" cy="12" r="4"/><path d="M12 12h8.5M17 12v3M20 12v2.5"/>',
     oneroom: '<path d="M3 19.5V9.5M3 15h18v4.5M21 15v-2.5a2.5 2.5 0 0 0-2.5-2.5H11v5"/><circle cx="7" cy="12" r="1.8"/>'
   };
-  var EX = ['우리 집 시세', '전세 3억 추천', '양도세 계산', '등기부 확인', '청약 가점'];
+  var EX = ['우리 집 시세', '전세 3억 추천', '양도세 계산', GO[2][2], '청약 가점'];
   var KAKAO = 'https://pf.kakao.com/_UxnzuV';
 
   function skel() { return '<div class="h2-lab">' + TODAY_T + '</div><div class="h2-sk w"></div><div class="h2-sk"></div>'; }
@@ -162,7 +164,7 @@
       + STRATS.map(function (s) { return '<a href="' + esc(SITE + s[0]) + '"' + (s[4] ? ' class="' + s[4] + '"' : '') + ' data-track="home2_st_' + s[1] + '"><span class="st-top"><span class="st-ic" aria-hidden="true"><svg viewBox="0 0 24 24">' + ICON[s[1]] + '</svg></span>' + (s[5] ? '<span class="st-tag">' + esc(s[5]) + '</span>' : '') + '</span><span><b>' + esc(s[2]) + '</b>' + (s[3] ? '<small>' + esc(s[3]) + '</small>' : '') + '</span></a>'; }).join('')
       + '</nav></section>'
       + '<section class="h2-card h2-go" aria-labelledby="h2GoT"><div class="h2-hd"><h2 id="h2GoT">무엇을 도와드릴까요</h2><span class="h2-pill">자체 데이터</span></div><nav>'
-      + GO.map(function (g, i) { var cls = g[1] === 'all' ? 'all' : (i === 0 ? 'h2-go-hi' : ''); return '<a href="' + esc(SITE + g[0]) + '"' + (cls ? ' class="' + cls + '"' : '') + ' data-track="home2_go_' + g[1] + '"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">' + ICON[g[1]] + '</svg></span><span>' + esc(g[2]) + (g[1] === 'cy' ? '<small class="go-s">분양권</small>' : '') + '</span></a>'; }).join('')
+      + GO.map(function (g, i) { var cls = g[1] === 'all' ? 'all' : (g[1] === 'reg' ? 'h2-go-reg' : (i === 0 ? 'h2-go-hi' : '')); var hash = g[1] === 'reg' ? '#regup' : (g[1] === 'cal' ? '#ta' : ''); return '<a href="' + esc(SITE + g[0] + hash) + '"' + (cls ? ' class="' + cls + '"' : '') + ' data-track="home2_go_' + g[1] + '"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">' + ICON[g[1]] + '</svg></span><span>' + esc(g[2]) + (g[1] === 'cy' ? '<small class="go-s">분양권</small>' : '') + '</span></a>'; }).join('')
       + '</nav></section>'
       + '<section class="h2-card h2-kind" aria-labelledby="h2KT" data-cats><div class="h2-hd"><h2 id="h2KT">어떤 부동산인가요</h2></div>'
       + '<p class="h2-ksub">종류별 실거래 시세·그래프·지도</p><nav>'
@@ -171,8 +173,9 @@
       + '<section class="h2-card h2-dash" id="h2Dash" hidden aria-labelledby="h2DT"></section>'
       + '<section class="h2-card h2-wk" id="h2Wk" aria-labelledby="h2WT">'
       + '<div class="h2-hd"><h2 id="h2WT">주간 브리핑</h2><small id="h2WAt"></small></div>'
+      + '<p class="h2-wk-meta">일반용·전문가용 · 매주 월요일 제공</p>'
       + '<p class="h2-one h2-wl" id="h2WL">불러오는 중…</p>'
-      + '<div class="h2-act"><a class="p" id="h2WGo" href="' + esc(SITE + 'weekly/') + '" data-track="home2_weekly">주간 브리핑 보기</a><a id="h2Brief" href="' + esc(SITE + 'brief/subscribe/?cta=home_card') + '" data-track="home2_brief">매일 아침 받기</a></div>'
+      + '<div class="h2-act"><a class="p" id="h2WGo" href="' + esc(SITE + 'weekly/') + '" data-track="home2_weekly">주간 실거래 통계</a><a id="h2Brief" href="' + esc(SITE + 'brief/subscribe/?cta=home_card') + '" data-track="home2_brief">주간 브리핑 신청</a></div>'
       + '</section>'
       + '<section class="h2-card h2-news" id="h2News" aria-labelledby="h2NT">'
       + '<div class="h2-hd"><h2 id="h2NT">오늘의 집값 소식</h2><small id="h2At"></small></div>'
@@ -207,7 +210,7 @@
         if (vh && vh.bar) vh.bar.classList.add('h2-vbar');
       } catch (e) {}
     }
-    m.querySelector('.h2-ex').addEventListener('click', function (e) { var b = e.target.closest('[data-ex]'); if (b) ask(b.getAttribute('data-ex')); });
+    m.querySelector('.h2-ex').addEventListener('click', function (e) { var b = e.target.closest('[data-ex]'); if (!b) return; var ex = b.getAttribute('data-ex'); if (ex === EX[3]) { T('home2_ex_reg'); location.href = SITE + GO[2][0] + '#regup'; return; } ask(ex); });
     $('h2Pwa').addEventListener('click', function () { if (window.JDJ_PWA && window.JDJ_PWA.install) window.JDJ_PWA.install(); });
     $('h2More').addEventListener('click', function () {
       var p = $('h2Pan'), open = p.hidden; p.hidden = !open;
@@ -356,7 +359,7 @@
     var c = TD && Tf && TD.dayOk(Tf.date, now) ? TD.scope(Tf, '', Q) : null, at = '', n, hi, dr, top = null, kind = '';
     if (c && c.n) { n = c.n; hi = c.nhi; dr = c.ndrop; top = (c.hi || [])[0] || null; kind = 'today'; at = TD.asOf(Tf.at, td); }
     else if (M && M.kr && M.kr.n) { var k = M.kr; n = k.n; hi = k.nhi || 0; dr = k.ndrop || 0; kind = 'brief'; at = TD ? TD.asOf(M.at || M.date, td) : ''; }
-    $('h2At').textContent = at ? (kind === 'brief' ? '아침 브리핑 · ' : '') + at : '';
+    $('h2At').textContent = at ? (kind === 'brief' ? '브리핑 · ' : '') + at : '';
     if (!kind) { nb.innerHTML = '<p class="h2-one" style="margin-top:12px">오늘 소식을 아직 받지 못했어요. 하루 4번 갱신돼요.</p>'; return; }
     var row = '';
     if (top && TD) {
