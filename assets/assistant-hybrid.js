@@ -897,6 +897,7 @@
     { const f = await fundsPre(t, E).catch(() => null); if (f) { out.unshift(f); if (out.length > 3) out.length = 3; } }
     /* 지역 빌라·오피스텔·아파트 전세 안전·전세가율·월세 수익률(12/23 매트릭스 5회차 — '대전 유성구 빌라 전세 안전할까?' 4번 중 3번 일반 설명만): 지역 전세가율 자료(region_lease)를 후보로 먼저 붙임 */
     { const l = await leasePre(t, E).catch(() => null); if (l) { out.unshift(l); if (out.length > 3) out.length = 3; } }
+    { const a = await acqPre(t, E).catch(() => null); if (a) { out.unshift(a); if (out.length > 3) out.length = 3; } }
     { const c = await cyPre(t, E, info).catch(() => null); if (c && c.length) { out.unshift(...c); if (out.length > 3) out.length = 3; } }
     return out;
   }
@@ -927,6 +928,15 @@
   }
   /** 청약 질문 + 지역(대표 12/23 22:42 '결혼 2년, 청약저축 7년2개월, 성남 분당, 어떤 청약?' — 예정 단지·주변 경쟁률·커트라인이 안 나옴):
       집예보 청약 공고(cy_notices — 그 시·군·구에 없으면 같은 시·도)와 주변 지난 당첨 결과(cy_nearby — 가점·경쟁률)를 후보로 먼저 붙임. 지역을 말하지 않았으면 null */
+  /** 주택 외(오피스텔·상가·건물·토지·농지) 취득세 + 금액 하나 → acq_tax 계산표를 후보로 먼저(운영 시험 12/24 — AI 가 규칙 안내 카드만 불러 계산표 없이 답하던 것 4/20) */
+  async function acqPre(t, E) {
+    const q = String(t || ''), T = TL(), G = GC(); if (!T || !T.run || !G || !G.moneys || !/취득세/.test(q) || /(양도세|보유세|종부세)/.test(q)) return null;
+    const kind = /오피스텔/.test(q) ? 'offi' : /(농지|논|밭|과수원)/.test(q) ? 'farmland' : /(토지|땅|임야|대지)/.test(q) ? 'land' : /(상가|점포)/.test(q) ? 'comm' : /(건물|빌딩|근린|근생|꼬마)/.test(q) ? 'building' : '';
+    if (!kind) return null;
+    const ms = G.moneys(q).map(m => +m.v).filter(v => v >= 1000); if (ms.length !== 1) return null;
+    const args = { price: ms[0], kind }, r = await Promise.resolve(T.run({ id: 'pq', tool: 'acq_tax', args }, E)).catch(() => null);
+    return r && r.ok && r.value && r.value.calcView ? { tool: 'acq_tax', args, r } : null;
+  }
   async function cyPre(t, E, info) {
     /* 이어 묻기('무주택 3년이고 부양가족은 아내 1명이야')는 앞 청약 질문의 지역으로 — 청약 낱말이 없는 짧은 가점 항목 말일 때만 */
     const CYW = /(청약|분양|특공|특별\s*공급|가점|커트라인|컷|당첨)/, prevU = ((info && info.turns) || []).filter(x => x && x.r === 'u').map(x => String(x.t || '')).reverse().find(x => CYW.test(x)) || '';
@@ -1659,7 +1669,9 @@
       if (!result && !detail.length && !inputs.length) continue;
       const assume = [].concat(Array.isArray(x.r.assume) ? x.r.assume : [], typeof x.r.assumed === 'string' ? [x.r.assumed] : [], Array.isArray(v.assume) ? v.assume : []).filter(z => typeof z === 'string' && z.trim());
       const item = {title:v.title, inputs, result, rows:detail, assume:[...new Set(assume)], asOf:typeof x.r.asOf === 'string' ? x.r.asOf : ''};
-      if (!out.some(o => JSON.stringify(o) === JSON.stringify(item))) out.push(item);
+      /* 같은 계산(제목·결과·과정이 같음)은 한 장만 — 미리 계산한 후보와 AI 가 다시 부른 결과가 겹치면 가정 줄만 합침(운영 시험 12/24 '계산표 두 장') */
+      const key = o => JSON.stringify([o.title, o.result, o.rows]), same = out.find(o => key(o) === key(item));
+      if (same) same.assume = [...new Set(same.assume.concat(item.assume))]; else out.push(item);
     }
     return out;
   }
@@ -1689,7 +1701,7 @@
   }
   const cssOf = () => ((AV() || {}).CSS || '');   // 글 모양(CSS)도 assets/answer-render.js 로(12/22)
 
-  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, cyPre, rsCases, CALC_Q, topicSwitch, cyFacts, cyFix, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
+  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, cyPre, rsCases, CALC_Q, topicSwitch, cyFacts, cyFix, acqPre, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);

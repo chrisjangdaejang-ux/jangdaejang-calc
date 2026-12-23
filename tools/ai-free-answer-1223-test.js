@@ -27,6 +27,11 @@ let fail = 0, n = 0; const check = (k, ok, x) => { n++; if (!ok) { fail++; conso
     && H.topicSwitch('그 집 팔면 양도세는 얼마나 나와? 5년 보유', { users: ['마포 래미안 시세 얼마야?'] }) === false
     && H.topicSwitch('세금까지 생각하면?', { users: ['그럼 상가 5억에 월세 250이면?'] }) === false
     && H.topicSwitch('팔 때 양도세는? 5년 보유 후 6억에 판다면', { users: ['대출 3억 받으면 수익률은? 금리 4.5%', '세금까지 생각하면?'] }) === false);
+  { const T = require('../tax/tax-engine.js'), E0 = { T, today: '2026-12-24' };
+    const a1 = await H.acqPre('전북 전주 상가 2억 사면 취득세랑 농특세 다 합치면?', E0), a2 = await H.acqPre('마포 아파트 9억 취득세', E0), a3 = await H.acqPre('상가 5억에 사서 6억에 팔면 양도세', E0);
+    const cvd = H.calcViewsOf([{ tool: 'acq_tax', r: a1.r }, { tool: 'acq_tax', r: Object.assign({}, a1.r, { assume: ['가정: 개인 매수'] }) }]);
+    check('① 같은 계산표가 두 번(미리 계산 + AI 재호출) 나오지 않음 — 한 장, 가정 줄은 합침', cvd.length === 1 && cvd[0].assume.indexOf('가정: 개인 매수') >= 0, cvd.length);
+    check('① 주택 외 취득세 + 금액 → acq_tax 계산표를 후보로 먼저(AI 가 규칙 안내만 불러 계산표가 빠지던 것) · 주택·양도세는 아님', a1 && a1.args.kind === 'comm' && a1.r.value.total === 920 && a1.r.value.calcView && a2 == null && a3 == null, a1 && a1.args); }
   /* ② 청약 가점 */
   const a1 = await AT.TOOLS.chungyak.run({ acc_years: 7 }, {}), a2 = await AT.TOOLS.chungyak.run({ acc_years: 7, rough: 'y' }, {}), a3 = await AT.TOOLS.chungyak.run({ nohome_years: 5, deps: 3, acc_years: 10 }, {});
   check('② 통장 7년만 → 일부 점수(9점) 안 내고 무주택 기간·부양가족 수를 한 번에 물음(왜 묻는지·대충 선택)', !a1.ok && a1.need.join() === 'nohome_years,deps' && /무주택 기간.*부양가족 수.*를 함께 알려 주세요/.test(a1.ask.t) && /이걸 여쭤보는 이유/.test(a1.ask.why) && a1.ask.opts.indexOf('대충 범위로 알려 줘') >= 0, a1);
