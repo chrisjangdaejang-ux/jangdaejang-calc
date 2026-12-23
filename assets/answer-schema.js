@@ -85,7 +85,7 @@
       calc: Array.isArray(hy.calcViews) ? hy.calcViews : [], tables, tradeTables: Array.isArray(hy.tradeTables) ? hy.tradeTables : [],
       charts: (Array.isArray(hy.charts) ? hy.charts : []).filter(validChart),
       mdTables: mdTablesOf(hy.t), srcLine: srcLineOf(hy.t),   // AI 가 본문에 쓴 표(정렬 기준 포함)·출처 줄 — 읽기·시험용, 화면은 본문(body)으로 그림
-      kpis: (Array.isArray(hy.nums) ? hy.nums : []).filter(n => n && n.what && n.value && !calcHas(hy.calcViews, n.value)).slice(0, 4).map(n => ({ k: String(n.what), v: String(n.value), s: String(n.basis || ''), from: 'tool' })),   // 핵심 수치 타일용(도구 결과에서 뽑은 숫자만 — assistant-hybrid givenFrom). 화면이 그리면 numbers 에도 포함
+      kpis: [],   // 대표 12/23 22:46: 도구 숫자를 핵심 수치 칸(타일)으로 따로 꺼내 양식처럼 덮지 않음 — 숫자는 AI 가 본문 문장·표로 말함(hy.nums 는 다음 턴 조건표 기억용으로만)
       sources: Array.isArray(hy.src) ? hy.src.filter(x => x && x.t) : [], asOf: dedupAsOf(hy.asOf, hy.t), assume: Array.isArray(hy.assume) ? hy.assume : [], ask: last };
   }
   /** 계산표(calcView)에 이미 있는 금액이면 핵심 수치 타일로 또 그리지 않음(운영 12/23 '강남 상가 12억 취득세' — 같은 4,800만·480만·240만이 타일 3개 + 계산표로 두 번) */

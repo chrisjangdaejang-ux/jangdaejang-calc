@@ -40,7 +40,9 @@ let ok = 0, bad = 0; const check = (n, c, x) => { if (c) ok++; else { bad++; con
   check('calc_card q 에 가정 덧붙임', /\(1세대 1주택·실거주 2년\)/.test(qSeen), qSeen);
   /* v157 */
   const c1 = await TL.run({ id: 'x', tool: 'chungyak', args: { homeown: 'n', deps: 3, nohome_years: 5 } }, E);
-  check('청약: 무주택 5년 12점 + 부양가족 3명 20점 = 32점(생년월일 안 물음)', c1.ok && c1.value.total === 32 && /통장 가입 기간 점수/.test(c1.value.head), c1);
+  /* 대표 12/23 22:46: 한 항목이라도 빠지면 일부 점수를 내지 않고 빠진 항목만 물음 · '대충'(rough y)이면 범위 · 세 항목 다 있으면 총점 */
+  const c1r = await TL.run({ id: 'x', tool: 'chungyak', args: { homeown: 'n', deps: 3, nohome_years: 5, rough: 'y' } }, E), c1a = await TL.run({ id: 'x', tool: 'chungyak', args: { homeown: 'n', deps: 3, nohome_years: 5, acc_years: 10 } }, E);
+  check('청약: 무주택 5년·부양가족 3명만 → 통장 기간을 물음(일부 점수 안 냄) · 대충이면 33~49점 범위 · 통장 10년까지 → 44점(생년월일 안 물음)', !c1.ok && c1.need.join() === 'acc_years' && /통장 가입 기간/.test(c1.ask.t) && c1r.ok && c1r.value.range.join() === '33,49' && c1a.ok && c1a.value.total === 44, [c1, c1r.value && c1r.value.range]);
   const t5 = await run('연봉 7천이면 대출 얼마나 나와요?', { name: 'afford', args: { income: 7000, region: '서울', rate: 4.5, assume: '무주택·연 4.5%' } });
   const r5 = t5 && t5.res && t5.res[0] && t5.res[0].r;
   check('assume: 사용자가 말 안 한 지역(서울)은 빼고 계산(ok)', r5 && r5.ok === true && r5.value.regionKnown === false, r5);

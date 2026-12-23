@@ -9,7 +9,7 @@ for (const subject of checks) {
  const hy={kind:'ai',t:subject+' **핵심 결과**\n\n계산 과정\n1. 입력값 확인\n2. 산출 내역\n\n놓치기 쉬운 점: 조건에 따라 달라져요.\n\n다른 조건으로 다시 볼까요?',asOf:['시험 기준일'],assume:['검증용 가정'],src:[{t:'시험 출처',url:'https://example.com/'}],links:[{t:'계산 양식',href:'tax/'}]};
  const out=H.html(hy,opts);
  assert(!/<details\b|설명 더 보기|기준·출처 보기/.test(out), subject+' 접힘');
- for(const x of ['hy-lead','핵심 결과','hy-explain','계산 과정','입력값 확인','산출 내역','hy-miss','조건에 따라 달라져요','hy-evidence','시험 기준일','검증용 가정','시험 출처','다른 조건으로 다시 볼까요?','계산 양식']) assert(out.includes(x),subject+' 누락 '+x);
+ for(const x of ['핵심 결과','hy-explain','계산 과정','입력값 확인','산출 내역','hy-miss','조건에 따라 달라져요','hy-evidence','시험 기준일','검증용 가정','시험 출처','다른 조건으로 다시 볼까요?','계산 양식']) assert(out.includes(x),subject+' 누락 '+x);
  assert(out.indexOf('핵심 결과')<out.indexOf('산출 내역'));
  count++;
 }

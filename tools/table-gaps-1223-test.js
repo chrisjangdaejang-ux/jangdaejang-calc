@@ -34,7 +34,7 @@ const E = { T, today: '2026-12-23', ADJ: { isAdjusted: () => false } };
   check('⑩ 쭉 거주(live acq)+rs_months 0 은 쭉 거주로 계산 — 되묻지 않고 계산표(rs_months 없을 때와 같은 값) · 실제 6개월 거주는 그대로 조정지역 질문', m0.ok && m1.ok && m0.value.total === m1.value.total && m0.value.residM > 24 && m0.value.calcView && !m2.ok && m2.need[0] === 'adj', [m0.value, m2.need]);
   const SC = require('../assets/answer-schema.js'), cvC = (await AT.run({ id: 'x', tool: 'acq_tax', args: { price: 120000, kind: 'comm' } }, E)).value.calcView;
   const kp = SC.build({ kind: 'ai', t: '결론\n\n본문', calcViews: [cvC], nums: [{ what: '취득세', value: '4,800만 원', basis: 'x' }, { what: '농어촌특별세', value: '240만 원', basis: 'x' }, { what: '대출 한도', value: '9억 원', basis: '' }] }).kpis;
-  check('⑪ 계산표에 이미 있는 금액은 핵심 수치 타일로 또 그리지 않음(계산표 없는 숫자는 유지)', kp.length === 1 && kp[0].v === '9억 원', kp);
+  check('⑪ 핵심 수치 타일은 만들지 않음(계산표와 겹치는 숫자·나머지 모두 — 대표 12/23 22:46)', kp.length === 0, kp);
   check('⑫ 주택 외 취득세 \'이렇게 이해했어요\'는 \'집값\'·집 수 대신 \'상가 매매가\' 등', /nk \? nk \+ ' 매매가' : '집값'/.test(HS) && /a\.houses && !nk/.test(HS));
   const m9 = await AT.run({ id: 'x', tool: 'transfer_tax', args: { acq: '2017', acqp: 60000, salep: 120000, hh: 1, rs_months: 108, live: 'acq', gu: '마포구', sale_date: '2026-12-23' } }, EA);
   check('⑬ 실제로 산 기간은 가진 기간(2017-12-31~2026-12-23, 107개월)보다 길 수 없음', m9.ok && m9.value.residM === 107, m9.value && m9.value.residM);

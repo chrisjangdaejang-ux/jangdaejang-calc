@@ -846,6 +846,7 @@
     { const f = await fundsPre(t, E).catch(() => null); if (f) { out.unshift(f); if (out.length > 3) out.length = 3; } }
     /* 지역 빌라·오피스텔·아파트 전세 안전·전세가율·월세 수익률(12/23 매트릭스 5회차 — '대전 유성구 빌라 전세 안전할까?' 4번 중 3번 일반 설명만): 지역 전세가율 자료(region_lease)를 후보로 먼저 붙임 */
     { const l = await leasePre(t, E).catch(() => null); if (l) { out.unshift(l); if (out.length > 3) out.length = 3; } }
+    { const c = await cyPre(t, E).catch(() => null); if (c && c.length) { out.unshift(...c); if (out.length > 3) out.length = 3; } }
     return out;
   }
   /** 양도세 산 기간 두 경우 → 안 살았음 값(계산표) + cases[안 살았음, 산 날부터 계속 삶] + 물을 말. 둘 중 하나라도 계산 못 하면 null */
@@ -872,6 +873,21 @@
     const args = { kind, region, mode: /(높은|순위|어디)/.test(q) && /(전세가율|깡통)/.test(q) ? 'rank' : 'stat' };
     const r = await Promise.resolve(T.run({ id: 'pl', tool: 'region_lease', args }, E)).catch(() => null);
     return r && r.ok && r.value && (r.value.ratio != null || r.value.yield != null || (r.tbl && r.tbl.rows && r.tbl.rows.length)) ? { tool: 'region_lease', args, r } : null;
+  }
+  /** 청약 질문 + 지역(대표 12/23 22:42 '결혼 2년, 청약저축 7년2개월, 성남 분당, 어떤 청약?' — 예정 단지·주변 경쟁률·커트라인이 안 나옴):
+      집예보 청약 공고(cy_notices — 그 시·군·구에 없으면 같은 시·도)와 주변 지난 당첨 결과(cy_nearby — 가점·경쟁률)를 후보로 먼저 붙임. 지역을 말하지 않았으면 null */
+  async function cyPre(t, E) {
+    const q = String(t || ''), T = TL(), AR = ARK(); if (!T || !T.TOOLS.cy_notices || !T.TOOLS.cy_nearby || !AR) return null;
+    if (!/(청약|분양|특공|특별\s*공급|가점|커트라인|컷|당첨)/.test(q)) return null;
+    const ix = E && (E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null)); if (!ix) return null;
+    const full = AR.regionOf(q, ix); if (!full || full.kind === 'amb') return null;
+    /* '성남 분당'은 문장 전체로는 '경기 성남'(구 3개) — 낱말('분당')이 그 안의 더 좁은 구를 가리키면 그것으로 */
+    let rg = full;
+    if (full.kind === 'sgg' && Array.isArray(full.codes) && full.codes.length > 1) q.split(/[\s,·]+/).filter(w => w.length >= 2).forEach(w => { const x = AR.regionOf(w, ix); if (x && x.kind === 'sgg' && x.codes && x.codes.length < rg.codes.length && x.codes.every(c => full.codes.indexOf(c) >= 0)) rg = x; });
+    const region = rg.kind === 'sido' ? (rg.short || rg.name) : rg.name;
+    const n = await Promise.resolve(T.run({ id: 'pcn', tool: 'cy_notices', args: { region, status: 'upcoming' } }, E)).catch(() => null);
+    const nb = await Promise.resolve(T.run({ id: 'pcb', tool: 'cy_nearby', args: { region } }, E)).catch(() => null);
+    return [n && n.ok ? { tool: 'cy_notices', args: { region, status: 'upcoming' }, r: n } : null, nb && nb.ok && nb.value && nb.value.n ? { tool: 'cy_nearby', args: { region }, r: nb } : null].filter(Boolean);
   }
   const LGW = () => root.JDJ_LLM || (typeof require === 'function' ? (() => { try { return require('./llm-gateway.js'); } catch (e) { return null; } })() : null);
   /** 금액만 있는 갈아타기 질문 → switch_funds 결과(취득세는 말하지 않았으면 acq_tax 1주택 기준, 대출·양도세는 말한 값만 — 말하지 않았으면 0원으로 두고 가정에 적음). 아니면 null */
@@ -1143,7 +1159,9 @@
     const facts = r.results.filter(x => x && x.r && x.r.ok && x.r.value && typeof x.r.value === 'object' && x.r.value.head).map(x => { const v = x.r.value; return String(v.head) + (Array.isArray(v.rows) && v.rows[0] ? ': ' + String(v.rows[0]).replace(/^1\.\s*/, '') : ''); }).join(' / ').slice(0, 400);
     const gv = givenFrom(r.results), msg = { who: 'bot', hy: Object.assign({ kind: 'ai', t: card.length ? noSelfDeny(r.text) : r.text, links: await linksOf(r.results), asOf: asOfAll(rs), src: srcAll(rs) }, facts ? { facts } : {}, gv.length ? { nums: gv } : {}) };   // v144 nums: 이 답에서 비서가 말한 숫자와 근거(다음 턴 조건표)
     /* #440: 계산 도구가 명시적으로 제공한 구조만 표시(임의 수치 생성 금지). 성공 결과별 가정·기준 보존. */
-    const calcViews = calcViewsOf(r.results);
+    /* 대표 12/23 22:46: 계산 카드(계산표)는 사용자가 계산을 물었을 때만 — '어떤 청약?'에 '가점 9점' 카드가 붙던 것. 금액·점수·세금·수익률·'~이면?' 같은 말이 있으면 계산 질문 */
+    const lastU = (info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || '')).pop() || '';
+    const calcViews = CALC_Q.test(String(t || '')) || (String(t || '').length <= 30 && /(말고|는\s*[?？]?$|은\s*[?？]?$|도\s*[?？]?$|어때|바꾸|바꿔)/.test(String(t || '')) && CALC_Q.test(lastU)) ? calcViewsOf(r.results) : [];   // '해운대 말고 수영구는?'처럼 앞 계산 질문을 이어 바꾸는 짧은 말도 계산
     if (calcViews.length) { msg.hy.calcViews = calcViews; msg.hy.t = stripCalcDupMd(msg.hy.t, calcViews); }
     /* 12/22 대표 22:08 구조화 답: 그래프용 자료(도구 값만 — answer-schema chartsOf)·질문 성격 판단용 도구 이름 */
     { const ch = AS() ? AS().chartsOf(r.results) : []; if (ch.length) msg.hy.charts = ch; msg.hy.tools = (r.results || []).map(x => x && x.tool).filter(Boolean).slice(0, 12); }
@@ -1554,6 +1572,7 @@
   }
   /** #440 계산 화면 공용 계약. 도구가 calcView={title,inputs:[{label,value}],result:{label,value},rows:[{label,value,note}]} 생성.
       성공한 도구 결과에만 연결하며, 문자열 그대로 보여 주고 유추/계산/단위 변경하지 않는다. 누락값은 임의로 0을 채우지 않음. */
+  const CALC_Q = /(얼마|계산|세금|세액|취득세|양도세|양도소득세|보유세|종부세|종합부동산세|재산세|증여세|상속세|중개\s*보수|복비|한도|대출|이자|상환|수익률|전세가율|가점|점수|몇\s*점|분담금|비용|부족|남는|순자금|규모|몇\s*(층|평|㎡|채|년|개월)|지을\s*수|용적률|건폐율|이면\s*[?？]?\s*$|라면\s*[?？]?\s*$|하면\s*[?？]?\s*$|면\s*[?？]\s*$|[0-9]\s*(억|천|만))/;
   function calcViewsOf(results) {
     const out = [];
     for (const x of results || []) {
@@ -1596,7 +1615,7 @@
   }
   const cssOf = () => ((AV() || {}).CSS || '');   // 글 모양(CSS)도 assets/answer-render.js 로(12/22)
 
-  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, rsCases, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
+  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, cyPre, rsCases, CALC_Q, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);

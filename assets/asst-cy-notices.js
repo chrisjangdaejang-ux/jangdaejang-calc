@@ -109,7 +109,8 @@
     const okArea = r => !areas.length || areas.some(x => Math.abs(+r[3] - x) <= 15);
     const base = rows0.filter(r => r && r[5] === 'h' && +r[6] > 0 && okArea(r) && (d8(r[11]) || String(r[2]) + '01') >= from && String(r[10] || '') !== String(tgt ? tgt.no : ''));
     const sameGu = gu ? base.filter(r => { const g = String(r[0] || ''); return g === gu || g === guLast || g.indexOf(guFirst) === 0 && guFirst.length >= 2 && /[시군]$/.test(guFirst); }) : [];
-    let use = sameGu, scope = gu ? `같은 시·군·구(${gu})` : `${short(R.sido)} 전체`;
+    const exact = sameGu.every(r => { const g = String(r[0] || ''); return g === gu || g === guLast; });
+    let use = sameGu, scope = gu ? (exact ? `같은 시·군·구(${gu})` : `같은 시(${guFirst})`) : `${short(R.sido)} 전체`;   // '성남시 분당구'에 수정구 단지가 섞이면 '같은 시(성남시)'로(이름표와 내용이 다르던 것)
     const cxN = rs => new Set(rs.map(r => r[10] || r[1])).size;
     if (cxN(use) < 3) { use = base; scope = gu ? `같은 시·군·구(${gu}) 결과가 ${cxN(sameGu)}곳뿐이라 ${short(R.sido)} 전체` : `${short(R.sido)} 전체`; }
     if (!use.length) return { ok: true, value: { head: `${scope}에서 최근 3년 비슷한 면적(±15㎡)의 해당지역 가점제 당첨 결과가 없어요`, n: 0 }, basis: [`비교 기준: ${scope} · 최근 3년 · 전용 ±15㎡ · 해당지역 1순위 가점제`], src: [{ t: '청약홈 청약접수 경쟁률·당첨가점(한국부동산원)', url: 'https://www.applyhome.co.kr/' }] };
@@ -148,7 +149,14 @@
     const load = p => Promise.resolve(E && E.loadAux ? E.loadAux(p) : null).catch(() => null);
     const [J, LH, NB] = await Promise.all([load('chungyak/notices'), load('lh/notices'), load('newbuild')]); if (!J) return { ok: false, why: 'nodata' };
     const ix = E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null);
-    const o = notices(a || {}, J, E.today || '', ix);
+    let o = notices(a || {}, J, E.today || '', ix);
+    /* 시·군·구에 진행·예정 공고가 없으면 같은 시·도의 실제 공고를 '대신 보는 것'으로 밝히고 보여 줌(대표 12/23 22:42 '성남 분당 어떤 청약?' — 분당구 0곳이라 예정 단지가 하나도 안 나옴). 지어내지 않음: 청약홈 공고 자료 그대로 */
+    if (o.ok && o.value && o.value.n === 0 && a && a.region) {
+      const R0 = regionOf(a.region, J.rows, ix);
+      if (R0 && R0.gu && R0.sido) { const w = notices(Object.assign({}, a, { region: short(R0.sido) }), J, E.today || '', ix);
+        if (w.ok && w.value && w.value.n > 0) { const head0 = o.value.head; o = w; o.value.head = `${head0} — 대신 같은 시·도(${short(R0.sido)}) ${w.value.head.replace(/^\S+\s*/, '')}`; o.value.fallback = `${short(R0.sido)} ${R0.gu}에는 진행·예정 공고가 없어 ${short(R0.sido)} 전체를 보여 줌`;
+          if (o.tbl) o.tbl.cap = `${R0.gu}에는 없음 → ${o.tbl.cap}`; o.basis = [`${R0.gu}에는 진행·예정 공고가 없어 ${short(R0.sido)} 전체 공고를 보여 줌`].concat(o.basis || []); } }
+    }
     if (o.ok && a && a.region) {
       const R = regionOf(a.region, J.rows, ix), x = extras(R, LH, NB, E.today || '');
       if (x.lh.length) { o.value.lh = x.lh; o.value.rows = (o.value.rows || []).concat(x.lh.map(l => `LH ${l.kind} ${l.gu ? l.gu + ' ' : ''}${l.name} — 접수 ${l.receipt || '-'}${l.winners ? ` · 발표 ${l.winners}` : ''}${l.hh ? ` · ${l.hh}세대` : ''}`)); if (LH.at) o.asOf = (o.asOf || []).concat([`LH 청약플러스 공고 ${LH.at}`]); o.src = (o.src || []).concat([{ t: 'LH 청약플러스', url: 'https://apply.lh.or.kr/' }]); }
