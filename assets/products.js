@@ -323,7 +323,12 @@
   function track(n, at) { try { if (root.JDJ && root.JDJ.track) root.JDJ.track(n, { at: at }); } catch (e) {} }
   /** '매일 아침 이어서 받아 보세요' 칸. kind = 상품 키(single·pack·cy·watch·read) 또는 무료 결과(free_jeonse·free_cy·free_quiz·free_temp)
       c = { g: 구코드, dn: 동 이름, apt: 단지 이름, apts: [단지 이름…], notice: 공고 이름 } — 이 기기 안의 값만. o = { light: 가벼운 칸 } */
+  /* 대표 12/23 19시 재지시(engine #71): 구형 '매일 아침 모닝 브리핑' 이어 받기 칸은 화면에 그리지 않음(결과·결제 뒤 화면 모두).
+     매일 아침 소식은 비서톡, 메일 브리핑은 주간(월요일)으로 바뀜. 상품·가격·환불·기존 구독자 권리는 이 줄과 무관하게 그대로.
+     되돌리기: BRIEF_DAILY_PROMO = true. (node 시험은 문구·주소 검사를 위해 그대로 그림) */
+  var BRIEF_DAILY_PROMO = false;
   function briefCard(kind, c, o) {
+    if (!BRIEF_DAILY_PROMO && typeof document !== 'undefined') return '';
     c = c || {}; o = o || {}; var R = BRIEF_LINK.R[kind]; if (!R) return ''; style();
     var light = o.light || /^free_/.test(kind), at = (light ? 'res_' : 'buy_') + kind.replace(/^free_/, '');
     if (subscribed()) return '<div class="jbc jbc-on" data-brief-card="' + esc(kind) + '"><b>모닝 브리핑을 받고 계셔요.</b> ' + (c.apt || c.dn ? '관심 목록에 ' + esc((c.apt || c.dn)) + ' 소식도 넣어 두면 내일 아침부터 함께 받아요. ' : '')

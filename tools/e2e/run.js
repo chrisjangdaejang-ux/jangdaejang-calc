@@ -60,6 +60,10 @@ async function feedbackNear(page, btn, re) {
     return false;
   }, { b, src: re.source });
 }
+/* 새 홈(html.home2, 12/15~ 개편): 예전 홈 칸(#gdQ·#pqCard·#taCard·nav.sit 이사 갈 집)이 없음 — 해당 여정은 새 홈 칸으로 확인 */
+const isHome2 = page => page.evaluate(() => document.documentElement.classList.contains('home2')).catch(() => false);
+/* 미래가치(2차 출시) 꺼짐이면 미래가치 전용 여정(순위 탭·점수 읽는 법)은 건너뜀 — 화면에 없는 게 정상 */
+const fvOff = page => page.evaluate(() => !(window.JDJ_SITE && window.JDJ_SITE.FUTURE_ENABLED === true)).catch(() => true);
 const won = s => { const m = String(s).match(/(\d+)억(?:\s*([\d,]+)만)?/); return m ? +m[1] * 10000 + (m[2] ? +m[2].replace(/,/g, '') : 0) : null; };
 
 async function auditPage(page, url, v, errs) {
@@ -85,6 +89,15 @@ const JOURNEYS = {
      길잡이에서 단지 이름은 대화창(solve/?chat=1)으로 이어지고, 두 단지면 [나란히 비교하기] → 단지 비교 화면(ask/) */
   async ask(page, v) {
     await open(page, '');
+    if (await isHome2(page)) {
+      /* 새 홈: 질문창 하나(#h2Q) — 한 글자 안내는 비서가 맡으므로, 단지 이름을 보내면 첫 화면을 떠나 답 화면으로 가는지까지 */
+      const q2 = page.locator('#h2Q');
+      ok(await q2.isVisible(), '새 홈: 질문창(#h2Q)이 보임');
+      await q2.fill('잠실엘스 시세'); await page.locator('#h2F button[type="submit"]').first().click();
+      await page.waitForURL(u => !/\/jangdaejang-calc\/(index\.html)?(\?.*)?$/.test(String(u)), { timeout: 20000 }).catch(() => {});
+      ok(!/\/jangdaejang-calc\/(index\.html)?(\?.*)?$/.test(page.url()), '새 홈: 질문을 보내면 답 화면으로 이동');
+      return;
+    }
     const gd = await page.locator('#gdQ').isVisible().catch(() => false);
     const q = page.locator(gd ? '#gdQ' : '#jaskQ'), go = page.locator(gd ? '#guideTop form button[type="submit"]' : '#askBox form button[type="submit"]').first();
     await q.fill('ㅇ'); await go.click(); await sleep(500);
@@ -196,6 +209,7 @@ const JOURNEYS = {
   async method(page, v) {
     if (!v.mobile) return;
     await open(page, 'guide/method/'); await sleep(2500);
+    if (await fvOff(page)) { ok(true, '미래가치 꺼짐(2차 출시) — 점수 읽는 법 여정 건너뜀'); return; }
     const R = await page.evaluate(() => [...document.querySelectorAll('#outBox .ex li')].map(li => ({
       name: (li.querySelector('b') || {}).innerText || '', reason: [...li.querySelectorAll(':scope > span:not(.tg):not(.xc)')].map(x => x.innerText).join(' '),
       cases: [...li.querySelectorAll('.xc')].map(x => x.innerText), tags: [...li.querySelectorAll('.tg')].map(x => x.innerText) })));
@@ -233,6 +247,7 @@ const JOURNEYS = {
   /* 순위: 탭·기간 단추를 누르면 목록이 바뀜 */
   async rank(page, v) {
     await open(page, 'rank/');
+    if (await fvOff(page)) { ok(true, '미래가치 꺼짐(2차 출시) — [미래가치 순위] 여정 건너뜀'); return; }
     const before = await txt(page, 'main');
     await page.locator('main button', { hasText: '미래가치 순위' }).first().click(); await sleep(1500);
     const after = await txt(page, 'main');
@@ -595,7 +610,7 @@ JOURNEYS.predict = async function (page, v, mock) {
   const q0 = W.open[0];
   mock.set('quizBoard', { ok: true, v: 1, counts: { [q0.id]: { [q0.opts[0].k]: 12, [q0.opts[1].k]: 8 } }, board: { week: '2026-W48', label: '11/23~11/29 정답이 나온 문제', rows: [{ rank: 1, nick: '집 박사', pts: 25, ok: 2, n: 2 }, { rank: 2, nick: '예측러 E2E0', pts: 10, ok: 1, n: 2 }] }, n: 20 });
   await open(page, ''); await sleep(2500);
-  ok(await page.locator('#pqCard').isVisible() && /이번 주 예측 맞히기/.test(await txt(page, '#pqCard')), '첫 화면: 작은 카드 "이번 주 예측 맞히기"');
+  if (!(await isHome2(page))) ok(await page.locator('#pqCard').isVisible() && /이번 주 예측 맞히기/.test(await txt(page, '#pqCard')), '첫 화면: 작은 카드 "이번 주 예측 맞히기"');
   await open(page, 'quiz/'); await sleep(2500);
   /* 로그인 없이도 고를 수 있고(이 기기에만), 로그인하면 포인트·순위가 계정에 쌓인다는 안내·단추 */
   ok(/카카오 간편 로그인하고 (예측하기|포인트 받기)/.test(await txt(page, '#pqMe')), '로그인 전: 로그인하면 포인트가 계정에 쌓인다는 안내·단추');
@@ -634,7 +649,7 @@ JOURNEYS.predict = async function (page, v, mock) {
 /* ---------- v55 전세 만기 알림(세입자): 첫 화면·전월세 화면 [전세 만기 알림 받기] → 달력에서 전세·만기 → 알림 켜기(희망 지역 기본값) → 보증금(기기에만)·매수 비교 ---------- */
 JOURNEYS.tenant = async function (page, v, mock) {
   await open(page, ''); await sleep(1500);
-  ok(await page.locator('#taCard').isVisible() && /전세 만기 알림 받기/.test(await txt(page, '#taCard')), "첫 화면: '전세 만기 알림 받기' 카드가 보임");
+  if (!(await isHome2(page))) ok(await page.locator('#taCard').isVisible() && /전세 만기 알림 받기/.test(await txt(page, '#taCard')), "첫 화면: '전세 만기 알림 받기' 카드가 보임");
   await open(page, 'jeonse/'); await sleep(1500);
   ok(await page.locator('a.tacta').isVisible(), "전월세 화면: '전세 만기 알림 받기'가 보임");
   const ce = new Date(Date.now() + 9 * 3600000 + 170 * 864e5).toISOString().slice(0, 10);
@@ -765,6 +780,15 @@ JOURNEYS.move = require('./move-journey')({ open, txt, ok: (c, m) => ok(c, m), f
 /* ---------- 첫 화면 '이사 갈 집 구하기' → [집이 있어요]·[전월세 살아요] 펼침(assets/switch-pick.js) ---------- */
 JOURNEYS.swpick = async function (page, v) {
   await open(page, '');
+  if (await isHome2(page)) {
+    /* 새 홈: '나에게 맞는 부동산 전략' 첫 칸 [내 집 갈아타기] → switch/ (예전 이사 갈 집 두 단추 펼침은 없음) */
+    const a2 = page.locator('a[data-track="home2_st_sw"]');
+    const b2 = await a2.boundingBox();
+    ok(!!b2 && b2.height >= 44, '새 홈: [내 집 갈아타기] 칸이 보이고 44px 이상');
+    await a2.click(); await page.waitForURL(/\/switch\//, { timeout: 20000 }).catch(() => {});
+    ok(/\/switch\/$/.test(new URL(page.url()).pathname), '새 홈: [내 집 갈아타기] → 갈아타기 화면');
+    return;
+  }
   const a = page.locator('a[data-track="home_to_switch"]');
   await a.focus(); await page.keyboard.press('Enter'); await sleep(300);
   const st = await page.evaluate(() => { const a = document.querySelector('a[data-track="home_to_switch"]'), b = document.getElementById('swPick');
