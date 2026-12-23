@@ -895,7 +895,8 @@
   async function cyPre(t, E, info) {
     /* 이어 묻기('무주택 3년이고 부양가족은 아내 1명이야')는 앞 청약 질문의 지역으로 — 청약 낱말이 없는 짧은 가점 항목 말일 때만 */
     const CYW = /(청약|분양|특공|특별\s*공급|가점|커트라인|컷|당첨)/, prevU = ((info && info.turns) || []).filter(x => x && x.r === 'u').map(x => String(x.t || '')).reverse().find(x => CYW.test(x)) || '';
-    const q = CYW.test(String(t || '')) ? String(t || '') : (prevU && /(무주택|부양\s*가족|통장|신혼|자녀|소득)/.test(String(t || '')) ? prevU + ' ' + String(t || '') : String(t || '')), T = TL(), AR = ARK(); if (!T || !T.TOOLS.cy_notices || !T.TOOLS.cy_nearby || !AR) return null;
+    const fu = !CYW.test(String(t || ''));
+    const q = !fu ? String(t || '') : (prevU && /(무주택|부양\s*가족|통장|신혼|자녀|소득)/.test(String(t || '')) ? prevU + ' ' + String(t || '') : String(t || '')), T = TL(), AR = ARK(); if (!T || !T.TOOLS.cy_notices || !T.TOOLS.cy_nearby || !AR) return null;
     if (!/(청약|분양|특공|특별\s*공급|가점|커트라인|컷|당첨)/.test(q)) return null;
     const ix = E && (E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null)); if (!ix) return null;
     const full = AR.regionOf(q, ix); if (!full || full.kind === 'amb') return null;
@@ -905,7 +906,7 @@
     const region = rg.kind === 'sido' ? (rg.short || rg.name) : rg.name;
     const n = await Promise.resolve(T.run({ id: 'pcn', tool: 'cy_notices', args: { region, status: 'upcoming' } }, E)).catch(() => null);
     const nb = await Promise.resolve(T.run({ id: 'pcb', tool: 'cy_nearby', args: { region } }, E)).catch(() => null);
-    return [n && n.ok ? { tool: 'cy_notices', args: { region, status: 'upcoming' }, r: n, show: 1 } : null, nb && nb.ok && nb.value && nb.value.n ? { tool: 'cy_nearby', args: { region }, r: nb, show: 1 } : null].filter(Boolean);
+    return [n && n.ok ? { tool: 'cy_notices', args: { region, status: 'upcoming' }, r: n, show: fu ? 0 : 1 } : null, nb && nb.ok && nb.value && nb.value.n ? { tool: 'cy_nearby', args: { region }, r: nb, show: fu ? 0 : 1 } : null].filter(Boolean);   // 이어 묻기(fu)는 앞 답에 이미 표가 있어 꼭 보이기(show)는 안 함 — AI 가 쓰면 붙음
   }
   const LGW = () => root.JDJ_LLM || (typeof require === 'function' ? (() => { try { return require('./llm-gateway.js'); } catch (e) { return null; } })() : null);
   /** 금액만 있는 갈아타기 질문 → switch_funds 결과(취득세는 말하지 않았으면 acq_tax 1주택 기준, 대출·양도세는 말한 값만 — 말하지 않았으면 0원으로 두고 가정에 적음). 아니면 null */
@@ -1193,6 +1194,8 @@
     const tbls = (r.results || []).filter(x => x && (x.tool === 'budget_search' || x.tool === 'cy_scores' || x.tool === 'redev_pick' || x.tool === 'cy_notices' || x.tool === 'cy_nearby' || x.tool === 'switch_recommend' || x.tool === 'region_rank' || x.tool === 'nonres_rank' || x.tool === 'region_lease') && x.r && x.r.ok && x.r.tbl);
     const bsr = tbls.filter(x => x.tool === 'cy_notices').pop() || tbls.pop();   // 청약 예정 + 비교군: 표 칸은 예정 단지 먼저(비교군은 AI 본문 표·문장으로 — #489)   // cy_scores: 지역 청약 당첨 가점 단지 예시 표(12/17)
     if (bsr) { const v = bsr.r; if (Array.isArray(v.tradeTables)) msg.hy.tradeTables = v.tradeTables; if (dupTbl(v.tbl, msg.hy.t)) msg.hy.t = stripDupMd(msg.hy.t, v.tbl); msg.hy.tbl = { cap: v.tbl.cap, head: v.tbl.head, rows: v.tbl.rows, hrefs: Array.isArray(v.tbl.hrefs) ? v.tbl.hrefs : undefined }; if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 7); }   // 7개: 전체 보기·순서 바꾸기 + 비슷한 다른 종류(빌라·원룸·아파트)·전세↔월세(대표 12/16 21:33)
+    /* 청약: 예정 공고 표 아래에 주변 지난 당첨 결과(가점·경쟁률) 표도 — 커트라인을 가늠할 자료(대표 12/23 22:46 '주변 청약 완료 단지 가점·경쟁률을 보여 줘야지') */
+    if (bsr && bsr.tool === 'cy_notices') { const nb = tbls.filter(x => x.tool === 'cy_nearby').pop(); if (nb && nb.r.tbl && nb.r.tbl.rows && nb.r.tbl.rows.length) { const v = nb.r; if (dupTbl(v.tbl, msg.hy.t)) msg.hy.t = stripDupMd(msg.hy.t, v.tbl); msg.hy.tbl2 = { cap: v.tbl.cap, head: v.tbl.head, rows: v.tbl.rows, sort_basis: v.tbl.sort_basis }; } }
     /* 집 찾기 결과가 없거나(조건 안 맞음) 오피스텔·빌라 순위(nonres_rank)일 때도 '비슷한 다른 종류' 단추 */
     if (!bsr) { const qx = (r.results || []).filter(x => x && (x.tool === 'budget_search' || x.tool === 'nonres_rank') && x.r && Array.isArray(x.r.quick) && x.r.quick.length).pop(); if (qx) msg.hy.quick = qx.r.quick.slice(0, 5); }
     /* 단지 비교 표(대표 12/16 15:49 — 경쟁 AI 는 두 단지를 표로 한눈에): danji_compare 결과를 표로, 재건축 단지면 redev_zone 의 진행 단계·착공 예상 줄을 더함(경쟁 AI 표에 없는 줄) */

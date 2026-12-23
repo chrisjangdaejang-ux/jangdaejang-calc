@@ -80,7 +80,7 @@
     const sections = sectionsOf(paras);
     const cs = sections.find(s => /주의할\s*점|주의\s*사항|유의\s*사항/.test(s.title));
     const cautions = cs ? cs.body.split('\n').map(l => l.trim()).filter(l => /^[-*•]\s+/.test(l)).map(l => l.replace(/^[-*•]\s+/, '')) : [];
-    const tables = hy.tbl && Array.isArray(hy.tbl.rows) && hy.tbl.rows.length ? [Object.assign({}, hy.tbl, { sort_basis: hy.tbl.sort_basis || sortBasis(hy.tbl.cap), from: 'tool' })] : [];
+    const tables = [hy.tbl, hy.tbl2].filter(T => T && Array.isArray(T.rows) && T.rows.length).map(T => Object.assign({}, T, { sort_basis: T.sort_basis || sortBasis(T.cap), from: 'tool' }));   // tbl2: 청약 예정 공고 아래 주변 지난 당첨 결과
     return { v: 1, type: typeOf(hy), conclusion: first, miss, body: paras, sections, cautions,
       calc: Array.isArray(hy.calcViews) ? hy.calcViews : [], tables, tradeTables: Array.isArray(hy.tradeTables) ? hy.tradeTables : [],
       charts: (Array.isArray(hy.charts) ? hy.charts : []).filter(validChart),

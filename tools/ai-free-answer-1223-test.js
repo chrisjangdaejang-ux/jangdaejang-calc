@@ -18,6 +18,8 @@ let fail = 0, n = 0; const check = (k, ok, x) => { n++; if (!ok) { fail++; conso
   check('① 계산 카드는 계산을 물었을 때만(금액·세금·수익률·가점·~이면?) — 제도·자격·시세 질문엔 안 붙임', calcQ.every(q => H.CALC_Q.test(q)) && plainQ.every(q => !H.CALC_Q.test(q)), { calc: calcQ.filter(q => !H.CALC_Q.test(q)), plain: plainQ.filter(q => H.CALC_Q.test(q)) });
   const HS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-hybrid.js'), 'utf8');
   check('① 앞 계산 질문을 이어 바꾸는 짧은 말(\'해운대 말고 수영구는?\')은 계산 카드 유지', /말고\|는\\s\*\[\?？\]\?\$/.test(HS) && /CALC_Q\.test\(lastU\)/.test(HS));
+  const S2 = AS.build({ kind: 'ai', t: '답', tbl: { cap: '예정 공고', head: ['단지'], rows: [['A']] }, tbl2: { cap: '비교군 지난 청약 결과 — 최근 모집공고 순', head: ['단지', '경쟁률'], rows: [['B', '7.3:1']] } });
+  check('③ 청약 예정 공고 표 아래 주변 지난 당첨 결과 표(tbl2)도 화면 표로', S2.tables.length === 2 && S2.tables[1].rows[0][1] === '7.3:1' && /hy\.tbl2 = \{ cap: v\.tbl\.cap/.test(HS), S2.tables.map(t => t.cap));
   /* ② 청약 가점 */
   const a1 = await AT.TOOLS.chungyak.run({ acc_years: 7 }, {}), a2 = await AT.TOOLS.chungyak.run({ acc_years: 7, rough: 'y' }, {}), a3 = await AT.TOOLS.chungyak.run({ nohome_years: 5, deps: 3, acc_years: 10 }, {});
   check('② 통장 7년만 → 일부 점수(9점) 안 내고 무주택 기간·부양가족 수를 한 번에 물음(왜 묻는지·대충 선택)', !a1.ok && a1.need.join() === 'nohome_years,deps' && /무주택 기간.*부양가족 수.*를 함께 알려 주세요/.test(a1.ask.t) && /이걸 여쭤보는 이유/.test(a1.ask.why) && a1.ask.opts.indexOf('대충 범위로 알려 줘') >= 0, a1);
@@ -43,7 +45,7 @@ let fail = 0, n = 0; const check = (k, ok, x) => { n++; if (!ok) { fail++; conso
     const c = await H.cyPre('결혼 2년, 청약저축 본인 7년2개월, 성남 분당, 어떤 청약?', E);
     check('③ cyPre: \'성남 분당\' → 분당구로 좁혀 cy_notices + cy_nearby 를 미리 붙임', Array.isArray(c) && c.length === 2 && c[0].tool === 'cy_notices' && /분당구/.test(c[0].args.region) && c[1].tool === 'cy_nearby', c && c.map(x => [x.tool, x.args]));
     const cf = await H.cyPre('무주택 3년이고 부양가족은 아내 1명이야', E, { turns: [{ r: 'u', t: '결혼 2년, 청약저축 본인 7년2개월, 성남 분당, 어떤 청약?' }] });
-    check('③ 이어 묻기(가점 항목만 말함)도 앞 청약 질문의 지역(분당구)으로 공고·주변 결과를 붙임', Array.isArray(cf) && cf.length === 2 && /분당구/.test(cf[0].args.region) && cf.every(x => x.show), cf && cf.map(x => x.args));
+    check('③ 이어 묻기(가점 항목만 말함)도 앞 청약 질문의 지역(분당구)으로 공고·주변 결과를 붙임(앞 답에 표가 있으니 꼭 보이기는 안 함)', Array.isArray(cf) && cf.length === 2 && /분당구/.test(cf[0].args.region) && cf.every(x => !x.show), cf && cf.map(x => x.args));
     const c2 = await H.cyPre('신혼부부 특공 조건이 뭐야?', E), c3 = await H.cyPre('마포 아파트 시세', E);
     check('③ cyPre: 지역 없는 청약 질문·청약 아닌 질문은 붙이지 않음', c2 == null && c3 == null, [c2, c3]);
   }
