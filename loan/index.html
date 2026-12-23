@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="집예보">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<script src="../assets/pwa.js?v=6" defer></script>
+<script src="../assets/pwa.js?v=5" defer></script>
 <script src="../assets/biz.js?v=4" defer></script>
 <title>대출 한도 계산기 — 내 주택담보대출 한도는 얼마? | 집예보</title>
 <meta name="application-name" content="집예보">
@@ -43,7 +43,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/aplus.css?v=50">
-<script src="../assets/tabbar.js?v=12" defer></script>
+<script src="../assets/tabbar.js?v=11" defer></script>
 <script src="../assets/nw.js?v=1" defer></script>
 <style>
 .wrap{max-width:1080px;margin:0 auto;padding:22px 16px 60px}
@@ -183,8 +183,8 @@ body.rtop .grid{grid-template-columns:minmax(0,1fr)}
 @media(min-width:881px){.mini{display:none}}
 @media(max-width:1023px){body.jtab-pad .mini{bottom:calc(70px + env(safe-area-inset-bottom))}}   /* 아래 탭 메뉴 위로 */
 </style>
-<link rel="stylesheet" href="../assets/result.css?v=4">
-<script src="../assets/back.js?v=9" defer></script>
+<link rel="stylesheet" href="../assets/result.css?v=3">
+<script src="../assets/back.js?v=8" defer></script>
 </head>
 <body>
 <header class="top">
@@ -639,10 +639,10 @@ fetch(DATA + 'index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : Pr
 }).catch(() => { fallbackRegion(); if (qg) { const v = R.regulated(qg) ? (qg.slice(0, 2) === '11' ? '11000' : qg) : R.metro(qg) ? '28000' : '99000'; $('sido').value = v; setRegion(v); } });
 })();
 </script>
-<script src="../assets/loan-rates.js?v=5"></script>
+<script src="../assets/loan-rates.js?v=4"></script>
 <script src="../assets/fss-rate-hint.js?v=2" data-kind="both" data-input="rate" defer></script>   <!-- 금리 칸 아래 은행 공시 금리 범위(금융상품한눈에 저장본) -->
-<script src="../assets/ad-slot.js?v=10" defer></script>
-<script src="../assets/guide-next.js?v=13" defer></script>
-<script src="../assets/step-wizard.js?v=3" defer></script>
+<script src="../assets/ad-slot.js?v=9" defer></script>
+<script src="../assets/guide-next.js?v=12" defer></script>
+<script src="../assets/step-wizard.js?v=2" defer></script>
 </body>
 </html>
