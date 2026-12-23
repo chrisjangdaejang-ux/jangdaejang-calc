@@ -104,7 +104,7 @@
     ['tax/', 'tax', '세금 계산'], ['check/', 'check', '매물 평가'], ['all/', 'all', '전체 기능']
   ];
   /* 핵심 전략 2×2 — 내 집 갈아타기(진한 민트 최우선) · 전월세 갈아타기 타이밍(24개월 비교) · 내 집 마련 · 전세 안전 진단 */
-  var TODAY_T = '오늘 나에게 중요한 것', SET_AREA = '내 동네 정하기', MORE_T = '더 보기', WK_NO = '이번 주 브리핑을 아직 받지 못했어요.', HI_T = '신고가', UPD_T = ' 갱신';
+  var TODAY_T = '오늘 나에게 중요한 것', SET_AREA = '내 동네 정하기', MORE_T = '더 보기', WK_T = '주간 브리핑', WK_NO = '이번 주 브리핑을 아직 받지 못했어요.', HI_T = '신고가', UPD_T = ' 갱신', TD_D = '오늘', YD_D = '어제';
   var STRATS = [
     ['switch/', 'sw', '내 집 갈아타기', '매도·매수 자금', 'st-main', ''],
     ['switch/timing/', 'timing', '전월세 갈아타기 타이밍', '', 'st-hi', '24개월 비교'],
@@ -172,10 +172,10 @@
       + '</nav></section>'
       + '<section class="h2-card h2-dash" id="h2Dash" hidden aria-labelledby="h2DT"></section>'
       + '<section class="h2-card h2-wk" id="h2Wk" aria-labelledby="h2WT">'
-      + '<div class="h2-hd"><h2 id="h2WT">주간 브리핑</h2><small id="h2WAt"></small></div>'
-      + '<p class="h2-wk-meta">일반용·전문가용 · 매주 월요일 제공</p>'
+      + '<div class="h2-hd"><h2 id="h2WT">' + WK_T + ' 및 부동산 소식</h2><span class="h2-wk-tag">구독</span><small id="h2WAt"></small></div>'
+      + '<p class="h2-wk-meta">일반용 · 전문가용 · 매주 월요일 발송</p>'
       + '<p class="h2-one h2-wl" id="h2WL">불러오는 중…</p>'
-      + '<div class="h2-act"><a class="p" id="h2WGo" href="' + esc(SITE + 'weekly/') + '" data-track="home2_weekly">주간 실거래 통계</a><a id="h2Brief" href="' + esc(SITE + 'brief/subscribe/?cta=home_card') + '" data-track="home2_brief">주간 브리핑 신청</a></div>'
+      + '<div class="h2-act"><a class="p" id="h2WGo" href="' + esc(SITE + 'weekly/') + '" data-track="home2_weekly">주간 실거래 통계</a><a id="h2Brief" href="' + esc(SITE + 'brief/subscribe/?cta=home_card') + '" data-track="home2_brief">' + WK_T + ' 신청</a></div>'
       + '</section>'
       + '<section class="h2-card h2-news" id="h2News" aria-labelledby="h2NT">'
       + '<div class="h2-hd"><h2 id="h2NT">오늘의 집값 소식</h2><small id="h2At"></small></div>'
@@ -240,7 +240,7 @@
     var au = asstUrl('') || SITE + 'assistant/';
     if (me) {
       var d = new Date(+me.at || Date.now()), ago = Math.floor((Date.now() - d) / 864e5);
-      el.innerHTML = '<div class="h2-lab">최근 상담<small>' + (ago <= 0 ? '오늘' : ago === 1 ? '어제' : ago + '일 전') + '</small></div>'
+      el.innerHTML = '<div class="h2-lab">최근 상담<small>' + (ago <= 0 ? TD_D : ago === 1 ? YD_D : ago + '일 전') + '</small></div>'
         + '<p class="h2-head h2-q">“' + esc(String(me.t).slice(0, 60)) + '”</p>'
         + '<div class="h2-act"><a class="p" href="' + esc(au) + '" data-track="home2_cont">이어서 상담하기</a></div>';
     } else if (bot) {
@@ -379,7 +379,7 @@
     var t = x && x.updated ? Date.parse(x.updated) : NaN; if (!isFinite(t)) return '';
     var K = 9 * 3600e3, a = new Date(t + K), n = new Date(Date.now() + K), day = function (d) { return d.getUTCFullYear() * 400 + d.getUTCMonth() * 32 + d.getUTCDate(); };
     var hm = String(a.getUTCHours()).padStart(2, '0') + ':' + String(a.getUTCMinutes()).padStart(2, '0'), diff = Math.round((Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate()) - Date.UTC(a.getUTCFullYear(), a.getUTCMonth(), a.getUTCDate())) / 864e5);
-    return diff <= 0 ? '오늘 ' + hm + UPD_T : diff === 1 ? '어제 ' + hm + UPD_T : (a.getUTCMonth() + 1) + '월 ' + a.getUTCDate() + '일' + UPD_T;
+    return diff <= 0 ? TD_D + ' ' + hm + UPD_T : diff === 1 ? YD_D + ' ' + hm + UPD_T : (a.getUTCMonth() + 1) + '월 ' + a.getUTCDate() + '일' + UPD_T;
   }
   /* '가장 많이 늘어난/줄어든 곳'은 어느 무리(모집단) 안에서 1등인지 함께 — engine #381 ChatGPT 12/19: '구리시 −71.5%'에 비교 모집단 137개(두 달 모두 100건 이상) 표기 없음.
      전국 합계(kr_total)는 모든 시·군·구를 더한 값이라 모집단 문구를 붙이지 않아요(n_sgg 는 순위용 숫자라 전국 합계와 무관) */

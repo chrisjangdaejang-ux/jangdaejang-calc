@@ -270,4 +270,8 @@ html.home2 .h2m > .h2-ft { order: 11; }
 .h2-go a.h2-go-reg:hover { background: var(--brand-soft, #E5F5EF); border-color: var(--brand-strong, #096F55); color: var(--text, #192D32); }
 .h2-go a.h2-go-reg .ic { background: var(--surface, #FFFFFF); }
 .h2-wk .h2-wk-meta { margin: 4px 0 2px; font-size: 12.5px; font-weight: 800; color: var(--brand-strong, #096F55); }
+.h2-wk .h2-hd { justify-content: flex-start; gap: 6px 8px; }
+.h2-wk .h2-hd small { margin-left: auto; }
+.h2-wk .h2-wk-tag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; background: var(--brand-soft, #E5F5EF); border: 1px solid var(--brand-line, #B8DDD0); color: var(--brand-strong, #096F55); font-size: 12px; font-weight: 800; white-space: nowrap; }
+
 
