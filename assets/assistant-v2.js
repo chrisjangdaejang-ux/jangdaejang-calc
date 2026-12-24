@@ -23,6 +23,11 @@
     loan_limit: { income: /연봉|소득|월급|버는|벌어|수입/, debt: /대출|빚|할부|마이너스/ },
     afford: { income: /연봉|소득|월급|버는|벌어|수입/, cash: /현금|모은|자금|예산|있어|가진/, debt_pay: /대출|빚|할부|상환/ }
   };
+  /* 집 수(세금 결과를 수천만 원 바꾸는 개인 조건) — 사용자가 집 수를 말했을 때만 AI 값을 씀(7차 사전 J4#2·M3-10-apt#2: 말하지 않았는데 1주택·무주택으로 넣고 가정도 밝히지 않던 것).
+     말하지 않았으면 빼고 → 취득세는 1·2·3주택 경우별 표(contract), 부대비용은 없음·1채·2채 이상 경우별 */
+  const HOUSES_W = /(무주택|\d\s*주택|다주택|[한두세네]\s*채|\d\s*채|집\s*(이|은|은요|도)?\s*(없|있|하나|한\s*채|두\s*채|여러)|생애\s*(최초|첫)|첫\s*집|처음\s*(사는|집)|갈아타|일시적|주택\s*수)/;
+  PERSONAL.acq_tax = { houses: HOUSES_W, first: HOUSES_W, temp: HOUSES_W };
+  PERSONAL.closing_costs = { own: HOUSES_W };
   const EXACT = /(정확|정밀|제대로|자세히\s*계산|실제\s*값)/;
   const EXP_W = /(필요\s*경비|경비|수리비|수선비|중개\s*보수|복비|영수증|비용)/;
   /* 항목을 말한 문장에서 값 읽기: 숫자 → 그 값 · '없어요/0명' → 0 · 부정·불확정('따로 살아요' 등) → null(모름) · 숫자 없이 말만 → undefined(대조 안 함) */
@@ -100,6 +105,14 @@
       const g = (B.g || {})[R.codes[0]] || '', sdN = ((B.sd || {})[String(R.codes[0]).slice(0, 2)] || [])[0] || '';
       if (!g) return null;
       return { region: (sdN ? sdN + ' ' : '') + g, dong: R.dong };
+    }
+    /** '노원구'·'분당구'·'성남시 분당구' → 시·군·구 코드(하나일 때만). hint 에 시·도·시 이름이 있으면 그것으로 가림 */
+    function guCode(gu, hint) {
+      const B = root.JDJ_BJD || (typeof require === 'function' ? (() => { try { return require('./bjd.json'); } catch (e) { return null; } })() : null); if (!B || !B.g) return '';
+      const n = String(gu).replace(/\s+/g, ''), H = String(hint || '');
+      let cs = Object.keys(B.g).filter(k => { const v = String(B.g[k]).replace(/\s+/g, ''); return v === n || v.endsWith(n) && n.length >= 2 && /(구|군|시)$/.test(n); });
+      if (cs.length > 1) { const f = cs.filter(k => ((B.sd || {})[k.slice(0, 2)] || []).some(a => a && H.indexOf(a) >= 0) || String(B.g[k]).split(/\s+/).some(w => w.length >= 2 && w !== gu && H.indexOf(w) >= 0)); if (f.length) cs = f; }
+      return cs.length === 1 ? cs[0] : '';
     }
     /* 도구가 돌려준 화면 재료(표 tbl·tbl2·접기 fold·후속 단추 quick·최근 거래 표 tradeTables·그래프 charts·계산표 calcViews)를 v1 과 같은 칸으로 — AI 글 아래에 같은 렌더러가 그림.
        숫자는 도구 결과 그대로라 AI 글(숫자 검사 통과)과 같은 출처. 계산표는 사용자가 계산을 물었을 때만(대표 12/23 22:46) */
@@ -216,6 +229,19 @@
         /* 주소 번지: 서버가 AI 에 보내기 전 번지를 ○로 가림(개인정보) → 조회는 이 기기에서 사용자가 쓴 원래 주소로(v1 과 같은 방식 · 12/24 v2 매트릭스 '회진리 산 23번지'가 '주소를 찾지 못했어요') */
         if (name === 'parcel_info') { const AP = root.JDJ_APARCEL || (typeof require === 'function' ? (() => { try { return require('./asst-parcel.js'); } catch (e) { return null; } })() : null);
           const pp = AP && ((AP.want && AP.want(t)) || (AP.parse && AP.parse(t))); if (pp && pp.addr) args.addr = pp.addr; }
+        /* 시·군·구 이름만 온 세금·비용 도구(7차 사전 J5#3: gu '노원구'만 넣어 시·도를 몰라 조정대상지역 '아니요'로 1% — 같은 대화 앞 답은 8%): 법정동 사전으로 코드 하나면 code 채움(같은 이름 구가 여럿이면 대화 지역·질문으로 가림, 그래도 여럿이면 그대로) */
+        if (T.TOOLS[name].args && T.TOOLS[name].args.code && !args.code && typeof args.gu === 'string' && args.gu.trim()) { const cd = guCode(args.gu, [args.region, talkRegion, t].filter(Boolean).join(' ')); if (cd) args.code = cd; }
+        /* 부대비용에서 빠진 것이 집 수(own)뿐이면 없음·1채·2채 이상을 모두 계산해 표 재료로(취득세 경우별과 같은 방식 — 한 가정으로 결론 내지 않음) */
+        if (name === 'closing_costs' && args.side !== 'sell' && args.own == null && +args.price > 0 && !rough) {
+          const cases = [];
+          for (const ow of ['none', 'one', 'multi']) { let x = null; try { x = await T.run({ id: 'v2c', tool: name, args: Object.assign({}, args, { own: ow }) }, EV); } catch (e) { x = null; }
+            if (x && x.ok && x.value) cases.push({ own: ow, own_ko: { none: '지금 집 없음', one: '지금 1채(일시적 2주택)', multi: '지금 2채 이상' }[ow], acq_total: x.value.acq_total, total: x.value.total, cash_with_acq: x.value.cash ? x.value.cash.cash_with_acq : undefined, cash_with_all: x.value.cash ? x.value.cash.cash_with_all : undefined, gap: x.value.cash ? x.value.cash.gap : undefined }); }
+          const wn = v => (T.won ? T.won(v) : v + '만 원');
+          const r0 = { ok: false, why: 'need', need: ['own'], ask: { t: '지금 집이 몇 채인지(없음·1채·2채 이상) 알려 주시면 정확히 계산해요', why: '이걸 여쭤보는 이유: 생애 첫 집 감면·2주택 이상 중과로 취득세가 수백만~수천만 원 달라져요' },
+            value: cases.length ? { apt: args.apt, cases, msg: '집 수를 모르니 경우별 계산(cases)을 표로 먼저 보여 주고 어느 경우인지 물으세요 — 한 경우를 골라 결론 내지 마세요' } : undefined,
+            basis: cases.map(x => `${args.apt ? args.apt + ' ' : ''}${x.own_ko}: 취득세 ${wn(x.acq_total)}${x.cash_with_acq != null ? ` · 전세 끼고 취득세까지 ${wn(x.cash_with_acq)}` : ''} · 부대비용 합계 ${wn(x.total)}`) };
+          used.push({ tool: name, args, r: r0 }); return r0;
+        }
         const c = contract(name, args);
         if (c) {
           /* 경우별 계산(ChatGPT·대표 원칙 — 한 가지 가정으로 결론 내지 않고 되묻되 쓸모 있는 답을 먼저): 취득세에서 빠진 것이 집 수뿐이면 1·2·3주택을 모두 계산해 표 재료로 함께 */

@@ -178,7 +178,7 @@ function fakeGw(calls, finalOf) {
     const run3 = async k => { const P = [['4억', '440만 원'], ['5억', '550만 원'], ['6억', '660만 원']].slice(0, k); let i = 0;
       const TLq = { NAMES: ['acq_tax'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async () => { const x = P[i++ % P.length]; return mk(x[0], x[1]); } };
       const F = fakeGw(P.map((x, j) => ['acq_tax', { price: 40000 + j * 10000, houses: 1 }]), () => '후보별 취득세예요.');
-      return (await V2.create({ gw: F.gw, E, TL: TLq }).handle('후보마다 취득세까지 포함하면?', null, {})).msgs[0].hy; };
+      return (await V2.create({ gw: F.gw, E, TL: TLq }).handle('집 한 채만 갖게 되는 1주택 기준으로 후보마다 취득세까지 포함하면?', null, {})).msgs[0].hy; };
     const h3 = await run3(3), h2 = await run3(2);
     check('㉑ 같은 계산 3장 → 첫 장 카드 + 한 표(매매가·결과 그대로) · 2장은 카드 그대로', h3.calcViews && h3.calcViews.length === 1 && h3.tbl && h3.tbl.rows.length === 3 && h3.tbl.rows[2][0] === '6억' && h3.tbl.rows[2][1] === '660만 원' && h3.tbl.head.join('|') === '매매가|취득세 합계' && h2.calcViews && h2.calcViews.length === 2, { h3: { cv: h3.calcViews, tbl: h3.tbl }, h2: h2.calcViews && h2.calcViews.length }); }
   /* ㉒ 단지 하나 결과의 핵심 값(매매 중간값·같은 평형 전세·전세가율)이 다음 턴 자료에 — 지번·호수는 여전히 없음 */
