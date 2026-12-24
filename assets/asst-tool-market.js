@@ -18,7 +18,12 @@
     let DOC = null; try { DOC = E && E.loadAux ? await E.loadAux('comm/' + code) : null; } catch (e) { DOC = null; }
     if (!DOC) return { ok: false, why: 'nodata', value: { code } };
     const want = a.type ? String(a.type) : '';
-    const rone = K.roneRows(DOC.rone).map(x => ({ area: x.area, how: K.HOW[x.how] || x.how, items: x.items.filter(i => !want || i.typ.indexOf(want) >= 0).map(i => ({ type: i.typ, metric: K.RMET[i.met] || i.met, value: K.roneVal(i), raw: i.v, unit: i.unit, at: i.at })) })).filter(x => x.items.length);
+    const rone = K.roneRows(DOC.rone).map(x => ({ area: x.area, how: K.HOW[x.how] || x.how, items: x.items.filter(i => !want || i.typ.indexOf(want) >= 0).map(i => ({ area: x.area, type: i.typ, metric: K.RMET[i.met] || i.met, value: K.roneVal(i), raw: i.v, unit: i.unit, at: i.at })) })).filter(x => x.items.length);
+    /* 시·도 평균과 비교(독립 검증 5차 판정 M4-ST3: 소규모 4.1% vs 부산 8.5%인데 '모두 낮지 않다') — 같은 유형·지표·같은 조사 분기끼리만 도구가 계산(분기가 다르면 비교하지 않음) */
+    const sidoR = rone.find(x => x.how === K.HOW.sido), compare = [];
+    if (sidoR) rone.filter(x => x !== sidoR).forEach(x => x.items.forEach(i => { const b = sidoR.items.find(j => j.type === i.type && j.metric === i.metric && j.at === i.at); if (!b || !Number.isFinite(+i.raw) || !Number.isFinite(+b.raw)) return;
+      const pct = i.unit === '%', d = pct ? Math.round((+i.raw - +b.raw) * 10) / 10 : Math.round((+i.raw / +b.raw - 1) * 1000) / 10;
+      compare.push({ area: x.area, type: i.type, metric: i.metric, at: i.at, local: i.value, sido_area: sidoR.area, sido: b.value, diff: pct ? `${d > 0 ? '+' : ''}${d}%p` : `${d > 0 ? '+' : ''}${d}%`, word: Math.abs(d) < 0.05 ? '시·도 평균과 같음' : d < 0 ? '시·도 평균보다 낮음' : '시·도 평균보다 높음' }); }));
     const sks = K.skSummary ? K.skSummary(DOC.sk) : null, skr = K.skRows ? K.skRows(DOC.sk).slice(0, 5) : [];
     if (!rone.length && !sks) return { ok: false, why: 'nodata', value: { code, msg: '이 지역은 한국부동산원 상권 조사 지역과 이어지는 곳이 없어요(공식 경계 자료가 없어 이름이 같은 상권만 이어요)' } };
     const at = rone.length ? rone[0].items.map(i => i.at).filter(Boolean).sort().pop() || '' : '';
@@ -26,7 +31,7 @@
     const aAt = x => x.items.map(i => i.at).filter(Boolean).sort().pop() || '';
     const newest = rone.map(aAt).filter(Boolean).sort().pop() || '', yr = q => +String(q).slice(0, 4) || 0;
     const old = rone.filter(x => aAt(x) && yr(aAt(x)) < yr(newest || '9999') - 1).map(x => `${x.area}(${aAt(x)})`).concat(rone.filter(x => aAt(x) && yr(aAt(x)) < new Date().getFullYear() - 2 && !(yr(aAt(x)) < yr(newest) - 1)).map(x => `${x.area}(${aAt(x)})`));
-    return { ok: true, value: { code, name, quarter_note: old.length ? `${old.join('·')}은 그 분기에 조사가 끝난 상권이에요 — 그 분기 기준이라고 밝히고 '최근'이라고 하지 마세요` : `조사 기준 ${newest} — 분기를 함께 밝히세요`, rone: rone.slice(0, 4), seoul_sk: sks ? { n: sks.n, up: sks.up, down: sks.down, q: K.qLabel ? K.qLabel(sks.q) : sks.q, top: skr.map(x => ({ name: x.name, kind: x.kind, change: x.c, stores: x.stores, open: x.open, close: x.close })) } : null },
+    return { ok: true, value: { code, name, compare: compare.slice(0, 12), compare_note: compare.length ? '높다·낮다는 compare 의 word 그대로 쓰고 항목마다 상권(area)·조사 분기(at)를 함께 — 분기가 다른 값끼리는 비교하지 않기' : '', quarter_note: old.length ? `${old.join('·')}은 그 분기에 조사가 끝난 상권이에요 — 그 분기 기준이라고 밝히고 '최근'이라고 하지 마세요` : `조사 기준 ${newest} — 분기를 함께 밝히세요`, rone: rone.slice(0, 4), seoul_sk: sks ? { n: sks.n, up: sks.up, down: sks.down, q: K.qLabel ? K.qLabel(sks.q) : sks.q, top: skr.map(x => ({ name: x.name, kind: x.kind, change: x.c, stores: x.stores, open: x.open, close: x.close })) } : null },
       basis: rone.slice(0, 2).map(x => `${x.area}(${aAt(x) || '조사 분기 모름'} 조사 기준): ${x.items.slice(0, 3).map(i => `${i.type} ${i.metric} ${i.value}`).join(' · ')}`).concat(sks ? [`서울시 지정 상권 ${sks.n}곳 중 매출 증가 ${sks.up}곳·감소 ${sks.down}곳`] : []),
       asOf: newest ? `한국부동산원 상업용부동산 임대동향 ${newest}${old.length ? ` (일부 상권은 더 이전 조사 — ${old.join('·')})` : ''}` : '', assume: ['부동산원 조사 지역(상권)은 공식 경계 자료가 없어 이 시·군·구 이름·동 이름과 같은 상권만 이어 보여 드려요(상가·건물 화면과 같음)', '소득·투자수익률은 분기 값이에요(최근 1년 합이 있으면 함께)'],
       src: [{ t: '한국부동산원 상업용부동산 임대동향조사(R-ONE)', url: 'https://www.reb.or.kr/r-one/' }].concat(sks ? [{ t: '서울시 상권분석서비스', url: 'https://golmok.seoul.go.kr/' }] : []), screen: 'comm/' };

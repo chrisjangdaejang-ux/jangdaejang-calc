@@ -296,6 +296,32 @@
     return { text: out, dropped };
   }
 
+  /* 앞 턴 도구 값 근거(v2 ctxEv) — numGuard 와 같은 문장 나누기·같은 검사. 빠질 문장만 다시 보아, 근거 없는 숫자가 모두 '문장에 이름이 나온 단지의 같은 역할 값'이면 남김 */
+  const EV_ROLE = { price: /(매매|시세|중간값|거래가|실거래)/, jeonse: /전세/, gap: /(차액|갭|매매\s*[−-]\s*전세|뺀|빼면|필요)/ };
+  const EV_NEW = /(취득세|양도|보유세|종부세|종합부동산세|재산세|증여|상속|대출|한도|중개\s*보수|복비|세금|세액|이자|수익률|부대\s*비용)/;
+  function evOk(body, bad, ev) {
+    if (!bad.length || EV_NEW.test(body)) return false;
+    const B = String(body).replace(/(\d),(?=\d{3})/g, '$1');
+    /* 숫자마다 바로 앞 말(14자)로 역할을 정함 — 차액·갭 > 전세 > 매매·시세·중간값(독립 검증 반례: '전세 중간값은 3억 5,000만'이 매매 값으로 통과하지 않게) */
+    const roleAt = t => { const m = new RegExp('(^|[^\\d.])' + String(t).replace('.', '\\.') + '(?![\\d])').exec(B); if (!m) return ''; const w = B.slice(Math.max(0, m.index - 14), m.index + 1);
+      return EV_ROLE.gap.test(w) ? 'gap' : EV_ROLE.jeonse.test(w) ? 'jeonse' : EV_ROLE.price.test(w) ? 'price' : ''; };
+    return bad.every(t => { const role = roleAt(t); return role && ev.some(e => e.names.some(nm => body.indexOf(nm) >= 0) && e.vals[role] != null && allowSet([String(e.vals[role])]).has(nrm(t))); });
+  }
+  function numGuardEv(text, sources, users, ev) {
+    const A = allowSet(sources); A.add('3.3');
+    const dropped = [], out = String(text || '').replace(/\r/g, '').split(/\n/).map(line => {
+      const parts = line.replace(/(^|[^\d])([.!?。])\s+/g, '$1$2\u0001').split('\u0001');
+      return parts.filter(p => {
+        const g = numGuard(p, sources, users); if (!g.dropped.length) return true;
+        const body = p.replace(/^\s*(\d{1,2}[.)]|[-*•])\s+/, ''), bad = numsOf(body).filter(t => !A.has(nrm(t)));
+        if (evOk(body.replace(/\*\*/g, ''), bad, ev)) return true;
+        dropped.push.apply(dropped, g.dropped); return false;
+      }).join(' ');
+    });
+    let o = out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    if (dropped.length) o = o.replace(/^(\*\*)?(다만|또한|그리고|하지만|그래서|그러나|따라서|이때|이 경우)\s*,?\s*/, '$1');
+    return { text: o, dropped };
+  }
   /* ---------- 실질 답 먼저(대표 12/22 — 첫 문단이 '계획관리지역이라고 모두 개발되는 건 아니다…' 같은 주의로 흐르던 것, 서버 v199 0-7 을 화면에서도 지킴) ----------
      긴 상담 답(700자 이상)의 첫 문단에서 둘째 문장 뒤의 주의·한계 문장('다만 …아니에요/달라요/확인해야', '이는 이론값…')을 '주의할 점' 소제목 아래로 옮김(없으면 만듦).
      첫 문장(결론)과 숫자가 든 문장은 그대로 — 문장을 지우지 않고 자리만 바꿈. 프롬프트 예시 말('이렇게 쓰는 게 가장 유력해요.')을 그대로 베낀 첫 문장은 뗌 */
@@ -654,9 +680,9 @@
       cands.forEach(c => srcs.push(c.s));
       /* v2(대표 12/24 08:49): 규칙 후처리·인자 바꾸기 없이 — 숫자 출처 검사(numGuard)·청약 총점 검사만. 나머지(금액 역할·분양권 머리말·결론 앞당기기·표 정렬 고치기)는 v1 에서만 */
       const V2 = !!(req && req.mode === 'v2');
-      /* v2 직전 답의 집예보 자료(ctx — 화면이 앞 턴 집예보 도구 결과에서 허용 칸만 추린 것)도 숫자 근거로(5차 뒤 운영 J2: '앞서 확인한 전세 중간값 기준 7,500만 원' 문장이
-         이번 턴에 도구를 다시 부르지 않았다는 이유로 빠져 '확인할 수 없어요'만 남던 것). 검사 방식(numGuard)은 그대로 — 근거 목록에 앞 턴 도구 값만 더함. AI 가 만든 글(앞 답 본문)은 여전히 근거 아님 */
-      if (V2 && req.ctx) srcs.push(mask(String(req.ctx), 1500));
+      /* v2 앞 턴 도구 값(ctxEv — 단지 이름·역할별 값, 화면 assistant-v2 evOf): 평면 숫자로 근거에 넣지 않고(독립 검증 12/25 06:33 반례: 의정부 값이 부산 단지 가격·갭 금액이 취득세로 통과),
+         문장마다 '그 단지 이름 + 같은 역할 말(매매·전세·차액)'이 있을 때만 근거로 씀(numGuardEv). 세금·대출·수익률 같은 새 계산 문장은 그 턴 도구 결과가 있어야 함 */
+      const ctxEv = V2 && Array.isArray(req && req.ctxEv) ? req.ctxEv.filter(e => e && Array.isArray(e.names) && e.vals && typeof e.vals === 'object').slice(0, 20) : [];
       const kinds = V2 ? null : kindContext(req);
       if (kinds && kinds.fact) start.cand = ('[대화 종류] ' + kinds.fact + '\n' + (start.cand || '')).slice(0, 4500);
       const amounts = V2 ? null : amountContext(req);
@@ -683,7 +709,7 @@
         }
         won += +r.won || 0; tier = r.tier || tier; model = r.model || model; st.live = true; st.why = '';
         if (r.step === 'final') {
-          const G = numGuard(r.text, srcs.concat(userTexts), userTexts);
+          const G = ctxEv.length ? numGuardEv(r.text, srcs.concat(userTexts), userTexts, ctxEv) : numGuard(r.text, srcs.concat(userTexts), userTexts);
           const raw = String(r.text || ''), lead0 = raw.replace(/^[\s*#>-]+/, '').slice(0, 24);
           /* 첫 문장(답의 핵심)이 빠지면 남은 글이 '다만 …'으로 시작해 질문에 답하지 못함 → 한 번 다시 쓰게(실제 AI 대량 시험 12/10 — M0157·M1081·M1681·M2029·M2917) */
           const leadLost = G.dropped.some(d => lead0 && String(d.s || '').replace(/^[\s*#>-]+/, '').slice(0, 24) === lead0);
@@ -803,7 +829,7 @@
     if (s.length > cap) s = JSON.stringify(Object.assign({}, head, { trimmed: 1 }));
     return s;
   }
-  const API = { OURS, fitItems, slimJSON, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView, leadFirst, sortFix, cyTotalBad, cyTotalFix, sortCellNum, fundSlots, dropEmptyTables };
+  const API = { numGuardEv, OURS, fitItems, slimJSON, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView, leadFirst, sortFix, cyTotalBad, cyTotalFix, sortCellNum, fundSlots, dropEmptyTables };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_LLM = API;
 })(typeof window !== 'undefined' ? window : globalThis);
