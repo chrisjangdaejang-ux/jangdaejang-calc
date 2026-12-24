@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v219 변경 요약 한 줄(대표 12/25 검토 — 숫자 참조 구조 시험): 화면이 ref:1(주소 ?v2ref=1, 기본 꺼짐)을 보낸 v2 상담만 <숫자 참조> 규칙 — 집예보 숫자는 {{r번호.칸|표기}}로만, 화면이 실제 값으로 바꿈. 켜지 않은 요청은 v218 과 같음. 비용 변화 없음(켠 시험만 입력 소폭 증가). 되돌리기: v218.
  * v218 변경 요약 한 줄(6차 재확인 독립 판정 12/25 07:33): LLM_SYS_V2 1 — '취득세까지 포함하면?' 같은 이어 묻기는 앞 계산 목표(전세 끼고 필요한 현금)를 유지하고 항목만 더함 · 후보마다 closing_costs(area·apt·jeonse) 결과 cash 그대로 · 전용면적 알면 85㎡ 이하/초과 둘 다 계산 금지 + 직전 답 자료 칸 1,500 → 2,400자. 비용: 입력 소폭 증가(턴당 1원 미만). 되돌리기: v217.
  * v217 변경 요약 한 줄(5차 뒤 운영 확인·ChatGPT 5차 판정 12/25): LLM_SYS_V2 — 예시 계산(example)·통계(stat) 섞지 않기 · 비교는 도구 compare 그대로 · 전세가율 정의 그대로 · 직전 후보 전세(신규 계약 중간값·건수·기간)가 있으면 그 값을 바로 · 없는 후보만 recent_trades(code·dong·apt) · danji_find 는 대화 지역(region)과 함께. 비용 변화 없음(왕복 감소). 되돌리기: v216.
  * v216 변경 요약 한 줄(4차 매트릭스 12/25): LLM_SYS_V2 — 직전 후보 전세·시세는 recent_trades(후보 code·dong·apt)로 바로 · 대화 지역은 이어 씀 · 도구가 하지 않은 처리를 했다고 말하지 않음. 비용 변화 없음. 되돌리기: v215.
@@ -15883,7 +15884,8 @@ function llmUserMsg(s) {
     const T2 = (Array.isArray(s.turns) ? s.turns : []).slice(-LLM_TURNS * 2).map(t => `${t && t.r === 'u' ? '사용자' : '비서'}: ${aiMask(t && t.t, t && t.r !== 'u' ? 900 : 400)}`);
     const today2 = /^\d{4}-\d{2}-\d{2}$/.test(String(s.today || '')) ? s.today : ymd(new Date());
     const CX = s.ctx ? `<직전 답의 집예보 자료>\n${aiMask(String(s.ctx), 2400)}\n</직전 답의 집예보 자료>\n` : '';   // v214 대화 상태 — 직전 답의 도구·조건·후보
-    return { role: 'user', content: `<오늘>${today2}</오늘>\n<대화>\n${T2.join('\n') || '(처음)'}\n</대화>\n${CX}<새 문장>${text}</새 문장>` };
+    const RF = s.ref === 1 || s.ref === true ? '<숫자 참조>집예보 도구 결과에는 ref(r1, r2…)가 붙어 있다. 답에 쓰는 집예보 숫자(금액·비율·건수·점수)는 직접 쓰거나 다시 계산하지 말고 {{r번호.칸 경로|표기}}로만 쓴다 — 예: {{r2.items.0.price|won}}, {{r1.cash.cash_with_acq|won}}, {{r3.jr_pct|pct}}, {{r1.total|n}}. 표기는 won(만 원 금액)·pct(%)·n(개수)·raw. 경로는 결과의 value 안 칸 이름 그대로(목록은 0부터). 두 값의 차이·합·높다/낮다는 도구가 계산한 칸(gap·cash_with_acq·cash_with_all·compare.word·diff)을 가리키고 네가 더하거나 빼지 않는다. 사용자가 말한 숫자와 날짜는 그대로 써도 된다. 마크다운 표 칸에도 같은 방식.</숫자 참조>\n' : '';
+    return { role: 'user', content: `<오늘>${today2}</오늘>\n<대화>\n${T2.join('\n') || '(처음)'}\n</대화>\n${CX}${RF}<새 문장>${text}</새 문장>` };
   }
   const FULL_LEN = 900, CTAB_LEN = 1200, CAND_LEN = 4500;   // v145 최근 비서 답 2개(f:1)는 900자·조건표 1200자·참고 후보 4500자(함수 안에 둠 — 시험·새 서버가 이 함수만 잘라 써도 됨)
   let fullLeft = 2;   // v145 화면이 f:1 로 표시한 최근 비서 답은 앞 숫자의 가정까지 남게 900자(최대 2개) — 나머지는 200자
@@ -16096,7 +16098,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v218';
+const SERVER_VERSION = 'v219';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
