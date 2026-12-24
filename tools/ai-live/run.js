@@ -12,6 +12,7 @@
    비밀값: 환경 변수 AI_TEST_TOKEN 만. 화면에 넣을 때 외에는 어디에도 쓰지 않음(로그·결과 파일에 없음). */
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
+const Pair = require('./pair-check.js');
 const Retry = require('./matrix-retry.js');
 const RB = require('./rubric.js');
 const G = require('./grade.js'), SIM = require('./sim.js'), MX = require('./matrix.js'), ST = require('./style.js'), RG = require('./regress.js'), RP = require('./report.js'), EV = require(path.join(__dirname, '..', '..', 'assets', 'asst-llm-eval.js'));
@@ -131,7 +132,7 @@ async function main() {
           if (r.expect) console.log(`    기대: ${typeof r.expect === 'string' ? r.expect : JSON.stringify(r.expect).slice(0, 300)}`);
           if (!r.ok) console.log(`    실패 이유: ${(r.fails || []).join(' | ').slice(0, 600)}`);
           if (!r.ok) console.log(`    도구: ${(r.res || []).map(x => { let ok = '?', why = ''; try { const j = JSON.parse(x.r || 'null'); ok = j && j.ok ? '✓' : '✗'; why = j && !j.ok ? (j.why || '') : ''; } catch (e) { ok = /"ok":true/.test(x.r || '') ? '✓' : '✗'; } return `${x.tool}${ok}${why ? '(' + why + ')' : ''} ${JSON.stringify(x.args || {}).slice(0, 120)}`; }).join(' · ') || '(부른 도구 없음: ' + (r.tools || []).join(',') + ')'}`);   // 12/16 질문 종류 점검: 왜 '확인하지 못했어요'인지 로그에서 바로
-          if (r.base) console.log(`    일반 AI 비교: ${r.base.w === 'A' ? '집예보가 나음' : r.base.w === 'B' ? '일반 AI가 나음' : '비슷함'} — ${r.base.why || ''}${r.base.miss && r.base.miss.length ? ' · 빠진 것: ' + r.base.miss.join(' / ') : ''}${r.base.plus && r.base.plus.length ? ' · 집예보만: ' + r.base.plus.join(' / ') : ''}\n    일반 AI 답: ${String(r.base.text || '').replace(/\s*\n\s*/g, ' / ').slice(0, 900)}`);
+          if (r.base) console.log(`    일반 AI 비교: ${r.base.w === 'A' ? '집예보가 나음' : r.base.w === 'B' ? '일반 AI가 나음' : r.base.w === 'tie' ? '비슷함' : '판정 보류'} — ${r.base.why || ''}${r.base.miss && r.base.miss.length ? ' · 빠진 것: ' + r.base.miss.join(' / ') : ''}${r.base.plus && r.base.plus.length ? ' · 집예보만: ' + r.base.plus.join(' / ') : ''}\n    일반 AI 답: ${String(r.base.text || '').replace(/\s*\n\s*/g, ' / ').slice(0, 900)}`);
           if (r.judge && r.judge.why) console.log(`    채점 의견: ${String(r.judge.why).slice(0, 400)}`);
           if (r.judge && r.judge.rb) console.log(`    기준표: ${RB.KEYS.map(k => RB.KO[k] + ' ' + (r.judge.rb[k] == null ? '-' : r.judge.rb[k])).join(' · ')}`); }); }); };
       show('실패한 대화 원문', bad); show('통과한 대화 원문(앞 5개)', good);
@@ -142,7 +143,7 @@ async function main() {
   /* 사용자 역할 AI 적응형 시험(--sim=대화 수, 대표 12/10 22:14): 정해진 질문 대신 페르소나 AI 가 비서 답을 읽고 다음 말을 만듦 — tools/ai-live/sim.js */
   /* only=base(일반 AI 답과 비교, 대표 12/16 11:54): 워크플로가 sim 이 0 이 아닐 때만 채점 AI 키를 넘기므로, base 일 때 sim 은 '키 열기 + 연속 대화 수' — sim=1 이면 세트 질문만 비교(연속 대화 없음) */
   const SEEDP = ST.parseSeed(o.seed), SIMN = SEEDP ? 1 : (o.base && +o.sim === 1 ? 0 : o.matrix && +o.sim === 1 ? 0 : Math.max(0, Math.min(400, +o.sim || 0))), KEY = String(process.env.OPENAI_API_KEY || '').trim();
-  if (SIMN && KEY.length < 20) { fin(G.summary([], { stop: 'nokey' }), [], {}); console.log('OPENAI_API_KEY 가 없어요(사용자 역할·채점 AI)'); process.exitCode = 2; return; }
+  if ((SIMN || o.base) && KEY.length < 20) { fin(G.summary([], { stop: 'nokey' }), [], {}); console.log('OPENAI_API_KEY 가 없어요(사용자 역할·채점 AI)'); process.exitCode = 2; return; }
   /* 실제 화면 시험(세트 파일 "ui": true — tools/ai-live/ui.js, 대표 12/12 13:28): sim 값은 채점 AI 키를 여는 데만 씀 */
   const uiSet = String(o.set || '').split(',').some(f => { try { return JSON.parse(fs.readFileSync(path.join(site, f.trim()), 'utf8')).ui === true; } catch (e) { return false; } });
   /* 경우의 수 조합 시험(only 토큰 matrix=N, 대표 12/16 21:37): 세트 대신 matrix.js 가 만든 템플릿 연속 대화 N개(사용자 역할 AI 없음 — sim=1 은 일반 AI 비교 키 열기용) */
@@ -206,6 +207,7 @@ async function main() {
     while (!stop) {
       if (Date.now() > T_END) { stop = stop || 'time'; break; }
       const ci = nextConv++; if (ci >= convs.length) break;
+      let pair = Pair.dialog();
       let hist = [], prevUser = [], card = [], prevClean = [], prevRes = [];
       const C = convs[ci], simP = C.sim ? C : null, simHist = [];
       for (let k = 0; simP ? k < simP.T : k < C.length; k++) {
@@ -218,7 +220,7 @@ async function main() {
           const noisy = ST.applyNoise(u.say, simP.style.noise, ST.rngOf(simP.style.seed + ':' + k)), nz = ST.applyNoise.last || [];   // 오타·줄임말·음성 오류는 시드로 결정적으로 입힘(원래 뜻 u.say 는 채점·정답 계산에 씀)
           x = { sid: simP.sid, i: k, t: noisy, clean: u.say, noise: noisy === u.say ? [] : nz, checks: [SIM_BAN].concat(SIM.oracleChecks(u.say)), tools: [], first: k === 0, n: simP.T, expect: u.expect, act: u.act };
         } else x = C[k];
-        if (x.first) { hist = (x.log || []).map(c => ({ r: 'b', k: 'card', t: String(c.head || c.t || '') })); prevUser = []; prevClean = []; prevRes = []; card = hist.map(h => h.t); }
+        if (x.first) { pair = Pair.dialog(); hist = (x.log || []).map(c => ({ r: 'b', k: 'card', t: String(c.head || c.t || '') })); prevUser = []; prevClean = []; prevRes = []; card = hist.map(h => h.t); }
         if (localWon >= budget) { stop = stop || 'budget'; break; }
         const t0 = Date.now();
         let ans;
@@ -238,20 +240,20 @@ async function main() {
           g.cats = Array.from(new Set(g.fails.map(G.catOf)));
           simHist.push({ r: 'u', t: x.t }); simHist.push({ r: 'b', t: String(ans.text || '(답 없음: ' + (ans.why || '') + ')').slice(0, 900) });
         }
-        let vb = null;
-        if (o.base && KEY.length >= 20 && ans.text && localWon < budget) {   // 일반 AI 답과 비교(대표 12/16 11:54)
-          const bh = simP ? simHist.slice(0, -2) : hist;
-          try { vb = await SIM.vsBase(KEY, bh, x.t, String(ans.text), undefined, !!o.baseweb); } catch (e) { vb = { won: 0, win: null, why: 'err' }; }
-          localWon += +vb.won || 0; simStat.won += +vb.won || 0; simStat.judgeWon += +vb.won || 0; simStat.baseN = (simStat.baseN || 0) + 1;
-          if (vb.win) { simStat['base' + vb.win] = (simStat['base' + vb.win] || 0) + 1; }
-          if (vb.win === 'B') { g.fails.push('채점: 일반 AI보다 못함' + (vb.miss && vb.miss.length ? ' — 빠진 것: ' + vb.miss.join(' / ') : '')); g.cats = Array.from(new Set(g.fails.map(G.catOf))); }
+        if (x.mx && o.mxjudge && (!jd || jd.ok == null) && !g.fails.includes('채점: 의미 채점 누락'))
+          g.fails.push('채점: 의미 채점 누락');
+        let base;
+        if (o.base) {
+          let vb = null;
+          if (KEY.length >= 20 && localWon < budget && !/^(?:chat:)?(?:budget|testday|day)$/.test(ans.why || '')) {
+            try { vb = await SIM.vsBase(KEY, pair.other, x.t, ans.live ? String(ans.text || '') : '', undefined, !!o.baseweb, pair.ours); }
+            catch (e) { vb = { won:0, win:null, why:'err' }; }
+            localWon += +vb.won || 0; simStat.won += +vb.won || 0; simStat.judgeWon += +vb.won || 0;
+          }
+          base = pair.record(x, ans, vb, g.fails);
         }
-        if (x.mx && ((o.mxjudge && (!jd || jd.ok == null)) || (o.base && !(vb && vb.win)))) {
-          if (o.mxjudge && (!jd || jd.ok == null) && !g.fails.includes('채점: 의미 채점 누락')) g.fails.push('채점: 의미 채점 누락');
-          if (o.base && !(vb && vb.win)) g.fails.push('채점: 일반 비교 누락');
-          g.cats = Array.from(new Set(g.fails.map(G.catOf)));
-        }
-        rows.push({ ci, mxc: x.mxc, fu: x.fu, base: vb && vb.win ? { w: vb.win, miss: vb.miss, plus: vb.plus, why: vb.why, text: String(vb.base || '').slice(0, 900) } : undefined, sid: x.sid, combo: simP ? simP.combo : undefined, seed: simP ? simP.style.seed : x.mxc ? x.mxc.seed : undefined, styleName: simP ? simP.style.register + (simP.style.mods.length ? '+' + simP.style.mods.join('+') : '') : x.mxc ? '말투 ' + x.mxc.ax.tone : undefined, region: simP ? simP.style.region.label : x.mxc ? x.mxc.label : undefined, qc: simP && x.clean !== x.t ? x.clean : undefined, noise: simP && x.noise && x.noise.length ? x.noise : undefined, links: +ans.links || 0, act: x.act || undefined, expect: x.expect || undefined, judge: jd && jd.ok !== null ? { s: jd.score, i: jd.intent, c: jd.context, n: jd.natural, e: jd.expert, w: jd.wrong ? 1 : 0, p: jd.push ? 1 : 0, m: jd.fakemem ? 1 : 0, rb: jd.rb || undefined, why: jd.why } : undefined, i: x.i, domain: dom[x.sid] || '', q: x.t, ok: !g.fails.length, fails: g.fails, warns: g.warns, cats: g.cats, live: !!ans.live, kind: ans.kind || '', text: String(ans.text || '').slice(0, 2500), why: ans.why || '',
+        g.cats = Array.from(new Set(g.fails.map(G.catOf)));
+        rows.push({ ci, mxc: x.mxc, fu: x.fu, base, sid: x.sid, combo: simP ? simP.combo : undefined, seed: simP ? simP.style.seed : x.mxc ? x.mxc.seed : undefined, styleName: simP ? simP.style.register + (simP.style.mods.length ? '+' + simP.style.mods.join('+') : '') : x.mxc ? '말투 ' + x.mxc.ax.tone : undefined, region: simP ? simP.style.region.label : x.mxc ? x.mxc.label : undefined, qc: simP && x.clean !== x.t ? x.clean : undefined, noise: simP && x.noise && x.noise.length ? x.noise : undefined, links: +ans.links || 0, act: x.act || undefined, expect: x.expect || undefined, judge: jd && jd.ok !== null ? { s: jd.score, i: jd.intent, c: jd.context, n: jd.natural, e: jd.expert, w: jd.wrong ? 1 : 0, p: jd.push ? 1 : 0, m: jd.fakemem ? 1 : 0, rb: jd.rb || undefined, why: jd.why } : undefined, i: x.i, domain: dom[x.sid] || '', q: x.t, ok: !g.fails.length, fails: g.fails, warns: g.warns, cats: g.cats, live: !!ans.live, kind: ans.kind || '', text: o.base ? String(ans.text || '') : String(ans.text || '').slice(0, 2500), why: ans.why || '',
           tools: ans.tools || [], res: resBrief(ans.res), ms: ans.ms, won: Math.round((+ans.won || 0) * 100) / 100, model: ans.model || '', fixed: +ans.fixed || 0, dropped: +ans.dropped || 0, dropped0: +ans.dropped0 || 0,
           rounds: +ans.rounds || 0, pre: +ans.pre || 0, first, preCard: String(ans.preCard || '').slice(0, 120), lat: ans.lat && typeof ans.lat === 'object' ? { srv: (ans.lat.srv || []).slice(0, 6), tool: +ans.lat.tool || 0, pre: +ans.lat.pre || 0, preFail: String(ans.lat.preFail || '').slice(0, 12), first: ans.lat.first == null ? null : +ans.lat.first, firstAi: ans.lat.firstAi == null ? null : +ans.lat.firstAi, via: String(ans.lat.via || '').slice(0, 8), vias: (ans.lat.vias || []).slice(0, 6).map(v => String(v).slice(0, 8)), wkWhy: String(ans.lat.wkWhy || '').slice(0, 12) } : null });   // 느린 곳 숫자로(서버 왕복별 ms·도구 ms·미리 계산) — 12/10 속도 개선
         done++;
@@ -290,8 +292,12 @@ async function main() {
           /* 일반 AI 비교로 떨어졌던 사례(c.base — 대표 12/18 '고쳐서 다시 시험해 통과할 때까지'): 정규식만으로는 '일반 AI보다 못함'을 못 가리므로 같은 대화를 그대로 넘겨 비교(only 에 base·baseweb 가 있을 때만, 회귀 예산 안에서) */
           if (c.base && o.base && KEY.length >= 20 && !r.inconclusive && r.text && regWon + r.won < regBudget) {
             let vb; try { vb = await SIM.vsBase(KEY, r.histBefore || [], c.user, r.text, undefined, !!o.baseweb); } catch (e) { vb = { won: 0, win: null, why: 'err' }; }
-            r.won += +vb.won || 0; r.base = vb.win ? { w: vb.win, miss: vb.miss, plus: vb.plus, why: vb.why, text: String(vb.base || '').slice(0, 900) } : { w: null, why: String(vb.why || 'none').slice(0, 40) };
-            if (vb.win === 'B') { r.fails.push('채점: 일반 AI보다 못함' + (vb.miss && vb.miss.length ? ' — 빠진 것: ' + vb.miss.join(' / ') : '')); r.ok = false; r.regression = c.status === 'fixed'; }
+            r.won += +vb.won || 0;
+            // Replay supplies one fixed context, outside the independent comparison totals.
+            const review = Pair.orderIssue(c.user, r.histBefore || [], r.text) || Pair.orderIssue(c.user, r.histBefore || [], vb.base);
+            r.base = { w: review ? null : vb.win, raw:vb.win, mode:'fixed-context', review, miss:vb.miss, plus:vb.plus, why:vb.why, text:String(vb.base || '') };
+            if (review) { r.fails.push('채점: ' + review); r.ok = false; r.inconclusive = true; }
+            else if (vb.win === 'B') { r.fails.push('채점: 일반 AI보다 못함' + (vb.miss && vb.miss.length ? ' — 빠진 것: ' + vb.miss.join(' / ') : '')); r.ok = false; r.regression = c.status === 'fixed'; }
             else if (!vb.win) { r.fails.push('채점: 일반 비교 누락(판정 보류)'); r.ok = false; r.inconclusive = true; }
           } else if (c.base && o.base) { r.fails.push('채점: 일반 비교 못 함(키·예산·답 없음 — 판정 보류)'); r.ok = false; r.inconclusive = true; }
           delete r.histBefore;
@@ -311,8 +317,11 @@ async function main() {
   meta.dialog = G.dialogEvidence(rows, convs.map(c => c.sim ? { sid:c.sid, n:c.T } : { sid:c[0].sid, n:c.length }));
   console.log(G.dialogNote(meta.dialog));
   { const mc = {}; rows.forEach(r => { if (r && r.model) mc[r.model] = (mc[r.model] || 0) + 1; }); if (Object.keys(mc).length) { meta.models = mc; console.log(`답 모델: ${Object.entries(mc).map(([k, v]) => k + ' ' + v + '턴').join(' · ')}${o.luna ? ' (only=luna — 기본 모델만 강제)' : ''}`); } }
-  if (simStat.baseN) { meta.base = { n: simStat.baseN, ours: simStat.baseA || 0, tie: simStat.basetie || 0, base: simStat.baseB || 0 };
-    console.log(`일반 AI 비교(같은 모델·집예보 자료 없이${o.baseweb ? "·웹 검색 켬" : ""}): ${simStat.baseN}건 중 집예보가 나음 ${meta.base.ours} · 비슷함 ${meta.base.tie} · 일반 AI가 나음 ${meta.base.base}(${Math.round(meta.base.base / simStat.baseN * 1000) / 10}%)`); }
+  if (o.base && NT) {
+    meta.base = Pair.totals(rows, NT);
+    const v = meta.base;
+    console.log(`일반 AI 비교(같은 모델 지정 ${o.luna ? '켜짐' : '꺼짐'} · 일반 AI 웹 검색 ${o.baseweb ? '켜짐' : '꺼짐'} · 각자 대화 이력) 계획 ${v.planned} · 미실행 ${v.notRun} · 답 누락 ${v.missing} · 판정 보류 ${v.review} · 유효 ${v.n}건 중 집예보 우세 ${v.ours} · 비슷함 ${v.tie} · 일반 AI 우세 ${v.base}`);
+  }
   if (SIMN) {   // 사용자 역할 시험 요약: 채점 AI 평균(0~8)·대화별·페르소나별
     const J = rows.filter(r => r.judge), avg = xs => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 100) / 100 : 0, by = {};
     rows.forEach(r => { const b = by[r.domain] = by[r.domain] || { n: 0, ok: 0, s: [] }; b.n++; if (r.ok) b.ok++; if (r.judge) b.s.push(r.judge.s); });
