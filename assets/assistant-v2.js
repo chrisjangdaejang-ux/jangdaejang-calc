@@ -13,6 +13,7 @@
   const TL_ = o => (o && o.TL) || root.JDJ_ATOOLS || (typeof require === 'function' ? require('./assistant-tools.js') : null);
 
   /* 도구 계약 — 결과를 크게 바꾸는 입력(AI 가 사용자 말에서 찾지 못해 비워 둔 것). 사용자가 '대충'을 원하면 AI 가 assume(가정 한 줄)을 넣어 부르므로 그때는 계산 */
+  const EXPU = /(모르|몰라|모름|기억\s*(안|이\s*안)|없어요|없어|없음|안\s*남|영수증\s*없|추정|대충|대략)/;
   const ROUGH = /(대충|대략|어림|대강|가정해|가정하고|예시로|아무\s*가정|모르겠는데\s*그냥|러프)/;
   const KINDS_NONHOUSE = /^(offi|comm|building|land|farmland)$/;
   const NEED = {
@@ -75,11 +76,14 @@
       const used = [];
       /* 가정(assume)은 사용자가 '대충·대략'을 원했을 때만(대표 원칙 · 12/24 상계동: 소득을 말하지 않았는데 'AI 가 연소득 6,500만 원 가정' 대출 한도·집값 상한이 붙어
          본문의 '현금만으로 상한'과 숫자가 섞이던 것) — 아니면 assume 을 빼고 계약대로 되묻기 */
+      const userAll = [t].concat(turns.filter(x => x.r === 'u').slice(-4).map(x => x.t)).join(' ');
       const rough = ROUGH.test([t].concat(turns.filter(x => x.r === 'u').slice(-3).map(x => x.t)).join(' '));
       const run = async (name, args0) => {
         if (!T || !T.TOOLS || !T.TOOLS[name]) return { ok: false, why: 'unknown' };
         const args = Object.assign({}, args0 || {}); if (!rough && args.assume != null && !/경우별/.test(String(args.assume))) delete args.assume;
-        if (!rough && args.rough === 'y') delete args.rough;   // 청약 가점 범위(14~76점 등)도 사용자가 대충을 원할 때만 — 아니면 빠진 항목을 물음(ChatGPT 18:33 반례)   // '경우별 비교'(1·2·3주택 표)는 가정이 아니라 비교 — 통과
+        if (!rough && args.rough === 'y') delete args.rough;
+        /* 필요경비 '모름'(exp_unknown)도 사용자가 모른다고 했을 때만(대표 12/24 10:50: 먼저 묻고, 모르면 추정) — AI 가 스스로 '모름'으로 넣어 묻지 않고 추정하던 것(3차 매트릭스 TAX-T7) */
+        if (args.exp_unknown === 'y' && !EXPU.test(userAll)) delete args.exp_unknown;   // 청약 가점 범위(14~76점 등)도 사용자가 대충을 원할 때만 — 아니면 빠진 항목을 물음(ChatGPT 18:33 반례)   // '경우별 비교'(1·2·3주택 표)는 가정이 아니라 비교 — 통과
         /* 주소 번지: 서버가 AI 에 보내기 전 번지를 ○로 가림(개인정보) → 조회는 이 기기에서 사용자가 쓴 원래 주소로(v1 과 같은 방식 · 12/24 v2 매트릭스 '회진리 산 23번지'가 '주소를 찾지 못했어요') */
         if (name === 'parcel_info') { const AP = root.JDJ_APARCEL || (typeof require === 'function' ? (() => { try { return require('./asst-parcel.js'); } catch (e) { return null; } })() : null);
           const pp = AP && ((AP.want && AP.want(t)) || (AP.parse && AP.parse(t))); if (pp && pp.addr) args.addr = pp.addr; }

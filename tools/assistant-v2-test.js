@@ -106,6 +106,12 @@ function fakeGw(calls, finalOf) {
     const out = JSON.parse(F.sent[1].items.find(i => i.type === 'function_call_output').output);
     const cs = (out.value && out.value.cases) || [];
     check('⑫ 경우별: need houses + 1·2·3주택 계산(같은 세금 엔진) · 답 숫자 검사 통과', out.why === 'need' && cs.map(x => x.houses).join() === '1,2,3' && cs[0].total === 220 && cs[2].total === 1680 && /1,680만 원/.test(r.msgs[0].hy.t), out); }
+  /* ⑬ 필요경비 '모름'(exp_unknown)은 사용자가 모른다고 했을 때만 도구에 감(먼저 묻기 — 대표 12/24 10:50) */
+  { const seen = []; const TLx = { NAMES: ['transfer_tax'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async c => { seen.push(c.args.exp_unknown); return { ok: false, why: 'need', need: ['exp'] }; } };
+    const a = { acq: '2021-03', acqp: 50000, salep: 60000, hh: 1, kind: 'comm', exp_unknown: 'y' };
+    await V2.create({ gw: fakeGw([['transfer_tax', a]], () => '필요경비를 알려 주세요.').gw, E, TL: TLx }).handle('부산 수영구 상가 5억에 사서 6억에 팔면 양도세?', null, {});
+    await V2.create({ gw: fakeGw([['transfer_tax', a]], () => '추정으로 …').gw, E, TL: TLx }).handle('필요경비는 몰라요', null, { turns: [{ r: 'u', t: '부산 수영구 상가 5억에 사서 6억에 팔면 양도세?' }, { r: 'b', t: '필요경비를 알려 주세요.' }] });
+    check('⑬ exp_unknown: 사용자가 모른다고 하기 전엔 빼고(먼저 묻기) · "몰라요" 뒤에는 그대로(추정 계산)', seen.length === 2 && seen[0] === undefined && seen[1] === 'y', seen); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })();
