@@ -43,5 +43,9 @@ const call = a => TL.run({ id: 'b', tool: 'budget_search', args: a }, E);
   check("'서울 상계동'(시·도+동 일치)은 상계동 후보 그대로", ss.ok && JSON.stringify(ss.value.items.map(x => x.apt)) === JSON.stringify(r.value.items.map(x => x.apt)));
   const hs = await call({ deal: 'sale', max: 30000, region: '해운대구 상계동' });
   check("'해운대구 상계동'(구와 동 불일치)도 되물음", !hs.ok && hs.why === 'need' && /찾지 못했어요/.test(hs.ask.t), hs);
+  /* 전월세도 같은 교집합 검증(12/24 독립 검토 반례 — 전월세 경로는 교집합이 없어도 원래 지역·역 검색으로 진행) */
+  { const w1 = await call({ deal: 'wolse', rent_max: 100, region: '부산 상계동' }), w2 = await call({ deal: 'jeonse', max: 20000, region: '부산 대치동', kind: 'villa' }), w3 = await call({ deal: 'jeonse', max: 30000, region: '서울 노원구 상계동' });
+    check("전월세: '부산 상계동 월세 100만 원 이하'·'부산 대치동 빌라 전세 2억'은 되물음(다른 지역 결과 없음)", w1.ok === false && w1.why === 'need' && /찾지 못했어요/.test(w1.ask.t) && w2.ok === false && w2.why === 'need' && /찾지 못했어요/.test(w2.ask.t), [w1, w2]);
+    check("전월세: '서울 노원구 상계동 전세 3억'은 되묻지 않고 노원구 상계동으로 찾음", !(w3.ok === false && w3.why === 'need') && /노원구/.test(JSON.stringify(w3.value || {})) && /상계동/.test(JSON.stringify(w3.value || {})), w3); }
   console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);
 })();

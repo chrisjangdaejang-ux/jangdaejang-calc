@@ -45,6 +45,21 @@
     for (const w of words) { const codes = ent.filter(x => (x[1] || []).indexOf(w) >= 0).map(x => x[0]); if (codes.length) return { dong: w, codes, rest: String(a.region || '').replace(w, '').trim() }; }
     return null;
   }
+  /** 지역 글 + 동 이름 → { rg, dong } 또는 { need } — 매매·전월세가 같은 함수(12/24 독립 검토 반례: 전월세에 교집합 검증이 없어 '부산 상계동 월세'가 서울로 가던 것)
+      말한 시·도·구와 동 코드는 늘 교집합: 없으면 다른 지역으로 바꾸지 않고 되물음 · 여러 곳이면 되물음 */
+  async function dongScope(a, E, ix, AR) {
+    const BJ = await bjdOf(E), dg = dongOf(a, BJ);
+    let rg = AR.regionOf(String(dg && dg.rest != null ? dg.rest : a.region || '').replace(/^seoul$/i, '서울').replace(/^busan$/i, '부산'), ix);
+    /* 말한 시·도·구와 동 코드는 늘 교집합(12/24 12:33 독립 검토 반례 — '부산 상계동'이 서울 노원구로, '부산 대치동'이 서울 강남구로 바뀌던 것): 교집합이 없으면 다른 지역으로 바꾸지 않고 되물음 */
+    if (dg && dg.codes.length) { const sgN = c => ((ix.sgg || {})[c] || {}), inRg = !rg ? dg.codes
+        : rg.kind === 'sgg' ? dg.codes.filter(c => rg.codes.indexOf(c) >= 0)
+        : rg.kind === 'sido' ? dg.codes.filter(c => sgN(c).sido === rg.name)
+        : rg.kind === 'amb' ? dg.codes.filter(c => (rg.cands || []).some(x => x.sido === sgN(c).sido && x.name === sgN(c).name)) : dg.codes;
+      if (rg && !inRg.length) return { need: { ok: false, why: 'need', need: ['region'], ask: { t: `'${rg.name || rg.short || ''}'에서는 '${dg.dong}'을(를) 찾지 못했어요. ${dg.codes.slice(0, 3).map(c => sgN(c).sido + ' ' + sgN(c).name + ' ' + dg.dong).join(' · ')} 중 하나인가요, 아니면 다른 동인가요?`, why: '이걸 여쭤보는 이유: 말씀하신 지역과 동 이름이 맞지 않아, 다른 지역 후보를 임의로 보여 드리지 않으려고요' } } };
+      if (inRg.length === 1) rg = { kind: 'sgg', codes: inRg.slice(0, 1), name: sgN(inRg[0]).name || '' };
+      else if (inRg.length > 1) return { need: { ok: false, why: 'need', need: ['region'], ask: { t: `'${dg.dong}'은(는) 여러 지역에 있어요. ${inRg.slice(0, 4).map(c => ((ix.sgg || {})[c] || {}).sido + ' ' + ((ix.sgg || {})[c] || {}).name).join(' · ')} 중 어디인가요?`, why: '이걸 여쭤보는 이유: 같은 동 이름이 다른 시·군·구에도 있어요' } } }; }
+    return { rg, dong: dg && dg.codes.length ? dg.dong : '' };
+  }
   async function run(a, E) {
     const AR = root.JDJ_ARANK || req('./asst-rank.js'), TR = root.JDJ_TRANSIT || req('./asst-transit.js'), AT = root.JDJ_ATOOLS || req('./assistant-tools.js');
     const ix = E && (E.ix || (E.ixP ? await E.ixP() : null));
@@ -56,17 +71,10 @@
     if (a.kind && a.kind !== 'apt') return { ok: false, why: 'nomatch', value: { head: '매매는 아파트만 찾아요(빌라·오피스텔·단독은 전세·월세만)', next: '빌라·오피스텔·상가 매매는 nonres_rank(kind villa·offi·shop, 같은 price_min·price_max)로 지역별 실거래 예를 찾으세요.' } };
     /* 동(법정동)까지 말한 경우(대표 12/24 '상계동에서 5억원으로 투자하면 좋을 아파트' — 동 이름만이면 지역을 못 찾고, '노원구 상계동'이면 구 전체(월계동까지)를 보여 주던 것):
        행정안전부 법정동 목록(assets/bjd.json — 지도·시세 질문과 같은 파일)으로 동 → 시·군·구를 찾고 단지를 그 동으로 거름 */
-    const BJ = await bjdOf(E), dg = dongOf(a, BJ);
-    let rg = AR.regionOf(String(dg && dg.rest != null ? dg.rest : a.region || '').replace(/^seoul$/i, '서울').replace(/^busan$/i, '부산'), ix);
-    /* 말한 시·도·구와 동 코드는 늘 교집합(12/24 12:33 독립 검토 반례 — '부산 상계동'이 서울 노원구로, '부산 대치동'이 서울 강남구로 바뀌던 것): 교집합이 없으면 다른 지역으로 바꾸지 않고 되물음 */
-    if (dg && dg.codes.length) { const sgN = c => ((ix.sgg || {})[c] || {}), inRg = !rg ? dg.codes
-        : rg.kind === 'sgg' ? dg.codes.filter(c => rg.codes.indexOf(c) >= 0)
-        : rg.kind === 'sido' ? dg.codes.filter(c => sgN(c).sido === rg.name)
-        : rg.kind === 'amb' ? dg.codes.filter(c => (rg.cands || []).some(x => x.sido === sgN(c).sido && x.name === sgN(c).name)) : dg.codes;
-      if (rg && !inRg.length) return { ok: false, why: 'need', need: ['region'], ask: { t: `'${rg.name || rg.short || ''}'에서는 '${dg.dong}'을(를) 찾지 못했어요. ${dg.codes.slice(0, 3).map(c => sgN(c).sido + ' ' + sgN(c).name + ' ' + dg.dong).join(' · ')} 중 하나인가요, 아니면 다른 동인가요?`, why: '이걸 여쭤보는 이유: 말씀하신 지역과 동 이름이 맞지 않아, 다른 지역 후보를 임의로 보여 드리지 않으려고요' } };
-      if (inRg.length === 1) rg = { kind: 'sgg', codes: inRg.slice(0, 1), name: sgN(inRg[0]).name || '' };
-      else if (inRg.length > 1) return { ok: false, why: 'need', need: ['region'], ask: { t: `'${dg.dong}'은(는) 여러 지역에 있어요. ${inRg.slice(0, 4).map(c => ((ix.sgg || {})[c] || {}).sido + ' ' + ((ix.sgg || {})[c] || {}).name).join(' · ')} 중 어디인가요?`, why: '이걸 여쭤보는 이유: 같은 동 이름이 다른 시·군·구에도 있어요' } }; }
-    const dongF = dg ? dg.dong : '';
+    const DS = await dongScope(a, E, ix, AR);
+    if (DS.need) return DS.need;
+    let rg = DS.rg;
+    const dongF = DS.dong;
     if (!rg) return { ok: false, why: 'need', need: ['region'], ask: { t: '어느 지역(시·도나 시·군·구)에서 찾을까요?', why: '이걸 여쭤보는 이유: 지역마다 거래된 단지와 가격이 달라서 후보가 달라져요' } };
     if (rg.kind === 'amb') return { ok: false, why: 'need', need: ['region'], ask: { t: `같은 이름의 구가 여러 시·도에 있어요. ${rg.cands.slice(0, 4).map(c => c.sido + ' ' + c.name).join(' · ')} 중 어디인가요?` } };
     const codes = rg.kind === 'sgg' ? rg.codes.slice() : Object.keys(ix.sgg || {}).filter(c => (ix.sgg[c].sido === rg.name));
@@ -328,13 +336,7 @@
     let rg = rtxt && !(stw && !a.station && stNm(rtxt) === stw) ? AR.regionOf(rtxt, ix) : null;
     /* 동 이름(전월세도 — 대표 12/24 상계동): 동이 역 이름(상계역)과 겹쳐도 사용자가 '동'이라 말했으면 동으로(역은 station 칸에 넣은 경우만) */
     let dongF = '';
-    { const BJ = await bjdOf(E), dg = dongOf(a, BJ);
-      if (dg && dg.codes.length) {
-        const rg0 = dg.rest ? AR.regionOf(dg.rest.replace(/^seoul$/i, '서울').replace(/^busan$/i, '부산'), ix) : null;
-        const inRg = rg0 && rg0.kind === 'sgg' ? dg.codes.filter(c => rg0.codes.indexOf(c) >= 0) : rg0 && rg0.kind === 'sido' ? dg.codes.filter(c => ((ix.sgg || {})[c] || {}).sido === rg0.name) : dg.codes;
-        if (inRg.length === 1) { rg = { kind: 'sgg', codes: inRg.slice(0, 1), name: ((ix.sgg || {})[inRg[0]] || {}).name || '' }; dongF = dg.dong; if (!a.station) stw = ''; }
-        else if (inRg.length > 1 && !a.station && !(rg0 && rg0.kind === 'sgg')) return { ok: false, why: 'need', need: ['region'], ask: { t: `'${dg.dong}'은(는) 여러 지역에 있어요. ${inRg.slice(0, 4).map(c => ((ix.sgg || {})[c] || {}).sido + ' ' + ((ix.sgg || {})[c] || {}).name).join(' · ')} 중 어디인가요?`, why: '이걸 여쭤보는 이유: 동마다 실제 계약된 건물과 가격이 달라서 후보가 달라져요' } };
-      } }
+    if (rtxt && dongOf(a, await bjdOf(E))) { const DS = await dongScope(a, E, ix, AR); if (DS.need) return DS.need; rg = DS.rg; dongF = DS.dong; if (!a.station) stw = ''; }
     if (rg && rg.kind === 'amb') return { ok: false, why: 'need', need: ['region'], ask: { t: `같은 이름의 구가 여러 시·도에 있어요. ${rg.cands.slice(0, 4).map(c => c.sido + ' ' + c.name).join(' · ')} 중 어디인가요?` } };
     const rgSid = rg ? (rg.id || sidoOfCode(ix, rg.codes[0])) : '';
     let stn = null;
@@ -368,7 +370,7 @@
     if (stn) {
       const near = {}; for (const dk of Object.keys(D)) { const c = dk.split('|')[0], m = TR.hav(D[dk].c, stn.xy); if (m <= NEAR_GU_R && (near[c] == null || m < near[c])) near[c] = m; }
       codes = Object.keys(near).sort((x, y) => near[x] - near[y]);
-      if (rg && rg.kind === 'sgg') { const both = codes.filter(c => rg.codes.indexOf(c) >= 0); codes = both.length ? both : rg.codes.slice(); }
+      if (rg && rg.kind === 'sgg') { const both = codes.filter(c => rg.codes.indexOf(c) >= 0); if (!both.length && a.region) return { ok: false, why: 'need', need: ['region'], ask: { t: `${stn.n}은(는) ${rg.name}에 있지 않아요. ${stn.n} 근처와 ${rg.name} 중 어디에서 찾을까요?`, why: '이걸 여쭤보는 이유: 말씀하신 역과 지역이 맞지 않아, 임의로 한쪽을 고르지 않으려고요' } }; codes = both.length ? both : rg.codes.slice(); }
       if (!codes.length) codes = rg && rg.kind === 'sgg' ? rg.codes.slice() : [];
     } else codes = rg.kind === 'sgg' ? rg.codes.slice() : Object.keys(ix.sgg || {}).filter(c => ix.sgg[c].sido === rg.name);
     let skipped = [];

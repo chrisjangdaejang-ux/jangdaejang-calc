@@ -49,7 +49,7 @@ function fakeGw(calls, finalOf) {
   /* ⑤ 서버·화면 연결 */
   { const SRV = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8'), WK = fs.readFileSync(path.join(__dirname, '..', 'worker', 'src', 'index.js'), 'utf8'), BLD = fs.readFileSync(path.join(__dirname, '..', 'worker', 'build.js'), 'utf8');
     check('⑤ 서버: LLM_SYS_V2(지시문 한 장 — 이해·도구·되묻기·숫자·답 모양·판단·금지) · mode v2 만 · 사용자 메시지 v2(오늘·대화·새 문장) · 구글 서버·새 서버 같게',
-      /const LLM_SYS_V2 = \[/.test(SRV) && /instructions: v2 \? LLM_SYS_V2 : LLM_SYS/.test(SRV) && /if \(s\.mode === 'v2'\)/.test(SRV) && /llmPayload\(kind, tier, input, tools, round, devKey, b\.mode === 'v2'/.test(SRV) && /b\.mode === 'v2' \? 'v2' : ''/.test(WK) && /'LLM_SYS_V2'/.test(BLD));
+      /const LLM_SYS_V2 = \[/.test(SRV) && /instructions: base \? LLM_SYS_BASE : v2 \? LLM_SYS_V2 : LLM_SYS/.test(SRV) && /const base = v2 && !\(tools && tools.length\)/.test(SRV) && /'LLM_SYS_BASE'/.test(BLD) && /if \(s\.mode === 'v2'\)/.test(SRV) && /llmPayload\(kind, tier, input, tools, round, devKey, b\.mode === 'v2'/.test(SRV) && /b\.mode === 'v2' \? 'v2' : ''/.test(WK) && /'LLM_SYS_V2'/.test(BLD));
     const IX = fs.readFileSync(path.join(__dirname, '..', 'assistant', 'index.html'), 'utf8'), GD = fs.readFileSync(path.join(__dirname, '..', 'assets', 'guide.js'), 'utf8');
     check('⑤ 화면: 기본 꺼짐 · ?v2=1·기기 jdj_v2·설정 ASST_V2 로 켬 · 켜면 길잡이의 낱말 규칙 경로를 건너뛰고 바로 AI 한 경로', /function v2On\(\)/.test(IX) && /CFG\.ASST_V2 === true/.test(IX) && /\(v2On\(\) \? HYV2 : HY\)\.handle/.test(IX) && /assistant-v2\.js\?v=/.test(IX) && /if \(aiOn && o\.hybrid && o\.v2On && o\.v2On\(\)\)/.test(GD)); }
   /* ⑥ 규칙이 AI 인자를 덮지 않음(도구 층 발견 12/24: v1 은 사용자 글에 면적이 없으면 AI 가 넣은 over85='y' 를 지워 늘 85㎡ 이하로 계산) */
@@ -78,6 +78,11 @@ function fakeGw(calls, finalOf) {
     await V2.create({ gw: F2.gw, E, TL: AT }).handle('대충 연봉 평균으로 가정해서 얼마까지 살 수 있어?', null, {});
     const out2 = JSON.parse(F2.sent[1].items.find(i => i.type === 'function_call_output').output);
     check('⑨ 사용자가 대충을 원하지 않으면 AI 의 assume 을 빼고 되묻기(need income) · 대충이면 가정대로 계산', out.ok === false && out.need.indexOf('income') >= 0 && /소득을 알려/.test(r.msgs[0].hy.t) && out2.why !== 'need', [out, out2.why]); }
+  /* ⑩ 주소 번지는 서버가 가려 AI 에 ○로 감 → 조회는 이 기기에서 원래 주소로(v1 과 같은 방식) */
+  { const seen = []; const TLp = { NAMES: ['parcel_info'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async c => { seen.push(c.args.addr); return { ok: true, value: { head: '필지' }, basis: ['필지'] }; } };
+    const F = fakeGw([['parcel_info', { addr: '전남 화순군 회진리 산 ○번지' }]], () => '공시지가는 …');
+    await V2.create({ gw: F.gw, E, TL: TLp }).handle('전남 화순군 회진리 산 23번지 시세 얼마야?', null, {});
+    check('⑩ parcel_info: AI 가 넣은 가린 주소(○) 대신 사용자가 쓴 원래 주소로 조회', seen[0] === '전남 화순군 회진리 산 23', seen); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })();
