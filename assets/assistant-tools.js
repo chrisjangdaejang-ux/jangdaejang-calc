@@ -754,7 +754,7 @@
       if (APX && E && (E.landAddrFull || typeof window !== 'undefined')) {
         const B = await APX.build(String(a.addr) + ' 시세', E).catch(() => null);
         if (B && B.rewrite) return { ok: false, why: 'apt', need: ['danji'], value: { msg: `이 주소는 아파트 단지예요. danji_find·recent_trades 로 "${B.rewrite.replace(/\s*시세$/, '')}" 단지 시세를 확인하세요.` } };
-        if (B && B.fail === 'notfound') return { ok: false, why: 'need', need: ['addr'], value: { msg: '주소를 찾지 못했어요 — 시·군·구와 동·리, 번지(또는 도로명·건물 번호)를 함께 알려 주세요' } };
+        if (B && B.fail === 'notfound') return { ok: false, why: 'need', need: ['addr'], value: { msg: '주소 검색에서 이 주소를 찾지 못했어요 — 번지는 사용자 글 그대로 조회했어요(대화에 ○로 보이는 것은 개인정보 가림일 뿐 번지가 빠진 게 아님). 시·군·구와 읍·면·동·리 이름이 맞는지(예: 같은 이름의 리가 다른 군에 있는지) 확인해 달라고 하세요' } };   // v2 매트릭스 12/24: AI 가 ○ 를 보고 "번지를 알려 주세요"로 잘못 묻던 것
         if (B && B.pre) { const h = B.msgs[0].hy; return { ok: true, value: Object.assign({}, B.pre.r.value, { links: h.links || [] }), tradeTables: h.tradeTables, links: h.links || [], asOf: (h.asOf || []).join(' · '), src: h.src || [], basis: ['국토교통부 건축물대장·실거래가 신고 자료 — 집예보 조회(지번 가림)'], parcelSt: B.st, parcelAsk: String(h.t || '').split('\n\n').pop() }; }
       }
       const F = (E && E.landAddr) || (async addr => { const r = await fetch(API0() + '?action=landAddr&addr=' + encodeURIComponent(addr)); return r.ok ? r.json() : null; });

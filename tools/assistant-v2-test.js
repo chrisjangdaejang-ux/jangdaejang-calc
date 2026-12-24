@@ -83,6 +83,29 @@ function fakeGw(calls, finalOf) {
     const F = fakeGw([['parcel_info', { addr: '전남 화순군 회진리 산 ○번지' }]], () => '공시지가는 …');
     await V2.create({ gw: F.gw, E, TL: TLp }).handle('전남 화순군 회진리 산 23번지 시세 얼마야?', null, {});
     check('⑩ parcel_info: AI 가 넣은 가린 주소(○) 대신 사용자가 쓴 원래 주소로 조회', seen[0] === '전남 화순군 회진리 산 23', seen); }
+  /* ⑪ 대화 상태(ChatGPT 18:33 반례): 직전 답의 도구·조건·후보가 다음 턴 AI 요청에 그대로(유형 아파트 유지) · 최근 비서 답은 길게(f:1) · 가점 범위는 대충일 때만 */
+  { const seen = [];
+    const TLb = { NAMES: ['budget_search', 'chungyak'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async c => { seen.push(c); return c.tool === 'budget_search' ? { ok: true, value: { head: '부산 해운대구 좌동 아파트 매매 4억 원 이하 — 후보 4곳 중 4곳', items: [{ dong: '좌동', apt: '벽산2', area: 59.7, price: 32500, jr_pct: 67, jeonse_est: 21775, gap_est: 10725 }] }, basis: ['b'] } : { ok: false, why: 'need', need: ['nohome_years'] }; } };
+    const F = fakeGw([['budget_search', { deal: 'sale', region: '좌동', max: 40000, kind: 'apt' }]], () => '좌동 4억 이하 아파트 후보는 벽산2 등이에요.');
+    const H = V2.create({ gw: F.gw, E, TL: TLb });
+    const r1 = await H.handle('부산 해운대 좌동 4억 투자용 아파트 추천해줘', null, {});
+    const n1 = F.sent.length;
+    await H.handle('전세 끼고 사면 실제로 얼마 필요해?', null, { turns: [{ r: 'u', t: '부산 해운대 좌동 4억 투자용 아파트 추천해줘' }, { r: 'b', t: r1.msgs[0].hy.t }] });
+    const st = F.sent.slice(n1).find(b => b.start).start, st1 = F.sent.find(b => b.start).start;
+    check('⑪ 이어 묻기: 직전 답의 도구·조건·후보(아파트 벽산2·갭 어림)를 ctx 로 · 직전 비서 답 f:1 · 첫 턴엔 ctx 없음', /budget_search/.test(st.ctx || '') && /"kind":"apt"/.test(st.ctx) && /벽산2/.test(st.ctx) && /gap_est/.test(st.ctx) && st.turns.filter(x => x.r === 'b').every(x => x.f === 1) && !st1.ctx, [st1.ctx, st]);
+    seen.length = 0;
+    const F3 = fakeGw([['chungyak', { birth: '1990', rough: 'y' }]], () => '무주택 기간을 알려 주세요.');
+    await V2.create({ gw: F3.gw, E, TL: TLb }).handle('분당 청약 가점 몇 점이야?', null, {});
+    const seen3 = seen.slice(); seen.length = 0;
+    const F4 = fakeGw([['chungyak', { birth: '1990', rough: 'y' }]], () => '대략 …');
+    await V2.create({ gw: F4.gw, E, TL: TLb }).handle('대충 몇 점인지 범위로 알려줘', null, {});
+    check('⑪ 가점 범위(rough)는 사용자가 대충을 원할 때만 도구에 감', seen3.length === 1 && seen3[0].args.rough === undefined && seen.length === 1 && seen[0].args.rough === 'y', [seen3, seen]); }
+  /* ⑫ 취득세에서 빠진 것이 집 수뿐이면 1·2·3주택 경우별 계산을 함께(한 가지 가정으로 결론 내지 않고 되묻되 쓸모 있는 답 먼저) */
+  { const F = fakeGw([['acq_tax', { price: 20000, kind: 'villa', gu: '수성구' }]], vs => '1주택이면 220만 원, 3주택이면 1,680만 원이에요. 몇 주택이 되시나요?');
+    const r = await V2.create({ gw: F.gw, E, TL: AT }).handle('대구 수성구 빌라 2억 사면 취득세?', null, {});
+    const out = JSON.parse(F.sent[1].items.find(i => i.type === 'function_call_output').output);
+    const cs = (out.value && out.value.cases) || [];
+    check('⑫ 경우별: need houses + 1·2·3주택 계산(같은 세금 엔진) · 답 숫자 검사 통과', out.why === 'need' && cs.map(x => x.houses).join() === '1,2,3' && cs[0].total === 220 && cs[2].total === 1680 && /1,680만 원/.test(r.msgs[0].hy.t), out); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })();

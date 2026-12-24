@@ -54,30 +54,54 @@
        expAskFirst: 대표 12/24 10:50 양도세·매도 정산 필요경비는 먼저 묻고(need), 모르면 추정값으로 계산하되 추정이라 밝힘(#589 transfer_tax·sell_settle exp/exp_unknown) */
     const EV = Object.create(E); EV.expAskFirst = 1;
     const uniq = a => a.filter((x, i) => x && a.indexOf(x) === i);
+    let last = null;   // 직전 답의 { key: 답 앞부분, ctx: 도구·조건·후보 요약 } — 이 대화 화면 안에서만(저장 안 함)
+    /** 도구 결과 → 다음 턴에 넘길 짧은 사실(도구·인자·머리말·후보 6곳 핵심 값) */
+    const ctxOf = results => results.filter(x => x && x.r && x.r.ok && x.tool).slice(0, 4).map(x => {
+      const v = x.r.value || {}, its = Array.isArray(v.items) ? v.items.slice(0, 6).map(it => { const o = {}; ['gu', 'dong', 'apt', 'name', 'kind', 'band', 'area', 'price', 'dep', 'rent', 'jr_pct', 'jeonse_est', 'gap_est', 'built', 'hh', 'at', 'trades6', 'no'].forEach(k => { if (it[k] != null && it[k] !== '') o[k] = it[k]; }); return o; }) : null;
+      const a = Object.assign({}, x.args || {}); delete a.assume;
+      return `${x.tool} ${JSON.stringify(a)} → ${String(v.head || (x.r.basis || [])[0] || '').slice(0, 160)}${its ? ' · 후보 ' + JSON.stringify(its) : ''}`;
+    }).join('\n').slice(0, 1500);
     async function handle(text, hst, info) {
       info = info || {};
       const t = mask(String(text || '').trim()); if (!t) return null;
       /* 법정동 사전을 미리(도구들이 동 이름 '둔산동'을 시·군·구로 — 화면 캐시라 두 번째부터는 바로) */
       if (E.bjd && !root.JDJ_BJD) { try { const B = await E.bjd(); if (B) root.JDJ_BJD = B; } catch (e) { /* 없으면 구 이름만 */ } }
       const turns = (info.turns || []).filter(x => x && x.t).map(x => ({ r: x.r === 'u' ? 'u' : 'b', t: mask(String(x.t)), f: x.f, k: x.k }));
+      /* 대화 상태(ChatGPT 12/24 18:33 반례 — '좌동 4억 아파트' 뒤 '전세 끼고 사면 얼마 필요해?'가 빌라로 바뀜): 최근 비서 답 2개는 길게(f:1)
+         + 직전 답의 집예보 자료(도구·조건·후보 — 유형·지역·예산)를 AI 에 그대로 넘겨 AI 가 이어 판단(규칙으로 고치지 않음) */
+      { let k = 2; for (let i = turns.length - 1; i >= 0 && k > 0; i--) if (turns[i].r === 'b') { turns[i].f = 1; k--; } }
+      const lastBot = turns.filter(x => x.r === 'b').pop();
+      const ctx = last && lastBot && lastBot.t.indexOf(last.key) >= 0 ? last.ctx : '';
       const used = [];
       /* 가정(assume)은 사용자가 '대충·대략'을 원했을 때만(대표 원칙 · 12/24 상계동: 소득을 말하지 않았는데 'AI 가 연소득 6,500만 원 가정' 대출 한도·집값 상한이 붙어
          본문의 '현금만으로 상한'과 숫자가 섞이던 것) — 아니면 assume 을 빼고 계약대로 되묻기 */
       const rough = ROUGH.test([t].concat(turns.filter(x => x.r === 'u').slice(-3).map(x => x.t)).join(' '));
       const run = async (name, args0) => {
         if (!T || !T.TOOLS || !T.TOOLS[name]) return { ok: false, why: 'unknown' };
-        const args = Object.assign({}, args0 || {}); if (!rough && args.assume != null && !/경우별/.test(String(args.assume))) { delete args.assume; delete args.rough; }   // '경우별 비교'(1·2·3주택 표)는 가정이 아니라 비교 — 통과
+        const args = Object.assign({}, args0 || {}); if (!rough && args.assume != null && !/경우별/.test(String(args.assume))) delete args.assume;
+        if (!rough && args.rough === 'y') delete args.rough;   // 청약 가점 범위(14~76점 등)도 사용자가 대충을 원할 때만 — 아니면 빠진 항목을 물음(ChatGPT 18:33 반례)   // '경우별 비교'(1·2·3주택 표)는 가정이 아니라 비교 — 통과
         /* 주소 번지: 서버가 AI 에 보내기 전 번지를 ○로 가림(개인정보) → 조회는 이 기기에서 사용자가 쓴 원래 주소로(v1 과 같은 방식 · 12/24 v2 매트릭스 '회진리 산 23번지'가 '주소를 찾지 못했어요') */
         if (name === 'parcel_info') { const AP = root.JDJ_APARCEL || (typeof require === 'function' ? (() => { try { return require('./asst-parcel.js'); } catch (e) { return null; } })() : null);
           const pp = AP && ((AP.want && AP.want(t)) || (AP.parse && AP.parse(t))); if (pp && pp.addr) args.addr = pp.addr; }
-        const c = contract(name, args); if (c) { used.push({ tool: name, args, r: c }); return c; }
+        const c = contract(name, args);
+        if (c) {
+          /* 경우별 계산(ChatGPT·대표 원칙 — 한 가지 가정으로 결론 내지 않고 되묻되 쓸모 있는 답을 먼저): 취득세에서 빠진 것이 집 수뿐이면 1·2·3주택을 모두 계산해 표 재료로 함께 */
+          if (name === 'acq_tax' && c.need.join() === 'houses' && args.price) {
+            const cases = [];
+            for (const h of [1, 2, 3]) { let x = null; try { x = await T.run({ id: 'v2c', tool: name, args: Object.assign({}, args, { houses: h }) }, EV); } catch (e) { x = null; }
+              if (x && x.ok && x.value) cases.push({ houses: h, total: x.value.total, rate: x.value.rate != null ? x.value.rate : undefined, head: x.value.head || undefined }); }
+            const wn = v => (T.won ? T.won(v) : v + '만 원');
+            if (cases.length) { c.value = { cases: cases.map(x => Object.assign({}, x, { total_txt: wn(x.total) })), msg: '산 뒤 집 수를 모르니 경우별 계산(cases)을 표로 먼저 보여 주고 어느 경우인지 물으세요 — 한 경우를 골라 결론 내지 마세요' }; c.basis = cases.map(x => `${x.houses}주택이면 합계 ${wn(x.total)}`); }
+          }
+          used.push({ tool: name, args, r: c }); return c;
+        }
         let r; try { r = await T.run({ id: 'v2', tool: name, args: args || {} }, EV); } catch (e) { r = { ok: false, why: 'fail' }; }
         used.push({ tool: name, args, r }); return r;
       };
       let r = null;
       /* 비교 시험용 '도구 없는 같은 모델'(일반 AI 기준답) — 시험 브라우저(jdj_ai_runner)만 noTools 를 켬. 운영 사용자에게는 쓰지 않음 */
       const noTools = !!(o.noTools && o.noTools());
-      try { r = gw && gw.chat ? await gw.chat({ mode: 'v2', noTools, text: t, turns, pending: null, tools: noTools ? [] : (T ? T.NAMES : []), today: E.today, hq: '', known: '', ctab: '', pre: [] }, run) : null; } catch (e) { r = null; }
+      try { r = gw && gw.chat ? await gw.chat({ mode: 'v2', noTools, ctx: noTools ? '' : ctx, text: t, turns, pending: null, tools: noTools ? [] : (T ? T.NAMES : []), today: E.today, hq: '', known: '', ctab: '', pre: [] }, run) : null; } catch (e) { r = null; }
       if (!r || !r.ok || !String(r.text || '').trim()) {
         /* 장애 대체(AI 장애·한도·시간 초과·빈 답) — v1 경로 */
         const why = (r && r.why) || 'fail';
@@ -90,6 +114,7 @@
       const asOf = uniq([].concat(...rs.filter(x => x.ok).map(x => [].concat(x.asOf || [])))).map(String).slice(0, 4);
       const src = []; rs.forEach(x => (x.ok && x.src || []).forEach(s => { if (s && s.t && !src.some(y => y.t === s.t)) src.push(s); }));
       const links = []; rs.forEach(x => ((x.ok && (x.links || (x.value && x.value.links))) || []).forEach(l => { if (l && l.href && !links.some(y => y.href === l.href) && links.length < 4) links.push(l); }));
+      last = { key: mask(body).slice(0, 60), ctx: ctxOf(results) };
       const msg = { who: 'bot', hy: { kind: 'ai', v2: 1, t: body, links, asOf, src: src.slice(0, 4), tools: results.map(x => x && x.tool).filter(Boolean).slice(0, 12) } };
       return { msgs: [msg], hst: hst || null, trace: { v2: 1, chat: 1, live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed, tools: results.map(x => x.tool), res: results.map(x => ({ tool: x.tool, ok: !!(x.r && x.r.ok), why: x.r && x.r.why })), lat: r.lat } };
     }

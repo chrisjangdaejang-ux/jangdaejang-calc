@@ -570,8 +570,10 @@
          보내지 않는 것: 기기 번호·로그인 정보·관심 단지 목록·내 일정·위치 */
       let full = 2;   // v144 최근 비서 답 2개(f:1 — 화면 turnsOf)는 900자까지(앞 숫자의 가정이 남게) — 서버 v144 가 같은 규칙으로 읽음
       const turns = (req.turns || []).slice(-lim.turns).reverse().map(x => { const f = x.f === 1 && x.r !== 'u' && full > 0; if (f) full--; const o = { r: x.r === 'u' ? 'u' : 'b', t: mask(x.t, f ? 900 : 200) }; if (f) o.f = 1; return o; }).reverse();
-      return { mode: req.mode === 'v2' ? 'v2' : undefined, text: mask(req.text, 600), turns, pending: req.pending ? { goal: String(req.pending.goal || ''), need: (req.pending.need || []).slice(0, 8), known: (req.pending.known || []).slice(0, 12) } : null,
+      const o = { mode: req.mode === 'v2' ? 'v2' : undefined, text: mask(req.text, 600), turns, pending: req.pending ? { goal: String(req.pending.goal || ''), need: (req.pending.need || []).slice(0, 8), known: (req.pending.known || []).slice(0, 12) } : null,
         tools: (req.tools || []).slice(0, 20), today: req.today || '', hq: req.hq ? mask(String(req.hq), 300) : '', known: req.known ? mask(String(req.known), 300) : '', ctab: req.ctab ? mask(String(req.ctab), 1200) : '', cand: req.cand ? mask(String(req.cand), 4500) : '' };   // v13 known: 사용자가 이미 말한 조건 한 줄(되묻기 줄이기 — 서버 v102 부터 읽음)   // hq: 집 찾기 조건 한 줄(지역·종류·방 수 등 — 개인정보 없음, engine #168)
+      if (req.mode === 'v2' && req.ctx) o.ctx = mask(String(req.ctx), 1500);   // v2 대화 상태 — 직전 답의 도구·조건·후보(v1 에는 이 칸 없음)
+      return o;
     }
     const race = (p, ms) => Promise.race([p, new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), ms))]);
     async function srv(o, h) {   // h: 흘려보내기 받는 곳(새 AI 상담 서버 — assets/asst-stream.js). 구글 서버는 h 를 쓰지 않음
