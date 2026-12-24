@@ -1,0 +1,57 @@
+/* 답변 파이프라인 v2 시험(대표 12/24 08:49) — node tools/assistant-v2-test.js
+   ① 한 경로: 화면 → llm-gateway chat(mode v2) → 서버 지시문 LLM_SYS_V2 · 사용자 메시지(오늘·대화·새 문장만 — 조건표·기억한 조건·참고 후보 없음)
+   ② 도구는 그대로 실행 · 필수 입력이 비면 계산하지 않고 need(빠진 항목·이유) — 되묻기는 도구 계약으로
+   ③ 후처리 4가지만(숫자 출처·개인정보·경쟁 서비스 이름·집예보 가격 예측) · AI 장애 때만 v1 대체 · 켜기 스위치(기본 꺼짐) */
+'use strict';
+const fs = require('fs'), path = require('path');
+const V2 = require('../assets/assistant-v2.js'), LLM = require('../assets/llm-gateway.js'), AT = require('../assets/assistant-tools.js'), T = require('../tax/tax-engine.js'), ADJ = require('../tax/adjusted-areas.js');
+let fail = 0, n = 0; const check = (k, ok, x) => { n++; if (!ok) { fail++; console.log('✗ ' + k, x !== undefined ? JSON.stringify(x).slice(0, 600) : ''); } else console.log('✓ ' + k); };
+const E = { T, ADJ, today: '2026-12-24' };
+/* 가짜 서버: 첫 왕복은 도구 호출, 둘째는 최종 답(도구 결과 숫자를 그대로) — 보낸 본문을 기록 */
+function fakeGw(calls, finalOf) {
+  const sent = [];
+  const gw = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => {
+    if (b.action === 'llmStatus') return { ok: true, live: true };
+    sent.push(JSON.parse(JSON.stringify(b)));
+    const outs = (b.items || []).filter(i => i && i.type === 'function_call_output');
+    if (!outs.length && calls.length) return { ok: true, live: true, tier: 'luna', model: 'gpt-6-luna', won: 0.3, step: 'tool', items: [{ role: 'user', content: 'u' }], calls: calls.map((c, i) => ({ call_id: 'c' + i, name: c[0], arguments: JSON.stringify(c[1]) })) };
+    const vs = outs.map(x => { try { return JSON.parse(x.output); } catch (e) { return {}; } });
+    return { ok: true, live: true, tier: 'luna', model: 'gpt-6-luna', won: 0.3, step: 'final', text: finalOf(vs) };
+  } });
+  return { gw, sent };
+}
+(async () => {
+  /* ① 한 경로·보내는 것 */
+  { const F = fakeGw([['acq_tax', { price: 120000, kind: 'comm' }]], vs => `서울 강남구 상가를 12억 원에 사면 취득세 등은 ${AT.won(vs[0].value.total)}이에요.`);
+    const H = V2.create({ gw: F.gw, E, TL: AT }), r = await H.handle('서울 강남구 상가 12억 사면 취득세?', null, { turns: [{ r: 'u', t: '상가 건물 월세 150만원 임차할까?' }, { r: 'b', t: '월세만으로 판단하기 어려워요.' }] });
+    const b0 = F.sent[0];
+    check('① mode v2 로 서버에 보냄(모든 왕복) · 시작 정보에 조건표·기억한 조건·참고 후보·상태 없음 · 대화 원문은 그대로', F.sent.every(b => b.mode === 'v2') && b0.start.mode === 'v2' && !b0.start.ctab && !b0.start.known && !b0.start.cand && !b0.start.pending && b0.start.turns.length === 2, b0.start);
+    check('① 답: AI 본문 그대로(5,520만 원) · 도구 그대로 실행(acq_tax 주택 외 4.6%) · trace.v2', r && r.msgs[0].hy.kind === 'ai' && r.msgs[0].hy.v2 === 1 && /5,520만 원/.test(r.msgs[0].hy.t) && r.trace.v2 === 1 && r.trace.tools.join() === 'acq_tax', r && r.msgs[0].hy); }
+  /* ② 도구 계약 — 빠진 입력은 계산하지 않고 need */
+  { const c1 = V2.contract('acq_tax', { price: 60000, houses: 2 }), c2 = V2.contract('acq_tax', { price: 60000, houses: 2, gu: '마포구' }), c3 = V2.contract('acq_tax', { price: 30000, kind: 'offi' }), c4 = V2.contract('loan_limit', { price: 60000, income: 6000 }), c5 = V2.contract('loan_limit', { price: 60000, assume: '무주택·서울 가정' }), c6 = V2.contract('transfer_tax', { acq: '2017', acqp: 60000, salep: 120000 }), c7 = V2.contract('acq_tax', { price: 60000 });
+    check('② 계약: 2주택 취득세 지역 없음 → need region · 지역 있으면 계산 · 주택 외는 집 수·지역 안 물음 · 대출 집 보유·지역 없음 → need · 대충(assume)이면 계산 · 양도세 집 수 없음 → need hh · 취득세 집 수 없음 → need houses',
+      c1 && c1.need.join() === 'region' && /조정대상지역/.test(c1.ask.why) && c2 == null && c3 == null && c4 && c4.need.join() === 'own,region' && c5 == null && c6 && c6.need.join() === 'hh' && c7 && c7.need.join() === 'houses', [c1, c2, c3, c4 && c4.need, c5, c6 && c6.need, c7 && c7.need]);
+    const F = fakeGw([['loan_limit', { price: 60000, income: 6000 }]], vs => vs[0].ok === false ? '정확히 계산하려면 지금 가진 집과 살 집의 지역을 알려 주세요.' : '한도는 …');
+    const r = await V2.create({ gw: F.gw, E, TL: AT }).handle('연봉 6천인데 6억 집 대출 얼마나 돼?', null, {});
+    const out = JSON.parse(F.sent[1].items.find(i => i.type === 'function_call_output').output);
+    check('② AI 가 받은 도구 결과 = need(own·region)·이유 → AI 가 되물음(규칙으로 답을 바꾸지 않음)', out.ok === false && out.need.join() === 'own,region' && /가진 집/.test(r.msgs[0].hy.t), [out, r.msgs[0].hy.t]); }
+  /* ③ 후처리 4가지 */
+  { const t0 = '강남 상가 취득세는 5,520만 원이에요. 호갱노노에서도 비슷하게 나와요. 집예보는 내년에 이 동네 집값이 3억 원 오를 것으로 예측해요.\n\n| 항목 | 금액 |\n|---|---|\n| 취득세 | 4,800만 원 |';
+    const t1 = V2.tidy(t0);
+    check('③ 경쟁 서비스 이름 문장·집예보 가격 예측 문장만 빼고 나머지(숫자·표)는 그대로', /5,520만 원이에요/.test(t1) && !/호갱노노/.test(t1) && !/예측/.test(t1) && /\| 취득세 \| 4,800만 원 \|/.test(t1), t1);
+    check('③ 개인정보 가림(전화·주민번호·이메일) — 화면 쪽에서도', V2.mask('제 번호 010-1234-5678, 주민 900101-1234567, a@b.com') === '제 번호 010-****-****, 주민 ******-*******, (이메일)');
+    const LG = fs.readFileSync(path.join(__dirname, '..', 'assets', 'llm-gateway.js'), 'utf8');
+    check('③ 숫자 출처 검사는 그대로(numGuard·한 번 재작성) · v2 에선 규칙 후처리(금액 역할·결론 앞당기기·표 정렬 고치기·분양권 머리말) 안 함', /const V2 = !!\(req && req\.mode === 'v2'\)/.test(LG) && /const amounts = V2 \? null/.test(LG) && /if \(!V2\) G\.text = sortFix\(leadFirst/.test(LG) && /numGuard\(r\.text/.test(LG)); }
+  /* ④ AI 장애 때만 v1 대체 */
+  { const gw = { chat: async () => ({ ok: false, why: 'timeout' }) }, legacy = { handle: async () => ({ msgs: [{ who: 'bot', hy: { kind: 'card', head: 'v1' } }], trace: {} }) };
+    const r = await V2.create({ gw, E, TL: AT, legacy }).handle('마포 아파트 시세', null, {});
+    check('④ AI 시간 초과 → v1(장애 대체) 결과 + trace.v2fb', r && r.msgs[0].hy.head === 'v1' && r.trace.v2fb === 'timeout', r); }
+  /* ⑤ 서버·화면 연결 */
+  { const SRV = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8'), WK = fs.readFileSync(path.join(__dirname, '..', 'worker', 'src', 'index.js'), 'utf8'), BLD = fs.readFileSync(path.join(__dirname, '..', 'worker', 'build.js'), 'utf8');
+    check('⑤ 서버: LLM_SYS_V2(지시문 한 장 — 이해·도구·되묻기·숫자·답 모양·판단·금지) · mode v2 만 · 사용자 메시지 v2(오늘·대화·새 문장) · 구글 서버·새 서버 같게',
+      /const LLM_SYS_V2 = \[/.test(SRV) && /instructions: v2 \? LLM_SYS_V2 : LLM_SYS/.test(SRV) && /if \(s\.mode === 'v2'\)/.test(SRV) && /llmPayload\(kind, tier, input, tools, round, devKey, b\.mode === 'v2'/.test(SRV) && /b\.mode === 'v2' \? 'v2' : ''/.test(WK) && /'LLM_SYS_V2'/.test(BLD));
+    const IX = fs.readFileSync(path.join(__dirname, '..', 'assistant', 'index.html'), 'utf8'), GD = fs.readFileSync(path.join(__dirname, '..', 'assets', 'guide.js'), 'utf8');
+    check('⑤ 화면: 기본 꺼짐 · ?v2=1·기기 jdj_v2·설정 ASST_V2 로 켬 · 켜면 길잡이의 낱말 규칙 경로를 건너뛰고 바로 AI 한 경로', /function v2On\(\)/.test(IX) && /CFG\.ASST_V2 === true/.test(IX) && /\(v2On\(\) \? HYV2 : HY\)\.handle/.test(IX) && /assistant-v2\.js\?v=/.test(IX) && /if \(aiOn && o\.hybrid && o\.v2On && o\.v2On\(\)\)/.test(GD)); }
+  console.log(`\n${n - fail}/${n} 통과`);
+  process.exit(fail ? 1 : 0);
+})();

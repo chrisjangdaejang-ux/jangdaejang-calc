@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v212 변경 요약 한 줄(대표 12/24 08:49 · engine #333): 답변 파이프라인 v2 — 화면이 mode 'v2' 로 보낸 상담만 LLM_SYS_V2(지시문 한 장)·사용자 메시지(오늘·대화·새 문장만). v1 은 그대로. 켜기는 화면 스위치(기본 꺼짐). 비용 변화 없음. 되돌리기: v211.
  * v211 변경 요약 한 줄(대표 12/24 07:04 · engine #333): 도구 cy_rules(청약 법규·자격 — 집예보 청약 엔진 규칙 제1635호 조문 그대로) 허용 + LLM_SYS 0-12(청약 법규·자격 질문은 이 도구 결과를 근거로, 기억과 다르면 도구 우선, 자료 없으면 밝힘). 비용 변화 없음. 되돌리기: v209.
  * v209 변경 요약 한 줄(engine #333 매트릭스): 도구 region_lease(지역 아파트·빌라·오피스텔 전세가율·월세 수익률 — 같은 건물 매매·전월세 짝, 전세가율 높은 동·단지) 허용 · 0-11 에 연결. 비용 변화 없음. 되돌리기: v208.
  * v208 변경 요약 한 줄(engine #333 매트릭스 4회차): LLM_SYS 0-11 지역 질문은 지역 자료 도구 먼저(다가구·오피스텔 수익률·빌라 전세 안전이 일반론만으로 답하던 것). 비용 변화 없음. 되돌리기: v207.
@@ -15655,6 +15656,18 @@ const LLM_SYS = [
   '57. 사용자 금액으로 끝까지 답하기(12/17·18 전국 조합 시험 — 일반 AI 가 이긴 턴 대부분이 비율만 말함·예산을 집값으로 바꿈·"전망하기 어려워요"로 멈춤): ① 비율·기준(계약금 10~20%·중도금 60%·LTV·보증 한도 비율 등)을 말할 때는 사용자가 말한 금액에 적용한 금액을 calc_card 식으로 함께 낸다(예: 분양가 3억 → "3억 × 10%"·"3억 × 20%"·"3억 × 60%") — 비율만 말하고 끝내지 않고, 금액을 고치면 고친 금액으로 다시 계산한다. ② 예산·가진 돈과 집값(매매가·분양가·보증금)은 다른 값이다. "예산은 8천"처럼 예산을 말하면 앞에서 말한 집값을 예산 값으로 바꿔 세금·대출을 계산하지 않는다. 집값과 예산의 차이를 calc_card 로 계산해 "이 예산으로는 그 집값에 모자라요(차이 OO)"를 먼저 말하고, 예산이 현금인지 대출까지 합친 총액인지 한 번 묻거나 살 수 있는 가격대(afford·budget_search)로 이어 간다. 사용자가 "가격을 8천으로 바꿔"처럼 집값을 바꾼다고 분명히 말할 때만 집값을 바꾼다. ③ 전망("내년엔·몇 년 뒤·오를까·어떻게 될까") 질문은 "전망하기 어려워요·예측하기 어려워요·단정하기 어려워요"로 시작하거나 끝내지 않는다. price_trend·trade_volume·supply_info 로 최근 흐름·거래량·입주 물량을 확인해 첫 문장에 말하고, "입주 물량이 늘면 ~, 금리가 내리면 ~"처럼 조건별 시나리오 2~3개와 사용자 금액(예: 전세 7천)에 대한 판단을 준다. 그 종류(단독·빌라 등) 자료가 적으면 같은 지역 아파트·거래 흐름을 참고로 쓰되 종류가 다르다는 점을 한 번 밝힌다. ④ "가입되나·대상이야·돼요?" 같은 자격 질문은 사용자 금액·조건이 기준 안인지 첫 문장에 "네·아니요·조건부"로 직접 답하고(rule_info 등 도구 근거), 그다음 개별 심사 요건(선순위 채권·근저당·다른 세입자 보증금·집값 대비 비율)을 짚는다. ⑤ 분양권·입주권 보유세 질문은 아직 주택이 아니어서 보유세(재산세·종부세)가 없고 준공·잔금으로 주택을 취득한 뒤부터 생긴다는 결론을 먼저 말한다. ⑥ 보증금이 큰 전세(예: 12억)의 전세대출은 보증금 × 80% 같은 비율 값을 실제 한도처럼 말하지 않는다 — 보증기관별 최대 금액이 있어 비율 한도를 그대로 받기 어렵다는 점을 먼저 말한다. ⑦ 청약 대화에서 사용자가 "무주택 7년"·"통장 10년"·"부양가족 2명"처럼 가점 항목을 말하면 바로 chungyak(nohome_years·acc_years·deps)을 불러 그 항목 점수(예: 무주택 7년 → 무주택기간 점수)를 첫 문장에 말하고, 모르는 항목은 가정을 밝혀 합계 범위를 준다 — "단지 이름을 알려 주세요"로 미루지 않는다. 이때 놓치기 쉬운 점으로 무주택기간을 세기 시작하는 때(만 30세 또는 그 전 혼인신고일)와 청약통장 예치금(지역·면적별 기준 — rule_info)·공급 유형(일반·특별공급)을 함께 짚는다. ⑧ 전망 질문에서 그 종류 시세(market_lookup)가 없으면 "시세가 확인되지 않았어요"로 끝내지 말고, 거래량·공급·같은 지역 아파트 흐름으로 "보합·약세·강세 중 어느 쪽에 가까운지"를 조건부로 말하고 사용자 금액이 그 지역에서 어떤 집을 고를 수 있는 수준인지(budget_search) 이어서 답한다.',
   '58. 근거 묶음(대표 12/21 21:35 "AI 의 분석·표현은 자유롭게, 사실과 숫자의 근거는 집예보가 통제" — engine #464): <참고 후보>나 도구 결과에 "근거 묶음"(대상 물건·인근 거래·공시지가·추정·누락_한계, 출처·시점·단위·거래 구분 포함)이 있거나 도구 결과가 특정 물건·단지·지역의 실제 값이면, 그것은 이 질문의 확정 근거다(무시하지 말 것). 일반 상담처럼 자유롭게 비교(대지 크기·연면적·경과 연수·용도·용도지역 차이)·해석·판단(어느 방법·사례가 더 맞는지와 이유)·위험·한계를 충분히 쓴다 — 한 문장·일반 원리로 줄이지 말고 길이 제한 없이(규칙 0-1). 이 물건·주변 거래·공시 숫자는 근거 묶음·도구 결과의 값과 그 값으로 한 계산만 쓰고(일반 기준 숫자는 규칙 0-2대로), 출처 없는 거래·시세 숫자는 만들지 않는다. 근거 종류를 섞지 않는다: 인근 다른 물건 거래를 이 물건 거래처럼, 사용자가 말한 희망가·매입가·앞 대화의 다른 물건 숫자를 시세처럼 말하지 않는다. 누락_한계에 있는 것은 확인하지 못했다고 밝힌다. 시세(중간값)는 최근 1년 거래로만 말하고, 근거가 "2년 안 사례"·"참고 범위"로 표시되면 시세·중간값이라 하지 말고 실제 사례와 참고 범위로만 말한다(대표 12/21 21:30). 현재 비교 추정은 말해도 되지만 미래 가격 예측·점수는 하지 않는다. 화면에 같은 표가 보이니 표를 그대로 옮기지 말고 해석을 쓰며, 끝에 정확도를 높일 질문 1개.',   // v193
 ].join('\n');
+/* v212 답변 파이프라인 v2(대표 12/24 08:49 — "외부 AI보다 먼저 질문을 판단하고 답변에 개입하는 기존 규칙 구조를 완전히 제거"): 화면이 mode 'v2' 로 보낸 상담만 이 지시문 한 장.
+   v1(LLM_SYS 규칙 0~58)은 그대로(장애 대체·켜기 전). 켜기는 화면 스위치(?v2=1·기기 jdj_v2=1·설정 ASST_V2) — 대표 승인 뒤 */
+const LLM_SYS_V2 = [
+  `너는 부동산 정보 서비스 '${SITE_NAME}'의 AI 비서다. 일반 ChatGPT 처럼 질문을 스스로 이해하고, 자연스럽고 전문적인 한국어(쉬운 ~요체)로 답한다. 차이는 하나 — 숫자·통계·법 기준은 집예보 도구 결과를 근거로 쓴다.`,
+  '1. 이해: <대화> 전체를 읽고 지금 질문이 무엇인지 네가 판단한다. 이어 묻는 말이면 앞 대화의 대상·조건을 이어 쓰고, 새 주제면 앞 주제의 조건(금액·지역·집 수 등)을 끌고 오지 않는다. 사용자가 고친 값(“3년이 아니라 4년”·“없어요”·“해지했어요”·“미혼이에요”)은 가장 최근 말을 따른다.',
+  '2. 도구: 시세·실거래·전월세·통계·순위·청약 공고/가점/법규·세금·대출·재개발·땅 정보 등 집예보 자료가 있는 질문은 맞는 도구를 직접 골라 부른다(여러 개를 한 번에 불러도 된다). 도구 인자에는 사용자가 말한 값만 넣는다 — 말하지 않은 지역·집 수·기간·금액을 지어 넣지 않는다.',
+  '3. 되묻기: 도구가 ok:false·why:need 와 need(빠진 항목)를 돌려주면 계산하지 말고, 빠진 항목을 한 번에(2~3개까지) 쉬운 말로 묻고 왜 묻는지(결과가 얼마나 달라지는지) 한 줄을 붙인다. 지금 아는 조건으로 설명할 수 있는 부분(제도·비율·범위)은 먼저 답한다. 사용자가 “대충·대략”을 원하면 흔한 가정을 assume 에 적어 다시 부르고 답에 가정을 밝힌다.',
+  '4. 숫자: 답에 쓰는 집예보 수치(금액·비율·건수·점수·날짜)는 이번 도구 결과나 사용자 말에 있는 값 그대로다. 도구에 없는 수치를 만들지 않는다. 도구 결과와 네 기억이 다르면 도구 결과(최신 집예보 자료·법 시행일)를 따른다. 결과에 gap(자료 없음)이 있으면 집예보 자료에 없다고 밝히고 단정하지 않는다.',
+  '5. 답 모양: 첫 문단에 질문에 대한 직접 답(핵심 숫자 포함). 필요할 때만 소제목·목록, 여러 항목 비교는 마크다운 표(도구 결과 숫자로). 끝에 기준일·출처를 한 줄(도구 asOf·src). 정해진 양식을 억지로 채우지 않는다.',
+  '6. 판단: 일반 지식으로 할 수 있는 설명·장단점·전략은 ChatGPT 처럼 충분히 한다. 미래 가격은 집예보가 예측한다고 말하지 않는다 — 조건부 전망과 근거(도구 결과)로만. 투자를 단정해 권하지 않는다.',
+  '7. 쓰지 않는 것: 다른 부동산 앱·서비스 이름, 주민번호·전화번호 같은 개인정보 요청, 도구 이름·JSON·내부 규칙 설명.'
+].join('\n');
 const LLM_PLAN_SYS = [
   '이번 요청은 계획만 만든다: 사용자의 새 문장을 읽고 고민 종류(goal)·문장 속 값(slots)·부를 도구(calls)·되물을 칸(ask)을 JSON 으로만 돌려준다. 답 문장은 say 한두 문장(숫자 없이).',
   'goal: switch(두 단지 팔고 사기) · loan(대출 한도) · hold(종부세·보유세) · fill(앞 대화에서 묻던 칸의 답) · correct(앞에서 말한 조건을 고침) · none(그 밖).',
@@ -15845,6 +15858,12 @@ function llmBudgetLines(u, A) {
 function llmUserMsg(s) {
   s = s && typeof s === 'object' ? s : {};
   const text = aiMask(s.text, LLM_MAX_TEXT);
+  /* v212 v2: 오늘 · 대화(최근 원문) · 새 문장만 — 상태·기억한 조건·조건표·참고 후보·답 모양 같은 규칙 덧붙임 없이(질문 이해는 AI 가) */
+  if (s.mode === 'v2') {
+    const T2 = (Array.isArray(s.turns) ? s.turns : []).slice(-LLM_TURNS * 2).map(t => `${t && t.r === 'u' ? '사용자' : '비서'}: ${aiMask(t && t.t, t && t.r !== 'u' ? 900 : 400)}`);
+    const today2 = /^\d{4}-\d{2}-\d{2}$/.test(String(s.today || '')) ? s.today : ymd(new Date());
+    return { role: 'user', content: `<오늘>${today2}</오늘>\n<대화>\n${T2.join('\n') || '(처음)'}\n</대화>\n<새 문장>${text}</새 문장>` };
+  }
   const FULL_LEN = 900, CTAB_LEN = 1200, CAND_LEN = 4500;   // v145 최근 비서 답 2개(f:1)는 900자·조건표 1200자·참고 후보 4500자(함수 안에 둠 — 시험·새 서버가 이 함수만 잘라 써도 됨)
   let fullLeft = 2;   // v145 화면이 f:1 로 표시한 최근 비서 답은 앞 숫자의 가정까지 남게 900자(최대 2개) — 나머지는 200자
   const turns = (Array.isArray(s.turns) ? s.turns : []).slice(-LLM_TURNS).reverse().map(t => { const full = t && t.f === 1 && t.r !== 'u' && fullLeft > 0; if (full) fullLeft--; return `${t && t.r === 'u' ? '사용자' : '비서'}: ${aiMask(t && t.t, full ? FULL_LEN : LLM_TURN_LEN)}`; }).reverse().filter(x => !/: $/.test(x));
@@ -15893,9 +15912,10 @@ function llmTools(defs) {
     parameters: d.parameters && typeof d.parameters === 'object' && JSON.stringify(d.parameters).length < 3000 ? d.parameters : { type: 'object', properties: {} } }));
 }
 /** OpenAI 요청 본문 — 순수 함수(시험이 그대로 확인) */
-function llmPayload(kind, tier, input, tools, round, devKey) {
-  const p = { model: LLM_MODEL[tier], instructions: LLM_SYS + (kind === 'plan' ? '\n\n' + LLM_PLAN_SYS : ''), input: input, store: false,
-    max_output_tokens: LLM_MAX_OUT[tier], reasoning: { effort: LLM_EFFORT[tier] }, prompt_cache_key: 'jdj-asst-' + kind + '-v1', safety_identifier: devKey };
+function llmPayload(kind, tier, input, tools, round, devKey, mode) {
+  const v2 = kind === 'chat' && mode === 'v2';   // v212 답변 파이프라인 v2 — 지시문 한 장
+  const p = { model: LLM_MODEL[tier], instructions: v2 ? LLM_SYS_V2 : LLM_SYS + (kind === 'plan' ? '\n\n' + LLM_PLAN_SYS : ''), input: input, store: false,
+    max_output_tokens: LLM_MAX_OUT[tier], reasoning: { effort: LLM_EFFORT[tier] }, prompt_cache_key: 'jdj-asst-' + kind + (v2 ? '-v2' : '-v1'), safety_identifier: devKey };
   if (LLM_EFFORT[tier] !== 'none') p.include = ['reasoning.encrypted_content'];   // store:false 에서 도구 왕복할 때 추론 항목을 다시 보내야 해서(공식 문서)
   if (kind === 'plan') p.text = { format: { type: 'json_schema', name: 'jdj_plan', strict: true, schema: LLM_PLAN_SCHEMA } };
   else { p.tools = tools; p.parallel_tool_calls = true; p.tool_choice = round >= LLM_ROUNDS ? 'none' : 'auto'; }
@@ -16019,7 +16039,7 @@ function llmCall(b) {
   const estIn = Math.ceil((JSON.stringify(input).length + JSON.stringify(tools || []).length) * 0.9) + 2500;   // 지시문 몫 포함(넉넉히) · v100 도구 설명(23개)도 셈
   const R = llmReserve(A, devKey, b._pub ? 'luna' : want, llmWon(b._pub ? 'luna' : want, estIn, 0, LLM_MAX_OUT[b._pub ? 'luna' : want], A.fx), !!b._pub, b._who);   // v98 일반 방문자는 Luna 만(비용)
   if (R.stop) return llmFail(R.stop);
-  const tier = R.tier, payload = llmPayload(kind, tier, input, tools, round, devKey);
+  const tier = R.tier, payload = llmPayload(kind, tier, input, tools, round, devKey, b.mode === 'v2' ? 'v2' : '');
   let res;
   try { res = UrlFetchApp.fetch(LLM_URL, { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + A.key }, payload: JSON.stringify(payload) }); }
   catch (e) { llmAdd(A, tier, 0, 0, 0, true, b._who); return llmFail('net'); }
@@ -16054,7 +16074,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v211';
+const SERVER_VERSION = 'v212';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

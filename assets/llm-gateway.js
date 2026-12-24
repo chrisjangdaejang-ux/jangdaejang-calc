@@ -570,7 +570,7 @@
          보내지 않는 것: 기기 번호·로그인 정보·관심 단지 목록·내 일정·위치 */
       let full = 2;   // v144 최근 비서 답 2개(f:1 — 화면 turnsOf)는 900자까지(앞 숫자의 가정이 남게) — 서버 v144 가 같은 규칙으로 읽음
       const turns = (req.turns || []).slice(-lim.turns).reverse().map(x => { const f = x.f === 1 && x.r !== 'u' && full > 0; if (f) full--; const o = { r: x.r === 'u' ? 'u' : 'b', t: mask(x.t, f ? 900 : 200) }; if (f) o.f = 1; return o; }).reverse();
-      return { text: mask(req.text, 600), turns, pending: req.pending ? { goal: String(req.pending.goal || ''), need: (req.pending.need || []).slice(0, 8), known: (req.pending.known || []).slice(0, 12) } : null,
+      return { mode: req.mode === 'v2' ? 'v2' : undefined, text: mask(req.text, 600), turns, pending: req.pending ? { goal: String(req.pending.goal || ''), need: (req.pending.need || []).slice(0, 8), known: (req.pending.known || []).slice(0, 12) } : null,
         tools: (req.tools || []).slice(0, 20), today: req.today || '', hq: req.hq ? mask(String(req.hq), 300) : '', known: req.known ? mask(String(req.known), 300) : '', ctab: req.ctab ? mask(String(req.ctab), 1200) : '', cand: req.cand ? mask(String(req.cand), 4500) : '' };   // v13 known: 사용자가 이미 말한 조건 한 줄(되묻기 줄이기 — 서버 v102 부터 읽음)   // hq: 집 찾기 조건 한 줄(지역·종류·방 수 등 — 개인정보 없음, engine #168)
     }
     const race = (p, ms) => Promise.race([p, new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), ms))]);
@@ -650,9 +650,11 @@
       const cands = pre.map(p => ({ tool: p.tool, args: p.args || {}, r: p.r, show: !!p.show, s: slimOf(p.r).slice(0, p.bundle ? 3600 : 1400) }));   // 근거 묶음(asst-parcel — engine #464)은 잘리지 않게 3,600자
       if (cands.length) { start.cand = cands.map(c => `[${c.tool} ${JSON.stringify(c.args)}] ${c.s}`).join('\n').slice(0, 4500); lat.preN = cands.length; }
       cands.forEach(c => srcs.push(c.s));
-      const kinds = kindContext(req);
+      /* v2(대표 12/24 08:49): 규칙 후처리·인자 바꾸기 없이 — 숫자 출처 검사(numGuard)·청약 총점 검사만. 나머지(금액 역할·분양권 머리말·결론 앞당기기·표 정렬 고치기)는 v1 에서만 */
+      const V2 = !!(req && req.mode === 'v2');
+      const kinds = V2 ? null : kindContext(req);
       if (kinds && kinds.fact) start.cand = ('[대화 종류] ' + kinds.fact + '\n' + (start.cand || '')).slice(0, 4500);
-      const amounts = amountContext(req);
+      const amounts = V2 ? null : amountContext(req);
       if (amounts) {
         start.cand = ('[사용자 금액 구분] ' + amounts.fact + '\n' + (start.cand || '')).slice(0,4500);
         srcs.push(amounts.fact);
@@ -666,7 +668,7 @@
       for (let round = round0; round <= ROUNDS + 1; round++) {
         const body = fix ? Object.assign({ kind: 'chat', tier, round: Math.min(ROUNDS, Math.max(1, round)), tools: defs, fix }, items ? { items } : { start })
           : round === 1 ? { kind: 'chat', tier, round, tools: defs, start } : { kind: 'chat', tier, round: Math.min(ROUNDS, round), tools: defs, items };
-        fix = null;
+        fix = null; if (V2) body.mode = 'v2';   // 서버가 v2 지시문 한 장으로
         const t0 = Date.now(), r = await srv(body, sv ? sv.round() : undefined); lat.srv.push(Date.now() - t0);
         if (r && r.via) { lat.via = r.via; (lat.vias = lat.vias || []).push(r.via); }
         if (r && r.wkWhy) lat.wkWhy = String(r.wkWhy).slice(0, 12);   // 새 서버에서 구글로 넘어간 이유(시험 기록)
@@ -694,7 +696,7 @@
             if (cyBad.length) G.text = cyTotalFix(G.text, results); }
           if (G.dropped.length && !fixed) dropped0 = G.dropped.slice(0, 6);
           st.spent += won;
-          G.text = sortFix(leadFirst(G.text));   // 표 정렬 확인(12/23) · 실질 답 먼저 — 첫 문단의 주의 문장은 '주의할 점'으로
+          if (!V2) G.text = sortFix(leadFirst(G.text));   // 표 정렬 확인(12/23) · 실질 답 먼저 — 첫 문단의 주의 문장은 '주의할 점'으로
           if (priceConflict && !amounts.carry && !results.some(x => x.tool === 'acq_tax' && x.r.ok && +x.args.price === amounts.price)) G.text = amounts.fact;
           const example = amounts && installmentExample(amounts.presale, results);
           if (example && !hasPayAmounts(G.text, amounts.presale)) G.text = example + (G.text ? '\n\n' + G.text : '');   // 계약금만 말하고 중도금 금액이 없으면 납부 예시를 붙임(engine #367 12/19 MX012 #1·#2)

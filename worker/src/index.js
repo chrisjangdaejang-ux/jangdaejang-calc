@@ -152,7 +152,7 @@ async function handleChat(req, env, ctx) {
   if (g.why) return json(fail(g.why, g.beta ? { beta: g.beta } : null), origin);
   if (g.stop) return json(fail(g.stop), origin);
   const tier = g.tier, who = g.who;
-  const payload = S0.llmPayload(I.kind, tier, I.input, I.tools, I.round, g.devKey);
+  const payload = S0.llmPayload(I.kind, tier, I.input, I.tools, I.round, g.devKey, b.mode === 'v2' ? 'v2' : '');   // v212 답변 파이프라인 v2
   const base = { ok: true, live: true, tier: tier, model: S0.LLM_MODEL[tier], pct: g.pct, round: I.round, srv: 'wk' };
   const addUse = o => ctx.waitUntil(L.add(Object.assign({ tier, who }, o)).catch(() => null));
 

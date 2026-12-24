@@ -1,0 +1,86 @@
+/* 내 비서 답변 파이프라인 v2 — 대표 12/24 08:49 "외부 AI보다 먼저 질문을 판단하고 답변에 개입하는 기존 규칙 구조를 완전히 제거해라"
+   구조(한 경로):
+     사람 말 → 외부 AI(llm-gateway chat, 서버 mode 'v2' 지시문 한 장) — 대화 전체를 보고 질문 이해·주제 전환·정정·부정·되묻기를 AI 가 판단
+            → AI 가 집예보 도구(assistant-tools TOOLS 전부)를 직접 골라 부름 → 이 파일은 도구를 그대로 실행(낱말 규칙으로 인자를 고치거나 막지 않음)
+              · 도구 계약(필수 입력): 결과를 크게 바꾸는 입력이 빠지면 계산하지 않고 { ok:false, why:'need', need:[…], why_text } — AI 가 보고 사용자에게 되물음
+            → AI 본문 그대로 화면에(결론 상자·숫자 칸·강제 양식 없음). 후처리 4가지만: ① 숫자 출처 검사(llm-gateway numGuard — 어긋나면 AI 에 한 번 재작성 요청)
+              ② 개인정보 가림(서버 aiMask + 화면 mask) ③ 경쟁 서비스 이름 빼기 ④ 집예보가 미래 가격을 예측한다는 문장 빼기
+   쓰지 않는 것(v1 규칙 경로): preTools·groundArgs·cyFix·topicSwitch·needGate·calc 카드 고르기·parcel/switch/future/plan/hold/sanitize/fill 분기.
+   AI 가 실패(장애·한도·시간 초과)하면 그때만 legacy(v1 assistant-hybrid handle)로 '장애 대체' — trace.v2fb 에 이유.
+   켜기: 내 비서 화면(index.html)의 v2On() — 주소 ?v2=1 · 기기 jdj_v2=1 · 서버 설정 ASST_V2(기본 꺼짐, 대표 승인 뒤 켬). 시험: node tools/assistant-v2-test.js */
+(function (root) {
+  'use strict';
+  const TL_ = o => (o && o.TL) || root.JDJ_ATOOLS || (typeof require === 'function' ? require('./assistant-tools.js') : null);
+
+  /* 도구 계약 — 결과를 크게 바꾸는 입력(AI 가 사용자 말에서 찾지 못해 비워 둔 것). 사용자가 '대충'을 원하면 AI 가 assume(가정 한 줄)을 넣어 부르므로 그때는 계산 */
+  const KINDS_NONHOUSE = /^(offi|comm|building|land|farmland)$/;
+  const NEED = {
+    acq_tax: a => KINDS_NONHOUSE.test(String(a.kind || '')) ? [] : [].concat(a.houses == null ? [['houses', '산 뒤 우리 세대 집 수', '1주택 1~3%, 조정대상지역 2주택 8%·3주택 12%라 수천만 원 달라져요']] : [],
+      (+a.houses >= 2 && !a.code && !a.gu) ? [['region', '집이 있는 지역(시·군·구)', '조정대상지역이면 2주택 이상 중과(8%·12%), 아니면 1~3%예요']] : []),
+    transfer_tax: a => [].concat(a.acq == null ? [['acq', '산 날(연·월)', '보유 기간에 따라 세율·장기보유특별공제가 달라져요']] : [], a.acqp == null ? [['acqp', '산 값', '차익을 계산하는 기준이에요']] : [],
+      a.salep == null ? [['salep', '팔 값', '차익을 계산하는 기준이에요']] : [], (!KINDS_NONHOUSE.test(String(a.kind || '')) && a.hh == null) ? [['hh', '우리 세대 집 수', '1세대 1주택이면 비과세(12억 원까지)라 세금이 0원일 수 있어요']] : []),
+    loan_limit: a => [].concat(a.own == null ? [['own', '지금 가진 집(무주택·1주택·2주택 이상)', '무주택이면 담보 비율이 높고, 집이 있으면 한도가 크게 줄거나 막혀요']] : [],
+      (!a.code && !a.group && !a.region) ? [['region', '살 집의 지역', '서울·경기 규제지역이면 담보 비율이 낮아 한도가 수천만~억 원 달라져요']] : []),
+    afford: a => [].concat(a.own == null ? [['own', '지금 가진 집(무주택·1주택·2주택 이상)', '집이 있으면 대출 한도가 크게 줄어요']] : [],
+      (!a.code && !a.group && !a.region) ? [['region', '살 집의 지역', '규제지역이면 담보 비율이 낮아 살 수 있는 집값이 달라져요']] : [])
+  };
+  function contract(name, args) {
+    const a = args || {}, f = NEED[name];
+    if (!f || (typeof a.assume === 'string' && a.assume.trim())) return null;
+    const miss = f(a); if (!miss.length) return null;
+    return { ok: false, why: 'need', need: miss.map(x => x[0]),
+      ask: { t: `정확히 계산하려면 ${miss.map(x => x[1]).join(', ')}이(가) 필요해요`, why: '이걸 여쭤보는 이유: ' + miss.map(x => x[2]).join(' · ') },
+      msg: '이 항목을 지어 넣지 말고 사용자에게 한 번에 쉽게 물어보세요(왜 묻는지 한 줄). 사용자가 이미 말했으면 그 값을 넣어 다시 부르세요. 사용자가 대충을 원하면 가정을 assume 에 적어 다시 부르세요.' };
+  }
+
+  /* 후처리 ③④ — 문장 단위로 빼고 바꾸지 않음(숫자를 규칙으로 고치지 않음) */
+  const RIVAL = /(호갱노노|직방|다방|아실|리치고|부동산\s*R114|부동산114|KB\s*부동산|네이버\s*부동산|피터팬|밸류맵|디스코|부동산플래닛|아파트너|호갱|땅야|부동부동)/;
+  const PREDICT = /집예보[^.\n]{0,40}(예측|전망|예상)[^.\n]{0,30}(오를|오른다|상승|떨어|하락|억\s*원|만\s*원)|집예보[^.\n]{0,60}(오를|올라|상승|떨어|하락)[^.\n]{0,20}(예측|전망|예상)|집예보[^.\n]{0,20}(미래\s*가격|향후\s*가격)/;
+  function tidy(text) {
+    const lines = String(text || '').split('\n').map(l => {
+      if (/^\s*\|/.test(l)) return RIVAL.test(l) ? '' : l;   // 표 줄은 통째로
+      return l.split(/(?<=[.!?。])\s+/).filter(sn => !RIVAL.test(sn) && !PREDICT.test(sn)).join(' ');
+    });
+    return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  /* 화면 쪽 개인정보 가림(서버도 가림) — 전화·주민번호·이메일 */
+  const mask = s => String(s || '').replace(/\b01[016789][-\s]?\d{3,4}[-\s]?\d{4}\b/g, '010-****-****').replace(/\b\d{6}[-\s]?[1-4]\d{6}\b/g, '******-*******').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '(이메일)');
+
+  function create(o) {
+    o = o || {};
+    const gw = o.gw, E = o.E || {}, legacy = o.legacy || null, T = TL_(o);
+    const uniq = a => a.filter((x, i) => x && a.indexOf(x) === i);
+    async function handle(text, hst, info) {
+      info = info || {};
+      const t = mask(String(text || '').trim()); if (!t) return null;
+      const turns = (info.turns || []).filter(x => x && x.t).map(x => ({ r: x.r === 'u' ? 'u' : 'b', t: mask(String(x.t)), f: x.f, k: x.k }));
+      const used = [];
+      const run = async (name, args) => {
+        if (!T || !T.TOOLS || !T.TOOLS[name]) return { ok: false, why: 'unknown' };
+        const c = contract(name, args); if (c) { used.push({ tool: name, args, r: c }); return c; }
+        let r; try { r = await T.run({ id: 'v2', tool: name, args: args || {} }, E); } catch (e) { r = { ok: false, why: 'fail' }; }
+        used.push({ tool: name, args, r }); return r;
+      };
+      let r = null;
+      try { r = gw && gw.chat ? await gw.chat({ mode: 'v2', text: t, turns, pending: null, tools: T ? T.NAMES : [], today: E.today, hq: '', known: '', ctab: '', pre: [] }, run) : null; } catch (e) { r = null; }
+      if (!r || !r.ok || !String(r.text || '').trim()) {
+        /* 장애 대체(AI 장애·한도·시간 초과·빈 답) — v1 경로 */
+        const why = (r && r.why) || 'fail';
+        if (legacy && legacy.handle) { const L = await legacy.handle(text, hst, info).catch(() => null); if (L) { L.trace = Object.assign({}, L.trace || {}, { v2fb: why }); return L; } }
+        return { fallback: 'v2:' + why };
+      }
+      const results = r.results || used;
+      const rs = results.map(x => x && x.r).filter(Boolean);
+      const body = tidy(r.text);
+      const asOf = uniq([].concat(...rs.filter(x => x.ok).map(x => [].concat(x.asOf || [])))).map(String).slice(0, 4);
+      const src = []; rs.forEach(x => (x.ok && x.src || []).forEach(s => { if (s && s.t && !src.some(y => y.t === s.t)) src.push(s); }));
+      const links = []; rs.forEach(x => ((x.ok && (x.links || (x.value && x.value.links))) || []).forEach(l => { if (l && l.href && !links.some(y => y.href === l.href) && links.length < 4) links.push(l); }));
+      const msg = { who: 'bot', hy: { kind: 'ai', v2: 1, t: body, links, asOf, src: src.slice(0, 4), tools: results.map(x => x && x.tool).filter(Boolean).slice(0, 12) } };
+      return { msgs: [msg], hst: hst || null, trace: { v2: 1, chat: 1, live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed, tools: results.map(x => x.tool), res: results.map(x => ({ tool: x.tool, ok: !!(x.r && x.r.ok), why: x.r && x.r.why })), lat: r.lat } };
+    }
+    return { handle, contract, tidy };
+  }
+  const API = { create, contract, tidy, mask, NEED };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  root.JDJ_ASST_V2 = API;
+})(typeof window !== 'undefined' ? window : globalThis);

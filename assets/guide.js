@@ -1356,6 +1356,15 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
          외부 AI 가 먼저 이해 — 아래 로컬 의도 판정(문장 바꾸기·후보 이어 묻기·기간·순위·조건 이어 묻기·옆 단지·전세 되받기)은 AI 꺼짐·장애 때만. 숫자는 AI 가 부르는 집예보 도구로 */
       if (o.liveReady && o.hybrid && t && qv === undefined && !btn) { try { await o.liveReady(); } catch (e) {} }
       const aiOn = !!(o.hybrid && o.llmFirst && t && qv === undefined && !btn && o.llmFirst());
+      /* 답변 파이프라인 v2(대표 12/24 08:49 — 외부 AI 보다 먼저 판단하는 규칙 구조 제거): 켜져 있으면 아래 화면 쪽 낱말 규칙(문장 바꾸기·지번·길잡이·조건 이어 묻기 등)을 타지 않고
+         바로 외부 AI 한 경로(assistant-v2 — AI 장애 때만 v1 대체). 끄면(기본) 지금 그대로 */
+      if (aiOn && o.hybrid && o.v2On && o.v2On()) {
+        const ty = { who: 'bot', t: '…', typing: 1, stage: 'ai' }; LOG.push(ty); paint();
+        let H = null; try { H = await o.hybrid(t, { first: 1, btn: false, hq: '', users: usersOf(prev), bots: botsOf(prev), turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing) }); } catch (e) { H = null; }
+        { const k = LOG.indexOf(ty); if (k >= 0) LOG.splice(k, 1); }
+        stat('guide_v2', { v: H && H.msgs && H.msgs.length ? 'ok' : 'fb' });
+        if (H && H.msgs && H.msgs.length) { H.msgs.forEach(m => LOG.push(Object.assign({ id: uid(), at: Date.now() }, m))); ST = null; TPEND = null; VPEND = RPEND = SPEND = LPEND = ''; MPEND = null; KPEND = null; save(); paint(); return; }
+      }
       if (t && qv === undefined && !aiOn) {
         if (!root.JDJ_ATOPIC) await script('assets/asst-topics.js?v=30');
         const RW = root.JDJ_ATOPIC ? root.JDJ_ATOPIC.rewrite(t, prev) : null;
