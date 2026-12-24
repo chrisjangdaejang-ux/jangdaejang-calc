@@ -70,8 +70,8 @@
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=81"></script>
-<script src="../assets/guide.js?v=157"></script>
-<script src="../assets/llm-gateway.js?v=38"></script>
+<script src="../assets/guide.js?v=158"></script>
+<script src="../assets/llm-gateway.js?v=40"></script>
 <script src="../assets/asst-stream.js?v=4"></script>
 <script src="../assets/future-core.js?v=2"></script>
 <script src="../assets/volume-core.js?v=6"></script>
@@ -81,7 +81,7 @@
 <script src="../assets/asst-rule-tools.js?v=25"></script>
 <script src="../assets/asst-rank.js?v=8"></script>
 <script src="../assets/asst-transit.js?v=1"></script>
-<script src="../assets/asst-budget-search.js?v=6"></script>
+<script src="../assets/asst-budget-search.js?v=9"></script>
 <script src="../assets/asst-nonres.js?v=10"></script>
 <script src="../assets/villa-gap.js?v=1"></script>
 <script src="../assets/factors-core.js?v=1"></script>
@@ -90,7 +90,8 @@
 <script src="../assets/asst-data-tools.js?v=21"></script>
 <script src="../assets/asst-trend.js?v=2"></script>
 <script src="../assets/asst-cy-scores.js?v=2"></script>
-<script src="../assets/asst-cy-notices.js?v=1"></script>
+<script src="../assets/asst-cy-notices.js?v=3"></script>
+<script src="../assets/assistant-v2.js?v=2"></script>
 <script src="../assets/asst-redev-pick.js?v=2"></script>
 <script src="../assets/trade-list.js?v=9"></script>
 <script src="../assets/closing-core.js?v=1"></script>
@@ -121,13 +122,13 @@
 <script src="../assets/check-core.js?v=17"></script>
 <script src="../assets/asst-tool-check.js?v=1"></script>
 <script src="../assets/weekly-core.js?v=7"></script>
-<script src="../assets/assistant-tools.js?v=74"></script>
+<script src="../assets/assistant-tools.js?v=75"></script>
 <script src="../assets/assistant-future.js?v=6"></script>
 <script src="../assets/asst-switch-recommend.js?v=2"></script>
 <script src="../assets/asst-parcel.js?v=6"></script>
-<script src="../assets/answer-schema.js?v=7"></script>
-<script src="../assets/answer-render.js?v=2"></script>
-<script src="../assets/assistant-hybrid.js?v=96"></script>
+<script src="../assets/answer-schema.js?v=8"></script>
+<script src="../assets/answer-render.js?v=3"></script>
+<script src="../assets/assistant-hybrid.js?v=98"></script>
 <script src="../assets/asst-consent.js?v=2"></script>
 <script src="../assets/asst-llm-eval.js?v=1"></script>
 <script src="../assets/asst-card.js?v=8"></script>
@@ -878,7 +879,7 @@ html body.gchat-on .jtab{display:flex!important}
   /** 머리줄 AI 연결 점: live true = 초록 '실제 AI 연결됨', 그 밖 = 회색(규칙 답·확인 중·시험 응답). 글자 설명은 aria-label·title */
   function aiDot(live, t) { var b = $('aiDot'); if (!b) return; t = t || (live ? '실제 AI 연결됨' : '규칙 답(실제 AI 연결 안 됨)'); b.className = 'aidot' + (live ? ' on' : ''); b.setAttribute('aria-label', 'AI 연결 상태: ' + t); b.title = t; var c = $('aiCap'); if (c) c.hidden = t !== '지금은 기본 답으로 안내해요'; }
   var HYB = window.JDJ_HYBRID, LLMG = window.JDJ_LLM, ATL = window.JDJ_ATOOLS;
-  var HY = null, HYE = null, HYIX = null, HYGW = null, RAW = JB.DATA + 'data/', WEBPOST = null;
+  var V2NT = false, HYV2 = null, HY = null, HYE = null, HYIX = null, HYGW = null, RAW = JB.DATA + 'data/', WEBPOST = null;
   var LIVE_P = null;   // 실제 AI 상태 확인(llmStatus) 진행 중 — 첫 질문이 확인 전에 오면 기다림(12/12 실제 화면 시험: 열자마자 물으면 규칙 답)
   var AI_WARM = true, AI_WARM_GAP = 20000, SRV_AT = 0;   // v20 서버 깨우기(입력창 포커스·글쓰기 시작) — 실제 AI 기기만
   /* 일반 공개(대표 2026-12-09 09:47): 혼합 경로는 누구나 쓰되 언어모델 자리는 모의 응답(기기 안 규칙 — 바깥 전송·비용 0원, 채점 20/20 과 같은 경로).
@@ -897,6 +898,7 @@ html body.gchat-on .jtab{display:flex!important}
       /* 단지 찾기: 이름이 맞는 단지가 없으면 가장 비슷한 단지(ask.js find — 오타·'1차' 덧붙임) */
       findDanji: function (name) { var AK = window.JDJ_ASK; return AK ? (AK.find || AK.ask)(name).then(function (r) { var s0 = r && r.segs && (r.segs.filter(function (x) { return x.pick || (x.cands || []).length; })[0] || null); return s0 ? { pick: s0.pick, cands: s0.cands, dominant: s0.dominant, loose: !!s0.loose } : null; }).catch(function () { return null; }) : Promise.resolve(null); },
       gongsi: window.JDJ_GONGSI || null,   // 종부세 공시가격 자동 조회(국토교통부 공동주택 공시가격 — engine #162)
+      bjd: function () { return UNITS.bjd || (UNITS.bjd = J(SITE + 'assets/bjd.json?v=1')); },   /* 법정동 사전 — 도구가 동 이름(상계동)을 구+동으로(대표 12/24 10:51) */
       loadSido: function (sid) { return /^s\d\d$/.test(String(sid)) ? (UNITS['sd' + sid] || (UNITS['sd' + sid] = J(RAW + sid + '.json').then(function (j) { return (j && j.units) || []; }))) : Promise.resolve([]); },   /* 지역 순위(region_rank) */
       loadNR: function (f, code) { var k = 'nr' + f + code; return /^(comm|land|offi|villa|house|rent|rent\/v|rent\/o|rent\/d)$/.test(String(f)) && /^(\d{5}|index)$/.test(String(code)) ? (UNITS[k] || (UNITS[k] = J(RAW + f + '/' + code + '.json').then(function (j) { if (!j) delete UNITS[k]; return j || null; }))) : Promise.resolve(null); },   /* 비주거 순위(nonres_rank — 58 문서 3순위) */
       loadAux: function (p) { var k = 'ax' + p, RE = (window.JDJ_ADATA && window.JDJ_ADATA.AUX_RE) || /^(poi\/s\d\d|s\d\d_xy)$/; return RE.test(String(p)) ? (UNITS[k] || (UNITS[k] = J(RAW + p + '.json').then(function (j) { if (!j) delete UNITS[k]; return j || null; }))) : Promise.resolve(null); },   /* 예산·통근 단지 찾기(budget_search): 역 위치·단지 위치 공개 자료 · 모든 자료 연결(12/15 — future_value·supply_info·danji_facility·future_plans 덧붙임: asst-data-tools.js AUX_RE 허용 목록의 공개 파일만) */
@@ -936,6 +938,8 @@ html body.gchat-on .jtab{display:flex!important}
     HYE.scP = function () { return HYE._scP || (HYE._scP = fetch('../assets/guide/scenarios.json?v=16', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && Array.isArray(j.sc)) HYE.SC = j.sc; return HYE.SC; }).catch(function () { HYE._scP = null; return HYE.SC; })); };
     HYE.scP();
     HY = HYB.create({ gw: HYGW, E: HYE });
+    /* 답변 파이프라인 v2(대표 12/24 08:49): 켜면 모든 자연어 질문을 외부 AI 한 경로로(assets/assistant-v2.js) — AI 장애 때만 위 HY(v1)로 대체. 기본 꺼짐 */
+    HYV2 = window.JDJ_ASST_V2 ? window.JDJ_ASST_V2.create({ gw: HYGW, E: HYE, legacy: HY, TL: window.JDJ_ATOOLS, noTools: function () { return V2NT; } }) : null;   /* V2NT: 비교 시험 '도구 없는 같은 모델' — 아래 미리 보기(HYLIVE)·시험 기기에서만 켬 */
     /* 운영자 표시: 설정 안 'AI 시험 연결' 칸 — 실제 AI 연결됨 / 시험 응답 */
     var llmShow = function (live, why) {
       aiDot(live, live ? '' : '규칙 답(' + ({ nokey: '서버에 AI 키 없음', nocode: '시험 코드 없음', code: '시험 코드 틀림', budget: '시험 비용 한도' }[why] || (st.get(LLM_KEY) ? '실제 AI 연결 안 됨' : '시험 코드 넣기 전')) + ')');
@@ -996,6 +1000,7 @@ html body.gchat-on .jtab{display:flex!important}
         if (st.get(LLM_KEY)) btCall();
       }
       /* v101 두 AI 실제 AI 시험(GitHub Actions '실제 AI 시험' — tools/ai-live/run.js): 이 기기에 jdj_ai_runner=1 이 있을 때만(시험 브라우저). 사람 화면에는 없음 */
+      if (st.get('jdj_ai_runner') === '1' && st.get('jdj_v2_notools') === '1') V2NT = true;   /* v2 비교 시험(도구 없는 같은 모델) — 시험 기기만 */
       if (st.get('jdj_ai_runner') === '1') window.JDJ_ASST_TEST = {
         status: function () { return llmPost({ action: 'llmStatus', code: st.get(LLM_KEY) || '', dev: llmDev }).then(function (r) { HYGW.state.srvLive = !!(r && r.ok && r.live); HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; return r; }); },
         usage: function () { return llmPost({ action: 'aiUsage', code: st.get(LLM_KEY) || '', dev: llmDev }); },
@@ -1061,9 +1066,14 @@ html body.gchat-on .jtab{display:flex!important}
       setTimeout(put, Date.now() - t0 < 400 ? 400 : 0);
     }).catch(function () {});
   }
+  /* v2 켜기: 주소 ?v2=1(이 기기에 기억) · ?v2=0(끄기) · 설정 ASST_V2 === true(서버 — 대표 승인 뒤) */
+  function v2On() {
+    try { var q = /[?&]v2=([01])/.exec(location.search || ''); if (q) st.set('jdj_v2', q[1]); } catch (e) {}
+    return !!HYV2 && (st.get('jdj_v2') === '1' || (CFG && CFG.ASST_V2 === true && st.get('jdj_v2') !== '0'));
+  }
   function hybrid(t, info) {
     TYP.live = '';
-    return Promise.all([hyIx(), futLoad()]).then(function (a) { return a[0]; }).then(function (ix) { if (!ix) return null; return HY.handle(t, TS.meta.hy || null, info); }).then(function (r) {
+    return Promise.all([hyIx(), futLoad()]).then(function (a) { return a[0]; }).then(function (ix) { if (!ix) return null; return (v2On() ? HYV2 : HY).handle(t, TS.meta.hy || null, info); }).then(function (r) {
       if (r && r.hst) TS.meta.hy = r.hst;
       if (st.get('jdj_ai_runner') === '1') window.JDJ_LAST_TRACE = r && r.trace ? { tools: r.trace.tools || [], res: r.trace.res || [], live: !!r.trace.live, won: r.trace.won || 0, model: r.trace.model || '' } : { fb: (r && r.fallback) || 'none' };   /* 실제 화면 시험 브라우저만(사람 화면 아님): 채점 AI 에 도구 결과 근거 */
       if (r && r.fallback) T('asst_hy', { v: 'fb', why: String(r.fallback).slice(0, 20) }); else if (r && r.msgs) T('asst_hy', { v: 'ok', live: r.trace && r.trace.live ? 1 : 0 });
@@ -1457,6 +1467,7 @@ html body.gchat-on .jtab{display:flex!important}
     hybrid: HY ? hybrid : null,
     /* 실제 AI 먼저(대표 12/10 10:41 ②): 실제 AI 가 연결돼 있을 때만(미리 보기 시험 코드 기기 — 일반 공개는 LLM_PUBLIC·동의 뒤). 아니면 지금처럼 규칙 경로 먼저 */
     liveReady: function () { return LIVE_P ? Promise.race([LIVE_P.catch(function () {}), new Promise(function (r) { setTimeout(r, 6000); })]) : Promise.resolve(); },
+    v2On: function () { return v2On(); },
     llmFirst: HY ? function () { return !!(HY.live && HY.live()) && (HYLIVE || HYPUB) && (HYPUB || !(CONS && !CONS.aiAllowed(LSO, CFG.CONSENT_UI === true, HYLIVE))); } : null,
     ctxAnswer: ACARD ? ctxAnswer : null, turnsOf: ACARD ? function (L, t) { return ACARD.turnsOf(L, t, 6); } : null, ctxCard: ACARD ? function (L, t) { var P = ACARD.pick(L, t); return P ? P.f : null; } : null,
     force: true, noAI: true, noMiss: true, title: '내 비서', who: BOTNM0, noTools: true, days: true, store: store, render: render, ph: '비서에게 물어보세요', scroll: scrollHook,

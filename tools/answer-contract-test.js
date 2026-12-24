@@ -29,7 +29,7 @@ check('① 소제목 나눔(규모 계산·활용 방안 순위·주의할 점)'
 check('① 주의할 점 항목 2개', S1.cautions.length === 2 && /필지마다/.test(S1.cautions[0]), S1.cautions);
 check('① 놓치기 쉬운 점은 따로', S1.miss.length === 1 && /농지전용/.test(S1.miss[0]));
 check('① 끝 질문', S1.ask === '어떤 방향을 생각하세요?');
-check('① 핵심 수치 타일 자료(kpis)는 도구 숫자(hy.nums)만', AS.build({ t: '답', nums: [{ what: '대출 한도', value: '4억 2,000만 원', basis: '집값 6억 · LTV 70%' }] }).kpis[0].v === '4억 2,000만 원' && AS.build({ t: '대출 한도는 5억이에요' }).kpis.length === 0);
+check('① 핵심 수치 타일(kpis)은 만들지 않음 — 도구 숫자는 AI 가 본문 문장·표로(대표 12/23 22:46)', AS.build({ t: '답', nums: [{ what: '대출 한도', value: '4억 2,000만 원', basis: '집값 6억 · LTV 70%' }] }).kpis.length === 0 && AS.build({ t: '대출 한도는 5억이에요' }).kpis.length === 0);
 const SM = AS.build({ t: '결론이에요.\n\n**비교**\n정렬: 최저 가점 낮은 순\n| 단지 | 최저 |\n|---|---|\n| 가 | 27점 |\n| 나 | 28점 |\n\n**주의할 점**\n- 과거 결과예요.\n\n출처·기준일: 청약홈(2026년 11월 13일 기준)' });
 check('① v201 구조: 본문 표의 정렬 기준·출처 줄·주의할 점을 읽음', SM.mdTables.length === 1 && SM.mdTables[0].sort_basis === '최저 가점 낮은 순' && SM.mdTables[0].rows.length === 2 && /2026년 11월 13일/.test(SM.srcLine) && SM.cautions[0] === '과거 결과예요.', SM);
 check('① 질문 성격: 제도(rule)', S1.type === 'rule', S1.type);
