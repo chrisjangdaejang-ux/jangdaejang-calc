@@ -174,7 +174,7 @@
       }
       if (a === 'more') {
         const s = F.more && F.more.src && F.more.src[b]; if (!s) return '';
-        if (b === 'bp') { const sd = (F.more && F.more.sd) || {}, ms = Object.keys(sd).map(k => sd[k] && sd[k].bp && sd[k].bp[2]).filter(x => /^\d{6}$/.test(String(x))).sort(); return ms.length ? `${ymKo(ms[ms.length - 1])} 기준` : (s.ym ? `${ymKo(s.ym)} 기준` : ''); }
+        if (b === 'bp') { const sd = (F.more && F.more.sd) || {}, ms = Object.keys(sd).map(k => sd[k] && sd[k].bp && sd[k].bp[2]).filter(x => /^\d{6}$/.test(String(x))).sort(); return ms.length ? `${ymKo(ms[0]) === ymKo(ms[ms.length - 1]) ? '' : '시·도마다 다름 · 최근 '}${ymKo(ms[ms.length - 1])} 기준` : (s.ym ? `${ymKo(s.ym)} 기준` : ''); }
         if (s.ym) return `${ymKo(s.ym)} 기준`;
         if (s.y) return `${s.y}년 조사 기준`;
         if (s.at) return `${dayKo(s.at)} 공표`;
