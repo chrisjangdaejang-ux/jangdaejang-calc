@@ -396,11 +396,11 @@ JOURNEYS.redev = async function (page, v) {
     if (await page.locator('#fOpen').isVisible().catch(() => false) && !(await sheetOpen())) { await page.locator('#fOpen').click(); await sleep(500); }
     await page.locator(sel, { hasText: t }).first().click();
   };
-  const closeSheet = async () => { if (await sheetOpen()) { await page.locator('#fDone').click(); await sleep(700); } };
+  const closeSheet = async () => { if (await sheetOpen() && await page.locator('#fDone').isVisible().catch(() => false)) { await page.locator('#fDone').click(); await sleep(700); } };
   await open(page, 'villa/');
   ok(/구역 지도/.test(await txt(page, 'a.zmap')), '빌라 화면에서 구역 지도로 가는 칸');
   await open(page, 'villa/zone/'); await sleep(1500);
-  ok(/구역 \d+곳/.test(await txt(page, '#sum')), '구역 수 요약');
+  ok(/구역 [\d,]+곳/.test(await txt(page, '#sum')), '구역 수 요약');
   ok(await page.locator('#map .leaflet-container, #map.leaflet-container').count() > 0 || await page.locator('#map').count() > 0, '지도 칸');
   await chip('#fType button', '재개발'); await sleep(400);
   const t1 = await txt(page, '#list');
@@ -450,7 +450,10 @@ JOURNEYS.back = async function (page, v) {
   ok(await noOverlap(), '단추가 머리줄 아래·화면 안·44px 이상');
   /* 2) 홈 → 재개발·빌라 → 빌라 시세(내 집 시세 빌라 탭) */
   await open(page, '');
-  await page.locator('a[href="villa/"]').first().click();
+  /* 새 홈(html.home2)은 예전 홈 메뉴(a[href="villa/"])를 숨김 — 보이는 링크가 있으면 누르고, 없으면 홈에서 같은 링크를 연 것처럼(referrer=홈) 이동 */
+  const vl = page.locator('a[href="villa/"]:visible').first();
+  if (await vl.count()) await vl.click();
+  else await page.evaluate(() => { location.href = 'villa/'; });
   await page.waitForURL(/\/villa\/(\?|$)/, { timeout: 15000 }); await sleep(800);
   ok(await btnTxt() === '← 홈으로' && await page.locator('.jbk-btn[data-mode="back"]').count() === 1, '재개발·빌라: 홈에서 옴 → 뒤로 가기 단추 ← 홈으로');
   ok(/홈\s*›\s*재개발·빌라/.test(await txt(page, '.jbk-bc')), '위치 표시: 홈 › 재개발·빌라');
@@ -484,11 +487,15 @@ JOURNEYS.back = async function (page, v) {
   await page.goForward(); await sleep(1500);
   ok(await page.locator('#mtabs [data-t="o"].on').count() === 1 && !(await page.locator('#offiSec').isHidden()), '앞으로 가기: 오피스텔 탭 다시');
   /* 6) 예전 공유 주소(?t=v&vg&vb) 바로 열기는 그대로 + 홈으로 */
+  /* 바로 들어옴 = 이 탭에 우리 화면 기록이 없음(카톡 등에서 새로 연 것). 같은 탭에서 주소만 바꾸면 back.js 가 바로 전 기록(오피스텔 시세)을 정확히 '← 오피스텔 시세로'로 보여 줌 —
+     그래서 우리 사이트가 아닌 빈 화면을 한 번 거쳐 '바로 들어온' 상태를 만듦 */
+  await page.goto('about:blank');
   await open(page, 'mine/?t=v&vg=11470'); await sleep(1500);
   ok(await btnTxt() === '← 홈으로' && await page.locator('#mtabs [data-t="v"].on').count() === 1 && await page.inputValue('#vlG') === '11470', '공유 주소(?t=v&vg=)로 바로 들어옴: 빌라 탭·시군구 그대로 + ← 홈으로');
   /* 7) referrer 를 안 보내는 화면(동네 파트너)에서 우리 링크로 와도 갈 곳을 앎 */
   await open(page, 'dongne/');
-  const a = page.locator('a[href*="mine/"]').first();
+  /* 머리줄 '← 이전' 단추(.jbk-btn)도 바로 전 화면(내 집 시세)으로 가는 a[href*=mine/] 라 빼고, 본문 링크를 누름 */
+  const a = page.locator('a[href*="mine/"]:not(.jbk-btn):visible').first();
   if (await a.count()) { await a.click(); await page.waitForURL(/\/mine\//, { timeout: 15000 }).catch(() => {}); await sleep(1000); ok(await btnTxt() === '← 동네 파트너로', 'referrer 없는 화면에서 와도: ← 동네 파트너로'); }
   /* 8) 단지 검색용 페이지(위치 표시가 이미 있음): 단추만 하나, 위치 표시는 두 번 안 보임 */
   await open(page, 'apt/');
@@ -519,6 +526,10 @@ JOURNEYS.share = async function (page, v) {
     return out;
   });
   ok(!clash.length, '머리줄 [공유]가 로고·뒤로 가기·로그인·탭과 겹치지 않음' + (clash.length ? ': ' + clash.join(' / ') : ''));
+  /* 새 홈(html.home2, 12/15~)은 예전 홈 본문(#homeShare '집예보를 친구에게 알려 주세요' 포함)을 통째로 숨김 — 그 칸 점검은 예전 홈일 때만.
+     새 홈에서는 머리줄 [공유]만 확인(아래 log2). 새 홈 공유 칸을 다시 넣으면 이 조건을 빼요 */
+  const home2 = await isHome2(page);
+  if (!home2) {
   const go = page.locator('#homeShare button[data-jsh="home_cta"]');
   await go.scrollIntoViewIfNeeded();
   ok(await go.isVisible() && /집예보를 친구에게 알려 주세요/.test(await txt(page, '#homeShare')), "첫 화면 '집예보를 친구에게 알려 주세요' [공유하기] 보임");
@@ -534,6 +545,7 @@ JOURNEYS.share = async function (page, v) {
   ok(log.includes('home_cta:copy') && log.includes('home_cta:kakao'), '통계 share_click place=home_cta: ' + log.join(','));
   const card = await page.evaluate(async () => { const b = await JDJ_SHARE.cardBlob('home', JDJ_SHEAD.HOME_CARD, JDJ_SHEAD.pageLink(location)); const i = await createImageBitmap(b); return i.width + 'x' + i.height; });
   ok(card === '1080x1080', '첫 화면 소개 카드 이미지 1080×1080');
+  }
   await page.evaluate(() => scrollTo(0, 0)); await sleep(300);
   await hb.click(); await sleep(600);
   const log2 = await page.evaluate(() => (window.JDJ_STAT_LOG || []).filter(x => x[0] === 'share_click').map(x => x[1].place));
@@ -836,7 +848,7 @@ JOURNEYS.swpick = async function (page, v) {
         const ctx = await newCtx(browser, v, mock), page = await ctx.newPage(), errs = L.watch(page);
         cur = `[${v.name}] 여정 ${name}`;
         try { await fn(page, v, mock); }
-        catch (e) { ok(false, '여정이 중간에 멈춤: ' + String(e.message).split('\n')[0].slice(0, 200)); await page.screenshot({ path: path.join(OUT, `${name}-${v.width}.png`) }).catch(() => {}); }
+        catch (e) { if (process.env.E2E_STACK) console.log(e.stack); ok(false, '여정이 중간에 멈춤: ' + String(e.message).split('\n')[0].slice(0, 200)); await page.screenshot({ path: path.join(OUT, `${name}-${v.width}.png`) }).catch(() => {}); }
         cur = `[${v.name}] 여정 ${name}`;
         ok(!errs.length, '여정 중 콘솔·스크립트 오류 없음' + (errs.length ? ': ' + [...new Set(errs)].slice(0, 3).join(' / ') : ''));
         await ctx.close();

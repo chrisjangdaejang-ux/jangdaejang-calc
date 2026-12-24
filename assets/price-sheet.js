@@ -227,7 +227,7 @@
     const ys = Object.keys(by).filter(y => by[y].s.length).sort().reverse();
     if (!ys.length) return '';
     const m = M();
-    return `<details class="jps-past"><summary>3년보다 이전 시세 보기 (연도별, ${ys[ys.length - 1]}~${ys[0]}년)</summary><div class="jps-tbl"><table><thead><tr><th>연도</th><th class="n">매매 시세</th><th class="n">전세 시세</th></tr></thead><tbody>`
+    return `<details class="jps-past"><summary>3년보다 이전 시세 보기 (연도별, ${ys.length > 1 && ys[ys.length - 1] !== ys[0] ? ys[ys.length - 1] + '~' + ys[0] : ys[0]}년)</summary><div class="jps-tbl"><table><thead><tr><th>연도</th><th class="n">매매 시세</th><th class="n">전세 시세</th></tr></thead><tbody>`
       + ys.map(y => `<tr><td class="jps-dt">${y}년<br><small>${by[y].s.length}개월</small></td><td class="n"><b>${tv(m.won(avg(by[y].s)))}</b></td><td class="n">${by[y].j.length ? tv(m.won(avg(by[y].j))) : '-'}</td></tr>`).join('')
       + `</tbody></table></div><p class="jps-note">국토교통부 실거래 월별 시세(그 달까지 3개월 중간값 × 전용면적)를 연도마다 평균 낸 값이에요(연도 아래 숫자 = 시세가 있는 달 수). 개별 거래 목록은 최근 3년치만 있어요.</p></details>`;
   }
@@ -657,7 +657,7 @@
 .jps-ch{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0 6px}.jps-ch h4{margin:0}
 .jps-lg i.j{background:#14A06B}
 .jps-past{margin-top:12px}.jps-past summary{cursor:pointer;font-weight:700;font-size:15px;min-height:44px;display:flex;align-items:center}
-.jps-archips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px}.jps-archips button{font:inherit;font-size:13.5px;min-height:36px;padding:4px 11px;border:1px solid #D1D6DB;border-radius:999px;background:#fff;color:#3E4754;cursor:pointer}.jps-archips button small{color:#8B95A1;font-size:12px;margin-left:2px}.jps-archips button[aria-pressed="true"]{border-color:currentColor;color:var(--brand,#4338CA);font-weight:700;background:#F5F4FD}.jps-tbl tr.jps-arout{display:none}.jps-dirsw{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:#4E5968;margin:2px 0 6px;min-height:32px;cursor:pointer}.jps-dirsw input{width:18px;height:18px;margin:0}.jps-nodir .jps-dirrow{display:none}.jps-morebtn{font:inherit;font-size:14px;font-weight:700;width:100%;min-height:44px;margin-top:8px;border:1px solid #E5E8EB;border-radius:12px;background:#fff;color:#3E4754;cursor:pointer}
+.jps-archips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px}.jps-archips button{font:inherit;font-size:13.5px;min-height:36px;padding:4px 11px;border:1px solid #D1D6DB;border-radius:999px;background:#fff;color:#3E4754;cursor:pointer}.jps-archips button small{color:#5F6B7A;font-size:12px;margin-left:2px}.jps-archips button[aria-pressed="true"]{border-color:currentColor;color:var(--brand,#4338CA);font-weight:700;background:#F5F4FD}.jps-tbl tr.jps-arout{display:none}.jps-dirsw{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:#4E5968;margin:2px 0 6px;min-height:32px;cursor:pointer}.jps-dirsw input{width:18px;height:18px;margin:0}.jps-nodir .jps-dirrow{display:none}.jps-morebtn{font:inherit;font-size:14px;font-weight:700;width:100%;min-height:44px;margin-top:8px;border:1px solid #E5E8EB;border-radius:12px;background:#fff;color:#3E4754;cursor:pointer}
 .jps-note{font-size:13px;color:#4E5968;line-height:1.6;margin:6px 0 0}
 .jps-sp{margin:0 0 6px;padding:6px 10px;border-radius:8px;background:#FFF7E6;color:#8A5A00;font-weight:700}
 .jps-loan{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:8px;border-radius:14px;background:#EEEDFB;color:#4338CA!important;font-weight:700;font-size:15.5px;text-decoration:none}

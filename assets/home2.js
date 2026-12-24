@@ -254,11 +254,18 @@
       if (!w || !w.kr_line) { $('h2WL').textContent = WK_NO; return; }
       var f = String(w.from || '').slice(5).replace('-', '/'), t = String(w.to || '').slice(5).replace('-', '/');
       $('h2WAt').textContent = f && t ? f + '~' + t + (w.status === 'prov' ? ' · 잠정' : '') : '';
-      $('h2WL').textContent = firstSentence(String(w.kr_line).replace(/^전국 지난주\([^)]*\) /, '전국 '));
+      $('h2WL').textContent = plainWeek(w) || firstSentence(String(w.kr_line).replace(/^전국 지난주\([^)]*\) /, '전국 '));
       if (w.w) $('h2WGo').href = SITE + 'weekly/' + encodeURIComponent(w.w) + '/';
     }).catch(function () { $('h2WL').textContent = WK_NO; });
   }
 
+  /** 주간 카드 쉬운 말(대표 12/23): '−0.27%(가운데 50% 평균, 중간값 0.00%, 비교 …)' 대신
+      '지난주 전국 아파트는 같은 집의 바로 전 거래보다 평균 0.27% 낮게 팔렸어요.' — 숫자는 latest.json rows['00'] 그대로(assets/weekly-core.js plainLine 과 같은 문장, tools/weekly-plain-test.js) */
+  function plainWeek(w) {
+    var k = w && w.rows && w.rows['00']; if (!k || k.chg == null || !isFinite(k.chg)) return '';
+    var a = Math.abs(+k.chg).toFixed(2), u = +a === 0 ? '거의 같은 값에' : '평균 ' + a + '% ' + (k.chg > 0 ? '높게' : '낮게');
+    return '지난주 전국 아파트는 같은 집의 바로 전 거래보다 ' + u + ' 팔렸어요.';
+  }
   /* ---------- ③ 오늘 나에게 중요한 것 ---------- */
   function shortAt(at) {
     var s = String(at || ''), parts = s.split('·').map(function (x) { return x.trim(); });
