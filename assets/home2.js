@@ -414,7 +414,9 @@
       + '<div class="h2-dg">' + cells.map(cell).join('') + '</div>'
       + (tsOk ? '<div class="h2-ts"><div class="h2-lab">오늘의 통계' + (ts.title ? ' · ' + esc(ts.title) : '') + '<small>' + esc(agoK(ts)) + '</small></div><p>' + esc(ts.text) + '</p>'
         + (ts.basis && ts.basis.source ? '<p class="b">근거: ' + esc(ts.basis.source) + (ts.basis.period ? ' · ' + esc(ts.basis.period) : '') + popN(ts) + '</p>' : '') + '</div>' : '')
-      + (d.note ? '<p class="h2-dn">' + esc(d.note) + '</p>' : '');
+      + (d.note ? '<p class="h2-dn">' + esc(d.note) + '</p>' : '')
+      /* 통계 모음 바로가기(대표 12/24 22:18 '집예보가 보유한 모든 통계를 고객들이 볼 수 있도록') — 모은 자료를 종류·주제별로 보는 화면 */
+      + '<a class="h2-dmore" href="' + esc(SITE + 'stats/') + '" data-track="home2_stats_all">통계 모두 보기 <span aria-hidden="true">›</span></a>';
     el.hidden = false;
   }
 

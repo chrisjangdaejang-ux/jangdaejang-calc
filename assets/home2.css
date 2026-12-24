@@ -229,6 +229,8 @@ html.home2 body { background: var(--bg, #F7F9F8); color: var(--text, #192D32); }
 .h2-ts p { margin: 6px 0 0; font-size: 15px; line-height: 1.55; color: var(--text, #192D32); font-weight: 700; }
 .h2-ts p.b { font-size: 12.5px; font-weight: 600; color: var(--text-sub, #4A5E63); }
 .h2-dn { margin: 10px 0 0 !important; font-size: 12.5px; color: var(--text-sub, #4A5E63); line-height: 1.5; }
+.h2-dmore { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; margin: 12px 0 0; border-radius: 14px; border: 1.5px solid var(--brand, #087F60); background: var(--surface, #FFFFFF); color: var(--brand-strong, #096F55); font-size: 15.5px; font-weight: 800; text-decoration: none; }
+.h2-dmore:hover { background: var(--brand-soft, #E5F5EF); } .h2-dmore:focus-visible { outline: 3px solid var(--brand, #087F60); outline-offset: 2px; }
 @media (min-width: 1024px) { .h2-kind nav { grid-template-columns: repeat(5, minmax(0, 1fr)); } .h2-dg { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 639px) { .h2-dg { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } .h2-dg > div:first-child { grid-column: 1 / -1; } }
 .h2-ts .h2-lab { flex-wrap: wrap; justify-content: flex-start; row-gap: 2px; }
