@@ -55,13 +55,19 @@
   /* 단지 찾기: 이름 → 한 곳(시·군·구·동 함께) 또는 후보 여럿(되묻기)
      같은 이름 단지가 여럿이어도 한 곳의 거래가 다음 곳의 2배 이상(10건 이상)이면 그 단지로 먼저 보고 value.note 로 알림
      (12/16 실제 AI 시험 coverage-v1 C057 '은마 전세가율 얼마예요' — 강남구 대치동 은마 202건·대구 태전동 은마 1건인데 되묻고 미룸) */
-  TOOLS.danji_find = { t: '단지 찾기', d: '단지 이름이 들어간 질문(시세·매매·전세·전세가율·최고가·비교)이면 지역 시세 도구(market_lookup)보다 먼저 이 도구로 단지를 찾고, 그 결과(value)를 recent_trades·danji_compare 의 danji·a·b·c 인자에 그대로 넣어요. value.note 가 있으면(같은 이름 단지가 여럿이라 거래가 가장 많은 곳으로 고름) 답에 그 사실을 한 줄로 전하고 되묻지 말고 바로 답해요. name 에는 사용자가 말한 단지 이름만.',
-    args: { name: { type: 'str', req: 1 } },
+  TOOLS.danji_find = { t: '단지 찾기', d: '단지 이름이 들어간 질문(시세·매매·전세·전세가율·최고가·비교)이면 지역 시세 도구(market_lookup)보다 먼저 이 도구로 단지를 찾고, 그 결과(value)를 recent_trades·danji_compare 의 danji·a·b·c 인자에 그대로 넣어요. value.note 가 있으면(같은 이름 단지가 여럿이라 거래가 가장 많은 곳으로 고름) 답에 그 사실을 한 줄로 전하고 되묻지 말고 바로 답해요. name 에는 사용자가 말한 단지 이름만. region 에는 대화의 지역(동·시·군·구 — 예: 상계동, 노원구)을 넣어요(같은 이름 단지가 여러 곳일 때 그 지역 단지로).',
+    args: { name: { type: 'str', req: 1 }, region: { type: 'str' } },
     async run(a, E) {
       const r = await E.findDanji(a.name);
       const sg = c => (E.sggName && E.sggName(c)) || '';
       if (!r || (!r.pick && !(r.cands || []).length)) return { ok: false, why: 'notfound', value: { name: a.name } };
       let pick = r.pick, note = '';
+      /* 같은 이름 단지가 여러 곳이면 대화 지역(region)으로 고름(5차 뒤 운영 J5 — 상계동 후보 '벽산'을 이름만으로 찾아 성동·노원·금천 4곳 되묻기가 되고 왕복이 늘어 답이 끊기던 것) — 지역에 맞는 곳이 한 곳일 때만 */
+      if (!pick && a.region && (r.cands || []).length) {
+        const rg = String(a.region).replace(/\s+/g, ' '), hit = f => (r.cands || []).filter(f);
+        let m = hit(x => x.dong && rg.indexOf(x.dong) >= 0); if (m.length !== 1) m = hit(x => { const g = sg(x.code); return g && rg.indexOf(g) >= 0 && (!m.length || m.indexOf(x) >= 0); });
+        if (m.length === 1) { pick = m[0]; note = `'${a.name}' 이름의 단지가 여러 곳이라 대화 지역의 ${sg(pick.code)} ${pick.dong} ${J0(pick.apt)} 봤어요 — 다른 단지면 알려 주세요`; }
+      }
       if (!pick) {
         const cs = (r.cands || []).slice().sort((x, y) => (+y.n || 0) - (+x.n || 0)), top = cs[0], nx = cs[1];
         const nm = x => String((x && x.apt) || '').replace(/[\s\-·()]/g, '').toLowerCase(), same = top && cs.every(x => nm(x) === nm(top));   // 이름이 똑같은 단지들일 때만(비슷한 다른 이름 후보는 그대로 되묻기)

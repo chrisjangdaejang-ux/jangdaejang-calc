@@ -163,6 +163,31 @@ function fakeGw(calls, finalOf) {
     await H.handle('오피스텔은?', null, { turns: [{ r: 'u', t: '부산 해운대 4억 아파트' }, { r: 'b', t: r1.msgs[0].hy.t }, { r: 'u', t: '결론적으로 뭐가 나아?' }, { r: 'b', t: r2.msgs[0].hy.t }] });
     const st = F.sent.filter(b => b.start).pop().start;
     check('⑲ 대화 지역 이어 씀 · 그 전 답 자료 · 후보 code·dong·apt(지번 없음)', /대화 지역\(가장 최근 도구 지역\): 부산 해운대구/.test(st.ctx || '') && /"code":"26350"/.test(st.ctx) && !/1-1/.test(st.ctx), st.ctx); }
+  /* ⑳ 운영 반례(5차 뒤 J1·J6): 답에 **굵게**·줄바꿈이 있어도 다음 턴에 직전 답 자료(ctx)가 빠지지 않음 — 화면 대화 줄은 asst-card turnsOf 그대로(굵게 지움·긴 답은 앞 140자 + 끝) */
+  { const TLs = { NAMES: ['budget_search'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async () => ({ ok: true, value: { head: '수완동 후보', items: [{ code: '29200', dong: '수완동', apt: 'C아파트', price: 46700, jeonse_med: 30000 }] }, basis: ['b'] }) };
+    const F = fakeGw([['budget_search', { deal: 'sale', region: '광주 광산구', dong: '수완동', max: 50000 }]], () => '수완동에서 **매매가 5억 원 이하**로 확인되는 아파트 후보는\n\n**C아파트**예요. ' + '설명 '.repeat(80));
+    const H = V2.create({ gw: F.gw, E, TL: TLs });
+    const r1 = await H.handle('광주 수완동 5억 아파트', null, {}); const n1 = F.sent.length;
+    const card = require('../assets/asst-card.js');
+    const turns = card.turnsOf([{ who: 'me', t: '광주 수완동 5억 아파트' }, { who: 'bot', hy: r1.msgs[0].hy }], '전세 끼고 사면 얼마?');
+    await H.handle('전세 끼고 사면 얼마?', null, { turns });
+    const cx = (F.sent.slice(n1).find(b => b.start) || {}).start.ctx || '';
+    check('⑳ 굵게·줄바꿈 있는 답 뒤에도 직전 답 자료(후보·전세 중간값)가 다음 턴에', /"code":"29200"/.test(cx) && /jeonse_med/.test(cx), { cx, turns }); }
+  /* ㉑ 같은 계산 카드 3장 이상(후보마다 취득세) → 첫 장만 카드 + 한 표(카드 값 그대로) · 2장은 그대로 */
+  { const mk = (p, tax) => ({ ok: true, value: {}, calcView: { title: '취득세 계산', inputs: [{ label: '매매가', value: p }, { label: '취득 뒤 주택 수', value: '1채' }], result: { label: '취득세 합계', value: tax }, rows: [{ label: '취득세(1%)', value: tax }] }, basis: ['b'] });
+    const run3 = async k => { const P = [['4억', '440만 원'], ['5억', '550만 원'], ['6억', '660만 원']].slice(0, k); let i = 0;
+      const TLq = { NAMES: ['acq_tax'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async () => { const x = P[i++ % P.length]; return mk(x[0], x[1]); } };
+      const F = fakeGw(P.map((x, j) => ['acq_tax', { price: 40000 + j * 10000, houses: 1 }]), () => '후보별 취득세예요.');
+      return (await V2.create({ gw: F.gw, E, TL: TLq }).handle('후보마다 취득세까지 포함하면?', null, {})).msgs[0].hy; };
+    const h3 = await run3(3), h2 = await run3(2);
+    check('㉑ 같은 계산 3장 → 첫 장 카드 + 한 표(매매가·결과 그대로) · 2장은 카드 그대로', h3.calcViews && h3.calcViews.length === 1 && h3.tbl && h3.tbl.rows.length === 3 && h3.tbl.rows[2][0] === '6억' && h3.tbl.rows[2][1] === '660만 원' && h3.tbl.head.join('|') === '매매가|취득세 합계' && h2.calcViews && h2.calcViews.length === 2, { h3: { cv: h3.calcViews, tbl: h3.tbl }, h2: h2.calcViews && h2.calcViews.length }); }
+  /* ㉒ 단지 하나 결과의 핵심 값(매매 중간값·같은 평형 전세·전세가율)이 다음 턴 자료에 — 지번·호수는 여전히 없음 */
+  { const TLr = { NAMES: ['recent_trades'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async () => ({ ok: true, value: { band: '84㎡대', area: 84.7, price: 35000, at: '202611', jeonse: 27500, jeonseAt: '202612', jeonseRatio: { pct: 78.6 }, jibun: '692-1' }, basis: ['b'] }) };
+    const F = fakeGw([['recent_trades', { danji: { code: '41150', dong: '민락동', apt: '산들마을(서광)', jibun: '692-1' }, area: 84 }]], () => '산들마을(서광) 84㎡대는 3억 5,000만 원이에요.');
+    const H = V2.create({ gw: F.gw, E, TL: TLr }); const r1 = await H.handle('산들마을 서광 시세', null, {}); const n1 = F.sent.length;
+    await H.handle('취득세까지 포함하면?', null, { turns: [{ r: 'u', t: '산들마을 서광 시세' }, { r: 'b', t: r1.msgs[0].hy.t }] });
+    const cx = (F.sent.slice(n1).find(b => b.start) || {}).start.ctx || '';
+    check('㉒ 단지 결과 값(price·jeonse·jr_pct) 다음 턴 자료에 · 지번 없음', /"price":35000/.test(cx) && /"jeonse":27500/.test(cx) && /"jr_pct":78.6/.test(cx) && !/692/.test(cx), cx); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })();
