@@ -411,17 +411,17 @@
       : pick.mode === 'few' ? `최근 1년 실제 ${dw2}가 ${n}건뿐이라 중간값 대신 실제 ${dw2}를 그대로 보여 드려요. `.replace('계약가', '계약이').replace('계약를', '계약을')
       : pick.mo === 3 ? '' : `최근 3개월 ${deal === 'sale' ? '거래가' : '계약이'} ${n3x ? n3x + '건뿐이라' : '없어서'} 기간을 ${ro(pick.lab)} 넓혀 셌어요. `;
     const ex = `${wid}${per} · ${cntS}${pick.mode === 'med' ? ' 기준 중간값이에요' : '이에요'}${gMiss ? `(${G.t} 거래가 없어 전체 면적으로 셌어요)` : ''}.${pick.mode !== 'med' ? ' ' : ' '}${pick.mode !== 'med' ? '' : few ? `거래가 적어 단지·면적·층에 따라 값이 크게 달라질 수 있으니 아래 실제 최근 ${deal === 'sale' ? '거래를' : '계약을'} 함께 보세요.` : '단지마다 차이가 커서 가운데 순서 값(중간값)으로 보여 드려요.'}${deal === 'sale' ? (pick.mode === 'med' ? ' ' : '') + '직거래도 빼지 않고 넣었어요.' : ''}${budget && deal === 'jeonse' && pick.mode === 'med' ? ' 전세대출을 쓰면 직접 준비할 돈은 이보다 적어요.' : ''}`;
-    /* 기간별 건수 표(공용 statsTable: 1년·6개월·3개월·1개월) + 3년 줄 */
+    /* 기간별 건수 표(공용 statsTable: 1개월·3개월·6개월·1년 — 1개월 펼침, 나머지 [다른 기간 보기]) */
     let trades = [];
     if (TL.statsTable) {
       const st = TL.statsTable(kind, base, { g: codes[0], gu: many ? '' : where, dong: dong || '', to });
-      if (st && Array.isArray(st.rows) && st.rows.length) { st.rows = st.rows.slice().reverse(); /* 1개월·3개월·6개월·1년(3년 줄 없음 — 대표 12/21 21:30) */ if (scope) st.cap = st.cap.replace(/ 기간별/, ` ${scope.trim()} 기간별`); trades.push(st); }
+      if (st && Array.isArray(st.rows) && st.rows.length) { /* 공용 표가 이미 1개월·3개월·6개월·1년 순(대표 12/24 22:17 — 1개월만 펼침, 나머지 접기) */ if (scope) st.cap = st.cap.replace(/ 기간별/, ` ${scope.trim()} 기간별`); trades.push(st); }
     }
     /* 실제 최근 거래 5건 표(공용 table — 다른 답과 같은 칸: 계약일·단지·평형/전용·층·금액·직거래). 화면 목록(ex2)은 4줄까지라 5건은 이 표로 */
     if (TL.table) { const tb = TL.table(kind, base, { g: codes[0], gu: many ? '' : where, dong: dong || '', from: base[Math.min(base.length, 5) - 1].date, to }); if (tb && tb.rows && tb.rows.length) { tb.href = ''; if (scope) tb.cap = tb.cap.replace(/ 최근 계약/, ` ${scope.trim()} 최근 계약`); trades.push(tb); } }
     const more = !many && TL.href ? TL.href(kind, { g: codes[0], gu: where, dong: dong || '', from: pick.fr, to }) : '';
     const links = (more ? [{ t: `최근 거래 더 보기 (${n.toLocaleString('ko-KR')}건)`, href: more }] : []).concat(deal === 'sale' ? [LK.map] : [LK.jeonse, LK.map]);
-    const lines = trades.length ? trades[0].rows.map(r => r.filter(x => x && x !== '-' && x !== '평형 확인 중').join(' · ')) : [];   // AI 켜진 경로(market_lookup)용 기간별 건수 — 화면 카드에는 표로
+    const lines = trades.length ? trades[0].rows.map(r => r.filter(x => x && x !== '-' && x !== '평형 확인 중').map(x => String(x).replace(/\n/g, ' ')).join(' · ')) : [];   // AI 켜진 경로(market_lookup)용 기간별 건수 — 화면 카드에는 표로
     return { kind: 'region_' + deal, sparse: { mo: pick.mo, n, nd, from: pick.fr, to, n3: n3x },
       card: { head, nums, ex2: trades.length > 1 ? undefined : latest.map(lineOf), rows: latest.map(lineOf), ex, lines, trades, asOf: `${SRC} · ${TL.dateLong(to)} 계약까지` },
       links, next: few ? '단지 이름을 알려 주시면 그 단지 거래만 따로 볼게요.' : '면적이나 단지를 알려 주시면 더 좁혀 볼게요.',

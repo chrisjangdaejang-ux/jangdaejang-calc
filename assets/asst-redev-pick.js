@@ -36,13 +36,15 @@
   const dateKey = x => /^\d{8}$/.test(String(x)) ? String(x) : '';
   const positive = x => Number.isFinite(+x) && +x > 0 ? +x : null;
   const unitPrice = (p, a) => positive(p) && positive(a) ? Math.round(p * 3.305785 / a) : null;
-  // 기간은 기준일 포함, 달력상 N개월 전 같은 날(월말 보정) 다음 날부터.
-  const STAT_PERIODS = [[12,'최근 1년'],[6,'최근 6개월'],[3,'최근 3개월'],[1,'최근 1개월']];
+  // 기간은 기준일 포함, 달력상 N개월 전 같은 날(월말 보정) 다음 날부터. 기준일이 그 달 말일이면 N개월 전 달 말일 다음 날 = 그 달 1일부터(trade-list.js periodFrom 과 같은 규칙).
+  // 대표 12/24 22:17: 짧은 기간부터(최근 1개월 펼침 · 3개월·6개월·1년은 [다른 기간 보기])
+  const STAT_PERIODS = [[1,'최근 1개월'],[3,'최근 3개월'],[6,'최근 6개월'],[12,'최근 1년']];
   function periodFrom(to, months) {
     if (!/^\d{8}$/.test(String(to))) return '';
     const s=String(to), y=+s.slice(0,4), m=+s.slice(4,6)-1, d=+s.slice(6);
     const start = new Date(Date.UTC(y,m-months,1)), last = new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+1,0)).getUTCDate();
-    start.setUTCDate(Math.min(d,last)+1);
+    const eom = new Date(Date.UTC(y,m+1,0)).getUTCDate() === d;
+    start.setUTCDate((eom?last:Math.min(d,last))+1);
     return String(start.getUTCFullYear())+String(start.getUTCMonth()+1).padStart(2,'0')+String(start.getUTCDate()).padStart(2,'0');
   }
   // 일반 유형에서도 사용할 수 있는 동일 원칙: rows의 p(만원), date(YYYYMMDD), 면적 선택 함수.
@@ -56,7 +58,7 @@
   }
   const statHead=['기간 (계약일)','공개 거래 건수','대지지분 3.3㎡당 중간값','단가 계산 가능'];
   function formatStat(st, partial) {
-    return [st.label+' · '+dateLabel(st.from)+'~'+dateLabel(st.to),(partial?'확인분 ':'')+st.n.toLocaleString('ko-KR')+'건',st.unitMedian==null?'미확인':won(st.unitMedian),st.unitN.toLocaleString('ko-KR')+'/'+st.n.toLocaleString('ko-KR')+'건'];
+    return [st.label+'\n'+dateLabel(st.from)+'~'+dateLabel(st.to),(partial?'확인분 ':'')+st.n.toLocaleString('ko-KR')+'건',st.unitMedian==null?'미확인':won(st.unitMedian),st.unitN.toLocaleString('ko-KR')+'/'+st.n.toLocaleString('ko-KR')+'건'];
   }
   const dateLabel = d => String(d).replace(/^(\d{4})(\d\d)(\d\d)$/, '$1.$2.$3');
   const rowKey = (date, price, area, floor) => [String(date), +price, +area, floor == null || floor === '' ? '' : String(+floor)].join('|');
@@ -121,7 +123,7 @@
     const t=r.trades;
     const has=!!(t.hasSource && t.dongs.length);
     return {cap:r.name+' · 기간별 거래량·대지지분 평당가',head:statHead,
-      rows:has?periodStats(t.rows,range.to).map(x=>formatStat(x,!t.full)):[],
+      rows:has?periodStats(t.rows,range.to).map(x=>formatStat(x,!t.full)):[], fold:has?1:0, foldLabel:'다른 기간 보기(3개월·6개월·1년)',
       note:has?'공개 자료 수록 계약 기준(직거래 포함). 단가는 건물 등이 포함된 실제 총 매매가 ÷ 계약별 대지지분 × 3.305785의 중간값(토지만의 독립 거래가·감정가는 아님). 미확인 대지지분은 제외하므로 단가 표본 수와 거래 건수는 다를 수 있어요. 공개 자료가 추가·정정되면 건수도 달라져요.':'공개 거래 이력 또는 정확한 법정동을 확인하지 못했어요.'};
   }
   function tradeTable(r, range) {
