@@ -850,7 +850,7 @@ html body.gchat-on .jtab{display:flex!important}
   /** 머리줄 AI 연결 점: live true = 초록 '실제 AI 연결됨', 그 밖 = 회색(규칙 답·확인 중·시험 응답). 글자 설명은 aria-label·title */
   function aiDot(live, t) { var b = $('aiDot'); if (!b) return; t = t || (live ? '실제 AI 연결됨' : '규칙 답(실제 AI 연결 안 됨)'); b.className = 'aidot' + (live ? ' on' : ''); b.setAttribute('aria-label', 'AI 연결 상태: ' + t); b.title = t; var c = $('aiCap'); if (c) c.hidden = t !== '지금은 기본 답으로 안내해요'; }
   var HYB = window.JDJ_HYBRID, LLMG = window.JDJ_LLM, ATL = window.JDJ_ATOOLS;
-  var HYV2 = null, HY = null, HYE = null, HYIX = null, HYGW = null, RAW = JB.DATA + 'data/', WEBPOST = null;
+  var V2NT = false, HYV2 = null, HY = null, HYE = null, HYIX = null, HYGW = null, RAW = JB.DATA + 'data/', WEBPOST = null;
   var LIVE_P = null;   // 실제 AI 상태 확인(llmStatus) 진행 중 — 첫 질문이 확인 전에 오면 기다림(12/12 실제 화면 시험: 열자마자 물으면 규칙 답)
   var AI_WARM = true, AI_WARM_GAP = 20000, SRV_AT = 0;   // v20 서버 깨우기(입력창 포커스·글쓰기 시작) — 실제 AI 기기만
   /* 일반 공개(대표 2026-12-09 09:47): 혼합 경로는 누구나 쓰되 언어모델 자리는 모의 응답(기기 안 규칙 — 바깥 전송·비용 0원, 채점 20/20 과 같은 경로).
@@ -909,7 +909,7 @@ html body.gchat-on .jtab{display:flex!important}
     HYE.scP();
     HY = HYB.create({ gw: HYGW, E: HYE });
     /* 답변 파이프라인 v2(대표 12/24 08:49): 켜면 모든 자연어 질문을 외부 AI 한 경로로(assets/assistant-v2.js) — AI 장애 때만 위 HY(v1)로 대체. 기본 꺼짐 */
-    HYV2 = window.JDJ_ASST_V2 ? window.JDJ_ASST_V2.create({ gw: HYGW, E: HYE, legacy: HY, TL: window.JDJ_ATOOLS, noTools: function () { return st.get('jdj_ai_runner') === '1' && st.get('jdj_v2_notools') === '1'; } }) : null;
+    HYV2 = window.JDJ_ASST_V2 ? window.JDJ_ASST_V2.create({ gw: HYGW, E: HYE, legacy: HY, TL: window.JDJ_ATOOLS, noTools: function () { return V2NT; } }) : null;   /* V2NT: 비교 시험 '도구 없는 같은 모델' — 아래 미리 보기(HYLIVE)·시험 기기에서만 켬 */
     /* 운영자 표시: 설정 안 'AI 시험 연결' 칸 — 실제 AI 연결됨 / 시험 응답 */
     var llmShow = function (live, why) {
       aiDot(live, live ? '' : '규칙 답(' + ({ nokey: '서버에 AI 키 없음', nocode: '시험 코드 없음', code: '시험 코드 틀림', budget: '시험 비용 한도' }[why] || (st.get(LLM_KEY) ? '실제 AI 연결 안 됨' : '시험 코드 넣기 전')) + ')');
@@ -970,6 +970,7 @@ html body.gchat-on .jtab{display:flex!important}
         if (st.get(LLM_KEY)) btCall();
       }
       /* v101 두 AI 실제 AI 시험(GitHub Actions '실제 AI 시험' — tools/ai-live/run.js): 이 기기에 jdj_ai_runner=1 이 있을 때만(시험 브라우저). 사람 화면에는 없음 */
+      if (st.get('jdj_ai_runner') === '1' && st.get('jdj_v2_notools') === '1') V2NT = true;   /* v2 비교 시험(도구 없는 같은 모델) — 시험 기기만 */
       if (st.get('jdj_ai_runner') === '1') window.JDJ_ASST_TEST = {
         status: function () { return llmPost({ action: 'llmStatus', code: st.get(LLM_KEY) || '', dev: llmDev }).then(function (r) { HYGW.state.srvLive = !!(r && r.ok && r.live); HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; return r; }); },
         usage: function () { return llmPost({ action: 'aiUsage', code: st.get(LLM_KEY) || '', dev: llmDev }); },
