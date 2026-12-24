@@ -97,8 +97,8 @@
     /** 도구 결과 → 다음 턴에 넘길 짧은 사실(도구·인자·머리말·후보 6곳 핵심 값) */
     const ctxOf = results => results.filter(x => x && x.r && x.r.ok && x.tool).slice(0, 4).map(x => {
       const v = x.r.value || {}, its = Array.isArray(v.items) ? v.items.slice(0, 6).map(it => { const o = {}; ['gu', 'dong', 'apt', 'name', 'kind', 'band', 'area', 'price', 'dep', 'rent', 'jr_pct', 'jeonse_est', 'gap_est', 'built', 'hh', 'at', 'trades6', 'no'].forEach(k => { if (it[k] != null && it[k] !== '') o[k] = it[k]; }); return o; }) : null;
-      const a = Object.assign({}, x.args || {}); delete a.assume;
-      return `${x.tool} ${JSON.stringify(a)} → ${String(v.head || (x.r.basis || [])[0] || '').slice(0, 160)}${its ? ' · 후보 ' + JSON.stringify(its) : ''}`;
+      const a = Object.assign({}, x.args || {}); delete a.assume; ['addr', 'jibun', 'address', 'road'].forEach(k => delete a[k]);   // 개인정보: 원래 주소(번지)는 다음 턴 AI 요청에 넣지 않음(조회는 이 기기에서만)
+      return `${x.tool} ${JSON.stringify(a)} → ${(x.tool === 'parcel_info' ? '' : String(v.head || (x.r.basis || [])[0] || '')).slice(0, 160)}${its ? ' · 후보 ' + JSON.stringify(its) : ''}`;
     }).join('\n').slice(0, 1500);
     async function handle(text, hst, info) {
       info = info || {};

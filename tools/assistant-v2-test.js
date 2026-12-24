@@ -129,6 +129,14 @@ function fakeGw(calls, finalOf) {
     const r = await V2.create({ gw: fakeGw([['budget_search', { deal: 'sale', region: '상계동', max: 50000 }]], () => '청암2단지가 4억 8,600만 원이에요.').gw, E, TL: TLv }).handle('상계동 5억 아파트', null, {});
     const hy = r.msgs[0].hy;
     check('⑯ v2 답에 도구 표(접기 fold 그대로)·후속 단추·최근 거래 표 · 표 숫자 = 도구 숫자 = AI 글 숫자', hy.tbl && hy.tbl.fold === 1 && hy.tbl.foldLabel === '최근 3개월·1년' && hy.tbl.rows[0][1] === '4억 8,600만 원' && hy.quick && hy.quick.length === 1 && Array.isArray(hy.tradeTables) && /4억 8,600만 원/.test(hy.t), hy); }
+  /* ⑰ 개인정보: 원래 주소(번지)로 조회해도 다음 턴 AI 요청(ctx)에는 주소가 들어가지 않음(독립 검토 P0) */
+  { const TLp = { NAMES: ['parcel_info'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async () => ({ ok: true, value: { head: '전남 장흥군 회진면 회진리 23 공시지가' }, basis: ['b'] }) };
+    const F = fakeGw([['parcel_info', { addr: '전남 장흥군 회진면 회진리 ○번지' }]], () => '공시지가는 …');
+    const H = V2.create({ gw: F.gw, E, TL: TLp });
+    const r1 = await H.handle('전남 장흥군 회진면 회진리 23번지 시세 얼마야?', null, {}); const n1 = F.sent.length;
+    await H.handle('주변 거래는?', null, { turns: [{ r: 'u', t: '전남 장흥군 회진면 회진리 23번지 시세 얼마야?' }, { r: 'b', t: r1.msgs[0].hy.t }] });
+    const st = F.sent.slice(n1).find(b => b.start).start;
+    check('⑰ ctx 에 원래 주소·번지 없음(parcel_info 는 도구 이름만)', st.ctx && /parcel_info/.test(st.ctx) && !/23/.test(st.ctx) && !/회진리/.test(st.ctx), st.ctx); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })();
