@@ -79,13 +79,21 @@
   }
   /** 구 전월세 파일 여럿 — 개수로 자르지 않고 6곳씩 묶어 차례로, 전체 시간 budget(ms) 안에 온 것만 이번 답에(대표 12/25 '10개 정도 먼저 보여주고 나머지는 불러오게').
       → { g: doc | null(못 불러옴) } · 시간 안에 못 온 구는 pending 목록(불러오기는 계속 — 화면 캐시라 다시 물으면 바로) */
-  async function loadRentAll(E, codes, budget) {
-    const out = {}, pending = [], t0 = Date.now(), lim = budget > 0 ? budget : 15000;
+  async function loadRentAll(E, codes, budget, f) {
+    const out = {}, pending = [], t0 = Date.now(), lim = budget > 0 ? budget : 15000, F = f || 'rent';
+    const one = g => Promise.resolve(E.loadNR(F, g)).then(doc => doc || null).catch(() => null);
+    let inflight = Promise.resolve();
     for (let i = 0; i < codes.length; i += 6) {
       const part = codes.slice(i, i + 6), left = lim - (Date.now() - t0);
-      if (left <= 0) { part.forEach(g => { pending.push(g); Promise.resolve(E.loadNR('rent', g)).catch(() => null); }); continue; }
+      if (left <= 0) {
+        /* 시간 밖: 남은 묶음은 이 답에 넣지 않고, 뒤에서 6곳씩 차례로 계속 불러 둠(한꺼번에 다 요청하지 않음 — 독립 QA 08시) → 화면 캐시라 다음 질문에서 바로 */
+        const rest = codes.slice(i); rest.forEach(g => pending.push(g));
+        const prev = inflight; (async () => { await prev.catch(() => null); for (let j = 0; j < rest.length; j += 6) await Promise.all(rest.slice(j, j + 6).map(one)); })().catch(() => null);
+        break;
+      }
       let tm = null; const late = new Promise(res => { tm = setTimeout(() => res('late'), left); });
-      const got = await Promise.all(part.map(g => Promise.race([Promise.resolve(E.loadNR('rent', g)).then(doc => doc || null).catch(() => null), late]).then(doc => ({ g, doc }))));
+      const ps = part.map(one); inflight = Promise.all(ps);   // 시간 밖으로 넘어가도 이 묶음이 끝난 뒤에 다음 묶음(동시 요청 6곳까지)
+      const got = await Promise.all(ps.map((p, k) => Promise.race([p, late]).then(doc => ({ g: part[k], doc }))));
       if (tm) clearTimeout(tm);
       got.forEach(x => { if (x.doc === 'late') pending.push(x.g); else out[x.g] = x.doc; });
     }
@@ -328,7 +336,7 @@
     house: '단독·다가구(원룸)는 집주인 한 명이 건물 전체를 가진 경우가 많아, 내 보증금보다 먼저 받을 다른 세입자 보증금(선순위 보증금)을 꼭 확인해야 해요.',
     apt: '아파트는 관리·주차·시세 확인이 쉬운 대신, 같은 금액이면 더 좁거나 보증금이 높은 편이에요.' };
   const SIB = { offi: ['villa', 'house', 'apt'], villa: ['offi', 'apt'], house: ['offi', 'villa'], apt: ['villa', 'offi'] };
-  const WALK_R = 1200, APPROX_R = 1500, NEAR_GU_R = 2000, MAXGU_R = 5;
+  const WALK_R = 1200, APPROX_R = 1500, NEAR_GU_R = 2000;
   const num = v => Math.round(+v || 0).toLocaleString('ko-KR');
   const stNm = s => String(s || '').replace(/\s+/g, '').replace(/(까지|으로|에서|근처|부근|주변|인근|쪽|출퇴근|역세권|앞)+$/, '').replace(/역$/, '');
   const med0 = a => { const v = a.filter(x => x >= 0).sort((x, y) => x - y); return v.length ? (v.length % 2 ? v[(v.length - 1) / 2] : Math.round((v[v.length / 2 - 1] + v[v.length / 2]) / 2)) : 0; };
@@ -422,14 +430,15 @@
       if (!codes.length) codes = rg && rg.kind === 'sgg' ? rg.codes.slice() : [];
     } else codes = rg.kind === 'sgg' ? rg.codes.slice() : Object.keys(ix.sgg || {}).filter(c => ix.sgg[c].sido === rg.name);
     let skipped = [];
-    if (codes.length > MAXGU_R) {
+    if (codes.length > 1) {
       let score = c => kOf(c);
       if (F) { const ok = {}; for (const dk of Object.keys(D)) { const c = dk.split('|')[0], cm = TR.commuteAt(net, F, D[dk].c, { range: APPROX_R }); if (cm && cm.min <= cmax + 5) ok[c] = (ok[c] || 0) + 1; } score = c => (ok[c] || 0) * 1e6 + kOf(c); codes = codes.filter(c => ok[c]); }
-      codes = codes.sort((x, y) => score(y) - score(x)); skipped = codes.slice(MAXGU_R).map(sgn); codes = codes.slice(0, MAXGU_R);
-      if (!F && !stn) miss.push(`${rg.short || rg.name} 전체 대신 ${K.t} 전월세 계약이 많은 ${codes.length}개 구(${codes.map(sgn).join('·')})에서 찾았어요 — 구나 역 이름을 말씀해 주시면 그 안에서 찾아요`);
+      codes = codes.sort((x, y) => score(y) - score(x));   // 계약이 많은 구부터(개수로 자르지 않음 — 독립 QA 12/25 08시: 빌라·오피스텔·단독/다가구·월세 경로의 5개 구 절단)
     }
     if (!codes.length) return { ok: false, why: 'nomatch', value: { head: `${stn ? stn.n + ' 근처' : rg.name}에서 찾을 구를 정하지 못했어요`, next: '구 이름이나 다른 역 이름으로 다시 찾아 보세요.' } };
-    const docs = await Promise.all(codes.map(c => nr(K.f, c).then(doc => ({ g: c, doc }))));
+    const LRn = E.loadNR ? await loadRentAll(E, codes, +a.wait_ms || 15000, K.f) : { docs: {}, pending: [] };
+    const docs = codes.filter(c => LRn.pending.indexOf(c) < 0).map(c => ({ g: c, doc: LRn.docs[c] || null }));
+    if (LRn.pending.length) miss.push(`${K.t} 전월세 자료가 많아 ${docs.length}개 구로 먼저 보여 드려요 — 아직 불러오는 구: ${LRn.pending.slice(0, 6).map(sgn).join('·')}${LRn.pending.length > 6 ? ` 등 ${LRn.pending.length}곳` : ''}(뒤에서 계속 불러와요 — 다시 물으시면 모두 넣어 보여 드려요)`);
     const bad = docs.filter(x => !x.doc || !Array.isArray(x.doc.units)).map(x => sgn(x.g));
     if (bad.length === docs.length) return { ok: false, why: 'nodata', value: { head: `${bad.join('·')} ${K.t} 전월세 실거래 자료를 받지 못했어요`, next: '잠시 뒤 다시 찾거나 다른 종류(아파트·빌라·오피스텔)로 찾아 보세요.' } };
     if (bad.length) skipped = skipped.concat(bad);
@@ -547,7 +556,7 @@
     if (farN && stn) miss.push(`${stn.n}에서 직선 1.2km(어림 위치는 1.5km)보다 먼 ${farN}곳은 뺐어요`);
     if (farN && F) miss.push(`${tgtName}까지 ${cmax}분을 넘거나 역이 먼 ${farN}곳은 뺐어요`);
     if (noXy && (stn || F)) miss.push(`위치를 알 수 없는 ${noXy}곳은 뺐어요`);
-    if (skipped.length) miss.push(`확인하지 못한 구: ${skipped.slice(0, 6).join('·')}${skipped.length > 6 ? ' 등' : ''}`);
+    if (skipped.length) miss.push(`자료를 불러오지 못한 구: ${skipped.slice(0, 6).join('·')}${skipped.length > 6 ? ` 등 ${skipped.length}곳` : ''} — 다시 물으시면 다시 불러와요`);
     if (kind !== 'apt') miss.push(kind === 'house' ? '단독·다가구는 건물별이 아니라 동·면적대별 3개월 중간값이에요(건물 이름이 공개되지 않아요)' : '역 거리·통근은 같은 동 가까운 지번 아파트 위치(없으면 동 가운데)로 어림했어요(오피스텔·빌라 건물 좌표는 아직 공개 전) — 실제 도보 시간은 지도에서 확인하세요');
     miss.push('광고 매물이 아니라 실제 계약(국토교통부 전월세 실거래) 기준이에요. 갱신 계약은 5% 상한이 있어 뺐어요');
     const asOf = `${ymKo(to)}까지 국토교통부 ${K.t.replace(/\(.*\)/, '')} 전월세 실거래(집예보 집계)`;

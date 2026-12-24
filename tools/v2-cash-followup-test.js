@@ -77,6 +77,12 @@ const call = (tool, args) => AT.run({ id: 'x', tool, args }, E);
     check('⑥ 같은 이름 구(중구)는 질문의 시·도(대구)로 가림', seen[0] && String(seen[0].code || '').slice(0, 2) === '27', seen);
     const o5 = await go('중구 아파트 2주택 취득세', [['acq_tax', { price: 37400, houses: 2, gu: '중구' }]]);
     check('⑥ 시·도를 모르는 중구는 코드를 지어 넣지 않음', seen[0] && !seen[0].code, seen); void o4; void o5; }
+  /* ⑦ 독립 QA 08시: 빌라·오피스텔·단독/다가구·월세 경로(MAXGU_R 5)도 자르지 않음 · 시간 밖 남은 묶음은 한꺼번에가 아니라 6곳씩 차례로 */
+  check('⑦ 비아파트 전월세 경로에 5개 구 자르기(MAXGU_R·codes.slice) 없음', !/MAXGU_R/.test(src) && !/codes = codes\.slice\(0,/.test(src));
+  if (BS.loadRentAll) { const c14 = Array.from({ length: 14 }, (_, i) => String(41110 + i * 10)); let live = 0, peak = 0; const fs2 = [];
+    const E4 = { loadNR: (f, g) => { fs2.push(f); live++; peak = Math.max(peak, live); return new Promise(res => setTimeout(() => { live--; res({ units: [] }); }, 30)); } };
+    const LR4 = await BS.loadRentAll(E4, c14, 1, 'rent/v'); await new Promise(r => setTimeout(r, 300));
+    check('⑦ 종류별 파일(rent/v)로 요청 · 시간 밖 구는 pending · 뒤에서 14곳 모두 요청하되 동시에는 6곳까지', fs2.every(f => f === 'rent/v') && LR4.pending.length > 0 && fs2.length >= 14 && peak <= 6, { n: fs2.length, peak, pend: LR4.pending.length }); }
   void top;
   console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

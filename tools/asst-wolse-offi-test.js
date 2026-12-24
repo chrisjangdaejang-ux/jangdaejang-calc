@@ -41,7 +41,7 @@ const RIVAL = /(직방|다방|네이버\s*부동산|호갱노노|피터팬|부�
   const it1 = r1.ok ? r1.value.items : [];
   check('R001: 월세 100만 원 이하·월세 계약(0 아님)·오피스텔', it1.every(x => x.rent > 0 && x.rent <= 100 && x.kind === '오피스텔'), it1.map(x => [x.name, x.rent]));
   check('R001: 머리말에 보증금 제한 없음·월세 100만 원 이하', r1.ok && /보증금 제한 없음 · 월세 100만 원 이하/.test(r1.value.head), r1.value && r1.value.head);
-  check('R001: 서울 전체면 계약 많은 구 안에서 찾았다고 밝힘 · 앞 3곳은 서로 다른 구', r1.ok && r1.value.notes.some(t => /계약이 많은 \d개 구/.test(t)) && new Set(it1.map(x => x.gu)).size === 3, it1.map(x => x.gu));
+  check('R001: 서울 전체는 구 개수로 자르지 않음(대표 12/25 — 예전 5개 구) · 앞 3곳은 서로 다른 구', r1.ok && !r1.value.notes.some(t => /전체 대신/.test(t)) && new Set(it1.map(x => x.gu)).size === 3, [it1.map(x => x.gu), r1.value && r1.value.notes]);
   check('R001: 줄마다 실제 계약 건수·보증금·월세 범위·준공·가까운 역', r1.ok && r1.value.rows.every(t => /최근 12개월 조건에 맞는 실제 계약 \d+건 중간값/.test(t) && /보증금 [^·]+~/.test(t) && /년 준공/.test(t) && /역 도보 약 \d+분/.test(t)), r1.value && r1.value.rows);
   check('R001: 보증금을 말하지 않았으면 반전세(보증금 > 월세×240) 빼고 가정에 밝힘', r1.ok && it1.every(x => x.dep <= x.rent * 240) && r1.assume.some(t => /반전세/.test(t)) && r1.assume.some(t => /월세 100만 원은 월세 상한/.test(t)), [it1.map(x => [x.dep, x.rent]), r1.assume]);
   check('R001: 표 머리줄(건물·전용·보증금/월세·12개월 계약·가까운 역)·캡션 실제 계약 기준(광고 아님)', r1.ok && r1.tbl.head.join('|') === '건물|전용|보증금 / 월세|12개월 계약|가까운 역' && /실제 계약 기준\(광고 아님\)/.test(r1.tbl.cap), r1.tbl);
