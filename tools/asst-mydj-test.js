@@ -28,7 +28,7 @@ check('설명: 기기 안 계산·서버로 보내지 않음·매물 아님', /�
   /* 실제 공개 자료(국토부 전월세 신고, 12/18 계약 84.99㎡ 18층 · 갱신 · 계약기간 27.02~29.02 · 종전 보증금 10억 · 종전 월세 없음) */
   let w = rw([{ d: '가락동', a: '헬리오시티', ar: 84.99, dt: 20261218, dep: 130000, mo: 0, f: 18, ty: '갱신', pre: 100000, b: '84㎡대', up: 30.0 }]);
   check('헬리오시티 실자료: 같은 계약의 종전 보증금으로 갱신 전 10억', /전세 13억 원\(갱신 전 10억 원\)/.test(w.card.list[0]), w.card.list[0]);
-  check('기록 칸: 계약구분·인상률 저장', JSON.stringify(w.hist['11710|가락동|헬리오시티|84㎡대'].rt[0].slice(5)) === '["갱신",30]', w.hist);
+  check('기록 칸: 계약구분·인상률 저장', JSON.stringify(w.hist['11710|가락동|헬리오시티|84㎡대'].rt[0].slice(5, 7)) === '["갱신",30]', w.hist);
   /* 종전이 반전세(실자료 11/24 28층 12억 ← 종전 9억5,900만 + 월 40만, 서버는 up 을 넣지 않음) → 보증금만 비교한 '갱신 전'을 쓰지 않음 */
   w = rw([{ d: '가락동', a: '헬리오시티', ar: 84.99, dt: 20261124, dep: 120000, mo: 0, f: 28, ty: '갱신', pre: 95900, b: '84㎡대' }]);
   check('종전 반전세: 갱신 전 금액 안 씀', !/갱신 전/.test(w.card.list[0]) && w.hist['11710|가락동|헬리오시티|84㎡대'].rt[0][6] === '', w.card.list[0]);
@@ -39,6 +39,17 @@ check('설명: 기기 안 계산·서버로 보내지 않음·매물 아님', /�
   w = A.myWeek([D], { 11710: Object.assign({}, base, { rents: [{ d: '가락동', a: '헬리오시티', ar: 84.99, dt: 20261218, dep: 130000, mo: 0, f: 18, ty: '갱신', pre: 100000, b: '84㎡대', up: 30.0 }] }) }, old, '2026-12-24');
   const rr = w.hist['11710|가락동|헬리오시티|84㎡대'].rt;
   check('예전 기록 + 같은 계약: 1건 · 새 칸으로 바꿈', rr.length === 1 && rr[0][5] === '갱신' && /전월세 1건/.test(w.card.list[0]), rr); }
+/* 12/24 엔진 후속(engine #500): 종전 월세(prem)·법정 전환율 환산 종전(pe·cr)·갱신요구권(rr) — 화면 줄과 독립 검증기(owner-gate-oracle)가 같은 글자 */
+{ const O = require('./owner-gate-oracle.js'), D = { code: '11740', dong: '명일동', apt: '가', band: '84㎡대' }, base = { g: '11740', date: '2026-12-24', trades: [] };
+  const rents = [{ d: '명일동', a: '가', ar: 84.9, dt: 20261203, dep: 120000, mo: 0, f: 5, ty: '갱신', pre: 95900, prem: 40, pe: 106567, cr: 4.5, up: 12.6, rr: 1, b: '84㎡대' }];
+  const w = A.myWeek([D], { 11740: Object.assign({}, base, { rents }) }, {}, '2026-12-24');
+  check('종전 반전세 갱신: 갱신 전 = 종전 보증금·월세(전환율 환산)', /전세 12억 원\(갱신 전 9억 5,900만 원·월 40만 원\(전환율 4\.5%로 환산 10억 6,567만 원\)\)/.test(w.card.list[0]), w.card.list[0]);
+  check('기록 칸: rr·prem·pe·cr', JSON.stringify(w.hist['11740|명일동|가|84㎡대'].rt[0].slice(7)) === '[1,40,106567,4.5]', w.hist);
+  const e = O.expectLine(D, Object.assign({}, base, { rents }), null, '2026-12-24');
+  check('독립 검증기와 화면 줄 일치(환산 글자 포함)', e.texts.indexOf(w.card.list[0]) >= 0 && O.compareLine(e, w.card.list[0]).ok, { e: e.texts, got: w.card.list[0] });
+  /* 서버가 환산하지 못한 종전 반전세(pe 없음, 기준금리 모름) → 갱신 전 금액 안 씀 */
+  const w2 = A.myWeek([D], { 11740: Object.assign({}, base, { rents: [Object.assign({}, rents[0], { pe: undefined, cr: undefined, up: undefined })] }) }, {}, '2026-12-24');
+  check('환산 못 한 종전 반전세: 갱신 전 안 씀', !/갱신 전/.test(w2.card.list[0]), w2.card.list[0]); }
 /* 12/22: 여러 단지 카드에 한 단지 값이 큰 숫자로(헬리오시티 32억 8,000만 원) — 큰 숫자 없이 단지별 줄에만 */
 check('여러 단지 카드: 큰 숫자(nums) 없음 — 값은 단지마다 자기 줄에만', A.myWeek([D1, D2], { 11650: S1, 11680: S2 }, {}, '2026-12-13').card.nums.length === 0);
 /* 12/22 U36: 단지 이름에 홑따옴표(루원시티SKLeaders') — 기억 저장(amem)이 따옴표를 지우면 자기 거래와 안 맞던 것 */

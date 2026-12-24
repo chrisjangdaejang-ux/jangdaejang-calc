@@ -200,7 +200,7 @@
       }));
       const rents = (S.rents || []).filter(t => sameApt(t, p)).map(t => ({
         price: (t.mo ? `보증금 ${won(t.dep)} · 월 ${won(t.mo)}` : `전세 ${won(t.dep)}`), when: ymd8(t.dt) + ' 계약', ty: t.ty || '',
-        sub: renUp(t) != null ? `갱신 전 ${won(t.pre)}` : ''
+        sub: renUp(t) != null ? `갱신 전 ${renPreTxt(t.pre, t.prem, t.pe, t.cr)}` : ''
       }));
       const w = windowText(S.win && S.win.t), cut = (S.trades || []).length < (S.ntr || 0);
       const part = st.st === 'part' ? ' 일부 자료가 늦어 더 있을 수 있어요.' : '';
@@ -394,11 +394,23 @@
   /* 전세 갱신 인상률(대표 12/24 헬리오시티 '+30% 갱신' 카드): 국토부 같은 신고 건의 '종전 보증금'(preDeposit)과 비교 — 다른 계약을 짝짓지 않음.
      계약구분이 '갱신'이고 종전 계약에 월세가 없을 때만(서버 brief.py 가 그 경우에만 up 을 넣음). 종전이 반전세면 보증금만 비교하면 틀려서 null.
      신규·미기재 계약은 절대 '갱신'으로 쓰지 않음. 5% 초과 = 계약갱신요구권을 쓰지 않은 합의 재계약(갱신요구권을 쓰면 증액 5% 이내 — 주택임대차보호법 제7조) */
+  /* 12/24 엔진 후속: 종전 월세(prem)가 있으면 서버가 법정 전환율(cr %, min(10, 기준금리+2))로 환산한 종전 보증금(pe)과 비교.
+     갱신요구권 사용 여부(rr: 1 사용 · 0 미사용)가 원자료에 있으면 확정으로, 없으면(예전 자료) 5% 초과일 때만 '~로 보여요' */
+  function renBase(t) { if (!t || !(+t.pre > 0)) return null; return +t.prem > 0 ? (+t.pe > 0 ? +t.pe : null) : +t.pre; }
   function renUp(t) {
     if (!t || t.ty !== '갱신' || t.mo || !(+t.dep > 0) || !(+t.pre > 0) || t.up == null || t.up === '' || !Number.isFinite(+t.up)) return null;
-    return Math.round((+t.dep / +t.pre - 1) * 1000) / 10;
+    const b = renBase(t); if (!b) return null;
+    return Math.round((+t.dep / b - 1) * 1000) / 10;
   }
   const RR_CAP = 5;
+  /* 종전 계약 글: '10억 원' / 반전세면 '9억 5,900만 원·월 40만 원(전환율 4.5%로 환산 10억 6,567만 원)' */
+  function renPreTxt(pre, prem, pe, cr) { return +prem > 0 && +pe > 0 ? `${won(+pre)}·월 ${won(+prem)}(전환율 ${+cr}%로 환산 ${won(+pe)})` : won(+pre); }
+  /* 갱신요구권 글: rr 확정이면 그대로, 모르면 5% 초과일 때만 추정 */
+  function renRrTxt(rr, pct) {
+    if (rr === 1 || rr === '1') return pct > RR_CAP + 0.05 ? `계약갱신요구권 사용 신고인데 ${RR_CAP}%를 넘어 신고 내용 확인이 필요해요` : '계약갱신요구권 사용';
+    if (rr === 0 || rr === '0') return '계약갱신요구권 미사용(합의 재계약)';
+    return pct > RR_CAP + 0.05 ? `${RR_CAP}% 넘게 올라 계약갱신요구권을 쓰지 않은 재계약으로 보여요` : `갱신요구권 상한(${RR_CAP}%) 안`;
+  }
   const sameDj = (t, d) => t && aptEq(t.a, d.apt) && (!d.band || t.b === d.band) && (!d.dong || !t.d || t.d === d.dong);
   const REL = { own: '내 집', watch: '관심 단지', search: '찾아본 단지', cmp: '비교한 단지' };
   const won0 = m => won(Math.abs(m));
@@ -774,13 +786,14 @@
         /* 같은 거래인지: 계약일·금액(앞 4칸)만 비교 — 전월세는 12/24부터 계약구분(ty)·갱신 인상률(up)을 뒤에 붙임, 예전 기록(칸 적음)은 새 칸으로 바꿔 둠 */
         const has = (a, r) => { const k = r.slice(1, 5).join('|'), i = a.findIndex(x => x.slice(1, 5).join('|') === k); if (i < 0) return false; if (a[i].length < r.length) a[i] = r; return true; };
         (S.trades || []).filter(t => sameDj(t, d)).forEach(t => { const r = [S.date, String(t.dt || ''), +t.p || 0, t.f == null ? '' : t.f, t.dr == null ? '' : t.dr, +t.m2 || 0]; if (r[2] > 0 && !has(h.tr, r)) h.tr.push(r); });
-        (S.rents || []).filter(t => sameDj(t, d)).forEach(t => { const u = renUp(t), r = [S.date, String(t.dt || ''), +t.dep || 0, +t.mo || 0, +t.pre || 0, t.ty === '신규' || t.ty === '갱신' ? t.ty : '', u == null ? '' : u]; if (r[2] > 0 && !has(h.rt, r)) h.rt.push(r); });
+        (S.rents || []).filter(t => sameDj(t, d)).forEach(t => { const u = renUp(t), r = [S.date, String(t.dt || ''), +t.dep || 0, +t.mo || 0, +t.pre || 0, t.ty === '신규' || t.ty === '갱신' ? t.ty : '', u == null ? '' : u,
+          t.rr === 1 || t.rr === 0 ? t.rr : '', +t.prem > 0 ? +t.prem : '', +t.pe > 0 ? +t.pe : '', +t.cr > 0 ? +t.cr : '']; if (r[2] > 0 && !has(h.rt, r)) h.rt.push(r); });
       }
       const tr = h.tr.slice().sort((a, b) => String(b[1]).localeCompare(String(a[1]))), rt = h.rt.slice().sort((a, b) => String(b[1]).localeCompare(String(a[1])));
       if (!tr.length && !rt.length) { lines.push(`${lab} · ${S ? '이번 주 새 거래 없음' : '오늘 자료 확인 중'}`); return; }
       const parts = [];
       if (tr.length) { const t = tr[0]; parts.push(`매매 ${tr.length}건 · 최근 ${won(t[2])}(${ymd8(t[1])}${t[3] !== '' ? ` ${t[3]}층` : ''})${t[4] !== '' && t[5] > 0 ? ` · 최근 2년 최고 ${won(t[5])}보다 ${pct(t[4])}` : ''}`); }
-      if (rt.length) { const r = rt[0]; parts.push(`전월세 ${rt.length}건 · 최근 ${r[3] ? `보증금 ${won(r[2])}·월 ${won(r[3])}` : `전세 ${won(r[2])}`}${!r[3] && r[5] === '갱신' && r[6] !== '' && r[6] != null && r[4] > 0 ? `(갱신 전 ${won(r[4])})` : ''}`); }
+      if (rt.length) { const r = rt[0]; parts.push(`전월세 ${rt.length}건 · 최근 ${r[3] ? `보증금 ${won(r[2])}·월 ${won(r[3])}` : `전세 ${won(r[2])}`}${!r[3] && r[5] === '갱신' && r[6] !== '' && r[6] != null && r[4] > 0 ? `(갱신 전 ${renPreTxt(r[4], r[8], r[9], r[10])})` : ''}`); }
       lines.push(`${lab} · ${parts.join(' / ')}`);
     });
     const sig = sigId(lines.join('|'));
@@ -812,13 +825,16 @@
       const jeon = rt.filter(r => !(+r[3]));
       /* 위험 먼저: 전세 갱신 금액 오름 · 전세가율 높음 · 오늘 원고의 토지거래허가 소식 */
       /* 갱신 = 이 신고 건의 계약구분이 '갱신'이고 종전 월세 없음(r[5]·r[6], 12/24~) — 예전 기록(계약구분 모름)이나 종전이 반전세면 갱신 카드를 만들지 않음 */
-      const ren = jeon.filter(r => r[5] === '갱신' && r[6] !== '' && r[6] != null && Number.isFinite(+r[6]) && +r[4] > 0 && okWon(+r[4]) && +r[2] / +r[4] <= 2);
-      const up = ren.find(r => +r[2] > +r[4]);
-      const upP = up ? Math.round((+up[2] / +up[4] - 1) * 1000) / 10 : 0, over = up && upP > RR_CAP, nOver = ren.filter(r => (+r[2] / +r[4] - 1) * 100 > RR_CAP + 0.05).length;
+      /* 비교 기준 = 종전 보증금(r[4]), 종전이 반전세면 서버가 환산한 종전 보증금(r[9]) — 12/24 엔진 후속 */
+      const rb = r => +r[8] > 0 ? +r[9] || 0 : +r[4];
+      const ren = jeon.filter(r => r[5] === '갱신' && r[6] !== '' && r[6] != null && Number.isFinite(+r[6]) && rb(r) > 0 && okWon(rb(r)) && +r[2] / rb(r) <= 2);
+      const up = ren.find(r => +r[2] > rb(r));
+      const upP = up ? Math.round((+up[2] / rb(up) - 1) * 1000) / 10 : 0, over = up && upP > RR_CAP, nOver = ren.filter(r => (+r[2] / rb(r) - 1) * 100 > RR_CAP + 0.05).length;
       /* 12/20 카드 모양(대표·ChatGPT): 단지명·작은 라벨·숫자(전→후, 증감은 화면 코드가 계산)·다음 행동 — 숫자는 이 공개 실거래 값 그대로 */
-      if (up) out.push({ k: 'risk', d: nm, c: { apt: nm, lab: '전세 갱신', from: +up[4], to: +up[2],
-          m: jn(['같은 계약의 종전 보증금과 비교', cd(up[1]), over ? `${RR_CAP}% 넘게 올라 계약갱신요구권을 쓰지 않은 재계약으로 보여요` : `갱신요구권 상한(${RR_CAP}%) 안`, ren.length > 1 ? `이번 주 갱신 ${ren.length}건 중 ${RR_CAP}% 넘은 계약 ${nOver}건` : '사례 1건']), act: '최근 전세 시세 확인하기' },
-        t: `${nm} 전세 갱신 계약이 ${won(+up[4])}에서 ${won(+up[2])}으로 올랐어요${over ? `(${RR_CAP}%를 넘어 계약갱신요구권을 쓰지 않은 재계약으로 보여요)` : ''}. 계약 만기 전에 전세 시세를 확인해 보실래요?`, q: `${nm} 전세 시세 알려줘` });
+      if (up) { const rrT = renRrTxt(up[7], upP), conv = +up[8] > 0;
+        out.push({ k: 'risk', d: nm, c: { apt: nm, lab: '전세 갱신', from: rb(up), to: +up[2],
+          m: jn([conv ? `같은 계약의 종전 ${renPreTxt(up[4], up[8], up[9], up[10])}과 비교` : '같은 계약의 종전 보증금과 비교', cd(up[1]), rrT, ren.length > 1 ? `이번 주 갱신 ${ren.length}건 중 ${RR_CAP}% 넘은 계약 ${nOver}건` : '사례 1건']), act: '최근 전세 시세 확인하기' },
+        t: `${nm} 전세 갱신 계약이 ${conv ? `종전 ${renPreTxt(up[4], up[8], up[9], up[10])}` : won(+up[4])}에서 ${won(+up[2])}으로 올랐어요${up[7] === 1 || up[7] === 0 ? `(${rrT})` : over ? `(${rrT.replace('5% 넘게 올라', '5%를 넘어')})` : ''}. 계약 만기 전에 전세 시세를 확인해 보실래요?`, q: `${nm} 전세 시세 알려줘` }); }
       if (tr.length && jeon.length) { const r = +jeon[0][2] / +tr[0][2]; if (r >= 0.7 && r <= 1.2) out.push({ k: 'risk', d: nm, c: { apt: nm, lab: '전세가율', val: Math.round(r * 100) + '%', m: '최근 전세 1건 ÷ 최근 매매 1건 · 면적이 다를 수 있어 참고용이에요', act: '보증금 안전 점검하기' }, t: `${nm} 전세가가 최근 매매가의 약 ${Math.round(r * 100)}%예요. 전세 보증금이 안전한지 점검해 볼까요?`, q: `${nm} 전세가율 높으면 위험한가요? 보증금 안전 점검해줘` }); }
       if (toh && /^(11|41)/.test(String(d.code))) { toh = false; out.push({ k: 'risk', d: nm, c: { apt: nm, lab: '토지거래허가구역', m: '오늘 아침 소식과 관련 있는 지역이에요', act: '해당 여부 확인하기' }, t: `오늘 소식의 토지거래허가구역 연장이 ${nm}에 해당하는지 확인해 드릴까요?`, q: `${nm} 토지거래허가구역에 해당돼? 사고팔 때 조건은?` }); }
       /* 세법·제도 변경(대표 12/19 08:26 '일반 AI보다 부동산 수준이 높아야 — 장특공 한도 같은 정보'): 고가 1주택(최근 실거래 12억 초과) 내 집만,
@@ -921,8 +937,8 @@
       if (rents.length) {
         const r = rents[0], ch = renUp(r);
         out.push({ id: 'rt-' + id + '-' + sigId([r.dt, r.dep, r.pre].join(':')), kind: 'rent', pri: rel === 'search' || rel === 'cmp' ? 45 : 65, head: `${lab} 전세 ${ch >= 0 ? '갱신 계약이 올랐어요' : '갱신 계약이 내렸어요'}`,
-          body: `${ymd8(r.dt)} 계약 전세가 ${won(r.dep)}이에요. 갱신 전 ${won(r.pre)}(같은 계약에 신고된 종전 보증금)보다 ${(ch > 0 ? '+' : ch < 0 ? '−' : '') + Math.abs(Math.round(ch * 10) / 10)}%예요.${ch > RR_CAP ? ` ${RR_CAP}%를 넘어 계약갱신요구권을 쓰지 않은 재계약으로 보여요.` : ''}`,
-          nums: [{ k: '이번 전세', v: won(r.dep) }, { k: '갱신 전', v: won(r.pre) }], at, tip: '전세를 구하거나 내놓을 계획이면 보증금이 집값에 비해 안전한 수준인지 먼저 계산해 보세요.',
+          body: `${ymd8(r.dt)} 계약 전세가 ${won(r.dep)}이에요. 갱신 전 ${renPreTxt(r.pre, r.prem, r.pe, r.cr)}(같은 계약에 신고된 종전 계약)보다 ${(ch > 0 ? '+' : ch < 0 ? '−' : '') + Math.abs(Math.round(ch * 10) / 10)}%예요.${r.rr === 1 || r.rr === 0 || ch > RR_CAP ? ` ${renRrTxt(r.rr, ch).replace('5% 넘게 올라', '5%를 넘어')}${/요$/.test(renRrTxt(r.rr, ch)) ? '.' : '이에요.'}` : ''}`,
+          nums: [{ k: '이번 전세', v: won(r.dep) }, { k: '갱신 전', v: +r.prem > 0 ? `${won(r.pre)}·월 ${won(r.prem)}` : won(r.pre) }], at, tip: '전세를 구하거나 내놓을 계획이면 보증금이 집값에 비해 안전한 수준인지 먼저 계산해 보세요.',
           links: [{ t: `${d.apt} 단지 정보 보기`, href: djHref(d, d.band) || 'mine/' }, { t: '전세 안전 확인', href: 'jeonse/safety/' }, { t: '전세 만기 체크리스트', href: 'jeonse/checklist/' }], ask: [] });
       }
     });
