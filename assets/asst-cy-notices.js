@@ -153,7 +153,7 @@
   /** 자료 읽기 — E.loadAux('chungyak/notices')·('chungyak/index')·('chungyak/scores/sN')·('lh/notices')·('newbuild') */
   async function runNotices(a, E) {
     const load = p => Promise.resolve(E && E.loadAux ? E.loadAux(p) : null).catch(() => null);
-    const [J, LH, NB] = await Promise.all([load('chungyak/notices'), load('lh/notices'), load('newbuild')]); if (!J) return { ok: false, why: 'nodata' };
+    const [J, LH, NB, RT] = await Promise.all([load('chungyak/notices'), load('lh/notices'), load('newbuild'), load('chungyak/rates')]); if (!J) return { ok: false, why: 'nodata' };
     const ix = E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null);
     let o = notices(a || {}, J, E.today || '', ix);
     /* 시·군·구에 진행·예정 공고가 없으면 같은 시·도의 실제 공고를 '대신 보는 것'으로 밝히고 보여 줌(대표 12/23 22:42 '성남 분당 어떤 청약?' — 분당구 0곳이라 예정 단지가 하나도 안 나옴). 지어내지 않음: 청약홈 공고 자료 그대로 */
@@ -168,6 +168,13 @@
       if (x.lh.length) { o.value.lh = x.lh; o.value.rows = (o.value.rows || []).concat(x.lh.map(l => `LH ${l.kind} ${l.gu ? l.gu + ' ' : ''}${l.name} — 접수 ${l.receipt || '-'}${l.winners ? ` · 발표 ${l.winners}` : ''}${l.hh ? ` · ${l.hh}세대` : ''}`)); if (LH.at) o.asOf = (o.asOf || []).concat([`LH 청약플러스 공고 ${LH.at}`]); o.src = (o.src || []).concat([{ t: 'LH 청약플러스', url: 'https://apply.lh.or.kr/' }]); }
       if (x.cand.length) { o.value.candidates = x.cand; o.value.candidates_note = '분양 후보(확정 아님): 건축HUB 공동주택 허가·착공 기록이에요. 분양 여부·시기·분양가는 이 자료로 알 수 없어요 — 공고 전이라 청약 일정이 아니에요.';
         o.basis = (o.basis || []).concat([`분양 후보는 국토교통부 건축HUB 건축인허가(${NB.asof || ''}) 공동주택 100세대 이상 착공 전·공사 중 현장`]); }
+    }
+    /* 1순위 평균 경쟁률(공개 chungyak/rates.json — 청약 공고 목록 화면과 같은 함수 assets/cy-rate.js): 1순위 접수가 끝난 공고만 값이 있음 */
+    const CR = root.JDJ_CYRATE || (typeof require === 'function' ? (() => { try { return require('./cy-rate.js'); } catch (e) { return null; } })() : null);
+    if (o.ok && o.value && Array.isArray(o.value.items) && CR && RT) {
+      let k = 0;
+      o.value.items.forEach((x, i) => { const r = CR.rateOf(RT, x.no); if (!r) return; x.rate1 = CR.text(r); k++; if (Array.isArray(o.value.rows) && typeof o.value.rows[i] === 'string') o.value.rows[i] += ` · ${CR.short(r)}`; });
+      if (k) { o.basis = (o.basis || []).concat([`1순위 평균 경쟁률: ${RT.how || '1순위 접수 건수 합 ÷ 일반공급 세대수'}(${CR.SRC.t}, 최근 ${RT.updated || ''} 갱신) — 1순위 접수가 끝난 ${k}곳`]); o.src = (o.src || []).concat([CR.SRC]); }
     }
     return o;
   }

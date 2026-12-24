@@ -65,6 +65,7 @@
     { id: 'bunyang', t: '분양 일정·공급 지도', d: '분양 예정·청약 중·입주 예정 단지를 지도와 목록으로', k: ['presale'], tp: 'sup', u: '시·도·시·군·구', src: '청약홈 공고', dt: 'cyn', go: 'bunyang/', tags: '분양 예정 일정 입주 예정' },
     /* 청약·분양가 */
     { id: 'cy', t: '청약 공고·분양가', d: '단지별 분양가·청약 일정·주택형', k: ['presale'], tp: 'cy', u: '단지', src: '청약홈 공고', dt: 'cyn', go: 'cy/', tags: '청약 공고 분양가 모집공고' },
+    { id: 'cyrate', t: '청약 공고별 1순위 평균 경쟁률', d: '1순위 접수가 끝난 공고마다 접수 건수 ÷ 일반공급 세대(당첨 발표 전에도 볼 수 있어요)', k: ['presale'], tp: 'cy', u: '단지', src: '청약홈 청약접수 경쟁률', dt: 'cyr', go: 'cy/', tags: '경쟁률 몇 대 1 청약 접수 결과 1순위' },
     { id: 'cyscore', t: '지역 청약 당첨 가점', d: '최근 청약 단지별 당첨 가점 최저~최고·평균·경쟁률', k: ['presale'], tp: 'cy', u: '시·도', src: '청약홈 당첨 결과', dt: 'cys', v: 'cyscore', need: 'g', tags: '당첨 가점 커트라인 경쟁률 몇 점' },
     { id: 'chungyak', t: '청약 가점 계산·과거 당첨 가점 비교', d: '내 가점 계산과 비슷한 단지의 지난 당첨 가점', k: ['presale'], tp: 'cy', u: '시·도·단지', src: '청약홈 당첨 결과', dt: 'cys', go: 'chungyak/', tags: '가점 계산 청약 점수' },
     { id: 'bp', t: '민간아파트 평균 분양가', d: '시·도 ㎡당·3.3㎡당 평균 분양가와 1년 전 비교', k: ['presale', 'apt'], tp: 'cy', u: '시·도', src: '주택도시보증공사(HUG) 분양가격 동향', dt: 'more:bp', v: 'bp', need: 'g', tags: '분양가 평당 분양가격' },
@@ -157,7 +158,7 @@
   const ymKo = ym => /^\d{6}$/.test(String(ym)) ? `${String(ym).slice(0, 4)}년 ${+String(ym).slice(4)}월` : '';
   const dayKo = d => { const m = /^(\d{4})-?(\d{2})-?(\d{2})/.exec(String(d || '')); return m ? `${m[1]}년 ${+m[2]}월 ${+m[3]}일` : ''; };
   const ym7Ko = ym => ymKo(String(ym || '').replace('-', ''));
-  /** F: 받아 둔 자료 파일 { ss site-stats, rs region/s07, more region/more, wide region/wide, wk weekly/index, temp temp/kr, cy chungyak/index, loan loan_rates, onbid region/onbid, dev devmap, brief brief/index }
+  /** F: 받아 둔 자료 파일 { ss site-stats, rs region/s07, more region/more, wide region/wide, wk weekly/index, temp temp/kr, cy chungyak/index, cyr chungyak/rates, loan loan_rates, onbid region/onbid, dev devmap, brief brief/index }
       돌려주는 글: '2006년 1월 ~ 2026년 12월 24일 신고분' 처럼 실제 자료가 있는 날짜까지. 모르면 '' (지어내지 않음) */
   function dateOf(key, F) {
     F = F || {};
@@ -189,6 +190,7 @@
       if (a === 'weekly') { const w = F.wk && (F.wk.weeks || [])[0]; return w && w.from && w.to ? `${dayKo(w.from)} ~ ${dayKo(w.to)} 계약${w.status === 'prov' ? '(잠정)' : ''}` : ''; }
       if (a === 'temp') { const lm = F.temp && F.temp.lm; return lm ? `${ymKo(lm)} 계약까지` : ''; }
       if (a === 'cys') { const s = F.cy && F.cy.scores; return s && s.fromD && s.toD ? `${dayKo(s.fromD)} ~ ${dayKo(s.toD)} 청약 결과` : ''; }
+      if (a === 'cyr') { const R = F.cyr && F.cyr.rows, at = R ? Object.values(R).map(x => String((x && x.at) || '')).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)).sort() : []; return at.length ? `${dayKo(at[0])} ~ ${dayKo(at[at.length - 1])} 접수 결과` : ''; }
       if (a === 'cyn') { const u = F.cy && F.cy.updated; return u ? `${dayKo(u)} 공고까지` : ''; }
       if (a === 'loan') { const L = F.loan || {}; return L.masof ? `${dayKo(L.masof)} 공시 기준` : L.asof ? `${dayKo(L.asof)} 기준` : ''; }
       if (a === 'onbid') { const O = F.onbid || {}; return O.from && O.to ? `${dayKo(O.from)} ~ ${dayKo(O.to)} 입찰 공고` : ''; }
@@ -198,7 +200,7 @@
     return '';
   }
   /** 기준일 계산에 쓰는 공개 파일(작은 것만 — 합쳐 약 60KB 압축) */
-  const DATE_FILES = { ss: 'site-stats.json', rs: 'region/s07.json', more: 'region/more.json', wide: 'region/wide.json', wk: 'weekly/index.json', temp: 'temp/kr.json', cy: 'chungyak/index.json', loan: 'loan_rates.json', onbid: 'region/onbid.json', dev: 'devmap.json', brief: 'brief/index.json' };
+  const DATE_FILES = { ss: 'site-stats.json', rs: 'region/s07.json', more: 'region/more.json', wide: 'region/wide.json', wk: 'weekly/index.json', temp: 'temp/kr.json', cy: 'chungyak/index.json', loan: 'loan_rates.json', onbid: 'region/onbid.json', dev: 'devmap.json', brief: 'brief/index.json', cyr: 'chungyak/rates.json' };
 
   /* ---------- 도구 결과 → 보여 줄 모양(숫자·글은 도구 값 그대로) ---------- */
   const str = x => typeof x === 'string' ? x : (typeof x === 'number' && isFinite(x) ? String(x) : '');
