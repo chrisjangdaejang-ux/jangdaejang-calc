@@ -932,7 +932,19 @@
       const txt = g => [g.cap || g.label || ''].concat((g.rows || []).slice(0, 6).map(r => (Array.isArray(r) ? r : [r]).join(' · ')), g.note ? [g.note] : []).filter(Boolean).join('\n');
       return { ok: true, value: { head: note + (G0[0].cap || '최근 실거래'), rows: G0.map(txt) }, tradeTables: G0, basis: ['국토교통부 실거래 신고(해제 거래 제외) — 집예보 검색 화면(trades/)과 같은 자료'], src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
     } };
-  /* 단독·다가구 수익률 어림(대표 12/24 22:05) — assets/house-yield.js(화면과 같은 함수) · 자료 house/{시군구}·rent/d/{시군구} */
+  /* 단독·다가구 수익률 어림(대표 12/24 22:05) — assets/house-yield.js(화면과 같은 함수)
+     자료: 원자료 전체 연도별 파일 tx/house·tx/hrent(검색 화면 trades/ 와 같은 공용 읽기 — 대표 12/24 23:37 '시군구 전체 검색을 최근 30건으로 제한한 이유') →
+     못 받으면 house/{시군구}(ta 최근 2년 전부 · 옛 파일은 rt 30건 — 그때는 '목록 안에서는'으로만) · rent/d/{시군구} */
+  async function houseTx(code, E) {
+    const TL = (E.tlist ? await Promise.resolve(E.tlist()).catch(() => null) : null) || root.JDJ_TLIST || req('./trade-list.js');
+    if (!TL || !TL.loadTx || !E.loadAux) return {};
+    const getJ = p => Promise.resolve(E.loadAux(p)).catch(() => null), ok = L => L && L.tx && L.tx.years && L.tx.years.length ? L : null;
+    const [sI, rI] = await Promise.all([getJ('tx/house/' + code), getJ('tx/hrent/' + code)]);
+    const y0 = I => I && I.to ? +String(I.to).slice(0, 4) : new Date().getFullYear();
+    let sale = sI ? ok(await TL.loadTx('house', code, { idx: sI, getJ, getBin: E.getBin, from: (y0(sI) - 6) + '0101' }).catch(() => null)) : null;   // 최근 2년 + 이전 참고(4년 더)
+    const rent = rI ? ok(await TL.loadTx('hrent', code, { idx: rI, getJ, getBin: E.getBin, from: (y0(rI) - 3) + '0101' }).catch(() => null)) : null;
+    return { sale, rent, sIdx: sale ? sI : null, rIdx: rent ? rI : null, more: sale && sI && sI.from && String(sI.from).slice(0, 4) < String(y0(sI) - 6) ? async () => ok(await TL.loadTx('house', code, { idx: sI, getJ, getBin: E.getBin }).catch(() => null)) : null };
+  }
   async function houseLease(a, E) {
     const Y = root.JDJ_HYIELD || req('./house-yield.js'), X = root.JDJ_ADATA || req('./asst-data-tools.js');
     if (!Y || !X || !E || !E.loadNR) return { ok: false, why: 'nodata' };
@@ -940,18 +952,26 @@
     const R = X.regionOf({ region: [a.region, a.dong].filter(Boolean).join(' ') }, E, IX);
     if (!R || !R.code) return { ok: false, why: 'need', need: ['region'], ask: { key: 'region', t: '어느 시·군·구(동까지면 더 정확)의 단독·다가구인가요?', why: '이걸 여쭤보는 이유: 월세와 매매가는 동마다 크게 달라요' } };
     let dong = a.dong || R.dong || '';
-    const [H, RD] = await Promise.all([E.loadNR('house', R.code).catch(() => null), E.loadNR('rent/d', R.code).catch(() => null)]);
-    if (!H) return { ok: false, why: 'nodata', value: { head: `${R.name} 단독·다가구 공개 자료를 받지 못했어요` } };
-    if (!dong) { const w = String(a.region || '').split(/\s+/).map(x => x.replace(/(에서|에|의)$/, '')).find(x => /(동|\d가|읍|면)$/.test(x) && ((H.e && H.e[x]) || (RD && Array.isArray(RD.units) && RD.units.some(u => u[0] === x)))); if (w) dong = w; }   // '강남구 대치동'처럼 지역 글 안의 동
-    const r = Y.houseYield({ H, RD, dong, ratio: a.ratio ? a.ratio / 100 : undefined, kind: '다가구' });
+    const [H, RD, T] = await Promise.all([E.loadNR('house', R.code).catch(() => null), E.loadNR('rent/d', R.code).catch(() => null), houseTx(R.code, E).catch(() => ({}))]);
+    if (!H && !T.sale) return { ok: false, why: 'nodata', value: { head: `${R.name} 단독·다가구 공개 자료를 받지 못했어요` } };
+    const hasDong = x => (H && H.e && H.e[x]) || (RD && Array.isArray(RD.units) && RD.units.some(u => u[0] === x)) || (T.sale && T.sale.some(r => r.dong === x));
+    if (!dong) { const w = String(a.region || '').split(/\s+/).map(x => x.replace(/(에서|에|의)$/, '')).find(x => /(동|\d가|읍|면)$/.test(x) && hasDong(x)); if (w) dong = w; }   // '강남구 대치동'처럼 지역 글 안의 동
+    const run = TX => Y.houseYield({ H, RD, TX, dong, ratio: a.ratio ? a.ratio / 100 : undefined, kind: '다가구', name: R.name });
+    let r = run(T);
+    if (r.recentNone && !r.old.length && T.more) { const all = await T.more(); if (all) r = run(Object.assign({}, T, { sale: all })); }   // 최근 몇 해에 없으면 공개 자료 전체 기간에서 이전 거래 찾기
     if (!r.ok) return { ok: false, why: 'nomatch', value: { head: `${r.where} 다가구 매매·월세 자료를 찾지 못했어요`, notes: r.notes } };
-    const line = x => `${x.date} ${x.type} 연면적 ${x.floor}㎡${x.land ? `·대지 ${x.land}㎡` : ''}${x.built ? `·${x.built}년 준공` : ''} 매매 ${won(x.price)} → 연 월세 어림 ${won(x.rentY)} · 보증금 어림 ${won(x.dep)} · 수익률 어림 ${x.yld != null ? x.yld + '%' : '계산 불가'}`;
-    const head = r.yld != null ? `${r.where} 다가구 수익률 어림 가운데값 연 ${r.yld}% (최근 매매 ${r.n}건 기준)` : r.notes[0];
-    const tblRows = (r.rows.length ? r.rows : r.old).slice(0, 8).map(x => [x.date, `${x.floor}㎡`, won(x.price), won(x.rentY), won(x.dep), x.yld != null ? x.yld + '%' : '-']);
-    return { ok: true, value: { head, rows: r.rows.slice(0, 8).map(line), old: r.old.slice(0, 5).map(line), yld_med: r.yld, n: r.n, recent_none: r.recentNone, rent: r.rent ? { ppm: r.rent.ppm, n: r.rent.n, scope: r.rent.scope || R.name } : null, notes: r.notes },
-      assume: r.assume.join(' · '), basis: [head].concat(r.assume, r.notes.slice(0, 2)),
-      tbl: tblRows.length ? { cap: `${r.where} 다가구 수익률 어림(${r.rows.length ? '최근 매매' : '이전 매매 참고'})`, head: ['계약일', '연면적', '매매가', '연 월세 어림', '보증금 어림', '수익률 어림'], rows: tblRows } : undefined,
-      asOf: `${H.to ? String(H.to).slice(0, 4) + '년 ' + (+String(H.to).slice(4, 6)) + '월' : ''}까지 국토교통부 단독·다가구 매매·전월세 실거래(집예보 집계)`,
+    const yTxt = x => x.gross != null ? `총수익률 ${x.gross}%${x.net != null ? `·실투자 ${x.net}%` : ''}` : x.why || '계산 못 함';
+    const line = x => `${x.date} ${x.dong ? x.dong + ' ' : ''}${x.type} 연면적 ${x.floor ? x.floor + '㎡' : '미확인'}${x.land ? `·대지 ${x.land}㎡` : ''}${x.built ? `·${x.built}년 준공` : ''} 매매 ${x.price ? won(x.price) : '미확인'}${x.direct ? '(직거래)' : ''}${x.rentY != null ? ` → 연 월세 어림 ${won(x.rentY)} · 보증금 어림 ${won(x.dep)}` : ''} · ${yTxt(x)}`;
+    const C = r.cover, per = `${C.span} 계약`, dKo = d => `${String(d).slice(0, 4)}년 ${+String(d).slice(4, 6)}월 ${+String(d).slice(6, 8)}일`;
+    const head = r.yld != null ? `${r.where} 다가구 수익률 어림 — 총수익률 가운데값 연 ${r.yld}%${r.yldNet != null ? ` · 보증금을 뺀 실투자 기준 연 ${r.yldNet}%` : ''} (${per} 매매 ${r.n_sale}건 중 ${r.n_yield}건 계산)`
+      : r.n_sale ? `${r.where} 다가구 매매 ${r.n_sale}건(${per}) — ${r.notes[0]}` : r.notes[0];
+    const tblRows = (r.rows.length ? r.rows : r.old).slice(0, 12).map(x => [x.date, x.dong || '', x.floor ? `${x.floor}㎡` : '-', x.price ? won(x.price) : '-', x.rentY != null ? won(x.rentY) : '-', x.dep != null ? won(x.dep) : '-', x.gross != null ? x.gross + '%' : '-', x.net != null ? x.net + '%' : '-']);
+    const srcTxt = r.src === 'tx' ? '원자료 전체' : r.src === 'ta' ? '최근 2년 전체 목록' : '최근 30건 목록(일부)';
+    return { ok: true, value: { head, rows: r.rows.slice(0, 12).map(line), more_rows: Math.max(0, r.rows.length - 12), old: r.old.slice(0, 5).map(line), yld_med: r.yld, yld_net_med: r.yldNet, n_sale: r.n_sale, n_yield: r.n_yield, n: r.n_sale, recent_none: r.recentNone,
+        period: per, missing_months: C.miss, data_scope: srcTxt, rent: r.rent ? { ppm: r.rent.ppm, depm: Math.round(r.rent.depm * 10) / 10, n: r.rent.n, scope: r.rent.scope || R.name, from: r.rent.from || '', to: r.rent.to || '' } : null, notes: r.notes },
+      assume: r.assume.join(' · '), basis: [head].concat(r.assume, r.notes.slice(0, 3)),
+      tbl: tblRows.length ? { cap: `${r.where} 다가구 수익률 어림(${r.rows.length ? `${per} 매매 ${r.rows.length}건` : '이전 매매 참고'})`, head: ['계약일', '동', '연면적', '매매가', '연 월세 어림', '보증금 어림', '총수익률', '실투자 수익률'], rows: tblRows } : undefined,
+      asOf: `${C.last && C.last.length >= 8 ? `매매 ${dKo(C.last)}${r.rent && r.rent.to && String(r.rent.to).length >= 8 && r.rent.to !== C.last ? `·월세 ${dKo(r.rent.to)}` : ''} ` : ''}계약분까지 국토교통부 단독·다가구 매매·전월세 실거래(${srcTxt}, 집예보 집계)`,
       src: [{ t: '국토교통부 단독/다가구 매매·전월세 실거래가', url: 'https://rt.molit.go.kr/' }] };
   }
   /* 지역 매매·전월세 짝(전세가율·수익률·전세가율 높은 곳) — engine #333 12/23 매트릭스: 오피스텔 수익률·빌라 전세 안전·'전세가율 높은 곳'이 지역 숫자 없이 일반론만 */

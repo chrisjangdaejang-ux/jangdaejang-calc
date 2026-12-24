@@ -506,7 +506,7 @@
       const P = K.f === 'house' ? F.t : F.s, back = Math.max(0, (+String(to).slice(0, 4) * 12 + +String(to).slice(4)) - (+String(ok).slice(0, 4) * 12 + +String(ok).slice(4)));
       for (let k = 0; k < n + 2 && P && P.p; k++) { const v = P.p[P.p.length - 1 - back - k]; if (v != null) { med = { v, pp: P.pp ? P.pp[P.pp.length - 1 - back - k] : null, ym: ymAdd(ok, -k) }; break; } }
     }
-    const recent = F ? (F.rt || []).filter(r => K.f === 'house' ? o.kind !== 'house_rent' : (o.kind === 'presale' || (o.kind === 'bunyang' ? r[7] === '분' : r[7] === '입'))).filter(r => !dong || r[1] === dong).slice(0, 3)
+    const recent = F ? ((K.f === 'house' && Array.isArray(F.ta) ? F.ta : F.rt) || []).filter(r => K.f === 'house' ? o.kind !== 'house_rent' : (o.kind === 'presale' || (o.kind === 'bunyang' ? r[7] === '분' : r[7] === '입'))).filter(r => !dong || r[1] === dong).slice(0, 3)
       .map(r => K.f === 'house' ? { date: r[0], dong: r[1], type: r[2], area: r[4], land: r[5], amt: r[7] } : { date: r[0], dong: r[1], apt: r[2], area: r[4], floor: r[5], amt: r[6], kind: r[7] === '입' ? '입주권' : '분양권' }) : [];
     const rrent = F && o.kind === 'house_rent' ? (F.rr || []).filter(r => !dong || r[1] === dong).slice(0, 3).map(r => ({ date: r[0], dong: r[1], type: r[2], area: r[3], dep: r[4], rent: r[5] })) : [];
     const tk = o.kind === 'ipju' ? x => x.i12 : o.kind === 'bunyang' ? x => x.b12 : x => x.b12 + x.i12;   // 물어본 종류 거래가 많은 단지 순

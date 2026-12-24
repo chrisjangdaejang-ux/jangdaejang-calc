@@ -260,8 +260,8 @@
   const SCR = {};
   function script(src) { return SCR[src] || (SCR[src] = new Promise(res => { const x = document.createElement('script'); x.src = BASE + src; x.onload = res; x.onerror = () => { delete SCR[src]; res(); }; document.head.appendChild(x); })); }
   /* 대화 질문 경로가 차례로 부르던 파일(주제 카드·시세·조건 검색·역·통계·거래량 — 질문마다 0.2~0.5초씩 차례로 기다리던 것)을 쉬는 동안 한꺼번에(서로 기대지 않는 파일만) */
-  const CHAT_PRE = ['assets/asst-topics.js?v=30', 'assets/asst-market.js?v=18', 'assets/home-query.js?v=7', 'assets/station-near.js?v=2', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=6', 'assets/asst-volume.js?v=3', 'assets/asst-lead.js?v=1', 'assets/asst-concept.js?v=1', 'assets/join-nudge.js?v=1'];
-  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=30': 'JDJ_ATOPIC', 'assets/asst-market.js?v=18': 'JDJ_AMKT', 'assets/home-query.js?v=7': 'JDJ_HQ', 'assets/station-near.js?v=2': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=6': 'JDJ_VOL', 'assets/asst-volume.js?v=3': 'JDJ_AVOL', 'assets/asst-lead.js?v=1': 'JDJ_ALEAD', 'assets/asst-concept.js?v=1': 'JDJ_ACONCEPT', 'assets/join-nudge.js?v=1': 'JDJ_JOIN' };
+  const CHAT_PRE = ['assets/asst-topics.js?v=30', 'assets/asst-market.js?v=18', 'assets/home-query.js?v=7', 'assets/station-near.js?v=2', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=7', 'assets/asst-volume.js?v=3', 'assets/asst-lead.js?v=1', 'assets/asst-concept.js?v=1', 'assets/join-nudge.js?v=1'];
+  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=30': 'JDJ_ATOPIC', 'assets/asst-market.js?v=18': 'JDJ_AMKT', 'assets/home-query.js?v=7': 'JDJ_HQ', 'assets/station-near.js?v=2': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=7': 'JDJ_VOL', 'assets/asst-volume.js?v=3': 'JDJ_AVOL', 'assets/asst-lead.js?v=1': 'JDJ_ALEAD', 'assets/asst-concept.js?v=1': 'JDJ_ACONCEPT', 'assets/join-nudge.js?v=1': 'JDJ_JOIN' };
   let PRE = false, PRED = false;
   function chatPre() { if (PRE) return; PRE = true; CHAT_PRE.forEach(f => { if (!root[CHAT_PRE_OK[f]]) script(f); }); }
   /** 입력칸을 누르면(곧 질문) 단지 이름 찾기 자료(서울 단지 목록·두 글자 색인)와 법정동 사전을 미리 */
@@ -551,7 +551,7 @@
     return { bjd: () => getJ('bjd', BASE + 'assets/bjd.json?v=1'),
       loadDoc: (f, g) => getJ('kd' + f + g, DATA + f + '/' + g + '.json'),   /* 오피스텔·빌라 지역 전월세 요약(asst-rule-tools kindRentCard — 12/22) — 종류 답(asst-kind)과 같은 열쇠 */
       /* 거래가 적은 지역 답(calc #488 asst-market sparseAnswer): 공용 최근 거래 함수(trade-list.js — 내 비서 화면에는 이미 있음, 다른 화면은 그때 받음)·평형(공급면적) */
-      tlist: async () => root.JDJ_TLIST || (await script('assets/trade-list.js?v=9'), root.JDJ_TLIST || null),
+      tlist: async () => root.JDJ_TLIST || (await script('assets/trade-list.js?v=10'), root.JDJ_TLIST || null),
       preSupply: g => root.JDJ_TLIST && root.JDJ_TLIST.preSupply && /^\d{5}$/.test(String(g || '')) ? root.JDJ_TLIST.preSupply(g, p => getJ('sp' + p, DATA + p + '.json')) : null,
       loadPrice: g => getJ('pg' + g, DATA + 'price/' + g + '.json')   /* 단지 시세(danjiFacts)와 같은 열쇠 — 같은 구 파일을 두 번 받지 않게 */, loadRent: rentFull, loadRentDj: rentDj,
       rentIndex: () => getJ('rentix', DATA + 'rent/index.json'), commIndex: () => getJ('cmix', DATA + 'comm/index.json'), commDoc: g => getJ('cm' + g, DATA + 'comm/' + g + '.json'),   /* 상가 수익률 카드 + 같은 지역 거래·공실률(47 문서 7장 ③) */ nameText: t => (root.JDJ_ASK_CORE && root.JDJ_ASK_CORE.nameText ? root.JDJ_ASK_CORE.nameText(t) : { name: '' }),
@@ -1663,7 +1663,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       /* 부동산 종류 지키기(engine #239 P0 — 대표 12/11 19:38 '청담동 명품거리 건물 최근에 거래된건 알려줘'가 아파트 '디팰리스' 카드로 가던 것): 상가·건물 거래·시세 질문은
          공개 상업업무용 매매 실거래(comm/{구}.json)에서 지역·기간·종류를 맞춰 실제 거래 목록으로. 지역을 되물었으면 다음 짧은 답(구·동)과 합침. 비용 0원 */
       if (t && qv === undefined && !(ST && ST.id && !ST.done && ST.asked && !C().ownQ(t))) {
-        if (!root.JDJ_AKIND) await script('assets/asst-kind.js?v=9');
+        if (!root.JDJ_AKIND) await script('assets/asst-kind.js?v=10');
         if (!root.JDJ_AMKT) await script('assets/asst-market.js?v=18');
         const AKd = root.JDJ_AKIND;
         let tk = t;
@@ -1812,7 +1812,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const volQ = VPEND && t && qv === undefined && (!ST || !ST.id || ST.done) && !C().ownQ(t) && !/(분양권|입주권|전매|단독|다가구|토지|땅|임야|농지|논밭|전답|나대지|잡종지|맹지)/.test(t) && t.length <= 30 && root.JDJ_AVOL && (C().extract(t, ctx).region || (root.JDJ_VOL && root.JDJ_VOL.sidOf(t))) ? root.JDJ_AVOL.follow(VPEND, t) : t;   // 지역을 되물은 뒤 '강남구'처럼 지역만 적으면 앞 질문과 합침
       VPEND = '';
       if (volQ && qv === undefined && (!ST || !ST.id || ST.done) && /(분양권|입주권|전매|단독|다가구|토지|땅|임야|농지|논밭|전답|나대지|잡종지|맹지)/.test(volQ)) {
-        if (!root.JDJ_VOL) await script('assets/volume-core.js?v=6');
+        if (!root.JDJ_VOL) await script('assets/volume-core.js?v=7');
         if (!root.JDJ_AVOL) await script('assets/asst-volume.js?v=3');
         if (root.JDJ_AVOL && root.JDJ_AVOL.detect(volQ)) {
           LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
@@ -1949,7 +1949,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         const topicQ = !!(root.JDJ_ASK_CORE && root.JDJ_ASK_CORE.topicOnly && root.JDJ_ASK_CORE.topicOnly(t));
         /** 단지 시세 카드(최근 실거래·기준 월·면적) + 다음 행동 — 단지 경로와 마지막 수단(메뉴 카드 대신)이 함께 씀 */
         /* 말한 종류(건물·상가·토지·오피스텔…)가 아파트가 아닌데 아파트 단지로 바꿔 답하지 않기(assets/asst-kind.js — 단지 카드·비슷한 단지 단추·마지막 수단 모두) */
-        if (!root.JDJ_AKIND) await script('assets/asst-kind.js?v=9');
+        if (!root.JDJ_AKIND) await script('assets/asst-kind.js?v=10');
         const kindMis = nm => !!(root.JDJ_AKIND && root.JDJ_AKIND.mismatch(t, nm));
         const kindMiss = () => { const el = root.JDJ_AKIND.elsewhere(t) || { say: '', links: [] }; stat('guide_kind_block', {}); bot(el.say, { links: el.links.map(l => Object.assign({}, l, { href: BASE + l.href })) }); ST = null; save(); paint(); };
         const djShow = async (picks, res, fzNote) => {

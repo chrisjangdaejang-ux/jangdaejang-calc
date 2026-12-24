@@ -163,7 +163,9 @@
         for (const t of Array.isArray(ta[key]) ? ta[key] : []) if (Array.isArray(t)) push({ date: t[0], dong, name: ns.join('|'), jibun, floor: fl(t[2]), area: pos(t[1]), amt: pos(t[3]), direct: t[4] === 1 ? 1 : t[4] === 0 ? 0 : null, land: land.get(k(key, t[0], t[3], t[1], t[2])) || null });
       }
     } else if (kind === 'house') {
-      for (const t of Array.isArray(data.rt) ? data.rt : []) if (Array.isArray(t)) push({ date: t[0], dong: t[1], sub: t[2], jibun: String(t[3] || ''), name: '', area: pos(t[4]), land: pos(t[5]), amt: pos(t[7]), direct: t[8] === '직거래' ? 1 : t[8] === '중개거래' ? 0 : null, by: t[6] || '' });
+      const ta = Array.isArray(data.ta);   // 엔진 #505 ta = 최근 2년 매매 전부(rt 와 같은 칸) — 있으면 30건 미리 보기(rt) 대신(대표 12/24 23:37)
+      if (ta) out.full2 = data.c2 && data.c2.from ? String(data.c2.from) : '1';
+      for (const t of ta ? data.ta : Array.isArray(data.rt) ? data.rt : []) if (Array.isArray(t)) push({ date: t[0], dong: t[1], sub: t[2], jibun: String(t[3] || ''), name: '', area: pos(t[4]), land: pos(t[5]), amt: pos(t[7]), direct: t[8] === '직거래' ? 1 : t[8] === '중개거래' ? 0 : null, by: t[6] || '' });
     } else if (kind === 'comm' || kind === 'bldg') {
       const L = data.tr && Array.isArray(data.tr[kind === 'comm' ? 'c' : 'g']) ? data.tr[kind === 'comm' ? 'c' : 'g'] : [];
       for (const t of L) if (Array.isArray(t)) push({ date: t[0], dong: t[1], jibun: String(t[2] || ''), sub: t[3] || '', zone: t[4] || '', name: '', area: pos(t[5]), land: pos(t[6]), floor: fl(t[7]), amt: pos(t[8]), direct: (+t[9] & 1) ? 1 : 0, share: (+t[9] & 2) ? 1 : 0, hi: (+t[9] & 4) ? 1 : 0, by: t[10] || '' });
@@ -179,7 +181,7 @@
       for (const t of Array.isArray(data.rr) ? data.rr : []) if (Array.isArray(t)) push({ date: t[0], dong: t[1], sub: t[2], name: '', area: pos(t[3]), dep: Number.isFinite(+t[4]) ? +t[4] : null, mon: Number.isFinite(+t[5]) ? +t[5] : null, renew: t[6] === '갱신' ? '갱신' : t[6] === '신규' ? '신규' : '', direct: null, amt: null });
     }
     out.sort((a, b) => b.date.localeCompare(a.date) || (b.amt || b.dep || 0) - (a.amt || a.dep || 0));
-    if (K.cap && out.length >= K.cap) out.capped = out[out.length - 1].date;   // 구 전체 최근 N건만 담긴 파일 — 이 날짜보다 앞선 기간 건수는 다 세지 못함
+    if (K.cap && out.length >= K.cap && !out.full2) out.capped = out[out.length - 1].date;   // 구 전체 최근 N건만 담긴 파일 — 이 날짜보다 앞선 기간 건수는 다 세지 못함
     return out;
   }
 
