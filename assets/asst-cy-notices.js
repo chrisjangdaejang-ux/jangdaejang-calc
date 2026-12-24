@@ -29,6 +29,7 @@
     const f = nz(t);
     let sido = '';
     for (const [s, full] of SIDO) if (f.indexOf(nz(full)) >= 0) { sido = full; break; }
+    if (/경기\s*도?\s*광주/.test(t)) sido = '경기도';   // '경기 광주'는 경기도 광주시(전남광주 아님)
     if (!sido) for (const k of Object.keys(LONG)) if (f.indexOf(k) >= 0) { sido = LONG[k]; break; }
     if (!sido) for (const [s, full] of SIDO) if (f.indexOf(s) === 0 || new RegExp('(^|\\s)' + s).test(t)) { sido = full; break; }
     /* 시·군·구: 공고 행의 g(예 '서구'·'화성시 병점구')나 시·군·구 목록 이름이 글에 있으면 */
@@ -37,6 +38,8 @@
     const rest = sido ? t.replace(new RegExp('^\\s*(' + SIDO.filter(x => x[1] === sido).map(x => x[0]).concat([sido]).join('|') + ')\\S*\\s*'), '') : t;
     let gu = '';
     [...gus].filter(g => /[시군구]$/.test(g) && g.length >= 2).sort((a, b) => b.length - a.length).some(g => { if (nz(rest).indexOf(nz(g)) >= 0 || (!sido && nz(t).indexOf(nz(g)) >= 0)) { gu = g; return true; } return false; });
+    /* '청주'·'전주'처럼 시·군 끝말 없이(12/24 v2 매트릭스 — '청주 청약 예정'이 need region): 낱말 그대로 같은 이름의 시·군 */
+    if (!gu) [...gus].filter(g => /[시군]$/.test(g) && g.length >= 3).sort((a, b) => b.length - a.length).some(g => { const b = g.slice(0, -1); if (/^(중|동|서|남|북)$/.test(b)) return false; if (new RegExp('(^|\\s)' + b + '(?=$|\\s|에서|에|의|쪽|지역)').test(rest)) { gu = g; return true; } return false; });
     if (!gu) { const w = String(rest).split(/\s+/).find(x => /^[가-힣]{1,6}[시군구]$/.test(x) && !/^(서울|부산|대구|인천|광주|대전|울산|세종)(특별|광역|특별자치)?시$/.test(x) && !SIDO.some(y => x.indexOf(y[0]) === 0 && /시$/.test(x) && x.length <= 3)); if (w) gu = w; }   // 공고·목록에 없는 시·군·구도 그대로(그 지역 공고 없음으로)
     if (!sido && gu) {   // 시·도 없이 시·군·구만('서구'는 부산·대구·인천·광주·대전에 다 있음) — 한 시·도에만 있을 때만 정하고, 여럿이면 되물음
       const sds = new Set(); (rows || []).forEach(r => { if (r && r.g && (r.g === gu || String(r.g).split(' ').indexOf(gu) >= 0)) sds.add(r.sd); });

@@ -65,6 +65,12 @@
       if (hit.length > 1) { const sd0 = (IX.sido || []).find(s => s.short && t.indexOf(s.short) >= 0); const by = sd0 ? hit.filter(c => IX.sgg[c].sido === sd0.name) : hit.filter(c => /^서울/.test(IX.sgg[c].sido || '')); if (by.length === 1) hit = by; }
       if (hit.length === 1) return { code: hit[0], name: IX.sgg[hit[0]].name, sido: IX.sgg[hit[0]].sido };
     }
+    /* 동·읍·면 이름(12/24 v2 매트릭스 '대전 둔산동 상가 공실률'이 need region — 화면 규칙이 미리 풀던 것을 도구가 직접): 법정동 사전(bjd.json, 시세 도구와 같은 regionFind) */
+    if (/[가-힣0-9](동|\d가|읍|면|리)(?=$|\s|에서|에|의|쪽)/.test(String(a.region))) {
+      const B = root.JDJ_BJD || (typeof require === 'function' ? (() => { try { return require('./bjd.json'); } catch (e) { return null; } })() : null), MK = root.JDJ_AMKT || (typeof require === 'function' ? (() => { try { return require('./asst-market.js'); } catch (e) { return null; } })() : null);
+      const R = B && MK && MK.regionFind ? MK.regionFind(String(a.region), B) : null;
+      if (R && R.codes && R.codes.length === 1 && R.dong) return { code: R.codes[0], name: sggNm(IX, R.codes[0]) || R.name, sido: ((IX && IX.sgg && IX.sgg[R.codes[0]]) || {}).sido || '', dong: R.dong };
+    }
     const sd = IX && (IX.sido || []).find(s => t.indexOf(String(s.short || '').replace(/\s/g, '')) >= 0 || t.indexOf(String(s.name || '').replace(/\s/g, '')) >= 0);
     if (!sd && /^(전국|전체|대한민국|한국|모든\s*지역)$/.test(t)) return { code: '', name: '전국', sido: '' };   // 'LH 공고 지금 뭐 나와 있어요' → region 전국(12/16 질문 종류 점검 ask_user)
     return sd ? { code: '', name: sd.name, sido: sd.name } : null;

@@ -13,13 +13,15 @@ const SETS = JSON.parse(fs.readFileSync(inp, 'utf8'));
 const CAP = +(opt.cap || 3000), W = +(process.env.W || 412);
 const shot = opt.shot ? { id: opt.shot.split(':')[0], path: opt.shot.split(':').slice(1).join(':') } : null;
 let spent = 0;
+/* 읽기만 하는 조회(GET)는 진짜 서버로 — 지번 주소 검색(landAddr)이 가짜 응답이라 '회진리 산 23번지'가 시험에서만 '주소를 찾지 못했어요'(12/24 v2 매트릭스) */
+const READ_ONLY = { landAddr: 1 };
 async function guard(ctx) {
   await L.prodGuard(ctx);
   /* 나중에 건 길이 먼저: 실제 AI 상담(llm·llmStatus)만 진짜 서버로, 나머지는 prodGuard 가짜 응답 */
   await ctx.route(/script\.google(usercontent)?\.com\/macros\//, async route => {
     const req = route.request(); let b = {};
     try { b = req.method() === 'POST' ? JSON.parse(req.postData() || '{}') : Object.fromEntries(new URL(req.url()).searchParams); } catch (e) {}
-    if (b.action === 'llm' || b.action === 'llmStatus' || (req.method() === 'GET' && b.action === 'ping')) return route.continue();
+    if (b.action === 'llm' || b.action === 'llmStatus' || (req.method() === 'GET' && (b.action === 'ping' || READ_ONLY[b.action]))) return route.continue();
     return route.fallback();
   });
 }

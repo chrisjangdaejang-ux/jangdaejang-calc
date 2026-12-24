@@ -78,6 +78,11 @@ function fakeGw(calls, finalOf) {
     await V2.create({ gw: F2.gw, E, TL: AT }).handle('대충 연봉 평균으로 가정해서 얼마까지 살 수 있어?', null, {});
     const out2 = JSON.parse(F2.sent[1].items.find(i => i.type === 'function_call_output').output);
     check('⑨ 사용자가 대충을 원하지 않으면 AI 의 assume 을 빼고 되묻기(need income) · 대충이면 가정대로 계산', out.ok === false && out.need.indexOf('income') >= 0 && /소득을 알려/.test(r.msgs[0].hy.t) && out2.why !== 'need', [out, out2.why]); }
+  /* ⑩ 주소 번지는 서버가 가려 AI 에 ○로 감 → 조회는 이 기기에서 원래 주소로(v1 과 같은 방식) */
+  { const seen = []; const TLp = { NAMES: ['parcel_info'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async c => { seen.push(c.args.addr); return { ok: true, value: { head: '필지' }, basis: ['필지'] }; } };
+    const F = fakeGw([['parcel_info', { addr: '전남 화순군 회진리 산 ○번지' }]], () => '공시지가는 …');
+    await V2.create({ gw: F.gw, E, TL: TLp }).handle('전남 화순군 회진리 산 23번지 시세 얼마야?', null, {});
+    check('⑩ parcel_info: AI 가 넣은 가린 주소(○) 대신 사용자가 쓴 원래 주소로 조회', seen[0] === '전남 화순군 회진리 산 23', seen); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })();
