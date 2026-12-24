@@ -315,6 +315,16 @@
     return { t: `${u.lab ? `'${u.lab}'라고 하신 ` : ''}${won(u.v)}은 ${opts.join('인가요, ')}인가요?${keep ? ` (지금은 ${keep} 그대로예요)` : ''}`,
       why: '이걸 여쭤보는 이유: 매매가·예산·보증금은 계산에 들어가는 자리가 달라서, 잘못 넣으면 대출·필요한 돈이 크게 틀려져요', v: u.v, guess: u.guess || '' };
   }
+  /** 버팀목 전세자금 기준상 최대(engine #491): 보증금(만 원)·지역 → [{k,v,s}] 일반·신혼 2줄(상한 넘으면 해당 줄 없음) */
+  function beotimmok(dep, region) {
+    const codes = (region && (region.codes || (region.code ? [region.code] : []))) || [], known = codes.length > 0;
+    const cap = known ? codes.every(c => /^(11|28|41)/.test(String(c))) : null;   // 수도권(서울·인천·경기)
+    const out = [], rows = [['일반', 0.7, cap ? 12000 : 8000, cap ? 30000 : 20000], ['신혼·2자녀 이상', 0.8, cap ? 25000 : 16000, cap ? 40000 : 30000]];
+    if (!known) return out;   // 지역을 모르면 상한이 달라 금액을 내지 않음
+    rows.forEach(([nm, r, mx, dcap]) => { if (dep > dcap) return; const v = Math.min(Math.round(dep * r), mx);
+      out.push({ k: `정책 전세대출(버팀목) ${nm} 기준상 최대`, v: `${won(v)} (보증금의 ${Math.round(r * 100)}%${v === mx ? `, ${cap ? '수도권' : '수도권 밖'} 한도 ${won(mx)}` : ''})`, s: `주택도시기금 버팀목 전세자금 — 보증금 ${cap ? '수도권' : '수도권 밖'} ${won(dcap)} 이하·무주택·소득·자산 기준, 보증 심사 전 상한` }); });
+    return out;
+  }
   /** 막힌 도구 대신 줄 안내 결과(도구 결과 모양) — 한도 숫자 없음, 확인 방법·조건부 안내·사용자가 말한 금액만 */
   function guide(st, tool) {
     const b = blockOf(st), kw = KIND_KO[st.kind] || '', rg = st.region ? st.region.name + (st.region.code && st.region.short && st.region.name.indexOf(st.region.short) < 0 ? `(${st.region.short})` : '') : '';
@@ -332,7 +342,9 @@
       src = land ? [SRC.fsc] : [SRC.rti, SRC.fsc];
     } else {
       const wolse = st.lease === 'wolse', dep = st.amounts.deposit, rent = st.amounts.rent, comm = NONHOUSE[st.kind] && st.kind !== 'offi';
+      const bt0 = (!comm && !wolse && dep) ? beotimmok(dep.v, st.region) : null;
       head = comm ? `${kw} 임차 보증금은 주택 전세자금대출 대상이 아니에요 — 은행 개인사업자 대출로 따로 상담해요`
+        : bt0 && bt0.length ? `전세 ${won(dep.v)}이면 정책 전세대출(버팀목) 기준상 ${bt0.map(r => r.k.replace(/^정책 전세대출\(버팀목\) | 기준상 최대$/g, '') + ' ' + r.v.replace(/ \(.*$/, '')).join(', ')}까지예요 — 소득·자산·보증 심사 전 상한이에요`
         : dep && dep.v > 70000 && !wolse ? `전세 ${won(dep.v)}은 정책 전세대출 대상이 아니고 보증기관 보증 대상 보증금(수도권 7억 원 이하)도 넘어서, 보증금 비율대로 전세대출이 나온다고 보기 어려워요`
         : `${wolse ? '월세' : '전세'} 보증금 대출은 집을 사는 주택담보대출과 다른 상품(전세자금대출)이라, 매매 대출 한도로 계산하지 않아요`;
       if (dep) nums.push({ k: '보증금(말씀하신 최신 값)', v: won(dep.v) });
@@ -341,13 +353,18 @@
       if (!comm) {
         nums.push({ k: '보증금 대출 확인 방법', v: `은행 전세자금대출과 주택도시기금(버팀목 등) 상품 중 ${wolse ? '월세 보증금(보증부 월세)도 받아 주는지, ' : ''}대상 주택·보증금 상한·소득·자산 기준을 확인 — 보증기관(주택도시보증공사·한국주택금융공사·서울보증) 보증 조건으로 한도가 정해져요` });
         /* 보증금 크기로 이미 정해지는 것(engine #367 12/19 MX022 — 12억 전세에 '×80% = 9억 6천'·'지금 조건만으로 정할 수 없어요'): 정책 상품·보증기관 보증금 상한(reg-insight.js 근거, 2025-12·2026-11-25 확인) */
+        /* engine #491(12/24 Claude 인수 — ChatGPT 12/23 주택도시기금 공식 확인 https://nhuf.molit.go.kr/FP/FP05/FP0502/FP05020101.jsp): 보증금이 정책 상품 상한 안이면
+           '기준상 최대 금액'은 보증금만으로 정해짐 — 일반 신규 보증금의 70%(수도권 1억 2천·그 밖 8천만 원 한도, 보증금 수도권 3억·그 밖 2억 이하),
+           신혼·2자녀 이상 80%(수도권 2억 5천·그 밖 1억 6천, 보증금 4억·3억 이하). 소득·자산·무주택·보증 심사 전 이론상 상한(#367 MX001·MX013·MX056 '확정 금액을 말할 수 없어요') */
+        const bt = (!wolse && dep) ? beotimmok(dep.v, st.region) : null;
+        if (bt) bt.forEach(r => nums.push(r));
         if (dep && dep.v > 50000) nums.push({ k: '정책 전세대출(버팀목 등)', v: '대상 아님 — 보증금 상한(일반 수도권 3억 원, 신혼 4억 원·신생아 5억 원)을 모두 넘어요' });
         else if (dep && dep.v > 30000) nums.push({ k: '정책 전세대출(버팀목 등)', v: '일반 버팀목은 대상 아님(수도권 보증금 3억 원·그 밖 2억 원 이하) — 신혼부부(수도권 4억 원)·신생아 가구(5억 원)는 해당될 수 있어요' });
         if (dep && dep.v > 70000) nums.push({ k: '보증기관 보증', v: '주택도시보증공사·한국주택금융공사 보증은 보증금 수도권 7억 원·그 밖 5억 원 이하가 대상이라, 이 보증금은 보증금 비율(80%)대로 대출이 나온다고 보기 어려워요 — 서울보증 상품·신용대출 등 은행 개별 심사로 확인' });
         if (st.newly) nums.push({ k: '신혼부부', v: '주택도시기금 신혼부부 전용 전세자금처럼 혼인 기간·소득·자산·보증금 상한 자격이 있는 상품이 따로 있어요 — 자격이 되면 일반 상품보다 조건이 나을 수 있어요(주택 구입 대출 기준과는 달라요)' });
         if (wolse && dep && dep.v < 5000) nums.push({ k: '참고', v: '보증금이 작으면 대출보다 처음 필요한 돈과 매달 월세 부담(소득 대비)을 먼저 따져 보세요' });
       } else nums.push({ k: '확인 방법', v: '거래 은행 개인사업자 대출 창구 — 사업자등록·매출·신용으로 심사해요' });
-      say = '주택 매매 대출(LTV·DSR 매매 한도) 숫자를 말하지 말고, 보증금 대출 확인 방법과 조건을 안내하세요. 사용자 보증금·월세 정정 값(최신)을 그대로 쓰고, 금리·한도를 지어내지 않습니다.';
+      say = '주택 매매 대출(LTV·DSR 매매 한도) 숫자를 말하지 말고, 보증금 대출 확인 방법과 조건을 안내하세요. 사용자 보증금·월세 정정 값(최신)을 그대로 쓰고, 금리·한도를 지어내지 않습니다.' + (bt0 && bt0.length ? ' 다만 위 정책 전세대출(버팀목) 기준 금액은 공식 기준으로 계산한 상한이니 첫 문단에 그 금액을 말하고, 소득·자산·보증 심사로 줄 수 있다고 한 줄 덧붙이세요.' : '');
       src = comm ? [SRC.fsc] : [SRC.nhuf, SRC.hug, SRC.hf];
     }
     knownRows(st).filter(r => !nums.some(n => n.v === r.v) && !(b === 'lease' && /^(보증금|월세)/.test(r.k))).slice(0, 3).forEach(r => nums.push(r));
