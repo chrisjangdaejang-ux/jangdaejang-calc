@@ -16,7 +16,6 @@
   const KO = { new: '신혼부부', first: '생애최초', multi: '다자녀가구', old: '노부모 부양', baby: '신생아', inst: '기관추천', youth: '청년(공공분양)', reloc: '이전기관 종사자 등' };
   const G_KO = { ok: '조건 충족(확인한 범위)', chk2: '확인 필요', no: '해당 안 됨' };
   const GAPS = {
-    rewin: '재당첨 제한 기간(투기과열지구·청약과열지역·분양가상한제 주택 등 지역·주택별 기간)은 집예보 청약 엔진에 아직 정리돼 있지 않아요 — 1순위의 \'과거 5년 이내 세대원 당첨 이력\' 요건만 있어요. 기간은 입주자모집공고문·청약홈 \'청약자격 확인\'으로 확인하세요.',
     multi_score: '다자녀 특별공급 배점표의 항목별 점수(자녀 수·영유아·3세대·무주택기간·거주기간·통장 가입기간)는 집예보 엔진에 항목 이름만 있고 점수는 없어요 — 입주자모집공고문의 배점표를 확인하세요.',
     dup: '같은 단지에서 특별공급 여러 유형(예: 생애최초와 신혼부부)에 함께 신청할 수 있는지, 특별공급과 일반공급을 함께 넣을 수 있는지, 특별공급 횟수 제한(평생 횟수)은 집예보 청약 엔진에 정리돼 있지 않아요 — 입주자모집공고문의 \'중복 청약\'·\'특별공급 횟수 제한\' 안내와 청약홈에서 확인하세요.',
     smallcheap: '무주택으로 보는 소형·저가주택의 면적·가격 기준(지역별 공시가격 상한 등)은 집예보 엔진에 숫자로 정리돼 있지 않아요 — 엔진에는 \'소형·저가주택 1채(공고문 기준)\'까지만 있어요. 입주자모집공고문의 무주택 예외 기준을 확인하세요.',
@@ -34,6 +33,19 @@
     const src = [{ t: '주택공급에 관한 규칙(국가법령정보센터)', url: C.RULE_SRC }].concat((C.RULE_LINKS || []).slice(1, 3).map(x => ({ t: x[0], url: x[1] })));
     const base = (head, extra) => Object.assign({ ok: true, value: Object.assign({ head }, extra.value || {}), basis: extra.basis || [head], asOf, src }, extra.tbl ? { tbl: extra.tbl } : {});
     const today = (E && E.today) || new Date().toISOString().slice(0, 10), ref = new Date(today);
+    /* 재당첨 제한·전매제한·실거주의무: 청약 분양가·입지 화면(chungyak/price — assets/cy-plan.js rules, 2026-11-27 국가법령정보센터 원문 대조)과 같은 함수 */
+    if (topic === 'rewin' || topic === 'resale' || topic === 'live') {
+      const P = (E && E.CYPLAN) || root.JDJ_CYPLAN || (typeof require === 'function' ? (() => { try { return require('./cy-plan.js'); } catch (e) { return null; } })() : null);
+      if (!P || !P.rules) return { ok: false, why: 'nodata' };
+      if (!a.sido) return { ok: false, why: 'need', need: ['sido'], ask: { key: 'sido', t: '청약할 단지는 어느 시·도(경기면 시까지)인가요?', why: '이걸 여쭤보는 이유: 전매제한·재당첨 제한 기간은 수도권 여부·규제지역·분양가상한제에 따라 달라요' } };
+      const f = [].concat(a.zone === 'tg' ? ['투기과열지구'] : a.zone === 'ov' ? ['조정대상지역'] : [], a.sh === 'y' ? ['분양가상한제'] : [], a.pub_land === 'y' ? ['공공주택지구'] : [], a.lease === 'y' ? ['토지임대부'] : []);
+      const sdF = (C.SIDO || []).find(x => x === a.sido || x.indexOf(String(a.sido)) === 0) || a.sido;
+      const R = P.rules({ f, sd: sdF, ad: sdF + ' ' + (a.city || ''), g: a.city || '', n: '', k: a.kind === 'g' ? '국민' : '민영' });
+      const v = topic === 'rewin' ? { years: R.rewin.y, check_notice: !!R.rewin.chk, text: R.rewin.txt } : topic === 'resale' ? { period: R.resale, why: R.resaleWhy } : { has: R.live.has, text: R.live.txt };
+      return { ok: true, value: Object.assign({ topic, sido: R.sd, capital: R.cap, regulated: R.reg, flags: R.flags }, v, { all: { rewin: R.rewin.y ? R.rewin.y + '년' : R.rewin.chk ? '공고문 확인' : '보통 없음', resale: R.resale, live: R.live.has ? '있음' : '보통 없음' } }),
+        basis: [topic === 'rewin' ? R.rewin.txt : topic === 'resale' ? `전매제한 ${R.resale} — ${R.resaleWhy}` : R.live.txt, '단지별 확정 기간은 입주자모집공고문이 기준'],
+        asOf: '주택공급에 관한 규칙 제54조 · 주택법 시행령 제73조 별표 3 · 주택법 제57조의2(2026-11-27 원문 대조)', src: [{ t: '주택공급에 관한 규칙·주택법(국가법령정보센터)', url: 'https://www.law.go.kr/법령/주택공급에관한규칙' }], screen: 'chungyak/price/' };
+    }
     if (GAPS[topic]) return base('집예보 청약 자료에 없는 규정이에요', { value: { gap: GAPS[topic], msg: '이 규정은 집예보 자료에 없다고 밝히고, 기억으로 기간·점수를 단정하지 말고 공고문·청약홈 확인을 안내하세요' } });
     if (topic === 'ratio') {
       /* 숫자 칸은 엔진 lottery() 문자열에서 그대로 읽어요(새 비율을 만들지 않음) — '가점제 40% · 추첨제 60%' → {gajum:40, chucheom:60} · '…이하(시장·군수·구청장 공고)' 는 upTo 표시 */
@@ -101,10 +113,10 @@
     return base(head, { value: { items, notes: extra, other: (C.SPECIAL_OTHER || []).map(x => `${x.t}(${x.law})`), foreign: many ? '' : C.FOREIGN_TXT || '', more: many ? '유형 하나의 전체 요건·서류는 topic 을 그 유형(new·first·multi·old·baby·inst·youth·reloc)으로 다시 부르세요' : '', msg: given ? '판정은 말씀하신 조건까지만이에요 — 소득·자산·세대주·당첨 이력 등 확인할 것을 함께 말하세요' : '' }, tbl, basis: [head].concat(items.slice(0, 4).map(x => `${x.name}(${x.kind}): ${x.how}`)) });
   }
   const DEFS = { cy_rules: { t: '청약 법규·자격(특별공급·1순위·가점/추첨 비율·예치금·무주택·부양가족)',
-    d: '청약 제도·자격 질문에 먼저(특별공급 8종 자격·소득 기준·선정 방식, 1순위, 일반공급 가점제/추첨제 비율, 예치금, 무주택·부양가족 인정, 재당첨·중복 신청은 gap). topic: special·new·first·multi·old·baby·inst·youth·reloc·rank1·ratio·deposit·nohome·deps·rewin·dup·smallcheap. kind p 민영·g 국민/공공. ratio 는 area(㎡)·zone(tg 투기과열·ov 청약과열·pub 수도권 공공주택지구·etc)로 그 칸(answer)을 그대로. 조건(married 날짜·y·n, kids, house 0·1·2, baby, old, acc_months)을 주면 판정까지. 결과가 기억과 다르면 결과(최신 법)를 따르고 gap 이면 자료 없다고 밝혀요.',
-    args: { topic: { type: 'enum', req: 1, opts: ['special', 'all', 'new', 'first', 'multi', 'old', 'baby', 'inst', 'youth', 'reloc', 'rank1', 'ratio', 'deposit', 'nohome', 'deps', 'rewin', 'dup', 'smallcheap', 'multi_score', 'youth_detail', 'pub_general'] },
+    d: '청약 법규·자격. topic: special·new·first·multi·old·baby·inst·youth·reloc·rank1·ratio·deposit·nohome·deps·rewin·resale·live(sido·city·zone·sh·pub_land·lease)·dup·smallcheap·pub_general. kind p 민영/g 국민, ratio 는 area·zone(tg·ov·pub·etc). 조건을 주면 판정. 결과가 기억보다 우선',
+    args: { topic: { type: 'enum', req: 1, opts: ['special', 'all', 'new', 'first', 'multi', 'old', 'baby', 'inst', 'youth', 'reloc', 'rank1', 'ratio', 'deposit', 'nohome', 'deps', 'rewin', 'resale', 'live', 'dup', 'smallcheap', 'multi_score', 'youth_detail', 'pub_general'] },
       kind: { type: 'enum', opts: ['p', 'g'] }, area: { type: 'int', min: 10, max: 400 }, zone: { type: 'enum', opts: ['tg', 'ov', 'pub', 'etc'] }, married: { type: 'str', max: 12 }, kids: { type: 'int', min: 0, max: 10 },
-      house: { type: 'int', min: 0, max: 5 }, baby: { type: 'enum', opts: ['y', 'n'] }, old: { type: 'enum', opts: ['y', 'n'] }, acc_months: { type: 'int', min: 0, max: 720 }, sido: { type: 'str', max: 12 } },
+      house: { type: 'int', min: 0, max: 5 }, baby: { type: 'enum', opts: ['y', 'n'] }, old: { type: 'enum', opts: ['y', 'n'] }, acc_months: { type: 'int', min: 0, max: 720 }, sido: { type: 'str', max: 12 }, city: { type: 'str', max: 12 }, sh: { type: 'enum', opts: ['y', 'n'] }, pub_land: { type: 'enum', opts: ['y', 'n'] }, lease: { type: 'enum', opts: ['y', 'n'] } },
     run: (a, E) => run(a, E) } };
   const API = { run, GAPS, SP, DEFS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

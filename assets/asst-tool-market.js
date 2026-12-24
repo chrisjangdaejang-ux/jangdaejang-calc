@@ -27,12 +27,108 @@
       asOf: at ? `한국부동산원 상업용부동산 임대동향 ${at}` : '', assume: ['부동산원 조사 지역(상권)은 공식 경계 자료가 없어 이 시·군·구 이름·동 이름과 같은 상권만 이어 보여 드려요(상가·건물 화면과 같음)', '소득·투자수익률은 분기 값이에요(최근 1년 합이 있으면 함께)'],
       src: [{ t: '한국부동산원 상업용부동산 임대동향조사(R-ONE)', url: 'https://www.reb.or.kr/r-one/' }].concat(sks ? [{ t: '서울시 상권분석서비스', url: 'https://golmok.seoul.go.kr/' }] : []), screen: 'comm/' };
   }
+  /* ---------- 시장 온도(temp/ 화면·주간 동향·지도·길잡이와 같은 temp/index.json · JDJ_TEMP region·summary·comps·official) ---------- */
+  const TM_ = E => (E && E.TEMP) || root.JDJ_TEMP || req('./temp-core.js');
+  async function marketTemp(a, E) {
+    const T = TM_(E); if (!T || !T.summary) return { ok: false, why: 'nodata' };
+    let I = null; try { I = E && E.loadAux ? await E.loadAux('temp/index') : null; } catch (e) { I = null; }
+    if (!I) return { ok: false, why: 'nodata' };
+    let code = /^\d{5}$/.test(String(a.code || '')) ? String(a.code) : '';
+    if (!code && a.region) {
+      const t = String(a.region).replace(/\s/g, '');
+      if (/^(전국|전체|대한민국|한국)$/.test(t)) code = 'kr';
+      else { const sd = Object.keys(I.sido || {}).find(k => { const x = I.sido[k]; return t === String(x.nm || '').replace(/\s/g, '') || t === x.short; }); if (sd) code = sd;
+        else { const X = ADT(E), IX = await ixOf(E), R = X && X.regionOf ? X.regionOf({ region: a.region }, E, IX) : null; if (R && R.code) code = R.code; } }
+    }
+    if (!code) code = a.region ? '' : 'kr';
+    if (!code) return { ok: false, why: 'need', need: ['region'], ask: { key: 'region', t: '어느 지역(시·도나 시·군·구) 시장 온도를 볼까요?', why: '이걸 여쭤보는 이유: 시장 온도는 지역마다 그 지역 지난 기록과 비교해 매겨요' } };
+    const r = T.region(I, code); if (!r) return { ok: false, why: 'nodata', value: { code } };
+    const sm = T.summary(I, r), cp = T.comps(r), of = T.official ? T.official(I, r) : [];
+    return { ok: true, value: { region: r.nm, code, level: sm.l, label: sm.t, short: sm.short, why: sm.why || sm.none, indicators: cp.map(x => ({ name: x.t, value: x.v, note: x.s })), official: of.map(x => ({ name: x.t, value: x.v, note: x.s })).slice(0, 4), week: I.week || '' },
+      basis: [sm.l != null ? `${r.nm} 시장 온도 '${sm.t}' — ${sm.why}` : `${r.nm}: ${sm.none}`, sm.basis], asOf: `${sm.basis}`,
+      assume: ['온도는 그 지역 지난 기록과 비교한 단계예요(다른 지역과 견주는 점수가 아니에요) · 사라·팔라는 뜻이 아니에요'],
+      src: [{ t: '국토교통부 아파트 매매 실거래가 · 한국부동산원 주간 지수(집예보 계산)', url: '' }], screen: 'temp/' };
+  }
+  /* ---------- 분양권·입주권 거래·웃돈(presale-core: 입력형 거래 목록 trade-list·유료 리포트와 같은 silv/{구} 파일·같은 함수) ---------- */
+  const PS_ = E => (E && E.PRESALE) || root.JDJ_PRESALE || req('./presale-core.js');
+  async function presaleDeal(a, E) {
+    const P = PS_(E); if (!P || !P.findComplex) return { ok: false, why: 'nodata' };
+    let code = /^\d{5}$/.test(String(a.code || '')) ? String(a.code) : '';
+    if (!code && a.region) { const X = ADT(E), IX = await ixOf(E), R = X && X.regionOf ? X.regionOf({ region: a.region }, E, IX) : null; if (R && R.code) code = R.code; }
+    if (!code) return { ok: false, why: 'need', need: ['region'], ask: { key: 'region', t: '그 단지는 어느 시·군·구에 있나요?', why: '이걸 여쭤보는 이유: 분양권 거래는 시·군·구 파일에서 단지를 찾아요(같은 이름 단지가 다른 지역에도 있어요)' } };
+    if (!a.name) return { ok: false, why: 'need', need: ['name'], ask: { key: 'name', t: '어느 단지 분양권(입주권)인가요?', why: '이걸 여쭤보는 이유: 웃돈은 단지·주택형마다 달라요' } };
+    const L = async p => { try { return E && E.loadAux ? await E.loadAux(p) : null; } catch (e) { return null; } };
+    const ix = await L('silv/' + code + '/index'); if (!ix) return { ok: false, why: 'nodata', value: { code } };
+    const cx = P.findComplex(ix, String(a.name), a.dong || ''); if (!cx) return { ok: false, why: 'notfound', value: { code, name: a.name, cands: (ix.c || []).slice(0, 5).map(x => x.nm) } };
+    const ys = P.yearsFor(ix, a.from || '', a.to || '', cx); let rows = [];
+    for (const y of ys) { const j = await L('silv/' + code + '/' + y); if (j && j.rows) rows = rows.concat(j.rows); }
+    const tr = P.rowsOf(rows, { id: cx.id, kind: a.kind === 'i' || a.kind === 'b' ? a.kind : '', area: a.area || 0 }).filter(t => (!a.from || t.ymd >= a.from) && (!a.to || t.ymd <= a.to));
+    const sm = P.summary(tr), pj = cx.pj && ix.pj ? ix.pj[cx.pj] : null;
+    return { ok: true, value: { name: cx.nm, dong: cx.dong, years: ys, n: sm.n, med: sm.med, lo: sm.lo, hi: sm.hi, premium: sm.pmN ? { n: sm.pmN, med: sm.pmMed, lo: sm.pmLo, hi: sm.pmHi } : null, last: sm.last ? { date: sm.last.ymd, amt: sm.last.amt, area: sm.last.area, floor: sm.last.floor, kind: sm.last.kind === 'i' ? '입주권' : '분양권', pm: sm.last.pm } : null, direct: sm.direct,
+        notice: pj ? { pb: pj.pb, move_in: pj.mv, hh: pj.hh } : null, recent: tr.slice().sort((x, y) => y.ymd.localeCompare(x.ymd)).slice(0, 5).map(t => ({ date: t.ymd, amt: t.amt, area: t.area, floor: t.floor, pm: t.pm })) },
+      basis: [`${cx.nm} ${ys.join('·')}년 거래 ${sm.n}건(해제 뺌) · 중간값 ${sm.med != null ? sm.med + '만 원' : '-'}`, sm.basis], asOf: sm.last ? `마지막 계약 ${sm.last.ymd}` : '',
+      assume: [a.from || a.to ? '' : '기간을 말하지 않아 최근 거래 연도만 봤어요(화면 기본값)', '입주권은 조합원 분양가가 달라 웃돈을 계산하지 않아요'].filter(Boolean),
+      src: [{ t: '국토교통부 분양권·입주권 실거래가 · 청약홈 주택형 분양가', url: 'https://rt.molit.go.kr/' }], screen: 'trades/?k=presale' };
+  }
+  /* ---------- 깡통전세 확률(아파트) — 전세 안전 점검 화면(jsafe-core itemKk)과 같은 KK.estimate({ kk, code, dep, senior, price }) ·
+     price = 내 집 시세와 같은 3개월 실거래 중간값(recent_trades = mine-core bandSummary) ---------- */
+  const KK_ = E => (E && E.KK) || root.JDJ_KK || req('./kk-core.js');
+  const AT_ = () => root.JDJ_ATOOLS || req('./assistant-tools.js');
+  async function kkangProb(a, E) {
+    const K = KK_(E); if (!K || !K.estimate) return { ok: false, why: 'nodata' };
+    if (!a.danji) return { ok: false, why: 'need', need: ['danji'], ask: { key: 'danji', t: '어느 아파트 단지인가요? (danji_find 로 먼저 찾기)', why: '이걸 여쭤보는 이유: 깡통전세 확률은 그 단지·평형의 지금 매매 시세와 그 구의 과거 2년 집값 변화로 계산해요' } };
+    if (!(a.dep > 0)) return { ok: false, why: 'need', need: ['dep'], ask: { key: 'dep', t: '전세 보증금은 얼마인가요?', why: '이걸 여쭤보는 이유: 보증금이 시세에 비해 클수록 2년 뒤 집값이 보증금보다 낮아질 확률이 커져요' } };
+    if (a.senior == null) return { ok: false, why: 'need', need: ['senior'], ask: { key: 'senior', t: '등기부에 먼저 잡힌 빚(근저당 등)은 얼마인가요? 없으면 0', why: '이걸 여쭤보는 이유: 보증금보다 먼저 받는 빚까지 더해 시세와 비교해요' } };
+    let kk = null; try { kk = E && E.loadAux ? await E.loadAux('rent/kk') : null; } catch (e) { kk = null; }
+    if (!kk) return { ok: false, why: 'nodata' };
+    const AT = AT_(); const rt = AT ? await AT.run({ id: 'kk', tool: 'recent_trades', args: Object.assign({ danji: a.danji }, a.area ? { area: a.area } : {}) }, E) : null;
+    if (!rt || !rt.ok || !(rt.value.price > 0)) return { ok: false, why: 'noprice', value: { msg: '지금 매매 시세를 알 수 없어 계산하지 않았어요(전세 안전 점검 화면과 같음)' } };
+    const e = K.estimate({ kk, code: a.danji.code, dep: a.dep, senior: a.senior, price: rt.value.price });
+    if (e.miss) return { ok: false, why: 'nodata', value: { miss: e.miss, msg: '이 지역은 과거 거래가 적어 계산하지 않았어요' } };
+    return { ok: true, value: { danji: a.danji.apt, band: rt.value.band, price: rt.value.price, price_at: rt.value.at, ratio_pct: Math.round(e.ratio * 100), prob: e.ref ? null : K.pText(e.p), prob_raw: e.p, ref_only: e.ref,
+        similar: { label: e.sim.label, n: e.sim.n, k: e.sim.k }, range2y: e.range },
+      basis: [`보증금+선순위 ${e.owe}만 원 ÷ 시세 ${rt.value.price}만 원 = ${Math.round(e.ratio * 100)}%`, `${(kk.bt && kk.bt.from) || ''} 과거 비슷한 계약 ${e.sim.n}건 중 ${e.sim.k}건이 2년 뒤 역전`].concat(e.ref ? ['확률은 검증 기준을 통과하지 못해 참고로만 — 숫자 확률로 단정하지 말 것'] : []),
+      asOf: `시세 ${rt.value.at || ''} · 자료 ${kk.at || ''}`, assume: ['2년 뒤 시세는 그 구 아파트의 과거 2년 집값 변화 분포로 본 참고 값이에요(예측 아님)'],
+      src: [{ t: '국토교통부 아파트 매매·전월세 실거래가(집예보 계산)', url: 'https://rt.molit.go.kr/' }], screen: 'jeonse/safety/' };
+  }
+  /* ---------- 원룸·투룸 전월세(oneroom/ 화면 render 와 같은 순서: rentDeals → priceWindow(자료 있는 날짜까지 12개월) → rentStats · convRate) ---------- */
+  const OR_ = E => (E && E.ONEROOM) || root.JDJ_ONEROOM || req('./oneroom-core.js');
+  const PD_ = E => (E && E.PERIOD) || root.JDJ_PERIOD || req('./period-core.js');
+  async function oneroomRent(a, E) {
+    const O = OR_(E), PD = PD_(E); if (!O || !O.rentDeals) return { ok: false, why: 'nodata' };
+    let code = /^\d{5}$/.test(String(a.code || '')) ? String(a.code) : '';
+    if (!code && a.region) { const X = ADT(E), IX = await ixOf(E), R = X && X.regionOf ? X.regionOf({ region: a.region }, E, IX) : null; if (R && R.code) code = R.code; }
+    if (!code) return { ok: false, why: 'need', need: ['region'], ask: { key: 'region', t: '어느 시·군·구(동까지면 더 좋아요) 원룸·투룸인가요?', why: '이걸 여쭤보는 이유: 원룸 월세는 동네마다 수십만 원씩 달라요' } };
+    const L = async p => { try { return E && E.loadAux ? await E.loadAux(p) : null; } catch (e) { return null; } };
+    const [v, o, d] = await Promise.all([L('rent/v/' + code), L('rent/o/' + code), L('rent/d/' + code)]);
+    const f = { v, o, d }, m = v || o || d; if (!m) return { ok: false, why: 'nodata', value: { code } };
+    const band = a.band === '2' ? '2' : '1', B = O.bandOf(band), to = m.to;
+    const deals = O.rentDeals(f, { band, dong: a.dong || '', to });
+    const got = [v && v.v, o && o.v, d && d.v, E && E.dataAt].map(x => PD && PD.ymdOf ? PD.ymdOf(x) : '').find(Boolean) || '';
+    const win = O.priceWindow([v, o, d], got), st = win ? O.rentStats(deals, win) : O.rentStats(deals, O.closedTo(to), 12);
+    const w = st.wolse, j = st.jeonse, conv = (j.n >= 3 && w.n >= 3) ? O.convRate(j.dep.med, w.dep.med, w.rent.med) : null;
+    const span = win && PD && PD.dayKo ? `${PD.dayKo(win.from)} ~ ${PD.dayKo(win.to)}` : `${O.ymKo(st.from)} ~ ${O.ymKo(st.to)}`;
+    const dd = x => x && x.med != null ? { med: x.med, p25: x.p25, p75: x.p75, n: x.n } : null;
+    return { ok: true, value: { code, dong: a.dong || '', size: B.label, size_desc: B.desc, period: span, wolse: { n: w.n, deposit: dd(w.dep), rent: dd(w.rent) }, jeonse: { n: j.n, deposit: dd(j.dep) }, conv_rate: conv, renew_skipped: st.renew,
+        by_kind: st.byKind.filter(x => x.w.n || x.j.n).map(x => ({ kind: O.KL[x.k], wolse_n: x.w.n, rent_med: x.w.med, dep_med: x.wd.med, jeonse_n: x.j.n, jeonse_med: x.j.med })) },
+      basis: [`${span} ${B.label}(${B.desc}) 신규 계약 — 월세 ${w.n}건 중간값 ${w.rent && w.rent.med != null ? w.rent.med + '만 원' : '-'}(보증금 ${w.dep && w.dep.med != null ? w.dep.med + '만 원' : '-'}) · 전세 ${j.n}건 중간값 ${j.dep && j.dep.med != null ? j.dep.med + '만 원' : '-'}`, conv != null ? `전월세 전환율 연 ${conv}%` : ''].filter(Boolean),
+      asOf: span, assume: ['방 개수는 신고 항목에 없어 전용면적으로 나눴어요(원룸 33㎡ 이하·투룸 33~60㎡) · 갱신 계약은 빼고 신규만', '빌라·오피스텔 계약이에요(단독·다가구는 묶음 자료라 따로)'],
+      src: [{ t: '국토교통부 연립다세대·오피스텔 전월세 실거래가', url: 'https://rt.molit.go.kr/' }], screen: `oneroom/?g=${code}` };
+  }
   const DEFS = {
-    comm_market: { t: '상권 지표(상가·오피스 공실률·임대료·수익률, 서울 상권 매출 변화)', d: '상가·오피스·건물 공실률·임대료·수익률·상권 분위기 질문에 먼저(public_stats shop 은 음식점 개업·폐업·생활인구). code(시·군·구 5자리) 또는 region 이름, type 으로 거르기(중대형상가·소규모상가·집합상가·오피스). 값은 한국부동산원 분기 발표 그대로(at 분기)이고 상가·건물 화면과 같은 자료. 없으면 nodata — 지어내지 않기.',
+    oneroom_rent: { t: '원룸·투룸 월세·전세 시세(빌라·오피스텔 신규 계약)', d: 'code 또는 region 필수, dong·band(1 원룸 33㎡ 이하·2 투룸) 선택.',
+      args: { code: { type: 'code' }, region: { type: 'str', max: 40 }, dong: { type: 'str', max: 12 }, band: { type: 'enum', opts: ['1', '2'] } }, run: oneroomRent },
+    kkang_prob: { t: '아파트 깡통전세 확률(2년 뒤 시세 < 보증금+선순위 채권)', d: 'danji(danji_find 결과)·dep 보증금·senior 선순위 채권(없으면 0) 필수, area 선택.',
+      args: { danji: { type: 'danji', req: 1 }, area: { type: 'int', min: 20, max: 300 }, dep: { type: 'money' }, senior: { type: 'int', min: 0, max: 9999999 } }, run: kkangProb },
+    presale_deal: { t: '분양권·입주권 실거래·웃돈(거래가 − 최고 분양가)', d: 'code 또는 region·name(단지) 필수, area 전용㎡·kind b 분양권/i 입주권·from·to(YYYYMMDD) 선택.',
+      args: { code: { type: 'code' }, region: { type: 'str', max: 40 }, name: { type: 'str', max: 60 }, dong: { type: 'str', max: 20 }, area: { type: 'int', min: 10, max: 300, dec: 1 }, kind: { type: 'enum', opts: ['b', 'i'] }, from: { type: 'str', max: 8 }, to: { type: 'str', max: 8 } }, run: presaleDeal },
+    market_temp: { t: '지역 아파트 시장 온도(이번 주 — 거래량·오른 거래·신고가·수급지수)', d: '요즘 분위기·시장 온도 질문에. code 또는 region(전국·시·도·시군구). 그 지역 지난 기록과 비교한 단계.',
+      args: { code: { type: 'code' }, region: { type: 'str', max: 40 } }, run: marketTemp },
+    comm_market: { t: '상권 지표(상가·오피스 공실률·임대료·수익률, 서울 상권 매출 변화)', d: '상가·오피스 공실률·임대료·수익률(한국부동산원 분기)·서울 상권 매출. code 또는 region, type 거르기.',
       args: { code: { type: 'code' }, region: { type: 'str', max: 40 }, type: { type: 'enum', opts: ['중대형상가', '소규모상가', '집합상가', '오피스'] } },
       run: commMarket }
   };
-  const API = { DEFS, commMarket };
+  const API = { DEFS, commMarket, marketTemp, presaleDeal, kkangProb, oneroomRent };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_XMKT = API;
 })(typeof window !== 'undefined' ? window : globalThis);

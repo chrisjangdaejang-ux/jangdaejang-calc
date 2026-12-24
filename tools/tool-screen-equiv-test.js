@@ -14,13 +14,13 @@ const sggList = [['11440', '마포구', '서울특별시', '서울'], ['11650', 
 const E = { L, T, G, ADJ, H, CY, SC: D.sc, D, RC: require('../assets/rent-core.js'), KK: require('../assets/kk-core.js'), JS: require('../assets/jsafe-core.js'), RD: require('../assets/redev-core.js'), today: '2026-12-24', sggList, solveDirect: 1 };
 const call = (tool, args) => AT.run({ id: 'x', tool, args }, E);
 const slim = out => JSON.stringify({ ok: !!out.ok, why: out.why || undefined, need: out.need || undefined, value: out.value, basis: out.basis, asOf: out.asOf, assume: out.assume });
-const NEW = ['property_tax', 'gift_tax', 'house_count', 'closing_costs', 'refi_calc', 'hug_check', 'lease_calc', 'deal_calc', 'taxrule_calc', 'cy_rules', 'comm_market', 'sell_settle'];
+const NEW = ['property_tax', 'gift_tax', 'house_count', 'closing_costs', 'refi_calc', 'hug_check', 'lease_calc', 'deal_calc', 'taxrule_calc', 'cy_rules', 'comm_market', 'sell_settle', 'sell_order', 'family_transfer', 'market_temp', 'presale_deal', 'kkang_prob', 'oneroom_rent'];
 let big = [];
 const sz = (k, r) => { const m = slim(r).length; if (m > 6000) big.push([k, m]); };
 (async () => {
   /* 0. 등록: 화면 목록·서버 허용 목록·설명/인자 크기(서버 llmTools 600자·3,000자 상한) */
   const gs = fs.readFileSync(W('tools/agent-backend.gs'), 'utf8'), m = /const LLM_TOOL_NAMES = (\[[^\]]+\])/.exec(gs), SRV = m ? eval(m[1]) : [];
-  check('새 도구 12개 등록 — 화면 assistant-tools · 서버 LLM_TOOL_NAMES 둘 다', NEW.every(t => AT.NAMES.indexOf(t) >= 0 && SRV.indexOf(t) >= 0), NEW.filter(t => AT.NAMES.indexOf(t) < 0 || SRV.indexOf(t) < 0));
+  check('새 도구 18개 등록 — 화면 assistant-tools · 서버 LLM_TOOL_NAMES 둘 다', NEW.every(t => AT.NAMES.indexOf(t) >= 0 && SRV.indexOf(t) >= 0), NEW.filter(t => AT.NAMES.indexOf(t) < 0 || SRV.indexOf(t) < 0));
   const defs = GW.toolDefs(AT), dd = defs.filter(d => NEW.indexOf(d.name) >= 0);
   check('도구 설명 600자 안 · 인자 JSON 3,000자 안(넘으면 서버가 인자 없이 보냄)', dd.length === NEW.length && dd.every(d => d.description.length <= 600 && JSON.stringify(d.parameters).length < 3000), dd.map(d => [d.name, d.description.length, JSON.stringify(d.parameters).length]));
   const html = fs.readFileSync(W('assistant/index.html'), 'utf8'), ia = html.indexOf('assistant-tools.js?v=');
@@ -175,8 +175,18 @@ const sz = (k, r) => { const m = slim(r).length; if (m > 6000) big.push([k, m]);
   check('특별공급 8종 × 민영·국민 — 유형·조문(제35조~제49조)·2026-11-24 시행', sp.ok && new Set(sp.value.items.map(x => x.type)).size === 8 && sp.value.items.every(x => /규칙/.test(x.law)) && /2026-11-24 시행/.test(sp.asOf));
   const nw = await call('cy_rules', { topic: 'new', kind: 'p' });
   check('신혼부부(민영) 소득 기준 = 엔진 INCOME_PCT 글자 그대로', nw.ok && nw.value.items[0].income === CY.INCOME_PCT.new('p'));
-  const pg = await call('cy_rules', { topic: 'pub_general' }), rw = await call('cy_rules', { topic: 'rewin' });
-  check('엔진에 없는 규정(국민주택 순차제·재당첨 기간)은 gap 으로 밝힘', /순차제/.test(pg.value.gap) && /정리돼 있지 않아요/.test(rw.value.gap));
+  const pg = await call('cy_rules', { topic: 'pub_general' });
+  check('엔진에 없는 규정(국민주택 순차제)은 gap 으로 밝힘', /순차제/.test(pg.value.gap));
+  /* 재당첨·전매·실거주 = 청약 분양가·입지 화면 cy-plan rules() 와 같은 값 */
+  const CP = require('../assets/cy-plan.js'); bad = [];
+  for (const [sido, city, zone, sh, pl] of [['서울특별시', '', 'tg', 'n', 'n'], ['경기도', '수원시', 'ov', 'n', 'n'], ['경기도', '하남시', '', 'y', 'y'], ['부산광역시', '', '', 'n', 'n'], ['충청남도', '천안시', '', 'n', 'n'], ['인천광역시', '', '', 'y', 'n']]) for (const t of ['rewin', 'resale', 'live']) {
+    const r = await call('cy_rules', Object.assign({ topic: t, sido, sh, pub_land: pl }, city ? { city } : {}, zone ? { zone } : {}));
+    const f = [].concat(zone === 'tg' ? ['투기과열지구'] : zone === 'ov' ? ['조정대상지역'] : [], sh === 'y' ? ['분양가상한제'] : [], pl === 'y' ? ['공공주택지구'] : []);
+    const R = CP.rules({ f, sd: sido, ad: sido + ' ' + city, g: city, n: '', k: '민영' });
+    const ok = r.ok && (t === 'rewin' ? r.value.years === R.rewin.y && r.value.text === R.rewin.txt : t === 'resale' ? r.value.period === R.resale : r.value.has === R.live.has && r.value.text === R.live.txt);
+    if (!ok) bad.push({ sido, city, zone, t, tool: r.value, page: t === 'rewin' ? R.rewin : t === 'resale' ? R.resale : R.live });
+  }
+  check('재당첨 제한·전매제한·실거주의무 18개: 도구 = 청약 분양가·입지 화면(cy-plan rules) 글자 그대로', !bad.length, bad.slice(0, 3));
   for (const t of ['special', 'all', 'new', 'first', 'multi', 'old', 'baby', 'inst', 'youth', 'reloc', 'rank1', 'ratio', 'deposit', 'nohome', 'deps']) for (const k of [undefined, 'p', 'g']) for (const c of [{}, { married: '2024-12', house: 0, acc_months: 86, kids: 2 }]) sz('cy_rules:' + t, await call('cy_rules', Object.assign({ topic: t }, k ? { kind: k } : {}, c)));
 
   /* 10. 상권 지표 = 상가·건물 화면(comm-view.js)과 같은 파일(comm/{구}.json rone)·같은 함수(roneRows·roneVal) */

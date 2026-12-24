@@ -34,7 +34,7 @@
       src: [{ t: '소득세법 제89·95·104조, 공인중개사법 시행규칙 [별표1]', url: 'https://www.law.go.kr/법령/소득세법' }], screen: 'switch/' };
   }
   const DEFS = {
-    sell_settle: { t: '지금 집 팔 때 정산(양도세·중개보수·갚을 대출 → 손에 남는 돈) — 갈아타기 계산기와 같은 계산', d: '갈아타기·"팔면 손에 얼마 남아" 질문에. sale 팔 값·acq 산 값(만 원)·acq_date 산 날·hh 세대 집 수(1~3)·1채면 rs_months 실제 산 개월 — 필수. code(시·군·구) 또는 acq_adj(살 때 조정대상지역 y/n), old_loan 갚을 대출, exp 필요경비(비우면 산 때 취득세+중개보수 추정 — 갈아타기 화면과 같음), sale_date, 2채 이상이면 sale_adj. 새 집 쪽은 switch_funds·acq_tax·loan_limit.',
+    sell_settle: { t: '지금 집 팔 때 정산(양도세·중개보수·갚을 대출 → 손에 남는 돈) — 갈아타기 계산기와 같은 계산', d: '지금 집 팔 때 손에 남는 돈(갈아타기 화면 계산). sale·acq·acq_date·hh 필수, 1채면 rs_months, code 또는 acq_adj, old_loan·exp 선택.',
       args: { sale: { type: 'money', req: 1 }, acq: { type: 'money' }, acq_date: { type: 'when' }, hh: { type: 'int', min: 1, max: 3 }, rs_months: { type: 'int', min: 0, max: 720 }, code: { type: 'code' }, gu: { type: 'str' }, acq_adj: { type: 'enum', opts: ['y', 'n'] }, sale_adj: { type: 'enum', opts: ['y', 'n'] }, old_loan: { type: 'int', min: 0, max: 9999999 }, exp: { type: 'int', min: 0, max: 9999999 }, sale_date: { type: 'when' } },
       run: sellSettle }
   };

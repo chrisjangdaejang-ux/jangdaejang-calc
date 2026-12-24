@@ -115,11 +115,11 @@
     return A;
   }
   const DEFS = {
-    lease_calc: { t: '전월세 계산(보증금 안전·전세 vs 월세·인상 상한·갱신 기간·최우선변제·전세 살다 집 사기)', d: 'calc: jeonse_safety(htype·dep·senior·pub 또는 kb·지역) · wolse_compare(dep 전세 보증금·wdep·wrent 월세, jrate) · rent_raise(dep, wrent) · lease_renew(end 만기일·dep) · lease_contract_check(dep·szone seoul/over/metro/etc) · rent_to_buy(dep·cash·income·지역, lrate). 금액 만 원, 날짜 YYYY-MM-DD, 지역은 code(5자리) 또는 region 이름. 빠진 필수 값은 도구가 되물을 말(ask)을 줘요. 길잡이 화면과 같은 계산.',
+    lease_calc: { t: '전월세 계산(보증금 안전·전세 vs 월세·인상 상한·갱신 기간·최우선변제·전세 살다 집 사기)', d: '전월세 계산. calc: jeonse_safety·wolse_compare·rent_raise·lease_renew·lease_contract_check·rent_to_buy. 금액 만 원·날짜 YYYY-MM-DD·지역 code/region. 빠지면 ask 로 되물음.',
       args: argsOf('lease_calc'), run: (a, E) => run('lease_calc', a, E) },
-    deal_calc: { t: '사고팔기 계산(중개보수·이사/잔금 일정·생애최초 혜택·정책대출 자격·먼저 팔까 살까)', d: 'calc: broker_fee(deal sale/jeonse/wolse·amt 거래 금액·월세면 wrent) · move_schedule(deal·amt·mdate 잔금일·size s/h/l) · first_home(price·지역, over85) · policy_loan(price·지역·income 부부 합산·own, kids 0~3·newly·baby·dual·over85) · switch_order(지역 code/region·new_code/new_region 새 집 지역·newprice·income, debt 연 원리금·lrate). 금액 만 원. 빠진 필수 값은 되물을 말을 줘요. 길잡이 화면과 같은 계산.',
+    deal_calc: { t: '사고팔기 계산(중개보수·이사/잔금 일정·생애최초 혜택·정책대출 자격·먼저 팔까 살까)', d: '사고팔기 계산. calc: broker_fee·move_schedule·first_home·policy_loan·switch_order(새 집 지역 new_code/new_region). 금액 만 원. 빠지면 ask 로 되물음.',
       args: argsOf('deal_calc'), run: (a, E) => run('deal_calc', a, E) },
-    taxrule_calc: { t: '세금 날짜·조건 계산(일시적 2주택 처분 기한·1주택 비과세 요건 날짜·증여 시점·임대사업자 의무기간)', d: 'calc: temp_two_house(acq 지금 집 산 날·newd 새 집 잔금일, oa·na 조정대상지역 y/n/u, pre 2026.8.3 전 계약 y) · one_house_exempt(acq·rs 전입일(산 날부터 살았으면 acq, 안 살았으면 none)·지역 또는 adj, salep) · gift_when(rel·value 시가·pub 공시가격·지역, prior·gdebt·donorone) · rental_biz(rtype s4/l8/l10/s6·regd 등록일·rkind 아파트 y/n·rstate keep/auto/self). 금액 양도세는 transfer_tax, 증여세 금액만은 gift_tax.',
+    taxrule_calc: { t: '세금 날짜·조건 계산(일시적 2주택 처분 기한·1주택 비과세 요건 날짜·증여 시점·임대사업자 의무기간)', d: '세금 날짜·조건. calc: temp_two_house·one_house_exempt(rs 전입일·acq·none)·gift_when·rental_biz. 금액은 transfer_tax·gift_tax.',
       args: argsOf('taxrule_calc'), run: (a, E) => run('taxrule_calc', a, E) }
   };
   const API = { DEFS, CALC, SLOT, G3, GROUP, toSlots, missOf, run, regionObj };

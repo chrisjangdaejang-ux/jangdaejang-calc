@@ -88,14 +88,14 @@
   }
 
   const DEFS = {
-    property_tax: { t: '재산세(주택·상가·건물·토지 1년 보유세)', d: '재산세 얼마·보유세 질문에. 주택: pub 공시가격(만 원, 필수 — 시세 아님)·one(y 1세대1주택/n, 필수), 작년 값이 있으면 prev_pub·prev_tax(과세표준상한·세부담상한). 상가·건물·토지: kind(comm·building·land·farmland)와 bldg 건물 시가표준액·land 땅 공시지가 합계(만 원), land_kind sep 부속토지/gen 나대지. 종부세는 comp_tax. 세금 계산 화면과 같은 엔진.',
+    property_tax: { t: '재산세(주택·상가·건물·토지 1년 보유세)', d: '재산세 1년치. 주택: pub 공시가격·one(1세대1주택 y/n) 필수, 작년 prev_pub·prev_tax. 상가·건물·토지: kind + bldg 건물 시가표준액·land 땅 공시지가 합계. 종부세는 comp_tax.',
       args: { pub: { type: 'money' }, one: { type: 'enum', opts: ['y', 'n'] }, prev_pub: { type: 'money' }, prev_tax: { type: 'int', min: 0, max: 9999999 }, kind: { type: 'enum', opts: ['house', 'comm', 'building', 'land', 'farmland'] }, bldg: { type: 'money' }, land: { type: 'money' }, land_kind: { type: 'enum', opts: ['sep', 'gen'] } },
       run: propertyTax },
-    gift_tax: { t: '증여세 + 받는 사람 취득세(부담부증여 포함)', d: '집·재산 증여세 질문에. value 시가(만 원, 필수)·rel(spouse 배우자·child 성년 자녀·minor 미성년·parent 부모·relative 그 밖 친족·other, 필수). debt 함께 넘기는 빚(전세보증금·대출), prior 10년 안 같은 분 증여, prior_tax, marriage y(혼인·출산 공제 1억), skip y(세대생략), filed n(기한 내 미신고). 집이면 취득세용 pub 공시가격·code 또는 adj(y/n)·donor_one y(주는 분 1세대1주택)·over85. 집이 아니면 house=n. 빠진 값은 missing 으로 돌려줘요(지어내지 않기).',
+    gift_tax: { t: '증여세 + 받는 사람 취득세(부담부증여 포함)', d: '증여세 + 받는 사람 취득세. value 시가·rel(spouse·child·minor·parent·relative·other) 필수. 빚 debt, 10년 안 prior, 취득세용 pub·code(또는 adj). 빠진 값은 missing.',
       args: { value: { type: 'money', req: 1 }, rel: { type: 'enum', req: 1, opts: ['spouse', 'child', 'minor', 'parent', 'relative', 'other'] }, debt: { type: 'int', min: 0, max: 9999999 }, prior: { type: 'int', min: 0, max: 9999999 }, prior_tax: { type: 'int', min: 0, max: 9999999 }, marriage: { type: 'enum', opts: ['y', 'n'] }, skip: { type: 'enum', opts: ['y', 'n'] }, filed: { type: 'enum', opts: ['y', 'n'] },
         house: { type: 'enum', opts: ['y', 'n'] }, pub: { type: 'money' }, code: { type: 'code' }, gu: { type: 'str' }, adj: { type: 'enum', opts: ['y', 'n'] }, donor_one: { type: 'enum', opts: ['y', 'n'] }, over85: { type: 'enum', opts: ['y', 'n'] }, recv_houses: { type: 'int', min: 1, max: 4 }, donor_acqp: { type: 'money' } },
       run: giftTax },
-    house_count: { t: '세금별 주택 수 판정(분양권·입주권·오피스텔 포함 여부)', d: '"분양권·입주권·오피스텔도 주택 수에 들어가?"·"나 몇 주택이야" 질문에. items: 가진 것을 쉼표로 — house 주택·presale 분양권·ticket 조합원 입주권·offi 오피스텔, 분양권·입주권·오피스텔 취득 시기는 presale:y2021 처럼(pre0812 2020.8.11까지·h2020 2020.8.12~12.31·y2021 2021년 이후), 오피스텔 실제 용도 offi:y2021:home(사람이 삶)·work(업무). buying y 면 새로 살 집 포함. 취득세·양도세 비과세·중과·종부세별로 판정.',
+    house_count: { t: '세금별 주택 수 판정(분양권·입주권·오피스텔 포함 여부)', d: '세금별 주택 수 판정. items: house·presale·ticket·offi 를 쉼표로(시기 presale:y2021, 오피스텔 용도 offi:y2021:home|work), buying y 면 새 집 포함.',
       args: { items: { type: 'str', req: 1, max: 160 }, buying: { type: 'enum', opts: ['y', 'n'] } },
       run: houseCount }
   };

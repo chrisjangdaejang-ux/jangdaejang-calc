@@ -83,13 +83,13 @@
   }
 
   const DEFS = {
-    closing_costs: { t: '집 살 때·팔 때 드는 돈(부대비용: 취득세·중개보수·인지세·국민주택채권·등기 수수료·법무사)', d: '"집값 말고 드는 돈·부대비용·총비용·현금 얼마 더 필요" 질문에. side buy(기본)/sell, price 매매가(만 원, 필수), own(none 무주택·first 생애 첫 집·one 1채·multi 2채 이상 — 사는 쪽 필수), code 또는 metro(y 서울·광역시)·regulated(y 조정대상지역), over85 y, pub 공시가격(채권 계산), discount 그날 채권 할인율 %, self y 직접 등기. 세금 계산 화면 부대비용과 같은 엔진.',
+    closing_costs: { t: '집 살 때·팔 때 드는 돈(부대비용: 취득세·중개보수·인지세·국민주택채권·등기 수수료·법무사)', d: '부대비용(취득세·중개보수·인지세·채권·등기·법무사). price 필수, 사는 쪽은 own(none·first·one·multi) 필수, side sell 이면 팔 때.',
       args: { side: { type: 'enum', opts: ['buy', 'sell'] }, price: { type: 'money', req: 1 }, own: { type: 'enum', opts: ['none', 'first', 'one', 'multi'] }, code: { type: 'code' }, gu: { type: 'str' }, metro: { type: 'enum', opts: ['y', 'n'] }, regulated: { type: 'enum', opts: ['y', 'n'] }, over85: { type: 'enum', opts: ['y', 'n'] }, pub: { type: 'money' }, discount: { type: 'int', min: 0, max: 30, dec: 1 }, method: { type: 'enum', opts: ['e', 'paper'] }, self: { type: 'enum', opts: ['y', 'n'] } },
       run: closingCosts },
-    refi_calc: { t: '대출 갈아타기(대환) 손익 — 아끼는 이자 vs 중도상환수수료·인지세', d: '"대출 갈아타면 이득·대환·금리 낮은 데로 옮기면" 질문에. balance 남은 대출금(만 원), cur_rate·new_rate 연 %, years 남은 기간(년), elapsed 대출받은 지 몇 개월(3년 지나면 수수료 0) — 모두 필수. type eq 원리금균등·pr 원금균등·bl 만기일시, fee_rate %, horizon 더 보유할 개월(기본 60), other_cost 감정·말소 비용(만 원). 대출 갈아타기 화면과 같은 계산.',
+    refi_calc: { t: '대출 갈아타기(대환) 손익 — 아끼는 이자 vs 중도상환수수료·인지세', d: '대출 갈아타기 손익. balance·cur_rate·new_rate·years(남은 년)·elapsed(받은 지 개월) 필수. type·fee_rate·horizon 선택.',
       args: { balance: { type: 'money', req: 1 }, cur_rate: { type: 'int', min: 0, max: 30, dec: 1 }, new_rate: { type: 'int', min: 0, max: 30, dec: 1 }, years: { type: 'int', min: 1, max: 50 }, elapsed: { type: 'int', min: 0, max: 600 }, type: { type: 'enum', opts: ['eq', 'pr', 'bl'] }, fee_rate: { type: 'int', min: 0, max: 5, dec: 1 }, horizon: { type: 'int', min: 1, max: 600 }, other_cost: { type: 'int', min: 0, max: 100000 } },
       run: refiCalc },
-    hug_check: { t: '전세보증금반환보증(HUG) 가입 가능 여부·예상 보증료', d: '"전세보증 가입 돼?·HUG 보증 한도·보증료 얼마" 질문에. dep 보증금(만 원)·type(apt·offi·villa·house)·senior 선순위 채권(없으면 0)·pub 공시가격(아파트·오피스텔은 kb 시세도 가능)·code 또는 metro(y 수도권) — 모두 필요, 모르면 도구가 되물을 말을 줘요. months 계약 개월(기본 24), disc 할인(0·0.4·0.6). 전세 안전 점검 화면과 같은 계산.',
+    hug_check: { t: '전세보증금반환보증(HUG) 가입 가능 여부·예상 보증료', d: 'HUG 전세보증 가입 가능·보증료. dep·type·senior(없으면 0)·pub(아파트·오피스텔은 kb 가능)·code 필수.',
       args: { dep: { type: 'money', req: 1 }, type: { type: 'enum', opts: ['apt', 'offi', 'villa', 'house', 'dandok', 'dagagu'] }, senior: { type: 'int', min: 0, max: 9999999 }, pub: { type: 'money' }, kb: { type: 'money' }, code: { type: 'code' }, metro: { type: 'enum', opts: ['y', 'n'] }, months: { type: 'int', min: 1, max: 120 }, disc: { type: 'int', min: 0, max: 1, dec: 1 } },
       run: hugCheck }
   };
