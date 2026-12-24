@@ -110,8 +110,8 @@ const sw = read('sw.js');
 check('서비스 워커가 새 파일을 미리 받음', ['stats-catalog.js', 'stats-hub.js', 'stats-hub.css', 'stats-env.js'].every(fl => new RegExp("'\\./assets/" + fl.replace('.', '\\.') + "\\?v=\\d+'").test(sw)));
 check('전체 기능 맨 위 통계 모음 큰 칸', /class="avalue astats" href="\.\.\/stats\/"/.test(read('all/index.html')));
 check('홈 자료 계기판 아래 통계 모두 보기', /h2-dmore[^\n]*stats\//.test(read('assets/home2.js')));
-/* PC 옆 메뉴 '통계'는 대표 결정 전이라 빼 둠(12/25) — 휴대폰 아래 탭은 5칸 그대로인지만 확인 */
-check('휴대폰 아래 탭 5칸 그대로(PC 옆 메뉴 통계는 대표 결정 전)', !/jt-pc/.test(read('assets/tabbar.js')));
+/* PC 옆 메뉴 '통계' — 대표 12/25 07:43 '통계 메뉴 넣어' 승인 */
+check('PC 옆 메뉴 통계(휴대폰 아래 탭은 5칸 그대로)', /jt-pc/.test(read('assets/tabbar.js')) && /\.jtab a\.jt-pc\{display:none\}@media\(min-width:1024px\)/.test(read('assets/tabbar.js')));
 
 /* 같은 함수(고정 자료로 실제 실행): 동네 구성 통계 — 화면 모양 숫자 = 도구 숫자 */
 (async () => {
