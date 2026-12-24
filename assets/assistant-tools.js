@@ -973,7 +973,7 @@
 
   /* ---------- 확인 ---------- */
   /** 인자 모양 맞추기(도구 층 v2): 예/아니요 칸에 true·false·'yes'·'예'가 와도 y/n 으로(운영 trace — 모양이 어긋나면 인자가 통째로 버려져 계산 조건이 바뀌던 것) ·
-      취득세 kind 의 house(단독·다가구 통칭) → dandok · 숫자 칸의 '5'·'4.5' 글자 → 숫자 · 금액 0 → 없음. 그 밖에는 그대로(모르면 argOk 가 거부) */
+      취득세 kind 의 house(단독·다가구 통칭) → dandok · 숫자 칸은 바꾸지 않음(글자 '0'·금액 0 거절은 #367 그대로). 그 밖에는 그대로(모르면 argOk 가 거부) */
   const YN = { y: 'y', yes: 'y', true: 'y', '예': 'y', '네': 'y', n: 'n', no: 'n', false: 'n', '아니요': 'n', '아니오': 'n' };
   function normArg(spec, v) {
     if (spec.type === 'enum' && spec.opts) {
@@ -984,8 +984,6 @@
       if (spec.opts.indexOf(t) >= 0) return t;
       return v;
     }
-    if ((spec.type === 'int' || spec.type === 'money') && typeof v === 'string' && /^\s*-?\d+(\.\d+)?\s*$/.test(v)) v = +v;
-    if (spec.type === 'money' && v === 0) return undefined;   // 금액 0 = 말하지 않은 것(전에는 인자 오류로 도구 호출이 통째로 실패) — 필수 금액이면 되묻기로
     return v;
   }
   /** 인자 하나 확인 → true/false */

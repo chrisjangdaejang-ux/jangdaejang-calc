@@ -29,7 +29,7 @@ const sz = (k, r) => { const m = slim(r).length; if (m > 6000) big.push([k, m]);
   /* 1. 인자 정규화(운영 trace: over85 true·kind house 가 인자째 버려지던 것) + ChatGPT 08:33 P0 숫자 — 5억 안산 단독 1주택 85㎡ 이하 550만 · 초과 650만 */
   const a1 = await call('acq_tax', { price: 50000, houses: 1, code: '41273', kind: 'house', over85: true }), a0 = await call('acq_tax', { price: 50000, houses: 1, code: '41273', kind: 'dandok', over85: 'n' });
   check('acq_tax: kind house→단독, over85 true→y · 5억 단독 85㎡ 초과 650만 원 / 이하 550만 원(농특세 0.2%)', a1.ok && a1.value.total === 650 && a0.ok && a0.value.total === 550, [a1.value && a1.value.total, a0.value && a0.value.total]);
-  check('인자 정규화: 예/아니요·숫자 글자', AT.normArg({ type: 'enum', opts: ['y', 'n'] }, '예') === 'y' && AT.normArg({ type: 'enum', opts: ['y', 'n'] }, false) === 'n' && AT.normArg({ type: 'money' }, '30000') === 30000 && AT.normArg({ type: 'enum', opts: ['a', 'b'] }, 'zz') === 'zz');
+  check('인자 정규화: 예/아니요만(숫자 글자는 #367 대로 거절 유지)', AT.normArg({ type: 'enum', opts: ['y', 'n'] }, '예') === 'y' && AT.normArg({ type: 'enum', opts: ['y', 'n'] }, false) === 'n' && AT.normArg({ type: 'money' }, '30000') === '30000' && AT.normArg({ type: 'enum', opts: ['a', 'b'] }, 'zz') === 'zz');
 
   /* 2. 재산세(주택) = tax/tax-ui.js done(): T.propertyTax({ price, one, prevPrice, prevTax }) */
   let bad = [], cnt = 0;
