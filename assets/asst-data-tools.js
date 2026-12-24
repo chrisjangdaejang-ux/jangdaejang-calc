@@ -59,7 +59,9 @@
     const t = String(a.region).replace(/\s/g, '');
     if (IX && IX.sgg) {
       const nm = c => String(IX.sgg[c].name || '').replace(/\s/g, '');
-      let hit = Object.keys(IX.sgg).filter(c => { const n = nm(c); return n && (t.indexOf(n) >= 0 || n.split(/(?=[가-힣]+구$)/).pop() === t); });
+      /* 시 안의 구('수원시장안구' → '장안구')만 꼬리 이름으로 — 예전 split(/(?=[가-힣]+구$)/)은 '해운대구'를 '해·운·대구'로 잘라 '대구'를 해운대구로 읽었음(12/25 발견: supply_info '대구' → 해운대구) */
+      const tailOf = n => { const m = /^[가-힣]+?시([가-힣]{1,5}구)$/.exec(n); return m ? m[1] : ''; };
+      let hit = Object.keys(IX.sgg).filter(c => { const n = nm(c); return n && (t.indexOf(n) >= 0 || tailOf(n) === t); });
       /* '강남구' 안에 '남구'(부산·대구·울산)도 들어 있어 여럿이 잡힘 → 이름이 글 끝과 똑같은 것을 먼저, 같은 이름 구가 여러 시·도면 글의 시·도, 없으면 서울(12/16 실제 AI 시험) */
       if (hit.length > 1) { const ex = hit.filter(c => t === nm(c) || t.slice(-nm(c).length) === nm(c) && !hit.some(d => d !== c && nm(d).length > nm(c).length && t.indexOf(nm(d)) >= 0)); if (ex.length) hit = ex; }
       if (hit.length > 1) { const sd0 = (IX.sido || []).find(s => s.short && t.indexOf(s.short) >= 0); const by = sd0 ? hit.filter(c => IX.sgg[c].sido === sd0.name) : hit.filter(c => /^서울/.test(IX.sgg[c].sido || '')); if (by.length === 1) hit = by; }
@@ -340,7 +342,21 @@
       src.push({ t: 'LH 청약플러스(한국토지주택공사)', url: 'https://apply.lh.or.kr/' }); if (LH.at) asOf.push(`LH 공고 ${LH.at}`);
       if (v.lh[0] && v.lh[0].url) v.links.push({ t: 'LH 공고 원문', href: v.lh[0].url });
     }
-    const any = (v.move && v.move.gu) || (v.newbuild && v.newbuild.n) || v.lh.length;
+    /* 미분양 많은 곳(지도 미분양 층과 같은 값 — 같은 시의 구를 합친 값은 시 하나로) */
+    {
+      const got = (await Promise.all(RC.codes.map(c => regionPulse('uns', c, E, IX).then(r => r ? { c, r } : null, () => null)))).filter(Boolean);
+      const seen = {}, list = [];
+      got.forEach(({ c, r }) => { const nm = gname(c), city = r.st.grp ? nm.split(' ')[0] : nm; if (seen[city]) return; seen[city] = 1; list.push({ nm: r.st.grp ? `${city}(구 ${r.st.grp}곳 합)` : nm, n: r.st.v, ago: r.g.uns[1], done: r.g.und && r.g.und[0] != null ? r.g.und[0] : null, r }); });
+      if (list.length) {
+        list.sort((x, y) => y.n - x.n);
+        const tot = list.reduce((t, x) => t + x.n, 0), r0 = list[0].r;
+        v.unsold = { total: tot, rank: list.slice(0, 6).map(x => `${x.nm} ${n0(x.n)}호${x.ago != null ? `(1년 전 ${n0(x.ago)}호)` : ''}${x.done != null ? ` · 준공 후 ${n0(x.done)}호` : ''}`), asOf: r0.asOf };
+        basis.push(`${RC.name} 미분양 많은 곳: ${v.unsold.rank.slice(0, 4).join(' · ')} — 합계 ${n0(tot)}호(${r0.src}${r0.asOf ? ', ' + r0.asOf : ''})`);
+        src.push({ t: r0.src || '국토교통부 미분양주택현황', url: 'https://kosis.kr/' }); if (r0.asOf) asOf.push(`미분양 ${r0.asOf}`);
+        v.links.push({ t: '지도에서 미분양 보기', href: 'map/?m=reg&ri=uns' });
+      }
+    }
+    const any = (v.move && v.move.gu) || (v.newbuild && v.newbuild.n) || v.lh.length || v.unsold;
     if (!any) return { ok: false, why: 'nodata', value: Object.assign(v, { note: `${RC.name}에서 확인된 입주 예정·신축 현장·LH 공고가 자료에 없어요` }), basis, asOf: asOf.join(' · '), src };
     v.head = `${RC.name} 공급 많은 곳 — 입주 예정 ${v.move ? n0(v.move.total) + '세대' : '자료 없음'}${v.move && v.move.rank[0] ? `(1위 ${v.move.rank[0].replace(/\(.*$/, '')})` : ''} · 신축 현장 ${v.newbuild ? v.newbuild.n + '곳' : '자료 없음'}${v.newbuild && v.newbuild.rank[0] ? `(1위 ${v.newbuild.rank[0].replace(/\(.*$/, '')})` : ''} · LH 공고 ${v.lh.length}건`;
     return { ok: true, value: v, basis, asOf: asOf.join(' · '), assume: ['입주 예정은 청약홈 공고분만, 신축 현장은 인허가 기록만이라 서로 겹치거나 빠질 수 있어요', '구별 순위는 세대 수 합계 순이에요(분양가·분양 여부는 이 자료로 알 수 없어요)'], src, links: v.links };
@@ -385,14 +401,41 @@
       if (f && Array.isArray(f.sl)) v.zones = f.sl.map(([id, ring]) => [SP.zones[id], ring]).filter(([z]) => z && !z.x).map(([z, ring]) => `${z.n} ${n0(z.u)}가구(${ring === 'n' ? '가까운 곳' : '같은 생활권'}, ${STG[z.st] || '계획'}${z.plan ? `, 첫 입주 목표 ${String(z.plan).length >= 6 ? ymKo(z.plan) : z.plan + '년'}` : ''})`).slice(0, 4);
       if (v.zones.length) basis.push(`${a.danji.apt} 주변 대규모 공급지구: ${v.zones.join(' · ')}`);
     }
+    /* 미분양(지도 미분양 층과 같은 값) */
+    const UN = R.code ? await regionPulse('uns', R.code, E, IX) : null;
+    if (UN) { v.unsold = { say: UN.say, n: UN.st.v, ago: UN.g.uns[1], done: UN.g.und && UN.g.und[0] != null ? UN.g.und[0] : null, city: UN.st.grp || 0, asOf: UN.asOf };
+      basis.push(`${R.name} ${UN.say}(${UN.src}${UN.asOf ? ', ' + UN.asOf : ''})`); src.push({ t: UN.src || '국토교통부 미분양주택현황', url: 'https://kosis.kr/' }); if (UN.asOf) asOf.push(`미분양 ${UN.asOf}`);
+      v.links.push({ t: '지도에서 미분양 보기', href: `map/?m=reg&ri=uns&rg=${R.code}` }); }
     const spHeld = heldOf(await aux(E, 'factors'), ['spa', 'sps', 'spm']);
     if (spHeld) { v.historyNote = `대규모 공급이 주변 집값에 준 영향은 검증 보류 중이라 숫자로 말하지 않아요 — ${spHeld}`; basis.push(v.historyNote); }
     else if (SP && SP.summary) Object.keys(SP.summary).forEach(k => { const s = SP.summary[k]; if (s && s.n18 >= MIN_CASES && s.after18 != null) v.history.push(`과거 공공택지·신도시 ${s.n18}곳: ${s.label} 뒤 1년 반 동안 인근 단지가 비교 지역보다 평균 ${sg(s.after18)}%p`); });
     if (v.history.length) basis.push(v.history.join(' · ') + ' — ' + SAY.past);
-    const any = (v.move && v.move.n) || (v.newbuild && v.newbuild.n) || v.lh.length || v.zones.length;
+    const any = (v.move && v.move.n) || (v.newbuild && v.newbuild.n) || v.lh.length || v.zones.length || v.unsold;
     if (!any) return { ok: false, why: 'nodata', value: Object.assign(v, { note: `${R.name}에서 확인된 입주 예정·신축 현장·LH 공고가 자료에 없어요` }), basis, asOf: asOf.join(' · '), src };
-    v.head = `${R.name} 공급 — 입주 예정 ${v.move ? n0(v.move.total) + '세대' : '자료 없음'} · 신축 현장 ${v.newbuild ? v.newbuild.n + '곳' : '자료 없음'} · LH 공고 ${v.lh.length}건`;
+    v.head = `${R.name} 공급 — 입주 예정 ${v.move ? n0(v.move.total) + '세대' : '자료 없음'} · 신축 현장 ${v.newbuild ? v.newbuild.n + '곳' : '자료 없음'} · LH 공고 ${v.lh.length}건${v.unsold ? ` · 미분양 ${n0(v.unsold.n)}호` : ''}`;
     return { ok: true, value: v, basis, asOf: asOf.join(' · '), assume: ['입주 예정은 청약홈 공고분만, 신축 현장은 인허가 기록만이라 서로 겹치거나 빠질 수 있어요', v.history.length ? SAY.past : ''].filter(Boolean), src, links: v.links };
+  }
+
+
+  /* ---------- 지도 '지역 분석'의 미분양·외지인 매입(대표 12/25 08:12 '보유 통계 중 반영 안 된 것 모두 반영') ----------
+     region/sNN.json(엔진 region_pulse.py) gu[구].uns·und·out 은 지도에만 쓰이고 AI 비서는 몰랐음('강서구 미분양 몇 호?'에 답할 도구 없음).
+     지도와 같은 자료·같은 함수(assets/region-core.js stat)와 같은 출처 문구로 돌려줌 — 새 숫자를 만들지 않음. */
+  const REGC = () => root.JDJ_REGC || req('./region-core.js');
+  const ymK = ym => /^\d{6}$/.test(String(ym || '')) ? `${String(ym).slice(0, 4)}년 ${+String(ym).slice(4, 6)}월` : '';
+  async function regionPulse(ind, code, E, IX) {
+    const RC = REGC(), sid = sidOf(IX, code); if (!RC || !sid) return null;
+    const RG = await aux(E, 'region/' + sid), g = RG && RG.gu && RG.gu[code]; if (!g) return null;
+    const st = RC.stat(ind, g, ((IX && IX.sgg) || {})[code] || {}, {}), sr = (RG.src || {})[ind] || {};
+    if (st.v == null) return null;
+    const out = { st, g, src: sr.nm || '', ym: sr.ym || '' };
+    if (ind === 'uns') {
+      out.say = `미분양 ${st.main}${st.sub ? `(${st.sub})` : ''}${g.und && g.und[0] != null ? ` · 그중 준공 후 미분양(다 짓고도 안 팔린 집) ${n0(g.und[0])}호` : ''}${st.grp ? ` — 같은 시의 구 ${st.grp}곳을 합친 시 전체 값` : ''}`;
+      out.asOf = sr.ym ? `${ymK(sr.ym)} 기준` : '';
+    } else if (ind === 'out') {
+      out.say = `외지인(그 시·군·구 밖에 사는 사람) 아파트 매입 비율 ${st.main}${st.sub ? `(${st.sub})` : ''}`;
+      out.asOf = sr.ym ? `${ymK(sr.ym)}까지 6개월` : '';
+    }
+    return out;
   }
 
   /* ---------- ④ 단지 시설(danji_facility) ---------- */
@@ -937,8 +980,8 @@
   }
 
   /* 내 비서 화면 loadAux 가 받는 공개 파일(허용 목록 — 이 밖은 부르지 않음) */
-  const AUX_RE = /^(poi\/s\d\d|s\d\d_xy|fac\/s\d\d|factors|trackrecord|evidence|supply|rail|devproj|newbuild|lh\/notices|brief\/\d{5}|brief\/wk\/\d{5}|redev\/zones|redev\/zone\/index|redev\/zone\/[0-9A-Za-z_가-힣]{1,80}|chungyak\/index|chungyak\/notices|temp\/index|weekly\/latest|life\/s\d\d|chungyak\/special|rent\/kk|silv\/\d{5}\/(?:index|\d{4})|chungyak\/scores\/s\d{1,2}|villa\/(?:h\/)?\d{5}|price\/\d{5}|supply\/\d{5}|offi\/\d{5}|house\/\d{5}|comm\/\d{5}|presale\/\d{5}|rent\/(?:[vod]\/)?\d{5}|tx\/(?:house|hrent|villa|comm|bldg|indu|land)\/\d{5})$/;   // tx/<종류>/<구>: 원자료 전체 연도별 파일 색인(대표 12/24 23:37 '시군구 전체 검색을 최근 30건으로 제한한 이유' — 비서도 검색 화면과 같은 전체 자료, 연도 파일은 trade-list txUrl) · calc #411 최근 거래 목록: price·offi·house·comm·presale·rent(v·o) 구 파일 · brief: 지역 집값 흐름(price_trend, 12/16) · redev/zones: 구역 단계(redev_zone, 12/16) · redev/zone/index·{id}: 전국·소규모 구역(12/17)
-  const API = { futureValue, planExtra, regionPlans, regionCodes, supplyRank, supplyInfo, danjiFacility, redevZone, redevValue, zonesOfExt, placeOf, EST_BANNER, manOf, namedMoneys, RV, zonesOf, regionOf, unitOf, sidOf, devCase, devFact, SAY, AUX_RE, MIN_CASES };
+  const AUX_RE = /^(poi\/s\d\d|s\d\d_xy|region\/s\d\d|fac\/s\d\d|factors|trackrecord|evidence|supply|rail|devproj|newbuild|lh\/notices|brief\/\d{5}|brief\/wk\/\d{5}|redev\/zones|redev\/zone\/index|redev\/zone\/[0-9A-Za-z_가-힣]{1,80}|chungyak\/index|chungyak\/notices|temp\/index|weekly\/latest|life\/s\d\d|chungyak\/special|rent\/kk|silv\/\d{5}\/(?:index|\d{4})|chungyak\/scores\/s\d{1,2}|villa\/(?:h\/)?\d{5}|price\/\d{5}|supply\/\d{5}|offi\/\d{5}|house\/\d{5}|comm\/\d{5}|presale\/\d{5}|rent\/(?:[vod]\/)?\d{5}|tx\/(?:house|hrent|villa|comm|bldg|indu|land)\/\d{5})$/;   // tx/<종류>/<구>: 원자료 전체 연도별 파일 색인(대표 12/24 23:37 '시군구 전체 검색을 최근 30건으로 제한한 이유' — 비서도 검색 화면과 같은 전체 자료, 연도 파일은 trade-list txUrl) · calc #411 최근 거래 목록: price·offi·house·comm·presale·rent(v·o) 구 파일 · brief: 지역 집값 흐름(price_trend, 12/16) · redev/zones: 구역 단계(redev_zone, 12/16) · redev/zone/index·{id}: 전국·소규모 구역(12/17)
+  const API = { futureValue, planExtra, regionPlans, regionCodes, supplyRank, supplyInfo, regionPulse, danjiFacility, redevZone, redevValue, zonesOfExt, placeOf, EST_BANNER, manOf, namedMoneys, RV, zonesOf, regionOf, unitOf, sidOf, devCase, devFact, SAY, AUX_RE, MIN_CASES };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ADATA = API;
 })(typeof window !== 'undefined' ? window : globalThis);
