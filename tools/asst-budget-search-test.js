@@ -138,6 +138,10 @@ const call = (a, E) => TL.run({ id: 'b', tool: 'budget_search', args: a }, E || 
     check('전월세 동 필터: 빌라 월세·아파트 전세 모두 상계동만(역 이름 상계역과 겹쳐도 동)', w1.ok && /상계동/.test(w1.value.head) && (w1.value.items || []).every(x => x.dong === '상계동') && w2.ok && (w2.value.items || []).every(x => x.dong === '상계동'), [w1.value && w1.value.head, w2.value && w2.value.head]);
     const rzIt = all.concat(gi).find(x => x.redev);
     check('정비사업 이름: 공개 자료 rz 가 있는 평형은 items.redev·줄 글에', !rzIt || ((g0.value.rows.concat(g1.value.rows)).join('\n').indexOf('정비사업: ' + rzIt.redev) >= 0), rzIt); }
+  /* 5차 매트릭스: 매매 후보에 같은 단지·같은 평형 실제 전세 중간값(전세 찾기와 같은 파일·함수) + 매매−전세 */
+  { const rr = await call({ deal: 'sale', max: 150000, region: '노원구', n: '10' }), its = (rr.value && rr.value.items) || [];
+    const hit = its.find(x => x.jeonse_med > 0);
+    check('매매 후보: 같은 평형 전세 실거래 중간값·매매−전세(있는 단지만) · 줄 글에도', rr.ok && hit && hit.gap_real === hit.price - hit.jeonse_med && /^\d{6}$/.test(hit.jeonse_at) && rr.value.rows.some(t => /같은 평형 전세 실거래 중간값 .+ · 매매−전세 /.test(t)), its.slice(0, 3)); }
   /* 대표 12/24 10:51 '상계동에서 5억원으로 투자하면 좋을 아파트는?' — 동 이름(region '상계동')을 못 알아들어 need region → 일반론만 하던 것 */
   { const r1 = await call({ deal: 'sale', max: 120000, region: '상계동', sort: 'value', n: '5' }), r2 = await call({ deal: 'sale', max: 120000, region: '노원구 상계동' }), r3 = await call({ deal: 'sale', max: 150000, region: '신사동' }), r4 = await call({ deal: 'jeonse', max: 60000, region: '상계동' });
     const it = (r1.value && r1.value.items) || [];
