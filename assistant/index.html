@@ -32,7 +32,7 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/config.js?v=32"></script>
 <script src="../assets/watch-core.js?v=2"></script>
-<script src="../assets/assistant-core.js?v=27"></script>
+<script src="../assets/assistant-core.js?v=28"></script>
 <script src="../assets/asst-ctx.js?v=6"></script>
 <script src="../assets/amem.js?v=6"></script>
 <script src="../assets/auth.js?v=14"></script>
@@ -549,7 +549,7 @@ html body.gchat-on .jtab{display:flex!important}
 
       <section class="pan" id="botset" hidden aria-labelledby="bsT">
         <h2 id="bsT">비서 이름·움직임 <button type="button" class="x" data-close>닫기</button></h2>
-        <p>비서를 부를 이름을 지어 줄 수 있어요(최대 10자, 기호는 빼고 저장). 움직임이 불편하면 끌 수 있어요(표정은 그대로 바뀌어요). <b>이 기기 안에만</b> 저장돼요.</p>
+        <p>비서 캐릭터를 부를 이름을 지어 줄 수 있어요(최대 10자, 기호는 빼고 저장). 대화에서 보내는 이름은 알림과 같게 ‘<span id="bsDef"></span>’로 보여요. 움직임이 불편하면 끌 수 있어요(표정은 그대로 바뀌어요). <b>이 기기 안에만</b> 저장돼요.</p>
         <div class="bsrow"><input type="text" id="bsName" maxlength="10" autocomplete="off" spellcheck="false" aria-label="비서 이름" placeholder=""><button type="button" class="mbtn p" id="bsSave">이름 저장</button><button type="button" class="mbtn" id="bsReset">처음 이름으로</button></div>
         <label class="bsck"><input type="checkbox" id="bsMo"> 캐릭터 움직임 끄기</label>
         <p class="smsg" id="bsMsg" role="status"></p>
@@ -734,7 +734,9 @@ html body.gchat-on .jtab{display:flex!important}
   }
   function dk(at) { return new Date((+at || Date.now()) + 9 * 3600e3).toISOString().slice(0, 10); }
   function contOf(i, L) { var p = L && i > 0 ? L[i - 1] : null, m = L && L[i]; return !!(p && m && p.who === 'bot' && !p.typing && dk(p.at) === dk(m.at)); }
-  function row(inner, cont) { return '<div class="arow' + (cont ? ' cont' : '') + '">' + AVT + '<div class="col">' + (cont ? '' : '<span class="nm">' + esc(BOTNM) + '</span>') + inner + '</div></div>'; }
+  /* 말풍선 위 보내는 이름(발신명)은 늘 기본 이름 BOTNM0(brand.js CHAR_NAME) — 대표 12/10 결정 'AI 비서·휴대폰 알림 발신명은 서비스 비서 이름 하나'.
+     12/24 대표 화면: 이 기기에 저장된 별명이 발신명 자리에 떠 알림 제목과 달랐음 → 별명은 캐릭터 이름(얼굴 설명·비서 이름 칸)에만 */
+  function row(inner, cont) { return '<div class="arow' + (cont ? ' cont' : '') + '">' + AVT + '<div class="col">' + (cont ? '' : '<span class="nm">' + esc(BOTNM0) + '</span>') + inner + '</div></div>'; }
   /* 종류 꼬리표: [색, 글] — 이슈 빨강·거래 주황·세금 초록·금리 파랑·청약 보라·일정 청록·내 관심 남보라 */
   var KC = { mydj: ['k-my', '내 단지'], hot: ['k-hot', '이슈'], deal: ['k-deal', '거래'], tax: ['k-tax', '세금'], rate: ['k-rate', '금리'], rone: ['k-rate', '지수'], policy: ['k-rate', '발표'], cy: ['k-cy', '청약'], plan: ['k-plan', '일정'],
     hi: ['k-hot', '신고가'], trade: ['k-my', '새 거래'], rent: ['k-my', '전세'], gap: ['k-my', '비교'], today: ['k-my', '내 지역'], insight: ['k-my', '시장 흐름'], brief: ['k-my', '브리핑'], fail: ['k-etc', '자료 없음'], hold: ['k-etc', '자료 확인 중'] };
@@ -1429,7 +1431,7 @@ html body.gchat-on .jtab{display:flex!important}
     liveReady: function () { return LIVE_P ? Promise.race([LIVE_P.catch(function () {}), new Promise(function (r) { setTimeout(r, 6000); })]) : Promise.resolve(); },
     llmFirst: HY ? function () { return !!(HY.live && HY.live()) && (HYLIVE || HYPUB) && (HYPUB || !(CONS && !CONS.aiAllowed(LSO, CFG.CONSENT_UI === true, HYLIVE))); } : null,
     ctxAnswer: ACARD ? ctxAnswer : null, turnsOf: ACARD ? function (L, t) { return ACARD.turnsOf(L, t, 6); } : null, ctxCard: ACARD ? function (L, t) { var P = ACARD.pick(L, t); return P ? P.f : null; } : null,
-    force: true, noAI: true, noMiss: true, title: '내 비서', who: BOTNM, noTools: true, days: true, store: store, render: render, ph: '비서에게 물어보세요', scroll: scrollHook,
+    force: true, noAI: true, noMiss: true, title: '내 비서', who: BOTNM0, noTools: true, days: true, store: store, render: render, ph: '비서에게 물어보세요', scroll: scrollHook,
     keepPre: keepPre,   // v20 먼저 보여 준 카드 아래에 AI 문장이 붙을 때: 카드 윗부분은 화면에 남긴 채 AI 문장 시작이 보이게(맨 아래로 휙 내려가지 않게)
     greet: GREET,
     onTurn: function (fresh, S0) {
@@ -1474,7 +1476,7 @@ html body.gchat-on .jtab{display:flex!important}
   try { if (BOTUI && window.JDJ_BOT3D) window.JDJ_BOT3D.auto($('chat')); } catch (e) {}
   function botSetDraw() {
     if (!BOT) return;
-    var n = BOT.name(); $('bsName').value = n === BOT.DEF ? '' : n; $('bsName').placeholder = BOTNM0; $('bsMo').checked = BOT.motionOff(); $('bsMsg').textContent = '';
+    var n = BOT.name(); $('bsName').value = n === BOT.DEF ? '' : n; $('bsName').placeholder = BOTNM0; $('bsDef').textContent = BOTNM0; $('bsMo').checked = BOT.motionOff(); $('bsMsg').textContent = '';
   }
   function botRename(v) {
     var c = BOT.setName(v); BOTNM = c === BOT.DEF ? BOTNM0 : c;
