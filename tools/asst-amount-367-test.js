@@ -74,7 +74,9 @@ const info={ok:true,value:{nums:[{k:'계약금',v:'보통 분양가의 10~20%'},
     assert.match(hd(['부산 해운대구 아파트 전세 2억 5천 대출 한도']),/^전세 2억 5,000만 원이면 정책 전세대출\(버팀목\) 기준상 신혼·2자녀 이상 1억 6,000만 원까지/);
     assert.doesNotMatch(hd(['서울 마포구 빌라 전세 12억 대출 한도']),/버팀목\) 기준상/);
     assert.doesNotMatch(hd(['전세 1억 대출 한도']),/기준상/);   // 지역 모르면 상한이 달라 금액 안 냄
-    assert.doesNotMatch(hd(['강남 상가 보증금 1억 대출 한도']),/버팀목\) 기준상/); }
+    assert.doesNotMatch(hd(['강남 상가 보증금 1억 대출 한도']),/버팀목\) 기준상/);
+    assert.doesNotMatch(hd(['서울 마포구 빌라 전세 1억인데 갱신하면서 1억 1천으로 올리면 전세대출 얼마?']),/7,700만/);   // 갱신 증액은 신규 비율 상한 안 씀(ChatGPT 12/24)
+    assert.match(hd(['충북 음성군 빌라 전세 9,999만 원 대출 한도?']),/6,999만 원/); }   // 내림
   /* Codex #415·#421 · ChatGPT 12/20 독립 재시험 */
   { const r=await replay(['부평구 분양권 매매가 6억이면 시세에 맞는 거야?','분양권 말고 아파트로 찾아줘']); assert.doesNotMatch(r.cand||'',/종류는 분양권/); assert.match(r.cand||'',/마지막에 말한 종류는 아파트/); }
   { const DS=require('../assets/asst-deal-scope.js'), G=require('../assets/guide-core.js');

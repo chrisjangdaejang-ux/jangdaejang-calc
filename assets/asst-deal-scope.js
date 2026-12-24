@@ -250,7 +250,7 @@
   function read(users, o) {
     o = o || {};
     const G = o.G, us = (users || []).map(String).filter(x => x.trim());
-    const st = { kind: '', kindAt: -1, deal: '', dealAt: -1, lease: '', region: null, regionAt: -1, amounts: {}, hist: [], unclear: [], newly: false, said: [] };
+    const st = { kind: '', kindAt: -1, deal: '', dealAt: -1, lease: '', region: null, regionAt: -1, amounts: {}, hist: [], unclear: [], newly: false, renew: false, said: [] };
     us.forEach((u, at) => {
       const k = kindOf(u); if (k) { if (st.kind && st.kind !== k) st.hist.push({ role: 'kind', from: st.kind, to: k, at }); st.kind = k; st.kindAt = at; }
       const am = amountsOf(u, G, Object.keys(st.amounts));
@@ -258,6 +258,7 @@
       const fu = flat(u).replace(/(전세|월세|반전세)(은|는|이|가)?(말고|아니고|아니라|대신|제외)/g, '');
       if (/(월세|반전세)/.test(fu)) st.lease = 'wolse'; else if (/전세/.test(fu) && !/(전세끼|세끼고|전세대출잔)/.test(fu)) st.lease = 'jeonse';
       if (/(신혼|결혼|혼인|예비부부)/.test(fu)) st.newly = true;
+      if (/(갱신|증액|재계약|연장|올려\s*주|더\s*올려|추가\s*대출|기존\s*전세\s*대출)/.test(fu)) st.renew = true;   // engine #491 ChatGPT 12/24: 갱신·증액은 증액분 이내라 신규 비율 상한을 쓰지 않음
       const rg = regionOf(u, G, o.ex);
       if (rg) { const same = st.region && ((rg.code && rg.code === st.region.code) || (!rg.code && st.region.short === rg.short && st.region.code)); if (!same) { if (st.region) st.hist.push({ role: 'region', from: st.region.name, to: rg.name, at }); st.region = rg; st.regionAt = at; } }
       am.forEach(a => {
@@ -318,11 +319,13 @@
   /** 버팀목 전세자금 기준상 최대(engine #491): 보증금(만 원)·지역 → [{k,v,s}] 일반·신혼 2줄(상한 넘으면 해당 줄 없음) */
   function beotimmok(dep, region) {
     const codes = (region && (region.codes || (region.code ? [region.code] : []))) || [], known = codes.length > 0;
-    const cap = known ? codes.every(c => /^(11|28|41)/.test(String(c))) : null;   // 수도권(서울·인천·경기)
+    const isCap = c => /^(11|28|41)/.test(String(c)), nCap = codes.filter(isCap).length;
+    if (known && nCap && nCap < codes.length) return [];   // 수도권·지방이 섞이면 한도가 달라 금액을 내지 않음(ChatGPT 12/24)
+    const cap = known ? nCap === codes.length : null;   // 수도권(서울·인천·경기)
     const out = [], rows = [['일반', 0.7, cap ? 12000 : 8000, cap ? 30000 : 20000], ['신혼·2자녀 이상', 0.8, cap ? 25000 : 16000, cap ? 40000 : 30000]];
     if (!known) return out;   // 지역을 모르면 상한이 달라 금액을 내지 않음
-    rows.forEach(([nm, r, mx, dcap]) => { if (dep > dcap) return; const v = Math.min(Math.round(dep * r), mx);
-      out.push({ k: `정책 전세대출(버팀목) ${nm} 기준상 최대`, v: `${won(v)} (보증금의 ${Math.round(r * 100)}%${v === mx ? `, ${cap ? '수도권' : '수도권 밖'} 한도 ${won(mx)}` : ''})`, s: `주택도시기금 버팀목 전세자금 — 보증금 ${cap ? '수도권' : '수도권 밖'} ${won(dcap)} 이하·무주택·소득·자산 기준, 보증 심사 전 상한` }); });
+    rows.forEach(([nm, r, mx, dcap]) => { if (dep > dcap) return; const v = Math.min(Math.floor(dep * r), mx);   // 상한이라 올리지 않음
+      out.push({ k: `정책 전세대출(버팀목) ${nm} 기준상 최대`, v: `${won(v)} (보증금의 ${Math.round(r * 100)}%${v === mx ? `, ${cap ? '수도권' : '수도권 밖'} 한도 ${won(mx)}` : ''})`, s: `주택도시기금 버팀목 전세자금 신규 계약 기준(갱신·증액은 증액분 이내) — 보증금 ${cap ? '수도권' : '수도권 밖'} ${won(dcap)} 이하·무주택·소득·자산 기준, 보증 심사 전 상한` }); });
     return out;
   }
   /** 막힌 도구 대신 줄 안내 결과(도구 결과 모양) — 한도 숫자 없음, 확인 방법·조건부 안내·사용자가 말한 금액만 */
@@ -342,7 +345,7 @@
       src = land ? [SRC.fsc] : [SRC.rti, SRC.fsc];
     } else {
       const wolse = st.lease === 'wolse', dep = st.amounts.deposit, rent = st.amounts.rent, comm = NONHOUSE[st.kind] && st.kind !== 'offi';
-      const bt0 = (!comm && !wolse && dep) ? beotimmok(dep.v, st.region) : null;
+      const bt0 = (!comm && !wolse && dep && !st.renew) ? beotimmok(dep.v, st.region) : null;
       head = comm ? `${kw} 임차 보증금은 주택 전세자금대출 대상이 아니에요 — 은행 개인사업자 대출로 따로 상담해요`
         : bt0 && bt0.length ? `전세 ${won(dep.v)}이면 정책 전세대출(버팀목) 기준상 ${bt0.map(r => r.k.replace(/^정책 전세대출\(버팀목\) | 기준상 최대$/g, '') + ' ' + r.v.replace(/ \(.*$/, '')).join(', ')}까지예요 — 소득·자산·보증 심사 전 상한이에요`
         : dep && dep.v > 70000 && !wolse ? `전세 ${won(dep.v)}은 정책 전세대출 대상이 아니고 보증기관 보증 대상 보증금(수도권 7억 원 이하)도 넘어서, 보증금 비율대로 전세대출이 나온다고 보기 어려워요`
@@ -356,7 +359,7 @@
         /* engine #491(12/24 Claude 인수 — ChatGPT 12/23 주택도시기금 공식 확인 https://nhuf.molit.go.kr/FP/FP05/FP0502/FP05020101.jsp): 보증금이 정책 상품 상한 안이면
            '기준상 최대 금액'은 보증금만으로 정해짐 — 일반 신규 보증금의 70%(수도권 1억 2천·그 밖 8천만 원 한도, 보증금 수도권 3억·그 밖 2억 이하),
            신혼·2자녀 이상 80%(수도권 2억 5천·그 밖 1억 6천, 보증금 4억·3억 이하). 소득·자산·무주택·보증 심사 전 이론상 상한(#367 MX001·MX013·MX056 '확정 금액을 말할 수 없어요') */
-        const bt = (!wolse && dep) ? beotimmok(dep.v, st.region) : null;
+        const bt = (!wolse && dep && !st.renew) ? beotimmok(dep.v, st.region) : null;
         if (bt) bt.forEach(r => nums.push(r));
         if (dep && dep.v > 50000) nums.push({ k: '정책 전세대출(버팀목 등)', v: '대상 아님 — 보증금 상한(일반 수도권 3억 원, 신혼 4억 원·신생아 5억 원)을 모두 넘어요' });
         else if (dep && dep.v > 30000) nums.push({ k: '정책 전세대출(버팀목 등)', v: '일반 버팀목은 대상 아님(수도권 보증금 3억 원·그 밖 2억 원 이하) — 신혼부부(수도권 4억 원)·신생아 가구(5억 원)는 해당될 수 있어요' });
