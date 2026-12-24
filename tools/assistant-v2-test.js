@@ -137,6 +137,23 @@ function fakeGw(calls, finalOf) {
     await H.handle('주변 거래는?', null, { turns: [{ r: 'u', t: '전남 장흥군 회진면 회진리 23번지 시세 얼마야?' }, { r: 'b', t: r1.msgs[0].hy.t }] });
     const st = F.sent.slice(n1).find(b => b.start).start;
     check('⑰ ctx 에 원래 주소·번지 없음(parcel_info 는 도구 이름만)', st.ctx && /parcel_info/.test(st.ctx) && !/23/.test(st.ctx) && !/회진리/.test(st.ctx), st.ctx); }
+  /* ⑱ 독립 검토 반례: (가) ctx 허용 목록 — 단지 객체 안의 지번·호수, 머리말의 번지·동호수가 남지 않음
+     (나) 개인 조건 값 대조 — '부양가족 1명'인데 2 → 뺌 · '부모님과 따로 살아요' → 뺌 · 다른 항목의 '없어요'는 필요경비 모름 아님 · '아까는 대충, 지금은 정확하게' → 정확 */
+  { const TLd = { NAMES: ['recent_trades'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async () => ({ ok: true, value: { head: '상계동 101동 1203호 · 산 23-4번지 최근 거래', items: [{ apt: 'A', price: 1, jibun: '123-4' }] }, basis: ['b'] }) };
+    const F = fakeGw([['recent_trades', { danji: { code: '11350', apt: '테스트아파트', jibun: '123-4', unit: '101동 1203호' }, region: '노원구 상계동 123-4' }]], () => '최근 거래는 …');
+    const H = V2.create({ gw: F.gw, E, TL: TLd }); const r1 = await H.handle('테스트아파트 최근 거래', null, {}); const n1 = F.sent.length;
+    await H.handle('더 보여줘', null, { turns: [{ r: 'u', t: '테스트아파트 최근 거래' }, { r: 'b', t: r1.msgs[0].hy.t }] });
+    const cx = (F.sent.slice(n1).find(b => b.start) || {}).start.ctx || '';
+    check('⑱(가) ctx: 단지 이름만 · 지번·호수·번지 없음', /테스트아파트/.test(cx) && !/123-4|1203|23-4|unit|jibun/.test(cx), cx);
+    const seen = []; const TLc = { NAMES: ['chungyak', 'transfer_tax'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async c => { seen.push([c.tool, Object.assign({}, c.args)]); return { ok: false, why: 'need', need: ['x'] }; } };
+    const go = async (txt, calls) => { seen.length = 0; await V2.create({ gw: fakeGw(calls, () => '…').gw, E, TL: TLc }).handle(txt, null, {}); return seen[0] && seen[0][1]; };
+    const g1 = await go('부양가족은 1명이야. 내 청약 가점 계산해줘', [['chungyak', { deps: 2 }]]);
+    const g1b = await go('부양가족은 1명이야. 내 청약 가점 계산해줘', [['chungyak', { deps: 1 }]]);
+    const g2 = await go('부모님과는 따로 살아요. 청약 가점은?', [['chungyak', { deps: 2 }]]);
+    const g3 = await go('다른 대출은 없어요. 부산 상가 양도세 계산해줘', [['transfer_tax', { acq: '2021-03', acqp: 50000, salep: 60000, hh: 1, kind: 'comm', exp_unknown: 'y' }]]);
+    const g4 = await go('아까는 대충 계산해줘. 지금은 정확하게 계산해줘', [['chungyak', { deps: 1, rough: 'y' }]]);
+    const g5 = await go('아 무주택 3년이 아니라 4년이야', [['chungyak', { nohome_years: 4 }]]);
+    check('⑱(나) 값 대조·부정·다른 항목·최신 뜻 · 정정(3년이 아니라 4년 → 4)', g5.nohome_years === 4 && g1.deps === undefined && g1b.deps === 1 && g2.deps === undefined && g3.exp_unknown === undefined && g4.rough === undefined, { g1, g1b, g2, g3, g4, g5 }); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })();
