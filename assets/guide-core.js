@@ -1821,8 +1821,8 @@
   /* 양도세 필요경비(대표 12/24 10:50 '모든 곳 통일' — 세금·갈아타기 화면·AI 도구와 같은 규칙): 말한 값(a.exp 만 원)이 있으면 그 값, 없으면 공용 추정값(tax/exp-estimate.js) + 결과에 추정 안내 */
   { const sw0 = S.sellWhen, ex0 = S.exempt;
     const note = a => { const X = XEST(); return a.exp == null && a.acqp > 0 && X ? X.note(X.estimate(a.acqp, a.acq)) : ''; };
-    S.sellWhen = (a, E) => { const r = sw0(a, E); const n = r && !r.need && !r.err ? note(a) : ''; if (n) r.warn = [n].concat(r.warn || []); return r; };
-    S.exempt = (a, E) => { const r = ex0(a, E); const n = r && !r.need && !r.err && a.salep > 0 ? note(a) : ''; if (n) r.warn = [n].concat(r.warn || []); return r; }; }
+    S.sellWhen = (a, E) => { const r = sw0(a, E); const n = r && !r.need && !r.err ? note(a) : ''; if (n) r.warn = (r.warn || []).concat([n]); return r; };
+    S.exempt = (a, E) => { const r = ex0(a, E); const n = r && !r.need && !r.err && a.salep > 0 ? note(a) : ''; if (n) r.warn = (r.warn || []).concat([n]); return r; }; }
   S.transferTax = (a, E) => {
     const miss = need(a, ['acq', 'acqp', 'salep']); if (miss.length) return { need: miss };
     return Object.assign(S.sellWhen(a, E), { src: ['cgt_law', 'cgt104', 'cgt_easy'] });
