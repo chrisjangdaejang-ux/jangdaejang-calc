@@ -78,7 +78,7 @@ const SKIP = /^(jdj_|home2_)|^(좋은 아침이에요|좋은 오후예요|오늘
 const html = lits.filter(x => (/[가-힣<>]/.test(x)) && !SKIP.test(x)).map(x => /[<>]/.test(x) ? x : '\n' + x + '\n').join('').replace(/<[^>]*>/g, '\n') + '\n일요일 저녁, 오늘도 수고 많으셨어요';
 const visible = html.split('\n').map(x => x.trim()).filter(x => /[가-힣]/.test(x));
 const fixedChars = (visible.join('').match(/[가-힣]/g) || []).length;
-check('새 홈 고정 문구 한글 ≤ 660자(12/23 주간 카드 쉬운 말 — 자료 한 줄(글자 수에 안 들어감) 대신 고정 문장 +28자 · 12/20 닉네임·요일 인사 추가로 +10자, 모든 경우의 문구를 합친 값 — 12/15 최근 상담 이어서 보기·주간 브리핑 추가로 400→500, 12/19 어떤 부동산인가요 10종·자료 계기판(engine #381)으로 500→620, 지금 홈 약 3,100자)', fixedChars <= 660, fixedChars);
+check('새 홈 고정 문구 한글 ≤ 670자(12/24 자료 계기판 아래 \'통계 모두 보기\' +6자 — 대표 22:18 모든 통계를 눈에 잘 띄게 · 12/23 주간 카드 쉬운 말 — 자료 한 줄(글자 수에 안 들어감) 대신 고정 문장 +28자 · 12/20 닉네임·요일 인사 추가로 +10자, 모든 경우의 문구를 합친 값 — 12/15 최근 상담 이어서 보기·주간 브리핑 추가로 400→500, 12/19 어떤 부동산인가요 10종·자료 계기판(engine #381)으로 500→620, 지금 홈 약 3,100자)', fixedChars <= 670, fixedChars);
 check('설명 문단 없음: 한 문구 40자 이하(바닥 안내 한 줄 제외)', visible.every(x => x.replace(/\s/g, '').length <= 40 || /투자 권유가 아니에요/.test(x)), visible.filter(x => x.replace(/\s/g, '').length > 40));
 check('한 줄로 자르기: 설명은 1줄(-webkit-line-clamp: 1) · 제목은 2줄까지', /\.h2-one \{[^}]*-webkit-line-clamp: 1/.test(css) && /\.h2-head \{[^}]*-webkit-line-clamp: 2/.test(css));
 check('숫자는 크게(31px 이상)', /\.h2-big b \{ font-size: 3[1-9]px/.test(css) && /\.h2-st b \{ display: block; font-size: 2[0-9]px/.test(css));
