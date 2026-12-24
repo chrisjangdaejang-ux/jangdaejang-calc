@@ -1066,7 +1066,7 @@ html body.gchat-on .jtab{display:flex!important}
       setTimeout(put, Date.now() - t0 < 400 ? 400 : 0);
     }).catch(function () {});
   }
-  /* v2 켜기: 기본 켬(V2_DEFAULT — 대표 승인 뒤 · ChatGPT 독립 검증 PASS 뒤). 모든 질문을 외부 AI 가 먼저 이해하고 집예보 자료·계산기를 도구로 씀.
+  /* v2 켜기: 기본 켬(V2_DEFAULT — 대표 승인 뒤 · ChatGPT 독립 검증 PASS 뒤). 모든 질문을 외부 AI 가 먼저 이해하고 자체 자료·계산기를 도구로 씀.
      v1(규칙 경로)은 AI 장애 때만 대신 답함(assistant-v2 → legacy). 되돌리기는 한 곳: 아래 V2_DEFAULT 를 false 로(설정 ASST_V2 가 true/false 로 있으면 그 값이 우선).
      기기별: 주소 ?v2=0(이 기기 끄기 — 기억) · ?v2=1(켜기) */
   var V2_DEFAULT = true;
