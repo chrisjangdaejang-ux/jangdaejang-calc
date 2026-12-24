@@ -659,7 +659,12 @@
       const jobs = a.kind === 'jeonse' ? [].concat(...codes.slice(0, 12).map(c => [['rent', 'a'], ['rent/v', 'v'], ['rent/o', 'o']].map(([f, sub]) => [f, c, sub]))) : codes.slice(0, 60).map(c => [K.f, c, '']);   // 전세: 아파트·빌라·오피스텔(구 12곳까지)
       const docs = (await Promise.all(jobs.map(([f, c, sub]) => Promise.resolve(E.loadNR(f, c)).then(doc => doc ? { code: c, name: (ix.sgg[c] || {}).name || '', doc, sub } : null).catch(() => null)))).filter(Boolean);
       if (!docs.length) return { ok: false, why: 'nodata', value: { said: rg.name, kind: K.t } };
-      const R = NR.rank(docs, { kind: a.kind, metric: a.metric || 'hi', n: 5, off: +a.offset || 0, dong: dong, jimok: a.jimok || '', regionName: rg.name, pMin: a.price_min || 0, pMax: a.price_max || 0, period: /^(m\d{1,2}|ty|ly|lly|pm|y\d{4}|ym\d{6})$/.test(String(a.period || '')) ? a.period : NR.periodKey ? NR.periodKey(String(a.period || '')) : '' });   // 기간(올해·최근 N개월·작년 — 화면이 질문에서 읽어 넣음)
+      const rq = per => NR.rank(docs, { kind: a.kind, metric: a.metric || 'hi', n: 5, off: +a.offset || 0, dong: dong, jimok: a.jimok || '', regionName: rg.name, pMin: a.price_min || 0, pMax: a.price_max || 0, period: per });
+      let R = rq(/^(m\d{1,2}|ty|ly|lly|pm|y\d{4}|ym\d{6})$/.test(String(a.period || '')) ? a.period : NR.periodKey ? NR.periodKey(String(a.period || '')) : '');
+      /* 최근 1년에 거래가 없으면 숨기지 않고 사실대로 + 이전 거래를 날짜와 함께 참고(대표 12/24 22:05 공통 원칙 · 3차 매트릭스 '정자동 꼬마빌딩'·'주엽동 빌라') */
+      let older = '';
+      if (!R.rows.length && !a.period && a.kind !== 'rent' && a.kind !== 'jeonse') for (const per of ['m36', 'all']) { const R2 = rq(per); if (R2.rows.length) { older = per === 'm36' ? '최근 3년' : '공개 자료 전체 기간'; R = R2; break; } }
+      if (older) R.head = `${rg.name}${dong ? ' ' + dong : ''}에는 최근 1년 동안 신고된 거래가 없었어요 — ${older} 거래를 날짜와 함께 참고로 보여 드려요 · ` + R.head;   // 기간(올해·최근 N개월·작년 — 화면이 질문에서 읽어 넣음)
       if (!R.rows.length) return { ok: false, why: 'nomatch', value: { head: R.head, total: R.total, note: dong ? `${dong} 안에는 ${a.period ? '물어보신 기간에' : '최근 1년'} 비교할 거래가 없었어요. 구 전체로 넓혀 볼 수 있어요.` : a.period ? '물어보신 기간에는 신고된 거래가 없었어요(구마다 최근 신고 목록 범위 안). 기간을 넓혀 볼 수 있어요.' : '' } };
       /* 비슷한 다른 종류 단추(대표 12/16 21:33 — 오피스텔·빌라 구분을 모르는 분께 '빌라도 찾아드릴까요?'): 그 종류 자료 파일이 실제로 있을 때만 · 처음 보는 사람용 한 줄 차이 */
       let quick, kindNote;
@@ -795,7 +800,7 @@
   const sidoIn = t => { t = String(t || ''); const m = { 충청북: '충북', 충청남: '충남', 전라북: '전북', 전라남: '전남', 경상북: '경북', 경상남: '경남' }; for (const k in m) if (t.indexOf(k) >= 0) return m[k]; return SIDO_SHORT.find(x => t.indexOf(x) >= 0) || ''; };
   const ser = a => (a || []).map(x => [String(x[0]), x[1]]);
   const ago1 = (x, l) => x.find(r => r[0] === String(+l[0].slice(0, 4) - 1) + l[0].slice(4));   // 1년 전 같은 달(분기)
-  TOOLS.public_stats = { t: '공식 통계(금리·부담·공사비·토지·산업단지·생활인구·음식점·상권 요약·분양가·전세보증 사고)', d: 'topic: bp 시·도 평균 분양가(평당, region 서울 등), jacc 전세보증 사고(구 또는 시·도), shop 상권 한 장 요약(음식점·카페 개업·폐업 + 생활인구, region 에 구 이름), cofix 변동금리 기준 COFIX(신규취급액·잔액), hai 주택구입부담지수(소득 대비 집 사기 부담, 시·도), cci 건설공사비지수(재건축·신축 공사비 흐름), land 개인·법인별 토지 소유(시·도), kicox 산업단지 입주·가동 업체·고용(지방 일자리), live 서울 구별 낮·밤 생활인구(상가 상담), food 음식점·카페 개업·폐업 수(구별, 최근 13개월). region 에 시·도나 구 이름(없으면 전국). 통계 사실만 말하고 오른다·내린다는 말은 하지 마세요.',
+  TOOLS.public_stats = { t: '공식 통계(금리·부담·공사비·토지·산업단지·생활인구·음식점·상권 요약·분양가·전세보증 사고)', d: 'topic: bp 시·도 평균 분양가(평당, region 서울 등), jacc 전세보증 사고(구 또는 시·도), shop 상권 한 장 요약(음식점·카페 개업·폐업 + 생활인구, region 에 구 이름), cofix 변동금리 기준 COFIX(신규취급액·잔액), hai 주택구입부담지수(소득 대비 집 사기 부담, 시·도), cci 건설공사비지수(재건축·신축 공사비 흐름), land 청년의 토지 소유현황(공개 자료 이름·기준연도 그대로 — 일반 토지 소유 통계 아님), kicox 산업단지 입주·가동 업체·고용(지방 일자리), live 서울 구별 낮·밤 생활인구(상가 상담), food 음식점·카페 개업·폐업 수(구별, 최근 13개월). region 에 시·도나 구 이름(없으면 전국). 통계 사실만 말하고 오른다·내린다는 말은 하지 마세요.',
     args: { topic: { type: 'enum', opts: ['cofix', 'hai', 'cci', 'land', 'kicox', 'live', 'food', 'shop', 'bp', 'jacc'], req: 1 }, region: { type: 'str' }, code: { type: 'code' } },
     async run(a, E) {
       /* 분양가(bp)·전세보증 사고(jacc)는 동네 통계(region_stats — more.json) 자료: 12/16 실제 AI 시험에서 '서울 분양가 요즘 평당 얼마'·'강서구 전세사고'를 public_stats(bp·jacc)로 불러 인자 오류로 끝나던 것 → 같은 결과로 넘김 */
@@ -835,8 +840,12 @@
       }
       if (a.topic === 'land') {
         const L = D.land || {}, d = L.d || {}, key = sd && d[sd] ? sd : (d['전국'] ? '전국' : Object.keys(d)[0]); const o = d[key]; if (!o) return { ok: false, why: 'nodata' };
-        Object.entries(o).slice(0, 12).forEach(([k, v]) => rows.push([k, numKo(v)]));
-        return { ok: true, value: { head: `${key} 소유 구분별 토지(${L.per || ''})`, nums, rows }, basis: ['국토교통부 토지소유현황(KOSIS)'], asOf, src: S };
+        Object.entries(o).slice(0, 12).forEach(([k, v]) => rows.push([k.split('|').slice(0, 2).join(' · '), numKo(v)]));
+        /* 자료 이름·범위·기준연도를 그대로(통계 모음 #605 — '청년 토지 소유현황(2021)'인데 '소유 구분별 토지'로, 서울을 물어도 전국 값이 나가던 것) */
+        const nm = src.nm || '토지 소유현황', scope = sd && key !== sd ? ` — ${sd} 자료는 없어 ${key} 값` : '';
+        /* 받아 둔 표가 청년 대상 일부 값(전국 '청년인구 6만 명'처럼 범위가 맞지 않음)이면 답에 쓰지 않음 — 숫자 없이 이유만 */
+        if (/청년/.test(nm)) return { ok: false, why: 'nodata', value: { head: `토지 소유 통계 — 집예보가 받아 둔 것은 '${nm}(${L.per || ''}년)' 일부 값뿐이라 일반 토지 소유 현황으로 답에 쓰지 않아요`, note: '개인·법인별 토지 소유는 국토교통부 토지소유현황(KOSIS) 원문을 안내하세요' }, src: [{ t: '국토교통부 토지소유현황(KOSIS)', url: 'https://kosis.kr/' }] };
+        return { ok: true, value: { head: `${key} ${nm}(${L.per || ''}년 기준)${scope}`, nums, rows, note: /청년/.test(nm) ? '청년(만 18~34세) 대상 통계예요 — 개인·법인 전체 토지 소유 통계가 아니에요' : undefined }, basis: [`${nm}(${L.per || ''}년, ${key}) — KOSIS`], asOf, src: S };
       }
       if (a.topic === 'kicox') {
         const K = D.kicox || {}, cols = K.cols || [], all = K.rows || []; if (!all.length) return { ok: false, why: 'nodata' };
@@ -858,10 +867,13 @@
         for (const [k, nm] of [['rest', '음식점'], ['cafe', '카페·휴게음식점']]) {
           const o = ((F[k] || {}).o || {})[code] || {}, c = ((F[k] || {}).c || {})[code] || {}, ms = Object.keys(o).concat(Object.keys(c)).filter((x, i, A) => A.indexOf(x) === i).sort();
           if (!ms.length) continue; const l = ms.slice(-3), so = l.reduce((t, m) => t + (o[m] || 0), 0), sc = l.reduce((t, m) => t + (c[m] || 0), 0);
-          nums.push({ k: `${name || code} ${nm} 최근 3개월`, v: `개업 ${so}곳 · 폐업 ${sc}곳`, s: `${ymKo(l[0])}~${ymKo(l[l.length - 1])}` });
+          /* 기간 이름은 실제 달 그대로(통계 모음 #605 — '최근 3개월'이라면서 두 달치이던 것) */
+          const gnm = name || (E && E.ix && E.ix.sgg && E.ix.sgg[code] && E.ix.sgg[code].name) || a.region || code;
+          nums.push({ k: `${gnm} ${nm} ${l.length === 1 ? ymKo(l[0]) : `${ymKo(l[0])}~${ymKo(l[l.length - 1])}(${l.length}개월)`}`, v: Object.keys(c).length ? `개업 ${so}곳 · 폐업 ${sc}곳` : `개업 ${so}곳 · 폐업은 자료 없음`, s: '' });
         }
-        if (!nums.length) return { ok: false, why: 'nodata' };
-        return { ok: true, value: { head: '음식점·카페 개업·폐업(인허가 기준)', nums, rows }, basis: ['행정안전부 지방행정 인허가(식품 일반음식점·휴게음식점)'], asOf, src: S };
+        const miss = [['rest', '음식점'], ['cafe', '카페·휴게음식점']].filter(([k]) => !((F[k] || {}).o || {})[code]).map(x => x[1]);
+        if (!nums.length) return { ok: false, why: 'nodata', value: { note: `${name || code} 음식점·카페 인허가 자료가 집예보에 없어요` } };
+        return { ok: true, value: { head: '음식점·카페 개업·폐업(인허가 기준)', nums, rows, missing: miss.length ? `${miss.join('·')} 자료는 집예보에 없어요` : undefined }, basis: ['행정안전부 지방행정 인허가(식품 일반음식점·휴게음식점)'].concat(miss.length ? [`${miss.join('·')} 자료 없음`] : []), asOf, src: S };
       }
       if (a.topic === 'shop') {   /* 상권 한 장 요약(아이디어 ⑥): 음식점·카페 개업·폐업 + 생활인구(서울 구) + 임대료·공실(자료 준비 중) */
         if (!code) return { ok: false, why: 'need', need: ['region'], value: { said: a.region || '', note: '시·군·구 이름을 알려 주세요' } };

@@ -106,6 +106,54 @@ function fakeGw(calls, finalOf) {
     const out = JSON.parse(F.sent[1].items.find(i => i.type === 'function_call_output').output);
     const cs = (out.value && out.value.cases) || [];
     check('⑫ 경우별: need houses + 1·2·3주택 계산(같은 세금 엔진) · 답 숫자 검사 통과', out.why === 'need' && cs.map(x => x.houses).join() === '1,2,3' && cs[0].total === 220 && cs[2].total === 1680 && /1,680만 원/.test(r.msgs[0].hy.t), out); }
+  /* ⑬ 필요경비 '모름'(exp_unknown)은 사용자가 모른다고 했을 때만 도구에 감(먼저 묻기 — 대표 12/24 10:50) */
+  { const seen = []; const TLx = { NAMES: ['transfer_tax'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async c => { seen.push(c.args.exp_unknown); return { ok: false, why: 'need', need: ['exp'] }; } };
+    const a = { acq: '2021-03', acqp: 50000, salep: 60000, hh: 1, kind: 'comm', exp_unknown: 'y' };
+    await V2.create({ gw: fakeGw([['transfer_tax', a]], () => '필요경비를 알려 주세요.').gw, E, TL: TLx }).handle('부산 수영구 상가 5억에 사서 6억에 팔면 양도세?', null, {});
+    await V2.create({ gw: fakeGw([['transfer_tax', a]], () => '추정으로 …').gw, E, TL: TLx }).handle('필요경비는 몰라요', null, { turns: [{ r: 'u', t: '부산 수영구 상가 5억에 사서 6억에 팔면 양도세?' }, { r: 'b', t: '필요경비를 알려 주세요.' }] });
+    check('⑬ exp_unknown: 사용자가 모른다고 하기 전엔 빼고(먼저 묻기) · "몰라요" 뒤에는 그대로(추정 계산)', seen.length === 2 && seen[0] === undefined && seen[1] === 'y', seen); }
+  /* ⑭ 개인 조건 근거: 사용자가 말하지 않은 무주택 기간·부양가족을 AI 가 넣으면 빼고 되묻기(CEO-CEO#1 '가점 16점') · 말한 값은 그대로 */
+  { const seen = []; const TLc = { NAMES: ['chungyak'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async c => { seen.push(Object.assign({}, c.args)); return { ok: false, why: 'need', need: ['nohome_years', 'deps'] }; } };
+    const a = { married: '2024-12', acc_months: 86, nohome_years: 2, deps: 0 };
+    await V2.create({ gw: fakeGw([['chungyak', a]], () => '무주택 기간과 부양가족을 알려 주세요.').gw, E, TL: TLc }).handle('결혼 2년, 청약저축 본인 7년2개월, 성남 분당, 어떤 청약?', null, {});
+    await V2.create({ gw: fakeGw([['chungyak', Object.assign({}, a, { nohome_years: 3, deps: 1 })]], () => '27점이에요.').gw, E, TL: TLc }).handle('무주택 3년이고 부양가족은 아내 1명이야', null, { turns: [{ r: 'u', t: '결혼 2년, 청약저축 본인 7년2개월, 성남 분당, 어떤 청약?' }, { r: 'b', t: '무주택 기간과 부양가족을 알려 주세요.' }] });
+    check('⑭ 말하지 않은 무주택·부양가족은 빼고(결혼·통장은 그대로) · 말한 뒤에는 그대로', seen.length === 2 && seen[0].nohome_years === undefined && seen[0].deps === undefined && seen[0].married === '2024-12' && seen[0].acc_months === 86 && seen[1].nohome_years === 3 && seen[1].deps === 1, seen); }
+  /* ⑮ 지역 글 정리: 동 이름만 온 region → 시·도 시·군·구 + dong(도구에 칸이 있으면) · 여러 곳에 있는 동은 그대로(도구가 되물음) */
+  { const seen = []; const TLr = { NAMES: ['region_lease', 'comm_market'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async c => { seen.push([c.tool, c.args.region, c.args.dong]); return { ok: true, value: { head: 'x' }, basis: ['x'] }; } };
+    await V2.create({ gw: fakeGw([['region_lease', { kind: 'villa', region: '주엽동' }], ['comm_market', { region: '불광동' }]], () => '…').gw, E, TL: TLr }).handle('주엽동 빌라 전세가율이랑 불광동 상가 공실률', null, {});
+    await V2.create({ gw: fakeGw([['region_lease', { kind: 'villa', region: '신사동' }]], () => '…').gw, E, TL: TLr }).handle('신사동 빌라 전세가율', null, {});
+    check('⑮ 주엽동 → 경기도 고양시 일산서구 + dong 주엽동 · 불광동(dong 칸 없는 도구) → 서울특별시 은평구 불광동 · 신사동(여러 곳)은 그대로', JSON.stringify(seen) === JSON.stringify([['region_lease', '경기도 고양시 일산서구', '주엽동'], ['comm_market', '서울특별시 은평구 불광동', undefined], ['region_lease', '신사동', undefined]]), seen); }
+  /* ⑯ 도구 화면 재료(표·접기·단추·최근 거래 표)를 v1 과 같은 칸으로 — v2 기본 켜기 전 필수(기간표 #606) · 표 숫자는 도구 그대로 */
+  { const tb = { cap: '노원구 상계동 아파트 매매 5억 원 이하', head: ['단지', '매매'], rows: [['청암2단지', '4억 8,600만 원']], fold: 1, foldLabel: '최근 3개월·1년' };
+    const TLv = { NAMES: ['budget_search'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async () => ({ ok: true, value: { head: '후보 1곳', items: [{ apt: '청암2단지', price: 48600 }] }, basis: ['청암2단지 4억 8,600만 원'], tbl: tb, quick: [['~넓은 면적순', '넓은 면적순']], tradeTables: [{ cap: '최근 계약', rows: [['2026.11.20', '4억 8,600만 원']] }] }) };
+    const r = await V2.create({ gw: fakeGw([['budget_search', { deal: 'sale', region: '상계동', max: 50000 }]], () => '청암2단지가 4억 8,600만 원이에요.').gw, E, TL: TLv }).handle('상계동 5억 아파트', null, {});
+    const hy = r.msgs[0].hy;
+    check('⑯ v2 답에 도구 표(접기 fold 그대로)·후속 단추·최근 거래 표 · 표 숫자 = 도구 숫자 = AI 글 숫자', hy.tbl && hy.tbl.fold === 1 && hy.tbl.foldLabel === '최근 3개월·1년' && hy.tbl.rows[0][1] === '4억 8,600만 원' && hy.quick && hy.quick.length === 1 && Array.isArray(hy.tradeTables) && /4억 8,600만 원/.test(hy.t), hy); }
+  /* ⑰ 개인정보: 원래 주소(번지)로 조회해도 다음 턴 AI 요청(ctx)에는 주소가 들어가지 않음(독립 검토 P0) */
+  { const TLp = { NAMES: ['parcel_info'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async () => ({ ok: true, value: { head: '전남 장흥군 회진면 회진리 23 공시지가' }, basis: ['b'] }) };
+    const F = fakeGw([['parcel_info', { addr: '전남 장흥군 회진면 회진리 ○번지' }]], () => '공시지가는 …');
+    const H = V2.create({ gw: F.gw, E, TL: TLp });
+    const r1 = await H.handle('전남 장흥군 회진면 회진리 23번지 시세 얼마야?', null, {}); const n1 = F.sent.length;
+    await H.handle('주변 거래는?', null, { turns: [{ r: 'u', t: '전남 장흥군 회진면 회진리 23번지 시세 얼마야?' }, { r: 'b', t: r1.msgs[0].hy.t }] });
+    const st = F.sent.slice(n1).find(b => b.start).start;
+    check('⑰ ctx 에 원래 주소·번지 없음(parcel_info 는 도구 이름만)', st.ctx && /parcel_info/.test(st.ctx) && !/23/.test(st.ctx) && !/회진리/.test(st.ctx), st.ctx); }
+  /* ⑱ 독립 검토 반례: (가) ctx 허용 목록 — 단지 객체 안의 지번·호수, 머리말의 번지·동호수가 남지 않음
+     (나) 개인 조건 값 대조 — '부양가족 1명'인데 2 → 뺌 · '부모님과 따로 살아요' → 뺌 · 다른 항목의 '없어요'는 필요경비 모름 아님 · '아까는 대충, 지금은 정확하게' → 정확 */
+  { const TLd = { NAMES: ['recent_trades'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async () => ({ ok: true, value: { head: '상계동 101동 1203호 · 산 23-4번지 최근 거래', items: [{ apt: 'A', price: 1, jibun: '123-4' }] }, basis: ['b'] }) };
+    const F = fakeGw([['recent_trades', { danji: { code: '11350', apt: '테스트아파트', jibun: '123-4', unit: '101동 1203호' }, region: '노원구 상계동 123-4' }]], () => '최근 거래는 …');
+    const H = V2.create({ gw: F.gw, E, TL: TLd }); const r1 = await H.handle('테스트아파트 최근 거래', null, {}); const n1 = F.sent.length;
+    await H.handle('더 보여줘', null, { turns: [{ r: 'u', t: '테스트아파트 최근 거래' }, { r: 'b', t: r1.msgs[0].hy.t }] });
+    const cx = (F.sent.slice(n1).find(b => b.start) || {}).start.ctx || '';
+    check('⑱(가) ctx: 단지 이름만 · 지번·호수·번지 없음', /테스트아파트/.test(cx) && !/123-4|1203|23-4|unit|jibun/.test(cx), cx);
+    const seen = []; const TLc = { NAMES: ['chungyak', 'transfer_tax'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async c => { seen.push([c.tool, Object.assign({}, c.args)]); return { ok: false, why: 'need', need: ['x'] }; } };
+    const go = async (txt, calls) => { seen.length = 0; await V2.create({ gw: fakeGw(calls, () => '…').gw, E, TL: TLc }).handle(txt, null, {}); return seen[0] && seen[0][1]; };
+    const g1 = await go('부양가족은 1명이야. 내 청약 가점 계산해줘', [['chungyak', { deps: 2 }]]);
+    const g1b = await go('부양가족은 1명이야. 내 청약 가점 계산해줘', [['chungyak', { deps: 1 }]]);
+    const g2 = await go('부모님과는 따로 살아요. 청약 가점은?', [['chungyak', { deps: 2 }]]);
+    const g3 = await go('다른 대출은 없어요. 부산 상가 양도세 계산해줘', [['transfer_tax', { acq: '2021-03', acqp: 50000, salep: 60000, hh: 1, kind: 'comm', exp_unknown: 'y' }]]);
+    const g4 = await go('아까는 대충 계산해줘. 지금은 정확하게 계산해줘', [['chungyak', { deps: 1, rough: 'y' }]]);
+    const g5 = await go('아 무주택 3년이 아니라 4년이야', [['chungyak', { nohome_years: 4 }]]);
+    check('⑱(나) 값 대조·부정·다른 항목·최신 뜻 · 정정(3년이 아니라 4년 → 4)', g5.nohome_years === 4 && g1.deps === undefined && g1b.deps === 1 && g2.deps === undefined && g3.exp_unknown === undefined && g4.rough === undefined, { g1, g1b, g2, g3, g4, g5 }); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })();

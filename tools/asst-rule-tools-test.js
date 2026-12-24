@@ -111,6 +111,9 @@ const check = (name, cond, info) => { if (cond) ok++; else { bad++; console.log(
 
   const AL = require('../assets/asst-life.js'), ACo = require('../assets/ask-core.js');
   check("생활 질문 단지 이름: 조사만 낱말 끝에서 지움('은마'·'은행주공'·'월드메르디앙'·'가락쌍용'이 잘리던 것)", ['은마 관리비 얼마예요?', '은행주공 관리비', '월드메르디앙 관리비', '가락쌍용 관리비', '헬리오시티는 관리비가 얼마예요?'].map(q => AL.danjiName(q, ACo).name).join('|') === '은마|은행주공|월드메르디앙|가락쌍용|헬리오시티');
+  /* 3차 매트릭스: '분양권 팔면 양도세는?' — 세금 엔진 지원 범위 문구(세율 1년 미만 70%, 그 밖 60%) 그대로 */
+  { const r = await TL.run({ id: 'x', tool: 'rule_info', args: { q: '분양권 팔면 양도세는?' } }, E);
+    check('분양권 양도세: 세금 엔진 SCOPE 문구 그대로(70%·60%)', r.ok && /분양권을 팔 때 양도세/.test(r.value.head) && /1년 미만 70%, 그 밖 60%/.test(r.value.lines[0]), r); }
   console.log(`asst-rule-tools: ${ok} 통과 · ${bad} 실패`);
   if (bad) process.exitCode = 1;
 })();

@@ -22,8 +22,12 @@
     const sks = K.skSummary ? K.skSummary(DOC.sk) : null, skr = K.skRows ? K.skRows(DOC.sk).slice(0, 5) : [];
     if (!rone.length && !sks) return { ok: false, why: 'nodata', value: { code, msg: '이 지역은 한국부동산원 상권 조사 지역과 이어지는 곳이 없어요(공식 경계 자료가 없어 이름이 같은 상권만 이어요)' } };
     const at = rone.length ? rone[0].items.map(i => i.at).filter(Boolean).sort().pop() || '' : '';
-    return { ok: true, value: { code, name, rone: rone.slice(0, 4), seoul_sk: sks ? { n: sks.n, up: sks.up, down: sks.down, q: K.qLabel ? K.qLabel(sks.q) : sks.q, top: skr.map(x => ({ name: x.name, kind: x.kind, change: x.c, stores: x.stores, open: x.open, close: x.close })) } : null },
-      basis: rone.slice(0, 2).map(x => `${x.area}: ${x.items.slice(0, 3).map(i => `${i.type} ${i.metric} ${i.value}`).join(' · ')}`).concat(sks ? [`서울시 지정 상권 ${sks.n}곳 중 매출 증가 ${sks.up}곳·감소 ${sks.down}곳`] : []),
+    /* 조사 분기를 상권마다 밝힘(통계 모음 #605 — 해운대 2012 4분기·수원 장안 2016 4분기·제주 2020 4분기처럼 조사가 끝난 상권을 '최근'으로 말하던 것) */
+    const aAt = x => x.items.map(i => i.at).filter(Boolean).sort().pop() || '';
+    const newest = rone.map(aAt).filter(Boolean).sort().pop() || '', yr = q => +String(q).slice(0, 4) || 0;
+    const old = rone.filter(x => aAt(x) && yr(aAt(x)) < yr(newest || '9999') - 1).map(x => `${x.area}(${aAt(x)})`).concat(rone.filter(x => aAt(x) && yr(aAt(x)) < new Date().getFullYear() - 2 && !(yr(aAt(x)) < yr(newest) - 1)).map(x => `${x.area}(${aAt(x)})`));
+    return { ok: true, value: { code, name, quarter_note: old.length ? `${old.join('·')}은 그 분기에 조사가 끝난 상권이에요 — 그 분기 기준이라고 밝히고 '최근'이라고 하지 마세요` : `조사 기준 ${newest} — 분기를 함께 밝히세요`, rone: rone.slice(0, 4), seoul_sk: sks ? { n: sks.n, up: sks.up, down: sks.down, q: K.qLabel ? K.qLabel(sks.q) : sks.q, top: skr.map(x => ({ name: x.name, kind: x.kind, change: x.c, stores: x.stores, open: x.open, close: x.close })) } : null },
+      basis: rone.slice(0, 2).map(x => `${x.area}(${aAt(x) || '조사 분기 모름'} 조사 기준): ${x.items.slice(0, 3).map(i => `${i.type} ${i.metric} ${i.value}`).join(' · ')}`).concat(sks ? [`서울시 지정 상권 ${sks.n}곳 중 매출 증가 ${sks.up}곳·감소 ${sks.down}곳`] : []),
       asOf: at ? `한국부동산원 상업용부동산 임대동향 ${at}` : '', assume: ['부동산원 조사 지역(상권)은 공식 경계 자료가 없어 이 시·군·구 이름·동 이름과 같은 상권만 이어 보여 드려요(상가·건물 화면과 같음)', '소득·투자수익률은 분기 값이에요(최근 1년 합이 있으면 함께)'],
       src: [{ t: '한국부동산원 상업용부동산 임대동향조사(R-ONE)', url: 'https://www.reb.or.kr/r-one/' }].concat(sks ? [{ t: '서울시 상권분석서비스', url: 'https://golmok.seoul.go.kr/' }] : []), screen: 'comm/' };
   }
@@ -56,9 +60,19 @@
     let code = /^\d{5}$/.test(String(a.code || '')) ? String(a.code) : '';
     if (!code && a.region) { const X = ADT(E), IX = await ixOf(E), R = X && X.regionOf ? X.regionOf({ region: a.region }, E, IX) : null; if (R && R.code) code = R.code; }
     if (!code) return { ok: false, why: 'need', need: ['region'], ask: { key: 'region', t: '그 단지는 어느 시·군·구에 있나요?', why: '이걸 여쭤보는 이유: 분양권 거래는 시·군·구 파일에서 단지를 찾아요(같은 이름 단지가 다른 지역에도 있어요)' } };
-    if (!a.name) return { ok: false, why: 'need', need: ['name'], ask: { key: 'name', t: '어느 단지 분양권(입주권)인가요?', why: '이걸 여쭤보는 이유: 웃돈은 단지·주택형마다 달라요' } };
     const L = async p => { try { return E && E.loadAux ? await E.loadAux(p) : null; } catch (e) { return null; } };
     const ix = await L('silv/' + code + '/index'); if (!ix) return { ok: false, why: 'nodata', value: { code } };
+    /* 단지 이름이 없으면 되묻기만 하지 않고 그 지역(동) 분양권·입주권 단지를 최근 거래 순으로(3차 매트릭스 '둔산동 분양권 거래 있어?' — 대표 원칙: 있는 자료를 날짜와 함께) */
+    if (!a.name) {
+      const dn = a.dong || (String(a.region || '').split(/\s+/).find(w => /(동|\d가|읍|면)$/.test(w) && (ix.c || []).some(c => c.dong === w)) || '');
+      const all = (ix.c || []).slice().sort((x, y) => String(y.last).localeCompare(String(x.last)));
+      const inD = dn ? all.filter(c => c.dong === dn) : all, use = (inD.length ? inD : all).slice(0, 6);
+      const dt = d => String(d || '').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3');
+      const head = `${ix.gn || ''}${dn ? ' ' + dn : ''} 분양권·입주권 단지 — 최근 거래 순${dn && !inD.length ? ` (${dn}에는 공개된 분양권·입주권 거래가 없어 ${ix.gn} 전체)` : ''}`;
+      return { ok: false, why: 'need', need: ['name'], ask: { key: 'name', t: '어느 단지 분양권(입주권)인가요?', why: '이걸 여쭤보는 이유: 웃돈은 단지·주택형마다 달라요' },
+        value: { head, cands: use.map(c => ({ name: c.nm, dong: c.dong, n: c.n, presale: c.nb, ticket: c.ni, first: dt(c.first), last: dt(c.last) })), msg: '단지 목록(cands — 거래 수·첫/마지막 계약일)을 먼저 보여 주고 어느 단지인지 물으세요' },
+        basis: use.map(c => `${c.nm}(${c.dong}) 분양권 ${c.nb}건·입주권 ${c.ni}건 · 마지막 계약 ${dt(c.last)}`) };
+    }
     const cx = P.findComplex(ix, String(a.name), a.dong || ''); if (!cx) return { ok: false, why: 'notfound', value: { code, name: a.name, cands: (ix.c || []).slice(0, 5).map(x => x.nm) } };
     const ys = P.yearsFor(ix, a.from || '', a.to || '', cx); let rows = [];
     for (const y of ys) { const j = await L('silv/' + code + '/' + y); if (j && j.rows) rows = rows.concat(j.rows); }

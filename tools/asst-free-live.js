@@ -33,13 +33,13 @@ const INIT = v2 => {
   Object.defineProperty(window, 'JDJ_ASST_V2', { configurable: true, get() { return H2; }, set(v) {
     H2 = v; if (!v || !v.create || v.__w) return; const c0 = v.create; v.__w = 1;
     v.create = function (o) { const h = c0.call(this, o), h0 = h.handle; h.handle = async function (t, s, i) { const t0 = Date.now(); const r = await h0.call(this, t, s, i);
-      try { const tr = (r && r.trace) || {}; window.__TR.push({ v2: tr.v2 ? 1 : 0, v2fb: tr.v2fb || '', t: String(t).slice(0, 80), ms: Date.now() - t0, live: !!tr.live, won: tr.won || 0, model: tr.model || '', tools: tr.tools || [], rounds: tr.rounds || 0, fixed: tr.fixed || 0, dropped0: (tr.dropped0 || []).map(d => d.n), fb: (r && r.fallback) || '', first: tr.lat && tr.lat.first || null }); } catch (e) {}
+      try { const tr = (r && r.trace) || {}; window.__TR.push({ v2: tr.v2 ? 1 : 0, v2fb: tr.v2fb || '', t: String(t).slice(0, 80), ms: Date.now() - t0, live: !!tr.live, won: tr.won || 0, model: tr.model || '', tools: tr.tools || [], rounds: tr.rounds || 0, fixed: tr.fixed || 0, dropped0: (tr.dropped0 || []).map(d => d.n), fb: (r && r.fallback) || '', first: tr.lat && tr.lat.first || null, lt: tr.lat ? { tool: tr.lat.tool || 0, srv: tr.lat.srv || [] } : null }); } catch (e) {}
       return r; }; return h; };
   } });
   Object.defineProperty(window, 'JDJ_HYBRID', { configurable: true, get() { return H; }, set(v) {
     H = v; if (!v || !v.create || v.__w) return; const c0 = v.create; v.__w = 1;
     v.create = function (o) { const h = c0.call(this, o), h0 = h.handle; h.handle = async function (t, s, i) { const t0 = Date.now(); const r = await h0.call(this, t, s, i);
-      try { const tr = (r && r.trace) || {}; window.__TR.push({ t: String(t).slice(0, 80), ms: Date.now() - t0, live: !!tr.live, won: tr.won || 0, model: tr.model || '', tools: tr.tools || [], rounds: tr.rounds || 0, fixed: tr.fixed || 0, dropped0: (tr.dropped0 || []).map(d => d.n), fb: (r && r.fallback) || '', consult: tr.consult || 0, first: tr.lat && tr.lat.first || null }); } catch (e) {}
+      try { const tr = (r && r.trace) || {}; window.__TR.push({ t: String(t).slice(0, 80), ms: Date.now() - t0, live: !!tr.live, won: tr.won || 0, model: tr.model || '', tools: tr.tools || [], rounds: tr.rounds || 0, fixed: tr.fixed || 0, dropped0: (tr.dropped0 || []).map(d => d.n), fb: (r && r.fallback) || '', consult: tr.consult || 0, first: tr.lat && tr.lat.first || null, lt: tr.lat ? { tool: tr.lat.tool || 0, srv: tr.lat.srv || [] } : null }); } catch (e) {}
       return r; }; return h; };
   } });
 };

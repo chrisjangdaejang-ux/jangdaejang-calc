@@ -56,6 +56,7 @@
     let from, till, said;
     let m = /^m(\d{1,2})$/.exec(key);
     if (m) { const n = Math.max(1, Math.min(36, +m[1])); from = ymAdd(to, -(n - 1)); till = to; said = `최근 ${n === 12 ? '1년' : n + '개월'}`; }
+    else if (key === 'all') { from = '000000'; till = to; said = '공개 자료 전체 기간'; }   // 최근 거래가 없을 때 이전 거래 참고(대표 12/24 22:05)
     else if (key === 'ty') { from = `${Y}01`; till = to; said = '올해'; }
     else if (key === 'ly') { from = `${Y - 1}01`; till = `${Y - 1}12`; said = '작년'; }
     else if (key === 'lly') { from = `${Y - 2}01`; till = `${Y - 2}12`; said = '재작년'; }
