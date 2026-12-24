@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<script src="../assets/check-core.js?v=16"></script>
+<script src="../assets/check-core.js?v=17"></script>
 <script>/* 공유하기(안드로이드 [공유] → [집예보])로 받은 글: 다른 스크립트(통계 포함)가 주소를 읽기 전에 꺼내 두고, 주소창에서 바로 지워요(금액이 주소에 남지 않게). 서버·통계로 보내지 않아요. */
 (function () { try { var r = window.JDJ_CHECK.readShare(location.search, location.pathname, location.hash); if (r.text) { window.__JDJ_SHARED = r.text; history.replaceState(null, '', r.clean); } } catch (e) {} })();</script>
 <link rel="manifest" href="../manifest.webmanifest">
@@ -387,7 +387,10 @@ async function findApt(query, locationHint) {
   if ((dong || sgg) && (!byKey.size || (dong && !sgg && !sido) || (locationHint.name && !exactIn))) {
     const A = window.JDJ_ASK, nameGroups = await A.nameGroups().catch(() => null);
     const light = nameGroups ? CK.inRegion([...nameGroups.values()], { dong, sgg }, locationHint.name, sggName).filter(d => matchesPlace(d) && matchesNumber(d))
-      .filter(d => !wideOnly || ((!haveCodes.has(d.code) || !exactIn) && normN(d.apt) === normN(locationHint.name))).slice(0, 6) : [];
+      .filter(d => !wideOnly || (normN(d.apt) === normN(locationHint.name) && (!haveCodes.has(d.code) || !exactIn || /\(/.test(d.apt))))
+      /* ↑ 글 '이매동 아름마을' — 같은 동에 아름마을(건영·태영·풍림·삼호·효성·두산·선경·한성) 8곳인데 이름 찾기 후보는 6개뿐이라 진짜 단지가 빠짐(화면 실사용 시험 12/24).
+         괄호만 다른 같은 이름 단지는 이미 찾은 시·군·구 안이어도 더해요 */
+      .slice(0, 10) : [];
     const sds = [...new Set(light.map(d => d.sd).filter(Boolean))];
     if (sds.length && A.loadSido) await Promise.all(sds.map(sd => A.loadSido(sd).catch(() => null)));
     const G = (A.groups && A.groups()) || new Map();

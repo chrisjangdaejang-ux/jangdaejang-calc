@@ -9,7 +9,7 @@ let pass = 0, fail = 0;
 const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  실패:', n, got === undefined ? '' : JSON.stringify(got)); } };
 const html = fs.readFileSync(path.join(ROOT, 'check/index.html'), 'utf8');
 check('동만 쓴 글(시·군·구·시·도 없음)도 전국 목록에서 같은 동·이름 단지를 더 찾음', /if \(\(dong \|\| sgg\) && \(!byKey\.size \|\| \(dong && !sgg && !sido\) \|\| \(locationHint\.name && !exactIn\)\)\) \{/.test(html));
-check('이미 찾은 단지가 있으면 다른 시·군·구의 이름이 똑같은 단지만 더함(같은 동네 비슷한 이름은 안 더함)', /\.filter\(d => !wideOnly \|\| \(\(!haveCodes\.has\(d\.code\) \|\| !exactIn\) && normN\(d\.apt\) === normN\(locationHint\.name\)\)\)/.test(html));
+check('이미 찾은 단지가 있으면 다른 시·군·구의 이름이 똑같은 단지만 더함(같은 동네 비슷한 이름은 안 더함 · 12/24 괄호만 다른 같은 이름 단지는 같은 시·군·구도)', /\.filter\(d => !wideOnly \|\| \(normN\(d\.apt\) === normN\(locationHint\.name\) && \(!haveCodes\.has\(d\.code\) \|\| !exactIn \|\| \/\\\(\/\.test\(d\.apt\)\)\)\)/.test(html));
 check('그 동 안 이름 맞는 단지가 하나 또는 글과 똑같은 이름이 하나일 때만 바로 고름', /let selected = selectionIsClear \? list\[0\] : inReg\.length === 1 \? inReg\[0\] : exact\.length === 1 \? exact\[0\] : null;/.test(html));
 check('오피스텔·빌라 글: 시·군·구 없이 동만 쓰면 그 동이 있는 시·군·구를 찾음(12/21)', /if \(!g && p\.dong\) \{ fd = await sggFromDong\(p\.dong, text\); g = fd\.g; \}/.test(html));
 console.log(`동만 쓴 글 지역 찾기 코드 확인: ${pass}개 통과, ${fail}개 실패`);
