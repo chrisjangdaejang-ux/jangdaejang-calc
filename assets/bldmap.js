@@ -34,6 +34,9 @@
 
   const CSS = `
 body.bm .mwrap{background:#EEF1F4}
+.bm-top .bm-bar{gap:5px}
+.bm-top .krow{margin-bottom:0}
+@media(max-width:899px){.bm-top{gap:4px;padding-top:5px;padding-bottom:5px}.bm-top .bm-r{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.bm-top .bm-r::-webkit-scrollbar{display:none}.bm-top .bm-hint{display:none}}
 .bm-top .row1{max-width:none}
 .bm-top .bm-r{display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:860px;width:100%;margin:0 auto}
 .bm-top .seg button{padding:0 12px}
@@ -126,7 +129,10 @@ body.bm .mwrap{background:#EEF1F4}
 .legend .lgpill .lgdots i{width:7px;height:7px;border-radius:50%}
 @media(min-width:1024px){body.bm .mwrap{margin-bottom:0}}
 @media(min-width:900px){
-  .bm-top{flex-direction:row;align-items:center;gap:6px;flex-wrap:nowrap}
+  .bm-top{flex-direction:row;align-items:center;gap:6px;flex-wrap:wrap}
+  .bm-top>.bm-bar{flex:1 1 100%;flex-direction:row;align-items:center;flex-wrap:nowrap;gap:8px}
+  .bm-top>.bm-bar .srch{flex:0 1 300px;min-width:220px;max-width:320px;margin:0}
+  .bm-top>.bm-bar .krow{order:0;flex:1 1 auto;min-width:0;margin:0}
   .bm-top .bm-r{width:auto;max-width:none;margin:0;flex:none;flex-wrap:nowrap;gap:4px}
   .bm-top .row1{margin:0;max-width:none;flex:1 1 auto;min-width:0;gap:6px;overflow:hidden}
   .bm-top .row1>.cr-box{flex:1 1 auto;min-width:0;overflow:hidden}
@@ -181,11 +187,14 @@ body.bm .mwrap{background:#EEF1F4}
   /* ---------- 화면 뼈대 ---------- */
   function shell() {
     const st = document.createElement('style'); st.id = 'bmCss'; st.textContent = CSS; document.head.appendChild(st);
-    document.body.classList.remove('lay-split'); document.body.classList.add('bm');
+    document.body.classList.remove('lay-split'); document.body.classList.add('bm', 'kx');   // kx: 종류 줄이 머리줄 '아파트 | 상가·건물' 전환을 대신함(아파트 지도와 같은 체계)
     const h1 = document.querySelector('.top h1.badge'); if (h1) h1.textContent = LAND() ? '땅 지도' : '상가·건물 지도';
     document.title = (LAND() ? '땅 실거래 지도' : '상가·건물 실거래 지도') + ' | ' + (CFG.SITE_NAME || '집예보');
     $('mwrap').innerHTML = `<div id="map" role="application" aria-label="${LAND() ? '땅 거래 지도' : '상가·건물 거래 지도'}"></div>
-  <div class="mtop bm-top">${BACK ? `<div class="bm-r"><a class="bm-back" href="${esc(SITE + BACK)}">← 결과로 돌아가기</a></div>` : ''}<div class="bm-r" id="bmR1"></div><div class="row1"><div class="fil" id="fil" data-chiprow="필터 더보기"></div><div class="mtools bm-fs"><button type="button" class="mtool-btn" id="bmFullBtn" aria-pressed="false" aria-label="지도 전체보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>전체보기</span></button></div></div></div>
+  <div class="mtop bm-top"><div class="mbar bm-bar"><div class="srch"><div class="box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+    <input id="q" type="search" enterkeyhint="search" placeholder="${LAND() ? '동·읍·면·지목으로 토지 찾기 (예: 장흥군 임야)' : '동·용도·종류로 찾기 (예: 논현동 근린생활)'}" autocomplete="off" aria-label="${LAND() ? '토지 찾기' : '상가·건물 찾기'}">
+    <button type="button" class="clr" id="qClr" hidden aria-label="검색어 지우기">지우기</button></div><ul class="sres" id="sres" aria-live="polite"></ul></div>
+    <div class="krow" id="krow" role="group" aria-label="부동산 종류">${kindRow()}</div></div>${BACK ? `<div class="bm-r"><a class="bm-back" href="${esc(SITE + BACK)}">← 결과로 돌아가기</a></div>` : ''}<div class="bm-r" id="bmR1"></div><div class="row1"><div class="fil" id="fil" data-chiprow="필터 더보기"></div><div class="mtools bm-fs"><button type="button" class="mtool-btn" id="bmFullBtn" aria-pressed="false" aria-label="지도 전체보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>전체보기</span></button></div></div></div>
   <button type="button" class="mlist-open" id="bmOpen" aria-label="목록 펼치기">▶ 목록</button>
   <button type="button" class="map-fs-exit" id="bmFsExit" aria-label="전체보기 닫기">축소 (Esc)</button>
   <div class="mside">
@@ -200,6 +209,68 @@ body.bm .mwrap{background:#EEF1F4}
     controls();
     legend();
     bindShell();
+    bindSearch();
+  }
+  /* 종류 줄(아파트 지도와 같은 줄 — assets/map-kinds.js KINDS): 상가·건물·토지는 이 화면(거래 하나씩), 나머지는 같은 지도의 그 종류로 */
+  function kindRow() {
+    const K = window.JDJ_MAPK; if (!K) return '';
+    return K.KINDS.map(k => { const on = (k.id === 'bld' && !LAND()) || (k.id === 'land' && LAND());
+      const href = k.id === 'bld' ? './?k=bld' : k.id === 'land' ? './?k=land' : k.id === 'all' ? './' : './?kd=' + k.id;
+      return `<a class="chip kc${on ? ' on' : ''}" href="${href}"${on ? ' aria-current="page"' : ''}${k.c ? ` style="--kc:${k.c}"` : ''} data-track="map_kind_${k.id}">${k.tag ? `<i class="ktag" aria-hidden="true">${esc(k.tag)}</i>` : ''}${esc(k.t)}</a>`; }).join('');
+  }
+  /* ---------- 찾기(assets/map-bld.js — 아파트 지도 검색창과 같은 규칙) ----------
+     동·읍·면·시·군·구 이름, 용도(근린생활·업무·판매·숙박·공장·창고), 종류(구분상가·통건물·토지 지목). 번지·도로명 번호는 국토교통부가 가려 공개해서 동으로만 찾아요 */
+  let BJDP = null, SQ = 0, SQT = 0;
+  const bjd = () => BJDP || (BJDP = J(SITE + 'assets/bjd.json?v=1'));
+  const kItems = (g, kind) => { const f = FILES[g]; if (!f || f.st !== 'ok') return []; const MB = window.JDJ_MAPB;
+    return kind === 'land' ? MB.landItems(f.doc, g, dongRows(g), gCenter(g)) : MB.bldItems(f.doc, g, f.deals, dongRows(g), gCenter(g)); };
+  async function search(tries) {
+    const my = ++SQ, t = $('q').value.trim(), out = $('sres'), MB = window.JDJ_MAPB;
+    $('qClr').hidden = !t;
+    if (!t || !MB) { out.innerHTML = ''; return; }
+    if (t.replace(/\s/g, '').length < 2) { out.innerHTML = '<li class="msg">두 글자 이상 적어 주세요.</li>'; return; }
+    const B = await bjd(); if (my !== SQ) return;
+    if (!B || !IDX || !MAP) { out.innerHTML = '<li class="msg">지도를 불러오는 중이에요…</li>'; return; }
+    const q = MB.parse(t); if (!q.kind) q.kind = LAND() ? 'land' : 'bld';
+    const P = MB.places(B, q), cond = MB.condText(q);
+    let gs = P.gs.filter(g => IDX.sgg[g]);
+    if (!gs.length && !q.place.length) gs = visibleG(MAP.bounds(), 0.1, 0).slice(0, 12);
+    const head = q.addr ? '<li class="msg">상가·건물·토지 거래는 국토교통부가 지번을 가리거나 일부만 공개해서 번지로는 찾지 못해요. 적어 주신 동네로 찾았어요.</li>' : '';
+    const simRows = sim => sim.length ? `<li class="msg">이름이 비슷한 동이에요</li>` + sim.map(x => `<li><button type="button" data-bq="${esc((B.g[x.g] || '') + ' ' + x.dong)}"><b>${esc(x.dong)}</b><small>${esc((B.sd[x.g.slice(0, 2)] || [])[1] || '')} ${esc(B.g[x.g] || '')}</small></button></li>`).join('') : '';
+    if (!gs.length) { out.innerHTML = head + `<li class="msg">'${esc(t)}'(으)로 찾은 동네가 없어요. 동·읍·면이나 시·군·구 이름을 확인해 주세요.</li>` + simRows(MB.similar(B, q, 5)); return; }
+    const wait = ensure(gs.slice(0, 12));
+    if (wait && (tries || 0) < 40) { out.innerHTML = '<li class="msg">거래 자료를 불러오는 중이에요…</li>'; clearTimeout(SQT); SQT = setTimeout(() => { if (my === SQ) search((tries || 0) + 1); }, 250); return; }
+    const items = []; gs.slice(0, 12).forEach(g => items.push(...kItems(g, q.kind)));
+    const list = MB.find(items, q, P, 12);
+    SROWS = list.map(x => x.it);
+    if (!list.length) { const near = gs.slice(0, 1).flatMap(g => kItems(g, q.kind).slice(0, 3));
+      out.innerHTML = head + `<li class="msg">'${esc(t)}'(으)로 찾은 ${q.kind === 'land' ? '토지' : '상가·건물'} 거래가 없어요(최근 ${MB.YR}년${cond ? ', ' + esc(cond) : ''}).</li>` + simRows(MB.similar(B, q, 4))
+        + (near.length ? '<li class="msg">이 지역에서 거래가 많은 동네예요</li>' + near.map(it => `<li><button type="button" data-bq="${esc(sggName(it.code) + ' ' + it.dong + (q.kind === 'land' ? ' 토지' : ' 상가'))}"><b>${esc(it.dong)}</b><small>${esc(sggName(it.code))} · 최근 ${MB.YR}년 ${it.n.toLocaleString()}건</small></button></li>`).join('') : ''); return; }
+    const T0 = MB.KIND[q.kind];
+    out.innerHTML = head + list.map(({ it, n }, i) => `<li><button type="button" data-si="${i}"><b><i class="ktag" style="background:${T0.c}">${esc(T0.tag)}</i> ${esc(it.dong)} ${esc(T0.t)}</b><small>${esc(sidoShort(it.code))} ${esc(sggName(it.code))} · 최근 ${MB.YR}년 ${it.n.toLocaleString()}건${cond && n !== it.n ? ` · ${esc(cond)} ${n.toLocaleString()}건` : ''} · 동네 위치</small></button></li>`).join('');
+    if (SENTER && list.length === 1) { SENTER = false; pickSearch(0); }
+    SENTER = false;
+  }
+  let SROWS = [], SENTER = false;
+  function pickSearch(i) {
+    const it = SROWS[i], MB = window.JDJ_MAPB; if (!it) return;
+    const q = MB.parse($('q').value);
+    if ((it.kind === 'land') !== LAND()) { location.href = SITE + 'map/?' + MB.detailQuery(it, q); return; }
+    if (!LAND()) { S.us = q.use || ''; if (q.ty) S.types = { c: q.ty === 'c', g: q.ty === 'g' }; } else S.jm = q.jimok || '';
+    controls(); legend();
+    $('sres').innerHTML = ''; $('q').blur();
+    MAP.setView(it.lat, it.lng, LAND() ? 14 : 15);
+    openCard({ g: it.code, dong: it.dong }); saveUrl();
+    if (window.jdjStat) jdjStat('feature_use', { feature: LAND() ? 'bmap_search_land' : 'bmap_search' });
+  }
+  function bindSearch() {
+    const qi = $('q'); if (!qi) return;
+    qi.addEventListener('input', () => { clearTimeout(SQT); SQT = setTimeout(() => search(0), 220); });
+    qi.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); SENTER = true; search(0); } if (e.key === 'Escape') { SQ++; $('sres').innerHTML = ''; } });
+    $('qClr').onclick = () => { qi.value = ''; search(0); qi.focus(); };
+    $('sres').addEventListener('click', e => { const b = e.target.closest('button[data-si]'); if (b) { pickSearch(+b.dataset.si); return; }
+      const bq = e.target.closest('button[data-bq]'); if (bq) { qi.value = bq.dataset.bq; search(0); } });
+    document.addEventListener('pointerdown', e => { if (!e.target.closest('.srch')) $('sres').innerHTML = ''; }, true);
   }
   function controls() {
     const seg = (id, items, cur, label) => `<div class="seg" role="group" aria-label="${label}" id="${id}">${items.map(([v, t]) => `<button type="button" data-v="${v}" class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}">${t}</button>`).join('')}</div>`;
