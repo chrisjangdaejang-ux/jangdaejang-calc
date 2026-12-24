@@ -141,7 +141,11 @@ const call = (a, E) => TL.run({ id: 'b', tool: 'budget_search', args: a }, E || 
   /* 5차 매트릭스: 매매 후보에 같은 단지·같은 평형 실제 전세 중간값(전세 찾기와 같은 파일·함수) + 매매−전세 */
   { const rr = await call({ deal: 'sale', max: 150000, region: '노원구', n: '10' }), its = (rr.value && rr.value.items) || [];
     const hit = its.find(x => x.jeonse_med > 0);
-    check('매매 후보: 같은 평형 전세 실거래 중간값·매매−전세(있는 단지만) · 줄 글에도', rr.ok && hit && hit.gap_real === hit.price - hit.jeonse_med && /^\d{6}$/.test(hit.jeonse_at) && rr.value.rows.some(t => /같은 평형 전세 실거래 중간값 .+ · 매매−전세 /.test(t)), its.slice(0, 3)); }
+    check('매매 후보: 같은 평형 전세 실거래 중간값·매매−전세(있는 단지만) · 줄 글에도', rr.ok && hit && hit.gap_real === hit.price - hit.jeonse_med && /^\d{6}$/.test(hit.jeonse_at) && rr.value.rows.some(t => /같은 평형 전세 신규 계약 중간값 .+ · 매매−전세\(신규 기준\) /.test(t)), its.slice(0, 3));
+    /* #609 반례(ChatGPT 8043628687): 같은 단지·84㎡·같은 달 갱신 1억·1.1억, 미기재 1.2억, 신규 3억·3.2억 → 신규 중간값 3.1억(섞은 값 1.2억 아님) · 갱신·미기재는 따로 · 신규 없으면 차액 없음 */
+    const J = B.jeonOf([[20261110, 84, 3, 10000, 0, 1], [20261111, 84, 4, 11000, 0, 1], [20261112, 84, 5, 12000, 0, 2], [20261113, 84, 6, 30000, 0, 0], [20261114, 84, 7, 32000, 0, 0], [20261115, 84, 8, 3000, 100, 0], [20250101, 84, 2, 9000, 0, 0]], '202611');
+    const J0 = B.jeonOf([[20261110, 84, 3, 10000, 0, 1]], '202611');
+    check('매매 후보 전세: 신규 계약 중간값만(3.1억) · 갱신 1.05억 2건·미기재 1건 따로 · 월세·6개월 밖 제외 · 신규 없으면 값 없음', J && J.v === 31000 && J.n === 2 && J.renew === 10500 && J.rn === 2 && J.un === 1 && J.from === '20261110' && J0 && J0.v === null && J0.rn === 1, { J, J0 }); }
   /* 대표 12/24 10:51 '상계동에서 5억원으로 투자하면 좋을 아파트는?' — 동 이름(region '상계동')을 못 알아들어 need region → 일반론만 하던 것 */
   { const r1 = await call({ deal: 'sale', max: 120000, region: '상계동', sort: 'value', n: '5' }), r2 = await call({ deal: 'sale', max: 120000, region: '노원구 상계동' }), r3 = await call({ deal: 'sale', max: 150000, region: '신사동' }), r4 = await call({ deal: 'jeonse', max: 60000, region: '상계동' });
     const it = (r1.value && r1.value.items) || [];

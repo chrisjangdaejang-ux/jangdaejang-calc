@@ -162,7 +162,7 @@
     const ratios = deal === 'wolse' ? [] : Object.keys(A).filter(k => P[k]).map(k => median(A[k]) / median(P[k]) - 1);
     const by = GROUPS.map(g => { const xs = rec.filter(x => grpOf(x.a) === g); return { g, n: xs.length, dep: median(xs.map(x => x.dep)), mo: median(xs.map(x => x.mo)) }; });
     const mon = []; for (let i = last - 5; i <= last; i++) mon.push({ i, n: tr.filter(x => mIdx(x.d) === i).length });
-    return { n: rec.length, dep: median(rec.map(x => x.dep)), mo: median(rec.map(x => x.mo)), by, chg: ratios.length >= 5 ? median(ratios) : null, nCmp: ratios.length, jr: median(jrs), mon, last, from: last - 2, recent: tr.sort((a, b) => b.d - a.d) };
+    return { n: rec.length, dep: median(rec.map(x => x.dep)), mo: median(rec.map(x => x.mo)), by, chg: ratios.length >= 5 ? median(ratios) : null, nCmp: ratios.length, jr: median(jrs), jrN: jrs.length, mon, last, from: last - 2, recent: tr.sort((a, b) => b.d - a.d) };
   }
   const pctS = r => (r >= 0 ? '+' : '−') + Math.abs(Math.round(r * 1000) / 10).toFixed(1) + '%';
   const flowS = (chg, n) => chg == null ? '' : `${Math.abs(chg) < 0.005 ? '보합' : chg > 0 ? '오름' : '내림'} ${pctS(chg)}`;
@@ -328,7 +328,8 @@
       const v = hi && hi.dep ? hi.dep : S.dep;
       head = budget ? `${where}에서 아파트 전세로 들어가려면 ${G0 && hi && hi.dep ? G0.t + ' 기준 ' : ''}중간 ${wonR(v)} 정도예요` : `${where} 아파트 ${G0 && hi && hi.dep ? G0.t + ' ' : ''}전세는 최근 3개월 중간 ${wonR(v)}이에요`;
       nums = [{ k: G0 && hi && hi.dep ? `${G0.t} 전세 중간값` : '전세 중간값', v: wonR(v), s: `${ymK(S.from)}~${S.last % 12 + 1}월 계약 ${(G0 && hi && hi.dep ? hi.n : S.n).toLocaleString('ko-KR')}건` }];
-      if (jr) nums.push({ k: '전세가율', v: `${Math.round(jr * 1000) / 10}%`, s: '매매가 대비 전세금' });
+      /* 전세가율 정의·표본(독립 검증 5차 판정 MX-L1#4: 44.9%의 면적·짝 수·기간이 없어 단순 중간값 비율 55.0%와 구분이 안 되던 것) — 면적 구간 값이 아님 */
+      if (jr) nums.push({ k: '전세가율(같은 단지·평형 짝)', v: `${Math.round(jr * 1000) / 10}%`, s: gj && gj[0] > 0 ? '시·군·구 전체 · 같은 단지·같은 평형의 매매·전세 중간값 짝으로 낸 값(면적 구간별 아님) — 지역 매매·전세 중간값끼리 나눈 값과 다른 지표' : `단지·평형 ${(S.jrN || 0).toLocaleString('ko-KR')}곳의 전세가율 중간값(같은 평형 매매·전세 짝, 면적 구간별 아님) — 지역 매매·전세 중간값끼리 나눈 값과 다른 지표` });
       if (S.chg != null) nums.push({ k: '직전 3개월보다', v: flowS(S.chg), s: `같은 단지·평형 ${S.nCmp}곳 비교` });
       nums.push({ k: '최근 3개월 계약', v: `${S.n.toLocaleString('ko-KR')}건`, s: '신규·갱신 포함' });
       ex2 = S.by.filter(x => x.n).map(x => [`${x.g.t}(${x.g.s})`, `${wonR(x.dep)} · ${x.n}건${x.n < 5 ? '(표본 적음)' : ''}`]);

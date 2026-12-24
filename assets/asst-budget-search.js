@@ -14,6 +14,7 @@
   const PLACE = { '코엑스': '삼성', '무역센터': '삼성', '테헤란로': '선릉', '여의도': '여의도', '광화문': '광화문', '시청': '시청', '판교테크노밸리': '판교', '판교': '판교', '강남': '강남', '종로': '종로3가', '을지로': '을지로입구', '성수': '성수', '마곡': '마곡', '가산디지털단지': '가산디지털단지', '구로디지털단지': '구로디지털단지', '서울숲': '서울숲', '용산': '용산', '잠실': '잠실', '서면': '서면', '해운대': '해운대', '센텀시티': '센텀시티', '동대구': '동대구', '반월당': '반월당' };
   const won = m => { m = Math.round(+m || 0); const e = Math.floor(m / 10000), r = m % 10000; return e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`; };
   const ymKo = ym => { const s = String(ym || ''); return s.length >= 6 ? `${s.slice(0, 4)}년 ${+s.slice(4, 6)}월` : s; };
+  const ymdKo = d => { const s = String(d || ''); return s.length >= 8 ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6, 8)}` : ymKo(s); };
   const med = a => { const v = a.filter(x => x > 0).sort((x, y) => x - y); return v.length ? (v.length % 2 ? v[(v.length - 1) / 2] : Math.round((v[v.length / 2 - 1] + v[v.length / 2]) / 2)) : 0; };
   const ymAdd = (ym, n) => { const y = +String(ym).slice(0, 4), m = +String(ym).slice(4, 6) - 1 + n; return String(y + Math.floor(m / 12)) + String(((m % 12) + 12) % 12 + 1).padStart(2, '0'); };
   const ymDiff = (a, b) => (+String(b).slice(0, 4) - +String(a).slice(0, 4)) * 12 + (+String(b).slice(4, 6) - +String(a).slice(4, 6));
@@ -21,6 +22,19 @@
   const keyOf = (c, d, j, n) => [c, d, j, n].join('|');
 
   /** 월별 배열 [시작 칸, 값…](기준 달 m0, 마지막 달 to) → 최근 3개월 안 가장 늦은 0 아닌 값 { v, ym } | null */
+  /* 같은 평형 전세 계약을 계약 구분별로(독립 검증 #609 댓글 8043628687: 월 중간값은 신규·갱신·미기재가 섞여 갱신 1억대가 신규 3억대를 끌어내림).
+     원자료 계약 목록 u[10] = [계약일, 전용, 층, 보증금, 월세, 0 신규·1 갱신·2 미기재, …](engine rent_site.py) — 자료 마지막 달부터 6개월 안 전세(월세 0)만.
+     매매−전세(gap_real)는 신규 계약 중간값으로만 — 신규가 없으면 내지 않고 갱신·미기재 값은 따로 밝힘(지금 세입자 보증금은 이 값과 다를 수 있음) */
+  function jeonOf(list, to) {
+    if (!Array.isArray(list) || !/^\d{6}$/.test(String(to || ''))) return null;
+    const y = +String(to).slice(0, 4), m = +String(to).slice(4, 6), fromN = (m > 5 ? y * 100 + m - 5 : (y - 1) * 100 + m + 7) * 100 + 1, toN = +to * 100 + 31;
+    const js = list.filter(c => Array.isArray(c) && +c[0] >= fromN && +c[0] <= toN && +c[3] > 0 && !(+c[4] > 0));
+    if (!js.length) return null;
+    const med = a => { const b = a.map(c => +c[3]).sort((p, q) => p - q), k = b.length >> 1; return b.length % 2 ? b[k] : Math.round((b[k - 1] + b[k]) / 2); };
+    const by = t => js.filter(c => +c[5] === t), nw = by(0), rn = by(1), uk = by(2), dts = js.map(c => +c[0]).sort((p, q) => p - q);
+    const ymOf = d => String(d).slice(0, 6);
+    return { v: nw.length ? med(nw) : null, n: nw.length, renew: rn.length ? med(rn) : null, rn: rn.length, unk: uk.length ? med(uk) : null, un: uk.length, ym: ymOf(nw.length ? Math.max(...nw.map(c => +c[0])) : dts[dts.length - 1]), from: String(dts[0]), to: String(dts[dts.length - 1]) };
+  }
   function lastIn(arr, m0, to, back) {
     if (!Array.isArray(arr) || arr.length < 2) return null;
     const st = +arr[0] || 0, N = ymDiff(m0, to) + 1;
@@ -225,7 +239,7 @@
       const rd = await Promise.all(gs.map(g => Promise.resolve(E.loadNR('rent', g)).then(doc => ({ g, doc })).catch(() => ({ g, doc: null }))));
       for (const { g, doc } of rd) {
         if (!doc || !Array.isArray(doc.units)) continue; const dTo = String(doc.to || ''), m0 = String(doc.m0 || '');
-        for (const r of top.filter(x => x.code === g)) { const u = doc.units.find(u => u[0] === r.dong && u[1] === r.apt && (u[3] || '') === (r.jibun || '') && u[2] === r.band); const v = u && lastIn(u[7], m0, dTo, 6); if (v) r.jeon = { v: v.v, ym: v.ym }; }
+        for (const r of top.filter(x => x.code === g)) { const u = doc.units.find(u => u[0] === r.dong && u[1] === r.apt && (u[3] || '') === (r.jibun || '') && u[2] === r.band); if (u) { const J = jeonOf(u[10], dTo); if (J) r.jeon = J; } }
       }
     }
     const SORT_KO = { best: F ? `${tgtName} 출퇴근을 우선한 추천 순(통근·넓이·거래 수 함께)` : '추천 순(넓이·예산 활용·거래 수 함께)', area: '넓은 면적 순', cheap: `${deal === 'sale' ? '매매가' : deal === 'jeonse' ? '전세금' : '보증금'} 낮은 순`, commute: '통근 시간 짧은 순', trades: '거래 많은 순', value: '집예보 통계 순(1년 가격 흐름·거래 활발·세대수·연식·넓이 함께 — 미래 가격 예측 아님)', price: '예산 상한에 가까운(가격 높은) 순' , gap: '갭(매매 − 전세 어림) 낮은 순' };
@@ -242,7 +256,7 @@
       const cm = r.cm ? ` · ${r.cm.board}(${r.cm.line}) 도보 ${r.cm.walk}분 → ${tgtName} 약 ${r.cm.min}분(추정 ${r.cm.lo}~${r.cm.hi}분${r.cm.xfers ? `, 환승 ${r.cm.xfers}번` : ', 환승 없음'})` : '';
       const vx = sort === 'value' && deal === 'sale' ? `${r.chg != null ? ` · 1년 ${r.chg > 0 ? '+' : ''}${r.chg}%(같은 평형)` : ' · 1년 비교 거래 없음'}${r.hh ? ` · ${r.hh.toLocaleString('ko-KR')}세대` : ''}${r.by ? ` · ${r.by}년 준공` : ''}` : '';
       /* 투자 지표(대표 12/24 '상계동 5억 투자'): items 의 jr_pct·jeonse_est·gap_est 와 같은 값 · 정비사업 이름 */
-      const inv = deal === 'sale' ? `${r.jeon ? ` · 같은 평형 전세 실거래 중간값 ${won(r.jeon.v)}(${ymKo(r.jeon.ym)}) · 매매−전세 ${won(r.price - r.jeon.v)}` : ''}${r.jr ? ` · 전세가율 약 ${Math.round(r.jr * 100)}%(전세 어림 ${won(Math.round(r.price * r.jr))} · 갭 ${won(Math.round(r.price * (1 - r.jr)))})` : ''}${r.rz ? ` · 정비사업: ${r.rz}` : ''}` : '';
+      const inv = deal === 'sale' ? `${r.jeon ? ` · 같은 평형 전세 ${r.jeon.v != null ? `신규 계약 중간값 ${won(r.jeon.v)}(${r.jeon.n}건${r.jeon.n < 3 ? ' — 참고' : ''}) · 매매−전세(신규 기준) ${won(r.price - r.jeon.v)}` : '신규 계약 없음'}${r.jeon.rn ? ` · 갱신 ${won(r.jeon.renew)}(${r.jeon.rn}건)` : ''}${r.jeon.un ? ` · 구분 미기재 ${r.jeon.un}건` : ''}(계약일 ${ymdKo(r.jeon.from)}~${ymdKo(r.jeon.to)})` : ''}${r.jr ? ` · 전세가율 약 ${Math.round(r.jr * 100)}%(전세 어림 ${won(Math.round(r.price * r.jr))} · 갭 ${won(Math.round(r.price * (1 - r.jr)))})` : ''}${r.rz ? ` · 정비사업: ${r.rz}` : ''}` : '';
       return `${base} — ${pr} (${basis}${r.thin ? ' · 거래 적어 참고용' : ''})${cm}${vx}${inv}`;
     };
     top.forEach(r => { const d = { code: r.code, dong: r.dong, jibun: r.jibun, apt: r.apt, sd: sid }; const href = AT && AT.danjiHref ? AT.danjiHref(d, r.band) : ''; r.href = href; r.map = 'map/?sd=' + encodeURIComponent(sid) + '&d=' + encodeURIComponent([r.code, r.dong, r.jibun, r.apt].join('|')) + '&f=1&po=1'; links.push({ t: `${r.apt} 단지 상세`, href }); });
@@ -263,7 +277,7 @@
       const cheap = overMax.sort((x, y) => x.price - y.price).filter((r, i, A) => A.findIndex(z => z.apt === r.apt && z.dong === r.dong) === i).slice(0, 3);
       return { ok: false, why: 'nomatch', value: { head: `${cond} — ${why}`, near: nm, cheapest: cheap.map((r, i) => rowTxt(r, i)), cheapest_items: cheap.map(r => ({ dong: r.dong, apt: r.apt, area: r.area, price: r.price, at: r.at, trades6: r.n })), notes: miss, next: '조건을 조금 풀어 다시 찾아 보세요: 예산 상한을 올리거나, 통근 시간 상한을 늘리거나, 평형 조건을 빼 보세요. 있는 자료로 거른 결과이고 매물이 없다는 뜻은 아니에요. 더 넓은 시·군·구로 다시 찾을 수도 있어요.' }, basis: [cond], asOf, assume, src };
     }
-    return { ok: true, value: { head: `${cond} — 후보 ${list.length}곳 중 ${top.length}곳`, rows: top.map((r, i) => rowTxt(r, i)), items: top.map(r => ({ code: r.code, jibun: r.jibun, gu: r.gu, dong: r.dong, apt: r.apt, band: r.band, area: r.area, price: r.price, ppy: r.area > 0 && r.price ? Math.round(r.price / r.area * 3.3058) : undefined, jr_pct: deal === 'sale' && r.jr ? Math.round(r.jr * 1000) / 10 : undefined, jeonse_est: deal === 'sale' && r.jr ? Math.round(r.price * r.jr) : undefined, gap_est: deal === 'sale' && r.jr ? Math.round(r.price * (1 - r.jr)) : undefined, redev: r.rz || undefined, jeonse_med: deal === 'sale' && r.jeon ? r.jeon.v : undefined, jeonse_at: deal === 'sale' && r.jeon ? r.jeon.ym : undefined, gap_real: deal === 'sale' && r.jeon ? r.price - r.jeon.v : undefined, chg1y: r.chg == null ? undefined : r.chg, hh: r.hh || undefined, built: r.by || undefined, rent: r.rent || 0, at: r.at, trades6: r.n, thin: !!r.thin, station: r.cm ? r.cm.board : '', line: r.cm ? r.cm.line : '', walk: r.cm ? r.cm.walk : 0, commute: r.cm ? r.cm.min : 0, commuteRange: r.cm ? [r.cm.lo, r.cm.hi] : null, xfers: r.cm ? r.cm.xfers : 0, others: (r.others || []).slice(0, 3).map(o => `${o.area}㎡ ${won(o.price)}`), detail: r.href, map: r.map })), total: list.length, notes: miss, sort },
+    return { ok: true, value: { head: `${cond} — 후보 ${list.length}곳 중 ${top.length}곳`, rows: top.map((r, i) => rowTxt(r, i)), items: top.map(r => ({ code: r.code, jibun: r.jibun, gu: r.gu, dong: r.dong, apt: r.apt, band: r.band, area: r.area, price: r.price, ppy: r.area > 0 && r.price ? Math.round(r.price / r.area * 3.3058) : undefined, jr_pct: deal === 'sale' && r.jr ? Math.round(r.jr * 1000) / 10 : undefined, jeonse_est: deal === 'sale' && r.jr ? Math.round(r.price * r.jr) : undefined, gap_est: deal === 'sale' && r.jr ? Math.round(r.price * (1 - r.jr)) : undefined, redev: r.rz || undefined, jeonse_med: deal === 'sale' && r.jeon && r.jeon.v != null ? r.jeon.v : undefined, jeonse_n: deal === 'sale' && r.jeon ? r.jeon.n : undefined, jeonse_renew: deal === 'sale' && r.jeon && r.jeon.renew != null ? r.jeon.renew : undefined, jeonse_renew_n: deal === 'sale' && r.jeon ? r.jeon.rn : undefined, jeonse_unk_n: deal === 'sale' && r.jeon ? r.jeon.un : undefined, jeonse_from: deal === 'sale' && r.jeon ? r.jeon.from : undefined, jeonse_to: deal === 'sale' && r.jeon ? r.jeon.to : undefined, jeonse_at: deal === 'sale' && r.jeon ? r.jeon.ym : undefined, gap_real: deal === 'sale' && r.jeon && r.jeon.v != null ? r.price - r.jeon.v : undefined, chg1y: r.chg == null ? undefined : r.chg, hh: r.hh || undefined, built: r.by || undefined, rent: r.rent || 0, at: r.at, trades6: r.n, thin: !!r.thin, station: r.cm ? r.cm.board : '', line: r.cm ? r.cm.line : '', walk: r.cm ? r.cm.walk : 0, commute: r.cm ? r.cm.min : 0, commuteRange: r.cm ? [r.cm.lo, r.cm.hi] : null, xfers: r.cm ? r.cm.xfers : 0, others: (r.others || []).slice(0, 3).map(o => `${o.area}㎡ ${won(o.price)}`), detail: r.href, map: r.map })), total: list.length, notes: miss, sort },
       basis: [cond + ` · ${SORT_KO[sort] || SORT_KO.best}`], asOf, assume, src, links,
       tbl: sort === 'value' && deal === 'sale' && !F ? { cap: `${SORT_KO.value} ${top.length}곳 · 전체 ${list.length}곳`, head: ['단지', '전용', '매매', '1년 흐름', '6개월 거래', '세대수·준공'].concat(top.some(r => r.jr) ? ['전세가율·갭(어림)'] : []),
         rows: top.map(r => [`${r.dong} ${r.apt}`, `${r.area}㎡`, won(r.price), r.chg != null ? `${r.chg > 0 ? '+' : ''}${r.chg}%` : '-', `${r.n}건`, `${r.hh ? r.hh.toLocaleString('ko-KR') + '세대' : '-'}${r.by ? ' · ' + r.by + '년' : ''}`].concat(top.some(x => x.jr) ? [r.jr ? `${Math.round(r.jr * 100)}% · 갭 ${won(Math.round(r.price * (1 - r.jr)))}` : '-'] : [])), hrefs: top.map(r => r.href || '') } : { cap: `${SORT_KO[sort] || SORT_KO.best} ${top.length}곳 · 전체 ${list.length}곳`, head: F ? ['단지', '전용', deal === 'sale' ? '매매' : deal === 'jeonse' ? '전세' : '보증금', '통근(추정)'] : ['단지', '전용', deal === 'sale' ? '매매' : deal === 'jeonse' ? '전세' : '보증금', '6개월 거래'],
@@ -544,7 +558,7 @@
       total: list.length, sortKo: SORT_KO[sort] || SORT_KO.best };
   }
 
-  const API = { run, DEAL, METRO, lastIn, normArgs, stationWord, KIND, KIND_NOTE, SIB };
+  const API = { run, DEAL, METRO, lastIn, jeonOf, normArgs, stationWord, KIND, KIND_NOTE, SIB };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_BSEARCH = API;
 })(typeof window !== 'undefined' ? window : globalThis);

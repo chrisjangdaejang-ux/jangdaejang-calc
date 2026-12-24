@@ -188,6 +188,36 @@ function fakeGw(calls, finalOf) {
     await H.handle('취득세까지 포함하면?', null, { turns: [{ r: 'u', t: '산들마을 서광 시세' }, { r: 'b', t: r1.msgs[0].hy.t }] });
     const cx = (F.sent.slice(n1).find(b => b.start) || {}).start.ctx || '';
     check('㉒ 단지 결과 값(price·jeonse·jr_pct) 다음 턴 자료에 · 지번 없음', /"price":35000/.test(cx) && /"jeonse":27500/.test(cx) && /"jr_pct":78.6/.test(cx) && !/692/.test(cx), cx); }
+  /* ㉓ 사람별 통장(ChatGPT 4차 CEO-CEO#4 P0 '배우자 통장은 없어요' → 본인 7년 2개월 0점) · 대화 전체 사용자 말(5차 MX-L1#20 무주택 7년·부양가족 2명 다시 묻기) */
+  { const seen = []; const TLc = { NAMES: ['chungyak'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async c => { seen.push(Object.assign({}, c.args)); return { ok: false, why: 'need', need: ['x'] }; } };
+    const go = async (txt, users, args) => { seen.length = 0; await V2.create({ gw: fakeGw([['chungyak', args]], () => '…').gw, E, TL: TLc }).handle(txt, null, { users, turns: users.slice(-2).map(u => ({ r: 'u', t: u })) }); return seen[0] || {}; };
+    const U = ['결혼 2년, 청약저축 본인 7년2개월, 성남 분당, 어떤 청약?', '무주택 3년이고 부양가족은 아내 1명이야', '아 무주택 3년이 아니라 4년이야'];
+    const a1 = await go('배우자 통장은 없어요', U, { nohome_years: 4, deps: 1, no_acc: 'y', spouse_none: 'y' });
+    const a2 = await go('배우자 통장은 없어요', U, { nohome_years: 4, deps: 1, acc_months: 86, spouse_none: 'y' });
+    const a3 = await go('제 통장은 없어요', ['결혼 2년, 성남 분당', '무주택 4년, 부양가족 1명'], { nohome_years: 4, deps: 1, no_acc: 'y' });
+    const a4 = await go('아내 통장은 3년 됐어요', U, { nohome_years: 4, deps: 1, acc_months: 36, spouse_acc_months: 36 });
+    const long = ['무주택 7년이고 부양가족 2명이에요'].concat(Array.from({ length: 12 }, (_, i) => `질문 ${i + 1}: 근처 시세는?`));
+    const a5 = await go('그럼 내 청약 가점은?', long, { nohome_years: 7, deps: 2 });
+    check('㉓ 배우자 통장 없음 → 본인 7년 2개월(86달) 유지·본인 없음 아님 · 본인 없음은 그대로 · 배우자 기간은 본인 기간 아님 · 20턴 앞 말 유지',
+      a1.acc_months === 86 && a1.no_acc === undefined && a2.acc_months === 86 && a3.no_acc === 'y' && a4.acc_months === 86 && a4.spouse_acc_months === 36 && a5.nohome_years === 7 && a5.deps === 2, { a1, a2, a3, a4, a5 }); }
+  /* ㉔ 개인정보 합성 검사(ChatGPT 5차 판정 — ctx 후보 no·apt·name·danji 문자열 경로): 사용자 글·AI 인자·도구 결과 글자 어디에 전화·메일·동호수·번지가 섞여도
+     다음 턴 실제 요청 본문 전체(화면 → 서버로 나가는 JSON)에 그 값이 없음 */
+  { const TLp2 = { NAMES: ['budget_search', 'recent_trades'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async c => c.tool === 'budget_search'
+      ? { ok: true, value: { head: '후보 · 연락 010-9876-5432', items: [{ code: '11350', dong: '상계동', apt: '테스트 hong@test.com 101동 1203호', name: '산 12-3번지 집', no: '2026000123', price: 40000 }] }, basis: ['b'] }
+      : { ok: true, value: { band: '84㎡대', price: 40000, jeonse: 30000, note: '010-9876-5432' }, basis: ['b'] } };
+    const F = fakeGw([['budget_search', { deal: 'sale', region: '노원구 상계동 12-3', max: 40000 }], ['recent_trades', { danji: { code: '11350', dong: '상계동', apt: '우리집 101동 1203호 010-1234-5678', jibun: '12-3' }, area: 84 }]], () => '후보를 찾았어요.');
+    const H = V2.create({ gw: F.gw, E, TL: TLp2 });
+    const r1 = await H.handle('노원구 상계동 12-3번지 101동 1203호 사는데 연락처 010-1234-5678, hong@test.com 4억 아파트', null, {}); const n1 = F.sent.length;
+    await H.handle('전세 끼고 사면?', null, { turns: [{ r: 'u', t: '노원구 상계동 4억 아파트' }, { r: 'b', t: r1.msgs[0].hy.t }] });
+    const out = JSON.stringify((F.sent.slice(n1).find(b => b.start) || {}).start);   // 첫 요청(대화·직전 답 자료 — 이번 턴 도구 결과는 그 뒤 왕복)
+    const leak = ['1234-5678', '9876-5432', 'hong@', '1203', '101동', '12-3'].filter(x => out.indexOf(x) >= 0);
+    check('㉔ 다음 턴 요청 본문 전체에 전화·메일·동호수·번지 없음(단지 동·값은 남음)', !leak.length && /상계동/.test(out) && /40000/.test(out), { leak, ctx: (F.sent.slice(n1).find(b => b.start) || {}).start }); }
+  /* ㉕ 수익률: 예시 계산(보여 준 입력으로 도구가 계산)과 같은 건물 짝 통계를 다른 칸으로(ChatGPT 5차 M3-L20-2#16 — 2.7억·3천·월 90만인데 5.8%) */
+  { const HB = require('../assets/assistant-hybrid.js'), keep = HB.leaseStats;
+    HB.leaseStats = async () => ({ mode: 'stat', where: '해운대구 반여동', basis: '최근 1년 실거래', o: { sale: 27000, jeonse: 24500, wdep: 3000, wmon: 90, n: 27, jn: 79, wn: 47, ratio: 90.3, rb: 2, yld: 5.8, yb: 2 }, tbl: { cap: 'c', rows: [['a', 'b']] } });
+    let r; try { r = await AT.TOOLS.region_lease.run({ kind: 'offi', region: '부산 해운대구', dong: '반여동' }, E); } finally { HB.leaseStats = keep; }
+    const v = r.value, cv = v.calcView;
+    check('㉕ 예시 계산 4.5%(1,080만 ÷ 2억 4,000만)·총수익률 4.0% · 짝 통계 5.8%(짝 2곳·정의)는 따로 · 카드 결과 = 예시 값', v.example && v.example.net_yld === 4.5 && v.example.gross_yld === 4 && v.stat && v.stat.yield === 5.8 && v.stat.pairs === 2 && /중간값/.test(v.stat.def) && cv.result.value === '4.5%' && cv.rows.some(x => /짝 통계/.test(x.label) && x.value === '5.8%'), v); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })();
