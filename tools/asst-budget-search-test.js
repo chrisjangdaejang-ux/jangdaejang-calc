@@ -127,7 +127,12 @@ const call = (a, E) => TL.run({ id: 'b', tool: 'budget_search', args: a }, E || 
   /* ⑨ 대표 12/17 12:53 '현금 5억+대출로 미래가치 뛰어난 집 추천'에 추천을 거절 → sort value(집예보 통계 순) */
   const v1 = await call({ deal: 'sale', max: 120000, region: '서울', sort: 'value', n: '5' });
   const vv = Object.assign({}, v1 && v1.value || {}, { tbl: v1 && v1.tbl });
-  check('통계 순: 후보·표 머리(1년 흐름·6개월 거래·세대수·준공)', v1.ok && vv.tbl && JSON.stringify(vv.tbl.head) === JSON.stringify(['단지', '전용', '매매', '1년 흐름', '6개월 거래', '세대수·준공']) && vv.rows.length >= 3, vv.tbl);
+  check('통계 순: 후보·표 머리(1년 흐름·6개월 거래·세대수·준공·전세가율·갭)', v1.ok && vv.tbl && JSON.stringify(vv.tbl.head) === JSON.stringify(['단지', '전용', '매매', '1년 흐름', '6개월 거래', '세대수·준공', '전세가율·갭(어림)']) && vv.rows.length >= 3, vv.tbl);
+  /* 대표 12/24 10:51 '상계동에서 5억원으로 투자하면 좋을 아파트는?' — 동 이름(region '상계동')을 못 알아들어 need region → 일반론만 하던 것 */
+  { const r1 = await call({ deal: 'sale', max: 120000, region: '상계동', sort: 'value', n: '5' }), r2 = await call({ deal: 'sale', max: 120000, region: '노원구 상계동' }), r3 = await call({ deal: 'sale', max: 150000, region: '신사동' }), r4 = await call({ deal: 'jeonse', max: 60000, region: '상계동' });
+    const it = (r1.value && r1.value.items) || [];
+    check('동 이름: 상계동 → 노원구 상계동 단지만 · 투자 지표(전세가율·전세 어림·갭) 함께', r1.ok && /노원구 상계동/.test(r1.value.head) && it.length && it.every(x => x.dong === '상계동') && it.some(x => x.jeonseRate > 0 && x.gapEst === x.price - x.jeonseEst) && /전세가율 약 \d+%\(전세 약 .+ · 갭 약 /.test(r1.value.rows.join('\n')), r1.value);
+    check('동 이름: 구+동도 같은 결과 · 같은 이름 동(신사동 — 은평·강남)은 되묻기 · 전세(역 이름 상계역과 겹쳐도 동으로)', r2.ok && (r2.value.items || []).every(x => x.dong === '상계동') && r3.ok === false && r3.why === 'need' && /은평구 신사동/.test(r3.ask.t) && /강남구 신사동/.test(r3.ask.t) && r4.ok && /상계동/.test(r4.value.head), [r2.value && r2.value.head, r3.ask, r4.value && r4.value.head]); }
   check('통계 순: 예산 넘는 후보 없음', (vv.items || []).every(r => r.price <= 120000), vv.items);
   check('통계 순: 예측 아님 표시', /미래 가격 예측 아님/.test(vv.tbl && vv.tbl.cap || ''), vv.tbl && vv.tbl.cap);
   const perGu = {}; (vv.items || []).slice(0, 3).forEach(r => { perGu[r.gu] = (perGu[r.gu] || 0) + 1; });
