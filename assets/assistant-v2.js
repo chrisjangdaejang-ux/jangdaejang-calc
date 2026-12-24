@@ -101,12 +101,14 @@
        카드 숫자는 그대로 — 고르기만 함 */
     const CARD_TOPIC = [/취득세/, /중개\s*보수|복비/, /대출|한도|LTV|DSR/i, /양도/, /보유세|재산세|종부세|종합부동산세/, /가점|청약/, /수익률|월세/, /전세가율/, /부대\s*비용|집값\s*말고|드는\s*돈|비용/, /증여|상속/, /분담금|재건축|재개발/, /이사|전환/];
     const numsIn = s => (String(s || '').replace(/,/g, '').match(/\d+(?:\.\d+)?/g) || []).filter(x => x.length >= 2 || /\./.test(x));
-    function cardRel(v, q, body) {
-      const title = String(v && v.title || '') + ' ' + String(v && v.result && v.result.label || '');
-      if (CARD_TOPIC.some(re => re.test(title) && re.test(String(q || '')))) return true;
-      const B = ' ' + String(body || '').replace(/,/g, '') + ' ';
+    const topicOf = v => { const title = String(v && v.title || '') + ' ' + String(v && v.result && v.result.label || ''); return CARD_TOPIC.findIndex(re => re.test(title)); };
+    const usedIn = (v, body) => { const B = ' ' + String(body || '').replace(/,/g, '') + ' ';
       const ns = [].concat(numsIn(v.result && v.result.value), ...(v.rows || []).map(r => numsIn(r && r.value)));
-      return ns.some(x => new RegExp('(^|[^\\d.])' + x.replace('.', '\\.') + '(?![\\d])').test(B));
+      return ns.some(x => new RegExp('(^|[^\\d.])' + x.replace('.', '\\.') + '(?![\\d])').test(B)); };
+    /* 같은 주제 카드가 여럿이면 답이 숫자를 쓴 카드만(6차 재확인 J5#3: 실제 매매가 3억 7,400만 원 2주택 카드와 함께 AI 가 부른 '5억 기준' 카드가 붙어 숫자가 어긋나던 것) */
+    function cardsRel(cvs, q, body) {
+      const used = cvs.map(v => usedIn(v, body)), tp = cvs.map(topicOf);
+      return cvs.filter((v, i) => used[i] || (tp[i] >= 0 && CARD_TOPIC[tp[i]].test(String(q || '')) && !cvs.some((w, j) => j !== i && used[j] && tp[j] === tp[i])));
     }
     function calcMany(msg) {
       const cv = msg.hy.calcViews || [], title = cv[0] && cv[0].title;
@@ -133,7 +135,7 @@
       if (rvr) { const v = rvr.r.value; msg.hy.tbl = { cap: v.cap || '재건축·재개발 투자 어림 — 추정, 가정은 아래', head: ['항목'].concat(v.cols || []), rows: v.rows, note: v.tnote || '' }; }
       if (!msg.hy.tradeTables) { const own = okR.filter(x => Array.isArray(x.r.tradeTables) && x.r.tradeTables.length).pop(); if (own) msg.hy.tradeTables = own.r.tradeTables; }
       if (!msg.hy.tradeTables && HB && HB._autoTrades) { const tt = await HB._autoTrades(results, E2).catch(() => null); if (tt && tt.length) msg.hy.tradeTables = tt; }
-      if (HB && HB.calcViewsOf && HB.CALC_Q && HB.CALC_Q.test(String(t || ''))) { const cv = HB.calcViewsOf((results || []).filter(x => !(x && x.tool === 'region_lease' && !/(수익|월세|임대\s*수입)/.test(String(t || ''))))); /* 수익률 예시 카드는 수익률·월세를 물었을 때만(6차 V-R1 '송파구 전세가율'에 수익률 0.8% 카드가 붙던 것) */ const cvR = (cv || []).filter(v => cardRel(v, t, msg.hy.t)); if (cvR.length) { msg.hy.calcViews = cvR; if (HB.stripCalcDupMd) msg.hy.t = HB.stripCalcDupMd(msg.hy.t, cvR); calcMany(msg); } }
+      if (HB && HB.calcViewsOf && HB.CALC_Q && HB.CALC_Q.test(String(t || ''))) { const cv = HB.calcViewsOf((results || []).filter(x => !(x && x.tool === 'region_lease' && !/(수익|월세|임대\s*수입)/.test(String(t || ''))))); /* 수익률 예시 카드는 수익률·월세를 물었을 때만(6차 V-R1 '송파구 전세가율'에 수익률 0.8% 카드가 붙던 것) */ const cvR = cardsRel(cv || [], t, msg.hy.t); if (cvR.length) { msg.hy.calcViews = cvR; if (HB.stripCalcDupMd) msg.hy.t = HB.stripCalcDupMd(msg.hy.t, cvR); calcMany(msg); } }
       if (AS && AS.chartsOf) { const ch = AS.chartsOf(results); if (ch && ch.length) msg.hy.charts = ch; }
     }
     let last = null, talkRegion = '';   // 직전 답의 { key: 답 앞부분, ctx: 도구·조건·후보 요약 } — 이 대화 화면 안에서만(저장 안 함)

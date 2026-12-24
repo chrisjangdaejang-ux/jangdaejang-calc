@@ -253,6 +253,12 @@ function fakeGw(calls, finalOf) {
     const a3 = await go('취득세는 얼마야?', '취득세 계산', '4,950만 원', '아래 계산과 같아요.');
     const a4 = await go('전세 끼고 사면 얼마 필요해?', '집 살 때 집값 말고 드는 돈', '539만 원', '부대비용 539만 원을 더하면 돼요.');
     check('㉚ 무관 카드 없음 · 답이 숫자를 쓰면 붙임 · 질문 주제면 붙임', a1 === 0 && a2 === 1 && a3 === 1 && a4 === 1, { a1, a2, a3, a4 }); }
+  /* ㉛ 6차 재확인 J5#3: 같은 주제 카드 2장(5억 기준·3억 7,400만 원 기준) 중 답이 숫자를 쓴 카드만 */
+  { let i = 0; const C2 = [{ ok: true, value: { head: '취득세 4,000만 원' }, calcView: { title: '취득세는 얼마 나와요?', inputs: [], result: { label: '취득세', value: '4,000만 원' }, rows: [] }, basis: ['b'] }, { ok: true, value: { head: '매매가 3억 7,400만 원 취득세 합계 3,142만 원' }, calcView: { title: '취득세 계산', inputs: [{ label: '매매가', value: '3억 7,400만 원' }], result: { label: '취득세 합계', value: '3,142만 원' }, rows: [] }, basis: ['b'] }];
+    const TLc = { NAMES: ['calc_card'], TOOLS: AT.TOOLS, checkCall: () => null, run: async () => C2[i++ % 2] };
+    const F = fakeGw([['calc_card', { id: 'acq' }], ['calc_card', { id: 'acq2' }]], () => '취득 뒤 2주택이면 취득세는 3,142만 원이에요.');
+    const rr = await V2.create({ gw: F.gw, E, TL: TLc }).handle('취득세까지 포함하면? 2주택이 돼', null, {}); if (!rr.msgs) console.log(JSON.stringify(rr).slice(0, 600)); const cv = (rr.msgs && rr.msgs[0].hy.calcViews) || [];
+    check('㉛ 같은 주제 카드 중 답이 쓴 카드(3,142만 원)만', cv.length === 1 && cv[0].result.value === '3,142만 원', cv.map(v => v.result.value)); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })();
