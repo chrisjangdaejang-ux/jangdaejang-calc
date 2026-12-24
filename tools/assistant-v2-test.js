@@ -244,6 +244,15 @@ function fakeGw(calls, finalOf) {
     const F = fakeGw(calls, vs => `확인했어요 ${vs.filter(v => v.why === 'limit').length}`); const r = await V2.create({ gw: F.gw, E, TL: TLk }).handle('전세 끼고 사면?', null, {});
     const lim = (JSON.stringify(F.sent).match(/한 번에 5곳까지만/g) || []).length;
     check('㉙ recent_trades 7번 요청 → 실행 5번 · 나머지는 limit 안내', k === 5 && lim >= 1, { k, lim }); }
+  /* ㉚ 계산 카드 관련성(6차 J4#2): 질문 주제도 아니고 답에도 숫자가 안 쓰인 카드는 붙이지 않음 · 답이 그 숫자를 쓰거나 질문이 그 주제면 붙임 */
+  { const card = (title, val) => ({ ok: true, value: {}, calcView: { title, inputs: [], result: { label: title, value: val }, rows: [{ label: '과정', value: val }] }, basis: ['b'] });
+    const go = async (q, title, val, txt) => { const TLc = { NAMES: ['calc_card'], TOOLS: AT.TOOLS, checkCall: () => null, run: async () => card(title, val) };
+      const F = fakeGw([['calc_card', { id: 'x' }]], () => txt); return ((await V2.create({ gw: F.gw, E, TL: TLc }).handle(q, null, {})).msgs[0].hy.calcViews || []).length; };
+    const a1 = await go('전세 끼고 사면 얼마 필요해?', '조건에 맞는 단지', '183곳', '매매가에서 전세를 뺀 금액이 필요해요.');
+    const a2 = await go('전세 끼고 사면 얼마 필요해?', '조건에 맞는 단지', '183곳', '조건에 맞는 단지는 183곳이에요.');
+    const a3 = await go('취득세는 얼마야?', '취득세 계산', '4,950만 원', '아래 계산과 같아요.');
+    const a4 = await go('전세 끼고 사면 얼마 필요해?', '집 살 때 집값 말고 드는 돈', '539만 원', '부대비용 539만 원을 더하면 돼요.');
+    check('㉚ 무관 카드 없음 · 답이 숫자를 쓰면 붙임 · 질문 주제면 붙임', a1 === 0 && a2 === 1 && a3 === 1 && a4 === 1, { a1, a2, a3, a4 }); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })();
