@@ -121,7 +121,7 @@
       if (rvr) { const v = rvr.r.value; msg.hy.tbl = { cap: v.cap || '재건축·재개발 투자 어림 — 추정, 가정은 아래', head: ['항목'].concat(v.cols || []), rows: v.rows, note: v.tnote || '' }; }
       if (!msg.hy.tradeTables) { const own = okR.filter(x => Array.isArray(x.r.tradeTables) && x.r.tradeTables.length).pop(); if (own) msg.hy.tradeTables = own.r.tradeTables; }
       if (!msg.hy.tradeTables && HB && HB._autoTrades) { const tt = await HB._autoTrades(results, E2).catch(() => null); if (tt && tt.length) msg.hy.tradeTables = tt; }
-      if (HB && HB.calcViewsOf && HB.CALC_Q && HB.CALC_Q.test(String(t || ''))) { const cv = HB.calcViewsOf(results); if (cv && cv.length) { msg.hy.calcViews = cv; if (HB.stripCalcDupMd) msg.hy.t = HB.stripCalcDupMd(msg.hy.t, cv); calcMany(msg); } }
+      if (HB && HB.calcViewsOf && HB.CALC_Q && HB.CALC_Q.test(String(t || ''))) { const cv = HB.calcViewsOf((results || []).filter(x => !(x && x.tool === 'region_lease' && !/(수익|월세|임대\s*수입)/.test(String(t || ''))))); /* 수익률 예시 카드는 수익률·월세를 물었을 때만(6차 V-R1 '송파구 전세가율'에 수익률 0.8% 카드가 붙던 것) */ if (cv && cv.length) { msg.hy.calcViews = cv; if (HB.stripCalcDupMd) msg.hy.t = HB.stripCalcDupMd(msg.hy.t, cv); calcMany(msg); } }
       if (AS && AS.chartsOf) { const ch = AS.chartsOf(results); if (ch && ch.length) msg.hy.charts = ch; }
     }
     let last = null, talkRegion = '';   // 직전 답의 { key: 답 앞부분, ctx: 도구·조건·후보 요약 } — 이 대화 화면 안에서만(저장 안 함)
@@ -158,8 +158,12 @@
       const uAll = Array.isArray(info.users) && info.users.length ? info.users.map(x => mask(String(x || ''))).filter(x => x && x !== t) : turns.filter(x => x.r === 'u').map(x => x.t);   // 대화 전체 사용자 말(5차 판정 MX-L1#20: 20턴 대화에서 앞서 말한 무주택 7년·부양가족 2명을 다시 묻던 것 — 최근 4개만 보던 것)
       const uSents = [t].concat(uAll.slice(-40).reverse()).map(String).reduce((A, m) => A.concat(m.split(/(?<=[.?!。\n])\s*|(?:,|그리고|근데|지금은|이번엔|이번에는)\s*/).filter(Boolean).reverse()), []);
       const rough = (() => { for (const sn of uSents) { const r = ROUGH.test(sn), x = EXACT.test(sn); if (r || x) return r && !x; } return false; })();
+      /* 같은 단지 조회 도구를 한 턴에 너무 많이(6차 M3-10-apt#2: 후보 10곳 recent_trades 를 한꺼번에 → 세 번째 왕복 요청이 커져 서버 실패 → 예전 경로로 대체) — 한 턴에 5번까지, 그 뒤는 직전 자료 값을 쓰라고 돌려줌 */
+      const CAP = { recent_trades: 5, danji_find: 6, acq_tax: 6, closing_costs: 6 }, used0 = {};
       const run = async (name, args0) => {
         if (!T || !T.TOOLS || !T.TOOLS[name]) return { ok: false, why: 'unknown' };
+        used0[name] = (used0[name] || 0) + 1;
+        if (CAP[name] && used0[name] > CAP[name]) return { ok: false, why: 'limit', value: { msg: `한 번에 ${CAP[name]}곳까지만 조회해요 — 나머지 후보는 <직전 답의 집예보 자료>의 값(jeonse_med·gap_real 등)을 그대로 쓰거나, 대표 후보만 보여 주고 더 볼지 물어보세요` } };
         const args = Object.assign({}, args0 || {}); if (!rough && args.assume != null && !/경우별/.test(String(args.assume))) delete args.assume;
         if (!rough && args.rough === 'y') delete args.rough;
         /* 필요경비 '모름'(exp_unknown)도 사용자가 모른다고 했을 때만(대표 12/24 10:50: 먼저 묻고, 모르면 추정) — AI 가 스스로 '모름'으로 넣어 묻지 않고 추정하던 것(3차 매트릭스 TAX-T7) */
