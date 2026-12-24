@@ -728,8 +728,9 @@
       asOf: `${when}${S.got ? ` · 집예보가 받은 날 ${S.got}` : ''}`, src: [{ t: S.nm || '주택도시보증공사 지역별 전세금반환보증 사고현황', url: S.url || '' }],
       assume: ['보증에 가입한 전세 계약만 세요(가입 안 한 계약의 사고는 빠져요)', '사고율의 정확한 정의는 주택도시보증공사 원문을 따라요'] };
   }
-  TOOLS.region_stats = { t: '동네 구성 통계', d: 'topic: hh 1·2인 세대 비중, age 지은 지 30년 넘은 집 비중, own 무주택·다주택 가구, vac 빈집 비율, com 출퇴근·통학 지역, jacc 전세금반환보증 사고(건수·금액·사고율), bp 시·도 민간아파트 평균 분양가, out 외지인(다른 시·군·구 사는 사람) 아파트 매입 비율(지도와 같은 값), pop 30~40대 인구 변화·65세 이상 비중·순이동, buyer 아파트 산 사람의 사는 곳·20~30대 비중, inc 근로자 1인당 평균 급여. region 에 구·시·군 이름(bp 는 시·도 이름도 됨). 통계 사실만 말하고 집값이 오른다·내린다는 말은 하지 마세요.',
-    args: { topic: { type: 'enum', opts: ['hh', 'age', 'own', 'vac', 'com', 'jacc', 'bp', 'out', 'pop', 'buyer', 'inc'], req: 1 }, code: { type: 'code' }, region: { type: 'str' } },
+  const ymK0 = ym => /^\d{6}$/.test(String(ym || '')) ? `${String(ym).slice(0, 4)}년 ${+String(ym).slice(4, 6)}월` : '';
+  TOOLS.region_stats = { t: '동네 구성 통계', d: 'topic: hh 1·2인 세대 비중, age 지은 지 30년 넘은 집 비중, own 무주택·다주택 가구, vac 빈집 비율, com 출퇴근·통학 지역, jacc 전세금반환보증 사고(건수·금액·사고율), bp 시·도 민간아파트 평균 분양가, out 외지인(다른 시·군·구 사는 사람) 아파트 매입 비율(지도와 같은 값), pop 30~40대 인구 변화·65세 이상 비중·순이동, buyer 아파트 산 사람의 사는 곳·20~30대 비중, inc 근로자 1인당 평균 급여, rix 한국부동산원 매매·전세가격지수 1년 변화. region 에 구·시·군 이름(bp 는 시·도 이름도 됨). 통계 사실만 말하고 집값이 오른다·내린다는 말은 하지 마세요.',
+    args: { topic: { type: 'enum', opts: ['hh', 'age', 'own', 'vac', 'com', 'jacc', 'bp', 'out', 'pop', 'buyer', 'inc', 'rix'], req: 1 }, code: { type: 'code' }, region: { type: 'str' } },
     async run(a, E) {
       const RS = (E && E.RSTAT) || root.JDJ_RSTAT || req('./region-stats-core.js'); if (!RS) return { ok: false, why: 'nodata' };
       let code = a.code || '', name = '';
@@ -743,6 +744,13 @@
       if (a.topic === 'pop' || a.topic === 'buyer' || a.topic === 'inc') {   /* 공개 index.json sgg.r.pp·mk 사실값(assets/region-facts.js — 인구 줄은 단지 리포트와 같은 문구) */
         const RF = root.JDJ_RFACTS || req('./region-facts.js'), IX = E && (E.ix || (E.ixP ? await E.ixP() : null));
         return RF && IX ? RF.query(a.topic, code, IX) : { ok: false, why: 'nodata' };
+      }
+      if (a.topic === 'rix') {   /* 한국부동산원 월간 매매·전세가격지수(region/sNN gu.ix — 지도 가격 층과 같은 change 함수) */
+        const X = ADT(), IX = E && (E.ix || (E.ixP ? await E.ixP() : null)), P = X && X.regionPulse ? await X.regionPulse('ix', code, E, IX).catch(() => null) : null;
+        const gn = name || (IX && IX.sgg && IX.sgg[code] && IX.sgg[code].name) || code;
+        if (!P) return { ok: false, why: 'nodata', value: { note: `${gn} 한국부동산원 가격지수가 집예보 자료에 없어요(부동산원 조사 지역이 아닐 수 있어요)` } };
+        return { ok: true, value: { head: `${gn} 한국부동산원 아파트 가격지수 1년 변화`, nums: P.ix.map(x => ({ k: `${x.nm}(${ymK0(x.from)}→${ymK0(x.to)})`, v: `${x.pct > 0 ? '+' : ''}${x.pct.toFixed(1)}%`, s: `지수 ${x.a} → ${x.b}` })), rows: [], links: [{ t: '지도에서 가격 변화 보기', href: `map/?m=reg&ri=price&rg=${code}` }] },
+          basis: [`${P.src} — 표본 조사 지수(실거래 중간값과 다를 수 있어요)`], asOf: P.asOf, src: [{ t: '한국부동산원 부동산통계정보(R-ONE)', url: 'https://www.reb.or.kr/r-one/' }] };
       }
       if (a.topic === 'out') {   /* 외지인 매입(지도 '지역 분석' 외지인 매입 층과 같은 자료·함수 — asst-data-tools regionPulse) */
         const X = ADT(), IX = E && (E.ix || (E.ixP ? await E.ixP() : null)), P = X && X.regionPulse ? await X.regionPulse('out', code, E, IX).catch(() => null) : null;

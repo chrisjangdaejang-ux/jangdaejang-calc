@@ -425,6 +425,12 @@
   async function regionPulse(ind, code, E, IX) {
     const RC = REGC(), sid = sidOf(IX, code); if (!RC || !sid) return null;
     const RG = await aux(E, 'region/' + sid), g = RG && RG.gu && RG.gu[code]; if (!g) return null;
+    if (ind === 'ix') {   /* 한국부동산원 월간 아파트 매매·전세가격지수 1년 변화 — 지도 가격 층이 쓰는 change 함수 그대로(전세지수 mj 는 지도에 없던 것) */
+      const X = g.ix || {}, S = (RG.src || {}).ix || {}, one = (k, nm) => { const c = RC.change(X[k], 12); return c ? { k, nm, pct: Math.round(c.pct * 10) / 10, a: c.a, b: c.b, from: c.from, to: c.to, src: (S[k] || {}).nm || nm } : null; };
+      const L = [one('ms', '매매가격지수'), one('mj', '전세가격지수')].filter(Boolean); if (!L.length) return null;
+      const sg = x => `${x.pct > 0 ? '+' : ''}${x.pct.toFixed(1)}%`;
+      return { ix: L, say: L.map(x => `부동산원 ${x.nm} 1년 ${sg(x)}(${ymK(x.from)} ${x.a} → ${ymK(x.to)} ${x.b})`).join(' · '), src: '한국부동산원 전국주택가격동향조사(R-ONE) 월간 아파트 ' + L.map(x => x.nm).join('·'), asOf: `${ymK(L[0].to)} 기준`, st: { v: L[0].pct }, g };
+    }
     const st = RC.stat(ind, g, ((IX && IX.sgg) || {})[code] || {}, {}), sr = (RG.src || {})[ind] || {};
     if (st.v == null) return null;
     const out = { st, g, src: sr.nm || '', ym: sr.ym || '' };

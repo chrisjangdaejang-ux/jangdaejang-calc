@@ -38,6 +38,15 @@ const n0 = v => Math.round(v).toLocaleString('ko-KR');
   r = await TL.run({ tool: 'region_stats', args: { topic: 'out', region: '대구 군위군' } }, E);
   check('region_stats out: 자료 없는 곳은 숫자 없이 없다고', !r.ok && r.why === 'nodata', r);
 
+  /* 한국부동산원 매매·전세가격지수 1년 변화(rix) — 지도 가격 층 change 함수 그대로 */
+  const ixc = Object.keys(RG.gu).find(c => RG.gu[c].ix && RG.gu[c].ix.mj);
+  if (ixc) {
+    const rr = await TL.run({ tool: 'region_stats', args: { topic: 'rix', code: ixc } }, E), cm = RC.change(RG.gu[ixc].ix.ms, 12), cj = RC.change(RG.gu[ixc].ix.mj, 12);
+    const f = c => `${Math.round(c.pct * 10) / 10 > 0 ? '+' : ''}${(Math.round(c.pct * 10) / 10).toFixed(1)}%`;
+    check('rix: 매매·전세 지수 1년 변화 = region-core change', rr.ok && rr.value.nums.length === 2 && rr.value.nums[0].v === f(cm) && rr.value.nums[1].v === f(cj) && /매매가격지수/.test(rr.value.nums[0].k) && /전세가격지수/.test(rr.value.nums[1].k), rr.value);
+    check('rix: 기준 달 = 자료 마지막 달·표본 조사라고 밝힘', rr.asOf === `${cm.to.slice(0, 4)}년 ${+cm.to.slice(4)}월 기준` && /표본 조사/.test(rr.basis[0]), [rr.asOf, rr.basis]);
+  } else check('고정 자료: 부동산원 지수 있는 구', false);
+
   /* 지역 읽기: '대구'가 해운대구로 잡히던 것(예전 split 꼬리 이름), 시 안의 구 꼬리 이름은 그대로 */
   const R1 = ADT.regionOf({ region: '대구' }, {}, ix), R2 = ADT.regionOf({ region: '서구' }, {}, ix);
   check("regionOf: '대구'는 대구광역시(해운대구 아님)", R1 && !R1.code && R1.name === '대구광역시', R1);
