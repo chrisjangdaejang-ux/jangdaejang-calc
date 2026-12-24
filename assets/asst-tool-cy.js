@@ -112,7 +112,22 @@
     if (want.indexOf('old') >= 0) { const o = C.oldParentRule(today); if (o && o.txt) extra.push(o.txt); }
     return base(head, { value: { items, notes: extra, other: (C.SPECIAL_OTHER || []).map(x => `${x.t}(${x.law})`), foreign: many ? '' : C.FOREIGN_TXT || '', more: many ? '유형 하나의 전체 요건·서류는 topic 을 그 유형(new·first·multi·old·baby·inst·youth·reloc)으로 다시 부르세요' : '', msg: given ? '판정은 말씀하신 조건까지만이에요 — 소득·자산·세대주·당첨 이력 등 확인할 것을 함께 말하세요' : '' }, tbl, basis: [head].concat(items.slice(0, 4).map(x => `${x.name}(${x.kind}): ${x.how}`)) });
   }
-  const DEFS = { cy_rules: { t: '청약 법규·자격(특별공급·1순위·가점/추첨 비율·예치금·무주택·부양가족)',
+  /* 특별공급 유형별 신청·공급·경쟁률(engine scripts/chungyak.py save_special → chungyak/special.json, 청약홈 특별공급 신청현황 그대로) */
+  const SPK = { multi: '다자녀', new: '신혼부부', first: '생애최초', old: '노부모 부양', baby: '신생아', inst: '기관추천', reloc: '이전기관', youth: '청년' };
+  async function cySpecial(a, E) {
+    let J = null; try { J = E && E.loadAux ? await E.loadAux('chungyak/special') : null; } catch (e) { J = null; }
+    if (!J || !J.rows) return { ok: false, why: 'nodata', value: { msg: '특별공급 유형별 신청 자료는 수집을 시작하는 중이에요(청약홈 특별공급 신청현황) — 아직 없다고 밝히고 청약홈 경쟁률 화면을 안내하세요' } };
+    const nm = String(a.name || '').replace(/\s/g, ''), ids = Object.keys(J.rows).filter(no => (a.no && no === String(a.no)) || (nm && String((J.meta[no] || {}).n || '').replace(/\s/g, '').indexOf(nm) >= 0) || (a.region && String((J.meta[no] || {}).ad || '').indexOf(String(a.region)) >= 0));
+    if (!a.no && !a.name && !a.region) return { ok: false, why: 'need', need: ['name'], ask: { key: 'name', t: '어느 단지(공고) 특별공급 경쟁률을 볼까요?', why: '이걸 여쭤보는 이유: 특별공급 경쟁률은 단지·주택형·유형마다 달라요' } };
+    if (!ids.length) return { ok: false, why: 'notfound', value: { msg: '이 조건의 공고가 특별공급 신청 자료에 없어요' } };
+    const items = ids.slice(0, 5).map(no => { const T = J.rows[no], tot = {};
+      const tys = Object.keys(T).map(ty => ({ ty, types: Object.keys(T[ty]).map(k => { const c = T[ty][k]; (tot[k] = tot[k] || { sup: 0, req: 0 }).sup += c.sup; tot[k].req += c.req; return { type: SPK[k] || k, sup: c.sup, req: c.req, rate: c.sup > 0 ? Math.round(c.req / c.sup * 100) / 100 : null }; }) }));
+      return { no, name: (J.meta[no] || {}).n || '', pb: (J.meta[no] || {}).pb || '', total: Object.keys(tot).map(k => ({ type: SPK[k] || k, sup: tot[k].sup, req: tot[k].req, rate: tot[k].sup > 0 ? Math.round(tot[k].req / tot[k].sup * 100) / 100 : null })), types: tys.slice(0, 8) }; });
+    return { ok: true, value: { items }, basis: items.map(x => `${x.name}: ` + x.total.map(t => `${t.type} ${t.req}/${t.sup}${t.rate != null ? ` (${t.rate}:1)` : ''}`).join(' · ')), asOf: `청약홈 특별공급 신청현황 · 수집 ${J.updated || ''}`,
+      assume: ['경쟁률 = 신청 건수 ÷ 공급 세대(청약홈 공개 값 그대로)'].concat(J.unknown && J.unknown.length ? ['일부 칸은 유형을 나누지 못해 빠졌어요'] : []), src: [{ t: '한국부동산원 청약홈 특별공급 신청현황', url: 'https://www.applyhome.co.kr/' }] };
+  }
+  const DEFS = { cy_special: { t: '청약 특별공급 유형별 신청·공급·경쟁률(단지·주택형)', d: 'no 공고번호 또는 name 단지 이름 또는 region 주소 일부.', args: { no: { type: 'str', max: 20 }, name: { type: 'str', max: 60 }, region: { type: 'str', max: 30 } }, run: cySpecial },
+    cy_rules: { t: '청약 법규·자격(특별공급·1순위·가점/추첨 비율·예치금·무주택·부양가족)',
     d: '청약 법규·자격. topic: special·new·first·multi·old·baby·inst·youth·reloc·rank1·ratio·deposit·nohome·deps·rewin·resale·live(sido·city·zone·sh·pub_land·lease)·dup·smallcheap·pub_general. kind p 민영/g 국민, ratio 는 area·zone(tg·ov·pub·etc). 조건을 주면 판정. 결과가 기억보다 우선',
     args: { topic: { type: 'enum', req: 1, opts: ['special', 'all', 'new', 'first', 'multi', 'old', 'baby', 'inst', 'youth', 'reloc', 'rank1', 'ratio', 'deposit', 'nohome', 'deps', 'rewin', 'resale', 'live', 'dup', 'smallcheap', 'multi_score', 'youth_detail', 'pub_general'] },
       kind: { type: 'enum', opts: ['p', 'g'] }, area: { type: 'int', min: 10, max: 400 }, zone: { type: 'enum', opts: ['tg', 'ov', 'pub', 'etc'] }, married: { type: 'str', max: 12 }, kids: { type: 'int', min: 0, max: 10 },

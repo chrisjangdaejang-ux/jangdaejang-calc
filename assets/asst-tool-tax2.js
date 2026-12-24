@@ -16,7 +16,7 @@
   /* houses: '산 날/산 값/지금 시세/산 개월/시군구코드[/조정 y|n]' 를 ; 로 — 예 '2015-03-10/50000/90000/60/11440; 2020-08-01/40000/52000/0/41273' */
   function parseHouses(s) {
     return String(s || '').split(/[;\n]/).map(x => x.trim()).filter(Boolean).slice(0, 5).map(x => { const p = x.split('/').map(v => v.trim());
-      return { acq: p[0], acqp: +p[1], price: +p[2], rsm: p[3] === '' || p[3] == null ? null : +p[3], code: /^\d{5}$/.test(p[4] || '') ? p[4] : '', adj: /^[yn]$/.test(p[5] || '') ? p[5] : '' }; });
+      return { acq: p[0], acqp: +p[1], price: +p[2], rsm: p[3] === '' || p[3] == null ? null : +p[3], code: /^\d{5}$/.test(p[4] || '') ? p[4] : '', adj: /^[yn]$/.test(p[5] || '') ? p[5] : /^[yn]$/.test(p[4] || '') ? p[4] : '' }; });   // 다섯째 칸에 코드 대신 조정 y/n 만 줘도 됨
   }
   function sellOrder(a, E) {
     const T = TX(E); if (!T || !T.compareOrders) return { ok: false, why: 'nodata' };
