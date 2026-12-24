@@ -2119,6 +2119,8 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         k.sort((x, y) => (x.e - y.e) || (x.i - y.i)); LOG.splice(0, LOG.length, ...k.map(x => x.m)); save(); } };
   }
 
-  root.JDJ_GUIDE = { on, load, mountTop, mountFlow, mountChat, logMiss, memory, warm, toolEnv, newsEnv };
+  /** 도구 층(assets/asst-tool-solve.js · engine #333 v2): 길잡이 화면 showResult 와 같은 환경(env)·같은 해법(solve) — AI 도구 숫자 = 화면 숫자 */
+  async function solveEnv(id, a) { const W = await warm(); const sc = W.D && W.D.sc ? W.D.sc.find(x => x.id === id) : null; if (!sc) return null; return { sc, D: W.D, IX: W.IX, E: await env(sc, a || {}, W.IX) }; }
+  root.JDJ_GUIDE = { on, load, mountTop, mountFlow, mountChat, logMiss, memory, warm, toolEnv, newsEnv, solveEnv };
   root.JDJ_GUIDE._miniCard = miniCard;   // calc #411 시험(tools/trade-list-test.js)용
 })(typeof window !== 'undefined' ? window : this);

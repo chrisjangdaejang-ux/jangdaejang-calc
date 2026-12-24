@@ -1,0 +1,99 @@
+/* 내 비서 도구 층 — 집 살 때·팔 때 부대비용 · 대출 갈아타기(대환) 손익 · 전세보증(HUG) 가입 점검 · engine #333 v2 도구 층(도구 층 담당, 대표 12/24 08:49)
+   원칙: 입력형 화면과 '같은 핵심 함수·같은 입력 모양'을 그대로 불러요(새 계산식 없음).
+     부대비용      → tax/cost/ 화면과 같은 JDJ_CLOSING.buyCosts / sellCosts (취득세 = tax-engine buyerAcqTax, 중개보수 = loan-core brokerSale)
+     대출 갈아타기 → loan/refi/ 화면과 같은 JDJ_REFI.waitCompare(o).now (수수료가 끝날 때까지 기다리면 어떤지까지)
+     전세보증 점검 → jeonse/safety(jsafe-core)와 같은 JDJ_HUG.check({ dep, senior, pub, kb, type, metro, months })
+   필수 입력이 없으면 가정하지 않고 { ok:false, why:'need', need:[칸], ask:{ t, why } }.
+   금액: 인자는 만 원, 결과는 만 원(*_won 원 단위 함께). 개인정보: 넣은 금액은 이 기기 안 계산에만 써요(서버로 보내지 않음).
+   브라우저 window.JDJ_XCOST · node require. 시험: node tools/tool-screen-equiv-test.js */
+(function (root) {
+  'use strict';
+  const req = p => (typeof require === 'function' ? (() => { try { return require(p); } catch (e) { return null; } })() : null);
+  const CL = E => (E && E.CLOSING) || root.JDJ_CLOSING || req('./closing-core.js');
+  const RF = E => (E && E.REFI) || root.JDJ_REFI || req('./refi-core.js');
+  const HG = E => (E && E.H) || root.JDJ_HUG || req('./hug-core.js');
+  const man = w => Math.round((+w || 0) / 1e4);
+  const won = m => { m = Math.round(+m || 0); const s = m < 0 ? '-' : '', v = Math.abs(m), e = Math.floor(v / 1e4), r = v % 1e4; return !v ? '0원' : s + (e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`); };
+  const wonW = w => { w = Math.round(+w || 0); return Math.abs(w) >= 1e4 ? won(w / 1e4) : `${w.toLocaleString('ko-KR')}원`; };
+  const need = (k, t, why) => ({ ok: false, why: 'need', need: [k], ask: { key: k, t, why: '이걸 여쭤보는 이유: ' + why } });
+  const BIG = /^(11|26|27|28|29|30|31)/;   // 서울특별시·광역시(국민주택채권 매입 비율 '서울·광역시' 칸) — 시·군·구 코드 앞 두 자리
+  const CAP = /^(11|28|41)/;               // 수도권(서울·인천·경기) — HUG 보증 한도(jsafe-core metroOf 와 같음)
+
+  /* ---------- 부대비용 ---------- */
+  function closingCosts(a, E) {
+    const C = CL(E); if (!C || !C.buyCosts) return { ok: false, why: 'nodata' };
+    if (!(a.price > 0)) return need('price', '거래 금액(매매가)은 얼마인가요?', '취득세·중개보수·인지세·법무사 보수가 모두 매매가 구간에 따라 정해져요');
+    const side = a.side === 'sell' ? 'sell' : 'buy', P = a.price * 1e4;
+    if (side === 'sell') {
+      const r = C.sellCosts({ price: P });
+      return { ok: true, value: { side, total: man(r.total), total_won: r.total, items: r.items.map(x => ({ name: x.name, won: x.v, note: x.note })) },
+        basis: r.items.map(x => `${x.name} ${wonW(x.v)} — ${x.note}`), asOf: `규칙 확인일 ${C.CHECKED}`, assume: ['양도세는 빠졌어요(transfer_tax 로 따로)', '중개보수는 법정 상한(최대 금액) — 협의해서 낮출 수 있어요'],
+        src: [C.SRC.broker, C.SRC.stamp].filter(Boolean).map(s => ({ t: s.nm, url: s.url || '' })), screen: 'tax/cost/?side=sell' };
+    }
+    if (['none', 'first', 'one', 'multi'].indexOf(a.own) < 0) return need('own', '지금 집이 몇 채인가요? (없음·생애 첫 집·1채 있음·2채 이상)', '생애 첫 집이면 취득세 감면(최대 200만 원)을 받고, 2채 이상이면 규제지역에서 8~12%로 중과돼 취득세가 수천만 원씩 달라져요');
+    const metro = a.metro === 'y' ? true : a.metro === 'n' ? false : a.code ? BIG.test(a.code) : true;
+    const regulated = a.regulated === 'y' ? true : a.regulated === 'n' ? false : !!(a.code && E && E.ADJ && E.ADJ.isAdjusted && E.ADJ.isAdjusted(/^11/.test(a.code) ? '서울' : /^41/.test(a.code) ? '경기' : /^28/.test(a.code) ? '인천' : '그 밖의 지역', a.gu || '', E.today, { code: a.code }) === true);
+    const o = { price: P, std: a.pub > 0 ? a.pub * 1e4 : null, metro, own: a.own, regulated, large: a.over85 === 'y', discount: a.discount == null ? null : a.discount, method: a.method === 'paper' ? 'paper' : 'e', self: a.self === 'y' };
+    const r = C.buyCosts(o);
+    return { ok: true, value: { side, total: man(r.total), total_won: r.total, lo_won: r.lo, hi_won: r.hi, missing: r.missing, acq_rate: r.acq.rate, items: r.items.map(x => ({ name: x.name, won: x.v, lo_won: x.lo, hi_won: x.hi, note: x.note })), input: { metro, regulated, large: o.large } },
+      basis: r.items.map(x => `${x.name} ${x.v == null ? '계산 전' : wonW(x.v)} — ${x.note}`).slice(0, 6),
+      asOf: `규칙 확인일 ${C.CHECKED}`,
+      assume: [a.metro == null && !a.code ? '집이 서울·광역시에 있다고 보고 국민주택채권 비율을 골랐어요(화면 기본값)' : '', r.missing.length ? `${r.missing.join('·')}은(는) 합계에 넣지 않았어요(공시가격·그날 채권 할인율을 주면 계산)` : '', a.self === 'y' ? '' : '법무사 보수는 보수기준 최대 금액이에요 — 직접 등기하면 0원'].filter(Boolean),
+      src: Object.keys(C.SRC).filter(k => ['acq', 'broker', 'stamp', 'bond', 'reg', 'scr'].indexOf(k) >= 0).map(k => ({ t: C.SRC[k].nm, url: C.SRC[k].url || '' })), screen: 'tax/cost/' };
+  }
+
+  /* ---------- 대출 갈아타기(대환) 손익 ---------- */
+  function refiCalc(a, E) {
+    const R = RF(E); if (!R || !R.waitCompare) return { ok: false, why: 'nodata' };
+    if (!(a.balance > 0)) return need('balance', '남은 대출금은 얼마인가요?', '아끼는 이자와 중도상환수수료가 모두 남은 대출금에 비례해요');
+    if (!(a.cur_rate > 0)) return need('cur_rate', '지금 대출 금리는 연 몇 %인가요?', '지금 금리와 새 금리의 차이가 갈아타서 아끼는 이자를 정해요');
+    if (!(a.new_rate > 0)) return need('new_rate', '갈아탈 대출 금리는 연 몇 %인가요?', '새 금리가 0.3%p만 달라도 아끼는 돈이 크게 달라져요');
+    if (!(a.years > 0)) return need('years', '남은 대출 기간은 몇 년인가요?', '남은 기간이 길수록 같은 금리 차이로 아끼는 이자가 커져요');
+    if (a.elapsed == null) return need('elapsed', '지금 대출을 받은 지 몇 개월 됐나요?', '대출받고 3년이 지나면 중도상환수수료가 0원이라, 수수료가 수백만 원이 될지 0원일지가 갈려요');
+    /* loan/refi/ 화면 run() 과 같은 모양 — 기본값도 화면과 같음(수수료율 0.6%, 보유 5년) */
+    const o = { balance: a.balance * 1e4, curRate: a.cur_rate, newRate: a.new_rate, months: Math.round(a.years * 12), type: ['eq', 'pr', 'bl'].indexOf(a.type) >= 0 ? a.type : 'eq', feeRate: a.fee_rate == null ? 0.6 : a.fee_rate, elapsed: a.elapsed || 0, otherCost: (a.other_cost || 0) * 1e4, horizon: a.horizon == null ? 60 : a.horizon };
+    const W = R.waitCompare(o), r = W && W.now; if (!r) return { ok: false, why: 'args' };
+    const hl = o.horizon ? `${o.horizon / 12}년` : '남은 기간 끝까지';
+    return { ok: true, value: { net_won: r.net, saved_won: r.saved, cost_won: r.cost, fee_won: r.fee, stamp_won: r.stamp, other_won: r.other, monthly_diff_won: r.monthlyDiff, pay_cur_won: r.payCur, pay_new_won: r.payNew, break_even_months: r.breakEven, verdict: r.verdict, horizon_months: r.horizon,
+        wait: W.wait ? { months: W.wait.months, net_won: W.wait.net, beyond: !!W.wait.beyond } : null,
+        rows: [[`${hl} 동안 아끼는 이자`, wonW(r.saved)], ['드는 비용(중도상환수수료·인지세·기타)', wonW(r.cost)], ['손익', (r.net >= 0 ? '+' : '') + wonW(r.net)], ['월 상환액 변화', `${wonW(r.payCur)} → ${wonW(r.payNew)}`], ['본전 되는 시점', r.breakEven ? `${r.breakEven}개월` : '메우지 못함']] },
+      basis: [`중도상환수수료 ${wonW(r.fee)}(수수료율 ${o.feeRate}% · 대출 ${o.elapsed}개월째${r.feeFree ? ' · 3년 지나 면제' : ''})`, `인지세(내 몫) ${wonW(r.stamp)}`, `이자: 지금 ${a.cur_rate}% → 새 ${a.new_rate}%, ${hl} 기준`],
+      asOf: `규칙 확인일 ${R.CHECKED}`, assume: [a.fee_rate == null ? '중도상환수수료율은 2025년 이후 은행 평균인 0.6%로 봤어요(약정서 값으로 바꿔 주세요)' : '', a.horizon == null ? '앞으로 5년 더 갖고 있다고 보고 계산했어요(화면 기본값)' : '', '새 대출 금리는 확정 제안이 아니에요 — 신용·소득·담보에 따라 달라요'].filter(Boolean),
+      src: Object.keys(R.SRC || {}).map(k => ({ t: R.SRC[k].nm, url: R.SRC[k].url || '' })), screen: 'loan/refi/' };
+  }
+
+  /* ---------- 전세보증금반환보증(HUG) 가입 가능성·보증료 ---------- */
+  const TYPE = { apt: 'apt', offi: 'offi', villa: 'villa', house: 'house', dandok: 'house', dagagu: 'house' };
+  function hugCheck(a, E) {
+    const H = HG(E); if (!H || !H.check) return { ok: false, why: 'nodata' };
+    if (!(a.dep > 0)) return need('dep', '전세 보증금은 얼마인가요?', '보증 한도(수도권 7억·그 밖 5억)와 주택가격 90% 기준을 보증금으로 따져요');
+    if (!TYPE[a.type]) return need('type', '어떤 집인가요? (아파트·오피스텔·빌라·단독·다가구)', '아파트·오피스텔은 시세로, 빌라·단독은 공시가격 × 140%로 주택가격을 매겨 가입 가능 여부가 달라져요');
+    if (a.senior == null) return need('senior', '집에 먼저 잡힌 빚(근저당 등 선순위 채권)은 얼마인가요? 없으면 0', '선순위 채권 + 보증금이 주택가격의 90%를 넘으면 가입이 안 돼서, 이 값으로 결과가 뒤집혀요');
+    if (!(a.pub > 0) && !(a.kb > 0 && (a.type === 'apt' || a.type === 'offi'))) return need('pub', '공시가격(아파트·오피스텔은 시세도 가능)은 얼마인가요?', '주택가격을 모르면 보증금이 90% 기준 안인지 판정할 수 없어요');
+    const metro = a.metro === 'y' ? true : a.metro === 'n' ? false : a.code ? CAP.test(a.code) : null;
+    if (metro == null) return need('region', '집이 수도권(서울·인천·경기)인가요?', '보증금 한도가 수도권 7억 원·그 밖 5억 원으로 달라요');
+    const r = H.check({ dep: a.dep, senior: a.senior, pub: a.pub || 0, kb: a.kb || 0, type: TYPE[a.type], metro, months: a.months || 24, disc: a.disc || 0 });
+    const ck = (r.checks || []).map(c => ({ k: c.k, ok: c.ok, val: c.val, lim: Math.round(c.lim) }));
+    const NM = { cap: `보증금 한도(${metro ? '수도권 7억' : '그 밖 5억'} 원)`, limit: '보증금 + 선순위 채권 ≤ 주택가격 × 90%', senior: '선순위 채권 ≤ 주택가격 × 60%' };
+    return { ok: true, value: { pass: r.ok, checks: ck, price: r.price, price_by: r.by, limit: r.limit, max_dep: r.maxDep, rate_pct: r.rate, fee_won: r.fee, days: r.days,
+        rows: ck.map(c => [NM[c.k] || c.k, `${c.ok ? '통과' : '안 됨'} (${won(c.val)} / 기준 ${won(c.lim)})`]).concat(r.fee != null ? [['예상 보증료', `${wonW(r.fee)}(연 ${r.rate}% · ${r.days}일)`]] : [], [['이 조건에서 가능한 최대 보증금', won(r.maxDep)]]) },
+      basis: [`주택가격 ${won(r.price)} — ${r.by === 'kb' ? '시세' : '공시가격 × 140%'}`, `기준(주택가격 × 90%) ${won(r.limit)}`],
+      asOf: (H.SRC && H.SRC.checked) ? `규칙 확인일 ${H.SRC.checked}` : '', assume: [a.months ? '' : '계약 기간 2년(730일)으로 보증료를 계산했어요', '가입·심사는 HUG 가 해요 — 정보 제공용 계산이에요'].filter(Boolean),
+      src: [{ t: 'HUG 전세보증금반환보증 상품 안내', url: (H.SRC && H.SRC.url) || 'https://www.khug.or.kr/' }], screen: 'jeonse/safety/' };
+  }
+
+  const DEFS = {
+    closing_costs: { t: '집 살 때·팔 때 드는 돈(부대비용: 취득세·중개보수·인지세·국민주택채권·등기 수수료·법무사)', d: '"집값 말고 드는 돈·부대비용·총비용·현금 얼마 더 필요" 질문에. side buy(기본)/sell, price 매매가(만 원, 필수), own(none 무주택·first 생애 첫 집·one 1채·multi 2채 이상 — 사는 쪽 필수), code 또는 metro(y 서울·광역시)·regulated(y 조정대상지역), over85 y, pub 공시가격(채권 계산), discount 그날 채권 할인율 %, self y 직접 등기. 세금 계산 화면 부대비용과 같은 엔진.',
+      args: { side: { type: 'enum', opts: ['buy', 'sell'] }, price: { type: 'money', req: 1 }, own: { type: 'enum', opts: ['none', 'first', 'one', 'multi'] }, code: { type: 'code' }, gu: { type: 'str' }, metro: { type: 'enum', opts: ['y', 'n'] }, regulated: { type: 'enum', opts: ['y', 'n'] }, over85: { type: 'enum', opts: ['y', 'n'] }, pub: { type: 'money' }, discount: { type: 'int', min: 0, max: 30, dec: 1 }, method: { type: 'enum', opts: ['e', 'paper'] }, self: { type: 'enum', opts: ['y', 'n'] } },
+      run: closingCosts },
+    refi_calc: { t: '대출 갈아타기(대환) 손익 — 아끼는 이자 vs 중도상환수수료·인지세', d: '"대출 갈아타면 이득·대환·금리 낮은 데로 옮기면" 질문에. balance 남은 대출금(만 원), cur_rate·new_rate 연 %, years 남은 기간(년), elapsed 대출받은 지 몇 개월(3년 지나면 수수료 0) — 모두 필수. type eq 원리금균등·pr 원금균등·bl 만기일시, fee_rate %, horizon 더 보유할 개월(기본 60), other_cost 감정·말소 비용(만 원). 대출 갈아타기 화면과 같은 계산.',
+      args: { balance: { type: 'money', req: 1 }, cur_rate: { type: 'int', min: 0, max: 30, dec: 1 }, new_rate: { type: 'int', min: 0, max: 30, dec: 1 }, years: { type: 'int', min: 1, max: 50 }, elapsed: { type: 'int', min: 0, max: 600 }, type: { type: 'enum', opts: ['eq', 'pr', 'bl'] }, fee_rate: { type: 'int', min: 0, max: 5, dec: 1 }, horizon: { type: 'int', min: 1, max: 600 }, other_cost: { type: 'int', min: 0, max: 100000 } },
+      run: refiCalc },
+    hug_check: { t: '전세보증금반환보증(HUG) 가입 가능 여부·예상 보증료', d: '"전세보증 가입 돼?·HUG 보증 한도·보증료 얼마" 질문에. dep 보증금(만 원)·type(apt·offi·villa·house)·senior 선순위 채권(없으면 0)·pub 공시가격(아파트·오피스텔은 kb 시세도 가능)·code 또는 metro(y 수도권) — 모두 필요, 모르면 도구가 되물을 말을 줘요. months 계약 개월(기본 24), disc 할인(0·0.4·0.6). 전세 안전 점검 화면과 같은 계산.',
+      args: { dep: { type: 'money', req: 1 }, type: { type: 'enum', opts: ['apt', 'offi', 'villa', 'house', 'dandok', 'dagagu'] }, senior: { type: 'int', min: 0, max: 9999999 }, pub: { type: 'money' }, kb: { type: 'money' }, code: { type: 'code' }, metro: { type: 'enum', opts: ['y', 'n'] }, months: { type: 'int', min: 1, max: 120 }, disc: { type: 'int', min: 0, max: 1, dec: 1 } },
+      run: hugCheck }
+  };
+  const API = { DEFS, closingCosts, refiCalc, hugCheck };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  root.JDJ_XCOST = API;
+})(typeof window !== 'undefined' ? window : globalThis);

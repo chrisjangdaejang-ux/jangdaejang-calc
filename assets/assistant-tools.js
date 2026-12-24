@@ -839,9 +839,9 @@
         const nmK = x => Object.assign({}, x, { k: String(x.k).replace(code, name || a.region || code) });
         (fo && fo.ok ? fo.value.nums : []).forEach(x => nums.push(nmK(x)));
         (li && li.ok ? li.value.nums : []).slice(0, 2).forEach(x => nums.push(nmK(x)));
-        rows.push(['임대료·공실률', '자료 준비 중 — 한국부동산원 상업용부동산 임대동향(분기) 연결을 준비하고 있어요']);
+        rows.push(['임대료·공실률', 'comm_market 도구로 — 한국부동산원 상업용부동산 임대동향(분기, 상가·건물 화면과 같은 값)']);   // 도구 층 v2: 같은 턴 다른 도구와 '준비 중'·'23.8%'로 어긋나던 것(독립 검증 12/24 04:33 S14248-P10)
         if (!nums.length) return { ok: false, why: 'nodata', value: { head: '상권 한 장 요약', rows } };
-        return { ok: true, value: { head: `${name || a.region || code} 상권 한 장 요약`, nums: nums.slice(0, 6), rows }, basis: ['행정안전부 지방행정 인허가(음식점·카페)', '서울 생활인구(서울 자치구만)', '임대료·공실: 자료 준비 중'], asOf, src: S };
+        return { ok: true, value: { head: `${name || a.region || code} 상권 한 장 요약`, nums: nums.slice(0, 6), rows }, basis: ['행정안전부 지방행정 인허가(음식점·카페)', '서울 생활인구(서울 자치구만)', '임대료·공실률: comm_market(한국부동산원 임대동향)'], asOf, src: S };
       }
       return { ok: false, why: 'nomatch' };
     } };
@@ -967,9 +967,27 @@
       return r;
     }; }
 
+  /* 도구 층 v2(engine #333 · 대표 12/24 08:49 — 화면 계산기와 같은 핵심 함수를 AI 가 직접 고르게): 정의는 assets/asst-tool-*.js, 여기는 등록만 */
+  [['JDJ_XTAX', './asst-tool-tax.js'], ['JDJ_XCOST', './asst-tool-costs.js'], ['JDJ_XSOLVE', './asst-tool-solve.js'], ['JDJ_XCY', './asst-tool-cy.js'], ['JDJ_XMKT', './asst-tool-market.js'], ['JDJ_XSW', './asst-tool-switch.js']].forEach(([g, p]) => { const M = root[g] || req(p); if (M && M.DEFS) Object.keys(M.DEFS).forEach(n => { if (!TOOLS[n]) TOOLS[n] = M.DEFS[n]; }); });
   const NAMES = Object.keys(TOOLS);
 
   /* ---------- 확인 ---------- */
+  /** 인자 모양 맞추기(도구 층 v2): 예/아니요 칸에 true·false·'yes'·'예'가 와도 y/n 으로(운영 trace — 모양이 어긋나면 인자가 통째로 버려져 계산 조건이 바뀌던 것) ·
+      취득세 kind 의 house(단독·다가구 통칭) → dandok · 숫자 칸의 '5'·'4.5' 글자 → 숫자 · 금액 0 → 없음. 그 밖에는 그대로(모르면 argOk 가 거부) */
+  const YN = { y: 'y', yes: 'y', true: 'y', '예': 'y', '네': 'y', n: 'n', no: 'n', false: 'n', '아니요': 'n', '아니오': 'n' };
+  function normArg(spec, v) {
+    if (spec.type === 'enum' && spec.opts) {
+      if (spec.opts.indexOf(v) >= 0) return v;
+      const t = String(v).trim().toLowerCase();
+      if (spec.opts.indexOf('y') >= 0 && YN[t]) return YN[t];
+      if (t === 'house' && spec.opts.indexOf('house') < 0 && spec.opts.indexOf('dandok') >= 0) return 'dandok';
+      if (spec.opts.indexOf(t) >= 0) return t;
+      return v;
+    }
+    if ((spec.type === 'int' || spec.type === 'money') && typeof v === 'string' && /^\s*-?\d+(\.\d+)?\s*$/.test(v)) v = +v;
+    if (spec.type === 'money' && v === 0) return undefined;   // 금액 0 = 말하지 않은 것(전에는 인자 오류로 도구 호출이 통째로 실패) — 필수 금액이면 되묻기로
+    return v;
+  }
   /** 인자 하나 확인 → true/false */
   function argOk(spec, v) { const f = T_[spec.type]; return !!f && f(v, spec); }
   /** 도구 부르기 하나 확인: 목록 밖·필수 인자 없음·모양 틀림 → {ok:false, why} · 모르는 인자 이름은 버림 */
@@ -977,7 +995,7 @@
     if (!c || typeof c !== 'object' || typeof c.tool !== 'string') return { ok: false, why: 'shape' };
     const T = TOOLS[c.tool]; if (!T || !Object.prototype.hasOwnProperty.call(TOOLS, c.tool)) return { ok: false, why: 'tool', tool: String(c.tool).slice(0, 40) };
     const args = {}, bad = [];
-    for (const [k, v] of Object.entries(c.args || {})) { if (!T.args[k]) continue; if (v == null) continue; if (argOk(T.args[k], v)) args[k] = v; else bad.push(k); }
+    for (const [k, v0] of Object.entries(c.args || {})) { if (!T.args[k]) continue; if (v0 == null) continue; const v = normArg(T.args[k], v0); if (v === undefined) continue; if (argOk(T.args[k], v)) args[k] = v; else bad.push(k); }
     const miss = Object.keys(T.args).filter(k => T.args[k].req && args[k] == null);
     if (bad.length || miss.length) return { ok: false, why: 'args', bad, miss, tool: c.tool };
     return { ok: true, call: { id: String(c.id || c.tool).slice(0, 20), tool: c.tool, args } };
@@ -1011,7 +1029,7 @@
     return 'mine/?' + q.join('&');
   }
 
-  const API = { TOOLS, NAMES, RULE_KINDS, checkCall, argOk, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiTry, gongsiLine, ZONE_LIM, zoneLim, buildable };
+  const API = { TOOLS, NAMES, RULE_KINDS, checkCall, argOk, normArg, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiTry, gongsiLine, ZONE_LIM, zoneLim, buildable };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ATOOLS = API;
 })(typeof window !== 'undefined' ? window : globalThis);

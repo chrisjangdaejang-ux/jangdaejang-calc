@@ -35,5 +35,15 @@ const E = { L, T, G, ADJ: { isAdjusted: () => false, info: () => null }, today: 
     if (Math.abs((r.value.max || 0) - (d.max != null ? d.max : d.limit)) > 1) bad.push({ price, income, own, group, tool: r.value.max, page: d.max != null ? d.max : d.limit });
   }
   check(`대출 한도 ${cnt}개 입력: 도구 = 대출 계산기(loan/ L.limit) 같은 값`, !bad.length, bad.slice(0, 5));
+  /* 취득세 — 종류(engine #333 v2 도구 층): 아파트·빌라·단독·다가구는 주택 세율(T.acqTax), 오피스텔·상가·건물·토지·농지는 T.acqTaxKind · 인자 모양 정규화(true·'예'·house) 뒤에도 같은 값 */
+  bad = []; cnt = 0;
+  for (const price of [20000, 50000, 70000, 95000, 180000]) for (const kind of ['apt', 'villa', 'dandok', 'dagagu', 'house', 'offi', 'comm', 'building', 'land', 'farmland']) for (const o85 of [true, false, 'y', 'n', '예']) {
+    const r = await AT.run({ id: 'e', tool: 'acq_tax', args: { price, houses: 1, kind, over85: o85 } }, E); cnt++;
+    const big = o85 === true || o85 === 'y' || o85 === '예', k2 = kind === 'house' ? 'dandok' : kind;
+    const d = T.isHouseKind(k2) ? T.acqTax({ price: price * 1e4, houses: 1, adj: false, over85: big, temp: false, first: false }) : T.acqTaxKind({ kind: k2, price: price * 1e4, corp: false, over85: big });
+    const tv = r && r.ok && r.value ? Math.round(r.value.total * 1e4) : null;
+    if (tv == null || Math.abs(tv - Math.round(d.total)) > 1e4) bad.push({ price, kind, o85, tool: r && (r.value ? r.value.total : r.why), page: Math.round(d.total / 1e4) });
+  }
+  check(`취득세 종류별 ${cnt}개 입력(인자 모양 정규화 포함): 도구 = 계산기 엔진`, !bad.length, bad.slice(0, 5));
   console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);
 })();

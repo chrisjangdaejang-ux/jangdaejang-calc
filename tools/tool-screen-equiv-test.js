@@ -1,0 +1,212 @@
+/* engine #333 v2 도구 층 — AI 도구 결과 = 입력형 화면 계산 결과(같은 함수·같은 입력 모양, 숫자까지 같음) 동등성 시험
+   대표 12/24 08:49 '기존 입력형 검색과 AI 대화형 검색에서 동일한 데이터와 계산 결과를 사용하도록'.
+   화면 쪽은 각 화면 소스가 핵심 함수를 부르는 모양 그대로(tax/tax-ui.js 재산세·증여 · tax/kind-tax.js · tax/count/ · tax/cost/ · loan/refi/ · jeonse/safety(jsafe-core) · solve/ showResult · chungyak/cy-engine.js)
+   도구 쪽은 assets/assistant-tools.js run()(인자 확인·정규화 포함)으로 불러 비교해요. 필수 입력이 빠지면 되묻기(need)·AI 에 넘기는 결과 6,000자 안(llm-gateway slimOf)도 확인.
+   실행: node tools/tool-screen-equiv-test.js */
+'use strict';
+const fs = require('fs'), path = require('path'), W = p => path.join(__dirname, '..', p);
+const AT = require('../assets/assistant-tools.js'), T = require('../tax/tax-engine.js'), L = require('../assets/loan-core.js'), G = require('../assets/guide-core.js'), D = require('../assets/guide/scenarios.json');
+const HC = require('../tax/house-count.js'), C = require('../assets/closing-core.js'), RF = require('../assets/refi-core.js'), H = require('../assets/hug-core.js'), CY = require('../chungyak/cy-engine.js');
+const XS = require('../assets/asst-tool-solve.js'), GW = require('../assets/llm-gateway.js');
+let fail = 0, n = 0; const check = (k, ok, x) => { n++; if (!ok) { fail++; console.log('✗ ' + k, x !== undefined ? JSON.stringify(x).slice(0, 700) : ''); } else console.log('✓ ' + k); };
+const ADJ = require('../tax/adjusted-areas.js');
+const sggList = [['11440', '마포구', '서울특별시', '서울'], ['11650', '서초구', '서울특별시', '서울'], ['11680', '강남구', '서울특별시', '서울'], ['26350', '해운대구', '부산광역시', '부산'], ['41273', '안산시 단원구', '경기도', '경기'], ['45210', '김제시', '전북특별자치도', '전북'], ['36110', '세종시', '세종특별자치시', '세종'], ['48121', '창원시 의창구', '경상남도', '경남']].map(([code, name, sido, short]) => ({ code, name, sido, short }));
+const E = { L, T, G, ADJ, H, CY, SC: D.sc, D, RC: require('../assets/rent-core.js'), KK: require('../assets/kk-core.js'), JS: require('../assets/jsafe-core.js'), RD: require('../assets/redev-core.js'), today: '2026-12-24', sggList, solveDirect: 1 };
+const call = (tool, args) => AT.run({ id: 'x', tool, args }, E);
+const slim = out => JSON.stringify({ ok: !!out.ok, why: out.why || undefined, need: out.need || undefined, value: out.value, basis: out.basis, asOf: out.asOf, assume: out.assume });
+const NEW = ['property_tax', 'gift_tax', 'house_count', 'closing_costs', 'refi_calc', 'hug_check', 'lease_calc', 'deal_calc', 'taxrule_calc', 'cy_rules', 'comm_market', 'sell_settle'];
+let big = [];
+const sz = (k, r) => { const m = slim(r).length; if (m > 6000) big.push([k, m]); };
+(async () => {
+  /* 0. 등록: 화면 목록·서버 허용 목록·설명/인자 크기(서버 llmTools 600자·3,000자 상한) */
+  const gs = fs.readFileSync(W('tools/agent-backend.gs'), 'utf8'), m = /const LLM_TOOL_NAMES = (\[[^\]]+\])/.exec(gs), SRV = m ? eval(m[1]) : [];
+  check('새 도구 12개 등록 — 화면 assistant-tools · 서버 LLM_TOOL_NAMES 둘 다', NEW.every(t => AT.NAMES.indexOf(t) >= 0 && SRV.indexOf(t) >= 0), NEW.filter(t => AT.NAMES.indexOf(t) < 0 || SRV.indexOf(t) < 0));
+  const defs = GW.toolDefs(AT), dd = defs.filter(d => NEW.indexOf(d.name) >= 0);
+  check('도구 설명 600자 안 · 인자 JSON 3,000자 안(넘으면 서버가 인자 없이 보냄)', dd.length === NEW.length && dd.every(d => d.description.length <= 600 && JSON.stringify(d.parameters).length < 3000), dd.map(d => [d.name, d.description.length, JSON.stringify(d.parameters).length]));
+  const html = fs.readFileSync(W('assistant/index.html'), 'utf8'), ia = html.indexOf('assistant-tools.js?v=');
+  check('내 비서 화면: 도구 층 파일·엔진(closing·refi·house-count)이 assistant-tools.js 보다 먼저 실림', ['asst-tool-tax.js', 'asst-tool-costs.js', 'asst-tool-solve.js', 'asst-tool-cy.js', 'asst-tool-market.js', 'comm-core.js', 'asst-tool-switch.js', 'switch-core.js', 'closing-core.js', 'refi-core.js', 'house-count.js', 'hug-core.js', 'guide-core.js', 'tax-engine.js', 'loan-core.js'].every(f => { const i = html.indexOf(f + '?v='); return i > 0 && i < ia; }));
+
+  /* 1. 인자 정규화(운영 trace: over85 true·kind house 가 인자째 버려지던 것) + ChatGPT 08:33 P0 숫자 — 5억 안산 단독 1주택 85㎡ 이하 550만 · 초과 650만 */
+  const a1 = await call('acq_tax', { price: 50000, houses: 1, code: '41273', kind: 'house', over85: true }), a0 = await call('acq_tax', { price: 50000, houses: 1, code: '41273', kind: 'dandok', over85: 'n' });
+  check('acq_tax: kind house→단독, over85 true→y · 5억 단독 85㎡ 초과 650만 원 / 이하 550만 원(농특세 0.2%)', a1.ok && a1.value.total === 650 && a0.ok && a0.value.total === 550, [a1.value && a1.value.total, a0.value && a0.value.total]);
+  check('인자 정규화: 예/아니요·숫자 글자', AT.normArg({ type: 'enum', opts: ['y', 'n'] }, '예') === 'y' && AT.normArg({ type: 'enum', opts: ['y', 'n'] }, false) === 'n' && AT.normArg({ type: 'money' }, '30000') === 30000 && AT.normArg({ type: 'enum', opts: ['a', 'b'] }, 'zz') === 'zz');
+
+  /* 2. 재산세(주택) = tax/tax-ui.js done(): T.propertyTax({ price, one, prevPrice, prevTax }) */
+  let bad = [], cnt = 0;
+  for (const pub of [8000, 25000, 30000, 45000, 60000, 85000, 90000, 120000, 250000]) for (const one of ['y', 'n']) for (const [pp, pt] of [[0, 0], [Math.round(pub * 0.85), 0], [Math.round(pub * 0.8), Math.round(pub * 9)]]) {
+    const r = await call('property_tax', Object.assign({ pub, one }, pp ? { prev_pub: pp } : {}, pt ? { prev_tax: pt } : {})); cnt++; sz('property_tax', r);
+    const d = T.propertyTax({ price: pub * 1e4, one: one === 'y', prevPrice: pp * 1e4, prevTax: pt * 1e4 });
+    if (!r.ok || r.value.total_won !== d.total || r.value.tax_won !== d.tax || r.value.urban_won !== d.urban || r.value.edu_won !== d.edu || r.value.july_won !== d.july) bad.push({ pub, one, pp, pt, tool: r.value && r.value.total_won, page: d.total, why: r.why });
+  }
+  check(`재산세(주택) ${cnt}개 입력: 도구 = 재산세 화면 엔진(원 단위까지)`, !bad.length, bad.slice(0, 4));
+  /* 재산세(상가·건물·토지) = tax/kind-tax.js: land·farmland 면 건물값 0, landKind 기본 sep */
+  bad = []; cnt = 0;
+  for (const kind of ['comm', 'building', 'land', 'farmland']) for (const [b, l] of [[30000, 70000], [0, 50000], [120000, 900000], [5000, 0]]) for (const lk of [undefined, 'sep', 'gen']) {
+    if (!b && !l) continue;
+    const r = await call('property_tax', Object.assign({ kind }, b ? { bldg: b } : {}, l ? { land: l } : {}, lk ? { land_kind: lk } : {})); cnt++;
+    const isLand = kind === 'land' || kind === 'farmland', k2 = lk || 'sep', pt = T.propTaxNonHouse({ bldg: (isLand ? 0 : b) * 1e4, land: l * 1e4, landKind: k2 }), ct = l ? T.compTaxLand({ land: l * 1e4, landKind: k2 }) : null;
+    if (isLand && !l) { if (r.ok || r.need[0] !== 'land') bad.push({ kind, b, l, need: r.need }); continue; }
+    if (!r.ok || r.value.total_won !== pt.total || (ct ? r.value.land_comp_tax_max !== Math.round(ct.calc / 1e4) : r.value.land_comp_tax_max !== null)) bad.push({ kind, b, l, lk, tool: r.value && r.value.total_won, page: pt.total, why: r.why });
+  }
+  check(`재산세(상가·건물·토지) ${cnt}개 입력: 도구 = 종류별 세금 화면(kind-tax) 엔진`, !bad.length, bad.slice(0, 4));
+
+  /* 3. 증여세 + 증여 취득세 = tax/tax-ui.js 증여 done(): giftTax · giftAcqTax(close = CLOSE[rel]) */
+  const ui = fs.readFileSync(W('tax/tax-ui.js'), 'utf8'), cm = /const CLOSE = (\{[^}]+\})/.exec(ui);
+  check('증여 화면 CLOSE(배우자·직계존비속) = 도구 CLOSE', cm && JSON.stringify(eval('(' + cm[1] + ')')) === JSON.stringify(require('../assets/asst-tool-tax.js').CLOSE));
+  bad = []; cnt = 0;
+  for (const value of [5000, 30000, 80000, 150000, 400000]) for (const rel of ['spouse', 'child', 'minor', 'parent', 'relative', 'other']) for (const [debt, prior, marriage, skip, filed] of [[0, 0, 'n', 'n', 'y'], [Math.round(value * 0.4), 0, 'n', 'n', 'y'], [0, 3000, 'y', 'y', 'n']]) for (const [adj, donor, o85] of [['n', 'n', 'n'], ['y', 'y', 'y'], ['y', 'n', 'n']]) {
+    const pub = Math.round(value * 0.65);
+    const r = await call('gift_tax', { value, rel, debt, prior, marriage, skip, filed, pub, adj, donor_one: donor, over85: o85 }); cnt++; sz('gift_tax', r);
+    const g = T.giftTax({ value: value * 1e4, debt: Math.min(debt, value) * 1e4, rel, prior: prior * 1e4, priorTax: 0, marriage: marriage === 'y', skip: skip === 'y', filed: filed !== 'n' });
+    const t = T.giftAcqTax({ value: value * 1e4, stdPrice: pub * 1e4, debt: Math.min(debt, value) * 1e4, adj: adj === 'y', donorOne: donor === 'y', close: !!({ spouse: 1, child: 1, minor: 1, parent: 1 })[rel], over85: o85 === 'y', recvHouses: 1 });
+    if (!r.ok || r.value.tax_won !== g.tax || !r.value.acq || r.value.acq.total_won !== t.total) bad.push({ value, rel, debt, adj, donor, tool: r.value && [r.value.tax_won, r.value.acq && r.value.acq.total_won], page: [g.tax, t.total], why: r.why });
+  }
+  check(`증여세·증여 취득세 ${cnt}개 입력: 도구 = 증여 화면 엔진(원 단위까지)`, !bad.length, bad.slice(0, 4));
+  const gz = await call('gift_tax', { value: 80000, rel: 'child' });
+  check('증여: 공시가격·지역이 없으면 취득세는 지어내지 않고 missing(pub·region) — 증여세는 계산', gz.ok && gz.value.acq === null && gz.value.missing.map(x => x.k).join() === 'pub,region' && gz.value.tax_won > 0, gz.value);
+
+  /* 4. 주택 수 판정 = tax/count/ show(): HC.judge(items.map(norm), { buying }) */
+  const cnt0 = fs.readFileSync(W('tax/count/index.html'), 'utf8');
+  const norm = it => ({ kind: it.kind, since: it.since || 'y2021', inh: it.inh || 'no', price: it.price || 'gt3', area: it.area || 'metro', redev: it.redev === 'y', rent: it.rent === 'y', taxHome: it.taxHome || '?', live: it.live || '?', small: it.small === 'y' });
+  check('주택 수 화면 norm 기본값이 시험과 같음(화면이 바뀌면 여기와 도구를 함께 고치게)', /since: it\.since \|\| 'y2021', inh: it\.inh \|\| 'no', price: it\.price \|\| 'gt3', area: it\.area \|\| 'metro'/.test(cnt0));
+  bad = []; cnt = 0;
+  for (const [items, list] of [['house', [{ kind: 'house' }]], ['house,presale', [{ kind: 'house' }, { kind: 'presale' }]], ['house,presale:pre0812', [{ kind: 'house' }, { kind: 'presale', since: 'pre0812' }]], ['house,ticket:h2020,offi', [{ kind: 'house' }, { kind: 'ticket', since: 'h2020' }, { kind: 'offi' }]],
+    ['offi:y2021:home', [{ kind: 'offi', live: 'y' }]], ['offi:y2021:work,house', [{ kind: 'offi', live: 'n' }, { kind: 'house' }]], ['presale,presale,house', [{ kind: 'presale' }, { kind: 'presale' }, { kind: 'house' }]]]) for (const buying of ['y', 'n']) {
+    const r = await call('house_count', { items, buying }); cnt++;
+    const d = HC.judge(list.map(norm), { buying: buying === 'y' });
+    const tv = r.ok ? r.value.taxes.map(t => [t.n, t.n_max]) : null, dv = d.taxes.map(t => [t.n, t.nMax]);
+    if (JSON.stringify(tv) !== JSON.stringify(dv)) bad.push({ items, buying, tool: tv, page: dv });
+  }
+  check(`주택 수 판정 ${cnt}개 조합: 도구 = 주택 수 화면 판정(세금별 채 수)`, !bad.length, bad.slice(0, 4));
+
+  /* 5. 부대비용 = tax/cost/ run(): buyCosts({ price, std, metro, own, regulated, large, discount, method, self }) · sellCosts({ price }) */
+  bad = []; cnt = 0;
+  for (const price of [9000, 15000, 30000, 60000, 75000, 90000, 150000, 300000]) for (const own of ['none', 'first', 'one', 'multi']) for (const [metro, reg, o85, pub, disc, self] of [['y', 'n', 'n', 0, null, 'n'], ['n', 'y', 'y', 0, null, 'y'], ['y', 'y', 'n', 1, 5.5, 'n'], ['n', 'n', 'y', 1, null, 'n']]) {
+    const std = pub ? Math.round(price * 0.68) : 0;
+    const r = await call('closing_costs', Object.assign({ price, own, metro, regulated: reg, over85: o85, self }, std ? { pub: std } : {}, disc != null ? { discount: disc } : {})); cnt++; sz('closing_costs', r);
+    const d = C.buyCosts({ price: price * 1e4, std: std ? std * 1e4 : null, metro: metro === 'y', own, regulated: reg === 'y', large: o85 === 'y', discount: disc, method: 'e', self: self === 'y' });
+    if (!r.ok || r.value.total_won !== d.total || r.value.hi_won !== d.hi || JSON.stringify(r.value.items.map(x => x.won)) !== JSON.stringify(d.items.map(x => x.v))) bad.push({ price, own, metro, reg, tool: r.value && r.value.total_won, page: d.total, why: r.why });
+  }
+  for (const price of [9000, 50000, 120000, 300000]) { const r = await call('closing_costs', { side: 'sell', price }), d = C.sellCosts({ price: price * 1e4 }); cnt++; if (!r.ok || r.value.total_won !== d.total) bad.push({ sell: price, tool: r.value && r.value.total_won, page: d.total }); }
+  check(`부대비용 ${cnt}개 입력: 도구 = 부대비용 화면(closing-core) 항목별 원 단위까지`, !bad.length, bad.slice(0, 4));
+  const cn = await call('closing_costs', { price: 60000 });
+  check('부대비용: 집 수(own)가 없으면 가정하지 않고 되물음(생애최초 감면·중과로 수천만 원 차이)', !cn.ok && cn.need[0] === 'own' && /이유/.test(cn.ask.why));
+
+  /* 6. 대출 갈아타기 = loan/refi/ run(): waitCompare({ balance, curRate, newRate, months: yrs×12, type, feeRate(0.6), elapsed, otherCost, horizon(60) }).now */
+  const rh = fs.readFileSync(W('loan/refi/index.html'), 'utf8');
+  check('갈아타기 화면 기본값(수수료율 0.6%·보유 5년)이 도구 기본값과 같음', /const st = \{ fee: 0\.6, hor: 60 \}/.test(rh) && /months: Math\.round\(yrs \* 12\)/.test(rh));
+  bad = []; cnt = 0;
+  for (const balance of [5000, 20000, 45000, 90000]) for (const [cur, nw] of [[4.8, 3.9], [3.5, 3.6], [6.2, 4.1]]) for (const years of [10, 25, 35]) for (const elapsed of [0, 14, 40]) for (const [type, fee, hor] of [[undefined, undefined, undefined], ['pr', 1.2, 36], ['bl', 0, 120]]) {
+    const r = await call('refi_calc', Object.assign({ balance, cur_rate: cur, new_rate: nw, years, elapsed }, type ? { type } : {}, fee != null ? { fee_rate: fee } : {}, hor ? { horizon: hor } : {})); cnt++; sz('refi_calc', r);
+    const W2 = RF.waitCompare({ balance: balance * 1e4, curRate: cur, newRate: nw, months: Math.round(years * 12), type: type || 'eq', feeRate: fee == null ? 0.6 : fee, elapsed, otherCost: 0, horizon: hor || 60 }), d = W2.now;
+    if (!r.ok || r.value.net_won !== d.net || r.value.cost_won !== d.cost || r.value.break_even_months !== d.breakEven || (W2.wait ? r.value.wait.net_won !== W2.wait.net : r.value.wait !== null)) bad.push({ balance, cur, nw, years, elapsed, type, tool: r.value && r.value.net_won, page: d.net, why: r.why });
+  }
+  check(`대출 갈아타기 ${cnt}개 입력: 도구 = 대출 갈아타기 화면(refi-core) 손익·본전 시점·기다리면`, !bad.length, bad.slice(0, 4));
+  const rn = await call('refi_calc', { balance: 30000, cur_rate: 4.5, new_rate: 3.8, years: 20 });
+  check('대출 갈아타기: 대출받은 지 몇 개월(elapsed)이 없으면 되물음(3년 지나면 수수료 0원)', !rn.ok && rn.need[0] === 'elapsed');
+
+  /* 7. 전세보증(HUG) = jsafe-core(전세 안전 점검 화면) H.check({ dep, senior, pub, kb, type, metro, months: 24 }) */
+  bad = []; cnt = 0;
+  for (const dep of [10000, 25000, 45000, 65000, 80000]) for (const type of ['apt', 'offi', 'villa', 'house']) for (const senior of [0, 5000, 20000]) for (const [pub, kb] of [[20000, 0], [35000, 52000], [60000, 0]]) for (const code of ['11440', '26350', '45210']) {
+    const r = await call('hug_check', Object.assign({ dep, type, senior, pub, code }, kb ? { kb } : {})); cnt++; sz('hug_check', r);
+    const d = H.check({ dep, senior, pub, kb, type, metro: /^(11|28|41)/.test(code), months: 24 });
+    if (!r.ok || r.value.pass !== d.ok || r.value.fee_won !== d.fee || r.value.max_dep !== d.maxDep || r.value.price !== d.price) bad.push({ dep, type, senior, pub, kb, code, tool: r.value && [r.value.pass, r.value.fee_won], page: [d.ok, d.fee] });
+  }
+  check(`전세보증 ${cnt}개 입력: 도구 = 전세 안전 점검 화면(hug-core) 통과 여부·보증료·최대 보증금`, !bad.length, bad.slice(0, 4));
+  const hn = await call('hug_check', { dep: 25000, type: 'villa', pub: 20000, code: '11440' });
+  check('전세보증: 선순위 채권(senior)을 모르면 0으로 가정하지 않고 되물음(가입 여부가 뒤집힘)', !hn.ok && hn.need[0] === 'senior');
+
+  /* 8. 길잡이 계산 15종 = solve/ showResult(): G.solve(sc, a, env) — 칸 모양이 scenarios.json 과 같고, 같은 화면 입력이면 head·nums 가 글자까지 같음 */
+  const slotBad = Object.keys(XS.SLOT).filter(k => { const q = D.q[k], s = XS.SLOT[k]; if (!q) return true; const qt = q.type, qo = q.opts ? q.opts.map(x => x[0]) : undefined; return qt !== s.type || JSON.stringify(qo) !== JSON.stringify(s.opts) || (q.def != null ? q.def : undefined) !== s.def; });
+  check('길잡이 칸 모양(종류·선택지·기본값) = scenarios.json q', !slotBad.length, slotBad);
+  const askBad = Object.keys(XS.CALC).filter(c => { const sc = D.sc.find(x => x.id === XS.CALC[c].id); return !sc || JSON.stringify(sc.ask.filter(k => k !== 'danji')) !== JSON.stringify(XS.CALC[c].ask); });
+  check('길잡이 계산 15종의 묻는 칸 = 화면 고민의 묻는 칸(단지 칸 제외)', !askBad.length && Object.keys(XS.CALC).length === 15, askBad);
+  const rg = c => sggList.find(x => x.code === c);
+  const CASES = [
+    ['jeonse_safety', [{ htype: 'villa', dep: 25000, pub: 20000, senior: 0, code: '11440' }, { htype: 'house', dep: 30000, pub: 20000, senior: 8000, code: '45210' }, { htype: 'apt', dep: 40000, kb: 60000, pub: 42000, senior: 10000, code: '26350' }, { htype: 'offi', dep: 15000, kb: 20000, pub: 14000, senior: 0, code: '11680' }]],
+    ['wolse_compare', [{ dep: 30000, wdep: 5000, wrent: 100 }, { dep: 30000, wdep: 5000, wrent: 100, jrate: 3.9 }, { dep: 50000, wdep: 10000, wrent: 180, jrate: 5.2 }]],
+    ['rent_raise', [{ dep: 30000 }, { dep: 10000, wrent: 60 }, { dep: 50000, wrent: 0 }]],
+    ['lease_renew', [{ end: '2027-03-31', dep: 40000 }, { end: '2026-12-31', dep: 20000 }]],
+    ['lease_contract_check', [{ dep: 20000, szone: 'seoul' }, { dep: 8000, szone: 'etc' }, { dep: 15000, szone: 'over' }]],
+    ['rent_to_buy', [{ dep: 30000, cash: 10000, income: 8000, code: '11440' }, { dep: 20000, cash: 5000, income: 5000, code: '45210', lrate: 4.6 }]],
+    ['broker_fee', [{ deal: 'sale', amt: 90000 }, { deal: 'jeonse', amt: 30000 }, { deal: 'wolse', amt: 1000, wrent: 70 }, { deal: 'sale', amt: 4000 }]],
+    ['move_schedule', [{ deal: 'sale', amt: 80000, mdate: '2027-02-15', size: 'h' }, { deal: 'jeonse', amt: 30000, mdate: '2027-01-10', size: 's' }]],
+    ['first_home', [{ price: 50000, code: '11440' }, { price: 120000, code: '26350', over85: 'y' }, { price: 25000, code: '45210' }]],
+    ['policy_loan', [{ price: 50000, code: '11440', income: 7000, own: 'none' }, { price: 50000, code: '11440', income: 7000, own: 'first', kids: '1', newly: 'y', baby: 'y', dual: 'y' }, { price: 90000, code: '41273', income: 12000, own: 'one' }]],
+    ['switch_order', [{ code: '11440', new_code: '11650', newprice: 200000, income: 15000 }, { code: '45210', new_code: '26350', newprice: 60000, income: 6000, debt: 600, lrate: 4.4 }]],
+    ['temp_two_house', [{ acq: '2020-03-01', newd: '2026-12-01', oa: 'y', na: 'y' }, { acq: '2025-01-10', newd: '2026-06-01', oa: 'n', na: 'u', pre: 'y' }, { acq: '2019-05-05', newd: '2027-03-01' }]],
+    ['one_house_exempt', [{ acq: '2021-05-01', rs: 'acq', code: '11440' }, { acq: '2024-09-01', rs: 'none', adj: 'n', salep: 90000 }, { acq: '2023-02-01', rs: '2023-06-01', code: '11680', salep: 150000 }]],
+    ['gift_when', [{ rel: 'child', value: 80000, pub: 50000, code: '11440' }, { rel: 'spouse', value: 120000, pub: 80000, code: '45210', gdebt: 30000, donorone: 'y' }]],
+    ['rental_biz', [{ rtype: 'l8', regd: '2018-03-01', rkind: 'n', rstate: 'auto' }, { rtype: 's4', regd: '2017-07-01', rkind: 'y', rstate: 'keep' }, { rtype: 'l10', regd: '2021-01-15', rkind: 'n', rstate: 'self' }]]];
+  bad = []; cnt = 0;
+  for (const [calc, list] of CASES) for (const a of list) {
+    const g = XS.GROUP[calc], r = await call(g, Object.assign({ calc }, a)); cnt++; sz(g, r);
+    /* 화면 입력 모양: 금액 만 원·y/n·날짜·지역 객체, 비운 칸은 화면 기본값, 모름(u)은 null */
+    const s = {}; XS.CALC[calc].ask.forEach(k => { const sp = XS.SLOT[k];
+      if (k === 'region') { if (a.code) s.region = rg(a.code); return; } if (k === 'newreg') { if (a.new_code) s.newreg = rg(a.new_code); return; }
+      if (a[k] == null) { if (sp.def != null) s[k] = sp.def; return; } s[k] = sp.type === 'yesno3' ? (a[k] === 'u' ? null : a[k]) : a[k]; });
+    if (s.rs === 'acq') s.rs = s.acq; if (s.rs === 'none') delete s.rs;
+    const d = G.solve(D.sc.find(x => x.id === XS.CALC[calc].id), Object.assign({}, s, { facts: {} }), E);
+    if (!r.ok || !d || d.need || d.err || r.value.head !== d.head || JSON.stringify(r.value.nums.map(x => [x.k, x.v])) !== JSON.stringify((d.nums || []).map(x => [x.k, x.v]))) bad.push({ calc, a, tool: r.ok ? r.value.head : r.why + ':' + (r.need || r.bad || []).join(), page: d && (d.head || d.need || d.err) });
+  }
+  check(`길잡이 계산 ${cnt}개 입력(15종): 도구 = 고민 해결 화면 해법(결론·숫자 글자까지)`, !bad.length, bad.slice(0, 4));
+  /* 필수 입력 계약: 꼭 필요한 칸 하나씩 빼면 계산하지 않고 그 칸을 되물음(화면 질문 문장 그대로) */
+  bad = [];
+  for (const [calc, list] of CASES) { const a = list[0], g = XS.GROUP[calc];
+    for (const k of XS.CALC[calc].must) { const b = Object.assign({ calc }, a); if (k === 'region') { delete b.code; delete b.region; } else if (k === 'newreg') { delete b.new_code; } else delete b[k];
+      if (k === 'pub' && calc === 'jeonse_safety') continue;
+      const r = await call(g, b), key = k === 'newreg' ? 'newreg' : k;
+      if (r.ok || r.why !== 'need' || r.need.indexOf(key) < 0 || !(r.ask && r.ask.t)) bad.push({ calc, drop: k, got: r.ok ? 'ok' : r.why + ':' + (r.need || []).join() }); } }
+  check('길잡이 계산 15종: 꼭 필요한 칸이 빠지면 지어내지 않고 되물음(보증금 안전의 선순위 채권·지역 포함)', !bad.length, bad.slice(0, 6));
+  const jn = await call('lease_calc', { calc: 'jeonse_safety', htype: 'villa', dep: 25000, senior: 0, code: '11440' });
+  check('보증금 안전: 공시가격·시세 둘 다 없으면 되물음(주택가격 없이 \'위험 없음\' 단정 금지)', !jn.ok && jn.need[0] === 'pub', jn);
+
+  /* 9. 청약 법규(cy_rules) = chungyak/cy-engine.js — 가점제·추첨제 비율 칸이 엔진 lottery() 와 같고 숫자 칸으로도 나옴(J02 P0: 85㎡ 초과를 100% 로 지어낸 것) */
+  const rt = await call('cy_rules', { topic: 'ratio' });
+  const zf = { tg: ['투기과열지구'], ov: ['조정대상지역'], pub: ['공공주택지구'], etc: [] };
+  const cellBad = rt.ok ? rt.value.cells.filter(c => c.txt !== CY.lottery(zf[c.zone], ['전용 60㎡ 이하', '60~85㎡', '85㎡ 초과'].indexOf(c.band), '경기도').txt) : ['fail'];
+  check('청약 가점제·추첨제 12칸 = 엔진 lottery() 글자 그대로', rt.ok && rt.value.cells.length === 12 && !cellBad.length, cellBad);
+  const J = async (zone, area) => (await call('cy_rules', { topic: 'ratio', zone, area })).value.cells.filter(c => c.zone === zone && c.band === ['전용 60㎡ 이하', '60~85㎡', '85㎡ 초과'][CY.bandOf(area)])[0];
+  const j1 = await J('tg', 120), j2 = await J('ov', 120), j3 = await J('etc', 120), j4 = await J('tg', 59), j5 = await J('etc', 84);
+  check('J02 회귀: 85㎡ 초과 투기과열 가점 80·추첨 20 / 청약과열 50·50 / 그 밖 가점 0·추첨 100 · 60㎡ 이하 투기과열 40·60 · 그 밖 85㎡ 이하 가점 40% 이하(공고)', j1.gajum === 80 && j1.chucheom === 20 && j2.gajum === 50 && j2.chucheom === 50 && j3.gajum === 0 && j3.chucheom === 100 && j4.gajum === 40 && j4.chucheom === 60 && j5.gajum === 40 && j5.upTo === true, [j1, j2, j3, j4, j5]);
+  const ra = await call('cy_rules', { topic: 'ratio', zone: 'ov', area: 102 });
+  check('비율: 지역·면적을 주면 그 칸 하나를 answer 로(AI 가 표를 옮겨 읽다 틀리지 않게)', ra.value.answer === '청약과열지역(조정대상지역) 85㎡ 초과: 가점제 50% · 추첨제 50%' && /그대로/.test(ra.value.say), ra.value.answer);
+  const sp = await call('cy_rules', { topic: 'special' });
+  check('특별공급 8종 × 민영·국민 — 유형·조문(제35조~제49조)·2026-11-24 시행', sp.ok && new Set(sp.value.items.map(x => x.type)).size === 8 && sp.value.items.every(x => /규칙/.test(x.law)) && /2026-11-24 시행/.test(sp.asOf));
+  const nw = await call('cy_rules', { topic: 'new', kind: 'p' });
+  check('신혼부부(민영) 소득 기준 = 엔진 INCOME_PCT 글자 그대로', nw.ok && nw.value.items[0].income === CY.INCOME_PCT.new('p'));
+  const pg = await call('cy_rules', { topic: 'pub_general' }), rw = await call('cy_rules', { topic: 'rewin' });
+  check('엔진에 없는 규정(국민주택 순차제·재당첨 기간)은 gap 으로 밝힘', /순차제/.test(pg.value.gap) && /정리돼 있지 않아요/.test(rw.value.gap));
+  for (const t of ['special', 'all', 'new', 'first', 'multi', 'old', 'baby', 'inst', 'youth', 'reloc', 'rank1', 'ratio', 'deposit', 'nohome', 'deps']) for (const k of [undefined, 'p', 'g']) for (const c of [{}, { married: '2024-12', house: 0, acc_months: 86, kids: 2 }]) sz('cy_rules:' + t, await call('cy_rules', Object.assign({ topic: t }, k ? { kind: k } : {}, c)));
+
+  /* 10. 상권 지표 = 상가·건물 화면(comm-view.js)과 같은 파일(comm/{구}.json rone)·같은 함수(roneRows·roneVal) */
+  const K = require('../assets/comm-core.js'), CF = JSON.parse(fs.readFileSync(W('tools/fixtures/asst-comm/11440.json'), 'utf8'));
+  const EM = Object.assign({}, E, { loadAux: async p => p === 'comm/11440' ? CF : null });
+  const cmk = await AT.run({ id: 'x', tool: 'comm_market', args: { code: '11440' } }, EM); sz('comm_market', cmk);
+  const vw = K.roneRows(CF.rone), flat = r => r.map(x => x.items.map(i => `${x.area}|${i.typ}|${i.met}|${K.roneVal(i)}|${i.at}`)).flat();
+  check('상권 지표: 도구 값 = 상가·건물 화면 roneRows·roneVal(상권·종류·지표·값·분기 글자까지)', cmk.ok && JSON.stringify(cmk.value.rone.map(x => x.items.map(i => `${x.area}|${i.type}|${Object.keys(K.RMET).find(k => K.RMET[k] === i.metric)}|${i.value}|${i.at}`)).flat()) === JSON.stringify(flat(vw.slice(0, 4))), cmk.value && cmk.value.rone && cmk.value.rone[0]);
+  const cmn = await AT.run({ id: 'x', tool: 'comm_market', args: { code: '45210' } }, EM), cmq = await AT.run({ id: 'x', tool: 'comm_market', args: {} }, EM);
+  check('상권 지표: 자료 없는 지역은 nodata(지어내지 않음) · 지역 없으면 되물음', !cmn.ok && cmn.why === 'nodata' && !cmq.ok && cmq.need[0] === 'region');
+  const ps = fs.readFileSync(W('assets/assistant-tools.js'), 'utf8');
+  check('public_stats shop 이 공실률을 \'준비 중\'으로 말하지 않고 comm_market 으로 넘김(두 도구가 어긋나던 것)', !/임대료·공실률', '자료 준비 중/.test(ps) && /comm_market 도구로/.test(ps));
+
+  /* 11. 팔 때 정산 = 갈아타기 계산기 render(): SW.sell({ sale, acq, exp(비우면 추정), acqDate, saleDate, residMonths, houses, acqAdj, saleAdj(2채 이상만), oldLoan }) */
+  const SW = require('../switch/switch-core.js');
+  bad = []; cnt = 0;
+  for (const [sale, acq, acqDate] of [[90000, 50000, '2015-03-10'], [150000, 70000, '2019-06-01'], [60000, 55000, '2024-01-15'], [250000, 80000, '2010-05-05']]) for (const hh of [1, 2, 3]) for (const [rsm, exp, loan, aadj, sadj] of [[60, null, 0, 'n', 'n'], [0, 3000, 20000, 'y', 'y'], [24, null, 10000, 'y', 'n']]) {
+    const r = await call('sell_settle', Object.assign({ sale, acq, acq_date: acqDate, hh, rs_months: rsm, acq_adj: aadj, sale_adj: sadj, old_loan: loan, sale_date: '2026-12-24' }, exp != null ? { exp } : {})); cnt++; sz('sell_settle', r);
+    const d = SW.sell({ sale, acq, exp, acqDate, saleDate: '2026-12-24', residMonths: rsm, houses: hh, acqAdj: aadj === 'y', saleAdj: hh >= 2 && sadj === 'y', oldLoan: loan });
+    if (!r.ok || r.value.net !== Math.round(d.net) || r.value.cgt_won !== d.r.total || r.value.exp !== Math.round(d.exp)) bad.push({ sale, acq, hh, rsm, exp, tool: r.value && [r.value.net, r.value.cgt_won], page: [Math.round(d.net), d.r.total], why: r.why });
+  }
+  check(`팔 때 정산 ${cnt}개 입력: 도구 = 갈아타기 계산기(switch-core sell) 손에 남는 돈·양도세 원 단위`, !bad.length, bad.slice(0, 4));
+  const tt = await call('transfer_tax', { acq: '2015-03-10', acqp: 50000, salep: 90000, hh: 2, rs_months: 0, sale_date: '2026-12-24', acq_adj: 'n' }), ss = await call('sell_settle', { sale: 90000, acq: 50000, acq_date: '2015-03-10', hh: 2, rs_months: 0, acq_adj: 'n', sale_adj: 'n', sale_date: '2026-12-24' });
+  check('화면끼리 다른 기본값 기록: 세금 화면(transfer_tax)은 필요경비 0, 갈아타기 화면(sell_settle)은 산 때 취득세·중개보수 추정 — 차이는 필요경비 추정분만큼(대표 결정 사항)', tt.ok && ss.ok && ss.value.exp_auto && ss.value.exp > 0 && ss.value.cgt <= tt.value.total, [tt.value && tt.value.total, ss.value && ss.value.cgt, ss.value && ss.value.exp]);
+  const sn = await call('sell_settle', { sale: 90000, acq: 50000, acq_date: '2015-03-10', hh: 1 });
+  check('팔 때 정산: 1주택인데 실제 산 기간이 없으면 되물음 · 지역(조정 여부) 없으면 되물음', !sn.ok && sn.need[0] === 'rs_months' && (await call('sell_settle', { sale: 90000, acq: 50000, acq_date: '2015-03-10', hh: 2 })).need[0] === 'region');
+
+  /* 12. AI 에 넘기는 결과 6,000자 안(llm-gateway slimOf 가 6,000자에서 잘라 JSON 이 깨지면 '가점제'처럼 끊긴 문장이 감) */
+  check('새 도구 결과 모두 6,000자 안(잘림 없음)', !big.length, big.slice(0, 6));
+
+  console.log(`\n${n - fail}/${n} 통과`);
+  process.exit(fail ? 1 : 0);
+})();
