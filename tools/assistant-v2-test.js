@@ -112,6 +112,12 @@ function fakeGw(calls, finalOf) {
     await V2.create({ gw: fakeGw([['transfer_tax', a]], () => '필요경비를 알려 주세요.').gw, E, TL: TLx }).handle('부산 수영구 상가 5억에 사서 6억에 팔면 양도세?', null, {});
     await V2.create({ gw: fakeGw([['transfer_tax', a]], () => '추정으로 …').gw, E, TL: TLx }).handle('필요경비는 몰라요', null, { turns: [{ r: 'u', t: '부산 수영구 상가 5억에 사서 6억에 팔면 양도세?' }, { r: 'b', t: '필요경비를 알려 주세요.' }] });
     check('⑬ exp_unknown: 사용자가 모른다고 하기 전엔 빼고(먼저 묻기) · "몰라요" 뒤에는 그대로(추정 계산)', seen.length === 2 && seen[0] === undefined && seen[1] === 'y', seen); }
+  /* ⑭ 개인 조건 근거: 사용자가 말하지 않은 무주택 기간·부양가족을 AI 가 넣으면 빼고 되묻기(CEO-CEO#1 '가점 16점') · 말한 값은 그대로 */
+  { const seen = []; const TLc = { NAMES: ['chungyak'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async c => { seen.push(Object.assign({}, c.args)); return { ok: false, why: 'need', need: ['nohome_years', 'deps'] }; } };
+    const a = { married: '2024-12', acc_months: 86, nohome_years: 2, deps: 0 };
+    await V2.create({ gw: fakeGw([['chungyak', a]], () => '무주택 기간과 부양가족을 알려 주세요.').gw, E, TL: TLc }).handle('결혼 2년, 청약저축 본인 7년2개월, 성남 분당, 어떤 청약?', null, {});
+    await V2.create({ gw: fakeGw([['chungyak', Object.assign({}, a, { nohome_years: 3, deps: 1 })]], () => '27점이에요.').gw, E, TL: TLc }).handle('무주택 3년이고 부양가족은 아내 1명이야', null, { turns: [{ r: 'u', t: '결혼 2년, 청약저축 본인 7년2개월, 성남 분당, 어떤 청약?' }, { r: 'b', t: '무주택 기간과 부양가족을 알려 주세요.' }] });
+    check('⑭ 말하지 않은 무주택·부양가족은 빼고(결혼·통장은 그대로) · 말한 뒤에는 그대로', seen.length === 2 && seen[0].nohome_years === undefined && seen[0].deps === undefined && seen[0].married === '2024-12' && seen[0].acc_months === 86 && seen[1].nohome_years === 3 && seen[1].deps === 1, seen); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })();

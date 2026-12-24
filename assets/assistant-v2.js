@@ -13,6 +13,13 @@
   const TL_ = o => (o && o.TL) || root.JDJ_ATOOLS || (typeof require === 'function' ? require('./assistant-tools.js') : null);
 
   /* 도구 계약 — 결과를 크게 바꾸는 입력(AI 가 사용자 말에서 찾지 못해 비워 둔 것). 사용자가 '대충'을 원하면 AI 가 assume(가정 한 줄)을 넣어 부르므로 그때는 계산 */
+  /* 개인 조건(그 사람만 아는 값) — 사용자 말에 그 항목이 나와야 도구 인자로 씀 */
+  const PERSONAL = {
+    chungyak: { nohome_years: /무주택|집\s*(이|은)?\s*없/, deps: /부양|가족|아내|남편|배우자|자녀|아이|애\s*(가|는|\d)|자식|부모|어머니|아버지|혼자|1인|미혼|싱글/, acc_years: /통장|청약\s*저축|청약\s*예금|주택\s*청약|가입/, acc_months: /통장|청약\s*저축|청약\s*예금|주택\s*청약|가입/,
+      spouse_acc_months: /(배우자|아내|남편|와이프)[^.?!\n]{0,12}통장|통장[^.?!\n]{0,12}(배우자|아내|남편|와이프)/, married: /결혼|혼인|미혼|싱글|신혼|기혼/, birth: /년생|생년|나이|\d\s*살|만\s*\d+\s*세/, homeown: /집|주택|무주택/ },
+    loan_limit: { income: /연봉|소득|월급|버는|벌어|수입/, debt: /대출|빚|할부|마이너스/ },
+    afford: { income: /연봉|소득|월급|버는|벌어|수입/, cash: /현금|모은|자금|예산|있어|가진/, debt_pay: /대출|빚|할부|상환/ }
+  };
   const EXPU = /(모르|몰라|모름|기억\s*(안|이\s*안)|없어요|없어|없음|안\s*남|영수증\s*없|추정|대충|대략)/;
   const ROUGH = /(대충|대략|어림|대강|가정해|가정하고|예시로|아무\s*가정|모르겠는데\s*그냥|러프)/;
   const KINDS_NONHOUSE = /^(offi|comm|building|land|farmland)$/;
@@ -83,7 +90,9 @@
         const args = Object.assign({}, args0 || {}); if (!rough && args.assume != null && !/경우별/.test(String(args.assume))) delete args.assume;
         if (!rough && args.rough === 'y') delete args.rough;
         /* 필요경비 '모름'(exp_unknown)도 사용자가 모른다고 했을 때만(대표 12/24 10:50: 먼저 묻고, 모르면 추정) — AI 가 스스로 '모름'으로 넣어 묻지 않고 추정하던 것(3차 매트릭스 TAX-T7) */
-        if (args.exp_unknown === 'y' && !EXPU.test(userAll)) delete args.exp_unknown;   // 청약 가점 범위(14~76점 등)도 사용자가 대충을 원할 때만 — 아니면 빠진 항목을 물음(ChatGPT 18:33 반례)   // '경우별 비교'(1·2·3주택 표)는 가정이 아니라 비교 — 통과
+        if (args.exp_unknown === 'y' && !EXPU.test(userAll)) delete args.exp_unknown;
+        /* 개인 조건 인자 근거 확인(3차 매트릭스 CEO-CEO#1: '결혼 2년·통장 7년'만 말했는데 AI 가 무주택·부양가족을 지어 넣어 '가점 16점'): 사용자가 그 항목을 말한 적이 없으면 빼고 도구가 되묻게 */
+        const PF = PERSONAL[name]; if (PF) Object.keys(PF).forEach(k => { if (args[k] != null && !PF[k].test(userAll)) delete args[k]; });   // 청약 가점 범위(14~76점 등)도 사용자가 대충을 원할 때만 — 아니면 빠진 항목을 물음(ChatGPT 18:33 반례)   // '경우별 비교'(1·2·3주택 표)는 가정이 아니라 비교 — 통과
         /* 주소 번지: 서버가 AI 에 보내기 전 번지를 ○로 가림(개인정보) → 조회는 이 기기에서 사용자가 쓴 원래 주소로(v1 과 같은 방식 · 12/24 v2 매트릭스 '회진리 산 23번지'가 '주소를 찾지 못했어요') */
         if (name === 'parcel_info') { const AP = root.JDJ_APARCEL || (typeof require === 'function' ? (() => { try { return require('./asst-parcel.js'); } catch (e) { return null; } })() : null);
           const pp = AP && ((AP.want && AP.want(t)) || (AP.parse && AP.parse(t))); if (pp && pp.addr) args.addr = pp.addr; }
