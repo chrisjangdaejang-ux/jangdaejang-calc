@@ -299,13 +299,32 @@
   /* 앞 턴 도구 값 근거(v2 ctxEv) — numGuard 와 같은 문장 나누기·같은 검사. 빠질 문장만 다시 보아, 근거 없는 숫자가 모두 '문장에 이름이 나온 단지의 같은 역할 값'이면 남김 */
   const EV_ROLE = { price: /(매매|시세|중간값|거래가|실거래)/, jeonse: /전세/, gap: /(차액|갭|매매\s*[−-]\s*전세|뺀|빼면|필요)/ };
   const EV_NEW = /(취득세|양도|보유세|종부세|종합부동산세|재산세|증여|상속|대출|한도|중개\s*보수|복비|세금|세액|이자|수익률|부대\s*비용)/;
+  /* 금액 표현 전체(만 원) — '3억 5,000만'·'7,500만'·'3억' 을 한 덩어리로(독립 검증 07:33 반례 ③: 3억 5,000만의 일부 '5,000만'만 맞아도 통과하던 것) */
+  const MONEY_RE = /(\d+(?:\.\d+)?)\s*억(?:\s*(\d{1,4}(?:,\d{3})?)\s*만)?|(\d{1,4}(?:,\d{3})?)\s*만/g;
+  const moneysAt = b => { const out = []; let m; MONEY_RE.lastIndex = 0; while ((m = MONEY_RE.exec(b))) { const v = m[1] != null ? Math.round(+m[1] * 10000) + (m[2] ? +String(m[2]).replace(/,/g, '') : 0) : +String(m[3]).replace(/,/g, ''); out.push({ v, at: m.index, end: m.index + m[0].length, s: m[0] }); } return out; };
+  /* 지역 말(시·도 이름, ~시·군·구·동·읍·면) — 앞 턴 값의 지역과 다른 지역을 말하는 문장은 같은 이름 단지여도 근거로 쓰지 않음(반례 ①) */
+  const SIDO_W = /(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)/g;
+  const NOT_PLACE = /(변동|이동|자동|공동|행동|활동|운동|연동|가동|작동|요구|연구|가구|도구|입구|출구|친구|창구|당시|동시|표시|다시|역시|혹시|실시|제시|수시|즉시|게시|기준시|무시|중시|일시|임시|감시|명시|개시|지시)$/;
+  const placeWords = b => { const w = []; let m; SIDO_W.lastIndex = 0; while ((m = SIDO_W.exec(b))) w.push(m[1]); const re = /([가-힣]{1,6}(?:시|군|구|동))(?=$|[\s,.·은는이가의에도])/g; while ((m = re.exec(b))) if (!NOT_PLACE.test(m[1])) w.push(m[1]); return w; };
+  const EV_NEG = /(아니라|아니고|말고|대신|와\s*달리|과\s*달리|보다|비해|다른\s*단지)/;   // 대조·부정 문장(반례 ②: '가상A가 아니라 가상B 매매가는 …')
   function evOk(body, bad, ev) {
-    if (!bad.length || EV_NEW.test(body)) return false;
-    const B = String(body).replace(/(\d),(?=\d{3})/g, '$1');
-    /* 숫자마다 바로 앞 말(14자)로 역할을 정함 — 차액·갭 > 전세 > 매매·시세·중간값(독립 검증 반례: '전세 중간값은 3억 5,000만'이 매매 값으로 통과하지 않게) */
-    const roleAt = t => { const m = new RegExp('(^|[^\\d.])' + String(t).replace('.', '\\.') + '(?![\\d])').exec(B); if (!m) return ''; const w = B.slice(Math.max(0, m.index - 14), m.index + 1);
-      return EV_ROLE.gap.test(w) ? 'gap' : EV_ROLE.jeonse.test(w) ? 'jeonse' : EV_ROLE.price.test(w) ? 'price' : ''; };
-    return bad.every(t => { const role = roleAt(t); return role && ev.some(e => e.names.some(nm => body.indexOf(nm) >= 0) && e.vals[role] != null && allowSet([String(e.vals[role])]).has(nrm(t))); });
+    if (!bad.length || EV_NEW.test(body) || EV_NEG.test(body)) return false;
+    const B = String(body).replace(/(\d),(?=\d{3})/g, '$1'), Bc = String(body);
+    /* 이 문장이 가리키는 앞 턴 결과는 하나여야 함: 이름이 문장에 나오고, 지역 말이 있으면 그 결과의 지역과 맞고, 면적(㎡)을 말하면 그 결과 면적과 맞을 때 */
+    const places = placeWords(Bc), areas = (Bc.match(/(\d+(?:\.\d+)?)\s*(?:㎡|m2|제곱미터)/g) || []).map(x => parseFloat(x));
+    const hit = ev.filter(e => e.names.some(nm => Bc.indexOf(nm) >= 0)
+      && places.every(pw => (e.names.some(nm => nm.indexOf(pw) >= 0)) || (e.where || []).some(w => String(w).indexOf(pw) >= 0 || pw.indexOf(String(w)) >= 0))
+      && (!areas.length || (+e.area > 0 && areas.every(a => Math.abs(a - e.area) <= 0.6))));
+    if (hit.length !== 1) return false;
+    const e = hit[0], ms = moneysAt(Bc);
+    /* 숫자마다 그 숫자가 든 금액 전체가 같은 역할 값과 정확히 같아야 — 역할은 그 금액 바로 앞 말(14자): 차액·갭 > 전세 > 매매·시세·중간값 */
+    const roleOf = at => { const w = Bc.slice(Math.max(0, at - 14), at + 1); return EV_ROLE.gap.test(w) ? 'gap' : EV_ROLE.jeonse.test(w) ? 'jeonse' : EV_ROLE.price.test(w) ? 'price' : ''; };
+    const used = ms.filter(mo => numsOf(mo.s).some(t => bad.indexOf(t) >= 0));
+    if (!used.length) return false;
+    const covered = new Set(); used.forEach(mo => numsOf(mo.s).forEach(t => covered.add(t)));
+    if (bad.some(t => !covered.has(t))) return false;   // 금액이 아닌 근거 없는 숫자(비율·건수 등)는 통과시키지 않음
+    void B;
+    return used.every(mo => { const role = roleOf(mo.at); return role && e.vals[role] != null && Math.round(+e.vals[role]) === mo.v; });
   }
   function numGuardEv(text, sources, users, ev) {
     const A = allowSet(sources); A.add('3.3');

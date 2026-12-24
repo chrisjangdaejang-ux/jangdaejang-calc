@@ -38,6 +38,21 @@ const say = async (txt, mode, ev) => { const r = await mk(txt).chat(Object.assig
     const r2 = await H.handle('전세 끼고 사면?', null, { turns: [{ r: 'u', t: '의정부 민락동 4억 아파트' }, { r: 'b', t: r1.msgs[0].hy.t }] });
     const st = (sent.slice(n1).find(b => b.start) || {}).start || {};
     check('⑦ 화면이 앞 턴 단지·역할 값으로 문장을 남김 · 그 구조(ctxEv)는 서버로 보내지 않음(화면 안 검사용)', st.ctxEv === undefined && !JSON.stringify(sent.slice(n1)).includes('ctxEv') && /차액 7,500만 원/.test((r2.msgs && r2.msgs[0].hy.t) || ''), { r2: r2 && (r2.msgs ? r2.msgs[0].hy.t : r2) }); }
+  /* 독립 검증 07:33 신규 반례 3건(합성) + 지나치게 빼지 않기 */
+  { const EVr = [{ names: ['가상A'], vals: { price: 35000, jeonse: 27500, gap: 7500 }, where: ['의정부시', '민락동'], area: 84.9 }];
+    const r1 = await say('집예보 실거래 기준 부산 가상A 매매가는 3억 5,000만 원이에요.', 'v2', EVr);
+    check('⑧ 반례 ① 같은 이름 다른 지역(부산 가상A) → 빠짐', !/3억 5,000만/.test(r1), r1);
+    const r2 = await say('집예보 실거래 기준 가상A가 아니라 가상B 매매가는 3억 5,000만 원이에요.', 'v2', EVr);
+    check('⑨ 반례 ② 부정·대조(가상A가 아니라 가상B) → 빠짐', !/3억 5,000만/.test(r2), r2);
+    const r3 = await say('집예보 실거래 기준 가상A 매매가는 5,000만 원이에요.', 'v2', EVr);
+    check('⑩ 반례 ③ 금액 일부(3억 5,000만의 5,000만) → 빠짐', !/5,000만 원이에요/.test(r3), r3);
+    const r4 = await say('앞서 본 의정부시 민락동 가상A 매매 중간값은 3억 5,000만 원이에요. 전세 끼고 사면 가상A 차액은 7,500만 원이에요.', 'v2', EVr);
+    check('⑪ 같은 지역·같은 단지·전체 금액은 남음(\'사면\'은 지역 말이 아님)', /3억 5,000만 원이에요/.test(r4) && /차액은 7,500만 원/.test(r4), r4);
+    const r5 = await say('가상A 전용 59㎡ 매매 중간값은 3억 5,000만 원이에요.', 'v2', EVr);
+    check('⑫ 다른 면적(59㎡ — 앞 턴 84.9㎡)을 말하면 → 빠짐', !/3억 5,000만/.test(r5), r5);
+    const EV2 = EVr.concat([{ names: ['가상A'], vals: { price: 41000 }, where: ['부산광역시', '해운대구'], area: 84.9 }]);
+    const r6 = await say('집예보 실거래 기준 가상A 매매가는 3억 5,000만 원이에요.', 'v2', EV2);
+    check('⑬ 같은 이름이 두 지역에 있고 문장에 지역이 없으면 → 빠짐(어느 단지인지 하나로 정해지지 않음)', !/3억 5,000만/.test(r6), r6); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

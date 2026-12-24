@@ -141,9 +141,9 @@
     /* 앞 턴 도구 값의 구조(독립 검증 12/25 06:33 #611 반례 — 평면 숫자 목록이면 다른 단지·다른 역할(갭 금액을 취득세로)에도 통과): 단지·동 이름과 역할(매매·전세·차액)별 값만.
        화면 숫자 검사(llm-gateway)가 문장마다 '같은 단지 이름 + 같은 역할 말'일 때만 근거로 씀 */
     const evOf = results => { const out = []; (results || []).filter(x => x && x.r && x.r.ok && x.tool !== 'parcel_info').forEach(x => {
-      const v = x.r.value || {}, put = (o, names) => { const vals = {}; [['price', 'price'], ['jeonse_med', 'jeonse'], ['jeonse', 'jeonse'], ['gap_real', 'gap']].forEach(([k, role]) => { if (typeof o[k] === 'number' && Number.isFinite(o[k])) vals[role] = o[k]; }); const nm = names.filter(z => typeof z === 'string' && z.length >= 2).map(z => SAFE(z)); if (nm.length && Object.keys(vals).length) out.push({ names: nm, vals }); };
-      if (Array.isArray(v.items)) v.items.slice(0, 10).forEach(it => it && put(it, [it.apt, it.name]));
-      else if (x.args && x.args.danji && typeof x.args.danji.apt === 'string') put(v, [x.args.danji.apt]);
+      const v = x.r.value || {}, rg0 = x.args && typeof x.args.region === 'string' ? SAFE(x.args.region) : '', put = (o, names, where, area) => { const vals = {}; [['price', 'price'], ['jeonse_med', 'jeonse'], ['jeonse', 'jeonse'], ['gap_real', 'gap']].forEach(([k, role]) => { if (typeof o[k] === 'number' && Number.isFinite(o[k])) vals[role] = o[k]; }); const nm = names.filter(z => typeof z === 'string' && z.length >= 2).map(z => SAFE(z)); if (nm.length && Object.keys(vals).length) out.push({ names: nm, vals, where: where.filter(z => typeof z === 'string' && z).map(z => SAFE(z)), area: +area > 0 ? +area : undefined }); };   // 지역(where)·면적(area)도 — 같은 이름 다른 지역·다른 평형 문장은 근거 아님(독립 검증 07:33)
+      if (Array.isArray(v.items)) v.items.slice(0, 10).forEach(it => it && put(it, [it.apt, it.name], [it.gu, it.dong, rg0].concat(rg0.split(/\s+/)), it.area));
+      else if (x.args && x.args.danji && typeof x.args.danji.apt === 'string') put(v, [x.args.danji.apt], [x.args.danji.dong, rg0].concat(rg0.split(/\s+/)), v.area);
     }); return out.slice(0, 20); };
     async function handle(text, hst, info) {
       info = info || {};
