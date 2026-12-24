@@ -244,6 +244,25 @@ function fakeGw(calls, finalOf) {
     const F = fakeGw(calls, vs => `확인했어요 ${vs.filter(v => v.why === 'limit').length}`); const r = await V2.create({ gw: F.gw, E, TL: TLk }).handle('전세 끼고 사면?', null, {});
     const lim = (JSON.stringify(F.sent).match(/한 번에 5곳까지만/g) || []).length;
     check('㉙ recent_trades 7번 요청 → 실행 5번 · 나머지는 limit 안내', k === 5 && lim >= 1, { k, lim }); }
+  /* ㉜ 독립 검증 12/25 05:33 P0(덮어쓰기 위험): 느슨한 숫자 찾기로 AI 값을 덮어쓰지 않음 — 바로 붙은 명시값만 사용자 말 그대로, 애매하면 빼고 물음 (사람·항목 순서 변형 포함) */
+  { const seen = []; const TLc = { NAMES: ['chungyak'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async c => { seen.push(Object.assign({}, c.args)); return { ok: false, why: 'need', need: ['x'] }; } };
+    const go = async (txt, args) => { seen.length = 0; await V2.create({ gw: fakeGw([['chungyak', args]], () => '…').gw, E, TL: TLc }).handle(txt, null, {}); return seen[0] || {}; };
+    const c1 = await go('자녀는 2명이지만 부양가족은 1명이야. 가점 계산해줘', { deps: 1 });
+    const c1b = await go('부양가족은 1명이고 자녀는 2명이야. 가점 계산해줘', { deps: 1 });
+    const c2 = await go('무주택 3년이고 청약통장 7년이야. 가점 계산해줘', { nohome_years: 3, acc_years: 7 });
+    const c2b = await go('청약통장 7년이고 무주택 3년이야. 가점 계산해줘', { nohome_years: 3, acc_years: 7 });
+    const c3 = await go('부양가족은 한 명도 없어요. 가점 계산해줘', { deps: 1 });
+    const c4 = await go('무주택 3년이고 부양가족은 아내 1명이야', { nohome_years: 3, deps: 2 });
+    const c5 = await go('아 무주택 3년이 아니라 4년이야', { nohome_years: 3 });
+    check('㉜ 자녀 2·부양 1 → 1 · 무주택 3·통장 7 → 3·7(순서 바꿔도) · 한 명도 없음 → 0 · 아내 1명에 AI 2 → 1 · 3년이 아니라 4년 → 4',
+      c1.deps === 1 && c1b.deps === 1 && c2.nohome_years === 3 && c2.acc_years === 7 && c2b.nohome_years === 3 && c2b.acc_years === 7 && c3.deps === 0 && c4.deps === 1 && c5.nohome_years === 4, { c1, c1b, c2, c2b, c3, c4, c5 }); }
+  /* ㉝ 독립 검증 05:33 ctx: 번호(no) 칸 없음 · 값 칸(band 등) 글자도 가림 · 날짜는 그대로 */
+  { const TLq = { NAMES: ['recent_trades'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async () => ({ ok: true, value: { band: '가상 12-3번지', at: '2026-11-21', price: 35000 }, basis: ['b'] }) };
+    const F = fakeGw([['recent_trades', { danji: { code: '41150', dong: '민락동', apt: 'A' }, area: 84, no: 2026000123 }]], () => 'A 는 3억 5,000만 원이에요.');
+    const H = V2.create({ gw: F.gw, E, TL: TLq }); const r1 = await H.handle('A 시세', null, {}); const n1 = F.sent.length;
+    await H.handle('더 알려줘', null, { turns: [{ r: 'u', t: 'A 시세' }, { r: 'b', t: r1.msgs[0].hy.t }] });
+    const cx = (F.sent.slice(n1).find(b => b.start) || {}).start.ctx || '';
+    check('㉝ ctx: no 없음 · band 지번 가림 · 날짜 2026-11-21 그대로', !/"no"/.test(cx) && !/12-3/.test(cx) && /2026-11-21/.test(cx), cx); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })();
