@@ -65,6 +65,16 @@ const info={ok:true,value:{nums:[{k:'계약금',v:'보통 분양가의 10~20%'},
     assert.equal(DS.read(['9억짜리 아파트 전세 끼고 사면 대출 얼마?'],{G}).amounts.price.v,90000);
     const ri=G.infoAnswer('서울 마포구 단독주택 전세 12억 원 전세대출은 얼마까지 되나요?',{tool:true}); assert.equal(ri.id,'rent_in'); assert.doesNotMatch(JSON.stringify(ri),/9억 6,?000/);
     assert.match(G.infoAnswer('전세 3억 들어가려는데 전세대출 얼마',{tool:true}).head,/2억 4,000만/); }
+  /* engine #491(12/24): 버팀목 기준상 최대 — 일반 70%·신혼/2자녀 80%, 지역 한도·보증금 상한(#367 MX001·MX013·MX056) */
+  { const DS=require('../assets/asst-deal-scope.js'), G=require('../assets/guide-core.js'), hd=m=>DS.guide(DS.read(m,{G}),'loan_limit').value.head;
+    assert.match(hd(['충북 음성군 단독주택 전세 요즘 거래 많아? 일억 삼천 정도로 보고 있어','보증금은 팔천으로 바꿀게요','전세대출은 얼마까지 돼요?']),/일반 5,600만 원, 신혼·2자녀 이상 6,400만 원/);
+    assert.match(hd(['충북 음성군 빌라 전세 9천만 원 대출 한도?']),/6,300만 원.*7,200만 원/);
+    assert.match(hd(['부산 기장군에서 다가구주택 전세 칠천으로 하려면 대출 한도가 어떻게 돼요?']),/4,900만 원.*5,600만 원/);
+    assert.match(hd(['서울 마포구 빌라 전세 2억 대출 한도']),/일반 1억 2,000만 원, 신혼·2자녀 이상 1억 6,000만 원/);
+    assert.match(hd(['부산 해운대구 아파트 전세 2억 5천 대출 한도']),/^전세 2억 5,000만 원이면 정책 전세대출\(버팀목\) 기준상 신혼·2자녀 이상 1억 6,000만 원까지/);
+    assert.doesNotMatch(hd(['서울 마포구 빌라 전세 12억 대출 한도']),/버팀목\) 기준상/);
+    assert.doesNotMatch(hd(['전세 1억 대출 한도']),/기준상/);   // 지역 모르면 상한이 달라 금액 안 냄
+    assert.doesNotMatch(hd(['강남 상가 보증금 1억 대출 한도']),/버팀목\) 기준상/); }
   /* Codex #415·#421 · ChatGPT 12/20 독립 재시험 */
   { const r=await replay(['부평구 분양권 매매가 6억이면 시세에 맞는 거야?','분양권 말고 아파트로 찾아줘']); assert.doesNotMatch(r.cand||'',/종류는 분양권/); assert.match(r.cand||'',/마지막에 말한 종류는 아파트/); }
   { const DS=require('../assets/asst-deal-scope.js'), G=require('../assets/guide-core.js');
