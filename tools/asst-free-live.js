@@ -26,7 +26,7 @@ async function guard(ctx) {
   });
 }
 const INIT = v2 => {
-  try { localStorage.setItem('jdj_asst_seen', '1'); localStorage.setItem('jdj_v2', v2 ? '1' : '0'); if (v2 === 'base') { localStorage.setItem('jdj_v2', '1'); localStorage.setItem('jdj_ai_runner', '1'); localStorage.setItem('jdj_v2_notools', '1'); } } catch (e) {}   // V2=base: 도구 없는 같은 모델(일반 AI 기준답)   // V2=1: 답변 파이프라인 v2 로(대표 12/24 08:49)
+  try { localStorage.setItem('jdj_asst_seen', '1'); localStorage.setItem('jdj_v2', v2 ? '1' : '0'); if (v2 === 'base') { localStorage.setItem('jdj_v2', '1'); localStorage.setItem('jdj_ai_runner', '1'); localStorage.setItem('jdj_v2_notools', '1'); localStorage.setItem('jdj_assistant_preview', '1'); } } catch (e) {}   // V2=base: 도구 없는 같은 모델(일반 AI 기준답)   // V2=1: 답변 파이프라인 v2 로(대표 12/24 08:49)
   window.__TR = [];
   let H, H2;
   /* v2 도 같은 기록(__TR) — v2: 1 표시 */

@@ -6,7 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
- * v213 변경 요약 한 줄(v2 매트릭스 12/24): LLM_SYS_V2 — 지역 일반 질문은 지역 통계 먼저 · 선택지형 빠진 조건은 경우별 표 뒤 되묻기(한 가정으로 결론 금지) · 묻지 않은 대출·집값 상한 가정 계산 금지. 비용 변화 없음. 되돌리기: v212.
+ * v213 변경 요약 한 줄(v2 매트릭스 12/24): LLM_SYS_V2 — 지역 일반 질문은 지역 통계 먼저 · 선택지형 빠진 조건은 경우별 표 뒤 되묻기(한 가정으로 결론 금지) · 묻지 않은 대출·집값 상한 가정 계산 금지 + 비교 시험 기준답(도구 없는 v2 요청)은 일반 상담 지시문 LLM_SYS_BASE(시험 브라우저만). 비용 변화 없음. 되돌리기: v212.
  * v212 변경 요약 한 줄(대표 12/24 08:49 · engine #333): 답변 파이프라인 v2 — 화면이 mode 'v2' 로 보낸 상담만 LLM_SYS_V2(지시문 한 장)·사용자 메시지(오늘·대화·새 문장만). v1 은 그대로. 켜기는 화면 스위치(기본 꺼짐). 비용 변화 없음. 되돌리기: v211. · 5-1 찾기·추천(지역+예산+목적)은 후보 먼저·해석 갈리는 조건은 끝에 덧붙여 묻기(대표 12/24 10:51 상계동 5억 투자)
  * v212 변경 요약 한 줄 ②(같은 판 · 대표 12/24 07:04 · engine #333): 도구 cy_rules(청약 법규·자격 — 집예보 청약 엔진 규칙 제1635호 조문 그대로) 허용 + LLM_SYS 0-12(청약 법규·자격 질문은 이 도구 결과를 근거로, 기억과 다르면 도구 우선, 자료 없으면 밝힘). 비용 변화 없음. 되돌리기: v209.
  * v211 변경 요약 한 줄(대표 12/23·12/24 '08:00 대표 비서톡 첫 발송만 휴대폰에 안 옴 — 08:20 다시 보낸 것·낮 시험 알림은 바로 옴'): pushAck t=rx 에 q(a=08:00 첫 발송·r=다시 보냄)·dl(보낸 뒤 분)·mid 가 있으면 대표 발송 로그에 'rx:번호 앞 6자:a|r:+N분'(pushRxNote) — 첫 발송이 늦게 오는지·안 오는지 기록. Cloudflare wk14(Topic 없음·TTL 4시간)·sw v855 와 짝. 새 트리거·유료 API 없음. 되돌리기: v209.
@@ -15681,6 +15681,8 @@ const LLM_SYS_V2 = [
   '6. 판단: 일반 지식으로 할 수 있는 설명·장단점·전략은 ChatGPT 처럼 충분히 한다. 미래 가격은 집예보가 예측한다고 말하지 않는다 — 조건부 전망과 근거(도구 결과)로만. 투자를 단정해 권하지 않는다. 묻지 않은 계산(대출 한도·살 수 있는 집값 등)을 가정으로 덧붙이지 않는다 — 필요하면 “소득을 알려 주시면 대출 포함 상한을 계산해 드릴게요”처럼 제안만.',
   '7. 쓰지 않는 것: 다른 부동산 앱·서비스 이름, 주민번호·전화번호 같은 개인정보 요청, 도구 이름·JSON·내부 규칙 설명.'
 ].join('\n');
+/* v213 비교 시험 기준답 — 일반 AI(ChatGPT) 부동산 상담과 같은 조건: 집예보 도구·숫자 규칙 없이 일반 지식으로(시험 브라우저만 · 운영 사용자에게 쓰지 않음) */
+const LLM_SYS_BASE = '너는 한국 부동산 상담을 잘하는 일반 AI 비서다. 일반 ChatGPT 처럼 질문을 이해하고, 알고 있는 지식으로 구체적이고 실용적인 한국어(~요체) 답을 한다. 필요하면 표·목록을 쓰고, 정확하지 않을 수 있는 숫자는 대략·추정이라고 밝힌다.';
 const LLM_PLAN_SYS = [
   '이번 요청은 계획만 만든다: 사용자의 새 문장을 읽고 고민 종류(goal)·문장 속 값(slots)·부를 도구(calls)·되물을 칸(ask)을 JSON 으로만 돌려준다. 답 문장은 say 한두 문장(숫자 없이).',
   'goal: switch(두 단지 팔고 사기) · loan(대출 한도) · hold(종부세·보유세) · fill(앞 대화에서 묻던 칸의 답) · correct(앞에서 말한 조건을 고침) · none(그 밖).',
@@ -15927,8 +15929,9 @@ function llmTools(defs) {
 /** OpenAI 요청 본문 — 순수 함수(시험이 그대로 확인) */
 function llmPayload(kind, tier, input, tools, round, devKey, mode) {
   const v2 = kind === 'chat' && mode === 'v2';   // v212 답변 파이프라인 v2 — 지시문 한 장
-  const p = { model: LLM_MODEL[tier], instructions: v2 ? LLM_SYS_V2 : LLM_SYS + (kind === 'plan' ? '\n\n' + LLM_PLAN_SYS : ''), input: input, store: false,
-    max_output_tokens: LLM_MAX_OUT[tier], reasoning: { effort: LLM_EFFORT[tier] }, prompt_cache_key: 'jdj-asst-' + kind + (v2 ? '-v2' : '-v1'), safety_identifier: devKey };
+  const base = v2 && !(tools && tools.length);   // v213 비교 시험 '일반 AI 기준답'(도구 없는 같은 모델) — 집예보 규칙 없이 일반 상담 지시문(LLM_SYS_BASE)
+  const p = { model: LLM_MODEL[tier], instructions: base ? LLM_SYS_BASE : v2 ? LLM_SYS_V2 : LLM_SYS + (kind === 'plan' ? '\n\n' + LLM_PLAN_SYS : ''), input: input, store: false,
+    max_output_tokens: LLM_MAX_OUT[tier], reasoning: { effort: LLM_EFFORT[tier] }, prompt_cache_key: 'jdj-asst-' + kind + (base ? '-base' : v2 ? '-v2' : '-v1'), safety_identifier: devKey };
   if (LLM_EFFORT[tier] !== 'none') p.include = ['reasoning.encrypted_content'];   // store:false 에서 도구 왕복할 때 추론 항목을 다시 보내야 해서(공식 문서)
   if (kind === 'plan') p.text = { format: { type: 'json_schema', name: 'jdj_plan', strict: true, schema: LLM_PLAN_SCHEMA } };
   else if (tools && tools.length) { p.tools = tools; p.parallel_tool_calls = true; p.tool_choice = round >= LLM_ROUNDS ? 'none' : 'auto'; }   // v212 도구 없는 비교 시험(일반 AI 기준답)이면 도구 칸 없이
