@@ -338,11 +338,11 @@
 
     if (k === 'off') for (const u of D.units || []) { if (!inDong(u.d, dong)) continue; for (const r of u.t || []) all.push({ d: r[0], a: r[1], fl: r[2], p: r[3], dir: r[5] === 1, nm: u.n, dg: u.d }); }   // 오피스텔 t: [계약일, 전용, 층, 금액, 신고가 1/0, 직거래 1/0](trade-list 와 같은 칸 — 넷째 칸은 직거래가 아님)
     else if (k === 'villa') for (const b of D.b || []) { if (!inDong(b.d, dong)) continue; for (const r of b.tr || []) all.push({ d: +r[0], p: r[1], a: r[2], l: r[3], fl: r[4], dir: r.length > 5 && r[5] === 1, nm: b.n, dg: b.d }); }   // 빌라 카드 tr 여섯째 칸 = 직거래(엔진 #453)
-    else if (k === 'house') for (const r of D.rt || []) { if (!inDong(r[1], dong)) continue; all.push({ d: +r[0], dg: r[1], nm: r[2], a: r[4], l: r[5], p: r[7], dir: /직거래/.test(r[8] || '') }); }
+    else if (k === 'house') for (const r of (Array.isArray(D.ta) ? D.ta.concat(...Object.values(D.e || {}).map(e => (e && e.sold) || [])) : D.rt) || []) { if (!Array.isArray(r) || !inDong(r[1], dong)) continue; all.push({ d: +r[0], dg: r[1], nm: r[2], a: r[4], l: r[5], p: r[7], dir: /직거래/.test(r[8] || '') }); }
     else if (k === 'fac') for (const kk of ['c', 'g']) for (const r of (((D.ind || {}).tr || {})[kk] || [])) { if (!inDong(r[1], dong)) continue; all.push({ d: +r[0], dg: r[1], nm: r[3], a: r[5], l: r[6], p: r[8], dir: !!(+r[9] & 1), share: !!(+r[9] & 2) }); }
     else if (k === 'presale') for (const r of D.rt || []) { if (!inDong(r[1], dong)) continue; all.push({ d: +r[0], dg: r[1], nm: r[2], a: r[4], fl: r[5], p: r[6], ty: r[7], dir: /직거래/.test(r[8] || '') }); }
     all = all.filter(x => x.d && x.p > 0).sort((a, b) => b.d - a.d);
-    const recentOnly = k === 'house' || k === 'presale';   // 공개 파일에 최근 30건만 — 건수는 월별 집계로
+    const recentOnly = (k === 'house' && !Array.isArray(D.ta)) || k === 'presale';   // 공개 파일에 최근 30건만 — 건수는 월별 집계로(단독·다가구는 엔진 #505 ta 가 있으면 최근 2년 전부라 그대로 셈)
     const inP = from => all.filter(x => String(x.d).slice(0, 6) >= from);
     let from = from0, rows = inP(from), widened = '';
     let mode = 'med';   // med: 그 기간 가운데 값 · case: 가운데 값 없이 실제 거래 사례만(대표 12/21 21:30 — 2년 넘게 넓혀 '시세'라고 하지 않음)
@@ -357,6 +357,7 @@
       else if (k === 'presale' && D.cx) { const cs = D.cx.filter(c => inDong(c.e, dong)); const s = cs.reduce((a, c) => a + (c.b12 || 0) + (c.i12 || 0), 0); if (s > cnt) { cnt = s; cntNote = `건수는 최근 1년 단지별 분양권·입주권 전매 합계이고, 아래 목록은 그중 최근 ${Math.min(5, rows.length)}건이에요`; } }
       if (!cntNote) cntNote = `공개 목록에 있는 최근 ${rows.length}건만 셌어요`;
     }
+    if (k === 'house' && !widened && Array.isArray(D.ta) && D.c2 && D.c2.from && from < String(D.c2.from)) cntNote = `개별 거래 목록은 ${ymT(String(D.c2.from))} 계약분부터 있어 그 전 거래는 이 건수에 없어요`;   // ta 창(최근 2년) 밖 기간을 물었을 때
     const unitOf = x => k === 'villa' ? (x.l > 0 ? x.p / x.l : 0) : k === 'house' || (k === 'fac' && x.l > 0 && !(x.a > 0)) ? (x.l > 0 ? x.p / x.l : 0) : (x.a > 0 ? x.p / x.a : 0);
     const uLab = k === 'villa' ? '대지지분' : k === 'house' ? '대지' : k === 'fac' ? '건물' : '전용';
     /* 대표 12/21 09:05 '직거래도 빼지 말고 모든 거래 그대로, 직거래라고 표기' — 가운데 값은 직거래 포함, 지분 거래만 뺌(일부 지분 값이라 전체 시세가 아님) */

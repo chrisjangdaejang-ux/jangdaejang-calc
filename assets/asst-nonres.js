@@ -148,8 +148,8 @@
   }
   function houseRows(doc, gname, from) {
     const rows = [];
-    (doc.rt || []).forEach(t => { if (!Array.isArray(t) || !(+t[7] > 0) || String(t[0]).slice(0, 6) < from) return; rows.push({ g: gname, d: t[1], t: t[2] || '', j: String(t[3] || ''), ba: +t[4] || 0, la: +t[5] || 0, by: +t[6] || 0, amt: +t[7], dt: String(t[0]), how: t[8] || '', ppy: +t[5] >= 33 ? +t[7] / +t[5] * PY : 0 }); });
-    return { rows, n: (doc.rt || []).length };
+    (Array.isArray(doc.ta) ? doc.ta : doc.rt || []).forEach(t => { if (!Array.isArray(t) || !(+t[7] > 0) || String(t[0]).slice(0, 6) < from) return; rows.push({ g: gname, d: t[1], t: t[2] || '', j: String(t[3] || ''), ba: +t[4] || 0, la: +t[5] || 0, by: +t[6] || 0, amt: +t[7], dt: String(t[0]), how: t[8] || '', ppy: +t[5] >= 33 ? +t[7] / +t[5] * PY : 0 }); });
+    return { rows, n: (Array.isArray(doc.ta) ? doc.ta : doc.rt || []).length, part: !Array.isArray(doc.ta) };   // ta(엔진 #505) = 최근 2년 매매 전부 · 없으면 최근 30건 목록(일부)
   }
   function landRows(doc, gname, jimok) {
     const rows = [];

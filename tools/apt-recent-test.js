@@ -50,9 +50,9 @@ check('① 기간별 거래 수: 끝 = 실제 마지막 계약일(12/12), 1개�
   assert.equal(rows[0].date, '20261212');
   const raw = U84[11].map(t => String(t[0])).concat(['20261212', '20261202']);
   const want = m => raw.filter(d => d >= L.periodFrom('20261212', m) && d <= '20261212').length;
-  assert.match(st.rows[3][0], /2026\.11\.13~2026\.12\.12/); assert.match(st.rows[3][1], new RegExp('^' + want(1) + '건'));
+  assert.match(st.rows[0][0], /2026\.11\.13~12\.12/); assert.match(st.rows[0][1], new RegExp('^' + want(1) + '건'));   // 1개월이 맨 위(대표 12/24 22:17)
   assert.equal(want(1), 4);
-  assert.match(st.rows[0][1], new RegExp('^' + want(12) + '건'));
+  assert.match(st.rows[3][1], new RegExp('^' + want(12) + '건'));
   assert.match(st.note, /12월 계약은 아직 신고 기간/);
   const t = L.table('apt', rows, {});
   assert.equal(t.rows[0][0], '2026.12.12'); assert.match(t.note, /12월 계약은 아직 신고 기간/);

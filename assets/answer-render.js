@@ -2,6 +2,7 @@
    assets/answer-schema.js 가 만든 구조(S)를 HTML 로만 바꿔요. 디자인 담당(제미나이)은 이 파일(글 모양·배치·CSS)만 고쳐요 — 계약: docs/answer-contract.md
    지켜야 할 것: ① S 안의 숫자·글을 바꾸거나 계산·반올림·새로 만들지 않기(모든 칸 e() 로 그대로) ② 계산표·비교표·그래프 숫자는 하나도 빠짐없이 화면에
      ③ 도구 자료(계산·표·그래프·기준·근거)를 지우거나 접지 않기(#440 기본 공개) — 어기면 tools/answer-contract-test.js 가 실패해요.
+       예외 하나(대표 12/24 22:17): 도구가 fold 를 준 표(기간별 거래 표)만 첫 줄을 펼치고 나머지 줄은 [다른 기간 보기]로 — 접힌 줄도 HTML 에 그대로(숫자 보존).
    body(S, { esc, href }) → '<div class="hy-ai">…</div>' · md(text, esc) 마크다운 → HTML · CSS(내 비서 혼합 답 전체 글 모양 — assistant-hybrid 가 그대로 씀)
    예전에는 assets/assistant-hybrid.js 안에 있던 함수(md·tblH·tradeTablesH·calcViewsH·CSS)를 글자 그대로 옮겼어요(12/22, 화면 변화 없음). */
 (function (root) {
@@ -67,15 +68,24 @@
     return `<dl class="hy-n hy-kpis" aria-label="핵심 수치">${items.map(x => `<div class="hy-kpi"><dt>${e(x.k)}</dt><dd>${e(x.v)}</dd>${x.s ? `<small>${e(x.s)}</small>` : ''}</div>`).join('')}</dl>`;
   }
 
+  /* 칸 글 줄바꿈(\n) = 아래 작은 줄(휴대폰 412px 에서 '2,507건 / 직거래 93건 포함'처럼 두 줄 — 대표 12/24 22:17 옆으로 잘리던 것) */
+  const cellH = (c, e) => { const p = String(c == null ? '' : c).split('\n'); return e(p[0]) + p.slice(1).map(x => `<small class="tl-sub">${e(x)}</small>`).join(''); };
+  let FID = 0;
   function tblH(T, e, href) {
     if (!T || !Array.isArray(T.rows) || !T.rows.length) return '';
     /* 첫 칸(단지·건물 이름)에 상세 화면 주소가 있으면 누르면 바로 그 개요로(대표 12/17 13:07) — 사이트 안 상대 주소만 */
-    const H = Array.isArray(T.hrefs) ? T.hrefs : [], go = (c, k) => { const u = String(H[k] || ''); return u && /^[a-z][a-z0-9_%.\/-]*\/(\?[^"<>\s]*)?$/i.test(u) ? `<a class="hy-tgo" href="${e(href ? href(u) : u)}" data-track="asst_tbl_go">${e(c)} ›</a>` : e(c); };
+    const H = Array.isArray(T.hrefs) ? T.hrefs : [], go = (c, k) => { const u = String(H[k] || ''); return u && /^[a-z][a-z0-9_%.\/-]*\/(\?[^"<>\s]*)?$/i.test(u) ? `<a class="hy-tgo" href="${e(href ? href(u) : u)}" data-track="asst_tbl_go">${e(c)} ›</a>` : cellH(c, e); };
     const cols = Math.max(Array.isArray(T.head) ? T.head.length : 0, T.rows.reduce((m, r) => Math.max(m, Array.isArray(r) ? r.length : 0), 0));
     const wideCls = cols >= 3 ? ' hy-tw-x' : '';
     const sortTag = T.sort_basis && (!T.cap || String(T.cap).indexOf(T.sort_basis) < 0) ? ` <span class="hy-sort-tag">${e(T.sort_basis)}</span>` : '';
     const capH = T.cap || sortTag ? `<caption>${e(T.cap || '')}${sortTag}</caption>` : '';
-    return `<div class="hy-tw${wideCls}" tabindex="0" role="region" aria-label="${e(T.cap || '비교 표')}"><table class="hy-t hy-t2">${capH}${T.head ? `<thead><tr>${T.head.map(x => `<th scope="col">${e(x)}</th>`).join('')}</tr></thead>` : ''}<tbody>${T.rows.map((r, k) => `<tr>${r.map((c, i) => i === 0 ? `<th scope="row">${go(c, k)}</th>` : `<td>${e(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>${T.note ? `<p class="hy-m hy-tnote">${e(T.note)}</p>` : ''}</div>`;
+    /* 접기(fold = 펼쳐 둘 줄 수 — 기간별 거래 표: 최근 1개월만 펼치고 3개월·6개월·1년은 [다른 기간 보기], 대표 12/24 22:17).
+       접힌 줄도 화면 글(HTML)에 그대로 있어 숫자는 빠지지 않고, 단추(체크 상자 + 이름표)로만 보이기/숨기기 — 자바스크립트 없음 */
+    const f = T.fold > 0 && T.fold < T.rows.length ? T.fold : 0, id = f ? 'hyf' + (++FID) + Math.random().toString(36).slice(2, 6) : '';
+    const tw = `<div class="hy-tw${wideCls}" tabindex="0" role="region" aria-label="${e(T.cap || '비교 표')}"><table class="hy-t hy-t2">${capH}${T.head ? `<thead><tr>${T.head.map(x => `<th scope="col">${e(x)}</th>`).join('')}</tr></thead>` : ''}<tbody>${T.rows.map((r, k) => `<tr${f && k >= f ? ' class="tl-fr"' : ''}>${r.map((c, i) => i === 0 ? `<th scope="row">${go(c, k)}</th>` : `<td>${cellH(c, e)}</td>`).join('')}</tr>`).join('')}</tbody></table>${T.note && !f ? `<p class="hy-m hy-tnote">${e(T.note)}</p>` : ''}</div>`;
+    if (!f) return tw;
+    const lab = T.foldLabel || '다른 기간 보기';
+    return `<div class="tl-fold"><input type="checkbox" class="tl-fold-ck" id="${id}" aria-label="${e(lab)}">${tw}<label class="tl-fold-btn" for="${id}"><span class="o">${e(lab)} ▾</span><span class="c">접기 ▴</span></label></div>${T.note ? `<p class="hy-m tl-note">${e(T.note)}</p>` : ''}`;
   }
 
   function tradeTablesH(groups, e, href) {
@@ -84,7 +94,9 @@
       const u = String(g.href || '');
       const more = /^villa\/trades\/\?g=\d{5}&d=[^"<>&\s]+&from=\d{8}&to=\d{8}$/.test(u) || /^trades\/\?k=[a-z]{3,8}&g=\d{5}(&gu=[^"<>&\s]+)?(&d=[^"<>&\s]+)?(&n=[^"<>&\s]+)?(&a=\d{0,3}-\d{0,3})?(&from=\d{8})?(&to=\d{8})?$/.test(u) ?
         `<div class="ac"><a class="p" href="${e(href(u))}" data-track="asst_trade_all">${e(g.label)} ›</a></div>` : '';
-      return '<div class="hy-trades">' + (g.rows && g.rows.length ? tblH(g, e, href) : `<p><b>${e(g.cap)}</b></p><p class="hy-m">${e(g.note)}</p>`) + more + '</div>';
+      /* 알고 싶은 기간 고르기 단추(기간별 거래 표 아래 — 대표 12/24 22:17). 누르면 그 기간으로 다시 물음(기존 후속 단추와 같은 data-qv) */
+      const pk = g.pick && Array.isArray(g.pick.opts) && g.pick.opts.length ? `<div class="tl-pick"><p>${e(g.pick.t || '알고 싶은 기간을 골라 주세요.')}</p><div class="ac">${g.pick.opts.filter(x => Array.isArray(x) && x[0] && x[1]).slice(0, 4).map(x => `<button type="button" data-qv="${e(x[0])}" data-track="asst_period_pick">${e(x[1])}</button>`).join('')}</div></div>` : '';
+      return '<div class="hy-trades">' + (g.rows && g.rows.length ? tblH(g, e, href) : `<p><b>${e(g.cap)}</b></p><p class="hy-m">${e(g.note)}</p>`) + pk + more + '</div>';
     }).join('');
   }
 
@@ -142,6 +154,14 @@
     + '.hy .ac a.hy-cond{white-space:nowrap;background:var(--brand-soft,#E5F5EF)}.hy .ac a.hy-cond.p{background:var(--brand,#087F60);color:#fff}'
     + '.hy{font-family:Pretendard,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:var(--text,#192D32);font-variant-numeric:tabular-nums;letter-spacing:-.012em}'
     + '.hy h3{font-size:17px;line-height:1.45;font-weight:800;letter-spacing:-.025em;margin:0 0 10px;overflow-wrap:anywhere}'
+    /* 접기·작은 줄·기간 고르기 단추(assets/trade-list.js FOLD_CSS 와 같은 규칙 — 길잡이 화면 공용) */
+    + '.tl-sub{display:block;font-size:12px;font-weight:500;color:var(--text-sub,#4A5E63);white-space:nowrap;margin-top:1px}.hy-t2 th[scope=row] .tl-sub{font-weight:500}'
+    + '.tl-fold{position:relative}.tl-fold-ck{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}.tl-fold-ck:not(:checked)~div tr.tl-fr{display:none!important}'
+    + '.tl-fold-btn{display:inline-flex;align-items:center;min-height:40px;margin:6px 0 0;padding:0 12px;border-radius:10px;border:1.5px solid var(--brand-line,#B8DDD0);background:var(--surface,#fff);color:var(--brand-strong,#096F55);font-size:13.5px;font-weight:800;cursor:pointer;user-select:none}'
+    + '.tl-fold-btn .c,.tl-fold-ck:checked~.tl-fold-btn .o{display:none}.tl-fold-ck:checked~.tl-fold-btn .c{display:inline}.tl-fold-ck:focus-visible~.tl-fold-btn{outline:2px solid var(--brand,#087F60);outline-offset:2px}'
+    + '.tl-fold .hy-t2 thead th{white-space:normal;word-break:keep-all;vertical-align:bottom}'
+    + '.hy-ai p.tl-note{margin:8px 0 0;font-size:13px;line-height:1.55;color:var(--text-sub,#4A5E63)}'
+    + '.tl-pick{margin:10px 0 0}.tl-pick p{margin:0 0 6px;font-size:14px;font-weight:700;color:var(--text,#192D32)}.tl-pick .ac{display:flex;flex-wrap:wrap;gap:6px}.hy-a .tl-pick .ac{margin-top:0}'
     + '@media(max-width:420px){.hy-n{grid-template-columns:1fr}.hy-calc{padding:11px}.hy-calc .hy-inputs{grid-template-columns:1fr}.hy-result strong{font-size:22px}.hy-t2 th,.hy-t2 td,.hy-calc-t th,.hy-calc-t td{padding:8px 7px}.hy-ai p,.hy-ai ul,.hy-ai ol{font-size:15.5px}}';
 
   /** 그래프(막대) — 도구 값 그대로 숫자를 막대 옆에 적음(값을 반올림·변환하지 않음). 가장 큰 값을 100%로 */

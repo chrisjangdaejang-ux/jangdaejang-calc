@@ -29,6 +29,7 @@ const wait = () => new Promise(resolve => setImmediate(resolve));
     M: { groupDanji: () => new Map(), searchDanji: () => [], suggestDanji: () => [], matchedAlias: () => '', missRows: () => [], logMiss() {} },
     C: { mineUrl: ({ key }) => 'mine/?d=' + key },
     esc: String, sggName: () => '해운대구', ensure: () => 0,
+    pmIndex: () => 'err', PMI: 'err', GU: {}, ensureGu: () => 0, K: null, KTAG: () => ({}), KX: { o: {}, v: {}, d: {} }, kIndex: () => 'err', ensureK: () => 0, S: { kd: 'all' },   // 시세 목록 전체 단지 구 색인(pmap) — 여기서는 없음(예전처럼 시세 화면으로)
     setTimeout, clearTimeout
   };
   vm.runInNewContext(code + '\nthis.PL = PLIST; this.run = runSearch;', view);

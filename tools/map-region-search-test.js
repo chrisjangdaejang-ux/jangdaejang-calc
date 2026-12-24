@@ -7,7 +7,7 @@ let pass = 0, fail = 0;
 const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  실패:', n, got === undefined ? '' : JSON.stringify(got)); } };
 const map = fs.readFileSync(path.join(ROOT, 'map/index.html'), 'utf8');
 check('지역 이름 찾기(regionRows): 시·도 이름·시·군·구 전체/끝 이름·시 이름(구가 있는 시)', /function regionRows\(q\)\{/.test(map) && /t === full \|\| t === last \|\| \(t === first && nm\.indexOf\(' '\) > 0\)/.test(map));
-check('검색 결과 맨 위에 지역 줄 · 단지 결과는 그 아래(합쳐 12줄)', /if \(res\.length \|\| regs\.length\) \{ showSearchResults\(out, q, regs\.map\(regionRow\)\.join\(''\) \+ res\.slice\(0, 12 - regs\.length\)/.test(map));
+check('검색 결과 맨 위에 지역 줄 · 단지(·종류) 결과는 그 아래(합쳐 12줄)', /if \(res\.length \|\| regs\.length \|\| krows\.length\) \{ const nA = Math\.max\(0, 12 - regs\.length - [^;]+; showSearchResults\(out, q, regs\.map\(regionRow\)\.join\(''\) \+ \(showAq \? res\.slice\(0, nA\)/.test(map));
 check('지역 줄 누르면 지도를 그 지역으로 옮김', /const rg = e\.target\.closest\('button\[data-rlat\]'\); if \(rg\) \{ \$\('sres'\)\.innerHTML = ''; \$\('q'\)\.blur\(\); MAP\.setView\(\+rg\.dataset\.rlat, \+rg\.dataset\.rlng, \+rg\.dataset\.rz\);/.test(map));
 check('전국에서 찾은 단지의 시·도 지도 자료를 받고 다시 찾음(지도에 있는 단지를 시세 화면으로 보내지 않게)', /const needSd = \[\.\.\.new Set\(res\.filter\(x => !x\.m\)\.map\(x => x\.id\)\)\]\.filter\(id => !SD\[id\] \|\| SD\[id\]\.st === 'wait'\);/.test(map) && /if \(needSd\.length && ensure\(needSd\)\) \{ ensurePrice\(needSd\);/.test(map));
 console.log(`지도 지역 이름 찾기 코드 확인: ${pass}개 통과, ${fail}개 실패`);
