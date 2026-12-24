@@ -909,7 +909,7 @@ html body.gchat-on .jtab{display:flex!important}
     HYE.scP();
     HY = HYB.create({ gw: HYGW, E: HYE });
     /* 답변 파이프라인 v2(대표 12/24 08:49): 켜면 모든 자연어 질문을 외부 AI 한 경로로(assets/assistant-v2.js) — AI 장애 때만 위 HY(v1)로 대체. 기본 꺼짐 */
-    HYV2 = window.JDJ_ASST_V2 ? window.JDJ_ASST_V2.create({ gw: HYGW, E: HYE, legacy: HY, TL: window.JDJ_ATOOLS }) : null;
+    HYV2 = window.JDJ_ASST_V2 ? window.JDJ_ASST_V2.create({ gw: HYGW, E: HYE, legacy: HY, TL: window.JDJ_ATOOLS, noTools: function () { return st.get('jdj_ai_runner') === '1' && st.get('jdj_v2_notools') === '1'; } }) : null;
     /* 운영자 표시: 설정 안 'AI 시험 연결' 칸 — 실제 AI 연결됨 / 시험 응답 */
     var llmShow = function (live, why) {
       aiDot(live, live ? '' : '규칙 답(' + ({ nokey: '서버에 AI 키 없음', nocode: '시험 코드 없음', code: '시험 코드 틀림', budget: '시험 비용 한도' }[why] || (st.get(LLM_KEY) ? '실제 AI 연결 안 됨' : '시험 코드 넣기 전')) + ')');

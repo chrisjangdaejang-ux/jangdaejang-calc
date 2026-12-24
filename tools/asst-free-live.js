@@ -24,7 +24,7 @@ async function guard(ctx) {
   });
 }
 const INIT = v2 => {
-  try { localStorage.setItem('jdj_asst_seen', '1'); localStorage.setItem('jdj_v2', v2 ? '1' : '0'); } catch (e) {}   // V2=1: 답변 파이프라인 v2 로(대표 12/24 08:49)
+  try { localStorage.setItem('jdj_asst_seen', '1'); localStorage.setItem('jdj_v2', v2 ? '1' : '0'); if (v2 === 'base') { localStorage.setItem('jdj_v2', '1'); localStorage.setItem('jdj_ai_runner', '1'); localStorage.setItem('jdj_v2_notools', '1'); } } catch (e) {}   // V2=base: 도구 없는 같은 모델(일반 AI 기준답)   // V2=1: 답변 파이프라인 v2 로(대표 12/24 08:49)
   window.__TR = [];
   let H, H2;
   /* v2 도 같은 기록(__TR) — v2: 1 표시 */
@@ -64,7 +64,7 @@ const INIT = v2 => {
       /* DUMP=폴더: 실제 AI 에 보낸 요청 본문(도구 결과·미리 계산 포함)을 파일로 — 틀린 답의 원인 찾기 */
       if (process.env.DUMP) { let k = 0; p.on('request', rq => { try { if (rq.method() === 'POST' && /workers\.dev|script\.google/.test(rq.url())) { const f = require('path').join(process.env.DUMP, `${S.id}-${++k}.json`); fs.writeFileSync(f, rq.postData() || ''); rq.response().then(rs => rs && rs.text()).then(tx => { if (tx) fs.writeFileSync(f.replace(/\.json$/, '.res.txt'), tx); }).catch(() => {}); } } catch (e) {} }); }
       p.on('pageerror', x => errs.push(String(x.message).slice(0, 160)));
-      await p.addInitScript(INIT, process.env.V2 === '1');
+      await p.addInitScript(INIT, process.env.V2 === 'base' ? 'base' : process.env.V2 === '1');
       const rec = { id: S.id, turns: [], errs };
       try {
         await p.goto(BASE + 'assistant/', { waitUntil: 'load', timeout: 60000 });

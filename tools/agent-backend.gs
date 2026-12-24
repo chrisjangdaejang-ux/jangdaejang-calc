@@ -15918,7 +15918,7 @@ function llmPayload(kind, tier, input, tools, round, devKey, mode) {
     max_output_tokens: LLM_MAX_OUT[tier], reasoning: { effort: LLM_EFFORT[tier] }, prompt_cache_key: 'jdj-asst-' + kind + (v2 ? '-v2' : '-v1'), safety_identifier: devKey };
   if (LLM_EFFORT[tier] !== 'none') p.include = ['reasoning.encrypted_content'];   // store:false 에서 도구 왕복할 때 추론 항목을 다시 보내야 해서(공식 문서)
   if (kind === 'plan') p.text = { format: { type: 'json_schema', name: 'jdj_plan', strict: true, schema: LLM_PLAN_SCHEMA } };
-  else { p.tools = tools; p.parallel_tool_calls = true; p.tool_choice = round >= LLM_ROUNDS ? 'none' : 'auto'; }
+  else if (tools && tools.length) { p.tools = tools; p.parallel_tool_calls = true; p.tool_choice = round >= LLM_ROUNDS ? 'none' : 'auto'; }   // v212 도구 없는 비교 시험(일반 AI 기준답)이면 도구 칸 없이
   return p;
 }
 /** 계획 JSON(배열 모양) → 화면이 쓰는 모양 { goal, say, slots{}, calls[{id,tool,args}], ask[], conf } */

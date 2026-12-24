@@ -62,7 +62,9 @@
         used.push({ tool: name, args, r }); return r;
       };
       let r = null;
-      try { r = gw && gw.chat ? await gw.chat({ mode: 'v2', text: t, turns, pending: null, tools: T ? T.NAMES : [], today: E.today, hq: '', known: '', ctab: '', pre: [] }, run) : null; } catch (e) { r = null; }
+      /* 비교 시험용 '도구 없는 같은 모델'(일반 AI 기준답) — 시험 브라우저(jdj_ai_runner)만 noTools 를 켬. 운영 사용자에게는 쓰지 않음 */
+      const noTools = !!(o.noTools && o.noTools());
+      try { r = gw && gw.chat ? await gw.chat({ mode: 'v2', noTools, text: t, turns, pending: null, tools: noTools ? [] : (T ? T.NAMES : []), today: E.today, hq: '', known: '', ctab: '', pre: [] }, run) : null; } catch (e) { r = null; }
       if (!r || !r.ok || !String(r.text || '').trim()) {
         /* 장애 대체(AI 장애·한도·시간 초과·빈 답) — v1 경로 */
         const why = (r && r.why) || 'fail';
