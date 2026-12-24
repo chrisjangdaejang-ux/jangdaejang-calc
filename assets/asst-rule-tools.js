@@ -501,7 +501,15 @@
       q = clip(q, 160);
       if (!q) return { ok: false, why: 'args' };
       const ctx = P.ctx || {}, D = P.D;
-      if (kind === 'info') { const zc = await zordCard(q, P); if (zc) return zc; }   // 용도지역 건폐율·용적률은 지역 조례 값(계산·주제 카드보다 먼저)
+      if (kind === 'info') { const zc = await zordCard(q, P); if (zc) return zc; }
+      /* 분양권·입주권 양도세(3차 매트릭스 '분양권 팔면 양도세는?' — '공식 자료로 세율 확인 불가'로 끝나던 것): 집예보 세금 엔진의 지원 범위 문구(tax-engine SCOPE.cgt — 조문 대조된 같은 글) 그대로 */
+      if ((kind === 'info' || kind === 'calc' || kind === 'topic') && /분양권/.test(q) && !/입주권/.test(q) && /(양도|팔|매도|세금|세율)/.test(q)) {   // 입주권은 주택과 같은 보유 기간 세율 체계라 이 문구로 답하지 않음
+
+        const TX = root.JDJ_TAX || (typeof require === 'function' ? (() => { try { return require('../tax/tax-engine.js'); } catch (e) { return null; } })() : null);
+        const row = TX && TX.SCOPE && (TX.SCOPE.cgt || []).find(r => /분양권/.test(r[0]));
+        if (row) return { ok: true, value: { head: '분양권을 팔 때 양도세', lines: [row[1]], next: '산 때·산 값(분양가+웃돈)·팔 값을 알려 주시면 주택과 다른 점을 짚어 드려요 — 세액은 세무사 확인을 권해요' },
+          basis: [`${row[0]}: ${row[1]}`, TX.LAW && TX.LAW.cgt ? TX.LAW.cgt.arts.slice(0, 1).join('') : '소득세법 제104조'], asOf: TX.AS_OF ? `세법 기준일 ${TX.AS_OF}` : '' };
+      }   // 용도지역 건폐율·용적률은 지역 조례 값(계산·주제 카드보다 먼저)
       if (kind === 'calc' || kind === 'topic') {   // 증여 취득세 + 증여세(매매 세율로 계산하던 것 — 12/16)
         let gc = null; try { gc = giftAcqCard(q, G, root.JDJ_TAX || req('../tax/tax-engine.js')); } catch (e) { gc = null; } if (gc) return gc;
         let jc = null; try { jc = jointCptCard(q, G, root.JDJ_TAX || req('../tax/tax-engine.js')); } catch (e) { jc = null; } if (jc) return jc;
