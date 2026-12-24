@@ -1,6 +1,6 @@
 /* 집예보 통계 모음(/stats/) — AI 비서 도구를 화면에서 그대로 부르기 위한 '자료 창구'(E).
    대표 12/24 22:18 '집예보가 보유한 모든 통계를 고객들이 볼 수 있도록' · 계산은 반드시 AI 도구와 같은 함수(assets/assistant-tools.js run).
-   여기서는 계산하지 않아요: 비서 화면(assistant/index.html HYE)과 같은 공개 자료 파일 경로만 열어 주고, 숫자는 도구가 만든 값을 그대로 보여 줘요.
+   여기서는 계산하지 않아요: 비서 화면(내 비서 화면의 HYE)과 같은 공개 자료 파일 경로만 열어 주고, 숫자는 도구가 만든 값을 그대로 보여 줘요.
    브라우저 window.JDJ_STATS_ENV, node require 둘 다(시험: tools/stats-hub-test.js). */
 (function (root) {
   'use strict';

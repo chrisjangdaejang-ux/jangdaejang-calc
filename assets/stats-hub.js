@@ -10,7 +10,7 @@
   const JB = root.JDJ_BASE || (function (p) { const g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; root.JDJ_BASE = b; return b; })(root.location.pathname);
   const DATA = JB.DATA + 'data/';
   const J = u => root.fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
-  /* AI 비서 도구와 그 계산 모듈(비서 화면 assistant/index.html 과 같은 파일) — '바로 보기'를 처음 누를 때만 받아요 */
+  /* AI 비서 도구와 그 계산 모듈(내 비서 화면과 같은 파일) — '바로 보기'를 처음 누를 때만 받아요 */
   const TOOL_JS = ['period-core.js?v=3', 'plain-words.js?v=23', 'guide-core.js?v=82', 'map-core.js?v=8', 'mine-core.js?v=29', 'rank-core.js?v=11', 'asst-rank.js?v=8', 'asst-trend.js?v=2',
     'asst-cy-scores.js?v=2', 'comm-core.js?v=8', 'trade-list.js?v=9', 'region-stats-core.js?v=2', 'future-core.js?v=2', 'factors-core.js?v=1', 'trackrec-core.js?v=2', 'redev-core.js?v=3', 'redev-contrib-data.js?v=1',
     'asst-data-tools.js?v=22', 'assistant-hybrid.js?v=98', 'weekly-core.js?v=7', 'temp-core.js?v=1', 'asst-tool-market.js?v=3', 'assistant-tools.js?v=75', 'stats-env.js?v=1'];
