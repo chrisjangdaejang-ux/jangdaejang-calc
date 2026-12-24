@@ -91,7 +91,10 @@ srv.listen(0, '127.0.0.1', async () => {
       /* 글을 쓴 사람은 자기 단지를 알아요 → 후보 중 진짜 단지가 있으면 그것을 누름(없으면 맨 위). 맨 위만 누르면 차수 없이 쓴 글('아중마을부영' → 3·5·6차)에서 시험 도구가 틀린 단지를 골라 놓고 실패로 셌음(12/22) */
       const manual = await p.evaluate(apt => { const f = document.getElementById('formBox'); if (f && !f.hidden) return 0; const c = [...document.querySelectorAll('#dres button[data-i]')]; if (c.length) { const i = c.findIndex(b => ((b.querySelector('b') || {}).textContent || '').trim() === apt); (c[i >= 0 ? i : 0]).click(); window.__pos = i; return i >= 0 ? c.length : -c.length; } return -1e9; }, x.apt);
       const pos = manual > 0 ? await p.evaluate(() => window.__pos) : 0;
-      if (pos >= 3) rec.fails.push('② 진짜 단지가 후보 ' + (pos + 1) + '번째(맨 위 셋 안에 없음 — 사람이 잘못 누르기 쉬움)');
+      /* 글 이름이 괄호만 다른 여러 단지의 같은 이름('이매동 아름마을' → 건영·태영·풍림… 8곳)이면 앞 후보도 모두 글과 맞는 단지 — 순서는 실패가 아님(12/24) */
+      const same = pos >= 3 ? await p.evaluate(([n, k]) => [...document.querySelectorAll('#dres button[data-i]')].slice(0, k).every(b => ((b.querySelector('b') || {}).textContent || '').replace(/\(.*?\)|\s/g, '') === n.replace(/\s/g, '')), [x.nm, pos]) : false;
+      if (pos >= 3 && same) rec.warns.push('진짜 단지가 후보 ' + (pos + 1) + '번째(글 이름이 같은 이름 단지 여럿 — 앞 후보도 모두 같은 이름)');
+      else if (pos >= 3) rec.fails.push('② 진짜 단지가 후보 ' + (pos + 1) + '번째(맨 위 셋 안에 없음 — 사람이 잘못 누르기 쉬움)');
       else if (pos > 0) rec.warns.push('진짜 단지가 후보 ' + (pos + 1) + '번째');
       if (manual < 0 && manual > -1e9) rec.fails.push('② 진짜 단지가 후보에 없음(후보 ' + (-manual) + '개)');
       if (manual !== 0 && manual > -1e9) { rec.warns.push('직접 골라야 함(후보 ' + Math.abs(manual) + '개)'); await p.waitForFunction(() => { const f = document.getElementById('formBox'); return f && !f.hidden; }, null, { timeout: 15000 }).catch(() => {}); }
