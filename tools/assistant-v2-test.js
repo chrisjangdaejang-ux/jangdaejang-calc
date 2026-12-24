@@ -70,6 +70,14 @@ function fakeGw(calls, finalOf) {
     const r = await V2.create({ gw: F.gw, E: E0, TL: TLf }).handle('마포 아파트 9억에 팔면 양도세?', null, {});
     const out = JSON.parse(F.sent[1].items.find(i => i.type === 'function_call_output').output);
     check('⑧ v2 는 E.expAskFirst=1 로 도구를 부름 · 화면 E 의 값은 그대로 읽힘 · 화면 E 자체엔 표시가 안 붙음 · need·ask 가 AI 에 감', seen.length === 1 && seen[0].ask === 1 && seen[0].mark === 'screen' && seen[0].T && E0.expAskFirst === undefined && out.need[0] === 'exp' && out.ask.t, { seen, out }); }
+  /* ⑨ 가정(assume)은 사용자가 '대충'을 원할 때만 — 12/24 상계동: 소득을 안 말했는데 'AI 가정 연소득 6,500만' 대출 한도·집값 상한이 붙던 것 */
+  { const F = fakeGw([['afford', { cash: 50000, own: 'none', region: '노원구', assume: '연소득 6,500만 원·기존 대출 없음 가정' }]], vs => vs[0].ok === false ? '소득을 알려 주시면 대출 포함 상한을 계산해 드릴게요.' : '상한은 …');
+    const r = await V2.create({ gw: F.gw, E, TL: AT }).handle('현금 5억이야', null, { turns: [{ r: 'u', t: '상계동에서 5억원으로 투자하면 좋을 아파트는?' }, { r: 'b', t: '후보 5곳 …' }] });
+    const out = JSON.parse(F.sent[1].items.find(i => i.type === 'function_call_output').output);
+    const F2 = fakeGw([['afford', { cash: 50000, own: 'none', region: '노원구', assume: '연소득 6,000만 원 가정' }]], vs => '가정하면 …');
+    await V2.create({ gw: F2.gw, E, TL: AT }).handle('대충 연봉 평균으로 가정해서 얼마까지 살 수 있어?', null, {});
+    const out2 = JSON.parse(F2.sent[1].items.find(i => i.type === 'function_call_output').output);
+    check('⑨ 사용자가 대충을 원하지 않으면 AI 의 assume 을 빼고 되묻기(need income) · 대충이면 가정대로 계산', out.ok === false && out.need.indexOf('income') >= 0 && /소득을 알려/.test(r.msgs[0].hy.t) && out2.why !== 'need', [out, out2.why]); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })();

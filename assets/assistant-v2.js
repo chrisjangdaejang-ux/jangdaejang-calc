@@ -13,15 +13,16 @@
   const TL_ = o => (o && o.TL) || root.JDJ_ATOOLS || (typeof require === 'function' ? require('./assistant-tools.js') : null);
 
   /* 도구 계약 — 결과를 크게 바꾸는 입력(AI 가 사용자 말에서 찾지 못해 비워 둔 것). 사용자가 '대충'을 원하면 AI 가 assume(가정 한 줄)을 넣어 부르므로 그때는 계산 */
+  const ROUGH = /(대충|대략|어림|대강|가정해|가정하고|예시로|아무\s*가정|모르겠는데\s*그냥|러프)/;
   const KINDS_NONHOUSE = /^(offi|comm|building|land|farmland)$/;
   const NEED = {
     acq_tax: a => KINDS_NONHOUSE.test(String(a.kind || '')) ? [] : [].concat(a.houses == null ? [['houses', '산 뒤 우리 세대 집 수', '1주택 1~3%, 조정대상지역 2주택 8%·3주택 12%라 수천만 원 달라져요']] : [],
       (+a.houses >= 2 && !a.code && !a.gu) ? [['region', '집이 있는 지역(시·군·구)', '조정대상지역이면 2주택 이상 중과(8%·12%), 아니면 1~3%예요']] : []),
     transfer_tax: a => [].concat(a.acq == null ? [['acq', '산 날(연·월)', '보유 기간에 따라 세율·장기보유특별공제가 달라져요']] : [], a.acqp == null ? [['acqp', '산 값', '차익을 계산하는 기준이에요']] : [],
       a.salep == null ? [['salep', '팔 값', '차익을 계산하는 기준이에요']] : [], (!KINDS_NONHOUSE.test(String(a.kind || '')) && a.hh == null) ? [['hh', '우리 세대 집 수', '1세대 1주택이면 비과세(12억 원까지)라 세금이 0원일 수 있어요']] : []),
-    loan_limit: a => [].concat(a.own == null ? [['own', '지금 가진 집(무주택·1주택·2주택 이상)', '무주택이면 담보 비율이 높고, 집이 있으면 한도가 크게 줄거나 막혀요']] : [],
+    loan_limit: a => [].concat(a.income == null ? [['income', '연소득(세전)', '1년에 갚는 원리금이 소득의 40%를 넘을 수 없어(DSR) 소득에 따라 한도가 크게 달라져요']] : [], a.own == null ? [['own', '지금 가진 집(무주택·1주택·2주택 이상)', '무주택이면 담보 비율이 높고, 집이 있으면 한도가 크게 줄거나 막혀요']] : [],
       (!a.code && !a.group && !a.region) ? [['region', '살 집의 지역', '서울·경기 규제지역이면 담보 비율이 낮아 한도가 수천만~억 원 달라져요']] : []),
-    afford: a => [].concat(a.own == null ? [['own', '지금 가진 집(무주택·1주택·2주택 이상)', '집이 있으면 대출 한도가 크게 줄어요']] : [],
+    afford: a => [].concat(a.income == null && a.pay == null ? [['income', '연소득(세전)', '소득에 따라 대출 한도와 살 수 있는 집값이 크게 달라져요']] : [], a.own == null ? [['own', '지금 가진 집(무주택·1주택·2주택 이상)', '집이 있으면 대출 한도가 크게 줄어요']] : [],
       (!a.code && !a.group && !a.region) ? [['region', '살 집의 지역', '규제지역이면 담보 비율이 낮아 살 수 있는 집값이 달라져요']] : [])
   };
   function contract(name, args) {
@@ -58,8 +59,12 @@
       const t = mask(String(text || '').trim()); if (!t) return null;
       const turns = (info.turns || []).filter(x => x && x.t).map(x => ({ r: x.r === 'u' ? 'u' : 'b', t: mask(String(x.t)), f: x.f, k: x.k }));
       const used = [];
-      const run = async (name, args) => {
+      /* 가정(assume)은 사용자가 '대충·대략'을 원했을 때만(대표 원칙 · 12/24 상계동: 소득을 말하지 않았는데 'AI 가 연소득 6,500만 원 가정' 대출 한도·집값 상한이 붙어
+         본문의 '현금만으로 상한'과 숫자가 섞이던 것) — 아니면 assume 을 빼고 계약대로 되묻기 */
+      const rough = ROUGH.test([t].concat(turns.filter(x => x.r === 'u').slice(-3).map(x => x.t)).join(' '));
+      const run = async (name, args0) => {
         if (!T || !T.TOOLS || !T.TOOLS[name]) return { ok: false, why: 'unknown' };
+        const args = Object.assign({}, args0 || {}); if (!rough && args.assume != null) { delete args.assume; delete args.rough; }
         const c = contract(name, args); if (c) { used.push({ tool: name, args, r: c }); return c; }
         let r; try { r = await T.run({ id: 'v2', tool: name, args: args || {} }, EV); } catch (e) { r = { ok: false, why: 'fail' }; }
         used.push({ tool: name, args, r }); return r;
@@ -85,7 +90,7 @@
     }
     return { handle, contract, tidy };
   }
-  const API = { create, contract, tidy, mask, NEED };
+  const API = { create, contract, tidy, mask, NEED, ROUGH };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ASST_V2 = API;
 })(typeof window !== 'undefined' ? window : globalThis);
