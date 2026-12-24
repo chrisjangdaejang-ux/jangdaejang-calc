@@ -37,7 +37,15 @@
     if (topic === 'rewin' || topic === 'resale' || topic === 'live') {
       const P = (E && E.CYPLAN) || root.JDJ_CYPLAN || (typeof require === 'function' ? (() => { try { return require('./cy-plan.js'); } catch (e) { return null; } })() : null);
       if (!P || !P.rules) return { ok: false, why: 'nodata' };
-      if (!a.sido) return { ok: false, why: 'need', need: ['sido'], ask: { key: 'sido', t: '청약할 단지는 어느 시·도(경기면 시까지)인가요?', why: '이걸 여쭤보는 이유: 전매제한·재당첨 제한 기간은 수도권 여부·규제지역·분양가상한제에 따라 달라요' } };
+      if (!a.sido) {
+        /* 시·도를 모를 때도 쓸모 있는 답 먼저(v2 매트릭스 12/24 — 일반 AI 는 '최대 10년, 그 밖 1~7년'으로 답하는데 집예보는 묻기만): 같은 규칙 함수로 대표 경우별 값 + 되묻기 */
+        const CASES = [['서울 투기과열지구·분양가상한제', { f: ['투기과열지구', '분양가상한제'], sd: '서울특별시' }], ['수도권 규제 없는 곳', { f: [], sd: '경기도' }], ['지방 규제 없는 곳', { f: [], sd: '대전광역시' }]];
+        const cases = CASES.map(([nm, c]) => { let R = null; try { R = P.rules({ f: c.f, sd: c.sd, ad: c.sd, g: '', n: '', k: a.kind === 'g' ? '국민' : '민영' }); } catch (e) { R = null; }
+          return R ? { case: nm, rewin: R.rewin && R.rewin.y ? R.rewin.y + '년' : (R.rewin && R.rewin.chk ? '공고문 확인' : '보통 없음'), resale: R.resale, live: R.live && R.live.has ? '있음' : '보통 없음' } : null; }).filter(Boolean);
+        return { ok: false, why: 'need', need: ['sido'], ask: { key: 'sido', t: '청약할 단지는 어느 시·도(경기면 시까지)인가요?', why: '이걸 여쭤보는 이유: 전매제한·재당첨 제한 기간은 수도권 여부·규제지역·분양가상한제에 따라 달라요' },
+          value: cases.length ? { cases, msg: '지역을 모르니 대표 경우별 값(cases)을 먼저 보여 주고 지역을 물으세요 — 한 경우로 단정하지 마세요' } : undefined,
+          basis: cases.map(x => `${x.case}: 재당첨 제한 ${x.rewin} · 전매제한 ${x.resale} · 실거주 의무 ${x.live}`) };
+      }
       const f = [].concat(a.zone === 'tg' ? ['투기과열지구'] : a.zone === 'ov' ? ['조정대상지역'] : [], a.sh === 'y' ? ['분양가상한제'] : [], a.pub_land === 'y' ? ['공공주택지구'] : [], a.lease === 'y' ? ['토지임대부'] : []);
       const sdF = (C.SIDO || []).find(x => x === a.sido || x.indexOf(String(a.sido)) === 0) || a.sido;
       const R = P.rules({ f, sd: sdF, ad: sdF + ' ' + (a.city || ''), g: a.city || '', n: '', k: a.kind === 'g' ? '국민' : '민영' });
