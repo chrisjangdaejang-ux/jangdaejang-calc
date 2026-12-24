@@ -32,11 +32,12 @@
     if (topic === 'pop') {
       const L = popLines(r.pp); if (!L.length) return { ok: false, why: 'nodata', value: { note: `${gn} 인구 이동 통계가 집예보 자료에 없어요` } };
       L.forEach(x => rows.push(x));
-      const pp = r.pp || {}, at = [pp.a3049 && ymKo(pp.a3049.ym), pp.nm && ymKo(pp.nm.ym)].filter(Boolean)[0] || '';
-      if (pp.a3049 && pp.a3049.rk) nums.push({ k: `${gn} 30~40대 인구 변화`, v: `${+pp.a3049.v > 0 ? '+' : ''}${+pp.a3049.v}%`, s: rk(pp.a3049, sd) });
-      if (pp.nm && pp.nm.v != null) nums.push({ k: '최근 1년 순이동(전입-전출)', v: `${Math.round(+pp.nm.v) > 0 ? '+' : ''}${n0(pp.nm.v)}명`, s: rk(pp.nm, sd) });
-      basis.push(`${gn}(시·군·구 단위 — 단지 주민 통계 아님): ` + L.map(x => `${x[0]} ${x[1]}`).join(' · '));
-      return { ok: true, value: { head: `${gn} 인구·이동(시·군·구 단위)`, nums, rows, area: gn }, basis, asOf: at ? `${at} 기준` : '', src: SRC.pop };
+      const pp = r.pp || {};
+      if (pp.a3049 && pp.a3049.v != null) nums.push({ k: `${gn} 30~40대 인구 변화(${ymKo(pp.a3049.y0)}~${ymKo(pp.a3049.ym)})`, v: `${+pp.a3049.v > 0 ? '+' : ''}${+pp.a3049.v}%`, s: rk(pp.a3049, sd) ? `${rk(pp.a3049, sd)}(1위 = 가장 많이 늘어난 곳)` : '' });
+      if (pp.nm && pp.nm.v != null) nums.push({ k: `최근 1년 순이동(전입-전출, ${ymKo(pp.nm.ym)}까지)`, v: `${Math.round(+pp.nm.v) > 0 ? '+' : ''}${n0(pp.nm.v)}명`, s: rk(pp.nm, sd) ? `${rk(pp.nm, sd)}(1위 = 가장 많이 들어온 곳)` : '' });
+      basis.push(`${gn} 전체(시·군·구 단위) 통계예요 — 특정 단지 주민 통계가 아니에요. 순이동 = 그 기간 전입한 사람 − 전출한 사람.`);
+      const asOf = [pp.a3049 && pp.a3049.ym ? `인구 ${ymKo(pp.a3049.ym)}` : '', pp.a65 && pp.a65.ym && !(pp.a3049 && pp.a3049.ym === pp.a65.ym) ? `65세 이상 ${ymKo(pp.a65.ym)}` : '', pp.nm && pp.nm.ym ? `순이동 ${ymKo(pp.nm.ym)}까지` : ''].filter(Boolean).join(' · ');
+      return { ok: true, value: { head: `${gn} 인구·이동(시·군·구 단위)`, nums, rows, area: gn }, basis, asOf, src: SRC.pop };
     }
     if (topic === 'buyer') {
       const M = r.mk || {}, ob = M.ob, os = M.os, y = M.y30;
@@ -45,7 +46,7 @@
       if (ob) nums.push({ k: `다른 시·군·구에 사는 사람이 산 비중(${per(ob)})`, v: `${+ob.v}%`, s: [ob.n ? `매매 ${n0(ob.n)}건 중` : '', rk(ob, sd)].filter(Boolean).join(' · ') });
       if (os) nums.push({ k: `다른 시·도에 사는 사람이 산 비중(${per(os)})`, v: `${+os.v}%`, s: rk(os, sd) });
       if (y) nums.push({ k: `20~30대가 산 비중(${per(y)})`, v: `${+y.v}%`, s: [y.n ? `매매 ${n0(y.n)}건 중` : '', rk(y, sd)].filter(Boolean).join(' · ') });
-      basis.push(`${gn} 아파트 매수자 — ` + nums.map(x => `${x.k} ${x.v}`).join(' · ') + ' (순위 1위 = 비중이 가장 높은 곳)');
+      basis.push('순위 1위 = 비중이 가장 높은 곳이에요. 6개월 매매가 30건보다 적은 곳은 비중을 계산하지 않아요(엔진 market.py 기준).');
       return { ok: true, value: { head: `${gn} 아파트를 산 사람(사는 곳·나이)`, nums, rows, area: gn }, basis, asOf: (ob || os || y).ym ? `${ymKo((ob || os || y).ym)}까지 6개월` : '', src: SRC.buyer };
     }
     if (topic === 'inc') {

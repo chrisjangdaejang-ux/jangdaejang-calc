@@ -23,6 +23,7 @@ const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('실패: ' +
   for (const c of withPp) {
     const r = await run('pop', c), L = RF.popLines(IX.sgg[c].r.pp);
     check(`pop ${c}: 줄 = popLines`, r.ok && JSON.stringify(r.value.rows) === JSON.stringify(L), r.value);
+    const pp = IX.sgg[c].r.pp; check(`pop ${c}: 기준 = 자료 달 그대로(인구·순이동 따로)`, (!pp.a3049 || r.asOf.indexOf(`인구 ${pp.a3049.ym.slice(0, 4)}년 ${+pp.a3049.ym.slice(4)}월`) >= 0) && (!pp.nm || r.asOf.indexOf(`순이동 ${pp.nm.ym.slice(0, 4)}년 ${+pp.nm.ym.slice(4)}월까지`) >= 0), r.asOf);
     const D = fs.readFileSync(path.join(__dirname, '..', 'assets', 'danji-report-core.js'), 'utf8');
     if (c === withPp[0]) check('단지 리포트와 같은 문구 틀(30~40대 인구·65세 이상 비중·최근 1년 순이동(전입-전출)·그중 30~40대)', ['30~40대 인구', '65세 이상 비중', '최근 1년 순이동(전입-전출)', '그중 30~40대'].every(k => D.indexOf(`['${k}'`) >= 0) && L.every(x => D.indexOf(`['${x[0]}'`) >= 0));
   }
