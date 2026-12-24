@@ -69,11 +69,26 @@ export async function encryptPayload(text, p256dh, auth, eph, salt) {
 }
 const PUSH_HOSTS = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)\//;
 /** 한 기기에 보내기 → { ok, gone, code } (gone = 404·410 만료) */
-export async function sendOne(t, text, env, now, fetchF, topic) {
+/* 12/24 wk14 대표 아침 원고(om) 발송 머리 — 대표 12/23·12/24 '08:00 첫 발송만 휴대폰에 안 옴(08:20 다시 보낸 것·낮 시험 알림은 바로 옴)'.
+   세 길(08:01 첫 발송·08:20 다시 보냄·시험 알림)의 요청은 TTL 3600·Urgency high·Topic 'jdjom'·같은 기기 줄로 똑같았어요 → 차이는 휴대폰 상태(밤새 절전 뒤 첫 메시지).
+   ① Topic 없음(OM_TOPIC = '') — Topic 이 같으면 푸시 서비스가 아직 휴대폰에 못 건넨 메시지를 새 메시지로 '바꿔치기'(RFC 8030 5.4)해서,
+      08:01 첫 발송이 절전 휴대폰에 대기 중일 때 08:20 다시 보냄이 그것을 지워 '첫 발송이 왔는지'조차 알 수 없었고, 접기 키(collapse key)는 기기당 4개까지만 보관 보장(FCM).
+      하루 한 번 원고라 바꿔치기가 필요 없고, 같은 원고가 두 번 와도 서비스 워커가 같은 id 면 소리 없이 같은 자리만 바꿈(sw.js dup).
+   ② TTL 4시간(OM_TTL) — 휴대폰이 아침에 늦게 연결돼도 버려지지 않게(예전 1시간). Urgency high 는 그대로.
+   ③ 알림 내용에 몇 번째 발송인지(sq: a=08:00 첫 발송 · r=다시 보냄)와 보낸 시각(st, 분)을 실어 서비스 워커 '도착' 신호가 어느 것이 몇 분 늦게 왔는지 서버 기록에 남김 */
+export const OM_TTL = 4 * 3600, OM_TOPIC = '';
+export function pushHeaders(auth, opt) {
+  const o = opt || {}, h = { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(o.ttl || 3600), Urgency: 'high', Authorization: auth };
+  const tp = o.topic === '' ? '' : o.topic || 'jdjom';   // '' = Topic 머리 없음(바꿔치기 안 됨)
+  if (tp) h.Topic = tp;
+  return h;
+}
+/** topic: 문자열이면 그 Topic · '' 이면 Topic 없음 · 없으면 'jdjom'. ttl: 초(없으면 3600) */
+export async function sendOne(t, text, env, now, fetchF, topic, ttl) {
   if (!PUSH_HOSTS.test(String(t.e || ''))) return { ok: false, code: 'host' };
   const body = await encryptPayload(text, t.p, t.a);
   const auth = await vapidAuth(t.e, env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, now);
-  const r = await (fetchF || fetch)(t.e, { method: 'POST', headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '3600', Urgency: 'high', Topic: topic || 'jdjom', Authorization: auth }, body, signal: AbortSignal.timeout(15000) });
+  const r = await (fetchF || fetch)(t.e, { method: 'POST', headers: pushHeaders(auth, { topic, ttl }), body, signal: AbortSignal.timeout(15000) });
   return { ok: [200, 201, 202].includes(r.status), gone: r.status === 404 || r.status === 410, code: r.status };
 }
 
@@ -90,10 +105,12 @@ export async function checkMsg(om, day) {
   return '';
 }
 /** 알림에 싣는 것: 제목(첫 줄)·두 번째 줄·id·해시·날짜 — 기기는 이것만으로 알림을 띄우고, 누르면 화면이 같은 원고(사이트 파일, 해시 확인)를 보여 줘요 */
-export function payloadOf(om) {
+export function payloadOf(om, sq, now) {
   const ln = String(om.text || '').split('\n').map(x => x.replace(/\*\*/g, '').trim()).filter(Boolean);
   const ti = (ln[0] || '집예보 비서').slice(0, 60), bd = ln.slice(1).find(x => x.length > 4) || '';
-  return { t: 'om', mid: String(om.id), msha: String(om.sha256), day: String(om.date), ti, bd: bd.slice(0, 160) };
+  const p = { t: 'om', mid: String(om.id), msha: String(om.sha256), day: String(om.date), ti, bd: bd.slice(0, 160) };
+  if (sq === 'a' || sq === 'r') { p.sq = sq; p.st = Math.floor((now || Date.now()) / 60000); }   // wk14 몇 번째 발송·보낸 시각(분) — 도착 지연 기록용
+  return p;
 }
 
 /* ---------- 08:00 발송 · 07:00 점검 ---------- */
@@ -163,15 +180,16 @@ async function ownerMorning(env, now, deps) {
   /* v172 보내기 전 '보내는 중' 칸 — 예전 GitHub 길·다음 10분 실행과 겹쳐 보내지 않게. 칸을 못 만들면 보내지 않음(다음 10분 실행이 다시) */
   const cl = await call({ action: 'pushOmLedger', claim: true, mid: om.id, msha: om.sha256, day }, 30000);
   if (!cl || !cl.ok || !cl.request) return { act: 'skip', why: 'claim_' + ((cl && cl.err) || 'server') };
-  const text = JSON.stringify(payloadOf(om)), gone = [], to = [];
+  const text = JSON.stringify(payloadOf(om, 'a', now)), gone = [], to = [], codes = [];
   let okN = 0;
   for (const t of tg.items.slice(0, 10)) {   // 12/23 v204: 대표 카카오 로그인으로 확인된 대표 기기 모두(한 줄만이 아니라) — 기기마다 접수 기록(to)
-    let r; try { r = await (deps.sendOne || sendOne)(t, text, env, now); } catch (e) { r = { ok: false }; }
+    let r; try { r = await (deps.sendOne || sendOne)(t, text, env, now, null, OM_TOPIC, OM_TTL); } catch (e) { r = { ok: false, code: 'err' }; }   // wk14 Topic 없음·TTL 4시간
     if (r.ok) { okN++; to.push(t.id); } else if (r.gone) gone.push(t.id);
+    codes.push(String(t.id || '').slice(0, 6) + ':' + String(r.code || '-'));
   }
   let led = null;
   for (let i = 0; i < 3 && !(led && led.ok); i++) led = await call({ action: 'pushOmLedger', request: cl.request, mid: om.id, msha: om.sha256, day, n: tg.items.length, okN, gone, to }, 30000);   // 결과 기록은 세 번까지(기록이 빠지면 다음 실행이 다시 보낼 수 있어서)
-  return { act: 'send', n: tg.items.length, okN, gone: gone.length, recorded: !!(led && led.ok) };
+  return { act: 'send', n: tg.items.length, okN, gone: gone.length, recorded: !!(led && led.ok), codes };
 }
 
 /* ---------- 모든 사용자 공용 아침 원고(daily-msg.json — 대표 12/18 13:02) ----------
@@ -248,11 +266,13 @@ export async function omTest(env, now, deps) {
 /* ---------- wk9 기기 수신 확인 점검(대표 12/20 09:00 '비서톡으로는 안 왔고 앱에 들어가니 와 있네') ----------
    08:30 발송은 푸시 서비스가 받았다(1/1)는 기록뿐이었고 휴대폰이 실제로 띄웠는지는 아무도 몰랐어요.
    서비스 워커가 원고 알림을 띄우면 서버에 수신 확인(pushAck → 기록 recv)을 남기고, 여기(10분 실행, 08:00~10:59)는
-   오늘 접수된 대표 원고 중 10분 넘게 수신 확인이 없는 것을 서버에 알려 원고마다 한 번 운영 메일(pushOmNoAck). 대체 글은 보내지 않음 */
+   오늘 접수된 대표 원고 중 8분(wk14, 예전 10분) 넘게 수신 확인이 없는 것을 서버에 알려 원고마다 한 번 운영 메일(pushOmNoAck). 대체 글은 보내지 않음 */
+/* wk14: 미수신 판단 10분 → 8분(서버 pushOmNoAck 의 'early' 기준 8분과 같음). 08:01 접수면 08:10 예약 실행이 바로 다시 보냄(예전엔 08:10 실행이 9분이라 못 하고 08:20) */
+export const NOACK_MS = 8 * 60000;
 export function noAckDue(st, day, now) {
   if (!st || !st.ok || !Array.isArray(st.ledger)) return [];
   return st.ledger.filter(x => x && x.day === day && x.status === 'accepted' && /^owner-\d{8}-v\d{1,3}$/.test(String(x.mid || '')) && !x.recv && !x.noack
-    && now - (+x.done || +x.at || 0) >= 10 * 60000 && now - (+x.done || +x.at || 0) < 3 * 3600e3);
+    && now - (+x.done || +x.at || 0) >= NOACK_MS && now - (+x.done || +x.at || 0) < 3 * 3600e3);
 }
 export async function omAckCheck(env, now, deps) {
   deps = deps || {};
@@ -272,9 +292,9 @@ export async function omAckCheck(env, now, deps) {
     const items = r && r.ok && Array.isArray(r.resend) ? r.resend.slice(0, 10) : [];
     if (items.length) {
       const om = deps.om !== undefined ? deps.om : await fetchJson(RAW, now), to = [];
-      const body = JSON.stringify(payloadOf(om && om.id === x.mid && om.sha256 === x.msha ? om : { id: x.mid, sha256: x.msha, date: x.day, text: '' }));   // 원고 파일이 바뀌었으면 제목·첫 줄 없이(누르면 화면이 같은 id·해시 원고를 보여 줌)
+      const body = JSON.stringify(payloadOf(om && om.id === x.mid && om.sha256 === x.msha ? om : { id: x.mid, sha256: x.msha, date: x.day, text: '' }, 'r', now));   // 원고 파일이 바뀌었으면 제목·첫 줄 없이(누르면 화면이 같은 id·해시 원고를 보여 줌)
       let okN = 0;
-      for (const t of items) { let s2; try { s2 = await (deps.sendOne || sendOne)(t, body, env, now, null, 'jdjom'); } catch (e) { s2 = { ok: false }; } if (s2 && s2.ok) { okN++; to.push(t.id); } }
+      for (const t of items) { let s2; try { s2 = await (deps.sendOne || sendOne)(t, body, env, now, null, OM_TOPIC, OM_TTL); } catch (e) { s2 = { ok: false }; } if (s2 && s2.ok) { okN++; to.push(t.id); } }   // wk14 Topic 없음 — 다시 보냄이 08:00 첫 발송(절전 휴대폰에 대기 중일 수 있음)을 지우지 않게
       await call({ action: 'pushOmResent', mid: x.mid, msha: x.msha, n: items.length, okN, to });
       out.push('resent:' + okN + '/' + items.length);
     }

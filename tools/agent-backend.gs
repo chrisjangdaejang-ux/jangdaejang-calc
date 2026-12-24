@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v211 변경 요약 한 줄(대표 12/23·12/24 '08:00 대표 비서톡 첫 발송만 휴대폰에 안 옴 — 08:20 다시 보낸 것·낮 시험 알림은 바로 옴'): pushAck t=rx 에 q(a=08:00 첫 발송·r=다시 보냄)·dl(보낸 뒤 분)·mid 가 있으면 대표 발송 로그에 'rx:번호 앞 6자:a|r:+N분'(pushRxNote) — 첫 발송이 늦게 오는지·안 오는지 기록. Cloudflare wk14(Topic 없음·TTL 4시간)·sw v855 와 짝. 새 트리거·유료 API 없음. 되돌리기: v209.
  * v209 변경 요약 한 줄(engine #333 매트릭스): 도구 region_lease(지역 아파트·빌라·오피스텔 전세가율·월세 수익률 — 같은 건물 매매·전월세 짝, 전세가율 높은 동·단지) 허용 · 0-11 에 연결. 비용 변화 없음. 되돌리기: v208.
  * v208 변경 요약 한 줄(engine #333 매트릭스 4회차): LLM_SYS 0-11 지역 질문은 지역 자료 도구 먼저(다가구·오피스텔 수익률·빌라 전세 안전이 일반론만으로 답하던 것). 비용 변화 없음. 되돌리기: v207.
  * v207 변경 요약 한 줄(engine #333 실거래 도구화): 도구 area_trades(지역·동 최근 실거래 — 기간별 거래 수·중간값·최근 계약) 허용. 비용 변화 없음. 되돌리기: v206.
@@ -15288,7 +15289,7 @@ function pushAck(b) {
   if (i < 0) return { ok: true, saved: false };
   const P = PropertiesService.getScriptProperties(), now = Date.now();
   try { sh.getRange(i + 2, 6).setValue(ymd(new Date())); } catch (e) {}   // 마지막 도착(기기가 실제로 받은 날)
-  if (b.t === 'rx') return pushRxSave(P, id, b.k, now);   // v206 서비스 워커 '도착' 신호(띄우기 전) — 수신 확인(ack)으로 치지 않음
+  if (b.t === 'rx') return pushRxSave(P, id, b.k, now, b);   // v206 서비스 워커 '도착' 신호(띄우기 전) — 수신 확인(ack)으로 치지 않음
   if (/^[A-Za-z]{1,24}$/.test(String(b.se || ''))) ownerSendNote(P, { mid: b.t === 'om' && OWNER_MID.test(String(b.mid || '')) ? String(b.mid) : 'device', result: 'showerr:' + id.slice(0, 6) + ':' + String(b.se) });   // v206 꾸민 알림 실패 → 기본 알림으로 띄움
   if (b.t === 'omt') { const st = omTestGet(P), a6 = Array.isArray(st.acks) ? st.acks : []; if (!st.req || a6.indexOf(id.slice(0, 6)) >= 0 || a6.length >= 5) return { ok: true, saved: false }; if (!st.ack) { st.ack = now; st.ackBy = id.slice(0, 6); } st.acks = a6.concat([id.slice(0, 6)]); P.setProperty('OM_TEST', JSON.stringify(st)); return { ok: true, saved: true }; }   // v204 기기마다 시험 알림 수신(앞 6자)
   const ledger = ownerTestLedger(P) || [], p = pushAckPlan(ledger, b, now);
@@ -15309,9 +15310,19 @@ function pushRxPlan(m, id6, k, now) {
   keys.forEach(x => { out[x] = o[x]; });
   return out;
 }
-function pushRxSave(P, id, k, now) {
+/* v211(대표 12/23·12/24 '08:00 첫 발송만 안 옴 — 08:20 다시 보낸 것은 옴'): 대표 원고 도착 신호에 몇 번째 발송(q: a=08:00 첫 발송·r=다시 보냄)과
+   보낸 뒤 몇 분 만에 왔는지(dl)가 있으면 대표 발송 로그에 한 줄 'rx:번호 앞 6자:a|r:+N분' — PUSH_RX 는 기기마다 마지막 하나만 남아 첫 발송 도착이 덮였음.
+   번호·원고 id 외 주소·키·본문 없음. 고르지 않은 값이면 로그 없음 */
+function pushRxNote(b, id6) {
+  if (!b || String(b.k) !== 'om' || !/^(a|r)$/.test(String(b.q || '')) || !OWNER_MID.test(String(b.mid || ''))) return null;
+  const dl = Math.floor(Number(b.dl));
+  if (!Number.isFinite(dl) || dl < 0 || dl > 1440) return null;
+  return { mid: String(b.mid), result: 'rx:' + id6 + ':' + String(b.q) + ':+' + dl + 'm' };
+}
+function pushRxSave(P, id, k, now, b) {
   let m = null; try { m = JSON.parse(P.getProperty('PUSH_RX') || 'null'); } catch (e) { m = null; }
   P.setProperty('PUSH_RX', JSON.stringify(pushRxPlan(m, id.slice(0, 6), k, now)));
+  const nt = pushRxNote(b, id.slice(0, 6)); if (nt) ownerSendNote(P, nt);
   return { ok: true, saved: true, rx: true };
 }
 /** v206 진단(pushDiag)·시험 알림 상태에 붙이는 도착 기록 {번호 앞 6자: [시각, 종류]} */
@@ -16052,7 +16063,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v209';
+const SERVER_VERSION = 'v211';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
