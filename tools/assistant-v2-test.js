@@ -221,6 +221,29 @@ function fakeGw(calls, finalOf) {
     let r; try { r = await AT.TOOLS.region_lease.run({ kind: 'offi', region: '부산 해운대구', dong: '반여동' }, E); } finally { HB.leaseStats = keep; }
     const v = r.value, cv = v.calcView;
     check('㉕ 예시 계산 4.5%(1,080만 ÷ 2억 4,000만)·총수익률 4.0% · 짝 통계 5.8%(짝 2곳·정의)는 따로 · 카드 결과 = 예시 값', v.example && v.example.net_yld === 4.5 && v.example.gross_yld === 4 && v.stat && v.stat.yield === 5.8 && v.stat.pairs === 2 && /중간값/.test(v.stat.def) && cv.result.value === '4.5%' && cv.rows.some(x => /짝 통계/.test(x.label) && x.value === '5.8%'), v); }
+  /* ㉖ 6차 CEO-CEO#4: 배우자 통장 없음(spouse_none y·spouse_acc_months 0) → 배우자 점수 0(30점 아님 29점) · 배우자 3년 → +3(합쳐 17점 한도) */
+  { const g = async a => (await AT.TOOLS.chungyak.run(a, E)).value || {};
+    const n0 = await g({ nohome_years: 4, deps: 1, acc_months: 86, homeown: 'n', spouse_none: 'y', spouse_acc_months: 0, married: '2024-12-01' });
+    const n1 = await g({ nohome_years: 4, deps: 1, acc_months: 86, homeown: 'n', spouse_acc_months: 0, married: '2024-12-01' });
+    const n3 = await g({ nohome_years: 6, deps: 2, acc_months: 108, homeown: 'n', spouse_acc_months: 36, married: '2020-01-01' });
+    check('㉖ 배우자 통장 없음·0개월 → 29점 · 배우자 3년 → 43점(+3)', n0.total === 29 && n1.total === 29 && n3.total === 43, { n0: n0.total, n1: n1.total, n3: n3.total }); }
+  /* ㉗ 6차 J5#3 '2주택이 돼'(노원구): closing_costs own one 은 일시적 2주택 1% 라는 조건을 밝히고, 기존 집을 계속 가질 때(8% 중과) 값도 같은 엔진으로 */
+  { const CC = require('../assets/asst-tool-costs.js'), r = CC.closingCosts({ price: 37400, own: 'one', code: '11350', over85: 'n' }, E), r0 = CC.closingCosts({ price: 37400, own: 'none', code: '11350' }, E);
+    const k = T.acqTax({ price: 374000000, houses: 2, adj: true });
+    check('㉗ 1채 있음: 일시적 2주택 조건 명시 + 계속 보유 시 취득세(엔진 값 그대로·8% 중과) · 무주택은 없음', r.ok && r.value.acq_rate === 0.01 && r.value.keep && r.value.keep.acq_total_won === k.total && r.value.keep.rate === 0.08 && /일시적 2주택/.test(r.assume[0]) && !r0.value.keep, { v: r.value.keep, a: r.assume[0] }); }
+  /* ㉘ 6차 V-R1: 전세가율 질문에 수익률 예시 카드 없음 · 수익률 질문에는 있음 */
+  { const HB = require('../assets/assistant-hybrid.js'), keep = HB.leaseStats;
+    HB.leaseStats = async () => ({ mode: 'stat', where: '송파구', basis: '최근 1년 실거래', o: { sale: 183000, jeonse: 80000, wdep: 20000, wmon: 115, n: 9, jn: 9, wn: 9, ratio: 42.8, rb: 507, yld: 2.1, yb: 300 }, tbl: { cap: 'c', rows: [['a', 'b']] } });
+    const TLr = { NAMES: ['region_lease'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: c => AT.TOOLS.region_lease.run(c.args, E) };
+    const go = async q => (await V2.create({ gw: fakeGw([['region_lease', { kind: 'apt', region: '서울 송파구' }]], () => '송파구 전세가율은 42.8%예요.').gw, E, TL: TLr }).handle(q, null, {})).msgs[0].hy;
+    let h1, h2; try { h1 = await go('송파구 아파트 전세가율 몇 %야?'); h2 = await go('송파구 아파트 월세 수익률 몇 %야?'); } finally { HB.leaseStats = keep; }
+    check('㉘ 전세가율 질문 → 수익률 카드 없음 · 수익률 질문 → 카드', !(h1.calcViews && h1.calcViews.length) && h2.calcViews && h2.calcViews.length === 1, { h1: h1.calcViews, h2: h2.calcViews && h2.calcViews.length }); }
+  /* ㉙ 6차 M3-10-apt#2: 한 턴 recent_trades 는 5번까지(그 뒤는 limit — 직전 자료 값 쓰기) */
+  { let k = 0; const TLk = { NAMES: ['recent_trades'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async () => { k++; return { ok: true, value: { price: 1 }, basis: ['b'] }; } };
+    const calls = Array.from({ length: 7 }, (_, i) => ['recent_trades', { danji: { code: '28185', dong: '송도동', apt: 'A' + i }, area: 84 }]);
+    const F = fakeGw(calls, vs => `확인했어요 ${vs.filter(v => v.why === 'limit').length}`); const r = await V2.create({ gw: F.gw, E, TL: TLk }).handle('전세 끼고 사면?', null, {});
+    const lim = (JSON.stringify(F.sent).match(/한 번에 5곳까지만/g) || []).length;
+    check('㉙ recent_trades 7번 요청 → 실행 5번 · 나머지는 limit 안내', k === 5 && lim >= 1, { k, lim }); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })();

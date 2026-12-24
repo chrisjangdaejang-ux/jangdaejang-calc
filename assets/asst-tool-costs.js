@@ -35,10 +35,12 @@
     const regulated = a.regulated === 'y' ? true : a.regulated === 'n' ? false : !!(a.code && E && E.ADJ && E.ADJ.isAdjusted && E.ADJ.isAdjusted(/^11/.test(a.code) ? '서울' : /^41/.test(a.code) ? '경기' : /^28/.test(a.code) ? '인천' : '그 밖의 지역', a.gu || '', E.today, { code: a.code }) === true);
     const o = { price: P, std: a.pub > 0 ? a.pub * 1e4 : null, metro, own: a.own, regulated, large: a.over85 === 'y', discount: a.discount == null ? null : a.discount, method: a.method === 'paper' ? 'paper' : 'e', self: a.self === 'y' };
     const r = C.buyCosts(o);
-    return { ok: true, value: { side, total: man(r.total), total_won: r.total, lo_won: r.lo, hi_won: r.hi, missing: r.missing, acq_rate: r.acq.rate, items: r.items.map(x => ({ name: x.name, won: x.v, lo_won: x.lo, hi_won: x.hi, note: x.note })), input: { metro, regulated, large: o.large } },
+    /* own one(지금 1채) = 일시적 2주택(기존 집을 기한 안에 팔 조건)으로 1주택 세율 — 6차 J5#3 '2주택이 돼'에 조건 없이 1%만 말하던 것. 기존 집을 계속 가지면 세율이 다르니 그 값도 같은 세금 엔진으로 함께(규제지역이면 8% 중과) */
+    let keep = null; if (a.own === 'one') { const TX = (E && E.T) || root.JDJ_TAX || req('../tax/tax-engine.js'); if (TX && TX.acqTax) { const k = TX.acqTax({ price: P, houses: 2, adj: regulated, over85: o.large }); keep = { acq_total: man(k.total), acq_total_won: k.total, rate: k.rate, heavy: !!k.heavy, note: '기존 집을 팔지 않고 계속 가지면(2주택) 취득세' }; } }
+    return { ok: true, value: { side, total: man(r.total), total_won: r.total, lo_won: r.lo, hi_won: r.hi, missing: r.missing, acq_rate: r.acq.rate, items: r.items.map(x => ({ name: x.name, won: x.v, lo_won: x.lo, hi_won: x.hi, note: x.note })), input: { metro, regulated, large: o.large }, temp_two: a.own === 'one' ? '지금 1채 → 일시적 2주택(기존 집을 기한 안에 팔 조건) 세율로 계산 — 기존 집을 계속 가지면 keep 값' : undefined, keep: keep || undefined },
       basis: r.items.map(x => `${x.name} ${x.v == null ? '계산 전' : wonW(x.v)} — ${x.note}`).slice(0, 6),
       asOf: `규칙 확인일 ${C.CHECKED}`,
-      assume: [a.metro == null && !a.code ? '집이 서울·광역시에 있다고 보고 국민주택채권 비율을 골랐어요(화면 기본값)' : '', r.missing.length ? `${r.missing.join('·')}은(는) 합계에 넣지 않았어요(공시가격·그날 채권 할인율을 주면 계산)` : '', a.self === 'y' ? '' : '법무사 보수는 보수기준 최대 금액이에요 — 직접 등기하면 0원'].filter(Boolean),
+      assume: [a.own === 'one' ? `지금 집 1채 있는 상태에서 사면 일시적 2주택(기존 집을 기한 안에 팔 조건)으로 보고 1주택 세율로 계산했어요${keep ? ` — 기존 집을 계속 가지면 취득세 ${wonW(keep.acq_total_won)}(세율 ${Math.round(keep.rate * 10000) / 100}%${keep.heavy ? ' 중과' : ''})` : ''}` : '', a.metro == null && !a.code ? '집이 서울·광역시에 있다고 보고 국민주택채권 비율을 골랐어요(화면 기본값)' : '', r.missing.length ? `${r.missing.join('·')}은(는) 합계에 넣지 않았어요(공시가격·그날 채권 할인율을 주면 계산)` : '', a.self === 'y' ? '' : '법무사 보수는 보수기준 최대 금액이에요 — 직접 등기하면 0원'].filter(Boolean),
       src: Object.keys(C.SRC).filter(k => ['acq', 'broker', 'stamp', 'bond', 'reg', 'scr'].indexOf(k) >= 0).map(k => ({ t: C.SRC[k].nm, url: C.SRC[k].url || '' })), screen: 'tax/cost/' };
   }
 
@@ -83,7 +85,7 @@
   }
 
   const DEFS = {
-    closing_costs: { t: '집 살 때·팔 때 드는 돈(부대비용: 취득세·중개보수·인지세·국민주택채권·등기 수수료·법무사)', d: '부대비용(취득세·중개보수·인지세·채권·등기·법무사). price 필수, 사는 쪽은 own(none·first·one·multi) 필수, side sell 이면 팔 때.',
+    closing_costs: { t: '집 살 때·팔 때 드는 돈(부대비용: 취득세·중개보수·인지세·국민주택채권·등기 수수료·법무사)', d: '부대비용(취득세·중개보수·인지세·채권·등기·법무사). price 필수, 사는 쪽은 own(지금 가진 집: none 없음·first 생애 첫 집·one 1채(일시적 2주택으로 계산 — 기존 집을 계속 가지면 결과 keep 값)·multi 2채 이상) 필수, code(시·군·구 코드)로 규제지역 판단, side sell 이면 팔 때.',
       args: { side: { type: 'enum', opts: ['buy', 'sell'] }, price: { type: 'money', req: 1 }, own: { type: 'enum', opts: ['none', 'first', 'one', 'multi'] }, code: { type: 'code' }, gu: { type: 'str' }, metro: { type: 'enum', opts: ['y', 'n'] }, regulated: { type: 'enum', opts: ['y', 'n'] }, over85: { type: 'enum', opts: ['y', 'n'] }, pub: { type: 'money' }, discount: { type: 'int', min: 0, max: 30, dec: 1 }, method: { type: 'enum', opts: ['e', 'paper'] }, self: { type: 'enum', opts: ['y', 'n'] } },
       run: closingCosts },
     refi_calc: { t: '대출 갈아타기(대환) 손익 — 아끼는 이자 vs 중도상환수수료·인지세', d: '대출 갈아타기 손익. balance·cur_rate·new_rate·years(남은 년)·elapsed(받은 지 개월) 필수. type·fee_rate·horizon 선택.',
