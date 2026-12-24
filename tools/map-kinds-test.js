@@ -3,6 +3,7 @@
    말풍선 글자(매매·전세·월세, 최근 값이 없으면 참고 날짜), 대표 평형 고르기, 아파트 전월세 붙이기(전세만 있는 단지), 찾기, 주소, 화면 연결을 확인한다. */
 const fs = require('fs'), path = require('path');
 global.JDJ_MINE = require('../assets/mine-core.js');
+global.JDJ_BASE = { SITE: '/jangdaejang-calc/', DATA: '' };   // 화면에서는 map-core 가 정하는 사이트 주소 기준
 const K = require('../assets/map-kinds.js'), C = require('../assets/map-core.js');
 const R = require('../assets/rent-core.js'), O = require('../assets/offi-core.js'), V = require('../assets/villa-core.js');
 const rows = [];

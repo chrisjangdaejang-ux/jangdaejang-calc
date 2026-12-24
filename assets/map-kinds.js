@@ -175,12 +175,12 @@
   }
 
   /* ---------- 주소 ---------- */
-  const SITE = (typeof window !== 'undefined' && window.JDJ_BASE && window.JDJ_BASE.SITE) || '/jangdaejang-calc/';
+  const SITE = () => (root.JDJ_BASE && root.JDJ_BASE.SITE) || '../';   // 화면 주소 기준(map-core 가 JDJ_BASE 를 정함 — 이 파일보다 늦게 읽혀서 부를 때 읽음)
   /** 각 종류 화면 주소(같은 숫자를 자세히) */
   function pageUrl(it, sd) {
-    if (it.kind === 'o') return SITE + 'mine/?t=o&og=' + encodeURIComponent(it.code) + '&ob=' + encodeURIComponent(it.okey);
-    if (it.kind === 'v') return SITE + 'mine/?t=v&vg=' + encodeURIComponent(it.code);
-    if (it.kind === 'd') return SITE + 'jeonse/?k=d' + (sd ? '&sd=' + encodeURIComponent(sd) : '') + '&g=' + encodeURIComponent(it.code) + '&d=' + encodeURIComponent(it.dong);
+    if (it.kind === 'o') return SITE() + 'mine/?t=o&og=' + encodeURIComponent(it.code) + '&ob=' + encodeURIComponent(it.okey);
+    if (it.kind === 'v') return SITE() + 'mine/?t=v&vg=' + encodeURIComponent(it.code);
+    if (it.kind === 'd') return SITE() + 'jeonse/?k=d' + (sd ? '&sd=' + encodeURIComponent(sd) : '') + '&g=' + encodeURIComponent(it.code) + '&d=' + encodeURIComponent(it.dong);
     return '';
   }
 
