@@ -25,6 +25,14 @@ const E = { L, G, today: '2026-12-23', loadAux: p => Promise.resolve(get(p)), ix
   check('preTools 가 leasePre 를 부름(맨 앞 후보)', /const l = await leasePre\(t, E\)/.test(fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-hybrid.js'), 'utf8')));
   /* 대표 12/24 22:05: 동에 짝이 없으면 숨기지 않고 시·군·구 전체로(밝힘) */
   { const r2 = await AT.TOOLS.region_lease.run({ kind: 'offi', region: '창원시 성산구', dong: '대방동' }, E);
-    check('동에 거래가 없으면 시·군·구 전체로 넓히고 밝힘', r2.ok && /대방동에는 최근 매매·전월세가 함께 신고된 거래가 없어 .*전체로/.test(r2.value.head), r2.value); }
+    check('동에 거래가 없으면 시·군·구 전체로 넓히고 밝힘', r2.ok && /대방동에는 최근 3년 매매·전월세가 함께 신고된 거래가 없어 .*전체로/.test(r2.value.head), r2.value); }
+  /* ChatGPT 12/25 00:33 반례: 같은 건물 50㎡ — 매매 2억(2026.12.01)·전세 1억(2025.06.01), 기준 2026.12.25 → 1년 매매는 그대로, 전세가율만 최근 3년 짝(1곳 — 참고)으로 · 표·근거가 같은 기간·짝 수 */
+  { const HB = require('../assets/assistant-hybrid.js');
+    const mk = (sd, jd) => ({ today: '2026-12-25', L, G, tradesFor: async k => (/rent/.test(k) ? { sd: '경상남도', gu: '창원시 성산구', dong: '', rows: [{ dong: '중앙동', name: 'A빌', area: 50, dep: 10000, mon: 0, date: jd }] } : { sd: '경상남도', gu: '창원시 성산구', dong: '', rows: [{ dong: '중앙동', name: 'A빌', area: 50, amt: 20000, date: sd }] }) });
+    const a1 = await HB.leaseStats('offi', { kind: 'offi', region: '창원시 성산구' }, mk('2026.12.01', '2025.06.01'));
+    const rr = a1 && a1.tbl && a1.tbl.rows.find(x => /^전세가율/.test(x[0]));
+    check('반례①: 1년 매매(2억 1건)는 그대로 · 전세가율은 최근 3년 짝 1곳 50%(참고) · 표·근거 같은 말', a1 && a1.o.n === 1 && a1.o.ratio === 50 && a1.o.ratioY === 3 && rr && /최근 3년/.test(rr[0]) && /최근 3년 짝 1곳 — 참고/.test(rr[2]) && /최근 3년 짝 1곳으로 계산\(참고\)/.test(a1.basis) && !/3곳 이상일 때만/.test(a1.basis), a1);
+    const a2 = await HB.leaseStats('offi', { kind: 'offi', region: '창원시 성산구' }, mk('2025.06.01', '2025.06.01'));
+    check('반례②: 둘 다 1년 밖 → 최근 3년으로 계산 · 표 제목도 최근 3년 · 짝 1곳 참고', a2 && a2.o.ratio === 50 && /최근 3년/.test(a2.tbl.cap) && !/최근 1년\)/.test(a2.tbl.cap) && /짝 1곳 — 참고/.test(a2.tbl.rows.find(x => /^전세가율/.test(x[0]))[2]), a2); }
   console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);
 })();
