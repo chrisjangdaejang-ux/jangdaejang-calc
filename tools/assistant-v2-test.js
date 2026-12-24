@@ -154,6 +154,15 @@ function fakeGw(calls, finalOf) {
     const g4 = await go('아까는 대충 계산해줘. 지금은 정확하게 계산해줘', [['chungyak', { deps: 1, rough: 'y' }]]);
     const g5 = await go('아 무주택 3년이 아니라 4년이야', [['chungyak', { nohome_years: 4 }]]);
     check('⑱(나) 값 대조·부정·다른 항목·최신 뜻 · 정정(3년이 아니라 4년 → 4)', g5.nohome_years === 4 && g1.deps === undefined && g1b.deps === 1 && g2.deps === undefined && g3.exp_unknown === undefined && g4.rough === undefined, { g1, g1b, g2, g3, g4, g5 }); }
+  /* ⑲ 4차: 대화 지역을 이어 씀(20턴 대화에서 앞 지역을 잃던 것) · 직전 두 답의 자료 · 후보 단지는 code·dong·apt 로(지번 없이 recent_trades 바로) */
+  { const TLs = { NAMES: ['budget_search', 'comm_market'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async c => (c.tool === 'budget_search' ? { ok: true, value: { head: '해운대구 후보', items: [{ code: '26350', dong: '우동', apt: 'B아파트', jibun: '1-1', price: 50000 }] }, basis: ['b'] } : { ok: true, value: { head: '상권' }, basis: ['c'] }) };
+    const F = fakeGw([['budget_search', { deal: 'sale', region: '부산 해운대구', max: 40000 }]], () => '후보는 B아파트예요.');
+    const H = V2.create({ gw: F.gw, E, TL: TLs });
+    const r1 = await H.handle('부산 해운대 4억 아파트', null, {});
+    const F2s = F.sent.length; const r2 = await H.handle('결론적으로 뭐가 나아?', null, { turns: [{ r: 'u', t: '부산 해운대 4억 아파트' }, { r: 'b', t: r1.msgs[0].hy.t }] });
+    await H.handle('오피스텔은?', null, { turns: [{ r: 'u', t: '부산 해운대 4억 아파트' }, { r: 'b', t: r1.msgs[0].hy.t }, { r: 'u', t: '결론적으로 뭐가 나아?' }, { r: 'b', t: r2.msgs[0].hy.t }] });
+    const st = F.sent.filter(b => b.start).pop().start;
+    check('⑲ 대화 지역 이어 씀 · 그 전 답 자료 · 후보 code·dong·apt(지번 없음)', /대화 지역\(가장 최근 도구 지역\): 부산 해운대구/.test(st.ctx || '') && /"code":"26350"/.test(st.ctx) && !/1-1/.test(st.ctx), st.ctx); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })();

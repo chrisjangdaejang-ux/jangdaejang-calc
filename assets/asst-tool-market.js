@@ -28,7 +28,7 @@
     const old = rone.filter(x => aAt(x) && yr(aAt(x)) < yr(newest || '9999') - 1).map(x => `${x.area}(${aAt(x)})`).concat(rone.filter(x => aAt(x) && yr(aAt(x)) < new Date().getFullYear() - 2 && !(yr(aAt(x)) < yr(newest) - 1)).map(x => `${x.area}(${aAt(x)})`));
     return { ok: true, value: { code, name, quarter_note: old.length ? `${old.join('·')}은 그 분기에 조사가 끝난 상권이에요 — 그 분기 기준이라고 밝히고 '최근'이라고 하지 마세요` : `조사 기준 ${newest} — 분기를 함께 밝히세요`, rone: rone.slice(0, 4), seoul_sk: sks ? { n: sks.n, up: sks.up, down: sks.down, q: K.qLabel ? K.qLabel(sks.q) : sks.q, top: skr.map(x => ({ name: x.name, kind: x.kind, change: x.c, stores: x.stores, open: x.open, close: x.close })) } : null },
       basis: rone.slice(0, 2).map(x => `${x.area}(${aAt(x) || '조사 분기 모름'} 조사 기준): ${x.items.slice(0, 3).map(i => `${i.type} ${i.metric} ${i.value}`).join(' · ')}`).concat(sks ? [`서울시 지정 상권 ${sks.n}곳 중 매출 증가 ${sks.up}곳·감소 ${sks.down}곳`] : []),
-      asOf: at ? `한국부동산원 상업용부동산 임대동향 ${at}` : '', assume: ['부동산원 조사 지역(상권)은 공식 경계 자료가 없어 이 시·군·구 이름·동 이름과 같은 상권만 이어 보여 드려요(상가·건물 화면과 같음)', '소득·투자수익률은 분기 값이에요(최근 1년 합이 있으면 함께)'],
+      asOf: newest ? `한국부동산원 상업용부동산 임대동향 ${newest}${old.length ? ` (일부 상권은 더 이전 조사 — ${old.join('·')})` : ''}` : '', assume: ['부동산원 조사 지역(상권)은 공식 경계 자료가 없어 이 시·군·구 이름·동 이름과 같은 상권만 이어 보여 드려요(상가·건물 화면과 같음)', '소득·투자수익률은 분기 값이에요(최근 1년 합이 있으면 함께)'],
       src: [{ t: '한국부동산원 상업용부동산 임대동향조사(R-ONE)', url: 'https://www.reb.or.kr/r-one/' }].concat(sks ? [{ t: '서울시 상권분석서비스', url: 'https://golmok.seoul.go.kr/' }] : []), screen: 'comm/' };
   }
   /* ---------- 시장 온도(temp/ 화면·주간 동향·지도·길잡이와 같은 temp/index.json · JDJ_TEMP region·summary·comps·official) ---------- */
