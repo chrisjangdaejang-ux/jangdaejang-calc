@@ -440,7 +440,9 @@ async function run(scroll){
   const PM = {};
   const priceOf = (g, r) => { const P = per[g].pr; if (!P || !P.units) return null;
     if (!PM[g]) { PM[g] = new Map(); P.units.forEach(x => PM[g].set([x[1], x[8], x[2], x[3]].join('|'), x)); }
-    const u = PM[g].get([r.d, r.j, r.a, r.b].join('|')); if (!u) return null; const b = M.bandSummary(u, P.months); return b.price > 0 && !b.stale ? b : null; };
+    const u = PM[g].get([r.d, r.j, r.a, r.b].join('|')); if (!u) return null; const b = M.bandSummary(u, P.months), ai = P.months.indexOf(b.at);
+    /* 마지막 달에 거래가 없어도 최근 3개월 안 거래면 그 값으로(기준 달을 함께 보여 줌 · asst-rank 3개월 창과 같은 기준). 예전엔 마지막 달만 받아 깡통전세 확률이 대부분 빠졌음 */
+    return b.price > 0 && ai >= 0 && ai >= P.months.length - 3 ? b : null; };
   for (const r of rows) {
     if (!(r.med > 0)) continue;
     const gi = G && per[r.g].gsF ? G.pick(per[r.g].gsF, { code: r.g, dong: r.d, jibun: r.j, apt: r.a, band: r.b, area: r.area }) : null;
@@ -478,6 +480,7 @@ function factsHtml(r, cur){
     else li.push(`<li>HUG 전세보증(추정): ${r.hug.ok ? '<b class="good">가입 기준 안이에요</b>' : '<b class="bad">가입 기준을 넘을 수 있어요</b>'} — 보증금 ${esc(won(r.med))} / 기준 ${esc(won(r.hug.limit))}(공시가격 ${esc(won(r.pub.v))} × 140% × 90%)${!r.hug.ok && r.hug.maxDep > 0 ? ` · 보증금 ${esc(won(r.hug.maxDep))} 이하면 기준 안` : ''}</li>`);
   }
   if (r.kk) li.push(`<li>2년 뒤 깡통전세 확률 <b>${esc(r.kk.t)}</b><span class="ref">참고</span> — 보증금이 지금 매매 시세(${esc(won(r.sale.price))})의 ${Math.round(r.kk.ratio * 100)}% · 근거 강도 ${esc(r.kk.st)}</li>`);
+  else if (r.kind === 'a' && !r.sale) li.push('<li>2년 뒤 깡통전세 확률: 최근 3개월 같은 평형 매매 거래가 없어 계산하지 않았어요.</li>');
   if (r.tr) li.push(`<li>최근 1년 전세 흐름 <b>${esc(T.pct(r.tr.pct))}</b><span class="ref">참고</span> — ${esc(ymDot(r.tr.from))} ${esc(won(r.tr.prev))} → ${esc(ymDot(r.tr.at))} ${esc(won(r.tr.now))} (전망이 아니에요)</li>`);
   return `<ul class="facts">${li.join('')}</ul>`;
 }
@@ -491,7 +494,7 @@ function srcLine(r){
   if (r.hug && r.hug.need !== 'pub') s.push(`HUG 기준: 상품개요(${HG.SRC.checked.replace(/-/g, '.')} 확인)`);
   if (r.plan) s.push(`중개보수: ${T.FEE_SRC.nm} 상한 + 부가세 10%(최대) — 간이과세 중개사무소는 더 적을 수 있어요`);
   if (r.plan && r.plan.mode === 'h') s.push('전환율: 이 단지 최근 1년 월세 실거래');
-  if (r.kk) s.push(`매매 시세: 국토교통부 매매 실거래 ${ymDot(r.sale.at)} 기준 최근 3개월 중간값`);
+  if (r.kk) s.push(`매매 시세: 국토교통부 매매 실거래 ${ymDot(r.sale.at)} 거래 중간값(최근 3개월 안 마지막 거래 달)`);
   return `<p class="src">${s.join(' · ')}</p>`;
 }
 function jeonseHref(r){
