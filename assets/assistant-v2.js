@@ -49,6 +49,9 @@
   function create(o) {
     o = o || {};
     const gw = o.gw, E = o.E || {}, legacy = o.legacy || null, T = TL_(o);
+    /* v2 도구 환경: 화면 환경(E)을 그대로 읽되 v2 전용 표시만 덧붙임(v1 과 같은 E 를 바꾸지 않게 — 프로토타입 연결)
+       expAskFirst: 대표 12/24 10:50 양도세·매도 정산 필요경비는 먼저 묻고(need), 모르면 추정값으로 계산하되 추정이라 밝힘(#589 transfer_tax·sell_settle exp/exp_unknown) */
+    const EV = Object.create(E); EV.expAskFirst = 1;
     const uniq = a => a.filter((x, i) => x && a.indexOf(x) === i);
     async function handle(text, hst, info) {
       info = info || {};
@@ -58,7 +61,7 @@
       const run = async (name, args) => {
         if (!T || !T.TOOLS || !T.TOOLS[name]) return { ok: false, why: 'unknown' };
         const c = contract(name, args); if (c) { used.push({ tool: name, args, r: c }); return c; }
-        let r; try { r = await T.run({ id: 'v2', tool: name, args: args || {} }, E); } catch (e) { r = { ok: false, why: 'fail' }; }
+        let r; try { r = await T.run({ id: 'v2', tool: name, args: args || {} }, EV); } catch (e) { r = { ok: false, why: 'fail' }; }
         used.push({ tool: name, args, r }); return r;
       };
       let r = null;

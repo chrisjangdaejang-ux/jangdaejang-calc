@@ -63,6 +63,13 @@ function fakeGw(calls, finalOf) {
     const s1 = LLM.slimJSON(big, 6000), s2 = LLM.slimJSON(big, 200); let o1 = null, o2 = null; try { o1 = JSON.parse(s1); o2 = JSON.parse(s2); } catch (e) {}
     const it = [{ type: 'function_call_output', output: JSON.stringify(big) }, { type: 'function_call_output', output: JSON.stringify(big) }]; LLM.fitItems(it); let o3 = null; try { o3 = JSON.parse(it[0].output); } catch (e) {}
     check('⑦ 6,000자 넘는 결과·아주 좁은 칸·요청 크기 맞추기 모두 올바른 JSON · need·ask 그대로 · trimmed 표시', o1 && o2 && o3 && s1.length <= 6000 && o1.ask.q && o2.ask.q && o3.ask.q && o1.need[0] === 'nohome_years' && o1.trimmed === 1 && o1.value.rows.length >= 1, [s1.length, s2]); }
+  /* ⑧ v2 도구 환경: expAskFirst=1(필요경비 먼저 묻기 — #589) · 화면 E 는 그대로 읽고 바꾸지 않음 */
+  { const seen = []; const E0 = { T, ADJ, today: '2026-12-24', mark: 'screen' };
+    const TLf = { NAMES: ['transfer_tax'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async (c, e) => { seen.push({ ask: e.expAskFirst, mark: e.mark, T: !!e.T }); return { ok: false, why: 'need', need: ['exp'], ask: { t: '필요경비(수리·중개보수 등)를 아세요?', why: '양도차익이 달라져요' } }; } };
+    const F = fakeGw([['transfer_tax', { acq: '2018-03', acqp: 60000, salep: 90000, hh: 1 }]], vs => vs[0].need ? '필요경비를 알려 주세요. 모르시면 추정값으로 계산해 드릴게요.' : '');
+    const r = await V2.create({ gw: F.gw, E: E0, TL: TLf }).handle('마포 아파트 9억에 팔면 양도세?', null, {});
+    const out = JSON.parse(F.sent[1].items.find(i => i.type === 'function_call_output').output);
+    check('⑧ v2 는 E.expAskFirst=1 로 도구를 부름 · 화면 E 의 값은 그대로 읽힘 · 화면 E 자체엔 표시가 안 붙음 · need·ask 가 AI 에 감', seen.length === 1 && seen[0].ask === 1 && seen[0].mark === 'screen' && seen[0].T && E0.expAskFirst === undefined && out.need[0] === 'exp' && out.ask.t, { seen, out }); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })();
