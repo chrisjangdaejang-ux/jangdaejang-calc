@@ -144,6 +144,9 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     check('서버 규칙 35: 비주거는 아파트 순위로 바꾸지 않고 nonres_rank · "확인할 수 없어요"로 끝내지 않음', /아파트 순위\(region_rank\)로 바꾸지 말고 nonres_rank/.test(gs) && /"자료로 확인할 수 없어요"로 끝내지 않는다/.test(gs));
     check('화면: asst-nonres.js 불러옴 + loadNR(자료 5종 + 전세 3종만)', /asst-nonres\.js\?v=\d+/.test(page) && /loadNR: function \(f, code\)/.test(page) && /\^\(comm\|land\|offi\|villa\|house\|rent\|rent\\\/v\|rent\\\/o(\|rent\\\/d)?\)\$/.test(page));
   }
+  /* 대표 12/24 22:05: 최근 1년 거래가 없는 동도 숨기지 않음 — '없었다' + 최근 3년(없으면 전체 기간) 거래를 날짜와 함께 */
+  { const r = await TL.run({ id: 'x', tool: 'nonres_rank', args: { kind: 'building', region: '대구 수성구', dong: '수성동4가' } }, E);
+    check('최근 1년 0건 동: 사실대로 + 최근 3년 거래(계약일 포함)', r.ok && /최근 1년 동안 신고된 거래가 없었어요/.test(r.value.head) && /최근 3년/.test(r.value.head) && r.value.rows.length >= 1 && r.value.rows.every(x => /\d{4}\.\d{2}\.\d{2} 계약/.test(x)), r.value); }
   console.log(`비주거 순위(nonres_rank): ${pass}개 통과, ${fail}개 실패`);
   process.exit(fail ? 1 : 0);
 })();
