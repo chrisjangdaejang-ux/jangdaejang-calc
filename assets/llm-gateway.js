@@ -635,7 +635,7 @@
       /* 숫자 확인 허용 글: 사용자 글 + 비서가 이미 보낸 소식 카드(k:'card' — 대표 12/8 '아침 카드 숫자를 이어서 설명') + 오늘 날짜 */
       const userTexts = [String((req && req.text) || '')].concat((req && req.turns || []).filter(x => x && (x.r === 'u' || x.k === 'card')).map(x => String(x.t || ''))).concat([String((req && req.today) || ''), String((req && req.known) || ''), String((req && req.ctab) || '')]);   // 조건표(사용자 말·비서가 앞서 말한 숫자)도 숫자 근거   // 기억한 조건(최근 대화 밖에서 사용자가 말한 현금·연봉)도 숫자 근거
       const results = [], srcs = [], lat = { srv: [], tool: 0, pre: +(req && req.preMs) || 0, preN: 0, preFail: '' };
-      const slimOf = out => JSON.stringify({ ok: !!out.ok, why: out.why || undefined, need: out.need || undefined, value: out.value, basis: out.basis, asOf: out.asOf, assume: out.assume, assumed: out.assumed || undefined, retry: out.retry || undefined }).slice(0, 6000);
+      const slimOf = (out, cap) => slimJSON(out, cap || 6000);   // 글자 수로 자르지 않고 구조로 줄임(JSON 이 깨지지 않게 · need·ask 는 늘 전달)
       let items = null, won = 0, tier = pick.tier, model = '', fix = null, fixed = 0, dropped0 = [], round0 = 1;   // v144 미리 계산은 후보(start.cand)라 더는 round 2 로 건너뛰지 않음
       /* v14 실시간 답(새 AI 상담 서버 흘려보내기 — 대표 12/10 19:08 ③): 글 조각을 받는 대로 화면 준비 말풍선에 보여 줌.
          숫자 검증층 유지: 끝난 문장은 numGuard 로 대조해 근거 있는 문장만, 아직 쓰는 중인 문장은 숫자가 없을 때만 보여 줌(근거 없는 숫자는 한 번도 화면에 안 나옴).
@@ -647,7 +647,7 @@
          이제 start.cand(서버 v144 가 <참고 후보> 블록으로 — 질문과 맞을 때만 근거, 아니면 무시하고 도구를 직접 호출)로 보내요. 맞는 후보면 AI 가 첫 왕복에서 바로 답해 속도 이득은 그대로.
          숫자 확인 허용 글에는 후보 숫자를 넣되, 실제로 답에 쓰인 후보(답에 후보 고유 숫자가 있음)만 결과·근거 목록에 남겨요 */
       const pre = (Array.isArray(req && req.pre) ? req.pre : []).filter(p => p && p.tool && p.r && typeof p.r === 'object' && p.r.ok !== false).slice(0, 3);
-      const cands = pre.map(p => ({ tool: p.tool, args: p.args || {}, r: p.r, show: !!p.show, s: slimOf(p.r).slice(0, p.bundle ? 3600 : 1400) }));   // 근거 묶음(asst-parcel — engine #464)은 잘리지 않게 3,600자
+      const cands = pre.map(p => ({ tool: p.tool, args: p.args || {}, r: p.r, show: !!p.show, s: slimOf(p.r, p.bundle ? 3600 : 1400) }));   // 근거 묶음(asst-parcel — engine #464)은 잘리지 않게 3,600자
       if (cands.length) { start.cand = cands.map(c => `[${c.tool} ${JSON.stringify(c.args)}] ${c.s}`).join('\n').slice(0, 4500); lat.preN = cands.length; }
       cands.forEach(c => srcs.push(c.s));
       /* v2(대표 12/24 08:49): 규칙 후처리·인자 바꾸기 없이 — 숫자 출처 검사(numGuard)·청약 총점 검사만. 나머지(금액 역할·분양권 머리말·결론 앞당기기·표 정렬 고치기)는 v1 에서만 */
@@ -750,11 +750,55 @@
     const outs = items.filter(x => x && x.type === 'function_call_output' && typeof x.output === 'string');
     let tot = outs.reduce((a, x) => a + x.output.length, 0);
     for (let cap = 3000; tot > ITEM_BUDGET && cap >= 1200; cap -= 600) {
-      for (const x of outs) { if (tot <= ITEM_BUDGET) break; if (x.output.length > cap) { tot -= x.output.length - cap; x.output = x.output.slice(0, cap) + '…(줄임)'; } }
+      for (const x of outs) {
+        if (tot <= ITEM_BUDGET) break;
+        if (x.output.length > cap) {
+          let o = null; try { o = JSON.parse(x.output); } catch (e) { o = null; }
+          const n = o && typeof o === 'object' ? slimJSON(o, cap) : x.output.slice(0, cap) + '…(줄임)';
+          tot -= x.output.length - n.length; x.output = n;
+        }
+      }
     }
     return items;
   }
-  const API = { OURS, fitItems, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView, leadFirst, sortFix, cyTotalBad, cyTotalFix, sortCellNum, fundSlots, dropEmptyTables };
+
+  /** 도구 결과 → AI 에 보낼 JSON 글(engine #333 v2 도구 층 발견 12/24: 6,000자에서 글자로 잘라 JSON 이 '가점제'에서 끊기고 ask 가 빠지던 것).
+      ok·why·need·ask·note 는 늘 그대로. 넘치면 가장 긴 배열을 반씩(최소 1개)·긴 글을 반씩 줄이고 trimmed:1 표시 →
+      그래도 넘치면 value 를 빼고 basis 앞 3줄만 → 끝으로 ok·why·need·ask 만. 결과는 언제나 올바른 JSON */
+  function slimJSON(out, cap) {
+    out = out && typeof out === 'object' ? out : { ok: false, why: 'empty' };
+    cap = cap || 6000;
+    const head = { ok: !!out.ok, why: out.why || undefined, need: out.need || undefined, ask: out.ask || undefined, note: out.note || undefined };
+    let o = Object.assign({}, head, { value: out.value, basis: out.basis, asOf: out.asOf, assume: out.assume, assumed: out.assumed || undefined, retry: out.retry || undefined });
+    let s = JSON.stringify(o);
+    if (s.length <= cap) return s;
+    o = JSON.parse(s);
+    const HEAD = { ok: 1, why: 1, need: 1, ask: 1, note: 1 };
+    for (let i = 0; i < 80 && s.length > cap; i++) {
+      let best = null, bl = 0;
+      const walk = (v, par, key, top) => {
+        if (Array.isArray(v)) {
+          if (v.length > 1) { const l = JSON.stringify(v).length; if (l > bl) { bl = l; best = { v, par, key, arr: 1 }; } }
+          v.forEach((x, j) => walk(x, v, j));
+        } else if (v && typeof v === 'object') {
+          Object.keys(v).forEach(k => { if (!(top && HEAD[k])) walk(v[k], v, k); });
+        } else if (typeof v === 'string' && v.length > 160 && v.length > bl) { bl = v.length; best = { v, par, key }; }
+      };
+      walk(o, null, null, true);
+      if (!best) break;
+      if (best.arr) best.v.length = Math.max(1, Math.ceil(best.v.length / 2));
+      else best.par[best.key] = best.v.slice(0, Math.max(160, Math.floor(best.v.length / 2))) + '…';
+      o.trimmed = 1;
+      s = JSON.stringify(o);
+    }
+    if (s.length > cap) {
+      const b = Array.isArray(out.basis) ? out.basis.slice(0, 3).map(x => String(x).slice(0, 200)) : undefined;
+      s = JSON.stringify(Object.assign({}, head, { basis: b, asOf: out.asOf, assume: out.assume, trimmed: 1 }));
+    }
+    if (s.length > cap) s = JSON.stringify(Object.assign({}, head, { trimmed: 1 }));
+    return s;
+  }
+  const API = { OURS, fitItems, slimJSON, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView, leadFirst, sortFix, cyTotalBad, cyTotalFix, sortCellNum, fundSlots, dropEmptyTables };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_LLM = API;
 })(typeof window !== 'undefined' ? window : globalThis);

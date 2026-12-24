@@ -948,7 +948,7 @@
     async run(a, E) { const X = CYN(); return X ? X.runNotices(a, E) : { ok: false, why: 'nodata' }; } };
   /* 청약 법규·자격(대표 12/24 07:04) — 집예보 청약 엔진(cy-engine, 규칙 제1635호 2026. 11. 24. 시행 조문 대조)을 그대로. 엔진에 없는 규정은 '자료 없음'으로 */
   const CYR = () => root.JDJ_CYRULES || (typeof require === 'function' ? (() => { try { return require('./asst-cy-rules.js'); } catch (e) { return null; } })() : null);
-  TOOLS.cy_rules = { t: '청약 법규·자격(특별공급·1순위·가점/추첨 비율·예치금·무주택·부양가족)', d: '청약 제도·자격 질문(특별공급 유형별 자격·소득 기준·선정 방식, 신생아·노부모 실거주·생애최초·다자녀·청년·기관추천, 1순위, 가점제/추첨제 비율, 예치금, 무주택 예외, 부양가족 인정, 재당첨)에 먼저. topic: special 특공 전체·new·first·multi·old·baby·inst·youth·reloc·rank1·ratio·deposit·nohome·deps·rewin·dup(중복 신청)·smallcheap(소형저가 기준). kind p 민영·g 국민/공공. 사용자 조건(married 날짜·y·n, kids, house 0·1·2, baby y, old y, acc_months)을 넣으면 판정까지. 예치금은 area(㎡)로 그 구간 값. 결과(시행일·조문)가 기억과 다르면 결과를 따르고, gap 이면 자료 없다고 밝혀요.',
+  const CY_RULES_FB = { t: '청약 법규·자격(특별공급·1순위·가점/추첨 비율·예치금·무주택·부양가족)', d: '청약 제도·자격 질문(특별공급 유형별 자격·소득 기준·선정 방식, 신생아·노부모 실거주·생애최초·다자녀·청년·기관추천, 1순위, 가점제/추첨제 비율, 예치금, 무주택 예외, 부양가족 인정, 재당첨)에 먼저. topic: special 특공 전체·new·first·multi·old·baby·inst·youth·reloc·rank1·ratio·deposit·nohome·deps·rewin·dup(중복 신청)·smallcheap(소형저가 기준). kind p 민영·g 국민/공공. 사용자 조건(married 날짜·y·n, kids, house 0·1·2, baby y, old y, acc_months)을 넣으면 판정까지. 예치금은 area(㎡)로 그 구간 값. 결과(시행일·조문)가 기억과 다르면 결과를 따르고, gap 이면 자료 없다고 밝혀요.',
     args: { topic: { type: 'enum', req: 1, opts: ['special', 'all', 'new', 'first', 'multi', 'old', 'baby', 'inst', 'youth', 'reloc', 'rank1', 'ratio', 'deposit', 'nohome', 'deps', 'rewin', 'dup', 'smallcheap'] }, kind: { type: 'enum', opts: ['p', 'g'] }, married: { type: 'str', max: 12 }, kids: { type: 'int', min: 0, max: 9 }, house: { type: 'int', min: 0, max: 5 }, baby: { type: 'enum', opts: ['y', 'n'] }, old: { type: 'enum', opts: ['y', 'n'] }, acc_months: { type: 'int', min: 0, max: 720 }, sido: { type: 'str', max: 20 }, area: { type: 'int', min: 10, max: 400 } },
     run(a, E) { const X = CYR(); return X ? X.run(a, E) : { ok: false, why: 'nodata' }; } };
   TOOLS.cy_nearby = { t: '청약 비교군 당첨 결과(예정 단지의 커트라인 가늠)', d: 'cy_notices 결과의 no(공고 번호)나 name, 또는 region·area(전용㎡)로. 같은 시·군·구(3곳 미만이면 시·도)·최근 3년·전용 ±15㎡·해당지역 1순위 가점제 지난 당첨 결과 — 단지별 모집공고일·전용·당첨 가점 최저·평균·최고·경쟁률. basis 의 비교 기준을 답에 그대로 적고, 예측이 아니라 지난 결과로 가늠한다고 말하세요.',
@@ -993,6 +993,8 @@
       return r;
     }; }
 
+  /* cy_rules: 도구 층(PR #589 asst-tool-cy.js)이 들어오면 그쪽이 기준 — 이 정의(asst-cy-rules.js)는 그 전까지 대체용(조정자 12/24: '#589 cy_rules 가 #582 를 대체') */
+  if (!TOOLS.cy_rules) TOOLS.cy_rules = CY_RULES_FB;
   const NAMES = Object.keys(TOOLS);
 
   /* ---------- 확인 ---------- */

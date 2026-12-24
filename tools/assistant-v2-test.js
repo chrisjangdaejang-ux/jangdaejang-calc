@@ -52,6 +52,17 @@ function fakeGw(calls, finalOf) {
       /const LLM_SYS_V2 = \[/.test(SRV) && /instructions: v2 \? LLM_SYS_V2 : LLM_SYS/.test(SRV) && /if \(s\.mode === 'v2'\)/.test(SRV) && /llmPayload\(kind, tier, input, tools, round, devKey, b\.mode === 'v2'/.test(SRV) && /b\.mode === 'v2' \? 'v2' : ''/.test(WK) && /'LLM_SYS_V2'/.test(BLD));
     const IX = fs.readFileSync(path.join(__dirname, '..', 'assistant', 'index.html'), 'utf8'), GD = fs.readFileSync(path.join(__dirname, '..', 'assets', 'guide.js'), 'utf8');
     check('⑤ 화면: 기본 꺼짐 · ?v2=1·기기 jdj_v2·설정 ASST_V2 로 켬 · 켜면 길잡이의 낱말 규칙 경로를 건너뛰고 바로 AI 한 경로', /function v2On\(\)/.test(IX) && /CFG\.ASST_V2 === true/.test(IX) && /\(v2On\(\) \? HYV2 : HY\)\.handle/.test(IX) && /assistant-v2\.js\?v=/.test(IX) && /if \(aiOn && o\.hybrid && o\.v2On && o\.v2On\(\)\)/.test(GD)); }
+  /* ⑥ 규칙이 AI 인자를 덮지 않음(도구 층 발견 12/24: v1 은 사용자 글에 면적이 없으면 AI 가 넣은 over85='y' 를 지워 늘 85㎡ 이하로 계산) */
+  { const F = fakeGw([['acq_tax', { price: 150000, houses: 1, gu: '서초구', over85: 'y' }]], vs => `취득세 등은 ${AT.won(vs[0].value.total)}이에요.`);
+    const r = await V2.create({ gw: F.gw, E, TL: AT }).handle('서초 래미안 15억 1주택 취득세?', null, { turns: [{ r: 'u', t: '그 집 전용 114' }, { r: 'b', t: '네' }] });
+    const tr = (r.trace && r.trace.tools) || r.msgs[0].hy.tools || [];
+    const out = JSON.parse(F.sent[1].items.find(i => i.type === 'function_call_output').output);
+    check('⑥ v2: 지금 글에 면적이 없어도 AI 가 고른 over85=y 그대로 도구에 감(85㎡ 초과 세율·농특세 포함)', out.ok && /85㎡ 초과 0\.2%/.test((out.basis || []).join(' ')), out); }
+  /* ⑦ 도구 결과 줄이기: 글자 수로 자르지 않고 구조로(JSON 안 깨짐) · need·ask 늘 전달 */
+  { const big = { ok: false, why: 'need', need: ['nohome_years'], ask: { q: '무주택 기간이 몇 년이세요?', why: '가점 32점 중 무주택 기간' }, value: { rows: Array.from({ length: 400 }, (_, i) => ['가점제 구간 ' + i, '설명 '.repeat(30)]) }, basis: ['b'.repeat(9000)] };
+    const s1 = LLM.slimJSON(big, 6000), s2 = LLM.slimJSON(big, 200); let o1 = null, o2 = null; try { o1 = JSON.parse(s1); o2 = JSON.parse(s2); } catch (e) {}
+    const it = [{ type: 'function_call_output', output: JSON.stringify(big) }, { type: 'function_call_output', output: JSON.stringify(big) }]; LLM.fitItems(it); let o3 = null; try { o3 = JSON.parse(it[0].output); } catch (e) {}
+    check('⑦ 6,000자 넘는 결과·아주 좁은 칸·요청 크기 맞추기 모두 올바른 JSON · need·ask 그대로 · trimmed 표시', o1 && o2 && o3 && s1.length <= 6000 && o1.ask.q && o2.ask.q && o3.ask.q && o1.need[0] === 'nohome_years' && o1.trimmed === 1 && o1.value.rows.length >= 1, [s1.length, s2]); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })();
