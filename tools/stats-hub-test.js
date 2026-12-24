@@ -107,7 +107,7 @@ const diffV = (toolJs.match(/'([^']+)'/g) || []).map(s => s.slice(1, -1)).filter
 if (diffV.length) console.log('  알림(실패 아님): 비서 화면과 ?v= 가 다른 계산 모듈 — 같은 값으로 맞추면 휴대폰 캐시를 함께 써요:', diffV.join(', '));
 check('찾는 말은 밖으로 보내지 않음(fetch·주소에 q 없음)', !/fetch\([^)]*S\.q|set\('q'/.test(hub));
 const sw = read('sw.js');
-check('서비스 워커가 새 파일을 미리 받음', ['stats-catalog.js', 'stats-hub.js', 'stats-hub.css', 'stats-env.js'].every(fl => sw.indexOf('./assets/' + fl + '?v=1') >= 0));
+check('서비스 워커가 새 파일을 미리 받음', ['stats-catalog.js', 'stats-hub.js', 'stats-hub.css', 'stats-env.js'].every(fl => new RegExp("'\\./assets/" + fl.replace('.', '\\.') + "\\?v=\\d+'").test(sw)));
 check('전체 기능 맨 위 통계 모음 큰 칸', /class="avalue astats" href="\.\.\/stats\/"/.test(read('all/index.html')));
 check('홈 자료 계기판 아래 통계 모두 보기', /h2-dmore[^\n]*stats\//.test(read('assets/home2.js')));
 check('PC 옆 메뉴 통계(휴대폰 아래 탭은 5칸 그대로)', /jt-pc/.test(read('assets/tabbar.js')) && /\.jtab a\.jt-pc\{display:none\}@media\(min-width:1024px\)/.test(read('assets/tabbar.js')));
