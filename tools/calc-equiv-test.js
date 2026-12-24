@@ -20,7 +20,8 @@ const E = { L, T, G, ADJ: { isAdjusted: () => false, info: () => null }, today: 
   bad = []; cnt = 0;
   for (const [acq, acqp, salep, hh, rsm] of [['2015-03-10', 50000, 110000, 1, 60], ['2019-06-01', 70000, 130000, 1, 0], ['2012-01-15', 30000, 60000, 1, 120], ['2020-08-20', 40000, 52000, 2, 0], ['2010-05-05', 80000, 250000, 1, 180], ['2023-02-01', 50000, 60000, 1, 12]]) {
     const r = await AT.run({ id: 'e', tool: 'transfer_tax', args: { acq, acqp, salep, hh, rs_months: rsm, sale_date: '2026-12-23', acq_adj: 'n' } }, E); cnt++;
-    const d = T.calcCGT({ acqDate: acq, acqPrice: acqp * 1e4, price: salep * 1e4, expenses: 0, residMonths: rsm, living: rsm > 0, houses: hh, acqAdj: false, adjAt: () => false, saleDate: '2026-12-23', salePrice: salep * 1e4, saleAdj: false });
+    const ex = Math.round(require('../tax/exp-estimate.js').estimate(acqp, acq).total) * 1e4;   // 세금 화면도 필요경비 칸을 비우면 같은 추정값(대표 12/24 10:50)
+    const d = T.calcCGT({ acqDate: acq, acqPrice: acqp * 1e4, price: salep * 1e4, expenses: ex, residMonths: rsm, living: rsm > 0, houses: hh, acqAdj: false, adjAt: () => false, saleDate: '2026-12-23', salePrice: salep * 1e4, saleAdj: false });
     const tv = r && r.ok && r.value ? r.value.total : null, dv = Math.round(d.total / 1e4);
     if (tv == null || Math.abs(tv - dv) > 1) bad.push({ acq, acqp, salep, hh, rsm, tool: tv, page: dv, why: r && !r.ok ? r.why + ':' + (r.need || []).join() : '' });
   }

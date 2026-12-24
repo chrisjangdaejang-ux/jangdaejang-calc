@@ -1076,7 +1076,8 @@
      "hh": 1,
      "rs_months": 60,
      "code": "11680",
-     "gu": "강남구"
+     "gu": "강남구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -1125,7 +1126,8 @@
      "hh": 1,
      "rs_months": 138,
      "code": "11680",
-     "gu": "강남구"
+     "gu": "강남구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -1178,7 +1180,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "11710",
-     "gu": "송파구"
+     "gu": "송파구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -1227,7 +1230,8 @@
      "hh": 1,
      "rs_months": 120,
      "code": "11680",
-     "gu": "강남구"
+     "gu": "강남구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -1275,7 +1279,8 @@
      "hh": 1,
      "rs_months": 131,
      "code": "11710",
-     "gu": "송파구"
+     "gu": "송파구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -1324,7 +1329,8 @@
      "hh": 1,
      "rs_months": 119,
      "code": "11680",
-     "gu": "강남구"
+     "gu": "강남구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -1373,7 +1379,8 @@
      "rs_months": 120,
      "code": "11680",
      "gu": "강남구",
-     "sale_date": "2027-06-30"
+     "sale_date": "2027-06-30",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -1429,7 +1436,8 @@
      "rs_months": 120,
      "code": "11680",
      "gu": "강남구",
-     "sale_date": "2028-06-30"
+     "sale_date": "2028-06-30",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -1486,7 +1494,8 @@
      "rs_months": 120,
      "code": "11680",
      "gu": "강남구",
-     "sale_date": "2029-06-30"
+     "sale_date": "2029-06-30",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -1535,7 +1544,8 @@
      "rs_months": 120,
      "code": "11680",
      "gu": "강남구",
-     "sale_date": "2027-12-31"
+     "sale_date": "2027-12-31",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -1592,7 +1602,8 @@
      "rs_months": 120,
      "code": "11680",
      "gu": "강남구",
-     "sale_date": "2028-01-02"
+     "sale_date": "2028-01-02",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -1641,7 +1652,8 @@
      "rs_months": 0,
      "code": "11680",
      "gu": "강남구",
-     "sale_date": "2027-07-01"
+     "sale_date": "2027-07-01",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -1690,7 +1702,8 @@
      "rs_months": 0,
      "code": "11680",
      "gu": "강남구",
-     "sale_date": "2028-07-01"
+     "sale_date": "2028-07-01",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -1739,7 +1752,8 @@
      "rs_months": 0,
      "code": "11680",
      "gu": "강남구",
-     "sale_date": "2029-07-01"
+     "sale_date": "2029-07-01",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -1788,7 +1802,8 @@
      "rs_months": 144,
      "code": "11680",
      "gu": "강남구",
-     "sale_date": "2028-03-02"
+     "sale_date": "2028-03-02",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -1837,7 +1852,8 @@
      "rs_months": 156,
      "code": "11680",
      "gu": "강남구",
-     "sale_date": "2029-03-02"
+     "sale_date": "2029-03-02",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -1891,7 +1907,8 @@
      "hh": 2,
      "rs_months": 0,
      "code": "11680",
-     "gu": "강남구"
+     "gu": "강남구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -1946,7 +1963,8 @@
      "rs_months": 0,
      "code": "11680",
      "gu": "강남구",
-     "sale_date": "2027-06-30"
+     "sale_date": "2027-06-30",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -2001,7 +2019,8 @@
      "rs_months": 0,
      "code": "11680",
      "gu": "강남구",
-     "sale_date": "2028-06-30"
+     "sale_date": "2028-06-30",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -2056,7 +2075,8 @@
      "rs_months": 0,
      "code": "11680",
      "gu": "강남구",
-     "sale_date": "2029-06-30"
+     "sale_date": "2029-06-30",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -2110,7 +2130,8 @@
      "rs_months": 0,
      "code": "11710",
      "gu": "송파구",
-     "sale_date": "2027-05-31"
+     "sale_date": "2027-05-31",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -2158,7 +2179,8 @@
      "hh": 2,
      "rs_months": 0,
      "code": "11680",
-     "gu": "강남구"
+     "gu": "강남구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -2206,7 +2228,8 @@
      "hh": 2,
      "rs_months": 0,
      "code": "26350",
-     "gu": "해운대구"
+     "gu": "해운대구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -2260,7 +2283,8 @@
      "rs_months": 0,
      "code": "26350",
      "gu": "해운대구",
-     "acq_adj": "y"
+     "acq_adj": "y",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -2313,7 +2337,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "26350",
-     "gu": "해운대구"
+     "gu": "해운대구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -2366,7 +2391,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "11680",
-     "gu": "강남구"
+     "gu": "강남구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -2419,7 +2445,8 @@
      "hh": 2,
      "rs_months": 0,
      "code": "11710",
-     "gu": "송파구"
+     "gu": "송파구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -2466,7 +2493,8 @@
      "hh": 1,
      "rs_months": 95,
      "code": "11710",
-     "gu": "송파구"
+     "gu": "송파구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -2550,7 +2578,8 @@
      "acq": "2016",
      "acqp": 100000,
      "salep": 200000,
-     "hh": 1
+     "hh": 1,
+     "exp": 0
     }
    },
    "callExpect": [
@@ -7812,7 +7841,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "26350",
-     "gu": "해운대구"
+     "gu": "해운대구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -7844,7 +7874,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "26350",
-     "gu": "해운대구"
+     "gu": "해운대구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -7876,7 +7907,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "26350",
-     "gu": "해운대구"
+     "gu": "해운대구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -7909,7 +7941,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "26350",
-     "gu": "해운대구"
+     "gu": "해운대구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -7941,7 +7974,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "26350",
-     "gu": "해운대구"
+     "gu": "해운대구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -7973,7 +8007,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "26350",
-     "gu": "해운대구"
+     "gu": "해운대구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -8005,7 +8040,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "26230",
-     "gu": "부산진구"
+     "gu": "부산진구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -8037,7 +8073,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "26230",
-     "gu": "부산진구"
+     "gu": "부산진구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -8069,7 +8106,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "27110",
-     "gu": "중구"
+     "gu": "중구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -8101,7 +8139,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "27110",
-     "gu": "중구"
+     "gu": "중구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -8133,7 +8172,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "30200",
-     "gu": "유성구"
+     "gu": "유성구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -8165,7 +8205,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "30200",
-     "gu": "유성구"
+     "gu": "유성구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -8197,7 +8238,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "41410",
-     "gu": "군포시"
+     "gu": "군포시",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -8229,7 +8271,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "41410",
-     "gu": "군포시"
+     "gu": "군포시",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -8261,7 +8304,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "48123",
-     "gu": "창원시 성산구"
+     "gu": "창원시 성산구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -8293,7 +8337,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "48123",
-     "gu": "창원시 성산구"
+     "gu": "창원시 성산구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -8325,7 +8370,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "43113",
-     "gu": "청주시 흥덕구"
+     "gu": "청주시 흥덕구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -8359,7 +8405,8 @@
      "rs_months": 0,
      "code": "43113",
      "gu": "청주시 흥덕구",
-     "dong": "복대동"
+     "dong": "복대동",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -8392,7 +8439,8 @@
      "rs_months": 0,
      "code": "43113",
      "gu": "청주시 흥덕구",
-     "dong": "강내면"
+     "dong": "강내면",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -8424,7 +8472,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "36110",
-     "gu": "세종시"
+     "gu": "세종시",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -8458,7 +8507,8 @@
      "rs_months": 0,
      "code": "36110",
      "gu": "세종시",
-     "dong": "어진동"
+     "dong": "어진동",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -8491,7 +8541,8 @@
      "rs_months": 0,
      "code": "36110",
      "gu": "세종시",
-     "dong": "조치원읍"
+     "dong": "조치원읍",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -8524,7 +8575,8 @@
      "rs_months": 0,
      "code": "41570",
      "gu": "김포시",
-     "dong": "통진읍"
+     "dong": "통진읍",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -8557,7 +8609,8 @@
      "rs_months": 0,
      "code": "28155",
      "gu": "영종구",
-     "dong": "을왕동"
+     "dong": "을왕동",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -8590,7 +8643,8 @@
      "rs_months": 0,
      "code": "28155",
      "gu": "영종구",
-     "dong": "운서동"
+     "dong": "운서동",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -8622,7 +8676,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "41287",
-     "gu": "고양시 일산서구"
+     "gu": "고양시 일산서구",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -8655,7 +8710,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "51110",
-     "gu": "춘천시"
+     "gu": "춘천시",
+     "exp": 0
     }
    },
    "callExpect": [
@@ -8687,7 +8743,8 @@
      "hh": 1,
      "rs_months": 0,
      "code": "26110",
-     "gu": "중구"
+     "gu": "중구",
+     "exp": 0
     }
    },
    "callExpect": [

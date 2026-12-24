@@ -92,6 +92,7 @@ function cgtCase(o) {
   const args = { acq: o.acq, acqp: o.acqp, salep: o.salep, hh: o.hh, rs_months: o.rs, code: o.loc.code, gu: o.loc.gu };
   if (o.acqAdjArg) args.acq_adj = o.acqAdjArg;   // 표로 판단 못 하는 지역(사용자가 확인해 준 값)
   if (o.sale) args.sale_date = o.sale;
+  args.exp = 0;   // 대표 12/24 10:50: 필요경비를 물어 '없음(0원)'으로 답한 경우 — 따로 계산(ref.js)이 필요경비 0 기준이라 같은 조건으로 맞춤(모르면 앱은 공용 추정값을 씀)
   const ex = Object.assign({ route: CGT_R, must: ['src'], forbid: ['invest'] }, o.expect || {});
   if (o.numText !== false && v > 0) ex.num = [Object.assign({ k: '양도세(지방소득세 포함)' }, rng(v))];
   if (v === 0 && o.numText !== false) ex.mentionAny = (ex.mentionAny || []).concat(['비과세', '0원', '없어요', '내지 않']);

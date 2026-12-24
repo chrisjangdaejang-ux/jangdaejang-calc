@@ -209,8 +209,24 @@ const sz = (k, r) => { const m = slim(r).length; if (m > 6000) big.push([k, m]);
     if (!r.ok || r.value.net !== Math.round(d.net) || r.value.cgt_won !== d.r.total || r.value.exp !== Math.round(d.exp)) bad.push({ sale, acq, hh, rsm, exp, tool: r.value && [r.value.net, r.value.cgt_won], page: [Math.round(d.net), d.r.total], why: r.why });
   }
   check(`팔 때 정산 ${cnt}개 입력: 도구 = 갈아타기 계산기(switch-core sell) 손에 남는 돈·양도세 원 단위`, !bad.length, bad.slice(0, 4));
-  const tt = await call('transfer_tax', { acq: '2015-03-10', acqp: 50000, salep: 90000, hh: 2, rs_months: 0, sale_date: '2026-12-24', acq_adj: 'n' }), ss = await call('sell_settle', { sale: 90000, acq: 50000, acq_date: '2015-03-10', hh: 2, rs_months: 0, acq_adj: 'n', sale_adj: 'n', sale_date: '2026-12-24' });
-  check('화면끼리 다른 기본값 기록: 세금 화면(transfer_tax)은 필요경비 0, 갈아타기 화면(sell_settle)은 산 때 취득세·중개보수 추정 — 차이는 필요경비 추정분만큼(대표 결정 사항)', tt.ok && ss.ok && ss.value.exp_auto && ss.value.exp > 0 && ss.value.cgt <= tt.value.total, [tt.value && tt.value.total, ss.value && ss.value.cgt, ss.value && ss.value.exp]);
+  /* 필요경비 기본값 통일(대표 12/24 10:50): 모르면 공용 추정값(tax/exp-estimate.js) — 세금 화면(tax-ui: 칸을 비우면 추정)·갈아타기 화면(switch-core sell exp null)·transfer_tax·sell_settle 이 원 단위까지 같음 */
+  const XE = require('../tax/exp-estimate.js'); bad = []; cnt = 0;
+  for (const [acq, acqp, salep] of [['2015-03-10', 50000, 90000], ['2019-06-01', 70000, 130000], ['2012-01-15', 30000, 60000], ['2010-05-05', 80000, 250000], ['2021-08-01', 60000, 72000], ['2017-09-01', 45000, 98000]]) for (const hh of [1, 2, 3]) for (const rsm of [0, 36]) {
+    const exW = Math.round(XE.estimate(acqp, acq).total) * 1e4;
+    const page = T.calcCGT({ acqDate: acq, acqPrice: acqp * 1e4, price: salep * 1e4, expenses: exW, residMonths: rsm, living: rsm > 0, houses: hh, acqAdj: false, adjAt: () => false, saleDate: '2026-12-24', salePrice: salep * 1e4, saleAdj: false }).total;
+    const sw = SW.sell({ sale: salep, acq: acqp, exp: null, acqDate: acq, saleDate: '2026-12-24', residMonths: rsm, houses: hh, acqAdj: false, saleAdj: false, oldLoan: 0 }).r.total;
+    const t1 = await call('transfer_tax', { acq, acqp, salep, hh, rs_months: rsm, sale_date: '2026-12-24', acq_adj: 'n', exp_unknown: 'y' });
+    const t2 = await call('sell_settle', { sale: salep, acq: acqp, acq_date: acq, hh, rs_months: rsm, acq_adj: 'n', sale_adj: 'n', sale_date: '2026-12-24', exp_unknown: 'y' }); cnt++;
+    if (!(t1.ok && t2.ok && t1.value.total_won === page && sw === page && t2.value.cgt_won === page && t1.value.exp_estimated && /추정값/.test(t1.ask.why))) bad.push({ acq, acqp, salep, hh, rsm, page, sw, tool: t1.value && t1.value.total_won, sell: t2.value && t2.value.cgt_won });
+  }
+  check(`필요경비 모름 ${cnt}개 입력: 세금 화면 = 갈아타기 화면 = transfer_tax = sell_settle(공용 추정값, 원 단위) · 결과에 '추정값' 안내`, !bad.length, bad.slice(0, 3));
+  const tui = fs.readFileSync(W('tax/tax-ui.js'), 'utf8'), sws = fs.readFileSync(W('switch/switch-core.js'), 'utf8');
+  check('세금 화면·갈아타기 화면 소스가 공용 추정 함수(JDJ_EXPEST/exp-estimate.js)를 씀 · 화면에 exp-estimate.js 실림', /JDJ_EXPEST\.estimate\(num\(\$\('acqPrice'\)\), acqDate\)/.test(tui) && /exp-estimate\.js/.test(sws) && /exp-estimate\.js/.test(fs.readFileSync(W('tax/index.html'), 'utf8')) && /exp-estimate\.js/.test(fs.readFileSync(W('switch/index.html'), 'utf8')));
+  const tg = await call('transfer_tax', { acq: '2015-03-10', acqp: 50000, salep: 90000, hh: 2, rs_months: 0, sale_date: '2026-12-24', acq_adj: 'n', exp: 1200 });
+  const pg2 = T.calcCGT({ acqDate: '2015-03-10', acqPrice: 50000 * 1e4, price: 90000 * 1e4, expenses: 1200 * 1e4, residMonths: 0, living: false, houses: 2, acqAdj: false, adjAt: () => false, saleDate: '2026-12-24', salePrice: 90000 * 1e4, saleAdj: false }).total;
+  check('필요경비를 말하면(1,200만 원) 그 값 그대로 · 추정 표시 없음', tg.ok && tg.value.total_won === pg2 && !tg.value.exp_estimated && !tg.ask);
+  const af = await AT.run({ id: 'x', tool: 'transfer_tax', args: { acq: '2015-03-10', acqp: 50000, salep: 90000, hh: 2, rs_months: 0, acq_adj: 'n' } }, Object.assign({}, E, { expAskFirst: 1 }));
+  check('새 상담 흐름(E.expAskFirst): 필요경비를 먼저 물음(need exp + 추정값 미리 알림)', !af.ok && af.need[0] === 'exp' && /추정값/.test(af.ask.why) && af.value.est > 0);
   const sn = await call('sell_settle', { sale: 90000, acq: 50000, acq_date: '2015-03-10', hh: 1 });
   check('팔 때 정산: 1주택인데 실제 산 기간이 없으면 되물음 · 지역(조정 여부) 없으면 되물음', !sn.ok && sn.need[0] === 'rs_months' && (await call('sell_settle', { sale: 90000, acq: 50000, acq_date: '2015-03-10', hh: 2 })).need[0] === 'region');
 

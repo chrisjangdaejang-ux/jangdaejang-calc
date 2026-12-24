@@ -18,12 +18,9 @@
 
   /** 필요경비를 비워 두면: 산 가격·산 날 기준 1주택 취득세(그때 세율 — tax-engine acqTaxHouseAt) + 그때 중개보수 상한(loan-core brokerSaleAt).
       산 날을 모르면 지금 세율·요율. 85㎡ 초과 농특세·법무사·자본적 지출은 빠진 추정값(정확성 검증 12/10 — 예전에는 늘 지금 세율로 추정) */
-  function expEstimate(acq, acqDate) {
-    if (!acq) return { rate: 0, tax: 0, broker: 0, total: 0 };
-    const t = TAX.acqTaxHouseAt ? TAX.acqTaxHouseAt(acq * W, acqDate) : TAX.acqTax({ price: acq * W, houses: 1 });
-    const b = LOAN.brokerSaleAt ? LOAN.brokerSaleAt(acq, acqDate) : LOAN.brokerSale(acq);
-    const tax = t.total / W, broker = b.broker;
-    return { rate: t.rate, tax, broker, total: tax + broker, basis: t.basis || '', approx: !!t.approx, brokerEra: b.era || '', brokerUpTo: !!b.upTo };
+  function expEstimate(acq, acqDate) {   // 공용 추정 함수 하나(tax/exp-estimate.js — 세금 화면·AI 도구와 같은 값, 대표 12/24 10:50)
+    const X = root.JDJ_EXPEST || (typeof require === 'function' ? require('../tax/exp-estimate.js') : null);
+    return X.estimate(acq, acqDate);
   }
 
   /**
