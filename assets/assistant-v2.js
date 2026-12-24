@@ -106,14 +106,14 @@
       if (HB && HB.calcViewsOf && HB.CALC_Q && HB.CALC_Q.test(String(t || ''))) { const cv = HB.calcViewsOf(results); if (cv && cv.length) { msg.hy.calcViews = cv; if (HB.stripCalcDupMd) msg.hy.t = HB.stripCalcDupMd(msg.hy.t, cv); } }
       if (AS && AS.chartsOf) { const ch = AS.chartsOf(results); if (ch && ch.length) msg.hy.charts = ch; }
     }
-    let last = null;   // 직전 답의 { key: 답 앞부분, ctx: 도구·조건·후보 요약 } — 이 대화 화면 안에서만(저장 안 함)
+    let last = null, talkRegion = '';   // 직전 답의 { key: 답 앞부분, ctx: 도구·조건·후보 요약 } — 이 대화 화면 안에서만(저장 안 함)
     /** 도구 결과 → 다음 턴에 넘길 짧은 사실(도구·인자·머리말·후보 6곳 핵심 값) */
     const CTX_OK = { deal: 1, kind: 1, region: 1, dong: 1, gu: 1, code: 1, max: 1, min: 1, area: 1, sort: 1, n: 1, topic: 1, metric: 1, price: 1, houses: 1, mode: 1, status: 1, jr_min: 1, jr_max: 1, gap_max: 1, deposit_max: 1, rent_max: 1, name: 1, zone: 1, zones: 1, period: 1, budget: 1, station: 1, over85: 1, first: 1, type: 1, no: 1 };
     const ctxOf = results => results.filter(x => x && x.r && x.r.ok && x.tool).slice(0, 4).map(x => {
-      const v = x.r.value || {}, its = Array.isArray(v.items) ? v.items.slice(0, 6).map(it => { const o = {}; ['gu', 'dong', 'apt', 'name', 'kind', 'band', 'area', 'price', 'dep', 'rent', 'jr_pct', 'jeonse_est', 'gap_est', 'built', 'hh', 'at', 'trades6', 'no'].forEach(k => { if (it[k] != null && it[k] !== '') o[k] = it[k]; }); return o; }) : null;
+      const v = x.r.value || {}, its = Array.isArray(v.items) ? v.items.slice(0, 6).map(it => { const o = {}; ['code', 'gu', 'dong', 'apt', 'name', 'kind', 'band', 'area', 'price', 'dep', 'rent', 'jr_pct', 'jeonse_est', 'gap_est', 'built', 'hh', 'at', 'trades6', 'no'].forEach(k => { if (it[k] != null && it[k] !== '') o[k] = it[k]; }); return o; }) : null;
       /* 개인정보(독립 검토 12/25 01:33 P0): 다음 턴 AI 요청에는 허용 목록의 칸만 — 지역·종류·조건 값(글자·숫자)뿐, 중첩 값(단지 객체·지번·호수)은 단지 이름만 */
       const a = {}; Object.keys(x.args || {}).forEach(k => { const v = x.args[k]; if (!CTX_OK[k]) return; if (v == null) return; if (typeof v === 'number' || typeof v === 'boolean') a[k] = v; else if (typeof v === 'string') a[k] = v.replace(/\d+\s*-\s*\d+|\d+\s*(번지|호)/g, '○').slice(0, 40); });
-      if (x.args && x.args.danji && typeof x.args.danji === 'object' && typeof x.args.danji.apt === 'string') a.danji = x.args.danji.apt.slice(0, 40);
+      if (x.args && x.args.danji && typeof x.args.danji === 'object' && typeof x.args.danji.apt === 'string') a.danji = { code: /^\d{5}$/.test(String(x.args.danji.code || '')) ? String(x.args.danji.code) : undefined, dong: typeof x.args.danji.dong === 'string' ? x.args.danji.dong.slice(0, 12) : undefined, apt: x.args.danji.apt.slice(0, 40) };   // 단지 이름·시군구 코드·동만(지번·호수 없음) — 다음 턴에 recent_trades 를 바로 부를 수 있게
       return `${x.tool} ${JSON.stringify(a)} → ${(x.tool === 'parcel_info' ? '' : String(v.head || (x.r.basis || [])[0] || '').replace(/(산\s*)?\d+\s*-\s*\d+|(산\s*)?\d+\s*(번지|호)|\d+\s*동\s*\d+\s*호/g, '○')).slice(0, 160)}${its ? ' · 후보 ' + JSON.stringify(its) : ''}`;
     }).join('\n').slice(0, 1500);
     async function handle(text, hst, info) {
@@ -189,7 +189,10 @@
       const asOf = uniq([].concat(...rs.filter(x => x.ok).map(x => [].concat(x.asOf || [])))).map(String).slice(0, 4);
       const src = []; rs.forEach(x => (x.ok && x.src || []).forEach(s => { if (s && s.t && !src.some(y => y.t === s.t)) src.push(s); }));
       const links = []; rs.forEach(x => ((x.ok && (x.links || (x.value && x.value.links))) || []).forEach(l => { if (l && l.href && !links.some(y => y.href === l.href) && links.length < 4) links.push(l); }));
-      last = { key: mask(body).slice(0, 60), ctx: ctxOf(results) };
+      { const c0 = ctxOf(results), rg = (results || []).map(x => x && x.args && typeof x.args.region === 'string' ? x.args.region : '').filter(Boolean).pop();
+        if (rg) talkRegion = rg.replace(/\d+\s*-\s*\d+|\d+\s*(번지|호)/g, '○').slice(0, 40);
+        /* 직전 두 답의 자료 + 대화 지역(20턴 대화에서 앞 지역을 잃던 것 — 4차 M3-L20-2 '오피스텔은?') */
+        last = { key: mask(body).slice(0, 60), ctx: [talkRegion ? `대화 지역(가장 최근 도구 지역): ${talkRegion}` : '', c0, last && last.ctx0 ? '[그 전 답] ' + last.ctx0 : ''].filter(Boolean).join('\n').slice(0, 1500), ctx0: c0.slice(0, 700) }; }
       const msg = { who: 'bot', hy: { kind: 'ai', v2: 1, t: body, links, asOf, src: src.slice(0, 4), tools: results.map(x => x && x.tool).filter(Boolean).slice(0, 12) } };
       await views(msg, results, t, EV).catch(() => null);   // 도구 표·기간 접기·단추·최근 거래 표·그래프(v1 과 같은 렌더러 — 기간표 #606)
       return { msgs: [msg], hst: hst || null, trace: { v2: 1, chat: 1, live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed, tools: results.map(x => x.tool), res: results.map(x => ({ tool: x.tool, ok: !!(x.r && x.r.ok), why: x.r && x.r.why })), lat: r.lat } };
