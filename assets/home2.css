@@ -138,8 +138,9 @@ html.home2 body { background: var(--bg, #F7F9F8); color: var(--text, #192D32); }
 .h2-st .dn { color: var(--down, #1D4ED8); }
 .h2-top { display: flex; align-items: center; gap: 8px; min-height: 48px; margin: 10px 0 0; font-size: 14.5px; line-height: 1.4; }
 .h2-top .tg { flex: none; padding: 2px 7px; border-radius: 6px; background: var(--up-l, #FDECEE); color: var(--up, #C92A2A); font-size: 12px; font-weight: 800; }
-.h2-top .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
-.h2-top .v { flex: none; font-weight: 900; font-variant-numeric: tabular-nums; }
+.h2-top .nm { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 700; }   /* 12/24 화면 잘림 검사: 360px '대우월드마크마포 114㎡대'의 면적이 … 로 잘림 → 두 줄 허용 */
+.h2-top .nm small { white-space: nowrap; }
+.h2-top .v { flex: none; max-width: 42%; text-align: right; font-weight: 900; font-variant-numeric: tabular-nums; }   /* 큰 글씨: 오른 폭(small)은 값 아래 줄로 */
 .h2-more { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 46px; margin: 8px 0 0; border: 1px solid var(--line, #E1E8E5); border-radius: 12px; background: var(--surface-muted, #F1F5F3); color: var(--text, #192D32); font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
 .h2-more[aria-expanded="true"] { background: var(--brand-soft, #E5F5EF); border-color: var(--brand-line, #B8DDD0); color: var(--brand-strong, #096F55); }
 .h2-pan { margin: 4px 0 0; }
