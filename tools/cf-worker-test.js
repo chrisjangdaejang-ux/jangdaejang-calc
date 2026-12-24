@@ -191,7 +191,7 @@ const chatBody = (code, extra) => Object.assign({ action: 'llm', kind: 'chat', t
     const bad2 = await (await cf.call('/chat', chatBody('wrong-code-999'))).json(); await cf.settle();
     check('인증: 틀린 코드 → code, 다시 와도 구글 서버 한 번만(10분 기억)', bad.why === 'code' && bad2.why === 'code' && NET.gas.filter(x => x.code === 'wrong-code-999').length === 1);
     const st = await (await cf.call('/chat', { action: 'llmStatus', code: OWNER, dev })).json();
-    check('상태 확인(llmStatus): 대표 → live·도구 목록·srv wk', st.ok && st.live && st.srv === 'wk' && st.tools.length === 44 && st.left >= 0, st);
+    check('상태 확인(llmStatus): 대표 → live·도구 목록·srv wk', st.ok && st.live && st.srv === 'wk' && st.tools.length === 66 && st.left >= 0, st);
     const stB = await (await cf.call('/chat', { action: 'llmStatus', code: BETA, dev })).json(); await cf.settle();
     check('상태 확인: 지인 베타 → who beta', stB.ok && stB.who === 'beta', stB);
     const nc = await (await cf.call('/chat', chatBody(OWNER, { ca: undefined }))).json();
@@ -266,7 +266,7 @@ const chatBody = (code, extra) => Object.assign({ action: 'llm', kind: 'chat', t
   /* =============== ④ 예산(구글 서버 규칙 그대로)·동기화 =============== */
   {
     const c2 = makeCF(W, LedgerMod.Ledger); await c2.ready();
-    const L = c2.led(); L.props.LLM_BUDGET_KRW = '10';   // 10원
+    const L = c2.led(); L.props.LLM_BUDGET_KRW = '12';   // 12원(12/24 도구 층 v2 로 도구 설명이 늘어 첫 요청 예약액이 10원을 넘어 12원으로 — 4번째 요청에서 총액 한도에 닿는 시험 뜻은 그대로)
     NET.oaiQ.push(textStream('첫 답', usage(100000, 0, 2000)));   // 약 2.9원
     const a1 = await readSSE(await c2.call('/chat', chatBody(TEST_TOKEN))); await c2.settle();
     for (let i = 0; i < 3; i++) { NET.oaiQ.push(textStream('또', usage(100000, 0, 2000))); await readSSE(await c2.call('/chat', chatBody(TEST_TOKEN))); await c2.settle(); }

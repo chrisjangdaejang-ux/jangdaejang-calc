@@ -274,8 +274,8 @@ table.calc tr.tot td{border-top:2px solid var(--text);font-weight:900;font-size:
 
     <div class="wq" data-q="exp" hidden>
       <p class="ql">취득세·중개보수·수리비 같은 필요경비는요?</p>
-      <div class="box"><input id="expenses" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="필요경비(만 원)"><span>만 원</span></div>
-      <div class="quick" id="qExp"><button type="button" data-v="0">모름 · 0원</button><button type="button" data-v="est">취득세·중개보수 추정</button></div>
+      <div class="box"><input id="expenses" inputmode="numeric" autocomplete="off" placeholder="비우면 추정값" aria-label="필요경비(만 원)"><span>만 원</span></div>
+      <div class="quick" id="qExp"><button type="button" data-v="est">모름 · 취득세·중개보수 추정</button><button type="button" data-v="0">없음 · 0원</button></div>
       <div class="help">영수증이 있는 취득세, 법무사·중개보수, 확장·샷시 같은 자본적 지출이 해당해요. 도배·장판 같은 수선비는 빠져요.</div>
     </div>
 
@@ -555,7 +555,8 @@ table.calc tr.tot td{border-top:2px solid var(--text);font-weight:900;font-size:
 <script src="../assets/loan-core.js?v=7"></script>
 <script src="kind-tax.js?v=4"></script>
 <script src="../assets/gongsi.js?v=5"></script>
-<script src="tax-ui.js?v=12"></script>
+<script src="exp-estimate.js?v=1"></script>
+<script src="tax-ui.js?v=13"></script>
 <script src="tax-verified.js?v=1"></script>
 <script src="../assets/consult-sheet.js?v=1"></script>
 <script src="tax-trust.js?v=3"></script>

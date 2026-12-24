@@ -72,10 +72,11 @@
   $('qExp').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.v === 'est') {
-      const p = num($('acqPrice')) * MAN;
+      const p = num($('acqPrice'));
       if (!p) { $('wErr').textContent = '취득가를 먼저 넣어 주세요.'; return; }
-      const est = T.acqTax({ price: p, houses: 1 }).total + Math.round(p * 0.004);   // 1주택 취득세 + 중개보수 0.4% 가정
-      $('expenses').value = Math.round(est / MAN).toLocaleString('ko-KR');
+      /* 공용 추정(tax/exp-estimate.js — 갈아타기 화면·AI 도구와 같은 값, 대표 12/24 10:50): 산 날 기준 취득세 + 그때 중개보수 상한 */
+      const e = window.JDJ_EXPEST.estimate(p, $('acqDate').value);
+      $('expenses').value = Math.round(e.total).toLocaleString('ko-KR');
     } else $('expenses').value = '0';
   });
 
@@ -141,7 +142,9 @@
       const nd = $('newAcq').value, ng = nSel.get();
       tempTwo = { newAcqDate: nd, newAdj: A.isAdjusted(ng.sido, ng.gu, nd) === true, oldAdjAtNewAcq: A.isAdjusted(rg.sido, rg.gu, nd) === true };
     }
-    return { acqDate, acqPrice: num($('acqPrice')) * MAN, price: num($('salePrice')) * MAN, expenses: num($('expenses')) * MAN,
+    /* 필요경비 칸이 비어 있으면 공용 추정값(대표 12/24 10:50 — 물어보고, 모르면 추정이라고 밝혀 계산) */
+    const expBlank = !String($('expenses').value || '').trim(), expEst = expBlank && window.JDJ_EXPEST ? window.JDJ_EXPEST.estimate(num($('acqPrice')), acqDate) : null;
+    return { acqDate, acqPrice: num($('acqPrice')) * MAN, price: num($('salePrice')) * MAN, expenses: expEst ? Math.round(expEst.total) * MAN : num($('expenses')) * MAN, expEst,
       houses, acqAdj, adjAt: adjFn(rg), tempTwo, living: $('living').checked, residMonths: num($('residM')), region: rg };
   }
   function runCgt(scroll) {
@@ -152,7 +155,7 @@
     const pill = r.exempt === 'full' ? '<span class="pill ok">비과세</span>' : r.exempt === 'partial' ? '<span class="pill mid">비과세 · 12억 초과분만 과세</span>'
       : r.heavy ? '<span class="pill no">다주택 중과 +' + r.heavy * 100 + '%p</span>' : '<span class="pill mid">과세</span>';
     const rows = [
-      ['양도가액', krw(h.price)], ['취득가액', '−' + krw(h.acqPrice)], ['필요경비', '−' + krw(h.expenses)], ['양도차익', krw(r.gain)]
+      ['양도가액', krw(h.price)], ['취득가액', '−' + krw(h.acqPrice)], ['필요경비' + (h.expEst ? ' (추정)' : ''), '−' + krw(h.expenses)], ['양도차익', krw(r.gain)]
     ];
     if (r.exempt === 'partial') rows.push(['12억 초과분 과세 양도차익', krw(r.taxableGain)]);
     if (r.exempt !== 'full' && r.gain > 0) {
@@ -169,7 +172,7 @@
       '<div class="stat"><div class="k">조정대상지역 (취득 · 양도)</div><div class="v">' + (h.acqAdj ? '예' : '아니요') + ' · ' + (h.adjAt(saleDate) === true ? '예' : '아니요') + '</div></div></div>' +
       '<details class="how"><summary>계산 근거 펼쳐 보기</summary><table class="calc">' +
       rows.map((x, i) => '<tr' + (i === rows.length - 1 ? ' class="tot"' : '') + '><td>' + x[0] + '</td><td>' + x[1] + '</td></tr>').join('') +
-      '</table><ul>' + r.reasons.concat(r.notes).map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
+      '</table><ul>' + (h.expEst ? [window.JDJ_EXPEST.note(h.expEst)] : []).concat(r.reasons, r.notes).map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
       '<p class="law">세율: 소득세법 제55조(6~45%, 누진공제), 제104조(주택 1년 미만 70%, 2년 미만 60%, 조정대상지역 2주택 +20%p·3주택 +30%p — 한시 배제는 2026.5.9 종료). 비과세: 제89조, 시행령 제154조(2년 보유, 취득 당시 조정대상지역이면 2년 거주, 보유기간은 취득일부터 기산), 제155조(일시적 2주택). 장기보유특별공제: 제95조 표1·표2. 2028년 양도분부터 장기거주 소득공제·공제 한도(2028년 20억, 2029년부터 10억)·10년 거주 1주택 기본공제 2,500만 원, 2027~2028년 다주택 중과 한시 완화: 2026년 12월 2일 국회 통과(공포 전) 개정 소득세법 — 팔 날짜 기준으로 계산해요. 지방소득세: 지방세법 제103조의3.</p></details>';
     $('wiz').hidden = true; $('cgtOut').hidden = false;
     $('tlPanel').hidden = false;

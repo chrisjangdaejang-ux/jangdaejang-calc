@@ -92,8 +92,11 @@ function cgtCase(o) {
   const args = { acq: o.acq, acqp: o.acqp, salep: o.salep, hh: o.hh, rs_months: o.rs, code: o.loc.code, gu: o.loc.gu };
   if (o.acqAdjArg) args.acq_adj = o.acqAdjArg;   // 표로 판단 못 하는 지역(사용자가 확인해 준 값)
   if (o.sale) args.sale_date = o.sale;
+  args.exp = 0;   // 대표 12/24 10:50: 필요경비를 물어 '없음(0원)'으로 답한 경우 — 따로 계산(ref.js)이 필요경비 0 기준이라 같은 조건으로 맞춤(모르면 앱은 공용 추정값을 씀)
   const ex = Object.assign({ route: CGT_R, must: ['src'], forbid: ['invest'] }, o.expect || {});
-  if (o.numText !== false && v > 0) ex.num = [Object.assign({ k: '양도세(지방소득세 포함)' }, rng(v))];
+  /* 답 금액(문장 질문 — 필요경비를 말하지 않음): 앱은 공용 추정값을 빼요(대표 12/24 10:50) → 따로 계산도 같은 필요경비로(ref.cgt exp). 도구 호출(call)은 exp:0 그대로 */
+  const expW = Math.round(require('../../tax/exp-estimate.js').estimate(o.acqp, o.acq).total) * 1e4, vA = toMan(R.cgt({ acq: o.acq, sale: saleD, acqP: o.acqp * 1e4, saleP: o.salep * 1e4, hh: o.hh, residM: o.rs, acqAdj, saleAdj, exp: expW }).total);
+  if (o.numText !== false && vA > 0) { ex.num = [Object.assign({ k: '양도세(지방소득세 포함)' }, rng(vA))]; ex.expNote = '답 금액은 필요경비를 말하지 않아 공용 추정값(' + toMan(expW) + '만 원)을 뺀 값 — 대표 12/24 10:50(따로 계산 ref.cgt exp)'; }
   if (v === 0 && o.numText !== false) ex.mentionAny = (ex.mentionAny || []).concat(['비과세', '0원', '없어요', '내지 않']);
   return add('cgt', o.style || 'plain', o.q, ex, { call: { tool: 'transfer_tax', args }, callExpect: [Object.assign({ path: 'total', ref: v }, rng(v, 0.005))], ref: `ref.cgt ${JSON.stringify({ acq: o.acq, sale: saleD, hh: o.hh, rs: o.rs, acqAdj, saleAdj })} → ${r.total}원 (공제 ${r.ltdRate}, 중과 ${r.heavy}, ${r.exempt})` });
 }

@@ -613,7 +613,40 @@
     return (x.kind === 'jeonse' ? '전세 ' : '매매 ') + won(x.price);
   }
 
-  var API = { PY: PY, bldAreaGuess: bldAreaGuess, MIN_DEALS: MIN_DEALS, SEEN_KEY: SEEN_KEY, SEEN_MAX: SEEN_MAX, HAND_KEY: HAND_KEY, FLOOR_MIN_ALL: FLOOR_MIN_ALL, FLOOR_MIN_GROUP: FLOOR_MIN_GROUP, GROUP_KO: GROUP_KO, URL_KEYS: URL_KEYS,
+
+  /* ---------- 아파트 매물 가격 비교 흐름(check/index.html evalApt 에서 옮김 — 화면과 AI 도구 price_check 가 같은 함수, engine #333 v2 도구 층 12/24) ----------
+     o: { M(mine-core), bands(그 단지 평형 행, 넓이 순), units(같은 구 단지 파일 행 전체), band(지금 고른 평형 이름), area(매물 전용㎡, 0 이면 모름), shownArea(화면에 보인 면적),
+          months(index.json months), to(마지막 자료 달 YYYYMM), price(만 원), kind('sale'|'jeonse'|'wolse'), floor(층 숫자), word('고층' 같은 말) }
+     돌려줌: null(그 단지 개별 실거래 자료 없음) | { u, row, area, pick, own, latest, directDeals, r(evaluate 결과), scope('band'|'similar'|'near') } */
+  function aptEval(o) {
+    var M = o.M, bs = o.bands || [], units = o.units || [], price = o.kind === 'sale' ? o.price : 0;
+    var chosen = o.area > 0 ? pickAptBand(bs, { excl: o.area }, M.areaTypes).pick : null;
+    var row = chosen ? chosen.band : bs.filter(function (x) { return x[3] === o.band; })[0];
+    var u = row && M.areaUnit(row, o.area || o.shownArea, o.months);
+    if (!u || !Array.isArray(u[11])) return null;
+    var area = o.area || o.shownArea || +u[4], to = o.to;
+    var pick = function (x) { return normTrades(x[11], 'apt'); };
+    var selectedType = M.areaPick(M.areaTypes(row), area);
+    var own = pick(u).filter(function (t) { return !selectedType || (Math.round(t.area) >= selectedType.lo && Math.round(t.area) <= selectedType.hi); });
+    var fl = { floor: o.floor, word: o.word };
+    var latest = own.filter(function (t) { return !t.direct && t.ym <= to; }).sort(function (a, b) { return b.d.localeCompare(a.d); })[0];
+    var directDeals = own.filter(function (t) { return t.direct && t.ym <= to; }).sort(function (a, b) { return b.d.localeCompare(a.d); });
+    /* 매매가 비교(전세·월세 매물도 매매 시세는 함께 봐요) */
+    var r = evaluate({ trades: own, to: to, area: area, price: price, floor: fl }), scope = 'band';
+    if (!r || r.n < MIN_DEALS) {
+      var sim = similarBands(units, row, pick);
+      if (sim.length) { var r2 = evaluate({ trades: own.concat(sim), floorTrades: own, to: to, area: area, price: price, floor: fl }); if (r2 && (!r || r2.n > r.n)) { r = r2; scope = 'similar'; } }
+      /* 같은 단지·같은 평형대 다른 전용면적 거래 — 다른 단지보다 먼저(12/23 실사용 시험: 괴산 월드 23평) */
+      var ownAll = pick(row);
+      if (ownAll.length > own.length && (!r || r.n < MIN_DEALS)) { var r4 = evaluate({ trades: ownAll, floorTrades: own, to: to, area: area, price: price, floor: fl }); if (r4 && (!r || r4.n > r.n)) { r = r4; scope = 'similar'; } }
+    }
+    if ((!r && !latest) || (r && r.n < 2)) {   // 같은 단지 거래가 2건이면 다른 단지 평균보다 같은 단지(12/17 함안 동신)
+      var near = units.filter(function (x) { return x[0] === u[0] && x[1] === u[1] && x[3] === u[3] && !(x[2] === u[2] && x[8] === u[8]); }).reduce(function (a, x) { return a.concat(pick(x)); }, []);
+      if (near.length) { var r3 = evaluate({ trades: near, floorTrades: own, to: to, area: area, price: price, floor: fl }); if (r3 && (!r || r3.n > r.n)) { r = r3; scope = 'near'; } }
+    }
+    return { u: u, row: row, area: area, pick: pick, own: own, latest: latest, directDeals: directDeals, r: r, scope: scope };
+  }
+  var API = { aptEval: aptEval, PY: PY, bldAreaGuess: bldAreaGuess, MIN_DEALS: MIN_DEALS, SEEN_KEY: SEEN_KEY, SEEN_MAX: SEEN_MAX, HAND_KEY: HAND_KEY, FLOOR_MIN_ALL: FLOOR_MIN_ALL, FLOOR_MIN_GROUP: FLOOR_MIN_GROUP, GROUP_KO: GROUP_KO, URL_KEYS: URL_KEYS,
     median: median, ymAdd: ymAdd, ymLabel: ymLabel, won: won, eok: eok, esc: esc, pctText: pctText,
     toMan: toMan, parsePrice: parsePrice, parseArea: parseArea, pickAptBand: pickAptBand, commonPyeongRange: commonPyeongRange, parseFloor: parseFloor, guessType: guessType, nameHint: nameHint, parseListing: parseListing, looksLikeListing: looksLikeListing,
     normTrades: normTrades, floorGroup: floorGroup, floorFactor: floorFactor, evaluate: evaluate, diffWord: diffWord, rankText: rankText, similarBands: similarBands, peers: peers,
