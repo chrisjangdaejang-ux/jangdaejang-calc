@@ -64,7 +64,7 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   ok(hy.links && /^trades\/\?k=bldg&g=12770&d=%ED%9A%8C%EC%A7%84%EB%A9%B4&from=20241221$/.test(hy.links[0].href), '거래 더 보기 링크');
   ok(hy.links.some(l => l.href === 'https://www.eum.go.kr/' && /토지이음/.test(l.t)) && hy.links.some(l => /kras\.go\.kr/.test(l.href)) && !/pnu=|\d{19}/.test(JSON.stringify(hy)), '답 칸: 공식 열람(토지이음·일사편리) 첫 화면 — 대화 기록에 필지 고유번호 없음');
   { const ol = AP.officialLinks('1277038025101230004'); ok(ol[0].href === 'https://www.eum.go.kr/web/ar/lu/luLandDet.jsp?pnu=1277038025101230004&mode=search&isNoScr=script&selGbn=umd' && /이 필지/.test(ol[0].t) && /kras\.go\.kr:444/.test(ol[1].href) && AP.officialLinks('')[0].href === 'https://www.eum.go.kr/', '필지 상세: 토지이음 그 필지 바로 열기(화면에서만)'); }
-  const preS = JSON.stringify(B.pre), stS = JSON.stringify(B.st);
+  const preS = JSON.stringify(B.pre), stS = JSON.stringify(Object.assign({}, B.st, { at: 0 })); /* 대화 시각(at)은 숫자 검사에서 제외 — 시각에 '123'이 우연히 들어가면 실패하던 문제(12/24) */
   ok(!/123-4|125-2|400-1|회진로/.test(preS) && /번지 가림/.test(preS) && preS.length < 3600, 'AI 근거 묶음에 지번·도로명 번호 없음(3,600자 안)');
   const bd = B.pre.r.value;
   ok(B.pre.bundle === 1 && bd.대상.대지_m2 === 520 && bd.대상.건물.경과_년 === 35 && bd.인근_유사_거래.가장_최근.length === 4 && bd.인근_유사_거래.가장_최근.some(x => x.계약일 === '2026.02.26' && x.금액 === 12000 && x.구분 === '직거래') && /이 필지 거래 아님/.test(bd.인근_유사_거래.구분), '근거 묶음: 대상·인근 거래(구분·단위·출처)·실제 값');
