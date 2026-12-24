@@ -14,5 +14,8 @@ let fail = 0, n = 0; const check = (k, ok, x) => { n++; if (!ok) { fail++; conso
   check("② 음식점·카페: 실제 달(2025년 11월~12월, 2개월) · '최근 3개월' 아님 · 폐업·음식점 자료 없음을 밝힘", f.ok && /강남구 카페·휴게음식점 2025년 11월~2025년 12월\(2개월\)/.test(k.k) && !/최근 3개월/.test(JSON.stringify(f.value)) && /폐업은 자료 없음/.test(k.v) && /음식점 자료는 집예보에 없어요/.test(f.value.missing), f.value);
   const c = await MK.commMarket({ code: '26350' }, { ix: E.ix, loadAux: async p => (p === 'comm/26350' ? C : null) });
   check("③ 상권: 상권마다 조사 분기 · 2012년 4분기 조사는 '최근'이라 하지 말라는 표시", c.ok && c.basis.some(b => /해운대\(2012년 4분기 조사 기준\)/.test(b)) && /2012년 4분기/.test(c.value.quarter_note) && /최근'이라고 하지 마세요/.test(c.value.quarter_note), c);
+  { const sm = (c.value.compare || []).find(x => x.type === '소규모상가' && /공실/.test(x.metric));
+    check('③ 상권 비교(ChatGPT 5차 M4-ST3): 같은 분기 소규모상가 공실률 해운대 4.1% vs 부산 8.5% → 시·도 평균보다 낮음 · 항목마다 상권·분기 · 분기 다른 값끼리 비교 없음',
+      sm && sm.word === '시·도 평균보다 낮음' && /^-4\.4%p$/.test(sm.diff) && sm.at === '2026년 3분기' && /해운대/.test(sm.area) && (c.value.compare || []).every(x => x.at === '2026년 3분기') && c.value.rone.every(r => r.items.every(i => i.area && i.at)), c.value.compare); }
   console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);
 })();

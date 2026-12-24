@@ -55,13 +55,19 @@
   /* 단지 찾기: 이름 → 한 곳(시·군·구·동 함께) 또는 후보 여럿(되묻기)
      같은 이름 단지가 여럿이어도 한 곳의 거래가 다음 곳의 2배 이상(10건 이상)이면 그 단지로 먼저 보고 value.note 로 알림
      (12/16 실제 AI 시험 coverage-v1 C057 '은마 전세가율 얼마예요' — 강남구 대치동 은마 202건·대구 태전동 은마 1건인데 되묻고 미룸) */
-  TOOLS.danji_find = { t: '단지 찾기', d: '단지 이름이 들어간 질문(시세·매매·전세·전세가율·최고가·비교)이면 지역 시세 도구(market_lookup)보다 먼저 이 도구로 단지를 찾고, 그 결과(value)를 recent_trades·danji_compare 의 danji·a·b·c 인자에 그대로 넣어요. value.note 가 있으면(같은 이름 단지가 여럿이라 거래가 가장 많은 곳으로 고름) 답에 그 사실을 한 줄로 전하고 되묻지 말고 바로 답해요. name 에는 사용자가 말한 단지 이름만.',
-    args: { name: { type: 'str', req: 1 } },
+  TOOLS.danji_find = { t: '단지 찾기', d: '단지 이름이 들어간 질문(시세·매매·전세·전세가율·최고가·비교)이면 지역 시세 도구(market_lookup)보다 먼저 이 도구로 단지를 찾고, 그 결과(value)를 recent_trades·danji_compare 의 danji·a·b·c 인자에 그대로 넣어요. value.note 가 있으면(같은 이름 단지가 여럿이라 거래가 가장 많은 곳으로 고름) 답에 그 사실을 한 줄로 전하고 되묻지 말고 바로 답해요. name 에는 사용자가 말한 단지 이름만. region 에는 대화의 지역(동·시·군·구 — 예: 상계동, 노원구)을 넣어요(같은 이름 단지가 여러 곳일 때 그 지역 단지로).',
+    args: { name: { type: 'str', req: 1 }, region: { type: 'str' } },
     async run(a, E) {
       const r = await E.findDanji(a.name);
       const sg = c => (E.sggName && E.sggName(c)) || '';
       if (!r || (!r.pick && !(r.cands || []).length)) return { ok: false, why: 'notfound', value: { name: a.name } };
       let pick = r.pick, note = '';
+      /* 같은 이름 단지가 여러 곳이면 대화 지역(region)으로 고름(5차 뒤 운영 J5 — 상계동 후보 '벽산'을 이름만으로 찾아 성동·노원·금천 4곳 되묻기가 되고 왕복이 늘어 답이 끊기던 것) — 지역에 맞는 곳이 한 곳일 때만 */
+      if (!pick && a.region && (r.cands || []).length) {
+        const rg = String(a.region).replace(/\s+/g, ' '), hit = f => (r.cands || []).filter(f);
+        let m = hit(x => x.dong && rg.indexOf(x.dong) >= 0); if (m.length !== 1) m = hit(x => { const g = sg(x.code); return g && rg.indexOf(g) >= 0 && (!m.length || m.indexOf(x) >= 0); });
+        if (m.length === 1) { pick = m[0]; note = `'${a.name}' 이름의 단지가 여러 곳이라 대화 지역의 ${sg(pick.code)} ${pick.dong} ${J0(pick.apt)} 봤어요 — 다른 단지면 알려 주세요`; }
+      }
       if (!pick) {
         const cs = (r.cands || []).slice().sort((x, y) => (+y.n || 0) - (+x.n || 0)), top = cs[0], nx = cs[1];
         const nm = x => String((x && x.apt) || '').replace(/[\s\-·()]/g, '').toLowerCase(), same = top && cs.every(x => nm(x) === nm(top));   // 이름이 똑같은 단지들일 때만(비슷한 다른 이름 후보는 그대로 되묻기)
@@ -954,9 +960,15 @@
       if (r.empty) return { ok: true, value: { head: `${a.region}${a.dong ? ' ' + a.dong : ''}에서 최근 1년 매매·전월세가 함께 충분히 신고된 곳이 없어 계산하지 않았어요`, rows: [] }, basis: [r.basis] };
       const src = [{ t: '국토교통부 실거래가 공개시스템(매매·전월세)', url: 'https://rt.molit.go.kr/' }];
       if (r.mode === 'rank') return { ok: true, value: { head: r.tbl.cap, rows: r.list.map((x, i) => `${i + 1}. ${x.name} — 전세가율 ${x.ratio}% (매매 ${won(x.sale)} ${x.n}건 · 전세 ${won(x.jeonse)} ${x.jn}건)`), sort_basis: '전세가율 높은 순' }, basis: [r.basis], src, tbl: r.tbl };
-      const o = r.o, cv = o.yld != null ? { title: `${r.where} 단순 수익률(중간값 기준 예시)`, inputs: [{ label: '매매 중간값', value: won(o.sale) }, { label: '월세 중간값', value: `보증금 ${won(o.wdep || 0)} · 월 ${won(o.wmon)}` }], result: { label: '단순 수익률(연)', value: `${o.yld}%` },
-        rows: [{ label: '1년 월세', value: won(o.wmon * 12) }, { label: '실투자(매매 − 보증금)', value: won(o.sale - (o.wdep || 0)) }, { label: '단순 수익률', value: `${o.yld}%`, note: '세금·관리비·공실·중개보수 빼기 전' }] } : null;
-      return { ok: true, value: Object.assign({ head: r.tbl.cap, rows: r.tbl.rows.map(x => x.filter(Boolean).join(' — ')), ratio: o.ratio, yield: o.yld }, cv ? { calcView: cv } : {}), basis: [r.basis], src, tbl: r.tbl };
+      /* 통계값과 예시 계산을 나눔(독립 검증 5차 판정 M3-L20-2#16: 매매 2.7억·보증금 3천·월 90만을 보여 주고 결과는 짝 통계 5.8% — 보여 준 입력으로 계산하면 4.5%).
+         예시 계산(입력·산식·결과)은 보여 준 중간값으로 이 도구가 직접 계산하고, 같은 건물 짝 통계(정의·짝 수·기간)는 따로 — 두 값은 다른 지표라고 밝힘 */
+      const o = r.o, period = (String(r.basis || '').match(/최근\s*\d+\s*년[^·,)]*/) || ['최근 1년'])[0];
+      const inv = o.sale != null && o.wmon != null ? o.sale - (o.wdep || 0) : null, ann = o.wmon != null ? o.wmon * 12 : null;
+      const ex = inv > 0 && ann != null ? { sale: o.sale, deposit: o.wdep || 0, rent_month: o.wmon, annual: ann, invest: inv, net_yld: Math.round(ann / inv * 1000) / 10, gross_yld: Math.round(ann / o.sale * 1000) / 10, formula: '1년 월세 ÷ (매매 − 보증금) × 100', note: '지역 중간값끼리 묶은 예시 — 실제 한 건물의 계약이 아님' } : null;
+      const stat = o.yld != null ? { yield: o.yld, def: '같은 건물에서 매매와 월세가 함께 신고된 건물별 단순 수익률의 중간값', pairs: o.yb, period: o.yldY === 3 ? '최근 3년' : period, thin: !!(o.yb != null && o.yb < 3) } : null;
+      const cv = ex ? { title: `${r.where} 단순 수익률 예시 계산(지역 중간값으로)`, inputs: [{ label: '매매 중간값', value: won(ex.sale) }, { label: '월세 중간값', value: `보증금 ${won(ex.deposit)} · 월 ${won(ex.rent_month)}` }], result: { label: '예시 단순 수익률(연)', value: `${ex.net_yld}%`, note: ex.formula },
+        rows: [{ label: '1년 월세', value: won(ex.annual) }, { label: '실투자(매매 − 보증금)', value: won(ex.invest) }, { label: '예시 단순 수익률', value: `${ex.net_yld}%`, note: '세금·관리비·공실·중개보수 빼기 전' }, { label: '참고: 총수익률(1년 월세 ÷ 매매)', value: `${ex.gross_yld}%` }].concat(stat ? [{ label: `다른 지표: 같은 건물 짝 통계(짝 ${stat.pairs}곳${stat.thin ? ' — 참고' : ''})`, value: `${stat.yield}%`, note: '건물별 수익률의 중간값 — 위 예시 계산과 다른 값일 수 있어요' }] : []) } : null;
+      return { ok: true, value: Object.assign({ head: r.tbl.cap, rows: r.tbl.rows.map(x => x.filter(Boolean).join(' — ')), ratio: o.ratio, yield: o.yld, use: '숫자는 example(예시 계산)·stat(짝 통계) 칸 그대로 — 다시 계산하거나 서로 섞지 않기. 예시 계산의 입력을 말하면 결과는 example.net_yld' }, ex ? { example: ex } : {}, stat ? { stat } : {}, cv ? { calcView: cv } : {}), basis: [r.basis], src, tbl: r.tbl };
     } };
   /* 갈아타기 후보 추천(engine #333 처분 B3 — 화면이 AI 앞에서 답하던 asst-switch-recommend 를 AI 가 부르는 도구로) */
   const SWR = () => root.JDJ_SWITCH_RECOMMEND || (typeof require === 'function' ? (() => { try { return require('./asst-switch-recommend.js'); } catch (e) { return null; } })() : null);

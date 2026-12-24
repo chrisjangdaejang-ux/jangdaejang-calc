@@ -153,7 +153,7 @@ function fakeGw(calls, finalOf) {
     const g3 = await go('다른 대출은 없어요. 부산 상가 양도세 계산해줘', [['transfer_tax', { acq: '2021-03', acqp: 50000, salep: 60000, hh: 1, kind: 'comm', exp_unknown: 'y' }]]);
     const g4 = await go('아까는 대충 계산해줘. 지금은 정확하게 계산해줘', [['chungyak', { deps: 1, rough: 'y' }]]);
     const g5 = await go('아 무주택 3년이 아니라 4년이야', [['chungyak', { nohome_years: 4 }]]);
-    check('⑱(나) 값 대조·부정·다른 항목·최신 뜻 · 정정(3년이 아니라 4년 → 4)', g5.nohome_years === 4 && g1.deps === undefined && g1b.deps === 1 && g2.deps === undefined && g3.exp_unknown === undefined && g4.rough === undefined, { g1, g1b, g2, g3, g4, g5 }); }
+    check('⑱(나) 값 대조(AI 2명 → 사용자 말 1명)·부정·다른 항목·최신 뜻 · 정정(3년이 아니라 4년 → 4)', g5.nohome_years === 4 && g1.deps === 1 && g1b.deps === 1 && g2.deps === undefined && g3.exp_unknown === undefined && g4.rough === undefined, { g1, g1b, g2, g3, g4, g5 }); }
   /* ⑲ 4차: 대화 지역을 이어 씀(20턴 대화에서 앞 지역을 잃던 것) · 직전 두 답의 자료 · 후보 단지는 code·dong·apt 로(지번 없이 recent_trades 바로) */
   { const TLs = { NAMES: ['budget_search', 'comm_market'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async c => (c.tool === 'budget_search' ? { ok: true, value: { head: '해운대구 후보', items: [{ code: '26350', dong: '우동', apt: 'B아파트', jibun: '1-1', price: 50000 }] }, basis: ['b'] } : { ok: true, value: { head: '상권' }, basis: ['c'] }) };
     const F = fakeGw([['budget_search', { deal: 'sale', region: '부산 해운대구', max: 40000 }]], () => '후보는 B아파트예요.');
@@ -163,6 +163,64 @@ function fakeGw(calls, finalOf) {
     await H.handle('오피스텔은?', null, { turns: [{ r: 'u', t: '부산 해운대 4억 아파트' }, { r: 'b', t: r1.msgs[0].hy.t }, { r: 'u', t: '결론적으로 뭐가 나아?' }, { r: 'b', t: r2.msgs[0].hy.t }] });
     const st = F.sent.filter(b => b.start).pop().start;
     check('⑲ 대화 지역 이어 씀 · 그 전 답 자료 · 후보 code·dong·apt(지번 없음)', /대화 지역\(가장 최근 도구 지역\): 부산 해운대구/.test(st.ctx || '') && /"code":"26350"/.test(st.ctx) && !/1-1/.test(st.ctx), st.ctx); }
+  /* ⑳ 운영 반례(5차 뒤 J1·J6): 답에 **굵게**·줄바꿈이 있어도 다음 턴에 직전 답 자료(ctx)가 빠지지 않음 — 화면 대화 줄은 asst-card turnsOf 그대로(굵게 지움·긴 답은 앞 140자 + 끝) */
+  { const TLs = { NAMES: ['budget_search'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async () => ({ ok: true, value: { head: '수완동 후보', items: [{ code: '29200', dong: '수완동', apt: 'C아파트', price: 46700, jeonse_med: 30000 }] }, basis: ['b'] }) };
+    const F = fakeGw([['budget_search', { deal: 'sale', region: '광주 광산구', dong: '수완동', max: 50000 }]], () => '수완동에서 **매매가 5억 원 이하**로 확인되는 아파트 후보는\n\n**C아파트**예요. ' + '설명 '.repeat(80));
+    const H = V2.create({ gw: F.gw, E, TL: TLs });
+    const r1 = await H.handle('광주 수완동 5억 아파트', null, {}); const n1 = F.sent.length;
+    const card = require('../assets/asst-card.js');
+    const turns = card.turnsOf([{ who: 'me', t: '광주 수완동 5억 아파트' }, { who: 'bot', hy: r1.msgs[0].hy }], '전세 끼고 사면 얼마?');
+    await H.handle('전세 끼고 사면 얼마?', null, { turns });
+    const cx = (F.sent.slice(n1).find(b => b.start) || {}).start.ctx || '';
+    check('⑳ 굵게·줄바꿈 있는 답 뒤에도 직전 답 자료(후보·전세 중간값)가 다음 턴에', /"code":"29200"/.test(cx) && /jeonse_med/.test(cx), { cx, turns }); }
+  /* ㉑ 같은 계산 카드 3장 이상(후보마다 취득세) → 첫 장만 카드 + 한 표(카드 값 그대로) · 2장은 그대로 */
+  { const mk = (p, tax) => ({ ok: true, value: {}, calcView: { title: '취득세 계산', inputs: [{ label: '매매가', value: p }, { label: '취득 뒤 주택 수', value: '1채' }], result: { label: '취득세 합계', value: tax }, rows: [{ label: '취득세(1%)', value: tax }] }, basis: ['b'] });
+    const run3 = async k => { const P = [['4억', '440만 원'], ['5억', '550만 원'], ['6억', '660만 원']].slice(0, k); let i = 0;
+      const TLq = { NAMES: ['acq_tax'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async () => { const x = P[i++ % P.length]; return mk(x[0], x[1]); } };
+      const F = fakeGw(P.map((x, j) => ['acq_tax', { price: 40000 + j * 10000, houses: 1 }]), () => '후보별 취득세예요.');
+      return (await V2.create({ gw: F.gw, E, TL: TLq }).handle('후보마다 취득세까지 포함하면?', null, {})).msgs[0].hy; };
+    const h3 = await run3(3), h2 = await run3(2);
+    check('㉑ 같은 계산 3장 → 첫 장 카드 + 한 표(매매가·결과 그대로) · 2장은 카드 그대로', h3.calcViews && h3.calcViews.length === 1 && h3.tbl && h3.tbl.rows.length === 3 && h3.tbl.rows[2][0] === '6억' && h3.tbl.rows[2][1] === '660만 원' && h3.tbl.head.join('|') === '매매가|취득세 합계' && h2.calcViews && h2.calcViews.length === 2, { h3: { cv: h3.calcViews, tbl: h3.tbl }, h2: h2.calcViews && h2.calcViews.length }); }
+  /* ㉒ 단지 하나 결과의 핵심 값(매매 중간값·같은 평형 전세·전세가율)이 다음 턴 자료에 — 지번·호수는 여전히 없음 */
+  { const TLr = { NAMES: ['recent_trades'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async () => ({ ok: true, value: { band: '84㎡대', area: 84.7, price: 35000, at: '202611', jeonse: 27500, jeonseAt: '202612', jeonseRatio: { pct: 78.6 }, jibun: '692-1' }, basis: ['b'] }) };
+    const F = fakeGw([['recent_trades', { danji: { code: '41150', dong: '민락동', apt: '산들마을(서광)', jibun: '692-1' }, area: 84 }]], () => '산들마을(서광) 84㎡대는 3억 5,000만 원이에요.');
+    const H = V2.create({ gw: F.gw, E, TL: TLr }); const r1 = await H.handle('산들마을 서광 시세', null, {}); const n1 = F.sent.length;
+    await H.handle('취득세까지 포함하면?', null, { turns: [{ r: 'u', t: '산들마을 서광 시세' }, { r: 'b', t: r1.msgs[0].hy.t }] });
+    const cx = (F.sent.slice(n1).find(b => b.start) || {}).start.ctx || '';
+    check('㉒ 단지 결과 값(price·jeonse·jr_pct) 다음 턴 자료에 · 지번 없음', /"price":35000/.test(cx) && /"jeonse":27500/.test(cx) && /"jr_pct":78.6/.test(cx) && !/692/.test(cx), cx); }
+  /* ㉓ 사람별 통장(ChatGPT 4차 CEO-CEO#4 P0 '배우자 통장은 없어요' → 본인 7년 2개월 0점) · 대화 전체 사용자 말(5차 MX-L1#20 무주택 7년·부양가족 2명 다시 묻기) */
+  { const seen = []; const TLc = { NAMES: ['chungyak'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async c => { seen.push(Object.assign({}, c.args)); return { ok: false, why: 'need', need: ['x'] }; } };
+    const go = async (txt, users, args) => { seen.length = 0; await V2.create({ gw: fakeGw([['chungyak', args]], () => '…').gw, E, TL: TLc }).handle(txt, null, { users, turns: users.slice(-2).map(u => ({ r: 'u', t: u })) }); return seen[0] || {}; };
+    const U = ['결혼 2년, 청약저축 본인 7년2개월, 성남 분당, 어떤 청약?', '무주택 3년이고 부양가족은 아내 1명이야', '아 무주택 3년이 아니라 4년이야'];
+    const a1 = await go('배우자 통장은 없어요', U, { nohome_years: 4, deps: 1, no_acc: 'y', spouse_none: 'y' });
+    const a2 = await go('배우자 통장은 없어요', U, { nohome_years: 4, deps: 1, acc_months: 86, spouse_none: 'y' });
+    const a3 = await go('제 통장은 없어요', ['결혼 2년, 성남 분당', '무주택 4년, 부양가족 1명'], { nohome_years: 4, deps: 1, no_acc: 'y' });
+    const a4 = await go('아내 통장은 3년 됐어요', U, { nohome_years: 4, deps: 1, acc_months: 36, spouse_acc_months: 36 });
+    const a6 = await go('무주택 3년이고 부양가족은 아내 1명이야', ['결혼 2년, 청약저축 본인 7년2개월'], { nohome_years: 3, deps: 2, acc_months: 86 });   // 6차 사전 시험: '아내'의 '아'가 숫자 찾기를 끊어 AI 의 2명을 통과시키던 것
+    const a7 = await go('부양가족은 아이 두 명이에요', ['무주택 5년, 통장 10년'], { nohome_years: 5, deps: 2, acc_years: 10 });
+    check('㉓-2 부양가족 값 대조: \'아내 1명\'에 AI 2명 → 사용자 말 1명 · \'아이 두 명\' 2명은 그대로', a6.deps === 1 && a7.deps === 2, { a6, a7 });
+    const long = ['무주택 7년이고 부양가족 2명이에요'].concat(Array.from({ length: 12 }, (_, i) => `질문 ${i + 1}: 근처 시세는?`));
+    const a5 = await go('그럼 내 청약 가점은?', long, { nohome_years: 7, deps: 2 });
+    check('㉓ 배우자 통장 없음 → 본인 7년 2개월(86달) 유지·본인 없음 아님 · 본인 없음은 그대로 · 배우자 기간은 본인 기간 아님 · 20턴 앞 말 유지',
+      a1.acc_months === 86 && a1.no_acc === undefined && a2.acc_months === 86 && a3.no_acc === 'y' && a4.acc_months === 86 && a4.spouse_acc_months === 36 && a5.nohome_years === 7 && a5.deps === 2, { a1, a2, a3, a4, a5 }); }
+  /* ㉔ 개인정보 합성 검사(ChatGPT 5차 판정 — ctx 후보 no·apt·name·danji 문자열 경로): 사용자 글·AI 인자·도구 결과 글자 어디에 전화·메일·동호수·번지가 섞여도
+     다음 턴 실제 요청 본문 전체(화면 → 서버로 나가는 JSON)에 그 값이 없음 */
+  { const TLp2 = { NAMES: ['budget_search', 'recent_trades'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async c => c.tool === 'budget_search'
+      ? { ok: true, value: { head: '후보 · 연락 010-9876-5432', items: [{ code: '11350', dong: '상계동', apt: '테스트 hong@test.com 101동 1203호', name: '산 12-3번지 집', no: '2026000123', price: 40000 }] }, basis: ['b'] }
+      : { ok: true, value: { band: '84㎡대', price: 40000, jeonse: 30000, note: '010-9876-5432' }, basis: ['b'] } };
+    const F = fakeGw([['budget_search', { deal: 'sale', region: '노원구 상계동 12-3', max: 40000 }], ['recent_trades', { danji: { code: '11350', dong: '상계동', apt: '우리집 101동 1203호 010-1234-5678', jibun: '12-3' }, area: 84 }]], () => '후보를 찾았어요.');
+    const H = V2.create({ gw: F.gw, E, TL: TLp2 });
+    const r1 = await H.handle('노원구 상계동 12-3번지 101동 1203호 사는데 연락처 010-1234-5678, hong@test.com 4억 아파트', null, {}); const n1 = F.sent.length;
+    await H.handle('전세 끼고 사면?', null, { turns: [{ r: 'u', t: '노원구 상계동 4억 아파트' }, { r: 'b', t: r1.msgs[0].hy.t }] });
+    const out = JSON.stringify((F.sent.slice(n1).find(b => b.start) || {}).start);   // 첫 요청(대화·직전 답 자료 — 이번 턴 도구 결과는 그 뒤 왕복)
+    const leak = ['1234-5678', '9876-5432', 'hong@', '1203', '101동', '12-3'].filter(x => out.indexOf(x) >= 0);
+    check('㉔ 다음 턴 요청 본문 전체에 전화·메일·동호수·번지 없음(단지 동·값은 남음)', !leak.length && /상계동/.test(out) && /40000/.test(out), { leak, ctx: (F.sent.slice(n1).find(b => b.start) || {}).start }); }
+  /* ㉕ 수익률: 예시 계산(보여 준 입력으로 도구가 계산)과 같은 건물 짝 통계를 다른 칸으로(ChatGPT 5차 M3-L20-2#16 — 2.7억·3천·월 90만인데 5.8%) */
+  { const HB = require('../assets/assistant-hybrid.js'), keep = HB.leaseStats;
+    HB.leaseStats = async () => ({ mode: 'stat', where: '해운대구 반여동', basis: '최근 1년 실거래', o: { sale: 27000, jeonse: 24500, wdep: 3000, wmon: 90, n: 27, jn: 79, wn: 47, ratio: 90.3, rb: 2, yld: 5.8, yb: 2 }, tbl: { cap: 'c', rows: [['a', 'b']] } });
+    let r; try { r = await AT.TOOLS.region_lease.run({ kind: 'offi', region: '부산 해운대구', dong: '반여동' }, E); } finally { HB.leaseStats = keep; }
+    const v = r.value, cv = v.calcView;
+    check('㉕ 예시 계산 4.5%(1,080만 ÷ 2억 4,000만)·총수익률 4.0% · 짝 통계 5.8%(짝 2곳·정의)는 따로 · 카드 결과 = 예시 값', v.example && v.example.net_yld === 4.5 && v.example.gross_yld === 4 && v.stat && v.stat.yield === 5.8 && v.stat.pairs === 2 && /중간값/.test(v.stat.def) && cv.result.value === '4.5%' && cv.rows.some(x => /짝 통계/.test(x.label) && x.value === '5.8%'), v); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })();

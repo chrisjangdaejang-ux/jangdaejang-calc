@@ -32,6 +32,13 @@ const env = (o) => Object.assign({ M, A, months: FX.months, dataAt: FX.updated, 
   check('① 화면 찾기가 이미 압도적 한 곳(dominant)으로 고른 경우도 value.note', r.ok && /거래가 가장 많은/.test(r.value.note || ''), r);
   r = await T.TOOLS.danji_find.run({ name: '잠실엘스' }, env({ findDanji: async () => ({ pick: DJ('잠실엘스'), cands: [] }) }));
   check('① 한 곳뿐이면 note 없음', r.ok && !r.value.note, r);
+  /* ① 대화 지역(region)으로 같은 이름 단지 고르기(5차 뒤 운영 J5 '벽산' — 성동·노원·금천 되묻기) · 지역에 둘 이상이면 그대로 되묻기 */
+  { const BS = (code, dong, n) => ({ code, dong, apt: '벽산', jibun: '', sd: 's00', n }), cs = [BS('11200', '금호동1가', 224), BS('11350', '상계동', 175), BS('11545', '시흥동', 153)];
+    const fd = async () => ({ pick: null, cands: cs }), sgg = { '11200': '성동구', '11350': '노원구', '11545': '금천구' };
+    const e2 = env({ findDanji: fd, sggName: c => sgg[c] || '' });
+    const a1 = await T.TOOLS.danji_find.run({ name: '벽산', region: '상계동' }, e2), a2 = await T.TOOLS.danji_find.run({ name: '벽산', region: '서울 노원구' }, e2), a3 = await T.TOOLS.danji_find.run({ name: '벽산' }, e2), a4 = await T.TOOLS.danji_find.run({ name: '벽산', region: '부산 해운대구' }, e2);
+    const e3 = env({ findDanji: async () => ({ pick: null, cands: cs.concat([BS('11350', '중계동', 100)]) }), sggName: c => sgg[c] || '' }), a5 = await T.TOOLS.danji_find.run({ name: '벽산', region: '노원구' }, e3), a6 = await T.TOOLS.danji_find.run({ name: '벽산', region: '노원구 중계동' }, e3);
+    check('① region: 동·구가 맞는 한 곳만 고름(note 로 밝힘) · 없거나 지역에 둘이면 되묻기', a1.ok && a1.value.dong === '상계동' && /대화 지역/.test(a1.value.note) && a2.ok && a2.value.dong === '상계동' && !a3.ok && a3.why === 'many' && !a4.ok && a4.why === 'many' && !a5.ok && a5.why === 'many' && a6.ok && a6.value.dong === '중계동', { a1, a2, a3: a3.why, a4: a4.why, a5: a5.why, a6: a6.value }); }
 
   /* ① recent_trades — 같은 평형 전세 중간값·전세가율 */
   const ru = FX.rent['11680'].units.find(u => u[1] === '은마' && u[2] === '84㎡대'), jr = ru[11].jr;
