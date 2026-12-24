@@ -633,7 +633,8 @@
       if (!cfg.on) return note({ ok: false, why: 'off' });
       const ad = ADAPTERS[cfg.provider];
       if (!ad || ad.id !== 'server' || !ad.ready(cfg)) return { ok: false, why: 'nolive' };
-      const start = build(req || {}), pick = pickModel(req || {}, 'chat'), defs = req && req.noTools ? [] : toolDefs();   // noTools: 비교 시험 '도구 없는 같은 모델'(v2 시험 브라우저만)
+      const start = build(req || {}), pick = req && (req.tier === 'luna' || req.tier === 'sol') ? { tier: req.tier, why: 'retry' } : pickModel(req || {}, 'chat'),   // tier: v2 재시도 때 다른 모델로(assistant-v2)
+        defs = req && req.noTools ? [] : toolDefs();   // noTools: 비교 시험 '도구 없는 같은 모델'(v2 시험 브라우저만)
       /* 숫자 확인 허용 글: 사용자 글 + 비서가 이미 보낸 소식 카드(k:'card' — 대표 12/8 '아침 카드 숫자를 이어서 설명') + 오늘 날짜 */
       const userTexts = [String((req && req.text) || '')].concat((req && req.turns || []).filter(x => x && (x.r === 'u' || x.k === 'card')).map(x => String(x.t || ''))).concat([String((req && req.today) || ''), String((req && req.known) || ''), String((req && req.ctab) || '')]);   // 조건표(사용자 말·비서가 앞서 말한 숫자)도 숫자 근거   // 기억한 조건(최근 대화 밖에서 사용자가 말한 현금·연봉)도 숫자 근거
       const results = [], srcs = [], lat = { srv: [], tool: 0, pre: +(req && req.preMs) || 0, preN: 0, preFail: '' };
@@ -775,7 +776,7 @@
     let s = JSON.stringify(o);
     if (s.length <= cap) return s;
     o = JSON.parse(s);
-    const HEAD = { ok: 1, why: 1, need: 1, ask: 1, note: 1 };
+    const HEAD = { ok: 1, why: 1, need: 1, ask: 1, note: 1 }, cut = {};
     for (let i = 0; i < 80 && s.length > cap; i++) {
       let best = null, bl = 0;
       const walk = (v, par, key, top) => {
@@ -788,9 +789,12 @@
       };
       walk(o, null, null, true);
       if (!best) break;
-      if (best.arr) best.v.length = Math.max(1, Math.ceil(best.v.length / 2));
+      if (best.arr) { const k = String(best.key), n0 = cut[k] ? cut[k][0] : best.v.length; best.v.length = Math.max(1, Math.ceil(best.v.length / 2)); cut[k] = [n0, best.v.length]; }
       else best.par[best.key] = best.v.slice(0, Math.max(160, Math.floor(best.v.length / 2))) + '…';
       o.trimmed = 1;
+      /* 줄인 목록이 있으면 몇 개 중 몇 개를 넣었는지 밝힘(7차 사전 V-G4: 30곳 표가 화면에 다 나오는데 AI 가 '8곳만 표시돼 나머지는 확인할 수 없다'고 말하던 것) */
+      o.trimmed_info = Object.keys(cut).map(k => `${k}: ${cut[k][0]}개 중 앞 ${cut[k][1]}개만 이 글에 넣었어요`).join(' · ') + (Object.keys(cut).length ? ' — 길이 때문에 AI 에게만 줄인 것이고, 사용자 화면 표에는 도구 결과가 모두 나와요. 일부만 보인다고 말하지 말고, 넣은 항목의 숫자만 쓰세요' : '');
+      if (!o.trimmed_info) delete o.trimmed_info;
       s = JSON.stringify(o);
     }
     if (s.length > cap) {
