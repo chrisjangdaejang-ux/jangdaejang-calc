@@ -73,6 +73,26 @@
       if (!g) return null;
       return { region: (sdN ? sdN + ' ' : '') + g, dong: R.dong };
     }
+    /* 도구가 돌려준 화면 재료(표 tbl·tbl2·접기 fold·후속 단추 quick·최근 거래 표 tradeTables·그래프 charts·계산표 calcViews)를 v1 과 같은 칸으로 — AI 글 아래에 같은 렌더러가 그림.
+       숫자는 도구 결과 그대로라 AI 글(숫자 검사 통과)과 같은 출처. 계산표는 사용자가 계산을 물었을 때만(대표 12/23 22:46) */
+    const TB_TOOLS = { budget_search: 1, cy_rules: 1, cy_scores: 1, redev_pick: 1, cy_notices: 1, cy_nearby: 1, switch_recommend: 1, region_rank: 1, nonres_rank: 1, region_lease: 1, area_trades: 1, market_lookup: 1, cy_special: 1 };
+    async function views(msg, results, t, E2) {
+      const HB = root.JDJ_HYBRID || (typeof require === 'function' ? (() => { try { return require('./assistant-hybrid.js'); } catch (e) { return null; } })() : null);
+      const AS = root.JDJ_ANSWER || (typeof require === 'function' ? (() => { try { return require('./answer-schema.js'); } catch (e) { return null; } })() : null);
+      const okR = (results || []).filter(x => x && x.r && x.r.ok);
+      const tbls = okR.filter(x => TB_TOOLS[x.tool] && x.r.tbl && Array.isArray(x.r.tbl.rows) && x.r.tbl.rows.length);
+      const dedupe = tb => { if (HB && HB.dupTbl && HB.stripDupMd && HB.dupTbl(tb, msg.hy.t)) msg.hy.t = HB.stripDupMd(msg.hy.t, tb); };
+      const bsr = tbls.filter(x => x.tool === 'cy_notices').pop() || tbls.pop();
+      if (bsr) { const v = bsr.r; if (Array.isArray(v.tradeTables)) msg.hy.tradeTables = v.tradeTables; dedupe(v.tbl); msg.hy.tbl = Object.assign({}, v.tbl); if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 7); }
+      if (bsr && bsr.tool === 'cy_notices') { const nb = tbls.filter(x => x.tool === 'cy_nearby').pop(); if (nb) { dedupe(nb.r.tbl); msg.hy.tbl2 = Object.assign({}, nb.r.tbl); } }
+      if (!bsr) { const qx = (results || []).filter(x => x && (x.tool === 'budget_search' || x.tool === 'nonres_rank') && x.r && Array.isArray(x.r.quick) && x.r.quick.length).pop(); if (qx) msg.hy.quick = qx.r.quick.slice(0, 5); }
+      const rvr = okR.filter(x => x.tool === 'redev_value' && x.r.value && Array.isArray(x.r.value.rows) && x.r.value.rows.length).pop();
+      if (rvr) { const v = rvr.r.value; msg.hy.tbl = { cap: v.cap || '재건축·재개발 투자 어림 — 추정, 가정은 아래', head: ['항목'].concat(v.cols || []), rows: v.rows, note: v.tnote || '' }; }
+      if (!msg.hy.tradeTables) { const own = okR.filter(x => Array.isArray(x.r.tradeTables) && x.r.tradeTables.length).pop(); if (own) msg.hy.tradeTables = own.r.tradeTables; }
+      if (!msg.hy.tradeTables && HB && HB._autoTrades) { const tt = await HB._autoTrades(results, E2).catch(() => null); if (tt && tt.length) msg.hy.tradeTables = tt; }
+      if (HB && HB.calcViewsOf && HB.CALC_Q && HB.CALC_Q.test(String(t || ''))) { const cv = HB.calcViewsOf(results); if (cv && cv.length) { msg.hy.calcViews = cv; if (HB.stripCalcDupMd) msg.hy.t = HB.stripCalcDupMd(msg.hy.t, cv); } }
+      if (AS && AS.chartsOf) { const ch = AS.chartsOf(results); if (ch && ch.length) msg.hy.charts = ch; }
+    }
     let last = null;   // 직전 답의 { key: 답 앞부분, ctx: 도구·조건·후보 요약 } — 이 대화 화면 안에서만(저장 안 함)
     /** 도구 결과 → 다음 턴에 넘길 짧은 사실(도구·인자·머리말·후보 6곳 핵심 값) */
     const ctxOf = results => results.filter(x => x && x.r && x.r.ok && x.tool).slice(0, 4).map(x => {
@@ -145,6 +165,7 @@
       const links = []; rs.forEach(x => ((x.ok && (x.links || (x.value && x.value.links))) || []).forEach(l => { if (l && l.href && !links.some(y => y.href === l.href) && links.length < 4) links.push(l); }));
       last = { key: mask(body).slice(0, 60), ctx: ctxOf(results) };
       const msg = { who: 'bot', hy: { kind: 'ai', v2: 1, t: body, links, asOf, src: src.slice(0, 4), tools: results.map(x => x && x.tool).filter(Boolean).slice(0, 12) } };
+      await views(msg, results, t, EV).catch(() => null);   // 도구 표·기간 접기·단추·최근 거래 표·그래프(v1 과 같은 렌더러 — 기간표 #606)
       return { msgs: [msg], hst: hst || null, trace: { v2: 1, chat: 1, live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed, tools: results.map(x => x.tool), res: results.map(x => ({ tool: x.tool, ok: !!(x.r && x.r.ok), why: x.r && x.r.why })), lat: r.lat } };
     }
     return { handle, contract, tidy };

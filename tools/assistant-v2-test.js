@@ -123,6 +123,12 @@ function fakeGw(calls, finalOf) {
     await V2.create({ gw: fakeGw([['region_lease', { kind: 'villa', region: '주엽동' }], ['comm_market', { region: '불광동' }]], () => '…').gw, E, TL: TLr }).handle('주엽동 빌라 전세가율이랑 불광동 상가 공실률', null, {});
     await V2.create({ gw: fakeGw([['region_lease', { kind: 'villa', region: '신사동' }]], () => '…').gw, E, TL: TLr }).handle('신사동 빌라 전세가율', null, {});
     check('⑮ 주엽동 → 경기도 고양시 일산서구 + dong 주엽동 · 불광동(dong 칸 없는 도구) → 서울특별시 은평구 불광동 · 신사동(여러 곳)은 그대로', JSON.stringify(seen) === JSON.stringify([['region_lease', '경기도 고양시 일산서구', '주엽동'], ['comm_market', '서울특별시 은평구 불광동', undefined], ['region_lease', '신사동', undefined]]), seen); }
+  /* ⑯ 도구 화면 재료(표·접기·단추·최근 거래 표)를 v1 과 같은 칸으로 — v2 기본 켜기 전 필수(기간표 #606) · 표 숫자는 도구 그대로 */
+  { const tb = { cap: '노원구 상계동 아파트 매매 5억 원 이하', head: ['단지', '매매'], rows: [['청암2단지', '4억 8,600만 원']], fold: 1, foldLabel: '최근 3개월·1년' };
+    const TLv = { NAMES: ['budget_search'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async () => ({ ok: true, value: { head: '후보 1곳', items: [{ apt: '청암2단지', price: 48600 }] }, basis: ['청암2단지 4억 8,600만 원'], tbl: tb, quick: [['~넓은 면적순', '넓은 면적순']], tradeTables: [{ cap: '최근 계약', rows: [['2026.11.20', '4억 8,600만 원']] }] }) };
+    const r = await V2.create({ gw: fakeGw([['budget_search', { deal: 'sale', region: '상계동', max: 50000 }]], () => '청암2단지가 4억 8,600만 원이에요.').gw, E, TL: TLv }).handle('상계동 5억 아파트', null, {});
+    const hy = r.msgs[0].hy;
+    check('⑯ v2 답에 도구 표(접기 fold 그대로)·후속 단추·최근 거래 표 · 표 숫자 = 도구 숫자 = AI 글 숫자', hy.tbl && hy.tbl.fold === 1 && hy.tbl.foldLabel === '최근 3개월·1년' && hy.tbl.rows[0][1] === '4억 8,600만 원' && hy.quick && hy.quick.length === 1 && Array.isArray(hy.tradeTables) && /4억 8,600만 원/.test(hy.t), hy); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })();
