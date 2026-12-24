@@ -113,6 +113,8 @@ details.term>div{display:block;width:100%;margin-top:6px;font-size:14px;font-wei
 .empty{background:var(--gray);border-radius:20px;padding:22px 20px;font-size:16px;color:var(--sub);line-height:1.6}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
 @media(max-width:560px){.stats{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.stats .stat:last-child{grid-column:1/-1}}
+/* PC 두 칸(입력 | 결과)일 때 결과 칸은 466px — 한 줄 세 칸(result.css)이면 한 칸 150px 라 '연소득 +1억 2,200만 원'(금액은 줄바꿈 안 됨)이 칸 밖으로 나가 화면이 옆으로 밀림(12/24 화면 점검) → 두 칸 */
+@media(min-width:881px){body:not(.rtop) .rf-keys.rf-keys{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}body:not(.rtop) .rf-keys.rf-keys>:last-child:nth-child(odd){grid-column:1/-1}body:not(.rtop) .rf-keys.rf-keys .v{font-size:clamp(17px,1.9vw,22px)}}
 .stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-width:0}
 .stat .k{font-size:13.5px;color:var(--sub2);font-weight:700}
 .stat .v{font-size:20px;font-weight:900;letter-spacing:-.03em;margin-top:2px;word-break:keep-all}
