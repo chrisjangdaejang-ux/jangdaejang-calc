@@ -109,6 +109,10 @@
    SITE_VERIFY_DAUM: 다음 웹마스터도구 PIN 코드 줄 전체('#DaumWebMasterTool:…'). 넣으면 robots.txt 맨 아래에 붙어요. */
 window.JDJ_SITE = {
   SITE_URL: 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc',
+  /* DATA_R2: 공개 자료(실거래·전월세·통계 파일)를 먼저 읽을 Cloudflare R2 주소(끝에 /). '' 이면 꺼짐 — 예전 GitHub Pages 주소(jangdaejang-data)만 읽어요.
+     바꾼 뒤 node tools/data-r2.js --apply 가 모든 화면의 JB 줄·sw.js 에 퍼뜨려요(화면은 이 파일보다 먼저 자료를 읽을 수 있어 값은 각 JB 줄에 들어감).
+     켜져 있어도 R2 가 실패하면(연결 실패·404·오류) 그 자료는 예전 주소로 자동 대체. 대표 지시 2026-12-25 07:43 'R2로 자료 옮겨' — engine scripts/r2_mirror.py · timing r2_mirror.yml */
+  DATA_R2: '',
   SITE_VERIFY_NAVER: '',
   SITE_VERIFY_GOOGLE: '',
   SITE_VERIFY_DAUM: '',

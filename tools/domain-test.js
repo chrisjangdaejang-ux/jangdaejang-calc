@@ -18,7 +18,7 @@ const rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const files = cp.execFileSync('git', ['-C', ROOT, 'ls-files', '-z'], { maxBuffer: 1 << 28 }).toString().split('\0').filter(Boolean)
   .filter(f => fs.existsSync(path.join(ROOT, f)));
 
-const CANON = "var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');";
+const DR2 = require('./data-r2.js'), CANON = DR2.canon(DR2.cfgR());   // JB 줄 정본 — 공개 자료 R2 주소(config DATA_R2)가 들어간 같은 글자(tools/data-r2.js)
 const ABS = /(?<!github\.io)\\?\/jangdaejang-(calc|data)\\?\//;
 
 /* ① 사이트 절대 경로 금지 */

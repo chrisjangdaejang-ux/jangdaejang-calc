@@ -219,7 +219,7 @@ check('⑦ 판정 이유 문장마다 출처 또는 기준(가격·잔금·실�
 check('⑦ 결과 아래 정보 제공 문구(권하거나 말리지 않아요)', /권하거나 말리지 않아요/.test(r1.note));
 
 /* ⑧ 들어오는 길·같은 화면 조각·개인정보 */
-const pg = read('bunyang/check/index.html'), vw = read('assets/adcheck-view.js'), gj = read('assets/guide.js'), gc = read('assets/guide-core.js'), scj = JSON.parse(read('assets/guide/scenarios.json'));
+const pg = read('bunyang/check/index.html'), vw = read('assets/adcheck-view.js').split(require('./data-r2.js').canon(require('./data-r2.js').cfgR())).join(''),   /* 공용 JB 줄(공개 자료 주소·R2 대체 표시만 sessionStorage 에 — 광고 글 아님)은 빼고 검사 */ gj = read('assets/guide.js'), gc = read('assets/guide-core.js'), scj = JSON.parse(read('assets/guide/scenarios.json'));
 check('⑧ 화면: 같은 조각 mount · 진단 틀 · 계산 파일', /JDJ_ADCHKV\.mount/.test(pg) && /adcheck-core\.js\?v=1/.test(pg) && /adcheck-view\.js\?v=1/.test(pg) && /diag\.js\?v=1/.test(pg) && /cy-plan\.js\?v=4/.test(pg) && /loan-rules\.js\?v=4/.test(pg));
 check('⑧ 길잡이: ad_check 시나리오 → 같은 조각(adcheck-view) mount', scj.sc.some(s => s.id === 'ad_check' && s.solve === 'adCheck' && s.cat === 'cy' && (s.ask || []).length === 0) && /r\.mount === 'adcheck'/.test(gj) && /adcheck: 'assets\/adcheck-view\.js\?v=1'/.test(gj) && /JDJ_ADCHKV\.mount\(el\.querySelector\('#gAdc'\)/.test(gj) && /S\.adCheck = /.test(gc));
 check('⑧ 길잡이 질문 「분양 문자 받았는데 괜찮은 조건이야?」', (() => { const G = require('../assets/guide-core.js'); const r = G.classify('분양 문자 받았는데 괜찮은 조건이야?', scj, { sgg: [], sido: [] }); return r.top && r.top.id === 'ad_check'; })());
