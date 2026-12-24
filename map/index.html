@@ -38,7 +38,7 @@
 <script src="../assets/near-core.js?v=3"></script>
 <script src="../assets/fac-view.js?v=1"></script>
 <script src="../assets/mine-core.js?v=29"></script>
-<script src="../assets/map-core.js?v=8"></script>
+<script src="../assets/map-core.js?v=9"></script>
 <script src="../assets/asst-deal-scope.js?v=10"></script>
 <script src="../assets/guide-core.js?v=82"></script>
 <script src="../assets/home-query.js?v=7"></script>
@@ -320,6 +320,7 @@ body.reg .cmpbar{display:none}
 .jm-b.dj .nm{font-size:11.5px;font-weight:600;color:var(--sub2);max-width:116px;overflow:hidden;text-overflow:ellipsis}
 .jm-b.dj .more{position:absolute;right:-12px;top:-12px;font-style:normal;font-size:11.5px;font-weight:800;color:#fff;background:var(--text);border-radius:999px;min-width:24px;height:24px;line-height:24px;padding:0 6px;text-align:center;box-shadow:0 0 0 2px #fff;font-variant-numeric:tabular-nums}
 .jm-b.dj.na .v{color:var(--sub3);font-weight:700;font-size:12.5px}
+.jm-b.dj .v small.ago{font-size:10.5px;font-weight:700;color:var(--sub3);margin-left:1px}.jm-b.dj.sel .v small.ago{color:rgba(255,255,255,.9)}
 .jm-b.dj.solid{color:#fff}
 .jm-b.dj.solid .v{color:#fff}
 .jm-b.dj.solid .nm{color:rgba(255,255,255,.92)}
@@ -771,7 +772,8 @@ function ensure(ids){
     Promise.all([J(DATA + id + '.json'), J(DATA + (sd.xy || id + '_xy.json'))]).then(([u, x]) => {
       if (!u || !x) { SD[id].st = 'err'; render(); if (FOC && FOC.want.length) focusResolve(); return; }
       const list = C.danjiList(u.units || [], x.xy || {}, id);
-      SD[id] = { st: 'ok', list, byKey: new Map(list.map(d => [d.key, d])) };
+      SD[id] = { st: 'ok', units: u.units || [], list, byKey: new Map(list.map(d => [d.key, d])) };
+      for (const g in GU) guApply(g);
       render();
       if (FOC && FOC.want.length) focusResolve();
       else if (PENDING && PENDING.sd === id) { const d = SD[id].byKey.get(PENDING.d); const b = PENDING.b; PENDING = null; if (d) { MAP.setView(d.lat, d.lng, Math.max(MAP.zoom(), 16)); SH.nopush = true; openCard(d, b); } }
@@ -780,6 +782,36 @@ function ensure(ids){
   return want;
 }
 let PENDING = null;
+/* ---------- 시세 목록의 모든 아파트 단지(pmap/{구}.json — 엔진 scripts/pmap.py, 대표 12/24 '지도에 시세 없는 단지가 왜 이리 많지?') ----------
+   sNN.json 은 미래가치 점수 단지만이라 서울 7,300여 단지 중 2,400곳만 지도에 있었어요. 동·단지 단계에서 화면에 보이는 구 파일만 받아
+   점수 없는 단지·평형도 시세(같은 계산: 최근 3개월 실거래 중간값, 없으면 마지막 거래 참고)로 보여 줘요. 파일이 없으면 예전처럼 점수 단지만. */
+let PMI = null;
+const GU = {}, GUP = {};
+const guFile = g => GUP[g] || (GUP[g] = J(DATA + 'pmap/' + g + '.json'));   // 같은 구 파일을 두 번 받지 않게(검색·강조·지도 이동이 함께 씀)
+function pmIndex(){
+  if (PMI === null) { PMI = 'wait'; J(DATA + 'pmap/index.json').then(j => { PMI = j && j.g ? j.g : 'err'; render(); }).catch(() => { PMI = 'err'; }); }
+  return PMI;
+}
+function ensureGu(codes){
+  let want = 0;
+  for (const g of codes) {
+    if (GU[g]) { if (GU[g].st === 'wait') want++; continue; }
+    GU[g] = { st: 'wait' }; want++;
+    guFile(g).then(j => { GU[g] = j && Array.isArray(j.units) ? { st: 'ok', j } : { st: 'err' }; if (guApply(g)) render(); if (FOC && FOC.want.length) focusResolve(); })
+      .catch(() => { GU[g] = { st: 'err' }; });
+  }
+  return want;
+}
+/** 받은 구 파일을 그 시·도 지도 자료에 한 번만 더함(시·도 자료가 아직이면 시·도 자료가 들어올 때 ensure 가 다시 부름) */
+function guApply(g){
+  const G = GU[g]; if (!G || G.st !== 'ok' || G.done) return false;
+  const id = sdOfCode(g), s = SD[id]; if (!s || s.st !== 'ok') return false;
+  G.done = true; C.mergeGu(s, G.j, id, IX.months.length); delete G.j;
+  return true;
+}
+/** 화면(동·단지 단계)에 보이는 구 파일 받기 → 받는 중인 수 */
+function guView(bb){ const ix = pmIndex(); return ix && typeof ix === 'object' ? ensureGu(C.gusIn(ix, bb, 0.1)) : 0; }
+const guReady = code => { const G = GU[code]; return !PMI || PMI === 'err' || (PMI !== 'wait' && !PMI[code]) || (G && (G.st === 'err' || G.done)); };
 function viewIds(bb){ const ids = C.sidosIn(GEO, bb); return ids || IX.sido.map(s => s.id); }
 
 /* ---------- 말풍선 그리기 ---------- */
@@ -854,6 +886,8 @@ function walls(){
 const TW = C.textW;
 /* 말풍선 자리(지도 좌표 px) 어림 — CSS .jm-b.* 크기와 맞춤 */
 function gpBox(o){ const w = Math.max(56, TW(o.name, 13), TW(o.v, 12.5), TW(o.sub, 11)) + 20, h = 9 + 17 + (o.v ? 16 : 0) + (o.sub ? 14 : 0); return { l: o.x - w / 2, t: o.y - h / 2, r: o.x + w / 2, b: o.y + h / 2 }; }
+/* 겹칠 때 대표로 먼저 보일 단지: 거래 수, 시세 보기에서는 최근 3개월 시세가 있는 단지를 3배로(마지막 거래만 있는 단지가 최근 시세 단지를 가리지 않게) */
+const djW = it => (it.d.n || 0) * (S.mode === 'price' && it.b && it.b.price > 0 ? 3 : 1);
 function djBox(x, y, main, badge, name, more){
   const w = Math.max(TW(main, 14) + (badge ? TW(badge, 11.5) + 12 : 0), name ? Math.min(110, TW(name, 11.5)) : 0) + 18, h = 9 + 18 + (name ? 15 : 0);
   return { l: x - w / 2, t: y - 7 - h - (more ? 12 : 0), r: x + w / 2 + (more ? 12 : 0), b: y };
@@ -924,11 +958,11 @@ function render(){
     }
     msg = wait ? '구별 미래가치 순위 자료를 불러오는 중이에요…' : S.mode === 'price' ? INFO('구 전체 아파트 평당가(전용 3.3㎡당, 최근 3개월 실거래 중간값)예요.', '평당가 기준', '구별 평당가 · 최근 3개월 실거래') : S.mode === 'jr' ? INFO('구 전체 아파트 전세가율(집값 대비 전셋값)이에요.', '전세가율 기준', '구별 전세가율(집값 대비 전셋값)') : INFO('구별 미래가치 순위(같은 시·도 안 지역 흐름 점수)예요. 구를 누르면 이유가 보여요. 파랑 상위권 · 회색 중위권 · 주황 하위권', '순위 기준', '구별 미래가치 순위 · 누르면 이유');
   } else {
-    const ids = viewIds(bb), wait = ensure(ids);   // (djc·showName 은 아래 겹침 정리 뒤 말풍선으로)
-    const items = [], fo = FOPT(), jgCodes = new Set();   // jgCodes: 전세가율 구간을 골랐는데 아직 구 파일을 안 받은 구
+    const ids = viewIds(bb), wait = ensure(ids), guWait = S.mode === 'fv' ? 0 : guView(bb);   // (djc·showName 은 아래 겹침 정리 뒤 말풍선으로) · 미래가치 보기는 점수 단지만이라 구 파일 안 받음
+    const items = [], fo = S.mode === 'fv' ? Object.assign({ model: true }, FOPT()) : FOPT(), jgCodes = new Set();   // jgCodes: 전세가율 구간을 골랐는데 아직 구 파일을 안 받은 구
     for (const id of ids) {
       const s = SD[id]; if (!s || s.st !== 'ok') continue;
-      for (const d of s.list) { if (!C.inBox(bb, d.lat, d.lng, 0.15)) continue; if (S.jg && (!HJ[d.code] || HJ[d.code] === 'wait')) jgCodes.add(d.code); if (HQQ && (HQQ._none || !hqOk(d))) continue; const b = C.pick(d, IX.months, fo); if (b) items.push({ d, b }); }
+      for (const d of s.list) { if (!C.inBox(bb, d.lat, d.lng, 0.15)) continue; if (S.mode === 'fv' && d.x) continue; if (S.jg && (!HJ[d.code] || HJ[d.code] === 'wait')) jgCodes.add(d.code); if (HQQ && (HQQ._none || !hqOk(d))) continue; const b = C.pick(d, IX.months, fo); if (b) items.push({ d, b }); }
     }
     /* 전세가율 보기: 내 집 시세와 같은 기준 값으로 바꿔 씀(구 파일을 받는 중이면 잠시 '불러오는 중') */
     let jrWait = jgCodes.size ? ensureHJ([...jgCodes]) : 0;
@@ -944,7 +978,7 @@ function render(){
       msg = S.mode === 'price' ? INFO('동별 단지 평균 평당가예요. 동을 누르면 단지가 보여요.', '평당가 기준', '동별 평균 평당가 · 누르면 단지') : S.mode === 'fv' ? INFO('동별 단지 미래가치 점수 평균이에요. 동을 누르면 단지가 보여요.', '점수 기준', '동별 평균 점수 · 누르면 단지') : INFO('동별 단지 전세가율 평균이에요. 동을 누르면 단지가 보여요.', '전세가율 기준', '동별 평균 전세가율 · 누르면 단지');
     } else {
       const sz = MAP.size(), pts = [];
-      for (const it of items) { const p = MAP.project(it.d.lat, it.d.lng); if (p.x < -60 || p.y < -60 || p.x > sz.w + 60 || p.y > sz.h + 60) continue; pts.push({ x: p.x, y: p.y, w: it.d.n + (isFoc(it.d) || (SEL && SEL.d && SEL.d.key === it.d.key) ? 1e9 : 0), it }); }
+      for (const it of items) { const p = MAP.project(it.d.lat, it.d.lng); if (p.x < -60 || p.y < -60 || p.x > sz.w + 60 || p.y > sz.h + 60) continue; pts.push({ x: p.x, y: p.y, w: djW(it) + (isFoc(it.d) || (SEL && SEL.d && SEL.d.key === it.d.key) ? 1e9 : 0), it }); }
       const big = z >= 15, cells = C.gather(pts, big ? 92 : 50, big ? 44 : 46);
       showName = z >= 16;
       for (const c of cells) {
@@ -954,13 +988,14 @@ function render(){
           continue;
         }
         const { d, b } = c.list[0].it, main = C.mainText(S.mode, b), badge = S.mode !== 'fv' && b.fv != null ? String(b.fv) : '';
+        const old = !main && S.mode === 'price' ? C.oldText(b) : '', oldAt = old ? C.ymShort(b.last.at) + ' 거래' : '';
         const sel = !!(SEL && SEL.d && SEL.d.key === d.key) || isFoc(d);
-        djc.push({ d, b, main, list: c.list, p: (sel ? 1e7 : 0) + (d.n || 0), box: djBox(c.list[0].x, c.list[0].y, main || '최근 거래 없음', badge, showName ? d.apt : '', c.list.length > 1) });
+        djc.push({ d, b, main, old, oldAt, list: c.list, p: (sel ? 1e7 : 0) + djW(c.list[0].it), box: djBox(c.list[0].x, c.list[0].y, main || (old ? old + ' ' + oldAt : '최근 거래 없음'), badge, showName ? d.apt : '', c.list.length > 1) });
       }
-      LROWS = items.map(({ d, b }) => ({ k: d.key, name: d.apt, sub: `${sggName(d.code)} ${d.dong} · ${b.band}`, v: C.mainText(S.mode, b) || (S.mode === 'price' ? '최근 거래 없음' : '자료 없음'), p: d.n || 0, num: S.mode === 'fv' ? b.fv : S.mode === 'jr' ? b.jr : b.price, tap: () => openCard(d) }));
+      LROWS = items.map(({ d, b }) => ({ k: d.key, name: d.apt, sub: `${sggName(d.code)} ${d.dong} · ${b.band}`, v: C.mainText(S.mode, b) || (S.mode === 'price' ? (C.oldText(b) ? `${C.oldText(b)}(${C.ymShort(b.last.at)} 거래)` : '최근 거래 없음') : '자료 없음'), p: d.n || 0, num: S.mode === 'fv' ? b.fv : S.mode === 'jr' ? b.jr : b.price, tap: () => openCard(d) }));
       msg = items.length ? (S.mode === 'jr' ? INFO('단지 전세가율 = 같은 평형 최근 3개월 전세 중간값 ÷ 매매 중간값이에요(내 집 시세와 같은 기준).', '전세가율 기준', '전세가율 = 전세 ÷ 매매(최근 3개월)') : '') : (wait ? '' : (S.size || S.price || S.age || S.stn) ? '이 화면에 고른 조건(평형·가격대·준공·역 거리)에 맞는 단지가 없어요.' : '이 화면에는 표시할 단지가 없어요.');
     }
-    if (wait) msg = '단지 자료를 불러오는 중이에요…';
+    if (wait || (guWait && !items.length)) msg = '단지 자료를 불러오는 중이에요…';
     else if (jrWait) msg = '전세가율 자료를 불러오는 중이에요…';
     else if (ids.some(id => SD[id] && SD[id].st === 'err')) msg = '일부 지역 자료를 불러오지 못했어요. 잠시 뒤 지도를 다시 움직여 주세요.';
   }
@@ -995,9 +1030,9 @@ function render(){
   for (const c of C.settle(djc, W, 3).map(c => (W.push(c.box), c))) {
     const more = c.list.length - 1;
     if (c.cl) { const { lat, lng } = c; pin(next, 'C' + Math.round(lat * 2e3) + ',' + Math.round(lng * 2e3) + ',' + c.list.length, { lat, lng, cls: 'cl', html: `<b>${c.list.length}</b><small>단지</small>`, z: 600, tap: () => MAP.zoomBy(2, lat, lng) }); continue; }
-    const { d, b, main } = c, t = C.tone(b.fv), solid = S.mode === 'fv';
+    const { d, b, main, old, oldAt } = c, t = C.tone(b.fv), solid = S.mode === 'fv';
     const badge = S.mode !== 'fv' && b.fv != null ? `<i class="${t}">${b.fv}</i>` : '';
-    const html = `<span class="v">${badge}${esc(main || (S.mode === 'price' ? '최근 거래 없음' : '자료 없음'))}</span>${showName ? `<span class="nm">${esc(d.apt)}</span>` : ''}`
+    const html = `<span class="v">${badge}${old ? `${esc(old)}<small class="ago">${esc(oldAt)}</small>` : esc(main || (S.mode === 'price' ? '최근 거래 없음' : '자료 없음'))}</span>${showName ? `<span class="nm">${esc(d.apt)}</span>` : ''}`
       + (more ? `<em class="more" data-more="1" title="가까이 보면 ${more}곳 더 보여요">+${more}</em>` : '');
     const cls = 'dj' + (solid ? ' solid ' + t : !main ? ' na' : '') + (SEL && SEL.d && SEL.d.key === d.key ? ' sel' : '') + (isFoc(d) ? ' foc' : '');
     pin(next, 'A' + d.sd + d.key, { lat: d.lat, lng: d.lng, cls, html, z: Math.min(900, d.n), tap: e => { if (e && e.target && e.target.closest && e.target.closest('[data-more]')) MAP.zoomBy(2, d.lat, d.lng); else openCard(d); } });
@@ -1610,11 +1645,11 @@ function openCard(d, band, keep){
   const inCmp = loadCmp().some(x => C.cmpId(x) === C.cmpId(d));
   /* 순서(핵심 먼저, 대표 12/6 화면 배열 원칙 engine #49): 이름 → 평형 → 최근 시세·전세가율(·미래가치 점수가 있을 때만) → 최근 실거래 → 시세 흐름 → 학군·생활·단지 시설(뒤늦게 불러와도 실거래를 밀어내지 않음) → 매물 평가 */
   $('sheet').innerHTML = `<div class="grab"></div><div class="hd"><h2>${esc(d.apt)}</h2>${window.JDJ_WATCH ? JDJ_WATCH.star({ sd: d.sd, code: d.code, dong: d.dong, jibun: d.jibun || '', apt: d.apt, band: b.band }, { small: true }) : ''}<button type="button" class="x" aria-label="닫기">×</button></div>
-    <p class="pk">${esc(b.band)} · ${b.price > 0 ? `<b>${esc(M.won(b.price))}</b>` : '최근 3개월 거래 없음'}</p>
+    <p class="pk">${esc(b.band)} · ${b.price > 0 ? `<b>${esc(M.won(b.price))}</b>` : esc(C.quietText(b, IX.months))}</p>
     <p class="meta">${esc(meta)}</p>
     ${d.bands.length > 1 ? `<div class="bands" role="group" aria-label="평형">${d.bands.map(u => `<button type="button" data-b="${esc(u[3])}" class="${u[3] === b.band ? 'on' : ''}" aria-pressed="${u[3] === b.band}">${esc(u[3])}</button>`).join('')}</div>` : ''}
     <dl class="kv">
-      <dt>최근 시세</dt><dd>${b.price > 0 ? `<b>${esc(M.won(b.price))}</b><span class="ppy">${esc(C.ppyText(b.ppy))}</span><small>${esc(M.ymLabel(b.at))} 기준 · 최근 3개월 실거래 중간값</small>` : '최근 3개월 실거래가 없어요<small>아래 최근 실거래에서 지난 거래를 볼 수 있어요</small>'}</dd>
+      <dt>최근 시세</dt><dd>${b.price > 0 ? `<b>${esc(M.won(b.price))}</b><span class="ppy">${esc(C.ppyText(b.ppy))}</span><small>${esc(M.ymLabel(b.at))} 기준 · 최근 3개월 실거래 중간값</small>` : (b.last ? `${esc(C.quietText(b, IX.months))}이에요<small>참고: 마지막 거래 ${esc(M.ymLabel(b.last.at))} ${esc(M.won(b.last.price))} · 실거래 자료 ${esc(M.ymLabel(IX.months[IX.months.length - 1]))}까지 기준 · 아래 최근 실거래에서 거래를 볼 수 있어요</small>` : '최근 3년 실거래가 없어요<small>아래 최근 실거래에서 지난 거래를 볼 수 있어요</small>')}</dd>
       <dt class="jrr">전세가율</dt><dd class="jrr" id="jrV"><small>불러오는 중이에요…</small></dd>
       ${b.fv != null ? `<dt>미래가치</dt><dd><div class="fvrow"><span class="fvb ${C.tone(b.fv)}">${b.fv}점</span><span class="head">${esc(head || '100점 만점, 앞으로 2년 같은 시·도 아파트와 비교한 점수예요.')}</span></div>${cfo ? `<small class="cfl cf-${cfo.lv}">${esc(window.JDJ_CONF.line(cfo))}</small>` : ''}</dd>` : ''}
     </dl>
@@ -1732,6 +1767,9 @@ async function focusInit(){
   const sds = F.items.length ? [...new Set(F.items.map(x => x.sd))] : (F.g && sdOfCode(F.g) ? [sdOfCode(F.g)] : []);
   const XY = {};
   await Promise.all(sds.map(id => { const sd = IX.sido.find(s => s.id === id); return sd ? J(DATA + (sd.xy || id + '_xy.json')).then(x => { XY[id] = (x && x.xy) || {}; }) : null; }));
+  /* 점수 단지가 아니어서 sNN_xy 에 없는 단지: 그 구의 시세 목록 단지 좌표(pmap/{구}.json, 공개 주소 좌표)로 — 예전엔 '동 가운데'로만 열렸어요 */
+  const guNeed = [...new Set(F.items.filter(it => !(XY[it.sd] || {})[xyKey(it.d)]).map(it => String(it.d).split('|')[0]).concat(F.g && !F.ll ? [String(F.g)] : []))].filter(g => /^\d{5}$/.test(g));
+  if (guNeed.length) await Promise.all(guNeed.map(g => guFile(g).then(j => { if (!j || !j.xy) return; ensureGu([g]); const id = sdOfCode(g); XY[id] = Object.assign({}, j.xy, XY[id] || {}); })));
   FOC = { keys: new Set(), want: [], pt: null, miss: [] };
   const pts = [];
   if (F.items.length) {
@@ -1764,6 +1802,7 @@ async function focusInit(){
 function focusResolve(){
   if (!FOC || !FOC.want.length) return;
   if (FOC.want.some(it => !SD[it.sd] || SD[it.sd].st === 'wait')) return;
+  if (FOC.want.some(it => { const d = SD[it.sd].byKey && SD[it.sd].byKey.get(it.d), g = String(it.d).split('|')[0]; return !d && !guReady(g) && (ensureGu([g]), true); })) return;   // 점수 없는 단지: 구 파일을 받으면 ensureGu 가 다시 부름
   const got = FOC.want.map(it => ({ it, d: SD[it.sd] && SD[it.sd].byKey ? SD[it.sd].byKey.get(it.d) : null }));
   FOC.got = got; FOC.want = [];
   render();
@@ -1948,8 +1987,8 @@ async function runSearch(){
   if (!q) { out.innerHTML = ''; return; }
   const sq = sidoFromQuery(q), ids = sq ? [sq.id] : [...new Set([centerSido(), ...Object.keys(SD).filter(id => SD[id].st === 'ok')].filter(Boolean))];
   const text = sq ? sq.rest : q;
-  const w1 = ensure(ids), w2 = ensurePrice(ids);
-  if (w1 || w2) { out.innerHTML = '<li class="msg">단지 목록을 불러오는 중이에요…</li>'; clearTimeout(qt); qt = setTimeout(runSearch, 400); return; }
+  const w1 = ensure(ids), w2 = ensurePrice(ids), w3 = pmIndex() === 'wait' ? 1 : 0;   // 구 색인(작음)이 있어야 시세 목록 단지도 지도로 엶
+  if (w1 || w2 || w3) { out.innerHTML = '<li class="msg">단지 목록을 불러오는 중이에요…</li>'; clearTimeout(qt); qt = setTimeout(runSearch, 400); return; }
   const res = [], seen = new Set();
   for (const id of ids) {
     const s = SD[id], p = PLIST[id];
@@ -1968,7 +2007,9 @@ async function runSearch(){
     const where = `${esc(sdn(x.id))} ${esc(sggName(d.code))} ${esc(d.dong)}`;
     if (x.m) return `<li><button type="button" data-sd="${x.id}" data-k="${esc(d.key)}"><b>${esc(d.apt)}</b><small>${where}${by}</small>${via}</button></li>`;
     const url = C.mineUrl({ sd: x.id, key: d.key }, (d.bands.find(u => u[3] === '84㎡대') || d.bands.slice().sort((a, b) => b[5] - a[5])[0] || [])[3]);
-    return `<li><button type="button" data-href="${esc(url)}"><b>${esc(d.apt)}</b><small>${where} · 시세 보기(점수 자료 없음, 최근 3년 거래 ${d.n.toLocaleString()}건)</small>${via}</button></li>`;
+    const onMap = PMI && typeof PMI === 'object' && PMI[d.code];   // 시세 목록 단지도 지도에(구 파일) — 지도 자료가 없는 곳만 시세 화면으로
+    if (onMap) return `<li><button type="button" data-sd="${x.id}" data-k="${esc(d.key)}" data-g="${esc(d.code)}" data-href2="${esc(url)}"><b>${esc(d.apt)}</b><small>${where} · 최근 3년 거래 ${d.n.toLocaleString()}건</small>${via}</button></li>`;
+    return `<li><button type="button" data-href="${esc(url)}"><b>${esc(d.apt)}</b><small>${where} · 시세 보기(최근 3년 거래 ${d.n.toLocaleString()}건)</small>${via}</button></li>`;
   };
   const regs = regionRows(q);
   if (res.length || regs.length) { showSearchResults(out, q, regs.map(regionRow).join('') + res.slice(0, 12 - regs.length).map(row).join('')); return; }
@@ -2022,7 +2063,16 @@ $('sres').addEventListener('click', e => {
   const rg = e.target.closest('button[data-rlat]'); if (rg) { $('sres').innerHTML = ''; $('q').blur(); MAP.setView(+rg.dataset.rlat, +rg.dataset.rlng, +rg.dataset.rz); if (window.jdjStat) jdjStat('feature_use', {feature:'map_search_region'}); return; }
   const h = e.target.closest('button[data-href]'); if (h) { if (window.jdjStat) jdjStat('feature_use', {feature:'map_search_price'}); location.href = h.dataset.href; return; }
   const b = e.target.closest('button[data-k]'); if (!b) return;
-  const s = SD[b.dataset.sd], d = s && s.byKey.get(b.dataset.k); if (!d) return;
+  const s = SD[b.dataset.sd], d = s && s.byKey.get(b.dataset.k);
+  if (!d) {                                                     // 시세 목록 단지: 그 구 지도 자료를 받은 뒤 그 자리로(받지 못하거나 좌표가 없으면 시세 화면으로)
+    const g = b.dataset.g, sd = b.dataset.sd, k = b.dataset.k, href = b.dataset.href2; if (!g) return;
+    ensure([sd]); ensureGu([g]); b.querySelector('small').textContent = '지도에서 찾는 중이에요…';
+    (function wait(n){ const S2 = SD[sd], d2 = S2 && S2.st === 'ok' && S2.byKey.get(k);
+      if (d2) { $('sres').innerHTML = ''; $('q').blur(); MAP.setView(d2.lat, d2.lng, 17); openCard(d2); if (window.jdjStat) jdjStat('feature_use', {feature:'map_search'}); return; }
+      if (n < 40 && !(S2 && S2.st === 'err') && !(GU[g] && (GU[g].st === 'err' || GU[g].done))) return setTimeout(() => wait(n + 1), 250);
+      if (href) location.href = href; })(0);
+    return;
+  }
   $('sres').innerHTML = ''; $('q').blur();
   MAP.setView(d.lat, d.lng, 17); openCard(d);
   if (window.jdjStat) jdjStat('feature_use', {feature:'map_search'});
