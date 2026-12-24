@@ -54,7 +54,7 @@ const sha32 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest(
   let r = S.pushSub({ e: ENEW, m: 1, g: [], pv: 0, s: SES_OWNER, k: JSON.parse(KEY) });
   check('① 대표 카카오 세션으로 지금 주소 알림 → NEW 대표=1 · 응답 o:1', r.ok && r.id === INEW && r.o === 1 && Number(S.rows[1][8]) === 1, r);
   check('① 고정 대표 번호(PUSH_TEST_DEVICE_ID)도 NEW 로 옮김 · 기록 device:bind', S.props.PUSH_TEST_DEVICE_ID === INEW && S.notes.some(x => /^device:bind /.test(x)), S.notes);
-  check('② 08:00 원고 대상 = 대표 기기 모두(OLD·NEW)', S.targets().map(t => t.id).sort().join() === [IOLD, INEW].sort().join(), S.targets());
+  check('② v220 08:00 원고 대상 = 대표 기기 1대(대표이면서 고정 번호인 NEW — OLD 는 대표 표시가 남아도 안 보냄)', S.targets().map(t => t.id).join() === INEW, S.targets());
   check('② 공용 원고(dy)는 대표 기기에 안 감(대표 원고와 겹치지 않게)', S.daily().items.length === 0 && S.daily().owner === 2, S.daily());
   let S2 = mkServer(); r = S2.pushSub({ e: ENEW, m: 1, g: [], pv: 0, s: SES_OTHER });
   check('① v168: 대표 아닌 카카오 세션은 대표가 되지 않음 · 고정 번호 그대로', r.ok && r.o === 0 && Number(S2.rows[1][8]) === 0 && S2.props.PUSH_TEST_DEVICE_ID === IOLD, r);
@@ -91,12 +91,12 @@ const sha32 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest(
 
   /* ④ 08:20 미수신 → 한 번 다시 */
   const items = S.targets();
-  check('④ 다시 보낼 기기 = 대표 기기 중 수신 확인 없는 기기', S.ownerResendPlan({ recvBy: [] }, items).length === 2 && S.ownerResendPlan({ recvBy: [INEW.slice(0, 6)], recv: 0 }, items).map(t => t.id).join() === IOLD);
+  check('④ v220 접수된 원고는 수신 확인이 없어도 다시 보낼 기기 0대(ownerResendPlan 항상 [])', S.ownerResendPlan({ recvBy: [] }, items).length === 0 && S.ownerResendPlan({ recvBy: [INEW.slice(0, 6)], recv: 0 }, items).length === 0);
   check('④ 이미 다시 보냈거나 받은 원고는 다시 안 보냄', S.ownerResendPlan({ resent: 1 }, items).length === 0 && S.ownerResendPlan({ recv: T }, items).length === 0);
   S.props.PUSH_TEST_LEDGER = JSON.stringify([Object.assign(E(T, []), { day: '2026-12-23' })]);
   Date.now = () => T + 19 * 60000;
   try { r = S.pushOmNoAck({ mid: MID, msha: MSHA }); } finally { Date.now = realNow; }
-  check('④ 서버 pushOmNoAck: 경보 + 다시 보낼 대표 기기 목록(대표=1 기기만)', r.ok && r.alerted && r.resend.map(t => t.id).sort().join() === [IOLD, INEW].sort().join(), r);
+  check('④ v220 서버 pushOmNoAck: 경보만 · 다시 보낼 목록 없음([])', r.ok && r.alerted && Array.isArray(r.resend) && r.resend.length === 0, r);
   r = S.pushOmResent({ mid: MID, msha: MSHA, n: 2, okN: 2, to: [IOLD, INEW] });
   const r2 = S.pushOmResent({ mid: MID, msha: MSHA, n: 2, okN: 2, to: [IOLD, INEW] });
   L = JSON.parse(S.props.PUSH_TEST_LEDGER);
@@ -123,7 +123,11 @@ const sha32 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest(
   };
   r = await M.morning(envW, Date.parse('2026-12-23T08:00:30+09:00'), { phase: 'send', om, gas, sendOne: async t => { sent.push(t.id); return { ok: true }; } });
   const fin = calls.find(b => b.action === 'pushOmLedger' && !b.claim);
-  check('② Cloudflare 08:00: 대표 기기 두 곳 모두 보냄 · 결과에 기기 번호(to)', r.act === 'send' && r.n === 2 && sent.join() === [IOLD, INEW].join() && fin && fin.to.join() === [IOLD, INEW].join(), { r, fin });
+  check('② wk15 Cloudflare 08:00: 서버가 2대를 주면(예전 서버) 한 대에도 안 보냄 · 칸도 안 잡음', r.act === 'skip' && r.why === 'targets_not_one' && sent.length === 0 && !calls.some(b => b.action === 'pushOmLedger'), { r, calls: calls.map(b => b.action) });
+  { const c1 = [], s1 = []; const g1 = async b => { c1.push(b); return b.action === 'pushOmTargets' ? { ok: true, items: [{ id: INEW, e: ENEW, p: 'p', a: 'a' }] } : gas(b); };
+    r = await M.morning(envW, Date.parse('2026-12-23T08:00:30+09:00'), { phase: 'send', om, gas: g1, sendOne: async t => { s1.push(t.id); return { ok: true, code: 201 }; } });
+    const f1 = c1.find(b => b.action === 'pushOmLedger' && !b.claim);
+    check('② wk15 Cloudflare 08:00: 정해진 대표 기기 1대에만 보냄 · 결과에 기기 번호(to)', r.act === 'send' && r.n === 1 && s1.join() === INEW && f1 && f1.to.join() === INEW && f1.n === 1, { r, f1 }); }
   /* 08:20 */
   const T8 = Date.parse('2026-12-23T08:01:00+09:00'), c2 = [], s2 = [];
   const gas2 = async b => {
@@ -134,7 +138,7 @@ const sha32 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest(
   };
   r = await M.omAckCheck(envW, T8 + 19 * 60000, { gas: gas2, om, sendOne: async (t, body) => { s2.push({ id: t.id, body: JSON.parse(body) }); return { ok: true }; } });
   const rs = c2.find(b => b.action === 'pushOmResent');
-  check('④ Cloudflare 08:20: 경보 → 서버가 고른 대표 기기에 같은 원고(같은 id·해시) 한 번 → pushOmResent', s2.length === 1 && s2[0].id === INEW && s2[0].body.mid === MID && s2[0].body.msha === om.sha256 && s2[0].body.t === 'om' && rs && rs.okN === 1 && rs.to.join() === INEW && r.r.indexOf('resent:1/1') >= 0, { r, s2, rs });
+  check('④ wk15 Cloudflare 08:20: 경보만 — 예전 서버가 resend 목록을 줘도 같은 원고를 다시 보내지 않음 · pushOmResent 없음', s2.length === 0 && !rs && r.r.join() === 'alerted', { r, s2 });
   const c3 = []; r = await M.omAckCheck(envW, T8 + 19 * 60000, { gas: async b => { c3.push(b); return b.action === 'pushTestStatus' ? { ok: true, ledger: [{ day: '2026-12-23', status: 'accepted', mid: MID, msha: om.sha256, at: T8, done: T8 }] } : { ok: true, alerted: true }; }, om, sendOne: async () => { throw Error('보내면 안 됨'); } });
   check('④ 예전 서버(다시 보낼 목록 없음)면 다시 보내지 않음', !c3.some(b => b.action === 'pushOmResent'), c3);
 

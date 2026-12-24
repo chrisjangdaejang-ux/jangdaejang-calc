@@ -33,7 +33,8 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const E = (status, at, x) => Object.assign({ mid: om.id, msha: sha, status, at }, x || {});
   check('① 이미 받음(accepted) → 안 보냄', M.sendSkip(st([E('accepted', T0 - 3e5)]), om, T0) === 'already_sent');
   check('① 10분 안의 보내는 중(claimed) → 다른 실행이 보내는 중', M.sendSkip(st([E('claimed', T0 - 3e5)]), om, T0) === 'busy');
-  check('① 10분 지난 보내는 중(예전 길이 칸만 잡고 못 보냄) → 막지 않음', M.sendSkip(st([E('claimed', T0 - 11 * 6e4)]), om, T0) === '');
+  check('① v220·wk15 10분 지난 보내는 중(결과 불명 — 보냈을 수도 있음) → 그래도 다시 안 보냄(busy)', M.sendSkip(st([E('claimed', T0 - 11 * 6e4)]), om, T0) === 'busy' && M.sendSkip(st([E('claimed', T0 - 3 * 3600e3)]), om, T0) === 'busy');
+  check('① wk15 결과 불명(unknown) → 다시 안 보냄 · 명시적 실패 세 번이면 그만', M.sendSkip(st([E('unknown', T0 - 6e4)]), om, T0) === 'unknown' && M.sendSkip(st([E('failed', 1), E('failed', 2), E('failed', 3)]), om, T0) === 'retry_limit');
   check('① 실패 기록·다른 원고 기록은 막지 않음', M.sendSkip(st([E('failed', T0 - 6e4), { mid: 'owner-20261219-v2', msha: 'f'.repeat(64), status: 'accepted', at: T0 }]), om, T0) === '');
   check('① 서버·기기 문제 보류(hold:server_…)는 막지 않음 — 12/18 예전 길 device_not_unique 기록', M.sendSkip(st([], [{ mid: om.id, result: 'hold:server_device_not_unique_or_inactive' }]), om, T0) === '');
   check('① 원고 내용 검사 보류는 그대로 막음', M.sendSkip(st([], [{ mid: om.id, result: 'hold:숫자 출처 확인 실패' }]), om, T0) === 'gate_hold');
@@ -55,7 +56,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('① 결과 기록이 두 번 실패해도 세 번째에 남김', r.act === 'send' && r.recorded === true && f.calls.filter(x => x.action === 'pushOmLedger' && !x.claim).length === 3, r);
   o = { ledger: [E('claimed', T0 - 20 * 6e4, { via: 'gh' })] }; f = fake(o); sent = [];
   r = await M.morning(env, T0 + 10 * 6e4, { om, gas: f.gas, sendOne: sendOk(sent) });
-  check('① 08:10 — 예전 길이 08:00 전에 잡아 둔 칸이 남아 있어도 새 길이 보냄', r.act === 'send' && sent.length === 1, r);
+  check('① wk15 08:10 — 예전 길이 잡아 둔 칸(결과 불명)이 남아 있으면 새 길도 보내지 않음(같은 원고 두 번 금지)', r.act === 'skip' && r.why === 'busy' && sent.length === 0, r);
 
   /* ② 07:30 원고 점검 */
   check('② 07:30~07:39 원고 점검 · 07:40 은 아님', M.phaseOf(T0 - 30 * 6e4) === 'pre' && M.phaseOf(T0 - 21 * 6e4) === 'pre' && M.phaseOf(T0 - 20 * 6e4) === '');
@@ -90,11 +91,11 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const B = x => Object.assign({ mid: om.id, msha: sha, day }, x || {});
   let p = lp([], B({ claim: true }), T0);
   check('④ 보내는 중 칸 만들기(via cf · claimed)', p.entry && p.entry.status === 'claimed' && p.entry.via === 'cf' && /^cf-\d+$/.test(p.entry.request), p);
-  check('④ 10분 안 칸이 있으면 busy · 10분 지나면 새 칸', lp([E('claimed', T0 - 6e4)], B({ claim: true }), T0).err === 'busy' && !!lp([E('claimed', T0 - 11 * 6e4)], B({ claim: true }), T0).entry);
+  check('④ v220 칸이 있으면 시간이 지나도 busy(재청구 금지) · 불명이면 message_unknown · 명시적 실패만 새 칸(세 번까지)', lp([E('claimed', T0 - 6e4)], B({ claim: true }), T0).err === 'busy' && lp([E('claimed', T0 - 11 * 6e4)], B({ claim: true }), T0).err === 'busy' && lp([E('unknown', T0 - 6e4)], B({ claim: true }), T0).err === 'message_unknown' && !!lp([E('failed', T0 - 6e4)], B({ claim: true }), T0).entry && lp([E('failed', 1), E('failed', 2), E('failed', 3)], B({ claim: true }), T0).err === 'retry_limit');
   check('④ 이미 받았으면 칸도 결과도 안 됨', lp([E('accepted', T0 - 6e4)], B({ claim: true }), T0).err === 'message_already_sent' && lp([E('accepted', T0 - 6e4)], B({ okN: 1, n: 1 }), T0).err === 'message_already_sent');
   const mine = E('claimed', T0 - 6e4, { request: 'cf-1', via: 'cf' });
   p = lp([mine], B({ request: 'cf-1', okN: 1, n: 1 }), T0);
-  check('④ 결과는 내 칸(request)을 accepted 로 · 없는 칸은 거절 · 예전처럼 칸 없이 결과만 와도 기록', p.update === mine && p.status === 'accepted' && lp([], B({ request: 'cf-1', okN: 1, n: 1 }), T0).err === 'request_not_claimed' && lp([], B({ okN: 0, n: 1 }), T0).entry.status === 'failed', p);
+  check('④ 결과는 내 칸(request)을 accepted 로 · 없는 칸은 거절 · v220 칸 없이 결과만 오면 거절', p.update === mine && p.status === 'accepted' && lp([], B({ request: 'cf-1', okN: 1, n: 1 }), T0).err === 'request_not_claimed' && lp([], B({ okN: 0, n: 1 }), T0).err === 'request_not_claimed', p);
   const cf = new Function(cut('function omCfFirstPlan', 'function omCfFirst(P') + '\nreturn omCfFirstPlan;')();
   check('④ 예전 GitHub 길은 Cloudflare 가 살아 있으면 08:30 전 양보 · 08:30 뒤 예비 · Cloudflare 가 2시간 넘게 조용하면 예전 길', cf({ at: T0 - 6e5 }, T0) === true && cf({ at: T0 - 6e5 }, T0 + 29 * 6e4) === true && cf({ at: T0 - 6e5 }, T0 + 30 * 6e4) === false && cf({ at: T0 - 3 * 3600e3 }, T0) === false && cf(null, T0) === false);
   check('④ 예전 길 원고 요청(pushTestClaim)이 기록 쓰기 전에 cf_first 로 끝남(보류 메일 없음 — info:)', /retryUnshown !== true && omCfFirst\(P, now\)\) \{ ownerSendNote\(P, \{ mid: b\.mid, result: 'info:cf_first' \}\); return \{ ok: false, err: 'cf_first' \}; \}/.test(cut('function pushTestClaim', 'function pushTestDone')));

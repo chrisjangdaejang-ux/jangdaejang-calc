@@ -91,6 +91,9 @@ export async function sendOne(t, text, env, now, fetchF, topic, ttl) {
   const r = await (fetchF || fetch)(t.e, { method: 'POST', headers: pushHeaders(auth, { topic, ttl }), body, signal: AbortSignal.timeout(15000) });
   return { ok: [200, 201, 202].includes(r.status), gone: r.status === 404 || r.status === 410, code: r.status };
 }
+/** wk15 전송 결과 나누기: ok(접수) · rej(푸시 서비스가 응답 번호로 거절 — 휴대폰에 안 감이 확실) · unk(응답을 못 받음 — 시간 초과·연결 끊김, 휴대폰에 갔을 수도 있음).
+    unk 가 하나라도 있으면 서버 기록은 '불명(unknown)' — 그 원고는 다시 보내지 않음(engine #132 안전 조건) */
+export function sendClass(r) { return r && r.ok ? 'ok' : r && (Number.isInteger(r.code) || r.code === 'host') ? 'rej' : 'unk'; }
 
 /* ---------- 원고 검사(GitHub 관문과 같은 최소 조건 — 날짜·형식·해시) ---------- */
 export async function sha256hexBytes(s) { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(String(s)))); return [...h].map(b => b.toString(16).padStart(2, '0')).join(''); }
@@ -130,7 +133,10 @@ async function fetchJson(url, now) { try { const r = await fetch(url + '?t=' + n
 export function sendSkip(st, om, now) {
   const same = x => x && x.mid === om.id && x.msha === om.sha256;
   if (st.ledger.some(x => same(x) && x.status === 'accepted')) return 'already_sent';
-  if (st.ledger.some(x => same(x) && x.status === 'claimed' && now - (+x.at || 0) < 600000)) return 'busy';
+  /* wk15(12/25 engine #132 안전 조건): 결과 불명(unknown)·보내는 중(claimed — 시간이 지나도)이면 다시 보내지 않음. 예전(wk7)엔 10분 지난 '보내는 중'은 막지 않았어요 */
+  if (st.ledger.some(x => same(x) && x.status === 'unknown')) return 'unknown';
+  if (st.ledger.some(x => same(x) && x.status === 'claimed')) return 'busy';
+  if (st.ledger.filter(x => same(x) && x.status === 'failed').length >= 3) return 'retry_limit';
   /* 원고 내용 검사(owner-gate)가 보류한 원고만. 12/22: 이 원고의 '마지막' 관문 기록이 보류일 때만 막음 — 06:35 1차 실패 뒤 고쳐서 07:45 최종 통과(서버 v196 gate:ok)면 08:00 에 보냄 */
   const gateRec = (Array.isArray(st.log) ? st.log : []).filter(e => e && e.mid === om.id && (/^gate:ok/.test(String(e.result || '')) || (/^hold:/.test(String(e.result || '')) && !/^hold:server_|automatic_requires|not_deployed|status_unverified/.test(String(e.result)))));
   if (gateRec.length && /^hold:/.test(String(gateRec[gateRec.length - 1].result))) return 'gate_hold';
@@ -177,19 +183,22 @@ async function ownerMorning(env, now, deps) {
   if (skip) return { act: 'skip', why: skip };
   const tg = await call({ action: 'pushOmTargets' });
   if (!tg || !tg.ok) return { act: 'skip', why: 'targets' };
+  /* wk15 단일 기기 강제: 서버가 정확히 1대를 정해 줬을 때만 보냄 — 0대·2대 이상(예전 v204~v217 서버는 대표 기기 여러 대를 줌)이면 칸도 잡지 않고 안 보냄 */
+  if (!Array.isArray(tg.items) || tg.items.length !== 1) return { act: 'skip', why: 'targets_not_one', n: Array.isArray(tg.items) ? tg.items.length : 0, srv: tg.why || '' };
   /* v172 보내기 전 '보내는 중' 칸 — 예전 GitHub 길·다음 10분 실행과 겹쳐 보내지 않게. 칸을 못 만들면 보내지 않음(다음 10분 실행이 다시) */
   const cl = await call({ action: 'pushOmLedger', claim: true, mid: om.id, msha: om.sha256, day }, 30000);
   if (!cl || !cl.ok || !cl.request) return { act: 'skip', why: 'claim_' + ((cl && cl.err) || 'server') };
   const text = JSON.stringify(payloadOf(om, 'a', now)), gone = [], to = [], codes = [];
-  let okN = 0;
-  for (const t of tg.items.slice(0, 10)) {   // 12/23 v204: 대표 카카오 로그인으로 확인된 대표 기기 모두(한 줄만이 아니라) — 기기마다 접수 기록(to)
+  let okN = 0, unk = 0;
+  for (const t of tg.items.slice(0, 1)) {   // wk15 정확히 1대(위에서 확인) — 기기 접수 기록(to)
     let r; try { r = await (deps.sendOne || sendOne)(t, text, env, now, null, OM_TOPIC, OM_TTL); } catch (e) { r = { ok: false, code: 'err' }; }   // wk14 Topic 없음·TTL 4시간
-    if (r.ok) { okN++; to.push(t.id); } else if (r.gone) gone.push(t.id);
+    const c = sendClass(r);
+    if (c === 'ok') { okN++; to.push(t.id); } else if (c === 'unk') unk++; else if (r.gone) gone.push(t.id);
     codes.push(String(t.id || '').slice(0, 6) + ':' + String(r.code || '-'));
   }
   let led = null;
-  for (let i = 0; i < 3 && !(led && led.ok); i++) led = await call({ action: 'pushOmLedger', request: cl.request, mid: om.id, msha: om.sha256, day, n: tg.items.length, okN, gone, to }, 30000);   // 결과 기록은 세 번까지(기록이 빠지면 다음 실행이 다시 보낼 수 있어서)
-  return { act: 'send', n: tg.items.length, okN, gone: gone.length, recorded: !!(led && led.ok), codes };
+  for (let i = 0; i < 3 && !(led && led.ok); i++) led = await call({ action: 'pushOmLedger', request: cl.request, mid: om.id, msha: om.sha256, day, n: 1, okN, unk, gone, to }, 30000);   // 결과 기록은 세 번까지 — 끝내 못 쓰면 칸이 '보내는 중'으로 남아 그 원고는 다시 안 보냄(wk15 중복 방지)
+  return { act: 'send', n: 1, okN, unk, gone: gone.length, recorded: !!(led && led.ok), codes };
 }
 
 /* ---------- 모든 사용자 공용 아침 원고(daily-msg.json — 대표 12/18 13:02) ----------
@@ -288,16 +297,8 @@ export async function omAckCheck(env, now, deps) {
   for (const x of due.slice(0, 3)) {
     const r = await call({ action: 'pushOmNoAck', mid: x.mid, msha: x.msha });
     out.push(r && r.ok ? (r.alerted ? 'alerted' : r.skip || 'ok') : 'err');
-    /* 12/23 v204: 08:20 미수신 경보 → 수신 확인 없는 대표 기기(서버가 고름 — 대표 카카오 로그인으로 확인된 기기만)에 같은 원고 한 번 다시. 서버가 resent 로 한 번만 허락 */
-    const items = r && r.ok && Array.isArray(r.resend) ? r.resend.slice(0, 10) : [];
-    if (items.length) {
-      const om = deps.om !== undefined ? deps.om : await fetchJson(RAW, now), to = [];
-      const body = JSON.stringify(payloadOf(om && om.id === x.mid && om.sha256 === x.msha ? om : { id: x.mid, sha256: x.msha, date: x.day, text: '' }, 'r', now));   // 원고 파일이 바뀌었으면 제목·첫 줄 없이(누르면 화면이 같은 id·해시 원고를 보여 줌)
-      let okN = 0;
-      for (const t of items) { let s2; try { s2 = await (deps.sendOne || sendOne)(t, body, env, now, null, OM_TOPIC, OM_TTL); } catch (e) { s2 = { ok: false }; } if (s2 && s2.ok) { okN++; to.push(t.id); } }   // wk14 Topic 없음 — 다시 보냄이 08:00 첫 발송(절전 휴대폰에 대기 중일 수 있음)을 지우지 않게
-      await call({ action: 'pushOmResent', mid: x.mid, msha: x.msha, n: items.length, okN, to });
-      out.push('resent:' + okN + '/' + items.length);
-    }
+    /* wk15(12/25 engine #132 안전 조건 · 대표 승인 '접수/불명 재전송 금지'): 미수신 경보만 — 같은 원고를 자동으로 다시 보내지 않음.
+       예전 wk12~wk14 는 서버가 준 resend 목록으로 한 번 다시 보냈어요. 서버가 목록을 주더라도(예전 서버) 여기서는 보내지 않음 */
   }
   return { act: 'noack', n: due.length, r: out };
 }

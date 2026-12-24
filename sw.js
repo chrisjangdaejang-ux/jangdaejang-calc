@@ -179,6 +179,8 @@ async function omShow(o) {
   /* 12/20: 기기 저장소(IndexedDB)가 늦거나 멈춰도 알림은 꼭 뜨게 — 저장은 1.5초까지만 기다림 */
   /* 12/23 v204: 08:20 다시 보낸 같은 원고(같은 id)면 소리 없이 같은 알림 자리만 바꿈(중복 표시 막기) */
   let dup = false; try { const was = await Promise.race([kvGet(dy ? 'dysend' : 'omsend'), new Promise(r => setTimeout(() => r(null), 800))]); dup = Array.isArray(was) && was[1] === o.mid; } catch (err) {}
+  /* 12/25 중복 표시 막기 2(engine #132 안전 조건): 기기 저장소가 늦어 위 확인이 시간 초과여도, 지금 떠 있는 알림 중 같은 원고 id 가 있으면 같은 원고 */
+  if (!dup) { try { const ns = await Promise.race([self.registration.getNotifications({ tag: 'jdj-asst' }), new Promise(r => setTimeout(() => r([]), 800))]); dup = (ns || []).some(n => n && n.data && n.data.id === (dy ? 'dy:' : 'om:') + o.mid); } catch (err) {} }
   try { await Promise.race([asstPut(dy ? 'dysend' : 'omsend', [o.day, o.mid, o.msha]), new Promise(r => setTimeout(r, 1500))]); } catch (err) {}
   return { title: '집예보 비서', body: o.bd || o.ti || '오늘 아침 소식이 왔어요. 눌러서 확인해 보세요.', pv: !dy, id: (dy ? 'dy:' : 'om:') + o.mid, dup };
 }
@@ -210,9 +212,9 @@ async function rpShow(o) {
    ① 알림을 띄우기 전에 '도착(rx)' 신호를 따로 보냄 — 서버 기록으로 '휴대폰까지 안 옴(브라우저·휴대폰 쪽)'과 '와서 띄우다 실패'를 가려냄
    ② 꾸민 알림(아이콘·배지·다시 울림)이 실패하면 글자만 있는 기본 알림으로 한 번 더 띄움(그때도 수신 확인에 오류 이름만) */
 function pushShow(t) {
-  const data = { u: asstUrl(t.pv, t.id) };
+  const data = { u: asstUrl(t.pv, t.id), id: t.id || '' };   // 12/25 id = 원고 id(om:·dy:) — 같은 원고가 또 오면 떠 있는 알림으로 중복을 알아봄
   return self.registration.showNotification(t.title, { body: t.body, tag: 'jdj-asst', renotify: !t.dup, icon: BASE + 'assets/icons/zy-icon-192.png', badge: BASE + 'assets/icons/zy-badge-96.png', data })
-    .then(() => '', err => self.registration.showNotification(t.title, { body: t.body, data }).then(() => (err && err.name) || 'Error'));
+    .then(() => '', err => self.registration.showNotification(t.title, { body: t.body, tag: 'jdj-asst', renotify: !t.dup, data }).then(() => (err && err.name) || 'Error'));   // 12/25 기본 알림도 같은 자리(tag) — 다시 띄워도 알림이 두 개가 되지 않게
 }
 self.addEventListener('push', e => {
   const om = omPayload(e), rp = om ? null : rpPayload(e);
