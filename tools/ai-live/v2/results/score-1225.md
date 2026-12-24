@@ -1,6 +1,6 @@
 # v2 매트릭스 기계 채점 — v2(집예보 도구) vs 일반 AI 기준답(도구 없는 같은 모델)
 
-턴 426 · ▲ v2 수치 근거 우위 268 · = 비슷 142 · ▼ 확인 필요 16 | 장애 대체 0 · 시간 초과 0 · v2 '자료 없음' 문구 35 · v2 묻기만 8
+턴 572 · ▲ v2 수치 근거 우위 351 · = 비슷 201 · ▼ 확인 필요 20 | 장애 대체 0 · 시간 초과 0 · v2 '자료 없음' 문구 47 · v2 묻기만 11
 
 | 표시 | 대화#턴 | 질문 | v2 도구 | v2 수치 | 기준 수치 | v2 ms |
 |---|---|---|---|---|---|---|
@@ -430,3 +430,149 @@
 | ▲ | M3-23-bld#2 | 대지 평당가로 알려줘 | nonres_rank·calc_card·nonres_rank | 16 | 0 | 12616 |
 | ▲ | M3-23-land#1 | 강원 춘천시 퇴계동 토지 시세 평당 얼마야? | nonres_rank | 7 | 0 | 8928 |
 | = | M3-23-land#2 | 토지 2억 사면 취득세? | acq_tax | 7 | 11 | 5693 |
+| ▲ | M3-23-factory#1 | 강원 공장 매매 시세 알려줘 | nonres_rank | 23 | 0 | 10713 |
+| ▲ | M3-24-shop#1 | 충북 청주시 흥덕구 복대동 상가 공실률이랑 임대료 어때? | comm_market | 7 | 1 | 7583 |
+| = | M3-24-shop#2 | 상가 3억 사면 취득세? | acq_tax | 6 | 9 | 4013 |
+| ▲ | M3-24-land#1 | 충북 청주시 흥덕구 복대동 토지 시세 평당 얼마야? | nonres_rank | 7 | 0 | 7247 |
+| ▲ | M3-24-land#2 | 토지 3억 사면 취득세? | rule_info·acq_tax·rule_info | 9 | 7 | 7298 |
+| = | M3-24-multi#1 | 충북 청주시 흥덕구 복대동 다가구 사서 월세 받으면 수익률 어때? | public_stats·consult_topic·comm_market | 5 | 9 | 11248 |
+| = | M3-24-multi#2 | 임대 가능 비율 90%로 다시 계산해줘 | consult_topic | 2 | 13 | 5151 |
+| ▲ | M3-24-offi#1 | 충북 청주시 흥덕구 복대동 오피스텔 월세 수익률 어때? | region_lease | 11 | 8 | 10276 |
+| = | M3-24-offi#2 | 1억 5천에 사서 월세 60 받으면? | calc_card | 4 | 9 | 4627 |
+| ▲ | M3-24-bld#1 | 충북 청주시 흥덕구 복대동 꼬마빌딩 시세 얼마 정도야? | nonres_rank | 28 | 0 | 7461 |
+| ▲ | M3-24-bld#2 | 대지 평당가로 알려줘 | nonres_rank | 10 | 0 | 4547 |
+| = | M3-24-warehouse#1 | 충북 창고 임대료 어때? | comm_market | 0 | 0 | 6803 |
+| = | M3-25-warehouse#1 | 충남 창고 임대료 어때? | comm_market·comm_market | 0 | 0 | 6756 |
+| ▲ | M3-25-bld#1 | 충남 천안시 서북구 불당동 꼬마빌딩 시세 얼마 정도야? | nonres_rank·nonres_rank | 14 | 0 | 7207 |
+| ▲ | M3-25-bld#2 | 대지 평당가로 알려줘 | nonres_rank·nonres_rank·nonres_rank | 3 | 0 | 6719 |
+| = | M3-25-presale#1 | 충남 천안시 서북구 불당동 분양권 거래 있어? 웃돈 얼마야? | presale_deal | 0 | 2 | 6804 |
+| = | M3-25-presale#2 | 분양권 팔면 양도세는? | rule_info·calc_card·rule_info | 0 | 9 | 8226 |
+| ▲ | M3-25-villa#1 | 불당동 빌라 전세 2억 안전해? | nonres_rank·region_lease·lease_calc | 3 | 3 | 11870 |
+| ▼ | M3-25-villa#2 | 전세가율이 몇 %야? | region_lease·region_lease | 2 | 5 | 6264 |
+| = | M3-25-ip#1 | 충남 천안시 서북구 불당동 재개발 구역 있어? 입주권 투자 어때? | redev_zone·redev_pick | 0 | 0 | 12476 |
+| ▲ | M3-25-land#1 | 충남 천안시 서북구 불당동 토지 시세 평당 얼마야? | nonres_rank | 7 | 0 | 6859 |
+| = | M3-25-land#2 | 토지 5억 사면 취득세? | calc_card | 9 | 10 | 5451 |
+| ▲ | M3-26-villa#1 | 효자동 빌라 전세 2억 안전해? | market_lookup·rule_info·region_lease | 4 | 3 | 13003 |
+| = | M3-26-villa#2 | 전세가율이 몇 %야? | market_lookup·region_lease | 1 | 5 | 5153 |
+| ▲ | M3-26-factory#1 | 전북 공장 매매 시세 알려줘 | nonres_rank | 18 | 0 | 10741 |
+| ▲ | M3-26-warehouse#1 | 전북 창고 임대료 어때? | nonres_rank | 5 | 0 | 11553 |
+| = | M3-26-house#1 | 효자동 단독주택 사면 취득세 얼마야? 3억 | rule_info·acq_tax | 5 | 8 | 17293 |
+| ▼ | M3-26-offi#1 | 전북 전주시 완산구 효자동 오피스텔 월세 수익률 어때? | region_lease | 3 | 4 | 7328 |
+| = | M3-26-offi#2 | 1억 5천에 사서 월세 60 받으면? | calc_card | 5 | 8 | 5265 |
+| = | M3-27-warehouse#1 | 전남 창고 임대료 어때? | comm_market·public_stats | 0 | 0 | 7196 |
+| ▲ | M3-26-apt#1 | 전북 전주시 완산구 효자동 아파트 시세 어때? | market_lookup | 12 | 0 | 8185 |
+| ▲ | M3-26-apt#2 | 최근 3개월 거래는? | area_trades | 12 | 0 | 5577 |
+| ▲ | M3-26-apt#3 | 전세가율은? | market_lookup | 5 | 0 | 4321 |
+| = | M3-27-ip#1 | 전남 순천시 연향동 재개발 구역 있어? 입주권 투자 어때? | redev_zone | 0 | 1 | 6841 |
+| ▲ | M3-27-villa#1 | 전남 순천시 연향동 빌라 매매 시세 | nonres_rank | 7 | 0 | 6988 |
+| ▲ | M3-27-bld#1 | 전남 순천시 연향동 꼬마빌딩 시세 얼마 정도야? | nonres_rank | 30 | 0 | 9134 |
+| ▲ | M3-27-bld#2 | 대지 평당가로 알려줘 | nonres_rank | 10 | 1 | 5037 |
+| ▲ | M3-27-apt#1 | 전남 순천시 연향동 아파트 시세 어때? | market_lookup | 18 | 1 | 8052 |
+| ▲ | M3-27-apt#2 | 최근 3개월 거래는? | area_trades | 5 | 1 | 5525 |
+| ▲ | M3-27-apt#3 | 전세가율은? | region_lease | 3 | 3 | 5185 |
+| = | M3-28-multi#1 | 경북 포항시 남구 지곡동 다가구 사서 월세 받으면 수익률 어때? | public_stats·consult_topic·nonres_rank | 2 | 6 | 9613 |
+| = | M3-28-multi#2 | 임대 가능 비율 90%로 다시 계산해줘 | consult_topic | 2 | 13 | 3301 |
+| ▲ | M3-27-multi#1 | 전남 순천시 연향동 다가구 사서 월세 받으면 수익률 어때? | public_stats·consult_topic·comm_market | 6 | 6 | 13164 |
+| = | M3-27-multi#2 | 임대 가능 비율 90%로 다시 계산해줘 | consult_topic·comm_market | 4 | 11 | 5198 |
+| = | M3-28-house#1 | 지곡동 단독주택 사면 취득세 얼마야? 3억 | rule_info·calc_card | 7 | 8 | 9731 |
+| ▲ | M3-28-shop#1 | 경북 포항시 남구 지곡동 상가 공실률이랑 임대료 어때? | comm_market | 8 | 1 | 7631 |
+| = | M3-28-shop#2 | 상가 3억 사면 취득세? | acq_tax | 6 | 8 | 4215 |
+| = | M3-28-warehouse#1 | 경북 창고 임대료 어때? | comm_market·public_stats | 0 | 0 | 10548 |
+| = | M3-28-villa#1 | 지곡동 빌라 전세 2억 안전해? | market_lookup·consult_topic·lease_calc | 1 | 1 | 10213 |
+| = | M3-28-villa#2 | 전세가율이 몇 %야? | market_lookup·region_lease | 0 | 5 | 4781 |
+| = | M3-28-offi#1 | 경북 포항시 남구 지곡동 오피스텔 월세 수익률 어때? | nonres_rank·region_lease | 3 | 5 | 7885 |
+| = | M3-28-offi#2 | 1억 5천에 사서 월세 60 받으면? | calc_card | 5 | 8 | 6681 |
+| ▲ | M3-29-house#1 | 경남 창원시 성산구 상남동 단독주택 시세 알려줘 | nonres_rank | 19 | 0 | 10048 |
+| ▲ | M3-29-offi#1 | 경남 창원시 성산구 상남동 오피스텔 월세 수익률 어때? | public_stats·region_lease | 7 | 5 | 8918 |
+| = | M3-29-offi#2 | 1억 5천에 사서 월세 60 받으면? | calc_card | 4 | 8 | 4895 |
+| ▲ | M3-29-factory#1 | 경남 공장 매매 시세 알려줘 | nonres_rank | 22 | 0 | 7938 |
+| ▲ | M3-29-land#1 | 경남 창원시 성산구 상남동 토지 시세 평당 얼마야? | nonres_rank | 2 | 0 | 6315 |
+| ▲ | M3-29-land#2 | 토지 4억 사면 취득세? | calc_card | 9 | 9 | 4566 |
+| ▲ | M3-29-bld#1 | 경남 창원시 성산구 상남동 꼬마빌딩 시세 얼마 정도야? | nonres_rank | 14 | 0 | 13483 |
+| ▲ | M3-29-bld#2 | 대지 평당가로 알려줘 | calc_card·calc_card·calc_card | 9 | 0 | 8089 |
+| = | M3-29-ip#1 | 경남 창원시 성산구 상남동 재개발 구역 있어? 입주권 투자 어때? | redev_zone·rule_info | 1 | 0 | 12051 |
+| ▲ | M3-30-land#1 | 경남 김해시 장유동 토지 시세 평당 얼마야? | nonres_rank | 6 | 0 | 5470 |
+| = | M3-30-land#2 | 토지 3억 사면 취득세? | rule_info·acq_tax | 8 | 10 | 6914 |
+| = | M3-30-warehouse#1 | 경남 창고 임대료 어때? | comm_market·public_stats | 0 | 0 | 7668 |
+| ▲ | M3-30-factory#1 | 경남 공장 매매 시세 알려줘 | nonres_rank | 21 | 4 | 10748 |
+| = | M3-30-multi#1 | 경남 김해시 장유동 다가구 사서 월세 받으면 수익률 어때? | public_stats·consult_topic·comm_market | 1 | 11 | 13673 |
+| = | M3-30-multi#2 | 임대 가능 비율 90%로 다시 계산해줘 | consult_topic·consult_topic | 3 | 9 | 5893 |
+| = | M3-30-ip#1 | 경남 김해시 장유동 재개발 구역 있어? 입주권 투자 어때? | redev_zone·rule_info | 1 | 0 | 12683 |
+| ▲ | M3-30-house#1 | 경남 김해시 장유동 단독주택 시세 알려줘 | nonres_rank·area_trades | 7 | 0 | 11625 |
+| ▼ | M3-31-multi#1 | 제주 제주시 노형동 다가구 사서 월세 받으면 수익률 어때? | nonres_rank·comm_market·region_stats | 7 | 10 | 13386 |
+| = | M3-31-multi#2 | 임대 가능 비율 90%로 다시 계산해줘 | consult_topic·consult_topic | 3 | 13 | 7023 |
+| = | M3-31-house#1 | 노형동 단독주택 사면 취득세 얼마야? 5억 | acq_tax | 6 | 8 | 31618 |
+| ▲ | M3-31-offi#1 | 제주 제주시 노형동 오피스텔 월세 수익률 어때? | region_lease | 5 | 3 | 14276 |
+| = | M3-31-offi#2 | 1억 5천에 사서 월세 60 받으면? | calc_card | 5 | 8 | 4687 |
+| ▲ | M3-31-warehouse#1 | 제주 창고 임대료 어때? | comm_market·comm_market·comm_market | 6 | 0 | 9344 |
+| ▲ | M3-31-shop#1 | 노형동 상가 매매 최근 거래 있어? | area_trades | 6 | 1 | 6944 |
+| ▲ | M3-31-bld#1 | 제주 제주시 노형동 꼬마빌딩 시세 얼마 정도야? | nonres_rank | 22 | 4 | 8305 |
+| ▲ | M3-31-bld#2 | 대지 평당가로 알려줘 | nonres_rank | 21 | 0 | 5205 |
+| ▲ | M3-TX00#1 | 1주택자인데 서울 아파트 한 채 더 사면 취득세 얼마야? 10억 | reg_check·acq_tax | 6 | 6 | 8172 |
+| ▲ | M3-TX00#2 | 조정대상지역이면? | reg_check·acq_tax | 6 | 3 | 12787 |
+| = | M3-TX01#1 | 부모님께 3억 증여받으면 증여세? | calc_card | 6 | 11 | 7045 |
+| = | M3-TX01#2 | 결혼자금이면 공제 있어? | rule_info | 8 | 11 | 5313 |
+| ▲ | M3-TX03#1 | 종부세 1주택 공시가 15억이면 얼마야? | calc_card | 8 | 2 | 6834 |
+| ▲ | M3-TX02#1 | 연봉 8천 무주택 서울 9억 아파트 대출 얼마나 돼? | loan_limit | 12 | 8 | 5756 |
+| ▲ | M3-TX02#2 | 스트레스 DSR 적용하면? | loan_limit | 10 | 6 | 4302 |
+| ▼ | M3-TX04#1 | 2주택자 양도세 중과 지금 적용돼? | rule_info·taxrule_calc·rule_info | 1 | 2 | 7701 |
+| = | M3-TX05#1 | 생애최초 취득세 감면 조건은? | rule_info·calc_card·cy_rules | 0 | 2 | 7773 |
+| = | M3-TX06#1 | 신혼부부 디딤돌 대출 한도는? | rule_info·calc_card·rule_info | 0 | 2 | 10309 |
+| ▲ | M3-TX07#1 | 전세보증보험 가입 조건은? | rule_info | 6 | 1 | 7061 |
+| ▲ | M3-TX07#2 | HUG랑 SGI 차이는? | rule_info·rule_info | 5 | 2 | 7727 |
+| ▲ | M3-TX08#1 | 임대사업자 등록하면 뭐가 좋아? | rule_info·calc_card·rule_info | 2 | 0 | 12288 |
+| = | M3-TX09#1 | 청약통장 1순위 조건 서울은? | rule_info·cy_rules·cy_rules | 4 | 9 | 15930 |
+| = | M3-TX09#2 | 예치금은 얼마야? | rule_info·cy_rules | 8 | 11 | 7148 |
+| ▲ | M3-CY00#1 | 서울 청약 예정 단지 알려줘 | cy_notices·cy_nearby·cy_nearby | 16 | 1 | 11077 |
+| ▲ | M3-CY00#2 | 커트라인 주변 결과도 | cy_nearby·cy_nearby·cy_nearby | 57 | 1 | 8590 |
+| ▲ | M3-CY01#1 | 경기 남부 청약 일정 | cy_notices·cy_nearby | 33 | 1 | 8864 |
+| ▲ | M3-CY01#2 | 가점 50점이면 가능성 있어? | cy_scores·cy_nearby | 12 | 3 | 5800 |
+| ▲ | M3-CY02#1 | 부산 청약 예정 | cy_notices·cy_nearby | 15 | 0 | 9323 |
+| ▲ | M3-CY02#2 | 특공 넣을 수 있는지 어떻게 알아? | cy_rules | 3 | 0 | 8400 |
+| = | M3-CY03#1 | 결혼 4년 아이 1명 무주택 6년 통장 8년 가점? | chungyak | 10 | 12 | 7184 |
+| ▲ | M3-CY03#2 | 배우자 통장 5년 있어 | chungyak | 11 | 8 | 4973 |
+| ▲ | M3-L20-0#1 | 마포구 아파트 시세 어때? | price_trend | 18 | 1 | 7652 |
+| ▲ | M3-L20-0#2 | 아현동만 보면? | price_trend | 3 | 3 | 3821 |
+| ▲ | M3-L20-0#3 | 마포래미안푸르지오 84 시세는? | danji_find·recent_trades·recent_trades·recent_trades·recent_trades | 36 | 2 | 9333 |
+| ▲ | M3-L20-0#4 | 전세는? | danji_find·danji_compare | 13 | 2 | 5715 |
+| ▲ | M3-L20-0#5 | 전세가율은? | danji_find·danji_find·recent_trades·recent_trades·recent_trades·recent_trades | 10 | 4 | 5604 |
+| = | M3-L20-0#6 | 15억에 사면 취득세? | danji_find·acq_tax | 7 | 10 | 5497 |
+| ▲ | M3-L20-0#7 | 1주택이 돼 | acq_tax | 7 | 3 | 3334 |
+| ▲ | M3-L20-0#8 | 대출은 얼마나 나와? 연봉 1억 | danji_find·loan_limit | 13 | 9 | 6248 |
+| = | M3-L20-0#9 | 무주택이야 | loan_limit | 0 | 5 | 4082 |
+| ▲ | M3-L20-0#10 | 월 상환액은? | loan_limit·loan_limit | 7 | 0 | 5840 |
+| = | M3-L20-0#11 | 금리 4.5% 30년이면 | calc_card·calc_card·loan_limit | 4 | 12 | 7371 |
+| ▲ | M3-L20-0#12 | 그럼 필요한 현금은? | calc_card·calc_card | 5 | 2 | 6207 |
+| = | M3-L20-0#13 | 중개보수 포함하면? | calc_card·calc_card | 5 | 7 | 4922 |
+| = | M3-L20-0#14 | 5년 뒤 팔면 양도세는? 20억에 판다면 | transfer_tax·rule_info | 4 | 12 | 11017 |
+| = | M3-L20-0#15 | 실거주 5년 했어 | rule_info·transfer_tax·rule_info | 3 | 10 | 7287 |
+| = | M3-L20-0#16 | 근처 다른 단지 비교해줘 | rule_info | 0 | 0 | 3062 |
+| = | M3-L20-0#17 | 학군은? | danji_find·life_info | 0 | 0 | 4569 |
+| = | M3-L20-0#18 | 지하철 가까운 곳은? | near_station | 0 | 0 | 2963 |
+| ▲ | M3-L20-0#19 | 재건축 예정 단지 있어? | consult_topic·redev_pick | 4 | 0 | 8697 |
+| = | M3-L20-0#20 | 정리해줘 | rule_info | 0 | 0 | 4361 |
+| ▲ | M3-L20-1#1 | 청약 넣고 싶어 | cy_notices·cy_nearby·cy_nearby | 15 | 0 | 11726 |
+| ▲ | M3-L20-1#2 | 서울이야 | cy_notices·cy_nearby·cy_nearby | 12 | 0 | 8411 |
+| ▲ | M3-L20-1#3 | 결혼 3년차 | cy_rules·cy_rules·cy_special | 2 | 1 | 7193 |
+| ▲ | M3-L20-1#4 | 아이는 없어 | cy_rules·cy_special | 3 | 0 | 6442 |
+| ▲ | M3-L20-1#5 | 무주택 기간 3년 | cy_rules·chungyak | 4 | 4 | 5878 |
+| ▲ | M3-L20-1#6 | 통장 6년 | chungyak | 7 | 3 | 3699 |
+| ▲ | M3-L20-1#7 | 배우자 통장 4년 | chungyak | 8 | 4 | 5850 |
+| = | M3-L20-1#8 | 가점 몇 점이야? | chungyak | 8 | 10 | 3662 |
+| ▲ | M3-L20-1#9 | 신혼특공 가능해? | rule_info·cy_rules | 6 | 4 | 6020 |
+| = | M3-L20-1#10 | 소득 기준은? | rule_info | 6 | 9 | 3708 |
+| ▲ | M3-L20-1#11 | 맞벌이 월 900 | cy_rules·calc_card | 5 | 2 | 5601 |
+| ▲ | M3-L20-1#12 | 그럼 생애최초는? | cy_rules·cy_rules | 7 | 2 | 6372 |
+| ▲ | M3-L20-1#13 | 서울 예정 단지는? | cy_notices·cy_nearby | 18 | 1 | 7656 |
+| ▲ | M3-L20-1#14 | 주변 당첨 가점은? | cy_nearby | 21 | 0 | 10114 |
+| = | M3-L20-1#15 | 우리 점수로 가능성은? | cy_rules·chungyak | 0 | 1 | 5663 |
+| = | M3-L20-1#16 | 분양가는 얼마 정도야? | presale_notice·consult_topic | 1 | 2 | 5213 |
+| ▲ | M3-L20-1#17 | 중도금 대출 되나? | rule_info·presale_notice·rule_info | 3 | 0 | 7227 |
+| = | M3-L20-1#18 | 계약금은? | presale_notice | 1 | 5 | 3552 |
+| = | M3-L20-1#19 | 전매제한은? | rule_info·cy_notices·rule_info | 0 | 0 | 7122 |
+| ▲ | M3-L20-1#20 | 실거주 의무는? | rule_info·presale_notice·cy_rules | 2 | 0 | 6293 |
+| ▲ | M3-L20-2#1 | 부산 해운대 투자할 곳 찾아 | budget_search·trade_volume | 88 | 0 | 19872 |
+| ▲ | M3-L20-2#2 | 아파트로 | budget_search | 75 | 0 | 7254 |
+| ▲ | M3-L20-2#3 | 4억 이하 | budget_search | 33 | 4 | 5984 |
+| = | M3-L20-2#4 | 전세 끼고 사면 얼마 필요해? | market_lookup·consult_topic·calc_card | 2 | 4 | 9184 |
+| ▲ | M3-L20-2#5 | 그중 거래 많은 곳은? | budget_search | 24 | 1 | 5063 |
