@@ -118,6 +118,11 @@ function fakeGw(calls, finalOf) {
     await V2.create({ gw: fakeGw([['chungyak', a]], () => '무주택 기간과 부양가족을 알려 주세요.').gw, E, TL: TLc }).handle('결혼 2년, 청약저축 본인 7년2개월, 성남 분당, 어떤 청약?', null, {});
     await V2.create({ gw: fakeGw([['chungyak', Object.assign({}, a, { nohome_years: 3, deps: 1 })]], () => '27점이에요.').gw, E, TL: TLc }).handle('무주택 3년이고 부양가족은 아내 1명이야', null, { turns: [{ r: 'u', t: '결혼 2년, 청약저축 본인 7년2개월, 성남 분당, 어떤 청약?' }, { r: 'b', t: '무주택 기간과 부양가족을 알려 주세요.' }] });
     check('⑭ 말하지 않은 무주택·부양가족은 빼고(결혼·통장은 그대로) · 말한 뒤에는 그대로', seen.length === 2 && seen[0].nohome_years === undefined && seen[0].deps === undefined && seen[0].married === '2024-12' && seen[0].acc_months === 86 && seen[1].nohome_years === 3 && seen[1].deps === 1, seen); }
+  /* ⑮ 지역 글 정리: 동 이름만 온 region → 시·도 시·군·구 + dong(도구에 칸이 있으면) · 여러 곳에 있는 동은 그대로(도구가 되물음) */
+  { const seen = []; const TLr = { NAMES: ['region_lease', 'comm_market'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async c => { seen.push([c.tool, c.args.region, c.args.dong]); return { ok: true, value: { head: 'x' }, basis: ['x'] }; } };
+    await V2.create({ gw: fakeGw([['region_lease', { kind: 'villa', region: '주엽동' }], ['comm_market', { region: '불광동' }]], () => '…').gw, E, TL: TLr }).handle('주엽동 빌라 전세가율이랑 불광동 상가 공실률', null, {});
+    await V2.create({ gw: fakeGw([['region_lease', { kind: 'villa', region: '신사동' }]], () => '…').gw, E, TL: TLr }).handle('신사동 빌라 전세가율', null, {});
+    check('⑮ 주엽동 → 경기도 고양시 일산서구 + dong 주엽동 · 불광동(dong 칸 없는 도구) → 서울특별시 은평구 불광동 · 신사동(여러 곳)은 그대로', JSON.stringify(seen) === JSON.stringify([['region_lease', '경기도 고양시 일산서구', '주엽동'], ['comm_market', '서울특별시 은평구 불광동', undefined], ['region_lease', '신사동', undefined]]), seen); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })();
