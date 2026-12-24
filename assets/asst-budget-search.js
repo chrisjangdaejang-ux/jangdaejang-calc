@@ -58,8 +58,14 @@
        행정안전부 법정동 목록(assets/bjd.json — 지도·시세 질문과 같은 파일)으로 동 → 시·군·구를 찾고 단지를 그 동으로 거름 */
     const BJ = await bjdOf(E), dg = dongOf(a, BJ);
     let rg = AR.regionOf(String(dg && dg.rest != null ? dg.rest : a.region || '').replace(/^seoul$/i, '서울').replace(/^busan$/i, '부산'), ix);
-    if (dg && dg.codes.length) { const inRg = rg && rg.kind === 'sgg' ? dg.codes.filter(c => rg.codes.indexOf(c) >= 0) : dg.codes; if (inRg.length === 1) rg = { kind: 'sgg', codes: inRg.slice(0, 1), name: ((ix.sgg || {})[inRg[0]] || {}).name || '' };
-      else if (inRg.length > 1 && !rg) return { ok: false, why: 'need', need: ['region'], ask: { t: `'${dg.dong}'은(는) 여러 지역에 있어요. ${inRg.slice(0, 4).map(c => ((ix.sgg || {})[c] || {}).sido + ' ' + ((ix.sgg || {})[c] || {}).name).join(' · ')} 중 어디인가요?`, why: '이걸 여쭤보는 이유: 같은 동 이름이 다른 시·군·구에도 있어요' } }; }
+    /* 말한 시·도·구와 동 코드는 늘 교집합(ChatGPT 12/24 12:33 반례 — '부산 상계동'이 서울 노원구로, '부산 대치동'이 서울 강남구로 바뀌던 것): 교집합이 없으면 다른 지역으로 바꾸지 않고 되물음 */
+    if (dg && dg.codes.length) { const sgN = c => ((ix.sgg || {})[c] || {}), inRg = !rg ? dg.codes
+        : rg.kind === 'sgg' ? dg.codes.filter(c => rg.codes.indexOf(c) >= 0)
+        : rg.kind === 'sido' ? dg.codes.filter(c => sgN(c).sido === rg.name)
+        : rg.kind === 'amb' ? dg.codes.filter(c => (rg.cands || []).some(x => x.sido === sgN(c).sido && x.name === sgN(c).name)) : dg.codes;
+      if (rg && !inRg.length) return { ok: false, why: 'need', need: ['region'], ask: { t: `'${rg.name || rg.short || ''}'에서는 '${dg.dong}'을(를) 찾지 못했어요. ${dg.codes.slice(0, 3).map(c => sgN(c).sido + ' ' + sgN(c).name + ' ' + dg.dong).join(' · ')} 중 하나인가요, 아니면 다른 동인가요?`, why: '이걸 여쭤보는 이유: 말씀하신 지역과 동 이름이 맞지 않아, 다른 지역 후보를 임의로 보여 드리지 않으려고요' } };
+      if (inRg.length === 1) rg = { kind: 'sgg', codes: inRg.slice(0, 1), name: sgN(inRg[0]).name || '' };
+      else if (inRg.length > 1) return { ok: false, why: 'need', need: ['region'], ask: { t: `'${dg.dong}'은(는) 여러 지역에 있어요. ${inRg.slice(0, 4).map(c => ((ix.sgg || {})[c] || {}).sido + ' ' + ((ix.sgg || {})[c] || {}).name).join(' · ')} 중 어디인가요?`, why: '이걸 여쭤보는 이유: 같은 동 이름이 다른 시·군·구에도 있어요' } }; }
     const dongF = dg ? dg.dong : '';
     if (!rg) return { ok: false, why: 'need', need: ['region'], ask: { t: '어느 지역(시·도나 시·군·구)에서 찾을까요?', why: '이걸 여쭤보는 이유: 지역마다 거래된 단지와 가격이 달라서 후보가 달라져요' } };
     if (rg.kind === 'amb') return { ok: false, why: 'need', need: ['region'], ask: { t: `같은 이름의 구가 여러 시·도에 있어요. ${rg.cands.slice(0, 4).map(c => c.sido + ' ' + c.name).join(' · ')} 중 어디인가요?` } };

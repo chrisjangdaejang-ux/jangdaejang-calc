@@ -34,5 +34,14 @@ const call = a => TL.run({ id: 'b', tool: 'budget_search', args: a }, E);
   check("같은 이름 동(중동)은 시·군·구를 되물음", !am.ok && am.why === 'need' && /여러 지역/.test(am.ask.t), am);
   const jr = await call({ deal: 'sale', max: 50000, region: '상계동', n: 'all', jr_min: 60 });
   check('전세가율 범위(jr_min 60%)로 거르기', jr.ok && jr.value.items.length >= 1 && jr.value.items.every(x => x.jr_pct >= 60) && jr.value.items.length <= r.value.items.length);
+  /* ChatGPT 12/24 12:33 반례: 말한 시·도와 동이 안 맞으면 다른 지역으로 바꾸지 않고 되물음 */
+  for (const q of ['부산 상계동', '부산 대치동', '부산광역시 상계동']) {
+    const x = await call({ deal: 'sale', max: 50000, region: q, n: 'all' });
+    check(`'${q}': 서울 단지로 바꾸지 않고 지역 되물음`, !x.ok && x.why === 'need' && /찾지 못했어요/.test(x.ask.t) && !(x.value && x.value.items), x);
+  }
+  const ss = await call({ deal: 'sale', max: 50000, region: '서울 상계동', n: 'all' });
+  check("'서울 상계동'(시·도+동 일치)은 상계동 후보 그대로", ss.ok && JSON.stringify(ss.value.items.map(x => x.apt)) === JSON.stringify(r.value.items.map(x => x.apt)));
+  const hs = await call({ deal: 'sale', max: 30000, region: '해운대구 상계동' });
+  check("'해운대구 상계동'(구와 동 불일치)도 되물음", !hs.ok && hs.why === 'need' && /찾지 못했어요/.test(hs.ask.t), hs);
   console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);
 })();
