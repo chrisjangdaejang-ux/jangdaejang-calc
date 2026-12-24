@@ -74,6 +74,9 @@
     { id: 'age', t: '지은 지 30년 넘은 집', d: '전체 주택 중 30년 넘은 노후 주택 비율', k: ['apt', 'villa', 'house'], tp: 'pop', u: '시·군·구', src: '통계청 인구주택총조사', dt: 'more:age', v: 'age', need: 'g', tags: '노후도 노후 주택 구축 재건축' },
     { id: 'vac', t: '빈집 비율', d: '사람이 살지 않는 주택 비율', k: ['apt', 'villa', 'house'], tp: 'pop', u: '시·군·구', src: '통계청 인구주택총조사', dt: 'more:vac', v: 'vac', need: 'g', tags: '빈집 공가 미거주' },
     { id: 'com', t: '출퇴근·통학 지역', d: '같은 시·군·구 안 · 다른 시·군·구 · 다른 시·도로 다니는 사람 비율', k: ALLK, tp: 'pop', u: '시·군·구', src: '통계청 인구주택총조사', dt: 'more:com', v: 'com', need: 'g', tags: '통근 직주근접 출퇴근' },
+    { id: 'pop', t: '인구 이동(30~40대·65세 이상·순이동)', d: '30~40대 인구가 얼마나 늘고 줄었는지 · 65세 이상 비중 · 최근 1년 전입에서 전출을 뺀 사람 수', k: ALLK, tp: 'pop', u: '시·군·구', src: '통계청 국내인구이동 · 행정안전부 주민등록인구', dt: '', v: 'pop', need: 'g', tags: '인구 전입 전출 순이동 고령화 30대 40대 젊은층' },
+    { id: 'buyer', t: '아파트를 산 사람(사는 곳·나이)', d: '최근 6개월 아파트를 산 사람 중 다른 시·군·구·다른 시·도에 사는 사람, 20~30대 비중', k: ['apt'], tp: 'vol', u: '시·군·구', src: '한국부동산원 매입자 거주지·연령대별 거래', dt: '', v: 'buyer', need: 'g', tags: '외지인 원정 투자 매수자 연령 2030 영끌' },
+    { id: 'inc', t: '근로자 1인당 평균 급여', d: '그 시·군·구에 사는 근로자 한 사람의 연간 평균 급여(연말정산)', k: ALLK, tp: 'pop', u: '시·군·구', src: '국세청 근로소득 연말정산(KOSIS)', dt: '', v: 'inc', need: 'g', tags: '소득 연봉 급여 근로소득 부자 동네' },
     /* 금리·대출 */
     { id: 'loan', t: '주택담보대출 한도·은행 금리', d: '내 조건 대출 한도와 은행별 공시 금리 범위', k: ['apt', 'villa', 'offi', 'house'], tp: 'rate', u: '전국(은행별)', src: '금융감독원 금융상품한눈에 · 한국주택금융공사', dt: 'loan', go: 'loan/', tags: '주담대 금리 대출 한도 DSR LTV 기준금리' },
     { id: 'refi', t: '대출 갈아타기 손익', d: '중도상환수수료까지 넣은 이자 절약액', k: ['apt', 'villa', 'offi', 'house'], tp: 'rate', u: '전국(은행별)', src: '금융감독원 금융상품한눈에', dt: 'loan', go: 'loan/refi/', tags: '대환 갈아타기 금리' },
@@ -104,6 +107,9 @@
     age: { tool: 'region_stats', args: r => ({ topic: 'age', code: r.code }) },
     vac: { tool: 'region_stats', args: r => ({ topic: 'vac', code: r.code }) },
     com: { tool: 'region_stats', args: r => ({ topic: 'com', code: r.code }) },
+    pop: { tool: 'region_stats', args: r => ({ topic: 'pop', code: r.code }) },
+    buyer: { tool: 'region_stats', args: r => ({ topic: 'buyer', code: r.code }) },
+    inc: { tool: 'region_stats', args: r => ({ topic: 'inc', code: r.code }) },
     cci: { tool: 'public_stats', args: () => ({ topic: 'cci' }) },
     kicox: { tool: 'public_stats', args: () => ({ topic: 'kicox' }) }
   };
