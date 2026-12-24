@@ -654,6 +654,9 @@
       cands.forEach(c => srcs.push(c.s));
       /* v2(대표 12/24 08:49): 규칙 후처리·인자 바꾸기 없이 — 숫자 출처 검사(numGuard)·청약 총점 검사만. 나머지(금액 역할·분양권 머리말·결론 앞당기기·표 정렬 고치기)는 v1 에서만 */
       const V2 = !!(req && req.mode === 'v2');
+      /* v2 직전 답의 집예보 자료(ctx — 화면이 앞 턴 집예보 도구 결과에서 허용 칸만 추린 것)도 숫자 근거로(5차 뒤 운영 J2: '앞서 확인한 전세 중간값 기준 7,500만 원' 문장이
+         이번 턴에 도구를 다시 부르지 않았다는 이유로 빠져 '확인할 수 없어요'만 남던 것). 검사 방식(numGuard)은 그대로 — 근거 목록에 앞 턴 도구 값만 더함. AI 가 만든 글(앞 답 본문)은 여전히 근거 아님 */
+      if (V2 && req.ctx) srcs.push(mask(String(req.ctx), 1500));
       const kinds = V2 ? null : kindContext(req);
       if (kinds && kinds.fact) start.cand = ('[대화 종류] ' + kinds.fact + '\n' + (start.cand || '')).slice(0, 4500);
       const amounts = V2 ? null : amountContext(req);
