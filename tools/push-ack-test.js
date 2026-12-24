@@ -138,8 +138,8 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   const T = Date.parse('2026-12-19T23:30:00Z');
   const fake = led => { const calls = []; return { calls, gas: async b => { calls.push(b); if (b.action === 'pushTestStatus') return { ok: true, ledger: led, log: [] }; if (b.action === 'pushOmNoAck') return { ok: true, alerted: true }; return { ok: true }; } }; };
   const E = o => Object.assign({ day: '2026-12-20', at: T, done: T + 5000, status: 'accepted', mid: 'owner-20261220-v1', msha, recv: 0, noack: 0 }, o);
-  let f = fake([E()]), r = await M.omAckCheck(env, T + 9 * 60000, { gas: f.gas });
-  check('③ 발송 9분 뒤: 아직 경보 없음', r.act === 'skip' && !f.calls.some(c => c.action === 'pushOmNoAck'), r);
+  let f = fake([E()]), r = await M.omAckCheck(env, T + 7 * 60000, { gas: f.gas });
+  check('③ 발송 7분 뒤: 아직 경보 없음(12/24 wk14 기준 8분 — 08:01 접수면 08:10 실행이 다시 보냄)', r.act === 'skip' && !f.calls.some(c => c.action === 'pushOmNoAck'), r);
   f = fake([E()]); r = await M.omAckCheck(env, T + 11 * 60000, { gas: f.gas });
   check('③ 발송 11분 뒤 수신 확인 없음 → pushOmNoAck 1번(원고 id·해시만)', r.act === 'noack' && f.calls.filter(c => c.action === 'pushOmNoAck').length === 1 && f.calls.find(c => c.action === 'pushOmNoAck').mid === 'owner-20261220-v1', [r, f.calls]);
   check('③ 경보 길에 대체 글 발송 없음', !f.calls.some(c => /pushOmTargets|pushOmLedger|pushDaily/.test(c.action)), f.calls);

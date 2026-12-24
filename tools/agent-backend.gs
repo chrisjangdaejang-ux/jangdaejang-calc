@@ -7,7 +7,8 @@
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
  * v212 변경 요약 한 줄(대표 12/24 08:49 · engine #333): 답변 파이프라인 v2 — 화면이 mode 'v2' 로 보낸 상담만 LLM_SYS_V2(지시문 한 장)·사용자 메시지(오늘·대화·새 문장만). v1 은 그대로. 켜기는 화면 스위치(기본 꺼짐). 비용 변화 없음. 되돌리기: v211.
- * v211 변경 요약 한 줄(대표 12/24 07:04 · engine #333): 도구 cy_rules(청약 법규·자격 — 집예보 청약 엔진 규칙 제1635호 조문 그대로) 허용 + LLM_SYS 0-12(청약 법규·자격 질문은 이 도구 결과를 근거로, 기억과 다르면 도구 우선, 자료 없으면 밝힘). 비용 변화 없음. 되돌리기: v209.
+ * v212 변경 요약 한 줄 ②(같은 판 · 대표 12/24 07:04 · engine #333): 도구 cy_rules(청약 법규·자격 — 집예보 청약 엔진 규칙 제1635호 조문 그대로) 허용 + LLM_SYS 0-12(청약 법규·자격 질문은 이 도구 결과를 근거로, 기억과 다르면 도구 우선, 자료 없으면 밝힘). 비용 변화 없음. 되돌리기: v209.
+ * v211 변경 요약 한 줄(대표 12/23·12/24 '08:00 대표 비서톡 첫 발송만 휴대폰에 안 옴 — 08:20 다시 보낸 것·낮 시험 알림은 바로 옴'): pushAck t=rx 에 q(a=08:00 첫 발송·r=다시 보냄)·dl(보낸 뒤 분)·mid 가 있으면 대표 발송 로그에 'rx:번호 앞 6자:a|r:+N분'(pushRxNote) — 첫 발송이 늦게 오는지·안 오는지 기록. Cloudflare wk14(Topic 없음·TTL 4시간)·sw v855 와 짝. 새 트리거·유료 API 없음. 되돌리기: v209.
  * v209 변경 요약 한 줄(engine #333 매트릭스): 도구 region_lease(지역 아파트·빌라·오피스텔 전세가율·월세 수익률 — 같은 건물 매매·전월세 짝, 전세가율 높은 동·단지) 허용 · 0-11 에 연결. 비용 변화 없음. 되돌리기: v208.
  * v208 변경 요약 한 줄(engine #333 매트릭스 4회차): LLM_SYS 0-11 지역 질문은 지역 자료 도구 먼저(다가구·오피스텔 수익률·빌라 전세 안전이 일반론만으로 답하던 것). 비용 변화 없음. 되돌리기: v207.
  * v207 변경 요약 한 줄(engine #333 실거래 도구화): 도구 area_trades(지역·동 최근 실거래 — 기간별 거래 수·중간값·최근 계약) 허용. 비용 변화 없음. 되돌리기: v206.
@@ -15290,7 +15291,7 @@ function pushAck(b) {
   if (i < 0) return { ok: true, saved: false };
   const P = PropertiesService.getScriptProperties(), now = Date.now();
   try { sh.getRange(i + 2, 6).setValue(ymd(new Date())); } catch (e) {}   // 마지막 도착(기기가 실제로 받은 날)
-  if (b.t === 'rx') return pushRxSave(P, id, b.k, now);   // v206 서비스 워커 '도착' 신호(띄우기 전) — 수신 확인(ack)으로 치지 않음
+  if (b.t === 'rx') return pushRxSave(P, id, b.k, now, b);   // v206 서비스 워커 '도착' 신호(띄우기 전) — 수신 확인(ack)으로 치지 않음
   if (/^[A-Za-z]{1,24}$/.test(String(b.se || ''))) ownerSendNote(P, { mid: b.t === 'om' && OWNER_MID.test(String(b.mid || '')) ? String(b.mid) : 'device', result: 'showerr:' + id.slice(0, 6) + ':' + String(b.se) });   // v206 꾸민 알림 실패 → 기본 알림으로 띄움
   if (b.t === 'omt') { const st = omTestGet(P), a6 = Array.isArray(st.acks) ? st.acks : []; if (!st.req || a6.indexOf(id.slice(0, 6)) >= 0 || a6.length >= 5) return { ok: true, saved: false }; if (!st.ack) { st.ack = now; st.ackBy = id.slice(0, 6); } st.acks = a6.concat([id.slice(0, 6)]); P.setProperty('OM_TEST', JSON.stringify(st)); return { ok: true, saved: true }; }   // v204 기기마다 시험 알림 수신(앞 6자)
   const ledger = ownerTestLedger(P) || [], p = pushAckPlan(ledger, b, now);
@@ -15311,9 +15312,19 @@ function pushRxPlan(m, id6, k, now) {
   keys.forEach(x => { out[x] = o[x]; });
   return out;
 }
-function pushRxSave(P, id, k, now) {
+/* v211(대표 12/23·12/24 '08:00 첫 발송만 안 옴 — 08:20 다시 보낸 것은 옴'): 대표 원고 도착 신호에 몇 번째 발송(q: a=08:00 첫 발송·r=다시 보냄)과
+   보낸 뒤 몇 분 만에 왔는지(dl)가 있으면 대표 발송 로그에 한 줄 'rx:번호 앞 6자:a|r:+N분' — PUSH_RX 는 기기마다 마지막 하나만 남아 첫 발송 도착이 덮였음.
+   번호·원고 id 외 주소·키·본문 없음. 고르지 않은 값이면 로그 없음 */
+function pushRxNote(b, id6) {
+  if (!b || String(b.k) !== 'om' || !/^(a|r)$/.test(String(b.q || '')) || !OWNER_MID.test(String(b.mid || ''))) return null;
+  const dl = Math.floor(Number(b.dl));
+  if (!Number.isFinite(dl) || dl < 0 || dl > 1440) return null;
+  return { mid: String(b.mid), result: 'rx:' + id6 + ':' + String(b.q) + ':+' + dl + 'm' };
+}
+function pushRxSave(P, id, k, now, b) {
   let m = null; try { m = JSON.parse(P.getProperty('PUSH_RX') || 'null'); } catch (e) { m = null; }
   P.setProperty('PUSH_RX', JSON.stringify(pushRxPlan(m, id.slice(0, 6), k, now)));
+  const nt = pushRxNote(b, id.slice(0, 6)); if (nt) ownerSendNote(P, nt);
   return { ok: true, saved: true, rx: true };
 }
 /** v206 진단(pushDiag)·시험 알림 상태에 붙이는 도착 기록 {번호 앞 6자: [시각, 종류]} */
