@@ -9,6 +9,9 @@
    window.JDJ_GUIDE_CORE = { norm, extract, classify, pending, solve, mask, won, pct, fill, nextFor, BAD } */
 (function (root) {
   'use strict';
+  const XEST = () => root.JDJ_EXPEST || (typeof require === 'function' ? (() => { try { return require('../tax/exp-estimate.js'); } catch (e) { return null; } })() : null);
+  const expOf = a => a.exp != null ? +a.exp * 1e4 : (a.acqp > 0 && XEST() ? Math.round(XEST().estimate(a.acqp, a.acq).total) * 1e4 : 0);   // 양도세 필요경비(원) — 공용 추정(대표 12/24)
+
   const RX_PUNCT = /[?!？！.,，、·・/|&+~"'“”‘’()\[\]{}<>:;…\-_=*#@^]/g;
 
   /* ---------- 금액·숫자 글자 ---------- */
@@ -1330,7 +1333,7 @@
     const past = a.rs === 'past' && a.rsm != null && isFinite(+a.rsm);   // 'N년 살았어요'(전입일 없이 산 햇수만)
     const rs0 = rsDate(a), rsKnown = a.rs === 'none' || !!rs0 || past;
     const mkH = (hs, rsd) => { const rsM = rsd === 'past' ? +a.rsm : rsd ? Math.max(0, Math.floor(diffD(rsd < a.acq ? a.acq : rsd, today) / 30.4375)) : 0;
-      return { acqDate: a.acq, acqPrice: a.acqp * 1e4, price: a.salep * 1e4, expenses: 0, residMonths: rsM, living: rsd === 'past' ? !!a.rsLive : !!rsd, houses: hs, acqAdj: adj, adjAt: d => adjAt(E, a.region, d) === true }; };
+      return { acqDate: a.acq, acqPrice: a.acqp * 1e4, price: a.salep * 1e4, expenses: expOf(a), residMonths: rsM, living: rsd === 'past' ? !!a.rsLive : !!rsd, houses: hs, acqAdj: adj, adjAt: d => adjAt(E, a.region, d) === true }; };
     const h = mkH(houses, past ? 'past' : rs0);
     /* 세법 개편(2028년 장기거주 소득공제·한도) 점검: 지금 법·바뀐 법 두 결과를 같이 계산 — '늦게 팔면 준다'가 틀리지 않게(엔진 #166) */
     const LA = T.lawAdvice ? T.lawAdvice(h, { today, months: 60 }, wonW) : null;
@@ -1784,7 +1787,7 @@
     const rsKnown = a.rs === 'none' || !!rsd || past;
     if (a.acqp > 0 && a.salep > 0 && adj !== 'ask' && rsKnown && E.T && E.T.calcCGT) {
       const rsM = past ? +a.rsm : rs0 ? Math.max(0, Math.floor(diffD(rs0, E.today) / 30.4375)) : 0;
-      const r = E.T.calcCGT({ acqDate: a.acq, acqPrice: a.acqp * 1e4, price: a.salep * 1e4, salePrice: a.salep * 1e4, saleDate: E.today, expenses: 0, residMonths: rsM, living: rsM > 0, houses: 1, acqAdj: adj === true, adjAt: d => adjAt(E, a.region, d) === true, saleAdj: adjAt(E, a.region, E.today) === true });
+      const r = E.T.calcCGT({ acqDate: a.acq, acqPrice: a.acqp * 1e4, price: a.salep * 1e4, salePrice: a.salep * 1e4, saleDate: E.today, expenses: expOf(a), residMonths: rsM, living: rsM > 0, houses: 1, acqAdj: adj === true, adjAt: d => adjAt(E, a.region, d) === true, saleAdj: adjAt(E, a.region, E.today) === true });
       nums.unshift({ k: '오늘 팔 때 양도세(1주택 기준)', v: r.exempt === 'full' ? '0원(비과세)' : wonW(r.total), s: r.exempt === 'full' ? '1세대 1주택 비과세' : `양도세 + 지방소득세 · 차익 ${wonW(r.gain)}${adj === true && rsM < 24 ? ' · 살 때 조정대상지역인데 2년을 안 살아 비과세가 안 돼요' : ''}` });
     }
     return { head: adj === true && !live2 ? '살 때 조정대상지역이라 거주 2년까지 채워야 비과세예요' : (E.today >= reach ? '보유·거주 요건을 이미 채웠어요' : `${ko(reach)}부터 1세대 1주택 비과세 요건을 채워요`),
@@ -1815,6 +1818,11 @@
       note: `공시가격 ${won(a.pub)} · ${one ? '1세대 1주택' : '다른 집도 있음(이 집만 계산)'}`, src: ['prop111', 'comp'] };
   };
 
+  /* 양도세 필요경비(대표 12/24 10:50 '모든 곳 통일' — 세금·갈아타기 화면·AI 도구와 같은 규칙): 말한 값(a.exp 만 원)이 있으면 그 값, 없으면 공용 추정값(tax/exp-estimate.js) + 결과에 추정 안내 */
+  { const sw0 = S.sellWhen, ex0 = S.exempt;
+    const note = a => { const X = XEST(); return a.exp == null && a.acqp > 0 && X ? X.note(X.estimate(a.acqp, a.acq)) : ''; };
+    S.sellWhen = (a, E) => { const r = sw0(a, E); const n = r && !r.need && !r.err ? note(a) : ''; if (n) r.warn = (r.warn || []).concat([n]); return r; };
+    S.exempt = (a, E) => { const r = ex0(a, E); const n = r && !r.need && !r.err && a.salep > 0 ? note(a) : ''; if (n) r.warn = (r.warn || []).concat([n]); return r; }; }
   S.transferTax = (a, E) => {
     const miss = need(a, ['acq', 'acqp', 'salep']); if (miss.length) return { need: miss };
     return Object.assign(S.sellWhen(a, E), { src: ['cgt_law', 'cgt104', 'cgt_easy'] });

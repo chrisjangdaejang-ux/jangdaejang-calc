@@ -23,7 +23,7 @@ const BAD = /(사세요|추천|기회|무조건|지을 수 있어요\.)/;
   /* ⑥ 상권 */
   const D = { at: '2026-12-12', src: {}, food: { rest: { o: { 11680: { 202609: 5, 202610: 7, 202611: 3 } }, c: { 11680: { 202610: 2 } } } }, live: { weekday: { date: '20261201', gu: { 11680: [0, 500000, 200000, 14, 600000] } } } };
   const S = await T.TOOLS.public_stats.run({ topic: 'shop', code: '11680', region: '강남구' }, { wide: () => Promise.resolve(D) });
-  check('상권: 음식점 개업·폐업 + 생활인구 + 임대료·공실 준비 중', S.ok && /개업 15곳 · 폐업 2곳/.test(JSON.stringify(S)) && /평일 낮/.test(JSON.stringify(S)) && /임대료·공실률","자료 준비 중/.test(JSON.stringify(S.value.rows)), S);
+  check('상권: 음식점 개업·폐업 + 생활인구 + 임대료·공실은 comm_market 으로(도구 층 v2)', S.ok && /개업 15곳 · 폐업 2곳/.test(JSON.stringify(S)) && /평일 낮/.test(JSON.stringify(S)) && /임대료·공실률","comm_market 도구로/.test(JSON.stringify(S.value.rows)), S);
   check('상권: 구 이름으로 표시', /강남구 상권 한 장 요약/.test(S.value.head) && !/11680/.test(JSON.stringify(S.value.nums)));
   check('상권: 지역 없으면 되물음', (await T.TOOLS.public_stats.run({ topic: 'shop' }, { wide: () => Promise.resolve(D) })).why === 'need');
   const S0 = await T.TOOLS.public_stats.run({ topic: 'shop', code: '26110', region: '중구' }, { wide: () => Promise.resolve(D) });

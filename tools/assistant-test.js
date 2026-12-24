@@ -416,7 +416,7 @@ check('길잡이 다른 화면은 그대로(옵션 없으면 기록 키 jdj_guid
   check('세금 되묻기: 주택 수 → 실제로 산 기간 순서로 묻고 끝나면 카드', c1.asked.join() === 'hh!,rs!' && c1.shown.length === 1 && !c1.st.asked);
   const c2 = run(Q0, [['?'], ['?']]);
   check('세금 되묻기: 모르면 \'조건별로 이렇게 달라요\' 세 갈래(1주택·쭉 살았음 / 1주택·안 살았음 / 2주택)', c2.last && /조건에 따라/.test(c2.last.head) && c2.last.alt.length === 3 && c2.last.alt[0].t < c2.last.alt[1].t && c2.last.alt[1].t < c2.last.alt[2].t, c2.last && c2.last.alt);
-  check('세금 되묻기: 갈래 숫자는 같은 엔진(calcCGT)으로 — 1주택 안 살았음 = 예전에 낸 4억 9,449만 원', c2.last && c2.last.alt[1].v === '4억 9,449만 원', c2.last && c2.last.alt[1]);
+  check('세금 되묻기: 갈래 숫자는 같은 엔진(calcCGT)으로 — 1주택 안 살았음 4억 7,011만 원(대표 12/24 10:50 필요경비 추정 반영 — 예전 0원 기준 4억 9,449만 원)', c2.last && c2.last.alt[1].v === '4억 7,011만 원', c2.last && c2.last.alt[1]);
   const c3 = run('은마 20억에 2017년 6월에 샀는데 40억 되면 언제 팔까 강남구 집은 이거 하나고 안 살았어요', []);
   check('세금 되묻기: 문장에 \'1주택·안 살았어요\'가 있으면 묻지 않고 바로 계산', c3.st.a.hh === '1' && c3.st.a.rs === 'none' && c3.shown.length === 1 && c3.asked.length === 0, c3.asked);
   const c4 = run(Q0, [['2']]);
@@ -430,7 +430,7 @@ check('길잡이 다른 화면은 그대로(옵션 없으면 기록 키 jdj_guid
   check('공개 사례 p.213 표2: 보유 3년·거주 2년 20% · 보유·거주 5년 40% · 10년 80%', cg({ acqDate: '2023-01-02', acqPrice: 10 * EOK, saleDate: '2026-01-02', salePrice: 15 * EOK, residMonths: 24 }).ltdRate === 0.2 && cg({ acqDate: '2021-01-02', acqPrice: 10 * EOK, saleDate: '2026-01-02', salePrice: 15 * EOK, residMonths: 60 }).ltdRate === 0.4 && cg({ acqDate: '2016-01-02', acqPrice: 10 * EOK, saleDate: '2026-01-02', salePrice: 15 * EOK, residMonths: 120 }).ltdRate === 0.8);
   check('공개 사례 p.189: 다주택·보유 7년 → 표1(보유만) 14% 공제액 6,020만 원', cg({ acqDate: '2019-01-01', acqPrice: 3 * EOK, saleDate: '2026-01-02', salePrice: 8 * EOK, expenses: 7e7, houses: 2 }).ltd === 60200000);
   check('보유·거주 구분: 같은 1주택이라도 안 살았으면 표1(보유만), 2년 넘게 살았으면 표2(보유+거주)', (() => { const a = cg({ acqDate: '2017-06-30', acqPrice: 20 * EOK, saleDate: '2026-12-04', salePrice: 40 * EOK }), b = cg({ acqDate: '2017-06-30', acqPrice: 20 * EOK, saleDate: '2026-12-04', salePrice: 40 * EOK, residMonths: 113 }); return a.ltdTable === 1 && b.ltdTable === 2 && b.total < a.total; })());
-  check('길잡이 갈래 숫자 = 엔진 직접 계산(1주택 쭉 살았음)', (() => { const r = cg({ acqDate: c2.st.a.acq, acqPrice: 20 * EOK, saleDate: '2026-12-04', salePrice: 40 * EOK, residMonths: Math.floor(GC.diffD(c2.st.a.acq, '2026-12-04') / 30.4375), acqAdj: c2.last && /맞음/.test(c2.last.note), saleAdj: true }); return c2.last.alt[0].t === r.total; })(), c2.last && c2.last.alt[0]);
+  check('길잡이 갈래 숫자 = 엔진 직접 계산(1주택 쭉 살았음 · 필요경비 공용 추정 — 대표 12/24)', (() => { const r = cg({ expenses: Math.round(require('../tax/exp-estimate.js').estimate(200000, c2.st.a.acq).total) * 1e4, acqDate: c2.st.a.acq, acqPrice: 20 * EOK, saleDate: '2026-12-04', salePrice: 40 * EOK, residMonths: Math.floor(GC.diffD(c2.st.a.acq, '2026-12-04') / 30.4375), acqAdj: c2.last && /맞음/.test(c2.last.note), saleAdj: true }); return c2.last.alt[0].t === r.total; })(), c2.last && c2.last.alt[0]);
 }
 
 console.log(`assistant-test: ${pass} 통과, ${fail} 실패`);

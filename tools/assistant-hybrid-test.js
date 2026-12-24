@@ -124,7 +124,8 @@ function moneyAudit(msgs, trace, userVals) {
   check('흐름①-2: 답이 있음', r2 && r2.msgs, r2);
   check('흐름①-2: 조건 채움(산 때·산 가격·1채·쭉 살았음)', r2.hst.slots.acq === '2012-03' && r2.hst.slots.acqp === 90000 && r2.hst.slots.hh === 1 && r2.hst.slots.rs === 'acq' && r2.hst.need.length === 0, r2.hst.slots);
   const adjA = d => ADJ.isAdjusted('서울', '강남구', d) === true;
-  const cgt = rm => T.calcCGT({ acqDate: '2012-03-31', acqPrice: 90000 * 1e4, price: emP * 1e4, expenses: 0, residMonths: rm, living: rm > 0, houses: 1, acqAdj: adjA('2012-03-31'), adjAt: adjA, saleDate: TODAY, salePrice: emP * 1e4, saleAdj: adjA(TODAY) });
+  const EXP = Math.round(require('../tax/exp-estimate.js').estimate(90000, '2012-03-31').total) * 1e4;   // 대표 12/24 10:50: 필요경비를 말하지 않으면 공용 추정값(세금·갈아타기 화면·도구 같음)
+  const cgt = rm => T.calcCGT({ acqDate: '2012-03-31', acqPrice: 90000 * 1e4, price: emP * 1e4, expenses: EXP, residMonths: rm, living: rm > 0, houses: 1, acqAdj: adjA('2012-03-31'), adjAt: adjA, saleDate: TODAY, salePrice: emP * 1e4, saleAdj: adjA(TODAY) });
   const rmAll = Math.floor(Math.round((Date.parse(TODAY) - Date.parse('2012-03-31')) / 864e5) / 30.4375);
   const tx1 = cgt(rmAll), card2 = findHy(r2.msgs, 'card', '갈아타기 계산');
   check('흐름①-2: 양도세 = tax-engine calcCGT(같은 입력)', card2 && numOf(card2, '양도세') === won(Math.round(tx1.total / 1e4)), [numOf(card2, '양도세'), tx1.total]);
@@ -137,7 +138,7 @@ function moneyAudit(msgs, trace, userVals) {
   check('흐름①-2: 두 단지 비교 카드(같은 기준 줄)', cmp && cmp.rows.some(r => /최근 실거래/.test(r[0]) && r[1] === won(emP) && r[2] === won(jjP)), cmp);
   const vars = findHy(r2.msgs, 'vars');
   { const v8 = vars && vars.items.find(v => /세법 개정/.test(v.t));
-    const cgtAt = d => T.calcCGT({ acqDate: '2012-03-31', acqPrice: 90000 * 1e4, price: emP * 1e4, expenses: 0, residMonths: Math.floor(Math.round((Date.parse(d) - Date.parse('2012-03-31')) / 864e5) / 30.4375), living: true, houses: 1, acqAdj: adjA('2012-03-31'), adjAt: adjA, saleDate: d, salePrice: emP * 1e4, saleAdj: adjA(d) }).total;
+    const cgtAt = d => T.calcCGT({ acqDate: '2012-03-31', acqPrice: 90000 * 1e4, price: emP * 1e4, expenses: EXP, residMonths: Math.floor(Math.round((Date.parse(d) - Date.parse('2012-03-31')) / 864e5) / 30.4375), living: true, houses: 1, acqAdj: adjA('2012-03-31'), adjAt: adjA, saleDate: d, salePrice: emP * 1e4, saleAdj: adjA(d) }).total;
     check('흐름①-2: 놓친 변수 — 세법 개정(#166 규칙표): 2028·2029년에 팔 때 양도세 = calcCGT(양도일만 바꿈)·상태 표시', v8 && v8.d.indexOf(won(Math.round(cgtAt('2028-01-01') / 1e4))) >= 0 && v8.d.indexOf(won(Math.round(cgtAt('2029-01-01') / 1e4))) >= 0 && /통과|정부안|확정/.test(v8.t), [v8, cgtAt('2028-01-01'), cgtAt('2029-01-01')]); }
   check('흐름①-2: 놓친 변수 — 갈아타기 순서(먼저 팔기·먼저 사기 대출, 처분 기한)', vars.items.some(v => /먼저 팔까/.test(v.t) && /년 안에 팔아야/.test(v.d)));
   check('흐름①-2: 놓친 변수 — 취득세', vars.items.some(v => /취득세/.test(v.d)));

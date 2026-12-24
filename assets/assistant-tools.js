@@ -187,10 +187,10 @@
   /* 양도세: tax-engine calcCGT 그대로(길잡이 '언제 팔까'와 같은 입력 만들기) */
   /* 판 날을 해·달만 말했는데 그게 올해(이번 달)면 오늘로 — '2026'을 2026-12-31 로 잡아 아직 오지 않은 날에 판다고 계산하던 것(12/23 운영 마포 양도세 '판 날 2026-12-31') */
   function saleD(v, today) { if (!v) return today; const s = String(v).trim(), t = String(today || ''); if (/^\d{4}$/.test(s) && s === t.slice(0, 4)) return t; if (/^\d{4}-\d{2}$/.test(s) && s === t.slice(0, 7)) return t; return dateOf(v).d; }
-  TOOLS.transfer_tax = { t: '양도세', d: 'kind: comm 상가·building 건물·land 토지·farmland 농지면 주택이 아니라 1주택 비과세·거주 질문 없이 계산(hh 는 1). 비사업용 토지면 nonbiz=y. 아파트·빌라·단독·다가구·주거용 오피스텔은 kind 없이(주택). 부담부증여(빚·보증금을 함께 넘기는 증여)에서 주는 분의 양도세면 salep 에 증여 시가, gift_debt 에 넘기는 빚 — 도구가 빚 비율로 양도가·취득가를 나눠 계산(직접 나누지 말 것). 입주권·분양권을 팔 때의 단기 세율(70·60%)은 이 도구가 넣지 않으니 금액을 내지 말고 rule_info 세율 안내로.',
+  TOOLS.transfer_tax = { t: '양도세', d: '필요경비 exp(만 원)를 먼저 물어보고, 모르면 exp_unknown y(공용 추정값·추정이라고 밝힘). kind: comm 상가·building 건물·land 토지·farmland 농지면 주택이 아니라 1주택 비과세·거주 질문 없이 계산(hh 는 1). 비사업용 토지면 nonbiz=y. 아파트·빌라·단독·다가구·주거용 오피스텔은 kind 없이(주택). 부담부증여(빚·보증금을 함께 넘기는 증여)에서 주는 분의 양도세면 salep 에 증여 시가, gift_debt 에 넘기는 빚 — 도구가 빚 비율로 양도가·취득가를 나눠 계산(직접 나누지 말 것). 입주권·분양권을 팔 때의 단기 세율(70·60%)은 이 도구가 넣지 않으니 금액을 내지 말고 rule_info 세율 안내로.',
     args: { acq: { type: 'when', req: 1 }, acqp: { type: 'money', req: 1 }, salep: { type: 'money', req: 1 }, hh: { type: 'int', min: 1, max: 3, req: 1 },
     rs_months: { type: 'int', min: 0, max: 720 }, live: { type: 'enum', opts: ['acq', 'none'] }, code: { type: 'code' }, gu: { type: 'str' }, dong: { type: 'str' }, sale_date: { type: 'when' }, acq_adj: { type: 'enum', opts: ['y', 'n'] },
-    kind: { type: 'enum', opts: ['comm', 'building', 'land', 'farmland'] }, nonbiz: { type: 'enum', opts: ['y', 'n'] }, gift_debt: { type: 'money' } },
+    kind: { type: 'enum', opts: ['comm', 'building', 'land', 'farmland'] }, nonbiz: { type: 'enum', opts: ['y', 'n'] }, gift_debt: { type: 'money' }, exp: { type: 'int', min: 0, max: 9999999 }, exp_unknown: { type: 'enum', opts: ['y', 'n'] } },
     run(a, E) {
       /* 부담부증여 채무 부분(소득세법 제88조 제1호 후단·시행령 제159조 — tax-engine giftDebtGain): 양도가액 = 넘기는 빚, 취득가액 = 취득가 × 빚 ÷ 증여 시가.
          12/12 실제 AI 시험 S059 — AI 가 빚 2억을 양도가로, 취득가 5억 전부를 그대로 넣어 '차익 -3억·양도세 0원'으로 답하던 것(맞는 값: 취득가 1억 2,500만 원·차익 7,500만 원) */
@@ -237,24 +237,34 @@
       /* 살 때 조정대상지역이었는지 이력표(assets/reg-zones.js — 국토교통부 발표로 확인한 것만)로 판단 못 하는 곳('ask': 일부 지역만 지정·원문 미확인)이고
          결과가 달라지면(1주택·2017.8.3 이후 취득·거주 2년 미만) 묻기 — 두 경우를 실제로 계산해 '이걸 여쭤보는 이유'에 금액 차이(대표 12/5 12:09) */
       if (!a.acq_adj && adjRaw(ad.d) === 'ask' && a.hh === 1 && ad.d >= '2017-08-03' && resM < 24) {
-        const one = y => { try { return E.T.calcCGT({ acqDate: ad.d, acqPrice: a.acqp * 1e4, price: a.salep * 1e4, expenses: 0, residMonths: resM, living: resM > 0, houses: 1, acqAdj: y, adjAt: d => d === ad.d ? y : adjRaw(d) === true, saleDate: sd, salePrice: a.salep * 1e4, saleAdj: adjRaw(sd) === true }).total; } catch (e) { return null; } };
+        const one = y => { try { return E.T.calcCGT({ acqDate: ad.d, acqPrice: a.acqp * 1e4, price: a.salep * 1e4, expenses: (a.exp || 0) * 1e4, residMonths: resM, living: resM > 0, houses: 1, acqAdj: y, adjAt: d => d === ad.d ? y : adjRaw(d) === true, saleDate: sd, salePrice: a.salep * 1e4, saleAdj: adjRaw(sd) === true }).total; } catch (e) { return null; } };
         const ty = one(true), tn = one(false), inf = E.ADJ.info ? E.ADJ.info(sdOf(a.code || ''), a.gu || '', ad.d, { code: a.code, dong: a.dong }) : null;
         const why = '이걸 여쭤보는 이유: ' + (inf && inf.why ? inf.why + '. ' : '') + (ty != null && tn != null && ty !== tn ? `살 때 조정대상지역이었으면 비과세에 2년 거주가 필요해 양도세 ${won(man(ty))}, 아니었으면 ${won(man(tn))} — 약 ${won(Math.abs(man(ty) - man(tn)))} 달라져요` : '살 때 조정대상지역이었으면 비과세를 받으려면 2년 이상 살아야 해요');
         return { ok: false, why: 'need', need: ['adj'], value: { acqDate: ad.d, if_adj: ty != null ? man(ty) : null, if_not: tn != null ? man(tn) : null }, ask: { key: 'adj', t: '살 때(취득일) 그 지역이 조정대상지역이었나요?', why }, src: inf && inf.src && inf.src.u ? [{ t: inf.src.t, url: inf.src.u }] : [] };
       }
       const adjAt = d => d === ad.d && a.acq_adj ? a.acq_adj === 'y' : adjRaw(d) === true;
-      const p = { acqDate: ad.d, acqPrice: a.acqp * 1e4, price: a.salep * 1e4, expenses: 0, residMonths: resM, living: resM > 0, houses: a.hh, acqAdj: adjAt(ad.d), adjAt,
+      /* 필요경비(대표 12/24 10:50 결정): 먼저 묻고, 모르면(exp_unknown y) 공용 추정값(tax/exp-estimate.js — 세금 화면·갈아타기 화면과 같은 함수) + 추정이라고 밝힘 */
+      const XE = root.JDJ_EXPEST || req('../tax/exp-estimate.js');
+      /* E.expAskFirst(새 상담 흐름 v2): 계산 전에 묻기(need) · 그 밖(기존 흐름): 추정값으로 계산하고 결과에 추정 표시 + 물을 말(ask) */
+      if (a.exp == null && a.exp_unknown !== 'y' && E.expAskFirst) {
+        const e0 = XE ? XE.estimate(a.acqp, ad.d) : null;
+        return { ok: false, why: 'need', need: ['exp'], value: e0 ? { est: Math.round(e0.total), est_tax: Math.round(e0.tax), est_broker: Math.round(e0.broker) } : {}, ask: { key: 'exp', t: '필요경비(살 때 취득세·중개보수·법무사, 샷시·확장 같은 공사비)는 얼마였나요? 모르시면 추정값으로 계산할게요', why: `이걸 여쭤보는 이유: 필요경비만큼 양도차익이 줄어 세금이 달라져요${e0 ? ` — 모르시면 추정값 ${won(Math.round(e0.total))}(취득세 ${won(Math.round(e0.tax))}·중개보수 ${won(Math.round(e0.broker))})으로 계산해요` : ''}` } };
+      }
+      const expE = a.exp == null && XE ? XE.estimate(a.acqp, ad.d) : null, expW = a.exp != null ? a.exp * 1e4 : expE ? Math.round(expE.total) * 1e4 : 0;
+      const p = { acqDate: ad.d, acqPrice: a.acqp * 1e4, price: a.salep * 1e4, expenses: expW, residMonths: resM, living: resM > 0, houses: a.hh, acqAdj: adjAt(ad.d), adjAt,
         saleDate: sd, salePrice: a.salep * 1e4, saleAdj: adjAt(sd) };
       const r = E.T.calcCGT(p);
       const ltd = r.ltdTable === 2 ? '보유+거주' : r.ltdTable === 1 ? '보유만' : '';
-      const calcView = { title: '양도소득세 계산', inputs: [cvRow('판 값', a.salep * 1e4), cvRow('산 값', a.acqp * 1e4), cvRow('산 날 · 판 날', `${ad.d} · ${sd}`), cvRow('주택 수', `${a.hh}채`), cvRow('실제로 산 기간', `${Math.floor(resM / 12)}년${resM % 12 ? ` ${resM % 12}개월` : ''}`)],
+      const calcView = { title: '양도소득세 계산', inputs: [cvRow('판 값', a.salep * 1e4), cvRow('산 값', a.acqp * 1e4), cvRow(expE ? '필요경비(추정)' : '필요경비', expW, expE ? '살 때 취득세·중개보수 추정 — 영수증 금액을 주면 그 값' : ''), cvRow('산 날 · 판 날', `${ad.d} · ${sd}`), cvRow('주택 수', `${a.hh}채`), cvRow('실제로 산 기간', `${Math.floor(resM / 12)}년${resM % 12 ? ` ${resM % 12}개월` : ''}`)],
         result: cvRow('양도세 합계(지방소득세 포함)', r.total, r.exempt === 'full' ? '1세대 1주택 비과세' : ''),
         rows: r.exempt === 'full' ? [cvRow('양도차익', r.gain), cvRow('비과세', '1세대 1주택 — 세금 없음')] : [cvRow('양도차익', r.gain), cvRow('과세 대상 차익', r.taxableGain, r.exempt === 'partial' ? '12억 원 넘는 부분' : ''), cvRow(`장기보유특별공제(${Math.round((r.ltdRate || 0) * 100)}%)`, '-' + wonW(r.ltd || 0), ltd ? ltd : ''), cvRow('양도소득금액', r.income), cvRow('기본공제', '-' + wonW(r.basicDed || 0)), cvRow('과세표준', r.base), cvRow(`산출세액(${r.rateText ? r.rateText + ' 구간, 누진공제 뺌' : ''})`, r.tax, r.heavy ? `다주택 중과 +${Math.round(r.heavy * 100)}%p` : ''), cvRow('지방소득세(10%)', r.local), cvRow('합계', r.total)] };
-      return { ok: true, value: { total_won: r.total, total: man(r.total), gain: man(r.gain), exempt: r.exempt, heavy: r.heavy || 0, ltdRate: r.ltdRate || 0, ltdTable: r.ltdTable || 0, holdY: r.holdY, residY: r.residY, residM: resM, saleDate: sd, acqDate: ad.d, acqAdj: p.acqAdj, saleAdj: p.saleAdj, calcView },
+      const out = { ok: true, value: { exp_won: expW, exp_estimated: !!expE, exp_est: expE ? { total: Math.round(expE.total), tax: Math.round(expE.tax), broker: Math.round(expE.broker) } : undefined, total_won: r.total, total: man(r.total), gain: man(r.gain), exempt: r.exempt, heavy: r.heavy || 0, ltdRate: r.ltdRate || 0, ltdTable: r.ltdTable || 0, holdY: r.holdY, residY: r.residY, residM: resM, saleDate: sd, acqDate: ad.d, acqAdj: p.acqAdj, saleAdj: p.saleAdj, calcView },
         basis: [`차익 ${won(man(r.gain))} · 보유 ${r.holdY}년 · 실제로 산 기간 ${Math.floor(resM / 12)}년${resM % 12 ? ` ${resM % 12}개월` : ''}`,
           r.exempt === 'full' ? '1세대 1주택 비과세' : r.exempt === 'partial' ? `1세대 1주택 — 12억 원 넘는 부분만 과세 · 장기보유특별공제 ${Math.round(r.ltdRate * 100)}%(${ltd})` : r.heavy ? `다주택 중과 +${Math.round(r.heavy * 100)}%p · 장기보유특별공제 없음` : `장기보유특별공제 ${Math.round((r.ltdRate || 0) * 100)}%${ltd ? `(${ltd})` : ''}`],
-        asOf: `세법 기준일 ${E.T.AS_OF}`, assume: ['지금 시행 중인 법으로 계산했어요', ad.assume, a.sale_date ? '' : `오늘(${isoKo(today)}) 판다고 보고 계산했어요`, '필요경비(중개보수·수리비 등)는 빼지 않았어요 — 넣으면 세금이 줄어요', a.acq_adj ? (a.acq_adj === 'y' ? '살 때 조정대상지역이었다고 말씀하신 대로 계산했어요' : '살 때 조정대상지역이 아니었다고 말씀하신 대로 계산했어요') : p.acqAdj ? ((E.ADJ.info && E.ADJ.info(sdOf(a.code || ''), a.gu || '', ad.d, { code: a.code, dong: a.dong }).why) || '살 때 조정대상지역이었어요(국토교통부 공고 이력)') : ''].filter(Boolean),
+        asOf: `세법 기준일 ${E.T.AS_OF}`, assume: ['지금 시행 중인 법으로 계산했어요', ad.assume, a.sale_date ? '' : `오늘(${isoKo(today)}) 판다고 보고 계산했어요`, expE ? XE.note(expE) : `필요경비 ${won(a.exp)}를 뺐어요(말씀하신 값)`, a.acq_adj ? (a.acq_adj === 'y' ? '살 때 조정대상지역이었다고 말씀하신 대로 계산했어요' : '살 때 조정대상지역이 아니었다고 말씀하신 대로 계산했어요') : p.acqAdj ? ((E.ADJ.info && E.ADJ.info(sdOf(a.code || ''), a.gu || '', ad.d, { code: a.code, dong: a.dong }).why) || '살 때 조정대상지역이었어요(국토교통부 공고 이력)') : ''].filter(Boolean),
         src: [{ t: '소득세법 제89·95·104조(국가법령정보센터)', url: 'https://www.law.go.kr/법령/소득세법' }] };
+      if (expE) out.ask = { key: 'exp', t: '실제 필요경비(취득세·중개보수·법무사·샷시 같은 공사비 영수증)를 알려 주시면 다시 계산할게요', why: XE.note(expE) };
+      return out;
     } };
 
   /* 취득세: tax-engine acqTax 그대로 */
@@ -839,9 +849,9 @@
         const nmK = x => Object.assign({}, x, { k: String(x.k).replace(code, name || a.region || code) });
         (fo && fo.ok ? fo.value.nums : []).forEach(x => nums.push(nmK(x)));
         (li && li.ok ? li.value.nums : []).slice(0, 2).forEach(x => nums.push(nmK(x)));
-        rows.push(['임대료·공실률', '자료 준비 중 — 한국부동산원 상업용부동산 임대동향(분기) 연결을 준비하고 있어요']);
+        rows.push(['임대료·공실률', 'comm_market 도구로 — 한국부동산원 상업용부동산 임대동향(분기, 상가·건물 화면과 같은 값)']);   // 도구 층 v2: 같은 턴 다른 도구와 '준비 중'·'23.8%'로 어긋나던 것(독립 검증 12/24 04:33 S14248-P10)
         if (!nums.length) return { ok: false, why: 'nodata', value: { head: '상권 한 장 요약', rows } };
-        return { ok: true, value: { head: `${name || a.region || code} 상권 한 장 요약`, nums: nums.slice(0, 6), rows }, basis: ['행정안전부 지방행정 인허가(음식점·카페)', '서울 생활인구(서울 자치구만)', '임대료·공실: 자료 준비 중'], asOf, src: S };
+        return { ok: true, value: { head: `${name || a.region || code} 상권 한 장 요약`, nums: nums.slice(0, 6), rows }, basis: ['행정안전부 지방행정 인허가(음식점·카페)', '서울 생활인구(서울 자치구만)', '임대료·공실률: comm_market(한국부동산원 임대동향)'], asOf, src: S };
       }
       return { ok: false, why: 'nomatch' };
     } };
@@ -864,7 +874,7 @@
 
   /* 예산·통근 조건으로 단지 찾기(대표 12/15 실제 화면 — '전세 10억 서울 아파트' → '삼성역까지 대중교통 30분'에 '후보를 찾지 못했어요'): 로직은 assets/asst-budget-search.js(통근 어림은 assets/asst-transit.js) */
   TOOLS.budget_search = { t: '예산·통근·역 조건 집 찾기(아파트·오피스텔·빌라·원룸 전월세)', d: 'deal jeonse 전세·sale 매매·wolse 월세. 월세는 rent_max(월세 상한 만 원)·deposit_max(보증금 상한, 말 안 했으면 비움 — max 에 월세를 넣지 않기). 전세·매매는 max·min(만 원). kind apt·offi 오피스텔·villa 빌라·house 단독·다가구 원룸(오피스텔·빌라·원룸은 전월세만). region 시·도나 구, 역·생활권(강남역·여의도)은 station 에(도보 15분 안). commute_to 역·commute_max 분(말 안 했으면 assume 에 40분 가정). area 전용㎡. sort best·area·cheap·near·trades·value(매매 미래가치·투자 추천: 1년 흐름·거래·세대수·연식 통계 순). n 3·5·10·all. 실제 계약된 값(광고 아님) — rows·fit(이런 경우에 적합)·tips(관리비·계약 체크)·ask 를 그대로 쓰세요.',
-    args: { deal: { type: 'enum', opts: ['jeonse', 'sale', 'wolse'], req: 1 }, max: { type: 'money' }, region: { type: 'str', req: 1 }, min: { type: 'money' }, area: { type: 'int', min: 10, max: 300 }, rent_max: { type: 'money' }, deposit_max: { type: 'money' }, kind: { type: 'enum', opts: ['apt', 'villa', 'offi', 'house'] }, station: { type: 'str' }, commute_to: { type: 'str' }, commute_max: { type: 'int', min: 5, max: 120 }, sort: { type: 'enum', opts: ['best', 'area', 'cheap', 'commute', 'near', 'trades', 'price', 'value'] }, n: { type: 'enum', opts: ['3', '5', '10', 'all'] } },
+    args: { deal: { type: 'enum', opts: ['jeonse', 'sale', 'wolse'], req: 1 }, max: { type: 'money' }, region: { type: 'str', req: 1 }, min: { type: 'money' }, area: { type: 'int', min: 10, max: 300 }, rent_max: { type: 'money' }, deposit_max: { type: 'money' }, kind: { type: 'enum', opts: ['apt', 'villa', 'offi', 'house'] }, station: { type: 'str' }, commute_to: { type: 'str' }, commute_max: { type: 'int', min: 5, max: 120 }, sort: { type: 'enum', opts: ['best', 'area', 'cheap', 'commute', 'near', 'trades', 'price', 'value'] }, n: { type: 'enum', opts: ['3', '5', '10', 'all'] }, dong: { type: 'str', max: 12 }, jr_min: { type: 'int', min: 1, max: 100 }, jr_max: { type: 'int', min: 1, max: 100 } },
     async run(a, E) { const B = root.JDJ_BSEARCH || req('./asst-budget-search.js'); return B ? B.run(a, E) : { ok: false, why: 'nodata' }; } };
 
   /* 모든 자료 연결(대표 12/15 11:01 '집예보가 가지고 있는 모든 자료를 AI가 사용할 수 있게' · 11:13 '묻지 않은 것도 먼저'): 화면에만 쓰이던 공개 자료 → 도구. 로직은 assets/asst-data-tools.js(화면과 같은 함수·문구)
@@ -967,9 +977,25 @@
       return r;
     }; }
 
+  /* 도구 층 v2(engine #333 · 대표 12/24 08:49 — 화면 계산기와 같은 핵심 함수를 AI 가 직접 고르게): 정의는 assets/asst-tool-*.js, 여기는 등록만 */
+  [['JDJ_XTAX', './asst-tool-tax.js'], ['JDJ_XCOST', './asst-tool-costs.js'], ['JDJ_XSOLVE', './asst-tool-solve.js'], ['JDJ_XCY', './asst-tool-cy.js'], ['JDJ_XMKT', './asst-tool-market.js'], ['JDJ_XSW', './asst-tool-switch.js'], ['JDJ_XTAX2', './asst-tool-tax2.js'], ['JDJ_XBLD', './asst-tool-bld.js'], ['JDJ_XSCH', './asst-tool-school.js'], ['JDJ_XCHK', './asst-tool-check.js']].forEach(([g, p]) => { const M = root[g] || req(p); if (M && M.DEFS) Object.keys(M.DEFS).forEach(n => { if (!TOOLS[n]) TOOLS[n] = M.DEFS[n]; }); });
   const NAMES = Object.keys(TOOLS);
 
   /* ---------- 확인 ---------- */
+  /** 인자 모양 맞추기(도구 층 v2): 예/아니요 칸에 true·false·'yes'·'예'가 와도 y/n 으로(운영 trace — 모양이 어긋나면 인자가 통째로 버려져 계산 조건이 바뀌던 것) ·
+      취득세 kind 의 house(단독·다가구 통칭) → dandok · 숫자 칸은 바꾸지 않음(글자 '0'·금액 0 거절은 #367 그대로). 그 밖에는 그대로(모르면 argOk 가 거부) */
+  const YN = { y: 'y', yes: 'y', true: 'y', '예': 'y', '네': 'y', n: 'n', no: 'n', false: 'n', '아니요': 'n', '아니오': 'n' };
+  function normArg(spec, v) {
+    if (spec.type === 'enum' && spec.opts) {
+      if (spec.opts.indexOf(v) >= 0) return v;
+      const t = String(v).trim().toLowerCase();
+      if (spec.opts.indexOf('y') >= 0 && YN[t]) return YN[t];
+      if (t === 'house' && spec.opts.indexOf('house') < 0 && spec.opts.indexOf('dandok') >= 0) return 'dandok';
+      if (spec.opts.indexOf(t) >= 0) return t;
+      return v;
+    }
+    return v;
+  }
   /** 인자 하나 확인 → true/false */
   function argOk(spec, v) { const f = T_[spec.type]; return !!f && f(v, spec); }
   /** 도구 부르기 하나 확인: 목록 밖·필수 인자 없음·모양 틀림 → {ok:false, why} · 모르는 인자 이름은 버림 */
@@ -977,7 +1003,7 @@
     if (!c || typeof c !== 'object' || typeof c.tool !== 'string') return { ok: false, why: 'shape' };
     const T = TOOLS[c.tool]; if (!T || !Object.prototype.hasOwnProperty.call(TOOLS, c.tool)) return { ok: false, why: 'tool', tool: String(c.tool).slice(0, 40) };
     const args = {}, bad = [];
-    for (const [k, v] of Object.entries(c.args || {})) { if (!T.args[k]) continue; if (v == null) continue; if (argOk(T.args[k], v)) args[k] = v; else bad.push(k); }
+    for (const [k, v0] of Object.entries(c.args || {})) { if (!T.args[k]) continue; if (v0 == null) continue; const v = normArg(T.args[k], v0); if (v === undefined) continue; if (argOk(T.args[k], v)) args[k] = v; else bad.push(k); }
     const miss = Object.keys(T.args).filter(k => T.args[k].req && args[k] == null);
     if (bad.length || miss.length) return { ok: false, why: 'args', bad, miss, tool: c.tool };
     return { ok: true, call: { id: String(c.id || c.tool).slice(0, 20), tool: c.tool, args } };
@@ -1011,7 +1037,7 @@
     return 'mine/?' + q.join('&');
   }
 
-  const API = { TOOLS, NAMES, RULE_KINDS, checkCall, argOk, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiTry, gongsiLine, ZONE_LIM, zoneLim, buildable };
+  const API = { TOOLS, NAMES, RULE_KINDS, checkCall, argOk, normArg, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiTry, gongsiLine, ZONE_LIM, zoneLim, buildable };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ATOOLS = API;
 })(typeof window !== 'undefined' ? window : globalThis);

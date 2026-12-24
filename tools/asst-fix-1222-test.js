@@ -85,7 +85,7 @@ check('③ 구·시가 여럿인 경기도는 기존처럼 되묻기', (MK.regio
   const ra = AT2.TOOLS.acq_tax.run({ price: 60000, houses: 1, first: 'y' }, EX), cva = ra.value.calcView;
   check('⑦ 취득세 계산표: 600만 − 감면 200만 + 교육세 60만 = 460만', cva && cva.result.value === '460만 원' && cva.rows.map(x => x.value).join('|') === '600만 원|-200만 원|60만 원|460만 원', cva);
   const rt = AT2.TOOLS.transfer_tax.run({ salep: 300000, acqp: 120000, acq: '2010-03-01', hh: 2, live: 'none' }, EX), cvt = rt.value.calcView;
-  check('⑦ 양도세 계산표: 차익→장특공제→소득금액→기본공제→과세표준→산출세액→지방세→합계', cvt && ['양도차익', '과세 대상 차익', '장기보유특별공제(30%)', '양도소득금액', '기본공제', '과세표준', '산출세액(45% 구간, 누진공제 뺌)', '지방소득세(10%)', '합계'].join('|') === cvt.rows.map(x => x.label).join('|') && cvt.result.value === '5억 4,993만 원', cvt && cvt.rows.map(x => x.label));
+  check('⑦ 양도세 계산표: 차익→장특공제→소득금액→기본공제→과세표준→산출세액→지방세→합계', cvt && ['양도차익', '과세 대상 차익', '장기보유특별공제(30%)', '양도소득금액', '기본공제', '과세표준', '산출세액(45% 구간, 누진공제 뺌)', '지방소득세(10%)', '합계'].join('|') === cvt.rows.map(x => x.label).join('|') && cvt.result.value === '5억 3,209만 원'   /* 대표 12/24 10:50: 필요경비 미입력 → 공용 추정값 5,148만 원(산 때 취득세+중개보수) 차감, 예전 0원 기준 5억 4,993만 원 */, cvt && cvt.rows.map(x => x.label));
   const r0 = AT2.TOOLS.transfer_tax.run({ salep: 90000, acqp: 50000, acq: '2015-03-01', hh: 1, live: 'acq' }, EX);
   check('⑦ 비과세면 "0원"·비과세 줄', r0.value.calcView.result.value === '0원' && /비과세/.test(r0.value.calcView.rows[1].label));
   const GV = fs.readFileSync(path.join(__dirname, '../assets/guide.js'), 'utf8'), mk0 = GV.indexOf('function mktEnv('), mk1 = GV.indexOf('\n  }\n', mk0);

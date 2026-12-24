@@ -135,7 +135,8 @@ function good(id, r) {
 let r = card('sell_when', { region: SEOUL, acq: '2023-03-02', rs: '2023-03-02', acqp: 80000, salep: 150000, facts: { fv: 72, fvBase: '서울 아파트', track: { n: 10, hit: 8 }, price: 150000, at: '202610' } });
 good('sell_when', r);
 {
-  const h = { acqDate: '2023-03-02', acqPrice: 8e8, price: 15e8, expenses: 0, residMonths: 44, living: true, houses: 1, acqAdj: true, adjAt: () => true };
+  const h = { acqDate: '2023-03-02', acqPrice: 8e8, price: 15e8, expenses: Math.round(require('../tax/exp-estimate.js').estimate(80000, '2023-03-02').total) * 1e4, residMonths: 44,   // 대표 12/24 10:50 필요경비 공용 추정(예전 0원 기준 2,302만 원)
+    living: true, houses: 1, acqAdj: true, adjAt: () => true };
   const tl = T.timeline(h, { today: '2026-11-26', months: 60 });
   check('언제 팔까: 오늘 세금 = 세금 엔진 timeline 값 그대로', r.nums[0].v === G.wonW(tl.now.total), [r.nums[0].v, G.wonW(tl.now.total)]);
   check('언제 팔까: 보유 2년 2025-03-02 이미 채움', /2025년 3월 2일/.test(r.nums[2].v) && /채웠/.test(r.nums[2].s));
