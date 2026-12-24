@@ -23,5 +23,8 @@ const E = { L, G, today: '2026-12-23', loadAux: p => Promise.resolve(get(p)), ix
   check('지역 자료 후보(preTools): 종류+지역+수익률·전세 안전 말이면 region_lease 를 먼저 붙임', lp && lp.tool === 'region_lease' && lp.args.kind === 'offi' && lp.r.value.yield != null, lp && lp.args);
   check('지역 자료 후보: 지역·종류 없는 일반 질문(전세 사기 예방법)·시세 질문엔 안 붙임', !(await H.leasePre('전세 사기 예방법 알려줘', E)) && !(await H.leasePre('창원시 성산구 오피스텔 시세', E)));
   check('preTools 가 leasePre 를 부름(맨 앞 후보)', /const l = await leasePre\(t, E\)/.test(fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-hybrid.js'), 'utf8')));
+  /* 대표 12/24 22:05: 동에 짝이 없으면 숨기지 않고 시·군·구 전체로(밝힘) */
+  { const r2 = await AT.TOOLS.region_lease.run({ kind: 'offi', region: '창원시 성산구', dong: '대방동' }, E);
+    check('동에 거래가 없으면 시·군·구 전체로 넓히고 밝힘', r2.ok && /대방동에는 최근 매매·전월세가 함께 신고된 거래가 없어 .*전체로/.test(r2.value.head), r2.value); }
   console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);
 })();
