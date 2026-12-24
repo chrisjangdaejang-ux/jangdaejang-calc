@@ -254,8 +254,8 @@
   const solveUrl = (id, extra) => BASE + 'solve/?s=' + encodeURIComponent(id) + (extra || '');
 
   /* ---------- 미리 불러오기(첫 카드를 1초 안에) ---------- */
-  const ENGINES = ['assets/reg-zones.js?v=3', 'assets/sale-status.js?v=1', 'assets/loan-rules.js?v=4', 'tax/tax-engine.js?v=5', 'tax/adjusted-areas.js?v=4', 'assets/loan-core.js?v=7', 'assets/hug-core.js?v=1', 'chungyak/cy-engine.js?v=8', 'assets/redev-core.js?v=3', 'assets/guide-redev.js?v=6', 'assets/guide-budget.js?v=4'];
-  const ENG_OK = { 'assets/reg-zones.js?v=3': 'JDJ_REG', 'assets/sale-status.js?v=1': 'JDJ_SALE', 'assets/loan-rules.js?v=4': 'JDJ_LOAN_RULES', 'tax/tax-engine.js?v=5': 'JDJ_TAX', 'tax/adjusted-areas.js?v=4': 'JDJ_ADJ', 'assets/loan-core.js?v=7': 'JDJ_LOAN', 'assets/hug-core.js?v=1': 'JDJ_HUG', 'chungyak/cy-engine.js?v=8': 'JDJ_CYE', 'assets/redev-core.js?v=3': 'JDJ_REDEV', 'assets/guide-redev.js?v=6': 'JDJ_GREDEV', 'assets/guide-budget.js?v=4': 'JDJ_GBUDGET' };
+  const ENGINES = ['assets/reg-zones.js?v=3', 'assets/sale-status.js?v=1', 'assets/loan-rules.js?v=4', 'tax/tax-engine.js?v=5', 'tax/adjusted-areas.js?v=4', 'assets/loan-core.js?v=7', 'tax/exp-estimate.js?v=1', 'assets/hug-core.js?v=1', 'chungyak/cy-engine.js?v=8', 'assets/redev-core.js?v=3', 'assets/guide-redev.js?v=6', 'assets/guide-budget.js?v=4'];
+  const ENG_OK = { 'assets/reg-zones.js?v=3': 'JDJ_REG', 'assets/sale-status.js?v=1': 'JDJ_SALE', 'assets/loan-rules.js?v=4': 'JDJ_LOAN_RULES', 'tax/tax-engine.js?v=5': 'JDJ_TAX', 'tax/adjusted-areas.js?v=4': 'JDJ_ADJ', 'assets/loan-core.js?v=7': 'JDJ_LOAN', 'tax/exp-estimate.js?v=1': 'JDJ_EXPEST', 'assets/hug-core.js?v=1': 'JDJ_HUG', 'chungyak/cy-engine.js?v=8': 'JDJ_CYE', 'assets/redev-core.js?v=3': 'JDJ_REDEV', 'assets/guide-redev.js?v=6': 'JDJ_GREDEV', 'assets/guide-budget.js?v=4': 'JDJ_GBUDGET' };
   /* 같은 파일은 한 번만 붙임(미리 받기와 실제 질문이 겹쳐도 두 번 받지 않음 — 2026-12-09 속도) */
   const SCR = {};
   function script(src) { return SCR[src] || (SCR[src] = new Promise(res => { const x = document.createElement('script'); x.src = BASE + src; x.onload = res; x.onerror = () => { delete SCR[src]; res(); }; document.head.appendChild(x); })); }
@@ -1341,7 +1341,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const prev = LOG.slice(), meM = { who: 'me', t: qlabel || t, id: uid(), at: Date.now() }; LOG.push(meM); paint();   // 12/20 대표 09:42: 보낸 질문에 시각이 없어(저장 때 붙음) 그사이 늦게 온 아침 원고가 시간순 정렬을 하면 질문이 맨 위(시각 0)로 올라가고 원고가 질문과 답 사이에 끼었음
       const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() }); DD.D = D; DD.IX = IX; IXC = IX;
       /* 길잡이 계산 파일(guide-core)을 아직 못 받았으면(느린 연결·캐시 꼬임) 한 번 더 받아 보고, 그래도 없으면 오류 대신 안내 — 운영 점검 12/20 'Cannot read properties of undefined (reading askStale)' */
-      if (!root.JDJ_GUIDE_CORE) { try { await script('assets/guide-core.js?v=80'); } catch (e) { /* 아래 안내 */ } }
+      if (!root.JDJ_GUIDE_CORE) { try { await script('assets/guide-core.js?v=81'); } catch (e) { /* 아래 안내 */ } }
       if (!root.JDJ_GUIDE_CORE) { LOG.push({ who: 'bot', t: '연결이 잠시 불안정해 답을 준비하지 못했어요. 화면을 새로고침한 뒤 같은 질문을 다시 보내 주세요.', id: uid(), at: Date.now() }); save(); paint(true); return; }
       if (t && /(재개발|재건축|정비구역|구역|번지일원|입주권)/.test(t)) { const RZ = await getJ('rxz', DATA + 'redev/zones.json').catch(() => null); if (RZ && RZ.z) ctx.zones = RZ.z; }   // 아는 구역이면 단계를 되묻지 않게(engine #176)
       if (t && typed && !btn && qv === undefined && root.JDJ_AMEM) { try { root.JDJ_AMEM.add('q', { t: C().mask(t), ty: 1 }); if (root.JDJ_AMEM.learn) root.JDJ_AMEM.learn(root.localStorage, t); } catch (e) {} }   // 내 비서 기억: 동의한 사람만, 가린 문장만, 이 기기 안에만(assets/amem.js)

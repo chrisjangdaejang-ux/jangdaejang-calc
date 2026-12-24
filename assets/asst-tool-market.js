@@ -115,7 +115,30 @@
       asOf: span, assume: ['방 개수는 신고 항목에 없어 전용면적으로 나눴어요(원룸 33㎡ 이하·투룸 33~60㎡) · 갱신 계약은 빼고 신규만', '빌라·오피스텔 계약이에요(단독·다가구는 묶음 자료라 따로)'],
       src: [{ t: '국토교통부 연립다세대·오피스텔 전월세 실거래가', url: 'https://rt.molit.go.kr/' }], screen: `oneroom/?g=${code}` };
   }
+  /* ---------- 주간 실거래 동향(weekly/latest.json — 주간 동향 화면·첫 화면 주간 브리핑과 같은 파일, 숫자·문장 그대로) ---------- */
+  const WK_ = E => (E && E.WEEKLY) || root.JDJ_WEEKLY || req('./weekly-core.js');
+  async function weeklyTrend(a, E) {
+    let W = null; try { W = E && E.loadAux ? await E.loadAux('weekly/latest') : null; } catch (e) { W = null; }
+    if (!W || !W.rows) return { ok: false, why: 'nodata' };
+    const K = WK_(E), rows = W.rows;
+    let code = /^\d{5}$/.test(String(a.code || '')) ? String(a.code) : '';
+    if (!code && a.region) {
+      const t = String(a.region).replace(/\s/g, '');
+      if (/^(전국|전체|대한민국|한국)$/.test(t)) code = '00';
+      else { const sd = Object.keys(rows).find(c => c.length === 2 && rows[c].lv === 'sd' && (rows[c].nm === t || t.indexOf(rows[c].nm) === 0)); if (sd && t.length <= 4) code = sd;
+        else { const X = ADT(E), IX = await ixOf(E), R = X && X.regionOf ? X.regionOf({ region: a.region }, E, IX) : null; if (R && R.code) code = R.code; else if (sd) code = sd; } }
+    }
+    if (!code) code = a.region ? '' : '00';
+    const r = code === '00' ? (rows['00'] || null) : rows[code];
+    if (!r && code !== '00') return { ok: false, why: 'nodata', value: { code, msg: '이 지역은 지난주 표본이 적어 주간 통계에 따로 없어요 — 시·도 값을 보세요' } };
+    const top = W.top && W.top.w ? { up: (W.top.w.up || []).slice(0, 3), down: (W.top.w.down || []).slice(0, 3) } : null;
+    return { ok: true, value: { region: r ? r.nm : '전국', code, week: W.w, from: W.from, to: W.to, status: K && K.statusText ? K.statusText(W) : W.status, n: r ? r.n : null, chg: r ? r.chg : null, med: r ? r.med : null, new_high_pct: r ? r.hs : null, line: r ? r.line || '' : W.kr_line || '', kr_line: W.kr_line || '', top },
+      basis: [r && r.line ? r.line : W.kr_line || ''].filter(Boolean), asOf: `${W.from}~${W.to} 계약 · ${W.status === 'final' ? '확정' : '잠정(신고 진행 중)'} · 발표 ${String(W.release || '').slice(0, 10)}`,
+      assume: ['같은 집(같은 단지·면적)의 직전 거래와 비교한 변동률이에요 — 표본이 적은 곳은 변동률을 내지 않아요'], src: [{ t: '국토교통부 아파트 매매 실거래가(집예보 주간 계산)', url: W.url || '' }], screen: 'weekly/' };
+  }
   const DEFS = {
+    weekly_trend: { t: '지난주 아파트 실거래 동향(같은 집 직전 거래 대비 변동·거래 수·신고가 비율)', d: '지난주·이번 주 집값 흐름 질문에. code 또는 region(전국·시·도·시군구).',
+      args: { code: { type: 'code' }, region: { type: 'str', max: 40 } }, run: weeklyTrend },
     oneroom_rent: { t: '원룸·투룸 월세·전세 시세(빌라·오피스텔 신규 계약)', d: 'code 또는 region 필수, dong·band(1 원룸 33㎡ 이하·2 투룸) 선택.',
       args: { code: { type: 'code' }, region: { type: 'str', max: 40 }, dong: { type: 'str', max: 12 }, band: { type: 'enum', opts: ['1', '2'] } }, run: oneroomRent },
     kkang_prob: { t: '아파트 깡통전세 확률(2년 뒤 시세 < 보증금+선순위 채권)', d: 'danji(danji_find 결과)·dep 보증금·senior 선순위 채권(없으면 0) 필수, area 선택.',
@@ -128,7 +151,7 @@
       args: { code: { type: 'code' }, region: { type: 'str', max: 40 }, type: { type: 'enum', opts: ['중대형상가', '소규모상가', '집합상가', '오피스'] } },
       run: commMarket }
   };
-  const API = { DEFS, commMarket, marketTemp, presaleDeal, kkangProb, oneroomRent };
+  const API = { DEFS, commMarket, marketTemp, presaleDeal, kkangProb, oneroomRent, weeklyTrend };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_XMKT = API;
 })(typeof window !== 'undefined' ? window : globalThis);

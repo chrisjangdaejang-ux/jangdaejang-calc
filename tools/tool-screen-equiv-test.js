@@ -14,17 +14,17 @@ const sggList = [['11440', '마포구', '서울특별시', '서울'], ['11650', 
 const E = { L, T, G, ADJ, H, CY, SC: D.sc, D, RC: require('../assets/rent-core.js'), KK: require('../assets/kk-core.js'), JS: require('../assets/jsafe-core.js'), RD: require('../assets/redev-core.js'), today: '2026-12-24', sggList, solveDirect: 1 };
 const call = (tool, args) => AT.run({ id: 'x', tool, args }, E);
 const slim = out => JSON.stringify({ ok: !!out.ok, why: out.why || undefined, need: out.need || undefined, value: out.value, basis: out.basis, asOf: out.asOf, assume: out.assume });
-const NEW = ['property_tax', 'gift_tax', 'house_count', 'closing_costs', 'refi_calc', 'hug_check', 'lease_calc', 'deal_calc', 'taxrule_calc', 'cy_rules', 'comm_market', 'sell_settle', 'sell_order', 'family_transfer', 'market_temp', 'presale_deal', 'kkang_prob', 'oneroom_rent', 'cy_special', 'building_price', 'school_info'];
+const NEW = ['property_tax', 'gift_tax', 'house_count', 'closing_costs', 'refi_calc', 'hug_check', 'lease_calc', 'deal_calc', 'taxrule_calc', 'cy_rules', 'comm_market', 'sell_settle', 'sell_order', 'family_transfer', 'market_temp', 'presale_deal', 'kkang_prob', 'oneroom_rent', 'cy_special', 'building_price', 'school_info', 'price_check', 'weekly_trend'];
 let big = [];
 const sz = (k, r) => { const m = slim(r).length; if (m > 6000) big.push([k, m]); };
 (async () => {
   /* 0. 등록: 화면 목록·서버 허용 목록·설명/인자 크기(서버 llmTools 600자·3,000자 상한) */
   const gs = fs.readFileSync(W('tools/agent-backend.gs'), 'utf8'), m = /const LLM_TOOL_NAMES = (\[[^\]]+\])/.exec(gs), SRV = m ? eval(m[1]) : [];
-  check('새 도구 21개 등록 — 화면 assistant-tools · 서버 LLM_TOOL_NAMES 둘 다', NEW.every(t => AT.NAMES.indexOf(t) >= 0 && SRV.indexOf(t) >= 0), NEW.filter(t => AT.NAMES.indexOf(t) < 0 || SRV.indexOf(t) < 0));
+  check('새 도구 23개 등록 — 화면 assistant-tools · 서버 LLM_TOOL_NAMES 둘 다', NEW.every(t => AT.NAMES.indexOf(t) >= 0 && SRV.indexOf(t) >= 0), NEW.filter(t => AT.NAMES.indexOf(t) < 0 || SRV.indexOf(t) < 0));
   const defs = GW.toolDefs(AT), dd = defs.filter(d => NEW.indexOf(d.name) >= 0);
   check('도구 설명 600자 안 · 인자 JSON 3,000자 안(넘으면 서버가 인자 없이 보냄)', dd.length === NEW.length && dd.every(d => d.description.length <= 600 && JSON.stringify(d.parameters).length < 3000), dd.map(d => [d.name, d.description.length, JSON.stringify(d.parameters).length]));
   const html = fs.readFileSync(W('assistant/index.html'), 'utf8'), ia = html.indexOf('assistant-tools.js?v=');
-  check('내 비서 화면: 도구 층 파일·엔진(closing·refi·house-count)이 assistant-tools.js 보다 먼저 실림', ['asst-tool-tax.js', 'asst-tool-costs.js', 'asst-tool-solve.js', 'asst-tool-cy.js', 'asst-tool-market.js', 'comm-core.js', 'asst-tool-switch.js', 'switch-core.js', 'asst-tool-tax2.js', 'transfer-engine.js', 'temp-core.js', 'presale-core.js', 'kk-core.js', 'oneroom-core.js', 'cy-plan.js', 'exp-estimate.js', 'asst-tool-bld.js', 'villa-core.js', 'offi-core.js', 'asst-tool-school.js', 'life-view.js', 'closing-core.js', 'refi-core.js', 'house-count.js', 'hug-core.js', 'guide-core.js', 'tax-engine.js', 'loan-core.js'].every(f => { const i = html.indexOf(f + '?v='); return i > 0 && i < ia; }));
+  check('내 비서 화면: 도구 층 파일·엔진(closing·refi·house-count)이 assistant-tools.js 보다 먼저 실림', ['asst-tool-tax.js', 'asst-tool-costs.js', 'asst-tool-solve.js', 'asst-tool-cy.js', 'asst-tool-market.js', 'comm-core.js', 'asst-tool-switch.js', 'switch-core.js', 'asst-tool-tax2.js', 'transfer-engine.js', 'temp-core.js', 'presale-core.js', 'kk-core.js', 'oneroom-core.js', 'cy-plan.js', 'exp-estimate.js', 'asst-tool-bld.js', 'villa-core.js', 'offi-core.js', 'asst-tool-school.js', 'life-view.js', 'asst-tool-check.js', 'check-core.js', 'closing-core.js', 'refi-core.js', 'house-count.js', 'hug-core.js', 'guide-core.js', 'tax-engine.js', 'loan-core.js'].every(f => { const i = html.indexOf(f + '?v='); return i > 0 && i < ia; }));
 
   /* 1. 인자 정규화(운영 trace: over85 true·kind house 가 인자째 버려지던 것) + ChatGPT 08:33 P0 숫자 — 5억 안산 단독 1주택 85㎡ 이하 550만 · 초과 650만 */
   const a1 = await call('acq_tax', { price: 50000, houses: 1, code: '41273', kind: 'house', over85: true }), a0 = await call('acq_tax', { price: 50000, houses: 1, code: '41273', kind: 'dandok', over85: 'n' });
@@ -307,7 +307,29 @@ const sz = (k, r) => { const m = slim(r).length; if (m > 6000) big.push([k, m]);
     const sn = await AT.run({ id: 'x', tool: 'school_info', args: {} }, ES);
     check('학군: 단지가 없으면 되물음', !sn.ok && sn.need[0] === 'danji'); sz('school_info', sc); }
 
-  /* 15. AI 에 넘기는 결과 6,000자 안(llm-gateway slimOf 가 6,000자에서 잘라 JSON 이 깨지면 '가점제'처럼 끊긴 문장이 감) */
+  /* 15. 매물 가격 확인 = 화면 evalApt 가 부르는 check-core aptEval(같은 함수) — 같은 구 단지 파일(실제 공개 자료 일부) */
+  { const CKc = require('../assets/check-core.js'), Mc = require('../assets/mine-core.js'), PF = JSON.parse(fs.readFileSync(W('tools/fixtures/dong-search/price-11350.json'), 'utf8'));
+    const EC = Object.assign({}, E, { M: Mc, months: PF.months, loadUnits: async () => PF.units });
+    const hs = fs.readFileSync(W('check/index.html'), 'utf8');
+    check('매물 가격 확인 화면이 check-core aptEval 을 부름(비교 흐름 한 곳)', /CK\.aptEval\(\{ M, bands: bs, units: S\.units/.test(hs) && !/const ownAll = pick\(row\)/.test(hs));
+    bad = []; cnt = 0;
+    for (const [apt, price, area, floor] of [['청암2단지', 48000, 49.8, 10], ['청암2단지', 55000, 0, 0], ['은빛1단지', 45000, 49.8, 3], ['벽산', 40000, 0, 12], ['두산', 52000, 0, 0]]) {
+      const bands = PF.units.filter(u => u[2] === apt).sort((x, y) => x[4] - y[4]); if (!bands.length) continue; const dj = { code: bands[0][0], dong: bands[0][1], apt, jibun: String(bands[0][8] || '') };
+      const r = await AT.run({ id: 'x', tool: 'price_check', args: Object.assign({ danji: dj, price }, area ? { area } : {}, floor ? { floor } : {}) }, EC); cnt++; sz('price_check', r);
+      const to = String(PF.months[PF.months.length - 1]), X = CKc.aptEval({ M: Mc, bands: bands.filter(u => String(u[8] || '') === dj.jibun), units: PF.units, band: bands[0][3], area: area || 0, shownArea: area ? 0 : +bands[0][4], months: PF.months, to, price, kind: 'sale', floor: floor || null, word: '' });
+      if (!r.ok || !X || !X.r || r.value.base !== X.r.base || r.value.n !== X.r.n || r.value.verdict !== CKc.diffWord(X.r.diff, '최근 거래').text) bad.push({ apt, price, tool: r.ok ? [r.value.base, r.value.n] : r.why, page: X && X.r ? [X.r.base, X.r.n] : null });
+    }
+    check(`매물 가격 확인 ${cnt}개: 도구 = 화면 aptEval(비교 기준가·건수·큰 문장 글자)`, cnt >= 3 && !bad.length, bad.slice(0, 3));
+    const pn = await AT.run({ id: 'x', tool: 'price_check', args: { danji: { code: '11350', dong: '상계동', apt: '청암2단지' } } }, EC);
+    check('매물 가격 확인: 가격이 없으면 되물음', !pn.ok && pn.need[0] === 'price'); }
+
+  /* 16. 주간 동향 = 주간 동향 화면·첫 화면 주간 브리핑과 같은 weekly/latest.json(숫자·문장 그대로) */
+  { const WL = JSON.parse(fs.readFileSync(W('tools/fixtures/weekly-latest.json'), 'utf8')), EW = Object.assign({}, E, { loadAux: async x => x === 'weekly/latest' ? WL : null });
+    const w0 = await AT.run({ id: 'x', tool: 'weekly_trend', args: {} }, EW), w1 = await AT.run({ id: 'x', tool: 'weekly_trend', args: { region: '서울' } }, EW), w2 = await AT.run({ id: 'x', tool: 'weekly_trend', args: { code: '11440' } }, EW);
+    check('주간 동향: 전국·서울·마포구 값 = 공개 파일 rows 그대로(변동률·건수·문장)', w0.ok && w0.value.line === ((WL.rows['00'] || {}).line || WL.kr_line) && w1.ok && w1.value.chg === WL.rows['11'].chg && w1.value.line === WL.rows['11'].line && w2.ok && w2.value.n === WL.rows['11440'].n, [w1.value, w2.value && w2.value.n]);
+    sz('weekly_trend', w1); }
+
+  /* 17. AI 에 넘기는 결과 6,000자 안(llm-gateway slimOf 가 6,000자에서 잘라 JSON 이 깨지면 '가점제'처럼 끊긴 문장이 감) */
   check('새 도구 결과 모두 6,000자 안(잘림 없음)', !big.length, big.slice(0, 6));
 
   console.log(`\n${n - fail}/${n} 통과`);
