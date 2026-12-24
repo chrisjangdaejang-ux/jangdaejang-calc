@@ -51,7 +51,7 @@ const E = { today: '2026-12-23', loadAux: p => { try { return JSON.parse(fs.read
   const seoul = await AT.TOOLS.cy_notices.run({ region: '서울' }, E);
   check('LH 분양 공고·건축HUB 분양 후보: 후보는 "확정 아님" 설명과 함께 따로(청약 일정 목록에 섞지 않음)', seoul.ok && Array.isArray(seoul.value.candidates) && seoul.value.candidates.length >= 1 && /확정 아님/.test(seoul.value.candidates_note) && seoul.value.items.every(x => x.no) && seoul.value.candidates.every(c => c.units >= 100), seoul.value.candidates);
   const hw = await AT.TOOLS.cy_notices.run({ region: '경기 화성시' }, E);
-  check('공고 없는 지역도 분양 후보는 따로 보여 줌(경기 화성시)', hw.ok && hw.value.n === 0 && (hw.value.candidates || []).length >= 1 && hw.value.candidates.every(c => /화성시/.test(c.place)), hw.value);
+  check('공고 없는 지역도 분양 후보는 따로 보여 줌(경기 화성시) · 시·군·구에 공고가 없으면 같은 시·도 공고를 "없음 → 대신"으로 밝혀 보여 줌', hw.ok && (hw.value.n === 0 || (hw.value.fallback && /화성시에는 없음/.test(hw.tbl.cap) && hw.value.items.every(x => x.sido === '경기도'))) && (hw.value.candidates || []).length >= 1 && hw.value.candidates.every(c => /화성시/.test(c.place)), hw.value);
   const dl = await AT.TOOLS.cy_notices.run({ region: '대전' }, E);
   check('대전: LH 임대(매입·국민임대)는 분양 목록에 넣지 않음', !(dl.value.lh || []).some(l => /임대/.test(l.kind)));
   check('도구 연결: 화면 자료 허용 목록에 chungyak/notices · 내 비서 화면이 파일을 읽음', require('../assets/asst-data-tools.js').AUX_RE.test('chungyak/notices') && /asst-cy-notices\.js\?v=/.test(fs.readFileSync(path.join(__dirname, '..', 'assistant', 'index.html'), 'utf8')));

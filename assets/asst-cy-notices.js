@@ -109,22 +109,26 @@
     const okArea = r => !areas.length || areas.some(x => Math.abs(+r[3] - x) <= 15);
     const base = rows0.filter(r => r && r[5] === 'h' && +r[6] > 0 && okArea(r) && (d8(r[11]) || String(r[2]) + '01') >= from && String(r[10] || '') !== String(tgt ? tgt.no : ''));
     const sameGu = gu ? base.filter(r => { const g = String(r[0] || ''); return g === gu || g === guLast || g.indexOf(guFirst) === 0 && guFirst.length >= 2 && /[시군]$/.test(guFirst); }) : [];
-    let use = sameGu, scope = gu ? `같은 시·군·구(${gu})` : `${short(R.sido)} 전체`;
+    const exact = sameGu.every(r => { const g = String(r[0] || ''); return g === gu || g === guLast; });
+    let use = sameGu, scope = gu ? (exact ? `같은 시·군·구(${gu})` : `같은 시(${guFirst})`) : `${short(R.sido)} 전체`;   // '성남시 분당구'에 수정구 단지가 섞이면 '같은 시(성남시)'로(이름표와 내용이 다르던 것)
     const cxN = rs => new Set(rs.map(r => r[10] || r[1])).size;
     if (cxN(use) < 3) { use = base; scope = gu ? `같은 시·군·구(${gu}) 결과가 ${cxN(sameGu)}곳뿐이라 ${short(R.sido)} 전체` : `${short(R.sido)} 전체`; }
     if (!use.length) return { ok: true, value: { head: `${scope}에서 최근 3년 비슷한 면적(±15㎡)의 해당지역 가점제 당첨 결과가 없어요`, n: 0 }, basis: [`비교 기준: ${scope} · 최근 3년 · 전용 ±15㎡ · 해당지역 1순위 가점제`], src: [{ t: '청약홈 청약접수 경쟁률·당첨가점(한국부동산원)', url: 'https://www.applyhome.co.kr/' }] };
     const G = new Map();
-    use.forEach(r => { const k = r[10] || r[1]; let g = G.get(k); if (!g) G.set(k, g = { gu: r[0], name: r[1], pb: d8(r[11]) || String(r[2]), ar: new Set(), lo: 99, hi: 0, av: [], rt: [] });
+    /* 단지·전용면적별로 따로(독립 검증 12/24: 단지의 모든 면적을 한 줄로 묶어 최저·최고·경쟁률이 서로 다른 주택형에서 나와 한 면적의 커트라인처럼 보이던 것) */
+    use.forEach(r => { const k = (r[10] || r[1]) + '|' + Math.round(+r[3]); let g = G.get(k); if (!g) G.set(k, g = { gu: r[0], name: r[1], pb: d8(r[11]) || String(r[2]), ar: new Set(), lo: 99, hi: 0, av: [], rt: [] });
       g.ar.add(Math.round(+r[3])); g.lo = Math.min(g.lo, +r[6]); g.hi = Math.max(g.hi, +r[8] || +r[6]); if (+r[7] > 0) g.av.push(+r[7]); if (+r[9] > 0) g.rt.push(+r[9]); });
+    /* 면적을 모르면(공고 대상·면적 없이 지역만) 단지마다 전용 84㎡에 가장 가까운 주택형 한 줄 — 단지를 더 많이 보이고 면적을 섞지 않음 */
+    if (!areas.length) { const best = new Map(); for (const [k, g] of G) { const key = k.split('|')[0], a0 = [...g.ar][0], b = best.get(key); if (!b || Math.abs(a0 - 84) < Math.abs([...b[1].ar][0] - 84)) best.set(key, [k, g]); } for (const k of [...G.keys()]) if (![...best.values()].some(v => v[0] === k)) G.delete(k); }
     const cx = [...G.values()].map(g => ({ gu: g.gu, name: g.name, pb: g.pb, areas: [...g.ar].sort((x, y) => x - y), lo: g.lo, hi: g.hi, avg: g.av.length ? Math.round(g.av.reduce((x, y) => x + y, 0) / g.av.length * 10) / 10 : null, rate: g.rt.length ? Math.round(Math.max(...g.rt) * 10) / 10 : null }))
-      .sort((x, y) => String(y.pb).localeCompare(String(x.pb))).slice(0, 8);
+      .sort((x, y) => String(y.pb).localeCompare(String(x.pb)) || x.areas[0] - y.areas[0]).slice(0, 10);
     const los = cx.map(c => c.lo).sort((x, y) => x - y), mid = los.length ? los[Math.floor((los.length - 1) / 2)] : null;
-    const basis = `비교 기준: ${scope} · 최근 3년(${ko(from)}~) · ${areas.length ? `전용 ${areas.map(Math.round).filter((v, i, s) => s.indexOf(v) === i).join('·')}㎡ ±15㎡` : '모든 면적'} · 해당지역 1순위 가점제 당첨 결과(위치 좌표·민영/국민 구분은 결과 자료에 없어 쓰지 않음)`;
-    return { ok: true, value: { head: `${tgt ? tgt.n + ' ' : ''}비교 단지 ${cx.length}곳(${scope}) — 단지별 최저 당첨 가점 ${los[0]}~${los[los.length - 1]}점, 가운데 ${mid}점`, target: tgt ? { no: tgt.no, name: tgt.n } : null, scope, n: cx.length, items: cx,
+    const basis = `비교 기준: ${scope} · 최근 3년(${ko(from)}~) · ${areas.length ? `전용 ${areas.map(Math.round).filter((v, i, s) => s.indexOf(v) === i).join('·')}㎡ ±15㎡` : '단지마다 전용 84㎡에 가장 가까운 주택형(면적을 말하지 않음)'} · 해당지역 1순위 가점제 당첨 결과(위치 좌표·민영/국민 구분은 결과 자료에 없어 쓰지 않음)`;
+    return { ok: true, value: { head: `${tgt ? tgt.n + ' ' : ''}비교 주택형 ${cx.length}개(${new Set(cx.map(c => c.name)).size}개 단지, ${scope}) — 주택형별 최저 당첨 가점 ${los[0]}~${los[los.length - 1]}점, 가운데 ${mid}점(일반공급 해당지역 1순위 가점제)`, target: tgt ? { no: tgt.no, name: tgt.n } : null, scope, n: cx.length, items: cx,
         rows: cx.map(c => `${c.gu} ${c.name} (${ko(c.pb)} 모집공고) — 전용 ${c.areas.join('·')}㎡ · 당첨 가점 최저 ${c.lo}점${c.avg != null ? ` · 평균 ${c.avg}점` : ''} · 최고 ${c.hi}점${c.rate != null ? ` · 최고 경쟁률 ${c.rate}대 1` : ''}`),
         sort_basis: '최근 모집공고 순', notes: ['지난 결과라 이번 공고의 당첨선을 보장하지 않아요 — 분양가·입지·세대수·경쟁률에 따라 달라져요.', '특별공급·추첨제 당첨자는 가점과 관계없어 넣지 않았어요.'] },
       basis: [basis], asOf: [`청약홈 공개 당첨 결과(집예보 집계)`], src: [{ t: '청약홈 청약접수 경쟁률·당첨가점(한국부동산원)', url: 'https://www.applyhome.co.kr/' }],
-      tbl: { cap: `${tgt ? tgt.n + ' ' : ''}비교군 지난 청약 결과 — 최근 모집공고 순 · ${basis.replace(/^비교 기준: /, '')}`, sort_basis: '최근 모집공고 순', head: ['단지', '모집공고일', '전용', '당첨 가점(최저·평균·최고)', '경쟁률'],
+      tbl: { cap: `${tgt ? tgt.n + ' ' : ''}주변 지난 청약 결과(일반공급 가점제 · 주택형별, 특별공급 제외) — 최근 모집공고 순 · ${basis.replace(/^비교 기준: /, '')}`, sort_basis: '최근 모집공고 순', head: ['단지', '모집공고일', '전용', '당첨 가점(최저·평균·최고)', '경쟁률'],
         rows: cx.map(c => [`${c.gu} ${c.name}`, dot(c.pb), `${c.areas.join('·')}㎡`, `${c.lo}·${c.avg != null ? c.avg : '-'}·${c.hi}점`, c.rate != null ? `${c.rate}:1` : '-']) } };
   }
 
@@ -148,7 +152,14 @@
     const load = p => Promise.resolve(E && E.loadAux ? E.loadAux(p) : null).catch(() => null);
     const [J, LH, NB] = await Promise.all([load('chungyak/notices'), load('lh/notices'), load('newbuild')]); if (!J) return { ok: false, why: 'nodata' };
     const ix = E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null);
-    const o = notices(a || {}, J, E.today || '', ix);
+    let o = notices(a || {}, J, E.today || '', ix);
+    /* 시·군·구에 진행·예정 공고가 없으면 같은 시·도의 실제 공고를 '대신 보는 것'으로 밝히고 보여 줌(대표 12/23 22:42 '성남 분당 어떤 청약?' — 분당구 0곳이라 예정 단지가 하나도 안 나옴). 지어내지 않음: 청약홈 공고 자료 그대로 */
+    if (o.ok && o.value && o.value.n === 0 && a && a.region) {
+      const R0 = regionOf(a.region, J.rows, ix);
+      if (R0 && R0.gu && R0.sido) { const w = notices(Object.assign({}, a, { region: short(R0.sido) }), J, E.today || '', ix);
+        if (w.ok && w.value && w.value.n > 0) { const head0 = o.value.head; o = w; o.value.head = `${head0} — 대신 같은 시·도(${short(R0.sido)}) ${w.value.head.replace(/^\S+\s*/, '')}`; o.value.fallback = `${short(R0.sido)} ${R0.gu}에는 진행·예정 공고가 없어 ${short(R0.sido)} 전체를 보여 줌`;
+          if (o.tbl) o.tbl.cap = `${R0.gu}에는 없음 → ${o.tbl.cap}`; o.basis = [`${R0.gu}에는 진행·예정 공고가 없어 ${short(R0.sido)} 전체 공고를 보여 줌`].concat(o.basis || []); } }
+    }
     if (o.ok && a && a.region) {
       const R = regionOf(a.region, J.rows, ix), x = extras(R, LH, NB, E.today || '');
       if (x.lh.length) { o.value.lh = x.lh; o.value.rows = (o.value.rows || []).concat(x.lh.map(l => `LH ${l.kind} ${l.gu ? l.gu + ' ' : ''}${l.name} — 접수 ${l.receipt || '-'}${l.winners ? ` · 발표 ${l.winners}` : ''}${l.hh ? ` · ${l.hh}세대` : ''}`)); if (LH.at) o.asOf = (o.asOf || []).concat([`LH 청약플러스 공고 ${LH.at}`]); o.src = (o.src || []).concat([{ t: 'LH 청약플러스', url: 'https://apply.lh.or.kr/' }]); }

@@ -242,8 +242,10 @@ const check = (name, cond, info) => { if (cond) { ok++; console.log('통과 ' + 
     { u: '송파구 아파트 매매가 10억인데 대출 한도 알려 주세요', calls: [['loan_limit', { price: 100000 }]] },
     { u: '예산은 12억이에요', calls: [['loan_limit', { price: 120000 }]] }]);
   check("주택 H3 '예산은 12억' → 매매가 10억으로 계산(예산을 집값으로 바꾸지 않음) + 가정 한 줄", h3[1].outs[0].value && h3[1].outs[0].value.max === h2[0].outs[0].value.max && /예산이라서 매매가\(10억 원\)로 쓰지 않았어요/.test(J(h3[1].outs[0].assume)), h3[1].outs);
-  const h4 = await talk([{ u: '5억 아파트 대출 한도 얼마예요?', calls: [['loan_limit', { price: 50000, group: 'local' }]] }]);
-  check('주택 H4 지역 모름 + AI 가 지방(local) 넣음 → 지어낸 지역 빼고 수도권 비규제 기준 + 가정 밝힘', h4[0].outs[0].value.group === 'capfree' && /지역을 아직 몰라/.test(J(h4[0].outs[0].assume)), h4[0].outs);
+  const h4 = await talk([{ u: '5억 아파트 대출 한도 대충 얼마예요?', calls: [['loan_limit', { price: 50000, group: 'local' }]] }]);
+  check('주택 H4 \'대충\' + 지역 모름 + AI 가 지방(local) 넣음 → 지어낸 지역 빼고 수도권 비규제 기준 + 가정 밝힘', h4[0].outs[0].value.group === 'capfree' && /지역을 아직 몰라/.test(J(h4[0].outs[0].assume)), h4[0].outs);
+  const h4b = await talk([{ u: '5억 아파트 대출 한도 얼마예요?', calls: [['loan_limit', { price: 50000, group: 'local' }]] }]);
+  check('주택 H4b 지역·집 보유를 말하지 않음(대충 아님) → 가정해 계산하지 않고 한 번에 물음(대표 12/23 22:46)', h4b[0].limitCalled === 0 && h4b[0].outs[0].why === 'need' && ['own', 'region'].every(k => (h4b[0].outs[0].need || []).indexOf(k) >= 0), h4b[0].outs);
   const h5 = await talk([{ u: '연봉 6천에 현금 1억 5천이면 강서구 아파트 얼마까지 살 수 있어요?', calls: [['afford', { income: 6000, cash: 15000, group: 'local' }]] }]);
   check('주택 H5 afford 정상(강서구 = 규제지역 · 살 수 있는 집값 상한 있음)', h5[0].outs[0].ok && h5[0].outs[0].value.group === 'reg' && h5[0].outs[0].value.ceiling > 0, h5[0].outs);
   const h6 = await talk([

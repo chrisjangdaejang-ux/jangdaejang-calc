@@ -301,6 +301,25 @@
      첫 문장(결론)과 숫자가 든 문장은 그대로 — 문장을 지우지 않고 자리만 바꿈. 프롬프트 예시 말('이렇게 쓰는 게 가장 유력해요.')을 그대로 베낀 첫 문장은 뗌 */
   const CAUT_HEAD = /^(다만|하지만|그러나|단,|단\s|물론|이는|이 수치는|이 값은|이 계산은|실제로는|실제 허용)/;
   const CAUT_BODY = /(아니|않|다르|다를|달라|보장|확인해야|확인이 필요|확인하세요|제한될|제한이|줄어|허가|규제|이론|상한|검토해야|주의|불가)/;
+  /** 청약 가점 총점 검증 — 이번 턴 chungyak 결과 총점(T)과 다른 '내 총점' 숫자들. 범위(rough)·결과 없음이면 [] */
+  const CY_CMP = /(비교|단지|지난|과거|당첨|커트라인|컷|평균|가운데|최저|최고|만점|최대|범위|경쟁률|기준선|사례)/;
+  function cyTotalBad(text, results) {
+    const cy = (results || []).filter(x => x && x.tool === 'chungyak' && x.r && x.r.ok && x.r.value && x.r.value.total != null).pop(); if (!cy) return [];
+    const T = +cy.r.value.total, items = new Set(JSON.stringify(cy.r.value).match(/\d+/g) || []), bad = [];
+    String(text || '').replace(/\*\*/g, '').split(/(?<=[.!?。])\s+|\n+/).forEach(sn => {
+      if (CY_CMP.test(sn)) return;
+      for (const m of sn.matchAll(/(?:가점|총점|합계|점수)\s*(?:은|는|이|가|:|=)?\s*(?:총\s*|약\s*|모두\s*)?(\d{1,2})\s*점/g)) if (+m[1] !== T) bad.push(+m[1]);
+      /* '27점입니다/이에요'처럼 끝맺는 점수가 도구 결과에 없는 숫자면(항목 점수·총점 어디에도 없음) */
+      for (const m of sn.matchAll(/(\d{1,2})\s*점\s*(?:입니다|이에요|예요|이며|으로\s*계산)/g)) if (+m[1] !== T && !items.has(m[1])) bad.push(+m[1]);
+    });
+    return [...new Set(bad)];
+  }
+  function cyTotalFix(text, results) {
+    const cy = (results || []).filter(x => x && x.tool === 'chungyak' && x.r && x.r.ok && x.r.value && x.r.value.total != null).pop(); if (!cy) return text;
+    const bad = new Set(cyTotalBad(text, results).map(String));
+    const keep = String(text || '').split(/\n/).map(line => line.split(/(?<=[.!?。])\s+/).filter(sn => !(bad.size && [...(sn.replace(/\*\*/g, '').match(/\d{1,2}(?=\s*점)/g) || [])].some(n => bad.has(n)) && !CY_CMP.test(sn))).join(' ')).join('\n');
+    return String(cy.r.value.head || '').split(' — ')[0] + ` — 총점 ${cy.r.value.total}점이에요.\n\n` + keep.trim();
+  }
   function leadFirst(text) {
     let t = String(text || '');
     t = t.replace(/^(\s*)(?:\*\*)?이렇게 (?:쓰는|하는) (?:게|것이) (?:가장 )?유력해요\s*[.:：]?(?:\*\*)?\s*/, '$1').replace(/^(\s*)(?:\*\*)?(?:핵심\s*)?결론\s*[:：]\s*(?:\*\*)?\s*/, '$1');   // 지시문 말('핵심 결론:')을 꼬리표로 베낀 것
@@ -551,7 +570,7 @@
          보내지 않는 것: 기기 번호·로그인 정보·관심 단지 목록·내 일정·위치 */
       let full = 2;   // v144 최근 비서 답 2개(f:1 — 화면 turnsOf)는 900자까지(앞 숫자의 가정이 남게) — 서버 v144 가 같은 규칙으로 읽음
       const turns = (req.turns || []).slice(-lim.turns).reverse().map(x => { const f = x.f === 1 && x.r !== 'u' && full > 0; if (f) full--; const o = { r: x.r === 'u' ? 'u' : 'b', t: mask(x.t, f ? 900 : 200) }; if (f) o.f = 1; return o; }).reverse();
-      return { text: mask(req.text, 600), turns, pending: req.pending ? { goal: String(req.pending.goal || ''), need: (req.pending.need || []).slice(0, 8), known: (req.pending.known || []).slice(0, 12) } : null,
+      return { mode: req.mode === 'v2' ? 'v2' : undefined, text: mask(req.text, 600), turns, pending: req.pending ? { goal: String(req.pending.goal || ''), need: (req.pending.need || []).slice(0, 8), known: (req.pending.known || []).slice(0, 12) } : null,
         tools: (req.tools || []).slice(0, 20), today: req.today || '', hq: req.hq ? mask(String(req.hq), 300) : '', known: req.known ? mask(String(req.known), 300) : '', ctab: req.ctab ? mask(String(req.ctab), 1200) : '', cand: req.cand ? mask(String(req.cand), 4500) : '' };   // v13 known: 사용자가 이미 말한 조건 한 줄(되묻기 줄이기 — 서버 v102 부터 읽음)   // hq: 집 찾기 조건 한 줄(지역·종류·방 수 등 — 개인정보 없음, engine #168)
     }
     const race = (p, ms) => Promise.race([p, new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), ms))]);
@@ -612,11 +631,11 @@
       if (!cfg.on) return note({ ok: false, why: 'off' });
       const ad = ADAPTERS[cfg.provider];
       if (!ad || ad.id !== 'server' || !ad.ready(cfg)) return { ok: false, why: 'nolive' };
-      const start = build(req || {}), pick = pickModel(req || {}, 'chat'), defs = toolDefs();
+      const start = build(req || {}), pick = pickModel(req || {}, 'chat'), defs = req && req.noTools ? [] : toolDefs();   // noTools: 비교 시험 '도구 없는 같은 모델'(v2 시험 브라우저만)
       /* 숫자 확인 허용 글: 사용자 글 + 비서가 이미 보낸 소식 카드(k:'card' — 대표 12/8 '아침 카드 숫자를 이어서 설명') + 오늘 날짜 */
       const userTexts = [String((req && req.text) || '')].concat((req && req.turns || []).filter(x => x && (x.r === 'u' || x.k === 'card')).map(x => String(x.t || ''))).concat([String((req && req.today) || ''), String((req && req.known) || ''), String((req && req.ctab) || '')]);   // 조건표(사용자 말·비서가 앞서 말한 숫자)도 숫자 근거   // 기억한 조건(최근 대화 밖에서 사용자가 말한 현금·연봉)도 숫자 근거
       const results = [], srcs = [], lat = { srv: [], tool: 0, pre: +(req && req.preMs) || 0, preN: 0, preFail: '' };
-      const slimOf = out => JSON.stringify({ ok: !!out.ok, why: out.why || undefined, need: out.need || undefined, value: out.value, basis: out.basis, asOf: out.asOf, assume: out.assume, assumed: out.assumed || undefined, retry: out.retry || undefined }).slice(0, 6000);
+      const slimOf = (out, cap) => slimJSON(out, cap || 6000);   // 글자 수로 자르지 않고 구조로 줄임(JSON 이 깨지지 않게 · need·ask 는 늘 전달)
       let items = null, won = 0, tier = pick.tier, model = '', fix = null, fixed = 0, dropped0 = [], round0 = 1;   // v144 미리 계산은 후보(start.cand)라 더는 round 2 로 건너뛰지 않음
       /* v14 실시간 답(새 AI 상담 서버 흘려보내기 — 대표 12/10 19:08 ③): 글 조각을 받는 대로 화면 준비 말풍선에 보여 줌.
          숫자 검증층 유지: 끝난 문장은 numGuard 로 대조해 근거 있는 문장만, 아직 쓰는 중인 문장은 숫자가 없을 때만 보여 줌(근거 없는 숫자는 한 번도 화면에 안 나옴).
@@ -628,25 +647,28 @@
          이제 start.cand(서버 v144 가 <참고 후보> 블록으로 — 질문과 맞을 때만 근거, 아니면 무시하고 도구를 직접 호출)로 보내요. 맞는 후보면 AI 가 첫 왕복에서 바로 답해 속도 이득은 그대로.
          숫자 확인 허용 글에는 후보 숫자를 넣되, 실제로 답에 쓰인 후보(답에 후보 고유 숫자가 있음)만 결과·근거 목록에 남겨요 */
       const pre = (Array.isArray(req && req.pre) ? req.pre : []).filter(p => p && p.tool && p.r && typeof p.r === 'object' && p.r.ok !== false).slice(0, 3);
-      const cands = pre.map(p => ({ tool: p.tool, args: p.args || {}, r: p.r, s: slimOf(p.r).slice(0, p.bundle ? 3600 : 1400) }));   // 근거 묶음(asst-parcel — engine #464)은 잘리지 않게 3,600자
+      const cands = pre.map(p => ({ tool: p.tool, args: p.args || {}, r: p.r, show: !!p.show, s: slimOf(p.r, p.bundle ? 3600 : 1400) }));   // 근거 묶음(asst-parcel — engine #464)은 잘리지 않게 3,600자
       if (cands.length) { start.cand = cands.map(c => `[${c.tool} ${JSON.stringify(c.args)}] ${c.s}`).join('\n').slice(0, 4500); lat.preN = cands.length; }
       cands.forEach(c => srcs.push(c.s));
-      const kinds = kindContext(req);
+      /* v2(대표 12/24 08:49): 규칙 후처리·인자 바꾸기 없이 — 숫자 출처 검사(numGuard)·청약 총점 검사만. 나머지(금액 역할·분양권 머리말·결론 앞당기기·표 정렬 고치기)는 v1 에서만 */
+      const V2 = !!(req && req.mode === 'v2');
+      const kinds = V2 ? null : kindContext(req);
       if (kinds && kinds.fact) start.cand = ('[대화 종류] ' + kinds.fact + '\n' + (start.cand || '')).slice(0, 4500);
-      const amounts = amountContext(req);
+      const amounts = V2 ? null : amountContext(req);
       if (amounts) {
         start.cand = ('[사용자 금액 구분] ' + amounts.fact + '\n' + (start.cand || '')).slice(0,4500);
         srcs.push(amounts.fact);
       }
       let priceConflict = false;
       const candNums = c => { const mine = new Set(numsOf(c.s).filter(x => +x >= 100).map(nrm)), base = allowSet([String((req && req.text) || '')].concat(userTexts)); return Array.from(mine).filter(x => !base.has(x)); };
-      const candUsed = text => cands.filter(c => { const ns = candNums(c); if (!ns.length) return false; const an = new Set(numsOf(text).map(nrm)); return ns.some(x => an.has(x)); });
+      /* show: 집예보 자료를 꼭 보여 줄 후보(청약 지역 공고·주변 당첨 결과 — 대표 12/23 22:46): AI 글에 숫자를 옮기지 않았어도 표로 붙임 */
+      const candUsed = text => cands.filter(c => { if (c.show) return true; const ns = candNums(c); if (!ns.length) return false; const an = new Set(numsOf(text).map(nrm)); return ns.some(x => an.has(x)); });
       /* v100 숫자 검증층(대표 12/10 10:41 ② — 숫자는 집예보 계산기·자료 결과만): 최종 답에 도구 결과·사용자 글에 없는 숫자가 있으면 그 답을 거절하고
          '이 숫자들은 근거가 없다 — 도구로 확인하거나 빼고 다시 써라'를 한 번 돌려보냄(재시도 1번 — v13 부터 답이 크게 깨질 때만). 그래도 남으면 그 문장을 빼고(numGuard), 다 빠지면 자체 경로 */
       for (let round = round0; round <= ROUNDS + 1; round++) {
         const body = fix ? Object.assign({ kind: 'chat', tier, round: Math.min(ROUNDS, Math.max(1, round)), tools: defs, fix }, items ? { items } : { start })
           : round === 1 ? { kind: 'chat', tier, round, tools: defs, start } : { kind: 'chat', tier, round: Math.min(ROUNDS, round), tools: defs, items };
-        fix = null;
+        fix = null; if (V2) body.mode = 'v2';   // 서버가 v2 지시문 한 장으로
         const t0 = Date.now(), r = await srv(body, sv ? sv.round() : undefined); lat.srv.push(Date.now() - t0);
         if (r && r.via) { lat.via = r.via; (lat.vias = lat.vias || []).push(r.via); }
         if (r && r.wkWhy) lat.wkWhy = String(r.wkWhy).slice(0, 12);   // 새 서버에서 구글로 넘어간 이유(시험 기록)
@@ -667,9 +689,14 @@
             fix = { prev: raw.slice(0, 3000), bad };
             continue;
           }
+          /* 청약 가점: 본문의 '내 가점 총점'이 이번 도구 총점과 다르면 한 번 다시 쓰게, 다시 써도 다르면 그 문장을 빼고 도구 결과 문장을 앞에(운영 시험 12/24 R1 '고쳤는데 27점' · 독립 검증: 총점 여럿·'27점입니다.' 단독)
+             비교 단지·지난 당첨·커트라인·평균·최대·만점 문장은 내 점수가 아니라 빼고 봄 */
+          { const cyBad = cyTotalBad(raw, results);
+            if (cyBad.length && !fixed && round <= ROUNDS) { fixed = 1; if (sv) sv.reset(); fix = { prev: raw.slice(0, 3000), bad: cyBad.map(String).slice(0, 4) }; continue; }
+            if (cyBad.length) G.text = cyTotalFix(G.text, results); }
           if (G.dropped.length && !fixed) dropped0 = G.dropped.slice(0, 6);
           st.spent += won;
-          G.text = sortFix(leadFirst(G.text));   // 표 정렬 확인(12/23) · 실질 답 먼저 — 첫 문단의 주의 문장은 '주의할 점'으로
+          if (!V2) G.text = sortFix(leadFirst(G.text));   // 표 정렬 확인(12/23) · 실질 답 먼저 — 첫 문단의 주의 문장은 '주의할 점'으로
           if (priceConflict && !amounts.carry && !results.some(x => x.tool === 'acq_tax' && x.r.ok && +x.args.price === amounts.price)) G.text = amounts.fact;
           const example = amounts && installmentExample(amounts.presale, results);
           if (example && !hasPayAmounts(G.text, amounts.presale)) G.text = example + (G.text ? '\n\n' + G.text : '');   // 계약금만 말하고 중도금 금액이 없으면 납부 예시를 붙임(engine #367 12/19 MX012 #1·#2)
@@ -723,11 +750,55 @@
     const outs = items.filter(x => x && x.type === 'function_call_output' && typeof x.output === 'string');
     let tot = outs.reduce((a, x) => a + x.output.length, 0);
     for (let cap = 3000; tot > ITEM_BUDGET && cap >= 1200; cap -= 600) {
-      for (const x of outs) { if (tot <= ITEM_BUDGET) break; if (x.output.length > cap) { tot -= x.output.length - cap; x.output = x.output.slice(0, cap) + '…(줄임)'; } }
+      for (const x of outs) {
+        if (tot <= ITEM_BUDGET) break;
+        if (x.output.length > cap) {
+          let o = null; try { o = JSON.parse(x.output); } catch (e) { o = null; }
+          const n = o && typeof o === 'object' ? slimJSON(o, cap) : x.output.slice(0, cap) + '…(줄임)';
+          tot -= x.output.length - n.length; x.output = n;
+        }
+      }
     }
     return items;
   }
-  const API = { OURS, fitItems, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView, leadFirst, sortFix, sortCellNum, fundSlots, dropEmptyTables };
+
+  /** 도구 결과 → AI 에 보낼 JSON 글(engine #333 v2 도구 층 발견 12/24: 6,000자에서 글자로 잘라 JSON 이 '가점제'에서 끊기고 ask 가 빠지던 것).
+      ok·why·need·ask·note 는 늘 그대로. 넘치면 가장 긴 배열을 반씩(최소 1개)·긴 글을 반씩 줄이고 trimmed:1 표시 →
+      그래도 넘치면 value 를 빼고 basis 앞 3줄만 → 끝으로 ok·why·need·ask 만. 결과는 언제나 올바른 JSON */
+  function slimJSON(out, cap) {
+    out = out && typeof out === 'object' ? out : { ok: false, why: 'empty' };
+    cap = cap || 6000;
+    const head = { ok: !!out.ok, why: out.why || undefined, need: out.need || undefined, ask: out.ask || undefined, note: out.note || undefined };
+    let o = Object.assign({}, head, { value: out.value, basis: out.basis, asOf: out.asOf, assume: out.assume, assumed: out.assumed || undefined, retry: out.retry || undefined });
+    let s = JSON.stringify(o);
+    if (s.length <= cap) return s;
+    o = JSON.parse(s);
+    const HEAD = { ok: 1, why: 1, need: 1, ask: 1, note: 1 };
+    for (let i = 0; i < 80 && s.length > cap; i++) {
+      let best = null, bl = 0;
+      const walk = (v, par, key, top) => {
+        if (Array.isArray(v)) {
+          if (v.length > 1) { const l = JSON.stringify(v).length; if (l > bl) { bl = l; best = { v, par, key, arr: 1 }; } }
+          v.forEach((x, j) => walk(x, v, j));
+        } else if (v && typeof v === 'object') {
+          Object.keys(v).forEach(k => { if (!(top && HEAD[k])) walk(v[k], v, k); });
+        } else if (typeof v === 'string' && v.length > 160 && v.length > bl) { bl = v.length; best = { v, par, key }; }
+      };
+      walk(o, null, null, true);
+      if (!best) break;
+      if (best.arr) best.v.length = Math.max(1, Math.ceil(best.v.length / 2));
+      else best.par[best.key] = best.v.slice(0, Math.max(160, Math.floor(best.v.length / 2))) + '…';
+      o.trimmed = 1;
+      s = JSON.stringify(o);
+    }
+    if (s.length > cap) {
+      const b = Array.isArray(out.basis) ? out.basis.slice(0, 3).map(x => String(x).slice(0, 200)) : undefined;
+      s = JSON.stringify(Object.assign({}, head, { basis: b, asOf: out.asOf, assume: out.assume, trimmed: 1 }));
+    }
+    if (s.length > cap) s = JSON.stringify(Object.assign({}, head, { trimmed: 1 }));
+    return s;
+  }
+  const API = { OURS, fitItems, slimJSON, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView, leadFirst, sortFix, cyTotalBad, cyTotalFix, sortCellNum, fundSlots, dropEmptyTables };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_LLM = API;
 })(typeof window !== 'undefined' ? window : globalThis);

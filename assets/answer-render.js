@@ -167,12 +167,13 @@
   }
 
   /** 구조(S) → AI 답 본문 HTML(말풍선 틀·단추 줄은 assistant-hybrid 가 붙임) */
+  /* 대표 12/23 22:46: 첫 문단(결론)도 AI 답 본문 그대로 — 따로 상자(hy-lead)로 꾸미지 않음 */
   function body(S, h) {
     const e = h.esc, href = h.href || (x => x);
     const missH = S.miss.length ? `<p class="hy-miss">${S.miss.map(x => md(x, e).replace(/^<p>|<\/p>$/g, '')).join('<br>')}</p>` : '';
     const metaH = (S.asOf.length ? `<p class="hy-m"><b>기준</b> ${S.asOf.map(e).join(' · ')}</p>` : '') + (S.assume.length ? `<p class="hy-m"><b>가정</b> ${S.assume.map(e).join(' · ')}</p>` : '') + (S.sources.length ? `<p class="hy-m"><b>근거</b> ${S.sources.map(x => x.url ? `<a href="${e(x.url)}" target="_blank" rel="noopener">${e(x.t)}</a>` : e(x.t)).join(' · ')}</p>` : '');
     const rest0 = S.body.map(x => md(x, e)).join(''), rest = rest0.replace(/<[^>]*>/g, '').trim() ? rest0 : '';   // 비어 있는 설명 칸은 만들지 않음
-    return `<div class="hy-ai">${S.conclusion ? `<div class="hy-lead">${md(S.conclusion, e)}</div>` : ''}${kpisH(S.kpis, e)}${missH}${calcViewsH(S.calc, e)}${S.tables.map(t => tblH(t, e, href)).join('')}${tradeTablesH(S.tradeTables, e, href)}${chartsH(S.charts, e)}${rest ? `<div class="hy-explain">${rest}</div>` : ''}${metaH ? `<div class="hy-evidence">${metaH}</div>` : ''}${S.ask ? md(S.ask, e) : ''}</div>`;
+    return `<div class="hy-ai">${S.conclusion ? md(S.conclusion, e) : ''}${kpisH(S.kpis, e)}${missH}${calcViewsH(S.calc, e)}${S.tables.map(t => tblH(t, e, href)).join('')}${tradeTablesH(S.tradeTables, e, href)}${chartsH(S.charts, e)}${rest ? `<div class="hy-explain">${rest}</div>` : ''}${metaH ? `<div class="hy-evidence">${metaH}</div>` : ''}${S.ask ? md(S.ask, e) : ''}</div>`;
   }
   const CHART_CSS = '.hy-chart{margin:12px 0 8px;padding:12px;border:1px solid var(--line,#E1E8E5);border-radius:12px;background:var(--surface,#FFFFFF)}.hy-chart figcaption{font-size:13.5px;font-weight:800;color:var(--text,#192D32);margin:0 0 8px}.hy-chart-s{margin:8px 0 4px;font-size:12.5px;font-weight:700;color:var(--text-sub,#4A5E63)}.hy-bars{list-style:none;margin:0;padding:0;display:grid;gap:5px}.hy-bars li{display:grid;grid-template-columns:46px 1fr auto;align-items:center;gap:8px;font-size:13px;font-variant-numeric:tabular-nums}.hy-bars .b{height:10px;background:var(--surface-muted,#F1F5F3);border-radius:999px;overflow:hidden}.hy-bars .b i{display:block;height:100%;background:var(--brand,#087F60);border-radius:999px}.hy-bars.hy-bars-alt .b i{background:var(--brand-strong,#096F55)}.hy-bars .v{font-weight:700;min-width:52px;text-align:right;color:var(--text,#192D32)}';
   const API = { body, md, tblH, tradeTablesH, calcViewsH, chartsH, kpisH, CSS: CSS + CHART_CSS };

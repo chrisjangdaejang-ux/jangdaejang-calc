@@ -10,7 +10,7 @@ const GS = path.join(ROOT, 'tools', 'agent-backend.gs');
 
 /* 구글 서버에서 가져올 이름(순서 = 선언 순서와 상관없음 — 함수 선언은 끌어올려지고, 상수는 아래 순서대로 놓음) */
 const CONSTS = ['SITE_NAME', 'WK_STALE_MS', 'WEB_ROOT', 'AI_UNIT', 'LLM_OPEN', 'LLM_URL', 'LLM_MODEL', 'LLM_PRICE', 'LLM_FX0', 'LLM_MAX_OUT', 'LLM_MAX_BODY', 'LLM_TOOL_NAMES', 'LLM_SLOTS',
-  'LLM_PUB_SHARE', 'CELEB_PRESS', 'LLM_SYS', 'LLM_PLAN_SYS', 'LLM_PLAN_SCHEMA', 'llmFail', 'SERVER_VERSION', 'AI_TEST_DAY0', 'BETA_CAP0', 'AI_WHO', 'WEB_FEE_USD', 'WEB_LIST_SYS', 'WEB_LIST_SCHEMA'];
+  'LLM_PUB_SHARE', 'CELEB_PRESS', 'LLM_SYS', 'LLM_SYS_V2', 'LLM_PLAN_SYS', 'LLM_PLAN_SCHEMA', 'llmFail', 'SERVER_VERSION', 'AI_TEST_DAY0', 'BETA_CAP0', 'AI_WHO', 'WEB_FEE_USD', 'WEB_LIST_SYS', 'WEB_LIST_SCHEMA'];
 const FUNCS = ['ymd', 'parseJ', 'safeEq', 'aiMask', 'llmPublic', 'llmProps', 'llmUse', 'llmSave', 'llmWon', 'llmMail', 'llmReserve', 'llmAdd', 'llmBudgetLines',
   'wkUse', 'llmUserMsg', 'llmItems', 'llmFix', 'llmTools', 'llmPayload', 'llmPlanOut', 'llmRead',
   'aiWhoWon', 'aiWhoAdd', 'aiWhoRound', 'aiWhoLine', 'aiAlert', 'betaSeen', 'betaDevCount', 'betaReserve', 'betaAfter', 'betaLines', 'betaStat', 'webListPayload', 'webListRead', 'webTake', 'webFee'];
