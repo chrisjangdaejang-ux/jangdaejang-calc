@@ -978,7 +978,7 @@
     }; }
 
   /* 도구 층 v2(engine #333 · 대표 12/24 08:49 — 화면 계산기와 같은 핵심 함수를 AI 가 직접 고르게): 정의는 assets/asst-tool-*.js, 여기는 등록만 */
-  [['JDJ_XTAX', './asst-tool-tax.js'], ['JDJ_XCOST', './asst-tool-costs.js'], ['JDJ_XSOLVE', './asst-tool-solve.js'], ['JDJ_XCY', './asst-tool-cy.js'], ['JDJ_XMKT', './asst-tool-market.js'], ['JDJ_XSW', './asst-tool-switch.js'], ['JDJ_XTAX2', './asst-tool-tax2.js'], ['JDJ_XBLD', './asst-tool-bld.js']].forEach(([g, p]) => { const M = root[g] || req(p); if (M && M.DEFS) Object.keys(M.DEFS).forEach(n => { if (!TOOLS[n]) TOOLS[n] = M.DEFS[n]; }); });
+  [['JDJ_XTAX', './asst-tool-tax.js'], ['JDJ_XCOST', './asst-tool-costs.js'], ['JDJ_XSOLVE', './asst-tool-solve.js'], ['JDJ_XCY', './asst-tool-cy.js'], ['JDJ_XMKT', './asst-tool-market.js'], ['JDJ_XSW', './asst-tool-switch.js'], ['JDJ_XTAX2', './asst-tool-tax2.js'], ['JDJ_XBLD', './asst-tool-bld.js'], ['JDJ_XSCH', './asst-tool-school.js']].forEach(([g, p]) => { const M = root[g] || req(p); if (M && M.DEFS) Object.keys(M.DEFS).forEach(n => { if (!TOOLS[n]) TOOLS[n] = M.DEFS[n]; }); });
   const NAMES = Object.keys(TOOLS);
 
   /* ---------- 확인 ---------- */
