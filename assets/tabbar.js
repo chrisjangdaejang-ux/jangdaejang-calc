@@ -131,7 +131,6 @@
       '.jtab a.jt-c{justify-content:flex-start;padding:0 8px}.jtab .jt-o{width:32px;height:32px}' +
       'html.jside-c .jtab a.jt-c{justify-content:center;padding:6px 2px}html.jside-c{--jsw:76px}html.jside-c .jtab{padding:12px 8px}html.jside-c .jtab a{flex-direction:column;justify-content:center;min-height:60px;padding:6px 2px;gap:4px;font-size:12.5px}' +
       'html.jside-c .jside-t{justify-content:center;padding:0}html.jside-c .jside-t span{position:absolute;left:-9999px}html.jside-c .jside-t svg{transform:scaleX(-1)}}' +
-      '.jtab a.jt-pc{display:none}@media(min-width:1024px){.jtab a.jt-pc{display:flex}}' +
       '@media print{.jtab{display:none}body.jtab-pad,body.jm-full{padding-bottom:0;padding-left:0}}';
     document.head.appendChild(st);
     var w = document.createElement('div'); w.className = 'jtab' + (ASST && cur === MID_ASST[0] ? ' jt-here' : '');
@@ -141,10 +140,6 @@
     }).join('') + '</nav>' +
       '<button type="button" class="jside-t" data-track="side_toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 7-5 5 5 5"/><path d="M19 5v14"/></svg><span>메뉴 접기</span></button>';
     document.body.appendChild(w);
-    /* PC 옆 메뉴(1024px 이상)에만 '통계' — 집예보 통계 모음(대표 12/24 22:18 '모든 통계를 눈에 잘 띄게'). 휴대폰 아래 탭은 5칸 그대로(통계는 홈·'전체' 맨 위 큰 칸) */
-    try { var nv = w.querySelector('nav'), al = nv && nv.querySelector('a[href="' + B + 'all/"]');
-      if (al) { var sa = document.createElement('a'), son = /^stats\//.test(rel); sa.href = B + 'stats/'; sa.className = 'jt-pc' + (son ? ' on' : ''); sa.setAttribute('data-track', 'tab_stats'); if (son) sa.setAttribute('aria-current', 'page');
-        sa.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>통계'; nv.insertBefore(sa, al); } } catch (e) {}
     if (ASST) badge(w.querySelector('a.jt-c'), cur === MID_ASST[0]);
     /* PC 넓은 화면: 메뉴 접기·펼치기(이 기기에만 기억) */
     var R = document.documentElement, tg = w.querySelector('.jside-t');
