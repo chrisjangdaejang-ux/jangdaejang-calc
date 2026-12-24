@@ -77,7 +77,7 @@
       그때 last = 마지막 거래 {at(연월), price(만원)} — 내 집 시세와 같은 함수(mine-core lastDeal·monthDeals: 그 달 실제 거래 금액 중앙값 또는 환산)로, 참고용 */
   function bandInfo(u, months) {
     const s = u[6] || [], li = M().lastIdx(s), ppy = li >= 0 ? s[li] : 0, f = (u[9] && typeof u[9] === 'object') ? u[9] : {};
-    const ld = !(ppy > 0) && u[7] && months ? M().lastDeal(u, months) : null;
+    const ld = !(ppy > 0) && u[7] && months ? M().lastDeal(u.lx || u, months) : null;   // u.lx = 구 파일의 마지막 거래 달 칸(점수 단지 행에 붙임)
     return { u, band: u[3], area: u[4], ppy, price: M().toPrice(ppy, u[4]), at: li >= 0 && months ? months[li] : '',
       fv: f.fv != null ? f.fv : null, jr: f.jr != null ? f.jr : null, n: u[5] || 0, last: ld && ld.price > 0 ? { at: String(ld.at), price: ld.price } : null };
   }
@@ -114,27 +114,30 @@
   }
 
   /** 시세 목록 전체 단지(pmap/{구}.json, 엔진 scripts/pmap.py) 를 시·도 지도 자료 s = {units(점수 단지 원래 행), list, byKey} 에 더한다.
-      j = {units, xy}, nm = 자료 달 수(index.json months 길이). 점수 단지 행(칸 9 = 1)은 같은 평형 원래 행에 [10]·[11](마지막 거래 달 실거래)만 붙이고,
-      점수 없는 행(0)은 월별 칸(마지막 3칸)을 앞에서 0 으로 채워 nm 칸으로 되돌린 뒤 — 이미 있는 단지면 평형으로 더하고, 없으면 새 단지(좌표 있는 것만)로.
+      j = {g, d: [[동, 이름, 지번, 경도, 위도, 평형 칸…]]}, nm = 자료 달 수(index.json months 길이). 평형 칸은 map-kinds aptU 로 mine-core 행 모양으로 되살림.
+      점수 단지 평형은 원래 행에 lx(마지막 거래 달 칸)만 붙이고(마지막 거래 = 내 집 시세 lastDeal 과 같은 값),
+      점수 없는 평형은 이미 있는 단지면 평형으로 더하고, 없으면 새 단지(좌표 있는 것만)로.
       새 단지에 점수 평형이 하나도 없으면 x = true(미래가치 보기에서 뺌). → 더한 단지 수 */
   function mergeGu(s, j, sd, nm) {
-    if (!s || !j || !Array.isArray(j.units)) return 0;
+    if (!s || !j || !Array.isArray(j.d)) return 0;
+    const K = root.JDJ_MAPK || (typeof require === 'function' ? require('./map-kinds.js') : null), code = String(j.g || '');
     const uk = u => [u[0], u[1], u[8], u[2], u[3]].join('|'), ui = new Map();
     for (const u of (s.units || [])) ui.set(uk(u), u);
     for (const d of s.list) for (const u of d.bands) ui.set(uk(u), u);
-    const fresh = [];
-    for (const r of j.units) {
-      if (!Array.isArray(r) || r.length < 9) continue;
-      const mu = ui.get(uk(r));
-      if (mu) { if (Array.isArray(r[10])) mu[10] = r[10]; if (Array.isArray(r[11])) mu[11] = r[11]; }
-      const u = mu || r.slice(0, 12);
-      if (!mu) { const s3 = Array.isArray(r[6]) ? r[6] : []; u[6] = new Array(Math.max(0, (nm || 36) - s3.length)).fill(0).concat(s3.slice(-(nm || 36))); u[9] = 0; }
-      const o = s.byKey.get(M().danjiKey(u));
-      if (o) { if (!o.bands.includes(u) && !o.bands.some(x => x[3] === u[3])) { o.bands.push(u); o.n += u[5] || 0; o.bands.sort((a, b) => a[4] - b[4]); } continue; }
-      fresh.push(u);
+    const fresh = [], fxy = {};
+    for (const r of j.d) {
+      if (!Array.isArray(r) || r.length < 6 || !Array.isArray(r[5])) continue;
+      const [dong, apt, jibun, lng, lat] = r, key = [code, dong, jibun, apt].join('|'), o = s.byKey.get(key);
+      for (const b of r[5]) {
+        const u = K.aptU(code, dong, apt, jibun, b, nm), mu = ui.get(uk(u));
+        if (mu) { mu.lx = u; if (o && o.bands.includes(mu)) continue; }
+        const v = mu || u;
+        if (o) { if (!o.bands.some(x => x[3] === v[3])) { o.bands.push(v); o.n += v[5] || 0; o.bands.sort((a, b2) => a[4] - b2[4]); } continue; }
+        fresh.push(v); fxy[[code, dong, jibun].join('|')] = [lng, lat];
+      }
     }
     let n = 0;
-    for (const d of danjiList(fresh, j.xy || {}, sd)) {
+    for (const d of danjiList(fresh, fxy, sd)) {
       if (s.byKey.has(d.key)) continue;
       d.x = !d.bands.some(u => u[9] !== 0);
       s.list.push(d); s.byKey.set(d.key, d); n++;

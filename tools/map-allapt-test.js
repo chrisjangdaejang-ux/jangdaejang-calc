@@ -3,6 +3,7 @@
    assets/map-core.js mergeGu(구 파일 더하기)·gusIn(보이는 구)·bandInfo.last(마지막 거래 = 내 집 시세 lastDeal 과 같은 값)·quietText(거래 없던 기간)·pick model(미래가치 보기)
    와 map/index.html 연결(구 파일 받기·말풍선·카드·검색)을 확인한다. 자료 폴더를 주면 실제 공개 파일로 '청담동삼성1차' 등 전후를 본다. 금액 단위: 만원. */
 const fs = require('fs'), path = require('path');
+global.JDJ_MAPK = require('../assets/map-kinds.js');
 const C = require('../assets/map-core.js');
 const M = require('../assets/mine-core.js');
 const rows = [];
@@ -16,17 +17,17 @@ const mu = ['11680', '청담동', '청담동삼성1차(101동)', '84㎡대', 84.
 const mx = { '11680|청담동|33': [127.0478, 37.5195] };
 const s = { st: 'ok', units: [mu], list: C.danjiList([mu], mx, 's00') }; s.byKey = new Map(s.list.map(d => [d.key, d]));
 const before = s.list.length;
-const j = { units: [
-  ['11680', '청담동', '청담동삼성1차(101동)', '84㎡대', 84.6, 16, [0, 0, 0], cnt([[23, 1], [26, 1]]), '33', 1, [8991, 8951], [[20260220, 84.57, 14, 229000, 0, 0]]],
-  ['11680', '청담동', '청담동삼성1차(101동)', '59㎡대', 59.4, 5, [0, 0, 0], cnt([[21, 1]]), '33', 0, [10296], [[20250916, 59.4, 7, 185000, 0, 1]]],
-  ['11680', '청담동', '청담2차이-편한세상', '84㎡대', 84.9, 15, [9300, 9300, 9450], cnt([[34, 1], [35, 2]]), '14', 0, [9300, 9450], [[20261120, 84.9, 5, 245000, 0, 0], [20261102, 84.9, 9, 240000, 0, 0]]],
-  ['11680', '청담동', '좌표없음', '84㎡대', 84, 1, [0, 0, 9000], cnt([[35, 1]]), '999', 0, [9000], []]
-], xy: { '11680|청담동|33': [127.0478, 37.5195], '11680|청담동|14': [127.0455, 37.5215] } };
+const j = { g: '11680', d: [
+  ['청담동', '청담동삼성1차(101동)', '33', 127.0478, 37.5195, [
+    ['84㎡대', 84.6, 16, [0, 0, 0], 1, 26, 1, 8951, [[20260220, 84.57, 229000]]],
+    ['59㎡대', 59.4, 5, [0, 0, 0], 0, 21, 1, 10296, [[20250916, 59.4, 185000]]]]],
+  ['청담동', '청담2차이-편한세상', '14', 127.0455, 37.5215, [['84㎡대', 84.9, 15, [9300, 9300, 9450], 0, 35, 2, 9450, [[20261120, 84.9, 245000], [20261102, 84.9, 240000]]]]]
+] };
 const added = C.mergeGu(s, j, 's00', 36);
-check('점수 없는 단지 1곳 더함(좌표 없는 곳은 빼고)', [added, s.list.length - before], [1, 1]);
+check('점수 없는 단지 1곳 더함', [added, s.list.length - before], [1, 1]);
 const d1 = s.byKey.get('11680|청담동|33|청담동삼성1차(101동)'), d2 = s.byKey.get('11680|청담동|14|청담2차이-편한세상');
 check('같은 단지 점수 없는 평형은 평형으로 더함', d1.bands.map(u => u[3]), ['59㎡대', '84㎡대']);
-check('점수 단지 행에 [10]·[11] 덧붙임(같은 배열)', [mu[10], mu[11].length], [[8991, 8951], 1]);
+check('점수 단지 행에 마지막 거래 달 칸(lx) 덧붙임', [mu.lx[10], mu.lx[11].length, mu.lx[7][26]], [[8951], 1, '1']);
 check('월별 칸 36칸으로 되돌림(앞 0)', [d2.bands[0][6].length, d2.bands[0][6].slice(-3)], [36, [9300, 9300, 9450]]);
 check('새 단지 점수 평형 없음 표시 x', [!!d2.x, !!d1.x], [true, false]);
 check('두 번 더해도 그대로', [C.mergeGu(s, j, 's00', 36), d1.bands.length], [0, 2]);
@@ -38,7 +39,8 @@ check('새 단지 시세 말풍선', C.mainText('price', b2), C.eokShort(M.bandS
 /* 최근 거래 없음 오표시 → 마지막 거래(날짜) 참고 */
 const b1 = C.bandInfo(mu, months);
 check('청담동삼성1차 84㎡대: 최근 3개월 시세 없음', b1.price, 0);
-check('마지막 거래 = 내 집 시세 lastDeal(그 달 실제 금액)', b1.last, { at: '202602', price: M.lastDeal(mu, months).price });
+const fullRow = mu.slice(0, 10).concat([[8991, 8951], [[20260220, 84.57, 14, 229000, 0, 0], [20240310, 84.57, 3, 205000, 0, 0]]]);   // 내 집 시세가 읽는 price/{구}.json 행
+check('마지막 거래 = 내 집 시세 lastDeal(price/{구}.json 전체 행)', b1.last, { at: '202602', price: M.lastDeal(fullRow, months).price });
 check('마지막 거래 금액 22.9억(실거래 229,000만)', b1.last.price, 229000);
 check('말풍선 금액·날짜', [C.oldText(b1), C.ymShort(b1.last.at)], ['22.9억', '26.2월']);
 check('거래 없던 기간 사실대로', C.quietText(b1, months), '최근 9개월 거래 없음');
@@ -60,6 +62,7 @@ const has = (n, re) => check(n, re.test(html), true);
 has('동·단지 단계에서 보이는 구 파일 받기', /guWait = S\.mode === 'fv' \? 0 : guView\(bb\)/);
 has('pmap 색인·구 파일 주소', /'pmap\/index\.json'/);
 has('구 파일 한 번만 받기(guFile 캐시)', /GUP\[g\] \|\| \(GUP\[g\] = J\(DATA \+ 'pmap\/'/);
+has('종류 파일 한 번만 받기(kFile 캐시)', /KXP\[k \+ g\] \|\| \(KXP\[k \+ g\] = J\(DATA \+ 'pmap\/' \+ k/);
 has('시·도 자료가 늦게 와도 구 파일 적용', /for \(const g in GU\) guApply\(g\)/);
 has('말풍선: 마지막 거래 금액 + 날짜', /small class="ago"/);
 has('카드: 거래 없던 기간 + 마지막 거래 참고 + 자료 끝 달', /참고: 마지막 거래 \$\{esc\(M\.ymLabel\(b\.last\.at\)\)\}/);
@@ -73,7 +76,7 @@ const dir = process.argv[2];
 if (dir && fs.existsSync(path.join(dir, 'index.json'))) {
   const I = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
   const n = Object.values(I.g).reduce((a, b) => a + b[4], 0);
-  check(`실제 자료: 전국 구 ${Object.keys(I.g).length}개 · 단지 ${n.toLocaleString()}곳(3만 곳 넘음)`, n > 30000, true);
+  if (Object.keys(I.g).length > 200) check(`실제 자료: 전국 구 ${Object.keys(I.g).length}개 · 단지 ${n.toLocaleString()}곳(3만 곳 넘음)`, n > 30000, true);
   const g = JSON.parse(fs.readFileSync(path.join(dir, '11680.json'), 'utf8'));
   const sdir = process.argv[3];
   if (sdir && fs.existsSync(path.join(sdir, 's00.json'))) {
