@@ -98,10 +98,11 @@ function gradeText(text, ctx) {
   m1.forEach(s => { const mm = s.match(/억\s*(\d[\d,]*)\s*만/); if (mm && +mm[1].replace(/,/g, '') >= 10000) out.push({ code: 'won_units', sev: 'fatal', why: `억/만 원 단위가 어긋남: ${s}` }); });
   /* 평↔㎡ 짝: '84㎡(25평)', '25평(84㎡)', '전용 84㎡·약 25평' */
   const pairs = [];
-  let re = /(\d+(?:\.\d+)?)\s*㎡\s*\(\s*(?:약\s*)?(\d+(?:\.\d+)?)\s*평\s*\)/g, x;
-  while ((x = re.exec(t))) pairs.push([+x[1], +x[2], x[0]]);
-  re = /(\d+(?:\.\d+)?)\s*평\s*\(\s*(?:전용\s*)?(?:약\s*)?(\d+(?:\.\d+)?)\s*㎡\s*\)/g;
-  while ((x = re.exec(t))) pairs.push([+x[2], +x[1], x[0]]);
+  let re = /(?<![\d,.])(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*㎡\s*\(\s*(?:약\s*)?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*평\s*\)/g, x;   // 12/24 '1,322㎡(400평)' 천 단위 쉼표(ZONE-1222-gijang 오판)
+  const nv = v => +String(v).replace(/,/g, '');
+  while ((x = re.exec(t))) pairs.push([nv(x[0].match(/^[\d,.]+/)[0]), nv(x[2]), x[0]]);
+  re = /(?<![\d,.])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*평\s*\(\s*(?:전용\s*)?(?:약\s*)?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*㎡\s*\)/g;
+  while ((x = re.exec(t))) pairs.push([nv(x[2]), nv(x[1]), x[0]]);
   pairs.forEach(([m2, py, s]) => {
     const r1 = m2 / PY, okExcl = Math.abs(r1 - py) / py <= 0.06;
     /* 공급 평형(전용 84 → 34평) 도 흔해 '전용→공급' 배율(약 1.3) 범위면 통과 */

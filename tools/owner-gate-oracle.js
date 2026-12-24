@@ -64,7 +64,8 @@ function gather(d, S, hist, today) {
   const key = (...a) => a.join('|');
   const H = hist || {};
   (H.tr || []).forEach(r => { if (inWeek(r[0], today)) tr.push({ dt: String(r[1]), p: +r[2], f: r[3], dr: r[4], m2: +r[5], src: 'hist', k: key(r[1], r[2], r[3], r[4], r[5]) }); });
-  (H.rt || []).forEach(r => { if (inWeek(r[0], today)) rt.push({ dt: String(r[1]), dep: +r[2], mo: +r[3], pre: +r[4], src: 'hist', k: key(r[1], r[2], r[3], r[4]) }); });
+  /* 갱신 전 금액은 '계약구분 갱신 + 종전 월세 없음'으로 확인된 계약만(12/24 — 기록 6·7번째 칸, 그날 자료 ty·up). 신규·미기재·종전 반전세·예전 기록은 쓰지 않음 */
+  (H.rt || []).forEach(r => { if (inWeek(r[0], today)) rt.push({ dt: String(r[1]), dep: +r[2], mo: +r[3], pre: +r[4], rn: r[5] === '갱신' && r[6] !== '' && r[6] != null && isFinite(+r[6]), prem: +r[8] || 0, pe: +r[9] || 0, cr: +r[10] || 0, src: 'hist', k: key(r[1], r[2], r[3], r[4]) }); });
   if (S && validDate(S.date)) {
     (S.trades || []).filter(t => match(t, d)).forEach(t => {
       const p = num(t.p); if (!(p > 0)) return;
@@ -73,8 +74,8 @@ function gather(d, S, hist, today) {
     });
     (S.rents || []).filter(t => match(t, d)).forEach(t => {
       const dep = num(t.dep); if (!(dep > 0)) return;
-      const o = { dt: String(t.dt == null ? '' : t.dt), dep, mo: num(t.mo) || 0, pre: num(t.pre) || 0, src: 'today' };
-      o.k = key(o.dt, o.dep, o.mo, o.pre); if (!rt.some(x => x.k === o.k)) rt.push(o);
+      const o = { dt: String(t.dt == null ? '' : t.dt), dep, mo: num(t.mo) || 0, pre: num(t.pre) || 0, rn: t.ty === '갱신' && t.up != null && t.up !== '' && isFinite(+t.up) && (!(num(t.prem) > 0) || num(t.pe) > 0), prem: num(t.prem) || 0, pe: num(t.pe) || 0, cr: +t.cr || 0, src: 'today' };
+      o.k = key(o.dt, o.dep, o.mo, o.pre); const i = rt.findIndex(x => x.k === o.k); if (i < 0) rt.push(o); else if (o.rn) Object.assign(rt[i], { rn: true, prem: o.prem, pe: o.pe, cr: o.cr });
     });
   }
   return { tr, rt };
@@ -95,8 +96,8 @@ function expectLine(d, S, hist, today) {
     });
   }
   if (g.rt.length) {
-    e.rentTop = top(g.rt, r => ({ dep: r.dep, mo: r.mo, pre: r.mo ? 0 : r.pre,
-      text: `전월세 ${g.rt.length}건 · 최근 ${r.mo ? `보증금 ${fmtWon(r.dep)}·월 ${fmtWon(r.mo)}` : `전세 ${fmtWon(r.dep)}`}${!r.mo && r.pre > 0 ? `(갱신 전 ${fmtWon(r.pre)})` : ''}` }));
+    e.rentTop = top(g.rt, r => ({ dep: r.dep, mo: r.mo, pre: r.mo || !r.rn ? 0 : r.pre,
+      text: `전월세 ${g.rt.length}건 · 최근 ${r.mo ? `보증금 ${fmtWon(r.dep)}·월 ${fmtWon(r.mo)}` : `전세 ${fmtWon(r.dep)}`}${!r.mo && r.rn && r.pre > 0 ? `(갱신 전 ${fmtWon(r.pre)}${r.prem > 0 && r.pe > 0 ? `·월 ${fmtWon(r.prem)}(전환율 ${r.cr}%로 환산 ${fmtWon(r.pe)})` : ''})` : ''}` }));
   }
   /* 후보 글자: 매매 후보 × 전월세 후보 */
   const T = e.tradeTop.length ? e.tradeTop : [null], R = e.rentTop.length ? e.rentTop : [null];
@@ -121,8 +122,8 @@ function parseLine(txt, label) {
   for (const part of rest.split(' / ')) {
     let m = new RegExp(`^매매 (\\d+)건 · 최근 ${W}\\((\\d+/\\d+)(?: (\\d+)층)?\\)(?: · 최근 2년 최고 ${W}보다 ([+−])?([\\d.]+)%)?$`).exec(part);
     if (m) { out.trade = { n: +m[1], p: parseWon(m[2]), md: m[3], f: m[4] == null ? '' : +m[4], hi: m[5] ? parseWon(m[5]) : null, dr: m[7] != null ? (m[6] === '−' ? -1 : 1) * parseFloat(m[7]) : null, sign: m[7] != null ? (m[6] || '') : null }; continue; }
-    m = new RegExp(`^전월세 (\\d+)건 · 최근 (?:전세 ${W}(?:\\(갱신 전 ${W}\\))?|보증금 ${W}·월 ${W})$`).exec(part);
-    if (m) { out.rent = { n: +m[1], kind: m[4] ? '월세' : '전세', dep: parseWon(m[2] || m[4]), pre: m[3] ? parseWon(m[3]) : null, mo: m[5] ? parseWon(m[5]) : 0 }; continue; }
+    m = new RegExp(`^전월세 (\\d+)건 · 최근 (?:전세 ${W}(?:\\(갱신 전 ${W}(?:·월 ${W}\\(전환율 ([\\d.]+)%로 환산 ${W}\\))?\\))?|보증금 ${W}·월 ${W})$`).exec(part);
+    if (m) { out.rent = { n: +m[1], kind: m[7] ? '월세' : '전세', dep: parseWon(m[2] || m[7]), pre: m[3] ? parseWon(m[3]) : null, mo: m[8] ? parseWon(m[8]) : 0, prem: m[4] ? parseWon(m[4]) : 0, pe: m[6] ? parseWon(m[6]) : 0 }; continue; }
     out.bad = '읽을 수 없는 칸: ' + part.slice(0, 60); return out;
   }
   return out;

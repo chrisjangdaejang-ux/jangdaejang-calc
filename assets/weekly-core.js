@@ -46,12 +46,32 @@
     return { chg: x.chg == null ? null : x.chg, lo: x.lo == null ? null : x.lo, hi: x.hi == null ? null : x.hi, np: x.np || 0, gap: x.gap,
       med: x.med == null ? null : x.med, ok: x.chg != null };
   }
+  /* ---------- 쉬운 말(대표 12/23 22:40 — '가운데 50% 평균, 중간값 0.00%, 비교…' 대신 일반 AI 답처럼 풀어 쓴 문장). 숫자는 판 자료 그대로, 계산 없음 ---------- */
+  /** 변동률 → '0.27% 낮게' · '1.53% 높게' · '거의 같은 값에'(0.00%) */
+  function upDown(v) { if (v == null || !isFinite(v)) return ''; const a = Math.abs(+v).toFixed(2); return +a === 0 ? '거의 같은 값에' : `${a}% ${v > 0 ? '높게' : '낮게'}`; }
+  /** 한 줄 결론: '지난주 전국 아파트는 같은 집의 바로 전 거래보다 평균 0.27% 낮게 팔렸어요.' */
+  function plainLine(nm, r, when) {
+    if (!r || r.chg == null) return '';
+    const u = upDown(r.chg);
+    return `${when || '지난주'} ${nm} 아파트는 같은 집의 바로 전 거래보다 ${u === '거의 같은 값에' ? u : '평균 ' + u} 팔렸어요.`;
+  }
+  /** 덧붙이는 말: 비교 건수·오르고 내린 비율·한가운데 거래 */
+  function plainMore(r, o) {
+    o = o || {}; if (!r || r.chg == null) return '';
+    const out = [`같은 단지·같은 면적에서 바로 전 거래가 있는 ${num(r.np)}건을 비교했어요`];
+    if (r.up != null && r.dn != null) out.push(`이 중 ${share(r.up)}는 더 비싸게, ${share(r.dn)}는 더 싸게 팔렸어요`);
+    let t = out.join('. ') + '.';
+    if (o.med && r.med != null) t += ` 아주 많이 오르거나 내린 거래는 빼고 평균을 냈어요. 한가운데 거래만 보면 ${upDown(r.med) === '거의 같은 값에' ? '값이 거의 그대로였어요' : upDown(r.med) + ' 팔렸어요'}.`;
+    return t;
+  }
+  /** 방법 이름 쉬운 말(표·카드 작은 글씨) */
+  function methodPlain(V) { return methodName(V) === '중간값' ? '한가운데 거래 기준' : '튀는 거래 뺀 평균'; }
   /** 변동률 칸 글: 표본 부족이면 '표본 부족(비교 12건)' */
   function chgCell(row, basis, min) {
     const p = pick(row, basis);
     if (row && row.old) return { t: '자료 확인 늦음', cls: 'na' };
     if (!p.ok) return { t: '표본 부족', sub: `기준 ${min}건`, cls: 'na' };
-    return { t: pct(p.chg), sub: p.lo != null ? `${pct(p.lo)} ~ ${pct(p.hi)}` : '', med: p.med != null ? `중간값 ${pct(p.med)}` : '', cls: p.chg > 0 ? 'up' : p.chg < 0 ? 'dn' : 'eq' };
+    return { t: pct(p.chg), sub: p.lo != null ? `${pct(p.lo)} ~ ${pct(p.hi)}` : '', med: p.med != null ? `한가운데 거래 ${pct(p.med)}` : '', cls: p.chg > 0 ? 'up' : p.chg < 0 ? 'dn' : 'eq' };
   }
   /** 거래량 변화 글(같은 신고 기간끼리만) */
   function volCell(row, V) {
@@ -217,7 +237,7 @@
     return `${w} 주(${range}) 통계를 아직 받지 못했어요. 잠시 뒤 다시 확인해 주세요.`;
   }
   const API = { weekDates, missingText, DATA, PAGE, ORIGIN, SITE_URL, weekFrom, verFrom, num, pct, share, md, dot, period, weekName, statusText, verText, pick, chgCell, volCell,
-    roneCell, levelRows, row, sidos, cite, urls, headline, scaleMax, days, finalNote, RELEASE, released, whenText, scheduleText, ymText, obCell, usCell, segRows, cmpSummary, zeroText, methodName, pressTitles, pressKeys, pressLines, pressPeriod };
+    roneCell, levelRows, row, sidos, cite, urls, headline, scaleMax, days, finalNote, RELEASE, released, whenText, scheduleText, ymText, obCell, usCell, segRows, cmpSummary, zeroText, methodName, methodPlain, upDown, plainLine, plainMore, pressTitles, pressKeys, pressLines, pressPeriod };
   root.JDJ_WEEKLY = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

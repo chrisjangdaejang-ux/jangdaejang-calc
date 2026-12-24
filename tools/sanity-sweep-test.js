@@ -31,6 +31,7 @@ const codes = v => v.map(x => x.code);
   check('① 낮은 순인데 순서가 뒤집힘 → 잡음', codes(SG.gradeRows('building', [normal, seongsu], { pool, metric: 'lo' })).includes('order_broken'));
   check("① 답 글: 가린 지번 '6\\*\\*' 역슬래시 → 잡음(12/18 21:56 화면)", codes(SG.gradeText('성수동1가 6\\*\\*로, 1,000만 원')).includes('mask_backslash'));
   check('① 답 글: 84㎡(25평)·84㎡(34평, 공급) 통과 · 84㎡(40평) 잡음', !SG.gradeText('전용 84㎡(25평)').length && !SG.gradeText('전용 84㎡(34평)').length && codes(SG.gradeText('전용 84㎡(40평)')).includes('pyeong_mismatch'));
+  check('① 답 글: 천 단위 쉼표 1,322㎡(400평)·400평(1,322㎡) 통과 · 1,322㎡(100평) 잡음(12/24 ZONE-1222-gijang 오판)', !SG.gradeText('건축면적 약 **1,322㎡(400평)**, 연면적 **5,289㎡(1,600평)**').length && !SG.gradeText('400평(1,322㎡)').length && codes(SG.gradeText('1,322㎡(100평)')).includes('pyeong_mismatch'));
   check('① 답 글: 1억 12,000만 원 → 억/만 단위 오류', codes(SG.gradeText('1억 12,000만 원')).includes('won_units') && !SG.gradeText('1억 2,000만 원').length);
   check("① 답 글: 가린 지번 별표는 굵은 글씨 짝 세기에서 뺌(거짓 경보 없음)", !SG.gradeText('성수동1가 6** — 1,000만 원 · **서울 건물** 기준').length);
   const A = { kind: 'building', metric: 'lo', rows: [seongsu, chungmuro] }, B = { kind: 'building', metric: 'lo', rows: [chungmuro, normal] };
