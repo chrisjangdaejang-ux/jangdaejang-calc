@@ -18,7 +18,7 @@
     document.title = `주간 실거래 동향 ${V.w} (${K.period(V)}) | ${SITE()}`;
     $('hd').innerHTML = k.chg == null ? esc(K.headline(V)) :
       `${esc(K.period(V))} 전국 아파트,<br>같은 집 직전 거래보다 <em class="${cls(k.chg)}">${esc(K.pct(k.chg))}</em>`;
-    $('hdSub').textContent = (m.m || 1) >= 2 ? `${K.weekName(V)}에 계약된 아파트 매매 ${K.num(k.n)}건 가운데, 같은 단지·같은 면적의 직전 거래(${m.lookback || 90}일 안)와 비교할 수 있는 ${K.num(k.np)}건의 변화율을 크기순으로 늘어놓고, 가장 많이 오른 4분의 1과 가장 많이 내린 4분의 1을 빼고 평균한 값(가운데 50% 평균)이에요.${k.med != null ? ` 중간값은 ${K.pct(k.med)}예요.` : ''}` :
+    $('hdSub').textContent = (m.m || 1) >= 2 ? `${K.weekName(V)}에 계약된 아파트 매매 ${K.num(k.n)}건 중 같은 단지·같은 면적에서 ${m.lookback || 90}일 안에 바로 전 거래가 있는 ${K.num(k.np)}건을 그 거래와 비교했어요. 아주 많이 오르거나 내린 거래(위아래 4분의 1씩)는 빼고 평균을 냈어요.${k.med != null ? ` 한가운데 거래만 보면 ${K.upDown(k.med) === '거의 같은 값에' ? '값이 거의 그대로였어요' : K.upDown(k.med) + ' 팔렸어요'}.` : ''}` :
       `${K.weekName(V)}에 계약된 아파트 매매 ${K.num(k.n)}건 가운데, 같은 단지·같은 면적의 직전 거래(${m.lookback || 90}일 안)와 비교할 수 있는 ${K.num(k.np)}건의 변화율 중간값이에요. 이 판은 예전 계산 방법(방법 판 1, 중간값)으로 만든 그대로 보관한 판이에요.`;
     $('stl').innerHTML = `<span class="pill ${V.status === 'final' ? 'final' : 'prov'}">${esc(K.statusText(V))}</span><span class="pill ver">제${V.ver}판 · ${esc(K.dot(V.asof))} 자료 기준</span>
       <span class="fn">${esc(K.finalNote(V))}</span><span class="fn"><b>${esc(K.scheduleText(V))}</b>${V.release ? ` 이 판 발표: ${esc(K.whenText(V.release))}.` : ''}</span>`;
@@ -41,7 +41,7 @@
   function cards() {
     const k = K.row(V, '00') || {}, s = K.row(V, '11') || {}, min = (V.method || {}).min;
     const chgCard = (nm, r) => r.chg == null ? card(nm + ' 변동률', '표본 부족', 'na', `비교 ${K.num(r.np)}건 · 기준 ${min}건`) :
-      card(nm + ' 변동률', K.pct(r.chg), cls(r.chg), `${esc(K.methodName(V))}${r.med != null && K.methodName(V) !== '중간값' ? ` · 중간값 ${esc(K.pct(r.med))}` : ''}<br>비교 ${K.num(r.np)}건 · 오른 거래 ${K.share(r.up)}, 내린 거래 ${K.share(r.dn)}<br>오차 범위 ${esc(K.pct(r.lo))} ~ ${esc(K.pct(r.hi))}`);
+      card(nm + ' 변동률', K.pct(r.chg), cls(r.chg), `${esc(K.plainLine(nm, r, '지난주'))}<br>비교한 거래 ${K.num(r.np)}건 · 더 비싸게 ${K.share(r.up)}, 더 싸게 ${K.share(r.dn)}${r.med != null && K.methodName(V) !== '중간값' ? `<br>${esc(K.methodPlain(V))} · 한가운데 거래 ${esc(K.pct(r.med))}` : ''}<br>오차 범위 ${esc(K.pct(r.lo))} ~ ${esc(K.pct(r.hi))}`);
     const vc = K.volCell(k, V);
     const us = K.usCell(k), ob = K.obCell(k);
     $('cards').innerHTML = chgCard('전국', k) + chgCard('서울', s) +
@@ -103,7 +103,7 @@
 
   function table(rows, tot) {
     const min = (V.method || {}).min, b = BASIS;
-    const hd = `<thead><tr><th>지역</th><th>변동률<br>${K.methodName(V) === '중간값' ? '중간값' : '(가운데 50%)'}</th><th>비교<br>거래</th><th>오른·내린<br>비율</th><th>거래<br>건수</th><th>거래량<br>변화</th><th>신고가<br>비율</th><th>급매<br>비율</th><th>외지인<br>매수(월)</th><th>부동산원<br>(참고)</th></tr></thead>`;
+    const hd = `<thead><tr><th>지역</th><th>변동률<br>(${esc(K.methodPlain(V))})</th><th>비교한<br>거래</th><th>오른·내린<br>비율</th><th>거래<br>건수</th><th>거래량<br>변화</th><th>신고가<br>비율</th><th>급매<br>비율</th><th>외지인<br>매수(월)</th><th>부동산원<br>(참고)</th></tr></thead>`;
     const tr = (r, cl) => {
       const c = K.chgCell(r, b, min), p = K.pick(r, b), v = K.volCell(r, V), ro = K.roneCell(r);
       const ud = b === 'w' && r.up != null && p.ok ? `${Math.round(r.up)}% · ${Math.round(r.dn)}%` : b === 'w' ? '표본 부족' : '주간만';   /* 빈 칸처럼 보이는 '—' 대신 이유(대표 지적 '빈 숫자 칸' — sweep 12/10) */
@@ -122,7 +122,7 @@
     $('sgSel').innerHTML = sds.map(s => `<option${s === SD ? ' selected' : ''}>${esc(s)}</option>`).join('');
     const sdRow = K.levelRows(V, 'sd').find(r => r.nm === SD);
     $('sgTbl').innerHTML = table(K.levelRows(V, 'sgg', SD), sdRow);
-    $('tblNote').textContent = `변동률 = ${K.methodName(V)}${K.methodName(V) !== '중간값' ? '(가장 많이 오른 4분의 1과 내린 4분의 1을 뺀 평균), 그 아래 작은 글씨 = 오차 범위(90%)·중간값' : ', 아래 작은 글씨 = 오차 범위(90%)'} · 비교 거래 = 같은 집 직전 거래와 짝지은 건수(간격 = 두 거래 사이 날 수의 중간값) · 거래 건수 = 해제 뺀 그 기간 신고분 · 거래량 변화 = 같은 신고 기간의 지난주 판과 비교 · 변동률은 비교 거래 ${(V.method || {}).min}건 이상일 때만${BASIS === 'm' ? ' · 최근 4주 보기에서는 비율·거래량 칸을 비워요' : ''}.`;
+    $('tblNote').textContent = `변동률 = 같은 집의 바로 전 거래보다 얼마나 비싸게(+)·싸게(−) 팔렸는지${K.methodName(V) !== '중간값' ? '(아주 많이 오르거나 내린 거래 위아래 4분의 1씩을 뺀 평균), 그 아래 작은 글씨 = 실제 값이 있을 만한 범위(오차 범위 90%)·한가운데 거래 값' : '(한가운데 거래 기준), 아래 작은 글씨 = 오차 범위(90%)'} · 비교한 거래 = 바로 전 거래와 짝지은 건수(간격 = 두 거래 사이 날 수의 한가운데 값) · 거래 건수 = 해제 뺀 그 기간 신고분 · 거래량 변화 = 같은 신고 기간의 지난주 판과 비교 · 변동률은 비교 거래 ${(V.method || {}).min}건 이상일 때만${BASIS === 'm' ? ' · 최근 4주 보기에서는 비율·거래량 칸을 비워요' : ''}.`;
   }
 
   /* 주별 흐름(전국·서울) — 목록 index.json 의 각 주 최신 판 */

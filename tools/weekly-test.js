@@ -25,7 +25,7 @@ const V = { w: '2026-46', from: '2026-11-09', to: '2026-11-15', ver: 2, status: 
     { c: '11680', nm: '강남구', lv: 'sgg', sd: '서울', n: 40, np: 33, chg: -0.4, lo: -1, hi: 0.2, old: 1, m: { np: 100, chg: -0.2 } }] };
 check('표본 부족 칸(변동률 대신)', K.chgCell(K.row(V, '11710'), 'w', 30), { t: '표본 부족', sub: '기준 30건', cls: 'na' });
 check('최근 4주는 4주 값', K.chgCell(K.row(V, '11710'), 'm', 30), { t: '+0.80%', sub: '+0.10% ~ +1.50%', med: '', cls: 'up' });
-check('변동률 칸에 중간값(보조)', K.chgCell({ chg: -0.14, lo: -0.34, hi: 0.06, med: 0, np: 3813 }, 'w', 30).med, '중간값 0.00%');
+check('변동률 칸에 한가운데 거래 값(보조, 대표 12/23 쉬운 말)', K.chgCell({ chg: -0.14, lo: -0.34, hi: 0.06, med: 0, np: 3813 }, 'w', 30).med, '한가운데 거래 0.00%');
 check('방법 이름: 판 2 = 가운데 50% 평균, 판 1(예전 판) = 중간값', [K.methodName({ method: { m: 2 } }), K.methodName({ method: { m: 1 } }), K.methodName({})], ['가운데 50% 평균', '중간값', '중간값']);
 const Cz = K.cmpSummary({ from: '2025-01', to: '2026-41', m: 2, all: { n: 1350, same: 771, pct: 57.11, nz: 1226, nz_pct: 62.72, ours0: 9, gap_med: 0.1 }, m1: { all: { n: 1350, same: 475, pct: 35.19, nz: 605, nz_pct: 67.6, ours0: 694, gap_med: 0.09 } } });
 check('방법 변경 설명 숫자는 기록 그대로', [K.zeroText(Cz).m1, K.zeroText(Cz).m2], ['2025-01~2026-41 주를 같은 규칙으로 다시 계산해 보니 전국·시·도 1,350번 중 694번이 0.00%였어요.', '같은 기간에 가운데 50% 평균은 1,350번 중 9번만 0.00%였어요.']);
