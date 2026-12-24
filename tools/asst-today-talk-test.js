@@ -9,7 +9,9 @@ const L=[{at:at-864e5,id:'p:y',am:{}},{at,id:'p:a',am:{}},{at:at+1,id:'more:a',m
 let jumped=null;const more={open:false},day={classList:{contains:k=>k==='gday'}};
 const nodes={'p:a':{previousElementSibling:day},'more:a':{querySelector:()=>more}};
 const badge={disabled:true,setAttribute(){}},doc={querySelector:()=>({querySelector:()=>null})};
-const U=new Function('dk','document','$','CHAT','TODAY','morningTarget','jump',src+String.fromCharCode(10)+'return {todayEntries,showTodayTalk,updateTodayTalk};')(dk,doc,()=>badge,{log:()=>L},today,id=>nodes[id],el=>{jumped=el});
+const U=new Function('dk','document','$','CHAT','TODAY','morningTarget','jump',src+String.fromCharCode(10)+'return {todayEntries,showTodayTalk,updateTodayTalk,quality(mode){morningGate.ready=marketReady({date:TODAY},{date:TODAY,mode},{date:TODAY,status:"ok"},TODAY);}};')(dk,doc,()=>badge,{log:()=>L},today,id=>nodes[id],el=>{jumped=el});
+assert.equal(U.todayEntries(L,today).count,0, '검증 전 저장 목록은 소식으로 세지 않음');
+U.quality('normal');
 assert.equal(U.todayEntries(L,today).count,3);
 assert.ok(U.showTodayTalk());
 assert.equal(jumped,day);
@@ -21,4 +23,11 @@ assert.ok(h.includes('html,body{background-color:#F4F6FA') || (h.includes('html,
 assert.ok(h.includes('PUSH.test(p.title, p.body, url)')&&h.includes('var id=items.count?items.rows[0].id'));
 /* 대표 12/19 08:14: 알림으로 열어도 오늘 날짜부터 위에 — 오늘 기준점이 없을 때만 오늘 톡 → 맨 아래 */
 assert.ok(h.includes('if (hid || pushEntry()) { if (showTodayTalk()) return; bottom(); return; }') && h.indexOf('var a = anchorEl(); if (a) { jump(a); return; }') < h.indexOf('if (hid || pushEntry()) { if (showTodayTalk())'));
-console.log('asst-today-talk: 10 checks passed (mock DOM/source)');
+U.quality('hold');
+U.updateTodayTalk();
+assert.equal(U.todayEntries(L,today).count,0);
+assert.ok(badge.hidden && badge.disabled && !badge.textContent);
+assert.equal(U.showTodayTalk(),false);
+U.quality('normal');
+assert.equal(U.todayEntries(L,today).count,3, '대조 재통과 뒤 실제 목록 복원');
+console.log('asst-today-talk: passed (mock DOM/source)');

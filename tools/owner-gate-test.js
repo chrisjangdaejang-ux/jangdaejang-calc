@@ -69,8 +69,8 @@ let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; con
     /* ⑥ 가상 사용자 50명(로컬 사이트·가짜 공개 자료) — 단지가 저장된 40명 + 빈·오류 10명, 독립 계산기 대조·섞임·표시 시간 */
     { const U = require('./owner-gate-users.js'), O = require('./owner-gate-oracle.js'), d8 = today.replace(/-/g, '');
       const GU = [['11710', '송파구', '서울'], ['26350', '해운대구', '부산'], ['27260', '수성구', '대구'], ['29140', '서구', '광주'], ['41135', '분당구', '경기'], ['41210', '광명시', '경기'], ['11110', '종로구', '서울']];
-      const Sb = (g, name, tr, rt) => ({ g, date: today, name, win: { t: { from: today, to: today, st: 'ok' } }, trades: tr, rents: rt, ntr: tr.length });
-      const briefs = {}, ix = { areas: GU.map(x => ({ g: x[0], n: x[1], name: x[1], sd: x[2] })), months: ['202611'], updated: today };
+      const Sb = (g, name, tr, rt) => ({ g, date: today, name, win: { t: { from: today, to: today, st: 'ok' }, r: { from: today, to: today, st: 'ok' } }, trades: tr, rents: rt, ntr: tr.length });
+      const briefs = {}, ix = { date: today, n: GU.length, areas: GU.map(x => ({ g: x[0], n: x[1], name: x[1], sd: x[2] })), months: ['202611'], updated: today };
       GU.forEach((x, gi) => {
         if (x[0] === '11110') { briefs[x[0]] = Sb(x[0], x[1], [], []); return; }
         const tr = [], rt = []; const nm = ['가', '나', '다', '라', '마', '바', '사', '아'];
@@ -103,7 +103,7 @@ let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; con
         const old = JSON.parse(JSON.stringify(S)); old.trades[0].p = 460000; check('자료 점검: 가격이 최고가보다 비싼데 변동이 마이너스면 자료 결함으로 잡음', O.dataIssues(old).length === 1 && O.dataIssues(S).length === 0); }
       const srv2 = http.createServer((q, s2) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p); fs.readFile(f, (e, b) => { if (e) { s2.writeHead(404); return s2.end(); } s2.writeHead(200, { 'content-type': MT[path.extname(f)] || 'application/octet-stream' }); s2.end(b); }); });
       await new Promise(r => srv2.listen(0, r));
-      const J = { 'index.json': ix, 'qa.json': { mode: 'normal', date: today }, 'market.json': { status: 'ok' } }; Object.keys(briefs).forEach(g => { J[g + '.json'] = briefs[g]; });
+      const J = { 'index.json': ix, 'qa.json': { mode: 'normal', date: today }, 'market.json': { date: today, status: 'ok' } }; Object.keys(briefs).forEach(g => { J[g + '.json'] = briefs[g]; });
       const H = { 'access-control-allow-origin': '*' }, out2 = fs.mkdtempSync('/tmp/gateu-');
       const route = async ctx => { await ctx.route(/jangdaejang-data\//, r => { const u = r.request().url().split('?')[0], k = Object.keys(J).find(k => u.endsWith('/brief/' + k)); return k ? r.fulfill({ status: 200, contentType: 'application/json', headers: H, body: JSON.stringify(J[k]) }) : r.fulfill({ status: 404, body: '' }); }); await ctx.route(/googletagmanager|jsdelivr/, r => r.fulfill({ status: 204, body: '' })); };
       const syn = await G.synthMsg(today, false), t0 = Date.now(), u2 = await U.usersCheck(syn, `http://127.0.0.1:${srv2.address().port}/`, out2, { n: 50, ix, briefs, route, par: 5 });

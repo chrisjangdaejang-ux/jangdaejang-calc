@@ -63,7 +63,7 @@ check('여러 단지 카드: 큰 숫자(nums) 없음 — 값은 단지마다 자
   const dj = (M.summary(ls).danji || [])[0] || {};
   check('기억 저장(amem): 단지 이름의 홑따옴표는 남기고 꺾쇠 등은 지움', dj.apt === "루원시티SKLeaders'b", dj); }
 const page = fs.readFileSync(path.join(__dirname, '..', 'assistant', 'index.html'), 'utf8');
-const blk = page.slice(page.indexOf('/* 내 단지 블록(대표 12/13'), page.indexOf('/* 내 단지 블록(대표 12/13') + 900);
+const blk = page.slice(page.indexOf('/* 내 단지 블록(대표 12/13'), page.indexOf('/* 같은 소식은 날짜·목록', page.indexOf('/* 내 단지 블록(대표 12/13')));
 check('화면: 내 단지 블록 연결·기기 안 키 하나·서버 요청 없음', /A\.myWeek\(/.test(blk) && /jdj_mydj_wk/.test(blk) && !/fetch\(|sendBeacon|XMLHttpRequest/.test(blk), blk.slice(0, 200));
 check('화면: 꼬리표 내 단지 · 줄은 접지 않음', /mydj: \['k-my', '내 단지'\]/.test(page) && /m\.kind === 'mydj' && m\.list && m\.list\.length \? '<ul class="tbl mydj">/.test(page));
 check('대상: 내 집·관심 등록·최근 대화에서 본 단지(칩과 같은 출처)·기억한 단지, 자료를 먼저 받음', /JDJ_ACTX\.interest\(CHAT\.log\(\)\)\.danji\.forEach\(function \(d\) \{ myAdd\(d\); \}\)/.test(page) && /MYL\.forEach\(function \(d\) \{ add\(d\.code\); \}\)/.test(page) && page.indexOf('MYL.forEach(function (d) { add(d.code); })') < page.indexOf('prefs.areas.forEach(function (a) { add(a.g); })'));
@@ -76,8 +76,8 @@ check('대표 원고 날: 블록을 원고 인사 문단 바로 다음에(그릴
     const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), d8 = today.replace(/-/g, '');
     const text = `좋은 아침이에요! ${+today.slice(5, 7)}월 ${+today.slice(8)}일이에요. 오늘 살펴볼 부동산 소식을 정리했어요.\n\n**시장 소식**\n가 소식이에요. 이번 주 서울 아파트 거래 흐름과 전세 계약 소식을 함께 정리했어요. 계약 사례이지 매물은 아니에요.\n\n출처: 집예보 국토교통부 실거래.`;
     const om = { v: 2, id: 'owner-' + d8 + '-v1', date: today, from: today, to: today, send: true, text, choices: [], src: 'engine#132 comment 1' }; om.sha256 = await OM.sha(text);
-    const Sb = (g, trades) => ({ g, date: today, name: g, win: { t: { from: today, to: today, st: 'ok' } }, trades, rents: [], ntr: trades.length });
-    const J = { 'index.json': { areas: [{ g: '11710', n: '송파구', sd: 's00' }, { g: '11680', n: '강남구', sd: 's00' }], months: ['202611'], updated: today }, 'qa.json': { mode: 'normal', date: today }, 'market.json': { status: 'ok' },
+    const Sb = (g, trades) => ({ g, date: today, name: g, win: { t: { from: today, to: today, st: 'ok' }, r: { from: today, to: today, st: 'ok' } }, trades, rents: [], ntr: trades.length });
+    const J = { 'index.json': { date: today, areas: [{ g: '11710', n: '송파구', sd: 's00' }, { g: '11680', n: '강남구', sd: 's00' }], months: ['202611'], updated: today }, 'qa.json': { mode: 'normal', date: today }, 'market.json': { date: today, status: 'ok' },
       '11710.json': Sb('11710', [{ a: '가단지', b: '84', d: '잠실동', dt: d8.slice(0, 6) + '01', p: 285000, f: 18 }]), '11680.json': Sb('11680', []) };
     const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p); fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': MT[path.extname(f)] || 'application/octet-stream' }); r.end(b); }); });
     await new Promise(r => srv.listen(0, r));

@@ -8,9 +8,13 @@ const cut = (a, b) => h.slice(h.indexOf(a), h.indexOf(b));
 const wkSrc = cut('  function wkWord(', '  var ASKQ ='), tidySrc = cut('  function tidyToday(', '  function addInbox(');
 const dk = t => new Date(+t + 9 * 3600e3).toISOString().slice(0, 10);
 const TODAY = '2026-12-07', t0 = Date.parse('2026-12-07T05:00:00Z');   // 월요일 14:00 KST
+// 정상 자료가 도착한 뒤의 정리 동작을 검사한다. 화면에서 쓰는 검증 함수까지 함께 가져온다.
+const gateSrc = cut('  var morningGate =', '  function updateTodayTalk(');
+const readySrc = "\nmorningGate.ready = marketReady({date:TODAY}, {date:TODAY, mode:'normal'}, {date:TODAY, status:'ok'}, TODAY);\n";
+const todaySrc = cut('  function todayEntries(', '  function updateTodayTalk(') + readySrc;
 function run(L, BASE) {
   const C = { log: () => L, sortByTime() { L.sort((a, b) => a.at - b.at); }, repaint() { C.rp = (C.rp || 0) + 1; }, push(rows) { rows.forEach(r => L.push(r)); } };
-  const f = new Function('CHAT', 'TODAY', 'dk', 'A', 'BASE', 'mineAsks', wkSrc + '\n' + tidySrc + '\nreturn { tidyToday, wkWord };')(C, TODAY, dk, require('../assets/assistant-core.js'), BASE || null, () => [['~엘스 비교', '엘스 vs 리센츠 비교'], ['~엘스 세금', '엘스 지금 팔면 세금은?']]);
+  const f = new Function('CHAT', 'TODAY', 'dk', 'A', 'BASE', 'mineAsks', wkSrc + '\n' + gateSrc + readySrc + tidySrc + '\nreturn { tidyToday, wkWord };')(C, TODAY, dk, require('../assets/assistant-core.js'), BASE || null, () => [['~엘스 비교', '엘스 vs 리센츠 비교'], ['~엘스 세금', '엘스 지금 팔면 세금은?']]);
   return { r: f.tidyToday(), f, C };
 }
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
@@ -62,15 +66,14 @@ let V = L.filter(r => !r.gone).sort((a, b) => a.at - b.at);
 ok(V.map(r => r.id).slice(0, 4).join(',') === 'hello@' + TODAY + ',p:own,p:sim,p:tax', '관심 단지: 자체 분석·비슷한 가격대·세금 먼저: ' + V.map(r => r.id).join(','));
 ok(V[4].more && V[4].ids.join(',') === 'p:hot1,p:hot2,p:wk' && V[5].qrow && /엘스/.test(V[5].qrow[0][1]) && V.length === 6, '더 보기 3 → 질문(관심 단지 기준) 하나로 끝');
 ok(/소식 3가지 골라 왔어요 · 더 보기 3$/.test(V[0].t), '첫인사 3 · 더 보기 3');
-const te0 = new Function('dk', cut('  function todayEntries(', '  function updateTodayTalk(') + '\nreturn todayEntries;')(dk);
+const te0 = new Function('dk', 'TODAY', todaySrc + '\nreturn todayEntries;')(dk, TODAY);
 ok(te0(L, TODAY).count === 6, '오늘 톡 6 = 3 + 더 보기 3');
 ok(run(L, { apt: '잠실엘스' }).r === false, '다시 돌려도 그대로');
 L = mk(); run(L, null);
 V = L.filter(r => !r.gone).sort((a, b) => a.at - b.at);
 ok(V.map(r => r.id).slice(1, 4).join(',') === 'p:hot1,p:own,p:wk', '관심 단지 없음: 1위 이슈·자체 분석·지난주: ' + V.map(r => r.id).join(','));
 // 오늘 톡 수: 숨긴 줄 빼고 같은 제목은 한 번
-const teSrc = cut('  function todayEntries(', '  function updateTodayTalk(');
-const te = new Function('dk', teSrc + '\nreturn todayEntries;')(dk);
+const te = new Function('dk', 'TODAY', todaySrc + '\nreturn todayEntries;')(dk, TODAY);
 ok(te(L5, TODAY).count === 7, '오늘 톡 7개(숨긴 줄 중복 없이)');
 // 서비스 워커: 알림 클릭은 n=시각을 붙여 진짜 새로 불러오기
 ok(/searchParams\.set\('n'/.test(sw) && /function asstOpen\(/.test(sw) && /e\.waitUntil\(asstOpen\(/.test(sw), 'sw asstOpen n=');

@@ -406,13 +406,13 @@ html,body{overflow-x:clip}
 #chat .arow .gb.bot.atyp.stx{display:block;font-weight:400;white-space:pre-wrap}.atyp.stx .tt,.atyp.stx .dots,.atyp.stx .st{display:none}.atyp .sx .ld{display:block;font-size:13px;font-weight:700;color:var(--a-sub);margin-bottom:4px}.atyp .sx .cur{display:inline-block;width:7px;height:1em;vertical-align:-2px;margin-left:2px;background:var(--a-nm);opacity:.5;animation:adot 1s infinite}
 #chat .arow .gb.bot.hy-a{padding:12px 14px}
 .sdark{display:flex;gap:8px;align-items:flex-start;margin:4px 0 8px;padding:9px 12px;border-radius:12px;background:#FFF7E6;border:1px solid #F5C77E;color:#5C3B00;font-size:13.5px;line-height:1.5}.sdark b{font-weight:800}.sdark button{flex:none;font:inherit;font-size:13px;font-weight:800;min-height:32px;padding:0 10px;border-radius:999px;border:1px solid #D9A548;background:#fff;color:#5C3B00;cursor:pointer}
-.nb .cn{display:flex;align-items:baseline;gap:8px;margin-top:3px;flex-wrap:wrap;padding-right:64px;min-height:28px}
+.nb .cn{display:flex;align-items:baseline;gap:8px;margin-top:3px;flex-wrap:wrap}.nb .cn:empty{display:none}
 .nb .nv{font-size:22px;line-height:1.25;font-weight:900;color:var(--a-num);font-variant-numeric:tabular-nums;letter-spacing:-.4px}
 .nb .nv.sm{font-size:17.5px}.nb .nv{white-space:nowrap}
 .nb .tg{white-space:nowrap;font-size:12.5px;font-weight:800;color:var(--k-my);background:var(--k-my-b);border-radius:999px;padding:2px 9px}
-.nb details.dm>summary{list-style:none;position:absolute;right:8px;bottom:7px;font-size:13px;font-weight:800;color:var(--a-chip-tx);border:1.5px solid var(--a-chip-bd);background:var(--a-chip);border-radius:999px;min-height:30px;padding:0 10px;display:inline-flex;align-items:center;cursor:pointer}
+.nb details.dm>summary{list-style:none;width:fit-content;margin:8px 0 0 auto;font-size:13px;font-weight:800;color:var(--a-chip-tx);border:1.5px solid var(--a-chip-bd);background:var(--a-chip);border-radius:999px;min-height:44px;padding:0 12px;display:flex;align-items:center;cursor:pointer}
 .nb details.dm>summary::-webkit-details-marker{display:none}
-.nb details.dm[open]{padding-bottom:36px;margin-top:6px;border-top:1px solid var(--a-line);padding-top:6px}
+.nb details.dm[open]{margin-top:6px;border-top:1px solid var(--a-line);padding-top:6px}
 .nb details.dm[open]>summary{color:var(--a-sub);border-color:var(--a-line)}
 .nb details.dm>summary .c,.nb details.dm[open]>summary .o{display:none}.nb details.dm[open]>summary .c{display:inline}
 .nb details.dm .bd,.nb details.dm h3{color:var(--a-tx)}
@@ -830,6 +830,15 @@ html body.gchat-on .jtab{display:flex!important}
   /** 대화 줄에서 비서 메시지 그리기(길잡이 계산 카드·사용자 말은 길잡이가 그림) */
   function render(m, i, L) {
     if (!m) return null;
+    if (m.at && dk(m.at) === TODAY) {
+      m = morningView(m);
+      if (!m) return '';
+      if (m.hello || (m.qrow && /^q@/.test(m.id || ''))) {
+        var count = todayEntries(L, TODAY).count;
+        if (!count) return '';
+        if (m.hello && m.n !== count) m = Object.assign({}, m, { n: count, t: String(m.t || '').replace(/소식 \d+가지 골라 왔어요( · 더 보기 \d+)?/, '소식 ' + count + '가지 골라 왔어요') });
+      }
+    }
     /* 예전 판이 남긴 '오늘은 따로 챙길 새 소식이 없어요' 인사는 그리지 않아요(#132 대표 12/7 — 비서 취지와 맞지 않음) */
     if (m.gone || (m.hello && /따로 챙길 새 소식이 없어요/.test(m.t || ''))) return '';
     var cont = contOf(i, L);
@@ -1417,12 +1426,45 @@ html body.gchat-on .jtab{display:flex!important}
     var seen=new Set(), rows=[], count=0;
     (L||[]).forEach(function(r){
       if(!r||!r.at||r.gone||dk(r.at)!==today)return;
+      r = morningView(r); if (!r) return;
       var ids=r.am&&/^p:/.test(String(r.id||''))?[r.id]:r.more&&Array.isArray(r.ids)?r.ids.filter(function(k){return /^p:/.test(String(k));}):[];
       var hd=r.am?[r.am.short||r.am.head]:r.more?r.more.map(function(x){return x&&x.head;}):[];
       var n=0;ids.forEach(function(k,i){var h2=hd[i]?'h:'+String(hd[i]).replace(/\s+/g,''):'';if(!seen.has(k)&&!(h2&&seen.has(h2))){seen.add(k);if(h2)seen.add(h2);n++;}});
       if(n){count+=n;rows.push(r);}
     });
     return {count:count,rows:rows};
+  }
+  /* #476 검증 전 저장본도 가림. 원고·대화·일정은 유지하고 원본과 읽음 기록은 건드리지 않음. */
+  var morningGate = { ready: false, week: null };
+  function marketReady(ix, qa, m, day) {
+    return !!(ix && ix.date === day && qa && qa.date === day && /^(normal|supplement)$/.test(qa.mode) &&
+      qa.level !== 'hold' && !(qa.raw && qa.raw.bad > 0) &&
+      !(Array.isArray(qa.checks) && qa.checks.some(function (x) { return x && x.level === 'hold'; })) && m && m.date === day && m.status === 'ok');
+  }
+  function morningItem(x, id) {
+    if (!x || /^(hold|fail)$/.test(x.kind) || /^p:(hold|fail)-/.test(id)) return null;
+    if (x.kind === 'mydj' || /^p:mydj-/.test(id)) {
+      var card = morningGate.week;
+      return card && id === 'p:' + card.id ? card : null;
+    }
+    if (!morningGate.ready && x.kind === 'plan') return Object.assign({}, x, { body: '', at: '', nums: [], num: '' });
+    if (!morningGate.ready && /^p:/.test(id)) return null;
+    return x;
+  }
+  function morningView(r) {
+    if (!r || r.gone || r.om) return r;
+    if (!morningGate.ready && (r.hello || (r.qrow && /^q@/.test(r.id || '')))) return null;
+    if (r.am && /^p:/.test(r.id)) {
+      var x = morningItem(r.am, r.id);
+      return x && (x === r.am ? r : Object.assign({}, r, { am: x }));
+    }
+    if (!Array.isArray(r.more)) return r;
+    var more = [], ids = [];
+    r.more.forEach(function (m, i) {
+      var id = (r.ids || [])[i], item = morningItem(m, id);
+      if (item) { more.push(item); ids.push(id); }
+    });
+    return more.length ? Object.assign({}, r, { more: more, ids: ids }) : null;
   }
   function updateTodayTalk(){
     var b=$('todayTalk');if(!b||!CHAT)return;
@@ -1969,8 +2011,9 @@ html body.gchat-on .jtab{display:flex!important}
       var src = all.filter(function (r) { return r && !r.gone && r !== hl && r.at && dk(r.at) === TODAY && ((r.am && /^p:/.test(String(r.id))) || r.more); });
       var ent = [], seenI = {};
       src.forEach(function (r) {
-        if (r.am) { if (!seenI[r.id]) { seenI[r.id] = 1; ent.push({ am: r.am, id: r.id, row: r, t: +r.at }); } return; }
-        (r.more || []).forEach(function (x, k) { var id = (r.ids || [])[k] || ''; if (x && id && !seenI[id]) { seenI[id] = 1; ent.push({ am: x, id: id, t: +r.at + k / 1000 }); } });
+        var view = morningView(r); if (!view) return;
+        if (view.am) { if (!seenI[r.id]) { seenI[r.id] = 1; ent.push({ am: view.am, id: r.id, row: r, t: +r.at }); } return; }
+        (view.more || []).forEach(function (x, k) { var id = (view.ids || [])[k] || ''; if (x && id && !seenI[id]) { seenI[id] = 1; ent.push({ am: x, id: id, t: +r.at + k / 1000 }); } });
       });
       if (ent.length) {
         var mineOn = !!((typeof BASE !== 'undefined' && BASE && BASE.apt) || (typeof watchAll === 'function' && watchAll().length) || (typeof homes === 'function' && homes().length));
@@ -2205,8 +2248,8 @@ html body.gchat-on .jtab{display:flex!important}
   function hotDay(m) { var g = hotSig(m && m.head), it = (NEWS && Array.isArray(NEWS.items) ? NEWS.items : []).filter(function (x) { return x && x.t && hotSame(hotSig(x.t), g); })[0]; return it && /^\d{4}-\d{2}-\d{2}$/.test(String(it.d)) ? String(it.d) : ''; }
   function refresh() {
     drawMem();
-    if (!IX) return Promise.resolve();
     var my = ++busy;
+    if (!IX) { morningGate.ready = false; morningGate.week = MYDJ = null; FU = []; MSGS = []; if (CHAT) CHAT.repaint(true); return Promise.resolve(); }
     var on = consent() === 'on', sum = on ? MEM.summary(LSO) : { danji: [], areas: [], cmps: [], qs: [] };
     var wl = watchOn(prefs), hm = on ? homes() : [], have = {}, codes = [];
     (IX.areas || []).forEach(function (a) { have[a.g] = 1; });
@@ -2233,16 +2276,46 @@ html body.gchat-on .jtab{display:flex!important}
       MSGS = A.proactive({ today: TODAY, now: Date.now(), cyScore: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, qa: QA, M: M, news: NEWS, base: BASE, bun: BUN, briefs: briefs, wks: wks, prefs: prefs, plans: plans, watch: on ? watchAll() : wl, homes: hm, mem: sum });
       MSGS = pinMine(MSGS.map(function (m) { return hotNum(m, briefs); }));
       /* 내 단지 블록(대표 12/13 08:45 1차): 내 집·관심 단지의 이번 주 매매·전월세를 이 기기에서만 계산(서버로 보내지 않음), 기록도 기기 안(키 하나·7일) */
-      if (A.myWeek) { try { var MWK = 'jdj_mydj_wk', mh = {}; try { mh = JSON.parse(LSO.getItem(MWK) || '{}') || {}; } catch (e0) { mh = {}; }
-        var mw = A.myWeek(MYL, briefs, mh, TODAY);
-        try { LSO.setItem(MWK, JSON.stringify(mw.hist)); } catch (e1) {}
-        /* 대표 원고가 있는 날: 블록을 원고 맨 위(인사 바로 다음)에 그려 넣음(원고 글자·omApply 는 그대로 — 그릴 때만), 접힌 소식 줄로 보내지 않음 */
+      morningGate.ready = marketReady(IX, QA, M, TODAY);
+      morningGate.week = MYDJ = null; FU = [];
+      MSGS = MSGS.filter(function (m) { return morningGate.ready ? !/^(hold|fail)$/.test(m.kind) : m.kind === 'plan'; })
+        .map(function (m) { return morningItem(m, 'p:' + m.id); }).filter(Boolean);
+      /* 보류된 집계로 단지표를 채우지 않는다. 정상 수집 0건과 수집 실패는 구분한다. */
+      var owner = omRow(), usable = {}, checked = morningGate.ready, fuH = {};
+      if (morningGate.ready) MYL.forEach(function (d) {
+        var S = briefs[d.code], w = S && S.win;
+        if (S && S.g === String(d.code) && S.date === TODAY && A.areaState(S, QA, M).st === 'ok' &&
+            w && w.t && w.r && Array.isArray(S.trades) && Array.isArray(S.rents) &&
+            (w.t.st === 'ok' || (w.t.st === 'none' && !S.trades.length)) &&
+            (w.r.st === 'ok' || (w.r.st === 'none' && !S.rents.length))) usable[d.code] = S;
+        else checked = false;
+      });
+      if (A.myWeek && MYL.length && morningGate.ready && (checked || owner)) { try {
+        var MWK = 'jdj_mydj_wk', mh = {};
+        try { mh = JSON.parse(LSO.getItem(MWK) || '{}') || {}; } catch (e0) { mh = {}; }
+        /* 보류 중 예전 버전이 저장한 당일 값은 버리고 현재 정상 자료로 다시 만든다. */
+        Object.keys(mh).forEach(function (key) {
+          if (!checked && !usable[key.split('|')[0]]) { delete mh[key]; return; }
+          ['tr', 'rt'].forEach(function (kind) {
+            if (mh[key] && Array.isArray(mh[key][kind])) mh[key][kind] = mh[key][kind].filter(function (r) { return r && r[0] !== TODAY; });
+          });
+        });
+        var mw = A.myWeek(MYL, usable, mh, TODAY);
+        if (checked) { fuH = mw.hist; try { LSO.setItem(MWK, JSON.stringify(mw.hist)); } catch (e1) {} }
         MYDJ = mw.card || null;
-        if (mw.card && !omRow()) MSGS.unshift(mw.card); else if (omRow() && CHAT) CHAT.repaint(true); } catch (e2) {} }
-      if (A.morningAsks) { try { var fuH = {}; try { fuH = JSON.parse(LSO.getItem('jdj_mydj_wk') || '{}') || {}; } catch (e3) {}
+        if (checked && !owner && mw.card) {
+          var changes = mw.card.list.filter(function (s) { return / · (매매|전월세) [0-9]+건/.test(s); });
+          if (changes.length) {
+            morningGate.week = Object.assign({}, mw.card, { list: changes, short: '최근 7일 확인한 거래', head: '최근 7일 확인한 거래' });
+            MSGS.unshift(morningGate.week);
+          }
+        }
+      } catch (e2) { checked = false; } }
+      if (checked && A.morningAsks) { try {
         FU = A.morningAsks({ list: MYL, hist: fuH, plans: plans, areas: prefs.areas, omText: (omRow() || {}).t || '', today: TODAY,
           taxAlert: window.JDJ_TAXALERT && typeof window.JDJ_TAXALERT.forHolding === 'function' ? function (x) { return window.JDJ_TAXALERT.forHolding(x); } : null });
-        if (omRow() && CHAT) CHAT.repaint(true); } catch (e4) { FU = []; } }
+        } catch (e4) { FU = []; } }
+      if (CHAT) CHAT.repaint(true);
       /* 같은 소식은 날짜·목록 순서·다시 접속·[대화 지우기]와 상관없이 한 번만(engine #168): 대화 줄 + 보낸 기록(TS.meta.seen) */
       /* 오늘 첫인사 자리를 예전 빈 인사가 차지하고 있으면 비워서 오늘 소식 인사가 새로 나오게 */
       var oh = CHAT.find ? CHAT.find('hello@' + TODAY) : null; if (oh && /따로 챙길 새 소식이 없어요/.test(oh.t || '')) { oh.id = 'hello-old@' + TODAY; oh.gone = 1; }
@@ -2359,6 +2432,7 @@ html body.gchat-on .jtab{display:flex!important}
   function briefMsg() {
     var E = { nums: [], links: [], ask: [] };
     if (LOADERR || !IX) return { ok: false, am: Object.assign({ kind: 'fail', head: '오늘 자료를 불러오지 못했어요', body: '거래가 없다는 뜻은 아니에요. 인터넷 연결을 확인한 뒤 다시 눌러 주세요.' }, E) };
+    if (!morningGate.ready) return { ok: false, am: Object.assign({ kind: 'hold', head: '오늘 거래 자료를 대조하고 있어요', body: '검증이 끝나기 전에는 거래 가격과 건수를 표시하지 않아요.' }, E) };
     var all = MSGS || [], L = all.filter(function (m) { return m.kind !== 'hold'; });
     if (all.some(function (m) { return m.kind === 'hold'; })) return { ok: true, am: Object.assign({ kind: 'hold', head: '오늘 자료를 확인하고 있어요', body: A.HOLD_TEXT }, E) };
     if (!L.length) { var has = prefs.areas.length || consent() === 'on'; return { ok: true, am: { kind: 'brief', head: '오늘은 새로 알려 드릴 소식이 없어요', body: has ? '관심 지역·단지에 새 거래·신고가·공식 발표가 생기면 바로 알려 드릴게요.' : '관심 지역을 골라 두면 그 지역 새 거래·신고가를 아침마다 정리해 드려요.', nums: [], links: [], ask: has ? [] : [['#setup', '관심 지역 고르기']] } }; }
@@ -2723,6 +2797,10 @@ html body.gchat-on .jtab{display:flex!important}
     /* 접수 확인은 왔는데 첫 표시가 안 됐으면(먼저 받은 원고 파일이 예전 것·해시 다름 등) 원고 해시 주소로 다시 받고, 그래도 안 되면 다시 묻기 */
     if (OMC.done !== TODAY && Array.isArray(r[6]) && r[6].length && r[6][0] === TODAY) omFetchApply(r[6]).then(function (ok) { if (!ok) omRetry(); });
     IX = r[0]; QA = r[1]; M = r[2]; LOADERR = !IX; $('lderr').hidden = !LOADERR;
+    if (IX && !marketReady(IX, QA, M, TODAY)) {
+      $('lderr').textContent = '오늘 거래 자료를 대조 중이에요.';
+      $('lderr').hidden = false;
+    }
     NEWS = [r[3], r[4]].filter(function (n) { return n && n.at && n.items; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; })[0] || null;
     return refresh();
   }).then(function () { return INB; }).then(addInbox).catch(function () {}).then(function () { return runDue(); }).catch(function () {}).then(function () {
