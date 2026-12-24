@@ -277,9 +277,10 @@
   /* temp: 일시적 2주택(예전 집을 기한 안에 팔 예정 — 1주택 세율) · first: 생애최초(본인·배우자 집 가진 적 없음 — 12억 이하 200만 원 한도 감면). 300문항 채점 12/5: 두 경우를 넣을 칸이 없어 8%·감면 없음으로 계산하던 것 */
   /* kind: 부동산 종류(대표 12/10 22:27 — 아파트·빌라·단독·다가구는 주택 세율, 오피스텔·상가·건물·토지 4.6%, 농지 3.4%), corp=y 법인 주택 12% — tax-engine acqTaxKind(화면·규칙 경로와 같은 함수) */
   const KIND_OPTS = ['apt', 'villa', 'dandok', 'dagagu', 'offi', 'comm', 'building', 'land', 'farmland'];
-  TOOLS.acq_tax = { t: '취득세', d: '이미 집이 있는데 예전 집을 팔 예정이면 temp=y(일시적 2주택), 본인·배우자가 집을 가진 적 없으면 first=y(생애최초 감면). kind: apt 아파트·villa 빌라·dandok 단독·dagagu 다가구(주택 세율) / offi 오피스텔·comm 상가·building 건물·land 토지·farmland 농지(주택 아님 — houses 는 1). 법인이 사면 corp=y. 입주권·분양권을 살 때: 입주권은 철거 전이면 주택(houses·price=권리가액+프리미엄), 철거 뒤면 kind land(토지 4.6%) — 단계를 모르면 두 경우를 각각 계산해 표로, 분양권은 살 때 취득세 없이 준공 때 분양가+프리미엄 기준(price)으로 계산.',
-    args: { price: { type: 'money', req: 1 }, houses: { type: 'int', min: 1, max: 4 }, code: { type: 'code' }, gu: { type: 'str' }, over85: { type: 'enum', opts: ['y', 'n'] }, temp: { type: 'enum', opts: ['y', 'n'] }, first: { type: 'enum', opts: ['y', 'n'] }, kind: { type: 'enum', opts: KIND_OPTS }, corp: { type: 'enum', opts: ['y', 'n'] } },
+  TOOLS.acq_tax = { t: '취득세', d: '단지 후보를 계산할 때는 area(전용㎡)를 넣으면 85㎡ 초과 여부를 그 값으로 정해요(이 경우 85㎡ 이하·초과를 둘 다 계산하지 않아요). 이미 집이 있는데 예전 집을 팔 예정이면 temp=y(일시적 2주택), 본인·배우자가 집을 가진 적 없으면 first=y(생애최초 감면). kind: apt 아파트·villa 빌라·dandok 단독·dagagu 다가구(주택 세율) / offi 오피스텔·comm 상가·building 건물·land 토지·farmland 농지(주택 아님 — houses 는 1). 법인이 사면 corp=y. 입주권·분양권을 살 때: 입주권은 철거 전이면 주택(houses·price=권리가액+프리미엄), 철거 뒤면 kind land(토지 4.6%) — 단계를 모르면 두 경우를 각각 계산해 표로, 분양권은 살 때 취득세 없이 준공 때 분양가+프리미엄 기준(price)으로 계산.',
+    args: { price: { type: 'money', req: 1 }, houses: { type: 'int', min: 1, max: 4 }, code: { type: 'code' }, gu: { type: 'str' }, over85: { type: 'enum', opts: ['y', 'n'] }, temp: { type: 'enum', opts: ['y', 'n'] }, first: { type: 'enum', opts: ['y', 'n'] }, kind: { type: 'enum', opts: KIND_OPTS }, corp: { type: 'enum', opts: ['y', 'n'] }, area: { type: 'int', min: 1, max: 2000, dec: 1 } },
     run(a, E) {
+      if (a.over85 == null && +a.area > 0) a = Object.assign({}, a, { over85: +a.area > 85 ? 'y' : 'n' });   // 전용면적을 알면 85㎡ 초과 여부는 그 값으로(6차 재확인 M3-10-apt#3 — 142.1㎡ 단지에 85㎡ 이하·초과 둘 다)
       const adj = a.code || a.gu ? E.ADJ.isAdjusted(sdOf(a.code || ''), a.gu || '', E.today, { code: a.code }) === true : false;
       const nonHouse = a.kind && E.T.isHouseKind && !E.T.isHouseKind(a.kind);
       if ((nonHouse || a.corp === 'y') && E.T.acqTaxKind) {
