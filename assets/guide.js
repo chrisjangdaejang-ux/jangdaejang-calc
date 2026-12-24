@@ -551,7 +551,7 @@
     return { bjd: () => getJ('bjd', BASE + 'assets/bjd.json?v=1'),
       loadDoc: (f, g) => getJ('kd' + f + g, DATA + f + '/' + g + '.json'),   /* 오피스텔·빌라 지역 전월세 요약(asst-rule-tools kindRentCard — 12/22) — 종류 답(asst-kind)과 같은 열쇠 */
       /* 거래가 적은 지역 답(calc #488 asst-market sparseAnswer): 공용 최근 거래 함수(trade-list.js — 내 비서 화면에는 이미 있음, 다른 화면은 그때 받음)·평형(공급면적) */
-      tlist: async () => root.JDJ_TLIST || (await script('assets/trade-list.js?v=9'), root.JDJ_TLIST || null),
+      tlist: async () => root.JDJ_TLIST || (await script('assets/trade-list.js?v=10'), root.JDJ_TLIST || null),
       preSupply: g => root.JDJ_TLIST && root.JDJ_TLIST.preSupply && /^\d{5}$/.test(String(g || '')) ? root.JDJ_TLIST.preSupply(g, p => getJ('sp' + p, DATA + p + '.json')) : null,
       loadPrice: g => getJ('pg' + g, DATA + 'price/' + g + '.json')   /* 단지 시세(danjiFacts)와 같은 열쇠 — 같은 구 파일을 두 번 받지 않게 */, loadRent: rentFull, loadRentDj: rentDj,
       rentIndex: () => getJ('rentix', DATA + 'rent/index.json'), commIndex: () => getJ('cmix', DATA + 'comm/index.json'), commDoc: g => getJ('cm' + g, DATA + 'comm/' + g + '.json'),   /* 상가 수익률 카드 + 같은 지역 거래·공실률(47 문서 7장 ③) */ nameText: t => (root.JDJ_ASK_CORE && root.JDJ_ASK_CORE.nameText ? root.JDJ_ASK_CORE.nameText(t) : { name: '' }),
@@ -1027,7 +1027,9 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     /* 답 끝 '알아 두면 좋은 개념' 한 줄(아이디어 ⑦ — assets/asst-concept.js 가 고른 것만) */
     const tip = c.tip && c.tip.n && c.tip.t ? `<p class="mtip"><b>알아 두면 좋은 개념</b>${esc(c.tip.n)} — ${esc(c.tip.t)}</p>` : '';
     /* calc #411(대표 12/20): 최근 계약 5건·기간별 거래 수·3.3㎡당 표 + [최근 거래 더 보기](공용 trades/ — assets/trade-list.js 가 있는 화면에서만) */
-    const TLm = root.JDJ_TLIST, trH = TLm && Array.isArray(c.trades) ? c.trades.map(g => `<div class="hy-trades hy-tw"><table class="hy-t hy-t2"><caption>${esc(g.cap)}</caption><thead><tr>${g.head.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${g.rows.map(r => `<tr>${r.map((x, i) => i ? `<td>${esc(x)}</td>` : `<th scope="row">${esc(x)}</th>`).join('')}</tr>`).join('')}</tbody></table>${g.note ? `<p class="msr">${esc(g.note)}</p>` : ''}${g.href && TLm.HREF_RE.test(g.href) ? `<div class="ac"><a class="p" href="${esc(BASE + g.href)}" data-track="asst_trade_all">${esc(g.label)} ›</a></div>` : ''}</div>`).join('') : '';
+    /* 대표 12/24 22:17: 기간별 표는 최근 1개월만 펼치고 나머지는 [다른 기간 보기] · 칸 두 줄 · 기간 고르기 단추 — 내 비서 답과 같은 공용 함수(trade-list foldHtml) */
+    const TLm = root.JDJ_TLIST; if (TLm && TLm.FOLD_CSS && typeof document !== 'undefined' && !document.getElementById('tl-fold-css')) { const st = document.createElement('style'); st.id = 'tl-fold-css'; st.textContent = TLm.FOLD_CSS; document.head.appendChild(st); }
+    const trH = TLm && Array.isArray(c.trades) ? c.trades.map(g => TLm.foldHtml ? `<div class="hy-trades">${TLm.foldHtml(g, esc, { wcls: 'hy-tw', ncls: 'msr' })}${g.href && TLm.HREF_RE.test(g.href) ? `<div class="ac"><a class="p" href="${esc(BASE + g.href)}" data-track="asst_trade_all">${esc(g.label)} ›</a></div>` : ''}</div>` : `<div class="hy-trades hy-tw"><table class="hy-t hy-t2"><caption>${esc(g.cap)}</caption><thead><tr>${g.head.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${g.rows.map(r => `<tr>${r.map((x, i) => i ? `<td>${esc(x)}</td>` : `<th scope="row">${esc(x)}</th>`).join('')}</tr>`).join('')}</tbody></table>${g.note ? `<p class="msr">${esc(g.note)}</p>` : ''}${g.href && TLm.HREF_RE.test(g.href) ? `<div class="ac"><a class="p" href="${esc(BASE + g.href)}" data-track="asst_trade_all">${esc(g.label)} ›</a></div>` : ''}</div>`).join('') : '';
     return `<h3>${esc(c.head)}</h3>${c.ex ? `<p class="exn">${esc(c.ex)}</p>` : ''}${nums ? `<div class="mn">${nums}</div>` : ''}${rows || ex ? `<ul>${rows || ex}</ul>` : ''}${trH}${tip}${meta}<div class="ac">${(links || []).map((l, i) => `<a class="${i === 0 ? 'p' : ''}" href="${esc(l.href)}"${l.ext ? ' target="_blank" rel="noopener"' : ''}>${esc(l.t)} ›</a>`).join('')}</div>`;
   }
   /** 대화창. o(선택 — 내 비서 화면이 씀): {ck 기기 저장 키, keep()=false 면 대화 기록을 저장하지 않음, noAI 외부 AI 끔, noMiss 못 알아들은 문장 서버 기록 안 함,
@@ -1335,6 +1337,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const typed = TYPED; TYPED = 0;
       const btn = qv !== undefined && String(qv)[0] === '~';   // 단추로 보낸 글(혼합 경로는 실제 AI 연결돼도 단추 응답은 길잡이로)
       if (btn) { text = String(qv).slice(1); qv = undefined; }
+      if (qv !== undefined && /^\^q:/.test(String(qv))) { text = String(qv).slice(3); qv = undefined; }   // 새 질문 단추(기간 고르기 — 대표 12/24 22:17): 손으로 친 질문과 같은 경로(실제 AI 먼저), 말풍선에는 단추 글
       if (qv !== undefined && /^\^ai:/.test(String(qv))) { text = String(qv).slice(4); qv = undefined; stat('guide_ai_retry', {}); }   // [다시 시도](AI 장애 안내) — 같은 질문을 실제 AI 먼저 경로로 다시
       let t = String(text || '').trim(); if (!t && qv === undefined) return;
       /* 보낸 말·접수 표시를 자료 읽기(warm — 첫 질문은 길잡이 자료·지역 목록을 받느라 1~3초)보다 먼저 그림(58 문서 접수 0.3초) */

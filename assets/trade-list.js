@@ -331,35 +331,93 @@
     return [dateKo(r.date), place, areaTxt(r.area), won(r.amt), u ? won(u) : '미확인', gubun(r)];
   }
 
-  /* 기간별 거래 수(대표 12/20 추가 지시: 최근 1년·6개월·3개월·1개월) — 기준일 포함, 달력상 N개월 전 같은 날(월말 보정) 다음 날부터(PR #413 redev 와 같은 규칙) */
-  const PERIODS = [[12, '최근 1년'], [6, '최근 6개월'], [3, '최근 3개월'], [1, '최근 1개월']];
+  /* 기간별 거래 수(대표 12/20 추가 지시: 최근 1년·6개월·3개월·1개월) — 기준일 포함, 달력상 N개월 전 같은 날(월말 보정) 다음 날부터(PR #413 redev 와 같은 규칙)
+     대표 12/24 22:17: 짧은 기간부터 — 최근 1개월을 맨 위에 펼치고 3개월·6개월·1년은 [다른 기간 보기] 안에 접어 둠. 알고 싶은 기간은 고객이 단추로 고름(pick).
+     같은 날 날짜 규칙: 기준일이 그 달 말일이면 N개월 전 달 말일의 다음 날 = 그 달 1일부터(1개월 11.01~11.30 · 3개월 09.01~ · 6개월 06.01~ · 1년 전년 12.01~) — 6개월만 05.31~ 처럼 어긋나던 것 */
+  const PERIODS = [[1, '최근 1개월'], [3, '최근 3개월'], [6, '최근 6개월'], [12, '최근 1년']];
+  const pLabel = m => m % 12 === 0 ? `최근 ${m / 12}년` : `최근 ${m}개월`;
   function periodFrom(to, months) {
     to = ymd(to); if (!to) return '';
     const y = +to.slice(0, 4), m = +to.slice(4, 6) - 1, d = +to.slice(6) || 1;
+    const eom = new Date(Date.UTC(y, m + 1, 0)).getUTCDate() === d;   // 기준일이 그 달 말일
     const st = new Date(Date.UTC(y, m - months, 1)), last = new Date(Date.UTC(st.getUTCFullYear(), st.getUTCMonth() + 1, 0)).getUTCDate();
-    st.setUTCDate(Math.min(d, last) + 1);
+    st.setUTCDate((eom ? last : Math.min(d, last)) + 1);
     return String(st.getUTCFullYear()) + String(st.getUTCMonth() + 1).padStart(2, '0') + String(st.getUTCDate()).padStart(2, '0');
   }
-  /** 기간별 표: rows 는 이미 동·이름 거른 전체(기간 거르기 전), to = 자료에 들어온 가장 최근 계약일 */
+  /** 질문 글에서 고객이 말한 기간(개월) — '최근 3개월'·'한 달'·'반년'·'1년'·'3년' → 3·1·6·12·36, 없으면 0 */
+  function monthsOf(text) {
+    const t = String(text || '').replace(/\s+/g, ' ');
+    const KN = { 한: 1, 일: 1, 두: 2, 이: 2, 세: 3, 삼: 3, 네: 4, 사: 4, 다섯: 5, 오: 5, 여섯: 6, 육: 6 };
+    let m = /(\d{1,2}|한|두|세|네|다섯|여섯)\s*(개월|달)/.exec(t);
+    if (m) { const n = KN[m[1]] || +m[1]; return n >= 1 && n <= 24 ? n : 0; }
+    if (/반\s*년/.test(t)) return 6;
+    m = /(\d{1,2}|한|일|두|이|세|삼|네|사|다섯|오)\s*년\s*(동안|간|치|사이|내|전부터|새|$|\s|거래|실거래|매매|전세|월세|계약|기준|통계|추이|흐름|중간값|시세)/.exec(t);
+    if (m && /(최근|지난|요\s*몇|동안|간\b|사이|거래|실거래|매매|전세|월세|계약|통계|추이|흐름|시세|중간값)/.test(t)) { const n = KN[m[1]] || +m[1]; return n >= 1 && n <= 10 ? n * 12 : 0; }
+    return 0;
+  }
+  const nCnt = (n, nd) => `${n.toLocaleString('ko-KR')}건${nd ? `\n직거래 ${nd.toLocaleString('ko-KR')}건 포함` : ''}`;   // 휴대폰 412px 에서 옆으로 밀리지 않게 두 줄(대표 12/24 22:17)
+  const nMed = (v, n) => `${won(v)}\n${n.toLocaleString('ko-KR')}건 기준`;
+  /** 기간별 표: rows 는 이미 동·이름 거른 전체(기간 거르기 전), to = 자료에 들어온 가장 최근 계약일
+      q.months = 고객이 말한(또는 단추로 고른) 기간 — 그 기간을 맨 위에, 나머지는 짧은 순으로 접어 둠. 없으면 최근 1개월이 맨 위(거래가 0건이면 처음 거래가 있는 기간까지 펼침)
+      돌려줌 fold = 펼쳐 보이는 줄 수(나머지는 [다른 기간 보기]) · foldLabel · pick = { t, opts:[[보낼 말, 단추 글]] }(지역 이름이 있을 때만) */
   function statsTable(kind, rows, q) {
-    const K = KINDS[kind] || {}, to = ymd(q && q.to) || (rows[0] && rows[0].date) || '', scope = [q && q.gu, q && q.dong, q && q.name].filter(Boolean).join(' ');
+    q = q || {};
+    const K = KINDS[kind] || {}, to = ymd(q.to) || (rows[0] && rows[0].date) || '', scope = [q.gu, q.dong, q.name].filter(Boolean).join(' ');
     const H = K.rent ? ['기간(계약일)', '계약 수', '전세 보증금 중간값', '월세 중간값(보증금·월세)']
       : K.landFirst ? ['기간(계약일)', '거래 수', '거래가 중간값', `${K.land} 3.3㎡당 중간값`, `${K.basis} 3.3㎡당 중간값(참고)`]
       : K.sup ? ['기간(계약일)', '거래 수', '거래가 중간값', '평형(공급) 기준 평당 중간값', '전용 기준 3.3㎡당 중간값']
       : ['기간(계약일)', '거래 수', '거래가 중간값', `${K.basis} 3.3㎡당 중간값`].concat(K.land ? [`${K.land} 3.3㎡당 중간값`] : []);
-    const out = PERIODS.map(([mo, label]) => {
-      const fr = periodFrom(to, mo), R = rows.filter(r => r.date >= fr && r.date <= to), s = summary(kind, R), cut = rows.capped && fr < rows.capped;
-      const per = `${label} · ${dateKo(fr)}~${dateKo(to)}`;
-      if (cut) return [per, `${R.length.toLocaleString('ko-KR')}건 이상(공개 목록 한도)`, '-', '-'].concat(K.landFirst || K.sup || (!K.rent && K.land) ? ['-'] : []);
-      if (K.sup) return [per, `${R.length.toLocaleString('ko-KR')}건${s.nd ? `(직거래 ${s.nd}건 포함)` : ''}`, s.mn ? `${won(s.med)}(${s.mn}건)` : '-', s.smed ? won(s.smed) + (s.sn < s.mn ? `(평형 확인 ${s.sn}건)` : '') : s.mn ? '평형 확인 중' : '-', s.umed ? won(s.umed) : '-'];
-      if (K.rent) return [per, `${R.length.toLocaleString('ko-KR')}건`, s.jn ? `${won(s.jmed)}(${s.jn}건)` : '-', s.wn ? `${won(s.wdep)} · 월 ${(s.wmon || 0).toLocaleString('ko-KR')}만 원(${s.wn}건)` : '-'];
-      return [per, `${R.length.toLocaleString('ko-KR')}건${s.nd ? `(직거래 ${s.nd}건 포함)` : ''}`, s.mn ? `${won(s.med)}(${s.mn}건)` : '-', ].concat(K.landFirst ? [s.lumed ? won(s.lumed) : '-', s.umed ? won(s.umed) : '-'] : [s.umed ? won(s.umed) : '-'].concat(K.land ? [s.lumed ? won(s.lumed) : '-'] : []));
+    const fm = Math.round(+q.months) || 0, focus = fm >= 1 && fm <= 120 ? fm : 0;
+    const base = PERIODS.map(p => p[0]);
+    const ms = focus ? [focus].concat(base.filter(m => m !== focus)) : base;
+    const loadedFrom = ymd(q.loadedFrom) || '';   // 불러온 자료의 첫 날(그보다 긴 기간은 그날부터 센 값이라고 밝힘)
+    const cnt = [];
+    const out = ms.map(mo => {
+      const label = pLabel(mo), fr = periodFrom(to, mo), R = rows.filter(r => r.date >= fr && r.date <= to), s = summary(kind, R), cut = rows.capped && fr < rows.capped;
+      cnt.push(R.length);
+      /* 고른 기간이 불러온 자료보다 길면(예: 최근 3년인데 목록이 2년치뿐) 셀 수 있는 첫 계약일을 밝힘 — 모자란 건수를 그 기간 전체처럼 보이지 않게 */
+      const short = !cut && loadedFrom && fr < loadedFrom;
+      const per = `${label}\n${dateKo(fr)}~${fr.slice(0, 4) === to.slice(0, 4) ? dateKo(to).slice(5) : dateKo(to)}`;   // 같은 해면 끝 날짜는 월.일만(2026.11.01~11.30 — 휴대폰에서 칸이 넓어지지 않게, 날짜는 그대로 정확)
+      if (cut) return [per, `${R.length.toLocaleString('ko-KR')}건 이상\n공개 목록 한도`, '-', '-'].concat(K.landFirst || K.sup || (!K.rent && K.land) ? ['-'] : []);
+      const c1 = nCnt(R.length, K.rent ? 0 : s.nd) + (short ? `\n${dateKo(loadedFrom)}부터 센 값` : '');
+      if (K.sup) return [per, c1, s.mn ? nMed(s.med, s.mn) : '-', s.smed ? won(s.smed) + (s.sn < s.mn ? `\n평형 확인 ${s.sn.toLocaleString('ko-KR')}건` : '') : s.mn ? '평형 확인 중' : '-', s.umed ? won(s.umed) : '-'];
+      if (K.rent) return [per, c1, s.jn ? nMed(s.jmed, s.jn) : '-', s.wn ? `${won(s.wdep)} · 월 ${(s.wmon || 0).toLocaleString('ko-KR')}만 원\n${s.wn.toLocaleString('ko-KR')}건 기준` : '-'];
+      return [per, c1, s.mn ? nMed(s.med, s.mn) : '-'].concat(K.landFirst ? [s.lumed ? won(s.lumed) : '-', s.umed ? won(s.umed) : '-'] : [s.umed ? won(s.umed) : '-'].concat(K.land ? [s.lumed ? won(s.lumed) : '-'] : []));
     });
-    return { kind, cap: `${scope ? scope + ' · ' : ''}${K.t} 기간별 거래 수·중간값`, head: H, rows: to ? out : [],
-      note: to ? `${K.sup ? PYEONG_SAY + ' ' : ''}공개 자료에 들어온 가장 최근 계약일(${dateLong(to)})까지 센 값이에요.${rows.pend ? ' ' + pendSay(rows.pend) : ''}${rows.capped ? ` 이 종류는 공개 목록에 구 전체 최근 ${K.cap}건(${dateKo(rows.capped)} 이후)만 있어 그보다 긴 기간은 건수를 다 세지 못해요.` : ''} 중간값은 직거래까지 모든 거래로 냈고${rows.some(r => r.share) ? '(지분 거래만 뺌)' : ''}, 신고가 늦게 들어오면 최근 1개월 건수는 늘어날 수 있어요.` : '이 조건으로 공개 자료에서 확인된 계약이 없어요.' };
+    /* 펼칠 줄: 맨 위 한 줄(고른 기간 또는 최근 1개월). 기본(고르지 않음)이면 거래가 0건인 짧은 기간 다음, 처음 거래가 있는 기간까지 */
+    let fold = 1; if (!focus) { while (fold < out.length && !cnt[fold - 1]) fold++; }
+    const hid = ms.slice(fold).map(m => pLabel(m).replace(/^최근 /, ''));
+    /* 알고 싶은 기간 고르기(대표 12/24 22:17 '고객에게 알고 싶은 기간이 언제인가요? 3개 정도 선택하게') — 지역 이름이 있는 답에만(보낼 말에 지역·종류를 넣어야 다시 답할 수 있어요) */
+    const place = q.gu && !q.name ? [q.gu, q.dong].filter(Boolean).join(' ') : '';   // 구 이름이 있는 지역 답만(단지 하나 답은 단지 화면 단추가 따로)
+    const opts = place && q.pick !== false ? [3, 12, 36, 6, 1, 24].filter(m => m !== focus).slice(0, 3).map(m => [`^q:${place} ${K.t} ${pLabel(m)} 거래`, pLabel(m)]) : [];
+    const sayNote = to ? `${K.sup ? PYEONG_SAY + ' ' : ''}공개 자료에 들어온 가장 최근 계약일(${dateLong(to)})까지 센 값이에요.${rows.pend ? ' ' + pendSay(rows.pend) : ''}${rows.capped ? ` 이 종류는 공개 목록에 구 전체 최근 ${K.cap}건(${dateKo(rows.capped)} 이후)만 있어 그보다 긴 기간은 건수를 다 세지 못해요.` : ''} 중간값은 직거래까지 모든 거래로 냈고${rows.some(r => r.share) ? '(지분 거래만 뺌)' : ''}, 신고가 늦게 들어오면 최근 1개월 건수는 늘어날 수 있어요.` : '이 조건으로 공개 자료에서 확인된 계약이 없어요.';
+    return { kind, cap: `${scope ? scope + ' · ' : ''}${K.t} 기간별 거래 수·중간값`, head: H, rows: to ? out : [], months: ms,
+      fold: to && fold < out.length ? fold : 0, foldLabel: hid.length ? `다른 기간 보기(${hid.join('·')})` : '',
+      pick: to && opts.length ? { t: '알고 싶은 기간을 골라 주세요.', opts } : null,
+      note: sayNote };
   }
-  /** 답에 붙일 묶음: [기간별 표, 최근 5건 표] */
+  /** 답에 붙일 묶음: [기간별 표, 최근 5건 표] — q.months(고객이 말한 기간)를 두 표에 같이 */
   function groups(kind, rows, q) { return rows.length ? [statsTable(kind, rows, q), table(kind, rows, q)] : [table(kind, rows, q)]; }
+
+  /* ---------- 표 HTML(길잡이·입력폼 답 guide.js 가 씀 — 내 비서 답은 answer-render.js tblH 가 같은 규칙으로) ----------
+     칸 글의 줄바꿈(\n) = 아래 작은 줄 · fold = 펼쳐 둘 줄 수(나머지는 [다른 기간 보기] 단추로 펼침, 자바스크립트 없이 체크 상자) · pick = 기간 고르기 단추(data-qv) */
+  let FID = 0;
+  const cellH = (c, e) => { const p = String(c == null ? '' : c).split('\n'); return e(p[0]) + p.slice(1).map(x => `<small class="tl-sub">${e(x)}</small>`).join(''); };
+  function foldHtml(g, e, o) {
+    o = o || {}; if (!g || !Array.isArray(g.rows) || !g.rows.length) return '';
+    const f = g.fold > 0 && g.fold < g.rows.length ? g.fold : 0, id = 'tlf' + (++FID) + Math.random().toString(36).slice(2, 6);
+    const tb = `<table class="${o.tcls || 'hy-t hy-t2'}">${g.cap ? `<caption>${e(g.cap)}</caption>` : ''}<thead><tr>${g.head.map(h => `<th scope="col">${e(h)}</th>`).join('')}</tr></thead><tbody>${g.rows.map((r, k) => `<tr${f && k >= f ? ' class="tl-fr"' : ''}>${r.map((x, i) => i ? `<td>${cellH(x, e)}</td>` : `<th scope="row">${cellH(x, e)}</th>`).join('')}</tr>`).join('')}</tbody></table>`;
+    const btn = f ? `<label class="tl-fold-btn" for="${id}"><span class="o">${e(g.foldLabel || '다른 기간 보기')} ▾</span><span class="c">접기 ▴</span></label>` : '';
+    const pick = g.pick && Array.isArray(g.pick.opts) && g.pick.opts.length ? `<div class="tl-pick"><p>${e(g.pick.t)}</p><div class="ac">${g.pick.opts.map(x => `<button type="button" data-qv="${e(x[0])}" data-track="asst_period_pick">${e(x[1])}</button>`).join('')}</div></div>` : '';
+    return (f ? `<div class="tl-fold"><input type="checkbox" class="tl-fold-ck" id="${id}" aria-label="${e(g.foldLabel || '다른 기간 보기')}">` : '<div>') + `<div class="${o.wcls || 'hy-tw hy-tw-x'}" tabindex="0" role="region" aria-label="${e(g.cap || '표')}">${tb}</div>${btn}</div>${g.note ? `<p class="${o.ncls || 'hy-m hy-tnote'}">${e(g.note)}</p>` : ''}${pick}`;
+  }
+  /* 접기·작은 줄·기간 단추 글 모양(두 화면 공용 — answer-render.js CSS 에도 같은 규칙) */
+  const FOLD_CSS = '.tl-sub{display:block;font-size:12px;font-weight:500;color:var(--text-sub,#4A5E63);white-space:nowrap;margin-top:1px}'
+    + '.tl-fold{position:relative}.tl-fold-ck{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}.tl-fold-ck:not(:checked)~div tr.tl-fr{display:none!important}'
+    + '.tl-fold-btn{display:inline-flex;align-items:center;min-height:40px;margin:6px 0 0;padding:0 12px;border-radius:10px;border:1.5px solid var(--brand-line,#B8DDD0);background:var(--surface,#fff);color:var(--brand-strong,#096F55);font-size:13.5px;font-weight:800;cursor:pointer;user-select:none}'
+    + '.tl-fold-btn .c,.tl-fold-ck:checked~.tl-fold-btn .o{display:none}.tl-fold-ck:checked~.tl-fold-btn .c{display:inline}.tl-fold-ck:focus-visible~.tl-fold-btn{outline:2px solid var(--brand,#087F60);outline-offset:2px}'
+    + '.tl-fold thead th{white-space:normal;word-break:keep-all;vertical-align:bottom}'
+    + '.tl-pick{margin:10px 0 0}.tl-pick p{margin:0 0 6px;font-size:14px;font-weight:700;color:var(--text,#192D32)}.tl-pick .ac{display:flex;flex-wrap:wrap;gap:6px}.tl-pick button{font:inherit;font-size:14px;font-weight:700;min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--brand-line,#B8DDD0);color:var(--brand-strong,#096F55);background:var(--surface,#fff);cursor:pointer}';
 
   /** 전체 목록 화면 주소(공용 trades/) — 같은 구·동·종류·기간(+단지 이름) */
   function href(kind, q) {
@@ -380,7 +438,7 @@
   function table(kind, rows, q) {
     q = Object.assign({}, q || {});
     /* 기간: 말한 기간이 없으면 가장 최근 계약일부터 1년(중간값이 오래된 거래로 흐려지지 않게) — 화면에는 실제 첫·마지막 계약일을 적음 */
-    if (!ymd(q.from) && rows.length) q.from = periodFrom(rows[0].date, 12);
+    if (!ymd(q.from) && rows.length) q.from = periodFrom(ymd(q.to) || rows[0].date, Math.round(+q.months) >= 1 && Math.round(+q.months) <= 120 ? Math.round(+q.months) : 12);
     rows = filter(rows, { from: ymd(q.from), to: ymd(q.to), amin: q.amin, amax: q.amax });
     const K = KINDS[kind] || {}, s = summary(kind, rows), scope = [q && q.gu, q && q.dong, q && q.name].filter(Boolean).join(' ');
     const per = s.from && s.to ? `${dateKo(s.from)}~${dateKo(s.to)} 계약` : '';
@@ -398,7 +456,7 @@
       href: rows.length > LATEST && h ? h : '', label: `최근 거래 더 보기 (${rows.length.toLocaleString('ko-KR')}건)`, sum: s };
   }
 
-  const API = { loadTx, loadRows, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, periodFrom, statsTable, groups, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { loadTx, loadRows, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);
