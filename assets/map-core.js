@@ -73,11 +73,25 @@
     }
     return out;
   }
-  /** 한 평형의 지도용 숫자: {u, band, area, ppy, price, at, fv, jr} — 최근 3개월 안 실거래가 없으면 ppy·price = 0 */
+  /** 한 평형의 지도용 숫자: {u, band, area, ppy, price, at, fv, jr, last} — 최근 3개월 안 실거래가 없으면 ppy·price = 0,
+      그때 last = 마지막 거래 {at(연월), price(만원)} — 내 집 시세와 같은 함수(mine-core lastDeal·monthDeals: 그 달 실제 거래 금액 중앙값 또는 환산)로, 참고용 */
   function bandInfo(u, months) {
     const s = u[6] || [], li = M().lastIdx(s), ppy = li >= 0 ? s[li] : 0, f = (u[9] && typeof u[9] === 'object') ? u[9] : {};
+    const ld = !(ppy > 0) && u[7] && months ? M().lastDeal(u.lx || u, months) : null;   // u.lx = 구 파일의 마지막 거래 달 칸(점수 단지 행에 붙임)
     return { u, band: u[3], area: u[4], ppy, price: M().toPrice(ppy, u[4]), at: li >= 0 && months ? months[li] : '',
-      fv: f.fv != null ? f.fv : null, jr: f.jr != null ? f.jr : null, n: u[5] || 0 };
+      fv: f.fv != null ? f.fv : null, jr: f.jr != null ? f.jr : null, n: u[5] || 0, last: ld && ld.price > 0 ? { at: String(ld.at), price: ld.price } : null };
+  }
+  /** 최근 시세가 없을 때 말풍선 금액(마지막 거래, 참고) — 없으면 '' */
+  const oldText = b => b && !(b.price > 0) && b.last ? eokShort(b.last.price) : '';
+  /** '202602' → '26.2월' (말풍선 작은 글자) */
+  const ymShort = ym => { const t = String(ym || ''); return /^\d{6}$/.test(t) ? `${t.slice(2, 4)}.${+t.slice(4, 6)}월` : ''; };
+  /** 마지막 거래 뒤 거래가 없던 기간을 사실대로: months = 자료 달 목록(마지막 = 자료 끝 달). '최근 9개월 거래 없음' · '최근 1년 넘게 거래 없음' */
+  function quietText(b, months) {
+    if (!b || b.price > 0) return '';
+    const end = months && months.length ? String(months[months.length - 1]) : '';
+    if (!b.last || !end) return '최근 3년 거래 없음';
+    const g = M().ymDiff(b.last.at, end);
+    return g >= 12 ? `최근 ${Math.floor(g / 12)}년 넘게 거래 없음` : g >= 1 ? `최근 ${g}개월 거래 없음` : '최근 거래 없음';
   }
   /** 단지에서 지금 필터에 맞는 대표 평형 하나. opt = {size, price, band(이 평형을 먼저), age·year(신축), station(역 도보 분), hh(세대수 이상), jr·jrOf(d, band)(전세가율 구간)} — 맞는 평형(또는 단지 조건)이 없으면 null
       대표: 고른 평형 → (전체 평형이면) 최근 시세 있는 평형 중 전용 84㎡에 가장 가까운 것 → 거래 많은 것 */
@@ -85,6 +99,7 @@
     opt = opt || {};
     if (!danjiOk(d, opt)) return null;
     let c = d.bands.map(u => bandInfo(u, months));
+    if (opt.model) c = c.filter(b => b.u[9] !== 0);     // 미래가치 보기: 점수 모델 평형만(시세 목록에서 더한 평형 u[9] = 0 은 빼서 예전과 같게)
     if (opt.size) c = c.filter(b => sizeOf(b.area) === opt.size);
     if (opt.price) c = c.filter(b => priceOk(opt.price, b.price));
     if (opt.jr) {
@@ -96,6 +111,45 @@
     const priced = c.filter(b => b.price > 0), pool = priced.length ? priced : c;
     const score = b => opt.size ? -b.n : Math.abs(b.area - 84);
     return pool.slice().sort((a, b) => score(a) - score(b) || b.n - a.n)[0];
+  }
+
+  /** 시세 목록 전체 단지(pmap/{구}.json, 엔진 scripts/pmap.py) 를 시·도 지도 자료 s = {units(점수 단지 원래 행), list, byKey} 에 더한다.
+      j = {g, d: [[동, 이름, 지번, 경도, 위도, 평형 칸…]]}, nm = 자료 달 수(index.json months 길이). 평형 칸은 map-kinds aptU 로 mine-core 행 모양으로 되살림.
+      점수 단지 평형은 원래 행에 lx(마지막 거래 달 칸)만 붙이고(마지막 거래 = 내 집 시세 lastDeal 과 같은 값),
+      점수 없는 평형은 이미 있는 단지면 평형으로 더하고, 없으면 새 단지(좌표 있는 것만)로.
+      새 단지에 점수 평형이 하나도 없으면 x = true(미래가치 보기에서 뺌). → 더한 단지 수 */
+  function mergeGu(s, j, sd, nm) {
+    if (!s || !j || !Array.isArray(j.d)) return 0;
+    const K = root.JDJ_MAPK || (typeof require === 'function' ? require('./map-kinds.js') : null), code = String(j.g || '');
+    const uk = u => [u[0], u[1], u[8], u[2], u[3]].join('|'), ui = new Map();
+    for (const u of (s.units || [])) ui.set(uk(u), u);
+    for (const d of s.list) for (const u of d.bands) ui.set(uk(u), u);
+    const fresh = [], fxy = {};
+    for (const r of j.d) {
+      if (!Array.isArray(r) || r.length < 6 || !Array.isArray(r[5])) continue;
+      const [dong, apt, jibun, lng, lat] = r, key = [code, dong, jibun, apt].join('|'), o = s.byKey.get(key);
+      for (const b of r[5]) {
+        const u = K.aptU(code, dong, apt, jibun, b, nm), mu = ui.get(uk(u));
+        if (mu) { mu.lx = u; if (o && o.bands.includes(mu)) continue; }
+        const v = mu || u;
+        if (o) { if (!o.bands.some(x => x[3] === v[3])) { o.bands.push(v); o.n += v[5] || 0; o.bands.sort((a, b2) => a[4] - b2[4]); } continue; }
+        fresh.push(v); fxy[[code, dong, jibun].join('|')] = [lng, lat];
+      }
+    }
+    let n = 0;
+    for (const d of danjiList(fresh, fxy, sd)) {
+      if (s.byKey.has(d.key)) continue;
+      d.x = !d.bands.some(u => u[9] !== 0);
+      s.list.push(d); s.byKey.set(d.key, d); n++;
+    }
+    return n;
+  }
+  /** 구 상자 색인(pmap/index.json g: {구: [서, 남, 동, 북, 단지 수]}) 에서 화면 상자 bb 와 겹치는 구 */
+  function gusIn(ix, bb, pad) {
+    if (!ix || typeof ix !== 'object') return [];
+    const px = (bb.e - bb.w) * (pad || 0), py = (bb.n - bb.s) * (pad || 0), out = [];
+    for (const g in ix) { const b = ix[g]; if (Array.isArray(b) && !(b[2] < bb.w - px || b[0] > bb.e + px || b[3] < bb.s - py || b[1] > bb.n + py)) out.push(g); }
+    return out;
   }
 
   /* ---------- 묶음(구·동) ---------- */
@@ -243,7 +297,7 @@
   /** 동그라미 안 구 이름: '수원시 장안구' → '장안구'(같은 시·도 안에서 보므로) */
   const shortGu = n => { const t = String(n || '').split(' '); return t.length > 1 ? t[t.length - 1] : t[0]; };
 
-  const API = { circleBox, shortGu, gather, declutter, settle, textW, boxSize, LV, level, kakaoToZoom, zoomToKakao, SIZES, sizeOf, PRICES, priceOf, priceId, priceOk, AGES, STATION, HHS, JRS, jrOk, danjiOk, MODES, danjiList, bandInfo, pick, groups, cluster, sidosIn, inBox,
+  const API = { circleBox, shortGu, gather, declutter, settle, textW, boxSize, LV, level, kakaoToZoom, zoomToKakao, SIZES, sizeOf, PRICES, priceOf, priceId, priceOk, AGES, STATION, HHS, JRS, jrOk, danjiOk, MODES, danjiList, bandInfo, pick, mergeGu, gusIn, oldText, ymShort, quietText, groups, cluster, sidosIn, inBox,
     eokShort, ppyText, pct, tone, TONES, mainText, groupText, mineUrl, CMP_KEY, CMP_MAX, cmpId, cmpAdd, askUrl, mean };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPC = API;

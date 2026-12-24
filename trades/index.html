@@ -27,6 +27,8 @@ button.more{display:block;width:100%;background:#4433bb;color:#fff;border:0;bord
 button.more[hidden]{display:none}
 .muted{color:#555c6b;font-size:13.5px;word-break:keep-all}.notice{background:#fbf6e8;border-radius:10px;padding:10px 12px;color:#5a4826;font-size:14px;word-break:keep-all}
 :focus-visible{outline:3px solid #8473f4;outline-offset:2px}
+/* 기간별 표 칸 두 줄(건수 / 직거래 N건 포함 · 기간 / 날짜 — 대표 12/24 22:17, 비서 답과 같은 칸 글) */
+.st td{white-space:pre-line}
 /* 휴대폰: 표 한 줄을 카드 하나로(가로 밀기 없이) */
 @media(max-width:640px){main{padding:12px 12px 48px}.card{padding:13px}
   table,tbody,tr,td{display:block;width:100%}thead{display:none}
@@ -66,7 +68,7 @@ button.more[hidden]{display:none}
 <p class="muted">3.3㎡당 가격 = 거래가 × 3.3058 ÷ 면적, 평 = ㎡ ÷ 3.3058(소수 첫째 자리). 직거래(중개사 없이 당사자끼리 한 거래)는 목록에는 보이고, 중간값에서는 빼요. 신고 지연·해제(취소)에 따라 건수가 바뀔 수 있어요.</p>
 <p class="muted">자료: <a href="https://rt.molit.go.kr/" target="_blank" rel="noopener">국토교통부 실거래가 공개시스템</a> 신고 자료(해제 거래 제외) · 집예보 집계</p>
 </main>
-<script src="../assets/trade-list.js?v=9"></script>
+<script src="../assets/trade-list.js?v=10"></script>
 <script src="../assets/parcel-search.js?v=6"></script>
 <script>
 (async function () {

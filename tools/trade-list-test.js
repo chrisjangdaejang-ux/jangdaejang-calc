@@ -64,8 +64,8 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
       assert.deepEqual(st.head, ['기간(계약일)', '거래 수', '거래가 중간값', '평형(공급) 기준 평당 중간값', '전용 기준 3.3㎡당 중간값']);
       const y1 = rr.filter(x => x.date >= L.periodFrom('20261120', 12) && x.amt);
       const sw = y1.filter(x => x.sup).map(x => U(x.amt, x.sup)), ew = y1.map(x => U(x.amt, x.area));
-      assert.equal(st.rows[0][3], L.won(L.med(sw)) + (sw.length < y1.length ? `(평형 확인 ${sw.length}건)` : ''));
-      assert.equal(st.rows[0][4], L.won(L.med(ew)));
+      assert.equal(st.rows[3][3], L.won(L.med(sw)) + (sw.length < y1.length ? `\n평형 확인 ${sw.length}건` : ''));   // 1년 줄(맨 아래 — 1개월이 맨 위)
+      assert.equal(st.rows[3][4], L.won(L.med(ew)));
       assert(st.note.startsWith(L.PYEONG_SAY));
       const tb = L.table('apt', rr, { g: '11680' });
       assert(tb.note.startsWith(L.PYEONG_SAY) && tb.note.includes('평형(공급) 기준 평당 중간값') && tb.note.includes('건축물대장'));
@@ -99,10 +99,11 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
     assert(t.href.startsWith('trades/?k=apt&g=11680&gu=')); assert(L.HREF_RE.test(t.href)); assert(t.href.includes('&from=20251121'));
     assert.equal(t.label, '최근 거래 더 보기 (6건)');
   });
-  await check('기간별 거래 수: 1년·6개월·3개월·1개월(기준일 포함, 달력 N개월 전 다음 날부터)', () => {
+  await check('기간별 거래 수: 1개월·3개월·6개월·1년 순(대표 12/24 22:17 — 짧은 기간부터, 1개월만 펼침) · 기준일 포함, 달력 N개월 전 다음 날부터', () => {
     const r = L.filter(L.rowsOf('apt', apt), { name: '테스트' }), s = L.statsTable('apt', r, {});
-    assert.deepEqual(s.rows.map(x => x[0]), ['최근 1년 · 2025.11.21~2026.11.20', '최근 6개월 · 2026.05.21~2026.11.20', '최근 3개월 · 2026.08.21~2026.11.20', '최근 1개월 · 2026.10.21~2026.11.20']);
-    assert.deepEqual(s.rows.map(x => x[1]), ['6건(직거래 1건 포함)', '6건(직거래 1건 포함)', '4건(직거래 1건 포함)', '2건(직거래 1건 포함)']);
+    assert.deepEqual(s.rows.map(x => x[0]), ['최근 1개월\n2026.10.21~11.20', '최근 3개월\n2026.08.21~11.20', '최근 6개월\n2026.05.21~11.20', '최근 1년\n2025.11.21~2026.11.20']);
+    assert.deepEqual(s.rows.map(x => x[1]), ['2건\n직거래 1건 포함', '4건\n직거래 1건 포함', '6건\n직거래 1건 포함', '6건\n직거래 1건 포함']);
+    assert.equal(s.fold, 1); assert.equal(s.foldLabel, '다른 기간 보기(3개월·6개월·1년)'); assert.equal(s.pick, null);   // 지역 이름이 없으면 기간 고르기 단추 없음
     assert(s.note.includes('2026년 11월 20일'));
     assert.equal(L.periodFrom('20260331', 1), '20260301');   // 월말 보정(2월 28일 다음 날)
   });
@@ -127,7 +128,7 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
     const big = { rt: Array.from({ length: 30 }, () => house.rt[0]) }, t = L.table('house', L.rowsOf('house', big), { g: '11680' });
     assert(t.note.includes('최근 30건 안에서'));
     const big2 = { rt: Array.from({ length: 30 }, (_, i) => ['202611' + String(30 - i).padStart(2, '0'), '역삼동', '다가구', '1', 100, 50, '2000', 100000, '중개거래']) }, st = L.statsTable('house', L.rowsOf('house', big2), {});
-    assert.equal(st.rows[0][1], '30건 이상(공개 목록 한도)'); assert.equal(st.rows[0][2], '-'); assert(st.note.includes('다 세지 못해요'));   // 반대: 한도에 걸린 기간을 실제 건수처럼 쓰지 않음
+    assert.equal(st.rows[3][1], '30건 이상\n공개 목록 한도'); assert.equal(st.rows[3][2], '-'); assert(st.note.includes('다 세지 못해요'));   // 반대: 한도에 걸린 기간을 실제 건수처럼 쓰지 않음
     assert.equal(L.head('house')[5], '대지 3.3㎡당'); assert.equal(L.head('house')[6], '연면적 3.3㎡당(참고)');
   });
   await check('상가(구분)·건물(통건물): 표시 비트(1 직거래·2 지분·4 신고가) · 중간값에서 지분만 뺌(직거래 포함 — 대표 지시 12/21)', () => {

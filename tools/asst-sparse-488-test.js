@@ -20,6 +20,8 @@ const won = v => { v = Math.round(v); const e = Math.floor(v / 10000), m = v % 1
 const med = a => { const x = a.slice().sort((p, q) => p - q), n = x.length; return n % 2 ? x[(n - 1) / 2] : (x[n / 2 - 1] + x[n / 2]) / 2; };
 const medLo = a => { const x = a.filter(v => v > 0).sort((p, q) => p - q); return x[Math.floor((x.length - 1) / 2)]; };
 const NO = /숫자를 만들지|대표하지 못해|가까운 구로 물어|최근 3년/;
+/* 대표 12/24 22:17: 기간 표 아래 '알고 싶은 기간' 단추(pick — 최근 3년 포함)는 고객이 고르는 것이라 '자동 3년 넓힘'이 아님 → 검사에서 뺌 */
+const noPick = o => JSON.stringify(o, (k, v) => k === 'pick' ? undefined : v);
 const saleRows = (g, dong) => FX['price/' + g].units.filter(u => !dong || u[1] === dong).flatMap(u => (u[11] || []).map(r => ({ d: String(r[0]), a: r[1], p: r[3], dir: r[4] === 1 }))).sort((a, b) => b.d.localeCompare(a.d));
 const mEnd = ym => ym + String(new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(4, 6), 0)).getUTCDate());
 const kDate = d => `${+d.slice(0, 4)}년 ${+d.slice(4, 6)}월 ${+d.slice(6)}일`;
@@ -27,14 +29,14 @@ const kDate = d => `${+d.slice(0, 4)}년 ${+d.slice(4, 6)}월 ${+d.slice(6)}일`
   /* ① 영양군 아파트 — 운영에서 고장 난 질문 그대로: 1년 안 8건 → 1년 중간값 */
   let A = await ask('영양군 아파트 시세 알려줘');
   const rows = saleRows('47760'), to = mEnd(FX['price/47760'].hist.to), fr1 = TL.periodFrom(to, 12), R1 = rows.filter(r => r.d >= fr1 && r.d <= to);
-  t('영양군: 숫자 안 만듦·3년 넓힘 없음', A && A.kind === 'region_sale' && !NO.test(JSON.stringify(A.card)), A && A.card);
+  t('영양군: 숫자 안 만듦·3년 넓힘 없음', A && A.kind === 'region_sale' && !NO.test(noPick(A.card)), A && A.card);
   t('영양군: 최근 1년 중간값(직거래 포함) = 표본', R1.length >= 5 && A.sparse.mo === 12 && A.card.head.includes(`최근 1년 거래 중간값 ${won(med(R1.map(r => r.p)))}`), [A.card.head, won(med(R1.map(r => r.p))), R1.length]);
   const nd = R1.filter(r => r.dir).length;
   t('영양군: 기간 실제 날짜 + 건수(직거래 포함)', A.card.ex.includes(`${kDate(fr1)} ~ ${kDate(to)} 계약 · ${R1.length}건${nd ? `(직거래 ${nd}건 포함)` : ''}`), A.card.ex);
   t('영양군: 전용 3.3㎡당 중간값 칸', A.card.nums.some(n => /3\.3㎡당/.test(n.k) && /만 원/.test(n.v)));
   t('영양군: 최근 거래 5줄(AI 경로에도) — 날짜·단지·면적·층·금액·직거래', A.card.rows.length === 5 && A.card.rows[0][0].startsWith(TL.dateKo(rows[0].d)) && A.card.rows[0][1] === won(rows[0].p) && A.card.rows.some(r => /직거래/.test(r[0])), A.card.rows);
   const st = A.card.trades[0], tb = A.card.trades[1];
-  t('영양군: 기간별 건수 표 1개월·3개월·6개월·1년(3년 줄 없음)', st && st.rows.length === 4 && /^최근 1개월/.test(st.rows[0][0]) && /^최근 1년/.test(st.rows[3][0]) && !JSON.stringify(st).includes('3년'), st && st.rows.map(r => r[0]));
+  t('영양군: 기간별 건수 표 1개월·3개월·6개월·1년(3년 줄 없음)', st && st.rows.length === 4 && /^최근 1개월/.test(st.rows[0][0]) && /^최근 1년/.test(st.rows[3][0]) && !noPick(st).includes('3년'), st && st.rows.map(r => r[0]));
   t('영양군: 화면 최근 계약 5건 표', tb && tb.rows.length === 5 && /최근 계약 5건/.test(tb.cap) && !A.card.ex2, tb && tb.cap);
   t('영양군: [최근 거래 더 보기] 공용 목록(1년)', TL.HREF_RE.test(A.links[0].href) && A.links[0].href.includes(`from=${fr1}`) && /최근 거래 더 보기/.test(A.links[0].t), A.links);
   const x = await RT.make({ mkt: E }).run('market', '영양군 아파트 시세');
@@ -56,7 +58,7 @@ const kDate = d => `${+d.slice(0, 4)}년 ${+d.slice(4, 6)}월 ${+d.slice(6)}일`
   const S1 = saleRows('11110', '수송동').filter(r => r.d >= TL.periodFrom(mEnd(FX['price/11110'].hist.to), 12) && r.d <= mEnd(FX['price/11110'].hist.to));
   t('서울 종로구 수송동: 1년 안 5건 이상 → 1년 중간값 = 표본', A && S1.length >= 5 && A.card.head.includes(`최근 1년 거래 중간값 ${won(med(S1.map(r => r.p)))}`), [A && A.card.head, S1.length]);
   A = await ask('종로구 행촌동 아파트 시세');
-  t('서울 종로구 행촌동: 1년 안 1~4건 → 사례', A && /최근 1년 실제 \d건/.test(A.card.head) && !NO.test(JSON.stringify(A.card)), A && A.card.head);
+  t('서울 종로구 행촌동: 1년 안 1~4건 → 사례', A && /최근 1년 실제 \d건/.test(A.card.head) && !NO.test(noPick(A.card)), A && A.card.head);
   /* ④ 단독(직거래 포함, 1년 기본) */
   A = await ask('울릉군 단독주택 가격');
   { const H = FX['house/47940'].rt.filter(r => r[7] > 0).sort((a, b) => b[0] - a[0]), fm = A.card.head.match(/(\d{4})\.(\d{2})\.\d{2}~/), fr = fm ? fm[1] + fm[2] : '', R = H.filter(r => String(r[0]).slice(0, 6) >= fr), ndh = R.filter(r => /직거래/.test(r[8] || '')).length;
