@@ -138,6 +138,13 @@
       const kv = {}; if (!its && x.tool !== 'parcel_info') { ['band', 'area', 'price', 'at', 'jeonse', 'jeonseAt', 'total'].forEach(k => { const z = v[k]; if (typeof z === 'number' && Number.isFinite(z) || typeof z === 'string' && z && z.length <= 20) kv[k] = z; }); if (v.jeonseRatio && Number.isFinite(+v.jeonseRatio.pct)) kv.jr_pct = +v.jeonseRatio.pct; }
       return `${x.tool} ${JSON.stringify(a)} → ${(x.tool === 'parcel_info' ? '' : mask(String(v.head || (x.r.basis || [])[0] || '')).replace(/(산\s*)?\d+\s*-\s*\d+|(산\s*)?\d+\s*(번지|호)|\d+\s*동\s*\d+\s*호?|\d{3,4}\s*호/g, '○')).slice(0, 160)}${Object.keys(kv).length ? ' · 값 ' + JSON.stringify(kv) : ''}${its ? ' · 후보 ' + JSON.stringify(its) : ''}`;
     }).join('\n').slice(0, 1500);
+    /* 앞 턴 도구 값의 구조(독립 검증 12/25 06:33 #611 반례 — 평면 숫자 목록이면 다른 단지·다른 역할(갭 금액을 취득세로)에도 통과): 단지·동 이름과 역할(매매·전세·차액)별 값만.
+       화면 숫자 검사(llm-gateway)가 문장마다 '같은 단지 이름 + 같은 역할 말'일 때만 근거로 씀 */
+    const evOf = results => { const out = []; (results || []).filter(x => x && x.r && x.r.ok && x.tool !== 'parcel_info').forEach(x => {
+      const v = x.r.value || {}, rg0 = x.args && typeof x.args.region === 'string' ? SAFE(x.args.region) : '', put = (o, names, where, area) => { const vals = {}; [['price', 'price'], ['jeonse_med', 'jeonse'], ['jeonse', 'jeonse'], ['gap_real', 'gap']].forEach(([k, role]) => { if (typeof o[k] === 'number' && Number.isFinite(o[k])) vals[role] = o[k]; }); const nm = names.filter(z => typeof z === 'string' && z.length >= 2).map(z => SAFE(z)); if (nm.length && Object.keys(vals).length) out.push({ names: nm, vals, where: where.filter(z => typeof z === 'string' && z).map(z => SAFE(z)), area: +area > 0 ? +area : undefined }); };   // 지역(where)·면적(area)도 — 같은 이름 다른 지역·다른 평형 문장은 근거 아님(독립 검증 07:33)
+      if (Array.isArray(v.items)) v.items.slice(0, 10).forEach(it => it && put(it, [it.apt, it.name], [it.gu, it.dong, rg0].concat(rg0.split(/\s+/)), it.area));
+      else if (x.args && x.args.danji && typeof x.args.danji.apt === 'string') put(v, [x.args.danji.apt], [x.args.danji.dong, rg0].concat(rg0.split(/\s+/)), v.area);
+    }); return out.slice(0, 20); };
     async function handle(text, hst, info) {
       info = info || {};
       const t = mask(String(text || '').trim()); if (!t) return null;
@@ -149,7 +156,7 @@
       { let k = 2; for (let i = turns.length - 1; i >= 0 && k > 0; i--) if (turns[i].r === 'b') { turns[i].f = 1; k--; } }
       const lastBot = turns.filter(x => x.r === 'b').pop();
       /* 직전 답 확인은 꾸밈(**)·줄바꿈을 지운 글끼리(5차 뒤 운영 J1·J6 — 답에 **굵게**가 있으면 화면 대화 줄(굵게 지움)과 맞지 않아 ctx 가 통째로 빠지고 '후보 전세를 지금 확인할 수 없어요'로 답하던 것) */
-      const ctx = last && lastBot && keyOf(lastBot.t).indexOf(last.key) >= 0 ? last.ctx : '';
+      const ctx = last && lastBot && keyOf(lastBot.t).indexOf(last.key) >= 0 ? last.ctx : '', ctxEv = ctx && last.ev ? last.ev : [];
       const used = [];
       /* 가정(assume)은 사용자가 '대충·대략'을 원했을 때만(대표 원칙 · 12/24 상계동: 소득을 말하지 않았는데 'AI 가 연소득 6,500만 원 가정' 대출 한도·집값 상한이 붙어
          본문의 '현금만으로 상한'과 숫자가 섞이던 것) — 아니면 assume 을 빼고 계약대로 되묻기 */
@@ -206,7 +213,7 @@
       let r = null;
       /* 비교 시험용 '도구 없는 같은 모델'(일반 AI 기준답) — 시험 브라우저(jdj_ai_runner)만 noTools 를 켬. 운영 사용자에게는 쓰지 않음 */
       const noTools = !!(o.noTools && o.noTools());
-      try { r = gw && gw.chat ? await gw.chat({ mode: 'v2', noTools, ctx: noTools ? '' : ctx, text: t, turns, pending: null, tools: noTools ? [] : (T ? T.NAMES : []), today: E.today, hq: '', known: '', ctab: '', pre: [] }, run) : null; } catch (e) { r = null; }
+      try { r = gw && gw.chat ? await gw.chat({ mode: 'v2', noTools, ctx: noTools ? '' : ctx, ctxEv: noTools ? [] : ctxEv, text: t, turns, pending: null, tools: noTools ? [] : (T ? T.NAMES : []), today: E.today, hq: '', known: '', ctab: '', pre: [] }, run) : null; } catch (e) { r = null; }
       if (!r || !r.ok || !String(r.text || '').trim()) {
         /* 장애 대체(AI 장애·한도·시간 초과·빈 답) — v1 경로 */
         const why = (r && r.why) || 'fail';
@@ -222,7 +229,7 @@
       { const c0 = ctxOf(results), rg = (results || []).map(x => x && x.args && typeof x.args.region === 'string' ? x.args.region : '').filter(Boolean).pop();
         if (rg) talkRegion = rg.replace(/\d+\s*-\s*\d+|\d+\s*(번지|호)/g, '○').slice(0, 40);
         /* 직전 두 답의 자료 + 대화 지역(20턴 대화에서 앞 지역을 잃던 것 — 4차 M3-L20-2 '오피스텔은?') */
-        last = { key: keyOf(body).slice(0, 40), ctx: [talkRegion ? `대화 지역(가장 최근 도구 지역): ${talkRegion}` : '', c0, last && last.ctx0 ? '[그 전 답] ' + last.ctx0 : ''].filter(Boolean).join('\n').slice(0, 1500), ctx0: c0.slice(0, 700) }; }
+        last = { ev: evOf(results), key: keyOf(body).slice(0, 40), ctx: [talkRegion ? `대화 지역(가장 최근 도구 지역): ${talkRegion}` : '', c0, last && last.ctx0 ? '[그 전 답] ' + last.ctx0 : ''].filter(Boolean).join('\n').slice(0, 1500), ctx0: c0.slice(0, 700) }; }
       const msg = { who: 'bot', hy: { kind: 'ai', v2: 1, t: body, links, asOf, src: src.slice(0, 4), tools: results.map(x => x && x.tool).filter(Boolean).slice(0, 12) } };
       await views(msg, results, t, EV).catch(() => null);   // 도구 표·기간 접기·단추·최근 거래 표·그래프(v1 과 같은 렌더러 — 기간표 #606)
       return { msgs: [msg], hst: hst || null, trace: { v2: 1, chat: 1, live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed, tools: results.map(x => x.tool), res: results.map(x => ({ tool: x.tool, ok: !!(x.r && x.r.ok), why: x.r && x.r.why })), lat: r.lat } };

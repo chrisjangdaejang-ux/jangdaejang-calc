@@ -296,6 +296,51 @@
     return { text: out, dropped };
   }
 
+  /* 앞 턴 도구 값 근거(v2 ctxEv) — numGuard 와 같은 문장 나누기·같은 검사. 빠질 문장만 다시 보아, 근거 없는 숫자가 모두 '문장에 이름이 나온 단지의 같은 역할 값'이면 남김 */
+  const EV_ROLE = { price: /(매매|시세|중간값|거래가|실거래)/, jeonse: /전세/, gap: /(차액|갭|매매\s*[−-]\s*전세|뺀|빼면|필요)/ };
+  const EV_NEW = /(취득세|양도|보유세|종부세|종합부동산세|재산세|증여|상속|대출|한도|중개\s*보수|복비|세금|세액|이자|수익률|부대\s*비용)/;
+  /* 금액 표현 전체(만 원) — '3억 5,000만'·'7,500만'·'3억' 을 한 덩어리로(독립 검증 07:33 반례 ③: 3억 5,000만의 일부 '5,000만'만 맞아도 통과하던 것) */
+  const MONEY_RE = /(\d+(?:\.\d+)?)\s*억(?:\s*(\d{1,4}(?:,\d{3})?)\s*만)?|(\d{1,4}(?:,\d{3})?)\s*만/g;
+  const moneysAt = b => { const out = []; let m; MONEY_RE.lastIndex = 0; while ((m = MONEY_RE.exec(b))) { const v = m[1] != null ? Math.round(+m[1] * 10000) + (m[2] ? +String(m[2]).replace(/,/g, '') : 0) : +String(m[3]).replace(/,/g, ''); out.push({ v, at: m.index, end: m.index + m[0].length, s: m[0] }); } return out; };
+  /* 지역 말(시·도 이름, ~시·군·구·동·읍·면) — 앞 턴 값의 지역과 다른 지역을 말하는 문장은 같은 이름 단지여도 근거로 쓰지 않음(반례 ①) */
+  const SIDO_W = /(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)/g;
+  const NOT_PLACE = /(변동|이동|자동|공동|행동|활동|운동|연동|가동|작동|요구|연구|가구|도구|입구|출구|친구|창구|당시|동시|표시|다시|역시|혹시|실시|제시|수시|즉시|게시|기준시|무시|중시|일시|임시|감시|명시|개시|지시)$/;
+  const placeWords = b => { const w = []; let m; SIDO_W.lastIndex = 0; while ((m = SIDO_W.exec(b))) w.push(m[1]); const re = /([가-힣]{1,6}(?:시|군|구|동))(?=$|[\s,.·은는이가의에도])/g; while ((m = re.exec(b))) if (!NOT_PLACE.test(m[1])) w.push(m[1]); return w; };
+  const EV_NEG = /(아니라|아니고|말고|대신|와\s*달리|과\s*달리|보다|비해|다른\s*단지)/;   // 대조·부정 문장(반례 ②: '가상A가 아니라 가상B 매매가는 …')
+  function evOk(body, bad, ev) {
+    if (!bad.length || EV_NEW.test(body) || EV_NEG.test(body)) return false;
+    const B = String(body).replace(/(\d),(?=\d{3})/g, '$1'), Bc = String(body);
+    /* 이 문장이 가리키는 앞 턴 결과는 하나여야 함: 이름이 문장에 나오고, 지역 말이 있으면 그 결과의 지역과 맞고, 면적(㎡)을 말하면 그 결과 면적과 맞을 때 */
+    const places = placeWords(Bc), areas = (Bc.match(/(\d+(?:\.\d+)?)\s*(?:㎡|m2|제곱미터)/g) || []).map(x => parseFloat(x));
+    const hit = ev.filter(e => e.names.some(nm => Bc.indexOf(nm) >= 0)
+      && places.every(pw => (e.names.some(nm => nm.indexOf(pw) >= 0)) || (e.where || []).some(w => String(w).indexOf(pw) >= 0 || pw.indexOf(String(w)) >= 0))
+      && (!areas.length || (+e.area > 0 && areas.every(a => Math.abs(a - e.area) <= 0.6))));
+    if (hit.length !== 1) return false;
+    const e = hit[0], ms = moneysAt(Bc);
+    /* 숫자마다 그 숫자가 든 금액 전체가 같은 역할 값과 정확히 같아야 — 역할은 그 금액 바로 앞 말(14자): 차액·갭 > 전세 > 매매·시세·중간값 */
+    const roleOf = at => { const w = Bc.slice(Math.max(0, at - 14), at + 1); return EV_ROLE.gap.test(w) ? 'gap' : EV_ROLE.jeonse.test(w) ? 'jeonse' : EV_ROLE.price.test(w) ? 'price' : ''; };
+    const used = ms.filter(mo => numsOf(mo.s).some(t => bad.indexOf(t) >= 0));
+    if (!used.length) return false;
+    const covered = new Set(); used.forEach(mo => numsOf(mo.s).forEach(t => covered.add(t)));
+    if (bad.some(t => !covered.has(t))) return false;   // 금액이 아닌 근거 없는 숫자(비율·건수 등)는 통과시키지 않음
+    void B;
+    return used.every(mo => { const role = roleOf(mo.at); return role && e.vals[role] != null && Math.round(+e.vals[role]) === mo.v; });
+  }
+  function numGuardEv(text, sources, users, ev) {
+    const A = allowSet(sources); A.add('3.3');
+    const dropped = [], out = String(text || '').replace(/\r/g, '').split(/\n/).map(line => {
+      const parts = line.replace(/(^|[^\d])([.!?。])\s+/g, '$1$2\u0001').split('\u0001');
+      return parts.filter(p => {
+        const g = numGuard(p, sources, users); if (!g.dropped.length) return true;
+        const body = p.replace(/^\s*(\d{1,2}[.)]|[-*•])\s+/, ''), bad = numsOf(body).filter(t => !A.has(nrm(t)));
+        if (evOk(body.replace(/\*\*/g, ''), bad, ev)) return true;
+        dropped.push.apply(dropped, g.dropped); return false;
+      }).join(' ');
+    });
+    let o = out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    if (dropped.length) o = o.replace(/^(\*\*)?(다만|또한|그리고|하지만|그래서|그러나|따라서|이때|이 경우)\s*,?\s*/, '$1');
+    return { text: o, dropped };
+  }
   /* ---------- 실질 답 먼저(대표 12/22 — 첫 문단이 '계획관리지역이라고 모두 개발되는 건 아니다…' 같은 주의로 흐르던 것, 서버 v199 0-7 을 화면에서도 지킴) ----------
      긴 상담 답(700자 이상)의 첫 문단에서 둘째 문장 뒤의 주의·한계 문장('다만 …아니에요/달라요/확인해야', '이는 이론값…')을 '주의할 점' 소제목 아래로 옮김(없으면 만듦).
      첫 문장(결론)과 숫자가 든 문장은 그대로 — 문장을 지우지 않고 자리만 바꿈. 프롬프트 예시 말('이렇게 쓰는 게 가장 유력해요.')을 그대로 베낀 첫 문장은 뗌 */
@@ -654,6 +699,9 @@
       cands.forEach(c => srcs.push(c.s));
       /* v2(대표 12/24 08:49): 규칙 후처리·인자 바꾸기 없이 — 숫자 출처 검사(numGuard)·청약 총점 검사만. 나머지(금액 역할·분양권 머리말·결론 앞당기기·표 정렬 고치기)는 v1 에서만 */
       const V2 = !!(req && req.mode === 'v2');
+      /* v2 앞 턴 도구 값(ctxEv — 단지 이름·역할별 값, 화면 assistant-v2 evOf): 평면 숫자로 근거에 넣지 않고(독립 검증 12/25 06:33 반례: 의정부 값이 부산 단지 가격·갭 금액이 취득세로 통과),
+         문장마다 '그 단지 이름 + 같은 역할 말(매매·전세·차액)'이 있을 때만 근거로 씀(numGuardEv). 세금·대출·수익률 같은 새 계산 문장은 그 턴 도구 결과가 있어야 함 */
+      const ctxEv = V2 && Array.isArray(req && req.ctxEv) ? req.ctxEv.filter(e => e && Array.isArray(e.names) && e.vals && typeof e.vals === 'object').slice(0, 20) : [];
       const kinds = V2 ? null : kindContext(req);
       if (kinds && kinds.fact) start.cand = ('[대화 종류] ' + kinds.fact + '\n' + (start.cand || '')).slice(0, 4500);
       const amounts = V2 ? null : amountContext(req);
@@ -680,7 +728,7 @@
         }
         won += +r.won || 0; tier = r.tier || tier; model = r.model || model; st.live = true; st.why = '';
         if (r.step === 'final') {
-          const G = numGuard(r.text, srcs.concat(userTexts), userTexts);
+          const G = ctxEv.length ? numGuardEv(r.text, srcs.concat(userTexts), userTexts, ctxEv) : numGuard(r.text, srcs.concat(userTexts), userTexts);
           const raw = String(r.text || ''), lead0 = raw.replace(/^[\s*#>-]+/, '').slice(0, 24);
           /* 첫 문장(답의 핵심)이 빠지면 남은 글이 '다만 …'으로 시작해 질문에 답하지 못함 → 한 번 다시 쓰게(실제 AI 대량 시험 12/10 — M0157·M1081·M1681·M2029·M2917) */
           const leadLost = G.dropped.some(d => lead0 && String(d.s || '').replace(/^[\s*#>-]+/, '').slice(0, 24) === lead0);
@@ -800,7 +848,7 @@
     if (s.length > cap) s = JSON.stringify(Object.assign({}, head, { trimmed: 1 }));
     return s;
   }
-  const API = { OURS, fitItems, slimJSON, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView, leadFirst, sortFix, cyTotalBad, cyTotalFix, sortCellNum, fundSlots, dropEmptyTables };
+  const API = { numGuardEv, OURS, fitItems, slimJSON, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView, leadFirst, sortFix, cyTotalBad, cyTotalFix, sortCellNum, fundSlots, dropEmptyTables };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_LLM = API;
 })(typeof window !== 'undefined' ? window : globalThis);
