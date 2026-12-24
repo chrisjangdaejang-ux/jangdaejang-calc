@@ -31,7 +31,7 @@
   const NUMOF = {
     deps: sn => { if (/(따로\s*살|따로\s*사|같이\s*안\s*살|모르|글쎄|아마)/.test(sn)) return null; if (/(부양\s*가족|가족)[^.?!]{0,6}(없|0\s*명)/.test(sn) || /혼자|1인\s*가구|싱글/.test(sn)) return 0;
       if (/아니라|아니고/.test(sn)) { const all = [...sn.matchAll(/(\d+|한|두|세|네|다섯)\s*명/g)]; if (all.length) { const v = all[all.length - 1][1]; return /^\d+$/.test(v) ? +v : KNUM[v]; } }
-      return numNear(sn, /(?:부양\s*가족|가족|자녀|아이|애)[^\d한두세네다여일아열.?!]{0,8}(\d+|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(?:명|분)/) ?? numNear(sn, /(\d+|한|두|세|네)\s*명[^.?!]{0,6}(?:부양|가족)/); },
+      return numNear(sn, /(?:부양\s*가족|가족|자녀|아이|애)[^\d.?!]{0,10}?(\d+|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(?:명|분)/) ?? numNear(sn, /(\d+|한|두|세|네)\s*명[^.?!]{0,6}(?:부양|가족)/); },
     nohome_years: sn => { if (/(모르|글쎄|아마)/.test(sn)) return null; const i = sn.search(/무주택/); if (i < 0) return undefined; const all = [...sn.slice(i).matchAll(/(\d+)\s*년/g)]; return all.length ? +all[all.length - 1][1] : undefined; },   // 'A가 아니라 B'는 마지막 값
     no_acc: sn => /(없|안\s*만들|해지|깼|해약)/.test(sn) && !/\d+\s*(년|개월)/.test(sn) ? undefined : null,   // 본인 통장 문장에 '없다'가 있을 때만 — 기간을 말했으면 없음이 아님
     acc_years: sn => numNear(sn, /(?:통장|청약\s*저축|가입)[^\d.?!]{0,8}(\d+)\s*년/),
@@ -172,7 +172,7 @@
           /* 값 대조(독립 검토 12/24 23:33: '부양가족 1명'인데 AI 가 2 · '부모님과 따로 살아요'인데 부양가족 2): 숫자 항목은 그 문장의 값과 같아야, 부정·불확정이면 뺌 → 도구가 되물음 */
           const said = NUMOF[k] ? NUMOF[k](sn) : undefined;
           if (said === null) { delete args[k]; return; }
-          if (said !== undefined && +args[k] !== said) delete args[k];
+          if (said !== undefined && +args[k] !== said) args[k] = said;   // 사용자가 그 문장에서 말한 값으로(6차: AI 가 '아내 1명'을 2명으로 — 빼고 다시 묻지 않고 사용자 말 그대로 · 값의 출처 = 사용자 문장)
         });
         /* 본인 통장 기간: AI 가 비웠거나 지운 뒤 사용자가 그 기간을 말했으면 사용자 말 그대로(값의 출처 = 사용자 문장) — '배우자 통장 없음' 뒤에도 본인 7년 2개월 유지 */
         if (name === 'chungyak' && args.acc_months == null && args.acc_years == null && args.no_acc !== 'y') { const sn = uSents.find(x => OWN_ACC.test(x) && /통장|청약\s*(저축|예금)|주택\s*청약/.test(x) && NUMOF.acc_months(x) != null); if (sn) args.acc_months = NUMOF.acc_months(sn); }

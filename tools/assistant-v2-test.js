@@ -153,7 +153,7 @@ function fakeGw(calls, finalOf) {
     const g3 = await go('다른 대출은 없어요. 부산 상가 양도세 계산해줘', [['transfer_tax', { acq: '2021-03', acqp: 50000, salep: 60000, hh: 1, kind: 'comm', exp_unknown: 'y' }]]);
     const g4 = await go('아까는 대충 계산해줘. 지금은 정확하게 계산해줘', [['chungyak', { deps: 1, rough: 'y' }]]);
     const g5 = await go('아 무주택 3년이 아니라 4년이야', [['chungyak', { nohome_years: 4 }]]);
-    check('⑱(나) 값 대조·부정·다른 항목·최신 뜻 · 정정(3년이 아니라 4년 → 4)', g5.nohome_years === 4 && g1.deps === undefined && g1b.deps === 1 && g2.deps === undefined && g3.exp_unknown === undefined && g4.rough === undefined, { g1, g1b, g2, g3, g4, g5 }); }
+    check('⑱(나) 값 대조(AI 2명 → 사용자 말 1명)·부정·다른 항목·최신 뜻 · 정정(3년이 아니라 4년 → 4)', g5.nohome_years === 4 && g1.deps === 1 && g1b.deps === 1 && g2.deps === undefined && g3.exp_unknown === undefined && g4.rough === undefined, { g1, g1b, g2, g3, g4, g5 }); }
   /* ⑲ 4차: 대화 지역을 이어 씀(20턴 대화에서 앞 지역을 잃던 것) · 직전 두 답의 자료 · 후보 단지는 code·dong·apt 로(지번 없이 recent_trades 바로) */
   { const TLs = { NAMES: ['budget_search', 'comm_market'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async c => (c.tool === 'budget_search' ? { ok: true, value: { head: '해운대구 후보', items: [{ code: '26350', dong: '우동', apt: 'B아파트', jibun: '1-1', price: 50000 }] }, basis: ['b'] } : { ok: true, value: { head: '상권' }, basis: ['c'] }) };
     const F = fakeGw([['budget_search', { deal: 'sale', region: '부산 해운대구', max: 40000 }]], () => '후보는 B아파트예요.');
@@ -196,6 +196,9 @@ function fakeGw(calls, finalOf) {
     const a2 = await go('배우자 통장은 없어요', U, { nohome_years: 4, deps: 1, acc_months: 86, spouse_none: 'y' });
     const a3 = await go('제 통장은 없어요', ['결혼 2년, 성남 분당', '무주택 4년, 부양가족 1명'], { nohome_years: 4, deps: 1, no_acc: 'y' });
     const a4 = await go('아내 통장은 3년 됐어요', U, { nohome_years: 4, deps: 1, acc_months: 36, spouse_acc_months: 36 });
+    const a6 = await go('무주택 3년이고 부양가족은 아내 1명이야', ['결혼 2년, 청약저축 본인 7년2개월'], { nohome_years: 3, deps: 2, acc_months: 86 });   // 6차 사전 시험: '아내'의 '아'가 숫자 찾기를 끊어 AI 의 2명을 통과시키던 것
+    const a7 = await go('부양가족은 아이 두 명이에요', ['무주택 5년, 통장 10년'], { nohome_years: 5, deps: 2, acc_years: 10 });
+    check('㉓-2 부양가족 값 대조: \'아내 1명\'에 AI 2명 → 사용자 말 1명 · \'아이 두 명\' 2명은 그대로', a6.deps === 1 && a7.deps === 2, { a6, a7 });
     const long = ['무주택 7년이고 부양가족 2명이에요'].concat(Array.from({ length: 12 }, (_, i) => `질문 ${i + 1}: 근처 시세는?`));
     const a5 = await go('그럼 내 청약 가점은?', long, { nohome_years: 7, deps: 2 });
     check('㉓ 배우자 통장 없음 → 본인 7년 2개월(86달) 유지·본인 없음 아님 · 본인 없음은 그대로 · 배우자 기간은 본인 기간 아님 · 20턴 앞 말 유지',
