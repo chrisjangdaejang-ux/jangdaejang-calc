@@ -58,7 +58,7 @@
        행정안전부 법정동 목록(assets/bjd.json — 지도·시세 질문과 같은 파일)으로 동 → 시·군·구를 찾고 단지를 그 동으로 거름 */
     const BJ = await bjdOf(E), dg = dongOf(a, BJ);
     let rg = AR.regionOf(String(dg && dg.rest != null ? dg.rest : a.region || '').replace(/^seoul$/i, '서울').replace(/^busan$/i, '부산'), ix);
-    /* 말한 시·도·구와 동 코드는 늘 교집합(ChatGPT 12/24 12:33 반례 — '부산 상계동'이 서울 노원구로, '부산 대치동'이 서울 강남구로 바뀌던 것): 교집합이 없으면 다른 지역으로 바꾸지 않고 되물음 */
+    /* 말한 시·도·구와 동 코드는 늘 교집합(12/24 12:33 독립 검토 반례 — '부산 상계동'이 서울 노원구로, '부산 대치동'이 서울 강남구로 바뀌던 것): 교집합이 없으면 다른 지역으로 바꾸지 않고 되물음 */
     if (dg && dg.codes.length) { const sgN = c => ((ix.sgg || {})[c] || {}), inRg = !rg ? dg.codes
         : rg.kind === 'sgg' ? dg.codes.filter(c => rg.codes.indexOf(c) >= 0)
         : rg.kind === 'sido' ? dg.codes.filter(c => sgN(c).sido === rg.name)
