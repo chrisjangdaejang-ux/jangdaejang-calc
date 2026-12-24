@@ -44,7 +44,7 @@ self.addEventListener('fetch', e => {
    품질검사 차단이면 숫자 없이 '자료 확인 중'. 계산이 안 되면 숫자 없는 기본 문장.
    알림이 만든 메시지는 이 기기 IndexedDB(jdj_asst/kv/inbox, 최근 20개)에 남겨 '내 비서' 대화 줄에 그대로 쌓여요(assets/asst-thread.js inboxTake).
    알림을 누르면 '내 비서' 대화창의 그 메시지로(#m=<메시지 id>) — 이미 열린 창이 있으면 그 창을 앞으로 가져와 그 메시지로 옮겨요. */
-try { importScripts('./assets/assistant-core.js?v=27'); } catch (e) {}
+try { importScripts('./assets/assistant-core.js?v=28'); } catch (e) {}
 try { importScripts('./assets/owner-msg.js?v=2'); } catch (e) {}   // v97 대표 비서톡 원고 검사·해시(engine #234)
 const ASST_URL = BASE + 'assistant/';   // 알림을 눌렀을 때만 여는 주소(캐시 목록 SHELL 에는 넣지 않음 — 일반 공개 전에는 미리 보기 주소로)
 const ASST_DATA = (BASE !== '/' ? DATA_PATH : 'https://chrisjangdaejang-ux.github.io' + DATA_PATH) + 'data/brief/';   // 화면과 같은 규칙(예전 주소는 같은 사이트, 새 도메인은 공개 자료 주소)

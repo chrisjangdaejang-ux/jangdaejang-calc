@@ -77,7 +77,7 @@ let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; con
         nm.forEach((q, i) => {
           const a = x[1].slice(0, 2) + q + (i === 2 ? '빌라' : i === 5 ? '오피스텔' : '단지'), dong = q + '동', b = '84㎡대', base = 90000 + gi * 3000 + i * 700;
           if (i < 6) { const hi = base + (i % 2 ? 6000 : -4000), dr = Math.round((base / hi - 1) * 1000) / 10; tr.push({ d: dong, j: '1', a, ar: 84, dt: +today.replace(/-/g, '') - (i % 3), p: base, f: 3 + i, b, m2: hi, dr }); if (i % 2) tr.push({ d: dong, j: '1', a, ar: 84, dt: +today.replace(/-/g, '') - 1, p: base - 300, f: 9, b }); }
-          rt.push({ d: dong, j: '1', a, ar: 84, dt: +today.replace(/-/g, '') - (i % 4), dep: 40000 + i * 1000, mo: 0, f: 5, ty: i % 2 ? '갱신' : '', pre: i % 2 ? 38000 + i * 1000 : null, b });
+          rt.push({ d: dong, j: '1', a, ar: 84, dt: +today.replace(/-/g, '') - (i % 4), dep: 40000 + i * 1000, mo: 0, f: 5, ty: i % 2 ? '갱신' : '', pre: i % 2 ? 38000 + i * 1000 : null, up: i % 2 ? Math.round(((40000 + i * 1000) / (38000 + i * 1000) - 1) * 1000) / 10 : undefined, b });
           if (i % 3 === 0) rt.push({ d: dong, j: '1', a, ar: 59, dt: +today.replace(/-/g, '') - 2, dep: 5000, mo: 100 + i, f: 2, ty: '', pre: null, b: '59㎡대' });
         });
         briefs[x[0]] = Sb(x[0], x[1], tr, rt);

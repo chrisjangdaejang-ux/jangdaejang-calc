@@ -255,6 +255,11 @@ const P2 = A.proactive(base({ watch: WL }));
 const hi2 = P2.find(m => m.kind === 'hi');
 check('먼저 챙기기: 관심 단지 신고가 → 숫자(거래가·이전 최고)·기준일·해결 제안', hi2 && /시험숲마을 84㎡대 신고가 9억 8,000만 원/.test(hi2.head) && hi2.nums.some(n => n.k === '이전 최고' && n.v === '9억 1,000만 원') && /7,000만 원 높은 신고가/.test(hi2.body) && /12월 4일\(금\) 기준/.test(hi2.at) && /대출 한도/.test(hi2.tip) && hi2.pri === 90, hi2);
 check('먼저 챙기기: 관심 단지 새 거래·전세 갱신 변동(+5%)', P2.some(m => m.kind === 'trade' && /보기아파트 84㎡대/.test(m.head)) && P2.some(m => m.kind === 'rent' && /\+5%/.test(m.body) && m.links.some(l => l.href === 'jeonse/safety/')));
+/* 12/24 엔진 후속(engine #500): 소식 카드도 갱신요구권 확정(rr)·종전 반전세 환산(pe) 그대로 */
+{ const BRx = JSON.parse(JSON.stringify(BR)), g = Object.keys(BRx).find(k => (BRx[k].rents || []).some(r => r.a === '보기아파트'));
+  const rr0 = BRx[g].rents.find(r => r.a === '보기아파트'); Object.assign(rr0, { dep: 48000, pre: 38000, prem: 20, cr: 4.5, pe: 43333, up: 10.8, rr: 0 });
+  const PX = A.proactive(base({ briefs: BRx, watch: WL })), mx = PX.find(m => m.kind === 'rent');
+  check('소식 카드: 종전 반전세 환산·갱신요구권 미사용 확정', mx && /갱신 전 3억 8,000만 원·월 20만 원\(전환율 4\.5%로 환산 4억 3,333만 원\)\(같은 계약에 신고된 종전 계약\)보다 \+10\.8%예요\. 계약갱신요구권 미사용\(합의 재계약\)이에요\./.test(mx.body) && mx.nums[1].v === '3억 8,000만 원·월 20만 원', mx && mx.body); }
 check('먼저 챙기기: 관심 단지 지역 수집 실패 → 자료 없음(거래 없음 아님) 한 번, 0건이라 말하지 않음', (() => { const f = P2.filter(m => m.kind === 'fail'); return f.length === 1 && /마바구/.test(f[0].head) && /거래가 없다는 뜻이 아니에요/.test(f[0].body) && !/0건/.test(f[0].body + f[0].head); })());
 check('먼저 챙기기: 정상 0건 단지는 조용히(메시지 없음 — 실패로 바꾸지 않음)', !P2.some(m => /예시타운/.test(m.head)));
 check('먼저 챙기기: 내 집(동의 시) 신고가가 관심 단지보다 위 · 내 집 시세·갈아타기 연결', (() => { const m = A.proactive(base({ homes: [{ code: '99110', dong: '가동', apt: '시험숲마을', band: '84㎡대', sd: 's00', jibun: '12' }] })).find(x => x.kind === 'hi'); return m.pri === 95 && m.links[0].href === 'mine/?sd=s00&d=' + encodeURIComponent('99110|가동|12|시험숲마을') + '&b=' + encodeURIComponent('84㎡대') + '&from=asst' && m.links[1].href === 'switch/' && /내 집인/.test(m.body); })());

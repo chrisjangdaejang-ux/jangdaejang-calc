@@ -220,7 +220,8 @@ async function waitSt(p, want, ms) { const t0 = Date.now(); while (Date.now() - 
     await p.reload({ waitUntil: 'load' }); await p.waitForSelector('.jbot-dock svg', { timeout: 15000 }).catch(() => {}); await sleep(800);
     const X = await p.evaluate(() => ({ x: window.__x, img: !!document.querySelector('#chat .nm img, .jbot img'), nm: (document.querySelector('.arow .nm') || {}).textContent, ls: localStorage.getItem('jdj_bot_name') }));
     check(tag + '이름 XSS 시도 무해(스크립트 실행·그림 태그 없음, 기호 지운 글자만)', !X.x && !X.img && !/[<>"=]/.test(X.ls || '') && Array.from(X.ls || '').length <= 10, X);
-    check(tag + '저장된 이름은 새로고침 뒤에도 대화 속 이름으로(글자만)', await p.evaluate(() => (document.querySelector('.arow .nm') || {}).textContent === localStorage.getItem('jdj_bot_name')));
+    /* 12/24 대표 화면 '집비서': 발신명(말풍선 위 이름)은 별명과 상관없이 기본 이름 '집예보 비서'(대표 12/10 발신명 결정) — 별명은 캐릭터 이름(얼굴 설명)에만 */
+    check(tag + '별명을 저장해도 대화 발신명은 집예보 비서(알림 제목과 같게)', await p.evaluate(() => (document.querySelector('.arow .nm') || {}).textContent === '집예보 비서' && !!localStorage.getItem('jdj_bot_name')));
     /* 설정 화면에서 이름 저장 */
     await p.evaluate(() => { const b = document.querySelector('[data-pan="botset"]'); const sb = document.getElementById('setbar'); if (sb && getComputedStyle(sb).display !== 'none' && !document.getElementById('side').classList.contains('open')) sb.click(); b.click(); });
     await sleep(200);
@@ -228,7 +229,7 @@ async function waitSt(p, want, ms) { const t0 = Date.now(); while (Date.now() - 
     const NM0 = await p.evaluate(() => ({ nm: (document.querySelector('.arow .nm') || {}).textContent, msg: document.getElementById('bsMsg').textContent }));
     await p.reload({ waitUntil: 'load' }); await p.waitForSelector('.jbot-dock svg', { timeout: 15000 }).catch(() => {}); await sleep(800);
     const NM = await p.evaluate(() => ({ nm: (document.querySelector('.arow .nm') || {}).textContent, aria: document.querySelector('.jbot-dock').getAttribute('aria-label') }));
-    check(tag + '이름 저장 → 바로 바뀌고 새로고침 뒤에도 유지', NM0.nm === '우리집 도우미' && /우리집 도우미/.test(NM0.msg) && NM.nm === '우리집 도우미' && /^우리집 도우미/.test(NM.aria || ''), { NM0, NM });
+    check(tag + '이름 저장 → 캐릭터 이름은 바로 바뀌고 새로고침 뒤에도 유지 · 발신명은 집예보 비서 그대로', NM0.nm === '집예보 비서' && /우리집 도우미/.test(NM0.msg) && NM.nm === '집예보 비서' && /^우리집 도우미/.test(NM.aria || ''), { NM0, NM });
     /* 새 소식: 화면 연결 — 처음 연 기기는 지난 소식을 새 소식으로 알리지 않고, 새로 들어온 소식 말풍선만 표시 */
     const NW = await p.evaluate(async () => {
       const B = window.JDJ_BOT; B._reset(); localStorage.setItem('jdj_bot_seen', '["x"]');
