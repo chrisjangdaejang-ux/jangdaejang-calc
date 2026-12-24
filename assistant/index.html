@@ -1066,10 +1066,14 @@ html body.gchat-on .jtab{display:flex!important}
       setTimeout(put, Date.now() - t0 < 400 ? 400 : 0);
     }).catch(function () {});
   }
-  /* v2 켜기: 주소 ?v2=1(이 기기에 기억) · ?v2=0(끄기) · 설정 ASST_V2 === true(서버 — 대표 승인 뒤) */
+  /* v2 켜기: 기본 켬(V2_DEFAULT — 대표 승인 뒤 · ChatGPT 독립 검증 PASS 뒤). 모든 질문을 외부 AI 가 먼저 이해하고 자체 자료·계산기를 도구로 씀.
+     v1(규칙 경로)은 AI 장애 때만 대신 답함(assistant-v2 → legacy). 되돌리기는 한 곳: 아래 V2_DEFAULT 를 false 로(설정 ASST_V2 가 true/false 로 있으면 그 값이 우선).
+     기기별: 주소 ?v2=0(이 기기 끄기 — 기억) · ?v2=1(켜기) */
+  var V2_DEFAULT = true;
   function v2On() {
     try { var q = /[?&]v2=([01])/.exec(location.search || ''); if (q) st.set('jdj_v2', q[1]); } catch (e) {}
-    return !!HYV2 && (st.get('jdj_v2') === '1' || (CFG && CFG.ASST_V2 === true && st.get('jdj_v2') !== '0'));
+    var dflt = CFG && typeof CFG.ASST_V2 === 'boolean' ? CFG.ASST_V2 : V2_DEFAULT;
+    return !!HYV2 && (st.get('jdj_v2') === '1' || (dflt === true && st.get('jdj_v2') !== '0'));
   }
   function hybrid(t, info) {
     TYP.live = '';
