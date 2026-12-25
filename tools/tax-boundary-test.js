@@ -77,3 +77,12 @@ const rate = r => r && r.value && r.value.total != null && r.value.price ? r.val
   console.log(`tax-boundary(v1): ${ok1 && ok2 ? 'ok' : 'FAIL ' + JSON.stringify([g.args, g2.args])}`);
   if (!(ok1 && ok2)) process.exit(1);
 })();
+/* 운영 12/26: v1 이 hold_months 만 넘기자(acq 버림) 도구 확인(checkCall)이 '필수 acq 없음'으로 거절('args') → AI 가 금액 없이 답하던 것 */
+{
+  const ATx = require('../assets/assistant-tools.js'), T2 = require('../tax/tax-engine.js'), A2 = require('../tax/adjusted-areas.js');
+  const c = ATx.checkCall({ tool: 'transfer_tax', args: { acqp: 100000, salep: 150000, hh: 1, rs_months: 24, hold_months: 24, exp_unknown: 'y' } });
+  const r = ATx.TOOLS.transfer_tax.run({ acqp: 100000, salep: 150000, hh: 1 }, { T: T2, ADJ: A2, today: '2026-12-26' });
+  const ok3 = c.ok && !r.ok && r.why === 'need' && r.need[0] === 'acq';
+  console.log(`tax-boundary(확인): ${ok3 ? 'ok' : 'FAIL ' + JSON.stringify([c, r])}`);
+  if (!ok3) process.exitCode = 1;
+}

@@ -56,8 +56,10 @@
     nm = nm || 36;
     const s3 = Array.isArray(b[3]) ? b[3].slice(-nm) : [], s = new Array(Math.max(0, nm - s3.length)).fill(0).concat(s3);
     const c = new Array(nm).fill(0); if (b[5] >= 0 && b[5] < nm) c[b[5]] = Math.min(78, b[6] || 0);
-    return [code, dong, apt, b[0], b[1], b[2] || 0, s, c.map(n => String.fromCharCode(48 + n)).join(''), jibun, 0,
+    const u = [code, dong, apt, b[0], b[1], b[2] || 0, s, c.map(n => String.fromCharCode(48 + n)).join(''), jibun, 0,
       b[5] >= 0 ? [b[7] || 0] : [], (b[8] || []).map(t => [t[0], t[1], 0, t[2], 0, 0])];
+    if (Array.isArray(b[9]) && +b[9][2] > 0) u.old = { d: +b[9][0], at: String(b[9][0]).slice(0, 6), area: b[9][1], amt: +b[9][2] };   // 3년 넘게 거래 없는 단지: 마지막 거래(엔진 price/old)
+    return u;
   }
 
   /* ---------- 오피스텔(pmap/o/{구}.json) ---------- */
