@@ -29,10 +29,11 @@ check('카드 순서: 최근 시세 → 최근 실거래 → 학군·생활·시
 /* 대표 12/25 19:44 '매매 전세등 시세그래프 왜 없어졌지?' — 단지 카드 최근 실거래 위에 시세 그래프(시세 한눈에와 같은 그리기·같은 자료) */
 check('카드 시세 그래프: 최근 실거래 위 · cardTrades 가 그래프를 부름', /<div class="mc" id="mcV">[\s\S]{0,200}<h3 class="sec">최근 실거래/.test(map) && /cardChart\(d, b, u, g\);/.test(map));
 check('그래프: 매매·전세·월세 탭 + 1년·3년·5년·전체 기간', /\[\['s', '매매'\], \['j', '전세'\], \['w', '월세'\]\]/.test(map) && /\[\[12, '1년'\], \[36, '3년'\], \[60, '5년'\], \[0, '전체'\]\]/.test(map));
-check('그래프: price-sheet 그리기 함수 재사용(mount·tipFn·eok) · 거래 없는 달은 끊김(maxGap 1·noFill)', /P\.mount\(box, \{[\s\S]{0,300}maxGap: 1, noFill: true/.test(map) && /P\.tipFn\(\{ months, rows, noFill: true \}\)/.test(map));
+check('그래프: price-sheet 그리기 함수 재사용(mount·tipFn·eok) · 거래 없는 달은 끊김(maxGap 1·noFill)', /P\.mount\(box, \{[\s\S]{0,600}maxGap: 1, noFill: true/.test(map) && /P\.tipFn\(\{ months, rows, noFill: true/.test(map));
 check('그래프: 매매·전세 = 전체 기간 시세(price/h loadHist·histOf) — 최근 거래 없어도 과거 거래로 · 월세 = 전월세 자료 월별', /P\.loadHist\(g\)\.then\(h => \{ hist = h \? P\.histOf\(g, h, u\)/.test(map) && /R0\(\)\.series\(r\.u, meta\)/.test(map));
 check('그래프 탭 = 지도 매매·전세·월세 고른 것으로 시작 · 아래 실거래 표 탭과 서로 맞춤', /MC\.dl = S\.dl === 'j' \|\| S\.dl === 'w' \? S\.dl : 's'/.test(map) && /data-jps-kind="\$\{KD\[MC\.dl\]\}"/.test(map) && /DK\[t\.dataset\.jpsKind\]/.test(map));
 check('price-sheet 공용 함수 내보냄(mount·tipFn·eok·loadHist·histOf)', ['mount', 'tipFn', 'eok', 'loadHist', 'histOf'].every(k => new RegExp('const API = \\{[^}]*\\b' + k + '\\b').test(read('assets/price-sheet.js'))));
+check('그래프 값 표기: 최근 3개월 가운데값 명시 · 계약 없는 달은 연한 점선(dash) · 실제 마지막 계약일', /최근 3개월 가운데값/.test(map) && /\{ a, c, w: 1\.8, dash: true, op: 0\.5 \}/.test(map) && /실제 마지막 매매 계약/.test(map) && /P\.cntMap\(u, IX\.months\)/.test(map));
 check('시험용 자료 있음', ['index.json', 's00.json', 's00_xy.json', 'price/11140.json'].every(f => fs.existsSync(path.join(FIX, f))));
 console.log(`지도 단지 카드 코드 확인: ${pass}개 통과, ${fail}개 실패`);
 
