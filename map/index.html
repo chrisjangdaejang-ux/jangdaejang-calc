@@ -354,7 +354,7 @@ body.reg .cmpbar{display:none}
 .ktag{display:inline-block;font-style:normal;font-size:11px;font-weight:800;color:#fff;border-radius:5px;padding:0 4px;line-height:17px;background:var(--kc,#6B7684)}
 .kx #kseg{display:none}
 .jm-b.dj.kd{border-color:var(--kc,#6B7684)}.jm-b.dj.kd::after{border-top-color:var(--kc,#6B7684)}.jm-b.dj.kd.flip::after{border-bottom-color:var(--kc,#6B7684)}.jm-b.dj.flip.sel::after{border-bottom-color:var(--brand-strong)}
-.jm-b.dj.kd.ar{border-style:dashed;background:rgba(255,255,255,.96)}
+.jm-b.dj.kd.ar{border-style:dashed;background:rgba(255,255,255,.96)}.jm-b.dj.kd.ar.edge::after{display:none}
 .jm-b.dj.kd .v i.ktag{margin-right:1px}
 .jm-b.dj.kd.sel{background:var(--kc,#6B7684);border-color:var(--kc,#6B7684);border-style:solid}.jm-b.dj.kd.sel .v,.jm-b.dj.kd.sel .nm{color:#fff}
 .jm-b.gp.kg{border:2px dashed currentColor}
@@ -862,7 +862,7 @@ function ensure(ids){
       for (const g in KX.r) rentApply(g);
       render();
       if (FOC && FOC.want.length) focusResolve();
-      else if (PENDING && PENDING.sd === id) { const d = SD[id].byKey.get(PENDING.d); const b = PENDING.b; PENDING = null; if (d) { MAP.setView(d.lat, d.lng, Math.max(MAP.zoom(), 16)); SH.nopush = true; openCard(d, b); } }
+      else if (PENDING && PENDING.sd === id) { const d = SD[id].byKey.get(PENDING.d); const b = PENDING.b; PENDING = null; if (d) { MAP.setView(d.lat, d.lng, Math.max(MAP.zoom(), 16)); pendBase(); openCard(d, b); } }
     });
   }
   return want;
@@ -913,12 +913,21 @@ function kItems(k, j, g){
   try { return k === 'o' ? (j.b || []).map(r => K.offiItem(r, j, g)) : k === 'v' ? (j.dn || []).map(r => K.villaDong(r, j, g)).concat((j.b || []).map(r => K.villaBld(r, j, g))) : (j.dn || []).map(r => K.houseDong(r, j, g)); }   // 빌라 b = 공공 좌표가 공개된 건물(엔진 pmap.py)
   catch (e) { return []; }
 }
+/** 동 요약이 화면과 겹치는지: 동 경계 자료가 없어 '이웃 동 가운데까지 거리'로 어림한 동 반경(it.zr, 위도 도)만큼 화면을 넓혀 봄 */
+function zoneHits(bb, it){ const r = it.zr || 0.012, rx = r / Math.max(0.5, Math.cos(it.lat * Math.PI / 180)); return it.lat >= bb.s - r && it.lat <= bb.n + r && it.lng >= bb.w - rx && it.lng <= bb.e + rx; }
+/** 동 요약 항목마다 동 반경 어림: 가장 가까운 다른 동 가운데까지 거리의 0.6배(0.006~0.05도 ≈ 0.7~5.5km) */
+function zoneRadius(items){
+  const z = items.filter(x => x.zone), k = Math.PI / 180;
+  for (const a of z) { let m = Infinity; for (const b of z) if (b !== a) { const dy = a.lat - b.lat, dx = (a.lng - b.lng) * Math.cos(a.lat * k), d = Math.sqrt(dx * dx + dy * dy); if (d > 0 && d < m) m = d; }
+    a.zr = Math.max(0.006, Math.min(0.05, isFinite(m) ? m * 0.6 : 0.02)); }
+  return items;
+}
 function ensureK(k, codes){
   let want = 0; const X = KX[k];
   for (const g of codes) {
     if (X[g]) { if (X[g].st === 'wait') want++; continue; }
     X[g] = { st: 'wait' }; want++;
-    kFile(k, g).then(j => { X[g] = j ? { st: 'ok', j, items: k === 'r' ? null : kItems(k, j, g) } : { st: 'err' }; if (k === 'r') rentApply(g); else delete X[g].j; render(); }).catch(() => { X[g] = { st: 'err' }; });
+    kFile(k, g).then(j => { X[g] = j ? { st: 'ok', j, items: k === 'r' ? null : zoneRadius(kItems(k, j, g)) } : { st: 'err' }; if (k === 'r') rentApply(g); else delete X[g].j; render(); }).catch(() => { X[g] = { st: 'err' }; });
   }
   return want;
 }
@@ -939,7 +948,7 @@ function kView(bb){
 }
 function kInView(bb){
   const out = []; if (!K || S.mode !== 'price') return out;
-  for (const k of ['o', 'v', 'd']) if (K.shows(S.kd, k)) for (const g in KX[k]) { const X = KX[k][g]; if (X.st === 'ok') for (const it of X.items) if (C.inBox(bb, it.lat, it.lng, 0.15)) out.push(it); }
+  for (const k of ['o', 'v', 'd']) if (K.shows(S.kd, k)) for (const g in KX[k]) { const X = KX[k][g]; if (X.st === 'ok') for (const it of X.items) if (C.inBox(bb, it.lat, it.lng, 0.15) || (it.zone && zoneHits(bb, it))) out.push(it); }
   if (bShow()) for (const g in BF) { const f = BF[g]; if (!f.items) continue; for (const k of ['bld', 'land']) if (K.shows(S.kd, k)) for (const it of f.items[k]) if (C.inBox(bb, it.lat, it.lng, 0.15)) out.push(it); }
   return out;
 }
@@ -1159,8 +1168,11 @@ function render(){
     } else {
       const sz = MAP.size(), pts = [];
       const bz = kitems.filter(x => x.d.zone);   // 동 요약(빌라·단독·다가구·상가·건물·토지)은 단지 묶음에 넣지 않고 따로(동 하나 = 말풍선 하나) — 동 가운데 한 점이 둘레 단지를 '+N'으로 덮지 않게 단지보다 뒤에 자리 잡음
-      for (const x of bz) { const p = MAP.project(x.d.lat, x.d.lng); if (p.x < -60 || p.y < -60 || p.x > sz.w + 60 || p.y > sz.h + 60) continue; const vv = vOf(x), sel = KSEL === x.d;
-        djc.push({ d: x.d, b: x.b, main: vv.main, old: vv.old || '', oldAt: vv.oldAt || '', vv, k: true, list: [{ it: x }], p: (sel ? 1e7 : 0) + (x.d.n || 0) / 1e6, box: djBox(p.x, p.y, vv.tag + ' ' + vv.main, '', vv.name, false) }); }
+      /* 동 요약: 화면과 겹치는 동(kInView 동 반경 기준)은 모두 — 동 가운데가 화면 밖이면 말풍선을 화면 가장자리 안쪽에(대표 12/25 전체 점검 P0: 확대 16에서 빌라·단독 '자료 없음') */
+      const c0 = MAP.project(bb.n, bb.w), c1 = MAP.project(bb.s, bb.e), toLL = (x, y) => ({ lng: bb.w + (x - c0.x) / ((c1.x - c0.x) || 1) * (bb.e - bb.w), lat: bb.n + (y - c0.y) / ((c1.y - c0.y) || 1) * (bb.s - bb.n) });
+      for (const x of bz) { let p = MAP.project(x.d.lat, x.d.lng), at = null; const vv = vOf(x), sel = KSEL === x.d;
+        if (p.x < 0 || p.y < 0 || p.x > sz.w || p.y > sz.h) { p = { x: Math.max(70, Math.min(sz.w - 70, p.x)), y: Math.max(48, Math.min(sz.h - 40, p.y)) }; at = Object.assign(toLL(p.x, p.y), { x: p.x, y: p.y }); }
+        djc.push({ d: x.d, b: x.b, main: vv.main, old: vv.old || '', oldAt: vv.oldAt || '', vv, k: true, at, list: [{ it: x }], p: (sel ? 1e7 : 0) + (at ? 0 : 1e3) + (x.d.n || 0) / 1e6, box: djBox(p.x, p.y, vv.tag + ' ' + (vv.main || vv.old + ' ' + vv.oldAt), '', vv.name, false) }); }
       for (const it of items.concat(kitems.filter(x => !bz.includes(x)))) { const p = MAP.project(it.d.lat, it.d.lng); if (p.x < -60 || p.y < -60 || p.x > sz.w + 60 || p.y > sz.h + 60) continue; pts.push({ x: p.x, y: p.y, w: djW(it) + (isFoc(it.d) || (SEL && SEL.d && SEL.d.key === it.d.key) ? 1e9 : 0), it }); }
       showName = z >= 16;
       const big = z >= 15, slim = big && NARROW(), cells = C.gather(pts, big ? (slim ? 70 : 92) : 50, big ? (slim ? 40 : 44) : 46);   // 휴대폰: 이름 줄을 짧게(…) 줄인 만큼 묶는 칸도 좁게 — 보이는 단지 대부분에 시세
@@ -1179,7 +1191,7 @@ function render(){
       /* 동 시세 요약(빌라·단독)은 동 가운데 한 점이라, 동 안을 확대해 보면 화면 밖일 수 있어요 → 가까운 동 이름·값을 안내 */
       const onS = x => { const p = MAP.project(x.d.lat, x.d.lng); return p.x >= 62 && p.y >= 56 && p.x <= sz.w - 62 && p.y <= sz.h - 30; };   // 말풍선이 가장자리에 걸리지 않고 다 보이는 자리
       const offA = kitems.filter(x => x.d.zone && !onS(x)).sort((a, b) => (b.d.n || 0) - (a.d.n || 0));
-      const nearHint = offA.length && !kitems.some(x => x.d.zone && onS(x)) ? offA.slice(0, 2).map(x => { const v = vOf(x); return `${x.d.name} ${v.main || v.old}`; }).join(' · ') : '';
+      const nearHint = false && offA.length && !kitems.some(x => x.d.zone && onS(x)) ? offA.slice(0, 2).map(x => { const v = vOf(x); return `${x.d.name} ${v.main || v.old}`; }).join(' · ') : '';
       msg = nearHint && !items.length && !kitems.some(x => !x.d.zone && onS(x)) ? INFO(`가까운 동 시세 요약: ${nearHint}. 동 가운데에 표시해서 지금 화면 밖에 있어요. 지도를 조금 축소하면 보여요.`, '가까운 동 시세', `가까운 동: ${nearHint}`)
         : (S.kd === 'bld' || S.kd === 'land') && kitems.length ? INFO(`${kindName} 말풍선은 동네마다 최근 3년 매매 건수와 가운데 가격이에요. 국토교통부가 지번을 가리거나 일부만 공개해서 정확한 위치가 아니라 동네 위치(동 가운데)에 놓았어요. 누르면 그 동네 거래를 볼 수 있어요.`, '동네 위치예요', '정확한 위치가 아니라 동네 위치예요')
         : items.length || kitems.length ? (S.mode === 'jr' ? INFO('단지 전세가율 = 같은 평형 최근 3개월 전세 중간값 ÷ 매매 중간값이에요(내 집 시세와 같은 기준).', '전세가율 기준', '전세가율 = 전세 ÷ 매매(최근 3개월)') : '') : (wait ? '' : (S.size || S.price || S.age || S.stn) ? '이 화면에 고른 조건(평형·가격대·준공·역 거리)에 맞는 단지가 없어요.' : '이 화면에는 표시할 단지가 없어요.');
@@ -1233,7 +1245,7 @@ function render(){
       if (dx) { c.dx = Math.round(dx); c.box = { l: b.l + dx, r: b.r + dx, t: b.t, b: b.b }; } }
     /* 오른쪽 확대·축소 단추·안내 줄 같은 고정 칸에 걸린 말풍선: 버리지 않고 옆(또는 아래)으로 비켜 놓기 — 12/25 운영 412px 제천·수원 오피스텔 화면에 자료 2곳인데 말풍선 0개 */
     const hitW = bx => W.some(w => !(bx.r + 3 <= w.l || bx.l - 3 >= w.r || bx.b + 3 <= w.t || bx.t - 3 >= w.b));
-    for (const c of djc) { if (c.cl || !c.box || !c.d || !hitW(c.box)) continue; const q = MAP.project(c.d.lat, c.d.lng); if (q.x < 0 || q.y < 0 || q.x > SZ.w || q.y > SZ.h) continue;
+    for (const c of djc) { if (c.cl || !c.box || !c.d || !hitW(c.box)) continue; const q = c.at || MAP.project(c.d.lat, c.d.lng); if (q.x < 0 || q.y < 0 || q.x > SZ.w || q.y > SZ.h) continue;
       const b0 = c.box, w = b0.r - b0.l, h = b0.b - b0.t, lim = Math.floor(w / 2 - 12), d0 = c.dx || 0;
       const tries = []; for (let k = 8; k <= lim * 2; k += 8) tries.push(-k, k);
       let done = false;
@@ -1247,7 +1259,7 @@ function render(){
       const it = c.d, vv = c.vv, nm = showName || it.zone;
       const html = `<span class="v">${vv.tag ? `<i class="ktag" style="background:${vv.color}">${esc(vv.tag)}</i>` : ''}${vv.old ? `${esc(vv.old)}<small class="ago">${esc(vv.oldAt)}</small>` : esc(vv.main)}</span>${nm ? `<span class="nm">${esc(vv.name)}</span>` : ''}`
         + (more ? `<em class="more" data-more="1" title="가까이 보면 ${more}곳 더 보여요">+${more}</em>` : '');
-      pin(next, 'K' + it.key, { lat: it.lat, lng: it.lng, cls: 'dj kd kd-' + it.kind + (it.zone ? ' ar' : '') + (!vv.main ? ' na' : '') + (KSEL === it ? ' sel' : '') + (c.flip ? ' flip' : ''), html, st: `--kc:${vv.color}` + (c.dx ? `;--dx:${c.dx}px` : ''), z: Math.min(880, it.n || 1),
+      pin(next, 'K' + it.key, { lat: c.at ? c.at.lat : it.lat, lng: c.at ? c.at.lng : it.lng, cls: 'dj kd kd-' + it.kind + (it.zone ? ' ar' : '') + (c.at ? ' edge' : '') + (!vv.main ? ' na' : '') + (KSEL === it ? ' sel' : '') + (c.flip ? ' flip' : ''), html, st: `--kc:${vv.color}` + (c.dx ? `;--dx:${c.dx}px` : ''), z: Math.min(880, it.n || 1),
         tap: e => { if (e && e.target && e.target.closest && e.target.closest('[data-more]')) MAP.zoomBy(2, it.lat, it.lng); else openKindCard(it); } });
       continue;
     }
@@ -1907,6 +1919,9 @@ function closeSheet(fromPop){
     if (p.y < 60 || p.y > sz.h - 40 || p.x < 20 || p.x > sz.w - 20) MAP.panBy(p.x - sz.w / 2, p.y - sz.h / 2);
   }, 200);
 }
+/* 주소에 카드(sd·d)가 들어 있어 저절로 다시 열리는 카드(새로 고침·다른 화면에서 돌아옴·공유 주소): 지금 칸은 카드 없는 지도 주소로 바꾸고 카드 칸을 하나 쌓음
+   → 뒤로 가기를 누르면 카드만 닫히고 지도에 남음(예전엔 기록 칸 없이 열려 뒤로 가기에 홈으로 나감 — 12/25 전체 점검 #654) */
+function pendBase(){ try { const u = new URL(location.href); ['sd', 'd', 'b'].forEach(k => u.searchParams.delete(k)); history.replaceState(history.state, '', u); } catch (e) {} }
 /* 휴대폰 뒤로 가기: 카드가 열려 있으면 카드만 닫고 지도에 남음 */
 addEventListener('popstate', () => {
   if (SH.backing) { SH.backing = false; if (!$('sheet').hidden && !SH.pushed) { try { history.pushState({ jms: 1 }, '', location.href); SH.pushed = true; } catch (e) {} } return; }
