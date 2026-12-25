@@ -33,7 +33,7 @@
 <script src="../assets/price-sheet.js?v=38"></script>
 <script src="../assets/plain-words.js?v=24"></script>
 <script src="../assets/products.js?v=12"></script>
-<script src="../assets/land-core.js?v=3"></script>
+<script src="../assets/land-core.js?v=4"></script>
 <script src="../assets/villa-core.js?v=3"></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1062,7 +1062,7 @@ async function evalLand(o) {
   const POS = { low: '주변 거래 가운데 값보다 낮은 편', mid: '주변 거래의 보통 범위(아래 25%~위 25% 사이)', p75: '주변 거래 위 25% 안(비싼 편)', p90: '주변 거래 위 10%보다 더 비싸요' };
   S.last = { o, r: cmp ? { diff: cmp.mult - 1 } : null };
   let html = cmp ? `<div class="hd"><div class="ey">땅 가격 평가</div><div class="big">${esc(CK.diffWord(cmp.mult - 1, '주변 거래 가운데 값').text)}</div><p class="who">${who}</p>${ps.scope === 'sgg' ? `<span class="wide">${esc(emd)} 거래가 적어 ${esc(d.n)} 전체 ${esc(jm)} 거래로 견줬어요</span>` : ''}
-      <dl class="kv"><dt>제시 가격 ㎡당</dt><dd>${esc(LD.won(per))}</dd><dt>주변 거래 가운데 값</dt><dd>${esc(LD.won(ps.st[2]))} <small class="basis">${esc(where)} ${esc(jm)} 일반 거래 ${ps.st[0]}건(지분 거래 제외)</small></dd><dt>위치</dt><dd><b>${esc(POS[cmp.pos])}</b> · 가운데 값의 ${esc(LD.times(cmp.mult))}</dd></dl></div>`
+      <dl class="kv"><dt>제시 가격 ㎡당</dt><dd>${esc(LD.won(per))}</dd><dt>주변 거래 가운데 값</dt><dd>${esc(LD.won(ps.st[2]))} <small class="basis">${esc(where)} ${esc(jm)} ${esc(LD.pjSay ? LD.pjSay(d, ps.st) : `일반 거래 ${ps.st[0]}건(지분 거래 제외)`)}</small></dd><dt>위치</dt><dd><b>${esc(POS[cmp.pos])}</b> · 가운데 값의 ${esc(LD.times(cmp.mult))}</dd></dl></div>`
     : `<div class="hd"><div class="ey">땅 가격 평가</div><div class="big">비교할 거래가 적어요</div><p class="who">${who}</p><p class="basis">이 지역 ${esc(jm)} 일반 거래가 적어 가운데 값을 내지 않았어요. 다른 지목이나 이웃 읍·면·동으로 견줘 보세요.</p></div>`;
   if (gs > 0) { const x = per / gs; html += `<div class="sec"><h2>공시지가와 비교</h2><p>제시 가격은 넣어 주신 공시지가(㎡당 ${gs.toLocaleString('ko-KR')}원)의 <b>${x >= 10 ? Math.round(x) : x.toFixed(1)}배</b>예요.</p><p class="basis">공시지가는 세금 기준 값이라 실제 거래가와 차이가 나는 게 보통이에요. 너무 큰 차이는 한 번 더 확인해 보세요.</p></div>`; }
   html += `<div class="sec"><h2>땅을 권유받았다면</h2><p>지분으로 나눠 파는 땅, 개발 계획을 강조하며 서두르게 하는 매물은 계약 전에 토지이용계획·도로·공시지가를 공식 사이트에서 꼭 확인해 주세요.</p>${(window.JDJ_SITE || {}).LAND_ENABLED ? `<p><a href="${SITE}land/">땅 위험 신호 체크 열기</a></p>` : ''}</div>`;

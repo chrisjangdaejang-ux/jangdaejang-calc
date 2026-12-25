@@ -50,7 +50,7 @@
   function unitMed(list) {
     const C = B(), nc = list.filter(d => d.k === 'c').length, ng = list.length - nc, k = ng > nc ? 'g' : 'c';
     const l = list.filter(d => d.k === k), v = C.stat(l, 'p', 'l');
-    return v == null ? null : { k, v, n: l.filter(C.plain).length, t: k === 'g' ? '대지' : '전용' };
+    return v == null ? null : { k, v, n: C.unitRows(l, 'p', 'l').length, sh: k === 'g' ? l.filter(d => !C.plain(d) && C.unitRows([d], 'p', 'l').length).length : 0, t: k === 'g' ? '대지' : '전용' };   // n = 가운데값에 쓴 건수(통건물 대지는 지분 포함), sh = 그중 지분
   }
   /** 땅 묶음 → 동 요약 [{kind:'land', zone, code, key, name, dong, lat, lng, n, h, r, pj, top:{j, v}, to}] */
   function landItems(doc, g, rows, gc) {
@@ -58,7 +58,7 @@
     const C = B(), lr = C.landRows(doc.l, YR, '');
     return lr.map((o, i) => { const c = centerOf(g, o.dong, rows, doc.dc, gc, i, lr.length); if (!c) return null;
       return { kind: 'land', zone: true, code: g, key: 'land|' + g + '|' + o.dong, name: o.dong + ' 토지', dong: o.dong, lat: c.lat, lng: c.lng, approx: c.src === 'sgg',
-        n: o.n, h: o.h, r: o.r, pj: o.pj, top: topJimok(o.pj), to: doc.l.to || doc.to || '' }; }).filter(Boolean);
+        n: o.n, h: o.h, r: o.r, pj: o.pj, top: topJimok(o.pj), to: doc.l.to || doc.to || '', pv: doc.l.pv || 1 }; }).filter(Boolean);   // pv 2 = 지목 가격에 지분 거래 포함(엔진 land_feed pjv)
   }
   /** 화면 안 자리 잡기(대표 12/25 19:50 '상가건물은 왜 지도에 매물 시세가 하나도 없지?') — 동 요약은 동 가운데 한 점이라, 확대하면 동 안을 보고 있어도
       가운데 점이 화면 밖이라 말풍선이 하나도 안 보였어요. 화면 안 고른 점마다 가장 가까운 동 가운데(= 그 동 땅으로 봄)를 찾아,
@@ -171,11 +171,13 @@
         return { date: ymdOf(r.date), jimok: r.sub || '', zone: r.zone || '', area: r.area, amt: r.amt, um, up: um == null ? null : um * PY, share: !!r.share, direct: r.direct === 1, ri: String(r.dong || '').split(' ').slice(1).join(' ') }; })
       .sort((a, b) => b.date - a.date || b.amt - a.amt);
   }
-  /** 목록 요약: {n, sh(지분), from, to, med(총액 가운데), upm(3.3㎡당 가운데 — 지분 뺌)} */
+  /** 목록 요약: {n, sh(지분), from, to, med(총액 가운데 — 지분 뺌), mn, upm(3.3㎡당 가운데), un(그 건수), ush(그중 지분)}
+      3.3㎡당: 토지·통건물(대지)은 지분 거래도 넣고(산 몫 면적), 구분상가(전용)는 빼요 — bldmap-core shareInUnit 과 같은 규칙 */
   function listSum(L) {
-    const C = B(), ok = L.filter(r => !r.share);
+    const C = B(), ok = L.filter(r => !r.share), su = L.filter(r => r.up != null && (!r.share || !('k' in r) || C.shareInUnit(r.k, 'l')));
     return { n: L.length, sh: L.length - ok.length, from: L.length ? L[L.length - 1].date : 0, to: L.length ? L[0].date : 0,
-      med: ok.length >= 3 ? C.median(ok.map(r => r.amt)) : null, upm: ok.length >= 3 ? C.median(ok.map(r => r.up).filter(v => v != null)) : null };
+      med: ok.length >= 3 ? C.median(ok.map(r => r.amt)) : null, mn: ok.length,
+      upm: su.length >= 3 ? C.median(su.map(r => r.up)) : null, un: su.length, ush: su.filter(r => r.share).length };
   }
   const escH = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const m2 = a => a == null || !(a > 0) ? '' : (Math.round(a * 10) / 10).toLocaleString('ko-KR') + '㎡';

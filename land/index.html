@@ -15,7 +15,7 @@
 <script src="../assets/pwa.js?v=5" defer></script>
 <script src="../assets/track.js?v=3"></script>
 <script src="../assets/config.js?v=32"></script>
-<script src="../assets/land-core.js?v=3"></script>
+<script src="../assets/land-core.js?v=4"></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -350,9 +350,9 @@ body.rtop #app>h1,body.rtop #app>.lead,body.rtop #app>.tabs,body.rtop #inBox{dis
     return T.lv;
   }
   function jimokTable(d, emd, me) {
-    var e = d.e[emd], pj = (e && e.pj) || {}, ks = Object.keys(pj).filter(function (k) { return pj[k][0] + pj[k][5] >= 3; }).slice(0, 8);
+    var e = d.e[emd], pj = (e && e.pj) || {}, ks = Object.keys(pj).filter(function (k) { return L.pjN(d, pj[k]).all >= 3; }).slice(0, 8), v2 = (d.pjv || 0) >= 2;
     if (!ks.length) return '';
-    return '<table class="jt"><thead><tr><th>지목</th><th>일반 거래</th><th>㎡당 가운데값</th><th>지분 거래</th></tr></thead><tbody>'
+    return '<table class="jt"><thead><tr><th>지목</th><th>' + (v2 ? '거래(지분 포함)' : '일반 거래') + '</th><th>㎡당 가운데값</th><th>' + (v2 ? '그중 지분' : '지분 거래') + '</th></tr></thead><tbody>'
       + ks.map(function (k) { var a = pj[k]; return '<tr' + (k === me ? ' class="me"' : '') + '><td>' + esc(k) + '</td><td>' + a[0] + '건</td><td>' + (a[2] != null ? L.won(a[2]) : '<span class="na">자료 부족</span>') + '</td><td>' + a[5] + '건</td></tr>'; }).join('')
       + '</tbody></table>';
   }
@@ -362,10 +362,10 @@ body.rtop #app>h1,body.rtop #app>.lead,body.rtop #app>.tabs,body.rtop #inBox{dis
     var period = L.span(d.pfrom, d.to), body = '', lv = 'n', badge = null;
     if (jm && P.scope) {
       var st = P.st, where = P.scope === 'emd' ? esc(emd) : esc(d.n) + ' 전체';
-      body += '<p>' + period + ' ' + where + ' <b>' + esc(jm) + '</b> 일반 거래(지분거래 제외) ' + st[0].toLocaleString('ko-KR') + '건 — 가운데값 <b>' + L.perM2(st[2]) + '</b>. '
+      body += '<p>' + period + ' ' + where + ' <b>' + esc(jm) + '</b> ' + L.pjSay(d, st) + ' — 가운데값 <b>' + L.perM2(st[2]) + '</b>. '
         + '가운데 절반은 ㎡당 ' + L.won(st[1]) + '~' + L.won(st[3]) + '에 거래됐어요.</p>';
-      if (P.scope === 'sgg') body += '<p class="sub">' + esc(emd) + '의 같은 지목 일반 거래는 ' + (P.emdN || 0) + '건뿐이라 ' + esc(d.n) + ' 전체로 비교했어요.</p>';
-      if (st[6] != null) body += '<p class="sub">같은 기간 ' + esc(jm) + ' 지분거래: ' + st[5].toLocaleString('ko-KR') + '건, ㎡당 가운데값 ' + L.won(st[6]) + '.</p>';
+      if (P.scope === 'sgg') body += '<p class="sub">' + esc(emd) + '의 같은 지목 ' + ((d.pjv || 0) >= 2 ? '거래' : '일반 거래') + '는 ' + (P.emdN || 0) + '건뿐이라 ' + esc(d.n) + ' 전체로 비교했어요.</p>';
+      if (st[6] != null) body += '<p class="sub">같은 기간 ' + esc(jm) + ' 지분거래' + ((d.pjv || 0) >= 2 ? '만 보면' : '') + ': ' + st[5].toLocaleString('ko-KR') + '건, ㎡당 가운데값 ' + L.won(st[6]) + '.</p>';
       var c = L.compare(st, per);
       if (c) {
         lv = c.lv;
