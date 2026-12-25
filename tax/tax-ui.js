@@ -2,6 +2,12 @@
 (function () {
   'use strict';
   const T = window.JDJ_TAX, A = window.JDJ_ADJ;
+  /* 세법 개편 상태·기준일은 tax-engine.js(REFORM·AS_OF) 한 곳에서 읽어 화면에 씀(전체 점검 12/25 #654 15번 — 한 화면에 '심의 중'·'공포 전'·'확정', 11/20·11/21이 섞이던 것) */
+  try {
+    const dK = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? (+m[1]) + '년 ' + (+m[2]) + '월 ' + (+m[3]) + '일' : ''; };
+    document.querySelectorAll('[data-law-reform]').forEach(e => { e.textContent = T.reformLine(); });
+    document.querySelectorAll('[data-law-asof]').forEach(e => { e.textContent = dK(T.AS_OF); });
+  } catch (e) {}
   const $ = id => document.getElementById(id);
   const MAN = 10000;
   const TODAY = T.todayStr();
@@ -489,7 +495,7 @@
         const amt = x => x.total > 0 ? '적어도 ' + krw(x.total) : '종부세 없음';
         const rows = one ? [['실제로 살면 (공제 14억)', T.compTax(Object.assign({ year: 2027, resident: true }, o))], ['안 살면 (공제 12억)', T.compTax(Object.assign({ year: 2027, resident: false }, o))]]
           : [[n + '주택 (공제 9억)', T.compTax(Object.assign({ year: 2027 }, o))]];
-        nx = '<div class="nx27" style="margin-top:12px;padding:14px 16px;border:1px solid rgba(127,127,127,.35);border-radius:14px"><div class="lbl" style="margin-bottom:6px">2027년 종부세는 이렇게 달라져요 (2026년 12월 2일 국회 통과 · 공포 전)</div>' +
+        nx = '<div class="nx27" style="margin-top:12px;padding:14px 16px;border:1px solid rgba(127,127,127,.35);border-radius:14px"><div class="lbl" style="margin-bottom:6px">2027년 종부세는 이렇게 달라져요 (' + T.REFORM.note.replace('국회 본회의 통과', '국회 통과') + ')</div>' +
           table(rows.map(([k, x]) => [k, amt(x)])) +
           ul([one ? '2027년분부터 실제로 사는 1주택은 공시가격 14억 원까지 종부세가 없어요. 안 사는 1주택은 지금처럼 12억 원이에요.' : '다주택 공제(9억 원)가 바뀌는지는 공포 원문으로 확인 중이라 지금 공제로 계산했어요.',
             '공정시장가액비율이 60%에서 70% 이상으로, 과세표준 6억~12억 원 구간 세율이 1.0%에서 1.3%로 올라요. 1주택 나이·보유 세액공제는 800만 원(2028년부터 600만 원)까지만 돼요.',

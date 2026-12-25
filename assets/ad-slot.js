@@ -64,7 +64,8 @@
       dev:   { title: S + ' 분양가 비교 리포트', text: '시행사·분양대행사용 — 예정 분양가가 주변 시세와 비교해 어디쯤인지 숫자로 보여 드려요.', link: B + 'pro/developer/', cta: '리포트 보기' },
       loan:  { title: '내 대출 한도는 얼마?', text: '집값·지역·연소득만 넣으면 LTV·DSR 중 무엇이 한도를 막는지 바로 알려 드려요. 회원가입 없이 무료.', link: B + 'loan/', cta: '대출 한도 계산' },
       buy:   { title: '내 예산으로 살 수 있는 집', text: '소득·현금만 넣으면 대출 한도와 살 수 있는 단지를 바로 보여 드려요. 입력값은 이 기기에만 남아요.', link: B + 'buy/', cta: '계산해 보기' },
-      mine:  { title: '우리 집 집값 예보 — 지금과 앞으로', text: '단지 이름만 넣으면 지금 시세에 앞으로 더 오를 가능성까지 알려 드려요.', link: B + 'mine/', cta: '우리 집 예보 보기' }
+      /* 전체 점검 12/25 P1(#654 14번): 미래가치(앞으로 오를 가능성)는 2차 출시 기능이라 1차에는 홍보하지 않음 — 지금 있는 시세·실거래·가격 흐름만 */
+      mine:  { title: '우리 집, 지금 얼마일까요?', text: '단지 이름만 넣으면 최근 실거래 시세와 가격 흐름을 바로 보여 드려요.', link: B + 'mine/', cta: '우리 집 시세 보기' }
     };
     var h = H[kind] || H.brief;
     return { id: 'house_' + (H[kind] ? kind : 'brief'), house: true, advertiser: S, title: h.title, text: h.text, link: h.link, cta: h.cta };
