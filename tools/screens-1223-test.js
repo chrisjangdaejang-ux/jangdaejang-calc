@@ -41,7 +41,7 @@ if (th) {
   ok(/data-jps-ar0="0"/.test(t2), '지도 밖(fixArea 없음): 칩 기본 전체');
 } else ok(false, 'tradesHtml 실행');
 const mp = R('map/index.html');
-ok(/P\.tradesHtml\(u, IX\.months, \{ show: 5, fixArea: true, kind: hqKind\(\) \}\)/.test(mp) && /function hqKind\(\)/.test(mp), '지도 핀: 전용면적 고정 + 조건 검색 월세·전세 탭');
+ok(/P\.tradesHtml\(u, IX\.months, \{ show: 5, fixArea: true, kind: hqKind\(\)( \|\| \(\{ j: 'jeonse', w: 'monthly' \}\)\[S\.dl\] \|\| '')? \}\)/.test(mp) && /function hqKind\(\)/.test(mp), '지도 핀: 전용면적 고정 + 조건 검색 월세·전세 탭');
 ok(/data-jps-kind0=/.test(R('assets/price-sheet.js')) && /const k0=w\.dataset\.jpsKind0/.test(R('assets/price-sheet.js')), '실거래 탭: 처음 탭(kind) 열기');
 
 /* ③ 단지 리포트 PDF 워터마크·리포트 화면 글자 크기는 제미나이 #552(디자인)가 같은 곳을 고쳐 그쪽으로 넘김 */
