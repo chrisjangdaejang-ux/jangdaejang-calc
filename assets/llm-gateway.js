@@ -746,6 +746,9 @@
           const lone = items.filter(x => x && x.type === 'function_call' && x.call_id && !have.has(x.call_id)).map(x => x.call_id);
           const s = JSON.stringify({ ok: false, why: 'limit', note: '한 번에 도구 6개까지만 실행해요 — 이 호출은 실행하지 않았어요. 필요하면 다음 차례에 다시 부르거나, 이미 받은 결과로 답하세요' });
           [...new Set(lone)].forEach(id => { items.push({ type: 'function_call_output', call_id: id, output: s }); lat.skipped = (lat.skipped || 0) + 1; }); }
+        /* 서버는 items 를 앞 40개만 받음(llmItems slice 40 — 운영 재시험 V-K2: 호출 20개+결과 20개+사용자 1 = 41개라 마지막 결과가 잘려 다시 짝 없는 호출 → 거절).
+           40개를 넘으면 짝째로 줄임: 실행 안 한 호출(why limit)부터, 그다음 오래된 호출부터 — 사용자 말·추론 항목은 남김 */
+        pruneItems(items, 40);
         fitItems(items);
       }
       st.spent += won;
@@ -756,6 +759,17 @@
 
   /** 요청 크기 맞추기(12/16 대표 휴대폰 '한남5구역 20억·성수2구역 17억' → 도구를 여러 번 부른 뒤 요청이 서버 한도(90,000자)를 넘어 'long' →
       'AI 연결이 잠시 원활하지 않아요'가 다시 시도해도 똑같이 나던 것): 도구 결과 합이 ITEM_BUDGET 을 넘으면 오래된 결과부터 줄임(최소 1,200자 — ok·why·head·basis 는 앞에 있어 남음) */
+  /** items 를 최대 max 개로 — 호출(function_call)과 결과(function_call_output)는 같은 call_id 끼리 함께 빼서 짝이 깨지지 않게 */
+  function pruneItems(items, max) {
+    if (!Array.isArray(items) || items.length <= max) return items;
+    const outOf = id => items.find(x => x && x.type === 'function_call_output' && x.call_id === id);
+    const ids = items.filter(x => x && x.type === 'function_call' && x.call_id).map(x => x.call_id);
+    const lim = ids.filter(id => { const o = outOf(id); return o && /"why":"limit"/.test(String(o.output || '')); });
+    const order = lim.concat(ids.filter(id => lim.indexOf(id) < 0));
+    for (const id of order) { if (items.length <= max) break;
+      for (let i = items.length - 1; i >= 0; i--) { const x = items[i]; if (x && x.call_id === id && (x.type === 'function_call' || x.type === 'function_call_output')) items.splice(i, 1); } }
+    return items;
+  }
   const ITEM_BUDGET = 60000;
   function fitItems(items) {
     const outs = items.filter(x => x && x.type === 'function_call_output' && typeof x.output === 'string');
@@ -812,7 +826,7 @@
     if (s.length > cap) s = JSON.stringify(Object.assign({}, head, { trimmed: 1 }));
     return s;
   }
-  const API = { OURS, fitItems, slimJSON, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView, leadFirst, sortFix, cyTotalBad, cyTotalFix, sortCellNum, fundSlots, dropEmptyTables };
+  const API = { pruneItems, OURS, fitItems, slimJSON, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView, leadFirst, sortFix, cyTotalBad, cyTotalFix, sortCellNum, fundSlots, dropEmptyTables };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_LLM = API;
 })(typeof window !== 'undefined' ? window : globalThis);
