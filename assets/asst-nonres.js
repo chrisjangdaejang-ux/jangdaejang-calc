@@ -302,7 +302,7 @@
     if (/건물|빌딩|꼬마|상업용|통건물/.test(t)) return 'building';
     return '';
   }
-  const API = { KINDS, rank, kindOf, won, dropOdd, mj, unitLike, periodKey, periodRange };
+  const API = { KINDS, rank, kindOf, won, dropOdd, mj, SHOWJ, unitLike, periodKey, periodRange };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_NONRES = API;
 })(typeof window !== 'undefined' ? window : globalThis);

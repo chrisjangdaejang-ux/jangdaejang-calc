@@ -65,7 +65,7 @@ const TOOL_ITEM = {
   oneroom_rent: 'oneroom', kkang_prob: 'jsafe', presale_deal: 'presaletr', market_temp: 'temp', comm_market: 'commmkt', building_price: 'villa', school_info: 'life', price_check: 'check', home_search: 'mine', lot_lookup: 'villa'
 };
 const CALC = ['transfer_tax', 'acq_tax', 'loan_limit', 'afford', 'switch_funds', 'reg_check', 'comp_tax', 'chungyak', 'consult_topic', 'rule_info', 'calc_card', 'switch_recommend',
-  'property_tax', 'gift_tax', 'house_count', 'closing_costs', 'refi_calc', 'hug_check', 'lease_calc', 'deal_calc', 'taxrule_calc', 'cy_special', 'cy_rules', 'sell_settle', 'sell_order', 'family_transfer'];
+  'property_tax', 'gift_tax', 'house_count', 'closing_costs', 'refi_calc', 'hug_check', 'lease_calc', 'deal_calc', 'taxrule_calc', 'cy_special', 'cy_rules', 'sell_settle', 'sell_order', 'family_transfer', 'build_cost'];
 const TN = Object.keys(T.TOOLS);
 check('AI 비서 도구 66개 이상(12/25 기준 66 · 지번 건물 찾기 lot_lookup 추가 67)', TN.length >= 66, TN.length);
 check('AI 비서 도구를 통계·계산기로 빠짐없이 나눔(새 도구는 여기 넣어야 통과)', TN.every(n => TOOL_ITEM[n] || CALC.indexOf(n) >= 0), TN.filter(n => !TOOL_ITEM[n] && CALC.indexOf(n) < 0));
