@@ -293,6 +293,9 @@
     $('ofB').value = key;
     setUrl(S.g, key);
     const ps = O.priceSeries(u, j), last = O.latest(ps.s, ps.months), any = O.lastAny(ps.s, ps.months);
+    /* 12/26 값 일치 점검: 시세 칸에 실제 마지막 계약(날짜·금액·전용) — '마지막 시세 2025.06'처럼 이어진 시세 달만 보여 실제 마지막 거래일(2025.04.10)과 달라 보이던 것. 거래 목록(trades/) 첫 줄과 같은 자료(u.t) */
+    const lt0 = (Array.isArray(u.t) ? u.t : []).filter(t => Array.isArray(t) && +t[3] > 0 && /^\d{8}$/.test(String(t[0]))).sort((a, b) => b[0] - a[0])[0];
+    const ltTxt = lt0 ? `${last ? '가장 최근' : '마지막'} 거래 ${String(lt0[0]).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3')} ${won(+lt0[3])}(전용 ${lt0[1]}㎡${lt0[5] === 1 ? ' · 직거래' : ''})` : '';
     const c1 = O.change(ps.s, ps.months, 12), c3 = O.change(ps.s, ps.months, 36);
     const y = u.y, ex = O.example(u), s = OX.sgg[S.g] || {}, pass = O.passed(OX);
     const chTxt = c => c ? `<span class="${updown(c.pct)}">${M.pctTxt(c.pct)}</span>` : '<span style="font-size:13px;font-weight:600;color:#6B7684">비교 거래 없음</span>';
@@ -309,7 +312,7 @@
     <div class="panel">
       <div class="dhead"><div><h2>${esc(O.nameOf(u))}</h2><div class="loc">${esc(sidoName(S.g))} ${esc(sggName(S.g))} ${esc(u.d)} ${esc(u.j)}${window.JDJ_PLAIN && JDJ_PLAIN.ageText(u.by) ? ` · ${JDJ_PLAIN.ageText(u.by, null, '준공')}` : ''} · 대표 전용 ${u.a}㎡</div>${MJ ? `<div class="mapj-row">${MJ.btn(mjo, 'top', '', 'offi_to_map')}</div>` : ''}</div></div>
       <div class="stats">
-        <div class="st key"><div class="k">${last ? '최근 시세' : '마지막 시세'} (전용 ${u.a}㎡)</div><div class="v">${last ? won(last.v) : any ? won(any.v) : '거래 없음'}</div><div class="d">${last ? ymL(last.at) + ' 기준' : any ? ymL(any.at) + ' · 최근 3개월 거래 없음' : '최근 매매가 없어요'}</div></div>
+        <div class="st key"><div class="k">${last ? '최근 시세' : '마지막 시세'} (전용 ${u.a}㎡)</div><div class="v">${last ? won(last.v) : any ? won(any.v) : '거래 없음'}</div><div class="d">${last ? ymL(last.at) + ' 기준' : any ? '최근 3개월 거래 없음' : '최근 매매가 없어요'}${ltTxt ? ' · ' + ltTxt : ''}</div></div>
         <div class="st"><div class="k">임대수익률(표면)</div><div class="v">${y ? O.pct(y.r) : '확인 불가'}</div><div class="d">${y ? (u.rk && u.rk.g ? `${esc(sggName(S.g))} 오피스텔 ${u.rk.g[2]}곳 중 ${O.rankText(u.rk.g)}` : ymL(y.at) + ' 기준') : '매매·월세 계약이 적어요'}</div></div>
         <div class="st"><div class="k">1년 변동</div><div class="v">${chTxt(c1)}</div><div class="d">매매 시세 기준</div></div>
         <div class="st"><div class="k">3년 변동</div><div class="v">${chTxt(c3)}</div><div class="d">매매 시세 기준</div></div>
