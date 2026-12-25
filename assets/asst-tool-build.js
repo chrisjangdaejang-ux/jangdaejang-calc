@@ -29,9 +29,12 @@
     const V = (E && E.VOL) || root.JDJ_VOL || req('./volume-core.js'); if (!V || !V.query) return null;
     let code = a.code || '';
     if (!code && a.region) { const G = E && E.G, ex = G && G.extract ? G.extract(a.region, { sgg: (E && E.sggList) || [], sido: (E && E.sidoList) || [] }) : null; code = ex && ex.region && ex.region.code ? ex.region.code : ''; }
-    const r = await Promise.resolve(V.query({ kind: 'land', code: code || 'kr', region: a.region || '', jimok: '' })).catch(() => null);
+    const q = jm => Promise.resolve(V.query({ kind: 'land', code: code || 'kr', region: a.region || '', jimok: jm })).catch(() => null);
+    const r = await q('');
     if (!r || !r.ok || !r.value) return null;
-    const ps = (r.value.prices || []).filter(p => p && p.med > 0 && p.n >= 3);
+    let ps = (r.value.prices || []).filter(p => p && p.med > 0 && p.n >= 3);
+    /* 지목 목록은 거래가 많은 3개만 와서 집 지을 수 있는 대지(대)가 빠질 수 있음(12/26 운영 가평: 전·임야·답만 → 밭 값으로 계산) — 대지는 따로 한 번 더(같은 파일·캐시) */
+    if (!ps.some(p => p.jimok === '대')) { const r2 = await q('대'); const d = r2 && r2.ok && r2.value ? (r2.value.prices || []).find(p => p && p.jimok === '대' && p.med > 0 && p.n >= 3) : null; if (d) ps = [d].concat(ps); }
     return { area: r.value.area || a.region || '', prices: ps, asOf: r.asOf || '', src: r.src || [] };
   }
 
@@ -77,7 +80,8 @@
       basis: [head, `땅값: ${area} ${JM[main.jimok] || main.jimok} 최근 3년 일반 거래 가운데 값 3.3㎡당 ${won(main.ppy)}${main.said ? '(말씀하신 값)' : `(${main.n}건, 지분 거래 제외)`} × ${landPy}평 = ${won(mid.land)}`,
         `건축비(가정): 3.3㎡당 실속 650만·보통 770만·고급 1,100만 원 × ${housePy}평`, `부대비용(가정): 토목·인입 ${won(CIVIL[0])}~${won(CIVIL[1])}, 설계·인허가 건축비의 5~8%${main.jimok === '대' ? '' : ', 농지·산지 전용부담금(공시지가의 30%, ㎡당 5만 원 상한 — 상한으로 어림)'}`,
         `취득세: 땅 ${Math.round((LAND_TAX[main.jimok] || 0.046) * 1000) / 10}%(매매) + 건물 신축 3.16%(원시취득 2.8%·농특세 0.2%·지방교육세 0.16%)`].concat(other),
-      assume: [ex ? `땅·집 크기를 말씀하지 않아 예시(땅 ${landPy}평 + 집 ${housePy}평)로 계산했어요 — 크기를 알려 주시면 다시 계산해요` : '',
+      assume: [main.jimok !== '대' && !main.said ? `이 지역은 대지(집 지을 수 있는 땅) 거래가 적어(최근 3년 3건 미만이거나 자료 없음) ${JM[main.jimok] || main.jimok} 실거래 값으로 계산했어요 — ${JM[main.jimok] || main.jimok}에 집을 지으려면 ${/임야/.test(main.jimok) ? '산지전용 허가와 대체산림자원조성비' : '농지전용 허가와 농지보전부담금(개별공시지가의 30%, ㎡당 5만 원 상한)'}·토목(성토·옹벽·진입로) 비용이 더 들어요(표의 부담금은 상한으로 어림)` : '',
+        ex ? `땅·집 크기를 말씀하지 않아 예시(땅 ${landPy}평 + 집 ${housePy}평)로 계산했어요 — 크기를 알려 주시면 다시 계산해요` : '',
         '건축비 단가는 집예보 실거래 자료가 아니라 가정치예요(시공사·자재·구조·지역에 따라 달라요). 실제 견적 2~3곳을 꼭 비교하세요',
         '땅값은 시·군 전체 지목별 가운데 값이라 도로에 붙었는지·모양·용도지역에 따라 실제 땅값은 크게 달라요',
         '토목·인입 비용은 경사·도로 거리·상수도 연결 여부에 따라 몇 배까지 차이 나요'].filter(Boolean),
