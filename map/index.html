@@ -42,7 +42,7 @@
 <script src="../assets/offi-core.js?v=9"></script>
 <script src="../assets/villa-core.js?v=3"></script>
 <script src="../assets/asst-lot.js?v=3"></script>
-<script src="../assets/map-kinds.js?v=2"></script>
+<script src="../assets/map-kinds.js?v=3"></script>
 <script src="../assets/map-core.js?v=10"></script>
 <script src="../assets/asst-deal-scope.js?v=10"></script>
 <script src="../assets/guide-core.js?v=82"></script>
@@ -222,7 +222,7 @@ body.has-cmp .legend{transform:translateY(-62px)}
 .sheet .chg>div{flex:1;min-width:0;background:var(--gray2);border-radius:12px;padding:8px 12px}
 .sheet .chg small{display:block;font-size:12.5px;color:var(--sub2);font-weight:700}
 .sheet .chg b{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}.sheet .chg b.up{color:var(--up,#C2410C)}.sheet .chg b.dn{color:var(--down,#1D63D8)}
-.sheet .trv .jps-tbl{margin-top:8px}.sheet .trv .jps-note{font-size:12.5px;line-height:1.55}
+.sheet .trv .jps-tbl{margin-top:8px}.sheet .kdl-c{margin:8px 0 0;font-size:14px;color:#4E5968}.sheet .kdl-n{font-weight:700;color:#191F28;white-space:normal;word-break:keep-all}.sheet #kdV .jps-tbl td.n{white-space:normal}.sheet .trv .jps-note{font-size:12.5px;line-height:1.55}
 .sheet .trv>small{display:block;margin-top:8px;font-size:13.5px;color:var(--sub2)}
 .sheet>:last-child:not(.acts):not(.shead){margin-bottom:16px}
 .sheet .hd{display:flex;align-items:flex-start;gap:10px}
@@ -910,7 +910,7 @@ function kIndex(k){
 }
 const kFile = (k, g) => KXP[k + g] || (KXP[k + g] = J(DATA + 'pmap/' + k + '/' + g + '.json'));
 function kItems(k, j, g){
-  try { return k === 'o' ? (j.b || []).map(r => K.offiItem(r, j, g)) : k === 'v' ? (j.dn || []).map(r => K.villaDong(r, j, g)) : (j.dn || []).map(r => K.houseDong(r, j, g)); }
+  try { return k === 'o' ? (j.b || []).map(r => K.offiItem(r, j, g)) : k === 'v' ? (j.dn || []).map(r => K.villaDong(r, j, g)).concat((j.b || []).map(r => K.villaBld(r, j, g))) : (j.dn || []).map(r => K.houseDong(r, j, g)); }   // 빌라 b = 공공 좌표가 공개된 건물(엔진 pmap.py)
   catch (e) { return []; }
 }
 function ensureK(k, codes){
@@ -1969,6 +1969,11 @@ function openKindCard(it){
     const rj = K.rentPick(it.rent, 'j'), rw = K.rentPick(it.rent, 'w'), [j] = rentDd(rj, rj ? `${rj.band} 최근 3개월 가운데값` : ''), [, w] = rentDd(rw, rw ? `${rw.band} 최근 3개월 가운데값` : '');
     rows = [['매매', sale], ['전세', j], ['월세', w]];
     note = '건물 위치는 공개 주소 좌표를 약 100m 단위로 줄여 보여 드려요.';
+  } else if (it.kind === 'v' && it.bld) {
+    const L = it.last || {}, ago = x => x ? `<small>${esc(ymdK(x.d))} 계약 · 마지막 거래</small>` : '';
+    rows = [['매매', L.s ? `<b>${esc(wonM(L.s.v))}</b>${ago(L.s)}` : '최근 매매 자료가 없어요'], ['전세', L.j ? `<b>${esc(wonM(L.j.v))}</b>${ago(L.j)}` : ''], ['월세', L.w ? `<b>보증금 ${esc(wonM(L.w.dep))} · 월 ${esc(wonM(L.w.rent))}</b>${ago(L.w)}` : '']];
+    meta = [`${sggName(it.code)} ${it.dong} ${it.jibun}`, '빌라(연립·다세대)'].join(' · ');
+    note = '건물 위치는 공공 주소 좌표를 약 100m 단위로 줄여 보여 드려요.';
   } else if (it.kind === 'v') {
     const sm = it.sum;
     rows = [['매매', sm && sm.price > 0 ? `<b>${esc(wonM(sm.price))}</b><small>최근 1년 매매 거래가 가운데값 · ${(sm.n || 0).toLocaleString()}건${sm.nb ? ` · 건물 ${sm.nb.toLocaleString()}곳` : ''}${sm.ppm ? ` · 전용 ㎡당 ${Math.round(sm.ppm).toLocaleString()}만` : ''} · 실거래 자료 ${esc(ymL(it.to))}까지</small>` : '최근 1년 매매 자료가 없어요'],
@@ -1981,13 +1986,56 @@ function openKindCard(it){
     rows = [['매매', e && e.p36 > 0 ? `<b>${esc(wonM(e.p36))}</b><small>최근 3년 매매 가운데값(건물 전체 값) · 최근 1년 ${(e.t12 || 0).toLocaleString()}건${e.pp36 ? ` · 대지 3.3㎡당 ${Math.round(e.pp36).toLocaleString()}만` : ''} · 실거래 자료 ${esc(ymL(it.ok || it.to))}까지</small>` : '최근 3년 매매 자료가 없어요'], ['전세', j], ['월세', w]];
     note = `${it.dong} 단독·다가구를 모은 '동 시세 요약'이에요. 국토교통부가 단독·다가구 거래의 지번을 가려 공개해서, 건물 위치 대신 동 가운데에 표시했어요(개별 위치가 아니에요).`;
   }
+  /* 고른 거래(매매·전세·월세)를 맨 위 줄로 — 전세를 골랐는데 매매가 먼저 보이던 것 */
+  const dn = ({ s: '매매', j: '전세', w: '월세' })[S.dl] || '매매'; rows.sort((a, b) => (b[0] === dn) - (a[0] === dn));
+  /* 마지막 거래(최근 시세가 없을 때 엔진 pmap 마지막 거래 칸) — 빈 줄을 '마지막 거래 + 날짜'로 */
+  if (it.last && !it.bld) rows.forEach(r => { const k = ({ 매매: 's', 전세: 'j', 월세: 'w' })[r[0]], L = k && it.last[k]; if (!L || (r[1] && !/자료가 없어요/.test(r[1]))) return;
+    r[1] = `${k === 'w' ? `보증금 ${esc(wonM(L.dep))} · 월 ${esc(wonM(L.rent))}` : esc(wonM(L.v))}<small>최근 시세가 없어 마지막 거래를 보여 드려요 · ${esc(ymdK(L.d))} 계약</small>`; });
   $('sheet').innerHTML = `<div class="grab"></div><div class="hd"><h2>${t.tag ? `<i class="ktag" style="background:${t.c}">${esc(t.tag)}</i> ` : ''}${esc(it.name)}</h2><button type="button" class="x" aria-label="닫기">×</button></div>
     <p class="meta">${esc(meta)}</p>
     <dl class="kv">${kvRows(rows)}</dl>
+    <section class="trv" id="kdV" aria-label="실거래 한 건씩"><h3 class="sec">${it.zone ? esc(it.dong) + ' 실거래 한 건씩' : '실거래 한 건씩'}</h3>
+      <div class="jps-seg" role="group" aria-label="거래 종류">${K.DEALS.map(d => `<button type="button" data-kdl="${d.id}" class="${d.id === S.dl ? 'on' : ''}" aria-pressed="${d.id === S.dl}">${esc(d.t)}</button>`).join('')}</div>
+      <div id="kdB"><small>불러오는 중이에요…</small></div></section>
     ${note ? `<p class="note loc">${esc(note)}</p>` : ''}
     ${url ? `<div class="acts" style="grid-template-columns:1fr"><a href="${esc(url)}" data-track="map_kind_to_${it.kind}">${esc((t.t || '') + ' 시세 자세히 보기')}</a></div>` : ''}`;
   showSheet();
+  $('sheet').querySelectorAll('[data-kdl]').forEach(b => b.onclick = () => { $('sheet').querySelectorAll('[data-kdl]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); }); kindDeals(it, b.dataset.kdl); });
+  kindDeals(it, S.dl);
   if (window.jdjStat) jdjStat('feature_use', { feature: 'map_kind_card_' + it.kind });
+}
+/* ---------- 종류 카드 '실거래 한 건씩' (대표 12/25 19:53 '개별 매물 정보가 하나도 없네') — 이미 공개된 구 파일을 카드를 열 때만 받아요(목록 계산 assets/map-kinds.js) ---------- */
+const PUBF = {};
+const pubFile = p => PUBF[p] || (PUBF[p] = J(DATA + p).then(j => { if (!j) delete PUBF[p]; return j; }));
+const ymdK = d => { const t = String(d || ''); return /^\d{8}$/.test(t) ? `${t.slice(0, 4)}.${+t.slice(4, 6)}.${+t.slice(6, 8)}` : /^\d{6}/.test(t) ? `${t.slice(0, 4)}.${+t.slice(4, 6)}월` : ''; };
+let KDSEQ = 0;
+async function kindDeals(it, deal){
+  const n = ++KDSEQ, box = () => $('kdB'), alive = () => n === KDSEQ && KSEL === it && box();
+  if (box()) box().innerHTML = '<small>불러오는 중이에요…</small>';
+  const g = it.code, dl = ({ s: '매매', j: '전세', w: '월세' })[deal];
+  let list = [], src = '', named = false, kd = it.kind, extra = '';
+  try {
+    if (it.kind === 'o') {
+      const [od, rd] = await Promise.all([pubFile('offi/' + g + '.json'), deal === 's' ? null : pubFile('rent/o/' + g + '.json')]);
+      list = K.offiDeals(it, od, rd, deal);
+      src = deal === 's' ? '국토교통부 오피스텔 매매 실거래(최근 3년 개별 거래)' : '국토교통부 오피스텔 전월세 실거래(최근 3년 개별 계약)';
+    } else if (it.kind === 'v') {
+      const [vd, hd, rd] = await Promise.all([pubFile('villa/' + g + '.json'), deal === 's' ? pubFile('villa/h/' + g + '.json') : null, deal === 's' ? null : pubFile('rent/v/' + g + '.json')]);
+      list = K.villaDeals(it, vd, hd, rd, deal); named = !it.bld;
+      src = deal === 's' ? `국토교통부 연립·다세대 매매 실거래${hd && hd.ta ? '(모은 기간 전체)' : '(최근 3년, 건물마다 최근 10건까지)'}` : '국토교통부 연립·다세대 전월세 실거래(최근 3년 개별 계약)';
+    } else if (it.kind === 'd') {
+      const hs = await pubFile('house/' + g + '.json');
+      list = K.houseDeals(it, hs, deal);
+      src = deal === 's' ? '국토교통부 단독·다가구 매매 실거래(최근 2년 전부 + 그 이전 참고 5건)' : K.houseRentScope(it, hs) === 'dong' ? '국토교통부 단독·다가구 전월세 실거래(이 동 최근 60건)' : '국토교통부 단독·다가구 전월세 실거래(구 전체 최근 30건 중 이 동)';
+      extra = ' 국토교통부가 단독·다가구 거래의 지번을 가려 공개해서 건물을 특정할 수 없어요.';
+    }
+  } catch (e) { list = null; }
+  if (!alive()) return;
+  if (list === null) { box().innerHTML = '<p class="jps-note">실거래 자료를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; return; }
+  box().innerHTML = list.length
+    ? `<p class="kdl-c"><b>${list.length.toLocaleString()}건</b> · 가장 최근 ${esc(ymdK(list[0].d))} 계약</p>${K.dealsHtml(list, deal, { show: 8, kind: kd, named })}<p class="jps-note">자료: ${esc(src)}. 해제(취소) 신고 거래는 뺐어요. 최근 한 달 계약은 신고 기간(30일)이라 더 들어올 수 있어요.${esc(extra)}</p>`
+    : `<p class="jps-note">${esc(dl)} 계약이 공개 자료에서 확인되지 않았어요. 거래가 없다는 뜻일 수도, 아직 모으지 못한 것일 수도 있어요.${esc(extra)}</p>`;
+  if (window.JDJ_PRICE) JDJ_PRICE.wireMore(box());
 }
 /** 상가·건물·토지 동 요약 카드 — 숫자는 상가·건물·땅 지도 동 카드와 같은 계산(assets/bldmap-core.js stat·landRows). 지번·건물 이름은 없음(국토교통부가 가림) */
 function openBldCard(it, q){
@@ -2028,8 +2076,25 @@ function openRentCard(d){
   $('sheet').innerHTML = `<div class="grab"></div><div class="hd"><h2>${esc(d.apt)}</h2><button type="button" class="x" aria-label="닫기">×</button></div>
     <p class="meta">${esc(`${sggName(d.code)} ${d.dong} · 아파트`)}</p>
     <dl class="kv"><dt>매매</dt><dd>최근 3년 매매 거래가 없어요<small>전세·월세 계약만 있는 단지예요</small></dd>${kvRows([['전세', j], ['월세', w]])}</dl>
+    <section class="trv" id="rcV" aria-label="전월세 계약 한 건씩"><h3 class="sec">전월세 계약 한 건씩</h3>
+      ${(d.rent || []).length > 1 ? `<div class="bands" role="group" aria-label="평형">${d.rent.map((r, i) => `<button type="button" data-rb="${i}" class="${r === (S.dl === 'w' ? rw : rj) ? 'on' : ''}">${esc(r.band)}</button>`).join('')}</div>` : ''}
+      <div class="jps-seg" role="group" aria-label="거래 종류"><button type="button" data-rk="jeonse" class="${S.dl !== 'w' ? 'on' : ''}">전세</button><button type="button" data-rk="monthly" class="${S.dl === 'w' ? 'on' : ''}">월세</button></div>
+      <div id="rcB"><small>불러오는 중이에요…</small></div></section>
     <div class="acts" style="grid-template-columns:1fr"><a href="${esc(JB.SITE + 'jeonse/?k=a&sd=' + encodeURIComponent(d.sd) + '&g=' + encodeURIComponent(d.code) + '&d=' + encodeURIComponent(d.key))}" data-track="map_to_jeonse">전월세 시세 자세히 보기</a></div>`;
   showSheet();
+  /* 전세·월세만 있는 단지도 계약을 한 건씩(공개 rent/{구}.json 계약 목록 — 단지 카드 전월세 탭과 같은 표 price-sheet rentTableHtml) */
+  const P = window.JDJ_PRICE; let rb = Math.max(0, (d.rent || []).indexOf(S.dl === 'w' ? rw : rj)), rk = S.dl === 'w' ? 'monthly' : 'jeonse', seq = 0;
+  const draw = async () => {
+    const box = $('rcB'), r = (d.rent || [])[rb], my = ++seq; if (!box || !P || !r) { if (box) box.innerHTML = ''; return; }
+    const id = [String(d.code), d.dong, d.apt, r.band, String(d.jibun || '')];
+    box.innerHTML = '<small>불러오는 중이에요…</small>';
+    let doc = null; try { const q = await J(DATA + P.rentQPath(d.code, d.dong, d.apt)); doc = q && Array.isArray(q.units) && q.units.some(u => u && u[0] === d.dong && u[1] === d.apt) ? q : await pubFile('rent/' + d.code + '.json'); } catch (e) { doc = null; }
+    if (my !== seq || !SEL || SEL.d !== d || !$('rcB')) return;
+    box.innerHTML = P.rentTableHtml(doc ? P.rentRows(doc, id, rk) : null, id, rk, { show: 8 }); P.wireMore(box);
+  };
+  $('sheet').querySelectorAll('[data-rb]').forEach(b => b.onclick = () => { rb = +b.dataset.rb; $('sheet').querySelectorAll('[data-rb]').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+  $('sheet').querySelectorAll('[data-rk]').forEach(b => b.onclick = () => { rk = b.dataset.rk; $('sheet').querySelectorAll('[data-rk]').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+  draw();
 }
 function openCard(d, band, keep){
   if (!d.bands.length && d.rent) return openRentCard(d);
@@ -2143,7 +2208,7 @@ function cardTrades(d, b){
     const sm = M.bandSummary(u, IX.months), cls = c => !c ? '' : c.pct > 0.0005 ? 'up' : c.pct < -0.0005 ? 'dn' : '';
     const arrow = c => !c ? '-' : (c.pct > 0.0005 ? '▲ ' : c.pct < -0.0005 ? '▼ ' : '') + M.pctTxt(c.pct);
     const chg = sm && (sm.ch1 || sm.ch3) ? `<div class="chg"><div><small>1년 전보다</small><b class="${cls(sm.ch1)}">${esc(arrow(sm.ch1))}</b></div><div><small>3년 전보다</small><b class="${cls(sm.ch3)}">${esc(arrow(sm.ch3))}</b></div></div><p class="note">평당가 기준이에요.</p>` : '';
-    v.innerHTML = `<h3 class="sec">최근 실거래 · ${esc(b.band)}</h3>${P.tradesHtml(u, IX.months, { show: 5, fixArea: true, kind: hqKind() })}${chg ? `<h3 class="sec">시세 흐름</h3>${chg}` : ''}`;
+    v.innerHTML = `<h3 class="sec">최근 실거래 · ${esc(b.band)}</h3>${P.tradesHtml(u, IX.months, { show: 5, fixArea: true, kind: hqKind() || ({ j: 'jeonse', w: 'monthly' })[S.dl] || '' })}${chg ? `<h3 class="sec">시세 흐름</h3>${chg}` : ''}`;
     P.wireMore(v);
   }).catch(() => fail('실거래 자료를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'));
 }
