@@ -52,6 +52,11 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
     await p.goto(base + pg, { waitUntil: 'domcontentloaded' });
     await p.waitForTimeout(3200);
     const tag = `${pg || '홈'} ${w}px`;
+    /* 전체 점검 12/25 P1: 한 번에 하나만 — 첫 방문 안내 말풍선이 떠 있는 동안 '의견' 단추는 숨김, 지도에는 말풍선 없음. 말풍선을 닫은 뒤 단추 자리를 잼 */
+    const h0 = await p.evaluate(() => { const h = document.getElementById('jrp-hint'), b = document.getElementById('jrp-tab'); return { on: !!h, tabShown: !!(b && getComputedStyle(b).display !== 'none' && b.getClientRects().length) }; });
+    if (pg === 'map/') check(`${tag}: 지도에는 첫 방문 안내 말풍선 없음`, !h0.on, h0);
+    else if (pg !== 'assistant/') check(`${tag}: 안내 말풍선이 떠 있으면 '의견' 단추는 숨김(한 번에 하나)`, !h0.on || !h0.tabShown, h0);
+    if (h0.on) { await p.evaluate(() => { const x = document.querySelector('#jrp-hint button'); if (x) x.click(); }); await p.waitForTimeout(300); }
     for (const sc of [0, 0.5]) {
       await p.evaluate(f => window.scrollTo(0, Math.round(Math.max(document.documentElement.scrollHeight - innerHeight, 0) * f)), sc); await p.waitForTimeout(600);
       if (pg === 'assistant/') {   /* 12/22 대표 09:05: 내 비서는 떠 있는 단추 없이 비서 답마다 아래 '틀린 내용이 있나요? [오류·의견 ›]' 줄 */
@@ -85,7 +90,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
     if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, `fab-${(pg || 'home').replace(/\W/g, '')}-${w}.png`) }); }
     if (w === 412 || (w === 1280 && pg === '')) {
       const hint1 = await p.evaluate(() => !!document.getElementById('jrp-hint') || localStorage.getItem('jdj_fb_hint') === '1');
-      if (pg !== 'assistant/') check(`${tag}: 처음 방문 안내 한 번(표시·기록)`, hint1);   // 내 비서는 떠 있는 단추가 없어 안내 말풍선도 없음
+      if (pg !== 'assistant/' && pg !== 'map/') check(`${tag}: 처음 방문 안내 한 번(표시·기록)`, hint1);   // 내 비서는 떠 있는 단추가 없어 안내 말풍선도 없음
       if (pg === 'assistant/') {   /* 답의 '오류·의견 ›' → 이유 4가지 → 고르면 그 답이 붙은 글 칸 */
         await p.evaluate(() => { const b = [...document.querySelectorAll('#chat .erl .erb')].pop(); b.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(200);
         await p.evaluate(() => [...document.querySelectorAll('#chat .erl .erb')].pop().click()); await p.waitForTimeout(400);
