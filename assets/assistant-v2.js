@@ -263,6 +263,12 @@
         /* 시·군·구 이름만 온 세금·비용 도구(7차 사전 J5#3: gu '노원구'만 넣어 시·도를 몰라 조정대상지역 '아니요'로 1% — 같은 대화 앞 답은 8%): 법정동 사전으로 코드 하나면 code 채움(같은 이름 구가 여럿이면 대화 지역·질문으로 가림, 그래도 여럿이면 그대로) */
         if (T.TOOLS[name].args && T.TOOLS[name].args.code && !args.code && typeof args.gu === 'string' && args.gu.trim()) { const cd = guCode(args.gu, [args.region, talkRegion, t].filter(Boolean).join(' ')); if (cd) args.code = cd; }
         /* 부대비용에서 빠진 것이 집 수(own)뿐이면 없음·1채·2채 이상을 모두 계산해 표 재료로(취득세 경우별과 같은 방식 — 한 가정으로 결론 내지 않음) */
+        /* 주택담보대출 계산(loan_limit)은 주택 전용 — 대화 대상이 상가·토지·건물·오피스텔이면 주택 LTV 카드를 내지 않음(전국 대화 시험 N-4#3: 천안 상가 5억에 '무주택 LTV 70% 3억 5천' 주택 카드가 붙던 것).
+           대상 판단은 사용자 말(최근 말 → 이전 말 순)에서 — 이번 말에 주택 낱말이 있으면 주택으로 봄 */
+        if (name === 'loan_limit') { const HOUSE = /(아파트|빌라|주택|단독|다가구|집을|집\s|내\s*집)/, NONH = /(상가|토지|땅|건물|꼬마\s*빌딩|농지|공장|창고|오피스텔|지식산업센터)/;
+          const k = [t].concat(uAll.slice().reverse()).find(x => HOUSE.test(x) || NONH.test(x)); if (k && NONH.test(k) && !HOUSE.test(t)) {
+            const r0 = { ok: false, why: 'gap', value: { kind: (NONH.exec(k) || [])[1], msg: '이 계산(주택담보대출 LTV·DSR)은 주택 전용이에요. 상가·토지·건물·오피스텔 대출은 은행이 감정가·담보인정비율·임대수익(RTI)·소득을 따로 심사해 정해서 숫자로 계산하지 않았어요 — 확인할 것(감정가의 몇 %까지인지, 임대수익 비율, 사업자 대출 여부)을 안내하세요' } };
+            used.push({ tool: name, args, r: r0 }); return r0; } }
         /* 후보 전부 계산(7차·8차 '후보 전부 비교해 줘'가 한 턴 6곳에서 멈추던 것 — 한 왕복 도구 6개·한 턴 closing_costs 6회): all=y 이면 이 대화 최근 후보 전부를
            화면이 같은 도구(closing_costs)로 한 번에 계산해 한 결과로 — 가격·면적·전세 대표값은 후보의 도구 값, 집 수를 모르면 없음·1채·2채 이상 경우별 */
         if (name === 'closing_costs' && (args.all === 'y' || args0 && args0.all === 'y') && LASTC.length) {
@@ -271,13 +277,13 @@
           for (const nm of LASTC.slice(0, 30)) { const c0 = CANDS.get(nm); if (!c0 || c0.dup) continue;
             const row = { apt: nm, dong: c0.dong || undefined, area: c0.area, price: c0.price, jeonse: c0.jeonse_med, gap: c0.jeonse_med != null ? c0.price - c0.jeonse_med : undefined, by_own: {} };
             for (const ow of owns) { let x = null; try { x = await T.run({ id: 'v2all', tool: 'closing_costs', args: Object.assign({ price: c0.price, own: ow }, c0.area ? { area: c0.area } : {}, c0.jeonse_med != null ? { jeonse: c0.jeonse_med } : {}, c0.code ? { code: c0.code } : {}) }, EV); } catch (e) { x = null; }
-              if (x && x.ok && x.value) row.by_own[ow] = { acq_total: x.value.acq_total, total: x.value.total, cash_with_acq: x.value.cash ? x.value.cash.cash_with_acq : undefined, cash_with_all: x.value.cash ? x.value.cash.cash_with_all : undefined }; }
+              if (x && x.ok && x.value) row.by_own[ow] = { acq_total: x.value.acq_total, total: x.value.total, cash_with_acq: x.value.cash ? x.value.cash.cash_with_acq : undefined, cash_with_all: x.value.cash ? x.value.cash.cash_with_all : undefined, keep_acq_total: x.value.keep ? x.value.keep.acq_total : undefined, keep_heavy: x.value.keep ? !!x.value.keep.heavy : undefined }; }   // 지금 1채면 일시적 2주택 값 + 기존 집을 계속 가질 때(keep — 중과 여부) 값도
             rows.push(row); }
           const wn = v => { const m = Math.round(+v || 0), e = Math.floor(Math.abs(m) / 1e4), r0 = Math.abs(m) % 1e4, sg = m < 0 ? '-' : ''; return !m ? '0원' : sg + (e && r0 ? `${e}억 ${r0.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r0.toLocaleString('ko-KR')}만 원`); };
           const noJ = rows.filter(r => r.jeonse == null).length;
           const r0 = { ok: true, tool: 'closing_costs', value: { all: 1, n: rows.length, owns: owns.map(o => ({ own: o, ko: OWN_KO[o] })), rows, label_with_acq: '갭 + 취득세(지방교육세 등 포함)', label_with_all: '갭 + 취득세 + 중개보수·인지세·등기·법무사(국민주택채권 제외)',
               note: `후보 ${rows.length}곳 전부를 같은 도구로 계산했어요${noJ ? ` — 신규 전세 대표값이 없는 ${noJ}곳은 갭 없이 취득세·부대비용만` : ''}${args.own ? '' : ' · 집 수를 몰라 경우별(없음·1채·2채 이상) — 어느 경우인지 물으세요'}` },
-            basis: rows.slice(0, 8).map(r => `${r.apt} 매매 ${wn(r.price)}${r.gap != null ? ` · 갭 ${wn(r.gap)}` : ''} · ${owns.map(o => r.by_own[o] ? `${OWN_KO[o]} 취득세 ${wn(r.by_own[o].acq_total)}${r.by_own[o].cash_with_acq != null ? `·갭+취득세 ${wn(r.by_own[o].cash_with_acq)}` : ''}` : '').filter(Boolean).join(' / ')}`),
+            basis: rows.slice(0, 8).map(r => `${r.apt} 매매 ${wn(r.price)}${r.gap != null ? ` · 갭 ${wn(r.gap)}` : ''} · ${owns.map(o => r.by_own[o] ? `${OWN_KO[o]} 취득세 ${wn(r.by_own[o].acq_total)}${r.by_own[o].cash_with_acq != null ? `·갭+취득세 ${wn(r.by_own[o].cash_with_acq)}` : ''}${r.by_own[o].keep_acq_total != null ? `(기존 집을 계속 가지면 취득세 ${wn(r.by_own[o].keep_acq_total)}${r.by_own[o].keep_heavy ? ' 중과' : ''})` : ''}` : '').filter(Boolean).join(' / ')}`),
             asOf: '규칙 확인일 — 부대비용 계산(tax/cost/)과 같은 함수' };
           /* 화면 표(모든 후보 — AI 글 아래에 같은 숫자로) */
           const o1 = owns[0];
