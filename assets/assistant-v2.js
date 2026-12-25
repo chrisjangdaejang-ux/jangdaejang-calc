@@ -234,6 +234,10 @@
           const rf = regionFix(args.region); if (rf) { args.region = rf.region; if (T.TOOLS[name].args.dong && !args.dong) args.dong = rf.dong; else if (!T.TOOLS[name].args.dong) args.region = rf.region + ' ' + rf.dong; }
         }   // 청약 가점 범위(14~76점 등)도 사용자가 대충을 원할 때만 — 아니면 빠진 항목을 물음(ChatGPT 18:33 반례)   // '경우별 비교'(1·2·3주택 표)는 가정이 아니라 비교 — 통과
         /* 주소 번지: 서버가 AI 에 보내기 전 번지를 ○로 가림(개인정보) → 조회는 이 기기에서 사용자가 쓴 원래 주소로(v1 과 같은 방식 · 12/24 v2 매트릭스 '회진리 산 23번지'가 '주소를 찾지 못했어요') */
+        /* 지번으로 건물 찾기(대표 12/25 13:17): 서버가 AI 에 보내기 전 번지를 ○로 가리므로, 지번은 이 기기에서 사용자가 쓴 원래 글에서 — 동 바로 뒤 지번만(이번 문장 → 없으면 대화 앞 문장) */
+        if (name === 'lot_lookup') { const LT = root.JDJ_XLOT || (typeof require === 'function' ? (() => { try { return require('./asst-lot.js'); } catch (e) { return null; } })() : null);
+          const L = LT && LT.lotInText ? [t].concat(uAll.slice().reverse()).map(x => LT.lotInText(x)).find(Boolean) : null;
+          if (L) { args.jibun = (L.san ? '산 ' : '') + L.main + (L.sub ? '-' + L.sub : ''); if (!args.dong) args.dong = L.dong; } else if (!/\d/.test(String(args.jibun || ''))) delete args.jibun; }
         if (name === 'parcel_info') { const AP = root.JDJ_APARCEL || (typeof require === 'function' ? (() => { try { return require('./asst-parcel.js'); } catch (e) { return null; } })() : null);
           const pp = AP && ((AP.want && AP.want(t)) || (AP.parse && AP.parse(t))); if (pp && pp.addr) args.addr = pp.addr; }
         /* 후보 이름이 온 세금·비용 계산은 그 후보의 도구 값으로(값의 출처 = 도구 결과): 가격·면적, 부대비용의 전세는 신규 대표값(사례 1건·지어낸 값이면 뺌).
