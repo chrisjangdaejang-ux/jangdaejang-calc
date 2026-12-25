@@ -51,7 +51,7 @@
     const load = f => Promise.resolve(E.loadNR(f, q.code)).catch(() => null);
     const [RV, RO, RA, VB] = await Promise.all([load('rent/v'), load('rent/o'), load('rent'), load('villa')]);
     const B = new Map();
-    const realName = (name, jibun) => name && name !== jibun && !/^(산\s*)?\d+(-\d+)?$/.test(String(name).trim()) ? String(name).trim() : '';   // 엔진은 이름 없는 건물의 이름 칸에 지번을 넣음
+    const realName = (name, jibun) => { const n = String(name || '').replace(/\(\s*(산\s*)?\d+(-\d+)?\s*\)$/, '').trim(); return n && n !== jibun && !/^(산\s*)?\d+(-\d+)?$/.test(n) ? n : ''; };   // 이름 칸이 '(33-5)'처럼 괄호 지번이거나 끝에 '(지번)'이 붙은 것도 지번으로(villa-core nameOf 와 같은 규칙)   // 엔진은 이름 없는 건물의 이름 칸에 지번을 넣음
     const put = (kind, dong, jibun, name) => { const nm = realName(name, jibun), k = [kind, dong, normJ(jibun), nm].join('|'); if (!B.has(k)) B.set(k, { kind, dong, jibun: normJ(jibun), name: nm, bands: [] }); return B.get(k); };
     const scanRent = (doc, kind) => { if (!doc || !Array.isArray(doc.units)) return; const to = String(doc.to || '');
       doc.units.forEach(u => { if (!Array.isArray(u) || !dongOk(u[0])) return; const j = normJ(u[3]); if (!j || (j !== want && mainOf(j) !== wantMain)) return;

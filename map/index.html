@@ -38,14 +38,15 @@
 <script src="../assets/near-core.js?v=3"></script>
 <script src="../assets/fac-view.js?v=1"></script>
 <script src="../assets/mine-core.js?v=29"></script>
-<script src="../assets/rent-core.js?v=8"></script>
-<script src="../assets/offi-core.js?v=8"></script>
-<script src="../assets/villa-core.js?v=2"></script>
+<script src="../assets/rent-core.js?v=9"></script>
+<script src="../assets/offi-core.js?v=9"></script>
+<script src="../assets/villa-core.js?v=3"></script>
+<script src="../assets/asst-lot.js?v=3"></script>
 <script src="../assets/map-kinds.js?v=2"></script>
 <script src="../assets/map-core.js?v=10"></script>
 <script src="../assets/asst-deal-scope.js?v=10"></script>
 <script src="../assets/guide-core.js?v=82"></script>
-<script src="../assets/home-query.js?v=7"></script>
+<script src="../assets/home-query.js?v=8"></script>
 <script src="../assets/mapjump.js?v=4"></script>
 <script src="../assets/alerts-core.js?v=5"></script>
 <script src="../assets/watch-core.js?v=2"></script>
@@ -2434,6 +2435,60 @@ function bldRows(bq){
   }
   return h;
 }
+/* ---------- 지번으로 찾기(대표 12/25 13:17 '빌라 이름이 없으면 지번으로 표기하면 검색되게') ----------
+   '상계동 1118-25' · '1118-25' · '노원구 상계동 1118'(본번만 적으면 부번 있는 건물도 후보) → 아파트·오피스텔(지도 위치)·빌라(연립·다세대, 빌라 시세 화면)
+   규칙: assets/villa-core.js parseQ·jibunHit·dongHit 한 곳(매물 가격 확인·빌라 시세와 같은 함수). 단독·다가구·상가·건물·토지는 국토교통부가 지번을 가려 공개해 지번으로 찾을 수 없어요 */
+const VLF = {};
+function villaFile(g){ if (!VLF[g]) { VLF[g] = { st: 'wait' }; J(DATA + 'villa/' + g + '.json').then(j => { VLF[g] = j && Array.isArray(j.b) ? { st: 'ok', b: j.b } : { st: 'err' }; }).catch(() => { VLF[g] = { st: 'err' }; }); } return VLF[g]; }
+/* 지번 찾기 공통 함수: assets/asst-lot.js find(E, {code, dong, main, sub, san}) — AI 비서 도구 lot_lookup 과 같은 함수·같은 자료(연립·다세대·오피스텔·아파트 전월세 + 빌라 매매)라 두 곳 결과가 같아요 */
+const XLC = {}, XLF = {};
+const XLE = { loadNR: (f, code) => /^(rent|rent\/v|rent\/o|villa)$/.test(String(f)) && /^\d{5}$/.test(String(code)) ? (XLC[f + code] || (XLC[f + code] = J(DATA + f + '/' + code + '.json'))) : Promise.resolve(null) };
+function lotFind(g, P){
+  const X = window.JDJ_XLOT, k = g + '|' + (P.san ? '산' : '') + P.main + '-' + P.sub;
+  if (!XLF[k]) { XLF[k] = { st: 'wait' }; X.find(XLE, { code: g, dong: '', main: P.main, sub: P.sub, san: P.san }).then(r => { XLF[k] = r && r.ok ? { st: 'ok', r } : { st: 'err' }; }, () => { XLF[k] = { st: 'err' }; }); }
+  return XLF[k];
+}
+function jibunSearch(q){
+  const V = window.JDJ_VILLA, X = window.JDJ_XLOT, out = { on: false, wait: 0, rows: [] };
+  if (!V || !V.parseQ || !X || !X.find) return out;
+  const p = V.parseQ(q); if (!p.jibun) return out;
+  const P = X.parseJibun(p.jibun); if (!P) return out;
+  out.on = true;
+  const B = bjdDict(); if (B === 'wait') { out.wait++; return out; }
+  let gs = [];
+  if (p.dong && B && B !== 'err' && MB) {
+    const sggs = p.sgg ? p.sgg.split(' ').map(w => MB.sggHits(B, w, '')).reduce((a, x) => a.length ? a.filter(c => x.includes(c)) : x, []) : [];
+    gs = MB.dongHits(B, p.dong.split(/(?<=[읍면])/).pop(), sggs.length ? sggs : null, '').map(x => x.g);
+    if (!gs.length) gs = MB.dongHits(B, p.dong, sggs.length ? sggs : null, '').map(x => x.g);
+  } else if (MAP) { const ix = pmIndex(); if (ix === 'wait') { out.wait++; return out; } gs = (ix && typeof ix === 'object' ? C.gusIn(ix, MAP.bounds(), 0) : bGusIn(MAP.bounds(), 0, 0.02)).slice(0, 3); }   // 동 없이 번지만: 지금 보는 곳(구 상자가 화면과 겹치는 곳)
+  gs = [...new Set(gs)].slice(0, 6);
+  const sdn = g => ((IX.sido.find(s => s.id === sdOfCode(g)) || {}).short || ''), gn = g => sggName(g) || ((B && B.g) || {})[g] || '';
+  const okv = K ? kIndex('o') : null;
+  for (const g of gs) {
+    const F = lotFind(g, P); if (F.st === 'wait') { out.wait++; continue; } if (F.st !== 'ok') continue;
+    const list = F.r.exact.map(b => [0, b]).concat(F.r.same_main.map(b => [2, b])).filter(x => V.dongHit(x[1].dong, p.dong));
+    if (!list.length) continue;
+    /* 누르면 갈 곳: 아파트 → 지도 단지 카드 · 오피스텔 → 지도 건물 · 연립·다세대 → 빌라 시세 그 건물(없으면 빌라 전월세 화면) */
+    const sd = sdOfCode(g); if (list.some(x => x[1].kind === '아파트') && ensure([sd])) out.wait++;
+    if (list.some(x => x[1].kind === '오피스텔') && okv && typeof okv === 'object' && okv[g]) out.wait += ensureK('o', [g]);
+    const VF = list.some(x => x[1].kind === '연립·다세대') ? villaFile(g) : null;
+    for (const [r, b] of list) {
+      const sub = `${sdn(g)} ${gn(g)} · ${b.kind}${b.no_name ? ' · 건물 이름 없음' : ''}${b.sale && b.sale.last && b.sale.last.price ? ` · 최근 매매 ${wonM(b.sale.last.price)}${b.sale.last.date ? '(' + String(b.sale.last.date).slice(0, 4) + '.' + String(b.sale.last.date).slice(4, 6) + ')' : ''}` : ''}`;
+      let btn = '';
+      if (b.kind === '아파트') { const S2 = SD[sd], d = S2 && S2.st === 'ok' ? S2.list.find(x => x.code === g && V.dongHit(x.dong, b.dong) && V.jibunHit(x.jibun, { jibun: b.jibun }) === 0) : null; if (d) btn = `data-sd="${d.sd}" data-k="${esc(d.key)}"`; }
+      else if (b.kind === '오피스텔') { const XO = KX.o[g], it = XO && XO.st === 'ok' ? XO.items.find(x => V.dongHit(x.dong, b.dong) && V.jibunHit(x.jibun, { jibun: b.jibun }) === 0) : null; if (it) btn = `data-kk="${esc(it.key)}"`; }
+      else { const vb = VF && VF.st === 'ok' ? VF.b.find(x => V.dongHit(x.d, b.dong) && V.jibunHit(x.j, { jibun: b.jibun }) === 0) : null;
+        btn = `data-href="${esc(JB.SITE + (vb ? 'mine/?t=v&vg=' + encodeURIComponent(g) + '&vb=' + encodeURIComponent(V.keyOf(vb)) : 'jeonse/?k=v&g=' + encodeURIComponent(g)))}"`; }
+      if (!btn) btn = `data-href="${esc(JB.SITE + (b.kind === '아파트' ? 'jeonse/?k=a&g=' : 'jeonse/?k=o&g=') + encodeURIComponent(g))}"`;
+      const t = KTAG(b.kind === '아파트' ? 'a' : b.kind === '오피스텔' ? 'o' : 'v');
+      out.rows.push({ r, n: (b.sale && b.sale.n) || b.bands.length, html: `<li><button type="button" ${btn}><b>${t.tag ? `<i class="ktag" style="background:${t.c}">${esc(t.tag)}</i> ` : ''}${esc(b.label)}</b><small>${esc(sub)}</small></button></li>` });
+    }
+  }
+  if (out.rows.some(x => x.r === 0)) out.rows = out.rows.filter(x => x.r === 0);   // 부번까지 맞는 건물이 있으면 그것만(본번만 같은 건물은 본번만 적었을 때 후보 — AI 비서 lot_lookup 과 같게)
+  out.rows.sort((a, b) => a.r - b.r || b.n - a.n);
+  out.gs = gs; out.p = p;
+  return out;
+}
 /* ---------- 통계 찾기(assets/stats-index.js — 통계 모음·첫 화면 찾기 칸과 같은 색인): '강남구 미세먼지'·'다가구 수익률 노원구'처럼 통계를 찾는 말이면 맨 위에.
    지도 '지역 분석' 층이 있는 통계는 그 층을 그 지역으로 열고, 없는 통계는 통계 모음에서 그 지역으로 바로 보기 ---------- */
 let STX = null, STRB = null, STRI = null;
@@ -2463,9 +2518,28 @@ async function runSearch(){
   if (sx && sx.only) { out._wh = ''; out.innerHTML = sx.html; if (openSearchQuery === q) { openSearchQuery = ''; const b0 = out.querySelector('button'); if (b0) b0.click(); } return; }
   const sq = sidoFromQuery(q), ids = sq ? [sq.id] : [...new Set([centerSido(), ...Object.keys(SD).filter(id => SD[id].st === 'ok')].filter(Boolean))];
   const text = sq ? sq.rest : q;
+  { const jq = jibunSearch(q);
+    if (jq.on) {
+      const note = '<li class="msg">단독·다가구·상가·건물·토지 거래는 국토교통부가 지번을 가려 공개해서 지번으로는 찾을 수 없어요. 동 이름으로 찾으면 동네 거래를 보여 드려요.</li>';
+      if (jq.wait && !jq.rows.length) { const wh = '<li class="msg">지번으로 찾는 중이에요… 이 시·군·구 실거래 자료를 받고 있어요(큰 구는 몇 초 걸려요).</li>'; if (out._wh !== wh) { out.innerHTML = wh; out._wh = wh; } clearTimeout(qt); qt = setTimeout(runSearch, 300); return; }
+      out._wh = '';
+      const head = jq.rows.length ? '' : `<li class="msg">'${esc(q)}' 지번의 아파트·오피스텔·빌라 거래를 ${jq.gs && jq.gs.length ? '' : '지금 보는 곳에서 '}찾지 못했어요. 동 이름을 함께 적어 주세요(예: ○○동 123-4).</li>`;
+      const parcel = window.JDJ_PSEARCH && /[가-힣](동|리|가)\s*(산\s*)?\d/.test(q) ? `<li><button type="button" data-parcel="1"><b>${esc(q)} 땅 정보 보기</b><small>공시지가·용도지역·토지이용계획(필지 상세)</small></button></li>` : '';
+      if (!jq.wait && !jq.rows.length && parcel && openSearchQuery === q && window.JDJ_PSEARCH.tryGo) { openSearchQuery = ''; window.JDJ_PSEARCH.tryGo(q); return; }   // Enter + 건물이 없으면 예전처럼 필지 상세로
+      showSearchResults(out, q, head + jq.rows.slice(0, 12).map(x => x.html).join('') + (jq.wait ? '<li class="msg">다른 종류도 찾는 중이에요…</li>' : '') + parcel + note);
+      if (jq.wait) { clearTimeout(qt); qt = setTimeout(runSearch, 400); }
+      return;
+    } }
+  const bq = bldSearch(q), bh = bldRows(bq);                         // 상가·건물·토지 동 요약(동·용도·종류) — '전체'·'상가·건물'·'토지'
+  /* 용도·종류·지목을 적은 검색('청송 임야'·'논현동 근린생활')은 상가·건물·토지만 찾음 — 오피스텔·빌라·단독 구 파일 수백 개와 아파트 목록을 받느라
+     운영에서 결과가 8초 넘게 늦던 것(12/25 운영 확인: 청송 임야 7.9초, 그사이 pmap 168개 받음) */
+  const bOnly = !!(bq.q && window.JDJ_MAPB && JDJ_MAPB.wants(bq.q));
+  if (bOnly) {
+    if (bq.wait) { const wh = '<li class="msg">상가·건물·토지 자료를 불러오는 중이에요…</li>'; if (out._wh !== wh) { out.innerHTML = wh; out._wh = wh; } clearTimeout(qt); qt = setTimeout(runSearch, 300); return; }
+    out._wh = ''; showSearchResults(out, q, bh + regionRows(q).map(regionRow).join('')); return;
+  }
   const w1 = ensure(ids), w2 = ensurePrice(ids), w3 = pmIndex() === 'wait' ? 1 : 0;   // 구 색인(작음)이 있어야 시세 목록 단지도 지도로 엶
   const kq = kindSearch(text, ids);                                   // 오피스텔(이름·동·지번)·빌라·단독 동(동 이름) — 고른 종류만
-  const bq = bldSearch(q), bh = bldRows(bq);                         // 상가·건물·토지 동 요약(동·용도·종류) — '전체'·'상가·건물'·'토지'
   if (w1 || w2 || w3 || kq.wait || bq.wait) {
     /* 상가·건물·토지를 찾는 말(용도·종류·지목)이고 그 결과가 먼저 준비됐으면 바로 보여 줌 — 운영 화면에서 아파트 단지 목록(큰 파일)을 다 받을 때까지 '불러오는 중'만 보이던 것(12/25 운영 확인) */
     const early = bq.want && !bq.wait && bq.list.length;
@@ -2562,6 +2636,7 @@ $('sres').addEventListener('click', e => {
     if (window.jdjStat) jdjStat('feature_use', { feature: 'map_search_stat' }); return; }
   const sh = e.target.closest('button[data-sth]'); if (sh) { if (window.jdjStat) jdjStat('feature_use', { feature: 'map_search_stat' }); location.href = sh.dataset.sth; return; }
   const rg = e.target.closest('button[data-rlat]'); if (rg) { $('sres').innerHTML = ''; $('q').blur(); MAP.setView(+rg.dataset.rlat, +rg.dataset.rlng, +rg.dataset.rz); if (window.jdjStat) jdjStat('feature_use', {feature:'map_search_region'}); return; }
+  if (e.target.closest('button[data-parcel]')) { if (window.JDJ_PSEARCH) window.JDJ_PSEARCH.tryGo($('q').value); return; }
   const bk = e.target.closest('button[data-bk]');
   if (bk) { const it = bItemByKey(bk.dataset.bk); if (!it) return; const q = MB.parse($('q').value);
     if (!K.shows(S.kd, it.kind) || S.mode !== 'price' || S.dl !== 's') { S.kd = it.kind; S.mode = 'price'; S.dl = 's'; drawControls(); legend(); }
@@ -2707,6 +2782,6 @@ init();
 </script>
 <script src="../assets/ads-proto.js?v=3" data-page="map" defer></script>
 <script src="../assets/ad-slot.js?v=10" defer></script>
-<script src="../assets/parcel-search.js?v=6" defer></script><script>/* #493 지도 검색칸에 지번·도로명 주소를 적으면 필지 상세로(주소는 탭 안에만) */ window.addEventListener('load', function () { try { window.JDJ_PSEARCH && window.JDJ_PSEARCH.hook(document.getElementById('q')); } catch (e) {} });</script>
+<script src="../assets/parcel-search.js?v=7" defer></script><script>/* #493 지도 검색칸에 지번·도로명 주소를 적으면 필지 상세로(주소는 탭 안에만) — 단 '동 + 번지'는 먼저 건물(아파트·오피스텔·빌라)을 찾고 없으면 필지 상세(runSearch · 대표 12/25 13:17) */ window.JDJ_PSEARCH_SKIP = function (v) { var V = window.JDJ_VILLA, p = V && V.parseQ ? V.parseQ(v) : null; return !!(p && p.jibun); }; window.addEventListener('load', function () { try { window.JDJ_PSEARCH && window.JDJ_PSEARCH.hook(document.getElementById('q')); } catch (e) {} });</script>
 </body>
 </html>
