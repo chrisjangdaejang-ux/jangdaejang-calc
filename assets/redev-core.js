@@ -44,6 +44,8 @@
   function groupName(D, g) { return (D.groups && D.groups[g]) || g; }
   function started(z) { var h = z.h || []; for (var i = 0; i < h.length; i++) if (h[i][0] === 10) return h[i][1]; return null; }
 
+  /* 시·도 줄임말(12/25 화면 실사용 시험: '경북 구미…'·'충북 사모1' 처럼 줄여 쓰면 0곳) — 이름에 줄임말이 그대로 들어 있지 않은 곳만 */
+  var SIDO_SHORT = { '경상북도': '경북', '경상남도': '경남', '충청북도': '충북', '충청남도': '충남', '전라북도': '전북', '전라남도': '전남', '전남광주통합특별시': '전남 광주', '강원도': '강원' };
   /* 거르기: o = {type: ''|코드|'sh', stage: ''|SG 코드, gu: ''|구코드, mv: bool(이주 주변 자료 있는 곳만), ok: bool(맞힌 기록 있는 예상만), q: 이름} */
   function filter(zs, o) {
     o = o || {};
@@ -59,7 +61,7 @@
       if (o.mv && !(z.mv && z.mv.r && z.mv.r.length)) return false;
       if (o.ok && !(z.sp && z.sp.ok && z.sp.y)) return false;
       if (words) {
-        var haystack = key([z.n, z.umd, z.gn, z.sido, o.searchTypes[z.t]].filter(Boolean).join(' '));
+        var haystack = key([z.n, z.umd, z.gn, z.sido, SIDO_SHORT[z.sido] || '', o.searchTypes[z.t]].filter(Boolean).join(' '));
         return words.every(function (word) { return haystack.indexOf(word) >= 0; });
       }
       return !q || (z.n + (z.umd || '') + (z.gn || '')).replace(/\s/g, '').indexOf(q) >= 0;
