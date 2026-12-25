@@ -1334,7 +1334,7 @@
     const lastB = (info0.turns || []).filter(x => x && x.r === 'b').map(x => String(x.t || '')).pop() || '';
     const supply = /\d/.test(String(t || '')) && /(알려\s*주|알려주|어떻게\s*되|인가요\s*\?|있으신가요|몇\s*(년|명|개월)|아니라|아니고)/.test(lastB + ' ' + String(t || ''));   // 비서가 물은 값을 답한 말·고쳐 말한 값('3년이 아니라 4년')도 계산 질문
     const numCalc = /\d/.test(String(t || '')) && (r.results || []).some(x => x && /^(chungyak|acq_tax|transfer_tax|loan_limit|afford|switch_funds)$/.test(x.tool) && x.r && x.r.ok && (x.r.calcView || (x.r.value && x.r.value.calcView)));   // 숫자를 말한 이어 묻기('무주택 3년이고 부양가족 1명')로 계산이 된 턴
-    const calcViews = numCalc || supply || CALC_Q.test(String(t || '')) || (String(t || '').length <= 30 && /(말고|는\s*[?？]?$|은\s*[?？]?$|도\s*[?？]?$|어때|바꾸|바꿔)/.test(String(t || '')) && CALC_Q.test(lastU)) ? calcViewsOf(r.results) : [];   // '해운대 말고 수영구는?'처럼 앞 계산 질문을 이어 바꾸는 짧은 말도 계산
+    const calcViews = numCalc || supply || CALC_Q.test(String(t || '')) || (String(t || '').length <= 30 && /(말고|는\s*[?？]?$|은\s*[?？]?$|도\s*[?？]?$|어때|바꾸|바꿔)/.test(String(t || '')) && CALC_Q.test(lastU)) ? calcViewsOf((r.results || []).filter(x => !(x && x.tool === 'region_lease' && !/(수익|월세|임대\s*수입)/.test(String(t || ''))))) : [];   /* 수익률 예시 카드는 수익률·월세를 물었을 때만 — v2 와 같게(12/25 점검 #654-5 '대구 수성구 빌라 전세 2억 안전해?'에 수익률 카드) */   // '해운대 말고 수영구는?'처럼 앞 계산 질문을 이어 바꾸는 짧은 말도 계산
     if (calcViews.length) { msg.hy.calcViews = calcViews; msg.hy.t = stripCalcDupMd(msg.hy.t, calcViews); }
     /* 12/22 대표 22:08 구조화 답: 그래프용 자료(도구 값만 — answer-schema chartsOf)·질문 성격 판단용 도구 이름 */
     { const ch = AS() ? AS().chartsOf(r.results) : []; if (ch.length) msg.hy.charts = ch; msg.hy.tools = (r.results || []).map(x => x && x.tool).filter(Boolean).slice(0, 12); }
@@ -1364,7 +1364,7 @@
     if (rvr) { const v = rvr.r.value; msg.hy.tbl = { cap: v.cap || '재건축·재개발 투자 어림 — 추정, 가정은 아래', head: ['항목'].concat(v.cols || []), rows: v.rows, note: v.tnote || '' }; msg.hy.assume = (rvr.r.assume || []).slice(0, 6); }
     /* calc #411(대표 12/20 09:59): 거래 관련 답에는 중간값 하나가 아니라 최근 계약 5건·기간별 거래 수·3.3㎡당·[최근 거래 더 보기] — 도구가 준 표가 있으면 그대로, 없으면 종류·지역이 정해진 도구에서 공개 파일로 만들어 붙임(AI 호출 추가 없음) */
     if (!msg.hy.tradeTables) { const own = (r.results || []).filter(x => x && x.r && x.r.ok && Array.isArray(x.r.tradeTables) && x.r.tradeTables.length).pop(); if (own) msg.hy.tradeTables = own.r.tradeTables; }
-    if (!msg.hy.tradeTables) { const TLx = TLS(), tt = await autoTrades(r.results, E, TLx && TLx.monthsOf ? TLx.monthsOf(t) : 0).catch(() => null); if (tt && tt.length) msg.hy.tradeTables = tt; }
+    if (!msg.hy.tradeTables) { const TLx = TLS(), tt = await autoTrades(r.results, E, TLx && TLx.monthsOf ? TLx.monthsOf(t) : 0, t).catch(() => null); if (tt && tt.length) msg.hy.tradeTables = tt; }
     const pr0 = (r.results || []).filter(x => x && x.tool === 'parcel_info' && x.r && x.r.parcelSt).pop(), pst = pr0 ? pr0.r.parcelSt : null;
     if (pr0 && pr0.r.parcelAsk && !/[?？]/.test(String(msg.hy.t || '').trim().slice(-200))) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n' + pr0.r.parcelAsk;   // 정확도를 높일 질문 하나는 끝에
     return { msgs: [msg], hst: pst || hst || null, trace: { chat: 1, provider: 'server', live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed || 0, dropped0: r.dropped0 || [], tools: r.results.map(x => x.tool), pick: r.pick, res: r.results.map(x => ({ tool: x.tool, args: x.args, r: x.r })).concat((r.cands || []).filter(c => !r.results.some(x => x.pre && x.tool === c.tool && JSON.stringify(x.args) === JSON.stringify(c.args))).map(c => ({ tool: c.tool, args: c.args, r: c.r, cand: 1 }))), lat: r.lat || null, pre: r.results.filter(x => x.pre).length, cand: (r.cands || []).length } };   // v18 lat(서버 왕복별 ms·도구 ms·미리 계산 ms)·pre(미리 계산으로 붙인 도구 수)   // v101 res: 도구 결과(두 AI 실제 AI 시험 채점 — 숫자 근거 대조용, 화면에는 안 보임)
@@ -1416,8 +1416,13 @@
     nonres_rank: { building: 'bldg', shop: 'comm', offi: 'offi', villa: 'villa', house: 'house' },
     region_rank: { '': 'apt' }, price_trend: { '': 'apt' }, villa_gap: { '': 'villa' }
   };
-  async function autoTrades(results, E, months) {
+  async function autoTrades(results, E, months, q) {
     const L = TLS(), AR = ARK(); if (!L || !AR || !E || !E.loadAux) return null;
+    /* 질문과 관계없는 거래 표 막기(12/25 사용자 점검 #654-5: 가평 '땅값만 따로 알려줘'·'?'에 '가평군 아파트 기간별 거래' 표가 붙던 것):
+       질문 글이 있으면 ① 글자가 거의 없는 말('?'·'응')에는 붙이지 않고 ② 질문이 말한 부동산 종류와 표 종류가 다르면 붙이지 않음 */
+    if (q != null) { const qs = String(q || ''), core = qs.replace(/[^가-힣A-Za-z0-9]/g, '');
+      if (core.length < 3 && !/^(응|네|예|어|그래|좋아|ㅇㅇ)/.test(core)) return null;   // '응·네'는 바로 앞 제안(거래 흐름 볼까요?)에 대한 답 — 그대로
+      q = qs; }
     const R = (results || []).filter(x => x && x.tool);
     if (R.some(x => x.tool === 'cy_scores' || x.tool === 'chungyak')) return null;   // 청약 답에는 매매 거래 표를 붙이지 않음(대표 12/20 정정)
     let hit = R.filter(x => x.r && x.r.ok && TRADE_KIND[x.tool]).map(x => ({ x, k: TRADE_KIND[x.tool][String((x.args || {}).kind || '')] })).filter(o => o.k).pop();
@@ -1428,8 +1433,12 @@
         const dm = /([가-힣]{1,6}\d?(?:동|읍|면|가))(?=\s|$)/.exec(q.replace(/(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)\S*\s*/, ''));
         if (k) hit = { x: { tool: 'market_lookup', args: { region: q.replace(/(아파트|오피스텔|빌라|다세대|연립|단독주택|단독|다가구|매매|전세|월세|전월세|시세|실거래|최근|거래|가격|얼마|알려\s*줘|어때|요즘)\S*/g, ' ').replace(/\s+/g, ' ').trim(), dong: dm ? dm[1] : '' } }, k }; } }
     if (!hit) return null;
+    if (q != null) { const said = KIND_SAID.filter(([re]) => re.test(q)).reduce((a, [, ks]) => a.concat(ks), []); if (said.length && said.indexOf(hit.k) < 0) return null; }
     return tradesFor(hit.k, Object.assign({}, hit.x.args || {}, months ? { months } : {}), E);
   }
+  /* 질문 속 부동산 종류 → 붙여도 되는 거래 표 종류(trade-list KINDS 열쇠) */
+  const KIND_SAID = [[/(땅|토지|임야|농지|대지|전원주택|집\s*지)/, ['land']], [/(상가|사무실|구분\s*상가)/, ['comm']], [/(건물|빌딩|꼬마)/, ['bldg']], [/(공장|창고)/, ['factory']],
+    [/(단독|다가구)/, ['house', 'hrent']], [/(빌라|다세대|연립)/, ['villa', 'vrent']], [/오피스텔/, ['offi', 'orent']], [/(분양권|입주권)/, ['presale']], [/아파트/, ['apt', 'rent']]];
   /** 종류(trade-list KINDS)·지역(region)·동(dong) → 최근 거래 표 묶음(기간별 거래 수·중간값 + 최근 계약) | null — 도구 area_trades 도 같은 함수(engine #333 실거래 도구화) */
   async function tradesFor(k, a, E) {
     const L = TLS(), AR = ARK(); if (!L || !AR || !E || !E.loadAux || !L.KINDS[k]) return null;
