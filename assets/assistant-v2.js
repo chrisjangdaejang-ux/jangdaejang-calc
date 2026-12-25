@@ -222,8 +222,13 @@
     let LASTC = [];   // 가장 최근 후보 찾기 결과의 후보 순서(후보 전부 계산 — closing_costs all)
     const candPut = results => (results || []).forEach(x => { if (!x || x.tool !== 'budget_search' || !x.r || !x.r.value || !Array.isArray(x.r.value.items)) return; LASTC = x.r.value.items.filter(it => it && typeof it.apt === 'string' && +it.price > 0).map(it => it.apt.trim());
       x.r.value.items.forEach(it => { if (!it || typeof it.apt !== 'string' || !(+it.price > 0)) return; const k = it.apt.trim(); const prev = CANDS.get(k);
-        CANDS.set(k, { apt: k, dong: it.dong || '', code: it.code || '', price: +it.price, area: +it.area || undefined, jeonse_med: it.jeonse_med != null ? +it.jeonse_med : undefined, one: it.jeonse_one && +it.jeonse_one.dep > 0 ? +it.jeonse_one.dep : undefined, dup: !!(prev && (prev.dong !== (it.dong || '') || prev.code !== (it.code || ''))) }); }); });
-    const candLine = () => { const a = [...CANDS.values()].filter(c => !c.dup).slice(-10); return a.length ? '이 대화의 후보(도구 값 — 세금·비용 계산은 이 가격·면적·전세로): ' + JSON.stringify(a.map(c => ({ apt: SAFE(c.apt), dong: c.dong ? SAFE(c.dong) : undefined, area: c.area, price: c.price, jeonse_med: c.jeonse_med }))) : ''; };   // 직전 답의 { key: 답 앞부분, ctx: 도구·조건·후보 요약 } — 이 대화 화면 안에서만(저장 안 함)
+        CANDS.set(k, { apt: k, dong: it.dong || '', code: it.code || '', price: +it.price, area: +it.area || undefined, jeonse_med: it.jeonse_med != null ? +it.jeonse_med : undefined, jr_pct: it.jr_pct != null ? +it.jr_pct : undefined, one: it.jeonse_one && +it.jeonse_one.dep > 0 ? +it.jeonse_one.dep : undefined, dup: !!(prev && (prev.dong !== (it.dong || '') || prev.code !== (it.code || ''))) }); }); });
+    const candLine = () => { const a = [...CANDS.values()].filter(c => !c.dup).slice(-10); return a.length ? '이 대화의 후보(도구 값 — 세금·비용 계산은 이 가격·면적·전세로): ' + JSON.stringify(a.map(c => ({ apt: SAFE(c.apt), dong: c.dong ? SAFE(c.dong) : undefined, area: c.area, price: c.price, jeonse_med: c.jeonse_med, jr_pct: c.jr_pct }))) + JRANK(a) : ''; };
+    /* 전세가율 순위(12/25 점검 #654-7 '그 중에 전세가율 낮은 곳은?' → 표에는 대림 54%인데 본문 '대림 약 60%'·더 낮은 대동타운 54%·두산1차 55% 를 두고 엉뚱한 곳):
+       표의 전세가율(jr_pct, 단지 자료 어림)로 미리 줄 세워 넘김 — AI 가 순위·값을 표와 같게 쓰도록. 실제 신규 전세 기준 비율(전세 중간값 ÷ 매매)은 따로 */
+    const JRANK = a => { const j = a.filter(c => c.jr_pct > 0).sort((x, y) => x.jr_pct - y.jr_pct); if (j.length < 2) return '';
+      const real = a.filter(c => c.jeonse_med > 0 && c.price > 0).map(c => ({ apt: c.apt, p: Math.round(c.jeonse_med / c.price * 1000) / 10 })).sort((x, y) => x.p - y.p);
+      return `\n후보 전세가율 낮은 순(표와 같은 값 jr_pct — 순위·값은 이대로): ${j.map(c => `${SAFE(c.apt)} ${c.jr_pct}%`).join(' < ')}` + (real.length >= 2 ? `\n(참고: 같은 평형 신규 전세 중간값 ÷ 매매 = 실거래 기준 비율 낮은 순: ${real.map(x => `${SAFE(x.apt)} ${x.p}%`).join(' < ')} — 이 값을 쓰면 '실거래 신규 전세 기준'이라고 밝힘)` : ''); };   // 직전 답의 { key: 답 앞부분, ctx: 도구·조건·후보 요약 } — 이 대화 화면 안에서만(저장 안 함)
     /** 도구 결과 → 다음 턴에 넘길 짧은 사실(도구·인자·머리말·후보 6곳 핵심 값) */
     const CTX_OK = { deal: 1, kind: 1, region: 1, dong: 1, gu: 1, code: 1, max: 1, min: 1, area: 1, sort: 1, n: 1, topic: 1, metric: 1, price: 1, houses: 1, mode: 1, status: 1, jr_min: 1, jr_max: 1, gap_max: 1, deposit_max: 1, rent_max: 1, name: 1, zone: 1, zones: 1, period: 1, budget: 1, station: 1, over85: 1, first: 1, type: 1, own: 1, jeonse: 1, apt: 1 };   // no(번호) 칸은 넘기지 않음(독립 검증 05:33 — 필요 없는 칸 제거)
     /* ctx 글자 값 공통 정리(독립 검증 5차 판정: 후보 no·apt·name·단지 문자열 경로 재점검) — 사용자 글이 섞여 들어와도 다음 턴 요청에 개인정보가 나가지 않게 */
@@ -311,6 +316,10 @@
         if (name === 'transfer_tax') { const TX = HOLD_RS([t].concat(uAll.slice().reverse()));
           if (TX.hold != null) { args.hold_months = TX.hold; delete args.acq; }
           if (TX.rs != null) { args.rs_months = TX.rs; delete args.live; } }
+        /* 앞 후보의 평형 이어 쓰기(12/25 점검 #654-7 '거기 최근 실거래 보여줘' → 후보 59㎡ 가 84㎡ 로 바뀜): 이번 말에 면적·평형을 말하지 않았으면 후보 표의 전용면적으로 */
+        if (name === 'recent_trades' && args.danji && typeof args.danji.apt === 'string' && !/(\d+\s*(㎡|m2|제곱|평)|평형|소형|대형|중형)/.test(t)) {
+          const c0 = CANDS.get(String(args.danji.apt).trim()); if (c0 && !c0.dup && c0.area > 0) args.area = Math.round(c0.area);
+        }
         if (name === 'parcel_info') { const AP = root.JDJ_APARCEL || (typeof require === 'function' ? (() => { try { return require('./asst-parcel.js'); } catch (e) { return null; } })() : null);
           const pp = AP && ((AP.want && AP.want(t)) || (AP.parse && AP.parse(t))); if (pp && pp.addr) args.addr = pp.addr; }
         /* 후보 이름이 온 세금·비용 계산은 그 후보의 도구 값으로(값의 출처 = 도구 결과): 가격·면적, 부대비용의 전세는 신규 대표값(사례 1건·지어낸 값이면 뺌).
