@@ -39,7 +39,7 @@
 <script src="../assets/fac-view.js?v=1"></script>
 <script src="../assets/mine-core.js?v=29"></script>
 <script src="../assets/rent-core.js?v=9"></script>
-<script src="../assets/offi-core.js?v=9"></script>
+<script src="../assets/offi-core.js?v=10"></script>
 <script src="../assets/villa-core.js?v=3"></script>
 <script src="../assets/asst-lot.js?v=3"></script>
 <script src="../assets/map-kinds.js?v=3"></script>
@@ -61,9 +61,9 @@
 <script src="../assets/bldmap-core.js?v=4"></script>
 <script src="../assets/bldmap.js?v=6"></script>
 <script src="../assets/map-bld.js?v=1"></script>
-<script src="../assets/map-stats.js?v=2"></script>
-<script src="../assets/stats-catalog.js?v=9"></script>
-<script src="../assets/stats-index.js?v=2"></script>
+<script src="../assets/map-stats.js?v=3"></script>
+<script src="../assets/stats-catalog.js?v=10"></script>
+<script src="../assets/stats-index.js?v=3"></script>
 <script src="../assets/sale-status.js?v=1"></script>
 <script src="../assets/agents.js"></script>
 <script src="../assets/ads.js?v=7"></script>
@@ -1468,8 +1468,9 @@ function openGuCard(code, gs){
 const MST = window.JDJ_MAPST, XIND = MST ? MST.LAYERS : [], ALLIND = RC.IND.concat(XIND), isX = id => !!(MST && MST.isLayer(id));
 const XV = {};                       // 'id|구' → 결과 | 'wait' | null
 const xSido = () => !!(isX(REG.ind) && (MST.layerOf(REG.ind) || {}).unit === 'sido');   // 분양가·청약 가점: 시·도 단위 — 시·도 하나에 하나(구 동그라미로 그리지 않음)
-const XHAS = new Set(XIND.filter(l => l.kind !== 'ml').map(l => l.id));   // 점 층(미세먼지·지하철 승하차)도 바로 — 공개 파일이라 칩을 누를 때만 받아요   // 요약 파일 층은 파일에 값이 있을 때만 칩을 보임
-if (MST) Promise.all(XIND.filter(l => l.kind === 'ml').map(l => MST.has(l.id).then(h => { if (h) XHAS.add(l.id); }))).then(() => { if (S.mode === 'reg') { drawControls(); regPanel(); render(); } });
+const xChk = l => l.kind === 'ml' || l.kind === 'wide' || !!l.chk;   // 파일에 값이 있을 때만 칩을 보이는 층(요약 파일·생활인구·무주택)
+const XHAS = new Set(XIND.filter(l => !xChk(l)).map(l => l.id));   // 요약 파일 층은 파일에 값이 있을 때만 칩을 보임
+if (MST) Promise.all(XIND.filter(xChk).map(l => MST.has(l.id).then(h => { if (h) XHAS.add(l.id); }))).then(() => { if (S.mode === 'reg') { drawControls(); regPanel(); render(); } });
 let XT = 0;
 function xStat(id, code, name){
   const k = id + '|' + code;
