@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v233 변경 요약 한 줄(건물 에너지 빈 결과 — 12/26 운영 확인): bldEnergyOf 가 공식 요청 변수만(platGbCd 뺌)·최근 12개월 한 번에·bldEnergy&diag=1 진단(달별 상태·건수·칸 이름). 되돌리기: v232.
  * v232 변경 요약 한 줄(대표 12/26 05:20·05:28 개별 부동산 검색): landAddr 가 xy(경도,위도)로도 필지를 찾음(카카오 좌표→법정동 코드·지번, 저장 없음)·응답에 표시용 좌표·숫자 든 리(창선1리) · 새 조회 action=bldEnergy(건물 에너지) · apiProbe 실패 응답 앞부분(키 가림). 되돌리기: v231.
  * v231 변경 요약 한 줄(12/26 남은 점 3가지 — 생활권 이름·전세 끼고 사기·시·도 다가구 월세): LLM_SYS 규칙 59(생활권 이름은 region 에 그대로 → 화면이 법정동으로·place_note, 전세 끼고 사면 closing_costs(price·jeonse) 숫자 표, 시·도 다가구 월세는 구·군별 가운데값 먼저, 시세 첫 문장에 최근 계약일, 구분상가는 지번·건물 이름으로 lot_lookup, 지번 가림 거래는 금액(신고 실거래)·위치(추정) 구분). 비용 변화 없음. 되돌리기: 앞 판(#677 v229·#660 v230 뒤).
  * v230 변경 요약 한 줄(대표 12/26 05:02 '개인정보처리방침 지금 바로 적용 · 2번 그렇게' — calc #654·#660): 고객 제보 목록 rptList 는 접수번호·유형·화면 이름만 내보냄(글·캡처·마지막 질문·앱 버전·화면 폭은 서버에만 90일), 캡처 내려받기(shot) 없앰.
@@ -990,7 +991,7 @@ function doGet(e) {
   if (act === 'leadConfig') return out(ldDispatch({ action: 'leadConfig' }));      // v77 분양 상담 연결 열림 여부·단가
   if (act === 'guardConfig') return out(jgConfig());                                 // v73 지킴이 열림 여부·가격
   if (act === 'landParcel') return out(landParcel(e.parameter));                  // v83 토지 필지 카드(engine #155)
-  if (act === 'bldEnergy') { const pn = String((e.parameter || {}).pnu || '').replace(/\D/g, ''); const en = /^\d{19}$/.test(pn) ? bldEnergyOf(pn) : null; return out(en ? Object.assign({ ok: true }, en) : { ok: false }); }   // 개별 부동산 상세 — 건물 에너지(건축HUB, 6시간 기억, 저장·기록 없음)
+  if (act === 'bldEnergy') { const pn = String((e.parameter || {}).pnu || '').replace(/\D/g, ''), dg = String((e.parameter || {}).diag || '') === '1'; const en = /^\d{19}$/.test(pn) ? bldEnergyOf(pn, dg) : null; return out(en ? Object.assign({ ok: !!(en.elec || en.gas) }, en) : { ok: false }); }   // diag=1: 달별 응답 상태·건수·칸 이름(값 없는 진단 — 공개 건물 자료)   // 개별 부동산 상세 — 건물 에너지(건축HUB, 6시간 기억, 저장·기록 없음)
   if (act === 'landAddr') return out(landAddr(e.parameter));                      // v109 주소 → 필지 공적 정보(내 비서 parcel_info)
   if (act === 'landProbe') return out(landProbe(e.parameter));                    // v109 배포 확인(건수만)
   if (act === 'apiProbe') return out(apiProbe());                                 // v117 활용신청 자료 확인(값 없이 상태·칸 이름만)
@@ -14792,24 +14793,35 @@ function apiProbe() {
   return o;
 }
 /** v117 건물별 월 전기·가스 사용량(건축HUB 건물에너지정보 — 필지 조회에 붙임, 최근 6개월, 값만). 칸 이름은 응답에서 찾음(사용년월·사용량) */
-function bldEnergyOf(pnu) {
+function bldEnergyOf(pnu, diag) {
   if (!/^\d{19}$/.test(pnu)) return null;
-  const C = CacheService.getScriptCache(), ck = 'be1_' + pnu, hit = C.get(ck);
+  const C = CacheService.getScriptCache(), ck = 'be2_' + pnu, hit = diag ? null : C.get(ck);
   if (hit) { try { return JSON.parse(hit); } catch (e) {} }
-  const base = 'sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&platGbCd=' + (pnu[10] === '2' ? '1' : '0') + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + '&numOfRows=50&pageNo=1&_type=json';
-  const o = {};
-  for (const k of ['bld_elec', 'bld_gas']) {
-    const rows = [];
-    for (let i = 2; i <= 7; i++) {
-      const ym = Utilities.formatDate(new Date(Date.now() - i * 30.5 * 864e5), 'Asia/Seoul', 'yyyyMM');
-      const r = apiTry(k, base + '&useYm=' + ym);
-      if (r.st !== 'ok') { if (r.st !== 'ok' && !rows.length) o.st = r.st; break; }
-      let it = []; try { const j = JSON.parse(r.t); const x = (((j || {}).response || {}).body || {}).items; it = x && x.item ? [].concat(x.item) : []; } catch (e) {}
-      const sum = it.reduce((a, x) => { const f = Object.keys(x).find(f => /usage|useQty|usgQty|sumQty/i.test(f)); return a + (f ? +x[f] || 0 : 0); }, 0);
-      if (it.length) rows.push([ym, Math.round(sum)]);
+  const key = PropertiesService.getScriptProperties().getProperty('DATA_GO_KR_KEY'); if (!key) return null;
+  /* v233 공식 요청 변수(공공데이터포털 15135963): sigunguCd·bjdongCd·bun·ji·useYm(필수) — platGbCd 는 이 서비스에 없어 뺌. 자료가 몇 달 늦게 올라와서 최근 12개월을 한 번에(fetchAll) 묻고 값 있는 달만.
+     제공 범위(공식): 2020.01~, 단독주택·200세대 미만 공동주택은 없음 → 빈 결과가 정상인 건물이 많음 */
+  const base = '?serviceKey=' + dpKeyParam(key) + '&sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + '&numOfRows=100&pageNo=1&_type=json';
+  const yms = []; for (let i = 1; i <= 12; i++) yms.push(Utilities.formatDate(new Date(Date.now() - i * 30.5 * 864e5), 'Asia/Seoul', 'yyyyMM'));
+  const o = {}, dg = [];
+  for (const [k, cand] of [['elec', 'bld_elec'], ['gas', 'bld_gas']]) {
+    const known = C.get('apiep_' + cand), eps = (known ? [known] : []).concat(API_CANDS[cand].filter(u => u !== known));
+    for (const ep of eps) {   // 맞은 주소(apiTry 가 기억) 먼저, 주소가 틀리면(no_api) 다음 후보
+      const jobs = yms.map(ym => ({ k: k, ym: ym, url: ep + base + '&useYm=' + ym }));
+      let rs = []; try { rs = UrlFetchApp.fetchAll(jobs.map(x => ({ url: x.url, muteHttpExceptions: true }))); } catch (e) { rs = []; }
+      let noApi = 0;
+  jobs.forEach((x, n) => { const r = rs[n]; let it = [], st = 'down', flds = [];
+    try { const code = r.getResponseCode(), t = r.getContentText(); st = apiState(code, t); if (st === 'ok') { const j = JSON.parse(t); const b = ((j || {}).response || {}).body || {}; const xs = b.items && b.items.item; it = xs ? [].concat(xs) : []; } } catch (e) { st = 'fmt'; }
+    if (it[0]) flds = Object.keys(it[0]).slice(0, 20);
+    const f = it[0] ? Object.keys(it[0]).find(c => /useQty|usgQty|usage|sumQty|Qty$/i.test(c)) : null;
+    const sum = f ? it.reduce((a, y) => a + (+y[f] || 0), 0) : 0;
+    if (st === 'no_api') noApi++;
+    if (diag) dg.push([x.k, x.ym, st, it.length, flds.join(',')]);
+    if (it.length && f) (o[x.k] = o[x.k] || []).push([x.ym, Math.round(sum)]); });
+      if (noApi < jobs.length) break;
     }
-    if (rows.length) o[k === 'bld_elec' ? 'elec' : 'gas'] = rows.reverse();
   }
+  ['elec', 'gas'].forEach(k => { if (o[k]) o[k].sort((a, b) => a[0] < b[0] ? -1 : 1); });
+  if (diag) return { diag: dg, elec: o.elec || null, gas: o.gas || null };
   try { C.put(ck, JSON.stringify(o), 21600); } catch (e) {}
   return (o.elec || o.gas) ? o : null;
 }
@@ -16156,7 +16168,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v232';
+const SERVER_VERSION = 'v233';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
