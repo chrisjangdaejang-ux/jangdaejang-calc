@@ -66,7 +66,7 @@ check('지목을 적으면 그 지목 거래가 있는 곳만', MB.find(li, P('�
 
 /* ③ 화면 연결 */
 const map = read('map/index.html'), bm = read('assets/bldmap.js'), sw = read('sw.js');
-check('지도: map-bld.js·map-stats.js 불러오고 sw 미리 저장 판 같음', /map-bld\.js\?v=2/.test(map) && /trade-list\.js\?v=\d+/.test(map) && /map-stats\.js\?v=3/.test(map) && sw.includes("'./assets/map-bld.js?v=2'") && sw.includes("'./assets/map-stats.js?v=3'"));
+check('지도: map-bld.js·map-stats.js 불러오고 sw 미리 저장 판 같음', /map-bld\.js\?v=4/.test(map) && /trade-list\.js\?v=\d+/.test(map) && /map-stats\.js\?v=3/.test(map) && sw.includes("'./assets/map-bld.js?v=4'") && sw.includes("'./assets/map-stats.js?v=3'"));
 check('종류 줄 상가·건물·토지는 같은 지도(다른 지도로 옮기지 않음)', K.KINDS.filter(k => k.href).length === 0 && K.kindOk('bld') && K.kindOk('land'));
 check('전체·상가·건물·토지 보기에 동 요약 넣음(bShow·kInView)', /const bShow = \(\) =>/.test(map) && /if \(bShow\(\)\) \{ const bp = bPad\(bb\); for \(const g in BF\)/.test(map));
 check('검색: 상가·건물·토지 찾기(bldSearch) → 누르면 그 동으로 이동·카드', /const bq = bldSearch\(q\), bh = bldRows\(bq\)/.test(map) && /button\[data-bk\][\s\S]{0,400}MAP\.setView\(it\.lat, it\.lng, 15\); openBldCard\(it, q\)/.test(map));
@@ -156,6 +156,15 @@ check('상가·건물·토지만 볼 때는 아파트 시·도·구 파일을 �
   check('말풍선 값 기준 건수(um.n) = 거래 많은 종류의 지분 뺀 일반 거래 수, 건수(n)는 전체', yd && yd.um && yd.um.k === 'c' && yd.um.n === 4 && yd.n === 6, yd && [yd.n, yd.um]);
   check("카드 첫 줄 '말풍선 값 기준': ○○ 일반 거래 n건 기준 · 같은 기간 상가·건물 전체 n건(AI #673 과 같은 표현)", /\['말풍선 값 기준', basis\]/.test(map) && /일반 거래 \$\{um\.n\.toLocaleString\(\)\}건 기준/.test(map) && /같은 기간 상가·건물 전체 \$\{it\.n\.toLocaleString\(\)\}건/.test(map) && /같은 기간 땅 전체/.test(map));
   check("'말풍선 숫자 뜻' 칩: 건수와 값의 기준 건수가 다르다고 밝힘", /기준 건수가 달라요/.test(map));
+}
+{
+  const de = { g: '11680', to: '202611', d: ['가동'], u: ['숙박', '공장'], z: ['일반상업'], e: [],
+    c: [], e: [[127.051, 37.51, 1, 'm'], [127.05, 37.51, 1, 'm']], b: [[0, 20260501, 0, 0, 500, 200, 2000000, 0, 0], [0, 20200101, 0, 0, 500, 200, 900000, 0, 1], [0, 20260601, 0, 0, 300, 100, 500000, 0]] };
+  const ES = MB.estItems(de, '11680');
+  check('통건물 추정 위치: 최근 3년·추정 자리가 있는 거래만(지번·이름 없음)', ES.length === 1 && ES[0].est && ES[0].name === '가동 통건물 거래' && !('jibun' in ES[0]) && ES[0].grade === 1, ES);
+  check('추정 말풍선: 추정 · 거래 금액(국토교통부 공개 값)', MB.valueOf(ES[0], 's').main === '추정 · ' + BC.shortWon(2000000), MB.valueOf(ES[0], 's'));
+  check("추정 카드: '추정 위치 · ○○동 통건물 거래' 제목 · 정확한 건물이 아닐 수 있다는 안내 · 후보 하나로 좁혀진 것만", /추정 위치 · \$\{esc\(it\.dong\)\} \$\{kt\} 거래/.test(map) && /공개 실거래의 면적·연도·용도가 이 근처 건물과 일치해 추정한 위치예요\. 정확한 건물이 아닐 수 있어요/.test(map) && /후보가 하나로 좁혀진 거래만/.test(map) && /if \(it\.est\) return openEstCard\(it\);/.test(map));
+  check('지도: 확대 16부터 점선 추정 자리(est 클래스)', /BF\[g\]\.items\.est/.test(map) && /\(it\.est \? ' est' : ''\)/.test(map) && /\.jm-b\.kd\.est\{/.test(map));
 }
 console.log(`지도 상가·건물·토지 찾기·동 요약: ${pass}개 통과, ${fail}개 실패`);
 process.exit(fail ? 1 : 0);
