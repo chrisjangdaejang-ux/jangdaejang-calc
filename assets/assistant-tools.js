@@ -1044,7 +1044,9 @@
       : r.n_sale ? `${r.where} 다가구 매매 ${r.n_sale}건(${per}) — ${r.notes[0]}` : r.notes[0];
     const tblRows = (r.rows.length ? r.rows : r.old).slice(0, 12).map(x => [x.date, x.dong || '', x.floor ? `${x.floor}㎡` : '-', x.price ? won(x.price) : '-', x.rentY != null ? won(x.rentY) : '-', x.dep != null ? won(x.dep) : '-', x.gross != null ? x.gross + '%' : '-', x.net != null ? x.net + '%' : '-']);
     const srcTxt = r.src === 'tx' ? '원자료 전체' : r.src === 'ta' ? '최근 2년 전체 목록' : '최근 30건 목록(일부)';
-    return { ok: true, value: { head, rows: r.rows.slice(0, 12).map(line), more_rows: Math.max(0, r.rows.length - 12), old: r.old.slice(0, 5).map(line), yld_med: r.yld, yld_net_med: r.yldNet, n_sale: r.n_sale, n_yield: r.n_yield, n: r.n_sale, recent_none: r.recentNone,
+    /* 예시 계산(전국 대화 시험 N-6#2 '10억짜리 다가구 월세 얼마 나와?' — 사례표만 보여 주던 것): price 를 주면 이 지역 단순 수익률 중간값으로 연·월 임대수입 어림 */
+    const ex = +a.price > 0 && Number.isFinite(+r.yld) ? (() => { const P = +a.price, annual = Math.round(P * +r.yld / 100); return { price: P, rate_pct: +r.yld, annual, monthly: Math.round(annual / 12), net_rate_pct: Number.isFinite(+r.yldNet) ? +r.yldNet : undefined, formula: '매입가 × 이 지역 다가구 단순 총수익률 중간값 = 연 임대수입 어림, ÷ 12 = 월', note: '이 지역 매매 사례로 어림한 수익률 중간값을 곱한 예시예요 — 실제는 연면적·방 수·공실·관리비에 따라 달라요' }; })() : undefined;
+    return { ok: true, value: { example: ex, head, rows: r.rows.slice(0, 12).map(line), more_rows: Math.max(0, r.rows.length - 12), old: r.old.slice(0, 5).map(line), yld_med: r.yld, yld_net_med: r.yldNet, n_sale: r.n_sale, n_yield: r.n_yield, n: r.n_sale, recent_none: r.recentNone,
         period: per, missing_months: C.miss, data_scope: srcTxt, rent: r.rent ? { ppm: r.rent.ppm, depm: Math.round(r.rent.depm * 10) / 10, n: r.rent.n, scope: r.rent.scope || R.name, from: r.rent.from || '', to: r.rent.to || '' } : null, notes: r.notes },
       assume: r.assume.join(' · '), basis: [head].concat(r.assume, r.notes.slice(0, 3)),
       tbl: tblRows.length ? { cap: `${r.where} 다가구 수익률 어림(${r.rows.length ? `${per} 매매 ${r.rows.length}건` : '이전 매매 참고'})`, head: ['계약일', '동', '연면적', '매매가', '연 월세 어림', '보증금 어림', '총수익률', '실투자 수익률'], rows: tblRows } : undefined,
@@ -1052,8 +1054,8 @@
       src: [{ t: '국토교통부 단독/다가구 매매·전월세 실거래가', url: 'https://rt.molit.go.kr/' }] };
   }
   /* 지역 매매·전월세 짝(전세가율·수익률·전세가율 높은 곳) — engine #333 12/23 매트릭스: 오피스텔 수익률·빌라 전세 안전·'전세가율 높은 곳'이 지역 숫자 없이 일반론만 */
-  TOOLS.region_lease = { t: '지역 전세가율·월세 수익률(아파트·빌라·오피스텔·단독·다가구)', d: '"○○ 오피스텔 수익률·빌라 전세 안전해?·전세가율·전세가율 높은 곳(동네·단지)" 질문에. kind apt·villa·offi, region 시·군·구, dong(선택), area 전용㎡(선택 — ±15%), mode stat(기본: 매매·전세·월세 중간값·전세가율·단순 수익률) · rank(전세가율 높은 동·단지 순위). 최근 1년 국토교통부 매매·전월세 실거래 중간값 — 개별 집의 안전은 그 집 시세·선순위 빚·보증보험으로 따로 확인한다고 함께 말하세요. kind house = 단독·다가구 수익률 어림(동 월세 통계 × 연면적, ratio 임대 가능 비율 %).',
-    args: { kind: { type: 'enum', opts: ['apt', 'villa', 'offi', 'house'], req: 1 }, region: { type: 'str', req: 1, max: 40 }, dong: { type: 'str', max: 12 }, area: { type: 'int', min: 10, max: 300 }, mode: { type: 'enum', opts: ['stat', 'rank'] }, ratio: { type: 'int', min: 50, max: 100 } },
+  TOOLS.region_lease = { t: '지역 전세가율·월세 수익률(아파트·빌라·오피스텔·단독·다가구)', d: '"○○ 오피스텔 수익률·빌라 전세 안전해?·전세가율·전세가율 높은 곳(동네·단지)" 질문에. kind apt·villa·offi, region 시·군·구, dong(선택), area 전용㎡(선택 — ±15%), mode stat(기본: 매매·전세·월세 중간값·전세가율·단순 수익률) · rank(전세가율 높은 동·단지 순위). 최근 1년 국토교통부 매매·전월세 실거래 중간값 — 개별 집의 안전은 그 집 시세·선순위 빚·보증보험으로 따로 확인한다고 함께 말하세요. kind house = 단독·다가구 수익률 어림(동 월세 통계 × 연면적, ratio 임대 가능 비율 %). 단독·다가구 매입가를 말하고 월세·수익을 물으면 price(만 원) — 결과 example(연·월 임대수입 어림)을 예시로 그대로 쓰세요.',
+    args: { kind: { type: 'enum', opts: ['apt', 'villa', 'offi', 'house'], req: 1 }, region: { type: 'str', req: 1, max: 40 }, dong: { type: 'str', max: 12 }, area: { type: 'int', min: 10, max: 300 }, mode: { type: 'enum', opts: ['stat', 'rank'] }, ratio: { type: 'int', min: 50, max: 100 }, price: { type: 'money' } },
     async run(a, E) {
       if (a.kind === 'house') return houseLease(a, E);
       const H = HYM(); if (!H || !H.leaseStats) return { ok: false, why: 'nodata' };

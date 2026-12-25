@@ -846,7 +846,7 @@
       else best.par[best.key] = best.v.slice(0, Math.max(160, Math.floor(best.v.length / 2))) + '…';
       o.trimmed = 1;
       /* 줄인 목록이 있으면 몇 개 중 몇 개를 넣었는지 밝힘(7차 사전 V-G4: 30곳 표가 화면에 다 나오는데 AI 가 '8곳만 표시돼 나머지는 확인할 수 없다'고 말하던 것) */
-      o.trimmed_info = Object.keys(cut).map(k => `${k}: ${cut[k][0]}개 중 앞 ${cut[k][1]}개만 이 글에 넣었어요`).join(' · ') + (Object.keys(cut).length ? ' — 길이 때문에 AI 에게만 줄인 것이고, 사용자 화면 표에는 도구 결과가 모두 나와요. 일부만 보인다고 말하지 말고, 넣은 항목의 숫자만 쓰세요' : '');
+      o.trimmed_info = Object.keys(cut).length ? `목록(${Object.keys(cut).join('·')})은 앞부분만 넣었어요 — 사용자 화면 표에는 도구 결과가 모두 나와요. 이 사실·개수를 답에 쓰지 말고("N곳만 확인" 등 금지), 넣은 항목의 숫자만 쓰세요. 전체 개수는 total 칸 그대로` : '';
       if (!o.trimmed_info) delete o.trimmed_info;
       s = JSON.stringify(o);
     }

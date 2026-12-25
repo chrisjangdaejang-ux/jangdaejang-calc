@@ -77,10 +77,12 @@
   /* 후처리 ③④ — 문장 단위로 빼고 바꾸지 않음(숫자를 규칙으로 고치지 않음) */
   const RIVAL = /(호갱노노|직방|다방|아실|리치고|부동산\s*R114|부동산114|KB\s*부동산|네이버\s*부동산|피터팬|밸류맵|디스코|부동산플래닛|아파트너|호갱|땅야|부동부동)/;
   const PREDICT = /집예보[^.\n]{0,40}(예측|전망|예상)[^.\n]{0,30}(오를|오른다|상승|떨어|하락|억\s*원|만\s*원)|집예보[^.\n]{0,60}(오를|올라|상승|떨어|하락)[^.\n]{0,20}(예측|전망|예상)|집예보[^.\n]{0,20}(미래\s*가격|향후\s*가격)/;
+  /* 내부 처리 사정이 답에 새어 나온 문장(전국 대화 시험 AC-2: '도구가 반환한 목록에서는 15곳의 세부 정보를 확인할 수 있어') — 문장째 뺌(숫자는 바꾸지 않음) */
+  const INTERNAL = /(도구(가|에서)?\s*(반환|돌려준|목록)|전달된\s*결과|결과에\s*\d+\s*곳(만|중)|세부\s*정보를\s*확인할\s*수\s*있|길이\s*때문에|AI\s*에게만|trimmed|JSON|함수)/;
   function tidy(text) {
     const lines = String(text || '').split('\n').map(l => {
       if (/^\s*\|/.test(l)) return RIVAL.test(l) ? '' : l;   // 표 줄은 통째로
-      return l.split(/(?<=[.!?。])\s+/).filter(sn => !RIVAL.test(sn) && !PREDICT.test(sn)).join(' ');
+      return l.split(/(?<=[.!?。])\s+/).filter(sn => !RIVAL.test(sn) && !PREDICT.test(sn) && !INTERNAL.test(sn)).join(' ');
     });
     return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   }
@@ -150,6 +152,10 @@
       const okR = (results || []).filter(x => x && x.r && x.r.ok);
       const tbls = okR.filter(x => TB_TOOLS[x.tool] && x.r.tbl && Array.isArray(x.r.tbl.rows) && x.r.tbl.rows.length);
       const dedupe = tb => { if (HB && HB.dupTbl && HB.stripDupMd && HB.dupTbl(tb, msg.hy.t)) msg.hy.t = HB.stripDupMd(msg.hy.t, tb); };
+      /* 순위·목록 표(nonres_rank·region_rank)는 답 글이 그 표의 항목을 하나라도 말할 때만(전국 대화 시험 N-13#2: 강릉 오피스텔 전세 질문에 상가 임대수익률 순위표가 붙던 것) */
+      const rowName = r0 => String((Array.isArray(r0) ? r0[0] : r0) || '').replace(/^\s*\d+\.\s*/, '').replace(/\s*\(.*$/, '').trim();
+      const usedTbl = x => !/^(nonres_rank|region_rank)$/.test(x.tool) || x.r.tbl.rows.some(r0 => { const nm = rowName(r0); return nm.length >= 2 && String(msg.hy.t || '').indexOf(nm.split(/\s+/).pop()) >= 0; });
+      for (let i = tbls.length - 1; i >= 0; i--) if (!usedTbl(tbls[i])) tbls.splice(i, 1);
       const bsr = tbls.filter(x => x.tool === 'cy_notices').pop() || tbls.pop();
       if (bsr) { const v = bsr.r; if (Array.isArray(v.tradeTables)) msg.hy.tradeTables = v.tradeTables; dedupe(v.tbl); msg.hy.tbl = Object.assign({}, v.tbl); if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 7); }
       if (bsr && bsr.tool === 'cy_notices') { const nb = tbls.filter(x => x.tool === 'cy_nearby').pop(); if (nb) { dedupe(nb.r.tbl); msg.hy.tbl2 = Object.assign({}, nb.r.tbl); } }
@@ -310,6 +316,19 @@
         const c = contract(name, args);
         if (c) {
           /* 경우별 계산(ChatGPT·대표 원칙 — 한 가지 가정으로 결론 내지 않고 되묻되 쓸모 있는 답을 먼저): 취득세에서 빠진 것이 집 수뿐이면 1·2·3주택을 모두 계산해 표 재료로 함께 */
+          /* 양도세 매도가별 시나리오(전국 대화 시험 N-5#2 '계획관리지역 땅 2억, 5년 보유하면 나중에 양도세 얼마?' — '같은 값에 팔면 0원'으로만 답하던 것): 산 값은 있고 팔 값만 모르면
+             팔 값 1.2배·1.5배·2배를 같은 도구로 계산해 표 재료로(산 날을 말하지 않았어도 'N년 보유'라고 했으면 오늘에서 N년 전으로) — 한 값으로 결론 내지 않고 예상 매도가를 물음 */
+          if (name === 'transfer_tax' && c.need.indexOf('salep') >= 0 && +args.acqp > 0 && c.need.every(k => k === 'salep' || k === 'acq' || (k === 'hh' && KINDS_NONHOUSE.test(String(args.kind || ''))))) {
+            const a2 = Object.assign({}, args); let acqNote = ''; if (a2.hh == null && KINDS_NONHOUSE.test(String(a2.kind || ''))) a2.hh = 1; const expOff = a2.exp == null && a2.exp_unknown == null; if (expOff) a2.exp = 0;   // 시나리오는 필요경비를 빼기 전(0)으로 — 결과에 밝힘
+            if (a2.acq == null) { const yN = uSents.map(x => /(\d{1,2})\s*년\s*(?:동안\s*)?(?:보유|가지고|갖고|들고)/.exec(x)).find(Boolean); const td = String(E.today || '').slice(0, 7);
+              if (yN && /^\d{4}-\d{2}$/.test(td)) { a2.acq = `${+td.slice(0, 4) - +yN[1]}-${td.slice(5, 7)}`; acqNote = `산 날은 '${yN[1]}년 보유'로 보고 오늘에서 ${yN[1]}년 전(${a2.acq})으로 계산`; } }
+            if (a2.acq != null) { const cases = [];
+              for (const m of [1.2, 1.5, 2]) { let x = null; const sp = Math.round(+a2.acqp * m); try { x = await T.run({ id: 'v2c', tool: name, args: Object.assign({}, a2, { salep: sp }) }, EV); } catch (e) { x = null; }
+                if (x && x.ok && x.value) cases.push({ salep: sp, times: m, gain: x.value.gain != null ? x.value.gain : undefined, tax: x.value.total != null ? x.value.total : x.value.tax, rate_note: x.value.head || undefined }); }
+              if (cases.length) { const wn = v => (T.won ? T.won(v) : v + '만 원');
+                c.value = { cases, acq_note: acqNote || undefined, exp_note: expOff ? '필요경비를 빼기 전(0원) 기준 — 중개보수·취득세 등 필요경비만큼 세금이 줄어요' : undefined, msg: '팔 값을 모르니 매도가별 계산(cases — 산 값의 1.2배·1.5배·2배)을 표로 먼저 보여 주고 예상 매도가를 물으세요. 한 값으로 결론 내지 마세요' };
+                c.basis = cases.map(x => `${wn(x.salep)}에 팔면 양도세 등 ${wn(x.tax)}`).concat(acqNote ? [acqNote] : []); } }
+          }
           if (name === 'acq_tax' && c.need.join() === 'houses' && args.price) {
             const cases = [];
             for (const h of [1, 2, 3]) { let x = null; try { x = await T.run({ id: 'v2c', tool: name, args: Object.assign({}, args, { houses: h }) }, EV); } catch (e) { x = null; }

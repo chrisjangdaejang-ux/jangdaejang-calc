@@ -31,7 +31,12 @@
     const aAt = x => x.items.map(i => i.at).filter(Boolean).sort().pop() || '';
     const newest = rone.map(aAt).filter(Boolean).sort().pop() || '', yr = q => +String(q).slice(0, 4) || 0;
     const old = rone.filter(x => aAt(x) && yr(aAt(x)) < yr(newest || '9999') - 1).map(x => `${x.area}(${aAt(x)})`).concat(rone.filter(x => aAt(x) && yr(aAt(x)) < new Date().getFullYear() - 2 && !(yr(aAt(x)) < yr(newest) - 1)).map(x => `${x.area}(${aAt(x)})`));
-    return { ok: true, value: { code, name, compare: compare.slice(0, 12), compare_note: compare.length ? '높다·낮다는 compare 의 word 그대로 쓰고 항목마다 상권(area)·조사 분기(at)를 함께 — 분기가 다른 값끼리는 비교하지 않기' : '', quarter_note: old.length ? `${old.join('·')}은 그 분기에 조사가 끝난 상권이에요 — 그 분기 기준이라고 밝히고 '최근'이라고 하지 마세요` : `조사 기준 ${newest} — 분기를 함께 밝히세요`, rone: rone.slice(0, 4), seoul_sk: sks ? { n: sks.n, up: sks.up, down: sks.down, q: K.qLabel ? K.qLabel(sks.q) : sks.q, top: skr.map(x => ({ name: x.name, kind: x.kind, change: x.c, stores: x.stores, open: x.open, close: x.close })) } : null },
+    /* 예시 계산(전국 대화 시험 N-14#2 '여수 3억 상가 사서 월세 놓으면 수익률?' — 통계만 보여 주고 어림이 없던 것): price 를 주면 상권별 소득수익률(연)로 연·월 임대소득 어림 — 도구가 계산, 개별 점포 수익 아님 */
+    let example;
+    if (+a.price > 0) { const P = +a.price, rows = [];
+      rone.forEach(x => x.items.forEach(i => { if (i.metric !== K.RMET.inc || !Number.isFinite(+i.raw)) return; const annual = Math.round(P * +i.raw / 100); rows.push({ area: i.area, type: i.type, at: i.at, rate_pct: +i.raw, annual, monthly: Math.round(annual / 12) }); }));
+      if (rows.length) example = { price: P, rows: rows.slice(0, 8), formula: '매입가 × 상권 소득수익률(연) = 연 임대소득 어림, ÷ 12 = 월', note: '한국부동산원 상권 평균 소득수익률(임대료 수입 − 운영비용을 자산가치로 나눈 값)을 그대로 곱한 예시예요 — 개별 점포의 실제 월세·공실·관리비와 달라요' }; }
+    return { ok: true, value: { code, name, example, compare: compare.slice(0, 12), compare_note: compare.length ? '높다·낮다는 compare 의 word 그대로 쓰고 항목마다 상권(area)·조사 분기(at)를 함께 — 분기가 다른 값끼리는 비교하지 않기' : '', quarter_note: old.length ? `${old.join('·')}은 그 분기에 조사가 끝난 상권이에요 — 그 분기 기준이라고 밝히고 '최근'이라고 하지 마세요` : `조사 기준 ${newest} — 분기를 함께 밝히세요`, rone: rone.slice(0, 4), seoul_sk: sks ? { n: sks.n, up: sks.up, down: sks.down, q: K.qLabel ? K.qLabel(sks.q) : sks.q, top: skr.map(x => ({ name: x.name, kind: x.kind, change: x.c, stores: x.stores, open: x.open, close: x.close })) } : null },
       basis: rone.slice(0, 2).map(x => `${x.area}(${aAt(x) || '조사 분기 모름'} 조사 기준): ${x.items.slice(0, 3).map(i => `${i.type} ${i.metric} ${i.value}`).join(' · ')}`).concat(sks ? [`서울시 지정 상권 ${sks.n}곳 중 매출 증가 ${sks.up}곳·감소 ${sks.down}곳`] : []),
       asOf: newest ? `한국부동산원 상업용부동산 임대동향 ${newest}${old.length ? ` (일부 상권은 더 이전 조사 — ${old.join('·')})` : ''}` : '', assume: ['부동산원 조사 지역(상권)은 공식 경계 자료가 없어 이 시·군·구 이름·동 이름과 같은 상권만 이어 보여 드려요(상가·건물 화면과 같음)', '소득·투자수익률은 분기 값이에요(최근 1년 합이 있으면 함께)'],
       src: [{ t: '한국부동산원 상업용부동산 임대동향조사(R-ONE)', url: 'https://www.reb.or.kr/r-one/' }].concat(sks ? [{ t: '서울시 상권분석서비스', url: 'https://golmok.seoul.go.kr/' }] : []), screen: 'comm/' };
@@ -166,8 +171,8 @@
       args: { code: { type: 'code' }, region: { type: 'str', max: 40 }, name: { type: 'str', max: 60 }, dong: { type: 'str', max: 20 }, area: { type: 'int', min: 10, max: 300, dec: 1 }, kind: { type: 'enum', opts: ['b', 'i'] }, from: { type: 'str', max: 8 }, to: { type: 'str', max: 8 } }, run: presaleDeal },
     market_temp: { t: '지역 아파트 시장 온도(이번 주 — 거래량·오른 거래·신고가·수급지수)', d: '요즘 분위기·시장 온도 질문에. code 또는 region(전국·시·도·시군구). 그 지역 지난 기록과 비교한 단계.',
       args: { code: { type: 'code' }, region: { type: 'str', max: 40 } }, run: marketTemp },
-    comm_market: { t: '상권 지표(상가·오피스 공실률·임대료·수익률, 서울 상권 매출 변화)', d: '상가·오피스 공실률·임대료·수익률(한국부동산원 분기)·서울 상권 매출. code 또는 region, type 거르기.',
-      args: { code: { type: 'code' }, region: { type: 'str', max: 40 }, type: { type: 'enum', opts: ['중대형상가', '소규모상가', '집합상가', '오피스'] } },
+    comm_market: { t: '상권 지표(상가·오피스 공실률·임대료·수익률, 서울 상권 매출 변화)', d: '상가·오피스 공실률·임대료·수익률(한국부동산원 분기)·서울 상권 매출. code 또는 region, type 거르기. 사용자가 매입가를 말하고 수익·월세를 물으면 price(만 원)를 넣으세요 — 결과 example(상권 소득수익률로 연·월 임대소득 어림)을 예시로 그대로 쓰고, 개별 점포 수익이 아니라고 함께 말하세요.',
+      args: { code: { type: 'code' }, region: { type: 'str', max: 40 }, type: { type: 'enum', opts: ['중대형상가', '소규모상가', '집합상가', '오피스'] }, price: { type: 'money' } },
       run: commMarket }
   };
   const API = { DEFS, commMarket, marketTemp, presaleDeal, kkangProb, oneroomRent, weeklyTrend };
