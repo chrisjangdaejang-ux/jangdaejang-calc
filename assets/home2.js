@@ -217,7 +217,7 @@
     var V = window.JDJ_VOICE;
     if (V && typeof V.attach === 'function') {
       try {
-        var vh = V.attach({ form: $('h2F'), input: $('h2Q'), from: 'home2', base: SITE, onVoice: function (t) { ask(t); return null; } });
+        var vh = V.attach({ form: $('h2F'), input: $('h2Q'), from: 'home2', base: SITE, showUnsupported: true, onVoice: function (t) { ask(t); return null; } });
         if (vh && vh.btn) { vh.btn.classList.add('h2-mic'); vh.btn.setAttribute('aria-label', '말로 묻기'); }
         if (vh && vh.bar) vh.bar.classList.add('h2-vbar');
       } catch (e) {}
