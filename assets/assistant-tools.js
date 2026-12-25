@@ -843,11 +843,11 @@
   async function airRide(a, E) {
     const X = ARX(); if (!X) return { ok: false, why: 'nodata' };
     if (a.topic === 'ride') {
-      if (!a.station) return { ok: false, why: 'need', need: ['station'], ask: { t: '어느 지하철역의 승하차 인원을 볼까요?', why: '이걸 여쭤보는 이유: 역마다 이용객 수가 달라요(서울 시내 역만 있어요)' } };
+      if (!a.station) return { ok: false, why: 'need', need: ['station'], ask: { t: '어느 지하철역의 승하차 인원을 볼까요?', why: '이걸 여쭤보는 이유: 역마다 이용객 수가 달라요(서울 열린데이터에 실린 역 — 서울 시내와 1호선·4호선 등 수도권 일부 구간 역)' } };
       const D = await pubJ(E, 'subway/ride');
       if (!D) return { ok: false, why: 'nodata', value: { head: '지하철 역별 승하차 인원 — 공개 준비 중이에요', note: '자료 파일이 공개되면 바로 보여 드려요' }, src: [X.RIDE_SRC] };
       const R = X.rideOf(D, a.station);
-      if (!R) return { ok: false, why: 'nodata', value: { note: `${a.station}의 승하차 자료가 없어요 — 서울 시내 역만 있어요(${D.scope || ''})` }, src: [X.RIDE_SRC] };
+      if (!R) return { ok: false, why: 'nodata', value: { note: `${a.station}의 승하차 자료가 없어요 — 서울 열린데이터에 실린 역만 있어요(${D.scope || ''})` }, src: [X.RIDE_SRC] };
       const f = x => `승차 ${X.n0(x[1])}명 · 하차 ${X.n0(x[2])}명`;
       return { ok: true, value: { head: `${R.name}역 월 승하차 인원(${R.ln.join('·')})`, nums: [{ k: `${X.ymKo(R.last[0])} 한 달`, v: f(R.last), s: R.ago ? `1년 전 같은 달(${X.ymKo(R.ago[0])}) ${f(R.ago)}` : '' }], rows: R.rows.map(x => [X.ymKo(x[0]), f(x)]) },
         basis: [`${D.src} — ${D.note || ''} ${D.scope || ''}`.trim()], asOf: `${X.ymKo(R.last[0])}까지`, src: [X.RIDE_SRC] };

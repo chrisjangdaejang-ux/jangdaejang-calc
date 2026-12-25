@@ -160,7 +160,7 @@
       value: sb.map(x => `${x[0]}역 하루 ${x[2].toLocaleString()}명`).join(' · '),
       note: sb.map(x => `${x[0]}역까지 약 ${x[1].toLocaleString()}m${x[3] != null ? `, 1년 ${sign(x[3])}` : ''}`).join(' · ') + ' (승차+하차, 최근 1년 하루 평균)', src: src.sub });
     else rows.push({ k: 'sub', label: '가까운 지하철역 이용객', ok: false,
-      note: !av.sub ? '서울 열린데이터 자료 연결 중이에요(확인 불가)' : '가까운 서울 지하철역이 없거나 건물 위치를 아직 확인하지 못했어요. 이 자료는 서울 시내 역만 있어요', src: src.sub });
+      note: !av.sub ? '서울 열린데이터 자료 연결 중이에요(확인 불가)' : '가까운 서울 지하철역이 없거나 건물 위치를 아직 확인하지 못했어요. 이 자료는 서울 열린데이터에 실린 역(서울 시내와 수도권 일부 구간)만 있어요', src: src.sub });
     rows.push({ k: 'univ', label: '주변 대학 재학생 수', ok: false, note: '대학알리미 자료를 아직 연결하지 못했어요(확인 불가)', src: '' });
     const to = u && turnover(u.to);
     if (to) rows.push({ k: 'to', label: '전월세 계약 회전(추정)', ok: true, value: `최근 1년 ${to.n}건`,

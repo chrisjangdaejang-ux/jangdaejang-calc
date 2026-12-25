@@ -1,6 +1,6 @@
 /* 대기오염(에어코리아)·지하철 역별 월 승하차 공개 자료 읽기 — 대표 12/25 10:02 '지금 할 수 있는 일이면 지금 해'(대기오염 공개 승인, 생활 장부 '화면 미연결' 승하차).
    자료: jangdaejang-data data/air/now.json(엔진 living_api.build_air — 공공누리 제3유형: 원래 측정값·측정 시각·항목 이름 그대로) ·
-         data/subway/ride.json(엔진 living_api.build_subway_ride — 서울 열린데이터 CardSubwayTime 월 합계 그대로, 최근 13개월, 서울 시내 역만).
+         data/subway/ride.json(엔진 living_api.build_subway_ride — 서울 열린데이터 CardSubwayTime 월 합계 그대로, 최근 13개월, 서울 시내와 1·4호선·경의중앙선·경춘선 등 수도권 일부 구간 역 — 수도권 모든 역은 아님).
    여기서는 값을 바꾸거나 평균·순위를 만들지 않아요. 고르는 것만 해요: 대기는 그 지역 가운데에서 가까운 측정소(측정소 위치는 엔진이 이름으로 어림한 것),
    승하차는 역 이름이 같은 역. AI 도구 public_stats(topic air·ride)와 통계 모음 바로 보기가 이 함수로 같은 값을 보여 줘요. window.JDJ_AIRRIDE, node require. 시험: node tools/air-ride-test.js */
 (function (root) {

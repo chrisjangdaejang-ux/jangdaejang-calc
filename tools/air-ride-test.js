@@ -32,9 +32,9 @@ const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('실패: ' +
   const v = RIDE.s['강남'][1], ms = RIDE.months, li = ms.length - 1;
   check('ride 강남역: 마지막 달 승차·하차 = 원자료', rr.ok && rr.value.nums[0].v === `승차 ${v[li][0].toLocaleString('ko-KR')}명 · 하차 ${v[li][1].toLocaleString('ko-KR')}명`, rr.value);
   check('ride: 1년 전 같은 달 = 원자료', rr.value.nums[0].s.indexOf(`승차 ${v[li - 12][0].toLocaleString('ko-KR')}명`) > 0, rr.value.nums[0]);
-  check('ride: 서울 시내 역만이라고 밝힘·출처', /서울 시내 역만/.test(rr.basis[0]) && /열린데이터/.test(rr.src[0].t), rr.basis);
+  check('ride: 실린 범위(서울 + 수도권 일부 구간)를 밝힘·출처', /경기·인천/.test(rr.basis[0]) && !/서울 시내 역만/.test(rr.basis[0]) && /열린데이터/.test(rr.src[0].t), rr.basis);
   const rn = await TL.run({ tool: 'public_stats', args: { topic: 'ride', station: '부산역' } }, E);
-  check('ride: 없는 역은 숫자 없이', !rn.ok && /서울 시내 역만/.test(rn.value.note), rn);
+  check('ride: 없는 역은 숫자 없이', !rn.ok && /열린데이터에 실린 역만/.test(rn.value.note), rn);
   const rq = await TL.run({ tool: 'public_stats', args: { topic: 'ride' } }, E);
   check('ride: 역 이름 없으면 되묻기', !rq.ok && rq.why === 'need', rq);
   /* ④ 파일 아직 없음 */

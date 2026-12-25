@@ -221,7 +221,7 @@
       const f = el('form', null, 'hv-stf'), i = el('input'); i.type = 'search'; i.maxLength = 20; i.placeholder = '역 이름 (예: 강남역)'; i.setAttribute('aria-label', '지하철역 이름');
       const b = el('button', '보기', 'hc-go'); b.type = 'submit'; f.append(i, b);
       f.onsubmit = e => { e.preventDefault(); const v = i.value.trim().replace(/\s/g, '').replace(/역$/, ''); if (!v) { i.focus(); return; } S.st = v.slice(0, 20); openView(id, false); };
-      V.append(el('p', '어느 역의 승하차 인원을 볼까요? 서울 시내 역 이름을 넣어 주세요.', 'hv-st'), f); if (focus) i.focus(); return;
+      V.append(el('p', '어느 역의 승하차 인원을 볼까요? 역 이름을 넣어 주세요(서울 시내와 수도권 일부 구간 역).', 'hv-st'), f); if (focus) i.focus(); return;
     }
     const st = el('p', '공공 자료를 불러와 계산하고 있어요…', 'hv-st'); st.setAttribute('role', 'status'); V.append(st);
     const K = await loadTools(); if (my !== runID) return;
