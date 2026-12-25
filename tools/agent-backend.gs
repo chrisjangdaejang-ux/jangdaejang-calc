@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v220 변경 요약 한 줄(engine #132·calc #613 ChatGPT 안전 HOLD 조건 12/25 — v219 는 #622 몫이라 건너뜀): 대표 아침 원고 단일 기기 강제(pushOmPick — 대표 표시+고정 번호 → 대표 표시 1대 → 아니면 0대·multi 경보, 사전 점검 ownerDevicePlan 도 같은 기준) · 처리 중(claimed)·불명(unknown)·접수(accepted) 원고 재청구 금지(명시적 거절 failed 만 세 번까지) · 칸 없이 결과만 쓰기 거절 · 미수신 자동 재발송 끔(ownerResendPlan []·pushOmNoAck resend []). #625 ChatGPT 반례 4건: 원장 손상 시 pushOmLedger·pushTestStatus 거절(fail closed) · 예비 길 retryUnshown 늘 거절 · 같은 id 또는 같은 날 같은 원문 해시면 재청구 거절 · omTestTake 도 single 표시(Worker 가 1대·single 확인). 비용 변화 없음. 되돌리기: v218.
  * v218 변경 요약 한 줄(6차 재확인 독립 판정 12/25 07:33): LLM_SYS_V2 1 — '취득세까지 포함하면?' 같은 이어 묻기는 앞 계산 목표(전세 끼고 필요한 현금)를 유지하고 항목만 더함 · 후보마다 closing_costs(area·apt·jeonse) 결과 cash 그대로 · 전용면적 알면 85㎡ 이하/초과 둘 다 계산 금지 + 직전 답 자료 칸 1,500 → 2,400자. 비용: 입력 소폭 증가(턴당 1원 미만). 되돌리기: v217.
  * v217 변경 요약 한 줄(5차 뒤 운영 확인·ChatGPT 5차 판정 12/25): LLM_SYS_V2 — 예시 계산(example)·통계(stat) 섞지 않기 · 비교는 도구 compare 그대로 · 전세가율 정의 그대로 · 직전 후보 전세(신규 계약 중간값·건수·기간)가 있으면 그 값을 바로 · 없는 후보만 recent_trades(code·dong·apt) · danji_find 는 대화 지역(region)과 함께. 비용 변화 없음(왕복 감소). 되돌리기: v216.
  * v216 변경 요약 한 줄(4차 매트릭스 12/25): LLM_SYS_V2 — 직전 후보 전세·시세는 recent_trades(후보 code·dong·apt)로 바로 · 대화 지역은 이어 씀 · 도구가 하지 않은 처리를 했다고 말하지 않음. 비용 변화 없음. 되돌리기: v215.
@@ -14852,59 +14853,80 @@ function pushOwnerOf(b) {
   try { const u = sessionUser(b.s); return bIsAdmin(u.k) ? 1 : 0; } catch (e) { return null; }
 }
 function pushHeadFix(sh) { try { const h = sh.getRange(1, 8, 1, 2).getValues()[0]; if (String(h[0]) !== '키' || String(h[1]) !== '대표') sh.getRange(1, 8, 1, 2).setValues([['키', '대표']]); } catch (e) {} }
-/** 대표 원고를 받을 기기: 대표=1 줄 + 예전 고정 대표 번호 줄(PUSH_TEST_DEVICE_ID) 중 아침 켬·공개 키 있는 것. 주소·키는 인증된 발송(Cloudflare)에만 */
-function pushOmTargetsPlan(rows, fixedId) {
-  const out = [], seen = {};
+/** 대표 원고를 받을 기기 — 12/25 v220 단일 기기 강제(engine #132·calc #196 8049255904 ChatGPT 안전 조건 · 대표 승인 '단일 인증 기기, 접수/불명 재전송 금지').
+    후보 = 아침 켬·공개 키 있는 줄 중 (대표=1 — 대표 카카오 운영자 로그인으로 켠 기기) 또는 (예전 고정 대표 번호 PUSH_TEST_DEVICE_ID).
+    ① 후보가 1대면 그 기기 ② 2대 이상이면: 대표=1 이면서 고정 번호인 기기(지정+인증) → 그 1대, 아니면 대표=1 이 정확히 1대일 때만 그 1대
+    ③ 그 밖(대표=1 이 2대 이상인데 고정 번호와 겹치는 것이 없음 등)은 0대(보내지 않음, why 'multi') — 서버가 여러 기기 중 아무거나 고르지 않음(v168).
+    예전(v204)엔 후보 모두(2대 이상)에 보냈어요. 주소·키는 인증된 발송(Cloudflare)에만 */
+function pushOmTargetsPlan(rows, fixedId) { return pushOmPick(rows, fixedId).items; }
+function pushOmPick(rows, fixedId) {
+  const c = [], seen = {};
   (Array.isArray(rows) ? rows : []).forEach(r => {
-    const k = String(r[0] || ''), own = Number(r[8]) === 1 || (!!fixedId && k === 'k' + fixedId);
-    if (!own || Number(r[2]) !== 1 || seen[k]) return;
+    const k = String(r && r[0] || ''); if (!/^k[a-f0-9]{32}$/.test(k) || seen[k]) return;
+    const fx = !!fixedId && k === 'k' + fixedId, own = Number(r[8]) === 1;
+    if (!(own || fx) || Number(r[2]) !== 1) return;
     let ky = null; try { ky = JSON.parse(String(r[7] || '') || 'null'); } catch (e) { ky = null; }
     if (!ky || !ky.p || !ky.a) return;
-    seen[k] = 1; out.push({ id: k.slice(1), e: String(r[1] || '').replace(/^'/, ''), p: ky.p, a: ky.a });
+    seen[k] = 1; c.push({ t: { id: k.slice(1), e: String(r[1] || '').replace(/^'/, ''), p: ky.p, a: ky.a }, own: own, fx: fx });
   });
-  return out;
+  if (!c.length) return { items: [], cand: 0, why: 'none' };
+  if (c.length === 1) return { items: [c[0].t], cand: 1, why: '' };
+  const both = c.filter(x => x.own && x.fx), own = c.filter(x => x.own);
+  if (both.length === 1) return { items: [both[0].t], cand: c.length, why: '' };
+  if (own.length === 1) return { items: [own[0].t], cand: c.length, why: '' };
+  return { items: [], cand: c.length, why: 'multi' };
 }
 function pushOmTargets() {
   const P = PropertiesService.getScriptProperties(), sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : [];
   const fixed = P.getProperty('PUSH_TEST_ENABLED') === '1' ? String(P.getProperty('PUSH_TEST_DEVICE_ID') || '') : '';
-  const items = pushOmTargetsPlan(rows, /^[a-f0-9]{32}$/.test(fixed) ? fixed : '');
+  const pk = pushOmPick(rows, /^[a-f0-9]{32}$/.test(fixed) ? fixed : ''), items = pk.items;
   const ownRows = rows.filter(r => Number(r[8]) === 1 || (fixed && String(r[0]) === 'k' + fixed)).length;
-  return { ok: true, items: items, own: ownRows, noKey: ownRows - items.length };
+  return { ok: true, items: items, own: ownRows, noKey: Math.max(0, ownRows - pk.cand), cand: pk.cand, why: pk.why, single: 1 };   // v220 single: 단일 기기 강제 서버(Cloudflare 가 확인)
 }
 /** Cloudflare 08:00 발송 결과 {mid, msha, day, n, okN, gone:[기기번호]} → 발송 기록(대표 원고 기록과 같은 모양 — 앱 표시·표시 확인이 그대로 씀) */
 function pushOmLedgerPlan(ledger, b, now) {
   const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
   if (!Array.isArray(ledger) || !b || !OWNER_MID.test(String(b.mid || '')) || !/^[a-f0-9]{64}$/.test(String(b.msha || '')) || b.day !== day || String(b.mid).slice(6, 14) !== day.replace(/-/g, '')) return { err: 'message_invalid' };
   const same = x => x && x.mid === b.mid && x.msha === b.msha;
+  const any = x => x && (x.mid === b.mid || (x.msha === b.msha && x.day === day));   // v220 같은 id 또는 같은 원문 해시(새 id 로 같은 글 우회 금지 — ChatGPT #625 반례 3)
   if (ledger.some(x => same(x) && x.status === 'accepted')) return { err: 'message_already_sent' };
-  /* v172 보내기 전 먼저 '보내는 중' 칸(claim) — 예전 GitHub 길이 같은 원고를 겹쳐 보내지 않게(예전 길은 같은 원고의 실패 아닌 기록이 있으면 안 보냄).
-     10분 안의 '보내는 중'이 있으면 다른 실행이 보내는 중 → busy. 10분 지난 '보내는 중'(보내다 멈춘 것)은 막지 않음 */
-  if (b.claim === true) {
-    if (ledger.some(x => same(x) && x.status === 'claimed' && now - (+x.at || 0) < 600000)) return { err: 'busy' };
-    return { entry: { request: 'cf-' + now, sha: 'cf', at: now, day: day, mid: String(b.mid), msha: String(b.msha), status: 'claimed', via: 'cf', n: 0, okN: 0 } };
-  }
-  const okN = Math.max(0, Math.floor(Number(b.okN) || 0)), n = Math.max(0, Math.floor(Number(b.n) || 0));
-  if (b.request) {   // v172 먼저 만든 '보내는 중' 칸을 결과로 바꿈
+  /* v220(12/25 ChatGPT 안전 조건): 접수(accepted)·결과 불명(unknown)·보내는 중(claimed — 시간이 지나도)인 원고는 다시 칸을 잡지 않음(재청구·재발송 금지).
+     예전(v172)엔 10분 지난 '보내는 중'을 다시 잡게 해서, 보내다 결과 기록만 못 한 경우 같은 원고가 두 번 갈 수 있었어요.
+     다시 보낼 수 있는 것은 푸시 서비스가 명시적으로 거절한 실패(failed)뿐, 그것도 하루 세 번까지 */
+  const okN = Math.max(0, Math.floor(Number(b.okN) || 0)), n = Math.max(0, Math.floor(Number(b.n) || 0)), unk = Math.max(0, Math.floor(Number(b.unk) || 0));
+  const res = okN > 0 ? 'accepted' : unk > 0 ? 'unknown' : 'failed';   // v220 unk = 응답을 못 받은 전송(시간 초과·연결 끊김 — 휴대폰에 갔을 수도 있음) → 불명. 명시적 거절(4xx·5xx 응답)만 failed
+  if (b.claim !== true) {
+    if (!b.request) return { err: 'request_not_claimed' };   // v220 칸(claim) 없이 결과만 쓰는 예전 길 막음 — 모든 발송은 먼저 칸을 잡음
     const x = ledger.find(e => e && e.request === String(b.request) && same(e) && e.status === 'claimed' && e.via === 'cf');
     if (!x) return { err: 'request_not_claimed' };
-    return { update: x, status: okN > 0 ? 'accepted' : 'failed', n: n, okN: okN };
+    return { update: x, status: res, n: n, okN: okN, unk: unk };
   }
-  return { entry: { request: 'cf-' + now, sha: 'cf', at: now, day: day, mid: String(b.mid), msha: String(b.msha), status: okN > 0 ? 'accepted' : 'failed', via: 'cf', n: n, okN: okN, done: now } };
+  if (ledger.some(x => any(x) && x.status === 'accepted')) return { err: 'message_already_sent' };
+  if (ledger.some(x => any(x) && x.status === 'unknown')) return { err: 'message_unknown' };
+  if (ledger.some(x => any(x) && x.status === 'claimed')) return { err: 'busy' };
+  if (ledger.some(x => x && (x.mid === b.mid || x.msha === b.msha) && x.status && !['failed', 'accepted', 'unknown', 'claimed'].includes(x.status))) return { err: 'ledger_unknown_status' };   // 모르는 상태는 막음
+  if (ledger.filter(x => any(x) && x.status === 'failed').length >= 3) return { err: 'retry_limit' };
+  if (b.claim === true) {
+    return { entry: { request: 'cf-' + now, sha: 'cf', at: now, day: day, mid: String(b.mid), msha: String(b.msha), status: 'claimed', via: 'cf', n: 0, okN: 0 } };
+  }
+  return { err: 'request_not_claimed' };
 }
 function pushOmLedger(b) {
-  const P = PropertiesService.getScriptProperties(), now = Date.now(), ledger = ownerTestLedger(P) || [];
+  const P = PropertiesService.getScriptProperties(), now = Date.now(), ledger = ownerTestLedger(P);
+  if (!Array.isArray(ledger)) return { ok: false, err: 'ledger_invalid' };   // v220 원장 손상(읽기 실패)이면 빈 원장으로 보지 않고 거절(fail closed — ChatGPT #625 반례 1)
   const p = pushOmLedgerPlan(ledger, b, now);
   if (p.err) return { ok: false, err: p.err };
   if (b.claim === true) { ledger.push(p.entry); P.setProperty('PUSH_TEST_LEDGER', JSON.stringify(ledger.slice(-60))); return { ok: true, request: p.entry.request }; }   // v172 보내는 중
   const e = p.update || p.entry;
-  if (p.update) { e.status = p.status; e.n = p.n; e.okN = p.okN; e.done = now; } else ledger.push(e);
+  if (p.update) { e.status = p.status; e.n = p.n; e.okN = p.okN; e.done = now; if (p.unk) e.unk = p.unk; } else ledger.push(e);
   const to = (Array.isArray(b.to) ? b.to : []).map(String).filter(x => /^[a-f0-9]{32}$/.test(x)).slice(0, 10).map(x => x.slice(0, 6));   // v204 기기마다 접수 기록(앞 6자만)
   if (to.length) e.to = to;
   P.setProperty('PUSH_TEST_LEDGER', JSON.stringify(ledger.slice(-60)));
-  ownerSendNote(P, { mid: e.mid, result: 'sent:cf ' + e.okN + '/' + e.n });
+  ownerSendNote(P, { mid: e.mid, result: 'sent:cf ' + e.okN + '/' + e.n + (e.status === 'unknown' ? ' unknown' : '') });
   const gone = (Array.isArray(b.gone) ? b.gone : []).map(String).filter(x => /^[a-f0-9]{32}$/.test(x)).slice(0, 20);
   if (gone.length) { try { const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : []; for (let i = rows.length - 1; i >= 0; i--) if (gone.indexOf(String(rows[i][0]).slice(1)) >= 0) { try { ownerGoneAlert(rows[i][0], 'cf-410'); } catch (x) {} sh.deleteRow(i + 2); } } catch (x) {} }
-  if (!e.okN) bOps('owner-cf-fail-' + e.mid, ymd(new Date()), '대표 비서톡 08:00 발송 실패', ['원고 ' + e.mid + ' 를 대표 기기 ' + e.n + '대에 보냈지만 한 대도 받지 못했어요.', '집예보에 로그인한 휴대폰에서 내 비서 → ⚙ → 알림 설정 → 휴대폰 알림 켜기를 눌러 주세요.']);
+  if (e.status === 'unknown') bOps('owner-cf-unknown-' + e.mid, ymd(new Date()), '대표 비서톡 08:00 발송 결과 불명 — 다시 보내지 않음', ['원고 ' + e.mid + ' 를 대표 기기 ' + e.n + '대에 보냈지만 푸시 서비스 응답을 받지 못했어요(시간 초과·연결 끊김).', '휴대폰에 갔을 수도 있어서 같은 원고를 자동으로 다시 보내지 않아요(v220 중복 방지). 휴대폰 수신 확인(rx·표시)은 내 비서 표시 확인 기록에 남아요.']);
+  else if (!e.okN) bOps('owner-cf-fail-' + e.mid, ymd(new Date()), '대표 비서톡 08:00 발송 실패', ['원고 ' + e.mid + ' 를 대표 기기 ' + e.n + '대에 보냈지만 한 대도 받지 못했어요.', '집예보에 로그인한 휴대폰에서 내 비서 → ⚙ → 알림 설정 → 휴대폰 알림 켜기를 눌러 주세요.']);
   return { ok: true, status: e.status };
 }
 /* v170 모든 사용자 아침 공용 원고(assistant 폴더 daily-msg.json — 대표 12/18 13:02 '모든 사용자에 맞게') — 대표 기기는 대표 원고만, 나머지 아침 켬·공개 키 있는 기기에 공용 원고 */
@@ -15080,7 +15102,8 @@ function ownerTestPlan(b, cfg, rows, ledger, now, day) {
     // 대표가 요청한 미표시 원고 복구: 같은 원고의 확정 접수 1건에 한해 10분 이후 딱 한 번.
     const attempts = ledger.filter(x => x.mid === b.mid || x.msha === b.msha);
     const retry = b.retryUnshown === true && attempts.length === 1 && previous.length === 1 && previous[0].mid === b.mid && previous[0].msha === b.msha && previous[0].day === day && previous[0].status === 'accepted' && !previous[0].shown && now - previous[0].at >= 600000;
-    if (b.retryUnshown === true && !retry) return err('retry_not_allowed');
+    if (b.retryUnshown === true) return err('retry_not_allowed');   // v220 접수된 원고 다시 보내기(예전 대표 명시 복구 길)도 끔 — '접수/불명 재전송 금지'(ChatGPT #625 반례 2). retry 계산은 기록용으로만 남김
+    void retry;
     if (!retry && previous.some(x=>x.mid===b.mid)) return err('message_already_sent');
     if (!retry && previous.some(x=>x.msha===b.msha)) return err('message_text_already_sent');
     msg = { mid: String(b.mid), msha: String(b.msha) };
@@ -15169,7 +15192,7 @@ function omTestTake() {
   const P = PropertiesService.getScriptProperties(), st = omTestGet(P), now = Date.now();
   if (!omTestTakePlan(st, now)) return { ok: true, take: false };
   const t = pushOmTargets(); st.taken = now; P.setProperty('OM_TEST', JSON.stringify(st));
-  return { ok: true, take: true, req: st.req, items: t.items, own: t.own, noKey: t.noKey };
+  return { ok: true, take: true, req: st.req, items: t.items, own: t.own, noKey: t.noKey, single: 1 };   // v220 시험 알림도 pushOmPick 1대(single 표시 — Worker 가 확인)
 }
 function omTestDone(b) {
   const P = PropertiesService.getScriptProperties(), st = omTestGet(P);
@@ -15356,16 +15379,11 @@ function pushOmNoAck(b) {
     hm(p.x.done || p.x.at) + ' 에 원고 ' + p.x.mid + ' 를 대표 기기 ' + (+p.x.n || 0) + '대에 보냈고 푸시 서비스는 ' + (+p.x.okN || 0) + '대를 받았다고 했지만, 10분이 넘도록 휴대폰(서비스 워커)의 수신 확인이 없어요.',
     '휴대폰에 알림이 뜨지 않았을 수 있어요. 대체 글은 보내지 않았어요(대표 12/14).',
     '확인: 대표 휴대폰 → 설정 → 애플리케이션 → (집예보 앱 또는 Chrome) → 알림 허용 · 배터리 \'제한 없음\' / 내 비서 ⚙ → 알림 설정 → [대표 휴대폰 시험 알림 보내기].',
-    'v204: 같은 원고를 대표 기기(대표 카카오 로그인으로 확인된 기기)에 한 번 다시 보내요. 결과는 발송 기록(resent)에 남아요.']);
-  const rs = ownerResendPlan(p.x, pushOmTargets().items);
-  return { ok: true, alerted: true, resend: rs };
+    'v220: 푸시 서비스가 이미 받은(접수) 원고라 같은 원고를 자동으로 다시 보내지 않아요(중복 방지 — 대표 승인 \'접수/불명 재전송 금지\'). 휴대폰이 늦게 연결되면 4시간 안에 그대로 도착해요.']);
+  return { ok: true, alerted: true, resend: [] };   // v220 자동 재발송 없음(예전 v204 는 수신 확인 없는 대표 기기에 한 번 다시)
 }
-/** v204 08:20 미수신 → 같은 원고 한 번 다시: 대표=1(+고정 번호) 기기 중 이 원고 수신 확인이 없는 기기만. 이미 다시 보냈으면 [] */
-function ownerResendPlan(x, items) {
-  if (!x || x.resent || x.recv) return [];
-  const by = Array.isArray(x.recvBy) ? x.recvBy : [];
-  return (Array.isArray(items) ? items : []).filter(t => t && /^[a-f0-9]{32}$/.test(String(t.id || '')) && by.indexOf(String(t.id).slice(0, 6)) < 0).slice(0, 10);
-}
+/** v204 08:20 미수신 → 같은 원고 한 번 다시 — v220 에서 끔(항상 []) */
+function ownerResendPlan(x, items) { return []; }   // v220 접수(accepted)된 원고는 수신 확인이 없어도 자동으로 다시 보내지 않음(engine #132 안전 조건) — 예전 호출자 호환용으로 남김
 /** v204 Cloudflare 다시 보낸 결과 {mid, msha, n, okN, to} → 같은 발송 기록 칸에 resent(한 번만) */
 function pushOmResent(b) {
   const P = PropertiesService.getScriptProperties(), now = Date.now(), ledger = ownerTestLedger(P) || [];
@@ -15404,10 +15422,11 @@ function ownerDevicePlan(rows, fixedId) {
     let ky = null; try { ky = JSON.parse(String(r[7] || '') || 'null'); } catch (e) { ky = null; }
     seen[k] = 1; act.push({ id6: k.slice(1, 7), key: !!(ky && ky.p && ky.a), fixed: fx, own: Number(r[8]) === 1 });
   });
-  /* v204: 대표 기기가 2대 이상이어도 정상(대표 카카오 로그인으로 확인된 기기 모두에 보냄 — 12/23 한 줄로만 보내다 못 받은 일). 키 있는 기기가 1대라도 있어야 정상 */
-  const n = act.length, one = act.some(x => x.key);
-  const why = n === 0 ? 'none' : !one ? 'no_key' : '';
-  return { n: n, ok: one, why: why, fixedOk: one && act.some(x => x.fixed && x.key), ids: act.map(x => x.id6 + (x.own ? '·대표' : '') + (x.fixed ? '·고정' : '') + (x.key ? '' : '·키없음')) };
+  /* v220: 08:00 발송(pushOmPick)과 같은 기준 — 받을 기기가 정확히 1대로 정해져야 정상. 대표=1 기기가 2대 이상이라 1대로 못 정하면(multi) 22:00·07:00 에 미리 경보(그날 아침은 보내지 않으니 전날 밤에 고칠 시간) */
+  const n = act.length, one = act.some(x => x.key), pk = pushOmPick(rows, fixedId);
+  const why = n === 0 ? 'none' : !one ? 'no_key' : pk.items.length !== 1 ? 'multi' : '';
+  const pid = pk.items.length === 1 ? String(pk.items[0].id).slice(0, 6) : '';
+  return { n: n, ok: !why, why: why, pick: pid, fixedOk: !why && act.some(x => x.fixed && x.key && x.id6 === pid), ids: act.map(x => x.id6 + (x.own ? '·대표' : '') + (x.fixed ? '·고정' : '') + (x.key ? '' : '·키없음')) };
 }
 function ownerDeviceCheck(b) {
   const slot = b && b.slot === 'night' ? 'night' : 'morning', P = PropertiesService.getScriptProperties();
@@ -15418,7 +15437,7 @@ function ownerDeviceCheck(b) {
   ownerSendNote(P, { mid: 'device', result: 'check:' + slot + ':' + (p.ok ? 'ok' + (p.fixedOk ? '' : ':fixed_diff') : p.why) + ':' + p.n });   // 기록만(check: 는 메일 없음)
   let ops = false, own = false;
   if (!p.ok) {
-    const what = p.why === 'none' ? '아침 알림이 켜진 대표 휴대폰이 0대' : '대표 기기에 원고를 실을 공개 키가 없음';
+    const what = p.why === 'none' ? '아침 알림이 켜진 대표 휴대폰이 0대' : p.why === 'multi' ? '대표 휴대폰이 ' + p.n + '대라 받을 기기 1대를 정할 수 없음(중복 방지 — 서버가 아무 기기나 고르지 않음)' : '대표 기기에 원고를 실을 공개 키가 없음';
     ops = bOps('owner-device-' + slot, day, '대표 기기 사전 점검 실패(' + when + ') — ' + what, [
       when + ' 점검: ' + what + '. 이대로면 다음 08:00 대표 비서톡이 휴대폰에 가지 않아요.',
       '기기(번호 앞 6자): ' + (p.ids.join(', ') || '없음') + ' · 자동으로 대표 기기를 바꾸지 않아요(v168).',
@@ -15461,7 +15480,8 @@ function ownerDayPlan(ledger, log, day) {
 }
 /* v97 점검용 상태(인증): 기록(주소 없음)·발송 로그·설정 여부만 */
 function pushTestStatus() {
-  const P = PropertiesService.getScriptProperties(), L = ownerTestLedger(P) || [];
+  const P = PropertiesService.getScriptProperties(), L0 = ownerTestLedger(P), L = L0 || [];
+  if (!Array.isArray(L0)) return { ok: false, err: 'ledger_invalid' };   // v220 원장 손상이면 상태도 '알 수 없음'(Worker 는 status 로 건너뜀)
   return { ok: true, enabled: P.getProperty('PUSH_TEST_ENABLED') === '1', device: /^[a-f0-9]{32}$/.test(String(P.getProperty('PUSH_TEST_DEVICE_ID') || '')), today: ymd(new Date()),
     ledger: L.map(x => ({ day: x.day, at: x.at, status: x.status, mid: x.mid || '', msha: x.msha || '', peek: x.peek || 0, shown: x.shown || 0, shownSha: x.shownSha || '', via: x.via || '', n: +x.n || 0, okN: +x.okN || 0, done: +x.done || 0, recv: +x.recv || 0, recvBy: Array.isArray(x.recvBy) ? x.recvBy.slice(0, 5) : [], noack: +x.noack || 0, to: Array.isArray(x.to) ? x.to.slice(0, 10) : [], resent: +x.resent || 0, rok: +x.rok || 0 })),
     log: parseJ(P.getProperty('OWNER_SEND_LOG'), null) || [],
@@ -16096,7 +16116,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v218';
+const SERVER_VERSION = 'v220';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
