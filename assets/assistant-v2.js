@@ -23,19 +23,34 @@
     loan_limit: { income: /연봉|소득|월급|버는|벌어|수입/, debt: /대출|빚|할부|마이너스/ },
     afford: { income: /연봉|소득|월급|버는|벌어|수입/, cash: /현금|모은|자금|예산|있어|가진/, debt_pay: /대출|빚|할부|상환/ }
   };
+  /* 집 수(세금 결과를 수천만 원 바꾸는 개인 조건) — 사용자가 집 수를 말했을 때만 AI 값을 씀(7차 사전 J4#2·M3-10-apt#2: 말하지 않았는데 1주택·무주택으로 넣고 가정도 밝히지 않던 것).
+     말하지 않았으면 빼고 → 취득세는 1·2·3주택 경우별 표(contract), 부대비용은 없음·1채·2채 이상 경우별 */
+  const HOUSES_W = /(무주택|\d\s*주택|다주택|[한두세네]\s*채|\d\s*채|집\s*(이|은|은요|도)?\s*(없|있|하나|한\s*채|두\s*채|여러)|생애\s*(최초|첫)|첫\s*집|처음\s*(사는|집)|갈아타|일시적|주택\s*수)/;
+  PERSONAL.acq_tax = { houses: HOUSES_W, first: HOUSES_W, temp: HOUSES_W };
+  PERSONAL.closing_costs = { own: HOUSES_W };
   const EXACT = /(정확|정밀|제대로|자세히\s*계산|실제\s*값)/;
   const EXP_W = /(필요\s*경비|경비|수리비|수선비|중개\s*보수|복비|영수증|비용)/;
   /* 항목을 말한 문장에서 값 읽기: 숫자 → 그 값 · '없어요/0명' → 0 · 부정·불확정('따로 살아요' 등) → null(모름) · 숫자 없이 말만 → undefined(대조 안 함) */
   const KNUM = { '한': 1, '두': 2, '세': 3, '네': 4, '다섯': 5, '여섯': 6, '일곱': 7, '여덟': 8, '아홉': 9, '열': 10 };
   const numNear = (sn, re) => { const m = re.exec(sn); if (!m) return undefined; const v = m[1]; return /^\d+$/.test(v) ? +v : KNUM[v] != null ? KNUM[v] : undefined; };
   const NUMOF = {
-    deps: sn => { if (/(따로\s*살|따로\s*사|같이\s*안\s*살|모르|글쎄|아마)/.test(sn)) return null; if (/(부양\s*가족|가족)[^.?!]{0,6}(없|0\s*명)/.test(sn) || /혼자|1인\s*가구|싱글/.test(sn)) return 0;
+    deps: sn => { if (/(따로\s*살|따로\s*사|같이\s*안\s*살|모르|글쎄|아마)/.test(sn)) return null; if (/(부양\s*가족|가족)[^.?!]{0,10}(없|0\s*명)/.test(sn) || /(한\s*명도|아무도)\s*없/.test(sn) || /혼자|1인\s*가구|싱글/.test(sn)) return 0;
       if (/아니라|아니고/.test(sn)) { const all = [...sn.matchAll(/(\d+|한|두|세|네|다섯)\s*명/g)]; if (all.length) { const v = all[all.length - 1][1]; return /^\d+$/.test(v) ? +v : KNUM[v]; } }
       return numNear(sn, /(?:부양\s*가족|가족|자녀|아이|애)[^\d.?!]{0,10}?(\d+|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(?:명|분)/) ?? numNear(sn, /(\d+|한|두|세|네)\s*명[^.?!]{0,6}(?:부양|가족)/); },
-    nohome_years: sn => { if (/(모르|글쎄|아마)/.test(sn)) return null; const i = sn.search(/무주택/); if (i < 0) return undefined; const all = [...sn.slice(i).matchAll(/(\d+)\s*년/g)]; return all.length ? +all[all.length - 1][1] : undefined; },   // 'A가 아니라 B'는 마지막 값
+    nohome_years: sn => { if (/(모르|글쎄|아마)/.test(sn)) return null; const i = sn.search(/무주택/); if (i < 0) return undefined; const cl = sn.slice(i).split(/(?:통장|청약\s*저축|청약\s*예금|부양|가족|가입|결혼|혼인|,)/)[0]; const all = [...cl.matchAll(/(\d+)\s*년/g)]; return all.length ? +all[all.length - 1][1] : undefined; },   // 무주택 말 뒤 다음 항목 전까지만(독립 검증 05:33: '무주택 3년이고 청약통장 7년'을 7로 읽던 것) · 'A가 아니라 B'는 마지막 값   // 'A가 아니라 B'는 마지막 값
     no_acc: sn => /(없|안\s*만들|해지|깼|해약)/.test(sn) && !/\d+\s*(년|개월)/.test(sn) ? undefined : null,   // 본인 통장 문장에 '없다'가 있을 때만 — 기간을 말했으면 없음이 아님
     acc_years: sn => numNear(sn, /(?:통장|청약\s*저축|가입)[^\d.?!]{0,8}(\d+)\s*년/),
     acc_months: sn => { const m = /(?:통장|청약\s*저축|가입)[^\d.?!]{0,8}(\d+)\s*년\s*(\d+)?\s*(?:개월)?/.exec(sn); if (!m) return undefined; return +m[1] * 12 + (m[2] ? +m[2] : 0); }
+  };
+  /* 바로 붙은 명시값(사용자 말 그대로 써도 되는 경우만 — 독립 검증 05:33: 느슨한 숫자 찾기로 AI 값을 덮어쓰면 '자녀 2명이지만 부양가족 1명'을 2로 바꿈).
+     이 값이 있으면 그 값으로, 느슨한 값만 있고 AI 값과 다르면 빼고 도구가 물음(덮어쓰지 않음) */
+  const STRONG = {
+    deps: sn => { if (/(부양\s*가족)[^.?!\d]{0,4}(없|0\s*명)|부양\s*가족[^.?!\d]{0,4}(한\s*명도|아무도)\s*없/.test(sn)) return 0;
+      const all = [...sn.matchAll(/부양\s*가족(?:은|는|이|가)?\s*(?:[가-힣]{1,4}\s*)?(\d+|한|두|세|네|다섯)\s*명(?:이\s*아니라\s*(\d+|한|두|세|네|다섯)\s*명)?/g)];
+      if (all.length !== 1) return undefined; const v = all[0][2] || all[0][1]; return /^\d+$/.test(v) ? +v : KNUM[v]; },
+    nohome_years: sn => { const c = /무주택\s*(?:기간)?(?:은|는|이|가)?\s*(\d+)\s*년이?\s*아니라\s*(\d+)\s*년/.exec(sn); if (c) return +c[2];
+      const all = [...sn.matchAll(/무주택\s*(?:기간)?(?:은|는|이|가)?\s*(\d+)\s*년(?!\s*이?\s*아니)/g)]; return all.length === 1 ? +all[0][1] : undefined; },
+    acc_months: sn => { const all = [...sn.matchAll(/(?:청약\s*)?(?:통장|저축|예금)(?:은|는|이|가)?\s*(?:본인\s*)?(?:가입\s*)?(\d+)\s*년\s*(?:(\d+)\s*개월)?/g)]; return all.length === 1 ? +all[0][1] * 12 + (all[0][2] ? +all[0][2] : 0) : undefined; }
   };
   const EXPU = /(모르|몰라|모름|기억\s*(안|이\s*안)|없어요|없어|없음|안\s*남|영수증\s*없|추정|대충|대략)/;
   const ROUGH = /(대충|대략|어림|대강|가정해|가정하고|예시로|아무\s*가정|모르겠는데\s*그냥|러프)/;
@@ -91,11 +106,33 @@
       if (!g) return null;
       return { region: (sdN ? sdN + ' ' : '') + g, dong: R.dong };
     }
+    /** '노원구'·'분당구'·'성남시 분당구' → 시·군·구 코드(하나일 때만). hint 에 시·도·시 이름이 있으면 그것으로 가림 */
+    function guCode(gu, hint) {
+      const B = root.JDJ_BJD || (typeof require === 'function' ? (() => { try { return require('./bjd.json'); } catch (e) { return null; } })() : null); if (!B || !B.g) return '';
+      const n = String(gu).replace(/\s+/g, ''), H = String(hint || '');
+      let cs = Object.keys(B.g).filter(k => { const v = String(B.g[k]).replace(/\s+/g, ''); return v === n || v.endsWith(n) && n.length >= 2 && /(구|군|시)$/.test(n); });
+      if (cs.length > 1) { const f = cs.filter(k => ((B.sd || {})[k.slice(0, 2)] || []).some(a => a && H.indexOf(a) >= 0) || String(B.g[k]).split(/\s+/).some(w => w.length >= 2 && w !== gu && H.indexOf(w) >= 0)); if (f.length) cs = f; }
+      return cs.length === 1 ? cs[0] : '';
+    }
     /* 도구가 돌려준 화면 재료(표 tbl·tbl2·접기 fold·후속 단추 quick·최근 거래 표 tradeTables·그래프 charts·계산표 calcViews)를 v1 과 같은 칸으로 — AI 글 아래에 같은 렌더러가 그림.
        숫자는 도구 결과 그대로라 AI 글(숫자 검사 통과)과 같은 출처. 계산표는 사용자가 계산을 물었을 때만(대표 12/23 22:46) */
     const TB_TOOLS = { budget_search: 1, cy_rules: 1, cy_scores: 1, redev_pick: 1, cy_notices: 1, cy_nearby: 1, switch_recommend: 1, region_rank: 1, nonres_rank: 1, region_lease: 1, area_trades: 1, market_lookup: 1, cy_special: 1 };
     /* 같은 계산 카드가 3장 이상(후보마다 취득세 등 — 5차 뒤 운영 J1·J4 '취득세까지 포함하면?'에 카드 5~6장이 이어져 4,000자)이면 첫 장(계산 과정)만 카드로 두고
        전부를 한 표로(입력 중 서로 다른 칸 + 결과 — 숫자는 카드 값 그대로, 계산 새로 하지 않음). 표 칸이 이미 차 있으면 그대로 둠 */
+    /* 계산 카드 관련성(6차 J4#2 '전세 끼고 사면 얼마?'에 AI 가 부른 '조건에 맞는 단지 183곳' 카드가 붙던 것 — AI 가 고른 도구라도 답과 질문에 쓰이지 않은 카드는 붙이지 않음).
+       붙이는 기준(둘 중 하나): ① 질문이 그 카드의 주제(취득세·중개보수·대출·양도세·보유세·가점·수익률·전세가율·부대비용·월세 등)를 말함 ② AI 답 본문이 카드의 결과·과정 숫자를 씀.
+       카드 숫자는 그대로 — 고르기만 함 */
+    const CARD_TOPIC = [/취득세/, /중개\s*보수|복비/, /대출|한도|LTV|DSR/i, /양도/, /보유세|재산세|종부세|종합부동산세/, /가점|청약/, /수익률|월세/, /전세가율/, /부대\s*비용|집값\s*말고|드는\s*돈|비용/, /증여|상속/, /분담금|재건축|재개발/, /이사|전환/];
+    const numsIn = s => (String(s || '').replace(/,/g, '').match(/\d+(?:\.\d+)?/g) || []).filter(x => x.length >= 2 || /\./.test(x));
+    const topicOf = v => { const title = String(v && v.title || '') + ' ' + String(v && v.result && v.result.label || ''); return CARD_TOPIC.findIndex(re => re.test(title)); };
+    const usedIn = (v, body) => { const B = ' ' + String(body || '').replace(/,/g, '') + ' ';
+      const ns = [].concat(numsIn(v.result && v.result.value), ...(v.rows || []).map(r => numsIn(r && r.value)));
+      return ns.some(x => new RegExp('(^|[^\\d.])' + x.replace('.', '\\.') + '(?![\\d])').test(B)); };
+    /* 같은 주제 카드가 여럿이면 답이 숫자를 쓴 카드만(6차 재확인 J5#3: 실제 매매가 3억 7,400만 원 2주택 카드와 함께 AI 가 부른 '5억 기준' 카드가 붙어 숫자가 어긋나던 것) */
+    function cardsRel(cvs, q, body) {
+      const used = cvs.map(v => usedIn(v, body)), tp = cvs.map(topicOf);
+      return cvs.filter((v, i) => used[i] || (tp[i] >= 0 && CARD_TOPIC[tp[i]].test(String(q || '')) && !cvs.some((w, j) => j !== i && used[j] && tp[j] === tp[i])));
+    }
     function calcMany(msg) {
       const cv = msg.hy.calcViews || [], title = cv[0] && cv[0].title;
       if (cv.length < 3 || !cv.every(v => v.title === title && v.result) || (msg.hy.tbl && msg.hy.tbl2)) return;
@@ -121,23 +158,25 @@
       if (rvr) { const v = rvr.r.value; msg.hy.tbl = { cap: v.cap || '재건축·재개발 투자 어림 — 추정, 가정은 아래', head: ['항목'].concat(v.cols || []), rows: v.rows, note: v.tnote || '' }; }
       if (!msg.hy.tradeTables) { const own = okR.filter(x => Array.isArray(x.r.tradeTables) && x.r.tradeTables.length).pop(); if (own) msg.hy.tradeTables = own.r.tradeTables; }
       if (!msg.hy.tradeTables && HB && HB._autoTrades) { const tt = await HB._autoTrades(results, E2).catch(() => null); if (tt && tt.length) msg.hy.tradeTables = tt; }
-      if (HB && HB.calcViewsOf && HB.CALC_Q && HB.CALC_Q.test(String(t || ''))) { const cv = HB.calcViewsOf((results || []).filter(x => !(x && x.tool === 'region_lease' && !/(수익|월세|임대\s*수입)/.test(String(t || ''))))); /* 수익률 예시 카드는 수익률·월세를 물었을 때만(6차 V-R1 '송파구 전세가율'에 수익률 0.8% 카드가 붙던 것) */ if (cv && cv.length) { msg.hy.calcViews = cv; if (HB.stripCalcDupMd) msg.hy.t = HB.stripCalcDupMd(msg.hy.t, cv); calcMany(msg); } }
+      if (HB && HB.calcViewsOf && HB.CALC_Q && HB.CALC_Q.test(String(t || ''))) { const cv = HB.calcViewsOf((results || []).filter(x => !(x && x.tool === 'region_lease' && !/(수익|월세|임대\s*수입)/.test(String(t || ''))))); /* 수익률 예시 카드는 수익률·월세를 물었을 때만(6차 V-R1 '송파구 전세가율'에 수익률 0.8% 카드가 붙던 것) */ const cvR = cardsRel(cv || [], t, msg.hy.t); if (cvR.length) { msg.hy.calcViews = cvR; if (HB.stripCalcDupMd) msg.hy.t = HB.stripCalcDupMd(msg.hy.t, cvR); calcMany(msg); } }
       if (AS && AS.chartsOf) { const ch = AS.chartsOf(results); if (ch && ch.length) msg.hy.charts = ch; }
     }
     let last = null, talkRegion = '';   // 직전 답의 { key: 답 앞부분, ctx: 도구·조건·후보 요약 } — 이 대화 화면 안에서만(저장 안 함)
     /** 도구 결과 → 다음 턴에 넘길 짧은 사실(도구·인자·머리말·후보 6곳 핵심 값) */
-    const CTX_OK = { deal: 1, kind: 1, region: 1, dong: 1, gu: 1, code: 1, max: 1, min: 1, area: 1, sort: 1, n: 1, topic: 1, metric: 1, price: 1, houses: 1, mode: 1, status: 1, jr_min: 1, jr_max: 1, gap_max: 1, deposit_max: 1, rent_max: 1, name: 1, zone: 1, zones: 1, period: 1, budget: 1, station: 1, over85: 1, first: 1, type: 1, no: 1 };
+    const CTX_OK = { deal: 1, kind: 1, region: 1, dong: 1, gu: 1, code: 1, max: 1, min: 1, area: 1, sort: 1, n: 1, topic: 1, metric: 1, price: 1, houses: 1, mode: 1, status: 1, jr_min: 1, jr_max: 1, gap_max: 1, deposit_max: 1, rent_max: 1, name: 1, zone: 1, zones: 1, period: 1, budget: 1, station: 1, over85: 1, first: 1, type: 1, own: 1, jeonse: 1, apt: 1 };   // no(번호) 칸은 넘기지 않음(독립 검증 05:33 — 필요 없는 칸 제거)
     /* ctx 글자 값 공통 정리(독립 검증 5차 판정: 후보 no·apt·name·단지 문자열 경로 재점검) — 사용자 글이 섞여 들어와도 다음 턴 요청에 개인정보가 나가지 않게 */
-    const SAFE = z => mask(String(z)).replace(/(산\s*)?\d+\s*-\s*\d+|(산\s*)?\d+\s*(번지|호)|\d+\s*동\s*\d+\s*호?|\d{3,4}\s*호/g, '○').slice(0, 40);
-    const ctxOf = results => results.filter(x => x && x.r && x.r.ok && x.tool).slice(0, 4).map(x => {
-      const v = x.r.value || {}, its = Array.isArray(v.items) ? v.items.slice(0, 6).map(it => { const o = {}; ['code', 'gu', 'dong', 'apt', 'name', 'kind', 'band', 'area', 'price', 'dep', 'rent', 'jr_pct', 'jeonse_est', 'gap_est', 'jeonse_med', 'jeonse_n', 'jeonse_renew', 'jeonse_renew_n', 'jeonse_unk_n', 'jeonse_from', 'jeonse_to', 'jeonse_at', 'gap_real', 'built', 'hh', 'at', 'trades6', 'no'].forEach(k => { const z = it[k]; if (z == null || z === '') return; if (typeof z === 'number') { if (Number.isFinite(z)) o[k] = z; } else if (typeof z === 'string') o[k] = SAFE(z); }); return o; }) : null;   // 글자 값은 모두 SAFE(전화·주민번호·메일·번지·동호수 가림 · 40자) — 숫자·글자 외(객체)는 넣지 않음
+    const SAFE = z => safe0(String(z));
+    const safe0 = z => { const D = []; const t = String(z).replace(/\b((?:19|20)\d\d)([.\-/])(0?[1-9]|1[0-2])\2([0-3]?\d)\b/g, m => { D.push(m); return `\u0002${D.length - 1}\u0002`; });   // 날짜(2026-11-21)는 지키고 그 밖의 번지·동호수만 가림(독립 검증 05:33: 계약일을 ○로 훼손)
+      return mask(t).replace(/(산\s*)?\d+\s*-\s*\d+|(산\s*)?\d+\s*(번지|호)|\d+\s*동\s*\d+\s*호?|\d{3,4}\s*호/g, '○').replace(/\u0002(\d+)\u0002/g, (m, i) => D[+i]).slice(0, 40); };
+    const ctxOf = results => results.filter(x => x && x.r && x.r.ok && x.tool).slice(0, 8).map(x => {   // 8개까지(6차 재확인 J4#3: 후보 3곳 부대비용 + 검색 + 거래 조회에서 4개로 자르면 세 번째 후보 세액이 빠져 '확인된 자료 없음')
+      const v = x.r.value || {}, its = Array.isArray(v.items) && x.tool !== 'closing_costs' ? v.items.slice(0, 6).map(it => { const o = {}; ['code', 'gu', 'dong', 'apt', 'name', 'kind', 'band', 'area', 'price', 'dep', 'rent', 'jr_pct', 'jeonse_est', 'gap_est', 'jeonse_med', 'jeonse_n', 'jeonse_renew', 'jeonse_renew_n', 'jeonse_unk_n', 'jeonse_from', 'jeonse_to', 'jeonse_at', 'gap_real', 'built', 'hh', 'at', 'trades6'].forEach(k => { const z = it[k]; if (z == null || z === '') return; if (typeof z === 'number') { if (Number.isFinite(z)) o[k] = z; } else if (typeof z === 'string') o[k] = SAFE(z); }); return o; }) : null;   // 글자 값은 모두 SAFE(전화·주민번호·메일·번지·동호수 가림 · 40자) — 숫자·글자 외(객체)는 넣지 않음
       /* 개인정보(독립 검토 12/25 01:33 P0): 다음 턴 AI 요청에는 허용 목록의 칸만 — 지역·종류·조건 값(글자·숫자)뿐, 중첩 값(단지 객체·지번·호수)은 단지 이름만 */
       const a = {}; Object.keys(x.args || {}).forEach(k => { const v = x.args[k]; if (!CTX_OK[k]) return; if (v == null) return; if (typeof v === 'number' || typeof v === 'boolean') a[k] = v; else if (typeof v === 'string') a[k] = SAFE(v); });
       if (x.args && x.args.danji && typeof x.args.danji === 'object' && typeof x.args.danji.apt === 'string') a.danji = { code: /^\d{5}$/.test(String(x.args.danji.code || '')) ? String(x.args.danji.code) : undefined, dong: typeof x.args.danji.dong === 'string' ? SAFE(x.args.danji.dong).slice(0, 12) : undefined, apt: SAFE(x.args.danji.apt) };   // 단지 이름·시군구 코드·동만(지번·호수 없음) — 다음 턴에 recent_trades 를 바로 부를 수 있게
       /* 단지 하나 결과(recent_trades 등)의 핵심 값 — 매매 중간값·같은 평형 전세·전세가율·세액 합계(5차 뒤 운영 J2 3번째 턴: 직전 답의 전세 중간값이 자료에 없어 AI 가 단지를 다시 찾다 왕복이 끝나던 것) */
-      const kv = {}; if (!its && x.tool !== 'parcel_info') { ['band', 'area', 'price', 'at', 'jeonse', 'jeonseAt', 'total'].forEach(k => { const z = v[k]; if (typeof z === 'number' && Number.isFinite(z) || typeof z === 'string' && z && z.length <= 20) kv[k] = z; }); if (v.jeonseRatio && Number.isFinite(+v.jeonseRatio.pct)) kv.jr_pct = +v.jeonseRatio.pct; }
-      return `${x.tool} ${JSON.stringify(a)} → ${(x.tool === 'parcel_info' ? '' : mask(String(v.head || (x.r.basis || [])[0] || '')).replace(/(산\s*)?\d+\s*-\s*\d+|(산\s*)?\d+\s*(번지|호)|\d+\s*동\s*\d+\s*호?|\d{3,4}\s*호/g, '○')).slice(0, 160)}${Object.keys(kv).length ? ' · 값 ' + JSON.stringify(kv) : ''}${its ? ' · 후보 ' + JSON.stringify(its) : ''}`;
-    }).join('\n').slice(0, 1500);
+      const kv = {}; if (!its && x.tool !== 'parcel_info') { ['apt', 'band', 'area', 'price', 'at', 'jeonse', 'jeonseAt', 'total', 'acq_total'].forEach(k => { const z = v[k]; if (typeof z === 'number' && Number.isFinite(z)) kv[k] = z; else if (typeof z === 'string' && z && z.length <= 20) kv[k] = SAFE(z); }); if (v.jeonseRatio && Number.isFinite(+v.jeonseRatio.pct)) kv.jr_pct = +v.jeonseRatio.pct; if (v.cash && typeof v.cash === 'object') ['jeonse', 'gap', 'cash_with_acq', 'cash_with_all'].forEach(k => { if (Number.isFinite(+v.cash[k])) kv[k] = +v.cash[k]; }); }   // 전세 끼고 필요한 현금(closing_costs cash — 도구가 더한 값)
+      return `${x.tool} ${JSON.stringify(a)} → ${(x.tool === 'parcel_info' ? '' : mask(String(v.head || (x.r.basis || [])[0] || '')).replace(/(산\s*)?\d+\s*-\s*\d+|(산\s*)?\d+\s*(번지|호)|\d+\s*동\s*\d+\s*호?|\d{3,4}\s*호/g, '○')).slice(0, 160)}${Object.keys(kv).length ? ' · 값 ' + JSON.stringify(kv) : ''}${its ? ' · 후보 ' + JSON.stringify(its) : ''}${v.gap_rank && typeof v.gap_rank === 'object' ? ' · 갭 순위(도구 계산 — 신규 전세 대표값 있는 후보만) ' + JSON.stringify({ ranked_n: v.gap_rank.ranked_n, of: v.gap_rank.of, total_found: v.gap_rank.total_found, one_case_n: v.gap_rank.one_case_n, none_n: v.gap_rank.none_n, top: (v.gap_rank.top || []).map(g => ({ apt: SAFE(g.apt || ''), area: g.area, price: g.price, jeonse_med: g.jeonse_med, jeonse_n: g.jeonse_n, gap_real: g.gap_real })) }) : ''}`;   // 이어 묻기 '그중 제일 적게 드는 곳은?'(독립 검증 08:33 V-G4#2) — 후보 6곳 요약만으로 비교하지 않게
+    }).join('\n').slice(0, 2400);
     async function handle(text, hst, info) {
       info = info || {};
       const t = mask(String(text || '').trim()); if (!t) return null;
@@ -150,7 +189,7 @@
       const lastBot = turns.filter(x => x.r === 'b').pop();
       /* 직전 답 확인은 꾸밈(**)·줄바꿈을 지운 글끼리(5차 뒤 운영 J1·J6 — 답에 **굵게**가 있으면 화면 대화 줄(굵게 지움)과 맞지 않아 ctx 가 통째로 빠지고 '후보 전세를 지금 확인할 수 없어요'로 답하던 것) */
       const ctx = last && lastBot && keyOf(lastBot.t).indexOf(last.key) >= 0 ? last.ctx : '';
-      const used = [];
+      const used = [];   // 시도마다 비움(재시도 때 앞 시도의 도구 결과가 섞이지 않게)
       /* 가정(assume)은 사용자가 '대충·대략'을 원했을 때만(대표 원칙 · 12/24 상계동: 소득을 말하지 않았는데 'AI 가 연소득 6,500만 원 가정' 대출 한도·집값 상한이 붙어
          본문의 '현금만으로 상한'과 숫자가 섞이던 것) — 아니면 assume 을 빼고 계약대로 되묻기 */
       const userAll = [t].concat(turns.filter(x => x.r === 'u').slice(-4).map(x => x.t)).join(' ');
@@ -176,7 +215,9 @@
           /* 값 대조(독립 검토 12/24 23:33: '부양가족 1명'인데 AI 가 2 · '부모님과 따로 살아요'인데 부양가족 2): 숫자 항목은 그 문장의 값과 같아야, 부정·불확정이면 뺌 → 도구가 되물음 */
           const said = NUMOF[k] ? NUMOF[k](sn) : undefined;
           if (said === null) { delete args[k]; return; }
-          if (said !== undefined && +args[k] !== said) args[k] = said;   // 사용자가 그 문장에서 말한 값으로(6차: AI 가 '아내 1명'을 2명으로 — 빼고 다시 묻지 않고 사용자 말 그대로 · 값의 출처 = 사용자 문장)
+          const st = STRONG[k] ? STRONG[k](sn) : undefined;
+          if (st !== undefined) { if (k === 'acc_years' || k === 'acc_months') { if (k === 'acc_months') args[k] = st; else if (+args[k] !== Math.floor(st / 12)) delete args[k]; } else args[k] = st; return; }   // 바로 붙은 명시값만 사용자 말 그대로
+          if (said !== undefined && +args[k] !== said) delete args[k];   // 느슨하게 찾은 값과 다르면 덮어쓰지 않고 빼서 도구가 물음   // 사용자가 그 문장에서 말한 값으로(6차: AI 가 '아내 1명'을 2명으로 — 빼고 다시 묻지 않고 사용자 말 그대로 · 값의 출처 = 사용자 문장)
         });
         /* 본인 통장 기간: AI 가 비웠거나 지운 뒤 사용자가 그 기간을 말했으면 사용자 말 그대로(값의 출처 = 사용자 문장) — '배우자 통장 없음' 뒤에도 본인 7년 2개월 유지 */
         if (name === 'chungyak' && args.acc_months == null && args.acc_years == null && args.no_acc !== 'y') { const sn = uSents.find(x => OWN_ACC.test(x) && /통장|청약\s*(저축|예금)|주택\s*청약/.test(x) && NUMOF.acc_months(x) != null); if (sn) args.acc_months = NUMOF.acc_months(sn); }
@@ -188,6 +229,19 @@
         /* 주소 번지: 서버가 AI 에 보내기 전 번지를 ○로 가림(개인정보) → 조회는 이 기기에서 사용자가 쓴 원래 주소로(v1 과 같은 방식 · 12/24 v2 매트릭스 '회진리 산 23번지'가 '주소를 찾지 못했어요') */
         if (name === 'parcel_info') { const AP = root.JDJ_APARCEL || (typeof require === 'function' ? (() => { try { return require('./asst-parcel.js'); } catch (e) { return null; } })() : null);
           const pp = AP && ((AP.want && AP.want(t)) || (AP.parse && AP.parse(t))); if (pp && pp.addr) args.addr = pp.addr; }
+        /* 시·군·구 이름만 온 세금·비용 도구(7차 사전 J5#3: gu '노원구'만 넣어 시·도를 몰라 조정대상지역 '아니요'로 1% — 같은 대화 앞 답은 8%): 법정동 사전으로 코드 하나면 code 채움(같은 이름 구가 여럿이면 대화 지역·질문으로 가림, 그래도 여럿이면 그대로) */
+        if (T.TOOLS[name].args && T.TOOLS[name].args.code && !args.code && typeof args.gu === 'string' && args.gu.trim()) { const cd = guCode(args.gu, [args.region, talkRegion, t].filter(Boolean).join(' ')); if (cd) args.code = cd; }
+        /* 부대비용에서 빠진 것이 집 수(own)뿐이면 없음·1채·2채 이상을 모두 계산해 표 재료로(취득세 경우별과 같은 방식 — 한 가정으로 결론 내지 않음) */
+        if (name === 'closing_costs' && args.side !== 'sell' && args.own == null && +args.price > 0 && !rough) {
+          const cases = [];
+          for (const ow of ['none', 'one', 'multi']) { let x = null; try { x = await T.run({ id: 'v2c', tool: name, args: Object.assign({}, args, { own: ow }) }, EV); } catch (e) { x = null; }
+            if (x && x.ok && x.value) cases.push({ own: ow, own_ko: { none: '지금 집 없음', one: '지금 1채(일시적 2주택)', multi: '지금 2채 이상' }[ow], acq_total: x.value.acq_total, total: x.value.total, cash_with_acq: x.value.cash ? x.value.cash.cash_with_acq : undefined, cash_with_all: x.value.cash ? x.value.cash.cash_with_all : undefined, gap: x.value.cash ? x.value.cash.gap : undefined }); }
+          const wn = v => (T.won ? T.won(v) : v + '만 원');
+          const r0 = { ok: false, why: 'need', need: ['own'], ask: { t: '지금 집이 몇 채인지(없음·1채·2채 이상) 알려 주시면 정확히 계산해요', why: '이걸 여쭤보는 이유: 생애 첫 집 감면·2주택 이상 중과로 취득세가 수백만~수천만 원 달라져요' },
+            value: cases.length ? { apt: args.apt, cases, msg: '집 수를 모르니 경우별 계산(cases)을 표로 먼저 보여 주고 어느 경우인지 물으세요 — 한 경우를 골라 결론 내지 마세요' } : undefined,
+            basis: cases.map(x => `${args.apt ? args.apt + ' ' : ''}${x.own_ko}: 취득세 ${wn(x.acq_total)}${x.cash_with_acq != null ? ` · 전세 끼고 취득세까지 ${wn(x.cash_with_acq)}` : ''} · 부대비용 합계 ${wn(x.total)}`) };
+          used.push({ tool: name, args, r: r0 }); return r0;
+        }
         const c = contract(name, args);
         if (c) {
           /* 경우별 계산(ChatGPT·대표 원칙 — 한 가지 가정으로 결론 내지 않고 되묻되 쓸모 있는 답을 먼저): 취득세에서 빠진 것이 집 수뿐이면 1·2·3주택을 모두 계산해 표 재료로 함께 */
@@ -206,11 +260,28 @@
       let r = null;
       /* 비교 시험용 '도구 없는 같은 모델'(일반 AI 기준답) — 시험 브라우저(jdj_ai_runner)만 noTools 를 켬. 운영 사용자에게는 쓰지 않음 */
       const noTools = !!(o.noTools && o.noTools());
-      try { r = gw && gw.chat ? await gw.chat({ mode: 'v2', noTools, ctx: noTools ? '' : ctx, text: t, turns, pending: null, tools: noTools ? [] : (T ? T.NAMES : []), today: E.today, hq: '', known: '', ctab: '', pre: [] }, run) : null; } catch (e) { r = null; }
-      if (!r || !r.ok || !String(r.text || '').trim()) {
+      /* 실패하면 바로 예전 경로로 넘기지 않고(대표 검토 12/25 — 다른 AI 조언 ②): ① 같은 v2 를 짧게 쉬고 한 번 더 ② 다른 모델(luna↔sol)로 v2 ③ 그래도 안 되면 v1.
+         다시 해 볼 만한 실패(서버 오류·시간 초과·도구 왕복 초과·빈 답·숫자 검사로 다 빠짐)만 — 한도·예산·꺼짐은 바로 넘김. 시도마다 원인 코드를 trace.v2try 에 */
+      const RETRY_WHY = { fail: 1, timeout: 1, rounds: 1, bad: 1, empty: 1, num: 1, error: 1 }, tries = [];
+      const once = async tier => { used.length = 0; Object.keys(used0).forEach(k => { delete used0[k]; });
+        try { return gw && gw.chat ? await gw.chat({ mode: 'v2', noTools, ctx: noTools ? '' : ctx, text: t, turns, pending: null, tools: noTools ? [] : (T ? T.NAMES : []), today: E.today, hq: '', known: '', ctab: '', pre: [], tier: tier || undefined }, run) : null; } catch (e) { return { ok: false, why: 'error' }; } };
+      const bad = x => !x || !x.ok || !String(x.text || '').trim();
+      r = await once();
+      if (bad(r) && gw && gw.chat) {
+        let won0 = (r && +r.won) || 0;
+        for (const step of ['same', 'other']) {
+          const why = (r && r.why) || (r ? 'empty' : 'error'); tries.push({ why, srv: r && r.srv ? String(r.srv).slice(0, 20) : undefined, tier: r && r.tier }); if (!RETRY_WHY[why]) break;
+          if (step === 'same') await new Promise(res => setTimeout(res, o.retryMs != null ? o.retryMs : 700));
+          const tier = step === 'other' ? ((r && r.tier) === 'sol' ? 'luna' : 'sol') : (r && r.tier) || undefined;
+          r = await once(tier); won0 += (r && +r.won) || 0;
+          if (!bad(r)) { r.won = won0; break; }
+        }
+        if (!bad(r)) tries.push({ why: 'ok', tier: r.tier }); else if (tries.length < 3 && RETRY_WHY[tries[tries.length - 1].why]) tries.push({ why: (r && r.why) || 'empty', srv: r && r.srv ? String(r.srv).slice(0, 20) : undefined, tier: r && r.tier });
+      }
+      if (bad(r)) {
         /* 장애 대체(AI 장애·한도·시간 초과·빈 답) — v1 경로 */
         const why = (r && r.why) || 'fail';
-        if (legacy && legacy.handle) { const L = await legacy.handle(text, hst, info).catch(() => null); if (L) { L.trace = Object.assign({}, L.trace || {}, { v2fb: why }); return L; } }
+        if (legacy && legacy.handle) { const L = await legacy.handle(text, hst, info).catch(() => null); if (L) { L.trace = Object.assign({}, L.trace || {}, { v2fb: why, v2try: tries }); return L; } }
         return { fallback: 'v2:' + why };
       }
       const results = r.results || used;
@@ -222,10 +293,10 @@
       { const c0 = ctxOf(results), rg = (results || []).map(x => x && x.args && typeof x.args.region === 'string' ? x.args.region : '').filter(Boolean).pop();
         if (rg) talkRegion = rg.replace(/\d+\s*-\s*\d+|\d+\s*(번지|호)/g, '○').slice(0, 40);
         /* 직전 두 답의 자료 + 대화 지역(20턴 대화에서 앞 지역을 잃던 것 — 4차 M3-L20-2 '오피스텔은?') */
-        last = { key: keyOf(body).slice(0, 40), ctx: [talkRegion ? `대화 지역(가장 최근 도구 지역): ${talkRegion}` : '', c0, last && last.ctx0 ? '[그 전 답] ' + last.ctx0 : ''].filter(Boolean).join('\n').slice(0, 1500), ctx0: c0.slice(0, 700) }; }
+        last = { key: keyOf(body).slice(0, 40), ctx: [talkRegion ? `대화 지역(가장 최근 도구 지역): ${talkRegion}` : '', c0, last && last.ctx0 ? '[그 전 답] ' + last.ctx0 : ''].filter(Boolean).join('\n').slice(0, 2400), ctx0: c0.slice(0, 700) }; }
       const msg = { who: 'bot', hy: { kind: 'ai', v2: 1, t: body, links, asOf, src: src.slice(0, 4), tools: results.map(x => x && x.tool).filter(Boolean).slice(0, 12) } };
       await views(msg, results, t, EV).catch(() => null);   // 도구 표·기간 접기·단추·최근 거래 표·그래프(v1 과 같은 렌더러 — 기간표 #606)
-      return { msgs: [msg], hst: hst || null, trace: { v2: 1, chat: 1, live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed, tools: results.map(x => x.tool), res: results.map(x => ({ tool: x.tool, ok: !!(x.r && x.r.ok), why: x.r && x.r.why })), lat: r.lat } };
+      return { msgs: [msg], hst: hst || null, trace: { v2: 1, chat: 1, live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed, tools: results.map(x => x.tool), res: results.map(x => ({ tool: x.tool, ok: !!(x.r && x.r.ok), why: x.r && x.r.why })), lat: r.lat, v2try: tries.length ? tries : undefined } };
     }
     return { handle, contract, tidy };
   }
