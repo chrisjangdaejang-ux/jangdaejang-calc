@@ -10,7 +10,7 @@
   const AP = () => root.JDJ_APARCEL;
   function loadAP() {
     if (AP()) return Promise.resolve(AP());
-    return new Promise(res => { const s = document.createElement('script'); s.src = site() + 'assets/asst-parcel.js?v=7'; s.onload = () => res(AP()); s.onerror = () => res(null); document.head.appendChild(s); });
+    return new Promise(res => { const s = document.createElement('script'); s.src = site() + 'assets/asst-parcel.js?v=8'; s.onload = () => res(AP()); s.onerror = () => res(null); document.head.appendChild(s); });
   }
   /** 주소 한 줄 → 필지 상세 화면으로(주소는 탭 안에만) */
   function go(addr) { try { root.sessionStorage.setItem(KEY, String(addr).slice(0, 100)); } catch (e) {} root.location.href = site() + 'parcel/'; }

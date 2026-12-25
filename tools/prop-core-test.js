@@ -18,6 +18,10 @@ const check = (name, ok, got) => { n++; if (!ok) { fail++; console.log('실패:'
   check('① 좌표 객체', (P.parseQ({ xy: [127.1, 37.5] }) || {}).kind === 'xy');
   check('① 나라 밖 좌표는 거절', P.parseQ('@xy:140.1,37.5') === null);
   check('① 주소 아닌 말', P.parseQ('요즘 집값 어때') === null);
+  /* 흔한 낱말과 같은 동·리 이름(전국 19곳: 제주시 연동·대구 수성구 파동·안산 이동·서대문구 합동…) — 시·군·구가 앞에 있으면 주소 */
+  check('① 제주시 연동 지번', (P.parseQ('제주특별자치도 제주시 연동 12-3') || {}).kind === 'jibun');
+  check('① 가상군 가상면 대리 지번', (P.parseQ('가상군 가상면 대리 12') || {}).kind === 'jibun');
+  check('① 시·군·구 없는 \'금리 연동 3\'은 주소 아님', P.parseQ('금리 연동 3') === null);
   /* ② */
   const pp = P.pnuParts('9999910100200120003');
   check('② 산 지번', pp && pp.jibun === '산12-3' && pp.sgg === '99999', pp);
