@@ -35,6 +35,16 @@
       return { kind: 'bld', zone: true, code: g, key: 'bld|' + g + '|' + o.dong, name: o.dong + ' 상가·건물', dong: o.dong, lat: c.lat, lng: c.lng, approx: c.src === 'sgg',
         n: o.n, nk: o.nk, med: o.med, um: unitMed(o.list), first: o.list.length ? o.list[o.list.length - 1].date : 0, last: o.last, list: o.list, to }; }).filter(Boolean);
   }
+  /** 통건물 추정 위치(대표 12/26 05:20 'A안 보완') — 엔진 estbld 가 공개 건축물대장과 대지·연면적·준공 연도가 한 건물만 맞을 때만 붙인 약 100m 자리(est).
+      지번·건물 이름은 없음(되살리지 않음). 후보가 여럿인 거래는 엔진이 공개하지 않아 여기 없어요. 공장·창고는 아직 추정 자료가 없어요.
+      → [{kind:'bld', est:true, key, code, dong, lat, lng, d(거래), grade}] 최근 3년 */
+  function estItems(doc, g) {
+    const C = B(), to = doc && doc.to || '', t0 = C.since(String(to).slice(0, 6), YR), out = [];
+    for (const d of C.decode(doc)) if (d.est && d.est.lat && d.date >= t0 && (d.k === 'g' || C.isInd(d)))
+      out.push({ kind: 'bld', est: true, zone: false, key: 'est|' + g + '|' + d.id, code: g, dong: d.dong, name: `${d.dong} ${C.isInd(d) ? '공장·창고' : '통건물'} 거래`, lat: d.est.lat, lng: d.est.lng, grade: d.est.grade || 0, n: 1, d });
+    return out;
+  }
+
   /** 비교용 3.3㎡당 가운데값 — 상가는 크기 차이가 커서 총액보다 면적당 값이 비교에 나아요(대표 12/25 19:50).
       구분상가·사무실은 전용면적, 통건물은 대지면적 기준이 시장에서 쓰는 말이라 둘을 섞지 않고 거래가 더 많은 쪽 하나로 → {k, v(만원/3.3㎡), n, t('전용'|'대지')} | null */
   function unitMed(list) {
@@ -113,6 +123,7 @@
     const none = { main: '', old: '', at: '', v: 0 };
     if (deal && deal !== 's') return none;
     const C = B();
+    if (it.est) return { main: `추정 · ${C.shortWon(it.d.amt)}`, old: '', at: '', v: it.d.amt };   // 통건물 추정 위치 — 거래 금액(국토교통부 공개 값)
     if (it.cb) { const st = it.st || {}; return st.um != null ? { main: `${it.n.toLocaleString('ko-KR')}건 · 전용 3.3㎡당 ${C.shortWon(st.um)}`, old: '', at: '', v: st.um }   // 구분상가 건물(집합) — 최근 3년, 지분 뺀 3건부터
       : st.lastAmt ? { main: `${it.n.toLocaleString('ko-KR')}건 · 최근 ${C.shortWon(st.lastAmt)}`, old: '', at: '', v: st.lastAmt } : none; }
     if (it.kind === 'bld') return { main: `${it.n.toLocaleString('ko-KR')}건${it.um ? ` · ${it.um.t} 3.3㎡당 ${C.shortWon(it.um.v)}` : it.med != null ? ' · 가운데 ' + C.shortWon(it.med) : ''}`, old: '', at: '', v: it.um ? it.um.v : it.med || 0 };
@@ -299,7 +310,7 @@
   /** 찾은 조건 글자: '근린생활 · 통건물' */
   const condText = q => [q.use ? USE_T[q.use] : '', q.ty ? TY_T[q.ty] : '', q.jimok ? '지목 ' + q.jimok : ''].filter(Boolean).join(' · ');
 
-  const API = { KIND, YR, centerOf, bldItems, landItems, unitMed, spread, cellPts, bldList, landList, listSum, rowHtml, sinceOf, topJimok, valueOf, sggCount, detailQuery, parse, wants, sggHits, dongHits, places, countFor, find, similar, lev, condText, USE_T, TY_T };
+  const API = { KIND, YR, centerOf, bldItems, landItems, estItems, unitMed, spread, cellPts, bldList, landList, listSum, rowHtml, sinceOf, topJimok, valueOf, sggCount, detailQuery, parse, wants, sggHits, dongHits, places, countFor, find, similar, lev, condText, USE_T, TY_T };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPB = API;
 })(typeof window !== 'undefined' ? window : globalThis);
