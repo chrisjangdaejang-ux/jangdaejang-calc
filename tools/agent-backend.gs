@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v230 변경 요약 한 줄(대표 12/26 05:02 '개인정보처리방침 지금 바로 적용 · 2번 그렇게' — calc #654·#660): 고객 제보 목록 rptList 는 접수번호·유형·화면 이름만 내보냄(글·캡처·마지막 질문·앱 버전·화면 폭은 서버에만 90일), 캡처 내려받기(shot) 없앰.
  * v229 변경 요약 한 줄(12/26 운영 24턴 시험 2회 — 송도 오피스텔·영도 빌라 '시세'가 높은 거래 5건 순위로, '월세 받으면 수익률은?'이 되묻기로, '청주 다가구 10억이면 월세 얼마'가 원룸 월세로): 지시문 규칙 35 — 오피스텔·빌라·단독·다가구 시세는 대표값(region_lease stat·area_trades), 월세 미언급 수익률은 지역 월세 가운데값으로 예시, 다가구 매입가 월세는 region_lease house+price. 비용 변화 없음. 되돌리기: v228.
  * v228 변경 요약 한 줄(12/26 메인 결정 — 상가 대출은 일반 AI 처럼 범위로): 허용 도구에 comm_loan(비주택담보대출 규정 상한 LTV 70%·토지거래허가구역 40%·RTI 1.5배 — 공개 출처 금융위원회, 화면 assets/asst-tool-commloan.js 가 계산·서버는 이름만). 비용 변화 없음. 되돌리기: v227.
  * v227 변경 요약 한 줄(12/26 운영 재시험 '역삼동 상가 시세'가 높은 거래 5건 순위로 나오던 것): 허용 도구에 comm_price(상가·건물 시세 대표값 — 지도 말풍선과 같은 3.3㎡당 가운데값·기간·건수 + 최근 거래, 화면 assets/asst-tool-comm.js 가 계산·서버는 이름만). 비용 변화 없음. 되돌리기: v226.
@@ -16128,7 +16129,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v229';
+const SERVER_VERSION = 'v230';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
@@ -16705,20 +16706,18 @@ function rptGetPlan(rows, items) {
   return out;
 }
 function rptGet(b) { const sh = rptSheet(); return { ok: true, items: rptGetPlan(rptRows(sh), b.items) }; }
-/** 토큰: 새 제보 목록(작업 만들기용) — 기기 가명·열쇠·알림 기기 번호는 빼고 */
+/** 토큰: 새 제보 목록(작업 만들기용) — 12/26 대표 05:02 승인(calc #654 · 처리방침 #660 2장): GitHub 작업(이슈)에는 접수번호·유형·화면 이름만.
+    의견 글·캡처·보던 답·마지막 질문·앱 버전·화면 폭·기기 가명·알림 기기 번호는 서버(이 시트·Drive 비공개 폴더)에만 두고 RPT_KEEP_DAYS(90일) 뒤 자동 삭제 → 목록으로 내보내지 않음.
+    캡처 내려받기(shot)도 없앰. 내용 확인은 대표가 시트에서 직접 */
+function rptScreen(p) { return String(p || '').split(/[?#]/)[0].replace(/[^\w\-./]/g, '').slice(0, 60); }
 function rptListPlan(rows, st) {
   return (rows || []).filter(r => String(r[10] || 'new') === (st || 'new')).slice(0, 30).map(r => ({
-    id: String(r[0]), at: r[1] instanceof Date ? r[1].getTime() : 0, cat: String(r[3]), catKo: RPT_CAT[String(r[3])] || '', t: String(r[4] || ''), p: String(r[5] || ''), q: String(r[6] || ''),
-    v: String(r[7] || ''), src: String(r[8] || ''), shot: !!String(r[9] || '') && String(r[9]) !== 'fail', w: Number(r[19]) || 0, push: !!String(r[17] || '')
+    id: String(r[0]), cat: String(r[3]), catKo: RPT_CAT[String(r[3])] || '', p: rptScreen(r[5])
   }));
 }
 function rptList(b) {
-  const sh = rptSheet(), rows = rptRows(sh), items = rptListPlan(rows, /^[a-z]{2,10}$/.test(String(b.st || '')) ? String(b.st) : 'new');
-  if (b.shot && /^r[a-f0-9]{14}$/.test(String(b.shot))) {   // 캡처 1건(작업에 붙이기)
-    const r = rows.find(x => String(x[0]) === String(b.shot)), fid = r ? String(r[9] || '') : '';
-    if (fid && fid !== 'fail') { try { return { ok: true, items, img: Utilities.base64Encode(DriveApp.getFileById(fid).getBlob().getBytes()) }; } catch (e) {} }
-  }
-  return { ok: true, items };
+  const sh = rptSheet(), rows = rptRows(sh);
+  return { ok: true, items: rptListPlan(rows, /^[a-z]{2,10}$/.test(String(b.st || '')) ? String(b.st) : 'new') };
 }
 /** 토큰: 상태·이슈 번호·처리 요약·회신 넣기. 회신은 두 AI 교차 검증 통과(cv=1)일 때만 'queued' — 그 전엔 고객에게 안 감 */
 function rptSetPlan(row, b, now) {
