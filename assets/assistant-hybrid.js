@@ -683,7 +683,7 @@
     if (name === 'transfer_tax') {
       const V2M = root.JDJ_ASST_V2 || (typeof require === 'function' ? (() => { try { return require('./assistant-v2.js'); } catch (e) { return null; } })() : null);
       const ut = (ctx && Array.isArray(ctx.utexts) && ctx.utexts.length ? ctx.utexts : texts), TX = V2M && V2M.HOLD_RS ? V2M.HOLD_RS([ut[0]].concat(ut.slice(1).reverse())) : { hold: null, rs: null };   // 이번 말 → 최근 말 순
-      if (TX.hold != null) { out.hold_months = TX.hold; delete out.acq; delete out.sale_date; ['acq', 'sale_date'].forEach(k => { if (miss.indexOf(k) >= 0) miss.splice(miss.indexOf(k), 1); }); }   // 판 날은 도구가 오늘로(보유 기간만 같으면 세율·공제가 같음)
+      if (TX.hold != null) { out.hold_months = TX.hold; delete out.acq; delete out.sale_date; ['acq', 'sale_date', 'hold_months'].forEach(k => { if (miss.indexOf(k) >= 0) miss.splice(miss.indexOf(k), 1); }); }   // 판 날은 도구가 오늘로(보유 기간만 같으면 세율·공제가 같음)
       if (TX.rs != null) { out.rs_months = TX.rs; delete out.live; if (miss.indexOf('rs_months') >= 0) miss.splice(miss.indexOf('rs_months'), 1); }
     }
     /* 주택 외(상가·건물·토지·농지) 양도세는 집 수와 상관없음 — 도구가 hh 1 로 계산(설명 그대로). 집 수 근거가 없다고 되묻지 않게(취득세 houses 와 같은 원인) */
@@ -1317,6 +1317,18 @@
         if (args && args.married != null && A2.married == null) { const w = cyFix({ args: {}, miss: ['married'] }, utexts).args.married; if (w) A2.married = w; } g.args = A2; }
       if (g.miss.length) { const G = GC(), o = { ok: false, why: 'ask_user', need: g.miss, ask: { key: g.miss[0], why: G && G.whyAsk ? G.whyAsk(g.miss[0], {}, null) : '' } };
         /* engine #440 P0: 판 값을 모르면 세액을 말하지 않음 — 산 값과 같게 두거나 아무 값을 가정해 '0원'·'약 ○원'을 말하지 말고 물음. '지금 시세로'면 단지 시세를 확인해 '시세 기준 예시'라고 밝히고 계산 */
+      /* 매도가별 시나리오(v2 와 같게 — 12/26 운영 20턴 시험 '양평 토지 5년 보유하면 양도세는? 2억에 샀어'에 v1 은 '매도가가 있어야 계산할 수 없어요'로만 끝남):
+         산 값은 있고 판 값만 모르면 산 값의 1.2·1.5·2배로 같은 도구를 계산해 표 재료로 — 한 값으로 결론 내지 않고 예상 매도가를 물음 */
+      if (name === 'transfer_tax' && g.miss.indexOf('salep') >= 0 && g.miss.every(k => k === 'salep' || k === 'hh') && +(g.args && g.args.acqp) > 0) {   /* AI 가 판 값을 산 값과 같게 지어 넣어 근거 확인(miss)에 걸린 경우도 같은 시나리오(12/26 운영 '10억에 산 상가 5년 보유했는데 나중에 팔면 양도세 얼마야?') */
+        const a2 = Object.assign({}, g.args); delete a2.salep; if (a2.hh == null && /^(comm|building|land|farmland)$/.test(String(a2.kind || ''))) a2.hh = 1; if (a2.exp == null && a2.exp_unknown == null) a2.exp_unknown = 'y';
+        const cases = [];
+        for (const m of [1.2, 1.5, 2]) { let x = null; const sp = Math.round(+a2.acqp * m); try { x = await T.run({ id: 'sc', tool: name, args: Object.assign({}, a2, { salep: sp }) }, E); } catch (e) { x = null; }
+          if (x && x.ok && x.value) cases.push({ salep: sp, times: m, gain: x.value.gain, tax: x.value.total != null ? x.value.total : x.value.tax }); }
+        if (cases.length) { const wn = v => won(v);
+          const sc = { ok: false, why: 'ask_user', need: ['salep'], value: { cases, exp_note: '필요경비는 모르면 공용 추정값(살 때 취득세·중개보수)으로 넣었어요', msg: '팔 값을 모르니 매도가별 계산(cases — 산 값의 1.2배·1.5배·2배)을 표로 먼저 보여 주고 예상 매도가를 물으세요. 한 값으로 결론 내지 마세요' },
+            basis: cases.map(x => `${wn(x.salep)}에 팔면 양도세 등 ${wn(x.tax)}`), ask: { key: 'salep', t: '얼마에 팔 예정이세요?', why: '이걸 여쭤보는 이유: 판 값에 따라 차익과 세율 구간이 달라져요' } };
+          prior.push({ tool: name, r: sc }); return sc; }
+      }
         if (name === 'transfer_tax' && g.miss.indexOf('salep') >= 0) o.msg = '판 값(매도가)을 사용자가 말하지 않았어요. 산 값과 같다고 두거나 다른 값을 가정해 양도세(0원 포함)를 말하지 마세요. 얼마에 팔 예정인지 물어보세요. 사용자가 "지금 시세로"라고 했으면 danji_find → recent_trades 로 시세를 확인한 뒤 그 값을 salep 에 넣고 "시세 기준 예시"라고 밝혀 계산하세요.';
         prior.push({ tool: name, r: o }); return o; }
       /* 취득세 면적: 사용자가 면적을 말하지 않았는데 AI 가 85㎡ 초과(농어촌특별세 0.2%)로 넣으면 빼고 85㎡ 이하로(20~30턴 시험 12/10 CV08·CV29 — 같은 질문에 계산기 카드와 금액이 달랐던 것) */
