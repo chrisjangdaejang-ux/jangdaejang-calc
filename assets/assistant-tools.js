@@ -611,7 +611,9 @@
       const rg = AR.regionOf(String(a.region || ''), ix);
       if (!rg) return { ok: false, why: 'need', need: ['region'], ask: { t: '어느 지역(시·도나 시·군·구)에서 볼까요?', why: '이걸 여쭤보는 이유: 지역마다 거래된 단지가 달라서 순위가 달라져요' } };
       if (rg.kind === 'amb') return { ok: false, why: 'need', need: ['region'], ask: { t: `같은 이름의 구가 여러 시·도에 있어요. ${rg.cands.slice(0, 4).map(c => c.sido + ' ' + c.name).join(' · ')} 중 어디인가요?` } };
-      let units = null; try { units = await E.loadSido(rg.id); } catch (e) { units = null; }
+      /* 시세 목록 전체 단지(price/{구}.json — 단지 시세 화면과 같은 파일)로, 못 받으면 점수 단지 파일(asst-rank.js unitsFor — 규칙 순위 카드와 같은 함수) */
+      const U = AR.unitsFor ? await AR.unitsFor(rg, ix, { gu: E.loadAux ? c => Promise.resolve(E.loadAux('price/' + c)).then(j => j && j.units) : null, sido: s => E.loadSido(s) }, { small: a.small === 'y' }) : { units: await E.loadSido(rg.id).catch(() => null), src: 'score' };
+      const units = U.units;
       if (!units || !units.length) return { ok: false, why: 'nodata' };
       const metric = a.metric || 'hi', opt = { metric, n: 5, codes: rg.kind === 'sgg' ? rg.codes : null, off: +a.offset || 0, dong: a.dong ? String(a.dong).trim().slice(0, 12) : '', small: a.small === 'y',
         guPpy: c => { const v = (((ix.sgg || {})[c] || {}).s || []).filter(x => x > 0); return v.length ? v[v.length - 1] : 0; } };
@@ -626,7 +628,7 @@
       const tbl = { cap: `${C.head} — ${SB}(${C.asOf})`, sort_basis: SB, head: metric === 'vol' ? ['순위·단지', '최근 1년 거래'] : ['순위·단지', '전용', '최근 거래가', '전용 3.3㎡당', '기준'],
         rows: rows5.map((d, i) => { const nm = `${o0 + i + 1}. ${gn(d.code) ? gn(d.code) + ' ' : ''}${d.dong} ${d.apt}`; return metric === 'vol' ? [nm, `${d.cnt12}건`] : [nm, `${d.area}㎡`, `약 ${won(d.price)}`, won(d.ppy), `${ymKo(d.at)} · 6개월 ${d.n6}건`]; }) };
       return { ok: true, value: { head: C.head, rows: C.ex2.map(r => r.join(' — ')), total: R.total, sort_basis: SB },
-        basis: [C.ex], asOf: C.asOf, src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }], tbl };
+        basis: [C.ex].concat(AR.scopeLine ? [AR.scopeLine(U)] : []).filter(Boolean), asOf: C.asOf, src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }], tbl };
     } };
   /* 비주거 순위(engine docs/collab/58 3순위, 대표 12/12 14:24 — 건물·상가·토지·공장·창고 질문에 가진 자료로 답, 아파트 순위로 바꿔치기 금지): assets/asst-nonres.js */
   TOOLS.nonres_rank = { t: '건물·상가·땅·공장·창고·오피스텔·빌라·단독 순위', d: 'kind: building 통건물·빌딩·꼬마빌딩 · shop 구분상가·사무실 호실 · factory 공장·창고 · land 땅(지목 jimok, 기본 대) · offi 오피스텔 · villa 빌라(연립·다세대) · house 단독·다가구 · rent 상가 임대료·공실률·수익률(임대료 질문에 먼저) · jeonse 아파트·빌라·오피스텔 전세금(전세끼리 비교할 때). region: 시·도나 시·군·구(동만 말하면 dong 에만 — 여의도·송도·성수동. 안 말했으면 비우면 서울). price_min·price_max(만 원): "주변 비슷한 가격"이면 앞 금액의 ±20%. metric: hi 거래가 높은 순 · pp 3.3㎡당 높은 순 · lo 낮은 순. rows 의 위치(가린 지번 그대로)·면적·금액·계약일을 그대로 쓰고, 지번을 채워 넣거나 건물 이름을 지어내지 마세요. 아파트 질문이 아니면 region_rank 대신 이것을 쓰세요. notes 는 rows 뒤 noteHead 로만(1위 금지).',
@@ -727,8 +729,9 @@
       asOf: `${when}${S.got ? ` · 집예보가 받은 날 ${S.got}` : ''}`, src: [{ t: S.nm || '주택도시보증공사 지역별 전세금반환보증 사고현황', url: S.url || '' }],
       assume: ['보증에 가입한 전세 계약만 세요(가입 안 한 계약의 사고는 빠져요)', '사고율의 정확한 정의는 주택도시보증공사 원문을 따라요'] };
   }
-  TOOLS.region_stats = { t: '동네 구성 통계', d: 'topic: hh 1·2인 세대 비중, age 지은 지 30년 넘은 집 비중, own 무주택·다주택 가구, vac 빈집 비율, com 출퇴근·통학 지역, jacc 전세금반환보증 사고(건수·금액·사고율), bp 시·도 민간아파트 평균 분양가. region 에 구·시·군 이름(bp 는 시·도 이름도 됨). 통계 사실만 말하고 집값이 오른다·내린다는 말은 하지 마세요.',
-    args: { topic: { type: 'enum', opts: ['hh', 'age', 'own', 'vac', 'com', 'jacc', 'bp'], req: 1 }, code: { type: 'code' }, region: { type: 'str' } },
+  const ymK0 = ym => /^\d{6}$/.test(String(ym || '')) ? `${String(ym).slice(0, 4)}년 ${+String(ym).slice(4, 6)}월` : '';
+  TOOLS.region_stats = { t: '동네 구성 통계', d: 'topic: hh 1·2인 세대 비중, age 지은 지 30년 넘은 집 비중, own 무주택·다주택 가구, vac 빈집 비율, com 출퇴근·통학 지역, jacc 전세금반환보증 사고(건수·금액·사고율), bp 시·도 민간아파트 평균 분양가, out 외지인(다른 시·군·구 사는 사람) 아파트 매입 비율(지도와 같은 값), pop 30~40대 인구 변화·65세 이상 비중·순이동, buyer 아파트 산 사람의 사는 곳·20~30대 비중, inc 근로자 1인당 평균 급여, rix 한국부동산원 매매·전세가격지수 1년 변화. region 에 구·시·군 이름(bp 는 시·도 이름도 됨). 통계 사실만 말하고 집값이 오른다·내린다는 말은 하지 마세요.',
+    args: { topic: { type: 'enum', opts: ['hh', 'age', 'own', 'vac', 'com', 'jacc', 'bp', 'out', 'pop', 'buyer', 'inc', 'rix'], req: 1 }, code: { type: 'code' }, region: { type: 'str' } },
     async run(a, E) {
       const RS = (E && E.RSTAT) || root.JDJ_RSTAT || req('./region-stats-core.js'); if (!RS) return { ok: false, why: 'nodata' };
       let code = a.code || '', name = '';
@@ -739,6 +742,24 @@
       const sidoShort = a.region ? RS.sidoOf(a.region) : '';
       if (!code && !((a.topic === 'bp' || a.topic === 'jacc') && sidoShort)) return { ok: false, why: 'need', need: ['region'], value: { said: a.region || '' } };
       if (!code && a.topic === 'jacc') return jaccSido(RS, sidoShort);
+      if (a.topic === 'pop' || a.topic === 'buyer' || a.topic === 'inc') {   /* 공개 index.json sgg.r.pp·mk 사실값(assets/region-facts.js — 인구 줄은 단지 리포트와 같은 문구) */
+        const RF = root.JDJ_RFACTS || req('./region-facts.js'), IX = E && (E.ix || (E.ixP ? await E.ixP() : null));
+        return RF && IX ? RF.query(a.topic, code, IX) : { ok: false, why: 'nodata' };
+      }
+      if (a.topic === 'rix') {   /* 한국부동산원 월간 매매·전세가격지수(region/sNN gu.ix — 지도 가격 층과 같은 change 함수) */
+        const X = ADT(), IX = E && (E.ix || (E.ixP ? await E.ixP() : null)), P = X && X.regionPulse ? await X.regionPulse('ix', code, E, IX).catch(() => null) : null;
+        const gn = name || (IX && IX.sgg && IX.sgg[code] && IX.sgg[code].name) || code;
+        if (!P) return { ok: false, why: 'nodata', value: { note: `${gn} 한국부동산원 가격지수가 집예보 자료에 없어요(부동산원 조사 지역이 아닐 수 있어요)` } };
+        return { ok: true, value: { head: `${gn} 한국부동산원 아파트 가격지수 1년 변화`, nums: P.ix.map(x => ({ k: `${x.nm}(${ymK0(x.from)}→${ymK0(x.to)})`, v: `${x.pct > 0 ? '+' : ''}${x.pct.toFixed(1)}%`, s: `지수 ${x.a} → ${x.b}` })), rows: [], links: [{ t: '지도에서 가격 변화 보기', href: `map/?m=reg&ri=price&rg=${code}` }] },
+          basis: [`${P.src} — 표본 조사 지수(실거래 중간값과 다를 수 있어요)`], asOf: P.asOf, src: [{ t: '한국부동산원 부동산통계정보(R-ONE)', url: 'https://www.reb.or.kr/r-one/' }] };
+      }
+      if (a.topic === 'out') {   /* 외지인 매입(지도 '지역 분석' 외지인 매입 층과 같은 자료·함수 — asst-data-tools regionPulse) */
+        const X = ADT(), IX = E && (E.ix || (E.ixP ? await E.ixP() : null)), P = X && X.regionPulse ? await X.regionPulse('out', code, E, IX).catch(() => null) : null;
+        const gn = name || (IX && IX.sgg && IX.sgg[code] && IX.sgg[code].name) || code;
+        if (!P) return { ok: false, why: 'nodata', value: { note: `${gn} 외지인 매입 비율이 집예보 자료에 없어요` } };
+        return { ok: true, value: { head: `${gn} ${P.say}`, nums: [{ k: `${gn} 외지인 매입 비율(${P.asOf})`, v: P.st.main, s: P.st.sub }], rows: [], links: [{ t: '지도에서 외지인 매입 보기', href: `map/?m=reg&ri=out&rg=${code}` }] },
+          basis: [`${P.src}(${P.asOf}) — 외지인 = 그 시·군·구 밖에 사는 매수자`], asOf: P.asOf, src: [{ t: P.src || '한국부동산원 아파트매매 거래현황(매입자거주지별)', url: 'https://www.reb.or.kr/r-one/' }] };
+      }
       return RS.query({ topic: a.topic, code, name, sidoShort });
     } };
 
@@ -923,7 +944,7 @@
   TOOLS.future_value = { t: '미래가치 근거·집값 요인·예측 적중 기록', d: '단지의 앞날·"오를까·왜 비싼가·투자 가치" 질문에. danji(danji_find 결과)·area. 단지 근거(재건축 단계·신설역·학군·역세권·대장 단지·주변 공급 — 사실), 이 단지에 해당하는 집값 요인의 과거 성적, 예측 적중 기록을 돌려줘요. forecast.fv 가 null 이면 "단지별 예측은 검증 중이라 공개 전"이라고 말하고 오른다·내린다 단정 금지. 과거 성적은 "과거 평균"이라고 밝히세요.',
     args: { danji: { type: 'danji', req: 1 }, area: { type: 'int', min: 20, max: 300 } },
     async run(a, E) { const X = ADT(); return X ? X.futureValue(a, E) : { ok: false, why: 'nodata' }; } };
-  TOOLS.supply_info = { t: '공급(입주 예정·신축 현장·LH 공고·대규모 공급지구)', d: '입주 물량·공급·새 아파트·신축 짓는 곳·LH 공고(행복주택·국민임대·매입임대·공공분양 등 LH 임대 공고는 presale_notice 말고 이것) 질문, 전세·매매 상담의 주변 공급 확인에. region 구·시·군, 또는 시·도(서울·경기)면 구별 많은 순(rank), 또는 danji(단지 주변 신축 1km·공급지구). 청약홈 입주 예정 세대, 건축 인허가 신축 현장(분양가는 모름), 접수 중인 LH 공고, 공급 단계별 과거 평균. 결과에 없는 물량을 지어내지 말고 입주 예정은 청약홈 공고분이라 더 많을 수 있다고 함께 말하세요.',
+  TOOLS.supply_info = { t: '공급(입주 예정·신축 현장·LH 공고·대규모 공급지구·미분양)', d: '입주 물량·공급·새 아파트·신축 짓는 곳·LH 공고(행복주택·국민임대·매입임대·공공분양 등 LH 임대 공고는 presale_notice 말고 이것) 질문, 전세·매매 상담의 주변 공급 확인에. region 구·시·군, 또는 시·도(서울·경기)면 구별 많은 순(rank), 또는 danji(단지 주변 신축 1km·공급지구). 청약홈 입주 예정 세대, 건축 인허가 신축 현장(분양가는 모름), 접수 중인 LH 공고, 공급 단계별 과거 평균. 결과에 없는 물량을 지어내지 말고 입주 예정은 청약홈 공고분이라 더 많을 수 있다고 함께 말하세요.',
     args: { region: { type: 'str' }, danji: { type: 'danji' }, code: { type: 'code' }, area: { type: 'int', min: 20, max: 300 } },
     async run(a, E) { if (!a.region && !a.danji && !a.code) return { ok: false, why: 'need', need: ['region'] }; const X = ADT(); return X ? X.supplyInfo(a, E) : { ok: false, why: 'nodata' }; } };
   TOOLS.danji_facility = { t: '단지 시설(주차·승강기·CCTV·전기차 충전·주민 시설)', d: '주차(세대당 대수)·승강기·CCTV·전기차 충전기·커뮤니티·어린이집 등 단지 시설 질문, 실거주 단지 비교에. danji(danji_find 결과). K-apt 에 관리사무소가 등록한 값 그대로 — 결과에 없는 시설은 "자료에 없음"이라고 말하세요.',
