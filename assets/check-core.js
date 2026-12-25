@@ -130,7 +130,7 @@
       return { pick: candidates[0], confirm: false, range: null };
     }
     if (range) {
-      var same = candidates.filter(function (c) { var a = Math.round(c.exclusive); return a >= range[0] && a <= range[1]; });
+      var same = candidates.filter(function (c) { var a = Math.floor(c.exclusive); return a >= range[0] && a <= range[1]; });   /* 12/25: 60.5㎡도 25평형(반올림 61이라 빠졌음 — 대구 신세계 24평) */
       same.sort(function (a, b) { return a.exclusive - b.exclusive || b.band[5] - a.band[5]; });
       if (!same.length && supply) {
         /* 그 범위에 평형이 없을 때: 흔한 전용률(0.72~0.86) 안에 맞는 평형이 딱 하나면 미리 골라 두고 확인만 받음
@@ -142,7 +142,15 @@
     }
     if (!supply) return { pick: null, confirm: false, range: null };
     var fits = candidates.filter(function (c) { var ratio = c.exclusive / supply; return ratio >= 0.65 && ratio <= 0.9; });
-    fits.sort(function (a, b) { return b.exclusive - a.exclusive; });
+    /* 12/25 화면 실사용 시험: 늘 가장 큰 평형을 먼저 골라 '21평 → 전용 59.9㎡(-38%)'·'28평 → 83㎡'·'31평 → 85㎡'처럼 한 단계 큰 평형과 비교했음.
+       ① 전용 59~60㎡는 보통 23~26평형, 84~85㎡는 32~36평형 — 평형이 그 범위 밖이면(다른 후보가 있을 때) 뺌
+       ② 남은 것 중 전용률이 0.81(새 단지 약 0.75 · 옛 단지 약 0.85 사이)에 가장 가까운 평형. 그래도 확인은 받음 */
+    var py = area && area.py;
+    if (py > 0 && fits.length > 1) {
+      var keep = fits.filter(function (c) { var e = Math.floor(c.exclusive); return !((e >= 59 && e <= 60 && (py < 23 || py > 26)) || (e >= 84 && e <= 85 && (py < 32 || py > 36))); });
+      if (keep.length) fits = keep;
+    }
+    fits.sort(function (a, b) { return Math.abs(a.exclusive / supply - 0.81) - Math.abs(b.exclusive / supply - 0.81) || b.exclusive - a.exclusive; });
     return { pick: fits[0] || null, confirm: true, range: null };
   }
 
