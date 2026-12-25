@@ -122,13 +122,13 @@ const s4 = F('승하자'); check('오타(승하자) → 승하차 추천', ids(s
 const ixs = read('assets/stats-index.js');
 check('색인은 찾는 말을 밖으로 보내지 않음(fetch 는 사이트 안 파일만)', (ixs.match(/fetch\(/g) || []).length === 1 && /fetch\(base \+ u\)/.test(ixs));
 check('색인 문구에 \'실시간\'·경쟁 서비스 이름 없음', !/실시간|호갱노노|직방|다방|네이버\s*부동산|아실|집코드|장대장/.test(ixs.replace(/^.*\/\*[\s\S]*?\*\//, '')));
-const st = read('stats/index.html'), hubJs = read('assets/stats-hub.js'), mp = read('map/index.html'), gd = read('assets/guide.js'), hm = read('index.html'), al = read('all/index.html'), sw = read('sw.js');
+const st = read('stats/index.html'), hubJs = read('assets/stats-hub.js'), mp = read('map/index.html'), h2 = read('assets/home2.js'), hm = read('index.html'), al = read('all/index.html'), sw = read('sw.js');
 check('통계 모음: 색인을 통계 화면보다 먼저 실음', st.indexOf('stats-index.js') > 0 && st.indexOf('stats-index.js') < st.indexOf('stats-hub.js?v') && st.indexOf('stats-catalog.js') < st.indexOf('stats-index.js'));
 check('통계 모음: 찾기 칸이 색인으로 찾고 Enter 로 바로 엶', /IXM\.find\(S\.q/.test(hubJs) && /openTop\(\)/.test(hubJs) && /hubBest/.test(hubJs));
 check('통계 모음: 결과 없으면 비슷한 통계', /이런 통계는 어떠세요/.test(hubJs));
 check('통계 모음: 역 이름(st)을 바로 보기 인자로', /st: S\.st/.test(hubJs) && /need === 'st'/.test(hubJs));
 check('지도: 통계 찾기 줄 · 지도 층으로 열기', /function statRows/.test(mp) && /data-stl/.test(mp) && /REG\.ind = sl\.dataset\.stl/.test(mp) && mp.indexOf('stats-index.js') > 0 && mp.indexOf('stats-catalog.js') < mp.indexOf('stats-index.js'));
-check('첫 화면: 길잡이 찾기 칸에 통계 줄', /statBox\(text, my\)/.test(gd) && /class="gstat"/.test(gd) && hm.indexOf('stats-index.js') > 0 && hm.indexOf('stats-index.js') < hm.indexOf('guide.js'));
+check('첫 화면(새 홈 질문 칸): 통계 줄 · 통계만 찾는 말은 Enter 로 그 통계로', /id = 'h2Stat'/.test(h2) && /X\.search\(v, SITE, 'home'\)/.test(h2) && /sb\._only\.q === q/.test(h2) && hm.indexOf('stats-index.js') > 0);
 check('전체 기능: 통계 줄', /afStat/.test(al) && al.indexOf('stats-index.js') > 0);
 const vOf = (s, f) => { const m = new RegExp(f.replace('.', '\\.') + '\\?v=(\\d+)').exec(s); return m ? m[1] : ''; };
 for (const f of ['stats-index.js', 'stats-catalog.js']) {

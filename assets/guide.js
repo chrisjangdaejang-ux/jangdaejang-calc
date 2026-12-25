@@ -361,7 +361,7 @@
         <p class="s">문장 그대로 적으면 ${esc(site())}가 바로 계산해 답하고, 내 조건으로 더 정확히 보는 길까지 안내해 드려요. 단지 이름을 넣으면 시세와 점수를 보여 드려요.</p>
         <form role="search" novalidate><label for="gdQ" style="position:absolute;left:-9999px">고민 입력</label>
           <input id="gdQ" type="search" enterkeyhint="search" autocomplete="off" placeholder="예: ${esc(EXAMPLES[0])}"><button type="submit">찾아보기</button></form>
-        <div class="msg" role="status" aria-live="polite"></div><div class="gstat"></div><div class="gans"></div><div class="gchips galts"></div>
+        <div class="msg" role="status" aria-live="polite"></div><div class="gans"></div><div class="gchips galts"></div>
         ${R ? `<a class="gres" href="${esc(solveUrl(R.sc.id, '&resume=1'))}" data-track="guide_resume"><span><b>이어서 하기: ${esc(R.sc.t)}</b><small>지난번 답이 이 기기에 남아 있어요</small></span><span class="go">›</span></a>` : ''}
         <p class="gsitq">바로 가기 · 지금 어떤 상황이세요?</p>
         ${opt.sit ? '<div class="gsitslot"></div>' : `<nav class="gsits" aria-label="상황별로 시작하기">${D.cats.map(c => CAT_HOME[c.id] ? `<a href="${esc(BASE + CAT_HOME[c.id][0])}" data-cat="${esc(c.id)}" data-track="guide_sit_home_${esc(c.id)}"><b>${esc(c.t)}</b><small>${esc(c.d)}</small></a>` : '').join('')}</nav>`}
@@ -372,9 +372,6 @@
       el.hidden = false;
       idle(() => { warm().then(() => { if (root.JDJ_ASK) idle(() => root.JDJ_ASK.ask('헬리오시티').catch(() => null)); }); });   // 서울 단지 목록까지 미리
       const f = el.querySelector('form'), q = el.querySelector('input'), msg = el.querySelector('.msg'), alts = el.querySelector('.galts'), list = el.querySelector('.glist'), ans = el.querySelector('.gans');
-      /* 집예보 통계 찾기(assets/stats-index.js — 통계 모음·지도 찾기 칸과 같은 색인): '강남구 미세먼지'·'청약 경쟁률'처럼 통계를 찾는 말이면 그 통계를 그 지역으로 여는 줄을 답 위에 */
-      const gst = el.querySelector('.gstat');
-      const statBox = (text, my) => { const X = root.JDJ_STATS_IX; if (!X || !gst) return; X.search(text, BASE, 'home').then(o => { if (my !== RUN) return; gst.innerHTML = o ? o.html : ''; const a = o && o.res.only && gst.querySelector('a.jsx-a'); gst._only = a ? { q: text, href: a.href } : null; }); };
       const say = (t, err) => { msg.textContent = t || ''; msg.classList.toggle('err', !!err); };
       /* 상황 단추는 그 분야 화면으로 바로 이동(대표 지시 2026-12-03 — 누르면 질문 목록만 펼쳐져 화면으로 안 넘어가 불편) */
       /* 길잡이로 넘길 값: 문장에서 뽑은 값 + 이미 채운 답(금액은 이 탭에만) */
@@ -383,7 +380,6 @@
       let RUN = 0;
       async function instant(text, final) {
         const my = ++RUN, t0 = performance.now();
-        statBox(text, my);
         const W = await warm(); if (my !== RUN) return;
         const IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() }), r = C().classify(text, D, ctx), F = await feats().catch(() => null);
         alts.innerHTML = ''; ans._h = null;
@@ -494,14 +490,12 @@
         if (sd.id && !xy) { xy = await xyOf(sd); if (xy) draw(); }
       }
       let tm = null;
-      q.addEventListener('input', () => { clearTimeout(tm); const t = q.value.trim(); if (t.replace(/\s/g, '').length < 4) { ans.innerHTML = ''; alts.innerHTML = ''; if (gst) { gst.innerHTML = ''; gst._only = null; } return; } tm = setTimeout(() => instant(t, false), 450); });
+      q.addEventListener('input', () => { clearTimeout(tm); const t = q.value.trim(); if (t.replace(/\s/g, '').length < 4) { ans.innerHTML = ''; alts.innerHTML = ''; return; } tm = setTimeout(() => instant(t, false), 450); });
       f.addEventListener('submit', e => {
         e.preventDefault(); clearTimeout(tm);
         const text = q.value.trim();
         if (text.replace(/\s/g, '').length < 2) { say('고민을 두 글자 이상 적어 주세요. 예: ' + EXAMPLES[1], true); return; }
         if (opt.chat === false) { instant(text, true); return; }
-        /* 통계만 찾는 말('강남구 미세먼지')이면 그 통계 화면으로 바로(통계 찾기 칸이 이미 찾아 둔 첫 줄) */
-        if (gst && gst._only && gst._only.q === text) { stat('guide_ask', { to: 'stats' }); location.href = gst._only.href; return; }
         /* 대화창으로: 첫 문장을 넘기고 길잡이 대화 화면을 열어요(입력하는 동안 보인 즉답 카드는 대화 첫 답으로 그대로 나와요) */
         try { sessionStorage.setItem(CIN, text); } catch (x) {}
         stat('guide_ask', { to: 'chat' }); location.href = BASE + 'solve/?chat=1';

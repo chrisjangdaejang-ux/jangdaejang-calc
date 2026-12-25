@@ -31,6 +31,8 @@
   }
   function ask(q) {
     q = String(q || '').trim(); if (!q) { $('h2Q').focus(); return; }
+    /* 통계만 찾는 말('강남구 미세먼지'·'청약 경쟁률')이면 그 통계 화면으로 바로 — 입력하는 동안 아래 통계 줄(h2Stat)이 찾아 둔 첫 줄 */
+    var sb = $('h2Stat'); if (sb && sb._only && sb._only.q === q) { T('home2_stats'); location.href = sb._only.href; return; }
     T('home2_ask', { v: asstOn() || PV ? 'asst' : 'guide' });
     /* 지번·도로명 주소 질문(#493 — 대표 12/21 22:40)은 주소창에 남기지 않게 탭 안(sessionStorage)으로만 넘김 */
     var addrQ = /\d/.test(q) && /[가-힣](동|리|가|로|길)\s*(산\s*)?\d/.test(q);
@@ -197,6 +199,19 @@
     if (old) old.parentNode.insertBefore(m, old); else document.body.appendChild(m);
 
     $('h2F').addEventListener('submit', function (e) { e.preventDefault(); ask($('h2Q').value); });
+    /* 집예보 통계 찾기(assets/stats-index.js — 통계 모음·지도·전체 기능 찾기 칸과 같은 색인, 대표 12/25 13:18 '모든 통계는 검색 가능해야'):
+       통계를 찾는 말이면 질문 칸 아래에 그 통계를 그 지역으로 여는 줄. 찾는 말은 이 기기 안에서만 써요 */
+    (function () {
+      var f = $('h2F'), q = $('h2Q'); if (!f || !q) return;
+      var box = document.createElement('div'); box.id = 'h2Stat'; f.insertAdjacentElement('afterend', box);
+      var run = 0, tm = 0;
+      q.addEventListener('input', function () {
+        clearTimeout(tm); var v = q.value.trim(), my = ++run;
+        var X = window.JDJ_STATS_IX;   // 색인 파일은 이 파일보다 늦게 실릴 수 있어 쓸 때 찾음
+        if (!X || v.replace(/\s/g, '').length < 3) { box.innerHTML = ''; box._only = null; return; }
+        tm = setTimeout(function () { X.search(v, SITE, 'home').then(function (o) { if (my !== run) return; box.innerHTML = o ? o.html : ''; var a = o && o.res.only && box.querySelector('a.jsx-a'); box._only = a ? { q: v, href: a.href } : null; }); }, 250);
+      });
+    })();
     /* 말로 묻기(대표 12/2 결정 1차 포함): 공용 JDJ_VOICE.attach 만 써요 — 스위치(VOICE_ENABLED)·미지원 브라우저면 마이크 단추 자체가 없고,
        처음 한 번은 공용 안내·동의(개인정보처리방침 #voice)를 거친 뒤에만 듣기 시작(ChatGPT 12/23 #537 개인정보 P0). 따로 듣기(listen)·자동 전송 경로를 만들지 않음 */
     var V = window.JDJ_VOICE;

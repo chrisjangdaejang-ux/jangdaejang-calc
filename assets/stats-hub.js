@@ -13,7 +13,7 @@
   /* AI 비서 도구와 그 계산 모듈(내 비서 화면과 같은 파일) — '바로 보기'를 처음 누를 때만 받아요 */
   const TOOL_JS = ['period-core.js?v=3', 'region-core.js?v=5', 'region-facts.js?v=1', 'air-ride.js?v=1', 'plain-words.js?v=23', 'guide-core.js?v=82', 'map-core.js?v=10', 'mine-core.js?v=29', 'rank-core.js?v=11', 'asst-rank.js?v=9', 'asst-trend.js?v=2',
     'asst-cy-scores.js?v=2', 'comm-core.js?v=8', 'trade-list.js?v=10', 'region-stats-core.js?v=2', 'future-core.js?v=2', 'factors-core.js?v=1', 'trackrec-core.js?v=2', 'redev-core.js?v=3', 'redev-contrib-data.js?v=1',
-    'asst-data-tools.js?v=27', 'assistant-hybrid.js?v=101', 'weekly-core.js?v=7', 'temp-core.js?v=1', 'asst-tool-market.js?v=7', 'assistant-tools.js?v=87', 'stats-env.js?v=1'];
+    'asst-data-tools.js?v=27', 'asst-nonres.js?v=12', 'house-yield.js?v=2', 'assistant-hybrid.js?v=101', 'weekly-core.js?v=7', 'temp-core.js?v=1', 'asst-tool-market.js?v=7', 'assistant-tools.js?v=87', 'stats-env.js?v=1'];
   let toolsP = null;
   function loadTools() {
     if (toolsP) return toolsP;
@@ -114,7 +114,7 @@
       if (!got.length && F0.hits.length) got = F0.hits.map(h => h.it);   // 고른 종류·주제에 없으면 찾은 것 전부(찾은 통계를 숨기지 않게)
     } else if (F0) got = C.filter(ITEMS, { kind: S.kind, topic: S.topic });   // 지역·역 이름만 적은 경우: 전부(그 지역으로 열림)
     const r0 = region();
-    $('hubCount').textContent = (S.q ? `'${S.q}' 찾은 통계 ` : '') + got.length + '가지' + (S.kind !== 'all' ? ' · ' + C.kindName(S.kind) : '') + (S.topic !== 'all' ? ' · ' + C.topicName(S.topic) : '') + (S.q && r0 ? ` · ${r0.gn} 기준` : '');
+    $('hubCount').textContent = (S.q ? `'${S.q}' 찾은 통계 ` : '') + got.length + '가지' + (S.kind !== 'all' ? ' · ' + C.kindName(S.kind) : '') + (S.topic !== 'all' ? ' · ' + C.topicName(S.topic) : '') + (F0 && F0.region && r0 ? ` · ${r0.gn} 기준` : '');
     if (!got.length) {
       L.append(el('p', '찾는 통계가 없어요. 다른 이름(예: 시세, 거래량, 전세, 청약)으로 찾거나 종류를 전체로 바꿔 보세요.', 'hub-none'));
       const sim = F0 && F0.similar.length ? F0.similar : (IXM ? IXM.POPULAR.map(id => ITEMS.find(x => x.id === id)).filter(Boolean).slice(0, 4) : []);
