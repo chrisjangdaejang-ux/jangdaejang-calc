@@ -39,11 +39,11 @@
   ];
   const isLayer = id => LAYERS.some(l => l.id === id);
   /* 요약 파일: 공개 data(region/maplayers.json)를 먼저, 없으면 사이트에 둔 같은 모양 사본(assets/map-layers.json — 만든 날짜를 그대로 보여 줌) */
-  const JB = () => (typeof window !== 'undefined' && window.JDJ_BASE) || { SITE: '/', DATA: 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' };
+  var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   let MLF = u => (typeof fetch === 'function' ? fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null) : Promise.resolve(null)), MLP = null;
   function setFetch(f) { MLF = f; MLP = null; }
   function mlLoad() {
-    return MLP || (MLP = Promise.resolve(MLF(JB().DATA + 'data/region/maplayers.json')).then(d => d && d.g ? d : Promise.resolve(MLF(JB().SITE + 'assets/map-layers.json')).then(x => x && x.g ? Object.assign(x, { copy: true }) : null)).catch(() => null));
+    return MLP || (MLP = Promise.resolve(MLF(JB.DATA + 'data/region/maplayers.json')).then(d => d && d.g ? d : Promise.resolve(MLF(JB.SITE + 'assets/map-layers.json')).then(x => x && x.g ? Object.assign(x, { copy: true }) : null)).catch(() => null));
   }
   /** 이 층이 요약 파일에 들어 있는지(파일을 받은 뒤 — 지도 칩을 보일지) */
   async function has(id) { const L = layerOf(id); if (!L) return false; if (L.kind !== 'ml') return true; const D = await mlLoad(); if (!D) return false;
