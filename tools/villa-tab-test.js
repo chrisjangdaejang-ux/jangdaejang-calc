@@ -17,16 +17,17 @@ const B = [
   { n: '산호빌라', d: '성산동', j: '산12', t: '연립', tr: [] }
 ];
 check('지번 정리', [V.jibunOf(' 459 - 15 번지'), V.jibunOf('0459-015'), V.jibunOf('산 12'), V.jibunOf('신원빌라')], ['459-15', '459-15', '산12', '']);
-check('검색어 나누기: 동 + 지번', V.parseQ('망원동 459-15'), { dong: '망원동', jibun: '459-15', text: '' });
-check('검색어 나누기: 지번만', V.parseQ('459번지'), { dong: '', jibun: '459', text: '' });
-check('검색어 나누기: 이름', V.parseQ('신원 빌라'), { dong: '', jibun: '', text: '신원 빌라' });
+check('검색어 나누기: 동 + 지번', V.parseQ('망원동 459-15'), { dong: '망원동', jibun: '459-15', text: '', sgg: '' });
+check('검색어 나누기: 지번만', V.parseQ('459번지'), { dong: '', jibun: '459', text: '', sgg: '' });
+check('검색어 나누기: 이름', V.parseQ('신원 빌라'), { dong: '', jibun: '', text: '신원 빌라', sgg: '' });
+check('검색어 나누기: 시·군·구 + 동 + 본번(대표 12/25 13:17)', V.parseQ('마포구 망원동 459'), { dong: '망원동', jibun: '459', text: '', sgg: '마포구' });
 check('지번 정확히 맞는 건물이 먼저(459-1 ≠ 459-15)', V.search(B, '459-1').map(b => b.j), ['459-1']);
 check('본번만 넣으면 부번 있는 건물도(거래 많은 건물 먼저)', V.search(B, '459').map(b => b.j), ['459-15', '459-1']);
 check('동 + 지번', V.search(B, '합정동 12').map(b => b.d), ['합정동']);
 check('이름(같은 이름 여러 동)', V.search(B, '신원빌라').map(b => b.d).sort(), ['망원동', '합정동']);
 check('이름 띄어쓰기 무시', V.search(B, '대명 이튼캐슬').map(b => b.j), ['519']);
 check('산 지번', V.search(B, '산12').map(b => b.n), ['산호빌라']);
-check('이름이 지번 꼴이면 동·지번 표시', V.nameOf(B[2]), '망원동 459-1 빌라');
+check('이름이 지번 꼴이면 동 + 지번 표시(대표 12/25 13:17)', V.nameOf(B[2]), '망원동 459-1');
 check('도로명 주소 판별', [V.isRoad('월드컵로12길 34'), V.isRoad('성미산로 17길 50-3'), V.isRoad('양화로 45'), V.isRoad('망원동 459-15'), V.isRoad('신원빌라')], [true, true, true, false, false]);
 check('동 이름 숫자 차이', [V.dongEq('신월5동', '신월동'), V.dongEq('망원동', '합정동')], [true, false]);
 

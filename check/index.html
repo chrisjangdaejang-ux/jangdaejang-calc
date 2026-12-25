@@ -34,6 +34,7 @@
 <script src="../assets/plain-words.js?v=24"></script>
 <script src="../assets/products.js?v=12"></script>
 <script src="../assets/land-core.js?v=3"></script>
+<script src="../assets/villa-core.js?v=3"></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -292,7 +293,7 @@ function setType(t, keep) {
   const apt = t === 'apt';
   $('regionRow').hidden = apt;
   $('nameRow').hidden = t === 'comm' || t === 'land';
-  $('dqL').textContent = t === 'offi' ? '오피스텔 이름 또는 동' : t === 'villa' ? '빌라 이름 또는 동' : '단지 이름';
+  $('dqL').textContent = t === 'offi' ? '오피스텔 이름·지번 또는 동' : t === 'villa' ? '빌라 이름·지번 또는 동' : '단지 이름';
   $('dq').placeholder = t === 'offi' ? '예: 센트럴푸르지오시티 · 역삼동' : t === 'villa' ? '예: 꿈꾸지오 · 개포동' : '예: 헬리오시티';
   $('ptxt').placeholder = t === 'comm' ? '예: 역삼동 1층 상가 전용 45㎡ 매매 9억 · 보증금 5천 월세 300' : t === 'land' ? '예: 용인시 처인구 포곡읍 임야 330㎡ 1억 2천' : '예: 래미안○○ 84㎡ 12/25층 매매 12억 5,000\n중개사무소 문자·매물 앱 설명을 그대로 붙여 넣어 주세요.';
   $('dres').innerHTML = ''; $('formBox').hidden = true; if (!keep) { $('res').innerHTML = ''; if ($('ckSum')) showTop(false); }
@@ -436,6 +437,10 @@ function findBld(doc, q) {
   const n = normN(q); if (!doc || !n) return [];
   const rows = S.t === 'offi' ? (doc.units || []) : (doc.b || []);
   const byTrades = (a, b) => ((b.t || b.tr || []).length) - ((a.t || a.tr || []).length);
+  /* 지번으로 찾기(대표 12/25 13:17): '상계동 1118-25' · '1118-25' · '노원구 상계동 1118'(본번만 적으면 부번 있는 건물도) — 지도·빌라 시세와 같은 함수(assets/villa-core.js) */
+  const V = typeof window !== 'undefined' ? window.JDJ_VILLA : null, jp = V && V.parseQ ? V.parseQ(q) : null;
+  if (jp && jp.jibun) return rows.map(u => [u, V.dongHit(u.d, jp.dong) ? V.jibunHit(u.j, jp) : -1]).filter(x => x[1] >= 0)
+    .sort((a, b) => a[1] - b[1] || byTrades(a[0], b[0])).map(x => x[0]).slice(0, 12);
   const hit = rows.filter(u => normN(u.n).includes(n) || u.d === q.trim() || normN(u.d) === n);
   if (hit.length) return hit.sort(byTrades).slice(0, 12);
   /* 글에서 읽은 이름에 별명·지역 낱말이 섞이면('울산역 동문디이스트') 통째로는 못 찾아요 → 낱말마다 찾아 가장 많이 맞는 건물(화면 실사용 시험 12/18) */
@@ -447,7 +452,7 @@ function findBld(doc, q) {
   return best.filter(x => x[1] === top).map(x => x[0]).sort(byTrades).slice(0, 12);
 }
 const yrOf = u => S.t === 'offi' ? u.by : u.y;
-const bldName = u => { const n = String(u.n || '').replace(/\([\d\-]+\)$/, '').trim(); return n && !/^\(?[\d\-]+\)?$/.test(n) ? n : `${u.d} 이름 없는 ${S.t === 'offi' ? '오피스텔' : '빌라'}(${maskJ(u.j)})`; };
+const bldName = u => { const n = String(u.n || '').replace(/\([\d\-]+\)$/, '').trim(); return n && !/^\(?[\d\-]+\)?$/.test(n) ? n : `${u.d} ${u.j || ''}`.trim(); };   // 이름 없는 건물은 '동 + 지번'(대표 12/25 13:17 — 지번으로 찾을 수 있게, 예전엔 첫 글자만 보였음)
 function xchkBadge(d) {
   if (!d) return '';
   const sg = sggName(d.code), p = S.parsed || {};
