@@ -41,6 +41,7 @@
 <script src="../assets/rent-core.js?v=9"></script>
 <script src="../assets/offi-core.js?v=9"></script>
 <script src="../assets/villa-core.js?v=3"></script>
+<script src="../assets/asst-lot.js?v=2"></script>
 <script src="../assets/map-kinds.js?v=2"></script>
 <script src="../assets/map-core.js?v=10"></script>
 <script src="../assets/asst-deal-scope.js?v=10"></script>
@@ -2363,32 +2364,51 @@ function bldRows(bq){
    규칙: assets/villa-core.js parseQ·jibunHit·dongHit 한 곳(매물 가격 확인·빌라 시세와 같은 함수). 단독·다가구·상가·건물·토지는 국토교통부가 지번을 가려 공개해 지번으로 찾을 수 없어요 */
 const VLF = {};
 function villaFile(g){ if (!VLF[g]) { VLF[g] = { st: 'wait' }; J(DATA + 'villa/' + g + '.json').then(j => { VLF[g] = j && Array.isArray(j.b) ? { st: 'ok', b: j.b } : { st: 'err' }; }).catch(() => { VLF[g] = { st: 'err' }; }); } return VLF[g]; }
+/* 지번 찾기 공통 함수: assets/asst-lot.js find(E, {code, dong, main, sub, san}) — AI 비서 도구 lot_lookup 과 같은 함수·같은 자료(연립·다세대·오피스텔·아파트 전월세 + 빌라 매매)라 두 곳 결과가 같아요 */
+const XLC = {}, XLF = {};
+const XLE = { loadNR: (f, code) => /^(rent|rent\/v|rent\/o|villa)$/.test(String(f)) && /^\d{5}$/.test(String(code)) ? (XLC[f + code] || (XLC[f + code] = J(DATA + f + '/' + code + '.json'))) : Promise.resolve(null) };
+function lotFind(g, P){
+  const X = window.JDJ_XLOT, k = g + '|' + (P.san ? '산' : '') + P.main + '-' + P.sub;
+  if (!XLF[k]) { XLF[k] = { st: 'wait' }; X.find(XLE, { code: g, dong: '', main: P.main, sub: P.sub, san: P.san }).then(r => { XLF[k] = r && r.ok ? { st: 'ok', r } : { st: 'err' }; }, () => { XLF[k] = { st: 'err' }; }); }
+  return XLF[k];
+}
 function jibunSearch(q){
-  const V = window.JDJ_VILLA, out = { on: false, wait: 0, rows: [] };
-  if (!V || !V.parseQ) return out;
+  const V = window.JDJ_VILLA, X = window.JDJ_XLOT, out = { on: false, wait: 0, rows: [] };
+  if (!V || !V.parseQ || !X || !X.find) return out;
   const p = V.parseQ(q); if (!p.jibun) return out;
+  const P = X.parseJibun(p.jibun); if (!P) return out;
   out.on = true;
   const B = bjdDict(); if (B === 'wait') { out.wait++; return out; }
   let gs = [];
-  if (p.dong && B && B !== 'err') {
-    const mbq = MB ? MB.parse(p.dong) : null, sggs = p.sgg && MB ? p.sgg.split(' ').map(w => MB.sggHits(B, w, '')).reduce((a, x) => a.length ? a.filter(c => x.includes(c)) : x, []) : [];
-    gs = MB ? MB.dongHits(B, p.dong.replace(/(읍|면)(?=\S+리$)/, '$1 ').split(' ').pop(), sggs.length ? sggs : null, '').map(x => x.g) : [];
-    if (!gs.length && MB) gs = MB.dongHits(B, p.dong, sggs.length ? sggs : null, '').map(x => x.g);
+  if (p.dong && B && B !== 'err' && MB) {
+    const sggs = p.sgg ? p.sgg.split(' ').map(w => MB.sggHits(B, w, '')).reduce((a, x) => a.length ? a.filter(c => x.includes(c)) : x, []) : [];
+    gs = MB.dongHits(B, p.dong.split(/(?<=[읍면])/).pop(), sggs.length ? sggs : null, '').map(x => x.g);
+    if (!gs.length) gs = MB.dongHits(B, p.dong, sggs.length ? sggs : null, '').map(x => x.g);
   } else if (MAP) { const ix = pmIndex(); if (ix === 'wait') { out.wait++; return out; } gs = (ix && typeof ix === 'object' ? C.gusIn(ix, MAP.bounds(), 0) : bGusIn(MAP.bounds(), 0, 0.02)).slice(0, 3); }   // 동 없이 번지만: 지금 보는 곳(구 상자가 화면과 겹치는 곳)
   gs = [...new Set(gs)].slice(0, 6);
   const sdn = g => ((IX.sido.find(s => s.id === sdOfCode(g)) || {}).short || ''), gn = g => sggName(g) || ((B && B.g) || {})[g] || '';
-  /* 아파트(받아 둔 시·도 단지) */
-  for (const id of [...new Set(gs.map(sdOfCode))]) { if (ensure([id])) out.wait++; const sd = SD[id]; if (!sd || sd.st !== 'ok') continue;
-    for (const d of sd.list) if (gs.includes(d.code) && V.dongHit(d.dong, p.dong) && V.jibunHit(d.jibun, p) >= 0) out.rows.push({ r: V.jibunHit(d.jibun, p), n: d.n || 0, html: `<li><button type="button" data-sd="${d.sd}" data-k="${esc(d.key)}"><b>${esc(d.apt)}</b><small>${esc(sdn(d.code))} ${esc(gn(d.code))} ${esc(d.dong)} ${esc(d.jibun || '')} · 아파트</small></button></li>` }); }
-  /* 오피스텔(지도 건물) */
-  if (K) { const ix = kIndex('o'); if (ix === 'wait') out.wait++; else if (ix && typeof ix === 'object') { const og = gs.filter(g => ix[g]); out.wait += ensureK('o', og);
-    for (const g of og) { const X = KX.o[g]; if (X && X.st === 'ok') for (const it of X.items) if (V.dongHit(it.dong, p.dong) && V.jibunHit(it.jibun, p) >= 0) { const t = KTAG('o');
-      out.rows.push({ r: V.jibunHit(it.jibun, p), n: it.n || 0, html: `<li><button type="button" data-kk="${esc(it.key)}"><b><i class="ktag" style="background:${t.c}">${esc(t.tag)}</i> ${esc(it.name)}</b><small>${esc(sdn(g))} ${esc(gn(g))} ${esc(it.dong)} ${esc(it.jibun || '')} · 오피스텔</small></button></li>` }); } } } }
-  /* 빌라(연립·다세대) — 건물 위치 자료가 없어 빌라 시세 화면(그 건물)으로 */
-  for (const g of gs) { const F = villaFile(g); if (F.st === 'wait') { out.wait++; continue; } if (F.st !== 'ok') continue;
-    for (const b of F.b) { if (!V.dongHit(b.d, p.dong)) continue; const r = V.jibunHit(b.j, p); if (r < 0) continue; const t = KTAG('v');
-      const last = b.p > 0 ? ` · 최근 매매 ${wonM(b.p)}${b.dt ? '(' + String(b.dt).slice(0, 4) + '.' + String(b.dt).slice(4, 6) + ')' : ''}` : '';
-      out.rows.push({ r, n: (b.tr || []).length, html: `<li><button type="button" data-href="${esc(JB.SITE + 'mine/?t=v&vg=' + encodeURIComponent(g) + '&vb=' + encodeURIComponent(V.keyOf(b)))}"><b><i class="ktag" style="background:${t.c || '#6B4FBB'}">${esc(t.tag || '빌')}</i> ${esc(V.nameOf(b))}</b><small>${esc(sdn(g))} ${esc(gn(g))} ${esc(b.d)} ${esc(b.j)} · ${esc(b.t || '빌라')}${esc(last)}</small></button></li>` }); } }
+  const okv = K ? kIndex('o') : null;
+  for (const g of gs) {
+    const F = lotFind(g, P); if (F.st === 'wait') { out.wait++; continue; } if (F.st !== 'ok') continue;
+    const list = F.r.exact.map(b => [0, b]).concat(F.r.same_main.map(b => [2, b])).filter(x => V.dongHit(x[1].dong, p.dong));
+    if (!list.length) continue;
+    /* 누르면 갈 곳: 아파트 → 지도 단지 카드 · 오피스텔 → 지도 건물 · 연립·다세대 → 빌라 시세 그 건물(없으면 빌라 전월세 화면) */
+    const sd = sdOfCode(g); if (list.some(x => x[1].kind === '아파트') && ensure([sd])) out.wait++;
+    if (list.some(x => x[1].kind === '오피스텔') && okv && typeof okv === 'object' && okv[g]) out.wait += ensureK('o', [g]);
+    const VF = list.some(x => x[1].kind === '연립·다세대') ? villaFile(g) : null;
+    for (const [r, b] of list) {
+      const sub = `${sdn(g)} ${gn(g)} · ${b.kind}${b.no_name ? ' · 건물 이름 없음' : ''}${b.sale && b.sale.last && b.sale.last.price ? ` · 최근 매매 ${wonM(b.sale.last.price)}${b.sale.last.date ? '(' + String(b.sale.last.date).slice(0, 4) + '.' + String(b.sale.last.date).slice(4, 6) + ')' : ''}` : ''}`;
+      let btn = '';
+      if (b.kind === '아파트') { const S2 = SD[sd], d = S2 && S2.st === 'ok' ? S2.list.find(x => x.code === g && V.dongHit(x.dong, b.dong) && V.jibunHit(x.jibun, { jibun: b.jibun }) === 0) : null; if (d) btn = `data-sd="${d.sd}" data-k="${esc(d.key)}"`; }
+      else if (b.kind === '오피스텔') { const XO = KX.o[g], it = XO && XO.st === 'ok' ? XO.items.find(x => V.dongHit(x.dong, b.dong) && V.jibunHit(x.jibun, { jibun: b.jibun }) === 0) : null; if (it) btn = `data-kk="${esc(it.key)}"`; }
+      else { const vb = VF && VF.st === 'ok' ? VF.b.find(x => V.dongHit(x.d, b.dong) && V.jibunHit(x.j, { jibun: b.jibun }) === 0) : null;
+        btn = `data-href="${esc(JB.SITE + (vb ? 'mine/?t=v&vg=' + encodeURIComponent(g) + '&vb=' + encodeURIComponent(V.keyOf(vb)) : 'jeonse/?k=v&g=' + encodeURIComponent(g)))}"`; }
+      if (!btn) btn = `data-href="${esc(JB.SITE + (b.kind === '아파트' ? 'jeonse/?k=a&g=' : 'jeonse/?k=o&g=') + encodeURIComponent(g))}"`;
+      const t = KTAG(b.kind === '아파트' ? 'a' : b.kind === '오피스텔' ? 'o' : 'v');
+      out.rows.push({ r, n: (b.sale && b.sale.n) || b.bands.length, html: `<li><button type="button" ${btn}><b>${t.tag ? `<i class="ktag" style="background:${t.c}">${esc(t.tag)}</i> ` : ''}${esc(b.label)}</b><small>${esc(sub)}</small></button></li>` });
+    }
+  }
+  if (out.rows.some(x => x.r === 0)) out.rows = out.rows.filter(x => x.r === 0);   // 부번까지 맞는 건물이 있으면 그것만(본번만 같은 건물은 본번만 적었을 때 후보 — AI 비서 lot_lookup 과 같게)
   out.rows.sort((a, b) => a.r - b.r || b.n - a.n);
   out.gs = gs; out.p = p;
   return out;
@@ -2406,7 +2426,7 @@ async function runSearch(){
   { const jq = jibunSearch(q);
     if (jq.on) {
       const note = '<li class="msg">단독·다가구·상가·건물·토지 거래는 국토교통부가 지번을 가려 공개해서 지번으로는 찾을 수 없어요. 동 이름으로 찾으면 동네 거래를 보여 드려요.</li>';
-      if (jq.wait && !jq.rows.length) { const wh = '<li class="msg">지번으로 찾는 중이에요…</li>'; if (out._wh !== wh) { out.innerHTML = wh; out._wh = wh; } clearTimeout(qt); qt = setTimeout(runSearch, 300); return; }
+      if (jq.wait && !jq.rows.length) { const wh = '<li class="msg">지번으로 찾는 중이에요… 이 시·군·구 실거래 자료를 받고 있어요(큰 구는 몇 초 걸려요).</li>'; if (out._wh !== wh) { out.innerHTML = wh; out._wh = wh; } clearTimeout(qt); qt = setTimeout(runSearch, 300); return; }
       out._wh = '';
       const head = jq.rows.length ? '' : `<li class="msg">'${esc(q)}' 지번의 아파트·오피스텔·빌라 거래를 ${jq.gs && jq.gs.length ? '' : '지금 보는 곳에서 '}찾지 못했어요. 동 이름을 함께 적어 주세요(예: ○○동 123-4).</li>`;
       const parcel = window.JDJ_PSEARCH && /[가-힣](동|리|가)\s*(산\s*)?\d/.test(q) ? `<li><button type="button" data-parcel="1"><b>${esc(q)} 땅 정보 보기</b><small>공시지가·용도지역·토지이용계획(필지 상세)</small></button></li>` : '';

@@ -46,13 +46,19 @@ const J = async u => { try { const r = await fetch(u); return r.ok ? await r.jso
       check(`[${g}] '지번'만으로도 후보에`, V.search(d.b, b.j, 50).some(x => x.d === b.d && x.j === b.j));
       const main = String(b.j).split('-')[0], r3 = V.search(d.b, `${b.d} ${main}`, 50);
       check(`[${g}] 본번만 적어도 후보에(부번 있는 건물 포함)`, r3.some(x => x.d === b.d && x.j === b.j), r3.length);
+      /* 지도 검색과 AI 비서가 같이 쓰는 함수(asst-lot.js find)로도 같은 건물 */
+      const X = require('../assets/asst-lot.js'), P = X.parseJibun(b.j), E = { loadNR: (f, code) => J(DATA + f + '/' + code + '.json') };
+      const fr = await X.find(E, { code: g, dong: b.d, main: P.main, sub: P.sub, san: P.san });
+      check(`[${g}] asst-lot find: 그 건물이 정확히 맞는 건물에, 표시 '동 + 지번'`, fr.ok && fr.exact.some(x => x.dong === b.d && x.jibun === X.normJ(b.j) && x.label === `${b.d} ${X.normJ(b.j)}`), fr.ok && fr.exact.map(x => x.label));
+      const fm = await X.find(E, { code: g, dong: b.d, main: P.main, sub: '', san: P.san });
+      check(`[${g}] asst-lot find: 본번만이면 부번 건물이 후보(same_main)`, !P.sub || (fm.ok && fm.same_main.some(x => x.jibun === X.normJ(b.j))), fm.ok && fm.same_main.length);
     }
     check('공개 자료 건물로 시험함', tried >= 1, tried);
   }
   /* 화면 연결 */
   const map = read('map/index.html');
-  check('지도: 지번 찾기(아파트·오피스텔·빌라) — villa-core 같은 함수', /function jibunSearch\(q\)\{/.test(map) && /V\.jibunHit\(b\.j, p\)/.test(map) && /V\.jibunHit\(it\.jibun, p\)/.test(map) && /V\.jibunHit\(d\.jibun, p\)/.test(map));
-  check('지도: 빌라 결과 → 빌라 시세 그 건물(mine/?t=v&vg=…&vb=…)', /mine\/\?t=v&vg=' \+ encodeURIComponent\(g\) \+ '&vb=' \+ encodeURIComponent\(V\.keyOf\(b\)\)/.test(map));
+  check('지도: 지번 찾기는 AI 비서와 같은 함수(asst-lot.js find) — 결과 같음', /function jibunSearch\(q\)\{/.test(map) && /X\.find\(XLE, \{ code: g, dong: '', main: P\.main, sub: P\.sub, san: P\.san \}\)/.test(map) && /asst-lot\.js\?v=\d+/.test(map));
+  check('지도: 빌라 결과 → 빌라 시세 그 건물(mine/?t=v&vg=…&vb=…)', /'mine\/\?t=v&vg=' \+ encodeURIComponent\(g\) \+ '&vb=' \+ encodeURIComponent\(V\.keyOf\(vb\)\)/.test(map));
   check('지도: 건물이 없으면 Enter 로 필지 상세(예전 동작)', /window\.JDJ_PSEARCH\.tryGo\(q\); return; \}/.test(map));
   check('지도: 단독·다가구·상가·건물·토지는 지번을 가려 공개한다고 안내', /국토교통부가 지번을 가려 공개해서 지번으로는 찾을 수 없어요/.test(map));
   check('매물 가격 확인: 지번 찾기(같은 함수)', /V\.jibunHit\(u\.j, jp\)/.test(ck) && /window\.JDJ_VILLA/.test(ck) && /villa-core\.js\?v=3/.test(ck));
