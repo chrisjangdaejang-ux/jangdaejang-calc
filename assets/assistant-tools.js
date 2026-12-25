@@ -828,8 +828,41 @@
   const sidoIn = t => { t = String(t || ''); const m = { 충청북: '충북', 충청남: '충남', 전라북: '전북', 전라남: '전남', 경상북: '경북', 경상남: '경남' }; for (const k in m) if (t.indexOf(k) >= 0) return m[k]; return SIDO_SHORT.find(x => t.indexOf(x) >= 0) || ''; };
   const ser = a => (a || []).map(x => [String(x[0]), x[1]]);
   const ago1 = (x, l) => x.find(r => r[0] === String(+l[0].slice(0, 4) - 1) + l[0].slice(4));   // 1년 전 같은 달(분기)
-  TOOLS.public_stats = { t: '공식 통계(금리·부담·공사비·토지·산업단지·생활인구·음식점·상권 요약·분양가·전세보증 사고)', d: 'topic: bp 시·도 평균 분양가(평당, region 서울 등), jacc 전세보증 사고(구 또는 시·도), shop 상권 한 장 요약(음식점·카페 개업·폐업 + 생활인구, region 에 구 이름), cofix 변동금리 기준 COFIX(신규취급액·잔액), hai 주택구입부담지수(소득 대비 집 사기 부담, 시·도), cci 건설공사비지수(재건축·신축 공사비 흐름), land 청년의 토지 소유현황(공개 자료 이름·기준연도 그대로 — 일반 토지 소유 통계 아님), kicox 산업단지 입주·가동 업체·고용(지방 일자리), live 서울 구별 낮·밤 생활인구(상가 상담), food 음식점·카페 개업·폐업 수(구별, 최근 13개월). region 에 시·도나 구 이름(없으면 전국). 통계 사실만 말하고 오른다·내린다는 말은 하지 마세요.',
-    args: { topic: { type: 'enum', opts: ['cofix', 'hai', 'cci', 'land', 'kicox', 'live', 'food', 'shop', 'bp', 'jacc'], req: 1 }, region: { type: 'str' }, code: { type: 'code' } },
+  /* 대기오염·지하철 승하차(대표 12/25 10:02 공개 승인·'지금 할 수 있는 일이면 지금') — 공개 data/air/now.json·data/subway/ride.json 원값 그대로(assets/air-ride.js).
+     대기는 공공누리 제3유형(변경금지): 측정값·등급·측정 시각·항목 이름을 바꾸지 않고, 평균·순위를 만들지 않으며 출처·공공누리 표시·원문 링크를 붙임. 파일이 아직 없으면 숫자 없이 '공개 준비 중' */
+  const ARX = () => root.JDJ_AIRRIDE || req('./air-ride.js');
+  let GEO = null;
+  const geoLoad = E => GEO || (GEO = Promise.resolve(E && E.geo ? E.geo() : (typeof require === 'function' && typeof window === 'undefined' ? (() => { try { return require('./map-geo.json'); } catch (e) { return null; } })() : (typeof fetch === 'function' ? fetch(((root.JDJ_BASE && root.JDJ_BASE.SITE) || '../') + 'assets/map-geo.json').then(r => r.ok ? r.json() : null) : null))).catch(() => null).then(d => { if (!d) GEO = null; return d; }));
+  const pubJ = (E, p) => Promise.resolve(E && E.loadAux ? E.loadAux(p) : (typeof fetch === 'function' ? fetch(WJB.DATA + 'data/' + p + '.json').then(r => r.ok ? r.json() : null) : null)).catch(() => null);
+  async function airRide(a, E) {
+    const X = ARX(); if (!X) return { ok: false, why: 'nodata' };
+    if (a.topic === 'ride') {
+      if (!a.station) return { ok: false, why: 'need', need: ['station'], ask: { t: '어느 지하철역의 승하차 인원을 볼까요?', why: '이걸 여쭤보는 이유: 역마다 이용객 수가 달라요(서울 시내 역만 있어요)' } };
+      const D = await pubJ(E, 'subway/ride');
+      if (!D) return { ok: false, why: 'nodata', value: { head: '지하철 역별 승하차 인원 — 공개 준비 중이에요', note: '자료 파일이 공개되면 바로 보여 드려요' }, src: [X.RIDE_SRC] };
+      const R = X.rideOf(D, a.station);
+      if (!R) return { ok: false, why: 'nodata', value: { note: `${a.station}의 승하차 자료가 없어요 — 서울 시내 역만 있어요(${D.scope || ''})` }, src: [X.RIDE_SRC] };
+      const f = x => `승차 ${X.n0(x[1])}명 · 하차 ${X.n0(x[2])}명`;
+      return { ok: true, value: { head: `${R.name}역 월 승하차 인원(${R.ln.join('·')})`, nums: [{ k: `${X.ymKo(R.last[0])} 한 달`, v: f(R.last), s: R.ago ? `1년 전 같은 달(${X.ymKo(R.ago[0])}) ${f(R.ago)}` : '' }], rows: R.rows.map(x => [X.ymKo(x[0]), f(x)]) },
+        basis: [`${D.src} — ${D.note || ''} ${D.scope || ''}`.trim()], asOf: `${X.ymKo(R.last[0])}까지`, src: [X.RIDE_SRC] };
+    }
+    const D = await pubJ(E, 'air/now');
+    if (!D) return { ok: false, why: 'nodata', value: { head: '미세먼지 측정값 — 공개 준비 중이에요', note: '에어코리아 원문에서 바로 확인할 수 있어요' }, src: [X.AIR_SRC], links: [{ t: '에어코리아', href: 'https://www.airkorea.or.kr/' }] };
+    let rows = [], how = '';
+    if (a.station) { rows = X.airByName(D, a.station, sidoIn(a.region)); how = '측정소 이름'; }
+    if (!rows.length) {
+      let code = a.code || '';
+      if (!code && a.region) { const G = E && E.G, ex = G && G.extract ? G.extract(a.region, { sgg: (E && E.sggList) || [], sido: (E && E.sidoList) || [] }) : null; if (ex && ex.region && /^\d{5}$/.test(ex.region.code || '')) code = ex.region.code; }
+      if (!code) return { ok: false, why: 'need', need: ['region'], ask: { t: '어느 지역(시·군·구)의 미세먼지를 볼까요?', why: '이걸 여쭤보는 이유: 그 지역에서 가까운 측정소 값을 보여 드려요' } };
+      const GE = await geoLoad(E), pt = GE && GE.sgg && GE.sgg[code];
+      rows = pt ? X.airNear(D, pt, 3) : []; how = '그 시·군·구 가운데에서 가까운 측정소(측정소 위치는 이름으로 어림한 것)';
+    }
+    if (!rows.length) return { ok: false, why: 'nodata', value: { note: '가까운 측정소 값을 찾지 못했어요 — 에어코리아 원문에서 확인해 주세요' }, src: [X.AIR_SRC, X.KOGL] };
+    return { ok: true, value: { head: `미세먼지 측정값 — ${how}`, rows: rows.map(o => [X.airLine(D, o)]), license: X.KOGL.t, links: [{ t: '에어코리아 원문', href: 'https://www.airkorea.or.kr/' }] },
+      basis: [`${X.AIR_SRC.t} 측정값 그대로(${X.KOGL.t}) — 한국환경공단이 확정하기 전 값이라 나중에 바뀔 수 있어요. 집예보가 평균이나 순위를 따로 계산하지 않아요`], asOf: `${D.at || ''} 측정`, src: [X.AIR_SRC, X.KOGL] };
+  }
+  TOOLS.public_stats = { t: '공식 통계(금리·부담·공사비·토지·산업단지·생활인구·음식점·상권 요약·분양가·전세보증 사고)', d: 'topic: bp 시·도 평균 분양가(평당, region 서울 등), jacc 전세보증 사고(구 또는 시·도), shop 상권 한 장 요약(음식점·카페 개업·폐업 + 생활인구, region 에 구 이름), cofix 변동금리 기준 COFIX(신규취급액·잔액), hai 주택구입부담지수(소득 대비 집 사기 부담, 시·도), cci 건설공사비지수(재건축·신축 공사비 흐름), land 청년의 토지 소유현황(공개 자료 이름·기준연도 그대로 — 일반 토지 소유 통계 아님), kicox 산업단지 입주·가동 업체·고용(지방 일자리), live 서울 구별 낮·밤 생활인구(상가 상담), food 음식점·카페 개업·폐업 수(구별, 최근 13개월), air 미세먼지 측정값(region 또는 station), ride 서울 지하철역 월 승하차(station 역 이름). region 에 시·도나 구 이름(없으면 전국). 통계 사실만 말하고 오른다·내린다는 말은 하지 마세요.',
+    args: { topic: { type: 'enum', opts: ['cofix', 'hai', 'cci', 'land', 'kicox', 'live', 'food', 'shop', 'bp', 'jacc', 'air', 'ride'], req: 1 }, region: { type: 'str' }, code: { type: 'code' }, station: { type: 'str', max: 20 } },
     async run(a, E) {
       /* 분양가(bp)·전세보증 사고(jacc)는 동네 통계(region_stats — more.json) 자료: 12/16 실제 AI 시험에서 '서울 분양가 요즘 평당 얼마'·'강서구 전세사고'를 public_stats(bp·jacc)로 불러 인자 오류로 끝나던 것 → 같은 결과로 넘김 */
       if (a.topic === 'bp' || a.topic === 'jacc') {
@@ -838,6 +871,7 @@
         if (r && r.ok) { if (!Array.isArray(r.basis)) r.basis = [r.value.say || r.value.head].filter(Boolean); if (!Array.isArray(r.links)) r.links = (r.src || []).filter(x => x && x.url).slice(0, 1).map(x => ({ t: '공식 통계 원문', href: x.url })); }
         return r;
       }
+      if (a.topic === 'air' || a.topic === 'ride') return airRide(a, E);
       const D = await wideLoad(E);
       /* 받아 둔 공식 통계 파일에 그 주제가 없으면(지금 공개 wide.json 에 hai·cofix·live·food 없음) 숫자 없이 이유·공식 원문 — 지어내지 않음 */
       const OFF = { hai: ['주택구입부담지수', '한국주택금융공사 주택금융통계시스템', 'https://houstat.hf.go.kr/', '연소득·현금으로 살 수 있는 집값은 집예보에서 바로 계산해 드릴 수 있어요', 'afford'], cofix: ['COFIX', '은행연합회 소비자포털(COFIX 공시)', 'https://portal.kfb.or.kr/', '은행 주택담보대출 평균 금리는 집예보 금리 안내로 볼 수 있어요', 'news_rates'], live: ['서울 생활인구', '서울 열린데이터광장 생활인구', 'https://data.seoul.go.kr/dataList/OA-14991/S/1/datasetView.do', '', ''], food: ['음식점·카페 개업·폐업', '지방행정 인허가 데이터개방', 'https://www.localdata.go.kr/', '', ''] };
