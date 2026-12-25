@@ -43,7 +43,8 @@
     const acqIt = r.items.find(x => x.k === 'acq'), acqW = acqIt && acqIt.v != null ? acqIt.v : null;
     const J = +a.jeonse > 0 && +a.jeonse < a.price ? +a.jeonse : 0;
     const cash = J ? { jeonse: J, gap: a.price - J, acq_total: acqW == null ? undefined : man(acqW), cash_with_acq: acqW == null ? undefined : a.price - J + man(acqW), cash_with_all: a.price - J + man(r.total),
-      note: '매매가 − 승계 전세 + 취득세(지방교육세 등 포함) · 부대비용 전체를 더한 값은 cash_with_all — 지금 세입자의 실제 보증금이 다르면 달라져요' } : null;
+      label_gap: '갭(매매가 − 전세)', label_with_acq: '갭 + 취득세(지방교육세 등 포함) — 중개보수 등은 빠짐', label_with_all: '갭 + 취득세 + 중개보수·인지세·등기·법무사(국민주택채권 제외)',
+      note: '매매가 − 승계 전세 + 취득세(지방교육세 등 포함) · 부대비용 전체를 더한 값은 cash_with_all — 지금 세입자의 실제 보증금이 다르면 달라져요. 금액을 말할 때 label_* 그대로 이름 붙이세요(취득세만 더한 값을 부대비용까지라고 하지 않기)' } : null;
     return { ok: true, value: { side, apt: a.apt ? String(a.apt).slice(0, 30) : undefined, area: +a.area > 0 ? +a.area : undefined, price: a.price, acq_total: acqW == null ? undefined : man(acqW), cash: cash || undefined, total: man(r.total), total_won: r.total, lo_won: r.lo, hi_won: r.hi, missing: r.missing, acq_rate: r.acq.rate, items: r.items.map(x => ({ name: x.name, won: x.v, lo_won: x.lo, hi_won: x.hi, note: x.note })), input: { metro, regulated, large: o.large }, temp_two: a.own === 'one' ? '지금 1채 → 일시적 2주택(기존 집을 기한 안에 팔 조건) 세율로 계산 — 기존 집을 계속 가지면 keep 값' : undefined, keep: keep || undefined },
       basis: (cash ? [`${a.apt ? String(a.apt).slice(0, 30) + ' ' : ''}매매가 ${won(a.price)} − 전세 ${won(J)} = ${won(a.price - J)}${cash.cash_with_acq != null ? ` · + 취득세 ${won(cash.acq_total)} = ${won(cash.cash_with_acq)}` : ''} · 부대비용 전체 더하면 ${won(cash.cash_with_all)}`] : []).concat(r.items.map(x => `${x.name} ${x.v == null ? '계산 전' : wonW(x.v)} — ${x.note}`)).slice(0, 7),
       asOf: `규칙 확인일 ${C.CHECKED}`,

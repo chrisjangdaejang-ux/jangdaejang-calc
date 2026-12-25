@@ -337,7 +337,7 @@
             px.r = Object.assign({ tool: 'budget_search' }, r2);
             candPut([px]); const c1 = ctxOf(results); if (last) last = Object.assign({}, last, { ctx: [talkRegion ? `대화 지역(가장 최근 도구 지역): ${talkRegion}` : '', candLine(), c1].filter(Boolean).join('\n').slice(0, 2400), ctx0: c1.slice(0, 700) });
             const note = left ? `\n\n_자료를 더 불러와 표를 고쳤어요(아직 ${left}곳은 불러오는 중 — 같은 질문을 다시 보내 주시면 모두 넣어요). 위 글은 처음 확인한 자료 기준이에요._`
-              : `\n\n_나머지 지역 자료까지 모두 불러와 아래 표를 다시 정리했어요(후보 ${r2.ok ? v2.total : 0}곳${n1 !== n0 ? ` · 표 ${n0} → ${n1}곳` : ''}). 위 글은 처음 확인한 자료 기준이에요._`;
+              : `\n\n_나머지 지역 자료까지 모두 불러와 아래 표를 다시 정리했어요(후보 ${r2.ok ? v2.total : 0}곳${n1 !== n0 ? (n0 ? ` · 표 ${n0} → ${n1}곳` : ` · 표 ${n1}곳`) : ''}). 위 글은 처음 확인한 자료 기준이에요._`;
             return { t: msg.hy.t.replace(WAIT, note), tbl: r2.ok && r2.tbl && Array.isArray(r2.tbl.rows) && r2.tbl.rows.length ? Object.assign({}, r2.tbl) : undefined, quick: r2.ok && Array.isArray(r2.quick) && r2.quick.length ? r2.quick.slice(0, 7) : undefined };
           };
         } }
