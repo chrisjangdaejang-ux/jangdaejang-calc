@@ -1118,7 +1118,7 @@
     const ex = +a.price > 0 && Number.isFinite(+r.yld) ? (() => { const P = +a.price, annual = Math.round(P * +r.yld / 100); return { price: P, rate_pct: +r.yld, annual, monthly: Math.round(annual / 12), net_rate_pct: Number.isFinite(+r.yldNet) ? +r.yldNet : undefined, formula: '매입가 × 이 지역 다가구 단순 총수익률 중간값 = 연 임대수입 어림, ÷ 12 = 월', note: '이 지역 매매 사례로 어림한 수익률 중간값을 곱한 예시예요 — 실제는 연면적·방 수·공실·관리비에 따라 달라요' }; })() : undefined;
     return { ok: true, value: { example: ex, head, rows: r.rows.slice(0, 12).map(line), more_rows: Math.max(0, r.rows.length - 12), old: r.old.slice(0, 5).map(line), yld_med: r.yld, yld_net_med: r.yldNet, n_sale: r.n_sale, n_yield: r.n_yield, n: r.n_sale, recent_none: r.recentNone,
         period: per, missing_months: C.miss, data_scope: srcTxt, rent: r.rent ? { ppm: r.rent.ppm, depm: Math.round(r.rent.depm * 10) / 10, n: r.rent.n, scope: r.rent.scope || R.name, from: r.rent.from || '', to: r.rent.to || '' } : null, notes: r.notes },
-      assume: r.assume.join(' · '), basis: [head].concat(r.assume, r.notes.slice(0, 3)),
+      assume: r.assume.slice(), basis: [head].concat(r.assume, r.notes.slice(0, 3)),
       tbl: tblRows.length ? { cap: `${r.where} 다가구 수익률 어림(${r.rows.length ? `${per} 매매 ${r.rows.length}건` : '이전 매매 참고'})`, head: ['계약일', '동', '연면적', '매매가', '연 월세 어림', '보증금 어림', '총수익률', '실투자 수익률'], rows: tblRows } : undefined,
       asOf: `${C.last && C.last.length >= 8 ? `매매 ${dKo(C.last)}${r.rent && r.rent.to && String(r.rent.to).length >= 8 && r.rent.to !== C.last ? `·월세 ${dKo(r.rent.to)}` : ''} ` : ''}계약분까지 국토교통부 단독·다가구 매매·전월세 실거래(${srcTxt}, 집예보 집계)`,
       src: [{ t: '국토교통부 단독/다가구 매매·전월세 실거래가', url: 'https://rt.molit.go.kr/' }] };

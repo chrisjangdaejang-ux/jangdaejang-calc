@@ -30,6 +30,12 @@ let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console
   const E2 = { today: '2026-12-26', L: TL, G, tradesFor: async k => /rent/.test(k) ? { sd: '서울특별시', gu: '강남구', dong: '가동', rows: [], all: [] } : { sd: '서울특별시', gu: '강남구', dong: '가동', rows: saleRows, all: allSale } };
   const rl = await T.TOOLS.region_lease.run({ kind: 'villa', region: '강남구', dong: '가동' }, E2);
   t(rl.ok && /2025\.11\.14~2026\.11\.13 계약/.test((rl.basis || [])[0] || '') && /매매 중간값 — .* — 3건/.test((rl.value.rows || [])[0] || ''), 'B·C: region_lease 1년 = 공개 자료 끝 2026.11.13부터(3건 — 11.10 계약 빠짐)', rl);
+  /* 2차(12/27): 가정이 글 한 줄인 도구 결과에서 멈추지 않음(광주 북구 다가구 월세 → 'AI 연결이 원활하지 않아') */
+  let gf = null; try { gf = HYB._givenFrom([{ tool: 'region_lease', args: { kind: 'house' }, r: { ok: true, value: { head: 'x' }, assume: '임대 가능 비율 80% 가정' } }]); } catch (e) { gf = e; }
+  t(!(gf instanceof Error), '가정이 글 한 줄이어도 조건표 계산이 멈추지 않음', String(gf));
+  /* 2차: 묻지 않은 거래 종류 표는 붙이지 않음(전세 질문에 매매 표) */
+  const at = await HYB._autoTrades([{ tool: 'area_trades', args: { kind: 'offi', region: '청주시 흥덕구' }, r: { ok: true, value: {} } }], { loadAux: async () => null, ix: { sgg: {} } }, 0, '청주 흥덕구 오피스텔 전세 시세');
+  t(at === null, "'오피스텔 전세' 질문에 매매 거래 표를 붙이지 않음", at);
   /* 서버 규칙 */
   const srv = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
   t(/'57-1\. 화면과 같은 시세 한 값/.test(srv) && /SERVER_VERSION = 'v233'/.test(srv), '서버 규칙 57-1 · v233');
