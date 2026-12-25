@@ -41,6 +41,12 @@ const rate = r => r && r.value && r.value.total != null && r.value.price ? r.val
   const d = aq({ price: 60000, houses: 2, code: '11680', over85: 'n' }), e = aq({ price: 60000, houses: 2, code: '11680', over85: 'n', temp: 'y' });
   t(d.ok && tot(d) > tot(a) * 5, '조정지역(강남) 2주택 → 중과(8%대)', d.value);
   t(e.ok && Math.abs(tot(e) - 660) <= 1, '일시적 2주택(temp=y) → 1주택 세율 660만', e.value); }
+/* 필요경비 '모름'이면 세금 계산기와 같은 공용 추정(tax/exp-estimate.js — 대표 '모든 곳 통일'): 같은 조건이면 계산기(tax-engine calcCGT + 같은 추정) = 비서 도구 */
+{ const X = require('../tax/exp-estimate.js'), est = X.estimate(100000, '2024-12-25');   // 만 원
+  const scr = T.calcCGT({ acqDate: '2024-12-25', acqPrice: 1e9, price: 1.5e9, salePrice: 1.5e9, expenses: Math.round(est.total) * 1e4, residMonths: 24, living: true, houses: 1, saleDate: '2026-12-25' });
+  const r = AT.TOOLS.transfer_tax.run({ hold_months: 24, rs_months: 24, acqp: 100000, salep: 150000, hh: 1, exp_unknown: 'y' }, E);
+  t(r.ok && r.value.total === Math.round(scr.total / 1e4) && r.value.exp_won === Math.round(est.total) * 1e4, `필요경비 모름: 공용 추정 ${Math.round(est.total)}만 원 · 계산기 ${Math.round(scr.total / 1e4)}만 원 = 비서 ${r.value && r.value.total}만 원`, { est: est.total, scr: scr.total, v: r.value && r.value.total });
+  t((r.assume || []).some(x => /추정값 3,850만 원/.test(x)), "가정 줄에 '필요경비는 추정값 3,850만 원(취득세·중개보수)'", r.assume); }
 /* v2 경로: AI 가 산 날을 '2024-12' 로 지어내도 사용자 말('2년 보유 2년 거주')이 이김 */
 (async () => {
   const V2 = require('../assets/assistant-v2.js'), LLM = require('../assets/llm-gateway.js');
