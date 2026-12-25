@@ -69,6 +69,8 @@ has('카드: 거래 없던 기간 + 마지막 거래 참고 + 자료 끝 달', /
 has('미래가치 보기는 점수 단지만', /S\.mode === 'fv' && d\.x\) continue/);
 has('검색: 시세 목록 단지도 지도로', /data-g="\$\{esc\(d\.code\)\}"/);
 has('바로 가기(강조): 구 파일 좌표', /guNeed/);
+check('지도가 공개 pmap/{구}.json 모양({v, g, d})을 받아들임(units 검사로 모두 버리던 것 — 12/25 운영)', /Array\.isArray\(j\.d\) \? \{ st: 'ok', j \}/.test(html) && !/guFile\(g\)\.then\(j => \{ GU\[g\] = j && Array\.isArray\(j\.units\)/.test(html), true);
+check('동 요약은 단지 묶음에 넣지 않고 단지보다 뒤에 자리(+N 으로 단지를 덮지 않게)', /const bz = kitems\.filter\(x => x\.d\.zone\);/.test(html) && /p: \(sel \? 1e7 : 0\) \+ \(x\.d\.n \|\| 0\) \/ 1e6/.test(html), true);
 check('화면 문구에 실시간 없음', /실시간/.test(html.slice(html.indexOf('시세 목록의 모든 아파트 단지'), html.indexOf('function viewIds'))), false);
 
 /* 실제 공개 파일(선택) */
