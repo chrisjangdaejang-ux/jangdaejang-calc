@@ -23,6 +23,33 @@
       if (hold != null && rs != null) break; }
     return { hold: hold > 0 ? hold : null, rs };
   }
+
+  /* 조각 입력 되묻기(대표 12/25 20:04 '가평에.' — 음성이 잘려 지역 이름만 왔는데 앞 대화 주제(청약)를 멋대로 이어 붙여 길게 답하던 것 · 사용자 점검 P1-6 '가평'만 → '철도·개발 계획 없음', P1-5 '?'만 → 아파트 표):
+     글자가 없거나(물음표·점만), 지역 이름(+ 에·에서·쪽·지역·요)만 왔으면 AI·도구를 부르지 않고 짧게 되물음(비용 0원).
+     단 앞 대화가 있고 '강남구는?'·'부산도?'처럼 은·는·도로 끝나면 앞 질문을 그 지역으로 바꿔 묻는 말이라 AI 로 넘김 */
+  function FRAG(text, B, hasPrev) {
+    const s = String(text || '').trim(), core = s.replace(/[\s.,!?~…ㆍ·"'“”‘’()\[\]]+/g, '');
+    if (!core) return { kind: 'empty' };
+    if (core.length > 14 || !B || !B.g) return null;
+    if (hasPrev && /[은는도](요)?\s*[?？]?\s*$/.test(s)) return null;
+    const name = core.replace(/(에서|에|쪽|지역|근처|은|는|도|요|이요)+$/, '');
+    if (!name || name.length < 2) return null;
+    const G = Array.isArray(B.g) ? B.g : Object.entries(B.g), SD = Array.isArray(B.sd) ? B.sd : Object.entries(B.sd || {});
+    const sdName = c => { const x = SD.find(y => String(c).indexOf(y[0]) === 0); return x ? [].concat(x[1])[0] : ''; };
+    const hit = G.filter(([c, n]) => { n = String(n || '').replace(/\s+/g, ''); const sh = n.replace(/(특별자치시|특별자치도|광역시|특별시|시|군|구)$/, ''); return n === name || (sh.length >= 2 && sh === name); });
+    if (hit.length) { const [c, n] = hit[0], sdn = sdName(c); return { kind: 'region', name: String(n), full: (hit.length === 1 && sdn ? sdn + ' ' : '') + String(n), many: hit.length > 1 }; }
+    const sd = SD.find(([c, ns]) => [].concat(ns).some(x => String(x).replace(/\s+/g, '') === name));
+    if (sd) return { kind: 'region', name: [].concat(sd[1])[1] || [].concat(sd[1])[0], full: [].concat(sd[1])[0], sido: 1 };
+    return null;
+  }
+  function fragMsg(f) {
+    if (f.kind === 'empty') return { who: 'bot', hy: { kind: 'ask', v2: 1, frag: 1, t: '무엇이 궁금하신지 한 줄로 적어 주세요.', why: '예: "가평 전원주택 짓는 비용", "강남구 아파트 시세", "전세 보증금 안전할까", "집 살 때 세금"', quick: [['강남구 아파트 시세 알려 줘', '아파트 시세'], ['전세 보증금 안전한지 봐 줘', '전세 안전'], ['집 살 때 세금 얼마야?', '살 때 세금']] } };
+    const n = f.name, nm = f.sido ? n : n;
+    const land = !f.sido && /군$/.test(n);
+    const q = land ? [[`${n}에 전원주택 지으려면 얼마 필요해?`, '전원주택 짓는 비용'], [`${n} 땅값 시세 알려 줘`, '땅값'], [`${n} 아파트 시세 알려 줘`, '아파트 시세'], [`${n} 청약 일정 알려 줘`, '청약']]
+      : [[`${n} 아파트 시세 알려 줘`, '아파트 시세'], [`${n} 전세 시세 알려 줘`, '전세 시세'], [`${n} 빌라·단독 시세 알려 줘`, '빌라·단독 시세'], [`${n} 개발·교통 계획 알려 줘`, '개발·교통 계획']];
+    return { who: 'bot', hy: { kind: 'ask', v2: 1, frag: 1, t: `${f.full || nm}에서 무엇을 알아볼까요?`, why: `예: ${q.map(x => x[1]).join(', ')} — 아래 단추를 누르거나 이어서 적어 주세요.`, quick: q } };
+  }
   const TL_ = o => (o && o.TL) || root.JDJ_ATOOLS || (typeof require === 'function' ? require('./assistant-tools.js') : null);
 
   /* 도구 계약 — 결과를 크게 바꾸는 입력(AI 가 사용자 말에서 찾지 못해 비워 둔 것). 사용자가 '대충'을 원하면 AI 가 assume(가정 한 줄)을 넣어 부르므로 그때는 계산 */
@@ -218,6 +245,9 @@
       /* 법정동 사전을 미리(도구들이 동 이름 '둔산동'을 시·군·구로 — 화면 캐시라 두 번째부터는 바로) */
       if (E.bjd && !root.JDJ_BJD) { try { const B = await E.bjd(); if (B) root.JDJ_BJD = B; } catch (e) { /* 없으면 구 이름만 */ } }
       const turns = (info.turns || []).filter(x => x && x.t).map(x => ({ r: x.r === 'u' ? 'u' : 'b', t: mask(String(x.t)), f: x.f, k: x.k }));
+      /* 직전 비서 말이 지역·조건을 물었으면('어느 지역을 보실까요?') 지역 이름만 온 것도 그 답 — AI 로 넘김 */
+      { const lb = turns.filter(x => x.r === 'b').pop(), asked = !!(lb && /(어느\s*(지역|동네|동|구|시|군|곳|도시)|어디(에|로|를|가|쯤)?|지역을|동네를|지역은|동네는|지역이|사시는\s*곳)/.test(String(lb.t || '').slice(-160)));
+        const fr = asked && String(t).replace(/[\s.,!?]+/g, '') ? null : FRAG(t, root.JDJ_BJD || (typeof require === 'function' ? (() => { try { return require('./bjd.json'); } catch (e) { return null; } })() : null), turns.some(x => x.r === 'u')); if (fr) return { msgs: [fragMsg(fr)], hst: hst || null, trace: { v2: 1, frag: fr.kind, won: 0 } }; }
       /* 대화 상태(ChatGPT 12/24 18:33 반례 — '좌동 4억 아파트' 뒤 '전세 끼고 사면 얼마 필요해?'가 빌라로 바뀜): 최근 비서 답 2개는 길게(f:1)
          + 직전 답의 집예보 자료(도구·조건·후보 — 유형·지역·예산)를 AI 에 그대로 넘겨 AI 가 이어 판단(규칙으로 고치지 않음) */
       { let k = 2; for (let i = turns.length - 1; i >= 0 && k > 0; i--) if (turns[i].r === 'b') { turns[i].f = 1; k--; } }
@@ -437,7 +467,7 @@
     }
     return { handle, contract, tidy };
   }
-  const API = { create, contract, tidy, mask, NEED, ROUGH };
+  const API = { create, contract, tidy, mask, NEED, ROUGH, FRAG, fragMsg };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ASST_V2 = API;
 })(typeof window !== 'undefined' ? window : globalThis);
