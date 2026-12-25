@@ -19,6 +19,10 @@
     { id: 'vac', cat: 'vac', t: '빈집', d: '사람이 살지 않는 주택 비율', kind: 'rs' },
     { id: 'com', cat: 'com', t: '출퇴근', d: '출퇴근·통학하는 사람 중 다른 시·군·구로 다니는 비율', kind: 'rs' },
     { id: 'jacc', cat: 'jacc', t: '전세보증 사고', d: '전세금반환보증 사고 건수(주택도시보증공사 공표)', kind: 'rs' },
+    /* 대표 12/25 15:56 '무주택 다주택 통계는 중요한 자료' — 공개 more.json 에 값이 있을 때만 칩(chk) */
+    { id: 'own', cat: 'own', t: '무주택 가구', d: '가구 중 집이 없는 가구 비율(통계청 주택소유통계) · 1채·2채 이상 가진 가구', kind: 'rs', chk: 1 },
+    /* 서울 생활인구(서울 자치구만) — 공개 region/wide.json live(평일 하루) 그대로 */
+    { id: 'live', cat: 'live', t: '생활인구(낮)', d: '서울 자치구에 평일 낮(9~18시) 실제로 머문 사람 수 평균(서울시·KT 통신 자료 추정)', kind: 'wide' },
     { id: 'temp', cat: 'temp', t: '시장 온도', d: '거래량·오른 거래·신고가·수급으로 본 이번 주 5단계 분위기', kind: 'temp' },
     { id: 'onbid', cat: 'onbid', t: '공매 물건', d: '입찰 중·예정인 부동산 공매 공고 수(온비드)', kind: 'onbid' },
     /* 요약 파일(region/maplayers.json — tools/map-layers-build.js 가 AI 도구 결과 글자를 시·군·구마다 모은 것) */
@@ -45,12 +49,18 @@
   /* 요약 파일: 공개 data(region/maplayers.json)를 먼저, 없으면 사이트에 둔 같은 모양 사본(assets/map-layers.json — 만든 날짜를 그대로 보여 줌) */
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   let MLF = u => (typeof fetch === 'function' ? fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null) : Promise.resolve(null)), MLP = null;
-  function setFetch(f) { MLF = f; MLP = null; for (const k in PTC) delete PTC[k]; }
+  function setFetch(f) { MLF = f; MLP = null; WDP = null; for (const k in PTC) delete PTC[k]; }
   function mlLoad() {
     return MLP || (MLP = Promise.resolve(MLF(JB.DATA + 'data/region/maplayers.json')).then(d => d && d.g ? d : Promise.resolve(MLF(JB.SITE + 'assets/map-layers.json')).then(x => x && x.g ? Object.assign(x, { copy: true }) : null)).catch(() => null));
   }
   /** 이 층이 요약 파일에 들어 있는지(파일을 받은 뒤 — 지도 칩을 보일지) */
-  async function has(id) { const L = layerOf(id); if (!L) return false; if (L.kind === 'pt') { const P = await ptLoad(id); return !!(P && P.pts.length); } if (L.kind !== 'ml') return true; const D = await mlLoad(); if (!D) return false;
+  let WDP = null;
+  const wideLoad = () => WDP || (WDP = Promise.resolve(MLF(JB.DATA + 'data/region/wide.json')).catch(() => null));
+  async function has(id) { const L = layerOf(id); if (!L) return false;
+    if (L.kind === 'wide') { const W = await wideLoad(); return !!(W && W.live && W.live.weekday && W.live.weekday.gu && Object.keys(W.live.weekday.gu).length); }
+    if (L.kind === 'rs' && L.chk) { const M = RS() && RS().load ? await RS().load() : null; return !!(M && M.gu && Object.keys(M.gu).some(k => M.gu[k] && M.gu[k][id])); }
+    if (L.kind === 'pt') { const P = await ptLoad(id); return !!(P && P.pts.length); }
+    if (L.kind !== 'ml') return true; const D = await mlLoad(); if (!D) return false;
     const pool = L.unit === 'sido' ? D.sd : D.g; return Object.keys(pool || {}).some(k => { const x = pool[k][L.f]; return x && (!L.key || x[L.key]); }); }
   const layerOf = id => LAYERS.find(l => l.id === id) || null;
   const num = s => { const m = /-?\d[\d,]*(\.\d+)?/.exec(String(s || '')); return m ? parseFloat(m[0].replace(/,/g, '')) : null; };
@@ -70,6 +80,17 @@
       const n = id === 'jacc' ? num(main) : (v.cmp && v.cmp.me != null ? v.cmp.me : num(main));
       return { v: n, main, sub: id === 'jacc' ? (v.nums[1] ? '사고율 ' + v.nums[1].v : '') : (v.nums[0] && v.nums[0].s ? v.nums[0].s.split(' · ')[0] : ''), tone: n ? 'seq' : 'seq0',
         nums: v.nums, asOf: r.asOf, src: r.src || [], say: v.say };
+    }
+    if (L.kind === 'wide') {
+      const W = await wideLoad(), lv = W && W.live; if (!lv || !lv.weekday || !lv.weekday.gu) return null;
+      const g = lv.weekday.gu[code]; if (!Array.isArray(g) || g[1] == null) return null;
+      const e = lv.weekend && lv.weekend.gu && lv.weekend.gu[code], n0 = x => Math.round(x).toLocaleString('ko-KR') + '명';
+      const S = (W.src || {}).live || {}, day = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return m ? `${m[1]}년 ${+m[2]}월 ${+m[3]}일` : ''; };
+      const nums = [{ k: '평일 낮(9~18시) 평균', v: n0(g[1]), s: day(lv.weekday.date) }, { k: '평일 밤(0~6시) 평균', v: n0(g[2]), s: '' }, { k: '평일 하루 평균', v: n0(g[0]), s: `가장 많은 때 ${g[3]}시 ${n0(g[4])}` }]
+        .concat(Array.isArray(e) ? [{ k: '주말 낮 평균', v: n0(e[1]), s: day(lv.weekend.date) }] : []);
+      const asOf = [lv.weekday.date ? `${day(lv.weekday.date)}(평일)` : '', Array.isArray(e) && lv.weekend.date ? `${day(lv.weekend.date)}(주말)` : ''].filter(Boolean).join(' · ') + ' 하루 기준';
+      return { v: g[1], main: n0(g[1]), sub: '평일 낮', tone: 'seq', nums, asOf, src: [{ t: S.nm || '서울시 행정동 단위 생활인구(내국인)', url: S.url || '' }],
+        say: `평일 낮에는 평균 ${n0(g[1])}, 밤에는 ${n0(g[2])}이 머물렀어요(통신 자료로 추정한 값).` };
     }
     if (L.kind === 'temp') {
       const T = TP(), I = await tempLoad(); if (!T || !I) return null;
