@@ -13,7 +13,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const gs = fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8');
   const cut = (a, b) => gs.slice(gs.indexOf(a), gs.indexOf(b, gs.indexOf(a)));
   /* ① 서버 */
-  const src = cut('function ownerDevicePlan', '/* v97 점검용 상태');
+  const src = cut('function ownerDevicePlan', '/* v97 점검용 상태') + cut('function pushOmPick', 'function pushOmTargets()');   // v220 사전 점검이 08:00 발송과 같은 1대 고르기를 씀
   const ky = JSON.stringify({ p: 'P', a: 'A' }), K = c => 'k' + c.repeat(32);
   const row = (c, m, key, own) => [K(c), 'https://fcm.googleapis.com/' + c, m, '', '', '', '', key ? ky : '', own ? 1 : ''];
   const mk = (rows, fixed) => {
@@ -40,7 +40,10 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('① 다른 점검 칸(22:00)은 다시 안내', S.mails.length === 2);
   S = mk([row('a', 1, 1, 1), row('c', 1, 1, 1)], '');
   r = S.ownerDeviceCheck({ slot: 'morning' });
-  check('① v204 대표 기기 2대(둘 다 대표 카카오 로그인으로 확인) → 정상(둘 다 보냄)·대표 메일 없음', r.check && r.why === '' && r.n === 2 && S.mails.length === 0, r);
+  check('① v220 대표 기기 2대(둘 다 대표)인데 고정 번호 없음 → 받을 1대를 못 정함(multi) · 운영 메일 + 대표 안내 메일(전날 22:00·07:00 에 미리)', !r.check && r.why === 'multi' && r.n === 2 && S.mails.length === 1 && S.ops.length === 1 && /2대/.test(S.ops[0].sub), r);
+  S = mk([row('a', 1, 1, 1), row('c', 1, 1, 1)], 'c'.repeat(32));
+  r = S.ownerDeviceCheck({ slot: 'morning' });
+  check('① v220 대표 기기 2대 중 하나가 고정 번호 → 그 1대로 정상(08:00 발송 대상과 같음)·메일 없음', r.check && r.why === '' && r.n === 2 && r.fixedOk && S.mails.length === 0, r);
   S = mk([row('a', 1, 0, 1)], '');
   r = S.ownerDeviceCheck({ slot: 'morning' });
   check('① 1대인데 공개 키 없음 → 실패(no_key)', !r.check && r.why === 'no_key' && S.mails.length === 1, r);

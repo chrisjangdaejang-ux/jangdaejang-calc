@@ -91,6 +91,9 @@ export async function sendOne(t, text, env, now, fetchF, topic, ttl) {
   const r = await (fetchF || fetch)(t.e, { method: 'POST', headers: pushHeaders(auth, { topic, ttl }), body, signal: AbortSignal.timeout(15000) });
   return { ok: [200, 201, 202].includes(r.status), gone: r.status === 404 || r.status === 410, code: r.status };
 }
+/** wk15 전송 결과 나누기: ok(접수) · rej(푸시 서비스가 응답 번호로 거절 — 휴대폰에 안 감이 확실) · unk(응답을 못 받음 — 시간 초과·연결 끊김, 휴대폰에 갔을 수도 있음).
+    unk 가 하나라도 있으면 서버 기록은 '불명(unknown)' — 그 원고는 다시 보내지 않음(engine #132 안전 조건) */
+export function sendClass(r) { return r && r.ok ? 'ok' : r && (Number.isInteger(r.code) || r.code === 'host') ? 'rej' : 'unk'; }
 
 /* ---------- 원고 검사(GitHub 관문과 같은 최소 조건 — 날짜·형식·해시) ---------- */
 export async function sha256hexBytes(s) { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(String(s)))); return [...h].map(b => b.toString(16).padStart(2, '0')).join(''); }
@@ -122,15 +125,18 @@ async function gas(env, body, ms) {
 }
 export function ready(env) { return !!(env && env.GAS_URL && env.PUSH_TOKEN && env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY); }
 /** 이번 예약 실행에서 할 일: 'send'(08:00~08:59, 오늘 아직 안 보냄) · 'check'(07:00~07:09) · '' */
-export function phaseOf(now) { const m = kstMin(now); return m >= 480 && m < 540 ? 'send' : m >= 420 && m < 430 ? 'check' : m >= 450 && m < 460 ? 'pre' : m >= 1320 && m < 1330 ? 'night' : ''; }   // v172 pre = 07:30 원고 점검 · 12/22 night = 22:00 대표 기기 사전 점검(내일 아침 대비)
+export function phaseOf(now) { const m = kstMin(now); return m >= 480 && m < 540 ? 'send' : m >= 420 && m < 430 ? 'check' : m >= 450 && m < 460 ? 'pre' : m >= 400 && m < 410 ? 'pre' : m >= 1320 && m < 1330 ? 'night' : ''; }   // v172 pre = 07:30 원고 점검 · wk15 06:40 에도 한 번 더 먼저(ChatGPT 원고 목표 06:30 바로 뒤 — 두 AI 가 고칠 시간 50분 더) · 12/22 night = 22:00 대표 기기 사전 점검(내일 아침 대비)
 
 async function fetchJson(url, now) { try { const r = await fetch(url + '?t=' + now, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(15000) }); return r.ok ? await r.json() : null; } catch (e) { return null; } }
 /** v172 이 원고를 이번 실행에서 보내지 않을 이유: 이미 받음(accepted) · 10분 안에 다른 실행이 보내는 중(claimed) · 원고 내용 검사(owner-gate)의 보류.
     예전엔 '보내는 중'이면 몇 시간이 지나도 막았고(예전 GitHub 길이 칸만 잡고 못 보내면 그날 끝), 서버·기기 문제로 남은 보류 기록(server_…)도 새 길을 막았어요 */
 export function sendSkip(st, om, now) {
-  const same = x => x && x.mid === om.id && x.msha === om.sha256;
+  const same = x => x && (x.mid === om.id || (x.msha === om.sha256 && x.day === om.date));   // wk15 같은 id 또는 같은 원문 해시(새 id 로 같은 글 우회 금지)
   if (st.ledger.some(x => same(x) && x.status === 'accepted')) return 'already_sent';
-  if (st.ledger.some(x => same(x) && x.status === 'claimed' && now - (+x.at || 0) < 600000)) return 'busy';
+  /* wk15(12/25 engine #132 안전 조건): 결과 불명(unknown)·보내는 중(claimed — 시간이 지나도)이면 다시 보내지 않음. 예전(wk7)엔 10분 지난 '보내는 중'은 막지 않았어요 */
+  if (st.ledger.some(x => same(x) && x.status === 'unknown')) return 'unknown';
+  if (st.ledger.some(x => same(x) && x.status === 'claimed')) return 'busy';
+  if (st.ledger.filter(x => same(x) && x.status === 'failed').length >= 3) return 'retry_limit';
   /* 원고 내용 검사(owner-gate)가 보류한 원고만. 12/22: 이 원고의 '마지막' 관문 기록이 보류일 때만 막음 — 06:35 1차 실패 뒤 고쳐서 07:45 최종 통과(서버 v196 gate:ok)면 08:00 에 보냄 */
   const gateRec = (Array.isArray(st.log) ? st.log : []).filter(e => e && e.mid === om.id && (/^gate:ok/.test(String(e.result || '')) || (/^hold:/.test(String(e.result || '')) && !/^hold:server_|automatic_requires|not_deployed|status_unverified/.test(String(e.result)))));
   if (gateRec.length && /^hold:/.test(String(gateRec[gateRec.length - 1].result))) return 'gate_hold';
@@ -156,14 +162,15 @@ async function ownerMorning(env, now, deps) {
     if (!t.items.length) { await call({ action: 'pushTestNote', mid: 'device', reason: '07:00 점검: 원고를 실어 보낼 대표 기기 0대(대표 기기 ' + (t.own || 0) + '대 · 공개 키 없는 기기 ' + (t.noKey || 0) + '대) — 휴대폰 내 비서 → ⚙ → 알림 설정 → 휴대폰 알림 켜기(대표 카카오 로그인 상태)' }); return { act: 'check', why: 'no_target', own: t.own || 0 }; }
     return { act: 'check', why: 'ok', n: t.items.length };
   }
-  if (ph === 'pre') {   // v172 07:30 원고 점검 — 08:00 전에 원고가 없거나 검사에 걸리면 운영 메일(대체물은 절대 안 보냄 — 대표 12/14). ChatGPT·운영이 30분 안에 고칠 수 있게
+  if (ph === 'pre') {
+    const hm = kstMin(now) < 450 ? '06:40' : '07:30';   // wk15 06:40 · 07:30 두 번
     let om0 = deps.om, dy0 = deps.dy;
     if (om0 === undefined) om0 = await fetchJson(RAW, now);
     const bad0 = await checkMsg(om0, day);
-    if (bad0) await call({ action: 'pushTestNote', mid: 'premsg', reason: '07:30 점검: 오늘 대표 원고(owner-msg.json)가 없거나 검사에 걸림(' + bad0 + ') — 08:00 전에 고쳐 올리지 않으면 오늘 비서톡은 보내지 않아요(대체물 없음)' });
+    if (bad0) await call({ action: 'pushTestNote', mid: 'premsg', reason: hm + ' 점검: 오늘 대표 원고(owner-msg.json)가 없거나 검사에 걸림(' + bad0 + ') — 08:00 전에 고쳐 올리지 않으면 오늘 비서톡은 보내지 않아요(대체물 없음)' });
     if (dy0 === undefined && !('om' in deps)) dy0 = await fetchJson(RAW_DAILY, now);
     const badD = dy0 === undefined ? '' : await checkDaily(dy0, day);
-    if (badD) await call({ action: 'pushTestNote', mid: 'predaily', reason: '07:30 점검: 오늘 공용 원고(daily-msg.json)가 없거나 검사에 걸림(' + badD + ') — 08:00 전에 올리지 않으면 지인·사용자 비서톡은 보내지 않아요' });
+    if (badD) await call({ action: 'pushTestNote', mid: 'predaily', reason: hm + ' 점검: 오늘 공용 원고(daily-msg.json)가 없거나 검사에 걸림(' + badD + ') — 08:00 전에 올리지 않으면 지인·사용자 비서톡은 보내지 않아요' });
     return { act: 'pre', om: bad0 || 'ok', dy: badD || (dy0 === undefined ? 'skip' : 'ok') };
   }
   /* 발송 */
@@ -177,19 +184,23 @@ async function ownerMorning(env, now, deps) {
   if (skip) return { act: 'skip', why: skip };
   const tg = await call({ action: 'pushOmTargets' });
   if (!tg || !tg.ok) return { act: 'skip', why: 'targets' };
+  /* wk15 단일 기기 강제: 새 서버(v220 — single:1 표시, 1대 고르기·재청구 금지가 들어간 서버)가 정확히 1대를 정해 줬을 때만 보냄.
+     예전 서버(single 없음 — 1대여도 10분 지난 칸을 다시 잡게 함)·0대·2대 이상이면 칸도 잡지 않고 안 보냄(혼합 배포 안전 — ChatGPT #625 반례 4) */
+  if (tg.single !== 1 || !Array.isArray(tg.items) || tg.items.length !== 1) return { act: 'skip', why: 'targets_not_one', n: Array.isArray(tg.items) ? tg.items.length : 0, srv: tg.why || '' };
   /* v172 보내기 전 '보내는 중' 칸 — 예전 GitHub 길·다음 10분 실행과 겹쳐 보내지 않게. 칸을 못 만들면 보내지 않음(다음 10분 실행이 다시) */
   const cl = await call({ action: 'pushOmLedger', claim: true, mid: om.id, msha: om.sha256, day }, 30000);
   if (!cl || !cl.ok || !cl.request) return { act: 'skip', why: 'claim_' + ((cl && cl.err) || 'server') };
   const text = JSON.stringify(payloadOf(om, 'a', now)), gone = [], to = [], codes = [];
-  let okN = 0;
-  for (const t of tg.items.slice(0, 10)) {   // 12/23 v204: 대표 카카오 로그인으로 확인된 대표 기기 모두(한 줄만이 아니라) — 기기마다 접수 기록(to)
+  let okN = 0, unk = 0;
+  for (const t of tg.items.slice(0, 1)) {   // wk15 정확히 1대(위에서 확인) — 기기 접수 기록(to)
     let r; try { r = await (deps.sendOne || sendOne)(t, text, env, now, null, OM_TOPIC, OM_TTL); } catch (e) { r = { ok: false, code: 'err' }; }   // wk14 Topic 없음·TTL 4시간
-    if (r.ok) { okN++; to.push(t.id); } else if (r.gone) gone.push(t.id);
+    const c = sendClass(r);
+    if (c === 'ok') { okN++; to.push(t.id); } else if (c === 'unk') unk++; else if (r.gone) gone.push(t.id);
     codes.push(String(t.id || '').slice(0, 6) + ':' + String(r.code || '-'));
   }
   let led = null;
-  for (let i = 0; i < 3 && !(led && led.ok); i++) led = await call({ action: 'pushOmLedger', request: cl.request, mid: om.id, msha: om.sha256, day, n: tg.items.length, okN, gone, to }, 30000);   // 결과 기록은 세 번까지(기록이 빠지면 다음 실행이 다시 보낼 수 있어서)
-  return { act: 'send', n: tg.items.length, okN, gone: gone.length, recorded: !!(led && led.ok), codes };
+  for (let i = 0; i < 3 && !(led && led.ok); i++) led = await call({ action: 'pushOmLedger', request: cl.request, mid: om.id, msha: om.sha256, day, n: 1, okN, unk, gone, to }, 30000);   // 결과 기록은 세 번까지 — 끝내 못 쓰면 칸이 '보내는 중'으로 남아 그 원고는 다시 안 보냄(wk15 중복 방지)
+  return { act: 'send', n: 1, okN, unk, gone: gone.length, recorded: !!(led && led.ok), codes };
 }
 
 /* ---------- 모든 사용자 공용 아침 원고(daily-msg.json — 대표 12/18 13:02) ----------
@@ -251,7 +262,9 @@ export async function omTest(env, now, deps) {
   const call = deps.gas || ((b, ms) => gas(env, b, ms));
   const tk = await call({ action: 'omTestTake' });
   if (!tk || !tk.ok || !tk.take) return { act: 'skip', why: tk && tk.ok ? 'none' : 'server' };
-  const items = Array.isArray(tk.items) ? tk.items.slice(0, 10) : [], text = JSON.stringify(testPayload(now));
+  /* wk15 시험 알림도 단일 기기: 새 서버(single:1)가 정확히 1대를 줬을 때만(예전 서버가 2대를 주면 한 대에도 안 보냄 — ChatGPT #625 반례 4). 결과 불명이어도 다시 보내지 않음(take 는 한 번만) */
+  if (tk.single !== 1 || !Array.isArray(tk.items) || tk.items.length !== 1) { await call({ action: 'omTestDone', req: tk.req, n: 0, okN: 0, gone: 0, own: tk.own || 0, noKey: tk.noKey || 0, codes: [] }); return { act: 'skip', why: 'test_targets_not_one', n: Array.isArray(tk.items) ? tk.items.length : 0 }; }
+  const items = tk.items.slice(0, 1), text = JSON.stringify(testPayload(now));
   let okN = 0, gone = 0;
   const codes = [];   // wk13 기기마다 푸시 서비스 응답 번호(201 등 — 대표 12/23 '접수 1/1'만으로는 어디서 막혔는지 몰랐음)
   for (const t of items) {
@@ -288,16 +301,8 @@ export async function omAckCheck(env, now, deps) {
   for (const x of due.slice(0, 3)) {
     const r = await call({ action: 'pushOmNoAck', mid: x.mid, msha: x.msha });
     out.push(r && r.ok ? (r.alerted ? 'alerted' : r.skip || 'ok') : 'err');
-    /* 12/23 v204: 08:20 미수신 경보 → 수신 확인 없는 대표 기기(서버가 고름 — 대표 카카오 로그인으로 확인된 기기만)에 같은 원고 한 번 다시. 서버가 resent 로 한 번만 허락 */
-    const items = r && r.ok && Array.isArray(r.resend) ? r.resend.slice(0, 10) : [];
-    if (items.length) {
-      const om = deps.om !== undefined ? deps.om : await fetchJson(RAW, now), to = [];
-      const body = JSON.stringify(payloadOf(om && om.id === x.mid && om.sha256 === x.msha ? om : { id: x.mid, sha256: x.msha, date: x.day, text: '' }, 'r', now));   // 원고 파일이 바뀌었으면 제목·첫 줄 없이(누르면 화면이 같은 id·해시 원고를 보여 줌)
-      let okN = 0;
-      for (const t of items) { let s2; try { s2 = await (deps.sendOne || sendOne)(t, body, env, now, null, OM_TOPIC, OM_TTL); } catch (e) { s2 = { ok: false }; } if (s2 && s2.ok) { okN++; to.push(t.id); } }   // wk14 Topic 없음 — 다시 보냄이 08:00 첫 발송(절전 휴대폰에 대기 중일 수 있음)을 지우지 않게
-      await call({ action: 'pushOmResent', mid: x.mid, msha: x.msha, n: items.length, okN, to });
-      out.push('resent:' + okN + '/' + items.length);
-    }
+    /* wk15(12/25 engine #132 안전 조건 · 대표 승인 '접수/불명 재전송 금지'): 미수신 경보만 — 같은 원고를 자동으로 다시 보내지 않음.
+       예전 wk12~wk14 는 서버가 준 resend 목록으로 한 번 다시 보냈어요. 서버가 목록을 주더라도(예전 서버) 여기서는 보내지 않음 */
   }
   return { act: 'noack', n: due.length, r: out };
 }

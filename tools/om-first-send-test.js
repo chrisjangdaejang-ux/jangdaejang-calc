@@ -36,7 +36,7 @@ const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(
   const gas = async b => {
     calls.push(b);
     if (b.action === 'pushTestStatus') return { ok: true, ledger: [], log: [{ mid: MID, result: 'gate:ok:other' }] };
-    if (b.action === 'pushOmTargets') return { ok: true, items: [dev] };
+    if (b.action === 'pushOmTargets') return { ok: true, single: 1, items: [dev] };
     if (b.action === 'pushOmLedger') return b.claim ? { ok: true, request: 'cf-1' } : { ok: true };
     return { ok: true };
   };
@@ -52,7 +52,7 @@ const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(
   check('② 첫 발송 내용 sq=a · st=보낸 시각(분) · id·해시 그대로', pa.sq === 'a' && pa.st === Math.floor(T0 / 60000) && pa.mid === MID && pa.msha === om.sha256 && pa.t === 'om', pa);
   check('② sq 없이 부르면 예전 모양 그대로(sq·st 없음)', !('sq' in M.payloadOf(om)) && !('st' in M.payloadOf(om)));
 
-  /* ③ 미수신 판단 8분 → 08:10 실행이 다시 보냄(Topic 없음·TTL 4시간·sq=r) */
+  /* ③ 미수신 판단 8분 → 08:10 실행이 경보(v220·wk15: 접수된 원고는 다시 보내지 않음 — engine #132 안전 조건) */
   check('③ 미수신 판단 8분', M.NOACK_MS === 8 * 60000);
   const led = [{ day: '2026-12-24', status: 'accepted', mid: MID, msha: om.sha256, at: T0, done: T0 + 20000 }];
   const T10 = Date.parse('2026-12-24T08:10:00+09:00');
@@ -61,7 +61,7 @@ const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(
   const s2 = [];
   r = await M.omAckCheck(env, T10, { om, gas: async b => b.action === 'pushTestStatus' ? { ok: true, ledger: led } : b.action === 'pushOmNoAck' ? { ok: true, alerted: true, resend: [dev] } : { ok: true },
     sendOne: async (t, body, e, now, f, topic, ttl) => { s2.push({ body: JSON.parse(body), topic, ttl }); return { ok: true }; } });
-  check('③ 다시 보냄: Topic 없음("") · TTL 4시간 · sq=r · 같은 id·해시', s2.length === 1 && s2[0].topic === '' && s2[0].ttl === 4 * 3600 && s2[0].body.sq === 'r' && s2[0].body.mid === MID && s2[0].body.msha === om.sha256 && r.r.indexOf('resent:1/1') >= 0, { r, s2 });
+  check('③ v220·wk15 접수된 원고는 수신 확인이 없어도 다시 보내지 않음(예전 서버가 resend 목록을 줘도) — 경보만', s2.length === 0 && r.act === 'noack' && r.r.join() === 'alerted', { r, s2 });
 
   /* ④ 다른 알림은 예전 머리 그대로 */
   const hd = M.pushHeaders('vapid t=x, k=y');
