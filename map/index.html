@@ -126,6 +126,9 @@ body.kb .row1>.cr-box,body.kb .row1>#fil{display:none!important}
 #mode .kdet{display:inline-flex;align-items:center;min-height:38px;padding:0 10px;margin-left:4px;font-size:13.5px;font-weight:800;color:var(--brand-strong);text-decoration:none;white-space:nowrap}
 .rgx{flex:none;align-self:center;font-size:12px;font-weight:800;color:var(--sub2);padding:0 2px 0 8px;border-left:1px solid var(--line);margin-left:2px;white-space:nowrap}
 .sres .bhd{padding:8px 12px 2px;font-size:12.5px;font-weight:800;color:var(--sub2)}
+.sheet .mc{margin:4px 0 10px}.sheet .mc-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.sheet .mc-hd .sec{margin:0}
+.sheet .mc-seg{display:inline-flex;gap:4px;flex-wrap:wrap}.sheet .mc-seg button{font:inherit;font-size:13px;font-weight:800;min-height:34px;padding:0 11px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--sub);cursor:pointer}
+.sheet .mc-seg button.on{background:var(--brand-strong,#087F60);border-color:var(--brand-strong,#087F60);color:#fff}.sheet .mc-sp{margin:6px 0 2px}.sheet .mc-ch{min-height:60px}.sheet .mc-note{font-size:12px;color:var(--sub2);line-height:1.5;margin:4px 0 0}
 .sheet .bl-last{list-style:none;margin:2px 0 0;padding:0;font-size:13.5px;line-height:1.6}.sheet .bl-last b{font-weight:800;font-size:14px!important;display:inline!important}
 .obands{margin:-2px 0 10px;font-size:14px;color:var(--sub2);line-height:1.6}
 .obands a{color:var(--brand-strong);font-weight:700;text-decoration:none;white-space:nowrap}
@@ -2144,9 +2147,74 @@ function cardTrades(d, b){
     const sm = M.bandSummary(u, IX.months), cls = c => !c ? '' : c.pct > 0.0005 ? 'up' : c.pct < -0.0005 ? 'dn' : '';
     const arrow = c => !c ? '-' : (c.pct > 0.0005 ? '▲ ' : c.pct < -0.0005 ? '▼ ' : '') + M.pctTxt(c.pct);
     const chg = sm && (sm.ch1 || sm.ch3) ? `<div class="chg"><div><small>1년 전보다</small><b class="${cls(sm.ch1)}">${esc(arrow(sm.ch1))}</b></div><div><small>3년 전보다</small><b class="${cls(sm.ch3)}">${esc(arrow(sm.ch3))}</b></div></div><p class="note">평당가 기준이에요.</p>` : '';
-    v.innerHTML = `<h3 class="sec">최근 실거래 · ${esc(b.band)}</h3>${P.tradesHtml(u, IX.months, { show: 5, fixArea: true, kind: hqKind() })}${chg ? `<h3 class="sec">시세 흐름</h3>${chg}` : ''}`;
+    v.innerHTML = `<div class="mc" id="mcV"><h3 class="sec">시세 그래프 · ${esc(b.band)}</h3><small>불러오는 중이에요…</small></div><h3 class="sec">최근 실거래 · ${esc(b.band)}</h3>${P.tradesHtml(u, IX.months, { show: 5, fixArea: true, kind: hqKind() })}${chg ? `<h3 class="sec">시세 흐름</h3>${chg}` : ''}`;
     P.wireMore(v);
+    cardChart(d, b, u, g);
   }).catch(() => fail('실거래 자료를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'));
+}
+
+/* 단지 카드 시세 그래프(대표 12/25 19:44 '매매 전세등 시세그래프 왜 없어졌지?') — 지도 카드에는 처음부터 그래프가 없었고(표·1년·3년 변동 숫자만),
+   그래프는 '시세 한눈에' 창(assets/price-sheet.js)에만 있었어요. 같은 그리기 함수(P.mount·tipFn·eok)와 같은 자료로 최근 실거래 위에 그려요.
+   매매·전세 = 전체 기간 월별 시세(price/h — 시세 한눈에와 같음, 각 달 = 그 달까지 3개월 실거래 중간값 × 전용면적), 월세 = 전월세 자료(pmap/r, 최근 3년 월별 가운데값).
+   거래가 없는 달은 선을 끊고(점선으로 잇지 않음), 최근 거래가 없는 단지도 과거 거래로 그려요. 탭은 지도 위 매매·전세·월세 고른 것으로 시작 */
+const MC = { dl: '', span: 36 };
+function cardChart(d, b, u, g){
+  const P = window.JDJ_PRICE, el = $('mcV'); if (!P || !el) return;
+  const mine = SEL; MC.dl = S.dl === 'j' || S.dl === 'w' ? S.dl : 's';
+  const same = () => SEL === mine && SEL && SEL.d === d && SEL.band === b.band && $('mcV');
+  let hist = null, rent = null, rmeta = null, hDone = false, rDone = false;
+  P.loadHist(g).then(h => { hist = h ? P.histOf(g, h, u) : null; }).catch(() => {}).then(() => { hDone = true; if (same()) draw(); });
+  const rentLoad = () => {
+    if (rDone || rent) return;
+    const have = d.rent && d.rmeta ? d.rent : null;
+    const fin = (list, meta) => { const r = list && (list.find(x => x.band === b.band) || list.find(x => Math.abs((x.area || 0) - (+b.area || 0)) < 1)); rent = r && r.u ? R0().series(r.u, meta) : null; rmeta = meta; rDone = true; if (same()) draw(); };
+    if (have) return fin(have, d.rmeta);
+    kFile('r', d.code).then(j => { if (!j || !Array.isArray(j.d)) return fin(null, null); const meta = { m0: j.m0, to: j.to }, r = j.d.find(x => x[0] === d.dong && x[1] === d.apt && String(x[2]) === String(d.jibun || x[2]));
+      fin(r ? r[5].map(rb => K.rentOf(rb, meta, r[0], r[1], r[2])) : null, meta); }).catch(() => fin(null, null));
+  };
+  const R0 = () => window.JDJ_RENT;
+  /* 전체 기간 시세가 없을 때(price/h 없음): 이 평형 최근 3년 평당가(u[6])를 금액으로 — 시세 한눈에 예비 차트와 같은 자료 */
+  const fallback = () => ({ months: IX.months.slice(), s: (u[6] || []).map(v => v > 0 ? Math.round(v * (+u[4] || 0) / 3.3058) : 0), j: IX.months.map(() => 0) });
+  function series(){
+    if (MC.dl === 'w') { if (!rent) return null; return { months: rent.months, a: rent.wr, b: rent.wd }; }
+    const t = hist || fallback(); return { months: t.months, a: MC.dl === 'j' ? t.j : t.s };
+  }
+  function draw(){
+    if (!same()) return;
+    if (MC.dl !== 's' && MC.dl !== 'j' && MC.dl !== 'w') MC.dl = 's';
+    if ((MC.dl === 'w' || MC.dl === 'j') && !rDone && MC.dl === 'w') rentLoad();
+    const sr = series(), tabs = [['s', '매매'], ['j', '전세'], ['w', '월세']], spans = [[12, '1년'], [36, '3년'], [60, '5년'], [0, '전체']];
+    let h = `<div class="mc-hd"><h3 class="sec">시세 그래프 · ${esc(b.band)}</h3><div class="mc-seg" role="group" aria-label="거래 종류">${tabs.map(([k, t]) => `<button type="button" data-mcd="${k}" aria-pressed="${MC.dl === k}"${MC.dl === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div></div>
+      <div class="mc-seg mc-sp" role="group" aria-label="기간">${spans.map(([k, t]) => `<button type="button" data-mcs="${k}" aria-pressed="${MC.span === k}"${MC.span === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div><div class="mc-ch"></div>`;
+    let note = '';
+    if (MC.dl === 'w' && !rDone) { el.innerHTML = h; el.querySelector('.mc-ch').innerHTML = '<p class="jps-note">월세 자료를 불러오는 중이에요…</p>'; return; }
+    if (MC.dl !== 'w' && !hDone) { el.innerHTML = h; el.querySelector('.mc-ch').innerHTML = '<p class="jps-note">시세 자료를 불러오는 중이에요…</p>'; return; }
+    el.innerHTML = h;
+    const box = el.querySelector('.mc-ch');
+    if (!sr || !sr.a || !sr.a.some(v => v > 0)) { box.innerHTML = `<p class="jps-note">${MC.dl === 'w' ? '이 평형은 최근 3년 월세 계약 자료가 없어요.' : MC.dl === 'j' ? '이 평형은 전세 계약 자료가 없어요.' : '이 평형은 매매 거래 자료가 없어요.'}</p>`; return; }
+    let k0 = sr.a.findIndex(v => v > 0), st = MC.span ? Math.max(k0, sr.months.length - MC.span) : k0;
+    const cut = a => a.slice(st), months = cut(sr.months), a = cut(sr.a), bb = sr.b ? cut(sr.b) : null;
+    const nm = MC.dl === 'w' ? '월세' : MC.dl === 'j' ? '전세' : '매매', c = MC.dl === 'w' ? '#C2410C' : MC.dl === 'j' ? '#14A06B' : '#4338CA';
+    const fmt = MC.dl === 'w' ? (v => Math.round(v).toLocaleString() + '만') : P.eok;
+    const rows = [{ k: nm + (MC.dl === 'w' ? '(월)' : ' 시세'), a, c, fmt }].concat(bb ? [{ k: '보증금', a: bb, c: '#8B95A1', fmt: P.eok }] : []);
+    if (!a.some(v => v > 0)) { box.innerHTML = `<p class="jps-note">이 기간엔 ${nm} 거래가 없었어요. 더 긴 기간을 눌러 보세요.</p>`; return; }
+    P.mount(box, { months, lines: [{ a, c, w: 2.5 }], fmtY: fmt, h: 170, fs: 12, L: 50, min: 1, maxGap: 1, noFill: true, aria: `${nm} 월별 시세 추이`, empty: '그래프로 보여 드릴 거래가 없어요.',
+      tip: P.tipFn({ months, rows, noFill: true }) });
+    const last = (() => { for (let i = months.length - 1; i >= 0; i--) if (a[i] > 0) return months[i]; return ''; })();
+    note = MC.dl === 'w' ? `월세 = 그 달까지 3개월 월세 계약 가운데값(보증금은 말풍선에) · 전월세 자료 ${M.ymLabel(rmeta && rmeta.m0)}~${M.ymLabel(rmeta && rmeta.to)}`
+      : hist ? `각 달 값 = 그 달까지 3개월 ${nm} 실거래 평당가 가운데값 × 전용 ${u[4]}㎡ ÷ 3.3058 · 시세 한눈에와 같은 자료` : `최근 3년 매매 평당가로 그렸어요(전체 기간 자료 준비 중) · 전용 ${u[4]}㎡ 환산`;
+    box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">선이 끊긴 곳 = 거래가 없던 달이에요.${last ? ` 마지막 값 ${esc(M.ymLabel(last))}.` : ''} ${esc(note)}</p>`);
+  }
+  /* 아래 최근 실거래 표의 매매·전세·월세 탭과 서로 맞춤(한쪽을 누르면 다른 쪽도) */
+  const KD = { s: 'sale', j: 'jeonse', w: 'monthly' }, DK = { sale: 's', jeonse: 'j', monthly: 'w' };
+  const syncTable = () => { const tb = $('trV') && $('trV').querySelector(`[data-jps-trade-tabs] button[data-jps-kind="${KD[MC.dl]}"]`); if (tb && tb.getAttribute('aria-pressed') !== 'true') { MC.sync = true; tb.click(); MC.sync = false; } };
+  el.onclick = e => { const t = e.target.closest('button[data-mcd],button[data-mcs]'); if (!t) return;
+    if (t.dataset.mcd) { MC.dl = t.dataset.mcd; if (MC.dl === 'w') rentLoad(); syncTable(); } else MC.span = +t.dataset.mcs; draw(); };
+  const tv = $('trV'); if (tv) tv.addEventListener('click', e => { if (MC.sync || !same()) return; const t = e.target.closest('[data-jps-trade-tabs] button[data-jps-kind]'); if (!t || !DK[t.dataset.jpsKind]) return;
+    MC.dl = DK[t.dataset.jpsKind]; if (MC.dl === 'w') rentLoad(); draw(); });
+  setTimeout(() => { if (same()) syncTable(); }, 0);
+  if (MC.dl === 'w') rentLoad();
+  draw();
 }
 
 /* ---------- '지도에서 보기'로 온 곳 (assets/mapjump.js) ----------
