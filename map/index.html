@@ -1427,6 +1427,9 @@ function openGuCard(code, gs){
 /* 통계 층(assets/map-stats.js): 통계 모음의 시·군·구 통계 중 지도에 없던 것(1·2인 세대·노후 주택·빈집·출퇴근·전세보증 사고·시장 온도·공매) — 대표 12/25 08:18 '모든 통계가 지도로도' */
 const MST = window.JDJ_MAPST, XIND = MST ? MST.LAYERS : [], ALLIND = RC.IND.concat(XIND), isX = id => !!(MST && MST.isLayer(id));
 const XV = {};                       // 'id|구' → 결과 | 'wait' | null
+const xSido = () => !!(isX(REG.ind) && (MST.layerOf(REG.ind) || {}).unit === 'sido');   // 분양가·청약 가점: 시·도 단위 — 시·도 하나에 하나(구 동그라미로 그리지 않음)
+const XHAS = new Set(XIND.filter(l => l.kind !== 'ml').map(l => l.id));   // 요약 파일 층은 파일에 값이 있을 때만 칩을 보임
+if (MST) Promise.all(XIND.filter(l => l.kind === 'ml').map(l => MST.has(l.id).then(h => { if (h) XHAS.add(l.id); }))).then(() => { if (S.mode === 'reg') { drawControls(); regPanel(); render(); } });
 let XT = 0;
 function xStat(id, code, name){
   const k = id + '|' + code;
@@ -1456,12 +1459,14 @@ function regChips(){
   const L = regInds(), ld = REGD[REG.sd] && REGD[REG.sd].st !== 'wait';
   if (!L.some(i => i.id === REG.ind)) { if (ld) REG.ind = 'price'; else L.push(RC.IND.find(i => i.id === REG.ind)); }   // 자료를 받기 전엔 주소의 지표를 그대로 둠
   const chip = i => `<button type="button" class="chip${REG.ind === i.id ? ' on' : ''}" data-ri="${i.id}" aria-pressed="${REG.ind === i.id}" title="${esc(i.d)}">${i.t}</button>`;
-  return L.filter(i => !isX(i.id)).map(chip).join('') + (XIND.length ? `<span class="rgx" aria-hidden="true">동네 통계</span>` + L.filter(i => isX(i.id)).map(chip).join('') : '');
+  const XL = L.filter(i => isX(i.id) && (XHAS.has(i.id) || REG.ind === i.id));
+  return L.filter(i => !isX(i.id)).map(chip).join('') + (XL.length ? `<span class="rgx" aria-hidden="true">동네 통계</span>` + XL.map(chip).join('') : '');
 }
 const regOpt = () => ({ period: REG.per, freq: REG.freq });
 /** 시·도 안 구 목록 [{code, name, x(index.json), g(region), st}] */
 function regRows(sd, R){
   const out = [];
+  if (xSido()) return IX.sido.map(s => ({ code: s.id, name: s.short, x: {}, g: {}, st: xStat(REG.ind, s.id, s.short) }));   // 시·도 단위 층: 시·도 목록
   for (const code in IX.sgg) { const x = IX.sgg[code]; if (x.sido !== sd.name) continue; const g = (R && R.gu && R.gu[code]) || {}; out.push({ code, name: x.name, x, g, st: isX(REG.ind) ? xStat(REG.ind, code, x.name) : RC.stat(REG.ind, g, x, regOpt()) }); }
   return out;
 }
@@ -1482,14 +1487,16 @@ const toneCls = t => ({ up: 'up', dn: 'dn', flat: 'fl', few: 'fw', seq: 'sq', se
 function renderReg(z, lv, bb, next){
   const gl = [];
   if (lv !== LASTLV) { LASTLV = lv; legend(); }
-  if (lv === 'sido') {
+  if (lv === 'sido' || xSido()) {
+    const xs = xSido();
     for (const s of IX.sido) { const g = GEO && GEO.sido[s.id]; if (!g) continue;
-      gl.push({ k: 'S' + s.id, lat: g.c[1], lng: g.c[0], cls: 'gp sd', name: s.short, v: '', p: (s.units || 0) * (s.id === 's00' ? 100 : 1),
-        tap: () => { REG.sd = s.id; REG.gu = ''; drawControls(); regPanel(); MAP.setView(g.c[1], g.c[0], C.LV.sido + 2); } }); }
-    status(INFO('시·도를 누르면 구별 지역 분석이 보여요.', '보는 법', '시·도를 누르면 지역 분석이 보여요'));
+      const xv = xs ? xStat(REG.ind, s.id, s.short) : null;
+      gl.push({ k: 'S' + s.id, lat: g.c[1], lng: g.c[0], cls: 'gp sd' + (xs && REG.sd === s.id ? ' sel' : ''), name: s.short, v: xv ? (xv.main || (xv.wait ? '…' : '자료 없음')) : '', p: (s.units || 0) * (s.id === 's00' ? 100 : 1),
+        tap: () => { REG.sd = s.id; REG.gu = ''; drawControls(); regPanel(true); if (xs) render(); else MAP.setView(g.c[1], g.c[0], C.LV.sido + 2); } }); }
+    status(xs ? INFO(`${(MST.layerOf(REG.ind) || {}).t || ''}은 시·도 단위로만 공표되는 통계라 시·도마다 하나씩 보여 드려요(시·군·구 숫자는 없어요).`, '시·도 단위 통계', '시·도 단위 통계예요') : INFO('시·도를 누르면 구별 지역 분석이 보여요.', '보는 법', '시·도를 누르면 지역 분석이 보여요'));
     const W = walls();
     for (const o of C.settle(gl.map(o => { const q = MAP.project(o.lat, o.lng); o.x = q.x; o.y = q.y; o.box = gpBox(o); return o; }), W, 3))
-      pin(next, o.k, { lat: o.lat, lng: o.lng, cls: o.cls, z: 500, tap: o.tap, html: `<b>${esc(o.name)}</b>` });
+      pin(next, o.k, { lat: o.lat, lng: o.lng, cls: o.cls, z: 500, tap: o.tap, html: `<b>${esc(o.name)}</b>${o.v ? `<span>${esc(o.v)}</span>` : ''}` });
   } else {
     const ids = viewIds(bb), wait = regLoad(ids), items = [];
     for (const id of ids) {
@@ -1528,8 +1535,8 @@ function regPanel(focus){
   const sd = IX.sido.find(s => s.id === REG.sd), RS = REGD[REG.sd] || {}, R = RS.d || null;
   const ind = ALLIND.find(i => i.id === REG.ind) || RC.IND[0], wide = innerWidth >= 900;
   const rows = regRows(sd, R);
-  if (!rows.some(r => r.code === REG.gu)) REG.gu = (rows.slice().sort((a, b) => sumc(b.x.c) - sumc(a.x.c))[0] || {}).code || '';
-  const cur = rows.find(r => r.code === REG.gu);
+  if (!xSido() && !rows.some(r => r.code === REG.gu)) REG.gu = (rows.slice().sort((a, b) => sumc(b.x.c) - sumc(a.x.c))[0] || {}).code || '';
+  const cur = xSido() ? rows.find(r => r.code === REG.sd) : rows.find(r => r.code === REG.gu);
   const wk = RC.hasWeekly(R), chartInd = ['price', 'jr'].includes(ind.id);
   if (REG.freq === 'w' && !wk) REG.freq = 'm';
   const per = chartInd ? `<div class="rp-per"><div class="seg" role="group" aria-label="기간">${RC.PERIODS.filter(p => REG.freq !== 'w' || p.m && p.m <= 36).map(p => `<button type="button" data-per="${p.id}" class="${REG.per === p.id ? 'on' : ''}" aria-pressed="${REG.per === p.id}">${p.t}</button>`).join('')}</div>`
@@ -1557,11 +1564,11 @@ function regPanel(focus){
   if ($('rpPer')) $('rpPer').onchange = e => { REG.per = e.target.value; regPanel(); render(); };
   el.querySelectorAll('[data-per]').forEach(b => b.onclick = () => { REG.per = b.dataset.per; regPanel(); render(); });
   el.querySelectorAll('[data-fq]').forEach(b => b.onclick = () => { REG.freq = b.dataset.fq; if (REG.freq === 'w' && !['1y', '3y'].includes(REG.per)) REG.per = '1y'; regPanel(); legend(); render(); });
-  el.querySelectorAll('[data-gu]').forEach(b => b.onclick = () => { REG.gu = b.dataset.gu; regPanel(true); render(); const c = GEO && GEO.sgg[REG.gu]; if (c && MAP && !C.inBox(MAP.bounds(), c[1], c[0], -0.1)) MAP.setView(c[1], c[0]); });
+  el.querySelectorAll('[data-gu]').forEach(b => b.onclick = () => { if (xSido()) { REG.sd = b.dataset.gu; const g = GEO && GEO.sido[REG.sd]; regPanel(true); render(); if (g && MAP) MAP.setView(g.c[1], g.c[0], C.LV.sido + 1); return; } REG.gu = b.dataset.gu; regPanel(true); render(); const c = GEO && GEO.sgg[REG.gu]; if (c && MAP && !C.inBox(MAP.bounds(), c[1], c[0], -0.1)) MAP.setView(c[1], c[0]); });
   if (cur && (REG.open || wide)) regCharts(cur, ind);
-  if (cur && window.JDJ_RSTAT) JDJ_RSTAT.card(cur.code, cur.name, esc).then(h => { const b = $('rpLife'); if (b && S.mode === 'reg' && REG.gu === cur.code) b.innerHTML = h; }).catch(() => {});   /* 동네 구성(1·2인 세대·노후 주택·무주택·빈집·통근, #193·#194) */
-  if (cur && window.JDJ_ONBID) JDJ_ONBID.card(cur.code, cur.name, esc).then(h => { const b = $('rpOnbid'); if (b && S.mode === 'reg' && REG.gu === cur.code) b.innerHTML = h; }).catch(() => {});   /* 공매 물건(온비드 공고 — engine 44 문서 81번) 한 줄 + 더 보기 */
-  if (cur && window.JDJ_TEMPV) JDJ_TEMPV.mini($('rpTemp'), cur.code, { track: 'temp_map' });   /* 이번 주 시장 온도(공개 temp/index.json — 다른 화면과 같은 숫자) */
+  if (cur && !xSido() && window.JDJ_RSTAT) JDJ_RSTAT.card(cur.code, cur.name, esc).then(h => { const b = $('rpLife'); if (b && S.mode === 'reg' && REG.gu === cur.code) b.innerHTML = h; }).catch(() => {});   /* 동네 구성(1·2인 세대·노후 주택·무주택·빈집·통근, #193·#194) */
+  if (cur && !xSido() && window.JDJ_ONBID) JDJ_ONBID.card(cur.code, cur.name, esc).then(h => { const b = $('rpOnbid'); if (b && S.mode === 'reg' && REG.gu === cur.code) b.innerHTML = h; }).catch(() => {});   /* 공매 물건(온비드 공고 — engine 44 문서 81번) 한 줄 + 더 보기 */
+  if (cur && !xSido() && window.JDJ_TEMPV) JDJ_TEMPV.mini($('rpTemp'), cur.code, { track: 'temp_map' });   /* 이번 주 시장 온도(공개 temp/index.json — 다른 화면과 같은 숫자) */
   if (focus && (REG.open || wide)) { const h = el.querySelector('.rp-gu'); if (h) el.scrollTop = Math.max(0, h.offsetTop - 8); }
   syncPanel();
 }
@@ -1613,12 +1620,13 @@ function regGu(r, sd, R, ind){
 function regRank(rows, ind){
   const L = RC.rank(rows), max = Math.max(0, ...L.map(r => Math.abs(r.st.v || 0))), dv = !!DIV[ind.id];
   const VLh = ind.id === 'vol' ? volL() : null;
-  const head = isX(ind.id) ? `구별 ${ind.t}` : { price: '구별 가격 변화', vol: VLh ? `구별 거래량 증감(${VLh.span} 계약)` : '구별 거래량 증감(신고 끝난 최근 12개월)', sup: '구별 입주 예정(3년 안)', uns: '구별 미분양', jr: '구별 전세가율', out: '구별 외지인 매입 비율', dev: '구별 정비구역 수' }[ind.id];
+  const head = isX(ind.id) ? `${xSido() ? '시·도별' : '구별'} ${ind.t}` : { price: '구별 가격 변화', vol: VLh ? `구별 거래량 증감(${VLh.span} 계약)` : '구별 거래량 증감(신고 끝난 최근 12개월)', sup: '구별 입주 예정(3년 안)', uns: '구별 미분양', jr: '구별 전세가율', out: '구별 외지인 매입 비율', dev: '구별 정비구역 수' }[ind.id];
   return `<div class="rp-rank"><h4>${head}</h4>` + L.map(r => {
     const v = r.st.v, w = v == null || !max ? 0 : Math.abs(v) / max * (dv ? 50 : 100);
     const col = r.st.tone === 'few' ? '#B0B8C1' : dv ? (v >= 0 ? RC.COL.up : RC.COL.dn) : RC.COL.seq;
     const bar = v == null ? '' : dv ? `<i style="${v >= 0 ? 'left:50%' : 'right:50%'};width:${w.toFixed(1)}%;background:${col}"></i><span class="z"></span>` : `<i style="left:0;width:${w.toFixed(1)}%;background:${col}"></i>`;
-    return `<button type="button" data-gu="${r.code}" class="${r.code === REG.gu ? 'on' : ''}" aria-pressed="${r.code === REG.gu}"><span>${esc(r.name)}</span><span class="bar">${bar}</span><span>${esc(r.st.main || '—')}${r.st.tone === 'few' ? '*' : ''}</span></button>`;
+    const on = xSido() ? r.code === REG.sd : r.code === REG.gu;
+    return `<button type="button" data-gu="${r.code}" class="${on ? 'on' : ''}" aria-pressed="${on}"><span>${esc(r.name)}</span><span class="bar">${bar}</span><span>${esc(r.st.main || '—')}${r.st.tone === 'few' ? '*' : ''}</span></button>`;
   }).join('') + (ind.id === 'price' && L.some(r => r.st.tone === 'few') ? `<p class="rp-src">* 거래 적음(최근 3개월 ${RC.FEW}건 미만)</p>` : '') + '</div>';
 }
 function regSrc(ind, R, cur){

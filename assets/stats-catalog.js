@@ -48,9 +48,9 @@
     { id: 'out', t: '외지인 매입 비율', d: '아파트를 산 사람 중 다른 시·군·구에 사는 사람 비율', k: ['apt'], tp: 'vol', u: '시·군·구', src: '한국부동산원 매입자 거주지별 거래', dt: 'rs:out', map: 'out', tags: '외지인 원정 투자' },
     /* 전세가율 */
     { id: 'mapjr', t: '아파트 전세가율 지도', d: '집값 대비 전셋값 비율을 지역별 색으로', k: ['apt'], tp: 'jr', u: '시·군·구', src: MOLIT, dt: 'rs:price', map: 'jr', tags: '전세가율 갭' },
-    { id: 'lease_apt', t: '아파트 전세가율·월세 수익률', d: '최근 1년 매매·전세·월세 중간값, 같은 단지끼리 짝지은 전세가율과 단순 수익률', k: ['apt'], tp: 'jr', u: '시·군·구', src: MOLIT, dt: 'tr:apt_rent', v: 'lease_apt', need: 'g', tags: '전세가율 갭투자 월세 수익률' },
-    { id: 'lease_villa', t: '빌라 전세가율·월세 수익률', d: '최근 1년 빌라 매매·전세·월세 중간값, 같은 건물끼리 짝지은 전세가율과 단순 수익률', k: ['villa'], tp: 'jr', u: '시·군·구', src: MOLIT, dt: 'tr:rh_rent', v: 'lease_villa', need: 'g', tags: '빌라 전세가율 깡통 갭 수익률' },
-    { id: 'lease_offi', t: '오피스텔 전세가율·월세 수익률', d: '최근 1년 오피스텔 매매·전세·월세 중간값, 같은 건물끼리 짝지은 전세가율과 단순 수익률', k: ['offi'], tp: 'yield', u: '시·군·구', src: MOLIT, dt: 'tr:offi_rent', v: 'lease_offi', need: 'g', tags: '오피스텔 수익률 임대 수익 월세' },
+    { id: 'lease_apt', t: '아파트 전세가율·월세 수익률', d: '최근 1년 매매·전세·월세 중간값, 같은 단지끼리 짝지은 전세가율과 단순 수익률', k: ['apt'], tp: 'jr', u: '시·군·구', src: MOLIT, dt: 'tr:apt_rent', v: 'lease_apt', need: 'g', tags: '전세가율 갭투자 월세 수익률', ml: 'jr' },
+    { id: 'lease_villa', t: '빌라 전세가율·월세 수익률', d: '최근 1년 빌라 매매·전세·월세 중간값, 같은 건물끼리 짝지은 전세가율과 단순 수익률', k: ['villa'], tp: 'jr', u: '시·군·구', src: MOLIT, dt: 'tr:rh_rent', v: 'lease_villa', need: 'g', tags: '빌라 전세가율 깡통 갭 수익률', ml: 'vjr' },
+    { id: 'lease_offi', t: '오피스텔 전세가율·월세 수익률', d: '최근 1년 오피스텔 매매·전세·월세 중간값, 같은 건물끼리 짝지은 전세가율과 단순 수익률', k: ['offi'], tp: 'yield', u: '시·군·구', src: MOLIT, dt: 'tr:offi_rent', v: 'lease_offi', need: 'g', tags: '오피스텔 수익률 임대 수익 월세', ml: 'ojr' },
     /* 전월세 */
     { id: 'jeonse', t: '전월세 시세·지역 흐름', d: '아파트·빌라·오피스텔·단독·다가구 전세·월세 실거래 중간값과 흐름', k: ['apt', 'villa', 'offi', 'house'], tp: 'rent', u: '시·군·구·동', src: MOLIT, dt: 'tr:apt_rent', go: 'jeonse/', gog: 'jeonse/?k=a&g={g}', tags: '전세 월세 보증금 전셋값' },
     { id: 'hrent', t: '단독·다가구 전월세', d: '동별 단독·다가구 전세·월세 계약', k: ['house'], tp: 'rent', u: '시·군·구·동', src: MOLIT, dt: 'tr:sh_rent', go: 'jeonse/?k=d', gog: 'jeonse/?k=d&g={g}', tags: '다가구 원룸 전세 월세' },
@@ -58,17 +58,17 @@
     { id: 'jacc', t: '전세보증 사고', d: '전세금 반환보증 사고 건수·금액·사고율', k: ['apt', 'villa', 'offi', 'house'], tp: 'rent', u: '시·군·구', src: '주택도시보증공사(HUG)', dt: 'more:jacc', v: 'jacc', need: 'g', tags: '전세사기 보증 사고 깡통전세 HUG', ml: 'jacc' },
     { id: 'jsafe', t: '전세 안전 점검', d: '보증금이 안전한지 · 2년 뒤 깡통전세 가능성', k: ['apt', 'villa', 'offi', 'house'], tp: 'rent', u: '집 한 채', src: MOLIT + ' · 공시가격', dt: '', go: 'jeonse/safety/', tags: '깡통전세 확률 보증금 안전' },
     /* 수익률 */
-    { id: 'commmkt', t: '상가·오피스 공실률·임대료·수익률', d: '한국부동산원 분기 조사 상권별 공실률·㎡당 임대료·소득수익률 · 서울 상권 매출 변화', k: ['comm'], tp: 'yield', u: '시·군·구·상권', src: '한국부동산원 상업용부동산 임대동향', dt: '', v: 'commmkt', need: 'g', tags: '공실률 임대료 상가 수익률 상권' },
+    { id: 'commmkt', t: '상가·오피스 공실률·임대료·수익률', d: '한국부동산원 분기 조사 상권별 공실률·㎡당 임대료·소득수익률 · 서울 상권 매출 변화', k: ['comm'], tp: 'yield', u: '시·군·구·상권', src: '한국부동산원 상업용부동산 임대동향', dt: '', v: 'commmkt', need: 'g', tags: '공실률 임대료 상가 수익률 상권', ml: 'cvac' },
     /* 공급·미분양 */
-    { id: 'supply', t: '지역 공급(입주 예정·신축 현장·LH 공고)', d: '앞으로 입주할 세대 · 짓고 있는 신축 현장 · 접수 중인 LH 공고', k: ['apt', 'villa', 'offi'], tp: 'sup', u: '시·군·구', src: '청약홈 · 건축 인허가 · LH', dt: 'rs:sup', v: 'supply', need: 'g', tags: '입주 물량 공급 신축 LH' },
+    { id: 'supply', t: '지역 공급(입주 예정·신축 현장·LH 공고)', d: '앞으로 입주할 세대 · 짓고 있는 신축 현장 · 접수 중인 LH 공고', k: ['apt', 'villa', 'offi'], tp: 'sup', u: '시·군·구', src: '청약홈 · 건축 인허가 · LH', dt: 'rs:sup', v: 'supply', need: 'g', tags: '입주 물량 공급 신축 LH', ml: 'nb' },
     { id: 'mapsup', t: '입주 예정 물량 지도', d: '앞으로 3년 안에 입주할 아파트 세대(분양 공고 기준)', k: ['apt'], tp: 'sup', u: '시·군·구', src: '청약홈 분양 모집공고', dt: 'rs:sup', map: 'sup', tags: '입주 물량 공급 폭탄' },
     { id: 'uns', t: '미분양 지도', d: '분양하고 아직 안 팔린 집 · 다 짓고도 안 팔린 집', k: ['apt', 'presale'], tp: 'sup', u: '시·군·구', src: '국토교통부 미분양주택현황', dt: 'rs:uns', map: 'uns', tags: '미분양 악성 준공후' },
     { id: 'bunyang', t: '분양 일정·공급 지도', d: '분양 예정·청약 중·입주 예정 단지를 지도와 목록으로', k: ['presale'], tp: 'sup', u: '시·도·시·군·구', src: '청약홈 공고', dt: 'cyn', go: 'bunyang/', tags: '분양 예정 일정 입주 예정' },
     /* 청약·분양가 */
     { id: 'cy', t: '청약 공고·분양가', d: '단지별 분양가·청약 일정·주택형', k: ['presale'], tp: 'cy', u: '단지', src: '청약홈 공고', dt: 'cyn', go: 'cy/', tags: '청약 공고 분양가 모집공고' },
-    { id: 'cyscore', t: '지역 청약 당첨 가점', d: '최근 청약 단지별 당첨 가점 최저~최고·평균·경쟁률', k: ['presale'], tp: 'cy', u: '시·도', src: '청약홈 당첨 결과', dt: 'cys', v: 'cyscore', need: 'g', tags: '당첨 가점 커트라인 경쟁률 몇 점' },
+    { id: 'cyscore', t: '지역 청약 당첨 가점', d: '최근 청약 단지별 당첨 가점 최저~최고·평균·경쟁률', k: ['presale'], tp: 'cy', u: '시·도', src: '청약홈 당첨 결과', dt: 'cys', v: 'cyscore', need: 'g', tags: '당첨 가점 커트라인 경쟁률 몇 점', ml: 'cy' },
     { id: 'chungyak', t: '청약 가점 계산·과거 당첨 가점 비교', d: '내 가점 계산과 비슷한 단지의 지난 당첨 가점', k: ['presale'], tp: 'cy', u: '시·도·단지', src: '청약홈 당첨 결과', dt: 'cys', go: 'chungyak/', tags: '가점 계산 청약 점수' },
-    { id: 'bp', t: '민간아파트 평균 분양가', d: '시·도 ㎡당·3.3㎡당 평균 분양가와 1년 전 비교', k: ['presale', 'apt'], tp: 'cy', u: '시·도', src: '주택도시보증공사(HUG) 분양가격 동향', dt: 'more:bp', v: 'bp', need: 'g', tags: '분양가 평당 분양가격' },
+    { id: 'bp', t: '민간아파트 평균 분양가', d: '시·도 ㎡당·3.3㎡당 평균 분양가와 1년 전 비교', k: ['presale', 'apt'], tp: 'cy', u: '시·도', src: '주택도시보증공사(HUG) 분양가격 동향', dt: 'more:bp', v: 'bp', need: 'g', tags: '분양가 평당 분양가격', ml: 'bp' },
     /* 인구·가구 */
     { id: 'hh', t: '1·2인 세대 비중', d: '주민등록 세대 중 혼자·둘이 사는 세대 비율', k: ALLK, tp: 'pop', u: '시·군·구', src: '행정안전부 주민등록 세대', dt: 'more:hh', v: 'hh', need: 'g', tags: '1인 가구 세대 구성 인구', ml: 'hh' },
     { id: 'age', t: '지은 지 30년 넘은 집', d: '전체 주택 중 30년 넘은 노후 주택 비율', k: ['apt', 'villa', 'house'], tp: 'pop', u: '시·군·구', src: '통계청 인구주택총조사', dt: 'more:age', v: 'age', need: 'g', tags: '노후도 노후 주택 구축 재건축', ml: 'age' },
