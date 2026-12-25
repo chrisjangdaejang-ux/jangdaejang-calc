@@ -29,5 +29,18 @@ const TL = { NAMES: AT.NAMES, TOOLS: Object.assign({}, AT.TOOLS, { budget_search
   let k2 = 0; const gw2 = { chat: async (req, run) => { k2++; const out = []; out.push({ tool: 'budget_search', args: {}, r: await run('budget_search', { deal: 'sale', region: '부평구', max: 40000 }) }); out.push({ tool: 'closing_costs', args: {}, r: await run('closing_costs', { price: 35000, all: 'y', own: 'none' }) }); return { ok: true, text: '네.', results: out }; } };
   const r6 = await V2.create({ gw: gw2, E, TL }).handle('부평 4억 이하 후보 전부 무주택 기준 전세 끼고 얼마?', null, {});
   check('⑥ 같은 턴 후보 찾기 뒤에도 후보 전부', r6.trace.res[1].ok && r6.trace.res[1].tool === 'closing_costs', r6.trace.res);
+  /* ⑦ 전국 대화 N-9#2: 후보를 본 뒤 '2주택 되면 취득세는?' — own=one 이면 일시적 2주택 값 + 계속 보유(keep) 값 */
+  let KEEP = null; { let k3 = 0; const gw3 = { chat: async (req, run) => { k3++; const out = []; out.push({ tool: 'budget_search', args: {}, r: await run('budget_search', { deal: 'sale', region: '부평구', max: 40000 }) }); const cr = await run('closing_costs', { price: 35000, all: 'y', own: 'one' }); KEEP = cr && cr.value && cr.value.rows; out.push({ tool: 'closing_costs', args: {}, r: cr }); return { ok: true, text: '네.', results: out }; } };
+    const r7 = await V2.create({ gw: gw3, E, TL }).handle('지금 집 한 채 있는데 후보 사면 2주택 돼. 취득세는?', null, {});
+    const v7 = r7.msgs[0].hy; const res7 = (r7.trace.res || [])[1];
+    check('⑦ own=one 이면 rows 에 일시적 2주택 + 계속 보유 취득세(keep)', res7 && res7.ok && KEEP && KEEP.length === 12 && KEEP[0].by_own.one && KEEP[0].by_own.one.keep_acq_total > 0 && /지금 1채/.test(v7.tbl.cap), KEEP && KEEP[0]); }
+  /* ⑧ 전국 대화 N-4#3: 상가 대화에서 주택담보대출(loan_limit) 카드 안 냄 */
+  { const seen = []; const TLn = { NAMES: AT.NAMES, TOOLS: AT.TOOLS, run: async c => { seen.push(c.tool); return AT.run(c, E); } };
+    const gw4 = { chat: async (req, run) => ({ ok: true, text: '네.', results: [{ tool: 'loan_limit', args: {}, r: await run('loan_limit', { price: 50000, income: 7000 }) }] }) };
+    const r8 = await V2.create({ gw: gw4, E, TL: TLn }).handle('대출은 얼마나 나와? 연봉 7천', null, { turns: [{ r: 'u', t: '천안 상가 5억짜리 사면 취득세 얼마야?' }, { r: 'b', t: '2,300만 원이에요.' }] });
+    check('⑧ 상가 대화의 대출 질문 → 주택 LTV 계산 안 함(gap)', seen.indexOf('loan_limit') < 0 && r8.trace.res[0].why === 'gap', { seen, res: r8.trace.res });
+    const seen2 = []; const TLh = { NAMES: AT.NAMES, TOOLS: AT.TOOLS, run: async c => { seen2.push(c.tool); return AT.run(c, E); } };
+    const r9 = await V2.create({ gw: gw4, E, TL: TLh }).handle('아파트 5억 사면 대출 얼마나 나와? 연봉 7천', null, {});
+    check('⑧ 아파트 대출 질문은 막지 않음(주택 계산 경로 — 빠진 조건은 되묻기)', r9.trace.res[0].why !== 'gap', r9.trace.res); }
   console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

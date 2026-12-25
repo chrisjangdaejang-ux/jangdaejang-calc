@@ -18,7 +18,7 @@
     let DOC = null; try { DOC = E && E.loadAux ? await E.loadAux('comm/' + code) : null; } catch (e) { DOC = null; }
     if (!DOC) return { ok: false, why: 'nodata', value: { code } };
     const want = a.type ? String(a.type) : '';
-    const rone = K.roneRows(DOC.rone).map(x => ({ area: x.area, how: K.HOW[x.how] || x.how, items: x.items.filter(i => !want || i.typ.indexOf(want) >= 0).map(i => ({ area: x.area, type: i.typ, metric: K.RMET[i.met] || i.met, value: K.roneVal(i), raw: i.v, unit: i.unit, at: i.at })) })).filter(x => x.items.length);
+    const rone = K.roneRows(DOC.rone).map(x => ({ area: x.area, how: K.HOW[x.how] || x.how, items: x.items.filter(i => !want || i.typ.indexOf(want) >= 0).map(i => ({ area: x.area, type: i.typ, metric: K.RMET[i.met] || i.met, value: K.roneVal(i), raw: i.v, y: i.y, unit: i.unit, at: i.at })) })).filter(x => x.items.length);
     /* 시·도 평균과 비교(독립 검증 5차 판정 M4-ST3: 소규모 4.1% vs 부산 8.5%인데 '모두 낮지 않다') — 같은 유형·지표·같은 조사 분기끼리만 도구가 계산(분기가 다르면 비교하지 않음) */
     const sidoR = rone.find(x => x.how === K.HOW.sido), compare = [];
     if (sidoR) rone.filter(x => x !== sidoR).forEach(x => x.items.forEach(i => { const b = sidoR.items.find(j => j.type === i.type && j.metric === i.metric && j.at === i.at); if (!b || !Number.isFinite(+i.raw) || !Number.isFinite(+b.raw)) return;
@@ -26,13 +26,21 @@
       compare.push({ area: x.area, type: i.type, metric: i.metric, at: i.at, local: i.value, sido_area: sidoR.area, sido: b.value, diff: pct ? `${d > 0 ? '+' : ''}${d}%p` : `${d > 0 ? '+' : ''}${d}%`, word: Math.abs(d) < 0.05 ? '시·도 평균과 같음' : d < 0 ? '시·도 평균보다 낮음' : '시·도 평균보다 높음' }); }));
     const sks = K.skSummary ? K.skSummary(DOC.sk) : null, skr = K.skRows ? K.skRows(DOC.sk).slice(0, 5) : [];
     if (!rone.length && !sks) return { ok: false, why: 'nodata', value: { code, msg: '이 지역은 한국부동산원 상권 조사 지역과 이어지는 곳이 없어요(공식 경계 자료가 없어 이름이 같은 상권만 이어요)' } };
+    /* 근거 줄(basis)은 최근 조사 상권 하나 + 원래 순서 첫 상권(engine #333 N-4#1 천안·N-2 춘천: 본문은 2026Q3 상권 값인데 근거 줄은 앞 두 상권(2023Q3 조사 종료)만 나와 시점이 어긋나던 것) */
     const at = rone.length ? rone[0].items.map(i => i.at).filter(Boolean).sort().pop() || '' : '';
     /* 조사 분기를 상권마다 밝힘(통계 모음 #605 — 해운대 2012 4분기·수원 장안 2016 4분기·제주 2020 4분기처럼 조사가 끝난 상권을 '최근'으로 말하던 것) */
     const aAt = x => x.items.map(i => i.at).filter(Boolean).sort().pop() || '';
     const newest = rone.map(aAt).filter(Boolean).sort().pop() || '', yr = q => +String(q).slice(0, 4) || 0;
     const old = rone.filter(x => aAt(x) && yr(aAt(x)) < yr(newest || '9999') - 1).map(x => `${x.area}(${aAt(x)})`).concat(rone.filter(x => aAt(x) && yr(aAt(x)) < new Date().getFullYear() - 2 && !(yr(aAt(x)) < yr(newest) - 1)).map(x => `${x.area}(${aAt(x)})`));
-    return { ok: true, value: { code, name, compare: compare.slice(0, 12), compare_note: compare.length ? '높다·낮다는 compare 의 word 그대로 쓰고 항목마다 상권(area)·조사 분기(at)를 함께 — 분기가 다른 값끼리는 비교하지 않기' : '', quarter_note: old.length ? `${old.join('·')}은 그 분기에 조사가 끝난 상권이에요 — 그 분기 기준이라고 밝히고 '최근'이라고 하지 마세요` : `조사 기준 ${newest} — 분기를 함께 밝히세요`, rone: rone.slice(0, 4), seoul_sk: sks ? { n: sks.n, up: sks.up, down: sks.down, q: K.qLabel ? K.qLabel(sks.q) : sks.q, top: skr.map(x => ({ name: x.name, kind: x.kind, change: x.c, stores: x.stores, open: x.open, close: x.close })) } : null },
-      basis: rone.slice(0, 2).map(x => `${x.area}(${aAt(x) || '조사 분기 모름'} 조사 기준): ${x.items.slice(0, 3).map(i => `${i.type} ${i.metric} ${i.value}`).join(' · ')}`).concat(sks ? [`서울시 지정 상권 ${sks.n}곳 중 매출 증가 ${sks.up}곳·감소 ${sks.down}곳`] : []),
+    /* 예시 계산(전국 대화 시험 N-14#2 '여수 3억 상가 사서 월세 놓으면 수익률?' — 통계만 보여 주고 어림이 없던 것): price 를 주면 상권별 소득수익률(연)로 연·월 임대소득 어림 — 도구가 계산, 개별 점포 수익 아님 */
+    let example;
+    if (+a.price > 0) { const P = +a.price, rows = [];
+      /* 소득수익률은 분기 값(R-ONE) — 연으로 바꿀 때 최근 4개 분기 합(y)이 있으면 그 값, 없으면 그 분기 값 × 4(어림이라고 밝힘). 분기 값을 그대로 1년 값으로 쓰면 4분의 1로 작아져요 */
+      rone.forEach(x => x.items.forEach(i => { if (i.metric !== K.RMET.inc || !Number.isFinite(+i.raw)) return; const hasY = i.y != null && Number.isFinite(+i.y), ry = hasY ? +i.y : Math.round(+i.raw * 4 * 100) / 100, annual = Math.round(P * ry / 100);
+        rows.push({ area: i.area, type: i.type, at: i.at, q_rate_pct: +i.raw, rate_pct: ry, rate_how: hasY ? '최근 4개 분기 합' : '그 분기 값 × 4(어림)', annual, monthly: Math.round(annual / 12) }); }));
+      if (rows.length) example = { price: P, rows: rows.slice(0, 8), formula: '매입가 × 상권 소득수익률(연 — 최근 4개 분기 합, 없으면 분기 값 × 4) = 연 임대소득 어림, ÷ 12 = 월', note: '한국부동산원 상권 평균 소득수익률(임대료 수입 − 운영비용을 자산가치로 나눈 값)을 그대로 곱한 예시예요 — 개별 점포의 실제 월세·공실·관리비와 달라요' }; }
+    return { ok: true, value: { code, name, example, compare: compare.slice(0, 12), compare_note: compare.length ? '높다·낮다는 compare 의 word 그대로 쓰고 항목마다 상권(area)·조사 분기(at)를 함께 — 분기가 다른 값끼리는 비교하지 않기' : '', quarter_note: old.length ? `${old.join('·')}은 그 분기에 조사가 끝난 상권이에요 — 그 분기 기준이라고 밝히고 '최근'이라고 하지 마세요` : `조사 기준 ${newest} — 분기를 함께 밝히세요`, rone: rone.slice(0, 4).map(x => Object.assign({}, x, { items: x.items.map(({ y, ...i }) => i) })), seoul_sk: sks ? { n: sks.n, up: sks.up, down: sks.down, q: K.qLabel ? K.qLabel(sks.q) : sks.q, top: skr.map(x => ({ name: x.name, kind: x.kind, change: x.c, stores: x.stores, open: x.open, close: x.close })) } : null },
+      basis: (() => { const nw = rone.find(x => aAt(x) === newest); return (nw ? [nw] : []).concat(rone.filter(x => x !== nw)).slice(0, 2); })().map(x => `${x.area}(${aAt(x) || '조사 분기 모름'} 조사 기준): ${x.items.slice(0, 3).map(i => `${i.type} ${i.metric} ${i.value}`).join(' · ')}`).concat(sks ? [`서울시 지정 상권 ${sks.n}곳 중 매출 증가 ${sks.up}곳·감소 ${sks.down}곳`] : []),
       asOf: newest ? `한국부동산원 상업용부동산 임대동향 ${newest}${old.length ? ` (일부 상권은 더 이전 조사 — ${old.join('·')})` : ''}` : '', assume: ['부동산원 조사 지역(상권)은 공식 경계 자료가 없어 이 시·군·구 이름·동 이름과 같은 상권만 이어 보여 드려요(상가·건물 화면과 같음)', '소득·투자수익률은 분기 값이에요(최근 1년 합이 있으면 함께)'],
       src: [{ t: '한국부동산원 상업용부동산 임대동향조사(R-ONE)', url: 'https://www.reb.or.kr/r-one/' }].concat(sks ? [{ t: '서울시 상권분석서비스', url: 'https://golmok.seoul.go.kr/' }] : []), screen: 'comm/' };
   }
@@ -166,8 +174,8 @@
       args: { code: { type: 'code' }, region: { type: 'str', max: 40 }, name: { type: 'str', max: 60 }, dong: { type: 'str', max: 20 }, area: { type: 'int', min: 10, max: 300, dec: 1 }, kind: { type: 'enum', opts: ['b', 'i'] }, from: { type: 'str', max: 8 }, to: { type: 'str', max: 8 } }, run: presaleDeal },
     market_temp: { t: '지역 아파트 시장 온도(이번 주 — 거래량·오른 거래·신고가·수급지수)', d: '요즘 분위기·시장 온도 질문에. code 또는 region(전국·시·도·시군구). 그 지역 지난 기록과 비교한 단계.',
       args: { code: { type: 'code' }, region: { type: 'str', max: 40 } }, run: marketTemp },
-    comm_market: { t: '상권 지표(상가·오피스 공실률·임대료·수익률, 서울 상권 매출 변화)', d: '상가·오피스 공실률·임대료·수익률(한국부동산원 분기)·서울 상권 매출. code 또는 region, type 거르기.',
-      args: { code: { type: 'code' }, region: { type: 'str', max: 40 }, type: { type: 'enum', opts: ['중대형상가', '소규모상가', '집합상가', '오피스'] } },
+    comm_market: { t: '상권 지표(상가·오피스 공실률·임대료·수익률, 서울 상권 매출 변화)', d: '상가·오피스 공실률·임대료·수익률(한국부동산원 분기)·서울 상권 매출. code 또는 region, type 거르기. 사용자가 매입가를 말하고 수익·월세를 물으면 price(만 원)를 넣으세요 — 결과 example(상권 소득수익률로 연·월 임대소득 어림)을 예시로 그대로 쓰고, 개별 점포 수익이 아니라고 함께 말하세요.',
+      args: { code: { type: 'code' }, region: { type: 'str', max: 40 }, type: { type: 'enum', opts: ['중대형상가', '소규모상가', '집합상가', '오피스'] }, price: { type: 'money' } },
       run: commMarket }
   };
   const API = { DEFS, commMarket, marketTemp, presaleDeal, kkangProb, oneroomRent, weeklyTrend };
