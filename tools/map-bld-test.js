@@ -166,5 +166,20 @@ check('상가·건물·토지만 볼 때는 아파트 시·도·구 파일을 �
   check("추정 카드: '추정 위치 · ○○동 통건물 거래' 제목 · 정확한 건물이 아닐 수 있다는 안내 · 후보 하나로 좁혀진 것만", /추정 위치 · \$\{esc\(it\.dong\)\} \$\{kt\} 거래/.test(map) && /공개 실거래의 면적·연도·용도가 이 근처 건물과 일치해 추정한 위치예요\. 정확한 건물이 아닐 수 있어요/.test(map) && /후보가 하나로 좁혀진 거래만/.test(map) && /if \(it\.est\) return openEstCard\(it\);/.test(map));
   check('지도: 확대 16부터 점선 추정 자리(est 클래스)', /BF\[g\]\.items\.est/.test(map) && /\(it\.est \? ' est' : ''\)/.test(map) && /\.jm-b\.kd\.est\{/.test(map));
 }
+/* ⑧ 이번 달 신고 거래 이어 붙이기(12/26 값 일치 점검 D — bmap 은 지난달까지, 원자료 tx 는 이번 달까지) */
+{
+  const bmd = { g: '11680', to: '202611', d: ['가동'], u: ['업무'], z: ['일반상업'], e: [], c: [[0, 20261120, 0, 0, 30, 3, 9000, 0]], b: [[0, 20261101, 0, 0, 500, 200, 100000, 0]] };
+  const tx = { comm: [{ date: '20261208', dong: '가동', jibun: '9901', sub: '판매', zone: '일반상업', area: 20, land: null, floor: 1, amt: 5000, direct: 1, share: 0 }, { date: '20261130', dong: '가동', jibun: '9901', sub: '업무', zone: '일반상업', area: 30, floor: 3, amt: 9000 }],
+    bldg: [{ date: '20261221', dong: '나동', jibun: '1**', sub: '숙박', zone: '준주거', area: 800, land: 300, amt: 900000, direct: 0, share: 1 }], indu: [{ date: '20261214', dong: '가동', jibun: '2**', sub: '공장', zone: '준공업', area: 90, land: null, floor: 8, amt: 8000 }] };
+  check('끝 달 다음 날부터만', BC.recentFrom(bmd) === '20261201');
+  const m = BC.mergeTx(bmd, tx), L = BC.decode(m);
+  check('이번 달 구분 1건·공장(대지 없음 → 구분 줄) 1건·통건물 1건 붙임, 지난달 줄은 다시 넣지 않음', m.recent === 3 && L.length === 5 && L.filter(d => d.k === 'c').length === 3 && L.filter(d => d.k === 'g').length === 2, L.map(d => [d.k, d.date]));
+  check('끝 달·실제 마지막 계약일 옮김(최근 3년 창도 같이)', m.to === '202612' && m.toDay === '20261221' && m.bto === '202611', [m.to, m.toDay]);
+  check('직거래·지분 표시 그대로, 새 동·용도 사전에 추가, 지번은 붙이지 않음', L.find(d => d.date === 20261208).flag === 1 && L.find(d => d.date === 20261221).flag === 2 && L.find(d => d.date === 20261221).dong === '나동' && !L.some(d => 'jibun' in d));
+  check('원래 문서는 그대로', bmd.c.length === 1 && bmd.to === '202611');
+  check('지도·상가·건물 지도·내 비서가 같은 함수로 이어 붙임', /BCX\.withRecent\(doc, g, window\.JDJ_TLIST\)/.test(map) && /BC\.withRecent\(doc, g, window\.JDJ_TLIST\)/.test(bm) && /C\.withRecent\(doc0, code, TLX\)/.test(read('assets/asst-tool-comm.js')));
+  check('거래 목록: 구분상가 지번 공개(통건물·공장·토지·단독은 계속 가림)', /const HIDEJ = \{ house: 1, hrent: 1, bldg: 1, indu: 1, land: 1 \}/.test(read('assets/trade-list.js')));
+  check('단독 동 요약: 3년 가운데값 옆에 같은 기간 건수(n36) · 실제 마지막 계약일(tl)', /최근 3년 매매 가운데값\(건물 전체 값\$\{e\.n36 \?/.test(map) && !/최근 3년 매매 가운데값\(건물 전체 값\) · 최근 1년/.test(map) && /it\.tl \? ymdK\(it\.tl\) \+ ' 계약분'/.test(map) && /tl: doc\.tl \|\| ''/.test(read('assets/map-kinds.js')));
+}
 console.log(`지도 상가·건물·토지 찾기·동 요약: ${pass}개 통과, ${fail}개 실패`);
 process.exit(fail ? 1 : 0);
