@@ -58,8 +58,13 @@
         const b = put(kind, u[0], u[3], u[1]); b.bands.push({ band: u[2], area: +u[4] || undefined, lease: leaseOf(u[10], to) }); }); };
     scanRent(RV, '연립·다세대'); scanRent(RO, '오피스텔'); scanRent(RA, '아파트');
     if (VB && Array.isArray(VB.b)) VB.b.forEach(v => { if (!v || !dongOk(v.d)) return; const j = normJ(v.j); if (!j || (j !== want && mainOf(j) !== wantMain)) return;
-      const b = put('연립·다세대', v.d, v.j, v.n); const tr = Array.isArray(v.tr) ? v.tr : []; const recent = tr.filter(t => +t[0] >= (+String(tr[0] && tr[0][0] || 0).slice(0, 4) - 1) * 10000);
-      b.sale = { last: { date: String(v.dt || (tr[0] && tr[0][0]) || ''), price: +v.p || (tr[0] && +tr[0][1]) || 0, area: +v.a || undefined, floor: v.f }, n: tr.length, med_recent: recent.length >= 2 ? med(recent.map(t => +t[1])) : undefined, recent_n: recent.length, built: v.y || undefined, type: v.t || undefined }; });
+      const b = put('연립·다세대', v.d, v.j, v.n); const tr = Array.isArray(v.tr) ? v.tr.filter(t => Array.isArray(t) && +t[1] > 0) : [];
+      /* 매매는 전용면적대별로(운영 시험 JB-1#2: 22.7㎡ 전세 옆에 57㎡ 매매 2억과 여러 면적이 섞인 중간값 9,250만이 함께 나오던 것) — 면적 ±10% 묶음, 묶음마다 마지막 거래·최근 1년 중간값 */
+      const groups = []; tr.forEach(t => { const a = +t[2] || 0; let g = groups.find(x => a && Math.abs(x.area - a) <= x.area * 0.1); if (!g) { g = { area: a, tr: [] }; groups.push(g); } g.tr.push(t); });
+      const lastY = tr.length ? +String(tr.map(t => +t[0]).sort((p, q) => q - p)[0]).slice(0, 4) : 0;
+      b.sale_by_area = groups.map(g => { const ts = g.tr.slice().sort((p, q) => +q[0] - +p[0]), rec = ts.filter(t => +String(t[0]).slice(0, 4) >= lastY - 1);
+        return { area: g.area || undefined, last: { date: String(ts[0][0]), price: +ts[0][1], floor: ts[0][4] }, n: ts.length, med_recent: rec.length >= 2 ? med(rec.map(t => +t[1])) : undefined, recent_n: rec.length }; });
+      b.sale = { n: tr.length, last_date: tr.length ? String(Math.max(...tr.map(t => +t[0]))) : '', built: v.y || undefined, type: v.t || undefined }; });
     const all = [...B.values()].map(b => { const label = `${b.dong} ${b.name ? `${b.name}(${b.jibun})` : b.jibun}`; return Object.assign(b, { label, no_name: !b.name }); });
     const exact = all.filter(b => b.jibun === want), same = all.filter(b => b.jibun !== want && mainOf(b.jibun) === wantMain);
     return { ok: true, want, exact, same_main: same, to: String((RV && RV.to) || (RA && RA.to) || '') };
@@ -73,7 +78,7 @@
       else if (L.jeonse_all) parts.push(`전세 ${L.jeonse_all.n}건 ${won(L.jeonse_all.v)}(신규·갱신 섞임 — 대표값 아님)`);
       if (L.wolse) parts.push(`월세 ${L.wolse.n}건 보증금 ${won(L.wolse.dep)}·월 ${L.wolse.rent}만 원(중간값)`);
       return `${x.band}${x.area ? `(전용 ${x.area}㎡)` : ''}: ${parts.join(' · ') || '최근 6개월 전월세 계약 없음'}`; });
-    const s = b.sale ? `매매 마지막 ${dKo(b.sale.last.date)} ${won(b.sale.last.price)}${b.sale.last.area ? `(전용 ${b.sale.last.area}㎡)` : ''}${b.sale.med_recent ? ` · 최근 1년 ${b.sale.recent_n}건 중간값 ${won(b.sale.med_recent)}` : ''}` : '';
+    const s = Array.isArray(b.sale_by_area) && b.sale_by_area.length ? '매매 ' + b.sale_by_area.slice(0, 4).map(g => `전용 ${g.area || '?'}㎡: 마지막 ${dKo(g.last.date)} ${won(g.last.price)}${g.med_recent ? ` · 최근 1년 ${g.recent_n}건 중간값 ${won(g.med_recent)}` : ` · ${g.n}건`}`).join(' / ') : '';
     return `${b.label} [${b.kind}${b.no_name ? ' · 건물 이름 없음 — 지번으로 표시' : ''}] ${bs.join(' / ')}${s ? ' / ' + s : ''}`;
   };
   async function lotLookup(a, E) {
@@ -85,15 +90,19 @@
     const r = await find(E, { code: R.code, dong: a.dong || '', main: J.main, sub: J.sub, san: J.san });
     if (!r.ok) return { ok: false, why: 'nodata' };
     const where = `${R.name || ''} ${a.dong || ''} ${r.want}`.replace(/\s+/g, ' ').trim();
-    if (r.exact.length) return { ok: true, value: { head: `${where} — 집예보 실거래 자료에서 찾은 건물 ${r.exact.length}곳`, items: r.exact.map(b => ({ label: b.label, kind: b.kind, name: b.name, no_name: b.no_name, bands: b.bands, sale: b.sale })), rows: r.exact.map(rowOf), other_lots: r.same_main.length ? r.same_main.slice(0, 8).map(b => b.label) : undefined },
-      basis: r.exact.map(rowOf).slice(0, 6), asOf: r.to ? [`전월세 ${r.to.slice(0, 4)}년 ${+r.to.slice(4, 6)}월까지`] : [], src: [{ t: '국토교통부 실거래가 공개시스템(연립·다세대·오피스텔·아파트 전월세·매매)', url: 'https://rt.molit.go.kr/' }],
+    /* 본번만 말했는데 같은 본번 건물이 여럿이면(정확히 본번만인 건물이 있어도) 후보를 보여 주고 되묻기 — 운영 시험 JB-2: '1117 빌라'에 본번만인 건물 하나로 답하던 것 */
+    if (!J.sub && r.same_main.length && (r.exact.length + r.same_main.length) >= 2) { const cs = r.exact.concat(r.same_main);
+      return { ok: false, why: 'need', need: ['pick'], value: { head: `${where} — 같은 본번(${mainOf(r.want)}) 건물이 ${cs.length}곳 있어요`, candidates: cs.slice(0, 10).map(b => ({ label: b.label, kind: b.kind, no_name: b.no_name })) },
+        ask: { key: 'pick', t: `${mainOf(r.want)}번지에 건물이 여러 곳이에요. 어느 건물인가요? ${cs.slice(0, 5).map(b => b.label).join(' · ')}`, why: '이걸 여쭤보는 이유: 부번(○○-△△의 △△)마다 다른 건물이라 전세·매매 금액이 달라요' } }; }
+    if (r.exact.length) return { ok: true, value: { head: `${where} — 집예보 실거래 자료에서 찾은 건물 ${r.exact.length}곳`, items: r.exact.map(b => ({ label: b.label, kind: b.kind, name: b.name, no_name: b.no_name, bands: b.bands, sale: b.sale, sale_by_area: b.sale_by_area })), rows: r.exact.map(rowOf), other_lots: r.same_main.length ? r.same_main.slice(0, 8).map(b => b.label) : undefined },
+      basis: r.exact.map(rowOf).slice(0, 6), asOf: [r.to ? `전월세 ${r.to.slice(0, 4)}년 ${+r.to.slice(4, 6)}월까지` : '', (() => { const d = r.exact.map(b => b.sale && b.sale.last_date).filter(Boolean).sort().pop(); return d ? `매매 마지막 계약 ${dKo(d)}` : ''; })()].filter(Boolean), src: [{ t: '국토교통부 실거래가 공개시스템(연립·다세대·오피스텔·아파트 전월세·매매)', url: 'https://rt.molit.go.kr/' }],
       assume: ['전세 대표값은 최근 6개월 신규 계약(월세 0) 2건 이상일 때만이에요 — 1건이면 사례, 갱신이 섞이면 대표값 아님', '실거래 신고 자료라 지금 나와 있는 매물·호가와 달라요'] };
     if (r.same_main.length) return { ok: false, why: 'need', need: ['pick'], value: { head: `${where} — 부번까지 맞는 건물은 없고, 같은 본번(${mainOf(r.want)}) 건물이 ${r.same_main.length}곳 있어요`, candidates: r.same_main.slice(0, 10).map(b => ({ label: b.label, kind: b.kind, no_name: b.no_name })) },
       ask: { key: 'pick', t: `같은 본번(${mainOf(r.want)}번지)에 건물이 여러 곳이에요. 어느 건물인가요? ${r.same_main.slice(0, 5).map(b => b.label).join(' · ')}`, why: '이걸 여쭤보는 이유: 부번(○○-△△의 △△)마다 다른 건물이라 전세·매매 금액이 달라요' } };
     return { ok: false, why: 'gap', value: { head: `${where} — 집예보 실거래 자료(연립·다세대·오피스텔·아파트 전월세·매매)에 이 지번 건물이 없어요`, next: '단독·다가구라면 단독·다가구 시세(house_lease)로, 땅·건물 공적 정보는 parcel_info 로 확인할 수 있어요' } };
   }
   const DEFS = {
-    lot_lookup: { t: '지번으로 건물 찾기 — 그 지번 건물의 전세·월세·매매 실거래', d: '사용자가 지번(번지)으로 건물을 물을 때("○○동 123-45 전세 얼마야?", 이름 없는 빌라). region 시·군·구, dong 동, jibun 사용자가 말한 지번 그대로(본번-부번 · 산 지번). 부번까지 맞으면 그 건물 자료, 본번만 맞으면 후보(need pick)를 보여 주고 되물으세요. 건물 이름이 없으면 결과의 label(동 + 지번)로 부르세요.',
+    lot_lookup: { t: '지번으로 건물 찾기 — 그 지번 건물의 전세·월세·매매 실거래', d: '사용자가 지번(번지)으로 건물을 물을 때("○○동 123-45 전세 얼마야?", 이름 없는 빌라). region 시·군·구, dong 동, jibun 사용자가 말한 지번 그대로(본번-부번 · 산 지번). 부번까지 맞으면 그 건물 자료, 본번만 맞으면 후보(need pick)를 보여 주고 되물으세요. 건물 이름이 없으면 결과의 label(동 + 지번)로 부르세요. 직전 후보 목록의 “지번건물N”(이름 없는 건물)을 물으면 jibun 에 그 표(예: 지번건물3)를 그대로 넣으세요 — 화면이 원래 지번으로 바꿔 찾아요.',
       args: { region: { type: 'str' }, dong: { type: 'str' }, jibun: { type: 'str', req: 1 }, code: { type: 'code' } }, run: lotLookup }
   };
   const API = { DEFS, find, parseJibun, lotInText, leaseOf, lotLookup, normJ };
