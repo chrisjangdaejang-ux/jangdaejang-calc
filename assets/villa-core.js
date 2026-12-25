@@ -12,9 +12,10 @@
 
   const keyOf = b => `${b.d}|${b.j}|${b.n || ''}`;
   /** 표시 이름: 이름이 없거나 '(179-19)'처럼 지번 꼴이면 '동 지번 빌라' */
+  /* 이름 없는 건물은 '동 + 지번'(대표 12/25 13:17 '빌라 이름이 없으면 지번으로 표기하면 검색되게') */
   const nameOf = b => {
     const n = String(b.n || '').replace(/\([\d\-]+\)$/, '').trim();
-    return n && !/^\(?[\d\-]+\)?$/.test(n) ? n : `${b.d} ${b.j} 빌라`;
+    return n && !/^\(?[\d\-]+\)?$/.test(n) ? n : `${b.d} ${b.j}`.trim();
   };
   function monthsFrom(a, b) { const m = M(), out = []; if (!a || !b) return out; for (let ym = String(a); ym <= String(b); ym = m.ymAdd(ym, 1)) out.push(ym); return out; }
   const med = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
@@ -28,14 +29,26 @@
   }
   /** 검색어 나누기: '망원동 459-15' → {dong:'망원동', jibun:'459-15', text:''}, '459' → {jibun:'459'}, '신원빌라' → {text} */
   function parseQ(q) {
-    const s = String(q || '').trim(); if (!s) return { dong: '', jibun: '', text: '' };
-    const m = s.match(/^(.*?[동가리])\s*(산?\s*\d+(?:\s*-\s*\d+)?)\s*(?:번지)?$/);
-    if (m && jibunOf(m[2])) return { dong: m[1].replace(/\s+/g, ''), jibun: jibunOf(m[2]), text: '' };
-    if (jibunOf(s)) return { dong: '', jibun: jibunOf(s), text: '' };
-    return { dong: '', jibun: '', text: s };
+    let s = String(q || '').trim(); if (!s) return { dong: '', jibun: '', text: '', sgg: '' };
+    /* 앞의 시·도·시·군·구는 따로('노원구 상계동 1118' · '서울 노원구 상계동 1118-25' · '수원시 영통구 매탄동 1-2') — 대표 12/25 13:17 */
+    let sgg = '';
+    for (;;) { const r = s.match(/^(\S+?(?:특별시|광역시|특별자치시|특별자치도|도|시|군|구)|서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)\s+(?=\S)/);
+      if (!r || /[동가리읍면]$/.test(r[1]) && !/(시|군|구|도)$/.test(r[1])) break; if (/(시|군|구)$/.test(r[1])) sgg = (sgg ? sgg + ' ' : '') + r[1]; s = s.slice(r[0].length); }
+    const m = s.match(/^(.*?[동가리읍면])\s*(산?\s*\d+(?:\s*-\s*\d+)?)\s*(?:번지)?$/);
+    if (m && jibunOf(m[2])) return { dong: m[1].replace(/\s+/g, ''), jibun: jibunOf(m[2]), text: '', sgg };
+    if (jibunOf(s)) return { dong: '', jibun: jibunOf(s), text: '', sgg };
+    return { dong: '', jibun: '', text: String(q || '').trim(), sgg: '' };
+  }
+  /** 지번 맞추기: 0 똑같음 · 2 본번만 적었고 부번이 있는 건물(1118 → 1118-25) · -1 아님 — 지도·매물 가격 확인·빌라 시세가 함께 씀 */
+  function jibunHit(j, p) {
+    const a = jibunOf(j); if (!a || !p || !p.jibun) return -1;
+    return a === p.jibun ? 0 : a.startsWith(p.jibun + '-') ? 2 : -1;
   }
   /** 도로명 주소처럼 보이는지('월드컵로12길 34', '성미산로 17길 50-3') — 화면이 주소 찾기(카카오 지도)로 지번을 받아 다시 찾는다 */
   const isRoad = q => /[가-힣0-9]+(?:로|길)\s*\d*(?:번?\s*길)?\s+\d+(?:-\d+)?\s*$/.test(String(q || '').trim()) || /[가-힣](?:로|길)\d+(?:-\d+)?$/.test(String(q || '').replace(/\s+/g, ''));
+  /** 검색어의 동이 건물의 동에 맞는지: 빈칸 무시('영월읍 하송리' ↔ '영월읍하송리'), 숫자 동 차이(신월5동 ↔ 신월동), 리만 적은 것('하송리') */
+  const dongHit = (bd, pd) => { const a = String(bd || '').replace(/\s+/g, ''), b = String(pd || '').replace(/\s+/g, ''); if (!b) return true;
+    return dongEq(a, b) || a.startsWith(b.replace(/동$/, '')) || a.endsWith(b) || dongEq(a.split(/(?<=[읍면])/).pop(), b); };
   /** 동 이름 비교(신월5동 ↔ 신월동처럼 숫자 동 차이는 같게 봄) */
   const dongEq = (a, b) => { const f = x => String(x || '').replace(/\d+(동|가)$/, '$1'); return a === b || f(a) === f(b); };
   /** 한 구 안 건물 찾기 → 순위 낮을수록 먼저: 지번 정확히 0, 지번 앞부분 2, 이름 앞부분 1, 이름 포함 3. 같은 순위면 최근 3년 거래 많은 순 */
@@ -45,9 +58,8 @@
     for (const b of list || []) {
       let r = -1;
       if (p.jibun) {
-        if (p.dong && !dongEq(b.d, p.dong) && !String(b.d).startsWith(p.dong.replace(/동$/, ''))) continue;
-        const j = jibunOf(b.j);
-        r = j === p.jibun ? 0 : j.startsWith(p.jibun + '-') ? 2 : -1;
+        if (p.dong && !dongHit(b.d, p.dong)) continue;
+        r = jibunHit(b.j, p);
       } else {
         const a = m.matchName(nameOf(b), p.text), d = m.matchName(`${b.d} ${nameOf(b)}`, p.text);
         r = a >= 0 ? (a === 0 ? 1 : 3) : d >= 0 ? 3 : -1;
@@ -170,7 +182,7 @@
   /** 예전 기록 채우는 중(한 줄, 날짜 약속 없음) — 다 채우면 index.fill 이 false 가 되어 자동으로 사라짐 */
   const fillNote = ix => !!(ix && ix.fill && (ix.fill.trade || ix.fill.rent));
 
-  const API = { keyOf, nameOf, monthsFrom, jibunOf, parseQ, isRoad, dongEq, search, dongs, inDong, tradesOf, markHighs, repArea, priceSeries, latest, lastAny,
+  const API = { keyOf, nameOf, monthsFrom, jibunOf, parseQ, jibunHit, dongHit, isRoad, dongEq, search, dongs, inDong, tradesOf, markHighs, repArea, priceSeries, latest, lastAny,
     highs, n12, nx12, dongSum, dongLine, rentRows, contracts, jeonseLine, passed, scoreHead, fillNote };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_VILLA = API;

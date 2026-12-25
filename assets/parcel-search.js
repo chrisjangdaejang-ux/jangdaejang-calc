@@ -43,7 +43,7 @@
   /** 다른 검색칸(지도 등)에 적은 말이 지번·도로명 주소면 필지 상세로 — 아니면 false(그 칸 원래 검색 그대로) */
   async function tryGo(v) { v = String(v || ''); if (!/[가-힣](동|리|가|로|길)\s*(산\s*)?\d/.test(v)) return false; const A = await loadAP(), p = A && A.want(v); if (!p) return false; go(p.addr); return true; }
   /** 검색칸 하나에 붙이기: Enter 를 누른 말이 주소면 필지 상세로 */
-  function hook(inp) { if (!inp || inp._psq) return; inp._psq = 1; inp.addEventListener('keydown', ev => { if (ev.key !== 'Enter' || ev.isComposing) return; const v = inp.value; if (!/[가-힣](동|리|가|로|길)\s*(산\s*)?\d/.test(v)) return; ev.preventDefault(); ev.stopImmediatePropagation(); tryGo(v); }, true); }
+  function hook(inp) { if (!inp || inp._psq) return; inp._psq = 1; inp.addEventListener('keydown', ev => { if (ev.key !== 'Enter' || ev.isComposing) return; const v = inp.value; if (!/[가-힣](동|리|가|로|길)\s*(산\s*)?\d/.test(v)) return; if (typeof root.JDJ_PSEARCH_SKIP === 'function' && root.JDJ_PSEARCH_SKIP(v)) return;   /* 화면이 먼저 처리할 말(지도: '동 + 번지'는 건물부터 — 대표 12/25 13:17) */ ev.preventDefault(); ev.stopImmediatePropagation(); tryGo(v); }, true); }
   const API = { mount, go, take, auto, tryGo, hook, KEY };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_PSEARCH = API;

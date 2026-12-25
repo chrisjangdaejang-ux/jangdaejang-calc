@@ -433,7 +433,7 @@
       const types = {}; (b.tr || []).forEach(x => { const a = Math.round(+x[2] * 10) / 10; (types[a] = types[a] || { a, tr: [] }).tr.push({ d: x[0], p: x[1], a: +x[2], f: x[4] }); });
       if (!Object.keys(types).length && b.a) types[b.a] = { a: +b.a, tr: b.p ? [{ d: b.dt, p: b.p, a: +b.a, f: b.f }] : [] };
       const nm = String(b.n || '').replace(/\([\d\-]+\)$/, '').trim();
-      rows.push({ kind: 'villa', vt: b.t || '', raw: b.n || '', gu, dong: b.d, name: nm && !/^\(?[\d\-]+\)?$/.test(nm) ? nm : `${b.d} ${b.j} 빌라`, jibun: b.j, key: keyOf(b.d, b.j, b.n), types: Object.values(types), n: (b.tr || []).length, by: b.y || null, rz: undefined, park: null });
+      rows.push({ kind: 'villa', vt: b.t || '', raw: b.n || '', gu, dong: b.d, name: nm && !/^\(?[\d\-]+\)?$/.test(nm) ? nm : `${b.d} ${b.j}`.trim(), jibun: b.j, key: keyOf(b.d, b.j, b.n), types: Object.values(types), n: (b.tr || []).length, by: b.y || null, rz: undefined, park: null });
     }
     const O = files.offi || null;
     if (O && Array.isArray(O.units)) for (const u of O.units) {

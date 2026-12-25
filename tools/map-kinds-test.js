@@ -63,7 +63,7 @@ check('주소: 단독·다가구 → 전월세 단독 탭', K.pageUrl({ kind: 'd
 /* 화면 연결 */
 const html = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8');
 const has = (n, re) => check(n, re.test(html), true);
-has('스크립트: rent-core·offi-core·villa-core·map-kinds', /rent-core\.js\?v=8[\s\S]*offi-core\.js\?v=9[\s\S]*villa-core\.js\?v=2[\s\S]*map-kinds\.js\?v=2/);
+has('스크립트: rent-core·offi-core·villa-core·map-kinds', /rent-core\.js\?v=9[\s\S]*offi-core\.js\?v=10[\s\S]*villa-core\.js\?v=3[\s\S]*map-kinds\.js\?v=2/);
 has('종류·거래 칩 줄', /id="krow"/);
 has('주소에 kd·dl 저장', /p\.set\('kd', S\.kd\)[\s\S]*p\.set\('dl', S\.dl\)/);
 has('머리줄 종류 전환과 하나로(kx)', /\.kx #kseg\{display:none\}/);
