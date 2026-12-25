@@ -1111,6 +1111,15 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const JN = root.JDJ_JOIN; if (!JN || !extra || !extra.card || extra.card.none) return;
       try { if (JN.answered() === 3 && JN.want('chat_save') && !LOG.some(m => m && m.join)) LOG.push({ who: 'bot', join: 'chat_save', id: uid(), at: Date.now() }); } catch (e) {}
     };
+    /* 먼저 보여 준 답에 나머지 자료를 같은 화면에 이어 붙이기(대표 12/25 — 내 비서 v2 hy.later): 답 칸의 표·글만 바꾸고 다시 그림(AI 다시 부르지 않음). 저장에는 함수가 남지 않음 */
+    const laterOf = m => {
+      const f = m && m.hy && typeof m.hy.later === 'function' ? m.hy.later : null; if (!f) return m;
+      m.hy = Object.assign({}, m.hy); delete m.hy.later; const id = m.id;
+      Promise.resolve().then(f).then(u => { if (!u) return; const k = LOG.findIndex(x => x && x.id === id); if (k < 0) return;
+        const h = Object.assign({}, LOG[k].hy); if (typeof u.t === 'string') h.t = u.t; if (u.tbl) h.tbl = u.tbl; if (u.quick) h.quick = u.quick; delete h.later_wait; h.later_done = 1;
+        LOG[k] = Object.assign({}, LOG[k], { hy: h }); save(); paint(true); }).catch(() => null);
+      return m;
+    };
     const bot = (t, extra) => { const n = LOG.push(Object.assign({ who: 'bot', t, id: uid(), at: Date.now() }, withTip(extra) || {})); joinAfter(extra); return n; };
     /* 답 끝 다음 행동(assets/asst-ctx.js nextActs — 대표 12/9 15:38 '능동적인 해결책'): 화면 링크는 바로 앞 카드 링크 줄에 더하고, 바로 물어볼 것은 단추로. 관심(이 기기 대화 줄)도 한 개 */
     const nextBot = (cx, fb) => {
@@ -1366,7 +1375,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         let H = null; try { H = await o.hybrid(t, { first: 1, btn: false, hq: '', users: usersOf(prev), bots: botsOf(prev), turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing) }); } catch (e) { H = null; }
         { const k = LOG.indexOf(ty); if (k >= 0) LOG.splice(k, 1); }
         stat('guide_v2', { v: H && H.msgs && H.msgs.length ? 'ok' : 'fb' });
-        if (H && H.msgs && H.msgs.length) { H.msgs.forEach(m => LOG.push(Object.assign({ id: uid(), at: Date.now() }, m))); ST = null; TPEND = null; VPEND = RPEND = SPEND = LPEND = ''; MPEND = null; KPEND = null; save(); paint(); return; }
+        if (H && H.msgs && H.msgs.length) { H.msgs.forEach(m => LOG.push(laterOf(Object.assign({ id: uid(), at: Date.now() }, m)))); ST = null; TPEND = null; VPEND = RPEND = SPEND = LPEND = ''; MPEND = null; KPEND = null; save(); paint(); return; }
       }
       if (t && qv === undefined && !aiOn) {
         if (!root.JDJ_ATOPIC) await script('assets/asst-topics.js?v=30');
@@ -1387,7 +1396,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         let H = null; try { H = await o.hybrid(t, { first: 1, btn: false, hq: '', users: usersOf(prev), bots: botsOf(prev), turns: [] }); } catch (e) { H = null; }
         { const k = LOG.indexOf(ty); if (k >= 0) LOG.splice(k, 1); }
         stat('guide_parcel', { v: H && H.msgs ? 'ok' : H && H.rewrite ? 'apt' : 'fb' });
-        if (H && H.msgs && H.msgs.length) { H.msgs.forEach(m => LOG.push(Object.assign({ id: uid(), at: Date.now() }, m))); ST = null; TPEND = null; save(); paint(); return; }
+        if (H && H.msgs && H.msgs.length) { H.msgs.forEach(m => LOG.push(laterOf(Object.assign({ id: uid(), at: Date.now() }, m)))); ST = null; TPEND = null; save(); paint(); return; }
         if (H && H.rewrite) t = String(H.rewrite);
       }
       /* 이어 묻는 짧은 말(engine #239 — 대표 12/9 15:38 '자연스러운 연속 상담', assets/asst-ctx.js, 비용 0원): 방금 답한 단지·지역·면적·시세를 이어 받아
@@ -1542,7 +1551,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           ms.forEach(m => {
             /* 먼저 보여 준 카드와 같은 기준·근거 줄은 AI 답에서 한 번 더 쓰지 않음 */
             if (preM && m.hy && m.hy.kind === 'ai') { const a0 = preM.hy.asOf || [], s0 = (preM.hy.src || []).map(x => x.t); m = Object.assign({}, m, { hy: Object.assign({}, m.hy, { asOf: (m.hy.asOf || []).filter(x => a0.indexOf(x) < 0), src: (m.hy.src || []).filter(x => s0.indexOf(x && x.t) < 0) }) }); }
-            LOG.push(Object.assign({ id: uid(), at: Date.now() }, m));
+            LOG.push(laterOf(Object.assign({ id: uid(), at: Date.now() }, m)));
           });
           if (ST && (ST.done || aiOn)) ST = null; TPEND = null; if (aiOn) { VPEND = RPEND = SPEND = LPEND = ''; MPEND = null; KPEND = null; } save();   // AI 가 답했으면 묻던 규칙 흐름은 접음(다음 말도 AI 먼저)
           if (preM && o.keepPre) { paint(true); o.keepPre(preM.id); } else paint();

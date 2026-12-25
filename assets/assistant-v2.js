@@ -296,6 +296,24 @@
         last = { key: keyOf(body).slice(0, 40), ctx: [talkRegion ? `대화 지역(가장 최근 도구 지역): ${talkRegion}` : '', c0, last && last.ctx0 ? '[그 전 답] ' + last.ctx0 : ''].filter(Boolean).join('\n').slice(0, 2400), ctx0: c0.slice(0, 700) }; }
       const msg = { who: 'bot', hy: { kind: 'ai', v2: 1, t: body, links, asOf, src: src.slice(0, 4), tools: results.map(x => x && x.tool).filter(Boolean).slice(0, 12) } };
       await views(msg, results, t, EV).catch(() => null);   // 도구 표·기간 접기·단추·최근 거래 표·그래프(v1 과 같은 렌더러 — 기간표 #606)
+      /* 먼저 보여 주고 나머지는 같은 화면에 이어 붙이기(대표 12/25 '10개 정도 먼저 보여주고 나머지는 불러오게'): 후보 찾기가 시간 안에 다 못 불러온 지역(pending_n)이 있으면
+         답은 먼저 보여 주고, 화면이 hy.later() 를 불러 나머지 자료까지 넣은 같은 도구 결과로 표를 바꿈(같은 인자·같은 함수 — 파일은 이미 뒤에서 불러오는 중이라 캐시).
+         다음 턴 자료(ctx)도 새 결과로 바꿈. AI 를 다시 부르지 않음(비용 0) — 글은 처음 확인한 자료 기준이라고 밝힘 */
+      { const px = (results || []).filter(x => x && x.tool === 'budget_search' && x.r && x.r.value && +x.r.value.pending_n > 0).pop();
+        if (px && T.TOOLS.budget_search && typeof T.TOOLS.budget_search.run === 'function') {
+          const WAIT = '\n\n_나머지 지역 자료를 불러오는 중이에요 — 다 불러오면 아래 표를 자동으로 고쳐 드려요._';
+          msg.hy.t += WAIT; msg.hy.later_wait = 1;
+          msg.hy.later = async () => {
+            let r2 = null; try { r2 = await T.TOOLS.budget_search.run(Object.assign({}, px.args, { wait_ms: o.laterMs || 90000 }), EV); } catch (e) { r2 = null; }
+            const v2 = r2 && r2.value; if (!v2) return { t: msg.hy.t.replace(WAIT, '\n\n_나머지 지역 자료를 불러오지 못했어요 — 같은 질문을 다시 보내 주시면 다시 불러와요._') };
+            const left = +v2.pending_n || 0, n0 = (px.r.value.items || []).length, n1 = (v2.items || []).length;
+            px.r = Object.assign({ tool: 'budget_search' }, r2);
+            const c1 = ctxOf(results); if (last) last = Object.assign({}, last, { ctx: [talkRegion ? `대화 지역(가장 최근 도구 지역): ${talkRegion}` : '', c1].filter(Boolean).join('\n').slice(0, 2400), ctx0: c1.slice(0, 700) });
+            const note = left ? `\n\n_자료를 더 불러와 표를 고쳤어요(아직 ${left}곳은 불러오는 중 — 같은 질문을 다시 보내 주시면 모두 넣어요). 위 글은 처음 확인한 자료 기준이에요._`
+              : `\n\n_나머지 지역 자료까지 모두 불러와 아래 표를 다시 정리했어요(후보 ${r2.ok ? v2.total : 0}곳${n1 !== n0 ? ` · 표 ${n0} → ${n1}곳` : ''}). 위 글은 처음 확인한 자료 기준이에요._`;
+            return { t: msg.hy.t.replace(WAIT, note), tbl: r2.ok && r2.tbl && Array.isArray(r2.tbl.rows) && r2.tbl.rows.length ? Object.assign({}, r2.tbl) : undefined, quick: r2.ok && Array.isArray(r2.quick) && r2.quick.length ? r2.quick.slice(0, 7) : undefined };
+          };
+        } }
       return { msgs: [msg], hst: hst || null, trace: { v2: 1, chat: 1, live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed, tools: results.map(x => x.tool), res: results.map(x => ({ tool: x.tool, ok: !!(x.r && x.r.ok), why: x.r && x.r.why })), lat: r.lat, v2try: tries.length ? tries : undefined } };
     }
     return { handle, contract, tidy };
