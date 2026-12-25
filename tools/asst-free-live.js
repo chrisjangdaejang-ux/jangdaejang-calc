@@ -55,6 +55,8 @@ const INIT = v2 => {
       const ctx = await b.newContext({ viewport: { width: W, height: 915 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
       await guard(ctx);
       /* LOCAL=저장소 경로: 운영 화면(같은 주소 — 실제 AI 연결 그대로)에서 assets/·assistant/ 파일만 이 저장소 판으로 바꿔 끼워 병합 전 확인 */
+      /* RENT_DELAY(ms): 구 전월세 파일을 늦게 받게 해 '먼저 보여 주고 나머지 이어 붙이기'를 운영 화면에서 시험(느린 휴대폰 망 흉내) */
+      if (+process.env.RENT_DELAY > 0) await ctx.route(/\/data\/rent\/\d{5}\.json/, async route => { await new Promise(r => setTimeout(r, +process.env.RENT_DELAY)); return route.continue(); });
       if (process.env.LOCAL) await ctx.route(u => u.href.startsWith(BASE) && /\/(assets|assistant)\//.test(u.pathname), async route => {
         const rel = decodeURIComponent(new URL(route.request().url()).pathname.slice(new URL(BASE).pathname.length)).replace(/\/$/, '/index.html');
         const f = require('path').join(process.env.LOCAL, rel);
@@ -85,6 +87,11 @@ const INIT = v2 => {
             last = tx;
           }
           const ms = Date.now() - t0 - 5 * 350;
+          /* 먼저 보여 주고 나머지 이어 붙이기(대표 12/25): '불러오는 중' 줄이 있으면 사라질 때까지(최대 150초) 기다려 바뀐 글·표를 함께 기록 */
+          let later = null;
+          if (/나머지 지역 자료를 불러오는 중이에요/.test(tx)) { const aFirst = tx, l0 = Date.now(); let tx2 = tx;
+            for (let i = 0; i < 300 && /나머지 지역 자료를 불러오는 중이에요/.test(tx2); i++) { await p.waitForTimeout(500); tx2 = await p.evaluate(n => Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n).map(x => x.innerText.replace(/[ \t]+/g, ' ')).join('\n/ '), n0).catch(() => tx2); }
+            later = { ms: Date.now() - l0, done: !/나머지 지역 자료를 불러오는 중이에요/.test(tx2), first: aFirst.slice(0, 3000) }; tx = tx2; }
           const tr = await p.evaluate(k => window.__TR.slice(k), k0);
           const won = tr.reduce((a, x) => a + (+x.won || 0), 0); spent += won;
           const btns = await p.evaluate(n => Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n).map(x => Array.from(x.querySelectorAll('.ac a, .ac button')).map(a => a.innerText.trim())).flat(), n0);
@@ -93,7 +100,7 @@ const INIT = v2 => {
           const ui = await p.evaluate(n => { const b = Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n), de = document.documentElement;
             const wide = b.filter(x => x.scrollWidth > x.clientWidth + 2 && !x.querySelector('.hy-tw')).length;
             return { ovf: de.scrollWidth > de.clientWidth + 1, wide, tables: b.reduce((a, x) => a + x.querySelectorAll('table').length, 0), charts: b.reduce((a, x) => a + x.querySelectorAll('.hy-chart').length, 0), details: b.reduce((a, x) => a + x.querySelectorAll('details:not([open])').length, 0), cards: b.reduce((a, x) => a + x.querySelectorAll('.hy:not(.hy-a)').length, 0) }; }, n0).catch(() => null);
-          rec.turns.push({ q, a: tx.slice(0, 6000), ms, firstAt, won: Math.round(won * 100) / 100, tr, btns, more, ui });
+          rec.turns.push({ q, a: tx.slice(0, 6000), ms, firstAt, won: Math.round(won * 100) / 100, tr, btns, more, ui, later: later || undefined });
           process.stderr.write(`  ${S.id} ${(ms / 1000).toFixed(1)}s ${won.toFixed(1)}원 ${tx.length}자 — ${q.slice(0, 30)}\n`);
         }
         if (shot && shot.id === S.id) {
