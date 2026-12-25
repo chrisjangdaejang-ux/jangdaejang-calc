@@ -341,7 +341,7 @@
       if (!land) nums.push({ k: '임대수익 심사(RTI)', v: '임대 목적이면 연 임대소득 ÷ 연 이자 — 상가·건물 등 비주택은 1.5배 이상', s: '금융위 여신심사 가이드라인(2018)' });
       nums.push({ k: '소득 심사', v: '개인 명의 대출이면 다른 대출까지 합친 소득 대비 원리금(DSR)도 함께 봐요' + (st.amounts.debtPay || st.amounts.debtMon ? ` — 말씀하신 ${st.amounts.debtMon && (!st.amounts.debtPay || st.amounts.debtMon.at > st.amounts.debtPay.at) ? `기존 대출 매달 납입액 ${won(st.amounts.debtMon.v)}(1년 ${won(st.amounts.debtMon.v * 12)})` : `기존 대출 1년 원리금 ${won(st.amounts.debtPay.v)}`}도 들어가요` : '') + (st.amounts.debt ? ` — 말씀하신 기존 대출 ${won(st.amounts.debt.v)}도 들어가요` : '') });
       nums.push({ k: '확인 방법', v: land ? '토지이음(eum.go.kr)에서 용도지역·토지거래허가 여부 확인 → 등기부 → 거래 은행에 감정·대출 상담' : '등기부·건축물대장(용도)·임대차 현황(보증금·월세)을 준비해 거래 은행 대출 창구(개인사업자·임대업 대출)에서 감정 의뢰' });
-      say = `${kw} 대출 한도 숫자를 만들지 말고(주택 LTV·가격대 한도 적용 금지), 위 확인 방법과 조건을 안내하세요. 사용자 금액(매매가·기존 대출 등)은 그대로 쓰되 한도·필요 현금 금액은 계산하지 않습니다.`;
+      say = `${kw} 주택 LTV·가격대 한도를 적용하지 말고, 일반 범위는 comm_loan 도구(규정 상한 LTV 70%·RTI 1.5배 — 출처·확인 날짜 포함)로 '은행들이 보통 … 상한 안에서 정해요'처럼만 말하고(대출 가능 금액이라 단정 금지), 위 확인 방법과 조건을 안내하세요. 사용자 금액(매매가·기존 대출 등)은 그대로 쓰되 한도·필요 현금 금액은 계산하지 않습니다.`;
       src = land ? [SRC.fsc] : [SRC.rti, SRC.fsc];
     } else {
       const wolse = st.lease === 'wolse', dep = st.amounts.deposit, rent = st.amounts.rent, comm = NONHOUSE[st.kind] && st.kind !== 'offi';
