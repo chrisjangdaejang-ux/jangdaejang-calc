@@ -1158,7 +1158,7 @@ function render(){
     }
     msg = wait ? '구별 미래가치 순위 자료를 불러오는 중이에요…' : S.mode === 'price' ? INFO('구 전체 아파트 평당가(전용 3.3㎡당, 최근 3개월 실거래 중간값)예요.', '평당가 기준', '구별 평당가 · 최근 3개월 실거래') : S.mode === 'jr' ? INFO('구 전체 아파트 전세가율(집값 대비 전셋값)이에요.', '전세가율 기준', '구별 전세가율(집값 대비 전셋값)') : INFO('구별 미래가치 순위(같은 시·도 안 지역 흐름 점수)예요. 구를 누르면 이유가 보여요. 파랑 상위권 · 회색 중위권 · 주황 하위권', '순위 기준', '구별 미래가치 순위 · 누르면 이유');
   } else {
-    const ids = viewIds(bb), wait = ensure(ids), guWait = S.mode === 'fv' ? 0 : guView(bb), kWait = kView(bb);   // (djc·showName 은 아래 겹침 정리 뒤 말풍선으로) · 미래가치 보기는 점수 단지만이라 구 파일 안 받음
+    const ids = viewIds(bb), wait = showA || S.dl !== 's' || !(S.kd === 'bld' || S.kd === 'land') ? ensure(ids) : 0, guWait = S.mode === 'fv' || S.kd === 'bld' || S.kd === 'land' ? 0 : guView(bb), kWait = kView(bb);   // 상가·건물·토지만 볼 때는 아파트 시·도·구 파일을 기다리지 않고 바로 그림(12/25 전체 점검: 강남 z14 '불러오는 중'만 계속) · (djc·showName 은 아래 겹침 정리 뒤 말풍선으로) · 미래가치 보기는 점수 단지만이라 구 파일 안 받음
     const items = [], fo = S.mode === 'fv' ? Object.assign({ model: true }, FOPT()) : FOPT(), jgCodes = new Set();   // jgCodes: 전세가율 구간을 골랐는데 아직 구 파일을 안 받은 구
     const rentA = S.mode === 'price' && S.dl !== 's';                 // 아파트 전세·월세 보기(전월세 화면과 같은 rent-core 값)
     if (showA) for (const id of ids) {

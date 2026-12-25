@@ -147,5 +147,6 @@ check('화면 글: 경쟁 서비스 이름·실시간 없음', !/(호갱노노|�
   check('가려질 때 옮겨 볼 자리: 그 동이 차지한 점들, 가운데에서 가까운 순', cp.length > 3 && cp.every((p, i) => !i || Math.hypot(p.lat - 37.522, (p.lng - 127.048) * 0.79) >= Math.hypot(cp[i - 1].lat - 37.522, (cp[i - 1].lng - 127.048) * 0.79) - 1e-12), cp.length);
   check('지도: 동 요약은 가리면 다른 자리로(cellPts) · 위치 자료 없는 동은 지도에서 빼고 목록·찾기로', /MB\.cellPts\(c\.d, bb, sites/.test(map) && /if \(x\.d\.approx\) continue;/.test(map) && /!d\.approx && \(d\.kind === 'bld'/.test(map));
 }
+check('상가·건물·토지만 볼 때는 아파트 시·도·구 파일을 기다리지 않고 바로 그림(강남 z14 불러오는 중만 계속)', /wait = showA \|\| S\.dl !== 's' \|\| !\(S\.kd === 'bld' \|\| S\.kd === 'land'\) \? ensure\(ids\) : 0/.test(map) && /guWait = S\.mode === 'fv' \|\| S\.kd === 'bld' \|\| S\.kd === 'land' \? 0 : guView\(bb\)/.test(map));
 console.log(`지도 상가·건물·토지 찾기·동 요약: ${pass}개 통과, ${fail}개 실패`);
 process.exit(fail ? 1 : 0);
