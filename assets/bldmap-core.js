@@ -211,8 +211,39 @@
       jm: (q.get('jm') || '').slice(0, 10), g: /^\d{5}$/.test(g) ? g : '', sel: /^\d{5}\|[^|<>"]{1,30}$/.test(sel) ? sel : '' };
   }
 
+  /* ---------- 최신 거래 이어 붙이기(12/26 값 일치 점검 D — 상가·건물 지도 파일 bmap 은 지난달까지 월 단위, 원자료 tx 는 이번 달 신고분까지 일 단위라
+     지도·상가 화면에 이번 달 거래가 빠지던 것: 논현동 통건물 12월 2건 등) ----------
+     bmap 끝 달(to) 다음 달 1일부터의 원자료 거래(trade-list txRow: comm 구분 · bldg 통건물 · indu 공장·창고)를 bmap 줄 모양으로 붙여 새 문서로.
+     공장·창고는 bmap 과 같게 대지면적이 있으면 통건물 줄, 없으면 구분 줄. 해제 거래는 원자료 단계에서 빠져 있어요. 지번은 붙이지 않음(bmap 처럼).
+     to 는 새 거래가 있는 마지막 달로, toDay 는 실제 마지막 계약일로 → 최근 3년 창도 같이 한 달 옮겨요(거래 목록·내 비서와 같은 기간) */
+  function recentFrom(doc) { const t = String((doc && doc.to) || ''); return /^\d{6}$/.test(t) ? ymAdd(t, 1) + '01' : ''; }
+  function mergeTx(doc, tx) {
+    if (!doc || !tx) return doc;
+    const from = recentFrom(doc); if (!from) return doc;
+    const D = (doc.d || []).slice(), U = (doc.u || []).slice(), Z = (doc.z || []).slice(), c = (doc.c || []).slice(), b = (doc.b || []).slice();
+    const ix = (arr, v) => { v = String(v || ''); let i = arr.indexOf(v); if (i < 0) { arr.push(v); i = arr.length - 1; } return i; };
+    const fl = r => (r.direct ? 1 : 0) | (r.share ? 2 : 0);
+    let last = '', n = 0;
+    for (const kind of ['comm', 'bldg', 'indu']) for (const r of tx[kind] || []) {
+      if (!r || !r.date || String(r.date) < from || !(r.amt > 0)) continue;
+      const d = +String(r.date).slice(0, 8), g = kind === 'bldg' || (kind === 'indu' && r.land > 0);
+      if (g) b.push([ix(D, r.dong), d, ix(U, r.sub), ix(Z, r.zone), r.area || 0, r.land || 0, r.amt, fl(r)]);
+      else c.push([ix(D, r.dong), d, ix(U, r.sub), ix(Z, r.zone), r.area || 0, r.floor == null ? null : r.floor, r.amt, fl(r)]);
+      if (String(d) > last) last = String(d); n++;
+    }
+    if (!n) return Object.assign({}, doc, { toDay: doc.toDay || '' });
+    return Object.assign({}, doc, { d: D, u: U, z: Z, c, b, to: last.slice(0, 6) > String(doc.to) ? last.slice(0, 6) : doc.to, toDay: last, recent: n, bto: doc.to });
+  }
+  /** 원자료(tx) 받아 이어 붙이기 — TL = trade-list(JDJ_TLIST). 받지 못하면 bmap 그대로 */
+  async function withRecent(doc, g, TL, o) {
+    const from = recentFrom(doc); if (!doc || !from || !TL || !TL.loadTx) return doc;
+    const kinds = ['comm', 'bldg', 'indu'], parts = await Promise.all(kinds.map(k => TL.loadTx(k, g, Object.assign({ from }, o || {})).catch(() => null)));
+    const tx = {}; kinds.forEach((k, i) => { tx[k] = parts[i] || []; });
+    return mergeTx(doc, tx);
+  }
+
   const API = { PY, TYPES, USES, YEARS, isInd, useTag, ymShort, scatter, PRICES, AREAS, KS, useGroup, since, ymAdd, median, decode, unitPrice, areaOf, filter, plain, shortWon, won, label, modeName, flagText, areaText, fmtArea,
-    fmtDate, byDong, stat, ring, hash, dongCenter, landRows, jimoks, landPrice, toQuery, fromQuery, routeQuery };
+    fmtDate, byDong, stat, ring, hash, dongCenter, landRows, jimoks, landPrice, toQuery, fromQuery, routeQuery, recentFrom, mergeTx, withRecent };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_BMAPC = API;
 })(typeof window !== 'undefined' ? window : globalThis);

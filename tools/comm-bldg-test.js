@@ -37,6 +37,19 @@ const jm = CB.jibunMap(doc);
 t(CB.jibunFor(jm, { k: 'c', dong: '가나동', date: 20260510, amt: 9000, area: 30.0, floor: 3 }) === '9901-1', '동 카드 상가 목록 줄에 지번 잇기(동·계약일·금액, 가까운 면적)');
 t(CB.jibunFor(jm, { k: 'g', dong: '가나동', date: 20260510, amt: 9000, area: 30, floor: 3 }) === '', '통건물 줄에는 지번을 붙이지 않음');
 t(CB.jibunFor(jm, { k: 'c', dong: '가나동', date: 20260510, amt: 9000, area: 45, floor: 3 }) === '', '면적이 1㎡ 넘게 다르면 잇지 않음');
+/* 이번 달 신고 거래 이어 붙이기(12/26 D) */
+{
+  const tx = { comm: [{ date: '20261208', dong: '가나동', jibun: '9901-1', sub: '업무', zone: '일반상업', area: 30, floor: 9, amt: 9900, direct: 0, share: 0 }, { date: '20261210', dong: '마바동', jibun: '9905', sub: '판매', zone: '', area: 15, floor: 1, amt: 3000 }, { date: '20261211', dong: '가나동', jibun: '9**', area: 10, amt: 100 }, { date: '20261101', dong: '가나동', jibun: '9901-1', area: 30, amt: 9000 }],
+    bldg: [{ date: '20261221', dong: '가나동', jibun: '1**', sub: '숙박', zone: '', area: 800, land: 300, amt: 900000 }], indu: [] };
+  const m = CB.mergeTx(Object.assign({}, doc, { to: '202611' }), tx.comm);
+  const A2 = CB.buildings(m, '11680', xy).find(b => b.jibun === '9901-1'), N2 = CB.buildings(m, '11680', xy).find(b => b.jibun === '9905');
+  t(A2.n === 6 && A2.st.last === 20261208 && N2 && N2.n === 1 && m.toDay === '20261210', '구분상가 건물에 이번 달 거래 붙임(없던 건물은 새로, 가린 지번·지난달 거래는 넣지 않음)', [A2.n, A2.st.last, N2 && N2.n]);
+  t(doc.units[0].t.length === 5, '원래 문서는 그대로');
+  const md = CB.mergeDoc(Object.assign({}, doc, { to: '202611', tr: { c: [[20261120, '가나동', '9901-1', '업무', '', 30, null, 3, 9000, 0, 2010]], g: [] } }), tx);
+  t(md.tr.c[0][0] === 20261211 && md.tr.c.length === 4 && md.tr.g[0][0] === 20261221 && md.tr.g[0][2] === '1**' && md.toDay === '20261221', '내 집 상가 화면: 최근 거래 목록 앞에 이번 달 거래(구분·통건물)', md.tr);
+  t(/CB\.mergeDoc\(doc, \{ comm: c \|\| \[\], bldg: b \|\| \[\], indu: i \|\| \[\] \}\)/.test(read('assets/comm-view.js')) && /trade-list\.js\?v=\d+"><\/script>\s*<script src="\.\.\/assets\/comm-bldg\.js\?v=\d+"><\/script>\s*<script src="\.\.\/assets\/comm-view\.js/.test(read('mine/index.html')), '내 집 상가 화면이 같은 함수로 이어 붙임');
+  t(/CB\.mergeTx\(doc, r \|\| \[\]\)/.test(read('map/index.html')), '지도 구분상가 건물도 이번 달 거래까지');
+}
 /* 내 비서 comm_price bldg — 같은 자료·같은 계산 */
 (async () => {
   const E = { loadNR: (f, code) => Promise.resolve(f === 'comm' ? doc : f === 'offi' ? { units: [{ d: '가나동', j: '9901-1', n: '시험타워' }] } : null), CBLD: CB };
@@ -50,7 +63,7 @@ t(CB.jibunFor(jm, { k: 'c', dong: '가나동', date: 20260510, amt: 9000, area: 
   t(AT.DEFS.comm_price.args.bldg && AT.DEFS.comm_price.args.bldg.type === 'str', 'comm_price 인자 bldg');
   /* 화면 연결 */
   const map = read('map/index.html'), asst = read('assistant/index.html'), sw = read('sw.js');
-  t(/<script src="\.\.\/assets\/comm-bldg\.js\?v=1"><\/script>/.test(map) && /<script src="\.\.\/assets\/comm-bldg\.js\?v=1"><\/script>\s*<script src="\.\.\/assets\/asst-tool-comm\.js\?v=3">/.test(asst) && sw.includes("'./assets/comm-bldg.js?v=1'"), '지도·비서 화면에 comm-bldg.js, 미리 저장 목록');
+  t(/<script src="\.\.\/assets\/comm-bldg\.js\?v=\d+"><\/script>/.test(map) && /<script src="\.\.\/assets\/comm-bldg\.js\?v=\d+"><\/script>\s*<script src="\.\.\/assets\/asst-tool-comm\.js\?v=\d+">/.test(asst) && /'\.\/assets\/comm-bldg\.js\?v=\d+'/.test(sw), '지도·비서 화면에 comm-bldg.js, 미리 저장 목록');
   t(/function cEnsure\(gs\)/.test(map) && /J\(DATA \+ 'comm\/' \+ g \+ '\.json'\)/.test(map), '지도: 구 상가 파일(comm) 받아 건물 목록');
   t(/MAP\.zoom\(\) >= 16\) for \(const g in CF\)/.test(map), '지도: 확대 16부터 구분상가 건물 점');
   t(/if \(it\.cb\) return openCommBldgCard\(it\);/.test(map) && /function openCommBldgCard\(b\)/.test(map) && /function cbChart\(\)/.test(map) && /function cbTrades\(\)/.test(map), '건물 카드: 대표 시세·그래프·호실 거래 목록');

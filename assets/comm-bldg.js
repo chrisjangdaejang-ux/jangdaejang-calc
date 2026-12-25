@@ -31,6 +31,42 @@
       last: dates.length ? dates[dates.length - 1] : 0, first: dates.length ? dates[0] : 0, lastAmt: last ? last[3] : null };
   }
 
+  /** 이번 달 신고 거래 이어 붙이기(12/26 값 일치 점검 D) — comm 파일은 지난달(to)까지라, 원자료 tx/comm(trade-list txRow, 지번 공개)의 그 뒤 거래를
+      같은 동·지번 건물에 붙여 새 문서로(없던 건물은 새로). 달별 시세(s)는 그대로(지난달까지), 최근 거래·건수·가운데값에는 들어가요 */
+  function mergeTx(doc, rows) {
+    if (!doc || !Array.isArray(doc.units) || !rows || !rows.length) return doc;
+    const t = String(doc.to || ''); if (!/^\d{6}$/.test(t)) return doc;
+    let y = +t.slice(0, 4), m = +t.slice(4, 6) + 1; if (m > 12) { m = 1; y++; } const from = String(y) + String(m).padStart(2, '0') + '01';
+    const units = doc.units.map(u => Object.assign({}, u, { t: (u.t || []).slice() })), by = new Map(units.map(u => [keyOf(u.d, u.j), u]));
+    let n = 0, last = '';
+    for (const r of rows) {
+      if (!r || String(r.date) < from || !r.jibun || /\*/.test(r.jibun) || !(r.amt > 0) || !(r.area > 0)) continue;
+      const k = keyOf(r.dong, r.jibun); let u = by.get(k);
+      if (!u) { u = { d: r.dong, j: String(r.jibun), u: r.sub || '', lu: r.zone || '', a: r.area, n: 0, t: [] }; by.set(k, u); units.push(u); }
+      u.t.unshift([+String(r.date).slice(0, 8), r.area, r.floor == null ? null : r.floor, r.amt, 0, (r.direct ? 1 : 0) | (r.share ? 2 : 0)]); u.n = (u.n || 0) + 1; n++;
+      if (String(r.date) > last) last = String(r.date);
+    }
+    return n ? Object.assign({}, doc, { units, toDay: last.slice(0, 8), recent: n }) : doc;
+  }
+
+  /** 내 집 상가 화면(comm-view)용: comm 문서에 이번 달 신고 거래를 한꺼번에 — units(구분상가 건물) + tr.c(구분)·tr.g(통건물)·ind.tr(공장·창고) 최근 거래 목록 앞에.
+      tx = {comm, bldg, indu}(trade-list txRow). 줄 모양은 comm tr 과 같게 [계약일, 동, 지번, 용도, 용도지역, 면적, 대지, 층, 금액, 직거래 1|지분 2, 준공] */
+  function mergeDoc(doc, tx) {
+    if (!doc || !tx) return doc;
+    const t = String(doc.to || ''); if (!/^\d{6}$/.test(t)) return doc;
+    let y = +t.slice(0, 4), m = +t.slice(4, 6) + 1; if (m > 12) { m = 1; y++; } const from = String(y) + String(m).padStart(2, '0') + '01';
+    const row = r => [+String(r.date).slice(0, 8), r.dong, String(r.jibun || ''), r.sub || '', r.zone || '', r.area || null, r.land || null, r.floor == null ? null : r.floor, r.amt, (r.direct ? 1 : 0) | (r.share ? 2 : 0), r.by ? +r.by || null : null];
+    const nw = k => (tx[k] || []).filter(r => r && String(r.date) >= from && r.amt > 0).map(row).sort((a, b) => b[0] - a[0] || b[8] - a[8]);
+    const C = nw('comm'), G = nw('bldg'), I = nw('indu');
+    if (!C.length && !G.length && !I.length) return doc;
+    let out = mergeTx(doc, tx.comm || []); out = out === doc ? Object.assign({}, doc) : out;
+    const tr = Object.assign({}, doc.tr || {}); tr.c = C.concat(tr.c || []); tr.g = G.concat(tr.g || []); out.tr = tr;
+    if (doc.ind && I.length) { const it = Object.assign({}, doc.ind.tr || {}); it.c = I.filter(r => !(r[6] > 0)).concat(it.c || []); it.g = I.filter(r => r[6] > 0).concat(it.g || []); out.ind = Object.assign({}, doc.ind, { tr: it }); }
+    const last = [C, G, I].map(a => a.length ? String(a[0][0]) : '').sort().pop();
+    out.toDay = last; out.recentAll = C.length + G.length + I.length;
+    return out;
+  }
+
   /** comm 문서 → 건물 목록 [{kind:'bld', cb:true, key, code, dong, jibun, name, lat, lng, xySrc, use, zone, by, n, st, u}] (위치 없는 건물도 포함 — lat null) */
   function buildings(doc, g, xy) {
     const out = [];
@@ -86,7 +122,7 @@
     }).sort((a, b) => b.n - a.n);
   }
 
-  const API = { PY, xyIndex, buildings, stat, rows, series, jibunMap, jibunFor, find, title, dot, med };
+  const API = { PY, xyIndex, mergeTx, mergeDoc, buildings, stat, rows, series, jibunMap, jibunFor, find, title, dot, med };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_CBLD = API;
 })(typeof window !== 'undefined' ? window : globalThis);
