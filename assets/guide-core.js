@@ -180,6 +180,35 @@
     ['아현', '마포구'], ['공덕', '마포구'], ['상암', '마포구'], ['이촌', '용산구'], ['한남', '용산구'], ['흑석', '동작구'], ['사당', '동작구'], ['길음', '성북구'], ['미아', '강북구'], ['신림', '관악구'], ['봉천', '관악구'],
     ['마곡', '강서구'], ['등촌', '강서구'], ['신도림', '구로구'], ['창동', '도봉구'], ['은평뉴타운', '은평구'], ['불광', '은평구'], ['수색동', '은평구'], ['답십리', '동대문구'], ['청량리', '동대문구'], ['이문동', '동대문구'], ['휘경', '동대문구'],
     ['판교', '성남시 분당구'], ['송도', '연수구'], ['센텀', '해운대구'], ['마린시티', '해운대구']];
+  /* 생활권·신도시 이름 → 법정동(대표 12/26 '광주 상무지구 상가 시세'가 0건으로 끝나던 것 — 실거래 신고는 법정동 기준이라 생활권 이름으로는 못 찾음).
+     공식·공공 자료로 위치를 확인한 것만 넣어요(출처는 각 줄 src). 동 이름은 assets/bjd.json(행정안전부 법정동) 에 있는 것만 — 시험 tools/place-alias-test.js 가 확인.
+     o: [{ code 시·군·구, dongs 법정동(빈 배열 = 시·군·구 전체) }] · 여러 곳(o 둘 이상 또는 dongs 둘 이상)이면 고르게 물어요. no: 이 말 뒤에 오면 생활권 이름이 아님(판교동 = 법정동) */
+  const PLACE_ALIAS = [
+    { w: ['상무지구', '상무신도심', '상무신도시'], o: [{ code: '12240', dongs: ['치평동'] }], wide: '넓게는 유촌동 일대까지 말해요',
+      src: '한국학중앙연구원 광주문화예술인문스토리플랫폼 「상무지구」 — 넓게는 치평동·상무1동·유촌동 일대, 좁게는 치평동(확인 2026-12-26)' },
+    { w: ['판교신도시', '판교테크노밸리', '판교'], no: /^(동|로|역)/, o: [{ code: '41135', dongs: ['삼평동', '백현동', '판교동', '하산운동', '운중동'] }],
+      src: '한국민족문화대백과사전(한국학중앙연구원) 「판교신도시」 — 분당구 삼평동·백현동·판교동·하산운동·운중동 5개 법정동(확인 2026-12-26)' },
+    { w: ['위례신도시', '위례'], o: [{ code: '11710', dongs: ['거여동', '장지동'] }, { code: '41131', dongs: ['창곡동', '복정동'] }, { code: '41450', dongs: ['학암동', '감이동'] }],
+      src: '국토교통부고시 제2025-947호 위례지구 택지개발사업 — 송파구 거여동·장지동, 성남시 수정구 창곡동·복정동, 하남시 학암동·감이동 일원(확인 2026-12-26)' },
+    { w: ['광교신도시', '광교'], no: /^(산|저수지)/, o: [{ code: '41117', dongs: ['이의동', '원천동', '하동'] }, { code: '41465', dongs: ['상현동'] }],
+      src: '경기도 광교택지개발사업 준공 발표(2025.2.6, 서울신문 보도) — 수원시 영통구 이의동·원천동·하동, 용인시 수지구 상현동 일원(확인 2026-12-26)' },
+    { w: ['청라국제도시', '청라지구', '청라'], o: [{ code: '28275', dongs: ['청라동'] }],
+      src: '행정안전부 법정동(assets/bjd.json) 서해구 청라동 · 인천광역시 산업단지 안내 "서해구 파랑로 460(청라동)"(확인 2026-12-26)' },
+    { w: ['동탄신도시', '동탄1신도시', '동탄2신도시'], o: [{ code: '41597', dongs: [] }],
+      src: '화성시 동탄구(2026년 구 설치) — 국토교통부 2026.6.30 보도자료 "동탄구" 표기(확인 2026-12-26)' }];
+  /** 글 안의 생활권 이름 → { w, opts:[{code, dongs}], wide, src } 또는 null */
+  function placeOf(text) {
+    const raw = String(text || '');
+    for (const P of PLACE_ALIAS) for (const w of P.w) {
+      let i = raw.indexOf(w);
+      while (i >= 0) {
+        const pre = raw.slice(0, i), post = raw.slice(i + w.length);
+        if (!/[가-힣A-Za-z0-9]$/.test(pre) || /(광주|성남|분당|수원|용인|하남|송파|인천|화성|서구|서해구)$/.test(pre.replace(/\s/g, ''))) { if (!(P.no && P.no.test(post))) return { w, opts: P.o, wide: P.wide || '', src: P.src }; }
+        i = raw.indexOf(w, i + 1);
+      }
+    }
+    return null;
+  }
   /* 재개발 단계 낱말 → 단계 번호(redev-core STAGES) */
   const STAGE_W = [['관리처분', '8'], ['사업시행', '7'], ['조합설립', '5'], ['추진위', '4'], ['구역지정', '3'], ['정비구역', '3'], ['이주', '9'], ['착공', '10']];
   /** c(띄어쓰기 없는 이름)가 문장 raw 에 낱말 머리로 있는지 — 앞이 한글이 아니거나, 바로 앞이 시·도 이름(서울·경기 …)이면 머리로 봐요 */
@@ -196,6 +225,10 @@
   const RENT_IN = f => rentIntent(f) === 'lease';
   /** 시·군·구 이름에서 '군·시·구'를 떼면 흔한 낱말과 같아지는 것(engine #168 실제 AI 시험 12/10) */
   const BARE_WORD = /^(동안|예산|무주|고령|음성|장수|영동|고성|보성|광양|진도|완도|정선|영양|청양|화순|단양|양구|인제|함평|부여|서천|성주|의성|태안)$/;
+  /* 통합된 시·도의 옛 이름(2026 전남광주통합특별시 — 공개 색인 index.json 의 short 는 '전남광주'뿐): '광주 서구'·'광주광역시 북구'·'전남 순천'을 그 시·도로 읽음
+     (12/26 운영 24턴 시험 '광주 상무지구 상가 시세' — '광주'를 시·도로 못 읽어 서구가 여러 곳 중 하나로 남고, '광주'가 경기 광주시로 잡히던 것). 자료: assets/bjd.json sd['12'] */
+  const SIDO_ALT = { '전남광주통합특별시': ['광주광역시', '전라남도', '광주', '전남'] };
+  const sdIn = (flat, sido, short) => !!((short && flat.indexOf(short) >= 0) || (sido && flat.indexOf(String(sido).replace(/\s/g, '')) >= 0) || (SIDO_ALT[sido] || []).some(a => flat.indexOf(a) >= 0));
   function wordAt(raw, c, sidos) {
     const re = new RegExp(c.split('').map(ch => ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*'), 'g'); let m;
     while ((m = re.exec(raw))) {
@@ -321,14 +354,14 @@
         /* 낱말 머리에서만(engine #168 — '삼성동'의 '성동'을 성동구로 읽던 것): 앞 글자가 한글이면 시·도 이름 뒤('서울성동구')일 때만 */
         if (!wordAt(raw, c, (ctx && ctx.sido) || [])) continue;
         /* 시·도 이름을 함께 썼으면 그 시·도를 먼저(예: '부산 중구') */
-        const sdHit = g.short && flat.indexOf(g.short) >= 0 ? 1 : 0, s2 = c.length * 2 + sdHit * 3 + (c === nm.replace(/\s/g, '') ? 1 : 0);
-        if (!best || s2 > best.sc) best = { sc: s2, code: g.code, name: nm, sido: g.sido, short: g.short };
+        const sdHit = sdIn(flat, g.sido, g.short) ? 1 : 0, s2 = c.length * 2 + sdHit * 3 + (c === nm.replace(/\s/g, '') ? 1 : 0);
+        if (!best || s2 > best.sc) best = { sc: s2, code: g.code, name: nm, sido: g.sido, short: g.short, bare: c === bare && c !== nm.replace(/\s/g, '') };
       }
     }
     /* 시·군·구 이름이 없으면 널리 쓰는 동네 이름(개체 사전 REGION_ALIAS)으로 — '목동'→양천구, '판교'→성남시 분당구 */
     /* 낱말 머리에서만('질문 정리'의 '문정'은 아님), 시·도를 함께 썼으면 그 시·도의 구만('부산 송도'는 인천 연수구가 아님) — Codex P2 */
     if (!best) {
-      const said = ((ctx && ctx.sido) || []).filter(s => flat.indexOf(s.short) >= 0 || flat.indexOf(String(s.name).replace(/\s/g, '')) >= 0).map(s => s.name);
+      const said = ((ctx && ctx.sido) || []).filter(s => sdIn(flat, s.name, s.short)).map(s => s.name);
       const cities = [...new Set(sgg.map(x => String(x.name || '')).filter(n => n.indexOf(' ') > 0).map(n => n.split(' ')[0]))].filter(c => flat.indexOf(c.replace(/시$/, '')) >= 0);
       for (const [w, nm] of REGION_ALIAS) {
         if (!new RegExp('(^|[^가-힣A-Za-z0-9])' + w).test(raw)) continue;
@@ -344,11 +377,26 @@
       try { const HR = root.JDJ_HQ.region(raw, root.JDJ_HQ.DICT), codes = [...new Set(HR.dongs.map(d => d.code).concat(HR.gus.map(g => g.code)))];
         if (codes.length === 1 && !HR.amb.length) { const g = sgg.find(x => x.code === codes[0]); if (g) best = { code: g.code, name: g.name, sido: g.sido, short: g.short }; } } catch (e) {}
     }
+    /* 생활권·신도시 이름(PLACE_ALIAS — '상무지구'·'위례'·'광교'): 시·군·구 이름을 따로 말하지 않았으면(또는 '광주'처럼 꼬리 뗀 이름만) 그 생활권의 시·군·구로.
+       여러 시·군·구에 걸치면 한 곳으로 정하지 않고 고르게(cityChoice) · 결과 out.place 에 법정동 목록·출처 */
+    { const PL = placeOf(raw);
+      if (PL) {
+        const opts = PL.opts.map(o => { const g = sgg.find(x => x.code === o.code); return g ? { code: g.code, name: g.name, sido: g.sido, short: g.short, dongs: o.dongs.slice() } : null; }).filter(Boolean);
+        const inO = best && opts.find(o => o.code === best.code), weak = !best || best.bare || best.sc == null;
+        if (opts.length) {
+          out.place = { w: PL.w, opts: inO ? [inO] : opts, wide: PL.wide, src: PL.src };
+          if (inO) best = { code: inO.code, name: inO.name, sido: inO.sido, short: inO.short };
+          else if (weak && opts.length === 1) best = { code: opts[0].code, name: opts[0].name, sido: opts[0].sido, short: opts[0].short };
+          else if (weak) { best = null; out.cityChoice = { name: PL.w, amb: 1, place: 1, districts: opts.map(g => ({ code: g.code, name: g.name, sido: g.sido, short: g.short })), lab: opts.map(g => `${String(g.name).indexOf(' ') > 0 ? g.name : `${g.short || g.sido} ${g.name}`} ${g.dongs.join('·')}`.trim()) }; }
+          else delete out.place;
+        }
+      }
+    }
     /* 시·도 없이 여러 시·도에 같은 이름이 있는 구만 말하면(남구·중구·강서구·동구…) 한 곳으로 정하지 않고 어느 곳인지 고르게 함
        (Claude 12/14 운영 지역 사전 점검: '남구 아파트 사도 돼?'가 광주 남구로 정해져 규제·시세가 다른 곳으로 계산되던 것) */
     if (best && best.sc != null) {
       const last = String(best.name).split(' ').pop(), city = String(best.name).indexOf(' ') > 0 ? String(best.name).split(' ')[0].replace(/시$/, '') : '';
-      const said = (best.short && flat.indexOf(best.short) >= 0) || (best.sido && flat.indexOf(String(best.sido).replace(/\s/g, '')) >= 0) || (city && flat.indexOf(city) >= 0);
+      const said = sdIn(flat, best.sido, best.short) || (city && flat.indexOf(city) >= 0);
       const same = said ? [] : sgg.filter(g => String(g.name || '').split(' ').pop() === last).sort((a, b) => String(a.code).localeCompare(String(b.code)));
       if (same.length > 1 && /구$/.test(last)) {
         out.cityChoice = { name: last, amb: 1, districts: same.map(g => ({ code: g.code, name: g.name, sido: g.sido, short: g.short })),
@@ -361,7 +409,7 @@
       const choice = cityDistrictChoice(raw, sgg, (ctx && ctx.sido) || []);
       if (choice) out.cityChoice = choice;
     }
-    const sd = ((ctx && ctx.sido) || []).find(s => flat.indexOf(s.short) >= 0 || flat.indexOf(String(s.name).replace(/\s/g, '')) >= 0);
+    const sd = ((ctx && ctx.sido) || []).find(s => flat.indexOf(s.short) >= 0 || flat.indexOf(String(s.name).replace(/\s/g, '')) >= 0) || (best ? null : ((ctx && ctx.sido) || []).find(s => sdIn(flat, s.name, s.short)));
     if (sd) out.sido = sd.name; else if (best) out.sido = best.sido;
     const incomes = ms0.flatMap((m, i) => {
       const label = raw.slice(i ? ms0[i - 1].i + ms0[i - 1].s.length : 0, m.i);
@@ -3209,7 +3257,7 @@
   function gsAsk(why) {
     return (GS_WHY[why] || '') + (why ? '부동산 공시가격 알리미에서 우리 집 공시가격을 확인해 적어 주셔도 돼요. 예: 공시가격 16억' : '종부세·재산세는 시세가 아니라 공시가격으로 계산해요. 단지 이름과 평형을 알려 주시면 국토교통부 공시가격을 찾아 바로 계산해요. 예: 은마 34평 · 공시가격을 아시면 ‘공시가격 16억’처럼 적어 주셔도 돼요');
   }
-  const API = { rateRiseQ: f => RATE_RISE_Q(String(f || '').replace(/\s/g, '')), houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, setCityChoice, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
+  const API = { placeOf, PLACE_ALIAS, rateRiseQ: f => RATE_RISE_Q(String(f || '').replace(/\s/g, '')), houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, setCityChoice, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_GUIDE_CORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);
