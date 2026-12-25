@@ -2038,6 +2038,16 @@ const PUBF = {};
 const pubFile = p => PUBF[p] || (PUBF[p] = J(DATA + p).then(j => { if (!j) delete PUBF[p]; return j; }));
 const ymdK = d => { const t = String(d || ''); return /^\d{8}$/.test(t) ? `${t.slice(0, 4)}.${+t.slice(4, 6)}.${+t.slice(6, 8)}` : /^\d{6}/.test(t) ? `${t.slice(0, 4)}.${+t.slice(4, 6)}월` : ''; };
 let KDSEQ = 0;
+/** 한 건씩 목록이 비었을 때: 목록 범위를 밝히고, 말풍선에 보인 마지막 시세가 있으면 날짜와 함께(12/25 운영 확인 — 제천 오피스텔 말풍선엔 값, 카드엔 '확인되지 않았어요') */
+function kdEmpty(it, deal, src){
+  const dl = ({ s: '매매', j: '전세', w: '월세' })[deal], scope = (String(src).match(/\(([^)]*)\)/) || [])[1] || '';
+  let ref = '';
+  if (it.kind === 'o') {
+    if (deal === 's') { const x = it.sale || it.saleOld; if (x) ref = `${ymL(x.at)} 시세 ${wonM(x.v)}`; }
+    else { const r = K.rentPick(it.rent || [], deal), x = r && (deal === 'j' ? (r.j || r.jOld) : (r.wr ? { at: r.wr.at, dep: r.wd.v, rent: r.wr.v } : r.wOld)); if (x) ref = deal === 'j' ? `${ymL(x.at)} 시세 ${wonM(x.v)}` : `${ymL(x.at)} 시세 보증금 ${wonM(x.dep)} · 월 ${wonM(x.rent)}`; }
+  } else if (it.last && it.last[deal]) { const L = it.last[deal]; ref = `${ymdK(L.d)} 계약 ${deal === 'w' ? `보증금 ${wonM(L.dep)} · 월 ${wonM(L.rent)}` : wonM(L.v)}`; }
+  return `이 ${dl} 목록${scope ? `(${scope})` : ''}에는 계약이 없어요.${ref ? ` 참고로 마지막 ${dl}는 ${ref}이에요.` : ' 거래가 없었거나 아직 모으지 못한 것일 수 있어요.'}`;
+}
 async function kindDeals(it, deal){
   const n = ++KDSEQ, box = () => $('kdB'), alive = () => n === KDSEQ && KSEL === it && box();
   if (box()) box().innerHTML = '<small>불러오는 중이에요…</small>';
@@ -2063,7 +2073,7 @@ async function kindDeals(it, deal){
   if (list === null) { box().innerHTML = '<p class="jps-note">실거래 자료를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; return; }
   box().innerHTML = list.length
     ? `<p class="kdl-c"><b>${list.length.toLocaleString()}건</b> · 가장 최근 ${esc(ymdK(list[0].d))} 계약</p>${K.dealsHtml(list, deal, { show: 8, kind: kd, named })}<p class="jps-note">자료: ${esc(src)}. 해제(취소) 신고 거래는 뺐어요. 최근 한 달 계약은 신고 기간(30일)이라 더 들어올 수 있어요.${esc(extra)}</p>`
-    : `<p class="jps-note">${esc(dl)} 계약이 공개 자료에서 확인되지 않았어요. 거래가 없다는 뜻일 수도, 아직 모으지 못한 것일 수도 있어요.${esc(extra)}</p>`;
+    : `<p class="jps-note">${esc(kdEmpty(it, deal, src))}${esc(extra)}</p>`;
   if (window.JDJ_PRICE) JDJ_PRICE.wireMore(box());
 }
 /** 상가·건물·토지 동 요약 카드 — 숫자는 상가·건물·땅 지도 동 카드와 같은 계산(assets/bldmap-core.js stat·landRows). 지번·건물 이름은 없음(국토교통부가 가림) */
