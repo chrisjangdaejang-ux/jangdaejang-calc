@@ -73,7 +73,7 @@
     const hit = (d, j) => dongOk(d, emd, ri) && normJ(j) === jib;
     const rows = [], names = {}, kinds = {};
     const nm = (n, k) => { const x = String(n || '').replace(/\(\s*(산\s*)?\d+(-\d+)?\s*\)$/, '').trim(); if (x && !/^(산\s*)?\d+(-\d+)?$/.test(x)) names[x] = (names[x] || 0) + 1; kinds[k] = 1; };
-    const S = (t, x) => rows.push(Object.assign({ kind: t }, x));
+    const S = (t, x) => rows.push(Object.assign({ kind: t, loc: 'exact' }, x));   // loc: exact 국토교통부가 지번을 공개한 거래(이 지번과 같음)
     if (VB && Array.isArray(VB.b)) VB.b.forEach(v => { if (!v || !hit(v.d, v.j)) return; nm(v.n, '연립·다세대'); (v.tr || []).forEach(t => { if (Array.isArray(t) && +t[1] > 0) S('연립·다세대', { deal: '매매', date: String(t[0]), amt: +t[1], area: +t[2] || null, floor: t[4] != null && t[4] !== '' ? String(t[4]) : '' }); }); });
     const rent = (doc, k) => { if (!doc || !Array.isArray(doc.units)) return; doc.units.forEach(u => { if (!Array.isArray(u) || !hit(u[0], u[3])) return; nm(u[1], k);
       (Array.isArray(u[10]) ? u[10] : []).forEach(c => { if (!Array.isArray(c) || !(+c[3] > 0)) return; S(k, { deal: +c[4] > 0 ? '월세' : '전세', date: String(c[0]), dep: +c[3], rent: +c[4] || 0, area: +c[1] || null, floor: c[2] != null ? String(c[2]) : '', renew: +c[5] === 1 }); }); }); };
@@ -88,6 +88,34 @@
     const name = Object.keys(names).sort((a, b) => names[b] - names[a])[0] || '';
     return { rows: out, name, kinds: Object.keys(kinds), to: String((RV && RV.to) || (RA && RA.to) || (OF && OF.to) || (CM && CM.to) || '') };
   }
+
+  /* ---------- 3-2. 위치가 확인된 거래(실거래 위치 확인율 연구 담당이 채우는 자리 — 대표 12/26 06:17) ----------
+     지번이 가려진 거래(통건물·단독·공장·토지) 중 '정당하게 확보한 공적 자료'로 거래 대상 필지가 확인된 것만 공개 자료 txloc/{구}.json 에 넣으면
+     이 모듈이 자동으로 '이 건물 실거래'에 합쳐서 보여 줌(상세·내 비서 근거·그래프 모두). 형식(제안):
+       { v, src: [출처 이름…], rows: { 필지고유번호19자리: [[거래 종류('매매'), 계약일 YYYYMMDD, 금액(만 원), 연면적㎡|null, 대지㎡|null, 층|null, 근거 코드], …] } }
+     근거 코드는 연구 담당이 정함(예: 'pub' 공적 자료로 대상 확인). 추정(후보 하나로 좁힌 것)은 여기 넣지 않고 bmap e(추정 위치)로만 — 화면이 '추정 위치'로 따로 보여 줌(대표 12/26 06:27 — 덧붙임 없이 '추정 위치'만).
+     파일이 없으면(지금) 아무것도 하지 않음. */
+  async function confirmedTrades(E, code, pnu) {
+    if (!E || !E.loadNR || !/^\d{5}$/.test(String(code || '')) || !/^\d{19}$/.test(String(pnu || ''))) return [];
+    const doc = await Promise.resolve(E.loadNR('txloc', code)).catch(() => null);
+    const L = doc && doc.rows && Array.isArray(doc.rows[pnu]) ? doc.rows[pnu] : [];
+    return L.filter(r => Array.isArray(r) && +r[2] > 0).map(r => ({ kind: '지번 가림 거래', loc: 'confirmed', how: String(r[6] || ''), deal: String(r[0] || '매매'), date: String(r[1]), amt: +r[2], area: +r[3] || null, land: +r[4] || null, floor: r[5] != null ? String(r[5]) : '' }));
+  }
+
+  /* ---------- 3-3. 이 근처 같은 종류 거래 — 거래 위치가 공개 자료 기반 추정인 것(지도 담당 #680 과 같은 자료·같은 표현) ----------
+     bmap/{구}.json b 줄 중 추정 위치(e — 엔진 estbld 가 후보 하나·검증 정밀도 기준을 넘긴 것만, 약 100m)가 이 필지에서 r m 안인 최근 3년 거래.
+     거래 금액·면적·용도는 국토교통부 신고 값 그대로(확정), 위치만 추정 — 이 필지 거래로 붙이지 않음. */
+  function nearEst(doc, xy, r, to) {
+    if (!doc || !Array.isArray(doc.b) || !okXY(xy)) return [];
+    const D = doc.d || [], U = doc.u || [], Z = doc.z || [], EE = doc.e || [], end = String(doc.to || to || ''), y0 = /^\d{6}/.test(end) ? String(+end.slice(0, 4) - 3) + end.slice(4, 6) + '01' : '0';
+    const out = [];
+    doc.b.forEach(x => { if (!Array.isArray(x) || x.length < 9) return; const e = EE[x[8]]; if (!e || !(+e[0] > 0)) return; if (String(x[1]) < y0) return;
+      const dm = hav(xy, [+e[0], +e[1]]); if (dm > (r || 300)) return;
+      out.push({ loc: 'est', dong: D[x[0]] || '', date: String(x[1]), use: U[x[2]] || '', zone: Z[x[3]] || '', area: +x[4] || null, land: +x[5] || null, amt: +x[6], direct: !!(+x[7] & 1), share: !!(+x[7] & 2), grade: +e[2] || 0, dm }); });
+    return out.sort((a, b) => b.date.localeCompare(a.date));
+  }
+  const LOC_T = { exact: '국토교통부가 지번까지 공개한 거래', confirmed: '공적 자료로 거래 위치 확인', est: '추정 위치', area: '거래 위치: 동 단위 공개(지번 일부 가림)' };
+  const AMT_T = '국토교통부 신고 실거래';
 
   /** 확정 매매 → 연도별 3.3㎡당 가운데값(그래프) */
   function saleTrend(rows) {
@@ -119,7 +147,7 @@
     if (!j0.ok) return { ok: false, why: j0.err === 'nolot' ? 'nolot' : j0.err === 'notfound' || j0.err === 'addr' ? 'notfound' : 'down', label: j0.label || '' };
     const A = AP(), E2 = Object.assign({}, E, { landAddrFull: async () => j0 });
     const label = String(j0.label || P.addr || '');
-    let B = null; try { B = await A.build(label + ' 시세', E2); } catch (e) { B = null; }
+    let B = null; try { B = await A.build(label + ' 시세', E2, { noProp: 1 }); } catch (e) { B = null; }   // noProp: 이 건물 실거래는 아래에서 직접(두 번 읽지 않게)
     const j = (B && B.j) || j0, pp = pnuParts(j.pnu), sgg = (pp && pp.sgg) || j.sgg || '';
     const out = { ok: true, label: label.replace(SIDO_RX, ''), full: label, road: String(j.road || '').replace(SIDO_RX, ''), pnu: pp ? j.pnu : '', jibun: pp ? pp.jibun : '', sgg, emd: j.emd || '', ri: j.ri || '',
       xy: okXY(j.xy) ? j.xy : (P.xy || null), asOf: j.asOf || '', many: !!j.many };
@@ -139,16 +167,18 @@
     const useAll = b ? String(b.use + ' ' + (b.useEtc || '')) : '';
     out.kind = kindAP === 'bldg' && /오피스텔/.test(useAll) ? 'offi' : kindAP;
     /* 이 건물 확정 실거래 */
-    const ex = pp ? await exactTrades(E, sgg, out.emd, out.ri, pp.jibun).catch(() => null) : null;
+    let ex = pp ? await exactTrades(E, sgg, out.emd, out.ri, pp.jibun).catch(() => null) : null;
+    const cf = pp ? await confirmedTrades(E, sgg, j.pnu).catch(() => []) : [];
+    if (cf.length) { ex = ex || { rows: [], name: '', kinds: [], to: '' }; ex.rows = ex.rows.concat(cf).sort((a, b) => b.date.localeCompare(a.date)); if (ex.kinds.indexOf('지번 가림 거래') < 0) ex.kinds.push('지번 가림 거래'); ex.confirmed = cf.length; }
     out.exact = ex && ex.rows.length ? ex : null;
     if (out.exact && !(out.bld && out.bld.name) && ex.name) out.name = ex.name;
     else out.name = out.bld ? out.bld.name : '';
     out.trend = out.exact ? saleTrend(out.exact.rows) : [];
-    if (out.exact) { const ks = out.exact.kinds; out.kind = ks.indexOf('아파트') >= 0 ? 'apt' : ks.indexOf('오피스텔') >= 0 ? 'offi' : ks.indexOf('연립·다세대') >= 0 ? 'villa' : out.kind === 'bldg' ? 'store' : out.kind; }
+    if (out.exact && out.exact.rows.some(r => r.loc === 'exact')) { const ks = out.exact.kinds; out.kind = ks.indexOf('아파트') >= 0 ? 'apt' : ks.indexOf('오피스텔') >= 0 ? 'offi' : ks.indexOf('연립·다세대') >= 0 ? 'villa' : out.kind === 'bldg' ? 'store' : out.kind; }
     /* 아파트 단지는 단지 화면이 더 정확(같은 평형) — 이어 볼 질문 */
     out.danjiAsk = B && B.rewrite ? B.rewrite : '';
     /* 이 동네 같은 종류 거래(지번 가린 종류 — 이 필지 거래 아님)·추정: 집합 건물(아파트·빌라·오피스텔·구분상가)에는 통건물 비교·추정을 붙이지 않음 */
-    const unitBld = out.kind === 'apt' || out.kind === 'villa' || out.kind === 'offi' || !!out.exact;   // 지번이 공개되는 거래가 이 지번에 있으면 집합 건물(한 칸씩 사고파는 건물)
+    const unitBld = out.kind === 'apt' || out.kind === 'villa' || out.kind === 'offi' || !!(out.exact && out.exact.rows.some(r => r.loc === 'exact'));   // 지번이 공개되는 거래가 이 지번에 있으면 집합 건물(한 칸씩 사고파는 건물)
     out.area = null; out.est = null; out.yield = null;
     if (B && B.msgs && !unitBld) {
       const T = (B.msgs[0].hy.tradeTables || []).slice(1);   // [0] 은 필지·건물 정보 표(위 칸들로 따로 보여 줌)
@@ -164,6 +194,10 @@
     /* 주변 교통·개발 */
     const FD = E.future && (E.future.D || (E.future.load ? await Promise.resolve(E.future.load()).catch(() => null) : null));
     out.near = out.xy ? nearPlans(FD, out.xy) : null;
+    /* 이 근처 같은 종류 거래(거래 위치 추정) — 통건물·공장 등 지번 가림 종류의 필지일 때만 */
+    out.nearEst = [];
+    if (out.xy && !unitBld && /^(bldg|indu|land|house)$/.test(kindAP) && E.loadNR) { const bd = await Promise.resolve(E.loadNR('bmap', sgg)).catch(() => null); out.nearEst = nearEst(bd, out.xy, 300); }
+    out.LOC_T = LOC_T; out.AMT_T = AMT_T;
     return out;
   }
 
@@ -172,11 +206,12 @@
     if (!o || !o.ok) return null;
     const ex = o.exact ? o.exact.rows : [];
     return { 지역: String(o.label || '').replace(/\s*(산\s*)?\d.*$/, '') + '(번지 가림)', 종류: o.kind, 건물: o.bld ? { 주용도: o.bld.use, 연면적: o.bld.area, 대지: o.bld.plat, 건폐율: o.bld.bc, 용적률: o.bld.vl, 사용승인: o.bld.year, 층: o.bld.floors } : null,
-      이_건물_확정_실거래: ex.slice(0, 8).map(r => ({ 구분: r.deal, 계약일: r.date, 금액: r.amt || null, 보증금: r.dep || null, 월세: r.rent || null, 전용: r.area })),
+      이_건물_확정_실거래: ex.slice(0, 8).map(r => ({ 구분: r.deal, 계약일: r.date, 금액: r.amt || null, 보증금: r.dep || null, 월세: r.rent || null, 전용: r.area, 위치: LOC_T[r.loc] || '' })),
+      근처_추정_위치_거래: (o.nearEst || []).slice(0, 5).map(r => ({ 계약일: r.date, 금액: r.amt, 대지: r.land, 연면적: r.area, 용도: r.use, 거리_m: r.dm, 금액_구분: '국토교통부 신고 실거래', 위치_구분: '추정 위치(이 필지 거래로 붙이지 않음)' })),
       공시지가: o.lp.slice(-5), 주의: '통건물·단독·공장·토지의 주변 거래는 이 필지 거래가 아님(국토교통부가 지번을 가림)' };
   }
 
-  const API = { parseQ, pnuParts, normJ, dongOk, exactTrades, saleTrend, nearPlans, bound, get, brief };
+  const API = { parseQ, pnuParts, normJ, dongOk, exactTrades, confirmedTrades, nearEst, saleTrend, nearPlans, bound, get, brief, LOC_T, AMT_T };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_PROP = API;
 })(typeof window !== 'undefined' ? window : globalThis);

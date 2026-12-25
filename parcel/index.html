@@ -27,7 +27,7 @@ thead th{background:#f1effa;font-size:13.5px;white-space:nowrap}tbody th{color:#
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.acts a,.acts button{font:inherit;font-weight:800;font-size:15px;border-radius:12px;padding:0 16px;min-height:48px;display:inline-flex;align-items:center;text-decoration:none;cursor:pointer;border:1.5px solid #4433bb;background:#fff;color:#3f33b0}
 .acts .p{background:#4433bb;color:#fff}
 .muted{color:#555c6b;font-size:13px;word-break:keep-all}#status{font-size:15px}
-.sec-area{border-color:#f1dcb4;background:#fffdf8}
+.sec-area{border-color:#f1dcb4;background:#fffdf8}.locl{list-style:none;margin:0 0 8px;padding:8px 11px;background:#fff6e6;border-radius:10px;font-size:14px}.locl b{display:inline-block;min-width:70px;color:#8a5200}
 .cols{display:block}
 [hidden]{display:none!important}
 :focus-visible{outline:3px solid #8473f4;outline-offset:2px}
@@ -81,7 +81,7 @@ thead th{background:#f1effa;font-size:13.5px;white-space:nowrap}tbody th{color:#
   var ASK_TO = aon ? JB.SITE + 'assistant/' : JB.SITE + 'solve/?chat=1';
   var IXP = null;
   var E = { today: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), ixP: function () { return IXP || (IXP = J(RAW + 'index.json')); },
-    loadNR: function (f, c) { return /^(comm|offi|villa|rent|rent\/v|rent\/o)$/.test(f) && /^\d{5}$/.test(String(c)) ? J(RAW + f + '/' + c + '.json') : Promise.resolve(null); },
+    loadNR: function (f, c) { return /^(comm|offi|villa|rent|rent\/v|rent\/o|bmap|txloc)$/.test(f) && /^\d{5}$/.test(String(c)) ? J(RAW + f + '/' + c + '.json') : Promise.resolve(null); },
     future: { load: function () { return J(JB.SITE + 'data/plans/future-plans.json'); } } };
   var o = null; try { o = await PC.get(q, E); } catch (e) { o = null; }
   if (!o || !o.ok) {
@@ -129,7 +129,7 @@ thead th{background:#f1effa;font-size:13.5px;white-space:nowrap}tbody th{color:#
     var body = '<div class="tabs" role="group" aria-label="거래 종류">' + deals.map(function (d, i) { return '<button type="button" data-deal="' + d + '" aria-pressed="' + (i === 0) + '">' + d + ' ' + rows.filter(function (r) { return r.deal === d; }).length + '건</button>'; }).join('') + '</div><div id="exT"></div>';
     var tr = o.trend.filter(function (t) { return t[1] >= 1; });
     if (tr.length >= 2) body += '<p class="h2s" style="margin-top:12px">매매 전용 3.3㎡당 가운데값(연도별)</p>' + chart(tr.map(function (t) { return [t[0], t[2]]; }), function (v) { return won(v); }, '이 건물 매매 연도별 3.3㎡당 가운데값');
-    H.push(sec('s-exact', '이 건물 실거래', '국토교통부가 지번까지 공개하는 거래 중 이 지번과 정확히 같은 거래만 모았어요' + (o.exact.to ? ' · 자료 ' + dKo(o.exact.to) + '까지' : ''), body));
+    H.push(sec('s-exact', '이 건물 실거래', '국토교통부가 지번까지 공개한 거래 중 이 지번과 정확히 같은 거래만 모았어요' + (o.exact.confirmed ? '. [위치 확인]은 지번이 가려진 거래 중 공적 자료로 이 필지 거래임이 확인된 것이에요' : '') + (o.exact.to ? ' · 자료 ' + dKo(o.exact.to) + '까지' : ''), body));
   }
   if (o.danjiAsk) H.push(sec('s-danji', '아파트 단지 시세', '같은 단지·같은 평형 실거래로 보는 게 가장 정확해요', '<div class="acts"><button type="button" class="p" id="danjiGo">' + esc(o.danjiAsk) + ' 보기 ›</button></div>'));
   /* ③ 땅 정보 */
@@ -162,7 +162,11 @@ thead th{background:#f1effa;font-size:13.5px;white-space:nowrap}tbody th{color:#
     var ab = '';
     o.area.forEach(function (T) { ab += '<p class="h2s" style="margin-top:8px"><b>' + esc(T.cap) + '</b></p>' + table(T.head && T.head[0] !== '항목' ? T.head : null, T.rows, T.head && T.head.length > 3) + (T.note ? '<p class="note">' + esc(T.note) + '</p>' : ''); });
     if (o.areaLink) ab += '<div class="acts"><a href="' + esc(JB.SITE + o.areaLink.href) + '">' + esc(o.areaLink.t) + ' ›</a></div>';
-    H.push(sec('s-area', '이 동네 같은 종류 거래', (o.areaKind || '같은 종류') + ' 거래는 국토교통부가 지번을 가려 공개해요. 그래서 이 필지의 거래로 붙이지 않고, 가까운 동네 거래로만 보여 드려요.', ab, 'sec-area'));
+    H.push(sec('s-area', '이 동네 같은 종류 거래', (o.areaKind || '같은 종류') + ' 거래는 국토교통부가 지번을 가려 공개해요. 그래서 이 필지의 거래로 붙이지 않고, 가까운 동네 거래로 보여 드려요.', '<ul class="locl"><li><b>거래 금액</b> 국토교통부 신고 실거래</li><li><b>거래 위치</b> 동 단위 공개(지번 일부 가림)</li></ul>' + ab, 'sec-area'));
+  }
+  if (o.nearEst && o.nearEst.length) {
+    var NE = o.nearEst.slice(0, 8).map(function (r) { return [dKo(r.date), r.use || '-', [r.land ? '대지 ' + area(r.land) : '', r.area ? '연면적 ' + area(r.area) : ''].filter(Boolean).join(' · ') || '-', won(r.amt) + (r.direct ? ' · 직거래' : '') + (r.share ? ' · 지분' : ''), '약 ' + (Math.round(r.dm / 50) * 50 || 50) + 'm']; });
+    H.push(sec('s-nearest', '이 근처 같은 종류 거래(추정 포함)', '이 필지에서 300m 안, 최근 3년 거래예요.', '<ul class="locl"><li><b>거래 금액</b> 국토교통부 신고 실거래</li><li><b>거래 위치</b> 추정 위치</li></ul>' + table(['계약일', '용도', '면적', '거래 금액', '추정 위치까지'], NE, true), 'sec-area'));
   }
   if (o.est) H.push(sec('s-est', '지금 시세 추정', '위 주변 거래로 계산한 범위예요 — 이 필지의 실거래가 아니에요', (o.summary ? '<p>' + esc(o.summary).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>') + '</p>' : '') + table(['방법', '계산', '추정 금액'], o.est.rows, true), 'sec-area'));
   if (o.yield) H.push(sec('s-yield', '월 임대료로 본 값', '연 임대료 ÷ 수익률 — 보증금·공실·관리비는 뺀 단순 계산', table(o.yield.head, o.yield.rows, true)));
@@ -184,7 +188,7 @@ thead th{background:#f1effa;font-size:13.5px;white-space:nowrap}tbody th{color:#
       var multi = o.exact.kinds.length > 1;
       var head = ['계약일'].concat(multi ? ['종류'] : [], ['전용 · 층', cur === '매매' ? '거래 금액' : cur === '전세' ? '보증금' : '보증금 / 월세']);
       var rr = L.slice(0, lim).map(function (r) { var ar = [area(r.area) || '-', r.floor ? r.floor + '층' : ''].filter(Boolean).join(' · ');
-        var money = cur === '매매' ? won(r.amt) + (r.area ? ' (3.3㎡당 ' + won(Math.round(r.amt * 3.305785 / r.area)) + ')' : '') + (r.direct ? ' · 직거래' : '') + (r.share ? ' · 지분' : '') : cur === '전세' ? won(r.dep) + (r.renew ? ' · 갱신' : '') : won(r.dep) + ' / 월 ' + nk(r.rent) + '만 원' + (r.renew ? ' · 갱신' : '');
+        var money = (r.loc === 'confirmed' ? '[위치 확인] ' : '') + (cur === '매매' ? won(r.amt) + (r.area ? ' (3.3㎡당 ' + won(Math.round(r.amt * 3.305785 / r.area)) + ')' : '') + (r.direct ? ' · 직거래' : '') + (r.share ? ' · 지분' : '') : cur === '전세' ? won(r.dep) + (r.renew ? ' · 갱신' : '') : won(r.dep) + ' / 월 ' + nk(r.rent) + '만 원' + (r.renew ? ' · 갱신' : ''));
         return [dKo(r.date)].concat(multi ? [r.kind] : [], [ar, money]); });
       var li = L.slice(0, lim).map(function (r, i) { var x = rr[i]; return '<li><b>' + esc(x[x.length - 1]) + '</b><span>' + esc([x[0]].concat(x.slice(1, x.length - 1)).join(' · ')) + '</span></li>'; }).join('');
       $('exT').innerHTML = '<div class="exPc">' + table(head, rr, false) + '</div><ul class="exMo">' + li + '</ul>' + (L.length > lim ? '<button type="button" class="more" id="exMore">' + (L.length - lim) + '건 더 보기 ›</button>' : '');

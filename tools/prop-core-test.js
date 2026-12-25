@@ -76,6 +76,24 @@ const check = (name, ok, got) => { n++; if (!ok) { fail++; console.log('실패:'
   check('⑥ 지번 없는 자리', (await P.get('@xy:127.1,37.5', Object.assign({}, E2, { landXY: async () => ({ ok: false, err: 'nolot' }) }))).why === 'nolot');
   check('⑥ 못 찾음', (await P.get('가상시 가상구 가상동 1', Object.assign({}, E2, { landAddrFull: async () => ({ ok: false, err: 'notfound' }) }))).why === 'notfound');
 
+  /* ⑥-2 위치 확인 거래(txloc — 연구 담당 자리)·근처 추정 위치 거래(bmap e) */
+  { const PN = '9999910100100990000';
+    const E5 = Object.assign({}, E3, { loadNR: async (f, c) => f === 'txloc' && c === '99999' ? { v: 1, rows: { [PN]: [['매매', '20260801', 150000, 300, 100, null, 'pub']] } }
+      : f === 'bmap' && c === '99999' ? { to: '202611', d: ['가상동'], u: ['제2종근린생활'], z: ['일반상업'], e: [[127.1001, 37.5001, 1, 'p'], [127.2, 37.6, 1, 'p']], b: [[0, 20260501, 0, 0, 300, 100, 120000, 0, 0], [0, 20260401, 0, 0, 300, 100, 99999, 0, 1], [0, 20200101, 0, 0, 300, 100, 88888, 0, 0]] } : null,
+      landAddrFull: async () => Object.assign({}, base, { pnu: PN, xy: [127.1, 37.5], bx: { n: 1, main: { use: '제2종근린생활시설', area: 300, year: 1999, floors: 4, plat: 100 }, tot: 300, plat: 100 } }) });
+    const o5 = await P.get('가상시 가상구 가상동 99', E5);
+    const cr = o5.exact && o5.exact.rows.find(r => r.loc === 'confirmed');
+    check('⑥-2 공적 자료로 위치 확인된 거래는 이 건물 실거래에 [확인] 표시로', cr && cr.amt === 150000 && o5.exact.confirmed === 1, o5.exact);
+    check('⑥-2 근처 추정 위치 거래: 300m 안·최근 3년만', o5.nearEst.length === 1 && o5.nearEst[0].amt === 120000 && o5.nearEst[0].loc === 'est', o5.nearEst);
+    check('⑥-2 금액 확정·위치 추정 문구', P.AMT_T === '국토교통부 신고 실거래' && P.LOC_T.est === '추정 위치');
+    const bf = P.brief(o5); check('⑥-2 AI 근거에 추정 거래는 이 필지 거래 아님으로', bf.근처_추정_위치_거래.length === 1 && /^추정 위치/.test(bf.근처_추정_위치_거래[0].위치_구분), bf); }
+
+  /* ⑥-3 내 비서 parcel_info 근거에도 같은 이 건물 실거래(지번 없이) */
+  { const Bv = await AP.build('가상시 가상구 가상동 12-3 시세', Object.assign({}, E2, { landAddrFull: async () => Object.assign({}, base, { bx: { n: 1, main: { use: '제2종근린생활시설', area: 400, year: 2005, floors: 4, plat: 200 }, tot: 400, plat: 200 } }) }));
+    const v = Bv && Bv.pre && Bv.pre.r.value.이_건물_실거래;
+    check('⑥-3 AI 근거에 이 건물 실거래', v && v.건수 >= 4 && v.최근.every(r => r.위치 === 'exact'), Bv && Bv.pre && Bv.pre.r.value);
+    check('⑥-3 AI 근거에 지번 없음', !/12-3/.test(JSON.stringify(Bv.pre))); }
+
   /* ⑦ 코드 연결 */
   const rd = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const gs = rd('tools/agent-backend.gs');
@@ -90,7 +108,7 @@ const check = (name, ok, got) => { n++; if (!ok) { fail++; console.log('실패:'
   { const est = (mp.match(/function openEstCard[\s\S]*?\n\}/) || [''])[0]; check('⑦ 통건물 추정 카드는 상세로 넘기지 않음', !/jdj_parcel_q/.test(est)); }
   const pg = rd('parcel/index.html');
   check('⑦ 필지 상세가 prop-core 를 씀', /prop-core\.js\?v=\d+/.test(pg) && /PC\.get\(q, E\)/.test(pg));
-  check('⑦ 확정·주변 구분 문구', /이 건물 실거래/.test(pg) && /이 필지의 거래로 붙이지 않고/.test(pg));
+  check('⑦ 확정·주변 구분 문구', /이 건물 실거래/.test(pg) && /이 필지의 거래로 붙이지 않고/.test(pg) && /<b>거래 금액<\/b> 국토교통부 신고 실거래</.test(pg) && /<b>거래 위치<\/b> 추정 위치</.test(pg) && !/실제 건물과 다를 수/.test(pg));
   check('⑦ 화면에 경쟁 서비스 이름 없음', !/(밸류맵|디스코|부동산플래닛|호갱노노|직방|다방|아실)/.test(pg + rd('assets/prop-core.js').replace(/^\/\*[\s\S]*?\*\//, '')));
 
   console.log(`prop-core 시험 ${n - fail}/${n} 통과`);
