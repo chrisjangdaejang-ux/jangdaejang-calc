@@ -15965,7 +15965,7 @@ function llmPayload(kind, tier, input, tools, round, devKey, mode) {
   const v2 = kind === 'chat' && mode === 'v2';   // v212 답변 파이프라인 v2 — 지시문 한 장
   const base = v2 && !(tools && tools.length);   // v213 비교 시험 '일반 AI 기준답'(도구 없는 같은 모델) — 집예보 규칙 없이 일반 상담 지시문(LLM_SYS_BASE)
   const p = { model: LLM_MODEL[tier], instructions: base ? LLM_SYS_BASE : v2 ? LLM_SYS_V2 : LLM_SYS + (kind === 'plan' ? '\n\n' + LLM_PLAN_SYS : ''), input: input, store: false,
-    max_output_tokens: LLM_MAX_OUT[tier], reasoning: { effort: LLM_EFFORT[tier] }, prompt_cache_key: 'jdj-asst-' + kind + (base ? '-base' : v2 ? '-v2' : '-v1'), safety_identifier: devKey };
+    max_output_tokens: LLM_MAX_OUT[tier], reasoning: { effort: LLM_EFFORT[tier] }, prompt_cache_key: 'jdj-asst-' + kind + (base ? '-base' : v2 ? '-v2' : '-v1') };   // 12/25 calc #654: 기기 가명(safety_identifier)은 OpenAI 로 보내지 않음 — 처리방침 #asstai '기기 번호는 OpenAI 로 보내지 않습니다'와 일치(필요한 것만 밖으로). devKey 는 회사 서버의 이용 횟수 세기에만
   if (LLM_EFFORT[tier] !== 'none') p.include = ['reasoning.encrypted_content'];   // store:false 에서 도구 왕복할 때 추론 항목을 다시 보내야 해서(공식 문서)
   if (kind === 'plan') p.text = { format: { type: 'json_schema', name: 'jdj_plan', strict: true, schema: LLM_PLAN_SCHEMA } };
   else if (tools && tools.length) { p.tools = tools; p.parallel_tool_calls = true; p.tool_choice = round >= LLM_ROUNDS ? 'none' : 'auto'; }   // v212 도구 없는 비교 시험(일반 AI 기준답)이면 도구 칸 없이
@@ -16010,7 +16010,7 @@ function webListPayload(q, ctx, devKey) {
   const t = '<요청>' + String(q || '').slice(0, 300) + '</요청>' + (ctx ? '\n<조건>' + String(ctx).slice(0, 400) + '</조건>' : '');
   return { model: LLM_MODEL.luna, instructions: WEB_LIST_SYS, input: [{ role: 'user', content: [{ type: 'input_text', text: t }] }], store: false,
     tools: [{ type: 'web_search', user_location: { type: 'approximate', country: 'KR' } }], tool_choice: 'auto', max_tool_calls: WEB_MAX_SEARCH,
-    max_output_tokens: 1800, reasoning: { effort: 'low' }, text: { format: { type: 'json_schema', name: 'jdj_web_list', strict: true, schema: WEB_LIST_SCHEMA } }, safety_identifier: devKey };
+    max_output_tokens: 1800, reasoning: { effort: 'low' }, text: { format: { type: 'json_schema', name: 'jdj_web_list', strict: true, schema: WEB_LIST_SCHEMA } } };   // 12/25 #654: safety_identifier 보내지 않음(위 llmPayload 와 같음)
 }
 /** 응답 → { items[≤6], note, n(검색 횟수), tin, tcin, tout } — 전화번호·지번 지우고 http(s) 주소 없는 줄 버림 */
 function webListRead(j) {
