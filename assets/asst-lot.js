@@ -1,0 +1,102 @@
+/* 지번으로 건물 찾기 — 대표 12/25 13:17 "빌라 이름이 없으면 지번으로 표기하고, 그 지번으로 검색되게"
+   찾기 함수 find(E, q) 는 AI 비서 도구(lot_lookup)와 지도·검색창이 함께 쓰도록 화면 의존 없이(자료 창구 E.loadNR 만).
+     q = { code: 시·군·구 코드 5자리, dong: '상계동', main: 본번, sub: 부번(없으면 ''), san: 산 지번 여부 }
+     자료: 같은 시·군·구의 연립·다세대 전월세(rent/v) · 오피스텔 전월세(rent/o) · 아파트 전월세(rent) · 연립·다세대 매매 건물 카드(villa b[])
+     → { exact: [건물…], same_main: [부번만 다른 건물…] } — 부번까지 맞으면 exact, 본번만 말했으면 same_main 후보(되묻기용)
+   건물 하나: { kind, dong, jibun, name(이름이 없으면 ''), label('동 + 지번' 또는 '동 + 이름(지번)'), area_bands[], jeonse{v,n,from,to}, wolse{dep,rent,n}, sale{v,n,last}, at }
+   금액 만 원. 전세 대표값은 최근 6개월 월세 0 이 명시된 신규 계약 2건 이상일 때만(1건이면 사례로만) — 매매 후보 전세와 같은 기준. 실제 지번은 코드에 고정하지 않음(시험은 가상 지번).
+   브라우저 window.JDJ_XLOT · node require. 시험: node tools/asst-lot-test.js */
+(function (root) {
+  'use strict';
+  const req = p => (typeof require === 'function' ? (() => { try { return require(p); } catch (e) { return null; } })() : null);
+  const won = m => { m = Math.round(+m || 0); const e = Math.floor(m / 1e4), r = m % 1e4; return !m ? '0원' : e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`; };
+  const med = a => { const b = a.slice().sort((x, y) => x - y), k = b.length >> 1; return !b.length ? null : b.length % 2 ? b[k] : Math.round((b[k - 1] + b[k]) / 2); };
+  const dKo = d => { const s = String(d || ''); return /^\d{8}$/.test(s) ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6, 8)}` : s; };
+
+  /** '123-45'·'123번지'·'산 23-1'·'123' → { main, sub, san } | null */
+  function parseJibun(s) {
+    const m = /(산\s*)?(\d{1,5})(?:\s*-\s*(\d{1,4}))?\s*(?:번지)?/.exec(String(s || ''));
+    if (!m) return null;
+    return { san: !!m[1], main: String(+m[2]), sub: m[3] ? String(+m[3]) : '' };
+  }
+  /** 사용자 글에서 '동 이름 + 지번' 찾기('○○동 123-45 전세' → { dong:'○○동', main:'123', sub:'45' }) — 동 바로 뒤 지번만(층·호·금액과 헷갈리지 않게) */
+  function lotInText(t) {
+    const m = /([가-힣0-9]{1,10}(?:동|가|리|읍|면))\s*(산\s*)?(\d{1,5})(?:\s*-\s*(\d{1,4}))?(?:\s*번지)?(?![\d억만천원평㎡층호]|\s*(?:억|만|천|원|평|㎡|층|호|동\b))/.exec(String(t || ''));
+    if (!m) return null;
+    return { dong: m[1], san: !!m[2], main: String(+m[3]), sub: m[4] ? String(+m[4]) : '' };
+  }
+  const normJ = j => { const p = parseJibun(j); return p ? (p.san ? '산' : '') + p.main + (p.sub && p.sub !== '0' ? '-' + p.sub : '') : ''; };
+  const mainOf = j => { const p = parseJibun(j); return p ? (p.san ? '산' : '') + p.main : ''; };
+
+  /** 전월세 계약 목록 u[10] = [계약일, 전용, 층, 보증금, 월세, 0 신규·1 갱신·2 미기재, …] → 최근 6개월 전세 대표값·월세 */
+  function leaseOf(list, to) {
+    if (!Array.isArray(list) || !/^\d{6}$/.test(String(to || ''))) return {};
+    const y = +String(to).slice(0, 4), m = +String(to).slice(4, 6), from = (m > 5 ? y * 100 + m - 5 : (y - 1) * 100 + m + 7) * 100 + 1, toN = +to * 100 + 31;
+    const z = x => x !== null && x !== '' && x !== undefined && Number.isFinite(+x) && +x === 0;
+    const rec = list.filter(c => Array.isArray(c) && +c[0] >= from && +c[0] <= toN && +c[3] > 0);
+    const js = rec.filter(c => z(c[4])), nw = js.filter(c => +c[5] === 0 && c[5] !== null && c[5] !== ''), ws = rec.filter(c => +c[4] > 0);
+    const out = {};
+    if (nw.length >= 2) out.jeonse = { v: med(nw.map(c => +c[3])), n: nw.length, from: String(Math.min(...nw.map(c => +c[0]))), to: String(Math.max(...nw.map(c => +c[0]))) };
+    else if (nw.length === 1) out.jeonse_one = { dep: +nw[0][3], date: String(nw[0][0]) };
+    if (js.length && !out.jeonse) out.jeonse_all = { v: med(js.map(c => +c[3])), n: js.length, note: '신규·갱신·미기재가 섞인 전세 계약 — 대표값 아님' };
+    if (ws.length) out.wolse = { dep: med(ws.map(c => +c[3])), rent: med(ws.map(c => +c[4])), n: ws.length };
+    out.last = rec.length ? String(Math.max(...rec.map(c => +c[0]))) : '';
+    return out;
+  }
+
+  async function find(E, q) {
+    if (!E || !E.loadNR || !q || !/^\d{5}$/.test(String(q.code || '')) || !q.main) return { ok: false, why: 'args' };
+    const want = (q.san ? '산' : '') + String(+q.main) + (q.sub && q.sub !== '0' ? '-' + String(+q.sub) : ''), wantMain = (q.san ? '산' : '') + String(+q.main);
+    const dongOk = d => !q.dong || String(d || '') === q.dong || String(d || '').replace(/\d+가$/, '') === String(q.dong).replace(/\d+가$/, '');
+    const load = f => Promise.resolve(E.loadNR(f, q.code)).catch(() => null);
+    const [RV, RO, RA, VB] = await Promise.all([load('rent/v'), load('rent/o'), load('rent'), load('villa')]);
+    const B = new Map();
+    const realName = (name, jibun) => name && name !== jibun && !/^(산\s*)?\d+(-\d+)?$/.test(String(name).trim()) ? String(name).trim() : '';   // 엔진은 이름 없는 건물의 이름 칸에 지번을 넣음
+    const put = (kind, dong, jibun, name) => { const nm = realName(name, jibun), k = [kind, dong, normJ(jibun), nm].join('|'); if (!B.has(k)) B.set(k, { kind, dong, jibun: normJ(jibun), name: nm, bands: [] }); return B.get(k); };
+    const scanRent = (doc, kind) => { if (!doc || !Array.isArray(doc.units)) return; const to = String(doc.to || '');
+      doc.units.forEach(u => { if (!Array.isArray(u) || !dongOk(u[0])) return; const j = normJ(u[3]); if (!j || (j !== want && mainOf(j) !== wantMain)) return;
+        const b = put(kind, u[0], u[3], u[1]); b.bands.push({ band: u[2], area: +u[4] || undefined, lease: leaseOf(u[10], to) }); }); };
+    scanRent(RV, '연립·다세대'); scanRent(RO, '오피스텔'); scanRent(RA, '아파트');
+    if (VB && Array.isArray(VB.b)) VB.b.forEach(v => { if (!v || !dongOk(v.d)) return; const j = normJ(v.j); if (!j || (j !== want && mainOf(j) !== wantMain)) return;
+      const b = put('연립·다세대', v.d, v.j, v.n); const tr = Array.isArray(v.tr) ? v.tr : []; const recent = tr.filter(t => +t[0] >= (+String(tr[0] && tr[0][0] || 0).slice(0, 4) - 1) * 10000);
+      b.sale = { last: { date: String(v.dt || (tr[0] && tr[0][0]) || ''), price: +v.p || (tr[0] && +tr[0][1]) || 0, area: +v.a || undefined, floor: v.f }, n: tr.length, med_recent: recent.length >= 2 ? med(recent.map(t => +t[1])) : undefined, recent_n: recent.length, built: v.y || undefined, type: v.t || undefined }; });
+    const all = [...B.values()].map(b => { const label = `${b.dong} ${b.name ? `${b.name}(${b.jibun})` : b.jibun}`; return Object.assign(b, { label, no_name: !b.name }); });
+    const exact = all.filter(b => b.jibun === want), same = all.filter(b => b.jibun !== want && mainOf(b.jibun) === wantMain);
+    return { ok: true, want, exact, same_main: same, to: String((RV && RV.to) || (RA && RA.to) || '') };
+  }
+
+  /* ---------- AI 비서 도구 ---------- */
+  const rowOf = b => {
+    const bs = b.bands.map(x => { const L = x.lease || {}, parts = [];
+      if (L.jeonse) parts.push(`전세 신규 ${L.jeonse.n}건 중간값 ${won(L.jeonse.v)}(${dKo(L.jeonse.from)}~${dKo(L.jeonse.to)})`);
+      else if (L.jeonse_one) parts.push(`전세 신규 1건 ${won(L.jeonse_one.dep)}(${dKo(L.jeonse_one.date)} — 사례)`);
+      else if (L.jeonse_all) parts.push(`전세 ${L.jeonse_all.n}건 ${won(L.jeonse_all.v)}(신규·갱신 섞임 — 대표값 아님)`);
+      if (L.wolse) parts.push(`월세 ${L.wolse.n}건 보증금 ${won(L.wolse.dep)}·월 ${L.wolse.rent}만 원(중간값)`);
+      return `${x.band}${x.area ? `(전용 ${x.area}㎡)` : ''}: ${parts.join(' · ') || '최근 6개월 전월세 계약 없음'}`; });
+    const s = b.sale ? `매매 마지막 ${dKo(b.sale.last.date)} ${won(b.sale.last.price)}${b.sale.last.area ? `(전용 ${b.sale.last.area}㎡)` : ''}${b.sale.med_recent ? ` · 최근 1년 ${b.sale.recent_n}건 중간값 ${won(b.sale.med_recent)}` : ''}` : '';
+    return `${b.label} [${b.kind}${b.no_name ? ' · 건물 이름 없음 — 지번으로 표시' : ''}] ${bs.join(' / ')}${s ? ' / ' + s : ''}`;
+  };
+  async function lotLookup(a, E) {
+    const X = root.JDJ_ADATA || req('./asst-data-tools.js');
+    const IX = E && (E.ix || (E.ixP ? await E.ixP().catch(() => null) : null));
+    const R = X && X.regionOf ? X.regionOf({ region: [a.region, a.dong].filter(Boolean).join(' '), code: a.code }, E, IX) : (a.code ? { code: a.code } : null);
+    if (!R || !R.code) return { ok: false, why: 'need', need: ['region'], ask: { key: 'region', t: '어느 시·군·구의 지번인가요? (예: 노원구 상계동)', why: '이걸 여쭤보는 이유: 같은 동 이름·같은 지번이 다른 구에도 있어요' } };
+    const J = parseJibun(a.jibun); if (!J) return { ok: false, why: 'need', need: ['jibun'], ask: { key: 'jibun', t: '지번(번지)을 알려 주세요. 예: ○○동 123-4', why: '이걸 여쭤보는 이유: 같은 동 안에서도 번지마다 건물이 달라요' } };
+    const r = await find(E, { code: R.code, dong: a.dong || '', main: J.main, sub: J.sub, san: J.san });
+    if (!r.ok) return { ok: false, why: 'nodata' };
+    const where = `${R.name || ''} ${a.dong || ''} ${r.want}`.replace(/\s+/g, ' ').trim();
+    if (r.exact.length) return { ok: true, value: { head: `${where} — 집예보 실거래 자료에서 찾은 건물 ${r.exact.length}곳`, items: r.exact.map(b => ({ label: b.label, kind: b.kind, name: b.name, no_name: b.no_name, bands: b.bands, sale: b.sale })), rows: r.exact.map(rowOf), other_lots: r.same_main.length ? r.same_main.slice(0, 8).map(b => b.label) : undefined },
+      basis: r.exact.map(rowOf).slice(0, 6), asOf: r.to ? [`전월세 ${r.to.slice(0, 4)}년 ${+r.to.slice(4, 6)}월까지`] : [], src: [{ t: '국토교통부 실거래가 공개시스템(연립·다세대·오피스텔·아파트 전월세·매매)', url: 'https://rt.molit.go.kr/' }],
+      assume: ['전세 대표값은 최근 6개월 신규 계약(월세 0) 2건 이상일 때만이에요 — 1건이면 사례, 갱신이 섞이면 대표값 아님', '실거래 신고 자료라 지금 나와 있는 매물·호가와 달라요'] };
+    if (r.same_main.length) return { ok: false, why: 'need', need: ['pick'], value: { head: `${where} — 부번까지 맞는 건물은 없고, 같은 본번(${mainOf(r.want)}) 건물이 ${r.same_main.length}곳 있어요`, candidates: r.same_main.slice(0, 10).map(b => ({ label: b.label, kind: b.kind, no_name: b.no_name })) },
+      ask: { key: 'pick', t: `같은 본번(${mainOf(r.want)}번지)에 건물이 여러 곳이에요. 어느 건물인가요? ${r.same_main.slice(0, 5).map(b => b.label).join(' · ')}`, why: '이걸 여쭤보는 이유: 부번(○○-△△의 △△)마다 다른 건물이라 전세·매매 금액이 달라요' } };
+    return { ok: false, why: 'gap', value: { head: `${where} — 집예보 실거래 자료(연립·다세대·오피스텔·아파트 전월세·매매)에 이 지번 건물이 없어요`, next: '단독·다가구라면 단독·다가구 시세(house_lease)로, 땅·건물 공적 정보는 parcel_info 로 확인할 수 있어요' } };
+  }
+  const DEFS = {
+    lot_lookup: { t: '지번으로 건물 찾기 — 그 지번 건물의 전세·월세·매매 실거래', d: '사용자가 지번(번지)으로 건물을 물을 때("○○동 123-45 전세 얼마야?", 이름 없는 빌라). region 시·군·구, dong 동, jibun 사용자가 말한 지번 그대로(본번-부번 · 산 지번). 부번까지 맞으면 그 건물 자료, 본번만 맞으면 후보(need pick)를 보여 주고 되물으세요. 건물 이름이 없으면 결과의 label(동 + 지번)로 부르세요.',
+      args: { region: { type: 'str' }, dong: { type: 'str' }, jibun: { type: 'str', req: 1 }, code: { type: 'code' } }, run: lotLookup }
+  };
+  const API = { DEFS, find, parseJibun, lotInText, leaseOf, lotLookup, normJ };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  root.JDJ_XLOT = API;
+})(typeof window !== 'undefined' ? window : globalThis);

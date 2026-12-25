@@ -116,7 +116,7 @@
     }
     /* 도구가 돌려준 화면 재료(표 tbl·tbl2·접기 fold·후속 단추 quick·최근 거래 표 tradeTables·그래프 charts·계산표 calcViews)를 v1 과 같은 칸으로 — AI 글 아래에 같은 렌더러가 그림.
        숫자는 도구 결과 그대로라 AI 글(숫자 검사 통과)과 같은 출처. 계산표는 사용자가 계산을 물었을 때만(대표 12/23 22:46) */
-    const TB_TOOLS = { budget_search: 1, cy_rules: 1, cy_scores: 1, redev_pick: 1, cy_notices: 1, cy_nearby: 1, switch_recommend: 1, region_rank: 1, nonres_rank: 1, region_lease: 1, area_trades: 1, market_lookup: 1, cy_special: 1 };
+    const TB_TOOLS = { closing_costs: 1, budget_search: 1, cy_rules: 1, cy_scores: 1, redev_pick: 1, cy_notices: 1, cy_nearby: 1, switch_recommend: 1, region_rank: 1, nonres_rank: 1, region_lease: 1, area_trades: 1, market_lookup: 1, cy_special: 1 };
     /* 같은 계산 카드가 3장 이상(후보마다 취득세 등 — 5차 뒤 운영 J1·J4 '취득세까지 포함하면?'에 카드 5~6장이 이어져 4,000자)이면 첫 장(계산 과정)만 카드로 두고
        전부를 한 표로(입력 중 서로 다른 칸 + 결과 — 숫자는 카드 값 그대로, 계산 새로 하지 않음). 표 칸이 이미 차 있으면 그대로 둠 */
     /* 계산 카드 관련성(6차 J4#2 '전세 끼고 사면 얼마?'에 AI 가 부른 '조건에 맞는 단지 183곳' 카드가 붙던 것 — AI 가 고른 도구라도 답과 질문에 쓰이지 않은 카드는 붙이지 않음).
@@ -165,7 +165,8 @@
     /* 이 대화에서 찾은 후보(단지 이름 → 도구 값) — 세금·비용 도구의 가격·면적·전세는 이 값으로(7차 운영 V-G1#3: 엑스포 매매 5억 3,600만 원 대신 예산 6억을 넣어 계산).
        화면 안에만(저장·전송 안 함 — 다음 턴 자료에는 이름·가격·면적·전세 대표값 요약만) */
     const CANDS = new Map();
-    const candPut = results => (results || []).forEach(x => { if (!x || x.tool !== 'budget_search' || !x.r || !x.r.value || !Array.isArray(x.r.value.items)) return;
+    let LASTC = [];   // 가장 최근 후보 찾기 결과의 후보 순서(후보 전부 계산 — closing_costs all)
+    const candPut = results => (results || []).forEach(x => { if (!x || x.tool !== 'budget_search' || !x.r || !x.r.value || !Array.isArray(x.r.value.items)) return; LASTC = x.r.value.items.filter(it => it && typeof it.apt === 'string' && +it.price > 0).map(it => it.apt.trim());
       x.r.value.items.forEach(it => { if (!it || typeof it.apt !== 'string' || !(+it.price > 0)) return; const k = it.apt.trim(); const prev = CANDS.get(k);
         CANDS.set(k, { apt: k, dong: it.dong || '', code: it.code || '', price: +it.price, area: +it.area || undefined, jeonse_med: it.jeonse_med != null ? +it.jeonse_med : undefined, one: it.jeonse_one && +it.jeonse_one.dep > 0 ? +it.jeonse_one.dep : undefined, dup: !!(prev && (prev.dong !== (it.dong || '') || prev.code !== (it.code || ''))) }); }); });
     const candLine = () => { const a = [...CANDS.values()].filter(c => !c.dup).slice(-10); return a.length ? '이 대화의 후보(도구 값 — 세금·비용 계산은 이 가격·면적·전세로): ' + JSON.stringify(a.map(c => ({ apt: SAFE(c.apt), dong: c.dong ? SAFE(c.dong) : undefined, area: c.area, price: c.price, jeonse_med: c.jeonse_med }))) : ''; };   // 직전 답의 { key: 답 앞부분, ctx: 도구·조건·후보 요약 } — 이 대화 화면 안에서만(저장 안 함)
@@ -182,7 +183,7 @@
       if (x.args && x.args.danji && typeof x.args.danji === 'object' && typeof x.args.danji.apt === 'string') a.danji = { code: /^\d{5}$/.test(String(x.args.danji.code || '')) ? String(x.args.danji.code) : undefined, dong: typeof x.args.danji.dong === 'string' ? SAFE(x.args.danji.dong).slice(0, 12) : undefined, apt: SAFE(x.args.danji.apt) };   // 단지 이름·시군구 코드·동만(지번·호수 없음) — 다음 턴에 recent_trades 를 바로 부를 수 있게
       /* 단지 하나 결과(recent_trades 등)의 핵심 값 — 매매 중간값·같은 평형 전세·전세가율·세액 합계(5차 뒤 운영 J2 3번째 턴: 직전 답의 전세 중간값이 자료에 없어 AI 가 단지를 다시 찾다 왕복이 끝나던 것) */
       const kv = {}; if (!its && x.tool !== 'parcel_info') { ['apt', 'band', 'area', 'price', 'at', 'jeonse', 'jeonseAt', 'total', 'acq_total'].forEach(k => { const z = v[k]; if (typeof z === 'number' && Number.isFinite(z)) kv[k] = z; else if (typeof z === 'string' && z && z.length <= 20) kv[k] = SAFE(z); }); if (v.jeonseRatio && Number.isFinite(+v.jeonseRatio.pct)) kv.jr_pct = +v.jeonseRatio.pct; if (v.cash && typeof v.cash === 'object') ['jeonse', 'gap', 'cash_with_acq', 'cash_with_all'].forEach(k => { if (Number.isFinite(+v.cash[k])) kv[k] = +v.cash[k]; }); }   // 전세 끼고 필요한 현금(closing_costs cash — 도구가 더한 값)
-      return `${x.tool} ${JSON.stringify(a)} → ${(x.tool === 'parcel_info' ? '' : mask(String(v.head || (x.r.basis || [])[0] || '')).replace(/(산\s*)?\d+\s*-\s*\d+|(산\s*)?\d+\s*(번지|호)|\d+\s*동\s*\d+\s*호?|\d{3,4}\s*호/g, '○')).slice(0, 160)}${Object.keys(kv).length ? ' · 값 ' + JSON.stringify(kv) : ''}${its ? ' · 후보 ' + JSON.stringify(its) : ''}${v.gap_rank && typeof v.gap_rank === 'object' ? ' · 갭 순위(도구 계산 — 신규 전세 대표값 있는 후보만) ' + JSON.stringify({ ranked_n: v.gap_rank.ranked_n, of: v.gap_rank.of, total_found: v.gap_rank.total_found, one_case_n: v.gap_rank.one_case_n, none_n: v.gap_rank.none_n, top: (v.gap_rank.top || []).map(g => ({ apt: SAFE(g.apt || ''), area: g.area, price: g.price, jeonse_med: g.jeonse_med, jeonse_n: g.jeonse_n, gap_real: g.gap_real })) }) : ''}`;   // 이어 묻기 '그중 제일 적게 드는 곳은?'(독립 검증 08:33 V-G4#2) — 후보 6곳 요약만으로 비교하지 않게
+      return `${x.tool} ${JSON.stringify(a)} → ${(x.tool === 'parcel_info' ? '' : mask(String(v.head || (x.r.basis || [])[0] || '')).replace(/(산\s*)?\d+\s*-\s*\d+|(산\s*)?\d+\s*(번지|호)|\d+\s*동\s*\d+\s*호?|\d{3,4}\s*호/g, '○')).slice(0, 160)}${Object.keys(kv).length ? ' · 값 ' + JSON.stringify(kv) : ''}${its ? ' · 후보 ' + JSON.stringify(its) : ''}${v.all && Array.isArray(v.rows) ? ' · 후보 전부 계산(도구 값) ' + JSON.stringify(v.rows.slice(0, 20).map(r0 => { const o1 = (v.owns && v.owns[0] && v.owns[0].own) || 'none', b = (r0.by_own || {})[o1] || {}; return { apt: SAFE(r0.apt), price: r0.price, gap: r0.gap, own: o1, cash_with_acq: b.cash_with_acq, cash_with_all: b.cash_with_all, acq_total: b.acq_total }; })) : ''}${v.gap_rank && typeof v.gap_rank === 'object' ? ' · 갭 순위(도구 계산 — 신규 전세 대표값 있는 후보만) ' + JSON.stringify({ ranked_n: v.gap_rank.ranked_n, of: v.gap_rank.of, total_found: v.gap_rank.total_found, one_case_n: v.gap_rank.one_case_n, none_n: v.gap_rank.none_n, top: (v.gap_rank.top || []).map(g => ({ apt: SAFE(g.apt || ''), area: g.area, price: g.price, jeonse_med: g.jeonse_med, jeonse_n: g.jeonse_n, gap_real: g.gap_real })) }) : ''}`;   // 이어 묻기 '그중 제일 적게 드는 곳은?'(독립 검증 08:33 V-G4#2) — 후보 6곳 요약만으로 비교하지 않게
     }).join('\n').slice(0, 2400);
     async function handle(text, hst, info) {
       info = info || {};
@@ -234,6 +235,10 @@
           const rf = regionFix(args.region); if (rf) { args.region = rf.region; if (T.TOOLS[name].args.dong && !args.dong) args.dong = rf.dong; else if (!T.TOOLS[name].args.dong) args.region = rf.region + ' ' + rf.dong; }
         }   // 청약 가점 범위(14~76점 등)도 사용자가 대충을 원할 때만 — 아니면 빠진 항목을 물음(ChatGPT 18:33 반례)   // '경우별 비교'(1·2·3주택 표)는 가정이 아니라 비교 — 통과
         /* 주소 번지: 서버가 AI 에 보내기 전 번지를 ○로 가림(개인정보) → 조회는 이 기기에서 사용자가 쓴 원래 주소로(v1 과 같은 방식 · 12/24 v2 매트릭스 '회진리 산 23번지'가 '주소를 찾지 못했어요') */
+        /* 지번으로 건물 찾기(대표 12/25 13:17): 서버가 AI 에 보내기 전 번지를 ○로 가리므로, 지번은 이 기기에서 사용자가 쓴 원래 글에서 — 동 바로 뒤 지번만(이번 문장 → 없으면 대화 앞 문장) */
+        if (name === 'lot_lookup') { const LT = root.JDJ_XLOT || (typeof require === 'function' ? (() => { try { return require('./asst-lot.js'); } catch (e) { return null; } })() : null);
+          const L = LT && LT.lotInText ? [t].concat(uAll.slice().reverse()).map(x => LT.lotInText(x)).find(Boolean) : null;
+          if (L) { args.jibun = (L.san ? '산 ' : '') + L.main + (L.sub ? '-' + L.sub : ''); if (!args.dong) args.dong = L.dong; } else if (!/\d/.test(String(args.jibun || ''))) delete args.jibun; }
         if (name === 'parcel_info') { const AP = root.JDJ_APARCEL || (typeof require === 'function' ? (() => { try { return require('./asst-parcel.js'); } catch (e) { return null; } })() : null);
           const pp = AP && ((AP.want && AP.want(t)) || (AP.parse && AP.parse(t))); if (pp && pp.addr) args.addr = pp.addr; }
         /* 후보 이름이 온 세금·비용 계산은 그 후보의 도구 값으로(값의 출처 = 도구 결과): 가격·면적, 부대비용의 전세는 신규 대표값(사례 1건·지어낸 값이면 뺌).
@@ -258,6 +263,29 @@
         /* 시·군·구 이름만 온 세금·비용 도구(7차 사전 J5#3: gu '노원구'만 넣어 시·도를 몰라 조정대상지역 '아니요'로 1% — 같은 대화 앞 답은 8%): 법정동 사전으로 코드 하나면 code 채움(같은 이름 구가 여럿이면 대화 지역·질문으로 가림, 그래도 여럿이면 그대로) */
         if (T.TOOLS[name].args && T.TOOLS[name].args.code && !args.code && typeof args.gu === 'string' && args.gu.trim()) { const cd = guCode(args.gu, [args.region, talkRegion, t].filter(Boolean).join(' ')); if (cd) args.code = cd; }
         /* 부대비용에서 빠진 것이 집 수(own)뿐이면 없음·1채·2채 이상을 모두 계산해 표 재료로(취득세 경우별과 같은 방식 — 한 가정으로 결론 내지 않음) */
+        /* 후보 전부 계산(7차·8차 '후보 전부 비교해 줘'가 한 턴 6곳에서 멈추던 것 — 한 왕복 도구 6개·한 턴 closing_costs 6회): all=y 이면 이 대화 최근 후보 전부를
+           화면이 같은 도구(closing_costs)로 한 번에 계산해 한 결과로 — 가격·면적·전세 대표값은 후보의 도구 값, 집 수를 모르면 없음·1채·2채 이상 경우별 */
+        if (name === 'closing_costs' && (args.all === 'y' || args0 && args0.all === 'y') && LASTC.length) {
+          const owns = args.own ? [args.own] : ['none', 'one', 'multi'], OWN_KO = { none: '지금 집 없음', first: '생애 첫 집', one: '지금 1채(일시적 2주택)', multi: '지금 2채 이상' };
+          const rows = [];
+          for (const nm of LASTC.slice(0, 30)) { const c0 = CANDS.get(nm); if (!c0 || c0.dup) continue;
+            const row = { apt: nm, dong: c0.dong || undefined, area: c0.area, price: c0.price, jeonse: c0.jeonse_med, gap: c0.jeonse_med != null ? c0.price - c0.jeonse_med : undefined, by_own: {} };
+            for (const ow of owns) { let x = null; try { x = await T.run({ id: 'v2all', tool: 'closing_costs', args: Object.assign({ price: c0.price, own: ow }, c0.area ? { area: c0.area } : {}, c0.jeonse_med != null ? { jeonse: c0.jeonse_med } : {}, c0.code ? { code: c0.code } : {}) }, EV); } catch (e) { x = null; }
+              if (x && x.ok && x.value) row.by_own[ow] = { acq_total: x.value.acq_total, total: x.value.total, cash_with_acq: x.value.cash ? x.value.cash.cash_with_acq : undefined, cash_with_all: x.value.cash ? x.value.cash.cash_with_all : undefined }; }
+            rows.push(row); }
+          const wn = v => { const m = Math.round(+v || 0), e = Math.floor(Math.abs(m) / 1e4), r0 = Math.abs(m) % 1e4, sg = m < 0 ? '-' : ''; return !m ? '0원' : sg + (e && r0 ? `${e}억 ${r0.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r0.toLocaleString('ko-KR')}만 원`); };
+          const noJ = rows.filter(r => r.jeonse == null).length;
+          const r0 = { ok: true, tool: 'closing_costs', value: { all: 1, n: rows.length, owns: owns.map(o => ({ own: o, ko: OWN_KO[o] })), rows, label_with_acq: '갭 + 취득세(지방교육세 등 포함)', label_with_all: '갭 + 취득세 + 중개보수·인지세·등기·법무사(국민주택채권 제외)',
+              note: `후보 ${rows.length}곳 전부를 같은 도구로 계산했어요${noJ ? ` — 신규 전세 대표값이 없는 ${noJ}곳은 갭 없이 취득세·부대비용만` : ''}${args.own ? '' : ' · 집 수를 몰라 경우별(없음·1채·2채 이상) — 어느 경우인지 물으세요'}` },
+            basis: rows.slice(0, 8).map(r => `${r.apt} 매매 ${wn(r.price)}${r.gap != null ? ` · 갭 ${wn(r.gap)}` : ''} · ${owns.map(o => r.by_own[o] ? `${OWN_KO[o]} 취득세 ${wn(r.by_own[o].acq_total)}${r.by_own[o].cash_with_acq != null ? `·갭+취득세 ${wn(r.by_own[o].cash_with_acq)}` : ''}` : '').filter(Boolean).join(' / ')}`),
+            asOf: '규칙 확인일 — 부대비용 계산(tax/cost/)과 같은 함수' };
+          /* 화면 표(모든 후보 — AI 글 아래에 같은 숫자로) */
+          const o1 = owns[0];
+          r0.tbl = { cap: `후보 ${rows.length}곳 전세 끼고 필요한 돈 — ${OWN_KO[o1]}${owns.length > 1 ? ' 기준(다른 경우는 위 글)' : ''}`, head: ['단지', '매매', '신규 전세', '갭', '갭+취득세', '부대비용까지'],
+            rows: rows.map(r => { const b = r.by_own[o1] || {}; return [r.apt, wn(r.price), r.jeonse != null ? wn(r.jeonse) : '대표값 없음', r.gap != null ? wn(r.gap) : '-', b.cash_with_acq != null ? wn(b.cash_with_acq) : (b.acq_total != null ? `취득세 ${wn(b.acq_total)}` : '-'), b.cash_with_all != null ? wn(b.cash_with_all) : (b.total != null ? `부대비용 ${wn(b.total)}` : '-')]; }) };
+          used0.closing_costs = (used0.closing_costs || 0);   // 묶음 계산은 한 번으로 셈
+          used.push({ tool: name, args: { all: 'y', own: args.own }, r: r0 }); return r0;
+        }
         if (name === 'closing_costs' && args.side !== 'sell' && args.own == null && +args.price > 0 && !rough) {
           const cases = [];
           for (const ow of ['none', 'one', 'multi']) { let x = null; try { x = await T.run({ id: 'v2c', tool: name, args: Object.assign({}, args, { own: ow }) }, EV); } catch (e) { x = null; }
@@ -281,6 +309,7 @@
           used.push({ tool: name, args, r: c }); return c;
         }
         let r; try { r = await T.run({ id: 'v2', tool: name, args: args || {} }, EV); } catch (e) { r = { ok: false, why: 'fail' }; }
+        if (name === 'budget_search' && r && r.ok) candPut([{ tool: name, r }]);   // 같은 턴의 '후보 전부 계산'도 방금 찾은 후보로
         used.push({ tool: name, args, r }); return r;
       };
       let r = null;
