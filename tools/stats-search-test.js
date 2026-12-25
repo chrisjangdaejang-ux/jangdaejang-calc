@@ -1,7 +1,7 @@
 /* 집예보 통계 찾기 시험 — node tools/stats-search-test.js
    대표 12/25 13:18 '집예보가 가지고 있는 모든 통계는 검색 가능해야해'.
    ① 통계 모음 목록(assets/stats-catalog.js)의 모든 통계가 쉬운 검색어 하나 이상으로 찾아지는지(목록에 새 통계를 넣으면 여기 검색어도 넣어야 통과)
-   ② 지도 '지역 분석' 통계 층 27가지(assets/region-core.js IND + assets/map-stats.js LAYERS)가 모두 찾아지고 그 층으로 열리는지
+   ② 지도 '지역 분석' 통계 층 29가지(점 층 미세먼지·지하철 승하차 포함)(assets/region-core.js IND + assets/map-stats.js LAYERS)가 모두 찾아지고 그 층으로 열리는지
    ③ AI 비서 도구 66개(assets/assistant-tools.js)를 통계/계산기로 빠짐없이 나누고, 통계 도구는 찾을 수 있는 통계 항목과 이어지는지
    ④ 지역: 전국 시·군·구 256곳 · 동 이름 · 역 이름을 읽어 그 지역으로 여는지, 단지 이름을 통계로 가로채지 않는지
    ⑤ 결과가 없으면 비슷한 통계를 추천하는지 · 화면(통계 모음·지도·첫 화면·전체 기능)이 같은 색인을 싣는지 */
@@ -40,13 +40,13 @@ check(`모든 통계(${C.ITEMS.length}가지)가 검색어로 찾아짐(앞 3개
 const missT = C.ITEMS.filter(it => ids(F(it.t)).indexOf(it.id) < 0).map(it => it.id);
 check('통계 이름 그대로 쳐도 찾아짐', !missT.length, missT);
 
-/* ② 지도 통계 층 27가지 */
+/* ② 지도 통계 층 29가지 */
 const LAYERS = RC.IND.map(i => i.id).concat(MST.LAYERS.map(l => l.id));
-check('지도 통계 층 27가지(가격·거래량·입주·미분양·전세가율·외지인·정비 + 지역 분석 20)', LAYERS.length === 27 && new Set(LAYERS).size === 27, LAYERS.length);
+check('지도 통계 층 29가지(가격·거래량·입주·미분양·전세가율·외지인·정비 + 지역 분석 20 + 점 층 2)', LAYERS.length === 29 && new Set(LAYERS).size === 29, LAYERS.length);
 const LQ = { price: '집값 변동률 강남구', vol: '아파트 거래량 지도', sup: '입주 예정 물량 지도', uns: '미분양 대구', jr: '전세가율 지도 수원', out: '외지인 매입 비율', dev: '정비구역 수 지도',
   hh: '1인 가구 노원구', age: '노후 주택 부산', vac: '빈집 비율 전남', com: '출퇴근 다른 시 비율', jacc: '전세보증 사고', temp: '시장 온도 대전', onbid: '온비드 공매',
   vjr: '빌라 전세가율', vyl: '빌라 수익률', ojr: '오피스텔 전세가율', oyl: '오피스텔 수익률 마포', cvac: '상가 공실률 종로', crent: '상가 임대료 종로', nb: '신축 현장',
-  pop: '순이동 인구', buyer: '20대 30대 매수자', inc: '근로자 평균 급여', rix: '부동산원 전세지수', bp: '평균 분양가 경기', cy: '청약 당첨 가점 서울' };
+  pop: '순이동 인구', buyer: '20대 30대 매수자', inc: '근로자 평균 급여', rix: '부동산원 전세지수', bp: '평균 분양가 경기', cy: '청약 당첨 가점 서울', air: '미세먼지 측정소', ride: '지하철 승하차 지도' };
 check('지도 층마다 검색어가 있음', LAYERS.every(id => LQ[id]), LAYERS.filter(id => !LQ[id]));
 const lmiss = [];
 for (const id of LAYERS) { const r = F(LQ[id] || id); if (!r.hits.slice(0, 3).some(h => h.layer === id)) lmiss.push([id, LQ[id], r.hits.slice(0, 3).map(h => h.it.id + '@' + h.layer)]); }

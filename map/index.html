@@ -60,9 +60,9 @@
 <script src="../assets/bldmap-core.js?v=4"></script>
 <script src="../assets/bldmap.js?v=6"></script>
 <script src="../assets/map-bld.js?v=1"></script>
-<script src="../assets/map-stats.js?v=1"></script>
-<script src="../assets/stats-catalog.js?v=8"></script>
-<script src="../assets/stats-index.js?v=1"></script>
+<script src="../assets/map-stats.js?v=2"></script>
+<script src="../assets/stats-catalog.js?v=9"></script>
+<script src="../assets/stats-index.js?v=2"></script>
 <script src="../assets/sale-status.js?v=1"></script>
 <script src="../assets/agents.js"></script>
 <script src="../assets/ads.js?v=7"></script>
@@ -312,6 +312,7 @@ body.reg .cmpbar{display:none}
 @media(min-width:900px){.rpanel{top:var(--mt);bottom:0;right:auto;width:300px;max-height:none;border-radius:0;box-shadow:2px 0 10px rgba(25,45,50,.08);border-right:1px solid var(--line);padding:10px 14px 16px}.rpanel .grab,.rp-hd .tog{display:none}}
 /* 지역 분석 구 동그라미 */
 .jm-b.rg{transform:translate(-50%,-50%);border-radius:50%;background:#A7B0BA;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.25);text-align:center}
+.rp-hd .ttl.pttl{visibility:visible}.jm-b.rg.pt{padding:2px;overflow:hidden}.jm-b.rg.pt b{font-size:10px;max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jm-b.rg.pt span{font-size:12px;font-weight:800}
 .jm-b.rg.s1{width:60px;height:60px}.jm-b.rg.s2{width:68px;height:68px}.jm-b.rg.s3{width:76px;height:76px}
 .jm-b.rg b{font-size:11.5px;font-weight:800}
 .jm-b.rg span{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
@@ -784,7 +785,7 @@ function kindLegend(lv){
 }
 function legend(){
   const el = $('legend'), lv = MAP && IX ? C.level(MAP.zoom()) : '';
-  if (S.mode === 'reg') { el.innerHTML = lv && lv !== 'sido' ? regLegend() : ''; el.onclick = e => { if (innerWidth <= 768) return; if (e.target.closest('#rlgb') || (RLEG && innerWidth < 900)) { RLEG = !RLEG; legend(); render(); } }; return legFold(); }
+  if (S.mode === 'reg') { el.innerHTML = lv && (lv !== 'sido' || isPt(REG.ind)) ? regLegend() : ''; el.onclick = e => { if (innerWidth <= 768) return; if (e.target.closest('#rlgb') || (RLEG && innerWidth < 900)) { RLEG = !RLEG; legend(); render(); } }; return legFold(); }
   el.onclick = e => { if (e.target.closest('.fib')) futInfo(); const fo = e.target.closest('[data-fo]'); if (fo) { const it = ((LAY.fut && LAY.fut.d.omitted) || []).find(x => x.id === fo.dataset.fo); if (it) futCard(it); } };
   const fu = kindLegend(lv) + futLegend(lv);
   /* 미래가치 · 구 단계: 구 말풍선 색(파랑·회색·주황)의 뜻 — ⓘ 칩과 같은 내용을 기호 설명에도 */
@@ -1442,7 +1443,7 @@ function openGuCard(code, gs){
 const MST = window.JDJ_MAPST, XIND = MST ? MST.LAYERS : [], ALLIND = RC.IND.concat(XIND), isX = id => !!(MST && MST.isLayer(id));
 const XV = {};                       // 'id|구' → 결과 | 'wait' | null
 const xSido = () => !!(isX(REG.ind) && (MST.layerOf(REG.ind) || {}).unit === 'sido');   // 분양가·청약 가점: 시·도 단위 — 시·도 하나에 하나(구 동그라미로 그리지 않음)
-const XHAS = new Set(XIND.filter(l => l.kind !== 'ml').map(l => l.id));   // 요약 파일 층은 파일에 값이 있을 때만 칩을 보임
+const XHAS = new Set(XIND.filter(l => l.kind !== 'ml').map(l => l.id));   // 점 층(미세먼지·지하철 승하차)도 바로 — 공개 파일이라 칩을 누를 때만 받아요   // 요약 파일 층은 파일에 값이 있을 때만 칩을 보임
 if (MST) Promise.all(XIND.filter(l => l.kind === 'ml').map(l => MST.has(l.id).then(h => { if (h) XHAS.add(l.id); }))).then(() => { if (S.mode === 'reg') { drawControls(); regPanel(); render(); } });
 let XT = 0;
 function xStat(id, code, name){
@@ -1458,6 +1459,74 @@ const REG = { ind: ALLIND.some(i => i.id === Q.get('ri')) ? Q.get('ri') : 'price
 const REGD = {};                     // 시·도 id → {st, d}
 const ymKo = v => v ? `${String(v).slice(0, 4)}년 ${+String(v).slice(4, 6)}월` : '';
 const sumc = a => (a || []).reduce((s, x) => s + (x > 0 ? x : 0), 0);
+/* ---------- 점 층(미세먼지 측정소 · 지하철역 승하차) — assets/map-stats.js ptLoad(공개 data/air/now.json · data/subway/ride.json 값 그대로) ---------- */
+const isPt = id => !!(MST && MST.isPt && MST.isPt(id));
+const PTS = {};
+let PTSEL = Q.get('st') ? 'T' + String(Q.get('st')).replace(/역$/, '') : '', PTGO = !!PTSEL, PTLT = null;
+function ptData(id){
+  if (!PTS[id]) { PTS[id] = { st: 'wait' }; MST.ptLoad(id).then(d => { PTS[id] = d && d.pts.length ? { st: 'ok', d } : { st: 'err' }; }, () => { PTS[id] = { st: 'err' }; })
+    .then(() => { if (S.mode === 'reg' && REG.ind === id) { ptGo(); regPanel(); render(); } }); }
+  return PTS[id];
+}
+/** 고른 점(주소 ?st=역 이름 · 찾기 칸에서 역 이름)이 있으면 그 자리로 한 번 옮김 */
+function ptGo(){
+  const P = PTS[REG.ind]; if (!PTGO || !P || P.st !== 'ok' || !MAP) return;
+  PTGO = false; const p = P.d.pts.find(x => x.k === PTSEL); if (p) MAP.setView(p.lat, p.lng, Math.max(MAP.zoom(), C.LV.dong));
+}
+const ptShort = p => String(p.name || '').replace(/ 측정소$/, '').replace(/역$/, '');
+function renderPt(z, bb, next){
+  const id = REG.ind, P = ptData(id);
+  if (P.st !== 'ok') { status(P.st === 'wait' ? '자료를 불러오는 중이에요…' : '자료를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'); if (ME) next.set('ME', { lat: ME.lat, lng: ME.lng, cls: 'me', html: '', sig: 'me' + ME.lat + ME.lng, z: 1000, tap: () => {} }); put(next); return; }
+  ptGo();
+  const pts = P.d.pts, mob = innerWidth < 600, max = Math.max(1, ...pts.map(p => p.v || 0)), items = [];
+  const [d0, d1] = id === 'ride' ? (mob ? [36, 64] : [40, 76]) : (mob ? [46, 46] : [52, 52]);
+  for (const p of pts) {
+    if (!C.inBox(bb, p.lat, p.lng, 0.02)) continue;
+    const q = MAP.project(p.lat, p.lng), d = Math.round(id === 'ride' ? d0 + (d1 - d0) * Math.sqrt(Math.max(0, p.v || 0) / max) : d0), sel = p.k === PTSEL;
+    items.push({ p, d, sel, p0: (sel ? 1e12 : 0) + (id === 'ride' ? (p.v || 0) : (p.lvl + 2) * 1000 + (p.v || 0)), box: C.circleBox(q.x, q.y, d + 4) });
+  }
+  status(items.length ? '' : '지금 보이는 곳에는 ' + (id === 'air' ? '측정소' : '지하철역') + ' 자료가 없어요. 지도를 옮기거나 줄여 보세요.');
+  const W = walls();
+  for (const it of C.settle(items.map(x => Object.assign(x, { p: x.p0, pt: x.p })), W, 2)) {
+    const p = it.pt, col = id === 'air' ? p.color : '';
+    pin(next, 'P' + p.k, { lat: p.lat, lng: p.lng, z: 700 + (it.sel ? 100 : 0), cls: `rg pt${id === 'ride' ? ' sq' : ''}${it.sel ? ' sel' : ''}`,
+      st: `width:${it.d}px;height:${it.d}px;` + (col ? `background:${col};border-color:#fff;color:#fff` : ''),
+      html: `<b>${esc(ptShort(p))}</b><span>${esc(id === 'air' ? (p.v != null ? Math.round(p.v) : '–') : p.main.replace(/ 명$/, ''))}</span>`,
+      tap: () => { PTSEL = p.k; regPanel(true); render(); if (window.jdjStat) jdjStat('feature_use', { feature: 'map_pt_' + id }); } });
+  }
+  if (ME) next.set('ME', { lat: ME.lat, lng: ME.lng, cls: 'me', html: '', sig: 'me' + ME.lat + ME.lng, z: 1000, tap: () => {} });
+  put(next);
+  clearTimeout(PTLT); PTLT = setTimeout(ptList, 150);
+}
+/** 패널 아래 '지금 지도에 보이는 곳' 목록(지도를 옮길 때마다 새로) — 미세먼지는 가나다 순(순위를 만들지 않음), 승하차는 많은 순 */
+function ptList(){
+  const el = $('ptList'), P = PTS[REG.ind]; if (!el || !P || P.st !== 'ok' || !MAP) return;
+  const id = REG.ind, bb = MAP.bounds(), all = P.d.pts.filter(p => C.inBox(bb, p.lat, p.lng, 0)), max = Math.max(1, ...all.map(p => p.v || 0));
+  const L = id === 'air' ? all.slice().sort((a, b) => ptShort(a).localeCompare(ptShort(b), 'ko')) : all.slice().sort((a, b) => (b.v || 0) - (a.v || 0));
+  const unit = id === 'air' ? '측정소' : '역';
+  el.innerHTML = `<h4>지금 지도에 보이는 ${unit} ${all.length.toLocaleString('ko-KR')}곳${all.length > 40 ? ` 중 ${id === 'air' ? '가나다 순' : '많은 순'} 40곳` : ''}</h4>` + (L.length ? L.slice(0, 40).map(p => {
+    const bar = id === 'ride' ? `<i style="left:0;width:${((p.v || 0) / max * 100).toFixed(1)}%;background:${RC.COL.seq}"></i>` : `<i style="left:0;width:14px;border-radius:50%;background:${p.color}"></i>`;
+    return `<button type="button" data-pt="${esc(p.k)}" class="${p.k === PTSEL ? 'on' : ''}" aria-pressed="${p.k === PTSEL}"><span>${esc(ptShort(p))}</span><span class="bar">${bar}</span><span>${esc(id === 'air' ? (p.v != null ? p.main + ' ' + p.sub : '미확인') : p.main)}</span></button>`;
+  }).join('') : `<p class="rp-src">지도를 옮기면 그곳 ${id === 'air' ? '측정소가' : '역이'} 나와요.</p>`);
+}
+function ptPanel(el, focus){
+  const id = REG.ind, ind = ALLIND.find(i => i.id === id) || {}, P = ptData(id), wide = innerWidth >= 900, d = P.st === 'ok' ? P.d : null;
+  const cur = d && d.pts.find(p => p.k === PTSEL);
+  const card = cur ? `<section class="rp-gu"><h3>${esc(cur.name)} <em>${esc(cur.main)}</em>${cur.sub ? ` <small>${esc(cur.sub)}</small>` : ''}</h3><div class="rp-kv">${cur.nums.map(n => `<span>${esc(n.k)} <b>${esc(n.v)}</b>${n.s ? ` <small>${esc(n.s)}</small>` : ''}</span>`).join('')}</div>${cur.est ? '<p class="rp-gpast">이 측정소 위치는 이름으로 어림한 것(추정)이에요.</p>' : ''}</section>`
+    : `<p class="rp-gpast">${d ? `지도의 ${id === 'air' ? '측정소를' : '역을'} 누르면 자세한 값이 나와요.` : P.st === 'wait' ? '자료를 불러오고 있어요…' : '자료를 불러오지 못했어요.'}</p>`;
+  el.innerHTML = `<div class="grab"></div>
+    <div class="rp-hd"><span class="ttl pttl">${esc(ind.t || '')}</span><button type="button" class="tog" id="rpTog" aria-expanded="${REG.open}">${REG.open ? '접기' : '펼치기'}</button></div>
+    <p class="rp-past">${esc(ind.d || '')} · 통계 모음·AI 비서와 같은 숫자예요.</p>
+    ${card}
+    <div class="rp-more"><div class="rp-rank" id="ptList"></div><p class="rp-src">${d ? esc(MST.ptSrcLine(d)) : ''}</p></div>`;
+  el.hidden = false; el.classList.toggle('open', REG.open || wide); $('mwrap').classList.toggle('rp-open', REG.open && !wide);
+  $('rpTog').onclick = () => { REG.open = !REG.open; regPanel(); };
+  el.onclick = e => { const b = e.target.closest('[data-pt]'); if (!b || !d) return; const p = d.pts.find(x => x.k === b.dataset.pt); if (!p) return;
+    PTSEL = p.k; if (MAP) MAP.setView(p.lat, p.lng, Math.max(MAP.zoom(), C.LV.sgg + 1)); regPanel(true); render(); };
+  ptList();
+  if (focus && (REG.open || wide)) { const h = el.querySelector('.rp-gu'); if (h) el.scrollTop = Math.max(0, h.offsetTop - 8); }
+  syncPanel();
+}
 function regLoad(ids){
   let w = 0;
   for (const id of ids) {
@@ -1491,6 +1560,8 @@ function regLegend(){
   return regLegendFull();
 }
 function regLegendFull(){
+  if (REG.ind === 'air' && MST) return MST.AIR_GRADES.map(g => `<span><i class="dot" style="background:${MST.AIR_COL[g]}"></i>${g}</span>`).join('') + '<span><i class="dot" style="background:#8B95A1"></i>미확인</span><span class="sm">색 = 미세먼지(PM10) 1시간 등급(에어코리아 등급 그대로) · 숫자 = PM10 ㎍/㎥</span>';
+  if (REG.ind === 'ride') return '<span class="sm">동그라미가 클수록 한 달 동안 많이 타고 내렸어요(가장 최근 달 승차+하차)</span>';
   if (DIV[REG.ind]) return `<span><i class="dot" style="background:${RC.COL.up}"></i>올랐어요 <i class="dot" style="background:${RC.COL.dn}"></i>내렸어요 <i class="dot" style="background:${RC.COL.flat}"></i>보합</span>`
     + (REG.ind === 'price' && REG.freq !== 'w' ? `<span><i class="dot" style="background:#8B95A1"></i>거래 적음(최근 3개월 ${RC.FEW}건 미만)</span>` : '') + '<span class="sm">동그라미가 클수록 많이 변했어요' + (REG.ind === 'price' ? ' · 작은 글씨는 평당가' : '') + '</span>';
   if (REG.ind === 'temp' && window.JDJ_TEMP) return JDJ_TEMP.LABELS.map((t, i) => `<span><i class="dot" style="background:${JDJ_TEMP.COLORS[i]}"></i>${esc(t)}</span>`).join('') + '<span class="sm">색 = 이번 주 시장 온도(그 지역 지난 기록과 비교한 단계)</span>';
@@ -1501,6 +1572,7 @@ const toneCls = t => ({ up: 'up', dn: 'dn', flat: 'fl', few: 'fw', seq: 'sq', se
 function renderReg(z, lv, bb, next){
   const gl = [];
   if (lv !== LASTLV) { LASTLV = lv; legend(); }
+  if (isPt(REG.ind)) return renderPt(z, bb, next);
   if (lv === 'sido' || xSido()) {
     const xs = xSido();
     for (const s of IX.sido) { const g = GEO && GEO.sido[s.id]; if (!g) continue;
@@ -1543,6 +1615,8 @@ function renderReg(z, lv, bb, next){
 function regPanel(focus){
   const el = $('rpanel');
   if (S.mode !== 'reg' || !IX) { $('mwrap').classList.remove('rp-open'); if (!el.hidden) { el.hidden = true; el.innerHTML = ''; syncPanel(); } return; }
+  el.onclick = null;
+  if (isPt(REG.ind)) return ptPanel(el, focus);
   if (!REG.sd && REG.gu && IX.sgg[REG.gu]) REG.sd = (IX.sido.find(s => s.name === IX.sgg[REG.gu].sido) || {}).id || '';   /* 비서 링크 map/?m=reg&rg=구코드 */
   if (!REG.sd || !IX.sido.some(s => s.id === REG.sd)) REG.sd = (MAP && GEO && centerSido()) || 's00';
   regLoad([REG.sd]); regEV();
@@ -2373,7 +2447,7 @@ function statRows(q){
     const it = h.it, r = F.region, where = X.whereText(r, F.station, it), t = esc(it.t) + (where ? ' · ' + esc(where) : '');
     if (onMap(h.layer)) {
       const L = ALLIND.find(i => i.id === h.layer) || {};
-      return `<li><button type="button" data-stl="${esc(h.layer)}" data-stg="${esc(r && r.code || '')}" data-sts="${esc(r && r.sdn || '')}"><b>${t}</b><small>집예보 통계 · 지도에 '${esc(L.t || it.t)}' 층으로 보기</small></button></li>`;
+      return `<li><button type="button" data-stl="${esc(h.layer)}" data-stg="${esc(r && r.code || '')}" data-sts="${esc(r && r.sdn || '')}" data-stst="${esc(F.station || '')}"><b>${t}</b><small>집예보 통계 · 지도에 '${esc(L.t || it.t)}' 층으로 보기</small></button></li>`;
     }
     return `<li><button type="button" data-sth="${esc(JB.SITE + X.openHref(it, r, F.station, CT, GEO, ''))}"><b>${t}</b><small>집예보 통계 · ${it.v ? '통계 모음에서 바로 보기' : '화면 열기'}</small></button></li>`;
   });
@@ -2479,6 +2553,7 @@ $('sres').addEventListener('click', e => {
   const sl = e.target.closest('button[data-stl]');
   if (sl) { const g = sl.dataset.stg, sdn = sl.dataset.sts; $('sres').innerHTML = ''; $('q').blur();
     S.mode = 'reg'; REG.ind = sl.dataset.stl;
+    if (isPt(REG.ind)) { const st = sl.dataset.stst; PTSEL = st && REG.ind === 'ride' ? 'T' + st : ''; PTGO = !!PTSEL; }
     if (g && IX.sgg[g]) { REG.gu = g; REG.sd = (IX.sido.find(s => s.name === IX.sgg[g].sido) || {}).id || REG.sd; }
     else if (sdn) { const s1 = IX.sido.find(s => s.name === sdn); if (s1) { REG.sd = s1.id; REG.gu = ''; } }
     after();
@@ -2536,6 +2611,7 @@ function saveUrl(z){
     S.kd && S.kd !== 'all' ? p.set('kd', S.kd) : p.delete('kd'); S.dl && S.dl !== 's' ? p.set('dl', S.dl) : p.delete('dl');
     S.poi === F.on ? p.delete('po') : p.set('po', S.poi ? '1' : '0');
     for (const [k, v, d] of [['ri', REG.ind, 'price'], ['rp', REG.per, '1y'], ['rf', REG.freq, 'm'], ['rs', REG.sd, ''], ['rg', REG.gu, '']]) S.mode === 'reg' && v && v !== d ? p.set(k, v) : p.delete(k);
+    S.mode === 'reg' && REG.ind === 'ride' && /^T/.test(PTSEL) ? p.set('st', PTSEL.slice(1)) : p.delete('st');
     if (SEL && SEL.d) { p.set('sd', SEL.d.sd); p.set('d', SEL.d.key); SEL.band ? p.set('b', SEL.band) : p.delete('b'); } else { p.delete('sd'); p.delete('d'); p.delete('b'); }
     history.replaceState(null, '', u);
   }, 300);
