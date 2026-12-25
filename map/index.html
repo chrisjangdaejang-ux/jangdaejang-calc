@@ -126,6 +126,7 @@ body.kb .row1>.cr-box,body.kb .row1>#fil{display:none!important}
 #mode .kdet{display:inline-flex;align-items:center;min-height:38px;padding:0 10px;margin-left:4px;font-size:13.5px;font-weight:800;color:var(--brand-strong);text-decoration:none;white-space:nowrap}
 .rgx{flex:none;align-self:center;font-size:12px;font-weight:800;color:var(--sub2);padding:0 2px 0 8px;border-left:1px solid var(--line);margin-left:2px;white-space:nowrap}
 .sres .bhd{padding:8px 12px 2px;font-size:12.5px;font-weight:800;color:var(--sub2)}
+.sheet .mc-lg{white-space:nowrap}.sheet .mc-lg i{display:inline-block;width:18px;height:0;border-top:2.5px solid #4338CA;vertical-align:middle;margin:0 4px 0 2px}.sheet .mc-lg i.d{border-top:2px dashed rgba(67,56,202,.5)}
 .sheet .mc{margin:4px 0 10px}.sheet .mc-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.sheet .mc-hd .sec{margin:0}
 .sheet .mc-seg{display:inline-flex;gap:4px;flex-wrap:wrap}.sheet .mc-seg button{font:inherit;font-size:13px;font-weight:800;min-height:34px;padding:0 11px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--sub);cursor:pointer}
 .sheet .mc-seg button.on{background:var(--brand-strong,#087F60);border-color:var(--brand-strong,#087F60);color:#fff}.sheet .mc-sp{margin:6px 0 2px}.sheet .mc-ch{min-height:60px}.sheet .mc-note{font-size:12px;color:var(--sub2);line-height:1.5;margin:4px 0 0}
@@ -2196,15 +2197,24 @@ function cardChart(d, b, u, g){
     const cut = a => a.slice(st), months = cut(sr.months), a = cut(sr.a), bb = sr.b ? cut(sr.b) : null;
     const nm = MC.dl === 'w' ? '월세' : MC.dl === 'j' ? '전세' : '매매', c = MC.dl === 'w' ? '#C2410C' : MC.dl === 'j' ? '#14A06B' : '#4338CA';
     const fmt = MC.dl === 'w' ? (v => Math.round(v).toLocaleString() + '만') : P.eok;
-    const rows = [{ k: nm + (MC.dl === 'w' ? '(월)' : ' 시세'), a, c, fmt }].concat(bb ? [{ k: '보증금', a: bb, c: '#8B95A1', fmt: P.eok }] : []);
+    /* 대표 확인(12/25): 카드엔 '마지막 거래 2026.03'인데 그래프 끝은 2026.05 — 각 달 값이 '그 달까지 3개월 가운데값'이라 계약이 없는 달에도 값이 이어져요.
+       매매는 달마다 실제 계약 수(u[7])가 있어 실선 = 그 달 실제 계약이 있는 달, 연한 점선 = 그 달 계약 없이 앞선 3개월 거래로 이어진 값으로 나눠 그려요 */
+    const cntAll = MC.dl === 's' ? P.cntMap(u, IX.months) : null, cnt = cntAll ? new Map(months.filter(ym => cntAll.has(ym)).map(ym => [ym, cntAll.get(ym)])) : null;
+    const real = cnt ? a.map((v, i) => cnt.has(months[i]) && !(cnt.get(months[i]) > 0) ? 0 : v) : a;
+    const carried = cnt && a.some((v, i) => v > 0 && !(real[i] > 0));
+    const lastTr = MC.dl === 's' ? (u[11] || []).filter(x => Array.isArray(x) && Math.abs((+x[1] || 0) - (+u[4] || 0)) <= 0.5 && +x[0] > 0).sort((p, q) => q[0] - p[0])[0] : null;
+    const rows = [{ k: nm + (MC.dl === 'w' ? '(월, 최근 3개월 가운데값)' : ' 시세(최근 3개월 가운데값)'), a, c, fmt }].concat(bb ? [{ k: '보증금', a: bb, c: '#8B95A1', fmt: P.eok }] : []);
     if (!a.some(v => v > 0)) { box.innerHTML = `<p class="jps-note">이 기간엔 ${nm} 거래가 없었어요. 더 긴 기간을 눌러 보세요.</p>`; return; }
-    P.mount(box, { months, lines: [{ a, c, w: 2.5 }], fmtY: fmt, h: 170, fs: 12, L: 50, min: 1, maxGap: 1, noFill: true, aria: `${nm} 월별 시세 추이`, empty: '그래프로 보여 드릴 거래가 없어요.',
-      tip: P.tipFn({ months, rows, noFill: true }) });
+    P.mount(box, { months, lines: (carried ? [{ a, c, w: 1.8, dash: true, op: 0.5 }] : []).concat([{ a: carried ? real : a, c, w: 2.5 }]), fmtY: fmt, h: 170, fs: 12, L: 50, min: 1, maxGap: 1, noFill: true, aria: `${nm} 월별 시세 추이(최근 3개월 가운데값)`, empty: '그래프로 보여 드릴 거래가 없어요.',
+      tip: P.tipFn({ months, rows, noFill: true, cnt: cnt || undefined, cntK: '매매' }) });
+    if (carried) box.querySelectorAll('path.cmp').forEach(pth => pth.setAttribute('stroke-opacity', '.45'));
     const last = (() => { for (let i = months.length - 1; i >= 0; i--) if (a[i] > 0) return months[i]; return ''; })();
     note = MC.dl === 'w' ? `월세 = 그 달까지 3개월 월세 계약 가운데값(보증금은 말풍선에) · 전월세 자료 ${M.ymLabel(rmeta && rmeta.m0)}~${M.ymLabel(rmeta && rmeta.to)}`
       : hist ? `각 달 값 = 그 달까지 3개월 ${nm} 실거래 평당가 가운데값 × 전용 ${u[4]}㎡ ÷ 3.3058 · 시세 한눈에와 같은 자료` : `최근 3년 매매 평당가로 그렸어요(전체 기간 자료 준비 중) · 전용 ${u[4]}㎡ 환산`;
-    box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">선이 끊긴 곳 = 거래가 없던 달이에요.${last ? ` 마지막 값 ${esc(M.ymLabel(last))}.` : ''} ${esc(note)}</p>`);
+    const lastTxt = lastTr ? `실제 마지막 매매 계약 ${BCD(lastTr[0])}${lastTr[3] ? ` ${M.won(lastTr[3])}` : ''}.` : '';
+    box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>이라 계약이 없는 달에도 앞선 거래로 이어질 수 있어요.${carried ? ' <span class="mc-lg"><i class="s"></i>실선 = 그 달 실제 계약이 있는 달</span> <span class="mc-lg"><i class="d"></i>연한 점선 = 그 달 계약 없이 앞선 거래로 이어진 값</span>' : ''} 선이 끊긴 곳 = 3개월 동안 거래가 없던 달이에요.${last ? ` 그래프 마지막 값 ${esc(M.ymLabel(last))}.` : ''} ${esc(lastTxt)} ${esc(note)}</p>`);
   }
+  const BCD = v => { const t = String(v || ''); return t.length >= 8 ? `${t.slice(0, 4)}.${t.slice(4, 6)}.${t.slice(6, 8)}` : t; };
   /* 아래 최근 실거래 표의 매매·전세·월세 탭과 서로 맞춤(한쪽을 누르면 다른 쪽도) */
   const KD = { s: 'sale', j: 'jeonse', w: 'monthly' }, DK = { sale: 's', jeonse: 'j', monthly: 'w' };
   const syncTable = () => { const tb = $('trV') && $('trV').querySelector(`[data-jps-trade-tabs] button[data-jps-kind="${KD[MC.dl]}"]`); if (tb && tb.getAttribute('aria-pressed') !== 'true') { MC.sync = true; tb.click(); MC.sync = false; } };
