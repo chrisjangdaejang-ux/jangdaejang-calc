@@ -233,7 +233,10 @@
     if (kind === 'land') return { date: String(t[0]), dong: t[1], jibun: String(t[2] || ''), sub: t[3] || '', zone: t[4] || '', name: '', area: pos(t[5]), amt: pos(t[6]), direct: (+t[7] & 1) ? 1 : 0, share: (+t[7] & 2) ? 1 : 0 };
     return null;
   }
-  async function gunzipJson(buf) {
+  /* 건물 이름 괄호 속 사람 이름 숨기기(assets/nm-tidy.js — 모든 화면 같은 함수). 연도 묶음(gz)은 Response.json 을 거치지 않아 여기서 정리 */
+  const NMT = () => (typeof window !== 'undefined' && window.JDJ_NMT) || (typeof require === 'function' ? (() => { try { return require('./nm-tidy.js'); } catch (e) { return null; } })() : null);
+  async function gunzipJson(buf) { const j = await gunzipRaw(buf), T = NMT(); return T ? T.tidyDoc(j) : j; }
+  async function gunzipRaw(buf) {
     const u = new Uint8Array(buf);
     if (u[0] === 0x1f && u[1] === 0x8b) {
       if (typeof DecompressionStream === 'function') { const st = new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip')); return JSON.parse(await new Response(st).text()); }
