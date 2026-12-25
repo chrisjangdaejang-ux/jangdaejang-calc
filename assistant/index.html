@@ -2169,6 +2169,18 @@ html body.gchat-on .jtab{display:flex!important}
         if (r.bottom > 90 && r.top < innerHeight) { anchor = nodes[i].getAttribute('data-mid'); pos = r.top; break; }
       }
     }
+    /* 대표 12/25 20:04(운영 PC): 홈에서 넘어온 질문이 답을 기다리는 사이 오늘 톡(첫인사·소식·'이 중에 더 궁금한 거 있으세요?')이 질문과 답 사이에 끼어들던 것.
+       원인: 소식 계산(refresh)이 늦게 끝나면 CHAT.push 가 줄을 맨 뒤(질문 뒤, 답 앞)에 붙이고 시각도 지금이라 시간순 정렬에서도 질문~답 사이에 남음.
+       → 오늘 내가 이미 말을 걸었으면(답 기다리는 중 포함) 오늘 톡 묶음을 오늘 첫 질문 바로 위로(오늘 대화 맨 위 한 묶음). 진행 중인 질문·답 사이에는 절대 넣지 않음 */
+    var lg0 = CHAT.log(), me0 = lg0.filter(function (r) { return r && r.who === 'me' && +r.at > 0 && dk(+r.at) === TODAY; })[0];
+    if (me0) {
+      var t0 = +me0.at - rows.length - 2;
+      rows.forEach(function (r, i) { r.at = t0 + i; });
+      CHAT.push(rows, true);
+      if (CHAT.sortByTime) CHAT.sortByTime();
+      CHAT.repaint(true);
+      return;
+    }
     CHAT.push(rows, true);
     opened.forEach(function (x) {
       var node = morningTarget(x[0]);
@@ -2655,7 +2667,9 @@ html body.gchat-on .jtab{display:flex!important}
       var mid = el.getAttribute('data-mid') || '';
       if (el.querySelector('.atyp')) { if (grp) grp.busy = true; return; }
       if (/^(more|offer|care):/.test(mid)) return;
-      var m0 = CHAT && CHAT.find ? CHAT.find(mid) : null; if (m0 && (m0.offer || m0.care || m0.pzOnly)) return;   // 12/22 제안·권유 말풍선('맞춤 소식 받을까요?'·'챙겨 줘'·'이어서 하기')에는 안 붙임 — 실제 답·아침 원고만
+      /* 12/25 대표(운영 PC): 오늘 톡(첫인사·소식 카드·'이 중에 더 궁금한 거 있으세요?')은 질문의 답이 아님 — 오류·의견 줄을 붙이지 않음(소식 카드의 '더 보기'와 겹치던 것) */
+      if (/^(hello|q)@|^p:/.test(mid)) return;
+      var m0 = CHAT && CHAT.find ? CHAT.find(mid) : null; if (m0 && !m0.om && (m0.offer || m0.care || m0.pzOnly || m0.hello || m0.qrow || m0.push || m0.am)) return;   // 12/22 제안·권유 말풍선('맞춤 소식 받을까요?'·'챙겨 줘'·'이어서 하기')에는 안 붙임 — 실제 답·아침 원고만
       var b = erTarget(el); if (!b) return;
       if (b.classList.contains('offer') || b.classList.contains('care')) return;
       if (b.classList.contains('om')) { out.push({ q: '', last: el, b: b, mid: mid }); return; }
