@@ -2366,9 +2366,16 @@ async function runSearch(){
   if (!q) { out.innerHTML = ''; return; }
   const sq = sidoFromQuery(q), ids = sq ? [sq.id] : [...new Set([centerSido(), ...Object.keys(SD).filter(id => SD[id].st === 'ok')].filter(Boolean))];
   const text = sq ? sq.rest : q;
+  const bq = bldSearch(q), bh = bldRows(bq);                         // 상가·건물·토지 동 요약(동·용도·종류) — '전체'·'상가·건물'·'토지'
+  /* 용도·종류·지목을 적은 검색('청송 임야'·'논현동 근린생활')은 상가·건물·토지만 찾음 — 오피스텔·빌라·단독 구 파일 수백 개와 아파트 목록을 받느라
+     운영에서 결과가 8초 넘게 늦던 것(12/25 운영 확인: 청송 임야 7.9초, 그사이 pmap 168개 받음) */
+  const bOnly = !!(bq.q && window.JDJ_MAPB && JDJ_MAPB.wants(bq.q));
+  if (bOnly) {
+    if (bq.wait) { const wh = '<li class="msg">상가·건물·토지 자료를 불러오는 중이에요…</li>'; if (out._wh !== wh) { out.innerHTML = wh; out._wh = wh; } clearTimeout(qt); qt = setTimeout(runSearch, 300); return; }
+    out._wh = ''; showSearchResults(out, q, bh + regionRows(q).map(regionRow).join('')); return;
+  }
   const w1 = ensure(ids), w2 = ensurePrice(ids), w3 = pmIndex() === 'wait' ? 1 : 0;   // 구 색인(작음)이 있어야 시세 목록 단지도 지도로 엶
   const kq = kindSearch(text, ids);                                   // 오피스텔(이름·동·지번)·빌라·단독 동(동 이름) — 고른 종류만
-  const bq = bldSearch(q), bh = bldRows(bq);                         // 상가·건물·토지 동 요약(동·용도·종류) — '전체'·'상가·건물'·'토지'
   if (w1 || w2 || w3 || kq.wait || bq.wait) {
     /* 상가·건물·토지를 찾는 말(용도·종류·지목)이고 그 결과가 먼저 준비됐으면 바로 보여 줌 — 운영 화면에서 아파트 단지 목록(큰 파일)을 다 받을 때까지 '불러오는 중'만 보이던 것(12/25 운영 확인) */
     const early = bq.want && !bq.wait && bq.list.length;

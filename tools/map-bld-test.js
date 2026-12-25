@@ -71,6 +71,7 @@ check('종류 줄 상가·건물·토지는 같은 지도(다른 지도로 옮�
 check('전체·상가·건물·토지 보기에 동 요약 넣음(bShow·kInView)', /const bShow = \(\) =>/.test(map) && /if \(bShow\(\)\) for \(const g in BF\)/.test(map));
 check('검색: 상가·건물·토지 찾기(bldSearch) → 누르면 그 동으로 이동·카드', /const bq = bldSearch\(q\), bh = bldRows\(bq\)/.test(map) && /button\[data-bk\][\s\S]{0,400}MAP\.setView\(it\.lat, it\.lng, 15\); openBldCard\(it, q\)/.test(map));
 check('검색: 아파트 단지 목록을 받는 동안에도 상가·건물·토지 결과를 먼저 보여 줌', /const early = bq\.want && !bq\.wait && bq\.list\.length;/.test(map));
+check('검색: 용도·종류·지목을 적으면 상가·건물·토지만 찾음(오피스텔·빌라·단독 구 파일·아파트 목록을 기다리지 않음)', /const bOnly = !!\(bq\.q && window\.JDJ_MAPB && JDJ_MAPB\.wants\(bq\.q\)\);/.test(map) && map.indexOf('const bOnly') < map.indexOf('const kq = kindSearch(text, ids)'));
 check('카드: 동네 위치 안내·지번 안 보임 문구', /정확한 위치가 아니라 동네 위치예요/.test(map) && /지번은 보여 드리지 않아요/.test(map) && !/x\.jibun|it\.jibun/.test(map.slice(map.indexOf('function openBldCard'), map.indexOf('function openRentCard'))));
 check('상가·건물·땅 지도: 같은 모양 검색창·종류 줄', /<input id="q" type="search"/.test(bm) && /id="krow"/.test(bm) && /function search\(tries\)/.test(bm) && /MB\.find\(items, q, P, 12\)/.test(bm));
 check('상가·건물·땅 지도 검색: 결과 없으면 비슷한 동·거래 많은 동', /MB\.similar\(B, q, 4\)/.test(bm) && /이 지역에서 거래가 많은 동네예요/.test(bm));
