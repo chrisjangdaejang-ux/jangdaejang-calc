@@ -42,9 +42,24 @@
   /* ---------- 양도일 기준 규칙표 (2026 세제개편 — 엔진 #166, 근거 docs/collab/38-tax-reform-2026.md) ----------
      status: 'now'(시행 중) · 'bill'(정부안·국회 처리 확인 필요) · 'passed'(국회 통과·확정 — 공포 전 포함)
      계산 방법 law: 'auto'(기본: 시행 중 + 국회 통과·확정 규칙) · 'current'(지금 법이 그대로 간다면) · 'reform'(정부안까지 모두 적용) */
-  const RULE_STATUS = { now: '시행 중', bill: '정부안·국회 처리 확인 필요', passed: '국회 통과·확정' };
-  const REFORM = { status: 'passed', checked: '2026-12-04', passedOn: '2026-12-02', promulgated: false,
-    note: '2026년 12월 2일 국회 본회의 통과(공포 전)', src: 'docs/collab/38-tax-reform-2026.md' };
+  /* 세법 개편 상태는 이 REFORM 한 곳에서만 정하고, 화면 문구(규칙 이름·안내 줄·tax/index.html 의 [data-law-reform])는 모두 여기서 만든다
+     (전체 점검 12/25 #654 15번: 한 화면에 '공포 전'·'확정'·'심의 중'이 섞여 나오던 것).
+     2026-12-25 확인: 국가법령정보센터·국민참여입법센터에 2026.12.2 가결 소득세법·종합부동산세법 개정 법률의 공포(법률 번호)가 아직 없음 → 공포 전.
+     공포되면 promulgated: true, promulgatedOn·lawNo 를 넣으면 모든 문구가 '공포'로 바뀜 */
+  const REFORM = { status: 'passed', checked: '2026-12-25', passedOn: '2026-12-02', promulgated: false, promulgatedOn: '', lawNo: '',
+    src: 'docs/collab/38-tax-reform-2026.md' };
+  const koD0 = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? (+m[1]) + '년 ' + (+m[2]) + '월 ' + (+m[3]) + '일' : ''; };
+  const PASSED_T = REFORM.promulgated ? '국회 통과·공포' : '국회 통과·공포 전';
+  REFORM.note = koD0(REFORM.passedOn) + ' 국회 본회의 통과' + (REFORM.promulgated ? (REFORM.promulgatedOn ? ' · ' + koD0(REFORM.promulgatedOn) + ' 공포' : ' · 공포') : '(공포 전)');
+  const RULE_STATUS = { now: '시행 중', bill: '정부안·국회 처리 확인 필요', passed: PASSED_T };
+  /* '2026년 12월 2일 국회를 통과한(공포 전)' · 공포 뒤 '2026년 12월 2일 국회를 통과하고 2026년 12월 30일 공포된' */
+  const PASSED_PH = koD0(REFORM.passedOn) + ' 국회를 통과' + (REFORM.promulgated ? '하고 ' + (REFORM.promulgatedOn ? koD0(REFORM.promulgatedOn) + ' ' : '') + '공포된' : '한(공포 전)');
+  /** 화면 안내 한 줄: 2027년 이후 양도분에 넣은 세법 개편과 그 상태(확인한 날) */
+  function reformLine() {
+    if (REFORM.status === 'bill') return '2027년 이후 양도분은 국회에서 처리 중인 2026년 세제개편안이 통과되면 달라질 수 있어, 현재 시행 중인 법으로 계산했어요(' + koD0(REFORM.checked) + ' 확인).';
+    return '2027년 이후 양도분은 ' + PASSED_PH + ' 2026년 세제개편(다주택 중과 한시 완화, 2028년 장기보유특별공제 거주 중심 개편 등)을 넣어 계산했어요(' + koD0(REFORM.checked) + ' 확인).'
+      + (REFORM.promulgated ? '' : ' 공포된 법률 원문과 다르면 달라질 수 있어요.');
+  }
   const CGT_RULES = [
     { id: 'now', from: '0000-01-01', status: 'now', what: '장기보유특별공제 표1(보유 연 2%, 최대 30%)·표2(1세대1주택 보유 연 4% + 거주 연 4%, 최대 80%, 한도 없음), 기본공제 250만 원',
       src: '소득세법 제95조·제103조' },
@@ -282,7 +297,7 @@
     const cur = timeline(h, o('current')), ref = timeline(h, o('reform')), main = pending ? cur : timeline(h, o('auto'));
     const touches = ref.points.some(p => p.r.total !== cur.points[p.m].r.total) || ref.events.some(e => /세법 개편/.test(e.label));
     const now = main.now.total, at = (law, d) => scenario(h, d, o(law)).total;
-    const tag = pending ? ' — 국회 처리 결과를 확인 중이에요' : ' — 2026년 12월 2일 국회를 통과했고 공포 전이에요';
+    const tag = pending ? ' — 국회 처리 결과를 확인 중이에요' : ' — ' + koD0(REFORM.passedOn) + ' 국회를 통과했고 ' + (REFORM.promulgated ? (REFORM.promulgatedOn ? koD0(REFORM.promulgatedOn) + ' ' : '') + '공포됐어요' : '공포 전이에요');
     const upEv = (pending ? ref : main).events.find(e => /세법 개편/.test(e.label) && e.after > e.before);
     const yr = upEv ? upEv.date.slice(0, 4) : '2028';
     let lead = '';
@@ -298,7 +313,7 @@
       : '지금 조건이면 오늘 팔아도 5년 안 다른 날보다 세금이 늘지 않아요';
     const upLine = touches && upEv ? koD(upEv.date) + '부터는 ' + (pending ? '정부 개편안대로 바뀌면 ' : '바뀐 세법으로 ') + '세금이 ' + fmt(upEv.after - upEv.before) + (pending ? ' 늘 수 있어요' : ' 늘어요') + tag : '';
     const dueWarn = !touches ? '' : pending ? '정부 세법 개편안이 국회를 통과하면 이 날 세금이 달라질 수 있어요(국회 처리 확인 중). 팔기 전에 세무 전문가와 꼭 확인해 주세요.'
-      : '2026년 12월 2일 국회를 통과한 세법 개편(공포 전)까지 넣어 계산한 날이에요. 팔기 전에 공포된 법률과 세무 전문가에게 꼭 확인해 주세요.';
+      : PASSED_PH + ' 세법 개편까지 넣어 계산한 날이에요. 팔기 전에 ' + (REFORM.promulgated ? '' : '공포된 법률과 ') + '세무 전문가에게 꼭 확인해 주세요.';
     const dates = [opt.today].concat(['2027-12-31', '2028-01-01', '2029-01-01'].filter(d => d > opt.today && d <= main.points[main.points.length - 1].date), best.date !== opt.today ? [best.date] : [], cur.best.date !== opt.today ? [cur.best.date] : []);
     const rows = [...new Set(dates)].sort().map(d => [d, at('current', d), at(pending ? 'reform' : 'auto', d)]);
     return { status: REFORM.status, statusText, pending, main, cur, ref, lead, head, upLine, dueWarn, rows, touches };
@@ -801,7 +816,7 @@
   };
   SCOPE.order = SCOPE.cgt;
 
-  const API = { calcCGT, timeline, lawAdvice, rulesAt, CGT_RULES, RULE_STATUS, REFORM, compareOrders, acqTax, buyerAcqTax, basicTax, tempTwoDeadline, fullYears, fullMonths, addMonths, addYears, addDays, todayStr, permutations, combineYear,
+  const API = { calcCGT, timeline, lawAdvice, reformLine, rulesAt, CGT_RULES, RULE_STATUS, REFORM, compareOrders, acqTax, buyerAcqTax, basicTax, tempTwoDeadline, fullYears, fullMonths, addMonths, addYears, addDays, todayStr, permutations, combineYear,
     propertyTax, fireTax, compTax, CPT_RULES, acqTaxKind, acqTaxHouseAt, cgtNonHouse, propTaxNonHouse, compTaxLand, HOUSE_KINDS, OTHER_KINDS, kindName, isHouseKind, giftTax, giftDebtGain, giftAcqTax, AS_OF, LAW, SCOPE,
     CONST: { HIGH_PRICE, BASIC_DED, GRACE_FROM, GRACE_TO, BRACKETS, PT_BRK, PT_BRK_ONE, CPT_BRK, CPT_BRK3, CPT_FMR, GIFT_BRK, GIFT_DED, FIRST_MAX, FIRST_CAP, FIRST_CAP_SMALL, FIRST_TO, CHECKED: AS_OF } };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

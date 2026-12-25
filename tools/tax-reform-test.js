@@ -15,7 +15,8 @@ const cg = p => T.calcCGT(Object.assign({ expenses: 0, residMonths: 0, houses: 1
 
 /* ---------- 규칙표 형식 ---------- */
 check('규칙표: 규칙마다 시작일·내용·상태·근거', T.CGT_RULES.every(r => /^\d{4}-\d{2}-\d{2}$/.test(r.from) && r.what && T.RULE_STATUS[r.status] && r.src), T.CGT_RULES.map(r => r.id));
-check('규칙표: 상태 이름 3가지', Object.values(T.RULE_STATUS).join('|') === '시행 중|정부안·국회 처리 확인 필요|국회 통과·확정');
+check('규칙표: 상태 이름 3가지', Object.values(T.RULE_STATUS).join('|') === '시행 중|정부안·국회 처리 확인 필요|국회 통과·공포 전');   // #654 15번: '확정' 대신 실제 상태(2026-12-25 확인 — 공포 전)
+check('세법 개편 안내 한 줄(reformLine): 한 가지 상태·확인한 날 · 심의 중 말 없음', /국회를 통과한\(공포 전\) 2026년 세제개편/.test(T.reformLine()) && /2026년 12월 25일 확인/.test(T.reformLine()) && !/심의 중|확정/.test(T.reformLine()), T.reformLine());
 check('규칙표: 국회 처리 상태 = 2026-12-02 본회의 통과(공포 전)', T.REFORM.status === 'passed' && T.REFORM.passedOn === '2026-12-02' && T.REFORM.promulgated === false);
 check('규칙표: 양도일로 고름 — 2027-12-31 은 현행 공제, 2028-01-01 부터 ltd28, 2029-01-01 부터 ltd29',
   T.rulesAt('2027-12-31').map(r => r.id).join() === 'now,heavy27' && T.rulesAt('2028-01-01').map(r => r.id).join() === 'now,heavy28,ltd28,basic28' && T.rulesAt('2029-01-01').map(r => r.id).join() === 'now,ltd29,basic28');
@@ -108,7 +109,7 @@ check('[챙겨 줘] 주의 문구: 개편 영향 있으면 세무 전문가 확�
   const c1 = run('은마 20억에 2017년 6월에 샀는데 40억 되면 언제 팔까 강남구', [['1'], ['acq']]);
   check('길잡이(실거주): 줄어드는 날 + 2029년부터 늘어난다는 경고가 맨 앞 주의', c1 && /줄어요/.test(c1.head) && /2029년 1월 1일부터는 바뀐 세법으로 세금이 .* 늘어요/.test(c1.warn[0]), c1 && [c1.head, c1.warn[0]]);
   const due1 = A.dueFrom(c1, '2026-12-04');
-  check('[챙겨 줘](실거주): 세금이 줄어드는 날에 주의(w) 붙음', due1.length >= 1 && due1[0].k === 'tax' && /국회를 통과한 세법 개편/.test(due1[0].w || ''), due1);
+  check('[챙겨 줘](실거주): 세금이 줄어드는 날에 주의(w) 붙음', due1.length >= 1 && due1[0].k === 'tax' && /국회를 통과한(\(공포 전\))? 세법 개편/.test(due1[0].w || ''), due1);
   check('[챙겨 줘] 머리글만 있고 \'늘어요\' 문장이면 날짜로 제안 안 함', A.dueFrom({ head: '바뀐 세법으로 2028년부터 공제가 줄어 2031년 6월 4일에 팔 때 오늘보다 오히려 세금이 1억 원 늘어요' }, '2026-12-04').length === 0);
   const page = fs.readFileSync(path.join(ROOT, 'assistant/index.html'), 'utf8');
   check('내 비서 화면: 챙길 날 카드에 주의(cc.w) 표시', /cc\.w \? '<p class="bd" style="color:#9A3412">주의: ' \+ esc\(cc\.w\)/.test(page));

@@ -346,7 +346,7 @@ details.msum summary{cursor:pointer;font-weight:700;font-size:15px;min-height:44
 
 <main class="wrap">
   <span class="tag" id="mineTag">내 집 시세</span>
-  <h1 id="mineH1">우리 집, <em>지금 얼마</em>일까요?<br>앞으로는 어떨까요?</h1>
+  <h1 id="mineH1">우리 집, <em>지금 얼마</em>일까요?<br>가격 흐름은 어땠을까요?</h1>
   <p class="lead" id="mineLead">단지 이름을 찾으면 최근 시세와 실거래, 가격 흐름을 볼 수 있어요.<span data-fv> 미래가치 예측은 검증된 결과만 공개해요.</span></p>
 
 
@@ -355,9 +355,9 @@ details.msum summary{cursor:pointer;font-weight:700;font-size:15px;min-height:44
   (function () {
     var tabs = document.getElementById('mtabs'); if (!tabs || !window.MutationObserver) return;
     var H = { a: null,
-      v: ['빌라 시세', '이 빌라, <em>지금 얼마</em>일까요?<br>앞으로는 어떨까요?', '국토교통부 연립·다세대 실거래가로 건물별 최근 시세와 가격 흐름, 전세·월세 시세를 보여 드려요.', '빌라 시세 — 연립·다세대 실거래 시세·추이'],
+      v: ['빌라 시세', '이 빌라, <em>지금 얼마</em>일까요?<br>가격 흐름은 어땠을까요?', '국토교통부 연립·다세대 실거래가로 건물별 최근 시세와 가격 흐름, 전세·월세 시세를 보여 드려요.', '빌라 시세 — 연립·다세대 실거래 시세·추이'],
       o: ['오피스텔 시세', '이 오피스텔, <em>지금 얼마</em>일까요?<br>월세 수익은 어떨까요?', '국토교통부 오피스텔 매매·전월세 실거래가로 건물별 최근 시세와 임대수익률을 보여 드려요.', '오피스텔 시세 — 매매·전월세 실거래 시세·임대수익률'],
-      c: ['상가·건물 시세', '이 상가·건물, <em>지금 얼마</em>일까요?<br>앞으로는 어떨까요?', '국토교통부 상업업무용 부동산 실거래가로 구분상가·사무실과 통건물의 지역 시세, 가격 흐름, 상권·임대 통계, 앞으로의 가격 점수를 보여 드려요.', '상가·건물 시세 — 상가·사무실·통건물 실거래 시세·추이'] };
+      c: ['상가·건물 시세', '이 상가·건물, <em>지금 얼마</em>일까요?<br>가격 흐름은 어땠을까요?', '국토교통부 상업업무용 부동산 실거래가로 구분상가·사무실과 통건물의 지역 시세, 가격 흐름, 상권·임대 통계를 보여 드려요.', '상가·건물 시세 — 상가·사무실·통건물 실거래 시세·추이'] };
     var el = function (id) { return document.getElementById(id); };
     var A = { tag: el('mineTag').textContent, h1: el('mineH1').innerHTML, lead: el('mineLead').innerHTML, badge: el('mineBadge').textContent, title: document.title };
     var cur = '';

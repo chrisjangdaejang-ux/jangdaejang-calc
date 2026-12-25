@@ -1380,7 +1380,7 @@
     if (past && houses === 1 && [2, 3, 10].indexOf(Math.round(a.rsm / 12)) >= 0) lawW.push(`실제로 산 기간을 ‘${Math.round(a.rsm / 12)}년’으로 꽉 채워 계산했어요. ${Math.round(a.rsm / 12)}년에서 하루라도 모자라면 공제·비과세가 달라져요 — 전입한 날과 나온 날(지금도 사시면 전입일)을 알려 주시겠어요? ${whyBoundary(a, E)}`);
     if (LA && LA.touches) {
       const r0 = LA.rows.filter(r => r[0] > today), worst = r0.reduce((m, r) => (r[2] - r[1] > (m ? m[2] - m[1] : 0) ? r : m), null);
-      nums.splice(2, 0, worst ? { k: `${ko(worst[0])}에 팔면 — 바뀐 세법`, v: wonW(worst[2]), s: `예전 법(지금 법 그대로)이면 ${wonW(worst[1])} · ${LA.statusText}${LA.pending ? '' : '(공포 전)'}` }
+      nums.splice(2, 0, worst ? { k: `${ko(worst[0])}에 팔면 — 바뀐 세법`, v: wonW(worst[2]), s: `예전 법(지금 법 그대로)이면 ${wonW(worst[1])} · ${LA.statusText}${LA.pending || /공포/.test(LA.statusText) ? '' : '(공포 전)'}` }
         : { k: '세법 개편 영향', v: '5년 안에는 없음', s: '이 집은 바뀐 세법을 넣어도 세금이 같아요' });
       if (LA.upLine) lawW.push(LA.upLine + '. 팔기 전에 세무 전문가와 꼭 확인해 주세요.');
     }
