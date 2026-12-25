@@ -992,6 +992,7 @@ function vOf(x){
   if (x.kv) { const t = KTAG(x.d.kind); return { main: x.kv.main, old: x.kv.old, oldAt: x.kv.at ? x.kv.at + ' 기준' : '', name: x.d.name, tag: t.tag || '', color: t.c || '' }; }
   if (x.rv) return { main: x.rv.main, old: x.rv.old, oldAt: x.rv.at ? x.rv.at + ' 기준' : '', name: x.d.apt, tag: '', color: '' };
   const b = x.b, main = C.mainText(S.mode, b), old = !main && S.mode === 'price' ? C.oldText(b) : '';
+  if (!main && !old && S.mode === 'price' && b.u && b.u.old) return { main, old: C.eokShort(b.u.old.amt), oldAt: C.ymShort(b.u.old.at) + ' 거래', name: x.d.apt, tag: '', color: '' };   // 3년 넘게 거래 없는 단지: 마지막 거래 + 날짜
   return { main, old, oldAt: old ? C.ymShort(b.last.at) + ' 거래' : '', name: x.d.apt, tag: '', color: '' };
 }
 function viewIds(bb){ const ids = C.sidosIn(GEO, bb); return ids || IX.sido.map(s => s.id); }
@@ -1190,7 +1191,7 @@ function render(){
         const nm = showName || d.zone ? vv.name : '';                 // 동 요약은 이름(○○동 빌라)이 있어야 뜻이 통해요
         djc.push({ d, b, main, old, oldAt, vv, k: !!x0.kv, list: c.list, p: (sel ? 1e7 : 0) + djW(x0), box: djBox(c.list[0].x, c.list[0].y, (vv.tag ? vv.tag + ' ' : '') + (main || (old ? old + ' ' + oldAt : '최근 거래 없음')), badge, nm, c.list.length > 1) });
       }
-      LROWS = kitems.map(x => { const v = vOf(x); return { k: x.d.key, name: x.d.name, sub: `${sggName(x.d.code)} ${x.d.dong} · ${KTAG(x.d.kind).t || ''}${x.d.zone ? ' 동 요약' : ''}`, v: v.main || (v.old ? `${v.old}(${v.oldAt})` : ''), p: x.d.n || 0, num: x.d.kind ? x.b.price : 0, tap: () => openKindCard(x.d) }; }).concat(items.map(x => x.rv ? { k: x.d.key, name: x.d.apt, sub: `${sggName(x.d.code)} ${x.d.dong} · ${x.rv.band}`, v: x.rv.main || `${x.rv.old}(${x.rv.at} 기준)`, p: x.d.n || 0, num: x.rv.v, tap: () => openCard(x.d) } : null).filter(Boolean)).concat(items.filter(x => !x.rv).map(({ d, b }) => ({ k: d.key, name: d.apt, sub: `${sggName(d.code)} ${d.dong} · ${b.band}`, v: C.mainText(S.mode, b) || (S.mode === 'price' ? (C.oldText(b) ? `${C.oldText(b)}(${C.ymShort(b.last.at)} 거래)` : '최근 거래 없음') : '자료 없음'), p: d.n || 0, num: S.mode === 'fv' ? b.fv : S.mode === 'jr' ? b.jr : b.price, tap: () => openCard(d) })));
+      LROWS = kitems.map(x => { const v = vOf(x); return { k: x.d.key, name: x.d.name, sub: `${sggName(x.d.code)} ${x.d.dong} · ${KTAG(x.d.kind).t || ''}${x.d.zone ? ' 동 요약' : ''}`, v: v.main || (v.old ? `${v.old}(${v.oldAt})` : ''), p: x.d.n || 0, num: x.d.kind ? x.b.price : 0, tap: () => openKindCard(x.d) }; }).concat(items.map(x => x.rv ? { k: x.d.key, name: x.d.apt, sub: `${sggName(x.d.code)} ${x.d.dong} · ${x.rv.band}`, v: x.rv.main || `${x.rv.old}(${x.rv.at} 기준)`, p: x.d.n || 0, num: x.rv.v, tap: () => openCard(x.d) } : null).filter(Boolean)).concat(items.filter(x => !x.rv).map(({ d, b }) => ({ k: d.key, name: d.apt, sub: `${sggName(d.code)} ${d.dong} · ${b.band}`, v: C.mainText(S.mode, b) || (S.mode === 'price' ? (C.oldText(b) ? `${C.oldText(b)}(${C.ymShort(b.last.at)} 거래)` : b.u && b.u.old ? `${C.eokShort(b.u.old.amt)}(${C.ymShort(b.u.old.at)} 거래)` : '최근 거래 없음') : '자료 없음'), p: d.n || 0, num: S.mode === 'fv' ? b.fv : S.mode === 'jr' ? b.jr : b.price, tap: () => openCard(d) })));
       /* 동 시세 요약(빌라·단독)은 동 가운데 한 점이라, 동 안을 확대해 보면 화면 밖일 수 있어요 → 가까운 동 이름·값을 안내 */
       const onS = x => { const p = MAP.project(x.d.lat, x.d.lng); return p.x >= 62 && p.y >= 56 && p.x <= sz.w - 62 && p.y <= sz.h - 30; };   // 말풍선이 가장자리에 걸리지 않고 다 보이는 자리
       const offA = kitems.filter(x => x.d.zone && !onS(x)).sort((a, b) => (b.d.n || 0) - (a.d.n || 0));
@@ -2129,7 +2130,6 @@ function openCard(d, band, keep){
   const b = (band && d.bands.find(u => u[3] === band) ? C.bandInfo(d.bands.find(u => u[3] === band), IX.months) : null) || C.pick(d, IX.months, FOPT()) || C.pick(d, IX.months, { size: S.size, price: S.price }) || C.bandInfo(d.bands[0], IX.months);   // 지도에 보인 평형(세대수·전세가율 필터 포함)을 카드도 그대로 — 안 맞으면 예전처럼 평형·가격만
   SEL = { d, band: b.band };
   if (!keep) render();
-  setTimeout(() => cardJr(d, b), 0);
   const f = (b.u[9] && typeof b.u[9] === 'object') ? b.u[9] : null;
   let head = '';
   if (f && f.fv != null && NAR) { try { head = NAR.build(f, { apt: d.apt, dong: d.dong, code: d.code, band: b.band, area: b.area, IX, MH, PL, year: new Date().getFullYear(), s: b.u[6], regionUsed: MREG }).head || ''; } catch (e) { head = ''; } }
@@ -2142,7 +2142,7 @@ function openCard(d, band, keep){
     <p class="meta">${esc(meta)}</p>
     ${d.bands.length > 1 ? `<div class="bands" role="group" aria-label="평형">${d.bands.map(u => `<button type="button" data-b="${esc(u[3])}" class="${u[3] === b.band ? 'on' : ''}" aria-pressed="${u[3] === b.band}">${esc(u[3])}</button>`).join('')}</div>` : ''}
     <dl class="kv">
-      <dt>최근 시세</dt><dd>${b.price > 0 ? `<b>${esc(M.won(b.price))}</b><span class="ppy">${esc(C.ppyText(b.ppy))}</span><small>${esc(M.ymLabel(b.at))} 기준 · 최근 3개월 실거래 중간값</small>` : (b.last ? `${esc(C.quietText(b, IX.months))}이에요<small>참고: 마지막 거래 ${esc(M.ymLabel(b.last.at))} ${esc(M.won(b.last.price))} · 실거래 자료 ${esc(M.ymLabel(IX.months[IX.months.length - 1]))}까지 기준 · 아래 최근 실거래에서 거래를 볼 수 있어요</small>` : '최근 3년 실거래가 없어요<small>아래 최근 실거래에서 지난 거래를 볼 수 있어요</small>')}</dd>
+      <dt>최근 시세</dt><dd>${b.price > 0 ? `<b>${esc(M.won(b.price))}</b><span class="ppy">${esc(C.ppyText(b.ppy))}</span><small>${esc(M.ymLabel(b.at))} 기준 · 최근 3개월 실거래 중간값</small>` : (b.last ? `${esc(C.quietText(b, IX.months))}이에요<small>참고: 마지막 거래 ${esc(M.ymLabel(b.last.at))} ${esc(M.won(b.last.price))} · 실거래 자료 ${esc(M.ymLabel(IX.months[IX.months.length - 1]))}까지 기준 · 아래 최근 실거래에서 거래를 볼 수 있어요</small>` : (b.u && b.u.old ? `최근 3년 실거래가 없어요<small>참고: 마지막 거래 ${esc(ymdK(b.u.old.d))} ${esc(M.won(b.u.old.amt))} · 전용 ${esc(String(b.u.old.area))}㎡ (국토교통부 실거래, 2006년부터 모은 자료)</small>` : '최근 3년 실거래가 없어요<small>아래 최근 실거래에서 지난 거래를 볼 수 있어요</small>'))}</dd>
       <dt class="jrr">전세가율</dt><dd class="jrr" id="jrV"><small>불러오는 중이에요…</small></dd>
       ${d.rent ? (() => { const r = d.rent.find(x => x.band === b.band) || K.rentPick(d.rent, 'j'), [j, w] = rentDd(r, r ? `${r.band} 최근 3개월 가운데값` : ''); return kvRows([['전세', j], ['월세', w]]); })() : ''}
       ${b.fv != null ? `<dt>미래가치</dt><dd><div class="fvrow"><span class="fvb ${C.tone(b.fv)}">${b.fv}점</span><span class="head">${esc(head || '100점 만점, 앞으로 2년 같은 시·도 아파트와 비교한 점수예요.')}</span></div>${cfo ? `<small class="cfl cf-${cfo.lv}">${esc(window.JDJ_CONF.line(cfo))}</small>` : ''}</dd>` : ''}
@@ -2170,6 +2170,9 @@ function openCard(d, band, keep){
     const at = $('sheet').querySelector('.kv') || $('sheet').querySelector('.meta');
     if (at) at.insertAdjacentHTML('afterend', `<p class="obands">다른 평형 ${ot.map(u => `<a href="${esc(C.mineUrl(d, u[3]))}">${esc(u[3])}</a>`).join(' · ')}<small>거래가 적어 점수는 없지만, 시세 보기에서 실거래를 볼 수 있어요</small></p>`);
   };
+  /* 첫 표 먼저(12/25 #654 후속): 학군·역·버스·미세먼지·관리비·시설·다른 평형·전세가율 자료(합쳐 0.5~1MB)는 '최근 실거래' 표가 뜬 뒤(늦어도 2.5초 뒤) 받아요.
+     예전엔 카드를 열면 모두 함께 받아 느린 휴대폰 망(1.6Mbps)에서 표가 5.7초 뒤에 나왔어요 */
+  let exOn = false; const extras = () => { if (exOn || !SEL || SEL.d !== d) return; exOn = true; cardJr(d, b);
   if (ensurePrice([d.sd])) (function wait(n){ setTimeout(() => (PLIST[d.sd] && PLIST[d.sd].st === 'wait' && n < 40) ? wait(n + 1) : otherBands(), 250); })(0); else otherBands();
   if (window.JDJ_LIFE) JDJ_LIFE.load(DATA, d.sd).then(F => {          // 학군·생활 한 줄(자료가 있을 때만)
     const t = JDJ_LIFE.compact(JDJ_LIFE.unit(F, [d.code, d.dong, d.jibun].join('|')), F), v = $('lfrV');
@@ -2216,7 +2219,9 @@ function openCard(d, band, keep){
     v.innerHTML = `${esc(t)}<small>${esc(JDJ_FAC.srcShort(o))}</small>`;
     $('sheet').querySelectorAll('.fcr').forEach(x => x.hidden = false);
   });
-  cardTrades(d, b);
+  };
+  setTimeout(extras, 2500);
+  cardTrades(d, b, extras);
   if (!keep) reveal(d.lat, d.lng);
   $('sheet').querySelectorAll('.bands button').forEach(x => x.onclick = () => openCard(d, x.dataset.b, true));
   if ($('fxAll')) $('fxAll').onclick = () => focusCard(true);
@@ -2226,18 +2231,20 @@ function openCard(d, band, keep){
 
 /* 펼친 카드 안 '최근 실거래' — 새 화면으로 가지 않고 바로(assets/price-sheet.js 의 구 시세 자료·거래 표를 그대로 씀).
    1년·3년 변동(평당가 기준)은 내 집 시세·시세 한눈에 창과 같은 계산(mine-core bandSummary) */
-function cardTrades(d, b){
-  const P = window.JDJ_PRICE; if (!P || !$('trV')) return;
-  const fail = t => { const v = $('trV'); if (v && SEL && SEL.d === d && SEL.band === b.band) v.querySelector('small').textContent = t; };
+function cardTrades(d, b, then){
+  const P = window.JDJ_PRICE, after = () => { if (then) setTimeout(then, 0); }; if (!P || !$('trV')) return after();
+  const fail = t => { const v = $('trV'); if (v && SEL && SEL.d === d && SEL.band === b.band) v.querySelector('small').textContent = t; after(); };
   P.loadSgg(d.code, d.sd).then(g => {
     const v = $('trV'); if (!v || !SEL || SEL.d !== d || SEL.band !== b.band) return;
     const u = P.findUnit(g.units || [], { sgg: d.code, dong: d.dong, apt: d.apt, band: b.band, jibun: d.jibun || '' });
+    if (!u && b.u && b.u.old) return fail(`최근 3년 동안 이 평형 거래가 없어요. 마지막 거래는 ${ymdK(b.u.old.d)} · 전용 ${b.u.old.area}㎡ · ${M.won(b.u.old.amt)}이에요.`);   // 3년 넘게 거래 없는 단지
     if (!u) return fail('이 평형의 개별 거래 자료가 아직 없어요. 시세·전망 보기에서 확인해 주세요.');
     const sm = M.bandSummary(u, IX.months), cls = c => !c ? '' : c.pct > 0.0005 ? 'up' : c.pct < -0.0005 ? 'dn' : '';
     const arrow = c => !c ? '-' : (c.pct > 0.0005 ? '▲ ' : c.pct < -0.0005 ? '▼ ' : '') + M.pctTxt(c.pct);
     const chg = sm && (sm.ch1 || sm.ch3) ? `<div class="chg"><div><small>1년 전보다</small><b class="${cls(sm.ch1)}">${esc(arrow(sm.ch1))}</b></div><div><small>3년 전보다</small><b class="${cls(sm.ch3)}">${esc(arrow(sm.ch3))}</b></div></div><p class="note">평당가 기준이에요.</p>` : '';
     v.innerHTML = `<div class="mc" id="mcV"><h3 class="sec">시세 그래프 · ${esc(b.band)}</h3><small>불러오는 중이에요…</small></div><h3 class="sec">최근 실거래 · ${esc(b.band)}</h3>${P.tradesHtml(u, IX.months, { show: 5, fixArea: true, kind: hqKind() || ({ j: 'jeonse', w: 'monthly' })[S.dl] || '' })}${chg ? `<h3 class="sec">시세 흐름</h3>${chg}` : ''}`;
     P.wireMore(v);
+    after();
     cardChart(d, b, u, g);
   }).catch(() => fail('실거래 자료를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'));
 }
