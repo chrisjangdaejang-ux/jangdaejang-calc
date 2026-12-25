@@ -127,10 +127,12 @@
 <script src="../assets/check-core.js?v=18"></script>
 <script src="../assets/asst-tool-check.js?v=1"></script>
 <script src="../assets/asst-tool-build.js?v=2"></script>
+<script src="../assets/bldmap-core.js?v=4"></script>
+<script src="../assets/asst-tool-comm.js?v=1"></script>
 <script src="../assets/asst-lot.js?v=3"></script>
 <script src="../assets/weekly-core.js?v=7"></script>
 <script src="../assets/house-yield.js?v=2"></script>
-<script src="../assets/assistant-tools.js?v=94"></script>
+<script src="../assets/assistant-tools.js?v=95"></script>
 <script src="../assets/assistant-future.js?v=6"></script>
 <script src="../assets/asst-switch-recommend.js?v=2"></script>
 <script src="../assets/asst-parcel.js?v=6"></script>
@@ -908,7 +910,7 @@ html body.gchat-on .jtab{display:flex!important}
       gongsi: window.JDJ_GONGSI || null,   // 종부세 공시가격 자동 조회(국토교통부 공동주택 공시가격 — engine #162)
       bjd: function () { return UNITS.bjd || (UNITS.bjd = J(SITE + 'assets/bjd.json?v=1')); },   /* 법정동 사전 — 도구가 동 이름(상계동)을 구+동으로(대표 12/24 10:51) */
       loadSido: function (sid) { return /^s\d\d$/.test(String(sid)) ? (UNITS['sd' + sid] || (UNITS['sd' + sid] = J(RAW + sid + '.json').then(function (j) { return (j && j.units) || []; }))) : Promise.resolve([]); },   /* 지역 순위(region_rank) */
-      loadNR: function (f, code) { var k = 'nr' + f + code; return /^(comm|land|offi|villa|house|rent|rent\/v|rent\/o|rent\/d)$/.test(String(f)) && /^(\d{5}|index)$/.test(String(code)) ? (UNITS[k] || (UNITS[k] = J(RAW + f + '/' + code + '.json').then(function (j) { if (!j) delete UNITS[k]; return j || null; }))) : Promise.resolve(null); },   /* 비주거 순위(nonres_rank — 58 문서 3순위) */
+      loadNR: function (f, code) { var k = 'nr' + f + code; return /^(comm|bmap|land|offi|villa|house|rent|rent\/v|rent\/o|rent\/d)$/.test(String(f)) && /^(\d{5}|index)$/.test(String(code)) ? (UNITS[k] || (UNITS[k] = J(RAW + f + '/' + code + '.json').then(function (j) { if (!j) delete UNITS[k]; return j || null; }))) : Promise.resolve(null); },   /* 비주거 순위(nonres_rank — 58 문서 3순위) */
       loadAux: function (p) { var k = 'ax' + p, RE = (window.JDJ_ADATA && window.JDJ_ADATA.AUX_RE) || /^(poi\/s\d\d|s\d\d_xy)$/; return RE.test(String(p)) ? (UNITS[k] || (UNITS[k] = J(RAW + p + '.json').then(function (j) { if (!j) delete UNITS[k]; return j || null; }))) : Promise.resolve(null); },   /* 예산·통근 단지 찾기(budget_search): 역 위치·단지 위치 공개 자료 · 모든 자료 연결(12/15 — future_value·supply_info·danji_facility·future_plans 덧붙임: asst-data-tools.js AUX_RE 허용 목록의 공개 파일만) */
       loadUnits: function (code) { return UNITS[code] || (UNITS[code] = J(RAW + 'price/' + code + '.json').then(function (j) { return (j && j.units) || []; })); },
       /* 단지 전세·전세가율(recent_trades jeonse·jeonseRatio — 12/16 coverage-v1 '은마 전세가율'): 공개 전월세 자료. 단지 조각 rent/q/{구}/{(동|이름) 해시 % 8}.json 먼저(asst-card.js rentQ·guide.js rentDj 와 같은 식), 없으면 구 파일 */
@@ -2576,7 +2578,8 @@ html body.gchat-on .jtab{display:flex!important}
   var AQK = 'jdj_aq_pick';
   function aqPicks() { try { return JSON.parse(LSO.getItem(AQK) || '{}') || {}; } catch (e) { return {}; } }
   function aqClean(x) { return String(x || '').replace(/^[\s"'“”‘’(\[]+|[\s"'“”‘’)\].]+$/g, '').replace(/^.*[가-힣](?:은|는|을|를)\s+/, '').replace(/^(혹시|그럼|그러면|먼저|우선|주로|아니면|또는|그리고|단순히|어떤 게|어느 쪽이)\s+/, '')
-    .replace(/\s*(?:가실|하실|사실|보실|하시는|가시는)?\s*건$/, '').replace(/(?:하실|하시는|하려는)$/, '').replace(/([가-힣])(?:으로|로)$/, '$1').trim(); }
+    .replace(/\s*(?:가실|하실|사실|보실|하시는|가시는)?\s*건$/, '').replace(/(?:하실|하시는|하려는)$/, '')
+      .replace(/\s+(?:들어|사시|하시|가시|보시|오시|계시|살|사)$/, '').replace(/([가-힣]{2,})(?:이|가)\s+(?=\d)/, '$1 ').replace(/([가-힣])(?:으로|로)$/, '$1').trim(); }   /* 12/26 대표: 단추 글이 '부담액이 40만 원'·'전세로 들어'·'혼자 사시'처럼 어색하던 것 → '부담액 40만 원'·'전세'·'혼자' */
   function aqOk(x) { return x.length >= 1 && x.length <= 18 && !/[?!.]/.test(x) && !/(어느|어디|무엇|몇|언제)/.test(x) && x.split(/\s+/).length <= 4; }
   /** 순수: 답 글 → 고를 것 [..] (없으면 []). 마지막 물음표 문장만 */
   function aqOpts(text) {

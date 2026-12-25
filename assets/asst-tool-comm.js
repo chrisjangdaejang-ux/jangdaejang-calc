@@ -1,0 +1,65 @@
+/* 내 비서 도구 — 상가·건물 시세(대표값)(12/26 운영 재시험 · 대표 지시: '강남구 역삼동 상가 매매 시세'에 '높은 거래 5건' 순위로 답하던 것)
+   지도 상가·건물 동 말풍선과 같은 자료·같은 기준(assets/map-bld.js unitMed · bldmap-core stat):
+     자료 = 공개 상가·건물 지도 파일 bmap/{구}.json(국토교통부 상업업무용 매매 실거래) · 기간 = 최근 3년(지도 기본) · 직거래 포함·지분 거래 제외 ·
+     3.3㎡당 가운데값 = 구분상가·사무실은 전용면적, 통건물은 대지면적 기준(둘을 섞지 않고 거래가 많은 쪽 — 지도와 같음, 사용자가 종류를 말하면 그 종류) · 3건 미만이면 값 없음.
+   근거로 최근 거래를 한 건씩(동·용도·면적·층·금액·3.3㎡당·계약일) — 지번은 국토교통부가 가려 보여 주지 않음(자료에도 없음).
+   브라우저 window.JDJ_XCOMM · node require(시험: node tools/comm-price-test.js) */
+(function (root) {
+  'use strict';
+  const req = p => (typeof require === 'function' ? (() => { try { return require(p); } catch (e) { return null; } })() : null);
+  const BC = E => (E && E.BMAPC) || root.JDJ_BMAPC || req('./bldmap-core.js');
+  const won = m => { m = Math.round(+m || 0); const e = Math.floor(m / 1e4), r = m % 1e4; return !m ? '0원' : (e && r ? `${e.toLocaleString('ko-KR')}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e.toLocaleString('ko-KR')}억 원` : `${r.toLocaleString('ko-KR')}만 원`); };
+  const dot = d => { const s = String(d || ''); return s.length >= 8 ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6, 8)}` : s; };
+  const sq = v => (+v > 0 ? (Math.round(+v * 10) / 10).toLocaleString('ko-KR') : '-');
+  const KIND_T = { c: '구분상가·사무실(호실)', g: '통건물(건물 한 채)' };
+
+  async function codeOf(a, E) {
+    if (/^\d{5}$/.test(String(a.code || ''))) return String(a.code);
+    const G = E && E.G, ex = G && G.extract && a.region ? G.extract(String(a.region) + (a.dong ? ' ' + a.dong : ''), { sgg: (E && E.sggList) || [], sido: (E && E.sidoList) || [] }) : null;
+    return ex && ex.region && ex.region.code && /^\d{5}$/.test(ex.region.code) ? ex.region.code : '';
+  }
+
+  async function commPrice(a, E) {
+    const C = BC(E); if (!C || !E || !E.loadNR) return { ok: false, why: 'nodata' };
+    const code = await codeOf(a, E);
+    if (!code) return { ok: false, why: 'need', need: ['region'], ask: { key: 'region', t: '어느 시·군·구(동)의 상가·건물 시세를 볼까요?', why: '이걸 여쭤보는 이유: 상가 값은 구·동마다 몇 배씩 달라요' } };
+    const doc = await Promise.resolve(E.loadNR('bmap', code)).catch(() => null);
+    if (!doc) return { ok: false, why: 'nodata', value: { msg: '이 지역 상가·건물 거래 자료를 불러오지 못했어요' } };
+    const to = String(doc.to || '');
+    let list = C.filter(C.decode(doc), { types: { c: true, g: true }, years: 3, to });
+    const dong = a.dong ? String(a.dong).replace(/\s+/g, '') : '';
+    if (dong) { const dl = list.filter(d => String(d.dong || '').replace(/\s+/g, '').indexOf(dong) === 0); if (dl.length) list = dl; else return { ok: false, why: 'nomatch', value: { msg: `${dong}에는 최근 3년 상가·건물 매매 신고가 없어요 — 구 전체로 볼까요?` } }; }
+    const nc = list.filter(d => d.k === 'c').length, ng = list.length - nc;
+    const k = a.type === 'building' ? 'g' : a.type === 'shop' ? 'c' : ng > nc ? 'g' : 'c';
+    const L = list.filter(d => d.k === k), P = L.filter(C.plain), v = C.stat(L, 'p', 'l');
+    const place = `${String(doc.gn || a.region || '').trim()}${dong ? ' ' + dong : ''}`.trim() || '이 지역';
+    const basisT = k === 'g' ? '대지' : '전용';
+    const dates = P.map(d => +d.date).filter(Boolean).sort((x, y) => x - y);
+    const span = dates.length ? `${dot(dates[0])}~${dot(dates[dates.length - 1])} 계약` : '';
+    if (v == null) return { ok: true, value: { place, kind: k, n: P.length, head: `${place} ${KIND_T[k]} 최근 3년 매매가 ${P.length}건뿐이라 가운데값을 내지 않았어요(3건 이상일 때만)`, rows: [] },
+      basis: [`국토교통부 상업업무용 매매 실거래 · 최근 3년 · 지분 거래 제외`], asOf: `자료 ${to.slice(0, 4)}.${to.slice(4, 6)}까지` };
+    const tmed = C.median(P.map(d => d.amt));
+    const recent = P.slice().sort((x, y) => y.date - x.date || y.amt - x.amt).slice(0, 5);
+    const line = d => { const u = C.unitPrice(d, 'p', 'l'); return `${d.dong} · ${d.use || (k === 'g' ? '건물' : '상가')} — ${k === 'g' ? `대지 ${sq(d.land)}㎡ · 연면적 ${sq(d.area)}㎡` : `전용 ${sq(d.area)}㎡${d.floor != null ? ` · ${d.floor}층` : ''}`} — ${won(d.amt)}${u ? ` (${basisT} 3.3㎡당 ${won(u)})` : ''} — ${dot(d.date)} 계약${d.flag & 1 ? ' · 직거래' : ''}`; };
+    const head = `${place} ${KIND_T[k]} 시세 — ${basisT} 3.3㎡당 가운데값 ${won(v)}(최근 3년 ${P.length}건 · ${span})`;
+    const other = k === 'c' ? ng : nc;
+    return { ok: true,
+      value: { place, kind: k, kind_t: KIND_T[k], unit_med: Math.round(v), unit_basis: basisT, total_med: tmed != null ? Math.round(tmed) : null, n: P.length, span, other_kind_n: other, head, rows: recent.map(line), same_as_map: '지도 상가·건물 말풍선과 같은 기준' },
+      tbl: { cap: `${place} ${KIND_T[k]} 최근 거래 ${recent.length}건(시세 근거)`, head: ['계약일', '동·용도', '면적', '거래가', `${basisT} 3.3㎡당`], rows: recent.map(d => { const u = C.unitPrice(d, 'p', 'l'); return [dot(d.date) + (d.flag & 1 ? ' 직거래' : ''), `${d.dong} · ${d.use || '-'}`, k === 'g' ? `대지 ${sq(d.land)}㎡ · 연면적 ${sq(d.area)}㎡` : `전용 ${sq(d.area)}㎡${d.floor != null ? ` · ${d.floor}층` : ''}`, won(d.amt), u ? won(u) : '-']; }) },
+      basis: [head, `거래가 가운데값 ${tmed != null ? won(tmed) : '-'} · 직거래 포함·지분 거래 제외 · ${k === 'g' ? '통건물은 대지면적' : '구분상가·사무실은 전용면적'} 기준(지도 말풍선과 같음)`].concat(other ? [`같은 기간 ${k === 'c' ? '통건물' : '구분상가·사무실'} 거래 ${other}건은 기준이 달라 따로 봐요`] : []),
+      asOf: `국토교통부 상업업무용 부동산 매매 실거래 · 자료 ${to.slice(0, 4)}.${to.slice(4, 6)}까지 · 지번은 국토교통부가 가려 보여 주지 않아요`,
+      assume: ['상가는 위치·층·용도에 따라 값 차이가 커요 — 가운데값은 그 지역 거래의 가운데이지 특정 호실의 값이 아니에요'],
+      src: [{ t: '국토교통부 실거래가 공개시스템(상업업무용)', url: 'https://rt.molit.go.kr/' }],
+      quick: [[`${place} ${k === 'c' ? '통건물' : '구분상가'} 시세도 알려 줘`, k === 'c' ? '통건물 시세' : '구분상가 시세'], [`${place} 상가 임대료·공실률은?`, '임대료·공실률']] };
+  }
+
+  const DEFS = {
+    comm_price: { t: '상가·건물 시세(대표값) — 3.3㎡당 가운데값·기간·건수 + 최근 거래 한 건씩',
+      d: "'○○ 상가 시세·상가 얼마·사무실 시세·꼬마빌딩 시세'처럼 상가·건물 값을 물으면 이 도구(거래가 높은 순 순위 nonres_rank 가 아님). 지도 상가·건물 말풍선과 같은 기준. region 시·군·구, dong 동(말했을 때만), type shop 구분상가·사무실 · building 통건물(말했을 때만). 답 첫 문장에 3.3㎡당 가운데값·기간·건수, 근거로 최근 거래를 rows 그대로(지번 없음).",
+      args: { region: { type: 'str' }, code: { type: 'code' }, dong: { type: 'str', max: 12 }, type: { type: 'enum', opts: ['shop', 'building'] } },
+      run: commPrice }
+  };
+  const API = { DEFS, commPrice };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  root.JDJ_XCOMM = API;
+})(typeof window !== 'undefined' ? window : globalThis);

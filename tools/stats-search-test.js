@@ -63,7 +63,7 @@ const TOOL_ITEM = {
   region_stats: 'hh', parcel_info: 'parcel', public_stats: 'air', market_lookup: 'jeonse', presale_notice: 'cy', life_info: 'life', near_station: 'life', news_rates: 'loan',
   budget_search: 'trades', future_value: 'factors', supply_info: 'supply', danji_facility: 'life', cy_scores: 'cyscore', area_trades: 'trades', region_lease: 'lease_apt',
   cy_notices: 'cy', cy_nearby: 'cyscore', redev_zone: 'zones', redev_stage: 'zones', redev_value: 'zones', redev_pick: 'zones', price_trend: 'trend', weekly_trend: 'weekly',
-  oneroom_rent: 'oneroom', kkang_prob: 'jsafe', presale_deal: 'presaletr', market_temp: 'temp', comm_market: 'commmkt', building_price: 'villa', school_info: 'life', price_check: 'check', home_search: 'mine', lot_lookup: 'villa'
+  oneroom_rent: 'oneroom', kkang_prob: 'jsafe', presale_deal: 'presaletr', market_temp: 'temp', comm_market: 'commmkt', building_price: 'villa', school_info: 'life', price_check: 'check', home_search: 'mine', lot_lookup: 'villa', comm_price: 'nonres'
 };
 const CALC = ['transfer_tax', 'acq_tax', 'loan_limit', 'afford', 'switch_funds', 'reg_check', 'comp_tax', 'chungyak', 'consult_topic', 'rule_info', 'calc_card', 'switch_recommend',
   'property_tax', 'gift_tax', 'house_count', 'closing_costs', 'refi_calc', 'hug_check', 'lease_calc', 'deal_calc', 'taxrule_calc', 'cy_special', 'cy_rules', 'sell_settle', 'sell_order', 'family_transfer', 'build_cost'];
