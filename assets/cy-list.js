@@ -124,7 +124,8 @@
   }
 
   /* ---------- 화면 ---------- */
-  function card(x, t, P) {
+  function card(x, t, P, RT) {
+    var CR = root.JDJ_CYRATE, rt = CR && RT ? CR.rateOf(RT, x.no) : null;   /* 1순위 평균 경쟁률(data/chungyak/rates.json — assets/cy-rate.js, AI 비서와 같은 함수) */
     var s = stOf(x, t), dd = dday(x, t), d = dates(x), pr = priceRange(x), nr = nearTxt(P && P[x.no]);
     var sch = [];
     if (arr(x.sp)[0]) sch.push('특별공급 <b>' + md(x.sp[0]) + '</b>');
@@ -140,6 +141,7 @@
       + '<div class="cyl-tags"><span class="cyl-k' + (x.rent ? ' rent' : '') + '">' + esc(x.rent ? '공공임대' : x.lh ? 'LH 공공분양' : x.k === '민영' ? '민영' : '공공분양') + '</span>' + flags.map(function (f) { return '<span class="cyl-f">' + esc(f) + '</span>'; }).join('') + '</div>'
       + '<div class="cyl-loc">' + esc((x.sd || '') + ' ' + (x.g || '')) + (x.hh ? ' · ' + fmt(x.hh) + '세대' : '') + (x.kind && x.lh ? ' · ' + esc(x.kind) : '') + '</div>'
       + (sch.length ? '<div class="cyl-sch">' + sch.join('<i>·</i>') + '</div>' : '')
+      + (rt ? '<div class="cyl-pr cyl-rate">1순위 평균 경쟁률 <b>' + rt.ratio.toFixed(2) + '대 1</b><small>1순위 접수 ' + fmt(rt.req) + '건 ÷ 일반공급 ' + fmt(rt.sup) + '세대 · 청약홈 경쟁률' + (rt.at ? ' · ' + esc(dot(rt.at.replace(/-/g, ''))) + ' 확인' : '') + '</small></div>' : '')
       + (pr ? '<div class="cyl-pr">분양가 <b>' + won(pr.lo) + (pr.hi !== pr.lo ? '~' + won(pr.hi) : '') + '원</b><small>주택형별 최고 분양가 기준</small></div>' : '')
       + (nr ? '<div class="cyl-near' + (nr.tier == null ? ' na' : ' t' + nr.tier) + '">' + esc(nr.t) + '</div>' : '')
       + '<div class="cyl-act">' + (events(x).length ? '<button type="button" class="cyl-ics" data-ics="' + esc(x.no) + '">내 달력에 추가</button>' : '')
@@ -157,7 +159,7 @@
   var SITE = JB.SITE;
   function mount(el, opt) {
     opt = opt || {};
-    var DATA = opt.data, t = ymd(opt.today), rows = [], P = {}, F = { sd: '', st: '', sort: 'due', view: 'list', y: +t.slice(0, 4), m: +t.slice(4, 6), day: t };
+    var DATA = opt.data, t = ymd(opt.today), rows = [], P = {}, RT = null, F = { sd: '', st: '', sort: 'due', view: 'list', y: +t.slice(0, 4), m: +t.slice(4, 6), day: t };
     var lhOn = LH_ENABLED || /[?&]preview=lh\b/.test((root.location && root.location.search) || '');
     function vis() {
       return rows.filter(function (x) { var s = stOf(x, t); return (!F.sd || x.sd === F.sd) && (F.st === 'all' ? true : F.st ? (F.st === 'rent' ? x.rent : s === F.st) : s !== 'done'); });
@@ -169,7 +171,7 @@
     }
     function list(v) {
       if (!v.length) return '<p class="cyl-empty">' + (F.sd ? esc(F.sd) + '에는 ' : '') + '조건에 맞는 공고가 없어요. 위에서 다른 상태나 지역을 골라 보세요.</p>';
-      return '<ol class="cyl">' + sortRows(v, F.sort, t).map(function (x) { return card(x, t, P); }).join('') + '</ol>';
+      return '<ol class="cyl">' + sortRows(v, F.sort, t).map(function (x) { return card(x, t, P, RT); }).join('') + '</ol>';
     }
     function cal(v) {
       var W = monthGrid(v, F.y, F.m), K = { sp: '특', r1: '1', r1e: '1', rc: '접', pw: '발', ct: '계' };
@@ -213,8 +215,11 @@
         if (root.JDJ && root.JDJ.track) root.JDJ.track('cy_ics', { no: x.no });
       }; });
     }
+    /* 경쟁률 공용 함수(assets/cy-rate.js): 이 화면(cy/index.html)은 엔진 seo_pages.py 가 매일 다시 만들어 script 줄을 늘릴 수 없어 여기서 한 번 불러옴 */
+    var rateJs = function () { if (root.JDJ_CYRATE || typeof document === 'undefined') return null; return new Promise(function (ok) { var s = document.createElement('script'); s.src = SITE + 'assets/cy-rate.js?v=1'; s.onload = s.onerror = function () { ok(null); }; document.head.appendChild(s); setTimeout(ok, 4000); }); };
     var get = function (u) { return fetch(u).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };
-    return Promise.all([get(opt.notices || 'notices.json'), DATA ? get(DATA + 'data/chungyak/price.json') : null, lhOn && DATA ? get(DATA + 'data/lh/notices.json') : null]).then(function (r) {
+    return Promise.all([get(opt.notices || 'notices.json'), DATA ? get(DATA + 'data/chungyak/price.json') : null, lhOn && DATA ? get(DATA + 'data/lh/notices.json') : null, DATA ? get(DATA + 'data/chungyak/rates.json') : null, rateJs()]).then(function (r) {
+      RT = r[3] || null;
       rows = ((r[0] && r[0].rows) || []).slice();
       P = (r[1] && r[1].rows) || {};
       rows.forEach(function (x) { if (!x.ct && P[x.no] && P[x.no].ct) x.ct = P[x.no].ct; });   // 계약일: 공고 자료에 없으면 분양가 분석 자료의 계약일

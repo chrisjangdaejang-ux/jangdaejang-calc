@@ -28,7 +28,7 @@ check('바로가기 경로가 실제 화면(폴더)에 있음', !bad.length, bad
 const txt = C.ITEMS.map(i => [i.t, i.d, i.u, i.src, i.tags].join(' ')).join(' ');
 check('화면 문구에 \'실시간\'·옛 서비스명·경쟁 서비스 이름 없음', !/실시간|집코드|장대장|호갱노노|직방|다방|네이버\s*부동산|부동산\s*지인|아실/.test(txt));
 check('예측·단정 표현 없음(오른다·내린다 확정)', !/오를\s*거|내릴\s*거|무조건|확실히/.test(txt));
-check('기준일 열쇠 모양', C.ITEMS.every(i => !i.dt || /^(tr:[a-z_]+|rs:(price|out|sup|uns|dev)|more:(hh|age|vac|com|jacc|bp)|wide:(cci|kicox)|weekly|temp|cys|cyn|loan|onbid|devmap|brief)$/.test(i.dt)), C.ITEMS.filter(i => i.dt && !/^(tr|rs|more|wide|weekly|temp|cys|cyn|loan|onbid|devmap|brief)/.test(i.dt)).map(i => i.id));
+check('기준일 열쇠 모양', C.ITEMS.every(i => !i.dt || /^(tr:[a-z_]+|rs:(price|out|sup|uns|dev)|more:(hh|age|vac|com|jacc|bp)|wide:(cci|kicox)|weekly|temp|cys|cyn|cyr|loan|onbid|devmap|brief)$/.test(i.dt)), C.ITEMS.filter(i => i.dt && !/^(tr|rs|more|wide|weekly|temp|cys|cyn|cyr|loan|onbid|devmap|brief)/.test(i.dt)).map(i => i.id));
 
 /* 바로 보기 → AI 도구 */
 const R0 = { code: '11680', gn: '강남구', sdn: '서울특별시', sds: '서울' };
