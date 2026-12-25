@@ -2645,6 +2645,6 @@ init();
 </script>
 <script src="../assets/ads-proto.js?v=3" data-page="map" defer></script>
 <script src="../assets/ad-slot.js?v=10" defer></script>
-<script src="../assets/parcel-search.js?v=6" defer></script><script>/* #493 지도 검색칸 — 도로명 주소는 Enter 로 필지 상세(주소는 탭 안에만). '동 + 번지'는 먼저 건물(아파트·오피스텔·빌라)을 찾고, 없으면 필지 상세(지도 검색 runSearch · 대표 12/25 13:17) */ window.addEventListener('load', function () { var q = document.getElementById('q'); if (!q || !window.JDJ_PSEARCH) return; q.addEventListener('keydown', function (ev) { if (ev.key !== 'Enter' || ev.isComposing) return; var v = q.value, V = window.JDJ_VILLA, p = V && V.parseQ ? V.parseQ(v) : null; if (p && p.jibun) return; if (!/[가-힣](동|리|가|로|길)\s*(산\s*)?\d/.test(v)) return; ev.preventDefault(); ev.stopImmediatePropagation(); window.JDJ_PSEARCH.tryGo(v); }, true); });</script>
+<script src="../assets/parcel-search.js?v=7" defer></script><script>/* #493 지도 검색칸에 지번·도로명 주소를 적으면 필지 상세로(주소는 탭 안에만) — 단 '동 + 번지'는 먼저 건물(아파트·오피스텔·빌라)을 찾고 없으면 필지 상세(runSearch · 대표 12/25 13:17) */ window.JDJ_PSEARCH_SKIP = function (v) { var V = window.JDJ_VILLA, p = V && V.parseQ ? V.parseQ(v) : null; return !!(p && p.jibun); }; window.addEventListener('load', function () { try { window.JDJ_PSEARCH && window.JDJ_PSEARCH.hook(document.getElementById('q')); } catch (e) {} });</script>
 </body>
 </html>

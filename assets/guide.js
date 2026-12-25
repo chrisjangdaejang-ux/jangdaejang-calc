@@ -1387,7 +1387,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       /* 홈 검색창 등 혼합 비서가 없는 화면: 주소를 적으면 필지 상세 화면으로 바로(대표 12/21 22:40 '지번 검색 자체가 없다' — assets/parcel-search.js, 주소는 탭 안에만) */
       if (t && qv === undefined && !btn && !o.hybrid && /\d/.test(t) && /[가-힣](동|리|가|로|길)\s*(산\s*)?\d/.test(t) && !(ST && ST.id && !ST.done && ST.asked)) {
         if (!root.JDJ_APARCEL) await script('assets/asst-parcel.js?v=6').catch(() => null);
-        if (!root.JDJ_PSEARCH) await script('assets/parcel-search.js?v=6').catch(() => null);
+        if (!root.JDJ_PSEARCH) await script('assets/parcel-search.js?v=7').catch(() => null);
         const pw = root.JDJ_APARCEL && root.JDJ_APARCEL.want(t);
         if (pw && root.JDJ_PSEARCH) { stat('guide_parcel', { v: 'page' }); bot('그 주소의 필지·건물 정보와 같은 동네 실거래, 시세 추정을 필지 상세 화면에서 보여 드릴게요.'); save(); paint(); root.JDJ_PSEARCH.go(pw.addr); return; }
       }
