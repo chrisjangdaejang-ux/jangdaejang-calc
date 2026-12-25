@@ -49,6 +49,8 @@ html.home2 body { background: var(--bg, #F7F9F8); color: var(--text, #192D32); }
 .h2-f .jv-mic.on { animation: none; }
 .h2-ex { display: flex; gap: 7px; margin: 10px -16px 0; padding: 0 36px 0 16px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent); }
 .h2-ex::-webkit-scrollbar { display: none; }
+.h2-ainote { margin: 8px 2px 0; font-size: 12px; line-height: 1.5; color: var(--text-muted, #5B6B70); }
+.h2-ainote a { color: inherit; text-decoration: underline; }
 .h2-ex button { flex: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--line, #E1E8E5); border-radius: 999px; background: var(--surface-muted, #F1F5F3); color: var(--text, #192D32); font: inherit; font-size: 13.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .h2-ex button:hover { background: var(--brand-soft, #E5F5EF); border-color: var(--brand-line, #B8DDD0); color: var(--brand-strong, #096F55); }
 
