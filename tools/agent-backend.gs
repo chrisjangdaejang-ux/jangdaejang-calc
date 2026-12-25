@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v232 변경 요약 한 줄(대표 12/26 05:20·05:28 개별 부동산 검색): landAddr 가 xy(경도,위도)로도 필지를 찾음(카카오 좌표→법정동 코드·지번, 저장 없음)·응답에 표시용 좌표·숫자 든 리(창선1리) · 새 조회 action=bldEnergy(건물 에너지) · apiProbe 실패 응답 앞부분(키 가림). 되돌리기: v231.
  * v231 변경 요약 한 줄(12/26 남은 점 3가지 — 생활권 이름·전세 끼고 사기·시·도 다가구 월세): LLM_SYS 규칙 59(생활권 이름은 region 에 그대로 → 화면이 법정동으로·place_note, 전세 끼고 사면 closing_costs(price·jeonse) 숫자 표, 시·도 다가구 월세는 구·군별 가운데값 먼저, 시세 첫 문장에 최근 계약일, 구분상가는 지번·건물 이름으로 lot_lookup, 지번 가림 거래는 금액(신고 실거래)·위치(추정) 구분). 비용 변화 없음. 되돌리기: 앞 판(#677 v229·#660 v230 뒤).
  * v230 변경 요약 한 줄(대표 12/26 05:02 '개인정보처리방침 지금 바로 적용 · 2번 그렇게' — calc #654·#660): 고객 제보 목록 rptList 는 접수번호·유형·화면 이름만 내보냄(글·캡처·마지막 질문·앱 버전·화면 폭은 서버에만 90일), 캡처 내려받기(shot) 없앰.
  * v229 변경 요약 한 줄(12/26 운영 24턴 시험 2회 — 송도 오피스텔·영도 빌라 '시세'가 높은 거래 5건 순위로, '월세 받으면 수익률은?'이 되묻기로, '청주 다가구 10억이면 월세 얼마'가 원룸 월세로): 지시문 규칙 35 — 오피스텔·빌라·단독·다가구 시세는 대표값(region_lease stat·area_trades), 월세 미언급 수익률은 지역 월세 가운데값으로 예시, 다가구 매입가 월세는 region_lease house+price. 비용 변화 없음. 되돌리기: v228.
@@ -989,6 +990,7 @@ function doGet(e) {
   if (act === 'leadConfig') return out(ldDispatch({ action: 'leadConfig' }));      // v77 분양 상담 연결 열림 여부·단가
   if (act === 'guardConfig') return out(jgConfig());                                 // v73 지킴이 열림 여부·가격
   if (act === 'landParcel') return out(landParcel(e.parameter));                  // v83 토지 필지 카드(engine #155)
+  if (act === 'bldEnergy') { const pn = String((e.parameter || {}).pnu || '').replace(/\D/g, ''); const en = /^\d{19}$/.test(pn) ? bldEnergyOf(pn) : null; return out(en ? Object.assign({ ok: true }, en) : { ok: false }); }   // 개별 부동산 상세 — 건물 에너지(건축HUB, 6시간 기억, 저장·기록 없음)
   if (act === 'landAddr') return out(landAddr(e.parameter));                      // v109 주소 → 필지 공적 정보(내 비서 parcel_info)
   if (act === 'landProbe') return out(landProbe(e.parameter));                    // v109 배포 확인(건수만)
   if (act === 'apiProbe') return out(apiProbe());                                 // v117 활용신청 자료 확인(값 없이 상태·칸 이름만)
@@ -14481,6 +14483,24 @@ function landParcel(p) {
 /* v109 주소로 필지 공적 정보(내 비서 도구 parcel_info — 대표 2026-12-12 07:04 '개별공시지가·개별주택가격·토지특성·토지이용계획은 상담에 꼭 필요'):
    주소(도로명·지번) → 필지 고유번호(PNU 19자리: 법정동 코드 10 + 산 1/2 + 본번 4 + 부번 4) — 카카오 주소 검색(KAKAO_REST_KEY, 무료 한도 안) → 없으면 브이월드 주소 검색
    → landParcel(같은 6시간 캐시). 받은 주소·지번·PNU 는 시트·로그 어디에도 저장하지 않음(캐시 키도 PNU 만). 결과는 연도별로 정리한 공적 값만(landTidy). */
+/* 개별 부동산 검색(대표 12/26 05:20·05:28 — 지도 빈 곳을 누르면 그 자리 필지·건물 상세): 좌표 → 필지 고유번호.
+   카카오 로컬 coord2regioncode(법정동 코드 B) + coord2address(그 점이 든 필지의 지번) — 기존 KAKAO_REST_KEY, 새 키·비용 없음.
+   결과는 화면 표시용으로만 돌려주고 저장·기록하지 않음(캐시는 기존 landAddr 처럼 PNU 키 6시간 안 — 좌표는 캐시 키로도 안 씀). */
+function landXyOf(x, y) { const a = +x, b = +y; return isFinite(a) && isFinite(b) && a > 124 && a < 132 && b > 32 && b < 39.5 ? [Math.round(a * 1e5) / 1e5, Math.round(b * 1e5) / 1e5] : null; }
+function landPnuOfXY(xy) {
+  const m = /^\s*(\d{3}\.\d{1,7})\s*,\s*(\d{2}\.\d{1,7})\s*$/.exec(String(xy || ''));
+  if (!m) return null;
+  const x = +m[1], y = +m[2]; if (!landXyOf(x, y)) return null;
+  const kk = PropertiesService.getScriptProperties().getProperty('KAKAO_REST_KEY'); if (!kk) return null;
+  const H = { headers: { Authorization: 'KakaoAK ' + kk }, muteHttpExceptions: true }, q = '?x=' + x + '&y=' + y;
+  let rs = null; try { rs = UrlFetchApp.fetchAll([Object.assign({ url: 'https://dapi.kakao.com/v2/local/geo/coord2regioncode.json' + q }, H), Object.assign({ url: 'https://dapi.kakao.com/v2/local/geo/coord2address.json' + q }, H)]); } catch (e) { return null; }
+  const js = rs.map(r => { try { return r.getResponseCode() === 200 ? JSON.parse(r.getContentText()) : null; } catch (e) { return null; } });
+  const B = ((js[0] || {}).documents || []).find(d => d && d.region_type === 'B' && /^\d{10}$/.test(String(d.code || '')));
+  const D = ((js[1] || {}).documents || [])[0], a = D && D.address;
+  if (!B || !a || !(+a.main_address_no > 0)) return { none: 1 };   // 바다·하천·도로 한가운데처럼 지번이 없는 자리
+  const pnu = B.code + (a.mountain_yn === 'Y' ? '2' : '1') + ('0000' + a.main_address_no).slice(-4) + ('0000' + (a.sub_address_no || '0')).slice(-4);
+  return /^\d{19}$/.test(pnu) ? { pnu: pnu, label: String(a.address_name || '').slice(0, 80), road: String((D.road_address || {}).address_name || '').slice(0, 80), many: false, by: 'kakao_xy', xy: [x, y] } : null;
+}
 function landPnuOf(addr) {
   const P = PropertiesService.getScriptProperties(), kk = P.getProperty('KAKAO_REST_KEY');
   if (kk) {
@@ -14490,7 +14510,7 @@ function landPnuOf(addr) {
         const d = (JSON.parse(r.getContentText()).documents || []).filter(x => x && x.address && /^\d{10}$/.test(String(x.address.b_code || '')));
         if (d.length) {
           const a = d[0].address, pnu = a.b_code + (a.mountain_yn === 'Y' ? '2' : '1') + ('0000' + (a.main_address_no || '0')).slice(-4) + ('0000' + (a.sub_address_no || '0')).slice(-4);
-          if (/^\d{19}$/.test(pnu) && +a.main_address_no > 0) return { pnu: pnu, label: String(a.address_name || '').slice(0, 80), road: String((d[0].road_address || {}).address_name || '').slice(0, 80), many: d.length > 1, by: 'kakao' };
+          if (/^\d{19}$/.test(pnu) && +a.main_address_no > 0) return { pnu: pnu, label: String(a.address_name || '').slice(0, 80), road: String((d[0].road_address || {}).address_name || '').slice(0, 80), many: d.length > 1, by: 'kakao', xy: landXyOf(d[0].x, d[0].y) };
         }
       }
     } catch (e) {}
@@ -14583,8 +14603,10 @@ function bldTitleOf(pnu) {
 }
 function landAddr(p) {
   const addr = String((p || {}).addr || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100);
-  if (addr.length < 4) return { ok: false, err: 'addr' };
-  const g = landPnuOf(addr);
+  const byXy = !addr && (p || {}).xy;   // 지도에서 누른 자리(경도,위도) → 그 필지
+  if (!byXy && addr.length < 4) return { ok: false, err: 'addr' };
+  const g = byXy ? landPnuOfXY(p.xy) : landPnuOf(addr);
+  if (g && g.none) return { ok: false, err: 'nolot' };
   if (!g) return { ok: false, err: 'notfound' };
   const lp = landParcel({ pnu: g.pnu }), t = landTidy(lp);
   if (!t || !t.ok) return { ok: false, err: (t && t.err) || 'fail' };
@@ -14605,12 +14627,12 @@ function landAddr(p) {
     t.bjd = g.pnu.slice(0, 10); t.sgg = g.pnu.slice(0, 5); t.san = g.pnu[10] === '2' ? 1 : 0; t.pnu = g.pnu;   // v195 pnu: 화면이 공시 자료를 새 서버(한국 데이터센터)로 한 번 더 물을 때만 — 저장·기록 없음
     const ws = String(g.label || '').split(/\s+/);
     t.emd = ws.filter(w => /[가-힣0-9](읍|면|동|가|로)$/.test(w) && !/(특별시|광역시|특별자치시|도)$/.test(w)).pop() || '';
-    t.ri = ws.filter(w => /[가-힣]리$/.test(w)).pop() || '';
+    t.ri = ws.filter(w => /^[가-힣][가-힣0-9]*리$/.test(w)).pop() || '';   // '창선1리'처럼 숫자 든 리도
     if (t.bld && t.bx && t.bx.main) { const lw = (t.price && t.price.length) ? t.price[t.price.length - 1][1] : (t.feat && t.feat.lp) || null; if (!t.stdval) { const sv = bldStdVal(t.bx.main, lw || 1000000, +Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy')); if (sv) { sv.locAssumed = !lw; t.stdval = sv; } } }
   }
   if (!t.price && !t.house && !t.feat && !t.rules && !t.bld && !(full && t.sgg)) return { ok: false, err: 'source_down', label: g.label };   // v194 full: 건물 없는 땅은 주소·시군구만으로도 돌려줌(화면이 같은 동네 토지 거래로 답 — 모현읍·홍천 임야 운영 확인)
   if (full && !t.bld) t.noBld = 1;   // 바깥 자료가 모두 안 될 때 — 화면이 공식 조회 주소로 안내
-  return Object.assign({ v: full ? 192 : 113, label: g.label, road: g.road, many: g.many, asOf: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'), stored: stored,
+  return Object.assign({ v: full ? 192 : 113, label: g.label, road: g.road, many: g.many, xy: g.xy || null, asOf: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'), stored: stored,
     src: (stored.length ? '집예보 저장 자료(국토교통부 공시 — 매년 모아 둠) · ' : '') + (t.nsdi ? '국토교통부 국가공간정보(공공데이터포털) 토지특성·개별공시지가·토지이용계획' : '국토교통부 국가공간정보센터(브이월드) 토지특성·개별공시지가·개별주택가격·토지이용계획') + (t.bld ? ' · 건축HUB 건축물대장' : '') + (t.energy ? ' · 건축HUB 건물에너지정보' : '') }, t);
 }
 /* v192 건축물대장 전체(대표 12/21 20:37 '집예보만의 자료를 왜 사용 못 하지' — 지번 시세 답): 같은 건축HUB 서비스(BldRgstHubService, DATA_GO_KR_KEY 승인됨)의
@@ -14762,7 +14784,10 @@ function apiProbe() {
     apt_energy: 'kaptCode=A10027875&reqDate=' + ym + '&_type=json',
     land_price: 'pnu=1114010300100310000&format=json&numOfRows=1&pageNo=1', land_feat: 'pnu=1114010300100310000&format=json&numOfRows=1&pageNo=1', land_use: 'pnu=1114010300100310000&format=json&numOfRows=1&pageNo=1' };   // v192 서울시청 부지(공공 건물)
   const o = { ok: true, v: 117, at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm') };
-  Object.keys(Q).forEach(k => { const r = apiTry(k, Q[k]); o[k] = { st: r.st, http: r.http || 0, ep: r.ep || '', fields: r.st === 'ok' ? apiFields(r.t) : [], msg: r.msg || '' }; });
+  const key0 = PropertiesService.getScriptProperties().getProperty('DATA_GO_KR_KEY') || '';
+  /* 실패하면 응답 본문 앞부분(키·주소 가림, 태그 뺌 160자)도 — 국가공간정보 HTTP 400 원인 확인(개별 부동산 검색 12/26). 값·개인정보 없는 오류 문구만 */
+  const head = t => { let x = String(t || ''); if (key0) x = x.split(key0).join('***').split(encodeURIComponent(key0)).join('***'); return x.replace(/serviceKey=[^&\s"<]+/gi, 'serviceKey=***').replace(/https?:\/\/\S+/g, '(주소)').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160); };
+  Object.keys(Q).forEach(k => { const r = apiTry(k, Q[k]); o[k] = { st: r.st, http: r.http || 0, ep: r.ep || '', fields: r.st === 'ok' ? apiFields(r.t) : [], msg: r.msg || '' }; if (r.st !== 'ok' && r.t) o[k].head = head(r.t); });
   try { C.put('apiprobe', JSON.stringify(o), 600); } catch (e) {}
   return o;
 }
@@ -16131,7 +16156,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v231';
+const SERVER_VERSION = 'v232';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
