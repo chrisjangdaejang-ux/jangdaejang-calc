@@ -20,7 +20,7 @@
      표현은 개인정보처리방침 #asstai(내 비서 AI 상담 — 처리 위탁과 국외 이전)와 내 비서 화면의 외부 AI 안내 그대로. 예전 'Anthropic·어려운 질문만' 문구는 지움 */
   function extAI(from) {
     const S = root.JDJ_SITE || {};
-    return S.LLM_PUBLIC === true && !!S.ASSISTANT_LLM && S.ASSISTANT_LLM !== 'off' && /^(home2|asst)$/.test(String(from || ''));
+    return S.LLM_PUBLIC === true && !!S.ASSISTANT_LLM && S.ASSISTANT_LLM !== 'off' && /^(home|asst)/.test(String(from || ''));
   }
   function consentItems(ext) {
     return [
