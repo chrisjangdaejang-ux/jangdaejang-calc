@@ -91,6 +91,8 @@
     /* 생활·공매 */
     { id: 'life', t: '학교·역·생활 편의(단지별)', d: '배정 초등학교·가까운 역·학원·병원·공원·관리비', k: ['apt'], tp: 'life', u: '단지', src: '학교알리미 · 도시철도 역사 · K-apt 등', dt: '', go: 'mine/', tags: '학군 학교 역세권 지하철 관리비 학원 병원' },
     { id: 'retire', t: '은퇴 후 살 곳 비교', d: '주택연금 기준·병원·공원·장보기', k: ['apt'], tp: 'life', u: '시·군·구', src: '공공 생활 자료', dt: '', go: 'retire/', tags: '은퇴 노후 병원 공원' },
+    { id: 'food', t: '음식점·카페 개업·폐업', d: '그 시·군·구에서 새로 문을 연(인허가) 음식점·카페와 문을 닫은 곳의 수 — 자료가 있는 달만, 폐업 자료가 없는 곳은 없다고 밝혀요', k: ['comm'], tp: 'life', u: '시·군·구', src: '행정안전부 지방행정 인허가(일반음식점·휴게음식점)', dt: '', v: 'food', need: 'g', tags: '음식점 카페 식당 개업 폐업 창업 상권 장사' },
+    { id: 'air', t: '미세먼지 측정값(가까운 측정소)', d: '그 지역에서 가까운 측정소의 미세먼지(PM10)·초미세먼지(PM2.5) 측정값과 등급 — 한국환경공단 값 그대로', k: ALLK, tp: 'life', u: '측정소', src: '한국환경공단 에어코리아(공공누리 제3유형)', dt: '', v: 'air', need: 'g', tags: '미세먼지 초미세먼지 공기 대기오염 환경 PM2.5' },
     { id: 'onbid', t: '공매 물건(온비드)', d: '우리 지역 공매 공고 — 지도의 지역 통계 칸에서 구를 누르면 보여요', k: ALLK, tp: 'life', u: '시·군·구', src: '한국자산관리공사 온비드', dt: 'onbid', map: 'price', tags: '공매 경매 온비드 압류' }
   ];
   /* 화면에서 바로 보는 통계 → AI 비서 도구 한 번(인자는 비서와 같은 모양). r = { code, gn 시·군·구 이름, sdn 시·도 이름, sds 시·도 약칭 } */
@@ -113,6 +115,8 @@
     buyer: { tool: 'region_stats', args: r => ({ topic: 'buyer', code: r.code }) },
     inc: { tool: 'region_stats', args: r => ({ topic: 'inc', code: r.code }) },
     cci: { tool: 'public_stats', args: () => ({ topic: 'cci' }) },
+    food: { tool: 'public_stats', args: r => ({ topic: 'food', code: r.code }) },
+    air: { tool: 'public_stats', args: r => ({ topic: 'air', code: r.code }) },
     kicox: { tool: 'public_stats', args: () => ({ topic: 'kicox' }) }
   };
   /** 지금 AI 도구가 받는 항목만(예: 단독·다가구 수익률은 region_lease 가 kind house 를 받을 때부터) */
