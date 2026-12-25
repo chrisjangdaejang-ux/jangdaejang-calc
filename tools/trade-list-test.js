@@ -33,8 +33,8 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
     assert.deepEqual(r.map(x => x.date).slice(0, 3), ['20261125', '20261120', '20261105']);
     for (let i = 1; i < r.length; i++) assert(r[i - 1].date >= r[i].date, '순서');
     const t = r.find(x => x.date === '20261120'), c = L.cells('apt', t);
-    assert.equal(c[2], `전용 84.97㎡(${P(84.97)}평) · 평형 확인 중`); assert.equal(c[2], '전용 84.97㎡(25.7평) · 평형 확인 중');   // 평형 파일 없으면 짐작하지 않음
-    assert.equal(c[3], '25억 원'); assert.equal(c[4], '평형 확인 중'); assert.equal(c[5], L.won(U(250000, 84.97))); assert.equal(U(250000, 84.97), 9726);
+    assert.equal(c[2], `전용 84.97㎡(${P(84.97)}평)`); assert.equal(c[2], '전용 84.97㎡(25.7평)');   // 확인 못 한 평형은 전용면적만(12/25 전체 점검)   // 평형 파일 없으면 짐작하지 않음
+    assert.equal(c[3], '25억 원'); assert.equal(c[4], '-'); assert.equal(c[5], L.won(U(250000, 84.97))); assert.equal(U(250000, 84.97), 9726);
     /* 반대: 평으로 나누면 안 됨(25.7평 → 3.3㎡당 9,727만이 아니라 3억대가 나오는 실수) */
     assert.notEqual(L.unit(250000, 25.7), U(250000, 84.97));
     assert.equal(L.cells('apt', r.find(x => x.date === '20261105'))[6], '직거래');
@@ -58,7 +58,7 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
       assert.notEqual(L.unit(250000, 34), U(250000, 112.4));
       /* 면적이 다른 타입(84.5)은 평형 확인 중 — 가까운 타입으로 잇지 않음 */
       const c2 = L.cells('apt', r.find(x => x.date === '20261105'));
-      assert.equal(c2[2], '전용 84.5㎡(25.6평) · 평형 확인 중'); assert.equal(c2[4], '평형 확인 중');
+      assert.equal(c2[2], '전용 84.5㎡(25.6평)'); assert.equal(c2[4], '-');
       /* 기간별 표: 평형 기준 중간값은 공급면적 확인된 거래로(직거래 포함 — 대표 지시 12/21) */
       const rr = L.filter(r, { name: '테스트' }), st = L.statsTable('apt', rr, { g: '11680' });
       assert.deepEqual(st.head, ['기간(계약일)', '거래 수', '거래가 중간값', '평형(공급) 기준 평당 중간값', '전용 기준 3.3㎡당 중간값']);
@@ -74,13 +74,13 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
       assert.equal(L.supOf('11680', '역삼동', '701', '테스트아파트', 84.97), null); assert.equal(L.supOf('11650', '역삼동', '700', '테스트아파트', 84.97), null);
     } finally { L.setSupply('11680', null); }
   });
-  await check('시세 창(price-sheet) 거래 표도 평형 먼저 · 평형 기준 평당·전용 기준 3.3㎡당 · 확인 못 하면 평형 확인 중', () => {
+  await check('시세 창(price-sheet) 거래 표도 평형 먼저 · 평형 기준 평당·전용 기준 3.3㎡당 · 확인 못 하면 전용면적만', () => {
     const PS = require('../assets/price-sheet.js'), u = apt.units[0];
     PS.SUPX['11680'] = { u: { '역삼동|700|테스트아파트': [[84.97, 112.4, 84.97, 100]] } };
     try {
       const h = PS.tradesHtml(u, ['202611'], { show: 10 }).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
       assert(h.includes('34평형 공급 112.4㎡ · 전용 84.97㎡(25.7평)')); assert(h.includes('평형은 건축물대장 공급면적 기준이라 분양 때 부르던 평형과 1평 안팎 다를 수 있어요.')); assert(h.includes(`평형 기준 평당 ${U(250000, 112.4).toLocaleString()}만`)); assert(h.includes(`전용 기준 3.3㎡당 ${U(250000, 84.97).toLocaleString()}만`));
-      assert(h.includes('전용 84.5㎡ (25.6평) · 평형 확인 중'));          // 다른 면적은 짐작하지 않음
+      assert(h.includes('전용 84.5㎡') && !h.includes('평형 확인 중'));          // 다른 면적은 짐작하지 않음
       assert(h.includes('평당가는 보통 평형(공급면적)으로 말해요.'));
       assert.equal(PS.supAt(u, 84.97), 112.4); assert.equal(PS.supAt(u, 84.9), null);
     } finally { delete PS.SUPX['11680']; }
