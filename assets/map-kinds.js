@@ -11,13 +11,14 @@
   const R = () => root.JDJ_RENT || (typeof require === 'function' ? require('./rent-core.js') : null);
   const O = () => root.JDJ_OFFI || (typeof require === 'function' ? require('./offi-core.js') : null);
   const V = () => root.JDJ_VILLA || (typeof require === 'function' ? require('./villa-core.js') : null);
+  const MB = () => root.JDJ_MAPB || (typeof require === 'function' ? require('./map-bld.js') : null);
 
   /* ---------- 종류·거래 ---------- */
-  /** 지도 종류: 상가·건물·토지는 같은 지도 화면의 상가·건물·땅 모드(?k=bld · ?k=land, assets/bldmap.js)로 */
+  /** 지도 종류: 상가·건물·토지도 같은 지도에 동 요약으로(대표 12/25 08:18 '모든 통계가 지도로도' — assets/map-bld.js). 거래 하나씩은 상가·건물·땅 지도(?k=bld · ?k=land)에서 */
   const KINDS = [
     { id: 'all', t: '전체' }, { id: 'a', t: '아파트', c: '#087F60' }, { id: 'o', t: '오피스텔', c: '#B4531B', tag: '오' },
     { id: 'v', t: '빌라', full: '빌라(연립·다세대)', c: '#6B4FBB', tag: '빌' }, { id: 'd', t: '단독·다가구', c: '#2F6E9E', tag: '단' },
-    { id: 'bld', t: '상가·건물', href: './?k=bld' }, { id: 'land', t: '토지', href: './?k=land' }
+    { id: 'bld', t: '상가·건물', c: '#1F4E8C', tag: '상' }, { id: 'land', t: '토지', c: '#2E7D4F', tag: '땅' }
   ];
   const DEALS = [{ id: 's', t: '매매' }, { id: 'j', t: '전세' }, { id: 'w', t: '월세' }];
   const kindOk = id => KINDS.some(k => k.id === id && !k.href);
@@ -104,6 +105,7 @@
   }
   function valueOf0(it, deal) {
     const none = { main: '', old: '', at: '', v: 0 };
+    if (it.kind === 'bld' || it.kind === 'land') return MB().valueOf(it, deal);   // 상가·건물·토지 동 요약(매매만) — 상가·건물·땅 지도와 같은 값
     if (it.kind === 'o') {
       if (deal === 's') return it.sale ? { main: eok(it.sale.v), old: '', at: '', v: it.sale.v } : it.saleOld ? { main: '', old: eok(it.saleOld.v), at: ymS(it.saleOld.at), atYm: it.saleOld.at, v: 0 } : none;
       const r = rentPick(it.rent, deal); if (!r) return none;
@@ -180,6 +182,7 @@
   function pageUrl(it, sd) {
     if (it.kind === 'o') return SITE() + 'mine/?t=o&og=' + encodeURIComponent(it.code) + '&ob=' + encodeURIComponent(it.okey);
     if (it.kind === 'v') return SITE() + 'mine/?t=v&vg=' + encodeURIComponent(it.code);
+    if (it.kind === 'bld' || it.kind === 'land') return SITE() + 'map/?' + MB().detailQuery(it);
     if (it.kind === 'd') return SITE() + 'jeonse/?k=d' + (sd ? '&sd=' + encodeURIComponent(sd) : '') + '&g=' + encodeURIComponent(it.code) + '&d=' + encodeURIComponent(it.dong);
     return '';
   }

@@ -83,6 +83,15 @@ const call = (tool, args) => AT.run({ id: 'x', tool, args }, E);
     const E4 = { loadNR: (f, g) => { fs2.push(f); live++; peak = Math.max(peak, live); return new Promise(res => setTimeout(() => { live--; res({ units: [] }); }, 30)); } };
     const LR4 = await BS.loadRentAll(E4, c14, 1, 'rent/v'); await new Promise(r => setTimeout(r, 300));
     check('⑦ 종류별 파일(rent/v)로 요청 · 시간 밖 구는 pending · 뒤에서 14곳 모두 요청하되 동시에는 6곳까지', fs2.every(f => f === 'rent/v') && LR4.pending.length > 0 && fs2.length >= 14 && peak <= 6, { n: fs2.length, peak, pend: LR4.pending.length }); }
+  /* ⑧ 독립 검증 08:33 V-G4#2: 갭 순위는 도구가 — 대표값(신규 2건 이상) 있는 후보만, 사례 1건 제외 · 다음 턴 ctx 에 순위 */
+  check('⑧ budget_search 가 gap_rank(대표값 있는 후보만 순위·제외 수) 를 돌려줌', /gap_rank: gapRank/.test(src) && /r\.jeon && r\.jeon\.v != null/.test(src) && /one_case_n/.test(src));
+  { const TLg = { TOOLS: Object.assign({}, AT.TOOLS, { budget_search: { args: {}, run: () => ({ ok: true, value: { head: '서울 갭', items: [{ apt: 'A', price: 41000 }], gap_rank: { ranked_n: 12, of: 30, total_found: 221, one_case_n: 5, none_n: 13, top: [{ apt: '가상갭최소', area: 44, price: 41000, jeonse_med: 36500, jeonse_n: 2, gap_real: 4500 }] } } }) } }), NAMES: AT.NAMES, run: c => Promise.resolve(TLg.TOOLS[c.tool].run(c.args)) };
+    const sentG = []; const gwG = { chat: async (req, run) => { sentG.push(req); const results = []; if (sentG.length === 1) results.push({ tool: 'budget_search', args: {}, r: await run('budget_search', {}) }); return { ok: true, text: '30곳이에요.', results }; } };
+    const AG = V2.create({ gw: gwG, E, TL: TLg }); const g1 = await AG.handle('서울 6억 이하 갭 작은 곳 30곳', null, { turns: [] });
+    await AG.handle('그중 전세 끼고 제일 적게 드는 곳은?', null, { turns: [{ r: 'u', t: '서울 6억 이하 갭 작은 곳 30곳' }, { r: 'b', t: g1.msgs[0].hy.t }] });
+    check('⑧ 다음 턴 ctx 에 갭 순위(ranked_n·of·가상갭최소 gap_real)', /갭 순위[^\n]*"ranked_n":12[^\n]*"of":30[^\n]*가상갭최소[^\n]*"gap_real":4500/.test(sentG[1].ctx || ''), (sentG[1].ctx || '').slice(0, 400)); }
+  /* ⑨ 8차 운영 V-I2: 같은 평형 전세 계약이 3억·18억처럼 크게 엇갈리면 대표값이 아니라 참고용(뒤로) + 안내 */
+  check('⑨ 전세 계약 금액이 2.5배 넘게 엇갈리면 mixed → thin(참고용) · 안내 문장 · 결과 칸', /deps\[deps\.length - 1\] \/ deps\[0\] > 2\.5/.test(src) && /thin: cons\.length < 2 \|\| mixed/.test(src) && /대표값으로 보지 않고 '참고용'/.test(src) && /mixed: r\.mixed \? \[r\.lo, r\.hi\]/.test(src));
   void top;
   console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

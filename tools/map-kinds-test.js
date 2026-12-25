@@ -11,11 +11,11 @@ function check(name, got, want) { rows.push({ ok: JSON.stringify(got) === JSON.s
 
 /* 종류·거래 */
 check('종류 칸: 전체·아파트·오피스텔·빌라·단독·다가구·상가·건물·토지', K.KINDS.map(k => k.t), ['전체', '아파트', '오피스텔', '빌라', '단독·다가구', '상가·건물', '토지']);
-check('상가·건물·토지는 상가·건물·땅 지도로', K.KINDS.filter(k => k.href).map(k => k.href), ['./?k=bld', './?k=land']);
+check('상가·건물·토지도 같은 지도 종류(다른 지도로 옮기지 않음)', [K.KINDS.filter(k => k.href).length, K.kindOk('bld'), K.kindOk('land')], [0, true, true]);
 check('거래 칸', K.DEALS.map(d => d.t), ['매매', '전세', '월세']);
 check('전체 = 모든 종류', ['a', 'o', 'v', 'd'].every(k => K.shows('all', k)), true);
 check('오피스텔만', ['a', 'o', 'v', 'd'].map(k => K.shows('o', k)), [false, true, false, false]);
-check('주소 값 검사', [K.kindOk('o'), K.kindOk('bld'), K.kindOk('x'), K.dealOk('w'), K.dealOk('q')], [true, false, false, true, false]);
+check('주소 값 검사', [K.kindOk('o'), K.kindOk('bld'), K.kindOk('x'), K.dealOk('w'), K.dealOk('q')], [true, true, false, true, false]);
 
 /* 전월세 한 평형: rent-core summary 와 같은 값 + 참고 값 */
 const meta = { m0: '202312', to: '202611' };
@@ -63,7 +63,7 @@ check('주소: 단독·다가구 → 전월세 단독 탭', K.pageUrl({ kind: 'd
 /* 화면 연결 */
 const html = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8');
 const has = (n, re) => check(n, re.test(html), true);
-has('스크립트: rent-core·offi-core·villa-core·map-kinds', /rent-core\.js\?v=8[\s\S]*offi-core\.js\?v=8[\s\S]*villa-core\.js\?v=2[\s\S]*map-kinds\.js\?v=1/);
+has('스크립트: rent-core·offi-core·villa-core·map-kinds', /rent-core\.js\?v=8[\s\S]*offi-core\.js\?v=8[\s\S]*villa-core\.js\?v=2[\s\S]*map-kinds\.js\?v=2/);
 has('종류·거래 칩 줄', /id="krow"/);
 has('주소에 kd·dl 저장', /p\.set\('kd', S\.kd\)[\s\S]*p\.set\('dl', S\.dl\)/);
 has('머리줄 종류 전환과 하나로(kx)', /\.kx #kseg\{display:none\}/);

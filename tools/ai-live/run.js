@@ -19,7 +19,7 @@ const G = require('./grade.js'), SIM = require('./sim.js'), MX = require('./matr
 function args(argv) { const o = {}; argv.forEach(a => { const m = /^--([a-z]+)=(.*)$/.exec(a); if (m) o[m[1]] = m[2]; });
   /* 워크플로(.github/workflows — 보호됨)가 새 입력을 못 넘기므로 'only' 칸에 ';' 로 이어 적은 토큰도 받음: only="regress;seed=2026-12-15#17" · regress-only · regress=사례id,… */
   const keep = []; String(o.only || '').split(';').map(x => x.trim()).filter(Boolean).forEach(t => { let m;
-    if (t === 'mxjudge') o.mxjudge = '1'; else if (t === 'home-check') o.homecheck = '1'; else if (t === 'base') o.base = '1'; else if (t === 'baseweb') { o.base = '1'; o.baseweb = '1'; } else if (t === 'luna') o.luna = '1'; else if (t === 'regress') o.regress = o.regress || '1'; else if (t === 'regress-only') { o.regress = '1'; o.regressonly = '1'; } else if ((m = /^seed=(.+)$/.exec(t))) o.seed = m[1]; else if ((m = /^matrix=(\d+)(?:@(\d{4}-\d{2}-\d{2}))?$/.exec(t))) { o.matrix = String(Math.min(400, +m[1])); if (m[2]) o.mxseed = m[2]; } else if ((m = /^regress=(.+)$/.exec(t))) o.regress = m[1]; else keep.push(t); });
+    if (t === 'mxjudge') o.mxjudge = '1'; else if (t === 'home-check') o.homecheck = '1'; else if (t === 'base') o.base = '1'; else if (t === 'baseweb') { o.base = '1'; o.baseweb = '1'; } else if (t === 'luna') o.luna = '1'; else if (t === 'v2') o.v2 = '1'; else if (t === 'regress') o.regress = o.regress || '1'; else if (t === 'regress-only') { o.regress = '1'; o.regressonly = '1'; } else if ((m = /^seed=(.+)$/.exec(t))) o.seed = m[1]; else if ((m = /^matrix=(\d+)(?:@(\d{4}-\d{2}-\d{2}))?$/.exec(t))) { o.matrix = String(Math.min(400, +m[1])); if (m[2]) o.mxseed = m[2]; } else if ((m = /^regress=(.+)$/.exec(t))) o.regress = m[1]; else keep.push(t); });
   if (o.only !== undefined) o.only = keep.join(';'); if (!o.regress && /^(1|true)$/.test(String(process.env.AI_LIVE_REGRESS || ''))) o.regress = '1'; if (!o.seed && process.env.AI_LIVE_SEED) o.seed = process.env.AI_LIVE_SEED; return o; }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml' };
 /** 사이트 폴더를 그대로 보여 주는 작은 서버(바깥에 열지 않음 — 127.0.0.1) */
@@ -186,7 +186,7 @@ async function main() {
   async function mkPage() {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
     const dev = ('ailive' + Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/[^a-z0-9]/g, '').slice(0, 24);
-    await ctx.addInitScript(([tok, dv, ep, wk, lu]) => { try { localStorage.setItem('jdj_assistant_preview', '1'); localStorage.setItem('jdj_llm_code', tok); localStorage.setItem('jdj_llm_dev', dv); localStorage.setItem('jdj_ai_runner', '1'); if (ep) localStorage.setItem('jdj_ai_ep', ep); if (wk) localStorage.setItem('jdj_ai_wk', wk); if (lu) localStorage.setItem('jdj_ai_tier', 'luna'); } catch (e) {} }, [TOKEN, dev, EP, WK, !!o.luna]);
+    await ctx.addInitScript(([tok, dv, ep, wk, lu, v2]) => { try { localStorage.setItem('jdj_assistant_preview', '1'); if (v2) localStorage.setItem('jdj_v2', '1'); localStorage.setItem('jdj_llm_code', tok); localStorage.setItem('jdj_llm_dev', dv); localStorage.setItem('jdj_ai_runner', '1'); if (ep) localStorage.setItem('jdj_ai_ep', ep); if (wk) localStorage.setItem('jdj_ai_wk', wk); if (lu) localStorage.setItem('jdj_ai_tier', 'luna'); } catch (e) {} }, [TOKEN, dev, EP, WK, !!o.luna, !!o.v2]);   // only 에 v2 — 답변 파이프라인 v2(내 비서 v2On: 기기 jdj_v2=1)로 같은 시험·회귀 재생(12/25 아침 작업: v2 수락 시험을 Actions 에서) · 없으면 건드리지 않음(고객과 같은 경로 — 서버 ASST_V2 를 따름)
     const pg = await ctx.newPage();
     pg.on('pageerror', e => errs.push(String(e && e.message || e).slice(0, 200)));
     await pg.goto(`http://127.0.0.1:${port}/assistant/`, { waitUntil: 'load', timeout: 60000 });
@@ -310,7 +310,7 @@ async function main() {
   meta.speed = speedOf(rows);
   meta.dialog = G.dialogEvidence(rows, convs.map(c => c.sim ? { sid:c.sid, n:c.T } : { sid:c[0].sid, n:c.length }));
   console.log(G.dialogNote(meta.dialog));
-  { const mc = {}; rows.forEach(r => { if (r && r.model) mc[r.model] = (mc[r.model] || 0) + 1; }); if (Object.keys(mc).length) { meta.models = mc; console.log(`답 모델: ${Object.entries(mc).map(([k, v]) => k + ' ' + v + '턴').join(' · ')}${o.luna ? ' (only=luna — 기본 모델만 강제)' : ''}`); } }
+  { const mc = {}; rows.forEach(r => { if (r && r.model) mc[r.model] = (mc[r.model] || 0) + 1; }); if (Object.keys(mc).length) { meta.models = mc; console.log(`답 모델: ${Object.entries(mc).map(([k, v]) => k + ' ' + v + '턴').join(' · ')}${o.luna ? ' (only=luna — 기본 모델만 강제)' : ''}${o.v2 ? ' · 답변 파이프라인 v2(only=v2)' : ''}`); } }
   if (simStat.baseN) { meta.base = { n: simStat.baseN, ours: simStat.baseA || 0, tie: simStat.basetie || 0, base: simStat.baseB || 0 };
     console.log(`일반 AI 비교(같은 모델·집예보 자료 없이${o.baseweb ? "·웹 검색 켬" : ""}): ${simStat.baseN}건 중 집예보가 나음 ${meta.base.ours} · 비슷함 ${meta.base.tie} · 일반 AI가 나음 ${meta.base.base}(${Math.round(meta.base.base / simStat.baseN * 1000) / 10}%)`); }
   if (SIMN) {   // 사용자 역할 시험 요약: 채점 AI 평균(0~8)·대화별·페르소나별

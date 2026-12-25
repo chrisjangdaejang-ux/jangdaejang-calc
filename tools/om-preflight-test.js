@@ -21,7 +21,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const fake = o => { const calls = []; return { calls, gas: async b => {
     calls.push(b);
     if (b.action === 'pushTestStatus') return { ok: true, ledger: o.ledger || [], log: o.log || [] };
-    if (b.action === 'pushOmTargets') return { ok: true, items: o.items || T, own: 1, noKey: 0 };
+    if (b.action === 'pushOmTargets') return { ok: true, single: 'single' in o ? o.single : 1, items: o.items || T, own: 1, noKey: 0 };
     if (b.action === 'pushOmLedger') { if (b.claim) return 'claim' in o ? o.claim : { ok: true, request: 'cf-9' }; o.ledN = (o.ledN || 0) + 1; return o.ledN <= (o.ledFail || 0) ? null : { ok: true }; }
     if (b.action === 'omTestTake') return o.take || { ok: true, take: false };
     return { ok: true };
@@ -33,7 +33,8 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const E = (status, at, x) => Object.assign({ mid: om.id, msha: sha, status, at }, x || {});
   check('① 이미 받음(accepted) → 안 보냄', M.sendSkip(st([E('accepted', T0 - 3e5)]), om, T0) === 'already_sent');
   check('① 10분 안의 보내는 중(claimed) → 다른 실행이 보내는 중', M.sendSkip(st([E('claimed', T0 - 3e5)]), om, T0) === 'busy');
-  check('① 10분 지난 보내는 중(예전 길이 칸만 잡고 못 보냄) → 막지 않음', M.sendSkip(st([E('claimed', T0 - 11 * 6e4)]), om, T0) === '');
+  check('① v220·wk15 10분 지난 보내는 중(결과 불명 — 보냈을 수도 있음) → 그래도 다시 안 보냄(busy)', M.sendSkip(st([E('claimed', T0 - 11 * 6e4)]), om, T0) === 'busy' && M.sendSkip(st([E('claimed', T0 - 3 * 3600e3)]), om, T0) === 'busy');
+  check('① wk15 결과 불명(unknown) → 다시 안 보냄 · 명시적 실패 세 번이면 그만', M.sendSkip(st([E('unknown', T0 - 6e4)]), om, T0) === 'unknown' && M.sendSkip(st([E('failed', 1), E('failed', 2), E('failed', 3)]), om, T0) === 'retry_limit');
   check('① 실패 기록·다른 원고 기록은 막지 않음', M.sendSkip(st([E('failed', T0 - 6e4), { mid: 'owner-20261219-v2', msha: 'f'.repeat(64), status: 'accepted', at: T0 }]), om, T0) === '');
   check('① 서버·기기 문제 보류(hold:server_…)는 막지 않음 — 12/18 예전 길 device_not_unique 기록', M.sendSkip(st([], [{ mid: om.id, result: 'hold:server_device_not_unique_or_inactive' }]), om, T0) === '');
   check('① 원고 내용 검사 보류는 그대로 막음', M.sendSkip(st([], [{ mid: om.id, result: 'hold:숫자 출처 확인 실패' }]), om, T0) === 'gate_hold');
@@ -55,14 +56,17 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('① 결과 기록이 두 번 실패해도 세 번째에 남김', r.act === 'send' && r.recorded === true && f.calls.filter(x => x.action === 'pushOmLedger' && !x.claim).length === 3, r);
   o = { ledger: [E('claimed', T0 - 20 * 6e4, { via: 'gh' })] }; f = fake(o); sent = [];
   r = await M.morning(env, T0 + 10 * 6e4, { om, gas: f.gas, sendOne: sendOk(sent) });
-  check('① 08:10 — 예전 길이 08:00 전에 잡아 둔 칸이 남아 있어도 새 길이 보냄', r.act === 'send' && sent.length === 1, r);
+  check('① wk15 08:10 — 예전 길이 잡아 둔 칸(결과 불명)이 남아 있으면 새 길도 보내지 않음(같은 원고 두 번 금지)', r.act === 'skip' && r.why === 'busy' && sent.length === 0, r);
 
   /* ② 07:30 원고 점검 */
   check('② 07:30~07:39 원고 점검 · 07:40 은 아님', M.phaseOf(T0 - 30 * 6e4) === 'pre' && M.phaseOf(T0 - 21 * 6e4) === 'pre' && M.phaseOf(T0 - 20 * 6e4) === '');
+  check('② wk15 06:40~06:49 에도 원고 점검(먼저 한 번) · 06:50 은 아님', M.phaseOf(T0 - 80 * 6e4) === 'pre' && M.phaseOf(T0 - 71 * 6e4) === 'pre' && M.phaseOf(T0 - 70 * 6e4) === '' && M.phaseOf(T0 - 81 * 6e4) === '');
+  { const f6 = fake({}); const r6 = await M.morning(env, T0 - 80 * 6e4, { om: null, gas: f6.gas }); const n6 = f6.calls.find(x => x.action === 'pushTestNote');
+    check('② wk15 06:40 원고 없음 → 운영 메일 사유에 06:40 점검 · 보내지 않음', r6.act === 'pre' && n6 && /^06:40 점검/.test(n6.reason) && !f6.calls.some(x => x.action === 'pushOmLedger'), [r6, n6]); }
   f = fake({});
   r = await M.morning(env, T0 - 30 * 6e4, { om: null, gas: f.gas });
   let note = f.calls.find(x => x.action === 'pushTestNote');
-  check('② 원고가 없으면 운영 메일(premsg) · 보내지 않음', r.act === 'pre' && r.om !== 'ok' && note && note.mid === 'premsg' && /08:00 전/.test(note.reason) && !f.calls.some(x => x.action === 'pushOmLedger'), [r, note]);
+  check('② 원고가 없으면 운영 메일(premsg) · 보내지 않음', r.act === 'pre' && r.om !== 'ok' && note && note.mid === 'premsg' && /^07:30 점검/.test(note.reason) && /08:00 전/.test(note.reason) && !f.calls.some(x => x.action === 'pushOmLedger'), [r, note]);
   f = fake({});
   r = await M.morning(env, T0 - 30 * 6e4, { om, gas: f.gas });
   check('② 원고가 맞으면 메일 없음', r.act === 'pre' && r.om === 'ok' && !f.calls.some(x => x.action === 'pushTestNote'), [r, f.calls]);
@@ -75,10 +79,17 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   f = fake({}); sent = [];
   r = await M.omTest(env, T0 - 15 * 3600e3, { gas: f.gas, sendOne: sendOk(sent) });
   check('③ 요청이 없으면 아무것도 안 보냄(10분 실행마다 서버에 한 번 묻기만)', r.act === 'skip' && r.why === 'none' && sent.length === 0 && f.calls.length === 1);
-  f = fake({ take: { ok: true, take: true, req: 123, items: T.concat([{ id: 'b'.repeat(32), e: 'https://fcm.googleapis.com/fcm/send/2', p: 'x', a: 'y' }]), own: 2, noKey: 1 } }); sent = [];
-  r = await M.omTest(env, T0 - 15 * 3600e3, { gas: f.gas, sendOne: async (t, txt) => { sent.push(JSON.parse(txt)); return t.id[0] === 'a' ? { ok: true } : { ok: false, gone: true }; } });
-  const dn = f.calls.find(x => x.action === 'omTestDone');
-  check('③ 요청이 있으면 08:00 과 같은 길로 시험 알림(t:omt)을 대표 기기에 · 결과 기록', r.act === 'test' && r.okN === 1 && sent.length === 2 && sent[0].t === 'omt' && sent[0].ti === '집예보 비서 시험 알림' && /내일 아침 8시/.test(sent[0].bd) && dn && dn.req === 123 && dn.n === 2 && dn.okN === 1 && dn.gone === 1 && dn.noKey === 1, [r, dn]);
+  f = fake({ take: { ok: true, take: true, single: 1, req: 123, items: T.concat([{ id: 'b'.repeat(32), e: 'https://fcm.googleapis.com/fcm/send/2', p: 'x', a: 'y' }]), own: 2, noKey: 1 } }); sent = [];
+  r = await M.omTest(env, T0 - 15 * 3600e3, { gas: f.gas, sendOne: async (t, txt) => { sent.push(JSON.parse(txt)); return { ok: true }; } });
+  let dn = f.calls.find(x => x.action === 'omTestDone');
+  check('③ wk15 시험 알림도 1대만: 서버가 2대를 주면 한 대에도 안 보내고 결과(0대) 기록', r.act === 'skip' && r.why === 'test_targets_not_one' && sent.length === 0 && dn && dn.n === 0, [r, dn]);
+  f = fake({ take: { ok: true, take: true, req: 123, items: T, own: 1, noKey: 0 } }); sent = [];
+  r = await M.omTest(env, T0 - 15 * 3600e3, { gas: f.gas, sendOne: async (t, txt) => { sent.push(JSON.parse(txt)); return { ok: true }; } });
+  check('③ wk15 예전 서버(single 표시 없음)면 1대여도 안 보냄(혼합 배포 안전)', r.act === 'skip' && sent.length === 0, r);
+  f = fake({ take: { ok: true, take: true, single: 1, req: 123, items: T, own: 1, noKey: 0 } }); sent = [];
+  r = await M.omTest(env, T0 - 15 * 3600e3, { gas: f.gas, sendOne: async (t, txt) => { sent.push(JSON.parse(txt)); return { ok: true }; } });
+  dn = f.calls.find(x => x.action === 'omTestDone');
+  check('③ 요청이 있으면 08:00 과 같은 길로 시험 알림(t:omt)을 정해진 대표 기기 1대에 · 결과 기록', r.act === 'test' && r.okN === 1 && sent.length === 1 && sent[0].t === 'omt' && sent[0].ti === '집예보 비서 시험 알림' && /내일 아침 8시/.test(sent[0].bd) && dn && dn.req === 123 && dn.n === 1 && dn.okN === 1, [r, dn]);
   check('③ 시험은 발송 기록(pushOmLedger)·원고 id 를 쓰지 않음', !f.calls.some(x => x.action === 'pushOmLedger') && !('mid' in sent[0]));
   check('③ 비밀값이 없으면 아무것도 안 함', (await M.omTest({ GAS_URL: 'x' }, T0, {})).why === 'no_secrets');
 
@@ -90,11 +101,11 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const B = x => Object.assign({ mid: om.id, msha: sha, day }, x || {});
   let p = lp([], B({ claim: true }), T0);
   check('④ 보내는 중 칸 만들기(via cf · claimed)', p.entry && p.entry.status === 'claimed' && p.entry.via === 'cf' && /^cf-\d+$/.test(p.entry.request), p);
-  check('④ 10분 안 칸이 있으면 busy · 10분 지나면 새 칸', lp([E('claimed', T0 - 6e4)], B({ claim: true }), T0).err === 'busy' && !!lp([E('claimed', T0 - 11 * 6e4)], B({ claim: true }), T0).entry);
+  check('④ v220 칸이 있으면 시간이 지나도 busy(재청구 금지) · 불명이면 message_unknown · 명시적 실패만 새 칸(세 번까지)', lp([E('claimed', T0 - 6e4)], B({ claim: true }), T0).err === 'busy' && lp([E('claimed', T0 - 11 * 6e4)], B({ claim: true }), T0).err === 'busy' && lp([E('unknown', T0 - 6e4)], B({ claim: true }), T0).err === 'message_unknown' && !!lp([E('failed', T0 - 6e4)], B({ claim: true }), T0).entry && lp([E('failed', 1), E('failed', 2), E('failed', 3)], B({ claim: true }), T0).err === 'retry_limit');
   check('④ 이미 받았으면 칸도 결과도 안 됨', lp([E('accepted', T0 - 6e4)], B({ claim: true }), T0).err === 'message_already_sent' && lp([E('accepted', T0 - 6e4)], B({ okN: 1, n: 1 }), T0).err === 'message_already_sent');
   const mine = E('claimed', T0 - 6e4, { request: 'cf-1', via: 'cf' });
   p = lp([mine], B({ request: 'cf-1', okN: 1, n: 1 }), T0);
-  check('④ 결과는 내 칸(request)을 accepted 로 · 없는 칸은 거절 · 예전처럼 칸 없이 결과만 와도 기록', p.update === mine && p.status === 'accepted' && lp([], B({ request: 'cf-1', okN: 1, n: 1 }), T0).err === 'request_not_claimed' && lp([], B({ okN: 0, n: 1 }), T0).entry.status === 'failed', p);
+  check('④ 결과는 내 칸(request)을 accepted 로 · 없는 칸은 거절 · v220 칸 없이 결과만 오면 거절', p.update === mine && p.status === 'accepted' && lp([], B({ request: 'cf-1', okN: 1, n: 1 }), T0).err === 'request_not_claimed' && lp([], B({ okN: 0, n: 1 }), T0).err === 'request_not_claimed', p);
   const cf = new Function(cut('function omCfFirstPlan', 'function omCfFirst(P') + '\nreturn omCfFirstPlan;')();
   check('④ 예전 GitHub 길은 Cloudflare 가 살아 있으면 08:30 전 양보 · 08:30 뒤 예비 · Cloudflare 가 2시간 넘게 조용하면 예전 길', cf({ at: T0 - 6e5 }, T0) === true && cf({ at: T0 - 6e5 }, T0 + 29 * 6e4) === true && cf({ at: T0 - 6e5 }, T0 + 30 * 6e4) === false && cf({ at: T0 - 3 * 3600e3 }, T0) === false && cf(null, T0) === false);
   check('④ 예전 길 원고 요청(pushTestClaim)이 기록 쓰기 전에 cf_first 로 끝남(보류 메일 없음 — info:)', /retryUnshown !== true && omCfFirst\(P, now\)\) \{ ownerSendNote\(P, \{ mid: b\.mid, result: 'info:cf_first' \}\); return \{ ok: false, err: 'cf_first' \}; \}/.test(cut('function pushTestClaim', 'function pushTestDone')));
