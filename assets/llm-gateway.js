@@ -302,11 +302,24 @@
      찾지 못한 참조가 든 문장은 통째로 뺌(지어낸 숫자가 남지 않게) — 빠진 참조는 bad 에. numGuard 는 그 뒤 그대로(참조 밖 숫자만 걸림) */
   const MONEY_K = /^(price|jeonse|jeonse_med|jeonse_est|gap|gap_real|gap_est|total|acq_total|cash_with_acq|cash_with_all|dep|deposit|rent|budget|amount|med|v)$/;
   const wonFmt = m => { m = Math.round(+m); const sg = m < 0 ? '-' : '', v = Math.abs(m), e = Math.floor(v / 1e4), r = v % 1e4; return !v ? '0원' : sg + (e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`); };
+  /* 참조 칸과 앞 낱말의 역할 대조(engine #333 8059818470 ④: '가상A 매매가는 {{r1.items.0.jeonse|won}}'이 통과 — 참조가 있다는 것과 그 칸이 말한 항목인지는 별개).
+     참조 바로 앞(16자 안, 같은 문장)의 가장 가까운 항목 낱말이 그 칸의 역할과 다르면 잘못된 참조로 보고 그 문장을 뺌 — 칸 이름이 역할 표에 없으면 대조하지 않음 */
+  const ROLE_W = [['sale', /매매\s*(?:가격|가|값)?|집값|매입가|시세/g], ['jeonse', /전세(?!\s*가율)\s*(?:금|가|값|보증금)?/g], ['gap', /갭/g], ['acq', /취득세/g], ['rent', /월세/g], ['dep', /보증금/g]];
+  const ROLE_K = { price: 'sale', sale: 'sale', med: 'sale', jeonse: 'jeonse', jeonse_med: 'jeonse', jeonse_est: 'jeonse', gap: 'gap', gap_real: 'gap', gap_est: 'gap', acq_total: 'acq', rent: 'rent', dep: 'dep', deposit: 'dep' };
+  function roleBad(key, before) {
+    const rk = ROLE_K[key]; if (!rk) return false;
+    const seg = String(before || '').split(/[.!?。\n·,]/).pop(); let best = null;
+    ROLE_W.forEach(([role, re]) => { re.lastIndex = 0; let m; while ((m = re.exec(seg))) if (!best || m.index >= best.i) best = { role, i: m.index }; });
+    if (!best) return false;
+    if (best.role === 'dep' && rk === 'jeonse') return false;   // 전세 보증금
+    return best.role !== rk;
+  }
   function numRefs(text, results) {
     const bad = []; let n = 0;
     const get = (o, path) => path.reduce((a, k) => (a != null && typeof a === 'object' && Object.prototype.hasOwnProperty.call(a, k) ? a[k] : undefined), o);
-    const sub = String(text || '').replace(/\{\{\s*r(\d+)\.([\w.]+?)\s*(?:\|\s*(won|pct|n|raw))?\s*\}\}/g, (m, i, p, f) => {
+    const sub = String(text || '').replace(/\{\{\s*r(\d+)\.([\w.]+?)\s*(?:\|\s*(won|pct|n|raw))?\s*\}\}/g, (m, i, p, f, off, all) => {
       const R = (results || [])[+i - 1], parts = p.split('.'), r = R && R.r;
+      if (roleBad(parts[parts.length - 1], String(all).slice(Math.max(0, off - 16), off))) { bad.push(m.slice(0, 60)); return '\u0000'; }
       let v = r ? get(r.value, parts[0] === 'value' ? parts.slice(1) : parts) : undefined; if (v === undefined && r) v = get(r, parts);
       if (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v)) v = +v;
       if (v === undefined || v === null || typeof v === 'object') { bad.push(m.slice(0, 60)); return '\u0000'; }

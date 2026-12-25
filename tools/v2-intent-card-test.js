@@ -34,5 +34,11 @@ const E = { L: require('../assets/loan-core.js'), T: require('../tax/tax-engine.
   check('④ AI 상한이 가격대 밖(3억)이면 건드리지 않음', b3.min == null && b3.max === 30000, b3);
   const b4 = await goB('순천 아파트 2억 이하', { deal: 'sale', region: '전라남도 순천시', max: 20000 });
   check('④ 가격대를 말하지 않으면 그대로', b4.min == null && b4.max === 20000, b4);
+  /* ⑤ 숫자 참조 역할 대조(engine #333 8059818470 ④) */
+  const LG = require('../assets/llm-gateway.js'), RS = [{ tool: 'budget_search', r: { ok: true, value: { items: [{ apt: '가상A', price: 35000, jeonse: 27500, gap: 7500 }] } } }];
+  const q1 = LG.numRefs('가상A 매매가는 {{r1.items.0.jeonse|won}}이에요. 다른 말이에요.', RS), q2 = LG.numRefs('가상A 매매가는 {{r1.items.0.price|won}}, 전세는 {{r1.items.0.jeonse|won}}, 갭은 {{r1.items.0.gap|won}}이에요.', RS), q3 = LG.numRefs('취득세는 {{r1.items.0.gap|won}}이에요.', RS);
+  check('⑤ 매매가 자리에 전세 칸 참조 → 그 문장 뺌', q1.bad.length === 1 && !/2억 7,500만/.test(q1.text) && /다른 말/.test(q1.text), q1);
+  check('⑤ 역할이 맞으면 그대로(매매·전세·갭)', !q2.bad.length && /3억 5,000만 원, 전세는 2억 7,500만 원, 갭은 7,500만 원/.test(q2.text), q2);
+  check('⑤ 취득세 자리에 갭 칸 → 뺌', q3.bad.length === 1, q3);
   console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
