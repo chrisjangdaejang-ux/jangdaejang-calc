@@ -476,7 +476,7 @@
     }
     return { handle, contract, tidy };
   }
-  const API = { create, contract, tidy, mask, NEED, ROUGH, FRAG, fragMsg };
+  const API = { create, contract, tidy, mask, NEED, ROUGH, FRAG, fragMsg, HOLD_RS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ASST_V2 = API;
 })(typeof window !== 'undefined' ? window : globalThis);
