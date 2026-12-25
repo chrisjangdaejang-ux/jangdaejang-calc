@@ -125,7 +125,7 @@ async function gas(env, body, ms) {
 }
 export function ready(env) { return !!(env && env.GAS_URL && env.PUSH_TOKEN && env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY); }
 /** 이번 예약 실행에서 할 일: 'send'(08:00~08:59, 오늘 아직 안 보냄) · 'check'(07:00~07:09) · '' */
-export function phaseOf(now) { const m = kstMin(now); return m >= 480 && m < 540 ? 'send' : m >= 420 && m < 430 ? 'check' : m >= 450 && m < 460 ? 'pre' : m >= 1320 && m < 1330 ? 'night' : ''; }   // v172 pre = 07:30 원고 점검 · 12/22 night = 22:00 대표 기기 사전 점검(내일 아침 대비)
+export function phaseOf(now) { const m = kstMin(now); return m >= 480 && m < 540 ? 'send' : m >= 420 && m < 430 ? 'check' : m >= 450 && m < 460 ? 'pre' : m >= 400 && m < 410 ? 'pre' : m >= 1320 && m < 1330 ? 'night' : ''; }   // v172 pre = 07:30 원고 점검 · wk15 06:40 에도 한 번 더 먼저(ChatGPT 원고 목표 06:30 바로 뒤 — 두 AI 가 고칠 시간 50분 더) · 12/22 night = 22:00 대표 기기 사전 점검(내일 아침 대비)
 
 async function fetchJson(url, now) { try { const r = await fetch(url + '?t=' + now, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(15000) }); return r.ok ? await r.json() : null; } catch (e) { return null; } }
 /** v172 이 원고를 이번 실행에서 보내지 않을 이유: 이미 받음(accepted) · 10분 안에 다른 실행이 보내는 중(claimed) · 원고 내용 검사(owner-gate)의 보류.
@@ -162,14 +162,15 @@ async function ownerMorning(env, now, deps) {
     if (!t.items.length) { await call({ action: 'pushTestNote', mid: 'device', reason: '07:00 점검: 원고를 실어 보낼 대표 기기 0대(대표 기기 ' + (t.own || 0) + '대 · 공개 키 없는 기기 ' + (t.noKey || 0) + '대) — 휴대폰 내 비서 → ⚙ → 알림 설정 → 휴대폰 알림 켜기(대표 카카오 로그인 상태)' }); return { act: 'check', why: 'no_target', own: t.own || 0 }; }
     return { act: 'check', why: 'ok', n: t.items.length };
   }
-  if (ph === 'pre') {   // v172 07:30 원고 점검 — 08:00 전에 원고가 없거나 검사에 걸리면 운영 메일(대체물은 절대 안 보냄 — 대표 12/14). ChatGPT·운영이 30분 안에 고칠 수 있게
+  if (ph === 'pre') {
+    const hm = kstMin(now) < 450 ? '06:40' : '07:30';   // wk15 06:40 · 07:30 두 번
     let om0 = deps.om, dy0 = deps.dy;
     if (om0 === undefined) om0 = await fetchJson(RAW, now);
     const bad0 = await checkMsg(om0, day);
-    if (bad0) await call({ action: 'pushTestNote', mid: 'premsg', reason: '07:30 점검: 오늘 대표 원고(owner-msg.json)가 없거나 검사에 걸림(' + bad0 + ') — 08:00 전에 고쳐 올리지 않으면 오늘 비서톡은 보내지 않아요(대체물 없음)' });
+    if (bad0) await call({ action: 'pushTestNote', mid: 'premsg', reason: hm + ' 점검: 오늘 대표 원고(owner-msg.json)가 없거나 검사에 걸림(' + bad0 + ') — 08:00 전에 고쳐 올리지 않으면 오늘 비서톡은 보내지 않아요(대체물 없음)' });
     if (dy0 === undefined && !('om' in deps)) dy0 = await fetchJson(RAW_DAILY, now);
     const badD = dy0 === undefined ? '' : await checkDaily(dy0, day);
-    if (badD) await call({ action: 'pushTestNote', mid: 'predaily', reason: '07:30 점검: 오늘 공용 원고(daily-msg.json)가 없거나 검사에 걸림(' + badD + ') — 08:00 전에 올리지 않으면 지인·사용자 비서톡은 보내지 않아요' });
+    if (badD) await call({ action: 'pushTestNote', mid: 'predaily', reason: hm + ' 점검: 오늘 공용 원고(daily-msg.json)가 없거나 검사에 걸림(' + badD + ') — 08:00 전에 올리지 않으면 지인·사용자 비서톡은 보내지 않아요' });
     return { act: 'pre', om: bad0 || 'ok', dy: badD || (dy0 === undefined ? 'skip' : 'ok') };
   }
   /* 발송 */

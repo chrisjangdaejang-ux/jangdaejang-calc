@@ -88,7 +88,10 @@
       pb: ko(r.pb), special: span(r.sp), first: span(r.r1), receipt: span(r.rc), winners: ko(r.pw), contract: span(r.ct), move_in: ko(r.mv), types: tyLine(r), past_cut: cutLine(r), url: r.u || '',
       areas: (r.ty || []).map(x => +x[1]).filter(x => x > 0) }));
     const rowsTxt = items.map(x => `${short(x.sido)} ${x.gu} ${x.name}(${x.kind || ''}, ${x.hh ? x.hh + '세대' : ''}) — ${x.phase} · 모집공고 ${x.pb}${x.special ? ` · 특별공급 ${x.special}` : ''}${x.first ? ` · 1순위 ${x.first}` : ''}${x.winners ? ` · 당첨자 발표 ${x.winners}` : ''}${x.move_in ? ` · 입주 ${x.move_in} 예정` : ''}${x.types.length ? ' · ' + x.types.join(', ') : ''}${x.past_cut.length ? ' · 참고(엔진 집계) ' + x.past_cut.join(', ') : ''}`);
-    return { ok: true, value: { head: `${where} 청약 ${status === 'open' ? '접수 중' : '진행·예정'} 공고 ${L.length}곳(접수 시작 빠른 순, 청약홈 공고 ${upd} 갱신)`, n: L.length, items, rows: rowsTxt, sort_basis: '접수 시작 빠른 순',
+    /* 단계별 수(독립 검증 12/25 06:33 CEO-CEO#1: 표에 '발표 전' 단지가 있는데 본문은 '진행 중인 공고가 없다'고 단정) — 신청 가능(접수 중)·접수 전·접수 끝·발표 전을 나눠 그대로 */
+    const cnt = { open: L.filter(x => x.ph.k === 'open').length, before: L.filter(x => x.ph.k === 'before').length, wait: L.filter(x => x.ph.k === 'wait').length };
+    const phase_note = `지금 신청할 수 있는(접수 중) 곳 ${cnt.open}곳 · 접수 전 ${cnt.before}곳 · 접수가 끝나고 당첨자 발표만 남은 곳 ${cnt.wait}곳 — 단계는 이 수 그대로 말하고, 표에 있는 단지를 '없다'고 하지 마세요`;
+    return { ok: true, value: { head: `${where} 청약 ${status === 'open' ? '접수 중' : '진행·예정'} 공고 ${L.length}곳(접수 시작 빠른 순, 청약홈 공고 ${upd} 갱신)`, n: L.length, counts: cnt, phase_note, items, rows: rowsTxt, sort_basis: '접수 시작 빠른 순',
         notes: ['당첨 가점 예상은 같은 지역 지난 결과로 가늠만 할 수 있어요 — cy_nearby(공고 번호 no)로 비교 단지의 실제 당첨 가점·경쟁률을 함께 보여 주세요.', '청약홈에 공고가 올라온 단지만이에요(공고 전 분양 예정은 없음).'] },
       basis: [`청약홈 입주자모집공고(집예보 자료 ${upd}) — ${where}, 접수 시작 빠른 순`], asOf: [`청약홈 공고 ${upd} 갱신`],
       src: [{ t: '청약홈 입주자모집공고(한국부동산원)', url: 'https://www.applyhome.co.kr/' }],

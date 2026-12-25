@@ -60,10 +60,13 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
 
   /* ② 07:30 원고 점검 */
   check('② 07:30~07:39 원고 점검 · 07:40 은 아님', M.phaseOf(T0 - 30 * 6e4) === 'pre' && M.phaseOf(T0 - 21 * 6e4) === 'pre' && M.phaseOf(T0 - 20 * 6e4) === '');
+  check('② wk15 06:40~06:49 에도 원고 점검(먼저 한 번) · 06:50 은 아님', M.phaseOf(T0 - 80 * 6e4) === 'pre' && M.phaseOf(T0 - 71 * 6e4) === 'pre' && M.phaseOf(T0 - 70 * 6e4) === '' && M.phaseOf(T0 - 81 * 6e4) === '');
+  { const f6 = fake({}); const r6 = await M.morning(env, T0 - 80 * 6e4, { om: null, gas: f6.gas }); const n6 = f6.calls.find(x => x.action === 'pushTestNote');
+    check('② wk15 06:40 원고 없음 → 운영 메일 사유에 06:40 점검 · 보내지 않음', r6.act === 'pre' && n6 && /^06:40 점검/.test(n6.reason) && !f6.calls.some(x => x.action === 'pushOmLedger'), [r6, n6]); }
   f = fake({});
   r = await M.morning(env, T0 - 30 * 6e4, { om: null, gas: f.gas });
   let note = f.calls.find(x => x.action === 'pushTestNote');
-  check('② 원고가 없으면 운영 메일(premsg) · 보내지 않음', r.act === 'pre' && r.om !== 'ok' && note && note.mid === 'premsg' && /08:00 전/.test(note.reason) && !f.calls.some(x => x.action === 'pushOmLedger'), [r, note]);
+  check('② 원고가 없으면 운영 메일(premsg) · 보내지 않음', r.act === 'pre' && r.om !== 'ok' && note && note.mid === 'premsg' && /^07:30 점검/.test(note.reason) && /08:00 전/.test(note.reason) && !f.calls.some(x => x.action === 'pushOmLedger'), [r, note]);
   f = fake({});
   r = await M.morning(env, T0 - 30 * 6e4, { om, gas: f.gas });
   check('② 원고가 맞으면 메일 없음', r.act === 'pre' && r.om === 'ok' && !f.calls.some(x => x.action === 'pushTestNote'), [r, f.calls]);
