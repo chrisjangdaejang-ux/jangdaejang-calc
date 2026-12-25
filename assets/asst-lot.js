@@ -122,7 +122,7 @@
     return { ok: false, why: 'gap', value: { head: `${where} — 집예보 실거래 자료(연립·다세대·오피스텔·아파트 전월세·매매)에 이 지번 건물이 없어요`, next: '단독·다가구라면 단독·다가구 시세(house_lease)로, 땅·건물 공적 정보는 parcel_info 로 확인할 수 있어요' } };
   }
   const DEFS = {
-    lot_lookup: { t: '지번·건물 이름으로 건물 찾기 — 그 건물의 전세·월세·매매·구분상가 실거래', d: '사용자가 지번(번지)이나 건물 이름으로 건물을 물을 때("○○동 123-45 전세 얼마야?"·"○○동 123 상가 시세"·"○○빌딩 상가 얼마", 이름 없는 빌라). 구분상가·사무실이면 결과 rows 의 3.3㎡당 가운데값·최근 거래 날짜를 그대로. 이름만 말했으면 name. region 시·군·구, dong 동, jibun 사용자가 말한 지번 그대로(본번-부번 · 산 지번). 부번까지 맞으면 그 건물 자료, 본번만 맞으면 후보(need pick)를 보여 주고 되물으세요. 건물 이름이 없으면 결과의 label(동 + 지번)로 부르세요. 직전 후보 목록의 “지번건물N”(이름 없는 건물)을 물으면 jibun 에 그 표(예: 지번건물3)를 그대로 넣으세요 — 화면이 원래 지번으로 바꿔 찾아요.',
+    lot_lookup: { t: '지번·건물 이름으로 건물 찾기(전월세·매매·구분상가 실거래)', d: '지번(번지)·건물 이름으로 건물을 물을 때("○○동 123-45 전세"·"○○동 123 상가 시세"). region 시·군·구, dong 동, jibun 사용자 지번 그대로(본번-부번·산), 이름만이면 name. 본번만 맞으면 후보(need pick)를 보여 주고 되물으세요. 이름 없는 건물은 label(동 + 지번)로. 직전 목록의 “지번건물N”은 jibun 에 그 표 그대로.',
       args: { region: { type: 'str' }, dong: { type: 'str' }, jibun: { type: 'str' }, name: { type: 'str', max: 30 }, code: { type: 'code' } }, run: lotLookup }
   };
   const API = { DEFS, find, parseJibun, lotInText, leaseOf, lotLookup, normJ };
