@@ -45,6 +45,7 @@ section.panel[aria-labelledby=topicTitle]{display:none}
 .hc-go:hover{background:var(--brand-soft)}
 .hc-view{background:var(--brand);color:#fff}.hc-view:hover{background:var(--brand-strong)}
 .hc-need{border-style:dashed}
+.hc-map{margin-top:6px;min-height:40px;font-size:14px;border-color:var(--line,#D1D6DB)}
 .hub-none{padding:20px 8px;text-align:center;color:var(--muted)}
 .hub-view{margin:16px 0 4px;padding:16px;border:2px solid var(--brand);border-radius:16px;background:#FBFEFC;scroll-margin-top:72px}
 .hub-view:focus{outline:none}

@@ -92,6 +92,9 @@
       if (h) { const l = el('a', it.id === 'vol' ? '아래에서 바로 보기 ↓' : (r && (it.gog || it.map || it.devmap) ? r.gn + ' 열기 ›' : '열기 ›'), 'hc-go'); l.href = h.charAt(0) === '#' ? h : '../' + h; a.append(l); }
       else { const b = el('button', '지역 고르고 열기', 'hc-go hc-need'); b.type = 'button'; b.onclick = () => { needRegion(it.t); }; a.append(b); }
     }
+    /* 지도로 보기(대표 12/25 08:18 '모든 통계가 지도로도') — 지도 층·지도 종류가 있는 항목. 지도 항목(it.map)은 위 단추가 이미 지도 */
+    const mh = !it.map && C.mapHrefOf ? C.mapHrefOf(it, r, geo) : '';
+    if (mh) { const l = el('a', '지도로 보기 ›', 'hc-go hc-map'); l.href = '../' + mh; l.dataset.track = 'stats_to_map'; a.append(l); }
     return a;
   }
   function list() {

@@ -1,0 +1,49 @@
+name: 지도 통계 층 요약 만들기
+# 대표 12/25 08:18 '모든 통계가 지도로도 나와야 하는데' — 지도 '지역 분석'의 빌라·오피스텔 전세가율·수익률, 상가 공실률·임대료, 신축 현장,
+# (도구가 받으면) 인구·매수자·근로자 급여·부동산원 지수, 시·도 분양가·청약 당첨 가점을 시·군·구(시·도)마다 한 번씩 미리 계산해 두는 일.
+# 생성기: jangdaejang-calc tools/map-layers-build.js — AI 비서 도구(assets/assistant-tools.js run) 결과 글자를 그대로 모음(새 계산 없음). 시험: tools/map-layers-test.js
+# 이 파일 사본: jangdaejang-calc tools/map-layers.workflow.yml (설치 위치는 site-stats 와 같은 곳 — 메인이 대표 승인 범위로 설치)
+# 결과: jangdaejang-data gh-pages data/region/maplayers.json 한 파일(약 150~250KB, 압축 전송 약 30~50KB). 자료 창고를 R2 로 옮기면 올리는 곳만 바꿈.
+# 언제: 하루 한 번(정기 수집 뒤) + 수동. 실패하면 올리지 않음(직전 공개본 그대로). 강제 push 없음. 추가 API 비용 없음(공개 파일만 읽음).
+on:
+  schedule:
+    - cron: '23 21 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: map-layers
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 생성기와 계산 모듈 받기(jangdaejang-calc main 의 assets·tools 만)
+        run: |
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/chrisjangdaejang-ux/jangdaejang-calc.git /tmp/calc
+          cd /tmp/calc && git sparse-checkout set --no-cone /assets/ /tools/map-layers-build.js
+          node -e "require('/tmp/calc/tools/map-layers-build.js')" && echo "생성기 받음"
+      - name: maplayers.json 만들기(공개 자료 주소에서 읽음)
+        run: |
+          cd /tmp/calc && TZ=Asia/Seoul node tools/map-layers-build.js --today "$(TZ=Asia/Seoul date +%F)" --out /tmp/maplayers.json
+          ls -la /tmp/maplayers.json
+      - name: 공개 저장소에 올리기(data/region/maplayers.json 한 파일)
+        env:
+          PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+        run: |
+          [ -n "$PUBLISH_TOKEN" ] || { echo "PUBLISH_TOKEN 없음"; exit 1; }
+          git clone -q --depth 1 --filter=blob:none --sparse -b gh-pages "https://x-access-token:${PUBLISH_TOKEN}@github.com/chrisjangdaejang-ux/jangdaejang-data.git" /tmp/pub
+          cd /tmp/pub && git sparse-checkout set --no-cone /data/region/maplayers.json && mkdir -p data/region && cp /tmp/maplayers.json data/region/maplayers.json
+          git -c user.name=jangdaejang-bot -c user.email=actions@users.noreply.github.com add data/region/maplayers.json
+          git diff --cached --quiet && { echo "바뀐 것 없음"; exit 0; }
+          git -c user.name=jangdaejang-bot -c user.email=actions@users.noreply.github.com commit -qm "지도 통계 층 요약 $(TZ=Asia/Seoul date +%F)"
+          for i in 1 2 3; do
+            git push -q origin HEAD:gh-pages && { echo "올림"; exit 0; }
+            echo "다시 시도 $i"; sleep 20
+            git fetch -q --depth 1 origin gh-pages && git rebase -q FETCH_HEAD || { git rebase --abort || true; echo "합치기 실패 → 다음 실행에서 다시"; exit 1; }
+          done
+          exit 1
