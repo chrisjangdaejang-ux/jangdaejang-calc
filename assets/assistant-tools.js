@@ -194,7 +194,7 @@
   /* 판 날을 해·달만 말했는데 그게 올해(이번 달)면 오늘로 — '2026'을 2026-12-31 로 잡아 아직 오지 않은 날에 판다고 계산하던 것(12/23 운영 마포 양도세 '판 날 2026-12-31') */
   function saleD(v, today) { if (!v) return today; const s = String(v).trim(), t = String(today || ''); if (/^\d{4}$/.test(s) && s === t.slice(0, 4)) return t; if (/^\d{4}-\d{2}$/.test(s) && s === t.slice(0, 7)) return t; return dateOf(v).d; }
   TOOLS.transfer_tax = { t: '양도세', d: '보유 기간만 말했으면(예: 2년 보유) acq 를 지어내지 말고 hold_months(개월)에 — 도구가 판 날 기준으로 정확히 계산. 필요경비 exp(만 원)를 먼저 물어보고, 모르면 exp_unknown y(공용 추정값·추정이라고 밝힘). kind: comm 상가·building 건물·land 토지·farmland 농지면 주택이 아니라 1주택 비과세·거주 질문 없이 계산(hh 는 1). 비사업용 토지면 nonbiz=y. 아파트·빌라·단독·다가구·주거용 오피스텔은 kind 없이(주택). 부담부증여(빚·보증금을 함께 넘기는 증여)에서 주는 분의 양도세면 salep 에 증여 시가, gift_debt 에 넘기는 빚 — 도구가 빚 비율로 양도가·취득가를 나눠 계산(직접 나누지 말 것). 입주권·분양권을 팔 때의 단기 세율(70·60%)은 이 도구가 넣지 않으니 금액을 내지 말고 rule_info 세율 안내로.',
-    args: { acq: { type: 'when', req: 1 }, acqp: { type: 'money', req: 1 }, salep: { type: 'money', req: 1 }, hh: { type: 'int', min: 1, max: 3, req: 1 },
+    args: { acq: { type: 'when' }, acqp: { type: 'money', req: 1 }, salep: { type: 'money', req: 1 }, hh: { type: 'int', min: 1, max: 3, req: 1 },   // acq 는 hold_months(보유 기간만 말함)로 대신할 수 있어 필수 칸에서 뺌 — 둘 다 없으면 도구가 되물음(12/26 운영: hold_months 만 넘어가 'args' 거절)
     rs_months: { type: 'int', min: 0, max: 720 }, live: { type: 'enum', opts: ['acq', 'none'] }, code: { type: 'code' }, gu: { type: 'str' }, dong: { type: 'str' }, sale_date: { type: 'when' }, acq_adj: { type: 'enum', opts: ['y', 'n'] },
     kind: { type: 'enum', opts: ['comm', 'building', 'land', 'farmland'] }, nonbiz: { type: 'enum', opts: ['y', 'n'] }, gift_debt: { type: 'money' }, exp: { type: 'int', min: 0, max: 9999999 }, exp_unknown: { type: 'enum', opts: ['y', 'n'] }, hold_months: { type: 'int', min: 1, max: 960 } },
     run(a, E) {
@@ -208,6 +208,7 @@
         if (r && r.value) r.value.hold_months_said = a.hold_months;
         return r;
       }
+      if (!a.acq) return { ok: false, why: 'need', need: ['acq'], ask: { key: 'acq', t: '언제 사셨나요? 산 날(연·월)이나 보유 기간(예: 2년 보유)을 알려 주세요', why: '이걸 여쭤보는 이유: 보유 기간에 따라 세율(1년 미만 70%·2년 미만 60%)·비과세·장기보유특별공제가 달라져요' } };
       /* 부담부증여 채무 부분(소득세법 제88조 제1호 후단·시행령 제159조 — tax-engine giftDebtGain): 양도가액 = 넘기는 빚, 취득가액 = 취득가 × 빚 ÷ 증여 시가.
          12/12 실제 AI 시험 S059 — AI 가 빚 2억을 양도가로, 취득가 5억 전부를 그대로 넣어 '차익 -3억·양도세 0원'으로 답하던 것(맞는 값: 취득가 1억 2,500만 원·차익 7,500만 원) */
       if (a.gift_debt > 0) {
