@@ -37,6 +37,12 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('값이 없는 구는 null(장흥군 빌라 전세가율 짝 없음)', (await MST.get('vjr', '12770', '')) === null);
   const bp = await MST.get('bp', 's00', ''), cy = await MST.get('cy', 's00', '');
   check('시·도 단위: 분양가·청약 가점은 시·도 코드로만', bp && bp.main === FX.sd.s00.bp[0][1] && cy && cy.main === FX.sd.s00.cy.mid && (await MST.get('bp', '11680', '')) === null, [bp && bp.main, cy && cy.main]);
+  { const D2 = { v: 1, at: '2026-12-25', k: ['{g} 근로자 1인당 평균 급여(2024년 귀속)', '매매가격지수(2025년 11월→2026년 11월)', '전세가격지수(2025년 11월→2026년 11월)'], asOf: {}, src: {}, g: { '11680': { inc: [[0, '8,932만 원', '서울 25곳 중 2위']], rix: [[1, '-2.0%', '지수 97.54 → 95.546'], [2, '+3.9%', '지수 97.233 → 101.02']] } }, sd: {} };
+    const M2 = require('../assets/map-stats.js'); M2.setFetch(async () => D2);
+    const inc = await M2.get('inc', '11680', '강남구'), rix = await M2.get('rix', '11680', '강남구');
+    check('이름표 번호 → 글(시·군·구 이름 채움)', inc && inc.nums[0].k === '강남구 근로자 1인당 평균 급여(2024년 귀속)' && inc.main === '8,932만 원', inc);
+    check('부동산원 층은 전세가격지수(매매지수는 가격 변화 층에 이미 있음)', rix && rix.main === '+3.9%', rix);
+    M2.setFetch(async u => /maplayers\.json$/.test(u) ? FX : null); }
   check('파일에 있는 층만 보임(has)', (await MST.has('vjr')) && (await MST.has('bp')) && !(await MST.has('pop')));
   check('공개 파일이 없으면 사이트 사본(만든 날짜 표시)', await (async () => { MST.setFetch(async u => /assets\/map-layers\.json$/.test(u) ? JSON.parse(JSON.stringify(FX)) : null); const x = await MST.get('vjr', '11680', ''); return x && /사이트 사본/.test(x.asOf); })());
 

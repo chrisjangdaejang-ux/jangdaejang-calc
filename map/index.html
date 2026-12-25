@@ -1606,7 +1606,7 @@ function regGu(r, sd, R, ind){
     h = `${nm} <em>${esc(st.main || '자료 없음')}</em> <small>최근 6개월</small>`; kv = st.sub ? `<span>${esc(st.sub)}</span>` : '';
   } else if (isX(ind.id)) {
     h = `${nm} <em>${esc(st.main || (st.wait ? '불러오는 중' : '자료 없음'))}</em>${st.sub && st.main && !(st.nums || []).slice(1, 4).some(n => st.sub.indexOf(n.v) >= 0) ? ` <small>${esc(st.sub)}</small>` : ''}`;
-    kv = (st.nums || []).slice(1, 4).map(n => `<span>${esc(n.k)} <b>${esc(n.v)}</b></span>`).join('');
+    kv = (st.nums || []).filter((n, i) => i > 0 && n.v !== st.main).slice(0, 3).map(n => `<span>${esc(n.k)} <b>${esc(n.v)}</b></span>`).join('');
     if (st.say) more = `<p class="rp-gpast">${esc(st.say)}</p>`;
   } else if (ind.id === 'dev') {
     const d = g.dev || {};

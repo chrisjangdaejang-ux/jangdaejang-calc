@@ -32,7 +32,7 @@
     { id: 'pop', cat: 'pop', t: '인구 이동', d: '30~40대 인구 변화·최근 1년 순이동(전입 − 전출)', kind: 'ml', f: 'pop' },
     { id: 'buyer', cat: 'buyer', t: '아파트 매수자', d: '아파트를 산 사람 중 다른 시·군·구에 사는 사람 비중', kind: 'ml', f: 'buyer' },
     { id: 'inc', cat: 'inc', t: '근로자 급여', d: '근로자 1인당 평균 급여(연말정산, 사는 곳 기준)', kind: 'ml', f: 'inc' },
-    { id: 'rix', cat: 'rix', t: '부동산원 지수', d: '한국부동산원 아파트 매매·전세가격지수 1년 변화', kind: 'ml', f: 'rix' },
+    { id: 'rix', cat: 'rix', t: '부동산원 전세지수', d: '한국부동산원 아파트 전세가격지수 1년 변화(매매지수는 가격 변화 층)', kind: 'ml', f: 'rix', pick: /^전세가격지수/ },
     /* 시·도 단위 통계 — 구 동그라미 대신 시·도 하나에 하나(오해 방지) */
     { id: 'bp', cat: 'bp', t: '평균 분양가', d: '민간아파트 ㎡당 평균 분양가(시·도 단위, 주택도시보증공사)', kind: 'ml', f: 'bp', unit: 'sido' },
     { id: 'cy', cat: 'cyscore', t: '청약 당첨 가점', d: '최근 청약 단지별 최저 당첨 가점의 가운데 값(시·도 단위)', kind: 'ml', f: 'cy', unit: 'sido' }
@@ -84,8 +84,10 @@
         return out(v[1], `${v[0]} · ${v[3]}`, [{ k: `${y.area} ${v[0]} ${L.key === 'vac' ? '공실률' : '임대료'}`, v: v[1], s: v[3] }].concat(other ? [{ k: `${other[0]} ${L.key === 'vac' ? '임대료' : '공실률'}`, v: other[1], s: other[3] }] : []), `${v[3]} 조사`); }
       if (L.f === 'nb') return out(`${y.n.toLocaleString('ko-KR')}곳`, '', [{ k: '신축 현장', v: `${y.n.toLocaleString('ko-KR')}곳`, s: (y.by || []).join(' · ') }].concat((y.by || []).map(b => ({ k: b.split(' ')[0], v: b.replace(/^\S+\s*/, ''), s: '' }))));
       if (L.f === 'cy') return out(y.mid, '최저 가점 가운데', [{ k: '단지별 최저 당첨 가점의 가운데 값', v: y.mid, s: '' }], '');
-      const n = y[0]; if (!n) return null;
-      return Object.assign(out(n[1], n[2] || '', y.map(a => ({ k: a[0], v: a[1], s: a[2] || '' }))), L.f === 'rix' || L.f === 'pop' ? { tone: 'seq' } : {});
+      const lab = a => typeof a[0] === 'number' ? String((D.k || [])[a[0]] || '').split('{g}').join(name || '') : a[0];   // 이름표 번호(파일을 작게) → 글
+      const rows = y.map(a => [lab(a), a[1], a[2]]);
+      const n = (L.pick && rows.find(z => L.pick.test(z[0]))) || rows[0]; if (!n) return null;
+      return Object.assign(out(n[1], n[2] || '', rows.map(a => ({ k: a[0], v: a[1], s: a[2] || '' }))), L.f === 'rix' || L.f === 'pop' ? { tone: 'seq' } : {});
     }
     if (L.kind === 'onbid') {
       const r = await ON().get(code); if (!r) return null;

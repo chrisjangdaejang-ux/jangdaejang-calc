@@ -81,7 +81,12 @@ if (require.main === module) (async () => {
     if (Object.keys(o).length) SD[s.id] = o;
   }
   if (!ok) { console.error('시·군·구 결과가 하나도 없어 파일을 쓰지 않아요'); process.exit(1); }
-  const doc = { v: 1, at: E.today, made: '집예보 AI 비서 도구(assistant-tools run) 결과 글자 그대로', asOf, src: srcs, g: G, sd: SD };
+  /* 같은 이름표(기간까지 같은 글)를 시·군·구마다 되풀이하지 않게 한 번만: 줄 [이름표 번호, 값, 풀이] · 이름표의 시·군·구 이름은 {g} */
+  const K = [], KI = new Map();
+  const ki = (k, gn) => { const t = gn ? String(k).split(gn).join('{g}') : String(k); if (!KI.has(t)) { KI.set(t, K.length); K.push(t); } return KI.get(t); };
+  for (const code in G) { const gn = (E.sggList.find(x => x.code === code) || {}).name || ''; for (const t of extra) if (G[code][t]) G[code][t] = G[code][t].map(a => [ki(a[0], gn), a[1], a[2]]); }
+  for (const id in SD) if (SD[id].bp) SD[id].bp = SD[id].bp.map(a => [ki(a[0], ''), a[1], a[2]]);
+  const doc = { v: 1, at: E.today, made: '집예보 AI 비서 도구(assistant-tools run) 결과 글자 그대로', asOf, src: srcs, k: K, g: G, sd: SD };
   fs.writeFileSync(out, JSON.stringify(doc));
   console.log(`maplayers: 시·군·구 ${ok}/${gus.length} · 시·도 ${Object.keys(SD).length} · 층 ${Object.keys(asOf).join(',')} · ${fs.statSync(out).size.toLocaleString()}바이트 → ${out}`);
 })();
