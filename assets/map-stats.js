@@ -35,18 +35,22 @@
     { id: 'rix', cat: 'rix', t: '부동산원 전세지수', d: '한국부동산원 아파트 전세가격지수 1년 변화(매매지수는 가격 변화 층)', kind: 'ml', f: 'rix', pick: /^전세가격지수/ },
     /* 시·도 단위 통계 — 구 동그라미 대신 시·도 하나에 하나(오해 방지) */
     { id: 'bp', cat: 'bp', t: '평균 분양가', d: '민간아파트 ㎡당 평균 분양가(시·도 단위, 주택도시보증공사)', kind: 'ml', f: 'bp', unit: 'sido' },
-    { id: 'cy', cat: 'cyscore', t: '청약 당첨 가점', d: '최근 청약 단지별 최저 당첨 가점의 가운데 값(시·도 단위)', kind: 'ml', f: 'cy', unit: 'sido' }
+    { id: 'cy', cat: 'cyscore', t: '청약 당첨 가점', d: '최근 청약 단지별 최저 당첨 가점의 가운데 값(시·도 단위)', kind: 'ml', f: 'cy', unit: 'sido' },
+    /* 점 층(kind 'pt'): 시·군·구 동그라미가 아니라 측정소·역 위치에 점으로(코디 12/25 — 공개 data/air/now.json·data/subway/ride.json) */
+    { id: 'air', cat: 'air', t: '미세먼지', d: '측정소마다 미세먼지(PM10)·초미세먼지(PM2.5) 측정값과 등급 — 한국환경공단 값 그대로', kind: 'pt' },
+    { id: 'ride', cat: 'ride', t: '지하철 승하차', d: '지하철역마다 한 달 동안 타고 내린 사람 수 — 서울시 공개 값 그대로', kind: 'pt' }
   ];
   const isLayer = id => LAYERS.some(l => l.id === id);
+  const isPt = id => { const L = LAYERS.find(l => l.id === id); return !!(L && L.kind === 'pt'); };
   /* 요약 파일: 공개 data(region/maplayers.json)를 먼저, 없으면 사이트에 둔 같은 모양 사본(assets/map-layers.json — 만든 날짜를 그대로 보여 줌) */
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   let MLF = u => (typeof fetch === 'function' ? fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null) : Promise.resolve(null)), MLP = null;
-  function setFetch(f) { MLF = f; MLP = null; }
+  function setFetch(f) { MLF = f; MLP = null; for (const k in PTC) delete PTC[k]; }
   function mlLoad() {
     return MLP || (MLP = Promise.resolve(MLF(JB.DATA + 'data/region/maplayers.json')).then(d => d && d.g ? d : Promise.resolve(MLF(JB.SITE + 'assets/map-layers.json')).then(x => x && x.g ? Object.assign(x, { copy: true }) : null)).catch(() => null));
   }
   /** 이 층이 요약 파일에 들어 있는지(파일을 받은 뒤 — 지도 칩을 보일지) */
-  async function has(id) { const L = layerOf(id); if (!L) return false; if (L.kind !== 'ml') return true; const D = await mlLoad(); if (!D) return false;
+  async function has(id) { const L = layerOf(id); if (!L) return false; if (L.kind === 'pt') { const P = await ptLoad(id); return !!(P && P.pts.length); } if (L.kind !== 'ml') return true; const D = await mlLoad(); if (!D) return false;
     const pool = L.unit === 'sido' ? D.sd : D.g; return Object.keys(pool || {}).some(k => { const x = pool[k][L.f]; return x && (!L.key || x[L.key]); }); }
   const layerOf = id => LAYERS.find(l => l.id === id) || null;
   const num = s => { const m = /-?\d[\d,]*(\.\d+)?/.exec(String(s || '')); return m ? parseFloat(m[0].replace(/,/g, '')) : null; };
@@ -97,6 +101,74 @@
     }
     return null;
   }
+
+  /* ---------- 점 층(미세먼지 측정소 · 지하철역) ----------
+     숫자는 공개 파일 값 그대로(평균·순위 같은 2차 가공 없음). 미세먼지 = 공공누리 제3유형(출처표시·변경금지): 측정소 이름·측정값·등급·측정 시각을 그대로 싣고 출처를 적어요.
+     색은 에어코리아 등급 글자(좋음·보통·나쁨·매우나쁨) 그대로 — 미세먼지(PM10) 1시간 등급. 위치를 모르는 측정소(x)는 점을 찍지 않고 개수만 밝혀요.
+     승하차 = 서울 열린데이터광장 값(가장 최근 달 승차·하차). 역 위치는 공개 data/poi/{시·도}.json 역 목록(역 이름으로 맞춤 — 가까운 역 찾기와 같은 자료) */
+  const AIR_COL = { '좋음': '#1D63D8', '보통': '#0F9D58', '나쁨': '#E8710A', '매우나쁨': '#D62F35' };
+  const AIR_GRADES = ['좋음', '보통', '나쁨', '매우나쁨'];
+  const RIDE_SD = ['s00', 's08', 's03', 's11'];   // 서울·경기·인천·충남(수도권 전철이 닿는 곳) — 서울 먼저
+  const PTC = {};
+  const n0 = v => Math.round(+v || 0).toLocaleString('ko-KR');
+  const ymKo = ym => /^\d{6}$/.test(String(ym)) ? `${String(ym).slice(0, 4)}년 ${+String(ym).slice(4)}월` : '';
+  const stKey = n => String(n || '').replace(/\([^)]*\)/g, '').replace(/역$/, '').trim();
+  const airV = (x, g, f) => f ? `미확인(${f})` : x == null ? '미확인' : `${Math.round(x)}㎍/㎥${g ? ' ' + g : ''}`;
+  function airPts(A) {
+    const out = []; let miss = 0;
+    (A.s || []).forEach((r, i) => {
+      if (!Array.isArray(r)) return;
+      if (!isFinite(r[2]) || !isFinite(r[3]) || r[2] == null || r[3] == null) { miss++; return; }
+      const g10 = r[9] || '', ok = r[7] != null && !r[11];
+      out.push({ k: 'A' + i, name: r[0] + ' 측정소', sido: r[1], lat: +r[2], lng: +r[3], est: r[4] === 'n',
+        main: ok ? `${Math.round(r[7])}㎍/㎥` : '미확인', sub: ok ? g10 : (r[11] || '값 없음'), v: ok ? +r[7] : null, color: ok && AIR_COL[g10] ? AIR_COL[g10] : '#8B95A1', lvl: AIR_GRADES.indexOf(g10),
+        nums: [{ k: '미세먼지(PM10)', v: airV(r[7], r[9], r[11]), s: r[13] != null ? `24시간 이동 ${Math.round(r[13])}㎍/㎥` : '' },
+          { k: '초미세먼지(PM2.5)', v: airV(r[8], r[10], r[12]), s: r[14] != null ? `24시간 이동 ${Math.round(r[14])}㎍/㎥` : '' },
+          { k: '측정 시각', v: String(r[6] || ''), s: (r[5] || '') + (r[4] === 'n' ? ' · 측정소 위치 추정(이름으로 어림)' : '') }] });
+    });
+    const at = String(A.at || '');
+    return { id: 'air', at, pts: out, miss,
+      asOf: `측정 시각 ${at}`, src: [{ t: `${A.src || '한국환경공단 에어코리아 대기오염정보'} · ${(A.kogl && A.kogl.name) || '공공누리 제3유형(출처표시·변경금지)'}`, url: A.url || '' }],
+      note: '측정값은 한국환경공단의 확정 전 자료라 나중에 바뀔 수 있어요.' + (miss ? ` 위치를 확인하지 못한 측정소 ${miss}곳은 지도에 찍지 않았어요.` : '') + (out.some(p => p.est) ? ' 위치 옆 ‘추정’은 측정소 이름으로 어림한 위치예요.' : '') };
+  }
+  function ridePts(R, P) {
+    const pos = {};
+    P.forEach(j => (j && Array.isArray(j.st) ? j.st : []).forEach(s => { const k = stKey(s && s[0]); if (k && !pos[k] && isFinite(s[1]) && isFinite(s[2])) pos[k] = s; }));
+    const months = R.months || [], out = [], miss = [];
+    Object.keys(R.s || {}).forEach(name => {
+      const row = R.s[name], ln = (row && row[0]) || [], m = (row && row[1]) || [];
+      let i = m.length - 1; while (i >= 0 && !(Array.isArray(m[i]) && (m[i][0] != null || m[i][1] != null))) i--;
+      if (i < 0) return;
+      const p = pos[stKey(name)]; if (!p) { miss.push(name); return; }
+      const on = +m[i][0] || 0, off = +m[i][1] || 0, ym = months[i] || '';
+      const y = m[i - 12], yv = Array.isArray(y) ? (+y[0] || 0) + (+y[1] || 0) : null;
+      out.push({ k: 'T' + stKey(name), name: stKey(name) + '역', st: stKey(name), lat: +p[2], lng: +p[1], est: false,
+        main: (on + off) >= 10000 ? `${((on + off) / 10000).toFixed(1)}만 명` : `${n0(on + off)}명`, sub: ymKo(ym), v: on + off,
+        nums: [{ k: '승차', v: `${n0(on)}명`, s: ymKo(ym) }, { k: '하차', v: `${n0(off)}명`, s: ymKo(ym) }]
+          .concat(yv != null ? [{ k: '1년 전 같은 달 승차+하차', v: `${n0(yv)}명`, s: ymKo(months[i - 12]) }] : [])
+          .concat(ln.length ? [{ k: '노선', v: ln.join(' · '), s: '' }] : []) });
+    });
+    const last = months[months.length - 1] || '';
+    return { id: 'ride', at: String(R.at || ''), pts: out, miss: miss.length, missNames: miss,
+      asOf: `${ymKo(last)}까지(교통카드 기준)`, src: [{ t: R.src || '서울 열린데이터광장 지하철 역별 승하차 인원', url: R.url || '' }],
+      note: `${R.scope || ''}${R.scope ? '. ' : ''}${R.note || ''}${R.note && !/[.요]$/.test(R.note) ? '.' : ''}${miss.length ? ` 역 위치를 찾지 못한 ${miss.length}곳(${miss.slice(0, 3).join('·')}${miss.length > 3 ? ' 등' : ''})은 지도에 찍지 않았어요.` : ''}` };
+  }
+  /** 점 층 자료 → Promise<{ id, at, pts:[{k,name,lat,lng,est,main,sub,v,color?,nums}], miss, asOf, src, note } | null(파일 없음)> */
+  function ptLoad(id) {
+    if (PTC[id]) return PTC[id];
+    const D = JB.DATA + 'data/';
+    let p = null;
+    if (id === 'air') p = Promise.resolve(MLF(D + 'air/now.json')).then(A => A && Array.isArray(A.s) ? airPts(A) : null);
+    else if (id === 'ride') p = Promise.all([MLF(D + 'subway/ride.json')].concat(RIDE_SD.map(sd => MLF(D + 'poi/' + sd + '.json')))).then(([R, ...P]) => R && R.s ? ridePts(R, P) : null);
+    if (!p) return Promise.resolve(null);
+    return (PTC[id] = p.catch(() => null).then(x => { if (!x) delete PTC[id]; return x; }));
+  }
+  /** 점 층 출처 한 줄 */
+  function ptSrcLine(P) {
+    if (!P) return '';
+    const s = (P.src || []).map(x => x && x.t).filter(Boolean).join(' · ');
+    return `출처: ${s}${P.asOf ? ' · ' + P.asOf : ''}. ${P.note || ''} 통계 모음·AI 비서와 같은 파일의 값이에요.`.replace(/\s+/g, ' ').trim();
+  }
   /** 층의 출처·기준일 한 줄(받은 값 하나로) */
   function srcLine(id, st) {
     if (!st) return '';
@@ -104,7 +176,7 @@
     return `출처: ${s || '공공 자료'}${st.asOf ? ' · ' + st.asOf : ''}. 통계 모음·AI 비서와 같은 숫자예요. 사실(통계)이지 집값이 오르거나 내린다는 뜻은 아니에요.`;
   }
 
-  const API = { LAYERS, isLayer, layerOf, get, has, srcLine, num, setFetch, mlLoad };
+  const API = { LAYERS, isLayer, isPt, layerOf, get, has, srcLine, num, setFetch, mlLoad, ptLoad, ptSrcLine, AIR_COL, AIR_GRADES };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPST = API;
 })(typeof window !== 'undefined' ? window : globalThis);

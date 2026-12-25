@@ -9,7 +9,7 @@
   'use strict';
   const nameOf = b => {
     const n = String(b.n || '').replace(/\([\d\-]+\)$/, '').trim();
-    return n && !/^\(?[\d\-]+\)?$/.test(n) ? n : `${b.d} ${b.j} 빌라`;
+    return n && !/^\(?[\d\-]+\)?$/.test(n) ? n : `${b.d} ${b.j}`.trim();   // 이름 없는 건물은 '동 + 지번'(villa-core nameOf 와 같게)
   };
   const ym6 = v => String(v == null ? '' : v).slice(0, 6);
   const ymd8 = v => String(v == null ? '' : v).slice(0, 8);
