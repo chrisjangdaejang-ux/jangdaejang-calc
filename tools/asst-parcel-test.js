@@ -145,7 +145,7 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
     const PS = require('../assets/parcel-search.js'); PS.go('장흥군 회진면 회진리 123-4');
     ok(store.jdj_parcel_q === '장흥군 회진면 회진리 123-4' && globalThis.location.href === '/jangdaejang-calc/parcel/' && !/123/.test(globalThis.location.href) && PS.take() === '장흥군 회진면 회진리 123-4', '공용 입력칸: 필지 상세로, 주소창에 지번 없음');
     const html = require('fs').readFileSync(__dirname + '/../parcel/index.html', 'utf8'), tr = require('fs').readFileSync(__dirname + '/../trades/index.html', 'utf8'), gd = require('fs').readFileSync(__dirname + '/../assets/guide.js', 'utf8');
-    ok(/PS\.take\(\)/.test(html) && /AP\.build\(addr/.test(html) && !/location\.search/.test(html) && /jdj_asst_ask/.test(html), '필지 상세: 탭 안 주소로 같은 조회·추정, AI 분석은 탭 안 질문으로');
+    ok(/PS\.take\(\)/.test(html) && /PC\.get\(q, E\)/.test(html) && /AP\(\)\.build\(|A\.build\(label/.test(require('fs').readFileSync(__dirname + '/../assets/prop-core.js', 'utf8')) && !/location\.search/.test(html) && /jdj_asst_ask/.test(html), '필지 상세: 탭 안 주소로 같은 조회·추정, AI 분석은 탭 안 질문으로');
     ok(/parcel-search\.js/.test(tr) && /JDJ_PSEARCH\.mount/.test(tr) && /JDJ_PSEARCH\.go\(pw\.addr\)/.test(gd), '최근 실거래 화면·홈 검색창(길잡이)에 지번 찾기');
     const fs2 = require('fs'), pg = ['mine', 'oneroom', 'jeonse', 'bunyang', 'land', 'comm', 'villa', 'apt', 'stats'].filter(d => !/JDJ_PSEARCH\.auto\(\)/.test(fs2.readFileSync(__dirname + '/../' + d + '/index.html', 'utf8')));
     ok(pg.length === 0 && /JDJ_PSEARCH\.hook\(document\.getElementById\('q'\)\)/.test(fs2.readFileSync(__dirname + '/../map/index.html', 'utf8')), '모든 검색 화면(내 집·원룸·전월세·분양·토지·상가·건물·빌라·아파트·통계)에 칸, 지도는 검색칸이 주소를 알아봄 ' + pg.join(','));

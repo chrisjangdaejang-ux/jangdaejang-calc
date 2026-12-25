@@ -1036,6 +1036,8 @@
     args: { kind: { type: 'enum', opts: Object.keys(AREA_K), req: 1 }, deal: { type: 'enum', opts: ['sale', 'rent'] }, region: { type: 'str', req: 1, max: 40 }, dong: { type: 'str', max: 12 }, months: { type: 'int', min: 1, max: 120 } },
     async run(a, E) {
       const H = HYM(), m = AREA_K[a.kind]; if (!H || !H.tradesFor || !m) return { ok: false, why: 'nodata' };
+      if (a.kind === 'house' && a.deal === 'rent' && !a.dong && !a._fan) { const G = (E && E.G) || root.JDJ_GUIDE_CORE || req('./guide-core.js'), ex = G && G.extract && E ? G.extract(String(a.region || ''), { sgg: E.sggList || [], sido: E.sidoList || [] }) : null;
+        if (ex && !ex.region && ex.sido) { const fan = await houseSido(a, E); if (fan) return fan; } }   // 시·도만 말한 단독·다가구 월세 → 구·군별 가운데값 먼저(대표 12/26 '울산 다가구 월세 시세')
       const mo = Math.round(+a.months) >= 1 && Math.round(+a.months) <= 120 ? Math.round(+a.months) : 0;   // 고객이 말한 기간(개월) — 그 기간 줄을 맨 위에(대표 12/24 22:17)
       if (mo) a = Object.assign({}, a, { months: mo });
       const k = a.deal === 'rent' ? m[1] : m[0]; if (!k) return { ok: false, why: 'nomatch', value: { head: '이 종류는 전월세 실거래 공개 목록이 없어요 — nonres_rank(kind rent) 상권 임대료로' } };
@@ -1060,11 +1062,38 @@
     const rent = rI ? ok(await TL.loadTx('hrent', code, { idx: rI, getJ, getBin: E.getBin, from: (y0(rI) - 3) + '0101' }).catch(() => null)) : null;
     return { sale, rent, sIdx: sale ? sI : null, rIdx: rent ? rI : null, more: sale && sI && sI.from && String(sI.from).slice(0, 4) < String(y0(sI) - 6) ? async () => ok(await TL.loadTx('house', code, { idx: sI, getJ, getBin: E.getBin }).catch(() => null)) : null };
   }
+  /* 시·도만 말한 단독·다가구 월세(대표 12/26 '울산 다가구 월세 시세'가 구·군을 되묻기로 끝나던 것): 구·군이 8곳 이하면 구·군마다 같은 자료(area_trades 단독·다가구 전월세 최근 1년,
+     region_lease 다가구 수익률)로 가운데값을 먼저 보여 주고, 어느 구·군을 더 볼지 묻기. 구·군이 많은 시·도(경기 등)는 그대로 되물음 */
+  async function houseSido(a, E) {
+    const G = (E && E.G) || root.JDJ_GUIDE_CORE || req('./guide-core.js'); if (!G || !G.extract || !E) return null;
+    const ex = G.extract(String(a.region || ''), { sgg: E.sggList || [], sido: E.sidoList || [] }); if (!ex || ex.region || !ex.sido) return null;
+    const list = (E.sggList || []).filter(g => g.sido === ex.sido); if (list.length < 2 || list.length > 8) return null;
+    const lab = g => `${g.short || ex.sido} ${g.name}`.trim();
+    const per = await Promise.all(list.map(async g => {
+      const [t, y] = await Promise.all([TOOLS.area_trades.run({ kind: 'house', deal: 'rent', region: lab(g), _fan: 1 }, E).catch(() => null), houseLease({ kind: 'house', region: lab(g), price: a.price }, E).catch(() => null)]);
+      const sm = t && t.ok && (t.tradeTables || []).map(x => x && x.sum).find(Boolean);
+      return { g, sm, y: y && y.ok ? y.value : null };
+    }));
+    const ok = per.filter(x => x.sm && x.sm.wn > 0); if (!ok.length) return null;
+    const d8 = v => v ? `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}.${String(v).slice(6, 8)}` : '';
+    const from = ok.map(x => x.sm.from).sort()[0], to = ok.map(x => x.sm.to).sort().pop();
+    const rows = ok.map(x => [x.g.name, `보증금 ${won(x.sm.wdep)} · 월 ${won(x.sm.wmon)}`, `${(+x.sm.wn).toLocaleString('ko-KR')}건`, x.sm.jmed ? `${won(x.sm.jmed)}(${x.sm.jn}건)` : '-', x.y && x.y.yld_med != null ? `연 ${x.y.yld_med}%` : '-',
+      x.y && x.y.example ? `${won(x.y.example.monthly)}/월` : '-']);
+    const head = `${ex.sido} 단독·다가구 월세 — 구·군별 최근 1년(${d8(from)}~${d8(to)} 계약) 가운데값`;
+    const nh = ['구·군', '월세 가운데값(보증금·월세)', '월세 계약 수', '전세 보증금 가운데값', '다가구 건물 총수익률 가운데값'].concat(+a.price > 0 ? [`${won(a.price)} 건물 월 임대수입 어림`] : []);
+    return { ok: true, value: { head, rows: rows.map(r => `${r[0]} — 월세 ${r[1]} (${r[2]}) · 전세 ${r[3]} · 건물 총수익률 ${r[4]}${+a.price > 0 ? ` · ${r[5]}` : ''}`), by_gu: ok.map(x => ({ gu: x.g.name, wdep: x.sm.wdep, wmon: x.sm.wmon, wn: x.sm.wn, jmed: x.sm.jmed, yld_med: x.y ? x.y.yld_med : null })),
+        next_ask: `구·군마다 차이가 있어요. 어느 구·군(동까지면 더 정확)을 더 자세히 볼까요? 방 크기(원룸·투룸)나 보증금 조건을 알려 주시면 더 맞춰 볼게요`,
+        use: '표의 구·군별 가운데값을 먼저 보여 주고(되묻기로 끝내지 않기), 마지막에 next_ask 로 어느 구·군·조건을 볼지 물으세요. 월세는 방 한 칸 세입자 계약, 총수익률은 건물주 기준 — 두 값을 섞지 않기' },
+      basis: [head, '월세·전세 = 국토교통부 단독·다가구 전월세 실거래 최근 1년(직거래 포함) 구·군별 가운데값', '총수익률 = 같은 자료의 다가구 매매·월세로 낸 구·군별 가운데값(region_lease kind house 와 같음)'],
+      tbl: { cap: head, head: nh, rows: rows.map(r => +a.price > 0 ? r : r.slice(0, 5)) }, asOf: `${d8(to)} 계약분까지 국토교통부 단독·다가구 전월세 실거래(집예보 집계)`,
+      src: [{ t: '국토교통부 단독/다가구 매매·전월세 실거래가', url: 'https://rt.molit.go.kr/' }] };
+  }
   async function houseLease(a, E) {
     const Y = root.JDJ_HYIELD || req('./house-yield.js'), X = root.JDJ_ADATA || req('./asst-data-tools.js');
     if (!Y || !X || !E || !E.loadNR) return { ok: false, why: 'nodata' };
     const IX = E.ix || (E.ixP ? await E.ixP().catch(() => null) : null);
     const R = X.regionOf({ region: [a.region, a.dong].filter(Boolean).join(' ') }, E, IX);
+    if (!R || !R.code) { const fan = await houseSido(a, E); if (fan) return fan; }
     if (!R || !R.code) return { ok: false, why: 'need', need: ['region'], ask: { key: 'region', t: '어느 시·군·구(동까지면 더 정확)의 단독·다가구인가요?', why: '이걸 여쭤보는 이유: 월세와 매매가는 동마다 크게 달라요' } };
     let dong = a.dong || R.dong || '';
     const [H, RD, T] = await Promise.all([E.loadNR('house', R.code).catch(() => null), E.loadNR('rent/d', R.code).catch(() => null), houseTx(R.code, E).catch(() => ({}))]);
@@ -1195,11 +1224,40 @@
     if (bad.length || miss.length) return { ok: false, why: 'args', bad, miss, tool: c.tool };
     return { ok: true, call: { id: String(c.id || c.tool).slice(0, 20), tool: c.tool, args } };
   }
+  /** 생활권·신도시 이름(guide-core PLACE_ALIAS — '상무지구'·'판교'·'위례')을 법정동으로(대표 12/26 '광주 상무지구 상가 시세' 0건 — 실거래 신고는 법정동 기준).
+      region·dong 에 생활권 이름이 있으면: 한 시·군·구·한 동이면 그 법정동으로 바꿔 조회하고 결과에 place_note · 여러 곳에 걸치면 후보를 보여 주고 물음(need dong).
+      → null(해당 없음) · { args, note } · { ask } */
+  function placeFix(name, a, E) {
+    const sp = (TOOLS[name] || {}).args || {}; if (!sp.region || !a || (!a.region && !a.dong)) return null;
+    const G = (E && E.G) || root.JDJ_GUIDE_CORE || req('./guide-core.js'); if (!G || !G.placeOf) return null;
+    const P = G.placeOf([a.region, a.dong].filter(Boolean).join(' ')); if (!P) return null;
+    const sl = (E && E.sggList) || [], sd = (E && E.sidoList) || [];
+    let opts = P.opts.map(o => { const g = sl.find(x => x.code === o.code); return g ? { code: g.code, name: g.name, sido: g.sido, short: g.short || '', dongs: o.dongs } : null; }).filter(Boolean);
+    if (!opts.length) return null;
+    const lab = o => String(o.name).indexOf(' ') > 0 ? `${o.short} ${o.name}`.trim() : `${o.short || o.sido} ${o.name}`.trim();
+    const dn = a.dong ? String(a.dong).replace(/\s+/g, '') : '';
+    let pick = dn ? opts.find(o => o.dongs.indexOf(dn) >= 0) : null;
+    if (!pick && opts.length > 1 && a.region && G.extract) { const ex = G.extract(String(a.region), { sgg: sl, sido: sd }), o = ex && ex.region && opts.find(x => x.code === ex.region.code); if (o) opts = [o]; }
+    const A = Object.assign({}, a), where = o => `${lab(o)}${o.dongs.length ? ' ' + o.dongs.join('·') : ' 전체'}`;
+    const note = o => `'${P.w}'는 법정동 이름이 아니라 생활권 이름이라 ${where(o)} 거래로 봤어요${P.wide ? `(${P.wide})` : ''} — 근거: ${P.src}`;
+    if (pick) { A.region = lab(pick); A.dong = dn; return { args: A, note: `'${P.w}' 안 ${lab(pick)} ${dn} 거래로 봤어요 — 근거: ${P.src}` }; }
+    if (opts.length === 1 && (opts[0].dongs.length <= 1 || !sp.dong)) {
+      const o = opts[0]; A.region = lab(o); if (sp.dong) { if (o.dongs.length === 1) A.dong = o.dongs[0]; else delete A.dong; } else delete A.dong;
+      return { args: A, note: o.dongs.length > 1 ? `'${P.w}'는 ${lab(o)} ${o.dongs.join('·')} 일대예요 — 이 자료는 동별로 나누지 않아 ${lab(o)} 전체 값이에요. 근거: ${P.src}` : note(o) };
+    }
+    const options = opts.length > 1 ? opts.map(where) : opts[0].dongs.map(d => `${lab(opts[0])} ${d}`).concat([`${lab(opts[0])} 전체`]);
+    const t = `${P.w}는 법정동 이름이 아니라 ${opts.length > 1 ? `${opts.length}개 시·군·구` : `${lab(opts[0])} ${opts[0].dongs.length}개 동`}에 걸친 생활권이에요. 어느 곳으로 볼까요? (${options.join(' / ')})`;
+    return { ask: { ok: false, why: 'need', need: ['dong'], value: { place: P.w, options, src: P.src, msg: '후보를 그대로 보여 주고 고르게 하세요. 고르면 region 에 시·군·구, dong 에 그 법정동(전체면 dong 없이 시·군·구)을 넣어 다시 부르세요' },
+      ask: { key: 'dong', t, why: '이걸 여쭤보는 이유: 실거래 신고는 법정동 기준이라, 생활권 이름만으로는 어느 동 거래인지 정할 수 없어요', opts: options } } };
+  }
   /** 도구 실행(확인 뒤) → 결과. 엔진 오류는 {ok:false, why:'fail'} */
   async function run(call, E) {
     const ck = checkCall(call); if (!ck.ok) return Object.assign({ ok: false }, ck);
     try {
-      const r = await TOOLS[ck.call.tool].run(ck.call.args, E);
+      let pf = null; try { pf = placeFix(ck.call.tool, ck.call.args, E); } catch (e) { pf = null; }
+      if (pf && pf.ask) return Object.assign({ tool: ck.call.tool }, pf.ask);
+      const r = await TOOLS[ck.call.tool].run(pf ? pf.args : ck.call.args, E);
+      if (pf && r && typeof r === 'object') { if (r.value && typeof r.value === 'object' && !Array.isArray(r.value)) r.value = Object.assign({ place_note: pf.note }, r.value); r.basis = [pf.note].concat(r.basis || []).slice(0, 9); r.place = { note: pf.note, args: { region: pf.args.region, dong: pf.args.dong || '' } }; }
       /* 되묻는 결과(need)에는 언제나 '이걸 여쭤보는 이유' 한 줄 — 언어모델이 그대로 전하게(서버 v87 규칙, 대표 12/5 12:09) */
       if (r && !r.ok && r.need && r.need.length && !(r.ask && r.ask.why)) {
         const G = (E && E.G) || root.JDJ_GUIDE_CORE || req('./guide-core.js');
@@ -1224,7 +1282,7 @@
     return 'mine/?' + q.join('&');
   }
 
-  const API = { TOOLS, NAMES, RULE_KINDS, checkCall, argOk, normArg, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiTry, gongsiLine, ZONE_LIM, zoneLim, buildable };
+  const API = { TOOLS, NAMES, RULE_KINDS, placeFix, checkCall, argOk, normArg, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiTry, gongsiLine, ZONE_LIM, zoneLim, buildable };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ATOOLS = API;
 })(typeof window !== 'undefined' ? window : globalThis);

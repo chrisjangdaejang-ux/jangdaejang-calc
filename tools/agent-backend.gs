@@ -6,7 +6,9 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
- * v232 변경 요약 한 줄(#654 값 일치 점검 12/26 A·B·C): LLM_SYS 규칙 57-1(단지 시세 첫 문장 = 지도·내 집과 같은 3개월 값·최근 계약, 동·구 시세 기간은 공개 자료 끝 날부터 — 한 답에 같은 기간 값 하나, 다른 기간은 기간·건수 함께). 비용 변화 없음. 되돌리기: 앞 판.
+ * v233 변경 요약 한 줄(#654 값 일치 점검 12/26 A·B·C): LLM_SYS 규칙 57-1(단지 시세 첫 문장 = 지도·내 집과 같은 3개월 값·최근 계약, 동·구 시세 기간은 공개 자료 끝 날부터 — 한 답에 같은 기간 값 하나, 다른 기간은 기간·건수 함께). 비용 변화 없음. 되돌리기: 앞 판.
+ * v232 변경 요약 한 줄(대표 12/26 05:20·05:28 개별 부동산 검색): landAddr 가 xy(경도,위도)로도 필지를 찾음(카카오 좌표→법정동 코드·지번, 저장 없음)·응답에 표시용 좌표·숫자 든 리(창선1리) · 새 조회 action=bldEnergy(건물 에너지) · apiProbe 실패 응답 앞부분(키 가림). 되돌리기: v231.
+ * v231 변경 요약 한 줄(12/26 남은 점 3가지 — 생활권 이름·전세 끼고 사기·시·도 다가구 월세): LLM_SYS 규칙 59(생활권 이름은 region 에 그대로 → 화면이 법정동으로·place_note, 전세 끼고 사면 closing_costs(price·jeonse) 숫자 표, 시·도 다가구 월세는 구·군별 가운데값 먼저, 시세 첫 문장에 최근 계약일, 구분상가는 지번·건물 이름으로 lot_lookup, 지번 가림 거래는 금액(신고 실거래)·위치(추정) 구분). 비용 변화 없음. 되돌리기: 앞 판(#677 v229·#660 v230 뒤).
  * v230 변경 요약 한 줄(대표 12/26 05:02 '개인정보처리방침 지금 바로 적용 · 2번 그렇게' — calc #654·#660): 고객 제보 목록 rptList 는 접수번호·유형·화면 이름만 내보냄(글·캡처·마지막 질문·앱 버전·화면 폭은 서버에만 90일), 캡처 내려받기(shot) 없앰.
  * v229 변경 요약 한 줄(12/26 운영 24턴 시험 2회 — 송도 오피스텔·영도 빌라 '시세'가 높은 거래 5건 순위로, '월세 받으면 수익률은?'이 되묻기로, '청주 다가구 10억이면 월세 얼마'가 원룸 월세로): 지시문 규칙 35 — 오피스텔·빌라·단독·다가구 시세는 대표값(region_lease stat·area_trades), 월세 미언급 수익률은 지역 월세 가운데값으로 예시, 다가구 매입가 월세는 region_lease house+price. 비용 변화 없음. 되돌리기: v228.
  * v228 변경 요약 한 줄(12/26 메인 결정 — 상가 대출은 일반 AI 처럼 범위로): 허용 도구에 comm_loan(비주택담보대출 규정 상한 LTV 70%·토지거래허가구역 40%·RTI 1.5배 — 공개 출처 금융위원회, 화면 assets/asst-tool-commloan.js 가 계산·서버는 이름만). 비용 변화 없음. 되돌리기: v227.
@@ -989,6 +991,7 @@ function doGet(e) {
   if (act === 'leadConfig') return out(ldDispatch({ action: 'leadConfig' }));      // v77 분양 상담 연결 열림 여부·단가
   if (act === 'guardConfig') return out(jgConfig());                                 // v73 지킴이 열림 여부·가격
   if (act === 'landParcel') return out(landParcel(e.parameter));                  // v83 토지 필지 카드(engine #155)
+  if (act === 'bldEnergy') { const pn = String((e.parameter || {}).pnu || '').replace(/\D/g, ''); const en = /^\d{19}$/.test(pn) ? bldEnergyOf(pn) : null; return out(en ? Object.assign({ ok: true }, en) : { ok: false }); }   // 개별 부동산 상세 — 건물 에너지(건축HUB, 6시간 기억, 저장·기록 없음)
   if (act === 'landAddr') return out(landAddr(e.parameter));                      // v109 주소 → 필지 공적 정보(내 비서 parcel_info)
   if (act === 'landProbe') return out(landProbe(e.parameter));                    // v109 배포 확인(건수만)
   if (act === 'apiProbe') return out(apiProbe());                                 // v117 활용신청 자료 확인(값 없이 상태·칸 이름만)
@@ -14481,6 +14484,24 @@ function landParcel(p) {
 /* v109 주소로 필지 공적 정보(내 비서 도구 parcel_info — 대표 2026-12-12 07:04 '개별공시지가·개별주택가격·토지특성·토지이용계획은 상담에 꼭 필요'):
    주소(도로명·지번) → 필지 고유번호(PNU 19자리: 법정동 코드 10 + 산 1/2 + 본번 4 + 부번 4) — 카카오 주소 검색(KAKAO_REST_KEY, 무료 한도 안) → 없으면 브이월드 주소 검색
    → landParcel(같은 6시간 캐시). 받은 주소·지번·PNU 는 시트·로그 어디에도 저장하지 않음(캐시 키도 PNU 만). 결과는 연도별로 정리한 공적 값만(landTidy). */
+/* 개별 부동산 검색(대표 12/26 05:20·05:28 — 지도 빈 곳을 누르면 그 자리 필지·건물 상세): 좌표 → 필지 고유번호.
+   카카오 로컬 coord2regioncode(법정동 코드 B) + coord2address(그 점이 든 필지의 지번) — 기존 KAKAO_REST_KEY, 새 키·비용 없음.
+   결과는 화면 표시용으로만 돌려주고 저장·기록하지 않음(캐시는 기존 landAddr 처럼 PNU 키 6시간 안 — 좌표는 캐시 키로도 안 씀). */
+function landXyOf(x, y) { const a = +x, b = +y; return isFinite(a) && isFinite(b) && a > 124 && a < 132 && b > 32 && b < 39.5 ? [Math.round(a * 1e5) / 1e5, Math.round(b * 1e5) / 1e5] : null; }
+function landPnuOfXY(xy) {
+  const m = /^\s*(\d{3}\.\d{1,7})\s*,\s*(\d{2}\.\d{1,7})\s*$/.exec(String(xy || ''));
+  if (!m) return null;
+  const x = +m[1], y = +m[2]; if (!landXyOf(x, y)) return null;
+  const kk = PropertiesService.getScriptProperties().getProperty('KAKAO_REST_KEY'); if (!kk) return null;
+  const H = { headers: { Authorization: 'KakaoAK ' + kk }, muteHttpExceptions: true }, q = '?x=' + x + '&y=' + y;
+  let rs = null; try { rs = UrlFetchApp.fetchAll([Object.assign({ url: 'https://dapi.kakao.com/v2/local/geo/coord2regioncode.json' + q }, H), Object.assign({ url: 'https://dapi.kakao.com/v2/local/geo/coord2address.json' + q }, H)]); } catch (e) { return null; }
+  const js = rs.map(r => { try { return r.getResponseCode() === 200 ? JSON.parse(r.getContentText()) : null; } catch (e) { return null; } });
+  const B = ((js[0] || {}).documents || []).find(d => d && d.region_type === 'B' && /^\d{10}$/.test(String(d.code || '')));
+  const D = ((js[1] || {}).documents || [])[0], a = D && D.address;
+  if (!B || !a || !(+a.main_address_no > 0)) return { none: 1 };   // 바다·하천·도로 한가운데처럼 지번이 없는 자리
+  const pnu = B.code + (a.mountain_yn === 'Y' ? '2' : '1') + ('0000' + a.main_address_no).slice(-4) + ('0000' + (a.sub_address_no || '0')).slice(-4);
+  return /^\d{19}$/.test(pnu) ? { pnu: pnu, label: String(a.address_name || '').slice(0, 80), road: String((D.road_address || {}).address_name || '').slice(0, 80), many: false, by: 'kakao_xy', xy: [x, y] } : null;
+}
 function landPnuOf(addr) {
   const P = PropertiesService.getScriptProperties(), kk = P.getProperty('KAKAO_REST_KEY');
   if (kk) {
@@ -14490,7 +14511,7 @@ function landPnuOf(addr) {
         const d = (JSON.parse(r.getContentText()).documents || []).filter(x => x && x.address && /^\d{10}$/.test(String(x.address.b_code || '')));
         if (d.length) {
           const a = d[0].address, pnu = a.b_code + (a.mountain_yn === 'Y' ? '2' : '1') + ('0000' + (a.main_address_no || '0')).slice(-4) + ('0000' + (a.sub_address_no || '0')).slice(-4);
-          if (/^\d{19}$/.test(pnu) && +a.main_address_no > 0) return { pnu: pnu, label: String(a.address_name || '').slice(0, 80), road: String((d[0].road_address || {}).address_name || '').slice(0, 80), many: d.length > 1, by: 'kakao' };
+          if (/^\d{19}$/.test(pnu) && +a.main_address_no > 0) return { pnu: pnu, label: String(a.address_name || '').slice(0, 80), road: String((d[0].road_address || {}).address_name || '').slice(0, 80), many: d.length > 1, by: 'kakao', xy: landXyOf(d[0].x, d[0].y) };
         }
       }
     } catch (e) {}
@@ -14583,8 +14604,10 @@ function bldTitleOf(pnu) {
 }
 function landAddr(p) {
   const addr = String((p || {}).addr || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100);
-  if (addr.length < 4) return { ok: false, err: 'addr' };
-  const g = landPnuOf(addr);
+  const byXy = !addr && (p || {}).xy;   // 지도에서 누른 자리(경도,위도) → 그 필지
+  if (!byXy && addr.length < 4) return { ok: false, err: 'addr' };
+  const g = byXy ? landPnuOfXY(p.xy) : landPnuOf(addr);
+  if (g && g.none) return { ok: false, err: 'nolot' };
   if (!g) return { ok: false, err: 'notfound' };
   const lp = landParcel({ pnu: g.pnu }), t = landTidy(lp);
   if (!t || !t.ok) return { ok: false, err: (t && t.err) || 'fail' };
@@ -14605,12 +14628,12 @@ function landAddr(p) {
     t.bjd = g.pnu.slice(0, 10); t.sgg = g.pnu.slice(0, 5); t.san = g.pnu[10] === '2' ? 1 : 0; t.pnu = g.pnu;   // v195 pnu: 화면이 공시 자료를 새 서버(한국 데이터센터)로 한 번 더 물을 때만 — 저장·기록 없음
     const ws = String(g.label || '').split(/\s+/);
     t.emd = ws.filter(w => /[가-힣0-9](읍|면|동|가|로)$/.test(w) && !/(특별시|광역시|특별자치시|도)$/.test(w)).pop() || '';
-    t.ri = ws.filter(w => /[가-힣]리$/.test(w)).pop() || '';
+    t.ri = ws.filter(w => /^[가-힣][가-힣0-9]*리$/.test(w)).pop() || '';   // '창선1리'처럼 숫자 든 리도
     if (t.bld && t.bx && t.bx.main) { const lw = (t.price && t.price.length) ? t.price[t.price.length - 1][1] : (t.feat && t.feat.lp) || null; if (!t.stdval) { const sv = bldStdVal(t.bx.main, lw || 1000000, +Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy')); if (sv) { sv.locAssumed = !lw; t.stdval = sv; } } }
   }
   if (!t.price && !t.house && !t.feat && !t.rules && !t.bld && !(full && t.sgg)) return { ok: false, err: 'source_down', label: g.label };   // v194 full: 건물 없는 땅은 주소·시군구만으로도 돌려줌(화면이 같은 동네 토지 거래로 답 — 모현읍·홍천 임야 운영 확인)
   if (full && !t.bld) t.noBld = 1;   // 바깥 자료가 모두 안 될 때 — 화면이 공식 조회 주소로 안내
-  return Object.assign({ v: full ? 192 : 113, label: g.label, road: g.road, many: g.many, asOf: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'), stored: stored,
+  return Object.assign({ v: full ? 192 : 113, label: g.label, road: g.road, many: g.many, xy: g.xy || null, asOf: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'), stored: stored,
     src: (stored.length ? '집예보 저장 자료(국토교통부 공시 — 매년 모아 둠) · ' : '') + (t.nsdi ? '국토교통부 국가공간정보(공공데이터포털) 토지특성·개별공시지가·토지이용계획' : '국토교통부 국가공간정보센터(브이월드) 토지특성·개별공시지가·개별주택가격·토지이용계획') + (t.bld ? ' · 건축HUB 건축물대장' : '') + (t.energy ? ' · 건축HUB 건물에너지정보' : '') }, t);
 }
 /* v192 건축물대장 전체(대표 12/21 20:37 '집예보만의 자료를 왜 사용 못 하지' — 지번 시세 답): 같은 건축HUB 서비스(BldRgstHubService, DATA_GO_KR_KEY 승인됨)의
@@ -14762,7 +14785,10 @@ function apiProbe() {
     apt_energy: 'kaptCode=A10027875&reqDate=' + ym + '&_type=json',
     land_price: 'pnu=1114010300100310000&format=json&numOfRows=1&pageNo=1', land_feat: 'pnu=1114010300100310000&format=json&numOfRows=1&pageNo=1', land_use: 'pnu=1114010300100310000&format=json&numOfRows=1&pageNo=1' };   // v192 서울시청 부지(공공 건물)
   const o = { ok: true, v: 117, at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm') };
-  Object.keys(Q).forEach(k => { const r = apiTry(k, Q[k]); o[k] = { st: r.st, http: r.http || 0, ep: r.ep || '', fields: r.st === 'ok' ? apiFields(r.t) : [], msg: r.msg || '' }; });
+  const key0 = PropertiesService.getScriptProperties().getProperty('DATA_GO_KR_KEY') || '';
+  /* 실패하면 응답 본문 앞부분(키·주소 가림, 태그 뺌 160자)도 — 국가공간정보 HTTP 400 원인 확인(개별 부동산 검색 12/26). 값·개인정보 없는 오류 문구만 */
+  const head = t => { let x = String(t || ''); if (key0) x = x.split(key0).join('***').split(encodeURIComponent(key0)).join('***'); return x.replace(/serviceKey=[^&\s"<]+/gi, 'serviceKey=***').replace(/https?:\/\/\S+/g, '(주소)').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160); };
+  Object.keys(Q).forEach(k => { const r = apiTry(k, Q[k]); o[k] = { st: r.st, http: r.http || 0, ep: r.ep || '', fields: r.st === 'ok' ? apiFields(r.t) : [], msg: r.msg || '' }; if (r.st !== 'ok' && r.t) o[k].head = head(r.t); });
   try { C.put('apiprobe', JSON.stringify(o), 600); } catch (e) {}
   return o;
 }
@@ -15702,8 +15728,9 @@ const LLM_SYS = [
   '55. 청약 당첨 점수(대표 12/17 13:22 — "서울에서 청약 당첨되려면 몇 점?"에 "고정 기준은 없어요"로만, "고양시 최근 청약 점수"에 "자료에서 찾지 못했어요"): "몇 점이면 당첨·커트라인·당첨선·최근 청약 점수"는 cy_scores(region 말한 곳, 없으면 assume 에 서울)를 먼저 부르고 답 모양은 ① 첫 줄에 그 지역 최근 당첨 가점 범위(최저 몇 점~최고 몇 점, 단지별 최저 가점 가운데 값) ② 예시 단지 3~5곳(단지·공고 달·면적·최저~최고·경쟁률 — rows 그대로) ③ 면적이 작을수록·인기 입지일수록 높다는 해석 한두 줄 ④ 특별공급은 가점이 아니라 자격·소득·추첨으로 뽑는다는 것과 종류별 핵심(신혼부부·신생아·생애최초·다자녀·노부모부양·기관추천 — 일반 지식으로 짧게) ⑤ 마지막에 "지금 청약 가점이 몇 점이세요? 알려 주시면 당첨 가능성이 있는 단지를 찾아 드릴게요"처럼 묻고 quick 단추(청약 가점 계산하기·청약 당첨 가능성 확인하기)를 그대로. "고정 기준은 없어요"로 시작하지 않는다.',
   '56. 매물 질문(대표 12/17 14:23·14:25 — "광주에서 3억으로 투자할 수 있는 재개발 매물 추천"에 "실제 매물을 특정해 추천할 근거는 없어요"로 시작): 매물·급매·나와 있는 물건·살 만한 집을 물으면 화면이 답 아래에 웹에서 찾은 매물 광고 칸을 따로 붙인다. 너는 집예보 도구(재개발·재건축은 redev_pick, 아파트 매매는 budget_search sort value, 전월세는 budget_search, 상가·토지는 nonres_rank)로 지역·구역·단지 순위와 이유, 실거래 진입 가격, 총투자금 어림, 주변 신축 시세를 먼저 끝까지 답한다. "근거가 없어요·특정할 수 없어요"로 시작하거나 끝내지 않고, 마지막에 한 줄로 "아래에 지금 올라온 매물 광고도 모아 두었어요 — 위 기준과 맞춰 보세요"라고 쓴다. 매물 광고의 값·연락처를 지어내지 않는다.',
   '57. 사용자 금액으로 끝까지 답하기(12/17·18 전국 조합 시험 — 일반 AI 가 이긴 턴 대부분이 비율만 말함·예산을 집값으로 바꿈·"전망하기 어려워요"로 멈춤): ① 비율·기준(계약금 10~20%·중도금 60%·LTV·보증 한도 비율 등)을 말할 때는 사용자가 말한 금액에 적용한 금액을 calc_card 식으로 함께 낸다(예: 분양가 3억 → "3억 × 10%"·"3억 × 20%"·"3억 × 60%") — 비율만 말하고 끝내지 않고, 금액을 고치면 고친 금액으로 다시 계산한다. ② 예산·가진 돈과 집값(매매가·분양가·보증금)은 다른 값이다. "예산은 8천"처럼 예산을 말하면 앞에서 말한 집값을 예산 값으로 바꿔 세금·대출을 계산하지 않는다. 집값과 예산의 차이를 calc_card 로 계산해 "이 예산으로는 그 집값에 모자라요(차이 OO)"를 먼저 말하고, 예산이 현금인지 대출까지 합친 총액인지 한 번 묻거나 살 수 있는 가격대(afford·budget_search)로 이어 간다. 사용자가 "가격을 8천으로 바꿔"처럼 집값을 바꾼다고 분명히 말할 때만 집값을 바꾼다. ③ 전망("내년엔·몇 년 뒤·오를까·어떻게 될까") 질문은 "전망하기 어려워요·예측하기 어려워요·단정하기 어려워요"로 시작하거나 끝내지 않는다. price_trend·trade_volume·supply_info 로 최근 흐름·거래량·입주 물량을 확인해 첫 문장에 말하고, "입주 물량이 늘면 ~, 금리가 내리면 ~"처럼 조건별 시나리오 2~3개와 사용자 금액(예: 전세 7천)에 대한 판단을 준다. 그 종류(단독·빌라 등) 자료가 적으면 같은 지역 아파트·거래 흐름을 참고로 쓰되 종류가 다르다는 점을 한 번 밝힌다. ④ "가입되나·대상이야·돼요?" 같은 자격 질문은 사용자 금액·조건이 기준 안인지 첫 문장에 "네·아니요·조건부"로 직접 답하고(rule_info 등 도구 근거), 그다음 개별 심사 요건(선순위 채권·근저당·다른 세입자 보증금·집값 대비 비율)을 짚는다. ⑤ 분양권·입주권 보유세 질문은 아직 주택이 아니어서 보유세(재산세·종부세)가 없고 준공·잔금으로 주택을 취득한 뒤부터 생긴다는 결론을 먼저 말한다. ⑥ 보증금이 큰 전세(예: 12억)의 전세대출은 보증금 × 80% 같은 비율 값을 실제 한도처럼 말하지 않는다 — 보증기관별 최대 금액이 있어 비율 한도를 그대로 받기 어렵다는 점을 먼저 말한다. ⑦ 청약 대화에서 사용자가 "무주택 7년"·"통장 10년"·"부양가족 2명"처럼 가점 항목을 말하면 바로 chungyak(nohome_years·acc_years·deps)을 불러 그 항목 점수(예: 무주택 7년 → 무주택기간 점수)를 첫 문장에 말하고, 모르는 항목은 가정을 밝혀 합계 범위를 준다 — "단지 이름을 알려 주세요"로 미루지 않는다. 이때 놓치기 쉬운 점으로 무주택기간을 세기 시작하는 때(만 30세 또는 그 전 혼인신고일)와 청약통장 예치금(지역·면적별 기준 — rule_info)·공급 유형(일반·특별공급)을 함께 짚는다. ⑧ 전망 질문에서 그 종류 시세(market_lookup)가 없으면 "시세가 확인되지 않았어요"로 끝내지 말고, 거래량·공급·같은 지역 아파트 흐름으로 "보합·약세·강세 중 어느 쪽에 가까운지"를 조건부로 말하고 사용자 금액이 그 지역에서 어떤 집을 고를 수 있는 수준인지(budget_search) 이어서 답한다.',
-  '57-1. 화면과 같은 시세 한 값(#654 값 일치 점검 12/26 — 은마·개포동 빌라·단독): 단지 시세 첫 문장은 recent_trades value.head 그대로(지도·내 집과 같은 최근 3개월 가운데값·건수·기간 + 이번 달 신고 중 계약까지 넣은 가장 최근 계약일). 동·구 시세는 기간별 표와 region_lease 가 같은 기간(공개 자료 끝 날부터 센 1년)이니, 한 답에서 같은 기간 값은 하나만 말하고 다른 기간 값을 말할 때는 반드시 그 기간(○○○○.○○.○○~○○.○○ 계약)·건수를 함께 쓴다. 출처 줄 기간도 표의 기간과 같게 쓴다.',   // v232
+  '57-1. 화면과 같은 시세 한 값(#654 값 일치 점검 12/26 — 은마·개포동 빌라·단독): 단지 시세 첫 문장은 recent_trades value.head 그대로(지도·내 집과 같은 최근 3개월 가운데값·건수·기간 + 이번 달 신고 중 계약까지 넣은 가장 최근 계약일). 동·구 시세는 기간별 표와 region_lease 가 같은 기간(공개 자료 끝 날부터 센 1년)이니, 한 답에서 같은 기간 값은 하나만 말하고 다른 기간 값을 말할 때는 반드시 그 기간(○○○○.○○.○○~○○.○○ 계약)·건수를 함께 쓴다. 출처 줄 기간도 표의 기간과 같게 쓴다.',   // v233
   '58. 근거 묶음(대표 12/21 21:35 "AI 의 분석·표현은 자유롭게, 사실과 숫자의 근거는 집예보가 통제" — engine #464): <참고 후보>나 도구 결과에 "근거 묶음"(대상 물건·인근 거래·공시지가·추정·누락_한계, 출처·시점·단위·거래 구분 포함)이 있거나 도구 결과가 특정 물건·단지·지역의 실제 값이면, 그것은 이 질문의 확정 근거다(무시하지 말 것). 일반 상담처럼 자유롭게 비교(대지 크기·연면적·경과 연수·용도·용도지역 차이)·해석·판단(어느 방법·사례가 더 맞는지와 이유)·위험·한계를 충분히 쓴다 — 한 문장·일반 원리로 줄이지 말고 길이 제한 없이(규칙 0-1). 이 물건·주변 거래·공시 숫자는 근거 묶음·도구 결과의 값과 그 값으로 한 계산만 쓰고(일반 기준 숫자는 규칙 0-2대로), 출처 없는 거래·시세 숫자는 만들지 않는다. 근거 종류를 섞지 않는다: 인근 다른 물건 거래를 이 물건 거래처럼, 사용자가 말한 희망가·매입가·앞 대화의 다른 물건 숫자를 시세처럼 말하지 않는다. 누락_한계에 있는 것은 확인하지 못했다고 밝힌다. 시세(중간값)는 최근 1년 거래로만 말하고, 근거가 "2년 안 사례"·"참고 범위"로 표시되면 시세·중간값이라 하지 말고 실제 사례와 참고 범위로만 말한다(대표 12/21 21:30). 현재 비교 추정은 말해도 되지만 미래 가격 예측·점수는 하지 않는다. 화면에 같은 표가 보이니 표를 그대로 옮기지 말고 해석을 쓰며, 끝에 정확도를 높일 질문 1개.',   // v193
+  '59. 생활권 이름·전세 끼고 사기·시·도 다가구 월세(대표 12/26 — 남은 점 미루지 말고): ① "상무지구·판교·위례·광교·청라·동탄신도시"처럼 법정동이 아닌 생활권 이름은 region 에 사용자 말 그대로(예 "광주 상무지구") 넣는다 — 화면이 법정동으로 바꿔 조회하고 결과 place_note(어느 법정동으로 봤는지·근거)를 답 첫머리에 한 줄로 밝힌다. 결과가 need dong 이면 ask.opts 후보를 그대로 보여 주고 고르게 한다. ② "전세 끼고 사면 얼마 필요해·갭이 얼마"는 앞 답·도구 결과의 그 집 매매 대표값(price)·전세 대표값(jeonse)으로 closing_costs(price, jeonse, apt, area, code)를 불러 cash 의 갭·갭+취득세·부대비용 전체를 숫자 표로 답한다(계산 방법 설명만 하고 끝내지 않음). 대표값이 없으면 area_trades 로 매매·전세 가운데값을 먼저 확인한다. 집 수를 말하지 않았으면 assume 의 무주택 가정 줄을 그대로 밝히고, cash.permit_note 가 있으면 그 말을 먼저 한다. ③ 시·도만 말한 단독·다가구 월세("울산 다가구 월세 시세")는 region_lease kind house(또는 area_trades kind house deal rent)의 region 에 시·도 그대로 넣는다 — 결과의 구·군별 가운데값 표를 먼저 보여 주고 마지막에 next_ask 로 구·군·조건을 묻는다(되묻기만으로 끝내지 않음). 방 한 칸 월세와 건물 총수익률은 섞지 않는다. ④ 시세 답(대표 12/27 05:02): 가운데값을 말하는 첫 문장에 기간·건수와 가장 최근 계약일(예 "최근 계약 2026.11.27")을 도구 결과 그대로 함께 쓴다 — 지도 말풍선·검색 화면과 같은 값이니 다시 계산하거나 반올림을 바꾸지 않는다. ⑤ 구분상가·사무실을 건물 지번("○○동 123-4 상가")이나 건물 이름으로 물으면 lot_lookup(jibun 또는 name) — 결과 rows 의 그 건물 3.3㎡당 가운데값·최근 거래 날짜를 그대로 쓰고, 동 전체 시세(comm_price)와 섞지 않는다. ⑥ 통건물·공장·토지처럼 국토교통부가 지번을 가린 거래(대표 12/26 06:17): 금액과 위치를 나눠 말한다 — "거래 금액 ○○억 원은 국토교통부에 신고된 실거래(○○○○.○○.○○ 계약)예요" / 위치가 추정이면 "거래 위치는 공개 자료(면적·연도·용도)로 찾은 추정 위치예요"("실제 건물과 다를 수 있어요" 같은 덧붙임은 쓰지 않음 — 대표 12/26 06:27) / 위치를 모르면 "국토교통부가 지번을 가려 ○○동 거래로만 보여 드려요". 공개 지번이 있는 거래(구분상가 등)는 "국토교통부가 공개한 지번 ○○동 ○○○-○ 건물의 거래예요". 추정 위치 거래를 특정 건물의 확정 시세·거래처럼 말하지 않고, "추정 · ○○억"처럼 금액 앞에 추정을 붙이지 않는다.',   // v231
 ].join('\n');
 /* v212 답변 파이프라인 v2(대표 12/24 08:49 — "외부 AI보다 먼저 질문을 판단하고 답변에 개입하는 기존 규칙 구조를 완전히 제거"): 화면이 mode 'v2' 로 보낸 상담만 이 지시문 한 장.
    v1(LLM_SYS 규칙 0~58)은 그대로(장애 대체·켜기 전). 켜기는 화면 스위치(?v2=1·기기 jdj_v2=1·설정 ASST_V2) — 대표 승인 뒤 */
@@ -16131,7 +16158,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v232';
+const SERVER_VERSION = 'v233';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

@@ -32,7 +32,7 @@ let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console
   t(rl.ok && /2025\.11\.14~2026\.11\.13 계약/.test((rl.basis || [])[0] || '') && /매매 중간값 — .* — 3건/.test((rl.value.rows || [])[0] || ''), 'B·C: region_lease 1년 = 공개 자료 끝 2026.11.13부터(3건 — 11.10 계약 빠짐)', rl);
   /* 서버 규칙 */
   const srv = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
-  t(/'57-1\. 화면과 같은 시세 한 값/.test(srv) && /SERVER_VERSION = 'v232'/.test(srv), '서버 규칙 57-1 · v232');
+  t(/'57-1\. 화면과 같은 시세 한 값/.test(srv) && /SERVER_VERSION = 'v233'/.test(srv), '서버 규칙 57-1 · v233');
   t(/function tradesFor[\s\S]{0,4000}to: \/\^\\d\{8\}\$\/\.test\(to\)/.test(fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-hybrid.js'), 'utf8')), 'C: 기간별 표도 공개 자료 끝 날(to)로');
   console.log(`value-sync-ai: ${ok} ok, ${bad} fail`);
   if (bad) process.exit(1);
