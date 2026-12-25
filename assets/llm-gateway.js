@@ -740,9 +740,12 @@
         });
         /* 한 왕복에 7개 이상 부르면 앞 6개만 실행하는데, 나머지 호출에도 결과를 붙여야 함(8차 운영 서버 첫 시도 실패 4건의 원인 — 후보 7~9곳 closing_costs 를 한꺼번에 부르면
            결과 없는 호출이 남아 다음 왕복 요청이 거절(why fail) → 재시도로만 살아남던 것). 실행하지 않았다고 밝혀 AI 가 다음 왕복에서 다시 부르거나 대표 후보만 쓰게 */
-        (r.calls || []).slice(6).forEach(c => { if (!c || !c.call_id) return;
+        /* 짝 맞춤은 calls 목록이 아니라 items 기준(운영 #635 뒤 재시험: 서버가 calls 는 6개로 잘라 보내고 items 에는 호출 10개가 그대로 — calls 기준으로는 붙일 것이 없어 짝 없는 호출 4개가 남던 것).
+           items 의 모든 function_call 중 결과가 없는 것에 '실행 안 함' 결과를 붙임 */
+        { const have = new Set(items.filter(x => x && x.type === 'function_call_output').map(x => x.call_id));
+          const lone = items.filter(x => x && x.type === 'function_call' && x.call_id && !have.has(x.call_id)).map(x => x.call_id);
           const s = JSON.stringify({ ok: false, why: 'limit', note: '한 번에 도구 6개까지만 실행해요 — 이 호출은 실행하지 않았어요. 필요하면 다음 차례에 다시 부르거나, 이미 받은 결과로 답하세요' });
-          items.push({ type: 'function_call_output', call_id: c.call_id, output: s }); lat.skipped = (lat.skipped || 0) + 1; });
+          [...new Set(lone)].forEach(id => { items.push({ type: 'function_call_output', call_id: id, output: s }); lat.skipped = (lat.skipped || 0) + 1; }); }
         fitItems(items);
       }
       st.spent += won;
