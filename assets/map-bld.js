@@ -9,7 +9,7 @@
   const B = () => root.JDJ_BMAPC || (typeof require === 'function' ? require('./bldmap-core.js') : null);
   const YR = 3;                                          // 상가·건물·땅 지도 기본 기간(최근 3년)과 같게
   const KIND = {
-    bld: { id: 'bld', t: '상가·건물', tag: '상', c: '#7B3FC4' },
+    bld: { id: 'bld', t: '상가·건물', tag: '상', c: '#1F4E8C' },
     land: { id: 'land', t: '토지', tag: '땅', c: '#2E7D4F' }
   };
 

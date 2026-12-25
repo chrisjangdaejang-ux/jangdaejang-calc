@@ -58,7 +58,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check("지도: 통계 층 값은 MST.get(같은 함수)만", /MST\.get\(id, code, name\)/.test(map) && /st: isX\(REG\.ind\) \? xStat\(REG\.ind, code, x\.name\)/.test(map));
   check('지도: 통계 층 출처·기준일 표시', /MST\.srcLine\(ind\.id, st\)/.test(map));
   check("지도: '동네 통계' 묶음 이름으로 칩 나눔", /<span class="rgx" aria-hidden="true">동네 통계<\/span>/.test(map));
-  check('휴대폰 접힌 칸은 핵심 한 줄만(지도가 너무 좁아지지 않게)', /\.rpanel:not\(\.open\) #rpLife,\.rpanel:not\(\.open\) #rpOnbid/.test(map));
+  check("휴대폰 접힌 칸은 핵심 한 줄만(지도가 너무 좁아지지 않게)", /\.rpanel:not\(\.open\) #rpLife,\.rpanel:not\(\.open\) #rpOnbid,\.rpanel:not\(\.open\) #rpTemp/.test(map));
   console.log(`지도 통계 층: ${pass}개 통과, ${fail}개 실패`);
   process.exit(fail ? 1 : 0);
 })();

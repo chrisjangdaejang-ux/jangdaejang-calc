@@ -119,6 +119,8 @@ body.jm-full>.top{position:relative;flex:none}
 .sres .msg{padding:10px 12px;font-size:14px;color:var(--sub2);line-height:1.5}
 .sres .msg b{color:var(--text)}
 .sres small.via{color:var(--brand-strong);font-size:12.5px}
+body.kb .row1>.cr-box,body.kb .row1>#fil{display:none!important}
+#mode .kdet{display:inline-flex;align-items:center;min-height:38px;padding:0 10px;margin-left:4px;font-size:13.5px;font-weight:800;color:var(--brand-strong);text-decoration:none;white-space:nowrap}
 .rgx{flex:none;align-self:center;font-size:12px;font-weight:800;color:var(--sub2);padding:0 2px 0 8px;border-left:1px solid var(--line);margin-left:2px;white-space:nowrap}
 .sres .bhd{padding:8px 12px 2px;font-size:12.5px;font-weight:800;color:var(--sub2)}
 .sheet .bl-last{list-style:none;margin:2px 0 0;padding:0;font-size:13.5px;line-height:1.6}.sheet .bl-last b{font-weight:800;font-size:14px!important;display:inline!important}
@@ -303,7 +305,7 @@ body.reg .cmpbar{display:none}
 .rpanel:not(.open) .rp-past{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:6px}
 .rpanel:not(.open) .rp-gu{margin-top:6px;padding-top:6px}
 .rpanel:not(.open){padding-top:8px}
-@media(max-width:899px){.rpanel:not(.open) #rpLife,.rpanel:not(.open) #rpOnbid,.rpanel:not(.open) .rp-gu .rp-gpast{display:none}}   /* 휴대폰 접힌 칸: 핵심 한 줄만 — 지도가 너무 좁아지지 않게(대표 12/25 '모든 통계 지도로'), [펼치기]로 나머지 */
+@media(max-width:899px){.rpanel:not(.open) #rpLife,.rpanel:not(.open) #rpOnbid,.rpanel:not(.open) #rpTemp,.rpanel:not(.open) .rp-gu .rp-gpast{display:none!important}}   /* 휴대폰 접힌 칸: 핵심 한 줄만 — 지도가 너무 좁아지지 않게(대표 12/25 '모든 통계 지도로'), [펼치기]로 나머지 */
 @media(min-width:900px){body.reg .row1>.cr-box{flex:1 1 auto;overflow:hidden}body.reg .row1>.cr-box>.cr-vp>.cr{overflow-x:auto!important;scrollbar-width:thin}}
 @media(min-width:900px){.rpanel{top:var(--mt);bottom:0;right:auto;width:300px;max-height:none;border-radius:0;box-shadow:2px 0 10px rgba(25,45,50,.08);border-right:1px solid var(--line);padding:10px 14px 16px}.rpanel .grab,.rp-hd .tog{display:none}}
 /* 지역 분석 구 동그라미 */
@@ -700,9 +702,11 @@ function drawControls(){
     fBtn.classList.toggle('on', n > 0 || FIL_OPEN);
     fBtn.setAttribute('aria-expanded', String(FIL_OPEN));
   }
-  if (S.kd === 'bld' || S.kd === 'land') {   // 평형·가격대 필터는 아파트용 — 상가·건물·토지는 상가·건물·땅 지도(거래 하나씩)에서 금액·면적·용도·지목으로 걸러요
+  document.body.classList.toggle('kb', S.kd === 'bld' || S.kd === 'land');
+  if (S.kd === 'bld' || S.kd === 'land') {   // 평형·가격대 필터는 아파트용 — 상가·건물·토지는 상가·건물·땅 지도(거래 하나씩)에서 금액·면적·용도·지목으로 걸러요. 줄을 하나 줄여 지도를 넓게
     if (fBtn) fBtn.hidden = true; FIL_OPEN = false;
-    $('fil').innerHTML = `<a class="chip" href="./?k=${S.kd === 'land' ? 'land' : 'bld'}" data-track="map_kind_detail">${S.kd === 'land' ? '지목·기간으로 거르기 ›' : '금액·면적·용도로 거르기 ›'}</a>`;
+    $('fil').innerHTML = '';
+    $('mode').insertAdjacentHTML('beforeend', `<a class="kdet" href="./?k=${S.kd === 'land' ? 'land' : 'bld'}" data-track="map_kind_detail">${S.kd === 'land' ? '지목으로 거르기 ›' : '용도·금액으로 거르기 ›'}</a>`);
     return;
   }
   $('fil').innerHTML = C.SIZES.map(z => `<button type="button" class="chip${S.size === z.id ? ' on' : ''}" data-sz="${z.id}" aria-pressed="${S.size === z.id}"${z.d ? ` title="${z.d}"` : ''}>${z.t}</button>`).join('')
