@@ -92,7 +92,7 @@ check('화면 글: 경쟁 서비스 이름·실시간 없음', !/(호갱노노|�
   check('가운데가 화면 안인 동은 그대로(옮기지 않음)', !MB.spread([inV, A], bb, []).has(inV.key));
   const mv3 = MB.spread([A, L], bb, []);
   check('같은 동 상가·건물·토지는 서로 다른 자리(겹쳐 하나가 숨지 않게)', mv3.size === 2 && (mv3.get(A.key).lat !== mv3.get(L.key).lat || mv3.get(A.key).lng !== mv3.get(L.key).lng), [...mv3]);
-  check('지도: 확대 단계에서 bMove로 옮긴 자리에 말풍선(at), 동 가운데 약 3km 안까지 후보', /const BMV = lv === 'danji' \? bMove\(bb, kitems\)/.test(map) && /lat: \(c\.at \|\| it\)\.lat/.test(map) && /const bPad = bb =>/.test(map));
+  check('지도: 확대 단계에서 bMove로 옮긴 자리에 말풍선(at), 동 가운데 약 3km 안까지 후보', /const BMV = lv === 'danji' \? bMove\(bb, kitems\)/.test(map) && /lat: c\.at \? c\.at\.lat : it\.lat/.test(map) && /const bPad = bb =>/.test(map) && /zoneHits\(bb, it\) \|\| \(!it\.zr && C\.inBox\(bb, it\.lat, it\.lng, bp\)\)/.test(map) && /bld: zoneRadius\(MB\.bldItems/.test(map));
 }
 /* ⑤ 말풍선 값의 뜻 — 상가는 크기 차이가 커서 면적당 값(구분상가 전용 · 통건물 대지, 섞지 않음) */
 {
