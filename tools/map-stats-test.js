@@ -23,7 +23,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
 (async () => {
   check('바로 계산하는 층 7가지(1·2인 세대·노후 주택·빈집·출퇴근·전세보증 사고·시장 온도·공매 물건)', MST.LAYERS.filter(l => l.kind !== 'ml').map(l => l.id).join() === 'hh,age,vac,com,jacc,temp,onbid', MST.LAYERS.map(l => l.id));
   check('요약 파일 층(빌라·오피스텔 전세가율·수익률·상가 공실률·임대료·신축 현장·인구·매수자·급여·부동산원 지수·분양가·청약 가점)', MST.LAYERS.filter(l => l.kind === 'ml').map(l => l.id).join() === 'vjr,vyl,ojr,oyl,cvac,crent,nb,pop,buyer,inc,rix,bp,cy');
-  check('층마다 통계 모음 항목과 짝(같은 통계 — 통계 모음에 아직 없는 인구·매수자·급여·지수는 #624 병합 뒤)', MST.LAYERS.filter(l => l.cat).every(l => C.ITEMS.some(i => i.id === l.cat)), MST.LAYERS.filter(l => l.cat && !C.ITEMS.some(i => i.id === l.cat)).map(l => l.id));
+  check('층마다 통계 모음 항목과 짝(같은 통계)', MST.LAYERS.filter(l => l.cat).every(l => C.ITEMS.some(i => i.id === l.cat)), MST.LAYERS.filter(l => l.cat && !C.ITEMS.some(i => i.id === l.cat)).map(l => l.id));
   check('지도에 이미 있는 층과 겹치지 않음', !MST.LAYERS.some(l => ['price', 'vol', 'sup', 'uns', 'jr', 'out', 'dev'].includes(l.id)));
   /* ① AI 도구와 같은 숫자 — 구 여러 곳 */
   const codes = Object.keys(FX.gu).filter((c, i) => i % 23 === 0).slice(0, 10).concat(['11680', '11500']);
