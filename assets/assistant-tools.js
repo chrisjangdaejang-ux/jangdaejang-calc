@@ -1037,7 +1037,7 @@
     async run(a, E) {
       const H = HYM(), m = AREA_K[a.kind]; if (!H || !H.tradesFor || !m) return { ok: false, why: 'nodata' };
       if (a.kind === 'house' && a.deal === 'rent' && !a.dong && !a._fan) { const G = (E && E.G) || root.JDJ_GUIDE_CORE || req('./guide-core.js'), ex = G && G.extract && E ? G.extract(String(a.region || ''), { sgg: E.sggList || [], sido: E.sidoList || [] }) : null;
-        if (ex && !ex.region && ex.sido) { const fan = await houseSido(a, E); if (fan) return fan; } }   // 시·도만 말한 단독·다가구 월세 → 구·군별 가운데값 먼저(대표 12/26 '울산 다가구 월세 시세')
+        if (ex && !ex.region && (ex.sido || ex.cityChoice)) { const fan = await houseSido(a, E); if (fan) return fan; } }   // 시·도만 말한 단독·다가구 월세 → 구·군별 가운데값 먼저(대표 12/26 '울산 다가구 월세 시세')
       const mo = Math.round(+a.months) >= 1 && Math.round(+a.months) <= 120 ? Math.round(+a.months) : 0;   // 고객이 말한 기간(개월) — 그 기간 줄을 맨 위에(대표 12/24 22:17)
       if (mo) a = Object.assign({}, a, { months: mo });
       const k = a.deal === 'rent' ? m[1] : m[0]; if (!k) return { ok: false, why: 'nomatch', value: { head: '이 종류는 전월세 실거래 공개 목록이 없어요 — nonres_rank(kind rent) 상권 임대료로' } };
@@ -1066,8 +1066,11 @@
      region_lease 다가구 수익률)로 가운데값을 먼저 보여 주고, 어느 구·군을 더 볼지 묻기. 구·군이 많은 시·도(경기 등)는 그대로 되물음 */
   async function houseSido(a, E) {
     const G = (E && E.G) || root.JDJ_GUIDE_CORE || req('./guide-core.js'); if (!G || !G.extract || !E) return null;
-    const ex = G.extract(String(a.region || ''), { sgg: E.sggList || [], sido: E.sidoList || [] }); if (!ex || ex.region || !ex.sido) return null;
-    const list = (E.sggList || []).filter(g => g.sido === ex.sido); if (list.length < 2 || list.length > 8) return null;
+    const ex = G.extract(String(a.region || ''), { sgg: E.sggList || [], sido: E.sidoList || [] }); if (!ex || ex.region) return null;
+    /* 구가 여럿인 시(청주·수원·창원 등 — 12/27 운영 '청주 다가구 10억이면 월세'가 자료 없음으로 끝나던 것)도 구별로 */
+    const cc = ex.cityChoice && Array.isArray(ex.cityChoice.districts) && ex.cityChoice.districts.length ? ex.cityChoice.districts : null; if (!cc && !ex.sido) return null;
+    const list = cc ? (E.sggList || []).filter(g => cc.some(d => d.code === g.code)) : (E.sggList || []).filter(g => g.sido === ex.sido); if (list.length < 2 || list.length > 8) return null;
+    const place = cc ? String(ex.cityChoice.name || '').replace(/시$/, '') + '시' : ex.sido;
     const lab = g => `${g.short || ex.sido} ${g.name}`.trim();
     const per = await Promise.all(list.map(async g => {
       const [t, y] = await Promise.all([TOOLS.area_trades.run({ kind: 'house', deal: 'rent', region: lab(g), _fan: 1 }, E).catch(() => null), houseLease({ kind: 'house', region: lab(g), price: a.price }, E).catch(() => null)]);
@@ -1079,7 +1082,7 @@
     const from = ok.map(x => x.sm.from).sort()[0], to = ok.map(x => x.sm.to).sort().pop();
     const rows = ok.map(x => [x.g.name, `보증금 ${won(x.sm.wdep)} · 월 ${won(x.sm.wmon)}`, `${(+x.sm.wn).toLocaleString('ko-KR')}건`, x.sm.jmed ? `${won(x.sm.jmed)}(${x.sm.jn}건)` : '-', x.y && x.y.yld_med != null ? `연 ${x.y.yld_med}%` : '-',
       x.y && x.y.example ? `${won(x.y.example.monthly)}/월` : '-']);
-    const head = `${ex.sido} 단독·다가구 월세 — 구·군별 최근 1년(${d8(from)}~${d8(to)} 계약) 가운데값`;
+    const head = `${place} 단독·다가구 월세 — 구·군별 최근 1년(${d8(from)}~${d8(to)} 계약) 가운데값`;
     const nh = ['구·군', '월세 가운데값(보증금·월세)', '월세 계약 수', '전세 보증금 가운데값', '다가구 건물 총수익률 가운데값'].concat(+a.price > 0 ? [`${won(a.price)} 건물 월 임대수입 어림`] : []);
     return { ok: true, value: { head, rows: rows.map(r => `${r[0]} — 월세 ${r[1]} (${r[2]}) · 전세 ${r[3]} · 건물 총수익률 ${r[4]}${+a.price > 0 ? ` · ${r[5]}` : ''}`), by_gu: ok.map(x => ({ gu: x.g.name, wdep: x.sm.wdep, wmon: x.sm.wmon, wn: x.sm.wn, jmed: x.sm.jmed, yld_med: x.y ? x.y.yld_med : null })),
         next_ask: `구·군마다 차이가 있어요. 어느 구·군(동까지면 더 정확)을 더 자세히 볼까요? 방 크기(원룸·투룸)나 보증금 조건을 알려 주시면 더 맞춰 볼게요`,
@@ -1237,12 +1240,14 @@
     const lab = o => String(o.name).indexOf(' ') > 0 ? `${o.short} ${o.name}`.trim() : `${o.short || o.sido} ${o.name}`.trim();
     const dn = a.dong ? String(a.dong).replace(/\s+/g, '') : '';
     let pick = dn ? opts.find(o => o.dongs.indexOf(dn) >= 0) : null;
+    /* 옛 구 이름(인천 중구·서구) + 동: 그 동이 있는 새 구로(법정동 자료 assets/bjd.json) — '인천 중구 운서동' → 영종구 */
+    if (!pick && P.old && dn && opts.length > 1) { const BJ = (E && E.BJD) || root.JDJ_BJD || req('./bjd.json'); const o = BJ && BJ.d ? opts.find(x => (BJ.d[x.code] || []).indexOf(dn) >= 0) : null; if (o) opts = [o]; }
     if (!pick && opts.length > 1 && a.region && G.extract) { const ex = G.extract(String(a.region), { sgg: sl, sido: sd }), o = ex && ex.region && opts.find(x => x.code === ex.region.code); if (o) opts = [o]; }
     const A = Object.assign({}, a), where = o => `${lab(o)}${o.dongs.length ? ' ' + o.dongs.join('·') : ' 전체'}`;
-    const note = o => `'${P.w}'는 법정동 이름이 아니라 생활권 이름이라 ${where(o)} 거래로 봤어요${P.wide ? `(${P.wide})` : ''} — 근거: ${P.src}`;
+    const note = o => P.old ? `'${P.w}'는 2026년 7월 행정구역 개편으로 ${lab(o)}가 됐어요 — ${lab(o)} 거래로 봤어요. 근거: ${P.src}` : `'${P.w}'는 법정동 이름이 아니라 생활권 이름이라 ${where(o)} 거래로 봤어요${P.wide ? `(${P.wide})` : ''} — 근거: ${P.src}`;
     if (pick) { A.region = lab(pick); A.dong = dn; return { args: A, note: `'${P.w}' 안 ${lab(pick)} ${dn} 거래로 봤어요 — 근거: ${P.src}` }; }
     if (opts.length === 1 && (opts[0].dongs.length <= 1 || !sp.dong)) {
-      const o = opts[0]; A.region = lab(o); if (sp.dong) { if (o.dongs.length === 1) A.dong = o.dongs[0]; else delete A.dong; } else delete A.dong;
+      const o = opts[0], keepD = !o.dongs.length && dn && !G.placeOf(dn); A.region = lab(o); if (sp.dong) { if (o.dongs.length === 1) A.dong = o.dongs[0]; else if (!keepD) delete A.dong; } else delete A.dong;
       return { args: A, note: o.dongs.length > 1 ? `'${P.w}'는 ${lab(o)} ${o.dongs.join('·')} 일대예요 — 이 자료는 동별로 나누지 않아 ${lab(o)} 전체 값이에요. 근거: ${P.src}` : note(o) };
     }
     const options = opts.length > 1 ? opts.map(where) : opts[0].dongs.map(d => `${lab(opts[0])} ${d}`).concat([`${lab(opts[0])} 전체`]);

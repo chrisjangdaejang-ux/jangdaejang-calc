@@ -28,6 +28,10 @@ const ex = q => G.extract(q, { sgg, sido });
   e = ex('광교 상가'); t(!e.region && e.cityChoice && e.cityChoice.lab.length === 2, '광교 → 영통구·수지구 중 고르기', e.cityChoice);
   t(!ex('수원 판교 아파트').region && !ex('수원 판교 아파트').place, '다른 시 이름(수원)과 함께면 생활권 아님');
   t(!ex('판교동 아파트').place, '판교동은 법정동 그대로(생활권 아님)'); t(!ex('광교산 등산로').place, '광교산은 생활권 아님');
+  /* 옛 구 이름(인천 개편 2026.7.1) */
+  R('인천 동구 도원동 아파트', '28125'); R('인천광역시 동구', '28125');
+  e = ex('인천 서구 아파트'); t(!e.region && e.cityChoice && e.cityChoice.lab.join('|') === '인천 서해구|인천 검단구', '인천 서구 → 서해구·검단구 고르기', e.cityChoice);
+  R('부산 동구 아파트', '26170');
   /* ③ 도구 실행 */
   const E = { G, sggList: sgg, sidoList: sido };
   let f = AT.placeFix('comm_price', { region: '광주', dong: '상무지구' }, E);
@@ -39,6 +43,8 @@ const ex = q => G.extract(q, { sgg, sido });
   f = AT.placeFix('comm_price', { region: '판교' }, E); t(f && f.ask && f.ask.ask.opts.length === 6, '판교 → 5개 동 + 분당구 전체', f);
   f = AT.placeFix('comm_price', { region: '동탄신도시' }, E); t(f && f.args && f.args.region === '경기 화성시 동탄구' && !f.args.dong, '동탄신도시 → 동탄구 전체', f);
   t(AT.placeFix('comm_price', { region: '강남구', dong: '역삼동' }, E) === null, '생활권 이름 없으면 그대로');
+  f = AT.placeFix('area_trades', { region: '인천 동구', dong: '도원동' }, E); t(f && f.args.region === '인천 제물포구' && f.args.dong === '도원동' && /행정구역 개편/.test(f.note), '인천 동구 도원동 → 제물포구 도원동(동 유지)', f);
+  f = AT.placeFix('area_trades', { region: '인천 중구', dong: '운서동' }, E); t(f && f.args.region === '인천 영종구', '인천 중구 운서동 → 영종구', f);
   /* 끝까지: comm_price 가 치평동 거래로 계산하고 결과에 근거 */
   const doc = { g: '12240', to: '202611', from: '202112', d: ['치평동', '쌍촌동'], u: ['제2종근린생활'], z: ['일반상업'], e: [],
     c: [[0, 20261017, 0, 0, 50, 2, 30000, 0], [0, 20260826, 0, 0, 60, 1, 33000, 0], [0, 20260501, 0, 0, 40, 3, 21000, 0], [1, 20260301, 0, 0, 70, 1, 25000, 0]], b: [] };
