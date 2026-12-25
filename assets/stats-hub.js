@@ -13,7 +13,7 @@
   /* AI 비서 도구와 그 계산 모듈(내 비서 화면과 같은 파일) — '바로 보기'를 처음 누를 때만 받아요 */
   const TOOL_JS = ['period-core.js?v=3', 'region-core.js?v=5', 'region-facts.js?v=1', 'air-ride.js?v=1', 'plain-words.js?v=23', 'guide-core.js?v=82', 'map-core.js?v=10', 'mine-core.js?v=29', 'rank-core.js?v=11', 'asst-rank.js?v=9', 'asst-trend.js?v=2',
     'asst-cy-scores.js?v=2', 'comm-core.js?v=8', 'trade-list.js?v=10', 'region-stats-core.js?v=2', 'future-core.js?v=2', 'factors-core.js?v=1', 'trackrec-core.js?v=2', 'redev-core.js?v=3', 'redev-contrib-data.js?v=1',
-    'asst-data-tools.js?v=27', 'asst-nonres.js?v=12', 'house-yield.js?v=2', 'assistant-hybrid.js?v=101', 'weekly-core.js?v=7', 'temp-core.js?v=1', 'asst-tool-market.js?v=7', 'assistant-tools.js?v=87', 'stats-env.js?v=1'];
+    'asst-data-tools.js?v=27', 'asst-nonres.js?v=12', 'house-yield.js?v=2', 'assistant-hybrid.js?v=101', 'weekly-core.js?v=7', 'temp-core.js?v=1', 'asst-tool-market.js?v=7', 'asst-tool-cy.js?v=3', 'assistant-tools.js?v=89', 'stats-env.js?v=1'];
   let toolsP = null;
   function loadTools() {
     if (toolsP) return toolsP;

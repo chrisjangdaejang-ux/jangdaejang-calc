@@ -37,11 +37,15 @@
     [['공시지가', '공시가격', '개별공시지가', '공시가'], '공시지가'], [['원룸', '투룸', '자취'], '원룸'], [['주간', '지난주', '이번주'], '주간'],
     [['학군', '학교', '학원'], '학교'], [['꼬마빌딩', '통건물', '빌딩'], '꼬마빌딩'], [['분양권', '입주권', '전매', '프리미엄', '웃돈'], '분양권'],
     [['토지', '땅', '임야', '농지', '지목'], '토지'], [['공장', '창고'], '공장'], [['오피스텔', '오피'], '오피스텔'], [['빌라', '연립', '다세대'], '빌라'],
-    [['상가', '상업용', '근린'], '상가']
+    [['상가', '상업용', '근린'], '상가'],
+    [['무주택', '다주택', '유주택', '집없는', '집있는', '주택소유', '자가비율', '2주택', '3주택', '1주택'], '무주택'],
+    [['구입부담', '주택구입부담', '내집마련부담', 'khai', 'hai', '상환부담', '소득대비집값'], '구입부담'],
+    [['생활인구', '낮인구', '밤인구', '상주인구', '머무는사람', '유동인구', '사람많은'], '생활인구'],
+    [['특별공급', '특공', '신혼특공', '생애최초', '다자녀', '노부모', '신생아특공', '기관추천'], '특별공급']
   ];
   /* 통계를 찾는 말(이 말이 있으면 단지 이름보다 통계를 먼저 보여 줘도 되는 말) — '전세'·'아파트' 같은 넓은 말은 넣지 않음 */
   const STAT_WORDS = new Set(['미세먼지', '승하차', '폐업', '개업', '음식점', '경쟁률', '가점', '수익률', '전세가율', '미분양', '입주', '인구', '급여', '빈집', '노후', '세대', '출퇴근', '분양가', '공사비',
-    '산업단지', '공매', '외지인', '매수자', '시장 온도', '전세보증', '공실률', '임대료', '상권', '거래량', '지수', '통계', '흐름', '공시지가']);
+    '산업단지', '공매', '외지인', '매수자', '시장 온도', '전세보증', '공실률', '임대료', '상권', '거래량', '지수', '통계', '흐름', '공시지가', '무주택', '구입부담', '생활인구', '특별공급']);
   /* 지도 '지역 분석' 층 중 통계 모음 항목과 이름이 다른 층(같은 통계의 다른 숫자) — 이 말이 있으면 그 층으로 */
   const LAYER_ALT = [{ id: 'vyl', cat: 'lease_villa', w: '수익률' }, { id: 'oyl', cat: 'lease_offi', w: '수익률' }, { id: 'crent', cat: 'commmkt', w: '임대료' }];
   const POPULAR = ['trend', 'vol', 'mapjr', 'cyrate', 'air', 'food', 'lease_house', 'ride'];
@@ -295,7 +299,7 @@
     const doc = root.document; if (!doc || typeof fetch !== 'function') return Promise.resolve(null);
     const js = src => new Promise(ok => { if (root.JDJ_STATS_CAT) return ok(); const t = doc.createElement('script'); t.src = base + src; t.onload = ok; t.onerror = ok; doc.head.appendChild(t); });
     const j = u => fetch(base + u).then(r => r.ok ? r.json() : null).catch(() => null);
-    LP = Promise.all([js('assets/stats-catalog.js?v=8'), j('assets/bjd.json?v=1'), j('assets/map-geo.json')]).then(([, b, g]) => {
+    LP = Promise.all([js('assets/stats-catalog.js?v=9'), j('assets/bjd.json?v=1'), j('assets/map-geo.json')]).then(([, b, g]) => {
       const C = root.JDJ_STATS_CAT; if (!C) { LP = null; return null; }
       return { C, R: regions(b), E: build(C), geo: g };
     });

@@ -20,7 +20,9 @@ const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('실패: ' +
   check('air: 원래 측정값·등급·측정 시각이 글자 그대로', r.ok && r.value.rows.some(x => x[0].indexOf(`강남구(서울, ${raw[I('측정망')]}) ${raw[I('측정 시각')]} — PM10 ${raw[I('PM10')]}㎍/㎥(1시간 등급 ${raw[I('PM10 1시간 등급')]}) · PM2.5 ${raw[I('PM2.5')]}㎍/㎥(1시간 등급 ${raw[I('PM2.5 1시간 등급')]})`) === 0), r.value && r.value.rows);
   check('air: 평균·순위 글 없음·출처·공공누리 제3유형 표시', !/평균 \d|순위|위\)/.test(JSON.stringify(r.value.rows)) && (r.src || []).some(s => /공공누리 제3유형/.test(s.t)) && (r.src || []).some(s => /에어코리아/.test(s.t)) && /바뀔 수 있어요/.test(r.basis[0]), r);
   check("air: '실시간' 말 없음(화면 문구 규칙)", !/실시간/.test(JSON.stringify(r)));
-  check('air: 측정 시각 기준', r.asOf === `${AIR.at} 측정`, r.asOf);
+  /* 12/25: 기준 줄 = 보여 준 측정소 줄의 측정 시각(파일 전체 시각 AIR.at 이 아님 — 측정소 줄 05:00 인데 기준 06:00 으로 나가던 것) */
+  const shown = (r.value.rows || []).map(x => (/\) (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) —/.exec(x[0]) || [])[1]).filter(Boolean).sort();
+  check('air: 기준 줄 시각 = 측정소 줄 시각', shown.length && (shown[0] === shown[shown.length - 1] ? r.asOf === `${shown[0]} 측정` : r.asOf === `${shown[0]} ~ ${shown[shown.length - 1]} 측정(측정소마다 다름)`), [r.asOf, shown, AIR.at]);
   /* ② 위치 없는 측정소도 이름으로 */
   const xr = AIR.s.find(x => x[4] === 'x');
   const r2 = await TL.run({ tool: 'public_stats', args: { topic: 'air', station: xr[0], region: xr[1] } }, E);

@@ -834,6 +834,12 @@
   let GEO = null;
   const geoLoad = E => GEO || (GEO = Promise.resolve(E && E.geo ? E.geo() : (typeof require === 'function' && typeof window === 'undefined' ? (() => { try { return require('./map-geo.json'); } catch (e) { return null; } })() : (typeof fetch === 'function' ? fetch(((root.JDJ_BASE && root.JDJ_BASE.SITE) || '../') + 'assets/map-geo.json').then(r => r.ok ? r.json() : null) : null))).catch(() => null).then(d => { if (!d) GEO = null; return d; }));
   const pubJ = (E, p) => Promise.resolve(E && E.loadAux ? E.loadAux(p) : (typeof fetch === 'function' ? fetch(WJB.DATA + 'data/' + p + '.json').then(r => r.ok ? r.json() : null) : null)).catch(() => null);
+  /* 기준 줄 = 보여 준 측정소 줄의 '측정 시각' 그대로(12/25 — 측정소 줄 05:00 인데 기준 줄이 파일 전체 시각 06:00 으로 나가던 것). 시각이 다르면 범위로 */
+  function airAsOf(D, rows) {
+    const ts = (rows || []).map(o => String((o && o['측정 시각']) || '').trim()).filter(Boolean).sort();
+    if (!ts.length) return `${(D && D.at) || ''} 측정`;
+    return ts[0] === ts[ts.length - 1] ? `${ts[0]} 측정` : `${ts[0]} ~ ${ts[ts.length - 1]} 측정(측정소마다 다름)`;
+  }
   async function airRide(a, E) {
     const X = ARX(); if (!X) return { ok: false, why: 'nodata' };
     if (a.topic === 'ride') {
@@ -859,7 +865,7 @@
     }
     if (!rows.length) return { ok: false, why: 'nodata', value: { note: '가까운 측정소 값을 찾지 못했어요 — 에어코리아 원문에서 확인해 주세요' }, src: [X.AIR_SRC, X.KOGL] };
     return { ok: true, value: { head: `미세먼지 측정값 — ${how}`, rows: rows.map(o => [X.airLine(D, o)]), license: X.KOGL.t, links: [{ t: '에어코리아 원문', href: 'https://www.airkorea.or.kr/' }] },
-      basis: [`${X.AIR_SRC.t} 측정값 그대로(${X.KOGL.t}) — 한국환경공단이 확정하기 전 값이라 나중에 바뀔 수 있어요. 집예보가 평균이나 순위를 따로 계산하지 않아요`], asOf: `${D.at || ''} 측정`, src: [X.AIR_SRC, X.KOGL] };
+      basis: [`${X.AIR_SRC.t} 측정값 그대로(${X.KOGL.t}) — 한국환경공단이 확정하기 전 값이라 나중에 바뀔 수 있어요. 집예보가 평균이나 순위를 따로 계산하지 않아요`], asOf: airAsOf(D, rows), src: [X.AIR_SRC, X.KOGL] };
   }
   TOOLS.public_stats = { t: '공식 통계(금리·부담·공사비·토지·산업단지·생활인구·음식점·상권 요약·분양가·전세보증 사고)', d: 'topic: bp 시·도 평균 분양가(평당, region 서울 등), jacc 전세보증 사고(구 또는 시·도), shop 상권 한 장 요약(음식점·카페 개업·폐업 + 생활인구, region 에 구 이름), cofix 변동금리 기준 COFIX(신규취급액·잔액), hai 주택구입부담지수(소득 대비 집 사기 부담, 시·도), cci 건설공사비지수(재건축·신축 공사비 흐름), land 청년의 토지 소유현황(공개 자료 이름·기준연도 그대로 — 일반 토지 소유 통계 아님), kicox 산업단지 입주·가동 업체·고용(지방 일자리), live 서울 구별 낮·밤 생활인구(상가 상담), food 음식점·카페 개업·폐업 수(구별, 최근 13개월), air 미세먼지 측정값(region 또는 station), ride 서울 지하철역 월 승하차(station 역 이름). region 에 시·도나 구 이름(없으면 전국). 통계 사실만 말하고 오른다·내린다는 말은 하지 마세요.',
     args: { topic: { type: 'enum', opts: ['cofix', 'hai', 'cci', 'land', 'kicox', 'live', 'food', 'shop', 'bp', 'jacc', 'air', 'ride'], req: 1 }, region: { type: 'str' }, code: { type: 'code' }, station: { type: 'str', max: 20 } },
@@ -891,9 +897,11 @@
       }
       if (a.topic === 'hai') {
         const H = D.hai || {}, key = sd && H[sd] ? sd : (H['전국'] ? '전국' : Object.keys(H)[0]); const x = ser(H[key]); if (!x.length) return { ok: false, why: 'nodata' };
-        const l = x[x.length - 1], p = ago1(x, l); nums.push({ k: `${key} 주택구입부담지수(${l[0]})`, v: String(l[1]), s: (p ? `1년 전 ${p[1]} · ` : '') + '100 = 중간소득 가구가 소득의 약 25%를 대출 상환에 씀' });
-        if (key !== '전국' && H['전국']) { const n = ser(H['전국']); nums.push({ k: '전국', v: String(n[n.length - 1][1]), s: '' }); }
-        return { ok: true, value: { head: '주택구입부담지수', nums, rows: x.slice(-6).map(r => [r[0], String(r[1])]), want: sd && !H[sd] ? `${sd} 자료 없음` : '' }, basis: ['한국주택금융공사 주택구입부담지수(KOSIS)'], asOf, src: S };
+        /* 분기 자료: KOSIS 시점 'YYYYQQ'(202502 = 2025년 2분기) — 기준 줄도 받은 날이 아니라 실제 자료 분기(대표 12/20 '실제 통계 날짜까지') */
+        const qKo = q => { const t = String(q || ''); return src.se === 'M' ? ymKo(t) : /^\d{4}0?[1-4]$/.test(t) ? `${t.slice(0, 4)}년 ${+t.slice(4)}분기` : t; };
+        const l = x[x.length - 1], p = ago1(x, l); nums.push({ k: `${key} 주택구입부담지수(${qKo(l[0])})`, v: String(l[1]), s: (p ? `1년 전 ${p[1]} · ` : '') + '100 = 중간소득 가구가 소득의 약 25%를 대출 상환에 씀' });
+        if (key !== '전국' && H['전국']) { const n = ser(H['전국']); nums.push({ k: '전국', v: String(n[n.length - 1][1]), s: qKo(n[n.length - 1][0]) }); }
+        return { ok: true, value: { head: '주택구입부담지수', nums, rows: x.slice(-6).map(r => [qKo(r[0]), String(r[1])]), want: sd && !H[sd] ? `${sd} 자료 없음` : '' }, basis: ['한국주택금융공사 주택구입부담지수(KOSIS)'], asOf: `${qKo(l[0])} 기준${src.got ? ` · 집예보가 받은 날 ${src.got}` : ''}`, src: S };
       }
       if (a.topic === 'cci') {
         const C = D.cci || {}, ks = Object.keys(C); if (!ks.length) return { ok: false, why: 'nodata' };
@@ -921,7 +929,7 @@
         const g = W.gu[code]; if (!g) return { ok: false, why: 'nodata', value: { note: '서울 자치구만 있어요' } };
         nums.push({ k: `${name || code} 평일 낮(9~18시) 평균`, v: `${numKo(g[1])}명`, s: `밤(0~6시) ${numKo(g[2])}명 · 가장 많은 때 ${g[3]}시 ${numKo(g[4])}명 (${W.date})` });
         if (H.gu && H.gu[code]) nums.push({ k: '주말 낮 평균', v: `${numKo(H.gu[code][1])}명`, s: H.date || '' });
-        return { ok: true, value: { head: '생활인구(그 시간에 실제로 있던 사람 수 추정)', nums, rows }, basis: ['서울시·KT 통신 자료 기반 추정(서울 열린데이터 OA-14991)'], asOf, src: S };
+        return { ok: true, value: { head: '생활인구(그 시간에 실제로 있던 사람 수 추정)', nums, rows }, basis: ['서울시·KT 통신 자료 기반 추정(서울 열린데이터 OA-14991)'], asOf: `${W.date}(평일)${H.date ? ` · ${H.date}(주말)` : ''} 하루 기준`, src: S };
       }
       if (a.topic === 'food') {
         const F = D.food || {}; if (!F.rest && !F.cafe) return { ok: false, why: 'nodata' };
