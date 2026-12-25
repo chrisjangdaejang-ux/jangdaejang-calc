@@ -55,6 +55,9 @@ const E = { today: '2026-12-23', loadAux: p => { try { return JSON.parse(fs.read
   const dl = await AT.TOOLS.cy_notices.run({ region: '대전' }, E);
   check('대전: LH 임대(매입·국민임대)는 분양 목록에 넣지 않음', !(dl.value.lh || []).some(l => /임대/.test(l.kind)));
   check('도구 연결: 화면 자료 허용 목록에 chungyak/notices · 내 비서 화면이 파일을 읽음', require('../assets/asst-data-tools.js').AUX_RE.test('chungyak/notices') && /asst-cy-notices\.js\?v=/.test(fs.readFileSync(path.join(__dirname, '..', 'assistant', 'index.html'), 'utf8')));
+  /* 단계별 수(독립 검증 12/25 CEO-CEO#1 — 표에 '발표 전' 단지가 있는데 '진행 중 공고 없음'이라 단정): counts 합 = 목록 수, phase_note 에 세 단계 */
+  { const o = X.notices({ region: '경기', status: 'upcoming' }, J, '20261223'), c = o.value.counts || {};
+    check('단계별 수: 접수 중·접수 전·발표 전 합 = 공고 수 · 안내 문장', o.ok && c.open + c.before + c.wait === o.value.n && /접수 중/.test(o.value.phase_note) && /당첨자 발표만 남은 곳/.test(o.value.phase_note), c); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })();

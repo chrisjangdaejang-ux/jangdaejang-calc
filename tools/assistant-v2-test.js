@@ -178,7 +178,7 @@ function fakeGw(calls, finalOf) {
     const run3 = async k => { const P = [['4억', '440만 원'], ['5억', '550만 원'], ['6억', '660만 원']].slice(0, k); let i = 0;
       const TLq = { NAMES: ['acq_tax'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async () => { const x = P[i++ % P.length]; return mk(x[0], x[1]); } };
       const F = fakeGw(P.map((x, j) => ['acq_tax', { price: 40000 + j * 10000, houses: 1 }]), () => '후보별 취득세예요.');
-      return (await V2.create({ gw: F.gw, E, TL: TLq }).handle('후보마다 취득세까지 포함하면?', null, {})).msgs[0].hy; };
+      return (await V2.create({ gw: F.gw, E, TL: TLq }).handle('집 한 채만 갖게 되는 1주택 기준으로 후보마다 취득세까지 포함하면?', null, {})).msgs[0].hy; };
     const h3 = await run3(3), h2 = await run3(2);
     check('㉑ 같은 계산 3장 → 첫 장 카드 + 한 표(매매가·결과 그대로) · 2장은 카드 그대로', h3.calcViews && h3.calcViews.length === 1 && h3.tbl && h3.tbl.rows.length === 3 && h3.tbl.rows[2][0] === '6억' && h3.tbl.rows[2][1] === '660만 원' && h3.tbl.head.join('|') === '매매가|취득세 합계' && h2.calcViews && h2.calcViews.length === 2, { h3: { cv: h3.calcViews, tbl: h3.tbl }, h2: h2.calcViews && h2.calcViews.length }); }
   /* ㉒ 단지 하나 결과의 핵심 값(매매 중간값·같은 평형 전세·전세가율)이 다음 턴 자료에 — 지번·호수는 여전히 없음 */
@@ -244,6 +244,40 @@ function fakeGw(calls, finalOf) {
     const F = fakeGw(calls, vs => `확인했어요 ${vs.filter(v => v.why === 'limit').length}`); const r = await V2.create({ gw: F.gw, E, TL: TLk }).handle('전세 끼고 사면?', null, {});
     const lim = (JSON.stringify(F.sent).match(/한 번에 5곳까지만/g) || []).length;
     check('㉙ recent_trades 7번 요청 → 실행 5번 · 나머지는 limit 안내', k === 5 && lim >= 1, { k, lim }); }
+  /* ㉜ 독립 검증 12/25 05:33 P0(덮어쓰기 위험): 느슨한 숫자 찾기로 AI 값을 덮어쓰지 않음 — 바로 붙은 명시값만 사용자 말 그대로, 애매하면 빼고 물음 (사람·항목 순서 변형 포함) */
+  { const seen = []; const TLc = { NAMES: ['chungyak'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async c => { seen.push(Object.assign({}, c.args)); return { ok: false, why: 'need', need: ['x'] }; } };
+    const go = async (txt, args) => { seen.length = 0; await V2.create({ gw: fakeGw([['chungyak', args]], () => '…').gw, E, TL: TLc }).handle(txt, null, {}); return seen[0] || {}; };
+    const c1 = await go('자녀는 2명이지만 부양가족은 1명이야. 가점 계산해줘', { deps: 1 });
+    const c1b = await go('부양가족은 1명이고 자녀는 2명이야. 가점 계산해줘', { deps: 1 });
+    const c2 = await go('무주택 3년이고 청약통장 7년이야. 가점 계산해줘', { nohome_years: 3, acc_years: 7 });
+    const c2b = await go('청약통장 7년이고 무주택 3년이야. 가점 계산해줘', { nohome_years: 3, acc_years: 7 });
+    const c3 = await go('부양가족은 한 명도 없어요. 가점 계산해줘', { deps: 1 });
+    const c4 = await go('무주택 3년이고 부양가족은 아내 1명이야', { nohome_years: 3, deps: 2 });
+    const c5 = await go('아 무주택 3년이 아니라 4년이야', { nohome_years: 3 });
+    check('㉜ 자녀 2·부양 1 → 1 · 무주택 3·통장 7 → 3·7(순서 바꿔도) · 한 명도 없음 → 0 · 아내 1명에 AI 2 → 1 · 3년이 아니라 4년 → 4',
+      c1.deps === 1 && c1b.deps === 1 && c2.nohome_years === 3 && c2.acc_years === 7 && c2b.nohome_years === 3 && c2b.acc_years === 7 && c3.deps === 0 && c4.deps === 1 && c5.nohome_years === 4, { c1, c1b, c2, c2b, c3, c4, c5 }); }
+  /* ㉝ 독립 검증 05:33 ctx: 번호(no) 칸 없음 · 값 칸(band 등) 글자도 가림 · 날짜는 그대로 */
+  { const TLq = { NAMES: ['recent_trades'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: async () => ({ ok: true, value: { band: '가상 12-3번지', at: '2026-11-21', price: 35000 }, basis: ['b'] }) };
+    const F = fakeGw([['recent_trades', { danji: { code: '41150', dong: '민락동', apt: 'A' }, area: 84, no: 2026000123 }]], () => 'A 는 3억 5,000만 원이에요.');
+    const H = V2.create({ gw: F.gw, E, TL: TLq }); const r1 = await H.handle('A 시세', null, {}); const n1 = F.sent.length;
+    await H.handle('더 알려줘', null, { turns: [{ r: 'u', t: 'A 시세' }, { r: 'b', t: r1.msgs[0].hy.t }] });
+    const cx = (F.sent.slice(n1).find(b => b.start) || {}).start.ctx || '';
+    check('㉝ ctx: no 없음 · band 지번 가림 · 날짜 2026-11-21 그대로', !/"no"/.test(cx) && !/12-3/.test(cx) && /2026-11-21/.test(cx), cx); }
+  /* ㉚ 계산 카드 관련성(6차 J4#2): 질문 주제도 아니고 답에도 숫자가 안 쓰인 카드는 붙이지 않음 · 답이 그 숫자를 쓰거나 질문이 그 주제면 붙임 */
+  { const card = (title, val) => ({ ok: true, value: {}, calcView: { title, inputs: [], result: { label: title, value: val }, rows: [{ label: '과정', value: val }] }, basis: ['b'] });
+    const go = async (q, title, val, txt) => { const TLc = { NAMES: ['calc_card'], TOOLS: AT.TOOLS, checkCall: () => null, run: async () => card(title, val) };
+      const F = fakeGw([['calc_card', { id: 'x' }]], () => txt); return ((await V2.create({ gw: F.gw, E, TL: TLc }).handle(q, null, {})).msgs[0].hy.calcViews || []).length; };
+    const a1 = await go('전세 끼고 사면 얼마 필요해?', '조건에 맞는 단지', '183곳', '매매가에서 전세를 뺀 금액이 필요해요.');
+    const a2 = await go('전세 끼고 사면 얼마 필요해?', '조건에 맞는 단지', '183곳', '조건에 맞는 단지는 183곳이에요.');
+    const a3 = await go('취득세는 얼마야?', '취득세 계산', '4,950만 원', '아래 계산과 같아요.');
+    const a4 = await go('전세 끼고 사면 얼마 필요해?', '집 살 때 집값 말고 드는 돈', '539만 원', '부대비용 539만 원을 더하면 돼요.');
+    check('㉚ 무관 카드 없음 · 답이 숫자를 쓰면 붙임 · 질문 주제면 붙임', a1 === 0 && a2 === 1 && a3 === 1 && a4 === 1, { a1, a2, a3, a4 }); }
+  /* ㉛ 6차 재확인 J5#3: 같은 주제 카드 2장(5억 기준·3억 7,400만 원 기준) 중 답이 숫자를 쓴 카드만 */
+  { let i = 0; const C2 = [{ ok: true, value: { head: '취득세 4,000만 원' }, calcView: { title: '취득세는 얼마 나와요?', inputs: [], result: { label: '취득세', value: '4,000만 원' }, rows: [] }, basis: ['b'] }, { ok: true, value: { head: '매매가 3억 7,400만 원 취득세 합계 3,142만 원' }, calcView: { title: '취득세 계산', inputs: [{ label: '매매가', value: '3억 7,400만 원' }], result: { label: '취득세 합계', value: '3,142만 원' }, rows: [] }, basis: ['b'] }];
+    const TLc = { NAMES: ['calc_card'], TOOLS: AT.TOOLS, checkCall: () => null, run: async () => C2[i++ % 2] };
+    const F = fakeGw([['calc_card', { id: 'acq' }], ['calc_card', { id: 'acq2' }]], () => '취득 뒤 2주택이면 취득세는 3,142만 원이에요.');
+    const rr = await V2.create({ gw: F.gw, E, TL: TLc }).handle('취득세까지 포함하면? 2주택이 돼', null, {}); if (!rr.msgs) console.log(JSON.stringify(rr).slice(0, 600)); const cv = (rr.msgs && rr.msgs[0].hy.calcViews) || [];
+    check('㉛ 같은 주제 카드 중 답이 쓴 카드(3,142만 원)만', cv.length === 1 && cv[0].result.value === '3,142만 원', cv.map(v => v.result.value)); }
   console.log(`\n${n - fail}/${n} 통과`);
   process.exit(fail ? 1 : 0);
 })();
