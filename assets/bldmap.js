@@ -343,6 +343,8 @@ body.bm .mwrap{background:#EEF1F4}
         FILES[g] = doc ? { st: 'ok', doc, deals: BC.decode(doc) } : { st: 'err' };
         if (doc && LAND() && doc.l) controls();
         render(); if (CARD && CARD.g === g) openCard(CARD);
+        if (doc && BC.withRecent && window.JDJ_TLIST) BC.withRecent(doc, g, window.JDJ_TLIST).then(m => { if (!m || m === doc || !m.recent || !FILES[g] || FILES[g].doc !== doc) return;   // 이번 달 신고 거래까지(지도 동 요약·거래 목록과 같은 자료)
+          FILES[g] = { st: 'ok', doc: m, deals: BC.decode(m) }; render(); if (CARD && CARD.g === g) openCard(CARD); }).catch(() => {});
       });
       const sd = g.slice(0, 2);
       if (!(sd in DONG)) { DONG[sd] = 'wait'; J(SITE + 'assets/dong/' + sd + '.json').then(d => { DONG[sd] = d && d.rows ? d.rows : null; render(); }); }
