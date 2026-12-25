@@ -2167,7 +2167,7 @@ function houseRentChart(it, deal, el, box, nm){
     const c = deal === 'w' ? '#C2410C' : '#14A06B', fmt = v => deal === 'w' ? Math.round(v).toLocaleString() + '만' : P.eok(v);
     el.querySelector('.sec').textContent = `시세 그래프 · ${deal === 'w' ? '월세 금액' : '전세 보증금'} (계약면적 ${b[0]})`;
     P.mount(box, { months, lines: [{ a, c, w: 2.5 }], fmtY: fmt, h: 160, fs: 12, L: 52, min: 1, maxGap: 1, noFill: true, aria: `${nm} 월별 추이(최근 3개월 가운데값)`, empty: '그래프로 보여 드릴 계약이 없어요.',
-      tip: P.tipFn({ months, rows: [{ k: `${nm} ${deal === 'w' ? '월세' : '보증금'}(최근 3개월 가운데값)`, a, c, fmt }], noFill: true }) });
+      tip: P.tipFn({ months, rows: [{ k: `${deal === 'w' ? '월세 금액' : '전세 보증금'}(최근 3개월 가운데값)`, a, c, fmt }], noFill: true }) });
     box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>(${esc(it.dong)} 단독·다가구 계약면적 ${esc(b[0])} ${deal === 'w' ? '월세' : '전세'} 계약 — 위 시세와 같은 자료)이에요. 선이 끊긴 곳 = 3개월 동안 계약이 없던 달이에요. 국토교통부가 지번을 가려 공개해서 동 전체로 모아 보여 드려요.</p>`);
   }).catch(() => { box.innerHTML = '<p class="jps-note">그래프 자료를 불러오지 못했어요.</p>'; });
 }
