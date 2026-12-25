@@ -56,7 +56,7 @@ thead th{background:#f1effa;font-size:13.5px;white-space:nowrap}tbody th{color:#
 <script src="../assets/asst-rank.js?v=9"></script>
 <script src="../assets/asst-parcel.js?v=6"></script>
 <script src="../assets/future-core.js?v=2"></script>
-<script src="../assets/prop-core.js?v=1"></script>
+<script src="../assets/prop-core.js?v=2"></script>
 <script src="../assets/parcel-search.js?v=7"></script>
 <script>
 (async function () {
@@ -81,7 +81,8 @@ thead th{background:#f1effa;font-size:13.5px;white-space:nowrap}tbody th{color:#
   var ASK_TO = aon ? JB.SITE + 'assistant/' : JB.SITE + 'solve/?chat=1';
   var IXP = null;
   var E = { today: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), ixP: function () { return IXP || (IXP = J(RAW + 'index.json')); },
-    loadNR: function (f, c) { return /^(comm|offi|villa|rent|rent\/v|rent\/o|bmap|txloc)$/.test(f) && /^\d{5}$/.test(String(c)) ? J(RAW + f + '/' + c + '.json') : Promise.resolve(null); },
+    loadNR: function (f, c) { return /^(comm|offi|villa|rent|rent\/v|rent\/o|bmap|txloc|land)$/.test(f) && /^\d{5}$/.test(String(c)) ? J(RAW + f + '/' + c + '.json') : Promise.resolve(null); },
+    loadAux: function (p) { return /^poi\/s\d\d$/.test(p) ? J(RAW + p + '.json') : Promise.resolve(null); },
     future: { load: function () { return J(JB.SITE + 'data/plans/future-plans.json'); } } };
   var o = null; try { o = await PC.get(q, E); } catch (e) { o = null; }
   if (!o || !o.ok) {
@@ -155,7 +156,7 @@ thead th{background:#f1effa;font-size:13.5px;white-space:nowrap}tbody th{color:#
     if (b.dongs.length > 1) BR.push(['동별', b.dongs.slice(0, 6).map(function (d) { return (String(d[0]).trim() || '이름 없는 동') + ' ' + d[1] + ' ' + nk1(d[2]) + '㎡' + (d[3] ? ' ' + d[3] + '층' : ''); }).join(' · ')]);
     if (b.floorUse.length) BR.push(['층별 용도', b.floorUse.slice(0, 8).map(function (x) { return (x[0] === '지하' ? 'B' : '') + x[1] + '층 ' + x[2] + ' ' + nk1(x[3]) + '㎡'; }).join(' · ')]);
     if (o.stdval) BR.push(['건물 시가표준액(추정)', '약 ' + won(o.stdval.total) + ' (' + o.stdval.year + '년 행정안전부 기준 · 세금 기준값)']);
-    if (BR.length) H.push(sec('s-bld', '건물 정보', '국토교통부 건축물대장(건축HUB) 표제부·층별 개요', table(null, BR)));
+    if (BR.length) H.push(sec('s-bld', '건물 정보', '국토교통부 건축물대장(건축HUB) 표제부·층별 개요', table(null, BR) + '<div id="eng"></div>'));
   }
   /* ⑥ 이 동네 같은 종류 거래(주변 실거래 — 이 필지 거래 아님) · 추정 */
   if (o.area && o.area.length) {
@@ -168,18 +169,30 @@ thead th{background:#f1effa;font-size:13.5px;white-space:nowrap}tbody th{color:#
     var NE = o.nearEst.slice(0, 8).map(function (r) { return [dKo(r.date), r.use || '-', [r.land ? '대지 ' + area(r.land) : '', r.area ? '연면적 ' + area(r.area) : ''].filter(Boolean).join(' · ') || '-', won(r.amt) + (r.direct ? ' · 직거래' : '') + (r.share ? ' · 지분' : ''), '약 ' + (Math.round(r.dm / 50) * 50 || 50) + 'm']; });
     H.push(sec('s-nearest', '이 근처 같은 종류 거래(추정 포함)', '이 필지에서 300m 안, 최근 3년 거래예요.', '<ul class="locl"><li><b>거래 금액</b> 국토교통부 신고 실거래</li><li><b>거래 위치</b> 추정 위치</li></ul>' + table(['계약일', '용도', '면적', '거래 금액', '추정 위치까지'], NE, true), 'sec-area'));
   }
+  var la = o.landArea;
+  var hasJm = (o.area || []).some(function (T) { return /지목별/.test(T.cap); });   // 주변 거래 칸에 지목별 표가 이미 있으면 묶음 표는 빼고 그래프만
+  if (la && hasJm) la = Object.assign({}, la, { rows: [] });
+  if (la && (la.rows.length || la.series.length >= 2)) {
+    var lb = '';
+    if (la.series.length >= 2) lb += '<p class="h2s"><b>' + esc(la.emd + ' ' + la.jimok) + ' 땅 ㎡당 가운데값(연도별)</b></p>' + chart(la.series.map(function (r) { return [r[0], r[2]]; }), function (v) { return nk(v) + '원'; }, la.emd + ' ' + la.jimok + ' 땅 연도별 ㎡당 가운데값');
+    if (la.rows.length) lb += table(['지목', '거래', '㎡당 가운데값', '3.3㎡당'], la.rows.map(function (r) { return [r.jimok, nk(r.n) + '건', nk(r.med) + '원', won(Math.round(r.med * 3.305785 / 10000))]; }), false) + '<p class="note">최근 3년 일반 거래(지분 거래 뺌) · ' + esc(la.emd) + ' 전체 묶음 숫자라 이 필지 값이 아니에요</p>';
+    H.push(sec('s-landarea', la.emd + ' 땅 거래 흐름', '국토교통부 토지 매매 실거래를 읍·면·동 × 지목으로 묶은 숫자예요' + (la.to ? ' · ' + dKo(la.to) + '까지' : ''), lb));
+  }
   if (o.est) H.push(sec('s-est', '지금 시세 추정', '위 주변 거래로 계산한 범위예요 — 이 필지의 실거래가 아니에요', (o.summary ? '<p>' + esc(o.summary).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>') + '</p>' : '') + table(['방법', '계산', '추정 금액'], o.est.rows, true), 'sec-area'));
   if (o.yield) H.push(sec('s-yield', '월 임대료로 본 값', '연 임대료 ÷ 수익률 — 보증금·공실·관리비는 뺀 단순 계산', table(o.yield.head, o.yield.rows, true)));
   /* ⑦ 교통·개발 */
-  var nr = o.near;
-  if (nr && (nr.station || nr.lines.length || nr.areas.length)) {
+  var nr = o.near || { lines: [], areas: [] }, lf = o.life;
+  var dTxt = function (m) { return m >= 1000 ? nk1(m / 1000) + 'km' : Math.round(m / 10) * 10 + 'm'; };
+  if (nr.station || nr.lines.length || nr.areas.length || (lf && (lf.st.length || lf.sc.length))) {
     var NR = [];
-    if (nr.station) NR.push(['가까운 역', nr.station.n + '역(' + nr.station.line + ') · 직선 ' + (nr.station.dm >= 1000 ? nk1(nr.station.dm / 1000) + 'km' : Math.round(nr.station.dm / 10) * 10 + 'm') + ' · 걸어서 약 ' + nr.station.walk + '분(어림)']);
+    if (lf && lf.st.length) NR.push(['가까운 역', lf.st.map(function (x) { return x.n + '역' + (x.line ? '(' + x.line + ')' : '') + ' ' + dTxt(x.dm); }).join(' · ') + ' — 직선거리']);
+    if (lf && lf.sc.length) NR.push(['가까운 중학교', lf.sc.map(function (x) { return x.n + ' ' + dTxt(x.dm); }).join(' · ') + ' — 직선거리']);
+    if (nr.station && !(lf && lf.st.length)) NR.push(['가까운 역', nr.station.n + '역(' + nr.station.line + ') · 직선 ' + (nr.station.dm >= 1000 ? nk1(nr.station.dm / 1000) + 'km' : Math.round(nr.station.dm / 10) * 10 + 'm') + ' · 걸어서 약 ' + nr.station.walk + '분(어림)']);
     nr.lines.forEach(function (x) { NR.push(['철도 계획', x.name + ' — ' + x.stage + (x.st ? ' · ' + x.st + ' 직선 ' + (x.dm >= 1000 ? nk1(x.dm / 1000) + 'km' : Math.round(x.dm / 10) * 10 + 'm') : '') + (x.due ? ' · 목표 ' + x.due : '')]); });
     nr.areas.forEach(function (x) { NR.push([x.kind || '개발', x.name + ' — ' + x.stage + ' · 직선 ' + (x.dm >= 1000 ? nk1(x.dm / 1000) + 'km' : Math.round(x.dm / 10) * 10 + 'm')]); });
-    H.push(sec('s-near', '주변 교통·개발 계획', '집예보 미래 계획 자료' + (nr.checked ? ' ' + nr.checked + ' 확인' : '') + ' · 목표 시기는 바뀔 수 있어요', table(null, NR)));
+    H.push(sec('s-near', '주변 교통·생활·개발', '역·학교 위치 공개 자료 · 집예보 미래 계획 자료' + (nr.checked ? ' ' + nr.checked + ' 확인' : '') + ' · 계획 목표 시기는 바뀔 수 있어요', table(null, NR)));
   }
-  $('out').innerHTML = '<div class="cols"><div>' + H.filter(function (h) { return !/id="s-(near|lp|bld)"/.test(h); }).join('') + '</div><div>' + H.filter(function (h) { return /id="s-(near|lp|bld)"/.test(h); }).join('') + '</div></div>';
+  $('out').innerHTML = '<div class="cols"><div>' + H.filter(function (h) { return !/id="s-(near|lp|bld|landarea)"/.test(h); }).join('') + '</div><div>' + H.filter(function (h) { return /id="s-(near|lp|bld|landarea)"/.test(h); }).join('') + '</div></div>';
   /* 확정 실거래 표(종류 단추) */
   if (o.exact) {
     var SHOW = 12, cur = '', lim = SHOW;
@@ -208,6 +221,13 @@ thead th{background:#f1effa;font-size:13.5px;white-space:nowrap}tbody th{color:#
     var d = r.ring.map(function (rg) { return rg.map(function (p, i) { return (i ? 'L' : 'M') + (10 + (p[0] - x0) * k * s).toFixed(1) + ' ' + (10 + (y1 - p[1]) * s).toFixed(1); }).join(' ') + 'Z'; }).join(' ');
     $('bnd').innerHTML = '<svg class="bound" viewBox="0 0 ' + W.toFixed(0) + ' ' + Hh.toFixed(0) + '" role="img" aria-label="필지 모양(연속지적도)"><path d="' + d + '" fill="rgba(68,51,187,.14)" stroke="#4433bb" stroke-width="2.5" fill-rule="evenodd"/></svg><p class="note">필지 모양 — 국토교통부 연속지적도(참고용, 법적 경계는 지적도 원본)</p>';
     var bw = $('bndWrap'); if (bw) bw.hidden = false;
+  }).catch(function () {});
+  /* 건물 에너지(있을 때만 — 늦게 와도 됨) */
+  if (o.bld && o.pnu) PC.energy(o.pnu).then(function (en) {
+    var el = $('eng'); if (!el || !en) return;
+    var ms = {}; (en.elec || []).forEach(function (r) { (ms[r[0]] = ms[r[0]] || {}).e = r[1]; }); (en.gas || []).forEach(function (r) { (ms[r[0]] = ms[r[0]] || {}).g = r[1]; });
+    var ks = Object.keys(ms).sort().reverse(); if (!ks.length) return;
+    el.innerHTML = '<p class="h2s" style="margin-top:12px"><b>월 에너지 사용량</b> — 건축HUB 건물에너지정보(건물 전체)</p>' + table(['달', '전기(kWh)', '가스'], ks.map(function (k) { return [dKo(k), ms[k].e != null ? nk(ms[k].e) : '-', ms[k].g != null ? nk(ms[k].g) : '-']; }), false);
   }).catch(function () {});
   /* 아래 단추 */
   var acts = $('acts'); acts.hidden = false;

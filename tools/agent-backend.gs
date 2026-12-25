@@ -988,6 +988,7 @@ function doGet(e) {
   if (act === 'leadConfig') return out(ldDispatch({ action: 'leadConfig' }));      // v77 분양 상담 연결 열림 여부·단가
   if (act === 'guardConfig') return out(jgConfig());                                 // v73 지킴이 열림 여부·가격
   if (act === 'landParcel') return out(landParcel(e.parameter));                  // v83 토지 필지 카드(engine #155)
+  if (act === 'bldEnergy') { const pn = String((e.parameter || {}).pnu || '').replace(/\D/g, ''); const en = /^\d{19}$/.test(pn) ? bldEnergyOf(pn) : null; return out(en ? Object.assign({ ok: true }, en) : { ok: false }); }   // 개별 부동산 상세 — 건물 에너지(건축HUB, 6시간 기억, 저장·기록 없음)
   if (act === 'landAddr') return out(landAddr(e.parameter));                      // v109 주소 → 필지 공적 정보(내 비서 parcel_info)
   if (act === 'landProbe') return out(landProbe(e.parameter));                    // v109 배포 확인(건수만)
   if (act === 'apiProbe') return out(apiProbe());                                 // v117 활용신청 자료 확인(값 없이 상태·칸 이름만)
@@ -14624,7 +14625,7 @@ function landAddr(p) {
     t.bjd = g.pnu.slice(0, 10); t.sgg = g.pnu.slice(0, 5); t.san = g.pnu[10] === '2' ? 1 : 0; t.pnu = g.pnu;   // v195 pnu: 화면이 공시 자료를 새 서버(한국 데이터센터)로 한 번 더 물을 때만 — 저장·기록 없음
     const ws = String(g.label || '').split(/\s+/);
     t.emd = ws.filter(w => /[가-힣0-9](읍|면|동|가|로)$/.test(w) && !/(특별시|광역시|특별자치시|도)$/.test(w)).pop() || '';
-    t.ri = ws.filter(w => /[가-힣]리$/.test(w)).pop() || '';
+    t.ri = ws.filter(w => /^[가-힣][가-힣0-9]*리$/.test(w)).pop() || '';   // '창선1리'처럼 숫자 든 리도
     if (t.bld && t.bx && t.bx.main) { const lw = (t.price && t.price.length) ? t.price[t.price.length - 1][1] : (t.feat && t.feat.lp) || null; if (!t.stdval) { const sv = bldStdVal(t.bx.main, lw || 1000000, +Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy')); if (sv) { sv.locAssumed = !lw; t.stdval = sv; } } }
   }
   if (!t.price && !t.house && !t.feat && !t.rules && !t.bld && !(full && t.sgg)) return { ok: false, err: 'source_down', label: g.label };   // v194 full: 건물 없는 땅은 주소·시군구만으로도 돌려줌(화면이 같은 동네 토지 거래로 답 — 모현읍·홍천 임야 운영 확인)
@@ -14781,7 +14782,10 @@ function apiProbe() {
     apt_energy: 'kaptCode=A10027875&reqDate=' + ym + '&_type=json',
     land_price: 'pnu=1114010300100310000&format=json&numOfRows=1&pageNo=1', land_feat: 'pnu=1114010300100310000&format=json&numOfRows=1&pageNo=1', land_use: 'pnu=1114010300100310000&format=json&numOfRows=1&pageNo=1' };   // v192 서울시청 부지(공공 건물)
   const o = { ok: true, v: 117, at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm') };
-  Object.keys(Q).forEach(k => { const r = apiTry(k, Q[k]); o[k] = { st: r.st, http: r.http || 0, ep: r.ep || '', fields: r.st === 'ok' ? apiFields(r.t) : [], msg: r.msg || '' }; });
+  const key0 = PropertiesService.getScriptProperties().getProperty('DATA_GO_KR_KEY') || '';
+  /* 실패하면 응답 본문 앞부분(키·주소 가림, 태그 뺌 160자)도 — 국가공간정보 HTTP 400 원인 확인(개별 부동산 검색 12/26). 값·개인정보 없는 오류 문구만 */
+  const head = t => { let x = String(t || ''); if (key0) x = x.split(key0).join('***').split(encodeURIComponent(key0)).join('***'); return x.replace(/serviceKey=[^&\s"<]+/gi, 'serviceKey=***').replace(/https?:\/\/\S+/g, '(주소)').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160); };
+  Object.keys(Q).forEach(k => { const r = apiTry(k, Q[k]); o[k] = { st: r.st, http: r.http || 0, ep: r.ep || '', fields: r.st === 'ok' ? apiFields(r.t) : [], msg: r.msg || '' }; if (r.st !== 'ok' && r.t) o[k].head = head(r.t); });
   try { C.put('apiprobe', JSON.stringify(o), 600); } catch (e) {}
   return o;
 }

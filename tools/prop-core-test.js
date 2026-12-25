@@ -94,6 +94,20 @@ const check = (name, ok, got) => { n++; if (!ok) { fail++; console.log('실패:'
     check('⑥-3 AI 근거에 이 건물 실거래', v && v.건수 >= 4 && v.최근.every(r => r.위치 === 'exact'), Bv && Bv.pre && Bv.pre.r.value);
     check('⑥-3 AI 근거에 지번 없음', !/12-3/.test(JSON.stringify(Bv.pre))); }
 
+  /* ⑥-4 2단계: 동네 토지 묶음 · 생활시설 · 에너지 */
+  { const EL = { loadNR: async (f, c) => f === 'land' && c === '99999' ? { to: '202611', pfrom: '202312', e: { '가상동': { pj: { 대: [30, 1000000, 1200000, 1500000, 2000000, 0, null], 임야: [5, 1000, 2000, 3000, 4000, 1, 2000], 전: [0, null, null, null, null, 0, null] }, y: { 대: [[2024, 10, 1100000], [2025, 12, 1200000], [2026, 2, 999]] } } } } : null,
+      loadAux: async p => p === 'poi/s01' ? { st: [['가상역', 127.101, 37.5, '가상선'], ['먼역', 128.5, 37.5, '먼선']], sc: [['가상중학교', 127.1, 37.502]], at: {} } : null };
+    const la = await P.landArea(EL, '99999', '가상동', '대');
+    check('⑥-4 토지 묶음: 지목 그래프(3건 미만 해 뺌)·거래 많은 지목 순·값 없는 지목 뺌', la && la.series.length === 2 && la.rows.map(r => r.jimok).join() === '대,임야', la);
+    check('⑥-4 토지 묶음: 없는 동이면 null', (await P.landArea(EL, '99999', '나상동', '대')) === null);
+    const lf = await P.nearLife(EL, 's01', [127.1, 37.5]);
+    check('⑥-4 생활시설: 3km 안 역·중학교만', lf && lf.st.length === 1 && lf.st[0].n === '가상역' && lf.sc.length === 1, lf);
+    check('⑥-4 에너지: 시험 창구', (await P.energy('9999910100100120003', { bldEnergy: async () => ({ ok: true, elec: [['202610', 100]] }) })).elec[0][1] === 100);
+    check('⑥-4 서버 bldEnergy 동작', /act === 'bldEnergy'/.test(fs.readFileSync(path.join(__dirname, '..', 'tools/agent-backend.gs'), 'utf8'))); }
+
+  { const o6 = await P.get('가상군 가상읍 가상1리 12-3', Object.assign({}, E2, { loadNR: async (f, c) => f === 'villa' && c === '99999' ? { b: [{ n: '리빌라', d: '가상읍 가상1리', j: '12-3', tr: [['20260105', 30000, 50, 20, '3', 0]] }] } : null, landAddrFull: async () => Object.assign({}, base, { label: '가상군 가상읍 가상1리 12-3', emd: '가상읍', ri: '' }) }));
+    check('⑥-5 숫자가 든 리(가상1리)도 이 건물 실거래', o6.ok && o6.ri === '가상1리' && o6.exact && o6.exact.rows.length === 1, o6.ri); }
+
   /* ⑦ 코드 연결 */
   const rd = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const gs = rd('tools/agent-backend.gs');

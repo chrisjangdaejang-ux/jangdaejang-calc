@@ -137,6 +137,36 @@
   }
   function hav(a, b) { const t = x => x * Math.PI / 180, dLa = t(b[1] - a[1]), dLo = t(b[0] - a[0]); const h = Math.sin(dLa / 2) ** 2 + Math.cos(t(a[1])) * Math.cos(t(b[1])) * Math.sin(dLo / 2) ** 2; return Math.round(2 * 6371000 * Math.asin(Math.sqrt(h))); }
 
+  /* ---------- 4-2. 이 동네 토지 거래 묶음(공개 land/{구}.json — 읍·면·동 × 지목, 거래 한 건씩 아님) ----------
+     y[지목] = [[연도, 거래 수, ㎡당 가운데값]] · pj[지목] = 최근 3년 [일반 거래 수, 25%, 가운데, 75%, 90%, 지분 거래 수, 지분 가운데](원/㎡, 거래 적으면 null) */
+  async function landArea(E, code, emd, jimok) {
+    if (!E || !E.loadNR || !/^\d{5}$/.test(String(code || '')) || !emd) return null;
+    const doc = await Promise.resolve(E.loadNR('land', code)).catch(() => null);
+    const e = doc && doc.e && doc.e[emd]; if (!e) return null;
+    const pj = e.pj || {}, ks = Object.keys(pj).filter(k => Array.isArray(pj[k]) && pj[k][2] > 0).sort((a, b) => pj[b][0] - pj[a][0]);
+    const jm = jimok && (e.y || {})[jimok] ? jimok : '';
+    const ser = jm ? (e.y[jm] || []).filter(r => Array.isArray(r) && r[2] > 0 && r[1] >= 3).slice(-10).map(r => [String(r[0]), r[1], r[2]]) : [];
+    return { emd, jimok: jm, series: ser, rows: ks.slice(0, 6).map(k => ({ jimok: k, n: pj[k][0], q1: pj[k][1], med: pj[k][2], q3: pj[k][3] })), from: String(doc.pfrom || ''), to: String(doc.to || ''), src: doc.src || '국토교통부 토지 매매 실거래' };
+  }
+
+  /* ---------- 4-3. 생활시설(공개 poi/sNN.json — 지하철역·중학교 위치) ---------- */
+  async function nearLife(E, sid, xy) {
+    if (!E || !E.loadAux || !/^s\d\d$/.test(String(sid || '')) || !okXY(xy)) return null;
+    const d = await Promise.resolve(E.loadAux('poi/' + sid)).catch(() => null); if (!d) return null;
+    const nn = (L, n, r) => (L || []).filter(x => Array.isArray(x) && +x[1] > 0).map(x => ({ n: x[0], line: x[3] || '', dm: hav(xy, [+x[1], +x[2]]) })).filter(x => x.dm <= r).sort((a, b) => a.dm - b.dm).slice(0, n);
+    const st = nn(d.st, 3, 3000), sc = nn(d.sc, 2, 3000);
+    return st.length || sc.length ? { st, sc, at: d.at || {}, src: d.src || {} } : null;
+  }
+
+  /* ---------- 4-4. 건물 에너지(서버 bldEnergy — 건축HUB 건물에너지정보, 최근 6개월 전기·가스) ---------- */
+  async function energy(pnu, E) {
+    if (E && typeof E.bldEnergy === 'function') return E.bldEnergy(pnu);
+    if (typeof fetch !== 'function' || typeof window === 'undefined' || !/^\d{19}$/.test(String(pnu || ''))) return null;
+    const r = await fetch(API0() + '?action=bldEnergy&pnu=' + pnu).catch(() => null);
+    const j = r && r.ok ? await r.json().catch(() => null) : null;
+    return j && j.ok && (j.elec || j.gas) ? j : null;
+  }
+
   /* ---------- 5. 한 번에 ---------- */
   /** q(지번·도로명 글 또는 {xy}) → 상세 묶음. E: loadNR(공개 자료) · ixP · today · landAddrFull/landXY/vwLand/vwBound(시험) · future(미래 계획 자료 D) */
   async function get(q, E) {
@@ -149,7 +179,7 @@
     const label = String(j0.label || P.addr || '');
     let B = null; try { B = await A.build(label + ' 시세', E2, { noProp: 1 }); } catch (e) { B = null; }   // noProp: 이 건물 실거래는 아래에서 직접(두 번 읽지 않게)
     const j = (B && B.j) || j0, pp = pnuParts(j.pnu), sgg = (pp && pp.sgg) || j.sgg || '';
-    const out = { ok: true, label: label.replace(SIDO_RX, ''), full: label, road: String(j.road || '').replace(SIDO_RX, ''), pnu: pp ? j.pnu : '', jibun: pp ? pp.jibun : '', sgg, emd: j.emd || '', ri: j.ri || '',
+    const out = { ok: true, label: label.replace(SIDO_RX, ''), full: label, road: String(j.road || '').replace(SIDO_RX, ''), pnu: pp ? j.pnu : '', jibun: pp ? pp.jibun : '', sgg, emd: j.emd || '', ri: j.ri || (String(j.label || '').split(/\s+/).filter(w => /^[가-힣][가-힣0-9]*리$/.test(w)).pop() || ''),   // '창선1리'처럼 숫자가 든 리(서버 ri 는 글자만 받음 — 전국 시험 충남 서천)
       xy: okXY(j.xy) ? j.xy : (P.xy || null), asOf: j.asOf || '', many: !!j.many };
     /* 공적 정보 */
     const bx = j.bx || {}, b = bx.main || j.bld || null, f = j.feat || {};
@@ -198,6 +228,10 @@
     out.nearEst = [];
     if (out.xy && !unitBld && /^(bldg|indu|land|house)$/.test(kindAP) && E.loadNR) { const bd = await Promise.resolve(E.loadNR('bmap', sgg)).catch(() => null); out.nearEst = nearEst(bd, out.xy, 300); }
     out.LOC_T = LOC_T; out.AMT_T = AMT_T;
+    /* 이 동네 토지 거래 묶음(땅·건물 필지 — 지목을 알면 그 지목, 건물이면 '대') · 생활시설 */
+    out.landArea = (!unitBld || kindAP === 'land') ? await landArea(E, sgg, out.emd, (out.land && out.land.jimok) || (kindAP === 'land' ? '' : '대')).catch(() => null) : null;
+    let sid = ''; try { const IX = E.ix || (E.ixP ? await E.ixP() : null), g = IX && IX.sgg && IX.sgg[sgg], sd = g && (IX.sido || []).find(x => x.name === g.sido); sid = sd ? sd.id : ''; } catch (e) {}
+    out.life = out.xy ? await nearLife(E, sid, out.xy).catch(() => null) : null;
     return out;
   }
 
@@ -208,10 +242,12 @@
     return { 지역: String(o.label || '').replace(/\s*(산\s*)?\d.*$/, '') + '(번지 가림)', 종류: o.kind, 건물: o.bld ? { 주용도: o.bld.use, 연면적: o.bld.area, 대지: o.bld.plat, 건폐율: o.bld.bc, 용적률: o.bld.vl, 사용승인: o.bld.year, 층: o.bld.floors } : null,
       이_건물_확정_실거래: ex.slice(0, 8).map(r => ({ 구분: r.deal, 계약일: r.date, 금액: r.amt || null, 보증금: r.dep || null, 월세: r.rent || null, 전용: r.area, 위치: LOC_T[r.loc] || '' })),
       근처_추정_위치_거래: (o.nearEst || []).slice(0, 5).map(r => ({ 계약일: r.date, 금액: r.amt, 대지: r.land, 연면적: r.area, 용도: r.use, 거리_m: r.dm, 금액_구분: '국토교통부 신고 실거래', 위치_구분: '추정 위치(이 필지 거래로 붙이지 않음)' })),
-      공시지가: o.lp.slice(-5), 주의: '통건물·단독·공장·토지의 주변 거래는 이 필지 거래가 아님(국토교통부가 지번을 가림)' };
+      공시지가: o.lp.slice(-5),
+      동네_토지_거래_묶음: o.landArea && o.landArea.rows.length ? { 범위: o.landArea.emd + ' 최근 3년(거래 한 건씩 아님)', 단위: '원/㎡', 지목별: o.landArea.rows.map(r => ({ 지목: r.jimok, 거래: r.n, 가운데: r.med })) } : null,
+      가까운_역: o.life && o.life.st.length ? o.life.st.map(x => ({ 역: x.n, 노선: x.line, 직선_m: x.dm })) : null, 주의: '통건물·단독·공장·토지의 주변 거래는 이 필지 거래가 아님(국토교통부가 지번을 가림)' };
   }
 
-  const API = { parseQ, pnuParts, normJ, dongOk, exactTrades, confirmedTrades, nearEst, saleTrend, nearPlans, bound, get, brief, LOC_T, AMT_T };
+  const API = { parseQ, pnuParts, normJ, dongOk, exactTrades, confirmedTrades, nearEst, landArea, nearLife, energy, saleTrend, nearPlans, bound, get, brief, LOC_T, AMT_T };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_PROP = API;
 })(typeof window !== 'undefined' ? window : globalThis);
