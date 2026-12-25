@@ -32,6 +32,9 @@
 
   /** 공개 자료의 가린 지번('6**')을 화면 굵은 글씨 표시(**)와 헷갈리지 않는 전각 별표로('6＊＊') — 대표 12/18 21:57 '6\\*\\*'로 깨져 보임 */
   const mj = j => String(j || '').replace(/\*/g, '＊');
+  /** 지번을 보여 줄 종류(12/25 사용자 점검 #654-8: 상가 답에 지번 '역삼동 7＊＊-＊＊'가 그대로 — 지도 카드는 '지번은 보여 드리지 않아요'):
+      국토교통부가 가리거나 일부만 공개하는 상가·건물·공장·토지·단독·다가구는 비서 답에서도 지번을 빼요. 빌라·오피스텔(공개 지번)은 그대로 */
+  const SHOWJ = kind => kind === 'villa' || kind === 'offi';
   /** 질문 속 기간 → 열쇠(대표 12/18 22:10 상식 시험: '올해·최근 3개월·작년'을 물어도 늘 최근 12개월로 찾던 것).
       'm3' 최근 3개월 · 'ty' 올해 · 'ly' 작년 · 'lly' 재작년 · 'y2025' 그해 · 'ym202605' 그달 · 'pm' 지난달 · '' 말 안 함(기본 최근 1년) */
   function periodKey(t) {
@@ -121,7 +124,7 @@
     return { rows, shares, oldest, n: tr.length };
   }
   function commLine(r, kind) {
-    const where = `${r.g} ${r.d}${r.j && r.j !== '*' ? ' ' + mj(r.j) : ''}`.trim();
+    const where = `${r.g} ${r.d}${SHOWJ(kind) && r.j && r.j !== '*' ? ' ' + mj(r.j) : ''}`.trim();
     const sz = kind === 'building' ? [r.la ? `대지 ${sq(r.la)}㎡` : '', r.ba ? `건물 ${sq(r.ba)}㎡` : '', r.tot ? `연면적 ${num(r.tot)}㎡(건축물대장 추정)` : ''] : [r.ba ? `${kind === 'factory' ? '건물' : '전용'} ${sq(r.ba)}㎡` : '', r.fl != null && r.fl !== '' ? `${r.fl}층` : ''];
     if (r.multi > 1 && kind !== 'building') sz.push(`같은 날 ${r.multi}개 호실 일괄 거래(금액은 신고된 그대로)`);
     return [where, [r.use, r.lu].filter(Boolean).join(' · '), sz.filter(Boolean).join(' · '), won(r.amt) + (r.ppy ? ` (${KINDS[kind].unit} ${won(r.ppy)})` : ''), `${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}${r.direct ? ' · 직거래' : ''}`].filter(Boolean).join(' — ');
@@ -201,7 +204,7 @@
     const list = cand.filter(r => r.amt > 0 && (lo ? (r.share || !r._hi) : (!r.share && (r._hi || false)))).sort((a, b) => lo ? a.amt - b.amt : metric === 'pp' ? (b._p || 0) - (a._p || 0) : b.amt - a.amt).slice(0, 3);
     const per = kind === 'building' || kind === 'house' ? '대지 ㎡당' : kind === 'villa' || kind === 'offi' ? '전용 ㎡당' : '㎡당';
     return list.map(r => {
-      const where = `${r.g} ${r.d}${r.n && typeof r.n === 'string' ? ' ' + r.n : r.j ? ' ' + mj(r.j) : ''}`.trim();
+      const where = `${r.g} ${r.d}${r.n && typeof r.n === 'string' ? ' ' + r.n : SHOWJ(kind) && r.j ? ' ' + mj(r.j) : ''}`.trim();
       const sz = [r.la ? `대지 ${sq(r.la)}㎡` : '', r.ba ? `${kind === 'shop' ? '전용' : '건물'} ${sq(r.ba)}㎡` : '', r.a ? `전용 ${sq(r.a)}㎡` : ''].filter(Boolean).join(' · ');
       const when = r.dt ? `${String(r.dt).length >= 8 ? ymd8(r.dt) : ymKo(r.dt)} 계약` : '';
       const bk = r.j ? big[[String(r.dt).slice(0, 8), r.g, r.d, r.j].join('|')] : 0;
@@ -272,7 +275,7 @@
     } else {
       lines = pick.map((r, i) => `${off + i + 1}. ` + (K.f === 'comm' ? commLine(r, kind) : kind === 'offi' ? `${r.g} ${r.d} ${r.n || mj(r.j)} — 전용 ${sq(r.a)}㎡ 약 ${won(r.amt)} (전용 3.3㎡당 ${won(r.ppy)}) — ${ymKo(r.dt)} 시세${r.by ? ` · ${r.by}년 준공` : ''}`
         : kind === 'villa' ? `${r.g} ${r.d} ${r.n || mj(r.j)} (${r.t}) — 전용 ${sq(r.a)}㎡${r.l ? ` · 대지권 ${sq(r.l)}㎡` : ''} ${won(r.amt)}${r.ppy ? ` (대지지분 3.3㎡당 ${won(r.ppy)})` : ''} — ${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}`
-        : `${r.g} ${r.d}${r.j ? ' ' + mj(r.j) : ''} ${r.t} — 연면적 ${sq(r.ba)}㎡ · 대지 ${sq(r.la)}㎡ ${won(r.amt)}${r.ppy ? ` (대지 3.3㎡당 ${won(r.ppy)})` : ''} — ${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}`));
+        : `${r.g} ${r.d} ${r.t} — 연면적 ${sq(r.ba)}㎡ · 대지 ${sq(r.la)}㎡ ${won(r.amt)}${r.ppy ? ` (대지 3.3㎡당 ${won(r.ppy)})` : ''} — ${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}`));
       /* 1년 최고가 거래(sum.hi1)는 최근 300건 밖일 수 있어 따로 밝힘(12/12 대표 7문 — '8월 14일 이후'라면서 7월 거래가 1위라 모순으로 채점) */
       const pw = P ? `물어보신 기간 ${P.label}` : `최근 1년(${ymKo(from)}~${ymKo(to)})`;
       const span = K.f === 'comm' || kind === 'house' ? (oldest && oldest.slice(0, 6) > from ? `${pw} 계약 가운데 구마다 최근 신고 ${kind === 'house' ? 30 : 300}건(${ymd8(oldest)} 이후)${K.f === 'comm' && kind !== 'factory' && !P ? '과 1년 최고가 거래' : ''}로` : `${pw} 계약`) : kind === 'offi' ? `최근 3개월 안 시세(월별 ㎡당 중간값 × 대표 전용면적)${P ? ` — 오피스텔은 최근 3개월 시세만 있어 물어보신 기간(${P.label}) 대신 이 값으로` : ''}` : `${pw} 계약`;
@@ -299,7 +302,7 @@
     if (/건물|빌딩|꼬마|상업용|통건물/.test(t)) return 'building';
     return '';
   }
-  const API = { KINDS, rank, kindOf, won, dropOdd, mj, unitLike, periodKey, periodRange };
+  const API = { KINDS, rank, kindOf, won, dropOdd, mj, SHOWJ, unitLike, periodKey, periodRange };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_NONRES = API;
 })(typeof window !== 'undefined' ? window : globalThis);
