@@ -169,6 +169,8 @@
         r.onerror = e => {
           const c = e && e.error;
           if (c === 'not-allowed' || c === 'service-not-allowed' || c === 'audio-capture') {
+            /* 아이폰 사파리: 이어 듣기(다시 시작)는 누름 없이 막힐 수 있음('not-allowed'·'service-not-allowed') — 이미 들은 말이 있으면 버리지 않고 거기서 끝(글은 입력칸에 남음) */
+            if (restarts > 0 || text()) { ended = true; return; }
             if (done) return; done = true; ended = true; listen.cur = null; listen.ctl = null;
             reject(new Error(c === 'audio-capture' ? '마이크를 찾지 못했어요. 마이크가 연결돼 있는지 확인하거나 글로 적어 주세요.' : DENIED));
           }
@@ -207,7 +209,7 @@
     + '.jv-ok ul{margin:0;padding-left:18px}.jv-ok li{margin:4px 0}.jv-ok-s{font-size:12.5px;color:#6b7684;margin:8px 0 0}.jv-ok-b{display:flex;gap:8px;margin-top:10px}'
     + '.jv-ok-b button{font:inherit;font-weight:800;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #d1d6db;background:#fff;cursor:pointer}.jv-ok-b button[data-ok="1"]{background:#1f5fd6;color:#fff;border-color:#1f5fd6}'
     
-    + '.jv-live{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 10px;border-radius:12px;background:#eaf1ff;color:#1f3f8a;font-size:13.5px;font-weight:700}.jv-live[hidden]{display:none}.jv-lt{flex:1 1 160px;min-width:0}.jv-dot{width:10px;height:10px;border-radius:50%;background:#e5484d;flex:none;animation:jvp2 1s infinite}@keyframes jvp2{50%{opacity:.35}}.jv-send,.jv-cancel{font:inherit;font-size:14px;font-weight:800;min-height:44px;min-width:64px;padding:0 14px;border-radius:12px;cursor:pointer}.jv-send{border:0;background:#1f5fd6;color:#fff}.jv-cancel{border:1px solid #c9d8f5;background:#fff;color:#4e5968}@media(max-width:480px){.jv-swap.jv-st-empty>button[type=submit],.jv-swap.jv-st-busy>button[type=submit],.jv-swap.jv-st-text>.jv-mic{display:none!important}.jv-swap>.jv-mic,.jv-swap>button[type=submit]{width:64px!important;min-width:64px!important;padding:0!important;min-height:44px;border-radius:22px;flex:none}}.jv-in{flex-basis:100%;order:9;margin-top:2px}.jv-in:not(.act){display:none}.jv-in .jv-ok{flex-basis:100%}.jv-in .jv-lab{display:none}.jv-note{flex-basis:100%;font-size:12.5px;line-height:1.5;color:var(--sub2,#6b7684)}.jv-msg{flex-basis:100%;font-size:13.5px;color:#c2410c;font-weight:700}.jv-msg:empty{display:none}';
+    + '.jv-live{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 10px;border-radius:12px;background:#eaf1ff;color:#1f3f8a;font-size:13.5px;font-weight:700}.jv-live[hidden]{display:none}.jv-lt{flex:1 1 160px;min-width:0}.jv-dot{width:10px;height:10px;border-radius:50%;background:#e5484d;flex:none;animation:jvp2 1s infinite}@keyframes jvp2{50%{opacity:.35}}.jv-send,.jv-cancel{font:inherit;font-size:14px;font-weight:800;min-height:44px;min-width:64px;padding:0 14px;border-radius:12px;cursor:pointer}.jv-send{border:0;background:#1f5fd6;color:#fff}.jv-cancel{border:1px solid #c9d8f5;background:#fff;color:#4e5968}@media(max-width:480px){.jv-swap.jv-st-empty>button[type=submit],.jv-swap.jv-st-busy>button[type=submit],.jv-swap.jv-st-text>.jv-mic{display:none!important}.jv-swap>.jv-mic,.jv-swap>button[type=submit]{width:64px!important;min-width:64px!important;padding:0!important;min-height:44px;border-radius:22px;flex:none}}.jv-in{flex-basis:100%;order:9;margin-top:2px}.jv-in:not(.act){display:none}.jv-in .jv-ok{flex-basis:100%}.jv-in .jv-lab{display:none}.jv-more{font:inherit;font-size:13.5px;font-weight:800;min-height:44px;padding:0 14px;border-radius:12px;border:1.5px solid #c9d8f5;background:#fff;color:#1f5fd6;cursor:pointer}.jv-more[hidden]{display:none}.jv-note{flex-basis:100%;font-size:12.5px;line-height:1.5;color:var(--sub2,#6b7684)}.jv-msg{flex-basis:100%;font-size:13.5px;color:#c2410c;font-weight:700}.jv-msg:empty{display:none}';
   function css(doc) { if (doc.getElementById('jvCss')) return; const s = doc.createElement('style'); s.id = 'jvCss'; s.textContent = CSS; doc.head.appendChild(s); }
   const MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>';
 
@@ -230,11 +232,11 @@
     const bar = doc.createElement('div'); bar.className = 'jv-bar';
     bar.innerHTML = '<div class="jv-live" hidden><span class="jv-dot" aria-hidden="true"></span><span class="jv-lt">듣고 있어요… 말을 다 하면 [보내기]를 눌러 주세요</span><button type="button" class="jv-send">보내기</button><button type="button" class="jv-cancel">취소</button></div>'
       + (can ? `<span class="jv-lab">말로 물으면</span><span class="jv-seg" role="group" aria-label="답 방식"><button type="button" data-m="both">소리+글로 답하기</button><button type="button" data-m="text">글로만 답하기</button></span>${canSpeak() ? '<button type="button" class="jv-stop" hidden>소리 멈추기</button>' : ''}` : '')
-      + '<span class="jv-msg" role="status" aria-live="polite"></span>';
+      + '<span class="jv-msg" role="status" aria-live="polite"></span>' + (can ? '<button type="button" class="jv-more" hidden>이어서 말하기</button>' : '');
     if (o.barInside) { bar.classList.add('jv-in'); o.form.appendChild(bar); } else (o.barAfter || o.form).insertAdjacentElement('afterend', bar);
     const q = s => bar.querySelector(s);
-    const seg = bar.querySelectorAll('[data-m]'), stopB = q('.jv-stop'), msg0 = q('.jv-msg'), live = q('.jv-live'), sendB = q('.jv-send'), cancelB = q('.jv-cancel');
-    let used = false, busy = false, REQ = 0, PEND = 0, AFTER = null;   // PEND: 말로 넣은 글이 입력칸에 있고 아직 안 보냄 · AFTER: 듣기가 끝나면 할 일(send)
+    const seg = bar.querySelectorAll('[data-m]'), stopB = q('.jv-stop'), msg0 = q('.jv-msg'), live = q('.jv-live'), sendB = q('.jv-send'), cancelB = q('.jv-cancel'), moreB = q('.jv-more');
+    let used = false, busy = false, REQ = 0, PEND = 0, AFTER = null, USTOP = 0;   // PEND: 말로 넣은 글이 입력칸에 있고 아직 안 보냄 · AFTER: 듣기가 끝나면 할 일(send)
     const cl = (el, k, on) => { if (!el || !el.classList) return; if (on) el.classList.add(k); else el.classList.remove(k); };
     const paintBar = () => cl(bar, 'act', !!(msg0 && msg0.textContent) || used || busy || (ask && !ask.hidden));
     const msg = { set textContent(t) { if (msg0) msg0.textContent = t; paintBar(); }, get textContent() { return msg0 ? msg0.textContent : ''; } };
@@ -278,7 +280,7 @@
     };
     /* 보내기: 말로 넣은 글이면 onVoice 로(기존 보내기와 같은 처리 + 답 읽기) */
     async function sendVoice(v) {
-      v = String(v || '').trim(); PEND = 0; msg.textContent = '';
+      v = String(v || '').trim(); PEND = 0; if (moreB) moreB.hidden = true; msg.textContent = '';
       if (!v) return;
       const my = ++REQ;
       if (root.jdjStat) try { root.jdjStat('feature_use', { feature: 'voice_ask', from: o.from || '', mode: mode() }); } catch (e) {}
@@ -289,9 +291,9 @@
     }
     btn.addEventListener('click', async e => {
       if (e && e.preventDefault) e.preventDefault();
-      if (busy) { AFTER = null; stopListen(); return; }      // 다시 누르면 듣기만 멈춤 — 글은 입력칸에 남김
+      if (busy) { AFTER = null; USTOP = 1; stopListen(); return; }      // 다시 누르면 듣기만 멈춤 — 글은 입력칸에 남김
       if (!consented(extAI(o.from))) { showConsent(); return; }
-      stop(); PEND = 0; AFTER = null; msg.textContent = '';
+      const pend0 = PEND; stop(); PEND = 0; AFTER = null; USTOP = 0; if (moreB) moreB.hidden = true; msg.textContent = '';
       if (mode() === 'both') unlock();
       ls.set(NK, '1');
       used = true; setBusy(true);
@@ -305,17 +307,20 @@
       const act = AFTER; AFTER = null;
       setBusy(false);
       if (cancelled || act === 'cancel') { o.input.value = before; PEND = 0; paintSwap(); msg.textContent = act === 'cancel' ? '말한 내용을 지웠어요.' : ''; return; }
-      if (!text) { o.input.value = before; paintSwap(); return; }
+      if (!text && act === 'send' && before) { o.input.value = before; msg.textContent = ''; if (typeof o.onVoice === 'function') sendVoice(before); else { PEND = 0; try { if (o.form.requestSubmit) o.form.requestSubmit(); } catch (e2) {} } return; }   // 이어 말하다 새 말 없이 [보내기] → 앞 글 그대로 보냄
+      if (!text) { o.input.value = before; PEND = before ? pend0 : 0; if (before && moreB && pend0) moreB.hidden = false; if (before && !USTOP) msg.textContent = '새로 들린 말이 없어요. 다 됐으면 [보내기]를 눌러 주세요.'; paintSwap(); return; }
       put(text);
       if (act === 'send') { const v = o.input.value; if (typeof o.onVoice === 'function') { sendVoice(v); } else { PEND = 0; try { o.form.requestSubmit ? o.form.requestSubmit() : null; } catch (e2) {} } return; }
-      PEND = 1;
-      msg.textContent = '듣기를 멈췄어요. 고칠 곳이 있으면 고친 뒤 [보내기]를 눌러 주세요.';
+      PEND = 1; if (moreB) moreB.hidden = false;
+      /* 이용자가 멈추지 않았는데 끝남 = 브라우저가 이어 듣기를 막음(아이폰 사파리 등) — 글은 남기고 [이어서 말하기]로 다시 누르게 */
+      msg.textContent = USTOP ? '듣기를 멈췄어요. 고칠 곳이 있으면 고친 뒤 [보내기]를 눌러 주세요.' : '말이 잠시 끊겨 듣기가 멈췄어요. 이어서 말하려면 [이어서 말하기]를, 다 됐으면 [보내기]를 눌러 주세요.';
       if (!coarse()) try { o.input.focus({ preventScroll: true }); const n = o.input.value.length; if (o.input.setSelectionRange) o.input.setSelectionRange(n, n); } catch (e3) {}
     });
-    if (sendB) sendB.addEventListener('click', e => { if (e && e.preventDefault) e.preventDefault(); if (!busy) return; AFTER = 'send'; stopListen(); });
-    if (cancelB) cancelB.addEventListener('click', e => { if (e && e.preventDefault) e.preventDefault(); if (!busy) return; AFTER = 'cancel'; cancelListen(); });
+    if (moreB) moreB.addEventListener('click', e => { if (e && e.preventDefault) e.preventDefault(); moreB.hidden = true; if (!busy) btn.click(); });
+    if (sendB) sendB.addEventListener('click', e => { if (e && e.preventDefault) e.preventDefault(); if (!busy) return; AFTER = 'send'; USTOP = 1; stopListen(); });
+    if (cancelB) cancelB.addEventListener('click', e => { if (e && e.preventDefault) e.preventDefault(); if (!busy) return; AFTER = 'cancel'; USTOP = 1; cancelListen(); });
     /* 입력칸을 비우면 말로 넣은 글이 아님 */
-    if (o.input.addEventListener) o.input.addEventListener('input', () => { if (!busy && !String(o.input.value || '').trim()) { PEND = 0; if (msg.textContent) msg.textContent = ''; } });
+    if (o.input.addEventListener) o.input.addEventListener('input', () => { if (!busy && !String(o.input.value || '').trim()) { PEND = 0; if (moreB) moreB.hidden = true; if (msg.textContent) msg.textContent = ''; } });
     /* 원래 [보내기]·Enter: 듣는 중이면 [보내기](듣기 끝내고 보냄)와 같게, 말로 넣은 글이면 onVoice 로. 다른 보내기 처리보다 먼저(capture) 받음 */
     o.form.addEventListener('submit', e => {
       if (busy) { e.preventDefault(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); AFTER = 'send'; stopListen(); return; }

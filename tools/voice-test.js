@@ -57,7 +57,7 @@ t(/JDJ_VOICE\.attach\(\{ form: el\.querySelector\('form'\), input: inp, from: o\
 t(/JDJ_VOICE\.attach\(\{ form: f, input: q, from/.test(a), '단지 찾기 칸 연결');
 for (const f of ['index.html', 'mine/index.html', 'solve/index.html']) {
   const h = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const iv = h.indexOf('voice.js?v=11'), ic = h.indexOf('config.js?v='), ia = Math.min(...['ask.js?v=', 'guide.js?v='].map(k => h.indexOf(k)).filter(i => i >= 0));
+  const iv = h.indexOf('voice.js?v=12'), ic = h.indexOf('config.js?v='), ia = Math.min(...['ask.js?v=', 'guide.js?v='].map(k => h.indexOf(k)).filter(i => i >= 0));
   t(iv > ic && iv < ia, f + ': voice.js 는 config 다음, ask/guide 앞');
 }
 t(/if \(tok !== REQ \|\| doc\.hidden \|\| mode\(\) !== 'both'/.test(src) && /speakFor\(my, say\)/.test(src) && /if \(doc\.hidden\) \{ REQ\+\+; stop\(\)/.test(src), '화면 숨긴 뒤·새 요청 뒤 끝난 답은 읽지 않음(모든 읽기 경로 공통)');
@@ -73,7 +73,16 @@ t(!/SILENCE|setTimeout\(\(\) => \{ quiet/.test(src), '쉼으로 끝내지 않음
 t(/if \(!ended && Date\.now\(\) - t0 < MAX_MS/.test(src), '브라우저가 스스로 끝내면 다시 시작');
 t(/jv-send/.test(src) && /jv-cancel/.test(src), '듣는 중 [보내기]·[취소]');
 t(!/await o\.onVoice\(text\)/.test(src), '들은 직후 자동 전송 없음');
+// 아이폰 사파리 흉내: 한 마디마다 스스로 끝나고, 누름 없이 다시 시작하면 service-not-allowed — 들은 말은 버리지 않음
+async function safariCase() {
+  let n = 0; const keepR = global.SpeechRecognition;
+  global.SpeechRecognition = function () { const me = this; this.start = () => { n++; const k = n; setTimeout(() => { if (k === 1) { me.onresult({ results: [Object.assign([{ transcript: '가평에' }], { isFinal: true })] }); setTimeout(() => me.onend(), 5); } else { me.onerror({ error: 'service-not-allowed' }); me.onend(); } }, 5); }; this.stop = () => setTimeout(() => me.onend(), 5); this.abort = () => {}; };
+  let got = null, err = null; try { got = await V.listen(() => {}); } catch (e) { err = e.message; }
+  global.SpeechRecognition = keepR;
+  return { got, err, n };
+}
 console.log(`voice: ${ok} ok, ${bad} fail`);
+(async () => { const r = await safariCase(); t(r.got === '가평에' && r.n === 2, '사파리: 이어 듣기가 막혀도(service-not-allowed) 들은 말은 남김', r); console.log('voice(사파리): ' + (r.got === '가평에' ? 'ok' : 'fail ' + JSON.stringify(r))); if (bad) { console.log('voice(사파리) fail'); process.exit(1); } })();
 if (bad) process.exit(1);
 
 /* 음성 2차: 단지 1곳 요약 카드(실거래 사실만, 전망 없음) */
