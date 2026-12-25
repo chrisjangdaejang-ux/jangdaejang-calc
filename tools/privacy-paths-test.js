@@ -31,14 +31,15 @@ check('1장: 의견 보내기 행', /<tr id="report">/.test(pv) && /기기 가�
 const gs = rd('tools/agent-backend.gs');
 const keep = (/RPT_KEEP_DAYS = (\d+)/.exec(gs) || [])[1];
 check('2장: 의견 보내기 보관 기간 = 서버 RPT_KEEP_DAYS(' + keep + '일)', keep && new RegExp('의견 보내기: 받은 날부터 ' + keep + '일').test(pv));
-check('3장: 의견 보내기 보관(Google)·개발 저장소·AI 개발 도구 위탁', /의견 보내기 글·캡처 사진 보관/.test(pv) && /<tr id="rptdev">/.test(pv));
+check('3장: 의견 보내기 보관(Google)', /의견 보내기 글·캡처 사진 보관/.test(pv));
+check('2장: 개발 저장소에는 접수번호·유형·화면 이름만(대표 12/26 05:02) — tools/report-sync.js 이슈 글과 같음', /개발 저장소\(GitHub\)에는 오류 확인 작업을 위해 접수번호·유형·화면 이름만 옮기고/.test(pv) && !/reports\/shots/.test(rd('tools/report-sync.js')) && !/x\.t\b|x\.q\b/.test(rd('tools/report-sync.js').replace(/\/\*[\s\S]*?\*\//g, '')));
 
 /* 4) 접속 기록 — GitHub Pages·Cloudflare Workers */
 check('3장: Cloudflare 접속 정보 처리', /<td>Cloudflare, Inc\.<\/td>/.test(pv) && /자동 호출 기록을 꺼 두고/.test(pv));
 
 /* 5) 9장 변경 이력·맨 위 공지 */
-check('맨 위 개정 안내(12/26)', /개정 안내\(2026년 12월 26일 공지 · 시행/.test(pv) && /새로 모으는 항목은 없습니다/.test(pv));
-check('9장 변경 이력(12/26)', /변경 이력: 2026년 12월 26일/.test(pv));
+check('맨 위 시행일·개정 안내(12/26 공지·같은 날 시행)', /시행일: 2026년 12월 26일/.test(pv) && /개정 안내\(2026년 12월 26일 공지 · 같은 날 시행/.test(pv) && /공지한 날 바로 시행합니다/.test(pv));
+check('9장 변경 이력(12/26 · 바로 시행 이유)', /변경 이력: 2026년 12월 26일 공지·시행 — 새로 모으는 항목·새로 보내는 곳이 없는/.test(pv));
 
 /* 6) 공개 화면 글에 '변호사 검토 중' 없음(숨긴 초안 칸·내부 주석은 그대로 — 기능을 열기 전 검토 표시) */
 const shown = pv.replace(/<!--[\s\S]*?-->/g, '').replace(/<section[^>]*\bhidden\b[^>]*>[\s\S]*?<\/section>/g, '');
