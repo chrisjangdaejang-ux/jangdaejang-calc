@@ -85,7 +85,7 @@ function device() {
 
   /* wk13 시험 알림 응답 번호 */
   const calls = [];
-  const t = await M.omTest({ GAS_URL: 'x', PUSH_TOKEN: 't', VAPID_PUBLIC_KEY: 'p', VAPID_PRIVATE_KEY: 'k' }, now, { gas: async b => { calls.push(b); return b.action === 'omTestTake' ? { ok: true, take: true, req: 1, items: [{ id: '1b00f6' + 'a'.repeat(26) }] } : { ok: true }; }, sendOne: async () => ({ ok: true, code: 201 }) });
+  const t = await M.omTest({ GAS_URL: 'x', PUSH_TOKEN: 't', VAPID_PUBLIC_KEY: 'p', VAPID_PRIVATE_KEY: 'k' }, now, { gas: async b => { calls.push(b); return b.action === 'omTestTake' ? { ok: true, take: true, single: 1, req: 1, items: [{ id: '1b00f6' + 'a'.repeat(26) }] } : { ok: true }; }, sendOne: async () => ({ ok: true, code: 201 }) });
   const done = calls.find(c => c.action === 'omTestDone');
   check('wk13 시험 알림: 기기마다 푸시 서비스 응답 번호(번호 앞 6자:응답) → omTestDone', t.okN === 1 && done && JSON.stringify(done.codes) === '["1b00f6:201"]', [t, done]);
 

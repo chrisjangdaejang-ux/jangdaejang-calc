@@ -36,7 +36,7 @@ const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(
   const gas = async b => {
     calls.push(b);
     if (b.action === 'pushTestStatus') return { ok: true, ledger: [], log: [{ mid: MID, result: 'gate:ok:other' }] };
-    if (b.action === 'pushOmTargets') return { ok: true, items: [dev] };
+    if (b.action === 'pushOmTargets') return { ok: true, single: 1, items: [dev] };
     if (b.action === 'pushOmLedger') return b.claim ? { ok: true, request: 'cf-1' } : { ok: true };
     return { ok: true };
   };

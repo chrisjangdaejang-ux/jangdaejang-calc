@@ -21,7 +21,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const fake = o => { const calls = []; return { calls, gas: async b => {
     calls.push(b);
     if (b.action === 'pushTestStatus') return { ok: true, ledger: o.ledger || [], log: o.log || [] };
-    if (b.action === 'pushOmTargets') return { ok: true, items: o.items || T, own: 1, noKey: 0 };
+    if (b.action === 'pushOmTargets') return { ok: true, single: 'single' in o ? o.single : 1, items: o.items || T, own: 1, noKey: 0 };
     if (b.action === 'pushOmLedger') { if (b.claim) return 'claim' in o ? o.claim : { ok: true, request: 'cf-9' }; o.ledN = (o.ledN || 0) + 1; return o.ledN <= (o.ledFail || 0) ? null : { ok: true }; }
     if (b.action === 'omTestTake') return o.take || { ok: true, take: false };
     return { ok: true };
@@ -79,10 +79,17 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   f = fake({}); sent = [];
   r = await M.omTest(env, T0 - 15 * 3600e3, { gas: f.gas, sendOne: sendOk(sent) });
   check('③ 요청이 없으면 아무것도 안 보냄(10분 실행마다 서버에 한 번 묻기만)', r.act === 'skip' && r.why === 'none' && sent.length === 0 && f.calls.length === 1);
-  f = fake({ take: { ok: true, take: true, req: 123, items: T.concat([{ id: 'b'.repeat(32), e: 'https://fcm.googleapis.com/fcm/send/2', p: 'x', a: 'y' }]), own: 2, noKey: 1 } }); sent = [];
-  r = await M.omTest(env, T0 - 15 * 3600e3, { gas: f.gas, sendOne: async (t, txt) => { sent.push(JSON.parse(txt)); return t.id[0] === 'a' ? { ok: true } : { ok: false, gone: true }; } });
-  const dn = f.calls.find(x => x.action === 'omTestDone');
-  check('③ 요청이 있으면 08:00 과 같은 길로 시험 알림(t:omt)을 대표 기기에 · 결과 기록', r.act === 'test' && r.okN === 1 && sent.length === 2 && sent[0].t === 'omt' && sent[0].ti === '집예보 비서 시험 알림' && /내일 아침 8시/.test(sent[0].bd) && dn && dn.req === 123 && dn.n === 2 && dn.okN === 1 && dn.gone === 1 && dn.noKey === 1, [r, dn]);
+  f = fake({ take: { ok: true, take: true, single: 1, req: 123, items: T.concat([{ id: 'b'.repeat(32), e: 'https://fcm.googleapis.com/fcm/send/2', p: 'x', a: 'y' }]), own: 2, noKey: 1 } }); sent = [];
+  r = await M.omTest(env, T0 - 15 * 3600e3, { gas: f.gas, sendOne: async (t, txt) => { sent.push(JSON.parse(txt)); return { ok: true }; } });
+  let dn = f.calls.find(x => x.action === 'omTestDone');
+  check('③ wk15 시험 알림도 1대만: 서버가 2대를 주면 한 대에도 안 보내고 결과(0대) 기록', r.act === 'skip' && r.why === 'test_targets_not_one' && sent.length === 0 && dn && dn.n === 0, [r, dn]);
+  f = fake({ take: { ok: true, take: true, req: 123, items: T, own: 1, noKey: 0 } }); sent = [];
+  r = await M.omTest(env, T0 - 15 * 3600e3, { gas: f.gas, sendOne: async (t, txt) => { sent.push(JSON.parse(txt)); return { ok: true }; } });
+  check('③ wk15 예전 서버(single 표시 없음)면 1대여도 안 보냄(혼합 배포 안전)', r.act === 'skip' && sent.length === 0, r);
+  f = fake({ take: { ok: true, take: true, single: 1, req: 123, items: T, own: 1, noKey: 0 } }); sent = [];
+  r = await M.omTest(env, T0 - 15 * 3600e3, { gas: f.gas, sendOne: async (t, txt) => { sent.push(JSON.parse(txt)); return { ok: true }; } });
+  dn = f.calls.find(x => x.action === 'omTestDone');
+  check('③ 요청이 있으면 08:00 과 같은 길로 시험 알림(t:omt)을 정해진 대표 기기 1대에 · 결과 기록', r.act === 'test' && r.okN === 1 && sent.length === 1 && sent[0].t === 'omt' && sent[0].ti === '집예보 비서 시험 알림' && /내일 아침 8시/.test(sent[0].bd) && dn && dn.req === 123 && dn.n === 1 && dn.okN === 1, [r, dn]);
   check('③ 시험은 발송 기록(pushOmLedger)·원고 id 를 쓰지 않음', !f.calls.some(x => x.action === 'pushOmLedger') && !('mid' in sent[0]));
   check('③ 비밀값이 없으면 아무것도 안 함', (await M.omTest({ GAS_URL: 'x' }, T0, {})).why === 'no_secrets');
 

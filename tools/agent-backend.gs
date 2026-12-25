@@ -6,7 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
- * v220 변경 요약 한 줄(engine #132·calc #613 ChatGPT 안전 HOLD 조건 12/25 — v219 는 #622 몫이라 건너뜀): 대표 아침 원고 단일 기기 강제(pushOmPick — 대표 표시+고정 번호 → 대표 표시 1대 → 아니면 0대·multi 경보, 사전 점검 ownerDevicePlan 도 같은 기준) · 처리 중(claimed)·불명(unknown)·접수(accepted) 원고 재청구 금지(명시적 거절 failed 만 세 번까지) · 칸 없이 결과만 쓰기 거절 · 미수신 자동 재발송 끔(ownerResendPlan []·pushOmNoAck resend []). 비용 변화 없음. 되돌리기: v218.
+ * v220 변경 요약 한 줄(engine #132·calc #613 ChatGPT 안전 HOLD 조건 12/25 — v219 는 #622 몫이라 건너뜀): 대표 아침 원고 단일 기기 강제(pushOmPick — 대표 표시+고정 번호 → 대표 표시 1대 → 아니면 0대·multi 경보, 사전 점검 ownerDevicePlan 도 같은 기준) · 처리 중(claimed)·불명(unknown)·접수(accepted) 원고 재청구 금지(명시적 거절 failed 만 세 번까지) · 칸 없이 결과만 쓰기 거절 · 미수신 자동 재발송 끔(ownerResendPlan []·pushOmNoAck resend []). #625 ChatGPT 반례 4건: 원장 손상 시 pushOmLedger·pushTestStatus 거절(fail closed) · 예비 길 retryUnshown 늘 거절 · 같은 id 또는 같은 날 같은 원문 해시면 재청구 거절 · omTestTake 도 single 표시(Worker 가 1대·single 확인). 비용 변화 없음. 되돌리기: v218.
  * v218 변경 요약 한 줄(6차 재확인 독립 판정 12/25 07:33): LLM_SYS_V2 1 — '취득세까지 포함하면?' 같은 이어 묻기는 앞 계산 목표(전세 끼고 필요한 현금)를 유지하고 항목만 더함 · 후보마다 closing_costs(area·apt·jeonse) 결과 cash 그대로 · 전용면적 알면 85㎡ 이하/초과 둘 다 계산 금지 + 직전 답 자료 칸 1,500 → 2,400자. 비용: 입력 소폭 증가(턴당 1원 미만). 되돌리기: v217.
  * v217 변경 요약 한 줄(5차 뒤 운영 확인·ChatGPT 5차 판정 12/25): LLM_SYS_V2 — 예시 계산(example)·통계(stat) 섞지 않기 · 비교는 도구 compare 그대로 · 전세가율 정의 그대로 · 직전 후보 전세(신규 계약 중간값·건수·기간)가 있으면 그 값을 바로 · 없는 후보만 recent_trades(code·dong·apt) · danji_find 는 대화 지역(region)과 함께. 비용 변화 없음(왕복 감소). 되돌리기: v216.
  * v216 변경 요약 한 줄(4차 매트릭스 12/25): LLM_SYS_V2 — 직전 후보 전세·시세는 recent_trades(후보 code·dong·apt)로 바로 · 대화 지역은 이어 씀 · 도구가 하지 않은 처리를 했다고 말하지 않음. 비용 변화 없음. 되돌리기: v215.
@@ -14888,6 +14888,7 @@ function pushOmLedgerPlan(ledger, b, now) {
   const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
   if (!Array.isArray(ledger) || !b || !OWNER_MID.test(String(b.mid || '')) || !/^[a-f0-9]{64}$/.test(String(b.msha || '')) || b.day !== day || String(b.mid).slice(6, 14) !== day.replace(/-/g, '')) return { err: 'message_invalid' };
   const same = x => x && x.mid === b.mid && x.msha === b.msha;
+  const any = x => x && (x.mid === b.mid || (x.msha === b.msha && x.day === day));   // v220 같은 id 또는 같은 원문 해시(새 id 로 같은 글 우회 금지 — ChatGPT #625 반례 3)
   if (ledger.some(x => same(x) && x.status === 'accepted')) return { err: 'message_already_sent' };
   /* v220(12/25 ChatGPT 안전 조건): 접수(accepted)·결과 불명(unknown)·보내는 중(claimed — 시간이 지나도)인 원고는 다시 칸을 잡지 않음(재청구·재발송 금지).
      예전(v172)엔 10분 지난 '보내는 중'을 다시 잡게 해서, 보내다 결과 기록만 못 한 경우 같은 원고가 두 번 갈 수 있었어요.
@@ -14900,16 +14901,19 @@ function pushOmLedgerPlan(ledger, b, now) {
     if (!x) return { err: 'request_not_claimed' };
     return { update: x, status: res, n: n, okN: okN, unk: unk };
   }
-  if (ledger.some(x => same(x) && x.status === 'unknown')) return { err: 'message_unknown' };
-  if (ledger.some(x => same(x) && x.status === 'claimed')) return { err: 'busy' };
-  if (ledger.filter(x => same(x) && x.status === 'failed').length >= 3) return { err: 'retry_limit' };
+  if (ledger.some(x => any(x) && x.status === 'accepted')) return { err: 'message_already_sent' };
+  if (ledger.some(x => any(x) && x.status === 'unknown')) return { err: 'message_unknown' };
+  if (ledger.some(x => any(x) && x.status === 'claimed')) return { err: 'busy' };
+  if (ledger.some(x => x && (x.mid === b.mid || x.msha === b.msha) && x.status && !['failed', 'accepted', 'unknown', 'claimed'].includes(x.status))) return { err: 'ledger_unknown_status' };   // 모르는 상태는 막음
+  if (ledger.filter(x => any(x) && x.status === 'failed').length >= 3) return { err: 'retry_limit' };
   if (b.claim === true) {
     return { entry: { request: 'cf-' + now, sha: 'cf', at: now, day: day, mid: String(b.mid), msha: String(b.msha), status: 'claimed', via: 'cf', n: 0, okN: 0 } };
   }
   return { err: 'request_not_claimed' };
 }
 function pushOmLedger(b) {
-  const P = PropertiesService.getScriptProperties(), now = Date.now(), ledger = ownerTestLedger(P) || [];
+  const P = PropertiesService.getScriptProperties(), now = Date.now(), ledger = ownerTestLedger(P);
+  if (!Array.isArray(ledger)) return { ok: false, err: 'ledger_invalid' };   // v220 원장 손상(읽기 실패)이면 빈 원장으로 보지 않고 거절(fail closed — ChatGPT #625 반례 1)
   const p = pushOmLedgerPlan(ledger, b, now);
   if (p.err) return { ok: false, err: p.err };
   if (b.claim === true) { ledger.push(p.entry); P.setProperty('PUSH_TEST_LEDGER', JSON.stringify(ledger.slice(-60))); return { ok: true, request: p.entry.request }; }   // v172 보내는 중
@@ -15098,7 +15102,8 @@ function ownerTestPlan(b, cfg, rows, ledger, now, day) {
     // 대표가 요청한 미표시 원고 복구: 같은 원고의 확정 접수 1건에 한해 10분 이후 딱 한 번.
     const attempts = ledger.filter(x => x.mid === b.mid || x.msha === b.msha);
     const retry = b.retryUnshown === true && attempts.length === 1 && previous.length === 1 && previous[0].mid === b.mid && previous[0].msha === b.msha && previous[0].day === day && previous[0].status === 'accepted' && !previous[0].shown && now - previous[0].at >= 600000;
-    if (b.retryUnshown === true && !retry) return err('retry_not_allowed');
+    if (b.retryUnshown === true) return err('retry_not_allowed');   // v220 접수된 원고 다시 보내기(예전 대표 명시 복구 길)도 끔 — '접수/불명 재전송 금지'(ChatGPT #625 반례 2). retry 계산은 기록용으로만 남김
+    void retry;
     if (!retry && previous.some(x=>x.mid===b.mid)) return err('message_already_sent');
     if (!retry && previous.some(x=>x.msha===b.msha)) return err('message_text_already_sent');
     msg = { mid: String(b.mid), msha: String(b.msha) };
@@ -15187,7 +15192,7 @@ function omTestTake() {
   const P = PropertiesService.getScriptProperties(), st = omTestGet(P), now = Date.now();
   if (!omTestTakePlan(st, now)) return { ok: true, take: false };
   const t = pushOmTargets(); st.taken = now; P.setProperty('OM_TEST', JSON.stringify(st));
-  return { ok: true, take: true, req: st.req, items: t.items, own: t.own, noKey: t.noKey };
+  return { ok: true, take: true, req: st.req, items: t.items, own: t.own, noKey: t.noKey, single: 1 };   // v220 시험 알림도 pushOmPick 1대(single 표시 — Worker 가 확인)
 }
 function omTestDone(b) {
   const P = PropertiesService.getScriptProperties(), st = omTestGet(P);
@@ -15475,7 +15480,8 @@ function ownerDayPlan(ledger, log, day) {
 }
 /* v97 점검용 상태(인증): 기록(주소 없음)·발송 로그·설정 여부만 */
 function pushTestStatus() {
-  const P = PropertiesService.getScriptProperties(), L = ownerTestLedger(P) || [];
+  const P = PropertiesService.getScriptProperties(), L0 = ownerTestLedger(P), L = L0 || [];
+  if (!Array.isArray(L0)) return { ok: false, err: 'ledger_invalid' };   // v220 원장 손상이면 상태도 '알 수 없음'(Worker 는 status 로 건너뜀)
   return { ok: true, enabled: P.getProperty('PUSH_TEST_ENABLED') === '1', device: /^[a-f0-9]{32}$/.test(String(P.getProperty('PUSH_TEST_DEVICE_ID') || '')), today: ymd(new Date()),
     ledger: L.map(x => ({ day: x.day, at: x.at, status: x.status, mid: x.mid || '', msha: x.msha || '', peek: x.peek || 0, shown: x.shown || 0, shownSha: x.shownSha || '', via: x.via || '', n: +x.n || 0, okN: +x.okN || 0, done: +x.done || 0, recv: +x.recv || 0, recvBy: Array.isArray(x.recvBy) ? x.recvBy.slice(0, 5) : [], noack: +x.noack || 0, to: Array.isArray(x.to) ? x.to.slice(0, 10) : [], resent: +x.resent || 0, rok: +x.rok || 0 })),
     log: parseJ(P.getProperty('OWNER_SEND_LOG'), null) || [],

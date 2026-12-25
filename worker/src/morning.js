@@ -131,7 +131,7 @@ async function fetchJson(url, now) { try { const r = await fetch(url + '?t=' + n
 /** v172 이 원고를 이번 실행에서 보내지 않을 이유: 이미 받음(accepted) · 10분 안에 다른 실행이 보내는 중(claimed) · 원고 내용 검사(owner-gate)의 보류.
     예전엔 '보내는 중'이면 몇 시간이 지나도 막았고(예전 GitHub 길이 칸만 잡고 못 보내면 그날 끝), 서버·기기 문제로 남은 보류 기록(server_…)도 새 길을 막았어요 */
 export function sendSkip(st, om, now) {
-  const same = x => x && x.mid === om.id && x.msha === om.sha256;
+  const same = x => x && (x.mid === om.id || (x.msha === om.sha256 && x.day === om.date));   // wk15 같은 id 또는 같은 원문 해시(새 id 로 같은 글 우회 금지)
   if (st.ledger.some(x => same(x) && x.status === 'accepted')) return 'already_sent';
   /* wk15(12/25 engine #132 안전 조건): 결과 불명(unknown)·보내는 중(claimed — 시간이 지나도)이면 다시 보내지 않음. 예전(wk7)엔 10분 지난 '보내는 중'은 막지 않았어요 */
   if (st.ledger.some(x => same(x) && x.status === 'unknown')) return 'unknown';
@@ -184,8 +184,9 @@ async function ownerMorning(env, now, deps) {
   if (skip) return { act: 'skip', why: skip };
   const tg = await call({ action: 'pushOmTargets' });
   if (!tg || !tg.ok) return { act: 'skip', why: 'targets' };
-  /* wk15 단일 기기 강제: 서버가 정확히 1대를 정해 줬을 때만 보냄 — 0대·2대 이상(예전 v204~v217 서버는 대표 기기 여러 대를 줌)이면 칸도 잡지 않고 안 보냄 */
-  if (!Array.isArray(tg.items) || tg.items.length !== 1) return { act: 'skip', why: 'targets_not_one', n: Array.isArray(tg.items) ? tg.items.length : 0, srv: tg.why || '' };
+  /* wk15 단일 기기 강제: 새 서버(v220 — single:1 표시, 1대 고르기·재청구 금지가 들어간 서버)가 정확히 1대를 정해 줬을 때만 보냄.
+     예전 서버(single 없음 — 1대여도 10분 지난 칸을 다시 잡게 함)·0대·2대 이상이면 칸도 잡지 않고 안 보냄(혼합 배포 안전 — ChatGPT #625 반례 4) */
+  if (tg.single !== 1 || !Array.isArray(tg.items) || tg.items.length !== 1) return { act: 'skip', why: 'targets_not_one', n: Array.isArray(tg.items) ? tg.items.length : 0, srv: tg.why || '' };
   /* v172 보내기 전 '보내는 중' 칸 — 예전 GitHub 길·다음 10분 실행과 겹쳐 보내지 않게. 칸을 못 만들면 보내지 않음(다음 10분 실행이 다시) */
   const cl = await call({ action: 'pushOmLedger', claim: true, mid: om.id, msha: om.sha256, day }, 30000);
   if (!cl || !cl.ok || !cl.request) return { act: 'skip', why: 'claim_' + ((cl && cl.err) || 'server') };
@@ -261,7 +262,9 @@ export async function omTest(env, now, deps) {
   const call = deps.gas || ((b, ms) => gas(env, b, ms));
   const tk = await call({ action: 'omTestTake' });
   if (!tk || !tk.ok || !tk.take) return { act: 'skip', why: tk && tk.ok ? 'none' : 'server' };
-  const items = Array.isArray(tk.items) ? tk.items.slice(0, 10) : [], text = JSON.stringify(testPayload(now));
+  /* wk15 시험 알림도 단일 기기: 새 서버(single:1)가 정확히 1대를 줬을 때만(예전 서버가 2대를 주면 한 대에도 안 보냄 — ChatGPT #625 반례 4). 결과 불명이어도 다시 보내지 않음(take 는 한 번만) */
+  if (tk.single !== 1 || !Array.isArray(tk.items) || tk.items.length !== 1) { await call({ action: 'omTestDone', req: tk.req, n: 0, okN: 0, gone: 0, own: tk.own || 0, noKey: tk.noKey || 0, codes: [] }); return { act: 'skip', why: 'test_targets_not_one', n: Array.isArray(tk.items) ? tk.items.length : 0 }; }
+  const items = tk.items.slice(0, 1), text = JSON.stringify(testPayload(now));
   let okN = 0, gone = 0;
   const codes = [];   // wk13 기기마다 푸시 서비스 응답 번호(201 등 — 대표 12/23 '접수 1/1'만으로는 어디서 막혔는지 몰랐음)
   for (const t of items) {

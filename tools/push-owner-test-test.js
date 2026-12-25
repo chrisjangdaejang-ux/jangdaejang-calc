@@ -91,7 +91,7 @@ assert.equal(peek(id,cfg,[later,delayed],now),later);
 assert.equal(peek(id,cfg,[delayed,{...later,shown:now-1000}],now),null);
 const prior={...L()[0],at:now-1800000,mid:msg.mid,msha:H};
 const recover={...mreq,retryUnshown:true};
-assert.ok(f(recover,cfg,rows,[prior]).ok);
+assert.equal(f(recover,cfg,rows,[prior]).err,'retry_not_allowed');   // v220 접수된 원고 다시 보내기는 대표 요청 길도 끔(engine #132·#625 반례 2)
 assert.equal(f(recover,cfg,rows,[]).err,'retry_not_allowed');
 assert.equal(f(recover,cfg,rows,[{...prior,shown:now-1}]).err,'retry_not_allowed');
 assert.equal(f(recover,cfg,rows,[{...prior,status:'claimed'}]).err,'retry_not_allowed');

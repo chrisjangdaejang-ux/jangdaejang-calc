@@ -124,7 +124,7 @@ const sha32 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest(
   r = await M.morning(envW, Date.parse('2026-12-23T08:00:30+09:00'), { phase: 'send', om, gas, sendOne: async t => { sent.push(t.id); return { ok: true }; } });
   const fin = calls.find(b => b.action === 'pushOmLedger' && !b.claim);
   check('② wk15 Cloudflare 08:00: 서버가 2대를 주면(예전 서버) 한 대에도 안 보냄 · 칸도 안 잡음', r.act === 'skip' && r.why === 'targets_not_one' && sent.length === 0 && !calls.some(b => b.action === 'pushOmLedger'), { r, calls: calls.map(b => b.action) });
-  { const c1 = [], s1 = []; const g1 = async b => { c1.push(b); return b.action === 'pushOmTargets' ? { ok: true, items: [{ id: INEW, e: ENEW, p: 'p', a: 'a' }] } : gas(b); };
+  { const c1 = [], s1 = []; const g1 = async b => { c1.push(b); return b.action === 'pushOmTargets' ? { ok: true, single: 1, items: [{ id: INEW, e: ENEW, p: 'p', a: 'a' }] } : gas(b); };
     r = await M.morning(envW, Date.parse('2026-12-23T08:00:30+09:00'), { phase: 'send', om, gas: g1, sendOne: async t => { s1.push(t.id); return { ok: true, code: 201 }; } });
     const f1 = c1.find(b => b.action === 'pushOmLedger' && !b.claim);
     check('② wk15 Cloudflare 08:00: 정해진 대표 기기 1대에만 보냄 · 결과에 기기 번호(to)', r.act === 'send' && r.n === 1 && s1.join() === INEW && f1 && f1.to.join() === INEW && f1.n === 1, { r, f1 }); }
