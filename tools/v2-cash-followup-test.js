@@ -24,7 +24,8 @@ const call = (tool, args) => AT.run({ id: 'x', tool, args }, E);
   const aBad = await call('closing_costs', { price: 30000, own: 'none', jeonse: 35000 });
   check('① 전세가 매매가 이상이면 cash 를 만들지 않음', aBad.ok && !aBad.value.cash, aBad.value && aBad.value.cash);
   const aNeed = await call('closing_costs', { price: 60800, area: 84.9, jeonse: 30250 });
-  check('① 집 수(own)가 없으면 여전히 되물음(가정 없음)', !aNeed.ok && aNeed.why === 'need' && aNeed.need[0] === 'own', aNeed);
+  /* 대표 12/26('전세 끼고 사면 얼마 필요해?'에 숫자 없이 끝나던 것): 전세 끼고 사는 현금은 되묻기로 끝내지 않고 무주택 가정을 밝혀 계산 + 집이 있을 때 취득세를 함께 */
+  check('① 집 수(own)가 없으면 무주택 가정을 밝히고 계산 + 집 있을 때 취득세', aNeed.ok && aNeed.value.own_assumed && aNeed.value.acq_if_have_home && /무주택으로 보고/.test((aNeed.assume || [])[0] || ''), aNeed);
 
   /* ② 전용면적 → 85㎡ 초과 */
   const big = await call('acq_tax', { price: 78900, houses: 1, area: 142.1 }), small = await call('acq_tax', { price: 78900, houses: 1, area: 84.9 }), said = await call('acq_tax', { price: 78900, houses: 1, area: 142.1, over85: 'n' });
