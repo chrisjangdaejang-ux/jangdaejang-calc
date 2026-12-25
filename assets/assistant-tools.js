@@ -216,14 +216,23 @@
       if (a.kind && E.T.cgtNonHouse) {
         const ad0 = dateOf(a.acq), sd0 = saleD(a.sale_date, E.today);
         if (!ad0.d || ad0.d > sd0) return { ok: false, why: 'bad', need: ['acq'] };
-        const run1 = nb => E.T.cgtNonHouse({ kind: a.kind, acqDate: ad0.d, saleDate: sd0, acqPrice: a.acqp * 1e4, salePrice: a.salep * 1e4, expenses: 0, nonBiz: nb });
+        /* 필요경비(engine #333 P0 — 예전엔 expenses 0 고정이라 경비를 말해도 세액이 그대로였어요): 말한 값은 그대로 빼고, 새 흐름(v2)은 먼저 묻고, 모른다(exp_unknown y)면 추정(주택 외 취득세 4.6%·농지 3.4% + 중개보수 0.9% 상한) · 묻지 않는 예전 흐름에서 말하지 않았으면 전과 같이 0원 + 안내 */
+        const expEstN = () => { try { const t = E.T.acqTaxKind ? E.T.acqTaxKind({ kind: a.kind, price: a.acqp * 1e4 }) : null, LL = E.L || root.JDJ_LOAN || req('./loan-core.js'), b = LL && LL.brokerKind ? LL.brokerKind(a.kind, 'sale', a.acqp) : null; if (!t) return null; const tax = t.total / 1e4, broker = b ? b.fee : 0; return { tax, broker, total: tax + broker, rate: t.rate }; } catch (e) { return null; } };
+        if (a.exp == null && a.exp_unknown !== 'y' && E.expAskFirst) {
+          const e0 = expEstN();
+          return { ok: false, why: 'need', need: ['exp'], value: e0 ? { est: Math.round(e0.total), est_tax: Math.round(e0.tax), est_broker: Math.round(e0.broker) } : {}, ask: { key: 'exp', t: '필요경비(살 때 취득세·중개보수·법무사, 건물 공사비 같은 자본적 지출)는 얼마였나요? 모르시면 추정값으로 계산할게요', why: `이걸 여쭤보는 이유: 필요경비만큼 양도차익이 줄어 세금이 달라져요${e0 ? ` — 모르시면 추정값 ${won(Math.round(e0.total))}(취득세 ${won(Math.round(e0.tax))}·중개보수 상한 ${won(Math.round(e0.broker))})으로 계산해요` : ''}` } };
+        }
+        const expEN = a.exp == null && a.exp_unknown === 'y' ? expEstN() : null, expWN = a.exp != null ? a.exp * 1e4 : expEN ? Math.round(expEN.total) * 1e4 : 0;
+        const expLine = a.exp != null ? (a.exp > 0 ? `필요경비 ${won(a.exp)}을 뺐어요(말씀하신 값)` : '필요경비는 0원으로 계산했어요 — 취득세·중개보수 영수증 금액을 주면 세금이 줄어요')
+          : expEN ? `필요경비는 추정값 ${won(Math.round(expEN.total))}(취득세 ${won(Math.round(expEN.tax))}·중개보수 상한 ${won(Math.round(expEN.broker))})으로 계산했어요 — 실제 영수증 금액을 넣으면 더 정확해요` : '필요경비(취득세·중개보수·공사비 등)는 빼지 않았어요 — 넣으면 세금이 줄어요';
+        const run1 = nb => E.T.cgtNonHouse({ kind: a.kind, acqDate: ad0.d, saleDate: sd0, acqPrice: a.acqp * 1e4, salePrice: a.salep * 1e4, expenses: expWN, nonBiz: nb });
         const r = run1(a.nonbiz === 'y'), alt = (a.kind === 'land' || a.kind === 'farmland') && !a.nonbiz ? run1(true) : null;
         /* 계산표(engine #333 매트릭스 — 상가·건물·토지 양도세 답에 표가 없던 것): 엔진 값 그대로 */
-        const cvN = { title: `양도소득세 계산(${r.kindName || '주택 외'})`, inputs: [{ label: '판 값', value: won(a.salep) }, { label: '산 값', value: won(a.acqp) }, { label: '산 날 · 판 날', value: `${ad0.d} · ${sd0}` }], result: { label: '양도세 합계(지방소득세 포함)', value: won(man(r.total)) },
+        const cvN = { title: `양도소득세 계산(${r.kindName || '주택 외'})`, inputs: [{ label: '판 값', value: won(a.salep) }, { label: '산 값', value: won(a.acqp) }, { label: expEN ? '필요경비(추정)' : '필요경비', value: won(Math.round(expWN / 1e4)) }, { label: '산 날 · 판 날', value: `${ad0.d} · ${sd0}` }], result: { label: '양도세 합계(지방소득세 포함)', value: won(man(r.total)) },
           rows: [{ label: '양도차익', value: won(man(r.gain)) }, { label: `장기보유특별공제(${Math.round((r.ltdRate || 0) * 100)}% · 보유 ${r.holdY}년)`, value: '-' + won(man(r.ltd || 0)) }, { label: '양도소득금액', value: won(man(r.income || 0)) }, { label: '과세표준(기본공제 뺌)', value: won(man(r.base || 0)) }, { label: `산출세액(${r.kindRate || r.rateText || ''})`, value: won(man(r.tax || 0)) }, { label: '지방소득세(10%)', value: won(man(r.local || 0)) }, { label: '합계', value: won(man(r.total)) }] };
-        return { ok: true, value: { total_won: r.total, total: man(r.total), gain: man(r.gain), exempt: 'none', heavy: 0, ltdRate: r.ltdRate || 0, holdY: r.holdY, rate: r.kindRate, kind: a.kind, saleDate: sd0, acqDate: ad0.d, nonbiz_total: alt ? man(alt.total) : null, calcView: cvN },
-          basis: [`차익 ${won(man(r.gain))} · 보유 ${r.holdY}년 · 장기보유특별공제 ${Math.round((r.ltdRate || 0) * 100)}%`, `세율 ${r.kindRate}`].concat(alt ? [`비사업용 토지라면 ${won(man(alt.total))}(기본세율 + 10%p)`] : []),
-          asOf: `세법 기준일 ${E.T.AS_OF}`, assume: [a.sale_date ? '' : `오늘(${isoKo(E.today)}) 판다고 보고 계산했어요`, '필요경비(취득세·중개보수·수리비 등)는 빼지 않았어요 — 넣으면 세금이 줄어요'].concat((r.notes || []).slice(0, 1)).filter(Boolean),
+        return { ok: true, value: { total_won: r.total, total: man(r.total), gain: man(r.gain), exempt: 'none', heavy: 0, ltdRate: r.ltdRate || 0, holdY: r.holdY, rate: r.kindRate, kind: a.kind, saleDate: sd0, acqDate: ad0.d, nonbiz_total: alt ? man(alt.total) : null, exp_won: expWN, exp_estimated: !!expEN, exp_est: expEN ? { total: Math.round(expEN.total), tax: Math.round(expEN.tax), broker: Math.round(expEN.broker) } : undefined, calcView: cvN },
+          basis: [`차익 ${won(man(r.gain))}(판 값 − 산 값 − 필요경비 ${won(Math.round(expWN / 1e4))}) · 보유 ${r.holdY}년 · 장기보유특별공제 ${Math.round((r.ltdRate || 0) * 100)}%`, `세율 ${r.kindRate}`].concat(alt ? [`비사업용 토지라면 ${won(man(alt.total))}(기본세율 + 10%p)`] : []),
+          asOf: `세법 기준일 ${E.T.AS_OF}`, assume: [a.sale_date ? '' : `오늘(${isoKo(E.today)}) 판다고 보고 계산했어요`, expLine].concat((r.notes || []).slice(0, 1)).filter(Boolean),
           src: [{ t: '소득세법 제95조·제104조(국가법령정보센터)', url: 'https://www.law.go.kr/법령/소득세법' }] };
       }
       if (a.rs_months == null && !a.live) {
@@ -267,7 +276,7 @@
       const out = { ok: true, value: { exp_won: expW, exp_estimated: !!expE, exp_est: expE ? { total: Math.round(expE.total), tax: Math.round(expE.tax), broker: Math.round(expE.broker) } : undefined, total_won: r.total, total: man(r.total), gain: man(r.gain), exempt: r.exempt, heavy: r.heavy || 0, ltdRate: r.ltdRate || 0, ltdTable: r.ltdTable || 0, holdY: r.holdY, residY: r.residY, residM: resM, saleDate: sd, acqDate: ad.d, acqAdj: p.acqAdj, saleAdj: p.saleAdj, calcView },
         basis: [`차익 ${won(man(r.gain))} · 보유 ${r.holdY}년 · 실제로 산 기간 ${Math.floor(resM / 12)}년${resM % 12 ? ` ${resM % 12}개월` : ''}`,
           r.exempt === 'full' ? '1세대 1주택 비과세' : r.exempt === 'partial' ? `1세대 1주택 — 12억 원 넘는 부분만 과세 · 장기보유특별공제 ${Math.round(r.ltdRate * 100)}%(${ltd})` : r.heavy ? `다주택 중과 +${Math.round(r.heavy * 100)}%p · 장기보유특별공제 없음` : `장기보유특별공제 ${Math.round((r.ltdRate || 0) * 100)}%${ltd ? `(${ltd})` : ''}`],
-        asOf: `세법 기준일 ${E.T.AS_OF}`, assume: ['지금 시행 중인 법으로 계산했어요', ad.assume, a.sale_date ? '' : `오늘(${isoKo(today)}) 판다고 보고 계산했어요`, expE ? XE.note(expE) : `필요경비 ${won(a.exp)}를 뺐어요(말씀하신 값)`, a.acq_adj ? (a.acq_adj === 'y' ? '살 때 조정대상지역이었다고 말씀하신 대로 계산했어요' : '살 때 조정대상지역이 아니었다고 말씀하신 대로 계산했어요') : p.acqAdj ? ((E.ADJ.info && E.ADJ.info(sdOf(a.code || ''), a.gu || '', ad.d, { code: a.code, dong: a.dong }).why) || '살 때 조정대상지역이었어요(국토교통부 공고 이력)') : ''].filter(Boolean),
+        asOf: `세법 기준일 ${E.T.AS_OF}`, assume: ['지금 시행 중인 법으로 계산했어요', ad.assume, a.sale_date ? '' : `오늘(${isoKo(today)}) 판다고 보고 계산했어요`, expE ? XE.note(expE) : `필요경비 ${won(a.exp)}을 뺐어요(말씀하신 값)`, a.acq_adj ? (a.acq_adj === 'y' ? '살 때 조정대상지역이었다고 말씀하신 대로 계산했어요' : '살 때 조정대상지역이 아니었다고 말씀하신 대로 계산했어요') : p.acqAdj ? ((E.ADJ.info && E.ADJ.info(sdOf(a.code || ''), a.gu || '', ad.d, { code: a.code, dong: a.dong }).why) || '살 때 조정대상지역이었어요(국토교통부 공고 이력)') : ''].filter(Boolean),
         src: [{ t: '소득세법 제89·95·104조(국가법령정보센터)', url: 'https://www.law.go.kr/법령/소득세법' }] };
       if (expE) out.ask = { key: 'exp', t: '실제 필요경비(취득세·중개보수·법무사·샷시 같은 공사비 영수증)를 알려 주시면 다시 계산할게요', why: XE.note(expE) };
       return out;
