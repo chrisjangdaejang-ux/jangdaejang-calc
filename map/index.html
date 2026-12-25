@@ -61,6 +61,8 @@
 <script src="../assets/bldmap.js?v=6"></script>
 <script src="../assets/map-bld.js?v=1"></script>
 <script src="../assets/map-stats.js?v=1"></script>
+<script src="../assets/stats-catalog.js?v=8"></script>
+<script src="../assets/stats-index.js?v=1"></script>
 <script src="../assets/sale-status.js?v=1"></script>
 <script src="../assets/agents.js"></script>
 <script src="../assets/ads.js?v=7"></script>
@@ -2358,12 +2360,33 @@ function bldRows(bq){
   }
   return h;
 }
+/* ---------- 통계 찾기(assets/stats-index.js — 통계 모음·첫 화면 찾기 칸과 같은 색인): '강남구 미세먼지'·'다가구 수익률 노원구'처럼 통계를 찾는 말이면 맨 위에.
+   지도 '지역 분석' 층이 있는 통계는 그 층을 그 지역으로 열고, 없는 통계는 통계 모음에서 그 지역으로 바로 보기 ---------- */
+let STX = null, STRB = null, STRI = null;
+function statRows(q){
+  const W = typeof window !== 'undefined' ? window : {}, X = W.JDJ_STATS_IX, CT = W.JDJ_STATS_CAT; if (!X || !CT || typeof IX === 'undefined' || !IX) return null;
+  if (!STX) STX = X.build(CT);
+  const B = bjdDict(), R = B && typeof B === 'object' ? (STRB || (STRB = X.regions(B))) : (STRI || (STRI = X.regions(IX)));
+  const F = X.find(q, { C: CT, R, E: STX }); if (!F.strong || !F.hits.length) return null;
+  const onMap = id => !!id && (RC.IND.some(i => i.id === id) || XHAS.has(id));
+  const rows = F.hits.slice(0, 3).map(h => {
+    const it = h.it, r = F.region, where = X.whereText(r, F.station, it), t = esc(it.t) + (where ? ' · ' + esc(where) : '');
+    if (onMap(h.layer)) {
+      const L = ALLIND.find(i => i.id === h.layer) || {};
+      return `<li><button type="button" data-stl="${esc(h.layer)}" data-stg="${esc(r && r.code || '')}" data-sts="${esc(r && r.sdn || '')}"><b>${t}</b><small>집예보 통계 · 지도에 '${esc(L.t || it.t)}' 층으로 보기</small></button></li>`;
+    }
+    return `<li><button type="button" data-sth="${esc(JB.SITE + X.openHref(it, r, F.station, CT, GEO, ''))}"><b>${t}</b><small>집예보 통계 · ${it.v ? '통계 모음에서 바로 보기' : '화면 열기'}</small></button></li>`;
+  });
+  return { only: F.only, html: '<li class="bhd">집예보 통계</li>' + rows.join('') };
+}
 async function runSearch(){
   const request = ++runSearchId, q = $('q').value.trim(), out = $('sres');
   const active = () => request === runSearchId && $('q').value.trim() === q;
   if (!IX || !MAP) { out.innerHTML = '<li class="msg">지도를 불러오는 중이에요…</li>'; return; }
   $('qClr').hidden = !q;
   if (!q) { out.innerHTML = ''; return; }
+  const sx = statRows(q);
+  if (sx && sx.only) { out._wh = ''; out.innerHTML = sx.html; if (openSearchQuery === q) { openSearchQuery = ''; const b0 = out.querySelector('button'); if (b0) b0.click(); } return; }
   const sq = sidoFromQuery(q), ids = sq ? [sq.id] : [...new Set([centerSido(), ...Object.keys(SD).filter(id => SD[id].st === 'ok')].filter(Boolean))];
   const text = sq ? sq.rest : q;
   const bq = bldSearch(q), bh = bldRows(bq);                         // 상가·건물·토지 동 요약(동·용도·종류) — '전체'·'상가·건물'·'토지'
@@ -2435,6 +2458,7 @@ async function runSearch(){
   const cand = [];
   for (const id of ids) { const p = PLIST[id]; if (p && p.st === 'ok') for (const c of M.suggestDanji(p.g, text, 5)) cand.push(Object.assign({ id }, c)); }
   cand.sort((a, b) => b.s - a.s);
+  if (sx) { out.innerHTML = sx.html; return; }   // 단지는 없고 통계를 찾는 말이면 통계를
   const head = `<li class="msg">'${esc(text)}' 이름의 단지를 ${sq ? esc(sdn(sq.id)) + '에서' : '실거래 자료에서'} 찾지 못했어요. 단지 이름 일부나 지역을 함께 입력해 보세요.</li>`;
   const sug = cand.length ? `<li class="msg">${cand[0].dong ? '이 동네 단지 중 이름이 비슷한 곳' : '이름이 비슷한 단지'}이에요</li>` + cand.slice(0, 5).map(c => row({ id: c.id, d: c.d, m: SD[c.id] && SD[c.id].st === 'ok' ? SD[c.id].byKey.get(c.d.key) : null, via: '' })).join('') : '';
   out.innerHTML = head + sug;
@@ -2459,6 +2483,16 @@ $('q').addEventListener('keydown', e => {
 });
 $('qClr').onclick = () => { clearTimeout(qt); openSearchQuery = ''; $('q').value = ''; runSearch(); $('q').focus(); };
 $('sres').addEventListener('click', e => {
+  const sl = e.target.closest('button[data-stl]');
+  if (sl) { const g = sl.dataset.stg, sdn = sl.dataset.sts; $('sres').innerHTML = ''; $('q').blur();
+    S.mode = 'reg'; REG.ind = sl.dataset.stl;
+    if (g && IX.sgg[g]) { REG.gu = g; REG.sd = (IX.sido.find(s => s.name === IX.sgg[g].sido) || {}).id || REG.sd; }
+    else if (sdn) { const s1 = IX.sido.find(s => s.name === sdn); if (s1) { REG.sd = s1.id; REG.gu = ''; } }
+    after();
+    const c = g && GEO && GEO.sgg && GEO.sgg[g], c2 = !c && REG.sd && GEO && GEO.sido && GEO.sido[REG.sd];
+    if (c) MAP.setView(c[1], c[0], C.LV.sgg + 1); else if (c2) MAP.setView(c2.c[1], c2.c[0], C.LV.sido + 2);
+    if (window.jdjStat) jdjStat('feature_use', { feature: 'map_search_stat' }); return; }
+  const sh = e.target.closest('button[data-sth]'); if (sh) { if (window.jdjStat) jdjStat('feature_use', { feature: 'map_search_stat' }); location.href = sh.dataset.sth; return; }
   const rg = e.target.closest('button[data-rlat]'); if (rg) { $('sres').innerHTML = ''; $('q').blur(); MAP.setView(+rg.dataset.rlat, +rg.dataset.rlng, +rg.dataset.rz); if (window.jdjStat) jdjStat('feature_use', {feature:'map_search_region'}); return; }
   const bk = e.target.closest('button[data-bk]');
   if (bk) { const it = bItemByKey(bk.dataset.bk); if (!it) return; const q = MB.parse($('q').value);
