@@ -5,7 +5,7 @@
    쓰는 곳: 내 비서 답(assistant-tools recent_trades · assistant-hybrid 자동 덧붙임) · 공용 전체 목록 화면 trades/ · 단위 시험 tools/trade-list-test.js */
 (function (root) {
   'use strict';
-  const HIDEJ = { house: 1, hrent: 1, comm: 1, bldg: 1, indu: 1, land: 1 };   // 지번을 보여 주지 않는 종류(가린 지번)
+  const HIDEJ = { house: 1, hrent: 1, bldg: 1, indu: 1, land: 1 };   // 지번을 보여 주지 않는 종류(가린 지번) — 구분상가(comm)는 국토교통부가 지번을 공개해서 보여 줘요(대표 12/26 05:02)
   const PY = 3.305785;
   const LATEST = 5;                  // 답에 바로 보이는 최근 계약 수(대표 12/20 10:0x 추가 지시 — 3건 → 5건)
   /* 종류: 이름 · 면적 기준(쉬운 말) · 공개 파일 · 목록 길이 안내 */
@@ -325,7 +325,7 @@
   const gubun = r => [r.direct === 1 ? '직거래' : r.direct === 0 ? '중개거래' : '', r.share ? '지분' : '', r.sub && /입주권|분양권/.test(r.sub) ? r.sub : ''].filter(Boolean).join(' · ') || '미확인';
   function cells(kind, r) {
     /* 지번: 국토교통부가 가리거나 일부만 공개하는 단독·다가구·상가·건물·공장·토지는 보여 주지 않음(12/25 점검 #654-8 — 지도 카드 '지번은 보여 드리지 않아요'와 같게). 빌라·오피스텔 등 공개 지번은 그대로 */
-    const K = KINDS[kind] || {}, place = [r.name, r.dong, r.jibun && !r.name && !HIDEJ[kind] ? r.jibun : '', r.sub && !/입주권|분양권/.test(r.sub) ? r.sub : '', r.floor != null ? r.floor + '층' : ''].filter(Boolean).join(' · ');
+    const K = KINDS[kind] || {}, place = [r.name, r.dong, r.jibun && !r.name && !HIDEJ[kind] && !/\*/.test(r.jibun) ? r.jibun : '', r.sub && !/입주권|분양권/.test(r.sub) ? r.sub : '', r.floor != null ? r.floor + '층' : ''].filter(Boolean).join(' · ');
     if (K.rent) return [dateKo(r.date), place || '-', areaTxt(r.area), r.dep != null ? won(r.dep) : '미확인', r.mon > 0 ? `${r.mon.toLocaleString('ko-KR')}만 원` : r.mon === 0 ? '없음(전세)' : '미확인', r.renew || '미기재'];
     const u = unit(r.amt, r.area), lu = unit(r.amt, r.land);
     if (kind === 'house' || kind === 'bldg' || kind === 'indu') return [dateKo(r.date), place, areaTxt(r.land), areaTxt(r.area), won(r.amt), lu ? won(lu) : '미확인', u ? won(u) : '미확인', gubun(r)];
