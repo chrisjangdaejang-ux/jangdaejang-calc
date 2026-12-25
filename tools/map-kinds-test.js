@@ -166,6 +166,11 @@ if (dir && fs.existsSync(path.join(dir, 'pmap', 'o'))) {
   check(`실제 자료: 아파트 매매 평형 ${pn}개 = 내 집 시세 최근 시세·마지막 거래(다른 것 ${pbad})`, pbad, 0);
 }
 
+/* 오피스텔·빌라·단독 카드 시세 그래프(메인 12/25) — 실거래 목록과 같은 자료 · 최근 3개월 가운데값 · 실선/점선 */
+has('종류 카드 시세 그래프 칸(kgV)과 목록 뒤 그리기', /<div class="mc" id="kgV"><\/div><div id="kdB">/);
+has('종류 그래프: 3개월 가운데값 · 매매 3.3㎡당(단독 대지) · 실제 계약 달 실선/점선', /function kindSeries\(list, deal, kind\)/);
+has('단독·다가구 전월세는 동 요약 면적대별 월별 값으로 대신', /function houseRentChart\(it, deal, el, box, nm\)/);
+
 const bad = rows.filter(r => !r.ok);
 for (const r of rows) console.log((r.ok ? '통과 ' : '실패 ') + r.name + (r.ok ? '' : ` — 받은 값 ${JSON.stringify(r.got)}, 기대 ${JSON.stringify(r.want)}`));
 console.log(`\n${rows.length - bad.length}/${rows.length} 통과`);
