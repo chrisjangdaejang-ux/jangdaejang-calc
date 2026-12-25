@@ -24,14 +24,23 @@
   }
 
   /* ---------- 동 요약 항목 ---------- */
+  /** '장흥읍 건산리'처럼 읍·면 아래 리 — 리마다 위치 자료가 없어 모두 읍·면 가운데 한 점에 겹쳐 하나만 보였어요(전수 점검 12/25). 땅처럼 읍·면 하나로 묶고 카드 목록에 리를 적어요 */
+  const RI = /^[가-힣0-9]+[읍면] [가-힣0-9]+리$/;
   /** 상가·건물 구 파일 → 동 요약 [{kind:'bld', zone, code, key, name, dong, lat, lng, n, nk:{c,g}, med(총액 가운데), last, list, to}] — 상가·건물 지도 동 말풍선과 같은 값 */
   function bldItems(doc, g, deals, rows, gc) {
     if (!doc) return [];
-    const C = B(), to = doc.to || '', list = C.filter(deals || C.decode(doc), { types: { c: true, g: true }, years: YR, to });
+    const C = B(), to = doc.to || '', list = C.filter(deals || C.decode(doc), { types: { c: true, g: true }, years: YR, to }).map(d => RI.test(d.dong) ? Object.assign({}, d, { dong: d.dong.split(' ')[0], ri: d.dong.split(' ').slice(1).join(' ') }) : d);
     const groups = C.byDong(list, 't', 'l');
     return groups.map((o, i) => { const c = centerOf(g, o.dong, rows, doc.dc, gc, i, groups.length); if (!c) return null;
       return { kind: 'bld', zone: true, code: g, key: 'bld|' + g + '|' + o.dong, name: o.dong + ' 상가·건물', dong: o.dong, lat: c.lat, lng: c.lng, approx: c.src === 'sgg',
-        n: o.n, nk: o.nk, med: o.med, last: o.last, list: o.list, to }; }).filter(Boolean);
+        n: o.n, nk: o.nk, med: o.med, um: unitMed(o.list), first: o.list.length ? o.list[o.list.length - 1].date : 0, last: o.last, list: o.list, to }; }).filter(Boolean);
+  }
+  /** 비교용 3.3㎡당 가운데값 — 상가는 크기 차이가 커서 총액보다 면적당 값이 비교에 나아요(대표 12/25 19:50).
+      구분상가·사무실은 전용면적, 통건물은 대지면적 기준이 시장에서 쓰는 말이라 둘을 섞지 않고 거래가 더 많은 쪽 하나로 → {k, v(만원/3.3㎡), n, t('전용'|'대지')} | null */
+  function unitMed(list) {
+    const C = B(), nc = list.filter(d => d.k === 'c').length, ng = list.length - nc, k = ng > nc ? 'g' : 'c';
+    const l = list.filter(d => d.k === k), v = C.stat(l, 'p', 'l');
+    return v == null ? null : { k, v, n: l.filter(C.plain).length, t: k === 'g' ? '대지' : '전용' };
   }
   /** 땅 묶음 → 동 요약 [{kind:'land', zone, code, key, name, dong, lat, lng, n, h, r, pj, top:{j, v}, to}] */
   function landItems(doc, g, rows, gc) {
@@ -41,18 +50,71 @@
       return { kind: 'land', zone: true, code: g, key: 'land|' + g + '|' + o.dong, name: o.dong + ' 토지', dong: o.dong, lat: c.lat, lng: c.lng, approx: c.src === 'sgg',
         n: o.n, h: o.h, r: o.r, pj: o.pj, top: topJimok(o.pj), to: doc.l.to || doc.to || '' }; }).filter(Boolean);
   }
+  /** 화면 안 자리 잡기(대표 12/25 19:50 '상가건물은 왜 지도에 매물 시세가 하나도 없지?') — 동 요약은 동 가운데 한 점이라, 확대하면 동 안을 보고 있어도
+      가운데 점이 화면 밖이라 말풍선이 하나도 안 보였어요. 화면 안 고른 점마다 가장 가까운 동 가운데(= 그 동 땅으로 봄)를 찾아,
+      가운데가 화면 밖인 동은 화면 안에서 그 동이 차지한 쪽의 가운데로 옮겨 보여 줘요(여전히 '동네 위치' — 개별 위치가 아님).
+      items [{key, code, dong, lat, lng}] · bb {n, s, e, w} · sites [{id:'구|동', lat, lng}](거래가 없는 동 가운데도 넣어야 남의 땅을 차지하지 않음)
+      → Map(key → {lat, lng}) 옮긴 것만. 같은 동의 상가·건물·토지는 위·아래로 나눠 겹치지 않게 */
+  function spread(items, bb, sites, o) {
+    o = o || {}; const out = new Map(); if (!bb || !items || !items.length) return out;
+    const mx = o.mx == null ? 0.1 : o.mx, my = o.my == null ? 0.12 : o.my, dx = (bb.e - bb.w) * mx, dy = (bb.n - bb.s) * my;
+    const ib = { w: bb.w + dx, e: bb.e - dx, s: bb.s + dy, n: bb.n - dy }, inside = p => p.lng >= ib.w && p.lng <= ib.e && p.lat >= ib.s && p.lat <= ib.n;
+    const idOf = it => it.code + '|' + String(it.dong || '').split(' ')[0];
+    const away = new Map();                                  // id → [그 동 항목…](가운데가 화면 밖인 것만)
+    for (const it of items) { if (!it || it.lat == null || inside(it)) continue; const id = idOf(it); (away.get(id) || away.set(id, []).get(id)).push(it); }
+    if (!away.size) return out;
+    const S = new Map(); for (const st of sites || []) if (st && st.lat != null && !S.has(st.id)) S.set(st.id, st);
+    for (const it of items) { const id = idOf(it); if (!S.has(id)) S.set(id, { id, lat: it.lat, lng: it.lng }); }
+    const L = [...S.values()], cos = Math.cos(((ib.n + ib.s) / 2) * Math.PI / 180), maxD = (o.maxKm || 3) / 111.32;
+    const nx = o.nx || 14, ny = o.ny || 11, hit = new Map();
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+      const p = { lng: ib.w + (ib.e - ib.w) * (i + 0.5) / nx, lat: ib.s + (ib.n - ib.s) * (j + 0.5) / ny };
+      let best = null, bd = Infinity;
+      for (const st of L) { const a = (st.lng - p.lng) * cos, b = st.lat - p.lat, d = a * a + b * b; if (d < bd) { bd = d; best = st; } }
+      if (!best || Math.sqrt(bd) > maxD || !away.has(best.id)) continue;
+      (hit.get(best.id) || hit.set(best.id, []).get(best.id)).push(p);
+    }
+    for (const [id, pts] of hit) {
+      const its = away.get(id); if (!pts.length) continue;
+      const mean = a => ({ lat: a.reduce((t, p) => t + p.lat, 0) / a.length, lng: a.reduce((t, p) => t + p.lng, 0) / a.length });
+      if (its.length === 1 || pts.length < 2) { const c = mean(pts); its.forEach(it => out.set(it.key, c)); continue; }
+      const srt = pts.slice().sort((a, b) => b.lat - a.lat), h = Math.ceil(srt.length / its.length);
+      its.forEach((it, k) => { const part = srt.slice(k * h, (k + 1) * h); out.set(it.key, mean(part.length ? part : srt)); });
+    }
+    return out;
+  }
+
+  /** 그 동이 화면에서 차지한 점들(화면 안 고른 점 중 이 동 가운데가 가장 가까운 점) — 가운데 자리가 안내·버튼·다른 말풍선에 가려질 때 옮겨 볼 자리 후보.
+      가운데(it)에서 가까운 순 → [{lat, lng}] */
+  function cellPts(it, bb, sites, o) {
+    o = o || {}; if (!bb || !it) return [];
+    const mx = o.mx == null ? 0.1 : o.mx, my = o.my == null ? 0.12 : o.my, dx = (bb.e - bb.w) * mx, dy = (bb.n - bb.s) * my;
+    const ib = { w: bb.w + dx, e: bb.e - dx, s: bb.s + dy, n: bb.n - dy }, id = it.code + '|' + String(it.dong || '').split(' ')[0];
+    const S = new Map(); for (const st of sites || []) if (st && st.lat != null && !S.has(st.id)) S.set(st.id, st);
+    S.set(id, { id, lat: it.lat, lng: it.lng });
+    const L = [...S.values()], cos = Math.cos(((ib.n + ib.s) / 2) * Math.PI / 180), nx = o.nx || 14, ny = o.ny || 11, out = [];
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+      const p = { lng: ib.w + (ib.e - ib.w) * (i + 0.5) / nx, lat: ib.s + (ib.n - ib.s) * (j + 0.5) / ny };
+      let best = null, bd = Infinity;
+      for (const st of L) { const a = (st.lng - p.lng) * cos, b = st.lat - p.lat, d = a * a + b * b; if (d < bd) { bd = d; best = st; } }
+      if (best && best.id === id) out.push(p);
+    }
+    const c0 = o.from || it;
+    return out.sort((a, b) => Math.hypot((a.lng - c0.lng) * cos, a.lat - c0.lat) - Math.hypot((b.lng - c0.lng) * cos, b.lat - c0.lat));
+  }
+
   /** 거래가 가장 많고 가격(가운데)이 있는 지목 */
   function topJimok(pj) {
     const ks = Object.keys(pj || {}).filter(j => pj[j] && pj[j][2] != null).sort((a, b) => (pj[b][0] || 0) - (pj[a][0] || 0));
     return ks.length ? { j: ks[0], v: pj[ks[0]][2], n: pj[ks[0]][0] } : null;
   }
-  /** 말풍선 글자 {main, old, at, v} — 상가·건물: 'n건 · 총액 가운데'(상가·건물 지도 동 말풍선과 같은 숫자) · 토지: 'n건 · 지목 3.3㎡당 가운데'. 상가·건물·토지는 매매만 */
+  /** 말풍선 글자 {main, old, at, v} — 상가·건물: 'n건 · 전용(또는 대지) 3.3㎡당 가운데'(최근 3년 매매, 거래가 많은 종류 기준 — 3건이 안 되면 총액 가운데) · 토지: 'n건 · 지목 3.3㎡당 가운데'. 상가·건물·토지는 매매만 */
   function valueOf(it, deal) {
     const none = { main: '', old: '', at: '', v: 0 };
     if (deal && deal !== 's') return none;
     const C = B();
-    if (it.kind === 'bld') return { main: `${it.n.toLocaleString('ko-KR')}건${it.med != null ? ' ' + C.shortWon(it.med) : ''}`, old: '', at: '', v: it.med || 0 };
-    if (it.kind === 'land') return { main: `${it.n.toLocaleString('ko-KR')}건${it.top ? ` ${it.top.j} ${C.landPrice(it.top.v, 'p')}` : ''}`, old: '', at: '', v: it.top ? it.top.v : 0 };
+    if (it.kind === 'bld') return { main: `${it.n.toLocaleString('ko-KR')}건${it.um ? ` · ${it.um.t} 3.3㎡당 ${C.shortWon(it.um.v)}` : it.med != null ? ' · 가운데 ' + C.shortWon(it.med) : ''}`, old: '', at: '', v: it.um ? it.um.v : it.med || 0 };
+    if (it.kind === 'land') return { main: `${it.n.toLocaleString('ko-KR')}건${it.top ? ` · ${it.top.j} 3.3㎡당 ${C.landPrice(it.top.v, 'p')}` : ''}`, old: '', at: '', v: it.top ? it.top.v : 0 };
     return none;
   }
   /** 시·군·구 거래 수(최근 3년) — index.json 칸 [1년, 3년, 5년] (상가·건물 지도 시·군·구 말풍선과 같은 값) */
@@ -62,12 +124,62 @@
   }
   /** 상가·건물·땅 지도(같은 동 카드)로 가는 주소(사이트 안 경로 — 앞에 사이트 주소를 붙이는 건 화면) */
   function detailQuery(it, q) {
-    const p = new URLSearchParams(); p.set('k', it.kind === 'land' ? 'land' : 'bld'); p.set('g', it.code); p.set('sel', it.code + '|' + it.dong);
+    const p = new URLSearchParams(); p.set('k', it.kind === 'land' ? 'land' : 'bld'); p.set('g', it.code); if (!(it.kind === 'bld' && /[읍면]$/.test(it.dong) && it.list && it.list.some(d => d.ri))) p.set('sel', it.code + '|' + it.dong);   // 리를 묶은 읍·면은 그 지도에서 리마다 따로라 동 고르기 없이 그 자리로
     if (q && q.use && it.kind === 'bld') p.set('us', q.use);
     if (q && q.ty && it.kind === 'bld') p.set('ty', q.ty);
     if (q && q.jimok && it.kind === 'land') p.set('jm', q.jimok);
     p.set('lat', it.lat.toFixed(4)); p.set('lng', it.lng.toFixed(4)); p.set('z', '15');
     return p.toString();
+  }
+
+  /* ---------- 동 카드 거래 목록(대표 12/25 19:50·19:51 — 상가·건물·토지도 그 동 거래를 한 건씩) ----------
+     상가·건물: 구 파일(bmap/{구}.json, 최근 5년) 거래 그대로 · 토지: 공용 원자료(tx/land — trade-list loadTx, 해제 거래는 원자료 단계에서 뺌).
+     지번은 받아도 쓰지 않아요(국토교통부가 가리거나 앞자리만 공개 — 보여 주지도 되살리지도 않음). 금액·면적은 원자료 값 그대로, ㎡당 = 금액 ÷ 면적, 3.3㎡당 = ㎡당 × 3.3058 */
+  const PY = 3.3058;
+  const ymdOf = v => { const s = String(v || '').replace(/\D/g, ''); return s.length >= 8 ? +s.slice(0, 8) : 0; };
+  /** 기간 시작(YYYYMMDD 숫자): 끝 날짜(YYYYMMDD 또는 YYYYMM) 포함 최근 y년 — 상가·건물 지도와 같은 계산(끝 달 포함 12×y 달) */
+  function sinceOf(end, y) { const e = String(end || ''); return B().since(e.slice(0, 6), y); }
+  /** 상가·건물 동 목록 → [{k:'c'|'g', date, type, use, zone, area, land, floor, amt, um(㎡당 만원), up(3.3㎡당), share, direct, ind}] 최근 순 */
+  function bldList(doc, dong, years, opt) {
+    opt = opt || {}; if (!doc) return [];
+    const C = B(), t0 = sinceOf(doc.to, years || YR), f = String(dong || '');
+    const same = d => d.dong === f || (RI.test(d.dong) && d.dong.split(' ')[0] === f);
+    return C.decode(doc).filter(d => same(d) && d.date >= t0 && (opt.share !== false || C.plain(d)) && (!opt.ty || d.k === opt.ty))
+      .map(d => { const a = d.k === 'g' ? d.land : d.area, um = a > 0 && d.amt > 0 ? d.amt / a : null, bm = d.k === 'g' && d.area > 0 && d.amt > 0 ? d.amt / d.area : null;
+        return { k: d.k, date: d.date, type: C.TYPES[d.k].short, use: d.use || '', zone: d.zone || '', area: d.area, land: d.land, floor: d.floor, amt: d.amt,
+          um, up: um == null ? null : um * PY, bup: bm == null ? null : bm * PY, share: !!(d.flag & 2), direct: !!(d.flag & 1), ind: C.isInd(d), ri: d.dong !== f ? d.dong.split(' ').slice(1).join(' ') : '' }; })
+      .sort((a, b) => b.date - a.date || b.amt - a.amt);
+  }
+  /** 토지 동 목록(공용 원자료 줄 rows — trade-list txRow 'land') → [{date, jimok, zone, area, amt, um, up, share, direct}] 최근 순. dong = 읍·면·동(읍·면이면 그 안 ○○리 포함) */
+  function landList(rows, dong, years, end, opt) {
+    opt = opt || {}; const t0 = sinceOf(end, years || YR), f = String(dong || '');
+    return (rows || []).filter(r => r && String(r.dong || '').split(' ')[0] === f && ymdOf(r.date) >= t0 && (opt.share !== false || !r.share) && (!opt.jimok || r.sub === opt.jimok))
+      .map(r => { const um = r.area > 0 && r.amt > 0 ? r.amt / r.area : null;
+        return { date: ymdOf(r.date), jimok: r.sub || '', zone: r.zone || '', area: r.area, amt: r.amt, um, up: um == null ? null : um * PY, share: !!r.share, direct: r.direct === 1, ri: String(r.dong || '').split(' ').slice(1).join(' ') }; })
+      .sort((a, b) => b.date - a.date || b.amt - a.amt);
+  }
+  /** 목록 요약: {n, sh(지분), from, to, med(총액 가운데), upm(3.3㎡당 가운데 — 지분 뺌)} */
+  function listSum(L) {
+    const C = B(), ok = L.filter(r => !r.share);
+    return { n: L.length, sh: L.length - ok.length, from: L.length ? L[L.length - 1].date : 0, to: L.length ? L[0].date : 0,
+      med: ok.length >= 3 ? C.median(ok.map(r => r.amt)) : null, upm: ok.length >= 3 ? C.median(ok.map(r => r.up).filter(v => v != null)) : null };
+  }
+  const escH = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const m2 = a => a == null || !(a > 0) ? '' : (Math.round(a * 10) / 10).toLocaleString('ko-KR') + '㎡';
+  const manTxt = v => v == null ? '-' : B().won(Math.round(v)).replace(/ 원$/, '');
+  /** 목록 한 줄 HTML(카드용 — 휴대폰에서도 가로 스크롤 없이 두 줄) */
+  function rowHtml(kind, r) {
+    const C = B(), tags = [r.share ? '<i class="bl-t sh">지분</i>' : '', r.direct ? '<i class="bl-t">직거래</i>' : ''].join('');
+    if (kind === 'land') {
+      const top = [C.fmtDate(r.date), r.jimok ? '지목 ' + r.jimok : '', r.ri].filter(Boolean).join(' · ');
+      const sub = [r.zone, m2(r.area) ? '토지 ' + m2(r.area) : '', r.um != null ? '㎡당 ' + manTxt(r.um) : '', r.up != null ? '3.3㎡당 ' + manTxt(r.up) : ''].filter(Boolean).join(' · ');
+      return `<li><div class="bl-a"><span>${escH(top)}</span><b>${escH(C.won(r.amt))}</b></div><div class="bl-s">${escH(sub)}${tags}</div></li>`;
+    }
+    const top = [C.fmtDate(r.date), r.ind ? '공장·창고' : r.type, r.use, r.floor != null ? r.floor + '층' : '', r.ri].filter(Boolean).join(' · ');
+    const area = r.k === 'g' ? [m2(r.land) ? '대지 ' + m2(r.land) : '', m2(r.area) ? '연면적 ' + m2(r.area) : ''].filter(Boolean).join(' · ') : (m2(r.area) ? '전용 ' + m2(r.area) : '');
+    const unit = r.um != null ? `${r.k === 'g' ? '대지 ' : '전용 '}㎡당 ${manTxt(r.um)} · 3.3㎡당 ${manTxt(r.up)}` : '';
+    const sub = [r.zone, area, unit].filter(Boolean).join(' · ');
+    return `<li><div class="bl-a"><span>${escH(top)}</span><b>${escH(C.won(r.amt))}</b></div><div class="bl-s">${escH(sub)}${tags}</div></li>`;
   }
 
   /* ---------- 찾기 ---------- */
@@ -150,7 +262,8 @@
   function find(items, q, P, limit) {
     const kinds = q.kind ? [q.kind] : ['bld', 'land'];
     const dkey = new Set((P.dongs || []).map(x => x.g + '|' + x.dong)), gset = new Set(P.gs || []);
-    const inDong = it => dkey.has(it.code + '|' + it.dong) || dkey.has(it.code + '|' + String(it.dong).split(' ')[0]);
+    const dpre = [...dkey];
+    const inDong = it => dkey.has(it.code + '|' + it.dong) || dkey.has(it.code + '|' + String(it.dong).split(' ')[0]) || dpre.some(k => k.indexOf(it.code + '|' + it.dong + ' ') === 0);   // 리를 적으면 그 리를 묶은 읍·면
     const raw = (q.place || []).map(norm).filter(Boolean);
     const out = [];
     for (const it of items || []) {
@@ -184,7 +297,7 @@
   /** 찾은 조건 글자: '근린생활 · 통건물' */
   const condText = q => [q.use ? USE_T[q.use] : '', q.ty ? TY_T[q.ty] : '', q.jimok ? '지목 ' + q.jimok : ''].filter(Boolean).join(' · ');
 
-  const API = { KIND, YR, centerOf, bldItems, landItems, topJimok, valueOf, sggCount, detailQuery, parse, wants, sggHits, dongHits, places, countFor, find, similar, lev, condText, USE_T, TY_T };
+  const API = { KIND, YR, centerOf, bldItems, landItems, unitMed, spread, cellPts, bldList, landList, listSum, rowHtml, sinceOf, topJimok, valueOf, sggCount, detailQuery, parse, wants, sggHits, dongHits, places, countFor, find, similar, lev, condText, USE_T, TY_T };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPB = API;
 })(typeof window !== 'undefined' ? window : globalThis);

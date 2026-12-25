@@ -59,7 +59,7 @@ check('색인 없으면 빈 목록', C.gusIn(null, { w: 0, s: 0, e: 1, n: 1 }), 
 /* 화면 연결 */
 const html = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8');
 const has = (n, re) => check(n, re.test(html), true);
-has('동·단지 단계에서 보이는 구 파일 받기', /guWait = S\.mode === 'fv' \? 0 : guView\(bb\)/);
+has('동·단지 단계에서 보이는 구 파일 받기', /guWait = S\.mode === 'fv'( \|\| S\.kd === 'bld' \|\| S\.kd === 'land')? \? 0 : guView\(bb\)/);
 has('pmap 색인·구 파일 주소', /'pmap\/index\.json'/);
 has('구 파일 한 번만 받기(guFile 캐시)', /GUP\[g\] \|\| \(GUP\[g\] = J\(DATA \+ 'pmap\/'/);
 has('종류 파일 한 번만 받기(kFile 캐시)', /KXP\[k \+ g\] \|\| \(KXP\[k \+ g\] = J\(DATA \+ 'pmap\/' \+ k/);
