@@ -77,3 +77,14 @@ section.panel[aria-labelledby=topicTitle]{display:none}
   .hub-kinds,.hub-topics{gap:6px}.hub-kinds button,.hub-topics button{padding:0 11px;font-size:14.5px;gap:4px}
   .hub-view{padding:12px}}
 .hv-have{font-weight:600;color:var(--muted)}
+/* 통계 찾기(assets/stats-index.js): 가장 잘 맞는 통계 한 줄 · 찾은 카드 강조 · 비슷한 통계 · 역 이름 묻기 */
+.hub-best{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 0 0;padding:12px 14px;border-radius:14px;background:var(--brand-soft);border:1px solid var(--brand-line);line-height:1.45;word-break:keep-all}
+.hub-best[hidden]{display:none}
+.hub-best .hb-k{font-size:13px;font-weight:800;color:var(--brand-strong)}
+.hub-best b{flex:1 1 200px;min-width:0;font-size:16px}
+.hub-best .hc-go{margin:0;flex:none}
+.hcard.hbest{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-soft)}
+.hsim h3{font-size:17px}
+.hv-stf{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.hv-stf input{flex:1 1 180px;min-width:0;min-height:48px;border:1px solid #B7C7C1;border-radius:10px;padding:8px 12px;font:inherit;font-size:16px}
+.hv-stf .hc-go{margin:0}
