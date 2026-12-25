@@ -381,7 +381,10 @@
        여러 시·군·구에 걸치면 한 곳으로 정하지 않고 고르게(cityChoice) · 결과 out.place 에 법정동 목록·출처 */
     { const PL = placeOf(raw);
       if (PL) {
-        const opts = PL.opts.map(o => { const g = sgg.find(x => x.code === o.code); return g ? { code: g.code, name: g.name, sido: g.sido, short: g.short, dongs: o.dongs.slice() } : null; }).filter(Boolean);
+        const opts = PL.opts.map(o => { const g = sgg.find(x => x.code === o.code); return g ? { code: g.code, name: g.name, sido: g.sido, short: g.short, dongs: o.dongs.slice() } : null; }).filter(Boolean)
+          /* 다른 시·도·시 이름을 함께 썼으면 그 생활권이 아님('수원 판교'·'부산 위례') — REGION_ALIAS 와 같은 규칙(Codex P2) */
+          .filter(o => { const sdS = ((ctx && ctx.sido) || []).filter(x => sdIn(flat, x.name, x.short)).map(x => x.name), cs = [...new Set(sgg.map(x => String(x.name || '')).filter(n => n.indexOf(' ') > 0).map(n => n.split(' ')[0]))].filter(c => flat.indexOf(c.replace(/시$/, '')) >= 0);
+            return (!sdS.length || sdS.indexOf(o.sido) >= 0) && (!cs.length || cs.some(c => String(o.name).indexOf(c + ' ') === 0)); });
         const inO = best && opts.find(o => o.code === best.code), weak = !best || best.bare || best.sc == null;
         if (opts.length) {
           out.place = { w: PL.w, opts: inO ? [inO] : opts, wide: PL.wide, src: PL.src };

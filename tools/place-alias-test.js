@@ -26,6 +26,7 @@ const ex = q => G.extract(q, { sgg, sido });
   R('경기 광주 아파트', '41610'); R('광주시 오포 빌라', '41610'); R('부산 서구 아파트', '26140'); R('송파구 위례 아파트', '11710'); R('수지구 광교 아파트', '41465');
   e = ex('위례 아파트 시세'); t(!e.region && e.cityChoice && e.cityChoice.place && e.cityChoice.lab.length === 3 && /송파구 거여동·장지동/.test(e.cityChoice.lab[0]), '위례 → 세 시·군·구 중 고르기', e.cityChoice);
   e = ex('광교 상가'); t(!e.region && e.cityChoice && e.cityChoice.lab.length === 2, '광교 → 영통구·수지구 중 고르기', e.cityChoice);
+  t(!ex('수원 판교 아파트').region && !ex('수원 판교 아파트').place, '다른 시 이름(수원)과 함께면 생활권 아님');
   t(!ex('판교동 아파트').place, '판교동은 법정동 그대로(생활권 아님)'); t(!ex('광교산 등산로').place, '광교산은 생활권 아님');
   /* ③ 도구 실행 */
   const E = { G, sggList: sgg, sidoList: sido };
