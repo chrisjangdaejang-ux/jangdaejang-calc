@@ -188,6 +188,13 @@
     try { doc = await getJ('comm/' + g + '.json'); } catch (e) { doc = null; }
     if (S.g !== g) return;
     if (!doc || !Array.isArray(doc.units)) { DOC = null; $('cmMsg').textContent = '거래 자료를 불러오지 못했어요. 거래가 없다는 뜻은 아니에요. 지역을 다시 선택해 주세요.'; $('cmRes').hidden = true; return; }
+    /* 이번 달 신고 거래까지(12/26 값 일치 점검 D — comm 파일은 지난달까지, 지도·거래 목록 원자료 tx 는 이번 달까지): 공용 assets/comm-bldg.js mergeDoc */
+    const TL = window.JDJ_TLIST, CB = window.JDJ_CBLD, BCX = window.JDJ_BMAPC;
+    if (TL && TL.loadTx && CB && CB.mergeDoc && /^\d{6}$/.test(String(doc.to || ''))) {
+      const t = String(doc.to); let y = +t.slice(0, 4), mm = +t.slice(4, 6) + 1; if (mm > 12) { mm = 1; y++; } const from = String(y) + String(mm).padStart(2, '0') + '01';
+      try { const [c, b, i] = await Promise.all(['comm', 'bldg', 'indu'].map(k => TL.loadTx(k, g, { from }).catch(() => null))); doc = CB.mergeDoc(doc, { comm: c || [], bldg: b || [], indu: i || [] }); } catch (e) { /* 원자료를 못 받으면 comm 그대로 */ }
+      if (S.g !== g) return;
+    }
     DOC = doc; $('cmMsg').textContent = '';
     fillDong();
     const kd = (keepB || '').split('|')[0];
