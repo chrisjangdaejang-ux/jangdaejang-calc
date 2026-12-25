@@ -2369,7 +2369,13 @@ async function runSearch(){
   const w1 = ensure(ids), w2 = ensurePrice(ids), w3 = pmIndex() === 'wait' ? 1 : 0;   // 구 색인(작음)이 있어야 시세 목록 단지도 지도로 엶
   const kq = kindSearch(text, ids);                                   // 오피스텔(이름·동·지번)·빌라·단독 동(동 이름) — 고른 종류만
   const bq = bldSearch(q), bh = bldRows(bq);                         // 상가·건물·토지 동 요약(동·용도·종류) — '전체'·'상가·건물'·'토지'
-  if (w1 || w2 || w3 || kq.wait || bq.wait) { out.innerHTML = '<li class="msg">단지 목록을 불러오는 중이에요…</li>'; clearTimeout(qt); qt = setTimeout(runSearch, 400); return; }
+  if (w1 || w2 || w3 || kq.wait || bq.wait) {
+    /* 상가·건물·토지를 찾는 말(용도·종류·지목)이고 그 결과가 먼저 준비됐으면 바로 보여 줌 — 운영 화면에서 아파트 단지 목록(큰 파일)을 다 받을 때까지 '불러오는 중'만 보이던 것(12/25 운영 확인) */
+    const early = bq.want && !bq.wait && bq.list.length;
+    const wh = early ? bh + '<li class="msg">아파트 단지 목록도 불러오는 중이에요…</li>' : '<li class="msg">단지 목록을 불러오는 중이에요…</li>';
+    if (out._wh !== wh || !out.innerHTML) { out.innerHTML = wh; out._wh = wh; }   // 같은 글이면 다시 그리지 않음(누르는 중에 단추가 바뀌지 않게)
+    if (early && openSearchQuery === q && bq.list.length === 1) showSearchResults(out, q, bh);   // Enter 로 찾았고 하나뿐이면 바로 엶
+    clearTimeout(qt); qt = setTimeout(runSearch, 400); return; }
   const res = [], seen = new Set(), showAq = !K || K.shows(S.kd, 'a');
   for (const id of (showAq ? ids : [])) {
     const s = SD[id], p = PLIST[id];
@@ -2394,6 +2400,7 @@ async function runSearch(){
   };
   const regs = regionRows(q);
   const krows = kq.list.map(it => { const t = KTAG(it.kind); return `<li><button type="button" data-kk="${esc(it.key)}"><b>${t.tag ? `<i class="ktag" style="background:${t.c}">${esc(t.tag)}</i> ` : ''}${esc(it.name)}</b><small>${esc(sdn(sdOfCode(it.code)))} ${esc(sggName(it.code))} ${esc(it.dong)} · ${esc(t.full || t.t)}${it.zone ? ' 동 시세 요약' : ''}</small></button></li>`; });
+  out._wh = '';
   if (bq.want && bh && !res.length && !krows.length) { showSearchResults(out, q, regs.map(regionRow).join('') + bh); return; }
   if (bq.want && bq.list.length) { showSearchResults(out, q, bh + regs.map(regionRow).join('')); return; }   // 용도·종류를 적었으면 상가·건물·토지 먼저
   if (res.length || regs.length || krows.length || bq.list.length) { const nA = Math.max(0, 12 - regs.length - Math.min(krows.length, showAq ? 4 : 12)); showSearchResults(out, q, regs.map(regionRow).join('') + (showAq ? res.slice(0, nA).map(row).join('') + krows.slice(0, 12 - regs.length - Math.min(res.length, nA)).join('') : krows.slice(0, 12).join('')) + bh); return; }
