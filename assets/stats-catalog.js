@@ -24,6 +24,7 @@
     { id: 'aptlist', t: '지역별 아파트 실거래가 목록', d: '시·군·구를 고르면 단지별 최근 거래가', k: ['apt'], tp: 'price', u: '시·군·구', src: MOLIT, dt: 'tr:apt_trade', go: 'apt/', gog: 'apt/{g}/', tags: '구별 단지 목록' },
     { id: 'trend', t: '지역 아파트 값 흐름', d: '최근 30일 같은 단지·같은 평형 거래가 직전 3개월보다 얼마나 달라졌나 · 1년 전 대비', k: ['apt'], tp: 'price', u: '시·군·구', src: MOLIT + '(집예보 집계)', dt: 'brief', v: 'trend', need: 'g', tags: '오르나 내리나 상승 하락 집값 흐름' },
     { id: 'mapprice', t: '지역 아파트 가격 변화 지도', d: '구 전체 아파트 3.3㎡당 실거래 중간값이 1년·3년·5년·10년 동안 얼마나 변했는지', k: ['apt'], tp: 'price', u: '시·군·구', src: MOLIT, dt: 'rs:price', map: 'price', tags: '평당가 지도 변동률' },
+    { id: 'rix', t: '한국부동산원 아파트 매매·전세가격지수', d: '부동산원 표본 조사 지수가 1년 동안 얼마나 변했는지(매매·전세 따로)', k: ['apt'], tp: 'price', u: '시·군·구', src: '한국부동산원 전국주택가격동향조사', dt: '', v: 'rix', need: 'g', tags: '부동산원 지수 매매지수 전세지수 공식 통계', ml: 'rix' },
     { id: 'weekly', t: '주간 실거래 동향', d: '지난주 같은 집 직전 거래 대비 오르내림·거래 수·신고가 비율', k: ['apt'], tp: 'price', u: '전국·시·도·시·군·구', src: MOLIT + '(집예보 주간 계산)', dt: 'weekly', go: 'weekly/', tags: '주간 동향 지난주 신고가' },
     { id: 'temp', t: '시장 온도', d: '거래량·오른 거래·신고가·부동산원 수급지수로 본 우리 지역 5단계 분위기', k: ['apt'], tp: 'price', u: '전국·시·도·시·군·구', src: MOLIT + ' · 한국부동산원', dt: 'temp', go: 'temp/', gog: 'temp/?g={g}', tags: '분위기 과열 침체 수급', ml: 'temp' },
     { id: 'rank', t: '우리 구 아파트 순위', d: '구·단지별 가격·거래 순위', k: ['apt'], tp: 'price', u: '시·군·구·단지', src: MOLIT, dt: 'rs:price', go: 'rank/', tags: '비싼 단지 순위 랭킹' },
@@ -66,6 +67,7 @@
     { id: 'bunyang', t: '분양 일정·공급 지도', d: '분양 예정·청약 중·입주 예정 단지를 지도와 목록으로', k: ['presale'], tp: 'sup', u: '시·도·시·군·구', src: '청약홈 공고', dt: 'cyn', go: 'bunyang/', tags: '분양 예정 일정 입주 예정' },
     /* 청약·분양가 */
     { id: 'cy', t: '청약 공고·분양가', d: '단지별 분양가·청약 일정·주택형', k: ['presale'], tp: 'cy', u: '단지', src: '청약홈 공고', dt: 'cyn', go: 'cy/', tags: '청약 공고 분양가 모집공고' },
+    { id: 'cyrate', t: '청약 공고별 1순위 평균 경쟁률', d: '1순위 접수가 끝난 공고마다 접수 건수 ÷ 일반공급 세대(당첨 발표 전에도 볼 수 있어요)', k: ['presale'], tp: 'cy', u: '단지', src: '청약홈 청약접수 경쟁률', dt: 'cyr', go: 'cy/', tags: '경쟁률 몇 대 1 청약 접수 결과 1순위' },
     { id: 'cyscore', t: '지역 청약 당첨 가점', d: '최근 청약 단지별 당첨 가점 최저~최고·평균·경쟁률', k: ['presale'], tp: 'cy', u: '시·도', src: '청약홈 당첨 결과', dt: 'cys', v: 'cyscore', need: 'g', tags: '당첨 가점 커트라인 경쟁률 몇 점', ml: 'cy' },
     { id: 'chungyak', t: '청약 가점 계산·과거 당첨 가점 비교', d: '내 가점 계산과 비슷한 단지의 지난 당첨 가점', k: ['presale'], tp: 'cy', u: '시·도·단지', src: '청약홈 당첨 결과', dt: 'cys', go: 'chungyak/', tags: '가점 계산 청약 점수' },
     { id: 'bp', t: '민간아파트 평균 분양가', d: '시·도 ㎡당·3.3㎡당 평균 분양가와 1년 전 비교', k: ['presale', 'apt'], tp: 'cy', u: '시·도', src: '주택도시보증공사(HUG) 분양가격 동향', dt: 'more:bp', v: 'bp', need: 'g', tags: '분양가 평당 분양가격', ml: 'bp' },
@@ -74,6 +76,9 @@
     { id: 'age', t: '지은 지 30년 넘은 집', d: '전체 주택 중 30년 넘은 노후 주택 비율', k: ['apt', 'villa', 'house'], tp: 'pop', u: '시·군·구', src: '통계청 인구주택총조사', dt: 'more:age', v: 'age', need: 'g', tags: '노후도 노후 주택 구축 재건축', ml: 'age' },
     { id: 'vac', t: '빈집 비율', d: '사람이 살지 않는 주택 비율', k: ['apt', 'villa', 'house'], tp: 'pop', u: '시·군·구', src: '통계청 인구주택총조사', dt: 'more:vac', v: 'vac', need: 'g', tags: '빈집 공가 미거주', ml: 'vac' },
     { id: 'com', t: '출퇴근·통학 지역', d: '같은 시·군·구 안 · 다른 시·군·구 · 다른 시·도로 다니는 사람 비율', k: ALLK, tp: 'pop', u: '시·군·구', src: '통계청 인구주택총조사', dt: 'more:com', v: 'com', need: 'g', tags: '통근 직주근접 출퇴근', ml: 'com' },
+    { id: 'pop', t: '인구 이동(30~40대·65세 이상·순이동)', d: '30~40대 인구가 얼마나 늘고 줄었는지 · 65세 이상 비중 · 최근 1년 전입에서 전출을 뺀 사람 수', k: ALLK, tp: 'pop', u: '시·군·구', src: '통계청 국내인구이동 · 행정안전부 주민등록인구', dt: '', v: 'pop', need: 'g', tags: '인구 전입 전출 순이동 고령화 30대 40대 젊은층', ml: 'pop' },
+    { id: 'buyer', t: '아파트를 산 사람(사는 곳·나이)', d: '최근 6개월 아파트를 산 사람 중 다른 시·군·구·다른 시·도에 사는 사람, 20~30대 비중', k: ['apt'], tp: 'vol', u: '시·군·구', src: '한국부동산원 매입자 거주지·연령대별 거래', dt: '', v: 'buyer', need: 'g', tags: '외지인 원정 투자 매수자 연령 2030 영끌', ml: 'buyer' },
+    { id: 'inc', t: '근로자 1인당 평균 급여', d: '그 시·군·구에 사는 근로자 한 사람의 연간 평균 급여(연말정산)', k: ALLK, tp: 'pop', u: '시·군·구', src: '국세청 근로소득 연말정산(KOSIS)', dt: '', v: 'inc', need: 'g', tags: '소득 연봉 급여 근로소득 부자 동네', ml: 'inc' },
     /* 금리·대출 */
     { id: 'loan', t: '주택담보대출 한도·은행 금리', d: '내 조건 대출 한도와 은행별 공시 금리 범위', k: ['apt', 'villa', 'offi', 'house'], tp: 'rate', u: '전국(은행별)', src: '금융감독원 금융상품한눈에 · 한국주택금융공사', dt: 'loan', go: 'loan/', tags: '주담대 금리 대출 한도 DSR LTV 기준금리' },
     { id: 'refi', t: '대출 갈아타기 손익', d: '중도상환수수료까지 넣은 이자 절약액', k: ['apt', 'villa', 'offi', 'house'], tp: 'rate', u: '전국(은행별)', src: '금융감독원 금융상품한눈에', dt: 'loan', go: 'loan/refi/', tags: '대환 갈아타기 금리' },
@@ -104,6 +109,10 @@
     age: { tool: 'region_stats', args: r => ({ topic: 'age', code: r.code }) },
     vac: { tool: 'region_stats', args: r => ({ topic: 'vac', code: r.code }) },
     com: { tool: 'region_stats', args: r => ({ topic: 'com', code: r.code }) },
+    rix: { tool: 'region_stats', args: r => ({ topic: 'rix', code: r.code }) },
+    pop: { tool: 'region_stats', args: r => ({ topic: 'pop', code: r.code }) },
+    buyer: { tool: 'region_stats', args: r => ({ topic: 'buyer', code: r.code }) },
+    inc: { tool: 'region_stats', args: r => ({ topic: 'inc', code: r.code }) },
     cci: { tool: 'public_stats', args: () => ({ topic: 'cci' }) },
     kicox: { tool: 'public_stats', args: () => ({ topic: 'kicox' }) }
   };
@@ -168,7 +177,7 @@
   const ymKo = ym => /^\d{6}$/.test(String(ym)) ? `${String(ym).slice(0, 4)}년 ${+String(ym).slice(4)}월` : '';
   const dayKo = d => { const m = /^(\d{4})-?(\d{2})-?(\d{2})/.exec(String(d || '')); return m ? `${m[1]}년 ${+m[2]}월 ${+m[3]}일` : ''; };
   const ym7Ko = ym => ymKo(String(ym || '').replace('-', ''));
-  /** F: 받아 둔 자료 파일 { ss site-stats, rs region/s07, more region/more, wide region/wide, wk weekly/index, temp temp/kr, cy chungyak/index, loan loan_rates, onbid region/onbid, dev devmap, brief brief/index }
+  /** F: 받아 둔 자료 파일 { ss site-stats, rs region/s07, more region/more, wide region/wide, wk weekly/index, temp temp/kr, cy chungyak/index, cyr chungyak/rates, loan loan_rates, onbid region/onbid, dev devmap, brief brief/index }
       돌려주는 글: '2006년 1월 ~ 2026년 12월 24일 신고분' 처럼 실제 자료가 있는 날짜까지. 모르면 '' (지어내지 않음) */
   function dateOf(key, F) {
     F = F || {};
@@ -200,6 +209,7 @@
       if (a === 'weekly') { const w = F.wk && (F.wk.weeks || [])[0]; return w && w.from && w.to ? `${dayKo(w.from)} ~ ${dayKo(w.to)} 계약${w.status === 'prov' ? '(잠정)' : ''}` : ''; }
       if (a === 'temp') { const lm = F.temp && F.temp.lm; return lm ? `${ymKo(lm)} 계약까지` : ''; }
       if (a === 'cys') { const s = F.cy && F.cy.scores; return s && s.fromD && s.toD ? `${dayKo(s.fromD)} ~ ${dayKo(s.toD)} 청약 결과` : ''; }
+      if (a === 'cyr') { const R = F.cyr && F.cyr.rows, at = R ? Object.values(R).map(x => String((x && x.at) || '')).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)).sort() : []; return at.length ? `${dayKo(at[0])} ~ ${dayKo(at[at.length - 1])} 접수 결과` : ''; }
       if (a === 'cyn') { const u = F.cy && F.cy.updated; return u ? `${dayKo(u)} 공고까지` : ''; }
       if (a === 'loan') { const L = F.loan || {}; return L.masof ? `${dayKo(L.masof)} 공시 기준` : L.asof ? `${dayKo(L.asof)} 기준` : ''; }
       if (a === 'onbid') { const O = F.onbid || {}; return O.from && O.to ? `${dayKo(O.from)} ~ ${dayKo(O.to)} 입찰 공고` : ''; }
@@ -209,7 +219,7 @@
     return '';
   }
   /** 기준일 계산에 쓰는 공개 파일(작은 것만 — 합쳐 약 60KB 압축) */
-  const DATE_FILES = { ss: 'site-stats.json', rs: 'region/s07.json', more: 'region/more.json', wide: 'region/wide.json', wk: 'weekly/index.json', temp: 'temp/kr.json', cy: 'chungyak/index.json', loan: 'loan_rates.json', onbid: 'region/onbid.json', dev: 'devmap.json', brief: 'brief/index.json' };
+  const DATE_FILES = { ss: 'site-stats.json', rs: 'region/s07.json', more: 'region/more.json', wide: 'region/wide.json', wk: 'weekly/index.json', temp: 'temp/kr.json', cy: 'chungyak/index.json', loan: 'loan_rates.json', onbid: 'region/onbid.json', dev: 'devmap.json', brief: 'brief/index.json', cyr: 'chungyak/rates.json' };
 
   /* ---------- 도구 결과 → 보여 줄 모양(숫자·글은 도구 값 그대로) ---------- */
   const str = x => typeof x === 'string' ? x : (typeof x === 'number' && isFinite(x) ? String(x) : '');

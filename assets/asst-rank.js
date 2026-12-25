@@ -172,7 +172,40 @@
     return hit ? out : null;
   }
 
-  const API = { intent, regionOf, rank, card, cleanName, follow, SUP };
+  /** 순위에 쓸 단지 행(대표 12/25 08:12 '지도 통계가 누락된 것처럼 보유 통계 중 반영 안 된 것 모두 반영' — 지도와 같은 누락):
+      예전엔 미래가치 점수 단지 파일(sNN.json, 서울 4,120 평형)만 봐서 시세 목록에 있는 단지 대부분(서울 13,581 평형 — 소규모·거래 드문 단지)이 순위에서 빠졌어요.
+      이제 단지 시세 화면(mine/)과 같은 시세 목록 구 파일(price/{구}.json — 첫 9칸이 sNN 과 같은 모양: 월별 평당가 36칸·월별 거래 수)을 그 지역 구마다 받아 씀.
+      L = { gu: 구코드 → Promise<units|null>, sido: 시·도 id → Promise<units> }, small 이면 점수 파일의 세대수(fx.hh)를 같은 단지·평형에 붙임.
+      → { units, src: 'price'|'score', n(받은 구 수), miss(못 받은 구 수) } */
+  async function unitsFor(rg, IX, L, opt) {
+    opt = opt || {};
+    const sg = (IX && IX.sgg) || {};
+    const codes = rg && rg.kind === 'sgg' ? (rg.codes || []) : rg ? Object.keys(sg).filter(c => sg[c] && (sg[c].sido === rg.name)) : [];
+    const sid = rg && rg.id ? rg.id : '';
+    if (L && L.gu && codes.length) {
+      const got = await Promise.all(codes.map(c => Promise.resolve().then(() => L.gu(c)).then(u => (Array.isArray(u) ? u : null), () => null)));
+      const ok = got.filter(Boolean);
+      if (ok.length) {
+        let units = [].concat(...ok);
+        if (opt.small && L.sido && sid) {   // 소규모(30세대 이하) 판정용 세대수 — 점수 파일에만 있음
+          let sc = null; try { sc = await L.sido(sid); } catch (e) { sc = null; }
+          const hh = new Map(); (sc || []).forEach(u => { if (u && u[9] && typeof u[9] === 'object' && +u[9].hh > 0) hh.set([u[0], u[1], u[8] || '', u[2]].join('|'), +u[9].hh); });
+          units = units.map(u => { const h = hh.get([u[0], u[1], u[8] || '', u[2]].join('|')); if (!h || (u[9] && typeof u[9] === 'object')) return u; const v = u.slice(); v[9] = { hh: h }; return v; });
+        }
+        return { units, src: 'price', n: ok.length, miss: codes.length - ok.length };
+      }
+    }
+    let units = null; try { units = sid && L && L.sido ? await L.sido(sid) : null; } catch (e) { units = null; }
+    return { units, src: 'score', n: 0, miss: 0 };
+  }
+  /** 순위 근거에 붙일 범위 한 줄(자료 그대로) */
+  function scopeLine(U) {
+    if (!U) return '';
+    if (U.src === 'price') return `시세 목록의 모든 아파트 단지(공개 실거래가 1건이라도 있는 단지 — 단지 시세 화면과 같은 자료)${U.miss ? ` · ${U.miss}개 시·군·구 자료는 받지 못해 빠졌어요` : ''}`;
+    return '미래가치 점수 대상 단지 파일 기준(시세 목록 구 파일을 받지 못해 일부 단지만)';
+  }
+
+  const API = { intent, regionOf, rank, card, cleanName, follow, SUP, unitsFor, scopeLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ARANK = API;
 })(typeof window !== 'undefined' ? window : globalThis);
