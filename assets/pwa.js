@@ -38,6 +38,10 @@
   const KEY = 'jdj_pwa_hide';
   const hidden = () => { try { return +localStorage.getItem(KEY) > Date.now(); } catch (e) { return false; } };
   const hideFor = d => { try { localStorage.setItem(KEY, Date.now() + d * 864e5); } catch (e) {} };
+  /* 방문 횟수(창을 새로 열 때마다 1) — 첫 방문에는 홈 화면 추가 안내를 띄우지 않고 두 번째 방문부터(전체 점검 12/25 P1) */
+  const VKEY = 'jdj_visits';
+  const visits = (() => { try { let n = +localStorage.getItem(VKEY) || 0; if (!sessionStorage.getItem(VKEY)) { n += 1; localStorage.setItem(VKEY, String(n)); sessionStorage.setItem(VKEY, '1'); } return n; } catch (e) { return 0; } })();
+  const FOREVER = 3650;   // 닫으면 다시 띄우지 않음(전체 점검 12/25 P1 — 예전 7일·30일 뒤 다시 뜨던 것)
   let deferred = null, bar = null;
 
   if (standalone) { ga('pwa_open'); return; }
@@ -106,10 +110,14 @@
     } else if (inApp && openExternal()) { ga('inapp_redirect_click'); }
     else how();
   }
-  function close(days) { if (bar) bar.remove(); bar = null; hideFor(days); }
+  function close(days) { if (bar) bar.remove(); bar = null; hideFor(days); try { document.body.classList.remove('jdjpwa-on'); } catch (e) {} }
+  let tries = 0;
   function show(force) {
     if (bar || (!force && hidden())) return;
+    if (!force && visits < 2) return;                              // 첫 방문에는 띄우지 않음
     if (!force && !isMobile && !deferred) return;                 // PC는 설치 가능할 때만
+    /* 한 번에 하나만: '의견 보내기' 안내 말풍선이나 다른 창이 떠 있으면 사라진 뒤에(최대 몇 번만 다시 봄) */
+    if (!force && (document.getElementById('jrp-hint') || document.getElementById('jrp-bg') || document.querySelector('[aria-modal="true"]:not([hidden])'))) { if (++tries < 6) setTimeout(() => show(false), 4000); return; }
     addCss();
     /* 화면이 자리([data-pwa-slot])를 주면 그 자리에 작은 한 줄로(내 비서 — 아래 고정 입력칸을 가리지 않게, 대표 12/7). 닫으면 30일 */
     const slot = document.querySelector('[data-pwa-slot]');
@@ -117,7 +125,7 @@
       bar = document.createElement('div'); bar.className = 'jdjpwa-line';
       bar.innerHTML = `<img src="${JB.SITE}assets/icons/zy-icon-192.png" alt=""><span class="tx">홈 화면에 추가하면 앱처럼 바로 열 수 있어요</span><button class="go">추가</button><button class="x" aria-label="홈 화면 추가 안내 닫기">×</button>`;
       bar.querySelector('.go').onclick = install;
-      bar.querySelector('.x').onclick = () => { close(30); ga('pwa_dismiss', { slot: 1 }); };
+      bar.querySelector('.x').onclick = () => { close(FOREVER); ga('pwa_dismiss', { slot: 1 }); };
       const y0 = slot.getBoundingClientRect().top, h0 = slot.offsetHeight;
       slot.appendChild(bar); ga('pwa_bar', { slot: 1 });
       if (y0 < 0) window.scrollBy(0, slot.offsetHeight - h0);   // 화면 위쪽(안 보이는 곳)에 생기면 보고 있던 대화가 밀려 내려가지 않게
@@ -128,8 +136,9 @@
     bar.innerHTML = `<img src="${JB.SITE}assets/icons/zy-icon-192.png" alt=""><div class="tx"><b>홈 화면에 추가하세요</b><small>앱처럼 아이콘 한 번에 집예보와 내 비서를 열 수 있어요</small></div>
       <button class="go">추가하기</button><button class="x" aria-label="닫기">×</button>`;
     bar.querySelector('.go').onclick = install;
-    bar.querySelector('.x').onclick = () => { close(7); ga('pwa_dismiss'); };
+    bar.querySelector('.x').onclick = () => { close(FOREVER); ga('pwa_dismiss'); };
     document.body.appendChild(bar); ga('pwa_bar');
+    try { document.body.classList.add('jdjpwa-on'); } catch (e) {}   // 이 안내가 떠 있는 동안 '의견 보내기' 단추는 숨김(assets/report.js)
   }
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; });
   window.addEventListener('appinstalled', () => { ga('pwa_install'); close(365); });

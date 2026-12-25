@@ -201,8 +201,12 @@
     const w0 = K.weekFrom(location.pathname, location.search), v0 = K.verFrom(location.search);
     IX = await J(K.DATA + 'index.json');
     if (IX && IX.weeks) IX.weeks = IX.weeks.filter(x => K.released({ release: x.first_release }));    /* 발표 시각(월요일 오전 7시) 전인 주는 숨김 */
-    const w = w0 || (IX && IX.weeks && IX.weeks[0] && IX.weeks[0].w);
+    const latest = IX && IX.weeks && IX.weeks[0] && IX.weeks[0].w;
+    /* 전체 점검 12/25 P1: 자료가 있는 주(목록 index.json)만 열고, 그 밖의 주(아직 오지 않은 2026-52·2027-xx 등)는 자료를 받으러 가지 않고(404) 가장 최근 주로 안내 */
+    if (w0 && latest && !IX.weeks.some(x => x.w === w0)) { location.replace(`${K.PAGE}${latest}/?gone=${encodeURIComponent(w0)}`); return; }
+    const w = w0 || latest;
     if (!w) return fail('아직 공개한 주간 통계가 없어요. 매주 월요일 새벽에 새로 계산해요.');
+    try { const gone = new URLSearchParams(location.search).get('gone'); if (gone && /^\d{4}-\d{2}$/.test(gone) && gone !== w) $('hdSub').insertAdjacentHTML('afterend', `<p class="segnote" role="status" style="margin:6px 0 10px;font-weight:700">${esc(K.missingText(gone, latest).replace(/ ?아래 가장 최근 주를 봐 주세요\.?/, ''))} 가장 최근 주(${esc(w)}) 통계를 보여 드려요.</p>`); } catch (e) {}
     const L = await J(K.DATA + w + '.json');
     if (!L) { fail(K.missingText(w, IX && IX.weeks && IX.weeks[0] && IX.weeks[0].w));
       if (IX && IX.weeks && IX.weeks[0]) $('hdSub').insertAdjacentHTML('beforeend', `<a href="${esc(K.PAGE)}" style="display:inline-block;margin-top:8px;font-weight:800">가장 최근 주(${esc(IX.weeks[0].w)}) 보기 ›</a>`);
