@@ -564,7 +564,7 @@ body.bm .mwrap{background:#EEF1F4}
       const mb = $('bmLandMore'); if (mb) mb.onclick = () => { my.n += 30; draw(); };
     }
   }
-  const x0est = d => d.some(x => x.est) ? ' 추정 위치 = 공개 건축물대장(국토교통부 건축HUB)의 대지·연면적·준공 연도가 이 거래와 한 건물만 맞은 자리(약 100m 단위)예요. 실제와 다를 수 있어요.' : '';
+  const x0est = d => d.some(x => x.est) ? ' 추정 위치 = 공개 건축물대장(국토교통부 건축HUB)의 대지·연면적·준공 연도가 이 거래와 한 건물만 맞은 자리(약 100m 단위)예요.' : '';
   function closeCard() { CARD = null; VIEW = 'list'; S.sel = ''; render(); saveUrl(); }
 
   async function doShare() {
