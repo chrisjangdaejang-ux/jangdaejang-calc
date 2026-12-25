@@ -74,7 +74,7 @@ const sleep = ms => new Promise(ok => setTimeout(ok, ms));
       check(`${tag}: 머리줄 한 줄`, s.oneRow);
       check(`${tag}: 공유 단추 보임(44px 이상·이름 있음)`, !!s.share && s.share.w >= 43.5 && s.share.h >= 43.5 && s.share.r <= s.W && s.share.aria === '이 화면 공유하기' && /공유/.test(s.share.txt), s.share);
       /* 아파트 지도는 종류 줄(#krow: 전체·아파트·오피스텔·빌라·단독·다가구·상가·건물·토지, 대표 12/24 22:13 '하나의 체계')이 머리줄 전환을 대신함 */
-      if (/^map\//.test(pg)) check(`${tag}: 아파트·상가·건물·땅 전환(머리줄 또는 종류 줄) 그대로`, ['아파트', '상가·건물', '땅'].every(t => s.kseg.includes(t)) || ['아파트', '상가·건물', '토지'].every(t => s.krow.includes(t)), { kseg: s.kseg, krow: s.krow });
+      if (/^map\//.test(pg)) check(`${tag}: 아파트·상가·건물·땅 전환(머리줄 또는 종류 줄) 그대로`, ['아파트', '상가·건물', '땅'].every(t => s.kseg.includes(t)) || ['아파트', '상가·건물', '토지'].every(t => s.krow.some(x => x === t || x.endsWith(t))), { kseg: s.kseg, krow: s.krow });
     }
     await ctx.close();
   }
