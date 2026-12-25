@@ -63,7 +63,7 @@ check('주소: 단독·다가구 → 전월세 단독 탭', K.pageUrl({ kind: 'd
 /* 화면 연결 */
 const html = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8');
 const has = (n, re) => check(n, re.test(html), true);
-has('스크립트: rent-core·offi-core·villa-core·map-kinds', /rent-core\.js\?v=9[\s\S]*offi-core\.js\?v=10[\s\S]*villa-core\.js\?v=3[\s\S]*map-kinds\.js\?v=3/);
+has('스크립트: rent-core·offi-core·villa-core·map-kinds', /rent-core\.js\?v=9[\s\S]*offi-core\.js\?v=10[\s\S]*villa-core\.js\?v=3[\s\S]*map-kinds\.js\?v=4/);
 has('종류·거래 칩 줄', /id="krow"/);
 has('주소에 kd·dl 저장', /p\.set\('kd', S\.kd\)[\s\S]*p\.set\('dl', S\.dl\)/);
 has('머리줄 종류 전환과 하나로(kx)', /\.kx #kseg\{display:none\}/);
@@ -125,6 +125,13 @@ check('동 요약 가장자리 말풍선은 그 자리 좌표로(꼬리 숨김)'
 has('저절로 다시 열리는 카드도 기록 칸을 쌓아 뒤로 가기에 카드만 닫힘', /pendBase\(\); openCard\(d, b\)[\s\S]*function pendBase\(\)/);
 check('저절로 다시 열리는 카드에 기록 칸 안 쌓기(nopush) 없음', /SH\.nopush = true/.test(html), false);
 has('빌라 건물(공공 좌표) 항목을 지도에', /\(j\.b \|\| \[\]\)\.map\(r => K\.villaBld\(r, j, g\)\)/);
+/* 3년 넘게 거래 없는 아파트(엔진 price/old → pmap 평형 칸 끝 [연월일, 전용, 금액]) — 대표 원칙: 없다고 밝히고 그전 거래를 날짜와 함께 */
+const uOld = K.aptU('11111', '가동', '옛단지', '999-9', ['59㎡대', 59.2, 0, [0, 0, 0], 0, -1, 0, 0, [], [20190909, 59.2, 52000]], 36);
+check('오래된 단지: 마지막 거래 칸 → u.old', uOld.old, { d: 20190909, at: '201909', area: 59.2, amt: 52000 });
+check('보통 단지는 u.old 없음', 'old' in K.aptU('11680', '청담동', 'A', '33', ['84㎡대', 84.6, 16, [0, 0, 0], 1, 26, 1, 8951, [[20260220, 84.57, 229000]]], 36), false);
+has('오래된 단지: 말풍선·목록·카드에 마지막 거래 + 날짜', /b\.u && b\.u\.old\) return \{ main, old: C\.eokShort\(b\.u\.old\.amt\)[\s\S]*b\.u && b\.u\.old \? `\$\{C\.eokShort[\s\S]*최근 3년 실거래가 없어요<small>참고: 마지막 거래[\s\S]*최근 3년 동안 이 평형 거래가 없어요/);
+has('한 건씩 목록이 비면 범위를 밝히고 마지막 시세를 날짜와 함께', /function kdEmpty\(it, deal, src\)[\s\S]*참고로 마지막/);
+has('카드: 첫 표(최근 실거래) 먼저 — 학군·역·버스·관리비·시설·전세가율은 표가 뜬 뒤', /const extras = \(\) => \{ if \(exOn[\s\S]*setTimeout\(extras, 2500\);\n  cardTrades\(d, b, extras\);/);
 check('종류 화면 문구에 실시간 없음', /실시간/.test(fs.readFileSync(path.join(__dirname, '../assets/map-kinds.js'), 'utf8')), false);
 
 /* 실제 공개 자료(선택): pmap 잘린 칸 → 화면 함수 값 = 원래 공개 파일 → 화면 함수 값 */
