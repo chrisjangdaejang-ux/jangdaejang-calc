@@ -118,6 +118,7 @@ has('종류 카드: 카드를 열 때만 구 파일(offi·rent/o·villa·villa/h
 has('종류 카드: 고른 거래 줄을 맨 위로', /rows\.sort\(\(a, b\) => \(b\[0\] === dn\) - \(a\[0\] === dn\)\)/);
 has('단지 카드: 지도에서 전세·월세를 고르면 그 탭으로', /kind: hqKind\(\) \|\| \(\{ j: 'jeonse', w: 'monthly' \}\)\[S\.dl\]/);
 has('전세만 있는 단지 카드: 계약 한 건씩', /id="rcV"[\s\S]*P\.rentTableHtml\(doc \? P\.rentRows\(doc, id, rk\)/);
+has('고정 칸(확대 단추 등)에 걸린 말풍선은 버리지 않고 비켜 놓기', /const hitW = bx => W\.some[\s\S]*if \(!hitW\(nb\)\) \{ c\.box = nb/);
 has('빌라 건물(공공 좌표) 항목을 지도에', /\(j\.b \|\| \[\]\)\.map\(r => K\.villaBld\(r, j, g\)\)/);
 check('종류 화면 문구에 실시간 없음', /실시간/.test(fs.readFileSync(path.join(__dirname, '../assets/map-kinds.js'), 'utf8')), false);
 

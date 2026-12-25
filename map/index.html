@@ -1230,7 +1230,16 @@ function render(){
       if (b.t < 0 && q.y + 7 + h <= SZ.h) { c.flip = true; c.box = b = { l: b.l, r: b.r, t: q.y + 7, b: q.y + 7 + h }; }
       let dx = 0; if (b.l < 2) dx = 2 - b.l; else if (b.r > SZ.w - 2) dx = SZ.w - 2 - b.r;
       dx = Math.max(-(w / 2 - 12), Math.min(w / 2 - 12, dx));
-      if (dx) { c.dx = Math.round(dx); c.box = { l: b.l + dx, r: b.r + dx, t: b.t, b: b.b }; } } }
+      if (dx) { c.dx = Math.round(dx); c.box = { l: b.l + dx, r: b.r + dx, t: b.t, b: b.b }; } }
+    /* 오른쪽 확대·축소 단추·안내 줄 같은 고정 칸에 걸린 말풍선: 버리지 않고 옆(또는 아래)으로 비켜 놓기 — 12/25 운영 412px 제천·수원 오피스텔 화면에 자료 2곳인데 말풍선 0개 */
+    const hitW = bx => W.some(w => !(bx.r + 3 <= w.l || bx.l - 3 >= w.r || bx.b + 3 <= w.t || bx.t - 3 >= w.b));
+    for (const c of djc) { if (c.cl || !c.box || !c.d || !hitW(c.box)) continue; const q = MAP.project(c.d.lat, c.d.lng); if (q.x < 0 || q.y < 0 || q.x > SZ.w || q.y > SZ.h) continue;
+      const b0 = c.box, w = b0.r - b0.l, h = b0.b - b0.t, lim = Math.floor(w / 2 - 12), d0 = c.dx || 0;
+      const tries = []; for (let k = 8; k <= lim * 2; k += 8) tries.push(-k, k);
+      let done = false;
+      for (const fl of [false, true]) { if (done) break; const t = fl ? q.y + 7 : b0.t, bb = { l: b0.l - d0, r: b0.r - d0, t, b: t + h };
+        for (const dd of [0].concat(tries)) { const nd = d0 + dd; if (Math.abs(nd) > lim) continue; const nb = { l: bb.l + nd, r: bb.r + nd, t: bb.t, b: bb.b }; if (fl && nb.b > SZ.h) continue;
+          if (!hitW(nb)) { c.box = nb; c.dx = nd ? Math.round(nd) : 0; if (fl) c.flip = true; done = true; break; } } } } }
   for (const c of C.settle(djc, W, 3).map(c => (W.push(c.box), c))) {
     const more = c.list.length - 1;
     if (c.cl) { const { lat, lng } = c; pin(next, 'C' + Math.round(lat * 2e3) + ',' + Math.round(lng * 2e3) + ',' + c.list.length, { lat, lng, cls: 'cl', html: `<b>${c.list.length}</b><small>단지</small>`, z: 600, tap: () => MAP.zoomBy(2, lat, lng) }); continue; }
