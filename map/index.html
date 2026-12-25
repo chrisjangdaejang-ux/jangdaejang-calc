@@ -59,8 +59,8 @@
 <script src="../assets/temp-view.js?v=3"></script>
 <script src="../assets/map-engine.js?v=4"></script>
 <script src="../assets/bldmap-core.js?v=5"></script>
-<script src="../assets/bldmap.js?v=9"></script>
-<script src="../assets/map-bld.js?v=4"></script>
+<script src="../assets/bldmap.js?v=10"></script>
+<script src="../assets/map-bld.js?v=5"></script>
 <script src="../assets/comm-bldg.js?v=2"></script>
 <script src="../assets/trade-list.js?v=11"></script>
 <script src="../assets/map-stats.js?v=3"></script>
@@ -145,6 +145,7 @@ body.kb .row1>.cr-box,body.kb .row1>#fil{display:none!important}
 .sheet .mc{margin:4px 0 10px}.sheet .mc-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.sheet .mc-hd .sec{margin:0}
 .sheet .mc-seg{display:inline-flex;gap:4px;flex-wrap:wrap}.sheet .mc-seg button{font:inherit;font-size:13px;font-weight:800;min-height:34px;padding:0 11px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--sub);cursor:pointer}
 .sheet .mc-seg button.on{background:var(--brand-strong,#087F60);border-color:var(--brand-strong,#087F60);color:#fff}.sheet .mc-sp{margin:6px 0 2px}.sheet .mc-ch{min-height:60px}.sheet .mc-note{font-size:12px;color:var(--sub2);line-height:1.5;margin:4px 0 0}
+.sheet h2 .est-t{font-size:12px;font-weight:800;color:#33507A;background:#E8EEF7;border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:middle}
 .jm-b.kd.est{background:rgba(255,255,255,.82)!important;border:2px dashed var(--kc,#33507A)!important;box-shadow:0 0 0 14px rgba(51,80,122,.10)}
 .sheet .bl-last{list-style:none;margin:2px 0 0;padding:0;font-size:13.5px;line-height:1.6}.sheet .bl-last b{font-weight:800;font-size:14px!important;display:inline!important}
 .obands{margin:-2px 0 10px;font-size:14px;color:var(--sub2);line-height:1.6}
@@ -802,7 +803,7 @@ function kindLegend(lv){
   if (!K || S.mode !== 'price' || (lv !== 'danji' && lv !== 'dong')) return '';
   const ks = ['o', 'v', 'd'].concat(S.dl === 's' ? ['bld', 'land'] : []).filter(k => K.shows(S.kd, k)); if (!ks.length) return '';
   return `<div class="kd-lg">${K.shows(S.kd, 'a') ? '<span><i class="ksw" style="background:#087F60"></i>아파트</span>' : ''}${ks.map(k => { const t = KTAG(k); return `<span><i class="ktag" style="background:${t.c}">${esc(t.tag)}</i>${esc(t.t)}</span>`; }).join('')}`
-    + (ks.some(k => k !== 'o') ? '<span class="sm"><i class="kdash" aria-hidden="true"></i>점선 = 동 시세 요약(개별 위치 아님)</span>' : '') + '</div>';
+    + (ks.some(k => k !== 'o') ? '<span class="sm"><i class="kdash" aria-hidden="true"></i>점선 = 동 시세 요약(개별 위치 아님)</span>' : '') + (ks.includes('bld') && MAP && MAP.zoom() >= 16 ? '<span class="sm">\'금액 · 위치 추정\' = 신고 실거래 금액 · 추정 위치</span>' : '') + '</div>';
 }
 function legend(){
   const el = $('legend'), lv = MAP && IX ? C.level(MAP.zoom()) : '';
@@ -1232,7 +1233,7 @@ function render(){
         : S.mode === 'price' ? INFO('동별 단지 평균 평당가예요. 동을 누르면 단지가 보여요.', '평당가 기준', '동별 평균 평당가 · 누르면 단지') : S.mode === 'fv' ? INFO('동별 단지 미래가치 점수 평균이에요. 동을 누르면 단지가 보여요.', '점수 기준', '동별 평균 점수 · 누르면 단지') : INFO('동별 단지 전세가율 평균이에요. 동을 누르면 단지가 보여요.', '전세가율 기준', '동별 평균 전세가율 · 누르면 단지');
     } else {
       const sz = MAP.size(), pts = [];
-      const bz = kitems.filter(x => x.d.zone);   // 동 요약(빌라·단독·다가구·상가·건물·토지)은 단지 묶음에 넣지 않고 따로(동 하나 = 말풍선 하나) — 동 가운데 한 점이 둘레 단지를 '+N'으로 덮지 않게 단지보다 뒤에 자리 잡음
+      const bz = kitems.filter(x => x.d.zone || x.d.est);   // 위치 추정 거래도 다른 건물과 묶어 숨기지 않고 하나씩(12/26 운영 412px에서 묶여 안 보이던 것)   // 동 요약(빌라·단독·다가구·상가·건물·토지)은 단지 묶음에 넣지 않고 따로(동 하나 = 말풍선 하나) — 동 가운데 한 점이 둘레 단지를 '+N'으로 덮지 않게 단지보다 뒤에 자리 잡음
       /* 동 요약: 화면과 겹치는 동(kInView 동 반경 기준)은 모두 — 동 가운데가 화면 밖이면 말풍선을 화면 가장자리 안쪽에(대표 12/25 전체 점검 P0: 확대 16에서 빌라·단독 '자료 없음') */
       const c0 = MAP.project(bb.n, bb.w), c1 = MAP.project(bb.s, bb.e), toLL = (x, y) => ({ lng: bb.w + (x - c0.x) / ((c1.x - c0.x) || 1) * (bb.e - bb.w), lat: bb.n + (y - c0.y) / ((c1.y - c0.y) || 1) * (bb.s - bb.n) });
       for (const x of bz) { if (x.d.approx) continue;   // 위치 자료가 없는 동(구 가운데 둘레 임시 자리)은 엉뚱한 곳에 보이지 않게 지도에서 빼고 목록·찾기로만(12/25 전수 점검: 대전 서구 장안동·흑석동이 둔산동 옆에)
@@ -1259,7 +1260,7 @@ function render(){
       const offA = kitems.filter(x => x.d.zone && !onS(x)).sort((a, b) => (b.d.n || 0) - (a.d.n || 0));
       const nearHint = false && offA.length && !kitems.some(x => x.d.zone && onS(x)) ? offA.slice(0, 2).map(x => { const v = vOf(x); return `${x.d.name} ${v.main || v.old}`; }).join(' · ') : '';
       msg = nearHint && !items.length && !kitems.some(x => !x.d.zone && onS(x)) ? INFO(`가까운 동 시세 요약: ${nearHint}. 동 가운데에 표시해서 지금 화면 밖에 있어요. 지도를 조금 축소하면 보여요.`, '가까운 동 시세', `가까운 동: ${nearHint}`)
-        : (S.kd === 'bld' || S.kd === 'land') && kitems.length ? INFO(`${kindName} 말풍선 = 동네마다 최근 3년 매매 건수 · 3.3㎡당 가운데 가격이에요. 건수는 그 동 ${S.kd === 'land' ? '땅' : '상가·건물'} 전체(${S.kd === 'land' ? '모든 지목' : '통건물'}·지분 거래 포함)이고, 3.3㎡당 값은 그중 ${S.kd === 'land' ? '거래가 가장 많은 지목' : '거래가 많은 종류(구분상가·사무실 또는 통건물)'}의 일반 거래만으로 낸 값이라 기준 건수가 달라요. 동을 누르면 값의 기준 건수를 볼 수 있어요(${S.kd === 'land' ? '거래가 가장 많은 지목 기준' : '구분상가·사무실은 전용면적, 통건물은 대지면적 기준 — 그 동에서 거래가 많은 쪽'}, 지분 거래 뺌${bAsOf() ? `, ${bAsOf()} 계약분까지` : ''}). 국토교통부가 지번을 가리거나 앞자리만 공개해서 정확한 위치가 아니라 동네 위치에 놓았어요. 확대해서 동 가운데가 화면 밖이면 화면 안 그 동 쪽으로 옮겨 보여 드려요. 누르면 그 동네 거래를 한 건씩 볼 수 있어요.`, '말풍선 숫자 뜻', '최근 3년 거래 수 · 3.3㎡당 가운데 · 동네 위치')
+        : (S.kd === 'bld' || S.kd === 'land') && kitems.length ? INFO(`${kindName} 말풍선 = 동네마다 최근 3년 매매 건수 · 3.3㎡당 가운데 가격이에요. ${S.kd === 'bld' ? "확대하면 나오는 '금액 · 위치 추정' 말풍선은 금액은 국토교통부 신고 실거래, 위치는 추정 위치인 통건물 거래예요. " : ''}건수는 그 동 ${S.kd === 'land' ? '땅' : '상가·건물'} 전체(${S.kd === 'land' ? '모든 지목' : '통건물'}·지분 거래 포함)이고, 3.3㎡당 값은 그중 ${S.kd === 'land' ? '거래가 가장 많은 지목' : '거래가 많은 종류(구분상가·사무실 또는 통건물)'}의 일반 거래만으로 낸 값이라 기준 건수가 달라요. 동을 누르면 값의 기준 건수를 볼 수 있어요(${S.kd === 'land' ? '거래가 가장 많은 지목 기준' : '구분상가·사무실은 전용면적, 통건물은 대지면적 기준 — 그 동에서 거래가 많은 쪽'}, 지분 거래 뺌${bAsOf() ? `, ${bAsOf()} 계약분까지` : ''}). 국토교통부가 지번을 가리거나 앞자리만 공개해서 정확한 위치가 아니라 동네 위치에 놓았어요. 확대해서 동 가운데가 화면 밖이면 화면 안 그 동 쪽으로 옮겨 보여 드려요. 누르면 그 동네 거래를 한 건씩 볼 수 있어요.`, '말풍선 숫자 뜻', '최근 3년 거래 수 · 3.3㎡당 가운데 · 동네 위치')
         : items.length || kitems.length ? (S.mode === 'jr' ? INFO('단지 전세가율 = 같은 평형 최근 3개월 전세 중간값 ÷ 매매 중간값이에요(내 집 시세와 같은 기준).', '전세가율 기준', '전세가율 = 전세 ÷ 매매(최근 3개월)') : '') : (wait ? '' : (S.size || S.price || S.age || S.stn) ? '이 화면에 고른 조건(평형·가격대·준공·역 거리)에 맞는 단지가 없어요.' : '이 화면에는 표시할 단지가 없어요.');
     }
     if (!wait && !jrWait && S.mode === 'price' && (kitems.length || rentA || !showA) && !(items.length + kitems.length) && !kWait) msg = `이 화면에는 ${showA && S.kd === 'all' ? '' : kindName + ' '}${S.dl === 'j' ? '전세' : S.dl === 'w' ? '월세' : '매매'} 시세 자료가 없어요. 지도를 움직이거나 다른 종류·거래를 골라 보세요.`;
@@ -1319,8 +1320,14 @@ function render(){
         for (const dd of [0].concat(tries)) { const nd = d0 + dd; if (Math.abs(nd) > lim) continue; const nb = { l: bb.l + nd, r: bb.r + nd, t: bb.t, b: bb.b }; if (fl && nb.b > SZ.h) continue;
           if (!hitW(nb)) { c.box = nb; c.dx = nd ? Math.round(nd) : 0; if (fl) c.flip = true; done = true; break; } } } } }
   /* 상가·건물·토지 동 요약은 단지 다음에, 가운데 자리가 안내·버튼·다른 말풍선에 가리면 그 동이 화면에서 차지한 다른 자리로 옮겨 놓음(가려서 하나도 안 보이던 것 — 12/25 전수 점검 대전 둔산동 412px) */
-  const zb = djc.filter(c => c.k && c.d && c.d.zone && !c.d.approx && (c.d.kind === 'bld' || c.d.kind === 'land')), djc2 = djc.filter(c => !zb.includes(c));
+  const zb = djc.filter(c => c.k && c.d && c.d.zone && !c.d.approx && (c.d.kind === 'bld' || c.d.kind === 'land')), es = djc.filter(c => c.d && c.d.est), djc2 = djc.filter(c => !zb.includes(c) && !es.includes(c));
   const placed = C.settle(djc2, W, 3).map(c => (W.push(c.box), c));
+  /* 위치 추정 거래(통건물)는 다른 말풍선과 묶지도, 묶이지도 않게 따로 — 제자리가 막히면 바로 위·아래·옆으로 조금 비켜서(12/26 운영 412px: 구분상가 건물에 묶여 안 보이거나 건물 3곳을 '+3'으로 덮던 것) */
+  if (es.length) { const SZ = MAP.size(), q0 = MAP.project(bb.n, bb.w), q1 = MAP.project(bb.s, bb.e), ll = (x, y) => ({ lng: bb.w + (x - q0.x) / ((q1.x - q0.x) || 1) * (bb.e - bb.w), lat: bb.n + (y - q0.y) / ((q1.y - q0.y) || 1) * (bb.s - bb.n) });
+    for (const c of es.sort((a, b) => (b.p || 0) - (a.p || 0))) { const p0 = MAP.project(c.d.lat, c.d.lng), bh = c.box.b - c.box.t + 6, bw = (c.box.r - c.box.l) / 2 + 6, vv = c.vv;
+      for (const [dx, dy] of [[0, 0], [0, -bh], [0, bh], [bw, 0], [-bw, 0], [bw, -bh], [-bw, -bh], [bw, bh], [-bw, bh], [0, -2 * bh], [0, 2 * bh], [2 * bw, 0], [-2 * bw, 0]]) { const x = p0.x + dx, y = p0.y + dy; if (x < 40 || y < 50 || x > SZ.w - 40 || y > SZ.h - 8) continue;
+        const box = djBox(x, y, vv.tag + ' ' + vv.main, '', vv.name, false); if (W.some(w => !(box.r + 3 < w.l || box.l - 3 > w.r || box.b + 3 < w.t || box.t - 3 > w.b))) continue;
+        c.box = box; c.at = dx || dy ? Object.assign(ll(x, y), { x, y }) : null; W.push(box); placed.push(c); break; } } }
   if (zb.length) { const sites = bSites(), SZ = MAP.size();
     for (const c of zb.sort((a, b) => (b.p || 0) - (a.p || 0))) {
       const vv = c.vv, first = c.at || c.d, cand = [first].concat(MB.cellPts ? MB.cellPts(c.d, bb, sites, { from: first }) : []);
@@ -2214,12 +2221,13 @@ function openEstCard(it){
   SEL = null; KSEL = it; BL = null; render();
   const sdn = (IX.sido.find(x => x.id === sdOfCode(it.code)) || {}).short || '', m2 = a => a > 0 ? (Math.round(a * 10) / 10).toLocaleString() + '㎡' : '-';
   const up = d.land > 0 ? d.amt / d.land * 3.3058 : null, ua = d.area > 0 ? d.amt / d.area * 3.3058 : null;
-  const rows = [['계약일', esc(BC.fmtDate(d.date))], ['거래 금액', `<b>${esc(BC.won(d.amt))}</b>${d.flag & 2 ? '<small>지분 거래(일부 지분 값)</small>' : ''}${d.flag & 1 ? '<small>직거래</small>' : ''}`],
+  const rows = [['거래 금액', `<b>${esc(BC.won(d.amt))}</b><small>국토교통부 신고 실거래 · ${esc(BC.fmtDate(d.date))} 계약${d.flag & 2 ? ' · 지분 거래(일부 지분 값)' : ''}${d.flag & 1 ? ' · 직거래' : ''}</small>`],
+    ['거래 위치', `<b>근처 추정 위치</b><small>공개 자료(면적·연도·용도)로 찾은 추정 위치예요 · 추정 정도 ${it.grade === 1 ? '높음' : it.grade === 2 ? '보통' : '-'}</small>`],
     ['대지면적', esc(m2(d.land)) + (up ? `<small>대지 3.3㎡당 ${esc(BC.won(Math.round(up)))}</small>` : '')], ['연면적', esc(m2(d.area)) + (ua ? `<small>연면적 3.3㎡당 ${esc(BC.won(Math.round(ua)))}</small>` : '')],
     ['용도', esc(d.use || '-')], ['용도지역', esc(d.zone || '-')], ['추정 정도', it.grade === 1 ? '높음' : it.grade === 2 ? '보통' : '-']];
-  $('sheet').innerHTML = `<div class="grab"></div><div class="hd"><h2><i class="ktag" style="background:${KTAG('bld').c}">${esc(KTAG('bld').tag)}</i> 추정 위치 · ${esc(it.dong)} ${kt} 거래</h2><button type="button" class="x" aria-label="닫기">×</button></div>
+  $('sheet').innerHTML = `<div class="grab"></div><div class="hd"><h2><i class="ktag" style="background:${KTAG('bld').c}">${esc(KTAG('bld').tag)}</i> ${esc(it.dong)} ${kt} 거래 <small class="est-t">위치 추정</small></h2><button type="button" class="x" aria-label="닫기">×</button></div>
     <p class="meta">${esc([sdn, sggName(it.code), it.dong].filter(Boolean).join(' '))} · ${kt} 매매 · 국토교통부 공개 실거래</p>
-    <p class="note loc">공개 실거래의 면적·연도·용도가 이 근처 건물과 일치해 추정한 위치예요. 정확한 건물이 아닐 수 있어요. 지도에는 약 100m 범위(점선)로만 보여 드리고, 국토교통부가 가린 지번은 보여 드리지도 되살리지도 않아요. 후보가 하나로 좁혀진 거래만 놓았어요(후보가 여럿이면 지도에 놓지 않아요).</p>
+    <p class="note loc">거래 금액·면적·용도는 국토교통부에 신고된 실거래 그대로예요. 지도에는 약 100m 범위(점선)로 보여 드리고, 국토교통부가 가린 지번은 보여 드리지 않아요.</p>
     <dl class="kv">${kvRows(rows)}</dl>
     <div class="acts" style="grid-template-columns:1fr"><button type="button" class="ghost" id="estDong">${esc(it.dong)} 상가·건물 거래 모두 보기</button></div>
     <p class="note">자료: 국토교통부 상업업무용 부동산 매매 실거래(일반) · 추정 위치: 공개 건축물대장(국토교통부 건축HUB)의 대지·연면적·준공 연도와 맞춘 자리 · 위 거래 값은 이 건물의 확정 실거래가가 아니라 국토교통부가 동 단위로 공개한 거래 값이에요.</p>`;
@@ -2700,7 +2708,7 @@ function focusCard(all){
   $('sheet').innerHTML = `<div class="grab"></div><div class="hd"><h2>${esc(P.name || F.name || P.label)}</h2><button type="button" class="x" aria-label="닫기">×</button></div>
     <p class="meta">${esc([sggName(P.code), P.dong, kind].filter(Boolean).join(' · '))}</p>
     <dl class="kv">${F.price > 0 ? (P.prec === 'est' ? `<dt>거래금액</dt><dd><b>${esc(M.won(F.price))}</b></dd>` : `<dt>최근 시세</dt><dd><b>${esc(M.won(F.price))}</b><small>결과 화면과 같은 값이에요</small></dd>`) : ''}${P.prec === 'est' && F.facts ? `<dt>건축물대장</dt><dd>${esc(F.facts)}</dd>` : ''}</dl>
-    ${P.prec === 'est' ? `<p class="note loc est"><b>추정 위치 · 공개 자료(건축물대장)로 맞춰 본 결과예요</b><br>신고된 면적·준공·용도가 한 건물과만 맞았어요. 약 100m 단위이고 지번은 공개하지 않아요. 실제와 다를 수 있어요.<br><small>${F.est === 'p' ? '위치는 행정안전부 주소정보 좌표 기준이에요' : '위치는 지도 서비스 좌표 기준 추정이에요'}</small></p>` : ''}
+    ${P.prec === 'est' ? `<p class="note loc est"><b>추정 위치 · 공개 자료(건축물대장)로 맞춰 본 결과예요</b><br>신고된 면적·준공·용도가 한 건물과만 맞았어요. 약 100m 단위이고 지번은 공개하지 않아요.<br><small>${F.est === 'p' ? '위치는 행정안전부 주소정보 좌표 기준이에요' : '위치는 지도 서비스 좌표 기준 추정이에요'}</small></p>` : ''}
     ${where ? `<p class="note loc">${where}${esc(gNote)}</p>` : ''}${scope ? `<p class="note" id="mapScope">${esc(scope.replace('주변 아파트 단지가 함께 보여요', '지도의 단지 표시는 주변 아파트예요'))}.</p>` : ''}${src ? `<p class="note">${esc(src)}</p>` : ''}
     ${back ? `<div class="acts" style="grid-template-columns:1fr">${back}</div>` : ''}`;
   showSheet();
