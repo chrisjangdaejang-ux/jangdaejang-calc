@@ -17,7 +17,7 @@ const check = (name, ok, info) => { n++; if (ok) console.log('ok  ' + name); els
   const map = read('map/index.html'), sw = read('sw.js'), cat = read('assets/stats-catalog.js'), six = read('assets/stats-index.js');
   check('지도: 점 층 그리기·패널·범례 연결', /function renderPt\(/.test(map) && /if \(isPt\(REG\.ind\)\) return renderPt\(/.test(map) && /if \(isPt\(REG\.ind\)\) return ptPanel\(/.test(map) && /REG\.ind === 'air' && MST/.test(map));
   check('지도: 미세먼지는 가나다 순 목록(순위를 만들지 않음)', /id === 'air' \? all\.slice\(\)\.sort\(\(a, b\) => ptShort\(a\)\.localeCompare/.test(map));
-  check('지도·sw 판 같음(map-stats v2 · stats-catalog v9 · stats-index v2)', /map-stats\.js\?v=2/.test(map) && sw.includes("'./assets/map-stats.js?v=2'") && sw.includes("'./assets/stats-catalog.js?v=9'") && sw.includes("'./assets/stats-index.js?v=2'") && /stats-catalog\.js\?v=9/.test(six));
+  check('지도·sw 판 같음(map-stats v2 · stats-catalog v9 · stats-index v2)', /map-stats\.js\?v=3/.test(map) && sw.includes("'./assets/map-stats.js?v=3'") && sw.includes("'./assets/stats-catalog.js?v=10'") && sw.includes("'./assets/stats-index.js?v=3'") && /stats-catalog\.js\?v=10/.test(six));
   check('통계 모음 항목에 지도 층(ml) 연결', /v: 'air', ml: 'air'/.test(cat) && /v: 'ride', ml: 'ride'/.test(cat));
 
   /* 찾기 색인: '미세먼지'·'승하차 ○○역' → 첫 단추는 통계 모음 바로 보기, 둘째로 지도 */
