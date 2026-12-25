@@ -22,6 +22,9 @@
   /* 미리 보기인지(일반 공개 전) — 미리 보기에서는 내 비서도 미리 보기로 열어요 */
   var PV = S.HOME2_ENABLED !== true;
   function asstOn() { return S.ASSISTANT_ENABLED === true || lget('jdj_assistant_preview') === '1'; }
+  /* 12/25 #654 개인정보 처리 경로 전수 점검: 홈 질문은 내 비서로 넘어가 외부 AI(OpenAI)로 답을 만듦 → 입력창 아래 한 줄 안내(내 비서와 같은 말, 처리방침 #asstai).
+     내 비서가 꺼져 길잡이(기기 안 계산)로 가면 안내하지 않음(길잡이 화면이 자기 안내를 보여 줌) */
+  function extAI() { return (asstOn() || PV) && S.LLM_PUBLIC === true && !!S.ASSISTANT_LLM && S.ASSISTANT_LLM !== 'off'; }
   /** 내 비서 주소(질문 q). 내 비서가 꺼져 있고 새 홈도 일반 공개면 null → 고민 해결 길잡이 대화로 */
   function asstUrl(q) {
     var qs = q ? 'q=' + encodeURIComponent(String(q).slice(0, 200)) : '';
@@ -37,6 +40,10 @@
     /* 지번·도로명 주소 질문(#493 — 대표 12/21 22:40)은 주소창에 남기지 않게 탭 안(sessionStorage)으로만 넘김 */
     var addrQ = /\d/.test(q) && /[가-힣](동|리|가|로|길)\s*(산\s*)?\d/.test(q);
     if (addrQ && asstUrl('')) { try { sessionStorage.setItem('jdj_asst_ask', q.slice(0, 200)); } catch (e) {} location.href = asstUrl(''); return; }
+    /* 질문 글은 주소(?q=)에 싣지 않고 이 탭 안(sessionStorage)으로만 넘김 — 주소는 호스팅 서버 접속 기록·방문 기록에 남을 수 있어서(12/25 #654 전수 점검, 필요한 것만 밖으로).
+       탭 저장이 막힌 브라우저(사생활 보호 모드 등)만 예전처럼 ?q= */
+    var u0 = asstUrl('');
+    if (u0) { var put = false; try { sessionStorage.setItem('jdj_home_ask', q.slice(0, 200)); put = sessionStorage.getItem('jdj_home_ask') === q.slice(0, 200); } catch (e) { put = false; } location.href = put ? u0 : asstUrl(q); return; }
     var u = asstUrl(q);
     if (u) { location.href = u; return; }
     try { sessionStorage.setItem('jdj_guide_chat_in', q); } catch (e) {}
@@ -151,6 +158,7 @@
       + '<label for="h2Q" style="position:absolute;left:-9999px">질문</label><input id="h2Q" type="search" enterkeyhint="send" autocomplete="off" maxlength="200" placeholder="궁금한 것을 편하게 적어 주세요">'
       + '<button type="submit" class="h2-send" data-track="home2_ask" aria-label="질문 보내기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form>'
       + '<div class="h2-ex" role="group" aria-label="이렇게 물어보세요">' + EX.map(function (t) { return '<button type="button" data-ex="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>'
+      + (extAI() ? '<p class="h2-ainote">답을 위해 외부 AI(OpenAI, 미국)로 전달돼요 · <a href="' + SITE + 'privacy/#asstai">개인정보처리방침</a></p>' : '')
       + '</section>'
       + '<div class="h2-side">'
       + '<section class="h2-card h2-today" id="h2Today" aria-live="polite" aria-label="' + TODAY_T + '">' + skel() + '</section>'

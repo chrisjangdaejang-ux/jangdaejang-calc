@@ -29,7 +29,8 @@ const Q = {
   bunyang: '분양 일정', cy: '청약 공고', cyrate: '청약 경쟁률', cyscore: '청약 당첨 가점 커트라인', chungyak: '청약 가점 계산', bp: '서울 분양가', hh: '1인 가구 비율',
   age: '노후 주택 종로', vac: '빈집 제주', com: '출퇴근 성남', pop: '인구 이동 30대', buyer: '아파트 매수자 연령', inc: '근로자 급여 강남', loan: '주택담보대출 금리',
   refi: '대출 갈아타기', mapdev: '정비구역 수', zones: '재건축 구역 목록', zonemap: '재개발 구역 지도', devmap: 'GTX 개발 계획', cci: '건설 공사비', kicox: '산업단지 현황',
-  life: '학군 관리비', retire: '은퇴 후 살 곳', food: '음식점 폐업 마포', air: '강남구 미세먼지', onbid: '공매 물건', ride: '지하철 승하차 강남역', nonres: '꼬마빌딩 순위 강남'
+  life: '학군 관리비', retire: '은퇴 후 살 곳', food: '음식점 폐업 마포', air: '강남구 미세먼지', onbid: '공매 물건', ride: '지하철 승하차 강남역', nonres: '꼬마빌딩 순위 강남',
+  own: '무주택 가구 비율 마포', live: '생활인구 강남구', hai: '주택구입부담지수 서울', cysp: '신혼부부 특공 경쟁률 강남'
 };
 check('통계 모음의 모든 통계에 검색어가 있음(새 통계는 검색어도 함께)', C.ITEMS.every(i => Q[i.id]), C.ITEMS.filter(i => !Q[i.id]).map(i => i.id));
 check('검색어 목록에 없는 통계 id 없음', Object.keys(Q).every(id => C.ITEMS.some(i => i.id === id)), Object.keys(Q).filter(id => !C.ITEMS.some(i => i.id === id)));
@@ -42,11 +43,11 @@ check('통계 이름 그대로 쳐도 찾아짐', !missT.length, missT);
 
 /* ② 지도 통계 층 29가지 */
 const LAYERS = RC.IND.map(i => i.id).concat(MST.LAYERS.map(l => l.id));
-check('지도 통계 층 29가지(가격·거래량·입주·미분양·전세가율·외지인·정비 + 지역 분석 20 + 점 층 2)', LAYERS.length === 29 && new Set(LAYERS).size === 29, LAYERS.length);
+check('지도 통계 층 29가지(가격·거래량·입주·미분양·전세가율·외지인·정비 + 지역 분석 22(12/25 무주택·생활인구 추가) + 점 층 2)', LAYERS.length === 31 && new Set(LAYERS).size === 31, LAYERS.length);
 const LQ = { price: '집값 변동률 강남구', vol: '아파트 거래량 지도', sup: '입주 예정 물량 지도', uns: '미분양 대구', jr: '전세가율 지도 수원', out: '외지인 매입 비율', dev: '정비구역 수 지도',
   hh: '1인 가구 노원구', age: '노후 주택 부산', vac: '빈집 비율 전남', com: '출퇴근 다른 시 비율', jacc: '전세보증 사고', temp: '시장 온도 대전', onbid: '온비드 공매',
   vjr: '빌라 전세가율', vyl: '빌라 수익률', ojr: '오피스텔 전세가율', oyl: '오피스텔 수익률 마포', cvac: '상가 공실률 종로', crent: '상가 임대료 종로', nb: '신축 현장',
-  pop: '순이동 인구', buyer: '20대 30대 매수자', inc: '근로자 평균 급여', rix: '부동산원 전세지수', bp: '평균 분양가 경기', cy: '청약 당첨 가점 서울', air: '미세먼지 측정소', ride: '지하철 승하차 지도' };
+  pop: '순이동 인구', buyer: '20대 30대 매수자', inc: '근로자 평균 급여', rix: '부동산원 전세지수', bp: '평균 분양가 경기', cy: '청약 당첨 가점 서울', own: '무주택 가구 비율 노원구', live: '생활인구 강남구', air: '미세먼지 측정소', ride: '지하철 승하차 지도' };
 check('지도 층마다 검색어가 있음', LAYERS.every(id => LQ[id]), LAYERS.filter(id => !LQ[id]));
 const lmiss = [];
 for (const id of LAYERS) { const r = F(LQ[id] || id); if (!r.hits.slice(0, 3).some(h => h.layer === id)) lmiss.push([id, LQ[id], r.hits.slice(0, 3).map(h => h.it.id + '@' + h.layer)]); }
@@ -62,10 +63,10 @@ const TOOL_ITEM = {
   region_stats: 'hh', parcel_info: 'parcel', public_stats: 'air', market_lookup: 'jeonse', presale_notice: 'cy', life_info: 'life', near_station: 'life', news_rates: 'loan',
   budget_search: 'trades', future_value: 'factors', supply_info: 'supply', danji_facility: 'life', cy_scores: 'cyscore', area_trades: 'trades', region_lease: 'lease_apt',
   cy_notices: 'cy', cy_nearby: 'cyscore', redev_zone: 'zones', redev_stage: 'zones', redev_value: 'zones', redev_pick: 'zones', price_trend: 'trend', weekly_trend: 'weekly',
-  oneroom_rent: 'oneroom', kkang_prob: 'jsafe', presale_deal: 'presaletr', market_temp: 'temp', comm_market: 'commmkt', building_price: 'villa', school_info: 'life', price_check: 'check', home_search: 'mine', lot_lookup: 'villa'
+  oneroom_rent: 'oneroom', kkang_prob: 'jsafe', presale_deal: 'presaletr', market_temp: 'temp', comm_market: 'commmkt', building_price: 'villa', school_info: 'life', price_check: 'check', home_search: 'mine', lot_lookup: 'villa', comm_price: 'nonres'
 };
 const CALC = ['transfer_tax', 'acq_tax', 'loan_limit', 'afford', 'switch_funds', 'reg_check', 'comp_tax', 'chungyak', 'consult_topic', 'rule_info', 'calc_card', 'switch_recommend',
-  'property_tax', 'gift_tax', 'house_count', 'closing_costs', 'refi_calc', 'hug_check', 'lease_calc', 'deal_calc', 'taxrule_calc', 'cy_special', 'cy_rules', 'sell_settle', 'sell_order', 'family_transfer'];
+  'property_tax', 'gift_tax', 'house_count', 'closing_costs', 'refi_calc', 'hug_check', 'lease_calc', 'deal_calc', 'taxrule_calc', 'cy_special', 'cy_rules', 'sell_settle', 'sell_order', 'family_transfer', 'build_cost', 'comm_loan'];
 const TN = Object.keys(T.TOOLS);
 check('AI 비서 도구 66개 이상(12/25 기준 66 · 지번 건물 찾기 lot_lookup 추가 67)', TN.length >= 66, TN.length);
 check('AI 비서 도구를 통계·계산기로 빠짐없이 나눔(새 도구는 여기 넣어야 통과)', TN.every(n => TOOL_ITEM[n] || CALC.indexOf(n) >= 0), TN.filter(n => !TOOL_ITEM[n] && CALC.indexOf(n) < 0));

@@ -57,7 +57,7 @@ t(/JDJ_VOICE\.attach\(\{ form: el\.querySelector\('form'\), input: inp, from: o\
 t(/JDJ_VOICE\.attach\(\{ form: f, input: q, from/.test(a), '단지 찾기 칸 연결');
 for (const f of ['index.html', 'mine/index.html', 'solve/index.html']) {
   const h = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const iv = h.indexOf('voice.js?v=9'), ic = h.indexOf('config.js?v='), ia = Math.min(...['ask.js?v=', 'guide.js?v='].map(k => h.indexOf(k)).filter(i => i >= 0));
+  const iv = h.indexOf('voice.js?v=12'), ic = h.indexOf('config.js?v='), ia = Math.min(...['ask.js?v=', 'guide.js?v='].map(k => h.indexOf(k)).filter(i => i >= 0));
   t(iv > ic && iv < ia, f + ': voice.js 는 config 다음, ask/guide 앞');
 }
 t(/if \(tok !== REQ \|\| doc\.hidden \|\| mode\(\) !== 'both'/.test(src) && /speakFor\(my, say\)/.test(src) && /if \(doc\.hidden\) \{ REQ\+\+; stop\(\)/.test(src), '화면 숨긴 뒤·새 요청 뒤 끝난 답은 읽지 않음(모든 읽기 경로 공통)');
@@ -73,7 +73,16 @@ t(!/SILENCE|setTimeout\(\(\) => \{ quiet/.test(src), '쉼으로 끝내지 않음
 t(/if \(!ended && Date\.now\(\) - t0 < MAX_MS/.test(src), '브라우저가 스스로 끝내면 다시 시작');
 t(/jv-send/.test(src) && /jv-cancel/.test(src), '듣는 중 [보내기]·[취소]');
 t(!/await o\.onVoice\(text\)/.test(src), '들은 직후 자동 전송 없음');
+// 아이폰 사파리 흉내: 한 마디마다 스스로 끝나고, 누름 없이 다시 시작하면 service-not-allowed — 들은 말은 버리지 않음
+async function safariCase() {
+  let n = 0; const keepR = global.SpeechRecognition;
+  global.SpeechRecognition = function () { const me = this; this.start = () => { n++; const k = n; setTimeout(() => { if (k === 1) { me.onresult({ results: [Object.assign([{ transcript: '가평에' }], { isFinal: true })] }); setTimeout(() => me.onend(), 5); } else { me.onerror({ error: 'service-not-allowed' }); me.onend(); } }, 5); }; this.stop = () => setTimeout(() => me.onend(), 5); this.abort = () => {}; };
+  let got = null, err = null; try { got = await V.listen(() => {}); } catch (e) { err = e.message; }
+  global.SpeechRecognition = keepR;
+  return { got, err, n };
+}
 console.log(`voice: ${ok} ok, ${bad} fail`);
+(async () => { const r = await safariCase(); t(r.got === '가평에' && r.n === 2, '사파리: 이어 듣기가 막혀도(service-not-allowed) 들은 말은 남김', r); console.log('voice(사파리): ' + (r.got === '가평에' ? 'ok' : 'fail ' + JSON.stringify(r))); if (bad) { console.log('voice(사파리) fail'); process.exit(1); } })();
 if (bad) process.exit(1);
 
 /* 음성 2차: 단지 1곳 요약 카드(실거래 사실만, 전망 없음) */
@@ -109,10 +118,10 @@ if (bad) process.exit(1);
   const gs = fs.readFileSync(path.join(__dirname, '..', 'tools', 'agent-backend.gs'), 'utf8');
   const gd = fs.readFileSync(path.join(__dirname, '..', 'assets', 'guide.js'), 'utf8');
   const items = V2.consentItems(false).map(x => x.join(' ')).join(' '), itemsAi = V2.consentItems(true).map(x => x.join(' ')).join(' ');
-  t(/if \(!consented\(\)\) \{ showConsent\(\); return; \}/.test(src), '동의 전에는 마이크가 듣지 않음(안내 먼저)');
+  t(/if \(!consented\(extAI\(o\.from\)\)\) \{ showConsent\(\); return; \}/.test(src), '동의 전에는 마이크가 듣지 않음(안내 먼저)');
   t(/동의하지 않아도 글로 적어/.test(src) && /data-ok="0">다음에/.test(src), '동의 안 해도 글로 이용 가능 + [다음에]');
   t(/목소리를 받지도 저장하지도 않아요/.test(items) && /90일/.test(items) && /30일/.test(items), '안내: 음성 미저장·질문 90일·대화 30일');
-  t(!/Anthropic/.test(items) && /Anthropic, 미국/.test(itemsAi), 'AI 전송 안내는 AI 를 켰을 때만');
+  t(!/OpenAI|Anthropic/.test(items) && /OpenAI, L\.L\.C\., 미국/.test(itemsAi) && !/Anthropic/.test(itemsAi) && /중계 서버/.test(itemsAi) && !/첨부에서 읽은 글/.test(itemsAi) && /사진·PDF 첨부는 이 기기 안에서만 읽고 외부 AI로 보내지 않아요/.test(itemsAi) && /계산 도구 결과/.test(itemsAi), '외부 AI 전송 안내는 실제 경로(내 비서)일 때만 — OpenAI·중계 서버·전달 항목(12/25 처리방침 #asstai 표현), 예전 Anthropic 문구 없음');
   t(!/음성과 질문을 받거나 저장하지 않습니다/.test(pol), '방침에 실제와 다른 문장(질문 미저장) 없음');
   t(/id="voice" data-voice-only hidden/.test(pol) && /S\.VOICE_ENABLED===true/.test(pol), '방침 음성 항목: 기능 켜는 날 보임');
   t(/id="qtext"/.test(pol) && /알아듣지 못한 질문 글: 받은 날부터 90일/.test(pol) && /기기\(브라우저 저장소\)에만 저장합니다\. 대화 한 줄마다 적은 날부터 30일/.test(pol), '방침: 질문 글 90일·대화 기록 기기 30일');
@@ -120,7 +129,20 @@ if (bad) process.exit(1);
   t(/else if \(sv\) ls\.del\(CKx\)/.test(gd), '30일 지난 대화 기록은 기기에서 지움');
   t(/const fresh = \(list, now\) => \(list \|\| \[\]\)\.filter\(m => m && \(m\.at \|\| 0\) >= now - KEEP\)/.test(gd) && /LOG = fresh\(LOG, now\)/.test(gd) && /sv0\.log\.length !== LOG\.length\) save\(\)/.test(gd), '대화 기록은 줄마다 30일(계속 대화해도 오래된 줄 지움)');
   t(/function briefWatch\(\) \{\n  try \{ textLogPrune\(\); \}/.test(gs), '질문 글 90일 삭제는 새 질문이 없어도 매일(감시 트리거)');
-  t(/바로 앞 대화 몇 줄도 함께/.test(itemsAi) && /금액/.test(itemsAi) && /금액\(예: 현금 3억\) 같은 값은 가리지 않고/.test(pol), 'AI 전송: 앞 대화·문장 속 금액 포함을 안내·방침에 명시');
+  { const keep = global.JDJ_SITE; global.JDJ_SITE = { AI_ENABLED: false, LLM_PUBLIC: true, ASSISTANT_LLM: 'server' };
+    t(V2.extAI('home2') && V2.extAI('asst') && !V2.extAI('chat') && !V2.extAI('ask'), '고지 선택은 실제 경로: 홈·내 비서 + LLM_PUBLIC·ASSISTANT_LLM 켜짐 → 외부 AI 안내(AI_ENABLED 꺼져 있어도)');
+    global.JDJ_SITE = { LLM_PUBLIC: false, ASSISTANT_LLM: 'server' }; t(!V2.extAI('asst'), '외부 AI 꺼짐이면 외부 안내 없음');
+    global.JDJ_SITE = keep; }
+  /* 12/25 #654 전수 점검: 동의 판 2026-12-25 · 안내 종류별 기억(길잡이 동의는 홈·내 비서 외부 AI 안내를 덮지 않음, 외부 AI 동의는 둘 다 덮음) · 한 번 동의하면 다시 묻지 않음 */
+  { const k = 'jdjVoiceOk', keep = store[k];
+    store[k] = '2026-12-02'; t(!V2.consented(false) && !V2.consented(true), '예전 판(12/02) 동의 → 새 안내를 한 번 다시 보여 줌');
+    store[k] = '2026-12-25'; t(V2.consented(false) && !V2.consented(true), '길잡이(기기 안 계산) 안내 동의 → 홈·내 비서 외부 AI 안내는 한 번 더');
+    store[k] = '2026-12-25|ext'; t(V2.consented(false) && V2.consented(true), '외부 AI 안내 동의 → 모든 화면에서 다시 묻지 않음');
+    if (keep === undefined) delete store[k]; else store[k] = keep; }
+  t(V2.CONSENT_VER === '2026-12-25', '동의 판 2026-12-25');
+  t(!/AI_ENABLED/.test(src.replace(/\/\*[\s\S]*?\*\//g, '')), '음성 고지가 예전 길잡이 스위치(AI_ENABLED)를 보지 않음');
+  t(/privacy\/\$\{ext \? '#asstai' : '#voice'\}/.test(src), '처리방침 링크: 외부 AI 안내면 #asstai');
+  t(/바로 앞 대화 몇 줄/.test(itemsAi) && /금액/.test(itemsAi) && /금액\(예: 현금 3억\) 같은 값은 가리지 않고/.test(pol), 'AI 전송: 앞 대화·문장 속 금액 포함을 안내·방침에 명시');
   t(/ko\.find\(v => v\.localService\)/.test(src), '읽기 목소리는 기기 안 목소리 먼저');
   /* 90일 지우기 동작(G-24 지적 1·2): 중간에 날짜 아닌 줄이 있어도 뒤의 오래된 줄까지 · 실패하면 같은 날 다시 */
   {

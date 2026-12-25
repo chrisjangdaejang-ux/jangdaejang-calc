@@ -25,12 +25,12 @@ check('동 요약 = 상가·건물 지도 동 말풍선(거래 수·총액 가�
 check('5년 넘은 거래는 빼고(최근 3년)', !items.some(it => it.list.some(d => d.date < 20231201)));
 const cd = items.find(i => i.dong === '청담동');
 check('동 가운데(구 파일 dc) 자리', cd && cd.lat === 37.5246 && cd.lng === 127.0505 && !cd.approx, cd && [cd.lat, cd.lng]);
-check('말풍선 글자: 건수 + 총액 가운데', K.valueOf(cd, 's').main === `${cd.n}건 ${BC.shortWon(cd.med)}`, K.valueOf(cd, 's'));
+check('말풍선 글자: 건수 + (3건 미만이면) 총액 가운데', K.valueOf(cd, 's').main === (cd.um ? `${cd.n}건 · ${cd.um.t} 3.3㎡당 ${BC.shortWon(cd.um.v)}` : `${cd.n}건 · 가운데 ${BC.shortWon(cd.med)}`), K.valueOf(cd, 's'));
 check('상가·건물은 매매만(전세·월세 값 없음)', K.valueOf(cd, 'j').main === '' && K.valueOf(cd, 'w').main === '');
 check('항목에 지번 칸 없음', items.every(it => !('jibun' in it)) && deals.every(d => !('jibun' in d)));
 const li = MB.landItems(doc, '11680', null, null), lref = BC.landRows(doc.l, 3, '');
 check('땅 동 요약 = 땅 지도 묶음(3년 거래·지분)', li.length === lref.length && li.every(it => { const r = lref.find(x => x.dong === it.dong); return r && r.n === it.n && r.h === it.h; }));
-check('땅 말풍선: 가격 있는 지목(대) 3.3㎡당', /^12건 대 /.test(K.valueOf(li.find(i => i.dong === '청담동'), 's').main), K.valueOf(li.find(i => i.dong === '청담동'), 's'));
+check('땅 말풍선: 가격 있는 지목(대) 3.3㎡당', /^12건 · 대 3\.3㎡당 /.test(K.valueOf(li.find(i => i.dong === '청담동'), 's').main), K.valueOf(li.find(i => i.dong === '청담동'), 's'));
 check('읍·면 묶음 자리: dc 의 ○○리 점들 가운데', (() => { const c = MB.centerOf('12770', '관산읍', null, { '관산읍 남송리': [126.9, 34.5, 'h'], '관산읍 옥당리': [127.0, 34.6, 'h'] }, null); return c && Math.abs(c.lng - 126.95) < 1e-9 && Math.abs(c.lat - 34.55) < 1e-9; })());
 check('시·군·구 3년 건수(index c+g · l)', MB.sggCount({ sgg: { '11680': { c: [1, 10, 20], g: [2, 5, 9], l: [3, 7, 11] } } }, '11680', 'bld') === 15 && MB.sggCount({ sgg: { '11680': { l: [3, 7, 11] } } }, '11680', 'land') === 7);
 check('자세히 보기 주소: 상가·건물·땅 지도 같은 동 카드(지번 없음)', /^k=bld&g=11680&sel=11680%7C%EC%B2%AD%EB%8B%B4%EB%8F%99&us=n&lat=/.test(MB.detailQuery(cd, { use: 'n' })), MB.detailQuery(cd, { use: 'n' }));
@@ -66,9 +66,9 @@ check('지목을 적으면 그 지목 거래가 있는 곳만', MB.find(li, P('�
 
 /* ③ 화면 연결 */
 const map = read('map/index.html'), bm = read('assets/bldmap.js'), sw = read('sw.js');
-check('지도: map-bld.js·map-stats.js 불러오고 sw 미리 저장 판 같음', /map-bld\.js\?v=1/.test(map) && /map-stats\.js\?v=2/.test(map) && sw.includes("'./assets/map-bld.js?v=1'") && sw.includes("'./assets/map-stats.js?v=2'"));
+check('지도: map-bld.js·map-stats.js 불러오고 sw 미리 저장 판 같음', /map-bld\.js\?v=2/.test(map) && /trade-list\.js\?v=\d+/.test(map) && /map-stats\.js\?v=3/.test(map) && sw.includes("'./assets/map-bld.js?v=2'") && sw.includes("'./assets/map-stats.js?v=3'"));
 check('종류 줄 상가·건물·토지는 같은 지도(다른 지도로 옮기지 않음)', K.KINDS.filter(k => k.href).length === 0 && K.kindOk('bld') && K.kindOk('land'));
-check('전체·상가·건물·토지 보기에 동 요약 넣음(bShow·kInView)', /const bShow = \(\) =>/.test(map) && /if \(bShow\(\)\) for \(const g in BF\)/.test(map));
+check('전체·상가·건물·토지 보기에 동 요약 넣음(bShow·kInView)', /const bShow = \(\) =>/.test(map) && /if \(bShow\(\)\) \{ const bp = bPad\(bb\); for \(const g in BF\)/.test(map));
 check('검색: 상가·건물·토지 찾기(bldSearch) → 누르면 그 동으로 이동·카드', /const bq = bldSearch\(q\), bh = bldRows\(bq\)/.test(map) && /button\[data-bk\][\s\S]{0,400}MAP\.setView\(it\.lat, it\.lng, 15\); openBldCard\(it, q\)/.test(map));
 check('검색: 아파트 단지 목록을 받는 동안에도 상가·건물·토지 결과를 먼저 보여 줌', /const early = bq\.want && !bq\.wait && bq\.list\.length;/.test(map));
 check('검색: 용도·종류·지목을 적으면 상가·건물·토지만 찾음(오피스텔·빌라·단독 구 파일·아파트 목록을 기다리지 않음)', /const bOnly = !!\(bq\.q && window\.JDJ_MAPB && JDJ_MAPB\.wants\(bq\.q\)\);/.test(map) && map.indexOf('const bOnly') < map.indexOf('const kq = kindSearch(text, ids)'));
@@ -76,5 +76,86 @@ check('카드: 동네 위치 안내·지번 안 보임 문구', /정확한 위�
 check('상가·건물·땅 지도: 같은 모양 검색창·종류 줄', /<input id="q" type="search"/.test(bm) && /id="krow"/.test(bm) && /function search\(tries\)/.test(bm) && /MB\.find\(items, q, P, 12\)/.test(bm));
 check('상가·건물·땅 지도 검색: 결과 없으면 비슷한 동·거래 많은 동', /MB\.similar\(B, q, 4\)/.test(bm) && /이 지역에서 거래가 많은 동네예요/.test(bm));
 check('화면 글: 경쟁 서비스 이름·실시간 없음', !/(호갱노노|아실|직방|다방|네이버|리치고|실시간)/.test(read('assets/map-bld.js') + read('assets/map-stats.js')));
+
+/* ④ 대표 12/25 19:50 '상가건물은 왜 지도에 매물 시세가 하나도 없지?' — 확대해서 동 가운데가 화면 밖이어도 화면 안 그 동 쪽에 말풍선 */
+{
+  const A = { key: 'bld|11680|가동', code: '11680', dong: '가동', lat: 37.530, lng: 127.040 }, Bn = { key: 'bld|11680|나동', code: '11680', dong: '나동', lat: 37.510, lng: 127.060 };
+  const L = { key: 'land|11680|가동', code: '11680', dong: '가동', lat: 37.530, lng: 127.040 };
+  const bb = { w: 127.045, e: 127.055, s: 37.516, n: 37.524 };          // 두 동 가운데 모두 화면 밖, 화면은 두 동 사이
+  const mv = MB.spread([A, Bn], bb, []);
+  check('가운데가 화면 밖인 두 동 모두 화면 안으로', mv.size === 2 && [...mv.values()].every(p => p.lng >= bb.w && p.lng <= bb.e && p.lat >= bb.s && p.lat <= bb.n), [...mv]);
+  const pa = mv.get(A.key), pb = mv.get(Bn.key);
+  check('각 동은 자기 쪽(가동 = 북서, 나동 = 남동)에', pa && pb && pa.lat > pb.lat && pa.lng < pb.lng, [pa, pb]);
+  const mv2 = MB.spread([A, Bn], bb, [{ id: '11680|다동', lat: 37.520, lng: 127.050 }]);
+  check('거래 없는 동 가운데가 화면 가운데면 그 땅은 남의 동이 차지하지 않음', mv2.size === 0 || [...mv2.values()].every(p => Math.hypot(p.lat - 37.520, (p.lng - 127.050) * 0.79) > 0.002), [...mv2]);
+  const inV = { key: 'bld|11680|라동', code: '11680', dong: '라동', lat: 37.520, lng: 127.050 };
+  check('가운데가 화면 안인 동은 그대로(옮기지 않음)', !MB.spread([inV, A], bb, []).has(inV.key));
+  const mv3 = MB.spread([A, L], bb, []);
+  check('같은 동 상가·건물·토지는 서로 다른 자리(겹쳐 하나가 숨지 않게)', mv3.size === 2 && (mv3.get(A.key).lat !== mv3.get(L.key).lat || mv3.get(A.key).lng !== mv3.get(L.key).lng), [...mv3]);
+  check('지도: 확대 단계에서 bMove로 옮긴 자리에 말풍선(at), 동 가운데 약 3km 안까지 후보', /const BMV = lv === 'danji' \? bMove\(bb, kitems\)/.test(map) && /lat: c\.at \? c\.at\.lat : it\.lat/.test(map) && /const bPad = bb =>/.test(map) && /zoneHits\(bb, it\) \|\| \(!it\.zr && C\.inBox\(bb, it\.lat, it\.lng, bp\)\)/.test(map) && /bld: zoneRadius\(MB\.bldItems/.test(map));
+}
+/* ⑤ 말풍선 값의 뜻 — 상가는 크기 차이가 커서 면적당 값(구분상가 전용 · 통건물 대지, 섞지 않음) */
+{
+  const um = MB.unitMed(BC.decode(doc).filter(d => d.dong === '논현동'));
+  check('면적당 가운데: 거래가 많은 종류 하나로(논현동 = 통건물 대지)', um && um.k === 'g' && um.t === '대지' && um.v === BC.stat(BC.decode(doc).filter(d => d.dong === '논현동' && d.k === 'g'), 'p', 'l'), um);
+  check('화면 안내: 말풍선 숫자 뜻(3.3㎡당 · 최근 3년 · 실제 계약일)', /말풍선 = 동네마다 최근 3년 매매 건수 · 3\.3㎡당 가운데 가격/.test(map) && /function bAsOf\(\)/.test(map));
+}
+/* ⑥ 동 카드 거래 목록(대표 12/25 19:50·19:51) — 상가·건물·토지 한 건씩, 지번 없음 */
+{
+  const L3 = MB.bldList(doc, '청담동', 3), L5 = MB.bldList(doc, '청담동', 5);
+  check('상가·건물 목록: 그 동 최근 3년, 최근 순', L3.length > 0 && L3.every(r => r.date >= 20231201) && L3.every((r, i) => !i || L3[i - 1].date >= r.date), L3.map(r => r.date));
+  check('상가·건물 목록: 5년을 고르면 더 오래된 거래까지', L5.length >= L3.length);
+  check('상가·건물 목록: 지분거래 빼기', MB.bldList(doc, '청담동', 3, { share: false }).every(r => !r.share) && L3.some(r => r.share));
+  check('상가·건물 목록: 종류(통건물만)', MB.bldList(doc, '청담동', 3, { ty: 'g' }).every(r => r.k === 'g'));
+  const g1 = L3.find(r => r.k === 'g');
+  check('통건물 ㎡당 = 금액 ÷ 대지, 3.3㎡당 = ㎡당 × 3.3058', g1 && Math.abs(g1.um - g1.amt / g1.land) < 1e-9 && Math.abs(g1.up - g1.um * 3.3058) < 1e-9, g1);
+  const h1 = MB.rowHtml('bld', g1);
+  check('상가·건물 줄: 계약일·종류·용도·용도지역·면적·금액·㎡당·3.3㎡당', /2026\.05\.01/.test(h1) && /통건물/.test(h1) && /일반상업/.test(h1) && /대지 200㎡/.test(h1) && /200억 원/.test(h1) && /㎡당/.test(h1) && /3\.3㎡당/.test(h1), h1);
+  const tx = [{ date: '20261010', dong: '청담동', jibun: 'X**', sub: '대', zone: '제2종일반주거지역', area: 100, amt: 100000, direct: 0, share: 0 },
+    { date: '20260505', dong: '청담동', jibun: 'X**', sub: '도로', zone: '제2종일반주거지역', area: 10, amt: 5000, direct: 1, share: 1 },
+    { date: '20220101', dong: '청담동', jibun: 'X**', sub: '대', zone: '', area: 50, amt: 40000, direct: 0, share: 0 },
+    { date: '20260101', dong: '논현동', jibun: 'X**', sub: '대', zone: '', area: 50, amt: 40000, direct: 0, share: 0 },
+    { date: '20260202', dong: '배방읍 가리', jibun: 'X**', sub: '전', zone: '계획관리지역', area: 1000, amt: 20000, direct: 0, share: 0 }];
+  const ll = MB.landList(tx, '청담동', 3, '202611');
+  check('토지 목록: 그 동·최근 3년·최근 순(다른 동·오래된 거래 뺌)', ll.length === 2 && ll[0].date === 20261010 && ll[1].date === 20260505, ll);
+  check('토지 목록: 지분거래 빼기·지목 거르기', MB.landList(tx, '청담동', 3, '202611', { share: false }).length === 1 && MB.landList(tx, '청담동', 3, '202611', { jimok: '도로' }).length === 1);
+  check('토지 목록: 읍·면이면 그 안 ○○리 거래까지', MB.landList(tx, '배방읍', 3, '202611').length === 1 && MB.landList(tx, '배방읍', 3, '202611')[0].ri === '가리');
+  const lh = ll.map(r => MB.rowHtml('land', r)).join('');
+  check('토지 줄: 계약일·지목·용도지역·면적·금액·㎡당·3.3㎡당·지분 표시', /2026\.10\.10/.test(lh) && /지목 대/.test(lh) && /제2종일반주거지역/.test(lh) && /토지 100㎡/.test(lh) && /10억 원/.test(lh) && /㎡당 1,000만/.test(lh) && /3\.3㎡당 3,306만/.test(lh) && /지분/.test(lh), lh);
+  check('목록 줄에 지번을 쓰지 않음(국토교통부가 가림)', !/X\*\*/.test(lh) && !L3.some(r => 'jibun' in r) && !ll.some(r => 'jibun' in r));
+  const sm = MB.listSum(ll);
+  check('목록 요약: 건수·지분 수·실제 첫/마지막 계약일', sm.n === 2 && sm.sh === 1 && sm.from === 20260505 && sm.to === 20261010, sm);
+  check('지도 카드: 거래 목록 칸(기간·종류/지목·지분거래 포함·더 보기) + 토지는 공용 원자료 loadTx', /id="blBox"/.test(map) && /data-\$\{a\}=/.test(map) && /id="blShare"/.test(map) && /id="blMore"/.test(map) && /TL\.loadTx\('land', it\.code/.test(map));
+  check("'묶음 숫자로만' 문구 없앰(지도·상가·건물·땅 지도)", !/묶음 숫자로만 보여/.test(map) && !/묶음 숫자로만 보여/.test(bm));
+  check('상가·건물·땅 지도 땅 카드에도 거래 한 건씩(landList)', /function landList\(o, to\)/.test(bm) && /MBL\.rowHtml\('land', r\)/.test(bm));
+}
+
+/* ⑦ 전수 점검(12/25): 읍·면 아래 리 묶기 · 가려진 자리 옮기기 · 위치 자료 없는 동 */
+{
+  const rd = { g: '44200', to: '202611', from: '202112', d: ['배방읍 가리', '배방읍 나리', '온천동'], u: ['제2종근린생활'], z: ['계획관리'], e: [], dc: { '온천동': [127.0, 36.78, 'h'] },
+    c: [[0, 20260901, 0, 0, 30, 1, 9000, 0], [1, 20260801, 0, 0, 40, 2, 12000, 0], [1, 20250101, 0, 0, 50, 1, 8000, 0], [2, 20260301, 0, 0, 60, 1, 10000, 0]], b: [] };
+  const rows = { '44200|배방읍': [127.05, 36.77, 10] };
+  const its = MB.bldItems(rd, '44200', null, rows, { lat: 36.8, lng: 127.0 });
+  const bb2 = its.find(i => i.dong === '배방읍');
+  check('읍·면 아래 리 거래는 읍·면 하나로(겹쳐 하나만 보이던 것)', bb2 && bb2.n === 3 && !its.some(i => /리$/.test(i.dong)), its.map(i => [i.dong, i.n]));
+  const rl = MB.bldList(rd, '배방읍', 3);
+  check('읍·면 카드 목록에 리 이름', rl.length === 3 && rl.every(r => /^[가나]리$/.test(r.ri)) && /가리|나리/.test(MB.rowHtml('bld', rl[0])), rl.map(r => r.ri));
+  check('리를 묶은 읍·면은 상가·건물·땅 지도로 갈 때 동 고르기 없이', !/sel=/.test(MB.detailQuery(bb2)));
+  const fr = MB.find(its, { kind: 'bld', use: '', ty: '', jimok: '', place: ['가리'] }, { dongs: [{ g: '44200', dong: '배방읍 가리' }], gs: ['44200'] });
+  check('리를 적어 찾으면 그 리를 묶은 읍·면 동 요약', fr.length === 1 && fr[0].it.dong === '배방읍', fr.map(x => x.it.dong));
+  const cp = MB.cellPts({ code: '11680', dong: '가동', lat: 37.522, lng: 127.048 }, { w: 127.045, e: 127.055, s: 37.516, n: 37.524 }, [{ id: '11680|나동', lat: 37.517, lng: 127.054 }]);
+  check('가려질 때 옮겨 볼 자리: 그 동이 차지한 점들, 가운데에서 가까운 순', cp.length > 3 && cp.every((p, i) => !i || Math.hypot(p.lat - 37.522, (p.lng - 127.048) * 0.79) >= Math.hypot(cp[i - 1].lat - 37.522, (cp[i - 1].lng - 127.048) * 0.79) - 1e-12), cp.length);
+  check('지도: 동 요약은 가리면 다른 자리로(cellPts) · 위치 자료 없는 동은 지도에서 빼고 목록·찾기로', /MB\.cellPts\(c\.d, bb, sites/.test(map) && /if \(x\.d\.approx\) continue;/.test(map) && /!d\.approx && \(d\.kind === 'bld'/.test(map));
+}
+check('상가·건물·토지만 볼 때는 아파트 시·도·구 파일을 기다리지 않고 바로 그림(강남 z14 불러오는 중만 계속)', /wait = showA \|\| S\.dl !== 's' \|\| !\(S\.kd === 'bld' \|\| S\.kd === 'land'\) \? ensure\(ids\) : 0/.test(map) && /guWait = S\.mode === 'fv' \|\| S\.kd === 'bld' \|\| S\.kd === 'land' \? 0 : guView\(bb\)/.test(map));
+{
+  const d2 = { g: '11680', to: '202611', d: ['가동'], u: ['제2종근린생활'], z: ['일반상업'], e: [], dc: { '가동': [127.05, 37.52, 'h'] },
+    c: [[0, 20260901, 0, 0, 30, 1, 90000, 0], [0, 20260801, 0, 0, 40, 2, 120000, 0], [0, 20260101, 0, 0, 50, 3, 80000, 0], [0, 20250601, 0, 0, 20, 1, 50000, 2], [0, 20250301, 0, 0, 60, 1, 100000, 0]],
+    b: [[0, 20260501, 0, 0, 500, 200, 2000000, 0]] };
+  const yd = MB.bldItems(d2, '11680', null, null, { lat: 37.5, lng: 127.0 })[0];
+  check('말풍선 값 기준 건수(um.n) = 거래 많은 종류의 지분 뺀 일반 거래 수, 건수(n)는 전체', yd && yd.um && yd.um.k === 'c' && yd.um.n === 4 && yd.n === 6, yd && [yd.n, yd.um]);
+  check("카드 첫 줄 '말풍선 값 기준': ○○ 일반 거래 n건 기준 · 같은 기간 상가·건물 전체 n건(AI #673 과 같은 표현)", /\['말풍선 값 기준', basis\]/.test(map) && /일반 거래 \$\{um\.n\.toLocaleString\(\)\}건 기준/.test(map) && /같은 기간 상가·건물 전체 \$\{it\.n\.toLocaleString\(\)\}건/.test(map) && /같은 기간 땅 전체/.test(map));
+  check("'말풍선 숫자 뜻' 칩: 건수와 값의 기준 건수가 다르다고 밝힘", /기준 건수가 달라요/.test(map));
+}
 console.log(`지도 상가·건물·토지 찾기·동 요약: ${pass}개 통과, ${fail}개 실패`);
 process.exit(fail ? 1 : 0);

@@ -25,7 +25,7 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     let max = 0; D.forEach(x => (x.doc.tr.g || []).concat([x.doc.sum.g.hi1 || []]).forEach(t => { if (Array.isArray(t) && String(t[0]).slice(0, 6) >= '202512' && !(t[9] & 2) && t[8] > max) max = t[8]; }));
     check('건물: 1위 = 자료 안 최근 1년 최고 거래(지분 거래 제외)', R.rows[0].amt === max, { top: R.rows[0].amt, max });
     check('건물: 줄마다 위치·용도·대지·금액·계약일', R.lines.every(l => /구 .+동/.test(l) && /대지 [\d,.]+㎡/.test(l) && /억|만 원/.test(l) && /\d{4}\.\d{2}\.\d{2} 계약/.test(l)), R.lines);
-    check('건물: 가려진 지번은 가린 채(채워 넣지 않음 · 12/18 굵은 글씨와 안 헷갈리게 전각 별표)', R.rows.every(r => !/\*/.test(r.j) || R.lines.some(l => l.indexOf(r.j.replace(/\*/g, '＊')) >= 0)));
+    check('건물: 지번은 답에 보이지 않음(12/25 점검 #654-8 — 국토교통부가 가린 상가·건물 지번은 지도 카드처럼 빼요)', R.rows.every(r => !r.j || R.lines.every(l => l.indexOf(' ' + r.j.replace(/\*/g, '＊')) < 0)));
     check('건물: 아파트 순위 낱말 없음(바꿔치기 금지)', !R.lines.concat([R.head, R.basis]).some(l => /아파트|단지/.test(l)));
     check('건물: 기준 — 최근 1년·국토교통부 상업업무용·지분 제외·호가 아님', /최근 1년|최근 거래 300건/.test(R.basis) && /상업업무용/.test(R.basis) && /지분 거래는 뺐/.test(R.basis) && /호가가 아니라/.test(R.basis));
     const P = NR.rank(D, { kind: 'building', metric: 'pp', regionName: '서울특별시' });
@@ -142,7 +142,7 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     const gs = fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8'), page = fs.readFileSync(path.join(ROOT, 'assistant', 'index.html'), 'utf8');
     check('서버: 허용 도구에 nonres_rank', /'region_rank', 'nonres_rank'(, 'villa_gap')?(, 'afford')?(, 'budget_search')?(, '[a-z_]+')*\]/.test(gs));
     check('서버 규칙 35: 비주거는 아파트 순위로 바꾸지 않고 nonres_rank · "확인할 수 없어요"로 끝내지 않음', /아파트 순위\(region_rank\)로 바꾸지 말고 nonres_rank/.test(gs) && /"자료로 확인할 수 없어요"로 끝내지 않는다/.test(gs));
-    check('화면: asst-nonres.js 불러옴 + loadNR(자료 5종 + 전세 3종만)', /asst-nonres\.js\?v=\d+/.test(page) && /loadNR: function \(f, code\)/.test(page) && /\^\(comm\|land\|offi\|villa\|house\|rent\|rent\\\/v\|rent\\\/o(\|rent\\\/d)?\)\$/.test(page));
+    check('화면: asst-nonres.js 불러옴 + loadNR(자료 5종 + 상가 지도 bmap + 전세 3종만)', /asst-nonres\.js\?v=\d+/.test(page) && /loadNR: function \(f, code\)/.test(page) && /\^\(comm\|(bmap\|)?land\|offi\|villa\|house\|rent\|rent\\\/v\|rent\\\/o(\|rent\\\/d)?\)\$/.test(page));
   }
   /* 대표 12/24 22:05: 최근 1년 거래가 없는 동도 숨기지 않음 — '없었다' + 최근 3년(없으면 전체 기간) 거래를 날짜와 함께 */
   { const r = await TL.run({ id: 'x', tool: 'nonres_rank', args: { kind: 'building', region: '대구 수성구', dong: '수성동4가' } }, E);

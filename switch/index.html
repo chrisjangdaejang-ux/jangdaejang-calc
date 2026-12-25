@@ -1298,6 +1298,7 @@ function drawRecList(){
   renderVs(); shareSw();
 }
 function chipSeg(id, key, cb){ $(id).addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; [...$(id).children].forEach(x=>x.classList.toggle('on',x===b)); FLT[key]=key==='hh'?+b.dataset.v:b.dataset.v; FLT.show=8; JDJ.track('switch_filter',{k:key, v:b.dataset.v}); cb(); }); }
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-recretry]'); if(!b) return; b.disabled=true; b.textContent='다시 불러오는 중…'; for(const k in UNIT_CACHE) if(/^p/.test(k)) delete UNIT_CACHE[k]; runRec(); });
 chipSeg('fHh','hh',()=>runRec()); chipSeg('fCap','cap',()=>runRec());
 $('fSort').addEventListener('change',()=>{ FLT.sort=$('fSort').value; FLT.show=8; JDJ.track('switch_sort',{v:FLT.sort}); drawRecList(); });
 $('nSort').addEventListener('change',()=>{ FLT.nsort=$('nSort').value; drawRecList(); });
@@ -1390,8 +1391,14 @@ async function runRec(){
   const RG=window.JDJ_REGION||{sido:'서울특별시', sgg:'', label:'서울특별시'};
   const box=$('recList');
   loadModel(); loadMH();
+  /* 전체 점검 12/25 P1: 실거래 파일(서울 약 1MB·전국 목록)을 받는 데 시간 제한이 없어, 느린 망에서는 '불러오는 중'이 끝없이 남았음 →
+     15초가 지나도 아직이면 기다리는 중이라는 안내와 [다시 불러오기] 단추로 바꿈(받기가 끝나면 그대로 결과로 바뀜) */
+  const wd=setTimeout(()=>{ if(seq!==recSeq) return;
+    const m='<div class="recload">실거래 자료가 커서 시간이 조금 더 걸리고 있어요. 조금만 더 기다리시거나 <button type="button" class="more" data-recretry style="display:inline-flex;width:auto;margin:6px 0 0;padding:0 14px">다시 불러오기</button>를 눌러 주세요.</div>';
+    [box, $('routeRes')].forEach(el=>{ if(el && /recload/.test(el.innerHTML) && !/data-recretry/.test(el.innerHTML)) el.innerHTML=m; }); }, 15000);
   let units=null;
   try{ units=await unitsFor(RG,(i,n,nm)=>{ if(seq===recSeq) box.innerHTML=`<div class="recload">전국 실거래 자료를 불러오는 중이에요… (${i+1}/${n} ${escH(nm)})</div>`; }); await loadModel(); await loadMH(); }catch(e){ units=null; }
+  clearTimeout(wd);
   if(seq!==recSeq) return;
   if(!units||!AG_IX){ box.innerHTML='<div class="recload">실거래 자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</div>'; $('routeRes').innerHTML=''; REC_LAST=null; SCAN=null; renderVs(); return; }
   if(GU_RANK_SRC!==units){ GU_RANK=SW.guRanks(units); GU_RANK_SRC=units; }

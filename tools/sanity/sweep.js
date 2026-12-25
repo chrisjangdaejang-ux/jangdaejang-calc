@@ -76,7 +76,7 @@ function one(Q, L, out) {
     .forEach(v => fail(v.code, v.why, v.row, v.sev));
   /* ③ 답 글 그리기: 가린 지번('6**')이 굵은 글씨 표시로 먹히지 않는지 — 화면과 같은 md() */
   const text = R.lines.join('\n'), html = HY.md(text, esc), plain = strip(html);
-  R.rows.forEach(r => { if (r.j && r.j !== '*' && /\*/.test(r.j) && plain.indexOf(r.j) < 0 && plain.indexOf(NR.mj ? NR.mj(r.j) : r.j) < 0) fail('mask_eaten_by_md', `가린 지번 '${r.j}'의 별표가 화면에서 굵은 글씨 표시로 먹혀 사라짐`, { g: r.g, d: r.d }); });
+  R.rows.forEach(r => { if ((!NR.SHOWJ || NR.SHOWJ(Q.kind)) && r.j && r.j !== '*' && /\*/.test(r.j) && plain.indexOf(r.j) < 0 && plain.indexOf(NR.mj ? NR.mj(r.j) : r.j) < 0) fail('mask_eaten_by_md', `가린 지번 '${r.j}'의 별표가 화면에서 굵은 글씨 표시로 먹혀 사라짐`, { g: r.g, d: r.d }); });
   /* AI 가 지번을 '7**'·'7\\*\\*'(마크다운 피하려 역슬래시)로 옮겨 적어도 화면 글에 별표·역슬래시가 깨지지 않아야 함 */
   R.rows.slice(0, 2).forEach(r => { if (!r.j || !/\*/.test(r.j)) return; const raw = r.j, esc2 = raw.replace(/\*/g, '\\*');
     [raw, esc2].forEach(v => { const p2 = strip(HY.md(`- **${r.d} ${v}** ${r.g}`, esc)); if (/\\/.test(p2) || (p2.indexOf(raw) < 0 && p2.indexOf(NR.mj ? NR.mj(raw) : raw) < 0 && !/[0-9０-９][＊*]/.test(p2))) fail('mask_ai_text', `AI 글 '${v}' 가린 지번이 화면에서 깨짐: ${p2.slice(0, 40)}`); }); });

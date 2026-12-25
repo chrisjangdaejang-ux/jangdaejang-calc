@@ -116,6 +116,8 @@
     '#jrp-tab.jrp-ico{width:44px;height:44px;padding:0;justify-content:center;gap:0}#jrp-tab.jrp-ico span{display:none}#jrp-tab.jrp-ico svg{width:20px;height:20px}' +   /* 휴대폰 스크롤 중: 글자 없이 아이콘만(대표 12/21 16:39, calc #481) */
     '@media(prefers-reduced-motion:reduce){#jrp-tab{transition:none}}' +
     '#jrp-tab:focus-visible{outline:3px solid #ffb000}@media print{#jrp-tab,#jrp-bg,#jrp-hint{display:none!important}}' +
+    'body.jdjpwa-on #jrp-tab,body.jdjpwa-on #jrp-hint,body.jrp-hinting #jrp-tab{display:none!important}#jrp-hint{cursor:pointer}' +   /* 한 번에 하나만(전체 점검 12/25 P1): 홈 화면 추가 안내가 떠 있으면 단추·말풍선 숨김, 말풍선이 떠 있으면 단추 숨김 */
+    '#jrp-tab.jrp-map{width:40px;height:40px;padding:0;justify-content:center;gap:0;opacity:.92}#jrp-tab.jrp-map span{display:none}#jrp-tab.jrp-map svg{width:19px;height:19px}' +   /* 지도: 글자 없는 작은 아이콘 */
     '#jrp-hint{position:fixed;right:12px;z-index:9991;max-width:250px;box-sizing:border-box;padding:10px 32px 10px 12px;border-radius:12px;background:#096F55;color:#fff;font:600 13.5px/1.45 system-ui,sans-serif;box-shadow:0 6px 18px rgba(25,31,40,.22)}' +
     '#jrp-hint:after{content:"";position:absolute;right:26px;bottom:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#096F55}#jrp-hint button{position:absolute;right:4px;top:4px;border:0;background:none;color:#fff;font-size:18px;line-height:1;padding:4px 7px;cursor:pointer;opacity:.85}' +
     '#jrp .pick2{display:grid;gap:10px;margin:12px 0 6px}#jrp .pick2 button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;width:100%;box-sizing:border-box;padding:14px 14px;border:1px solid #B8DDD0;border-radius:14px;background:#F7F9F8;color:#1b1d22;font:inherit;cursor:pointer}' +
@@ -192,7 +194,7 @@
       (cat0 === 'wrong' ? '<div class="att">' + (where() ? '<small>지금 보던 화면: ' + esc(where()) + '</small>' : '') + (ans ? '<label><input type="checkbox" class="atc" checked> <span>이 답도 함께 보내기<q>' + esc(ans.length > 160 ? ans.slice(0, 160) + '…' : ans) + '</q></span></label>' : '') + '</div>' : '') +
       '<div class="shot"><label class="pick">📷 화면 캡처 첨부 (선택)<input type="file" accept="image/*" hidden></label><span class="pv"></span></div>' +
       '<button type="button" class="go">의견 보내고 도움받기</button><p class="msg" aria-live="polite"></p>' +
-      '<p class="note">이름·연락처는 받지 않아요. 캡처는 보내기 전에 지금 보이는 사진으로 확인해 주세요(개인정보가 보이면 다른 사진으로).</p>');
+      '<p class="note">이름·연락처는 받지 않아요. 캡처는 보내기 전에 지금 보이는 사진으로 확인해 주세요(개인정보가 보이면 다른 사진으로). 보낸 글·캡처는 확인과 회신을 위해 90일 보관한 뒤 지워요 · <a href="' + base() + 'privacy/#report">개인정보처리방침</a></p>');
     var ta = el.querySelector('#jrp-t'), img = '', fin = el.querySelector('input[type=file]'), pv = el.querySelector('.pv'), msg = el.querySelector('.msg'), go = el.querySelector('.go');
     function ph() { var v = (el.querySelector('input[name=jrp-cat]:checked') || {}).value || 'wrong'; CAT.forEach(function (c) { if (c[0] === v) ta.placeholder = c[2]; }); }
     ph(); el.querySelectorAll('input[name=jrp-cat]').forEach(function (r) { r.addEventListener('change', ph); });
@@ -231,7 +233,7 @@
       (ans ? '<div class="att"><label><input type="checkbox" class="atc" checked> <span>이 답을 함께 보내기<q>' + esc(ans.length > 160 ? ans.slice(0, 160) + '…' : ans) + '</q></span></label></div>' : '') +
       '<div class="shot"><label class="pick">📷 화면 캡처 첨부 (선택)<input type="file" accept="image/*" hidden></label><span class="pv"></span></div>' +
       '<button type="button" class="go">보내기</button><p class="msg" aria-live="polite"></p>' +
-      '<p class="note">이름·연락처는 받지 않아요. 캡처에 개인정보가 보이면 다른 사진으로 골라 주세요.</p>');
+      '<p class="note">이름·연락처는 받지 않아요. 캡처에 개인정보가 보이면 다른 사진으로 골라 주세요. 보낸 글·캡처는 확인과 회신을 위해 90일 보관한 뒤 지워요 · <a href="' + base() + 'privacy/#report">개인정보처리방침</a></p>');
     var ta = el.querySelector('#jrp-t'), img = '', fin = el.querySelector('input[type=file]'), pv = el.querySelector('.pv'), msg = el.querySelector('.msg'), go = el.querySelector('.go');
     fin.addEventListener('change', function () {
       var f = fin.files && fin.files[0]; msg.className = 'msg'; msg.textContent = f ? '사진을 줄이는 중이에요…' : '';
@@ -348,19 +350,31 @@
     for (var d = 2; d <= lim; d += step) bl.push(fixedAt(vw - 24, vh - d, b) || fixedAt(vw - 110, vh - d, b));
     b.style.visibility = '';
     var bt = fabBottom(bl, step, 52, 16);
+    /* 지도: 확대·축소·내 위치 단추 묶음(.mside) 바로 위에 작은 아이콘으로 — 지도 조작 단추·메뉴를 가리지 않게(전체 점검 12/25 P1) */
+    var ms = mapSide();
+    b.classList.toggle('jrp-map', !!ms);
+    if (ms) { var q = ms.getBoundingClientRect(); if (q.height && q.top > 0) bt = Math.max(bt, Math.round(vh - q.top + 8)); b.style.right = Math.max(12, Math.round(vw - q.right) + 2) + 'px'; }
+    else b.style.right = '';
     b.style.bottom = 'calc(' + bt + 'px + env(safe-area-inset-bottom, 0px))';
     var lab = b.querySelector('span'); if (lab) lab.textContent = vw < 400 ? '의견' : '의견 보내기';
     var h = document.getElementById('jrp-hint'); if (h) h.style.bottom = 'calc(' + (bt + 50) + 'px + env(safe-area-inset-bottom, 0px))';
   }
+  function mapSide() { var m = document.querySelector('.mside'); return m && m.getClientRects().length ? m : null; }
   var HINT = 'jdj_fb_hint';
+  /* 처음 방문 한 번만 짧은 안내 말풍선. 한 번에 하나만(전체 점검 12/25 P1): 말풍선이 떠 있는 동안 단추는 숨기고 말풍선을 누르면 의견 창이 열림.
+     홈 화면 추가 안내·다른 창이 떠 있거나 지도 화면이면 띄우지 않음 */
   function hint() {
     if (lget(HINT) || document.getElementById('jrp-hint')) return;
+    if (document.querySelector('.jdjpwa') || document.getElementById('jrp-bg') || modalOpen() || mapSide()) return;
     lset(HINT, '1');
-    var h = document.createElement('div'); h.id = 'jrp-hint'; h.setAttribute('role', 'status');
+    var h = document.createElement('div'); h.id = 'jrp-hint'; h.setAttribute('role', 'button'); h.setAttribute('tabindex', '0');
     h.innerHTML = '틀린 내용이나 원하는 기능을 알려 주시면 고쳐서 답장 드려요<button type="button" aria-label="안내 닫기">×</button>';
-    h.querySelector('button').addEventListener('click', function () { h.remove(); });
-    document.body.appendChild(h); try { place(); } catch (e) {}
-    setTimeout(function () { if (h.parentNode) h.remove(); }, 9000);
+    var bd = document.body;
+    function done() { if (h.parentNode) h.remove(); bd.classList.remove('jrp-hinting'); try { place(); } catch (e) {} }
+    h.querySelector('button').addEventListener('click', function (e) { e.stopPropagation(); done(); });
+    h.addEventListener('click', function () { done(); open(); });
+    bd.appendChild(h); bd.classList.add('jrp-hinting'); try { place(); } catch (e) {}
+    setTimeout(done, 9000);
   }
   function tab() {
     if (document.getElementById('jrp-tab') || root.JDJ_REPORT_NOTAB) return;
@@ -368,7 +382,7 @@
     var b = document.createElement('button'); b.id = 'jrp-tab'; b.type = 'button';
     b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M12 8v4"/><path d="M12 15.5h.01"/></svg><span>의견 보내기</span>';
     b.setAttribute('aria-label', '의견 보내기 — 틀린 정보 알리기·원하는 기능 요청');
-    b.addEventListener('click', function () { var h = document.getElementById('jrp-hint'); if (h) h.remove(); open(); });
+    b.addEventListener('click', function () { var h = document.getElementById('jrp-hint'); if (h) h.remove(); document.body.classList.remove('jrp-hinting'); open(); });
     document.body.appendChild(b);
     var st = 0;
     function later(ms) { clearTimeout(st); st = setTimeout(function () { try { place(); } catch (e) {} }, ms); }
@@ -385,7 +399,7 @@
     later(300); setTimeout(function () { later(0); }, 1800);
     setTimeout(function () { try { hint(); } catch (e) {} }, 2500);   // 처음 방문 한 번만
     /* 글자 입력 중(휴대폰 자판)에는 숨김 */
-    document.addEventListener('focusin', function (e) { if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !e.target.closest('#jrp')) { b.hidden = true; var h = document.getElementById('jrp-hint'); if (h) h.remove(); } });
+    document.addEventListener('focusin', function (e) { if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !e.target.closest('#jrp')) { b.hidden = true; var h = document.getElementById('jrp-hint'); if (h) h.remove(); document.body.classList.remove('jrp-hinting'); } });
     document.addEventListener('focusout', function () { setTimeout(function () { var a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { b.hidden = false; later(0); } }, 120); });
   }
   function start() {
