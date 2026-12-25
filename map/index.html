@@ -326,11 +326,13 @@ body.reg .cmpbar{display:none}
 .jm-pin{background:none;border:0}
 .jm-n{position:relative;width:0;height:0}
 .jm-b{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;white-space:nowrap;font-family:var(--font,'Noto Sans KR',system-ui,sans-serif);-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-.jm-b.dj{transform:translate(-50%,calc(-100% - 7px));display:flex;flex-direction:column;align-items:center;background:#fff;border:2px solid var(--brand);border-radius:10px;padding:3px 8px 4px;box-shadow:0 2px 7px rgba(25,45,50,.18);line-height:1.25}
-.jm-b.dj::after{content:'';position:absolute;left:50%;bottom:-7px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top:7px solid var(--brand)}
+.jm-b.dj{transform:translate(calc(-50% + var(--dx,0px)),calc(-100% - 7px));display:flex;flex-direction:column;align-items:center;background:#fff;border:2px solid var(--brand);border-radius:10px;padding:3px 8px 4px;box-shadow:0 2px 7px rgba(25,45,50,.18);line-height:1.25}
+.jm-b.dj::after{content:'';position:absolute;left:calc(50% - var(--dx,0px));bottom:-7px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top:7px solid var(--brand)}
+.jm-b.dj.flip{transform:translate(calc(-50% + var(--dx,0px)),7px)}.jm-b.dj.flip::after{bottom:auto;top:-7px;border-top:0;border-bottom:7px solid var(--brand)}   /* 화면 위 가장자리 단지: 말풍선을 점 아래로 · --dx 옆으로 민 만큼 꼬리는 제자리 */
 .jm-b.dj .v{display:flex;align-items:center;gap:4px;font-size:14px;font-weight:900;color:var(--text);font-variant-numeric:tabular-nums;letter-spacing:-.2px}
 .jm-b.dj .v i{font-style:normal;font-size:11.5px;font-weight:800;color:#fff;border-radius:6px;padding:0 4px;line-height:17px}
 .jm-b.dj .nm{font-size:11.5px;font-weight:600;color:var(--sub2);max-width:116px;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:599px){.jm-b.dj .nm{max-width:72px}}   /* 휴대폰: 이름 줄 짧게(…) — 말풍선을 작게 해 더 많은 단지에 시세(djBox 66px 와 맞춤) */
 .jm-b.dj .more{position:absolute;right:-12px;top:-12px;font-style:normal;font-size:11.5px;font-weight:800;color:#fff;background:var(--text);border-radius:999px;min-width:24px;height:24px;line-height:24px;padding:0 6px;text-align:center;box-shadow:0 0 0 2px #fff;font-variant-numeric:tabular-nums}
 .jm-b.dj.na .v{color:var(--sub3);font-weight:700;font-size:12.5px}
 .krow{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;max-width:560px;width:100%;margin:0 auto 6px;padding:2px 0}
@@ -347,7 +349,7 @@ body.reg .cmpbar{display:none}
 .krow .ksep{flex:none;width:1px;align-self:stretch;margin:8px 2px;background:var(--line)}
 .ktag{display:inline-block;font-style:normal;font-size:11px;font-weight:800;color:#fff;border-radius:5px;padding:0 4px;line-height:17px;background:var(--kc,#6B7684)}
 .kx #kseg{display:none}
-.jm-b.dj.kd{border-color:var(--kc,#6B7684)}.jm-b.dj.kd::after{border-top-color:var(--kc,#6B7684)}
+.jm-b.dj.kd{border-color:var(--kc,#6B7684)}.jm-b.dj.kd::after{border-top-color:var(--kc,#6B7684)}.jm-b.dj.kd.flip::after{border-bottom-color:var(--kc,#6B7684)}.jm-b.dj.flip.sel::after{border-bottom-color:var(--brand-strong)}
 .jm-b.dj.kd.ar{border-style:dashed;background:rgba(255,255,255,.96)}
 .jm-b.dj.kd .v i.ktag{margin-right:1px}
 .jm-b.dj.kd.sel{background:var(--kc,#6B7684);border-color:var(--kc,#6B7684);border-style:solid}.jm-b.dj.kd.sel .v,.jm-b.dj.kd.sel .nm{color:#fff}
@@ -877,7 +879,8 @@ function ensureGu(codes){
   for (const g of codes) {
     if (GU[g]) { if (GU[g].st === 'wait') want++; continue; }
     GU[g] = { st: 'wait' }; want++;
-    guFile(g).then(j => { GU[g] = j && Array.isArray(j.units) ? { st: 'ok', j } : { st: 'err' }; if (guApply(g)) render(); if (FOC && FOC.want.length) focusResolve(); })
+    /* 공개 pmap/{구}.json 은 {v, g, d:[단지 줄]}(엔진 pmap.py · map-core mergeGu 와 같은 모양) — 예전 units 검사로 모두 '자료 없음' 처리돼 점수 단지만 보였음(12/25 운영 확인) */
+    guFile(g).then(j => { GU[g] = j && Array.isArray(j.d) ? { st: 'ok', j } : { st: 'err' }; if (guApply(g)) render(); if (FOC && FOC.want.length) focusResolve(); })
       .catch(() => { GU[g] = { st: 'err' }; });
   }
   return want;
@@ -1051,8 +1054,9 @@ const TW = C.textW;
 function gpBox(o){ const w = Math.max(56, TW(o.name, 13), TW(o.v, 12.5), TW(o.sub, 11)) + 20, h = 9 + 17 + (o.v ? 16 : 0) + (o.sub ? 14 : 0); return { l: o.x - w / 2, t: o.y - h / 2, r: o.x + w / 2, b: o.y + h / 2 }; }
 /* 겹칠 때 대표로 먼저 보일 단지: 거래 수, 시세 보기에서는 최근 3개월 시세가 있는 단지를 3배로(마지막 거래만 있는 단지가 최근 시세 단지를 가리지 않게) */
 const djW = it => (it.d.n || 0) * (S.mode === 'price' && it.b && it.b.price > 0 ? 3 : 1);
+const NARROW = () => !!(MAP && MAP.size().w < 600);   // 휴대폰 지도 폭
 function djBox(x, y, main, badge, name, more){
-  const w = Math.max(TW(main, 14) + (badge ? TW(badge, 11.5) + 12 : 0), name ? Math.min(110, TW(name, 11.5)) : 0) + 18, h = 9 + 18 + (name ? 15 : 0);
+  const w = Math.max(TW(main, 14) + (badge ? TW(badge, 11.5) + 12 : 0), name ? Math.min(NARROW() ? 66 : 110, TW(name, 11.5)) : 0) + 18, h = 9 + 18 + (name ? 15 : 0);
   return { l: x - w / 2, t: y - 7 - h - (more ? 12 : 0), r: x + w / 2 + (more ? 12 : 0), b: y };
 }
 
@@ -1074,7 +1078,7 @@ function drawList(lv, msg){
   const pName = danji || lv === 'sgg' ? '거래 많은 순' : '단지 많은 순';
   const vName = danji ? mode + ' 높은 순' : S.mode === 'fv' ? '순위 높은 순' : S.mode === 'price' ? (lv === 'sido' ? '많이 오른 순' : '평당가 높은 순') : mode + ' 높은 순';
   const sorts = [['p', pName], ...(hasV ? [['v', vName]] : []), ['n', '가나다 순']];
-  el.innerHTML = `<div class="mlist-hd"><div class="mlist-top"><b>지도에 보이는 ${LV_T[lv] || ''} ${rows.length ? rows.length.toLocaleString() + (LROWS.length > rows.length ? '+' : '') + '곳' : ''}</b><button type="button" class="mlist-col" id="mlistCol" aria-label="목록 접기">◀ 접기</button></div><small>${danji ? '줄을 누르면 단지 카드가 열려요' : '줄을 누르면 지도가 그곳으로 가까이 가요'} · 지도를 움직이면 목록도 바뀌어요</small>
+  el.innerHTML = `<div class="mlist-hd"><div class="mlist-top"><b>지도에 보이는 ${lv === 'danji' && K && ['v', 'd', 'bld', 'land'].includes(S.kd) ? '동' : (LV_T[lv] || '')} ${rows.length ? rows.length.toLocaleString() + (LROWS.length > rows.length ? '+' : '') + '곳' : ''}</b><button type="button" class="mlist-col" id="mlistCol" aria-label="목록 접기">◀ 접기</button></div><small>${danji ? '줄을 누르면 단지 카드가 열려요' : '줄을 누르면 지도가 그곳으로 가까이 가요'} · 지도를 움직이면 목록도 바뀌어요</small>
     <div class="mlist-sort" role="group" aria-label="목록 순서">${sorts.map(([k, t]) => `<button type="button" data-ls="${k}" aria-pressed="${LSORT === k}">${esc(t)}</button>`).join('')}</div></div>`
     + (rows.length ? `<ol>${rows.map((r, i) => `<li><button type="button" data-li="${i}"${SEL && SEL.d && SEL.d.key === r.k ? ' class="sel"' : ''}><span class="nm"><b>${esc(r.name)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span><span class="v">${esc(r.v || '')}</span></button></li>`).join('')}</ol>`
       : `<p class="empty">${esc(msg || '지도를 움직이거나 확대해 보세요.')}</p>`);
@@ -1150,12 +1154,12 @@ function render(){
         : S.mode === 'price' ? INFO('동별 단지 평균 평당가예요. 동을 누르면 단지가 보여요.', '평당가 기준', '동별 평균 평당가 · 누르면 단지') : S.mode === 'fv' ? INFO('동별 단지 미래가치 점수 평균이에요. 동을 누르면 단지가 보여요.', '점수 기준', '동별 평균 점수 · 누르면 단지') : INFO('동별 단지 전세가율 평균이에요. 동을 누르면 단지가 보여요.', '전세가율 기준', '동별 평균 전세가율 · 누르면 단지');
     } else {
       const sz = MAP.size(), pts = [];
-      const bz = kitems.filter(x => x.d.kind === 'bld' || x.d.kind === 'land');   // 상가·건물·토지 동 요약은 단지 묶음에 넣지 않고 따로(동 하나 = 말풍선 하나)
+      const bz = kitems.filter(x => x.d.zone);   // 동 요약(빌라·단독·다가구·상가·건물·토지)은 단지 묶음에 넣지 않고 따로(동 하나 = 말풍선 하나) — 동 가운데 한 점이 둘레 단지를 '+N'으로 덮지 않게 단지보다 뒤에 자리 잡음
       for (const x of bz) { const p = MAP.project(x.d.lat, x.d.lng); if (p.x < -60 || p.y < -60 || p.x > sz.w + 60 || p.y > sz.h + 60) continue; const vv = vOf(x), sel = KSEL === x.d;
-        djc.push({ d: x.d, b: x.b, main: vv.main, old: '', oldAt: '', vv, k: true, list: [{ it: x }], p: (sel ? 1e7 : 0) + 5e5 + (x.d.n || 0), box: djBox(p.x, p.y, vv.tag + ' ' + vv.main, '', vv.name, false) }); }
+        djc.push({ d: x.d, b: x.b, main: vv.main, old: vv.old || '', oldAt: vv.oldAt || '', vv, k: true, list: [{ it: x }], p: (sel ? 1e7 : 0) + (x.d.n || 0) / 1e6, box: djBox(p.x, p.y, vv.tag + ' ' + vv.main, '', vv.name, false) }); }
       for (const it of items.concat(kitems.filter(x => !bz.includes(x)))) { const p = MAP.project(it.d.lat, it.d.lng); if (p.x < -60 || p.y < -60 || p.x > sz.w + 60 || p.y > sz.h + 60) continue; pts.push({ x: p.x, y: p.y, w: djW(it) + (isFoc(it.d) || (SEL && SEL.d && SEL.d.key === it.d.key) ? 1e9 : 0), it }); }
-      const big = z >= 15, cells = C.gather(pts, big ? 92 : 50, big ? 44 : 46);
       showName = z >= 16;
+      const big = z >= 15, slim = big && NARROW(), cells = C.gather(pts, big ? (slim ? 70 : 92) : 50, big ? (slim ? 40 : 44) : 46);   // 휴대폰: 이름 줄을 짧게(…) 줄인 만큼 묶는 칸도 좁게 — 보이는 단지 대부분에 시세
       for (const c of cells) {
         if (c.list.length > 1 && !big) {   // 묶음 동그라미: 자리는 처음 묶인 단지들 가운데(합쳐져도 안 움직이게)
           const ll = c.list.map(p => p.it.d), lat = C.mean(ll.map(d => d.lat)), lng = C.mean(ll.map(d => d.lng)), q = MAP.project(lat, lng);
@@ -1215,6 +1219,14 @@ function render(){
   for (const o of C.settle(gl.map(o => { const q = MAP.project(o.lat, o.lng); o.x = q.x; o.y = q.y; o.box = gpBox(o); return o; }), W, 3).map(o => (W.push(o.box), o)))
     pin(next, o.k, { lat: o.lat, lng: o.lng, cls: o.cls, z: 500, tap: o.tap,
       html: `<b>${esc(o.name)}</b>${o.v ? `<span>${esc(o.v)}</span>` : ''}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}` });
+  /* 가장자리 단지: 말풍선이 화면 위·옆으로 조금 넘치면 버리지 않고 아래로 뒤집거나 옆으로 밀어 보여 줌(휴대폰 좁은 화면에서 보이는 단지 대부분에 시세 — 12/25 운영 청담 z17 412px 말풍선 1개) */
+  { const SZ = MAP.size();
+    for (const c of djc) { if (c.cl || !c.box || !c.d || c.d.zone) continue; const q = MAP.project(c.d.lat, c.d.lng); if (q.x < 0 || q.y < 0 || q.x > SZ.w || q.y > SZ.h) continue;
+      let b = c.box; const w = b.r - b.l, h = b.b - b.t;
+      if (b.t < 0 && q.y + 7 + h <= SZ.h) { c.flip = true; c.box = b = { l: b.l, r: b.r, t: q.y + 7, b: q.y + 7 + h }; }
+      let dx = 0; if (b.l < 2) dx = 2 - b.l; else if (b.r > SZ.w - 2) dx = SZ.w - 2 - b.r;
+      dx = Math.max(-(w / 2 - 12), Math.min(w / 2 - 12, dx));
+      if (dx) { c.dx = Math.round(dx); c.box = { l: b.l + dx, r: b.r + dx, t: b.t, b: b.b }; } } }
   for (const c of C.settle(djc, W, 3).map(c => (W.push(c.box), c))) {
     const more = c.list.length - 1;
     if (c.cl) { const { lat, lng } = c; pin(next, 'C' + Math.round(lat * 2e3) + ',' + Math.round(lng * 2e3) + ',' + c.list.length, { lat, lng, cls: 'cl', html: `<b>${c.list.length}</b><small>단지</small>`, z: 600, tap: () => MAP.zoomBy(2, lat, lng) }); continue; }
@@ -1222,7 +1234,7 @@ function render(){
       const it = c.d, vv = c.vv, nm = showName || it.zone;
       const html = `<span class="v">${vv.tag ? `<i class="ktag" style="background:${vv.color}">${esc(vv.tag)}</i>` : ''}${vv.old ? `${esc(vv.old)}<small class="ago">${esc(vv.oldAt)}</small>` : esc(vv.main)}</span>${nm ? `<span class="nm">${esc(vv.name)}</span>` : ''}`
         + (more ? `<em class="more" data-more="1" title="가까이 보면 ${more}곳 더 보여요">+${more}</em>` : '');
-      pin(next, 'K' + it.key, { lat: it.lat, lng: it.lng, cls: 'dj kd kd-' + it.kind + (it.zone ? ' ar' : '') + (!vv.main ? ' na' : '') + (KSEL === it ? ' sel' : ''), html, st: `--kc:${vv.color}`, z: Math.min(880, it.n || 1),
+      pin(next, 'K' + it.key, { lat: it.lat, lng: it.lng, cls: 'dj kd kd-' + it.kind + (it.zone ? ' ar' : '') + (!vv.main ? ' na' : '') + (KSEL === it ? ' sel' : '') + (c.flip ? ' flip' : ''), html, st: `--kc:${vv.color}` + (c.dx ? `;--dx:${c.dx}px` : ''), z: Math.min(880, it.n || 1),
         tap: e => { if (e && e.target && e.target.closest && e.target.closest('[data-more]')) MAP.zoomBy(2, it.lat, it.lng); else openKindCard(it); } });
       continue;
     }
@@ -1231,7 +1243,7 @@ function render(){
     const html = `<span class="v">${badge}${old ? `${esc(old)}<small class="ago">${esc(oldAt)}</small>` : esc(main || (S.mode === 'price' ? '최근 거래 없음' : '자료 없음'))}</span>${showName ? `<span class="nm">${esc(d.apt)}</span>` : ''}`
       + (more ? `<em class="more" data-more="1" title="가까이 보면 ${more}곳 더 보여요">+${more}</em>` : '');
     const cls = 'dj' + (solid ? ' solid ' + t : !main ? ' na' : '') + (SEL && SEL.d && SEL.d.key === d.key ? ' sel' : '') + (isFoc(d) ? ' foc' : '');
-    pin(next, 'A' + d.sd + d.key, { lat: d.lat, lng: d.lng, cls, html, z: Math.min(900, d.n), tap: e => { if (e && e.target && e.target.closest && e.target.closest('[data-more]')) MAP.zoomBy(2, d.lat, d.lng); else openCard(d); } });
+    pin(next, 'A' + d.sd + d.key, { lat: d.lat, lng: d.lng, cls: cls + (c.flip ? ' flip' : ''), html, st: c.dx ? `--dx:${c.dx}px` : '', z: Math.min(900, d.n), tap: e => { if (e && e.target && e.target.closest && e.target.closest('[data-more]')) MAP.zoomBy(2, d.lat, d.lng); else openCard(d); } });
   }
   futRender(z, bb, next, W);   // 개발·교통 예정: 선·면은 말풍선 아래, 글자는 남은 빈자리에만(구·동·단지 말풍선과 안 겹치게)
   if (S.mode !== 'reg') poiRender(z, bb, next, W);   // 역·학교: 그다음 남은 빈자리에만
@@ -2357,7 +2369,13 @@ async function runSearch(){
   const w1 = ensure(ids), w2 = ensurePrice(ids), w3 = pmIndex() === 'wait' ? 1 : 0;   // 구 색인(작음)이 있어야 시세 목록 단지도 지도로 엶
   const kq = kindSearch(text, ids);                                   // 오피스텔(이름·동·지번)·빌라·단독 동(동 이름) — 고른 종류만
   const bq = bldSearch(q), bh = bldRows(bq);                         // 상가·건물·토지 동 요약(동·용도·종류) — '전체'·'상가·건물'·'토지'
-  if (w1 || w2 || w3 || kq.wait || bq.wait) { out.innerHTML = '<li class="msg">단지 목록을 불러오는 중이에요…</li>'; clearTimeout(qt); qt = setTimeout(runSearch, 400); return; }
+  if (w1 || w2 || w3 || kq.wait || bq.wait) {
+    /* 상가·건물·토지를 찾는 말(용도·종류·지목)이고 그 결과가 먼저 준비됐으면 바로 보여 줌 — 운영 화면에서 아파트 단지 목록(큰 파일)을 다 받을 때까지 '불러오는 중'만 보이던 것(12/25 운영 확인) */
+    const early = bq.want && !bq.wait && bq.list.length;
+    const wh = early ? bh + '<li class="msg">아파트 단지 목록도 불러오는 중이에요…</li>' : '<li class="msg">단지 목록을 불러오는 중이에요…</li>';
+    if (out._wh !== wh || !out.innerHTML) { out.innerHTML = wh; out._wh = wh; }   // 같은 글이면 다시 그리지 않음(누르는 중에 단추가 바뀌지 않게)
+    if (early && openSearchQuery === q && bq.list.length === 1) showSearchResults(out, q, bh);   // Enter 로 찾았고 하나뿐이면 바로 엶
+    clearTimeout(qt); qt = setTimeout(runSearch, 400); return; }
   const res = [], seen = new Set(), showAq = !K || K.shows(S.kd, 'a');
   for (const id of (showAq ? ids : [])) {
     const s = SD[id], p = PLIST[id];
@@ -2382,6 +2400,7 @@ async function runSearch(){
   };
   const regs = regionRows(q);
   const krows = kq.list.map(it => { const t = KTAG(it.kind); return `<li><button type="button" data-kk="${esc(it.key)}"><b>${t.tag ? `<i class="ktag" style="background:${t.c}">${esc(t.tag)}</i> ` : ''}${esc(it.name)}</b><small>${esc(sdn(sdOfCode(it.code)))} ${esc(sggName(it.code))} ${esc(it.dong)} · ${esc(t.full || t.t)}${it.zone ? ' 동 시세 요약' : ''}</small></button></li>`; });
+  out._wh = '';
   if (bq.want && bh && !res.length && !krows.length) { showSearchResults(out, q, regs.map(regionRow).join('') + bh); return; }
   if (bq.want && bq.list.length) { showSearchResults(out, q, bh + regs.map(regionRow).join('')); return; }   // 용도·종류를 적었으면 상가·건물·토지 먼저
   if (res.length || regs.length || krows.length || bq.list.length) { const nA = Math.max(0, 12 - regs.length - Math.min(krows.length, showAq ? 4 : 12)); showSearchResults(out, q, regs.map(regionRow).join('') + (showAq ? res.slice(0, nA).map(row).join('') + krows.slice(0, 12 - regs.length - Math.min(res.length, nA)).join('') : krows.slice(0, 12).join('')) + bh); return; }
