@@ -193,11 +193,21 @@
   /* 양도세: tax-engine calcCGT 그대로(길잡이 '언제 팔까'와 같은 입력 만들기) */
   /* 판 날을 해·달만 말했는데 그게 올해(이번 달)면 오늘로 — '2026'을 2026-12-31 로 잡아 아직 오지 않은 날에 판다고 계산하던 것(12/23 운영 마포 양도세 '판 날 2026-12-31') */
   function saleD(v, today) { if (!v) return today; const s = String(v).trim(), t = String(today || ''); if (/^\d{4}$/.test(s) && s === t.slice(0, 4)) return t; if (/^\d{4}-\d{2}$/.test(s) && s === t.slice(0, 7)) return t; return dateOf(v).d; }
-  TOOLS.transfer_tax = { t: '양도세', d: '필요경비 exp(만 원)를 먼저 물어보고, 모르면 exp_unknown y(공용 추정값·추정이라고 밝힘). kind: comm 상가·building 건물·land 토지·farmland 농지면 주택이 아니라 1주택 비과세·거주 질문 없이 계산(hh 는 1). 비사업용 토지면 nonbiz=y. 아파트·빌라·단독·다가구·주거용 오피스텔은 kind 없이(주택). 부담부증여(빚·보증금을 함께 넘기는 증여)에서 주는 분의 양도세면 salep 에 증여 시가, gift_debt 에 넘기는 빚 — 도구가 빚 비율로 양도가·취득가를 나눠 계산(직접 나누지 말 것). 입주권·분양권을 팔 때의 단기 세율(70·60%)은 이 도구가 넣지 않으니 금액을 내지 말고 rule_info 세율 안내로.',
+  TOOLS.transfer_tax = { t: '양도세', d: '보유 기간만 말했으면(예: 2년 보유) acq 를 지어내지 말고 hold_months(개월)에 — 도구가 판 날 기준으로 정확히 계산. 필요경비 exp(만 원)를 먼저 물어보고, 모르면 exp_unknown y(공용 추정값·추정이라고 밝힘). kind: comm 상가·building 건물·land 토지·farmland 농지면 주택이 아니라 1주택 비과세·거주 질문 없이 계산(hh 는 1). 비사업용 토지면 nonbiz=y. 아파트·빌라·단독·다가구·주거용 오피스텔은 kind 없이(주택). 부담부증여(빚·보증금을 함께 넘기는 증여)에서 주는 분의 양도세면 salep 에 증여 시가, gift_debt 에 넘기는 빚 — 도구가 빚 비율로 양도가·취득가를 나눠 계산(직접 나누지 말 것). 입주권·분양권을 팔 때의 단기 세율(70·60%)은 이 도구가 넣지 않으니 금액을 내지 말고 rule_info 세율 안내로.',
     args: { acq: { type: 'when', req: 1 }, acqp: { type: 'money', req: 1 }, salep: { type: 'money', req: 1 }, hh: { type: 'int', min: 1, max: 3, req: 1 },
     rs_months: { type: 'int', min: 0, max: 720 }, live: { type: 'enum', opts: ['acq', 'none'] }, code: { type: 'code' }, gu: { type: 'str' }, dong: { type: 'str' }, sale_date: { type: 'when' }, acq_adj: { type: 'enum', opts: ['y', 'n'] },
-    kind: { type: 'enum', opts: ['comm', 'building', 'land', 'farmland'] }, nonbiz: { type: 'enum', opts: ['y', 'n'] }, gift_debt: { type: 'money' }, exp: { type: 'int', min: 0, max: 9999999 }, exp_unknown: { type: 'enum', opts: ['y', 'n'] } },
+    kind: { type: 'enum', opts: ['comm', 'building', 'land', 'farmland'] }, nonbiz: { type: 'enum', opts: ['y', 'n'] }, gift_debt: { type: 'money' }, exp: { type: 'int', min: 0, max: 9999999 }, exp_unknown: { type: 'enum', opts: ['y', 'n'] }, hold_months: { type: 'int', min: 1, max: 960 } },
     run(a, E) {
+      /* 보유 기간만 말한 경우('2년 보유'): 산 날을 지어내지 않고 판 날에서 정확히 그 기간 전 날짜로(12/25 사용자 점검 P0 — AI 가 '2024-12' 를 넣어 그달 말일로 잡히며 보유 1년 11개월·비과세 빠짐·60% 세율 3억 원대) */
+      if (a.hold_months > 0) {
+        const sdH = saleD(a.sale_date, E.today), [y, m, d] = sdH.split('-').map(Number), mm = y * 12 + (m - 1) - a.hold_months, yy = Math.floor(mm / 12), mo = mm % 12 + 1, dd = Math.min(d, lastDay(yy, mo));
+        const iso = `${yy}-${String(mo).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+        const r = TOOLS.transfer_tax.run(Object.assign({}, a, { hold_months: undefined, acq: iso }), E);
+        const hy = a.hold_months % 12 ? `${Math.floor(a.hold_months / 12)}년 ${a.hold_months % 12}개월로` : `${a.hold_months / 12}년으로`;
+        if (r) r.assume = [`보유 기간은 말씀하신 ${hy} 계산했어요(판 날 ${isoKo(sdH)} 기준 산 날 ${isoKo(iso)})`].concat((r.assume || []).filter(x => !/^산 날은/.test(x)));
+        if (r && r.value) r.value.hold_months_said = a.hold_months;
+        return r;
+      }
       /* 부담부증여 채무 부분(소득세법 제88조 제1호 후단·시행령 제159조 — tax-engine giftDebtGain): 양도가액 = 넘기는 빚, 취득가액 = 취득가 × 빚 ÷ 증여 시가.
          12/12 실제 AI 시험 S059 — AI 가 빚 2억을 양도가로, 취득가 5억 전부를 그대로 넣어 '차익 -3억·양도세 0원'으로 답하던 것(맞는 값: 취득가 1억 2,500만 원·차익 7,500만 원) */
       if (a.gift_debt > 0) {
@@ -247,7 +257,9 @@
       const D = (d1, d2) => Math.round((Date.parse(d2) - Date.parse(d1)) / 864e5);
       /* AI 가 '산 날부터 쭉 거주'(live acq)와 rs_months 0 을 같이 넣는 일이 있어(운영 12/23 마포 양도세) — 쭉 살았다는 말이 있으면 0개월은 '모름'으로 */
       const rsM = a.live === 'acq' && !(a.rs_months > 0) ? null : a.rs_months;
-      const resM = Math.min(Math.max(0, Math.floor(D(ad.d, sd) / 30.4375)), rsM != null ? rsM : a.live === 'acq' ? Math.max(0, Math.floor(D(ad.d, sd) / 30.4375)) : 0);   // 산 기간이 가진 기간보다 길 수 없음(운영 12/23 마포: 보유 8년 11개월인데 거주 9년)
+      /* 가진 개월 수는 달력으로(12/25 사용자 점검 P0: 2024-12-25 산 집을 2026-12-25 팔면 730일 ÷ 30.4375 = 23.98 → 23개월로 잘려 '2년 거주'가 1년 11개월이 되던 것) */
+      const calM = (d1, d2) => { const [y1, m1, x1] = d1.split('-').map(Number), [y2, m2, x2] = d2.split('-').map(Number); return Math.max(0, (y2 - y1) * 12 + (m2 - m1) - (x2 < x1 ? 1 : 0)); };
+      const resM = Math.min(calM(ad.d, sd), rsM != null ? rsM : a.live === 'acq' ? calM(ad.d, sd) : 0);   // 산 기간이 가진 기간보다 길 수 없음(운영 12/23 마포: 보유 8년 11개월인데 거주 9년)
       const adjRaw = d => a.code || a.gu ? E.ADJ.isAdjusted(sdOf(a.code || ''), a.gu || '', d, { code: a.code, dong: a.dong }) : false;
       /* 살 때 조정대상지역이었는지 이력표(assets/reg-zones.js — 국토교통부 발표로 확인한 것만)로 판단 못 하는 곳('ask': 일부 지역만 지정·원문 미확인)이고
          결과가 달라지면(1주택·2017.8.3 이후 취득·거주 2년 미만) 묻기 — 두 경우를 실제로 계산해 '이걸 여쭤보는 이유'에 금액 차이(대표 12/5 12:09) */
@@ -1145,7 +1157,7 @@
     }; }
 
   /* 도구 층 v2(engine #333 · 대표 12/24 08:49 — 화면 계산기와 같은 핵심 함수를 AI 가 직접 고르게): 정의는 assets/asst-tool-*.js, 여기는 등록만 */
-  [['JDJ_XTAX', './asst-tool-tax.js'], ['JDJ_XCOST', './asst-tool-costs.js'], ['JDJ_XSOLVE', './asst-tool-solve.js'], ['JDJ_XCY', './asst-tool-cy.js'], ['JDJ_XMKT', './asst-tool-market.js'], ['JDJ_XSW', './asst-tool-switch.js'], ['JDJ_XTAX2', './asst-tool-tax2.js'], ['JDJ_XBLD', './asst-tool-bld.js'], ['JDJ_XSCH', './asst-tool-school.js'], ['JDJ_XCHK', './asst-tool-check.js'], ['JDJ_XLOT', './asst-lot.js']].forEach(([g, p]) => { const M = root[g] || req(p); if (M && M.DEFS) Object.keys(M.DEFS).forEach(n => { if (!TOOLS[n]) TOOLS[n] = M.DEFS[n]; }); });
+  [['JDJ_XTAX', './asst-tool-tax.js'], ['JDJ_XCOST', './asst-tool-costs.js'], ['JDJ_XSOLVE', './asst-tool-solve.js'], ['JDJ_XCY', './asst-tool-cy.js'], ['JDJ_XMKT', './asst-tool-market.js'], ['JDJ_XSW', './asst-tool-switch.js'], ['JDJ_XTAX2', './asst-tool-tax2.js'], ['JDJ_XBLD', './asst-tool-bld.js'], ['JDJ_XSCH', './asst-tool-school.js'], ['JDJ_XCHK', './asst-tool-check.js'], ['JDJ_XLOT', './asst-lot.js'], ['JDJ_XBUILD', './asst-tool-build.js']].forEach(([g, p]) => { const M = root[g] || req(p); if (M && M.DEFS) Object.keys(M.DEFS).forEach(n => { if (!TOOLS[n]) TOOLS[n] = M.DEFS[n]; }); });
   const NAMES = Object.keys(TOOLS);
 
   /* ---------- 확인 ---------- */
