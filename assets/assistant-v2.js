@@ -131,7 +131,12 @@
       const ns = [].concat(numsIn(v.result && v.result.value), ...(v.rows || []).map(r => numsIn(r && r.value)));
       return ns.some(x => new RegExp('(^|[^\\d.])' + x.replace('.', '\\.') + '(?![\\d])').test(B)); };
     /* 같은 주제 카드가 여럿이면 답이 숫자를 쓴 카드만(6차 재확인 J5#3: 실제 매매가 3억 7,400만 원 2주택 카드와 함께 AI 가 부른 '5억 기준' 카드가 붙어 숫자가 어긋나던 것) */
+    /* 질문 의도와 맞아야만 붙는 카드(engine #333 N-2#2: '1억 5천짜리 사면 월세 얼마 받아야 5% 나와?'에 AI 가 부른 임대료 증액 카드(1억 5,000만 × 5% = 750만)가
+       답의 '연 임대료 750만 원'과 숫자가 같아 붙던 것 — 수익률 질문 ≠ 증액 상한). 제목이 앞 규칙이면 질문이 뒤 규칙을 말할 때만, 숫자가 같아도 붙이지 않음 */
+    const CARD_NEED = [[/올려\s*달|증액|인상|올릴\s*수/, /올려|올리|올린|증액|인상|갱신|재계약/]];
+    const intentOk = (v, q) => { const title = String(v && v.title || '') + ' ' + String(v && v.result && v.result.label || ''); return CARD_NEED.every(([tr, qr]) => !tr.test(title) || qr.test(String(q || ''))); };
     function cardsRel(cvs, q, body) {
+      cvs = cvs.filter(v => intentOk(v, q));
       const used = cvs.map(v => usedIn(v, body)), tp = cvs.map(topicOf);
       return cvs.filter((v, i) => used[i] || (tp[i] >= 0 && CARD_TOPIC[tp[i]].test(String(q || '')) && !cvs.some((w, j) => j !== i && used[j] && tp[j] === tp[i])));
     }
@@ -243,6 +248,14 @@
         if (T.TOOLS[name].args && T.TOOLS[name].args.region && typeof args.region === 'string') {
           const rf = regionFix(args.region); if (rf) { args.region = rf.region; if (T.TOOLS[name].args.dong && !args.dong) args.dong = rf.dong; else if (!T.TOOLS[name].args.dong) args.region = rf.region + ' ' + rf.dong; }
         }   // 청약 가점 범위(14~76점 등)도 사용자가 대충을 원할 때만 — 아니면 빠진 항목을 물음(ChatGPT 18:33 반례)   // '경우별 비교'(1·2·3주택 표)는 가정이 아니라 비교 — 통과
+        /* 'N억대'·'N천만 원대' 가격대(engine #333 N-7#1: '전남 순천 아파트 1억대'에 AI 가 상한만 넣어 5,600만~9,100만 원이 나오던 것): 사용자가 가격대를 말했고
+           AI 가 하한을 비웠으면 그 가격대의 하한·상한을 채움 — AI 상한이 그 가격대 밖(더 크거나 하한보다 작음)이면 다른 뜻으로 보고 건드리지 않음 */
+        const PB = { budget_search: ['min', 'max'], nonres_rank: ['price_min', 'price_max'] }[name];
+        if (PB && T.TOOLS[name].args && T.TOOLS[name].args[PB[0]] && args[PB[0]] == null) {
+          const band = x => { const m = /(\d{1,2})\s*억\s*(?:원\s*)?대/.exec(x); if (m) return [+m[1] * 1e4, (+m[1] + 1) * 1e4 - 1]; const k = /(?:^|[^\d억])([1-9])\s*천\s*(?:만\s*)?(?:원\s*)?대/.exec(x); return k ? [+k[1] * 1000, (+k[1] + 1) * 1000 - 1] : null; };
+          const bs = [t].concat(uAll.slice().reverse()).map(x => band(String(x || ''))).find(Boolean), hi0 = +args[PB[1]] || 0;
+          if (bs && (!hi0 || (hi0 >= bs[0] && hi0 <= bs[1] + 1))) { args[PB[0]] = bs[0]; args[PB[1]] = bs[1]; }
+        }
         /* 주소 번지: 서버가 AI 에 보내기 전 번지를 ○로 가림(개인정보) → 조회는 이 기기에서 사용자가 쓴 원래 주소로(v1 과 같은 방식 · 12/24 v2 매트릭스 '회진리 산 23번지'가 '주소를 찾지 못했어요') */
         /* 지번으로 건물 찾기(대표 12/25 13:17): 서버가 AI 에 보내기 전 번지를 ○로 가리므로, 지번은 이 기기에서 사용자가 쓴 원래 글에서 — 동 바로 뒤 지번만(이번 문장 → 없으면 대화 앞 문장) */
         if (name === 'lot_lookup') { const LT = root.JDJ_XLOT || (typeof require === 'function' ? (() => { try { return require('./asst-lot.js'); } catch (e) { return null; } })() : null);

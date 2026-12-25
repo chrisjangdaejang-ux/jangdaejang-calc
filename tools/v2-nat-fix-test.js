@@ -8,11 +8,12 @@ const E = { L: require('../assets/loan-core.js'), T: require('../tax/tax-engine.
 (async () => {
   /* ① 상권 예시 — 가상 자료 */
   const K = require('../assets/comm-core.js');
-  const DOC = { rone: [['가상상권', 'a', { '집합상가|inc': [3.85, '2026Q2', '%', '2026Q2'], '집합상가|vac': [20.9, '2026Q2', '%', '2026Q2'] }]] };
+  const DOC = { rone: [['가상상권', 'a', { '집합상가|inc': [0.96, '2026Q2', '%', '2026Q2', 3.85], '중대형상가|inc': [1, '2026Q2', '%', '2026Q2'], '집합상가|vac': [20.9, '2026Q2', '%', '2026Q2'] }]] };
   const Em = Object.assign({}, E, { loadAux: async p => p === 'comm/99999' ? DOC : null });
   let r1 = null; try { r1 = await MK.commMarket({ code: '99999', price: 30000 }, Em); } catch (e) { r1 = { err: String(e) }; }
   const ex1 = r1 && r1.ok && r1.value.example;
-  check('① 상가 3억 + 소득수익률 3.85% → 연 1,155만·월 96만 어림(도구 계산)', !K.roneRows || (ex1 && ex1.rows.some(x => x.annual === 1155 && x.monthly === 96)), r1 && (r1.value || r1));
+  check('① 상가 3억 + 소득수익률(최근 1년 합 3.85%) → 연 1,155만·월 96만 어림(도구 계산)', !K.roneRows || (ex1 && ex1.rows.some(x => x.type === '집합상가' && x.annual === 1155 && x.monthly === 96 && x.q_rate_pct === 0.96)), r1 && (r1.value || r1));
+  check('①-2 1년 합이 없으면 분기 1% × 4 = 연 4% → 3억이면 연 1,200만(분기 값을 1년 값으로 쓰지 않음)', !K.roneRows || (ex1 && ex1.rows.some(x => x.type === '중대형상가' && x.rate_pct === 4 && x.annual === 1200 && /× 4/.test(x.rate_how))), ex1);
   /* ② 다가구 예시 — 소스 확인(자료 파일 없이) */
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'assistant-tools.js'), 'utf8');
   check('② region_lease(다가구)에 price → example(매입가 × 수익률 중간값 = 연·월)', /example: ex, head/.test(src) && /price: \{ type: 'money' \} \},\n    async run\(a, E\) \{\n      if \(a\.kind === 'house'\)/.test(src));
