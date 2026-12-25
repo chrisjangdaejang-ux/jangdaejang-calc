@@ -10,6 +10,19 @@
    켜기: 내 비서 화면(index.html)의 v2On() — 주소 ?v2=1 · 기기 jdj_v2=1 · 서버 설정 ASST_V2(기본 꺼짐, 대표 승인 뒤 켬). 시험: node tools/assistant-v2-test.js */
 (function (root) {
   'use strict';
+  /* 말에서 보유·거주 기간(개월): '2년 보유'·'3년 가지고'·'1년 6개월 보유'·'2년 거주'·'2년 살았' — 산 날짜(20xx년·20xx.)를 말한 문장의 보유는 쓰지 않음(날짜가 우선) */
+  function HOLD_RS(texts) {
+    const N = '(\\d+(?:\\.\\d+)?)\\s*년(?:\\s*(\\d{1,2})\\s*개월)?|(\\d{1,3})\\s*개월';
+    const HR = new RegExp('(?:' + N + ')\\s*(?:동안|간|째|정도)?\\s*(?:보유|가지고|갖고|소유|들고)'), RR = new RegExp('(?:' + N + ')\\s*(?:동안|간|째|정도)?\\s*(?:실\\s*)?(?:거주|살았|살고|살아|살면|살다)');
+    const mon = m => m[3] != null ? +m[3] : Math.round(+m[1] * 12) + (m[2] ? +m[2] : 0);
+    const DATE = /(?:19|20)\d{2}\s*(?:년|[.\-\/]\s*\d)/;
+    let hold = null, rs = null;
+    for (const x of texts || []) { const s = String(x || '');
+      if (hold == null) { const m = HR.exec(s); if (m && !DATE.test(s)) hold = mon(m); else if (DATE.test(s) && /(샀|매수|취득|구입|산\s)/.test(s)) hold = -1; }
+      if (rs == null) { const m = RR.exec(s); if (m) rs = mon(m); }
+      if (hold != null && rs != null) break; }
+    return { hold: hold > 0 ? hold : null, rs };
+  }
   const TL_ = o => (o && o.TL) || root.JDJ_ATOOLS || (typeof require === 'function' ? require('./assistant-tools.js') : null);
 
   /* 도구 계약 — 결과를 크게 바꾸는 입력(AI 가 사용자 말에서 찾지 못해 비워 둔 것). 사용자가 '대충'을 원하면 AI 가 assume(가정 한 줄)을 넣어 부르므로 그때는 계산 */
@@ -58,7 +71,7 @@
   const NEED = {
     acq_tax: a => KINDS_NONHOUSE.test(String(a.kind || '')) ? [] : [].concat(a.houses == null ? [['houses', '산 뒤 우리 세대 집 수', '1주택 1~3%, 조정대상지역 2주택 8%·3주택 12%라 수천만 원 달라져요']] : [],
       (+a.houses >= 2 && !a.code && !a.gu) ? [['region', '집이 있는 지역(시·군·구)', '조정대상지역이면 2주택 이상 중과(8%·12%), 아니면 1~3%예요']] : []),
-    transfer_tax: a => [].concat(a.acq == null ? [['acq', '산 날(연·월)', '보유 기간에 따라 세율·장기보유특별공제가 달라져요']] : [], a.acqp == null ? [['acqp', '산 값', '차익을 계산하는 기준이에요']] : [],
+    transfer_tax: a => [].concat(a.acq == null && !(a.hold_months > 0) ? [['acq', '산 날(연·월)', '보유 기간에 따라 세율·장기보유특별공제가 달라져요']] : [], a.acqp == null ? [['acqp', '산 값', '차익을 계산하는 기준이에요']] : [],
       a.salep == null ? [['salep', '팔 값', '차익을 계산하는 기준이에요']] : [], (!KINDS_NONHOUSE.test(String(a.kind || '')) && a.hh == null) ? [['hh', '우리 세대 집 수', '1세대 1주택이면 비과세(12억 원까지)라 세금이 0원일 수 있어요']] : []),
     loan_limit: a => [].concat(a.income == null ? [['income', '연소득(세전)', '1년에 갚는 원리금이 소득의 40%를 넘을 수 없어(DSR) 소득에 따라 한도가 크게 달라져요']] : [], a.own == null ? [['own', '지금 가진 집(무주택·1주택·2주택 이상)', '무주택이면 담보 비율이 높고, 집이 있으면 한도가 크게 줄거나 막혀요']] : [],
       (!a.code && !a.group && !a.region) ? [['region', '살 집의 지역', '서울·경기 규제지역이면 담보 비율이 낮아 한도가 수천만~억 원 달라져요']] : []),
@@ -263,6 +276,11 @@
           const tk = String(args.jibun || '').match(/지번건물\d+/) || String((args0 || {}).name || '').match(/지번건물\d+/), ref = tk && LOTREF[tk[0]];
           if (ref) { args.jibun = ref.jibun; if (ref.dong) args.dong = ref.dong; if (ref.code) args.code = ref.code; }
           else if (L) { args.jibun = (L.san ? '산 ' : '') + L.main + (L.sub ? '-' + L.sub : ''); if (!args.dong) args.dong = L.dong; } else if (!/\d/.test(String(args.jibun || ''))) delete args.jibun; }
+        /* 양도세 보유·거주 기간은 사용자 말 그대로(12/25 사용자 점검 P0 '10억에 사서 15억에 팔아, 1주택이고 2년 보유 2년 거주' → AI 가 산 날 '2024-12' 를 지어내 그달 말일로 1년 11개월·60% 세율):
+           사용자가 산 날(연도)을 말하지 않고 'n년 보유'만 말했으면 hold_months 로(도구가 판 날 기준 정확히), 'n년 거주'는 rs_months 로. 이번 말 → 앞 말 순으로 가장 최근 값 */
+        if (name === 'transfer_tax') { const TX = HOLD_RS([t].concat(uAll.slice().reverse()));
+          if (TX.hold != null) { args.hold_months = TX.hold; delete args.acq; }
+          if (TX.rs != null) { args.rs_months = TX.rs; delete args.live; } }
         if (name === 'parcel_info') { const AP = root.JDJ_APARCEL || (typeof require === 'function' ? (() => { try { return require('./asst-parcel.js'); } catch (e) { return null; } })() : null);
           const pp = AP && ((AP.want && AP.want(t)) || (AP.parse && AP.parse(t))); if (pp && pp.addr) args.addr = pp.addr; }
         /* 후보 이름이 온 세금·비용 계산은 그 후보의 도구 값으로(값의 출처 = 도구 결과): 가격·면적, 부대비용의 전세는 신규 대표값(사례 1건·지어낸 값이면 뺌).
