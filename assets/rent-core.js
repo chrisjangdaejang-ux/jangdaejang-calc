@@ -154,7 +154,7 @@
     return isFinite(v) ? Math.round(v * 100) / 100 : 0;
   }
   /** 이름 없는 건물(빌라 원자료에 이름이 비거나 '(지번)' 꼴) 표시 */
-  const bldName = d => (d.name && !/^\(?[\d\-]+\)?$/.test(d.name)) ? d.name : `${d.dong} ${d.jibun} 건물`;
+  const bldName = d => (d.name && !/^\(?[\d\-]+\)?$/.test(d.name)) ? d.name : `${d.dong} ${d.jibun}`.trim();   // '동 + 지번'(대표 12/25 13:17)
   /** 앞으로 n개월 입주 예정 문장용: 'YYYYMM' → '2027년 3월' */
   const ymKo = ym => M().ymKo(ym);
 

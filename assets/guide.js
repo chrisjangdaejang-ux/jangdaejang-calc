@@ -260,8 +260,8 @@
   const SCR = {};
   function script(src) { return SCR[src] || (SCR[src] = new Promise(res => { const x = document.createElement('script'); x.src = BASE + src; x.onload = res; x.onerror = () => { delete SCR[src]; res(); }; document.head.appendChild(x); })); }
   /* 대화 질문 경로가 차례로 부르던 파일(주제 카드·시세·조건 검색·역·통계·거래량 — 질문마다 0.2~0.5초씩 차례로 기다리던 것)을 쉬는 동안 한꺼번에(서로 기대지 않는 파일만) */
-  const CHAT_PRE = ['assets/asst-topics.js?v=30', 'assets/asst-market.js?v=20', 'assets/home-query.js?v=7', 'assets/station-near.js?v=2', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=7', 'assets/asst-volume.js?v=3', 'assets/asst-lead.js?v=1', 'assets/asst-concept.js?v=1', 'assets/join-nudge.js?v=1'];
-  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=30': 'JDJ_ATOPIC', 'assets/asst-market.js?v=20': 'JDJ_AMKT', 'assets/home-query.js?v=7': 'JDJ_HQ', 'assets/station-near.js?v=2': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=7': 'JDJ_VOL', 'assets/asst-volume.js?v=3': 'JDJ_AVOL', 'assets/asst-lead.js?v=1': 'JDJ_ALEAD', 'assets/asst-concept.js?v=1': 'JDJ_ACONCEPT', 'assets/join-nudge.js?v=1': 'JDJ_JOIN' };
+  const CHAT_PRE = ['assets/asst-topics.js?v=30', 'assets/asst-market.js?v=20', 'assets/home-query.js?v=8', 'assets/station-near.js?v=2', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=7', 'assets/asst-volume.js?v=3', 'assets/asst-lead.js?v=1', 'assets/asst-concept.js?v=1', 'assets/join-nudge.js?v=1'];
+  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=30': 'JDJ_ATOPIC', 'assets/asst-market.js?v=20': 'JDJ_AMKT', 'assets/home-query.js?v=8': 'JDJ_HQ', 'assets/station-near.js?v=2': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=7': 'JDJ_VOL', 'assets/asst-volume.js?v=3': 'JDJ_AVOL', 'assets/asst-lead.js?v=1': 'JDJ_ALEAD', 'assets/asst-concept.js?v=1': 'JDJ_ACONCEPT', 'assets/join-nudge.js?v=1': 'JDJ_JOIN' };
   let PRE = false, PRED = false;
   function chatPre() { if (PRE) return; PRE = true; CHAT_PRE.forEach(f => { if (!root[CHAT_PRE_OK[f]]) script(f); }); }
   /** 입력칸을 누르면(곧 질문) 단지 이름 찾기 자료(서울 단지 목록·두 글자 색인)와 법정동 사전을 미리 */
@@ -293,7 +293,7 @@
   }
   /* 조건으로 집 찾기(assets/home-query.js) — 법정동 사전(assets/bjd.json)을 한 번 받아 두면 다른 상담의 지역 읽기(guide-core extract)도 동 이름을 알아들어요 */
   async function hqReady() {
-    if (!root.JDJ_HQ) await script('assets/home-query.js?v=7');
+    if (!root.JDJ_HQ) await script('assets/home-query.js?v=8');
     const H = root.JDJ_HQ; if (!H) return null;
     if (!H.DICT) { try { H.setDict(await getJ('bjd', BASE + 'assets/bjd.json?v=1')); } catch (e) { return null; } }
     return H;
@@ -1387,7 +1387,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       /* 홈 검색창 등 혼합 비서가 없는 화면: 주소를 적으면 필지 상세 화면으로 바로(대표 12/21 22:40 '지번 검색 자체가 없다' — assets/parcel-search.js, 주소는 탭 안에만) */
       if (t && qv === undefined && !btn && !o.hybrid && /\d/.test(t) && /[가-힣](동|리|가|로|길)\s*(산\s*)?\d/.test(t) && !(ST && ST.id && !ST.done && ST.asked)) {
         if (!root.JDJ_APARCEL) await script('assets/asst-parcel.js?v=6').catch(() => null);
-        if (!root.JDJ_PSEARCH) await script('assets/parcel-search.js?v=6').catch(() => null);
+        if (!root.JDJ_PSEARCH) await script('assets/parcel-search.js?v=7').catch(() => null);
         const pw = root.JDJ_APARCEL && root.JDJ_APARCEL.want(t);
         if (pw && root.JDJ_PSEARCH) { stat('guide_parcel', { v: 'page' }); bot('그 주소의 필지·건물 정보와 같은 동네 실거래, 시세 추정을 필지 상세 화면에서 보여 드릴게요.'); save(); paint(); root.JDJ_PSEARCH.go(pw.addr); return; }
       }

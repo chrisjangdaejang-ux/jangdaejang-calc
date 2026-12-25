@@ -13,7 +13,7 @@
   /* 문장 끝 조사·질문 말 떼기('마포의'·'강남구는'·'미세먼지가') */
   const PART = /(에서는|에서|으로는|으로|에는|에도|에게|까지|부터|이랑|하고|이고|이요|인가요|인가|나요|은요|는요|이에요|예요|의|은|는|이|가|을|를|에|도|로|랑|요)$/;
   /* 통계를 찾을 때 뜻이 없는 말(빼고 찾음) */
-  const STOP = new Set(['통계', '현황', '정보', '알려줘', '알려주세요', '보여줘', '보여주세요', '어때', '어때요', '어떄', '얼마나', '얼마', '몇', '요즘', '최근', '지금', '현재', '우리', '우리동네', '동네', '지역', '좀', '데이터', '자료', '수치', '보기', '확인', '조회', '검색', '찾기', '찾아줘', '궁금해', '궁금', '알고싶어', '어떻게', '되나요', '돼', '은요', '기준', '전체', '모든', '관련', '주변', '근처', '쪽', '수준', '변화', '추이', '흐름', '그래프', '지도로', '보는법', '얼마야', '있어', '있나요', '높은', '낮은', '많은', '적은', '곳', '순', '순위로']);
+  const STOP = new Set(['통계', '지도', '지도로', '지도에서', '현황', '정보', '알려줘', '알려주세요', '보여줘', '보여주세요', '어때', '어때요', '어떄', '얼마나', '얼마', '몇', '요즘', '최근', '지금', '현재', '우리', '우리동네', '동네', '지역', '좀', '데이터', '자료', '수치', '보기', '확인', '조회', '검색', '찾기', '찾아줘', '궁금해', '궁금', '알고싶어', '어떻게', '되나요', '돼', '은요', '기준', '전체', '모든', '관련', '주변', '근처', '쪽', '수준', '변화', '추이', '흐름', '그래프', '지도로', '보는법', '얼마야', '있어', '있나요', '높은', '낮은', '많은', '적은', '곳', '순', '순위로']);
   /* 쉬운 별칭: 왼쪽 말이 들어 있으면 오른쪽 말로도 찾아요(통계 이름·설명·찾기 낱말에 들어 있는 말) */
   const SYN = [
     [['대기오염', '대기질', '공기질', '공기', '먼지', '황사', '초미세', 'pm10', 'pm25', 'pm2.5', '에어코리아', '미세'], '미세먼지'],
@@ -282,7 +282,10 @@
     o = o || {}; const n = o.n || 4, out = [];
     (res.hits || []).slice(0, n).forEach(h => {
       const href = openHref(h.it, res.region, res.station, o.C, o.geo, h.layer);
-      out.push({ it: h.it, href, where: whereText(res.region, res.station, h.it), how: /^stats\//.test(href) ? '통계 모음에서 바로 보기' : /^map\//.test(href) ? '지도에서 보기' : '화면 열기', layer: h.layer });
+      /* 지도 층이 있는데 첫 단추가 지도가 아니면 '지도에서 보기'를 하나 더(코디 12/25 — 미세먼지·지하철 승하차 층) */
+      const lay = h.layer || layersOf(h.it)[0] || '', mh0 = lay && !/^map\//.test(href) ? mapHref(h.it, res.region, o.geo, lay) : '';
+      const map = mh0 && res.station && h.it.need === 'st' ? mh0 + '&st=' + encodeURIComponent(res.station) : mh0;
+      out.push({ it: h.it, href, map, where: whereText(res.region, res.station, h.it), how: /^stats\//.test(href) ? '통계 모음에서 바로 보기' : /^map\//.test(href) ? '지도에서 보기' : '화면 열기', layer: h.layer });
     });
     return out;
   }
@@ -295,7 +298,7 @@
     const doc = root.document; if (!doc || typeof fetch !== 'function') return Promise.resolve(null);
     const js = src => new Promise(ok => { if (root.JDJ_STATS_CAT) return ok(); const t = doc.createElement('script'); t.src = base + src; t.onload = ok; t.onerror = ok; doc.head.appendChild(t); });
     const j = u => fetch(base + u).then(r => r.ok ? r.json() : null).catch(() => null);
-    LP = Promise.all([js('assets/stats-catalog.js?v=8'), j('assets/bjd.json?v=1'), j('assets/map-geo.json')]).then(([, b, g]) => {
+    LP = Promise.all([js('assets/stats-catalog.js?v=9'), j('assets/bjd.json?v=1'), j('assets/map-geo.json')]).then(([, b, g]) => {
       const C = root.JDJ_STATS_CAT; if (!C) { LP = null; return null; }
       return { C, R: regions(b), E: build(C), geo: g };
     });
@@ -308,6 +311,7 @@
     st.textContent = '.jsx{margin:12px 0;padding:14px;border:1px solid #B8DDD0;border-radius:16px;background:#F3FAF7;text-align:left}.jsx-h{margin:0 0 8px;font-size:13.5px;font-weight:800;color:#096F55}'
       + '.jsx-a{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 10px;min-height:48px;padding:10px 12px;margin:6px 0 0;border-radius:12px;background:#fff;border:1px solid #E1E8E5;color:#192D32;text-decoration:none;word-break:keep-all}'
       + '.jsx-a b{font-size:15.5px;line-height:1.4}.jsx-a small{grid-column:1;font-size:13px;color:#4A5E63}.jsx-a span{grid-column:2;grid-row:1/3;font-size:20px;color:#087F60}'
+      + '.jsx-map{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;font-size:14px;font-weight:800;color:#096F55;text-decoration:none}'
       + '.jsx-more{display:inline-flex;align-items:center;min-height:44px;margin-top:4px;font-size:14px;font-weight:800;color:#096F55;text-decoration:none}';
     root.document.head.appendChild(st);
   }
@@ -315,7 +319,7 @@
   function hitsHtml(res, o) {
     o = o || {}; const rs = res && (res.strong || o.any) ? rows(res, o) : []; if (!rs.length) return '';
     css(); const base = o.base || '', g = res.region && res.region.code;
-    return `<section class="jsx" aria-label="집예보 통계"><p class="jsx-h">집예보 통계에서 찾았어요</p>${rs.map(r => `<a class="jsx-a" href="${esc(base + r.href)}" data-track="stats_search_${esc(o.from || '')}"><b>${esc(r.it.t)}${r.where ? ' · ' + esc(r.where) : ''}</b><small>${esc(r.how)}</small><span aria-hidden="true">›</span></a>`).join('')}`
+    return `<section class="jsx" aria-label="집예보 통계"><p class="jsx-h">집예보 통계에서 찾았어요</p>${rs.map(r => `<a class="jsx-a" href="${esc(base + r.href)}" data-track="stats_search_${esc(o.from || '')}"><b>${esc(r.it.t)}${r.where ? ' · ' + esc(r.where) : ''}</b><small>${esc(r.how)}</small><span aria-hidden="true">›</span></a>${r.map ? `<a class="jsx-map" href="${esc(base + r.map)}" data-track="stats_search_map_${esc(o.from || '')}">${esc(r.it.t)} 지도에서 보기 ›</a>` : ''}`).join('')}`
       + `<a class="jsx-more" href="${esc(base + 'stats/' + (g ? '?code=' + g : ''))}">통계 모음에서 더 찾기 ›</a></section>`;
   }
   /** 문장 → Promise<{ res, html }> (찾는 말은 이 기기 안에서만) */
