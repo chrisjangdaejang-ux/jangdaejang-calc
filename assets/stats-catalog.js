@@ -70,6 +70,7 @@
     { id: 'cy', t: '청약 공고·분양가', d: '단지별 분양가·청약 일정·주택형', k: ['presale'], tp: 'cy', u: '단지', src: '청약홈 공고', dt: 'cyn', go: 'cy/', tags: '청약 공고 분양가 모집공고' },
     { id: 'cyrate', t: '청약 공고별 1순위 평균 경쟁률', d: '1순위 접수가 끝난 공고마다 접수 건수 ÷ 일반공급 세대(당첨 발표 전에도 볼 수 있어요)', k: ['presale'], tp: 'cy', u: '단지', src: '청약홈 청약접수 경쟁률', dt: 'cyr', go: 'cy/', tags: '경쟁률 몇 대 1 청약 접수 결과 1순위' },
     { id: 'cyscore', t: '지역 청약 당첨 가점', d: '최근 청약 단지별 당첨 가점 최저~최고·평균·경쟁률', k: ['presale'], tp: 'cy', u: '시·도', src: '청약홈 당첨 결과', dt: 'cys', v: 'cyscore', need: 'g', tags: '당첨 가점 커트라인 경쟁률 몇 점', ml: 'cy' },
+    { id: 'cysp', t: '특별공급 유형별 신청·경쟁률', d: '단지·주택형마다 신혼부부·생애최초·다자녀·노부모 부양·기관추천 등 특별공급 공급 세대와 신청 건수(청약홈 공개 값 그대로)', k: ['presale'], tp: 'cy', u: '단지', src: '청약홈 특별공급 신청현황', dt: '', v: 'cysp', need: 'g', tags: '특별공급 특공 신혼부부 생애최초 다자녀 노부모 신생아 기관추천 신청 경쟁률 몇 대 1' },
     { id: 'chungyak', t: '청약 가점 계산·과거 당첨 가점 비교', d: '내 가점 계산과 비슷한 단지의 지난 당첨 가점', k: ['presale'], tp: 'cy', u: '시·도·단지', src: '청약홈 당첨 결과', dt: 'cys', go: 'chungyak/', tags: '가점 계산 청약 점수' },
     { id: 'bp', t: '민간아파트 평균 분양가', d: '시·도 ㎡당·3.3㎡당 평균 분양가와 1년 전 비교', k: ['presale', 'apt'], tp: 'cy', u: '시·도', src: '주택도시보증공사(HUG) 분양가격 동향', dt: 'more:bp', v: 'bp', need: 'g', tags: '분양가 평당 분양가격', ml: 'bp' },
     /* 인구·가구 */
@@ -80,7 +81,10 @@
     { id: 'pop', t: '인구 이동(30~40대·65세 이상·순이동)', d: '30~40대 인구가 얼마나 늘고 줄었는지 · 65세 이상 비중 · 최근 1년 전입에서 전출을 뺀 사람 수', k: ALLK, tp: 'pop', u: '시·군·구', src: '통계청 국내인구이동 · 행정안전부 주민등록인구', dt: '', v: 'pop', need: 'g', tags: '인구 전입 전출 순이동 고령화 30대 40대 젊은층', ml: 'pop' },
     { id: 'buyer', t: '아파트를 산 사람(사는 곳·나이)', d: '최근 6개월 아파트를 산 사람 중 다른 시·군·구·다른 시·도에 사는 사람, 20~30대 비중', k: ['apt'], tp: 'vol', u: '시·군·구', src: '한국부동산원 매입자 거주지·연령대별 거래', dt: '', v: 'buyer', need: 'g', tags: '외지인 원정 투자 매수자 연령 2030 영끌', ml: 'buyer' },
     { id: 'inc', t: '근로자 1인당 평균 급여', d: '그 시·군·구에 사는 근로자 한 사람의 연간 평균 급여(연말정산)', k: ALLK, tp: 'pop', u: '시·군·구', src: '국세청 근로소득 연말정산(KOSIS)', dt: '', v: 'inc', need: 'g', tags: '소득 연봉 급여 근로소득 부자 동네', ml: 'inc' },
+    { id: 'own', t: '무주택·다주택 가구 비중', d: '가구 중 집이 없는 가구 · 1채 · 2채 · 3채 이상 가진 가구 비율(거주지 기준)', k: ['apt', 'villa', 'offi', 'house'], tp: 'pop', u: '시·군·구', src: '통계청 주택소유통계', dt: 'more:own', v: 'own', need: 'g', tags: '무주택 다주택 유주택 주택소유 자가 집없는 집있는 2주택 3주택 1주택 가구', ml: 'own' },
+    { id: 'live', t: '서울 생활인구(낮·밤 사람 수)', d: '서울 자치구에 실제로 머문 사람 수 — 평일·주말 하루 평균·낮(9~18시)·밤(0~6시)·가장 많은 시각(서울시·KT 통신 자료 추정)', k: ALLK, tp: 'pop', u: '서울 자치구', src: '서울 열린데이터광장 행정동 단위 생활인구', dt: 'wide:live', v: 'live', need: 'g', tags: '생활인구 유동인구 낮인구 밤인구 상주인구 사람 많은 곳 상권 서울', ml: 'live' },
     /* 금리·대출 */
+    { id: 'hai', t: '주택구입부담지수', d: '중간 소득 가구가 중간 가격 집을 표준 대출로 살 때 소득 대비 상환 부담(100 = 소득의 약 25%를 원리금 갚는 데 씀) · 분기', k: ['apt', 'villa', 'house'], tp: 'rate', u: '전국·시·도', src: '한국주택금융공사 주택구입부담지수(KOSIS)', dt: 'wide:hai', v: 'hai', tags: '주택구입부담지수 구입부담 k-hai hai 내집마련 부담 소득 대비 집값 대출 상환 부담' },
     { id: 'loan', t: '주택담보대출 한도·은행 금리', d: '내 조건 대출 한도와 은행별 공시 금리 범위', k: ['apt', 'villa', 'offi', 'house'], tp: 'rate', u: '전국(은행별)', src: '금융감독원 금융상품한눈에 · 한국주택금융공사', dt: 'loan', go: 'loan/', tags: '주담대 금리 대출 한도 DSR LTV 기준금리' },
     { id: 'refi', t: '대출 갈아타기 손익', d: '중도상환수수료까지 넣은 이자 절약액', k: ['apt', 'villa', 'offi', 'house'], tp: 'rate', u: '전국(은행별)', src: '금융감독원 금융상품한눈에', dt: 'loan', go: 'loan/refi/', tags: '대환 갈아타기 금리' },
     /* 개발·정비 */
@@ -95,7 +99,7 @@
     { id: 'retire', t: '은퇴 후 살 곳 비교', d: '주택연금 기준·병원·공원·장보기', k: ['apt'], tp: 'life', u: '시·군·구', src: '공공 생활 자료', dt: '', go: 'retire/', tags: '은퇴 노후 병원 공원' },
     { id: 'food', t: '음식점·카페 개업·폐업', d: '그 시·군·구에서 새로 문을 연(인허가) 음식점·카페와 문을 닫은 곳의 수 — 자료가 있는 달만, 폐업 자료가 없는 곳은 없다고 밝혀요', k: ['comm'], tp: 'life', u: '시·군·구', src: '행정안전부 지방행정 인허가(일반음식점·휴게음식점)', dt: '', v: 'food', need: 'g', tags: '음식점 카페 식당 개업 폐업 창업 상권 장사' },
     { id: 'air', t: '미세먼지 측정값(가까운 측정소)', d: '그 지역에서 가까운 측정소의 미세먼지(PM10)·초미세먼지(PM2.5) 측정값과 등급 — 한국환경공단 값 그대로', k: ALLK, tp: 'life', u: '측정소', src: '한국환경공단 에어코리아(공공누리 제3유형)', dt: '', v: 'air', ml: 'air', need: 'g', tags: '미세먼지 초미세먼지 공기 대기오염 환경 PM2.5' },
-    { id: 'ride', t: '지하철역 월 승하차 인원', d: '서울 지하철역마다 한 달 동안 타고 내린 사람 수(최근 3달 · 1년 전 같은 달) — 서울시 공개 값 그대로', k: ALLK, tp: 'life', u: '역', src: '서울 열린데이터광장 지하철 역별 승하차 인원', dt: '', v: 'ride', ml: 'ride', need: 'st', tags: '지하철 승하차 승차 하차 역 이용객 승객 유동인구 역세권' },
+    { id: 'ride', t: '지하철역 월 승하차 인원', d: '서울 열린데이터에 실린 지하철역(서울 시내와 1·4호선 등 수도권 일부 구간)마다 한 달 동안 타고 내린 사람 수(최근 3달 · 1년 전 같은 달) — 서울시 공개 값 그대로', k: ALLK, tp: 'life', u: '역', src: '서울 열린데이터광장 지하철 역별 승하차 인원', dt: '', v: 'ride', ml: 'ride', need: 'st', tags: '지하철 승하차 승차 하차 역 이용객 승객 유동인구 역세권' },
     { id: 'nonres', t: '건물(통건물·꼬마빌딩) 비싼 거래 순위', d: '그 시·군·구에서 거래가가 높았던 통건물·꼬마빌딩 매매 거래(최근 신고분)', k: ['comm'], tp: 'price', u: '시·군·구', src: MOLIT, dt: 'tr:nrg_trade', v: 'nonres', need: 'g', tags: '건물 빌딩 꼬마빌딩 통건물 비싼 거래 순위 랭킹 상업용', mk: 'bld' },
     { id: 'onbid', t: '공매 물건(온비드)', d: '우리 지역 입찰 중·예정 공매 공고 수 — 지도 지역 분석의 공매 물건 층', k: ALLK, tp: 'life', u: '시·군·구', src: '한국자산관리공사 온비드', dt: 'onbid', map: 'onbid', tags: '공매 경매 온비드 압류' }
   ];
@@ -114,6 +118,10 @@
     age: { tool: 'region_stats', args: r => ({ topic: 'age', code: r.code }) },
     vac: { tool: 'region_stats', args: r => ({ topic: 'vac', code: r.code }) },
     com: { tool: 'region_stats', args: r => ({ topic: 'com', code: r.code }) },
+    own: { tool: 'region_stats', args: r => ({ topic: 'own', code: r.code }) },
+    live: { tool: 'public_stats', args: r => ({ topic: 'live', code: r.code }) },
+    hai: { tool: 'public_stats', args: r => (r.sds ? { topic: 'hai', region: r.sds } : { topic: 'hai' }) },
+    cysp: { tool: 'cy_special', args: r => ({ region: r.gn || r.sds || '' }) },
     rix: { tool: 'region_stats', args: r => ({ topic: 'rix', code: r.code }) },
     pop: { tool: 'region_stats', args: r => ({ topic: 'pop', code: r.code }) },
     buyer: { tool: 'region_stats', args: r => ({ topic: 'buyer', code: r.code }) },
@@ -214,6 +222,12 @@
       if (a === 'wide') {
         const W = F.wide || {};
         if (b === 'cci') { const C = W.cci || {}, last = Object.keys(C).map(k => (C[k] || []).map(x => x && x[0]).filter(x => /^\d{6}$/.test(String(x))).sort().pop()).filter(Boolean).sort().pop(); return last ? `${ymKo(last)} 기준` : ''; }
+        if (b === 'hai') {   /* 분기 자료: KOSIS 시점 'YYYYQQ'(202502 = 2025년 2분기) — 월로 읽지 않음 */
+          const H = W.hai || {}, last = Object.keys(H).map(k => (H[k] || []).map(x => x && String(x[0])).filter(x => /^\d{5,6}$/.test(x)).sort().pop()).filter(Boolean).sort().pop();
+          const se = ((W.src || {}).hai || {}).se; if (!last) return '';
+          return se === 'Q' || /^\d{4}0?[1-4]$/.test(last) && se !== 'M' ? `${last.slice(0, 4)}년 ${+last.slice(4)}분기 기준` : `${ymKo(last)} 기준`;
+        }
+        if (b === 'live') { const L = W.live || {}, wd = L.weekday && L.weekday.date, we = L.weekend && L.weekend.date; return wd ? `${dayKo(wd)}(평일)${we ? ' · ' + dayKo(we) + '(주말)' : ''} 하루 기준` : ''; }
         if (b === 'kicox') { const f = ((W.src || {}).kicox || {}).file || '', m = /(\d{4})년\s*(\d)분기/.exec(f); return m ? `${m[1]}년 ${m[2]}분기 기준` : ''; }
         return '';
       }
