@@ -147,9 +147,11 @@
     <a class="arow" href="../about/" data-track="all_about"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></svg></span><span class="tx"><b>분석 방법 · 서비스 소개</b><small>어떤 자료로 어떻게 계산하는지</small></span><span class="go" aria-hidden="true">›</span></a>
   </section>
   </div>
+  <div id="afStat" aria-live="polite"></div>
   <p class="anone" id="afNone" hidden>찾는 기능이 없어요. 다른 낱말로 찾거나 첫 화면 검색 칸에 고민을 적어 보세요.</p>
 </main>
 <footer class="foot">국토교통부 실거래가 등 공공기관 공식 자료 기준<br>★ 집예보 · <a href="../">홈</a> · <a href="../about/">분석 방법</a></footer>
+<script src="../assets/stats-index.js?v=1" defer></script>
 <script>
 (function () {
   'use strict';
@@ -175,7 +177,12 @@
       g.style.display = n ? '' : 'none'; if (n) any = true;
     });
     none.hidden = any;
+    /* 집예보 통계 찾기(assets/stats-index.js — 통계 모음·지도·첫 화면과 같은 색인): 통계 이름·지역을 적으면 그 통계를 그 지역으로 여는 줄 */
+    var raw = q.value.trim(), box = document.getElementById('afStat'), my = ++afRun;
+    if (raw.replace(/\s/g, '').length < 2 || !window.JDJ_STATS_IX) { box.innerHTML = ''; return; }
+    clearTimeout(afT); afT = setTimeout(function () { window.JDJ_STATS_IX.search(raw, '../', 'all').then(function (o) { if (my !== afRun) return; box.innerHTML = o ? o.html : ''; if (box.innerHTML) none.hidden = true; }); }, 200);
   });
+  var afRun = 0, afT = 0;
 })();
 </script>
 </body>
