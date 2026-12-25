@@ -52,7 +52,7 @@ check('대화 속 얼굴은 캐릭터(class="av" 유지, 없으면 예전 그림
 check('대화 속 얼굴 36px(36~44px 범위)', /\.arow \.av:has\(\.bot-face\),\.arow \.av:has\(\.jbot\)\{width:36px;height:36px/.test(H));
 check('설정: 비서 이름·움직임(이름 칸 최대 10자 · 움직임 끄기)', /data-pan="botset"/.test(H) && /id="bsName" maxlength="10"/.test(H) && /캐릭터 움직임 끄기/.test(H) && /'handoff', 'botset'\]/.test(H));
 check('바뀐 이름은 글자로만(textContent) 안내', /\$\('bsMsg'\)\.textContent = '이제 ‘' \+ BOTNM/.test(H));
-check('2차: 새 소식 연결 켬 · 음성은 이 화면에 마이크가 없어 꺼 둠', /BOT\.attach\(\{ chat: \$\('chat'\), news: true, voice: false, onOpen: openBotSet \}\)/.test(H) && /var NEWS = o\.news === true, VOICE = o\.voice === true/.test(JS));
+check('2차: 새 소식 연결 켬 · 음성 켬(12/25 이 화면에도 마이크 voice.js)', /BOT\.attach\(\{ chat: \$\('chat'\), news: true, voice: true, onOpen: openBotSet \}\)/.test(H) && /voice\.js\?v=\d+/.test(H) && /var NEWS = o\.news === true, VOICE = o\.voice === true/.test(JS));
 check('안내 문구(투자 권유 아님)는 서비스 이름 그대로', /esc\(BOTNM0\) \+ '는 공공 자료로 답하며 투자 권유가 아니에요/.test(H));
 check('첫 화면 뒤 한 번: 아침 첫 접속 인사·새 소식·자료 못 불러옴 연결', /BOTUI\.ready\(new Date\(\)\.getHours\(\) < 12 \? TODAY : ''\); if \(LOADERR\) BOT\.serious\(6000\)/.test(H));
 check('원고(omApply)·첫 화면(firstView) 그대로', /function omApply\(/.test(H) && /function firstView\(hid\)/.test(H));
@@ -99,7 +99,7 @@ async function waitSt(p, want, ms) { const t0 = Date.now(); while (Date.now() - 
     await p.waitForSelector('.jbot-dock svg', { timeout: 15000 }).catch(() => {});
     await sleep(1200);
     const L = await p.evaluate(() => {
-      const d = document.querySelector('.jbot-dock'), i = document.getElementById('gcIn'), s = document.querySelector('#chat .gch-in button[type=submit]'), h = document.querySelector('.arow.hero .jbot-hero');
+      const d = document.querySelector('.jbot-dock'), i = document.getElementById('gcIn'), s = [...document.querySelectorAll('#chat .gch-in > button[type=submit], #chat .gch-in > .jv-mic')].find(x => x.getBoundingClientRect().width > 0), h = document.querySelector('.arow.hero .jbot-hero');
       const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;   // PC 는 화면 전체 1.125배(aplus.css) — CSS 크기로 환산
       const r = x => { if (!x) return null; const b = x.getBoundingClientRect(); return { left: b.left / z, right: b.right / z, top: b.top / z, width: b.width / z, height: b.height / z }; };
       const av = document.querySelector('.arow:not(.hero) .av');
