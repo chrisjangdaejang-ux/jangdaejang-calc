@@ -355,7 +355,7 @@ body.reg .cmpbar{display:none}
 .jm-b.dj .v i{font-style:normal;font-size:11.5px;font-weight:800;color:#fff;border-radius:6px;padding:0 4px;line-height:17px}
 .jm-b.dj .nm{font-size:11.5px;font-weight:600;color:var(--sub2);max-width:116px;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:599px){.jm-b.dj .nm{max-width:72px}}   /* 휴대폰: 이름 줄 짧게(…) — 말풍선을 작게 해 더 많은 단지에 시세(djBox 66px 와 맞춤) */
-.jm-b.dj .more{position:absolute;right:-12px;top:-12px;font-style:normal;font-size:11.5px;font-weight:800;color:#fff;background:var(--text);border-radius:999px;min-width:24px;height:24px;line-height:24px;padding:0 6px;text-align:center;box-shadow:0 0 0 2px #fff;font-variant-numeric:tabular-nums}
+.jm-b.dj .more{position:absolute;right:-12px;top:-16px;font-style:normal;font-size:11px;font-weight:800;color:#fff;background:var(--text);border-radius:999px;min-width:20px;height:20px;line-height:20px;padding:0 5px;text-align:center;box-shadow:0 0 0 2px #fff;font-variant-numeric:tabular-nums}
 .jm-b.dj.na .v{color:var(--sub3);font-weight:700;font-size:12.5px}
 .krow{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;max-width:560px;width:100%;margin:0 auto 6px;padding:2px 0}
 @media(min-width:720px){.krow{max-width:860px}}
@@ -455,6 +455,9 @@ i.lg-dot{display:inline-block;width:13px;height:13px;border-radius:50%;backgroun
 .jm-b.dj.solid.t1{border-color:var(--neg);background:var(--neg)}.jm-b.dj.solid.t1::after{border-top-color:var(--neg)}
 .jm-b.dj.solid.na{border-color:#B0B8C1;background:#B0B8C1}.jm-b.dj.solid.na::after{border-top-color:#B0B8C1}
 .jm-b.dj:not(.solid).na{background:#fff;border-color:#B0B8C1}.jm-b.dj:not(.solid).na::after{border-top-color:#B0B8C1}
+/* 고른 말풍선이 '예전 거래'(na)면 위 흰 바탕 규칙(:not 이 있어 더 셈)이 고른 색 바탕을 덮어 흰 글자가 안 보이던 것 — 고른 색을 다시 */
+.jm-b.dj.na.sel{background:var(--brand);border-color:var(--brand-strong)}.jm-b.dj.na.sel::after{border-top-color:var(--brand-strong)}
+.jm-b.dj.kd.na.sel{background:var(--kc,#6B7684);border-color:var(--kc,#6B7684);border-style:solid}.jm-b.dj.kd.na.sel::after{border-top-color:var(--kc,#6B7684)}.jm-b.dj.kd.na.sel.flip::after{border-bottom-color:var(--kc,#6B7684)}
 /* '지도에서 보기'로 온 곳: 표시 핀(정확한 위치) · 점선 동그라미(동 가운데 등 대략 위치) · 비교 단지 강조 · 주변 역·학교 */
 .jm-b.fx{transform:translate(-50%,calc(-100% - 2px));display:flex;flex-direction:column;align-items:center;pointer-events:auto}
 .jm-b.fx b{background:#C92A2A;color:#fff;font-size:13px;font-weight:800;border-radius:9px;padding:3px 9px;box-shadow:0 2px 8px rgba(0,0,0,.25);max-width:180px;overflow:hidden;text-overflow:ellipsis}
@@ -1040,7 +1043,7 @@ function bAsOf(){ let m = 0, t = ''; for (const g in BF) { const f = BF[g]; if (
 const bItemByKey = key => { for (const g in BF) { const f = BF[g]; if (f.items) for (const k of ['bld', 'land']) { const it = f.items[k].find(x => x.key === key); if (it) return it; } } return null; };
 /** 말풍선 글자: 아파트 매매(b)·아파트 전월세(rv)·다른 종류(kv) 공통 → {main, old, oldAt, name, tag, color} */
 function vOf(x){
-  if (x.kv) { const t = KTAG(x.d.kind); return { main: x.kv.main, old: x.kv.old, oldAt: x.kv.at ? x.kv.at + ' 기준' : '', name: x.d.name, tag: t.tag || '', color: t.c || '' }; }
+  if (x.kv) { const t = KTAG(x.d.kind); return { main: x.kv.main, old: x.kv.old, oldAt: x.kv.at ? x.kv.at + (x.d.bld ? ' 거래' : ' 기준') : '', name: x.d.name, tag: t.tag || '', color: t.c || '' }; }
   if (x.rv) return { main: x.rv.main, old: x.rv.old, oldAt: x.rv.at ? x.rv.at + ' 기준' : '', name: x.d.apt, tag: '', color: '' };
   const b = x.b, main = C.mainText(S.mode, b), old = !main && S.mode === 'price' ? C.oldText(b) : '';
   if (!main && !old && S.mode === 'price' && b.u && b.u.old) return { main, old: C.eokShort(b.u.old.amt), oldAt: C.ymShort(b.u.old.at) + ' 거래', name: x.d.apt, tag: '', color: '' };   // 3년 넘게 거래 없는 단지: 마지막 거래 + 날짜
