@@ -1233,15 +1233,16 @@
     const C = candsOf(E); if (!C) return;
     (results || []).forEach(x => { if (!x || x.tool !== 'budget_search' || !x.r || !x.r.value || !Array.isArray(x.r.value.items)) return;
       x.r.value.items.forEach(it => { if (!it || typeof it.apt !== 'string' || !(+it.price > 0)) return; const k = it.apt.trim(), prev = C.get(k);
-        C.set(k, { apt: k, dong: it.dong || '', code: it.code || '', price: +it.price, area: +it.area || undefined, jr_pct: it.jr_pct != null ? +it.jr_pct : undefined, jeonse_med: it.jeonse_med != null ? +it.jeonse_med : undefined, dup: !!(prev && (prev.dong !== (it.dong || '') || prev.code !== (it.code || ''))) }); }); });
+        C.set(k, { apt: k, dong: it.dong || '', code: it.code || '', price: +it.price, area: +it.area || undefined, jr_pct: it.jr_pct != null ? +it.jr_pct : undefined, jeonse_med: it.jeonse_med != null ? +it.jeonse_med : undefined, n6: it.trades6 != null ? +it.trades6 : undefined, dup: !!(prev && (prev.dong !== (it.dong || '') || prev.code !== (it.code || ''))) }); }); });
     while (C.size > 30) C.delete(C.keys().next().value);
   }
   function candLineV1(E) {
     const C = candsOf(E); if (!C || !C.size) return '';
     const a = [...C.values()].filter(c => !c.dup).slice(-10); if (!a.length) return '';
-    const j = a.filter(c => c.jr_pct > 0).sort((x, y) => x.jr_pct - y.jr_pct);
-    return ('<이 대화의 후보(도구 값 — 이어 묻기는 이 이름·동·면적으로)>\n' + a.map(c => `${c.apt}(${c.dong}${c.area ? ' · 전용 ' + c.area + '㎡' : ''} · 매매 ${c.price}만${c.jr_pct ? ' · 전세가율 ' + c.jr_pct + '%' : ''})`).join(' / ')
-      + (j.length >= 2 ? `\n후보 전세가율 낮은 순(표와 같은 값 — 순위·값은 이대로): ${j.map(c => `${c.apt} ${c.jr_pct}%`).join(' < ')}` : '')).slice(0, 900);
+    const j = a.filter(c => c.jr_pct > 0).sort((x, y) => x.jr_pct - y.jr_pct); const nv = a.filter(c => c.n6 > 0).sort((x, y) => y.n6 - x.n6);
+    return ('<이 대화의 후보(도구 값 — 이어 묻기는 이 이름·동·면적으로)>\n' + a.map(c => `${c.apt}(${c.dong}${c.area ? ' · 전용 ' + c.area + '㎡' : ''} · 매매 ${c.price}만${c.jr_pct ? ' · 전세가율 ' + c.jr_pct + '%' : ''}${c.n6 ? ' · 6개월 ' + c.n6 + '건' : ''})`).join(' / ')
+      + (j.length >= 2 ? `\n후보 전세가율 낮은 순(표와 같은 값 — 순위·값은 이대로): ${j.map(c => `${c.apt} ${c.jr_pct}%`).join(' < ')}` : '')
+      + (nv.length >= 2 ? `\n후보 최근 6개월 거래 많은 순(표와 같은 값): ${nv.map(c => `${c.apt} ${c.n6}건`).join(' > ')}` : '')).slice(0, 1100);   // 12/26 운영 24턴 시험 '그 중에 거래 많은 곳은?' → '단지 순위는 확인 못 했어요'
   }
   async function chatAnswer(gw, E, t, info0, hst) {
     /* 주제가 바뀐 새 질문이면 앞 대화의 사실·조건표(월세 150·토지 임차)를 이번 질문에 끌고 오지 않음(운영 12/23 ChatGPT 재현: 집합건물·월세 대화 뒤 청약 질문에 '분당구에서 토지를 월세 150만 원에 임차하려는 상황이라면…') — AI 는 대화 흐름(turns)을 그대로 봄 */
