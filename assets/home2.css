@@ -38,9 +38,12 @@ html.home2 body { background: var(--bg, #F7F9F8); color: var(--text, #192D32); }
 .h2-f button:focus-visible, .h2-ex button:focus-visible, .h2-strat a:focus-visible, .h2-go a:focus-visible, .h2-my a:focus-visible { outline: 3px solid var(--brand, #087F60); outline-offset: 2px; }
 /* 말로 묻기 줄(공용 voice.js attach): 홈에서는 답을 이 화면에서 읽지 않으니 '답 방식' 고르기는 숨기고 안내 글(jv-msg)만. 처음 동의 안내(.jv-ok)는 공용 그대로 */
 .h2-vbar { margin: 6px 2px 0; }
-.h2-vbar > span:first-child, .h2-vbar .jv-seg, .h2-vbar .jv-stop { display: none !important; }
+.h2-vbar .jv-lab, .h2-vbar .jv-seg, .h2-vbar .jv-stop { display: none !important; }
 .h2-vbar .jv-msg { color: var(--warn, #B45309); font-size: 12.5px; }
-.h2-vbar:not(:has(.jv-msg:not(:empty))) { display: none; }
+.h2-vbar:not(.act) { display: none; }   /* 듣는 중([보내기]·[취소])·안내 글이 있을 때만(voice.js 가 .act) */
+.h2-vbar:not(:has(.jv-msg:not(:empty))) .jv-msg { display: none; }
+.h2-vbar .jv-live { background: var(--brand-soft, #E6F4EF); color: var(--brand-ink, #05543F); }
+.h2-vbar .jv-send { background: var(--brand, #087F60); }
 .h2-ask .jv-ok { border-color: var(--brand-line, #B8DDD0); }
 .h2-ask .jv-ok-b button[data-ok="1"] { background: var(--brand, #087F60); border-color: var(--brand, #087F60); }
 .h2-f .jv-mic.on { animation: none; }
