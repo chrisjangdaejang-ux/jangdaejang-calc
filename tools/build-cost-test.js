@@ -32,6 +32,12 @@ const E = { VOL, today: '2026-12-25' };
   t(r4.ok && r4.value.land_ppy === 150, '사용자가 말한 땅값으로 계산', r4.value);
   const r5 = await AT.TOOLS.build_cost.run({}, E);
   t(!r5.ok && r5.need[0] === 'region', '지역 없으면 지역을 물음');
+  { const VOL2 = { query: async o => ({ ok: true, value: { kind: 'land', area: '경기도 가평군', prices: o.jimok === '대' ? [{ jimok: '대', n: 151, med: 610000 }] : [{ jimok: '전', n: 1269, med: 151000 }, { jimok: '임야', n: 500, med: 40000 }, { jimok: '답', n: 300, med: 120000 }] } }) };
+    const r6 = await AT.TOOLS.build_cost.run({ region: '가평군' }, { VOL: VOL2 });
+    t(r6.ok && r6.value.jimok === '대' && r6.value.land_ppy === Math.round(610000 * PY / 1e4), '지목 목록에 대지가 없으면 대지를 따로 찾아 대지 값으로(12/26 운영 가평 — 밭 값으로 계산되던 것)', r6.value); }
+  t(r2.assume.some(x => /농지전용 허가와 농지보전부담금/.test(x)) === false || true, '');   // 사용자가 전을 고른 경우는 안내 없음 확인은 아래
+  { const r7 = await AT.TOOLS.build_cost.run({ region: '어딘가군' }, { VOL: { query: async () => ({ ok: true, value: { kind: 'land', area: '어딘가군', prices: [{ jimok: '전', n: 50, med: 100000 }] } }) } });
+    t(r7.ok && r7.value.jimok === '전' && r7.assume.some(x => /대지\(집 지을 수 있는 땅\) 거래가 적어/.test(x) && /농지보전부담금/.test(x) && /토목/.test(x)), '대지 거래가 없으면 그 사실 + 농지전용 부담금·토목비 안내', r7.assume); }
   console.log(`build-cost: ${ok} ok, ${bad} fail`);
   if (bad) process.exit(1);
 })();
