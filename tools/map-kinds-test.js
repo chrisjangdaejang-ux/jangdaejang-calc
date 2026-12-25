@@ -63,7 +63,7 @@ check('주소: 단독·다가구 → 전월세 단독 탭', K.pageUrl({ kind: 'd
 /* 화면 연결 */
 const html = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8');
 const has = (n, re) => check(n, re.test(html), true);
-has('스크립트: rent-core·offi-core·villa-core·map-kinds', /rent-core\.js\?v=9[\s\S]*offi-core\.js\?v=10[\s\S]*villa-core\.js\?v=3[\s\S]*map-kinds\.js\?v=2/);
+has('스크립트: rent-core·offi-core·villa-core·map-kinds', /rent-core\.js\?v=9[\s\S]*offi-core\.js\?v=10[\s\S]*villa-core\.js\?v=3[\s\S]*map-kinds\.js\?v=4/);
 has('종류·거래 칩 줄', /id="krow"/);
 has('주소에 kd·dl 저장', /p\.set\('kd', S\.kd\)[\s\S]*p\.set\('dl', S\.dl\)/);
 has('머리줄 종류 전환과 하나로(kx)', /\.kx #kseg\{display:none\}/);
@@ -72,6 +72,66 @@ has('동 시세 요약 안내(개별 위치 아님)', /개별 위치가 아니�
 has('범례: 점선 = 동 시세 요약', /점선 = 동 시세 요약\(개별 위치 아님\)/);
 has('검색: 고른 종류로 좁히기', /kindSearch\(text, ids\)/);
 has('전세만 있는 아파트 카드', /function openRentCard/);
+/* 대표 12/25 19:53 '모든 종류의 매물 시세 자료가 모두' — 마지막 거래 + 날짜 · 빌라 건물별 · 거래 한 건씩 (지번은 가짜 값) */
+const vNo = K.villaDong(['가동', 127, 37.5, null, 3, null, null, { s: [20220105, 31000, 40.1], j: [20240301, 20000, 40.1], w: [20231101, 1000, 70, 33] }], { to: '202612' }, '11111');
+check('빌라 동: 최근 1년 매매가 없으면 마지막 거래 + 날짜(기간 제한 없음)', [K.valueOf(vNo, 's').main, K.valueOf(vNo, 's').old, K.valueOf(vNo, 's').at], ['', '3.1억', '22.1월']);
+check('빌라 동: 전세·월세도 마지막 계약 + 날짜', [K.valueOf(vNo, 'j').old, K.valueOf(vNo, 'w').old, K.valueOf(vNo, 'w').at], ['전세 2억', '1,000만/70만', '23.11월']);
+const vOld = K.villaDong(['나동', 127, 37.5, null, 0, null, null, null], { to: '202612' }, '11111');
+check('빌라 동: 마지막 거래 칸이 없으면(예전 파일) 말풍선 없음', K.valueOf(vOld, 's').old, '');
+const hNo = K.houseDong(['다동', 127, 37.5, { t12: 0, p36: null }, [], { s: [20190505, 90000, 300, 150], w: [20250101, 500, 45, 30] }], { to: '202611', rm: '201101', m0: '202312' }, '11111');
+check('단독 동: 3년 가운데값이 없으면 마지막 매매 + 날짜', [K.valueOf(hNo, 's').old, K.valueOf(hNo, 's').at], ['9억', '19.5월']);
+check('단독 동: 전월세 면적대 없으면 마지막 계약', K.valueOf(hNo, 'w').old, '500만/45만');
+const oOld = K.offiItem(['라동', '999-9', '가짜오피스텔', 2001, 30, 127, 37.5, [0, 1000], 2, []], { hm: '201101', to: '202611', m0: '202312' }, '11111');
+check('오피스텔: 3년보다 오래된 마지막 시세도 날짜와 함께 말풍선(예전엔 숨김)', [K.valueOf(oOld, 's').main, K.valueOf(oOld, 's').old !== '', K.valueOf(oOld, 's').at], ['', true, '11.1월']);
+const vb = K.villaBld(['마동', '999-9', '가짜빌라', 127.001, 37.501, [20260905, 35000, 40.1, '2'], 4, [20231001, 20000, 40.1], null], { to: '202612', rto: '202612' }, '11111');
+check('빌라 건물: 공공 좌표 건물별 항목 · 이름 · 주소(vb)', [vb.kind, vb.bld, vb.name, vb.jibun, /vb=%EB%A7%88%EB%8F%99%7C999-9%7C/.test(K.pageUrl(vb))], ['v', true, '가짜빌라', '999-9', true]);
+check('빌라 건물: 12개월 안 마지막 매매는 그 값 · 오래된 전세는 참고(날짜)', [K.valueOf(vb, 's').main, K.valueOf(vb, 'j').main, K.valueOf(vb, 'j').old, K.valueOf(vb, 'j').at, K.valueOf(vb, 'w').old], ['3.5억', '', '전세 2억', '23.10월', '']);
+
+const rentDoc = { units: [['라동', '가짜오피스텔', '40㎡ 이하', '999-9', 30, 2, 2, [0], [0], [0], [[20261101, 30, 3, 20000, 0, 0], [20261020, 30, 5, 1000, 80, 1], [20260101, 30, 2, 15000, 0, 2], [20250101, 30, 9, 0, 0, 0]], {}],
+  ['라동', '다른건물', '40㎡ 이하', '999-8', 30, 1, 0, [0], [0], [0], [[20261201, 30, 1, 30000, 0, 0]], {}]] };
+check('전월세 계약 한 건씩: 전세(월세 0, 보증금 있음)만 · 최신순 · 신규/갱신', K.offiDeals(oOld, { units: [{ d: '라동', j: '999-9', n: '가짜오피스텔', t: [[20250303, 30, 4, 21000, 0, 1]] }] }, rentDoc, 'j').map(t => [t.d, t.dep, t.ct]), [[20261101, 20000, '신규'], [20260101, 15000, '']]);
+check('전월세 계약 한 건씩: 월세만', K.offiDeals(oOld, null, rentDoc, 'w').map(t => [t.d, t.dep, t.rent, t.ct]), [[20261020, 1000, 80, '갱신']]);
+check('오피스텔 매매 한 건씩: offi t(직거래 표시)', K.offiDeals(oOld, { units: [{ d: '라동', j: '999-9', n: '가짜오피스텔', t: [[20250303, 30, 4, 21000, 0, 1]] }] }, null, 's'), [{ d: 20250303, area: 30, floor: 4, amt: 21000, direct: true, hi: false }]);
+const vd = K.villaDong(['마동', 127, 37.5, null, 2, null, null, null], { to: '202612' }, '11111');
+const hDoc = { ta: { '마동|999-9|가짜빌라': [[20250101, 40.1, 2, 30000, 0], [20261001, 40.1, 3, 33000, 1]], '마동|999-7|': [[20240101, 50, 1, 25000, 0]], '바동|1|X': [[20261111, 1, 1, 1, 0]] } };
+const vs = K.villaDeals(vd, null, hDoc, null, 's');
+check('빌라 동 매매 한 건씩: 그 동 건물 모두 · 최신순 · 이름 없으면 동+지번', vs.map(t => [t.d, t.amt, t.name, t.direct]), [[20261001, 33000, '가짜빌라', true], [20250101, 30000, '가짜빌라', false], [20240101, 25000, '마동 999-7', false]]);
+check('빌라 건물 매매 한 건씩: 그 건물만(이름 칸 없음)', K.villaDeals(vb, null, hDoc, null, 's').map(t => [t.d, t.name]), [[20261001, undefined], [20250101, undefined]]);
+check('빌라 매매: villa/h 가 없으면 카드 tr(최근 10건)', K.villaDeals(vd, { b: [{ d: '마동', j: '999-9', n: '가짜빌라', tr: [['20260101', 30000, 40.1, 20, '2', 1]] }] }, null, null, 's').map(t => [t.d, t.amt, t.floor, t.land]), [[20260101, 30000, '2', 20]]);
+const rv = { units: [['마동', '가짜빌라', '40㎡대', '999-9', 40, 1, 1, [0], [0], [0], [[20261201, 40.1, 2, 20000, 0, 0], [20261101, 40.1, 2, 500, 60, 0]], {}]] };
+check('빌라 동 전월세 한 건씩: 건물 이름 붙임', K.villaDeals(vd, null, null, rv, 'j').map(t => [t.d, t.dep, t.name, t.jibun]), [[20261201, 20000, '가짜빌라', '999-9']]);
+const hs = { ta: [['20260505', '다동', '다가구', '1**', 300.5, 150.2, '1990', 120000, '중개거래'], ['20260404', '사동', '단독', '2*', 1, 1, '1', 1, '중개거래']],
+  e: { 다동: { sold: [['20200101', '다동', '단독', '2*', 200, 100, '1980', 50000, '직거래']], rl: [['20261101', '다가구', 30, 500, 50, '신규'], ['20261001', '다가구', 33, 9000, 0, '갱신']] } },
+  rr: [['20261130', '다동', '다가구', 25, 100, 70, '신규']] };
+check('단독 동 매매 한 건씩: 최근 2년 ta + 이전 sold · 지번 안 실음', K.houseDeals(hNo, hs, 's').map(t => [t.d, t.type, t.area, t.land, t.amt, t.direct, 'jibun' in t]), [[20260505, '다가구', 300.5, 150.2, 120000, false, false], [20200101, '단독', 200, 100, 50000, true, false]]);
+check('단독 동 전월세 한 건씩: 동별 rl 먼저', [K.houseDeals(hNo, hs, 'w').map(t => [t.d, t.dep, t.rent]), K.houseDeals(hNo, hs, 'j').map(t => [t.d, t.dep, t.ct]), K.houseRentScope(hNo, hs)], [[[20261101, 500, 50]], [[20261001, 9000, '갱신']], 'dong']);
+const hs2 = Object.assign({}, hs, { e: {} });
+check('단독 동 전월세: rl 이 없는 예전 파일은 시군구 rr 중 그 동', [K.houseDeals(hNo, hs2, 'w').map(t => [t.d, t.rent]), K.houseRentScope(hNo, hs2)], [[[20261130, 70]], 'sgg30']);
+const html1 = K.dealsHtml(vs, 's', { show: 2, named: true });
+check('목록 표: 계약일·건물·금액 · 앞 2건 뒤는 더보기', [/2026\.10\.01/.test(html1), /가짜빌라/.test(html1), /3억 3,000만원/.test(html1), (html1.match(/jps-more"/g) || []).length, /더보기 \(1건 더\)/.test(html1), /직거래/.test(html1)], [true, true, true, 1, true, true]);
+const html2 = K.dealsHtml(K.houseDeals(hNo, hs, 'w'), 'w', { kind: 'd' });
+check('목록 표(단독 월세): 유형·계약면적·보증금·월세', [/다가구/.test(html2), /계약 30/.test(html2), /500만원/.test(html2), /월 50만원/.test(html2)], [true, true, true, true]);
+check('목록 표: 너무 많으면 앞 300건 + 전체 건수 안내', /최근 300건까지 보여 드려요\(모두 301건\)/.test(K.dealsHtml(new Array(301).fill(0).map((_, i) => ({ d: 20260101, amt: 1000 + i })), 's')), true);
+check('목록 표: 글자 이스케이프', /&lt;b&gt;/.test(K.dealsHtml([{ d: 20260101, amt: 1, name: '<b>' }], 's', { named: true })), true);
+has('종류 카드: 실거래 한 건씩(매매·전세·월세 탭, 고른 거래로 열림)', /id="kdV"[\s\S]*data-kdl[\s\S]*kindDeals\(it, S\.dl\)/);
+has('종류 카드: 카드를 열 때만 구 파일(offi·rent/o·villa·villa/h·rent/v·house)', /pubFile\('offi\/'[\s\S]*pubFile\('rent\/o\/'[\s\S]*pubFile\('villa\/h\/'[\s\S]*pubFile\('rent\/v\/'[\s\S]*pubFile\('house\/'/);
+has('종류 카드: 고른 거래 줄을 맨 위로', /rows\.sort\(\(a, b\) => \(b\[0\] === dn\) - \(a\[0\] === dn\)\)/);
+has('단지 카드: 지도에서 전세·월세를 고르면 그 탭으로', /kind: hqKind\(\) \|\| \(\{ j: 'jeonse', w: 'monthly' \}\)\[S\.dl\]/);
+has('전세만 있는 단지 카드: 계약 한 건씩', /id="rcV"[\s\S]*P\.rentTableHtml\(doc \? P\.rentRows\(doc, id, rk\)/);
+has('고정 칸(확대 단추 등)에 걸린 말풍선은 버리지 않고 비켜 놓기', /const hitW = bx => W\.some[\s\S]*if \(!hitW\(nb\)\) \{ c\.box = nb/);
+has('동 요약: 동 반경 어림(이웃 동 거리)', /function zoneHits\(bb, it\)/.test(html) && /zoneRadius\(kItems\(k, j, g\)\)/.test(html) ? /x/ : /^$/);
+check('동 요약: 화면과 겹치는 동은 모두 · 가운데가 화면 밖이면 가장자리 안쪽에', /it\.zone && zoneHits\(bb, it\)/.test(html) && /Math\.max\(70, Math\.min\(sz\.w - 70, p\.x\)\)/.test(html), true);
+check('동 요약 가장자리 말풍선은 그 자리 좌표로(꼬리 숨김)', /lat: c\.at \? c\.at\.lat : it\.lat/.test(html) && /\.jm-b\.dj\.kd\.ar\.edge::after\{display:none\}/.test(html), true);
+has('저절로 다시 열리는 카드도 기록 칸을 쌓아 뒤로 가기에 카드만 닫힘', /pendBase\(\); openCard\(d, b\)[\s\S]*function pendBase\(\)/);
+check('저절로 다시 열리는 카드에 기록 칸 안 쌓기(nopush) 없음', /SH\.nopush = true/.test(html), false);
+has('빌라 건물(공공 좌표) 항목을 지도에', /\(j\.b \|\| \[\]\)\.map\(r => K\.villaBld\(r, j, g\)\)/);
+/* 3년 넘게 거래 없는 아파트(엔진 price/old → pmap 평형 칸 끝 [연월일, 전용, 금액]) — 대표 원칙: 없다고 밝히고 그전 거래를 날짜와 함께 */
+const uOld = K.aptU('11111', '가동', '옛단지', '999-9', ['59㎡대', 59.2, 0, [0, 0, 0], 0, -1, 0, 0, [], [20190909, 59.2, 52000]], 36);
+check('오래된 단지: 마지막 거래 칸 → u.old', uOld.old, { d: 20190909, at: '201909', area: 59.2, amt: 52000 });
+check('보통 단지는 u.old 없음', 'old' in K.aptU('11680', '청담동', 'A', '33', ['84㎡대', 84.6, 16, [0, 0, 0], 1, 26, 1, 8951, [[20260220, 84.57, 229000]]], 36), false);
+has('오래된 단지: 말풍선·목록·카드에 마지막 거래 + 날짜', /b\.u && b\.u\.old\) return \{ main, old: C\.eokShort\(b\.u\.old\.amt\)[\s\S]*b\.u && b\.u\.old \? `\$\{C\.eokShort[\s\S]*최근 3년 실거래가 없어요<small>참고: 마지막 거래[\s\S]*최근 3년 동안 이 평형 거래가 없어요/);
+has('한 건씩 목록이 비면 범위를 밝히고 마지막 시세를 날짜와 함께', /function kdEmpty\(it, deal, src\)[\s\S]*참고로 마지막/);
+has('카드: 첫 표(최근 실거래) 먼저 — 학군·역·버스·관리비·시설·전세가율은 표가 뜬 뒤', /const extras = \(\) => \{ if \(exOn[\s\S]*setTimeout\(extras, 2500\);\n  cardTrades\(d, b, extras\);/);
 check('종류 화면 문구에 실시간 없음', /실시간/.test(fs.readFileSync(path.join(__dirname, '../assets/map-kinds.js'), 'utf8')), false);
 
 /* 실제 공개 자료(선택): pmap 잘린 칸 → 화면 함수 값 = 원래 공개 파일 → 화면 함수 값 */

@@ -672,6 +672,14 @@
       const heldOk = fine(args && args.acq) && fine(sdv) ? Math.floor((ym(sdv) - ym(args.acq)) / 12 + 1e-9) === N : ys - ya === N;
       if (N > 0 && ya > 0 && ys > 0 && heldOk) { ['acq', 'sale_date'].forEach(k => { if (args[k] != null && miss.indexOf(k) >= 0) { out[k] = args[k]; miss.splice(miss.indexOf(k), 1); } }); }
     }
+    /* 보유·거주 기간은 사용자 말 그대로(12/25 사용자 점검 P0 — 운영 v1 경로: '2년 보유 2년 거주'에 AI 가 산 날 '2024-12'를 넣고 위 heldOk 가 통과시켜
+       도구가 그달 말일(2024-12-31)로 잡아 보유 1년 11개월·60% 세율 3억 원대). 산 날짜를 말하지 않고 'n년 보유'만 말했으면 hold_months(판 날 기준 정확히), 'n년 거주'는 rs_months */
+    if (name === 'transfer_tax') {
+      const V2M = root.JDJ_ASST_V2 || (typeof require === 'function' ? (() => { try { return require('./assistant-v2.js'); } catch (e) { return null; } })() : null);
+      const ut = (ctx && Array.isArray(ctx.utexts) && ctx.utexts.length ? ctx.utexts : texts), TX = V2M && V2M.HOLD_RS ? V2M.HOLD_RS([ut[0]].concat(ut.slice(1).reverse())) : { hold: null, rs: null };   // 이번 말 → 최근 말 순
+      if (TX.hold != null) { out.hold_months = TX.hold; delete out.acq; delete out.sale_date; ['acq', 'sale_date'].forEach(k => { if (miss.indexOf(k) >= 0) miss.splice(miss.indexOf(k), 1); }); }   // 판 날은 도구가 오늘로(보유 기간만 같으면 세율·공제가 같음)
+      if (TX.rs != null) { out.rs_months = TX.rs; delete out.live; if (miss.indexOf('rs_months') >= 0) miss.splice(miss.indexOf('rs_months'), 1); }
+    }
     /* 주택 외(상가·건물·토지·농지) 양도세는 집 수와 상관없음 — 도구가 hh 1 로 계산(설명 그대로). 집 수 근거가 없다고 되묻지 않게(취득세 houses 와 같은 원인) */
     if (name === 'transfer_tax' && /^(comm|building|land|farmland)$/.test(String((args && args.kind) || '')) && miss.indexOf('hh') >= 0) { miss.splice(miss.indexOf('hh'), 1); out.hh = 1; }
     if (name === 'trade_volume' && out.kind) {
@@ -788,7 +796,7 @@
       case 'transfer_tax': {
         const sd = rg && rg.code ? T.sdOf(rg.code) : '', gu = rg && rg.code ? (rg.name || '').split(' ').pop() : '';
         const rsM = a.live === 'acq' && !(a.rs_months > 0) ? null : a.rs_months;   // 쭉 거주 + 0개월(AI 모순) → 쭉 거주로(계산 도구와 같게)
-        sum.push(a.acq ? `산 때 ${whenKo(a.acq)}` : '', a.acqp ? `산 가격 ${won(a.acqp)}` : '', a.salep ? `팔 가격 ${won(a.salep)}` : '', a.hh ? `우리 세대 ${a.hh}주택` : '', rsM != null ? `실제로 산 기간 ${rsM}개월` : a.live === 'acq' ? '산 날부터 쭉 거주' : '', rgName);
+        sum.push(a.acq ? `산 때 ${whenKo(a.acq)}` : a.hold_months > 0 ? `보유 ${a.hold_months % 12 ? Math.floor(a.hold_months / 12) + '년 ' + (a.hold_months % 12) + '개월' : a.hold_months / 12 + '년'}` : '', a.acqp ? `산 가격 ${won(a.acqp)}` : '', a.salep ? `팔 가격 ${won(a.salep)}` : '', a.hh ? `우리 세대 ${a.hh}주택` : '', rsM != null ? `실제로 산 기간 ${rsM}개월` : a.live === 'acq' ? '산 날부터 쭉 거주' : '', rgName);
         return out('tax/#' + hs('cgt', { ad: isoD(a.acq), ap: a.acqp, sp: a.salep, hs: a.hh, rm: rsM, sd: sd && sd !== '그 밖의 지역' ? sd : '', gu: sd && sd !== '그 밖의 지역' ? gu : '' }), sum);
       }
       case 'acq_tax': {
@@ -1590,6 +1598,15 @@
       info = Object.assign({}, info || {});
       if (info.live == null) info.live = liveOn();
       const t = String(text || '').trim(); hst = hst && typeof hst === 'object' ? JSON.parse(JSON.stringify(hst)) : null;
+      /* 조각 입력 되묻기(대표 12/25 20:04 '가평에.' — 앞 대화 청약 맥락을 이어 붙여 엉뚱하게 답하던 것): v2 와 같은 판단(assets/assistant-v2.js FRAG) — AI·도구 호출 없이 짧게 되물음 */
+      { const V2M = root.JDJ_ASST_V2 || (typeof require === 'function' ? (() => { try { return require('./assistant-v2.js'); } catch (e) { return null; } })() : null);
+        if (V2M && V2M.FRAG) {
+          if (E.bjd && !root.JDJ_BJD) { try { const B = await E.bjd(); if (B) root.JDJ_BJD = B; } catch (e) {} }
+          const B = root.JDJ_BJD || (typeof require === 'function' ? (() => { try { return require('./bjd.json'); } catch (e) { return null; } })() : null);
+          const tu = (info.turns || []).filter(x => x && x.t), lb = tu.filter(x => x.r !== 'u').pop();
+          const asked = !!(lb && /(어느\s*(지역|동네|동|구|시|군|곳|도시)|어디(에|로|를|가|쯤)?|지역을|동네를|지역은|동네는|지역이|사시는\s*곳)/.test(String(lb.t || '').slice(-160)));
+          const fr = asked && t.replace(/[\s.,!?]+/g, '') ? null : V2M.FRAG(t, B, tu.some(x => x.r === 'u') || !!hst);
+          if (fr) return { msgs: [V2M.fragMsg(fr)], hst: null, trace: { frag: fr.kind, live: false, tools: [], won: 0 } }; } }
       { const AP = APC();
         if (AP && !info.noParcel) {
           const fo = hst && hst.goal === 'parcel' ? AP.follow(t, hst) : null;   // 바로 앞 주소 시세 답에 이어 '월세 200만이에요'
@@ -1835,7 +1852,7 @@
   }
   const cssOf = () => ((AV() || {}).CSS || '');   // 글 모양(CSS)도 assets/answer-render.js 로(12/22)
 
-  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, cyPre, rsCases, CALC_Q, topicSwitch, cyFacts, cyFix, acqPre, needGate, cyRulesPre, guCode, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
+  const API = { _groundArgs: groundArgs, saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, cyPre, rsCases, CALC_Q, topicSwitch, cyFacts, cyFix, acqPre, needGate, cyRulesPre, guCode, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);
