@@ -53,17 +53,26 @@ t(/저장하지 않아요/.test(V.NOTICE) && /서버를 거칠 수 있어요/.te
 const src = fs.readFileSync(path.join(__dirname, '..', 'assets', 'voice.js'), 'utf8');
 t(!/fetch\(|XMLHttpRequest|sendBeacon|guideAI|api\.anthropic|api\.openai/i.test(src), '음성 모듈은 서버로 아무것도 보내지 않음');
 const g = fs.readFileSync(path.join(__dirname, '..', 'assets', 'guide.js'), 'utf8'), a = fs.readFileSync(path.join(__dirname, '..', 'assets', 'ask.js'), 'utf8');
-t(/JDJ_VOICE\.attach\(\{ form: el\.querySelector\('form'\), input: inp, from: 'chat'/.test(g) && /fromChat\(LOG\.slice\(n0\)\)/.test(g), '길잡이 대화창 연결');
+t(/JDJ_VOICE\.attach\(\{ form: el\.querySelector\('form'\), input: inp, from: o\.voiceFrom \|\| 'chat'/.test(g) && /fromChat\(LOG\.slice\(n0\)\)/.test(g), '길잡이 대화창 연결');
 t(/JDJ_VOICE\.attach\(\{ form: f, input: q, from/.test(a), '단지 찾기 칸 연결');
 for (const f of ['index.html', 'mine/index.html', 'solve/index.html']) {
   const h = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const iv = h.indexOf('voice.js?v=8'), ic = h.indexOf('config.js?v='), ia = Math.min(...['ask.js?v=', 'guide.js?v='].map(k => h.indexOf(k)).filter(i => i >= 0));
+  const iv = h.indexOf('voice.js?v=9'), ic = h.indexOf('config.js?v='), ia = Math.min(...['ask.js?v=', 'guide.js?v='].map(k => h.indexOf(k)).filter(i => i >= 0));
   t(iv > ic && iv < ia, f + ': voice.js 는 config 다음, ask/guide 앞');
 }
 t(/if \(tok !== REQ \|\| doc\.hidden \|\| mode\(\) !== 'both'/.test(src) && /speakFor\(my, say\)/.test(src) && /if \(doc\.hidden\) \{ REQ\+\+; stop\(\)/.test(src), '화면 숨긴 뒤·새 요청 뒤 끝난 답은 읽지 않음(모든 읽기 경로 공통)');
 const cfg = fs.readFileSync(path.join(__dirname, '..', 'assets', 'config.js'), 'utf8');
 t(/VOICE_ENABLED: (false|true),/.test(cfg), 'config 스위치');
 
+// 대표 12/25 20:12 — 계속 듣기·안드로이드 중복 결과 합치기·자동 전송 없음
+t(V.joinFinals(['가평에', '가평에 전원주택', '가평에 전원주택 지을려면']) === '가평에 전원주택 지을려면', '안드로이드 누적 결과 → 한 번만');
+t(V.joinFinals(['가평에', '전원주택 지을려면', '얼마 정도 필요해']) === '가평에 전원주택 지을려면 얼마 정도 필요해', '세션 이어 붙이기');
+t(V.joinFinals(['전원주택 지을려면', '전원주택 지을려면.']) === '전원주택 지을려면.', '같은 말 반복(문장부호만 다름) → 한 번');
+t(/r\.continuous = true/.test(src) && !/r\.continuous = false/.test(src), '계속 듣기(continuous)');
+t(!/SILENCE|setTimeout\(\(\) => \{ quiet/.test(src), '쉼으로 끝내지 않음(쉼 타이머 없음)');
+t(/if \(!ended && Date\.now\(\) - t0 < MAX_MS/.test(src), '브라우저가 스스로 끝내면 다시 시작');
+t(/jv-send/.test(src) && /jv-cancel/.test(src), '듣는 중 [보내기]·[취소]');
+t(!/await o\.onVoice\(text\)/.test(src), '들은 직후 자동 전송 없음');
 console.log(`voice: ${ok} ok, ${bad} fail`);
 if (bad) process.exit(1);
 
