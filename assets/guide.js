@@ -1060,7 +1060,8 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     el.hidden = false;
     const log = el.querySelector('.gch-log'), inp = el.querySelector('input');
     /* 말로 묻기(대표 결정 2026-12-02): 말한 문장을 그대로 보내고, 이번에 새로 나온 답(글·계산 카드 숫자)만 소리로 읽음 — '글만' 방식이면 읽지 않음 */
-    if (root.JDJ_VOICE) root.JDJ_VOICE.attach({ form: el.querySelector('form'), input: inp, from: 'chat', base: BASE, barAfter: el.querySelector('.gch-hd'),
+    /* 말한 글은 입력칸에 먼저 보여 주고 [보내기]를 눌러야 보냄(voice.js — 대표 12/25 20:04). o.voiceIn: 입력줄 안에 상태 줄(내 비서 — 휴대폰은 입력줄이 화면 아래 고정이라 바깥에 두면 안 보임) */
+    if (root.JDJ_VOICE) root.JDJ_VOICE.attach({ form: el.querySelector('form'), input: inp, from: o.voiceFrom || 'chat', base: BASE, barAfter: el.querySelector('.gch-hd'), barInside: !!o.voiceIn, showUnsupported: !!o.voiceIn,
       onVoice: async v => { inp.value = ''; const n0 = LOG.length; TYPED = 1; await send(v); return root.JDJ_VOICE.fromChat(LOG.slice(n0)); } });
     const DD = { D: null, IX: null };
     let painted = 0;
