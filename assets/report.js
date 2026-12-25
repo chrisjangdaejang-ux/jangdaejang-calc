@@ -192,7 +192,7 @@
       (cat0 === 'wrong' ? '<div class="att">' + (where() ? '<small>지금 보던 화면: ' + esc(where()) + '</small>' : '') + (ans ? '<label><input type="checkbox" class="atc" checked> <span>이 답도 함께 보내기<q>' + esc(ans.length > 160 ? ans.slice(0, 160) + '…' : ans) + '</q></span></label>' : '') + '</div>' : '') +
       '<div class="shot"><label class="pick">📷 화면 캡처 첨부 (선택)<input type="file" accept="image/*" hidden></label><span class="pv"></span></div>' +
       '<button type="button" class="go">의견 보내고 도움받기</button><p class="msg" aria-live="polite"></p>' +
-      '<p class="note">이름·연락처는 받지 않아요. 캡처는 보내기 전에 지금 보이는 사진으로 확인해 주세요(개인정보가 보이면 다른 사진으로).</p>');
+      '<p class="note">이름·연락처는 받지 않아요. 캡처는 보내기 전에 지금 보이는 사진으로 확인해 주세요(개인정보가 보이면 다른 사진으로). 보낸 글·캡처는 확인과 회신을 위해 90일 보관한 뒤 지워요 · <a href="' + base() + 'privacy/#report">개인정보처리방침</a></p>');
     var ta = el.querySelector('#jrp-t'), img = '', fin = el.querySelector('input[type=file]'), pv = el.querySelector('.pv'), msg = el.querySelector('.msg'), go = el.querySelector('.go');
     function ph() { var v = (el.querySelector('input[name=jrp-cat]:checked') || {}).value || 'wrong'; CAT.forEach(function (c) { if (c[0] === v) ta.placeholder = c[2]; }); }
     ph(); el.querySelectorAll('input[name=jrp-cat]').forEach(function (r) { r.addEventListener('change', ph); });
@@ -231,7 +231,7 @@
       (ans ? '<div class="att"><label><input type="checkbox" class="atc" checked> <span>이 답을 함께 보내기<q>' + esc(ans.length > 160 ? ans.slice(0, 160) + '…' : ans) + '</q></span></label></div>' : '') +
       '<div class="shot"><label class="pick">📷 화면 캡처 첨부 (선택)<input type="file" accept="image/*" hidden></label><span class="pv"></span></div>' +
       '<button type="button" class="go">보내기</button><p class="msg" aria-live="polite"></p>' +
-      '<p class="note">이름·연락처는 받지 않아요. 캡처에 개인정보가 보이면 다른 사진으로 골라 주세요.</p>');
+      '<p class="note">이름·연락처는 받지 않아요. 캡처에 개인정보가 보이면 다른 사진으로 골라 주세요. 보낸 글·캡처는 확인과 회신을 위해 90일 보관한 뒤 지워요 · <a href="' + base() + 'privacy/#report">개인정보처리방침</a></p>');
     var ta = el.querySelector('#jrp-t'), img = '', fin = el.querySelector('input[type=file]'), pv = el.querySelector('.pv'), msg = el.querySelector('.msg'), go = el.querySelector('.go');
     fin.addEventListener('change', function () {
       var f = fin.files && fin.files[0]; msg.className = 'msg'; msg.textContent = f ? '사진을 줄이는 중이에요…' : '';

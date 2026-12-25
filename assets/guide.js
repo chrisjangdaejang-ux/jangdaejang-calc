@@ -1010,6 +1010,7 @@
 .gday{align-self:center;display:flex;align-items:center;gap:8px;width:100%;color:#6B7684;font-size:12.5px;font-weight:700;margin:6px 0 2px}.gday:before,.gday:after{content:'';flex:1;height:1px;background:#E5E8EB}
 .gb.flash{animation:gflash 2.4s ease-out}@keyframes gflash{0%,40%{box-shadow:0 0 0 3px #F5C77E}100%{box-shadow:0 0 0 0 transparent}}
 .gch-ai{margin:-4px 0 10px;font-size:12.5px;line-height:1.5;color:#4E5968;background:#F5F4FD;border-radius:10px;padding:6px 10px}
+.gch-pn{margin:6px 2px 0;font-size:12px;line-height:1.5;color:#6B7684}.gch-pn a{color:inherit;text-decoration:underline}
 body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
 @media(max-width:600px){.gchat{min-height:calc(100vh - 120px);padding:4px 12px 0}.gch-in{position:fixed;left:0;right:0;bottom:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -2px 10px rgba(0,0,0,.05)}.gch-log{padding-bottom:84px}}
 @media(min-width:900px){.gchat{border:1px solid #E5E8EB;border-radius:22px;margin-top:10px;padding:10px 20px 0;box-shadow:0 4px 20px rgba(25,31,40,.06)}}`;
@@ -1056,7 +1057,8 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     /* 열 때 30일 지난 줄을 걸렀으면 기기 저장소에도 바로 반영(보기만 하고 나가도 지워지게) */
     if (!o.store) try { const sv0 = keep() ? jget(CKx) : null; if (ST && sv0 && Array.isArray(sv0.log) && sv0.log.length !== LOG.length) save(); } catch (e) {}
     el.innerHTML = `<div class="gchat"><div class="gch-hd"><b>${esc(o.title || site() + ' 길잡이')}</b>${o.head || ''}${o.noTools ? '' : '<a href="#" data-form="1">양식으로 보기</a><button type="button" data-reset="1">처음부터</button>'}</div>${AI() ? `<p class="gch-ai">AI가 질문을 이해하는 데 도움을 받아요. 숫자는 ${esc(site())} 계산이에요</p>` : ''}
-      <div class="gch-log" aria-live="polite"></div><form class="gch-in" novalidate><label for="gcIn" style="position:absolute;left:-9999px">답 입력</label><input id="gcIn" type="text" autocomplete="off" enterkeyhint="send" placeholder="${esc(o.ph || '자유롭게 적어 주세요')}"><button type="submit">보내기</button></form></div>`;
+      <div class="gch-log" aria-live="polite"></div><form class="gch-in" novalidate><label for="gcIn" style="position:absolute;left:-9999px">답 입력</label><input id="gcIn" type="text" autocomplete="off" enterkeyhint="send" placeholder="${esc(o.ph || '자유롭게 적어 주세요')}"><button type="submit">보내기</button></form>${(o.voiceFrom || 'chat') === 'chat' && !AI() ? `<p class="gch-pn">이 대화는 이 기기 안에서 계산해요. 외부 AI로 보내지 않고, 대화는 이 기기에만 30일 남아요 · <a href="${BASE}privacy/">개인정보처리방침</a></p>` : ''}</div>`;
+    /* ↑ 길잡이(solve 대화 — voiceFrom 'chat', 외부 AI 꺼짐) 입력창 아래 처리 안내 한 줄(12/25 #654 전수 점검: 홈·내 비서는 외부 AI, 길잡이는 기기 안 — 화면마다 실제 경로대로) */
     el.hidden = false;
     const log = el.querySelector('.gch-log'), inp = el.querySelector('input');
     /* 말로 묻기(대표 결정 2026-12-02): 말한 문장을 그대로 보내고, 이번에 새로 나온 답(글·계산 카드 숫자)만 소리로 읽음 — '글만' 방식이면 읽지 않음 */
