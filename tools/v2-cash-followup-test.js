@@ -90,6 +90,8 @@ const call = (tool, args) => AT.run({ id: 'x', tool, args }, E);
     const AG = V2.create({ gw: gwG, E, TL: TLg }); const g1 = await AG.handle('서울 6억 이하 갭 작은 곳 30곳', null, { turns: [] });
     await AG.handle('그중 전세 끼고 제일 적게 드는 곳은?', null, { turns: [{ r: 'u', t: '서울 6억 이하 갭 작은 곳 30곳' }, { r: 'b', t: g1.msgs[0].hy.t }] });
     check('⑧ 다음 턴 ctx 에 갭 순위(ranked_n·of·가상갭최소 gap_real)', /갭 순위[^\n]*"ranked_n":12[^\n]*"of":30[^\n]*가상갭최소[^\n]*"gap_real":4500/.test(sentG[1].ctx || ''), (sentG[1].ctx || '').slice(0, 400)); }
+  /* ⑨ 8차 운영 V-I2: 같은 평형 전세 계약이 3억·18억처럼 크게 엇갈리면 대표값이 아니라 참고용(뒤로) + 안내 */
+  check('⑨ 전세 계약 금액이 2.5배 넘게 엇갈리면 mixed → thin(참고용) · 안내 문장 · 결과 칸', /deps\[deps\.length - 1\] \/ deps\[0\] > 2\.5/.test(src) && /thin: cons\.length < 2 \|\| mixed/.test(src) && /대표값으로 보지 않고 '참고용'/.test(src) && /mixed: r\.mixed \? \[r\.lo, r\.hi\]/.test(src));
   void top;
   console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
