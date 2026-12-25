@@ -31,7 +31,7 @@ const nums = s => (String(s).match(/\d[\d,.]*/g) || []).map(x => x.replace(/,/g,
   const defs = LG.toolDefs(TL), gs = read('tools/agent-backend.gs'), m = /const LLM_TOOL_NAMES = (\[[^\]]+\])/.exec(gs);
   check('등록: future_plans 에 region 인자(선택)', TL.TOOLS.future_plans.args.region && TL.TOOLS.future_plans.args.region.type === 'str' && !TL.TOOLS.future_plans.args.region.req);
   check('등록: public_stats 주제에 bp·jacc', ['bp', 'jacc'].every(k => TL.TOOLS.public_stats.args.topic.opts.indexOf(k) >= 0));
-  check('등록: 도구 수(40 — 12/23 cy_notices·cy_nearby +2 · 12/24 도구 층 v2 +23 = 66) · 서버 허용 목록 = 화면 목록', TL.NAMES.length === 66 && m && JSON.stringify(eval(m[1]).sort()) === JSON.stringify(TL.NAMES.slice().sort()), TL.NAMES.length);
+  check('등록: 도구 수(40 — 12/23 cy_notices·cy_nearby +2 · 12/24 도구 층 v2 +23 = 66 · 12/25 지번 찾기 lot_lookup +1 = 67) · 서버 허용 목록 = 화면 목록', TL.NAMES.length === 67 && m && JSON.stringify(eval(m[1]).sort()) === JSON.stringify(TL.NAMES.slice().sort()), TL.NAMES.length);
   const dOf = n => (defs.find(x => x.name === n) || {}).description || '';
   check('설명 600자 안(future_plans·supply_info·public_stats·presale_notice)', ['future_plans', 'supply_info', 'public_stats', 'presale_notice'].every(n => dOf(n).length > 0 && dOf(n).length <= 600), ['future_plans', 'supply_info', 'public_stats', 'presale_notice'].map(n => dOf(n).length));
   check('설명: future_plans 는 구·시 이름만이면 region', /되묻지 말고 region 에 그 이름/.test(dOf('future_plans')));

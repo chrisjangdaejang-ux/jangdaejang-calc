@@ -37,7 +37,7 @@ const E = { loadNR: async (f, c) => c !== '99999' ? null : f === 'rent/v' ? RV :
   check('⑥ 서버가 번지를 가려도 화면이 사용자 글의 지번·동을 넣음', seen[0] && seen[0].jibun === '9001-7' && seen[0].dong === '가상동', seen);
   check('⑦ 화면 도구 목록에 lot_lookup', AT.NAMES.indexOf('lot_lookup') >= 0);
   const gs = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
-  check('⑦ 서버 허용 도구 목록·지시문에 lot_lookup', /const LLM_TOOL_NAMES = \['lot_lookup'/.test(gs) && /lot_lookup 을 부른다/.test(gs));
+  check('⑦ 서버 허용 도구 목록·지시문에 lot_lookup', /const LLM_TOOL_NAMES = \[[^\]]*'lot_lookup'\]/.test(gs) && /lot_lookup 을 부른다/.test(gs));
   const src = fs.readFileSync(path.join(__dirname, '..', 'assets', 'asst-lot.js'), 'utf8');
   const code0 = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   check('⑧ 실제 지번을 코드에 고정하지 않음(asst-lot.js 코드 안 숫자-숫자 지번 문자열 없음 — 설명 예시는 가상)', !/['"`]\d{2,5}-\d{1,4}['"`]/.test(code0));
