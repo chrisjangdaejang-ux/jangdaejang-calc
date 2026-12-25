@@ -60,7 +60,8 @@
 <script src="../assets/map-engine.js?v=4"></script>
 <script src="../assets/bldmap-core.js?v=4"></script>
 <script src="../assets/bldmap.js?v=7"></script>
-<script src="../assets/map-bld.js?v=2"></script>
+<script src="../assets/map-bld.js?v=3"></script>
+<script src="../assets/comm-bldg.js?v=1"></script>
 <script src="../assets/trade-list.js?v=11"></script>
 <script src="../assets/map-stats.js?v=3"></script>
 <script src="../assets/stats-catalog.js?v=10"></script>
@@ -135,6 +136,7 @@ body.kb .row1>.cr-box,body.kb .row1>#fil{display:none!important}
 :is(.sheet,.bm-landlist) .bl-list{list-style:none;margin:0;padding:0}:is(.sheet,.bm-landlist) .bl-list li{padding:8px 0;border-bottom:1px solid var(--line)}
 :is(.sheet,.bm-landlist) .bl-a{display:flex;justify-content:space-between;gap:8px;font-size:14px;line-height:1.45}:is(.sheet,.bm-landlist) .bl-a span{min-width:0}:is(.sheet,.bm-landlist) .bl-a b{font-weight:900;white-space:nowrap;font-size:14.5px}
 :is(.sheet,.bm-landlist) .bl-s{font-size:12.5px;color:var(--sub2);line-height:1.5;margin-top:1px}:is(.sheet,.bm-landlist) .bl-t{display:inline-block;font-style:normal;font-size:11.5px;font-weight:800;padding:0 6px;margin-left:5px;border-radius:6px;background:#EEF1F4;color:#4E5968}:is(.sheet,.bm-landlist) .bl-t.sh{background:#FFF1E6;color:#B4541A}
+.sheet .cb-row{all:unset;display:block;width:100%;cursor:pointer;box-sizing:border-box}.sheet .cb-row:focus-visible{outline:2px solid #087F60;outline-offset:2px}.sheet .cb-row small{font-weight:600;color:var(--sub2)}
 .sheet .bl-more{display:block;width:100%;min-height:44px;margin:8px 0 2px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:14px;font-weight:800;cursor:pointer}.sheet .bl-more small{font-weight:700;color:var(--sub2)}
 .sheet .bl-note{font-size:12px;color:var(--sub2);margin:6px 0 0;line-height:1.5}
 .mlist .v{white-space:normal;max-width:60%;word-break:keep-all}
@@ -965,6 +967,7 @@ function kView(bb){
 function kInView(bb){
   const out = []; if (!K || S.mode !== 'price') return out;
   for (const k of ['o', 'v', 'd']) if (K.shows(S.kd, k)) for (const g in KX[k]) { const X = KX[k][g]; if (X.st === 'ok') for (const it of X.items) if (C.inBox(bb, it.lat, it.lng, 0.15) || (it.zone && zoneHits(bb, it))) out.push(it); }
+  if (bShow() && K.shows(S.kd, 'bld') && MAP && MAP.zoom() >= 16) for (const g in CF) for (const it of CF[g].items || []) if (it.lat != null && C.inBox(bb, it.lat, it.lng, 0.05)) out.push(it);   // 구분상가 건물(지번 공개) — 확대 16부터 건물 점
   if (bShow()) { const bp = bPad(bb); for (const g in BF) { const f = BF[g]; if (!f.items) continue; for (const k of ['bld', 'land']) if (K.shows(S.kd, k)) for (const it of f.items[k]) if (C.inBox(bb, it.lat, it.lng, 0.15) || zoneHits(bb, it) || (!it.zr && C.inBox(bb, it.lat, it.lng, bp))) out.push(it); } }   // 상가·건물·토지도 주거 동 요약과 같은 기준(동 반경 zoneHits, #650)
   return out;
 }
@@ -978,6 +981,21 @@ function bDong(sd){
   if (!(sd in BDR)) { BDR[sd] = 'wait'; J(JB.SITE + 'assets/dong/' + sd + '.json').then(d => { BDR[sd] = d && d.rows ? d.rows : null; for (const g in BF) if (g.slice(0, 2) === sd && BF[g].st === 'ok') bBuild(g); render(); }); }
   return BDR[sd] === 'wait' ? undefined : BDR[sd];
 }
+/* 구분상가(집합건물) 건물 단위(대표 12/26 05:02) — 공개 comm/{구}.json units(국토교통부가 지번을 공개하는 집합 거래) + 같은 지번 오피스텔·아파트 건물 점(pmap/o·pmap/{구})
+   assets/comm-bldg.js buildings — 위치가 없는 건물은 지도 점 없이 동 카드 '구분상가 건물별' 목록에만. 통건물·공장·토지는 지번이 가려져 동 요약 그대로 */
+const CF = {};
+function cEnsure(gs){
+  const CB = window.JDJ_CBLD; if (!CB) return 0; let w = 0;
+  for (const g of gs.slice(0, 12)) {
+    if (CF[g]) { if (CF[g].st === 'wait') w++; continue; }
+    CF[g] = { st: 'wait' }; w++;
+    Promise.all([J(DATA + 'comm/' + g + '.json'), J(DATA + 'pmap/o/' + g + '.json'), J(DATA + 'pmap/' + g + '.json')]).then(([doc, o, a]) => {
+      CF[g] = doc && Array.isArray(doc.units) ? { st: 'ok', doc, items: CB.buildings(doc, g, CB.xyIndex(o, a)), jm: CB.jibunMap(doc) } : { st: 'err', items: [] };
+      render(); if (BL && BL.it && BL.it.code === g) { blDraw(); cbDraw(); }
+    }).catch(() => { CF[g] = { st: 'err', items: [] }; });
+  }
+  return w;
+}
 function bBuild(g){
   const f = BF[g], rows = bDong(g.slice(0, 2)); if (!f || f.st !== 'ok' || rows === undefined) return;
   const c = GEO && GEO.sgg && GEO.sgg[g], gc = c ? { lng: c[0], lat: c[1] } : null;
@@ -987,9 +1005,11 @@ let BWAIT = null;
 function bEnsure(gs){
   let w = 0;
   for (const g of gs.slice(0, 40)) {
+    if (BF[g] && !CF[g] && K && K.shows(S.kd, 'bld') && MAP && MAP.zoom() >= 15) cEnsure([g]);
     if (BF[g]) { if (BF[g].st === 'wait' || (BF[g].st === 'ok' && !BF[g].items)) w++; continue; }
     BF[g] = { st: 'wait' }; w++;
     J(DATA + 'bmap/' + g + '.json').then(doc => { BF[g] = doc ? { st: 'ok', doc } : { st: 'err' }; if (doc) bBuild(g); render(); if (BWAIT) BWAIT(); });
+    if (K && K.shows(S.kd, 'bld') && MAP && MAP.zoom() >= 15) cEnsure([g]);
   }
   return w;
 }
@@ -2030,6 +2050,7 @@ function rentDd(r, basis){
 function kvRows(rows){ return rows.filter(r => r[1]).map(r => `<dt>${esc(r[0])}</dt><dd>${r[1]}</dd>`).join(''); }
 function openKindCard(it){
   if (!it) return;
+  if (it.cb) return openCommBldgCard(it);
   if (it.kind === 'bld' || it.kind === 'land') return openBldCard(it);
   SEL = null; KSEL = it; render();
   const t = KTAG(it.kind), sd = sdOfCode(it.code), url = K.pageUrl(it, sd);
@@ -2200,19 +2221,23 @@ function openBldCard(it, q){
     <p class="meta">${esc([sdn, gname, it.dong].filter(Boolean).join(' '))} · 최근 3년 매매</p>
     <p class="note loc">지도 위 자리는 정확한 위치가 아니라 동네 위치예요. 국토교통부가 ${it.kind === 'land' ? '땅' : '상가·건물'} 거래의 지번을 가리거나 앞자리만 공개해서 지번은 보여 드리지 않아요.${it.approx ? ' 이 동은 위치 자료가 없어 구 가운데 둘레에 놓았어요.' : ''}</p>
     <dl class="kv">${kvRows(rows)}</dl>
+    ${it.kind === 'bld' ? '<section class="bl-box" id="cbBox" aria-label="구분상가 건물별"></section>' : ''}
     <section class="bl-box" id="blBox" aria-label="${esc(it.dong)} ${esc(t.t)} 거래 목록"></section>
     <div class="acts" style="grid-template-columns:1fr">${acts}</div>
     <p class="note">${src}</p>`;
   showSheet();
   BL = { it, y: MB.YR, share: true, ty: q && q.ty ? q.ty : '', jm: q && q.jimok ? q.jimok : '', shown: 20, land: null, err: false };
   blDraw();
+  if (it.kind === 'bld') { cEnsure([it.code]); cbDraw(); }
   if (window.jdjStat) jdjStat('feature_use', { feature: 'map_kind_card_' + it.kind });
 }
 /* 동 카드 거래 목록 — 상가·건물: 구 파일(최근 5년) · 토지: 공용 원자료 tx/land(assets/trade-list.js loadTx, 고른 기간 연도 파일만 받음) */
 let BL = null;
 function blRows(){
   const it = BL.it;
-  if (it.kind === 'bld') { const f = BF[it.code]; return f && f.doc ? MB.bldList(f.doc, it.dong, BL.y, { share: BL.share, ty: BL.ty }) : []; }
+  if (it.kind === 'bld') { const f = BF[it.code], cf = CF[it.code], CB = window.JDJ_CBLD; const L = f && f.doc ? MB.bldList(f.doc, it.dong, BL.y, { share: BL.share, ty: BL.ty }) : [];
+    if (cf && cf.jm && CB) for (const r of L) if (r.k === 'c') r.jibun = CB.jibunFor(cf.jm, { k: 'c', dong: r.ri ? it.dong + ' ' + r.ri : it.dong, date: r.date, amt: r.amt, area: r.area, floor: r.floor });   // 구분상가는 지번 공개
+    return L; }
   return BL.land ? MB.landList(BL.land, it.dong, BL.y, it.to, { share: BL.share, jimok: BL.jm }) : null;
 }
 function blLoad(){
@@ -2243,6 +2268,72 @@ function blDraw(){
   }
   el.innerHTML = h + `<p class="bl-note">${land ? '면적은 거래한 땅 면적(지분거래는 지분만큼)이에요. ' : '구분상가·사무실은 전용면적, 통건물은 대지면적으로 ㎡당 값을 계산했어요. '}금액·면적은 국토교통부 공개 값 그대로예요.</p>`;
 }
+/* 동 카드 '구분상가 건물별' — 지번이 공개된 집합 건물을 거래 많은 순으로(누르면 건물 카드) */
+let CBN = 8;
+function cbDraw(){
+  const el = $('cbBox'), CB = window.JDJ_CBLD; if (!el || !BL || !CB || BL.it.kind !== 'bld') return;
+  const it = BL.it, cf = CF[it.code];
+  if (!cf || cf.st === 'wait') { el.innerHTML = '<h3 class="bl-h">구분상가 건물별 <small>지번 공개 · 불러오는 중이에요…</small></h3>'; return; }
+  const L = (cf.items || []).filter(b => b.dong === it.dong || b.dong.split(' ')[0] === it.dong);
+  if (!L.length) { el.innerHTML = ''; return; }
+  const BC = window.JDJ_BMAPC;
+  el.innerHTML = `<h3 class="bl-h">구분상가 건물별 <small>${L.length.toLocaleString()}곳 · 국토교통부가 지번을 공개한 집합건물(호실) 거래</small></h3>
+    <ol class="bl-list cb-list">${L.slice(0, CBN).map(b => { const st = b.st; return `<li><button type="button" class="cb-row" data-cbk="${esc(b.key)}"><div class="bl-a"><span><b>${esc(CB.title(b))}</b>${b.name ? ` <small>${esc(b.dong)} ${esc(b.jibun)}</small>` : ''}</span><b>${st.um != null ? '3.3㎡당 ' + esc(BC.shortWon(st.um)) : st.lastAmt ? esc(BC.won(st.lastAmt)) : ''}</b></div>
+      <div class="bl-s">최근 3년 ${st.n.toLocaleString()}건${st.um != null ? ` · 전용 3.3㎡당 가운데(일반 거래 ${st.np.toLocaleString()}건 기준)` : ''} · 최근 거래 ${esc(CB.dot(st.last))}${b.use ? ' · ' + esc(b.use) : ''}${b.lat == null ? ' · 지도 위치 준비 중' : ''}</div></button></li>`; }).join('')}</ol>
+    ${L.length > CBN ? `<button type="button" class="bl-more" id="cbMore">건물 ${Math.min(8, L.length - CBN)}곳 더 보기 <small>(${(L.length - CBN).toLocaleString()}곳 남음)</small></button>` : ''}`;
+}
+function cbItem(key){ for (const g in CF) { const b = (CF[g].items || []).find(x => x.key === key); if (b) return b; } return null; }
+/* 구분상가 건물 카드 — 건물 대표 시세(최근 거래 날짜·가운데값) · 그래프(달별 3개월 가운데값) · 호실 거래 한 건씩 */
+let CBC = null;
+function openCommBldgCard(b){
+  const CB = window.JDJ_CBLD, BC = window.JDJ_BMAPC, P = window.JDJ_PRICE; if (!CB || !b) return;
+  SEL = null; KSEL = b; BL = null; render();
+  const st = b.st, cf = CF[b.code], sdn = (IX.sido.find(x => x.id === sdOfCode(b.code)) || {}).short || '';
+  const rows = [['대표 시세', st.um != null ? `<b>전용 3.3㎡당 ${esc(BC.won(Math.round(st.um)))}</b><small>최근 3년 일반 거래 ${st.np.toLocaleString()}건 가운데값(지분 거래 뺌) · 최근 거래 ${esc(CB.dot(st.last))}${st.tmed != null ? ` · 총액 가운데 ${esc(BC.won(Math.round(st.tmed)))}` : ''}</small>`
+      : `<b>최근 거래 ${esc(CB.dot(st.last))} ${st.lastAmt ? esc(BC.won(st.lastAmt)) : ''}</b><small>일반 거래가 3건이 안 돼 가운데값은 보여 드리지 않아요</small>`],
+    ['거래', `<b>${st.n.toLocaleString()}건</b><small>최근 3년 · ${esc(CB.dot(st.first))} ~ ${esc(CB.dot(st.last))} 계약</small>`],
+    ['건물', esc([b.use ? '주로 ' + b.use : '', b.zone_t, b.by ? b.by + '년 준공' : ''].filter(Boolean).join(' · '))]];
+  $('sheet').innerHTML = `<div class="grab"></div><div class="hd"><h2><i class="ktag" style="background:${KTAG('bld').c}">${esc(KTAG('bld').tag)}</i> ${esc(CB.title(b))}</h2><button type="button" class="x" aria-label="닫기">×</button></div>
+    <p class="meta">${esc([sdn, sggName(b.code), b.dong, b.jibun + '번지'].filter(Boolean).join(' '))} · 구분상가(집합건물) 매매</p>
+    <p class="note loc">구분상가(호실을 따로 사고파는 집합건물)는 국토교통부가 지번을 공개해서 건물 단위로 보여 드려요.${b.lat == null ? ' 지도 위치는 준비 중이에요(동 카드 목록에서 볼 수 있어요).' : b.xySrc === 'p' ? '' : ` 지도 위치는 같은 지번 ${b.xySrc === 'o' ? '오피스텔' : '아파트'} 건물 자리예요(약 100m).`} 통건물·공장은 지번이 가려져 동 요약으로만 보여 드려요.</p>
+    <dl class="kv">${kvRows(rows)}</dl>
+    <div class="mc" id="cbChart"></div>
+    <section class="bl-box" id="cbTr" aria-label="호실 거래 목록"></section>
+    <p class="note">자료: 국토교통부 상업업무용 부동산 매매 실거래(집합) · 3.3㎡당 = 금액 ÷ 전용면적 × 3.3058 · 해제(취소) 신고된 거래는 국토교통부 자료 단계에서 빠져 있어요. 내 비서 상가 시세와 같은 자료·같은 계산이에요.</p>`;
+  showSheet();
+  CBC = { b, span: 0, n: 20 };
+  cbChart(); cbTrades();
+  if (window.jdjStat) jdjStat('feature_use', { feature: 'map_comm_bldg_card' });
+}
+function cbChart(){
+  const el = $('cbChart'), CB = window.JDJ_CBLD, P = window.JDJ_PRICE; if (!el || !CBC || !CB || !P) return;
+  const b = CBC.b, cf = CF[b.code], sr = CB.series(b, cf && cf.doc && cf.doc.hm);
+  const spans = [[12, '1년'], [36, '3년'], [0, '전체']];
+  el.innerHTML = `<div class="mc-hd"><h3 class="sec">시세 그래프 · 전용 3.3㎡당</h3></div><div class="mc-seg mc-sp" role="group" aria-label="기간">${spans.map(([k, t]) => `<button type="button" data-cbs="${k}" aria-pressed="${CBC.span === k}"${CBC.span === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div><div class="mc-ch"></div>`;
+  const box = el.querySelector('.mc-ch');
+  if (!sr || !sr.a.some(v => v > 0)) { box.innerHTML = '<p class="jps-note">그래프로 보여 드릴 거래가 없어요.</p>'; return; }
+  const k0 = sr.a.findIndex(v => v > 0), st0 = CBC.span ? Math.max(k0, sr.months.length - CBC.span) : k0, months = sr.months.slice(st0), a = sr.a.slice(st0);
+  const cnt = new Map(months.map(ym => [ym, 0])); for (const x of b.u.t || []) { const ym = String(x[0]).slice(0, 6); if (cnt.has(ym)) cnt.set(ym, cnt.get(ym) + 1); }
+  const real = a.map((v, i) => cnt.get(months[i]) > 0 ? v : 0), carried = a.some((v, i) => v > 0 && !(real[i] > 0)), c = '#4338CA', fmt = v => Math.round(v).toLocaleString() + '만';
+  P.mount(box, { months, lines: (carried ? [{ a, c, w: 1.8, dash: true }] : []).concat([{ a: carried ? real : a, c, w: 2.5 }]), fmtY: fmt, h: 160, fs: 12, L: 52, min: 1, maxGap: 1, noFill: true,
+    aria: '구분상가 전용 3.3㎡당 월별 추이(최근 3개월 가운데값)', empty: '그래프로 보여 드릴 거래가 없어요.', tip: P.tipFn({ months, rows: [{ k: '전용 3.3㎡당(최근 3개월 가운데값)', a, c, fmt }], noFill: true, cnt, cntK: '매매' }) });
+  if (carried) box.querySelectorAll('path.cmp').forEach(pth => pth.setAttribute('stroke-opacity', '.45'));
+  box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>(이 건물 호실 거래, 지분 거래 뺌).${carried ? ' <span class="mc-lg"><i class="s"></i>실선 = 그 달 실제 계약이 있는 달</span> <span class="mc-lg"><i class="d"></i>연한 점선 = 계약 없이 앞선 거래로 이어진 값</span>' : ''} 실제 마지막 계약 ${esc(CB.dot(b.st.last))}.</p>`);
+}
+function cbTrades(){
+  const el = $('cbTr'), CB = window.JDJ_CBLD, BC = window.JDJ_BMAPC; if (!el || !CBC || !CB) return;
+  const L = CB.rows(CBC.b), m2 = a => a > 0 ? (Math.round(a * 10) / 10).toLocaleString() + '㎡' : '';
+  const man = v => v == null ? '' : BC.won(Math.round(v)).replace(/ 원$/, '');
+  el.innerHTML = `<h3 class="bl-h">호실 거래 목록 <small>최근 순 · ${L.length.toLocaleString()}건</small></h3><ol class="bl-list">${L.slice(0, CBC.n).map(r => `<li><div class="bl-a"><span>${esc([BC.fmtDate(r.date), r.floor != null ? r.floor + '층' : '', m2(r.area) ? '전용 ' + m2(r.area) : ''].filter(Boolean).join(' · '))}</span><b>${esc(BC.won(r.amt))}</b></div>
+    <div class="bl-s">${esc(r.up != null ? `3.3㎡당 ${man(r.up)} · ㎡당 ${man(r.um)}` : '')}${r.nh ? '<i class="bl-t">신고가</i>' : ''}${r.direct ? '<i class="bl-t">직거래</i>' : ''}${r.share ? '<i class="bl-t sh">지분</i>' : ''}</div></li>`).join('')}</ol>
+    ${L.length > CBC.n ? `<button type="button" class="bl-more" id="cbTrMore">거래 ${Math.min(20, L.length - CBC.n)}건 더 보기 <small>(${(L.length - CBC.n).toLocaleString()}건 남음)</small></button>` : ''}`;
+}
+$('sheet').addEventListener('click', e => {
+  const r = e.target.closest('button[data-cbk]'); if (r) { const b = cbItem(r.dataset.cbk); if (b) { if (b.lat != null && MAP) MAP.setView(b.lat, b.lng, Math.max(MAP.zoom(), 16)); openCommBldgCard(b); } return; }
+  if (e.target.closest('#cbMore')) { CBN += 8; cbDraw(); return; }
+  if (e.target.closest('#cbTrMore')) { if (CBC) { CBC.n += 20; cbTrades(); } return; }
+  const sp = e.target.closest('button[data-cbs]'); if (sp && CBC) { CBC.span = +sp.dataset.cbs; cbChart(); }
+});
 $('sheet').addEventListener('click', e => {
   if (!BL || !$('blBox') || !$('blBox').contains(e.target)) return;
   const b = e.target.closest('button'); if (!b && e.target.id !== 'blShare') return;
@@ -2744,8 +2835,14 @@ function bldSearch(text){
   const P = MB.places(B, q); out.P = P;
   let gs = P.gs.filter(g => ix.sgg[g]);
   if (!gs.length && !q.place.length && out.want && MAP) gs = bGusIn(MAP.bounds(), 0.1, 0.05).slice(0, 12);   // 장소 없이 '근린생활'만: 지금 화면
-  if (!gs.length || (!out.want && !P.dongs.length)) { if (out.want && q.place.length) out.sim = MB.similar(B, q, 5); return out; }
+  if (!gs.length && window.JDJ_CBLD && q.kind !== 'land' && MAP) {   // 장소를 못 찾은 말(건물 이름일 수 있음): 지금 화면 근처 구의 구분상가 건물 이름으로
+    const vg = bGusIn(MAP.bounds(), 0.1, 0.05).slice(0, 8); out.wait += cEnsure(vg); const all = []; for (const g of vg) all.push(...((CF[g] && CF[g].items) || []));
+    out.cb = window.JDJ_CBLD.find(all, text).slice(0, 6); }
+  if (!gs.length || (!out.want && !P.dongs.length)) { if (out.want && q.place.length && !(out.cb && out.cb.length)) out.sim = MB.similar(B, q, 5); return out; }
   out.wait += bEnsure(gs.slice(0, 12));
+  if (window.JDJ_CBLD && q.kind !== 'land') { out.wait += cEnsure(gs.slice(0, 12)); const CB = window.JDJ_CBLD, all = []; for (const g of gs.slice(0, 12)) all.push(...((CF[g] && CF[g].items) || []));
+    const dn = P.dongs && P.dongs.length ? new Set(P.dongs.map(x => x.g + '|' + String(x.dong).split(' ')[0])) : null;   // 구분상가 건물 이름·지번으로 찾기(지번은 국토교통부가 집합 거래만 공개)
+    out.cb = CB.find(dn ? all.filter(b => dn.has(b.code + '|' + b.dong.split(' ')[0])) : all, text).slice(0, 6); }
   const items = []; for (const g of gs.slice(0, 12)) { const f = BF[g]; if (f && f.items) items.push(...f.items.bld, ...f.items.land); }
   out.list = MB.find(items, q, P, out.want ? 12 : 4);
   if (!out.list.length && out.want && !out.wait) out.sim = MB.similar(B, q, 5).concat(gs.slice(0, 1).flatMap(g => ((BF[g] && BF[g].items && BF[g].items[q.kind === 'land' ? 'land' : 'bld']) || []).slice(0, 3).map(it => ({ g, dong: it.dong, near: true }))));
@@ -2756,10 +2853,12 @@ function bldRows(bq){
   if (!bq || !bq.q || !MB) return '';
   const q = bq.q, cond = MB.condText(q), sdn = g => ((IX.sido.find(s => s.id === sdOfCode(g)) || {}).short || ''), gn = g => sggName(g) || ((BIX && BIX.sgg && BIX.sgg[g]) || {}).n || '';
   let h = '';
-  if (q.addr && (bq.list.length || bq.want)) h += `<li class="msg">상가·건물·토지 거래는 국토교통부가 지번을 가리거나 일부만 공개해서 번지로는 찾지 못해요. 적어 주신 동네로 찾았어요.</li>`;
+  const CB = window.JDJ_CBLD, BC = window.JDJ_BMAPC;
+  if (bq.cb && bq.cb.length && CB) h += '<li class="bhd">구분상가 건물(지번 공개)</li>' + bq.cb.map(b => `<li><button type="button" data-cbk="${esc(b.key)}"><b><i class="ktag" style="background:${KTAG('bld').c}">${esc(KTAG('bld').tag)}</i> ${esc(CB.title(b))}</b><small>${esc(sdn(b.code))} ${esc(gn(b.code))} ${esc(b.dong)} ${esc(b.jibun)}번지 · 최근 3년 ${b.n.toLocaleString()}건${b.st.um != null ? ' · 전용 3.3㎡당 ' + esc(BC.shortWon(b.st.um)) : ''} · 최근 거래 ${esc(CB.dot(b.st.last))}</small></button></li>`).join('');
+  if (q.addr && (bq.list.length || bq.want)) h += `<li class="msg">${bq.cb && bq.cb.length ? '통건물·공장·토지 거래는 국토교통부가 지번을 가려서 번지로는 찾지 못해요(구분상가만 번지로 찾을 수 있어요).' : '상가·건물·토지 거래는 국토교통부가 지번을 가리거나 일부만 공개해서 번지로는 찾지 못해요(구분상가 건물은 번지로 찾을 수 있지만 이 번지에는 구분상가 거래가 없어요).'} 적어 주신 동네로 찾았어요.</li>`;
   if (bq.list.length) h += (bq.want ? '' : '<li class="bhd">상가·건물·토지</li>') + bq.list.map(({ it, n }) => { const t = KTAG(it.kind);
     return `<li><button type="button" data-bk="${esc(it.key)}"><b><i class="ktag" style="background:${t.c}">${esc(t.tag)}</i> ${esc(it.dong)} ${esc(t.t)}</b><small>${esc(sdn(it.code))} ${esc(gn(it.code))} · 최근 3년 ${it.n.toLocaleString()}건${cond && n !== it.n ? ` · ${esc(cond)} ${n.toLocaleString()}건` : ''} · 동네 위치</small></button></li>`; }).join('');
-  else if (bq.want && !bq.wait) {
+  else if (bq.want && !bq.wait && !(bq.cb && bq.cb.length)) {
     h += `<li class="msg">'${esc(q.raw)}'(으)로 찾은 ${esc(q.kind === 'land' ? '토지' : '상가·건물')} 거래가 없어요(최근 3년${cond ? ', ' + esc(cond) : ''}). 동·읍·면 이름을 확인해 주세요.</li>`;
     if (bq.sim.length) h += `<li class="msg">${bq.sim.some(x => x.near) ? '비슷한 이름·가까운 동이에요' : '이름이 비슷한 동이에요'}</li>` + bq.sim.slice(0, 6).map(x => `<li><button type="button" data-bq="${esc(gn(x.g) + ' ' + x.dong + (cond ? ' ' + cond.split(' · ')[0].replace('지목 ', '') : (q.kind === 'land' ? ' 토지' : ' 상가')))}"><b>${esc(x.dong)}</b><small>${esc(sdn(x.g))} ${esc(gn(x.g))}${x.near ? ' · 거래 많은 동' : ''}</small></button></li>`).join('');
   }
@@ -2814,6 +2913,12 @@ function jibunSearch(q){
       out.rows.push({ r, n: (b.sale && b.sale.n) || b.bands.length, html: `<li><button type="button" ${btn}><b>${t.tag ? `<i class="ktag" style="background:${t.c}">${esc(t.tag)}</i> ` : ''}${esc(b.label)}</b><small>${esc(sub)}</small></button></li>` });
     }
   }
+  /* 구분상가(집합건물)도 지번으로(대표 12/26 — 국토교통부가 집합 거래 지번은 공개) — 같은 동·같은 지번 건물 */
+  if (window.JDJ_CBLD) { const CB = window.JDJ_CBLD, BC = window.JDJ_BMAPC, jb = (P.san ? '산' : '') + P.main + (P.sub ? '-' + P.sub : '');
+    out.wait += cEnsure(gs);
+    for (const g of gs) for (const b of (CF[g] && CF[g].items) || []) {
+      const r = b.jibun === jb ? 0 : String(b.jibun).split('-')[0] === String(P.main) && !P.sub ? 2 : -1; if (r < 0 || !V.dongHit(b.dong, p.dong)) continue;
+      out.rows.push({ r, n: b.n, html: `<li><button type="button" data-cbk="${esc(b.key)}"><b><i class="ktag" style="background:${KTAG('bld').c}">${esc(KTAG('bld').tag)}</i> ${esc(CB.title(b))}${b.name ? ` (${esc(b.jibun)})` : ''}</b><small>${esc(sdn(g))} ${esc(gn(g))} · 구분상가(집합건물) · 최근 3년 ${b.n.toLocaleString()}건${b.st.um != null ? ' · 전용 3.3㎡당 ' + esc(BC.shortWon(b.st.um)) : ''} · 최근 거래 ${esc(CB.dot(b.st.last))}</small></button></li>` }); } }
   if (out.rows.some(x => x.r === 0)) out.rows = out.rows.filter(x => x.r === 0);   // 부번까지 맞는 건물이 있으면 그것만(본번만 같은 건물은 본번만 적었을 때 후보 — AI 비서 lot_lookup 과 같게)
   out.rows.sort((a, b) => a.r - b.r || b.n - a.n);
   out.gs = gs; out.p = p;
@@ -2850,7 +2955,7 @@ async function runSearch(){
   const text = sq ? sq.rest : q;
   { const jq = jibunSearch(q);
     if (jq.on) {
-      const note = '<li class="msg">단독·다가구·상가·건물·토지 거래는 국토교통부가 지번을 가려 공개해서 지번으로는 찾을 수 없어요. 동 이름으로 찾으면 동네 거래를 보여 드려요.</li>';
+      const note = '<li class="msg">단독·다가구·통건물·공장·토지 거래는 국토교통부가 지번을 가려 공개해서 지번으로는 찾을 수 없어요(구분상가는 지번으로 찾을 수 있어요). 동 이름으로 찾으면 동네 거래를 보여 드려요.</li>';
       if (jq.wait && !jq.rows.length) { const wh = '<li class="msg">지번으로 찾는 중이에요… 이 시·군·구 실거래 자료를 받고 있어요(큰 구는 몇 초 걸려요).</li>'; if (out._wh !== wh) { out.innerHTML = wh; out._wh = wh; } clearTimeout(qt); qt = setTimeout(runSearch, 300); return; }
       out._wh = '';
       const head = jq.rows.length ? '' : `<li class="msg">'${esc(q)}' 지번의 아파트·오피스텔·빌라 거래를 ${jq.gs && jq.gs.length ? '' : '지금 보는 곳에서 '}찾지 못했어요. 동 이름을 함께 적어 주세요(예: ○○동 123-4).</li>`;
@@ -2967,6 +3072,9 @@ $('sres').addEventListener('click', e => {
   const sh = e.target.closest('button[data-sth]'); if (sh) { if (window.jdjStat) jdjStat('feature_use', { feature: 'map_search_stat' }); location.href = sh.dataset.sth; return; }
   const rg = e.target.closest('button[data-rlat]'); if (rg) { $('sres').innerHTML = ''; $('q').blur(); MAP.setView(+rg.dataset.rlat, +rg.dataset.rlng, +rg.dataset.rz); if (window.jdjStat) jdjStat('feature_use', {feature:'map_search_region'}); return; }
   if (e.target.closest('button[data-parcel]')) { if (window.JDJ_PSEARCH) window.JDJ_PSEARCH.tryGo($('q').value); return; }
+  const cbk = e.target.closest('button[data-cbk]');
+  if (cbk) { const b = cbItem(cbk.dataset.cbk); if (!b) return; if (!K.shows(S.kd, 'bld') || S.mode !== 'price' || S.dl !== 's') { S.kd = 'bld'; S.mode = 'price'; S.dl = 's'; drawControls(); legend(); }
+    $('sres').innerHTML = ''; $('q').blur(); if (b.lat != null) MAP.setView(b.lat, b.lng, 17); openCommBldgCard(b); if (window.jdjStat) jdjStat('feature_use', { feature: 'map_search_comm_bldg' }); return; }
   const bk = e.target.closest('button[data-bk]');
   if (bk) { const it = bItemByKey(bk.dataset.bk); if (!it) return; const q = MB.parse($('q').value);
     if (!K.shows(S.kd, it.kind) || S.mode !== 'price' || S.dl !== 's') { S.kd = it.kind; S.mode = 'price'; S.dl = 's'; drawControls(); legend(); }

@@ -104,7 +104,7 @@ check('예측 화면: 등급 칸·보상 받기·설정 3개·명예의 전당 �
 check('명예의 전당 화면: 서버 quizHall·별명만 안내·재미용 문구', /'quizHall'/.test(hall) && /별명으로만/.test(hall) && hall.includes('포인트는 재미용이며 현금이나 상품으로 바꿀 수 없어요'));
 check('결제 화면: [이용권으로 열기](로그인·유료 열림·단지/청약 리포트만)', /id="vcBtn"/.test(co) && /'quizVoucherUse'/.test(co) && /\['single', 'danji', 'cy'\]/.test(co) && /if \(!PAID \|\| !api/.test(co));
 check('내 계정: 등급 줄(숨기기 켜면 안 보임)', /id="qzTier"/.test(lg) && /j\.prefs && j\.prefs\.hide/.test(lg));
-check('이용약관: 예측 맞히기 절(초안·변호사 검토 필요, 현금 없음, 회수)', /id="quiz"/.test(tm) && /초안 · 변호사 검토 필요/.test(tm.slice(tm.indexOf('id="quiz"'))) && /현금·상품·다른 포인트로 바꾸거나/.test(tm) && /취소하거나 회수/.test(tm));
+check('이용약관: 예측 맞히기 절(초안·변호사 검토 필요, 현금 없음, 회수) — 대표 12/26 05:02 확정 전까지 화면에서 숨김', /<section id="quiz" data-quiz-draft hidden>/.test(tm) && !/data-quiz-draft[^>]*\.hidden\s*=\s*false|\[data-quiz-draft\]/.test(tm.replace(/<!--[\s\S]*?-->/g, '')) && /id="quiz"/.test(tm) && /초안 · 변호사 검토 필요/.test(tm.slice(tm.indexOf('id="quiz"'))) && /현금·상품·다른 포인트로 바꾸거나/.test(tm) && /취소하거나 회수/.test(tm));
 check('서비스 워커: 명예의 전당·계산 파일 v3', /'\.\/quiz\/hall\/'/.test(sw) && /predict-core\.js\?v=3/.test(sw));
 
 console.log(`\n예측 맞히기 등급·보상 확인: ${pass}개 통과, ${fail}개 실패`);
