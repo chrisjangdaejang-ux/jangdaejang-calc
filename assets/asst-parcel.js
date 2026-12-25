@@ -14,6 +14,13 @@
   const ARK = () => root.JDJ_ARANK || (typeof require === 'function' ? (() => { try { return require('./asst-rank.js'); } catch (e) { return null; } })() : null);
   const API0 = () => (root.JDJ_AGENTS && root.JDJ_AGENTS.api) || 'https://script.google.com/macros/s/AKfycbyFwqwleAfwHoVSfWHyFVnszvc0fCjsG-WcEVkxRqUz_FmmL4bL-RymfPc3Eh_aNcrRpQ/exec';
 
+  /** 개별 부동산 조회 모듈(prop-core) — 화면에 없으면 한 번 불러옴(node 는 require) */
+  let PCP = null;
+  function propCore() {
+    if (root.JDJ_PROP) return Promise.resolve(root.JDJ_PROP);
+    if (typeof document === 'undefined' || typeof window === 'undefined') return Promise.resolve(typeof require === 'function' ? (() => { try { return require('./prop-core.js'); } catch (e) { return null; } })() : null);
+    return PCP || (PCP = new Promise(res => { const sc = document.createElement('script'); const base = (root.JDJ_BASE && root.JDJ_BASE.SITE) || '/'; sc.src = base + 'assets/prop-core.js?v=2'; sc.onload = () => res(root.JDJ_PROP || null); sc.onerror = () => res(null); document.head.appendChild(sc); }));
+  }
   /* ---------- 숫자 글 ---------- */
   const nk = v => Math.round(+v).toLocaleString('ko-KR');
   const nk1 = v => (Math.round(+v * 10) / 10).toLocaleString('ko-KR');
@@ -36,7 +43,7 @@
   /* '동·리·가' 로 끝나도 주소가 아닌 흔한 말(이동·변동·평가·시가…) · 숫자로 시작하는 낱말(101동 1203호)은 정규식이 처음부터 받지 않음 */
   const BAD_LAST = /^(이동|변동|노동|활동|운동|자동|행동|감동|충동|진동|연동|공동|가동|작동|출동|폭동|발동|소동|합동|협동|반동|선동|역동|파동|유동|부동|단독|금리|대리|처리|관리|정리|거리|수리|무리|원리|논리|요리|소리|머리|자리|다리|우리|조리|진리|대출금리)$/;
   function parse(t) {
-    const s = String(t || '').replace(/\s+/g, ' ').trim();
+    const s = String(t || '').replace(/\s+/g, ' ').trim().replace(/(^|\s)세종(?:특별자치시)?\s+(?=[가-힣0-9]+(?:로|길|읍|면|동|리)\b|[가-힣0-9]+(?:로|길)\s*\d)/, '$1세종시 ');   // '세종 한누리대로 2130' — 세종은 시·군·구가 없어 도로명 주소가 '세종시 ○○로'로 읽히게(개별 부동산 검색 전국 시험)
     if (!s || s.length > 200) return null;
     let m = RX_JIBUN.exec(s), kind = 'jibun';
     if (m) {
@@ -304,6 +311,15 @@
       누락_한계: miss,
       답_방식: '화면에 같은 표가 이미 보임. 표를 되풀이하지 말고 일반 상담처럼 비교·해석(대지 크기·경과 연수·용도 차이)·판단(어느 방법이 더 맞는지)·위험·한계를 충분히 쓰고, 마지막에 정확도를 높일 질문 1개. 인근 거래를 이 필지 거래처럼 말하지 않기. 미래 가격 예측 금지'
     };
+    /* 이 건물 확정 실거래·위치 확인 거래(개별 부동산 조회 prop-core 와 같은 자료 — 대표 12/26 05:20·06:17 '입력형·지도·AI 가 같은 데이터'):
+       지번 공개 종류는 같은 동·리·지번 거래만, 지번 가림 거래는 공적 자료로 위치가 확인된 것(txloc)만. AI 근거에는 지번 없이 숫자·날짜만 */
+    if (!o.noProp && E && E.loadNR && /^\d{19}$/.test(String(j.pnu || ''))) { try {
+      const PCm = await propCore(); const pp = PCm && PCm.pnuParts(j.pnu);
+      if (pp) { const ex = await PCm.exactTrades(E, pp.sgg, j.emd || '', j.ri || '', pp.jibun).catch(() => null), cf = await PCm.confirmedTrades(E, pp.sgg, j.pnu).catch(() => []);
+        const L = ((ex && ex.rows) || []).concat(cf).sort((x, y) => String(y.date).localeCompare(String(x.date)));
+        if (L.length) bundle.이_건물_실거래 = { 설명: '이 필지(같은 지번) 건물의 실거래 — 거래 금액은 국토교통부 신고 실거래. 위치 구분: exact 지번 공개 거래 · confirmed 공적 자료로 위치 확인', 건수: L.length,
+          최근: L.slice(0, 10).map(r => ({ 구분: r.deal, 계약일: dKo(r.date), 종류: r.kind, 위치: r.loc, 금액_만원: r.amt || null, 보증금_만원: r.dep || null, 월세_만원: r.rent || null, 전용_m2: r.area || null, 층: r.floor || null })) }; }
+    } catch (e) {} }
     const pre = { tool: 'parcel_info', args: { addr: `${region} (번지 가림)` }, bundle: 1, r: { ok: true, value: bundle } };
     const st = { goal: 'parcel', at: Date.now(), kind, emd, land: Math.round(land), floor: Math.round(floor), mid: est ? est.mid : null, lo: est ? est.lo : null, hi: est ? est.hi : null, shop: !!shop };
     return { msgs: [{ who: 'bot', hy }], pre, st, j, kind, est, pnu: /^\d{19}$/.test(String(j.pnu || '')) ? j.pnu : '' };

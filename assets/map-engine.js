@@ -63,7 +63,7 @@
       panBy: (dx, dy) => map.panBy([dx, dy]),
       onIdle: fn => map.on('moveend', fn),
       onMoveStart: fn => map.on('movestart', fn),
-      onTap: fn => map.on('click', e => { const t = e.originalEvent && e.originalEvent.target; if (t && t.closest && t.closest('.jm-pin')) return; fn(); }),
+      onTap: fn => map.on('click', e => { const t = e.originalEvent && e.originalEvent.target; if (t && t.closest && t.closest('.jm-pin')) return; fn(e && e.latlng ? { lat: e.latlng.lat, lng: e.latlng.lng } : null); }),   // 누른 자리(개별 필지 찾기 — 대표 12/26 05:28)
       add(lat, lng, node, z) {
         const m = L.marker([lat, lng], { icon: L.divIcon({ html: node, className: 'jm-pin', iconSize: [0, 0], iconAnchor: [0, 0] }), keyboard: false, interactive: false, zIndexOffset: z || 0 }).addTo(map);
         return { el: node, move: (a, b) => m.setLatLng([a, b]), remove: () => map.removeLayer(m) };
@@ -109,7 +109,7 @@
       panBy: (dx, dy) => map.panBy(dx, dy),
       onIdle: fn => ev.addListener(map, 'idle', fn),
       onMoveStart: fn => { ev.addListener(map, 'dragstart', fn); ev.addListener(map, 'zoom_start', fn); },
-      onTap: fn => ev.addListener(map, 'click', () => { if (Date.now() - kakaoShapeTap < 400) return; fn(); }),   // 선·면을 누른 같은 누름은 지도 빈 곳 누름으로 치지 않음
+      onTap: fn => ev.addListener(map, 'click', me => { if (Date.now() - kakaoShapeTap < 400) return; const ll = me && me.latLng; fn(ll ? { lat: ll.getLat(), lng: ll.getLng() } : null); }),   // 선·면을 누른 같은 누름은 지도 빈 곳 누름으로 치지 않음
       add(lat, lng, node, z) {
         const o = new K.CustomOverlay({ position: new K.LatLng(lat, lng), content: node, xAnchor: 0, yAnchor: 0, zIndex: 10 + (z || 0) / 100, clickable: true });
         o.setMap(map);
