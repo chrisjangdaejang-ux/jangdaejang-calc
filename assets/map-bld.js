@@ -123,7 +123,7 @@
     const none = { main: '', old: '', at: '', v: 0 };
     if (deal && deal !== 's') return none;
     const C = B();
-    if (it.est) return { main: `추정 · ${C.shortWon(it.d.amt)}`, old: '', at: '', v: it.d.amt };   // 통건물 추정 위치 — 거래 금액(국토교통부 공개 값)
+    if (it.est) return { main: `${C.shortWon(it.d.amt)} · 위치 추정`, old: '', at: '', v: it.d.amt };   // 금액 = 국토교통부 신고 실거래(확정), 위치만 공개 자료로 추정(대표 12/26 06:17 — '추정 · 금액'은 금액을 추정한 것처럼 보임)
     if (it.cb) { const st = it.st || {}; return st.um != null ? { main: `${it.n.toLocaleString('ko-KR')}건 · 전용 3.3㎡당 ${C.shortWon(st.um)}`, old: '', at: '', v: st.um }   // 구분상가 건물(집합) — 최근 3년, 지분 뺀 3건부터
       : st.lastAmt ? { main: `${it.n.toLocaleString('ko-KR')}건 · 최근 ${C.shortWon(st.lastAmt)}`, old: '', at: '', v: st.lastAmt } : none; }
     if (it.kind === 'bld') return { main: `${it.n.toLocaleString('ko-KR')}건${it.um ? ` · ${it.um.t} 3.3㎡당 ${C.shortWon(it.um.v)}` : it.med != null ? ' · 가운데 ' + C.shortWon(it.med) : ''}`, old: '', at: '', v: it.um ? it.um.v : it.med || 0 };
