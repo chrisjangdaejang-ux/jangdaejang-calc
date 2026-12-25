@@ -14479,6 +14479,24 @@ function landParcel(p) {
 /* v109 주소로 필지 공적 정보(내 비서 도구 parcel_info — 대표 2026-12-12 07:04 '개별공시지가·개별주택가격·토지특성·토지이용계획은 상담에 꼭 필요'):
    주소(도로명·지번) → 필지 고유번호(PNU 19자리: 법정동 코드 10 + 산 1/2 + 본번 4 + 부번 4) — 카카오 주소 검색(KAKAO_REST_KEY, 무료 한도 안) → 없으면 브이월드 주소 검색
    → landParcel(같은 6시간 캐시). 받은 주소·지번·PNU 는 시트·로그 어디에도 저장하지 않음(캐시 키도 PNU 만). 결과는 연도별로 정리한 공적 값만(landTidy). */
+/* 개별 부동산 검색(대표 12/26 05:20·05:28 — 지도 빈 곳을 누르면 그 자리 필지·건물 상세): 좌표 → 필지 고유번호.
+   카카오 로컬 coord2regioncode(법정동 코드 B) + coord2address(그 점이 든 필지의 지번) — 기존 KAKAO_REST_KEY, 새 키·비용 없음.
+   결과는 화면 표시용으로만 돌려주고 저장·기록하지 않음(캐시는 기존 landAddr 처럼 PNU 키 6시간 안 — 좌표는 캐시 키로도 안 씀). */
+function landXyOf(x, y) { const a = +x, b = +y; return isFinite(a) && isFinite(b) && a > 124 && a < 132 && b > 32 && b < 39.5 ? [Math.round(a * 1e5) / 1e5, Math.round(b * 1e5) / 1e5] : null; }
+function landPnuOfXY(xy) {
+  const m = /^\s*(\d{3}\.\d{1,7})\s*,\s*(\d{2}\.\d{1,7})\s*$/.exec(String(xy || ''));
+  if (!m) return null;
+  const x = +m[1], y = +m[2]; if (!landXyOf(x, y)) return null;
+  const kk = PropertiesService.getScriptProperties().getProperty('KAKAO_REST_KEY'); if (!kk) return null;
+  const H = { headers: { Authorization: 'KakaoAK ' + kk }, muteHttpExceptions: true }, q = '?x=' + x + '&y=' + y;
+  let rs = null; try { rs = UrlFetchApp.fetchAll([Object.assign({ url: 'https://dapi.kakao.com/v2/local/geo/coord2regioncode.json' + q }, H), Object.assign({ url: 'https://dapi.kakao.com/v2/local/geo/coord2address.json' + q }, H)]); } catch (e) { return null; }
+  const js = rs.map(r => { try { return r.getResponseCode() === 200 ? JSON.parse(r.getContentText()) : null; } catch (e) { return null; } });
+  const B = ((js[0] || {}).documents || []).find(d => d && d.region_type === 'B' && /^\d{10}$/.test(String(d.code || '')));
+  const D = ((js[1] || {}).documents || [])[0], a = D && D.address;
+  if (!B || !a || !(+a.main_address_no > 0)) return { none: 1 };   // 바다·하천·도로 한가운데처럼 지번이 없는 자리
+  const pnu = B.code + (a.mountain_yn === 'Y' ? '2' : '1') + ('0000' + a.main_address_no).slice(-4) + ('0000' + (a.sub_address_no || '0')).slice(-4);
+  return /^\d{19}$/.test(pnu) ? { pnu: pnu, label: String(a.address_name || '').slice(0, 80), road: String((D.road_address || {}).address_name || '').slice(0, 80), many: false, by: 'kakao_xy', xy: [x, y] } : null;
+}
 function landPnuOf(addr) {
   const P = PropertiesService.getScriptProperties(), kk = P.getProperty('KAKAO_REST_KEY');
   if (kk) {
@@ -14488,7 +14506,7 @@ function landPnuOf(addr) {
         const d = (JSON.parse(r.getContentText()).documents || []).filter(x => x && x.address && /^\d{10}$/.test(String(x.address.b_code || '')));
         if (d.length) {
           const a = d[0].address, pnu = a.b_code + (a.mountain_yn === 'Y' ? '2' : '1') + ('0000' + (a.main_address_no || '0')).slice(-4) + ('0000' + (a.sub_address_no || '0')).slice(-4);
-          if (/^\d{19}$/.test(pnu) && +a.main_address_no > 0) return { pnu: pnu, label: String(a.address_name || '').slice(0, 80), road: String((d[0].road_address || {}).address_name || '').slice(0, 80), many: d.length > 1, by: 'kakao' };
+          if (/^\d{19}$/.test(pnu) && +a.main_address_no > 0) return { pnu: pnu, label: String(a.address_name || '').slice(0, 80), road: String((d[0].road_address || {}).address_name || '').slice(0, 80), many: d.length > 1, by: 'kakao', xy: landXyOf(d[0].x, d[0].y) };
         }
       }
     } catch (e) {}
@@ -14581,8 +14599,10 @@ function bldTitleOf(pnu) {
 }
 function landAddr(p) {
   const addr = String((p || {}).addr || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100);
-  if (addr.length < 4) return { ok: false, err: 'addr' };
-  const g = landPnuOf(addr);
+  const byXy = !addr && (p || {}).xy;   // 지도에서 누른 자리(경도,위도) → 그 필지
+  if (!byXy && addr.length < 4) return { ok: false, err: 'addr' };
+  const g = byXy ? landPnuOfXY(p.xy) : landPnuOf(addr);
+  if (g && g.none) return { ok: false, err: 'nolot' };
   if (!g) return { ok: false, err: 'notfound' };
   const lp = landParcel({ pnu: g.pnu }), t = landTidy(lp);
   if (!t || !t.ok) return { ok: false, err: (t && t.err) || 'fail' };
@@ -14608,7 +14628,7 @@ function landAddr(p) {
   }
   if (!t.price && !t.house && !t.feat && !t.rules && !t.bld && !(full && t.sgg)) return { ok: false, err: 'source_down', label: g.label };   // v194 full: 건물 없는 땅은 주소·시군구만으로도 돌려줌(화면이 같은 동네 토지 거래로 답 — 모현읍·홍천 임야 운영 확인)
   if (full && !t.bld) t.noBld = 1;   // 바깥 자료가 모두 안 될 때 — 화면이 공식 조회 주소로 안내
-  return Object.assign({ v: full ? 192 : 113, label: g.label, road: g.road, many: g.many, asOf: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'), stored: stored,
+  return Object.assign({ v: full ? 192 : 113, label: g.label, road: g.road, many: g.many, xy: g.xy || null, asOf: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'), stored: stored,
     src: (stored.length ? '집예보 저장 자료(국토교통부 공시 — 매년 모아 둠) · ' : '') + (t.nsdi ? '국토교통부 국가공간정보(공공데이터포털) 토지특성·개별공시지가·토지이용계획' : '국토교통부 국가공간정보센터(브이월드) 토지특성·개별공시지가·개별주택가격·토지이용계획') + (t.bld ? ' · 건축HUB 건축물대장' : '') + (t.energy ? ' · 건축HUB 건물에너지정보' : '') }, t);
 }
 /* v192 건축물대장 전체(대표 12/21 20:37 '집예보만의 자료를 왜 사용 못 하지' — 지번 시세 답): 같은 건축HUB 서비스(BldRgstHubService, DATA_GO_KR_KEY 승인됨)의

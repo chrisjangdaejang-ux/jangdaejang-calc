@@ -300,6 +300,26 @@ async function vwLand(url, env, req) {
   return o;
 }
 
+/* 필지 경계(대표 12/26 05:20 '지번·도로명·필지 경계'): 브이월드 연속지적도(LP_PA_CBND_BUBUN, 국토교통부 — 공개 공간정보) 한 필지 모양.
+   /vw/land 와 같은 비밀값 VWORLD_KEY·한국 데이터센터 조건. 좌표는 경위도 소수 여섯째 자리, 점 400개까지. 받은 PNU 는 저장·기록하지 않음.
+   GET /vw/bound?pnu=19자리 → { ok, ring: [[[경도, 위도]…]…] } · 키가 없으면 { ok:false, why:'nokey' } */
+async function vwBound(url, env) {
+  const pnu = String(url.searchParams.get('pnu') || '').replace(/\D/g, '');
+  if (pnu.length !== 19) return { ok: false, why: 'pnu' };
+  if (!env || !env.VWORLD_KEY) return { ok: false, why: 'nokey' };
+  const host = String((env && env.VWORLD_DOMAIN) || 'chrisjangdaejang-ux.github.io');
+  try {
+    const r = await fetch('https://api.vworld.kr/req/data?service=data&request=GetFeature&version=2.0&data=LP_PA_CBND_BUBUN&format=json&size=1&page=1&geometry=true&attribute=false&crs=EPSG:4326&attrFilter=' + encodeURIComponent('pnu:=:' + pnu) + '&key=' + encodeURIComponent(env.VWORLD_KEY) + '&domain=' + encodeURIComponent(host), { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return { ok: false, why: 'http' + r.status };
+    const j = await r.json(), f = ((((j || {}).response || {}).result || {}).featureCollection || {}).features || [];
+    const g = f[0] && f[0].geometry; if (!g || !Array.isArray(g.coordinates)) return { ok: false, why: 'empty' };
+    const polys = g.type === 'MultiPolygon' ? g.coordinates : g.type === 'Polygon' ? [g.coordinates] : [];
+    let n = 0; const R = x => Math.round(+x * 1e6) / 1e6;
+    const ring = []; polys.forEach(P => (P || []).forEach(rg => { if (n > 400 || !Array.isArray(rg)) return; const pts = rg.slice(0, 400 - n).map(c => [R(c[0]), R(c[1])]); n += pts.length; if (pts.length >= 3) ring.push(pts); }));
+    return ring.length ? { ok: true, ring } : { ok: false, why: 'empty' };
+  } catch (e) { return { ok: false, why: String((e && e.name) || 'fail').slice(0, 30) }; }
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
@@ -314,6 +334,7 @@ export default {
     if (req.method === 'POST' && url.pathname === '/usage') return handleUsage(req, env);
     if ((req.method === 'GET' || req.method === 'HEAD') && /^\/(tx|silv)\//.test(url.pathname)) return txFile(req, env, ctx, originKind(origin, env) ? cors(origin) : {});   // wk10 보관 거래 파일(읽기 전용)
     if (req.method === 'GET' && url.pathname === '/vwprobe') return json(await vwProbe(req), '');   // wk3 공개(값·키 없음)
+    if (req.method === 'GET' && url.pathname === '/vw/bound') return json(await vwBound(url, env), originKind(origin, env) ? origin : '');   // 필지 경계(연속지적도)
     if (req.method === 'GET' && url.pathname === '/vw/land') return json(await vwLand(url, env, req), originKind(origin, env) ? origin : '');   // wk11 필지 공시 자료(한국 데이터센터에서 브이월드)
     return json(fail('notfound'), '', 404);
   },
