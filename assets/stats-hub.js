@@ -13,7 +13,7 @@
   /* AI 비서 도구와 그 계산 모듈(내 비서 화면과 같은 파일) — '바로 보기'를 처음 누를 때만 받아요 */
   const TOOL_JS = ['period-core.js?v=3', 'region-core.js?v=5', 'region-facts.js?v=1', 'air-ride.js?v=1', 'plain-words.js?v=23', 'guide-core.js?v=82', 'map-core.js?v=10', 'mine-core.js?v=29', 'rank-core.js?v=11', 'asst-rank.js?v=9', 'asst-trend.js?v=2',
     'asst-cy-scores.js?v=2', 'comm-core.js?v=8', 'trade-list.js?v=10', 'region-stats-core.js?v=2', 'future-core.js?v=2', 'factors-core.js?v=1', 'trackrec-core.js?v=2', 'redev-core.js?v=3', 'redev-contrib-data.js?v=1',
-    'asst-data-tools.js?v=27', 'assistant-hybrid.js?v=101', 'weekly-core.js?v=7', 'temp-core.js?v=1', 'asst-tool-market.js?v=7', 'assistant-tools.js?v=87', 'stats-env.js?v=1'];
+    'asst-data-tools.js?v=27', 'asst-nonres.js?v=12', 'house-yield.js?v=2', 'assistant-hybrid.js?v=101', 'weekly-core.js?v=7', 'temp-core.js?v=1', 'asst-tool-market.js?v=7', 'assistant-tools.js?v=87', 'stats-env.js?v=1'];
   let toolsP = null;
   function loadTools() {
     if (toolsP) return toolsP;
@@ -27,13 +27,18 @@
     return toolsP;
   }
 
-  const S = { kind: 'all', topic: 'all', q: '', code: '', open: '' };
+  const S = { kind: 'all', topic: 'all', q: '', code: '', open: '', st: '' };
+  /* 하나의 통계 찾기 색인(assets/stats-index.js — 지도·첫 화면 찾기 칸과 같은 규칙): 통계 이름·쉬운 별칭·지역·역 이름을 함께 읽어요 */
+  const IXM = root.JDJ_STATS_IX, IXE = IXM ? IXM.build(C) : null;
+  let RDICT = null, FOUND = null;
   const F = {};   // 기준일 계산용 공개 파일
   let regions = [], geo = null, ITEMS = C.ITEMS, runID = 0;
   const qs = new URLSearchParams(root.location.search);
   if (C.KINDS.some(k => k[0] === qs.get('hk'))) S.kind = qs.get('hk');
   if (C.TOPICS.some(k => k[0] === qs.get('ht'))) S.topic = qs.get('ht');
   if (/^\d{5}$/.test(qs.get('code') || '')) S.code = qs.get('code');
+  if (/^[가-힣A-Za-z0-9]{1,20}$/.test(qs.get('st') || '')) S.st = qs.get('st');
+  const SD0 = /^\d{2}$/.test(qs.get('sd') || '') ? qs.get('sd') : '';
   try { if (!S.code) { const m = /^\d{5}$/.exec(root.localStorage.getItem('jdj_stats_g') || ''); if (m) S.code = m[0]; } } catch (e) {}
 
   function region() {
@@ -43,11 +48,12 @@
   }
   function save() {
     const q = new URLSearchParams(root.location.search);
-    ['hk', 'ht', 's'].forEach(k => q.delete(k));
+    ['hk', 'ht', 's', 'st', 'sd'].forEach(k => q.delete(k));
     if (S.kind !== 'all') q.set('hk', S.kind);
     if (S.topic !== 'all') q.set('ht', S.topic);
     if (S.open) q.set('s', S.open);
     if (S.code) q.set('code', S.code);
+    if (S.st && S.open === 'ride') q.set('st', S.st);
     try { root.history.replaceState(root.history.state, '', '?' + q + root.location.hash); } catch (e) {}
   }
 
@@ -55,7 +61,8 @@
   function skeleton(host) {
     host.innerHTML = '<section class="hub" aria-labelledby="hubTitle">'
       + '<div class="hub-hd"><h2 id="hubTitle">집예보 통계 모음</h2><p id="hubIntro">집예보가 모은 부동산 통계를 종류와 주제로 한곳에서 찾아보세요. 숫자는 모두 공공 자료를 그대로 계산한 값이고, 항목마다 실제 자료가 있는 날짜를 함께 적었어요.</p></div>'
-      + '<div class="hub-find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="hubQ" type="search" maxlength="40" autocomplete="off" aria-label="통계 이름으로 찾기" placeholder="통계 이름으로 찾기 (예: 전세가율, 빈집, 공실률)"></div>'
+      + '<div class="hub-find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="hubQ" type="search" maxlength="40" autocomplete="off" aria-label="통계 이름으로 찾기" enterkeyhint="search" placeholder="통계·지역으로 찾기 (예: 강남구 미세먼지, 청약 경쟁률)"></div>'
+      + '<p class="hub-best" id="hubBest" hidden></p>'
       + '<div class="hub-reg"><label>시·도<select id="hubSd" disabled><option value="">불러오는 중</option></select></label><label>시·군·구<select id="hubGu" disabled><option value="">시·도 먼저</option></select></label>'
       + '<p class="hub-regnote" id="hubRegNote">지역을 고르면 바로가기와 바로 보기가 그 지역으로 열려요.</p></div>'
       + '<div class="hub-lab">부동산 종류</div><div class="hub-kinds" id="hubKinds" role="group" aria-label="부동산 종류"></div>'
@@ -99,9 +106,27 @@
   }
   function list() {
     const L = $('hubList'); L.replaceChildren();
-    const got = C.filter(ITEMS, { kind: S.kind, topic: S.topic, q: S.q });
-    $('hubCount').textContent = (S.q ? `'${S.q}' 찾은 통계 ` : '') + got.length + '가지' + (S.kind !== 'all' ? ' · ' + C.kindName(S.kind) : '') + (S.topic !== 'all' ? ' · ' + C.topicName(S.topic) : '');
-    if (!got.length) { L.append(el('p', '찾는 통계가 없어요. 다른 이름(예: 시세, 거래량, 전세, 청약)으로 찾거나 종류를 전체로 바꿔 보세요.', 'hub-none')); return; }
+    let got = C.filter(ITEMS, { kind: S.kind, topic: S.topic, q: S.q });
+    const F0 = S.q && FOUND && FOUND.q === S.q ? FOUND : null;
+    if (F0 && F0.words.length) {
+      const pass = it => (S.kind === 'all' || it.k.indexOf(S.kind) >= 0) && (S.topic === 'all' || it.tp === S.topic);
+      got = F0.hits.map(h => h.it).filter(pass);
+      if (!got.length && F0.hits.length) got = F0.hits.map(h => h.it);   // 고른 종류·주제에 없으면 찾은 것 전부(찾은 통계를 숨기지 않게)
+    } else if (F0) got = C.filter(ITEMS, { kind: S.kind, topic: S.topic });   // 지역·역 이름만 적은 경우: 전부(그 지역으로 열림)
+    const r0 = region();
+    $('hubCount').textContent = (S.q ? `'${S.q}' 찾은 통계 ` : '') + got.length + '가지' + (S.kind !== 'all' ? ' · ' + C.kindName(S.kind) : '') + (S.topic !== 'all' ? ' · ' + C.topicName(S.topic) : '') + (F0 && F0.region && r0 ? ` · ${r0.gn} 기준` : '');
+    if (!got.length) {
+      L.append(el('p', '찾는 통계가 없어요. 다른 이름(예: 시세, 거래량, 전세, 청약)으로 찾거나 종류를 전체로 바꿔 보세요.', 'hub-none'));
+      const sim = F0 && F0.similar.length ? F0.similar : (IXM ? IXM.POPULAR.map(id => ITEMS.find(x => x.id === id)).filter(Boolean).slice(0, 4) : []);
+      if (sim.length) { const sec = el('section', null, 'hgrp hsim'); const h = el('h3', '이런 통계는 어떠세요?'); sec.append(h); const grid = el('div', null, 'hgrid'); sim.forEach(it => grid.append(card(it))); sec.append(grid); L.append(sec); }
+      return;
+    }
+    if (F0 && F0.words.length) {   // 찾은 순서 그대로(가장 잘 맞는 것 먼저) — 주제 묶음 없이
+      const sec = el('section', null, 'hgrp'); const grid = el('div', null, 'hgrid'); got.forEach((it, i) => { const c = card(it); if (i === 0) c.classList.add('hbest'); grid.append(c); }); sec.append(grid); L.append(sec);
+      const more = (F0.more || []).filter(it => got.indexOf(it) < 0).slice(0, 4);
+      if (more.length) { const s2 = el('section', null, 'hgrp hsim'); s2.append(el('h3', '함께 볼 만한 통계')); const g2 = el('div', null, 'hgrid'); more.forEach(it => g2.append(card(it))); s2.append(g2); L.append(s2); }
+      return;
+    }
     C.TOPICS.forEach(([tp, tn]) => {
       const g = got.filter(it => it.tp === tp); if (!g.length) return;
       const sec = el('section', null, 'hgrp'); sec.id = 'hub-' + tp; const h = el('h3', tn); h.append(el('small', g.length + '가지')); sec.append(h);
@@ -120,6 +145,58 @@
     if (sd) sd.g.forEach(x => option(g, x.c, x.n)); g.disabled = !sd;
     if (sd && sd.g.some(x => x.c === S.code)) g.value = S.code;
   }
+  /* ---------- 찾기(지역·역 이름을 함께 읽음) ---------- */
+  function sidoSel(name) { const sd = $('hubSd'); if (!name || !regions.some(x => x.n === name)) return; sd.value = name; fillGu(); }
+  function applyFound(F) {
+    if (F.station) S.st = F.station;
+    const g = F.region; if (!g || !regions.length) return false;
+    const top = F.hits[0] && F.hits[0].it;
+    const code = g.level === 'g' ? g.code : (top && top.u === '시·도' && g.any ? g.any : '');
+    if (code && regions.some(s => s.g.some(x => x.c === code))) {
+      if (code === S.code) return false;
+      S.code = code; sidoSel((regions.find(s => s.g.some(x => x.c === code)) || {}).n); return true;
+    }
+    if (g.level === 'sd') {   // 시·도만 말함: 시·도를 고르고, 다른 시·도의 시·군·구였으면 비움
+      const sd = regions.find(s => s.g.some(x => x.c.slice(0, 2) === g.sd)); if (!sd) return false;
+      if (S.code && sd.g.some(x => x.c === S.code)) return false;
+      S.code = ''; sidoSel(sd.n); return true;
+    }
+    return false;
+  }
+  const ready = it => !it.need || (it.need === 'g' ? !!region() : it.need === 'st' ? !!S.st : true);
+  let tAuto = 0;
+  function runFind(auto) {
+    FOUND = null; clearTimeout(tAuto);
+    if (S.q && IXM && IXE) {
+      FOUND = IXM.find(S.q, { C, R: RDICT, E: IXE });
+      if (applyFound(FOUND)) { regionNote(); try { const r = region(); if (r) root.localStorage.setItem('jdj_stats_g', r.code); } catch (e) {} save(); if (S.open && auto !== 'keep') openView(S.open, false); }
+    }
+    list(); best();
+    /* 하나로 좁혀졌고 바로 볼 수 있는 통계면 열어 둠(타자를 멈춘 뒤) */
+    const H = FOUND && FOUND.hits;
+    if (auto && H && H.length && H[0].it.v && ready(H[0].it) && (H.length === 1 || H[0].s >= H[1].s + 2) && S.open !== H[0].it.id) tAuto = setTimeout(() => openView(H[0].it.id, false), 650);
+  }
+  function hrefOfTop(h) { const r = region(); return IXM.openHref(h.it, r ? Object.assign({ level: 'g' }, r) : (FOUND && FOUND.region), S.st, C, geo, h.layer); }
+  function best() {
+    const B = $('hubBest'); B.replaceChildren();
+    const h = FOUND && FOUND.words.length && FOUND.hits[0]; B.hidden = !h; if (!h) return;
+    const r = region(), where = h.it.need === 'st' ? (S.st ? S.st + '역' : '') : (r && h.it.need === 'g' ? (h.it.u === '시·도' ? r.sdn : r.gn) : '');
+    B.append(el('span', '가장 잘 맞는 통계', 'hb-k'), el('b', h.it.t + (where ? ' · ' + where : '')));
+    if (h.it.v) { const b = el('button', '바로 보기', 'hc-go hc-view'); b.type = 'button'; b.onclick = () => openView(h.it.id, true); B.append(b); }
+    else { const u = hrefOfTop(h); if (u && !/^stats\//.test(u)) { const a = el('a', /^map\//.test(u) ? '지도에서 보기 ›' : '열기 ›', 'hc-go'); a.href = '../' + u; B.append(a); } }
+  }
+  function openTop() {
+    const h = FOUND && FOUND.hits[0]; if (!h) return;
+    if (h.it.v) { openView(h.it.id, true); return; }
+    const u = hrefOfTop(h);
+    if (u && !/^stats\//.test(u)) { root.location.href = '../' + u; return; }
+    const c = doc.querySelector('.hcard[data-id="' + h.it.id + '"]'); if (c) { try { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }
+    if (h.it.need === 'g' && !region()) needRegion(h.it.t);
+  }
+  function regionNote() {
+    const r = region(), n = $('hubRegNote'); n.classList.remove('warn');
+    n.textContent = r ? `${r.sdn} ${r.gn} 기준으로 열어요. 바꾸려면 다시 골라 주세요.` : '지역을 고르면 바로가기와 바로 보기가 그 지역으로 열려요.';
+  }
   function regionChanged() {
     const r = region(), n = $('hubRegNote'); n.classList.remove('warn');
     n.textContent = r ? `${r.sdn} ${r.gn} 기준으로 열어요. 바꾸려면 다시 골라 주세요.` : '지역을 고르면 바로가기와 바로 보기가 그 지역으로 열려요.';
@@ -136,15 +213,21 @@
     const V = $('hubView'), r = region(), my = ++runID;
     V.replaceChildren(); V.hidden = false;
     const hd = el('div', null, 'hv-hd'), x = el('button', '닫기', 'hv-x'); x.type = 'button'; x.onclick = closeView;
-    hd.append(el('h3', it.t + (r && it.need === 'g' ? ' · ' + (it.u === '시·도' ? r.sdn : r.sdn + ' ' + r.gn) : '')), x);
+    hd.append(el('h3', it.t + (r && it.need === 'g' ? ' · ' + (it.u === '시·도' ? r.sdn : r.sdn + ' ' + r.gn) : '') + (it.need === 'st' && S.st ? ' · ' + S.st + '역' : '')), x);
     V.append(hd, el('p', it.d, 'hv-d'));
     if (focus) { try { V.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {} V.focus({ preventScroll: true }); }
     if (it.need === 'g' && !r) { V.append(el('p', '위에서 시·도와 시·군·구를 고르면 바로 보여 드려요.', 'hv-st')); needRegion(''); return; }
+    if (it.need === 'st' && !S.st) {   // 역 이름 묻기(예: 강남역)
+      const f = el('form', null, 'hv-stf'), i = el('input'); i.type = 'search'; i.maxLength = 20; i.placeholder = '역 이름 (예: 강남역)'; i.setAttribute('aria-label', '지하철역 이름');
+      const b = el('button', '보기', 'hc-go'); b.type = 'submit'; f.append(i, b);
+      f.onsubmit = e => { e.preventDefault(); const v = i.value.trim().replace(/\s/g, '').replace(/역$/, ''); if (!v) { i.focus(); return; } S.st = v.slice(0, 20); openView(id, false); };
+      V.append(el('p', '어느 역의 승하차 인원을 볼까요? 서울 시내 역 이름을 넣어 주세요.', 'hv-st'), f); if (focus) i.focus(); return;
+    }
     const st = el('p', '공공 자료를 불러와 계산하고 있어요…', 'hv-st'); st.setAttribute('role', 'status'); V.append(st);
     const K = await loadTools(); if (my !== runID) return;
     if (!K) { st.textContent = '계산 도구를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.'; st.classList.add('err'); toolsP = null; return; }
     if (!C.usable(it, K.T.TOOLS)) { st.textContent = '이 통계는 곧 열려요. 지금은 다른 통계를 먼저 봐 주세요.'; return; }
-    let res = null; try { res = await K.T.run(C.callOf(it.v, r || {}), K.E); } catch (e) { res = null; }
+    let res = null; try { res = await K.T.run(C.callOf(it.v, Object.assign({}, r || {}, { st: S.st })), K.E); } catch (e) { res = null; }
     if (my !== runID) return;
     const m = C.model(res);
     if (!m) { st.textContent = C.whyText(res); st.classList.add('err'); return; }
@@ -176,7 +259,10 @@
     const host = $('statsHub'); if (!host) return;
     skeleton(host);
     $('hubIntro').textContent = `집예보가 모은 부동산 통계 ${ITEMS.length}가지를 종류와 주제로 한곳에서 찾아보세요. 숫자는 모두 공공 자료를 그대로 계산한 값이고, 항목마다 실제 자료가 있는 날짜를 함께 적었어요.`;
-    const q = $('hubQ'); let tq = 0; q.addEventListener('input', () => { clearTimeout(tq); tq = setTimeout(() => { S.q = q.value.trim().slice(0, 40); list(); }, 120); });
+    const q = $('hubQ'); let tq = 0; q.addEventListener('input', () => { clearTimeout(tq); clearTimeout(tAuto); tq = setTimeout(() => { S.q = q.value.trim().slice(0, 40); runFind(true); }, 150); });
+    q.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); clearTimeout(tq); S.q = q.value.trim().slice(0, 40); runFind(false); openTop(); });
+    /* 지역 사전: 법정동 사전(시·도·시·군·구·동 — 지도 찾기 칸과 같은 파일) */
+    if (IXM) J('../assets/bjd.json?v=1').then(b => { if (b && b.g) { RDICT = IXM.regions(b); if (S.q) runFind(false); } });
     $('hubSd').onchange = () => { S.code = ''; fillGu(); regionChanged(); };
     $('hubGu').onchange = () => { S.code = $('hubGu').value; regionChanged(); };
     chips(); list();
@@ -184,11 +270,17 @@
     Promise.all([J(DATA + 'land/index.json'), J('../assets/map-geo.json')]).then(([d, g]) => {
       geo = g;
       const SHORT = { 서울특별시: '서울', 부산광역시: '부산', 대구광역시: '대구', 인천광역시: '인천', 광주광역시: '광주', 대전광역시: '대전', 울산광역시: '울산', 세종특별자치시: '세종', 경기도: '경기', 강원특별자치도: '강원', 충청북도: '충북', 충청남도: '충남', 전북특별자치도: '전북', 전라북도: '전북', 전라남도: '전남', 전남광주통합특별시: '전남광주', 경상북도: '경북', 경상남도: '경남', 제주특별자치도: '제주' };
+      if (IXM && !RDICT && d && d.sido) RDICT = IXM.regions(d);
       regions = ((d && d.sido) || []).filter(s => s && typeof s.n === 'string' && Array.isArray(s.g)).map(s => ({ n: s.n, s: SHORT[s.n] || '', g: s.g.filter(x => x && /^\d{5}$/.test(String(x.c)) && typeof x.n === 'string').map(x => ({ c: String(x.c), n: x.n })) })).filter(s => s.g.length);
       const sd = $('hubSd'); sd.replaceChildren(); option(sd, '', '시·도 선택'); regions.forEach(s => option(sd, s.n, s.n)); sd.disabled = !regions.length;
-      const r0 = regions.find(s => s.g.some(x => x.c === S.code)); if (r0) sd.value = r0.n; else S.code = '';
+      const r0 = regions.find(s => s.g.some(x => x.c === S.code)); if (r0) sd.value = r0.n; else { S.code = ''; const s1 = SD0 && regions.find(s => s.g.some(x => x.c.slice(0, 2) === SD0)); if (s1) sd.value = s1.n; }
       fillGu(); regionChanged();
-      const s0 = qs.get('s'); if (s0 && ITEMS.some(x => x.id === s0 && x.v)) openView(s0, true);
+      const s0 = qs.get('s'), i0 = s0 && ITEMS.find(x => x.id === s0);
+      if (i0 && i0.v) openView(s0, true);
+      else if (i0) {   // 다른 화면 찾기 칸에서 고른 통계 카드: 그 카드로 내려가 표시(지역이 필요하면 지역 고르기 안내)
+        const c = doc.querySelector('.hcard[data-id="' + s0 + '"]'); if (c) { c.classList.add('hbest'); try { c.scrollIntoView({ block: 'center' }); } catch (e) {} }
+        if (i0.need === 'g' && !region()) needRegion(i0.t);
+      }
     });
     /* 기준일: 작은 공개 파일만(합쳐 약 60KB 압축). 받는 대로 다시 그림 */
     let left = Object.keys(C.DATE_FILES).length;
