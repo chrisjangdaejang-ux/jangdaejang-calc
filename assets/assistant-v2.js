@@ -288,9 +288,11 @@
       const noTools = !!(o.noTools && o.noTools());
       /* 실패하면 바로 예전 경로로 넘기지 않고(대표 검토 12/25 — 다른 AI 조언 ②): ① 같은 v2 를 짧게 쉬고 한 번 더 ② 다른 모델(luna↔sol)로 v2 ③ 그래도 안 되면 v1.
          다시 해 볼 만한 실패(서버 오류·시간 초과·도구 왕복 초과·빈 답·숫자 검사로 다 빠짐)만 — 한도·예산·꺼짐은 바로 넘김. 시도마다 원인 코드를 trace.v2try 에 */
+      /* 숫자 참조 구조 시험 켜기(기본 꺼짐): 주소 ?v2ref=1 · 기기 jdj_v2ref=1 · 만들 때 o.ref */
+      const REFON = !!o.ref || (() => { try { return /[?&]v2ref=1/.test(String(root.location && root.location.search || '')) || (root.localStorage && root.localStorage.getItem('jdj_v2ref') === '1'); } catch (e) { return false; } })();
       const RETRY_WHY = { fail: 1, timeout: 1, rounds: 1, bad: 1, empty: 1, num: 1, error: 1 }, tries = [];
       const once = async tier => { used.length = 0; Object.keys(used0).forEach(k => { delete used0[k]; });
-        try { return gw && gw.chat ? await gw.chat({ mode: 'v2', noTools, ctx: noTools ? '' : ctx, text: t, turns, pending: null, tools: noTools ? [] : (T ? T.NAMES : []), today: E.today, hq: '', known: '', ctab: '', pre: [], tier: tier || undefined }, run) : null; } catch (e) { return { ok: false, why: 'error' }; } };
+        try { return gw && gw.chat ? await gw.chat({ mode: 'v2', noTools, ctx: noTools ? '' : ctx, text: t, turns, pending: null, tools: noTools ? [] : (T ? T.NAMES : []), today: E.today, hq: '', known: '', ctab: '', pre: [], tier: tier || undefined, ref: REFON || undefined }, run) : null; } catch (e) { return { ok: false, why: 'error' }; } };
       const bad = x => !x || !x.ok || !String(x.text || '').trim();
       r = await once();
       if (bad(r) && gw && gw.chat) {
