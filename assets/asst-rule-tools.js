@@ -24,7 +24,7 @@
     station: ['가까운 지하철역', '단지에서 가까운 지하철역과 직선 거리·걸어서 걸리는 시간(추정). 예: "은마 근처 지하철역"'],
     home: ['조건으로 집 찾기', '지역·주택 종류·거래·예산·방 수·욕실·주차·준공 연도 조건으로 실거래 단지 찾기(방 수는 확인된 것만). 예: "청담동 방 4개 아파트 매매 30억 이하"'],
     info: ['제도·용어 안내', '세금·대출·청약·임대차 제도와 용어의 공식 안내(법 조문·공식 출처). 예: "DSR이 뭐예요", "토지거래허가구역이 뭐야"'],
-    calc: ['집예보 계산기', '종부세·재산세·증여세·상속세·중개보수·DSR·청약 가점·전세 안전·갈아타기·내 집 마련 예산 계산(취득세·양도세·대출 한도 금액은 계산표가 나오는 acq_tax·transfer_tax·loan_limit 로 — 오피스텔·상가·건물·토지 취득세도 acq_tax kind). 사용자가 준 숫자로 하는 계산도 반드시 이 도구로(직접 계산·지어내기 금지): 식 "4억 2,400만 원 ÷ 0.9956", 월 상환액 "대출 5억 20년 원리금균등 연 5%·6%", 산출세액 "상속세 과세표준 10억", 법정상속분 "배우자와 자녀 2명 9억", 매입가 상한 "현금 4억 취득비 2% 대출 2억·3억", 본전 매도가, 버틸 기간 "2억 ÷ 월 200만 원", 수익률 "월세 1,200만 매매가 72억", 평·㎡ 환산, 월세 전환 "전세 13억 5천 보증금 1억 연 4%·5%". 예: "증여세 10억 아파트 성년 자녀 한 명"'],
+    calc: ['집예보 계산기', '종부세·재산세·증여세·상속세·중개보수·DSR·청약 가점·전세 안전·갈아타기·내 집 마련 예산 계산(취득세·양도세·대출 한도 금액은 계산표가 나오는 acq_tax·transfer_tax·loan_limit 로 — 오피스텔·상가·건물·토지 취득세도 acq_tax kind). 사용자가 준 숫자로 하는 계산도 이 도구로(직접 계산·지어내기 금지): 식 "4억 2,400만 원 ÷ 0.9956", 월 상환액 "대출 5억 20년 원리금균등 연 5%·6%", 산출세액 "상속세 과세표준 10억", 법정상속분 "배우자와 자녀 2명 9억", 매입가 상한 "현금 4억 취득비 2% 대출 2억·3억", 본전 매도가, 버틸 기간 "2억 ÷ 월 200만 원", 수익률 "월세 1,200만 매매가 72억 취득세 3억 포함", 평·㎡ 환산, 월세 전환 "전세 13억 5천 보증금 1억 연 4%·5%". 예: "증여세 10억 아파트 성년 자녀 한 명"'],
     news: ['뉴스·금리·오늘 거래', '오늘·최근 부동산 뉴스(여러 언론이 다룬 순), 한국은행 기준금리·주담대 평균 금리·은행별 전세대출 금리, 오늘 공개된 전국 신고가·거래 건수. 예: "오늘 부동산 뉴스", "기준금리 얼마"']
   };
   const won = v => { const m = Math.round(+v || 0), e = Math.floor(m / 10000), r = m % 10000; return e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`; };
@@ -310,8 +310,12 @@
     const rentM = ms.find(x => /(월세|월\s*임대료|임대료|월\s*수입)\s*(?:는|은|이|가)?\s*(?:약\s*|합계\s*|총\s*)?$/.test(ctxOf(q, x, 10)));
     const rentY = ms.find(x => /(연세|연\s*임대료|연\s*수입|1년\s*임대료|연간\s*임대료)\s*(?:는|은|이|가)?\s*(?:약\s*)?$/.test(ctxOf(q, x, 10)));
     const dep = ms.find(x => /보증금\s*(?:은|는|이|가)?\s*(?:약\s*)?$/.test(ctxOf(q, x, 8)));
-    const price = ms.filter(x => x !== rentM && x !== rentY && x !== dep && (/(매매|매도|매입|가격|희망가|시세|호가|매가|집값|낙찰)\S{0,4}\s*(?:가|는|은|이)?\s*(?:약\s*)?$/.test(ctxOf(q, x, 12)) || /^\s*(?:원)?\s*(?:에|짜리|이면|면|인|에\s*사|에\s*산)/.test(q.slice((x.i || 0) + x.s.length, (x.i || 0) + x.s.length + 6)))).sort((a, b) => b.v - a.v)[0];
+    /* 취득세·부대비용(engine #333 N-2 재현: '취득세 포함 시 실투자금 수익률?'에 720/14500 — 취득세 690만을 빼먹음. 맞는 식 725 ÷ (15,000 − 500 + 690)) */
+    const acqC = ms.find(x => x !== rentM && x !== rentY && x !== dep && /(취득세|취득\s*비용|부대\s*비용|세금\s*등|취득세\s*등)\S{0,6}\s*(?:는|은|이|가)?\s*(?:합계\s*|약\s*|총\s*)?$/.test(ctxOf(q, x, 12)));
+    const price = ms.filter(x => x !== rentM && x !== rentY && x !== dep && x !== acqC && (/(매매|매도|매입|가격|희망가|시세|호가|매가|집값|낙찰)\S{0,4}\s*(?:가|는|은|이)?\s*(?:약\s*)?$/.test(ctxOf(q, x, 12)) || /^\s*(?:원)?\s*(?:에|짜리|이면|면|인|에\s*사|에\s*산)/.test(q.slice((x.i || 0) + x.s.length, (x.i || 0) + x.s.length + 6)))).sort((a, b) => b.v - a.v)[0];
     if (!price || !(rentM || rentY)) return null;
+    /* '월세 60만 4천' = 60.4만 원(금액 읽기가 '4천'을 따로 4천만 원으로 읽음 — N-2 재현 725만 대신 720만) */
+    if (rentM) { const tail = /^\s*(\d)\s*천\s*(?:원)?/.exec(q.slice((rentM.i || 0) + rentM.s.length)); if (tail && rentM.v < 1000) rentM.v = Math.round((rentM.v + +tail[1] / 10) * 10) / 10; }
     /* 뒤에서 고친 월세('월세 400으로 수정할게' — 앞 대화를 이어 붙인 질문에서 처음 월세 300을 쓰던 것, #367 12/21 CG04 consult_topic) */
     const cm = [...q.matchAll(/월세\s*(?:를|는|은)?\s*(\d{2,4})\s*(?:만\s*원?)?\s*(?:으로|로)\s*(?:수정|바꿔|바꾸|변경|정정|고칠|고쳐|할게|올려|내려)/g)].pop();
     const rentFix = cm && !rentY && rentM && +cm[1] > 0 && +cm[1] !== rentM.v ? +cm[1] : 0;
@@ -325,7 +329,14 @@
       return res(`공실 ${vac}개월이면 연 임대료 ${wonX(eff)} ÷ ${wonX(price.v)} = 수익률 ${pct(eff / price.v)}`, nums, [`공실 반영 연 임대료 = ${rentM && !rentY ? `월 ${wonX(rentM.v)} × ${12 - vac}개월` : `${wonX(yr)} × ${12 - vac}/12`} = ${wonX(eff)}`, `수익률 = ${wonX(eff)} ÷ ${wonX(price.v)} = ${pct(eff / price.v)}`, `공실 없을 때 = ${pct(yr / price.v)}`], '세금·관리비·대출이자를 빼기 전이에요. 공실 동안 관리비를 집주인이 내면 실제 수익은 더 낮아요.'); }
     const nums = [{ k: '단순 수익률', v: pct(yr / price.v), s: `연 임대료 ${wonX(yr)} ÷ 매매가 ${wonX(price.v)}` }], basis = [`단순 수익률 = 연 임대료 ${wonX(yr)}${rentM && !rentY ? `(월 ${wonX(rentM.v)} × 12)` : ''} ÷ ${wonX(price.v)} = ${pct(yr / price.v)}`];
     if (dep && dep.v < price.v) { nums.push({ k: '보증금 뺀 실투자금 기준', v: pct(yr / (price.v - dep.v)), s: `연 임대료 ÷ (매매가 − 보증금 ${wonX(dep.v)})` }); basis.push(`실투자금 기준 = ${wonX(yr)} ÷ ${wonX(price.v - dep.v)} = ${pct(yr / (price.v - dep.v))}`); }
-    return res(`연 임대료 ${wonX(yr)} ÷ ${wonX(price.v)} = 단순 수익률 ${pct(yr / price.v)}`, nums, basis, '세금·관리비·공실·대출이자를 빼기 전의 단순 수익률이에요. 취득세·중개보수를 매매가에 더하면 조금 낮아져요.');
+    /* 취득세 포함: 말한 금액이 있으면 그 값, 없고 주택 아닌 종류(오피스텔·상가·건물·토지)를 말했으면 4.6%(지방세법 제11조 제1항 제7호 나목 + 지방교육세·농특세) — 주택은 세율이 집 수·값마다 달라 금액을 받아야 함 */
+    const nonH = /(오피스텔|상가|건물|꼬마|토지|땅|지식산업|사무실)/.test(q), wantAcq = /취득세|부대\s*비용|취득\s*비용|총\s*투자/.test(q);
+    const acqV = acqC && acqC.v > 0 ? acqC.v : wantAcq && nonH ? Math.round(price.v * 0.046) : 0;
+    if (acqV > 0) { const inv = price.v - (dep && dep.v < price.v ? dep.v : 0) + acqV, ac = acqC ? `취득세 등 ${wonX(acqV)}` : `취득세 등 ${wonX(acqV)}(주택 외 4.6% 어림)`;
+      nums.unshift({ k: '취득세 포함 실투자금 수익률', v: pct(yr / inv), s: `연 임대료 ${wonX(yr)} ÷ (매매가 ${wonX(price.v)}${dep && dep.v < price.v ? ` − 보증금 ${wonX(dep.v)}` : ''} + ${ac}) = ${wonX(yr)} ÷ ${wonX(inv)}` });
+      basis.push(`취득세 포함 실투자금 = ${wonX(price.v)}${dep && dep.v < price.v ? ` − ${wonX(dep.v)}` : ''} + ${wonX(acqV)} = ${wonX(inv)} → ${wonX(yr)} ÷ ${wonX(inv)} = ${pct(yr / inv)}`);
+      return res(`취득세까지 넣으면 ${wonX(yr)} ÷ ${wonX(inv)} = 수익률 ${pct(yr / inv)}`, nums, basis, '세금·관리비·공실·대출이자를 빼기 전이에요. 중개보수·법무사 비용까지 넣으면 조금 더 낮아져요.'); }
+    return res(`연 임대료 ${wonX(yr)} ÷ ${wonX(price.v)} = 단순 수익률 ${pct(yr / price.v)}`, nums, basis, wantAcq ? '취득세는 넣지 않았어요 — 주택 취득세는 집 수·값·지역에 따라 1~12%로 달라, 취득세 금액(취득세 계산 결과)을 알려 주시면 넣어 다시 계산해요. 세금·관리비·공실·대출이자를 빼기 전 수익률이에요.' : '세금·관리비·공실·대출이자를 빼기 전의 단순 수익률이에요. 취득세·중개보수를 매매가에 더하면 조금 낮아져요.');
   }
   function areaCard(q) {
     const hasP = /평(?!가|균|형\s*별|일|소|택|창|면도)/.test(q), hasM = /(㎡|m²|m2|제곱\s*미터|제곱미터|헤베)/i.test(q);
