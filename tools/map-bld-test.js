@@ -66,7 +66,7 @@ check('지목을 적으면 그 지목 거래가 있는 곳만', MB.find(li, P('�
 
 /* ③ 화면 연결 */
 const map = read('map/index.html'), bm = read('assets/bldmap.js'), sw = read('sw.js');
-check('지도: map-bld.js·map-stats.js 불러오고 sw 미리 저장 판 같음', /map-bld\.js\?v=2/.test(map) && /trade-list\.js\?v=\d+/.test(map) && /map-stats\.js\?v=3/.test(map) && sw.includes("'./assets/map-bld.js?v=2'") && sw.includes("'./assets/map-stats.js?v=3'"));
+check('지도: map-bld.js·map-stats.js 불러오고 sw 미리 저장 판 같음', /map-bld\.js\?v=3/.test(map) && /trade-list\.js\?v=\d+/.test(map) && /map-stats\.js\?v=3/.test(map) && sw.includes("'./assets/map-bld.js?v=3'") && sw.includes("'./assets/map-stats.js?v=3'"));
 check('종류 줄 상가·건물·토지는 같은 지도(다른 지도로 옮기지 않음)', K.KINDS.filter(k => k.href).length === 0 && K.kindOk('bld') && K.kindOk('land'));
 check('전체·상가·건물·토지 보기에 동 요약 넣음(bShow·kInView)', /const bShow = \(\) =>/.test(map) && /if \(bShow\(\)\) \{ const bp = bPad\(bb\); for \(const g in BF\)/.test(map));
 check('검색: 상가·건물·토지 찾기(bldSearch) → 누르면 그 동으로 이동·카드', /const bq = bldSearch\(q\), bh = bldRows\(bq\)/.test(map) && /button\[data-bk\][\s\S]{0,400}MAP\.setView\(it\.lat, it\.lng, 15\); openBldCard\(it, q\)/.test(map));

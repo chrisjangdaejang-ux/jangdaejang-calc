@@ -113,6 +113,8 @@
     const none = { main: '', old: '', at: '', v: 0 };
     if (deal && deal !== 's') return none;
     const C = B();
+    if (it.cb) { const st = it.st || {}; return st.um != null ? { main: `${it.n.toLocaleString('ko-KR')}건 · 전용 3.3㎡당 ${C.shortWon(st.um)}`, old: '', at: '', v: st.um }   // 구분상가 건물(집합) — 최근 3년, 지분 뺀 3건부터
+      : st.lastAmt ? { main: `${it.n.toLocaleString('ko-KR')}건 · 최근 ${C.shortWon(st.lastAmt)}`, old: '', at: '', v: st.lastAmt } : none; }
     if (it.kind === 'bld') return { main: `${it.n.toLocaleString('ko-KR')}건${it.um ? ` · ${it.um.t} 3.3㎡당 ${C.shortWon(it.um.v)}` : it.med != null ? ' · 가운데 ' + C.shortWon(it.med) : ''}`, old: '', at: '', v: it.um ? it.um.v : it.med || 0 };
     if (it.kind === 'land') return { main: `${it.n.toLocaleString('ko-KR')}건${it.top ? ` · ${it.top.j} 3.3㎡당 ${C.landPrice(it.top.v, 'p')}` : ''}`, old: '', at: '', v: it.top ? it.top.v : 0 };
     return none;
@@ -175,7 +177,7 @@
       const sub = [r.zone, m2(r.area) ? '토지 ' + m2(r.area) : '', r.um != null ? '㎡당 ' + manTxt(r.um) : '', r.up != null ? '3.3㎡당 ' + manTxt(r.up) : ''].filter(Boolean).join(' · ');
       return `<li><div class="bl-a"><span>${escH(top)}</span><b>${escH(C.won(r.amt))}</b></div><div class="bl-s">${escH(sub)}${tags}</div></li>`;
     }
-    const top = [C.fmtDate(r.date), r.ind ? '공장·창고' : r.type, r.use, r.floor != null ? r.floor + '층' : '', r.ri].filter(Boolean).join(' · ');
+    const top = [C.fmtDate(r.date), r.ind ? '공장·창고' : r.type, r.jibun ? (r.ri ? r.ri + ' ' : '') + r.jibun + '번지' : r.ri, r.use, r.floor != null ? r.floor + '층' : ''].filter(Boolean).join(' · ');   // 구분상가는 국토교통부가 지번을 공개 — 지번 표시(통건물·공장은 가려져 없음)
     const area = r.k === 'g' ? [m2(r.land) ? '대지 ' + m2(r.land) : '', m2(r.area) ? '연면적 ' + m2(r.area) : ''].filter(Boolean).join(' · ') : (m2(r.area) ? '전용 ' + m2(r.area) : '');
     const unit = r.um != null ? `${r.k === 'g' ? '대지 ' : '전용 '}㎡당 ${manTxt(r.um)} · 3.3㎡당 ${manTxt(r.up)}` : '';
     const sub = [r.zone, area, unit].filter(Boolean).join(' · ');

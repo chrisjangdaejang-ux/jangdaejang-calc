@@ -19,9 +19,32 @@
     return ex && ex.region && ex.region.code && /^\d{5}$/.test(ex.region.code) ? ex.region.code : '';
   }
 
+  const CBm = E => (E && E.CBLD) || root.JDJ_CBLD || req('./comm-bldg.js');
+  /* 구분상가 건물 하나(대표 12/26 05:02 '지번을 가지고 있는 구분상가는 정확한 정보를') — 지도 구분상가 건물 카드와 같은 자료(comm/{구}.json units)·같은 계산(assets/comm-bldg.js stat) */
+  async function commBldg(a, E, code) {
+    const CB = CBm(E); if (!CB) return null;
+    const [doc, offi] = await Promise.all([Promise.resolve(E.loadNR('comm', code)).catch(() => null), Promise.resolve(E.loadNR('offi', code)).catch(() => null)]);
+    if (!doc || !Array.isArray(doc.units)) return null;
+    const names = new Map(); for (const u of (offi && offi.units) || []) if (u && u.d && u.j && u.n) names.set(u.d + '|' + u.j, { name: u.n });
+    const list = CB.buildings(doc, code, names), q = `${a.dong ? a.dong + ' ' : ''}${a.bldg}`, hit = CB.find(list, q);
+    if (!hit.length) return { ok: false, why: 'nomatch', value: { msg: `'${q}' 구분상가(집합건물) 거래를 찾지 못했어요 — 통건물·공장은 국토교통부가 지번을 가려 건물로는 찾을 수 없어요` } };
+    const b = hit[0], st = b.st, ttl = CB.title(b) + (b.name ? `(${b.dong} ${b.jibun})` : '');
+    const R = CB.rows(b), recent = R.slice(0, 5), span = `${dot(st.first)}~${dot(st.last)} 계약`;
+    const head = st.um != null ? `${ttl} 구분상가(집합건물) 시세 — 전용 3.3㎡당 가운데값 ${won(st.um)}(일반 거래 ${st.np}건 기준 · ${span}) · 최근 거래 ${dot(st.last)} ${won(st.lastAmt)}`
+      : `${ttl} 구분상가(집합건물) — 최근 3년 일반 거래가 ${st.np}건뿐이라 가운데값을 내지 않았어요 · 최근 거래 ${dot(st.last)} ${won(st.lastAmt)}`;
+    const line = r => `${dot(r.date)} · ${r.floor != null ? r.floor + '층 · ' : ''}전용 ${sq(r.area)}㎡ — ${won(r.amt)}${r.up ? ` (3.3㎡당 ${won(r.up)})` : ''}${r.share ? ' · 지분' : ''}${r.direct ? ' · 직거래' : ''}`;
+    return { ok: true, value: { place: ttl, kind: 'c', kind_t: KIND_T.c, bldg: { dong: b.dong, jibun: b.jibun, name: b.name || '' }, unit_med: st.um != null ? Math.round(st.um) : null, unit_basis: '전용', total_med: st.tmed != null ? Math.round(st.tmed) : null,
+        n: st.np, n_all: st.n, span, last: st.last, last_amt: st.lastAmt, head, rows: recent.map(line), same_as_map: '지도 구분상가 건물 카드와 같은 자료·같은 계산', others: hit.slice(1, 4).map(x => CB.title(x) + ' ' + x.dong + ' ' + x.jibun) },
+      tbl: { cap: `${ttl} 최근 호실 거래 ${recent.length}건`, head: ['계약일', '층', '전용㎡', '거래가', '전용 3.3㎡당'], rows: recent.map(r => [dot(r.date) + (r.share ? ' (지분)' : ''), r.floor != null ? r.floor + '층' : '-', sq(r.area), won(r.amt), r.up ? won(r.up) : '-']) },
+      basis: [head, '국토교통부 상업업무용 매매 실거래(집합) · 최근 3년 · 직거래 포함·지분 거래 제외 · 3.3㎡당 = 금액 ÷ 전용면적 × 3.3058'],
+      asOf: `국토교통부 상업업무용 부동산 매매 실거래 · 자료 ${String(doc.to || '').slice(0, 4)}.${String(doc.to || '').slice(4, 6)}까지 · 구분상가는 국토교통부가 지번을 공개해요`,
+      assume: ['같은 건물이라도 층·호실 크기에 따라 값 차이가 커요'], src: [{ t: '국토교통부 실거래가 공개시스템(상업업무용)', url: 'https://rt.molit.go.kr/' }] };
+  }
+
   async function commPrice(a, E) {
     const C = BC(E); if (!C || !E || !E.loadNR) return { ok: false, why: 'nodata' };
     const code = await codeOf(a, E);
+    if (code && a.bldg) { const r = await commBldg(a, E, code); if (r) return r; }
     if (!code) return { ok: false, why: 'need', need: ['region'], ask: { key: 'region', t: '어느 시·군·구(동)의 상가·건물 시세를 볼까요?', why: '이걸 여쭤보는 이유: 상가 값은 구·동마다 몇 배씩 달라요' } };
     const doc = await Promise.resolve(E.loadNR('bmap', code)).catch(() => null);
     if (!doc) return { ok: false, why: 'nodata', value: { msg: '이 지역 상가·건물 거래 자료를 불러오지 못했어요' } };
@@ -58,11 +81,11 @@
 
   const DEFS = {
     comm_price: { t: '상가·건물 시세(대표값) — 3.3㎡당 가운데값·기간·건수 + 최근 거래 한 건씩',
-      d: "'○○ 상가 시세·상가 얼마·사무실 시세·꼬마빌딩 시세'처럼 상가·건물 값을 물으면 이 도구(거래가 높은 순 순위 nonres_rank 가 아님). 지도 상가·건물 말풍선과 같은 기준. region 시·군·구, dong 동(말했을 때만), type shop 구분상가·사무실 · building 통건물(말했을 때만). 답 첫 문장에 3.3㎡당 가운데값·기간·건수, 근거로 최근 거래를 rows 그대로(지번 없음).",
-      args: { region: { type: 'str' }, code: { type: 'code' }, dong: { type: 'str', max: 12 }, type: { type: 'enum', opts: ['shop', 'building'] } },
+      d: "'○○ 상가 시세·상가 얼마·사무실 시세·꼬마빌딩 시세'처럼 상가·건물 값을 물으면 이 도구(거래가 높은 순 순위 nonres_rank 가 아님). 지도 상가·건물 말풍선과 같은 기준. region 시·군·구, dong 동(말했을 때만), type shop 구분상가·사무실 · building 통건물(말했을 때만). 답 첫 문장에 3.3㎡당 가운데값·기간·건수, 근거로 최근 거래를 rows 그대로(지번 없음). 구분상가(집합건물) 건물 이름이나 지번('역삼동 ○○○-○ 상가', '○○타워 상가 시세')을 말하면 bldg 에 그 이름·지번(동은 dong) — 그 건물 호실 거래·전용 3.3㎡당 가운데값·최근 거래(지도 구분상가 건물 카드와 같음). 통건물·공장은 국토교통부가 지번을 가려 건물 단위가 없어요.",
+      args: { region: { type: 'str' }, code: { type: 'code' }, dong: { type: 'str', max: 12 }, type: { type: 'enum', opts: ['shop', 'building'] }, bldg: { type: 'str', max: 30 } },
       run: commPrice }
   };
-  const API = { DEFS, commPrice };
+  const API = { DEFS, commPrice, commBldg };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_XCOMM = API;
 })(typeof window !== 'undefined' ? window : globalThis);
