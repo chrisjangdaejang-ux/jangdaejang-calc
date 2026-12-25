@@ -124,7 +124,7 @@
   const SPK = { multi: '다자녀', new: '신혼부부', first: '생애최초', old: '노부모 부양', baby: '신생아', inst: '기관추천', reloc: '이전기관', youth: '청년' };
   async function cySpecial(a, E) {
     let J = null; try { J = E && E.loadAux ? await E.loadAux('chungyak/special') : null; } catch (e) { J = null; }
-    if (!J || !J.rows) return { ok: false, why: 'nodata', value: { msg: '특별공급 유형별 신청 자료는 수집을 시작하는 중이에요(청약홈 특별공급 신청현황) — 아직 없다고 밝히고 청약홈 경쟁률 화면을 안내하세요' } };
+    if (!J || !J.rows) return { ok: false, why: 'nodata', value: { msg: '특별공급 유형별 신청·경쟁률 자료는 아직 집예보에 들어오지 않았어요(청약홈 특별공급 신청현황 — 받는 중). 그동안은 청약홈 경쟁률 화면에서 확인해 주세요.', links: [{ t: '청약홈 청약 경쟁률', href: 'https://www.applyhome.co.kr/' }] } };   /* 통계 모음 화면에 그대로 보여서 비서용 지시문('밝히고 … 안내하세요')을 사용자 문장으로(12/25 운영 확인) */
     const nm = String(a.name || '').replace(/\s/g, ''), ids = Object.keys(J.rows).filter(no => (a.no && no === String(a.no)) || (nm && String((J.meta[no] || {}).n || '').replace(/\s/g, '').indexOf(nm) >= 0) || (a.region && String((J.meta[no] || {}).ad || '').indexOf(String(a.region)) >= 0));
     if (!a.no && !a.name && !a.region) return { ok: false, why: 'need', need: ['name'], ask: { key: 'name', t: '어느 단지(공고) 특별공급 경쟁률을 볼까요?', why: '이걸 여쭤보는 이유: 특별공급 경쟁률은 단지·주택형·유형마다 달라요' } };
     if (!ids.length) return { ok: false, why: 'notfound', value: { msg: '이 조건의 공고가 특별공급 신청 자료에 없어요' } };
