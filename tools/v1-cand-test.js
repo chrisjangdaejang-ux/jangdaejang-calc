@@ -3,7 +3,7 @@
 const HY = require('../assets/assistant-hybrid.js'), T = require('../tax/tax-engine.js');
 let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 600) : ''); } };
 (async () => {
-  const items = [{ apt: '대림', dong: '좌동', code: '26350', area: 59.9, price: 45000, jr_pct: 60.2 }, { apt: '대동타운', dong: '좌동', code: '26350', area: 59.4, price: 42000, jr_pct: 54 }, { apt: '두산1차', dong: '반여동', code: '26350', area: 59.8, price: 39000, jr_pct: 55 }];
+  const items = [{ apt: '대림', dong: '좌동', code: '26350', area: 59.9, price: 45000, jr_pct: 60.2, trades6: 9 }, { apt: '대동타운', dong: '좌동', code: '26350', area: 59.4, price: 42000, jr_pct: 54, trades6: 16 }, { apt: '두산1차', dong: '반여동', code: '26350', area: 59.8, price: 39000, jr_pct: 55 }];
   const reqs = []; const calls = [];
   let step = 0;
   const gw = { cfg: { on: true, provider: 'server' }, state: { srvLive: true }, adapter: () => ({ ready: () => true }), plan: async () => ({ ok: false }),
@@ -19,6 +19,7 @@ let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console
   const ct = String((reqs[1] || {}).ctab || '');
   t(/후보 전세가율 낮은 순\(표와 같은 값[^)]*\): 대동타운 54% < 두산1차 55% < 대림 60\.2%/.test(ct), '다음 턴 조건표에 표 값 그대로 전세가율 순위', ct.slice(0, 400));
   t(/대동타운\(좌동 · 전용 59\.4㎡/.test(ct), '후보 이름·동·전용면적', ct.slice(0, 300));
+  t(/거래 많은 순\(표와 같은 값\): 대동타운 16건 > 대림 9건/.test(ct), '후보 6개월 거래 많은 순', ct.slice(0, 500));
   console.log(`v1-cand: ${ok} ok, ${bad} fail`);
   if (bad) process.exit(1);
 })();
