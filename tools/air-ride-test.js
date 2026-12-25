@@ -22,7 +22,10 @@ const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('실패: ' +
   check("air: '실시간' 말 없음(화면 문구 규칙)", !/실시간/.test(JSON.stringify(r)));
   /* 12/25: 기준 줄 = 보여 준 측정소 줄의 측정 시각(파일 전체 시각 AIR.at 이 아님 — 측정소 줄 05:00 인데 기준 06:00 으로 나가던 것) */
   const shown = (r.value.rows || []).map(x => (/\) (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) —/.exec(x[0]) || [])[1]).filter(Boolean).sort();
-  check('air: 기준 줄 시각 = 측정소 줄 시각', shown.length && (shown[0] === shown[shown.length - 1] ? r.asOf === `${shown[0]} 측정` : r.asOf === `${shown[0]} ~ ${shown[shown.length - 1]} 측정(측정소마다 다름)`), [r.asOf, shown, AIR.at]);
+  const got = s => AIR.at && AIR.at !== shown[shown.length - 1] ? `${s} · ${AIR.at} 받은 자료` : s;   /* #647: 받은 시각이 측정 시각과 다르면 따로 */
+  check('air: 기준 줄 시각 = 측정소 줄 시각(받은 시각이 다르면 따로)', shown.length && (shown[0] === shown[shown.length - 1] ? r.asOf === got(`${shown[0]} 측정`) : r.asOf === got(`${shown[0]} ~ ${shown[shown.length - 1]} 측정(측정소마다 다름)`)), [r.asOf, shown, AIR.at]);
+  const AIR2 = Object.assign({}, AIR, { at: '2099-01-01 15:00' }), r9 = await TL.run({ tool: 'public_stats', args: { topic: 'air', code: '11680' } }, Object.assign({}, E, { loadAux: async p => p === 'air/now' ? AIR2 : null }));
+  check('air: 자료 받은 시각이 측정 시각과 다르면 측정 시각을 앞에', r9.ok && / 측정(\(측정소마다 다름\))? · 2099-01-01 15:00 받은 자료$/.test(r9.asOf) && r9.asOf.indexOf(shown[0]) === 0, r9.asOf);
   /* ② 위치 없는 측정소도 이름으로 */
   const xr = AIR.s.find(x => x[4] === 'x');
   const r2 = await TL.run({ tool: 'public_stats', args: { topic: 'air', station: xr[0], region: xr[1] } }, E);
