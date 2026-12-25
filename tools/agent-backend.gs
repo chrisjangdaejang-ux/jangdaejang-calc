@@ -7,6 +7,7 @@
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
  * v231 변경 요약 한 줄(12/26 남은 점 3가지 — 생활권 이름·전세 끼고 사기·시·도 다가구 월세): LLM_SYS 규칙 59(생활권 이름은 region 에 그대로 → 화면이 법정동으로·place_note, 전세 끼고 사면 closing_costs(price·jeonse) 숫자 표, 시·도 다가구 월세는 구·군별 가운데값 먼저, 시세 첫 문장에 최근 계약일, 구분상가는 지번·건물 이름으로 lot_lookup). 비용 변화 없음. 되돌리기: 앞 판(#677 v229·#660 v230 뒤).
+ * v230 변경 요약 한 줄(대표 12/26 05:02 '개인정보처리방침 지금 바로 적용 · 2번 그렇게' — calc #654·#660): 고객 제보 목록 rptList 는 접수번호·유형·화면 이름만 내보냄(글·캡처·마지막 질문·앱 버전·화면 폭은 서버에만 90일), 캡처 내려받기(shot) 없앰.
  * v229 변경 요약 한 줄(12/26 운영 24턴 시험 2회 — 송도 오피스텔·영도 빌라 '시세'가 높은 거래 5건 순위로, '월세 받으면 수익률은?'이 되묻기로, '청주 다가구 10억이면 월세 얼마'가 원룸 월세로): 지시문 규칙 35 — 오피스텔·빌라·단독·다가구 시세는 대표값(region_lease stat·area_trades), 월세 미언급 수익률은 지역 월세 가운데값으로 예시, 다가구 매입가 월세는 region_lease house+price. 비용 변화 없음. 되돌리기: v228.
  * v228 변경 요약 한 줄(12/26 메인 결정 — 상가 대출은 일반 AI 처럼 범위로): 허용 도구에 comm_loan(비주택담보대출 규정 상한 LTV 70%·토지거래허가구역 40%·RTI 1.5배 — 공개 출처 금융위원회, 화면 assets/asst-tool-commloan.js 가 계산·서버는 이름만). 비용 변화 없음. 되돌리기: v227.
  * v227 변경 요약 한 줄(12/26 운영 재시험 '역삼동 상가 시세'가 높은 거래 5건 순위로 나오던 것): 허용 도구에 comm_price(상가·건물 시세 대표값 — 지도 말풍선과 같은 3.3㎡당 가운데값·기간·건수 + 최근 거래, 화면 assets/asst-tool-comm.js 가 계산·서버는 이름만). 비용 변화 없음. 되돌리기: v226.
@@ -16707,20 +16708,18 @@ function rptGetPlan(rows, items) {
   return out;
 }
 function rptGet(b) { const sh = rptSheet(); return { ok: true, items: rptGetPlan(rptRows(sh), b.items) }; }
-/** 토큰: 새 제보 목록(작업 만들기용) — 기기 가명·열쇠·알림 기기 번호는 빼고 */
+/** 토큰: 새 제보 목록(작업 만들기용) — 12/26 대표 05:02 승인(calc #654 · 처리방침 #660 2장): GitHub 작업(이슈)에는 접수번호·유형·화면 이름만.
+    의견 글·캡처·보던 답·마지막 질문·앱 버전·화면 폭·기기 가명·알림 기기 번호는 서버(이 시트·Drive 비공개 폴더)에만 두고 RPT_KEEP_DAYS(90일) 뒤 자동 삭제 → 목록으로 내보내지 않음.
+    캡처 내려받기(shot)도 없앰. 내용 확인은 대표가 시트에서 직접 */
+function rptScreen(p) { return String(p || '').split(/[?#]/)[0].replace(/[^\w\-./]/g, '').slice(0, 60); }
 function rptListPlan(rows, st) {
   return (rows || []).filter(r => String(r[10] || 'new') === (st || 'new')).slice(0, 30).map(r => ({
-    id: String(r[0]), at: r[1] instanceof Date ? r[1].getTime() : 0, cat: String(r[3]), catKo: RPT_CAT[String(r[3])] || '', t: String(r[4] || ''), p: String(r[5] || ''), q: String(r[6] || ''),
-    v: String(r[7] || ''), src: String(r[8] || ''), shot: !!String(r[9] || '') && String(r[9]) !== 'fail', w: Number(r[19]) || 0, push: !!String(r[17] || '')
+    id: String(r[0]), cat: String(r[3]), catKo: RPT_CAT[String(r[3])] || '', p: rptScreen(r[5])
   }));
 }
 function rptList(b) {
-  const sh = rptSheet(), rows = rptRows(sh), items = rptListPlan(rows, /^[a-z]{2,10}$/.test(String(b.st || '')) ? String(b.st) : 'new');
-  if (b.shot && /^r[a-f0-9]{14}$/.test(String(b.shot))) {   // 캡처 1건(작업에 붙이기)
-    const r = rows.find(x => String(x[0]) === String(b.shot)), fid = r ? String(r[9] || '') : '';
-    if (fid && fid !== 'fail') { try { return { ok: true, items, img: Utilities.base64Encode(DriveApp.getFileById(fid).getBlob().getBytes()) }; } catch (e) {} }
-  }
-  return { ok: true, items };
+  const sh = rptSheet(), rows = rptRows(sh);
+  return { ok: true, items: rptListPlan(rows, /^[a-z]{2,10}$/.test(String(b.st || '')) ? String(b.st) : 'new') };
 }
 /** 토큰: 상태·이슈 번호·처리 요약·회신 넣기. 회신은 두 AI 교차 검증 통과(cv=1)일 때만 'queued' — 그 전엔 고객에게 안 감 */
 function rptSetPlan(row, b, now) {
