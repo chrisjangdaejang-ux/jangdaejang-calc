@@ -48,7 +48,7 @@ while (cases.length < N && guard++ < N * 40) {
   const P = J('data/price/' + code + '.json'); if (!P || !P.units) continue;
   const us = P.units.filter(u => Array.isArray(u[11]) && u[11].filter(t => String(t[0]).slice(0, 6) >= from12 && t[4] !== 1).length >= 2 && /㎡대$/.test(u[3]) && +u[4] >= 39 && +u[4] <= 170);
   if (!us.length) continue;
-  const u = pickOne(us), tr = u[11].filter(t => String(t[0]).slice(0, 6) >= from12).map(t => t[3]).sort((a, b) => a - b), med = tr[Math.floor(tr.length / 2)];
+  const u = pickOne(us), tr = u[11].filter(t => String(t[0]).slice(0, 6) >= from12 && +t[1] > 0).map(t => t[3] / t[1]).sort((a, b) => a - b), med = Math.round((tr[(tr.length - 1) >> 1] + tr[tr.length >> 1]) / 2 * +u[4]);   /* 12/25: 화면처럼 ㎡당 가운데 값 × 전용(거래 2건이면 둘의 평균) — 큰 쪽 한 건 값을 썼더니 대구 신세계(5,500·1억 1,300)가 +41%로 잘못 실패 */
   const price = Math.round(med * (0.92 + rnd() * 0.16) / 100) * 100;
   const x = { code, sido: sd, gu: IX.sgg[code].name, dong: u[1], apt: u[2], nm: variant(u[2]), band: u[3], area: Math.round(+u[4]), py: Math.round(+u[4] / 0.755 / PY), floor: 2 + Math.floor(rnd() * 15), top: 20, price, med };
   x.top = x.floor + 3 + Math.floor(rnd() * 10);
@@ -100,8 +100,13 @@ srv.listen(0, '127.0.0.1', async () => {
       if (manual !== 0 && manual > -1e9) { rec.warns.push('직접 골라야 함(후보 ' + Math.abs(manual) + '개)'); await p.waitForFunction(() => { const f = document.getElementById('formBox'); return f && !f.hidden; }, null, { timeout: 15000 }).catch(() => {}); }
       /* 고른 단지는 #picked 안 — 위 '이렇게 읽었어요'(#got)의 굵은 글자는 글에서 읽은 이름이라, 그것을 읽으면 엉뚱한 단지를 골라도 통과로 셌음(12/22) */
       const pick = await p.evaluate(() => { const f = document.getElementById('formBox'), pk = document.getElementById('picked') || f, hd = pk && pk.querySelector('b'), sm = pk && (pk.querySelector('.xchk') || pk.querySelector('b + small')), bd = document.getElementById('fBand');
-        return { apt: hd ? hd.textContent.trim() : '', where: sm ? sm.textContent.replace(/^.*[(·]\s*/, '').replace(/\)\s*$/, '').trim() : '',   /* 12/23 디자인 개편(#552): 위치가 <small> → '✓ 주소·법정동 일치 (구 동)' 표시(.xchk) 안으로 옮겨짐 — 옛 자리만 읽어 60건 모두 '다른 곳 단지'로 잘못 셌음 */ band: bd ? bd.value : '', got: (document.getElementById('got') || {}).innerText || '', hint: ((f && f.querySelector('.hint')) || {}).textContent || '', msg: (document.getElementById('msg') || document.querySelector('.msg') || {}).innerText || '' }; });
+        return { apt: hd ? hd.textContent.trim() : '', where: sm ? sm.textContent.replace(/^.*[(·]\s*/, '').replace(/\)\s*$/, '').trim() : '',   /* 12/23 디자인 개편(#552): 위치가 <small> → '✓ 주소·법정동 일치 (구 동)' 표시(.xchk) 안으로 옮겨짐 — 옛 자리만 읽어 60건 모두 '다른 곳 단지'로 잘못 셌음 */ band: bd ? bd.value : '', opts: bd && bd.options ? [...bd.options].map(o => o.textContent.trim()).filter(Boolean).slice(0, 8) : [], got: (document.getElementById('got') || {}).innerText || '', hint: ((f && f.querySelector('.hint')) || {}).textContent || '', msg: (document.getElementById('msg') || document.querySelector('.msg') || {}).innerText || '' }; });
       Object.assign(rec, { pApt: pick.apt, pWhere: pick.where, pBand: pick.band, got: pick.got.replace(/\s+/g, ' ').slice(0, 300) });
+      if (pick.apt && !pick.band && pick.opts.length) {
+        /* 화면이 평형을 비워 두고 '맞는 평형을 골라 주세요'만 띄우면: 사람처럼 자기 평형(글을 만든 평형)을 골라 주고 주의로 셈(12/25 — 안 고르면 '비교 결과 없음'으로 잘못 셌음) */
+        const chose = await p.evaluate(want => { const bd = document.getElementById('fBand'); if (!bd || !bd.options) return ''; const o = [...bd.options].find(o => o.value && o.textContent.replace(/\u2060/g, '').includes(want)) || [...bd.options].find(o => o.value); if (!o) return ''; bd.value = o.value; bd.dispatchEvent(new Event('change', { bubbles: true })); return o.value; }, x.band);
+        if (chose) { rec.warns.push('평형 직접 골라야 함(' + pick.opts.slice(1).map(t => t.replace(/\u2060/g, '').replace(/ \(전용 약[^)]*\)/, '')).join(' / ').slice(0, 90) + ')'); pick.band = chose; rec.pBand = chose; }
+      }
       if (pick.apt) {
         /* 평형을 짐작만 했을 때 화면이 '선택한 평형이 맞아요' 확인을 받음 → 사람처럼 눌러 주고 주의로 셈(12/19 — 안 누르면 결과가 안 나와 '비교 결과 없음'으로 잘못 셌음) */
         if (await p.evaluate(() => { const c = document.getElementById('fBandConfirm'); if (c && !c.checked) { c.click(); return true; } return false; })) rec.warns.push('평형 확인 눌러야 함');

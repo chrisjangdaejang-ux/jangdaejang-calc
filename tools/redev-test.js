@@ -37,6 +37,12 @@ eq(R.filter(Z, {}).length, 7, '거르기 없음 → 전부');
 eq(R.filter(Z, { type: 'rb' }).map(z => z.id), ['b', 'd'], '재건축만');
 eq(R.filter(Z, { type: 'sh' }).map(z => z.id), ['b', 'g'], '신속통합기획 표시 구역만');
 eq(R.filter(Z, { stage: 'mgmt' }).map(z => z.id), ['a', 'f'], '관리처분·이주 단계');
+{ /* 12/25 화면 실사용 시험: 시·도 줄임말(경북·충북)로 찾으면 0곳이던 것 */
+  const T = { rd: '재개발', rb: '재건축' }, NZ = [{ id: 'g1', n: '구미시원평2동', sido: '경상북도', gn: '구미시', t: 'rd' }, { id: 'c1', n: '사모1', sido: '충청북도', gn: '청주서원구', t: 'rd' }, { id: 's1', n: '한남3', sido: '서울특별시', gn: '용산구', t: 'rd' }];
+  eq(R.filter(NZ, { q: '경북 구미시원평2동', searchTypes: T }).map(z => z.id), ['g1'], "'경북 구미…' 줄임말로 찾기");
+  eq(R.filter(NZ, { q: '충북 사모1', searchTypes: T }).map(z => z.id), ['c1'], "'충북 사모1' 줄임말로 찾기");
+  eq(R.filter(NZ, { q: '경남 사모1', searchTypes: T }).map(z => z.id), [], '다른 시·도 줄임말은 안 맞음');
+  eq(R.filter(NZ, { q: '서울 한남 3', searchTypes: T }).map(z => z.id), ['s1'], "'서울 한남 3' 그대로"); }
 eq(R.filter(Z, { stage: 'zone' }).map(z => z.id), ['e'], '1기 신도시 특별정비구역 지정 → 구역 지정 묶음');
 eq(R.filter(Z, { gu: '11680' }).map(z => z.id), ['b', 'd'], '구 거르기');
 eq(R.filter(Z, { mv: true }).map(z => z.id), ['a'], '이주 주변 전세 자료 있는 곳만');
@@ -122,5 +128,11 @@ if (fs.existsSync(FX)) {
   eq(/습니다/.test(txt), false, '실제: 문장은 ~요 말투');
 }
 
+{ /* 12/25 화면 실사용 시험: 구역 지도 카드 — 위치 같은 이름 두 번 · 숫자만 있는 단계 이름 */
+  const zp = fs.readFileSync(path.join(__dirname, '..', 'villa', 'zone', 'index.html'), 'utf8');
+  eq(/const zLoc = z => \[z\.sido, z\.gn, z\.umd\]\.filter\(Boolean\)\.filter\(\(v, i, a\) => a\.indexOf\(v\) === i\)/.test(zp) && !/const loc = \[z\.sido, z\.gn, z\.umd\]/.test(zp), true, "구역 지도: 위치 줄 같은 이름 한 번만('세종특별자치시 세종특별자치시' 막기)");
+  eq(/const snOf = z => \{[^}]*\/\^\\d\+\$\/\.test\(s\)/.test(zp) && /지금 단계: \$\{esc\(snOf\(z\) \|\| '확인 필요'\)\}/.test(zp), true, "구역 지도: 원자료 단계가 숫자만이면 '확인 필요'(대구 '지금 단계: 2' 막기)"); }
+{ const zp = fs.readFileSync(path.join(__dirname, '..', 'villa', 'zone', 'index.html'), 'utf8');
+  eq(/const nbs = Array\.isArray\(z\.nb\) \? z\.nb : \[\];/.test(zp) && !/\(z\.nb \|\| \[\]\)\.forEach/.test(zp), true, "구역 지도: 전국 목록 nb(개수 숫자)여도 자세히 보기가 멈추지 않음(12/25 '갈현동 510 일대')"); }
 console.log(`\nredev-test: ${ok} 통과, ${bad} 실패`);
 process.exit(bad ? 1 : 0);
