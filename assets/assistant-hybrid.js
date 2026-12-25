@@ -1548,7 +1548,7 @@
     const loadedFrom = all.tx ? (fst > from0 ? fst : from0) : (od ? od.slice(0, 6) + '01' : '');
     /* 기간 끝 날 = 공개 자료 끝 날(검색 화면 trades/ 와 같음 — 연도 파일 색인의 to, 없으면 그 시·군·구 전체에서 가장 최근 계약일). 동 안 마지막 계약일부터 세면
        '최근 1년'이 화면과 달라지던 것(#654 값 일치 점검 C: 개포동 단독 AI 12건 · 검색 화면 11건) */
-    const to = String((all.tx && all.tx.last) || (all[0] && all[0].date) || '').replace(/\D/g, '');
+    const t1 = String((all.tx && all.tx.last) || '').replace(/\D/g, ''), t2 = String((all[0] && all[0].date) || '').replace(/\D/g, ''), to = t1 > t2 ? t1 : t2;   // 색인 끝 날과 실제 가장 최근 계약 중 늦은 날
     return L.groups(hit.k, rows, { g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong, months: mo || undefined, loadedFrom, to: /^\d{8}$/.test(to) ? to : undefined });
   }
   /** 지역 매매·전월세 짝 통계(engine #333 12/23 — 오피스텔 수익률·빌라 전세 안전·전세가율 높은 곳): 같은 시·군·구(·동)의 최근 1년 매매 중간값과 전세·월세 중간값 → 전세가율·단순 수익률.
