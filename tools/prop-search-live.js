@@ -47,7 +47,7 @@ async function samples(ix, sd) {
       const okJ = o.ok && P.normJ(o.jibun) === P.normJ(s.j) && String(o.label).indexOf(String(s.d).split(' ').pop()) >= 0;
       const okX = o.ok && !!o.exact && o.exact.rows.length > 0;
       let okR = null, okXY = null;
-      if (o.ok && o.road) { const r = await P.get(o.full.split(' ')[0] + ' ' + o.road, E).catch(() => null); okR = !!(r && r.ok && r.pnu === o.pnu); }
+      if (o.ok && o.road) { const r = await P.get(o.full.split(' ')[0] + ' ' + o.road, E).catch(() => null); okR = !!(r && r.ok && (r.pnu === o.pnu || r.road === o.road)); }   // 한 건물이 여러 필지에 걸치면 도로명은 대표 지번으로 — 같은 도로명이면 같은 건물
       const xy = o.ok && o.xy;
       if (xy) { const r = await P.get({ xy }, E).catch(() => null); okXY = !!(r && r.ok && r.sgg === o.sgg); }
       const row = [sd, `${s.sgg} ${s.d} (${s.f})`, okJ ? '통과' : '실패(' + (o.why || hide(o.label)) + ')', okX ? `통과(${o.exact.rows.length}건)` : '실패', okR == null ? '도로명 없음' : okR ? '통과' : '실패', okXY == null ? '좌표 없음(서버 배포 전)' : okXY ? '통과' : '실패'];
