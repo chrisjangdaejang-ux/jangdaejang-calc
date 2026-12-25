@@ -75,8 +75,16 @@ function run(opts) {
     check('② [다음에] → 듣기 0회 · 동의 저장 없음', r.listens() === 0 && r.sent.length === 0 && !r.V.consented());
     const yes = el('button'); yes.dataset.ok = '1'; yes.closest = () => yes;
     for (const f of ask.ev.click) await f({ target: yes });
-    await new Promise(res => setTimeout(res, 20));
-    check('② 동의 → 그때 한 번 듣고 한 번 전송', r.listens() === 1 && r.sent.length === 1 && r.sent[0] === '잠실 시세', { l: r.listens(), s: r.sent });
+    await new Promise(res => setTimeout(res, 60));
+    /* 대표 12/25 20:12: 쉬어도 끝내지 않고 계속 듣기 · 이용자가 [보내기]를 누르기 전에는 자동 전송 없음 */
+    check('② 동의 → 그때 듣기 시작, 들은 글은 입력칸에만(자동 전송 0회)', r.listens() >= 1 && r.sent.length === 0 && r.input.value === '잠실 시세', { l: r.listens(), s: r.sent, v: r.input.value });
+    check('② 브라우저가 스스로 끝내도 계속 들음(다시 시작) · 같은 말 두 번 안 붙음', r.listens() >= 2 && r.input.value === '잠실 시세', { l: r.listens(), v: r.input.value });
+    await r.h.btn.click();                                   // 마이크 다시 누름 → 듣기만 멈춤, 글 남김
+    await new Promise(res => setTimeout(res, 1400));
+    check('② 마이크 다시 누름 → 듣기 멈춤 · 글 남김 · 전송 0회', r.input.value === '잠실 시세' && r.sent.length === 0, { v: r.input.value, s: r.sent });
+    const ev = { prevented: 0, preventDefault() { this.prevented++; }, stopImmediatePropagation() {} };
+    for (const f of r.form.ev.submit || []) await f(ev);
+    check('② [보내기] 누름 → 그때 한 번 전송', r.sent.length === 1 && r.sent[0] === '잠실 시세' && ev.prevented === 1, { s: r.sent });
     check('③ 동의는 공용 키 하나에만 저장', Object.keys(r.store).filter(k => /voice/.test(k)).every(k => k === 'jdj_voice_ok' || k === 'jdj_voice_mode' || k === 'jdj_voice_note' || !/ok/.test(k)), r.store);
   }
   console.log(`home-voice-consent: ${pass} 통과 · ${fail} 실패`);
