@@ -165,6 +165,9 @@
     /* 이 대화에서 찾은 후보(단지 이름 → 도구 값) — 세금·비용 도구의 가격·면적·전세는 이 값으로(7차 운영 V-G1#3: 엑스포 매매 5억 3,600만 원 대신 예산 6억을 넣어 계산).
        화면 안에만(저장·전송 안 함 — 다음 턴 자료에는 이름·가격·면적·전세 대표값 요약만) */
     const CANDS = new Map();
+    /* 이름 없는 건물(지번 이름)은 다음 턴 자료에서 지번이 가려지므로 '지번건물N' 표로 넘기고 지번은 이 화면에만 — lot_lookup 이 그 표를 받으면 화면이 원래 지번으로 바꿔 조회(운영 시험 JB-5#2) */
+    const LOTREF = {}; let lotK = 0;
+    const lotTok = it => { const k = Object.keys(LOTREF).find(t => LOTREF[t].jibun === it.name && LOTREF[t].dong === it.dong); if (k) return k; if (lotK >= 60) return ''; const t = '지번건물' + (++lotK); LOTREF[t] = { jibun: String(it.name), dong: String(it.dong || ''), code: /^\d{5}$/.test(String(it.code || '')) ? String(it.code) : '' }; return t; };
     let LASTC = [];   // 가장 최근 후보 찾기 결과의 후보 순서(후보 전부 계산 — closing_costs all)
     const candPut = results => (results || []).forEach(x => { if (!x || x.tool !== 'budget_search' || !x.r || !x.r.value || !Array.isArray(x.r.value.items)) return; LASTC = x.r.value.items.filter(it => it && typeof it.apt === 'string' && +it.price > 0).map(it => it.apt.trim());
       x.r.value.items.forEach(it => { if (!it || typeof it.apt !== 'string' || !(+it.price > 0)) return; const k = it.apt.trim(); const prev = CANDS.get(k);
@@ -177,7 +180,7 @@
     const safe0 = z => { const D = []; const t = String(z).replace(/\b((?:19|20)\d\d)([.\-/])(0?[1-9]|1[0-2])\2([0-3]?\d)\b/g, m => { D.push(m); return `\u0002${D.length - 1}\u0002`; });   // 날짜(2026-11-21)는 지키고 그 밖의 번지·동호수만 가림(독립 검증 05:33: 계약일을 ○로 훼손)
       return mask(t).replace(/(산\s*)?\d+\s*-\s*\d+|(산\s*)?\d+\s*(번지|호)|\d+\s*동\s*\d+\s*호?|\d{3,4}\s*호/g, '○').replace(/\u0002(\d+)\u0002/g, (m, i) => D[+i]).slice(0, 40); };
     const ctxOf = results => results.filter(x => x && x.r && x.r.ok && x.tool).slice(0, 8).map(x => {   // 8개까지(6차 재확인 J4#3: 후보 3곳 부대비용 + 검색 + 거래 조회에서 4개로 자르면 세 번째 후보 세액이 빠져 '확인된 자료 없음')
-      const v = x.r.value || {}, its = Array.isArray(v.items) && x.tool !== 'closing_costs' ? v.items.slice(0, 6).map(it => { const o = {}; ['code', 'gu', 'dong', 'apt', 'name', 'kind', 'band', 'area', 'price', 'dep', 'rent', 'jr_pct', 'jeonse_est', 'gap_est', 'jeonse_med', 'jeonse_n', 'jeonse_renew', 'jeonse_renew_n', 'jeonse_unk_n', 'jeonse_from', 'jeonse_to', 'jeonse_at', 'gap_real', 'built', 'hh', 'at', 'trades6'].forEach(k => { const z = it[k]; if (z == null || z === '') return; if (typeof z === 'number') { if (Number.isFinite(z)) o[k] = z; } else if (typeof z === 'string') o[k] = SAFE(z); }); return o; }) : null;   // 글자 값은 모두 SAFE(전화·주민번호·메일·번지·동호수 가림 · 40자) — 숫자·글자 외(객체)는 넣지 않음
+      const v = x.r.value || {}, its = Array.isArray(v.items) && x.tool !== 'closing_costs' ? v.items.slice(0, 6).map(it => { const o = {}; if (it && it.no_name && typeof it.name === 'string' && it.name) { const tk = lotTok(it); if (tk) { o.name = tk; o.no_name = 1; } } ['code', 'gu', 'dong', 'apt', 'name', 'kind', 'band', 'area', 'price', 'dep', 'rent', 'jr_pct', 'jeonse_est', 'gap_est', 'jeonse_med', 'jeonse_n', 'jeonse_renew', 'jeonse_renew_n', 'jeonse_unk_n', 'jeonse_from', 'jeonse_to', 'jeonse_at', 'gap_real', 'built', 'hh', 'at', 'trades6'].forEach(k => { const z = it[k]; if (z == null || z === '') return; if (k === 'name' && o.name) return; if (typeof z === 'number') { if (Number.isFinite(z)) o[k] = z; } else if (typeof z === 'string') o[k] = SAFE(z); }); return o; }) : null;   // 글자 값은 모두 SAFE(전화·주민번호·메일·번지·동호수 가림 · 40자) — 숫자·글자 외(객체)는 넣지 않음
       /* 개인정보(독립 검토 12/25 01:33 P0): 다음 턴 AI 요청에는 허용 목록의 칸만 — 지역·종류·조건 값(글자·숫자)뿐, 중첩 값(단지 객체·지번·호수)은 단지 이름만 */
       const a = {}; Object.keys(x.args || {}).forEach(k => { const v = x.args[k]; if (!CTX_OK[k]) return; if (v == null) return; if (typeof v === 'number' || typeof v === 'boolean') a[k] = v; else if (typeof v === 'string') a[k] = SAFE(v); });
       if (x.args && x.args.danji && typeof x.args.danji === 'object' && typeof x.args.danji.apt === 'string') a.danji = { code: /^\d{5}$/.test(String(x.args.danji.code || '')) ? String(x.args.danji.code) : undefined, dong: typeof x.args.danji.dong === 'string' ? SAFE(x.args.danji.dong).slice(0, 12) : undefined, apt: SAFE(x.args.danji.apt) };   // 단지 이름·시군구 코드·동만(지번·호수 없음) — 다음 턴에 recent_trades 를 바로 부를 수 있게
@@ -238,7 +241,9 @@
         /* 지번으로 건물 찾기(대표 12/25 13:17): 서버가 AI 에 보내기 전 번지를 ○로 가리므로, 지번은 이 기기에서 사용자가 쓴 원래 글에서 — 동 바로 뒤 지번만(이번 문장 → 없으면 대화 앞 문장) */
         if (name === 'lot_lookup') { const LT = root.JDJ_XLOT || (typeof require === 'function' ? (() => { try { return require('./asst-lot.js'); } catch (e) { return null; } })() : null);
           const L = LT && LT.lotInText ? [t].concat(uAll.slice().reverse()).map(x => LT.lotInText(x)).find(Boolean) : null;
-          if (L) { args.jibun = (L.san ? '산 ' : '') + L.main + (L.sub ? '-' + L.sub : ''); if (!args.dong) args.dong = L.dong; } else if (!/\d/.test(String(args.jibun || ''))) delete args.jibun; }
+          const tk = String(args.jibun || '').match(/지번건물\d+/) || String((args0 || {}).name || '').match(/지번건물\d+/), ref = tk && LOTREF[tk[0]];
+          if (ref) { args.jibun = ref.jibun; if (ref.dong) args.dong = ref.dong; if (ref.code) args.code = ref.code; }
+          else if (L) { args.jibun = (L.san ? '산 ' : '') + L.main + (L.sub ? '-' + L.sub : ''); if (!args.dong) args.dong = L.dong; } else if (!/\d/.test(String(args.jibun || ''))) delete args.jibun; }
         if (name === 'parcel_info') { const AP = root.JDJ_APARCEL || (typeof require === 'function' ? (() => { try { return require('./asst-parcel.js'); } catch (e) { return null; } })() : null);
           const pp = AP && ((AP.want && AP.want(t)) || (AP.parse && AP.parse(t))); if (pp && pp.addr) args.addr = pp.addr; }
         /* 후보 이름이 온 세금·비용 계산은 그 후보의 도구 값으로(값의 출처 = 도구 결과): 가격·면적, 부대비용의 전세는 신규 대표값(사례 1건·지어낸 값이면 뺌).

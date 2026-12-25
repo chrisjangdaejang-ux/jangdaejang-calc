@@ -587,7 +587,7 @@
     const tblHead = ['건물', '전용', deal === 'wolse' ? '보증금 / 월세' : '전세', '12개월 계약'].concat(F ? ['통근(추정)'] : top.some(r => r.stn) ? ['가까운 역'] : []);
     return { ok: true,
       value: { head: `${cond} — 실제 계약된 곳 ${list.length}곳 중 ${top.length}곳`, rows: top.map(rowTxt), fit, tips, ask, kindNote, also: sibs.map(s => KIND[s].b),
-        items: top.map(r => ({ gu: r.gu, dong: r.dong, name: r.name, no_name: !r.name || /^(산\s*)?\d+(-\d+)?$/.test(String(r.name)) || undefined, kind: K.t, area: r.area, dep: r.dep, price: r.dep, rent: r.rent, n12: r.n, trades6: r.n, by: r.by, station: r.cm ? r.cm.board : r.stn || '', walk: r.cm ? r.cm.walk : r.walk || 0, approx: !!r.approx, commute: r.cm ? r.cm.min : 0, thin: !!r.thin })),
+        items: top.map(r => ({ code: r.g || undefined, gu: r.gu, dong: r.dong, name: r.name, no_name: !r.name || /^(산\s*)?\d+(-\d+)?$/.test(String(r.name)) || undefined, kind: K.t, area: r.area, dep: r.dep, price: r.dep, rent: r.rent, n12: r.n, trades6: r.n, by: r.by, station: r.cm ? r.cm.board : r.stn || '', walk: r.cm ? r.cm.walk : r.walk || 0, approx: !!r.approx, commute: r.cm ? r.cm.min : 0, thin: !!r.thin })),
         total: list.length, notes: miss, sort, pending_n: LRn.pending.length || undefined },
       basis: [cond + ` · ${SORT_KO[sort] || SORT_KO.best}`], asOf, assume, src, links: [],
       tbl: { cap: `${SORT_KO[sort] || SORT_KO.best} ${top.length}곳 · 전체 ${list.length}곳 · 실제 계약 기준(광고 아님)`, head: tblHead,
