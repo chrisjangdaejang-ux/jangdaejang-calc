@@ -70,15 +70,13 @@
       b.sale_by_area = groups.map(g => { const ts = g.tr.slice().sort((p, q) => +q[0] - +p[0]), rec = ts.filter(t => +String(t[0]).slice(0, 4) >= lastY - 1);
         return { area: g.area || undefined, last: { date: String(ts[0][0]), price: +ts[0][1], floor: ts[0][4] }, n: ts.length, med_recent: rec.length >= 2 ? med(rec.map(t => +t[1])) : undefined, recent_n: rec.length }; });
       b.sale = { n: tr.length, last_date: tr.length ? String(Math.max(...tr.map(t => +t[0]))) : '', built: v.y || undefined, type: v.t || undefined }; });
-    /* 구분상가·사무실(집합 건물의 한 칸) — comm/{구}.json units(동·지번별 매매, 엔진 commercial.py) · 상가 화면(comm-core unitTrades)과 같은 칸.
-       시세 = 최근 3년(자료 마지막 달 기준) 전용 3.3㎡당 가운데값 — 지분 거래 제외·직거래 포함(comm_price·지도 말풍선과 같은 기준) · 3건 미만이면 값 없이 사례만 */
-    if (CM && Array.isArray(CM.units)) { const to = String(CM.to || ''), y0 = /^\d{6}$/.test(to) ? (+to.slice(0, 4) - 3) * 10000 + +to.slice(4, 6) * 100 + 99 : 0;
-      CM.units.forEach(u => { if (!u || !dongOk(u.d) || !jOk(u.d, u.j)) return; const b = put('구분상가·사무실', u.d, u.j, '');
-        const ts = (u.t || []).filter(t => Array.isArray(t) && +t[3] > 0 && +t[1] > 0).map(t => ({ date: String(t[0]), area: +t[1], floor: t[2], amt: +t[3], direct: !!(+t[5] & 1), share: !!(+t[5] & 2) })).sort((p, q2) => +q2.date - +p.date);
-        const rec = ts.filter(t => !t.share && +t.date > y0), ppy = t => Math.round(t.amt * 3.3058 / t.area);
-        b.comm = { use: u.u || '', zone: u.lu || '', built: u.by || undefined, n: ts.length, n3: rec.length, ppy_med: rec.length >= 3 ? med(rec.map(ppy)) : undefined, from: rec.length ? rec[rec.length - 1].date : '', to: rec.length ? rec[0].date : '',
-          last: ts[0] ? { date: ts[0].date, amt: ts[0].amt, area: ts[0].area, floor: ts[0].floor, ppy: ppy(ts[0]), direct: ts[0].direct, share: ts[0].share } : null,
-          recent: ts.slice(0, 5).map(t => ({ date: t.date, area: t.area, floor: t.floor, amt: t.amt, ppy: ppy(t), direct: t.direct, share: t.share })), data_to: to }; }); }
+    /* 구분상가·사무실(집합 건물의 한 칸) — comm/{구}.json units. 건물 값 계산은 지도 건물 카드·comm_price bldg 와 같은 assets/comm-bldg.js 한 곳(buildings·stat·rows)에서만
+       (시세 = 최근 3년 지분 뺀 거래 전용 3.3㎡당 가운데값, 3건부터 · 통건물·공장·토지는 지번이 가려져 여기 없음) */
+    const CB = (E && E.CBLD) || root.JDJ_CBLD || req('./comm-bldg.js');
+    if (CM && CB && CB.buildings) CB.buildings(CM, q.code, null).forEach(cb => { if (!dongOk(cb.dong) || !jOk(cb.dong, cb.jibun)) return; const b = put('구분상가·사무실', cb.dong, cb.jibun, cb.name || '');
+      const st = cb.st, rs = CB.rows(cb), one = x => ({ date: String(x.date), area: x.area, floor: x.floor, amt: x.amt, ppy: x.up != null ? Math.round(x.up) : null, direct: x.direct, share: x.share });
+      b.comm = { use: cb.use, zone: cb.zone_t, built: cb.by || undefined, n: st.n, n3: st.np, ppy_med: st.um != null ? Math.round(st.um) : undefined, from: st.first ? String(st.first) : '', to: st.last ? String(st.last) : '',
+        last: rs[0] ? one(rs[0]) : null, recent: rs.slice(0, 5).map(one), data_to: String(CM.to || '') }; });
     /* 같은 동·지번에 이름이 있는 건물(오피스텔·아파트 등)이 있으면 구분상가 칸에도 그 이름 */
     [...B.values()].forEach(b => { if (b.name || !b.comm) return; const o = [...B.values()].find(x => x !== b && x.name && x.dong === b.dong && x.jibun === b.jibun); if (o) b.name = o.name; });
     const all = [...B.values()].map(b => { const label = `${b.dong} ${b.name ? `${b.name}(${b.jibun})` : b.jibun}`; return Object.assign(b, { label, no_name: !b.name }); });
@@ -96,7 +94,7 @@
       return `${x.band}${x.area ? `(전용 ${x.area}㎡)` : ''}: ${parts.join(' · ') || '최근 6개월 전월세 계약 없음'}`; });
     const s = Array.isArray(b.sale_by_area) && b.sale_by_area.length ? '매매 ' + b.sale_by_area.slice(0, 4).map(g => `전용 ${g.area || '?'}㎡: 마지막 ${dKo(g.last.date)} ${won(g.last.price)}${g.med_recent ? ` · 최근 1년 ${g.recent_n}건 중간값 ${won(g.med_recent)}` : ` · ${g.n}건`}`).join(' / ') : '';
     if (b.comm) { const c = b.comm, L = c.last, tr = x => `${dKo(x.date)} ${x.floor != null ? x.floor + '층 ' : ''}전용 ${x.area}㎡ ${won(x.amt)}(3.3㎡당 ${won(x.ppy)})${x.direct ? ' 직거래' : ''}${x.share ? ' 지분' : ''}`;
-      return `${b.label} [${b.kind}${c.use ? ' · ' + c.use : ''}${c.built ? ` · ${c.built}년 준공` : ''}${b.no_name ? ' · 건물 이름 없음 — 지번으로 표시' : ''}] ${c.ppy_med != null ? `최근 3년(${dKo(c.from)}~${dKo(c.to)} 계약) ${c.n3}건 전용 3.3㎡당 가운데값 ${won(c.ppy_med)}` : `최근 3년 거래 ${c.n3}건이라 가운데값은 내지 않았어요(3건 미만)`} · 최근 거래 ${L ? tr(L) : '없음'}${c.recent.length > 1 ? ` / 그 전: ${c.recent.slice(1, 4).map(tr).join(' · ')}` : ''}`; }
+      return `${b.label} [${b.kind}${c.use ? ' · ' + c.use : ''}${c.built ? ` · ${c.built}년 준공` : ''}${b.no_name ? ' · 건물 이름 없음 — 지번으로 표시' : ''}] ${c.ppy_med != null ? `최근 3년(${dKo(c.from)}~${dKo(c.to)} 계약) 지분 뺀 ${c.n3}건 전용 3.3㎡당 가운데값 ${won(c.ppy_med)}` : `최근 3년 지분 뺀 거래 ${c.n3}건이라 가운데값은 내지 않았어요(3건 미만)`} · 최근 거래 ${L ? tr(L) : '없음'}${c.recent.length > 1 ? ` / 그 전: ${c.recent.slice(1, 4).map(tr).join(' · ')}` : ''}`; }
     return `${b.label} [${b.kind}${b.no_name ? ' · 건물 이름 없음 — 지번으로 표시' : ''}] ${bs.join(' / ')}${s ? ' / ' + s : ''}`;
   };
   async function lotLookup(a, E) {
