@@ -129,5 +129,23 @@ check('화면 글: 경쟁 서비스 이름·실시간 없음', !/(호갱노노|�
   check("'묶음 숫자로만' 문구 없앰(지도·상가·건물·땅 지도)", !/묶음 숫자로만 보여/.test(map) && !/묶음 숫자로만 보여/.test(bm));
   check('상가·건물·땅 지도 땅 카드에도 거래 한 건씩(landList)', /function landList\(o, to\)/.test(bm) && /MBL\.rowHtml\('land', r\)/.test(bm));
 }
+
+/* ⑦ 전수 점검(12/25): 읍·면 아래 리 묶기 · 가려진 자리 옮기기 · 위치 자료 없는 동 */
+{
+  const rd = { g: '44200', to: '202611', from: '202112', d: ['배방읍 가리', '배방읍 나리', '온천동'], u: ['제2종근린생활'], z: ['계획관리'], e: [], dc: { '온천동': [127.0, 36.78, 'h'] },
+    c: [[0, 20260901, 0, 0, 30, 1, 9000, 0], [1, 20260801, 0, 0, 40, 2, 12000, 0], [1, 20250101, 0, 0, 50, 1, 8000, 0], [2, 20260301, 0, 0, 60, 1, 10000, 0]], b: [] };
+  const rows = { '44200|배방읍': [127.05, 36.77, 10] };
+  const its = MB.bldItems(rd, '44200', null, rows, { lat: 36.8, lng: 127.0 });
+  const bb2 = its.find(i => i.dong === '배방읍');
+  check('읍·면 아래 리 거래는 읍·면 하나로(겹쳐 하나만 보이던 것)', bb2 && bb2.n === 3 && !its.some(i => /리$/.test(i.dong)), its.map(i => [i.dong, i.n]));
+  const rl = MB.bldList(rd, '배방읍', 3);
+  check('읍·면 카드 목록에 리 이름', rl.length === 3 && rl.every(r => /^[가나]리$/.test(r.ri)) && /가리|나리/.test(MB.rowHtml('bld', rl[0])), rl.map(r => r.ri));
+  check('리를 묶은 읍·면은 상가·건물·땅 지도로 갈 때 동 고르기 없이', !/sel=/.test(MB.detailQuery(bb2)));
+  const fr = MB.find(its, { kind: 'bld', use: '', ty: '', jimok: '', place: ['가리'] }, { dongs: [{ g: '44200', dong: '배방읍 가리' }], gs: ['44200'] });
+  check('리를 적어 찾으면 그 리를 묶은 읍·면 동 요약', fr.length === 1 && fr[0].it.dong === '배방읍', fr.map(x => x.it.dong));
+  const cp = MB.cellPts({ code: '11680', dong: '가동', lat: 37.522, lng: 127.048 }, { w: 127.045, e: 127.055, s: 37.516, n: 37.524 }, [{ id: '11680|나동', lat: 37.517, lng: 127.054 }]);
+  check('가려질 때 옮겨 볼 자리: 그 동이 차지한 점들, 가운데에서 가까운 순', cp.length > 3 && cp.every((p, i) => !i || Math.hypot(p.lat - 37.522, (p.lng - 127.048) * 0.79) >= Math.hypot(cp[i - 1].lat - 37.522, (cp[i - 1].lng - 127.048) * 0.79) - 1e-12), cp.length);
+  check('지도: 동 요약은 가리면 다른 자리로(cellPts) · 위치 자료 없는 동은 지도에서 빼고 목록·찾기로', /MB\.cellPts\(c\.d, bb, sites/.test(map) && /if \(x\.d\.approx\) continue;/.test(map) && /!d\.approx && \(d\.kind === 'bld'/.test(map));
+}
 console.log(`지도 상가·건물·토지 찾기·동 요약: ${pass}개 통과, ${fail}개 실패`);
 process.exit(fail ? 1 : 0);

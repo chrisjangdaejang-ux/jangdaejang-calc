@@ -996,7 +996,7 @@ function bSites(){
   return out;
 }
 function bMove(bb, kitems){
-  const its = kitems.map(x => x.d).filter(d => d.zone && (d.kind === 'bld' || d.kind === 'land'));
+  const its = kitems.map(x => x.d).filter(d => d.zone && !d.approx && (d.kind === 'bld' || d.kind === 'land'));   // 위치 자료 없는 동(구 가운데 둘레)은 옮기지도, 땅을 차지하지도 않게
   return its.length && MB.spread ? MB.spread(its, bb, bSites()) : new Map();
 }
 /** 지금 화면 상가·건물·토지 말풍선 자료의 마지막 계약일(실제 자료 날짜 — 대표 12/20 '달 단위가 아니라 실제 날짜') */
@@ -1179,7 +1179,7 @@ function render(){
       for (const x of items) { const v = hjOf(x.d, x.b.band); x.b = Object.assign({}, x.b, { jr: v == null ? null : v }); }
     }
     if (lv === 'dong') {
-      for (const x of kitems) if (x.d.zone) { const v = vOf(x); gl.push({ k: 'K' + x.d.key, lat: x.d.lat, lng: x.d.lng, cls: 'gp kg kd-' + x.d.kind, name: x.d.name, v: v.main || (v.old ? v.old + ' ' + v.oldAt : ''), sub: x.d.kind === 'v' ? '동 요약' : '동 요약', p: x.d.n || 0, tap: () => openKindCard(x.d) }); }
+      for (const x of kitems) if (x.d.zone && !x.d.approx) { const v = vOf(x); gl.push({ k: 'K' + x.d.key, lat: x.d.lat, lng: x.d.lng, cls: 'gp kg kd-' + x.d.kind, name: x.d.name, v: v.main || (v.old ? v.old + ' ' + v.oldAt : ''), sub: x.d.kind === 'v' ? '동 요약' : '동 요약', p: x.d.n || 0, tap: () => openKindCard(x.d) }); }
       for (const g of C.groups(items, 'dong')) {
         const v = C.groupText(S.mode, g);
         gl.push({ k: 'D' + g.k, lat: g.lat, lng: g.lng, cls: 'gp', name: g.dong, v, sub: `단지 ${g.n}`, p: g.n, tap: () => MAP.setView(g.lat, g.lng, C.LV.dong + 1) });
@@ -1189,7 +1189,8 @@ function render(){
     } else {
       const sz = MAP.size(), pts = [];
       const bz = kitems.filter(x => x.d.zone);   // 동 요약(빌라·단독·다가구·상가·건물·토지)은 단지 묶음에 넣지 않고 따로(동 하나 = 말풍선 하나) — 동 가운데 한 점이 둘레 단지를 '+N'으로 덮지 않게 단지보다 뒤에 자리 잡음
-      for (const x of bz) { const at = BMV.get(x.d.key) || null, P = at || x.d, p = MAP.project(P.lat, P.lng); if (p.x < -60 || p.y < -60 || p.x > sz.w + 60 || p.y > sz.h + 60) continue; const vv = vOf(x), sel = KSEL === x.d;
+      for (const x of bz) { if (x.d.approx) continue;   // 위치 자료가 없는 동(구 가운데 둘레 임시 자리)은 엉뚱한 곳에 보이지 않게 지도에서 빼고 목록·찾기로만(12/25 전수 점검: 대전 서구 장안동·흑석동이 둔산동 옆에)
+        const at = BMV.get(x.d.key) || null, P = at || x.d, p = MAP.project(P.lat, P.lng); if (p.x < -60 || p.y < -60 || p.x > sz.w + 60 || p.y > sz.h + 60) continue; const vv = vOf(x), sel = KSEL === x.d;
         djc.push({ d: x.d, at, b: x.b, main: vv.main, old: vv.old || '', oldAt: vv.oldAt || '', vv, k: true, list: [{ it: x }], p: (sel ? 1e7 : 0) + (x.d.n || 0) / 1e6, box: djBox(p.x, p.y, vv.tag + ' ' + vv.main, '', vv.name, false) }); }
       for (const it of items.concat(kitems.filter(x => !bz.includes(x)))) { const p = MAP.project(it.d.lat, it.d.lng); if (p.x < -60 || p.y < -60 || p.x > sz.w + 60 || p.y > sz.h + 60) continue; pts.push({ x: p.x, y: p.y, w: djW(it) + (isFoc(it.d) || (SEL && SEL.d && SEL.d.key === it.d.key) ? 1e9 : 0), it }); }
       showName = z >= 16;
@@ -1205,7 +1206,7 @@ function render(){
         const nm = showName || d.zone ? vv.name : '';                 // 동 요약은 이름(○○동 빌라)이 있어야 뜻이 통해요
         djc.push({ d, b, main, old, oldAt, vv, k: !!x0.kv, list: c.list, p: (sel ? 1e7 : 0) + djW(x0), box: djBox(c.list[0].x, c.list[0].y, (vv.tag ? vv.tag + ' ' : '') + (main || (old ? old + ' ' + oldAt : '최근 거래 없음')), badge, nm, c.list.length > 1) });
       }
-      LROWS = kitems.map(x => { const v = vOf(x); return { k: x.d.key, name: x.d.name, sub: `${sggName(x.d.code)} ${x.d.dong} · ${KTAG(x.d.kind).t || ''}${x.d.zone ? ' 동 요약' : ''}`, v: v.main || (v.old ? `${v.old}(${v.oldAt})` : ''), p: x.d.n || 0, num: x.d.kind ? x.b.price : 0, tap: () => openKindCard(x.d) }; }).concat(items.map(x => x.rv ? { k: x.d.key, name: x.d.apt, sub: `${sggName(x.d.code)} ${x.d.dong} · ${x.rv.band}`, v: x.rv.main || `${x.rv.old}(${x.rv.at} 기준)`, p: x.d.n || 0, num: x.rv.v, tap: () => openCard(x.d) } : null).filter(Boolean)).concat(items.filter(x => !x.rv).map(({ d, b }) => ({ k: d.key, name: d.apt, sub: `${sggName(d.code)} ${d.dong} · ${b.band}`, v: C.mainText(S.mode, b) || (S.mode === 'price' ? (C.oldText(b) ? `${C.oldText(b)}(${C.ymShort(b.last.at)} 거래)` : '최근 거래 없음') : '자료 없음'), p: d.n || 0, num: S.mode === 'fv' ? b.fv : S.mode === 'jr' ? b.jr : b.price, tap: () => openCard(d) })));
+      LROWS = kitems.map(x => { const v = vOf(x), bk = x.d.kind === 'bld' || x.d.kind === 'land', vp = bk ? String(v.main || '').split(' · ') : null; return { k: x.d.key, name: x.d.name, sub: bk ? `${sggName(x.d.code)} · 최근 3년 ${vp[0]}` : `${sggName(x.d.code)} ${x.d.dong} · ${KTAG(x.d.kind).t || ''}${x.d.zone ? ' 동 요약' : ''}`, v: bk ? (vp[1] || vp[0]) : v.main || (v.old ? `${v.old}(${v.oldAt})` : ''), p: x.d.n || 0, num: x.d.kind ? x.b.price : 0, tap: () => openKindCard(x.d) }; }).concat(items.map(x => x.rv ? { k: x.d.key, name: x.d.apt, sub: `${sggName(x.d.code)} ${x.d.dong} · ${x.rv.band}`, v: x.rv.main || `${x.rv.old}(${x.rv.at} 기준)`, p: x.d.n || 0, num: x.rv.v, tap: () => openCard(x.d) } : null).filter(Boolean)).concat(items.filter(x => !x.rv).map(({ d, b }) => ({ k: d.key, name: d.apt, sub: `${sggName(d.code)} ${d.dong} · ${b.band}`, v: C.mainText(S.mode, b) || (S.mode === 'price' ? (C.oldText(b) ? `${C.oldText(b)}(${C.ymShort(b.last.at)} 거래)` : '최근 거래 없음') : '자료 없음'), p: d.n || 0, num: S.mode === 'fv' ? b.fv : S.mode === 'jr' ? b.jr : b.price, tap: () => openCard(d) })));
       /* 동 시세 요약(빌라·단독)은 동 가운데 한 점이라, 동 안을 확대해 보면 화면 밖일 수 있어요 → 가까운 동 이름·값을 안내 */
       const onS = x => { const P = BMV.get(x.d.key) || x.d, p = MAP.project(P.lat, P.lng); return p.x >= 62 && p.y >= 56 && p.x <= sz.w - 62 && p.y <= sz.h - 30; };   // 말풍선이 가장자리에 걸리지 않고 다 보이는 자리
       const offA = kitems.filter(x => x.d.zone && !onS(x)).sort((a, b) => (b.d.n || 0) - (a.d.n || 0));
@@ -1261,7 +1262,17 @@ function render(){
       let dx = 0; if (b.l < 2) dx = 2 - b.l; else if (b.r > SZ.w - 2) dx = SZ.w - 2 - b.r;
       dx = Math.max(-(w / 2 - 12), Math.min(w / 2 - 12, dx));
       if (dx) { c.dx = Math.round(dx); c.box = { l: b.l + dx, r: b.r + dx, t: b.t, b: b.b }; } } }
-  for (const c of C.settle(djc, W, 3).map(c => (W.push(c.box), c))) {
+  /* 상가·건물·토지 동 요약은 단지 다음에, 가운데 자리가 안내·버튼·다른 말풍선에 가리면 그 동이 화면에서 차지한 다른 자리로 옮겨 놓음(가려서 하나도 안 보이던 것 — 12/25 전수 점검 대전 둔산동 412px) */
+  const zb = djc.filter(c => c.k && c.d && c.d.zone && !c.d.approx && (c.d.kind === 'bld' || c.d.kind === 'land')), djc2 = djc.filter(c => !zb.includes(c));
+  const placed = C.settle(djc2, W, 3).map(c => (W.push(c.box), c));
+  if (zb.length) { const sites = bSites(), SZ = MAP.size();
+    for (const c of zb.sort((a, b) => (b.p || 0) - (a.p || 0))) {
+      const vv = c.vv, first = c.at || c.d, cand = [first].concat(MB.cellPts ? MB.cellPts(c.d, bb, sites, { from: first }) : []);
+      for (const pt of cand) { const q = MAP.project(pt.lat, pt.lng); if (q.x < 40 || q.y < 50 || q.x > SZ.w - 40 || q.y > SZ.h - 8) continue;
+        const box = djBox(q.x, q.y, vv.tag + ' ' + vv.main, '', vv.name, false);
+        if (W.some(w => !(box.r + 3 < w.l || box.l - 3 > w.r || box.b + 3 < w.t || box.t - 3 > w.b))) continue;
+        c.at = pt === c.d ? null : pt; c.box = box; W.push(box); placed.push(c); break; } } }
+  for (const c of placed) {
     const more = c.list.length - 1;
     if (c.cl) { const { lat, lng } = c; pin(next, 'C' + Math.round(lat * 2e3) + ',' + Math.round(lng * 2e3) + ',' + c.list.length, { lat, lng, cls: 'cl', html: `<b>${c.list.length}</b><small>단지</small>`, z: 600, tap: () => MAP.zoomBy(2, lat, lng) }); continue; }
     if (c.k) {                                                    // 오피스텔·빌라 동·단독·다가구 동: 종류 표(색 글자) + 값 · 동 요약은 점선 테두리
