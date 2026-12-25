@@ -320,7 +320,7 @@
     if (!top.length) {
       nearMiss.sort((x, y) => y.price - x.price);
       const nm = nearMiss.slice(0, 3).map((r, i) => rowTxt(r, i));
-      const why = !cands.size ? '이 지역의 단지 자료가 없어요' : F && farCommute && !items.length && pass.length === 0 ? `통근 ${cmax}분 안에 들어오는 단지가 없어요(가장 가까운 후보도 ${cmax}분을 넘어요)` : '조건에 모두 맞는 단지를 찾지 못했어요';
+      const why = !cands.size ? '이 지역의 단지 자료가 없어요' : F && farCommute && !items.length && pass.length === 0 ? `통근 ${cmax}분 안에 들어오는 단지가 없어요(가장 가까운 후보도 ${cmax}분을 넘어요)` : pendingGu.length ? `먼저 불러온 ${checkedGu}개 구에서는 조건에 맞는 단지가 아직 없어요(나머지 ${pendingGu.length}개 구는 불러오는 중 — 다 불러오면 표를 다시 보여 드려요)` : '조건에 모두 맞는 단지를 찾지 못했어요';   // 불러오는 중인데 '찾지 못했다'고 단정하지 않게(8차 운영 이어 붙이기 시험 L-1)
       const cheap = overMax.sort((x, y) => x.price - y.price).filter((r, i, A) => A.findIndex(z => z.apt === r.apt && z.dong === r.dong) === i).slice(0, 3);
       return { ok: false, why: 'nomatch', value: { head: `${cond} — ${why}`, near: nm, cheapest: cheap.map((r, i) => rowTxt(r, i)), cheapest_items: cheap.map(r => ({ dong: r.dong, apt: r.apt, area: r.area, price: r.price, at: r.at, trades6: r.n })), notes: miss, pending_n: pendingGu.length || undefined, next: '조건을 조금 풀어 다시 찾아 보세요: 예산 상한을 올리거나, 통근 시간 상한을 늘리거나, 평형 조건을 빼 보세요. 있는 자료로 거른 결과이고 매물이 없다는 뜻은 아니에요. 더 넓은 시·군·구로 다시 찾을 수도 있어요.' }, basis: [cond], asOf, assume, src };
     }
@@ -580,7 +580,7 @@
       nearMiss.sort((x, y) => (x.rent - y.rent) || (x.dep - y.dep));
       const nm = nearMiss.slice(0, 3).map((r, i) => rowTxt(r, i));
       const up = deal === 'wolse' && rmax ? nearMiss.filter(r => r.rent <= rmax * 1.2).length : 0;
-      return { ok: false, why: 'nomatch', value: { head: `${cond} — 조건에 모두 맞는 실제 계약을 찾지 못했어요`, near: nm, notes: miss, kindNote, pending_n: LRn.pending.length || undefined,
+      return { ok: false, why: 'nomatch', value: { head: `${cond} — ${LRn.pending.length ? `먼저 불러온 구에서는 조건에 맞는 실제 계약이 아직 없어요(나머지 ${LRn.pending.length}개 구는 불러오는 중)` : '조건에 모두 맞는 실제 계약을 찾지 못했어요'}`, near: nm, notes: miss, kindNote, pending_n: LRn.pending.length || undefined,
         next: `${up ? `월세 상한을 ${num(Math.round(rmax * 1.2))}만 원으로 올리면 ${up}곳이 있어요. ` : ''}조건을 조금 풀거나(월세·보증금 상한, 역 거리) 다른 종류(${sibs.map(s => KIND[s].b).join('·') || '다른 종류'})로 찾아 보세요. 있는 자료로 거른 결과이고 빈 방이 없다는 뜻은 아니에요.` },
         basis: [cond], asOf, assume, src, quick: sibQ.concat([swapQ]).slice(0, 5) };
     }
