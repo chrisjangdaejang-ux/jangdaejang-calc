@@ -15,7 +15,7 @@ const E = { loadNR: async (f, c) => f === 'bmap' && c === '11680' ? doc : null, 
   /* 지도 말풍선 값: 역삼동 묶음의 unitMed */
   const items = MB.bldItems(doc, '11680', null, null, { lat: 37.5, lng: 127.0 }), it = items.find(x => x.dong === '역삼동');
   t(r.ok && it && it.um && r.value.unit_med === Math.round(it.um.v) && r.value.unit_basis === it.um.t, `지도 말풍선과 같은 3.3㎡당 가운데값(${it && it.um && Math.round(it.um.v)}만 원 · ${it && it.um && it.um.t})`, [r.value, it && it.um]);
-  t(r.value.n === 4 && /최근 3년 4건/.test(r.value.head) && /2026\.03\.01~2026\.11\.17 계약/.test(r.value.head), '기간·건수(지분 거래 제외)', r.value.head);
+  t(r.value.n === 4 && /일반 거래 4건 기준/.test(r.value.head) && r.value.n_all === it.n && new RegExp('전체 거래 ' + it.n + '건\\(지도 말풍선 건수\\)').test(r.value.head) && /2026\.03\.01~2026\.11\.17 계약/.test(r.value.head), '기간·건수(지분 거래 제외)', r.value.head);
   t(r.value.rows.length === 4 && r.value.rows.every(x => !/\d+\*|＊/.test(x)) && /2026\.11\.17 계약 · 직거래/.test(r.value.rows[0]), '근거: 최근 거래 한 건씩(지번 없음)', r.value.rows);
   t(r.tbl && r.tbl.rows.length === 4, '근거 표');
   const r2 = await AT.TOOLS.comm_price.run({ region: '강남구', dong: '논현동' }, E);
