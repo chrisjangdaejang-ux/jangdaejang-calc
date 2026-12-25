@@ -123,6 +123,8 @@
     async run(a, E) {
       const units = await E.loadUnits(a.danji.code);
       { const TLp = root.JDJ_TLIST || req('./trade-list.js'); if (TLp && TLp.preSupply && E.loadAux) await TLp.preSupply(a.danji.code, p => Promise.resolve(E.loadAux(p))); }   // 평형(공급면적) — 대표 12/20 13:12
+      /* 이번 달(신고 중) 계약(price_recent) — 지도·내 집과 같은 '가장 최근 계약'(#654 값 일치 점검 A: 은마 74㎡대 AI 가 11.23 에서 멈추고 화면은 2026.12.08) */
+      { const TLp = root.JDJ_TLIST || req('./trade-list.js'); if (TLp && TLp.preRecent && E.loadAux) await TLp.preRecent(String(a.danji.code), p => Promise.resolve(E.loadAux(p))).catch(() => null); }
       const DR = danjiRows(units, a.danji), rows = DR.rows;
       if (!rows.length) return { ok: false, why: 'nodata' };
       const dj = DR.fixed ? Object.assign({}, a.danji, { dong: rows[0][1], jibun: String(rows[0][8] || '') }) : a.danji;
@@ -143,7 +145,11 @@
       /* 신고가 질문(실제 AI 대량 시험 12/10 M0157 '최근에 신고가 나왔어?'에 답하지 못함): 자료에 있는 이 평형 거래 중 가장 높은 값과 날짜 · 가장 최근 거래가 그 값인지 */
       const hi = all.reduce((m, x) => (x && +x.amt > (m ? +m.amt : 0) ? x : m), null), first = all.length ? all[all.length - 1] : null;
       const JS = await jeonseOf(dj, u[3], { price: sm.price, at: sm.at, lastOnly }, E).catch(() => null);
-      const value = { band: u[3], area: u[4], price: sm.price, at: sm.at, stale: !!sm.stale, lastOnly, recent3: sm.recent3, cnt12: sm.cnt12, range: sm.range, ch1: sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt } : null,
+      /* 시세 첫 줄(#654 A): 지도·내 집과 같은 최근 3개월 가운데값·건수·기간 + 가장 최근 계약(이번 달 신고 중 포함) */
+      const m3 = (() => { const i = (E.months || []).indexOf(sm.at); return i >= 2 ? E.months[i - 2] : ''; })(), ymD = v => /^\d{6}$/.test(String(v || '')) ? `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}` : String(v || '');
+      const head = lastOnly ? `${dj.apt} ${u[3]} 최근 3개월 거래가 없어 마지막 실거래 달(${ymD(sm.at)}) 가운데값 ${won(sm.price)}` : `${dj.apt} ${u[3]} 최근 3개월(${m3 ? ymD(m3) + '~' : ''}${ymD(sm.at)} 계약) ${sm.recent3}건 가운데값 ${won(sm.price)}`;
+      const headLast = tr.length ? `가장 최근 계약 ${tr[0].date} ${won(tr[0].amt)}${tr[0].floor != null ? `(${tr[0].floor}층)` : ''}` : '';
+      const value = { head: head + (headLast ? ' · ' + headLast : ''), use: '답 첫 문장은 head 그대로(지도·내 집 화면과 같은 값·기간·건수) — 기간별 표 값은 기간을 붙여서만', band: u[3], area: u[4], price: sm.price, at: sm.at, stale: !!sm.stale, lastOnly, recent3: sm.recent3, cnt12: sm.cnt12, range: sm.range, ch1: sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt } : null,
         last: tr.map(x => ({ date: x.date, amt: x.amt, floor: x.floor })), bands: rows.map(x => x[3]), high: hi ? { date: hi.date, amt: hi.amt, floor: hi.floor, since: first ? first.date : '', lastIsHigh: !!(tr[0] && +tr[0].amt >= +hi.amt) } : null };
       if (JS && JS.jeonse) { value.jeonse = JS.jeonse; value.jeonseAt = JS.at; }
       if (JS && JS.ratio) value.jeonseRatio = JS.ratio;
@@ -151,12 +157,13 @@
       const basis = [`${dj.apt} ${u[3]} ${lastOnly ? `최근 3개월 거래 없음 — 마지막 실거래 달(${ymKo(sm.at)}) 중간값` : '최근 3개월 실거래 중간값'} ${won(sm.price)}`, tr.length ? `가장 최근 거래 ${tr[0].date} ${won(tr[0].amt)}(${tr[0].floor}층)` : '', hi && first ? `${first.date} 이후 자료에 있는 ${u[3]} 거래 중 최고가 ${hi.date} ${won(hi.amt)}(${hi.floor}층)${tr[0] && +tr[0].amt >= +hi.amt ? ' — 가장 최근 거래가 이 최고가(신고가)' : ' — 가장 최근 거래는 최고가보다 낮음'}` : '',
         JS && JS.jeonse ? `${u[3]} 최근 전세 중간값 ${won(JS.jeonse)}(${ymKo(JS.at)})` : '',
         JS && JS.ratio ? `${u[3]} 전세가율 ${JS.ratio.pct}% — 전세 ${won(JS.ratio.jeonse)} ÷ 매매 ${won(JS.ratio.sale)}(${ymKo(JS.ratio.at)}, ${JS.ratio.how})` : JS && JS.jeonse ? `${u[3]} 전세가율: 같은 기간 매매 중간값이 없어 계산하지 않았어요` : ''].filter(Boolean);
+      basis[0] = value.head;
       const src = [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }];
       /* calc #411(대표 12/20): 중간값 하나만이 아니라 이 평형 최근 계약 5건·기간별 거래 수·전용 3.3㎡당 + [최근 거래 더 보기](같은 단지·평형 전체 목록) */
       const TLX = root.JDJ_TLIST || req('./trade-list.js'), trows = TLX ? TLX.rowsOf('apt', { units: [u] }) : [];
       const tradeTables = trows.length ? TLX.groups('apt', trows, { g: String(u[0] || a.danji.code || ''), dong: dj.dong, name: dj.apt, amin: Math.min(...trows.map(x => x.area || 999)), amax: Math.max(...trows.map(x => x.area || 0)) }).map(x => Object.assign(x, { cap: x.cap.replace('아파트', `${u[3]} 아파트`) })) : undefined;
       return { ok: true, value, basis, tradeTables,
-        asOf: `${ymKo(sm.at)} 실거래까지(자료 ${E.dataAt || ''})${JS && JS.rentTo ? ` · 전월세 ${ymKo(JS.rentTo)}까지` : ''}`, assume: [a.area ? '' : moved || `평형을 말씀하지 않아 ${u[3]} 기준이에요${rows.length > 1 ? `(다른 평형: ${rows.filter(x => x !== u).map(x => x[3]).join('·')})` : ''}`, lastOnly ? `최근 3개월 거래가 없어 마지막 실거래 달(${ymKo(sm.at)}) 값이에요` : sm.stale ? '최근 달 거래가 없어 그 전 달 값이에요' : '', DR.fixed ? `${dj.dong} ${dj.apt} 자료로 찾았어요` : ''].filter(Boolean),
+        asOf: `${ymKo(sm.at)} 실거래까지${tr.length ? `(가장 최근 계약 ${tr[0].date}, 이번 달 신고 중 계약 포함)` : ''}(자료 ${E.dataAt || ''})${JS && JS.rentTo ? ` · 전월세 ${ymKo(JS.rentTo)}까지` : ''}`, assume: [a.area ? '' : moved || `평형을 말씀하지 않아 ${u[3]} 기준이에요${rows.length > 1 ? `(다른 평형: ${rows.filter(x => x !== u).map(x => x[3]).join('·')})` : ''}`, lastOnly ? `최근 3개월 거래가 없어 마지막 실거래 달(${ymKo(sm.at)}) 값이에요` : sm.stale ? '최근 달 거래가 없어 그 전 달 값이에요' : '', DR.fixed ? `${dj.dong} ${dj.apt} 자료로 찾았어요` : ''].filter(Boolean),
         src };
     } };
 

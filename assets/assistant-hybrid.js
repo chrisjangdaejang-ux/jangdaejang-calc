@@ -1526,7 +1526,10 @@
     /* 셀 수 있는 첫 날: 연도 파일은 받은 첫 해 1월 1일(자료 시작이 더 늦으면 그날), 공개 파일은 가장 오래된 계약 달의 1일 — 고른 기간이 더 길면 표에 'O부터 센 값'으로 밝힘 */
     const fst = all.tx ? String(all.tx.first || '') : '', od = all.length ? String(all[all.length - 1].date || '') : '';
     const loadedFrom = all.tx ? (fst > from0 ? fst : from0) : (od ? od.slice(0, 6) + '01' : '');
-    return L.groups(hit.k, rows, { g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong, months: mo || undefined, loadedFrom });
+    /* 기간 끝 날 = 공개 자료 끝 날(검색 화면 trades/ 와 같음 — 연도 파일 색인의 to, 없으면 그 시·군·구 전체에서 가장 최근 계약일). 동 안 마지막 계약일부터 세면
+       '최근 1년'이 화면과 달라지던 것(#654 값 일치 점검 C: 개포동 단독 AI 12건 · 검색 화면 11건) */
+    const to = String((all.tx && all.tx.last) || (all[0] && all[0].date) || '').replace(/\D/g, '');
+    return L.groups(hit.k, rows, { g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong, months: mo || undefined, loadedFrom, to: /^\d{8}$/.test(to) ? to : undefined });
   }
   /** 지역 매매·전월세 짝 통계(engine #333 12/23 — 오피스텔 수익률·빌라 전세 안전·전세가율 높은 곳): 같은 시·군·구(·동)의 최근 1년 매매 중간값과 전세·월세 중간값 → 전세가율·단순 수익률.
       mode 'rank' 는 동별(아파트는 단지별) 전세가율 높은 순. 면적대(area ±15%)를 주면 그 면적만. 모두 공개 실거래 값 그대로의 중간값 — 추정 없음 */
@@ -1564,7 +1567,10 @@
     const TF = (E && typeof E.tradesFor === 'function') ? E.tradesFor : tradesFor;   // 시험에서 거래 목록을 넣어 계산만 확인(독립 검토 12/25 반례 재현)
     const [S, R] = await Promise.all([TF(SK[0], Object.assign({}, a, { raw: 1 }), E), TF(SK[1], Object.assign({}, a, { raw: 1 }), E)]);
     if (!S || !R) return null;
-    const today = String(E.today || '').replace(/-/g, '') || new Date().toISOString().slice(0, 10).replace(/-/g, ''), from = String(+today.slice(0, 4) - (years || 1)) + today.slice(4, 8);
+    /* 기간 = 공개 자료 끝 날부터 1년(검색 화면·area_trades 와 같은 기준 — #654 값 일치 점검 B: 개포동 빌라 187건(오늘부터)·203건(자료 끝부터)이 한 답에 함께 나오던 것) */
+    const endOf = X => String((X && X.all && X.all.tx && X.all.tx.last) || (X && X.all && X.all[0] && X.all[0].date) || '').replace(/\D/g, '');
+    const today = endOf(S) || String(E.today || '').replace(/-/g, '') || new Date().toISOString().slice(0, 10).replace(/-/g, ''), PF = L.periodFrom;
+    const from = PF ? String(PF(today, (years || 1) * 12)).replace(/\D/g, '') : String(+today.slice(0, 4) - (years || 1)) + today.slice(4, 8);
     const ar = +a.area > 0 ? +a.area : 0, inA = r => !ar || (r.area >= ar * 0.85 && r.area <= ar * 1.15), recent = r => String(r.date || '').replace(/\D/g, '') >= from;
     const sale = S.rows.filter(r => r.amt > 0 && recent(r) && inA(r)), rent = R.rows.filter(r => r.dep != null && recent(r) && inA(r));
     const jeon = rent.filter(r => !(r.mon > 0)), wol = rent.filter(r => r.mon > 0);
@@ -1581,7 +1587,7 @@
     const one = (sl, jl, wl) => Object.assign({ n: sl.length, jn: jl.length, wn: wl.length, sale: med(sl.map(r => r.amt)), jeonse: med(jl.map(r => r.dep)), wdep: med(wl.map(r => r.dep)), wmon: med(wl.map(r => r.mon)) }, pair(sl, jl, wl));
     const sdS = /광주/.test(String(S.sd || '')) ? '광주' : String(S.sd || '').replace(/(특별자치시|특별자치도|특별시|광역시|통합특별시|도)$/, '').replace(/^(충청|전라|경상)(북|남)$/, (m, x, y) => x[0] + y).slice(0, 2);
     const where = [/^[동서남북중]구$/.test(S.gu) || /^[가-힣]{1,2}구$/.test(S.gu) ? sdS + ' ' + S.gu : S.gu, S.dong].filter(Boolean).join(' '), band = ar ? ` · 전용 ${Math.round(ar * 0.85)}~${Math.round(ar * 1.15)}㎡` : '';
-    const basis = `${where} ${SK[2]} 최근 ${years > 1 ? years + '년' : '1년'}(${from.slice(0, 4)}.${+from.slice(4, 6)}.${+from.slice(6, 8)}~) 국토교통부 매매·전월세 실거래 중간값${band} — 전세가율·단순 수익률은 같은 건물(단지)의 매매와 전세·월세를 짝지어 전용 ㎡당으로 계산한 건물별 값의 가운데 값(짝 수를 함께 — 3곳 미만은 참고), 수익률 = 월세 × 12 ÷ (매매 − 월세 보증금), 세금·관리비·공실 빼기 전`;
+    const basis = `${where} ${SK[2]} 최근 ${years > 1 ? years + '년' : '1년'}(${from.slice(0, 4)}.${from.slice(4, 6)}.${from.slice(6, 8)}~${today.slice(0, 4)}.${today.slice(4, 6)}.${today.slice(6, 8)} 계약) 국토교통부 매매·전월세 실거래 중간값${band} — 전세가율·단순 수익률은 같은 건물(단지)의 매매와 전세·월세를 짝지어 전용 ㎡당으로 계산한 건물별 값의 가운데 값(짝 수를 함께 — 3곳 미만은 참고), 수익률 = 월세 × 12 ÷ (매매 − 월세 보증금), 세금·관리비·공실 빼기 전`;
     if (a.mode === 'rank') {
       const key = r => kind === 'apt' ? `${r.dong} ${r.name}` : r.dong, G = new Map();
       sale.forEach(r => { const k = key(r); if (!k.trim()) return; (G.get(k) || G.set(k, { s: [], j: [], w: [] }).get(k)).s.push(r); });
@@ -1593,7 +1599,7 @@
     }
     const o = one(sale, jeon, wol);
     if (!o.n && !rent.length) return { empty: true, basis };
-    return { mode: 'stat', where, o, basis, tbl: { cap: `${where} ${SK[2]} 매매·전월세 중간값(최근 ${years > 1 ? years + '년' : '1년'}${band})`, head: ['항목', '값', '거래 수'],
+    return { mode: 'stat', where, o, basis, tbl: { cap: `${where} ${SK[2]} 매매·전월세 중간값(최근 ${years > 1 ? years + '년' : '1년'} ${from.slice(0, 4)}.${from.slice(4, 6)}.${from.slice(6, 8)}~${today.slice(0, 4)}.${today.slice(4, 6)}.${today.slice(6, 8)} 계약${band})`, head: ['항목', '값', '거래 수'],
       rows: [['매매 중간값', o.sale != null ? won(o.sale) : '-', `${o.n}건`], ['전세 중간값', o.jeonse != null ? won(o.jeonse) : '-', `${o.jn}건`], ['월세(보증금·월세) 중간값', o.wmon != null ? `${won(o.wdep || 0)} · 월 ${won(o.wmon)}` : '-', `${o.wn}건`], ['전세가율(같은 건물 짝)', o.ratio != null ? `${o.ratio}%` : '-', `짝 ${o.rb}곳${o.rb && o.rb < 3 ? ' — 참고' : ''}`], ['단순 수익률(연, 같은 건물 짝)', o.yld != null ? `${o.yld}%` : '-', `짝 ${o.yb}곳${o.yb && o.yb < 3 ? ' — 참고' : ''}`]] } };
   }
 
