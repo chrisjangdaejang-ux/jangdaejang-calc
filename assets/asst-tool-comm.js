@@ -46,7 +46,9 @@
     const code = await codeOf(a, E);
     if (code && a.bldg) { const r = await commBldg(a, E, code); if (r) return r; }
     if (!code) return { ok: false, why: 'need', need: ['region'], ask: { key: 'region', t: '어느 시·군·구(동)의 상가·건물 시세를 볼까요?', why: '이걸 여쭤보는 이유: 상가 값은 구·동마다 몇 배씩 달라요' } };
-    const doc = await Promise.resolve(E.loadNR('bmap', code)).catch(() => null);
+    const doc0 = await Promise.resolve(E.loadNR('bmap', code)).catch(() => null);
+    const TLX = (E && E.TL) || root.JDJ_TLIST;   // 이번 달 신고 거래까지(지도 동 말풍선과 같은 자료 — bldmap-core withRecent)
+    const doc = doc0 && C.withRecent && TLX ? await C.withRecent(doc0, code, TLX).catch(() => doc0) : doc0;
     if (!doc) return { ok: false, why: 'nodata', value: { msg: '이 지역 상가·건물 거래 자료를 불러오지 못했어요' } };
     const to = String(doc.to || '');
     let list = C.filter(C.decode(doc), { types: { c: true, g: true }, years: 3, to });
@@ -73,7 +75,7 @@
       value: { place, kind: k, kind_t: KIND_T[k], unit_med: Math.round(v), unit_basis: basisT, total_med: tmed != null ? Math.round(tmed) : null, n: P.length, n_all: nAll, span, other_kind_n: other, head, rows: recent.map(line), same_as_map: '지도 상가·건물 말풍선과 같은 기준' },
       tbl: { cap: `${place} ${KIND_T[k]} 최근 거래 ${recent.length}건(시세 근거)`, head: ['계약일', '동·용도', '면적', '거래가', `${basisT} 3.3㎡당`], rows: recent.map(d => { const u = C.unitPrice(d, 'p', 'l'); return [dot(d.date) + (d.flag & 1 ? ' 직거래' : ''), `${d.dong} · ${d.use || '-'}`, k === 'g' ? `대지 ${sq(d.land)}㎡ · 연면적 ${sq(d.area)}㎡` : `전용 ${sq(d.area)}㎡${d.floor != null ? ` · ${d.floor}층` : ''}`, won(d.amt), u ? won(u) : '-']; }) },
       basis: [head, `거래가 가운데값 ${tmed != null ? won(tmed) : '-'} · 직거래 포함·지분 거래 제외 · ${k === 'g' ? '통건물은 대지면적' : '구분상가·사무실은 전용면적'} 기준(지도 말풍선과 같음)`].concat(other ? [`같은 기간 ${k === 'c' ? '통건물' : '구분상가·사무실'} 거래 ${other}건은 기준이 달라 따로 봐요`] : []),
-      asOf: `국토교통부 상업업무용 부동산 매매 실거래 · 자료 ${to.slice(0, 4)}.${to.slice(4, 6)}까지 · 지번은 국토교통부가 가려 보여 주지 않아요`,
+      asOf: `국토교통부 상업업무용 부동산 매매 실거래 · 자료 ${doc.toDay ? dot(doc.toDay) + ' 계약분' : to.slice(0, 4) + '.' + to.slice(4, 6)}까지 · 통건물 지번은 국토교통부가 가려 보여 주지 않아요`,
       assume: ['상가는 위치·층·용도에 따라 값 차이가 커요 — 가운데값은 그 지역 거래의 가운데이지 특정 호실의 값이 아니에요'],
       src: [{ t: '국토교통부 실거래가 공개시스템(상업업무용)', url: 'https://rt.molit.go.kr/' }],
       quick: [[`${place} ${k === 'c' ? '통건물' : '구분상가'} 시세도 알려 줘`, k === 'c' ? '통건물 시세' : '구분상가 시세'], [`${place} 상가 임대료·공실률은?`, '임대료·공실률']] };

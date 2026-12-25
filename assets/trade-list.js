@@ -5,7 +5,7 @@
    쓰는 곳: 내 비서 답(assistant-tools recent_trades · assistant-hybrid 자동 덧붙임) · 공용 전체 목록 화면 trades/ · 단위 시험 tools/trade-list-test.js */
 (function (root) {
   'use strict';
-  const HIDEJ = { house: 1, hrent: 1, comm: 1, bldg: 1, indu: 1, land: 1 };   // 지번을 보여 주지 않는 종류(가린 지번)
+  const HIDEJ = { house: 1, hrent: 1, bldg: 1, indu: 1, land: 1 };   // 지번을 보여 주지 않는 종류(가린 지번) — 구분상가(comm)는 국토교통부가 지번을 공개해서 보여 줘요(대표 12/26 05:02)
   const PY = 3.305785;
   const LATEST = 5;                  // 답에 바로 보이는 최근 계약 수(대표 12/20 10:0x 추가 지시 — 3건 → 5건)
   /* 종류: 이름 · 면적 기준(쉬운 말) · 공개 파일 · 목록 길이 안내 */

@@ -58,10 +58,10 @@
 <script src="../assets/temp-core.js?v=1"></script>
 <script src="../assets/temp-view.js?v=3"></script>
 <script src="../assets/map-engine.js?v=3"></script>
-<script src="../assets/bldmap-core.js?v=4"></script>
-<script src="../assets/bldmap.js?v=7"></script>
+<script src="../assets/bldmap-core.js?v=5"></script>
+<script src="../assets/bldmap.js?v=9"></script>
 <script src="../assets/map-bld.js?v=4"></script>
-<script src="../assets/comm-bldg.js?v=1"></script>
+<script src="../assets/comm-bldg.js?v=2"></script>
 <script src="../assets/trade-list.js?v=11"></script>
 <script src="../assets/map-stats.js?v=3"></script>
 <script src="../assets/stats-catalog.js?v=10"></script>
@@ -991,8 +991,13 @@ function cEnsure(gs){
     if (CF[g]) { if (CF[g].st === 'wait') w++; continue; }
     CF[g] = { st: 'wait' }; w++;
     Promise.all([J(DATA + 'comm/' + g + '.json'), J(DATA + 'pmap/o/' + g + '.json'), J(DATA + 'pmap/' + g + '.json')]).then(([doc, o, a]) => {
-      CF[g] = doc && Array.isArray(doc.units) ? { st: 'ok', doc, items: CB.buildings(doc, g, CB.xyIndex(o, a)), jm: CB.jibunMap(doc) } : { st: 'err', items: [] };
+      const xy = CB.xyIndex(o, a);
+      CF[g] = doc && Array.isArray(doc.units) ? { st: 'ok', doc, items: CB.buildings(doc, g, xy), jm: CB.jibunMap(doc) } : { st: 'err', items: [] };
       render(); if (BL && BL.it && BL.it.code === g) { blDraw(); cbDraw(); }
+      /* 이번 달 신고 구분상가 거래까지(12/26 값 일치 점검 D — comm 은 지난달까지, 원자료 tx/comm 은 이번 달까지) */
+      const TL = window.JDJ_TLIST, BCX = window.JDJ_BMAPC, from = doc && BCX && BCX.recentFrom ? BCX.recentFrom(doc) : '';
+      if (doc && TL && TL.loadTx && from && CB.mergeTx) TL.loadTx('comm', g, { from }).then(r => { const m = CB.mergeTx(doc, r || []); if (m === doc || !CF[g] || CF[g].doc !== doc) return;
+        CF[g] = { st: 'ok', doc: m, items: CB.buildings(m, g, xy), jm: CB.jibunMap(m) }; render(); if (BL && BL.it && BL.it.code === g) { blDraw(); cbDraw(); } if (CBC && CBC.b && CBC.b.code === g) { const nb = CF[g].items.find(x => x.key === CBC.b.key); if (nb && KSEL === CBC.b) openCommBldgCard(nb); } }).catch(() => {});
     }).catch(() => { CF[g] = { st: 'err', items: [] }; });
   }
   return w;
@@ -1009,7 +1014,9 @@ function bEnsure(gs){
     if (BF[g] && !CF[g] && K && K.shows(S.kd, 'bld') && MAP && MAP.zoom() >= 15) cEnsure([g]);
     if (BF[g]) { if (BF[g].st === 'wait' || (BF[g].st === 'ok' && !BF[g].items)) w++; continue; }
     BF[g] = { st: 'wait' }; w++;
-    J(DATA + 'bmap/' + g + '.json').then(doc => { BF[g] = doc ? { st: 'ok', doc } : { st: 'err' }; if (doc) bBuild(g); render(); if (BWAIT) BWAIT(); });
+    J(DATA + 'bmap/' + g + '.json').then(doc => { BF[g] = doc ? { st: 'ok', doc } : { st: 'err' }; if (doc) bBuild(g); render(); if (BWAIT) BWAIT();
+      /* 이번 달 신고 거래 이어 붙이기(12/26 값 일치 점검 D — bmap 은 지난달까지, 거래 목록·내 비서 원자료 tx 는 이번 달까지): 먼저 그리고, 받으면 다시 */
+      const BCX = window.JDJ_BMAPC; if (doc && BCX && BCX.withRecent && window.JDJ_TLIST) BCX.withRecent(doc, g, window.JDJ_TLIST).then(m => { if (!m || m === doc || !m.recent || !BF[g] || BF[g].doc !== doc) return; BF[g].doc = m; bBuild(g); render(); if (BL && BL.it && BL.it.code === g) blDraw(); }).catch(() => {}); });
     if (K && K.shows(S.kd, 'bld') && MAP && MAP.zoom() >= 15) cEnsure([g]);
   }
   return w;
@@ -2077,7 +2084,7 @@ function openKindCard(it){
   } else if (it.kind === 'd') {
     const e = it.e, rj = K.houseRentPick(it, 'j'), rw = K.houseRentPick(it, 'w');
     const [j] = rentDd(rj, rj ? `계약면적 ${rj.band} 최근 3개월 가운데값` : ''), [, w] = rentDd(rw, rw ? `계약면적 ${rw.band} 최근 3개월 가운데값` : '');
-    rows = [['매매', e && e.p36 > 0 ? `<b>${esc(wonM(e.p36))}</b><small>최근 3년 매매 가운데값(건물 전체 값) · 최근 1년 ${(e.t12 || 0).toLocaleString()}건${e.pp36 ? ` · 대지 3.3㎡당 ${Math.round(e.pp36).toLocaleString()}만` : ''} · 실거래 자료 ${esc(ymL(it.ok || it.to))}까지</small>` : '최근 3년 매매 자료가 없어요'], ['전세', j], ['월세', w]];
+    rows = [['매매', e && e.p36 > 0 ? `<b>${esc(wonM(e.p36))}</b><small>최근 3년 매매 가운데값(건물 전체 값${e.n36 ? ` · ${e.n36.toLocaleString()}건 기준` : ''})${e.pp36 ? ` · 대지 3.3㎡당 ${Math.round(e.pp36).toLocaleString()}만` : ''} · 실거래 자료 ${esc(it.tl ? ymdK(it.tl) + ' 계약분' : ymL(it.to || it.ok))}까지</small>` : '최근 3년 매매 자료가 없어요'], ['전세', j], ['월세', w]];
     note = `${it.dong} 단독·다가구를 모은 '동 시세 요약'이에요. 국토교통부가 단독·다가구 거래의 지번을 가려 공개해서, 건물 위치 대신 동 가운데에 표시했어요(개별 위치가 아니에요).`;
   }
   /* 값 일치 점검(12/26 대표 '시세는 최근 거래 날짜와 함께, 중간값과 함께'): 동 요약 가운데값 옆에 그 동 가장 최근 계약 날짜·금액 — 아래 '실거래 한 건씩' 목록 첫 줄과 같은 자료(pmap 마지막 거래 칸) */
