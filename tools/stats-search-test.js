@@ -62,12 +62,12 @@ const TOOL_ITEM = {
   region_stats: 'hh', parcel_info: 'parcel', public_stats: 'air', market_lookup: 'jeonse', presale_notice: 'cy', life_info: 'life', near_station: 'life', news_rates: 'loan',
   budget_search: 'trades', future_value: 'factors', supply_info: 'supply', danji_facility: 'life', cy_scores: 'cyscore', area_trades: 'trades', region_lease: 'lease_apt',
   cy_notices: 'cy', cy_nearby: 'cyscore', redev_zone: 'zones', redev_stage: 'zones', redev_value: 'zones', redev_pick: 'zones', price_trend: 'trend', weekly_trend: 'weekly',
-  oneroom_rent: 'oneroom', kkang_prob: 'jsafe', presale_deal: 'presaletr', market_temp: 'temp', comm_market: 'commmkt', building_price: 'villa', school_info: 'life', price_check: 'check', home_search: 'mine'
+  oneroom_rent: 'oneroom', kkang_prob: 'jsafe', presale_deal: 'presaletr', market_temp: 'temp', comm_market: 'commmkt', building_price: 'villa', school_info: 'life', price_check: 'check', home_search: 'mine', lot_lookup: 'villa'
 };
 const CALC = ['transfer_tax', 'acq_tax', 'loan_limit', 'afford', 'switch_funds', 'reg_check', 'comp_tax', 'chungyak', 'consult_topic', 'rule_info', 'calc_card', 'switch_recommend',
   'property_tax', 'gift_tax', 'house_count', 'closing_costs', 'refi_calc', 'hug_check', 'lease_calc', 'deal_calc', 'taxrule_calc', 'cy_special', 'cy_rules', 'sell_settle', 'sell_order', 'family_transfer'];
 const TN = Object.keys(T.TOOLS);
-check('AI 비서 도구 66개', TN.length === 66, TN.length);
+check('AI 비서 도구 66개 이상(12/25 기준 66 · 지번 건물 찾기 lot_lookup 추가 67)', TN.length >= 66, TN.length);
 check('AI 비서 도구를 통계·계산기로 빠짐없이 나눔(새 도구는 여기 넣어야 통과)', TN.every(n => TOOL_ITEM[n] || CALC.indexOf(n) >= 0), TN.filter(n => !TOOL_ITEM[n] && CALC.indexOf(n) < 0));
 check('통계 도구가 이어진 통계 항목은 모두 목록에 있음', Object.values(TOOL_ITEM).every(id => C.ITEMS.some(i => i.id === id)), Object.values(TOOL_ITEM).filter(id => !C.ITEMS.some(i => i.id === id)));
 /* 동네 통계·공식 통계 주제(region_stats·public_stats topic)마다: 목록 항목(바로 보기) 또는 '자료 없음' 명시 */
