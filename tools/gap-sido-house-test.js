@@ -35,7 +35,7 @@ let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console
   } finally { AT.TOOLS.area_trades.run = at0; }
   /* ③ */
   const srv = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
-  t(/'59\. 생활권 이름·전세 끼고 사기·시·도 다가구 월세/.test(srv) && /closing_costs\(price, jeonse/.test(srv) && /next_ask/.test(srv), '서버 규칙 59');
+  t(/'59\. 생활권 이름·전세 끼고 사기·시·도 다가구 월세/.test(srv) && /closing_costs\(price, jeonse/.test(srv) && /next_ask/.test(srv) && /국토교통부에 신고된 실거래/.test(srv) && /근처 추정 위치예요/.test(srv), '서버 규칙 59(금액·위치 구분 포함)');
   console.log(`gap-sido-house: ${ok} ok, ${bad} fail`);
   if (bad) process.exit(1);
 })();
