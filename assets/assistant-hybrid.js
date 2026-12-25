@@ -672,6 +672,12 @@
       const heldOk = fine(args && args.acq) && fine(sdv) ? Math.floor((ym(sdv) - ym(args.acq)) / 12 + 1e-9) === N : ys - ya === N;
       if (N > 0 && ya > 0 && ys > 0 && heldOk) { ['acq', 'sale_date'].forEach(k => { if (args[k] != null && miss.indexOf(k) >= 0) { out[k] = args[k]; miss.splice(miss.indexOf(k), 1); } }); }
     }
+    /* 집 수(own)는 가장 최근 말 기준(12/26 운영 24턴 시험: 앞에서 '지금 집 한 채 있어' → 뒤에서 '6억 아파트 생애최초로 사면'·'대출 한도는?'에 AI 가 1주택(처분 조건)으로 계산 — 최근 말은 생애최초) */
+    if ((name === 'loan_limit' || name === 'afford') && args && args.own) {
+      const ut = (ctx && Array.isArray(ctx.utexts) && ctx.utexts.length ? ctx.utexts : texts), ord = [ut[0]].concat(ut.slice(1).reverse());
+      const OWN = [['first', /(생애\s*최초|첫\s*집|생애\s*첫)/], ['multi', /(2\s*주택|두\s*채|다주택|집이?\s*2\s*채)/], ['none', /(무주택|집\s*(이|은)?\s*없)/], ['one', /(1\s*주택|집\s*(을|이)?\s*한\s*채|집\s*한채|집이\s*있)/]];
+      for (const x of ord) { const hit = OWN.find(([, re]) => re.test(String(x || ''))); if (hit) { const ok0 = !spec.own || !spec.own.opts || spec.own.opts.indexOf(hit[0]) >= 0; if (ok0 && hit[0] !== args.own) { out.own = hit[0]; if (miss.indexOf('own') >= 0) miss.splice(miss.indexOf('own'), 1); } break; } }
+    }
     /* 보유·거주 기간은 사용자 말 그대로(12/25 사용자 점검 P0 — 운영 v1 경로: '2년 보유 2년 거주'에 AI 가 산 날 '2024-12'를 넣고 위 heldOk 가 통과시켜
        도구가 그달 말일(2024-12-31)로 잡아 보유 1년 11개월·60% 세율 3억 원대). 산 날짜를 말하지 않고 'n년 보유'만 말했으면 hold_months(판 날 기준 정확히), 'n년 거주'는 rs_months */
     if (name === 'transfer_tax') {
