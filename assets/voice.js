@@ -14,19 +14,31 @@
   const NOTICE = '말한 내용은 글자로 바꾸려고 쓰시는 브라우저 회사(구글·애플 등) 서버를 거칠 수 있어요. 집예보는 목소리를 받거나 저장하지 않아요.';
   /* 처음 말로 묻기 전 안내·동의(대표 지시 2026-12-02). 실제 처리와 같은 내용만 — 엔진 docs/legal/2026-12-02-voice-ai-privacy.md 표와 일치.
      판(VER)을 올리면 이미 동의한 분께도 다시 보여 줌. 동의 기록은 이 기기에만(서버로 보내지 않음) */
-  const CONSENT_VER = '2026-12-02';
-  function consentItems(ai) {
+  /* 12/25 #654 개인정보 처리 경로 전수 점검: 안내 내용이 실제 처리(외부 AI 전달)에 맞게 바뀌어 판을 올림 → 이미 동의한 분께도 새 안내를 한 번만 다시 보여 줌.
+     동의는 안내 종류별로 기억: 외부 AI 안내(홈·내 비서)에 동의하면 '판|ext' — 길잡이·단지 찾기(기기 안 계산) 안내도 함께 덮음.
+     길잡이에서만 동의한 분이 홈·내 비서에서 처음 말로 물으면 외부 AI 안내를 한 번 더 보여 줌(전달 범위가 넓어서). 그 뒤로는 다시 묻지 않음 */
+  const CONSENT_VER = '2026-12-25';
+  /* 12/25 대표 승인(21:34·21:36 — ChatGPT #654 댓글 #13 기준): 고지는 예전 길잡이 스위치(AI_ENABLED — 지금 꺼짐)가 아니라 실제 경로로 고름.
+     내 비서로 가는 말(홈 질문창 home2·내 비서 asst)은 config LLM_PUBLIC·ASSISTANT_LLM(외부 AI 켜짐)이면 OpenAI·중계 서버 전달 안내 —
+     표현은 개인정보처리방침 #asstai(내 비서 AI 상담 — 처리 위탁과 국외 이전)와 내 비서 화면의 외부 AI 안내 그대로. 예전 'Anthropic·어려운 질문만' 문구는 지움 */
+  function extAI(from) {
+    const S = root.JDJ_SITE || {};
+    return S.LLM_PUBLIC === true && !!S.ASSISTANT_LLM && S.ASSISTANT_LLM !== 'off' && /^(home\d|asst)$/.test(String(from || ''));
+  }
+  function consentItems(ext) {
     return [
-      ['목소리', '말한 소리는 쓰시는 브라우저(크롬은 구글, 사파리는 애플)가 글자로 바꿔요. 이때 그 회사 서버를 거칠 수 있어요. 집예보는 목소리를 받지도 저장하지도 않아요.'],
-      ['바뀐 글(질문)', '계산은 이 기기 안에서 해요. 집예보가 알아듣지 못한 질문만 전화번호·주소·이름처럼 보이는 말을 가리거나 빼고 서비스 개선용으로 90일 보관하고 지워요(모두 걸러 내지는 못하니 개인정보는 말하지 말아 주세요).'
-        + (ai ? ' 길잡이가 알아듣기 어려운 질문은 AI 서비스(Anthropic, 미국)에 보내 뜻만 읽어요. 이때 바로 앞 대화 몇 줄도 함께 가요. 전화번호·주소·이름은 가리지만 문장 속 금액(예: 현금 3억) 같은 값은 그대로 갈 수 있어요.' : '')],
-      ['대화 기록', '길잡이 대화 내용은 이 기기에만 저장되고, 말한 날부터 30일이 지난 줄은 지워져요. [처음부터]를 누르면 바로 지워져요.'],
+      ['목소리', '말한 소리는 쓰시는 브라우저(크롬은 Google, 사파리는 Apple)의 음성 인식이 글자로 바꿔요. 이때 그 회사 서버를 거칠 수 있어요. 집예보는 목소리를 받지도 저장하지도 않아요.'],
+      ext ? ['바뀐 글(질문)', '답을 만들기 위해 말한 질문(글자로 바뀐 것)과 바로 앞 대화 몇 줄, 계산 도구 결과(단지 이름·실거래 숫자 등 공개 자료)가 외부 AI(OpenAI, L.L.C., 미국)로 전달돼요. 사진·PDF 첨부는 이 기기 안에서만 읽고 외부 AI로 보내지 않아요. 중계 서버(Google Apps Script·Cloudflare Workers)는 전달만 하고 질문·답 글은 저장하지 않아요. 보내기 전에 전화번호·주민등록번호·이메일·상세 주소·동 호수처럼 보이는 말을 가리지만 모두 지우지는 못하니 개인정보는 말하지 말아 주세요(문장 속 금액 같은 값은 그대로 갈 수 있어요).']
+        : ['바뀐 글(질문)', '계산은 이 기기 안에서 해요. 집예보가 알아듣지 못한 질문만 전화번호·주소·이름처럼 보이는 말을 가리거나 빼고 서비스 개선용으로 90일 보관하고 지워요(모두 걸러 내지는 못하니 개인정보는 말하지 말아 주세요).'],
+      ext ? ['대화 기록', '대화 내용은 이 기기에 저장돼요. ‘대화 기록 계정 저장’에 동의한 회원만 계정에도 보관돼요.']
+        : ['대화 기록', '길잡이 대화 내용은 이 기기에만 저장되고, 말한 날부터 30일이 지난 줄은 지워져요. [처음부터]를 누르면 바로 지워져요.'],
       ['소리로 읽기', '답을 읽는 소리는 가능하면 이 기기 안에서 만들어요(기기에 한국어 목소리가 없으면 브라우저 회사 서버를 거칠 수 있어요). 조용한 곳에서는 \'글로만 답하기\'를 고르세요.']
     ];
   }
   let OK_MEM = false;
-  function consented() { return OK_MEM || ls.get(OK) === CONSENT_VER; }
-  function setConsent() { OK_MEM = true; ls.set(OK, CONSENT_VER); }
+  /* ext: 이번 안내가 외부 AI 안내인지. 메모리 기억(OK_MEM)도 종류별 — 기기 저장이 막힌 브라우저에서도 같은 규칙 */
+  function consented(ext) { const v = OK_MEM || ls.get(OK); return v === CONSENT_VER + '|ext' || (!ext && v === CONSENT_VER); }
+  function setConsent(ext) { const v = CONSENT_VER + (ext ? '|ext' : ''); if (consented(true)) return; OK_MEM = v; ls.set(OK, v); }
   const ls = {
     get(k) { try { return root.localStorage ? root.localStorage.getItem(k) : null; } catch (e) { return null; } },
     set(k, v) { try { if (root.localStorage) root.localStorage.setItem(k, v); } catch (e) {} }
@@ -247,9 +259,9 @@
     ask = doc.createElement('div'); ask.className = 'jv-ok'; ask.hidden = true; ask.setAttribute('role', 'dialog'); ask.setAttribute('aria-label', '말로 묻기 전 안내');
     if (o.barInside) bar.appendChild(ask); else bar.insertAdjacentElement('afterend', ask);
     function showConsent() {
-      const ai = !!(root.JDJ_SITE && root.JDJ_SITE.AI_ENABLED === true);
-      ask.innerHTML = '<b>말로 묻기 전에 알려 드려요</b><ul>' + consentItems(ai).map(x => `<li><strong>${x[0]}</strong> ${x[1]}</li>`).join('') + '</ul>'
-        + `<p class="jv-ok-s">동의하지 않아도 글로 적어 물으면 똑같이 쓸 수 있어요. <a href="${o.base || ''}privacy/#voice">개인정보처리방침 자세히</a></p>`
+      const ext = extAI(o.from);
+      ask.innerHTML = '<b>말로 묻기 전에 알려 드려요</b><ul>' + consentItems(ext).map(x => `<li><strong>${x[0]}</strong> ${x[1]}</li>`).join('') + '</ul>'
+        + `<p class="jv-ok-s">동의하지 않아도 글로 적어 물으면 똑같이 쓸 수 있어요. <a href="${o.base || ''}privacy/${ext ? '#asstai' : '#voice'}">개인정보처리방침 자세히</a></p>`
         + '<div class="jv-ok-b"><button type="button" data-ok="1">동의하고 말로 묻기</button><button type="button" data-ok="0">다음에</button></div>';
       ask.hidden = false; paintBar();
       const y = ask.querySelector('[data-ok="1"]'); if (y && y.focus) try { y.focus({ preventScroll: true }); } catch (e) { y.focus(); }
@@ -257,7 +269,7 @@
     ask.addEventListener('click', e => {
       const b = e.target.closest && e.target.closest('[data-ok]'); if (!b) return;
       ask.hidden = true; paintBar();
-      if (b.dataset.ok === '1') { setConsent(); if (root.jdjStat) try { root.jdjStat('feature_use', { feature: 'voice_consent', from: o.from || '' }); } catch (e2) {} btn.click(); }
+      if (b.dataset.ok === '1') { setConsent(extAI(o.from)); if (root.jdjStat) try { root.jdjStat('feature_use', { feature: 'voice_consent', from: o.from || '' }); } catch (e2) {} btn.click(); }
       else { msg.textContent = '글로 적어 물어보셔도 돼요.'; }
     });
     const coarse = () => !!(root.matchMedia && root.matchMedia('(pointer: coarse)').matches);
@@ -280,7 +292,7 @@
     btn.addEventListener('click', async e => {
       if (e && e.preventDefault) e.preventDefault();
       if (busy) { AFTER = null; USTOP = 1; stopListen(); return; }      // 다시 누르면 듣기만 멈춤 — 글은 입력칸에 남김
-      if (!consented()) { showConsent(); return; }
+      if (!consented(extAI(o.from))) { showConsent(); return; }
       const pend0 = PEND; stop(); PEND = 0; AFTER = null; USTOP = 0; if (moreB) moreB.hidden = true; msg.textContent = '';
       if (mode() === 'both') unlock();
       ls.set(NK, '1');
@@ -332,7 +344,7 @@
     return { btn, bar, begin, speakFor, paint: paintSwap };
   }
 
-  const API = { NOTICE, CONSENT_VER, consentItems, consented, setConsent, enabled, canListen, canSpeak, mode, setMode, toSpeech, fromChat, speak, stop, speaking, listen, stopListen, cancelListen, joinFinals, abort, unlock, attach, UNSUP, DENIED, MAX_MS };
+  const API = { NOTICE, CONSENT_VER, consentItems, extAI, consented, setConsent, enabled, canListen, canSpeak, mode, setMode, toSpeech, fromChat, speak, stop, speaking, listen, stopListen, cancelListen, joinFinals, abort, unlock, attach, UNSUP, DENIED, MAX_MS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_VOICE = API;
 })(typeof self !== 'undefined' ? self : this);

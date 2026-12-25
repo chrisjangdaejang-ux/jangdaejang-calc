@@ -45,3 +45,9 @@ crons = ["*/10 * * * *"]
 [observability]
 enabled = true
 head_sampling_rate = 1
+
+# 12/25 calc #654 개인정보 처리 경로 전수 점검: 요청마다 자동으로 남는 '호출 기록'(주소·머리글 — 접속 IP(cf-connecting-ip) 포함, 최대 7일 보관)은 끔.
+# 질문·답 본문은 원래 남지 않고(Cloudflare 문서: invocation logs 에 요청·응답 본문 없음), 코드가 직접 남기는 console 기록(아침 비서톡 결과 요약·오류 80자)만 그대로 둠.
+[observability.logs]
+enabled = true
+invocation_logs = false
