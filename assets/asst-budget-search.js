@@ -453,7 +453,7 @@
           if (far.length > 1) return { ok: false, why: 'need', need: ['station'], ask: { t: `'${a.station || stw}' 이름의 곳이 여러 곳이에요. ${far.slice(0, 4).map(h => h[1]).join(' · ')} 중 어디인가요?`, why: '이걸 여쭤보는 이유: 위치가 달라 근처 집이 달라져요' } }; }
         const h = hs[0];
         if (h) { const xy = [+h[2], +h[3]], ids = rgSid ? [rgSid].concat(METRO.filter(x => x !== rgSid)) : METRO.concat(['s01', 's02']);
-          for (const s0 of ids) { const X = await aux(s0 + '_xy'); const pts = X && X.xy ? Object.values(X.xy) : []; if (pts.some(p => Array.isArray(p) && TR.hav(p, xy) <= NEAR_GU_R)) { stn = { n: h[1], xy, sid: s0, place: { u: '대학', h: '병원' }[h[0]] || '장소' }; break; } }
+          for (const s0 of ids) { const X = await aux(s0 + '_xy'); const pts = X && X.xy ? Object.values(X.xy) : []; if (pts.some(p => Array.isArray(p) && TR.hav(p, xy) <= NEAR_GU_R)) { stn = { n: h[1], xy, sid: s0, place: { u: '대학', h: '병원' }[h[0]] || '장소', srcT: (PL.src || {})[h[0]] || '' }; break; } }
           if (stn) { const i = miss.findIndex(x => /역 위치를 찾지 못해/.test(x)); if (i >= 0) miss.splice(i, 1); assume.push(`${stn.n} 위치는 공개 ${stn.place} 좌표(${(PL.src || {})[h[0]] || '공공데이터'})로 잡고, 거기서 직선 거리로 쟀어요`); } } } }
       if (!stn && !rg) return { ok: false, why: 'need', need: ['region'], ask: { t: `'${a.station || a.region}'을(를) 지역이나 지하철역 이름으로 찾지 못했어요. 구 이름이나 가까운 지하철역 이름(예: 강남역)을 알려 주세요.`, why: '이걸 여쭤보는 이유: 지역이나 역 위치가 있어야 실제 계약된 건물을 찾을 수 있어요' } };
       if (!stn) miss.push(`'${stw}' 역 위치를 찾지 못해 ${rg.name} 전체에서 찾았어요`);
@@ -577,7 +577,7 @@
     const where = stn ? `${stn.n}${stn.at ? `(${stn.at} 쪽)` : ''} 근처(직선 약 1.2km 안)` : rg.name + (dongF ? ' ' + String(dongF).split(',').join('·') : '');
     const lim = deal === 'wolse' ? [dmax ? `보증금 ${won(dmax)} 이하` : '보증금 제한 없음', rmax ? `월세 ${num(rmax)}만 원 이하` : ''].filter(Boolean).join(' · ') : `${dmin ? won(dmin) + '~' : ''}${dmax ? won(dmax) + ' 이하' : ''}`.replace(/~$/, ' 이상');
     const cond = `${where} ${K.t} ${dealKo} ${lim}${a.area ? ` · 전용 ${a.area}㎡ 안팎` : ''}${F ? ` · ${tgtName}까지 대중교통 ${cmax}분 이내(추정)` : ''}`;
-    const SORT_KO = { best: `추천 순(${loc ? '역 거리·' : ''}실제 계약 수·3.3㎡당 ${deal === 'wolse' ? '월세' : '보증금'} 함께)`, area: '넓은 면적 순', cheap: `${dealKo === '월세' ? '월세' : '전세금'} 낮은 순`, near: stn ? (stn.place ? `${stn.n} 가까운 순` : '역 가까운 순') : '통근 짧은 순', trades: '실제 계약 많은 순', price: '금액 높은 순' };
+    const SORT_KO = { best: `추천 순(${loc ? '역 거리·' : ''}실제 계약 수·3.3㎡당 ${deal === 'wolse' ? '월세' : '보증금'} 함께)`, area: '넓은 면적 순', cheap: `${dealKo === '월세' ? '월세' : '전세금'} 낮은 순`, near: stn ? (stn.place ? `${stn.n}${stn.at ? `(${stn.at} 쪽)` : ''} 가까운 순` : '역 가까운 순') : '통근 짧은 순', trades: '실제 계약 많은 순', price: '금액 높은 순' };
     const price = r => deal === 'wolse' ? `보증금 ${won(r.dep)} · 월세 ${num(r.rent)}만 원` : `전세 ${won(r.dep)}`;
     const locTxt = r => r.cm ? ` · ${r.cm.board}(${r.cm.line}) 도보 ${r.cm.walk}분${r.approx ? '(어림)' : ''} → ${tgtName} 약 ${r.cm.min}분(추정 ${r.cm.lo}~${r.cm.hi}분${r.cm.xfers ? `, 환승 ${r.cm.xfers}번` : ', 환승 없음'})` : r.stn ? ` · ${r.stn} 도보 약 ${r.walk}분${r.approx ? '(어림)' : ''}` : '';
     const basisTxt = r => r.dongLvl ? `${ymKo(r.at)}까지 동 3개월 중간값, 3년 ${dealKo} ${r.n}건` : `최근 12개월 조건에 맞는 실제 계약 ${r.n}건 중간값${r.n >= 2 && (r.dlo !== r.dhi || r.rlo !== r.rhi) ? (deal === 'wolse' ? ` · 보증금 ${won(r.dlo)}~${won(r.dhi)} · 월세 ${num(r.rlo)}~${num(r.rhi)}만 원` : ` · ${won(r.dlo)}~${won(r.dhi)}`) : ''}`;
@@ -619,6 +619,7 @@
     miss.push('광고 매물이 아니라 실제 계약(국토교통부 전월세 실거래) 기준이에요. 갱신 계약은 5% 상한이 있어 뺐어요');
     const asOf = `${ymKo(to)}까지 국토교통부 ${K.t.replace(/\(.*\)/, '')} 전월세 실거래(집예보 집계)`;
     const src = [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }].concat(stn || F || top.some(r => r.stn) ? [{ t: '역 위치: 서울시 역사마스터 정보 · 전국도시철도역사정보 표준데이터(행정안전부)', url: 'https://www.data.go.kr/data/15013205/standard.do' }] : []);
+    if (stn && stn.place) src.push({ t: `${stn.n} 위치: 공개 ${stn.place} 좌표(${stn.srcT || '공공데이터'})`, url: '' });   // 대학·병원 기준(x02) — 역 출처만 적히던 것
 
     if (!top.length) {
       nearMiss.sort((x, y) => (x.rent - y.rent) || (x.dep - y.dep));
@@ -630,7 +631,7 @@
     }
     const tblHead = ['건물', '전용', deal === 'wolse' ? '보증금 / 월세' : '전세', '12개월 계약'].concat(F ? ['통근(추정)'] : top.some(r => r.stn) ? [stn && stn.place ? `${stn.n}까지` : '가까운 역'] : []);
     return { ok: true,
-      value: { head: `${cond} — 실제 계약된 곳 ${list.length}곳 중 ${top.length}곳`, rows: top.map(rowTxt), fit, tips, ask, kindNote, also: sibs.map(s => KIND[s].b),
+      value: { head: `${cond} — 실제 계약된 곳 ${list.length}곳 중 ${top.length}곳`, ...(stn && stn.place ? { place: { name: stn.n, at: stn.at || '', radius_m: WALK_R, use: `답 첫 문장에 기준 위치를 '${stn.n}${stn.at ? `(${stn.at} 쪽)` : ''}에서 직선 약 1.2km 안'처럼 구·동까지 밝히세요` } } : {}), rows: top.map(rowTxt), fit, tips, ask, kindNote, also: sibs.map(s => KIND[s].b),
         items: top.map(r => ({ code: r.g || undefined, gu: r.gu, dong: r.dong, name: r.name, no_name: !r.name || /^(산\s*)?\d+(-\d+)?$/.test(String(r.name)) || undefined, kind: K.t, area: r.area, dep: r.dep, price: r.dep, rent: r.rent, n12: r.n, trades6: r.n, by: r.by, station: r.cm ? r.cm.board : r.stn || '', walk: r.cm ? r.cm.walk : r.walk || 0, approx: !!r.approx, commute: r.cm ? r.cm.min : 0, thin: !!r.thin })),
         total: list.length, notes: miss, sort, pending_n: LRn.pending.length || undefined },
       basis: [cond + ` · ${SORT_KO[sort] || SORT_KO.best}`], asOf, assume, src, links: [],
