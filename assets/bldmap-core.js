@@ -169,6 +169,25 @@
       const P = r.lead && r.lead.months === 3 ? r.lead : r.y1; for (const d of L) if (+d.date >= +P.from) out.push(d); }
     return { deals: out, per, end };
   }
+  /* ---------- 토지 시세(기간 하나 규칙 — 12/26) ----------
+     자료: 공개 원자료 tx/land/{구}/{연도}.json.gz 거래 한 건씩(trade-list loadTx('land') → {date, dong('읍·면 리'까지), jibun(국토교통부가 가린 그대로 — 쓰지 않음), sub 지목, area 거래 면적(지분이면 산 몫), amt 만원, share, direct}).
+     3.3㎡당 = 금액 ÷ 면적 × 3.3058(만원) — 지분 거래도 산 몫 면적이라 넣어요(엔진 land_feed pjv 2·통건물 대지와 같은 규칙). 지도 땅 카드·말풍선·내 비서 토지 순위가 이 함수만 써요 */
+  const landDeal = r => ({ k: 'g', date: +String(r.date).replace(/\D/g, '').slice(0, 8), dong: String(r.dong || '').split(' ')[0], ri: String(r.dong || '').split(' ').slice(1).join(' '), jimok: r.sub || '', area: +r.area || 0, land: +r.area || 0, amt: +r.amt || 0, flag: (r.direct ? 1 : 0) | (r.share ? 2 : 0) });
+  /** 토지 원자료 줄 → 시·군·구 마지막 계약일(YYYYMMDD 숫자) */
+  function landLastDay(rows) { let m = 0; for (const r of rows || []) { const d = +String((r && r.date) || '').replace(/\D/g, '').slice(0, 8); if (d > m) m = d; } return m; }
+  /** 토지 원자료 줄 → 읍·면·동(·지목)별 대표 3.3㎡당 — {end, rows:[{dong, jimok, lead, m3, y1, label, why, v(만원/3.3㎡ | null), n}]} (값 큰 순, 값 없는 곳은 뒤)
+      opt.dong · opt.jimok 으로 좁힘, opt.byJimok 이면 동 × 지목마다, 아니면 동마다(모든 지목) */
+  function landRecent(rows, opt) {
+    opt = opt || {}; const end = opt.end || landLastDay(rows), f12 = +periodFrom(end, 12) || 0, G = new Map();
+    for (const r of rows || []) { const d = landDeal(r); if (!d.date || d.date < f12 || d.date > end || !(d.area > 0) || !(d.amt > 0)) continue;
+      if (opt.dong && d.dong !== opt.dong) continue; if (opt.jimok && d.jimok !== opt.jimok) continue;
+      const k = d.dong + (opt.byJimok ? '|' + d.jimok : ''); (G.get(k) || G.set(k, []).get(k)).push(d); }
+    const out = [];
+    for (const [k, L] of G) { const [dong, jm] = k.split('|'), r = recent(L, end, 'p', 'l');
+      out.push({ dong, jimok: opt.byJimok ? jm : (opt.jimok || ''), lead: r.lead, m3: r.m3, y1: r.y1, label: r.label, why: r.why, v: r.lead ? r.lead.v : null, n: r.lead ? r.lead.n : r.y1.n }); }
+    out.sort((a, b) => (b.v == null ? -1 : b.v) - (a.v == null ? -1 : a.v) || b.n - a.n);
+    return { end, rows: out };
+  }
   const periodName = mo => mo === 3 ? '최근 3개월' : mo === 12 ? '최근 1년' : mo === 36 ? '최근 3년' : `최근 ${mo}개월`;
   /** 기간 글자 '2026.09.26~2026.12.25 계약' */
   const periodSpan = p => p && p.from && p.to ? `${fmtDate(+p.from)}~${fmtDate(+p.to)} 계약` : '';
@@ -301,7 +320,7 @@
 
   const API = { PY, TYPES, USES, YEARS, isInd, useTag, ymShort, scatter, PRICES, AREAS, KS, useGroup, since, ymAdd, median, decode, unitPrice, areaOf, filter, plain, shortWon, won, label, modeName, flagText, areaText, fmtArea,
     fmtDate, byDong, stat, ring, hash, dongCenter, landRows, jimoks, landPrice, toQuery, fromQuery, routeQuery, recentFrom, mergeTx, withRecent, shareInUnit, unitRows, fewNote,
-    RECENT_MIN, periodFrom, lastDay, periodStat, recent, periodName, periodSpan, defYr, yrName, recentDeals };
+    RECENT_MIN, periodFrom, lastDay, periodStat, recent, periodName, periodSpan, defYr, yrName, recentDeals, landDeal, landLastDay, landRecent };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_BMAPC = API;
 })(typeof window !== 'undefined' ? window : globalThis);
