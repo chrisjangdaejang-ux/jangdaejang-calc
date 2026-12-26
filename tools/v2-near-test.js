@@ -43,6 +43,9 @@ const E = { ix, M, loadAux: async p => P[p] || null, loadSido: async () => null 
   /* 운영 12/26 '서울대병원 근처': AI 가 region 을 시·도('서울특별시')로 부르면 시·도 id 를 못 찾아 좌표를 건너뛰던 것 */
   o = await AT.TOOLS.region_rank.run({ region: '서울특별시', near: '서울시립대', radius: 1000, metric: 'hi' }, E);
   t(o.ok && /서울시립대학교에서 직선 1,000m 안/.test(o.value.head), '시·도 지역으로 불러도 장소 좌표 반경', o.value && o.value.head);
+  /* 좌표는 있는데 반경 안 단지 0곳(독립 검증 17:36Z): '찾지 못해'가 아니라 0건 · 동 목록으로 몰래 넓히지 않음 */
+  o = await AT.TOOLS.region_rank.run({ region: '동대문구', near: '서울시립대', radius: 300, dongs: '전농동,답십리동', metric: 'hi' }, E);
+  t(!o.ok && o.value.place_found === 1 && /위치\(좌표\)는 확인했지만, 직선 300m 안에는/.test(o.value.head) && /넓히지 마세요/.test(o.value.next), '좌표 확인 + 0건 → 사실대로, 넓히기는 제안만', o.value);
   delete P['places/near'];
   console.log(`v2-near: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();

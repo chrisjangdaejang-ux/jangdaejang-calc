@@ -743,9 +743,12 @@
           const hitEq = hit0.filter(r => nz(r[1]) === q), hit = hitEq.length ? hitEq : hit0;   // 정확히 같은 이름 먼저('전북대' → 전북대학교, 전북대학교병원 아님)
           if (hit.length) { const sd = (AR.sidOf ? AR.sidOf(rg, ix) : '') || (rg.kind === 'sido' && rg.id ? rg.id : ''); const sds = sd ? [sd] : [...new Set((rg.codes || []).map(c => (ix.sido || []).find(x => x.name === ((ix.sgg || {})[c] || {}).sido)).filter(Boolean).map(x => x.id))];
             const R0 = +a.radius || 1000, km = (p, q2) => Math.hypot((p[0] - q2[0]) * 88.2, (p[1] - q2[1]) * 111) * 1000, codesOk = new Set(rg.codes || []);
-            const found = [];
-            for (const s0 of sds.slice(0, 2)) { const xy = await Promise.resolve(E.loadAux(s0 + '_xy')).catch(() => null); if (!xy || !xy.xy) continue;
+            const found = []; let xyOk = false;
+            for (const s0 of sds.slice(0, 2)) { const xy = await Promise.resolve(E.loadAux(s0 + '_xy')).catch(() => null); if (!xy || !xy.xy) continue; xyOk = true;
               for (const h of hit) { const ks = Object.keys(xy.xy).filter(k => km(xy.xy[k], [+h[2], +h[3]]) <= R0 && (!codesOk.size || codesOk.has(String(k).split('|')[0]) || ![...codesOk].length)); if (ks.length) found.push({ h, ks }); } }
+            /* 장소 좌표는 확인됐는데 반경 안 단지가 0곳(독립 검증 12/26 17:36Z — 0건을 '좌표를 찾지 못해'라고 하고 동 목록으로 몰래 넓히던 것): 0건이라고 사실대로, 넓히기는 제안만 */
+            if (!found.length && xyOk) { const hu = hit.filter((h, i) => hit.findIndex(g => km([+g[2], +g[3]], [+h[2], +h[3]]) < 2000) === i);
+              return { ok: false, why: 'nomatch', value: { place_found: 1, radius: R0, head: `${hu.map(h => h[1]).slice(0, 3).join('·')}의 위치(좌표)는 확인했지만, 직선 ${R0.toLocaleString('ko-KR')}m 안에는 최근 거래된 아파트 단지가 없어요`, next: `반경을 넓히거나(예: ${(R0 * 2).toLocaleString('ko-KR')}m) 근처 동 이름으로 볼 수 있다고 제안하세요 — 사용자에게 묻지 않고 동 목록으로 넓히지 마세요` } }; }
             const far = found.filter((f, i) => found.findIndex(g => km([+g.h[2], +g.h[3]], [+f.h[2], +f.h[3]]) < 2000) === i);
             if (far.length > 1) return { ok: false, why: 'need', need: ['near'], value: { msg: `'${a.near}' 이름의 장소가 여러 곳이에요 — 어느 곳인지 물어보세요`, cands: far.slice(0, 4).map(f => `${f.h[1]}(${f.h[4] || ''})`) } };
             if (far.length === 1) { const f = far[0], kind = { u: '대학', h: '병원', s: '역' }[f.h[0]] || '장소', srcT = (PL.src || {})[f.h[0]] || '', at = (PL.at || {})[f.h[0]] || '';
