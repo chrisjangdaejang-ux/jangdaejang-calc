@@ -32,10 +32,14 @@
     const by = new Map(); T.forEach(x => { const k = x.u[2]; const o = by.get(k) || { apt: k, dong: x.u[1], jibun: x.u[8] || '', amts: [] }; o.amts.push(x.amt); by.set(k, o); });
     const cands = [...by.values()].sort((p, q) => q.amts.length - p.amts.length).slice(0, 5).map(o => ({ apt: o.apt, dong: o.dong, n: o.amts.length, med: Math.round(md(o.amts)), med_txt: won(Math.round(md(o.amts))) }));
     const lo = Math.min(...T.map(x => x.amt)), hi = Math.max(...T.map(x => x.amt));
-    return { ok: true, value: { scope: 'dong_band', place: `${R.name || ''} ${a.dong} 전용 ${area}㎡대(±10%) 아파트`, price: a.price, verdict: dw.text, dir: dw.dir || '', diff_pct: Math.round(diff * 1000) / 10,
+    /* 동 안 단지 시세의 퍼짐(메인 12/26 — 단지마다 값 차이가 크면 '동 평균 대비 N% 낮음'이 왜곡): 거래 2건 이상 단지의 가운데값 최저~최고. 최고가 최저의 1.5배 이상이면 '넓음' — 단지를 묻는 말을 앞에 */
+    const dm = [...by.values()].filter(o => o.amts.length >= 2).map(o => ({ apt: o.apt, med: Math.round(md(o.amts)) })).sort((p, q) => p.med - q.med);
+    const spread = dm.length >= 2 ? { lo: dm[0], hi: dm[dm.length - 1], n: dm.length, wide: dm[dm.length - 1].med >= dm[0].med * 1.5 } : null;
+    return { ok: true, value: { scope: 'dong_band', place: `${R.name || ''} ${a.dong} 전용 ${area}㎡대(±10%) 아파트`, price: a.price, verdict: spread && spread.wide ? `(단지마다 시세 차이가 커서 참고) ${dw.text}` : dw.text, dir: dw.dir || '', diff_pct: Math.round(diff * 1000) / 10,
         base, base_txt: won(base), ppy_med: ppy, n: T.length, period: `${lab} ${d8(from)}~${d8(to)} 계약`, lo, hi, range_txt: `${won(lo)}~${won(hi)}`, rank: `같은 기간 ${T.length}건 가운데 매물보다 싼 거래 ${T.filter(x => x.amt < a.price).length}건 · 비싼 거래 ${T.filter(x => x.amt > a.price).length}건`, cands,
-        use: `단지 이름이 없어 같은 동·같은 평형대 거래 전체로 견준 값이에요 — 답에 '${a.dong} ${area}㎡대 ${lab} ${T.length}건 기준'이라고 밝히고, cands(그 동 단지 후보·건수·가운데값)를 보여 준 뒤 '어느 단지인지 알려 주시면 그 단지 같은 평형 거래로 더 정확히 견줘 드려요'를 붙이세요. 단지마다 값 차이가 커서 이 비교는 참고용이에요` },
-      basis: [`${a.dong} 전용 ${area}㎡대(±10%) 아파트 ${lab}(${d8(from)}~${d8(to)} 계약) ${T.length}건 전용 3.3㎡당 가운데값 ${won(ppy)} × 전용 ${area}㎡ = 비교 기준 ${won(base)} — 매물 ${won(a.price)}은 ${dw.text}`, `같은 기간 거래 범위 ${won(lo)}~${won(hi)} · 직거래 포함`],
+        spread: spread ? { lo_apt: spread.lo.apt, lo: spread.lo.med, hi_apt: spread.hi.apt, hi: spread.hi.med, n: spread.n, wide: spread.wide, txt: `${a.dong} ${area}㎡대 단지별 가운데값 ${won(spread.lo.med)}(${spread.lo.apt})~${won(spread.hi.med)}(${spread.hi.apt}) · ${spread.n}개 단지` } : null,
+        use: `${spread && spread.wide ? `먼저 '같은 동에서도 단지마다 시세 차이가 커요(spread.txt) — 어느 단지인지 알려 주시면 그 단지 거래로 정확히 견줘 드려요'를 첫 문장으로 말하고, 아래 동 전체 비교는 참고로만 — ` : ''}단지 이름이 없어 같은 동·같은 평형대 거래 전체로 견준 값이에요 — 답에 '${a.dong} ${area}㎡대 ${lab} ${T.length}건 기준'이라고 밝히고, cands(그 동 단지 후보·건수·가운데값)를 보여 준 뒤 '어느 단지인지 알려 주시면 그 단지 같은 평형 거래로 더 정확히 견줘 드려요'를 붙이세요. 단지마다 값 차이가 커서 이 비교는 참고용이에요` },
+      basis: (spread ? [`단지별 가운데값 퍼짐: ${won(spread.lo.med)}(${spread.lo.apt})~${won(spread.hi.med)}(${spread.hi.apt})${spread.wide ? ' — 단지마다 차이가 커서 동 전체 비교는 참고용' : ''}`] : []).concat([`${a.dong} 전용 ${area}㎡대(±10%) 아파트 ${lab}(${d8(from)}~${d8(to)} 계약) ${T.length}건 전용 3.3㎡당 가운데값 ${won(ppy)} × 전용 ${area}㎡ = 비교 기준 ${won(base)} — 매물 ${won(a.price)}은 ${dw.text}`, `같은 기간 거래 범위 ${won(lo)}~${won(hi)} · 직거래 포함`]),
       asOf: `${d8(from)}~${d8(to)} 계약 아파트 실거래`, assume: ['단지를 몰라 같은 동·같은 평형대 전체 거래와 견줬어요 — 단지·층·연식에 따라 차이가 커요', '호가가 아닌 실거래와 비교해요'], src: [{ t: '국토교통부 아파트 매매 실거래가', url: 'https://rt.molit.go.kr/' }], screen: 'check/?t=apt' + (R.code ? '&g=' + R.code : '') + '&dn=' + encodeURIComponent(a.dong) };
   }
   async function priceCheck(a, E) {
