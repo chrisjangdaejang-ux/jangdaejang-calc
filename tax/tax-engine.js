@@ -692,10 +692,11 @@
     let ded, thr;
     const joint = !p.corp && !!p.joint && n === 1;   // 부부 공동명의 1주택의 한 사람 지분(prices 에 그 사람 지분 공시가격)
     if (!next) { ded = p.corp ? 0 : one ? 12 * EOK : 9 * EOK; thr = ded; }
-    else if (p.corp) { ded = 0; thr = 0; }
+    else if (p.corp) { ded = 0; thr = 0; R.notes.push('일반 법인 세율(종합부동산세법 제9조 제2항 제3호)로 계산했어요. 공익법인·사회적기업 등 제9조 제2항 제1·2호 법인은 공제·세율이 달라 세무사 확인이 필요해요.'); }
     else if (joint) { ded = p.resident === true ? 9 * EOK : 6 * EOK; thr = ded; R.joint = true;   // 제8조 제1항: 공동명의 1주택 거주 각 9억·그 밖 각 6억
       R.notes.push(year + '년분부터 부부 공동명의 1주택은 한 사람마다 ' + (p.resident === true ? '실제로 살면 9억 원' : '안 살면(또는 모르면) 6억 원') + '을 빼요(종합부동산세법 제8조 제1항).' + (p.resident === true ? '' : ' 살고 있으면 9억 원이라 더 적어져요.')); }
     else if (one) { ded = p.resident === true ? 14 * EOK : 12 * EOK; thr = 14 * EOK;
+      if (p.resident === true) R.notes.push('취학·근무·질병 등 부득이한 사유로 잠시 못 사는 경우도 시행령 요건을 갖추면 실제로 사는 것으로 봐요(종합부동산세법 제8조 제2항 — 시행령 전).');
       if (p.resident !== true) R.notes.push(year + '년분부터 1주택은 공시가격 14억 원 넘을 때만 종부세를 내요(종합부동산세법 제7조). 넘으면 실제로 사는 집은 14억, ' + (p.resident === false ? '안 사는 집이라 12억 원을 빼고 계산했어요.' : '사는지 몰라 안 사는 경우(12억 원)로 계산했어요 — 살고 있으면 14억 원을 빼서 더 적어져요.')); }
     else { const rp = Math.min(sum, Math.max(0, p.residPrice || 0)); ded = won(4 * EOK + 5 * EOK * (sum > 0 ? rp / sum : 0)); thr = 9 * EOK; R.residPrice = rp;
       R.notes.push(year + '년분부터 다주택은 공시가격 합계 9억 원 넘을 때만 내고, 넘으면 4억 원 + 5억 원 × (실제로 사는 집 공시가격 ÷ 합계)를 빼요(종합부동산세법 제8조 제1항).' + (rp ? '' : ' 사는 집이 없는 것으로 계산했어요(4억 원) — 이 중 한 집에 살면 더 적어져요.')); }
