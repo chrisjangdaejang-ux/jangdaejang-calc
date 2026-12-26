@@ -1419,6 +1419,8 @@
       prior.push({ tool: name, r: res }); return res;
     });
     if (!r || !r.ok) return { fallback: (r && r.why) || 'chat', lat: r && r.lat };
+    /* 답 다듬기(표·조건표·링크) 중 오류가 나도 AI 답을 버리고 'AI 연결이 잠시 원활하지 않아'로 바꾸지 않음(12/26 — 다가구 수익률 결과의 가정 글 한 줄이 조건표에서 멈춰 광주 북구·노원구 다가구 질문이 연속 장애 안내로 끝나던 것). 오류는 trace.postErr 로 남김 */
+    try {
     const rs = r.results.map(x => x.r); try { candPutV1(E, r.results); } catch (e) {}   // 다음 턴 후보 목록(v1)
     /* 다음 턴 문맥용 근거 한 줄(대표 7문 12/12 — 앞 턴 도구 결과의 숫자(상권 월 임대료 예시·전세 9억)가 다음 턴에 안 넘어가 '확인하지 못했어요'): 성공한 도구의 제목 + 첫 줄. 화면에는 안 보임 */
     const facts = r.results.filter(x => x && x.r && x.r.ok && x.r.value && typeof x.r.value === 'object' && x.r.value.head).map(x => { const v = x.r.value; return String(v.head) + (Array.isArray(v.rows) && v.rows[0] ? ': ' + String(v.rows[0]).replace(/^1\.\s*/, '') : ''); }).join(' / ').slice(0, 400);
@@ -1465,6 +1467,7 @@
     const pr0 = (r.results || []).filter(x => x && x.tool === 'parcel_info' && x.r && x.r.parcelSt).pop(), pst = pr0 ? pr0.r.parcelSt : null;
     if (pr0 && pr0.r.parcelAsk && !/[?？]/.test(String(msg.hy.t || '').trim().slice(-200))) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n' + pr0.r.parcelAsk;   // 정확도를 높일 질문 하나는 끝에
     return { msgs: [msg], hst: pst || hst || null, trace: { chat: 1, provider: 'server', live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed || 0, dropped0: r.dropped0 || [], tools: r.results.map(x => x.tool), pick: r.pick, res: r.results.map(x => ({ tool: x.tool, args: x.args, r: x.r })).concat((r.cands || []).filter(c => !r.results.some(x => x.pre && x.tool === c.tool && JSON.stringify(x.args) === JSON.stringify(c.args))).map(c => ({ tool: c.tool, args: c.args, r: c.r, cand: 1 }))), lat: r.lat || null, pre: r.results.filter(x => x.pre).length, cand: (r.cands || []).length } };   // v18 lat(서버 왕복별 ms·도구 ms·미리 계산 ms)·pre(미리 계산으로 붙인 도구 수)   // v101 res: 도구 결과(두 AI 실제 AI 시험 채점 — 숫자 근거 대조용, 화면에는 안 보임)
+    } catch (e) { try { if (root.console) console.error('[집예보 비서] 답 다듬기 오류', e); } catch (x) {} return { msgs: [{ who: 'bot', hy: { kind: 'ai', t: card.length ? noSelfDeny(r.text) : r.text, links: [], asOf: [], assume: [], src: [] } }], hst: hst || null, trace: { chat: 1, provider: 'server', live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, postErr: String((e && e.message) || e).slice(0, 160), tools: (r.results || []).map(x => x && x.tool).filter(Boolean) } }; }
   }
 
   /** 도구 표와 AI 본문 표가 같은 대상을 두 번 보여 주는지(engine #333 처분 B8 · #489 대전 — 규칙 표 + AI 표가 같은 단지 목록): 도구 표 첫 칸 이름 중 2곳 이상(또는 전부)이 AI 본문 마크다운 표 줄에 있으면 true */

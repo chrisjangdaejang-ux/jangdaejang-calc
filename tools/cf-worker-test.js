@@ -266,7 +266,7 @@ const chatBody = (code, extra) => Object.assign({ action: 'llm', kind: 'chat', t
   /* =============== ④ 예산(구글 서버 규칙 그대로)·동기화 =============== */
   {
     const c2 = makeCF(W, LedgerMod.Ledger); await c2.ready();
-    const L = c2.led(); L.props.LLM_BUDGET_KRW = '15';   // 15원(12/26 메인 결정 — 도구 설명이 늘어도 첫 요청 예약액에 여유, 실제 비용 변화 0원 · 이전 12원(12/24 도구 층 v2 로 도구 설명이 늘어 첫 요청 예약액이 10원을 넘어 12원으로 — 4번째 요청에서 총액 한도에 닿는 시험 뜻은 그대로)
+    const L = c2.led(); L.props.LLM_BUDGET_KRW = '15';   // 15원(12/26 메인 결정 — 시험 예산값만 올림, 실제 비용 0원 · 도구당 설명 600자 한도는 그대로. 이전: price_check 확장 14원, 12/24 도구 층 v2 12원 — 4번째 요청에서 총액 한도에 닿는 시험 뜻은 그대로)
     NET.oaiQ.push(textStream('첫 답', usage(100000, 0, 2000)));   // 약 2.9원
     const a1 = await readSSE(await c2.call('/chat', chatBody(TEST_TOKEN))); await c2.settle();
     for (let i = 0; i < 3; i++) { NET.oaiQ.push(textStream('또', usage(100000, 0, 2000))); await readSSE(await c2.call('/chat', chatBody(TEST_TOKEN))); await c2.settle(); }
