@@ -659,11 +659,56 @@
     }
     return { u: u, row: row, area: area, pick: pick, own: own, latest: latest, directDeals: directDeals, r: r, scope: scope };
   }
+  /** 오피스텔·빌라 매물 평가(매물 가격 확인 화면 evalBld 와 AI price_check 가 같이 부름 — 12/26 대표 '화면과 AI 같은 기준·같은 숫자')
+      o = {u 건물 행, doc 구 파일(offi units·villa b), isO, vto 자료 끝 달, area 전용㎡(0이면 가격으로 고름), price, kind, deposit, floor}
+      → {area, ag(면적 고름), r(evaluate 결과), scope 'own'|'dong', jl(전세 계약), jeon(같은 면적 전세 어림)} */
+  function bldEval(o) {
+    var u = o.u, doc = o.doc || {}, isO = !!o.isO, fmt = isO ? 'offi' : 'villa', vto = String(o.vto || '');
+    var ag = o.area > 0 ? null : bldAreaGuess(u, fmt, { kind: o.kind || 'sale', price: o.price, deposit: o.deposit });
+    var area = o.area > 0 ? +o.area : ag ? ag.area : +u.a || 0;
+    if (!(area > 0)) return { area: 0, ag: ag, r: null, scope: '', jl: [], jeon: 0 };
+    var own = normTrades(isO ? u.t : u.tr, fmt), fl = { floor: o.floor }, price = (o.kind || 'sale') === 'sale' ? +o.price || 0 : 0;
+    var r = evaluate({ trades: own, to: vto, area: area, price: price, floor: fl, spans: isO ? [6, 12] : [6, 12, 36] }), scope = 'own';
+    if (!r || r.n < MIN_DEALS) {
+      var rows = (isO ? doc.units : doc.b) || [];
+      var near = rows.filter(function (x) { return x !== u && x.d === u.d; }).reduce(function (a, x) { return a.concat(normTrades(isO ? x.t : x.tr, fmt).filter(function (t) { return Math.abs(t.area / area - 1) <= 0.2; })); }, []);
+      var r2 = near.length ? evaluate({ trades: near, floorTrades: own, to: vto, area: area, price: price, floor: fl, spans: [6, 12] }) : null;
+      if (r2 && (!r || r2.n > r.n)) { r = r2; scope = 'dong'; }
+    }
+    var jl = (u.jl || []).map(function (t) { return { ym: String(t[0]).slice(0, 6), area: +t[1], dep: +t[3] }; }).filter(function (t) { return t.area > 0 && t.dep > 0 && t.ym >= ymAdd(vto, -11); });
+    var jeon = jl.length ? Math.round(median(jl.map(function (t) { return t.dep / t.area; })) * area) : 0;
+    return { area: area, ag: ag, r: r, scope: scope, jl: jl, jeon: jeon };
+  }
+  /** 구분상가 건물 하나의 거래(comm-bldg units[].t = [계약일, 전용㎡, 층, 금액, 신고가, 직거래 1|지분 2]) → commStat 과 같은 모양(전용 ㎡당, 지분 거래 뺌, 최근 3년 공개분 전체) */
+  function bldgStat(u) {
+    var ps = [], ds = [];
+    ((u && u.t) || []).forEach(function (x) { if (!Array.isArray(x) || (x[5] & 2) || !(x[1] > 0) || !(x[3] > 0)) return; ps.push(x[3] / x[1]); ds.push(String(x[0]).slice(0, 6)); });
+    if (!ps.length) return null;
+    ps.sort(function (a, b) { return a - b; }); ds.sort();
+    return { n: ps.length, ppm: median(ps), lo: ps[0], hi: ps[ps.length - 1], from: ds[0], to: ds[ds.length - 1], pts: ps };
+  }
+  /** 상가·건물 매물 평가(화면 evalComm 과 AI price_check 공용) — o = {doc comm/{구}.json, k 'c' 한 칸|'g' 건물 한 채, dn 동, to, area, price, unit(구분상가 건물 행 — 지번·이름으로 찾았을 때)}
+      건물을 찾았고 그 건물 거래가 MIN_DEALS 이상이면 그 건물 거래로, 아니면 동 → 구 전체(기존 화면 규칙) */
+  function commEval(o) {
+    var doc = o.doc || {}, k = o.k === 'g' ? 'g' : 'c', dn = o.dn || '', to = String(o.to || doc.to || ''), area = +o.area || 0, price = +o.price || 0;
+    if (!(area > 0)) return null;
+    var s = null, where = 'dong', wide = false;
+    if (k === 'c' && o.unit) { var sb = bldgStat(o.unit); if (sb && sb.n >= MIN_DEALS) { s = sb; where = 'bldg'; } }
+    if (!s) {
+      var rows = (doc.tr && doc.tr[k]) || [];
+      s = commStat(rows, dn, k, to); where = dn ? 'dong' : 'sgg';
+      if ((!s || s.n < MIN_DEALS) && dn) { var s2 = commStat(rows, '', k, to); if (s2) { s = s2; wide = true; where = 'sgg'; } }
+    }
+    var per = price / area;
+    var r = s ? { diff: per / s.ppm - 1, base: Math.round(s.ppm * area), pts: s.pts.map(function (v) { return { amt: Math.round(v * area) }; }), n: s.n, lo: Math.round(s.lo * area), hi: Math.round(s.hi * area) } : null;
+    if (r) r.rank = r.pts.filter(function (p) { return p.amt < price; }).length;
+    return { s: s, r: r, per: per, where: where, wide: wide, k: k };
+  }
   var API = { aptEval: aptEval, PY: PY, bldAreaGuess: bldAreaGuess, MIN_DEALS: MIN_DEALS, SEEN_KEY: SEEN_KEY, SEEN_MAX: SEEN_MAX, HAND_KEY: HAND_KEY, FLOOR_MIN_ALL: FLOOR_MIN_ALL, FLOOR_MIN_GROUP: FLOOR_MIN_GROUP, GROUP_KO: GROUP_KO, URL_KEYS: URL_KEYS,
     median: median, ymAdd: ymAdd, ymLabel: ymLabel, won: won, eok: eok, esc: esc, pctText: pctText,
     toMan: toMan, parsePrice: parsePrice, parseArea: parseArea, pickAptBand: pickAptBand, commonPyeongRange: commonPyeongRange, parseFloor: parseFloor, guessType: guessType, nameHint: nameHint, parseListing: parseListing, looksLikeListing: looksLikeListing,
     normTrades: normTrades, floorGroup: floorGroup, floorFactor: floorFactor, evaluate: evaluate, diffWord: diffWord, rankText: rankText, similarBands: similarBands, peers: peers,
-    gapCash: gapCash, loanHint: loanHint, yieldOf: yieldOf, commStat: commStat,
+    gapCash: gapCash, loanHint: loanHint, yieldOf: yieldOf, commStat: commStat, bldEval: bldEval, bldgStat: bldgStat, commEval: commEval,
     nameCover: nameCover, betterNamed: betterNamed, prefillUrl: prefillUrl, hasAmount: hasAmount, readShare: readShare, stash: stash, take: take,
     cleanSeen: cleanSeen, seenParse: seenParse, seenId: seenId, seenSig: seenSig, seenAdd: seenAdd, seenSet: seenSet, seenDel: seenDel, seenHtml: seenHtml, SEEN_CSS: SEEN_CSS, seenWire: seenWire, takeOpen: takeOpen, OPEN_KEY: OPEN_KEY, TYPE_KO: TYPE_KO, seenLoad: seenLoad, seenSave: seenSave, nearWant: nearWant, priceLine: priceLine, inDong: inDong, nameFirst: nameFirst, tailNumOk: tailNumOk, tailNumClash: tailNumClash, inRegion: inRegion, dongHit: dongHit, nameScore: nameScore, sggNear: sggNear, RADII: RADII, pyToExcl: pyToExcl };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
