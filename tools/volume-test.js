@@ -74,7 +74,7 @@ function check(name, ok, info) { if (ok) pass++; else { fail++; console.log('FAI
 
   /* ③ 도구 */
   check('도구: trade_volume 허용 목록', TL.NAMES.indexOf('trade_volume') >= 0);
-  check('도구: 인자 확인(종류 필수·기간 1~12)', !TL.checkCall({ tool: 'trade_volume', args: {} }).ok && !TL.checkCall({ tool: 'trade_volume', args: { kind: 'house', months: 24 } }).ok && TL.checkCall({ tool: 'trade_volume', args: { kind: 'ipju', code: '11290', months: 12 } }).ok);
+  check('도구: 인자 확인(종류 필수·기간 1~12 — 넘으면 12로, 3회차 qa0607)', !TL.checkCall({ tool: 'trade_volume', args: {} }).ok && TL.checkCall({ tool: 'trade_volume', args: { kind: 'house', months: 24 } }).call.args.months === 12 && TL.checkCall({ tool: 'trade_volume', args: { kind: 'ipju', code: '11290', months: 12 } }).ok);
   const TE = { G, sggList: CTX.sgg, sidoList: CTX.sido, VOL: V };
   const t1 = await TL.run({ tool: 'trade_volume', args: { kind: 'house', region: '강남구' } }, TE);
   check('도구: 구 이름 → 강남구 9·16건', t1.ok && t1.value.code === '11680' && t1.value.now === 9 && t1.value.yago === 16, t1.value);
