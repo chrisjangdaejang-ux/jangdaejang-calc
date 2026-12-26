@@ -18,7 +18,7 @@
     var e = Math.floor(m / 10000), r = m % 10000;
     return (neg ? '-' : '') + (e ? e + '억' + (r ? ' ' + fmt(r) + '만' : '') + ' 원' : fmt(r) + '만 원');
   }
-  var ymd = function (s) { s = String(s || ''); return s.length >= 8 ? s.slice(0, 4) + '.' + (+s.slice(4, 6)) + '.' + (+s.slice(6, 8)) : ym(s); };
+  var ymd = function (s) { s = String(s || ''); return s.length >= 8 ? s.slice(0, 4) + '.' + s.slice(4, 6) + '.' + s.slice(6, 8) : ym(s); };
   var ym = function (s) { s = String(s || ''); return s.length >= 6 ? s.slice(0, 4) + '년 ' + (+s.slice(4, 6)) + '월' : ''; };
   var pctTxt = function (v) { return (v > 0 ? v + '% 높음' : v < 0 ? Math.abs(v) + '% 낮음' : '같음'); };
 

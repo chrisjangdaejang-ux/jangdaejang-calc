@@ -2215,7 +2215,7 @@ function openKindCard(it){
 const PUBF = {};
 const pubFile = p => PUBF[p] || (PUBF[p] = J(DATA + p).then(j => { if (!j) delete PUBF[p]; return j; }));
 const P0 = () => window.JDJ_PRICE || { rangeTxt: (a, b) => `${a}~${b}` };   // 날짜 범위 글자(price-sheet rangeTxt)
-const ymdK = d => { const t = String(d || ''); return /^\d{8}$/.test(t) ? `${t.slice(0, 4)}.${+t.slice(4, 6)}.${+t.slice(6, 8)}` : /^\d{6}/.test(t) ? `${t.slice(0, 4)}.${+t.slice(4, 6)}월` : ''; };
+const ymdK = d => { const t = String(d || ''); return /^\d{8}$/.test(t) ? `${t.slice(0, 4)}.${t.slice(4, 6)}.${t.slice(6, 8)}` : /^\d{6}/.test(t) ? `${t.slice(0, 4)}.${+t.slice(4, 6)}월` : ''; };
 let KDSEQ = 0;
 /** 한 건씩 목록이 비었을 때: 목록 범위를 밝히고, 말풍선에 보인 마지막 시세가 있으면 날짜와 함께(12/25 운영 확인 — 제천 오피스텔 말풍선엔 값, 카드엔 '확인되지 않았어요') */
 function kdEmpty(it, deal, src){

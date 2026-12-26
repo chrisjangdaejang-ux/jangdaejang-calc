@@ -87,7 +87,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
   let D;
   try { D = await C.loadOne(no); } catch (e) { return fail('이 공고의 분석 자료가 없어요. 당첨자 발표가 끝났거나 아직 분석 전인 공고예요.'); }
   document.title = `${D.name} 분양가·입지 분석 — 집예보`;
-  const ymd = s => s && s.length >= 8 ? `${s.slice(0, 4)}.${+s.slice(4, 6)}.${+s.slice(6, 8)}` : '';
+  const ymd = s => s && s.length >= 8 ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6, 8)}` : '';
   const key = C.keyOf(D), PR = C.PRODUCT, won = n => Number(n).toLocaleString('ko-KR') + '원';
   const P = window.JDJ_CYPLAN, E = window.JDJ_CYE, L = window.JDJ_CYL;
   if (P) P.style();
