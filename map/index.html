@@ -2437,7 +2437,7 @@ function openCard(d, band, keep){
     <p class="meta">${esc(meta)}</p>
     ${d.bands.length > 1 ? `<div class="bands" role="group" aria-label="평형">${d.bands.map(u => `<button type="button" data-b="${esc(u[3])}" class="${u[3] === b.band ? 'on' : ''}" aria-pressed="${u[3] === b.band}">${esc(u[3])}</button>`).join('')}</div>` : ''}
     <dl class="kv">
-      <dt>최근 시세</dt><dd>${b.price > 0 ? `<b>${esc(M.won(b.price))}</b><span class="ppy">${esc(C.ppyText(b.ppy))}</span><small>${esc(M.ymLabel(b.at))} 기준 시세(그 달까지 3개월 실거래 중간값)<span id="r3V"></span></small>` : (b.last ? `${esc(C.quietText(b, IX.months))}이에요<small>참고: 마지막 거래 ${esc(M.ymLabel(b.last.at))} ${esc(M.won(b.last.price))} · 실거래 자료 ${esc(M.ymLabel(IX.months[IX.months.length - 1]))}까지 기준 · 아래 최근 실거래에서 거래를 볼 수 있어요</small>` : (b.u && b.u.old ? `최근 3년 실거래가 없어요<small>참고: 마지막 거래 ${esc(ymdK(b.u.old.d))} ${esc(M.won(b.u.old.amt))} · 전용 ${esc(String(b.u.old.area))}㎡ (국토교통부 실거래, 2006년부터 모은 자료)</small>` : '최근 3년 실거래가 없어요<small>아래 최근 실거래에서 지난 거래를 볼 수 있어요</small>'))}</dd>
+      <dt>최근 시세</dt><dd>${b.price > 0 ? `<b id="r3B">${esc(M.won(b.price))}</b><span class="ppy" id="r3Y">${esc(C.ppyText(b.ppy))}</span><small id="r3S" data-mon="${esc(M.ymLabel(b.at))}" data-mp="${esc(M.won(b.price))}">${esc(M.ymLabel(b.at))} 기준 월별 시세(그 달까지 3개월 실거래 중간값)<span id="r3V"></span></small>` : (b.last ? `${esc(C.quietText(b, IX.months))}이에요<small>참고: 마지막 거래 ${esc(M.ymLabel(b.last.at))} ${esc(M.won(b.last.price))} · 실거래 자료 ${esc(M.ymLabel(IX.months[IX.months.length - 1]))}까지 기준 · 아래 최근 실거래에서 거래를 볼 수 있어요</small>` : (b.u && b.u.old ? `최근 3년 실거래가 없어요<small>참고: 마지막 거래 ${esc(ymdK(b.u.old.d))} ${esc(M.won(b.u.old.amt))} · 전용 ${esc(String(b.u.old.area))}㎡ (국토교통부 실거래, 2006년부터 모은 자료)</small>` : '최근 3년 실거래가 없어요<small>아래 최근 실거래에서 지난 거래를 볼 수 있어요</small>'))}</dd>
       <dt class="jrr">전세가율</dt><dd class="jrr" id="jrV"><small>불러오는 중이에요…</small></dd>
       ${d.rent ? (() => { const r = d.rent.find(x => x.band === b.band) || K.rentPick(d.rent, 'j'), [j, w] = rentDd(r, r ? `${r.band} 최근 3개월 가운데값` : ''); return kvRows([['전세', j], ['월세', w]]); })() : ''}
       ${b.fv != null ? `<dt>미래가치</dt><dd><div class="fvrow"><span class="fvb ${C.tone(b.fv)}">${b.fv}점</span><span class="head">${esc(head || '100점 만점, 앞으로 2년 같은 시·도 아파트와 비교한 점수예요.')}</span></div>${cfo ? `<small class="cfl cf-${cfo.lv}">${esc(window.JDJ_CONF.line(cfo))}</small>` : ''}</dd>` : ''}
@@ -2535,7 +2535,11 @@ function cardTrades(d, b, then){
     if (!u && b.u && b.u.old) return fail(`최근 3년 동안 이 평형 거래가 없어요. 마지막 거래는 ${ymdK(b.u.old.d)} · 전용 ${b.u.old.area}㎡ · ${M.won(b.u.old.amt)}이에요.`);   // 3년 넘게 거래 없는 단지
     if (!u) return fail('이 평형의 개별 거래 자료가 아직 없어요. 시세·전망 보기에서 확인해 주세요.');
     /* 최근 3개월 건수·날짜 = 거래 목록과 같은 기준(구 공개 자료 마지막 계약일부터, 이번 달 신고분 포함 — price-sheet bandRecent) */
-    { const r3 = P.bandRecent && P.bandRecent(u, 3, g.units || []), el = $('r3V'); if (el && r3) el.textContent = ` · 최근 3개월(${P.rangeTxt(r3.from, r3.to)} 계약) ${r3.n.toLocaleString()}건`; }
+    /* 큰 숫자 = 최근 3개월 거래 금액 가운데값(내 집 맨 위·AI 와 같은 값, 대표 원칙 '모든 화면 숫자 같게' 12/26) · 월별 시세는 작은 글씨로 구분 */
+    { const r3 = P.bandRecent && P.bandRecent(u, 3, g.units || []), el = $('r3V'), sb = $('r3S');
+      if (r3 && r3.n > 0 && r3.med > 0 && sb && $('r3B')) { $('r3B').textContent = M.won(r3.med); if ($('r3Y')) $('r3Y').textContent = r3.ppy ? C.ppyText(r3.ppy) : '';
+        sb.textContent = `최근 3개월(${P.rangeTxt(r3.from, r3.to)} 계약) ${r3.n.toLocaleString()}건 가운데값 · ${sb.dataset.mon} 기준 월별 시세 ${sb.dataset.mp}`; }
+      else if (el && r3) el.textContent = ` · 최근 3개월(${P.rangeTxt(r3.from, r3.to)} 계약) ${r3.n.toLocaleString()}건`; }
     const sm = M.bandSummary(u, IX.months), cls = c => !c ? '' : c.pct > 0.0005 ? 'up' : c.pct < -0.0005 ? 'dn' : '';
     const arrow = c => !c ? '-' : (c.pct > 0.0005 ? '▲ ' : c.pct < -0.0005 ? '▼ ' : '') + M.pctTxt(c.pct);
     const chg = sm && (sm.ch1 || sm.ch3) ? `<div class="chg"><div><small>1년 전보다</small><b class="${cls(sm.ch1)}">${esc(arrow(sm.ch1))}</b></div><div><small>3년 전보다</small><b class="${cls(sm.ch3)}">${esc(arrow(sm.ch3))}</b></div></div><p class="note">평당가 기준이에요.</p>` : '';

@@ -28,6 +28,9 @@ check('이번 달 자료가 없으면 시세 파일 개별 거래 중 가장 늦
 
 const map = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8'), mine = fs.readFileSync(path.join(__dirname, '../mine/index.html'), 'utf8');
 check('지도 카드: 같은 함수(bandRecent · 구 파일 units)로 건수·날짜', /P\.bandRecent\(u, 3, g\.units \|\| \[\]\)/.test(map) && /최근 3개월\(\$\{P\.rangeTxt\(r3\.from, r3\.to\)\} 계약\)/.test(map) && !/s3\.recent3/.test(map), true);
-check('내 집: 단지 화면·내 집 카드 모두 같은 함수', (mine.match(/P\.bandRecent\(u, 3, units\)/g) || []).length, 2);
+check('내 집: 단지 화면·내 집 카드 모두 같은 함수', (mine.match(/P\.bandRecent\((u0|u0 \|\| u|x), (3|12), units\)/g) || []).length, 4);
+check('내 집 맨 위 최근 시세 = bandRecent 가운데값(월별 시세는 \'OO 기준 월별 시세\'로 구분)', /const KS = r3 && r3\.n > 0 && r3\.med > 0 \? \[`최근 시세 \(\$\{esc\(BN\(S\.band\)\)\}\)`, M\.won\(r3\.med\)/.test(mine) && /기준 월별 시세/.test(mine), true);
+check('내 집 카드 큰 숫자·평형별 표·대출·지도 연결도 같은 값', /const pr = r3ok \? r3\.med/.test(mine) && /q3 && q3\.n > 0 && q3\.med > 0 \? `\$\{M\.won\(q3\.med\)\}/.test(mine) && /loanHref\(\{src:'mine', price: \(r3 && r3\.n > 0/.test(mine), true);
+check('지도 카드 큰 숫자 = bandRecent 가운데값 · 월별 시세는 작은 글씨', /\$\('r3B'\)\.textContent = M\.won\(r3\.med\)/.test(map) && /기준 월별 시세 \$\{sb\.dataset\.mp\}/.test(map), true);
 console.log(`band-recent: ${n - fail}/${n} 통과`);
 process.exit(fail ? 1 : 0);
