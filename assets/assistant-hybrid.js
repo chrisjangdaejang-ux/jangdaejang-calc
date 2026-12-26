@@ -1771,7 +1771,8 @@
       단지 시세(recent_trades·market_lookup 첫 줄이 이미 있는 도구)·순위 질문·AI 첫 문단에 그 값이 이미 있으면 붙이지 않음 */
   const SISE_Q = /(시세|얼마|가격|매매가|전세가|실거래|보통)/, RANK_Q = /(비싼|싼\s|싼곳|싼데|저렴|순위|top|탑|높은|낮은|많은|제일|가장|추천|살\s*수\s*있)/i;
   function siseLead(t, hy, results) {
-    if (!SISE_Q.test(t) || RANK_Q.test(t) || !hy || !Array.isArray(hy.tradeTables)) return '';
+    /* '전세가율 얼마야?'는 매매 시세 질문이 아님 — '전세가'가 SISE_Q 에 걸려 매매 첫 줄이 앞에 붙고 AI 의 전세가율 답이 표 아래로 밀리던 것(12/26 운영 '춘천 퇴계이안 84㎡대 전세가율') */
+    if (!SISE_Q.test(String(t || '').replace(/전세\s*가율/g, '')) || RANK_Q.test(t) || !hy || !Array.isArray(hy.tradeTables)) return '';
     /* 단지 시세(recent_trades): 첫 줄(head — 지도·내 집과 같은 3개월 값)이 AI 첫 문단에 없으면 그 줄을 맨 앞에(12/26 운영 '춘천 퇴계이안 84㎡ 시세'가 전세 값부터 말하던 것) */
     { const rt = (results || []).filter(x => x && x.tool === 'recent_trades' && x.r && x.r.ok && x.r.value && x.r.value.head).pop();
       if (rt) { const hd = String(rt.r.value.head), mm = /가운데값 ([\d억,천만 ]+원)/.exec(hd); return mm && String(hd).length < 200 && String(hy.t || '').slice(0, 220).indexOf(mm[1].trim()) < 0 ? hd.replace(/\s*$/, '') + '이에요.' : ''; } }
