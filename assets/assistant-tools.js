@@ -77,7 +77,7 @@
               const k = [u[1], u[2], u[8] || ''].join('|'), c = by.get(k) || { code, dong: u[1], apt: u[2], jibun: String(u[8] || ''), sd: ((E.sidoList || []).find(x => x.name === ((E.sggList || []).find(g => g.code === code) || {}).sido) || {}).id, n: 0, exact: n0 === q0 || n1 === qd }; c.n += +u[5] || 0; by.set(k, c); }
             let L = [...by.values()]; const inD = L.filter(c => c.dong && rg0.indexOf(String(c.dong)) >= 0); if (inD.length) L = inD; const ex1 = L.filter(c => c.exact); if (ex1.length) L = ex1;
             L.sort((x, y) => y.n - x.n);
-            if (L.length === 1 || (L.length > 1 && L[0].n >= (L[1].n || 0) * 3 && L[0].n >= 10)) r = { pick: L[0], cands: [], local: true };
+            if (L.length === 1) r = { pick: L[0], cands: [], local: true };   /* 여러 곳이면 거래 수로 고르지 않고 되물음(독립 검증 #612 08:35Z — '거래 3배' 자동 선택은 같은 단지 확인이 아님) */
             else if (L.length > 1) r = { pick: null, cands: L.slice(0, 4) }; } } catch (e) {} }
       if (!r || (!r.pick && !(r.cands || []).length)) return { ok: false, why: 'notfound', value: { name: a.name, region: a.region || undefined, msg: `${a.region ? a.region + '에서 ' : ''}'${a.name}' 단지를 찾지 못했어요 — 못 찾았다고 밝히고 정확한 단지 이름(또는 지번·동)을 물어보세요. 동·구 통계로 대신 답하지 마세요` } };
       let pick = r.pick, note = '';
@@ -90,12 +90,14 @@
       if (!pick) {
         const cs = (r.cands || []).slice().sort((x, y) => (+y.n || 0) - (+x.n || 0)), top = cs[0], nx = cs[1];
         const nm = x => String((x && x.apt) || '').replace(/[\s\-·()]/g, '').toLowerCase(), same = top && cs.every(x => nm(x) === nm(top));   // 이름이 똑같은 단지들일 때만(비슷한 다른 이름 후보는 그대로 되묻기)
-        if (same && +top.n >= 10 && (!nx || +top.n >= (+nx.n || 0) * 2)) {
+        if (false && same && +top.n >= 10 && (!nx || +top.n >= (+nx.n || 0) * 2)) {   /* 같은 이름 여러 곳을 거래 수로 자동 선택하던 것 끔(독립 검증 #612 07:36Z — 틀린 후보로 자동 전환 금지) — 지역으로 하나가 될 때만 고름 */
           pick = top;
           note = `'${a.name}' 이름의 단지가 ${cs.length}곳이라 최근 거래가 가장 많은 ${sg(top.code)} ${top.dong} ${J0(top.apt)} 먼저 봤어요(다른 곳: ${cs.slice(1, 3).map(d => `${sg(d.code) || sdOf(d.code)} ${d.dong}`.trim()).join('·')}) — 다른 단지면 알려 주세요`;
         }
         else return { ok: false, why: 'many', value: { name: a.name, cands: r.cands.slice(0, 4).map(d => ({ code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, sd: d.sd, gu: sg(d.code), n: d.n })) } };
       }
+      /* 같은 이름 단지가 다른 지역에도 있는데(alts) 사용자가 지역을 말하지 않았으면 거래 많은 곳으로 고르지 않고 되물음 */
+      if (r.dominant && !rg0 && Array.isArray(r.alts) && r.alts.length) return { ok: false, why: 'many', value: { name: a.name, cands: [pick].concat(r.alts).slice(0, 4).map(d => ({ code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, sd: d.sd, gu: sg(d.code), n: d.n })) } };
       const d = pick;
       if (!note && r.dominant) note = `'${a.name}' 이름의 단지가 여러 곳이라 최근 거래가 가장 많은 ${sg(d.code)} ${d.dong} ${J0(d.apt)} 먼저 봤어요 — 다른 단지면 알려 주세요`;
       const value = { code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, sd: d.sd, gu: sg(d.code), said: a.name, n: d.n, loose: !!r.loose };
