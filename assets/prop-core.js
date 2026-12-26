@@ -114,8 +114,29 @@
   /* ---------- 3-3. 이 근처 같은 종류 거래 — 거래 위치가 공개 자료 기반 추정인 것(지도 담당 #680 과 같은 자료·같은 표현) ----------
      bmap/{구}.json b 줄 중 추정 위치(e — 엔진 estbld 가 후보 하나·검증 정밀도 기준을 넘긴 것만, 약 100m)가 이 필지에서 r m 안인 최근 3년 거래.
      거래 금액·면적·용도는 국토교통부 신고 값 그대로(확정), 위치만 추정 — 이 필지 거래로 붙이지 않음. */
+  /* 기간(공통 규칙 SSOT, 대표 12/26 22:33 '300m 거래가 최근 3년'): 시·군·구 공개 자료의 마지막 계약일(end)부터 최근 3개월, 그 안에 5건 미만이면 최근 1년.
+     3년은 흐름 참고라 이 표에는 쓰지 않음. 결과 배열에 per {months, from, to, label} 를 붙여 화면이 실제 날짜로 적게 */
+  const NEAR_MIN = 5;
+  function pFrom(to, months) {
+    const TL = root.JDJ_TLIST || req('./trade-list.js');
+    if (TL && TL.periodFrom) return TL.periodFrom(to, months);
+    const y = +to.slice(0, 4), m = +to.slice(4, 6) - 1, d = +to.slice(6, 8) || 1, st = new Date(Date.UTC(y, m - months, d + 1));
+    return String(st.getUTCFullYear()) + String(st.getUTCMonth() + 1).padStart(2, '0') + String(st.getUTCDate()).padStart(2, '0');
+  }
   function nearEst(doc, xy, r, to) {
     if (!doc || !Array.isArray(doc.b) || !okXY(xy)) return [];
+    const all = nearEst3(doc, xy, r, to);
+    let end = /^\d{8}$/.test(String(doc.toDay || '')) ? +doc.toDay : 0;
+    for (const x of doc.b) if (Array.isArray(x) && +x[1] > end) end = +x[1];
+    for (const x of doc.c || []) if (Array.isArray(x) && +x[1] > end) end = +x[1];
+    if (!end) return all;
+    const E8 = String(end), f3 = pFrom(E8, 3), f12 = pFrom(E8, 12);
+    let months = 3, from = f3, L = all.filter(x => x.date >= f3 && x.date <= E8);
+    if (L.length < NEAR_MIN) { months = 12; from = f12; L = all.filter(x => x.date >= f12 && x.date <= E8); }
+    L.per = { months, from, to: E8, label: months === 3 ? '최근 3개월' : '최근 1년', n3: all.filter(x => x.date >= f3).length };
+    return L;
+  }
+  function nearEst3(doc, xy, r, to) {
     const D = doc.d || [], U = doc.u || [], Z = doc.z || [], EE = doc.e || [], end = String(doc.to || to || ''), y0 = /^\d{6}/.test(end) ? String(+end.slice(0, 4) - 3) + end.slice(4, 6) + '01' : '0';
     const out = [];
     doc.b.forEach(x => { if (!Array.isArray(x) || x.length < 9) return; const e = EE[x[8]]; if (!e || !(+e[0] > 0)) return; if (String(x[1]) < y0) return;
@@ -176,6 +197,19 @@
     return j && j.ok && (j.elec || j.gas) ? j : null;
   }
 
+  /* ---------- 4-5. 토지이용계획확인서와 같은 구성(대표 12/26 22:33 '토지이용계획확인서는 왜 안 나오지?') ----------
+     브이월드 토지이용계획(getLandUseAttr) 줄을 확인서 칸처럼 셋으로: ① 「국토의 계획 및 이용에 관한 법률」 지역·지구 등(용도지역·용도지구·용도구역·지구단위계획·도시계획시설)
+     ② 다른 법령 등에 따른 지역·지구 등 ③ 「토지이용규제 기본법 시행령」 제9조제4항 해당 사항(토지거래계약 허가구역 등).
+     코드가 있으면 코드 앞자리(UQ = 국토계획법 도시관리계획), 없으면 이름으로 나눔 — 집예보가 나눈 참고 구분이고, 법적 효력은 정부 발급 확인서에만 있음 */
+  const LU_LAW = /(주거지역|상업지역|공업지역|녹지지역|관리지역|농림지역|자연환경보전지역|용도지역|경관지구|고도지구|방화지구|방재지구|보호지구|취락지구|개발진흥지구|특정용도제한지구|복합용도지구|미관지구|용도지구|시가화조정구역|수산자원보호구역|입지규제최소구역|도시혁신구역|복합용도구역|지구단위계획|도시계획시설|도시·군계획시설|^도로$|^광장$|^공원$|^녹지$|^철도$|^지하도로$|^주차장$|^학교$|^공공청사$|^유원지$|^하천$|^유수지$|^시장$|^운동장$|^공공공지$|^자동차정류장$|^문화시설$|^사회복지시설$|^방송통신시설$|^전기공급설비$|^수도공급설비$|^궤도$|^운하$)/;
+  const LU_DEC = /(토지거래계약에\s*관한\s*허가구역|토지거래허가구역|영농여건불리농지)/;
+  function luseGroups(rules) {
+    const g = { law: [], other: [], dec: [] };
+    (rules || []).forEach(r => { if (!r || !r.name) return; const c = String(r.code || '');
+      const k = LU_DEC.test(r.name) ? 'dec' : /^UQ/i.test(c) || (!c && LU_LAW.test(r.name)) ? 'law' : 'other'; g[k].push(r); });
+    return g;
+  }
+
   /* ---------- 5. 한 번에 ---------- */
   /** q(지번·도로명 글 또는 {xy}) → 상세 묶음. E: loadNR(공개 자료) · ixP · today · landAddrFull/landXY/vwLand/vwBound/vwKey·jsonp(시험 — 브이월드 직접 조회 가상 응답) · future(미래 계획 자료 D) */
   async function get(q, E) {
@@ -198,7 +232,8 @@
     out.land = (f.area || f.jimok || f.zone || f.lp) ? { area: +f.area || null, jimok: f.jimok || '', zone: f.zone || '', use: f.use || '', road: f.road || '', shape: f.shape || '', height: f.height || '', year: f.year || '' } : null;
     out.atch = (bx.atch || []).map(a => ({ jibun: (a.san ? '산' : '') + a.bun + (a.ji ? '-' + a.ji : ''), area: +a.area || null, jimok: a.jimok || '' }));
     out.lp = (j.price || []).filter(x => x && +x[1] > 0).map(x => [String(x[0]), +x[1]]);
-    out.rules = (j.rules || []).map(x => ({ name: x[0], how: x[1] || '' }));
+    out.rules = (j.rules || []).map(x => ({ name: x[0], how: x[1] || '', code: x[2] || '' }));
+    out.luse = luseGroups(out.rules);
     if (!out.land && !out.lp.length && out.bld && out.bld.zones.length) out.zoneFromBld = out.bld.zones.find(z => /지역$/.test(z) && !/지구|구역/.test(z)) || '';
     out.stdval = j.stdval && +j.stdval.total > 0 ? { total: Math.round(j.stdval.total / 10000), year: j.stdval.year, assumed: !!j.stdval.locAssumed } : null;
     /* 종류 */
@@ -227,6 +262,7 @@
       out.summary = String(B.msgs[0].hy.t || '').split(/\n{2,}/)[0] || '';
       out.areaLink = (B.msgs[0].hy.links || []).find(l => l && !/^https?:/.test(l.href)) || null;
     }
+    out.hard = (B && B.msgs && B.msgs[0].hy.hard) || '';   // 거래 사례로 추정하기 어려운 건물(공공청사 등) — 화면은 추정·수익률 칸 대신 이 까닭
     out.areaKind = unitBld ? '' : ({ bldg: '상업·업무용 건물(통건물)', house: '단독·다가구', indu: '공장·창고', land: '토지' })[kindAP] || '';
     out.src = (B && B.msgs ? B.msgs[0].hy.src : []).concat(out.exact ? [{ t: '국토교통부 실거래가(지번 공개 — 이 건물)' }] : []);
     out.official = A.officialLinks(out.pnu);
@@ -256,7 +292,7 @@
       가까운_역: o.life && o.life.st.length ? o.life.st.map(x => ({ 역: x.n, 노선: x.line, 직선_m: x.dm })) : null, 주의: '통건물·단독·공장·토지의 주변 거래는 이 필지 거래가 아님(국토교통부가 지번을 가림)' };
   }
 
-  const API = { parseQ, pnuParts, normJ, dongOk, exactTrades, confirmedTrades, nearEst, landArea, nearLife, energy, saleTrend, nearPlans, bound, get, brief, LOC_T, AMT_T };
+  const API = { luseGroups, LU_LAW, NEAR_MIN, parseQ, pnuParts, normJ, dongOk, exactTrades, confirmedTrades, nearEst, landArea, nearLife, energy, saleTrend, nearPlans, bound, get, brief, LOC_T, AMT_T };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_PROP = API;
 })(typeof window !== 'undefined' ? window : globalThis);
