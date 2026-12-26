@@ -1254,7 +1254,10 @@ function guRankTxt(x){
   return r ? `${escH(g)} 단지 ${r.n.toLocaleString()}곳 중 ${r.r}위` : (x.fvg!=null?`${escH(g)} 안 ${topPct(x.fvg)}`:'');
 }
 /* 단지 미래가치 한 묶음: 점수 · 같은 구 안 순위 · 과거 성적(2년). 기준에 못 미친 기간이면 '참고' */
+/* 미래가치는 2차 출시(config FUTURE_ENABLED) — 꺼져 있으면 카드마다 '점수 준비 중'·'미래가치 점수가 아직 없는 단지예요'가 반복돼 덜 만든 화면처럼 보여서 칸을 숨겨요(사용자 점검 12/26) */
+const FVON=()=>!!(window.JDJ_FV_ON&&window.JDJ_FV_ON());
 function fvBlock(x){
+  if(!FVON()) return '';
   if(x.fv==null) return `<div class="fvx ref">미래가치 점수가 아직 없는 단지예요(최근 거래가 적거나 자료 준비 중).</div>`;
   const v=VAL(sidoOfCode(x.code))[2];
   const gr=guRankTxt(x);
@@ -1268,7 +1271,7 @@ function recCard(x, i){
   const rs=recReasons(x).filter(([c,t])=>!/^예산:|^이 단지는 미래가치/.test(t));
   return `<div class="rc ${on?'on':''}">
       <div class="hd"><div><div class="rk">${i+1}</div><h3>${escH(x.apt)} ${escH(x.band)}</h3><div class="loc">${escH(sg.sido)} ${escH(sg.name)} ${escH(x.dong)} · 전용 ${x.area}㎡${x.hh?` · ${x.hh.toLocaleString()}세대`:''} · ${GROUP_NAME[x.g]}</div></div>
-        <div class="fv"><b>${x.fv!=null?x.fv:'–'}</b><small>${x.fv!=null?'미래가치':'점수 준비 중'}</small></div></div>
+        ${FVON()?`<div class="fv"><b>${x.fv!=null?x.fv:'–'}</b><small>${x.fv!=null?'미래가치':'점수 준비 중'}</small></div>`:''}</div>
       <div class="nums n4"><div><div class="k">추정 시세</div><div class="v">${fmtShort(x.P)}</div></div><div><div class="k">필요 현금</div><div class="v need">${fmtShort(x.need)}</div></div><div><div class="k">새 대출</div><div class="v">${fmtShort(x.nd.loan.L)}</div></div><div><div class="k">매달 상환</div><div class="v">${Math.round(x.mon).toLocaleString()}만</div></div></div>
       ${fvBlock(x)}
       <ul><li>살 때 드는 돈: 취득세 등 ${fmt(cd.tax)}원 · 중개보수 ${fmt(cd.broker)}원 · 기타 ${fmt(last.etc)}원 · 매수 뒤 남는 현금 ${fmt(x.left)}원</li>${rs.map(([c,t])=>`<li class="${c}">${t}</li>`).join('')}</ul>
