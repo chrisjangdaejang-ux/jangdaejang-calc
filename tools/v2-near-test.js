@@ -11,7 +11,7 @@ const E = { ix, M, loadAux: async p => P[p] || null, loadSido: async () => null 
 (async () => {
   let o = await AT.TOOLS.region_rank.run({ region: '동대문구', dongs: '전농동,답십리동,청량리동', near: '서울시립대', metric: 'hi' }, E);
   t(o.ok && o.value.rows.length === 2 && /서울시립대 근처로 전농동·답십리동 단지만/.test(o.value.head) && !o.value.rows.some(r => /청담동/.test(r)), '근처 동만(있는 동만 — 청량리동은 자료에 없어 뺌)', o.value);
-  t(/2026\.06\.01~2026\.11\.28 계약/.test(o.value.head) && !/6월~/.test(o.tbl.cap), '기간은 실제 날짜(달 단위 아님)', [o.value.head, o.tbl.cap]);
+  t(/최근 3개월\(2026\.08\.29~2026\.11\.28 계약\)/.test(o.value.head) && !/6월~/.test(o.tbl.cap), '기간 하나 규칙: 마지막 계약일(11.28)부터 최근 3개월, 실제 날짜', [o.value.head, o.tbl.cap]);
   t(/총액 기준\(평형 무관\) — 먼저 이 기준으로 답하고 84㎡ 기준/.test(o.value.basis_note || ''), '되묻기 전에 총액 기준으로 먼저 답하기 안내', o.value.basis_note);
   o = await AT.TOOLS.region_rank.run({ region: '동대문구', near: '청량리역', radius: 1000, metric: 'hi' }, E);
   t(o.ok && o.value.rows.length === 2 && /청량리역에서 직선 1,000m 안/.test(o.value.head) && !o.value.rows.some(r => /용두동/.test(r)), '역 반경 1km 안 단지만(용두동 라단지는 1.5km 밖)', o.value);

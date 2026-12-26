@@ -733,7 +733,20 @@
           const R0 = +a.radius || 1000, km = (p, q) => Math.hypot((p[0] - q[0]) * 88.2, (p[1] - q[1]) * 111) * 1000, keys = new Set(Object.keys(xy.xy).filter(k => km(xy.xy[k], [st[1], st[2]]) <= R0));
           if (keys.size) { opt.keys = keys; opt.where = `${st[0]}역 ${R0.toLocaleString('ko-KR')}m 안`; nearNote = `${st[0]}역에서 직선 ${R0.toLocaleString('ko-KR')}m 안 단지만 봤어요(단지 위치 기준)`; } break; }
         if (!opt.keys) return { ok: false, why: 'nomatch', value: { head: `'${a.near}' 위치를 집예보 자료(지하철역)에서 찾지 못했어요 — 대학·병원·학교처럼 역이 아닌 곳이면 그 근처 동 이름을 dongs 에 넣어 다시 불러 주세요` } }; }
-      const R = AR.rank(units, ix.months || [], E.M, opt), C = AR.card(R, rg, metric, c => ((ix.sgg || {})[c] || {}).name || '');
+      /* 기간 하나 규칙(메인 12/26 — 시립대 순위가 '2026.06.01~11.28' 6개월·끝 날이 자료 마지막 계약일보다 이르던 것): 끝 날 = 시·군·구 공개 자료 마지막 계약일(이번 달 신고 중 포함, price_recent last),
+         그 날부터 3개월 안 실제 계약이 있는 단지로 순위 — 5곳이 안 되면 '최근 1년'(이름 붙여). 순위 값 계산은 asst-rank 그대로(화면 순위 카드와 같은 함수) */
+      const n0 = opt.n; if (metric !== 'vol') opt.n = 80;
+      let R = AR.rank(units, ix.months || [], E.M, opt), perLab = '', perFrom = '', endD = 0;
+      if (metric !== 'vol' && R.rows.length && E.loadAux) { try {
+        const TLp = root.JDJ_TLIST || req('./trade-list.js'), cs = [...new Set(R.rows.map(d => String(d.code)))].slice(0, 30), J = await Promise.all(cs.map(c => Promise.resolve(E.loadAux('price_recent/' + c)).catch(() => null)));
+        J.forEach((j, i) => { if (j && TLp && TLp.setRecent) TLp.setRecent(cs[i], j); if (j && +j.last > endD) endD = +j.last; });
+        const ks = new Map(); for (const u of units) { const k = [u[0], u[1], u[8] || '', u[2]].join('|'); const tr = TLp && TLp.tradesWithRecent ? TLp.tradesWithRecent(u) : (u[11] || []); for (const t0 of tr.slice(0, 3)) { if (+t0[0] > (ks.get(k) || 0)) ks.set(k, +t0[0]); if (+t0[0] > endD) endD = +t0[0]; } }
+        if (endD && TLp && TLp.periodFrom) { const f3 = +TLp.periodFrom(String(endD), 3), f12 = +TLp.periodFrom(String(endD), 12), lastOf = d => ks.get([d.code, d.dong, d.jibun || '', d.apt].join('|')) || 0;
+          const r3 = R.rows.filter(d => lastOf(d) >= f3), r12 = R.rows.filter(d => lastOf(d) >= f12);
+          if (r3.length >= Math.min(5, R.rows.length)) { R = Object.assign({}, R, { rows: r3 }); perLab = '최근 3개월'; perFrom = String(f3); } else { R = Object.assign({}, R, { rows: r12.length ? r12 : R.rows }); perLab = '최근 1년'; perFrom = String(f12); } } } catch (e) {} }
+      opt.n = n0;
+      const C = AR.card(R, rg, metric, c => ((ix.sgg || {})[c] || {}).name || '');
+      if (perLab && endD) { const d8 = v => `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}.${String(v).slice(6, 8)}`; C.asOf = `${perLab}(${d8(perFrom)}~${d8(endD)} 계약 — 그 기간에 실제 계약이 있는 단지) 국토교통부 실거래(집예보 집계)`; C.perLab = perLab; }
       if (!R.rows.length) return { ok: false, why: 'nomatch', value: { head: C.head, next: (a.price_min || a.price_max) ? '이 가격대 아파트 거래가 없어요. 같은 지역·같은 가격대의 오피스텔·빌라·상가는 nonres_rank(kind offi·villa·shop, 같은 price_min·price_max)로 찾아 종류별 실거래 예를 드세요.' : '' } };   // 대표 7문 '주변 비슷한 가격'(12/12 48964881989 — 아파트 0건에서 멈춤)
       /* engine #333(12/23): 로컬 순위 카드를 AI 앞에서 없앤 뒤 AI 가 표 없이 1위만 말하던 것(운영 '대구에서 가장 비싼 아파트는?' 표 0개) → 도구가 순위 표를 줌.
          AI 본문 표가 같은 단지를 다루면 화면은 도구 표를 빼요(hybrid dupTbl) */
@@ -745,8 +758,8 @@
       let lastD = 0; { const ks = new Set(R.rows.map(d => [d.code, d.dong, d.jibun || '', d.apt].join('|'))); for (const u of units) if (ks.has([u[0], u[1], u[8] || '', u[2]].join('|'))) for (const t0 of (u[11] || []).slice(0, 3)) if (+t0[0] > lastD) lastD = +t0[0]; }
       const dayTxt = lastD ? `${String(lastD).slice(0, 4)}.${String(lastD).slice(4, 6)}.${String(lastD).slice(6, 8)} 계약까지` : '';
       const dSpan = x => lastD ? String(x || '').replace(/(\d{4})년\s*(\d{1,2})월\s*~\s*(\d{4})년\s*(\d{1,2})월\s*계약/, (m0, y1, m1) => `${y1}.${String(m1).padStart(2, '0')}.01~${String(lastD).slice(0, 4)}.${String(lastD).slice(4, 6)}.${String(lastD).slice(6, 8)} 계약`) : String(x || '');
-      if (dayTxt) { tbl.cap = dSpan(tbl.cap); C.asOf = dSpan(C.asOf); }
-      return { ok: true, value: { head: (nearNote ? nearNote + ' · ' : '') + C.head + (dayTxt ? ` (${dSpan(C.asOf).match(/\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약/) ? dSpan(C.asOf).match(/\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약/)[0] : dayTxt})` : ''), rows: C.ex2.map(r => r.join(' — ')), total: R.total, sort_basis: SB, basis_note: metric === 'hi' ? '총액 기준(평형 무관) — 먼저 이 기준으로 답하고 84㎡ 기준(area 84)도 볼지 제안하세요(되묻기 전에 답하기)' : undefined },
+      if (dayTxt && !C.perLab) { tbl.cap = dSpan(tbl.cap); C.asOf = dSpan(C.asOf); }
+      return { ok: true, value: { head: (nearNote ? nearNote + ' · ' : '') + C.head + (C.perLab ? ` (${C.asOf.replace(/ — 그 기간에 실제 계약이 있는 단지\) 국토교통부 실거래\(집예보 집계\)$/, ')')})` : '') + (!C.perLab && dayTxt ? ` (${dSpan(C.asOf).match(/\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약/) ? dSpan(C.asOf).match(/\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약/)[0] : dayTxt})` : ''), rows: C.ex2.map(r => r.join(' — ')), total: R.total, sort_basis: SB, basis_note: metric === 'hi' ? '총액 기준(평형 무관) — 먼저 이 기준으로 답하고 84㎡ 기준(area 84)도 볼지 제안하세요(되묻기 전에 답하기)' : undefined },
         basis: [C.ex].concat(AR.scopeLine ? [AR.scopeLine(U)] : []).filter(Boolean), asOf: C.asOf, src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }], tbl };
     } };
   /* 비주거 순위(engine docs/collab/58 3순위, 대표 12/12 14:24 — 건물·상가·토지·공장·창고 질문에 가진 자료로 답, 아파트 순위로 바꿔치기 금지): assets/asst-nonres.js */
