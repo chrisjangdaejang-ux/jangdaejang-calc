@@ -475,7 +475,7 @@
   }
 
   /* 오피스텔·빌라 지역 전월세 시세(12/22 운영 재시험 S2·S3·V1 — '세종시 오피스텔 월세 시세'·'강서구 빌라 전세 시세'가 '확인하지 못했어요'로 끝나던 것):
-     공개 전월세 실거래 rent/o(오피스텔)·rent/v(빌라) 계약 목록에서 최근 6개월 신규 계약(갱신 뺌)만 — 전세(월세 0)·월세 따로 가운데 값, 전용 면적대별. 기간은 실제 계약 날짜로.
+     공개 전월세 실거래 rent/o(오피스텔)·rent/v(빌라) 계약 목록에서 최근 3개월(적으면 1년) 신규 계약(갱신 뺌)만 — 전세(월세 0)·월세 따로 가운데 값, 전용 면적대별. 기간은 실제 계약 날짜로.
      행 u = [동, 이름, 평형, 지번, 전용, 3년 전세 수, 3년 월세 수, J, WD, WR, 계약[[계약일, 전용, 층, 보증금, 월세, 0 신규·1 갱신·2 미기재, …]]] (asst-budget-search 와 같은 자료) */
   const medN = a => { const v = a.filter(x => x >= 0).sort((x, y) => x - y); return v.length ? (v.length % 2 ? v[(v.length - 1) / 2] : Math.round((v[v.length / 2 - 1] + v[v.length / 2]) / 2)) : 0; };
   const ymdK = d => { d = String(d || ''); return `${+d.slice(0, 4)}년 ${+d.slice(4, 6)}월 ${+d.slice(6, 8)}일`; };
@@ -495,10 +495,15 @@
     const docs = (await Promise.all(R.codes.slice(0, 4).map(g => Promise.resolve(load(kd === 'o' ? 'rent/o' : 'rent/v', g)).catch(() => null)))).filter(d => d && Array.isArray(d.units));
     if (!docs.length) return null;
     const last = Math.max.apply(null, docs.map(d => +d.last || 0)); if (!(last > 0)) return null;
-    const ls = String(last), from = (() => { const y = +ls.slice(0, 4), m = +ls.slice(4, 6) - 6; const yy = m <= 0 ? y - 1 : y, mm = m <= 0 ? m + 12 : m; return yy * 10000 + mm * 100 + (+ls.slice(6, 8)); })();
+    /* 기간(12/26 공통 규칙 — 표·글·다른 도구와 같게): 자료 마지막 계약일까지 최근 3개월(공용 trade-list periodFrom), 신규 계약이 5건 미만이면 최근 1년(그렇다고 밝힘). 예전 6개월은 표(1·3·6개월·1년)와 글 건수가 달라 보이던 것 */
+    const TLp = root.JDJ_TLIST || (typeof require === 'function' ? (() => { try { return require('./trade-list.js'); } catch (e) { return null; } })() : null);
+    const ls = String(last), back = mo => { if (TLp && TLp.periodFrom) return +String(TLp.periodFrom(ls, mo)).replace(/\D/g, ''); const y = +ls.slice(0, 4), m = +ls.slice(4, 6) - mo; const yy = y + Math.floor((m - 1) / 12), mm = ((m - 1) % 12 + 12) % 12 + 1; return yy * 10000 + mm * 100 + (+ls.slice(6, 8)); };
+    let from = back(3), perLab = '최근 3개월';
     const dong = R.dong || '';
-    const J = [], W = [];
-    docs.forEach(d => d.units.forEach(u => { if (dong && u[0] !== dong) return; (Array.isArray(u[10]) ? u[10] : []).forEach(r => { if (!Array.isArray(r) || +r[0] <= from || +r[0] > last || r[5] === 1) return; const a = +r[1] || +u[4] || 0; if (+r[4] > 0) W.push({ a, dep: +r[3], mr: +r[4] }); else if (+r[3] > 0) J.push({ a, dep: +r[3] }); }); }));
+    let J = [], W = [];
+    const collect = () => { J = []; W = []; docs.forEach(d => d.units.forEach(u => { if (dong && u[0] !== dong) return; (Array.isArray(u[10]) ? u[10] : []).forEach(r => { if (!Array.isArray(r) || +r[0] < from || +r[0] > last || r[5] === 1) return; const a = +r[1] || +u[4] || 0; if (+r[4] > 0) W.push({ a, dep: +r[3], mr: +r[4] }); else if (+r[3] > 0) J.push({ a, dep: +r[3] }); }); })); };
+    collect();
+    if (J.length + W.length < 5) { from = back(12); perLab = '최근 1년'; collect(); }
     if (J.length + W.length < 5) return null;
     const lab = kd === 'o' ? '오피스텔' : '빌라(다세대·연립)', place = (R.name || '') + (dong && R.name.indexOf(dong) < 0 ? ' ' + dong : '');
     const placeNote = ambNote ? ` (같은 이름: ${ambNote} — 따로 물어봐 주세요)` : '';
@@ -508,8 +513,8 @@
     if (W.length) nums.push({ k: `${lab} 월세 가운데 값`, v: `보증금 ${won(medN(W.map(x => x.dep)))} · 월 ${won(medN(W.map(x => x.mr)))}`, s: `신규 월세 ${W.length.toLocaleString('ko-KR')}건` });
     bands.forEach(([b, f]) => { const j = J.filter(f), w = W.filter(f); if (j.length + w.length < 3) return;
       rows.push([b, [j.length >= 3 ? `전세 ${won(medN(j.map(x => x.dep)))}(${j.length}건)` : '', w.length >= 3 ? `월세 보증금 ${won(medN(w.map(x => x.dep)))} · 월 ${won(medN(w.map(x => x.mr)))}(${w.length}건)` : ''].filter(Boolean).join(' / ')]); });
-    const asOf = `${ymdK(String(from + 1))}~${ymdK(ls)} 계약(신규, 갱신 뺌)`;
-    return { ok: true, value: { head: `${place} ${lab} 전월세 — 최근 6개월 실제 신고 계약 가운데 값${placeNote}`, nums, rows, ex: '가운데 값은 계약을 금액 순으로 줄 세웠을 때 가운데 값이에요. 같은 지역도 건물·층·면적·준공 연도에 따라 차이가 커요.', lines: [`기간: ${asOf}`] },
+    const asOf = `${perLab} ${ymdK(String(from))}~${ymdK(ls)} 계약(신규, 갱신 뺌)`;
+    return { ok: true, value: { head: `${place} ${lab} 전월세 — ${perLab} 실제 신고 계약 가운데 값${perLab === '최근 1년' ? '(최근 3개월 신규 계약이 5건 미만이라 1년으로 넓혔어요)' : ''}${placeNote}`, nums, rows, ex: '가운데 값은 계약을 금액 순으로 줄 세웠을 때 가운데 값이에요. 같은 지역도 건물·층·면적·준공 연도에 따라 차이가 커요.', lines: [`기간: ${asOf}`] },
       basis: [`${place} ${lab} 전월세 실거래 ${asOf}`].concat(nums.map(n => `${n.k}: ${n.v} (${n.s})`)), asOf, src: [{ t: `국토교통부 ${lab} 전월세 실거래가`, url: 'https://rt.molit.go.kr/' }] };
   }
 
