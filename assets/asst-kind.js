@@ -125,11 +125,11 @@
     const nG = rows.filter(x => x.k === 'g').length, nC = rows.length - nG;
     const line = x => { const r = x.r, g = x.k === 'g', area = g ? r[6] : r[5], ppm = area > 0 ? r[8] / area : 0;
       const flag = [(r[9] & 1) ? '직거래' : '', (r[9] & 2) ? '지분' : ''].filter(Boolean).join('·');
-      return [`${dot(r[0])} · ${r[1]}${g ? ' 통건물' : ' 구분'}${area > 0 ? ` · ${g ? '대지' : '전용'} ${f(area)}㎡(㎡당 ${won(ppm)})` : ''}${r[3] ? ` · ${r[3]}` : ''}${flag ? ` · ${flag}` : ''}`, won(r[8])]; };   // 휴대폰에서 값 칸이 넘치지 않게 금액만 오른쪽
+      return [`${dot(r[0])} · ${r[1]}${g ? ' 통건물' : ' 구분'}${area > 0 ? ` · ${g ? '대지' : '전용'} ${f(area)}㎡(3.3㎡당 ${won(ppm * PY)})` : ''}${r[3] ? ` · ${r[3]}` : ''}${flag ? ` · ${flag}` : ''}`, won(r[8])]; };   // 휴대폰에서 값 칸이 넘치지 않게 금액만 오른쪽
     const top = rows[0];
     const head = `${place} ${lab} 최근 거래 — ${span} ${f(rows.length)}건${K.k === 'cg' ? `(통건물 ${nG}·구분 ${nC})` : ''}`;
-    const ex = `${widened}${scope}가장 최근은 ${dot(top.r[0])} ${top.r[1]} ${top.k === 'g' ? '통건물' : '구분상가·사무실'} ${won(top.r[8])}이에요. ${P.said ? '' : '기간을 따로 말씀하지 않아 최근 6개월 기준이에요. '}통건물은 대지 ㎡당, 구분상가·사무실은 전용 ㎡당 값이라 서로 바로 비교하면 안 돼요. ${cut}`.trim();
-    return { kind: 'comm_trades', card: { head, ex, ex2: rows.slice(0, 8).map(line), asOf }, links: [link], next: '건물마다 땅 크기·용도가 달라 금액만으로 비교하기 어려워요. 대지 ㎡당 값이나 다른 동과 비교해 볼까요?', quick: [['~' + `${gu} ${lab} 최근 1년 거래`, `${gu} 전체 1년`]] };
+    const ex = `${widened}${scope}가장 최근은 ${dot(top.r[0])} ${top.r[1]} ${top.k === 'g' ? '통건물' : '구분상가·사무실'} ${won(top.r[8])}이에요. ${P.said ? '' : '기간을 따로 말씀하지 않아 최근 6개월 기준이에요. '}통건물은 대지 3.3㎡당, 구분상가·사무실은 전용 3.3㎡당 값이라 서로 바로 비교하면 안 돼요. ${cut}`.trim();
+    return { kind: 'comm_trades', card: { head, ex, ex2: rows.slice(0, 8).map(line), asOf }, links: [link], next: '건물마다 땅 크기·용도가 달라 금액만으로 비교하기 어려워요. 대지 3.3㎡당 값이나 다른 동과 비교해 볼까요?', quick: [['~' + `${gu} ${lab} 최근 1년 거래`, `${gu} 전체 1년`]] };
   }
   /* ---- 전국 시군구 × 종류 실제 자료 답(calc #463, 대표 12/21 05:05 '전국의 다양한 부동산을 물어보면 답해야 한다')
      오피스텔·빌라·단독/다가구·공장/창고·토지·분양권 — 지역을 말했는데 '지역을 적어 주세요'로 끝나던 것. 공개 파일(엔진이 국토교통부 실거래로 만든 것)만 씀:
