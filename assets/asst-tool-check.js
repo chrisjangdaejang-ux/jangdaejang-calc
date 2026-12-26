@@ -18,14 +18,18 @@
     const d = a.danji, bands = units.filter(u => u[0] === d.code && u[1] === d.dong && u[2] === d.apt && (!d.jibun || String(u[8] || '') === String(d.jibun))).sort((x, y) => x[4] - y[4]);
     if (!bands.length) return { ok: false, why: 'notfound' };
     const months = (E && E.months) || (E && E.ix && E.ix.months) || [], to = String(months[months.length - 1] || '');
-    const X = CK.aptEval({ M, bands, units, band: a.band || bands[0][3], area: a.area || 0, shownArea: a.area ? 0 : +bands[0][4], months, to, price: a.price, kind: 'sale', floor: a.floor || null, word: '' });
+    /* 화면(check/)과 같은 날짜 기준: 시·군·구 공개 자료 마지막 계약일(toD)부터, 이번 달 신고 중 계약 포함(withRecent) — price-sheet 공용 함수 */
+    const PS = root.JDJ_PRICE || (typeof window === 'undefined' ? req('./price-sheet.js') : null), TL0 = root.JDJ_TLIST || req('./trade-list.js'), g0 = String(d.code || '');
+    if (PS && PS.RECX && TL0 && TL0.REC && !PS.RECX[g0] && TL0.REC[g0]) PS.RECX[g0] = TL0.REC[g0];
+    const toD = PS && PS.sggLast ? PS.sggLast(g0, units) : '';
+    const X = CK.aptEval({ M, bands, units, band: a.band || bands[0][3], area: a.area || 0, shownArea: a.area ? 0 : +bands[0][4], months, to, toD, withRecent: PS && PS.withRecent, price: a.price, kind: 'sale', floor: a.floor || null, word: '' });
     if (!X) return { ok: false, why: 'nodata', value: { msg: '이 단지는 개별 실거래 자료가 아직 없어 비교할 수 없어요(매물 가격 확인 화면과 같음)' } };
     const r = X.r, dw = r ? CK.diffWord(r.diff, '최근 거래') : { text: '' };
     return { ok: true, value: { apt: d.apt, dong: d.dong, area: X.area, price: a.price, verdict: dw.text || '비교할 거래가 없어요', dir: dw.dir || '', diff_pct: r && r.diff != null ? Math.round(r.diff * 1000) / 10 : null,
         base: r ? r.base : null, n: r ? r.n : 0, from: r ? r.from : '', to: r ? r.to : '', lo: r ? r.lo : null, hi: r ? r.hi : null, rank: r ? CK.rankText(r, a.price) : '', scope: X.scope,
         floor_adj: r && r.ff && r.ff.ok ? r.ff.factor : null, latest: X.latest ? { date: X.latest.d, amt: X.latest.amt, area: X.latest.area, floor: X.latest.floor } : null, direct_n: X.directDeals.length },
-      basis: r ? [`${r.from}~${r.to} 계약 ${r.n}건 ㎡당 중간값 × 전용 ${X.area}㎡ = 비교 기준 ${won(r.base)}${r.ff && r.ff.ok ? `(층 보정 ${r.ff.factor.toFixed(3)}배)` : ''}`, X.scope === 'similar' ? '이 평형 거래가 적어 비슷한 평형(전용 ±15%)까지 합쳤어요' : X.scope === 'near' ? '이 단지 거래가 적어 같은 동 같은 평형대 다른 단지 거래로 비교했어요' : ''].filter(Boolean) : ['최근 12개월 이 평형 매매가 없어요'],
-      asOf: r ? `${r.from}~${r.to} 실거래` : '', assume: ['직거래는 비교에서 빼요', '호가가 아닌 실거래와 비교해요'], src: [{ t: '국토교통부 아파트 매매 실거래가', url: 'https://rt.molit.go.kr/' }], screen: 'check/' };
+      basis: r ? [`${CK.ymLabel(r.from)}~${CK.ymLabel(r.to)} 계약 ${r.n}건 ㎡당 중간값 × 전용 ${X.area}㎡ = 비교 기준 ${won(r.base)}${r.ff && r.ff.ok ? `(층 보정 ${r.ff.factor.toFixed(3)}배)` : ''}`, X.scope === 'similar' ? '이 평형 거래가 적어 비슷한 평형(전용 ±15%)까지 합쳤어요' : X.scope === 'near' ? '이 단지 거래가 적어 같은 동 같은 평형대 다른 단지 거래로 비교했어요' : ''].filter(Boolean) : ['최근 12개월 이 평형 매매가 없어요'],
+      asOf: r ? `${CK.ymLabel(r.from)}~${CK.ymLabel(r.to)} 실거래` : '', assume: ['직거래는 비교에서 빼요', '호가가 아닌 실거래와 비교해요'], src: [{ t: '국토교통부 아파트 매매 실거래가', url: 'https://rt.molit.go.kr/' }], screen: 'check/' };
   }
   /* ───────── 빌라·오피스텔·상가·토지(12/26 대표 '화면은 있는데 AI 가 못 부르는 통계' — 매물 가격 확인 화면 evalBld·evalComm·evalLand 와 같은 함수) ───────── */
   const LD_ = E => (E && E.LD) || root.JDJ_LAND || req('./land-core.js');

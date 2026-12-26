@@ -71,7 +71,9 @@
     const to = sggLast(u[0], units && units.length ? units : [u]); if (!to) return null;
     const from = TL.periodFrom(to, months), R = (withRecent(u)[11] || []).filter(t => Array.isArray(t) && String(t[0]) >= from && String(t[0]) <= to && +t[3] > 0);
     const md = a => { const b = a.slice().sort((x, y) => x - y), k = b.length; return k ? (k % 2 ? b[(k - 1) / 2] : (b[k / 2 - 1] + b[k / 2]) / 2) : 0; };
-    return { n: R.length, from, to, med: R.length ? Math.round(md(R.map(t => +t[3]))) : 0, ppy: R.length ? Math.round(md(R.filter(t => +t[1] > 0).map(t => +t[3] / +t[1] * 3.3058))) : 0 };
+    const amts = R.map(t => +t[3]);
+    return { n: R.length, from, to, med: R.length ? Math.round(md(amts)) : 0, ppy: R.length ? Math.round(md(R.filter(t => +t[1] > 0).map(t => +t[3] / +t[1] * 3.3058))) : 0,
+      lo: R.length ? Math.min.apply(null, amts) : 0, hi: R.length ? Math.max.apply(null, amts) : 0 };   // lo·hi = 그 기간 실제 거래 최저·최고가(직거래 포함)
   }
   /* 전세가율 하나(대표 원칙 '모든 화면 숫자 같게' 12/26): 매매·전세 모두 같은 기간(시·군·구 공개 자료 마지막 계약일부터 3개월)·같은 평형의 거래 금액 가운데값으로.
      둘 중 하나라도 3건 미만이면 1년으로 넓힘(그래도 둘 다 1건 이상일 때만, few 표시). 지도 카드·내 집·내 비서(recent_trades)가 이 함수 하나를 씀.
@@ -103,7 +105,10 @@
     if (!p || !/^\d{5}$/.test(String(p.code || ''))) return Promise.resolve(null);
     return loadSgg(String(p.code), p.sd).then(g => {
       const u = findUnit(g.units || [], { sgg: String(p.code), dong: p.dong, apt: p.apt, band: p.band, jibun: p.jibun || '' }); if (!u) return null;
-      return jrRecent(u, g.units || []).then(jr => ({ r3: bandRecent(u, 3, g.units || []), jr }));
+      /* 최근 계약 = 거래 목록(tx)·지도 카드와 같은 최신 자료(시세 파일 개별 거래 + 이번 달 신고 중 계약, 해제 제외) — 신고가 = 그 전 3년 자료의 최고가를 넘은 거래 */
+      const L = ((withRecent(u) || u)[11] || []).filter(t => Array.isArray(t) && +t[3] > 0 && /^\d{8}$/.test(String(t[0])));
+      const last = L.slice(0, 8).map((t, i) => ({ dt: String(t[0]), f: t[2] == null ? null : t[2], p: +t[3], x: t[4] === 1, hi: L.slice(i + 1).length >= 3 && +t[3] > Math.max.apply(null, L.slice(i + 1).map(z => +z[3])) }));
+      return jrRecent(u, g.units || []).then(jr => ({ r3: bandRecent(u, 3, g.units || []), jr, last }));
     }).catch(() => null);
   }
   /** '2026.09.22~12.21'(같은 해면 뒤 연도 생략) */
