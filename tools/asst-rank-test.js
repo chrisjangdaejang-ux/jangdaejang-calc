@@ -159,7 +159,7 @@ check('guide.js: 구 중간값(index sgg.s) 넘겨줌', /guPpy: c =>/.test(GJ));
   check('화면: 참고 꼬리표 두 종류·숫자 섞인 참고 줄도 보임(대표 12/22 일반 숫자 그대로)', /<span class="k">참고 · 일반 정보<\/span> 고급 주택/.test(h) && /참고 · 언론 보도<\/span>/.test(h) && /2억/.test(h), h);
   const a = H.html({ kind: 'ai', t: '첫 문단이에요.\n\n**  **' }, { esc: e, row: 1 });
   check('화면: 빈 \'설명 더 보기\' 숨김', !/설명 더 보기/.test(a), a);
-  check('도구: region_rank dong·small', /dong: \{ type: 'str' \}, small: \{ type: 'enum', opts: \['y'\] \}/.test(fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-tools.js'), 'utf8'))); }
+  check('도구: region_rank dong·dongs·near(랜드마크 근처 12/26)·small', /dong: \{ type: 'str' \}, dongs: \{ type: 'str', max: 80 \}, near: \{ type: 'str', max: 30 \}, radius: \{[^}]*\}, small: \{ type: 'enum', opts: \['y'\] \}/.test(fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-tools.js'), 'utf8'))); }
 console.log(`asst-rank(지역 순위·의도 말·이름 충돌): 질문 ${nQ}개 · ${ok} 통과 · ${bad} 실패`);
 if (bad) { console.log('실패 갈래:', JSON.stringify(fails)); process.exitCode = 1; }
 })();
