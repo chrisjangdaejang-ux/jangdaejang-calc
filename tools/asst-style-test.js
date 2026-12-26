@@ -64,16 +64,26 @@ t(S.check(build('table'), { type: 'rank', tbl: { rows: [[1]] } }).ok, '화면 �
   const r = S.check(askOnly, { q: '서울 중구 꼬마빌딩 순위 알려줘' }); t(!r.ok && r.miss.indexOf('table') >= 0 && r.miss.indexOf('head') >= 0, '되묻기만 한 답은 실패(표·핵심 숫자 없음)', r.miss); }
 
 /* ⑤ 꼬마빌딩 기준 */
-t(S.KKOMA.maxWon === 1000000 && S.KKOMA.maxGfa === 3000, '꼬마빌딩 기준 상수 100억 원·3,000㎡');
-t(S.sysLines().join('\n').indexOf(S.KKOMA.label) > 0 && S.sysLines().join('\n').indexOf('price_max 1000000') > 0, '지시문에 꼬마빌딩 기준·price_max');
-{ const first = '꼬마빌딩 기준(거래금액 100억 원 이하 · 연면적 3,000㎡ 미만 통건물)으로 중구 전체 거래를 봤어요.';
-  t(S.check(first + '\n\n' + build('interp'), { type: 'comm', kkoma: 1, calc: 1 }).ok, '꼬마빌딩 기준을 첫 줄에 밝힌 답 통과');
-  t(S.check(build(), { type: 'comm', kkoma: 1, calc: 1 }).miss.indexOf('kkoma') >= 0, '꼬마빌딩 기준이 첫 줄에 없으면 실패'); }
-/* 다른 파일에 꼬마빌딩 금액 기준을 따로 적지 않음(한 곳) */
-{ const others = fs.readdirSync(path.join(__dirname, '..', 'assets')).filter(f => /^(assistant-tools|asst-tool-|asst-nonres)/.test(f) && /\.js$/.test(f))
-    .filter(f => /꼬마빌딩[^\n]{0,40}100억/.test(fs.readFileSync(path.join(__dirname, '..', 'assets', f), 'utf8')));
-  t(!others.length, '꼬마빌딩 100억 기준은 asst-style.js 한 곳', others); }
-
+t(S.KKOMA.capital.pMin === 200000 && S.KKOMA.capital.pMax === 1000000 && !('maxWon' in S.KKOMA), '꼬마빌딩: 수도권 주요 20억~100억 · 100억·3,000㎡ 고정 기준 없음');
+t(S.sysLines().join('\n').indexOf(S.KKOMA.label) > 0, '지시문에 꼬마빌딩 기준');
+{ const first = '꼬마빌딩 기준은 서울·수도권 주요 지역 기본 20억~100억 원 · 연면적 1,000㎡ 미만으로 잡고, 중구 전체 거래를 봤어요.';
+  t(S.check(first + '\n\n' + build('interp'), { type: 'comm', kkoma: 1, calc: 1 }).ok, '꼬마빌딩 금액·규모 기준을 첫 문단에 밝힌 답 통과');
+  t(S.check(build(), { type: 'comm', kkoma: 1, calc: 1 }).miss.indexOf('kkoma') >= 0, '꼬마빌딩 기준이 첫 문단에 없으면 실패'); }
+/* 꼬마빌딩 기준 숫자는 asst-nonres.js KKOMA 한 곳(도구가 거르는 값 = 지시문 값) */
+{ const dir = path.join(__dirname, '..', 'assets'), has = fs.readdirSync(dir).filter(f => /\.js$/.test(f) && /const KKOMA = \{/.test(fs.readFileSync(path.join(dir, f), 'utf8')));
+  t(has.length === 1 && has[0] === 'asst-nonres.js', '꼬마빌딩 기준 상수는 asst-nonres.js 한 곳', has);
+  t(S.KKOMA === require('../assets/asst-nonres.js').KKOMA, 'asst-style 이 같은 상수를 씀'); }
+t(/kkoma y/.test(S.sysLines().join('\n')) && /metric value/.test(S.sysLines().join('\n')), '지시문: 꼬마빌딩 kkoma y · 투자가치 metric value');
+/* 유형별 기본 기준·좁히기 단추(대표 12/26 22:54) */
+['building', 'apt', 'shop', 'land', 'offi'].forEach(k => t(S.PICK[k] && S.PICK[k].base && S.PICK[k].q.length >= 3 && S.quickFor(k, {}).every(q => /^~/.test(q[0]) && q[1]), `유형 단추 ${k}`));
+{ const q = S.quickFor('building', { lo: 200000, hi: 1000000 }).map(x => x[1]);
+  t(q.join('|') === '20억 이하|20억~50억|50억~100억|임대수익 중심|자산가치 상승 가능성 중심|신축·리모델링 가능성 중심', '꼬마빌딩 단추(수도권 주요)', q);
+  const q2 = S.quickFor('building', { lo: 33000, hi: 120000 }).map(x => x[1]); t(q2.length === 6 && /3억 3,000만 이하/.test(q2[0]) && /12억$/.test(q2[2]), '지방은 그 지역 범위로 가격대', q2);
+  const A = S.PICK.apt.q.map(x => x[1]).join('|'); t(/59㎡/.test(A) && /실거주/.test(A) && /투자/.test(A) && /학군/.test(A) && /역세권/.test(A), '아파트: 평형·실거주/투자·학군/역세권', A);
+  t(/업종|카페/.test(S.PICK.shop.q.map(x => x[1]).join()) && /수익/.test(S.PICK.shop.q.map(x => x[1]).join()), '상가: 업종·수익');
+  t(/농지|임야/.test(S.PICK.land.q.map(x => x[1]).join()) && /개발 가능성/.test(S.PICK.land.q.map(x => x[1]).join()), '토지: 지목·개발 가능성');
+  t(/수익률/.test(S.PICK.offi.q.map(x => x[1]).join()) && /실거주/.test(S.PICK.offi.q.map(x => x[1]).join()), '오피스텔: 수익률·실거주');
+  const L = S.sysLines().join('\n'); t(/검색 조건부터 요구하는 검색기가 아니라/.test(L) && /14-5\./.test(L) && /우선 ○억~○억 원 꼬마빌딩을 대상으로/.test(L) && /정의가 아니다/.test(L), '지시문 14-4·14-5'); }
 /* ④ 숫자 출처 */
 { const tool = { ok: true, value: { head: '서울 중구 통건물 거래 높은 순', rows: ['서울 중구 장충동1가 — 대지 412.9㎡ — 83억 5,000만 원 (대지 3.3㎡당 6,687만 원) — 2026.03.12 계약 · 1988년 준공'] }, asOf: '2026.11.30 계약까지' };
   const A = GW.allowSet([tool, '서울 중구 꼬마빌딩 순위 알려줘']);

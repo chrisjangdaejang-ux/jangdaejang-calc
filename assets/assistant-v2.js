@@ -177,6 +177,11 @@
         else if (NEAR_Q && bsr.args && filled(bsr.args.dongs) && !filled(bsr.args.near) && msg.hy.tbl) { const ds = [].concat(Array.isArray(bsr.args.dongs) ? bsr.args.dongs : String(bsr.args.dongs).split(/[,·\s]+/)).filter(Boolean).slice(0, 8); msg.hy.tbl.cap = `근처 동(${ds.join('·')})으로 찾은 표 — 실제 거리는 재지 않았어요 · ${msg.hy.tbl.cap || ''}`; msg.hy.tbl.scope_dongs = ds; } if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 7); }
       if (bsr && bsr.tool === 'cy_notices') { const nb = tbls.filter(x => x.tool === 'cy_nearby').pop(); if (nb) { dedupe(nb.r.tbl); msg.hy.tbl2 = Object.assign({}, nb.r.tbl); } }
       if (!bsr) { const qx = (results || []).filter(x => x && (x.tool === 'budget_search' || x.tool === 'nonres_rank') && x.r && Array.isArray(x.r.quick) && x.r.quick.length).pop(); if (qx) msg.hy.quick = qx.r.quick.slice(0, 5); }
+      /* 좁히기 단추(대표 12/26 22:54 — 기본 기준으로 먼저 답하고 대화로 범위를 좁힘): 찾기·순위 도구를 썼는데 도구 단추가 없으면 유형별 단추(asst-style PICK 한 곳) */
+      if (!msg.hy.quick || !msg.hy.quick.length) { const AS = root.JDJ_ASTYLE || (typeof require === 'function' ? (() => { try { return require('./asst-style.js'); } catch (e) { return null; } })() : null);
+        const sx = (results || []).filter(x => x && x.r && x.r.ok && /^(budget_search|region_rank|nonres_rank)$/.test(x.tool)).pop();
+        const pk = sx ? (sx.tool === 'region_rank' ? 'apt' : sx.tool === 'budget_search' ? ({ apt: 'apt', offi: 'offi' })[String((sx.args || {}).kind || 'apt')] : ({ building: 'building', shop: 'shop', land: 'land', offi: 'offi' })[String((sx.args || {}).kind || '')]) : '';
+        if (AS && AS.quickFor && pk) { const q = AS.quickFor(pk, {}); if (q.length) msg.hy.quick = q; } }
       const rvr = okR.filter(x => x.tool === 'redev_value' && x.r.value && Array.isArray(x.r.value.rows) && x.r.value.rows.length).pop();
       if (rvr) { const v = rvr.r.value; msg.hy.tbl = { cap: v.cap || '재건축·재개발 투자 어림 — 추정, 가정은 아래', head: ['항목'].concat(v.cols || []), rows: v.rows, note: v.tnote || '' }; }
       if (!msg.hy.tradeTables && !msg.hy.scope_hidden) { const own = okR.filter(x => Array.isArray(x.r.tradeTables) && x.r.tradeTables.length).pop(); if (own) msg.hy.tradeTables = own.r.tradeTables; }
@@ -392,6 +397,8 @@
         if (CAP[name] && used0[name] > CAP[name]) return { ok: false, why: 'limit', value: { msg: `한 번에 ${CAP[name]}곳까지만 조회해요 — 나머지 후보는 <직전 답의 집예보 자료>의 값(jeonse_med·gap_real 등)을 그대로 쓰거나, 대표 후보만 보여 주고 더 볼지 물어보세요` } };
         const args = Object.assign({}, args0 || {}); if (!rough && args.assume != null && !/경우별/.test(String(args.assume))) delete args.assume;
         if (!rough && args.rough === 'y') delete args.rough;
+        /* 꼬마빌딩(대표 12/26 잠정 기준 — 운영 v2 '중구 꼬마빌딩 순위'에 6,974억 대형 건물이 1위): 사용자가 꼬마빌딩이라고 말했으면 기준을 켬(금액·면적은 AI 가 사용자 말로 넣은 값이 우선 — 도구가 빈 값만 기준으로 채움) */
+        if (name === 'nonres_rank' && args.kind === 'building' && args.kkoma == null && [t].concat(uAll.slice(-5)).some(x => /꼬마\s*빌딩|꼬빌/.test(String(x)))) args.kkoma = 'y';   // 최근 대화 6턴 안
         /* 필요경비 '모름'(exp_unknown)도 사용자가 모른다고 했을 때만(대표 12/24 10:50: 먼저 묻고, 모르면 추정) — AI 가 스스로 '모름'으로 넣어 묻지 않고 추정하던 것(3차 매트릭스 TAX-T7) */
         { const lbq = String(((turns || []).filter(x => x.r === 'b').pop() || {}).t || '').slice(-300), askedExp = EXP_W.test(lbq) && /(\?|요\s*$|주세요|알려|얼마)/.test(lbq);   // 비서가 필요경비를 물었고 이번 말이 '몰라요'(평가 2회차 r4 2턴 — 다시 묻던 것)
           if (args.exp_unknown === 'y' && !uSents.some(sn => EXP_W.test(sn) && EXPU.test(sn)) && !(askedExp && EXPU.test(String(t || '')))) delete args.exp_unknown;
