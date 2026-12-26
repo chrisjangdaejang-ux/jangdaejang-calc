@@ -64,6 +64,12 @@ h1{font-size:clamp(24px,6vw,32px);margin:6px 0 10px;line-height:1.3}
 .btn.warn.armed{background:var(--neg);border-color:var(--neg);color:#fff}
 .btn.primary{background:var(--blue);color:#fff}
 .msg{font-size:14px;font-weight:700;margin-top:8px;min-height:20px}
+.box.cs{padding:22px 18px}
+.csw{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line2);cursor:pointer}
+.csw:last-of-type{border-bottom:0}
+.csw input{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--brand)}
+.csw b{display:block;font-size:15.5px}
+.csw small{display:block;font-size:13.5px;color:var(--sub2);line-height:1.5;margin-top:2px;word-break:keep-all}
 </style>
 <script src="../assets/back.js?v=8" defer></script>
 </head>
@@ -85,10 +91,12 @@ const q = new URLSearchParams(location.search);
 const KIND = {trade:'새 실거래', high:'신고가', area:'지역 시세 흐름'};
 const mineLink = h => `${JB.SITE}mine/?sd=${encodeURIComponent(h.sd)}&d=${encodeURIComponent([h.code, h.dong, h.jibun, h.apt].join('|'))}&b=${encodeURIComponent(h.band)}`;
 const clean = () => history.replaceState(null, '', location.pathname);
+/* 미래가치 점수는 2차 출시 기능 — 다른 화면처럼 켜졌을 때(config JDJ_FV_ON)만 문구에 넣어요 */
+const FV = () => { try { return typeof window.JDJ_FV_ON === 'function' && window.JDJ_FV_ON(); } catch (e) { return false; } };
 
 function off(){
   app.innerHTML = `<h1>로그인 없이 모두 쓸 수 있어요</h1>
-    <p class="lead">집예보는 지금 로그인 없이 시세·차트·미래가치 점수·실거래 목록·맞춤 리포트를 모두 보여 드려요. 내 집은 이 기기에 저장돼요.</p>
+    <p class="lead">집예보는 지금 로그인 없이 시세·차트·${FV() ? '미래가치 점수·' : ''}실거래 목록·맞춤 리포트를 모두 보여 드려요. 내 집은 이 기기에 저장돼요.</p>
     <a class="btn primary" href="${JB.SITE}mine/">내 집 시세 보러 가기</a>`;
 }
 function intro(msg){
@@ -98,11 +106,11 @@ function intro(msg){
       <li><span class="ic">1</span><span><b>실거래 전체 보기</b><small>최근 3년 거래 전부와 그보다 이전 연도별 시세</small></span></li>
       <li><span class="ic">2</span><span><b>내 집·관심 단지 여러 기기에 저장</b><small>휴대폰에서 저장한 집을 PC에서도 그대로</small></span></li>
       <li><span class="ic">3</span><span><b>맞춤 분석 리포트 저장</b><small>리포트를 내 계정에 저장해 다른 기기에서도 다시 보기</small></span></li>
-      <li><span class="ic">4</span><span><b>관심 단지·청약 알림을 메일로</b><small>관심 목록 단지에 새 거래·신고가가 나오거나 고른 청약 일정이 다가오면 하루 한 번 알려 드려요</small></span></li>
+      <li><span class="ic">4</span><span><b>관심 단지·청약 알림을 메일로</b><small>관심 목록 단지에 새 거래·신고가가 나오거나 고른 청약 일정이 다가오면 하루 한 번 알려 드려요(받을 메일 주소는 원할 때 알림 센터에서 직접 적어요)</small></span></li>
     </ul>
     ${A.btn('카카오 간편 로그인', /^join_[a-z_]{2,20}$/.test(q.get('from') || '') ? q.get('from') : 'login_page', 'full')}
-    <p class="note">집예보가 카카오에서 받는 정보는 <b>카카오 회원번호와 닉네임</b>뿐이에요. 이메일·전화번호는 받지 않아요. <a href="${JB.SITE}privacy/#member">개인정보처리방침</a></p></div>
-    <p class="free">로그인하지 않아도 시세·차트·미래가치 점수, 최근 실거래 5건, 이 기기에 내 집 저장, 맞춤 분석 리포트 전체(대출·필요 현금·월 상환 포함)는 지금처럼 그대로 볼 수 있어요. 내 돈 계산은 이 기기 안에서만 해요.</p>`;
+    <p class="note">집예보가 카카오에서 받는 정보는 <b>카카오 회원번호와 닉네임</b>뿐이에요. 카카오 계정의 이메일·전화번호는 받지 않아요. 알림을 메일로 받고 싶을 때만 알림 센터에서 받을 이메일 주소를 직접 적어 주시면 돼요(알림을 모두 끄면 30일 뒤, 탈퇴하면 바로 지워요). <a href="${JB.SITE}privacy/#member">개인정보처리방침</a></p></div>
+    <p class="free">로그인하지 않아도 시세·차트${FV() ? '·미래가치 점수' : ''}, 최근 실거래 5건, 이 기기에 내 집 저장, 맞춤 분석 리포트 전체(대출·필요 현금·월 상환 포함)는 지금처럼 그대로 볼 수 있어요. 내 돈 계산은 이 기기 안에서만 해요.</p>`;
 }
 async function finishLogin(){
   const code = q.get('code'), state = q.get('state') || '';
@@ -113,7 +121,12 @@ async function finishLogin(){
     const go = () => { app.innerHTML = `<div class="st"><b>${esc(r.nick)} 님, ${r.isNew ? '반가워요' : '다시 오셨네요'}.</b><br>보던 화면으로 돌아가요…</div>`; setTimeout(() => location.replace(r.back), 700); };
     /* 동의 기록이 없는 회원(첫 로그인)에게 한 번만 가입 동의 화면(assets/acct-consent.js) — 선택 항목을 안 해도 로그인은 그대로 */
     let need = false; try { need = !!(window.JDJ_ACONSENT && window.JDJ_ASYNC && await window.JDJ_ASYNC.needsConsent()); } catch (e) { need = false; }
-    if (need) { app.innerHTML = '<div class="box" id="csBox"></div>'; window.JDJ_ACONSENT.screen(document.getElementById('csBox'), { nick: esc(r.nick), onDone: go }); return; }
+    if (need) {
+      app.innerHTML = '<div class="box cs" id="csBox"></div>';
+      /* [가입하지 않을게요] = 이 기기에서 로그아웃하고 보던 화면으로(동의 기록 없음 → 다음 로그인 때 다시 물어봄) */
+      const cancel = () => { app.innerHTML = '<div class="st">로그아웃하고 보던 화면으로 돌아가요…</div>'; A.logout().catch(() => {}).then(() => setTimeout(() => location.replace(r.back), 500)); };
+      window.JDJ_ACONSENT.screen(document.getElementById('csBox'), { nick: esc(r.nick), onDone: go, onCancel: cancel }); return;
+    }
     go();
   } catch (e) {
     intro(`<div class="st err" style="margin-bottom:14px">${esc(e.message)}</div>`);
@@ -133,7 +146,7 @@ function favsHtml(d){
 function repsHtml(d){
   const list = d.reports || [];
   return `<div class="box"><h2>저장한 리포트<small>${list.length}/10</small></h2>${list.length ? list.map((r, i) => `<div class="row" style="align-items:flex-start"><a href="${JB.SITE}buy/report/?${esc(r.q)}"><b>${esc(r.title || '맞춤 분석 리포트')}</b><small>${esc(r.t)} 저장 · 누르면 같은 조건으로 다시 열어요</small>
-      ${r.picks && r.picks.length ? `<ol class="picks">${r.picks.slice(0, 5).map(p => `<li>${esc(p.apt)} ${esc(p.band)} · ${esc(won(p.P))}${p.fv != null ? ' · 미래가치 ' + p.fv : ''}</li>`).join('')}</ol>` : ''}</a><button type="button" data-rep="${i}">지우기</button></div>`).join('')
+      ${r.picks && r.picks.length ? `<ol class="picks">${r.picks.slice(0, 5).map(p => `<li>${esc(p.apt)} ${esc(p.band)} · ${esc(won(p.P))}${p.fv != null && FV() ? ' · 미래가치 ' + p.fv : ''}</li>`).join('')}</ol>` : ''}</a><button type="button" data-rep="${i}">지우기</button></div>`).join('')
     : '<p class="empty">아직 저장한 리포트가 없어요. 맞춤 분석 리포트 화면에서 [내 계정에 리포트 저장]을 눌러 주세요.</p>'}
     <p class="note">리포트에는 지역·보유 기간 같은 조건과 그때 추천 단지 목록만 저장해요. 연소득·보유 현금 같은 금액은 저장하지 않아서, 다른 기기에서 열면 그 기기에 넣은 금액으로 다시 계산해요.</p></div>`;
 }
@@ -159,6 +172,31 @@ function qzTier(){
     el.hidden = false;
   }).catch(() => {});
 }
+/* 동의 관리(대표 12/26) — 선택 항목 3개를 언제든 켜고 끄기. 필수 두 가지는 탈퇴로만 거둘 수 있어요 */
+function consentHtml(){
+  const Y = window.JDJ_ASYNC; if (!Y || !Y.setMark) return '';   // 예전 파일이 잠시 캐시에 남아 있으면 칸을 숨김(다음 새로 고침에 나옴)
+  const c = Y.consent(), row = (k, t, on, sub) => `<label class="csw"><input type="checkbox" data-csk="${k}" ${on ? 'checked' : ''}><span><b>[선택] ${t}</b><small>${sub}</small></span></label>`;
+  return `<div class="box" id="csMng"><h2>동의 관리</h2>
+    ${row('asst', '비서가 내 상황 기억하기', c.asst, '찾아본 단지·내 상황 요약을 내 계정에 저장해 기기를 바꿔도 이어져요')}
+    ${row('chat', '대화 기록 저장하기', c.chat, '내 비서와 나눈 대화를 내 계정에 저장해요. 끄면 서버 사본을 바로 지워요')}
+    ${row('mk', '혜택 및 이벤트 알림 받기', c.mk, '광고성 정보예요. 비서톡·관심 부동산 소식·계약 만기 같은 서비스 알림은 이것과 상관없이 받아요')}
+    <p class="note">${c.cur ? '필수 항목(만 14세 이상 · 서비스 이용약관 · 개인정보 수집 및 이용) 동의일: ' + esc(c.at) + ' · ' : ''}<a href="${JB.SITE}terms/">이용약관</a> · <a href="${JB.SITE}privacy/">개인정보처리방침</a> · 필수 항목 동의를 거두려면 아래 [탈퇴하기]를 눌러 주세요.</p>
+    <div class="msg" id="csMsg" role="status"></div></div>`;
+}
+function consentWire(){
+  const Y = window.JDJ_ASYNC, box = $('csMng'); if (!Y || !box) return;
+  box.querySelectorAll('[data-csk]').forEach(b => b.onchange = () => {
+    const k = b.dataset.csk, on = b.checked, m = $('csMsg'); b.disabled = true; m.style.color = '#4E5968'; m.textContent = '바꾸는 중이에요…';
+    const job = k === 'chat' ? Y.setChat(null, on) : k === 'mk' ? Y.setMark(null, 'mk', on) : (on ? Y.enable(localStorage) : Y.disable(localStorage).then(r => Y.setMark(null, 'asst', false).then(() => r)));
+    Promise.resolve(job).catch(e => ({ ok: false, err: e && e.message })).then(r => {
+      b.disabled = false;
+      if (!r || r.ok === false) { m.style.color = '#C2410C'; m.textContent = '지금은 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요.'; b.checked = !on; return; }
+      b.checked = on;
+      m.style.color = '#096F55'; m.textContent = on ? '켰어요.' : (k === 'mk' ? '껐어요. 이제 혜택·이벤트 알림을 보내지 않아요.' : '껐어요. 서버에 저장된 사본을 지웠어요(이 기기 안 기록은 그대로예요).');
+      try { if (window.JDJ && JDJ.track) JDJ.track('acct_consent_set', { k: k, v: on ? 1 : 0 }); } catch (e) {}
+    });
+  });
+}
 async function account(){
   app.innerHTML = '<div class="st">내 계정을 불러오는 중이에요…</div>';
   let st;
@@ -168,13 +206,14 @@ async function account(){
   app.innerHTML = `<div class="who"><span class="av" aria-hidden="true">${esc((u.nick || '카')[0])}</span><div><b>${esc(u.nick)} 님</b><small>카카오 간편 로그인했어요</small></div></div>
     ${homesHtml(d)}${favsHtml(d)}${repsHtml(d)}${areasHtml(d)}${alertsHtml(st.alerts || [])}
     <div class="box" id="qzTier" hidden></div>
+    ${consentHtml()}
     <div class="box"><h2>로그아웃</h2><p class="empty">이 기기에서만 로그아웃해요. 이 기기에 저장된 내 집 목록은 그대로 남아요.</p><div class="acts" style="margin-top:10px"><button type="button" class="btn ghost" id="outBtn">로그아웃</button></div></div>
     <div class="box del"><h2>탈퇴</h2><p class="empty">탈퇴하면 집예보가 보관한 카카오 회원번호·닉네임과 계정에 저장한 내 집·관심 단지·리포트·알림 신청을 바로 지워요. 지운 뒤에는 되살릴 수 없어요. 이 기기 브라우저에 저장된 내 집 목록은 남아 있고, 브라우저 설정에서 지울 수 있어요.</p>
       <div class="acts" style="margin-top:10px"><button type="button" class="btn warn" id="delBtn">탈퇴하기</button></div><div class="msg" id="delMsg" role="status"></div></div>`;
   app.querySelectorAll('[data-fav]').forEach(b => b.onclick = () => { b.disabled = true; A.removeFav(d.favs[+b.dataset.fav]).then(account).catch(e => { b.textContent = e.message; }); });
   app.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => { b.disabled = true; A.removeReport(d.reports[+b.dataset.rep].id).then(account).catch(e => { b.textContent = e.message; }); });
   app.querySelectorAll('[data-al]').forEach(b => b.onclick = () => { b.disabled = true; A.unsubscribe([b.dataset.al]).then(account).catch(e => { b.textContent = e.message; }); });
-  qzTier();
+  qzTier(); consentWire();
   $('outBtn').onclick = () => { $('outBtn').disabled = true; A.logout().then(() => intro('<div class="st" style="margin-bottom:14px">로그아웃했어요.</div>')); };
   let arm = false;
   $('delBtn').onclick = () => {

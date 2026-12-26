@@ -225,8 +225,8 @@
     return sync(ls, { now, first: true }).then(r => {
       if (!r.ok) { saveMeta(ls, prev); return r; }
       const today = todayKST(now);                           // 계정·기기 동의 기록에도 '비서 기록 저장 동의' 날짜
-      const j = gj(ls, CS) || {}; putCs(ls, Object.assign({}, j, { v: j.v || CS_VER, at: j.at || today, asst: today }));
-      return AU().update(d => { d.cs = Object.assign({ v: CS_VER, at: today, chat: '' }, d.cs || {}, { asst: today }); }).then(() => r, () => r);
+      const j = gj(ls, CS) || {}; putCs(ls, Object.assign({}, j, { v: j.v || CS_OLD, at: j.at || today, asst: today }));   // 가입 동의를 아직 안 한 회원이면 옛 판(v1)으로 남겨 동의 화면을 한 번 더 보여 줌
+      return AU().update(d => { d.cs = Object.assign({ v: CS_OLD, at: today, chat: '' }, d.cs || {}, { asst: today }); }).then(() => r, () => r);
     });
   }
   /** 끄기: 이 기기 표시를 끄고 서버 사본을 바로 지움(기기 안 기록은 그대로). 서버에 못 닿으면 다음에 로그인할 때 지움 */
@@ -253,15 +253,19 @@
     return { stop() { clearInterval(iv); clearTimeout(t); }, run, mark() { last = WATCH.map(k => { try { return ls.getItem(k); } catch (e) { return null; } }).join('\u0001'); } };
   }
 
-  /* ---------- 가입 동의(첫 카카오 로그인 때 한 번 — 대표 12/15): 계정(서버 cs)과 이 기기('jdj_async_cs')에 문구 판(v1)·날짜와 함께 남김 ---------- */
-  const CS = 'jdj_async_cs', CS_VER = 'v1';
+  /* ---------- 가입 동의(첫 카카오 로그인 때 한 번 — 대표 12/15, 12/26 화면 개편): 계정(서버 cs)과 이 기기('jdj_async_cs')에 문구 판·날짜와 함께 남김
+     판 v2(12/26) = [필수] 만 14세 이상 + [필수] 서비스 이용약관 + [필수] 개인정보 수집·이용을 각각 체크해 동의(at = 필수 동의일, age = 만 14세 이상 확인일) · 선택 asst·chat·mk = 각 동의일('' = 안 함).
+     v1(12/15) = 필수 '회원 서비스 이용' 한 줄이던 옛 화면 → 다음 방문 때 새 화면을 한 번 더 보여 줌(전에 고른 선택 항목은 미리 체크) ---------- */
+  const CS = 'jdj_async_cs', CS_VER = 'v2', CS_OLD = 'v1';
+  const verN = v => { const m = /^v(\d{1,2})$/.exec(String(v || '')); return m ? +m[1] : 0; };
+  const csCur = j => !!(j && ISO.test(String(j.at || '')) && verN(j.v) >= verN(CS_VER));   // 지금 판으로 필수 동의까지 받은 기록인가
   const ls0 = () => { try { return root.localStorage; } catch (e) { return null; } };
   /** 이 기기에 남은 동의 기록 → {known, v, at, asst(비서 기록 계정 저장), chat(대화 기록 계정 저장), asstAt, chatAt} */
   function consent(ls) {
     ls = ls || ls0(); const j = (ls && gj(ls, CS)) || {};
-    return { known: ISO.test(String(j.at || '')), v: String(j.v || ''), at: String(j.at || ''), asst: ISO.test(String(j.asst || '')), chat: ISO.test(String(j.chat || '')), asstAt: ISO.test(String(j.asst || '')) ? j.asst : '', chatAt: ISO.test(String(j.chat || '')) ? j.chat : '' };
+    return { known: ISO.test(String(j.at || '')), mine: !!j.who && j.who === who(), cur: csCur(j), v: String(j.v || ''), at: String(j.at || ''), asst: ISO.test(String(j.asst || '')), chat: ISO.test(String(j.chat || '')), mk: ISO.test(String(j.mk || '')), age: ISO.test(String(j.age || '')), asstAt: ISO.test(String(j.asst || '')) ? j.asst : '', chatAt: ISO.test(String(j.chat || '')) ? j.chat : '', mkAt: ISO.test(String(j.mk || '')) ? j.mk : '' };
   }
-  const putCs = (ls, rec) => sj(ls, CS, Object.assign({ v: CS_VER, at: '', asst: '', chat: '', mk: '', who: who() }, rec, { who: who() }));
+  const putCs = (ls, rec) => sj(ls, CS, Object.assign({ v: CS_OLD, at: '', age: '', asst: '', chat: '', mk: '', who: who() }, rec, { who: who() }));
 
   /* ---------- 대화 기록 서버 사본 지우기(새 AI 상담 서버 /hist/wipe — 세션만 확인, 동의를 끈 뒤에도 가능) ---------- */
   const HW = 'jdj_hsync_wipe', WKRE = /^https:\/\/[a-z0-9.-]+\.workers\.dev$/;
@@ -292,24 +296,26 @@
     if ((ISO.test(String(j.chat || '')) ? j.chat : '') === want) return false;
     return putCs(ls, Object.assign({}, j, { chat: want }));
   }
-  /** 아직 한 번도 안 물어본 회원인가(로그인 중일 때만 서버 확인, 이 기기에 기록이 있으면 요청 없음) */
+  /** 지금 판(v2)으로 아직 동의를 받지 않은 회원인가(로그인 중일 때만 서버 확인, 이 기기에 지금 판 기록이 있으면 요청 없음).
+      옛 판(v1) 기록만 있으면 true — 이 기기 기록은 서버 것으로 맞춰 두어 새 화면이 전에 고른 선택 항목을 미리 체크할 수 있게 함 */
   function needsConsent(ls) {
     ls = ls || ls0();
     if (!live()) return Promise.resolve(false);
     const j = ls && gj(ls, CS);
-    if (j && ISO.test(String(j.at || '')) && j.who === who()) return Promise.resolve(false);
+    if (csCur(j) && j.who === who()) return Promise.resolve(false);
     return AU().load(true).then(st => {
       const cs = st && st.data && st.data.cs;
-      if (cs && ISO.test(String(cs.at || ''))) { if (ls) putCs(ls, cs); return false; }
+      if (cs && ISO.test(String(cs.at || ''))) { if (ls) putCs(ls, cs); return !csCur(cs); }
       return true;
     }).catch(() => false);
   }
-  /** 동의 저장({asst, chat}: 켬/끔). 선택 항목을 거절해도 ok — 로그인은 막히지 않음. 서버가 안 되면 ok:false(화면은 그대로 진행) */
+  /** 동의 저장({age, tos, pp: 필수 세 가지 — 모두 true 여야 저장, asst, chat, mk: 선택 켬/끔}). 선택 항목을 거절해도 ok — 로그인은 막히지 않음. 서버가 안 되면 ok:false(화면은 그대로 진행) */
   function saveConsent(ls, v, opt) {
     ls = ls || ls0(); v = v || {}; opt = opt || {}; const now = opt.now == null ? Date.now() : opt.now, today = todayKST(now);
     if (!live()) return Promise.resolve({ ok: false, state: 'loggedout' });
+    if (v.age !== true || v.tos !== true || v.pp !== true) return Promise.resolve({ ok: false, state: 'noreq' });   // 필수 세 가지에 동의하지 않으면 기록하지 않음(다음에 다시 물어봄)
     const hadChat = consent(ls).chat;
-    const rec = { v: CS_VER, at: today, asst: v.asst ? today : '', chat: v.chat ? today : '', mk: v.mk ? today : '' };   // mk: 혜택·이벤트(광고성) 알림 수신 동의일
+    const rec = { v: CS_VER, at: today, age: today, asst: v.asst ? today : '', chat: v.chat ? today : '', mk: v.mk ? today : '' };   // mk: 혜택·이벤트(광고성) 알림 수신 동의일
     return AU().update(d => { d.cs = rec; }).then(() => {
       putCs(ls, rec);
       if (hadChat && !v.chat) histWipe(ls, opt);   // 대화 기록 동의를 거둠 → 서버 사본도 바로 지움(기다리지 않음)
@@ -321,10 +327,21 @@
   function setChat(ls, on, opt) {
     ls = ls || ls0(); const today = todayKST(opt && opt.now);
     if (!live()) return Promise.resolve({ ok: false, state: 'loggedout' });
-    return AU().update(d => { d.cs = Object.assign({ v: CS_VER, at: today, asst: '' }, d.cs || {}, { chat: on ? today : '' }); }).then(() => { const j = gj(ls, CS) || {}; putCs(ls, Object.assign({}, j, { v: j.v || CS_VER, at: j.at || today, chat: on ? today : '' })); if (on) { try { ls.removeItem(HW); } catch (e) {} return { ok: true, consent: consent(ls) }; } return histWipe(ls, opt).then(w => ({ ok: true, consent: consent(ls), wiped: w.wiped, wipe: w.state })); }).catch(e => ({ ok: false, err: e && e.message }));
+    return AU().update(d => { d.cs = Object.assign({ v: CS_OLD, at: today, asst: '' }, d.cs || {}, { chat: on ? today : '' }); }).then(() => { const j = gj(ls, CS) || {}; putCs(ls, Object.assign({}, j, { v: j.v || CS_OLD, at: j.at || today, chat: on ? today : '' })); if (on) { try { ls.removeItem(HW); } catch (e) {} return { ok: true, consent: consent(ls) }; } return histWipe(ls, opt).then(w => ({ ok: true, consent: consent(ls), wiped: w.wiped, wipe: w.state })); }).catch(e => ({ ok: false, err: e && e.message }));
   }
 
-  const API = { CS_VER, consent, needsConsent, saveConsent, setChat, KEY, WIPE, CAP, TOMB_MS, sanitize, merge, canon, meta, isOn, readDevice, localDeleted, applyDevice, sync, enable, disable, forget, watch, wipePending, histWipe, histWipePending, syncChatLocal };
+  /** 선택 항목 표시 하나만 바꾸기(내 계정 [동의 관리] — k: 'mk' 혜택·이벤트 알림 · 'asst' 비서 기록 표시). 실제 비서 기록 저장 켜기·끄기는 enable/disable 이 따로 함 */
+  function setMark(ls, k, on, opt) {
+    ls = ls || ls0(); const today = todayKST(opt && opt.now);
+    if (k !== 'mk' && k !== 'asst') return Promise.resolve({ ok: false, state: 'badkey' });
+    if (!live()) return Promise.resolve({ ok: false, state: 'loggedout' });
+    const val = on ? today : '';
+    return AU().update(d => { const c = Object.assign({ v: CS_OLD, at: today, asst: '', chat: '', mk: '' }, d.cs || {}); c[k] = val; d.cs = c; })
+      .then(() => { const j = gj(ls, CS) || {}; const r = Object.assign({}, j, { v: j.v || CS_OLD, at: j.at || today }); r[k] = val; putCs(ls, r); return { ok: true, consent: consent(ls) }; })
+      .catch(e => ({ ok: false, err: e && e.message }));
+  }
+
+  const API = { CS_VER, consent, setMark, needsConsent, saveConsent, setChat, KEY, WIPE, CAP, TOMB_MS, sanitize, merge, canon, meta, isOn, readDevice, localDeleted, applyDevice, sync, enable, disable, forget, watch, wipePending, histWipe, histWipePending, syncChatLocal };
   root.JDJ_ASYNC = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

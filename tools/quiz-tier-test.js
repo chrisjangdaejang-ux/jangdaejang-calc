@@ -81,6 +81,18 @@ E.sheets['예측답'].appendRow([new Date(E.now), 'n1', E.T.qzUid('k1'), 'up', '
 r = E.post({ action: 'quizBoard' });
 const rowA = r.board.rows.find(x => x.nick === '집 박사'), rowB = r.board.rows.find(x => x.nick === '분석왕');
 check('순위표 등급 배지: 보이는 분은 등급, 숨긴 분은 빈칸', rowA && rowA.tier === '새싹' && rowB && rowB.tier === '', r.board.rows);
+/* 순위에 내 별명 보이지 않기(대표 12/26 '순위 공개 여부 선택') — 순위·점수는 그대로, 별명·등급만 '익명 참여자'로 */
+let pr = E.post({ action: 'quizPrefs', s: ss[0], hall: true, meet: true, anon: true });
+r = E.post({ action: 'quizBoard' });
+const rowAn = r.board.rows.find(x => x.nick === '익명 참여자');
+check('순위 익명: 켠 분은 별명 대신 익명 참여자 · 등급 빈칸 · 순위·점수 그대로 · 다른 설정 유지', pr.ok && pr.prefs.anon === true && pr.prefs.hall === true && rowAn && rowAn.tier === '' && rowAn.rank === rowA.rank && rowAn.pts === rowA.pts && !r.board.rows.some(x => x.nick === '집 박사') && r.board.rows.some(x => x.nick === '분석왕'), r.board.rows);
+check('순위 익명: 설정 시트 맨 뒤 칸(순위익명) · 머리칸 채움 · 내 기록에 anon', E.sheets['예측설정'].rows[0][5] === '순위익명' && E.post({ action: 'quizMine', s: ss[0] }).prefs.anon === true);
+check('순위 익명: 명예의 전당은 따로(켠 그대로)', E.post({ action: 'quizHall' }).all.map(x => x.nick).join() === '집 박사');
+E.post({ action: 'quizPrefs', s: ss[0], hall: true, meet: true, anon: false });
+check('순위 익명 끄기: 다시 별명', E.post({ action: 'quizBoard' }).board.rows.some(x => x.nick === '집 박사'));
+check('별명으로 익명 참여자는 못 씀', E.post({ action: 'quizNick', s: ss[2], nick: '익명 참여자' }).ok !== true);
+{ const fs_ = require('fs'), pth_ = require('path'), qz = fs_.readFileSync(pth_.join(__dirname, '../quiz/index.html'), 'utf8'), tm = fs_.readFileSync(pth_.join(__dirname, '../terms/index.html'), 'utf8');
+check('화면: [순위에 내 별명 보이지 않기] 스위치·저장(anon)·안내 문구', /id="pfAnon"/.test(qz) && /anon: \$\('pfAnon'\)\.checked/.test(qz) && /‘익명 참여자’로 보여요/.test(qz) && /\[순위에 내 별명 보이지 않기\]를 켜면 ‘익명 참여자’로/.test(qz) && /\[순위에 내 별명 보이지 않기\]를 켜면 순위에는 별명과 등급 대신 ‘익명 참여자’로 보이고/.test(tm)); }
 /* 유료가 열린 뒤 */
 E = mk(true); ss = seedDirect(E);
 E.post({ action: 'quizBoard' });
@@ -104,7 +116,8 @@ check('예측 화면: 등급 칸·보상 받기·설정 3개·명예의 전당 �
 check('명예의 전당 화면: 서버 quizHall·별명만 안내·재미용 문구', /'quizHall'/.test(hall) && /별명으로만/.test(hall) && hall.includes('포인트는 재미용이며 현금이나 상품으로 바꿀 수 없어요'));
 check('결제 화면: [이용권으로 열기](로그인·유료 열림·단지/청약 리포트만)', /id="vcBtn"/.test(co) && /'quizVoucherUse'/.test(co) && /\['single', 'danji', 'cy'\]/.test(co) && /if \(!PAID \|\| !api/.test(co));
 check('내 계정: 등급 줄(숨기기 켜면 안 보임)', /id="qzTier"/.test(lg) && /j\.prefs && j\.prefs\.hide/.test(lg));
-check('이용약관: 예측 맞히기 절(초안·변호사 검토 필요, 현금 없음, 회수) — 대표 12/26 05:02 확정 전까지 화면에서 숨김', /<section id="quiz" data-quiz-draft hidden>/.test(tm) && !/data-quiz-draft[^>]*\.hidden\s*=\s*false|\[data-quiz-draft\]/.test(tm.replace(/<!--[\s\S]*?-->/g, '')) && /id="quiz"/.test(tm) && /초안 · 변호사 검토 필요/.test(tm.slice(tm.indexOf('id="quiz"'))) && /현금·상품·다른 포인트로 바꾸거나/.test(tm) && /취소하거나 회수/.test(tm));
+check('이용약관: 예측 맞히기 절 — 대표 12/26 09:05 출시 때 공개 · 09:24 상세 5가지(무료 참여·현금 교환/양도 불가·순위와 보상 지급 기준·부정 참여 방지·순위 공개 여부 선택) · 기준표 = PQ_TIER_CFG', (() => { const q = tm.slice(tm.indexOf('<section id="quiz">'), tm.indexOf('</section>', tm.indexOf('<section id="quiz">'))); return /<section id="quiz">/.test(tm) && !/<section id="quiz"[^>]*hidden/.test(tm) && /2026년 12월 28일부터 적용/.test(q) && /누구나 무료로 참여/.test(q) && /현금·상품·다른 포인트[^.]*바꾸거나[^.]*넘길 수 없습니다/.test(q) && /\(순위와 등급 기준\)/.test(q) && /\(보상 지급 기준\)/.test(q) && /\(부정 참여 방지\)/.test(q) && /취소하거나 회수/.test(q) && /\(순위 공개 여부 선택\)/.test(q) && /등급 배지 숨기기/.test(q) && /명예의 전당에 별명 올리기/.test(q) && /미래가치 점수가 아닙니다/.test(q) && /참여 50번 이상 · 시즌 순위 10위 이내 또는 상위 1% 이내/.test(q) && /참여자가 100명 이상/.test(q) && /정확도 60% 이상 · 시즌 순위 상위 10% 이내/.test(q) && /참여 30번 이상 · 정확도 55% 이상/.test(q) && /참여 10번 이상/.test(q) && /맞히면 10점/.test(q) && /세 번 연속 맞힐 때부터 한 번 맞힐 때마다 5점/.test(q) && !/변호사 검토 필요/.test(q); })());
+check('이용약관 기준표 숫자 = 설정(TIER_CFG·보상) — 설정을 바꾸면 약관도 함께 고치기', (() => { const T = {}; P.TIER_CFG.tiers.forEach(t => { T[t.id] = t; }); const R = P.TIER_CFG.rewards; return T.master.n === 50 && T.master.topN === 10 && T.master.topPct === 1 && T.master.minN === 100 && T.pro.n === 50 && T.pro.acc === 60 && T.pro.topPct === 10 && T.analyst.n === 30 && T.analyst.acc === 55 && T.field.n === 10 && P.PTS === 10 && P.BONUS === 5 && P.BONUS_FROM === 3 && JSON.stringify(R) === JSON.stringify({ analyst: [{ k: 'report', n: 1 }], pro: [{ k: 'brief', n: 1 }], master: [{ k: 'brief', n: 3 }, { k: 'report', n: 3 }] }); })(), { pts: P.PTS, bonus: P.BONUS, from: P.BONUS_FROM });
 check('서비스 워커: 명예의 전당·계산 파일 v3', /'\.\/quiz\/hall\/'/.test(sw) && /predict-core\.js\?v=3/.test(sw));
 
 console.log(`\n예측 맞히기 등급·보상 확인: ${pass}개 통과, ${fail}개 실패`);
