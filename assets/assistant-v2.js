@@ -261,6 +261,8 @@
           assume(가정 글)은 조건 근거가 아님 — 사용자가 말하지 않은 소득·현금·주택 수가 든 assume 은 뺌
        ② 지역: 사용자가 가장 최근에 말한 지역(좁히기 '유성구로' 포함)과 AI 지역이 다르면(다른 시·군·구, 더 넓은 시·도, 같은 이름 다른 곳) 계산하지 않고 AI 에 다시 해석하게(region_conflict) — 규칙이 답하지 않음
        ③ '그중에·거기서' 이어 묻기에 새 후보 검색을 부르면 직전 후보 목록으로 답하게(use_cands — '그중 제일 싼 곳'이 지역 전체 최저로 바뀌던 r1) */
+    /** 질문 목적(한 곳에서 판정 — 대표 12/26 공통 규칙 4): 'invest' 투자·갭·임대·수익 · 'live' 실거주·직접 살·내 집 · '' 모름(가장 최근 말부터) */
+    function purposeOf(uSents) { for (const x of uSents || []) { const s0 = String(x || ''); if (/(투자|갭|임대\s*(놓|줄|수익)|수익률|세\s*놓|월세\s*받)/.test(s0)) return 'invest'; if (/(실거주|직접\s*살|들어가\s*살|내\s*집\s*마련|우리\s*가족|이사\s*갈)/.test(s0)) return 'live'; } return ''; }
     const CAPK = { budget_search: ['min', 'max'], nonres_rank: ['price_min', 'price_max'], region_rank: ['price_min', 'price_max'] };
     function guardArgs(name, args, uSents, t) {
       const G0 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null); if (!G0) return null;
@@ -485,6 +487,10 @@
         }
         let r; try { r = await T.run({ id: 'v2', tool: name, args: args || {} }, EV); } catch (e) { r = { ok: false, why: 'fail' }; }
         if (name === 'budget_search' && r && r.ok) candPut([{ tool: name, r }]);   // 같은 턴의 '후보 전부 계산'도 방금 찾은 후보로
+        /* 목적별 지표(대표 12/26 공통 규칙 4 — 판정은 여기 한 곳): 투자 질문 후보 찾기에는 주택 수 가정·다주택 조건·투자 지표 안내를, 실거주 질문에는 대출·월 상환 안내를 도구 결과에 붙여 AI 가 같은 방식으로 답하게 */
+        if (r && r.ok && r.value && /^(budget_search|region_rank|nonres_rank)$/.test(name)) { const pu = purposeOf(uSents);
+          if (pu === 'invest') r.value.purpose_note = '투자 질문이에요 — 답에 ① 주택 수 가정(말하지 않았으면 "지금 집이 없다고 보면"처럼 밝히고, 다주택이면 대출 한도·취득세·양도세 조건이 달라진다고 한 줄) ② 후보별 필요한 현금(매매 − 같은 평형 신규 전세)·전세가율·(있으면) 월세 수익률을 도구 값 그대로 붙이세요';
+          else if (pu === 'live') r.value.purpose_note = '실거주 질문이에요 — 대출 한도·월 상환액이 궁금할 수 있으니 소득을 말했으면 loan_limit 로, 말하지 않았으면 다음 질문으로 제안하세요'; }
         used.push({ tool: name, args, r }); return r;
       };
       let r = null;
@@ -522,7 +528,9 @@
       const rs = results.map(x => x && x.r).filter(Boolean);
       const body = tidy(r.text);
       const asOf = uniq([].concat(...rs.filter(x => x.ok).map(x => [].concat(x.asOf || [])))).map(String).slice(0, 4);
-      const src = []; rs.forEach(x => (x.ok && x.src || []).forEach(s => { if (s && s.t && !src.some(y => y.t === s.t)) src.push(s); }));
+      /* 묻지 않은 주제의 근거는 붙이지 않음(ChatGPT HOLD #333 — '오피스텔 월세 5% 수익'에 임대료 5% 증액 상한 법 조문이 근거로 붙던 것) */
+      const RAISE_Q = /(올려|올리|인상|증액|갱신|재계약|5%\s*(상한|이내|까지만)|더\s*받을\s*수)/.test(String(t || '')), offTopic = s => !RAISE_Q && /(주택임대차보호법\s*(제7조|시행령\s*제8조)|차임\s*등의\s*증감|증액청구)/.test(String(s.t || ''));
+      const src = []; rs.forEach(x => (x.ok && x.src || []).forEach(s => { if (s && s.t && !offTopic(s) && !src.some(y => y.t === s.t)) src.push(s); }));
       const links = []; rs.forEach(x => ((x.ok && (x.links || (x.value && x.value.links))) || []).forEach(l => { if (l && l.href && !links.some(y => y.href === l.href) && links.length < 4) links.push(l); }));
       { const c0 = ctxOf(results), rg = (results || []).map(x => x && x.args && typeof x.args.region === 'string' ? x.args.region : '').filter(Boolean).pop();
         if (rg) talkRegion = rg.replace(/\d+\s*-\s*\d+|\d+\s*(번지|호)/g, '○').slice(0, 40);
