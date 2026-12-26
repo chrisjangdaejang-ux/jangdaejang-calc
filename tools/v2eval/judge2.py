@@ -53,7 +53,7 @@ def tool_io(bodies):
   return res
 ASK=re.compile(r'까요\?|알려 주시면|알려주시면|알려 주세요|말씀해 주시면|확인해 주시면|골라 주세요|인가요\?|건가요\?|어느 [^\n]{0,20}인지')
 SGG=re.compile(r'([가-힣]{1,4}(?:구|군|시))(?=[\s,.)·에은는의도로을를이가]|$)')
-TYW={'apt':'아파트|단지','villa':'빌라|다세대|연립','offi':'오피스텔','house':'단독|다가구|주택','shop':'상가|상권|사무실','building':'건물|빌딩','factory':'공장|창고','land':'토지|땅|대지|임야|밭|논|농지|지목'}
+TYW={'apt':'아파트|단지','villa':'빌라|다세대|연립','offi':'오피스텔','house':'단독|다가구|주택','shop':'상가|상권|사무실','building':'건물|빌딩','factory':'공장|창고','land':'토지|땅|대지|임야|밭|논|농지|지목','presale':'분양권'}
 ROLE_OTHER=re.compile(r'(대출|한도|보증금|전세|월세|융자|LTV|DSR|DTI|상환|이자|필요한 현금|자기자본|세금|취득세|양도세)')
 def key_figs(truth,q):
   """정답의 핵심 숫자(가격·건수 등) — 모두 맞춰야 함. [(이름, 값, 종류 money|cnt|pct|score)]"""
@@ -74,6 +74,7 @@ def key_figs(truth,q):
     txt=(v.get('rows') or [''])[0]
     for m in re.finditer(r'최근 (1개월|3개월|6개월|1년) [\d.~]+ · (\d[\d,]*)건[^·]*· ([^·]+?) \d[\d,]*건 기준(?: · ([^\n]+))?',txt):
       K.append((f'최근 {m.group(1)}',(moneys(m.group(3)) or [None])[0],'period',int(num(m.group(2))),moneys(m.group(4) or '')))
+  elif tool=='price_check' and v.get('kind')=='comm': K=[('비교 기준(3.3㎡당 또는 총액)',[v.get('base_py'),v.get('base')],'any'),('차이 %',abs(v.get('diff_pct') or 0),'pct')]
   elif tool=='price_check': K=[('비교 기준',v.get('base'),'money')]
   elif tool=='acq_tax': K=[('취득세 합계',v.get('total'),'money')]
   elif tool=='loan_limit': K=[('대출 한도',v.get('max'),'money')]
@@ -82,6 +83,9 @@ def key_figs(truth,q):
   elif tool=='cy_scores':
     h=v.get('head',''); m=re.search(r'최저 (\d+)점.*최고 (\d+)점',h)
     if m: K=[('최저 가점',int(m.group(1)),'score'),('최고 가점',int(m.group(2)),'score')]
+  if tool=='area_trades' and truth['call']['args'].get('kind') in('shop','building') and K:
+    p3=[k for k in K if k[0]=='최근 3개월']; p1=[k for k in K if k[0]=='최근 1년']
+    K=p3 if p3 and p3[0][3]>=5 else (p1 or K)   # 메인 결정 12/26: 상가 시세는 3개월 기본, 5건 미만이면 최근 1년
   return [k for k in K if k[1] is not None]
 def check_key(K,a):
   if not K: return None,[]
@@ -101,7 +105,8 @@ def check_key(K,a):
       else: miss.append('기간별 가운데값·건수 없음')
     return (hit and not miss),miss
   for name,val,kind in K:
-    if kind=='money': ok=near(val,set(moneys(a)))
+    if kind=='any': ok=any(x is not None and near(x,set(moneys(a))) for x in val)
+    elif kind=='money': ok=near(val,set(moneys(a)))
     elif kind=='cnt': ok=val in cnts(a)
     elif kind=='pct': ok=near(float(val),set(pcts(a)),0.02)
     else: ok=str(val)+'점' in a.replace(' 점','점')
@@ -109,7 +114,7 @@ def check_key(K,a):
   return (not miss),miss
 res=[]
 for c in RUN:
-  cs=CASES[c['id']]; prev_out=[]; qtxt=''; region=None; prev_ans=''; prevq=''
+  cs=CASES[c['id']]; prev_out=[]; qtxt=''; region=None; prev_ans=''; prevq=''; curb=0
   for i,t in enumerate(c['turns']):
     q=t['q']; qtxt+=' '+q; a=answer(t) if 'rows' in t else ''
     CUT=re.compile(r'(기간별 거래 수·중간값|최근 계약 \d+건|거래 \d+건 \(|낮은 거래 \d+건|높은 거래 \d+건|높은 동 \d+곳|낮은 동 \d+곳|순위·대상|^취득세 계산|^대출 한도 계산|^양도소득세 계산|^기준 |^근거 |다른 기간 보기|^계약일\t|후보 \d+곳|청약 진행·예정 공고|단지\t단계)')
@@ -139,6 +144,7 @@ for c in RUN:
       if cs.get('danji'):
         dj=json.load(open('danji.json')).get(cs['danji'],{}); alt=[dj.get('apt',''),dj.get('dong','')]
       if cs['id'] in('r2',): alt=['은마','대치']
+      if cs.get('region_tok'): alt=alt+cs['region_tok']; rg=cs['region_tok'][0] if not qs else rg
       if rg not in a and not any(x and x in a for x in alt): bad.append(f'지역({region}) 없음')
     for f in cs.get('forbid',[]):
       if f in a and not asked: bad.append(f'금지어 {f}')
@@ -146,7 +152,9 @@ for c in RUN:
       if int(k)==i+1:
         for f in lst:
           if f in a: bad.append(f'앞 턴 조건 이탈({f})')
-    b=cs.get('budget') or 0
+    qa=moneys(q)+kornum(q)
+    if qa: curb=qa[-1]
+    b=curb if curb else (cs.get('budget') or 0)
     for v,s0,e0 in money_spans(a_txt):
       tail=a_txt[e0:e0+12]; head=a_txt[max(0,s0-20):s0]
       if re.match(r'\s*(원\s*)?(이하|이내|까지|안쪽)',tail) and b and not near(v,{b}) and not ROLE_OTHER.search(head+tail) and v not in moneys(qtxt)+kornum(qtxt):
@@ -227,7 +235,7 @@ for c in RUN:
     res.append({'id':c['id'],'turn':i+1,'sido':cs['sido'],'type':cs['type'],'intent':cs['intent'],'tier':cs.get('tier','-'),'q':q,'ok':ok,'asked':asked,'chk':chk,'why':why,'won':won,
                 'tools':[x['name'] for x in io],'args':[x['args'] for x in io][:6],'sec':t.get('sec'),'a':a})
     prev_out+=list(set(moneys(outs))|set(jsonnums(outs))); prev_ans=a; prevq=q
-for r in res: r['ik']=r['intent'] if r['id'][0]=='s' else {'m':'연속','r':'대표','d':'단지+화면','l':'저통과 보강','c':'연속5~10'}.get(r['id'][0],'기타')
+for r in res: r['ik']=r['intent'] if r['id'][0]=='s' else ({'qa':'QX-A','qb':'QX-B'}.get(r['id'][:2]) or {'m':'연속','r':'대표','d':'단지+화면','l':'저통과 보강','c':'연속5~10'}.get(r['id'][0],'기타'))
 json.dump(res,open(OUT,'w'),ensure_ascii=False,indent=1)
 def rate(rows): n=len(rows); p=sum(r['ok'] for r in rows); return f'{p}/{n} ({round(p*100/max(n,1))}%)'
 print('전체',rate(res),'· 비용',round(sum(r['won'] or 0 for r in res),1),'원 · 턴',len(res))

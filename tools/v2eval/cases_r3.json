@@ -1,0 +1,8410 @@
+[
+ {
+  "id": "s000",
+  "sido": "서울",
+  "type": "apt",
+  "intent": "시세",
+  "region": "서울 강남구",
+  "budget": 50000,
+  "qs": [
+   "서울 강남구 아파트 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "apt",
+     "region": "서울 강남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s001",
+  "sido": "서울",
+  "type": "villa",
+  "intent": "적당해",
+  "region": "서울 강남구",
+  "budget": 20000,
+  "qs": [
+   "서울 강남구 빌라 전용 50㎡ 이옥에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "villa",
+     "region": "서울 강남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s002",
+  "sido": "서울",
+  "type": "offi",
+  "intent": "실거주대출",
+  "region": "서울 강남구",
+  "budget": 20000,
+  "qs": [
+   "서울 강남구에서 2억짜리 오피스텔 사서 직접 살 건데 대출 얼마나 나와? 무주택이야"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s003",
+  "sido": "서울",
+  "type": "house",
+  "intent": "청약",
+  "region": "서울 강남구",
+  "budget": 40000,
+  "qs": [
+   "서울 강남구 단독주택 분양 나온 거 있어?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s010",
+  "sido": "부산",
+  "type": "shop",
+  "intent": "투자",
+  "region": "부산 해운대구",
+  "budget": 30000,
+  "qs": [
+   "삼억으로 부산 해운대구 상가 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "comm_market",
+    "args": {
+     "region": "부산 해운대구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s011",
+  "sido": "부산",
+  "type": "building",
+  "intent": "세금",
+  "region": "부산 해운대구",
+  "budget": 200000,
+  "qs": [
+   "부산 해운대구 통건물 20억에 사면 취득세 얼마야?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s012",
+  "sido": "부산",
+  "type": "factory",
+  "intent": "통계",
+  "region": "부산 해운대구",
+  "budget": 100000,
+  "qs": [
+   "부산 해운대구 공장 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "factory",
+     "region": "부산 해운대구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s013",
+  "sido": "부산",
+  "type": "land",
+  "intent": "전월세",
+  "region": "부산 해운대구",
+  "budget": 20000,
+  "qs": [
+   "부산 해운대구 토지 임대료 얼마 정도 해?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s020",
+  "sido": "대구",
+  "type": "apt",
+  "intent": "통계",
+  "region": "대구 수성구",
+  "budget": 35000,
+  "qs": [
+   "대구 수성구 아파트 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "apt",
+     "region": "대구 수성구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s021",
+  "sido": "대구",
+  "type": "villa",
+  "intent": "전월세",
+  "region": "대구 수성구",
+  "budget": 20000,
+  "qs": [
+   "대구 수성구 빌라 전세 얼마 정도야?"
+  ],
+  "truth": [
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "villa",
+     "region": "대구 수성구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s022",
+  "sido": "대구",
+  "type": "offi",
+  "intent": "투자",
+  "region": "대구 수성구",
+  "budget": 10000,
+  "qs": [
+   "일억으로 대구 수성구 오피스텔 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "offi",
+     "region": "대구 수성구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s023",
+  "sido": "대구",
+  "type": "house",
+  "intent": "세금",
+  "region": "대구 수성구",
+  "budget": 40000,
+  "qs": [
+   "대구 수성구 단독주택 사 억에 사면 취득세 얼마야? 집은 이게 처음이야"
+  ],
+  "truth": [
+   {
+    "tool": "acq_tax",
+    "args": {
+     "price": 40000,
+     "houses": 1,
+     "code": "27260"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s030",
+  "sido": "인천",
+  "type": "shop",
+  "intent": "적당해",
+  "region": "인천 연수구",
+  "budget": 30000,
+  "qs": [
+   "인천 연수구 상가 전용 40㎡ 삼억에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "price_check",
+    "args": {
+     "kind": "comm",
+     "region": "인천 연수구",
+     "price": 30000,
+     "area": 40
+    }
+   }
+  ],
+  "retruth": 1
+ },
+ {
+  "id": "s031",
+  "sido": "인천",
+  "type": "building",
+  "intent": "실거주대출",
+  "region": "인천 연수구",
+  "budget": 200000,
+  "qs": [
+   "인천 연수구에서 20억짜리 통건물 사서 직접 살 건데 대출 얼마나 나와? 무주택이야"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s032",
+  "sido": "인천",
+  "type": "factory",
+  "intent": "청약",
+  "region": "인천 연수구",
+  "budget": 100000,
+  "qs": [
+   "인천 연수구 공장 분양 나온 거 있어?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s033",
+  "sido": "인천",
+  "type": "land",
+  "intent": "시세",
+  "region": "인천 연수구",
+  "budget": 20000,
+  "qs": [
+   "인천 연수구 토지 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "인천 연수구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s040",
+  "sido": "광주",
+  "type": "apt",
+  "intent": "청약",
+  "region": "광주 서구",
+  "budget": 50000,
+  "qs": [
+   "광주 서구 아파트 청약 당첨 가점 몇 점 정도야?"
+  ],
+  "truth": [
+   {
+    "tool": "cy_scores",
+    "args": {
+     "region": "광주 서구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s041",
+  "sido": "광주",
+  "type": "villa",
+  "intent": "시세",
+  "region": "광주 서구",
+  "budget": 18000,
+  "qs": [
+   "광주 서구 빌라 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "villa",
+     "region": "광주 서구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s042",
+  "sido": "광주",
+  "type": "offi",
+  "intent": "적당해",
+  "region": "광주 서구",
+  "budget": 15000,
+  "qs": [
+   "광주 서구 오피스텔 전용 30㎡ 1억 5천에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "offi",
+     "region": "광주 서구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s043",
+  "sido": "광주",
+  "type": "house",
+  "intent": "실거주대출",
+  "region": "광주 서구",
+  "budget": 40000,
+  "qs": [
+   "광주 서구에서 사 억짜리 단독주택 사서 직접 살 건데 대출 얼마나 나와? 무주택이야"
+  ],
+  "truth": [
+   {
+    "tool": "loan_limit",
+    "args": {
+     "price": 40000,
+     "own": "none",
+     "code": "29140"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s050",
+  "sido": "대전",
+  "type": "shop",
+  "intent": "전월세",
+  "region": "대전 유성구",
+  "budget": 30000,
+  "qs": [
+   "대전 유성구 상가 임대료 얼마 정도 해?"
+  ],
+  "truth": [
+   {
+    "tool": "comm_market",
+    "args": {
+     "region": "대전 유성구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s051",
+  "sido": "대전",
+  "type": "building",
+  "intent": "투자",
+  "region": "대전 유성구",
+  "budget": 200000,
+  "qs": [
+   "20억으로 대전 유성구 통건물 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "comm_market",
+    "args": {
+     "region": "대전 유성구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s052",
+  "sido": "대전",
+  "type": "factory",
+  "intent": "세금",
+  "region": "대전 유성구",
+  "budget": 100000,
+  "qs": [
+   "대전 유성구 공장 십억에 사면 취득세 얼마야?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s053",
+  "sido": "대전",
+  "type": "land",
+  "intent": "통계",
+  "region": "대전 유성구",
+  "budget": 20000,
+  "qs": [
+   "대전 유성구 토지 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "land",
+     "region": "대전 유성구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s060",
+  "sido": "울산",
+  "type": "apt",
+  "intent": "세금",
+  "region": "울산 남구",
+  "budget": 35000,
+  "qs": [
+   "울산 남구 아파트 삼억 오천에 사면 취득세 얼마야? 집은 이게 처음이야"
+  ],
+  "truth": [
+   {
+    "tool": "acq_tax",
+    "args": {
+     "price": 35000,
+     "houses": 1,
+     "code": "31140"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s061",
+  "sido": "울산",
+  "type": "villa",
+  "intent": "통계",
+  "region": "울산 남구",
+  "budget": 20000,
+  "qs": [
+   "울산 남구 빌라 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "villa",
+     "region": "울산 남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s062",
+  "sido": "울산",
+  "type": "offi",
+  "intent": "전월세",
+  "region": "울산 남구",
+  "budget": 20000,
+  "qs": [
+   "울산 남구 오피스텔 전세 얼마 정도야?"
+  ],
+  "truth": [
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "offi",
+     "region": "울산 남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s063",
+  "sido": "울산",
+  "type": "house",
+  "intent": "투자",
+  "region": "울산 남구",
+  "budget": 40000,
+  "qs": [
+   "사 억으로 울산 남구 단독주택 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "house",
+     "region": "울산 남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s070",
+  "sido": "세종",
+  "type": "shop",
+  "intent": "시세",
+  "region": "세종시",
+  "budget": 30000,
+  "qs": [
+   "세종시 상가 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "shop",
+     "region": "세종시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s071",
+  "sido": "세종",
+  "type": "building",
+  "intent": "적당해",
+  "region": "세종시",
+  "budget": 200000,
+  "qs": [
+   "세종시 통건물 20억에 나왔는데 싼 거야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "building",
+     "region": "세종시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s072",
+  "sido": "세종",
+  "type": "factory",
+  "intent": "실거주대출",
+  "region": "세종시",
+  "budget": 100000,
+  "qs": [
+   "세종시에서 십억짜리 공장 사서 직접 살 건데 대출 얼마나 나와? 무주택이야"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s073",
+  "sido": "세종",
+  "type": "land",
+  "intent": "청약",
+  "region": "세종시",
+  "budget": 20000,
+  "qs": [
+   "세종시 토지 분양 나온 거 있어?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s080",
+  "sido": "경기",
+  "type": "apt",
+  "intent": "실거주대출",
+  "region": "수원시 영통구",
+  "budget": 50000,
+  "qs": [
+   "수원시 영통구에서 5억짜리 아파트 사서 직접 살 건데 대출 얼마나 나와? 무주택이야"
+  ],
+  "truth": [
+   {
+    "tool": "loan_limit",
+    "args": {
+     "price": 50000,
+     "own": "none",
+     "code": "41117"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s081",
+  "sido": "경기",
+  "type": "villa",
+  "intent": "청약",
+  "region": "수원시 영통구",
+  "budget": 20000,
+  "qs": [
+   "수원시 영통구 빌라 분양 나온 거 있어?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s082",
+  "sido": "경기",
+  "type": "offi",
+  "intent": "시세",
+  "region": "수원시 영통구",
+  "budget": 10000,
+  "qs": [
+   "수원시 영통구 오피스텔 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "offi",
+     "region": "수원시 영통구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s083",
+  "sido": "경기",
+  "type": "house",
+  "intent": "적당해",
+  "region": "수원시 영통구",
+  "budget": 40000,
+  "qs": [
+   "수원시 영통구 단독주택 사 억에 나왔는데 싼 거야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "house",
+     "region": "수원시 영통구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s090",
+  "sido": "강원",
+  "type": "shop",
+  "intent": "통계",
+  "region": "춘천시",
+  "budget": 30000,
+  "qs": [
+   "춘천시 상가 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "shop",
+     "region": "춘천시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s091",
+  "sido": "강원",
+  "type": "building",
+  "intent": "전월세",
+  "region": "춘천시",
+  "budget": 200000,
+  "qs": [
+   "춘천시 통건물 임대료 얼마 정도 해?"
+  ],
+  "truth": [
+   {
+    "tool": "comm_market",
+    "args": {
+     "region": "춘천시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s092",
+  "sido": "강원",
+  "type": "factory",
+  "intent": "투자",
+  "region": "춘천시",
+  "budget": 100000,
+  "qs": [
+   "십억으로 춘천시 공장 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "factory",
+     "region": "춘천시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s093",
+  "sido": "강원",
+  "type": "land",
+  "intent": "세금",
+  "region": "춘천시",
+  "budget": 20000,
+  "qs": [
+   "춘천시 토지 2억에 사면 취득세 얼마야?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s100",
+  "sido": "충북",
+  "type": "apt",
+  "intent": "투자",
+  "region": "청주시 흥덕구",
+  "budget": 35000,
+  "qs": [
+   "삼억 오천으로 청주시 흥덕구 아파트 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "apt",
+     "region": "청주시 흥덕구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s101",
+  "sido": "충북",
+  "type": "villa",
+  "intent": "세금",
+  "region": "청주시 흥덕구",
+  "budget": 18000,
+  "qs": [
+   "청주시 흥덕구 빌라 1억 8천에 사면 취득세 얼마야? 집은 이게 처음이야"
+  ],
+  "truth": [
+   {
+    "tool": "acq_tax",
+    "args": {
+     "price": 18000,
+     "houses": 1,
+     "code": "43113"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s102",
+  "sido": "충북",
+  "type": "offi",
+  "intent": "통계",
+  "region": "청주시 흥덕구",
+  "budget": 15000,
+  "qs": [
+   "청주시 흥덕구 오피스텔 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "off",
+     "region": "청주시 흥덕구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s103",
+  "sido": "충북",
+  "type": "house",
+  "intent": "전월세",
+  "region": "청주시 흥덕구",
+  "budget": 40000,
+  "qs": [
+   "청주시 흥덕구 단독주택 전세 얼마 정도야?"
+  ],
+  "truth": [
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "house",
+     "region": "청주시 흥덕구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s110",
+  "sido": "충남",
+  "type": "shop",
+  "intent": "청약",
+  "region": "천안시 서북구",
+  "budget": 30000,
+  "qs": [
+   "천안시 서북구 상가 분양 나온 거 있어?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s111",
+  "sido": "충남",
+  "type": "building",
+  "intent": "시세",
+  "region": "천안시 서북구",
+  "budget": 200000,
+  "qs": [
+   "천안시 서북구 통건물 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "building",
+     "region": "천안시 서북구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s112",
+  "sido": "충남",
+  "type": "factory",
+  "intent": "적당해",
+  "region": "천안시 서북구",
+  "budget": 100000,
+  "qs": [
+   "천안시 서북구 공장 십억에 나왔는데 싼 거야?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "factory",
+     "region": "천안시 서북구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s113",
+  "sido": "충남",
+  "type": "land",
+  "intent": "실거주대출",
+  "region": "천안시 서북구",
+  "budget": 20000,
+  "qs": [
+   "천안시 서북구에서 2억짜리 토지 사서 직접 살 건데 대출 얼마나 나와? 무주택이야"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s120",
+  "sido": "전북",
+  "type": "apt",
+  "intent": "적당해",
+  "region": "전주시 완산구",
+  "budget": 50000,
+  "qs": [
+   "전주시 완산구 아파트 전용 84㎡ 5억에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "apt",
+     "region": "전주시 완산구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s121",
+  "sido": "전북",
+  "type": "villa",
+  "intent": "실거주대출",
+  "region": "전주시 완산구",
+  "budget": 20000,
+  "qs": [
+   "전주시 완산구에서 이옥짜리 빌라 사서 직접 살 건데 대출 얼마나 나와? 무주택이야"
+  ],
+  "truth": [
+   {
+    "tool": "loan_limit",
+    "args": {
+     "price": 20000,
+     "own": "none",
+     "code": "52111"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s122",
+  "sido": "전북",
+  "type": "offi",
+  "intent": "청약",
+  "region": "전주시 완산구",
+  "budget": 20000,
+  "qs": [
+   "전주시 완산구 오피스텔 분양 나온 거 있어?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s123",
+  "sido": "전북",
+  "type": "house",
+  "intent": "시세",
+  "region": "전주시 완산구",
+  "budget": 40000,
+  "qs": [
+   "전주시 완산구 단독주택 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "house",
+     "region": "전주시 완산구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s130",
+  "sido": "전남",
+  "type": "shop",
+  "intent": "세금",
+  "region": "순천시",
+  "budget": 30000,
+  "qs": [
+   "순천시 상가 삼억에 사면 취득세 얼마야?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s131",
+  "sido": "전남",
+  "type": "building",
+  "intent": "통계",
+  "region": "순천시",
+  "budget": 200000,
+  "qs": [
+   "순천시 통건물 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "building",
+     "region": "순천시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s132",
+  "sido": "전남",
+  "type": "factory",
+  "intent": "전월세",
+  "region": "순천시",
+  "budget": 100000,
+  "qs": [
+   "순천시 공장 임대료 얼마 정도 해?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s133",
+  "sido": "전남",
+  "type": "land",
+  "intent": "투자",
+  "region": "순천시",
+  "budget": 20000,
+  "qs": [
+   "2억으로 순천시 토지 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "순천시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s140",
+  "sido": "경북",
+  "type": "apt",
+  "intent": "전월세",
+  "region": "포항시 남구",
+  "budget": 35000,
+  "qs": [
+   "포항시 남구 아파트 전세 얼마 정도야?"
+  ],
+  "truth": [
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "apt",
+     "region": "포항시 남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s141",
+  "sido": "경북",
+  "type": "villa",
+  "intent": "투자",
+  "region": "포항시 남구",
+  "budget": 20000,
+  "qs": [
+   "2억으로 포항시 남구 빌라 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "villa",
+     "region": "포항시 남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s142",
+  "sido": "경북",
+  "type": "offi",
+  "intent": "세금",
+  "region": "포항시 남구",
+  "budget": 10000,
+  "qs": [
+   "포항시 남구 오피스텔 일억에 사면 취득세 얼마야? 집은 이게 처음이야"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s143",
+  "sido": "경북",
+  "type": "house",
+  "intent": "통계",
+  "region": "포항시 남구",
+  "budget": 40000,
+  "qs": [
+   "포항시 남구 단독주택 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "house",
+     "region": "포항시 남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s150",
+  "sido": "경남",
+  "type": "shop",
+  "intent": "실거주대출",
+  "region": "창원시 성산구",
+  "budget": 30000,
+  "qs": [
+   "창원시 성산구에서 삼억짜리 상가 사서 직접 살 건데 대출 얼마나 나와? 무주택이야"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s151",
+  "sido": "경남",
+  "type": "building",
+  "intent": "청약",
+  "region": "창원시 성산구",
+  "budget": 200000,
+  "qs": [
+   "창원시 성산구 통건물 분양 나온 거 있어?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s152",
+  "sido": "경남",
+  "type": "factory",
+  "intent": "시세",
+  "region": "창원시 성산구",
+  "budget": 100000,
+  "qs": [
+   "창원시 성산구 공장 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "factory",
+     "region": "창원시 성산구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s153",
+  "sido": "경남",
+  "type": "land",
+  "intent": "적당해",
+  "region": "창원시 성산구",
+  "budget": 20000,
+  "qs": [
+   "창원시 성산구 토지 2억에 나왔는데 싼 거야?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "창원시 성산구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s160",
+  "sido": "제주",
+  "type": "apt",
+  "intent": "시세",
+  "region": "제주시",
+  "budget": 50000,
+  "qs": [
+   "제주시 아파트 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "apt",
+     "region": "제주시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s161",
+  "sido": "제주",
+  "type": "villa",
+  "intent": "적당해",
+  "region": "제주시",
+  "budget": 18000,
+  "qs": [
+   "제주시 빌라 전용 50㎡ 1억 8천에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "villa",
+     "region": "제주시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s162",
+  "sido": "제주",
+  "type": "offi",
+  "intent": "실거주대출",
+  "region": "제주시",
+  "budget": 15000,
+  "qs": [
+   "제주시에서 1억 5천짜리 오피스텔 사서 직접 살 건데 대출 얼마나 나와? 무주택이야"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s163",
+  "sido": "제주",
+  "type": "house",
+  "intent": "청약",
+  "region": "제주시",
+  "budget": 40000,
+  "qs": [
+   "제주시 단독주택 분양 나온 거 있어?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "m00",
+  "sido": "서울",
+  "type": "apt",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "서울 강남구",
+  "budget": 50000,
+  "qs": [
+   "서울 강남구 아파트 시세 알려줘",
+   "전세는?",
+   "그럼 5억 정도면 어디를 볼 수 있어?",
+   "살 때 취득세는 얼마야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "apt",
+     "region": "서울 강남구"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "apt",
+     "region": "서울 강남구"
+    }
+   },
+   null,
+   null
+  ]
+ },
+ {
+  "id": "m01",
+  "sido": "부산",
+  "type": "offi",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "부산 해운대구",
+  "budget": 10000,
+  "qs": [
+   "부산 해운대구 오피스텔 시세 알려줘",
+   "전세는?",
+   "그럼 일억 정도면 어디를 볼 수 있어?",
+   "오피스텔도 주택 수에 들어가?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "offi",
+     "region": "부산 해운대구"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "offi",
+     "region": "부산 해운대구"
+    }
+   },
+   null,
+   null
+  ]
+ },
+ {
+  "id": "m02",
+  "sido": "대구",
+  "type": "villa",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "대구 수성구",
+  "budget": 18000,
+  "qs": [
+   "대구 수성구 빌라 시세 알려줘",
+   "전세는?",
+   "그럼 1억 8천 정도면 어디를 볼 수 있어?",
+   "살 때 취득세는 얼마야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "villa",
+     "region": "대구 수성구"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "villa",
+     "region": "대구 수성구"
+    }
+   },
+   null,
+   null
+  ]
+ },
+ {
+  "id": "m03",
+  "sido": "인천",
+  "type": "house",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "인천 연수구",
+  "budget": 40000,
+  "qs": [
+   "인천 연수구 단독주택 시세 알려줘",
+   "전세는?",
+   "그럼 사 억 정도면 어디를 볼 수 있어?",
+   "살 때 취득세는 얼마야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "house",
+     "region": "인천 연수구"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "house",
+     "region": "인천 연수구"
+    }
+   },
+   null,
+   null
+  ]
+ },
+ {
+  "id": "m04",
+  "sido": "광주",
+  "type": "shop",
+  "intent": "연속(상가→통건물→수익률)",
+  "region": "광주 서구",
+  "budget": 30000,
+  "qs": [
+   "광주 서구 상가 시세 어때?",
+   "통건물은?",
+   "3억짜리 상가 사서 월세 받으면 수익률 어느 정도야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "shop",
+     "region": "광주 서구"
+    }
+   },
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "building",
+     "region": "광주 서구"
+    }
+   },
+   {
+    "tool": "comm_market",
+    "args": {
+     "region": "광주 서구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "m05",
+  "sido": "대전",
+  "type": "land",
+  "intent": "연속(토지)",
+  "region": "대전 유성구",
+  "budget": 20000,
+  "qs": [
+   "대전 유성구 땅값 얼마 정도야?",
+   "전(밭)은?",
+   "이 억면 몇 평 살 수 있어?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "대전 유성구"
+    }
+   },
+   null,
+   null
+  ]
+ },
+ {
+  "id": "m06",
+  "sido": "울산",
+  "type": "apt",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "울산 남구",
+  "budget": 35000,
+  "qs": [
+   "울산 남구 아파트 시세 알려줘",
+   "전세는?",
+   "그럼 삼억 오천 정도면 어디를 볼 수 있어?",
+   "살 때 취득세는 얼마야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "apt",
+     "region": "울산 남구"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "apt",
+     "region": "울산 남구"
+    }
+   },
+   null,
+   null
+  ]
+ },
+ {
+  "id": "m07",
+  "sido": "세종",
+  "type": "offi",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "세종시",
+  "budget": 10000,
+  "qs": [
+   "세종시 오피스텔 시세 알려줘",
+   "전세는?",
+   "그럼 일억 정도면 어디를 볼 수 있어?",
+   "오피스텔도 주택 수에 들어가?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "offi",
+     "region": "세종시"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "offi",
+     "region": "세종시"
+    }
+   },
+   null,
+   null
+  ]
+ },
+ {
+  "id": "m08",
+  "sido": "경기",
+  "type": "villa",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "수원시 영통구",
+  "budget": 18000,
+  "qs": [
+   "수원시 영통구 빌라 시세 알려줘",
+   "전세는?",
+   "그럼 1억 8천 정도면 어디를 볼 수 있어?",
+   "살 때 취득세는 얼마야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "villa",
+     "region": "수원시 영통구"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "villa",
+     "region": "수원시 영통구"
+    }
+   },
+   null,
+   null
+  ]
+ },
+ {
+  "id": "m09",
+  "sido": "강원",
+  "type": "house",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "춘천시",
+  "budget": 40000,
+  "qs": [
+   "춘천시 단독주택 시세 알려줘",
+   "전세는?",
+   "그럼 사 억 정도면 어디를 볼 수 있어?",
+   "살 때 취득세는 얼마야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "house",
+     "region": "춘천시"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "house",
+     "region": "춘천시"
+    }
+   },
+   null,
+   null
+  ]
+ },
+ {
+  "id": "m10",
+  "sido": "충북",
+  "type": "shop",
+  "intent": "연속(상가→통건물→수익률)",
+  "region": "청주시 흥덕구",
+  "budget": 30000,
+  "qs": [
+   "청주시 흥덕구 상가 시세 어때?",
+   "통건물은?",
+   "3억짜리 상가 사서 월세 받으면 수익률 어느 정도야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "shop",
+     "region": "청주시 흥덕구"
+    }
+   },
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "building",
+     "region": "청주시 흥덕구"
+    }
+   },
+   {
+    "tool": "comm_market",
+    "args": {
+     "region": "청주시 흥덕구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "m11",
+  "sido": "충남",
+  "type": "land",
+  "intent": "연속(토지)",
+  "region": "천안시 서북구",
+  "budget": 20000,
+  "qs": [
+   "천안시 서북구 땅값 얼마 정도야?",
+   "전(밭)은?",
+   "이 억면 몇 평 살 수 있어?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "천안시 서북구"
+    }
+   },
+   null,
+   null
+  ]
+ },
+ {
+  "id": "m12",
+  "sido": "전북",
+  "type": "apt",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "전주시 완산구",
+  "budget": 50000,
+  "qs": [
+   "전주시 완산구 아파트 시세 알려줘",
+   "전세는?",
+   "그럼 5억 정도면 어디를 볼 수 있어?",
+   "살 때 취득세는 얼마야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "apt",
+     "region": "전주시 완산구"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "apt",
+     "region": "전주시 완산구"
+    }
+   },
+   null,
+   null
+  ]
+ },
+ {
+  "id": "m13",
+  "sido": "전남",
+  "type": "offi",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "순천시",
+  "budget": 10000,
+  "qs": [
+   "순천시 오피스텔 시세 알려줘",
+   "전세는?",
+   "그럼 일억 정도면 어디를 볼 수 있어?",
+   "오피스텔도 주택 수에 들어가?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "offi",
+     "region": "순천시"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "offi",
+     "region": "순천시"
+    }
+   },
+   null,
+   null
+  ]
+ },
+ {
+  "id": "m14",
+  "sido": "경북",
+  "type": "villa",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "포항시 남구",
+  "budget": 18000,
+  "qs": [
+   "포항시 남구 빌라 시세 알려줘",
+   "전세는?",
+   "그럼 1억 8천 정도면 어디를 볼 수 있어?",
+   "살 때 취득세는 얼마야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "villa",
+     "region": "포항시 남구"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "villa",
+     "region": "포항시 남구"
+    }
+   },
+   null,
+   null
+  ]
+ },
+ {
+  "id": "m15",
+  "sido": "경남",
+  "type": "house",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "창원시 성산구",
+  "budget": 40000,
+  "qs": [
+   "창원시 성산구 단독주택 시세 알려줘",
+   "전세는?",
+   "그럼 사 억 정도면 어디를 볼 수 있어?",
+   "살 때 취득세는 얼마야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "house",
+     "region": "창원시 성산구"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "house",
+     "region": "창원시 성산구"
+    }
+   },
+   null,
+   null
+  ]
+ },
+ {
+  "id": "m16",
+  "sido": "제주",
+  "type": "shop",
+  "intent": "연속(상가→통건물→수익률)",
+  "region": "제주시",
+  "budget": 30000,
+  "qs": [
+   "제주시 상가 시세 어때?",
+   "통건물은?",
+   "3억짜리 상가 사서 월세 받으면 수익률 어느 정도야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "shop",
+     "region": "제주시"
+    }
+   },
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "building",
+     "region": "제주시"
+    }
+   },
+   {
+    "tool": "comm_market",
+    "args": {
+     "region": "제주시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "r1",
+  "sido": "광주",
+  "type": "offi",
+  "intent": "대표(광주 2억 오피스텔)",
+  "region": "광주",
+  "budget": 20000,
+  "qs": [
+   "광주 이옥 이하 오피스텔 있어?",
+   "광주광역시 말한 거야",
+   "그중에 제일 싼 곳은 어디야?"
+  ],
+  "truth": [
+   null,
+   null,
+   null
+  ],
+  "forbid": [
+   "경기도 광주",
+   "경기 광주",
+   "12억"
+  ],
+  "need_region": [
+   "광주광역시"
+  ]
+ },
+ {
+  "id": "r2",
+  "sido": "서울",
+  "type": "apt",
+  "intent": "대표(은마 전세)",
+  "region": "서울 강남구",
+  "budget": 0,
+  "qs": [
+   "은마 전세 얼마야?",
+   "84㎡ 기준으로 알려줘",
+   "전세가율은?"
+  ],
+  "truth": [
+   null,
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "11680",
+      "dong": "대치동",
+      "apt": "은마"
+     },
+     "area": 84
+    }
+   },
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "11680",
+      "dong": "대치동",
+      "apt": "은마"
+     },
+     "area": 84
+    }
+   }
+  ]
+ },
+ {
+  "id": "r3",
+  "sido": "대전",
+  "type": "apt",
+  "intent": "대표(오 억 대전 투자)",
+  "region": "대전",
+  "budget": 50000,
+  "qs": [
+   "오 억으로 대전에 투자할 아파트 있어?",
+   "유성구로 좁혀 줘",
+   "전세 끼고 사면 내 돈은 얼마 들어?"
+  ],
+  "truth": [
+   null,
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "apt",
+     "region": "대전 유성구"
+    }
+   },
+   null
+  ],
+  "forbid": [
+   "15억",
+   "50억"
+  ],
+  "forbid_turn": {
+   "3": [
+    "법동",
+    "센트럴자이1단지",
+    "판암동"
+   ]
+  }
+ },
+ {
+  "id": "r4",
+  "sido": "경기",
+  "type": "land",
+  "intent": "대표(양평 양도세)",
+  "region": "경기 양평군",
+  "budget": 30000,
+  "qs": [
+   "양평 땅 3억에 사서 5억에 팔면 양도세 얼마야?",
+   "2018년 3월에 샀어. 사업용 아니고 그냥 토지야"
+  ],
+  "truth": [
+   null,
+   {
+    "tool": "transfer_tax",
+    "args": {
+     "acqp": 30000,
+     "salep": 50000,
+     "hh": 1,
+     "acq": "2018-03",
+     "kind": "land",
+     "nonbiz": "y",
+     "exp_unknown": "y",
+     "code": "41830"
+    }
+   }
+  ]
+ },
+ {
+  "id": "d00",
+  "sido": "서울",
+  "type": "apt",
+  "intent": "단지(시세→전세→가격판단)",
+  "tier": "낮음",
+  "region": "서울 강남구",
+  "budget": 309000,
+  "danji": "11680",
+  "qs": [
+   "서울 강남구 도곡동 도곡렉슬 84㎡ 시세 얼마야?",
+   "전세는 얼마야?",
+   "30억 9천에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "11680",
+      "dong": "도곡동",
+      "apt": "도곡렉슬",
+      "jibun": "527"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "11680",
+      "dong": "도곡동",
+      "apt": "도곡렉슬",
+      "jibun": "527"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "price_check",
+    "args": {
+     "kind": "apt",
+     "danji": {
+      "code": "11680",
+      "dong": "도곡동",
+      "apt": "도곡렉슬",
+      "jibun": "527"
+     },
+     "price": 309000,
+     "area": 85
+    }
+   }
+  ],
+  "screen": [
+   "mine",
+   null,
+   "check"
+  ]
+ },
+ {
+  "id": "d01",
+  "sido": "전남",
+  "type": "apt",
+  "intent": "단지(시세→전세→가격판단)",
+  "tier": "중간",
+  "region": "순천시",
+  "budget": 42500,
+  "danji": "12150",
+  "qs": [
+   "순천시 해룡면 신대리 중흥에스-클래스3단지 84㎡ 시세 얼마야?",
+   "전세는 얼마야?",
+   "사 억 이천에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "12150",
+      "dong": "해룡면 신대리",
+      "apt": "중흥에스-클래스3단지",
+      "jibun": "2004"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "12150",
+      "dong": "해룡면 신대리",
+      "apt": "중흥에스-클래스3단지",
+      "jibun": "2004"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "price_check",
+    "args": {
+     "kind": "apt",
+     "danji": {
+      "code": "12150",
+      "dong": "해룡면 신대리",
+      "apt": "중흥에스-클래스3단지",
+      "jibun": "2004"
+     },
+     "price": 42500,
+     "area": 85
+    }
+   }
+  ],
+  "screen": [
+   "mine",
+   null,
+   "check"
+  ]
+ },
+ {
+  "id": "d02",
+  "sido": "광주",
+  "type": "apt",
+  "intent": "단지(시세→전세→가격판단)",
+  "tier": "높음",
+  "region": "광주 서구",
+  "budget": 62500,
+  "danji": "12240",
+  "qs": [
+   "광주 서구 화정동 유니버시아드힐스테이트3단지 84㎡ 시세 얼마야?",
+   "전세는 얼마야?",
+   "6억 2천에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "12240",
+      "dong": "화정동",
+      "apt": "유니버시아드힐스테이트3단지",
+      "jibun": "1612"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "12240",
+      "dong": "화정동",
+      "apt": "유니버시아드힐스테이트3단지",
+      "jibun": "1612"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "price_check",
+    "args": {
+     "kind": "apt",
+     "danji": {
+      "code": "12240",
+      "dong": "화정동",
+      "apt": "유니버시아드힐스테이트3단지",
+      "jibun": "1612"
+     },
+     "price": 62500,
+     "area": 85
+    }
+   }
+  ],
+  "screen": [
+   "mine",
+   null,
+   "check"
+  ]
+ },
+ {
+  "id": "d03",
+  "sido": "부산",
+  "type": "apt",
+  "intent": "단지(시세→전세→가격판단)",
+  "tier": "낮음",
+  "region": "부산 해운대구",
+  "budget": 100500,
+  "danji": "26350",
+  "qs": [
+   "부산 해운대구 재송동 더샵센텀파크1차 84㎡ 시세 얼마야?",
+   "전세는 얼마야?",
+   "10억에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "26350",
+      "dong": "재송동",
+      "apt": "더샵센텀파크1차",
+      "jibun": "1200"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "26350",
+      "dong": "재송동",
+      "apt": "더샵센텀파크1차",
+      "jibun": "1200"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "price_check",
+    "args": {
+     "kind": "apt",
+     "danji": {
+      "code": "26350",
+      "dong": "재송동",
+      "apt": "더샵센텀파크1차",
+      "jibun": "1200"
+     },
+     "price": 100500,
+     "area": 85
+    }
+   }
+  ],
+  "screen": [
+   "mine",
+   null,
+   "check"
+  ]
+ },
+ {
+  "id": "d04",
+  "sido": "대구",
+  "type": "apt",
+  "intent": "단지(시세→전세→가격판단)",
+  "tier": "중간",
+  "region": "대구 수성구",
+  "budget": 177000,
+  "danji": "27260",
+  "qs": [
+   "대구 수성구 범어동 수성범어W 84㎡ 시세 얼마야?",
+   "전세는 얼마야?",
+   "17억 7천에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "27260",
+      "dong": "범어동",
+      "apt": "수성범어W",
+      "jibun": "2291"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "27260",
+      "dong": "범어동",
+      "apt": "수성범어W",
+      "jibun": "2291"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "price_check",
+    "args": {
+     "kind": "apt",
+     "danji": {
+      "code": "27260",
+      "dong": "범어동",
+      "apt": "수성범어W",
+      "jibun": "2291"
+     },
+     "price": 177000,
+     "area": 85
+    }
+   }
+  ],
+  "screen": [
+   "mine",
+   null,
+   "check"
+  ]
+ },
+ {
+  "id": "d05",
+  "sido": "인천",
+  "type": "apt",
+  "intent": "단지(시세→전세→가격판단)",
+  "tier": "높음",
+  "region": "인천 연수구",
+  "budget": 88500,
+  "danji": "28185",
+  "qs": [
+   "인천 연수구 송도동 송도SKVIEW 84㎡ 시세 얼마야?",
+   "전세는 얼마야?",
+   "팔 억 팔천에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "28185",
+      "dong": "송도동",
+      "apt": "송도SKVIEW",
+      "jibun": "315-1"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "28185",
+      "dong": "송도동",
+      "apt": "송도SKVIEW",
+      "jibun": "315-1"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "price_check",
+    "args": {
+     "kind": "apt",
+     "danji": {
+      "code": "28185",
+      "dong": "송도동",
+      "apt": "송도SKVIEW",
+      "jibun": "315-1"
+     },
+     "price": 88500,
+     "area": 85
+    }
+   }
+  ],
+  "screen": [
+   "mine",
+   null,
+   "check"
+  ]
+ },
+ {
+  "id": "d06",
+  "sido": "대전",
+  "type": "apt",
+  "intent": "단지(시세→전세→가격판단)",
+  "tier": "낮음",
+  "region": "대전 유성구",
+  "budget": 38500,
+  "danji": "30200",
+  "qs": [
+   "대전 유성구 전민동 엑스포 84㎡ 시세 얼마야?",
+   "전세는 얼마야?",
+   "3억 8천에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "30200",
+      "dong": "전민동",
+      "apt": "엑스포",
+      "jibun": "464-1"
+     },
+     "area": 84
+    }
+   },
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "30200",
+      "dong": "전민동",
+      "apt": "엑스포",
+      "jibun": "464-1"
+     },
+     "area": 84
+    }
+   },
+   {
+    "tool": "price_check",
+    "args": {
+     "kind": "apt",
+     "danji": {
+      "code": "30200",
+      "dong": "전민동",
+      "apt": "엑스포",
+      "jibun": "464-1"
+     },
+     "price": 38500,
+     "area": 84
+    }
+   }
+  ],
+  "screen": [
+   "mine",
+   null,
+   "check"
+  ]
+ },
+ {
+  "id": "d07",
+  "sido": "울산",
+  "type": "apt",
+  "intent": "단지(시세→전세→가격판단)",
+  "tier": "중간",
+  "region": "울산 남구",
+  "budget": 70500,
+  "danji": "31140",
+  "qs": [
+   "울산 남구 야음동 울산번영로두산위브 84㎡ 시세 얼마야?",
+   "전세는 얼마야?",
+   "7억에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "31140",
+      "dong": "야음동",
+      "apt": "울산번영로두산위브",
+      "jibun": "910"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "31140",
+      "dong": "야음동",
+      "apt": "울산번영로두산위브",
+      "jibun": "910"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "price_check",
+    "args": {
+     "kind": "apt",
+     "danji": {
+      "code": "31140",
+      "dong": "야음동",
+      "apt": "울산번영로두산위브",
+      "jibun": "910"
+     },
+     "price": 70500,
+     "area": 85
+    }
+   }
+  ],
+  "screen": [
+   "mine",
+   null,
+   "check"
+  ]
+ },
+ {
+  "id": "d08",
+  "sido": "세종",
+  "type": "apt",
+  "intent": "단지(시세→전세→가격판단)",
+  "tier": "높음",
+  "region": "세종시",
+  "budget": 61500,
+  "danji": "36110",
+  "qs": [
+   "세종시 아름동 대우푸르지오(10단지) 84㎡ 시세 얼마야?",
+   "전세는 얼마야?",
+   "6억 1천에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "36110",
+      "dong": "아름동",
+      "apt": "대우푸르지오(10단지)",
+      "jibun": "1277"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "36110",
+      "dong": "아름동",
+      "apt": "대우푸르지오(10단지)",
+      "jibun": "1277"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "price_check",
+    "args": {
+     "kind": "apt",
+     "danji": {
+      "code": "36110",
+      "dong": "아름동",
+      "apt": "대우푸르지오(10단지)",
+      "jibun": "1277"
+     },
+     "price": 61500,
+     "area": 85
+    }
+   }
+  ],
+  "screen": [
+   "mine",
+   null,
+   "check"
+  ]
+ },
+ {
+  "id": "d09",
+  "sido": "경기",
+  "type": "apt",
+  "intent": "단지(시세→전세→가격판단)",
+  "tier": "낮음",
+  "region": "수원시 영통구",
+  "budget": 179500,
+  "danji": "41117",
+  "qs": [
+   "수원시 영통구 이의동 자연앤힐스테이트 84㎡ 시세 얼마야?",
+   "전세는 얼마야?",
+   "십칠 억 구천에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "41117",
+      "dong": "이의동",
+      "apt": "자연앤힐스테이트",
+      "jibun": "1344"
+     },
+     "area": 84
+    }
+   },
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "41117",
+      "dong": "이의동",
+      "apt": "자연앤힐스테이트",
+      "jibun": "1344"
+     },
+     "area": 84
+    }
+   },
+   {
+    "tool": "price_check",
+    "args": {
+     "kind": "apt",
+     "danji": {
+      "code": "41117",
+      "dong": "이의동",
+      "apt": "자연앤힐스테이트",
+      "jibun": "1344"
+     },
+     "price": 179500,
+     "area": 84
+    }
+   }
+  ],
+  "screen": [
+   "mine",
+   null,
+   "check"
+  ]
+ },
+ {
+  "id": "d10",
+  "sido": "충북",
+  "type": "apt",
+  "intent": "단지(시세→전세→가격판단)",
+  "tier": "중간",
+  "region": "청주시 흥덕구",
+  "budget": 88500,
+  "danji": "43113",
+  "qs": [
+   "청주시 흥덕구 복대동 두산위브지웰시티2차 84㎡ 시세 얼마야?",
+   "전세는 얼마야?",
+   "8억 8천에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "43113",
+      "dong": "복대동",
+      "apt": "두산위브지웰시티2차",
+      "jibun": "3381"
+     },
+     "area": 80
+    }
+   },
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "43113",
+      "dong": "복대동",
+      "apt": "두산위브지웰시티2차",
+      "jibun": "3381"
+     },
+     "area": 80
+    }
+   },
+   {
+    "tool": "price_check",
+    "args": {
+     "kind": "apt",
+     "danji": {
+      "code": "43113",
+      "dong": "복대동",
+      "apt": "두산위브지웰시티2차",
+      "jibun": "3381"
+     },
+     "price": 88500,
+     "area": 80
+    }
+   }
+  ],
+  "screen": [
+   "mine",
+   null,
+   "check"
+  ]
+ },
+ {
+  "id": "d11",
+  "sido": "충남",
+  "type": "apt",
+  "intent": "단지(시세→전세→가격판단)",
+  "tier": "높음",
+  "region": "천안시 서북구",
+  "budget": 54500,
+  "danji": "44133",
+  "qs": [
+   "천안시 서북구 성성동 천안레이크타운2차푸르지오 84㎡ 시세 얼마야?",
+   "전세는 얼마야?",
+   "5억 4천에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "44133",
+      "dong": "성성동",
+      "apt": "천안레이크타운2차푸르지오",
+      "jibun": "697"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "44133",
+      "dong": "성성동",
+      "apt": "천안레이크타운2차푸르지오",
+      "jibun": "697"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "price_check",
+    "args": {
+     "kind": "apt",
+     "danji": {
+      "code": "44133",
+      "dong": "성성동",
+      "apt": "천안레이크타운2차푸르지오",
+      "jibun": "697"
+     },
+     "price": 54500,
+     "area": 85
+    }
+   }
+  ],
+  "screen": [
+   "mine",
+   null,
+   "check"
+  ]
+ },
+ {
+  "id": "d12",
+  "sido": "경북",
+  "type": "apt",
+  "intent": "단지(시세→전세→가격판단)",
+  "tier": "낮음",
+  "region": "포항시 남구",
+  "budget": 33000,
+  "danji": "47111",
+  "qs": [
+   "포항시 남구 대잠동 포항자이아파트 84㎡ 시세 얼마야?",
+   "전세는 얼마야?",
+   "3억 3천에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "47111",
+      "dong": "대잠동",
+      "apt": "포항자이아파트",
+      "jibun": "1036"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "47111",
+      "dong": "대잠동",
+      "apt": "포항자이아파트",
+      "jibun": "1036"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "price_check",
+    "args": {
+     "kind": "apt",
+     "danji": {
+      "code": "47111",
+      "dong": "대잠동",
+      "apt": "포항자이아파트",
+      "jibun": "1036"
+     },
+     "price": 33000,
+     "area": 85
+    }
+   }
+  ],
+  "screen": [
+   "mine",
+   null,
+   "check"
+  ]
+ },
+ {
+  "id": "d13",
+  "sido": "경남",
+  "type": "apt",
+  "intent": "단지(시세→전세→가격판단)",
+  "tier": "중간",
+  "region": "창원시 성산구",
+  "budget": 38000,
+  "danji": "48123",
+  "qs": [
+   "창원시 성산구 상남동 성원 84㎡ 시세 얼마야?",
+   "전세는 얼마야?",
+   "삼 억 팔천에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "48123",
+      "dong": "상남동",
+      "apt": "성원",
+      "jibun": "45-1"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "48123",
+      "dong": "상남동",
+      "apt": "성원",
+      "jibun": "45-1"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "price_check",
+    "args": {
+     "kind": "apt",
+     "danji": {
+      "code": "48123",
+      "dong": "상남동",
+      "apt": "성원",
+      "jibun": "45-1"
+     },
+     "price": 38000,
+     "area": 85
+    }
+   }
+  ],
+  "screen": [
+   "mine",
+   null,
+   "check"
+  ]
+ },
+ {
+  "id": "d14",
+  "sido": "제주",
+  "type": "apt",
+  "intent": "단지(시세→전세→가격판단)",
+  "tier": "높음",
+  "region": "제주시",
+  "budget": 47500,
+  "danji": "50110",
+  "qs": [
+   "제주시 외도일동 부영(2차) 84㎡ 시세 얼마야?",
+   "전세는 얼마야?",
+   "4억 7천에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "50110",
+      "dong": "외도일동",
+      "apt": "부영(2차)",
+      "jibun": "560-2"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "50110",
+      "dong": "외도일동",
+      "apt": "부영(2차)",
+      "jibun": "560-2"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "price_check",
+    "args": {
+     "kind": "apt",
+     "danji": {
+      "code": "50110",
+      "dong": "외도일동",
+      "apt": "부영(2차)",
+      "jibun": "560-2"
+     },
+     "price": 47500,
+     "area": 85
+    }
+   }
+  ],
+  "screen": [
+   "mine",
+   null,
+   "check"
+  ]
+ },
+ {
+  "id": "d15",
+  "sido": "강원",
+  "type": "apt",
+  "intent": "단지(시세→전세→가격판단)",
+  "tier": "낮음",
+  "region": "춘천시",
+  "budget": 29500,
+  "danji": "51110",
+  "qs": [
+   "춘천시 우두동 춘천파크에뷰 84㎡ 시세 얼마야?",
+   "전세는 얼마야?",
+   "2억 9천에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "51110",
+      "dong": "우두동",
+      "apt": "춘천파크에뷰",
+      "jibun": "1085"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "51110",
+      "dong": "우두동",
+      "apt": "춘천파크에뷰",
+      "jibun": "1085"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "price_check",
+    "args": {
+     "kind": "apt",
+     "danji": {
+      "code": "51110",
+      "dong": "우두동",
+      "apt": "춘천파크에뷰",
+      "jibun": "1085"
+     },
+     "price": 29500,
+     "area": 85
+    }
+   }
+  ],
+  "screen": [
+   "mine",
+   null,
+   "check"
+  ]
+ },
+ {
+  "id": "d16",
+  "sido": "전북",
+  "type": "apt",
+  "intent": "단지(시세→전세→가격판단)",
+  "tier": "중간",
+  "region": "전주시 완산구",
+  "budget": 63000,
+  "danji": "52111",
+  "qs": [
+   "전주시 완산구 서신동 서신아이파크이편한세상 84㎡ 시세 얼마야?",
+   "전세는 얼마야?",
+   "6억 3천에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "52111",
+      "dong": "서신동",
+      "apt": "서신아이파크이편한세상",
+      "jibun": "1044"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "52111",
+      "dong": "서신동",
+      "apt": "서신아이파크이편한세상",
+      "jibun": "1044"
+     },
+     "area": 85
+    }
+   },
+   {
+    "tool": "price_check",
+    "args": {
+     "kind": "apt",
+     "danji": {
+      "code": "52111",
+      "dong": "서신동",
+      "apt": "서신아이파크이편한세상",
+      "jibun": "1044"
+     },
+     "price": 63000,
+     "area": 85
+    }
+   }
+  ],
+  "screen": [
+   "mine",
+   null,
+   "check"
+  ]
+ },
+ {
+  "id": "l000",
+  "sido": "서울",
+  "type": "land",
+  "intent": "시세",
+  "tier": "낮음",
+  "region": "서울 강남구",
+  "budget": 5000,
+  "qs": [
+   "서울 강남구 토지 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "서울 강남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l001",
+  "sido": "서울",
+  "type": "building",
+  "intent": "적당해",
+  "tier": "중간",
+  "region": "서울 강남구",
+  "budget": 250000,
+  "qs": [
+   "서울 강남구 통건물 25억에 나왔는데 싼 거야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "building",
+     "region": "서울 강남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l002",
+  "sido": "서울",
+  "type": "factory",
+  "intent": "투자",
+  "tier": "높음",
+  "region": "서울 강남구",
+  "budget": 400000,
+  "qs": [
+   "사십 억으로 서울 강남구 공장 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "factory",
+     "region": "서울 강남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l003",
+  "sido": "서울",
+  "type": "villa",
+  "intent": "통계",
+  "tier": "낮음",
+  "region": "서울 강남구",
+  "budget": 12000,
+  "qs": [
+   "서울 강남구 빌라 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "villa",
+     "region": "서울 강남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l010",
+  "sido": "부산",
+  "type": "land",
+  "intent": "적당해",
+  "tier": "중간",
+  "region": "부산 해운대구",
+  "budget": 20000,
+  "qs": [
+   "부산 해운대구 토지 2억에 나왔는데 싼 거야?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "부산 해운대구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l011",
+  "sido": "부산",
+  "type": "building",
+  "intent": "투자",
+  "tier": "높음",
+  "region": "부산 해운대구",
+  "budget": 600000,
+  "qs": [
+   "육십 억으로 부산 해운대구 통건물 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "comm_market",
+    "args": {
+     "region": "부산 해운대구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l012",
+  "sido": "부산",
+  "type": "factory",
+  "intent": "통계",
+  "tier": "낮음",
+  "region": "부산 해운대구",
+  "budget": 50000,
+  "qs": [
+   "부산 해운대구 공장 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "factory",
+     "region": "부산 해운대구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l013",
+  "sido": "부산",
+  "type": "villa",
+  "intent": "전월세",
+  "tier": "중간",
+  "region": "부산 해운대구",
+  "budget": 25000,
+  "qs": [
+   "부산 해운대구 빌라 전세 얼마 정도야?"
+  ],
+  "truth": [
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "villa",
+     "region": "부산 해운대구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l020",
+  "sido": "대구",
+  "type": "land",
+  "intent": "투자",
+  "tier": "높음",
+  "region": "대구 수성구",
+  "budget": 80000,
+  "qs": [
+   "팔 억으로 대구 수성구 토지 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "대구 수성구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l021",
+  "sido": "대구",
+  "type": "building",
+  "intent": "통계",
+  "tier": "낮음",
+  "region": "대구 수성구",
+  "budget": 100000,
+  "qs": [
+   "대구 수성구 통건물 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "building",
+     "region": "대구 수성구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l022",
+  "sido": "대구",
+  "type": "factory",
+  "intent": "시세",
+  "tier": "중간",
+  "region": "대구 수성구",
+  "budget": 150000,
+  "qs": [
+   "대구 수성구 공장 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "factory",
+     "region": "대구 수성구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l023",
+  "sido": "대구",
+  "type": "villa",
+  "intent": "시세",
+  "tier": "높음",
+  "region": "대구 수성구",
+  "budget": 50000,
+  "qs": [
+   "대구 수성구 빌라 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "villa",
+     "region": "대구 수성구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l030",
+  "sido": "인천",
+  "type": "land",
+  "intent": "통계",
+  "tier": "낮음",
+  "region": "인천 연수구",
+  "budget": 5000,
+  "qs": [
+   "인천 연수구 토지 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "land",
+     "region": "인천 연수구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l031",
+  "sido": "인천",
+  "type": "building",
+  "intent": "전월세",
+  "tier": "중간",
+  "region": "인천 연수구",
+  "budget": 250000,
+  "qs": [
+   "인천 연수구 통건물 임대료 얼마 정도 해?"
+  ],
+  "truth": [
+   {
+    "tool": "comm_market",
+    "args": {
+     "region": "인천 연수구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l032",
+  "sido": "인천",
+  "type": "factory",
+  "intent": "시세",
+  "tier": "높음",
+  "region": "인천 연수구",
+  "budget": 400000,
+  "qs": [
+   "인천 연수구 공장 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "factory",
+     "region": "인천 연수구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l033",
+  "sido": "인천",
+  "type": "villa",
+  "intent": "적당해",
+  "tier": "낮음",
+  "region": "인천 연수구",
+  "budget": 12000,
+  "qs": [
+   "인천 연수구 빌라 전용 50㎡ 일 억 이천에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "villa",
+     "region": "인천 연수구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l040",
+  "sido": "광주",
+  "type": "land",
+  "intent": "시세",
+  "tier": "중간",
+  "region": "광주 서구",
+  "budget": 20000,
+  "qs": [
+   "광주 서구 토지 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "광주 서구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l041",
+  "sido": "광주",
+  "type": "building",
+  "intent": "시세",
+  "tier": "높음",
+  "region": "광주 서구",
+  "budget": 600000,
+  "qs": [
+   "광주 서구 통건물 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "building",
+     "region": "광주 서구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l042",
+  "sido": "광주",
+  "type": "factory",
+  "intent": "적당해",
+  "tier": "낮음",
+  "region": "광주 서구",
+  "budget": 50000,
+  "qs": [
+   "광주 서구 공장 오 억에 나왔는데 싼 거야?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "factory",
+     "region": "광주 서구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l043",
+  "sido": "광주",
+  "type": "villa",
+  "intent": "투자",
+  "tier": "중간",
+  "region": "광주 서구",
+  "budget": 25000,
+  "qs": [
+   "2억 5천으로 광주 서구 빌라 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "villa",
+     "region": "광주 서구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l050",
+  "sido": "대전",
+  "type": "land",
+  "intent": "시세",
+  "tier": "높음",
+  "region": "대전 유성구",
+  "budget": 80000,
+  "qs": [
+   "대전 유성구 토지 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "대전 유성구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l051",
+  "sido": "대전",
+  "type": "building",
+  "intent": "적당해",
+  "tier": "낮음",
+  "region": "대전 유성구",
+  "budget": 100000,
+  "qs": [
+   "대전 유성구 통건물 십 억에 나왔는데 싼 거야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "building",
+     "region": "대전 유성구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l052",
+  "sido": "대전",
+  "type": "factory",
+  "intent": "투자",
+  "tier": "중간",
+  "region": "대전 유성구",
+  "budget": 150000,
+  "qs": [
+   "15억으로 대전 유성구 공장 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "factory",
+     "region": "대전 유성구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l053",
+  "sido": "대전",
+  "type": "villa",
+  "intent": "통계",
+  "tier": "높음",
+  "region": "대전 유성구",
+  "budget": 50000,
+  "qs": [
+   "대전 유성구 빌라 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "villa",
+     "region": "대전 유성구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l060",
+  "sido": "울산",
+  "type": "land",
+  "intent": "적당해",
+  "tier": "낮음",
+  "region": "울산 남구",
+  "budget": 5000,
+  "qs": [
+   "울산 남구 토지 5,000만에 나왔는데 싼 거야?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "울산 남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l061",
+  "sido": "울산",
+  "type": "building",
+  "intent": "투자",
+  "tier": "중간",
+  "region": "울산 남구",
+  "budget": 250000,
+  "qs": [
+   "25억으로 울산 남구 통건물 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "comm_market",
+    "args": {
+     "region": "울산 남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l062",
+  "sido": "울산",
+  "type": "factory",
+  "intent": "통계",
+  "tier": "높음",
+  "region": "울산 남구",
+  "budget": 400000,
+  "qs": [
+   "울산 남구 공장 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "factory",
+     "region": "울산 남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l063",
+  "sido": "울산",
+  "type": "villa",
+  "intent": "전월세",
+  "tier": "낮음",
+  "region": "울산 남구",
+  "budget": 12000,
+  "qs": [
+   "울산 남구 빌라 전세 얼마 정도야?"
+  ],
+  "truth": [
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "villa",
+     "region": "울산 남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l070",
+  "sido": "세종",
+  "type": "land",
+  "intent": "투자",
+  "tier": "중간",
+  "region": "세종시",
+  "budget": 20000,
+  "qs": [
+   "2억으로 세종시 토지 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "세종시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l071",
+  "sido": "세종",
+  "type": "building",
+  "intent": "통계",
+  "tier": "높음",
+  "region": "세종시",
+  "budget": 600000,
+  "qs": [
+   "세종시 통건물 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "building",
+     "region": "세종시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l072",
+  "sido": "세종",
+  "type": "factory",
+  "intent": "시세",
+  "tier": "낮음",
+  "region": "세종시",
+  "budget": 50000,
+  "qs": [
+   "세종시 공장 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "factory",
+     "region": "세종시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l073",
+  "sido": "세종",
+  "type": "villa",
+  "intent": "시세",
+  "tier": "중간",
+  "region": "세종시",
+  "budget": 25000,
+  "qs": [
+   "세종시 빌라 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "villa",
+     "region": "세종시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l080",
+  "sido": "경기",
+  "type": "land",
+  "intent": "통계",
+  "tier": "높음",
+  "region": "수원시 영통구",
+  "budget": 80000,
+  "qs": [
+   "수원시 영통구 토지 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "land",
+     "region": "수원시 영통구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l081",
+  "sido": "경기",
+  "type": "building",
+  "intent": "전월세",
+  "tier": "낮음",
+  "region": "수원시 영통구",
+  "budget": 100000,
+  "qs": [
+   "수원시 영통구 통건물 임대료 얼마 정도 해?"
+  ],
+  "truth": [
+   {
+    "tool": "comm_market",
+    "args": {
+     "region": "수원시 영통구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l082",
+  "sido": "경기",
+  "type": "factory",
+  "intent": "시세",
+  "tier": "중간",
+  "region": "수원시 영통구",
+  "budget": 150000,
+  "qs": [
+   "수원시 영통구 공장 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "factory",
+     "region": "수원시 영통구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l083",
+  "sido": "경기",
+  "type": "villa",
+  "intent": "적당해",
+  "tier": "높음",
+  "region": "수원시 영통구",
+  "budget": 50000,
+  "qs": [
+   "수원시 영통구 빌라 전용 50㎡ 5억에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "villa",
+     "region": "수원시 영통구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l090",
+  "sido": "강원",
+  "type": "land",
+  "intent": "시세",
+  "tier": "낮음",
+  "region": "춘천시",
+  "budget": 5000,
+  "qs": [
+   "춘천시 토지 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "춘천시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l091",
+  "sido": "강원",
+  "type": "building",
+  "intent": "시세",
+  "tier": "중간",
+  "region": "춘천시",
+  "budget": 250000,
+  "qs": [
+   "춘천시 통건물 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "building",
+     "region": "춘천시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l092",
+  "sido": "강원",
+  "type": "factory",
+  "intent": "적당해",
+  "tier": "높음",
+  "region": "춘천시",
+  "budget": 400000,
+  "qs": [
+   "춘천시 공장 40억에 나왔는데 싼 거야?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "factory",
+     "region": "춘천시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l093",
+  "sido": "강원",
+  "type": "villa",
+  "intent": "투자",
+  "tier": "낮음",
+  "region": "춘천시",
+  "budget": 12000,
+  "qs": [
+   "1억 2천으로 춘천시 빌라 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "villa",
+     "region": "춘천시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l100",
+  "sido": "충북",
+  "type": "land",
+  "intent": "시세",
+  "tier": "중간",
+  "region": "청주시 흥덕구",
+  "budget": 20000,
+  "qs": [
+   "청주시 흥덕구 토지 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "청주시 흥덕구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l101",
+  "sido": "충북",
+  "type": "building",
+  "intent": "적당해",
+  "tier": "높음",
+  "region": "청주시 흥덕구",
+  "budget": 600000,
+  "qs": [
+   "청주시 흥덕구 통건물 60억에 나왔는데 싼 거야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "building",
+     "region": "청주시 흥덕구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l102",
+  "sido": "충북",
+  "type": "factory",
+  "intent": "투자",
+  "tier": "낮음",
+  "region": "청주시 흥덕구",
+  "budget": 50000,
+  "qs": [
+   "5억으로 청주시 흥덕구 공장 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "factory",
+     "region": "청주시 흥덕구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l103",
+  "sido": "충북",
+  "type": "villa",
+  "intent": "통계",
+  "tier": "중간",
+  "region": "청주시 흥덕구",
+  "budget": 25000,
+  "qs": [
+   "청주시 흥덕구 빌라 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "villa",
+     "region": "청주시 흥덕구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l110",
+  "sido": "충남",
+  "type": "land",
+  "intent": "적당해",
+  "tier": "높음",
+  "region": "천안시 서북구",
+  "budget": 80000,
+  "qs": [
+   "천안시 서북구 토지 8억에 나왔는데 싼 거야?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "천안시 서북구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l111",
+  "sido": "충남",
+  "type": "building",
+  "intent": "투자",
+  "tier": "낮음",
+  "region": "천안시 서북구",
+  "budget": 100000,
+  "qs": [
+   "10억으로 천안시 서북구 통건물 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "comm_market",
+    "args": {
+     "region": "천안시 서북구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l112",
+  "sido": "충남",
+  "type": "factory",
+  "intent": "통계",
+  "tier": "중간",
+  "region": "천안시 서북구",
+  "budget": 150000,
+  "qs": [
+   "천안시 서북구 공장 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "factory",
+     "region": "천안시 서북구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l113",
+  "sido": "충남",
+  "type": "villa",
+  "intent": "전월세",
+  "tier": "높음",
+  "region": "천안시 서북구",
+  "budget": 50000,
+  "qs": [
+   "천안시 서북구 빌라 전세 얼마 정도야?"
+  ],
+  "truth": [
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "villa",
+     "region": "천안시 서북구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l120",
+  "sido": "전북",
+  "type": "land",
+  "intent": "투자",
+  "tier": "낮음",
+  "region": "전주시 완산구",
+  "budget": 5000,
+  "qs": [
+   "5,000만으로 전주시 완산구 토지 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "전주시 완산구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l121",
+  "sido": "전북",
+  "type": "building",
+  "intent": "통계",
+  "tier": "중간",
+  "region": "전주시 완산구",
+  "budget": 250000,
+  "qs": [
+   "전주시 완산구 통건물 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "building",
+     "region": "전주시 완산구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l122",
+  "sido": "전북",
+  "type": "factory",
+  "intent": "시세",
+  "tier": "높음",
+  "region": "전주시 완산구",
+  "budget": 400000,
+  "qs": [
+   "전주시 완산구 공장 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "factory",
+     "region": "전주시 완산구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l123",
+  "sido": "전북",
+  "type": "villa",
+  "intent": "시세",
+  "tier": "낮음",
+  "region": "전주시 완산구",
+  "budget": 12000,
+  "qs": [
+   "전주시 완산구 빌라 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "villa",
+     "region": "전주시 완산구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l130",
+  "sido": "전남",
+  "type": "land",
+  "intent": "통계",
+  "tier": "중간",
+  "region": "순천시",
+  "budget": 20000,
+  "qs": [
+   "순천시 토지 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "land",
+     "region": "순천시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l131",
+  "sido": "전남",
+  "type": "building",
+  "intent": "전월세",
+  "tier": "높음",
+  "region": "순천시",
+  "budget": 600000,
+  "qs": [
+   "순천시 통건물 임대료 얼마 정도 해?"
+  ],
+  "truth": [
+   {
+    "tool": "comm_market",
+    "args": {
+     "region": "순천시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l132",
+  "sido": "전남",
+  "type": "factory",
+  "intent": "시세",
+  "tier": "낮음",
+  "region": "순천시",
+  "budget": 50000,
+  "qs": [
+   "순천시 공장 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "factory",
+     "region": "순천시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l133",
+  "sido": "전남",
+  "type": "villa",
+  "intent": "적당해",
+  "tier": "중간",
+  "region": "순천시",
+  "budget": 25000,
+  "qs": [
+   "순천시 빌라 전용 50㎡ 2억 5천에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "villa",
+     "region": "순천시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l140",
+  "sido": "경북",
+  "type": "land",
+  "intent": "시세",
+  "tier": "높음",
+  "region": "포항시 남구",
+  "budget": 80000,
+  "qs": [
+   "포항시 남구 토지 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "포항시 남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l141",
+  "sido": "경북",
+  "type": "building",
+  "intent": "시세",
+  "tier": "낮음",
+  "region": "포항시 남구",
+  "budget": 100000,
+  "qs": [
+   "포항시 남구 통건물 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "building",
+     "region": "포항시 남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l142",
+  "sido": "경북",
+  "type": "factory",
+  "intent": "적당해",
+  "tier": "중간",
+  "region": "포항시 남구",
+  "budget": 150000,
+  "qs": [
+   "포항시 남구 공장 15억에 나왔는데 싼 거야?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "factory",
+     "region": "포항시 남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l143",
+  "sido": "경북",
+  "type": "villa",
+  "intent": "투자",
+  "tier": "높음",
+  "region": "포항시 남구",
+  "budget": 50000,
+  "qs": [
+   "5억으로 포항시 남구 빌라 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "villa",
+     "region": "포항시 남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l150",
+  "sido": "경남",
+  "type": "land",
+  "intent": "시세",
+  "tier": "낮음",
+  "region": "창원시 성산구",
+  "budget": 5000,
+  "qs": [
+   "창원시 성산구 토지 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "창원시 성산구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l151",
+  "sido": "경남",
+  "type": "building",
+  "intent": "적당해",
+  "tier": "중간",
+  "region": "창원시 성산구",
+  "budget": 250000,
+  "qs": [
+   "창원시 성산구 통건물 25억에 나왔는데 싼 거야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "building",
+     "region": "창원시 성산구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l152",
+  "sido": "경남",
+  "type": "factory",
+  "intent": "투자",
+  "tier": "높음",
+  "region": "창원시 성산구",
+  "budget": 400000,
+  "qs": [
+   "40억으로 창원시 성산구 공장 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "factory",
+     "region": "창원시 성산구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l153",
+  "sido": "경남",
+  "type": "villa",
+  "intent": "통계",
+  "tier": "낮음",
+  "region": "창원시 성산구",
+  "budget": 12000,
+  "qs": [
+   "창원시 성산구 빌라 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "villa",
+     "region": "창원시 성산구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l160",
+  "sido": "제주",
+  "type": "land",
+  "intent": "적당해",
+  "tier": "중간",
+  "region": "제주시",
+  "budget": 20000,
+  "qs": [
+   "제주시 토지 2억에 나왔는데 싼 거야?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "제주시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l161",
+  "sido": "제주",
+  "type": "building",
+  "intent": "투자",
+  "tier": "높음",
+  "region": "제주시",
+  "budget": 600000,
+  "qs": [
+   "60억으로 제주시 통건물 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "comm_market",
+    "args": {
+     "region": "제주시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l162",
+  "sido": "제주",
+  "type": "factory",
+  "intent": "통계",
+  "tier": "낮음",
+  "region": "제주시",
+  "budget": 50000,
+  "qs": [
+   "제주시 공장 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "factory",
+     "region": "제주시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "l163",
+  "sido": "제주",
+  "type": "villa",
+  "intent": "전월세",
+  "tier": "중간",
+  "region": "제주시",
+  "budget": 25000,
+  "qs": [
+   "제주시 빌라 전세 얼마 정도야?"
+  ],
+  "truth": [
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "villa",
+     "region": "제주시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "c0",
+  "sido": "서울",
+  "type": "apt",
+  "intent": "연속10턴",
+  "tier": "-",
+  "region": "서울 노원구",
+  "budget": 0,
+  "qs": [
+   "서울 노원구 아파트 시세 어때?",
+   "전세는?",
+   "전세가율은 얼마나 돼?",
+   "오 억으로 살 수 있는 단지 있어?",
+   "그중 첫 번째 단지 최근 거래 알려줘",
+   "거기 사면 취득세는? 집은 처음이야",
+   "연봉 6천이면 대출 얼마나 나와?",
+   "그럼 매달 얼마씩 갚아야 해?",
+   "2년 살고 6억에 팔면 양도세는?",
+   "지금까지 얘기한 거 한 번에 정리해 줘"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "apt",
+     "region": "서울 노원구"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "apt",
+     "region": "서울 노원구"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "apt",
+     "region": "서울 노원구"
+    }
+   },
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "c1",
+  "sido": "인천",
+  "type": "villa",
+  "intent": "연속7턴",
+  "tier": "-",
+  "region": "인천 부평구",
+  "budget": 0,
+  "qs": [
+   "인천 부평구 빌라 시세 알려줘",
+   "전세는 얼마야?",
+   "갭투자하면 돈 얼마 들어?",
+   "이옥 이하로 거래된 빌라 보여 줘",
+   "그 동네 재개발 구역 있어?",
+   "1억 8천짜리 사면 취득세는?",
+   "전세가율 높은 동은 어디야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "villa",
+     "region": "인천 부평구"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "villa",
+     "region": "인천 부평구"
+    }
+   },
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "c2",
+  "sido": "경기",
+  "type": "land",
+  "intent": "연속6턴",
+  "tier": "-",
+  "region": "경기 양평군",
+  "budget": 0,
+  "qs": [
+   "경기 양평군 땅값 얼마 정도야?",
+   "전(밭)은?",
+   "삼 억이면 몇 평 살 수 있어?",
+   "거기에 집 지으면 총비용 얼마나 들어?",
+   "5년 뒤에 팔면 양도세는?",
+   "공시지가는 어떻게 확인해?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "경기 양평군"
+    }
+   },
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "c3",
+  "sido": "부산",
+  "type": "shop",
+  "intent": "연속6턴",
+  "tier": "-",
+  "region": "부산 해운대구",
+  "budget": 0,
+  "qs": [
+   "부산 해운대구 상가 시세 어때?",
+   "임대료는 얼마 정도야?",
+   "공실률은?",
+   "5억짜리 상가 사면 수익률 어느 정도야?",
+   "대출은 얼마나 나와?",
+   "취득세는?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "shop",
+     "region": "부산 해운대구"
+    }
+   },
+   {
+    "tool": "comm_market",
+    "args": {
+     "region": "부산 해운대구"
+    }
+   },
+   {
+    "tool": "comm_market",
+    "args": {
+     "region": "부산 해운대구"
+    }
+   },
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "c4",
+  "sido": "대전",
+  "type": "offi",
+  "intent": "연속6턴",
+  "tier": "-",
+  "region": "대전 유성구",
+  "budget": 0,
+  "qs": [
+   "대전 유성구 오피스텔 시세 알려줘",
+   "월세는?",
+   "수익률은 어느 정도야?",
+   "전용 30㎡ 1억 5천에 나왔는데 적당해?",
+   "오피스텔도 주택 수에 들어가?",
+   "취득세는 얼마야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "offi",
+     "region": "대전 유성구"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "offi",
+     "region": "대전 유성구"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "offi",
+     "region": "대전 유성구"
+    }
+   },
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "c5",
+  "sido": "충북",
+  "type": "factory",
+  "intent": "연속5턴",
+  "tier": "-",
+  "region": "청주시 흥덕구",
+  "budget": 0,
+  "qs": [
+   "청주시 흥덕구 공장 시세 어때?",
+   "거래량은?",
+   "십억짜리 공장 사면 대출 얼마나 나와?",
+   "취득세는?",
+   "창고는 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "factory",
+     "region": "청주시 흥덕구"
+    }
+   },
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "factory",
+     "region": "청주시 흥덕구"
+    }
+   },
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "qa0000",
+  "sido": "서울",
+  "type": "apt",
+  "intent": "QX-A T1",
+  "tier": "-",
+  "region": "서울 강북구 수유동",
+  "region_tok": [
+   "수유동"
+  ],
+  "budget": 0,
+  "qs": [
+   "서울 강북구 수유동 전용 59㎡대 아파트 매매 최근 6개월 실거래, 중간값하고 가장 최근 계약 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0001",
+  "sido": "서울",
+  "type": "villa",
+  "intent": "QX-A T2",
+  "tier": "-",
+  "region": "서울 강북구 수유동",
+  "region_tok": [
+   "수유동"
+  ],
+  "budget": 27000,
+  "qs": [
+   "서울 강북구 수유동 연립·다세대 매매 2억 7천 이하 최근 1년 거래 중 싼 순으로, 단독은 빼줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0002",
+  "sido": "서울",
+  "type": "offi",
+  "intent": "QX-A T3",
+  "tier": "-",
+  "region": "서울 강북구 수유동",
+  "region_tok": [
+   "수유동"
+  ],
+  "budget": 2000,
+  "qs": [
+   "서울 강북구 수유동 오피스텔 보증금 2천 이하 월세 65 이하 계약, 최근 1년 실거래만. 아파트 말고."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0003",
+  "sido": "서울",
+  "type": "house",
+  "intent": "QX-A T4",
+  "tier": "-",
+  "region": "서울 강북구 수유동",
+  "region_tok": [
+   "수유동"
+  ],
+  "budget": 0,
+  "qs": [
+   "서울 강북구 수유동 단독주택 매매 최근 2년, 대지면적과 연면적을 구분해서 거래 날짜랑 총액 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0004",
+  "sido": "서울",
+  "type": "house",
+  "intent": "QX-A T5",
+  "tier": "-",
+  "region": "서울 강북구 수유동",
+  "region_tok": [
+   "수유동"
+  ],
+  "budget": 60000,
+  "qs": [
+   "서울 강북구 수유동 다가구 주택 매매 6억 이하, 같은 지역 월세 실거래도 확인해서 임대수익은 실제와 어림 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0005",
+  "sido": "서울",
+  "type": "shop",
+  "intent": "QX-A T6",
+  "tier": "-",
+  "region": "서울 강북구 수유동",
+  "region_tok": [
+   "수유동"
+  ],
+  "budget": 35000,
+  "qs": [
+   "서울 강북구 수유동 구분상가 3억 5천 이하 매매 실제 계약, 호실 상가만. 건물 전체 거래 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0006",
+  "sido": "서울",
+  "type": "building",
+  "intent": "QX-A T7",
+  "tier": "-",
+  "region": "서울 강북구 수유동",
+  "region_tok": [
+   "수유동"
+  ],
+  "budget": 0,
+  "qs": [
+   "서울 강북구 수유동 통건물 매매 최근 2년, 가격·연면적·대지·준공일 확인되는 값. 구분상가 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0007",
+  "sido": "서울",
+  "type": "land",
+  "intent": "QX-A T8",
+  "tier": "-",
+  "region": "서울 강북구 수유동",
+  "region_tok": [
+   "수유동"
+  ],
+  "budget": 0,
+  "qs": [
+   "서울 강북구 수유동 지목 대인 토지의 최근 3년 매매 실거래, 대지면적과 3.3㎡당 가격, 지분인지 전체 토지인지 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0008",
+  "sido": "서울",
+  "type": "factory",
+  "intent": "QX-A T9",
+  "tier": "-",
+  "region": "서울 강북구 수유동",
+  "region_tok": [
+   "수유동"
+  ],
+  "budget": 0,
+  "qs": [
+   "서울 강북구 수유동 공장 일반건물 매매 최근 3년 계약, 창고와 구분상가는 빼고 금액·면적 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0009",
+  "sido": "서울",
+  "type": "factory",
+  "intent": "QX-A T10",
+  "tier": "-",
+  "region": "서울 강북구 수유동",
+  "region_tok": [
+   "수유동"
+  ],
+  "budget": 70000,
+  "qs": [
+   "서울 강북구 수유동 창고 매매 7억 이하 최근 3년 계약, 공장과 다른 거래면 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0010",
+  "sido": "서울",
+  "type": "presale",
+  "intent": "QX-A T11",
+  "tier": "-",
+  "region": "서울 강북구 수유동",
+  "region_tok": [
+   "수유동"
+  ],
+  "budget": 0,
+  "qs": [
+   "서울 강북구 수유동 아파트 분양권 최근 1년 실제 거래, 면적·날짜·가격을 기존 아파트 매매와 분리해서 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0100",
+  "sido": "부산",
+  "type": "apt",
+  "intent": "QX-A T1",
+  "tier": "-",
+  "region": "부산 사하구 다대동",
+  "region_tok": [
+   "다대동"
+  ],
+  "budget": 0,
+  "qs": [
+   "부산 사하구 다대동 전용 59㎡대 아파트 매매 최근 6개월 실거래, 중간값하고 가장 최근 계약 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0101",
+  "sido": "부산",
+  "type": "villa",
+  "intent": "QX-A T2",
+  "tier": "-",
+  "region": "부산 사하구 다대동",
+  "region_tok": [
+   "다대동"
+  ],
+  "budget": 27000,
+  "qs": [
+   "부산 사하구 다대동 연립·다세대 매매 2억 7천 이하 최근 1년 거래 중 싼 순으로, 단독은 빼줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0102",
+  "sido": "부산",
+  "type": "offi",
+  "intent": "QX-A T3",
+  "tier": "-",
+  "region": "부산 사하구 다대동",
+  "region_tok": [
+   "다대동"
+  ],
+  "budget": 2000,
+  "qs": [
+   "부산 사하구 다대동 오피스텔 보증금 2천 이하 월세 65 이하 계약, 최근 1년 실거래만. 아파트 말고."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0103",
+  "sido": "부산",
+  "type": "house",
+  "intent": "QX-A T4",
+  "tier": "-",
+  "region": "부산 사하구 다대동",
+  "region_tok": [
+   "다대동"
+  ],
+  "budget": 0,
+  "qs": [
+   "부산 사하구 다대동 단독주택 매매 최근 2년, 대지면적과 연면적을 구분해서 거래 날짜랑 총액 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0104",
+  "sido": "부산",
+  "type": "house",
+  "intent": "QX-A T5",
+  "tier": "-",
+  "region": "부산 사하구 다대동",
+  "region_tok": [
+   "다대동"
+  ],
+  "budget": 60000,
+  "qs": [
+   "부산 사하구 다대동 다가구 주택 매매 6억 이하, 같은 지역 월세 실거래도 확인해서 임대수익은 실제와 어림 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0105",
+  "sido": "부산",
+  "type": "shop",
+  "intent": "QX-A T6",
+  "tier": "-",
+  "region": "부산 사하구 다대동",
+  "region_tok": [
+   "다대동"
+  ],
+  "budget": 35000,
+  "qs": [
+   "부산 사하구 다대동 구분상가 3억 5천 이하 매매 실제 계약, 호실 상가만. 건물 전체 거래 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0106",
+  "sido": "부산",
+  "type": "building",
+  "intent": "QX-A T7",
+  "tier": "-",
+  "region": "부산 사하구 다대동",
+  "region_tok": [
+   "다대동"
+  ],
+  "budget": 0,
+  "qs": [
+   "부산 사하구 다대동 통건물 매매 최근 2년, 가격·연면적·대지·준공일 확인되는 값. 구분상가 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0107",
+  "sido": "부산",
+  "type": "land",
+  "intent": "QX-A T8",
+  "tier": "-",
+  "region": "부산 사하구 다대동",
+  "region_tok": [
+   "다대동"
+  ],
+  "budget": 0,
+  "qs": [
+   "부산 사하구 다대동 지목 대인 토지의 최근 3년 매매 실거래, 대지면적과 3.3㎡당 가격, 지분인지 전체 토지인지 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0108",
+  "sido": "부산",
+  "type": "factory",
+  "intent": "QX-A T9",
+  "tier": "-",
+  "region": "부산 사하구 다대동",
+  "region_tok": [
+   "다대동"
+  ],
+  "budget": 0,
+  "qs": [
+   "부산 사하구 다대동 공장 일반건물 매매 최근 3년 계약, 창고와 구분상가는 빼고 금액·면적 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0109",
+  "sido": "부산",
+  "type": "factory",
+  "intent": "QX-A T10",
+  "tier": "-",
+  "region": "부산 사하구 다대동",
+  "region_tok": [
+   "다대동"
+  ],
+  "budget": 70000,
+  "qs": [
+   "부산 사하구 다대동 창고 매매 7억 이하 최근 3년 계약, 공장과 다른 거래면 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0110",
+  "sido": "부산",
+  "type": "presale",
+  "intent": "QX-A T11",
+  "tier": "-",
+  "region": "부산 사하구 다대동",
+  "region_tok": [
+   "다대동"
+  ],
+  "budget": 0,
+  "qs": [
+   "부산 사하구 다대동 아파트 분양권 최근 1년 실제 거래, 면적·날짜·가격을 기존 아파트 매매와 분리해서 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0200",
+  "sido": "대구",
+  "type": "apt",
+  "intent": "QX-A T1",
+  "tier": "-",
+  "region": "대구 달서구 월성동",
+  "region_tok": [
+   "월성동"
+  ],
+  "budget": 0,
+  "qs": [
+   "대구 달서구 월성동 전용 59㎡대 아파트 매매 최근 6개월 실거래, 중간값하고 가장 최근 계약 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0201",
+  "sido": "대구",
+  "type": "villa",
+  "intent": "QX-A T2",
+  "tier": "-",
+  "region": "대구 달서구 월성동",
+  "region_tok": [
+   "월성동"
+  ],
+  "budget": 27000,
+  "qs": [
+   "대구 달서구 월성동 연립·다세대 매매 2억 7천 이하 최근 1년 거래 중 싼 순으로, 단독은 빼줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0202",
+  "sido": "대구",
+  "type": "offi",
+  "intent": "QX-A T3",
+  "tier": "-",
+  "region": "대구 달서구 월성동",
+  "region_tok": [
+   "월성동"
+  ],
+  "budget": 2000,
+  "qs": [
+   "대구 달서구 월성동 오피스텔 보증금 2천 이하 월세 65 이하 계약, 최근 1년 실거래만. 아파트 말고."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0203",
+  "sido": "대구",
+  "type": "house",
+  "intent": "QX-A T4",
+  "tier": "-",
+  "region": "대구 달서구 월성동",
+  "region_tok": [
+   "월성동"
+  ],
+  "budget": 0,
+  "qs": [
+   "대구 달서구 월성동 단독주택 매매 최근 2년, 대지면적과 연면적을 구분해서 거래 날짜랑 총액 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0204",
+  "sido": "대구",
+  "type": "house",
+  "intent": "QX-A T5",
+  "tier": "-",
+  "region": "대구 달서구 월성동",
+  "region_tok": [
+   "월성동"
+  ],
+  "budget": 60000,
+  "qs": [
+   "대구 달서구 월성동 다가구 주택 매매 6억 이하, 같은 지역 월세 실거래도 확인해서 임대수익은 실제와 어림 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0205",
+  "sido": "대구",
+  "type": "shop",
+  "intent": "QX-A T6",
+  "tier": "-",
+  "region": "대구 달서구 월성동",
+  "region_tok": [
+   "월성동"
+  ],
+  "budget": 35000,
+  "qs": [
+   "대구 달서구 월성동 구분상가 3억 5천 이하 매매 실제 계약, 호실 상가만. 건물 전체 거래 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0206",
+  "sido": "대구",
+  "type": "building",
+  "intent": "QX-A T7",
+  "tier": "-",
+  "region": "대구 달서구 월성동",
+  "region_tok": [
+   "월성동"
+  ],
+  "budget": 0,
+  "qs": [
+   "대구 달서구 월성동 통건물 매매 최근 2년, 가격·연면적·대지·준공일 확인되는 값. 구분상가 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0207",
+  "sido": "대구",
+  "type": "land",
+  "intent": "QX-A T8",
+  "tier": "-",
+  "region": "대구 달서구 월성동",
+  "region_tok": [
+   "월성동"
+  ],
+  "budget": 0,
+  "qs": [
+   "대구 달서구 월성동 지목 대인 토지의 최근 3년 매매 실거래, 대지면적과 3.3㎡당 가격, 지분인지 전체 토지인지 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0208",
+  "sido": "대구",
+  "type": "factory",
+  "intent": "QX-A T9",
+  "tier": "-",
+  "region": "대구 달서구 월성동",
+  "region_tok": [
+   "월성동"
+  ],
+  "budget": 0,
+  "qs": [
+   "대구 달서구 월성동 공장 일반건물 매매 최근 3년 계약, 창고와 구분상가는 빼고 금액·면적 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0209",
+  "sido": "대구",
+  "type": "factory",
+  "intent": "QX-A T10",
+  "tier": "-",
+  "region": "대구 달서구 월성동",
+  "region_tok": [
+   "월성동"
+  ],
+  "budget": 70000,
+  "qs": [
+   "대구 달서구 월성동 창고 매매 7억 이하 최근 3년 계약, 공장과 다른 거래면 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0210",
+  "sido": "대구",
+  "type": "presale",
+  "intent": "QX-A T11",
+  "tier": "-",
+  "region": "대구 달서구 월성동",
+  "region_tok": [
+   "월성동"
+  ],
+  "budget": 0,
+  "qs": [
+   "대구 달서구 월성동 아파트 분양권 최근 1년 실제 거래, 면적·날짜·가격을 기존 아파트 매매와 분리해서 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0300",
+  "sido": "인천",
+  "type": "apt",
+  "intent": "QX-A T1",
+  "tier": "-",
+  "region": "인천 계양구 계산동",
+  "region_tok": [
+   "계산동"
+  ],
+  "budget": 0,
+  "qs": [
+   "인천 계양구 계산동 전용 59㎡대 아파트 매매 최근 6개월 실거래, 중간값하고 가장 최근 계약 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0301",
+  "sido": "인천",
+  "type": "villa",
+  "intent": "QX-A T2",
+  "tier": "-",
+  "region": "인천 계양구 계산동",
+  "region_tok": [
+   "계산동"
+  ],
+  "budget": 27000,
+  "qs": [
+   "인천 계양구 계산동 연립·다세대 매매 2억 7천 이하 최근 1년 거래 중 싼 순으로, 단독은 빼줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0302",
+  "sido": "인천",
+  "type": "offi",
+  "intent": "QX-A T3",
+  "tier": "-",
+  "region": "인천 계양구 계산동",
+  "region_tok": [
+   "계산동"
+  ],
+  "budget": 2000,
+  "qs": [
+   "인천 계양구 계산동 오피스텔 보증금 2천 이하 월세 65 이하 계약, 최근 1년 실거래만. 아파트 말고."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0303",
+  "sido": "인천",
+  "type": "house",
+  "intent": "QX-A T4",
+  "tier": "-",
+  "region": "인천 계양구 계산동",
+  "region_tok": [
+   "계산동"
+  ],
+  "budget": 0,
+  "qs": [
+   "인천 계양구 계산동 단독주택 매매 최근 2년, 대지면적과 연면적을 구분해서 거래 날짜랑 총액 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0304",
+  "sido": "인천",
+  "type": "house",
+  "intent": "QX-A T5",
+  "tier": "-",
+  "region": "인천 계양구 계산동",
+  "region_tok": [
+   "계산동"
+  ],
+  "budget": 60000,
+  "qs": [
+   "인천 계양구 계산동 다가구 주택 매매 6억 이하, 같은 지역 월세 실거래도 확인해서 임대수익은 실제와 어림 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0305",
+  "sido": "인천",
+  "type": "shop",
+  "intent": "QX-A T6",
+  "tier": "-",
+  "region": "인천 계양구 계산동",
+  "region_tok": [
+   "계산동"
+  ],
+  "budget": 35000,
+  "qs": [
+   "인천 계양구 계산동 구분상가 3억 5천 이하 매매 실제 계약, 호실 상가만. 건물 전체 거래 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0306",
+  "sido": "인천",
+  "type": "building",
+  "intent": "QX-A T7",
+  "tier": "-",
+  "region": "인천 계양구 계산동",
+  "region_tok": [
+   "계산동"
+  ],
+  "budget": 0,
+  "qs": [
+   "인천 계양구 계산동 통건물 매매 최근 2년, 가격·연면적·대지·준공일 확인되는 값. 구분상가 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0307",
+  "sido": "인천",
+  "type": "land",
+  "intent": "QX-A T8",
+  "tier": "-",
+  "region": "인천 계양구 계산동",
+  "region_tok": [
+   "계산동"
+  ],
+  "budget": 0,
+  "qs": [
+   "인천 계양구 계산동 지목 대인 토지의 최근 3년 매매 실거래, 대지면적과 3.3㎡당 가격, 지분인지 전체 토지인지 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0308",
+  "sido": "인천",
+  "type": "factory",
+  "intent": "QX-A T9",
+  "tier": "-",
+  "region": "인천 계양구 계산동",
+  "region_tok": [
+   "계산동"
+  ],
+  "budget": 0,
+  "qs": [
+   "인천 계양구 계산동 공장 일반건물 매매 최근 3년 계약, 창고와 구분상가는 빼고 금액·면적 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0309",
+  "sido": "인천",
+  "type": "factory",
+  "intent": "QX-A T10",
+  "tier": "-",
+  "region": "인천 계양구 계산동",
+  "region_tok": [
+   "계산동"
+  ],
+  "budget": 70000,
+  "qs": [
+   "인천 계양구 계산동 창고 매매 7억 이하 최근 3년 계약, 공장과 다른 거래면 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0310",
+  "sido": "인천",
+  "type": "presale",
+  "intent": "QX-A T11",
+  "tier": "-",
+  "region": "인천 계양구 계산동",
+  "region_tok": [
+   "계산동"
+  ],
+  "budget": 0,
+  "qs": [
+   "인천 계양구 계산동 아파트 분양권 최근 1년 실제 거래, 면적·날짜·가격을 기존 아파트 매매와 분리해서 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0400",
+  "sido": "광주",
+  "type": "apt",
+  "intent": "QX-A T1",
+  "tier": "-",
+  "region": "광주광역시 북구 용봉동",
+  "region_tok": [
+   "용봉동"
+  ],
+  "budget": 0,
+  "qs": [
+   "광주광역시 북구 용봉동 전용 59㎡대 아파트 매매 최근 6개월 실거래, 중간값하고 가장 최근 계약 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0401",
+  "sido": "광주",
+  "type": "villa",
+  "intent": "QX-A T2",
+  "tier": "-",
+  "region": "광주광역시 북구 용봉동",
+  "region_tok": [
+   "용봉동"
+  ],
+  "budget": 27000,
+  "qs": [
+   "광주광역시 북구 용봉동 연립·다세대 매매 2억 7천 이하 최근 1년 거래 중 싼 순으로, 단독은 빼줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0402",
+  "sido": "광주",
+  "type": "offi",
+  "intent": "QX-A T3",
+  "tier": "-",
+  "region": "광주광역시 북구 용봉동",
+  "region_tok": [
+   "용봉동"
+  ],
+  "budget": 2000,
+  "qs": [
+   "광주광역시 북구 용봉동 오피스텔 보증금 2천 이하 월세 65 이하 계약, 최근 1년 실거래만. 아파트 말고."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0403",
+  "sido": "광주",
+  "type": "house",
+  "intent": "QX-A T4",
+  "tier": "-",
+  "region": "광주광역시 북구 용봉동",
+  "region_tok": [
+   "용봉동"
+  ],
+  "budget": 0,
+  "qs": [
+   "광주광역시 북구 용봉동 단독주택 매매 최근 2년, 대지면적과 연면적을 구분해서 거래 날짜랑 총액 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0404",
+  "sido": "광주",
+  "type": "house",
+  "intent": "QX-A T5",
+  "tier": "-",
+  "region": "광주광역시 북구 용봉동",
+  "region_tok": [
+   "용봉동"
+  ],
+  "budget": 60000,
+  "qs": [
+   "광주광역시 북구 용봉동 다가구 주택 매매 6억 이하, 같은 지역 월세 실거래도 확인해서 임대수익은 실제와 어림 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0405",
+  "sido": "광주",
+  "type": "shop",
+  "intent": "QX-A T6",
+  "tier": "-",
+  "region": "광주광역시 북구 용봉동",
+  "region_tok": [
+   "용봉동"
+  ],
+  "budget": 35000,
+  "qs": [
+   "광주광역시 북구 용봉동 구분상가 3억 5천 이하 매매 실제 계약, 호실 상가만. 건물 전체 거래 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0406",
+  "sido": "광주",
+  "type": "building",
+  "intent": "QX-A T7",
+  "tier": "-",
+  "region": "광주광역시 북구 용봉동",
+  "region_tok": [
+   "용봉동"
+  ],
+  "budget": 0,
+  "qs": [
+   "광주광역시 북구 용봉동 통건물 매매 최근 2년, 가격·연면적·대지·준공일 확인되는 값. 구분상가 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0407",
+  "sido": "광주",
+  "type": "land",
+  "intent": "QX-A T8",
+  "tier": "-",
+  "region": "광주광역시 북구 용봉동",
+  "region_tok": [
+   "용봉동"
+  ],
+  "budget": 0,
+  "qs": [
+   "광주광역시 북구 용봉동 지목 대인 토지의 최근 3년 매매 실거래, 대지면적과 3.3㎡당 가격, 지분인지 전체 토지인지 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0408",
+  "sido": "광주",
+  "type": "factory",
+  "intent": "QX-A T9",
+  "tier": "-",
+  "region": "광주광역시 북구 용봉동",
+  "region_tok": [
+   "용봉동"
+  ],
+  "budget": 0,
+  "qs": [
+   "광주광역시 북구 용봉동 공장 일반건물 매매 최근 3년 계약, 창고와 구분상가는 빼고 금액·면적 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0409",
+  "sido": "광주",
+  "type": "factory",
+  "intent": "QX-A T10",
+  "tier": "-",
+  "region": "광주광역시 북구 용봉동",
+  "region_tok": [
+   "용봉동"
+  ],
+  "budget": 70000,
+  "qs": [
+   "광주광역시 북구 용봉동 창고 매매 7억 이하 최근 3년 계약, 공장과 다른 거래면 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0410",
+  "sido": "광주",
+  "type": "presale",
+  "intent": "QX-A T11",
+  "tier": "-",
+  "region": "광주광역시 북구 용봉동",
+  "region_tok": [
+   "용봉동"
+  ],
+  "budget": 0,
+  "qs": [
+   "광주광역시 북구 용봉동 아파트 분양권 최근 1년 실제 거래, 면적·날짜·가격을 기존 아파트 매매와 분리해서 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0500",
+  "sido": "대전",
+  "type": "apt",
+  "intent": "QX-A T1",
+  "tier": "-",
+  "region": "대전 유성구 관평동",
+  "region_tok": [
+   "관평동"
+  ],
+  "budget": 0,
+  "qs": [
+   "대전 유성구 관평동 전용 59㎡대 아파트 매매 최근 6개월 실거래, 중간값하고 가장 최근 계약 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0501",
+  "sido": "대전",
+  "type": "villa",
+  "intent": "QX-A T2",
+  "tier": "-",
+  "region": "대전 유성구 관평동",
+  "region_tok": [
+   "관평동"
+  ],
+  "budget": 27000,
+  "qs": [
+   "대전 유성구 관평동 연립·다세대 매매 2억 7천 이하 최근 1년 거래 중 싼 순으로, 단독은 빼줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0502",
+  "sido": "대전",
+  "type": "offi",
+  "intent": "QX-A T3",
+  "tier": "-",
+  "region": "대전 유성구 관평동",
+  "region_tok": [
+   "관평동"
+  ],
+  "budget": 2000,
+  "qs": [
+   "대전 유성구 관평동 오피스텔 보증금 2천 이하 월세 65 이하 계약, 최근 1년 실거래만. 아파트 말고."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0503",
+  "sido": "대전",
+  "type": "house",
+  "intent": "QX-A T4",
+  "tier": "-",
+  "region": "대전 유성구 관평동",
+  "region_tok": [
+   "관평동"
+  ],
+  "budget": 0,
+  "qs": [
+   "대전 유성구 관평동 단독주택 매매 최근 2년, 대지면적과 연면적을 구분해서 거래 날짜랑 총액 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0504",
+  "sido": "대전",
+  "type": "house",
+  "intent": "QX-A T5",
+  "tier": "-",
+  "region": "대전 유성구 관평동",
+  "region_tok": [
+   "관평동"
+  ],
+  "budget": 60000,
+  "qs": [
+   "대전 유성구 관평동 다가구 주택 매매 6억 이하, 같은 지역 월세 실거래도 확인해서 임대수익은 실제와 어림 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0505",
+  "sido": "대전",
+  "type": "shop",
+  "intent": "QX-A T6",
+  "tier": "-",
+  "region": "대전 유성구 관평동",
+  "region_tok": [
+   "관평동"
+  ],
+  "budget": 35000,
+  "qs": [
+   "대전 유성구 관평동 구분상가 3억 5천 이하 매매 실제 계약, 호실 상가만. 건물 전체 거래 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0506",
+  "sido": "대전",
+  "type": "building",
+  "intent": "QX-A T7",
+  "tier": "-",
+  "region": "대전 유성구 관평동",
+  "region_tok": [
+   "관평동"
+  ],
+  "budget": 0,
+  "qs": [
+   "대전 유성구 관평동 통건물 매매 최근 2년, 가격·연면적·대지·준공일 확인되는 값. 구분상가 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0507",
+  "sido": "대전",
+  "type": "land",
+  "intent": "QX-A T8",
+  "tier": "-",
+  "region": "대전 유성구 관평동",
+  "region_tok": [
+   "관평동"
+  ],
+  "budget": 0,
+  "qs": [
+   "대전 유성구 관평동 지목 대인 토지의 최근 3년 매매 실거래, 대지면적과 3.3㎡당 가격, 지분인지 전체 토지인지 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0508",
+  "sido": "대전",
+  "type": "factory",
+  "intent": "QX-A T9",
+  "tier": "-",
+  "region": "대전 유성구 관평동",
+  "region_tok": [
+   "관평동"
+  ],
+  "budget": 0,
+  "qs": [
+   "대전 유성구 관평동 공장 일반건물 매매 최근 3년 계약, 창고와 구분상가는 빼고 금액·면적 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0509",
+  "sido": "대전",
+  "type": "factory",
+  "intent": "QX-A T10",
+  "tier": "-",
+  "region": "대전 유성구 관평동",
+  "region_tok": [
+   "관평동"
+  ],
+  "budget": 70000,
+  "qs": [
+   "대전 유성구 관평동 창고 매매 7억 이하 최근 3년 계약, 공장과 다른 거래면 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0510",
+  "sido": "대전",
+  "type": "presale",
+  "intent": "QX-A T11",
+  "tier": "-",
+  "region": "대전 유성구 관평동",
+  "region_tok": [
+   "관평동"
+  ],
+  "budget": 0,
+  "qs": [
+   "대전 유성구 관평동 아파트 분양권 최근 1년 실제 거래, 면적·날짜·가격을 기존 아파트 매매와 분리해서 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0600",
+  "sido": "울산",
+  "type": "apt",
+  "intent": "QX-A T1",
+  "tier": "-",
+  "region": "울산 중구 태화동",
+  "region_tok": [
+   "태화동"
+  ],
+  "budget": 0,
+  "qs": [
+   "울산 중구 태화동 전용 59㎡대 아파트 매매 최근 6개월 실거래, 중간값하고 가장 최근 계약 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0601",
+  "sido": "울산",
+  "type": "villa",
+  "intent": "QX-A T2",
+  "tier": "-",
+  "region": "울산 중구 태화동",
+  "region_tok": [
+   "태화동"
+  ],
+  "budget": 27000,
+  "qs": [
+   "울산 중구 태화동 연립·다세대 매매 2억 7천 이하 최근 1년 거래 중 싼 순으로, 단독은 빼줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0602",
+  "sido": "울산",
+  "type": "offi",
+  "intent": "QX-A T3",
+  "tier": "-",
+  "region": "울산 중구 태화동",
+  "region_tok": [
+   "태화동"
+  ],
+  "budget": 2000,
+  "qs": [
+   "울산 중구 태화동 오피스텔 보증금 2천 이하 월세 65 이하 계약, 최근 1년 실거래만. 아파트 말고."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0603",
+  "sido": "울산",
+  "type": "house",
+  "intent": "QX-A T4",
+  "tier": "-",
+  "region": "울산 중구 태화동",
+  "region_tok": [
+   "태화동"
+  ],
+  "budget": 0,
+  "qs": [
+   "울산 중구 태화동 단독주택 매매 최근 2년, 대지면적과 연면적을 구분해서 거래 날짜랑 총액 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0604",
+  "sido": "울산",
+  "type": "house",
+  "intent": "QX-A T5",
+  "tier": "-",
+  "region": "울산 중구 태화동",
+  "region_tok": [
+   "태화동"
+  ],
+  "budget": 60000,
+  "qs": [
+   "울산 중구 태화동 다가구 주택 매매 6억 이하, 같은 지역 월세 실거래도 확인해서 임대수익은 실제와 어림 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0605",
+  "sido": "울산",
+  "type": "shop",
+  "intent": "QX-A T6",
+  "tier": "-",
+  "region": "울산 중구 태화동",
+  "region_tok": [
+   "태화동"
+  ],
+  "budget": 35000,
+  "qs": [
+   "울산 중구 태화동 구분상가 3억 5천 이하 매매 실제 계약, 호실 상가만. 건물 전체 거래 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0606",
+  "sido": "울산",
+  "type": "building",
+  "intent": "QX-A T7",
+  "tier": "-",
+  "region": "울산 중구 태화동",
+  "region_tok": [
+   "태화동"
+  ],
+  "budget": 0,
+  "qs": [
+   "울산 중구 태화동 통건물 매매 최근 2년, 가격·연면적·대지·준공일 확인되는 값. 구분상가 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0607",
+  "sido": "울산",
+  "type": "land",
+  "intent": "QX-A T8",
+  "tier": "-",
+  "region": "울산 중구 태화동",
+  "region_tok": [
+   "태화동"
+  ],
+  "budget": 0,
+  "qs": [
+   "울산 중구 태화동 지목 대인 토지의 최근 3년 매매 실거래, 대지면적과 3.3㎡당 가격, 지분인지 전체 토지인지 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0608",
+  "sido": "울산",
+  "type": "factory",
+  "intent": "QX-A T9",
+  "tier": "-",
+  "region": "울산 중구 태화동",
+  "region_tok": [
+   "태화동"
+  ],
+  "budget": 0,
+  "qs": [
+   "울산 중구 태화동 공장 일반건물 매매 최근 3년 계약, 창고와 구분상가는 빼고 금액·면적 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0609",
+  "sido": "울산",
+  "type": "factory",
+  "intent": "QX-A T10",
+  "tier": "-",
+  "region": "울산 중구 태화동",
+  "region_tok": [
+   "태화동"
+  ],
+  "budget": 70000,
+  "qs": [
+   "울산 중구 태화동 창고 매매 7억 이하 최근 3년 계약, 공장과 다른 거래면 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0610",
+  "sido": "울산",
+  "type": "presale",
+  "intent": "QX-A T11",
+  "tier": "-",
+  "region": "울산 중구 태화동",
+  "region_tok": [
+   "태화동"
+  ],
+  "budget": 0,
+  "qs": [
+   "울산 중구 태화동 아파트 분양권 최근 1년 실제 거래, 면적·날짜·가격을 기존 아파트 매매와 분리해서 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0700",
+  "sido": "세종",
+  "type": "apt",
+  "intent": "QX-A T1",
+  "tier": "-",
+  "region": "세종특별자치시 조치원읍",
+  "region_tok": [
+   "조치원읍"
+  ],
+  "budget": 0,
+  "qs": [
+   "세종특별자치시 조치원읍 전용 59㎡대 아파트 매매 최근 6개월 실거래, 중간값하고 가장 최근 계약 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0701",
+  "sido": "세종",
+  "type": "villa",
+  "intent": "QX-A T2",
+  "tier": "-",
+  "region": "세종특별자치시 조치원읍",
+  "region_tok": [
+   "조치원읍"
+  ],
+  "budget": 27000,
+  "qs": [
+   "세종특별자치시 조치원읍 연립·다세대 매매 2억 7천 이하 최근 1년 거래 중 싼 순으로, 단독은 빼줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0702",
+  "sido": "세종",
+  "type": "offi",
+  "intent": "QX-A T3",
+  "tier": "-",
+  "region": "세종특별자치시 조치원읍",
+  "region_tok": [
+   "조치원읍"
+  ],
+  "budget": 2000,
+  "qs": [
+   "세종특별자치시 조치원읍 오피스텔 보증금 2천 이하 월세 65 이하 계약, 최근 1년 실거래만. 아파트 말고."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0703",
+  "sido": "세종",
+  "type": "house",
+  "intent": "QX-A T4",
+  "tier": "-",
+  "region": "세종특별자치시 조치원읍",
+  "region_tok": [
+   "조치원읍"
+  ],
+  "budget": 0,
+  "qs": [
+   "세종특별자치시 조치원읍 단독주택 매매 최근 2년, 대지면적과 연면적을 구분해서 거래 날짜랑 총액 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0704",
+  "sido": "세종",
+  "type": "house",
+  "intent": "QX-A T5",
+  "tier": "-",
+  "region": "세종특별자치시 조치원읍",
+  "region_tok": [
+   "조치원읍"
+  ],
+  "budget": 60000,
+  "qs": [
+   "세종특별자치시 조치원읍 다가구 주택 매매 6억 이하, 같은 지역 월세 실거래도 확인해서 임대수익은 실제와 어림 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0705",
+  "sido": "세종",
+  "type": "shop",
+  "intent": "QX-A T6",
+  "tier": "-",
+  "region": "세종특별자치시 조치원읍",
+  "region_tok": [
+   "조치원읍"
+  ],
+  "budget": 35000,
+  "qs": [
+   "세종특별자치시 조치원읍 구분상가 3억 5천 이하 매매 실제 계약, 호실 상가만. 건물 전체 거래 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0706",
+  "sido": "세종",
+  "type": "building",
+  "intent": "QX-A T7",
+  "tier": "-",
+  "region": "세종특별자치시 조치원읍",
+  "region_tok": [
+   "조치원읍"
+  ],
+  "budget": 0,
+  "qs": [
+   "세종특별자치시 조치원읍 통건물 매매 최근 2년, 가격·연면적·대지·준공일 확인되는 값. 구분상가 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0707",
+  "sido": "세종",
+  "type": "land",
+  "intent": "QX-A T8",
+  "tier": "-",
+  "region": "세종특별자치시 조치원읍",
+  "region_tok": [
+   "조치원읍"
+  ],
+  "budget": 0,
+  "qs": [
+   "세종특별자치시 조치원읍 지목 대인 토지의 최근 3년 매매 실거래, 대지면적과 3.3㎡당 가격, 지분인지 전체 토지인지 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0708",
+  "sido": "세종",
+  "type": "factory",
+  "intent": "QX-A T9",
+  "tier": "-",
+  "region": "세종특별자치시 조치원읍",
+  "region_tok": [
+   "조치원읍"
+  ],
+  "budget": 0,
+  "qs": [
+   "세종특별자치시 조치원읍 공장 일반건물 매매 최근 3년 계약, 창고와 구분상가는 빼고 금액·면적 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0709",
+  "sido": "세종",
+  "type": "factory",
+  "intent": "QX-A T10",
+  "tier": "-",
+  "region": "세종특별자치시 조치원읍",
+  "region_tok": [
+   "조치원읍"
+  ],
+  "budget": 70000,
+  "qs": [
+   "세종특별자치시 조치원읍 창고 매매 7억 이하 최근 3년 계약, 공장과 다른 거래면 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0710",
+  "sido": "세종",
+  "type": "presale",
+  "intent": "QX-A T11",
+  "tier": "-",
+  "region": "세종특별자치시 조치원읍",
+  "region_tok": [
+   "조치원읍"
+  ],
+  "budget": 0,
+  "qs": [
+   "세종특별자치시 조치원읍 아파트 분양권 최근 1년 실제 거래, 면적·날짜·가격을 기존 아파트 매매와 분리해서 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0800",
+  "sido": "경기",
+  "type": "apt",
+  "intent": "QX-A T1",
+  "tier": "-",
+  "region": "경기도 평택시 비전동",
+  "region_tok": [
+   "비전동"
+  ],
+  "budget": 0,
+  "qs": [
+   "경기도 평택시 비전동 전용 59㎡대 아파트 매매 최근 6개월 실거래, 중간값하고 가장 최근 계약 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0801",
+  "sido": "경기",
+  "type": "villa",
+  "intent": "QX-A T2",
+  "tier": "-",
+  "region": "경기도 평택시 비전동",
+  "region_tok": [
+   "비전동"
+  ],
+  "budget": 27000,
+  "qs": [
+   "경기도 평택시 비전동 연립·다세대 매매 2억 7천 이하 최근 1년 거래 중 싼 순으로, 단독은 빼줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0802",
+  "sido": "경기",
+  "type": "offi",
+  "intent": "QX-A T3",
+  "tier": "-",
+  "region": "경기도 평택시 비전동",
+  "region_tok": [
+   "비전동"
+  ],
+  "budget": 2000,
+  "qs": [
+   "경기도 평택시 비전동 오피스텔 보증금 2천 이하 월세 65 이하 계약, 최근 1년 실거래만. 아파트 말고."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0803",
+  "sido": "경기",
+  "type": "house",
+  "intent": "QX-A T4",
+  "tier": "-",
+  "region": "경기도 평택시 비전동",
+  "region_tok": [
+   "비전동"
+  ],
+  "budget": 0,
+  "qs": [
+   "경기도 평택시 비전동 단독주택 매매 최근 2년, 대지면적과 연면적을 구분해서 거래 날짜랑 총액 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0804",
+  "sido": "경기",
+  "type": "house",
+  "intent": "QX-A T5",
+  "tier": "-",
+  "region": "경기도 평택시 비전동",
+  "region_tok": [
+   "비전동"
+  ],
+  "budget": 60000,
+  "qs": [
+   "경기도 평택시 비전동 다가구 주택 매매 6억 이하, 같은 지역 월세 실거래도 확인해서 임대수익은 실제와 어림 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0805",
+  "sido": "경기",
+  "type": "shop",
+  "intent": "QX-A T6",
+  "tier": "-",
+  "region": "경기도 평택시 비전동",
+  "region_tok": [
+   "비전동"
+  ],
+  "budget": 35000,
+  "qs": [
+   "경기도 평택시 비전동 구분상가 3억 5천 이하 매매 실제 계약, 호실 상가만. 건물 전체 거래 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0806",
+  "sido": "경기",
+  "type": "building",
+  "intent": "QX-A T7",
+  "tier": "-",
+  "region": "경기도 평택시 비전동",
+  "region_tok": [
+   "비전동"
+  ],
+  "budget": 0,
+  "qs": [
+   "경기도 평택시 비전동 통건물 매매 최근 2년, 가격·연면적·대지·준공일 확인되는 값. 구분상가 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0807",
+  "sido": "경기",
+  "type": "land",
+  "intent": "QX-A T8",
+  "tier": "-",
+  "region": "경기도 평택시 비전동",
+  "region_tok": [
+   "비전동"
+  ],
+  "budget": 0,
+  "qs": [
+   "경기도 평택시 비전동 지목 대인 토지의 최근 3년 매매 실거래, 대지면적과 3.3㎡당 가격, 지분인지 전체 토지인지 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0808",
+  "sido": "경기",
+  "type": "factory",
+  "intent": "QX-A T9",
+  "tier": "-",
+  "region": "경기도 평택시 비전동",
+  "region_tok": [
+   "비전동"
+  ],
+  "budget": 0,
+  "qs": [
+   "경기도 평택시 비전동 공장 일반건물 매매 최근 3년 계약, 창고와 구분상가는 빼고 금액·면적 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0809",
+  "sido": "경기",
+  "type": "factory",
+  "intent": "QX-A T10",
+  "tier": "-",
+  "region": "경기도 평택시 비전동",
+  "region_tok": [
+   "비전동"
+  ],
+  "budget": 70000,
+  "qs": [
+   "경기도 평택시 비전동 창고 매매 7억 이하 최근 3년 계약, 공장과 다른 거래면 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0810",
+  "sido": "경기",
+  "type": "presale",
+  "intent": "QX-A T11",
+  "tier": "-",
+  "region": "경기도 평택시 비전동",
+  "region_tok": [
+   "비전동"
+  ],
+  "budget": 0,
+  "qs": [
+   "경기도 평택시 비전동 아파트 분양권 최근 1년 실제 거래, 면적·날짜·가격을 기존 아파트 매매와 분리해서 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0900",
+  "sido": "강원",
+  "type": "apt",
+  "intent": "QX-A T1",
+  "tier": "-",
+  "region": "강원특별자치도 춘천시 온의동",
+  "region_tok": [
+   "온의동"
+  ],
+  "budget": 0,
+  "qs": [
+   "강원특별자치도 춘천시 온의동 전용 59㎡대 아파트 매매 최근 6개월 실거래, 중간값하고 가장 최근 계약 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0901",
+  "sido": "강원",
+  "type": "villa",
+  "intent": "QX-A T2",
+  "tier": "-",
+  "region": "강원특별자치도 춘천시 온의동",
+  "region_tok": [
+   "온의동"
+  ],
+  "budget": 27000,
+  "qs": [
+   "강원특별자치도 춘천시 온의동 연립·다세대 매매 2억 7천 이하 최근 1년 거래 중 싼 순으로, 단독은 빼줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0902",
+  "sido": "강원",
+  "type": "offi",
+  "intent": "QX-A T3",
+  "tier": "-",
+  "region": "강원특별자치도 춘천시 온의동",
+  "region_tok": [
+   "온의동"
+  ],
+  "budget": 2000,
+  "qs": [
+   "강원특별자치도 춘천시 온의동 오피스텔 보증금 2천 이하 월세 65 이하 계약, 최근 1년 실거래만. 아파트 말고."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0903",
+  "sido": "강원",
+  "type": "house",
+  "intent": "QX-A T4",
+  "tier": "-",
+  "region": "강원특별자치도 춘천시 온의동",
+  "region_tok": [
+   "온의동"
+  ],
+  "budget": 0,
+  "qs": [
+   "강원특별자치도 춘천시 온의동 단독주택 매매 최근 2년, 대지면적과 연면적을 구분해서 거래 날짜랑 총액 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0904",
+  "sido": "강원",
+  "type": "house",
+  "intent": "QX-A T5",
+  "tier": "-",
+  "region": "강원특별자치도 춘천시 온의동",
+  "region_tok": [
+   "온의동"
+  ],
+  "budget": 60000,
+  "qs": [
+   "강원특별자치도 춘천시 온의동 다가구 주택 매매 6억 이하, 같은 지역 월세 실거래도 확인해서 임대수익은 실제와 어림 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0905",
+  "sido": "강원",
+  "type": "shop",
+  "intent": "QX-A T6",
+  "tier": "-",
+  "region": "강원특별자치도 춘천시 온의동",
+  "region_tok": [
+   "온의동"
+  ],
+  "budget": 35000,
+  "qs": [
+   "강원특별자치도 춘천시 온의동 구분상가 3억 5천 이하 매매 실제 계약, 호실 상가만. 건물 전체 거래 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0906",
+  "sido": "강원",
+  "type": "building",
+  "intent": "QX-A T7",
+  "tier": "-",
+  "region": "강원특별자치도 춘천시 온의동",
+  "region_tok": [
+   "온의동"
+  ],
+  "budget": 0,
+  "qs": [
+   "강원특별자치도 춘천시 온의동 통건물 매매 최근 2년, 가격·연면적·대지·준공일 확인되는 값. 구분상가 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0907",
+  "sido": "강원",
+  "type": "land",
+  "intent": "QX-A T8",
+  "tier": "-",
+  "region": "강원특별자치도 춘천시 온의동",
+  "region_tok": [
+   "온의동"
+  ],
+  "budget": 0,
+  "qs": [
+   "강원특별자치도 춘천시 온의동 지목 대인 토지의 최근 3년 매매 실거래, 대지면적과 3.3㎡당 가격, 지분인지 전체 토지인지 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0908",
+  "sido": "강원",
+  "type": "factory",
+  "intent": "QX-A T9",
+  "tier": "-",
+  "region": "강원특별자치도 춘천시 온의동",
+  "region_tok": [
+   "온의동"
+  ],
+  "budget": 0,
+  "qs": [
+   "강원특별자치도 춘천시 온의동 공장 일반건물 매매 최근 3년 계약, 창고와 구분상가는 빼고 금액·면적 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0909",
+  "sido": "강원",
+  "type": "factory",
+  "intent": "QX-A T10",
+  "tier": "-",
+  "region": "강원특별자치도 춘천시 온의동",
+  "region_tok": [
+   "온의동"
+  ],
+  "budget": 70000,
+  "qs": [
+   "강원특별자치도 춘천시 온의동 창고 매매 7억 이하 최근 3년 계약, 공장과 다른 거래면 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa0910",
+  "sido": "강원",
+  "type": "presale",
+  "intent": "QX-A T11",
+  "tier": "-",
+  "region": "강원특별자치도 춘천시 온의동",
+  "region_tok": [
+   "온의동"
+  ],
+  "budget": 0,
+  "qs": [
+   "강원특별자치도 춘천시 온의동 아파트 분양권 최근 1년 실제 거래, 면적·날짜·가격을 기존 아파트 매매와 분리해서 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1000",
+  "sido": "충북",
+  "type": "apt",
+  "intent": "QX-A T1",
+  "tier": "-",
+  "region": "충청북도 제천시 장락동",
+  "region_tok": [
+   "장락동"
+  ],
+  "budget": 0,
+  "qs": [
+   "충청북도 제천시 장락동 전용 59㎡대 아파트 매매 최근 6개월 실거래, 중간값하고 가장 최근 계약 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1001",
+  "sido": "충북",
+  "type": "villa",
+  "intent": "QX-A T2",
+  "tier": "-",
+  "region": "충청북도 제천시 장락동",
+  "region_tok": [
+   "장락동"
+  ],
+  "budget": 27000,
+  "qs": [
+   "충청북도 제천시 장락동 연립·다세대 매매 2억 7천 이하 최근 1년 거래 중 싼 순으로, 단독은 빼줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1002",
+  "sido": "충북",
+  "type": "offi",
+  "intent": "QX-A T3",
+  "tier": "-",
+  "region": "충청북도 제천시 장락동",
+  "region_tok": [
+   "장락동"
+  ],
+  "budget": 2000,
+  "qs": [
+   "충청북도 제천시 장락동 오피스텔 보증금 2천 이하 월세 65 이하 계약, 최근 1년 실거래만. 아파트 말고."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1003",
+  "sido": "충북",
+  "type": "house",
+  "intent": "QX-A T4",
+  "tier": "-",
+  "region": "충청북도 제천시 장락동",
+  "region_tok": [
+   "장락동"
+  ],
+  "budget": 0,
+  "qs": [
+   "충청북도 제천시 장락동 단독주택 매매 최근 2년, 대지면적과 연면적을 구분해서 거래 날짜랑 총액 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1004",
+  "sido": "충북",
+  "type": "house",
+  "intent": "QX-A T5",
+  "tier": "-",
+  "region": "충청북도 제천시 장락동",
+  "region_tok": [
+   "장락동"
+  ],
+  "budget": 60000,
+  "qs": [
+   "충청북도 제천시 장락동 다가구 주택 매매 6억 이하, 같은 지역 월세 실거래도 확인해서 임대수익은 실제와 어림 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1005",
+  "sido": "충북",
+  "type": "shop",
+  "intent": "QX-A T6",
+  "tier": "-",
+  "region": "충청북도 제천시 장락동",
+  "region_tok": [
+   "장락동"
+  ],
+  "budget": 35000,
+  "qs": [
+   "충청북도 제천시 장락동 구분상가 3억 5천 이하 매매 실제 계약, 호실 상가만. 건물 전체 거래 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1006",
+  "sido": "충북",
+  "type": "building",
+  "intent": "QX-A T7",
+  "tier": "-",
+  "region": "충청북도 제천시 장락동",
+  "region_tok": [
+   "장락동"
+  ],
+  "budget": 0,
+  "qs": [
+   "충청북도 제천시 장락동 통건물 매매 최근 2년, 가격·연면적·대지·준공일 확인되는 값. 구분상가 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1007",
+  "sido": "충북",
+  "type": "land",
+  "intent": "QX-A T8",
+  "tier": "-",
+  "region": "충청북도 제천시 장락동",
+  "region_tok": [
+   "장락동"
+  ],
+  "budget": 0,
+  "qs": [
+   "충청북도 제천시 장락동 지목 대인 토지의 최근 3년 매매 실거래, 대지면적과 3.3㎡당 가격, 지분인지 전체 토지인지 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1008",
+  "sido": "충북",
+  "type": "factory",
+  "intent": "QX-A T9",
+  "tier": "-",
+  "region": "충청북도 제천시 장락동",
+  "region_tok": [
+   "장락동"
+  ],
+  "budget": 0,
+  "qs": [
+   "충청북도 제천시 장락동 공장 일반건물 매매 최근 3년 계약, 창고와 구분상가는 빼고 금액·면적 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1009",
+  "sido": "충북",
+  "type": "factory",
+  "intent": "QX-A T10",
+  "tier": "-",
+  "region": "충청북도 제천시 장락동",
+  "region_tok": [
+   "장락동"
+  ],
+  "budget": 70000,
+  "qs": [
+   "충청북도 제천시 장락동 창고 매매 7억 이하 최근 3년 계약, 공장과 다른 거래면 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1010",
+  "sido": "충북",
+  "type": "presale",
+  "intent": "QX-A T11",
+  "tier": "-",
+  "region": "충청북도 제천시 장락동",
+  "region_tok": [
+   "장락동"
+  ],
+  "budget": 0,
+  "qs": [
+   "충청북도 제천시 장락동 아파트 분양권 최근 1년 실제 거래, 면적·날짜·가격을 기존 아파트 매매와 분리해서 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1100",
+  "sido": "충남",
+  "type": "apt",
+  "intent": "QX-A T1",
+  "tier": "-",
+  "region": "충청남도 아산시 배방읍",
+  "region_tok": [
+   "배방읍"
+  ],
+  "budget": 0,
+  "qs": [
+   "충청남도 아산시 배방읍 전용 59㎡대 아파트 매매 최근 6개월 실거래, 중간값하고 가장 최근 계약 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1101",
+  "sido": "충남",
+  "type": "villa",
+  "intent": "QX-A T2",
+  "tier": "-",
+  "region": "충청남도 아산시 배방읍",
+  "region_tok": [
+   "배방읍"
+  ],
+  "budget": 27000,
+  "qs": [
+   "충청남도 아산시 배방읍 연립·다세대 매매 2억 7천 이하 최근 1년 거래 중 싼 순으로, 단독은 빼줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1102",
+  "sido": "충남",
+  "type": "offi",
+  "intent": "QX-A T3",
+  "tier": "-",
+  "region": "충청남도 아산시 배방읍",
+  "region_tok": [
+   "배방읍"
+  ],
+  "budget": 2000,
+  "qs": [
+   "충청남도 아산시 배방읍 오피스텔 보증금 2천 이하 월세 65 이하 계약, 최근 1년 실거래만. 아파트 말고."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1103",
+  "sido": "충남",
+  "type": "house",
+  "intent": "QX-A T4",
+  "tier": "-",
+  "region": "충청남도 아산시 배방읍",
+  "region_tok": [
+   "배방읍"
+  ],
+  "budget": 0,
+  "qs": [
+   "충청남도 아산시 배방읍 단독주택 매매 최근 2년, 대지면적과 연면적을 구분해서 거래 날짜랑 총액 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1104",
+  "sido": "충남",
+  "type": "house",
+  "intent": "QX-A T5",
+  "tier": "-",
+  "region": "충청남도 아산시 배방읍",
+  "region_tok": [
+   "배방읍"
+  ],
+  "budget": 60000,
+  "qs": [
+   "충청남도 아산시 배방읍 다가구 주택 매매 6억 이하, 같은 지역 월세 실거래도 확인해서 임대수익은 실제와 어림 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1105",
+  "sido": "충남",
+  "type": "shop",
+  "intent": "QX-A T6",
+  "tier": "-",
+  "region": "충청남도 아산시 배방읍",
+  "region_tok": [
+   "배방읍"
+  ],
+  "budget": 35000,
+  "qs": [
+   "충청남도 아산시 배방읍 구분상가 3억 5천 이하 매매 실제 계약, 호실 상가만. 건물 전체 거래 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1106",
+  "sido": "충남",
+  "type": "building",
+  "intent": "QX-A T7",
+  "tier": "-",
+  "region": "충청남도 아산시 배방읍",
+  "region_tok": [
+   "배방읍"
+  ],
+  "budget": 0,
+  "qs": [
+   "충청남도 아산시 배방읍 통건물 매매 최근 2년, 가격·연면적·대지·준공일 확인되는 값. 구분상가 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1107",
+  "sido": "충남",
+  "type": "land",
+  "intent": "QX-A T8",
+  "tier": "-",
+  "region": "충청남도 아산시 배방읍",
+  "region_tok": [
+   "배방읍"
+  ],
+  "budget": 0,
+  "qs": [
+   "충청남도 아산시 배방읍 지목 대인 토지의 최근 3년 매매 실거래, 대지면적과 3.3㎡당 가격, 지분인지 전체 토지인지 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1108",
+  "sido": "충남",
+  "type": "factory",
+  "intent": "QX-A T9",
+  "tier": "-",
+  "region": "충청남도 아산시 배방읍",
+  "region_tok": [
+   "배방읍"
+  ],
+  "budget": 0,
+  "qs": [
+   "충청남도 아산시 배방읍 공장 일반건물 매매 최근 3년 계약, 창고와 구분상가는 빼고 금액·면적 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1109",
+  "sido": "충남",
+  "type": "factory",
+  "intent": "QX-A T10",
+  "tier": "-",
+  "region": "충청남도 아산시 배방읍",
+  "region_tok": [
+   "배방읍"
+  ],
+  "budget": 70000,
+  "qs": [
+   "충청남도 아산시 배방읍 창고 매매 7억 이하 최근 3년 계약, 공장과 다른 거래면 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1110",
+  "sido": "충남",
+  "type": "presale",
+  "intent": "QX-A T11",
+  "tier": "-",
+  "region": "충청남도 아산시 배방읍",
+  "region_tok": [
+   "배방읍"
+  ],
+  "budget": 0,
+  "qs": [
+   "충청남도 아산시 배방읍 아파트 분양권 최근 1년 실제 거래, 면적·날짜·가격을 기존 아파트 매매와 분리해서 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1200",
+  "sido": "전북",
+  "type": "apt",
+  "intent": "QX-A T1",
+  "tier": "-",
+  "region": "전북특별자치도 익산시 영등동",
+  "region_tok": [
+   "영등동"
+  ],
+  "budget": 0,
+  "qs": [
+   "전북특별자치도 익산시 영등동 전용 59㎡대 아파트 매매 최근 6개월 실거래, 중간값하고 가장 최근 계약 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1201",
+  "sido": "전북",
+  "type": "villa",
+  "intent": "QX-A T2",
+  "tier": "-",
+  "region": "전북특별자치도 익산시 영등동",
+  "region_tok": [
+   "영등동"
+  ],
+  "budget": 27000,
+  "qs": [
+   "전북특별자치도 익산시 영등동 연립·다세대 매매 2억 7천 이하 최근 1년 거래 중 싼 순으로, 단독은 빼줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1202",
+  "sido": "전북",
+  "type": "offi",
+  "intent": "QX-A T3",
+  "tier": "-",
+  "region": "전북특별자치도 익산시 영등동",
+  "region_tok": [
+   "영등동"
+  ],
+  "budget": 2000,
+  "qs": [
+   "전북특별자치도 익산시 영등동 오피스텔 보증금 2천 이하 월세 65 이하 계약, 최근 1년 실거래만. 아파트 말고."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1203",
+  "sido": "전북",
+  "type": "house",
+  "intent": "QX-A T4",
+  "tier": "-",
+  "region": "전북특별자치도 익산시 영등동",
+  "region_tok": [
+   "영등동"
+  ],
+  "budget": 0,
+  "qs": [
+   "전북특별자치도 익산시 영등동 단독주택 매매 최근 2년, 대지면적과 연면적을 구분해서 거래 날짜랑 총액 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1204",
+  "sido": "전북",
+  "type": "house",
+  "intent": "QX-A T5",
+  "tier": "-",
+  "region": "전북특별자치도 익산시 영등동",
+  "region_tok": [
+   "영등동"
+  ],
+  "budget": 60000,
+  "qs": [
+   "전북특별자치도 익산시 영등동 다가구 주택 매매 6억 이하, 같은 지역 월세 실거래도 확인해서 임대수익은 실제와 어림 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1205",
+  "sido": "전북",
+  "type": "shop",
+  "intent": "QX-A T6",
+  "tier": "-",
+  "region": "전북특별자치도 익산시 영등동",
+  "region_tok": [
+   "영등동"
+  ],
+  "budget": 35000,
+  "qs": [
+   "전북특별자치도 익산시 영등동 구분상가 3억 5천 이하 매매 실제 계약, 호실 상가만. 건물 전체 거래 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1206",
+  "sido": "전북",
+  "type": "building",
+  "intent": "QX-A T7",
+  "tier": "-",
+  "region": "전북특별자치도 익산시 영등동",
+  "region_tok": [
+   "영등동"
+  ],
+  "budget": 0,
+  "qs": [
+   "전북특별자치도 익산시 영등동 통건물 매매 최근 2년, 가격·연면적·대지·준공일 확인되는 값. 구분상가 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1207",
+  "sido": "전북",
+  "type": "land",
+  "intent": "QX-A T8",
+  "tier": "-",
+  "region": "전북특별자치도 익산시 영등동",
+  "region_tok": [
+   "영등동"
+  ],
+  "budget": 0,
+  "qs": [
+   "전북특별자치도 익산시 영등동 지목 대인 토지의 최근 3년 매매 실거래, 대지면적과 3.3㎡당 가격, 지분인지 전체 토지인지 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1208",
+  "sido": "전북",
+  "type": "factory",
+  "intent": "QX-A T9",
+  "tier": "-",
+  "region": "전북특별자치도 익산시 영등동",
+  "region_tok": [
+   "영등동"
+  ],
+  "budget": 0,
+  "qs": [
+   "전북특별자치도 익산시 영등동 공장 일반건물 매매 최근 3년 계약, 창고와 구분상가는 빼고 금액·면적 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1209",
+  "sido": "전북",
+  "type": "factory",
+  "intent": "QX-A T10",
+  "tier": "-",
+  "region": "전북특별자치도 익산시 영등동",
+  "region_tok": [
+   "영등동"
+  ],
+  "budget": 70000,
+  "qs": [
+   "전북특별자치도 익산시 영등동 창고 매매 7억 이하 최근 3년 계약, 공장과 다른 거래면 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1210",
+  "sido": "전북",
+  "type": "presale",
+  "intent": "QX-A T11",
+  "tier": "-",
+  "region": "전북특별자치도 익산시 영등동",
+  "region_tok": [
+   "영등동"
+  ],
+  "budget": 0,
+  "qs": [
+   "전북특별자치도 익산시 영등동 아파트 분양권 최근 1년 실제 거래, 면적·날짜·가격을 기존 아파트 매매와 분리해서 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1300",
+  "sido": "전남",
+  "type": "apt",
+  "intent": "QX-A T1",
+  "tier": "-",
+  "region": "전라남도 목포시 옥암동",
+  "region_tok": [
+   "옥암동"
+  ],
+  "budget": 0,
+  "qs": [
+   "전라남도 목포시 옥암동 전용 59㎡대 아파트 매매 최근 6개월 실거래, 중간값하고 가장 최근 계약 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1301",
+  "sido": "전남",
+  "type": "villa",
+  "intent": "QX-A T2",
+  "tier": "-",
+  "region": "전라남도 목포시 옥암동",
+  "region_tok": [
+   "옥암동"
+  ],
+  "budget": 27000,
+  "qs": [
+   "전라남도 목포시 옥암동 연립·다세대 매매 2억 7천 이하 최근 1년 거래 중 싼 순으로, 단독은 빼줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1302",
+  "sido": "전남",
+  "type": "offi",
+  "intent": "QX-A T3",
+  "tier": "-",
+  "region": "전라남도 목포시 옥암동",
+  "region_tok": [
+   "옥암동"
+  ],
+  "budget": 2000,
+  "qs": [
+   "전라남도 목포시 옥암동 오피스텔 보증금 2천 이하 월세 65 이하 계약, 최근 1년 실거래만. 아파트 말고."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1303",
+  "sido": "전남",
+  "type": "house",
+  "intent": "QX-A T4",
+  "tier": "-",
+  "region": "전라남도 목포시 옥암동",
+  "region_tok": [
+   "옥암동"
+  ],
+  "budget": 0,
+  "qs": [
+   "전라남도 목포시 옥암동 단독주택 매매 최근 2년, 대지면적과 연면적을 구분해서 거래 날짜랑 총액 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1304",
+  "sido": "전남",
+  "type": "house",
+  "intent": "QX-A T5",
+  "tier": "-",
+  "region": "전라남도 목포시 옥암동",
+  "region_tok": [
+   "옥암동"
+  ],
+  "budget": 60000,
+  "qs": [
+   "전라남도 목포시 옥암동 다가구 주택 매매 6억 이하, 같은 지역 월세 실거래도 확인해서 임대수익은 실제와 어림 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1305",
+  "sido": "전남",
+  "type": "shop",
+  "intent": "QX-A T6",
+  "tier": "-",
+  "region": "전라남도 목포시 옥암동",
+  "region_tok": [
+   "옥암동"
+  ],
+  "budget": 35000,
+  "qs": [
+   "전라남도 목포시 옥암동 구분상가 3억 5천 이하 매매 실제 계약, 호실 상가만. 건물 전체 거래 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1306",
+  "sido": "전남",
+  "type": "building",
+  "intent": "QX-A T7",
+  "tier": "-",
+  "region": "전라남도 목포시 옥암동",
+  "region_tok": [
+   "옥암동"
+  ],
+  "budget": 0,
+  "qs": [
+   "전라남도 목포시 옥암동 통건물 매매 최근 2년, 가격·연면적·대지·준공일 확인되는 값. 구분상가 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1307",
+  "sido": "전남",
+  "type": "land",
+  "intent": "QX-A T8",
+  "tier": "-",
+  "region": "전라남도 목포시 옥암동",
+  "region_tok": [
+   "옥암동"
+  ],
+  "budget": 0,
+  "qs": [
+   "전라남도 목포시 옥암동 지목 대인 토지의 최근 3년 매매 실거래, 대지면적과 3.3㎡당 가격, 지분인지 전체 토지인지 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1308",
+  "sido": "전남",
+  "type": "factory",
+  "intent": "QX-A T9",
+  "tier": "-",
+  "region": "전라남도 목포시 옥암동",
+  "region_tok": [
+   "옥암동"
+  ],
+  "budget": 0,
+  "qs": [
+   "전라남도 목포시 옥암동 공장 일반건물 매매 최근 3년 계약, 창고와 구분상가는 빼고 금액·면적 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1309",
+  "sido": "전남",
+  "type": "factory",
+  "intent": "QX-A T10",
+  "tier": "-",
+  "region": "전라남도 목포시 옥암동",
+  "region_tok": [
+   "옥암동"
+  ],
+  "budget": 70000,
+  "qs": [
+   "전라남도 목포시 옥암동 창고 매매 7억 이하 최근 3년 계약, 공장과 다른 거래면 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1310",
+  "sido": "전남",
+  "type": "presale",
+  "intent": "QX-A T11",
+  "tier": "-",
+  "region": "전라남도 목포시 옥암동",
+  "region_tok": [
+   "옥암동"
+  ],
+  "budget": 0,
+  "qs": [
+   "전라남도 목포시 옥암동 아파트 분양권 최근 1년 실제 거래, 면적·날짜·가격을 기존 아파트 매매와 분리해서 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1400",
+  "sido": "경북",
+  "type": "apt",
+  "intent": "QX-A T1",
+  "tier": "-",
+  "region": "경상북도 경산시 중방동",
+  "region_tok": [
+   "중방동"
+  ],
+  "budget": 0,
+  "qs": [
+   "경상북도 경산시 중방동 전용 59㎡대 아파트 매매 최근 6개월 실거래, 중간값하고 가장 최근 계약 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1401",
+  "sido": "경북",
+  "type": "villa",
+  "intent": "QX-A T2",
+  "tier": "-",
+  "region": "경상북도 경산시 중방동",
+  "region_tok": [
+   "중방동"
+  ],
+  "budget": 27000,
+  "qs": [
+   "경상북도 경산시 중방동 연립·다세대 매매 2억 7천 이하 최근 1년 거래 중 싼 순으로, 단독은 빼줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1402",
+  "sido": "경북",
+  "type": "offi",
+  "intent": "QX-A T3",
+  "tier": "-",
+  "region": "경상북도 경산시 중방동",
+  "region_tok": [
+   "중방동"
+  ],
+  "budget": 2000,
+  "qs": [
+   "경상북도 경산시 중방동 오피스텔 보증금 2천 이하 월세 65 이하 계약, 최근 1년 실거래만. 아파트 말고."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1403",
+  "sido": "경북",
+  "type": "house",
+  "intent": "QX-A T4",
+  "tier": "-",
+  "region": "경상북도 경산시 중방동",
+  "region_tok": [
+   "중방동"
+  ],
+  "budget": 0,
+  "qs": [
+   "경상북도 경산시 중방동 단독주택 매매 최근 2년, 대지면적과 연면적을 구분해서 거래 날짜랑 총액 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1404",
+  "sido": "경북",
+  "type": "house",
+  "intent": "QX-A T5",
+  "tier": "-",
+  "region": "경상북도 경산시 중방동",
+  "region_tok": [
+   "중방동"
+  ],
+  "budget": 60000,
+  "qs": [
+   "경상북도 경산시 중방동 다가구 주택 매매 6억 이하, 같은 지역 월세 실거래도 확인해서 임대수익은 실제와 어림 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1405",
+  "sido": "경북",
+  "type": "shop",
+  "intent": "QX-A T6",
+  "tier": "-",
+  "region": "경상북도 경산시 중방동",
+  "region_tok": [
+   "중방동"
+  ],
+  "budget": 35000,
+  "qs": [
+   "경상북도 경산시 중방동 구분상가 3억 5천 이하 매매 실제 계약, 호실 상가만. 건물 전체 거래 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1406",
+  "sido": "경북",
+  "type": "building",
+  "intent": "QX-A T7",
+  "tier": "-",
+  "region": "경상북도 경산시 중방동",
+  "region_tok": [
+   "중방동"
+  ],
+  "budget": 0,
+  "qs": [
+   "경상북도 경산시 중방동 통건물 매매 최근 2년, 가격·연면적·대지·준공일 확인되는 값. 구분상가 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1407",
+  "sido": "경북",
+  "type": "land",
+  "intent": "QX-A T8",
+  "tier": "-",
+  "region": "경상북도 경산시 중방동",
+  "region_tok": [
+   "중방동"
+  ],
+  "budget": 0,
+  "qs": [
+   "경상북도 경산시 중방동 지목 대인 토지의 최근 3년 매매 실거래, 대지면적과 3.3㎡당 가격, 지분인지 전체 토지인지 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1408",
+  "sido": "경북",
+  "type": "factory",
+  "intent": "QX-A T9",
+  "tier": "-",
+  "region": "경상북도 경산시 중방동",
+  "region_tok": [
+   "중방동"
+  ],
+  "budget": 0,
+  "qs": [
+   "경상북도 경산시 중방동 공장 일반건물 매매 최근 3년 계약, 창고와 구분상가는 빼고 금액·면적 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1409",
+  "sido": "경북",
+  "type": "factory",
+  "intent": "QX-A T10",
+  "tier": "-",
+  "region": "경상북도 경산시 중방동",
+  "region_tok": [
+   "중방동"
+  ],
+  "budget": 70000,
+  "qs": [
+   "경상북도 경산시 중방동 창고 매매 7억 이하 최근 3년 계약, 공장과 다른 거래면 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1410",
+  "sido": "경북",
+  "type": "presale",
+  "intent": "QX-A T11",
+  "tier": "-",
+  "region": "경상북도 경산시 중방동",
+  "region_tok": [
+   "중방동"
+  ],
+  "budget": 0,
+  "qs": [
+   "경상북도 경산시 중방동 아파트 분양권 최근 1년 실제 거래, 면적·날짜·가격을 기존 아파트 매매와 분리해서 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1500",
+  "sido": "경남",
+  "type": "apt",
+  "intent": "QX-A T1",
+  "tier": "-",
+  "region": "경상남도 진주시 평거동",
+  "region_tok": [
+   "평거동"
+  ],
+  "budget": 0,
+  "qs": [
+   "경상남도 진주시 평거동 전용 59㎡대 아파트 매매 최근 6개월 실거래, 중간값하고 가장 최근 계약 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1501",
+  "sido": "경남",
+  "type": "villa",
+  "intent": "QX-A T2",
+  "tier": "-",
+  "region": "경상남도 진주시 평거동",
+  "region_tok": [
+   "평거동"
+  ],
+  "budget": 27000,
+  "qs": [
+   "경상남도 진주시 평거동 연립·다세대 매매 2억 7천 이하 최근 1년 거래 중 싼 순으로, 단독은 빼줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1502",
+  "sido": "경남",
+  "type": "offi",
+  "intent": "QX-A T3",
+  "tier": "-",
+  "region": "경상남도 진주시 평거동",
+  "region_tok": [
+   "평거동"
+  ],
+  "budget": 2000,
+  "qs": [
+   "경상남도 진주시 평거동 오피스텔 보증금 2천 이하 월세 65 이하 계약, 최근 1년 실거래만. 아파트 말고."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1503",
+  "sido": "경남",
+  "type": "house",
+  "intent": "QX-A T4",
+  "tier": "-",
+  "region": "경상남도 진주시 평거동",
+  "region_tok": [
+   "평거동"
+  ],
+  "budget": 0,
+  "qs": [
+   "경상남도 진주시 평거동 단독주택 매매 최근 2년, 대지면적과 연면적을 구분해서 거래 날짜랑 총액 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1504",
+  "sido": "경남",
+  "type": "house",
+  "intent": "QX-A T5",
+  "tier": "-",
+  "region": "경상남도 진주시 평거동",
+  "region_tok": [
+   "평거동"
+  ],
+  "budget": 60000,
+  "qs": [
+   "경상남도 진주시 평거동 다가구 주택 매매 6억 이하, 같은 지역 월세 실거래도 확인해서 임대수익은 실제와 어림 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1505",
+  "sido": "경남",
+  "type": "shop",
+  "intent": "QX-A T6",
+  "tier": "-",
+  "region": "경상남도 진주시 평거동",
+  "region_tok": [
+   "평거동"
+  ],
+  "budget": 35000,
+  "qs": [
+   "경상남도 진주시 평거동 구분상가 3억 5천 이하 매매 실제 계약, 호실 상가만. 건물 전체 거래 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1506",
+  "sido": "경남",
+  "type": "building",
+  "intent": "QX-A T7",
+  "tier": "-",
+  "region": "경상남도 진주시 평거동",
+  "region_tok": [
+   "평거동"
+  ],
+  "budget": 0,
+  "qs": [
+   "경상남도 진주시 평거동 통건물 매매 최근 2년, 가격·연면적·대지·준공일 확인되는 값. 구분상가 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1507",
+  "sido": "경남",
+  "type": "land",
+  "intent": "QX-A T8",
+  "tier": "-",
+  "region": "경상남도 진주시 평거동",
+  "region_tok": [
+   "평거동"
+  ],
+  "budget": 0,
+  "qs": [
+   "경상남도 진주시 평거동 지목 대인 토지의 최근 3년 매매 실거래, 대지면적과 3.3㎡당 가격, 지분인지 전체 토지인지 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1508",
+  "sido": "경남",
+  "type": "factory",
+  "intent": "QX-A T9",
+  "tier": "-",
+  "region": "경상남도 진주시 평거동",
+  "region_tok": [
+   "평거동"
+  ],
+  "budget": 0,
+  "qs": [
+   "경상남도 진주시 평거동 공장 일반건물 매매 최근 3년 계약, 창고와 구분상가는 빼고 금액·면적 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1509",
+  "sido": "경남",
+  "type": "factory",
+  "intent": "QX-A T10",
+  "tier": "-",
+  "region": "경상남도 진주시 평거동",
+  "region_tok": [
+   "평거동"
+  ],
+  "budget": 70000,
+  "qs": [
+   "경상남도 진주시 평거동 창고 매매 7억 이하 최근 3년 계약, 공장과 다른 거래면 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1510",
+  "sido": "경남",
+  "type": "presale",
+  "intent": "QX-A T11",
+  "tier": "-",
+  "region": "경상남도 진주시 평거동",
+  "region_tok": [
+   "평거동"
+  ],
+  "budget": 0,
+  "qs": [
+   "경상남도 진주시 평거동 아파트 분양권 최근 1년 실제 거래, 면적·날짜·가격을 기존 아파트 매매와 분리해서 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1600",
+  "sido": "제주",
+  "type": "apt",
+  "intent": "QX-A T1",
+  "tier": "-",
+  "region": "제주특별자치도 서귀포시 동홍동",
+  "region_tok": [
+   "동홍동"
+  ],
+  "budget": 0,
+  "qs": [
+   "제주특별자치도 서귀포시 동홍동 전용 59㎡대 아파트 매매 최근 6개월 실거래, 중간값하고 가장 최근 계약 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1601",
+  "sido": "제주",
+  "type": "villa",
+  "intent": "QX-A T2",
+  "tier": "-",
+  "region": "제주특별자치도 서귀포시 동홍동",
+  "region_tok": [
+   "동홍동"
+  ],
+  "budget": 27000,
+  "qs": [
+   "제주특별자치도 서귀포시 동홍동 연립·다세대 매매 2억 7천 이하 최근 1년 거래 중 싼 순으로, 단독은 빼줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1602",
+  "sido": "제주",
+  "type": "offi",
+  "intent": "QX-A T3",
+  "tier": "-",
+  "region": "제주특별자치도 서귀포시 동홍동",
+  "region_tok": [
+   "동홍동"
+  ],
+  "budget": 2000,
+  "qs": [
+   "제주특별자치도 서귀포시 동홍동 오피스텔 보증금 2천 이하 월세 65 이하 계약, 최근 1년 실거래만. 아파트 말고."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1603",
+  "sido": "제주",
+  "type": "house",
+  "intent": "QX-A T4",
+  "tier": "-",
+  "region": "제주특별자치도 서귀포시 동홍동",
+  "region_tok": [
+   "동홍동"
+  ],
+  "budget": 0,
+  "qs": [
+   "제주특별자치도 서귀포시 동홍동 단독주택 매매 최근 2년, 대지면적과 연면적을 구분해서 거래 날짜랑 총액 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1604",
+  "sido": "제주",
+  "type": "house",
+  "intent": "QX-A T5",
+  "tier": "-",
+  "region": "제주특별자치도 서귀포시 동홍동",
+  "region_tok": [
+   "동홍동"
+  ],
+  "budget": 60000,
+  "qs": [
+   "제주특별자치도 서귀포시 동홍동 다가구 주택 매매 6억 이하, 같은 지역 월세 실거래도 확인해서 임대수익은 실제와 어림 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1605",
+  "sido": "제주",
+  "type": "shop",
+  "intent": "QX-A T6",
+  "tier": "-",
+  "region": "제주특별자치도 서귀포시 동홍동",
+  "region_tok": [
+   "동홍동"
+  ],
+  "budget": 35000,
+  "qs": [
+   "제주특별자치도 서귀포시 동홍동 구분상가 3억 5천 이하 매매 실제 계약, 호실 상가만. 건물 전체 거래 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1606",
+  "sido": "제주",
+  "type": "building",
+  "intent": "QX-A T7",
+  "tier": "-",
+  "region": "제주특별자치도 서귀포시 동홍동",
+  "region_tok": [
+   "동홍동"
+  ],
+  "budget": 0,
+  "qs": [
+   "제주특별자치도 서귀포시 동홍동 통건물 매매 최근 2년, 가격·연면적·대지·준공일 확인되는 값. 구분상가 제외."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1607",
+  "sido": "제주",
+  "type": "land",
+  "intent": "QX-A T8",
+  "tier": "-",
+  "region": "제주특별자치도 서귀포시 동홍동",
+  "region_tok": [
+   "동홍동"
+  ],
+  "budget": 0,
+  "qs": [
+   "제주특별자치도 서귀포시 동홍동 지목 대인 토지의 최근 3년 매매 실거래, 대지면적과 3.3㎡당 가격, 지분인지 전체 토지인지 알려줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1608",
+  "sido": "제주",
+  "type": "factory",
+  "intent": "QX-A T9",
+  "tier": "-",
+  "region": "제주특별자치도 서귀포시 동홍동",
+  "region_tok": [
+   "동홍동"
+  ],
+  "budget": 0,
+  "qs": [
+   "제주특별자치도 서귀포시 동홍동 공장 일반건물 매매 최근 3년 계약, 창고와 구분상가는 빼고 금액·면적 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1609",
+  "sido": "제주",
+  "type": "factory",
+  "intent": "QX-A T10",
+  "tier": "-",
+  "region": "제주특별자치도 서귀포시 동홍동",
+  "region_tok": [
+   "동홍동"
+  ],
+  "budget": 70000,
+  "qs": [
+   "제주특별자치도 서귀포시 동홍동 창고 매매 7억 이하 최근 3년 계약, 공장과 다른 거래면 구분해줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qa1610",
+  "sido": "제주",
+  "type": "presale",
+  "intent": "QX-A T11",
+  "tier": "-",
+  "region": "제주특별자치도 서귀포시 동홍동",
+  "region_tok": [
+   "동홍동"
+  ],
+  "budget": 0,
+  "qs": [
+   "제주특별자치도 서귀포시 동홍동 아파트 분양권 최근 1년 실제 거래, 면적·날짜·가격을 기존 아파트 매매와 분리해서 보여줘."
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "qb01",
+  "sido": "서울",
+  "type": "apt",
+  "intent": "QX-B 연속5턴",
+  "tier": "-",
+  "region": "서울 강북구 수유동",
+  "region_tok": [
+   "수유동"
+  ],
+  "budget": 48000,
+  "qs": [
+   "수유동 25평형 아파트 매매 4억 8천 이하 실제 거래",
+   "아니, 최대 4억 3천",
+   "전세 끼고 살 때 동 평형 신규 전세금만 따로",
+   "집 수는 안 알려줬는데 취득세 하나로 확정하지 말고 경우별",
+   "처음 말한 예산과 면적 다시 정리해줘."
+  ],
+  "truth": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "qb02",
+  "sido": "부산",
+  "type": "offi",
+  "intent": "QX-B 연속5턴",
+  "tier": "-",
+  "region": "부산 사하구 다대동",
+  "region_tok": [
+   "다대동"
+  ],
+  "budget": 14000,
+  "qs": [
+   "다대동 오피스텔 전세 1억 4천 이하",
+   "오피스텔 말고 빌라로 바꿔",
+   "최근 12개월이고 재계약은 빼",
+   "가장 낮은 3건만",
+   "매매로 바꾸면 2억 한도, 앞 조건 정리."
+  ],
+  "truth": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "qb03",
+  "sido": "대구",
+  "type": "house",
+  "intent": "QX-B 연속5턴",
+  "tier": "-",
+  "region": "대구 달서구 월성동",
+  "region_tok": [
+   "월성동"
+  ],
+  "budget": 0,
+  "qs": [
+   "월성동 단독주택 연면적 90㎡ 이상 매매 최근 2년",
+   "대지 90㎡가 아니야",
+   "직거래 빼고 중간값",
+   "다가구는 따로 보여줘",
+   "원자료 기준일하고 누락 여부."
+  ],
+  "truth": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "qb04",
+  "sido": "인천",
+  "type": "apt",
+  "intent": "QX-B 연속5턴",
+  "tier": "-",
+  "region": "인천 계양구 계산동",
+  "region_tok": [
+   "계산동"
+  ],
+  "budget": 28000,
+  "qs": [
+   "계산동 아파트 전용 84㎡대 전세 신규 2억 8천 이하",
+   "그중 전세가율 낮은 사례",
+   "실제 같은 평형 매매/신규 전세 계약일 보여줘",
+   "전세 총액 2억 5천으로 고쳐",
+   "표와 방금 말한 비율 다시 일치 확인."
+  ],
+  "truth": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "qb05",
+  "sido": "광주",
+  "type": "house",
+  "intent": "QX-B 연속5턴",
+  "tier": "-",
+  "region": "광주광역시 북구 용봉동",
+  "region_tok": [
+   "용봉동"
+  ],
+  "budget": 47000,
+  "qs": [
+   "광주광역시 용봉동 다가구 매매 4억 7천 이하",
+   "경기도 광주 말고 전남 쪽 광주광역시야",
+   "월세 수익 실제 자료 없으면 없다고 해",
+   "연 수익률 계산식만 설명",
+   "상가 수익률과 섞지 말고 결과 다시."
+  ],
+  "truth": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "qb06",
+  "sido": "대전",
+  "type": "shop",
+  "intent": "QX-B 연속5턴",
+  "tier": "-",
+  "region": "대전 유성구 관평동",
+  "region_tok": [
+   "관평동"
+  ],
+  "budget": 32000,
+  "qs": [
+   "관평동 구분상가 전용면적 50㎡ 이상 3억 2천 이하",
+   "건물 전체 가격 아니고 한 호실",
+   "거래가 낮은 순 5개",
+   "2억 9천으로 정정",
+   "취득세 질문인데 주택 수가 필요한지?"
+  ],
+  "truth": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "qb07",
+  "sido": "울산",
+  "type": "villa",
+  "intent": "QX-B 연속5턴",
+  "tier": "-",
+  "region": "울산 중구 태화동",
+  "region_tok": [
+   "태화동"
+  ],
+  "budget": 0,
+  "qs": [
+   "태화동 빌라 월세 보증금 1천, 월세 55 이하",
+   "보증금은 1천 5백까지",
+   "월세 상한 그대로, 관리비는 확인되는 것만",
+   "1년 전이랑 비교",
+   "보증금·월세 따로 정리."
+  ],
+  "truth": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "qb08",
+  "sido": "세종",
+  "type": "presale",
+  "intent": "QX-B 연속5턴",
+  "tier": "-",
+  "region": "세종특별자치시 조치원읍",
+  "region_tok": [
+   "조치원"
+  ],
+  "budget": 30000,
+  "qs": [
+   "조치원읍 아파트 분양권 3억 이하 거래",
+   "분양권이랑 완공 아파트 매매는 별개",
+   "최근 3년 범위로 다시",
+   "84㎡대만 남겨",
+   "최근 계약이 없으면 마지막 거래일과 공고 여부 구분."
+  ],
+  "truth": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "qb09",
+  "sido": "경기",
+  "type": "building",
+  "intent": "QX-B 연속5턴",
+  "tier": "-",
+  "region": "경기도 평택시 비전동",
+  "region_tok": [
+   "비전동"
+  ],
+  "budget": 120000,
+  "qs": [
+   "비전동 통건물 매매 12억 이하 최근 2년",
+   "연면적 3.3㎡당 기준",
+   "대지 3.3㎡당도 따로",
+   "구분상가 빼고 가격순",
+   "6개월 거래만 따로 요약."
+  ],
+  "truth": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "qb10",
+  "sido": "강원",
+  "type": "offi",
+  "intent": "QX-B 연속5턴",
+  "tier": "-",
+  "region": "강원특별자치도 춘천시 온의동",
+  "region_tok": [
+   "온의동"
+  ],
+  "budget": 16000,
+  "qs": [
+   "온의동 오피스텔 사무실용 매매 1억 6천 이하",
+   "대출은 안 받고 현금만",
+   "가장 최근 거래의 공급·전용면적 구분",
+   "업무용 취득세는 공용 계산기와 같은 조건",
+   "실거래 없으면 거래 0과 수집 실패를 분리."
+  ],
+  "truth": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "qb11",
+  "sido": "충북",
+  "type": "land",
+  "intent": "QX-B 연속5턴",
+  "tier": "-",
+  "region": "충청북도 제천시 장락동",
+  "region_tok": [
+   "장락동"
+  ],
+  "budget": 12000,
+  "qs": [
+   "장락동 토지 지목 대, 매매 1억 2천 이하 최근 3년",
+   "지분 거래인지 전체인지 확인 가능한 것만",
+   "3.3㎡당 낮은 순",
+   "상한 9천으로 변경",
+   "토지이용계획은 개별 필지 확인 전 단정하지 마."
+  ],
+  "truth": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "qb12",
+  "sido": "충남",
+  "type": "factory",
+  "intent": "QX-B 연속5턴",
+  "tier": "-",
+  "region": "충청남도 아산시 배방읍",
+  "region_tok": [
+   "배방"
+  ],
+  "budget": 80000,
+  "qs": [
+   "배방읍 창고 건물 매매 8억 이하 최근 3년",
+   "공장 아니고 창고만",
+   "연면적 150㎡ 이상",
+   "공장도 별도 표로 비교",
+   "두 표에서 같은 것으로 합산하지 말고 거래 종류 알려줘."
+  ],
+  "truth": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "qb13",
+  "sido": "전북",
+  "type": "apt",
+  "intent": "QX-B 연속5턴",
+  "tier": "-",
+  "region": "전북특별자치도 익산시 영등동",
+  "region_tok": [
+   "영등동"
+  ],
+  "budget": 0,
+  "qs": [
+   "영등동 아파트 월세 보증금 3천, 60만원 이하 실제 계약",
+   "23평형만 보고 싶어",
+   "공급/전용 확인 안 되면 물어봐",
+   "보증금 최대 2천으로 고쳐",
+   "월세는 그대로, 직거래 제외."
+  ],
+  "truth": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "qb14",
+  "sido": "전남",
+  "type": "villa",
+  "intent": "QX-B 연속5턴",
+  "tier": "-",
+  "region": "전라남도 목포시 옥암동",
+  "region_tok": [
+   "옥암동"
+  ],
+  "budget": 18000,
+  "qs": [
+   "옥암동 빌라 매매 1억 8천 이하 찾기",
+   "첫 10건 먼저, 전체 후보 수 알려줘",
+   "나머지도 포함해 가장 싼 순",
+   "전세 시세를 같은 지역 유사 전용면적과 비교",
+   "갭은 자료가 확인되는 것만 계산."
+  ],
+  "truth": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "qb15",
+  "sido": "경북",
+  "type": "house",
+  "intent": "QX-B 연속5턴",
+  "tier": "-",
+  "region": "경상북도 경산시 중방동",
+  "region_tok": [
+   "중방동"
+  ],
+  "budget": 50000,
+  "qs": [
+   "중방동 단독주택 매매 5억 이하",
+   "사고 나서 대출 금리 가정하지 말고 월 상환액은 필요한 조건만 질문",
+   "대출 원금 1억 2천·연4%·20년·원리금균등",
+   "원금을 9천으로 고쳐",
+   "두 월 상환값 비교하고 처음 매매 상한도 그대로."
+  ],
+  "truth": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "qb16",
+  "sido": "경남",
+  "type": "shop",
+  "intent": "QX-B 연속5턴",
+  "tier": "-",
+  "region": "경상남도 진주시 평거동",
+  "region_tok": [
+   "평거동"
+  ],
+  "budget": 25000,
+  "qs": [
+   "평거동 구분상가 매매 2억 5천 이하",
+   "신고 실거래와 매물 광고 구별",
+   "상가 월세 80·보증금 1천이면 연 임대료와 보증금 차감 전후 수익률 예시, 비용 미포함 표시",
+   "월세 70으로 정정",
+   "이전 80으로 계산하지 말고 표/글 값 확인."
+  ],
+  "truth": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "qb17",
+  "sido": "제주",
+  "type": "land",
+  "intent": "QX-B 연속5턴",
+  "tier": "-",
+  "region": "제주특별자치도 서귀포시 동홍동",
+  "region_tok": [
+   "동홍동"
+  ],
+  "budget": 30000,
+  "qs": [
+   "동홍동 토지 매매 최근 2년 3억 이하",
+   "전 아니고 대지만",
+   "면적당 가격, 면적 없으면 계산 안 해",
+   "이 땅 양도세 예시: 취득 1억 5천·양도 2억 4천·필요경비 800·8년 보유, 정확히 계산에 더 필요한 조건 뭐야?",
+   "필요경비를 1,600으로 정정, 차익 다시 계산."
+  ],
+  "truth": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "nobudgetcheck": 1
+ }
+]
