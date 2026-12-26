@@ -1355,7 +1355,7 @@
         if (name === 'region_lease' && args && String(args.kind) === 'house' && /(땅|토지|대지|임야|농지|밭|논|지목)/.test(ut3) && !/(다가구|단독|주택|원룸|월세|전세|건물)/.test(ut3)) { const o = { ok: false, why: 'wrong_kind', value: { msg: '땅(토지) 질문이에요 — 다가구 수익률이 아니라 nonres_rank kind land(지목별 ㎡당 가운데값) 결과로 답하세요' } }; prior.push({ tool: name, r: o }); return o; }
         if (name === 'calc_card' && args && /(평당|3\.3\s*㎡\s*당)/.test(String(args.q || '')) && /㎡\s*당/.test(String(args.q || '').replace(/3\.3\s*㎡\s*당/g, '')) && !/(취득세|대출|수익률|이자|양도|보유세|중개)/.test(String(args.q || ''))) {
           const G0 = E.G || GC(), m = G0 && G0.moneys ? G0.moneys(String(args.q)) : [];
-          if (m.length) { const v = +m[0].v, per = Math.round(v / 3.3058 * 10) / 10, o = { ok: true, value: { head: `평당(3.3㎡당) ${won(v)} = ㎡당 약 ${per >= 1 ? won(Math.round(per)) : Math.round(per * 10000).toLocaleString('ko-KR') + '원'}`, formula: '㎡당 = 평당 ÷ 3.3058' } }; prior.push({ tool: name, r: o }); return o; } } }
+          if (m.length) { const v = +m[0].v, per = Math.round(v / 3.3058 * 10) / 10, o = { ok: true, value: { head: `3.3㎡당 ${won(v)} = ㎡당 약 ${per >= 1 ? won(Math.round(per)) : Math.round(per * 10000).toLocaleString('ko-KR') + '원'}`, formula: '㎡당 = 3.3㎡당 ÷ 3.3058' } }; prior.push({ tool: name, r: o }); return o; } } }
       /* 단독·빌라·오피스텔 '시세'(매매)를 물었는데 전월세 통계 도구(region_lease)를 부르면 매매 거래 표(area_trades deal sale)로(12/26 연속 대화: '전주 효자동 단독주택 시세'에 구별 월세 표로 답하던 것).
          '전주시 + 효자동'처럼 구가 여럿인 시와 동이면 그 동이 있는 구로(법정동 사전) */
       if (name === 'region_lease' && args && /^(house|villa|offi)$/.test(String(args.kind || '')) && T.TOOLS.area_trades && SISE_Q.test(t) && !/(전세|월세|전월세|임대|수익|전세가율|보증금|세입|갭|깡통)/.test(t)) {

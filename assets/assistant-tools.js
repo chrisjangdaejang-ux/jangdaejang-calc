@@ -170,7 +170,7 @@
       const headLast = tr.length ? `가장 최근 계약 ${tr[0].date} ${won(tr[0].amt)}${tr[0].floor != null ? `(${tr[0].floor}층)` : ''}` : '';
       const value = { head: head + (headLast ? ' · ' + headLast : ''), use: '답 첫 문장은 head 그대로(지도·내 집 화면과 같은 값·기간·건수) — 기간별 표 값은 기간을 붙여서만', band: u[3], area: u[4], price: sm.price, at: sm.at, stale: !!sm.stale, lastOnly, recent3: sm.recent3, cnt12: sm.cnt12, range: sm.range, ch1: sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt } : null,
         last: tr.map(x => ({ date: x.date, amt: x.amt, floor: x.floor })), bands: rows.map(x => x[3]), high: hi ? { date: hi.date, amt: hi.amt, floor: hi.floor, since: first ? first.date : '', lastIsHigh: !!(tr[0] && +tr[0].amt >= +hi.amt) } : null };
-      { const TLq = root.JDJ_TLIST || req('./trade-list.js'), R3 = recent3Of(u, units, E); if (R3) value.recent3d = { from: R3.from, to: R3.to, n: R3.n, med: R3.med }; }   // 첫 줄과 같은 값(실제 계약 가운데값) — price(평당 시세 어림)는 전세가율 계산과 같은 기준이라 그대로
+      { const TLq = root.JDJ_TLIST || req('./trade-list.js'), R3 = recent3Of(u, units, E); if (R3) value.recent3d = { from: R3.from, to: R3.to, n: R3.n, med: R3.med }; }   // 첫 줄과 같은 값(실제 계약 가운데값) — price(3.3㎡당 시세 어림)는 전세가율 계산과 같은 기준이라 그대로
       if (JS && JS.jeonse) { value.jeonse = JS.jeonse; value.jeonseAt = JS.at; }
       if (JS && JS.ratio) value.jeonseRatio = JS.ratio;
       if (a.danji.note) value.note = a.danji.note;
@@ -661,7 +661,7 @@
       if (r && r.ok && r.value && r.value.kind === 'land' && (r.value.prices || []).length && Array.isArray(r.basis)) {
         const ar = `${r.value.area || ''} 전체${r.value.dong ? `(${r.value.dong}만의 값 아님)` : ''}`;
         r.basis = r.basis.map(x => /^\S+ ㎡당 가운데 거래가/.test(x) ? `${ar} ${x}` : x); r.value.pricesArea = ar;
-        if (r.value.dong) r.value.hint = `${r.value.dong}만의 지목별 평당 가운데 값은 nonres_rank(kind land, region ${r.value.area || ''}, dong ${r.value.dong}, jimok)로 확인하세요`;
+        if (r.value.dong) r.value.hint = `${r.value.dong}만의 지목별 3.3㎡당 가운데 값은 nonres_rank(kind land, region ${r.value.area || ''}, dong ${r.value.dong}, jimok)로 확인하세요`;
       }
       return r;
     } };
@@ -870,10 +870,10 @@
       }
       const f = j.feat || {}, nums = [], rows = [];
       const pr = (j.price || []).slice(-3), hs = (j.house || []).slice(-3);
-      if (pr.length) { const l = pr[pr.length - 1]; nums.push({ k: `개별공시지가(${l[0]}년)`, v: `㎡당 ${numKo(l[1])}원`, s: f.area ? `토지 면적 ${numKo(f.area)}㎡ 기준 땅값 합계 약 ${won(l[1] * f.area / 10000)}` : '' }); }
+      if (pr.length) { const l = pr[pr.length - 1]; nums.push({ k: `개별공시지가(${l[0]}년)`, v: `3.3㎡당 ${won(Math.round(l[1] * 3.3058 / 10000))}(㎡당 ${numKo(l[1])}원, 공식 기준)`, s: f.area ? `토지 면적 ${numKo(f.area)}㎡ 기준 땅값 합계 약 ${won(l[1] * f.area / 10000)}` : '' }); }
       if (hs.length) { const l = hs[hs.length - 1]; nums.push({ k: `개별주택가격(${l[0]}년)`, v: won(l[1] / 10000), s: '단독·다가구 주택의 땅+건물 공시가격(보유세·취득세 기준)' }); }
       if (f.jimok || f.zone) nums.push({ k: '지목·용도지역', v: [f.jimok, f.zone].filter(Boolean).join(' · '), s: [f.use && `이용 ${f.use}`, f.road && `도로 ${f.road}`, f.height && `지형 ${f.height}`, f.shape && `모양 ${f.shape}`].filter(Boolean).join(', ') });
-      pr.forEach(x => rows.push([`${x[0]}년 공시지가`, `㎡당 ${numKo(x[1])}원`]));
+      pr.forEach(x => rows.push([`${x[0]}년 공시지가`, `3.3㎡당 ${won(Math.round(x[1] * 3.3058 / 10000))}(㎡당 ${numKo(x[1])}원)`]));
       hs.forEach(x => rows.push([`${x[0]}년 개별주택가격`, won(x[1] / 10000)]));
       (j.rules || []).slice(0, 8).forEach(x => rows.push(['토지이용계획', `${x[0]}${x[1] ? `(${x[1]})` : ''}`]));
       const b = j.bld, sv = j.stdval;   // v113 건축물대장 표제부(큰 건물 한 동) · 건물 시가표준액 추정(상가·사무실·공장)
@@ -884,7 +884,7 @@
       const BL = buildable(f.zone, f.area);
       if (BL) { rows.push(['지을 수 있는 규모(법정 상한)', `${BL.zone} 건폐율 최대 ${BL.bcr}% · 용적률 최대 ${BL.far}%${BL.floor ? ` → 땅 ${numKo(BL.land)}㎡에 바닥면적 합계 최대 약 ${numKo(BL.floor)}㎡(건물 바닥 최대 약 ${numKo(BL.foot)}㎡)` : ''} — 시·군 조례·지구단위계획이 더 낮을 수 있어 토지이음에서 확인`]);
         rows.push(['대략 공사비', '자료 준비 중 — 공사비 흐름(건설공사비지수)은 공식 통계로 볼 수 있어요']); }
-      if (sv) nums.push({ k: `건물 시가표준액 추정(${sv.year}년 기준)`, v: won(sv.total / 10000), s: `㎡당 ${numKo(sv.per)}원 — 행정안전부 산정 기준(신축가격기준액 × 구조 ${sv.f.struct} × 용도 ${sv.f.use} × 위치 ${sv.f.loc} × 잔가율 ${sv.f.rest}), 층·승강기 등 가감산 빼고 계산한 추정이라 실제 고지와 다를 수 있어요` });
+      if (sv) nums.push({ k: `건물 시가표준액 추정(${sv.year}년 기준)`, v: won(sv.total / 10000), s: `3.3㎡당 ${won(Math.round(sv.per * 3.3058 / 10000))}(㎡당 ${numKo(sv.per)}원) — 행정안전부 산정 기준(신축가격기준액 × 구조 ${sv.f.struct} × 용도 ${sv.f.use} × 위치 ${sv.f.loc} × 잔가율 ${sv.f.rest}), 층·승강기 등 가감산 빼고 계산한 추정이라 실제 고지와 다를 수 있어요` });
       return { ok: true, value: { head: `${j.label || a.addr} 공적 정보`, nums, rows, many: !!j.many, miss: j.miss || [] },
         basis: [(j.stored && j.stored.length ? '집예보 저장 자료(국토교통부 공시) · ' : '') + '국토교통부 국가공간정보센터 토지특성·개별공시지가·개별주택가격·토지이용계획(브이월드)', b ? '국토교통부 건축HUB 건축물대장 표제부' : '', en ? '국토교통부 건축HUB 건물에너지정보' : '', sv ? '행정안전부 「지방세 시가표준액 조사·산정 기준」으로 계산한 추정 — 정확한 값은 위택스 시가표준액 조회' : '', j.many ? '같은 주소 후보가 여럿이라 첫 번째 필지 기준' : ''].filter(Boolean),
         asOf: j.asOf || '', src: [{ t: '토지이음(토지이용계획 원문 확인)', url: 'https://www.eum.go.kr/' }, { t: '부동산 공시가격 알리미', url: 'https://www.realtyprice.kr/' }].concat(sv ? [{ t: '위택스(건물 시가표준액 조회)', url: 'https://www.wetax.go.kr/' }] : []) };
@@ -938,7 +938,7 @@
     return { ok: true, value: { head: `미세먼지 측정값 — ${how}`, rows: rows.map(o => [X.airLine(D, o)]), license: X.KOGL.t, links: [{ t: '에어코리아 원문', href: 'https://www.airkorea.or.kr/' }] },
       basis: [`${X.AIR_SRC.t} 측정값 그대로(${X.KOGL.t}) — 한국환경공단이 확정하기 전 값이라 나중에 바뀔 수 있어요. 집예보가 평균이나 순위를 따로 계산하지 않아요`], asOf: airAsOf(D, rows), src: [X.AIR_SRC, X.KOGL] };
   }
-  TOOLS.public_stats = { t: '공식 통계(금리·부담·공사비·토지·산업단지·생활인구·음식점·상권 요약·분양가·전세보증 사고)', d: 'topic: bp 시·도 평균 분양가(평당, region 서울 등), jacc 전세보증 사고(구 또는 시·도), shop 상권 한 장 요약(가게 수·업종+음식점·카페 개업·폐업+생활인구, region 구), cofix 변동금리 기준 COFIX(신규취급액·잔액), hai 주택구입부담지수(소득 대비 집 사기 부담, 시·도), cci 건설공사비지수(재건축·신축 공사비 흐름), land 청년의 토지 소유현황(공개 자료 이름·기준연도 그대로 — 일반 토지 소유 통계 아님), kicox 산업단지 입주·가동 업체·고용(지방 일자리), live 서울 구별 낮·밤 생활인구(상가 상담), food 음식점·카페 개업·폐업 수(구별, 결과의 달 그대로), air 미세먼지 측정값(region 또는 station), ride 서울 지하철역 월 승하차(station 역 이름). region 에 시·도나 구 이름(없으면 전국). 통계 사실만 말하고 오른다·내린다는 말은 하지 마세요.',
+  TOOLS.public_stats = { t: '공식 통계(금리·부담·공사비·토지·산업단지·생활인구·음식점·상권 요약·분양가·전세보증 사고)', d: 'topic: bp 시·도 평균 분양가(3.3㎡당, region 서울), jacc 전세보증 사고(구 또는 시·도), shop 상권 한 장 요약(가게 수·업종+음식점·카페 개업·폐업+생활인구, region 구), cofix 변동금리 기준 COFIX(신규취급액·잔액), hai 주택구입부담지수(소득 대비 집 사기 부담, 시·도), cci 건설공사비지수(재건축·신축 공사비 흐름), land 청년의 토지 소유현황(공개 자료 이름·기준연도 그대로 — 일반 토지 소유 통계 아님), kicox 산업단지 입주·가동 업체·고용(지방 일자리), live 서울 구별 낮·밤 생활인구(상가 상담), food 음식점·카페 개업·폐업 수(구별, 결과의 달 그대로), air 미세먼지 측정값(region 또는 station), ride 서울 지하철역 월 승하차(station 역 이름). region에 시·도나 구 이름(없으면 전국). 통계 사실만 말하고 오른다·내린다는 말은 하지 마세요.',
     args: { topic: { type: 'enum', opts: ['cofix', 'hai', 'cci', 'land', 'kicox', 'live', 'food', 'shop', 'bp', 'jacc', 'air', 'ride'], req: 1 }, region: { type: 'str' }, code: { type: 'code' }, station: { type: 'str', max: 20 } },
     async run(a, E) {
       /* 분양가(bp)·전세보증 사고(jacc)는 동네 통계(region_stats — more.json) 자료: 12/16 실제 AI 시험에서 '서울 분양가 요즘 평당 얼마'·'강서구 전세사고'를 public_stats(bp·jacc)로 불러 인자 오류로 끝나던 것 → 같은 결과로 넘김 */

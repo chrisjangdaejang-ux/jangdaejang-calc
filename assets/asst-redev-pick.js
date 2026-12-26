@@ -122,7 +122,7 @@
   function tradeStatsTable(r,range) {
     const t=r.trades;
     const has=!!(t.hasSource && t.dongs.length);
-    return {cap:r.name+' · 기간별 거래량·대지지분 평당가',head:statHead,
+    return {cap:r.name+' · 기간별 거래량·대지지분 3.3㎡당 가격',head:statHead,
       rows:has?periodStats(t.rows,range.to).map(x=>formatStat(x,!t.full)):[], fold:has?1:0, foldLabel:'다른 기간 보기(3개월·6개월·1년)',
       note:has?'공개 자료 수록 계약 기준(직거래 포함). 단가는 건물 등이 포함된 실제 총 매매가 ÷ 계약별 대지지분 × 3.305785의 중간값(토지만의 독립 거래가·감정가는 아님). 미확인 대지지분은 제외하므로 단가 표본 수와 거래 건수는 다를 수 있어요. 공개 자료가 추가·정정되면 건수도 달라져요.':'공개 거래 이력 또는 정확한 법정동을 확인하지 못했어요.'};
   }

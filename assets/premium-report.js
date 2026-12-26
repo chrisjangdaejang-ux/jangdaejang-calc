@@ -57,9 +57,9 @@
     const ticks = [y0, (y0 + y1) / 2, y1].map(y => `<text x="${L - 6}" y="${sy(y) + 4}" text-anchor="end">${Math.round(y).toLocaleString()}</text><line x1="${L}" x2="${W - R}" y1="${sy(y)}" y2="${sy(y)}" stroke="#E5E8EB"/>`).join('');
     const xl = [0, Math.round(n / 2), n].map(i => `<text x="${sx(i)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === n ? 'end' : 'middle'}">${months && months[i] ? ym(months[i]) : ''}</text>`).join('');
     const lp = v[v.length - 1];
-    return `<svg class="pr-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 3년 평당가 흐름(만원)"><g font-size="11" fill="#6B7684">${ticks}${xl}</g>
+    return `<svg class="pr-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 3년 3.3㎡당 가격 흐름(만원)"><g font-size="11" fill="#6B7684">${ticks}${xl}</g>
       <path d="${d}" fill="none" stroke="#4338CA" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${sx(lp[0])}" cy="${sy(lp[1])}" r="4" fill="#4338CA"/></svg>
-      <p class="links" style="margin-top:2px">평당가(만원/3.3㎡), 국토교통부 실거래가 월별 중간값 · 거래 없는 달은 건너뜀</p>`;
+      <p class="links" style="margin-top:2px">3.3㎡당 가격(만원), 국토교통부 실거래가 월별 중간값 · 거래 없는 달은 건너뜀</p>`;
   }
 
   /* 미래가치 점수가 움직인 이유 — 무료 리포트 상세와 같은 '쉬운 말' 규칙(assets/plain-words.js) */
@@ -140,9 +140,9 @@
       </div>${f.fv != null ? `<div class="ring" aria-label="미래가치 ${f.fv}점"><b>${f.fv}</b><small>미래가치</small></div>` : ''}</div>
       <div class="pr-stats">
         <div><span>추정 시세</span><b>${fmtS(x.P)}</b><small>${x.stale ? '최근 3개월 거래 없음 · 마지막 거래 기준' : '최근 3개월 실거래 중간값'}</small></div>
-        <div><span>최근 6개월</span><b>${x.ch == null ? '-' : (x.ch >= 0 ? '+' : '') + (x.ch * 100).toFixed(1) + '%'}</b><small>평당가 변화</small></div>
+        <div><span>최근 6개월</span><b>${x.ch == null ? '-' : (x.ch >= 0 ? '+' : '') + (x.ch * 100).toFixed(1) + '%'}</b><small>3.3㎡당 가격 변화</small></div>
         <div><span>실거래</span><b>${x.n}건</b><small>자료 기간 거래 수</small></div>
-        <div><span>구 평균 대비</span><b>${x.rel == null ? '-' : (x.rel >= 0 ? `${Math.round(x.rel * 100)}% 낮음` : `${Math.round(-x.rel * 100)}% 높음`)}</b><small>평당가 기준</small></div>
+        <div><span>구 평균 대비</span><b>${x.rel == null ? '-' : (x.rel >= 0 ? `${Math.round(x.rel * 100)}% 낮음` : `${Math.round(-x.rel * 100)}% 높음`)}</b><small>3.3㎡당 가격 기준</small></div>
       </div></div>
       <div class="pr-sec" data-sec="trend"><h3>최근 3년 시세 흐름</h3>${chart(x.series, IX.months)}</div>
       <div class="pr-sec" data-sec="fv"><h3>미래가치 점수와 그 이유</h3>

@@ -146,7 +146,7 @@
     ['비교 거래 적음', '앞 1년 거래가 3건이 안 돼서, 이전 최고가와 견준 오름 폭이 지금 시세 변화를 말하기 어려운 신고가예요.'],
     ['직거래', '중개사 없이 당사자끼리 한 거래예요. 시세 판단에서 뺐어요.'],
     ['전세가율', '전셋값이 매맷값의 몇 %인지예요. 높을수록 매매가와 전세가 차이(갭)가 작아요.'],
-    ['평당가', '전용면적 3.3㎡(1평)당 가격이에요. 크기가 다른 집을 같은 기준으로 비교할 때 써요.'],
+    ['3.3㎡당 가격', '전용면적 3.3㎡(1평)당 가격이에요. 크기가 다른 집을 같은 기준으로 비교할 때 써요.'],
     ['미래가치 점수(참고)', '같은 시·도 아파트와 견줘 앞으로 2년 동안 평균보다 더 오를 쪽인지 나타낸 참고 점수예요. 시장 전체가 내리면 점수가 높아도 내릴 수 있어요.']
   ];
   const DISCLAIM = '이 리포트는 공개 자료를 정리한 참고 자료이며, 특정 매물 광고나 법정 서류인 중개대상물 확인·설명서를 대신하지 않아요.';
@@ -227,7 +227,7 @@
     const sub = [S.sido, S.gu, S.dong].filter(Boolean).join(' ') + ` · 전용 ${S.area}㎡`;
     const key = `<div class="pt-key">
       <div class="pv"><div class="k">시세(실거래)</div><div class="v">${tr.price ? wonS(tr.price) : '거래 없음'}</div><small>${tr.kind === 'last' ? `${ymK(tr.priceAt)} 마지막 거래` : `최근 3개월 실거래 중간값`}</small></div>
-      <div><div class="k">1년 변동</div><div class="v ${cls(tr.ch1)}">${pc(tr.ch1)}</div><small>평당가 기준</small></div>
+      <div><div class="k">1년 변동</div><div class="v ${cls(tr.ch1)}">${pc(tr.ch1)}</div><small>3.3㎡당 가격 기준</small></div>
       <div><div class="k">전세가율</div><div class="v">${S.jr.pct != null ? S.jr.pct + '%' : '–'}</div><small>${S.jr.at ? `${ymK(S.jr.at)} 기준` : '자료 없음'}</small></div>
       <div><div class="k">최근 1년 거래</div><div class="v">${S.y1.n}건</div><small>${S.y1.x ? `직거래 ${S.y1.x}건 포함 · ` : ''}신고가 ${S.y1.hi}건</small></div></div>`;
     const tagH = t => tags(t).map(x => `<span class="tg ${x[0]}">${esc(x[1])}</span>`).join('');

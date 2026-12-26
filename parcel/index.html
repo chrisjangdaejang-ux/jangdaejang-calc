@@ -123,7 +123,7 @@ thead th{background:#f1effa;font-size:13.5px;white-space:nowrap}tbody th{color:#
   add('용도지역', (ld && ld.zone) || o.zoneFromBld);
   if (b && (b.bc || b.vl)) add('건폐율 · 용적률', [b.bc ? nk1(b.bc) + '%' : '-', b.vl ? nk1(b.vl) + '%' : '-'].join(' · '));
   var lpLast = o.lp.length ? o.lp[o.lp.length - 1] : null;
-  if (lpLast) add('개별공시지가(' + lpLast[0] + ')', '㎡당 ' + nk(lpLast[1]) + '원');
+  if (lpLast) add('개별공시지가(' + lpLast[0] + ')', '3.3㎡당 ' + won(Math.round(lpLast[1] * 3.3058 / 10000)) + ' (㎡당 ' + nk(lpLast[1]) + '원, 공식 기준)');
   if (F.length) H.push(sec('s-facts', '한눈에 보기', '국토교통부 건축물대장·토지 공적 자료' + (o.asOf ? ' · ' + o.asOf.replace(/-/g, '.') + ' 조회' : ''), '<div class="facts">' + F.join('') + '</div>'));
   /* ② 이 건물 실거래(확정) */
   if (o.exact) {
@@ -145,7 +145,7 @@ thead th{background:#f1effa;font-size:13.5px;white-space:nowrap}tbody th{color:#
   if (LR.length) H.push(sec('s-land', '땅 정보', '국토교통부 토지특성·토지이용계획·건축물대장', table(null, LR) + bnd)); else H.push('<div id="bndWrap" hidden>' + sec('s-land', '필지 모양', '국토교통부 연속지적도', bnd) + '</div>');
   /* ④ 공시지가 연도별 */
   if (o.lp.length) {
-    var lpBody = (o.lp.length >= 2 ? chart(o.lp, function (v) { return nk(v) + '원'; }, '개별공시지가 연도별 ㎡당') : '') + table(['연도', '㎡당 공시지가', '전년 대비'], o.lp.slice().reverse().slice(0, 10).map(function (x, i, A) { var pr = A[i + 1]; return [x[0] + '년', nk(x[1]) + '원', pr ? (Math.round((x[1] / pr[1] - 1) * 1000) / 10) + '%' : '-']; }));
+    var lpBody = (o.lp.length >= 2 ? chart(o.lp, function (v) { return nk(v) + '원'; }, '개별공시지가 연도별 ㎡당') : '') + table(['연도', '㎡당 공시지가(공식 기준)', '전년 대비'], o.lp.slice().reverse().slice(0, 10).map(function (x, i, A) { var pr = A[i + 1]; return [x[0] + '년', nk(x[1]) + '원', pr ? (Math.round((x[1] / pr[1] - 1) * 1000) / 10) + '%' : '-']; }));
     var landA = (ld && ld.area) || (b && b.plat); if (landA && lpLast) lpBody += '<p class="note">대지 ' + area(landA) + ' × ' + nk(lpLast[1]) + '원 = 약 ' + won(Math.round(lpLast[1] * landA / 10000)) + '(세금 기준값 — 시세 아님)</p>';
     H.push(sec('s-lp', '개별공시지가 변화', '국토교통부 개별공시지가(매년 1월 1일 기준)', lpBody));
   }
@@ -175,8 +175,8 @@ thead th{background:#f1effa;font-size:13.5px;white-space:nowrap}tbody th{color:#
   if (la && hasJm) la = Object.assign({}, la, { rows: [] });
   if (la && (la.rows.length || la.series.length >= 2)) {
     var lb = '';
-    if (la.series.length >= 2) lb += '<p class="h2s"><b>' + esc(la.emd + ' ' + la.jimok) + ' 땅 ㎡당 가운데값(연도별)</b></p>' + chart(la.series.map(function (r) { return [r[0], r[2]]; }), function (v) { return nk(v) + '원'; }, la.emd + ' ' + la.jimok + ' 땅 연도별 ㎡당 가운데값');
-    if (la.rows.length) lb += table(['지목', '거래', '㎡당 가운데값', '3.3㎡당'], la.rows.map(function (r) { return [r.jimok, nk(r.n) + '건', nk(r.med) + '원', won(Math.round(r.med * 3.305785 / 10000))]; }), false) + '<p class="note">최근 3년 일반 거래(지분 거래 뺌) · ' + esc(la.emd) + ' 전체 묶음 숫자라 이 필지 값이 아니에요</p>';
+    if (la.series.length >= 2) lb += '<p class="h2s"><b>' + esc(la.emd + ' ' + la.jimok) + ' 땅 3.3㎡당 가운데값(연도별)</b></p>' + chart(la.series.map(function (r) { return [r[0], Math.round(r[2] * 3.3058)]; }), function (v) { return won(Math.round(v / 10000)); }, la.emd + ' ' + la.jimok + ' 땅 연도별 ㎡당 가운데값');
+    if (la.rows.length) lb += table(['지목', '거래', '3.3㎡당 가운데값', '㎡당'], la.rows.map(function (r) { return [r.jimok, nk(r.n) + '건', won(Math.round(r.med * 3.3058 / 10000)), nk(r.med) + '원']; }), false) + '<p class="note">최근 3년 일반 거래(지분 거래 뺌) · ' + esc(la.emd) + ' 전체 묶음 숫자라 이 필지 값이 아니에요</p>';
     H.push(sec('s-landarea', la.emd + ' 땅 거래 흐름', '국토교통부 토지 매매 실거래를 읍·면·동 × 지목으로 묶은 숫자예요' + (la.to ? ' · ' + dKo(la.to) + '까지' : ''), lb));
   }
   if (o.est) H.push(sec('s-est', '지금 시세 추정', '위 주변 거래로 계산한 범위예요 — 이 필지의 실거래가 아니에요', (o.summary ? '<p>' + esc(o.summary).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>') + '</p>' : '') + table(['방법', '계산', '추정 금액'], o.est.rows, true), 'sec-area'));

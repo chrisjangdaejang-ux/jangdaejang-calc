@@ -150,14 +150,16 @@
     return n.toLocaleString('ko-KR') + '원';
   }
   /** ㎡당 원 → '㎡당 12만 원(평당 40만 원)' */
-  function perM2(v) { return '㎡당 ' + won(v) + '(평당 ' + won(v * PY) + ')'; }
+  /* 대표 12/26 13:03: 단가는 3.3㎡당 먼저, ㎡당은 괄호(assets/unit-py.js 와 같은 계산) */
+  function perM2(v) { return '3.3㎡당 ' + won(v * PY) + '(㎡당 ' + won(v) + ')'; }
+  function perPy(v) { return '3.3㎡당 ' + won(v * PY); }
   function pct(r) { return r == null ? '-' : (Math.round(r * 1000) / 10) + '%'; }
   function times(x) { return (x >= 10 ? Math.round(x) : Math.round(x * 10) / 10) + '배'; }
   function span(a, b) { return a === b ? label(a) : label(a) + '~' + (a.slice(0, 4) === b.slice(0, 4) ? (+b.slice(4)) + '월' : label(b)); }
   function num(v) { v = String(v == null ? '' : v).replace(/[^0-9.]/g, ''); return v ? Number(v) : 0; }
 
   var API = { pjN: pjN, pjSay: pjSay, MIN_N: MIN_N, PY: PY, ymAdd: ymAdd, months: months, shareStat: shareStat, ruralStat: ruralStat, trend: trend, trendLine: trendLine, RURAL: RURAL, flags: flags, monthBars: monthBars, yearBars: yearBars,
-    pickStats: pickStats, compare: compare, findPlace: findPlace, barsSvg: barsSvg, label: label, esc: esc, won: won, perM2: perM2, pct: pct, times: times, span: span, num: num };
+    pickStats: pickStats, compare: compare, findPlace: findPlace, barsSvg: barsSvg, label: label, esc: esc, won: won, perM2: perM2, perPy: perPy, pct: pct, times: times, span: span, num: num };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   if (root) root.JDJ_LAND = API;
 })(typeof window !== 'undefined' ? window : null);

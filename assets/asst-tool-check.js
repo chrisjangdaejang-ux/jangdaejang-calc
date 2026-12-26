@@ -28,13 +28,15 @@
     return { ok: true, value: { apt: d.apt, dong: d.dong, area: X.area, price: a.price, verdict: dw.text || '비교할 거래가 없어요', dir: dw.dir || '', diff_pct: r && r.diff != null ? Math.round(r.diff * 1000) / 10 : null,
         base: r ? r.base : null, n: r ? r.n : 0, from: r ? r.from : '', to: r ? r.to : '', lo: r ? r.lo : null, hi: r ? r.hi : null, rank: r ? CK.rankText(r, a.price) : '', scope: X.scope,
         floor_adj: r && r.ff && r.ff.ok ? r.ff.factor : null, latest: X.latest ? { date: X.latest.d, amt: X.latest.amt, area: X.latest.area, floor: X.latest.floor } : null, direct_n: X.directDeals.length },
-      basis: r ? [`${CK.ymLabel(r.from)}~${CK.ymLabel(r.to)} 계약 ${r.n}건 ㎡당 중간값 × 전용 ${X.area}㎡ = 비교 기준 ${won(r.base)}${r.ff && r.ff.ok ? `(층 보정 ${r.ff.factor.toFixed(3)}배)` : ''}`, X.scope === 'similar' ? '이 평형 거래가 적어 비슷한 평형(전용 ±15%)까지 합쳤어요' : X.scope === 'near' ? '이 단지 거래가 적어 같은 동 같은 평형대 다른 단지 거래로 비교했어요' : ''].filter(Boolean) : ['최근 12개월 이 평형 매매가 없어요'],
+      basis: r ? [`${CK.ymLabel(r.from)}~${CK.ymLabel(r.to)} 계약 ${r.n}건 전용 3.3㎡당 중간값 ${won(Math.round(r.ppm * UPY))} × 전용 ${X.area}㎡(${pyOf(X.area)}평) = 비교 기준 ${won(r.base)}${r.ff && r.ff.ok ? `(층 보정 ${r.ff.factor.toFixed(3)}배)` : ''}`, X.scope === 'similar' ? '이 평형 거래가 적어 비슷한 평형(전용 ±15%)까지 합쳤어요' : X.scope === 'near' ? '이 단지 거래가 적어 같은 동 같은 평형대 다른 단지 거래로 비교했어요' : ''].filter(Boolean) : ['최근 12개월 이 평형 매매가 없어요'],
       asOf: r ? `${CK.ymLabel(r.from)}~${CK.ymLabel(r.to)} 실거래` : '', assume: ['직거래는 비교에서 빼요', '호가가 아닌 실거래와 비교해요'], src: [{ t: '국토교통부 아파트 매매 실거래가', url: 'https://rt.molit.go.kr/' }], screen: 'check/' };
   }
   /* ───────── 빌라·오피스텔·상가·토지(12/26 대표 '화면은 있는데 AI 가 못 부르는 통계' — 매물 가격 확인 화면 evalBld·evalComm·evalLand 와 같은 함수) ───────── */
   const LD_ = E => (E && E.LD) || root.JDJ_LAND || req('./land-core.js');
   const CB_ = E => (E && E.CBLD) || root.JDJ_CBLD || req('./comm-bldg.js');
   const ADT_ = E => (E && E.ADT) || root.JDJ_ADATA || req('./asst-data-tools.js');
+  const UPY = 3.3058, pyOf = a => Math.round(a / UPY * 10) / 10;   // 3.3㎡당(대표 12/26 13:03 — assets/unit-py.js 와 같은 계산)
+  const wonPy = w => { const v = w * UPY; return v >= 1e4 ? won(Math.round(v / 1e4)) : `${(Math.round(v / 100) * 100).toLocaleString('ko-KR')}원`; };
   const ymL = ym => { ym = String(ym || ''); return ym.length >= 6 ? `${ym.slice(0, 4)}.${ym.slice(4, 6)}` : ''; };
   const nz = t => String(t || '').replace(/\s|아파트|오피스텔|빌라|\(.*?\)/g, '').toLowerCase();
   const KO = { villa: '빌라', offi: '오피스텔', comm: '상가·건물', land: '토지' };
@@ -61,15 +63,15 @@
       const LD = LD_(E); if (!LD || !LD.pickStats) return { ok: false, why: 'nodata' };
       const emds = Object.keys(doc.e || {}), emd = emds.find(x => x === dong) || emds.find(x => dong && (x.indexOf(dong) === 0 || dong.indexOf(x) === 0)) || '';
       if (!emd) return { ok: false, why: 'need', need: ['dong'], ask: { key: 'dong', t: '어느 읍·면·동 땅인가요?', why: '이걸 여쭤보는 이유: 같은 읍·면·동 같은 지목 거래와 견줘요(번지는 없어도 돼요)' } };
-      if (!(a.area > 0)) return { ok: false, why: 'need', need: ['area'], ask: { key: 'area', t: '땅 면적(㎡ 또는 평)은 얼마인가요?', why: '이걸 여쭤보는 이유: ㎡당 가격으로 견줘요' } };
+      if (!(a.area > 0)) return { ok: false, why: 'need', need: ['area'], ask: { key: 'area', t: '땅 면적(㎡ 또는 평)은 얼마인가요?', why: '이걸 여쭤보는 이유: 3.3㎡당 가격으로 견줘요' } };
       const pj = Object.assign({}, doc.pj || {}, (doc.e[emd] && doc.e[emd].pj) || {}), ks = Object.keys(pj), jw = String(a.jimok || '').replace(/지$/, '');
       const jm = ks.find(k => k === String(a.jimok || '')) || ks.find(k => k === jw) || (/대지|^대$/.test(String(a.jimok || '')) && ks.includes('대') ? '대' : '') || ks.sort((x, y) => ((pj[y] || [0])[0]) - ((pj[x] || [0])[0]))[0];
       const per = a.price * 10000 / a.area, ps = LD.pickStats(doc, emd, jm), cmp = LD.compare(ps.st, per);
       const POS = { low: '주변 거래 가운데 값보다 낮은 편', mid: '주변 거래의 보통 범위(아래 25%~위 25% 사이)', p75: '주변 거래 위 25% 안(비싼 편)', p90: '주변 거래 위 10%보다 더 비싸요' };
       const where = ps.scope === 'emd' ? emd : `${doc.n || R.name} 전체`, nSay = ps.st ? (LD.pjSay ? LD.pjSay(doc, ps.st) : `일반 거래 ${ps.st[0]}건`) : '';
       return out('land', `${doc.n || R.name} ${emd} · ${jm} · ${a.area}㎡`, a.price, cmp ? { diff: cmp.mult - 1 } : null, { CK, cmpWord: '주변 거래 가운데 값', rank: false,
-        v: { emd, jimok: jm, per_m2: Math.round(per), median_m2: ps.st ? ps.st[2] : null, position: cmp ? POS[cmp.pos] : '', scope: ps.scope === 'sgg' ? `${emd} 거래가 적어 ${doc.n || R.name} 전체 ${jm} 거래로 견줌` : '' },
-        basis: cmp ? [`제시 가격 ㎡당 ${LD.won(per)} · 주변 거래 가운데 값 ㎡당 ${LD.won(ps.st[2])}(${where} ${jm} ${nSay})`, POS[cmp.pos]] : [`${where} ${jm} 거래가 적어 가운데 값을 내지 않았어요`],
+        v: { emd, jimok: jm, per_py: Math.round(per * UPY), median_py: ps.st ? Math.round(ps.st[2] * UPY) : null, per_m2: Math.round(per), median_m2: ps.st ? ps.st[2] : null, unit_note: '단가는 3.3㎡당(원)으로 말하고 ㎡당은 공식 기준으로 괄호에', position: cmp ? POS[cmp.pos] : '', scope: ps.scope === 'sgg' ? `${emd} 거래가 적어 ${doc.n || R.name} 전체 ${jm} 거래로 견줌` : '' },
+        basis: cmp ? [`제시 가격 3.3㎡당 ${wonPy(per)}(㎡당 ${LD.won(per)}) · 주변 거래 가운데 값 3.3㎡당 ${wonPy(ps.st[2])}(㎡당 ${LD.won(ps.st[2])}, ${where} ${jm} ${nSay})`, POS[cmp.pos]] : [`${where} ${jm} 거래가 적어 가운데 값을 내지 않았어요`],
         asOf: `${ymL(doc.pfrom || doc.from)}~${ymL(doc.to)} 계약 토지 실거래`, assume: ['번지 없이 읍·면·동·지목 단위로 견줘요 — 도로·모양·용도지역에 따라 같은 지목도 값이 크게 달라요'], src: '국토교통부 토지 매매 실거래가' });
     }
     if (kind === 'comm') {
@@ -79,12 +81,12 @@
       const dn = b ? b.dong : (doc.dong || []).map(x => x[0]).find(x => x === dong) || '';
       const C = CK.commEval({ doc, k, dn, to: String(doc.to || ''), area: a.area, price: a.price, unit: b ? b.u : null });
       const nm = b ? `${b.name ? b.name + ' ' : ''}${b.dong} ${b.jibun} 건물` : (C && C.where === 'dong' ? dn : `${R.name || ''} 전체`), s0 = C && C.s;
-      return out('comm', `${R.name || ''} ${nm} · ${k === 'g' ? '건물 한 채(대지 ㎡당)' : '상가·사무실 한 칸(전용 ㎡당)'} · ${a.area}㎡`.trim(), a.price, C && C.r, { CK,
-        v: { bldg: b ? { dong: b.dong, jibun: b.jibun, name: b.name || '' } : null, per_m2: C ? Math.round(C.per) : null, base_m2: s0 ? Math.round(s0.ppm) : null, from: s0 ? s0.from : '', to: s0 ? s0.to : '', where: C ? C.where : '',
+      return out('comm', `${R.name || ''} ${nm} · ${k === 'g' ? '건물 한 채(대지 3.3㎡당)' : '상가·사무실 한 칸(전용 3.3㎡당)'} · ${a.area}㎡`.trim(), a.price, C && C.r, { CK,
+        v: { bldg: b ? { dong: b.dong, jibun: b.jibun, name: b.name || '' } : null, per_py: C ? Math.round(C.per * UPY) : null, base_py: s0 ? Math.round(s0.ppm * UPY) : null, from: s0 ? s0.from : '', to: s0 ? s0.to : '', where: C ? C.where : '',
           /* 비교 범위를 답에 그대로(12/26 — 그 건물 호실 696건을 AI 가 '좌동 696건'이라 말하던 것) */
           scope_say: s0 ? (C.where === 'bldg' && b ? `이 건물(${b.dong} ${b.jibun}${b.name ? ' ' + b.name : ''}) 호실 거래 ${s0.n}건` : C.where === 'dong' ? `${dn} 전체 상가·사무실 호실 거래 ${s0.n}건` : `${R.name || ''} 전체 상가·사무실 호실 거래 ${s0.n}건`) : '',
           use: s0 ? '비교 범위는 scope_say 그대로 말하세요(건물 거래를 동 거래라고 하지 않기)' : '' },
-        basis: s0 ? [`매물 ㎡당 ${won(Math.round(C.per))} · 비교 기준 ㎡당 ${won(Math.round(s0.ppm))}(${nm} ${ymL(s0.from)}~${ymL(s0.to)} 계약 ${s0.n}건 ㎡당 중간값, 지분 거래 제외·직거래 포함)`] : ['같은 종류 매매 실거래가 없어 비교하지 않았어요'],
+        basis: s0 ? [`매물 3.3㎡당 ${won(Math.round(C.per * UPY))} · 비교 기준 3.3㎡당 ${won(Math.round(s0.ppm * UPY))}(${nm} ${ymL(s0.from)}~${ymL(s0.to)} 계약 ${s0.n}건 3.3㎡당 중간값, 지분 거래 제외·직거래 포함)`] : ['같은 종류 매매 실거래가 없어 비교하지 않았어요'],
         asOf: s0 ? `${ymL(s0.from)}~${ymL(s0.to)} 계약 상업업무용 실거래` : '', assume: ['층·용도·도로 접면에 따라 차이가 커요'], src: '국토교통부 상업업무용 부동산 매매 실거래가' });
     }
     /* 빌라·오피스텔: 건물 이름 또는 지번(같은 동) */
@@ -97,7 +99,7 @@
     return out(kind, `${R.name || ''} ${u.d} ${u.n} · 전용 ${B.area}㎡${a.floor ? ' · ' + a.floor + '층' : ''}`, a.price, r, { CK,
       v: { bldg: { dong: u.d, name: u.n, jibun: u.j || '' }, area: B.area, area_guess: B.ag ? `전용면적을 말하지 않아 가격이 가장 가까운 전용 ${B.ag.area}㎡로 봤어요(이 건물 면적 ${B.ag.all.join('·')}㎡)` : '', from: r ? r.from : '', to: r ? r.to : '', scope: B.scope === 'dong' ? `이 건물 거래가 적어 ${u.d} 비슷한 면적(±20%) ${KO[kind]} 거래로 견줌` : '',
         jeonse: B.jeon || null, jeonse_ratio_pct: B.jeon && a.price ? Math.round(B.jeon / a.price * 100) : null },
-      basis: r ? [`${ymL(r.from)}~${ymL(r.to)} 계약 ${r.n}건 ㎡당 중간값 ${won(Math.round(r.ppm))} × 전용 ${B.area}㎡ = 비교 기준 ${won(r.base)}`].concat(r.months > 6 && B.scope !== 'dong' ? [`최근 6개월 거래가 ${CK.MIN_DEALS}건이 안 돼 ${r.months}개월로 넓혔어요`] : []) : [`이 건물·같은 동 비슷한 면적 매매 실거래가 최근 ${isO ? 12 : 36}개월 동안 없어요`],
+      basis: r ? [`${ymL(r.from)}~${ymL(r.to)} 계약 ${r.n}건 전용 3.3㎡당 중간값 ${won(Math.round(r.ppm * UPY))} × 전용 ${B.area}㎡(${pyOf(B.area)}평) = 비교 기준 ${won(r.base)}`].concat(r.months > 6 && B.scope !== 'dong' ? [`최근 6개월 거래가 ${CK.MIN_DEALS}건이 안 돼 ${r.months}개월로 넓혔어요`] : []) : [`이 건물·같은 동 비슷한 면적 매매 실거래가 최근 ${isO ? 12 : 36}개월 동안 없어요`],
       asOf: r ? `${ymL(r.from)}~${ymL(r.to)} 실거래` : '', assume: ['직거래는 비교에서 빼요', '호가가 아닌 실거래와 비교해요'], src: `국토교통부 ${isO ? '오피스텔' : '연립·다세대'} 매매 실거래가` });
   }
   const DEFS = { price_check: { t: '매물 가격 확인(최근 실거래 대비 높은지·낮은지 — 매물 가격 확인 화면과 같은 계산)', d: '\'○○ 매물 N억 적당해·싼 거야\'는 종류와 상관없이 이 도구 먼저(화면 매물 가격 확인과 같은 숫자). kind apt(기본)·villa·offi·comm 상가·land 토지. apt: danji(danji_find 결과)·price 필수. villa·offi: region 시·군·구·dong·name 건물 이름 또는 지번·price. comm: region·dong·name 지번이나 건물 이름(구분상가)·area 전용㎡·price, ctype bldg 면 건물 한 채(대지㎡). land: region·dong 읍·면·동·jimok(대·전·답·임야…)·area ㎡·price — 번지 없어도 돼요. floor 층 선택.',

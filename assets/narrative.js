@@ -5,7 +5,7 @@
    - 문장 규칙(tools/narrative-test.js 로 강제): 문장마다 주어+숫자+비교 기준+의미, 전문 용어 금지 또는 즉시 풀이,
      0에 가까운 값은 '비슷해요', 확인 안 된 숫자는 문장 생략, 같은 통계 반복 금지, 방어적 면책 금지.
    window.JDJ_NAR = { build(f, c), html(N, o), bind(root, o), lint(N) }
-     c = { apt, dong, code, band, area, IX, EV(evidence.json), MH(model_h.json), SP(supply.json), PL(JDJ_PLAIN), year, s(이 평형 월별 평당가, IX.months 와 같은 길이), regionUsed }
+     c = { apt, dong, code, band, area, IX, EV(evidence.json), MH(model_h.json), SP(supply.json), PL(JDJ_PLAIN), year, s(이 평형 월별 3.3㎡당 가격, IX.months 와 같은 길이), regionUsed }
      N = { head, gap, lines:[{k, t(요약 한 줄), d:[사실, 비교, 과거 사례, 그래서](빈 칸 생략), pro:{rows, per, chart}}] } */
 (function (root) {
   'use strict';
@@ -56,7 +56,7 @@
   }
   const VR = m => !!(m && m.ok);
   /* 용어 풀이: 한 묶음(요약 전체 / 펼친 문단 하나) 안에서 처음 나올 때만 */
-  const GL = { '%p': '%p(두 상승률의 차이)', '전세가율': '전세가율(집값 대비 전셋값 비율)', '평당': '평당(전용 3.3㎡당)' };
+  const GL = { '%p': '%p(두 상승률의 차이)', '전세가율': '전세가율(집값 대비 전셋값 비율)', '3.3㎡당': '3.3㎡당(전용면적 1평 기준)' };
   /* 용어 풀이는 괄호 대신 화면에서 점선+누르면 설명 상자(plain-words.js tipDom) — 문장에는 용어만 */
   function glosser() { return t => t; }
   /* 두 비율 차이(%p) 문구: 0.2%p 미만은 '비슷하게' */
@@ -162,7 +162,7 @@
         const flat = Math.abs(v) < 0.01;
         const s0 = flat ? `최근 6개월 시세가 ${pctSg(v)}로 그 전 6개월과 비슷해요` : `최근 6개월 시세가 그 전 6개월보다 ${pctAbs(v)} ${v > 0 ? '올랐어요' : '내렸어요'}`;
         const w = where('mom', '상승 폭');
-        return { sum: s0 + (w ? `(${w})` : ''), fact: `${A} 최근 6개월 ${G('평당')} 시세가 그 전 6개월보다 ${flat ? `${pctSg(v)}로 비슷해요` : `${pctAbs(v)} ${v > 0 ? '올랐어요' : '내렸어요'}`}.`,
+        return { sum: s0 + (w ? `(${w})` : ''), fact: `${A} 최근 6개월 ${G('3.3㎡당')} 시세가 그 전 6개월보다 ${flat ? `${pctSg(v)}로 비슷해요` : `${pctAbs(v)} ${v > 0 ? '올랐어요' : '내렸어요'}`}.`,
           cmp: [gm('mom') != null ? `같은 기간 ${SG} 단지 중간값은 ${pctSg(gm('mom'))}예요.` : '', w ? `${SD} 단지 전체와 비교하면 상승 폭이 ${w.replace(`${SD} 단지 중 상승 폭 `, '')}에 들어요.` : ''].filter(Boolean).join(' '), ev: 'mom', cond: `최근 6개월 상승 폭이 ${Q5[qb('mom')] || ''}` };
       }
       case 'jr': {
@@ -175,7 +175,7 @@
       case 'rel': {
         const v = WF.rel ? WF.rel[0] : null; if (v == null) return null;
         const t = Math.abs(v) < 0.03 ? `${SG} 전체 시세와 비슷해요` : `${SG} 전체 시세보다 ${Math.round(Math.abs(v) * 100)}% ${v > 0 ? '비싸요' : '싸요'}`;
-        return { sum: `${G('평당')} 시세가 ${t}`, fact: `${A} ${G('평당')} 시세가 ${t}.`, cmp: where('rel', '구 안 가격 수준') ? `${J(where("rel", "구 안 가격 수준"), "이에요", "예요")}.` : '', ev: 'rel', cond: `같은 구 안 가격 수준이 ${Q5[qb('rel')] || ''}` };
+        return { sum: `${G('3.3㎡당')} 시세가 ${t}`, fact: `${A} ${G('3.3㎡당')} 시세가 ${t}.`, cmp: where('rel', '구 안 가격 수준') ? `${J(where("rel", "구 안 가격 수준"), "이에요", "예요")}.` : '', ev: 'rel', cond: `같은 구 안 가격 수준이 ${Q5[qb('rel')] || ''}` };
       }
       case 'dd': {
         const v = wfv('dd', f.dd); if (v == null) return null;
@@ -410,9 +410,9 @@
     const factOf = k => {
       const F = k === 'rc' ? null : unitFact(k, cx, t => t);
       if (k === 'rc') {
-        if (!P || !P.pk || P.pkIsNow) return P && P.pkIsNow ? { t: '최근 3년 최고 시세 수준', fact: `${A} 지금 ${'평당'} 시세가 최근 3년 중 가장 높은 수준이에요(${ymKo(P.at)} ${won(P.now)}).` } : null;
+        if (!P || !P.pk || P.pkIsNow) return P && P.pkIsNow ? { t: '최근 3년 최고 시세 수준', fact: `${A} 지금 3.3㎡당 시세가 최근 3년 중 가장 높은 수준이에요(${ymKo(P.at)} ${won(P.now)}).` } : null;
         const pc = Math.round(P.now / P.pk * 100);
-        return { t: `최근 3년 최고 시세의 ${pc}%까지 회복`, fact: `${A} 지금 ${'평당'} 시세가 ${won(P.now)}으로, 최근 3년 최고였던 ${ymKo(P.pkAt)}(${won(P.pk)})의 ${pc}%예요.` };
+        return { t: `최근 3년 최고 시세의 ${pc}%까지 회복`, fact: `${A} 지금 3.3㎡당 시세가 ${won(P.now)}으로, 최근 3년 최고였던 ${ymKo(P.pkAt)}(${won(P.pk)})의 ${pc}%예요.` };
       }
       if (k === 'rail') {
         const RL = f.rl; if (!RL || RL.x) return null;
@@ -640,7 +640,7 @@
       const times = SR.mom > 0 && R.mom / SR.mom >= 1.8 ? `의 약 ${Math.round(R.mom / SR.mom)}배` : '';
       const sum = `${SG} 전체 시세가 최근 1년 ${r1(R.mom)}% ${R.mom >= 0 ? '올라' : '내려'}` + (SR.mom != null ? ` ${SD} ${UNIT} 중간값(${r1(SR.mom)}%)${times || (hiMom ? '보다 높아요' : '보다 낮아요')}` : '')
         + ` — 그래서 앞으로 2년 ${SG} 흐름은 ${rp.text}로 ${dn ? '약한' : '강한'} 편이에요.`;
-      const fact = `${SG} 아파트 ${G('평당')} 시세는 최근 1년 ${r1(R.mom)}% ${R.mom >= 0 ? '올랐어요' : '내렸어요'}` + (R.jr != null ? `. ${SG} 전체 ${G('전세가율')}은 ${r1(R.jr)}%예요.` : '.');
+      const fact = `${SG} 아파트 ${G('3.3㎡당')} 시세는 최근 1년 ${r1(R.mom)}% ${R.mom >= 0 ? '올랐어요' : '내렸어요'}` + (R.jr != null ? `. ${SG} 전체 ${G('전세가율')}은 ${r1(R.jr)}%예요.` : '.');
       const cmp = SR.mom != null ? `${SD} ${rp.n}개 ${UNIT}의 중간값은 1년 상승률 ${r1(SR.mom)}%` + (SR.jr != null && R.jr != null ? `, 전세가율 ${r1(SR.jr)}%예요. ${J(SG, '은', '는')} 상승률이 ${r1(R.mom - SR.mom)}${G('%p')} ${R.mom > SR.mom ? '높고' : '낮고'}, 전세가율은 ${r1(R.jr - SR.jr)}%p ${R.jr > SR.jr ? '높아요' : '낮아요'}.` : `예요. ${J(SG, '은', '는')} ${r1(R.mom - SR.mom)}${G('%p')} ${R.mom > SR.mom ? '높아요' : '낮아요'}.`) : '';
       /* 과거 사례 문장은 순위 화면·지도 구 카드와 같은 공용 guPast */
       const gp = w3k.has('gmom') ? null : guPast(Object.assign({}, c, { unit: UNIT === '구' ? '구' : '시·군·구' }), 'mom', !dn), e = gp ? gp.e : null, past = gp ? gp.t : '';
@@ -687,10 +687,10 @@
       const parts = [];
       if (vsGu != null) parts.push(Math.abs(vsGu) < 0.03 ? `${SG} 전체 시세와 비슷하고` : `${SG} 전체 시세보다 ${Math.round(Math.abs(vsGu) * 100)}% ${vsGu > 0 ? '비싸고' : '싸고'}`);
       if (vsPk != null) parts.push(P.pkIsNow ? '최근 3년 중 가장 높은 값이에요' : `최근 3년 최고였던 ${ymKo(P.pkAt)}보다 ${r1(-vsPk * 100)}% 낮아요`);
-      const sum = `${Gs('평당')} ${won(P.now)}으로 ${parts.join(', ')}` + (lg != null ? (lead ? `. ${c.dong} 대장 단지예요.` : `. ${c.dong} 대장 ${f.ln || '단지'}보다 ${Math.round((1 - lg) * 100)}% 낮아요.`) : '.');
+      const sum = `${Gs('3.3㎡당')} ${won(P.now)}으로 ${parts.join(', ')}` + (lg != null ? (lead ? `. ${c.dong} 대장 단지예요.` : `. ${c.dong} 대장 ${f.ln || '단지'}보다 ${Math.round((1 - lg) * 100)}% 낮아요.`) : '.');
       const area = c.area || null;
-      const fact = `${c.apt} ${c.band || ''} ${G('평당')} 시세는 ${ymKo(P.at)} 기준 ${won(P.now)}이에요` + (area ? `(전용 ${area}㎡ 한 채 약 ${won(Math.round(P.now * area / 3.3058 / 100) * 100)}).` : '.');
-      const cmp = [P.gu ? `${SG} 아파트 전체 ${G('평당')} 시세는 ${won(P.gu)}` + (P.sd ? `, ${SD} ${P.nsd}개 ${UNIT} 중간값은 ${J(won(P.sd), '이에요', '예요')}.` : '이에요.') : '',
+      const fact = `${c.apt} ${c.band || ''} ${G('3.3㎡당')} 시세는 ${ymKo(P.at)} 기준 ${won(P.now)}이에요` + (area ? `(전용 ${area}㎡ 한 채 약 ${won(Math.round(P.now * area / 3.3058 / 100) * 100)}).` : '.');
+      const cmp = [P.gu ? `${SG} 아파트 전체 ${G('3.3㎡당')} 시세는 ${won(P.gu)}` + (P.sd ? `, ${SD} ${P.nsd}개 ${UNIT} 중간값은 ${J(won(P.sd), '이에요', '예요')}.` : '이에요.') : '',
         P.pk && !P.pkIsNow ? `${c.apt}의 최근 3년 최고 시세는 ${ymKo(P.pkAt)} ${J(won(P.pk), '이었어요', '였어요')}.` : '',
         lg != null && !lead ? `${c.dong} 대장 단지 ${f.ln || ''}는 같은 평형 기준 ${c.apt}보다 ${Math.round((1 / lg - 1) * 100)}% 비싸요.` : ''].filter(Boolean).join(' ');
       let past = '', e = null;
@@ -972,7 +972,7 @@
   }
 
   /* ---------- 빌라·재개발 villa/ ----------
-     c = { b(건물), zones(구 안 모든 구역), dm(동별 대지지분 평당가 중간값 {m, c}), dongB(같은 동 건물들), sgg, year(올해), ym(자료 끝 YYYYMM), PL } */
+     c = { b(건물), zones(구 안 모든 구역), dm(동별 대지지분 3.3㎡당 가격 중간값 {m, c}), dongB(같은 동 건물들), sgg, year(올해), ym(자료 끝 YYYYMM), PL } */
   const REL = ['구역 안', '구역 대표 지번', '같은 동 구역', '같은 동 구역 밖'];
   function villa(c) {
     const b = c.b, Z = c.zones || [], nm = b.n && !/^\(?[\d\-]+\)?$/.test(b.n) ? b.n : `${b.d} ${b.j} 건물`, A = J(nm, '은', '는'), SG = c.sgg, D = b.d;
@@ -997,7 +997,7 @@
     else if (allOut) head = `${A} 같은 동 정비구역 ${(b.z || []).length}곳의 공식 경계 밖이에요.`;
     else head = `${A} 같은 동에 연결된 재개발 정비구역이 0곳이에요.`;
     let land = null;
-    if (ppOk && dmm && dmm.m > 0) { const dv = b.pp / dmm.m - 1; land = [`대지지분 평당가 ${manS(b.pp)} 원은 ${D} 빌라 중간값` + (Math.abs(dv) < 0.02 ? '과 비슷하' : `보다 ${Math.round(Math.abs(dv) * 100)}% ${dv > 0 ? '비싸' : '싸'}`), Math.abs(dv) < 0.02 ? '비슷해요' : dv > 0 ? '비싸요' : '싸요']; }
+    if (ppOk && dmm && dmm.m > 0) { const dv = b.pp / dmm.m - 1; land = [`대지지분 3.3㎡당 가격 ${manS(b.pp)} 원은 ${D} 빌라 중간값` + (Math.abs(dv) < 0.02 ? '과 비슷하' : `보다 ${Math.round(Math.abs(dv) * 100)}% ${dv > 0 ? '비싸' : '싸'}`), Math.abs(dv) < 0.02 ? '비슷해요' : dv > 0 ? '비싸요' : '싸요']; }
     if (land && age != null) head += ` ${land[0]}고, ${b.y}년에 지은 ${age}년 된 건물이에요.`;
     else if (land) head += ' ' + land[0].replace(/(비슷하|비싸|싸)$/, land[1]) + '.';
     else if (age != null) head += ` ${b.y}년에 지은 ${age}년 된 건물이에요.`;
@@ -1020,10 +1020,10 @@
     if (ppOk && dmm && dmm.m > 0) {
       const dv = b.pp / dmm.m - 1, same = Math.abs(dv) < 0.02;
       const all = (c.allB || []).filter(x => x.pp > 0 && x.l > 0 && !(x.l > x.a * 4)).map(x => x.pp), gm = all.length >= 5 ? median(all) : null;
-      const t = `대지지분 평당가 ${manS(b.pp)} 원 — ${D} 빌라 중간값(${manS(dmm.m)} 원, ${n0(dmm.c)}건)${same ? '과 비슷해요.' : `보다 ${Math.round(Math.abs(dv) * 100)}% ${dv > 0 ? '비싸요' : '싸요'}.`}`;
-      const fact = `${A} 최근 거래가 ${won(b.p)}, 대지권 ${r1(b.l)}㎡(${r1(b.l / 3.3058)}평)라 대지지분 평당가가 ${manS(b.pp)} 원이에요.`;
+      const t = `대지지분 3.3㎡당 가격 ${manS(b.pp)} 원 — ${D} 빌라 중간값(${manS(dmm.m)} 원, ${n0(dmm.c)}건)${same ? '과 비슷해요.' : `보다 ${Math.round(Math.abs(dv) * 100)}% ${dv > 0 ? '비싸요' : '싸요'}.`}`;
+      const fact = `${A} 최근 거래가 ${won(b.p)}, 대지권 ${r1(b.l)}㎡(${r1(b.l / 3.3058)}평)라 대지지분 3.3㎡당 가격가 ${manS(b.pp)} 원이에요.`;
       const zi = z0 && z0.pin && z0.pout && z0.pin[0] && z0.pout[0] ? z0 : null;
-      const cmp = [`${D} 빌라 최근 12개월 ${n0(dmm.c)}건의 대지지분 평당가 중간값은 ${manS(dmm.m)} 원이에요.`, gm ? `${SG} 빌라 ${n0(all.length)}곳 중간값은 ${manS(gm)} 원이에요.` : '',
+      const cmp = [`${D} 빌라 최근 12개월 ${n0(dmm.c)}건의 대지지분 3.3㎡당 가격 중간값은 ${manS(dmm.m)} 원이에요.`, gm ? `${SG} 빌라 ${n0(all.length)}곳 중간값은 ${manS(gm)} 원이에요.` : '',
         zi ? `${zi.n} 구역 안 거래는 ${manS(zi.pin[0])} 원(${zi.pin[1]}건), 같은 동 구역 밖은 ${manS(zi.pout[0])} 원(${zi.pout[1]}건)이에요.` : ''].filter(Boolean).join(' ');
       const so = same ? `그래서 같은 돈으로 ${D} 중간 수준과 비슷한 대지지분을 사는 셈이에요(차이 ${Math.round(Math.abs(dv) * 100)}%).`
         : `그래서 같은 돈으로 ${D} 중간 수준보다 대지지분을 ${Math.round(Math.abs(dmm.m / b.pp - 1) * 100)}% ${dv < 0 ? '더 많이' : '덜'} 사는 셈이에요.`;
@@ -1156,7 +1156,7 @@
       const up = c.P2 > c.sale, be = up ? c.oneOff / (c.P2 - c.sale) : null;
       const t = `한 번에 나가는 비용 ${W(c.oneOff)}` + (be != null ? ` — 두 집이 같이 ${P1(be)} 넘게 올라야 메워져요.` : ` — 더 싼 집으로 옮겨 집값 차이 ${J(W(c.sale - c.P2), '으로', '로')} 채워요.`);
       const fact = `양도세 ${cg}, 매도 중개보수 ${W(c.fee)}, 새 집 취득세·중개 ${W(c.buyCost2)}, 기타 ${W(c.etc) || '0원'}을 더한 값이에요.`;
-      const cmp = c.n3 != null && c.pickName ? `비교 단지 ${c.pickName}의 약 3년 평당가 변동은 ${pctSg(c.n3)}예요.` : '';
+      const cmp = c.n3 != null && c.pickName ? `비교 단지 ${c.pickName}의 약 3년 3.3㎡당 가격 변동은 ${pctSg(c.n3)}예요.` : '';
       const mon = c.keepMonthly != null ? `매달 대출 상환은 ${manS(c.newMonthly)} 원으로 지금보다 ${manS(Math.abs(c.newMonthly - c.keepMonthly))} 원 ${c.newMonthly >= c.keepMonthly ? '늘어요' : '줄어요'}.` : `매달 대출 상환은 ${manS(c.newMonthly)} 원이에요.`;
       const so = be != null ? `그래서 갈아탄 뒤 집값이 ${P1(be)} 넘게 오르지 않으면 지금 집에 남는 쪽이 순자산이 더 커요. ${mon}` : `그래서 갈아타면 순자산은 비용만큼 줄지만 대출은 ${W(c.L) || '0원'}으로 맞춰져요. ${mon}`;
       L.push({ k: 'cost', t, d: [fact, cmp, '', so] });
@@ -1165,7 +1165,7 @@
       const p = c.pick;
       const t = `예산 안 미래가치 1위: ${p.apt} ${p.band}(${p.fv}점, ${p.rank}) — 추정 시세 ${W(p.P)}, 매달 상환 ${manS(p.mon)} 원.`;
       const fact = `${p.apt} ${p.band}는 ${p.sido} ${p.sgg} ${p.dong} 단지예요(추정 시세 ${W(p.P)}).`;
-      const cmp = `예산 안에 드는 단지 ${n0(p.total)}곳 중 미래가치 점수가 가장 높아요.` + (p.ch3 != null ? ` 약 3년 평당가 변동은 ${pctSg(p.ch3)}예요.` : '');
+      const cmp = `예산 안에 드는 단지 ${n0(p.total)}곳 중 미래가치 점수가 가장 높아요.` + (p.ch3 != null ? ` 약 3년 3.3㎡당 가격 변동은 ${pctSg(p.ch3)}예요.` : '');
       const so = `그래서 대출·취득세를 다 내고도 ${W(p.left) || '0원'}이 남는 단지 중 가장 먼저 볼 곳이에요.`;
       L.push({ k: 'top', t, d: [fact, cmp, '', so] });
     }
@@ -1306,7 +1306,7 @@
     return `<figure class="nar-chart"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${E(c.apt)}과 ${E(c.sgg)} 시세 흐름(${E(ymKo(m0))}=100)">`
       + `<path d="${path(nb)}" fill="none" stroke="#9AA3AF" stroke-width="2"/><path d="${path(na)}" fill="none" stroke="#4338CA" stroke-width="2.5"/>`
       + `<text x="4" y="${h - 2}" font-size="12" fill="#4E5968">${E(ymKo(m0))}</text><text x="${w - 4}" y="${h - 2}" font-size="12" fill="#4E5968" text-anchor="end">${E(ymKo(m1))}</text></svg>`
-      + `<figcaption><i class="me"></i>${E(c.apt)} <i class="gu"></i>${E(c.sgg)} 전체 · ${E(ymKo(m0))}을 100으로 맞춘 ${'평당'} 시세</figcaption></figure>`;
+      + `<figcaption><i class="me"></i>${E(c.apt)} <i class="gu"></i>${E(c.sgg)} 전체 · ${E(ymKo(m0))}을 100으로 맞춘 3.3㎡당 시세</figcaption></figure>`;
   }
   function proHtml(x, c) {
     let h = '';
