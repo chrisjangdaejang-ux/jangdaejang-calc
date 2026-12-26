@@ -19,6 +19,7 @@
   const KKOMA = {
     capital: { re: /^(서울|경기\s*(과천|성남|하남|광명|안양시\s*동안|용인시\s*수지|수원시\s*영통))/, pMin: 200000, pMax: 1000000, said: '서울·수도권 주요 지역 기본 20억~100억 원' },
     q: [0.2, 0.6], minN: 8, gq: 0.9, gfa: [1000, 1500],
+    wideQ: [0.1, 0.8], wideGfa: [1500, 3000], want: 10,   // 후보가 want 건보다 적으면 한 번 넓힘(ChatGPT #800 13:52Z — 고정 경계가 작은 통건물 후보를 떨어뜨리지 않게) · 넓힌 범위를 밝힘
     noUse: /(공장|창고|동물|식물|자원순환|위험물|분뇨|묘지|장례|발전|교정|군사)/,   // 꼬마빌딩이 아닌 용도(축사·공장·창고 등)
     label: '지역마다 다름 — 서울·수도권 주요 지역 20억~100억 원, 그 밖은 그 시·군·구 통건물 거래의 하위 20~60% 금액대 · 연면적은 그 지역 작은 건물(1,000~1,500㎡ 안) · 근린생활·업무·판매·숙박 같은 건물(공장·창고·축사 제외)',
     ask: '기준(실거래가 순 · 대지 3.3㎡당 순 · 규모 · 지역별)과 예산'
@@ -26,18 +27,18 @@
   const qOf = (a, q) => { const v = a.slice().sort((x, y) => x - y); if (!v.length) return 0; const i = (v.length - 1) * q, lo = Math.floor(i); return v[lo] + (v[Math.min(lo + 1, v.length - 1)] - v[lo]) * (i - lo); };
   const roundWon = m => m >= 100000 ? Math.round(m / 10000) * 10000 : m >= 10000 ? Math.round(m / 1000) * 1000 : Math.round(m / 100) * 100;   // 억 단위(10억 이상)·천만 단위
   /** 꼬마빌딩 금액·규모 범위 — rows(그 지역 같은 기간 통건물 거래) · o.regionName · o.pMin/pMax/gMax(사용자 값) → { pMin, pMax, gMax, said, gSaid } */
-  function kkomaRange(rows, o) {
-    const C = KKOMA.capital, user = !!(o.pMin || o.pMax), out = { pMin: o.pMin || 0, pMax: o.pMax || 0, gMax: o.gMax || 0 };
+  function kkomaRange(rows, o, wide) {
+    const C = KKOMA.capital, user = !!(o.pMin || o.pMax), out = { pMin: o.pMin || 0, pMax: o.pMax || 0, gMax: o.gMax || 0, user }, Q = wide ? KKOMA.wideQ : KKOMA.q, GF = wide ? KKOMA.wideGfa : KKOMA.gfa;
     if (user) out.said = `말씀하신 금액 ${o.pMin ? won(o.pMin) : ''}~${o.pMax ? won(o.pMax) : ''}`;
     else if (C.re.test(String(o.regionName || '').replace(/특별시|광역시|특별자치시|특별자치도/g, '').replace(/^경기도/, '경기').trim())) { out.pMin = C.pMin; out.pMax = C.pMax; out.said = C.said; }
     else { const A = rows.map(r => r.amt).filter(v => v > 0);
-      if (A.length >= KKOMA.minN) { out.pMin = roundWon(qOf(A, KKOMA.q[0])); out.pMax = roundWon(qOf(A, KKOMA.q[1])); out.said = `${o.regionName} 통건물 거래 ${A.length}건의 하위 ${KKOMA.q[0] * 100}~${KKOMA.q[1] * 100}% 금액대 ${won(out.pMin)}~${won(out.pMax)}(그 지역에서 건물치고 크지 않은 금액)`; }
+      if (A.length >= KKOMA.minN) { out.pMin = roundWon(qOf(A, Q[0])); out.pMax = roundWon(qOf(A, Q[1])); out.said = `${o.regionName} 통건물 거래 ${A.length}건의 하위 ${Math.round(Q[0] * 100)}~${Math.round(Q[1] * 100)}% 금액대 ${won(out.pMin)}~${won(out.pMax)}(그 지역에서 건물치고 크지 않은 금액)`; }
       else out.said = `${o.regionName} 통건물 거래가 ${A.length}건뿐이라 금액으로 거르지 않았어요`; }
     if (o.gMax) out.gSaid = `말씀하신 연면적 ${num(o.gMax)}㎡ 미만`;
     else { const G = rows.filter(r => !out.pMax || (r.amt >= out.pMin && r.amt <= out.pMax)).map(r => r.ba > 0 ? r.ba : r.tot).filter(v => v > 0);
-      const g0 = G.length >= KKOMA.minN ? Math.round(qOf(G, KKOMA.gq) / 100) * 100 : KKOMA.gfa[1];
-      out.gMax = Math.max(KKOMA.gfa[0], Math.min(KKOMA.gfa[1], g0));
-      out.gSaid = G.length >= KKOMA.minN ? `연면적 ${num(out.gMax)}㎡ 미만(이 금액대 거래 연면적의 ${KKOMA.gq * 100}% 지점을 ${num(KKOMA.gfa[0])}~${num(KKOMA.gfa[1])}㎡ 안으로)` : `연면적 ${num(out.gMax)}㎡ 미만(기본 — 거래가 적어 분포로 정하지 않음)`; }
+      const g0 = G.length >= KKOMA.minN ? Math.round(qOf(G, KKOMA.gq) / 100) * 100 : GF[1];
+      out.gMax = Math.max(GF[0], Math.min(GF[1], g0));
+      out.gSaid = G.length >= KKOMA.minN ? `연면적 ${num(out.gMax)}㎡ 미만(이 금액대 거래 연면적의 ${KKOMA.gq * 100}% 지점을 ${num(GF[0])}~${num(GF[1])}㎡ 안으로)` : `연면적 ${num(out.gMax)}㎡ 미만(기본 — 거래가 적어 분포로 정하지 않음)`; }
     return out;
   }
   const KINDS = {
@@ -284,6 +285,7 @@
   }
   /** docs: [{ code, name(구 이름), doc }] · o: { kind, metric hi|pp|lo, n, off, dong, jimok } → { rows, lines, head, basis, asOf, total, note } */
   function rank(docs, o) {
+    const o0 = o;   // 사용자·도구가 준 그대로(꼬마빌딩 기준을 넓힐 때 다시 씀)
     const kind = KINDS[o.kind] ? o.kind : 'building', K = KINDS[kind], metric = /^(hi|pp|lo|pplo)$/.test(o.metric || '') || (o.metric === 'value' && kind === 'building') ? o.metric : 'hi', n = Math.max(1, Math.min(10, o.n || 5)), off = Math.max(0, o.off || 0);
     /* 마지막 달: 자료의 to(없으면 — 빌라 구 파일 — 가장 늦은 계약일의 달). 빌라 1년 창이 꺼져 2024년 거래가 1위로 나오던 것(12/12 실제 화면 시험) */
     const to = docs.map(x => String((x.doc || {}).to || '')).filter(Boolean).sort().pop() || docs.map(x => ((x.doc || {}).b || []).map(b => String(b.dt || '').slice(0, 6)).sort().pop() || '').filter(Boolean).sort().pop() || '';
@@ -301,10 +303,14 @@
     const allRows = rows.concat(shares);   // 같은 날·같은 지번 큰 거래 찾기(묶음 거래 일부인지)
     let odd = [];
     if (kind !== 'land' && kind !== 'rent' && kind !== 'jeonse') { const D2 = dropOdd(rows, kind); rows = D2.keep; odd = D2.out; }
-    let KR = null; if (o.kkoma && kind === 'building') { rows = rows.filter(r => !KKOMA.noUse.test(r.use || '')); KR = kkomaRange(rows, o); o = Object.assign({}, o, { pMin: KR.pMin, pMax: KR.pMax, gMax: KR.gMax }); }   // 꼬마빌딩: 지역 규칙으로 금액·규모(사용자 값 우선)
+    let KR = null, rowsK = null; if (o.kkoma && kind === 'building') { rows = rows.filter(r => !KKOMA.noUse.test(r.use || '')); rowsK = rows; KR = kkomaRange(rows, o); o = Object.assign({}, o, { pMin: KR.pMin, pMax: KR.pMax, gMax: KR.gMax }); }   // 꼬마빌딩: 지역 규칙으로 금액·규모(사용자 값 우선)
     if (o.pMin || o.pMax) rows = rows.filter(r => kind === 'land' || ((!o.pMin || r.amt >= o.pMin) && (!o.pMax || r.amt <= o.pMax)));
     /* 연면적 상한(꼬마빌딩 잠정 기준 3,000㎡ 미만 — 운영 v2 12/26 '중구 꼬마빌딩 순위'에 연면적 5만 9천㎡ 6,974억 건물이 1위): 건물(연면적) 신고 면적 기준, 없으면 건축물대장 추정 연면적 */
-    let gOut = 0; if (o.gMax && kind === 'building') { const n0 = rows.length; rows = rows.filter(r => { const g = r.ba > 0 ? r.ba : r.tot; return !(g >= o.gMax); }); gOut = n0 - rows.length; }   // 비슷한 가격대(만 원) — '주변에 비슷한 가격의 다른 부동산'
+    let gOut = 0; if (o.gMax && kind === 'building') { const n0 = rows.length; rows = rows.filter(r => { const g = r.ba > 0 ? r.ba : r.tot; return !(g >= o.gMax); }); gOut = n0 - rows.length; }
+    /* 꼬마빌딩 후보가 적으면(사용자가 금액·면적을 말하지 않았을 때만) 한 번 넓힘 — 넓힌 범위·이유를 기준에 */
+    if (KR && rowsK && !KR.user && !o0.gMax && rows.length < Math.min(KKOMA.want, n)) { const K2 = kkomaRange(rowsK, Object.assign({}, o0), true), n1 = rows.length;
+      const R2 = rowsK.filter(r => (!K2.pMin || r.amt >= K2.pMin) && (!K2.pMax || r.amt <= K2.pMax) && !((r.ba > 0 ? r.ba : r.tot) >= K2.gMax));
+      if (R2.length > n1) { rows = R2; gOut = rowsK.filter(r => (!K2.pMin || r.amt >= K2.pMin) && (!K2.pMax || r.amt <= K2.pMax)).length - R2.length; K2.said += ` — 처음 범위(${KR.pMax ? won(KR.pMin) + '~' + won(KR.pMax) + ' · ' : ''}연면적 ${num(KR.gMax)}㎡ 미만) 후보가 ${n1}건뿐이라 넓혔어요`; KR = K2; o = Object.assign({}, o, { pMin: K2.pMin, pMax: K2.pMax, gMax: K2.gMax }); } }   // 비슷한 가격대(만 원) — '주변에 비슷한 가격의 다른 부동산'
     if (kind === 'rent') { const seen = new Set(); rows = rows.filter(r => { const k = r.d + '|' + r.t; if (seen.has(k)) return false; seen.add(k); return true; }); }   // 같은 상권이 여러 구 파일에 실림
     const DNS = String(o.dong || '').split(',').map(x => x.replace(/\s/g, '').replace(/동$/, '')).filter(Boolean);   // 여러 법정동(행정동을 푼 목록)도
     const inDong = r => { if (!DNS.length) return true; const d = String(r.d || '').replace(/\s/g, ''); return DNS.some(dn => d.indexOf(dn) === 0); };

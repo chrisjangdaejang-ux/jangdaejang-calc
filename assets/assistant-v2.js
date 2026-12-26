@@ -177,6 +177,11 @@
         else if (NEAR_Q && bsr.args && filled(bsr.args.dongs) && !filled(bsr.args.near) && msg.hy.tbl) { const ds = [].concat(Array.isArray(bsr.args.dongs) ? bsr.args.dongs : String(bsr.args.dongs).split(/[,·\s]+/)).filter(Boolean).slice(0, 8); msg.hy.tbl.cap = `근처 동(${ds.join('·')})으로 찾은 표 — 실제 거리는 재지 않았어요 · ${msg.hy.tbl.cap || ''}`; msg.hy.tbl.scope_dongs = ds; } if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 7); }
       if (bsr && bsr.tool === 'cy_notices') { const nb = tbls.filter(x => x.tool === 'cy_nearby').pop(); if (nb) { dedupe(nb.r.tbl); msg.hy.tbl2 = Object.assign({}, nb.r.tbl); } }
       if (!bsr) { const qx = (results || []).filter(x => x && (x.tool === 'budget_search' || x.tool === 'nonres_rank') && x.r && Array.isArray(x.r.quick) && x.r.quick.length).pop(); if (qx) msg.hy.quick = qx.r.quick.slice(0, 5); }
+      /* 좁히기 단추(대표 12/26 22:54 — 기본 기준으로 먼저 답하고 대화로 범위를 좁힘): 찾기·순위 도구를 썼는데 도구 단추가 없으면 유형별 단추(asst-style PICK 한 곳) */
+      if (!msg.hy.quick || !msg.hy.quick.length) { const AS = root.JDJ_ASTYLE || (typeof require === 'function' ? (() => { try { return require('./asst-style.js'); } catch (e) { return null; } })() : null);
+        const sx = (results || []).filter(x => x && x.r && x.r.ok && /^(budget_search|region_rank|nonres_rank)$/.test(x.tool)).pop();
+        const pk = sx ? (sx.tool === 'region_rank' ? 'apt' : sx.tool === 'budget_search' ? ({ apt: 'apt', offi: 'offi' })[String((sx.args || {}).kind || 'apt')] : ({ building: 'building', shop: 'shop', land: 'land', offi: 'offi' })[String((sx.args || {}).kind || '')]) : '';
+        if (AS && AS.quickFor && pk) { const q = AS.quickFor(pk, {}); if (q.length) msg.hy.quick = q; } }
       const rvr = okR.filter(x => x.tool === 'redev_value' && x.r.value && Array.isArray(x.r.value.rows) && x.r.value.rows.length).pop();
       if (rvr) { const v = rvr.r.value; msg.hy.tbl = { cap: v.cap || '재건축·재개발 투자 어림 — 추정, 가정은 아래', head: ['항목'].concat(v.cols || []), rows: v.rows, note: v.tnote || '' }; }
       if (!msg.hy.tradeTables && !msg.hy.scope_hidden) { const own = okR.filter(x => Array.isArray(x.r.tradeTables) && x.r.tradeTables.length).pop(); if (own) msg.hy.tradeTables = own.r.tradeTables; }

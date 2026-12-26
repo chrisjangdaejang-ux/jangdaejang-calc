@@ -34,7 +34,7 @@ const amts = R => R.rows.map(r => r.amt);
   const L = []; for (let i = 0; i < 20; i++) L.push([20260101 + i * 100, '봉산동', i + '*', '제1종근린생활', '준주거', 150 + i * 20, 120, null, 10000 * (1 + i), 0, 1990]);
   L.push([20260601, '동인동', '9*', '공장', '준공업', 300, 400, null, 30000, 0, 1990]);
   const R = NR.rank([{ code: '27110', name: '중구', doc: { to: '202611', tr: { g: L } } }], { kind: 'building', metric: 'hi', n: 10, regionName: '대구 중구', kkoma: 1 });
-  t(R.kkoma && R.kkoma.pMin > 10000 && R.kkoma.pMax < 200000 && /하위 20~60% 금액대/.test(R.kkoma.said), '대구: 그 지역 하위 20~60% 금액대', R.kkoma);
+  t(R.kkoma && R.kkoma.pMin > 10000 && R.kkoma.pMax < 200000 && /하위 (20~60|10~80)% 금액대/.test(R.kkoma.said), '대구: 그 지역 실거래 분포 금액대(적으면 넓힘)', R.kkoma);
   t(!R.rows.some(r => /공장/.test(r.use)), '공장·창고·축사는 꼬마빌딩에서 뺌'); }
 { const R = NR.rank([{ code: '12760', name: '화순군', doc: { to: '202611', tr: { g: G.slice(1, 4) } } }], { kind: 'building', metric: 'hi', n: 10, regionName: '전남 화순군', kkoma: 1 });
   t(/건뿐이라 금액으로 거르지 않았어요/.test(R.kkoma.said) && R.kkoma.gMax === 1500, '거래가 적은 군: 금액으로 거르지 않고 밝힘·규모 기본', R.kkoma); }
@@ -78,13 +78,20 @@ const amts = R => R.rows.map(r => r.amt);
   t(JSON.stringify(A.rows.concat(B.rows).map(r => r.k)) === JSON.stringify(C.rows.map(r => r.k)), '두 쪽(1~3·4~6) = 한 번에 6개');
   t(/^\(4위부터\)/.test(B.head) && B.lines[0].indexOf('4. ') === 0, '두 번째 쪽은 제목에 4위부터·번호 4부터', B.head); }
 
+/* 후보가 적으면 넓힘(ChatGPT #800 13:52Z) */
+{ const L = []; for (let i = 0; i < 12; i++) L.push([20260101 + i * 100, '삼천리', i + '*', '제2종근린생활', '일반상업', 300 + i * 150, 200, null, 10000 * (1 + i * i), 0, 2000]);
+  const R = NR.rank([{ code: '12760', name: '화순군', doc: { to: '202611', tr: { g: L } } }], { kind: 'building', metric: 'hi', n: 10, regionName: '전남 화순군', kkoma: 1 });
+  t(/넓혔어요/.test(R.kkoma.said) && R.rows.length > 5, '꼬마빌딩 후보가 적으면 한 번 넓히고 밝힘', R.kkoma);
+  const U = NR.rank([{ code: '12760', name: '화순군', doc: { to: '202611', tr: { g: L } } }], { kind: 'building', metric: 'hi', n: 10, regionName: '전남 화순군', kkoma: 1, pMax: 30000 });
+  t(!/넓혔어요/.test(U.kkoma.said) && !U.rows.some(r => r.amt > 30000), '사용자 금액이면 넓히지 않음', U.kkoma); }
+
 /* 도구: kkoma y · 사용자 금액 우선 · 표 정렬 이름 */
 (async () => {
   const ix = { sgg: { '11140': { sido: '서울특별시', name: '중구' } }, sido: [{ id: 's00', name: '서울특별시', short: '서울' }], months: ['202611'] };
   const E = { ix, today: '2026-12-26', loadNR: async (f, c) => f === 'comm' && c === '11140' ? JSON.parse(JSON.stringify(doc)) : null, loadAux: async p => p === 'poi/s00' ? { st: [['을지로4가', 126.99792, 37.56697, '2호선']] } : null };
   let r = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', kkoma: 'y' }, E);
   t(r.ok && r.value.rows.length >= 5 && !r.value.rows.some(l => /6,974억/.test(l)), '도구 kkoma: 대형 건물 빠짐·10건까지', r.value && r.value.rows.length);
-  t(r.value && /꼬마빌딩 기준: 금액 서울·수도권 주요 지역 기본 20억~100억 원 · 규모 연면적/.test(r.value.kkoma) && /다른 기준\(실거래가 순·대지 3\.3㎡당 순·규모·지역별\)/.test(r.value.kkoma), '도구 결과에 기준·이유·기준 제안(답 첫머리용)', r.value && r.value.kkoma);
+  t(r.value && /꼬마빌딩 탐색 범위: 금액 서울·수도권 주요 지역 기본 20억~100억 원 · 규모 연면적/.test(r.value.kkoma), '도구 결과에 탐색 범위·이유(답 첫머리용)', r.value && r.value.kkoma);
   r = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', kkoma: 'y', price_max: 400000 }, E);
   t(r.ok && !r.value.rows.some(l => /(6[0-9]|8[0-9])억/.test(l)), '사용자가 말한 금액(40억 이하)이 우선', r.value && r.value.rows);
   r = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', kkoma: 'y', price_min: 200000, price_max: 1000000, metric: 'value' }, E);
@@ -94,6 +101,11 @@ const amts = R => R.rows.map(r => r.amt);
   t(r.value.rows.some(l => /가까운 역 을지로4가역/.test(l)), '도구가 역 자료(poi)를 불러 붙임');
   r = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', price_min: 200000, price_max: 1000000 }, E);
   t(r.tbl && r.tbl.sort_basis === '거래가 높은 순', '넓은 가격대 표 정렬 이름 = 거래가 높은 순', r.tbl && r.tbl.sort_basis);
+  r = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', kkoma: 'y' }, E);
+  t(r.quick && r.quick.map(x => x[1]).slice(0, 3).join('|') === '20억 이하|20억~50억|50억~100억' && r.quick.some(x => x[1] === '신축·리모델링 가능성 중심'), '꼬마빌딩 좁히기 단추', r.quick);
+  t(/우선 20억 원~100억 원 꼬마빌딩을 대상으로/.test(r.value.kkoma) && /정의가 아니라 탐색 범위/.test(r.value.kkoma), '첫 답 안내(탐색 범위)', r.value.kkoma);
+  r = await T.TOOLS.nonres_rank.run({ kind: 'land', region: '서울 중구' }, E);
+  t(!r.ok || !r.quick || r.quick.some(x => /개발 가능성/.test(x[1])), '토지 단추(자료 있을 때)');
   /* v2: 사용자 말에 꼬마빌딩 → kkoma */
   const V2 = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-v2.js'), 'utf8');
   t(/name === 'nonres_rank' && args\.kind === 'building' && args\.kkoma == null/.test(V2), 'v2: 꼬마빌딩 말이 있으면 kkoma 켬');
