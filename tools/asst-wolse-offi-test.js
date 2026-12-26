@@ -10,7 +10,7 @@ const fs = require('fs'), path = require('path');
 const FB = p => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'asst-budget', p), 'utf8'));
 const FW = p => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'asst-wolse', p), 'utf8'));
 const TL = require('../assets/assistant-tools.js'), B = require('../assets/asst-budget-search.js'), TR = require('../assets/asst-transit.js'), M = require('../assets/mine-core.js');
-const HYB = require('../assets/assistant-hybrid.js'), G = require('../assets/guide-core.js'), LG = require('../assets/llm-gateway.js');
+const G = require('../assets/guide-core.js'), LG = require('../assets/llm-gateway.js');
 let ok = 0, bad = 0;
 const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('실패: ' + n, d !== undefined ? JSON.stringify(d).slice(0, 600) : ''); } };
 const ix = FB('index.json');
@@ -119,36 +119,20 @@ const RIVAL = /(직방|다방|네이버\s*부동산|호갱노노|피터팬|부�
 
   /* ⑦ 근거 확인(groundArgs) */
   const GX = { today: '2026-12-16', G, ex: { sgg, sido } };
-  const ga = (a, t) => HYB.groundArgs('budget_search', a, [t], [], GX);
-  check('근거: R001 인자 통과', ga({ deal: 'wolse', max: 100, region: '서울', kind: 'offi', rent_max: 100 }, '서울 월세 100만원 이하 오피스텔 추천해줘').miss.length === 0);
-  check('근거: R002 역 이름(region·station)·월세 80 통과', ga({ deal: 'wolse', rent_max: 80, region: '강남역', kind: 'offi' }, '강남역 근처 월세 80만원 이하 원룸 오피스텔 있어?').miss.length === 0 && ga({ deal: 'wolse', rent_max: 80, region: '서울', station: '강남역', kind: 'offi' }, '강남역 근처 월세 80만원 이하 원룸 오피스텔 있어?').miss.length === 0);
-  const g3 = ga({ deal: 'wolse', max: 1000, rent_max: 70, region: '영등포구', kind: 'offi', commute_to: '여의도', commute_max: 120 }, '보증금 1천에 월세 70 이하로 여의도 출퇴근 오피스텔');
-  check('근거: R003 단위 없는 월세 70·보증금 1천·여의도→영등포구 통과, 말 안 한 통근 120분만 막힘', JSON.stringify(g3.miss) === '["commute_max"]' && g3.args.rent_max === 70 && g3.args.max === 1000 && g3.args.region === '영등포구', g3);
-  check('근거: 말하지 않은 월세 숫자는 계속 막음', ga({ deal: 'wolse', rent_max: 90, region: '서울', kind: 'offi' }, '서울 월세 100만원 이하 오피스텔 추천해줘').miss.indexOf('rent_max') >= 0);
-  check('근거: 말하지 않은 역은 막음', ga({ deal: 'wolse', rent_max: 100, region: '서울', station: '선릉역', kind: 'offi' }, '서울 월세 100만원 이하 오피스텔 추천해줘').miss.indexOf('station') >= 0);
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
 
   /* ⑧ 화면 혼합 경로: 가짜 AI 창구가 R003 인자(통근 120분 지어냄)로 부름 → 되묻지 않고 40분 가정 → 표·단추 */
   const E = Object.assign(require('./assistant-eval/run.js').envOf(), { ix, M, loadNR, loadAux, loadSido: async s => FB(s + '.json').units, G, sggList: sgg, sidoList: sido });
   const mkGw = calls => ({ cfg: { on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678' }, adapter: () => ({ ready: () => true }), state: { srvLive: true, live: true },
     chat: async (req, cb) => { const results = []; for (const c of calls) results.push({ tool: c.name, args: c.args, r: await cb(c.name, c.args) }); return { ok: true, text: '실제 계약된 곳을 찾았어요.', results, won: 0.3, tier: 'luna', model: 'gpt-6-luna', rounds: 2 }; } });
-  const hy = async (q, calls) => HYB.create({ gw: mkGw(calls), E }).handle(q, null, { live: true, first: 1, turns: [], users: [] });
-  const o3 = await hy('보증금 1천에 월세 70 이하로 여의도 출퇴근 오피스텔', [{ name: 'budget_search', args: { deal: 'wolse', max: 1000, rent_max: 70, region: '영등포구', kind: 'offi', commute_to: '여의도', commute_max: 120 } }]);
-  const t3 = o3 && o3.trace && o3.trace.res && o3.trace.res[0];
-  check('화면: R003 통근 시간 미언급 → ask_user 아니고 40분 가정으로 후보', t3 && t3.r && t3.r.ok && /대중교통 40분 이내로 가정/.test(t3.r.assumed || '') && t3.r.value.items.every(x => x.commute <= 40), t3 && t3.r && [t3.r.why, t3.r.assumed]);
-  const m3 = o3 && o3.msgs && o3.msgs[0] && o3.msgs[0].hy;
-  check('화면: 답에 추천 표와 단추(최대 7개 — 순서 바꾸기·비슷한 종류)', m3 && m3.tbl && m3.tbl.rows.length === 3 && m3.quick && m3.quick.length > 4 && m3.quick.length <= 7 && m3.quick.some(q => /빌라/.test(q[1])), m3 && [m3.tbl, m3.quick]);
-  const o1 = await hy('서울 월세 100만원 이하 오피스텔 추천해줘', [{ name: 'budget_search', args: { deal: 'wolse', max: 100, region: '서울', kind: 'offi', rent_max: 100 } }]);
-  const m1 = o1 && o1.msgs && o1.msgs[0] && o1.msgs[0].hy, t1 = o1 && o1.trace && o1.trace.res && o1.trace.res[0];
-  check('화면: R001 그대로 → 표(nomatch 아님)', t1 && t1.r && t1.r.ok && m1 && m1.tbl && m1.tbl.rows.length === 3, t1 && t1.r && t1.r.why);
-  const esc = x => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'), html = HYB.html(m1, { esc, href: x => x, row: 1 });
-  check('화면: 표·단추 그림(html)', /hy-t/.test(html) && /data-qv="~서울 월세 100만 원 이하 빌라/.test(html), String(html).slice(0, 300));
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
   /* nonres_rank 오피스텔·빌라도 비슷한 종류 단추 */
   const nrE = mkE({ loadNR: async (f, c) => (f === 'offi' || f === 'villa') && c === '11560' ? { to: '202611', hm: '202501', units: [{ d: '여의도동', j: '1', n: '가', a: 30, s: [1, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900] }], b: [] } : null });
   const nr1 = await TL.run({ id: 'n', tool: 'nonres_rank', args: { kind: 'offi', region: '영등포구' } }, nrE);
   check('nonres_rank 오피스텔: 빌라(다세대)도 보기 단추·종류 차이 한 줄', nr1.ok && nr1.quick && nr1.quick.some(q => q[1] === '빌라(다세대)도 보기') && /업무시설/.test((nr1.value.kindNote || [])[0] || ''), nr1);
   const nr2 = await TL.run({ id: 'n', tool: 'nonres_rank', args: { kind: 'offi', region: '영등포구' } }, mkE({ loadNR: async (f, c) => f === 'offi' && c === '11560' ? { to: '202611', hm: '202501', units: [{ d: '여의도동', j: '1', n: '가', a: 30, s: [1, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900] }] } : null }));
   check('nonres_rank: 빌라 자료가 없으면 빌라 단추 숨김', nr2.ok && !(nr2.quick || []).some(q => /빌라/.test(q[1])), nr2.quick);
-  check('화면: 집 찾기 표가 없을 때 nonres_rank 의 종류 단추를 답에 붙임', /x\.tool === 'nonres_rank'\) && x\.r && Array\.isArray\(x\.r\.quick\)/.test(fs.readFileSync(path.join(__dirname, '../assets/assistant-hybrid.js'), 'utf8')));
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
 
   /* ⑨ 도구 설명·서버 규칙·버전 */
   const def = LG.toolDefs(TL).find(x => x.name === 'budget_search');

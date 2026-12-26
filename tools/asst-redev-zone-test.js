@@ -7,7 +7,7 @@ const AD = require(path.join(__dirname, '../assets/asst-data-tools.js'));
 const TL = require(path.join(__dirname, '../assets/assistant-tools.js'));
 const D = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/redev/zones.json'), 'utf8'));
 const gs = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
-const hy = fs.readFileSync(path.join(__dirname, '../assets/assistant-hybrid.js'), 'utf8');
+/* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
 let pass = 0, fail = 0;
 const check = (n, ok, x) => { if (ok) pass++; else { fail++; console.log('✗', n, x === undefined ? '' : JSON.stringify(x).slice(0, 400)); } };
 const XF = p => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/redev-value', p), 'utf8')); } catch (e) { return null; } };
@@ -36,14 +36,14 @@ const E = { loadAux: async p => (p === 'redev/zones' ? D : p === 'redev/zone/ind
   check('공개 파일 허용 목록(redev/zones)', AD.AUX_RE.test('redev/zones') && !AD.AUX_RE.test('redev/budget'));
   check('도구 등록·설명 600자 안', !!TL.TOOLS.redev_zone && TL.TOOLS.redev_zone.d.length <= 600 && TL.TOOLS.redev_zone.args.zone.req === 1);
   check('서버 허용 도구·규칙 49(redev_zone·굵은 소제목·단정 금지)·규칙 3 예외', /'redev_stage', 'redev_zone',/.test(gs) && /'49\. 비교·투자 판단 질문[^\n]*redev_zone[^\n]*\*\*A가 유리한 경우\*\*[^\n]*\*\*공통 리스크\*\*[^\n]*단정할 수 없어요[^\n]*쓰지 않는다/.test(gs) && /'3\. 단정과 투자 권유를 하지 않는다[^\n]*규칙 49대로 조건을 붙인 결론/.test(gs));
-  check('화면: 진행 표시·링크·근거 확인(zone 이름 풀어 넣기 허용)', /redev_zone: '재개발 구역 진행 단계 확인 중'/.test(hy) && /redev_zone: \['재개발·재건축 구역 지도', 'villa\/zone\/'\]/.test(hy) && /k === 'zone'/.test(hy));
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
   /* v154 비교 질문 답 모양(새 문장 뒤 <답 모양>) */
   { const m = /function llmUserMsg\(s\) \{[\s\S]*?\n\}\n/.exec(gs)[0];
     const f = new Function('aiMask', 'LLM_MAX_TEXT', 'LLM_TURNS', 'LLM_TURN_LEN', m + ';return llmUserMsg;')((x, n) => String(x || '').slice(0, n || 9999), 600, 6, 200);
     const has = t => /<답 모양>[^<]*\*\*A가 유리한 경우\*\*[^<]*\*\*공통 리스크\*\*/.test(f({ text: t, today: '2026-12-16' }).content);
     check('비교 질문에만 답 모양', has('한남뉴타운과 성수전략정비구역중 어디가 더 투자 가치가 높을까?') && has('잠실엘스랑 헬리오시티 중에 어디가 더 나아요?') && has('마포랑 성동 중에 실거주로 어디가 좋아요?') && !has('은마 시세 얼마야') && !has('강남 집값 떨어져?')); }
   /* 여러 지역 쉼표(price_trend region '용산구, 성동구') — 앞 redev_zone 결과의 구 이름이면 통과 */
-  check('화면: 쉼표 여러 지역 근거 확인', /split\(\/\\s\*\[,·\/\]\\s\*\/\)/.test(hy) && /pj\.indexOf\(w\.trim\(\)\) >= 0/.test(hy));
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
   /* 12/17 전국 조합 시험 실패 '광주 남구 재개발 단계' → 서울 자료만 있다고 답함: 전국 목록(redev/zone/index.json)에서 찾기 */
   const gn = await run('광주 남구 재개발');
   const gnN = XI.z.filter(z => z.sido === '광주광역시' && z.gn === '남구' && ['rd', 'ct', 're', 'sd', 'pr'].indexOf(z.t) >= 0).length;

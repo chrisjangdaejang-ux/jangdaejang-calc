@@ -59,7 +59,7 @@ check('지도 카드 큰 숫자 = bandRecent 가운데값 · 월별 시세는 �
 }
 { const wt = fs.readFileSync(path.join(__dirname, '../my/watch/index.html'), 'utf8'), rp = fs.readFileSync(path.join(__dirname, '../my/report/index.html'), 'utf8');
   check('관심 목록·성적표도 같은 함수(unitStats → bandRecent·jrCalc) · 필요한 스크립트', /P\.unitStats\(p\)/.test(wt) && /price-sheet\.js\?v=\d+/.test(wt) && /mine-core\.js\?v=\d+/.test(wt) && /P\.unitStats\(it\.p\)/.test(rp) && /price-sheet\.js\?v=\d+/.test(rp) && /trade-list\.js\?v=\d+/.test(rp), true); }
-check('내 비서: \'전세가율\' 질문에 매매 첫 줄(siseLead)을 앞에 붙이지 않음', /SISE_Q\.test\(String\(t \|\| ''\)\.replace\(\/전세\\s\*가율\/g, ''\)\)/.test(fs.readFileSync(path.join(__dirname, '../assets/assistant-hybrid.js'), 'utf8')), true);
+/* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
 /* 매물 가격 확인(아파트)·내 비서 price_check: 비교 기간 = 시·군·구 마지막 계약일부터(trade-list periodFrom 과 같은 날) · 이번 달 신고분 포함 */
 { const CK = require('../assets/check-core.js');
   check('check-core periodFromD = 화면 periodFrom', ['20261221', '20261231', '20260228'].every(d => [3, 6, 12].every(m => CK.periodFromD(d, m) === TL.periodFrom(d, m))), true);

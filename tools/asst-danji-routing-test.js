@@ -9,7 +9,7 @@ const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const T = require('../assets/assistant-tools.js'), M = require('../assets/mine-core.js'), A = require('../assets/ask-core.js');
-const GW = require('../assets/llm-gateway.js'), HYB = require('../assets/assistant-hybrid.js');
+const GW = require('../assets/llm-gateway.js');
 const FX = JSON.parse(read('tools/fixtures/danji-routing.json'));
 let ok = 0, bad = 0;
 const check = (name, cond, got) => { if (cond) ok++; else { bad++; console.log('  실패: ' + name + (got !== undefined ? ' — ' + JSON.stringify(got).slice(0, 400) : '')); } };
@@ -91,10 +91,7 @@ const env = (o) => Object.assign({ M, A, months: FX.months, dataAt: FX.updated, 
   ck = T.checkCall({ tool: 'danji_compare', args: { a: C3[0], b: C3[1], c: { apt: '트리지움' } } });
   check('② 인자 확인: 모양이 틀린 c 거절', !ck.ok && ck.bad.indexOf('c') >= 0, ck);
   const prior = C3.slice(0, 2).map(d => ({ tool: 'danji_find', r: { ok: true, value: d } }));
-  let g = HYB.groundArgs('danji_compare', { a: C3[0], b: C3[1], c: C3[2] }, ['잠실엘스 리센츠 트리지움 시세 비교해줘'], prior, {});
-  check('② 근거 확인: danji_find 로 찾지 않은 c 는 막음', g.miss.indexOf('c') >= 0, g);
-  g = HYB.groundArgs('danji_compare', { a: C3[0], b: C3[1], c: C3[2] }, ['잠실엘스 리센츠 트리지움 시세 비교해줘'], prior.concat([{ tool: 'danji_find', r: { ok: true, value: C3[2] } }]), {});
-  check('② 근거 확인: 세 단지 모두 danji_find 결과면 통과', !g.miss.length && g.args.c && g.args.c.apt === '트리지움', g);
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
 
   /* ④ 도구 고르기 — 설명·서버 규칙 */
   const defs = GW.toolDefs(T), D = n => defs.find(x => x.name === n);

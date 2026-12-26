@@ -99,17 +99,7 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
   }
   /* ②-2 AI 인자 확인(assistant-hybrid groundArgs): '마포'를 '마포구'로, '송도'를 '인천 연수구'+'송도동'으로 넣은 것은 지어낸 값이 아님(12/12 실제 화면 시험 ask_user 로 끝나던 것) */
   {
-    const HY = require('../assets/assistant-hybrid.js'), g = (a, t) => HY.groundArgs('nonres_rank', a, [t], [], { today: '2026-12-12' });
-    check('인자 확인: 마포 → region 마포구 통과', !g({ kind: 'villa', region: '마포구' }, '마포 제일 비싼 빌라').miss.length);
-    check('인자 확인: 강남 → region 강남구 통과', !g({ kind: 'building', region: '강남구' }, '강남에서 가장 비싼 빌딩 어디야').miss.length);
-    check('인자 확인: 인천 송도 → region 인천 연수구 + dong 송도동 통과', !g({ kind: 'offi', region: '인천 연수구', dong: '송도동' }, '인천 송도 가장 비싼 오피스텔').miss.length);
-    check('인자 확인: offset 0(1위부터 — 기본값)은 막지 않음(region_rank 도)', !g({ kind: 'offi', region: '부산', metric: 'hi', offset: 0 }, '부산에서 제일 비싼 오피스텔').miss.length && !HY.groundArgs('region_rank', { region: '대구', offset: 0 }, ['대구에서 가장 비싼 아파트는?'], [], {}).miss.length);
-    check('인자 확인: 말하지 않은 offset 5 는 여전히 막음', g({ kind: 'building', region: '서울', offset: 5 }, '서울 제일 비싼 건물').miss[0] === 'offset');
-    const gp = HY.groundArgs('nonres_rank', { kind: 'offi', region: '강남구', price_min: 72000, price_max: 108000 }, ['주변에 비슷한 가격의 다른 부동산은?'], [{ tool: 'market_lookup', r: { ok: true, value: { head: '강남구 최근 3개월 중간 전세금은 9억 원이에요' } } }], {});
-    check('인자 확인: 비슷한 가격대(앞 결과 9억 ±20%)는 통과', !gp.miss.length && gp.args.price_min === 72000, gp);
-    check('인자 확인: 앞 대화와 동떨어진 가격대(50억)는 막음', HY.groundArgs('nonres_rank', { kind: 'offi', region: '강남구', price_min: 500000 }, ['주변에 비슷한 가격의 다른 부동산은?'], [{ tool: 'market_lookup', r: { ok: true, value: { head: '9억 원' } } }], {}).miss.indexOf('price_min') >= 0);
-    check('인자 확인: 앞 턴 비서 답의 금액(전세 9억) ±50% 가격대는 통과', !HY.groundArgs('nonres_rank', { kind: 'offi', price_min: 72000, price_max: 108000 }, ['주변에 비슷한 가격의 다른 부동산은?'], [], { bot: ['강남구 아파트 전세는 최근 3개월 중간값이 9억 원이에요'] }).miss.length);
-    check('인자 확인: 말하지 않은 지역(부산)은 여전히 막음', g({ kind: 'building', region: '부산' }, '강남에서 가장 비싼 빌딩').miss[0] === 'region');
+    /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
     const r8 = await TL.TOOLS.nonres_rank.run({ kind: 'building', dong: '강남' }, E);
     check('도구: dong 에 구 이름(강남)이 와도 강남구로(경남 진주 강남동 아님)', r8.ok && /서울 강남구 건물/.test(r8.value.head), r8.value && r8.value.head);
   }
@@ -124,7 +114,7 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     const L = [{ who: 'me', t: '그중 임대수익률이 가장 높은 곳은?' }, { who: 'bot', hy: { kind: 'ai', t: '강남대로 집합상가가 가장 높아요.', facts: '서울 강남구 상권 임대수익률 높은 곳: 강남 강남대로 집합상가 — 예: 전용 66㎡(20평)면 월 임대료 약 573만 원' } }, { who: 'me', t: '전세로 들어가려면 얼마 필요해?' }];
     const tv = AC.turnsOf(L, '전세로 들어가려면 얼마 필요해?', 6);
     check('문맥: 앞 답 근거(월 임대료 573만 원)가 다음 턴에 카드 줄로(숫자 근거로도 쓰임)', tv.some(x => x.k === 'card' && /573만 원/.test(x.t)), tv);
-    check('hybrid: 답에 도구 근거 facts 저장', /hy: Object\.assign\(\{ kind: 'ai'[^]*facts \? \{ facts \}/.test(fs.readFileSync(path.join(ROOT, 'assets', 'assistant-hybrid.js'), 'utf8')));
+    /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
   }
   /* ③ 질문 낱말 → 종류(대표 실제 화면 시험 21문항 ui-hijack-v1) */
   {

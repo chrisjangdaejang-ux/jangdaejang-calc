@@ -58,7 +58,7 @@ srv.listen(0, async () => {
   let txt = await botsFrom(n0);
   const btn = await pg.$('#chat button[data-qv^="^ai:"]');
   check('장애: 실제 AI 에 보냄', llmN > l0, posts);
-  check('장애: 상태 안내 한 줄("답을 받지 못했어요") — 먼저 보여 준 자료 카드가 있으면 그렇다고 밝힘', /AI 연결이 잠시 원활하지 않아 답을 받지 못했어요/.test(txt) && (!/먼저 찾은 안내/.test(txt) || /집예보 자료로 먼저 찾은 것/.test(txt)), txt);
+  check('장애: 상태 안내 한 줄(v2 — "AI 답을 만들지 못했어요" + 이유, 규칙 답으로 바꾸지 않음 · v1 파일 삭제 뒤)', /AI 답을 만들지 못했어요/.test(txt) && /원활하지 않았어요/.test(txt), txt);
   check('장애: 규칙 답으로 몰래 바꾸지 않음(규칙 폴백·되묻기·"자료로 먼저 안내" 없음)', !RULE.test(txt), txt);
   check('장애: [다시 시도] 단추', !!btn);
   await pg.screenshot({ path: '/tmp/asst-ai-retry-1.png' });

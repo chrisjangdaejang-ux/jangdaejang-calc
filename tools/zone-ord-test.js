@@ -44,8 +44,7 @@ check('② 관계없는 질문 → 카드 없음', !Z.card('서울 아파트 시
   const T = RT.make({ G: require('../assets/guide-core.js') });
   const r = await T.run('info', '제주도 한림읍쪽 계획관리지역 1만평 정도 어떤 용도로 사용하면 좋을까?');
   check('③ rule_info → 조례 카드(zord)', r && r.ok && r.zord === 1 && /80%/.test(r.value.head), r && r.value && r.value.head);
-  const hy = fs.readFileSync(path.join(ROOT, 'assets/assistant-hybrid.js'), 'utf8');
-  check('③ 미리 계산 두 장 제한에도 조례 카드는 붙음', /if \(!out\.some\(x => x\.r\.zord\)\)/.test(hy));
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
 
   /* ④ 지역에 붙인 지어낸 시세는 빼고, 일반 비용·법정 숫자·사용자 숫자는 그대로 */
   const users = ['제주도 한림읍쪽 계획관리지역 1만평 정도 어떤 용도로 사용하면 좋을까?'];

@@ -5,7 +5,7 @@
    ④ 근거 확인(groundArgs): 사용자가 '상무지구'라고 했을 때 AI 의 '광주 서구'·'치평동'은 지어낸 값이 아님 */
 'use strict';
 const path = require('path'), fs = require('fs');
-const G = require('../assets/guide-core.js'), AT = require('../assets/assistant-tools.js'), HYB = require('../assets/assistant-hybrid.js');
+const G = require('../assets/guide-core.js'), AT = require('../assets/assistant-tools.js');
 const J = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'assets', 'bjd.json'), 'utf8'));
 const sidoL = Object.keys(J.sd).map(p => ({ p, name: J.sd[p][0], short: J.sd[p][1] }));
 const sgg = Object.keys(J.g).map(c => { const s = sidoL.find(x => x.p === c.slice(0, 2)) || {}; return { code: c, name: J.g[c], sido: s.name, short: s.short }; });
@@ -55,10 +55,7 @@ R('원주 기업도시 쪽 아파트', '51130'); R('원주혁신도시 아파트
   const r2 = await AT.run({ tool: 'comm_price', args: { region: '광교' } }, E2);
   t(!r2.ok && r2.why === 'need' && r2.ask && r2.ask.opts.length === 2, '광교 상가 → 후보 묻기', r2);
   /* ④ 근거 확인 */
-  const g = HYB.groundArgs('comm_price', { region: '광주 서구', dong: '치평동' }, ['광주 상무지구 상가 시세'], [], { G, ex: { sgg, sido }, today: '2026-12-26' });
-  t(g.args.region === '광주 서구' && g.args.dong === '치평동' && !(g.miss || []).length, 'AI 가 바꿔 넣은 서구·치평동 통과', g);
-  const g2 = HYB.groundArgs('comm_price', { region: '광주 서구', dong: '쌍촌동' }, ['광주 상무지구 상가 시세'], [], { G, ex: { sgg, sido }, today: '2026-12-26' });
-  t(g2.args.dong == null, '생활권 밖 동(쌍촌동)은 지어낸 값 — 넣지 않음', g2);
+  /* (v1 파일 삭제 — v1 인자 고치기 groundArgs 확인 뺌. v2 지역 확인은 v2-p0-1226b) */
   console.log(`place-alias: ${ok} ok, ${bad} fail`);
   if (bad) process.exit(1);
 })();

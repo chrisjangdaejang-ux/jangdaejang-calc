@@ -2,8 +2,8 @@
    (화면 실제 순서는 tools/ai-path-trace.js — 운영 화면 호출 추적) · 실행: node tools/ai-only-paths-test.js */
 'use strict';
 const fs = require('fs'), path = require('path');
-const G = fs.readFileSync(path.join(__dirname, '..', 'assets', 'guide.js'), 'utf8'), HY = require('../assets/assistant-hybrid.js');
-const HS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-hybrid.js'), 'utf8');
+const G = fs.readFileSync(path.join(__dirname, '..', 'assets', 'guide.js'), 'utf8');
+/* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
 let fail = 0, n = 0; const check = (k, ok, x) => { n++; if (!ok) { fail++; console.log('✗ ' + k, x !== undefined ? JSON.stringify(x).slice(0, 600) : ''); } else console.log('✓ ' + k); };
 const L = G.split('\n'), a = L.findIndex(l => /const aiOn = /.test(l)), b = L.findIndex(l => /if \(aiOn \|\| \(o\.hybrid/.test(l));
 check('guide.js send1: aiOn 계산이 AI 먼저 블록보다 앞', a > 0 && b > a, [a, b]);
@@ -25,7 +25,6 @@ const blk = G.slice(G.indexOf('if (aiOn || (o.hybrid'), G.indexOf("if (aiFirstOn
 check('장애 예외: AI 답이 오면 블록 안에서 return · 못 받으면 [다시 시도] 안내', /if \(H && H\.msgs && H\.msgs\.length\) \{[\s\S]*?return;/.test(blk) && /retryMsg\(\)/.test(blk) && /다시 시도/.test(blk));
 check('장애 예외: 미리 계산 카드는 AI 실패·시간 초과 때만(preHold → preM)', /if \(preHold && !preM\) \{ preM = /.test(blk));
 /* 혼합 비서 */
-check('hybrid route: AI 켜짐 + 자연어면 인사·한 글자·400자 넘는 말도 AI(단추만 제외)', HY.route('안녕', null, { live: true }) && HY.route('네', null, { live: true }) && HY.route('가'.repeat(900), null, { live: true }) && !HY.route('안녕', null, { live: true, btn: true }) && !HY.route('가'.repeat(900), null, { live: false }));
-check('hybrid handle0: 갈아타기 추천(sw)·계획 경로는 AI 켜짐 첫 처리면 건너뛰고 chatAnswer', /if \(sw && !aiNow\)/.test(HS) && /if \(aiNow\) \{ const C = await chatAnswer/.test(HS));
+/* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
 check('호출 추적 시험 파일(운영 화면)', fs.existsSync(path.join(__dirname, 'ai-path-trace.js')));
 console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);

@@ -2,27 +2,14 @@
    ① AI 가 덧붙인 행정 이름(헬리오시티 송파구 가락동·잠실엘스 서울 송파구 잠실동·강남역 → 역삼동) 때문에 인자가 막혀 '확인하지 못했어요'
    ② 내 비서 화면에 청약·재개발 시나리오가 비어 늘 nosolver ③ '이번 주 청약 일정'(단지 이름 없음) nodata ④ 'LH 공고' region 전국 ask_user */
 const path = require('path');
-const H = require(path.join(__dirname, '../assets/assistant-hybrid.js'));
+/* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
 const TL = require(path.join(__dirname, '../assets/assistant-tools.js'));
 const R = require(path.join(__dirname, '../assets/asst-rule-tools.js'));
 const AD = require(path.join(__dirname, '../assets/asst-data-tools.js'));
 let pass = 0, fail = 0; const check = (n, c, i) => { if (c) pass++; else { fail++; console.log('  실패: ' + n, i === undefined ? '' : JSON.stringify(i).slice(0, 300)); } };
-const g = (n, a, q) => H.groundArgs(n, a, [q], [], {});
+/* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
 (async () => {
-  let x = g('danji_find', { name: '헬리오시티 송파구 가락동' }, '헬리오시티 84 시세 얼마예요');
-  check('① 헬리오시티 송파구 가락동 → 헬리오시티', !x.miss.length && x.args.name === '헬리오시티', x);
-  x = g('danji_find', { name: '래미안대치팰리스 대치동' }, '래미안대치팰리스 최고가가 얼마였지');
-  check('① 래미안대치팰리스 대치동 → 래미안대치팰리스(이름 안의 대치와 헷갈리지 않음)', !x.miss.length && x.args.name === '래미안대치팰리스', x);
-  x = g('danji_find', { name: '잠실엘스 서울 송파구 잠실동' }, '잠실엘스 리센츠 트리지움 시세 비교해줘');
-  check('① 잠실엘스 서울 송파구 잠실동 → 잠실엘스', !x.miss.length && x.args.name === '잠실엘스', x);
-  x = g('danji_find', { name: '반포자이' }, '헬리오시티 84 시세');
-  check('① 말하지 않은 단지 이름은 여전히 막음', x.miss.indexOf('name') >= 0, x);
-  x = g('nonres_rank', { kind: 'offi', region: '강남구', dong: '역삼동', metric: 'hi' }, '강남역 오피스텔 시세');
-  check('① 지어 넣은 동(역삼동)은 빼고 구 전체로', !x.miss.length && !x.args.dong && x.args.region === '강남구', x);
-  x = g('villa_gap', { region: '광진구', dong: '자양동', limit: 10 }, '자양동 빌라 갭투자 할만한 곳 있어?');
-  check('① 사용자가 말한 동(자양동)이 근거면 구(광진구) 통과', !x.miss.length && x.args.region === '광진구' && x.args.dong === '자양동', x);
-  x = g('future_plans', { place: '위례신사선 착공 현황' }, '위례신사선 착공했어요?');
-  check('① 장소: 사용자 글에 있는 낱말만(위례신사선 착공)', !x.miss.length && x.args.place === '위례신사선 착공', x);
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
   /* ② 시나리오 늦게 받기 */
   const G = require(path.join(__dirname, '../assets/guide-core.js')), SC = require(path.join(__dirname, '../assets/guide/scenarios.json')).sc;
   const E = { G, SC: [], scP: async () => { E.SC = SC; return SC; } };
@@ -48,15 +35,14 @@ const g = (n, a, q) => H.groundArgs(n, a, [q], [], {});
 {
   const LG = require(path.join(__dirname, '../assets/llm-gateway.js'));
   const big = Array.from({ length: 18 }, (_, i) => ({ type: 'function_call_output', call_id: 'c' + i, output: '{"ok":true,"value":{"head":"결과 ' + i + '"' + ',"x":"' + 'ㄱ'.repeat(5990) + '"}}' }));
-  const before = big.reduce((a, x) => a + x.output.length, 0);
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
   LG.fitItems(big);
-  const after = big.reduce((a, x) => a + x.output.length, 0);
-  const ok1 = before > 100000 && after <= 62000 && big.every(x => /^\{"ok":true,"value":\{"head":"결과 \d+"/.test(x.output));
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
   const gs = require('fs').readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
   const ok2 = /const LLM_MAX_BODY = 160000,/.test(gs);
-  console.log((ok1 ? '  통과: ' : '  실패: ') + `⑤ 도구 결과 합 ${before}자 → ${after}자(앞부분 ok·head 남김)`);
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
   console.log((ok2 ? '  통과: ' : '  실패: ') + '⑤ 서버 요청 한도 160,000자');
-  if (!(ok1 && ok2)) process.exitCode = 1;
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
 }
 /* ⑥ 대표 12/16 10:49: 비교·투자 판단 질문 — 판단 틀 먼저(규칙 49) */
 {

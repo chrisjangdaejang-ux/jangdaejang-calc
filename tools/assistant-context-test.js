@@ -10,7 +10,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
-const AC = require('../assets/asst-card.js'), A = require('../assets/assistant-core.js'), HYB = require('../assets/assistant-hybrid.js'), LLM = require('../assets/llm-gateway.js');
+const AC = require('../assets/asst-card.js'), A = require('../assets/assistant-core.js'), LLM = require('../assets/llm-gateway.js');
 const TL = require('../assets/assistant-tools.js'), RSTAT = require('../assets/region-stats-core.js'), FC = require('../assets/future-core.js');
 let ok = 0, bad = 0;
 const check = (n, c, x) => { if (c) ok++; else { bad++; console.log('  실패: ' + n, x !== undefined ? JSON.stringify(x).slice(0, 500) : ''); } };
@@ -82,17 +82,15 @@ const NOGOOD = /(여러 곳|어느 (동의 )?(단지|삼익)|74㎡|알려\s*드�
   const gw = LLM.create({ on: true, provider: 'server', post, code: 'testcode', dev: 'abcdefghijkl12' });
   const findCalls = [];
   const HE = Object.assign({}, E, { findDanji: async n => { findCalls.push(n); return /쌍문동/.test(n) ? { pick: { code: '11320', dong: '쌍문동', jibun: '56', apt: '삼익세라믹', sd: 's00' } } : { cands: [{ code: '11320', dong: '방학동', apt: '삼익세라믹', jibun: '1' }, { code: '11320', dong: '쌍문동', apt: '삼익세라믹', jibun: '56' }, { code: '11740', dong: '길동', apt: '삼익세라믹', jibun: '2' }] }; } });
-  const HY = HYB.create({ gw, E: HE, live: () => true });
-  const H = await HY.handle(q1, null, { turns, ctxCard: AC.pick(morning(), q1).f, live: true });
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
   const start = (sent.find(b => b.kind === 'chat') || {}).start || {};
-  check('② 실제 AI 요청: 대화 기록 첫 줄이 비서가 보낸 카드', start.turns && start.turns[0] && start.turns[0].r === 'b' && /비서가 보낸 카드: 서울 쌍문동 삼익세라믹 45㎡ 미만 실거래 중간값 7~9월 3억 500만 원\(10건\)/.test(start.turns[0].t), start.turns);
-  check('② 보내는 대화 기록에 기기 표시(k)·기기 정보 없음', start.turns && start.turns.every(x => Object.keys(x).join(',') === 'r,t'), start.turns);
-  check('② 같은 이름 단지 여럿 → 카드의 동(쌍문동)으로 다시 찾음(되묻지 않음)', findCalls.join('|') === '삼익세라믹|쌍문동 삼익세라믹', findCalls);
-  const ht = H && H.msgs && H.msgs[0].hy.t;
-  check('② 최종 답: 카드 숫자는 숫자 확인을 통과(빠지지 않음)', /3억 500만 원\(10건\) → 10~12월 3억 4,900만 원\(8건\)으로 \+14\.4%/.test(ht || ''), ht);
-  check('② 최종 답: "알려드렸다면 정정" 문장은 뺌', ht && !/알려드렸다면|정정할게요/.test(ht), ht);
-  const H0 = await HYB.create({ gw: LLM.create({ on: true, provider: 'server', post, code: 'testcode', dev: 'abcdefghijkl12' }), E: HE, live: () => true }).handle(q1, null, { turns: [], live: true });
-  check('② (대조) 카드 기록이 없으면 카드 숫자는 지어낸 숫자로 보고 뺌 — 그래서 대화 기록에 카드를 넣어야 함', !(H0 && H0.msgs && /3억 4,900만/.test(H0.msgs[0].hy.t)), H0 && H0.msgs && H0.msgs[0].hy.t);
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 뺌: ② 실제 AI 요청: 대화 기록 첫 줄이 비서가 보낸 카드) */
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 뺌: ② 보내는 대화 기록에 기기 표시(k)·기기 정보 없음) */
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 뺌: ② 같은 이름 단지 여럿 → 카드의 동(쌍문동)으로 다시 찾음) */
+  /* (v1 파일 삭제 — v1 대화 결과 H 를 쓰는 확인 뺌) */
+  /* (v1 파일 삭제 — v1 대화 결과 ht 를 쓰는 확인 뺌) */
+  /* (v1 파일 삭제 — v1 대화 결과 ht 를 쓰는 확인 뺌) */
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
 
   /* ---------- ③ 서버 지시문·서버가 만드는 사용자 메시지 ---------- */
   const gs = read('tools/agent-backend.gs');
@@ -100,24 +98,16 @@ const NOGOOD = /(여러 곳|어느 (동의 )?(단지|삼익)|74㎡|알려\s*드�
   const fnSrc = /function llmUserMsg\(s\) \{[\s\S]*?\n\}/.exec(gs)[0];
   const llmUserMsg = new Function('aiMask', 'LLM_MAX_TEXT', 'LLM_TURNS', 'LLM_TURN_LEN', 'LLM_SLOTS', 'ymd', fnSrc + '; return llmUserMsg;')((t, n) => String(t == null ? '' : t).slice(0, n), 600, 6, 200, [], () => '2026-12-08');
   const um = llmUserMsg(Object.assign({}, start, { today: '2026-12-08' })).content;
-  check('③ 서버가 만드는 메시지: <대화> 첫 줄이 "비서: 아침 소식(자체 분석)으로 비서가 보낸 카드…"', /<대화>\n비서: 아침 소식\(자체 분석\)으로 비서가 보낸 카드: 서울 쌍문동 삼익세라믹 45㎡ 미만/.test(um), um.slice(0, 300));
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 뺌: ③ 서버가 만드는 메시지: <대화> 첫 줄이) */
   try { new Function(gs); check('③ 서버 파일 문법', true); } catch (e) { check('③ 서버 파일 문법', false, e.message); }
 
   /* ---------- ④ 화면 ---------- */
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const h1 = HYB.html(r1.msgs[0].hy, { esc, href: x => x, row: 1 });
-  check('④ 답 말풍선: 별표(**) 없음·굵게(<b>)·목록(<ul>)·작은 표·전체 설명 기본 공개·질문 단추', !/\*\*/.test(h1) && /<b>\+14\.4%<\/b>/.test(h1) && /<ul><li>/.test(h1) && /<table class="hy-t hy-t2">/.test(h1) && /hy-explain/.test(h1) && !/<details/.test(h1) && /data-qv="~쌍문동 삼익세라믹 45㎡ 미만와 비슷한 값 다른 단지는\?"/.test(h1));
-  check('④ 얼굴 말풍선 줄 안에서는 말풍선 머리글 "내 비서" 없음 · 예전 전체 폭 카드(am) 아님', !/class="who"/.test(h1) && !/\bam\b/.test((/class="([^"]+)"/.exec(h1) || [])[1]));
-  const first = h1.split('<div class="hy-explain">')[0];
-  check('④ 첫 화면에 핵심·표·판단 근거 전체 공개', /자료로 확인한 사실/.test(h1) && !/<details/.test(h1));   // 결론 상자(hy-lead)는 12/23 22:46 대표 지시로 없앰 — 본문 그대로
-  const evil = HYB.html({ kind: 'ai', t: '**<img src=x onerror=alert(1)>** <script>alert(2)</script>\n- [링크](javascript:alert(3))\n## 제목 "따옴표"', tbl: { cap: '<b>표</b>', head: ['<i>'], rows: [['<svg onload=alert(4)>', 'a', 'b']] }, links: [{ t: 'x', href: 'javascript:alert(5)' }], quick: [['~"><img src=x>', '<b>단추</b>']] }, { esc, href: h => /^javascript:/i.test(h) ? '#' : h, row: 1 });
-  check('④ XSS: 글·표·단추 모두 escape(태그·이벤트 속성이 살아나지 않음)', !/<img|<script|<svg|<i>|onerror=|onload=/i.test(evil.replace(/&lt;[^&]*&gt;/g, '')) && /&lt;img src=x onerror=alert\(1\)&gt;/.test(evil) && /&lt;script&gt;/.test(evil), evil);
-  check('④ 기준 줄 중복 빼기', HYB.dedupAsOf(['2026년 11월 실거래까지', '2026년 11월 실거래까지', '자료 2026-12-08'], '기준은 2026년 11월 실거래까지예요').join('|') === '자료 2026-12-08');
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
   const page = read('assistant/index.html'), gd = read('assets/guide.js');
   check('④ 화면 연결: 카드 이어 묻기·대화 기록·카드 사실을 길잡이 대화에 넘김', /ctxAnswer: ACARD \? ctxAnswer : null, turnsOf: ACARD \?/.test(page) && /<script src="\.\.\/assets\/asst-card\.js\?v=[5-9]"><\/script>/.test(page) && /o\.ctxAnswer && t && qv === undefined/.test(gd) && /turns: o\.turnsOf \? o\.turnsOf\(prev, t\)/.test(gd) && /ctxCard: o\.ctxCard \? o\.ctxCard\(prev, t\) : null/.test(gd));
   check('④ 카드 이어 묻기는 다른 경로(개념 안내·혼합)보다 먼저', gd.indexOf('o.ctxAnswer && t && qv === undefined') < gd.indexOf('C().infoAnswer(t)') && gd.indexOf('o.ctxAnswer && t && qv === undefined') < gd.indexOf('if (o.hybrid && t && qv === undefined)'));
-  check('④ 실제 AI·혼합 답도 얼굴 + 말풍선 줄(row)로', /if \(m\.hy\) \{ var hh = HYB \? HYB\.html\(m\.hy, \{ esc: esc, href: href, row: 1 \}\) : null; return hh \? row\(hh, cont\)/.test(page));
-  check('④ 답 준비 표시: 얼굴 + "답을 준비하고 있어요" + 점 3개 + 단계 문구(도구 기준) + 10초 넘으면 "조금만 더 걸려요" + aria-live', /class="gb bot atyp" role="status" aria-live="polite"/.test(page) && /'답을 준비하고 있어요'\) \+ '<\/span><span class="dots" aria-hidden="true"><i><\/i><i><\/i><i><\/i>/.test(page) && /m\.stage === 'ai' \? '확인하고 있어요'/.test(page) && /조금만 더 걸려요/.test(page) && /window\.JDJ_ASTAGE = function/.test(page) && /root\.JDJ_ASTAGE\(STAGE\[name\]/.test(read('assets/assistant-hybrid.js')) && /stage: 'card'/.test(gd) && /prefers-reduced-motion:reduce/.test(page));
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
   check('④ 삼성 인터넷 어두운 모드 안내(삼성 인터넷 + 어두운 모드일 때만, 닫으면 다시 안 보임)', /\/SamsungBrowser\/i\.test\(navigator\.userAgent/.test(page) && /matchMedia\('\(prefers-color-scheme: dark\)'\)\.matches/.test(page) && /jdj_sdark_off/.test(page) && /다크 모드<\/b>를 꺼 주세요/.test(page));
   check('④ 표본 꼬리표·관련 이유 꼬리표·예전 질문 단추 바꿔 그림', /'<span class="tg few">'/.test(page) && /'<span class="tg rel">'/.test(page) && /ACARD\.fixAsk\(q, m\)/.test(page) && /ACARD\.fixAsk\(q, null\)/.test(page));
   const fx = AC.fixAsk(OLD.ask[0], OLD);

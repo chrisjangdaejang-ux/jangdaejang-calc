@@ -6,7 +6,7 @@ const ROOT = path.join(__dirname, '..');
 let pass = 0, fail = 0;
 function check(name, ok, got) { if (ok) pass++; else { fail++; console.log('  실패:', name, got === undefined ? '' : JSON.stringify(got)); } }
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const pg = read('assistant/index.html'), gd = read('assets/guide.js'), hy = read('assets/assistant-hybrid.js');
+const pg = read('assistant/index.html'), gd = read('assets/guide.js'), hy = read('assets/asst-view.js')   /* 웹 매물 칸 그리기(webH)는 공용 asst-view.js — v1 파일 삭제 */;
 check('코드: 다시 그릴 때 펼친 칸 다시 펼침·보던 줄 같은 높이', /details\[open\]/.test(gd) && /OPEN\.forEach/.test(gd));
 check("코드: '맨 아래로' 단추(#toEnd)", /b\.id = 'toEnd'/.test(pg) && /#toEnd\{position:fixed/.test(pg));
 check('코드: 가로 넘침 막기(html,body overflow-x:clip · 430px 이하 톡·설정 줄임)', /html,body\{overflow-x:clip\}/.test(pg) && /#todayTalk\[data-short\]:not\(\[data-short=""\]\)::after\{content:attr\(data-short\)/.test(pg));

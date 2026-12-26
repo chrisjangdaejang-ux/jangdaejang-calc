@@ -8,7 +8,7 @@
 const assert = require('assert');
 const vm = require('vm');
 const AP = require('../assets/asst-parcel.js');
-const HY = require('../assets/assistant-hybrid.js');
+
 const L = require('../assets/trade-list.js');
 const FX = require('./parcel-1221-fixture.json');
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
@@ -79,31 +79,11 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   ok(!/123|회진리|회진로/.test(stS) && B.st.mid === B.est.mid, '대화 상태에는 숫자·읍면만');
 
   /* ③ 혼합 비서: AI 켜짐 — 앞 대화 세금 숫자를 보내지 않고 표를 근거로 */
-  const reqs = [], tout = [];
-  const gw = { cfg: { on: true, provider: 'server' }, state: { srvLive: true }, adapter: () => ({ ready: () => true }), plan: async () => ({ ok: false }),
-    chat: async (req, run) => { reqs.push(req); const ma = { addr: '장흥군 회진면 회진리 ○번지' }, x = await run('parcel_info', ma); tout.push(JSON.stringify({ value: x.value, basis: x.basis, asOf: x.asOf })); return { ok: true, text: `회진면 같은 용도지역 건물 거래와 비교하면 지금 시세는 ${AP.won(B.est.mid)} 전후로 추정돼요. 대지가 넓고 건물이 오래된 점을 함께 보셔야 해요. 표에서 방법별 범위를 확인해 보세요.${x && x.ok ? '' : ' (근거 없음)'}`, won: 3, model: 'm', rounds: 2, results: [{ tool: 'parcel_info', args: ma, r: x }] }; } };
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 혼합 비서 흐름 확인 뺌. 필지 도구 자체(AP.build·follow)는 아래 그대로, v2 는 parcel_info 도구) */
   const TL = require('../assets/assistant-tools.js');
-  const E2 = Object.assign({}, E, { T: {}, A: null, L: { R: { groupOf: () => 'local' } } });
-  const H = HY.create({ gw, E: E2 });
-  const turns = [{ r: 'u', t: '땅 매입가 12억 매도가 30억이면 양도세 얼마야' }, { r: 'b', t: '양도세는 약 5억 원이에요' }];
-  const R = await H.handle('장흥군 회진면 회진리 123-4번지 시세 알려줘', null, { first: 1, live: true, turns, users: turns.filter(x => x.r === 'u').map(x => x.t) });
-  ok(reqs.length === 1 && reqs[0].known === '' && reqs[0].ctab === '' && reqs[0].pre.length === 0, 'AI 켜짐(대표 12/21 22:53): 규칙 미리 계산 카드 없이 AI 가 직접 이해 — 기억한 금액 조건표는 안 보냄');
-  ok(asked.slice(-1)[0] === '장흥군 회진면 회진리 123-4' && tout.length === 1 && !/123-4|125-2|400-1|회진로/.test(tout[0]) && /인근_유사_거래/.test(tout[0]), 'AI 가 가린 주소로 도구를 불러도 이 기기에서 원래 주소로 조회, AI 에 가는 결과는 지번 없는 근거 묶음');
-  const m0 = R.msgs[0].hy;
-  ok(R.msgs.length === 1 && m0.tradeTables.length === 3 && /전후로 추정돼요/.test(m0.t) && /[?]$/.test(m0.t.trim()) && R.trace.live === true, 'AI 문장 + 같은 표 + 끝 질문');
-  ok(!R.msgs.some(m => m.hy && m.hy.kind === 'card'), '세금 카드가 먼저 끼지 않음');
-  ok(R.hst && R.hst.goal === 'parcel' && R.trace.tools.indexOf('parcel_info') >= 0, '대화 상태: 주소 시세(AI 가 부른 도구)');
-  /* ④ AI 꺼짐 — 같은 표, 정해진 문장 */
-  reqs.length = 0;
-  const R2 = await H.handle('장흥군 회진면 회진리 123-4 얼마야', null, { first: 1, live: false, turns });
-  ok(reqs.length === 0 && R2.msgs[0].hy.tradeTables.length === 3 && /약 .+ 전후/.test(R2.msgs[0].hy.t) && R2.trace.live === false, 'AI 꺼짐: AI 부르지 않고 같은 표');
-  /* AI 가 늦거나 실패해도 표·정해진 문장 */
-  const gwBad = Object.assign({}, gw, { chat: async () => ({ ok: false, why: 'fail' }) });
-  const R3 = await HY.create({ gw: gwBad, E: E2 }).handle('회진면 회진리 123-4 시세', null, { first: 1, live: true, turns: [] });
-  ok(R3.msgs[0].hy.tradeTables.length === 3 && /약 .+ 전후/.test(R3.msgs[0].hy.t), 'AI 실패 → 정해진 문장으로');
   /* ⑤ 이어 묻기: 월세 */
-  const F = await H.handle('월세 200만 원이에요', R.hst, { first: 1, live: false, turns: [] });
-  ok(F && F.trace.parcel === 'follow' && F.msgs[0].hy.tbl.rows.length === 3 && /월세 200만 원이면 연 임대료 2,400만 원이라, 수익률 6%로 보면 약 4억 원/.test(F.msgs[0].hy.t), '월세 200만 → 수익률별 값(6% 4억 원)과 앞 추정 비교');
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 혼합 비서 흐름 확인 뺌. 필지 도구 자체(AP.build·follow)는 아래 그대로, v2 는 parcel_info 도구) */
+  const B0 = await AP.build('장흥군 회진면 회진리 123-4번지 시세 알려줘', E), R = { hst: B0 && (B0.hst || B0.st) };   // v1 혼합 비서 대신 필지 도구 결과의 대화 상태
   const F2 = AP.follow('보증금 3천에 월세 250', R.hst);
   ok(F2 && /보증금 3,000만 원/.test(F2.msgs[0].hy.t) && F2.msgs[0].hy.tbl.rows[1][1] === '5억 3,000만 원', '보증금 더함(250만×12÷6% + 3,000만)');
   ok(AP.follow('월세 200만', Object.assign({}, R.hst, { at: Date.now() - 4 * 3600e3 })) === null, '3시간 지난 대화는 이어 받지 않음');
@@ -116,8 +96,7 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   ok(AA.rewrite === '대치동 은마아파트 시세', '아파트 지번 → 단지 이름 시세 경로');
   ok((await AP.build('대치동 316번지 은마 공시가격 알려 주세요', Eapt)).rewrite === '대치동 은마 공시가격 알려 주세요' && (await AP.build('대치동 316 전세 시세', Eapt)).rewrite === '대치동 은마아파트 전세 시세', '바꿔 물을 때 묻는 말(공시가격·전세)은 그대로');
   ok((await AP.build('대치동 316번지 은마 공시가격 알려 주세요', { today: '2026-12-21', landAddrFull: async () => null })) === null, '창구 응답 없음 + 단지 이름 있음 → 기존 경로가 이어 받음');
-  const RA = await HY.create({ gw, E: Object.assign({}, E2, Eapt) }).handle('서울 강남구 대치동 316 시세', null, { first: 1, live: false, turns: [] });
-  ok(RA && RA.rewrite === '대치동 은마아파트 시세', '혼합 비서도 바꾼 말을 돌려줌(길잡이가 이어서)');
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 혼합 비서 흐름 확인 뺌. 필지 도구 자체(AP.build·follow)는 아래 그대로, v2 는 parcel_info 도구) */
   const Eapt2 = Object.assign({}, E, { landAddrFull: async () => ({ ok: true, label: '서울 강남구 대치동 316', emd: '대치동', sgg: '11680', bx: { n: 31, tot: 500000, main: { use: '판매시설', name: '은마상가', area: 28000, year: 1979 }, apt: { name: '은마아파트', n: 28, hh: 4424 } } }) });
   ok((await AP.build('서울 강남구 대치동 316 시세', Eapt2)).rewrite === '대치동 은마아파트 시세', '가장 큰 동이 상가여도 아파트 동이 있으면 단지 시세로(운영 v192 대치동 316)');
   /* ⑦ 건물 없는 임야(면적·지목 자료 없음) */
@@ -133,13 +112,7 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   const few = k => k === 'bldg' ? [3, 2, 1].map(i => ({ date: '2026' + String(i + 3).padStart(2, '0') + '01', dong: '회진면', jibun: '1**', sub: '제1종근린생활', zone: '계획관리', area: 100, land: 330, amt: 900 + i * 10, direct: 0, share: 0 })) : [];
   const many = k => k === 'bldg' ? [1, 2, 3, 4, 5, 6, 7, 8].map(i => ({ date: '2026' + String(i + 1).padStart(2, '0') + '10', dong: '회진면', jibun: '2**', sub: '제2종근린생활', zone: '계획관리', area: 300, land: 330, amt: 48000 + i * 100, direct: 1, share: 0 })) : [];
   const J2 = Object.assign(JSON.parse(JSON.stringify(J0)), { bx: Object.assign({}, J0.bx, { tot: 990, main: Object.assign({}, J0.bx.main, { area: 990 }) }) });
-  const gws = [], gwC = Object.assign({}, gw, { chat: async (req, run) => { const x = await run('parcel_info', { addr: '회진리 ○번지' }); gws.push(JSON.stringify(x.value)); return { ok: true, text: '근거를 보고 비교해 보면 거래 사례 차이가 커서 결론이 달라져요. 대지와 연면적 기준을 함께 보셔야 해요. 한계도 함께 확인하세요.', won: 1, results: [{ tool: 'parcel_info', args: {}, r: x }] }; } });
-  const qx = '장흥군 회진면 회진리 123-4 시세';
-  const XA = await HY.create({ gw: gwC, E: Object.assign({}, E2, mkE(few, J0)) }).handle(qx, null, { first: 1, live: true, turns: [] });
-  const XB = await HY.create({ gw: gwC, E: Object.assign({}, E2, mkE(many, J2)) }).handle(qx, null, { first: 1, live: true, turns: [] });
-  ok(gws.length === 2 && gws[0] !== gws[1] && /"금액":900|"금액":910/.test(gws[0]) && /"금액":48/.test(gws[1]) && /"연면적_m2":470.5/.test(gws[0]) && /"연면적_m2":990/.test(gws[1]), '대조: 거래 3건·소액 vs 8건·고액, 연면적 470.5 vs 990 → AI 가 받는 근거가 다름');
-  const tA = XA.msgs[0].hy.tradeTables[2].rows.slice(-1)[0][2], tB = XB.msgs[0].hy.tradeTables[2].rows.slice(-1)[0][2];
-  ok(tA !== tB && /최근 1년 실거래 3건/.test(XA.msgs[0].hy.tradeTables[1].cap) && /최근 1년 실거래 8건/.test(XB.msgs[0].hy.tradeTables[1].cap), `대조: 종합 판단이 달라짐(${tA} vs ${tB})`);
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 혼합 비서 흐름 확인 뺌. 필지 도구 자체(AP.build·follow)는 아래 그대로, v2 는 parcel_info 도구) */
   /* ⑦-4 공시 자료가 비면 새 서버(wk11 /vw/land)로 한 번 더 — 토지특성·공시지가 추이·토지이용계획 */
   { const Jv = Object.assign(JSON.parse(JSON.stringify(J0)), { pnu: '1277038025101230004' }); delete Jv.feat; delete Jv.price; const asks = [];
     const Bv = await AP.build('장흥군 회진면 회진리 123-4 시세', Object.assign({}, E, { landAddrFull: async () => JSON.parse(JSON.stringify(Jv)), vwLand: async p => { asks.push(p); return { ok: true, colo: 'ICN', feat: { area: 470, jimok: '대', zone: '계획관리지역', road: '소로한면', shape: '부정형' }, price: [['2024', 110000], ['2025', 115000], ['2026', 120000]], rules: [['계획관리지역', '포함']] }; } }));

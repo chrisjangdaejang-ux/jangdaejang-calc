@@ -9,13 +9,13 @@ global.JDJ_REDEV = require(path.join(__dirname, '../assets/redev-core.js'));
 const X = require(path.join(__dirname, '../assets/asst-data-tools.js'));
 const TL = require(path.join(__dirname, '../assets/assistant-tools.js'));
 const LLM = require(path.join(__dirname, '../assets/llm-gateway.js'));
-const HYB = require(path.join(__dirname, '../assets/assistant-hybrid.js'));
+
 const M = require(path.join(__dirname, '../assets/mine-core.js'));
 const T = require(path.join(__dirname, '../tax/tax-engine.js'));
 const FX = p => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/redev-value', p), 'utf8'));
 const Z = FX('zones.json'), P = FX('price.json'), XI = FX('zone-index.json');
 const XZ = id => { try { return FX('zone/' + id + '.json'); } catch (e) { return null; } };
-const gs = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8'), hy = fs.readFileSync(path.join(__dirname, '../assets/assistant-hybrid.js'), 'utf8');
+const gs = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8'), hy = fs.readFileSync(path.join(__dirname, '../assets/assistant-v2.js'), 'utf8') + fs.readFileSync(path.join(__dirname, '../assets/asst-view.js'), 'utf8');
 let pass = 0, fail = 0;
 const check = (n, ok, x) => { if (ok) pass++; else { fail++; console.log('✗', n, x === undefined ? '' : JSON.stringify(x).slice(0, 600)); } };
 const mkE = o => Object.assign({ M, T, today: '2026-12-16', months: P.months, dataAt: P.updated,
@@ -31,7 +31,7 @@ const ord = r => ['lo', 'mid', 'hi'].map(k => r[k]).filter(v => v != null).every
   check('등록: 서버 허용 목록 = 화면 목록(redev_value 포함)', m && eval(m[1]).indexOf('redev_value') >= 0 && JSON.stringify(eval(m[1]).sort()) === JSON.stringify(TL.NAMES.slice().sort()));
   check('서버 규칙 52: redev_value·어림 범위·가정·확정 수익처럼 말하지 않기', /'52\. 재건축·재개발 단지 비교·투자 가치·총투자금·분담금 질문은 redev_value 를 부르고[^\n]*어림 범위[^\n]*가정[^\n]*확정 수익처럼 말하지 않는다/.test(gs));
   check('서버 버전 형식 그대로(이 변경에서 올리지 않음 — PR 본문 "서버 규칙 변경 있음")', /const SERVER_VERSION = 'v[1-9]\d\d';/.test(gs));
-  check('화면: 표(redev_value 우선·cap)·진행 표시·링크', /x\.tool === 'redev_value'/.test(hy) && /cap: v\.cap \|\| '재건축·재개발 투자 어림 — 추정, 가정은 아래'/.test(hy) && /redev_value: '재건축 투자 어림 계산 중'/.test(hy) && /redev_value: \['재개발 분담금 계산기', 'villa\/calc\/'\]/.test(hy));
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 뺌: check('화면: 표(redev_value 우선·cap)·진행 표시·링) */
 
   /* ② 두 단지 비교(실거래로 시세) */
   const r = await run({ zones: '은마, 잠실주공5단지', known: 'n' });   // 구조 어림 시험(조합 공개값은 아래 따로)
@@ -103,23 +103,11 @@ const ord = r => ['lo', 'mid', 'hi'].map(k => r[k]).filter(v => v != null).every
   check('구역 자료를 못 불러오면 nodata', !nz.ok && nz.why === 'nodata');
 
   /* ⑥ 근거 확인(지어낸 값 막기): prices 금액은 사용자 글에 있어야, zones 는 구역 이름처럼 */
-  const g1 = HYB.groundArgs('redev_value', { zones: '은마, 잠실주공5단지', prices: '은마 31억, 잠실주공5 38억', new_area: 84 }, ['은마 31억이랑 잠실주공5단지 38억 중 어디가 투자 가치 높아? 34평 받을 거야'], [], { today: '2026-12-16' });
-  check('근거 확인: 사용자가 말한 이름·금액·34평(84㎡)은 통과', g1.miss.length === 0 && g1.args.prices && g1.args.new_area === 84, g1);
-  const g2 = HYB.groundArgs('redev_value', { zones: '은마', prices: '은마 29억' }, ['은마 재건축 투자 가치 어때?'], [], { today: '2026-12-16' });
-  check('근거 확인: 사용자가 말하지 않은 매수가(29억)는 막음', g2.miss.indexOf('prices') >= 0, g2);
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 인자 고치기 확인 뺌) */
   check('금액 읽기: 31억 5천·3억5000만·5천만·315000', X.manOf('31억 5천') === 315000 && X.manOf('3억5000만') === 35000 && X.manOf('5천만') === 5000 && X.manOf('315000') === 315000);
 
   /* ⑦ 화면: 실제 AI 답에 표(항목 × 단지)·가정 줄 */
-  { const R = require('./assistant-eval/run.js');
-    const E2 = Object.assign(R.envOf(), mkE());
-    const gw = { cfg: { on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678' }, adapter: () => ({ ready: () => true }), state: { srvLive: true, live: true },
-      chat: async (req, cb) => { const rr = await cb('redev_value', { zones: '은마, 잠실주공5단지' }); return { ok: true, text: rr.value.head, results: [{ tool: 'redev_value', args: { zones: '은마, 잠실주공5단지' }, r: rr }], won: 0.3, tier: 'luna', model: 'gpt-6-luna', rounds: 2 }; } };
-    const H = HYB.create({ gw, E: E2 });
-    const o = await H.handle('은마랑 잠실주공5단지 중 어디가 투자 가치가 더 높아? 분담금 포함 총투자금으로', null, { live: true, first: 1, turns: [], users: [] });
-    const mg = o && o.msgs && o.msgs[0], tb = mg && mg.hy && mg.hy.tbl;
-    check('화면 표: cap·머리(항목·은마·잠실주공5단지)·줄·가정 한 줄', tb && tb.cap === '재건축·재개발 투자 어림 — 추정, 가정은 아래' && tb.head.join() === '항목,은마,잠실주공5단지' && tb.rows.length >= 7 && /가정\(추정\)/.test(tb.note) && mg.hy.assume.length >= 3, mg && mg.hy);
-    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'); const h = HYB.html ? HYB.html(mg.hy, { row: 1, esc }) : '';
-    check('화면 글: 표 caption·가정 줄 그려짐', typeof h === 'string' && h.indexOf('<caption>재건축·재개발 투자 어림') >= 0 && h.indexOf('<b>가정</b>') >= 0, String(h).slice(0, 300)); }
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 혼합 비서 표 확인 뺌. v2 는 도구 표를 그대로) */
 
   /* ⑧ 대표 12/17 03:19 ② — 공개값 없는 모든 구역에도 넓은 범위 어림 + '집예보 어림(추정·참고용)' 크게 · 소규모·리모델링은 어림 미제공 · 지방 구역도 찾기 */
   const BN = '집예보 어림(추정·참고용) — 감정평가·관리처분 뒤 크게 달라질 수 있어요';

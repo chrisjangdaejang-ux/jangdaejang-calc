@@ -10,7 +10,8 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..', '..'), read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
-const G = require('../../assets/guide-core.js'), TL = require('../../assets/assistant-tools.js'), HYB = require('../../assets/assistant-hybrid.js'), LLM = require('../../assets/llm-gateway.js');
+const G = require('../../assets/guide-core.js'), TL = require('../../assets/assistant-tools.js'), HYB = (() => { try { return require('../../assets/assistant-hybrid.js'); } catch (e) { return null; } })(),   // v1 파일 삭제 뒤 null — 자료 창구(envOf·rulesOf)는 그대로 쓰고 v1 대화(converse·runAll)는 쓰지 않음
+  LLM = require('../../assets/llm-gateway.js');
 const M = require('../../assets/mine-core.js'), AC = require('../../assets/ask-core.js'), GS = require('../../assets/gongsi.js');
 const T = require('../../tax/tax-engine.js'), L = require('../../assets/loan-core.js'), ADJ = require('../../tax/adjusted-areas.js'), REG = require('../../assets/reg-zones.js');
 const CY = require('../../chungyak/cy-engine.js'), RD = require('../../assets/redev-core.js'), H0 = require('../../assets/hug-core.js');
@@ -129,6 +130,7 @@ function rulesOf(today) {
 }
 async function converse(texts, E, cardLog) {
   const CLOG = cardLog && CARDE ? cardLog.map((am, i) => ({ who: 'bot', am, id: 'p:c' + i, at: Date.now() - 60000 + i })) : null;
+  if (!HYB) throw new Error('v1 파일(assistant-hybrid.js)이 지워져 v1 대화 채점(converse)은 쓰지 않아요 — v2 는 tools/v2eval');
   const HY = HYB.create({ gw: LLM.create({ on: true, provider: 'mock' }), E, live: () => false });
   let hst = null, ST = null;
   const rec = { route: '', routes: [], text: '', asks: [], links: [], src: 0, asOf: 0, tools: [], cards: 0, askN: 0, quick: 0, per: [], log: CLOG ? CLOG.slice() : [] };

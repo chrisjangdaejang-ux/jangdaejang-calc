@@ -151,7 +151,7 @@ check('guide.js: 구 중간값(index sgg.s) 넘겨줌', /guPpy: c =>/.test(GJ));
   const LG = require('../assets/llm-gateway.js'), d = LG.toolDefs(TL).find(x => x.name === 'region_rank');
   check('도구 region_rank: 설명 600자 안·region 필수', d && d.description.length <= 600 && (d.parameters.required || []).indexOf('region') >= 0);
   check('서버: region_rank 허용·지시문 규칙', /'region_rank'[,\]]/.test(fs.readFileSync(path.join(__dirname, '..', 'tools', 'agent-backend.gs'), 'utf8')) && /region_rank 로 확인/.test(fs.readFileSync(path.join(__dirname, '..', 'tools', 'agent-backend.gs'), 'utf8')));
-{ const gs = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8'), H = require('../assets/assistant-hybrid.js'), T = require('../assets/assistant-tools.js');
+{ const gs = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8'), H = Object.assign({}, require('../assets/answer-render.js'), { html: require('../assets/asst-view.js').html }),   /* v1 파일 삭제 — 공용 그리기 */ T = require('../assets/assistant-tools.js');
   const e = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   check('지시문 37~39(참고 꼬리표·특정인 집·고급빌라) + 유명인 스위치 기본 켬', /'37\. 일반 지식/.test(gs) && /'38\. 특정인/.test(gs) && /'39\. 고급빌라/.test(gs) && /const CELEB_PRESS = true;/.test(gs) && /CELEB_PRESS \?/.test(gs));
   check('워커 빌드에 유명인 스위치', /'CELEB_PRESS'/.test(fs.readFileSync(path.join(__dirname, '..', 'worker', 'build.js'), 'utf8')));

@@ -10,7 +10,7 @@ const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const J = p => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return null; } };
 const FXR = p => J(path.join(__dirname, 'fixtures', 'region-lists', p + '.json')) || J(path.join(__dirname, 'fixtures', 'ai-data', p + '.json'));
-const TL = require('../assets/assistant-tools.js'), X = require('../assets/asst-data-tools.js'), LG = require('../assets/llm-gateway.js'), HYB = require('../assets/assistant-hybrid.js');
+const TL = require('../assets/assistant-tools.js'), X = require('../assets/asst-data-tools.js'), LG = require('../assets/llm-gateway.js');
 const RS = require('../assets/region-stats-core.js'), G = require('../assets/guide-core.js'), RUN = require('./assistant-eval/run.js');
 let ok = 0, bad = 0;
 const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('  실패: ' + n, d !== undefined ? JSON.stringify(d).slice(0, 500) : ''); } };
@@ -70,8 +70,7 @@ const nums = s => (String(s).match(/\d[\d,.]*/g) || []).map(x => x.replace(/,/g,
   check('기존 경로 그대로: 역 이름(삼성역) → 반경 안 계획', r.ok && r.value.target === '삼성역' && r.value.plans.length >= 1, r);
   r = await call('future_plans', { region: '강남구' }, mkE({ future: null }));
   check('계획 자료를 못 불러오면 nodata', !r.ok && r.why === 'nodata');
-  const g1 = HYB.groundArgs('future_plans', { region: '강남구' }, ['강남구 주변 개발 호재 뭐 있어요'], [], { today: '2026-12-16' });
-  check('근거 확인(groundArgs): 사용자가 말한 구 이름 region 은 통과', g1 && !(g1.miss || []).length && g1.args && g1.args.region === '강남구', g1);
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
 
   /* ③ supply_info 시·도·여러 구 */
   r = await call('supply_info', { region: '서울' });

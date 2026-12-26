@@ -115,15 +115,7 @@ function check(name, ok, info) { if (ok) pass++; else { fail++; console.log('FAI
   check('답(규칙 경로): 지역 없는 토지 질문은 되묻기', al2 && al2.ask && /시·도나 시·군·구/.test(al2.ask.t), al2);
   /* AI 경로 인자 바로잡기(assistant-hybrid groundArgs): 사용자가 토지를 물었는데 AI 가 kind house 를 고르면 land 로 */
   global.window = undefined;
-  const HYB = require('../assets/assistant-hybrid.js');
-  const g1 = HYB.groundArgs('trade_volume', { kind: 'house', region: '세종시', months: 6 }, ['세종시 토지거래는 요즘 많이 거래되?'], [], { today: '2026-12-14' });
-  check('AI 인자: 토지 질문 + kind house → land', g1.args.kind === 'land' && g1.args.region === '세종시', g1);
-  const g2 = HYB.groundArgs('trade_volume', { kind: 'house_rent', region: '세종시' }, ['세종 임야 매매 많이 되나요'], [], {});
-  check('AI 인자: 임야 → land + jimok 임야', g2.args.kind === 'land' && g2.args.jimok === '임야', g2);
-  const g3 = HYB.groundArgs('trade_volume', { kind: 'land', region: '강남구' }, ['강남구 단독주택 거래 늘었어요?'], [], {});
-  check('AI 인자: 단독주택 질문 + kind land → house', g3.args.kind === 'house' && !g3.args.jimok, g3);
-  const g4 = HYB.groundArgs('trade_volume', { kind: 'bunyang', region: '마포구' }, ['마포구 거래 요즘 어때요'], [], {});
-  check('AI 인자: 종류를 말하지 않으면 AI 선택 그대로', g4.args.kind === 'bunyang', g4);
+/* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
 
   /* ④ 화면 연결·버전 */
   const tv = rd('assets/temp-view.js');

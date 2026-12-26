@@ -10,7 +10,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), read = p => { try { return fs.readFileSync(path.join(ROOT, p), 'utf8'); } catch (e) { return ''; } };
-const FC = require('../assets/future-core.js'), AF = require('../assets/assistant-future.js'), TL = require('../assets/assistant-tools.js'), HYB = require('../assets/assistant-hybrid.js'), LLM = require('../assets/llm-gateway.js');
+const FC = require('../assets/future-core.js'), AF = require('../assets/assistant-future.js'), TL = require('../assets/assistant-tools.js'), LLM = require('../assets/llm-gateway.js');
 const G = require('../assets/guide-core.js'), M = require('../assets/mine-core.js'), AC = require('../assets/ask-core.js');
 const T = require('../tax/tax-engine.js'), L = require('../assets/loan-core.js'), ADJ = require('../tax/adjusted-areas.js'), REG = require('../assets/reg-zones.js');
 const D = JSON.parse(read('data/plans/future-plans.json')), SP = JSON.parse(read('data/plans/station-prices.json'));
@@ -82,23 +82,10 @@ const BAN = /(무조건\s*(오|사|파)|반드시\s*오르|확실히\s*오르|�
   const r4 = await TL.run({ id: 'f', tool: 'future_plans', args: { danji: { code: dj.code, dong: dj.dong, apt: dj.apt, jibun: dj.jibun } } }, E);
   check('도구: 단지 → 반경 안 GTX-B(별내역 거리·걸어서 분)', r4.ok && r4.value.plans.some(p => p.name === 'GTX-B' && p.station === '별내' && p.walk_min > 0), r4.value && r4.value.plans);
   /* 실제 AI 경로: 도구 인자는 사용자 글·앞 도구 결과에 있어야(지어낸 장소 막기) */
-  const g1 = HYB.groundArgs('future_plans', { place: '부평역' }, ['부평역 근처 집 팔까요'], [], { today: TODAY });
-  const g2 = HYB.groundArgs('future_plans', { place: '청라역' }, ['부평역 근처 집 팔까요'], [], { today: TODAY });
-  check('실제 AI 인자 확인: 글에 있는 장소만', g1.miss.length === 0 && g2.miss.indexOf('place') >= 0, [g1, g2]);
-  const lk = await HYB.linksOf([{ tool: 'future_plans', r: r1 }]);
-  check('실제 AI 답 링크: 대안 단지 상세(#176)·지도', lk.some(l => /^mine\/\?/.test(l.href)) && lk.some(l => l.href === 'map/'), lk);
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 인자 고치기·혼합 비서 연결 확인 뺌(v2 는 AI 가 future_plans 를 직접 부름)) */
 
   /* ---------- ④ 혼합 비서 연결 ---------- */
-  const gw = LLM.create({ on: true, provider: 'mock' });
-  const HY = HYB.create({ gw, E });
-  const h1 = await HY.handle('부평역 근처 아파트인데 GTX-B 개통 전에 팔까요 버틸까요?', null, {});
-  check('연결: 미래 계획 질문은 여정이 받음(모의 응답에서도)', h1 && h1.msgs && h1.hst && h1.hst.goal === 'future' && h1.trace.future === 'start', h1 && h1.trace);
-  const h2 = await HY.handle('1주택이고 2019년 5억에 사서 쭉 살았어요. 예산 7억, 출퇴근은 여의도역', h1.hst, {});
-  check('연결: 이어지는 답 → 세금·대안 지역', h2 && vars(h2.msgs, '대안 지역') && h2.msgs.some(m => m.hy && m.hy.tag === '팔 때 세금' || m.hy && /양도세/.test(m.hy.t || '')), h2 && txt(h2.msgs).slice(0, 400));
-  const gwL = LLM.create({ on: true, provider: 'mock' }); gwL.state.srvTools = ['danji_find', 'future_plans'];
-  check('연결: 서버가 future_plans 를 받으면(v87) 실제 AI 에 넘김', HYB.futureLive(gwL) && !HYB.futureLive(gw));
-  const h3 = await HY.handle('은마아파트 팔고 잠실주공5단지 사려는데 가능할까?', null, {});
-  check('연결: 미래 계획이 아닌 질문은 기존 경로 그대로', !h3 || !h3.trace || !h3.trace.future, h3 && h3.trace);
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 인자 고치기·혼합 비서 연결 확인 뺌(v2 는 AI 가 future_plans 를 직접 부름)) */
 
   /* 두 단지 갈아타기 돈 질문은 미래 계획이 가로채지 않음(잠실주공5단지는 정비구역 이름과 같음 — 300문항 switch-02·03·14, engine #176) */
   for (const q of ['은마 2012년 3월에 9억에 샀고 쭉 살았어요. 집은 이거 하나예요. 은마 팔고 잠실주공5단지 사면 돈 얼마나 남아요?', '은마 팔고 잠실 주공5단지 가면 돈 모자라?', '은마 2,500,000,000원에 팔고 잠실주공5단지 사면 가능?'])

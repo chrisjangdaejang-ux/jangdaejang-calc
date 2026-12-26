@@ -2,7 +2,7 @@
    값은 엔진 값 그대로(새로 계산하지 않음) · 결과 + 과정 줄 · 화면 숫자 보존은 tools/answer-contract-test.js
    실행: node tools/calc-view-440-test.js */
 'use strict';
-const AT = require('../assets/assistant-tools.js'), RT = require('../assets/asst-rule-tools.js'), G = require('../assets/guide-core.js'), L = require('../assets/loan-core.js'), TX = require('../tax/tax-engine.js'), H = require('../assets/assistant-hybrid.js');
+const AT = require('../assets/assistant-tools.js'), RT = require('../assets/asst-rule-tools.js'), G = require('../assets/guide-core.js'), L = require('../assets/loan-core.js'), TX = require('../tax/tax-engine.js'), H = require('../assets/asst-view.js');
 let fail = 0, n = 0;
 const check = (name, ok, extra) => { n++; if (!ok) { fail++; console.log('✗ ' + name, extra !== undefined ? JSON.stringify(extra).slice(0, 600) : ''); } else console.log('✓ ' + name); };
 const E = { L, T: TX, ADJ: { isAdjusted: () => false, info: () => null }, today: '2026-12-23' };

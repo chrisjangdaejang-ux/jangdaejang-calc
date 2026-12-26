@@ -5,7 +5,7 @@
    실행: node tools/period-fold-test.js */
 'use strict';
 const fs = require('fs'), path = require('path');
-const L = require('../assets/trade-list.js'), AV = require('../assets/answer-render.js'), AS = require('../assets/answer-schema.js'), HY = require('../assets/assistant-hybrid.js');
+const L = require('../assets/trade-list.js'), AV = require('../assets/answer-render.js'), AS = require('../assets/answer-schema.js'), HY = Object.assign({}, require('../assets/answer-render.js'), require('../assets/asst-view.js'));
 const RP = require('../assets/asst-redev-pick.js');
 let n = 0, fail = 0;
 const check = (name, ok, extra) => { n++; if (!ok) { fail++; console.log('✗ ' + name, extra !== undefined ? JSON.stringify(extra).slice(0, 600) : ''); } else console.log('✓ ' + name); };
@@ -74,8 +74,8 @@ check('⑥ 접기 없는 표(fold 0)는 단추 없이 그대로', !/tl-fold/.tes
 /* AI 도구 글(v1·v2 모두 같은 도구 결과) */
 const AT = src('assets/assistant-tools.js');
 check('⑥ area_trades: months 인자(고객이 말한 기간) · 도구 글 칸에 줄바꿈 없음(" · " 한 줄) · 기간 순서 안내(periodOrder)', /area_trades[\s\S]{0,1500}months: \{ type: 'int', min: 1, max: 120 \}/.test(AT) && AT.includes("String(x).replace(/\\n/g, ' ')") && AT.includes('periodOrder') && (AT.match(/H\.tradesFor\(k, \{ region: a\.region[^}]*months: mo \|\| undefined \}/g) || []).length === 2);
-const HS = src('assets/assistant-hybrid.js') + src('assets/asst-view.js');   // 거래 표 함수는 공용 asst-view.js(12/26 v2·v1 분리)
-check('⑥ v1: 이번 말의 기간을 area_trades·자동 거래 표에 넣음(AI 가 지어낸 기간은 빼고) · tradesFor 가 그 기간만큼 연도 파일을 받음', HS.includes("if (name === 'area_trades' && g.args)") && HS.includes('autoTrades(r.results, E, TLx && TLx.monthsOf ? TLx.monthsOf(t) : 0, t)') && HS.includes('Math.max(1, Math.ceil(mo / 12))') && HS.includes('months: mo || undefined, loadedFrom'));
+const HS = src('assets/assistant-v2.js') + src('assets/asst-view.js');   // 거래 표 함수는 공용 asst-view.js(12/26 v2·v1 분리)
+/* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 뺌: ⑥ v1: 이번 말의 기간을) */
 check('⑥ 거래 드문 지역 답(asst-market)은 표를 뒤집지 않음(공용 순서 그대로)', !/st\.rows = st\.rows\.slice\(\)\.reverse\(\)/.test(src('assets/asst-market.js')));
 check('⑥ 재개발 기간표: 1개월 먼저 · 접기 · 기간 칸 두 줄', RP.periodStats([], '20261130').map(x => x.months).join() === '1,3,6,12' && /fold:has\?1:0/.test(src('assets/asst-redev-pick.js')) && RP.formatStat({ label: '최근 1개월', from: '20261101', to: '20261130', n: 3, unitN: 1, unitMedian: 1000 })[0] === '최근 1개월\n2026.11.01~2026.11.30');
 check('⑥ 전체 목록 화면(trades/·villa/trades/): 기간 칸 두 줄 표시(pre-line)', /\.st td\{white-space:pre-line\}/.test(src('trades/index.html')) && /#statsRows td\{white-space:pre-line\}/.test(src('villa/trades/index.html')));
