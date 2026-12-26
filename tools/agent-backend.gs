@@ -990,6 +990,7 @@ function doGet(e) {
   if (act === 'leadConfig') return out(ldDispatch({ action: 'leadConfig' }));      // v77 분양 상담 연결 열림 여부·단가
   if (act === 'guardConfig') return out(jgConfig());                                 // v73 지킴이 열림 여부·가격
   if (act === 'landParcel') return out(landParcel(e.parameter));                  // v83 토지 필지 카드(engine #155)
+  if (act === 'vwKey') return out(vwKeyOut());                                     // 브이월드 브라우저 직접 조회용 키(대표 12/26 09:18 — 키는 등록 주소에서만 통함, 기록 없음)
   if (act === 'bldEnergy') { const pn = String((e.parameter || {}).pnu || '').replace(/\D/g, ''), dg = String((e.parameter || {}).diag || '') === '1'; const en = /^\d{19}$/.test(pn) ? bldEnergyOf(pn, dg) : null; return out(en ? Object.assign({ ok: !!(en.elec || en.gas) }, en) : { ok: false }); }   // diag=1: 달별 응답 상태·건수·칸 이름(값 없는 진단 — 공개 건물 자료)   // 개별 부동산 상세 — 건물 에너지(건축HUB, 6시간 기억, 저장·기록 없음)
   if (act === 'landAddr') return out(landAddr(e.parameter));                      // v109 주소 → 필지 공적 정보(내 비서 parcel_info)
   if (act === 'landProbe') return out(landProbe(e.parameter));                    // v109 배포 확인(건수만)
@@ -14790,6 +14791,14 @@ function apiProbe() {
   Object.keys(Q).forEach(k => { const r = apiTry(k, Q[k]); o[k] = { st: r.st, http: r.http || 0, ep: r.ep || '', fields: r.st === 'ok' ? apiFields(r.t) : [], msg: r.msg || '' }; if (r.st !== 'ok' && r.t) o[k].head = head(r.t); });
   try { C.put('apiprobe', JSON.stringify(o), 600); } catch (e) {}
   return o;
+}
+/** 브이월드 키를 화면에 돌려줌(대표 12/26 09:18 '좋아' — 사용자 브라우저가 브이월드에 직접 묻는 방식).
+   구글 서버·Cloudflare 무료는 해외라 브이월드가 막음 → 한국 사용자 브라우저가 JSONP 로 직접. 브이월드 키는 등록 주소(VWORLD_DOMAIN — github.io)에서 온 요청만 통해서
+   화면 코드에 보이는 것과 같은 수준(지도 타일 키처럼). 저장소에는 넣지 않음 — 스크립트 속성 VWORLD_KEY 에만. 누가 물었는지·무엇을 조회했는지 기록 없음. */
+function vwKeyOut() {
+  const P = PropertiesService.getScriptProperties(), k = String(P.getProperty('VWORLD_KEY') || '').trim();
+  if (!/^[0-9A-Za-z-]{20,60}$/.test(k)) return { ok: false, why: 'nokey' };
+  return { ok: true, key: k, domain: String(P.getProperty('VWORLD_DOMAIN') || VWORLD_DOMAIN).trim() };
 }
 /** v117 건물별 월 전기·가스 사용량(건축HUB 건물에너지정보 — 필지 조회에 붙임, 최근 6개월, 값만). 칸 이름은 응답에서 찾음(사용년월·사용량) */
 function bldEnergyOf(pnu, diag) {
