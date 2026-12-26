@@ -31,6 +31,7 @@
 <script src="../assets/mine-core.js?v=29"></script>
 <script src="../assets/ask-core.js?v=18"></script>
 <script src="../assets/ask.js?v=26"></script>
+<script src="../assets/trade-list.js?v=11"></script>
 <script src="../assets/price-sheet.js?v=38"></script>
 <script src="../assets/plain-words.js?v=24"></script>
 <script src="../assets/products.js?v=12"></script>
@@ -853,7 +854,11 @@ function nowRows(u) {
   let h = '';
   try {
     const sm = M.bandSummary ? M.bandSummary(u, S.ix.months) : null, ms = S.ix.months || [];
-    if (sm && sm.price > 0) h += `<dt>최근 시세</dt><dd>${won(sm.price)}<br><small class="basis">${esc(CK.ymLabel(sm.at))} 기준 · 최근 3개월 실거래 중간값${sm.recent3 > 0 && ms.length > 2 ? ` · ${sm.recent3}건(${esc(CK.ymLabel(ms[ms.length - 3]))}~${esc(CK.ymLabel(ms[ms.length - 1]))} 계약)` : ''} · 지도·내 집 화면과 같은 값</small></dd>`;
+    /* 내 집 맨 위·지도 카드와 같은 함수(price-sheet bandRecent — 구 공개 자료 마지막 계약일부터 거꾸로 3개월, 이번 달 신고분 포함). 12/26 사용자 점검:
+       예전 월별 시세(bandSummary)를 써서 은마 84㎡대가 내 집 '34억 3,000만 · 16건'과 달리 '34억 8,400만 · 18건'으로 나오면서 '같은 값'이라고 적혀 있었음 */
+    const r3 = P && P.bandRecent ? P.bandRecent(u, 3, S.units || []) : null;
+    if (r3 && r3.n > 0 && r3.med > 0) h += `<dt>최근 시세</dt><dd>${won(r3.med)}<br><small class="basis">최근 3개월(${esc(P.rangeTxt(r3.from, r3.to))} 계약) ${r3.n}건 가운데값 · 지도·내 집 화면과 같은 값</small></dd>`;
+    else if (sm && sm.price > 0) h += `<dt>최근 시세</dt><dd>${won(sm.price)}<br><small class="basis">${esc(CK.ymLabel(sm.at))} 기준 월별 시세(최근 3개월 거래가 없어 마지막 시세)</small></dd>`;
     const uu = P && P.withRecent ? P.withRecent(u) : u;
     const t = ((uu && uu[11]) || []).filter(x => Array.isArray(x) && +x[3] > 0 && /^\d{8}$/.test(String(x[0])))[0];
     if (t) h += `<dt>가장 최근 거래</dt><dd>${won(+t[3])}<br><small class="basis">${esc(dealDate({ d: String(t[0]) }))} 계약 · 전용 ${esc(String(t[1]))}㎡${t[2] != null && t[2] !== '' ? ' · ' + esc(String(t[2])) + '층' : ''}${t[4] === 1 ? ' · 직거래' : ''}</small></dd>`;

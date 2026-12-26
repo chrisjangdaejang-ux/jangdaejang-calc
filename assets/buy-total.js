@@ -31,7 +31,8 @@
     '<div><label for="tcMetro">집이 있는 곳 (채권 비율)</label><select id="tcMetro"><option value="1">서울·광역시</option><option value="0">그 밖의 지역</option></select></div>' +
     '<div><label for="tcMethod">등기는 누가 하나요?</label><select id="tcMethod"><option value="pro">법무사에게 맡겨요</option><option value="e">직접 · 전자신청</option><option value="paper">직접 · 등기소 방문</option></select></div>' +
     '<div><label for="tcMove">이사비 (선택)</label><div class="inp"><input id="tcMove" inputmode="numeric" placeholder="0" autocomplete="off"><span class="unit">만원</span></div></div>' +
-    '<div style="display:flex;align-items:flex-end"><a href="../move/" data-track="buy_total_to_move" style="min-height:44px;display:inline-flex;align-items:center;font-weight:700">이사 견적 받아 보기 ›</a></div>' +
+    /* 이사 견적(move/)은 config MOVE_ENABLED 가 켜졌을 때만 연결 — 꺼져 있으면 눌러도 '준비 중' 화면이라 막다른 길이 됨(사용자 점검 12/26). 켜는 날엔 buy/ 에 config.js 를 먼저 불러야 보여요 */
+    ((window.JDJ_SITE || {}).MOVE_ENABLED === true ? '<div style="display:flex;align-items:flex-end"><a href="../move/" data-track="buy_total_to_move" style="min-height:44px;display:inline-flex;align-items:center;font-weight:700">이사 견적 받아 보기 ›</a></div>' : '') +
     '</div></details>' +
     '<p class="tc-note" id="tcNote"></p>' +
     '<div class="tc-links"><a class="btn ghost" id="tcCheck" href="../loan/checklist/?m=buy" data-track="buy_to_checklist">잔금일 체크리스트</a><a class="btn ghost" id="tcCost" href="../tax/cost/" data-track="buy_to_cost">부대비용 자세히</a></div>';
