@@ -646,7 +646,7 @@ async function showDanji(key, band, opt){
     /* 점수용 시·도 자료(sNN.json — 경기 s08 은 6.6MB)는 시세 화면을 막지 않음(engine #381 카테고리 시험: 경기 첫 화면이 이 파일을 기다리다 늦어짐).
        이미 받아 둔 시·도면 바로 쓰고, 처음이면 시세·추이·실거래를 먼저 그린 뒤 점수가 오면 같은 자리에 점수만 채워 다시 그림(숫자는 그대로) */
     hf = await P.loadHist(sg);
-    /* 이번 달 신고 중 계약(price_recent, 3KB 안팎) — 최근 3개월을 공개 자료 마지막 계약일부터 세려고(메인 12/26 결정, AI·거래 목록과 같은 값) */
+    /* 이번 달 신고 중 계약(price_recent, 3KB 안팎) — 최근 3개월을 공개 자료 마지막 계약일부터 세려고(메인 12/26 결정, 비서 답·거래 목록과 같은 값) */
     if (window.JDJ_TLIST && JDJ_TLIST.preRecent) await JDJ_TLIST.preRecent(d0.code, pth => fetch(DATA + pth + '.json').then(r => r.ok ? r.json() : null).catch(() => null)).catch(() => null);
     if (d0.bands.some(M.hasScore)) { if (SMAP[sd]) map = SMAP[sd]; else scoreP = scoreMap(sd).catch(() => null); }
   } catch (e) { if (S.dkey === key) $('res').innerHTML = '<div class="empty">시세 자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</div>'; return; }
@@ -744,7 +744,7 @@ function render(d, map, units){
 
   /* 결과 공통 틀(assets/result.js): 결론 카드 = 위 맨 앞 숫자 칸과 같은 값(새로 계산하지 않음) */
   const RF = window.JDJ_RF || null;
-  /* 최근 3개월 = 공개 자료 마지막 계약일(이번 달 신고 중 포함)부터 거꾸로 3개월 실제 계약 가운데값(trade-list recent3 — AI 첫 문장·거래 목록과 같은 값) */
+  /* 최근 3개월 = 공개 자료 마지막 계약일(이번 달 신고 중 포함)부터 거꾸로 3개월 실제 계약 가운데값(trade-list recent3 — 비서 첫 문장·거래 목록과 같은 값) */
   const R3 = !few && window.JDJ_TLIST && JDJ_TLIST.recent3 ? JDJ_TLIST.recent3(u, null, IX.months[IX.months.length - 1]) : null, R3D = v => `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}.${String(v).slice(6, 8)}`;
   const R3S = R3 ? `${R3D(R3.from)}~${R3D(R3.to).slice(String(R3.from).slice(0, 4) === String(R3.to).slice(0, 4) ? 5 : 0)}` : '';
   const KS = R3 && R3.n > 0 ? [`최근 시세${arTxt}`, M.won(R3.med), `${arD}${R3S} 계약 ${R3.n}건 가운데값`] : few && last ? [`최근 거래${arTxt}`, M.won(last.price), `${arD}${ym(last.at)} 거래 ${last.n}건 · 최근 3년 ${u[5]}건`]
