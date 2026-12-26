@@ -1401,6 +1401,38 @@
     return 'mine/?' + q.join('&');
   }
 
+  /* 빠진 입력이 하나뿐일 때 경우별 결과(도구 안 — 12/26 구조 정리: v2 코드가 같은 도구를 여러 번 돌려 표 재료를 만들던 것을 각 도구의 cases 로).
+     ctx = { run(tool, args) — 같은 도구 실행(검사 포함), uSents — 사용자 문장(최근부터), today } · c = 계약 결과(need) — 돌려준 칸을 c 에 합침 */
+  const KINDS_NH = /^(offi|comm|building|land|farmland)$/;
+  TOOLS.closing_costs.cases = async (args, ctx) => {   // 부대비용: 집 수(own)를 모르면 없음·1채·2채 이상 모두
+    const cases = [];
+    for (const ow of ['none', 'one', 'multi']) { let x = null; try { x = await ctx.run('closing_costs', Object.assign({}, args, { own: ow })); } catch (e) { x = null; }
+      if (x && x.ok && x.value) cases.push({ own: ow, own_ko: { none: '지금 집 없음', one: '지금 1채(일시적 2주택)', multi: '지금 2채 이상' }[ow], acq_total: x.value.acq_total, total: x.value.total, cash_with_acq: x.value.cash ? x.value.cash.cash_with_acq : undefined, cash_with_all: x.value.cash ? x.value.cash.cash_with_all : undefined, gap: x.value.cash ? x.value.cash.gap : undefined }); }
+    return { ok: false, why: 'need', need: ['own'], ask: { t: '지금 집이 몇 채인지(없음·1채·2채 이상) 알려 주시면 정확히 계산해요', why: '이걸 여쭤보는 이유: 생애 첫 집 감면·2주택 이상 중과로 취득세가 수백만~수천만 원 달라져요' },
+      value: cases.length ? { apt: args.apt, cases, msg: '집 수를 모르니 경우별 계산(cases)을 표로 먼저 보여 주고 어느 경우인지 물으세요 — 한 경우를 골라 결론 내지 마세요' } : undefined,
+      basis: cases.map(x => `${args.apt ? args.apt + ' ' : ''}${x.own_ko}: 취득세 ${won(x.acq_total)}${x.cash_with_acq != null ? ` · 전세 끼고 취득세까지 ${won(x.cash_with_acq)}` : ''} · 부대비용 합계 ${won(x.total)}`) };
+  };
+  TOOLS.transfer_tax.cases = async (args, ctx, c) => {   // 양도세: 판 값을 모르면 산 값의 1.2·1.5·2배(산 날이 없으면 'N년 보유'로 오늘에서 N년 전)
+    if (!c || c.need.indexOf('salep') < 0 || !(+args.acqp > 0) || !c.need.every(k => k === 'salep' || k === 'acq' || (k === 'hh' && KINDS_NH.test(String(args.kind || ''))))) return null;
+    const a2 = Object.assign({}, args); let acqNote = ''; if (a2.hh == null && KINDS_NH.test(String(a2.kind || ''))) a2.hh = 1; const expOff = a2.exp == null && a2.exp_unknown == null; if (expOff) a2.exp = 0;   // 필요경비를 빼기 전(0)으로 — 결과에 밝힘
+    if (a2.acq == null) { const yN = (ctx.uSents || []).map(x => /(\d{1,2})\s*년\s*(?:동안\s*)?(?:보유|가지고|갖고|들고)/.exec(x)).find(Boolean); const td = String(ctx.today || '').slice(0, 7);
+      if (yN && /^\d{4}-\d{2}$/.test(td)) { a2.acq = `${+td.slice(0, 4) - +yN[1]}-${td.slice(5, 7)}`; acqNote = `산 날은 '${yN[1]}년 보유'로 보고 오늘에서 ${yN[1]}년 전(${a2.acq})으로 계산`; } }
+    if (a2.acq == null) return null;
+    const cases = [];
+    for (const m of [1.2, 1.5, 2]) { let x = null; const sp = Math.round(+a2.acqp * m); try { x = await ctx.run('transfer_tax', Object.assign({}, a2, { salep: sp })); } catch (e) { x = null; }
+      if (x && x.ok && x.value) cases.push({ salep: sp, times: m, gain: x.value.gain != null ? x.value.gain : undefined, tax: x.value.total != null ? x.value.total : x.value.tax, rate_note: x.value.head || undefined }); }
+    if (!cases.length) return null;
+    return { value: { cases, acq_note: acqNote || undefined, exp_note: expOff ? '필요경비를 빼기 전(0원) 기준 — 중개보수·취득세 등 필요경비만큼 세금이 줄어요' : undefined, msg: '팔 값을 모르니 매도가별 계산(cases — 산 값의 1.2배·1.5배·2배)을 표로 먼저 보여 주고 예상 매도가를 물으세요. 한 값으로 결론 내지 마세요' },
+      basis: cases.map(x => `${won(x.salep)}에 팔면 양도세 등 ${won(x.tax)}`).concat(acqNote ? [acqNote] : []) };
+  };
+  TOOLS.acq_tax.cases = async (args, ctx, c) => {   // 취득세: 산 뒤 집 수를 모르면 1·2·3주택
+    if (!c || c.need.join() !== 'houses' || !args.price) return null;
+    const cases = [];
+    for (const h of [1, 2, 3]) { let x = null; try { x = await ctx.run('acq_tax', Object.assign({}, args, { houses: h })); } catch (e) { x = null; }
+      if (x && x.ok && x.value) cases.push({ houses: h, total: x.value.total, rate: x.value.rate != null ? x.value.rate : undefined, head: x.value.head || undefined }); }
+    if (!cases.length) return null;
+    return { value: { cases: cases.map(x => Object.assign({}, x, { total_txt: won(x.total) })), msg: '산 뒤 집 수를 모르니 경우별 계산(cases)을 표로 먼저 보여 주고 어느 경우인지 물으세요 — 한 경우를 골라 결론 내지 마세요' }, basis: cases.map(x => `${x.houses}주택이면 합계 ${won(x.total)}`) };
+  };
   const API = { TOOLS, NAMES, RULE_KINDS, placeFix, checkCall, argOk, normArg, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiTry, gongsiLine, ZONE_LIM, zoneLim, buildable };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ATOOLS = API;

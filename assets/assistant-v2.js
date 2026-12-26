@@ -345,6 +345,7 @@
       const rough = (() => { for (const sn of uSents) { const r = ROUGH.test(sn), x = EXACT.test(sn); if (r || x) return r && !x; } return false; })();
       /* 같은 단지 조회 도구를 한 턴에 너무 많이(6차 M3-10-apt#2: 후보 10곳 recent_trades 를 한꺼번에 → 세 번째 왕복 요청이 커져 서버 실패 → 예전 경로로 대체) — 한 턴에 5번까지, 그 뒤는 직전 자료 값을 쓰라고 돌려줌 */
       const CAP = { recent_trades: 5, danji_find: 6, acq_tax: 6, closing_costs: 6 }, used0 = {};
+      const CX = nm => ({ run: (tool, a0) => T.run({ id: 'v2c', tool, args: a0 }, EV), uSents, today: E.today, name: nm });   // 도구 cases 에 넘기는 것(같은 도구 실행·사용자 문장·오늘)
       const run = async (name, args0) => {
         if (!T || !T.TOOLS || !T.TOOLS[name]) return { ok: false, why: 'unknown' };
         used0[name] = (used0[name] || 0) + 1;
@@ -467,39 +468,16 @@
           used0.closing_costs = (used0.closing_costs || 0);   // 묶음 계산은 한 번으로 셈
           used.push({ tool: name, args: { all: 'y', own: args.own }, r: r0 }); return r0;
         }
-        if (name === 'closing_costs' && args.side !== 'sell' && args.own == null && +args.price > 0 && !rough) {
-          const cases = [];
-          for (const ow of ['none', 'one', 'multi']) { let x = null; try { x = await T.run({ id: 'v2c', tool: name, args: Object.assign({}, args, { own: ow }) }, EV); } catch (e) { x = null; }
-            if (x && x.ok && x.value) cases.push({ own: ow, own_ko: { none: '지금 집 없음', one: '지금 1채(일시적 2주택)', multi: '지금 2채 이상' }[ow], acq_total: x.value.acq_total, total: x.value.total, cash_with_acq: x.value.cash ? x.value.cash.cash_with_acq : undefined, cash_with_all: x.value.cash ? x.value.cash.cash_with_all : undefined, gap: x.value.cash ? x.value.cash.gap : undefined }); }
-          const wn = v => (T.won ? T.won(v) : v + '만 원');
-          const r0 = { ok: false, why: 'need', need: ['own'], ask: { t: '지금 집이 몇 채인지(없음·1채·2채 이상) 알려 주시면 정확히 계산해요', why: '이걸 여쭤보는 이유: 생애 첫 집 감면·2주택 이상 중과로 취득세가 수백만~수천만 원 달라져요' },
-            value: cases.length ? { apt: args.apt, cases, msg: '집 수를 모르니 경우별 계산(cases)을 표로 먼저 보여 주고 어느 경우인지 물으세요 — 한 경우를 골라 결론 내지 마세요' } : undefined,
-            basis: cases.map(x => `${args.apt ? args.apt + ' ' : ''}${x.own_ko}: 취득세 ${wn(x.acq_total)}${x.cash_with_acq != null ? ` · 전세 끼고 취득세까지 ${wn(x.cash_with_acq)}` : ''} · 부대비용 합계 ${wn(x.total)}`) };
-          used.push({ tool: name, args, r: r0 }); return r0;
-        }
+        /* 빠진 입력이 하나뿐일 때 경우별 결과는 도구가 직접(12/26 구조 정리 — v2 코드가 같은 도구를 여러 번 돌리던 것을 도구 안 cases 로): 부대비용 집 수(own) */
+        if (name === 'closing_costs' && args.side !== 'sell' && args.own == null && +args.price > 0 && !rough && T.TOOLS[name].cases) {
+          const r0 = await T.TOOLS[name].cases(args, CX(name), null); if (r0) { used.push({ tool: name, args, r: r0 }); return r0; } }
         const c = contract(name, args);
         if (c) {
           /* 경우별 계산(ChatGPT·대표 원칙 — 한 가지 가정으로 결론 내지 않고 되묻되 쓸모 있는 답을 먼저): 취득세에서 빠진 것이 집 수뿐이면 1·2·3주택을 모두 계산해 표 재료로 함께 */
           /* 양도세 매도가별 시나리오(전국 대화 시험 N-5#2 '계획관리지역 땅 2억, 5년 보유하면 나중에 양도세 얼마?' — '같은 값에 팔면 0원'으로만 답하던 것): 산 값은 있고 팔 값만 모르면
              팔 값 1.2배·1.5배·2배를 같은 도구로 계산해 표 재료로(산 날을 말하지 않았어도 'N년 보유'라고 했으면 오늘에서 N년 전으로) — 한 값으로 결론 내지 않고 예상 매도가를 물음 */
-          if (name === 'transfer_tax' && c.need.indexOf('salep') >= 0 && +args.acqp > 0 && c.need.every(k => k === 'salep' || k === 'acq' || (k === 'hh' && KINDS_NONHOUSE.test(String(args.kind || ''))))) {
-            const a2 = Object.assign({}, args); let acqNote = ''; if (a2.hh == null && KINDS_NONHOUSE.test(String(a2.kind || ''))) a2.hh = 1; const expOff = a2.exp == null && a2.exp_unknown == null; if (expOff) a2.exp = 0;   // 시나리오는 필요경비를 빼기 전(0)으로 — 결과에 밝힘
-            if (a2.acq == null) { const yN = uSents.map(x => /(\d{1,2})\s*년\s*(?:동안\s*)?(?:보유|가지고|갖고|들고)/.exec(x)).find(Boolean); const td = String(E.today || '').slice(0, 7);
-              if (yN && /^\d{4}-\d{2}$/.test(td)) { a2.acq = `${+td.slice(0, 4) - +yN[1]}-${td.slice(5, 7)}`; acqNote = `산 날은 '${yN[1]}년 보유'로 보고 오늘에서 ${yN[1]}년 전(${a2.acq})으로 계산`; } }
-            if (a2.acq != null) { const cases = [];
-              for (const m of [1.2, 1.5, 2]) { let x = null; const sp = Math.round(+a2.acqp * m); try { x = await T.run({ id: 'v2c', tool: name, args: Object.assign({}, a2, { salep: sp }) }, EV); } catch (e) { x = null; }
-                if (x && x.ok && x.value) cases.push({ salep: sp, times: m, gain: x.value.gain != null ? x.value.gain : undefined, tax: x.value.total != null ? x.value.total : x.value.tax, rate_note: x.value.head || undefined }); }
-              if (cases.length) { const wn = v => (T.won ? T.won(v) : v + '만 원');
-                c.value = { cases, acq_note: acqNote || undefined, exp_note: expOff ? '필요경비를 빼기 전(0원) 기준 — 중개보수·취득세 등 필요경비만큼 세금이 줄어요' : undefined, msg: '팔 값을 모르니 매도가별 계산(cases — 산 값의 1.2배·1.5배·2배)을 표로 먼저 보여 주고 예상 매도가를 물으세요. 한 값으로 결론 내지 마세요' };
-                c.basis = cases.map(x => `${wn(x.salep)}에 팔면 양도세 등 ${wn(x.tax)}`).concat(acqNote ? [acqNote] : []); } }
-          }
-          if (name === 'acq_tax' && c.need.join() === 'houses' && args.price) {
-            const cases = [];
-            for (const h of [1, 2, 3]) { let x = null; try { x = await T.run({ id: 'v2c', tool: name, args: Object.assign({}, args, { houses: h }) }, EV); } catch (e) { x = null; }
-              if (x && x.ok && x.value) cases.push({ houses: h, total: x.value.total, rate: x.value.rate != null ? x.value.rate : undefined, head: x.value.head || undefined }); }
-            const wn = v => (T.won ? T.won(v) : v + '만 원');
-            if (cases.length) { c.value = { cases: cases.map(x => Object.assign({}, x, { total_txt: wn(x.total) })), msg: '산 뒤 집 수를 모르니 경우별 계산(cases)을 표로 먼저 보여 주고 어느 경우인지 물으세요 — 한 경우를 골라 결론 내지 마세요' }; c.basis = cases.map(x => `${x.houses}주택이면 합계 ${wn(x.total)}`); }
-          }
+          /* 경우별 계산은 도구 안(cases — 양도세 매도가별·취득세 집 수별): 한 가지 가정으로 결론 내지 않고 되묻되 쓸모 있는 답을 먼저 */
+          if (T.TOOLS[name].cases) { try { const v = await T.TOOLS[name].cases(args, CX(name), c); if (v) Object.assign(c, v); } catch (e) {} }
           used.push({ tool: name, args, r: c }); return c;
         }
         let r; try { r = await T.run({ id: 'v2', tool: name, args: args || {} }, EV); } catch (e) { r = { ok: false, why: 'fail' }; }
