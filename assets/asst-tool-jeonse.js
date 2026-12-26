@@ -1,0 +1,33 @@
+/* 내 비서 도구 — 전세대출 보증기관별 한도 비교(jeonse_loan). 전세 화면 '보증기관별 한도 비교'와 같은 함수 assets/jeonse-guar.js(JDJ_JGUAR.compare) 그대로 — 숫자 같음.
+   필수: deposit(보증금 만원). 지역은 code(시군구 코드) 또는 region(metro/local)+reg. 소득·나이·신혼·금리는 있으면 넣고, 없으면 그 기준을 빼고 계산(빠진 기준은 assume 에).
+   시험: node tools/jeonse-guar-test.js · tools/jeonse-guar-tool-test.js */
+(function (root) {
+  'use strict';
+  const req = p => (typeof require === 'function' ? (() => { try { return require(p); } catch (e) { return null; } })() : null);
+  const JG = () => root.JDJ_JGUAR || req('./jeonse-guar.js');
+  function run(a, E) {
+    const J = JG(); if (!J) return { ok: false, why: 'nodata' };
+    if (!(a.deposit > 0)) return { ok: false, why: 'need', need: ['deposit'], ask: { key: 'deposit', t: '전세 보증금은 얼마인가요?', why: '이걸 여쭤보는 이유: 보증기관 한도는 보증금의 80~90%와 금액 상한 중 작은 값이라 보증금이 있어야 계산할 수 있어요' } };
+    let region = a.region, reg = a.reg === 'y';
+    if (!region && a.code) { region = /^(11|28|41)/.test(String(a.code)) ? 'metro' : 'local'; if (a.reg == null && E && E.ADJ && E.ADJ.isAdjusted) reg = E.ADJ.isAdjusted('', a.gu || '', E.today, { code: a.code }) === true; }
+    if (!region) return { ok: false, why: 'need', need: ['region'], ask: { key: 'region', t: '전셋집이 수도권(서울·인천·경기)인가요, 수도권 밖인가요?', why: '이걸 여쭤보는 이유: 보증 한도가 수도권 4억·지방 3.2억(HUG)처럼 달라요' } };
+    const houses = a.houses == null ? 0 : +a.houses, date = a.date || (E && E.today) || undefined;
+    const R = J.compare({ deposit: a.deposit, region, reg, houses, income: a.income, age: a.age, newlywed: a.newlywed === 'y', rate: a.rate, date });
+    const M = J.man, rows = R.rows.map(r => ({ label: r.org + (r.state === '확인 필요' ? ' (확인 필요)' : ''), value: r.ok ? M(r.limit) : '어려워요', note: r.ok ? `${r.parts.map(p => p.k + ' ' + M(p.v)).join(' · ')} 중 가장 작은 값 · 보증비율 ${Math.round(r.guar * 100)}%(${r.guarWhy}) → 보증금액 ${M(r.guarAmt)}` : r.reasons.join(' ') }));
+    const best = R.rows.find(r => r.key === R.best);
+    return { ok: true, value: { rows: R.rows.map(r => ({ org: r.org, product: r.product, ok: r.ok, limit: r.limit, guar: r.guar, guar_amt: r.guarAmt, binding: r.binding || '', reasons: r.reasons, state: r.state })), best: best ? best.org : '',
+        calcView: { title: '전세대출 보증기관별 한도 비교', inputs: [{ label: '전세 보증금', value: M(a.deposit) }, { label: '지역', value: (region === 'metro' ? '수도권' : '수도권 밖') + (reg ? ' · 규제지역' : '') }, { label: '세대가 가진 집', value: houses >= 2 ? '2채 이상' : houses === 1 ? '1채' : '없음' }].concat(a.income ? [{ label: '부부 합산 연소득', value: M(a.income) }] : [], a.age ? [{ label: '만 나이', value: a.age + '세' }] : [], a.newlywed === 'y' ? [{ label: '신혼부부', value: '예' }] : []),
+          result: { label: '가장 큰 한도', value: best ? `${best.org} ${M(best.limit)}` : '보증 어려워요', note: '규칙상 최대치 — 은행·보증기관 심사로 확정' }, rows } },
+      basis: R.rows.map(r => `${r.org}: ${r.ok ? M(r.limit) + '(' + r.binding + ')' : '어려움 — ' + r.reasons.join(' ')}${r.state === '확인 필요' ? ' · 확인 필요' : ''}`),
+      asOf: `보증기관 규칙 확인 ${R.asOf}`, assume: [a.income ? (R.input.rateAssumed ? '대출 금리를 말하지 않아 연 4.0%로 가정해 HUG 소득 기준(이자 ≤ 연소득 40%)을 계산했어요' : '') : '연소득을 말하지 않아 HUG 소득 기준(이자 ≤ 연소득 40%)은 빼고 계산했어요', a.age ? '' : '나이를 말하지 않아 청년가구(만 19~34세) 기준은 넣지 않았어요', 'HF·SGI 숫자는 각 기관 누리집 원문 대조 전이라 확인 필요예요'].filter(Boolean).concat(R.common.map(c => c.t)),
+      src: Object.keys(R.SRC).map(k => ({ t: R.SRC[k].org + ' — ' + R.SRC[k].title, url: R.SRC[k].url })), screen: 'jeonse/#jgSec' };
+  }
+  const DEFS = {
+    jeonse_loan: { t: '전세대출 보증기관별 한도 비교(HUG·HF·SGI)', d: '전세대출을 얼마까지 받을 수 있는지 보증기관 3곳을 나란히. deposit 보증금 필수, code(또는 region metro/local·reg y/n), houses 0/1/2, income 부부합산 연소득·age·newlywed y·rate 금리(%) 있으면.',
+      args: { deposit: { type: 'money', req: 1 }, code: { type: 'code' }, gu: { type: 'str' }, region: { type: 'enum', opts: ['metro', 'local'] }, reg: { type: 'enum', opts: ['y', 'n'] }, houses: { type: 'int', min: 0, max: 2 }, income: { type: 'money' }, age: { type: 'int', min: 15, max: 100 }, newlywed: { type: 'enum', opts: ['y', 'n'] }, rate: { type: 'int', min: 1, max: 15, dec: 1 }, date: { type: 'when' } },
+      run }
+  };
+  const API = { DEFS, run };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  root.JDJ_XJEONSE = API;
+})(typeof window !== 'undefined' ? window : globalThis);
