@@ -57,5 +57,7 @@ check('지도 카드 큰 숫자 = bandRecent 가운데값 · 월별 시세는 �
   const at = fs.readFileSync(path.join(__dirname, '../assets/assistant-tools.js'), 'utf8');
   check('지도 카드·내 집·내 비서가 같은 함수', /P\.jrRecent\(u, units \|\| \[\]\)/.test(map) && /P\.jrRecent\(u0, units\)/.test(mine) && /PS\.jrCalc\(pu, punits/.test(at) && /jeonseOf\(dj, u\[3\], \{ price: sm\.price, at: sm\.at, lastOnly \}, E, u, units\)/.test(at), true);
 }
+{ const wt = fs.readFileSync(path.join(__dirname, '../my/watch/index.html'), 'utf8'), rp = fs.readFileSync(path.join(__dirname, '../my/report/index.html'), 'utf8');
+  check('관심 목록·성적표도 같은 함수(unitStats → bandRecent·jrCalc) · 필요한 스크립트', /P\.unitStats\(p\)/.test(wt) && /price-sheet\.js\?v=\d+/.test(wt) && /mine-core\.js\?v=\d+/.test(wt) && /P\.unitStats\(it\.p\)/.test(rp) && /price-sheet\.js\?v=\d+/.test(rp) && /trade-list\.js\?v=\d+/.test(rp), true); }
 console.log(`band-recent: ${n - fail}/${n} 통과`);
 process.exit(fail ? 1 : 0);

@@ -98,6 +98,14 @@
     if (!v) return ''; const w = x => M().won(x);
     return `${v.months === 3 ? '최근 3개월' : '최근 3개월 거래가 적어 최근 1년'}(${rangeTxt(v.from, v.to)} 계약) 전세 가운데값 ${w(v.jeonse)}(${v.nj}건) ÷ 매매 가운데값 ${w(v.sale)}(${v.ns}건)${v.few ? ' · 거래가 적어 참고용' : ''}`;
   }
+  /** 관심 목록·성적표처럼 단지 정보({code, sd, dong, jibun, apt, band})만 있는 화면용: 구 시세 파일을 받아 같은 함수로 → {r3: bandRecent 3개월, jr: jrCalc} (없으면 null 칸) */
+  function unitStats(p) {
+    if (!p || !/^\d{5}$/.test(String(p.code || ''))) return Promise.resolve(null);
+    return loadSgg(String(p.code), p.sd).then(g => {
+      const u = findUnit(g.units || [], { sgg: String(p.code), dong: p.dong, apt: p.apt, band: p.band, jibun: p.jibun || '' }); if (!u) return null;
+      return jrRecent(u, g.units || []).then(jr => ({ r3: bandRecent(u, 3, g.units || []), jr }));
+    }).catch(() => null);
+  }
   /** '2026.09.22~12.21'(같은 해면 뒤 연도 생략) */
   function rangeTxt(from, to) { const a = String(from || ''), b = String(to || ''); if (!/^\d{8}$/.test(a) || !/^\d{8}$/.test(b)) return ''; const f = t => `${t.slice(4, 6)}.${t.slice(6, 8)}`; return `${a.slice(0, 4)}.${f(a)}~${a.slice(0, 4) === b.slice(0, 4) ? '' : b.slice(0, 4) + '.'}${f(b)}`; }
   function supAt(u, area) {
@@ -871,7 +879,7 @@
       + `<p>전셋값이 집값에 가까우면 집값이 조금만 내려도 집을 팔아 보증금을 다 돌려받기 어려울 수 있어요(깡통전세). 주택도시보증공사(HUG) 전세보증금반환보증은 보증금과 선순위채권(근저당 등)을 더한 금액이 주택가격의 ${lim}% 이내여야 가입할 수 있어요. 이 값은 실거래 시세로 계산한 것이라, 실제 계약하는 집의 가격·근저당은 따로 확인해야 해요.</p>`
       + `<a href="${esc(href || '../jeonse/checklist/')}" data-track="jr_chip_to_checklist">전세 계약 전 체크리스트 보기 →</a></div>`;
   }
-  const API = { RECX, PTO, recLoad, withRecent, sggLast, bandRecent, rangeTxt, jrCalc, jrRecent, jrSay, JR_MIN, SUPX, supAt, supLoad, rentIdentity, rentRows, rentTableHtml, renewTxt, rentHref, rentQPath, jrChip, jrLimit, niceTicks, eokAxis, open, close, btn, loanHref, loadSgg, loadHist, histOf, scoreUnits, findUnit, tradesHtml, pastYearsHtml, wireMore, miniChart, histChart, histNote, linePaths, mountBars, SPARSE, SPARSE_PTS, GAP_MIN, highsHtml, spanBtns, baseName, plot, mount, tipFn, histTip, histSpec, refCut, mountHist, cntMap, eok, guOf, guNote, ppySpec, mountPpy };
+  const API = { RECX, PTO, recLoad, withRecent, sggLast, bandRecent, rangeTxt, jrCalc, jrRecent, jrSay, JR_MIN, unitStats, SUPX, supAt, supLoad, rentIdentity, rentRows, rentTableHtml, renewTxt, rentHref, rentQPath, jrChip, jrLimit, niceTicks, eokAxis, open, close, btn, loanHref, loadSgg, loadHist, histOf, scoreUnits, findUnit, tradesHtml, pastYearsHtml, wireMore, miniChart, histChart, histNote, linePaths, mountBars, SPARSE, SPARSE_PTS, GAP_MIN, highsHtml, spanBtns, baseName, plot, mount, tipFn, histTip, histSpec, refCut, mountHist, cntMap, eok, guOf, guNote, ppySpec, mountPpy };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_PRICE = API;
 })(typeof self !== 'undefined' ? self : this);
