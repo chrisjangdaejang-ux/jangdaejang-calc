@@ -1373,7 +1373,7 @@
         if (dm && ex0 && ex0.region && ex0.region.code) {
           const [r2, r1] = await Promise.all([T.run({ id: 'c', tool: 'area_trades', args: { kind: kd, deal: 'sale', region: ex0.region.name, dong: dm[1] } }, E).catch(() => null), T.run({ id: 'c', tool: name, args }, E).catch(() => null)]);
           if (r2 && r2.ok && r2.value && r2.value.yoy) {
-            const o = { ok: true, value: Object.assign({}, r2.value, { head: `${ex0.region.name} ${dm[1]} ${r2.value.yoy}`, region_trend: r1 && r1.ok ? { head: r1.value && r1.value.head, rows: r1.value && r1.value.rows } : undefined, use: '첫 문장은 동의 1년 전 같은 3개월 비교(head) 그대로, 구·시 흐름(region_trend)은 참고 한 줄' }), basis: r2.basis, src: r2.src };
+            const o = { ok: true, value: Object.assign({}, r2.value, { head: `${ex0.region.name} ${dm[1]} ${r2.value.yoy}`, region_trend: r1 && r1.ok ? { head: r1.value && r1.value.head, rows: r1.value && r1.value.rows } : undefined, use: '첫 문장은 동의 1년 전 같은 3개월 비교(head) 그대로, 구·시 흐름(region_trend)은 참고 한 줄' }), tradeTables: r2.tradeTables, basis: r2.basis, src: r2.src };   // 표도 그 동 표(구 전체 표가 붙지 않게)
             prior.push({ tool: 'area_trades', r: o }); used.push({ tool: 'area_trades', args: { kind: kd, region: ex0.region.name, dong: dm[1] } }); return o; } } }
       /* 주택(빌라·아파트·단독·다가구) 질문에 비주거 담보대출 도구(comm_loan — '오피스텔 담보대출 일반 범위' 카드)를 부르면 막고 주택담보대출(loan_limit)로(12/26 통계 점검 '강서 가양 빌라') */
       if (name === 'comm_loan') { const ut1 = utexts.slice(0, 3).join(' ');
