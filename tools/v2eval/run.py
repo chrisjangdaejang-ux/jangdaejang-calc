@@ -1,0 +1,61 @@
+import asyncio, json, sys, time, re
+from playwright.async_api import async_playwright
+UA='Mozilla/5.0 (Linux; Android 14; SM-S921N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
+CASES=json.load(open(sys.argv[1])); OUTF=sys.argv[2]; PAR=int(sys.argv[3]) if len(sys.argv)>3 else 4
+ONLY=set(sys.argv[4].split(',')) if len(sys.argv)>4 and sys.argv[4] else None
+import os
+V=os.environ.get('V2','1')
+URL='https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assistant/?v2='+V
+ROWS="()=>[...document.querySelectorAll('.gch-log > *')].map(e=>({c:e.className,t:e.innerText}))"
+BUSY=['확인하고 있어요','계산 중','계산하고 있어요','기다려 주세요','찾고 있어요','생각 중','살펴보고','불러오는 중']
+async def turn(pg, q, reqs):
+  n0=len(await pg.evaluate(ROWS)); r0=len(reqs)
+  await pg.evaluate("()=>{window.JDJ_LAST_TRACE='__none__'}")
+  await pg.fill('#gcIn', q); t0=time.time()
+  await pg.press('#gcIn','Enter')
+  last=None; stable=0
+  while time.time()-t0<150:
+    await pg.wait_for_timeout(1000)
+    rows=await pg.evaluate(ROWS); s=json.dumps(rows[n0:],ensure_ascii=False)
+    busy=any(k in s for k in BUSY)
+    if s==last and not busy and len(rows)>n0+1: stable+=1
+    else: stable=0
+    last=s
+    if stable>=4: break
+  rows=await pg.evaluate(ROWS)
+  tr=await pg.evaluate("()=>window.JDJ_LAST_TRACE")
+  rq=reqs[r0:]
+  return {'q':q,'sec':round(time.time()-t0-4,1),'rows':rows[n0:],'trace':tr,
+          'n_v2':sum(1 for x in rq if x['v2']),'n_legacy':sum(1 for x in rq if not x['v2']),'bodies':[x['b'] for x in rq]}
+async def one(b, c, out, sem):
+  async with sem:
+    ctx=await b.new_context(viewport={'width':412,'height':915}, user_agent=UA, is_mobile=True, has_touch=True, locale='ko-KR')
+    await ctx.add_init_script("try{localStorage.setItem('jdj_ai_runner','1');localStorage.setItem('jdj_v2','"+V+"')}catch(e){}")
+    pg=await ctx.new_page(); errs=[]; reqs=[]
+    pg.on('pageerror', lambda e: errs.append(str(e)[:150]))
+    def onreq(r):
+      if ('workers.dev' in r.url or 'script.google' in r.url) and r.method=='POST':
+        pd=r.post_data or ''
+        if '"turns"' in pd or '"text"' in pd or 'chat' in r.url:
+          reqs.append({'v2':bool(re.search(r'"mode"\s*:\s*"v2"',pd)),'b':re.sub(r'"tools"\s*:\s*\[.*?\]\s*,','',pd,flags=re.S)[:30000]})
+    pg.on('request', onreq)
+    tr=[]
+    for k in range(3):
+      try: await pg.goto(URL, wait_until='domcontentloaded', timeout=60000); break
+      except Exception as e:
+        if k==2: out.append({'id':c['id'],'turns':[{'q':q,'exc':'goto '+str(e)[:100]} for q in c['qs']],'errs':errs}); json.dump(out, open(OUTF,'w'), ensure_ascii=False); await ctx.close(); return
+    await pg.wait_for_timeout(6000)
+    for q in c['qs']:
+      try: tr.append(await turn(pg,q,reqs))
+      except Exception as e: tr.append({'q':q,'exc':str(e)[:200]})
+    out.append({'id':c['id'],'turns':tr,'errs':errs})
+    json.dump(out, open(OUTF,'w'), ensure_ascii=False)
+    print('done',c['id'],len(out),flush=True)
+    await ctx.close()
+async def main():
+  out=[]; sem=asyncio.Semaphore(PAR)
+  async with async_playwright() as p:
+    b=await p.chromium.launch()
+    await asyncio.gather(*[one(b,c,out,sem) for c in CASES if not ONLY or c['id'] in ONLY], return_exceptions=True)
+    await b.close()
+asyncio.run(main())
