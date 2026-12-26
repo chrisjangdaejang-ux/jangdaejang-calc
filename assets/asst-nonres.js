@@ -167,10 +167,10 @@
     const rows = [];
     Object.keys(doc.e || {}).forEach(d => {
       const pj = ((doc.e[d] || {}).pj || {})[jimok];
-      if (!Array.isArray(pj) || !(+pj[0] >= 3) || !(+pj[2] > 0)) return;   // 일반 거래 3건 이상만
-      rows.push({ g: gname, d, n: +pj[0], q1: +pj[1] || 0, med: +pj[2], q3: +pj[3] || 0, p90: +pj[4] || 0, ppy: +pj[2] * PY / 10000 });
+      if (!Array.isArray(pj) || !(+pj[0] >= 3) || !(+pj[2] > 0)) return;   // 가운데값에 쓴 거래 3건 이상만(pjv 2 = 지분 거래 포함 수, 그 전 = 일반 거래 수)
+      rows.push({ g: gname, d, n: +pj[0], sh: (doc.pjv >= 2 ? +pj[5] : 0) || 0, q1: +pj[1] || 0, med: +pj[2], q3: +pj[3] || 0, p90: +pj[4] || 0, ppy: +pj[2] * PY / 10000 });
     });
-    return { rows, from: doc.pfrom || '', to: doc.to || '' };
+    return { rows, from: doc.pfrom || '', to: doc.to || '', pjv: doc.pjv || 1 };
   }
 
   /** 상권 임대동향(comm/{구}.json rone — 한국부동산원 R-ONE): 상권·유형별 소득수익률(분기·연)·임대료(천 원/㎡)·공실률 — 최근 2년 안 값만. '그중 임대수익률이 가장 높은 곳'(대표 7문) */
@@ -280,8 +280,8 @@
     }
     if (kind === 'land') {
       const D = docs[0] && docs[0].doc || {};
-      lines = pick.map((r, i) => `${off + i + 1}. ${r.g} ${r.d} — ㎡당 가운데 ${won(r.med / 10000)}(3.3㎡당 약 ${won(r.ppy)})${r.p90 ? ` · 비싼 쪽 10% 경계 ㎡당 ${won(r.p90 / 10000)}` : ''} · 일반 거래 ${r.n}건`);
-      basis = `지목 '${jimok}' 땅의 동별 ㎡당 거래가 분포예요(최근 36개월${D.pfrom ? ` ${ymKo(D.pfrom)}~${ymKo(D.to)}` : ''}, 지분 거래 제외, 일반 거래 3건 이상인 동만). 땅은 필지마다 값 차이가 커서 한 필지 최고가 대신 동별 가운데 값으로 비교해요.${P ? ` 땅 값은 이 36개월 묶음으로만 있어 물어보신 기간(${P.label})만 따로 나눠 보지는 못했어요.` : ''} 특정 필지는 주소로 개별공시지가를 확인할 수 있어요.`;
+      lines = pick.map((r, i) => `${off + i + 1}. ${r.g} ${r.d} — ㎡당 가운데 ${won(r.med / 10000)}(3.3㎡당 약 ${won(r.ppy)})${r.p90 ? ` · 비싼 쪽 10% 경계 ㎡당 ${won(r.p90 / 10000)}` : ''} · ${(D.pjv >= 2) ? `거래 ${r.n}건${r.sh ? `(지분 ${r.sh}건 포함)` : ''}` : `일반 거래 ${r.n}건`}${r.n < 5 ? ` · ${r.n}건 기준이라 참고용이에요` : ''}`);
+      basis = `지목 '${jimok}' 땅의 동별 ㎡당 거래가 분포예요(최근 36개월${D.pfrom ? ` ${ymKo(D.pfrom)}~${ymKo(D.to)}` : ''}, ${(D.pjv >= 2) ? '지분 거래도 산 몫의 면적으로 넣음, 거래 3건 이상인 동만' : '지분 거래 제외, 일반 거래 3건 이상인 동만'}). 땅은 필지마다 값 차이가 커서 한 필지 최고가 대신 동별 가운데 값으로 비교해요.${P ? ` 땅 값은 이 36개월 묶음으로만 있어 물어보신 기간(${P.label})만 따로 나눠 보지는 못했어요.` : ''} 특정 필지는 주소로 개별공시지가를 확인할 수 있어요.`;
       asOf = D.to ? ymKo(D.to) : '';
     } else {
       lines = pick.map((r, i) => `${off + i + 1}. ` + (K.f === 'comm' ? commLine(r, kind) : kind === 'offi' ? offiLine(r)
