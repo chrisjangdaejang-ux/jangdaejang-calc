@@ -107,6 +107,9 @@ const amts = R => R.rows.map(r => r.amt);
   t(/우선 20억 원~100억 원 꼬마빌딩을 대상으로/.test(r.value.kkoma) && /정의가 아니라 탐색 범위/.test(r.value.kkoma), '첫 답 안내(탐색 범위)', r.value.kkoma);
   r = await T.TOOLS.nonres_rank.run({ kind: 'land', region: '서울 중구' }, E);
   t(!r.ok || !r.quick || r.quick.some(x => /개발 가능성/.test(x[1])), '토지 단추(자료 있을 때)');
+  /* 정렬 이름을 답에 그대로(운영 12/26 화순 7턴 — 표는 높은 순인데 글은 낮은 순) */
+  r = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', metric: 'hi' }, E);
+  t(r.ok && /표의 정렬 기준: '거래가 높은 순'/.test(r.value.use || ''), '도구 use 에 표 정렬 이름', r.value && r.value.use);
   /* 땅 기간·총액(#612 ChatGPT P0 #784 — '2025년 해남군 답 순위'·'매매가 100만 원 이하') */
   { const ixL = { sgg: { '46820': { sido: '전라남도', name: '해남군' } }, sido: [{ id: 's04', name: '전라남도', short: '전남' }], months: ['202611'] };
     const RAW = [['2026.09.24', '해남읍', 900], ['2026.10.02', '해남읍', 1000], ['2026.10.20', '해남읍', 1100], ['2026.11.05', '해남읍', 1200], ['2026.11.30', '해남읍', 1300], ['2026.12.10', '해남읍', 1550],
