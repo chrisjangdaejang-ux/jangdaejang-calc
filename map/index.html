@@ -2536,7 +2536,7 @@ function cardTrades(d, b, then){
     if (!u && b.u && b.u.old) return fail(`최근 3년 동안 이 평형 거래가 없어요. 마지막 거래는 ${ymdK(b.u.old.d)} · 전용 ${b.u.old.area}㎡ · ${M.won(b.u.old.amt)}이에요.`);   // 3년 넘게 거래 없는 단지
     if (!u) return fail('이 평형의 개별 거래 자료가 아직 없어요. 시세·전망 보기에서 확인해 주세요.');
     /* 최근 3개월 건수·날짜 = 거래 목록과 같은 기준(구 공개 자료 마지막 계약일부터, 이번 달 신고분 포함 — price-sheet bandRecent) */
-    /* 큰 숫자 = 최근 3개월 거래 금액 가운데값(내 집 맨 위·AI 와 같은 값, 대표 원칙 '모든 화면 숫자 같게' 12/26) · 월별 시세는 작은 글씨로 구분 */
+    /* 큰 숫자 = 최근 3개월 거래 금액 가운데값(내 집 맨 위·내 비서와 같은 값, 대표 원칙 '모든 화면 숫자 같게' 12/26) · 월별 시세는 작은 글씨로 구분 */
     { const r3 = P.bandRecent && P.bandRecent(u, 3, g.units || []), el = $('r3V'), sb = $('r3S');
       if (r3 && r3.n > 0 && r3.med > 0 && sb && $('r3B')) { $('r3B').textContent = M.won(r3.med); if ($('r3Y')) $('r3Y').textContent = r3.ppy ? C.ppyText(r3.ppy) : '';
         sb.textContent = `최근 3개월(${P.rangeTxt(r3.from, r3.to)} 계약) ${r3.n.toLocaleString()}건 가운데값 · ${sb.dataset.mon} 기준 월별 시세 ${sb.dataset.mp}`; }

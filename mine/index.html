@@ -710,7 +710,7 @@ function render(d, map, units){
   if (AT.length && AP && S.ar !== AP.a && (S.ar || (mine && mine.ar))) S.ar = AP.a;
   const few = M.isFew(u), last = M.lastDeal(u, IX.months);
   const sm = M.bandSummary(u, IX.months), sgg = IX.sgg[d.code];
-  const r3 = P.bandRecent ? P.bandRecent(u0, 3, units) : null;   // 평형 전체(지도 카드·AI 와 같은 행) · 최근 3개월 = 구 공개 자료 마지막 계약일부터(거래 목록과 같은 건수·날짜, 메인 12/26)
+  const r3 = P.bandRecent ? P.bandRecent(u0, 3, units) : null;   // 평형 전체(지도 카드·내 비서와 같은 행) · 최근 3개월 = 구 공개 자료 마지막 계약일부터(거래 목록과 같은 건수·날짜, 메인 12/26)
   /* 전체 기간 시세(price/h)·최고가(행 칸 12)가 있을 때만 — 없으면 예전 화면 그대로 */
   const G0 = CUR && CUR.d.key === d.key ? CUR : {}, HT = P.histOf(G0.g, G0.hf, u0), hist = G0.g && G0.g.hist;
   const GU = HT ? guOf(u0, sgg) : null;
@@ -743,7 +743,7 @@ function render(d, map, units){
 
   /* 결과 공통 틀(assets/result.js): 결론 카드 = 위 맨 앞 숫자 칸과 같은 값(새로 계산하지 않음) */
   const RF = window.JDJ_RF || null;
-  /* 맨 위 '최근 시세' = 최근 3개월 실거래 가운데값(구 공개 자료 마지막 계약일부터 — 아래 '최근 3개월 거래' 칸·지도 카드·AI 와 같은 숫자, 대표 원칙 '모든 화면 숫자 같게' 12/26).
+  /* 맨 위 '최근 시세' = 최근 3개월 실거래 가운데값(구 공개 자료 마지막 계약일부터 — 아래 '최근 3개월 거래' 칸·지도 카드·내 비서와 같은 숫자, 대표 원칙 '모든 화면 숫자 같게' 12/26).
      월별 시세(sm.price, 그 달까지 3개월 평당가 중간값 × 전용)는 그래프와 그 설명에만 'OO월 기준 월별 시세'로 */
   const KS = r3 && r3.n > 0 && r3.med > 0 ? [`최근 시세 (${esc(BN(S.band))})`, M.won(r3.med), `${ALT ? `${esc(BN(S.band))} 전체 · ` : ''}최근 3개월(${P.rangeTxt(r3.from, r3.to)} 계약) ${r3.n.toLocaleString()}건 가운데값`]
     : few && last ? [`최근 거래${arTxt}`, M.won(last.price), `${arD}${ym(last.at)} 거래 ${last.n}건 · 최근 3년 ${u[5]}건`]
@@ -1171,7 +1171,7 @@ function homeCard(h, u, u0, units){
       <div class="acts"><button type="button" class="btn primary hsave">저장</button></div></div></div>`;
   if (!u) return head + `</div><p class="miss">최근 자료에서 이 단지·평형을 찾지 못했어요. 최근 3년 동안 거래가 없었거나 단지 정보가 바뀌었을 수 있어요.</p>` + acts;
   const sm = M.bandSummary(u, IX.months), last = M.lastDeal(u, IX.months), alt = (!sm.price || M.isFew(u)) && last;
-  const r3 = (u0 || u) && P.bandRecent ? P.bandRecent(u0 || u, 3, units) : null;   // 평형 전체 행(지도·AI 와 같음) · 구 공개 자료 마지막 계약일부터(거래 목록과 같은 기준)
+  const r3 = (u0 || u) && P.bandRecent ? P.bandRecent(u0 || u, 3, units) : null;   // 평형 전체 행(지도·내 비서와 같음) · 구 공개 자료 마지막 계약일부터(거래 목록과 같은 기준)
   const r3ok = !!(r3 && r3.n > 0 && r3.med > 0);   // 내 집 카드 큰 숫자도 단지 화면 맨 위와 같은 값(최근 3개월 가운데값)
   const pr = r3ok ? r3.med : alt ? last.price : sm.price, vb = M.vsBuy(pr, h.bp), hm = M.heldMonths(h.bd, IX.dataTo);
   const sgg = IX.sgg[h.code], gp = M.sggPosition(sgg, u, IX.months);
@@ -1182,7 +1182,7 @@ function homeCard(h, u, u0, units){
       <div class="st"><div class="k">1년 변동</div><div class="v">${sm.ch1 ? `<span class="${updown(sm.ch1.pct)}">${M.pctTxt(sm.ch1.pct)}</span>` : '<span style="font-size:13px;font-weight:600;color:#6B7684">비교 거래 없음</span>'}</div><div class="d">${gp ? `${esc(sggName(h.code))} 대비 ${M.pctTxt(gp.diff)}` : '평당가 기준'}</div></div>
     </div>
     ${arSel}
-    <p class="basis">${r3ok ? `최근 시세 = 최근 3개월(${esc(P.rangeTxt(r3.from, r3.to))} 계약 — 시·군·구 공개 자료 마지막 계약일부터) 실거래 ${r3.n.toLocaleString()}건 거래 금액 가운데값(단지 화면·지도·AI 와 같은 값)` : `최근 시세 = 최근 3개월 전용 ${u[4]}㎡ 실거래 평당가 중간값 × 전용 ${u[4]}㎡ ÷ 3.3058${AT.length ? '(이 면적 거래가 모자라면 같은 단지 다른 면적 거래를 이 면적 값으로 맞춰 함께 써요)' : ''}`}${vb ? ' · 매수가 대비 = 최근 시세 − 입력한 매수가' : ''}. 실제 거래가는 동·층·향에 따라 달라요.</p>` + acts;
+    <p class="basis">${r3ok ? `최근 시세 = 최근 3개월(${esc(P.rangeTxt(r3.from, r3.to))} 계약 — 시·군·구 공개 자료 마지막 계약일부터) 실거래 ${r3.n.toLocaleString()}건 거래 금액 가운데값(단지 화면·지도·내 비서와 같은 값)` : `최근 시세 = 최근 3개월 전용 ${u[4]}㎡ 실거래 평당가 중간값 × 전용 ${u[4]}㎡ ÷ 3.3058${AT.length ? '(이 면적 거래가 모자라면 같은 단지 다른 면적 거래를 이 면적 값으로 맞춰 함께 써요)' : ''}`}${vb ? ' · 매수가 대비 = 최근 시세 − 입력한 매수가' : ''}. 실제 거래가는 동·층·향에 따라 달라요.</p>` + acts;
 }
 function wireHome(el, h, u, u0){
   const id = M.homeId(h);
