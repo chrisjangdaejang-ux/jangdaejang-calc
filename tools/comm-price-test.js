@@ -14,8 +14,9 @@ const E = { loadNR: async (f, c) => f === 'bmap' && c === '11680' ? doc : null, 
   const r = await AT.TOOLS.comm_price.run({ region: '강남구', dong: '역삼동' }, E);
   /* 지도 말풍선 값: 역삼동 묶음의 unitMed */
   const items = MB.bldItems(doc, '11680', null, null, { lat: 37.5, lng: 127.0 }), it = items.find(x => x.dong === '역삼동');
-  t(r.ok && it && it.um && r.value.unit_med === Math.round(it.um.v) && r.value.unit_basis === it.um.t, `지도 말풍선과 같은 3.3㎡당 가운데값(${it && it.um && Math.round(it.um.v)}만 원 · ${it && it.um && it.um.t})`, [r.value, it && it.um]);
-  t(r.value.n === 4 && /구분상가·사무실\(호실\) 거래 4건 기준/.test(r.value.head) && !/지분 \d+건 포함/.test(r.value.head) && /4건 기준이라 참고용이에요/.test(r.value.head) && r.value.unit_share_n === 0 && r.value.n_all === it.n && new RegExp('전체 거래 ' + it.n + '건\\(지도 말풍선 건수\\)').test(r.value.head) && /2026\.03\.01~2026\.11\.17 계약/.test(r.value.head), '기간·건수(지분 거래 제외)', r.value.head);
+  t(r.ok && it && it.um && r.value.unit_med_3y === Math.round(it.um.v) && r.value.periods.y3.unit_med === Math.round(it.um.v) && r.value.unit_basis === it.um.t, `최근 3년 값(periods.y3) = 지도 말풍선 3.3㎡당 가운데값(${it && it.um && Math.round(it.um.v)}만 원 · ${it && it.um && it.um.t})`, [r.value, it && it.um]);
+  /* 기간 하나 규칙(12/26 평가 1회차 SSOT): 대표값 = 시·군·구 마지막 계약일(11.17)부터 3개월 — 3건 미만이면 1년 값부터(밝힘), 1년·3년은 이름 붙여 따로 */
+  t(r.value.periods.m3.from === '20260818' && r.value.periods.m3.n === 2 && r.value.lead_months === 12 && /최근 1년\(2025\.11\.18~2026\.11\.17 계약\)/.test(r.value.head) && /최근 3개월은 거래 2건뿐이라 최근 1년 값부터/.test(r.value.head) && /최근 3년 [^(]+\(4건 — 지도 말풍선 기준\)/.test(r.value.head) && r.value.n_all === it.n, '대표값 기간(3개월 기본 · 모자라면 1년) · 1년·3년 이름 붙여 따로 · 지도 말풍선 건수', r.value.head);
   t(r.value.rows.length === 4 && r.value.rows.every(x => !/\d+\*|＊/.test(x)) && /2026\.11\.17 계약 · 직거래/.test(r.value.rows[0]), '근거: 최근 거래 한 건씩(지번 없음)', r.value.rows);
   t(r.tbl && r.tbl.rows.length === 4, '근거 표');
   const r2 = await AT.TOOLS.comm_price.run({ region: '강남구', dong: '논현동' }, E);
@@ -28,8 +29,8 @@ const E = { loadNR: async (f, c) => f === 'bmap' && c === '11680' ? doc : null, 
   const EG = { loadNR: async (f, c) => f === 'bmap' && c === '11680' ? docG : null, G: E.G };
   const rg = await AT.TOOLS.comm_price.run({ region: '강남구', dong: '역삼동', type: 'building' }, EG);
   const ig = MB.bldItems(docG, '11680', null, null, { lat: 37.5, lng: 127.0 }).find(x => x.dong === '역삼동');
-  t(rg.ok && rg.value.unit_n === 6 && rg.value.unit_share_n === 2 && /거래 6건\(지분 2건 포함\) 기준/.test(rg.value.head) && !/참고용/.test(rg.value.head), '통건물 대지 3.3㎡당: 지분 거래 포함 건수', rg.value.head);
-  t(ig && ig.um && Math.round(ig.um.v) === rg.value.unit_med && ig.um.n === 6, '통건물 3.3㎡당: 지도 말풍선과 같은 값·건수', [ig && ig.um, rg.value.unit_med]);
+  t(rg.ok && rg.value.unit_n_3y === 6 && rg.value.unit_share_n === 2 && rg.value.periods.m3.n === 3 && /최근 3개월\(2026\.02\.02~2026\.05\.01 계약\)/.test(rg.value.head) && !/참고용/.test(rg.value.head), '통건물 대지 3.3㎡당: 3개월(지분 포함 3건) 대표 · 3년 6건(지분 2건 포함)', rg.value.head);
+  t(ig && ig.um && Math.round(ig.um.v) === rg.value.unit_med_3y && ig.um.n === 6, '통건물 3.3㎡당: 지도 말풍선과 같은 값·건수', [ig && ig.um, rg.value.unit_med]);
   t(rg.value.total_med === Math.round(BC.median([2000000, 1500000, 900000, 2700000])), '총액 가운데값은 지분 거래 뺌', rg.value.total_med);
   console.log(`comm-price: ${ok} ok, ${bad} fail`);
   if (bad) process.exit(1);
