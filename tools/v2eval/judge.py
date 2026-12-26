@@ -118,10 +118,11 @@ for c in RUN:
     won=(tr or {}).get('won',0) if isinstance(tr,dict) else 0
     res.append({'id':c['id'],'turn':i+1,'sido':cs['sido'],'type':cs['type'],'intent':cs['intent'],'q':q,'ok':ok,'asked':asked,'chk':chk,'why':why,'won':won,'tools':(tr or {}).get('tools') if isinstance(tr,dict) else None,'sec':t.get('sec'),'a':a[:600]})
     prevg|=G
+for r in res: r['ik']=r['intent'] if r['id'][0]=='s' else ('연속' if r['id'][0]=='m' else '대표')
 json.dump(res,open(OUT,'w'),ensure_ascii=False,indent=1)
 def rate(rows): n=len(rows); p=sum(r['ok'] for r in rows); return f'{p}/{n} ({p*100//max(n,1)}%)'
 print('전체', rate(res), '· 비용', round(sum(r['won'] for r in res),1),'원 · 턴', len(res))
-for r in res: r['ik']=r['intent'] if r['id'][0]=='s' else ('연속' if r['id'][0]=='m' else '대표')
+
 for key in ['type','sido','ik']:
   g=defaultdict(list)
   for r in res: g[r[key]].append(r)
