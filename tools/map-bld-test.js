@@ -21,11 +21,12 @@ const doc = { g: '11680', to: '202611', from: '202112', d: ['청담동', '논현
 const deals = BC.decode(doc), F = { types: { c: true, g: true }, years: 3, to: doc.to };
 const ref = BC.byDong(BC.filter(deals, F), 't', 'l');
 const items = MB.bldItems(doc, '11680', null, null, { lat: 37.5, lng: 127.0 });
-check('동 요약 = 상가·건물 지도 동 말풍선(거래 수·총액 가운데)', items.length === ref.length && items.every(it => { const r = ref.find(x => x.dong === it.dong); return r && r.n === it.n && r.med === it.med; }), items.map(i => [i.dong, i.n, i.med]));
+check('동 요약 = 상가·건물 지도 동 말풍선(3년 거래 수·3년 총액 가운데 med3)', items.length === ref.length && items.every(it => { const r = ref.find(x => x.dong === it.dong); return r && r.n === it.n && r.med === it.med3; }), items.map(i => [i.dong, i.n, i.med3]));
+check('동 요약 값 = 기간 하나 규칙(시·군·구 마지막 계약일부터 3개월, 5건 미만이면 1년 — bldmap-core recent)', items.every(it => { const r = BC.recent(it.list, BC.lastDay(doc), 't', 'l'); return it.end === 20260901 && it.med === (r.lead ? r.lead.v : null); }), items.map(i => [i.dong, i.end, i.med]));
 check('5년 넘은 거래는 빼고(최근 3년)', !items.some(it => it.list.some(d => d.date < 20231201)));
 const cd = items.find(i => i.dong === '청담동');
 check('동 가운데(구 파일 dc) 자리', cd && cd.lat === 37.5246 && cd.lng === 127.0505 && !cd.approx, cd && [cd.lat, cd.lng]);
-check('말풍선 글자: 건수 + (3건 미만이면) 총액 가운데', K.valueOf(cd, 's').main === (cd.um ? `${cd.n}건 · ${cd.um.t} 3.3㎡당 ${BC.shortWon(cd.um.v)}` : `${cd.n}건 · 가운데 ${BC.shortWon(cd.med)}`), K.valueOf(cd, 's'));
+check('말풍선 글자: 그 기간 값에 쓴 건수 + 3.3㎡당(없으면 총액 가운데, 그것도 없으면 3년 건수만)', K.valueOf(cd, 's').main === (cd.um ? `${cd.um.n}건 · ${cd.um.t} 3.3㎡당 ${BC.shortWon(cd.um.v)}` : cd.med != null ? `${cd.medP.n}건 · 가운데 ${BC.shortWon(cd.med)}` : `${cd.n}건`), K.valueOf(cd, 's'));
 check('상가·건물은 매매만(전세·월세 값 없음)', K.valueOf(cd, 'j').main === '' && K.valueOf(cd, 'w').main === '');
 check('항목에 지번 칸 없음', items.every(it => !('jibun' in it)) && deals.every(d => !('jibun' in d)));
 const li = MB.landItems(doc, '11680', null, null), lref = BC.landRows(doc.l, 3, '');
@@ -98,7 +99,7 @@ check('화면 글: 경쟁 서비스 이름·실시간 없음', !/(호갱노노|�
 {
   const um = MB.unitMed(BC.decode(doc).filter(d => d.dong === '논현동'));
   check('면적당 가운데: 거래가 많은 종류 하나로(논현동 = 통건물 대지)', um && um.k === 'g' && um.t === '대지' && um.v === BC.stat(BC.decode(doc).filter(d => d.dong === '논현동' && d.k === 'g'), 'p', 'l'), um);
-  check('화면 안내: 말풍선 숫자 뜻(3.3㎡당 · 최근 3년 · 실제 계약일)', /말풍선 = 동네마다 최근 3년 매매 건수 · 3\.3㎡당 가운데 가격/.test(map) && /function bAsOf\(\)/.test(map));
+  check('화면 안내: 말풍선 숫자 뜻(3.3㎡당 · 최근 3개월, 적으면 1년 · 실제 계약일)', /동네마다 최근 3개월 매매\(시·군·구 마지막 계약일부터 3개월\) 3\.3㎡당 가운데 가격/.test(map) && /5건보다 적은 동은 최근 1년 값/.test(map) && /function bAsOf\(\)/.test(map));
 }
 /* ⑥ 동 카드 거래 목록(대표 12/25 19:50·19:51) — 상가·건물·토지 한 건씩, 지번 없음 */
 {
@@ -153,9 +154,9 @@ check('상가·건물·토지만 볼 때는 아파트 시·도·구 파일을 �
     c: [[0, 20260901, 0, 0, 30, 1, 90000, 0], [0, 20260801, 0, 0, 40, 2, 120000, 0], [0, 20260101, 0, 0, 50, 3, 80000, 0], [0, 20250601, 0, 0, 20, 1, 50000, 2], [0, 20250301, 0, 0, 60, 1, 100000, 0]],
     b: [[0, 20260501, 0, 0, 500, 200, 2000000, 0]] };
   const yd = MB.bldItems(d2, '11680', null, null, { lat: 37.5, lng: 127.0 })[0];
-  check('말풍선 값 기준 건수(um.n) = 거래 많은 종류의 지분 뺀 일반 거래 수, 건수(n)는 전체', yd && yd.um && yd.um.k === 'c' && yd.um.n === 4 && yd.n === 6, yd && [yd.n, yd.um]);
-  check("카드 첫 줄 '말풍선 값 기준': ○○ 일반 거래 n건 기준 · 같은 기간 상가·건물 전체 n건(AI #673 과 같은 표현)", /\['말풍선 값 기준', basis\]/.test(map) && /일반 거래 \$\{um\.n\.toLocaleString\(\)\}건 기준/.test(map) && /같은 기간 상가·건물 전체 \$\{it\.n\.toLocaleString\(\)\}건/.test(map) && /같은 기간 땅 전체/.test(map));
-  check("'말풍선 숫자 뜻' 칩: 건수와 값의 기준 건수가 다르다고 밝힘", /기준 건수가 달라요/.test(map));
+  check('말풍선 값 기준 건수(um.n) = 그 기간(3개월 2건 → 최근 1년) 거래 많은 종류의 지분 뺀 일반 거래 수, 3년 값(um3)·건수(n)는 따로', yd && yd.um && yd.um.k === 'c' && yd.um.n === 3 && yd.um.months === 12 && yd.um.m3n === 2 && yd.um.from === '20250902' && yd.um3.n === 4 && yd.n === 6, yd && [yd.n, yd.um, yd.um3]);
+  check("카드 첫 줄 '말풍선 값 기준': 기간 이름 ○○ 일반 거래 n건 기준 · 1년이면 까닭(3개월 건수)", /\['말풍선 값 기준', basis\]/.test(map) && /일반 거래 \$\{um\.n\.toLocaleString\(\)\}건 기준/.test(map) && /최근 3개월은 거래 \$\{um\.m3n\.toLocaleString\(\)\}건뿐이라 최근 1년 값이에요/.test(map) && /같은 기간 땅 전체/.test(map));
+  check("'말풍선 숫자 뜻' 칩: 땅은 건수와 값의 기준 건수가 다르다고 밝힘", /기준 건수가 달라요/.test(map));
 }
 {
   const de = { g: '11680', to: '202611', d: ['가동'], u: ['숙박', '공장'], z: ['일반상업'], e: [],

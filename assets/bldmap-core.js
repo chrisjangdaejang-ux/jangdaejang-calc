@@ -129,6 +129,40 @@
   }
   /** 가운데값 건수 안내: 5건 미만이면 '○건 기준이라 참고용' */
   const fewNote = n => n > 0 && n < 5 ? `${n}건 기준이라 참고용이에요` : '';
+
+  /* ---------- 시세 기간 하나 규칙(12/26 메인 결정 — 상가·통건물도 다른 화면과 같게) ----------
+     '시세' = 시·군·구 마지막 계약일부터 3개월(거래 목록 trade-list periodFrom 과 같은 날짜 계산: 끝 날 포함 N개월 전 다음 날부터).
+     3개월 동안 가운데값에 쓴 거래가 5건 미만이면 '최근 1년' 값을 이름 붙여 보여 주고, 3년은 흐름(건수·그래프)에만 써요.
+     지도 동 말풍선·동 카드·구분상가 건물(comm-bldg)·내 비서 comm_price 가 모두 이 함수 하나를 써요(시험 tools/comm-recent-test.js). */
+  const RECENT_MIN = 5;
+  function periodFrom(to, months) {
+    const t = String(to || '').replace(/\D/g, '').slice(0, 8); if (t.length < 8) return '';
+    const y = +t.slice(0, 4), m = +t.slice(4, 6) - 1, d = +t.slice(6) || 1, eom = new Date(Date.UTC(y, m + 1, 0)).getUTCDate() === d;
+    const st = new Date(Date.UTC(y, m - months, 1)), last = new Date(Date.UTC(st.getUTCFullYear(), st.getUTCMonth() + 1, 0)).getUTCDate();
+    st.setUTCDate((eom ? last : Math.min(d, last)) + 1);
+    return String(st.getUTCFullYear()) + String(st.getUTCMonth() + 1).padStart(2, '0') + String(st.getUTCDate()).padStart(2, '0');
+  }
+  /** 시·군·구 마지막 계약일(YYYYMMDD 숫자) — 이번 달 이어 붙인 toDay, 구 파일 모든 상가·건물 거래 중 가장 늦은 날 중 큰 값 */
+  function lastDay(doc, deals) {
+    let m = /^\d{8}$/.test(String((doc && doc.toDay) || '')) ? +doc.toDay : 0;
+    for (const d of deals || (doc ? decode(doc) : [])) if (d && +d.date > m) m = +d.date;
+    return m;
+  }
+  /** 한 기간 값 {months, from, to, n(가운데값에 쓴 건수), cnt(그 기간 전체 거래), v(가운데값 | null — 3건부터)} */
+  function periodStat(list, end, months, mode, basis) {
+    const fr = +periodFrom(end, months) || 0, e = +end || 0, L = (list || []).filter(d => +d.date >= fr && (!e || +d.date <= e));
+    return { months, from: fr ? String(fr) : '', to: e ? String(e) : '', n: unitRows(L, mode, basis).length, cnt: L.length, v: stat(L, mode, basis) };
+  }
+  /** 대표 시세: {lead(m3 | y1 | null), m3, y1, label('최근 3개월'|'최근 1년'|''), why} — 3개월이 5건 이상이면 3개월, 아니면 1년(값이 있을 때), 둘 다 없으면 null */
+  function recent(list, end, mode, basis) {
+    mode = mode || 'p'; basis = basis || 'l';
+    const m3 = periodStat(list, end, 3, mode, basis), y1 = periodStat(list, end, 12, mode, basis);
+    const lead = m3.v != null && m3.n >= RECENT_MIN ? m3 : y1.v != null ? y1 : null;
+    return { lead, m3, y1, label: lead ? periodName(lead.months) : '', why: lead && lead !== m3 ? `최근 3개월은 거래 ${m3.n}건뿐이라 최근 1년 값이에요` : '' };
+  }
+  const periodName = mo => mo === 3 ? '최근 3개월' : mo === 12 ? '최근 1년' : mo === 36 ? '최근 3년' : `최근 ${mo}개월`;
+  /** 기간 글자 '2026.09.26~2026.12.25 계약' */
+  const periodSpan = p => p && p.from && p.to ? `${fmtDate(+p.from)}~${fmtDate(+p.to)} 계약` : '';
   /** 같은 동 가운데 둘레 자리(해바라기 꼴, 겹치지 않게) — i번째/n개, 반지름은 거래 수에 따라 120~450m. 같은 입력이면 늘 같은 자리 */
   function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; }
   function ring(c, key, i, n, rMax) {
@@ -253,7 +287,8 @@
   }
 
   const API = { PY, TYPES, USES, YEARS, isInd, useTag, ymShort, scatter, PRICES, AREAS, KS, useGroup, since, ymAdd, median, decode, unitPrice, areaOf, filter, plain, shortWon, won, label, modeName, flagText, areaText, fmtArea,
-    fmtDate, byDong, stat, ring, hash, dongCenter, landRows, jimoks, landPrice, toQuery, fromQuery, routeQuery, recentFrom, mergeTx, withRecent, shareInUnit, unitRows, fewNote };
+    fmtDate, byDong, stat, ring, hash, dongCenter, landRows, jimoks, landPrice, toQuery, fromQuery, routeQuery, recentFrom, mergeTx, withRecent, shareInUnit, unitRows, fewNote,
+    RECENT_MIN, periodFrom, lastDay, periodStat, recent, periodName, periodSpan };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_BMAPC = API;
 })(typeof window !== 'undefined' ? window : globalThis);
