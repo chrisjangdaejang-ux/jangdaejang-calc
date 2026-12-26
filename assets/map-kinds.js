@@ -70,7 +70,7 @@
     const ps = O().priceSeries(u, { hm: doc.hm, to: doc.to }), sale = O().latest(ps.s, ps.months), any = sale ? null : O().lastAny(ps.s, ps.months);
     const rmeta = { m0: doc.m0, to: doc.rto || doc.to };
     return { kind: 'o', code, key: 'o|' + code + '|' + O().keyOf(u), okey: O().keyOf(u), name: O().nameOf(u), dong: r[0], jibun: r[1], by: r[3] || null, area: r[4],
-      lng: r[5], lat: r[6], n: r[8] || 0, to: doc.to, sale, saleOld: any, rent: (r[9] || []).map(rb => rentOf(rb, rmeta, r[0], r[2], r[1])) };
+      lng: r[5], lat: r[6], n: r[8] || 0, to: doc.to, sale, saleOld: any, lastS: Array.isArray(r[10]) && /^\d{8}$/.test(String(r[10][0])) && +r[10][1] > 0 ? { d: +r[10][0], v: +r[10][1], area: r[10][2] || null } : null, rent: (r[9] || []).map(rb => rentOf(rb, rmeta, r[0], r[2], r[1])) };
   }
 
   /* ---------- 빌라 동(pmap/v/{구}.json) · 단독·다가구 동(pmap/d/{구}.json) ---------- */
@@ -127,6 +127,8 @@
   /* ---------- 말풍선 값 ---------- */
   const eok = man => root.JDJ_MAPC ? root.JDJ_MAPC.eokShort(man) : (typeof require === 'function' ? require('./map-core.js').eokShort(man) : String(man));
   const ymS = ym => { const t = String(ym || ''); return /^\d{6}/.test(t) ? `${t.slice(2, 4)}.${+t.slice(4, 6)}월` : ''; };
+  /** 오래된 값의 실제 마지막 계약일(말풍선은 짧게 'YY.MM.DD') — 대표 규칙 '기간은 달이 아니라 실제 날짜'(12/26) */
+  const ymdS = d => { const t = String(d || ''); return /^\d{8}$/.test(t) ? `${t.slice(2, 4)}.${t.slice(4, 6)}.${t.slice(6, 8)}` : ''; };
   const wolse = (dep, rent) => `${eok(dep) || '0'}/${Math.round(rent).toLocaleString('ko-KR')}만`;
   /** 항목·거래 → {main(최근 값 글자), old(최근 값이 없을 때 참고 글자), at(참고 날짜 'YY.M월'), v(정렬용 숫자)} — 값이 없으면 main·old 모두 '' */
   /* 최근 시세가 없으면 기간 제한 없이 '마지막 거래 + 날짜'(작은 글씨)로 — 대표 12/25 19:53 '모든 종류의 매물 시세 자료가 모두 있어야'.
@@ -135,22 +137,23 @@
   /** 마지막 거래 칸(it.last)으로 참고 값 → valueOf 모양 | null */
   function lastVal(it, deal) {
     const L = it.last && it.last[deal]; if (!L) return null;
-    if (deal === 's') return { main: '', old: eok(L.v), at: ymS(L.at), atYm: L.at, v: 0 };
-    if (deal === 'j') return { main: '', old: '전세 ' + eok(L.v), at: ymS(L.at), atYm: L.at, v: 0 };
-    return { main: '', old: wolse(L.dep, L.rent), at: ymS(L.at), atYm: L.at, v: 0 };
+    const at = ymdS(L.d) || ymS(L.at), deal1 = !!ymdS(L.d);   // 마지막 계약일이 있으면 'YY.MM.DD 거래'
+    if (deal === 's') return { main: '', old: eok(L.v), at, atYm: L.at, d: L.d, deal: deal1, v: 0 };
+    if (deal === 'j') return { main: '', old: '전세 ' + eok(L.v), at, atYm: L.at, d: L.d, deal: deal1, v: 0 };
+    return { main: '', old: wolse(L.dep, L.rent), at, atYm: L.at, d: L.d, deal: deal1, v: 0 };
   }
   /** 빌라 건물(공공 좌표): 자료 끝 12개월 안의 마지막 거래는 그 값, 그보다 오래되면 참고(날짜) */
   function villaBldVal(it, deal) {
     const L = it.last && it.last[deal]; if (!L) return { main: '', old: '', at: '', v: 0 };
     const end = String((deal === 's' ? it.to : it.rto) || '').slice(0, 6), fresh = end && M().ymDiff(L.at, end) < 12;
     const txt = deal === 's' ? eok(L.v) : deal === 'j' ? '전세 ' + eok(L.v) : wolse(L.dep, L.rent), v = deal === 'w' ? L.rent : L.v;
-    return fresh ? { main: txt, old: '', at: ymS(L.at), atYm: L.at, v, last: true } : { main: '', old: txt, at: ymS(L.at), atYm: L.at, v: 0 };
+    return fresh ? { main: txt, old: '', at: ymS(L.at), atYm: L.at, v, last: true } : { main: '', old: txt, at: ymdS(L.d) || ymS(L.at), atYm: L.at, d: L.d, deal: true, v: 0 };
   }
   function valueOf0(it, deal) {
     const none = { main: '', old: '', at: '', v: 0 };
     if (it.kind === 'bld' || it.kind === 'land') return MB().valueOf(it, deal);   // 상가·건물·토지 동 요약(매매만) — 상가·건물·땅 지도와 같은 값
     if (it.kind === 'o') {
-      if (deal === 's') return it.sale ? { main: eok(it.sale.v), old: '', at: '', v: it.sale.v } : it.saleOld ? { main: '', old: eok(it.saleOld.v), at: ymS(it.saleOld.at), atYm: it.saleOld.at, v: 0 } : none;
+      if (deal === 's') return it.sale ? { main: eok(it.sale.v), old: '', at: '', v: it.sale.v } : it.lastS ? { main: '', old: eok(it.lastS.v), at: ymdS(it.lastS.d), atYm: String(it.lastS.d).slice(0, 6), d: it.lastS.d, deal: true, v: 0 } : it.saleOld ? { main: '', old: eok(it.saleOld.v), at: ymS(it.saleOld.at), atYm: it.saleOld.at, v: 0 } : none;   // 최근 3개월 매매가 없으면 실제 마지막 매매(엔진 pmap/o 11번째 칸, 있을 때) — 없으면 예전처럼 마지막 시세 달
       const r = rentPick(it.rent, deal); if (!r) return none;
       if (deal === 'j') return r.j ? { main: '전세 ' + eok(r.j.v), old: '', at: '', v: r.j.v, band: r.band } : r.jOld ? { main: '', old: '전세 ' + eok(r.jOld.v), at: ymS(r.jOld.at), atYm: r.jOld.at, v: 0, band: r.band } : none;
       return r.wr ? { main: wolse(r.wd.v, r.wr.v), old: '', at: '', v: r.wr.v, band: r.band } : r.wOld ? { main: '', old: wolse(r.wOld.dep, r.wOld.rent), at: ymS(r.wOld.at), atYm: r.wOld.at, v: 0, band: r.band } : none;
@@ -328,7 +331,7 @@
     return '';
   }
 
-  const API = { KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseSale, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
+  const API = { ymdS, KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseSale, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
     rentRow, rentDeals, offiDeals, villaDeals, houseDeals, houseRentScope, dealsHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPK = API;
