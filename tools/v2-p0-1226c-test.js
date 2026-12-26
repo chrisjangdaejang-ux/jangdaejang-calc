@@ -59,5 +59,17 @@ const ran = (r, tool) => r.seen.filter(x => x[0] === tool);
   t(ran(r, 'transfer_tax').some(x => x[1].salep === 50000), "역할 말이 없는 금액('팔 때 5억')은 그대로", r.seen);
   r = await go('전세 보증금 2억 끼고 4억에 산 상가 6억에 팔면 정산', [], [['sell_settle', { acqp: 40000, salep: 20000 }]]);
   t(ran(r, 'sell_settle').every(x => x[1].salep !== 20000), 'sell_settle 도 같은 규칙(보증금 2억은 판 값 아님)', r.seen);
+  /* 운영 12/26 화순 10턴: '대지 3.3㎡당 낮은 순으로'의 '대지'를 땅으로 읽어 건물 순위를 막던 것 */
+  r = await go('대지 3.3㎡당 낮은 순으로', [{ r: 'u', t: '화순군 꼬마빌딩 추천해줘' }, { r: 'b', t: '후보예요' }], [['nonres_rank', { region: '화순군', kind: 'building', metric: 'pplo' }]]);
+  t(ran(r, 'nonres_rank').length === 1, "'대지 3.3㎡당'은 땅 종류가 아님 — 건물 순위 통과", r.out);
+  r = await go('대지 면적 넓은 건물로', [{ r: 'u', t: '화순군 꼬마빌딩 추천해줘' }, { r: 'b', t: '후보예요' }], [['nonres_rank', { region: '화순군', kind: 'building' }]]);
+  t(ran(r, 'nonres_rank').length === 1, "'대지 면적'도 땅 종류가 아님", r.out);
+  r = await go('화순 대지 시세', [], [['nonres_rank', { region: '화순군', kind: 'building' }]]);
+  t(!ran(r, 'nonres_rank').length, "'대지 시세'는 땅 — 건물 순위 막음", r.out);
+  /* 범위 = 단순 필터, '비슷한 가격'만 가까운 순(운영 12/26 구미 '2억 이상 3억 이하 빌라는?'이 가운데에 가까운 순) */
+  r = await go('대구 수성구 빌라 2억 이상 3억 이하 보여줘', [], [['nonres_rank', { region: '대구 수성구', kind: 'villa', price_min: 20000, price_max: 30000, near: 'y' }]]);
+  t(ran(r, 'nonres_rank')[0] && ran(r, 'nonres_rank')[0][1].near == null, '말한 범위에는 near 를 빼서 단순 필터', r.seen);
+  r = await go('주변에 비슷한 가격의 빌라도 보여줘', [{ r: 'u', t: '대구 수성구 빌라 2억 5천 매물 어때' }, { r: 'b', t: '네' }], [['nonres_rank', { region: '대구 수성구', kind: 'villa', price_min: 20000, price_max: 30000 }]]);
+  t(ran(r, 'nonres_rank')[0] && ran(r, 'nonres_rank')[0][1].near === 'y', "'비슷한 가격'이면 near y", r.seen);
   console.log(`v2-p0-1226c: ${ok} ok, ${bad} fail`); if (bad) process.exit(1);
 })();

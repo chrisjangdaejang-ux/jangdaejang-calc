@@ -19,7 +19,8 @@
   const KKOMA = {
     capital: { re: /^(서울|경기\s*(과천|성남|하남|광명|안양시\s*동안|용인시\s*수지|수원시\s*영통))/, pMin: 200000, pMax: 1000000, said: '서울·수도권 주요 지역 기본 20억~100억 원' },
     q: [0.2, 0.6], minN: 8, gq: 0.9, gfa: [1000, 1500],
-    wideQ: [0.1, 0.8], wideGfa: [1500, 3000], want: 10,   // 후보가 want 건보다 적으면 한 번 넓힘(ChatGPT #800 13:52Z — 고정 경계가 작은 통건물 후보를 떨어뜨리지 않게) · 넓힌 범위를 밝힘
+    minGfa: 50, wideQ: [0.1, 0.8],   // 연면적 50㎡ 미만(창고·농막 같은 작은 시설 — 운영 화순 '기타 11.1㎡ 2,113만 원')은 꼬마빌딩에서 뺌
+     wideGfa: [1500, 3000], want: 10,   // 후보가 want 건보다 적으면 한 번 넓힘(ChatGPT #800 13:52Z — 고정 경계가 작은 통건물 후보를 떨어뜨리지 않게) · 넓힌 범위를 밝힘
     noUse: /(공장|창고|동물|식물|자원순환|위험물|분뇨|묘지|장례|발전|교정|군사)/,   // 꼬마빌딩이 아닌 용도(축사·공장·창고 등)
     label: '지역마다 다름 — 서울·수도권 주요 지역 20억~100억 원, 그 밖은 그 시·군·구 통건물 거래의 하위 20~60% 금액대 · 연면적은 그 지역 작은 건물(1,000~1,500㎡ 안) · 근린생활·업무·판매·숙박 같은 건물(공장·창고·축사 제외)',
     ask: '기준(실거래가 순 · 대지 3.3㎡당 순 · 규모 · 지역별)과 예산'
@@ -269,7 +270,7 @@
   }
   /* 투자 검토 후보(metric value — 대표 12/26 '20억~100억 꼬마빌딩 투자가치 순위'는 거절하지 않되, #612 ChatGPT P0 12/26: 검증 안 된 종합 점수·투자 추천 순위는 1차에 공개하지 않음):
      순서는 밝힌 기준 하나(대지 3.3㎡당 낮은 순 — 같은 조건 후보 가운데값 대비 가격 수준) · 줄마다 객관적 현황(가격 수준·대지 대비 건물 면적·준공 연수·가까운 역·용도지역)과 확인할 점 */
-  const VALUE_BASIS = '투자 검토 후보는 대지 3.3㎡당 값이 낮은 순서예요(같은 조건 후보 거래의 가운데값과 비교) — 종합 점수나 투자 추천 순위가 아니고, 줄마다 객관적 현황(가격 수준·대지 대비 건물 면적·준공 연수·가까운 역·용도지역)과 확인할 점을 적었어요. 임대수익·공실·건물 상태는 자료에 없고, 거래된 건물은 지금 나와 있는 매물이 아니에요.';
+  const VALUE_BASIS = '투자 검토 후보는 대지 3.3㎡당 값이 낮은 순서예요(같은 조건 후보 거래의 가운데값과 비교) — 종합 점수나 투자 추천 순위가 아니고, 줄마다 객관적 현황(가격 수준·대지 대비 건물 면적·준공 연수·가까운 역·용도지역)과 확인할 점을 적었어요. 임대수익·공실·건물 상태는 자료에 없어 임대료·공실·등기부·건축물대장으로 확인해야 하고, 거래된 건물은 지금 나와 있는 매물이 아니에요.';
   function reviewFacts(rows, o) {
     const pps = rows.map(r => r.ppy).filter(v => v > 0), med = medOf(pps), Y = +String(o.today || new Date().toISOString()).slice(0, 4) || 2026;
     rows.forEach(r => {
@@ -277,9 +278,8 @@
       if (r.ppy > 0 && med > 0) { const d = Math.round((r.ppy / med - 1) * 100); f.push(`대지 3.3㎡당 ${won(r.ppy)}(후보 가운데값 ${won(med)}보다 ${Math.abs(d)}% ${d <= 0 ? '낮음' : '높음'})`); }
       if (r.la > 0 && r.ba > 0) f.push(`대지 대비 건물 면적 ${(Math.round(r.ba / r.la * 100) / 100).toFixed(2)}배`);
       if (r.by > 1900) { f.push(`${r.by}년 준공(${Y - r.by}년 차)`); if (Y - r.by >= 30) chk.push('준공 30년 넘음 — 수선비·안전 점검'); } else chk.push('준공 연도 자료 없음');
-      if (r.st) f.push(`${r.st.n}역 약 ${num(Math.round(r.st.m / 10) * 10)}m`); else chk.push('가까운 역 자료 없음');
+      if (r.st) f.push(`${r.st.n}역 약 ${num(Math.round(r.st.m / 10) * 10)}m`);   // 역 자료가 없는 줄은 말하지 않음(줄마다 같은 말이 반복되던 것 — 운영 12/26)
       if (/주거/.test(r.lu || '')) chk.push(`${r.lu} — 용도·증축 제한 확인`);
-      chk.push('임대료·공실·등기부·건축물대장 확인');
       r.why = `현황: ${f.join(' · ')}${chk.length ? ` / 확인할 점: ${chk.join(' · ')}` : ''}`;
     });
   }
@@ -303,7 +303,7 @@
     const allRows = rows.concat(shares);   // 같은 날·같은 지번 큰 거래 찾기(묶음 거래 일부인지)
     let odd = [];
     if (kind !== 'land' && kind !== 'rent' && kind !== 'jeonse') { const D2 = dropOdd(rows, kind); rows = D2.keep; odd = D2.out; }
-    let KR = null, rowsK = null; if (o.kkoma && kind === 'building') { rows = rows.filter(r => !KKOMA.noUse.test(r.use || '')); rowsK = rows; KR = kkomaRange(rows, o); o = Object.assign({}, o, { pMin: KR.pMin, pMax: KR.pMax, gMax: KR.gMax }); }   // 꼬마빌딩: 지역 규칙으로 금액·규모(사용자 값 우선)
+    let KR = null, rowsK = null; if (o.kkoma && kind === 'building') { rows = rows.filter(r => !KKOMA.noUse.test(r.use || '') && !((r.ba > 0 ? r.ba : r.tot) > 0 && (r.ba > 0 ? r.ba : r.tot) < KKOMA.minGfa)); rowsK = rows; KR = kkomaRange(rows, o); o = Object.assign({}, o, { pMin: KR.pMin, pMax: KR.pMax, gMax: KR.gMax }); }   // 꼬마빌딩: 지역 규칙으로 금액·규모(사용자 값 우선)
     if (o.pMin || o.pMax) rows = rows.filter(r => kind === 'land' || ((!o.pMin || r.amt >= o.pMin) && (!o.pMax || r.amt <= o.pMax)));
     /* 연면적 상한(꼬마빌딩 잠정 기준 3,000㎡ 미만 — 운영 v2 12/26 '중구 꼬마빌딩 순위'에 연면적 5만 9천㎡ 6,974억 건물이 1위): 건물(연면적) 신고 면적 기준, 없으면 건축물대장 추정 연면적 */
     let gOut = 0; if (o.gMax && kind === 'building') { const n0 = rows.length; rows = rows.filter(r => { const g = r.ba > 0 ? r.ba : r.tot; return !(g >= o.gMax); }); gOut = n0 - rows.length; }
@@ -326,7 +326,7 @@
     const key = metric === 'value' ? (r => r.ppy > 0 ? 1e9 - r.ppy : 0) : kind === 'rent' ? (r => metric === 'pp' ? (r.rent || 0) : metric === 'lo' ? (r.vac != null ? 100 - r.vac : 0) : (r.incY != null ? 1000 + r.incY : r.incQ != null ? 500 + r.incQ : r.rent ? r.rent / 1000 : 0)) : kind === 'land' ? (r => r.med) : metric === 'pp' || metric === 'pplo' ? (r => r.ppy) : (r => r.amt);   // 표시 기준과 같은 칸으로 정렬(총액 = amt · 3.3㎡당 = ppy)
     rows = rows.filter(r => key(r) > 0).sort((a, b) => metric === 'lo' || metric === 'pplo' ? key(a) - key(b) : key(b) - key(a));   // 전체 후보를 정렬한 뒤 자름(아래 pick)
     /* '비슷한 가격'(가운데 값에 가까운 순)은 좁은 가격대(상한 ≤ 하한 × 1.5 — 앞 금액 ±20%)나 o.near 일 때만. '20억~100억 순위'는 넓은 범위 안 높은 순(운영 v2 12/26 — 4위 65억이 1위 60억보다 큰데 '높은 순' 표시) */
-    const near = metric !== 'value' && (o.near || (o.pMin && o.pMax && o.pMax <= o.pMin * 1.5)) && kind !== 'land' && kind !== 'rent';   // 가격대가 양쪽 다 있으면 '비슷한 가격' — 가운데 값에 가까운 순
+    const near = metric !== 'value' && !!o.near && o.pMin && o.pMax && kind !== 'land' && kind !== 'rent';   // '비슷한 가격'을 말했을 때만(o.near) — 사용자가 말한 범위(2억 이상 3억 이하)는 단순 필터(운영 v2 12/26 구미 빌라 — 범위를 가까운 순으로)   // 가격대가 양쪽 다 있으면 '비슷한 가격' — 가운데 값에 가까운 순
     if (near) { const mid = (o.pMin + o.pMax) / 2; rows.sort((a, b) => Math.abs(a.amt - mid) - Math.abs(b.amt - mid)); }
     const pick = rows.slice(off, off + n);
     const place = (o.regionName || '') + (o.dong ? ' ' + String(o.dong).split(',').join('·') : '') + (o.pMin || o.pMax ? ` ${o.pMin ? won(o.pMin) : ''}~${o.pMax ? won(o.pMax) : ''}` : '');
