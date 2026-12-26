@@ -87,7 +87,7 @@
 
   /* 같은 평형 전세(공개 전월세 자료 rent/{구}.json — 화면 asst-card.js jeonse 와 같은 칸): 최근 전세 중간값·전세가율.
      전세가율은 자료에 엔진이 낸 값(jr: 같은 평형 최근 매매 중간값 ÷ 전세 중간값)이 있으면 그대로, 없으면 같은 3개월 안의 전세 중간값 ÷ 매매 중간값(매매가 최근 3개월 값일 때만) */
-  async function jeonseOf(d, band, sale, E) {
+  async function jeonseOf(d, band, sale, E, pu, punits) {
     if (!E || !(E.loadRentDj || E.loadRent)) return null;
     let R = null; try { R = await (E.loadRentDj ? E.loadRentDj(d.code, d.dong, d.apt) : E.loadRent(d.code)); } catch (e) { R = null; }
     if (!R || !Array.isArray(R.units) || !/^\d{6}$/.test(String(R.m0 || ''))) return null;
@@ -97,6 +97,11 @@
     let now = null, at = '';
     if (Array.isArray(S) && S.length >= 2) { const start = +S[0] || 0, vals = S.slice(1); let li = vals.length - 1; while (li >= 0 && !(vals[li] > 0)) li--; if (li >= 0) { now = vals[li]; at = ymAt(start + li); } }
     const jr = x11.jr && x11.jr.r > 0 ? x11.jr : null, out = { jeonse: now, at, rentTo: String(R.to || ''), ratio: null };
+    /* 전세가율 하나(대표 원칙 12/26): 지도 카드·내 집과 같은 함수(JDJ_PRICE.jrCalc — 매매·전세 같은 3개월·같은 평형 가운데값, 모자라면 1년) */
+    const PS = root.JDJ_PRICE || (typeof window === 'undefined' ? req('./price-sheet.js') : null), TL0 = root.JDJ_TLIST || req('./trade-list.js'), g0 = String(d.code || '');
+    if (PS && PS.RECX && TL0 && TL0.REC && !PS.RECX[g0] && TL0.REC[g0]) PS.RECX[g0] = TL0.REC[g0];
+    const jc = pu && PS && typeof PS.jrCalc === 'function' ? (() => { try { return PS.jrCalc(pu, punits || [], Array.isArray(u[10]) ? u[10] : []); } catch (e) { return null; } })() : null;
+    if (jc) { out.ratio = { pct: Math.round(jc.r * 100), sale: jc.sale, jeonse: jc.jeonse, at: String(jc.to).slice(0, 6), from: jc.from, to: jc.to, ns: jc.ns, nj: jc.nj, months: jc.months, few: jc.few, how: PS.jrSay(jc) }; out.jeonse = jc.jeonse; out.at = String(jc.to).slice(0, 6); return out; }
     if (jr) out.ratio = { pct: Math.round(jr.r * 1000) / 10, sale: jr.s, jeonse: jr.j, at: String(jr.at || ''), how: '같은 평형 최근 전세 중간값 ÷ 매매 중간값(집예보 전월세 자료 값)' };
     else if (now && sale && sale.price > 0 && !sale.lastOnly && at && sale.at && Math.abs((+at.slice(0, 4) * 12 + +at.slice(4)) - (+String(sale.at).slice(0, 4) * 12 + +String(sale.at).slice(4))) <= 2)
       out.ratio = { pct: Math.round(now / sale.price * 1000) / 10, sale: sale.price, jeonse: now, at, how: '같은 평형 최근 전세 중간값 ÷ 최근 3개월 매매 중간값' };
@@ -153,7 +158,7 @@
       const all = E.M.trades(ur) || [], tr = all.slice(0, 3);
       /* 신고가 질문(실제 AI 대량 시험 12/10 M0157 '최근에 신고가 나왔어?'에 답하지 못함): 자료에 있는 이 평형 거래 중 가장 높은 값과 날짜 · 가장 최근 거래가 그 값인지 */
       const hi = all.reduce((m, x) => (x && +x.amt > (m ? +m.amt : 0) ? x : m), null), first = all.length ? all[all.length - 1] : null;
-      const JS = await jeonseOf(dj, u[3], { price: sm.price, at: sm.at, lastOnly }, E).catch(() => null);
+      const JS = await jeonseOf(dj, u[3], { price: sm.price, at: sm.at, lastOnly }, E, u, units).catch(() => null);
       /* 시세 첫 줄(#654 A): 지도·내 집과 같은 최근 3개월 가운데값·건수·기간 + 가장 최근 계약(이번 달 신고 중 포함) */
       const m3 = (() => { const i = (E.months || []).indexOf(sm.at); return i >= 2 ? E.months[i - 2] : ''; })(), ymD = v => /^\d{6}$/.test(String(v || '')) ? `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}` : String(v || '');
       let head = lastOnly ? `${dj.apt} ${u[3]} 최근 3개월 거래 없음 — 마지막 실거래 달(${ymD(sm.at)}) 가운데값 ${won(sm.price)}` : `${dj.apt} ${u[3]} 최근 3개월(${m3 ? ymD(m3) + '~' : ''}${ymD(sm.at)} 계약) ${sm.recent3}건 가운데값 ${won(sm.price)}`;

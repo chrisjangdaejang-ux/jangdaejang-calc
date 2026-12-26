@@ -46,12 +46,14 @@
   ];
   const isLayer = id => LAYERS.some(l => l.id === id);
   const isPt = id => { const L = LAYERS.find(l => l.id === id); return !!(L && L.kind === 'pt'); };
-  /* 요약 파일: 공개 data(region/maplayers.json)를 먼저, 없으면 사이트에 둔 같은 모양 사본(assets/map-layers.json — 만든 날짜를 그대로 보여 줌) */
+  /* 요약 파일: 사이트에 둔 사본(assets/map-layers.json — 만든 날짜를 그대로 보여 줌)을 먼저, 없으면 공개 data(region/maplayers.json) */
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   let MLF = u => (typeof fetch === 'function' ? fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null) : Promise.resolve(null)), MLP = null;
   function setFetch(f) { MLF = f; MLP = null; WDP = null; for (const k in PTC) delete PTC[k]; }
   function mlLoad() {
-    return MLP || (MLP = Promise.resolve(MLF(JB.DATA + 'data/region/maplayers.json')).then(d => d && d.g ? d : Promise.resolve(MLF(JB.SITE + 'assets/map-layers.json')).then(x => x && x.g ? Object.assign(x, { copy: true }) : null)).catch(() => null));
+    /* 12/26: 공개 data 쪽 region/maplayers.json 은 아직 한 번도 올라가지 않아(정기 수집 중이면 올리지 않고 끝나는데 수집이 거의 늘 돌고, 사이트 내보내기가 data 폴더를 통째로 바꿈)
+       지도를 열 때마다 404 요청이 나갔음 → 사이트 사본(만든 날짜 표시)을 먼저 읽고, 사본이 없을 때만 공개 data 를 봄 */
+    return MLP || (MLP = Promise.resolve(MLF(JB.SITE + 'assets/map-layers.json')).then(x => x && x.g ? Object.assign(x, { copy: true }) : Promise.resolve(MLF(JB.DATA + 'data/region/maplayers.json')).then(d => d && d.g ? d : null)).catch(() => null));
   }
   /** 이 층이 요약 파일에 들어 있는지(파일을 받은 뒤 — 지도 칩을 보일지) */
   let WDP = null;

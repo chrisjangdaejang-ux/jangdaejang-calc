@@ -31,6 +31,7 @@
 <script src="../assets/mine-core.js?v=29"></script>
 <script src="../assets/ask-core.js?v=18"></script>
 <script src="../assets/ask.js?v=26"></script>
+<script src="../assets/trade-list.js?v=11"></script>
 <script src="../assets/price-sheet.js?v=38"></script>
 <script src="../assets/plain-words.js?v=24"></script>
 <script src="../assets/products.js?v=12"></script>
@@ -856,7 +857,12 @@ function nowRows(u) {
   let h = '';
   try {
     const sm = M.bandSummary ? M.bandSummary(u, S.ix.months) : null, ms = S.ix.months || [];
-    if (sm && sm.price > 0) h += `<dt>최근 시세</dt><dd>${won(sm.price)}<br><small class="basis">${esc(CK.ymLabel(sm.at))} 기준 · 최근 3개월 실거래 중간값${sm.recent3 > 0 && ms.length > 2 ? ` · ${sm.recent3}건(${esc(CK.ymLabel(ms[ms.length - 3]))}~${esc(CK.ymLabel(ms[ms.length - 1]))} 계약)` : ''} · 지도·내 집 화면과 같은 값</small></dd>`;
+    /* 내 집 맨 위·지도 카드와 같은 함수(price-sheet bandRecent — 구 공개 자료 마지막 계약일부터 거꾸로 3개월, 이번 달 신고분 포함). 12/26 사용자 점검:
+       예전 월별 시세(bandSummary)를 써서 은마 84㎡대가 내 집 '34억 3,000만 · 16건'과 달리 '34억 8,400만 · 18건'으로 나오면서 '같은 값'이라고 적혀 있었음 */
+    /* 최근 시세 = price-sheet bandRecent(시·군·구 마지막 계약일부터 3개월 거래 가운데값) — 지도 카드·내 집 맨 위·내 비서와 같은 숫자(대표 원칙 12/26). 3개월 거래가 없으면 예전 월별 값 */
+    const b3 = P && P.bandRecent ? P.bandRecent(S.row || u, 3, S.units) : null;
+    if (b3 && b3.n > 0 && b3.med > 0) h += `<dt>최근 시세</dt><dd>${won(b3.med)}<br><small class="basis">최근 3개월(${esc(P.rangeTxt(b3.from, b3.to))} 계약) ${b3.n}건 가운데값 · 지도·내 집 화면과 같은 값</small></dd>`;
+    else if (sm && sm.price > 0) h += `<dt>월별 시세</dt><dd>${won(sm.price)}<br><small class="basis">${esc(CK.ymLabel(sm.at))} 기준 월별 시세(그 달까지 3개월 실거래 중간값) · 최근 3개월 거래 없음</small></dd>`;
     const uu = P && P.withRecent ? P.withRecent(u) : u;
     const t = ((uu && uu[11]) || []).filter(x => Array.isArray(x) && +x[3] > 0 && /^\d{8}$/.test(String(x[0])))[0];
     if (t) h += `<dt>가장 최근 거래</dt><dd>${won(+t[3])}<br><small class="basis">${esc(dealDate({ d: String(t[0]) }))} 계약 · 전용 ${esc(String(t[1]))}㎡${t[2] != null && t[2] !== '' ? ' · ' + esc(String(t[2])) + '층' : ''}${t[4] === 1 ? ' · 직거래' : ''}</small></dd>`;
@@ -867,16 +873,18 @@ async function evalApt(o, request) {
   const d = S.pick; if (!d) { $('res').innerHTML = ''; $('fmsg').textContent = '단지를 먼저 골라 주세요.'; return; }
   const bs = bandsOf(d), shownArea = Number($('fArea').placeholder) || 0;
   /* 비교 흐름은 assets/check-core.js aptEval 한 곳(AI 도구 price_check 와 같은 함수 — engine #333 v2 도구 층 12/24) */
-  const X = CK.aptEval({ M, bands: bs, units: S.units, band: S.band, area: o.area, shownArea, months: S.ix.months, to: lastYm(), price: o.price, kind: o.kind, floor: o.floor, word: o.word });
+  /* 비교 기간 = 시·군·구 공개 자료 마지막 계약일부터(이번 달 신고 중 계약 포함) — 지도·내 집·내 비서 price_check 와 같은 날짜(대표 원칙 12/26) */
+  const X = CK.aptEval({ M, bands: bs, units: S.units, band: S.band, area: o.area, shownArea, months: S.ix.months, to: lastYm(), toD: P.sggLast ? P.sggLast(d.code, S.units) : '', withRecent: P.withRecent, price: o.price, kind: o.kind, floor: o.floor, word: o.word });
   if (!X) { $('res').innerHTML = '<div class="sec"><p>이 단지는 개별 실거래 자료가 아직 없어 비교할 수 없어요. 내 집 시세 화면에서 평형별 시세를 볼 수 있어요.</p></div>'; return; }
   const { u, row, area, pick, own, latest, directDeals, r, scope } = X, to = lastYm();
+  S.row = row;   // 최근 시세(nowRows)는 평형 전체 행으로 — 지도·내 집·내 비서와 같은 행
   /* 전세 시세(전체 기간 시세 자료가 있을 때) */
-  let ht = null, jr = [0, ''], jeon = 0, saleM = 0;
-  const sg = S.sg;
-  const hf = await P.loadHist(sg).catch(() => null);
+  /* 전세 시세·전세가율 = price-sheet jrCalc(매매·전세 같은 3개월·같은 평형 가운데값, 모자라면 1년) — 지도 카드·내 집·내 비서와 같은 값(대표 원칙 12/26) */
+  let jr = [0, ''], jeon = 0, saleM = 0, jc = null;
+  jc = P.jrRecent ? await P.jrRecent(row, S.units).catch(() => null) : null;
   if (request !== searchRequest || S.pick !== d) return;
-  ht = P.histOf(sg, hf, u);
-  if (ht) { jr = M.jrNow(ht); if (jr[0] > 0) { const i = ht.months.indexOf(jr[1]); jeon = Math.round(ht.j[i] / u[4] * area); saleM = Math.round(ht.s[i] / u[4] * area); } }
+  if (jc) { jr = [jc.r, String(jc.to).slice(0, 6)]; jeon = jc.jeonse; saleM = jc.sale; }
+  const jcSay = jc ? P.jrSay(jc) : '';
   S.last = { o, r, u, d, area, scope, jeon, jr, saleM };
   const scopeTag = scope === 'similar' ? '이 평형 거래가 적어 비슷한 평형(전용 ±15%)까지 합쳐 계산했어요' : scope === 'near' ? `이 단지 거래가 적어 ${d.dong} 같은 평형대 다른 단지 거래로 계산했어요` : '';
   const who = `${esc(d.dong)} ${esc(d.apt)} · ${esc(exclusiveLabel(area, S.parsed && S.parsed.area))}${o.floor ? ' · ' + o.floor + '층' : o.word ? ' · ' + o.word + '층' : ''}`;
@@ -890,8 +898,8 @@ async function evalApt(o, request) {
     const jrHere = o.kind === 'jeonse' && saleM > 0 ? o.price / saleM : null;
     if (o.kind === 'jeonse') {
       const rj = jeon > 0 ? { diff: o.price / jeon - 1 } : null;
-      html += headHtml(o, rj, who, `<dt>전세 보증금</dt><dd>${won(o.price)}</dd><dt>전세 시세</dt><dd>${jeon > 0 ? won(jeon) + `<br><small class="basis">${esc(CK.ymLabel(jr[1]))} 기준 최근 3개월 순수 전세 거래 면적당 중간값 × 전용 ${UA(area)}</small>` : '최근 3개월 전세 거래가 없어 비교하지 않았어요'}</dd>`
-        + (jrHere ? `<dt>이 보증금의 전세가율</dt><dd><b>${Math.round(jrHere * 100)}%</b> <small class="basis">보증금 ÷ 같은 면적 매매 시세 ${won(saleM)}${jrHere >= 0.8 ? ' · 80%가 넘으면 집값이 조금만 내려도 보증금을 돌려받기 어려울 수 있어요' : ''}</small></dd>` : ''), '', xBadge);
+      html += headHtml(o, rj, who, `<dt>전세 보증금</dt><dd>${won(o.price)}</dd><dt>전세 시세</dt><dd>${jeon > 0 ? won(jeon) + `<br><small class="basis">같은 평형 ${esc(jcSay)}</small>` : '최근 1년 전세 거래가 모자라 비교하지 않았어요'}</dd>`
+        + (jrHere ? `<dt>이 보증금의 전세가율</dt><dd><b>${Math.round(jrHere * 100)}%</b> <small class="basis">보증금 ÷ 같은 기간 같은 평형 매매 가운데값 ${won(saleM)}${jrHere >= 0.8 ? ' · 80%가 넘으면 집값이 조금만 내려도 보증금을 돌려받기 어려울 수 있어요' : ''}</small></dd>` : ''), '', xBadge);
     } else {
       html += `<div class="hd"><div class="ey"><span>월세 매물</span>${xBadge}</div><div class="big">보증금 ${esc(won(o.deposit))} · 월 ${esc(won(o.rent))}</div><p class="who">${who}</p><p class="basis">월세는 보증금과 월세를 바꿔 계산하는 방식이 계약마다 달라 한 숫자로 비교하지 않아요. 이 단지 최근 월세 계약은 <a href="${SITE}jeonse/?sd=${esc(d.sd)}&d=${encodeURIComponent(d.key)}&b=${encodeURIComponent(u[3])}">전월세 시세</a>에서 볼 수 있어요.</p></div>`;
     }
@@ -913,8 +921,8 @@ async function evalApt(o, request) {
   /* 전세 끼고 사기 */
   if (o.kind === 'sale') {
     const gc = jeon > 0 ? CK.gapCash(o.price, jeon) : null;
-    html += `<div class="sec"><h2>전세가율 · 전세 끼고 살 때 필요한 현금</h2>${gc ? `<dl class="kv"><dt>전세 시세</dt><dd>${won(jeon)} <small class="basis">${esc(CK.ymLabel(jr[1]))} 기준, 같은 면적 환산</small></dd><dt>이 매물 기준 전세가율</dt><dd><b>${Math.round(gc.ratio * 100)}%</b> <small class="basis">(시세 기준 전세가율 ${Math.round(jr[0] * 100)}%)</small></dd><dt>필요한 현금</dt><dd><b>${won(gc.cash)}</b> <small class="basis">매물 가격 − 전세 시세 · 취득세·중개보수·이사 비용은 따로 들어요</small></dd></dl>`
-      : '<p>최근 3개월 동안 이 평형 매매·전세 거래가 함께 있는 달이 없어 전세가율을 계산하지 않았어요.</p>'}<p class="basis">${esc(M.JR_BASIS)}이에요. 실제 전세 보증금은 계약마다 달라요.</p></div>`;
+    html += `<div class="sec"><h2>전세가율 · 전세 끼고 살 때 필요한 현금</h2>${gc ? `<dl class="kv"><dt>전세 시세</dt><dd>${won(jeon)} <small class="basis">같은 평형 전세 가운데값</small></dd><dt>이 매물 기준 전세가율</dt><dd><b>${Math.round(gc.ratio * 100)}%</b> <small class="basis">(시세 기준 전세가율 ${Math.round(jr[0] * 100)}% = ${esc(jcSay)})</small></dd><dt>필요한 현금</dt><dd><b>${won(gc.cash)}</b> <small class="basis">매물 가격 − 전세 시세 · 취득세·중개보수·이사 비용은 따로 들어요</small></dd></dl>`
+      : '<p>최근 1년 동안 이 평형 매매·전세 거래가 모자라 전세가율을 계산하지 않았어요.</p>'}<p class="basis">전세가율 = 시·군·구 공개 자료 마지막 계약일부터 최근 3개월(모자라면 1년) 같은 평형 순수 전세 보증금 가운데값 ÷ 매매 가운데값이에요. 실제 전세 보증금은 계약마다 달라요.</p></div>`;
   }
   html += checkHtml(d.code, d.dong, o.kind === 'sale' ? o.price : (saleM || 0), 'apt', { apt: d.apt, band: u[3], area });
   html += `<div class="sec" id="facSec"><h2>함께 보는 자료<small>점수나 판정이 아니라 공공 자료를 그대로 옮긴 거예요. 각 요인이 과거 집값에 실제로 어땠는지는 <a href="${SITE}factors/">집값 요인 성적표</a>에서 볼 수 있어요.</small></h2><div class="fac" id="fac"><div><span>불러오는 중이에요…</span></div></div></div>`;

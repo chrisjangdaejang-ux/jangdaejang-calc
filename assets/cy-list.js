@@ -139,7 +139,8 @@
       + '<div class="cyl-top"><span class="cyl-st cyl-' + s + '">' + LABEL[s] + '</span><span class="cyl-dd' + (s === 'on' && dd.k <= 1 ? ' hot' : '') + '">' + esc(dd.txt) + '</span></div>'
       + '<a class="cyl-n" href="' + esc(href) + '"' + (x.lh ? ' target="_blank" rel="noopener"' : '') + '>' + esc(x.n) + '</a>'
       + '<div class="cyl-tags"><span class="cyl-k' + (x.rent ? ' rent' : '') + '">' + esc(x.rent ? '공공임대' : x.lh ? 'LH 공공분양' : x.k === '민영' ? '민영' : '공공분양') + '</span>' + flags.map(function (f) { return '<span class="cyl-f">' + esc(f) + '</span>'; }).join('') + '</div>'
-      + '<div class="cyl-loc">' + esc((x.sd || '') + ' ' + (x.g || '')) + (x.hh ? ' · ' + fmt(x.hh) + '세대' : '') + (x.kind && x.lh ? ' · ' + esc(x.kind) : '') + '</div>'
+      /* 지역이 비어 있는 공고(LH 매입임대 등)에 '· 매입임대'처럼 앞에 점만 남던 것 — 있는 칸만 이어 붙임(사용자 점검 12/26) */
+      + '<div class="cyl-loc">' + [esc(((x.sd || '') + ' ' + (x.g || '')).trim()), x.hh ? fmt(x.hh) + '세대' : '', x.kind && x.lh ? esc(x.kind) : ''].filter(Boolean).join(' · ') + '</div>'
       + (sch.length ? '<div class="cyl-sch">' + sch.join('<i>·</i>') + '</div>' : '')
       + (rt ? '<div class="cyl-pr cyl-rate">1순위 평균 경쟁률 <b>' + rt.ratio.toFixed(2) + '대 1</b><small>1순위 접수 ' + fmt(rt.req) + '건 ÷ 일반공급 ' + fmt(rt.sup) + '세대 · 청약홈 경쟁률' + (rt.at ? ' · ' + esc(dot(rt.at.replace(/-/g, ''))) + ' 확인' : '') + '</small></div>' : '')
       + (pr ? '<div class="cyl-pr">분양가 <b>' + won(pr.lo) + (pr.hi !== pr.lo ? '~' + won(pr.hi) : '') + '원</b><small>주택형별 최고 분양가 기준</small></div>' : '')
