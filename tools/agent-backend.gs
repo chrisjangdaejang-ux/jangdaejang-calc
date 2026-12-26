@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v234 변경 요약 한 줄(대표 12/26 09:18 브이월드 브라우저 직접 — 판 번호는 서버 자동 배포가 매김): 새 조회 action=vwKey(스크립트 속성 VWORLD_KEY·등록 주소 → 화면이 브이월드에 JSONP 로 직접 묻는 데만, 누가·무엇을 조회했는지 기록 없음). 되돌리기: v233.
  * v233 변경 요약 한 줄(건물 에너지 빈 결과 — 12/26 운영 확인): bldEnergyOf 가 공식 요청 변수만(platGbCd 뺌)·최근 12개월 한 번에·bldEnergy&diag=1 진단(달별 상태·건수·칸 이름). 되돌리기: v232.
  * v232 변경 요약 한 줄(대표 12/26 05:20·05:28 개별 부동산 검색): landAddr 가 xy(경도,위도)로도 필지를 찾음(카카오 좌표→법정동 코드·지번, 저장 없음)·응답에 표시용 좌표·숫자 든 리(창선1리) · 새 조회 action=bldEnergy(건물 에너지) · apiProbe 실패 응답 앞부분(키 가림). 되돌리기: v231.
  * v231 변경 요약 한 줄(12/26 남은 점 3가지 — 생활권 이름·전세 끼고 사기·시·도 다가구 월세): LLM_SYS 규칙 59(생활권 이름은 region 에 그대로 → 화면이 법정동으로·place_note, 전세 끼고 사면 closing_costs(price·jeonse) 숫자 표, 시·도 다가구 월세는 구·군별 가운데값 먼저, 시세 첫 문장에 최근 계약일, 구분상가는 지번·건물 이름으로 lot_lookup, 지번 가림 거래는 금액(신고 실거래)·위치(추정) 구분). 비용 변화 없음. 되돌리기: 앞 판(#677 v229·#660 v230 뒤).
@@ -991,6 +992,7 @@ function doGet(e) {
   if (act === 'leadConfig') return out(ldDispatch({ action: 'leadConfig' }));      // v77 분양 상담 연결 열림 여부·단가
   if (act === 'guardConfig') return out(jgConfig());                                 // v73 지킴이 열림 여부·가격
   if (act === 'landParcel') return out(landParcel(e.parameter));                  // v83 토지 필지 카드(engine #155)
+  if (act === 'vwKey') return out(vwKeyOut());                                     // v234 브이월드 브라우저 직접 조회용 키(대표 12/26 09:18 — 키는 등록 주소에서만 통함, 기록 없음)
   if (act === 'bldEnergy') { const pn = String((e.parameter || {}).pnu || '').replace(/\D/g, ''), dg = String((e.parameter || {}).diag || '') === '1'; const en = /^\d{19}$/.test(pn) ? bldEnergyOf(pn, dg) : null; return out(en ? Object.assign({ ok: !!(en.elec || en.gas) }, en) : { ok: false }); }   // diag=1: 달별 응답 상태·건수·칸 이름(값 없는 진단 — 공개 건물 자료)   // 개별 부동산 상세 — 건물 에너지(건축HUB, 6시간 기억, 저장·기록 없음)
   if (act === 'landAddr') return out(landAddr(e.parameter));                      // v109 주소 → 필지 공적 정보(내 비서 parcel_info)
   if (act === 'landProbe') return out(landProbe(e.parameter));                    // v109 배포 확인(건수만)
@@ -14791,6 +14793,14 @@ function apiProbe() {
   Object.keys(Q).forEach(k => { const r = apiTry(k, Q[k]); o[k] = { st: r.st, http: r.http || 0, ep: r.ep || '', fields: r.st === 'ok' ? apiFields(r.t) : [], msg: r.msg || '' }; if (r.st !== 'ok' && r.t) o[k].head = head(r.t); });
   try { C.put('apiprobe', JSON.stringify(o), 600); } catch (e) {}
   return o;
+}
+/** v234 브이월드 키를 화면에 돌려줌(대표 12/26 09:18 '좋아' — 사용자 브라우저가 브이월드에 직접 묻는 방식).
+   구글 서버·Cloudflare 무료는 해외라 브이월드가 막음 → 한국 사용자 브라우저가 JSONP 로 직접. 브이월드 키는 등록 주소(VWORLD_DOMAIN — github.io)에서 온 요청만 통해서
+   화면 코드에 보이는 것과 같은 수준(지도 타일 키처럼). 저장소에는 넣지 않음 — 스크립트 속성 VWORLD_KEY 에만. 누가 물었는지·무엇을 조회했는지 기록 없음. */
+function vwKeyOut() {
+  const P = PropertiesService.getScriptProperties(), k = String(P.getProperty('VWORLD_KEY') || '').trim();
+  if (!/^[0-9A-Za-z-]{20,60}$/.test(k)) return { ok: false, why: 'nokey' };
+  return { ok: true, key: k, domain: String(P.getProperty('VWORLD_DOMAIN') || VWORLD_DOMAIN).trim() };
 }
 /** v117 건물별 월 전기·가스 사용량(건축HUB 건물에너지정보 — 필지 조회에 붙임, 최근 6개월, 값만). 칸 이름은 응답에서 찾음(사용년월·사용량) */
 function bldEnergyOf(pnu, diag) {
