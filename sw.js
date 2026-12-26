@@ -156,7 +156,7 @@ async function pushAckSend(o, stage, se) {
     const id = Array.from(h).map(b => ('0' + b.toString(16)).slice(-2)).join('').slice(0, 32);
     const api = self.JDJ_PUSH_API || (await fetch(BASE + 'assets/agents.js').then(r => r.text()).then(t => (/const API = '([^']+)'/.exec(t) || [])[1]).catch(() => ''));
     if (!/^https:\/\/script\.google\.com\//.test(String(api || ''))) return;
-    let body = o.t === 'omt' ? { action: 'pushAck', t: 'omt', id } : o.t === 'dy' ? { action: 'pushAck', t: 'dy', id } : { action: 'pushAck', t: 'om', id, mid: o.mid, msha: o.msha };
+    let body = o.t === 'omt' ? Object.assign({ action: 'pushAck', t: 'omt', id }, o.req ? { req: o.req } : {}) : o.t === 'dy' ? { action: 'pushAck', t: 'dy', id } : { action: 'pushAck', t: 'om', id, mid: o.mid, msha: o.msha };
     if (stage === 'rx') { body = { action: 'pushAck', t: 'rx', k: o.t, id }; if (o.sq) { body.q = o.sq; body.mid = o.mid; body.dl = Math.max(0, Math.min(1440, Math.floor(Date.now() / 60000) - o.st)); } }   // 12/24 v211 어느 발송(q)이 몇 분 늦게(dl) 도착했는지 — 08:00 첫 발송이 절전 휴대폰에 늦게 오는지 안 오는지 가려냄   // v206 알림을 띄우기 전 '서비스 워커가 알림을 받음'(복호화·실행 성공) — 띄우기 실패와 아예 안 옴을 가려냄
     else if (se) body.se = String(se).replace(/[^A-Za-z]/g, '').slice(0, 24);   // v206 꾸민 알림이 실패해 기본 알림으로 다시 띄웠을 때 그 오류 이름만
     await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) }).catch(() => null);
@@ -165,7 +165,7 @@ async function pushAckSend(o, stage, se) {
 function omPayload(e) {
   try {
     const j = e && e.data ? e.data.json() : null;
-    if (j && j.t === 'omt' && /^\d{4}-\d{2}-\d{2}$/.test(String(j.day || ''))) return { t: 'omt', day: String(j.day), ti: String(j.ti || '').slice(0, 60), bd: String(j.bd || '').slice(0, 160) };   // v720 대표 휴대폰 시험 알림(08:00 과 같은 길 — 기록은 남기지 않음)
+    if (j && j.t === 'omt' && /^\d{4}-\d{2}-\d{2}$/.test(String(j.day || ''))) { const o = { t: 'omt', day: String(j.day), ti: String(j.ti || '').slice(0, 60), bd: String(j.bd || '').slice(0, 160) }; if (Number.isSafeInteger(j.req) && j.req > 0) o.req = j.req; return o; }   // 12/26 요청 번호(req) — 수신 확인을 이 요청에 묶음   // v720 대표 휴대폰 시험 알림(08:00 과 같은 길 — 기록은 남기지 않음)
     if (!j || (j.t !== 'om' && j.t !== 'dy') || !(j.t === 'om' ? /^owner-\d{8}-v\d{1,3}$/ : /^daily-\d{8}-v\d{1,3}$/).test(String(j.mid || '')) || !/^[a-f0-9]{64}$/.test(String(j.msha || '')) || !/^\d{4}-\d{2}-\d{2}$/.test(String(j.day || ''))) return null;
     if (String(j.mid).slice(6, 14) !== String(j.day).replace(/-/g, '')) return null;   // owner-·daily- 둘 다 6글자
     const o = { t: String(j.t), mid: String(j.mid), msha: String(j.msha), day: String(j.day), ti: String(j.ti || '').slice(0, 60), bd: String(j.bd || '').slice(0, 160) };
