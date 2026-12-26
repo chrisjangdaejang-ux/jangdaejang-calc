@@ -14,7 +14,6 @@
        ('**구로동 7** 1.4억'처럼 숫자 뒤 '**'가 굵은 글씨를 닫는 경우: 줄 나머지 '**' 수가 짝수면 닫는 표시로 봄) */
     const maskFix = line => {
       let out = '', open = false, i = 0;
-      const restPairs = from => (line.slice(from).replace(/[0-9]\*+/g, '').match(/\*\*/g) || []).length;
       while (i < line.length) {
         if (line[i] !== '*') { out += line[i++]; continue; }
         let j = i; while (line[j] === '*') j++;
@@ -22,7 +21,7 @@
         if (dig) {
           let m = k;
           if (open && k >= 3) m = k - 2;
-          else if (open && k === 2 && restPairs(j) % 2 === 0) m = 0;
+          else if (open && k === 2) m = 0;   // 굵은 글씨가 열려 있으면 숫자 뒤 '**'는 닫는 표시(12/26 '**A31** 0.05:1, **A34**'·'**7.88:1**, **0.05:1**'에 '＊＊'가 남던 것 — 뒤 짝 세기가 숫자 뒤 별표를 빼고 세어 틀림)
           out += '＊'.repeat(m) + '*'.repeat(k - m); if (k - m >= 2) open = !open;
         } else { out += line.slice(i, j); if (k >= 2) open = (Math.floor(k / 2) % 2) ? !open : open; }
         i = j;
