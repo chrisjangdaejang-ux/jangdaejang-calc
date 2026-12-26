@@ -94,13 +94,20 @@ def check_key(K,a):
   if K[0][2]=='period':
     hit=False
     for name,med,_,n,ppy in K:
+      nm_hit=False; nm_miss=[]   # 같은 기간 이름이 여러 번 나오면 한 곳이라도 맞으면 통과(표·버튼·끝 문장에 또 나온 '최근 3개월'로 거짓 실패 나던 것 — s041·l041)
       for m in re.finditer(re.escape(name),a):
-        w=a[m.end():m.end()+110]; mv=moneys(w); cv=cnts(w)
-        if mv:
-          okm=near(mv[0],{med}|set(ppy)); okc=(not cv) or near(cv[0],{n},0)
-          if okm and okc: hit=True
-          elif not okm: miss.append(f'{name} 값 {int(mv[0])}≠{int(med)}')
-          elif not okc: miss.append(f'{name} 건수 {int(cv[0])}≠{n}')
+        w=a[m.end():m.end()+110]; cv=cnts(w)
+        # 대표값 읽기(12/27 s041 거짓 실패): '가운데값·중간값·대표·시세' 표지 금액 우선, '참고로·가장 비싼·최근 계약 중' 금액은 후보에서 뺌
+        sp=[(v,st) for v,st,en in money_spans(w) if not re.search(r'(참고로|가장\s*(비싼|싼|높은|낮은)|최근\s*계약\s*중|최고|최저|비싸게|싸게)[^\n]{0,25}$',w[max(0,st-30):st])]
+        mk=[v for v,st in sp if re.search(r'(가운데값|중간값|중앙값|대표|시세)[^\n]{0,15}$',w[max(0,st-20):st])]
+        cand=mk+[v for v,st in sp if v not in mk]
+        if not cand: continue
+        okm=any(near(x,{med}|set(ppy)) for x in (cand[:1] if mk else cand[:2])); okc=(not cv) or near(cv[0],{n},0)
+        if okm and okc: nm_hit=True; break
+        elif not okm: nm_miss.append(f'{name} 값 {int(cand[0])}≠{int(med)}')
+        elif not okc: nm_miss.append(f'{name} 건수 {int(cv[0])}≠{n}')
+      if nm_hit: hit=True
+      elif nm_miss: miss.append(nm_miss[0])
     if not hit and not miss:   # 기간을 말하지 않음 → 어떤 기간의 가운데값과 건수가 함께 있어야
       if any(near(x,{med}) for name,med,_,n,ppy in K for x in moneys(a)) and any(n in cnts(a) for name,med,_,n,ppy in K): hit=True
       else: miss.append('기간별 가운데값·건수 없음')
