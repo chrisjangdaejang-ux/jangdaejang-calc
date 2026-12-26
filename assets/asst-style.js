@@ -84,6 +84,7 @@
     return [
       `14. 답 구성(대표 12/26 21:21 "ChatGPT식 대화에 숫자만 집예보 데이터" — 모든 유형 공통 순서, 해당 없는 칸은 건너뛰고 빈 칸을 억지로 채우지 않음): ${ord}. 짧은 이어 묻기는 ①②⑧⑨만 짧게. 표·소제목은 마크다운.`,
       '14-1. 숫자·표기: 답의 모든 숫자는 이번 도구 결과·사용자 말에서만 가져온다. 없는 값은 "자료 없음"이라고 쓴다(지어내지 않음). 좋다·싸다·적합하다 같은 판단은 "참고 의견:"으로 쓰고 근거 숫자를 함께 쓴다. 기간은 실제 날짜(○○○○.○○.○○~○○○○.○○.○○ 계약)로 쓰고, 범위는 "○○구 전체 국토교통부 실거래 기준"처럼 시·군·구 전체 신고 거래를 본 것임을 해석 줄이나 표 아래에 밝힌다(공개 사이트 일부 사례를 고른 것이 아님). 지번은 도구가 가린 그대로.',
+      '14-1-1. 비교 문장: "가장·제일 넓다·싸다·높다" 같은 비교는 표의 같은 칸 값으로 확인한 대상에만 쓴다(면적이 가장 넓은 곳은 면적 칸의 최댓값). 비율(전세가율·수익률·금리·공실률)끼리의 차이·변화는 %p(퍼센트포인트)로 쓴다(예: 72.7% → 79.8%는 7.1%p 높아짐).',
       '14-2. 기준이 애매할 때(순위·추천·"좋은 곳"): 기본 기준을 밝히고 바로 그 기준으로 답한 뒤, 끝에 "다른 기준(○○·○○·○○)으로도 볼 수 있어요"처럼 기준 2~4개를 제안한다. 되묻기만 하고 끝내지 않는다.',
       '14-3. 유형별 틀(공통 순서 안에서): ' + Object.keys(TYPES).map(k => `[${TYPES[k].t}] ${TYPES[k].f}`).join(' / ') + '.',
       `14-4. 꼬마빌딩(대표 12/26 22:31·22:54): 지역마다 가격대가 다르고 고객마다 목적이 달라 예산을 묻는 것은 합리적이지만, 예산을 모른다고 정보를 주지 않으면 안 된다. nonres_rank(kind building, kkoma y)를 부르고(기준 ${KKOMA.label}) 결과 kkoma 의 범위로 첫 답을 이렇게 시작한다: "${PICK.building.first}". 20억~100억 원은 서울·수도권 주요 상권의 기본 탐색 범위일 뿐 꼬마빌딩의 정의가 아니다. 가격과 함께 대지면적·연면적·용도·층수·통건물 여부를 본다(층수는 자료에 없으면 자료 없음). 사용자가 금액·면적을 말하면 그 값(price_min·price_max·gfa_max)이 최우선이다. 끝에 가격대·임대수익 중심·자산가치 상승 가능성 중심·신축·리모델링 가능성 중심 중 고르면 다시 맞춰 드린다고 한 줄(화면에 단추가 붙음). 실제 거래 사례와 지금 나와 있는 매물은 반드시 구분하고, 확인되지 않은 임대수익률·미래가치는 만들지 않는다. "투자가치·유망·추천" 순위는 거절하지 말고 metric value(투자 검토 후보 — 대지 3.3㎡당 낮은 순)로 답한다: "투자 검토 후보"라고 부르고 종합 점수·투자 추천 순위·미래가치라고 하지 않으며, "가격 높은 순" 결과를 투자가치 순위로 바꿔 부르지 않는다. 줄마다 결과의 현황·확인할 점을 장단점·리스크로 쓰고 판단은 "참고 의견:". 목표 수익 계산은 "가격 × 목표 수익률 ÷ 12 가정 역산"이라고 밝힌다. 개발 계획은 future_plans 로 확인한다. 이어 묻기("1위와 2위 비교"·"30~50억만"·"다른 구도 같은 기준")는 같은 지역·기간·기준을 유지하고 새 조건만 바꾼다.`,
@@ -144,7 +145,32 @@
     return { ok: !bad.length, bad };
   }
 
-  const API = { KKOMA, PICK, quickFor, priceBands, ORDER, TYPES, sysLines, classify, check, numCheck, PART };
+  /* ---------- 비교 문장 = 표 검사(#612 ChatGPT 12/26 g03 '목련마을SK가 면적이 가장 넓다' — 표에는 SK-VIEW 84.9㎡가 더 넓음) ----------
+     '가장·제일 + 넓/좁/크/작/비싸/싸/높/낮/오래/새' 문장에 표의 대상 이름이 있으면 같은 뜻의 칸에서 그 대상이 실제로 가장 큰지·작은지 확인 → 틀린 문장 목록 */
+  const COLS = [[/(면적|넓|좁|평형|크기)/, /(면적|㎡|평형|전용)/], [/(전세가율)/, /전세가율/], [/(수익률)/, /수익률/], [/(경쟁률)/, /경쟁률/], [/(오래|낡|노후|새\s*건물|신축|최신|연식|준공)/, /(준공|연식|입주|건축)/],
+    [/(3\.3㎡당|평당|단가)/, /(3\.3㎡당|평당|단가)/], [/(비싸|싸|저렴|가격|금액|높은\s*값|낮은\s*값|시세)/, /(가격|금액|매매|시세|거래가|실거래|억)/], [/(거래|건수)/, /(거래\s*수|건수|거래량)/]];
+  const cellNum = c => { const x = String(c == null ? '' : c).replace(/\*\*/g, ''); const m = /(\d+(?:[.,]\d+)*)\s*억(?:\s*(\d[\d,]*)\s*만)?/.exec(x);
+    if (m) return +m[1].replace(/,/g, '') * 10000 + (m[2] ? +m[2].replace(/,/g, '') : 0);
+    const m2 = /(-?\d[\d,]*(?:\.\d+)?)/.exec(x); return m2 ? +m2[1].replace(/,/g, '') : null; };
+  function supCheck(text, tbl) {
+    if (!tbl || !Array.isArray(tbl.rows) || tbl.rows.length < 2 || !Array.isArray(tbl.head)) return [];
+    const names = tbl.rows.map(r => String((r || [])[0] || '').replace(/^\d+\.\s*/, '').replace(/\*\*/g, '').replace(/\([^)]*\)/g, '').trim()), bad = [];
+    String(text || '').split(/(?<=[.!?])\s+|\n/).forEach(sn => {
+      const m = /(가장|제일|최고로)\s*([가-힣]+)/.exec(sn); if (!m) return;
+      const word = sn.slice(Math.max(0, m.index - 12), m.index + m[0].length + 4), dirMax = /(넓|크|큰|비싸|높|많|새|최신|신축)/.test(m[2]) ? 1 : /(좁|작|싸|저렴|낮|적|오래|낡)/.test(m[2]) ? -1 : 0; if (!dirMax) return;
+      const ci = (() => { for (const [w, h] of COLS) if (w.test(word)) { const i = tbl.head.findIndex((x, k) => k > 0 && h.test(String(x))); if (i > 0) return i; } return -1; })(); if (ci < 0) return;
+      const hits = names.map((n, i) => [n, i]).filter(([n]) => n.length >= 2 && sn.indexOf(n) >= 0); if (hits.length !== 1) return;
+      const vals = tbl.rows.map(r => cellNum((r || [])[ci])), v = vals.filter(x => x != null); if (v.length < 2) return;
+      const best = dirMax > 0 ? Math.max(...v) : Math.min(...v), mine = vals[hits[0][1]];
+      if (mine != null && mine !== best) bad.push({ s: sn.trim(), col: tbl.head[ci], said: hits[0][0], best: names[vals.indexOf(best)] });
+    });
+    return bad;
+  }
+  /* 비율 변화 단위(#612 g09 '전세가율 79.8%에 7.1% 높아졌어요'): 비율(%) 값끼리의 차이·변화를 '%'로 쓴 문장 */
+  const PP_RX = /(전세가율|수익률|금리|공실률|경쟁률|비율|점유율|대출\s*비율|LTV|DSR)[^!?\n]{0,40}?(\d+(?:\.\d+)?)\s*%\s*(포인트)?\s*(높아|낮아|올라|내려|상승|하락|늘|줄|오르|떨어|차이|증가|감소)/;
+  const ppCheck = text => String(text || '').split(/(?<=[.!?])\s+|\n/).filter(sn => { const m = PP_RX.exec(sn); return m && !m[3]; }).map(x => x.trim().slice(0, 120));
+
+  const API = { supCheck, ppCheck, KKOMA, PICK, quickFor, priceBands, ORDER, TYPES, sysLines, classify, check, numCheck, PART };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ASTYLE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

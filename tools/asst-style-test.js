@@ -84,6 +84,14 @@ t(/kkoma y/.test(S.sysLines().join('\n')) && /metric value/.test(S.sysLines().jo
   t(/농지|임야/.test(S.PICK.land.q.map(x => x[1]).join()) && /개발 가능성/.test(S.PICK.land.q.map(x => x[1]).join()), '토지: 지목·개발 가능성');
   t(/수익률/.test(S.PICK.offi.q.map(x => x[1]).join()) && /실거주/.test(S.PICK.offi.q.map(x => x[1]).join()), '오피스텔: 수익률·실거주');
   const L = S.sysLines().join('\n'); t(/검색 조건부터 요구하는 검색기가 아니라/.test(L) && /14-5\./.test(L) && /우선 ○억~○억 원 꼬마빌딩을 대상으로/.test(L) && /정의가 아니다/.test(L), '지시문 14-4·14-5'); }
+/* 비교 문장 = 표 · %p (#612 g03·g09) */
+{ const tbl = { head: ['단지', '전용면적', '매매가', '준공'], rows: [['1. 목련마을SK', '84.7㎡', '9억 5,000만 원', '1995년'], ['2. SK-VIEW', '84.9㎡', '10억 2,000만 원', '2004년'], ['3. 한신', '59.9㎡', '7억 원', '1992년']] };
+  const b = S.supCheck('목련마을SK가 면적이 가장 넓어요. 한신이 가장 싸요. SK-VIEW가 제일 비싸요. 한신이 가장 오래됐어요. 목련마을SK가 가장 새 건물이에요.', tbl);
+  t(b.length === 2 && b[0].said === '목련마을SK' && b[0].best === 'SK-VIEW' && /준공/.test(b[1].col), 'g03 면적 최댓값·준공 틀린 문장만 잡음', b);
+  t(!S.supCheck('세 단지 중 SK-VIEW가 면적이 가장 넓어요.', tbl).length, '맞는 비교는 통과');
+  t(S.ppCheck('여수 전세가율은 79.8%로 1년 전보다 7.1% 높아졌어요.').length === 1, 'g09 비율 변화 % → 잡음');
+  t(!S.ppCheck('전세가율은 79.8%로 1년 전보다 7.1%p 높아졌어요. 수익률은 4.2%예요. 금리는 0.25%포인트 내려갔어요.').length, '%p·%포인트·단순 비율은 통과');
+  t(/%p\(퍼센트포인트\)/.test(S.sysLines().join('\n')), '지시문 14-1-1'); }
 /* ④ 숫자 출처 */
 { const tool = { ok: true, value: { head: '서울 중구 통건물 거래 높은 순', rows: ['서울 중구 장충동1가 — 대지 412.9㎡ — 83억 5,000만 원 (대지 3.3㎡당 6,687만 원) — 2026.03.12 계약 · 1988년 준공'] }, asOf: '2026.11.30 계약까지' };
   const A = GW.allowSet([tool, '서울 중구 꼬마빌딩 순위 알려줘']);
