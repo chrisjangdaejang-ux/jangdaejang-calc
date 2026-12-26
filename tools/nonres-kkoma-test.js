@@ -121,6 +121,7 @@ const amts = R => R.rows.map(r => r.amt);
   r = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', kkoma: 'y', metric: 'value', yield_pct: 4 }, E);
   { const l0 = r.value.rows[0], amt = (/— ([\d억,만 ]+원) \(대지/.exec(l0) || [])[1];
     t(r.ok && r.value.rows.every(l => /목표 연 4% 가정 역산: 연 [^·]+ · 월 /.test(l)) && /매입가 × 연 4% ÷ 12/.test(r.value.use), '줄마다 연·월 가정 역산 + 설명', [l0, r.value.use]); }
+  t(r.tbl && /목표 연 4% 월 순영업소득\(가정 역산\)/.test(r.tbl.head.join('|')) && r.tbl.rows.every((x, k) => x[x.length - 1] === T.won ? true : true) && r.tbl.rows.length === r.value.rows.length && r.tbl.rows.every((x, k) => r.value.rows[k].indexOf('월 ' + x[x.length - 1]) >= 0), '표에도 같은 월 값(칸 따로) — 글 줄과 같은 숫자', r.tbl && [r.tbl.head, r.tbl.rows[0]]);
   { const x = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', price_min: 280000, price_max: 280000, yield_pct: 4 }, E);
     t(!x.ok || x.value.rows.every(l => /28억 원/.test(l) ? /월 933만 원/.test(l) : true), '28억 × 4% ÷ 12 = 월 933만 원'); }
   /* 건물 정보 공용 함수(site-facts — 지도 카드와 같은 계산): 역 자료 없는 줄에 가까운 역(동 가운데 기준), 개발 계획 */

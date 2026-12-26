@@ -602,9 +602,14 @@
          '자료를 확인할 수 없다·찾지 못했다·추천하지 않겠다' 문장은 빼고 내보냄(그 문장만 — 숫자·표는 그대로) */
       const hasData = (r.results || used).some(x => x && x.r && x.r.ok && x.r.value && ((Array.isArray(x.r.value.items) && x.r.value.items.length) || (Array.isArray(x.r.value.rows) && x.r.value.rows.length) || x.r.tbl || (Array.isArray(x.r.tradeTables) && x.r.tradeTables.length) || x.r.value.head));
       let body = denyStrip(tidy(r.text), hasData);
-      /* 깡통전세 위험 신호는 답 첫머리에(메인 12/26 — 구미 갭 −1,000만 원을 '자기자금이 들지 않는 구조'처럼 쓰던 것): 도구 결과 risk 가 있고 AI 첫 문단에 위험 안내가 없으면 그 말을 맨 앞에 */
+      /* 깡통전세 위험 신호(메인 12/26 · #612 독립 검증 18:36Z — 위험 낱말이 있는지로 판단하면 '깡통전세가 아니므로 안심하셔도 됩니다'도 통과): 도구 risk 가 있으면
+         ① 위험을 부정·안심시키는 문장과 '돈이 남는다·자기자금이 안 든다' 같은 투자 매력 문장은 빼고 ② 도구 경고 문장을 늘 맨 앞에(같은 문장이 이미 있으면 한 번만) */
       { const rk = (r.results || used).map(x => x && x.r && x.r.ok !== undefined && x.r.value && x.r.value.risk).filter(Boolean)[0];
-        if (rk && rk.say && !/(깡통|보증금을\s*돌려\s*주기\s*어려|역전세)/.test(String(body).split(/\n\s*\n/)[0] || '')) body = `**${rk.say}**\n\n` + body; }
+        if (rk && rk.say) {
+          const NEG = /((깡통\s*전세|역전세|보증금\s*(반환|돌려))[^.!?\n]{0,30}(아니|없|안심|걱정\s*(없|마|안)|괜찮)|안심하셔도|걱정하지\s*않으셔도|걱정\s*없(어요|습니다))/;
+          const ALLURE = /(자기\s*자금이?\s*(들지|필요하지)\s*않|돈이\s*남|오히려\s*(이득|돈을\s*받)|투자\s*(기회|매력|이점)이\s*(있|크|좋)|무피\s*투자|플피)/;
+          body = String(body).split('\n').map(line => { if (/^\s*\|/.test(line)) return line; const ps = line.replace(/(^|[^\d])([.!?。])[ \t]+/g, '$1$2\u0001').split('\u0001'), kp = ps.filter(p => !(NEG.test(p) || ALLURE.test(p))); return kp.length === ps.length ? line : kp.join(' '); }).join('\n').replace(/\n{3,}/g, '\n\n').trim();   // 줄·표는 그대로, 문장만
+          if (String(body).indexOf(rk.say) < 0) body = `**${rk.say}**\n\n` + body; } }
       /* 기준일(평가 2회차 12/26 — 답에 '기준 2026-12-26'(오늘)만 적고 자료 마지막 계약일 12.21 을 적지 않던 것): 자료 기준일(계약·실거래·자료 날짜)이 있으면 오늘 날짜뿐인 기준은 뺌 */
       const asOf0 = uniq([].concat(...rs.filter(x => x.ok).map(x => [].concat(x.asOf || [])))).map(String), today0 = String(E.today || ''), isToday = x => { const y = x.replace(/[^\d]/g, ''); return !!today0 && (y === today0.replace(/-/g, '') || /^(기준\s*)?\d{4}-\d{2}-\d{2}(\s*기준)?$/.test(x.trim()) && x.indexOf(today0) >= 0); };
       const asOf = (asOf0.some(x => /(계약|실거래|자료\s|공시|발표|분기)/.test(x)) ? asOf0.filter(x => !isToday(x)) : asOf0).slice(0, 4);

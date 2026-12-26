@@ -871,11 +871,7 @@
         quick = sib.filter((x, i) => has[i]).map(([k, f, b]) => [`~${rg.short || rg.name}${dong ? ' ' + dong : ''} ${b}도 같은 기준으로 보여 줘`, `${b}도 보기`]);
         kindNote = BS && BS.KIND_NOTE ? [BS.KIND_NOTE[a.kind]].filter(Boolean) : undefined;
       }
-      /* engine #333: AI 가 표를 안 쓰면 화면이 이 표로(순위·값 두 칸 — 줄 글 그대로, 숫자 새로 만들지 않음) */
-      const nrTbl = Array.isArray(R.lines) && R.lines.length >= 2 ? { cap: `${R.head}${R.asOf ? ` (${R.asOf})` : ''}`, sort_basis: R.metric === 'value' ? '투자 검토 후보 — 대지 3.3㎡당 낮은 순' : R.near ? '가격대 가운데에 가까운 순' : a.kind === 'land' ? (R.metric === 'lo' || R.metric === 'pplo' ? '3.3㎡당 낮은 순' : '3.3㎡당 높은 순') : R.metric === 'lo' ? '거래가 낮은 순' : R.metric === 'pplo' ? '3.3㎡당 낮은 순' : (R.metric === 'pp' ? '3.3㎡당 높은 순' : '거래가 높은 순')   /* 실제로 쓴 정렬(R.metric — 땅에 value 를 주면 hi 로 바뀜: 운영 홍천 '농지 말고 대지로만' 표 이름이 '투자 검토 후보'로 나오던 것) */, head: ['순위·대상', '값·기준'], rows: R.lines.map(l => { const s0 = String(l), i = s0.indexOf(' — '); return i > 0 ? [s0.slice(0, i), s0.slice(i + 3)] : [s0, '']; }) } : null;
-      /* 순위 결과는 시세가 아님(평가 2회차 12/26 c4 '대전 유성구 오피스텔 3억 6,800만~9억 1,500만'을 시세로 말함): 높은·낮은 순 예시 거래라고 밝히게 */
-      const sortSay = nrTbl ? `표의 정렬 기준: '${nrTbl.sort_basis}' — 답에도 이 정렬 이름 그대로 쓰고 다른 정렬이라고 말하지 마세요` : '';   // 운영 12/26 화순 7턴: 표는 '거래가 높은 순'인데 글은 '대지 3.3㎡당 낮은 순'
-      const notSise = /^(hi|lo|pp|pplo)$/.test(String(a.metric || 'hi')) && a.kind !== 'rent' ? `이 결과는 ${/lo$/.test(String(a.metric || 'hi')) ? '낮은' : '높은'} 순 거래 ${(R.lines || []).length}건(순위 예시)이에요 — 이 범위를 그 지역 시세라고 말하지 마세요. 시세(가운데값)를 물으면 area_trades(또는 상가·건물은 comm_price)로 답하세요` : '';
+      /* 표(nrTbl)는 줄을 다 채운 뒤에 만듦 — 건물 정보·목표 수익률 역산이 글 줄에만 있고 화면 표에 없던 것(#612 독립 검증 16:35Z #815 반례) */
       /* 건물 정보 공용 함수(assets/site-facts.js — 지도 카드와 같은 계산, #794): 순위 줄에 개발 계획(철도 2km·개발 3km·정비구역 1km)·없던 가까운 역을 덧붙임. 층수는 자료 없음 */
       if ((a.kind === 'building' || a.kind === 'shop') && E.loadAux && Array.isArray(R.rows) && R.rows.length) { try { const SF = root.JDJ_SITEF || req('./site-facts.js');
         if (SF && SF.loadCtx && SF.many) { const g0 = codes[0], sd0 = ((ix.sido || []).find(x => x.name === ((ix.sgg || {})[g0] || {}).sido) || {}).id;
@@ -887,6 +883,12 @@
       const YP = +a.yield_pct > 0 ? +a.yield_pct : 0;
       if (YP && Array.isArray(R.rows) && Array.isArray(R.lines)) R.lines = R.lines.map((l, i) => { const am = R.rows[i] && +R.rows[i].amt; if (!(am > 0)) return l; const yr = Math.round(am * YP / 100), mo = Math.round(am * YP / 100 / 12); return `${l} — 목표 연 ${YP}% 가정 역산: 연 ${NR.won(yr)} · 월 ${NR.won(mo)}`; });
       const yieldNote = YP ? `목표 수익률 역산: 매입가 × 연 ${YP}% ÷ 12 = 필요한 월 순영업소득(가정 역산 — 실제 임대료·공실·관리비·대출이자는 자료에 없음). 줄마다 값을 그대로 쓰세요` : '';
+      /* engine #333: AI 가 표를 안 쓰면 화면이 이 표로(순위·값 두 칸 — 줄 글 그대로, 숫자 새로 만들지 않음) */
+      const nrTbl = Array.isArray(R.lines) && R.lines.length >= 2 ? { cap: `${R.head}${R.asOf ? ` (${R.asOf})` : ''}`, sort_basis: R.metric === 'value' ? '투자 검토 후보 — 대지 3.3㎡당 낮은 순' : R.near ? '가격대 가운데에 가까운 순' : a.kind === 'land' ? (R.metric === 'lo' || R.metric === 'pplo' ? '3.3㎡당 낮은 순' : '3.3㎡당 높은 순') : R.metric === 'lo' ? '거래가 낮은 순' : R.metric === 'pplo' ? '3.3㎡당 낮은 순' : (R.metric === 'pp' ? '3.3㎡당 높은 순' : '거래가 높은 순')   /* 실제로 쓴 정렬(R.metric — 땅에 value 를 주면 hi 로 바뀜: 운영 홍천 '농지 말고 대지로만' 표 이름이 '투자 검토 후보'로 나오던 것) */, head: ['순위·대상', '값·기준'], rows: R.lines.map(l => { const s0 = String(l), i = s0.indexOf(' — '); return i > 0 ? [s0.slice(0, i), s0.slice(i + 3)] : [s0, '']; }) } : null;
+      if (YP && nrTbl) { nrTbl.head = nrTbl.head.concat([`목표 연 ${YP}% 월 순영업소득(가정 역산)`]); nrTbl.rows = nrTbl.rows.map((x, k) => x.concat([R.rows[k] && +R.rows[k].amt > 0 ? NR.won(Math.round(+R.rows[k].amt * YP / 100 / 12)) : '자료 없음'])); nrTbl.note = `매입가 × 연 ${YP}% ÷ 12 — 실제 임대수입이 아닌 목표값`; }   // 표에도 같은 값(칸 따로)
+      /* 순위 결과는 시세가 아님(평가 2회차 12/26 c4 '대전 유성구 오피스텔 3억 6,800만~9억 1,500만'을 시세로 말함): 높은·낮은 순 예시 거래라고 밝히게 */
+      const sortSay = nrTbl ? `표의 정렬 기준: '${nrTbl.sort_basis}' — 답에도 이 정렬 이름 그대로 쓰고 다른 정렬이라고 말하지 마세요` : '';   // 운영 12/26 화순 7턴: 표는 '거래가 높은 순'인데 글은 '대지 3.3㎡당 낮은 순'
+      const notSise = /^(hi|lo|pp|pplo)$/.test(String(a.metric || 'hi')) && a.kind !== 'rent' ? `이 결과는 ${/lo$/.test(String(a.metric || 'hi')) ? '낮은' : '높은'} 순 거래 ${(R.lines || []).length}건(순위 예시)이에요 — 이 범위를 그 지역 시세라고 말하지 마세요. 시세(가운데값)를 물으면 area_trades(또는 상가·건물은 comm_price)로 답하세요` : '';
       /* 좁히기 단추(asst-style PICK 한 곳 — 대표 12/26 22:54): 꼬마빌딩은 그 지역 탐색 범위로 가격대 3개 + 목적 3개, 상가·토지·오피스텔은 유형별 단추 */
       { const AS = root.JDJ_ASTYLE || req('./asst-style.js'), pk = KK ? 'building' : /^(shop|land|offi)$/.test(a.kind) ? a.kind : '';
         if (AS && AS.quickFor && pk) { const qs = AS.quickFor(pk, KK && R.kkoma ? { lo: R.kkoma.pMin, hi: R.kkoma.pMax } : {}); quick = (quick || []).concat(qs).slice(0, 7); } }
