@@ -308,6 +308,15 @@
         if (name === 'chungyak' && args.acc_months == null && args.acc_years == null && args.no_acc !== 'y') { const sn = uSents.find(x => OWN_ACC.test(x) && /통장|청약\s*(저축|예금)|주택\s*청약/.test(x) && NUMOF.acc_months(x) != null); if (sn) args.acc_months = NUMOF.acc_months(sn); }
         /* 지역 글 정리(3차 매트릭스 — '송도동 빌라 전세가율'·'민락동'처럼 동 이름만 온 지역을 도구마다 따로 못 읽던 것): 법정동 사전으로 동 → 시·군·구 하나면
            region 은 '시·도 시·군·구', dong 칸이 있는 도구는 dong 에 동 이름 — 모든 지역 도구에 같은 규칙(AI 가 고른 동을 바꾸지 않고 구만 채움) */
+        /* 같은 이름 지역(광주 — 광주광역시·경기 광주시, 남구·중구처럼 여러 시·도에 있는 구): 도구 계약으로 확인(대표 12/26 09:38 '광주 오피스텔 2억'을 한 곳으로 짐작해 답하던 것).
+           사용자 말(가장 최근부터)에 어느 곳인지 있으면 그곳으로, 없으면 계산하지 않고 need region(후보 이름) → AI 가 되물음. 규칙이 먼저 답하지 않음 */
+        if (T.TOOLS[name].args && T.TOOLS[name].args.region && typeof args.region === 'string' && E.sggList) {
+          const G0 = E.G || root.JDJ_GUIDE_CORE, cx = { sgg: E.sggList || [], sido: E.sidoList || [] }, ex0 = G0 && G0.extract ? G0.extract(args.region + (args.dong ? ' ' + args.dong : ''), cx) : null;
+          if (ex0 && !ex0.region && ex0.cityChoice && ex0.cityChoice.amb) {
+            let fix = null; for (const sn of uSents) { const ex1 = G0.extract(sn, cx); if (ex1 && ex1.region && ex1.region.code) { const nm = String(ex1.region.name || ''), cn = String(ex0.cityChoice.name || '').replace(/시$/, ''); if (nm.indexOf(cn) >= 0 || (ex0.cityChoice.districts || []).some(d => d.code === ex1.region.code)) { fix = (ex1.region.sido ? ex1.region.sido + ' ' : '') + nm; break; } }
+              if (ex1 && !ex1.region && ex1.sido && ex1.cityChoice && !ex1.cityChoice.amb && String(ex1.cityChoice.name || '').indexOf(String(ex0.cityChoice.name || '').replace(/시$/, '')) >= 0) { fix = String(ex1.cityChoice.name); break; } }
+            if (fix) args.region = fix;
+            else { const opts = ex0.cityChoice.gj || /^광주시?$/.test(String(ex0.cityChoice.name || '')) ? ['광주광역시', '경기 광주시'] : (ex0.cityChoice.lab || []).slice(0, 5); const o = { ok: false, why: 'need', need: ['region'], value: { said: args.region, options: opts }, ask: { key: 'region', t: `‘${ex0.cityChoice.name}’은(는) ${opts.join(' · ')} 여러 곳이 있어요. 어느 곳인가요?`, why: '이걸 여쭤보는 이유: 같은 이름이라도 곳마다 거래 자료와 시세가 완전히 달라서, 한 곳으로 짐작하면 숫자가 틀려져요' } }; used.push({ tool: name, args, r: o }); return o; } } }
         if (T.TOOLS[name].args && T.TOOLS[name].args.region && typeof args.region === 'string') {
           const rf = regionFix(args.region); if (rf) { args.region = rf.region; if (T.TOOLS[name].args.dong && !args.dong) args.dong = rf.dong; else if (!T.TOOLS[name].args.dong) args.region = rf.region + ' ' + rf.dong; }
         }   // 청약 가점 범위(14~76점 등)도 사용자가 대충을 원할 때만 — 아니면 빠진 항목을 물음(ChatGPT 18:33 반례)   // '경우별 비교'(1·2·3주택 표)는 가정이 아니라 비교 — 통과
