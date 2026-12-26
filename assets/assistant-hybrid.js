@@ -549,6 +549,7 @@
       const sp = spec[k]; if (!sp || v == null) continue;
       /* 기본값과 같은 0(offset 0 = 1위부터)은 지어낸 값이 아님 — 빼고 실행(12/12 실제 화면 시험 48951466818: '부산에서 제일 비싼 오피스텔'·'서울에서 젤 비싼 건물'이 offset 0 때문에 ask_user 로 끝나던 것) */
       if (k === 'offset' && +v === 0) continue;
+      if ((k === 'price_min' || k === 'min') && sp.type === 'money' && +v >= 0 && +v <= 100) continue;   // 아래 한계 0·1(만 원)은 '하한 없음' — 빼고 부름(12/26 연속 대화: nonres_rank price_min 1 이 지어낸 값으로 막혀 '후보를 확보하지 못해'로 끝나던 것)
       /* 결과 개수(limit·n)는 사용자 사실이 아니라 보여 줄 줄 수 — 도구 범위 안이면 그대로(12/15 회귀 재생: villa_gap limit 10 이 '지어낸 숫자'로 막혀 빌라 갭 사례 대신 면적을 되묻던 것) */
       if ((k === 'limit' || k === 'n') && sp.type === 'int') { out[k] = v; continue; }
       /* 조회 기간(months)도 사용자 사실이 아니라 거래량을 셀 기간 — 도구 범위(1~12) 안이면 그대로(12/16 03:08 시험: '최근 1년'·'1년 33건'에 AI 가 months 12 를 넣었는데 글에 '12'가 없어 9번 ask_user → '기간 입력이 필요해요'로 끝남) */
@@ -663,7 +664,7 @@
          이번 말 금액과 다르면 지어낸 값으로 보고 물음 */
       if (ok && sp.type === 'money' && ((name === 'budget_search' && (k === 'max' || k === 'min')) || (name === 'nonres_rank' && (k === 'price_min' || k === 'price_max')))) { const G0 = (ctx && ctx.G && ctx.G.moneys) ? ctx.G : GC(), cur = G0 && G0.moneys ? G0.moneys(G0.spokenFix ? G0.spokenFix(String(texts[0] || '')).text : String(texts[0] || '')) : [];
         const said0 = cur.length > 0 || /([일이삼사오육칠팔구십]\s?(옥|엌|억)|억\s*(으로|짜리|이하|대|정도))/.test(String(texts[0] || ''));
-        const near = m => name === 'nonres_rank' ? (+v >= +m.v * 0.5 && +v <= +m.v * 1.2) : false;   // 순위 도구 '비슷한 가격대'(2억 → 1억 6천~2억 4천)는 이번 말 금액 근처면 통과
+        const near = m => (k === 'min' || k === 'price_min') ? +v <= +m.v : name === 'nonres_rank' ? (+v >= +m.v * 0.5 && +v <= +m.v * 1.2) : false;   // 아래 한계(min)는 이번 말 금액 이하면 통과(AI 가 '0·1'을 넣어 되묻던 것 — 12/26 연속 대화 시험)   // 순위 도구 '비슷한 가격대'(2억 → 1억 6천~2억 4천)는 이번 말 금액 근처면 통과
         if (said0 && !cur.some(m => +m.v === +v || +m.v * 10000 === +v || near(m))) ok = false; }
       if (ok) out[k] = v; else miss.push(k);
     }
@@ -1326,6 +1327,12 @@
       if (name === 'comm_loan') { const ut1 = utexts.slice(0, 3).join(' ');
         if (/(빌라|다세대|연립|아파트|단독\s*주택|다가구|주택)/.test(ut1) && !/(상가|오피스텔|빌딩|건물|토지|땅|공장|창고|사무실|점포)/.test(ut1)) { const o = { ok: false, why: 'wrong_kind', value: { msg: '빌라·아파트·단독 같은 주택은 이 도구가 아니에요 — 주택담보대출 loan_limit(집값·지역·집 보유)로 계산하세요' } }; prior.push({ tool: name, r: o }); return o; } }
       /* AI 가 지역을 '광주'·'광주시'·'고성'처럼 여러 곳인 이름으로만 넣었으면 사용자 말에서 정한 곳으로(12/26 시험: '경기 광주시'라고 답했는데 '광주시'로 불러 자료가 전남광주로 잡히던 것) */
+      /* AI 가 지역을 '북구'·'중구'처럼 여러 시·도에 있는 구 이름만 넣었으면 대화에서 정해진 곳으로(12/26 연속 대화: '광주광역시 …' 뒤 region_lease '북구'가 찾지 못함) */
+      if (args && typeof args.region === 'string' && /^(동구|서구|남구|북구|중구|강서구)$/.test(args.region.trim())) { const G0 = E.G || GC(), ex0 = G0 && G0.extract ? (() => { try { return G0.extract(utexts.concat(info.bots || []).join(' '), { sgg: E.sggList || [], sido: E.sidoList || [] }); } catch (e) { return null; } })() : null;
+        const cc = ex0 && ex0.cityChoice && !ex0.cityChoice.amb && /광주광역시/.test(ex0.cityChoice.name || '') ? (ex0.cityChoice.districts || []).find(d => d.name === args.region.trim()) : null;
+        if (ex0 && ex0.region && ex0.region.name === args.region.trim() && ex0.region.short) args = Object.assign({}, args, { region: `${ex0.region.short} ${ex0.region.name}` });
+        else if (cc) args = Object.assign({}, args, { region: `광주광역시 ${cc.name}` });
+        else if (/(광주\s*광역\s*시|광주광역시)/.test(utexts.join(' '))) args = Object.assign({}, args, { region: `광주광역시 ${args.region.trim()}` }); }
       if (args && typeof args.region === 'string' && /^(광주|광주시|고성|고성군)$/.test(args.region.trim())) { const ut0 = utexts.join(' ');
         const fixR = /광주/.test(args.region) ? (/(경기|곤지암|오포|초월|퇴촌|남한산성)/.test(ut0) ? '경기 광주시' : /(광주\s*광역\s*시|광역\s*시)/.test(ut0) ? '광주광역시' : '') : (/강원/.test(ut0) ? '강원 고성군' : /(경남|경상\s*남도)/.test(ut0) ? '경남 고성군' : '');
         if (fixR) args = Object.assign({}, args, { region: fixR }); }

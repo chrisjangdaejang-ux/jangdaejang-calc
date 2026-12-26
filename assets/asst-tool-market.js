@@ -27,7 +27,9 @@
     if (!code) return { ok: false, why: 'need', need: ['region'], ask: { key: 'region', t: '어느 시·군·구 상권인가요?', why: '이걸 여쭤보는 이유: 공실률·임대료는 한국부동산원이 상권(지역)별로 발표해서 시·군·구를 알아야 그 지역 값을 찾아요' } };
     let DOC = null; try { DOC = E && E.loadAux ? await E.loadAux('comm/' + code) : null; } catch (e) { DOC = null; }
     if (!DOC) return { ok: false, why: 'nodata', value: { code } };
-    const want = a.type ? String(a.type) : '';
+    let want = a.type ? String(a.type) : '';
+    /* 고른 유형(예: 집합상가)이 이 구 상권에는 없고 시·도 평균에만 있으면 유형 거르기를 하지 않음(12/26 연속 대화: '마포 상가 공실률'에 type 집합상가 → 서울 평균만 남아 '마포구 공실률 없음'으로 답하던 것) */
+    if (want) { const R0 = K.roneRows(DOC.rone); if (!R0.some(x => !/시·도/.test(String(K.HOW[x.how] || x.how)) && x.items.some(i => i.typ.indexOf(want) >= 0))) want = ''; }
     const rone = K.roneRows(DOC.rone).map(x => ({ area: x.area, how: K.HOW[x.how] || x.how, items: x.items.filter(i => !want || i.typ.indexOf(want) >= 0).map(i => ({ area: x.area, type: i.typ, metric: K.RMET[i.met] || i.met, value: K.roneVal(i), raw: i.v, y: i.y, unit: i.unit, at: i.at })) })).filter(x => x.items.length);
     /* 시·도 평균과 비교(독립 검증 5차 판정 M4-ST3: 소규모 4.1% vs 부산 8.5%인데 '모두 낮지 않다') — 같은 유형·지표·같은 조사 분기끼리만 도구가 계산(분기가 다르면 비교하지 않음) */
     const sidoR = rone.find(x => x.how === K.HOW.sido), compare = [];
@@ -64,6 +66,7 @@
     /* 이름이 다른 상권부터(같은 '공덕역'이 상위 권역 셋에 겹쳐 앞자리를 차지해 망원역이 AI 에 잘려 가던 것 — 12/26 통계 점검 '마포 공실률'): 끝 이름마다 가장 최근 조사 하나 먼저, 남는 자리에 나머지 */
     const lastNm = x => String(x.area || '').split(/[›>]/).pop().trim(), seenN = new Set(), firstR = base0.slice().sort((p, q) => String(aAt(q) || '').localeCompare(String(aAt(p) || ''))).filter(x => { const k = lastNm(x); if (seenN.has(k)) return false; seenN.add(k); return true; });
     const selR = firstR.slice(0, 4), pickR = base0.filter(x => selR.indexOf(x) >= 0);   // 순서는 화면 그대로 · 4곳(결과 6,000자 안)
+    if (a.type && (!pickR.length || pickR.every(x => x === sidoR))) return commMarket(Object.assign({}, a, { type: '' }), E);   // 고른 유형이 이 구 최근 조사 상권에 없으면 유형 없이 다시(서울 평균만 남지 않게)
     const areasN = [...new Set(pickR.map(x => String(x.area || '').split(/[›>]/).pop().trim()).filter(Boolean))];   // '서울 › 영등포신촌 › 망원역' → 망원역
     return { ok: true, value: { code, name, use: areasN.length > 1 ? `상권 ${areasN.length}곳(${areasN.join('·')}) 값을 모두 답에 적어요 — 한 상권만 고르지 않기(같은 구 안에서도 상권마다 공실률·임대료가 달라요)` : undefined, example, compare: compare.slice(0, 10), compare_note: compare.length ? '높다·낮다는 compare 의 word 그대로 쓰고 항목마다 상권(area)·조사 분기(at)를 함께 — 분기가 다른 값끼리는 비교하지 않기' : '', quarter_note: old.length ? `${old.join('·')}은 그 분기에 조사가 끝난 상권이에요 — 그 분기 기준이라고 밝히고 '최근'이라고 하지 마세요` : `조사 기준 ${newest} — 분기를 함께 밝히세요`, rone: pickR.map(x => Object.assign({}, x, { items: x.items.map(({ y, raw, unit, ...i }) => i) })), seoul_sk: sks ? { n: sks.n, up: sks.up, down: sks.down, q: K.qLabel ? K.qLabel(sks.q) : sks.q, top: skr.map(x => ({ name: x.name, kind: x.kind, change: x.c, stores: x.stores, open: x.open, close: x.close })) } : null, stores, jobs },
       basis: (() => { const nw = rone.find(x => aAt(x) === newest); return (nw ? [nw] : []).concat(rone.filter(x => x !== nw)).slice(0, 2); })().map(x => `${x.area}(${aAt(x) || '조사 분기 모름'} 조사 기준): ${x.items.slice(0, 3).map(i => `${i.type} ${i.metric} ${i.value}`).join(' · ')}`).concat(sks ? [`서울시 지정 상권 ${sks.n}곳 중 매출 증가 ${sks.up}곳·감소 ${sks.down}곳`] : []).concat(stores ? [`영업 중인 가게 ${stores.n.toLocaleString('ko-KR')}곳(${stores.at} 소상공인시장진흥공단 상가정보) — 많은 업종: ${stores.mix.slice(0, 4).map(x => `${x.type} ${x.n.toLocaleString('ko-KR')}곳`).join(' · ')}`] : []).concat(jobs ? [`이 지역에서 일하는 사람(근무지 기준 취업자) ${jobs.v}(${jobs.at} 기준${jobs.c1 ? ` · 1년 ${jobs.c1}` : ''}${jobs.whole_city ? ` · ${jobs.whole_city}` : ''}, 통계청 지역별고용조사)`] : []),

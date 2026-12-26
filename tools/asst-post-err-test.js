@@ -25,6 +25,12 @@ let ok = 0, bad = 0; const check = (n, c, x) => { if (c) ok++; else { bad++; con
     const rr = o2 && o2.trace && Array.isArray(o2.trace.res) ? o2.trace.res.find(x => x.tool === 'comm_loan') : null;
     check(`${q} → ${blocked ? '비주거 대출 도구 막음' : '그대로'}`, rr && (blocked ? rr.r.why === 'wrong_kind' : rr.r.why !== 'wrong_kind'), rr && rr.r);
   }
+  /* 12/26 연속 대화: 가격 하한 0·1은 빼고 부름 · 하한은 이번 말 금액 이하면 통과 */
+  { const G = require('../assets/guide-core.js'), T0 = ['광주광역시 오피스텔 2억으로 살 수 있는 곳 추천해줘'];
+    const g1 = HYB.groundArgs('nonres_rank', { kind: 'offi', region: '광주광역시', price_min: 1, price_max: 20000 }, T0, [], { G });
+    check('하한 1 → 빼고 부름(되묻지 않음)', !g1.miss.length && g1.args.price_min == null && g1.args.price_max === 20000, g1);
+    const g2 = HYB.groundArgs('nonres_rank', { kind: 'offi', region: '광주광역시', price_min: 15000, price_max: 20000 }, T0, [], { G });
+    check('하한 1억 5천(이번 말 2억 이하) → 통과', !g2.miss.length, g2); }
   console.log(`asst-post-err: ${ok} 통과 · ${bad} 실패`);
   if (bad) process.exit(1);
 })();
