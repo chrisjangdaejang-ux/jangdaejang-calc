@@ -16,7 +16,7 @@ const check = (name, c, got) => { n++; if (c) ok++; else console.log('FAIL', nam
   // 지역 + 수익률 → 같은 지역 거래 ㎡당 중간값·공실률·소득수익률(공개 자료 값 그대로)
   const R = await T.supplyFill(T.answer('마포구 상가 8억 월세 300이면 수익률', null, {}), E);
   const x = JSON.stringify(R.card.ex2 || []) + R.card.ex;
-  check('구분상가 최근 1년 전용 ㎡당 중간값 641만·215건', /전용 ㎡당 중간값 641만 원\(215건, 그 전 1년 672만 원\)이에요/.test(x) && /"1년 거래 전용 ㎡당","641만 원 \(215건\)"/.test(x), x);
+  check('구분상가 최근 1년 전용 3.3㎡당 중간값 2,120만(㎡당 641만 × 3.3058)·215건 — 대표 12/26 3.3㎡당 통일', /전용 3\.3㎡당 중간값 2,120만 원\(215건, 그 전 1년 2,222만 원\)이에요/.test(x) && /"1년 거래 전용 3\.3㎡당","2,120만 원 \(215건\)"/.test(x), x);
   check('부동산원 공실률·소득수익률 + 분기', /"공실률\(공덕역 상권\)","6\.5%"/.test(x) && /"소득수익률 1년\(공덕역 상권\)","2\.01%"/.test(x) && /2026년 3분기 발표값/.test(x), x);
   check('짧은 칸(휴대폰 한 줄)', R.card.ex2.every(r => r[1].length <= 16 && r.length === 2) && R.card.ex2.length <= 4, R.card.ex2);
   check('오래된 2016년 행은 안 씀', !/2016/.test(x), x);
@@ -25,10 +25,10 @@ const check = (name, c, got) => { n++; if (c) ok++; else console.log('FAIL', nam
   check('상가·건물 화면 링크(같은 구)', R.links.some(l => l.href === 'mine/?t=c&cg=11440'), R.links);
   check('채운 뒤 need 없음', !R.need, R.need);
   const B = await T.supplyFill(T.answer('마포구 꼬마빌딩 50억 월세 1500', null, {}), E);
-  check('통건물은 대지 ㎡당 2,317만', /"1년 거래 대지 ㎡당","2,317만 원 \(112건\)"/.test(JSON.stringify(B.card.ex2)) && /통건물/.test(B.card.ex), B.card);
+  check('통건물은 대지 3.3㎡당 7,6xx만(㎡당 2,317만 × 3.3058)', /"1년 거래 대지 3\.3㎡당","7,6\d\d만 원 \(112건\)"/.test(JSON.stringify(B.card.ex2)) && /통건물/.test(B.card.ex), B.card);
   check('통건물 링크 ck=g', B.links.some(l => /ck=g/.test(l.href)), B.links);
   const A = await T.supplyFill(T.answer('마포구 상가 사려는데', null, {}), E);
-  check('지역만 말해도 통계 + 되묻기 유지', /641만/.test(JSON.stringify(A.card.ex2)) && A.ask && !/시·군·구를 함께 말씀해/.test(A.card.ex), A);
+  check('지역만 말해도 통계 + 되묻기 유지', /2,120만/.test(JSON.stringify(A.card.ex2)) && A.ask && !/시·군·구를 함께 말씀해/.test(A.card.ex), A);
   // 자료 실패·지역 없음·다른 구 자료 실패 → 원래 카드 그대로(숫자 지어내지 않음)
   const R0 = T.answer('마포구 상가 8억 월세 300', null, {});
   check('자료 실패 → 원래 카드', (await T.supplyFill(R0, Object.assign({}, E, { commIndex: async () => { throw new Error('x'); } }))) === R0, null);

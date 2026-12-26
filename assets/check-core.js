@@ -111,6 +111,8 @@
     if (!out.excl && (m = new RegExp('전용(?:면적)?\\s*[:：]?\\s*(\\d+(?:\\.\\d+)?)(?![\\d.]*\\s*[/／])\\s*' + U + '?').exec(t))) { out.excl = toM2(m[1], m[2] || '㎡'); out.basis = m[2] === '평' ? 'py-excl' : 'excl'; }
     if (!out.supply && (m = new RegExp('공급(?:면적)?\\s*[:：]?\\s*(\\d+(?:\\.\\d+)?)(?![\\d.]*\\s*[/／])\\s*' + U + '?').exec(t))) { out.supply = toM2(m[1], m[2] || '㎡'); if (m[2] === '평') { out.py = +m[1]; out.estExcl = pyToExcl(out.py); } if (!out.basis) out.basis = out.py ? 'py-supply' : 'supply'; }
     if (!out.excl && !out.supply && (m = /(\d+(?:\.\d+)?)\s*평(?:형)?/.exec(t))) { out.py = +m[1]; out.supply = toM2(m[1], '평'); out.estExcl = pyToExcl(m[1]); out.basis = 'py-supply'; }
+    /* '84타입'·'84A타입'·'84B'·'84형' — 아파트 타입 숫자는 전용면적(12/26 매물 가격 확인 '퇴계이안 84타입'을 면적 없음으로 읽던 것) */
+    if (!out.excl && !out.supply && (m = /(?:^|[^\d.가-힣A-Za-z])(\d{2,3}(?:\.\d+)?)\s*(?:[A-Fa-f]\s*)?(?:타입|형)(?![가-힣])/.exec(t) || /(?:^|[\s,(\[])(\d{2,3})([A-Fa-f])(?=$|[\s,.)\]])/.exec(t)) && +m[1] >= 20 && +m[1] <= 300) { out.excl = +m[1]; out.basis = 'type'; }
     if (!out.excl && !out.supply && (m = /(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2)/.exec(t))) { out.excl = +m[1]; out.basis = 'bare'; }
     if (!out.excl && !out.supply) return null;
     if (out.excl && !(out.excl > 5 && out.excl < 2000)) return null;
@@ -124,6 +126,17 @@
     return null;
   }
 
+  /* 평형대 이름 규칙(엔진 build_site 와 같은 구간 — 시세 파일 u[3], 지도·내 집·내 비서가 쓰는 이름): 전용㎡ → '84㎡대' 등.
+     구간은 공개 자료 개별 거래 전용면적으로 확인(tools/check-band-rule-1226-test.js): 45 미만 · 45~55 · 55~65 · 65~80 · 80~90 · 90~105 · 105~125 · 125~150 · 150 이상 */
+  var BAND_EDGES = [[45, '40㎡ 이하'], [55, '49㎡대'], [65, '59㎡대'], [80, '74㎡대'], [90, '84㎡대'], [105, '99㎡대'], [125, '114㎡대'], [150, '135㎡대']];
+  function bandLabelOf(excl) {
+    excl = +excl; if (!(excl > 0)) return '';
+    for (var i = 0; i < BAND_EDGES.length; i++) if (excl < BAND_EDGES[i][0]) return BAND_EDGES[i][1];
+    return '150㎡ 이상';
+  }
+  /* 평형(공급 평) → 평형대: 24·25평 → 59㎡대, 33·34평 → 84㎡대 (commonPyeongRange 범위에 그 단지 타입이 없을 때 같은 평형대 행으로) */
+  function pyBandLabel(py) { return py === 24 || py === 25 ? '59㎡대' : py === 33 || py === 34 ? '84㎡대' : ''; }
+
   function pickAptBand(bands, area, areaTypes) {
     var target = area && area.excl;
     var supply = area && area.supply;
@@ -134,8 +147,14 @@
     });
     if (!candidates.length) return { pick: null, confirm: false, range: range };
     if (target) {
-      candidates.sort(function (a, b) { return Math.abs(a.exclusive - target) - Math.abs(b.exclusive - target) || b.band[5] - a.band[5]; });
-      return { pick: candidates[0], confirm: false, range: null };
+      var near = function (a, b) { return Math.abs(a.exclusive - target) - Math.abs(b.exclusive - target) || b.band[5] - a.band[5]; };
+      /* 12/26 값 일치: 사용자가 쓴 전용(84㎡·84타입·전용 84)은 지도·내 집과 같은 평형대 규칙으로 먼저 — 그 평형대 행이 있으면 그 안에서 가장 가까운 타입.
+         평형대 이름이 '○㎡대' 꼴이 아닌 자료(시험용 등)나 그 평형대 행이 없으면 예전처럼 가장 가까운 전용. 3㎡ 넘게 다르면 확인 받음 */
+      var lab = bandLabelOf(target), inBand = candidates.filter(function (c) { return c.band[3] === lab; });
+      if (inBand.length) { inBand.sort(near); return { pick: inBand[0], confirm: false, range: null, band: lab }; }
+      candidates.sort(near);
+      var labeled = candidates.some(function (c) { return /㎡(대| 이하| 이상)$/.test(String(c.band[3])); });
+      return { pick: candidates[0], confirm: labeled && Math.abs(candidates[0].exclusive - target) > 3, range: null };
     }
     if (range) {
       var same = candidates.filter(function (c) { var a = Math.floor(c.exclusive); return a >= range[0] && a <= range[1]; });   /* 12/25: 60.5㎡도 25평형(반올림 61이라 빠졌음 — 대구 신세계 24평) */
@@ -145,6 +164,9 @@
            (12/20 시험: 대구 부영6차 '33평' — 전용 60.2·81.2㎡ 단지에서 빈 칸이라 결과 없음. 둘 이상이면 그대로 고르게 둠) */
         var one = candidates.filter(function (c) { var r = c.exclusive / supply; return r >= 0.72 && r <= 0.86; });
         if (one.length === 1) return { pick: one[0], confirm: true, range: null };
+        /* 그래도 없으면 같은 평형대 이름(33·34평 → 84㎡대) 행이 하나뿐일 때 그 행 — 확인은 받음(목동 34평 = 전용 89㎡ 같은 옛 단지) */
+        var pl = pyBandLabel(area.py), sameLab = pl ? candidates.filter(function (c) { return c.band[3] === pl; }) : [];
+        if (sameLab.length === 1) return { pick: sameLab[0], confirm: true, range: null };
       }
       return { pick: same[0] || null, confirm: same.length !== 1, range: range };
     }
@@ -153,7 +175,8 @@
     /* 12/25 화면 실사용 시험: 늘 가장 큰 평형을 먼저 골라 '21평 → 전용 59.9㎡(-38%)'·'28평 → 83㎡'·'31평 → 85㎡'처럼 한 단계 큰 평형과 비교했음.
        ① 전용 59~60㎡는 보통 23~26평형, 84~85㎡는 32~36평형 — 평형이 그 범위 밖이면(다른 후보가 있을 때) 뺌
        ② 남은 것 중 전용률이 0.81(새 단지 약 0.75 · 옛 단지 약 0.85 사이)에 가장 가까운 평형. 그래도 확인은 받음 */
-    var py = area && area.py;
+    /* '공급 102㎡'처럼 ㎡로 쓴 공급면적도 평형(31평)으로 바꿔 같은 규칙(12/26 은마 공급 102㎡ → 84㎡대로 고르던 것) */
+    var py = area && (area.py || Math.round(supply / PY));
     if (py > 0 && fits.length > 1) {
       var keep = fits.filter(function (c) { var e = Math.floor(c.exclusive); return !((e >= 59 && e <= 60 && (py < 23 || py > 26)) || (e >= 84 && e <= 85 && (py < 32 || py > 36))); });
       if (keep.length) fits = keep;
@@ -194,7 +217,7 @@
     '다세대', '다세대주택', '연립', '연립주택', '빌라', '신축빌라', '오피스텔', '도시형', '도시형생활주택', '원룸', '투룸', '쓰리룸', '별도', '관리비별도', '신도시'];
   /* 실제 4글자 이상 시·군·구 이름(그 밖의 4글자 '○○시·군·구' 낱말이 동 뒤에 오면 단지 이름으로 봄) */
   var SGG4 = ['해운대구', '미추홀구', '남양주시', '동두천시', '서귀포시', '의정부시', '청주시청원구', '창원시마산합포구', '창원시마산회원구'];
-  var STOP_RE = /^(?:\d+(?:동|호|층|평|평형|세대|개|년|년식|대|㎡|m²|m2|억|만|원|만원|천)?|[A-Za-z]?\d+[A-Za-z]?(?:동|호)|\d+(?:\.\d+)?|방\d|욕실\d|화\d)$/;
+  var STOP_RE = /^(?:\d+(?:동|호|층|평|평형|세대|개|년|년식|대|㎡|m²|m2|억|만|원|만원|천)?|[A-Za-z]?\d+[A-Za-z]?(?:동|호)|\d+(?:\.\d+)?|방\d|욕실\d|화\d|\d*[A-Fa-f]?(?:타입|형)|\d{2,3}[A-Fa-f])$/;
   /** 단지 이름 후보 글자(+ 동 이름) — 이 글자로 우리 단지 목록에서 찾아요(assets/ask.js). 주소 낱말(시·구·동)은 따로 */
   function nameHint(text) {
     var t = String(text || '').replace(/\r/g, '\n');
@@ -341,14 +364,18 @@
     for (var i = 0; i < spans.length; i++) { span = spans[i]; use = toD ? ts.filter(function (t) { return t.d.length >= 8 && t.d >= fromOf(span) && t.d <= toD; }) : within(ts, fromOf(span), to); if (use.length >= MIN_DEALS) break; }
     if (!use.length) return null;
     var ppm = median(use.map(function (t) { return t.amt / t.area; }));
+    /* 12/26 값 일치: 비교 거래가 모두 매물과 같은 전용(±0.5㎡)이면 3.3㎡당 값 × 면적으로 바꾸지 않고 거래 금액 그대로(가운데값) — 지도·내 집 '최근 시세'와 같은 방식 */
+    var same = use.every(function (t) { return Math.abs(t.area - area) <= 0.5; });
     var ff = floorFactor(o.floorTrades || ts, o.floor);
     /* 1년 넘게 거슬러 올라간 같은 단지 거래(o.latest)는 값이 오른 만큼 중간값이 낮게 나와요 → 가장 최근 거래를 기준으로(대표 12/17 20:23 청담4차 48평 '최근 거래 35억대') */
     var lastT = use.slice().sort(function (a, b) { return String(b.d).localeCompare(String(a.d)); })[0];
     if (o.latest && span > 12 && lastT) ppm = lastT.amt / lastT.area;
-    var base = Math.round(ppm * area * (ff.ok ? ff.factor : 1));
-    var pts = use.map(function (t) { return { amt: Math.round(t.amt / t.area * area), d: t.d, floor: t.floor }; }).sort(function (a, b) { return a.amt - b.amt; });
-    var r = { n: use.length, from: fromOf(span), to: toD || to, dated: !!toD, months: span, ppm: ppm, base: base, ff: ff, pts: pts,
-      lo: pts[0].amt, hi: pts[pts.length - 1].amt, widened: span > 6, few: use.length < MIN_DEALS, byLast: !!(o.latest && span > 12), last: lastT ? { amt: Math.round(lastT.amt / lastT.area * area), d: lastT.d } : null };
+    var byLast = !!(o.latest && span > 12 && lastT);
+    var conv = function (t) { return same ? t.amt : Math.round(t.amt / t.area * area); };
+    var base = Math.round((byLast ? conv(lastT) : same ? median(use.map(function (t) { return t.amt; })) : ppm * area) * (ff.ok ? ff.factor : 1));
+    var pts = use.map(function (t) { return { amt: conv(t), d: t.d, floor: t.floor }; }).sort(function (a, b) { return a.amt - b.amt; });
+    var r = { n: use.length, from: fromOf(span), to: toD || to, dated: !!toD, months: span, ppm: ppm, base: base, ff: ff, pts: pts, same: same,
+      lo: pts[0].amt, hi: pts[pts.length - 1].amt, widened: span > 6, few: use.length < MIN_DEALS, byLast: byLast, last: lastT ? { amt: conv(lastT), d: lastT.d } : null };
     if (price > 0) {
       r.diff = price / base - 1;
       r.rank = pts.filter(function (p) { return p.amt < price; }).length;   // 매물보다 싼 거래 수
@@ -651,6 +678,12 @@
     var pick = function (x) { return normTrades(o.withRecent ? (o.withRecent(x) || x)[11] : x[11], 'apt'); }, inTo = function (t) { return toD ? t.d <= toD : t.ym <= to; };
     var selectedType = M.areaPick(M.areaTypes(row), area);
     var own = pick(u).filter(function (t) { return !selectedType || (Math.round(t.area) >= selectedType.lo && Math.round(t.area) <= selectedType.hi); });
+    /* 12/26 값 일치(퇴계이안 '84㎡' → 84 × 3.3㎡당으로 계산하던 것): 사용자가 쓴 면적·화면 대표 면적(85.0)이 이 타입 실제 거래 전용(84.99㎡)과 1.5㎡ 안이면
+       실제 거래 전용(가장 많이 거래된 전용)으로 맞춰요 — 같은 타입 거래 금액을 그대로 비교(evaluate same)하고 화면·AI 에 '전용 84.99㎡'로 보여요 */
+    var areaN = {}; own.forEach(function (t) { var k = String(t.area); areaN[k] = (areaN[k] || 0) + 1; });
+    var typA = Object.keys(areaN).sort(function (x, y) { return areaN[y] - areaN[x] || +x - +y; })[0];
+    /* 같은 평형대 이름(114㎡ → 114㎡대 112.47㎡)이고 3㎡ 안이어도 같은 타입으로 봐요 */
+    if (typA != null && +typA > 0 && (Math.abs(+typA - area) <= 1.5 || (Math.abs(+typA - area) <= 3 && bandLabelOf(+typA) === bandLabelOf(area)))) area = +typA;
     var fl = { floor: o.floor, word: o.word };
     var latest = own.filter(function (t) { return !t.direct && inTo(t); }).sort(function (a, b) { return b.d.localeCompare(a.d); })[0];
     var directDeals = own.filter(function (t) { return t.direct && inTo(t); }).sort(function (a, b) { return b.d.localeCompare(a.d); });
@@ -667,7 +700,9 @@
       var near = units.filter(function (x) { return x[0] === u[0] && x[1] === u[1] && x[3] === u[3] && !(x[2] === u[2] && x[8] === u[8]); }).reduce(function (a, x) { return a.concat(pick(x)); }, []);
       if (near.length) { var r3 = evaluate({ trades: near, floorTrades: own, to: to, toD: toD, area: area, price: price, floor: fl }); if (r3 && (!r || r3.n > r.n)) { r = r3; scope = 'near'; } }
     }
-    return { u: u, row: row, area: area, pick: pick, own: own, latest: latest, directDeals: directDeals, r: r, scope: scope };
+    /* 사용자가 쓴 면적의 평형대(84㎡대)가 이 단지에 없어 다른 평형대(74㎡대) 거래로 어림했을 때 — 화면·AI 가 '단지·면적 확인' 안내를 붙이게 */
+    var wantLab = o.area > 0 ? bandLabelOf(o.area) : '', bandMiss = wantLab && /㎡(대| 이하| 이상)$/.test(String(row[3])) && row[3] !== wantLab ? { want: wantLab, got: row[3], area: area } : null;
+    return { u: u, row: row, area: area, pick: pick, own: own, latest: latest, directDeals: directDeals, r: r, scope: scope, bandMiss: bandMiss };
   }
   /** 오피스텔·빌라 매물 평가(매물 가격 확인 화면 evalBld 와 AI price_check 가 같이 부름 — 12/26 대표 '화면과 AI 같은 기준·같은 숫자')
       o = {u 건물 행, doc 구 파일(offi units·villa b), isO, vto 자료 끝 달, area 전용㎡(0이면 가격으로 고름), price, kind, deposit, floor}
@@ -716,7 +751,7 @@
   }
   var API = { aptEval: aptEval, periodFromD: periodFromD, PY: PY, bldAreaGuess: bldAreaGuess, MIN_DEALS: MIN_DEALS, SEEN_KEY: SEEN_KEY, SEEN_MAX: SEEN_MAX, HAND_KEY: HAND_KEY, FLOOR_MIN_ALL: FLOOR_MIN_ALL, FLOOR_MIN_GROUP: FLOOR_MIN_GROUP, GROUP_KO: GROUP_KO, URL_KEYS: URL_KEYS,
     median: median, ymAdd: ymAdd, ymLabel: ymLabel, won: won, eok: eok, esc: esc, pctText: pctText,
-    toMan: toMan, parsePrice: parsePrice, parseArea: parseArea, pickAptBand: pickAptBand, commonPyeongRange: commonPyeongRange, parseFloor: parseFloor, guessType: guessType, nameHint: nameHint, parseListing: parseListing, looksLikeListing: looksLikeListing,
+    toMan: toMan, parsePrice: parsePrice, parseArea: parseArea, pickAptBand: pickAptBand, bandLabelOf: bandLabelOf, commonPyeongRange: commonPyeongRange, parseFloor: parseFloor, guessType: guessType, nameHint: nameHint, parseListing: parseListing, looksLikeListing: looksLikeListing,
     normTrades: normTrades, floorGroup: floorGroup, floorFactor: floorFactor, evaluate: evaluate, diffWord: diffWord, rankText: rankText, similarBands: similarBands, peers: peers,
     gapCash: gapCash, loanHint: loanHint, yieldOf: yieldOf, commStat: commStat, bldEval: bldEval, bldgStat: bldgStat, commEval: commEval,
     nameCover: nameCover, betterNamed: betterNamed, prefillUrl: prefillUrl, hasAmount: hasAmount, readShare: readShare, stash: stash, take: take,

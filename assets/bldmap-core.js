@@ -129,6 +129,68 @@
   }
   /** 가운데값 건수 안내: 5건 미만이면 '○건 기준이라 참고용' */
   const fewNote = n => n > 0 && n < 5 ? `${n}건 기준이라 참고용이에요` : '';
+
+  /* ---------- 시세 기간 하나 규칙(12/26 메인 결정 — 상가·통건물도 다른 화면과 같게) ----------
+     '시세' = 시·군·구 마지막 계약일부터 3개월(거래 목록 trade-list periodFrom 과 같은 날짜 계산: 끝 날 포함 N개월 전 다음 날부터).
+     3개월 동안 가운데값에 쓴 거래가 5건 미만이면 '최근 1년' 값을 이름 붙여 보여 주고, 3년은 흐름(건수·그래프)에만 써요.
+     지도 동 말풍선·동 카드·구분상가 건물(comm-bldg)·내 비서 comm_price 가 모두 이 함수 하나를 써요(시험 tools/comm-recent-test.js). */
+  const RECENT_MIN = 5;
+  function periodFrom(to, months) {
+    const t = String(to || '').replace(/\D/g, '').slice(0, 8); if (t.length < 8) return '';
+    const y = +t.slice(0, 4), m = +t.slice(4, 6) - 1, d = +t.slice(6) || 1, eom = new Date(Date.UTC(y, m + 1, 0)).getUTCDate() === d;
+    const st = new Date(Date.UTC(y, m - months, 1)), last = new Date(Date.UTC(st.getUTCFullYear(), st.getUTCMonth() + 1, 0)).getUTCDate();
+    st.setUTCDate((eom ? last : Math.min(d, last)) + 1);
+    return String(st.getUTCFullYear()) + String(st.getUTCMonth() + 1).padStart(2, '0') + String(st.getUTCDate()).padStart(2, '0');
+  }
+  /** 시·군·구 마지막 계약일(YYYYMMDD 숫자) — 이번 달 이어 붙인 toDay, 구 파일 모든 상가·건물 거래 중 가장 늦은 날 중 큰 값 */
+  function lastDay(doc, deals) {
+    let m = /^\d{8}$/.test(String((doc && doc.toDay) || '')) ? +doc.toDay : 0;
+    for (const d of deals || (doc ? decode(doc) : [])) if (d && +d.date > m) m = +d.date;
+    return m;
+  }
+  /** 한 기간 값 {months, from, to, n(가운데값에 쓴 건수), cnt(그 기간 전체 거래), v(가운데값 | null — 3건부터)} */
+  function periodStat(list, end, months, mode, basis) {
+    const fr = +periodFrom(end, months) || 0, e = +end || 0, L = (list || []).filter(d => +d.date >= fr && (!e || +d.date <= e));
+    return { months, from: fr ? String(fr) : '', to: e ? String(e) : '', n: unitRows(L, mode, basis).length, cnt: L.length, v: stat(L, mode, basis) };
+  }
+  /** 대표 시세: {lead(m3 | y1 | null), m3, y1, label('최근 3개월'|'최근 1년'|''), why} — 3개월이 5건 이상이면 3개월, 아니면 1년(값이 있을 때), 둘 다 없으면 null */
+  function recent(list, end, mode, basis) {
+    mode = mode || 'p'; basis = basis || 'l';
+    const m3 = periodStat(list, end, 3, mode, basis), y1 = periodStat(list, end, 12, mode, basis);
+    const lead = m3.v != null && m3.n >= RECENT_MIN ? m3 : y1.v != null ? y1 : null;
+    return { lead, m3, y1, label: lead ? periodName(lead.months) : '', why: lead && lead !== m3 ? `최근 3개월은 거래 ${m3.n}건뿐이라 최근 1년 값이에요` : '' };
+  }
+  /** 거르기 지도(map/?k=bld) '최근 3개월(적으면 1년)' 기간: 동마다 recent 로 3개월 | 1년을 골라 그 기간 거래만 → {deals, per: Map(동 → recent 결과), end}
+      deals = 이미 금액·면적·용도·종류로 거른 거래(2년 안이면 충분), mode·basis = 말풍선 값 기준(S.lb·S.bs) */
+  function recentDeals(deals, end, mode, basis) {
+    const by = new Map(), out = [], per = new Map(), f12 = +periodFrom(end, 12) || 0;
+    for (const d of deals || []) { if (+d.date < f12 || +d.date > +end) continue; (by.get(d.dong) || by.set(d.dong, []).get(d.dong)).push(d); }
+    for (const [dong, L] of by) { const r = recent(L, end, mode === 't' ? 't' : mode, basis); per.set(dong, r);
+      const P = r.lead && r.lead.months === 3 ? r.lead : r.y1; for (const d of L) if (+d.date >= +P.from) out.push(d); }
+    return { deals: out, per, end };
+  }
+  /* ---------- 토지 시세(기간 하나 규칙 — 12/26) ----------
+     자료: 공개 원자료 tx/land/{구}/{연도}.json.gz 거래 한 건씩(trade-list loadTx('land') → {date, dong('읍·면 리'까지), jibun(국토교통부가 가린 그대로 — 쓰지 않음), sub 지목, area 거래 면적(지분이면 산 몫), amt 만원, share, direct}).
+     3.3㎡당 = 금액 ÷ 면적 × 3.3058(만원) — 지분 거래도 산 몫 면적이라 넣어요(엔진 land_feed pjv 2·통건물 대지와 같은 규칙). 지도 땅 카드·말풍선·내 비서 토지 순위가 이 함수만 써요 */
+  const landDeal = r => ({ k: 'g', date: +String(r.date).replace(/\D/g, '').slice(0, 8), dong: String(r.dong || '').split(' ')[0], ri: String(r.dong || '').split(' ').slice(1).join(' '), jimok: r.sub || '', area: +r.area || 0, land: +r.area || 0, amt: +r.amt || 0, flag: (r.direct ? 1 : 0) | (r.share ? 2 : 0) });
+  /** 토지 원자료 줄 → 시·군·구 마지막 계약일(YYYYMMDD 숫자) */
+  function landLastDay(rows) { let m = 0; for (const r of rows || []) { const d = +String((r && r.date) || '').replace(/\D/g, '').slice(0, 8); if (d > m) m = d; } return m; }
+  /** 토지 원자료 줄 → 읍·면·동(·지목)별 대표 3.3㎡당 — {end, rows:[{dong, jimok, lead, m3, y1, label, why, v(만원/3.3㎡ | null), n}]} (값 큰 순, 값 없는 곳은 뒤)
+      opt.dong · opt.jimok 으로 좁힘, opt.byJimok 이면 동 × 지목마다, 아니면 동마다(모든 지목) */
+  function landRecent(rows, opt) {
+    opt = opt || {}; const end = opt.end || landLastDay(rows), f12 = +periodFrom(end, 12) || 0, G = new Map();
+    for (const r of rows || []) { const d = landDeal(r); if (!d.date || d.date < f12 || d.date > end || !(d.area > 0) || !(d.amt > 0)) continue;
+      if (opt.dong && d.dong !== opt.dong) continue; if (opt.jimok && d.jimok !== opt.jimok) continue;
+      const k = d.dong + (opt.byJimok ? '|' + d.jimok : ''); (G.get(k) || G.set(k, []).get(k)).push(d); }
+    const out = [];
+    for (const [k, L] of G) { const [dong, jm] = k.split('|'), r = recent(L, end, 'p', 'l');
+      out.push({ dong, jimok: opt.byJimok ? jm : (opt.jimok || ''), lead: r.lead, m3: r.m3, y1: r.y1, label: r.label, why: r.why, v: r.lead ? r.lead.v : null, n: r.lead ? r.lead.n : r.y1.n }); }
+    out.sort((a, b) => (b.v == null ? -1 : b.v) - (a.v == null ? -1 : a.v) || b.n - a.n);
+    return { end, rows: out };
+  }
+  const periodName = mo => mo === 3 ? '최근 3개월' : mo === 12 ? '최근 1년' : mo === 36 ? '최근 3년' : `최근 ${mo}개월`;
+  /** 기간 글자 '2026.09.26~2026.12.25 계약' */
+  const periodSpan = p => p && p.from && p.to ? `${fmtDate(+p.from)}~${fmtDate(+p.to)} 계약` : '';
   /** 같은 동 가운데 둘레 자리(해바라기 꼴, 겹치지 않게) — i번째/n개, 반지름은 거래 수에 따라 120~450m. 같은 입력이면 늘 같은 자리 */
   function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; }
   function ring(c, key, i, n, rMax) {
@@ -185,12 +247,16 @@
 
   /* ---------- 주소 ---------- */
   const KS = ['k', 'ty', 'lb', 'bs', 'yr', 'pr', 'ar', 'us', 'jm'];
+  /** 기간 기본값: 상가·건물 0(최근 3개월, 적으면 1년) · 땅 3년 */
+  const defYr = k => k === 'land' ? 3 : 0;
+  /** 기간 이름 */
+  const yrName = y => y === 0 ? '최근 3개월(적으면 1년)' : `최근 ${y}년`;
   /** 지도 상태 → 주소 뒤 값(공유·새로 고침). 지번·이름 같은 값은 없음 */
   function toQuery(S, view) {
     const q = new URLSearchParams();
     q.set('k', S.k === 'land' ? 'land' : 'bld');
     const ty = (S.types.c ? 'c' : '') + (S.types.g ? 'g' : ''); if (S.k !== 'land' && ty !== 'cg') q.set('ty', ty || 'c');
-    if (S.lb !== 't') q.set('lb', S.lb); if (S.bs === 'b') q.set('bs', 'b'); if (S.yr !== 3) q.set('yr', String(S.yr));
+    if (S.lb !== 't') q.set('lb', S.lb); if (S.bs === 'b') q.set('bs', 'b'); if (S.yr !== defYr(S.k)) q.set('yr', String(S.yr));
     if (S.pr) q.set('pr', S.pr); if (S.ar) q.set('ar', S.ar); if (S.us) q.set('us', S.us); if (S.jm) q.set('jm', S.jm);
     if (view) { q.set('lat', view.lat.toFixed(4)); q.set('lng', view.lng.toFixed(4)); q.set('z', String(view.zoom)); }
     if (/^\d{5}$/.test(S.g || '')) q.set('g', S.g);
@@ -213,11 +279,11 @@
     if (typeof q === 'string') q = new URLSearchParams(q);
     const k = q.get('k') === 'land' ? 'land' : 'bld', ty = q.get('ty') || 'cg';
     const pick = (v, arr) => arr.some(x => x.id === v) ? v : '';
-    const yr = +q.get('yr');
+    const yr0 = k === 'land' ? 3 : 0, yv = q.get('yr'), yr = yv != null && yv !== '' && (YEARS.includes(+yv) || (+yv === 0 && k !== 'land')) ? +yv : yr0;   // 상가·건물 기본 = 0(최근 3개월, 5건 미만이면 1년 — 기간 하나 규칙 12/26), 땅은 3년 묶음 숫자라 3
     const g = q.get('g') || '';
     const sel = q.get('sel') || '';
     return { k, types: { c: ty.indexOf('c') >= 0 || !/[cg]/.test(ty), g: ty.indexOf('g') >= 0 }, lb: ['t', 'm', 'p'].includes(q.get('lb')) ? q.get('lb') : 't',
-      bs: q.get('bs') === 'b' ? 'b' : 'l', yr: YEARS.includes(yr) ? yr : 3, pr: pick(q.get('pr'), PRICES), ar: pick(q.get('ar'), AREAS), us: pick(q.get('us'), USES),
+      bs: q.get('bs') === 'b' ? 'b' : 'l', yr, pr: pick(q.get('pr'), PRICES), ar: pick(q.get('ar'), AREAS), us: pick(q.get('us'), USES),
       jm: (q.get('jm') || '').slice(0, 10), g: /^\d{5}$/.test(g) ? g : '', sel: /^\d{5}\|[^|<>"]{1,30}$/.test(sel) ? sel : '' };
   }
 
@@ -253,7 +319,8 @@
   }
 
   const API = { PY, TYPES, USES, YEARS, isInd, useTag, ymShort, scatter, PRICES, AREAS, KS, useGroup, since, ymAdd, median, decode, unitPrice, areaOf, filter, plain, shortWon, won, label, modeName, flagText, areaText, fmtArea,
-    fmtDate, byDong, stat, ring, hash, dongCenter, landRows, jimoks, landPrice, toQuery, fromQuery, routeQuery, recentFrom, mergeTx, withRecent, shareInUnit, unitRows, fewNote };
+    fmtDate, byDong, stat, ring, hash, dongCenter, landRows, jimoks, landPrice, toQuery, fromQuery, routeQuery, recentFrom, mergeTx, withRecent, shareInUnit, unitRows, fewNote,
+    RECENT_MIN, periodFrom, lastDay, periodStat, recent, periodName, periodSpan, defYr, yrName, recentDeals, landDeal, landLastDay, landRecent };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_BMAPC = API;
 })(typeof window !== 'undefined' ? window : globalThis);

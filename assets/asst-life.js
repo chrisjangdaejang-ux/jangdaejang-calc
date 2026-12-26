@@ -126,19 +126,19 @@
         const g = F && F.g && F.g[d.code], useDong = near.length >= 2, per = useDong ? md(near.map(r => r[0])) : (g && g[1] >= 5 ? g[0] : 0);
         if (per > 0) {
           const e = K.est({ t: per }, area), lbl = useDong ? `${d.dong} 단지 ${near.length}곳 가운데값` : `${gu} 단지 ${g[1]}곳 가운데값`;
-          const say = loose + `${d.apt} 관리비는 아직 공개 자료를 받지 못했어요. 대신 ${lbl}으로 어림하면 전용 ${e.a}㎡ 한 달 약 ${K.manWon(e.w)}이에요(㎡당 ${n0(per)}원). 이 단지 실제 금액이 아닌 추정이라 난방 방식·연식·세대수에 따라 달라요. K-apt에서 이 단지 실제 금액을 확인할 수 있어요.`;
-          return { topic, d, est: 1, say, card: { head: `${d.apt} 관리비(추정)`, ex: say, nums: [{ k: `전용 ${e.a}㎡ 한 달 어림(추정)`, v: `약 ${K.manWon(e.w)}` }, { k: `㎡당 · ${lbl}`, v: `${n0(per)}원` }], asOf: `국토교통부 K-apt 관리비 공개 · ${K.ymKo(F.ym || '')} 부과분 · 이 단지 자료 아님(주변 단지로 추정)` },
+          const say = loose + `${d.apt} 관리비는 아직 공개 자료를 받지 못했어요. 대신 ${lbl}으로 어림하면 전용 ${e.a}㎡ 한 달 약 ${K.manWon(e.w)}이에요(3.3㎡당 ${n0(Math.round(per * 3.3058))}원 · ㎡당 ${n0(per)}원). 이 단지 실제 금액이 아닌 추정이라 난방 방식·연식·세대수에 따라 달라요. K-apt에서 이 단지 실제 금액을 확인할 수 있어요.`;
+          return { topic, d, est: 1, say, card: { head: `${d.apt} 관리비(추정)`, ex: say, nums: [{ k: `전용 ${e.a}㎡ 한 달 어림(추정)`, v: `약 ${K.manWon(e.w)}` }, { k: `3.3㎡당 · ${lbl}`, v: `${n0(Math.round(per * 3.3058))}원`, s: `㎡당 ${n0(per)}원` }], asOf: `국토교통부 K-apt 관리비 공개 · ${K.ymKo(F.ym || '')} 부과분 · 이 단지 자료 아님(주변 단지로 추정)` },
             links: [L0, { t: 'K-apt 공동주택관리정보시스템', href: 'https://www.k-apt.go.kr', ext: 1 }] };
         }
       }
       if (!o) return { topic, d, card: { head: `${d.apt} 관리비`, ex: loose + `${d.apt} 관리비 자료는 아직 받지 못했어요. 국토교통부 K-apt 공개 관리비를 하루 약 160단지씩 받는 중이에요(수도권·큰 단지부터). K-apt 누리집에서 바로 확인할 수 있어요.`, nums: [] },
         links: [L0, { t: 'K-apt 공동주택관리정보시스템', href: 'https://www.k-apt.go.kr', ext: 1 }] };
       const e = K.est(o, area), c = K.cmp(o, F, gu);
-      const nums = [{ k: '전용 ㎡당 월 관리비', v: `${n0(o.t)}원`, s: `공용 ${n0(o.c)} + 개별 ${n0(o.i)}` }, { k: `전용 ${e.a}㎡ 한 달 어림`, v: `약 ${K.manWon(e.w)}` }];
-      if (o.l) nums.push({ k: '장기수선충당금(㎡당)', v: `${n0(o.l)}원`, s: `${e.a}㎡ 월 약 ${K.manWon(e.l)}` });
-      if (c) nums.push({ k: `${gu} 가운데값(㎡당)`, v: `${n0(c.med)}원`, s: `단지 ${n0(c.n)}곳` });
+      const nums = [{ k: '전용 3.3㎡당 월 관리비', v: `${n0(Math.round(o.t * 3.3058))}원`, s: `㎡당 ${n0(o.t)}원(공용 ${n0(o.c)} + 개별 ${n0(o.i)})` }, { k: `전용 ${e.a}㎡ 한 달 어림`, v: `약 ${K.manWon(e.w)}` }];
+      if (o.l) nums.push({ k: '장기수선충당금(3.3㎡당)', v: `${n0(Math.round(o.l * 3.3058))}원`, s: `${e.a}㎡ 월 약 ${K.manWon(e.l)}` });
+      if (c) nums.push({ k: `${gu} 가운데값(3.3㎡당)`, v: `${n0(Math.round(c.med * 3.3058))}원`, s: `단지 ${n0(c.n)}곳` });
       const say = loose + K.say(o, F, area, d.apt, gu);
-      return { topic, d, o, say, card: { head: `${d.apt} 관리비`, ex: say, nums: nums.slice(0, 4), ex2: (o.big || []).map(b => [b[0], `㎡당 ${n0(b[1])}원`]), asOf: `국토교통부 K-apt 관리비 공개 · ${K.ymKo(o.ym)} 부과분` },
+      return { topic, d, o, say, card: { head: `${d.apt} 관리비`, ex: say, nums: nums.slice(0, 4), ex2: (o.big || []).map(b => [b[0], `3.3㎡당 ${n0(Math.round(b[1] * 3.3058))}원(㎡당 ${n0(b[1])}원)`]), asOf: `국토교통부 K-apt 관리비 공개 · ${K.ymKo(o.ym)} 부과분` },
         links: [L0, { t: 'K-apt 공동주택관리정보시스템', href: 'https://www.k-apt.go.kr', ext: 1 }] };
     }
     if (topic === 'bus' || topic === 'life') return lifeAnswer(topic, text, d, key, loose, L0, E);

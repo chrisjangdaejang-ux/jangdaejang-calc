@@ -4,9 +4,9 @@
 'use strict';
 const V2 = require('../assets/assistant-v2.js'), HB = require('../assets/assistant-hybrid.js'), B = require('../assets/bjd.json');
 let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console.log('FAIL', m, x !== undefined ? JSON.stringify(x) : ''); } };
-const F = (s, p) => V2.FRAG(s, B, p);
-t(F('가평에.', 1) && F('가평에.', 1).name === '가평군' && /경기도 가평군에서 무엇을 알아볼까요/.test(V2.fragMsg(F('가평에.', 1)).hy.t), "'가평에.' → 경기도 가평군에서 무엇을 알아볼까요?");
-t(V2.fragMsg(F('가평', 0)).hy.quick.some(q => /전원주택/.test(q[0])), '군 지역 되묻기에 전원주택 짓는 비용 단추');
+const F = (s, p) => HB.FRAG(s, B, p);   // FRAG 는 v1 전용(12/26 assistant-hybrid.js 로 옮김)
+t(F('가평에.', 1) && F('가평에.', 1).name === '가평군' && /경기도 가평군에서 무엇을 알아볼까요/.test(HB.fragMsg(F('가평에.', 1)).hy.t), "'가평에.' → 경기도 가평군에서 무엇을 알아볼까요?");
+t(HB.fragMsg(F('가평', 0)).hy.quick.some(q => /전원주택/.test(q[0])), '군 지역 되묻기에 전원주택 짓는 비용 단추');
 t(F('?', 0) && F('?', 0).kind === 'empty', "'?'만 → 되묻기");
 t(F('해운대에서', 1) && F('해운대에서', 1).full === '부산광역시 해운대구', "'해운대에서' → 부산광역시 해운대구");
 t(F('부산', 0) && F('부산', 0).sido, "'부산' → 시·도 되묻기");

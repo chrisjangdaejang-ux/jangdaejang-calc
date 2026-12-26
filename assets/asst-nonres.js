@@ -267,7 +267,7 @@
     let lines, basis, asOf;
     if (kind === 'rent') {
       const h2 = `${place} 상권 ${metric === 'pp' ? '임대료 높은' : metric === 'lo' ? '공실률 낮은' : '임대수익률(소득수익률) 높은'} 곳 ${pick.length}곳`;
-      lines = pick.map((r, i) => `${off + i + 1}. ${r.d} ${r.t} — ` + [r.incY != null ? `소득수익률 연 ${r.incY.toFixed(2)}%` : r.incQ != null ? `소득수익률 분기 ${r.incQ.toFixed(2)}%` : '', r.invY != null ? `투자수익률 연 ${r.invY.toFixed(2)}%` : '', r.rent != null ? `임대료 ㎡당 월 ${(Math.round(r.rent * 10) / 10).toLocaleString('ko-KR')}천 원` : '', r.vac != null ? `공실률 ${r.vac.toFixed(1)}%` : '', r.rent != null ? `예: 전용 66㎡(20평)면 월 임대료 약 ${won(Math.round(r.rent * 66 / 10))}` : ''].filter(Boolean).join(' · ') + (r.q ? ` (${r.q})` : ''));
+      lines = pick.map((r, i) => `${off + i + 1}. ${r.d} ${r.t} — ` + [r.incY != null ? `소득수익률 연 ${r.incY.toFixed(2)}%` : r.incQ != null ? `소득수익률 분기 ${r.incQ.toFixed(2)}%` : '', r.invY != null ? `투자수익률 연 ${r.invY.toFixed(2)}%` : '', r.rent != null ? `임대료 3.3㎡당 월 ${(Math.round(r.rent * 1000 * 3.3058 / 100) * 100).toLocaleString('ko-KR')}원(㎡당 ${Math.round(r.rent * 1000).toLocaleString('ko-KR')}원, 공식 기준)` : '', r.vac != null ? `공실률 ${r.vac.toFixed(1)}%` : '', r.rent != null ? `예: 전용 66㎡(20평)면 월 임대료 약 ${won(Math.round(r.rent * 66 / 10))}` : ''].filter(Boolean).join(' · ') + (r.q ? ` (${r.q})` : ''));
       basis = '한국부동산원 상업용부동산 임대동향조사(R-ONE)의 상권 평균이에요(최근 2년 안 발표값). 개별 건물·호실의 수익률이 아니고, 소득수익률은 임대료 수입 기준(값 상승분 제외)이에요. 수익률 발표가 없는 상권은 임대료·공실률로만 보여 드려요. 월 임대료 예시는 상권 평균 ㎡당 임대료 × 전용 66㎡로 계산한 것이고, 상가는 보통 전세가 아니라 보증금 + 월세로 계약해요.';
       return { kind, metric, head: h2, lines, rows: pick, basis, asOf: pick[0] ? pick[0].q : '', total, src: K.src };
     }
@@ -292,6 +292,8 @@
       const span = K.f === 'comm' || kind === 'house' ? (oldest && oldest.slice(0, 6) > from ? `${pw} 계약 가운데 구마다 최근 신고 ${kind === 'house' ? 30 : 300}건(${ymd8(oldest)} 이후)${K.f === 'comm' && kind !== 'factory' && !P ? '과 1년 최고가 거래' : ''}로` : `${pw} 계약`) : kind === 'offi' ? `${offiWide ? '최근 3개월 안 후보가 3곳 미만이라 최근 1년 안' : '최근 3개월 안'} 시세(월별 ㎡당 중간값 × 대표 전용면적)와 단지마다 실제 가장 최근 계약${P ? ` — 오피스텔은 최근 3개월 시세만 있어 물어보신 기간(${P.label}) 대신 이 값으로` : ''}` : `${pw} 계약`;
       basis = `${kind === 'building' ? '건물 한 동을 통째로 산 거래만 봤어요(구분상가·사무실 한 칸 거래는 뺐어요). ' : kind === 'shop' ? '상가·사무실 한 칸(구분 호실) 거래만 봤어요. ' : ''}${span} ${K.src}로 비교했어요.${K.f === 'comm' ? ' 지분 거래는 뺐고, 지번은 국토교통부 공개 그대로(일부 가림)예요.' : ''} 매물 호가가 아니라 신고된 거래가예요.`;
       asOf = to ? ymKo(to) : '';
+      /* 기준은 달 하나('2026년 11월')가 아니라 실제 계약 날짜까지(대표 12/20 반복 지적 · 12/26 운영 v2 '정읍 단독 2억 5천 이하' 표 제목 '(2026년 11월)'): 본 거래 가운데 가장 최근 계약일 */
+      { const ld = rows.map(r => String(r.dt || '')).filter(d => /^\d{8}$/.test(d)).sort().pop(); if (ld && kind !== 'offi') asOf = `${P ? P.label : '최근 1년'} ${ymd8(String(from).slice(0, 6) + '01')}~${ymd8(ld)} 계약`; }
       /* 오피스텔: 기준일은 실제 가장 최근 계약일(자료 달이 아니라 — '2026년 11월 기준'인데 마지막 계약이 9.14이던 것) */
       if (kind === 'offi') { const ld = pick.map(r => r.lt && r.lt.date).filter(Boolean).sort().pop(); if (ld) asOf = `${ymd8(ld)} 계약까지(자료 ${ymKo(to)})`; }
     }

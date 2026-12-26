@@ -734,11 +734,11 @@
     const code = codes[0], D = await E.commDoc(code).catch(() => null);
     const sm = D && D.sum && D.sum[k], y = sm && sm.y;
     const f = v => Math.round(v).toLocaleString('ko-KR'), wonM = v => v >= 10000 ? `${Math.floor(v / 10000)}억${v % 10000 >= 1 ? ` ${f(v % 10000)}만` : ''} 원` : `${f(v)}만 원`;
-    const kindT = k === 'g' ? '통건물' : '구분상가·사무실', unitT = k === 'g' ? '대지 ㎡당' : '전용 ㎡당';
+    const kindT = k === 'g' ? '통건물' : '구분상가·사무실', unitT = k === 'g' ? '대지 3.3㎡당' : '전용 3.3㎡당', P3 = v => v * 3.3058;   // 3.3㎡당(대표 12/26 13:03 — 값도 ×3.3058)
     const ex2 = [], said = [];
     if (y && y.now > 0 && y.n >= 5) {
-      ex2.push([`1년 거래 ${unitT}`, `${wonM(Math.round(y.now))} (${f(y.n)}건)`]);
-      said.push(`${reg} ${kindT} 최근 1년 거래는 ${unitT} 중간값 ${wonM(Math.round(y.now))}(${f(y.n)}건${y.prev > 0 && y.np >= 5 ? `, 그 전 1년 ${wonM(Math.round(y.prev))}` : ''})이에요.`);
+      ex2.push([`1년 거래 ${unitT}`, `${wonM(Math.round(P3(y.now)))} (${f(y.n)}건)`]);
+      said.push(`${reg} ${kindT} 최근 1년 거래는 ${unitT} 중간값 ${wonM(Math.round(P3(y.now)))}(${f(y.n)}건${y.prev > 0 && y.np >= 5 ? `, 그 전 1년 ${wonM(Math.round(P3(y.prev)))}` : ''})이에요.`);
     }
     const rows = (D && D.rone) || [], last = rows.reduce((m, r) => Object.values(r[2] || {}).reduce((a, x) => String(x[1]) > a ? String(x[1]) : a, m), '');
     const fresh = x => last && +String(x[1]).slice(0, 4) * 4 + +String(x[1]).slice(5, 6) >= +last.slice(0, 4) * 4 + +last.slice(5, 6) - 4;

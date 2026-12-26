@@ -22,12 +22,16 @@
     const PS = root.JDJ_PRICE || (typeof window === 'undefined' ? req('./price-sheet.js') : null), TL0 = root.JDJ_TLIST || req('./trade-list.js'), g0 = String(d.code || '');
     if (PS && PS.RECX && TL0 && TL0.REC && !PS.RECX[g0] && TL0.REC[g0]) PS.RECX[g0] = TL0.REC[g0];
     const toD = PS && PS.sggLast ? PS.sggLast(g0, units) : '';
-    const X = CK.aptEval({ M, bands, units, band: a.band || bands[0][3], area: a.area || 0, shownArea: a.area ? 0 : +bands[0][4], months, to, toD, withRecent: PS && PS.withRecent, price: a.price, kind: 'sale', floor: a.floor || null, word: '' });
+    /* 면적을 말하지 않았으면 화면·내 집과 같은 기본 평형(mine-core defaultBand — 화면 check/ fallback 과 같은 함수, 84㎡대 우선 · 드물면 거래 가장 많은 평형. 면적을 말하면 aptEval 이 pickAptBand 로 고름) — 가장 작은 평형(59㎡대)으로 계산하던 것(12/26 #746 뒤) */
+    const b0 = a.band || (M && M.defaultBand ? M.defaultBand(bands) : '') || bands[0][3], row0 = bands.find(u => u[3] === b0) || bands[0];
+    const X = CK.aptEval({ M, bands, units, band: b0, area: a.area || 0, shownArea: a.area ? 0 : +row0[4], months, to, toD, withRecent: PS && PS.withRecent, price: a.price, kind: 'sale', floor: a.floor || null, word: '' });
     if (!X) return { ok: false, why: 'nodata', value: { msg: '이 단지는 개별 실거래 자료가 아직 없어 비교할 수 없어요(매물 가격 확인 화면과 같음)' } };
     const r = X.r, dw = r ? CK.diffWord(r.diff, '최근 거래') : { text: '' };
     return { ok: true, value: { apt: d.apt, dong: d.dong, area: X.area, price: a.price, verdict: dw.text || '비교할 거래가 없어요', dir: dw.dir || '', diff_pct: r && r.diff != null ? Math.round(r.diff * 1000) / 10 : null,
         base: r ? r.base : null, n: r ? r.n : 0, from: r ? r.from : '', to: r ? r.to : '', lo: r ? r.lo : null, hi: r ? r.hi : null, rank: r ? CK.rankText(r, a.price) : '', scope: X.scope,
-        floor_adj: r && r.ff && r.ff.ok ? r.ff.factor : null, latest: X.latest ? { date: X.latest.d, amt: X.latest.amt, area: X.latest.area, floor: X.latest.floor } : null, direct_n: X.directDeals.length },
+        floor_adj: r && r.ff && r.ff.ok ? r.ff.factor : null, latest: X.latest ? { date: X.latest.d, amt: X.latest.amt, area: X.latest.area, floor: X.latest.floor } : null, direct_n: X.directDeals.length,
+        band: X.row ? X.row[3] : b0, band_miss: X.bandMiss || null,
+        use: X.bandMiss ? `이 단지에는 말씀하신 ${X.bandMiss.want} 거래가 없어 ${X.bandMiss.got} 거래로 어림한 값이에요 — 답에 그대로 밝히고 '단지·면적을 확인해 주세요'를 붙이세요. ${X.bandMiss.got} 숫자를 ${X.bandMiss.want} 값처럼 말하지 마세요` : undefined },
       basis: r ? [`${CK.ymLabel(r.from)}~${CK.ymLabel(r.to)} 계약 ${r.n}건 전용 3.3㎡당 중간값 ${won(Math.round(r.ppm * UPY))} × 전용 ${X.area}㎡(${pyOf(X.area)}평) = 비교 기준 ${won(r.base)}${r.ff && r.ff.ok ? `(층 보정 ${r.ff.factor.toFixed(3)}배)` : ''}`, X.scope === 'similar' ? '이 평형 거래가 적어 비슷한 평형(전용 ±15%)까지 합쳤어요' : X.scope === 'near' ? '이 단지 거래가 적어 같은 동 같은 평형대 다른 단지 거래로 비교했어요' : ''].filter(Boolean) : ['최근 12개월 이 평형 매매가 없어요'],
       asOf: r ? `${CK.ymLabel(r.from)}~${CK.ymLabel(r.to)} 실거래` : '', assume: ['직거래는 비교에서 빼요', '호가가 아닌 실거래와 비교해요'], src: [{ t: '국토교통부 아파트 매매 실거래가', url: 'https://rt.molit.go.kr/' }], screen: 'check/' };
   }
@@ -63,7 +67,7 @@
       const LD = LD_(E); if (!LD || !LD.pickStats) return { ok: false, why: 'nodata' };
       const emds = Object.keys(doc.e || {}), emd = emds.find(x => x === dong) || emds.find(x => dong && (x.indexOf(dong) === 0 || dong.indexOf(x) === 0)) || '';
       if (!emd) return { ok: false, why: 'need', need: ['dong'], ask: { key: 'dong', t: '어느 읍·면·동 땅인가요?', why: '이걸 여쭤보는 이유: 같은 읍·면·동 같은 지목 거래와 견줘요(번지는 없어도 돼요)' } };
-      if (!(a.area > 0)) return { ok: false, why: 'need', need: ['area'], ask: { key: 'area', t: '땅 면적(㎡ 또는 평)은 얼마인가요?', why: '이걸 여쭤보는 이유: 3.3㎡당 가격으로 견줘요' } };
+      if (!(a.area > 0)) return { ok: false, why: 'need', need: ['area'], ask: { key: 'area', t: '땅 면적(㎡ 또는 평)은 얼마인가요?', why: '이걸 여쭤보는 이유: 3.3면적당(3.3㎡당) 가격으로 견줘요' } };
       const pj = Object.assign({}, doc.pj || {}, (doc.e[emd] && doc.e[emd].pj) || {}), ks = Object.keys(pj), jw = String(a.jimok || '').replace(/지$/, '');
       const jm = ks.find(k => k === String(a.jimok || '')) || ks.find(k => k === jw) || (/대지|^대$/.test(String(a.jimok || '')) && ks.includes('대') ? '대' : '') || ks.sort((x, y) => ((pj[y] || [0])[0]) - ((pj[x] || [0])[0]))[0];
       const per = a.price * 10000 / a.area, ps = LD.pickStats(doc, emd, jm), cmp = LD.compare(ps.st, per);
@@ -76,7 +80,7 @@
     }
     if (kind === 'comm') {
       const CB = CB_(E), k = a.ctype === 'bldg' ? 'g' : 'c';
-      if (!(a.area > 0)) return { ok: false, why: 'need', need: ['area'], ask: { key: 'area', t: k === 'g' ? '대지면적(㎡)은 얼마인가요?' : '전용면적(㎡)은 얼마인가요?', why: '이걸 여쭤보는 이유: ㎡당 가격으로 견줘요' } };
+      if (!(a.area > 0)) return { ok: false, why: 'need', need: ['area'], ask: { key: 'area', t: k === 'g' ? '대지면적(㎡)은 얼마인가요?' : '전용면적(㎡)은 얼마인가요?', why: '이걸 여쭤보는 이유: 면적당(3.3㎡당) 가격으로 견줘요' } };
       const list = CB ? CB.buildings(doc, R.code) : [], hit = k === 'c' && a.name && CB ? CB.find(list, `${dong ? dong + ' ' : ''}${a.name}`) : [], b = hit[0] || null;
       const dn = b ? b.dong : (doc.dong || []).map(x => x[0]).find(x => x === dong) || '';
       const C = CK.commEval({ doc, k, dn, to: String(doc.to || ''), area: a.area, price: a.price, unit: b ? b.u : null });
