@@ -517,7 +517,7 @@ body.bm .mwrap{background:#EEF1F4}
         const pj = Object.keys(r.pj);
         if (pj.length) html += `<table class="bm-tbl"><thead><tr><th>지목</th><th class="n">3년 거래</th><th class="n">${un === 'p' ? '3.3㎡당' : '㎡당'} 중간 가격</th><th class="n">흔한 가격대</th></tr></thead><tbody>${pj.map(j => { const v = r.pj[j];
           return `<tr><td>${esc(j)}</td><td class="n">${(v[0] || 0).toLocaleString()}건</td><td class="n">${v[2] != null ? esc(BC.landPrice(v[2], un)) : '자료가 부족해요'}</td><td class="n">${v[1] != null && v[3] != null ? `${esc(BC.landPrice(v[1], un))}~${esc(BC.landPrice(v[3], un))}` : '-'}</td></tr>`; }).join('')}</tbody></table>
-          <p class="bm-src">지목별 가격은 최근 3년 일반 거래(지분거래 뺌) 기준이고, 거래가 5건보다 적으면 비워 둬요. 중간 가격 = 거래를 가격 순으로 줄 세웠을 때 한가운데 값 · 흔한 가격대 = 가장 싼 4분의 1과 가장 비싼 4분의 1을 뺀, 거래 절반이 몰린 가격 범위예요.</p>`;
+          <p class="bm-src">지목별 가격은 최근 3년 ${(f.doc.l && f.doc.l.pv) >= 2 ? '거래(지분 거래는 산 몫의 면적으로 나눠 포함)' : '일반 거래(지분거래 뺌)'} 기준이고, 거래가 5건보다 적으면 비워 둬요. 중간 가격 = 거래를 가격 순으로 줄 세웠을 때 한가운데 값 · 흔한 가격대 = 가장 싼 4분의 1과 가장 비싼 4분의 1을 뺀, 거래 절반이 몰린 가격 범위예요.</p>`;
       }
       html += `<div id="bmLand" class="bm-landlist" data-g="${esc(o.g)}" data-d="${esc(o.dong)}"><p class="bm-empty">땅 거래 목록을 불러오는 중이에요…</p></div>`;
       html += `<div class="bm-acts"><a href="${esc(SITE + 'land/?c=' + encodeURIComponent(o.g) + '&e=' + encodeURIComponent(o.dong))}" data-track="bmap_to_land">이 동네 땅 위험 신호 확인하기 ›</a>${share}</div>
@@ -559,7 +559,7 @@ body.bm .mwrap{background:#EEF1F4}
       const el = $('bmLand'); if (!el || LL !== my) return; const L = my.rows || [];
       if (!L.length) { el.innerHTML = `<p class="bm-empty">최근 ${S.yr}년${S.jm ? ' ' + esc(S.jm) : ''} 땅 거래가 없어요.</p>`; return; }
       const sm = MBL.listSum(L);
-      el.innerHTML = `<h3 class="bm-lh">땅 거래 목록 <small>최근 순 · ${sm.n.toLocaleString()}건 · ${esc(BC.fmtDate(sm.from))} ~ ${esc(BC.fmtDate(sm.to))} 계약${sm.sh ? ` · 그중 지분거래 ${sm.sh.toLocaleString()}건` : ''}</small></h3>
+      el.innerHTML = `<h3 class="bm-lh">땅 거래 목록 <small>최근 순 · ${sm.n.toLocaleString()}건 · ${esc(BC.fmtDate(sm.from))} ~ ${esc(BC.fmtDate(sm.to))} 계약${sm.sh ? ` · 그중 지분거래 ${sm.sh.toLocaleString()}건` : ''}${sm.upm != null ? ` · 3.3㎡당 가운데 ${esc(BC.won(Math.round(sm.upm)))}(${sm.un.toLocaleString()}건 기준${sm.ush ? `, 지분 ${sm.ush.toLocaleString()}건 포함` : ''})${BC.fewNote && BC.fewNote(sm.un) ? ' · ' + BC.fewNote(sm.un) : ''}` : ''}</small></h3>
         <ol class="bl-list">${L.slice(0, my.n).map(r => MBL.rowHtml('land', r)).join('')}</ol>${L.length > my.n ? `<button type="button" class="bm-more" id="bmLandMore">거래 ${Math.min(30, L.length - my.n).toLocaleString()}건 더 보기</button>` : ''}`;
       const mb = $('bmLandMore'); if (mb) mb.onclick = () => { my.n += 30; draw(); };
     }

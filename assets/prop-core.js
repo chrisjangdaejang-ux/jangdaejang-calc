@@ -54,10 +54,14 @@
     }
     return AP().lookup(P.addr, E);
   }
-  /** 필지 경계(연속지적도 — 새 서버 /vw/bound, 브이월드 키가 들어간 뒤부터) */
+  /** 필지 경계(연속지적도): ① 사용자 브라우저가 브이월드에 직접(asst-parcel vwBoundDirect — 12/26 09:18) → ② 새 서버 /vw/bound → 둘 다 없으면 null(화면은 칸 숨김) */
   async function bound(pnu, E) {
+    if (!/^\d{19}$/.test(String(pnu || ''))) return null;
+    const A = AP(); let d = null;
+    try { d = A && A.vwBoundDirect ? await A.vwBoundDirect(pnu, E) : null; } catch (e) { d = null; }
+    if (d && d.ok) return d;
     if (E && typeof E.vwBound === 'function') return E.vwBound(pnu);
-    if (typeof fetch !== 'function' || typeof window === 'undefined' || !/^\d{19}$/.test(String(pnu || ''))) return null;
+    if (typeof fetch !== 'function' || typeof window === 'undefined') return null;
     const u = WK(); if (!/^https:\/\/[a-z0-9.-]+\.workers\.dev$/.test(u)) return null;
     const ac = typeof AbortController === 'function' ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), 7000) : 0;
     try { const r = await fetch(u + '/vw/bound?pnu=' + pnu, ac ? { signal: ac.signal } : {}); return r.ok ? await r.json() : null; } catch (e) { return null; } finally { if (tm) clearTimeout(tm); }
@@ -94,9 +98,14 @@
      이 모듈이 자동으로 '이 건물 실거래'에 합쳐서 보여 줌(상세·내 비서 근거·그래프 모두). 형식(제안):
        { v, src: [출처 이름…], rows: { 필지고유번호19자리: [[거래 종류('매매'), 계약일 YYYYMMDD, 금액(만 원), 연면적㎡|null, 대지㎡|null, 층|null, 근거 코드], …] } }
      근거 코드는 연구 담당이 정함(예: 'pub' 공적 자료로 대상 확인). 추정(후보 하나로 좁힌 것)은 여기 넣지 않고 bmap e(추정 위치)로만 — 화면이 '추정 위치'로 따로 보여 줌(대표 12/26 06:27 — 덧붙임 없이 '추정 위치'만).
-     파일이 없으면(지금) 아무것도 하지 않음. */
+     data/index.json 의 txloc 칸에 그 시·군·구가 없으면(지금) 파일을 묻지도 않음. */
   async function confirmedTrades(E, code, pnu) {
     if (!E || !E.loadNR || !/^\d{5}$/.test(String(code || '')) || !/^\d{19}$/.test(String(pnu || ''))) return [];
+    /* 파일이 있는 시·군·구만 받음(없는 파일을 매번 물어 404·콘솔 오류가 나지 않게): 공개 자료 색인 data/index.json 의 txloc 칸(시·군·구 코드 목록 또는 {코드: 건수})에 있을 때만.
+       연구 담당이 txloc/{구}.json 을 만들 때 index.json 에 txloc 칸도 함께 채우면 됨 */
+    let IX = null; try { IX = E.ix || (E.ixP ? await E.ixP() : null); } catch (e) { IX = null; }
+    const TL = IX && IX.txloc, has = Array.isArray(TL) ? TL.indexOf(String(code)) >= 0 : !!(TL && typeof TL === 'object' && TL[code]);
+    if (!has) return [];
     const doc = await Promise.resolve(E.loadNR('txloc', code)).catch(() => null);
     const L = doc && doc.rows && Array.isArray(doc.rows[pnu]) ? doc.rows[pnu] : [];
     return L.filter(r => Array.isArray(r) && +r[2] > 0).map(r => ({ kind: '지번 가림 거래', loc: 'confirmed', how: String(r[6] || ''), deal: String(r[0] || '매매'), date: String(r[1]), amt: +r[2], area: +r[3] || null, land: +r[4] || null, floor: r[5] != null ? String(r[5]) : '' }));
@@ -168,7 +177,7 @@
   }
 
   /* ---------- 5. 한 번에 ---------- */
-  /** q(지번·도로명 글 또는 {xy}) → 상세 묶음. E: loadNR(공개 자료) · ixP · today · landAddrFull/landXY/vwLand/vwBound(시험) · future(미래 계획 자료 D) */
+  /** q(지번·도로명 글 또는 {xy}) → 상세 묶음. E: loadNR(공개 자료) · ixP · today · landAddrFull/landXY/vwLand/vwBound/vwKey·jsonp(시험 — 브이월드 직접 조회 가상 응답) · future(미래 계획 자료 D) */
   async function get(q, E) {
     E = E || {};
     const P = parseQ(q); if (!P) return { ok: false, why: 'parse' };

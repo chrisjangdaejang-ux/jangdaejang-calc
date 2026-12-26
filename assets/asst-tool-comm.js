@@ -56,7 +56,9 @@
     if (dong) { const dl = list.filter(d => String(d.dong || '').replace(/\s+/g, '').indexOf(dong) === 0); if (dl.length) list = dl; else return { ok: false, why: 'nomatch', value: { msg: `${dong}에는 최근 3년 상가·건물 매매 신고가 없어요 — 구 전체로 볼까요?` } }; }
     const nc = list.filter(d => d.k === 'c').length, ng = list.length - nc;
     const k = a.type === 'building' ? 'g' : a.type === 'shop' ? 'c' : ng > nc ? 'g' : 'c';
-    const L = list.filter(d => d.k === k), P = L.filter(C.plain), v = C.stat(L, 'p', 'l');
+    /* 3.3㎡당 가운데값에 쓴 거래 = bldmap-core unitRows(지도·카드와 같은 함수) — 통건물 대지면적은 지분 거래도 산 몫이라 포함, 구분상가 전용은 지분 제외(12/26 08:18) */
+    const L = list.filter(d => d.k === k), P = L.filter(C.plain), v = C.stat(L, 'p', 'l'), U = C.unitRows(L, 'p', 'l'), ush = U.filter(d => !C.plain(d)).length;
+    const unT = `${U.length}건${ush ? `(지분 ${ush}건 포함)` : ''}`, few = C.fewNote(U.length);
     const place = `${String(doc.gn || a.region || '').trim()}${dong ? ' ' + dong : ''}`.trim() || '이 지역';
     const basisT = k === 'g' ? '대지' : '전용';
     const dates = P.map(d => +d.date).filter(Boolean).sort((x, y) => x - y);
@@ -69,12 +71,12 @@
     /* 건수 기준을 지도 말풍선과 같게 보여 줌(12/26 운영 대조: 지도 역삼동 '682건 · 전용 3.3㎡당 5,044만' vs 비서 '481건') — 말풍선 건수는 그 동의 상가·건물 전체 거래(통건물·지분 포함),
        3.3㎡당 값은 거래가 많은 쪽(구분상가 일반 거래) 기준. 두 숫자를 같이 밝혀 화면끼리 같은 기준으로 읽히게 */
     const nAll = list.length;
-    const head = `${place} ${KIND_T[k]} 시세 — ${basisT} 3.3㎡당 가운데값 ${won(v)}(${KIND_T[k]} 일반 거래 ${P.length}건 기준 · ${span}) · 같은 기간 상가·건물 전체 거래 ${nAll}건(지도 말풍선 건수)`;
+    const head = `${place} ${KIND_T[k]} 시세 — ${basisT} 3.3㎡당 가운데값 ${won(v)}(${KIND_T[k]} 거래 ${unT} 기준 · ${span}${few ? ' · ' + few : ''}) · 같은 기간 상가·건물 전체 거래 ${nAll}건(지도 말풍선 건수)`;
     const other = k === 'c' ? ng : nc;
     return { ok: true,
-      value: { place, kind: k, kind_t: KIND_T[k], unit_med: Math.round(v), unit_basis: basisT, total_med: tmed != null ? Math.round(tmed) : null, n: P.length, n_all: nAll, span, other_kind_n: other, head, rows: recent.map(line), same_as_map: '지도 상가·건물 말풍선과 같은 기준' },
+      value: { place, kind: k, kind_t: KIND_T[k], unit_med: Math.round(v), unit_basis: basisT, unit_n: U.length, unit_share_n: ush, few_note: few || null, total_med: tmed != null ? Math.round(tmed) : null, n: P.length, n_all: nAll, span, other_kind_n: other, head, rows: recent.map(line), same_as_map: '지도 상가·건물 말풍선과 같은 기준' },
       tbl: { cap: `${place} ${KIND_T[k]} 최근 거래 ${recent.length}건(시세 근거)`, head: ['계약일', '동·용도', '면적', '거래가', `${basisT} 3.3㎡당`], rows: recent.map(d => { const u = C.unitPrice(d, 'p', 'l'); return [dot(d.date) + (d.flag & 1 ? ' 직거래' : ''), `${d.dong} · ${d.use || '-'}`, k === 'g' ? `대지 ${sq(d.land)}㎡ · 연면적 ${sq(d.area)}㎡` : `전용 ${sq(d.area)}㎡${d.floor != null ? ` · ${d.floor}층` : ''}`, won(d.amt), u ? won(u) : '-']; }) },
-      basis: [head, `거래가 가운데값 ${tmed != null ? won(tmed) : '-'} · 직거래 포함·지분 거래 제외 · ${k === 'g' ? '통건물은 대지면적' : '구분상가·사무실은 전용면적'} 기준(지도 말풍선과 같음)`].concat(other ? [`같은 기간 ${k === 'c' ? '통건물' : '구분상가·사무실'} 거래 ${other}건은 기준이 달라 따로 봐요`] : []),
+      basis: [head, `거래가 가운데값 ${tmed != null ? won(tmed) : '-'}(${P.length}건) · 직거래 포함·지분 거래 제외${k === 'g' ? ' · 대지 3.3㎡당은 지분 거래도 산 몫의 대지면적으로 넣음' : ''} · ${k === 'g' ? '통건물은 대지면적' : '구분상가·사무실은 전용면적'} 기준(지도 말풍선과 같음)`].concat(other ? [`같은 기간 ${k === 'c' ? '통건물' : '구분상가·사무실'} 거래 ${other}건은 기준이 달라 따로 봐요`] : []),
       asOf: `국토교통부 상업업무용 부동산 매매 실거래 · 자료 ${doc.toDay ? dot(doc.toDay) + ' 계약분' : to.slice(0, 4) + '.' + to.slice(4, 6)}까지 · 통건물 지번은 국토교통부가 가려 보여 주지 않아요`,
       assume: ['상가는 위치·층·용도에 따라 값 차이가 커요 — 가운데값은 그 지역 거래의 가운데이지 특정 호실의 값이 아니에요'],
       src: [{ t: '국토교통부 실거래가 공개시스템(상업업무용)', url: 'https://rt.molit.go.kr/' }],
