@@ -27,7 +27,7 @@ t(doc.b[0].n === '가나동 9999-9 업무시설' && doc.b[0].t[0] === '가나동
 /* 같은 함수가 모든 화면에: 공개 자료 JSON 을 읽는 화면마다 config.js 바로 뒤(데이터 읽기 전)에 nm-tidy.js, 연도 묶음(gz)도 trade-list 가 같은 함수로 */
 const read = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 for (const p of ['map/index.html', 'assistant/index.html', 'villa/index.html', 'mine/index.html', 'trades/index.html', 'parcel/index.html', 'index.html', 'oneroom/index.html', 'check/index.html'])
-  t(/assets\/nm-tidy\.js\?v=2/.test(read(p)), '화면에 nm-tidy.js: ' + p);
+  t(/assets\/nm-tidy\.js\?v=\d+/.test(read(p)), '화면에 nm-tidy.js: ' + p);
 t(read('sw.js').includes("'./assets/nm-tidy.js?v=2'"), 'sw 미리 저장');
 t(/T\.tidyDoc\(j\)/.test(read('assets/trade-list.js')), 'trade-list 연도 묶음(gz)도 정리');
 (async () => {
