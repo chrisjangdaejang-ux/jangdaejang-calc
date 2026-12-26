@@ -10,47 +10,7 @@
    켜기: 내 비서 화면(index.html)의 v2On() — 주소 ?v2=1 · 기기 jdj_v2=1 · 서버 설정 ASST_V2(기본 꺼짐, 대표 승인 뒤 켬). 시험: node tools/assistant-v2-test.js */
 (function (root) {
   'use strict';
-  /* 말에서 보유·거주 기간(개월): '2년 보유'·'3년 가지고'·'1년 6개월 보유'·'2년 거주'·'2년 살았' — 산 날짜(20xx년·20xx.)를 말한 문장의 보유는 쓰지 않음(날짜가 우선) */
-  function HOLD_RS(texts) {
-    const N = '(\\d+(?:\\.\\d+)?)\\s*년(?:\\s*(\\d{1,2})\\s*개월)?|(\\d{1,3})\\s*개월';
-    const HR = new RegExp('(?:' + N + ')\\s*(?:동안|간|째|정도)?\\s*(?:보유|가지고|갖고|소유|들고)'), RR = new RegExp('(?:' + N + ')\\s*(?:동안|간|째|정도)?\\s*(?:실\\s*)?(?:거주|살았|살고|살아|살면|살다)');
-    const mon = m => m[3] != null ? +m[3] : Math.round(+m[1] * 12) + (m[2] ? +m[2] : 0);
-    const DATE = /(?:19|20)\d{2}\s*(?:년|[.\-\/]\s*\d)/;
-    let hold = null, rs = null;
-    for (const x of texts || []) { const s = String(x || '');
-      if (hold == null) { const all = [...s.matchAll(new RegExp(HR.source, 'g'))], m = all[all.length - 1];   /* 같은 문장에 둘이면 마지막('7년 보유가 아니라 5년 보유' → 5년) */
-        if (m && !DATE.test(s)) hold = mon(m); else if (DATE.test(s) && /(샀|매수|취득|구입|산\s)/.test(s)) hold = -1; }
-      if (rs == null) { const all = [...s.matchAll(new RegExp(RR.source, 'g'))], m = all[all.length - 1]; if (m) rs = mon(m); }
-      if (hold != null && rs != null) break; }
-    return { hold: hold > 0 ? hold : null, rs };
-  }
-
-  /* 조각 입력 되묻기(대표 12/25 20:04 '가평에.' — 음성이 잘려 지역 이름만 왔는데 앞 대화 주제(청약)를 멋대로 이어 붙여 길게 답하던 것 · 사용자 점검 P1-6 '가평'만 → '철도·개발 계획 없음', P1-5 '?'만 → 아파트 표):
-     글자가 없거나(물음표·점만), 지역 이름(+ 에·에서·쪽·지역·요)만 왔으면 AI·도구를 부르지 않고 짧게 되물음(비용 0원).
-     단 앞 대화가 있고 '강남구는?'·'부산도?'처럼 은·는·도로 끝나면 앞 질문을 그 지역으로 바꿔 묻는 말이라 AI 로 넘김 */
-  function FRAG(text, B, hasPrev) {
-    const s = String(text || '').trim(), core = s.replace(/[\s.,!?~…ㆍ·"'“”‘’()\[\]]+/g, '');
-    if (!core) return { kind: 'empty' };
-    if (core.length > 14 || !B || !B.g) return null;
-    if (hasPrev && /[은는도](요)?\s*[?？]?\s*$/.test(s)) return null;
-    const name = core.replace(/(에서|에|쪽|지역|근처|은|는|도|요|이요)+$/, '');
-    if (!name || name.length < 2) return null;
-    const G = Array.isArray(B.g) ? B.g : Object.entries(B.g), SD = Array.isArray(B.sd) ? B.sd : Object.entries(B.sd || {});
-    const sdName = c => { const x = SD.find(y => String(c).indexOf(y[0]) === 0); return x ? [].concat(x[1])[0] : ''; };
-    const hit = G.filter(([c, n]) => { n = String(n || '').replace(/\s+/g, ''); const sh = n.replace(/(특별자치시|특별자치도|광역시|특별시|시|군|구)$/, ''); return n === name || (sh.length >= 2 && sh === name); });
-    if (hit.length) { const [c, n] = hit[0], sdn = sdName(c); return { kind: 'region', name: String(n), full: (hit.length === 1 && sdn ? sdn + ' ' : '') + String(n), many: hit.length > 1 }; }
-    const sd = SD.find(([c, ns]) => [].concat(ns).some(x => String(x).replace(/\s+/g, '') === name));
-    if (sd) return { kind: 'region', name: [].concat(sd[1])[1] || [].concat(sd[1])[0], full: [].concat(sd[1])[0], sido: 1 };
-    return null;
-  }
-  function fragMsg(f) {
-    if (f.kind === 'empty') return { who: 'bot', hy: { kind: 'ask', v2: 1, frag: 1, t: '무엇이 궁금하신지 한 줄로 적어 주세요.', why: '예: "가평 전원주택 짓는 비용", "강남구 아파트 시세", "전세 보증금 안전할까", "집 살 때 세금"', quick: [['강남구 아파트 시세 알려 줘', '아파트 시세'], ['전세 보증금 안전한지 봐 줘', '전세 안전'], ['집 살 때 세금 얼마야?', '살 때 세금']] } };
-    const n = f.name, nm = f.sido ? n : n;
-    const land = !f.sido && /군$/.test(n);
-    const q = land ? [[`${n}에 전원주택 지으려면 얼마 필요해?`, '전원주택 짓는 비용'], [`${n} 땅값 시세 알려 줘`, '땅값'], [`${n} 아파트 시세 알려 줘`, '아파트 시세'], [`${n} 청약 일정 알려 줘`, '청약']]
-      : [[`${n} 아파트 시세 알려 줘`, '아파트 시세'], [`${n} 전세 시세 알려 줘`, '전세 시세'], [`${n} 빌라·단독 시세 알려 줘`, '빌라·단독 시세'], [`${n} 개발·교통 계획 알려 줘`, '개발·교통 계획']];
-    return { who: 'bot', hy: { kind: 'ask', v2: 1, frag: 1, t: `${f.full || nm}에서 무엇을 알아볼까요?`, why: `예: ${q.map(x => x[1]).join(', ')} — 아래 단추를 누르거나 이어서 적어 주세요.`, quick: q } };
-  }
+  /* 보유·거주 기간 읽기(HOLD_RS)는 도구 공용 assets/assistant-tools.js 로, 조각 입력 되묻기(FRAG — v1 규칙)는 assistant-hybrid.js 로 옮김(12/26 v2·v1 분리) */
   const TL_ = o => (o && o.TL) || root.JDJ_ATOOLS || (typeof require === 'function' ? require('./assistant-tools.js') : null);
 
   /* 도구 계약 — 결과를 크게 바꾸는 입력(AI 가 사용자 말에서 찾지 못해 비워 둔 것). 사용자가 '대충'을 원하면 AI 가 assume(가정 한 줄)을 넣어 부르므로 그때는 계산 */
@@ -403,7 +363,7 @@
           else if (L) { args.jibun = (L.san ? '산 ' : '') + L.main + (L.sub ? '-' + L.sub : ''); if (!args.dong) args.dong = L.dong; } else if (!/\d/.test(String(args.jibun || ''))) delete args.jibun; }
         /* 양도세 보유·거주 기간은 사용자 말 그대로(12/25 사용자 점검 P0 '10억에 사서 15억에 팔아, 1주택이고 2년 보유 2년 거주' → AI 가 산 날 '2024-12' 를 지어내 그달 말일로 1년 11개월·60% 세율):
            사용자가 산 날(연도)을 말하지 않고 'n년 보유'만 말했으면 hold_months 로(도구가 판 날 기준 정확히), 'n년 거주'는 rs_months 로. 이번 말 → 앞 말 순으로 가장 최근 값 */
-        if (name === 'transfer_tax') { const TX = HOLD_RS([t].concat(uAll.slice().reverse()));
+        if (name === 'transfer_tax') { const ATH = (T && T.HOLD_RS) ? T : (root.JDJ_ATOOLS || (typeof require === 'function' ? require('./assistant-tools.js') : {})), TX = ATH.HOLD_RS([t].concat(uAll.slice().reverse()));
           if (TX.hold != null) { args.hold_months = TX.hold; delete args.acq; }
           if (TX.rs != null) { args.rs_months = TX.rs; delete args.live; } }
         /* 공용 인자 검증(대표 12/26 '도구 인자는 공용 검증 함수 하나로' · #333 HOLD P0 '토지 필요경비 1천→2천 정정해도 카드 세액 불변'):
@@ -561,7 +521,7 @@
     }
     return { handle, contract, tidy };
   }
-  const API = { create, contract, tidy, denyStrip, mask, NEED, ROUGH, FRAG, fragMsg, HOLD_RS };
+  const API = { create, contract, tidy, denyStrip, mask, NEED, ROUGH };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ASST_V2 = API;
 })(typeof window !== 'undefined' ? window : globalThis);
