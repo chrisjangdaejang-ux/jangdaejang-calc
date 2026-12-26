@@ -128,11 +128,18 @@
     var CR = root.JDJ_CYRATE, rt = CR && RT ? CR.rateOf(RT, x.no) : null;   /* 1순위 평균 경쟁률(data/chungyak/rates.json — assets/cy-rate.js, AI 비서와 같은 함수) */
     var s = stOf(x, t), dd = dday(x, t), d = dates(x), pr = priceRange(x), nr = nearTxt(P && P[x.no]);
     var sch = [];
+    if (x.pb) sch.push('모집공고 <b>' + md(x.pb) + '</b>');
     if (arr(x.sp)[0]) sch.push('특별공급 <b>' + md(x.sp[0]) + '</b>');
     if (arr(x.r1)[0]) sch.push('1순위 <b>' + md(x.r1[0]) + (x.r1[1] && x.r1[1] !== x.r1[0] ? '~' + md(x.r1[1]) : '') + '</b>');
     else if (d.b) sch.push('접수 <b>' + md(d.b) + (d.e && d.e !== d.b ? '~' + md(d.e) : '') + '</b>');
+    if (arr(x.r2)[0]) sch.push('2순위 <b>' + md(x.r2[0]) + '</b>');
     if (x.pw) sch.push('발표 <b>' + md(x.pw) + '</b>');
     if (d.c0) sch.push('계약 <b>' + md(d.c0) + (d.c1 && d.c1 !== d.c0 ? '~' + md(d.c1) : '') + '</b>');
+    if (x.mv && String(x.mv).length >= 6) sch.push('입주예정 <b>' + String(x.mv).slice(0, 4) + '.' + (+String(x.mv).slice(4, 6)) + '</b>');
+    var spRow = RT && RT.rows && RT.rows[String(x.no || '')];
+    var spRatio = spRow && +spRow.sp_sup > 0 && +spRow.sp_req >= 0 ? (+spRow.sp_req / +spRow.sp_sup) : (x.sp_rate && x.sp_rate.sup > 0 ? (+x.sp_rate.req / +x.sp_rate.sup) : null);
+    var spReq = spRow && +spRow.sp_sup > 0 ? +spRow.sp_req : (x.sp_rate ? +x.sp_rate.req : 0);
+    var spSup = spRow && +spRow.sp_sup > 0 ? +spRow.sp_sup : (x.sp_rate ? +x.sp_rate.sup : 0);
     var flags = (x.f || []).filter(function (f) { return /투기과열|조정대상|분양가상한제|토지임대부/.test(f); }).slice(0, 2);
     var href = x.lh ? x.u : x.no + '/';
     return '<li class="cyl-c" data-st="' + s + '" data-no="' + esc(x.no) + '">'
@@ -142,10 +149,12 @@
       /* 지역이 비어 있는 공고(LH 매입임대 등)에 '· 매입임대'처럼 앞에 점만 남던 것 — 있는 칸만 이어 붙임(사용자 점검 12/26) */
       + '<div class="cyl-loc">' + [esc(((x.sd || '') + ' ' + (x.g || '')).trim()), x.hh ? fmt(x.hh) + '세대' : '', x.kind && x.lh ? esc(x.kind) : ''].filter(Boolean).join(' · ') + '</div>'
       + (sch.length ? '<div class="cyl-sch">' + sch.join('<i>·</i>') + '</div>' : '')
+      + (spRatio != null ? '<div class="cyl-pr cyl-sprate">전체 특별공급 경쟁률 <b>' + spRatio.toFixed(1) + '대 1</b><small>특별공급 전체 접수 ' + fmt(spReq) + '건 ÷ 전체 공급 ' + fmt(spSup) + '세대 (유형별 단순 평균 아님)</small></div>' : '')
       + (rt ? '<div class="cyl-pr cyl-rate">1순위 평균 경쟁률 <b>' + rt.ratio.toFixed(2) + '대 1</b><small>1순위 접수 ' + fmt(rt.req) + '건 ÷ 일반공급 ' + fmt(rt.sup) + '세대 · 청약홈 경쟁률' + (rt.at ? ' · ' + esc(dot(rt.at.replace(/-/g, ''))) + ' 확인' : '') + '</small></div>' : '')
       + (pr ? '<div class="cyl-pr">분양가 <b>' + won(pr.lo) + (pr.hi !== pr.lo ? '~' + won(pr.hi) : '') + '원</b><small>주택형별 최고 분양가 기준</small></div>' : '')
       + (nr ? '<div class="cyl-near' + (nr.tier == null ? ' na' : ' t' + nr.tier) + '">' + esc(nr.t) + '</div>' : '')
       + '<div class="cyl-act">' + (events(x).length ? '<button type="button" class="cyl-ics" data-ics="' + esc(x.no) + '">내 달력에 추가</button>' : '')
+      + (x.u ? '<a class="cyl-orig" href="' + esc(x.u) + '" target="_blank" rel="noopener">모집공고 원문 보기 ↗</a>' : '')
       + (x.lh ? '' : '<a class="cyl-go" href="' + esc(x.no) + '/">일정·분양가 자세히</a>') + '</div></li>';
   }
   function download(name, text) {
@@ -160,7 +169,7 @@
   var SITE = JB.SITE;
   function mount(el, opt) {
     opt = opt || {};
-    var DATA = opt.data, t = ymd(opt.today), rows = [], P = {}, RT = null, F = { sd: '', st: '', sort: 'due', view: 'list', y: +t.slice(0, 4), m: +t.slice(4, 6), day: t };
+    var DATA = opt.data, t = ymd(opt.today), rows = [], P = {}, RT = null, LOAD_ST = 'ok', F = { sd: '', st: '', sort: 'due', view: 'list', y: +t.slice(0, 4), m: +t.slice(4, 6), day: t };
     var lhOn = LH_ENABLED || /[?&]preview=lh\b/.test((root.location && root.location.search) || '');
     function vis() {
       return rows.filter(function (x) { var s = stOf(x, t); return (!F.sd || x.sd === F.sd) && (F.st === 'all' ? true : F.st ? (F.st === 'rent' ? x.rent : s === F.st) : s !== 'done'); });
@@ -171,7 +180,9 @@
       return Object.keys(c).map(function (k) { var n = k === '' || k === 'all' ? '' : ' ' + rows.filter(function (x) { return (!F.sd || x.sd === F.sd) && (k === 'rent' ? x.rent : stOf(x, t) === k); }).length; return '<button type="button" data-st="' + k + '" class="' + (F.st === k ? 'on' : '') + '">' + c[k] + n + '</button>'; }).join('');
     }
     function list(v) {
-      if (!v.length) return '<p class="cyl-empty">' + (F.sd ? esc(F.sd) + '에는 ' : '') + '조건에 맞는 공고가 없어요. 위에서 다른 상태나 지역을 골라 보세요.</p>';
+      if (LOAD_ST === 'err') return '<div class="cyl-empty" data-st-kind="error"><b>공고 자료를 불러오지 못했어요</b>일시적인 통신 오류로 목록을 가져오지 못했어요. 잠시 뒤 다시 시도해 주세요.<br><button type="button" data-retry="1">다시 불러오기</button></div>';
+      if (LOAD_ST === 'pending') return '<div class="cyl-empty" data-st-kind="unreleased"><b>공고 자료가 아직 공개되지 않았어요</b>청약홈 공개 자료가 반영되면 자동으로 보여 드려요.</div>';
+      if (!v.length) return '<p class="cyl-empty" data-st-kind="zero"><b>조건에 맞는 공고 0건</b>' + (F.sd ? esc(F.sd) + '에는 ' : '') + '선택한 조건의 공고가 없어요. 위에서 다른 상태나 지역을 골라 보세요.</p>';
       return '<ol class="cyl">' + sortRows(v, F.sort, t).map(function (x) { return card(x, t, P, RT); }).join('') + '</ol>';
     }
     function cal(v) {
@@ -202,11 +213,12 @@
         + (F.view === 'list' ? '<div class="cyl-seg" role="group" aria-label="순서"><button type="button" data-sort="due" class="' + (F.sort === 'due' ? 'on' : '') + '">마감 임박 순</button><button type="button" data-sort="new" class="' + (F.sort === 'new' ? 'on' : '') + '">최신 공고 순</button></div>' : '') + '</div>'
         + '<div class="cyl-chips">' + chips() + '</div>'
         + '<p class="cyl-cnt">' + (F.view === 'list' ? '공고 <b>' + v.length + '</b>곳' : '이 달 일정') + ' · 오늘 ' + dot(t) + ' 기준</p>'
-        + '<a class="cyl-adc" href="' + SITE + 'bunyang/check/" data-track="cy_to_adcheck" style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;margin:0 0 12px;padding:10px 14px;border:1px solid #D4D1F5;border-radius:14px;background:#F5F8FF;color:#191F28;text-decoration:none;font-size:15px;line-height:1.45;word-break:keep-all"><span><b>분양 문자·카톡을 받았나요?</b> 받은 분양 광고 확인하기 — 가격·잔금 유예·실거주 문구를 공개 자료와 맞춰 봐요</span><span aria-hidden="true" style="color:#4338CA;font-weight:800">›</span></a>'
+        + '<a class="cyl-adc" href="' + SITE + 'bunyang/check/" data-track="cy_to_adcheck"><span><b>분양 문자·카톡을 받았나요?</b> 받은 분양 광고 확인하기 — 가격·잔금 유예·실거주 문구를 공개 자료와 맞춰 봐요</span><span aria-hidden="true" class="cyl-adc-go">›</span></a>'
         + (F.view === 'list' ? list(v) : cal(v));
       el.querySelectorAll('[data-st]').forEach(function (b) { if (b.tagName === 'BUTTON') b.onclick = function () { F.st = b.dataset.st; draw(); }; });
       el.querySelectorAll('[data-view]').forEach(function (b) { b.onclick = function () { F.view = b.dataset.view; draw(); }; });
       el.querySelectorAll('[data-sort]').forEach(function (b) { b.onclick = function () { F.sort = b.dataset.sort; draw(); }; });
+      el.querySelectorAll('[data-retry]').forEach(function (b) { b.onclick = function () { mount(el, opt); }; });
       el.querySelectorAll('td[data-day]').forEach(function (td) { td.onclick = function (ev) { if (ev.target.closest('a')) return; F.day = td.dataset.day; draw(); var d = el.querySelector('.cyl-day'); if (d && d.scrollIntoView) d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }; });
       el.querySelectorAll('[data-mv]').forEach(function (b) { b.onclick = function () { F.m += +b.dataset.mv; if (F.m < 1) { F.m = 12; F.y--; } if (F.m > 12) { F.m = 1; F.y++; } draw(); }; });
       var sel = el.querySelector('[data-f="sd"]'); if (sel) sel.onchange = function () { F.sd = sel.value; draw(); };
@@ -221,11 +233,13 @@
     var get = function (u) { return fetch(u).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };
     return Promise.all([get(opt.notices || 'notices.json'), DATA ? get(DATA + 'data/chungyak/price.json') : null, lhOn && DATA ? get(DATA + 'data/lh/notices.json') : null, DATA ? get(DATA + 'data/chungyak/rates.json') : null, rateJs()]).then(function (r) {
       RT = r[3] || null;
+      if (r[0] === null) LOAD_ST = 'err';
+      else if (!(r[0].rows && r[0].rows.length)) LOAD_ST = 'pending';
       rows = ((r[0] && r[0].rows) || []).slice();
       P = (r[1] && r[1].rows) || {};
       rows.forEach(function (x) { if (!x.ct && P[x.no] && P[x.no].ct) x.ct = P[x.no].ct; });   // 계약일: 공고 자료에 없으면 분양가 분석 자료의 계약일
       if (r[2]) rows = rows.concat(fromLH(r[2]));
-      if (rows.length) draw();
+      if (rows.length) { LOAD_ST = 'ok'; draw(); }
       return rows.length;
     });
   }
