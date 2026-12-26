@@ -903,13 +903,13 @@
     const [, r0, d0] = brkOf(BRACKETS, R.base), add = R.heavy || 0;
     const gen = fw(R.base) + ' × ' + pc(r0 + add) + ' − 누진공제 ' + fw(d0);
     const rheavy = (R.rules || []).find(id => /^heavy/.test(id));
-    const hLaw = !add ? '' : R.fileRule && p.fileAfter2027 === true ? ', 개정 소득세법 부칙 제14조 제2항' : rheavy ? ', 제104조 제8항(한시 완화 — 대상 주택 시행령 위임)' : ', 제104조 제7항(중과)';
+    const hLaw = !add ? '' : R.fileRule && R.heavy === R.fileRule.eased ? ', 개정 소득세법 부칙 제14조 제2항(2027년 이후 신고)' : rheavy ? ', 제104조 제8항(한시 완화 — 대상 주택 시행령 위임)' : ', 제104조 제7항(중과)';
     const sf = R.kind === 'short70' || R.kind === 'short60' ? fw(R.base) + ' × ' + (R.kind === 'short70' ? '70%' : '60%') + (add ? ' 와 ' + gen + ' 중 큰 것' : '') : gen;
     S.push({ k: '산출세액(' + R.rateText + ')', v: R.tax, op: '=', f: sf + (add ? ' (기본세율 ' + pc(r0) + ' + 중과 ' + Math.round(add * 100) + '%p)' : ''),
       law: L + (R.kind === 'basic' ? '제55조 제1항' : '제104조 제1항 ' + (R.kind === 'short70' ? '제3호' : '제2호')) + hLaw });
     S.push({ k: '감면·세액공제', v: 0, op: '−', f: '넣은 조건에 해당하는 감면 없음(지방 이주 감면 등은 세무사 확인)', law: '조세특례제한법' });
     S.push({ k: '지방소득세(10%)', v: R.local, op: '+', f: fw(R.tax) + ' × 10%', law: '지방세법 제103조의3' });
-    S.push({ k: '납부할 세금', v: R.total, op: '=', f: fw(R.tax) + ' + ' + fw(R.local), law: '' });
+    S.push({ k: '납부할 세금', v: R.total, op: '=', f: fw(R.tax) + ' + ' + fw(R.local) + ' = ' + R.total.toLocaleString('ko-KR') + '원', law: '' });
     if (R.alt) S.push({ k: '참고: ' + R.alt.label, v: R.alt.total, op: '', f: '중과 +' + Math.round(R.alt.heavy * 100) + '%p로 계산 — 위 금액보다 ' + fw(R.alt.diff) + ' 적어요', law: '개정 소득세법(법률 제22151호) 부칙 제14조 제2항' });
     return S;
   }
@@ -960,7 +960,7 @@
     if (r.capCut) S.push({ k: '세부담상한 넘는 부분', v: r.capCut, op: '−', f: '작년 재산세+종부세의 150% 초과분', law: L + '제10조' });
     S.push({ k: '종합부동산세', v: r.tax, op: '=', f: fw(r.calc) + ' − ' + fw(r.propDed) + (r.one ? ' − ' + fw(r.credit) : '') + (r.capCut ? ' − ' + fw(r.capCut) : ''), law: '' });
     S.push({ k: '농어촌특별세(20%)', v: r.farm, op: '+', f: fw(r.tax) + ' × 20%', law: '농어촌특별세법 제5조 제1항 제8호' });
-    S.push({ k: '납부할 세금', v: r.total, op: '=', f: fw(r.tax) + ' + ' + fw(r.farm), law: '' });
+    S.push({ k: '납부할 세금', v: r.total, op: '=', f: fw(r.tax) + ' + ' + fw(r.farm) + ' = ' + r.total.toLocaleString('ko-KR') + '원', law: '' });
     if (r.alt) S.push({ k: '참고: ' + r.alt.label, v: r.alt.total, op: '', f: '세액공제 거주 기간을 보유 기간과 같게 넣으면', law: L + '제9조 제8항' });
     if (r.fmrAlt) S.push({ k: '참고: 공정시장가액비율 ' + Math.round(r.fmrAlt.fmr * 100) + '%라면', v: r.fmrAlt.total, op: '', f: '시행령(미발표)으로 70~100% 안에서 정해져요', law: L + '제8조 제1항' });
     return S;

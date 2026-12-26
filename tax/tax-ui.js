@@ -482,13 +482,12 @@
         const amt = x => x.total > 0 ? (x.lowerBound ? '적어도 ' : '약 ') + krw(x.total) : '종부세 없음';
         const rows = one ? [['실제로 살면 (공제 14억)', T.compTax(Object.assign({ year: 2027, resident: true, residYears: ry }, o))], ['안 살면 (14억 넘을 때 공제 12억)', T.compTax(Object.assign({ year: 2027, resident: false, residYears: 0 }, o))]]
           : [[n + '주택 · 사는 집 없음 (공제 4억)', T.compTax(Object.assign({ year: 2027 }, o))], [n + '주택 · 1번 집에 살면', T.compTax(Object.assign({ year: 2027, residPrice: prices[0] }, o))]];
-        const show = rows.find(([, x]) => x.total > 0);
         nx = '<div class="nx27" style="margin-top:12px;padding:14px 16px;border:1px solid rgba(127,127,127,.35);border-radius:14px"><div class="lbl" style="margin-bottom:6px">2027년 종부세는 이렇게 달라져요 (' + T.REFORM.note.replace('국회 본회의 통과', '국회 통과') + ')</div>' +
           table(rows.map(([k, x]) => [k, amt(x)])) +
           ul([one ? '2027년분부터 1주택은 공시가격 14억 원을 넘을 때만 종부세를 내요. 넘으면 실제로 사는 집은 14억 원, 안 사는 집은 12억 원을 빼고 계산해요(종합부동산세법 제7조·제8조).' : '2027년분부터 다주택은 공시가격 합계 9억 원을 넘을 때만 내고, 넘으면 4억 원 + 5억 원 × (실제로 사는 집 값 ÷ 합계)를 빼요(종합부동산세법 제8조).',
             '세율은 과세표준 6억~12억 원 구간이 1.0%에서 1.3%로 오르고, 2주택 이하 최고세율 3.5%(2028년부터 모든 주택 0.5~5.0% 하나의 표)예요. 1주택 세액공제는 나이 + 보유·거주 기간 중 큰 것(2028년부터 거주 기간만), 금액은 800만 원(2028년부터 600만 원)까지예요.',
             '공정시장가액비율은 시행령(아직 안 나옴)으로 70~100% 안에서 정해져, 법이 정한 최저 70%로 넣었어요 — 그래서 \'적어도 이만큼\'이에요.']) +
-          (show ? '<details class="how"><summary>2027년분 ' + HOW + ' — ' + esc(show[0]) + '</summary>' + stepsH(T.cptSteps(show[1])) + ul(show[1].notes) + '</details>' : '') + '</div>';
+          rows.filter(([, x]) => x.total > 0).map(([k, x]) => '<details class="how"><summary>2027년분 ' + HOW + ' — ' + esc(k) + '</summary>' + stepsH(T.cptSteps(x)) + ul(x.notes) + '</details>').join('') + '</div>';   // 갈래마다 계산 과정(#742 A: 사는 집 있을 때 공제 4억+5억×비율도 줄로)
       }
       $('cRes').innerHTML = (r.base > 0
         ? '<div class="lbl">' + (corp ? '법인' : one ? '1세대1주택' : n + '주택') + ' · 공시가격 합계 ' + krw(r.sum) + '의 2026년 종부세 (농어촌특별세 포함)</div><div class="big">' + krw(r.total) + '</div>' +
