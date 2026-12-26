@@ -30,5 +30,18 @@ const run = async (tool, args) => { const c = { id: 'x', tool, args }, ck = AT.c
   }
   r = await run('comp_tax', { price: 200000, joint: 'y' });
   check('F: 2026년분 공동명의는 지금 법대로 각 9억', r.ok && r.value.joint.ded === 90000);
+  /* 재검증(#742 12:03Z) G·I·J */
+  r = await run('comp_tax', { prices: '50000,100000', year: 2027, resid_idx: 2 });
+  check('G: 5억·10억 2주택, 10억 집 거주 → 2,570,254원(엔진 명시 입력과 같음)', r.ok && r.value.total_won === 2570254 && r.value.total_won === T.compTax({ prices: [5e8, 10e8], year: 2027, residPrice: 10e8 }).total, r.value && r.value.total_won);
+  r = await run('comp_tax', { prices: '50000,100000', year: 2027, resid_idx: 3 });
+  check('I: 없는 집 번호(3) → 사는 집 없음으로 바꾸지 않고 다시 물음', !r.ok && r.why === 'need' && /2채인데 3번째/.test(r.ask.t), r);
+  for (const [res, ded] of [['y', '14억'], ['n', '12억']]) {
+    r = await run('comp_tax', { price: 200000, year: 2027, joint: 'y', resident: res });
+    check('J: 2027 공동명의 근거 문구가 조건에 맞게(' + ded + ' 공제·각자 ' + (res === 'y' ? '9억' : '6억') + ')', r.ok && r.basis.some(b => b.indexOf('1세대 1주택 특례(공동명의 신청 시, ' + ded + ' 원 공제') >= 0) && !r.basis.some(b => /각자 9억 공제가/.test(b) && res === 'n'), r.basis);
+  }
+  r = await run('comp_tax', { price: 400000, year: 2028, resident: 'y', age: 50, years: 15, resid_years: 1 });
+  check('J: 계산표에 나이·보유 기간·실제로 산 기간이 보임', r.value.calcView.inputs.some(x => x.label === '실제로 산 기간' && x.value === '1년') && r.value.calcView.inputs.some(x => x.label === '나이 · 보유 기간'));
+  r = await run('transfer_tax', { acq: '2020-01-01', acqp: 50000, salep: 80000, hh: 2, rs_months: 0, code: '11680', gu: '강남구', sale_date: '2026-10-15', exp: 0, file_after: 'y', related: 'n', share: 50 });
+  check('J: 양도세 계산표에 신고 시점·특수관계인·지분이 보임', ['신고 시점', '가족 등 특수관계인에게 양도', '내 지분'].every(k => r.value.calcView.inputs.some(x => x.label === k)), r.value.calcView.inputs);
   console.log(`tax-tool-742-test: ${pass} 통과, ${fail} 실패`); process.exitCode = fail ? 1 : 0;
 })();

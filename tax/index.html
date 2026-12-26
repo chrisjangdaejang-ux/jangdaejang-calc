@@ -474,6 +474,11 @@ table.calc.steps td{vertical-align:top;border-bottom:1px solid var(--line)}table
       <div class="box"><input id="cPrev" class="money" inputmode="numeric" autocomplete="off" placeholder="모르면 비워 두세요" aria-label="작년 재산세+종부세(만 원)"><span>만 원</span></div>
       <div class="help">올해 재산세+종부세가 작년의 150%를 넘으면 넘는 만큼 빼 줘요(세부담상한). 재산세는 도시지역분·지방교육세를 뺀 본세, 종부세는 농어촌특별세를 뺀 금액이에요. 비워 두시면 상한 없이 계산해요.</div>
     </div>
+    <!-- 집 목록 질문(data-q="list")과 같은 화면: 2채 이상이면 실제로 사는 집 — 공유 주소 칸 순서가 바뀌지 않게 맨 뒤 쪽에 둠 -->
+    <div class="wq" data-q="list" hidden><div id="cResW" hidden>
+      <div class="fl"><label for="cResIdx">이 가운데 실제로 사는 집 (2027년분부터 공제에 쓰여요)</label><select id="cResIdx" class="s"><option value="">모름 — 집마다 조건별로 보여 드려요</option><option value="0">사는 집 없음</option></select></div>
+      <div class="help">2027년분부터 다주택은 4억 원 + 5억 원 × (실제로 사는 집 공시가격 ÷ 합계)를 빼요. 그래서 어느 집에 사느냐에 따라 세금이 달라져요.</div>
+    </div></div>
     <!-- 나이·보유 기간 질문과 같은 화면(data-q="age")에 함께 보여요. 공유 주소의 칸 순서가 바뀌지 않게 맨 뒤에 둠 -->
     <div class="wq" data-q="age" hidden>
       <div class="fl"><label for="cResid">그중 실제로 산 기간 (선택 · 2027년분 계산용)</label><div class="box"><input id="cResid" inputmode="numeric" autocomplete="off" placeholder="모르면 비워 두세요"><span>년</span></div></div>

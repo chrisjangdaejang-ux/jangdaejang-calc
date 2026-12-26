@@ -171,7 +171,7 @@
     const pill = r.exempt === 'full' ? '<span class="pill ok">비과세</span>' : r.exempt === 'partial' ? '<span class="pill mid">비과세 · 12억 초과분만 과세</span>'
       : r.heavy ? '<span class="pill no">다주택 중과 +' + r.heavy * 100 + '%p</span>' : '<span class="pill mid">과세</span>';
     const cp = { salePrice: h.price, acqPrice: h.acqPrice, expenses: h.expenses, saleDate, expNote: h.expEst ? window.JDJ_EXPEST.note(h.expEst) : '' };
-    $('cgtRes').innerHTML =
+    $('cgtRes').innerHTML = (r.alt ? '<p class="cond" style="margin:0 0 8px;font-weight:800;color:#B45309">조건별 결과 — 신고 시점을 몰라 두 경우로 계산했어요: 2026년 안에 신고 ' + krw(r.total) + ' · 2027년 1월 1일 이후 신고 ' + krw(r.alt.total) + '</p>' : '') +
       '<div class="lbl">' + dKo(saleDate) + '에 ' + krw(h.price) + '에 팔면 예상 세금 (지방소득세 포함)</div>' +
       '<div class="big">' + krw(r.total) + '</div>' + pill +
       (r.alt ? '<p class="alt" style="margin:8px 0 0;font-size:15px">신고 시점을 모르셔서 2026년 안에 신고하는 경우로 계산했어요. <b>' + esc(r.alt.label) + ' ' + krw(r.alt.total) + '</b>(' + krw(r.alt.diff) + ' 적어요).</p>' : r.fileRule ? '<p class="alt" style="margin:8px 0 0;font-size:15px">' + (r.heavy === r.fileRule.eased ? '2027년 이후 신고로 계산했어요(중과 +' + Math.round(r.heavy * 100) + '%p). 2026년 안에 신고하면 더 많아져요.' : '2026년 안에 신고하는 경우로 계산했어요. 2027년 1월 1일 이후에 신고하면 중과가 줄어요.') + '</p>' : '') +
@@ -452,6 +452,9 @@
     rows.forEach((r, i) => { r.querySelector('b').textContent = (i + 1) + '번'; r.querySelector('button').hidden = rows.length <= 1; });
     $('cAdd').hidden = rows.length >= 10;
     const p = cPrices();
+    const sel = $('cResIdx'); if (sel) { const keep = sel.value, nn = rows.length;   // 실제로 사는 집(2채 이상일 때만)
+      sel.innerHTML = '<option value="">모름 — 집마다 조건별로 보여 드려요</option><option value="0">사는 집 없음</option>' + rows.map((_, i) => '<option value="' + (i + 1) + '">' + (i + 1) + '번 집</option>').join('');
+      sel.value = [...sel.options].some(o => o.value === keep) ? keep : ''; $('cResW').hidden = nn < 2; }
     $('cSum').innerHTML = p.length ? '합계 <b>' + krw(p.reduce((s, x) => s + x, 0)) + '</b> · ' + p.length + '채' + (p.length >= 3 ? ' (3주택 이상 세율)' : '') : '';
   }
   cRow(); $('cAdd').addEventListener('click', () => cRow());
@@ -488,20 +491,24 @@
       if (!corp) {
         const o = { prices, one, age: num($('cAge')), years: num($('cYears')) }, ry = String($('cResid').value || '').trim() === '' ? undefined : num($('cResid'));
         const amt = x => x.total > 0 ? (x.lowerBound ? '적어도 ' : '약 ') + krw(x.total) : '종부세 없음';
-        const rows = one ? [['실제로 살면 (공제 14억)', T.compTax(Object.assign({ year: 2027, resident: true, residYears: ry }, o))], ['안 살면 (14억 넘을 때 공제 12억)', T.compTax(Object.assign({ year: 2027, resident: false, residYears: 0 }, o))]]
-          : [[n + '주택 · 사는 집 없음 (공제 4억)', T.compTax(Object.assign({ year: 2027 }, o))], [n + '주택 · 1번 집에 살면', T.compTax(Object.assign({ year: 2027, residPrice: prices[0] }, o))]];
-        nx = '<div class="nx27" style="margin-top:12px;padding:14px 16px;border:1px solid rgba(127,127,127,.35);border-radius:14px"><div class="lbl" style="margin-bottom:6px">2027년 종부세는 이렇게 달라져요 (' + T.REFORM.note.replace('국회 본회의 통과', '국회 통과') + ')</div>' +
-          table(rows.map(([k, x]) => [k, amt(x)])) +
+        /* 갈래(조건): 1주택 = 실제로 살면·안 살면 / 다주택 = '실제로 사는 집' 칸 값(모르면 사는 집 없음 + 집마다 — ChatGPT #742 G: 2번 집에 살 때도 같은 금액) */
+        const rv = $('cResIdx') ? $('cResIdx').value : '', ri = rv === '' ? null : +rv;
+        const conds = one ? [['실제로 살면 (공제 14억)', { resident: true, residYears: ry }], ['안 살면 (14억 넘을 때 공제 12억)', { resident: false, residYears: 0 }]]
+          : ri != null && ri <= n ? [[ri ? n + '주택 · ' + ri + '번 집(' + krw(prices[ri - 1]) + ')에 살면' : n + '주택 · 사는 집 없음 (공제 4억)', { residPrice: ri ? prices[ri - 1] : 0 }]]
+          : [[n + '주택 · 사는 집 없음 (공제 4억)', { residPrice: 0 }]].concat(prices.map((pr, k) => [n + '주택 · ' + (k + 1) + '번 집(' + krw(pr) + ')에 살면', { residPrice: pr }]));
+        const multi = conds.length > 1, CH = multi ? '<p class="cond" style="margin:0 0 8px;font-weight:800;color:#B45309">조건별 결과 — ' + (one ? '실제로 사는지' : '어느 집에 사는지') + ' 몰라 경우마다 계산했어요. ' + (one ? '' : '위 입력의 [실제로 사는 집]을 고르면 한 가지로 계산해요.') + '</p>' : '';
+        const calcY = y => conds.map(([k, c]) => [k, T.compTax(Object.assign({}, o, { year: y }, c))]);
+        const rows = calcY(2027), rows8 = calcY(2028);
+        const block = (y, rs) => table(rs.map(([k, x]) => [k, amt(x)])) + rs.filter(([, x]) => x.total > 0).map(([k, x]) => '<details class="how"><summary>' + y + '년분 ' + HOW + ' — ' + esc(k) + '</summary>' + stepsH(T.cptSteps(x)) + ul(x.notes) + '</details>').join('');
+        nx = '<div class="nx27" style="margin-top:12px;padding:14px 16px;border:1px solid rgba(127,127,127,.35);border-radius:14px"><div class="lbl" style="margin-bottom:6px">2027년 종부세는 이렇게 달라져요 (' + T.REFORM.note.replace('국회 본회의 통과', '국회 통과') + ')</div>' + CH +
+          block(2027, rows) +
           ul([one ? '2027년분부터 1주택은 공시가격 14억 원을 넘을 때만 종부세를 내요. 넘으면 실제로 사는 집은 14억 원, 안 사는 집은 12억 원을 빼고 계산해요(종합부동산세법 제7조·제8조).' : '2027년분부터 다주택은 공시가격 합계 9억 원을 넘을 때만 내고, 넘으면 4억 원 + 5억 원 × (실제로 사는 집 값 ÷ 합계)를 빼요(종합부동산세법 제8조).',
             '세율은 과세표준 6억~12억 원 구간이 1.0%에서 1.3%로 오르고, 2주택 이하 최고세율 3.5%(2028년부터 모든 주택 0.5~5.0% 하나의 표)예요. 1주택 세액공제는 나이 + 보유·거주 기간 중 큰 것(2028년부터 거주 기간만), 금액은 800만 원(2028년부터 600만 원)까지예요.',
-            '공정시장가액비율은 시행령(아직 안 나옴)으로 70~100% 안에서 정해져, 법이 정한 최저 70%로 넣었어요 — 그래서 \'적어도 이만큼\'이에요.']) +
-          rows.filter(([, x]) => x.total > 0).map(([k, x]) => '<details class="how"><summary>2027년분 ' + HOW + ' — ' + esc(k) + '</summary>' + stepsH(T.cptSteps(x)) + ul(x.notes) + '</details>').join('') + '</div>';   // 갈래마다 계산 과정(#742 A: 사는 집 있을 때 공제 4억+5억×비율도 줄로)
-        /* 2028년분 보기(입력 화면과 AI 도구 comp_tax year:2028 이 같은 결과 — 메인 12/26): 세율표 하나로·세액공제는 실제로 산 기간만·한도 600만 */
-        const rows8 = rows.map(([k, x]) => [k, T.compTax(Object.assign({}, o, { year: 2028, resident: one ? /실제로 살면/.test(k) : undefined, residYears: one && /실제로 살면/.test(k) ? ry : one ? 0 : undefined, residPrice: !one && /1번 집/.test(k) ? prices[0] : undefined }))]);
-        nx += '<details class="nx28 how" style="margin-top:12px"><summary>2028년분 보기</summary>' +
+            '공정시장가액비율은 시행령(아직 안 나옴)으로 70~100% 안에서 정해져, 법이 정한 최저 70%로 넣었어요 — 그래서 \'적어도 이만큼\'이에요.']) + '</div>';
+        /* 2028년분 보기(입력 화면과 AI 도구 comp_tax year:2028 이 같은 결과): 세율표 하나로·세액공제는 실제로 산 기간만·한도 600만 */
+        nx += '<details class="nx28 how" style="margin-top:12px"><summary>2028년분 보기</summary>' + CH +
           '<p class="help" style="margin:0 0 8px">2028년분부터는 집 수와 관계없이 세율표가 0.5~5.0% 하나로 바뀌고, 1주택 세액공제는 보유 기간이 아니라 실제로 산 기간만 쳐요(한도 600만 원). 그래서 2027년분과 금액이 달라져요.' + (n >= 3 ? ' 3채 이상은 공정시장가액비율 80%(정부 계획)로 넣었어요.' : '') + '</p>' +
-          table(rows8.map(([k, x]) => [k, amt(x)])) +
-          rows8.filter(([, x]) => x.total > 0).map(([k, x]) => '<details class="how"><summary>2028년분 ' + HOW + ' — ' + esc(k) + '</summary>' + stepsH(T.cptSteps(x)) + ul(x.notes) + '</details>').join('') + '</details>';
+          block(2028, rows8) + '</details>';
       }
       $('cRes').innerHTML = (r.base > 0
         ? '<div class="lbl">' + (corp ? '법인' : one ? '1세대1주택' : n + '주택') + ' · 공시가격 합계 ' + krw(r.sum) + '의 2026년 종부세 (농어촌특별세 포함)</div><div class="big">' + krw(r.total) + '</div>' +

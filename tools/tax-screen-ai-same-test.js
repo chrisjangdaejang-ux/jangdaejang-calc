@@ -44,7 +44,7 @@ srv.listen(0, '127.0.0.1', async () => {
         await p.evaluate(() => document.querySelectorAll('#cgtRes details').forEach(d => d.open = true));
         const big = nz(await p.textContent('#cgtRes .big')), txt = nz(await p.innerText('#cgtRes'));
         check(`① ${W}px 신고 시점 '${fa}' → 화면 ${big} = 도구 ${krw(cg[key].total_won)}`, big === krw(cg[key].total_won), big);
-        if (key === 'u') check(`① ${W}px 모름이면 두 금액 함께(2027년 이후 신고 ${krw(cg.u.alt.total)})`, txt.indexOf(krw(cg.u.alt.total)) >= 0 && /2027년 1월 1일 이후/.test(txt));
+        if (key === 'u') check(`① ${W}px 모름이면 맨 위 '조건별 결과' + 두 금액(2027년 이후 신고 ${krw(cg.u.alt.total)})`, /^조건별 결과/.test(txt) && txt.indexOf(krw(cg.u.alt.total)) >= 0 && /2027년 1월 1일 이후/.test(txt));
         if (key === 'y') check(`① ${W}px 2027년 이후 신고면 계산 과정에 부칙 제14조 제2항`, /부칙 제14조 제2항/.test(txt));
       }
       /* 신고 시점 질문은 2026.5.10~12.31 다주택만 */
@@ -67,7 +67,21 @@ srv.listen(0, '127.0.0.1', async () => {
       check(`② ${W}px 1주택 40억·50세·보유 15년·거주 1년 2028년분(실제로 살면) = 도구 ${krw(c8one.total_won)}`, t8.indexOf('실제로 살면 (공제 14억)\t적어도 ' + krw(c8one.total_won)) >= 0, t8.slice(0, 300));
       check(`② ${W}px 2028년분 보기에 왜 달라지는지 도움말`, /2028년분부터는 집 수와 관계없이/.test(t8));
       t8 = await cpt([50000, 50000], false);
-      check(`② ${W}px 2주택 5억·5억 1번 집 거주 2028년분 = 도구 ${krw(c8two.total_won)}`, t8.indexOf('1번 집에 살면\t적어도 ' + krw(c8two.total_won)) >= 0 || t8.indexOf('1번 집에 살면\t약 ' + krw(c8two.total_won)) >= 0, t8.slice(0, 300));
+      check(`② ${W}px 2주택 5억·5억(모름 — 조건별) 1번 집 거주 2028년분 = 도구 ${krw(c8two.total_won)}`, t8.indexOf('1번 집(5억 원)에 살면\t적어도 ' + krw(c8two.total_won)) >= 0 || t8.indexOf('1번 집(5억 원)에 살면\t약 ' + krw(c8two.total_won)) >= 0, t8.slice(0, 300));
+      /* G: 5억·10억 2주택 — [실제로 사는 집] 2번 집 = 도구 resid_idx 2(2,570,254원) · 모름이면 조건별(집마다) */
+      const g2 = (await tool('comp_tax', { prices: '50000,100000', year: 2027, resid_idx: 2 })).value.total_won;
+      const cptSel = async (sel) => {
+        await p.goto(base + '?r=' + Math.random().toString(36).slice(2) + '#cpt', { waitUntil: 'load' }); await p.waitForTimeout(400);
+        await p.click('#cWiz .opts[data-key=owner] .opt'); await p.waitForTimeout(200);
+        await p.locator('#cList input').nth(0).fill('50,000'); await p.click('#cAdd'); await p.waitForTimeout(80); await p.locator('#cList input').nth(1).fill('100,000');
+        if (sel != null) await p.selectOption('#cResIdx', sel);
+        await p.click('#cWiz .wnext'); await p.waitForTimeout(200); await p.click('#cWiz .wnext'); await p.waitForTimeout(400);
+        return nz(await p.innerText('#cRes .nx27'));
+      };
+      let tg = await cptSel('2');
+      check(`G ${W}px [실제로 사는 집] 2번 → 2027년분 ${krw(g2)}(도구와 같음)`, tg.indexOf('2번 집(10억 원)에 살면\t적어도 ' + krw(g2)) >= 0 && !/조건별 결과/.test(tg), tg.slice(0, 300));
+      tg = await cptSel(null);
+      check(`G ${W}px 모름이면 맨 위 '조건별 결과' + 1번·2번 집 모두`, /^2027년 종부세는[^\n]*\n+조건별 결과/.test(tg) && tg.indexOf('1번 집(5억 원)에 살면') >= 0 && tg.indexOf('2번 집(10억 원)에 살면\t적어도 ' + krw(g2)) >= 0, tg.slice(0, 300));
       check(`${W}px 가로 넘침 없음`, (await p.evaluate(() => document.documentElement.scrollWidth)) <= W);
       check(`${W}px 스크립트 오류 없음`, !errs.length, errs);
       await ctx.close();
