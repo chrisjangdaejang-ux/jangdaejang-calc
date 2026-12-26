@@ -1,0 +1,33 @@
+/* 기간 기준 하나(메인 12/26): 아파트 단지·평형 '최근 3개월' = 그 시·군·구 공개 자료의 마지막 계약일부터 거꾸로(단지별 마지막 계약일 아님) — 거래 목록과 같은 날짜·건수.
+   지도 카드(map/index.html cardTrades)·내 집(mine render·homeCard)이 assets/price-sheet.js bandRecent 하나를 씀. 가짜 단지·동만 사용.
+   실행: node tools/band-recent-test.js */
+'use strict';
+const fs = require('fs'), path = require('path');
+globalThis.JDJ_TLIST = require('../assets/trade-list.js');
+const P = require('../assets/price-sheet.js'), TL = globalThis.JDJ_TLIST;
+let n = 0, fail = 0;
+const check = (name, got, want) => { n++; const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) fail++; console.log((ok ? '✓ ' : '✗ ') + name + (ok ? '' : ` — 받은 값 ${JSON.stringify(got)}, 기대 ${JSON.stringify(want)}`)); };
+
+// 구 시세 파일 단지 행(u[11] = 개별 거래 [계약일, 전용, 층, 금액, 유형, 0], 최신순) — 끝 달 2026-11
+const uA = ['99999', '가나동', '가나아파트', '84㎡대', 84.5, 4, [], '', '1', 0, [], [[20261120, 84.5, 3, 120000, 0, 0], [20260922, 84.5, 5, 110000, 0, 0], [20260921, 84.5, 7, 100000, 0, 0], [20260101, 84.5, 7, 90000, 0, 0]]];
+const uB = ['99999', '다라동', '다라아파트', '59㎡대', 59.9, 1, [], '', '2', 0, [], [[20261130, 59.9, 3, 80000, 0, 0]]];
+P.PTO['99999'] = '202611';
+// 이번 달(신고 중) — 구 마지막 계약일 12.21 (다른 단지 거래)
+P.RECX['99999'] = { to: '202611', last: 20261221, u: { '다라동|2|다라아파트': [[20261221, 59.9, 3, 81000, 0, '59㎡대', 0]], '가나동|1|가나아파트': [[20261205, 84.5, 9, 130000, 0, '84㎡대', 0], [20261210, 84.5, 9, 999999, 0, '84㎡대', 1]] } };
+
+check('구 마지막 계약일 = 이번 달 신고분 포함 가장 늦은 날(단지 것 아님)', P.sggLast('99999', [uA, uB]), '20261221');
+const r = P.bandRecent(uA, 3, [uA, uB]);
+check('최근 3개월 = 2026.09.22~12.21(거래 목록 periodFrom 과 같은 날)', [r.from, r.to], [TL.periodFrom('20261221', 3), '20261221']);
+check('건수: 09.22·11.20·12.05 = 3건(09.21 빠짐, 해제 빠짐)', r.n, 3);
+check('가운데값(금액)·평당(전용 3.3㎡당)', [r.med, r.ppy], [120000, Math.round(120000 / 84.5 * 3.3058)]);
+check('날짜 글자', P.rangeTxt(r.from, r.to), '2026.09.22~12.21');
+const r1 = P.bandRecent(uA, 12, [uA, uB]);
+check('최근 1년 = 2025.12.22~2026.12.21 → 5건', [r1.from, r1.n], ['20251222', 5]);
+delete P.RECX['99999'];
+check('이번 달 자료가 없으면 시세 파일 개별 거래 중 가장 늦은 날(구 전체)', P.sggLast('99999', [uA, uB]), '20261130');
+
+const map = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8'), mine = fs.readFileSync(path.join(__dirname, '../mine/index.html'), 'utf8');
+check('지도 카드: 같은 함수(bandRecent · 구 파일 units)로 건수·날짜', /P\.bandRecent\(u, 3, g\.units \|\| \[\]\)/.test(map) && /최근 3개월\(\$\{P\.rangeTxt\(r3\.from, r3\.to\)\} 계약\)/.test(map) && !/s3\.recent3/.test(map), true);
+check('내 집: 단지 화면·내 집 카드 모두 같은 함수', (mine.match(/P\.bandRecent\(u, 3, units\)/g) || []).length, 2);
+console.log(`band-recent: ${n - fail}/${n} 통과`);
+process.exit(fail ? 1 : 0);
