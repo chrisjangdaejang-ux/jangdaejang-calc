@@ -31,14 +31,20 @@ async def one(b, c, out, sem):
   async with sem:
     ctx=await b.new_context(viewport={'width':412,'height':915}, user_agent=UA, is_mobile=True, has_touch=True, locale='ko-KR')
     await ctx.add_init_script("try{localStorage.setItem('jdj_ai_runner','1');localStorage.setItem('jdj_v2','"+V+"')}catch(e){}")
-    pg=await ctx.new_page(); errs=[]; reqs=[]
+    pg=await ctx.new_page(); errs=[]; reqs=[]; resps=[]
     pg.on('pageerror', lambda e: errs.append(str(e)[:150]))
     def onreq(r):
       if ('workers.dev' in r.url or 'script.google' in r.url) and r.method=='POST':
         pd=r.post_data or ''
         if '"turns"' in pd or '"text"' in pd or 'chat' in r.url:
-          reqs.append({'v2':bool(re.search(r'"mode"\s*:\s*"v2"',pd)),'b':re.sub(r'"tools"\s*:\s*\[.*?\]\s*,','',pd,flags=re.S)[:30000]})
+          reqs.append({'v2':bool(re.search(r'"mode"\s*:\s*"v2"',pd)),'b':re.sub(r'"tools"\s*:\s*\[.*?\]\s*,','',pd,flags=re.S)[:80000]})
     pg.on('request', onreq)
+    async def onresp(resp):
+      try:
+        if ('workers.dev' in resp.url or 'script.google' in resp.url) and resp.request.method=='POST':
+          resps.append((await resp.text())[:60000])
+      except Exception: pass
+    pg.on('response', lambda r_: asyncio.ensure_future(onresp(r_)))
     tr=[]
     for k in range(3):
       try: await pg.goto(URL, wait_until='domcontentloaded', timeout=60000); break
@@ -46,14 +52,24 @@ async def one(b, c, out, sem):
         if k==2: out.append({'id':c['id'],'turns':[{'q':q,'exc':'goto '+str(e)[:100]} for q in c['qs']],'errs':errs}); json.dump(out, open(OUTF,'w'), ensure_ascii=False); await ctx.close(); return
     await pg.wait_for_timeout(6000)
     for q in c['qs']:
-      try: tr.append(await turn(pg,q,reqs))
+      p0=len(resps)
+      try: tr.append(await turn(pg,q,reqs)); tr[-1]['resps']=resps[p0:]
       except Exception as e: tr.append({'q':q,'exc':str(e)[:200]})
-    out.append({'id':c['id'],'turns':tr,'errs':errs})
+    out.append({'id':c['id'],'turns':tr,'errs':errs,'t_end':time.strftime('%H:%M:%S')})
     json.dump(out, open(OUTF,'w'), ensure_ascii=False)
     print('done',c['id'],len(out),flush=True)
     await ctx.close()
+def meta():
+  import subprocess
+  g=lambda u: subprocess.run(['gh','api',u,'--jq','.[0].head_sha // .sha'],capture_output=True,text=True).stdout.strip()
+  m={'started':time.strftime('%Y-%m-%d %H:%M:%S'),'url':URL}
+  try:
+    m['main_sha']=subprocess.run(['gh','api','repos/chrisjangdaejang-ux/jangdaejang-calc/commits/main','--jq','.sha'],capture_output=True,text=True).stdout.strip()
+    m['pages_sha']=subprocess.run(['gh','api','repos/chrisjangdaejang-ux/jangdaejang-calc/actions/runs?per_page=1&status=success&event=dynamic','--jq','.workflow_runs[0].head_sha'],capture_output=True,text=True).stdout.strip()
+  except Exception as e: m['err']=str(e)[:80]
+  return m
 async def main():
-  out=[]; sem=asyncio.Semaphore(PAR)
+  out=[]; json.dump(meta(),open(OUTF+'.meta.json','w'),ensure_ascii=False); sem=asyncio.Semaphore(PAR)
   async with async_playwright() as p:
     b=await p.chromium.launch()
     await asyncio.gather(*[one(b,c,out,sem) for c in CASES if not ONLY or c['id'] in ONLY], return_exceptions=True)

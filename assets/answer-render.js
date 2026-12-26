@@ -140,6 +140,7 @@
     + '.hy-t2 th[scope=row]{width:auto;color:var(--text,#192D32);font-weight:700;word-break:keep-all}'
     + '.hy-t2 td{font-weight:650;color:var(--text,#192D32);font-variant-numeric:tabular-nums;white-space:nowrap}'
     + '.hy-tw-x .hy-t2{min-width:340px}.hy-tw-x .hy-t2 th[scope=row]{min-width:86px;white-space:normal}'
+    + '@media (min-width:1024px){.hy-t2 td,.hy-t2 thead th,.hy-mdtable thead th{white-space:normal;word-break:keep-all}.hy-tw-x .hy-t2{min-width:0}}'   // PC 1440px 에서는 칸 안에서 줄바꿈 — 가로로 밀지 않고 한눈에(대표 12/26 '세대수·준공 칸이 잘림'), 휴대폰은 그대로 가로 스크롤
     + '.hy-t2 tbody tr:nth-child(even),.hy-calc-t tbody tr:nth-child(even){background:var(--bg,#F7F9F8)}'
     + '.hy-tnote{padding:8px 12px;margin:0;border-top:1px solid var(--line,#E1E8E5);background:var(--surface,#FFFFFF)}'
     + '.hy-calc{margin:14px 0 16px;padding:14px;border:1px solid var(--line,#E1E8E5);border-radius:14px;min-width:0;box-sizing:border-box;background:var(--surface,#FFFFFF)}'

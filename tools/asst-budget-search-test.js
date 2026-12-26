@@ -158,7 +158,7 @@ const call = (a, E) => TL.run({ id: 'b', tool: 'budget_search', args: a }, E || 
   check('통계 순: 예측 아님 표시', /미래 가격 예측 아님/.test(vv.tbl && vv.tbl.cap || ''), vv.tbl && vv.tbl.cap);
   const perGu = {}; (vv.items || []).slice(0, 3).forEach(r => { perGu[r.gu] = (perGu[r.gu] || 0) + 1; });
   check('통계 순: 앞 3곳은 한 구에 2곳까지(다른 구 후보가 있으면)', new Set((vv.items || []).map(r => r.gu)).size < 2 || Object.values(perGu).every(n => n <= 2), vv.items && vv.items.map(r => r.gu));
-  check('통계 순: 줄 글에 근거(1년·세대·준공)', vv.rows.some(t => /1년 [+-]?\d|1년 비교 거래 없음/.test(t)), vv.rows);
+  check('통계 순: 줄 글에 근거(1년·세대·준공)', vv.rows.some(t => /1년 [+-]?\d|1년 비교 거래 없음|1년 흐름 거래 적음/.test(t)), vv.rows);
   check('통계 순: 등록(sort value 허용)', TL.checkCall({ tool: 'budget_search', args: { deal: 'sale', max: 1000, region: '서울', sort: 'value' } }).ok);
   /* ⑩ 대표 12/17 13:07 '추천한 부동산을 누르면 그 부동산 개요로 바로' — 표 첫 칸 링크 */
   check('바로 가기: 통계 순 표에 단지 상세 주소', v1.tbl && Array.isArray(v1.tbl.hrefs) && v1.tbl.hrefs.length === v1.tbl.rows.length && v1.tbl.hrefs.every(h => /^mine\/\?/.test(h)), v1.tbl && v1.tbl.hrefs);

@@ -323,7 +323,8 @@ let IX = null; const FJ = {};
 const getJ = u => FJ[u] || (FJ[u] = fetch(u, { cache: 'no-cache' }).then(x => x.ok ? x.json() : null).catch(() => null));
 const SUB = { a: '', v: 'v/', o: 'o/' };
 const DEPS = [[0, 500, '보증금 500만 이하'], [500, 1000, '보증금 500~1,000만'], [1000, 1500, '보증금 1,000~1,500만'], [1500, 3000, '보증금 1,500~3,000만'], [3000, 5000, '보증금 3,000~5,000만'], [5000, 10000, '보증금 5,000만~1억'], [10000, 1e9, '보증금 1억 이상'], ['j', 'j', '전세(월세 없음)']];
-function mkState() { return { k: $('mkKind').value, a: $('mkArea').value, dp: $('mkDep').value, g0: $('g0').value, d0: $('d0').value, g1: $('g1').value, d1: $('d1').value }; }
+/* dt: 보증금 구간을 사람이 직접 골랐는지 — 자동으로 고른 구간까지 '직접 고름'으로 되살리면 다음에 들어와 월세로 바꿔도 전세 시세에 묶였음(12/26 화면 실사용 시험) */
+function mkState() { return { k: $('mkKind').value, a: $('mkArea').value, dp: $('mkDep').value, dt: depTouched ? 1 : 0, g0: $('g0').value, d0: $('d0').value, g1: $('g1').value, d1: $('d1').value }; }
 let depTouched = false;
 function mkDep() {
   const sel = $('mkDep'); if (!sel.options.length) sel.innerHTML = DEPS.map((d, i) => `<option value="${i}">${d[2]}</option>`).join('');
@@ -406,7 +407,7 @@ getJ(DATA + 'index.json').then(ix => {
   IX = ix; if (!IX) { $('mk').innerHTML = '<p class="sub">동네 시세 자료를 불러오지 못했어요.</p>'; return; }
   const m = st && st.mk;
   sggOpts($('g0'), m && m.g0); sggOpts($('g1'), m && m.g1);
-  if (m) { if (m.k) $('mkKind').value = m.k; if (m.a) $('mkArea').value = m.a; if (m.dp) { $('mkDep').value = m.dp; depTouched = true; }
+  if (m) { if (m.k) $('mkKind').value = m.k; if (m.a) $('mkArea').value = m.a; if (m.dp && m.dt) { $('mkDep').value = m.dp; depTouched = true; }
     Promise.all([dongOpts($('g0'), $('d0'), m.d0), dongOpts($('g1'), $('d1'), m.d1)]).then(mkRun); }
   else if (mkPending) mkFromHome(mkPending);
   else if (S.home) { const o = RH.find(x => M.homeId(x.h) === S.home); if (o) mkFromHome(o); }
