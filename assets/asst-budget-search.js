@@ -481,6 +481,9 @@
     if (stn) {
       const near = {}; for (const dk of Object.keys(D)) { const c = dk.split('|')[0], m = TR.hav(D[dk].c, stn.xy); if (m <= NEAR_GU_R && (near[c] == null || m < near[c])) near[c] = m; }
       codes = Object.keys(near).sort((x, y) => near[x] - near[y]);
+      /* 대학·병원 기준일 때 그곳이 있는 구·동을 이름에(3회차 x02 — '서울대학교병원 근처'만 쓰고 종로구를 밝히지 않아 범위를 알기 어렵던 것): 좌표에서 가장 가까운 동 가운데 */
+      if (stn.place && !stn.at) { let bk = '', bm = Infinity; for (const dk of Object.keys(D)) { const m = TR.hav(D[dk].c, stn.xy); if (m < bm) { bm = m; bk = dk; } }
+        if (bk && bm <= NEAR_GU_R) { const [g0, d0] = bk.split('|'); stn.at = `${sgn(g0)} ${d0}`.trim(); } }
       if (rg && rg.kind === 'sgg') { const both = codes.filter(c => rg.codes.indexOf(c) >= 0); if (!both.length && a.region) return { ok: false, why: 'need', need: ['region'], ask: { t: `${stn.n}은(는) ${rg.name}에 있지 않아요. ${stn.n} 근처와 ${rg.name} 중 어디에서 찾을까요?`, why: '이걸 여쭤보는 이유: 말씀하신 역과 지역이 맞지 않아, 임의로 한쪽을 고르지 않으려고요' } }; codes = both.length ? both : rg.codes.slice(); }
       if (!codes.length) codes = rg && rg.kind === 'sgg' ? rg.codes.slice() : [];
     } else codes = rg.kind === 'sgg' ? rg.codes.slice() : Object.keys(ix.sgg || {}).filter(c => ix.sgg[c].sido === rg.name);
@@ -571,7 +574,7 @@
 
     /* ⑥ 문구 */
     const dealKo = deal === 'wolse' ? '월세' : '전세';
-    const where = stn ? `${stn.n} 근처(직선 약 1.2km 안)` : rg.name + (dongF ? ' ' + String(dongF).split(',').join('·') : '');
+    const where = stn ? `${stn.n}${stn.at ? `(${stn.at} 쪽)` : ''} 근처(직선 약 1.2km 안)` : rg.name + (dongF ? ' ' + String(dongF).split(',').join('·') : '');
     const lim = deal === 'wolse' ? [dmax ? `보증금 ${won(dmax)} 이하` : '보증금 제한 없음', rmax ? `월세 ${num(rmax)}만 원 이하` : ''].filter(Boolean).join(' · ') : `${dmin ? won(dmin) + '~' : ''}${dmax ? won(dmax) + ' 이하' : ''}`.replace(/~$/, ' 이상');
     const cond = `${where} ${K.t} ${dealKo} ${lim}${a.area ? ` · 전용 ${a.area}㎡ 안팎` : ''}${F ? ` · ${tgtName}까지 대중교통 ${cmax}분 이내(추정)` : ''}`;
     const SORT_KO = { best: `추천 순(${loc ? '역 거리·' : ''}실제 계약 수·3.3㎡당 ${deal === 'wolse' ? '월세' : '보증금'} 함께)`, area: '넓은 면적 순', cheap: `${dealKo === '월세' ? '월세' : '전세금'} 낮은 순`, near: stn ? (stn.place ? `${stn.n} 가까운 순` : '역 가까운 순') : '통근 짧은 순', trades: '실제 계약 많은 순', price: '금액 높은 순' };

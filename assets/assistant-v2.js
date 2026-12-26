@@ -169,6 +169,9 @@
       const rowName = r0 => String((Array.isArray(r0) ? r0[0] : r0) || '').replace(/^\s*\d+\.\s*/, '').replace(/\s*\(.*$/, '').trim();
       const usedTbl = x => !/^(nonres_rank|region_rank)$/.test(x.tool) || x.r.tbl.rows.some(r0 => { const nm = rowName(r0); return nm.length >= 2 && String(msg.hy.t || '').indexOf(nm.split(/\s+/).pop()) >= 0; });
       for (let i = tbls.length - 1; i >= 0; i--) if (!usedTbl(tbls[i])) tbls.splice(i, 1);
+      /* 시세를 물었는데 순위표(3회차 s041 '광주 서구 빌라 시세 어때?' — 기간별 거래 표 위에 '거래가 높은 거래 5건' 순위표가 붙어 대표값처럼 읽힘): 순위·높은·싼 낱말이 없고 기간별 거래 표가 있으면 순위표는 붙이지 않음 */
+      { const q0 = String(t || ''); if (/(시세|얼마|가격|어때|요즘)/.test(q0) && !/(순위|높은|비싼|싼|낮은|저렴|추천|TOP|베스트|제일|가장|어디|골라)/i.test(q0) && okR.some(x => x.tool === 'area_trades' && Array.isArray(x.r.tradeTables) && x.r.tradeTables.length))
+        for (let i = tbls.length - 1; i >= 0; i--) if (/^(nonres_rank|region_rank)$/.test(tbls[i].tool)) tbls.splice(i, 1); }
       const bsr = tbls.filter(x => x.tool === 'cy_notices').pop() || tbls.pop();
       /* 표 범위 ≠ 질문 범위(대표 12/26 16:56 '시립대 근처' 질문에 '서울 전체' 순위 표): 근처·주변·역세권을 물었는데 도구가 근처(dongs·near·dong)로 좁히지 않은 지역 전체 표면 '참고: ○○ 전체'로 이름을 붙임 */
       const NEAR_Q = /(근처|주변|인근|부근|가까운|역세권|반경|도보|걸어서)/.test(String(t || ''));
