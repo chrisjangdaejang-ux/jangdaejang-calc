@@ -40,6 +40,9 @@ const E = { ix, M, loadAux: async p => P[p] || null, loadSido: async () => null 
   t(o.ok && /전북대학교에서 직선/.test(o.value.head) && !/전북대학교병원/.test(o.value.head), "'전북대' → 이름이 같은 전북대학교 먼저(병원 아님)", o.value && o.value.head);
   o = await AT.TOOLS.region_rank.run({ region: '동대문구', dongs: '전농동,답십리동', metric: 'hi' }, E);
   t(o.ok && /km 안.*쓰지 마세요/.test(o.value.scope_use || ''), "동 목록만이면 'km 안'이라고 쓰지 말라는 안내", o.value && o.value.scope_use);
+  /* 운영 12/26 '서울대병원 근처': AI 가 region 을 시·도('서울특별시')로 부르면 시·도 id 를 못 찾아 좌표를 건너뛰던 것 */
+  o = await AT.TOOLS.region_rank.run({ region: '서울특별시', near: '서울시립대', radius: 1000, metric: 'hi' }, E);
+  t(o.ok && /서울시립대학교에서 직선 1,000m 안/.test(o.value.head), '시·도 지역으로 불러도 장소 좌표 반경', o.value && o.value.head);
   delete P['places/near'];
   console.log(`v2-near: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();
