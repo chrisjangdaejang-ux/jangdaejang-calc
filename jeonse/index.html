@@ -558,7 +558,7 @@ function riskPanel(c, u, sm){
   const V = k === 'v', vNote = V && rk ? R.vjNote(jr.r, jr.at, 'checklist/?k=v') : '';
   let basis = '';
   if (V) basis = jr && jr.r > 0 ? esc(R.vjBasis(jr, c.d.dong).replace(/\.$/, '')) : '';
-  else if (jr && k === 'a') basis = `${ym(jr.at)} 이 평형 전세 시세 ${won(jr.j)} ÷ 매매 시세 ${won(jr.s)} (각각 3개월 실거래 평당가 중간값 × 전용면적, 내 집 시세 화면과 같은 값)`;
+  else if (jr && k === 'a') basis = `${ym(jr.at)} 이 평형 전세 시세 ${won(jr.j)} ÷ 매매 시세 ${won(jr.s)} (각각 3개월 실거래 3.3㎡당 가격 중간값 × 전용면적, 내 집 시세 화면과 같은 값)`;
   else if (jr) basis = `최근 1년 이 건물·평형 전세 ㎡당 보증금 중간값(${jr.nj}건) ÷ ${jr.b === 'b' ? `최근 3년 같은 건물 매매 ㎡당 가격 중간값(${jr.ns}건)` : `최근 1년 같은 동 빌라 매매 ㎡당 가격 중간값(${jr.ns}건, 건물마다 차이가 커서 참고만)`}`;
   const msg = V && vNote ? vNote : rk ? (rk.over
       ? `<div class="rmsg hi"><b>이 집 전세가율은 ${rk.pct}%예요.</b> HUG 전세보증금반환보증은 <b>보증금과 선순위채권(근저당 등)을 더한 금액이 주택가격의 90% 이내</b>여야 가입할 수 있어요. 이 수준이면 보증 가입이 어려울 수 있어요. 매매가 대비 전셋값이 높을수록 보증금 회수 위험이 커져요.</div>`

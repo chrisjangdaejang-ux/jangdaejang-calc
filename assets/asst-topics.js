@@ -540,7 +540,7 @@
     if (!P || !R) {
       const isB = /(건물|빌딩)/.test(t) || s.kind === 'b';
       if (isB) s.kind = 'b';
-      return out('yield', s, { card: { head: P ? `${won(P)} ${isB ? '건물' : '상가'}, 비싼지는 임대료와 땅으로 봐요` : '상가·건물 값은 임대료와 땅으로 따져요', ex: '비교는 세 가지로 해요. ① 1년 임대료 ÷ 매매가(단순 수익률) ② 매매가 ÷ 대지 평수(건물값이 포함된 단순 평당가) ③ 주변 비슷한 건물 거래.' + (s.region ? '' : ' 시·군·구를 함께 말씀해 주시면 그 지역 상가·건물 거래 시세와 공실률(한국부동산원)도 같이 보여 드려요.') }, ...(s.region ? { need: { comm: s.region, kind: isB ? 'g' : 'c' } } : {}),
+      return out('yield', s, { card: { head: P ? `${won(P)} ${isB ? '건물' : '상가'}, 비싼지는 임대료와 땅으로 봐요` : '상가·건물 값은 임대료와 땅으로 따져요', ex: '비교는 세 가지로 해요. ① 1년 임대료 ÷ 매매가(단순 수익률) ② 매매가 ÷ 대지 평수(건물값이 포함된 단순 3.3㎡당 가격) ③ 주변 비슷한 건물 거래.' + (s.region ? '' : ' 시·군·구를 함께 말씀해 주시면 그 지역 상가·건물 거래 시세와 공실률(한국부동산원)도 같이 보여 드려요.') }, ...(s.region ? { need: { comm: s.region, kind: isB ? 'g' : 'c' } } : {}),
         ask: { t: `${askList([!R && ['받는(받을) 월세', '와', '를'], isB && !s.land && ['대지 면적(평)', '과', '을'], !P && ['매매가', '와', '를']])} 알려 주세요.`, why: WHY + '같은 값이라도 월세가 얼마 나오는지, 땅이 얼마나 넓은지에 따라 비싼지 싼지가 달라져요', quick: [q(isB ? '대지 80평, 월세 1200 가정' : '월세 300, 8억이면?', isB ? '예: 대지 80평·월세 1,200만' : '예: 월세 300만·8억')] },
         links: [L.rtms] });
     }
@@ -559,7 +559,7 @@
       ex = `매매가 ${won(P)}·월세 ${won(R)}${vac ? `·공실 ${vac}달` : ''} 조건이에요. 금리가 1%p 오르면 1년 이자가 ${won(Math.round(s.loan / 100))} 늘어요. 취득세·중개보수는 빼기 전이에요.`;
       if (eq <= 0) { head = `연간 임대료에서 이자만 빼면 ${won(Math.round(net))}이에요(연 ${rate}% 가정)`; ex += ' 매매가 이상을 대출받는 가정이므로 실제 대출 가능 여부를 확인해야 해요. 자기자본 수익률은 계산하지 않아요.'; }
     }
-    if (s.land) { nums.splice(1, 0, { k: '대지 평당(단순)', v: won(Math.round(P / s.land)), s: `${won(P)} ÷ 대지 ${s.land}평` }); ex = `대지 평당 ${won(Math.round(P / s.land))}은 건물값이 포함된 단순 매매가 ÷ 대지 평수예요(순수 땅값이 아니에요). ` + ex; }
+    if (s.land) { nums.splice(1, 0, { k: '대지 3.3㎡당(단순)', v: won(Math.round(P / s.land)), s: `${won(P)} ÷ 대지 ${s.land}평` }); ex = `대지 3.3㎡당 ${won(Math.round(P / s.land))}은 건물값이 포함된 단순 매매가 ÷ 대지 평수예요(순수 땅값이 아니에요). ` + ex; }
     const isB2 = /(건물|빌딩)/.test(t) || s.kind === 'b';
     return out('yield', s, { ...(s.region && !n ? { need: { comm: s.region, kind: isB2 ? 'g' : 'c', g: g, P, land: s.land } } : {}), card: { head, nums: (n ? nums.slice(-2) : nums).slice(0, 4), ex, asOf: n ? '' : '계산: 말씀하신 가정값 · 상가 취득세 지방세법 제11조' }, links: [L.rtms],
       next: '조건을 바꿔 볼까요?', quick: s.loan ? [q(`금리 ${(s.rate || 5) + 1}%면?`, `금리 ${(s.rate || 5) + 1}%로`), q(vac ? '공실 없으면?' : '공실 두 달 가정', vac ? '공실 없을 때' : '공실 두 달이면')] : vac ? [q(`대출 ${won(Math.round(P / 2)).replace(/ 원$/, '')}이면?`, '대출 넣어 보기'), q('공실 없으면?', '공실 없을 때')] : [q('공실 두 달 가정', '공실 두 달이면'), q(`대출 ${won(Math.round(P / 2)).replace(/ 원$/, '')}이면?`, '대출 넣어 보기')] });

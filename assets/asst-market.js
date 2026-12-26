@@ -401,7 +401,7 @@
       head = `${where} 아파트 ${scope}매매는 ${pick.lab} 거래 중간값 ${won(s.med)}이에요`;
       nums = [{ k: `${pick.lab} 중간값`, v: won(s.med), s: `${TL.dateKo(pick.fr)}~${TL.dateKo(to)} 계약 ${cntS}` }];
       if (s.umed) nums.push({ k: '전용 3.3㎡당 중간값', v: won(s.umed), s: '거래가 × 3.3058 ÷ 전용면적' });
-      if (s.smed) nums.push({ k: '평형(공급) 기준 평당', v: won(s.smed), s: `공급면적 확인 ${s.sn}건` });
+      if (s.smed) nums.push({ k: '평형(공급) 기준 3.3㎡당', v: won(s.smed), s: `공급면적 확인 ${s.sn}건` });
     } else if (deal === 'jeonse') {
       head = budget ? `${where}에서 아파트 ${scope}전세로 들어가려면 ${pick.lab} 계약 중간값 ${wonR(s.jmed)} 정도예요` : `${where} 아파트 ${scope}전세는 ${pick.lab} 계약 중간값 ${wonR(s.jmed)}이에요`;
       nums = [{ k: `${pick.lab} 전세 중간값`, v: wonR(s.jmed), s: `${TL.dateKo(pick.fr)}~${TL.dateKo(to)} 계약 ${cntS}` }];

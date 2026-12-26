@@ -2,7 +2,7 @@
    자료는 공개 파일 그대로 읽고 새 숫자를 만들지 않는다(가중 평균·묶음 합치기만):
      bt/index.json   엔진 scripts/backtest_monthly.py — 전국·시·도별 10분위(dec: [2년 평균 상승 %, 하락 비율 %, 같은 구 평균 대비 %p, 사례 수]),
                      요약(sum), 연도별(by_year)·국면별(by_phase, 이름 phases), 학습 자료 시작월(data_from), (계획) 전국 기준 점수 nat
-     bt/g/{구}.json  단지별 과거 점수(tm: 분기 기준 월마다 [t0, 점수, 구 안 등수, 구 단지 수, 평당 시세, (상승 ‰, 같은 구 중간값 대비 ‰p, 구 안 백분위)×6·12·24개월])
+     bt/g/{구}.json  단지별 과거 점수(tm: 분기 기준 월마다 [t0, 점수, 구 안 등수, 구 단지 수, 3.3㎡당 시세, (상승 ‰, 같은 구 중간값 대비 ‰p, 구 안 백분위)×6·12·24개월])
      excluded.json   엔진 build_site.excluded_pub — 쓰는 항목(used)·뺀 항목(unit·off·region)의 이름과 쉬운 말 이유(가중치·기준값 없음)
    화면 말투(대표 확정 11/20): '시험·통과·검증·채점' 대신 '과거에 그대로 써 봤더니 N번 중 M번' — 이 파일이 만드는 문장에 그 단어를 쓰지 않는다.
    window.JDJ_TRACK = { scopes, shortOf, wavg, head, cards, weak, grades, regionRows, yearRows, phaseRows, period, bars, tmUnits, tmPick, tmRows, items, ITEM, ymKo, pp, pc,

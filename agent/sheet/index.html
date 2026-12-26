@@ -220,16 +220,16 @@ async function render(){
   document.title = `${s.apt} ${s.band} 적정 가격 근거표 | 집예보`;
 }
 function sheetHtml(s, ag){
-  const priceNote = s.priceKind === 'last' ? `${ymK(s.priceAt)} 마지막 실거래 기준(최근 3개월 거래가 적어요)` : `최근 3개월 실거래 평당가 중간값 × 전용 ${s.area}㎡ · ${ymK(s.priceAt)} 기준`;
+  const priceNote = s.priceKind === 'last' ? `${ymK(s.priceAt)} 마지막 실거래 기준(최근 3개월 거래가 적어요)` : `최근 3개월 실거래 3.3㎡당 가격 중간값 × 전용 ${s.area}㎡ · ${ymK(s.priceAt)} 기준`;
   const rg = s.range && s.range.lo ? `최근 1년 시세 범위 ${M.won(s.range.lo)} ~ ${M.won(s.range.hi)}` : '';
   const askBox = s.ask ? `<div class="ask"><div class="k">중개사 입력 호가</div><div class="v">${M.won(s.ask.amt)}</div>
       <small>집예보 시세 대비 <b class="${cls(s.ask.vsPrice)}">${pc(s.ask.vsPrice)}</b>${s.hi ? ` · ${esc(s.hi.label)} 대비 <b class="${cls(s.ask.vsHi)}">${pc(s.ask.vsHi)}</b>` : ''}${s.hi1 ? ` · 최근 1년 최고가 대비 <b class="${cls(s.ask.vsHi1)}">${pc(s.ask.vsHi1)}</b>` : ''}</small>
       <small style="margin-top:4px">이 값은 중개사가 직접 넣은 호가예요. 공개 자료가 아니에요.</small></div>`
     : `<div class="ask"><div class="k">호가</div><div class="v" style="font-size:18px;color:#5F6B7A">입력하지 않았어요</div><small>공개된 호가 자료가 없어 집예보는 호가를 채우지 않아요. 중개사가 아는 호가를 넣으면 시세·최고가와 차이를 보여 드려요.</small></div>`;
-  const tr = s.trades.length ? `<table><thead><tr><th>계약일</th>${s.hasFloor ? '<th class="n">층</th>' : ''}<th class="n ar">전용㎡</th><th class="n">거래가</th><th class="n">평당가</th></tr></thead><tbody>${s.trades.map(t =>
+  const tr = s.trades.length ? `<table><thead><tr><th>계약일</th>${s.hasFloor ? '<th class="n">층</th>' : ''}<th class="n ar">전용㎡</th><th class="n">거래가</th><th class="n">3.3㎡당 가격</th></tr></thead><tbody>${s.trades.map(t =>
       `<tr><td>${esc(t.date)}${t.hi ? '<span class="hi">신고가</span>' : ''}${t.type === '직거래' ? '<span class="dir">직거래</span>' : ''}</td>${s.hasFloor ? `<td class="n">${t.floor || '-'}</td>` : ''}<td class="n ar">${t.area}</td><td class="n"><b>${M.won(t.amt)}</b></td><td class="n">${t.ppy ? t.ppy.toLocaleString('ko-KR') + '만' : '-'}</td></tr>`).join('')}</tbody></table>`
     : '<p class="hint">개별 거래 목록이 없는 자료예요(월별 요약만 있어요).</p>';
-  const fl = s.floors.length ? `<h3>최근 1년 층별 평당가 <small style="font-weight:500;color:#4E5968;font-size:12.5px">중개 거래만 · 2건 이상인 층만 값 표시</small></h3><div class="grid" style="grid-template-columns:repeat(${s.floors.length},1fr)">${s.floors.map(f => `<div class="st"><div class="k">${esc(f.t)}</div><div class="v">${f.ppy ? f.ppy.toLocaleString('ko-KR') + '만' : '–'}</div><small>${f.n}건${f.ppy ? ` · ${M.won(M.toPrice(f.ppy, s.area))}` : ''}</small></div>`).join('')}</div>` : '';
+  const fl = s.floors.length ? `<h3>최근 1년 층별 3.3㎡당 가격 <small style="font-weight:500;color:#4E5968;font-size:12.5px">중개 거래만 · 2건 이상인 층만 값 표시</small></h3><div class="grid" style="grid-template-columns:repeat(${s.floors.length},1fr)">${s.floors.map(f => `<div class="st"><div class="k">${esc(f.t)}</div><div class="v">${f.ppy ? f.ppy.toLocaleString('ko-KR') + '만' : '–'}</div><small>${f.n}건${f.ppy ? ` · ${M.won(M.toPrice(f.ppy, s.area))}` : ''}</small></div>`).join('')}</div>` : '';
   const vcT = s.vc ? (s.vc.ok ? `이 점수 방법을 과거에 그대로 써 봤더니 ${s.vc.n}번 중 ${s.vc.hit}번 맞았어요(${esc(s.vc.where)} 기준).` : `과거에 그대로 써 봤더니 ${s.vc.n}번 중 ${s.vc.hit}번 맞아, 참고로만 보세요(${esc(s.vc.where)} 기준).`) : '';
   const fv = s.fv != null ? `<div class="fv"><div class="ring">${s.fv}</div><p><b>미래가치 점수(2년) ${s.fv}점</b>${s.fvg != null ? ` · ${esc(s.gu)} 안 점수 ${s.fvg}점` : ''}<br>${vcT}<br><small style="color:#5F6B7A">점수는 광고·제휴·이용료와 상관없이 같은 방법으로 매겨요.</small></p></div>`
     : `<div class="fv"><p>이 단지·평형은 거래가 적어 미래가치 점수를 매기지 않았어요. ${vcT}</p></div>`;
@@ -239,10 +239,10 @@ function sheetHtml(s, ag){
       <div class="logo"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#B8942A"/><path d="M5 12.5 12 6.5l7 6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.5 11v7h9v-7" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>집예보</div></div>
     <div class="big"><div class="pv"><div class="k">집예보 시세</div><div class="v">${s.price ? M.won(s.price) : '거래 없음'}</div><small>${priceNote}</small>${rg ? `<small>${rg}</small>` : ''}</div>${askBox}</div>
     <div class="grid">
-      <div class="st"><div class="k">1년 변동</div><div class="v ${cls(s.ch1)}">${pc(s.ch1)}</div><small>평당가 기준</small></div>
-      <div class="st"><div class="k">3년 변동</div><div class="v ${cls(s.ch3)}">${pc(s.ch3)}</div><small>${s.ch3From ? ymK(s.ch3From) + '부터' : '평당가 기준'}</small></div>
+      <div class="st"><div class="k">1년 변동</div><div class="v ${cls(s.ch1)}">${pc(s.ch1)}</div><small>3.3㎡당 가격 기준</small></div>
+      <div class="st"><div class="k">3년 변동</div><div class="v ${cls(s.ch3)}">${pc(s.ch3)}</div><small>${s.ch3From ? ymK(s.ch3From) + '부터' : '3.3㎡당 가격 기준'}</small></div>
       <div class="st"><div class="k">${s.hi ? esc(s.hi.label) + ' 대비' : '최고가 대비'}</div><div class="v ${cls(s.hi && s.hi.vs)}">${s.hi ? pc(s.hi.vs) : '–'}</div><small>${s.hi ? `${M.won(s.hi.amt)} · ${ymd(s.hi.ymd)}` : '자료 없음'}</small></div>
-      <div class="st"><div class="k">${esc(s.gu)} 평균 대비</div><div class="v ${cls(s.vsGu)}">${pc(s.vsGu)}</div><small>${s.sggPpy ? `구 평당가 ${s.sggPpy.toLocaleString('ko-KR')}만 · 이 단지 ${s.ppy ? s.ppy.toLocaleString('ko-KR') + '만' : '-'}` : '같은 달 구 자료 없음'}</small></div>
+      <div class="st"><div class="k">${esc(s.gu)} 평균 대비</div><div class="v ${cls(s.vsGu)}">${pc(s.vsGu)}</div><small>${s.sggPpy ? `구 3.3㎡당 가격 ${s.sggPpy.toLocaleString('ko-KR')}만 · 이 단지 ${s.ppy ? s.ppy.toLocaleString('ko-KR') + '만' : '-'}` : '같은 달 구 자료 없음'}</small></div>
     </div>
     <div class="grid" style="grid-template-columns:repeat(3,1fr)">
       <div class="st"><div class="k">최근 3개월 거래</div><div class="v">${s.recent3}건</div></div>

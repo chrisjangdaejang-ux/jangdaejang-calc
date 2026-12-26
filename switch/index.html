@@ -698,7 +698,7 @@ body.rtop .grid{grid-template-columns:minmax(0,1fr)}
       <li>지금 옮길까, 2년 뒤 다시 볼까: 두 집의 2년 점수를 다섯 대(20%씩)로 나눠 비교하고, 과거에 같은 점수 대 단지들이 평균보다 더 오른 횟수(2년 점수 대별 과거 성적)를 근거로 보여 드려요. 2년 성적이 기준에 못 미치면 '참고'로 표시해요. 단계 사이 집값은 오늘 시세 그대로 두고, 대출 원금 상환과 한 해 모을 돈만 더해요.</li>
       <li>미래가치 전망: 단지 점수(2년·1·3·5·7년)를 과거 여러 때에 그때까지 자료만으로 매긴 뒤 실제 시세와 맞춰 봤어요. 상위 20% 단지가 평균보다 더 오른 횟수가 절반 이상이고 평균으로도 더 오른 기간만 '더 오를 가능성'으로 말하고, 나머지는 '참고'로 보여 드려요.</li>
       <li>새 집 취득세: 세금 계산기와 같은 계산 방식(지방세법 기준). 1주택자는 일시적 2주택 일반세율 1~3% + 지방교육세, 85㎡ 초과 농특세. 2주택 이상은 이 집을 판 뒤 새 집을 사는 것으로 보고 취득 후 주택 수로 중과 여부를 판정. 중개보수는 법정 상한요율 + 부가세</li>
-      <li>추천 단지: 내 집 마련 리포트와 같은 자료·점수 기준. 추정 시세는 최근 3개월 실거래 평당가 중간값 × 전용면적(최근 3개월 거래가 없으면 마지막 거래 기준)이며, 실제 호가·매물과 다를 수 있어요.</li>
+      <li>추천 단지: 내 집 마련 리포트와 같은 자료·점수 기준. 추정 시세는 최근 3개월 실거래 3.3㎡당 가격 중간값 × 전용면적(최근 3개월 거래가 없으면 마지막 거래 기준)이며, 실제 호가·매물과 다를 수 있어요.</li>
       <li>중개보수는 법정 상한 요율에 부가세 10%를 더한 최대 금액이에요. 간이과세 중개사무소는 더 적을 수 있어요.</li>
       <li>기존 주담대는 매도 대금으로 상환하고, 매도 대금이 새 집 잔금에 쓰인다고 가정했어요. 실제 세액·한도는 세무사·은행 확인이 필요해요.</li>
       <li>이용 통계: 서비스 개선을 위해 방문 횟수·유입 경로·사용한 기능을 익명으로 집계해요(Google 애널리틱스). 이름·연락처는 수집하지 않으며, 입력한 금액은 저장하지 않고 구간(예: 12~15억)으로만 집계해요.</li>
@@ -1214,8 +1214,8 @@ function recReasons(x){
     if(up.length||dn.length) r.push(['', `2년 예측에서 점수를 움직인 자료 — `+(up.length?`올린 요인: ${up.join(' · ')}`:'')+(up.length&&dn.length?' / ':'')+(dn.length?`내린 요인: ${dn.join(' · ')}`:'')]); }
   r.push(['', `예산: 필요 자기자본 ${fmt(x.nd.need)}원 (새 대출 ${fmt(x.nd.loan.L)} · 취득세·중개 ${fmt(x.nd.cost.total)} · 기타 ${fmt(last.etc)} 반영) · 매수 후 남는 현금 ${fmt(x.left)}원`]);
   const tr=[`최근 1년 실거래 ${x.n}건`];
-  if(x.ch!=null) tr.push(`최근 6개월 평당가 ${pct1(x.ch)}`);
-  if(x.ch3!=null) tr.push(`자료 기간(약 3년) 평당가 ${pct1(x.ch3)}`);
+  if(x.ch!=null) tr.push(`최근 6개월 3.3㎡당 가격 ${pct1(x.ch)}`);
+  if(x.ch3!=null) tr.push(`자료 기간(약 3년) 3.3㎡당 가격 ${pct1(x.ch3)}`);
   r.push([x.ch!=null&&x.ch>=0.08?'c':'', '실거래(국토교통부): '+tr.join(' · ')+(x.ch!=null&&x.ch>=0.08?' — 최근 상승 속도가 빠른 편이에요':'')]);
   const bits=[]; if(f.by && JDJ_PLAIN.ageText(f.by, Y)) bits.push(JDJ_PLAIN.ageText(f.by, Y, '준공')); if(f.hh) bits.push(`${f.hh.toLocaleString()}세대`);
   if(f.sub!=null) bits.push(f.sub>=30?'지하철역 도보 20분 이상':`${escH(f.subs?String(f.subs).replace(/\s+/g,' '):'지하철역')}까지 도보 ${f.sub<=5?'5분 이내':f.sub+'분 이내'}`);
@@ -1474,7 +1474,7 @@ function renderVs(){
     ${row(`매달 대출 상환 <small>${x?TYPE_NAME[rtype]+' ':''}${c2.rate}% · ${c2.term}년 원리금균등</small>`, cm.keepMonthly!=null?Math.round(cm.keepMonthly).toLocaleString()+'만원':'<small>STEP 1에 넣으면 표시</small>', Math.round(cm.newMonthly).toLocaleString()+'만원')}
     ${row('집값 1% 변동 시 순자산 변동', '±'+fmtW(cm.per1pctKeep), '±'+fmtW(cm.per1pctSw))}
     ${row('미래가치 점수 <small>공공 자료 기반 상대 순위</small>', hf!=null?hf+'점':'<small>STEP 1에서 단지 선택</small>', nf!=null?nf+'점':'<small>자료 없음</small>')}
-    ${row('자료 기간(약 3년) 평당가 변동 <small>국토교통부 실거래, 과거 기록</small>', h3!=null?pct1(h3):'<small>자료 없음</small>', n3!=null?pct1(n3):'<small>자료 없음</small>')}
+    ${row('자료 기간(약 3년) 3.3㎡당 가격 변동 <small>국토교통부 실거래, 과거 기록</small>', h3!=null?pct1(h3):'<small>자료 없음</small>', n3!=null?pct1(n3):'<small>자료 없음</small>')}
     </tbody></table>
     <p class="recnote">두 집이 같은 비율로 움직인다고 가정한 계산 예시예요. 보유세(재산세·종부세)와 대출 금리 변동은 이 비교에 넣지 않았어요.</p>`;
 }

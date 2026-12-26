@@ -9,7 +9,7 @@
      parse(text)                → 광고에서 뽑은 값 ext(현장명·주소·역·분양가·할인·면적·계약 조건·문구 주장·시공사·규모·유형)
      placeOf(ext, IX)           → 시·군·구 코드(공개 data/index.json 의 sgg 이름으로)
      matchNotice(ext, rows)     → 청약홈·분양 공고(data/bunyang/notices.json) 중 가장 비슷한 것(점수가 낮으면 null)
-     nearPrice(units, o)        → 주변 같은 면적대 신축·준신축(첫 거래 10년 이내) 실거래 평당가(data/price/{구}.json)
+     nearPrice(units, o)        → 주변 같은 면적대 신축·준신축(첫 거래 10년 이내) 실거래 3.3㎡당 가격(data/price/{구}.json)
      build(ext, ctx)            → 진단 리포트(assets/diag.js rep 모양). 판정은 '확인한 사실'·'확인할 점'으로만 — 사라·말라는 말을 하지 않아요.
 
    판정 기준(화면 '왜 그런가요?'에 그대로 적어요)

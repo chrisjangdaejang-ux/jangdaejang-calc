@@ -694,8 +694,8 @@
   };
   /* 대표 12/17 03:19 ②: 공개값 없는 구역 어림 — 표 머리말·첫 문단에 크게 */
   const EST_BANNER = '집예보 어림(추정·참고용) — 감정평가·관리처분 뒤 크게 달라질 수 있어요';
-  const RV_SRC = [{ t: '뉴시스 2026.9.14 — 목동 재건축 공사비도 평당 1000만원 시대(목동 4단지 1,010만 원·압구정 1,103~1,167만 원)', url: 'https://newsis.com/view/NISX20260914_0003788928' },
-    { t: '더팩트 2025.7.17 — 강남 재건축 평당 공사비 1000만원 훌쩍(여의도 대교 1,120만 원·압구정2 1,150만 원)', url: 'https://news.tf.co.kr/read/economy/2224932.htm' }];
+  const RV_SRC = [{ t: '뉴시스 2026.9.14 — 목동 재건축 공사비도 3.3㎡당 1000만원 시대(목동 4단지 1,010만 원·압구정 1,103~1,167만 원)', url: 'https://newsis.com/view/NISX20260914_0003788928' },
+    { t: '더팩트 2025.7.17 — 강남 재건축 3.3㎡당 공사비 1000만원 훌쩍(여의도 대교 1,120만 원·압구정2 1,150만 원)', url: 'https://news.tf.co.kr/read/economy/2224932.htm' }];
   const eok = m => { if (m == null || !isFinite(m)) return ''; if (Math.abs(m) < 10000) return (m < 0 ? '−' : '') + Math.round(Math.abs(m)).toLocaleString('ko-KR') + '만';   /* 1억 아래는 만 원(12/23 운영 '취득세 어림 0억') */ const v = Math.round(m / 1000) / 10; return (v < 0 ? '−' : '') + Math.abs(v).toFixed(1).replace(/\.0$/, '') + '억'; };
   const eokS = m => (m > 0 ? '+' : '') + eok(m);
   const eok2 = m => (Math.round(m / 100) / 100).toFixed(2) + '억';

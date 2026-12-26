@@ -3,7 +3,7 @@
    ─────────────────────────────────────────────────────────────
    ★ 단지마다 숫자는 '단지 리포트(검증 자료)'(assets/danji-report-core.js build)가 만든 결과(R)를 그대로 써요. 여기서는 나란히 놓기·차이(빼기·나누기)·문장 만들기만 해요.
      미래가치 점수·예측·순위는 읽지도 쓰지도 않아요(시험 tools/danji-compare-test.js 가 NO_FV 글자·칸 이름을 검사).
-   - '차이 요약'은 사실만: 금액·평당가·거래 건수·전세가율·준공·역 거리·정비 단계의 차이를 숫자로 적고, 어느 단지를 사라고 권하지 않아요.
+   - '차이 요약'은 사실만: 금액·3.3㎡당 가격·거래 건수·전세가율·준공·역 거리·정비 단계의 차이를 숫자로 적고, 어느 단지를 사라고 권하지 않아요.
    - 자료가 없는 칸은 '미확인'(지어내지 않음). 표본이 적은(최근 1년 3건 미만) 단지는 '표본 적음' 표시.
    window.JDJ_DCMP = { build, load, keysParse, fileName, html, FIELDS, PRODUCT, LET, COLORS } · node require 됨 */
 (function (root) {
@@ -68,7 +68,7 @@
     T.push(row('평형(공급·전용)', R => ({ t: bandText(R.danji), sub: bandSub(R.danji) })));
     T.push(row('준공 연도', R => R.danji.built ? { t: `${R.danji.built}년`, sub: `발행 연도 기준 약 ${+I.ymd.slice(0, 4) - R.danji.built}년 지남` } : { t: MISS, sub: '전월세 자료에 준공 연도가 없어요' }));
     T.push(row('최근 1년 거래 중간값', R => { const s = R.sum12; return s.n ? { t: won(s.med), bold: true, sub: `${s.n}건${s.few ? ' · 표본 적음' : ''}${s.nDirect ? ` · 직거래 ${s.nDirect}건 포함` : ''}` } : { t: '거래 없음', sub: '최근 1년 이 평형 매매 없음' }; }));
-    T.push(row('평당가(평형 기준)', R => { const s = R.sum12; return s.nSup ? { t: man(s.medPpaSup), sub: `공급면적 기준 · ${s.nSup}건 중간값` } : { t: s.n ? '평형 확인 중' : '-', sub: s.n ? '공급면적 자료 확인 중' : '' }; }, '평당가는 보통 평형(공급면적)으로 말해요.'));
+    T.push(row('3.3㎡당 가격(평형 기준)', R => { const s = R.sum12; return s.nSup ? { t: man(s.medPpaSup), sub: `공급면적 기준 · ${s.nSup}건 중간값` } : { t: s.n ? '평형 확인 중' : '-', sub: s.n ? '공급면적 자료 확인 중' : '' }; }, '3.3㎡당 가격은 보통 평형(공급면적)으로 말해요.'));
     T.push(row('3.3㎡당(전용 기준)', R => { const s = R.sum12; return s.n ? { t: man(s.medPpa), sub: '전용면적 기준 중간값' } : { t: '-' }; }));
     T.push(row('최근 1년 최고가', R => R.sum12.hi ? { t: won(R.sum12.hi.amt), sub: `${R.sum12.hi.date} · ${R.sum12.hi.floor == null ? '-' : R.sum12.hi.floor + '층'}` } : { t: '-' }));
     T.push(row('최근 1년 최저가', R => R.sum12.lo ? { t: won(R.sum12.lo.amt), sub: `${R.sum12.lo.date} · ${R.sum12.lo.floor == null ? '-' : R.sum12.lo.floor + '층'}` } : { t: '-' }));
@@ -135,13 +135,13 @@
     if (withN.length >= 2) {
       const s = withN.slice().sort((a, b) => b.R.sum12.med - a.R.sum12.med), hi = s[0], lo = s[s.length - 1], d = hi.R.sum12.med - lo.R.sum12.med;
       out.push({ k: '거래 금액', t: d === 0 ? `최근 1년 거래 중간값은 ${withN.map(nm).join(' · ')} 모두 ${J(won(hi.R.sum12.med), '으로')} 같아요.`
-        : `최근 1년 거래 중간값은 ${list(s, x => `${nm(x)} ${won(x.R.sum12.med)}`, '이에요')}. 가장 높은 ${hi.id}와 가장 낮은 ${lo.id}의 차이는 ${J(won(d), '이에요')}(${lo.id} 기준 ${pct1(d / lo.R.sum12.med * 100)}%).${bandsDiffer ? ' 고른 평형이 서로 달라 총액보다 아래 평당가로 견주는 편이 공정해요.' : ''}` });
+        : `최근 1년 거래 중간값은 ${list(s, x => `${nm(x)} ${won(x.R.sum12.med)}`, '이에요')}. 가장 높은 ${hi.id}와 가장 낮은 ${lo.id}의 차이는 ${J(won(d), '이에요')}(${lo.id} 기준 ${pct1(d / lo.R.sum12.med * 100)}%).${bandsDiffer ? ' 고른 평형이 서로 달라 총액보다 아래 3.3㎡당 가격으로 견주는 편이 공정해요.' : ''}` });
     }
     /* 평당가 — 모두 평형 기준이 있으면 평형 기준, 아니면 전용 기준 */
     if (withN.length >= 2) {
       const sup = withN.every(x => x.R.sum12.nSup > 0), v = x => sup ? x.R.sum12.medPpaSup : x.R.sum12.medPpa;
       const s = withN.slice().sort((a, b) => v(b) - v(a)), hi = s[0], lo = s[s.length - 1], d = v(hi) - v(lo);
-      out.push({ k: '평당가', t: `${sup ? '평형(공급면적) 기준 평당가' : '전용면적 기준 3.3㎡당 값'}은 ${list(s, x => `${nm(x)} ${man(v(x))}`, '이에요')}. 가장 높은 곳과 낮은 곳의 차이는 ${J(man(d), '이에요')}(${pct1(d / v(lo) * 100)}%).${sup ? '' : ' 공급면적을 아직 확인하지 못한 단지가 있어 전용면적 기준으로 견줬어요.'}` });
+      out.push({ k: '3.3㎡당 가격', t: `${sup ? '평형(공급면적) 기준 3.3㎡당 가격' : '전용면적 기준 3.3㎡당 값'}은 ${list(s, x => `${nm(x)} ${man(v(x))}`, '이에요')}. 가장 높은 곳과 낮은 곳의 차이는 ${J(man(d), '이에요')}(${pct1(d / v(lo) * 100)}%).${sup ? '' : ' 공급면적을 아직 확인하지 못한 단지가 있어 전용면적 기준으로 견줬어요.'}` });
     }
     if (items.length - withN.length > 0) out.push({ k: '거래 없음', t: `${J(items.filter(x => !x.R.sum12.n).map(nm).join(' · '), '은')} 최근 1년 이 평형 매매가 없어 금액 비교에서 뺐어요.` });
     /* 거래 건수 */
@@ -168,7 +168,7 @@
   }
 
   const CHECK_CMP = [
-    { t: '같은 기준으로 견주기', d: '평형이 다르면 총액보다 평당가(평형 기준)로, 기간이 다르면 같은 기간 건수·중간값으로 견줘요. 거래가 3건 미만이면 중간값이 크게 흔들려요.' },
+    { t: '같은 기준으로 견주기', d: '평형이 다르면 총액보다 3.3㎡당 가격(평형 기준)로, 기간이 다르면 같은 기간 건수·중간값으로 견줘요. 거래가 3건 미만이면 중간값이 크게 흔들려요.' },
     { t: '단지마다 원본 서류 따로 확인', d: '비교 단지 모두 등기부등본·건축물대장을 따로 떼어 소유자·근저당·위반건축물 여부를 확인해요.' }
   ];
   const LIMITS_CMP = [
@@ -188,7 +188,7 @@
     out.push(`<section class="drs"><h3>1. 한눈에 비교</h3>${tbl(head, C.table.map(r => `<tr><td>${esc(r.k)}</td>${r.cells.map(c => `<td class="n">${c.bold ? '<b>' + cell(c) + '</b>' : cell(c)}</td>`).join('')}</tr>`))}<p class="dr-note">기간: ${C.period.same ? esc(C.period.label) : C.period.each.map(e => `${e.id} ${esc(e.label)}`).join(' / ')} · 직거래는 중간값·최고·최저에서 뺐어요. ${esc(k.PYEONG_SAY)}</p></section>`);
     out.push(`<section class="drs"><h3>2. 가격·거래량 흐름(최근 3년)</h3>${svgTrend(C)}${svgVol(C)}<p class="dr-note">선 = 그 달까지 3개월 실거래 3.3㎡당(전용 기준) 중간값, 빈 동그라미 = 3개월 거래 3건 미만. 막대 = 달마다 매매 건수.</p>${tbl(['기간'].concat(it.map(x => `${x.id} ${x.name}`)), C.periods.map(p => `<tr><td>최근 ${p.m}개월</td>${p.cells.map(c => `<td class="n">${c.n}건${c.n ? `<small>중간값 ${esc(won(c.med))}${c.nSup ? ` · 평형 ${esc(man(c.medPpaSup))}` : ''} · 전용 ${esc(man(c.medPpa))}</small>` : ''}</td>`).join('')}</tr>`))}</section>`);
     out.push(`<section class="drs"><h3>3. 차이 요약(사실만)</h3><ul class="dcd">${C.diff.map(d => `<li><b>${esc(d.k)}</b> ${esc(d.t)}</li>`).join('')}</ul></section>`);
-    out.push(`<section class="drs"><h3>4. 최근 매매 실거래(단지마다 5건)</h3>${it.map(x => `<h4 style="color:${x.color}">${x.id} ${esc(x.name)} · ${esc(bandText(x.R.danji))}</h4>${x.R.recent.length ? tbl(['계약일', '층', '평형(공급·전용)', '거래 금액', '평당가(평형/전용)'], x.R.recent.slice(0, 5).map(t => `<tr><td>${esc(t.date)}${t.direct ? '<small>직거래</small>' : ''}</td><td class="n">${t.floor == null ? '-' : t.floor + '층'}</td><td class="n">${t.pyeong ? `${t.pyeong}평형<small>공급 ${Math.round(t.sup * 10) / 10}㎡ · 전용 ${t.area}㎡</small>` : `평형 확인 중<small>전용 ${t.area}㎡</small>`}</td><td class="n"><b>${esc(won(t.amt))}</b></td><td class="n">${t.ppaSup ? esc(man(t.ppaSup)) + `<small>전용 ${esc(man(t.ppa))}</small>` : esc(man(t.ppa)) + '<small>전용 기준</small>'}</td></tr>`)) : '<p class="dr-note">최근 3년 개별 거래가 없어요.</p>'}`).join('')}</section>`);
+    out.push(`<section class="drs"><h3>4. 최근 매매 실거래(단지마다 5건)</h3>${it.map(x => `<h4 style="color:${x.color}">${x.id} ${esc(x.name)} · ${esc(bandText(x.R.danji))}</h4>${x.R.recent.length ? tbl(['계약일', '층', '평형(공급·전용)', '거래 금액', '3.3㎡당 가격(평형/전용)'], x.R.recent.slice(0, 5).map(t => `<tr><td>${esc(t.date)}${t.direct ? '<small>직거래</small>' : ''}</td><td class="n">${t.floor == null ? '-' : t.floor + '층'}</td><td class="n">${t.pyeong ? `${t.pyeong}평형<small>공급 ${Math.round(t.sup * 10) / 10}㎡ · 전용 ${t.area}㎡</small>` : `평형 확인 중<small>전용 ${t.area}㎡</small>`}</td><td class="n"><b>${esc(won(t.amt))}</b></td><td class="n">${t.ppaSup ? esc(man(t.ppaSup)) + `<small>전용 ${esc(man(t.ppa))}</small>` : esc(man(t.ppa)) + '<small>전용 기준</small>'}</td></tr>`)) : '<p class="dr-note">최근 3년 개별 거래가 없어요.</p>'}`).join('')}</section>`);
     out.push(`<section class="drs"><h3>5. 전세·월세 비교</h3>${tbl(['항목'].concat(it.map(x => `${x.id} ${x.name}`)), rentRows(C).map(r => `<tr><td>${esc(r[0])}</td>${r.slice(1).map(c => `<td class="n">${cell(c)}</td>`).join('')}</tr>`))}<p class="dr-note">신규와 갱신은 가격 수준이 달라 따로 적었어요(갱신은 인상 상한이 있어요).</p></section>`);
     out.push(`<section class="drs"><h3>6. 생활환경 비교(보유 자료)</h3>${tbl(['항목'].concat(it.map(x => `${x.id} ${x.name}`)), C.life.rows.map(r => `<tr><td>${esc(r.k)}</td>${r.cells.map(c => `<td class="n">${cell(c)}</td>`).join('')}</tr>`))}<p class="dr-note">거리는 직선 거리, 걸어서 몇 분은 어림값이에요. 미확인 = 이 리포트에 자료가 없음.${C.notes.length ? ' ' + esc(C.notes.join(' ')) : ''}</p></section>`);
     out.push(`<section class="drs"><h3>7. 재건축·정비 단계와 입주 예정</h3>${C.redev.map(z => `<p><b>${z.id} ${esc(z.name)}</b> — ${esc(redevText(z))}<br><small>${esc(supplyText(z))}</small></p>`).join('')}</section>`);
