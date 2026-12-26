@@ -304,8 +304,8 @@
          사용자가 가장 최근에 말한 부동산 종류(빌라·오피스텔·단독·상가·건물·토지·공장·아파트)와 도구가 볼 종류가 다르면 계산하지 않고 다시 고르게 */
       { const ptOf = TYPE_OF[name], pt = typeof ptOf === 'function' ? ptOf(args) : ptOf;
         if (pt) { const said = uSents.map(x => typesIn(x)).find(a0 => a0.length) || [];
-          const any = [].concat(...uSents.map(typesIn));
-          if (said.length && said.indexOf(pt) < 0 && any.indexOf(pt) < 0) {
+          /* 비교 허용은 가장 최근에 종류를 말한 문장 안에서만(12/26 운영 v2 경주 10턴 — 첫 말 '경주 아파트' 때문에 4턴 '황성동 땅 평당'에 아파트 거래 표가 통과하던 것) */
+          if (said.length && said.indexOf(pt) < 0) {
             const ko = TYPE_KO[said[0]] || said[0];
             return { ok: false, why: 'kind_conflict', value: { said: ko, got: TYPE_KO[pt] || pt, msg: `사용자가 말한 부동산 종류는 '${ko}'예요 — 이 도구 호출은 '${TYPE_KO[pt] || pt}' 자료라 쓰지 않았어요. 거래 종류(매매·전세·월세)는 그대로 두고 부동산 종류는 '${ko}'로 맞는 도구·kind 를 다시 골라 부르세요(예: ${TYPE_HINT[said[0]] || 'area_trades·region_lease 의 kind'})` } }; } } }
       /* ⑤ 단지 인자(danji·a·b·c·d — ChatGPT #612 07:36Z d14 '제주 외도일동 부영(2차)'이 서울 목동 code 11470 으로 계산): ⑴ 이 대화의 단지 찾기 결과(value·후보)에 있는 단지만

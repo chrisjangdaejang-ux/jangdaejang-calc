@@ -40,6 +40,8 @@ const ran = (r, tool) => r.seen.filter(x => x[0] === tool);
   t(ran(r, 'region_lease').length === 1, 'm02 빌라 전세(region_lease kind=villa)는 통과', r.seen);
   r = await go('수성구 아파트랑 빌라 전세 비교', [], [['nonres_rank', { region: '대구 수성구', kind: 'jeonse' }]]);
   t(ran(r, 'nonres_rank').length === 1, '두 종류를 함께 말하면(아파트·빌라) 아파트 도구도 통과', r.out);
+  r = await go('황성동 땅 평당 얼마야', [{ r: 'u', t: '경주 아파트 2억대로 볼만한 곳' }, { r: 'b', t: '후보예요' }], [['area_trades', { region: '대구 수성구', kind: 'apt' }]]);
+  t(!ran(r, 'area_trades').length && r.out.some(o => o.why === 'kind_conflict'), '앞 대화에 아파트가 있어도 이번에 땅을 물으면 아파트 거래 표 막음', r.out);
   /* 금액 조건 */
   r = await go('대구 수성구 아파트 5억 이하 추천', [], [['budget_search', { region: '대구 수성구', kind: 'apt', deal: 'sale', max: 50400 }]]);
   t(ran(r, 'budget_search')[0] && ran(r, 'budget_search')[0][1].max === 50000, '상한 1% 오차 없음: 50400 → 50000', r.seen);
