@@ -88,7 +88,7 @@ def key_figs(truth,q):
     p3=[k for k in K if k[0]=='최근 3개월']; p1=[k for k in K if k[0]=='최근 1년']
     K=p3 if p3 and p3[0][3]>=5 else (p1 or K)   # 메인 결정 12/26: 상가 시세는 3개월 기본, 5건 미만이면 최근 1년
   return [k for k in K if k[1] is not None]
-def check_key(K,a):
+def check_key(K,a,a_ai=None):
   if not K: return None,[]
   miss=[]
   if K[0][2]=='period':
@@ -119,7 +119,8 @@ def check_key(K,a):
       elif cnt is not None and not near(cnt,{n},0): miss.append(f'{name} 건수 {int(cnt)}≠{n}')
       else: hit=True
     if not hit and not miss:   # 기간을 말하지 않음 → 어떤 기간의 가운데값과 건수가 함께 있어야
-      if any(near(x,{med}) for name,med,_,n,ppy in K for x in moneys(a)) and any(n in cnts(a) for name,med,_,n,ppy in K): hit=True
+      t0=a_ai if a_ai is not None else a   # 대표값을 AI 글에서 말해야(화면 표에만 있으면 통과 아님 — 12/27)
+      if any(near(x,{med}) for name,med,_,n,ppy in K for x in moneys(t0)) and any(n in cnts(t0) for name,med,_,n,ppy in K): hit=True
       else: miss.append('기간별 가운데값·건수 없음')
     return (hit and not miss),miss
   for name,val,kind in K:
@@ -151,7 +152,7 @@ for c in RUN:
     # 1 숫자 일치(핵심 숫자 모두)
     if truth and truth.get('ok') and not asked:
       qctx=q if re.search(r'전세|월세|수익률|시세|취득세|대출|양도세|가점|거래량|얼마',q) else (prevq+' '+q)
-      K=key_figs(truth,qctx); ok,miss=check_key(K,a)
+      K=key_figs(truth,qctx); ok,miss=check_key(K,a,a_txt)
       if ok is not None:
         chk['숫자일치']=ok
         if not ok: why.append('핵심 숫자: '+'; '.join(miss[:3]))
