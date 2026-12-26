@@ -194,7 +194,9 @@ const sz = (k, r) => { const m = slim(r).length; if (m > 6000) big.push([k, m]);
   const EM = Object.assign({}, E, { loadAux: async p => p === 'comm/11440' ? CF : null });
   const cmk = await AT.run({ id: 'x', tool: 'comm_market', args: { code: '11440' } }, EM); sz('comm_market', cmk);
   const vw = K.roneRows(CF.rone), flat = r => r.map(x => x.items.map(i => `${x.area}|${i.typ}|${i.met}|${K.roneVal(i)}|${i.at}`)).flat();
-  check('상권 지표: 도구 값 = 상가·건물 화면 roneRows·roneVal(상권·종류·지표·값·분기 글자까지)', cmk.ok && JSON.stringify(cmk.value.rone.map(x => x.items.map(i => `${x.area}|${i.type}|${Object.keys(K.RMET).find(k => K.RMET[k] === i.metric)}|${i.value}|${i.at}`)).flat()) === JSON.stringify(flat(vw.slice(0, 4))), cmk.value && cmk.value.rone && cmk.value.rone[0]);
+  check('상권 지표: 도구 값 = 상가·건물 화면 roneRows·roneVal(상권·종류·지표·값·분기 글자까지)', cmk.ok && JSON.stringify(cmk.value.rone.map(x => x.items.map(i => `${x.area}|${i.type}|${Object.keys(K.RMET).find(k => K.RMET[k] === i.metric)}|${i.value}|${i.at}`)).flat()) === JSON.stringify(flat(vw.filter(x => cmk.value.rone.some(y => y.area === x.area)))) && cmk.value.rone.map(x => x.area).join() === vw.filter(x => cmk.value.rone.some(y => y.area === x.area)).map(x => x.area).join(), cmk.value && cmk.value.rone && cmk.value.rone[0]);
+  /* 12/26 운영 AI 시험: 화면 앞쪽의 조사 끝난 상권(2012·2016년)만 AI 에 가던 것 — 최근 조사 상권(1년 안) 먼저, 순서는 화면 그대로 */
+  check('상권 지표: AI 에 가는 상권은 최근 조사 상권(마포: 영등포신촌>공덕역·망원역 포함, 2012년 조사 종료 상권 빠짐)', cmk.value.rone.some(x => /망원역/.test(x.area)) && !cmk.value.rone.some(x => x.items.some(i => /2012/.test(i.at))), cmk.value.rone.map(x => x.area));
   const cmn = await AT.run({ id: 'x', tool: 'comm_market', args: { code: '45210' } }, EM), cmq = await AT.run({ id: 'x', tool: 'comm_market', args: {} }, EM);
   check('상권 지표: 자료 없는 지역은 nodata(지어내지 않음) · 지역 없으면 되물음', !cmn.ok && cmn.why === 'nodata' && !cmq.ok && cmq.need[0] === 'region');
   const ps = fs.readFileSync(W('assets/assistant-tools.js'), 'utf8');
