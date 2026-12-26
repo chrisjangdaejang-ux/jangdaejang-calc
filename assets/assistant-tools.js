@@ -730,7 +730,7 @@
       /* 랜드마크 근처(대표 12/26 16:56 '시립대 근처 가장 비싼 아파트' — 서울 전체 순위가 붙던 것): dongs = 그 근처 동 여러 개(AI 가 아는 대학·병원·학교 위치 → 동 이름, 실제 있는 동만),
          near = 역 이름이면 역 좌표(poi — 수도권·지방 도시철도역) 반경 radius m(기본 1,000) 안 단지만. 기준(총액·평형 무관)은 그대로 밝힘 */
       let nearNote = '';
-      /* 반경과 동 목록을 함께 주면(#612 ChatGPT P0 #785 '서울시립대 직선 1km' — dongs 가 반경 조건을 지움): 좌표를 찾으면 반경 우선, 못 찾을 때만 동 목록(근사 — 실제 거리 안 잼)으로 */
+      /* 반경과 동 목록을 함께 주면(#612 독립 검증 P0 #785 '서울시립대 직선 1km' — dongs 가 반경 조건을 지움): 좌표를 찾으면 반경 우선, 못 찾을 때만 동 목록(근사 — 실제 거리 안 잼)으로 */
       const coordFirst = !!(a.near && +a.radius > 0 && a.dongs);
       const dongsRun = () => { const L = String(a.dongs).split(/[,·\s]+/).map(x => x.trim().replace(/\d+가$|동$/, '')).filter(x => x.length >= 1).slice(0, 10), have = new Set(units.filter(u => !opt.codes || opt.codes.indexOf(u[0]) >= 0).map(u => String(u[1] || '').replace(/\d+가$|동$/, '')));
         const okL = L.filter(x => have.has(x)); if (!okL.length) return { ok: false, why: 'nomatch', value: { head: `${rg.name}에서 ${a.dongs} 동을 찾지 못했어요 — 그 지역의 실제 동 이름으로 다시 불러 주세요` } };
@@ -839,7 +839,7 @@
         if (BCm && BCm.landRecent && TLX && TLX.loadTx) await Promise.all(docs.slice(0, 20).map(async x => { try {
           const td = String(E.today || new Date().toISOString().slice(0, 10)).replace(/-/g, ''), from = String(+td.slice(0, 4) - 2) + td.slice(4, 8);
           const rows = await TLX.loadTx('land', x.code, { from, getJ: E.loadAux ? (q => Promise.resolve(E.loadAux(q)).catch(() => null)) : undefined }).catch(() => null);
-          /* 물어본 기간·총액(#612 ChatGPT P0 #784 '2025년 해남군 답 순위' — 2026 거래가 섞임 · '매매가 100만 원 이하' — 총액 필터를 땅만 면제): 원자료 거래를 그 기간·총액으로 먼저 거른 뒤 같은 공용 계산(끝 날 = 기간 끝) */
+          /* 물어본 기간·총액(#612 독립 검증 P0 #784 '2025년 해남군 답 순위' — 2026 거래가 섞임 · '매매가 100만 원 이하' — 총액 필터를 땅만 면제): 원자료 거래를 그 기간·총액으로 먼저 거른 뒤 같은 공용 계산(끝 날 = 기간 끝) */
           let rowsP = rows || [], endP = 0;
           if (perKey && NR.periodRange) { const PR = NR.periodRange(perKey, td.slice(0, 6)); if (PR && !PR.empty) { const f0 = +(PR.from + '01'), t0 = +(PR.till + '31'); rowsP = rowsP.filter(r => { const d = +String(r.date || '').replace(/\D/g, '').slice(0, 8); return d >= f0 && d <= t0; }); endP = Math.min(t0, +td); x.lrPer = PR.label; } else rowsP = []; }
           if (a.price_min || a.price_max) rowsP = rowsP.filter(r => (!a.price_min || +r.amt >= a.price_min) && (!a.price_max || +r.amt <= a.price_max));
