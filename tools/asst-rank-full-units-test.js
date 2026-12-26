@@ -25,13 +25,13 @@ const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('실패: ' +
 
   let r = await run({ region: '대구 수성구', metric: 'hi' });
   check('수성구: 시세 목록에만 있는 단지가 1위로 들어감', r.ok && /시세목록전용단지/.test(r.value.rows[0] || ''), r.value);
-  check('수성구: 그 구 파일만 받음(price/구)', asked.length === 1 && asked[0] === 'price/' + base[0], asked);
+  check('수성구: 그 구 파일만 받음(price/구 + 기간 끝 날용 price_recent/구 — 12/26 기간 하나 규칙)', asked.filter(p => /^price\//.test(p)).length === 1 && asked.filter(p => /^price\//.test(p))[0] === 'price/' + base[0] && asked.every(p => /^price(_recent)?\/27260$/.test(p)), asked);
   check('근거에 범위 한 줄(시세 목록의 모든 아파트 단지)', (r.basis || []).some(x => /시세 목록의 모든 아파트 단지/.test(x)), r.basis);
 
   asked.length = 0;
   r = await run({ region: '대구', metric: 'hi' });
   const nGu = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '대구광역시').length;
-  check('대구 전체: 대구 구 파일을 모두 받음', asked.length === nGu && asked.every(p => /^price\/27\d{3}$/.test(p)), { asked, nGu });
+  check('대구 전체: 대구 구 파일을 모두 받음(+ 순위 후보 구의 price_recent)', asked.filter(p => /^price\//.test(p)).length === nGu && asked.every(p => /^price(_recent)?\/27\d{3}$/.test(p)), { asked, nGu });
   check('대구 전체: 시세 목록 단지 1위', r.ok && /시세목록전용단지/.test(r.value.rows[0] || ''), r.value && r.value.rows);
 
   /* 같은 단지 숫자는 예전(점수 파일)과 같음 — 계산 함수가 같으므로 */
