@@ -14,6 +14,8 @@ const E = { ix, ixP: async () => ix, months: ix.months, loadUnits: async c => c 
   t(r.ok && v.scope === 'dong_band' && v.n === 5 && /최근 3개월 2026\.09\.2\d~2026\.12\.24 계약/.test(v.period), '같은 동(효자동1·2가)·84㎡대(59㎡·중화산동 제외) 최근 3개월 5건', v);
   t(v.diff_pct < -30 && /낮은 편/.test(v.verdict) && v.base > 50000, '비교 기준과 차이 %', v);
   t(Array.isArray(v.cands) && v.cands.length === 2 && v.cands[0].apt === '가단지' && /더 정확히/.test(v.use), '그 동 단지 후보 + 단지를 알려 주면 더 정확', v.cands);
+  t(v.spread && v.spread.lo_apt === '가단지' && v.spread.hi_apt === '나단지' && /단지별 가운데값 5억/.test(v.spread.txt) && !v.spread.wide, '동 안 단지 시세 퍼짐(최저~최고) 함께', v.spread);
+  t(/단지별 가운데값 퍼짐/.test(r.basis[0]), '근거 첫 줄에 퍼짐', r.basis);
   const r2 = await X.DEFS.price_check.run({ kind: 'apt', code: '52111', dong: '중화산동', area: 84, price: 90000 }, E);
   t(!r2.ok && r2.value.few === 1 && /3건 이상일 때만/.test(r2.value.msg), '1년에도 3건 미만이면 비교 기준을 만들지 않음(후보만)', r2.value);
   const r3 = await X.DEFS.price_check.run({ kind: 'apt', price: 32000 }, E);
