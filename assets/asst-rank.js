@@ -111,6 +111,8 @@
     for (const u of units || []) {
       if (!u || (codes && !codes.has(u[0]))) continue;
       if (opt.dong && String(u[1] || '').replace(/\d+가$|동$/, '') !== String(opt.dong).replace(/\d+가$|동$/, '')) continue;   // 동 하나만(대표 12/13 '청담동 고급빌라')
+      if (opt.dongs && !opt.dongs.has(String(u[1] || '').replace(/\d+가$|동$/, ''))) continue;   // 여러 동(랜드마크 근처 — 대표 12/26 '시립대 근처 가장 비싼 아파트')
+      if (opt.keys && !opt.keys.has([u[0], u[1], u[8] || ''].join('|'))) continue;   // 역 반경 안 단지(좌표)
       const k = [u[0], u[1], u[8] || '', u[2]].join('|');
       const s = u[6] || [], c = M.counts(u[7]), n = s.length;
       const cur = by.get(k) || { code: u[0], dong: u[1], apt: u[2], jibun: u[8] || '', cnt12: 0, bands: [], hh: 0 };
@@ -146,7 +148,7 @@
   /** 화면 카드({head, asOf, ex2, ex, stack}) — 줄마다 '이름·평형' 위, '값' 아래(휴대폰 좁은 화면에서 넘치지 않게 — 대표 12/12 09:55) */
   function card(R, reg, metric, gu) {
     const lab = { hi: '최근 거래가(총액) 높은 아파트', pp: '전용 3.3㎡당 가격 높은 아파트', lo: '최근 거래가(총액) 낮은 아파트(전용 40㎡ 이상)', vol: '최근 1년 거래가 많은 아파트' }[metric];
-    const where = reg.name + (R && R.opt && R.opt.dong ? ' ' + R.opt.dong : '');
+    const where = reg.name + (R && R.opt && R.opt.where ? ' ' + R.opt.where : R && R.opt && R.opt.dong ? ' ' + R.opt.dong : '');
     if (!R || !R.rows.length) return { head: `${where} ${lab} — 자료 미확인`, asOf: `${ymKo(R && R.from)}~${ymKo(R && R.to)} 실거래`, ex: '이 기간 공개 실거래 자료에서 조건에 맞는 단지를 찾지 못했어요. 거래가 없다는 뜻은 아니에요.' };
     const rows = R.rows.slice(0, 5);
     const sm = !!(R.opt && R.opt.small);
