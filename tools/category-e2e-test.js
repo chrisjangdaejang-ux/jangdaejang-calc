@@ -24,7 +24,7 @@
    · 아파트: 미래가치 점수(2차 출시)를 기다리지 않음 — 시세가 먼저 보이고, 1차에는 미래가치 문구·점수가 결과에 없어야 함
    · 원룸·투룸 추가(11종) · 아파트가 아닌 종류가 아파트 지도로 열리면 '주변 아파트 · ○○ 거래 지도 아님' 안내가 있어야 함 */
 'use strict';
-/* 합치기 전 전체 시험(pr-test.yml: tools/*-test.js 를 5분 안에 하나씩)에서는 '한 벌'만(12/26): 11종 × 412×915 × 서울 강남구, 실패한 경우만 1번 다시(불러오기 지연 대비) — 약 1~2분.
+/* 합치기 전 전체 시험(pr-test.yml: tools/*-test.js 를 5분 안에 하나씩)에서는 '한 벌'만(12/26): 11종 × 412×915 × 서울 강남구, 네트워크·응답 지연으로 결과가 안 나온 경우만 최대 2번 다시(사이 4·8초 기다림, 늦거나 실패한 공개 자료 요청은 로그에) — 화면 오류·숫자 불일치는 다시 하지 않음 — 약 1~2분.
    전체(11종 × 화면 4 × 지역 4)는 20분쯤이라 직접 실행(또는 CAT_E2E=1)으로. CI 에 브라우저(playwright·chromium)가 없으면 건너뜀(워크플로는 그대로) */
 const CI_SMOKE = !!process.env.CI && process.env.CAT_E2E !== '1';
 const fs = require('fs'), path = require('path');
@@ -40,7 +40,18 @@ const zlib = require('zlib'), TLX = require('../assets/trade-list.js'), CBX = re
 const OUT = process.env.CAT_OUT || '/tmp/cat-e2e';
 const arg = k => (process.argv.find(a => a.startsWith('--' + k + '=')) || '').slice(k.length + 3).split(',').filter(Boolean);
 const ONLY = CI_SMOKE ? [] : arg('only'), VONLY = CI_SMOKE ? ['412'] : arg('views'), RONLY = CI_SMOKE ? ['강남'] : arg('regions');
-const RETRY = CI_SMOKE ? 1 : Math.max(0, +(process.env.CAT_RETRY || (arg('retry')[0] || 0)) || 0);   // 실패한 경우만 다시(불러오기 지연 대비)
+const RETRY = CI_SMOKE ? 2 : Math.max(0, +(process.env.CAT_RETRY || (arg('retry')[0] || 0)) || 0);   // 다시 시도 최대 횟수 — 12/26: 네트워크·응답 지연으로 결과가 안 나온 실패만(아래 netFail), 화면 오류·숫자 불일치는 다시 하지 않음
+const RETRY_WAIT = +(process.env.CAT_RETRY_WAIT || 4000);   // 다시 시도 전 기다림(ms, 회차마다 늘림)
+const SLOW_MS = +(process.env.CAT_SLOW_MS || 6000);         // 이보다 오래 걸린 공개 자료 요청은 '늦은 요청'으로 기록
+/** 이번 실패가 네트워크·응답 지연 탓인지 — 결과가 안 나온 종류의 실패이고, 화면 오류·숫자 불일치가 없고, 공개 자료 요청 실패·시간 초과·늦은 요청이 있었을 때만 */
+function netFail(r, W) {
+  const why = (r.why || []).join(' | ');
+  if (W.errs.length) return false;                                                   // 스크립트·콘솔 오류·같은 사이트 404 = 화면 문제
+  if (/≠|불일치|일치하지|겹친 달|빠진 달|기간 밖|다른 동|지어내|모양이 다름|미래가치/.test(why)) return false;   // 숫자·내용 대조 실패 = 진짜 실패
+  const noResult = /결과가 나오지 않음|고를 것이 없음|비어 있음|불러오지 못|시간 초과|Timeout|timeout|멈춤/.test(why);
+  return noResult && (W.net.length > 0 || W.slow.length > 0 || /Timeout|timeout|시간 초과/.test(why));
+}
+const netLog = W => [...W.net.slice(0, 3).map(x => `요청 실패 ${x.why}: ${x.u}`), ...W.slow.slice().sort((a, b) => b.ms - a.ms).slice(0, 3).map(x => `늦은 요청 ${(x.ms / 1000).toFixed(1)}초: ${x.u}`)];
 const ALL_VIEWS = [{ w: 360, h: 800, m: true }, { w: 390, h: 844, m: true }, { w: 412, h: 915, m: true }, { w: 1280, h: 800, m: false }];
 const VIEWS = ALL_VIEWS.filter(v => !VONLY.length || VONLY.includes(String(v.w)));
 const ALL_REGIONS = [
@@ -470,8 +481,14 @@ async function newCtx(browser, v, mock) {
 }
 /** 화면 하나에 감시 붙이기: 오류·원자료 */
 function watchPage(p, base) {
-  const W = { errs: [], data: new Set(), files: [], raw: [] };
+  const W = { errs: [], data: new Set(), files: [], raw: [], net: [], slow: [] };
   const host = new URL(base).host;
+  /* 12/26: 공개 자료(jangdaejang-data·원자료 서버 tx/…) 요청 실패·5xx·늦은 응답 기록 — 다시 시도 여부(netFail)와 실패 로그에 씀 */
+  const isData = u => /\/jangdaejang-data\/|\/tx\/[a-z]+\/\d{5}\//.test(u), short = u => u.replace(/^https?:\/\/[^/]+/, '').replace(/\?.*$/, '').slice(0, 100), T0 = new Map();
+  p.on('request', q => { if (isData(q.url())) T0.set(q, Date.now()); });
+  p.on('requestfinished', q => { const t = T0.get(q); if (t == null) return; T0.delete(q); const ms = Date.now() - t; if (ms >= SLOW_MS) W.slow.push({ u: short(q.url()), ms }); });
+  p.on('requestfailed', q => { if (!isData(q.url())) return; T0.delete(q); const f = q.failure(); W.net.push({ u: short(q.url()), why: (f && f.errorText) || '실패' }); });
+  p.on('response', r => { if (isData(r.url()) && r.status() >= 500) W.net.push({ u: short(r.url()), why: 'HTTP ' + r.status() }); });
   p.on('pageerror', e => W.errs.push('스크립트 오류: ' + String(e.message).slice(0, 160)));
   p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_TUNNEL|ERR_FAILED|ERR_BLOCKED|net::/.test(m.text())) W.errs.push('콘솔 오류: ' + m.text().slice(0, 160)); });
   p.on('response', async r => {
@@ -833,6 +850,10 @@ async function homeEntry(p, base, C) {
 /* 대조 도구 스스로 점검(일부러 틀린 값은 반드시 불합격) — 도구가 무엇이든 통과시키는 일이 없게 */
 (() => {
   const bad = [];
+  { const Wn = (o) => Object.assign({ errs: [], net: [], slow: [] }, o);   // 다시 시도 판단(12/26): 네트워크·지연만
+    if (!netFail({ why: ['검색: 결과가 나오지 않음'] }, Wn({ slow: [{ u: '/x.json', ms: 9000 }] })) || !netFail({ why: ['시험 중 멈춤: Timeout 30000ms'] }, Wn({}))
+      || netFail({ why: ['검색: 결과가 나오지 않음'] }, Wn({ errs: ['스크립트 오류: x'], slow: [{ u: '/x', ms: 9000 }] })) || netFail({ why: ['숫자: 원자료 7억 ≠ 화면 8억'] }, Wn({ net: [{ u: '/x', why: 'net' }] }))
+      || netFail({ why: ['검색: 결과가 나오지 않음'] }, Wn({}))) bad.push('다시 시도 판단(netFail)'); }
   if (valOf('4억 3,000만') !== 43000 || valOf('㎡\u2060당 727만 원') !== 727 || valOf('거래 없음') !== null || valOf('약 4억') !== null) bad.push('값 읽기');
   if (!centerCheck({ lat: 37.2636, lng: 127.0286 }, { n: '경기 수원시' }).ok || centerCheck({ lat: 37.2636, lng: 127.0286 }, { n: '서울 강남구' }).ok || centerCheck(null, { n: '서울 강남구' }).ok) bad.push('지도 가운데');
   const sm = new Map([['202611', 1], ['202605', 2], ['202301', 3]]); if (JSON.stringify(sampleBacks(sm, '202611', 36)) !== '[0,6]' || JSON.stringify(sampleBacks(sm, '202611', 60)) !== '[0,6,46]' || sampleBacks(sm, '202611', 5).length !== 1) bad.push('달 표본');
@@ -901,12 +922,15 @@ async function homeEntry(p, base, C) {
       for (const R of REGIONS) {
         let r;
         for (let t = 0; t <= RETRY; t++) {
-          W.errs.length = 0; W.data.clear(); W.files.length = 0; W.raw.length = 0;
+          W.errs.length = 0; W.data.clear(); W.files.length = 0; W.raw.length = 0; W.net.length = 0; W.slow.length = 0;
           try { r = await runFlow(p, W, base, C, R, v, h.ok ? h.url : ''); } catch (e) { r = { cat: C.cat, region: R.n, view: v.w + '×' + v.h, ok: false, steps: {}, why: ['시험 중 멈춤: ' + String(e.message).slice(0, 120)] }; }
           r.steps['홈'] = h.ok ? '○' : '✗'; if (!h.ok) { r.why.unshift('홈: ' + h.why); r.ok = false; }
           if (W.errs.length) { r.steps['오류'] = '✗'; r.why.push(...[...new Set(W.errs)].slice(0, 3)); r.ok = false; } else r.steps['오류'] = '○';
-          if (r.ok || !h.ok || t === RETRY) { if (t) r.note = (r.note ? r.note + ' · ' : '') + `다시 시도 ${t}번`; break; }
-          console.log(`다시 시도 ${C.cat} · ${R.n} · ${r.view} — ${(r.why || []).slice(0, 1).join('').slice(0, 80)}`);
+          const nl = r.ok ? [] : netLog(W), net = !r.ok && netFail(r, W);
+          if (!r.ok && nl.length) { r.net = nl; console.log(`  늦거나 실패한 공개 자료 요청 — ${C.cat} · ${R.n} · ${r.view}:\n    ` + nl.join('\n    ')); }
+          if (r.ok || !h.ok || !net || t === RETRY) { if (t) r.note = (r.note ? r.note + ' · ' : '') + `다시 시도 ${t}번`; if (!r.ok && !net) r.note = (r.note ? r.note + ' · ' : '') + '다시 시도 안 함(화면·숫자 실패)'; break; }
+          console.log(`다시 시도 ${t + 1}/${RETRY}(네트워크·응답 지연) ${C.cat} · ${R.n} · ${r.view} — ${(r.why || []).slice(0, 1).join('').slice(0, 80)}`);
+          await new Promise(res => setTimeout(res, RETRY_WAIT * (t + 1)));
         }
         all.push(r);
         console.log(`${r.ok ? '통과' : '실패'} ${C.cat} · ${R.n} · ${r.view}${r.note ? ' (' + r.note + ')' : ''}${r.pick ? ' · ' + r.pick.slice(0, 40) : ''}${r.matched ? ' · 원자료 일치 ' + r.matched : ''}${r.oracle ? ' · 정답 ' + r.oracle : ''}${r.count ? ' · 개수 ' + r.count : ''}${r.series ? ' · 그래프 ' + r.series : ''}${r.center ? ' · 지도 가운데 ' + r.center : ''}${r.mapKind ? ' · 지도 ' + r.mapKind : ''}${r.mapMs != null ? ` · 지도 표시까지 ${(r.mapMs / 1000).toFixed(1)}초${r.mapMs > 20000 ? '(느림)' : ''}` : ''}${r.ok ? '' : '\n    ' + r.why.join('\n    ')}`);
