@@ -300,7 +300,7 @@
     const a0 = pick.length ? pick[0].amt : Infinity, aN = pick.length ? pick[pick.length - 1].amt : 0;
     const NT = noteRows(odd.concat(shares).filter(inDong).filter(r => metric === 'lo' ? r.amt < a0 : metric === 'hi' ? r.amt > aN : true), allRows, kind, metric);
     if (odd.length || NT.length) basis += ` 같은 구·같은 용도의 보통 ㎡당 값보다 10배 넘게 싸거나 비싸게 신고된 거래${shares.length ? '와 지분만 판 거래' : ''}는 일반 거래로 보기 어려워 순위에서는 빼고${NT.length ? ", 아래 '참고'에 이유와 함께 따로 적었어요" : ' 셈하지 않았어요'}.`;
-    return Object.assign({ kind, metric, head, lines, rows: pick, basis, asOf, total, src: K.src, odd: odd.length }, NT.length ? { noteHead: NOTE_HEAD, notes: NT } : {});
+    return Object.assign({ kind, metric, head, lines, rows: pick, basis, asOf, total, src: K.src, odd: odd.length, use: kind === 'rent' && pick.length > 1 ? `상권 ${pick.length}곳 값을 모두 답에 적어요(한 곳만 고르지 않기 — 같은 구 안 상권마다 공실률·임대료가 달라요)` : undefined }, NT.length ? { noteHead: NOTE_HEAD, notes: NT } : {});
   }
   /** 질문 낱말 → 종류(없으면 '') — 시험·화면 안내용 */
   function kindOf(t) {

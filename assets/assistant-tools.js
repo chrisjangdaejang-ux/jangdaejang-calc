@@ -147,10 +147,16 @@
       const JS = await jeonseOf(dj, u[3], { price: sm.price, at: sm.at, lastOnly }, E).catch(() => null);
       /* 시세 첫 줄(#654 A): 지도·내 집과 같은 최근 3개월 가운데값·건수·기간 + 가장 최근 계약(이번 달 신고 중 포함) */
       const m3 = (() => { const i = (E.months || []).indexOf(sm.at); return i >= 2 ? E.months[i - 2] : ''; })(), ymD = v => /^\d{6}$/.test(String(v || '')) ? `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}` : String(v || '');
-      const head = lastOnly ? `${dj.apt} ${u[3]} 최근 3개월 거래 없음 — 마지막 실거래 달(${ymD(sm.at)}) 가운데값 ${won(sm.price)}` : `${dj.apt} ${u[3]} 최근 3개월(${m3 ? ymD(m3) + '~' : ''}${ymD(sm.at)} 계약) ${sm.recent3}건 가운데값 ${won(sm.price)}`;
+      let head = lastOnly ? `${dj.apt} ${u[3]} 최근 3개월 거래 없음 — 마지막 실거래 달(${ymD(sm.at)}) 가운데값 ${won(sm.price)}` : `${dj.apt} ${u[3]} 최근 3개월(${m3 ? ymD(m3) + '~' : ''}${ymD(sm.at)} 계약) ${sm.recent3}건 가운데값 ${won(sm.price)}`;
+      /* 최근 3개월 = 공개 자료 마지막 계약일(이번 달 신고 중 포함)부터 거꾸로 3개월 실제 계약(메인 12/26 결정 — 거래 목록·내 집 화면과 같은 trade-list recent3) */
+      { const TLq = root.JDJ_TLIST || req('./trade-list.js'), R3 = TLq && TLq.recent3 ? TLq.recent3(u, null, (E.months || []).slice(-1)[0]) : null, dD = v => `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}.${String(v).slice(6, 8)}`;
+        if (R3 && R3.n > 0) head = `${dj.apt} ${u[3]} 최근 3개월(${dD(R3.from)}~${dD(R3.to).slice(String(R3.from).slice(0, 4) === String(R3.to).slice(0, 4) ? 5 : 0)} 계약) ${R3.n}건 가운데값 ${won(R3.med)}`;
+        else if (R3 && lastOnly) head = head.replace(`${dj.apt} ${u[3]} `, `${dj.apt} ${u[3]}(${dD(R3.from)}~${dD(R3.to)} 계약 기준) `);
+        else if (R3) head = `${dj.apt} ${u[3]}(${dD(R3.from)}~${dD(R3.to)} 계약 기준) 최근 3개월 거래 없음 — 마지막 계약 ${dD(R3.last.date)} ${won(R3.last.amt)}`; }
       const headLast = tr.length ? `가장 최근 계약 ${tr[0].date} ${won(tr[0].amt)}${tr[0].floor != null ? `(${tr[0].floor}층)` : ''}` : '';
       const value = { head: head + (headLast ? ' · ' + headLast : ''), use: '답 첫 문장은 head 그대로(지도·내 집 화면과 같은 값·기간·건수) — 기간별 표 값은 기간을 붙여서만', band: u[3], area: u[4], price: sm.price, at: sm.at, stale: !!sm.stale, lastOnly, recent3: sm.recent3, cnt12: sm.cnt12, range: sm.range, ch1: sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt } : null,
         last: tr.map(x => ({ date: x.date, amt: x.amt, floor: x.floor })), bands: rows.map(x => x[3]), high: hi ? { date: hi.date, amt: hi.amt, floor: hi.floor, since: first ? first.date : '', lastIsHigh: !!(tr[0] && +tr[0].amt >= +hi.amt) } : null };
+      { const TLq = root.JDJ_TLIST || req('./trade-list.js'), R3 = TLq && TLq.recent3 ? TLq.recent3(u, null, (E.months || []).slice(-1)[0]) : null; if (R3) value.recent3d = { from: R3.from, to: R3.to, n: R3.n, med: R3.med }; }   // 첫 줄과 같은 값(실제 계약 가운데값) — price(평당 시세 어림)는 전세가율 계산과 같은 기준이라 그대로
       if (JS && JS.jeonse) { value.jeonse = JS.jeonse; value.jeonseAt = JS.at; }
       if (JS && JS.ratio) value.jeonseRatio = JS.ratio;
       if (a.danji.note) value.note = a.danji.note;
@@ -161,7 +167,8 @@
       const src = [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }];
       /* calc #411(대표 12/20): 중간값 하나만이 아니라 이 평형 최근 계약 5건·기간별 거래 수·전용 3.3㎡당 + [최근 거래 더 보기](같은 단지·평형 전체 목록) */
       const TLX = root.JDJ_TLIST || req('./trade-list.js'), trows = TLX ? TLX.rowsOf('apt', { units: [u] }) : [];
-      const tradeTables = trows.length ? TLX.groups('apt', trows, { g: String(u[0] || a.danji.code || ''), dong: dj.dong, name: dj.apt, amin: Math.min(...trows.map(x => x.area || 999)), amax: Math.max(...trows.map(x => x.area || 0)) }).map(x => Object.assign(x, { cap: x.cap.replace('아파트', `${u[3]} 아파트`) })) : undefined;
+      const R3t = TLX && TLX.recent3 ? TLX.recent3(u, null, (E.months || []).slice(-1)[0]) : null;   // 표 기간 끝 날도 첫 줄과 같은 공개 자료 마지막 계약일
+      const tradeTables = trows.length ? TLX.groups('apt', trows, { to: R3t ? R3t.to : undefined, g: String(u[0] || a.danji.code || ''), dong: dj.dong, name: dj.apt, amin: Math.min(...trows.map(x => x.area || 999)), amax: Math.max(...trows.map(x => x.area || 0)) }).map(x => Object.assign(x, { cap: x.cap.replace('아파트', `${u[3]} 아파트`) })) : undefined;
       return { ok: true, value, basis, tradeTables,
         asOf: `${ymKo(sm.at)} 실거래까지${tr.length ? `(가장 최근 계약 ${tr[0].date}, 이번 달 신고 중 계약 포함)` : ''}(자료 ${E.dataAt || ''})${JS && JS.rentTo ? ` · 전월세 ${ymKo(JS.rentTo)}까지` : ''}`, assume: [a.area ? '' : moved || `평형을 말씀하지 않아 ${u[3]} 기준이에요${rows.length > 1 ? `(다른 평형: ${rows.filter(x => x !== u).map(x => x[3]).join('·')})` : ''}`, lastOnly ? `최근 3개월 거래가 없어 마지막 실거래 달(${ymKo(sm.at)}) 값이에요` : sm.stale ? '최근 달 거래가 없어 그 전 달 값이에요' : '', DR.fixed ? `${dj.dong} ${dj.apt} 자료로 찾았어요` : ''].filter(Boolean),
         src };
@@ -730,7 +737,7 @@
       }
       /* engine #333: AI 가 표를 안 쓰면 화면이 이 표로(순위·값 두 칸 — 줄 글 그대로, 숫자 새로 만들지 않음) */
       const nrTbl = Array.isArray(R.lines) && R.lines.length >= 2 ? { cap: `${R.head}${R.asOf ? ` (${R.asOf})` : ''}`, sort_basis: (a.metric || 'hi') === 'lo' ? '낮은 순' : '높은 순', head: ['순위·대상', '값·기준'], rows: R.lines.map(l => { const s0 = String(l), i = s0.indexOf(' — '); return i > 0 ? [s0.slice(0, i), s0.slice(i + 3)] : [s0, '']; }) } : null;
-      return { ok: true, tbl: nrTbl || undefined, value: Object.assign({ head: R.head, rows: R.lines, total: R.total, basis: pre + narrowed + R.basis }, kindNote ? { kindNote } : {}, R.notes ? { noteHead: R.noteHead, notes: R.notes } : {}), basis: [pre + narrowed + R.basis], asOf: R.asOf, src: [{ t: R.src, url: 'https://rt.molit.go.kr/' }], quick: quick && quick.length ? quick : undefined };
+      return { ok: true, tbl: nrTbl || undefined, value: Object.assign({ head: R.head, rows: R.lines, total: R.total, basis: pre + narrowed + R.basis }, R.use ? { use: R.use } : {}, kindNote ? { kindNote } : {}, R.notes ? { noteHead: R.noteHead, notes: R.notes } : {}), basis: [pre + narrowed + R.basis], asOf: R.asOf, src: [{ t: R.src, url: 'https://rt.molit.go.kr/' }], quick: quick && quick.length ? quick : undefined };
     } };
   /* 빌라 갭투자·같은 빌라 매매·전세 비교(12/14 실제 시험 — '같은 집 매매·전세 둘 다 확인된 사례는 없어요'로 잘못 답함): villa/{구}.json 건물 카드의 jr(평형별 전세가율)·jl(전세)·tr(매매)를 그대로 보여 줌 — assets/villa-gap.js */
   const ymDotG = v => v ? `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}` : '';

@@ -95,6 +95,17 @@
     const add = u ? recentOf(rec, u[1], String(u[8] == null ? '' : u[8]), u[2], u[3], toMonth) : [];
     return add.length ? add.concat(base).sort((x, y) => y[0] - x[0] || y[3] - x[3]) : base;
   }
+  /** 단지 한 평형의 '최근 3개월' = 공개 자료 마지막 계약일(이번 달 신고 중 계약 포함)부터 거꾸로 3개월 실제 계약(메인 12/26 결정 — 1년과 같은 원칙, 지도·내 집·AI·거래 목록 공통).
+      → { from, to('YYYYMMDD'), n, med(만 원, 지분 아닌 거래 전부·직거래 포함), last:{date,amt,floor} } | null */
+  function recent3(u, rec, toMonth, dataEnd) {
+    rec = rec || (u && REC[String(u[0])]);
+    const R = tradesWithRecent(u, toMonth, rec).filter(t => Array.isArray(t) && +t[3] > 0 && /^\d{8}$/.test(String(t[0])));
+    if (!R.length) return null;
+    /* 끝 날 = 공개 자료 마지막 계약일(구 전체 — 신고 중 파일 last·시세 파일 끝 달 말일 중 늦은 날). 이 단지 마지막 거래일이 아님(몇 달 전 거래를 '최근 3개월'로 부르지 않게) */
+    const own = Math.max(...R.map(t => +t[0])), endM = toMonth && /^\d{6}$/.test(String(toMonth)) ? +(String(toMonth) + String(new Date(Date.UTC(+String(toMonth).slice(0, 4), +String(toMonth).slice(4, 6), 0)).getUTCDate()).padStart(2, '0')) : 0;
+    const to = String(Math.max(own, +(dataEnd || 0) || 0, rec && /^\d{8}$/.test(String(rec.last || '')) ? +rec.last : 0, endM)), from = periodFrom(to, 3), inP = R.filter(t => String(t[0]) >= from && String(t[0]) <= to), top = R.slice().sort((x, y) => y[0] - x[0])[0];
+    return { from, to, n: inP.length, med: inP.length ? med(inP.map(t => +t[3])) : null, last: { date: String(top[0]), amt: +top[3], floor: top[2] } };
+  }
   /** 신고 중인 달 안내 — rows.pend('YYYYMM')가 있으면 */
   const pendSay = ym => /^\d{6}$/.test(String(ym || '')) ? `${+String(ym).slice(4, 6)}월 계약은 아직 신고 기간(계약 뒤 30일)이라 앞으로 더 들어올 수 있어요.` : '';
   /** 거래 한 건의 공급면적(㎡) — 같은 구·동·지번·이름 + 전용면적이 0.005㎡ 안으로 같을 때만, 아니면 null */
@@ -487,7 +498,7 @@
   }
 
   const shareIn = (kind, field) => !!(SHARE_UNIT[kind] || {})[field];   // 이 칸의 면적당 값에 지분 거래를 넣는지
-  const API = { rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);
