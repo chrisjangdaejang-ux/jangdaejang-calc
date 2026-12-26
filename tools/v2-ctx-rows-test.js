@@ -8,7 +8,7 @@ const sent = []; let k = 0;
 const TL = { NAMES: Object.keys(AT.TOOLS), TOOLS: AT.TOOLS, run: async c => ({ ok: true, value: { head: '화순군 꼬마빌딩 투자 검토 후보', rows: ROWS.slice() } }) };
 const gw = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => { if (b.action === 'llmStatus') return { ok: true, live: true }; sent.push(JSON.parse(JSON.stringify(b)));
   if (k++ === 0) return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'tool', items: [{ role: 'user', content: 'u' }], calls: [{ call_id: 'c1', name: 'nonres_rank', arguments: JSON.stringify({ region: '화순군', kind: 'building', kkoma: 'y', price_max: 30000 }) }] };
-  return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: '화순군 후보예요. 1위 정남리 4,500만 원이에요.' }; } });
+  return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: '화순군 후보예요. 1위 시험리 4,500만 원이에요.' }; } });
 (async () => {
   const H = V2.create({ gw, E: {}, TL });
   const r1 = await H.handle('화순군 꼬마빌딩 3억 이하 추천', null, { turns: [] });
