@@ -48,7 +48,7 @@
     let m = RX_JIBUN.exec(s), kind = 'jibun';
     if (m) {
       const head = m[1].replace(/\s*(산\s*)?\d[\d\s-]*$/, '').trim(), words = head.split(' '), last = words[words.length - 1] || '';
-      if (BAD_LAST.test(last) || (/가$/.test(last) && !/\d가$/.test(last))) m = null;   // '평가 3'·'시가 10' — 진짜 '가' 동은 '종로1가'처럼 숫자 뒤
+      if ((BAD_LAST.test(last) && !SGG_RX.test(head.replace(/\s*\S+$/, '') + ' ')) || (/가$/.test(last) && !/\d가$/.test(last))) m = null;   // '연동'·'이동'처럼 흔한 말이어도 앞에 시·군·구가 있으면 동 이름(제주시 연동 — 전국 시험 12/26)   // '평가 3'·'시가 10' — 진짜 '가' 동은 '종로1가'처럼 숫자 뒤
       /* 시·군·구나 읍·면이 함께 있거나, 동·리 이름이 3글자 이상('대치동 316')일 때만 주소 */
       else if (!SGG_RX.test(head + ' ') && !/[가-힣](읍|면)(\s|$)/.test(head) && (last.length < 3 || !/(동|\d가)$/.test(last) || /짜리$/.test(last))) m = null;
     }
