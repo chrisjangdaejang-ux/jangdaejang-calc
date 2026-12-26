@@ -15,7 +15,7 @@
   const LONG = { 충청북: '충청북도', 충청남: '충청남도', 전라북: '전북특별자치도', 전라남: '전남광주통합특별시', 경상북: '경상북도', 경상남: '경상남도' };
   const nz = s => String(s || '').replace(/\s+/g, '');
   const d8 = s => String(s || '').replace(/\D/g, '').slice(0, 8);
-  const dot = s => { s = d8(s); return s.length === 8 ? `${s.slice(0, 4)}.${+s.slice(4, 6)}.${+s.slice(6, 8)}` : (s.length >= 6 ? `${s.slice(0, 4)}.${+s.slice(4, 6)}` : ''); };
+  const dot = s => { s = d8(s); return s.length === 8 ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6, 8)}` : (s.length >= 6 ? `${s.slice(0, 4)}.${s.slice(4, 6)}` : ''); };   // YYYY.MM.DD(0 붙임 — 공용 dot8 과 같게)
   const ko = s => { s = d8(s); return s.length === 8 ? `${s.slice(0, 4)}년 ${+s.slice(4, 6)}월 ${+s.slice(6, 8)}일` : (s.length >= 6 ? `${s.slice(0, 4)}년 ${+s.slice(4, 6)}월` : ''); };
   const span = a => Array.isArray(a) && d8(a[0]) ? (d8(a[1]) && d8(a[1]) !== d8(a[0]) ? `${dot(a[0])}~${dot(a[1]).replace(/^\d{4}\./, '')}` : dot(a[0])) : '';
   const won = v => { v = Math.round(+v || 0); if (!v) return ''; const e = Math.floor(v / 10000), m = v % 10000; return e ? `${e}억${m ? ' ' + m.toLocaleString('ko-KR') + '만' : ''} 원` : `${m.toLocaleString('ko-KR')}만 원`; };
