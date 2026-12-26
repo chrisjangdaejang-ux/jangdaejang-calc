@@ -125,7 +125,7 @@
     if (!ex.length && h.length === 1) return { pick: h[0], cands: [] };
     /* 후보 중 한 곳의 최근 3년 거래가 압도적으로 많으면(다음 곳의 4배 이상, 30건 이상) 그 단지로 — 화면에 위치를 함께 보여 줌 */
     const pool = (ex.length ? ex : h).slice().sort((a, b) => b.n - a.n);
-    if (pool.length >= 2 && pool[0].n >= 30 && pool[0].n >= pool[1].n * 4) return { pick: pool[0], cands: [], dominant: true };
+    if (pool.length >= 2 && pool[0].n >= 30 && pool[0].n >= pool[1].n * 4) return { pick: pool[0], cands: [], dominant: true, alts: pool.slice(1, 4) };   // alts: 같은 이름 다른 단지(AI 비서는 지역 근거 없이 자동으로 고르지 않고 되물음 — 독립 검증 #612 12/26)
     return { pick: null, cands: (ex.length ? ex : h).slice(0, 6) };
   }
   /** 문장 한 번에: {segs:[{q, pick, cands}], skipped, hint, more(3곳 넘게 찾음)} */

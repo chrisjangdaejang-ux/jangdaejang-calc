@@ -10,9 +10,13 @@ async function go(q, args) { let k = 0;
   const r = await V2.create({ gw, E: {}, TL }).handle(q, null, { turns: [] }); return r.msgs[0].hy.tbl; }
 (async () => {
   let tb = await go('시립대 근처 가장 비싼 아파트', { region: '서울', metric: 'hi' });
-  t(tb && /^참고: 서울 전체 — /.test(tb.cap), '근처 질문 + 지역 전체 표 → 참고: 서울 전체', tb);
+  t(!tb, '근처 질문 + 지역 전체 순위 → 도구를 막고(near_scope) 표를 내지 않음(ChatGPT 08:35Z — 동의 없이 범위 넓히지 않음)', tb);
+  tb = await go('시립대 근처 가장 비싼 아파트', { region: '서울', dongs: [], metric: 'hi' });
+  t(!tb, '빈 dongs([])는 좁힌 것 아님', tb);
+  tb = await go('시립대 근처 가장 비싼 아파트', { region: '서울', dongs: '', metric: 'hi' });
+  t(!tb, "빈 dongs('')도 좁힌 것 아님", tb);
   tb = await go('시립대 근처 가장 비싼 아파트', { region: '동대문구', dongs: '전농동,답십리동', metric: 'hi' });
-  t(tb && !/^참고:/.test(tb.cap), '근처로 좁힌 표는 그대로', tb);
+  t(tb && /근처 동\(전농동·답십리동\)으로 찾은 표 — 실제 거리는 재지 않았어요/.test(tb.cap), '동 목록 근사 표는 그 동 목록과 실제 거리 미확인을 밝힘', tb);
   tb = await go('서울에서 가장 비싼 아파트', { region: '서울', metric: 'hi' });
   t(tb && !/^참고:/.test(tb.cap), '지역 전체를 물으면 그대로', tb);
   console.log(`v2-scope: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);

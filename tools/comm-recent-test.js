@@ -76,6 +76,18 @@ check('lastDay: 이번 달 이어 붙인 toDay 가 더 늦으면 그 날', BC.la
   check('3년 값(st.um)은 그대로 남김(흐름·예전 값 대조)', b1 && b1.st.um != null && b1.st.np === 6);
 }
 
+/* ⑤-2 거르기 지도(map/?k=bld) 기본 기간 0 = 동마다 3개월 | 1년 */
+{
+  const ds = BC.decode(doc), r = BC.recentDeals(ds, BC.lastDay(doc), 'p', 'l'), ga = r.per.get('가동'), na = r.per.get('나동');
+  const dg = r.deals.filter(d => d.dong === '가동'), dn = r.deals.filter(d => d.dong === '나동');
+  check('recentDeals: 가동 3개월 4건 → 1년 거래(5건), 나동 1년(구분 3 + 통건물 1)', ga && ga.lead === ga.y1 && dg.length === 5 && dg.every(d => d.date >= 20251223) && na && dn.length === 4, [dg.map(d => d.date), dn.map(d => d.date)]);
+  const many = { g: '1', to: '202612', d: ['가'], u: [''], z: [''], e: [], dc: {}, b: [], c: [20261220, 20261201, 20261110, 20261020, 20260930, 20260601, 20260101].map(t => [0, t, 0, 0, 30, 1, 30000, 0]) };
+  const r2 = BC.recentDeals(BC.decode(many), 20261220, 'p', 'l');
+  check('recentDeals: 3개월 5건이면 3개월 거래만', r2.deals.length === 5 && r2.per.get('가').lead.months === 3, r2.deals.map(d => d.date));
+  const bm = fs.readFileSync(path.join(ROOT, 'assets/bldmap.js'), 'utf8');
+  check('거르기 지도: 기간 칩 맨 앞 최근 3개월(적으면 1년) · 1·3·5년 그대로 · 카드에 그 동 기간', /\[\{ id: '0', t: BC\.yrName\(0\) \}\]\)\.concat\(BC\.YEARS/.test(bm) && /S\.yr === 0 && !LAND\(\)\) return recentOf\(g\)\.deals/.test(bm) && /class="bm-per"/.test(bm));
+}
+
 /* ⑥ 화면 문구 */
 check('동 카드: 시세 기간 이름·날짜, 3년은 건수만', /시세 최근 3개월\(적으면 1년\) · 거래 수 최근 3년 매매/.test(map) && /마지막 계약일\(\$\{esc\(dl\(it\.end\)\)\}\)부터 /.test(map) && /BC\.recent\(l, end, md, 'l'\)/.test(map));
 check('건물 카드·목록: rp(기간 하나 규칙) 값 · 3년 값은 흐름 참고', /const cbV = st => st && st\.rp \? st\.rp\.um/.test(map) && /흐름 참고/.test(map));

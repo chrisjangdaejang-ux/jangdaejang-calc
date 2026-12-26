@@ -22,8 +22,9 @@ const env = (o) => Object.assign({ M, A, months: FX.months, dataAt: FX.updated, 
   /* ① danji_find — 같은 이름 단지 여럿 */
   const EM = DJ('은마'), DAEGU = { code: '27230', dong: '태전동', apt: '은마', jibun: '', sd: 's02', n: 1 };
   let r = await T.TOOLS.danji_find.run({ name: '은마' }, env({ findDanji: async () => ({ pick: null, cands: [DAEGU, EM] }) }));
-  check('① 은마 후보 2곳(강남 거래 많음·대구 1건) → 되묻지 않고 강남구 대치동 은마', r.ok && r.value.code === '11680' && r.value.dong === '대치동' && r.value.apt === '은마', r);
-  check('① 고른 사실 value.note(거래가 가장 많은 곳 · 다른 곳 위치 · 다르면 알려 달라)', r.ok && /거래가 가장 많은/.test(r.value.note) && /강남구 대치동 은마를/.test(r.value.note) && /북구 태전동/.test(r.value.note) && /알려 주세요/.test(r.value.note), r.value && r.value.note);
+  check('① 은마 후보 2곳(강남 거래 많음·대구 1건) · 지역 말 없음 → 거래 수로 자동 선택하지 않고 두 곳을 되물음(독립 검증 #612 12/26 — 틀린 후보 자동 전환 금지)', !r.ok && r.why === 'many' && r.value.cands.length === 2 && r.value.cands.some(c => c.code === '11680') && r.value.cands.some(c => c.code === '27230'), r);
+  { const r1 = await T.TOOLS.danji_find.run({ name: '은마', region: '강남구 대치동' }, env({ findDanji: async () => ({ pick: null, cands: [DAEGU, EM] }) }));
+    check('① 지역(강남구 대치동)을 말하면 그 지역 은마 하나로', r1.ok && r1.value.code === '11680' && r1.value.dong === '대치동', r1); }
   r = await T.TOOLS.danji_find.run({ name: '현대' }, env({ findDanji: async () => ({ pick: null, cands: [Object.assign({}, EM, { apt: '현대', n: 50 }), Object.assign({}, DAEGU, { apt: '현대', n: 40 })] }) }));
   check('① 거래 수가 비슷한 후보(50·40건)는 그대로 되묻기(many)', !r.ok && r.why === 'many' && r.value.cands.length === 2, r);
   r = await T.TOOLS.danji_find.run({ name: '청담편한세상' }, env({ findDanji: async () => ({ pick: null, cands: [Object.assign({}, EM, { apt: '청담대림이-편한세상', n: 80 }), Object.assign({}, EM, { apt: '청담2차e편한세상', n: 5 })] }) }));
