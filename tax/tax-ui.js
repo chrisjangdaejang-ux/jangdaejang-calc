@@ -20,6 +20,9 @@
     return (neg ? '−' : '') + (e ? e.toLocaleString('ko-KR') + '억' + (m ? ' ' : '') : '') + (m ? m.toLocaleString('ko-KR') + '만' : '') + ' 원';
   }
   const pct = r => (Math.round(r * 10000) / 100) + '%';
+  /* 계산 과정 한 줄씩(엔진 T.*Steps — 내 비서 계산표와 같은 줄): 항목 · 금액, 그 아래 작은 글씨로 계산식·근거 조문 (대표 12/26 14:06) */
+  const stepsH = S => '<table class="calc steps">' + T.stepRows(S).map((x, i, a) => '<tr' + (i === a.length - 1 ? ' class="tot"' : '') + '><td>' + esc(x.label) + (x.note ? '<small class="sf">' + esc(x.note) + '</small>' : '') + '</td><td>' + esc(x.value) + '</td></tr>').join('') + '</table>';
+  const HOW = '계산 과정 보기 (한 줄씩 · 근거 조문)';
   const dKo = d => { const [y, m, dd] = d.split('-'); return y + '. ' + +m + '. ' + +dd + '.'; };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let statSent = false;
@@ -160,15 +163,7 @@
       houses: h.houses, acqAdj: h.acqAdj, saleAdj: h.adjAt(saleDate) === true, tempTwo: h.tempTwo });
     const pill = r.exempt === 'full' ? '<span class="pill ok">비과세</span>' : r.exempt === 'partial' ? '<span class="pill mid">비과세 · 12억 초과분만 과세</span>'
       : r.heavy ? '<span class="pill no">다주택 중과 +' + r.heavy * 100 + '%p</span>' : '<span class="pill mid">과세</span>';
-    const rows = [
-      ['양도가액', krw(h.price)], ['취득가액', '−' + krw(h.acqPrice)], ['필요경비' + (h.expEst ? ' (추정)' : ''), '−' + krw(h.expenses)], ['양도차익', krw(r.gain)]
-    ];
-    if (r.exempt === 'partial') rows.push(['12억 초과분 과세 양도차익', krw(r.taxableGain)]);
-    if (r.exempt !== 'full' && r.gain > 0) {
-      rows.push([(r.ltdName || '장기보유특별공제') + ' ' + pct(r.ltdRate) + (r.ltdCapped ? ' (한도 ' + krw(r.ltdCap) + ')' : ''), '−' + krw(r.ltd)], ['양도소득금액', krw(r.income)], ['기본공제', '−' + krw(Math.min(r.basicDed != null ? r.basicDed : 2500000, r.income))],
-        ['과세표준', krw(r.base)], ['세율', r.rateText], ['양도소득세', krw(r.tax)], ['지방소득세 (10%)', krw(r.local)]);
-    }
-    rows.push(['합계', krw(r.total)]);
+    const cp = { salePrice: h.price, acqPrice: h.acqPrice, expenses: h.expenses, saleDate, expNote: h.expEst ? '칸을 비워 추정: ' + window.JDJ_EXPEST.note(h.expEst) : '' };
     $('cgtRes').innerHTML =
       '<div class="lbl">' + dKo(saleDate) + '에 ' + krw(h.price) + '에 팔면 예상 세금 (지방소득세 포함)</div>' +
       '<div class="big">' + krw(r.total) + '</div>' + pill +
@@ -176,10 +171,8 @@
       '<div class="stat"><div class="k">보유 · 거주</div><div class="v">' + r.holdY + '년 · ' + Math.floor(r.residM / 12) + '년 ' + (r.residM % 12) + '개월</div></div>' +
       '<div class="stat"><div class="k">' + (r.ltdName || '장기보유특별공제') + '</div><div class="v">' + pct(r.ltdRate) + '</div></div>' +
       '<div class="stat"><div class="k">조정대상지역 (취득 · 양도)</div><div class="v">' + (h.acqAdj ? '예' : '아니요') + ' · ' + (h.adjAt(saleDate) === true ? '예' : '아니요') + '</div></div></div>' +
-      '<details class="how"><summary>계산 근거 펼쳐 보기</summary><table class="calc">' +
-      rows.map((x, i) => '<tr' + (i === rows.length - 1 ? ' class="tot"' : '') + '><td>' + x[0] + '</td><td>' + x[1] + '</td></tr>').join('') +
-      '</table><ul>' + (h.expEst ? [window.JDJ_EXPEST.note(h.expEst)] : []).concat(r.reasons, r.notes).map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
-      '<p class="law">세율: 소득세법 제55조(6~45%, 누진공제), 제104조(주택 1년 미만 70%, 2년 미만 60%, 조정대상지역 2주택 +20%p·3주택 +30%p — 한시 배제는 2026.5.9 종료). 비과세: 제89조, 시행령 제154조(2년 보유, 취득 당시 조정대상지역이면 2년 거주, 보유기간은 취득일부터 기산), 제155조(일시적 2주택). 장기보유특별공제: 제95조 표1·표2. 2028년 양도분부터 장기거주 소득공제·공제 한도(2028년 20억, 2029년부터 10억)·10년 거주 1주택 기본공제 2,500만 원, 2027~2028년 다주택 중과 한시 완화: 2026년 12월 2일 국회 통과(공포 전) 개정 소득세법 — 팔 날짜 기준으로 계산해요. 지방소득세: 지방세법 제103조의3.</p></details>';
+      '<details class="how"><summary>' + HOW + '</summary>' + stepsH(T.cgtSteps(r, cp)) + '<ul>' + (h.expEst ? [window.JDJ_EXPEST.note(h.expEst)] : []).concat(r.reasons, r.notes).map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
+      '<p class="law">세율: 소득세법 제55조(6~45%, 누진공제), 제104조(주택 1년 미만 70%, 2년 미만 60%, 조정대상지역 2주택 +20%p·3주택 +30%p — 한시 배제는 2026.5.9 종료). 비과세: 제89조, 시행령 제154조(2년 보유, 취득 당시 조정대상지역이면 2년 거주, 보유기간은 취득일부터 기산), 제155조(일시적 2주택). 장기보유특별공제: 제95조 표1·표2. 개정 소득세법(법률 제22151호, 2026년 12월 22일 공포): 2027년 양도분부터 10년 거주·30억 원 이하 1주택 기본공제 2,500만 원(제103조 제1항 단서), 2027~2028년 다주택 중과 한시 완화(제104조 제8항 — 2026년 11~12월 양도분도 2027년에 신고하면 적용, 부칙 제14조 제2항), 2028년 양도분부터 장기거주 소득공제·공제 한도(2028년 20억, 2029년부터 10억, 제95조) — 팔 날짜 기준으로 계산해요. 지방소득세: 지방세법 제103조의3.</p></details>';
     $('wiz').hidden = true; $('cgtOut').hidden = false;
     $('tlPanel').hidden = false;
     drawTimeline(h);
@@ -340,11 +333,7 @@
       first: $('aFirst').checked, firstSmall: $('aFirst').checked && $('aSmall').value !== '0' });
     $('aRes').innerHTML = '<div class="lbl">' + krw(p) + ' 주택 취득 시 예상 세금</div><div class="big">' + krw(r.total) + '</div>' +
       '<span class="pill ' + (r.heavy ? 'no' : 'mid') + '">취득세율 ' + pct(r.rate) + '</span>' + (r.relief ? ' <span class="pill ok">생애최초 감면 −' + krw(r.relief) + '</span>' : '') +
-      '<details class="how" open><summary>계산 근거</summary><table class="calc">' +
-      '<tr><td>취득세 ' + pct(r.rate) + '</td><td>' + krw(r.acq) + '</td></tr>' +
-      (r.relief ? '<tr><td>생애최초 감면 (한도 ' + krw(r.reliefCap) + ')</td><td>−' + krw(r.relief) + '</td></tr>' : '') +
-      '<tr><td>지방교육세 ' + pct(r.eduRate) + '</td><td>' + krw(r.edu) + '</td></tr>' +
-      '<tr><td>농어촌특별세 ' + pct(r.farmRate) + (r.reliefFarm ? ' + 감면세액의 20%' : '') + '</td><td>' + krw(r.farm) + '</td></tr><tr class="tot"><td>합계</td><td>' + krw(r.total) + '</td></tr></table>' +
+      '<details class="how" open><summary>' + HOW + '</summary>' + stepsH(T.acqSteps(r, p)) +
       '<ul><li>' + esc(r.why) + '</li><li>주택 수는 이번에 사는 집을 포함한 세대 기준이에요.</li>' + r.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>' +
       '<p class="law">지방세법 제11조 제1항 제8호(6억~9억: (취득가액×2/3억 − 3)%), 제13조의2(다주택 중과), 제151조(지방교육세), 농어촌특별세법(85㎡ 초과)' + (r.first ? ', 지방세특례제한법 제36조의3(생애최초 감면)' : '') + '.</p></details>';
     $('aRes').hidden = false;
@@ -402,7 +391,7 @@
     });
   }
   ['vProp', 'vCpt', 'vGift'].forEach(id => bindMoney($(id)));
-  ['cAge', 'cYears'].forEach(id => $(id).addEventListener('input', () => { $(id).value = $(id).value.replace(/[^0-9]/g, '').slice(0, 3); }));
+  ['cAge', 'cYears', 'cResid'].forEach(id => $(id).addEventListener('input', () => { $(id).value = $(id).value.replace(/[^0-9]/g, '').slice(0, 3); }));
   const table = rows => '<table class="calc">' + rows.map(x => '<tr' + (x[2] ? ' class="tot"' : '') + '><td>' + x[0] + '</td><td>' + x[1] + '</td></tr>').join('') + '</table>';
   const ul = list => '<ul>' + list.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
   const won1 = w => w.toLocaleString('ko-KR') + '원';   // 원 단위 그대로 (소액 세금용)
@@ -430,10 +419,7 @@
         '<div class="big">' + krw(r.total) + '</div>' +
         '<span class="pill ' + (one ? 'ok' : 'mid') + '">' + (r.special ? '1세대1주택 특례세율' : one ? '1세대1주택 비율 ' + pct(r.ratio) : '표준세율 · 비율 60%') + '</span>' +
         '<div class="pay2"><div class="stat"><div class="k">7월 (7.16~7.31)</div><div class="v">' + won1(r.july) + '</div></div><div class="stat"><div class="k">9월 (9.16~9.30)</div><div class="v">' + won1(r.sept) + '</div></div></div>' +
-        '<details class="how"><summary>계산 근거 펼쳐 보기</summary>' + table([
-          ['공시가격', krw(price)], ['공정시장가액비율', pct(r.ratio)], ['과세표준' + (r.base < r.base0 ? ' (상한 적용)' : ''), won1(r.base)],
-          ['세율', r.rate + ' · 이 구간 ' + ratePct(r.marginal)], ['재산세', won1(r.tax)], ['도시지역분 (과세표준 × 0.14%)', won1(r.urban)], ['지방교육세 (재산세 × 20%)', won1(r.edu)], ['합계', won1(r.total), 1]
-        ]) + ul(why) +
+        '<details class="how"><summary>' + HOW + '</summary>' + stepsH(T.propSteps(r, price)) + ul(why) +
         '<p class="law">지방세법 제110조(과세표준·과세표준상한), 시행령 제109조(공정시장가액비율 — 2026년분 1주택 43·44·45%는 2025년과 같게 유지), 제109조의2(상한율 5%), 제111조(표준세율), 제111조의2(1세대1주택 특례세율, 현행 2026년분까지), 제112조(도시지역분), 제115조(납기), 제122조(세부담상한 105·110·130%), 제151조(지방교육세). 지역자원시설세(소방분)는 건물 시가표준액이 따로 필요해 빠져 있어요. 10원 미만은 버렸어요.</p></details>';
     }
   });
@@ -475,6 +461,7 @@
       if (q === 'list' && !cPrices().length) return '공시가격을 한 채 이상 넣어 주세요.';
       if (q === 'one' && !st.cOne) return '하나를 골라 주세요.';
       if (q === 'age' && (!$('cAge').value || !$('cYears').value)) return '나이와 보유 기간을 넣어 주세요.';
+      if (q === 'age' && $('cResid').value && num($('cResid')) > num($('cYears'))) return '실제로 산 기간이 보유 기간보다 길어요. 다시 확인해 주세요.';
       return '';
     },
     done(st) {
@@ -488,18 +475,20 @@
       why.push.apply(why, r.notes);
       if (!corp && !(num($('cPrev')) > 0)) why.push('작년 재산세+종부세를 넣지 않아 세부담상한(150%)은 따지지 않았어요.');
       if (r.total > 0) why.push('납부: 12월 1일~15일. 종부세가 250만 원을 넘으면 일부를 6개월 안에 나눠 낼 수 있어요.');
-      /* 2027년분(engine #167): 2026.12.2 국회 통과·공포 전 — 공제·비과세 판정은 확정, 금액은 '적어도'(하한) */
+      /* 2027년분: 종합부동산세법 법률 제22153호(2026.12.22 공포) — 공제·기준선·세율·세액공제는 법 원문, 공정시장가액비율만 시행령 전(70%·계획값) */
       let nx = '';
       if (!corp) {
-        const o = { prices, one, age: num($('cAge')), years: num($('cYears')) };
-        const amt = x => x.total > 0 ? '적어도 ' + krw(x.total) : '종부세 없음';
-        const rows = one ? [['실제로 살면 (공제 14억)', T.compTax(Object.assign({ year: 2027, resident: true }, o))], ['안 살면 (공제 12억)', T.compTax(Object.assign({ year: 2027, resident: false }, o))]]
-          : [[n + '주택 (공제 9억)', T.compTax(Object.assign({ year: 2027 }, o))]];
+        const o = { prices, one, age: num($('cAge')), years: num($('cYears')) }, ry = String($('cResid').value || '').trim() === '' ? undefined : num($('cResid'));
+        const amt = x => x.total > 0 ? (x.lowerBound ? '적어도 ' : '약 ') + krw(x.total) : '종부세 없음';
+        const rows = one ? [['실제로 살면 (공제 14억)', T.compTax(Object.assign({ year: 2027, resident: true, residYears: ry }, o))], ['안 살면 (14억 넘을 때 공제 12억)', T.compTax(Object.assign({ year: 2027, resident: false, residYears: 0 }, o))]]
+          : [[n + '주택 · 사는 집 없음 (공제 4억)', T.compTax(Object.assign({ year: 2027 }, o))], [n + '주택 · 1번 집에 살면', T.compTax(Object.assign({ year: 2027, residPrice: prices[0] }, o))]];
+        const show = rows.find(([, x]) => x.total > 0);
         nx = '<div class="nx27" style="margin-top:12px;padding:14px 16px;border:1px solid rgba(127,127,127,.35);border-radius:14px"><div class="lbl" style="margin-bottom:6px">2027년 종부세는 이렇게 달라져요 (' + T.REFORM.note.replace('국회 본회의 통과', '국회 통과') + ')</div>' +
           table(rows.map(([k, x]) => [k, amt(x)])) +
-          ul([one ? '2027년분부터 실제로 사는 1주택은 공시가격 14억 원까지 종부세가 없어요. 안 사는 1주택은 지금처럼 12억 원이에요.' : '다주택 공제(9억 원)가 바뀌는지는 공포 원문으로 확인 중이라 지금 공제로 계산했어요.',
-            '공정시장가액비율이 60%에서 70% 이상으로, 과세표준 6억~12억 원 구간 세율이 1.0%에서 1.3%로 올라요. 1주택 나이·보유 세액공제는 800만 원(2028년부터 600만 원)까지만 돼요.',
-            '실제 비율(시행령)과 12억 원 넘는 구간 세율은 공포 원문이 나오면 바로 고쳐요 — 그래서 금액은 \'적어도 이만큼\'으로만 보여 드려요.']) + '</div>';
+          ul([one ? '2027년분부터 1주택은 공시가격 14억 원을 넘을 때만 종부세를 내요. 넘으면 실제로 사는 집은 14억 원, 안 사는 집은 12억 원을 빼고 계산해요(종합부동산세법 제7조·제8조).' : '2027년분부터 다주택은 공시가격 합계 9억 원을 넘을 때만 내고, 넘으면 4억 원 + 5억 원 × (실제로 사는 집 값 ÷ 합계)를 빼요(종합부동산세법 제8조).',
+            '세율은 과세표준 6억~12억 원 구간이 1.0%에서 1.3%로 오르고, 2주택 이하 최고세율 3.5%(2028년부터 모든 주택 0.5~5.0% 하나의 표)예요. 1주택 세액공제는 나이 + 보유·거주 기간 중 큰 것(2028년부터 거주 기간만), 금액은 800만 원(2028년부터 600만 원)까지예요.',
+            '공정시장가액비율은 시행령(아직 안 나옴)으로 70~100% 안에서 정해져, 법이 정한 최저 70%로 넣었어요 — 그래서 \'적어도 이만큼\'이에요.']) +
+          (show ? '<details class="how"><summary>2027년분 ' + HOW + ' — ' + esc(show[0]) + '</summary>' + stepsH(T.cptSteps(show[1])) + ul(show[1].notes) + '</details>' : '') + '</div>';
       }
       $('cRes').innerHTML = (r.base > 0
         ? '<div class="lbl">' + (corp ? '법인' : one ? '1세대1주택' : n + '주택') + ' · 공시가격 합계 ' + krw(r.sum) + '의 2026년 종부세 (농어촌특별세 포함)</div><div class="big">' + krw(r.total) + '</div>' +
@@ -509,12 +498,8 @@
         '<div class="stat"><div class="k">올해 재산세 (추정, 도시지역분·교육세 포함)</div><div class="v">' + krw(r.props.reduce((s, x) => s + x.total, 0)) + '</div></div>' +
         '<div class="stat"><div class="k">세액공제</div><div class="v">' + (one ? Math.round(r.creditRate * 100) + '%' : '해당 없음') + '</div></div>' +
         '<div class="stat"><div class="k">보유세 합계 (재산세+종부세)</div><div class="v">' + krw(r.holdTotal) + '</div></div></div>' +
-        '<details class="how"><summary>계산 근거 펼쳐 보기</summary>' + table([
-          ['공시가격 합계 (' + n + '채)', krw(r.sum)], ['공제액', '−' + krw(r.ded)], ['공정시장가액비율', '60%'], ['과세표준', won1(r.base)], ['세율', r.rateText],
-          ['산출세액', won1(r.calc)], ['재산세 중복분 공제', '−' + won1(r.propDed)], ['세액공제 ' + Math.round(r.creditRate * 100) + '%', '−' + won1(r.credit)],
-          ['세부담상한 초과분', '−' + won1(r.capCut)], ['종합부동산세', won1(r.tax)], ['농어촌특별세 (20%)', won1(r.farm)], ['합계', won1(r.total), 1]
-        ]) + ul(why) +
-        '<p class="law">종합부동산세법 제8조(공제 1세대1주택 12억·그 밖 9억·법인 0, 공정시장가액비율 60% — 시행령 제2조의4), 제9조(세율, 재산세 공제 — 시행령 제4조의3, 고령자 20~40%·장기보유 20~50% 합계 80% 한도), 제10조(세부담상한 150%), 농어촌특별세법 제5조(20%). 임대주택 합산배제, 일시적 2주택·상속주택·지방 저가주택 1주택 특례, 부부 공동명의 1주택 특례 신청은 반영하지 않았어요. 2027년분부터 바뀌는 법(2026.12.2 국회 통과·공포 전)은 아래 칸에 따로 보여 드려요.</p></details>' + nx;
+        '<details class="how"><summary>' + HOW + '</summary>' + stepsH(T.cptSteps(r)) + ul(why) +
+        '<p class="law">종합부동산세법 제8조(공제 1세대1주택 12억·그 밖 9억·법인 0, 공정시장가액비율 60% — 시행령 제2조의4), 제9조(세율, 재산세 공제 — 시행령 제4조의3, 고령자 20~40%·장기보유 20~50% 합계 80% 한도), 제10조(세부담상한 150%), 농어촌특별세법 제5조(20%). 임대주택 합산배제, 일시적 2주택·상속주택·지방 저가주택 1주택 특례, 부부 공동명의 1주택 특례 신청은 반영하지 않았어요. 2027년분부터 바뀌는 법(2026.12.2 국회 통과·12.22 공포, 법률 제22153호)은 아래 칸에 따로 보여 드려요.</p></details>' + nx;
     }
   });
 
@@ -567,11 +552,7 @@
       $('gRes').innerHTML = '<div class="lbl">' + krw(value) + ' 주택 증여 시 받는 분이 낼 세금 (증여세 + 취득세)</div>' +
         '<div class="big">' + krw(total) + '</div><span class="pill ' + (a.heavy ? 'no' : 'mid') + '">' + (a.heavy ? '취득세 12% 중과' : '증여 취득세 3.5%') + '</span>' +
         '<div class="stats"><div class="stat"><div class="k">증여세</div><div class="v">' + krw(g.tax) + '</div></div><div class="stat"><div class="k">취득세 (교육세·농특세 포함)</div><div class="v">' + krw(a.total) + '</div></div></div>' +
-        '<details class="how" open><summary>증여세 계산 근거</summary>' + table([
-          ['증여재산가액', krw(value)], ['넘겨받은 채무', '−' + krw(g.debt)], ['10년 안 이전 증여 합산', '+' + krw(g.prior)], ['증여재산공제', '−' + krw(g.ded)],
-          ['과세표준', krw(g.base)], ['세율', g.rate ? Math.round(g.rate * 100) + '% (누진공제 적용)' : '-'], ['산출세액', won1(g.calc)], ['세대생략 할증', '+' + won1(g.surcharge)],
-          ['이전에 낸 증여세', '−' + won1(g.priorTax)], ['신고세액공제 3%', '−' + won1(g.filing)], ['증여세', won1(g.tax), 1]
-        ]) + ul(why) +
+        '<details class="how" open><summary>증여세 ' + HOW + '</summary>' + stepsH(T.giftSteps(g, value)) + ul(why) +
         '<p class="law">상속세 및 증여세법 제47조(10년 합산·채무 차감), 제53조(공제 배우자 6억·직계존속 5천만·미성년 2천만·직계비속 5천만·기타친족 1천만), 제53조의2(혼인·출산 1억), 제55조(50만 원 미만 비과세), 제56조·제26조(10~50%, 누진공제 0·1천만·6천만·1.6억·4.6억), 제57조(세대생략 30·40%), 제58조(기납부세액), 제69조(신고세액공제 3%).</p></details>' +
         '<details class="how"><summary>취득세 계산 근거</summary>' + table([
           ['증여분 과세표준 (시가 − 채무)', krw(a.gift.base)], ['취득세 ' + ratePct(a.gift.rate), won1(a.gift.acq)], ['지방교육세 ' + ratePct(a.gift.eduRate), won1(a.gift.edu)], ['농어촌특별세 ' + ratePct(a.gift.farmRate), won1(a.gift.farm)]

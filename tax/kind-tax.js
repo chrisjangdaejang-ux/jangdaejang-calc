@@ -9,6 +9,8 @@
   const pct = r => (Math.round(r * 10000) / 100) + '%';
   const num = el => { const v = parseInt(String(el && el.value || '').replace(/[^\d]/g, ''), 10); return v > 0 ? v : 0; };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  /* 계산 과정 한 줄씩(엔진 stepRows — 세금 화면·내 비서와 같은 줄, 대표 12/26 14:06) */
+  const steps = (S, t) => T().stepRows ? `<details class="how"><summary>${t} 계산 과정 보기 (한 줄씩 · 근거 조문)</summary><table class="calc steps">` + T().stepRows(S).map((x, i, a) => `<tr${i === a.length - 1 ? ' class="tot"' : ''}><td>${esc(x.label)}${x.note ? `<small class="sf">${esc(x.note)}</small>` : ''}</td><td>${esc(x.value)}</td></tr>`).join('') + '</table></details>' : '';
   function render() {
     const q = id => document.getElementById(id), out = q('kRes'); if (!out || !T() || !T().acqTaxKind) return;   // 예전 캐시 엔진이면 조용히 건너뜀
     const kind = q('kKind').value, P = num(q('kPrice')), A = num(q('kAcq')), S = num(q('kSale')), Y = Math.min(60, num(q('kYears'))), nb = q('kNonBiz') && q('kNonBiz').checked;
@@ -17,13 +19,13 @@
     const parts = [];
     if (P) {
       const a = T().acqTaxKind({ kind, price: P * 1e4 });
-      parts.push(`<b>취득세 등 ${won(a.total)}</b> (매수가의 ${pct(a.rate + a.eduRate + a.farmRate)})<br>취득세 ${won(a.acq)}(${pct(a.rate)}) · 지방교육세 ${won(a.edu)} · 농어촌특별세 ${won(a.farm)}` + (a.notes && a.notes.length ? `<br><small>${esc(a.notes.join(' '))}</small>` : ''));
+      parts.push(`<b>취득세 등 ${won(a.total)}</b> (매수가의 ${pct(a.rate + a.eduRate + a.farmRate)})<br>취득세 ${won(a.acq)}(${pct(a.rate)}) · 지방교육세 ${won(a.edu)} · 농어촌특별세 ${won(a.farm)}` + (a.notes && a.notes.length ? `<br><small>${esc(a.notes.join(' '))}</small>` : '') + (T().acqSteps ? steps(T().acqSteps(a, P * 1e4), '취득세') : ''));
       if (L() && L().brokerKind) { const b = L().brokerKind(kind, 'sale', P, 0, { offiRes: kind === 'offi' ? false : undefined });   /* 이 화면의 오피스텔은 업무용(0.9%) — 주거용 0.5%로 계산하던 것(Codex 검토 PR #78) */ parts.push(`<b>매매 중개보수 최대 ${won(b.fee * 1e4)}</b>(부가세 10% 포함, 거래금액의 ${pct(b.rate)} 이내 협의)`); }
     }
     if (A && S && Y >= 0 && q('kYears').value !== '') {
       const today = T().todayStr(), r = T().cgtNonHouse({ kind, acqDate: T().addYears(today, -Y), saleDate: today, acqPrice: A * 1e4, salePrice: S * 1e4, expenses: 0, nonBiz: land && nb });
       parts.push(`<b>양도세 + 지방소득세 ${won(r.total)}</b> (양도세 ${won(r.tax)} · 지방소득세 ${won(r.local)})<br>차익 ${won(r.gain)} · 보유 ${r.holdY}년 · 장기보유특별공제 ${pct(r.ltdRate || 0)} · 세율 ${esc(r.kindRate || '-')}` +
-        `<br><small>${esc((r.reasons || []).concat(r.notes || []).join(' '))} 필요경비(취득세·중개보수 등)를 빼기 전 금액이에요.</small>`);
+        `<br><small>${esc((r.reasons || []).concat(r.notes || []).join(' '))} 필요경비(취득세·중개보수 등)를 빼기 전 금액이에요.</small>` + (T().cgtNonHouseSteps ? steps(T().cgtNonHouseSteps(r, { salePrice: S * 1e4, acqPrice: A * 1e4, expenses: 0, expNote: '이 화면은 필요경비를 넣지 않아요(0원)' }), '양도세') : ''));
     }
     const Bv = num(q('kBldg')), Lv = num(q('kLand'));
     if ((Bv || Lv) && T().propTaxNonHouse) {
