@@ -37,6 +37,7 @@
 <script src="../assets/land-core.js?v=3"></script>
 <script src="../assets/villa-core.js?v=3"></script>
 <script src="../assets/comm-bldg.js?v=2"></script>
+<script src="../assets/unit-py.js?v=1"></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -264,6 +265,8 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
 'use strict';
 const CK = window.JDJ_CHECK, M = window.JDJ_MINE, P = window.JDJ_PRICE, REG = window.JDJ_REG, LR = window.JDJ_LOAN_RULES, PL = window.JDJ_PLAIN, PR = window.JDJ_PRODUCTS, LD = window.JDJ_LAND;
 const $ = id => document.getElementById(id), esc = CK.esc, won = CK.won;
+/* 면적당 가격은 3.3㎡당으로(대표 12/26 13:03 — assets/unit-py.js 한 곳: ㎡당 × 3.3058, 만 원 단위 반올림), 면적은 '84.9㎡(25.7평)' */
+const U = window.JDJ_UNIT, py = m => U.manWon(U.pyMan(m)), UA = a => U.area(a);
 const DATA = JB.DATA + 'data/', SITE = JB.SITE;
 const LS = (() => { try { return window.localStorage; } catch (e) { return null; } })(), SS = (() => { try { return window.sessionStorage; } catch (e) { return null; } })();
 const C = {};
@@ -751,21 +754,21 @@ async function drawPeers(R) {
   const pe = CK.peers(units, u, to, pick, xyOf, R || 0);
   P0.R = pe.R;
   if (!(pe.length > 1 || (pe.length === 1 && !pe[0].me))) {
-    box.innerHTML = pe.next ? `<div class="sec"><h2>근처 비슷한 단지와 ㎡당 가격 비교</h2><p>약 ${pe.R}km 안에 같은 평형대(${esc(u[3])}) 최근 거래가 있는 단지가 없어요.</p><button type="button" class="btn pmore" data-r="${pe.next}">더 넓게 보기 · ${pe.next}km</button></div>` : '';
+    box.innerHTML = pe.next ? `<div class="sec"><h2>근처 비슷한 단지와 3.3㎡당 가격 비교</h2><p>약 ${pe.R}km 안에 같은 평형대(${esc(u[3])}) 최근 거래가 있는 단지가 없어요.</p><button type="button" class="btn pmore" data-r="${pe.next}">더 넓게 보기 · ${pe.next}km</button></div>` : '';
     return wirePeers(box);
   }
   const meP = o.kind === 'sale' && area > 0 ? o.price / area : 0, mx = Math.max(...pe.map(x => x.ppm), meP);
   const where = x => x.me ? ' (이 단지)' : x.km > 0 && (x.dong !== d.dong || x.code !== d.code) ? ` <small>${esc(x.code !== d.code ? (sggName(x.code) + ' ') : '')}${esc(x.dong)} · 약 ${x.km < 0.95 ? Math.max(100, Math.round(x.km * 10) * 100) + 'm' : x.km.toFixed(1) + 'km'}</small>` : '';
-  const rows = pe.map(x => `<tr class="${x.me ? 'me' : ''}"><td>${esc(x.apt)}${where(x)}<div class="bar"><i style="width:${(x.ppm / mx * 100).toFixed(1)}%"></i></div></td><td class="n">${won(Math.round(x.ppm))}<br><small>${x.n}건</small></td></tr>`);
+  const rows = pe.map(x => `<tr class="${x.me ? 'me' : ''}"><td>${esc(x.apt)}${where(x)}<div class="bar"><i style="width:${(x.ppm / mx * 100).toFixed(1)}%"></i></div></td><td class="n">${py(x.ppm)}<br><small>${x.n}건</small></td></tr>`);
   if (meP) rows.push(`<tr class="ask"><td>이 매물<div class="bar"><i style="width:${(meP / mx * 100).toFixed(1)}%;background:#191F28"></i></div></td><td class="n">${won(Math.round(meP))}</td></tr>`);
   const scope = pe.R ? `${esc(d.dong)}에서 약 ${pe.R}km 안` : esc(d.dong);
   const nearTop = pe.filter(x => !x.me).sort((a, b) => ((a.km > 0 ? a.km : 99) - (b.km > 0 ? b.km : 99)) || (b.n - a.n)).slice(0, 3);
   const nearHtml = nearTop.length ? `<div class="peer-top" aria-label="바로 옆 비교 단지"><div class="peer-top-lb">바로 옆 비교 단지 ${nearTop.length}곳</div><div class="peer-top-grid">${nearTop.map(x => {
     const dist = x.km > 0 ? (x.km < 0.95 ? `약 ${Math.max(100, Math.round(x.km * 10) * 100)}m` : `약 ${x.km.toFixed(1)}km`) : '같은 동';
-    return `<div class="peer-top-card"><b>${esc(x.apt)}</b><small>${esc(x.dong)} · ${esc(dist)} · ${x.n}건</small><span class="pv">${won(Math.round(x.ppm))}/㎡</span></div>`;
+    return `<div class="peer-top-card"><b>${esc(x.apt)}</b><small>${esc(x.dong)} · ${esc(dist)} · ${x.n}건</small><span class="pv">3.3㎡당 ${py(x.ppm)}</span></div>`;
   }).join('')}</div></div>` : '';
-  box.innerHTML = `<div class="sec"><h2>근처 비슷한 단지와 ㎡당 가격 비교<small>${scope} 같은 평형대(${esc(u[3])}) 단지 · 최근 12개월 매매 ㎡당 중간값(거래 2건 이상인 단지만) · 낮은 순</small></h2>${nearHtml}<table class="ptab"><thead><tr><th>단지</th><th style="text-align:right">㎡당</th></tr></thead><tbody>${rows.join('')}</tbody></table>
-    <p class="basis">연식·세대수·역까지 거리가 달라 ㎡당 가격이 다른 것이 자연스러워요. 비슷한 조건의 단지끼리 견줘 보세요.</p>
+  box.innerHTML = `<div class="sec"><h2>근처 비슷한 단지와 3.3㎡당 가격 비교<small>${scope} 같은 평형대(${esc(u[3])}) 단지 · 최근 12개월 매매 전용 3.3㎡당 중간값(거래 2건 이상인 단지만) · 낮은 순</small></h2>${nearHtml}<table class="ptab"><thead><tr><th>단지</th><th style="text-align:right">전용 3.3㎡당</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+    <p class="basis">연식·세대수·역까지 거리가 달라 3.3㎡당 가격이 다른 것이 자연스러워요. 비슷한 조건의 단지끼리 견줘 보세요.</p>
     <div class="pbtns">${pe.next ? `<button type="button" class="btn pmore" data-r="${pe.next}" data-track="check_peer_wide">더 넓게 보기 · ${pe.next}km</button>` : ''}${R && pe.R > CK.RADII[0] ? `<button type="button" class="btn pless" data-r="${CK.RADII[0]}">가까운 곳만 · ${CK.RADII[0]}km</button>` : ''}</div></div>`;
   wirePeers(box);
 }
@@ -881,13 +884,13 @@ async function evalApt(o, request) {
   let html = '';
   if (o.kind === 'sale') {
     if (!r) html += `<div class="hd"><div class="ey"><span>매물 가격 평가</span>${xBadge}</div><div class="big">최근 12개월 이 평형 매매가 없어요</div><p class="who">${who}</p><dl class="kv"><dt>매물 가격</dt><dd>${won(o.price)}</dd>${latest ? `<dt>같은 평형 마지막 실거래</dt><dd>${won(latest.amt)}<br><small class="basis">${esc(dealDate(latest))} 계약 · ${esc(exclusiveLabel(latest.area))}${latest.floor ? ' · ' + latest.floor + '층' : ''}</small></dd>` : ''}</dl></div>`;
-    else html += headHtml(o, r, who, `<dt>매물 가격</dt><dd>${won(o.price)}</dd><dt>비교 기준</dt><dd>${won(r.base)}<br><small class="basis">${esc(CK.ymLabel(r.from))}~${esc(CK.ymLabel(r.to))} 계약 ${r.n}건 · ㎡당 중간값 ${won(Math.round(r.ppm))} × 전용 ${area}㎡${r.few ? ' · 거래가 적어 참고만 해 주세요' : ''}</small></dd><dt>층</dt><dd><small class="basis">${esc(ffLine(r.ff))}</small></dd>${nowRows(u)}`, scopeTag + (r.widened ? (scopeTag ? ' · ' : '') + `최근 6개월 거래가 ${CK.MIN_DEALS}건이 안 돼 12개월로 넓혔어요` : ''), xBadge);
+    else html += headHtml(o, r, who, `<dt>매물 가격</dt><dd>${won(o.price)}</dd><dt>비교 기준</dt><dd>${won(r.base)}<br><small class="basis">${esc(CK.ymLabel(r.from))}~${esc(CK.ymLabel(r.to))} 계약 ${r.n}건 · 전용 3.3㎡당 중간값 ${py(r.ppm)} × ${UA(area)}${r.few ? ' · 거래가 적어 참고만 해 주세요' : ''}</small></dd><dt>층</dt><dd><small class="basis">${esc(ffLine(r.ff))}</small></dd>${nowRows(u)}`, scopeTag + (r.widened ? (scopeTag ? ' · ' : '') + `최근 6개월 거래가 ${CK.MIN_DEALS}건이 안 돼 12개월로 넓혔어요` : ''), xBadge);
   } else {
     /* 전세·월세 매물 */
     const jrHere = o.kind === 'jeonse' && saleM > 0 ? o.price / saleM : null;
     if (o.kind === 'jeonse') {
       const rj = jeon > 0 ? { diff: o.price / jeon - 1 } : null;
-      html += headHtml(o, rj, who, `<dt>전세 보증금</dt><dd>${won(o.price)}</dd><dt>전세 시세</dt><dd>${jeon > 0 ? won(jeon) + `<br><small class="basis">${esc(CK.ymLabel(jr[1]))} 기준 최근 3개월 순수 전세 거래 ㎡당 중간값 × 전용 ${area}㎡</small>` : '최근 3개월 전세 거래가 없어 비교하지 않았어요'}</dd>`
+      html += headHtml(o, rj, who, `<dt>전세 보증금</dt><dd>${won(o.price)}</dd><dt>전세 시세</dt><dd>${jeon > 0 ? won(jeon) + `<br><small class="basis">${esc(CK.ymLabel(jr[1]))} 기준 최근 3개월 순수 전세 거래 면적당 중간값 × 전용 ${UA(area)}</small>` : '최근 3개월 전세 거래가 없어 비교하지 않았어요'}</dd>`
         + (jrHere ? `<dt>이 보증금의 전세가율</dt><dd><b>${Math.round(jrHere * 100)}%</b> <small class="basis">보증금 ÷ 같은 면적 매매 시세 ${won(saleM)}${jrHere >= 0.8 ? ' · 80%가 넘으면 집값이 조금만 내려도 보증금을 돌려받기 어려울 수 있어요' : ''}</small></dd>` : ''), '', xBadge);
     } else {
       html += `<div class="hd"><div class="ey"><span>월세 매물</span>${xBadge}</div><div class="big">보증금 ${esc(won(o.deposit))} · 월 ${esc(won(o.rent))}</div><p class="who">${who}</p><p class="basis">월세는 보증금과 월세를 바꿔 계산하는 방식이 계약마다 달라 한 숫자로 비교하지 않아요. 이 단지 최근 월세 계약은 <a href="${SITE}jeonse/?sd=${esc(d.sd)}&d=${encodeURIComponent(d.key)}&b=${encodeURIComponent(u[3])}">전월세 시세</a>에서 볼 수 있어요.</p></div>`;
@@ -1001,10 +1004,10 @@ async function evalBld(o) {
   S.last = { o, r, area };
   let html = '';
   if (o.kind === 'sale') {
-    html += r ? headHtml(o, r, who, `<dt>매물 가격</dt><dd>${won(o.price)}</dd><dt>비교 기준</dt><dd>${won(r.base)}<br><small class="basis">${esc(CK.ymLabel(r.from))}~${esc(CK.ymLabel(r.to))} 계약 ${r.n}건 · ㎡당 중간값 ${won(Math.round(r.ppm))} × 전용 ${area}㎡</small></dd><dt>층</dt><dd><small class="basis">${esc(ffLine(r.ff))}</small></dd>`, tag)
+    html += r ? headHtml(o, r, who, `<dt>매물 가격</dt><dd>${won(o.price)}</dd><dt>비교 기준</dt><dd>${won(r.base)}<br><small class="basis">${esc(CK.ymLabel(r.from))}~${esc(CK.ymLabel(r.to))} 계약 ${r.n}건 · 전용 3.3㎡당 중간값 ${py(r.ppm)} × ${UA(area)}</small></dd><dt>층</dt><dd><small class="basis">${esc(ffLine(r.ff))}</small></dd>`, tag)
       : `<div class="hd"><div class="ey">매물 가격 평가</div><div class="big">비교할 거래가 없어요</div><p class="who">${who}</p><p class="basis">이 건물과 같은 동 비슷한 면적 매매 실거래가 최근 ${isO ? 12 : 36}개월 동안 없어 비교하지 않았어요.</p></div>`;
   } else if (o.kind === 'jeonse') {
-    html += headHtml(o, jeon > 0 ? { diff: o.price / jeon - 1 } : null, who, `<dt>전세 보증금</dt><dd>${won(o.price)}</dd><dt>이 건물 전세</dt><dd>${jeon > 0 ? won(jeon) + `<br><small class="basis">최근 12개월 전세 계약 ${jl.length}건 ㎡당 중간값 × 전용 ${area}㎡</small>` : '최근 12개월 이 건물 전세 계약이 없어 비교하지 않았어요'}</dd>`
+    html += headHtml(o, jeon > 0 ? { diff: o.price / jeon - 1 } : null, who, `<dt>전세 보증금</dt><dd>${won(o.price)}</dd><dt>이 건물 전세</dt><dd>${jeon > 0 ? won(jeon) + `<br><small class="basis">최근 12개월 전세 계약 ${jl.length}건 면적당 중간값 × 전용 ${UA(area)}</small>` : '최근 12개월 이 건물 전세 계약이 없어 비교하지 않았어요'}</dd>`
       + (r ? `<dt>이 보증금의 전세가율</dt><dd><b>${Math.round(o.price / r.base * 100)}%</b> <small class="basis">보증금 ÷ 같은 면적 매매 기준 ${won(r.base)}${o.price / r.base >= 0.8 ? ' · 80%가 넘으면 보증금을 돌려받기 어려울 수 있어요' : ''}</small></dd>` : ''), '');
   } else {
     html += `<div class="hd"><div class="ey">월세 매물</div><div class="big">보증금 ${esc(won(o.deposit))} · 월 ${esc(won(o.rent))}</div><p class="who">${who}</p>${isO && u.y && u.y.r ? `<p class="basis">이 건물 최근 월세 수익률(공개 자료) ${(u.y.r * 100).toFixed(1)}% — 보증금 ${won(u.y.dep)} · 월 ${won(u.y.mr)} 계약 기준이에요.</p>` : ''}</div>`;
@@ -1031,15 +1034,15 @@ async function evalComm(o) {
   const s = CE.s, wide = CE.wide, onB = CE.where === 'bldg';
   const per = o.price / o.area, gs = $('fGs') ? manIn($('fGs').value) : 0, dep = $('fMDep') ? manIn($('fMDep').value) : 0, rent = $('fMRent') ? manIn($('fMRent').value) : 0;
   const bnm = onB ? (S.cbld.name ? S.cbld.name + ' ' : '') + `${S.cbld.dong} ${S.cbld.jibun} 건물` : '';
-  const kname = k === 'g' ? '건물 한 채(대지 ㎡당)' : '상가·사무실 한 칸(전용 ㎡당)', where = onB ? bnm : wide || !dn ? sggName(S.region.g) + ' 전체' : dn;
+  const kname = k === 'g' ? '건물 한 채(대지 3.3㎡당)' : '상가·사무실 한 칸(전용 3.3㎡당)', where = onB ? bnm : wide || !dn ? sggName(S.region.g) + ' 전체' : dn;
   const who = `${esc(sggName(S.region.g))} ${esc(onB ? bnm : dn || '')} · ${esc(kname)} · ${o.area}㎡`;
   const r = CE.r;
   S.last = { o, r };
-  let html = r ? headHtml(o, r, who, `<dt>매물 ㎡당</dt><dd>${won(Math.round(per))}</dd><dt>비교 기준</dt><dd>${won(Math.round(s.ppm))} <small class="basis">${esc(where)} ${esc(CK.ymLabel(s.from))}~${esc(CK.ymLabel(s.to))} 계약 ${s.n}건 ㎡당 중간값(${onB ? '이 건물 호실 거래, 지분 거래 제외·직거래 포함' : '지분 거래 제외·직거래 포함'})</small></dd>`, onB ? `지번으로 찾은 ${bnm} 호실 거래로 계산했어요` : wide && dn ? `${dn} 거래가 적어 ${sggName(S.region.g)} 전체 거래로 계산했어요` : '')
+  let html = r ? headHtml(o, r, who, `<dt>매물 3.3㎡당</dt><dd>${py(per)}</dd><dt>비교 기준</dt><dd>3.3㎡당 ${py(s.ppm)} <small class="basis">${esc(where)} ${esc(CK.ymLabel(s.from))}~${esc(CK.ymLabel(s.to))} 계약 ${s.n}건 3.3㎡당 중간값(${onB ? '이 건물 호실 거래, 지분 거래 제외·직거래 포함' : '지분 거래 제외·직거래 포함'})</small></dd>`, onB ? `지번으로 찾은 ${bnm} 호실 거래로 계산했어요` : wide && dn ? `${dn} 거래가 적어 ${sggName(S.region.g)} 전체 거래로 계산했어요` : '')
     : `<div class="hd"><div class="ey">매물 가격 평가</div><div class="big">비교할 거래가 없어요</div><p class="who">${who}</p><p class="basis">최근 12개월 이 지역 같은 종류 매매 실거래가 없어 비교하지 않았어요.</p></div>`;
-  if (r) html += `<div class="sec"><h2>최근 거래 사이 어디쯤일까요<small>${esc(where)} ${onB ? `${esc(CK.ymLabel(s.from))}~${esc(CK.ymLabel(s.to))}` : '최근 12개월'} 실거래 ${s.n}건의 ㎡당 가격에 매물 면적 ${o.area}㎡를 곱해 놓았어요. 층·용도·도로 접면에 따라 차이가 커요.</small></h2><div class="dots" id="dots"></div><p><b>${esc(CK.rankText(r, o.price))}</b></p></div>`;
+  if (r) html += `<div class="sec"><h2>최근 거래 사이 어디쯤일까요<small>${esc(where)} ${onB ? `${esc(CK.ymLabel(s.from))}~${esc(CK.ymLabel(s.to))}` : '최근 12개월'} 실거래 ${s.n}건의 면적당 가격에 매물 면적 ${UA(o.area)}를 곱해 놓았어요. 층·용도·도로 접면에 따라 차이가 커요.</small></h2><div class="dots" id="dots"></div><p><b>${esc(CK.rankText(r, o.price))}</b></p></div>`;
   const li = [];
-  if (gs > 0) { const x = per * 10000 / gs; li.push(`<li><span class="tg n">공시지가</span><div>매물 ㎡당 가격은 넣어 주신 공시지가(㎡당 ${gs.toLocaleString('ko-KR')}원)의 <b>${x >= 10 ? Math.round(x) : x.toFixed(1)}배</b>예요.<small>${k === 'c' ? '한 칸 매물은 건물값이 함께 들어 있어 대지 공시지가와 바로 견주기 어려워요. 참고만 해 주세요.' : '건물값이 함께 들어 있어 대지 공시지가보다 높은 것이 보통이에요.'}</small></div></li>`); }
+  if (gs > 0) { const x = per * 10000 / gs; li.push(`<li><span class="tg n">공시지가</span><div>매물 면적당 가격은 넣어 주신 공시지가(${U.per(gs, { official: true })})의 <b>${x >= 10 ? Math.round(x) : x.toFixed(1)}배</b>예요.<small>${k === 'c' ? '한 칸 매물은 건물값이 함께 들어 있어 대지 공시지가와 바로 견주기 어려워요. 참고만 해 주세요.' : '건물값이 함께 들어 있어 대지 공시지가보다 높은 것이 보통이에요.'}</small></div></li>`); }
   if (rent > 0) {
     const y = $('fMDep').value.trim() ? CK.yieldOf(o.price, dep, rent) : null, ro = (doc.rone || [])[0], it = ro && ro[2] ? (ro[2][(k === 'g' ? '중대형상가' : '집합상가') + '|inc'] || ro[2]['소규모상가|inc']) : null;
     if (!$('fMDep').value.trim()) li.push('<li>보증금을 입력하면 수익률을 계산해요. 무보증이면 0을 입력해 주세요.</li>');
@@ -1065,9 +1068,9 @@ async function evalLand(o) {
   const POS = { low: '주변 거래 가운데 값보다 낮은 편', mid: '주변 거래의 보통 범위(아래 25%~위 25% 사이)', p75: '주변 거래 위 25% 안(비싼 편)', p90: '주변 거래 위 10%보다 더 비싸요' };
   S.last = { o, r: cmp ? { diff: cmp.mult - 1 } : null };
   let html = cmp ? `<div class="hd"><div class="ey">땅 가격 평가</div><div class="big">${esc(CK.diffWord(cmp.mult - 1, '주변 거래 가운데 값').text)}</div><p class="who">${who}</p>${ps.scope === 'sgg' ? `<span class="wide">${esc(emd)} 거래가 적어 ${esc(d.n)} 전체 ${esc(jm)} 거래로 견줬어요</span>` : ''}
-      <dl class="kv"><dt>제시 가격 ㎡당</dt><dd>${esc(LD.won(per))}</dd><dt>주변 거래 가운데 값</dt><dd>${esc(LD.won(ps.st[2]))} <small class="basis">${esc(where)} ${esc(jm)} ${esc(LD.pjSay ? LD.pjSay(d, ps.st) : `일반 거래 ${ps.st[0]}건(지분 거래 제외)`)}</small></dd><dt>위치</dt><dd><b>${esc(POS[cmp.pos])}</b> · 가운데 값의 ${esc(LD.times(cmp.mult))}</dd></dl></div>`
+      <dl class="kv"><dt>제시 가격</dt><dd>${esc(U.per(per, { official: true }).replace(', 공식 기준', ''))}</dd><dt>주변 거래 가운데 값</dt><dd>${esc(U.per(ps.st[2]).replace(/^3\.3㎡당 /, '3.3㎡당 '))} <small class="basis">${esc(where)} ${esc(jm)} ${esc(LD.pjSay ? LD.pjSay(d, ps.st) : `일반 거래 ${ps.st[0]}건(지분 거래 제외)`)}</small></dd><dt>위치</dt><dd><b>${esc(POS[cmp.pos])}</b> · 가운데 값의 ${esc(LD.times(cmp.mult))}</dd></dl></div>`
     : `<div class="hd"><div class="ey">땅 가격 평가</div><div class="big">비교할 거래가 적어요</div><p class="who">${who}</p><p class="basis">이 지역 ${esc(jm)} 일반 거래가 적어 가운데 값을 내지 않았어요. 다른 지목이나 이웃 읍·면·동으로 견줘 보세요.</p></div>`;
-  if (gs > 0) { const x = per / gs; html += `<div class="sec"><h2>공시지가와 비교</h2><p>제시 가격은 넣어 주신 공시지가(㎡당 ${gs.toLocaleString('ko-KR')}원)의 <b>${x >= 10 ? Math.round(x) : x.toFixed(1)}배</b>예요.</p><p class="basis">공시지가는 세금 기준 값이라 실제 거래가와 차이가 나는 게 보통이에요. 너무 큰 차이는 한 번 더 확인해 보세요.</p></div>`; }
+  if (gs > 0) { const x = per / gs; html += `<div class="sec"><h2>공시지가와 비교</h2><p>제시 가격은 넣어 주신 공시지가(${U.per(gs, { official: true })})의 <b>${x >= 10 ? Math.round(x) : x.toFixed(1)}배</b>예요.</p><p class="basis">공시지가는 세금 기준 값이라 실제 거래가와 차이가 나는 게 보통이에요. 너무 큰 차이는 한 번 더 확인해 보세요.</p></div>`; }
   html += `<div class="sec"><h2>땅을 권유받았다면</h2><p>지분으로 나눠 파는 땅, 개발 계획을 강조하며 서두르게 하는 매물은 계약 전에 토지이용계획·도로·공시지가를 공식 사이트에서 꼭 확인해 주세요.</p>${(window.JDJ_SITE || {}).LAND_ENABLED ? `<p><a href="${SITE}land/">땅 위험 신호 체크 열기</a></p>` : ''}</div>`;
   html += checkHtml(S.region.g, emd, 0, 'land', {});
   html += cardBox();
