@@ -30,10 +30,12 @@
   function bldItems(doc, g, deals, rows, gc) {
     if (!doc) return [];
     const C = B(), to = doc.to || '', list = C.filter(deals || C.decode(doc), { types: { c: true, g: true }, years: YR, to }).map(d => RI.test(d.dong) ? Object.assign({}, d, { dong: d.dong.split(' ')[0], ri: d.dong.split(' ').slice(1).join(' ') }) : d);
-    const groups = C.byDong(list, 't', 'l');
+    const groups = C.byDong(list, 't', 'l'), end = C.lastDay ? C.lastDay(doc, deals || null) : 0;   // 시·군·구 마지막 계약일(동마다 다르지 않게 — 기간 하나 규칙 12/26)
     return groups.map((o, i) => { const c = centerOf(g, o.dong, rows, doc.dc, gc, i, groups.length); if (!c) return null;
+      const tr = end && C.recent ? C.recent(o.list, end, 't', 'l') : null;   // 총액 가운데(3.3㎡당 값을 못 낼 때만 말풍선에)도 같은 기간 규칙
       return { kind: 'bld', zone: true, code: g, key: 'bld|' + g + '|' + o.dong, name: o.dong + ' 상가·건물', dong: o.dong, lat: c.lat, lng: c.lng, approx: c.src === 'sgg',
-        n: o.n, nk: o.nk, med: o.med, um: unitMed(o.list), first: o.list.length ? o.list[o.list.length - 1].date : 0, last: o.last, list: o.list, to }; }).filter(Boolean);
+        n: o.n, nk: o.nk, med: tr ? (tr.lead ? tr.lead.v : null) : o.med, med3: o.med, medP: tr && tr.lead ? tr.lead : null, end, um: unitMed(o.list, end), um3: unitMed(o.list),
+        first: o.list.length ? o.list[o.list.length - 1].date : 0, last: o.last, list: o.list, to }; }).filter(Boolean);
   }
   /** 통건물 추정 위치(대표 12/26 05:20 'A안 보완') — 엔진 estbld 가 공개 건축물대장과 대지·연면적·준공 연도가 한 건물만 맞을 때만 붙인 약 100m 자리(est).
       지번·건물 이름은 없음(되살리지 않음). 후보가 여럿인 거래는 엔진이 공개하지 않아 여기 없어요. 공장·창고는 아직 추정 자료가 없어요.
@@ -47,10 +49,15 @@
 
   /** 비교용 3.3㎡당 가운데값 — 상가는 크기 차이가 커서 총액보다 면적당 값이 비교에 나아요(대표 12/25 19:50).
       구분상가·사무실은 전용면적, 통건물은 대지면적 기준이 시장에서 쓰는 말이라 둘을 섞지 않고 거래가 더 많은 쪽 하나로 → {k, v(만원/3.3㎡), n, t('전용'|'대지')} | null */
-  function unitMed(list) {
+  /* end(시·군·구 마지막 계약일)를 주면 기간 하나 규칙(bldmap-core recent): 3개월 가운데값 거래가 5건부터 3개월, 아니면 최근 1년 — 이름(label)·기간(from~to)을 같이.
+     end 가 없으면 받은 목록 전체(최근 3년 — 흐름·예전 값 대조용 um3). 종류(구분상가 | 통건물)는 3년 거래가 많은 쪽 하나로 고정(기간마다 바뀌지 않게) */
+  function unitMed(list, end) {
     const C = B(), nc = list.filter(d => d.k === 'c').length, ng = list.length - nc, k = ng > nc ? 'g' : 'c';
-    const l = list.filter(d => d.k === k), v = C.stat(l, 'p', 'l');
-    return v == null ? null : { k, v, n: C.unitRows(l, 'p', 'l').length, sh: k === 'g' ? l.filter(d => !C.plain(d) && C.unitRows([d], 'p', 'l').length).length : 0, t: k === 'g' ? '대지' : '전용' };   // n = 가운데값에 쓴 건수(통건물 대지는 지분 포함), sh = 그중 지분
+    let l = list.filter(d => d.k === k), per = null;
+    let m3n = null; if (end && C.recent) { const r = C.recent(l, end, 'p', 'l'); if (!r.lead) return null; per = r.lead; m3n = r.m3.n; l = l.filter(d => +d.date >= +per.from && +d.date <= +per.to); }
+    const v = C.stat(l, 'p', 'l');
+    return v == null ? null : { k, v, n: C.unitRows(l, 'p', 'l').length, cnt: l.length, sh: k === 'g' ? l.filter(d => !C.plain(d) && C.unitRows([d], 'p', 'l').length).length : 0, t: k === 'g' ? '대지' : '전용',
+      months: per ? per.months : 36, label: per ? C.periodName(per.months) : '최근 3년', from: per ? per.from : '', to: per ? per.to : '', m3n };   // n = 가운데값에 쓴 건수(통건물 대지는 지분 포함), sh = 그중 지분
   }
   /** 땅 묶음 → 동 요약 [{kind:'land', zone, code, key, name, dong, lat, lng, n, h, r, pj, top:{j, v}, to}] */
   function landItems(doc, g, rows, gc) {
@@ -118,15 +125,21 @@
     const ks = Object.keys(pj || {}).filter(j => pj[j] && pj[j][2] != null).sort((a, b) => (pj[b][0] || 0) - (pj[a][0] || 0));
     return ks.length ? { j: ks[0], v: pj[ks[0]][2], n: pj[ks[0]][0] } : null;
   }
-  /** 말풍선 글자 {main, old, at, v} — 상가·건물: 'n건 · 전용(또는 대지) 3.3㎡당 가운데'(최근 3년 매매, 거래가 많은 종류 기준 — 3건이 안 되면 총액 가운데) · 토지: 'n건 · 지목 3.3㎡당 가운데'. 상가·건물·토지는 매매만 */
+  /** 말풍선 글자 {main, old, at, v, per(기간 이름)} — 상가·건물: 'n건 · 전용(또는 대지) 3.3㎡당 가운데'(시·군·구 마지막 계약일부터 최근 3개월, 5건 미만이면 최근 1년 — 거래가 많은 종류 기준, 값이 없으면 총액 가운데 → 3년 건수만) · 토지: 'n건 · 지목 3.3㎡당 가운데'. 상가·건물·토지는 매매만 */
   function valueOf(it, deal) {
     const none = { main: '', old: '', at: '', v: 0 };
     if (deal && deal !== 's') return none;
     const C = B();
     if (it.est) return { main: `${C.shortWon(it.d.amt)} · 위치 추정`, old: '', at: '', v: it.d.amt };   // 금액 = 국토교통부 신고 실거래(확정), 위치만 공개 자료로 추정(대표 12/26 06:17 — '추정 · 금액'은 금액을 추정한 것처럼 보임)
-    if (it.cb) { const st = it.st || {}; return st.um != null ? { main: `${it.n.toLocaleString('ko-KR')}건 · 전용 3.3㎡당 ${C.shortWon(st.um)}`, old: '', at: '', v: st.um }   // 구분상가 건물(집합) — 최근 3년, 지분 뺀 3건부터
+    if (it.cb) { const st = it.st || {}, rp = st.rp; if (rp && rp.um != null) return { main: `${rp.n.toLocaleString('ko-KR')}건 · 전용 3.3㎡당 ${C.shortWon(rp.um)}`, old: '', at: '', v: rp.um, per: rp.label };   // 구분상가 건물 — 기간 하나 규칙(comm-bldg stat rp)
+      if (rp) return st.lastAmt ? { main: `${it.n.toLocaleString('ko-KR')}건 · 최근 ${C.shortWon(st.lastAmt)}`, old: '', at: '', v: st.lastAmt, per: '최근 3년' } : none;
+      return st.um != null ? { main: `${it.n.toLocaleString('ko-KR')}건 · 전용 3.3㎡당 ${C.shortWon(st.um)}`, old: '', at: '', v: st.um }   // 구분상가 건물(집합) — 최근 3년, 지분 뺀 3건부터
       : st.lastAmt ? { main: `${it.n.toLocaleString('ko-KR')}건 · 최근 ${C.shortWon(st.lastAmt)}`, old: '', at: '', v: st.lastAmt } : none; }
-    if (it.kind === 'bld') return { main: `${it.n.toLocaleString('ko-KR')}건${it.um ? ` · ${it.um.t} 3.3㎡당 ${C.shortWon(it.um.v)}` : it.med != null ? ' · 가운데 ' + C.shortWon(it.med) : ''}`, old: '', at: '', v: it.um ? it.um.v : it.med || 0 };
+    if (it.kind === 'bld') {   // 기간 하나 규칙(12/26): 값이 있으면 그 기간(최근 3개월 | 최근 1년) 가운데값에 쓴 건수 · 값, 값을 낼 거래가 없으면 3년 건수만(흐름)
+      if (it.um) return { main: `${it.um.n.toLocaleString('ko-KR')}건 · ${it.um.t} 3.3㎡당 ${C.shortWon(it.um.v)}`, old: '', at: '', v: it.um.v, per: it.um.label || '' };
+      if (it.med != null) return { main: `${(it.medP ? it.medP.n : it.n).toLocaleString('ko-KR')}건 · 가운데 ${C.shortWon(it.med)}`, old: '', at: '', v: it.med, per: it.medP && C.periodName ? C.periodName(it.medP.months) : '' };
+      return { main: `${it.n.toLocaleString('ko-KR')}건`, old: '', at: '', v: 0, per: '최근 3년' };
+    }
     if (it.kind === 'land') return { main: `${it.n.toLocaleString('ko-KR')}건${it.top ? ` · ${it.top.j} 3.3㎡당 ${C.landPrice(it.top.v, 'p')}` : ''}`, old: '', at: '', v: it.top ? it.top.v : 0 };
     return none;
   }
