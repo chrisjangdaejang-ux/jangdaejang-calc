@@ -13,6 +13,11 @@ let ok = 0, bad = 0; const check = (n, c, x) => { if (c) ok++; else { bad++; con
   check('예외가 나도 장애 안내(fallback)로 바꾸지 않음', o && !o.fallback && !o.err, o);
   check('AI 글 그대로', hy && /연 4\.1%/.test(hy.t || ''), hy);
   check('원인 기록(trace.postErr)', o && o.trace && /가짜 오류/.test(o.trace.postErr || ''), o && o.trace);
+  /* 굵은 글씨 안 숫자 뒤 '**'는 닫는 표시(특별공급 경쟁률 '**A31** 0.05:1'에 '＊＊'가 남던 것) · 가린 지번 '7**'은 그대로 */
+  const A = require('../assets/answer-render.js'), e = x => String(x);
+  check("'**A31** 0.05:1, **A34**' 굵은 글씨로", A.md('- **고덕엘리스트 A31** 0.05:1, **A34** 0.08:1', e) === '<ul><li><b>고덕엘리스트 A31</b> 0.05:1, <b>A34</b> 0.08:1</li></ul>', A.md('- **고덕엘리스트 A31** 0.05:1, **A34** 0.08:1', e));
+  check("'**7.88:1**, **0.05:1**' 굵은 글씨로", !/＊/.test(A.md('경쟁률은 **7.88:1**, **0.05:1**이에요', e)));
+  check("가린 지번 '구로동 7**'은 전각 별표", /7＊＊/.test(A.md('구로동 7** 1.4억', e)) && /<b>구로동 7＊＊<\/b>/.test(A.md('**구로동 7**** 1.4억', e)));
   console.log(`asst-post-err: ${ok} 통과 · ${bad} 실패`);
   if (bad) process.exit(1);
 })();
