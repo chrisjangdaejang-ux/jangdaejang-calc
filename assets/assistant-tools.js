@@ -58,9 +58,16 @@
   TOOLS.danji_find = { t: '단지 찾기', d: '단지 이름이 들어간 질문(시세·매매·전세·전세가율·최고가·비교)이면 지역 시세 도구(market_lookup)보다 먼저 이 도구로 단지를 찾고, 그 결과(value)를 recent_trades·danji_compare 의 danji·a·b·c 인자에 그대로 넣어요. value.note 가 있으면(같은 이름 단지가 여럿이라 거래가 가장 많은 곳으로 고름) 답에 그 사실을 한 줄로 전하고 되묻지 말고 바로 답해요. name 에는 사용자가 말한 단지 이름만. region 에는 대화의 지역(동·시·군·구 — 예: 상계동, 노원구)을 넣어요(같은 이름 단지가 여러 곳일 때 그 지역 단지로).',
     args: { name: { type: 'str', req: 1 }, region: { type: 'str' } },
     async run(a, E) {
-      const r = await E.findDanji(a.name);
+      let r = await E.findDanji(a.name);
       const sg = c => (E.sggName && E.sggName(c)) || '';
-      if (!r || (!r.pick && !(r.cands || []).length)) return { ok: false, why: 'notfound', value: { name: a.name } };
+      /* 지역 대조(평가 2회차 12/26 d14 '제주시 외도일동 부영(2차)' → 서울 목동 부영2 · d01 순천 중흥에스-클래스3단지 → 남양주 평내마을중흥):
+         region 을 말했는데 찾은 단지가 그 지역이 아니면 그 단지로 답하지 않음 — 후보 중 그 지역 단지, 없으면 '지역 + 이름'으로 다시 찾고, 그래도 없으면 못 찾았다고(동 통계로 대신 답하지 않게) */
+      const rg0 = String(a.region || '').replace(/\s+/g, ''), inRg = d => { if (!rg0 || !d) return true; const g = sg(d.code).replace(/\s+/g, ''), gs = g.replace(/(시|군|구)$/, ''), sd = sdOf(String(d.code || ''));
+        return (d.dong && rg0.indexOf(String(d.dong)) >= 0) || (g && (rg0.indexOf(g) >= 0 || (gs.length >= 2 && rg0.indexOf(gs) >= 0) || g.indexOf(rg0.replace(/(특별자치시|특별시|광역시|특별자치도|도)$/, '')) >= 0)); };
+      if (rg0 && r && r.pick && !inRg(r.pick)) { const c2 = (r.cands || []).filter(inRg); r = c2.length === 1 ? Object.assign({}, r, { pick: c2[0], cands: [] }) : c2.length ? Object.assign({}, r, { pick: null, cands: c2 }) : null;
+        if (!r) { const r2 = await Promise.resolve(E.findDanji(`${a.region} ${a.name}`)).catch(() => null); r = r2 && ((r2.pick && inRg(r2.pick)) || (r2.cands || []).some(inRg)) ? Object.assign({}, r2, { pick: r2.pick && inRg(r2.pick) ? r2.pick : null, cands: (r2.cands || []).filter(inRg) }) : null; } }
+      else if (rg0 && r && !r.pick && (r.cands || []).length && !(r.cands || []).some(inRg)) { const r2 = await Promise.resolve(E.findDanji(`${a.region} ${a.name}`)).catch(() => null); r = r2 && ((r2.pick && inRg(r2.pick)) || (r2.cands || []).some(inRg)) ? Object.assign({}, r2, { pick: r2.pick && inRg(r2.pick) ? r2.pick : null, cands: (r2.cands || []).filter(inRg) }) : null; }
+      if (!r || (!r.pick && !(r.cands || []).length)) return { ok: false, why: 'notfound', value: { name: a.name, region: a.region || undefined, msg: `${a.region ? a.region + '에서 ' : ''}'${a.name}' 단지를 찾지 못했어요 — 못 찾았다고 밝히고 정확한 단지 이름(또는 지번·동)을 물어보세요. 동·구 통계로 대신 답하지 마세요` } };
       let pick = r.pick, note = '';
       /* 같은 이름 단지가 여러 곳이면 대화 지역(region)으로 고름(5차 뒤 운영 J5 — 상계동 후보 '벽산'을 이름만으로 찾아 성동·노원·금천 4곳 되묻기가 되고 왕복이 늘어 답이 끊기던 것) — 지역에 맞는 곳이 한 곳일 때만 */
       if (!pick && a.region && (r.cands || []).length) {
@@ -767,7 +774,9 @@
       }
       /* engine #333: AI 가 표를 안 쓰면 화면이 이 표로(순위·값 두 칸 — 줄 글 그대로, 숫자 새로 만들지 않음) */
       const nrTbl = Array.isArray(R.lines) && R.lines.length >= 2 ? { cap: `${R.head}${R.asOf ? ` (${R.asOf})` : ''}`, sort_basis: (a.metric || 'hi') === 'lo' ? '낮은 순' : '높은 순', head: ['순위·대상', '값·기준'], rows: R.lines.map(l => { const s0 = String(l), i = s0.indexOf(' — '); return i > 0 ? [s0.slice(0, i), s0.slice(i + 3)] : [s0, '']; }) } : null;
-      return { ok: true, tbl: nrTbl || undefined, value: Object.assign({ head: R.head, rows: R.lines, total: R.total, basis: pre + narrowed + R.basis }, R.use ? { use: R.use } : {}, kindNote ? { kindNote } : {}, R.notes ? { noteHead: R.noteHead, notes: R.notes } : {}), basis: [pre + narrowed + R.basis], asOf: R.asOf, src: [{ t: R.src, url: 'https://rt.molit.go.kr/' }], quick: quick && quick.length ? quick : undefined };
+      /* 순위 결과는 시세가 아님(평가 2회차 12/26 c4 '대전 유성구 오피스텔 3억 6,800만~9억 1,500만'을 시세로 말함): 높은·낮은 순 예시 거래라고 밝히게 */
+      const notSise = /^(hi|lo|pp)$/.test(String(a.metric || 'hi')) && a.kind !== 'rent' ? `이 결과는 ${String(a.metric || 'hi') === 'lo' ? '낮은' : '높은'} 순 거래 ${(R.lines || []).length}건(순위 예시)이에요 — 이 범위를 그 지역 시세라고 말하지 마세요. 시세(가운데값)를 물으면 area_trades(또는 상가·건물은 comm_price)로 답하세요` : '';
+      return { ok: true, tbl: nrTbl || undefined, value: Object.assign({ head: R.head, rows: R.lines, total: R.total, basis: pre + narrowed + R.basis }, R.use || notSise ? { use: [R.use, notSise].filter(Boolean).join(' · ') } : {}, kindNote ? { kindNote } : {}, R.notes ? { noteHead: R.noteHead, notes: R.notes } : {}), basis: [pre + narrowed + R.basis], asOf: R.asOf, src: [{ t: R.src, url: 'https://rt.molit.go.kr/' }], quick: quick && quick.length ? quick : undefined };
     } };
   /* 빌라 갭투자·같은 빌라 매매·전세 비교(12/14 실제 시험 — '같은 집 매매·전세 둘 다 확인된 사례는 없어요'로 잘못 답함): villa/{구}.json 건물 카드의 jr(평형별 전세가율)·jl(전세)·tr(매매)를 그대로 보여 줌 — assets/villa-gap.js */
   const ymDotG = v => v ? `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}` : '';
