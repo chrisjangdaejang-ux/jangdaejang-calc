@@ -75,3 +75,5 @@ td:first-child{white-space:normal;min-width:120px}
 .bizrows{font-size:13px;line-height:1.7;color:#4E5968;margin:16px 0 0}
 .bizrows span{display:inline-block;margin:0 10px 2px 0}
 .bizrows em{font-style:normal;font-weight:700;color:#333D4B;margin-right:2px}
+/* 사업자 정보 칸(biz.js)에 이용약관·개인정보처리방침·환불정책·서비스 소개가 다시 나와 바닥글에 두 번씩 보이던 것 — 위 줄의 같은 링크만 숨김(12/26) */
+.foot>nav:not(.bizlinks) a[href$="about/"],.foot>nav:not(.bizlinks) a[href$="terms/"],.foot>nav:not(.bizlinks) a[href$="privacy/"],.foot>nav:not(.bizlinks) a[href$="refund/"]{display:none}
