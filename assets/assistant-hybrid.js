@@ -610,7 +610,9 @@
       else if (sp.type === 'danji') ok = !!v && prior.some(p => p.tool === 'danji_find' && p.r && ((p.r.ok && p.r.value.code === v.code && p.r.value.apt === v.apt) || (p.r.why === 'many' && p.r.value && Array.isArray(p.r.value.cands) && p.r.value.cands.some(c => c.code === v.code && c.apt === v.apt && (!v.dong || c.dong === v.dong)))));
       /* 면적: '30평대'(흔히 전용 84㎡)·'20평대'(59㎡)·'40평대'(114㎡) — 12/16 일반 AI 비교 '송파구 30평대 전세 8억'이 area 84 로 막힘 */
       else if (sp.type === 'int' && (k === 'area' || k === 'new_area') && (() => { const PD = { 1: [39, 49], 2: [59], 3: [84], 4: [114, 135], 5: [135, 165] }, all = texts.join(' '); let hit = false; (all.match(/([1-5])0\s*평\s*대/g) || []).forEach(m => { (PD[+/([1-5])/.exec(m)[1]] || []).forEach(a => { if (Math.abs(+v - a) / a <= 0.1) hit = true; }); }); return hit; })()) ok = true;
-      else if (sp.type === 'int') ok = (texts.join(' ').match(/\d+(?:\.\d+)?/g) || []).some(d => +d === +v) || priorNums.has(+v) || grounded('hh', v, texts) || ((k === 'area' || k === 'new_area') && grounded('area', v, texts)) || (k === 'year' && (+v === y0 || grounded('year', v, texts, ctx)));   // '34평' → 84㎡ · 올해(과세 연도)
+      else if (sp.type === 'int') ok = (texts.join(' ').match(/\d+(?:\.\d+)?/g) || []).some(d => +d === +v) || priorNums.has(+v) || grounded('hh', v, texts) || ((k === 'area' || k === 'new_area') && grounded('area', v, texts)) ||
+        /* 앞 비서 답 표에서 보여 준 면적('벽산강변타운 전용 75㎡')을 '그 중에 제일 거래 많은 곳 시세'에서 AI 가 넣으면 지어낸 값이 아님(12/26 연속 대화 울산 남구 — area 75 가 막혀 '3개월 시세를 확인하지 못했어요') */
+        ((k === 'area' || k === 'new_area') && +v > 0 && (String(((ctx && ctx.bot) || []).join(' ')).match(/(\d+(?:\.\d+)?)\s*㎡/g) || []).some(m => Math.round(parseFloat(m)) === Math.round(+v))) || (k === 'year' && (+v === y0 || grounded('year', v, texts, ctx)));   // '34평' → 84㎡ · 올해(과세 연도)
       /* AI 가 덧붙인 행정 이름(12/16 질문 종류 점검 105종: '헬리오시티' → danji_find {name:'헬리오시티 송파구 가락동'}·'래미안대치팰리스 대치동'·'강남역 오피스텔' → dong '역삼동' 이
          지어낸 값으로 막혀 시세·비교·재건축·오피스텔 질문 9건이 '확인하지 못했어요'로 끝나던 것) —
          ① 이름·장소(name·place): 사용자가 말하지 않은 구·동·시 낱말만 떼고 남은 이름이 사용자 글에 있으면 뗀 이름으로 부름(위치를 지어 넣지 않음)
@@ -1363,6 +1365,16 @@
           if (gs.length === 1) rg = gs[0].name; }
         const r2 = await T.run({ id: 'c', tool: 'area_trades', args: { kind: args.kind, deal: 'sale', region: rg, dong: dn || undefined } }, E).catch(() => null);
         if (r2 && r2.ok) { prior.push({ tool: 'area_trades', r: r2 }); used.push({ tool: 'area_trades', args: { kind: args.kind, region: rg, dong: dn } }); return r2; } }
+      /* '1년 전이랑 비교하면?'(앞 말에서 동을 정함 — 12/26 연속 대화 '제주시 노형동 아파트 시세' 뒤): AI 가 구·시 전체 흐름(price_trend)만 부르면 동이 빠짐 →
+         그 동 거래 표(area_trades)의 1년 전 같은 3개월 비교(value.yoy)를 먼저 붙임(구·시 흐름은 그대로 함께) */
+      if (name === 'price_trend' && T.TOOLS.area_trades && /(1\s*년|일\s*년|작년|지난\s*해)\s*(전|과|이랑|하고|대비|보다)|전년/.test(t) && !/[가-힣]+동/.test(t)) {
+        const G0 = E.G || GC(), u0 = utexts.slice(1, 4).find(x => /[가-힣]{1,6}[0-9]?동(?=\s|$|에|의|은|는)/.test(String(x || ''))), dm = u0 ? /([가-힣]{1,6}[0-9]?동)(?=\s|$|에|의|은|는)/.exec(u0) : null;
+        const ex0 = u0 && G0 && G0.extract ? G0.extract(u0, { sgg: E.sggList || [], sido: E.sidoList || [] }) : null, kd = /오피스텔/.test(u0 || '') ? 'offi' : /(빌라|다세대|연립)/.test(u0 || '') ? 'villa' : /(단독|다가구)/.test(u0 || '') ? 'house' : 'apt';
+        if (dm && ex0 && ex0.region && ex0.region.code) {
+          const [r2, r1] = await Promise.all([T.run({ id: 'c', tool: 'area_trades', args: { kind: kd, deal: 'sale', region: ex0.region.name, dong: dm[1] } }, E).catch(() => null), T.run({ id: 'c', tool: name, args }, E).catch(() => null)]);
+          if (r2 && r2.ok && r2.value && r2.value.yoy) {
+            const o = { ok: true, value: Object.assign({}, r2.value, { head: `${ex0.region.name} ${dm[1]} ${r2.value.yoy}`, region_trend: r1 && r1.ok ? { head: r1.value && r1.value.head, rows: r1.value && r1.value.rows } : undefined, use: '첫 문장은 동의 1년 전 같은 3개월 비교(head) 그대로, 구·시 흐름(region_trend)은 참고 한 줄' }), basis: r2.basis, src: r2.src };
+            prior.push({ tool: 'area_trades', r: o }); used.push({ tool: 'area_trades', args: { kind: kd, region: ex0.region.name, dong: dm[1] } }); return o; } } }
       /* 주택(빌라·아파트·단독·다가구) 질문에 비주거 담보대출 도구(comm_loan — '오피스텔 담보대출 일반 범위' 카드)를 부르면 막고 주택담보대출(loan_limit)로(12/26 통계 점검 '강서 가양 빌라') */
       if (name === 'comm_loan') { const ut1 = utexts.slice(0, 3).join(' ');
         if (/(빌라|다세대|연립|아파트|단독\s*주택|다가구|주택)/.test(ut1) && !/(상가|오피스텔|빌딩|건물|토지|땅|공장|창고|사무실|점포)/.test(ut1)) { const o = { ok: false, why: 'wrong_kind', value: { msg: '빌라·아파트·단독 같은 주택은 이 도구가 아니에요 — 주택담보대출 loan_limit(집값·지역·집 보유)로 계산하세요' } }; prior.push({ tool: name, r: o }); return o; } }
@@ -1376,7 +1388,7 @@
       if (args && typeof args.region === 'string' && /^(광주|광주시|고성|고성군)$/.test(args.region.trim())) { const ut0 = utexts.join(' ');
         const fixR = /광주/.test(args.region) ? (/(경기|곤지암|오포|초월|퇴촌|남한산성)/.test(ut0) ? '경기 광주시' : /(광주\s*광역\s*시|광역\s*시)/.test(ut0) ? '광주광역시' : '') : (/강원/.test(ut0) ? '강원 고성군' : /(경남|경상\s*남도)/.test(ut0) ? '경남 고성군' : '');
         if (fixR) args = Object.assign({}, args, { region: fixR }); }
-      const g = groundArgs(name, args, texts, prior, { utexts, today: E.today, bot: (info.turns || []).filter(x => x && x.r === 'b').map(x => String(x.t || '')).slice(-3), G: E.G, ex: { sgg: E.sggList || [], sido: E.sidoList || [] } });
+      const g = groundArgs(name, args, texts, prior, { utexts, today: E.today, bot: (info.turns || []).filter(x => x && x.r === 'b').map(x => String(x.t || '')).slice(-3).concat([(() => { try { return candLineV1(E) || ''; } catch (e) { return ''; } })()]), G: E.G, ex: { sgg: E.sggList || [], sido: E.sidoList || [] } });
       /* 지역 최근 실거래 기간(대표 12/24 22:17): 고객이 이번 말에 기간을 말했으면(최근 3개월·1년·3년, 기간 고르기 단추) 그 기간 — 말하지 않았으면 비움(AI 가 지어낸 기간 X) */
       if (name === 'area_trades' && g.args) { const TLx = TLS(), pm = TLx && TLx.monthsOf ? TLx.monthsOf(t) : 0; g.args = Object.assign({}, g.args); if (pm) g.args.months = pm; else delete g.args.months; g.miss = (g.miss || []).filter(k => k !== 'months'); }
       /* 주택 외(오피스텔·상가·건물·토지) 취득세는 집 수와 상관없음 — 사용자가 집 수를 말하지 않았다고 되묻지 않게(12/23 운영 '강남 상가 12억 취득세'가 houses 근거 없음으로 ask_user → 표 없는 답) */
