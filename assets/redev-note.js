@@ -69,8 +69,8 @@
   function html(z, opt) {
     if (!z) return ''; opt = opt || {};
     return '<p class="basis redev-note" role="note" style="background:#FFF7ED;border:1px solid #FED7AA;border-radius:10px;padding:10px 12px;color:#7C2D12">'
-      + '<b>🏗 ' + esc(text(z, {})) + '</b>' + esc(text(z, opt).slice(text(z, {}).length)) + ' <a href="' + esc((opt.site || '../') + 'villa/zone/?z=' + encodeURIComponent(z.id)) + '" style="display:inline-block;min-height:44px;line-height:44px;font-weight:700">구역 단계·착공 예상 보기 ›</a>'
-      + '<br><small>출처: 서울시 정비사업 추진현황(서울 열린데이터광장)</small></p>';
+      + '<b>🏗 ' + esc(text(z, {})) + '</b>' + esc(text(z, opt).slice(text(z, {}).length)) + '<a href="' + esc((opt.site || '../') + 'villa/zone/?z=' + encodeURIComponent(z.id)) + '" style="display:flex;align-items:center;min-height:44px;font-weight:700;width:max-content;max-width:100%">구역 단계·착공 예상 보기 ›</a>'
+      + '<small style="display:block">출처: 서울시 정비사업 추진현황(서울 열린데이터광장)</small></p>';
   }
   var api = { nz: nz, match: match, text: text, html: html, stageOf: stageOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
