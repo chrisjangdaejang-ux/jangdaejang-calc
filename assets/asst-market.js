@@ -15,7 +15,7 @@
     return e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`;
   }
   /** 큰 금액은 천만 원 단위로 반올림해 읽기 쉽게(중간값·어림) */
-  const wonR = m => won(m >= 10000 ? Math.round(m / 1000) * 1000 : Math.round(m / 100) * 100);
+  const wonR = m => won(Math.round(m));   // 거래 표(trade-list)와 같은 값 그대로 — 1,000만 원 단위로 반올림하면 같은 답의 표와 달라 보였음(12/26 연속 대화 수완동 첫 문장 6억 3,000만 vs 표·다음 답 6억 2,500만)
   const WHY = '이걸 여쭤보는 이유: ';
   const q = (t, label) => ['~' + t, label || t];
   const median = a => { const x = a.filter(v => v > 0).sort((p, r) => p - r), n = x.length; return n ? (n % 2 ? x[(n - 1) / 2] : (x[n / 2 - 1] + x[n / 2]) / 2) : null; };
