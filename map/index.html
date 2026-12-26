@@ -2176,7 +2176,7 @@ function openKindCard(it){
     note = '건물 위치는 공공 주소 좌표를 약 100m 단위로 줄여 보여 드려요.';
   } else if (it.kind === 'v') {
     const sm = it.sum;
-    rows = [['매매', sm && sm.price > 0 ? `<b>${esc(wonM(sm.price))}</b><small>최근 1년${it.pr ? `(${esc(K.prRange(it.pr, 'f12'))} 계약)` : ''} 매매 거래가 가운데값 · ${(sm.n || 0).toLocaleString()}건${sm.nb ? ` · 건물 ${sm.nb.toLocaleString()}곳` : ''}${sm.ppm ? ` · 전용 3.3㎡당 ${manK(sm.ppm * 3.3058)}` : ''}${it.pr ? '' : ` · 실거래 자료 ${esc(ymL(it.to))}까지`}</small>` : `최근 1년${it.pr ? `(${esc(K.prRange(it.pr, 'f12'))} 계약)` : ''} 매매 자료가 없어요`],
+    rows = [['매매', sm && sm.price > 0 ? `<b>${esc(wonM(sm.price))}</b><small>${sm.m === 3 ? '최근 3개월' : '최근 1년'}${it.pr ? `(${esc(K.prRange(it.pr, sm.m === 3 ? 'f3' : 'f12'))} 계약)` : ''} 매매 거래가 가운데값 · ${(sm.n || 0).toLocaleString()}건${sm.nb ? ` · 건물 ${sm.nb.toLocaleString()}곳` : ''}${sm.ppm ? ` · 전용 3.3㎡당 ${manK(sm.ppm * 3.3058)}` : ''}${it.pr ? '' : ` · 실거래 자료 ${esc(ymL(it.to))}까지`}</small>` : `최근 1년${it.pr ? `(${esc(K.prRange(it.pr, 'f12'))} 계약)` : ''} 매매 자료가 없어요`],
       ['전세', it.j ? `<b>${esc(wonM(it.j.v))}</b><small>건물·평형별 최근 3개월 전세 시세의 가운데값 · ${it.j.n.toLocaleString()}곳 · ${esc(rentAt(it.j.at, it.last && it.last.j && it.last.j.d))}</small>` : ''],
       ['월세', it.w ? `<b>보증금 ${esc(wonM(it.w.dep))} · 월 ${esc(wonM(it.w.rent))}</b><small>건물·평형별 최근 3개월 월세 시세의 가운데값 · ${it.w.n.toLocaleString()}곳 · ${esc(rentAt(it.w.at, it.last && it.last.w && it.last.w.d))}</small>` : '']];
     note = `${it.dong} 빌라 전체를 모은 '동 시세 요약'이에요. 빌라는 건물별 지도 위치 자료가 아직 없어 동 가운데에 표시했어요(개별 건물 위치가 아니에요). 건물별 시세는 아래 빌라 시세에서 볼 수 있어요.`;
