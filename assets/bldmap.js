@@ -33,6 +33,7 @@
   const T = BC.TYPES;
 
   const CSS = `
+.bm-rc{list-style:none;margin:6px 0 10px;padding:0;font-size:14px;line-height:1.55}.bm-rc li{padding:3px 0}.bm-rc small{display:block;color:#6B7684;font-size:12.5px}
 .bm-per{margin:8px 0 0;font-size:13px;color:#4E5968;line-height:1.5}.bm-per b{color:#191F28}
 body.bm .mwrap{background:#EEF1F4}
 .bm-top .bm-bar{gap:5px}
@@ -564,14 +565,16 @@ body.bm .mwrap{background:#EEF1F4}
   function landList(o, to) {
     const TL = window.JDJ_TLIST, MBL = window.JDJ_MAPB, el0 = $('bmLand'); if (!el0) return;
     if (!TL || !TL.loadTx || !MBL || !MBL.landList) { el0.innerHTML = ''; return; }
-    const my = LL = { o, n: 30, rows: null };
-    TL.loadTx('land', o.g, { from: String(MBL.sinceOf(to, S.yr)) }).then(r => { if (LL !== my) return; my.rows = MBL.landList(r || [], o.dong, S.yr, to, { jimok: S.jm }); draw(); })
+    const my = LL = { o, n: 30, rows: null, rc: null };
+    TL.loadTx('land', o.g, { from: String(MBL.sinceOf(to, Math.max(S.yr, 2))) }).then(r => { if (LL !== my) return; my.rows = MBL.landList(r || [], o.dong, S.yr, to, { jimok: S.jm });
+      my.rc = BC.landRecent ? BC.landRecent(r || [], { dong: o.dong, byJimok: true, jimok: S.jm || '' }) : null; draw(); })   // 최근 시세: 지목별 최근 3개월(적으면 1년) — 지도 땅 카드·내 비서와 같은 함수
       .catch(() => { const el = $('bmLand'); if (LL === my && el) el.innerHTML = '<p class="bm-empty">땅 거래 목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; });
     function draw() {
       const el = $('bmLand'); if (!el || LL !== my) return; const L = my.rows || [];
       if (!L.length) { el.innerHTML = `<p class="bm-empty">최근 ${S.yr}년${S.jm ? ' ' + esc(S.jm) : ''} 땅 거래가 없어요.</p>`; return; }
-      const sm = MBL.listSum(L);
-      el.innerHTML = `<h3 class="bm-lh">땅 거래 목록 <small>최근 순 · ${sm.n.toLocaleString()}건 · ${esc(BC.fmtDate(sm.from))} ~ ${esc(BC.fmtDate(sm.to))} 계약${sm.sh ? ` · 그중 지분거래 ${sm.sh.toLocaleString()}건` : ''}${sm.upm != null ? ` · 3.3㎡당 가운데 ${esc(BC.won(Math.round(sm.upm)))}(${sm.un.toLocaleString()}건 기준${sm.ush ? `, 지분 ${sm.ush.toLocaleString()}건 포함` : ''})${BC.fewNote && BC.fewNote(sm.un) ? ' · ' + BC.fewNote(sm.un) : ''}` : ''}</small></h3>
+      const sm = MBL.listSum(L), RC = my.rc && my.rc.rows.slice().sort((a, b) => b.n - a.n).slice(0, 5);
+      const rcH = RC && RC.length ? `<h3 class="bm-lh">최근 시세 <small>지목별 최근 3개월(거래가 5건보다 적으면 최근 1년) · ${esc(sggName(o.g))} 마지막 계약일 ${esc(BC.fmtDate(my.rc.end))}부터</small></h3><ul class="bm-rc">${RC.map(r => { const p = r.lead || r.y1; return `<li><b>${esc(r.jimok || '지목 없음')}</b> ${r.v != null ? `${esc(r.label)} 3.3㎡당 <b>${esc(BC.won(Math.round(r.v)))}</b>` : '가운데값 없음(최근 1년 3건 미만)'} <small>${esc(BC.periodSpan(p))} ${(r.lead ? r.lead.n : r.y1.n).toLocaleString()}건${r.why ? ' · ' + esc(r.why) : ''}</small></li>`; }).join('')}</ul>` : '';
+      el.innerHTML = rcH + `<h3 class="bm-lh">땅 거래 목록 <small>최근 순 · ${sm.n.toLocaleString()}건 · ${esc(BC.fmtDate(sm.from))} ~ ${esc(BC.fmtDate(sm.to))} 계약${sm.sh ? ` · 그중 지분거래 ${sm.sh.toLocaleString()}건` : ''}${sm.upm != null ? ` · 3.3㎡당 가운데 ${esc(BC.won(Math.round(sm.upm)))}(${sm.un.toLocaleString()}건 기준${sm.ush ? `, 지분 ${sm.ush.toLocaleString()}건 포함` : ''})${BC.fewNote && BC.fewNote(sm.un) ? ' · ' + BC.fewNote(sm.un) : ''}` : ''}</small></h3>
         <ol class="bl-list">${L.slice(0, my.n).map(r => MBL.rowHtml('land', r)).join('')}</ol>${L.length > my.n ? `<button type="button" class="bm-more" id="bmLandMore">거래 ${Math.min(30, L.length - my.n).toLocaleString()}건 더 보기</button>` : ''}`;
       const mb = $('bmLandMore'); if (mb) mb.onclick = () => { my.n += 30; draw(); };
     }

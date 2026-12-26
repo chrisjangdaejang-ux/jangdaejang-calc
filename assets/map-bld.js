@@ -140,7 +140,11 @@
       if (it.med != null) return { main: `${(it.medP ? it.medP.n : it.n).toLocaleString('ko-KR')}건 · 가운데 ${C.shortWon(it.med)}`, old: '', at: '', v: it.med, per: it.medP && C.periodName ? C.periodName(it.medP.months) : '' };
       return { main: `${it.n.toLocaleString('ko-KR')}건`, old: '', at: '', v: 0, per: '최근 3년' };
     }
-    if (it.kind === 'land') return { main: `${it.n.toLocaleString('ko-KR')}건${it.top ? ` · ${it.top.j} 3.3㎡당 ${C.landPrice(it.top.v, 'p')}` : ''}`, old: '', at: '', v: it.top ? it.top.v : 0 };
+    if (it.kind === 'land') {   // 기간 하나 규칙(12/26): 원자료(tx/land)를 받으면 그 동 많이 거래된 지목의 최근 3개월(적으면 1년) 3.3㎡당 — 받기 전·값 없으면 3년 묶음 숫자(기간 이름 '최근 3년')
+      const rt = it.rtop; if (rt && rt.v != null) return { main: `${rt.n.toLocaleString('ko-KR')}건 · ${rt.jimok} 3.3㎡당 ${C.shortWon(rt.v)}`, old: '', at: '', v: rt.v * 10000 / C.PY, per: rt.label };
+      if (rt) return { main: `${it.n.toLocaleString('ko-KR')}건`, old: '', at: '', v: 0, per: '최근 3년' };
+      return { main: `${it.n.toLocaleString('ko-KR')}건${it.top ? ` · ${it.top.j} 3.3㎡당 ${C.landPrice(it.top.v, 'p')}` : ''}`, old: '', at: '', v: it.top ? it.top.v : 0, per: '최근 3년' };
+    }
     return none;
   }
   /** 시·군·구 거래 수(최근 3년) — index.json 칸 [1년, 3년, 5년] (상가·건물 지도 시·군·구 말풍선과 같은 값) */
@@ -325,7 +329,16 @@
   /** 찾은 조건 글자: '근린생활 · 통건물' */
   const condText = q => [q.use ? USE_T[q.use] : '', q.ty ? TY_T[q.ty] : '', q.jimok ? '지목 ' + q.jimok : ''].filter(Boolean).join(' · ');
 
-  const API = { KIND, YR, centerOf, bldItems, landItems, estItems, unitMed, spread, cellPts, bldList, landList, listSum, rowHtml, sinceOf, topJimok, valueOf, sggCount, detailQuery, parse, wants, sggHits, dongHits, places, countFor, find, similar, lev, condText, USE_T, TY_T };
+  /** 땅 동 요약에 원자료(tx/land 줄) 붙이기 — 그 기간 거래가 가장 많은(값이 있는) 지목 하나로 기간 하나 규칙 값(bldmap-core landRecent). 항목을 바꿔요(it.rtop) */
+  function landAttach(items, rows) {
+    const C = B(); if (!C || !C.landRecent || !rows) return items;
+    const end = C.landLastDay(rows), all = C.landRecent(rows, { end, byJimok: true }).rows, by = new Map(all.map(r => [r.dong + '|' + r.jimok, r]));
+    /* 지목: 값이 있는 지목 중 그 기간 거래가 가장 많은 것(3년 동안 많았던 지목이 최근 1년 거래가 없으면 말풍선이 비던 것 — 강남 개포동 잡종지) */
+    const best = new Map(); for (const r of all) if (r.v != null && (!best.has(r.dong) || r.n > best.get(r.dong).n)) best.set(r.dong, r);
+    for (const it of items || []) { const r = best.get(it.dong) || null, j = it.top ? it.top.j : ''; it.rtop = r ? Object.assign({ end }, r) : { end, jimok: j, v: null, n: 0, label: '', why: '' }; it.rend = end; }
+    return items;
+  }
+  const API = { landAttach, KIND, YR, centerOf, bldItems, landItems, estItems, unitMed, spread, cellPts, bldList, landList, listSum, rowHtml, sinceOf, topJimok, valueOf, sggCount, detailQuery, parse, wants, sggHits, dongHits, places, countFor, find, similar, lev, condText, USE_T, TY_T };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPB = API;
 })(typeof window !== 'undefined' ? window : globalThis);
