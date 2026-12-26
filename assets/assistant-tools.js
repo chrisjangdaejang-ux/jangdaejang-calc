@@ -831,10 +831,18 @@
       /* 토지 3.3㎡당(12/26 공통 기간 규칙 — 지도 땅 카드와 같은 값): 원자료 거래(tx/land)를 공용 bldmap-core landRecent 로 — 시·군·구 마지막 계약일까지 최근 3개월(가운데값 거래 5건 이상),
          적으면 최근 1년(3건 이상), 둘 다 안 되면 값 없음. 예전 36개월 묶음(land/{구} pj)은 시세로 쓰지 않음 */
       if (a.kind === 'land') { const BCm = (E && E.BMAPC) || root.JDJ_BMAPC || req('./bldmap-core.js'), TLX = (E && E.TL) || root.JDJ_TLIST || req('./trade-list.js');
+        const perKey = /^(m\d{1,2}|ty|ly|lly|pm|y\d{4}|ym\d{6})$/.test(String(a.period || '')) ? a.period : NR.periodKey ? NR.periodKey(String(a.period || '')) : '';
         if (BCm && BCm.landRecent && TLX && TLX.loadTx) await Promise.all(docs.slice(0, 20).map(async x => { try {
           const td = String(E.today || new Date().toISOString().slice(0, 10)).replace(/-/g, ''), from = String(+td.slice(0, 4) - 2) + td.slice(4, 8);
           const rows = await TLX.loadTx('land', x.code, { from, getJ: E.loadAux ? (q => Promise.resolve(E.loadAux(q)).catch(() => null)) : undefined }).catch(() => null);
-          if (rows && rows.length) { const R0 = BCm.landRecent(rows, { byJimok: true, jimok: a.jimok || '대' }); x.doc = Object.assign({}, x.doc, { lr: R0, lrSpan: BCm.periodSpan }); } } catch (e) {} })); }
+          /* 물어본 기간·총액(#612 ChatGPT P0 #784 '2025년 해남군 답 순위' — 2026 거래가 섞임 · '매매가 100만 원 이하' — 총액 필터를 땅만 면제): 원자료 거래를 그 기간·총액으로 먼저 거른 뒤 같은 공용 계산(끝 날 = 기간 끝) */
+          let rowsP = rows || [], endP = 0;
+          if (perKey && NR.periodRange) { const PR = NR.periodRange(perKey, td.slice(0, 6)); if (PR && !PR.empty) { const f0 = +(PR.from + '01'), t0 = +(PR.till + '31'); rowsP = rowsP.filter(r => { const d = +String(r.date || '').replace(/\D/g, '').slice(0, 8); return d >= f0 && d <= t0; }); endP = Math.min(t0, +td); x.lrPer = PR.label; } else rowsP = []; }
+          if (a.price_min || a.price_max) rowsP = rowsP.filter(r => (!a.price_min || +r.amt >= a.price_min) && (!a.price_max || +r.amt <= a.price_max));
+          if (rowsP.length) { const R0 = BCm.landRecent(rowsP, Object.assign({ byJimok: true, jimok: a.jimok || '대' }, endP ? { end: endP } : {})); x.doc = Object.assign({}, x.doc, { lr: R0, lrSpan: BCm.periodSpan }); }
+          else if ((perKey || a.price_min || a.price_max) && rows && rows.length) x.doc = Object.assign({}, x.doc, { lr: { end: 0, rows: [] }, lrSpan: BCm.periodSpan, lrNone: 1 }); } catch (e) {} })); }
+      /* 땅: 기간·총액 조건이 있는데 원자료를 못 받았으면(3년 묶음 값만) 조건 없는 값을 섞어 보이지 않음(#612 #784) */
+      if (a.kind === 'land' && (a.period || a.price_min || a.price_max) && !docs.some(x => x.doc && x.doc.lr)) return { ok: false, why: 'nodata', value: { head: `${rg.name} 땅 거래 원자료를 지금 불러오지 못해 물어보신 ${a.period ? '기간' : ''}${a.period && (a.price_min || a.price_max) ? '·' : ''}${a.price_min || a.price_max ? '금액' : ''}으로 거를 수 없어요 — 조건 없는 값으로 대신 답하지 마세요` } };
       /* 꼬마빌딩(asst-nonres KKOMA·kkomaRange 한 곳 — 지역마다 금액·규모): 사용자가 말한 금액·면적이 있으면 그 값 */
       const KK = a.kind === 'building' && a.kkoma === 'y', pMax0 = a.price_max || 0, gMax0 = +a.gfa_max || 0;
       /* 가까운 역(공개 역 자료 poi/{시·도}) — 건물만 */

@@ -331,8 +331,8 @@
     const pick = rows.slice(off, off + n);
     const place = (o.regionName || '') + (o.dong ? ' ' + String(o.dong).split(',').join('·') : '') + (o.pMin || o.pMax ? ` ${o.pMin ? won(o.pMin) : ''}~${o.pMax ? won(o.pMax) : ''}` : '');
     const what = metric === 'value' ? '투자 검토 후보(대지 3.3㎡당 낮은 순)' : near ? '가격대 가운데에 가까운' : metric === 'lo' ? '거래가 낮은' : metric === 'pplo' ? `${K.unit} 가격 낮은` : metric === 'pp' ? `${K.unit} 가격 높은` : kind === 'land' ? '3.3㎡당 가격 높은' : '거래가 높은';
-    const pl = P && kind !== 'land' && kind !== 'rent' && kind !== 'jeonse' ? P.label + ' ' : '';
-    const head = kind === 'land' ? `${place} 땅(${jimok}) 3.3㎡당 가격 ${metric === 'lo' ? '낮은' : '높은'} 동 ${pick.length}곳` : `${off ? `(${off + 1}위부터) ` : ''}${place} ${pl}${o.gMax && kind === 'building' ? `꼬마빌딩(연면적 ${num(o.gMax)}㎡ 미만) ` : ''}${K.t} ${what} 거래 ${pick.length}건`;
+    const pl = P && kind !== 'rent' && kind !== 'jeonse' ? P.label + ' ' : '';   // 땅도 물어본 기간을 제목에(#784 — 기간 거르기는 도구가 원자료로)
+    const head = kind === 'land' ? `${place} ${pl}땅(${jimok}) 3.3㎡당 가격 ${metric === 'lo' ? '낮은' : '높은'} 동 ${pick.length}곳` : `${off ? `(${off + 1}위부터) ` : ''}${place} ${pl}${o.gMax && kind === 'building' ? `꼬마빌딩(연면적 ${num(o.gMax)}㎡ 미만) ` : ''}${K.t} ${what} 거래 ${pick.length}건`;
     let lines, basis, asOf;
     if (kind === 'rent') {
       const h2 = `${place} 상권 ${metric === 'pp' ? '임대료 높은' : metric === 'lo' ? '공실률 낮은' : '임대수익률(소득수익률) 높은'} 곳 ${pick.length}곳`;
