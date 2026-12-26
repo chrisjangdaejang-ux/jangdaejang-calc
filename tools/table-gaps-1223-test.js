@@ -8,7 +8,7 @@ const E = { T, today: '2026-12-23', ADJ: { isAdjusted: () => false } };
 (async () => {
   for (const [kind, price, tot] of [['offi', 20000, 920], ['building', 300000, 13800], ['comm', 50000, 2300], ['land', 30000, 1380]]) {
     const r = await AT.run({ id: 'x', tool: 'acq_tax', args: { price, kind, houses: 1 } }, E), cv = r.value && r.value.calcView;
-    const sum = cv ? cv.rows.slice(0, 3).reduce((a, x) => a + parseInt(String(x.value).replace(/[^\d]/g, '')), 0) : 0;
+    const sum = cv ? cv.rows.filter(x => /^(취득세|지방교육세|농어촌특별세)/.test(x.label)).reduce((a, x) => a + parseInt(String(x.value).replace(/[^\d]/g, '')), 0) : 0;
     check(`① ${kind} ${price}만 원 취득세 계산표: 취득세+지방교육세+농특세 = 합계 ${tot}만 원(엔진 값)`, r.ok && cv && r.value.total === tot && sum === tot && cv.result.value === AT.won(tot), cv);
   }
   const T2 = RT.make({ G });
@@ -17,7 +17,7 @@ const E = { T, today: '2026-12-23', ADJ: { isAdjusted: () => false } };
     check(`② "${q.slice(0, 24)}…" → 최대 규모 계산표(바닥·연면적·층수 어림)`, cv && cv.rows.length === 3 && (!base || (cv.rows[0].value === base && cv.result.value === gfa)), cv);
   }
   const cg = await AT.run({ id: 'x', tool: 'transfer_tax', args: { acq: '2021-12-23', acqp: 50000, salep: 60000, hh: 1, kind: 'comm', sale_date: '2026-12-23' } }, Object.assign({}, E, { ADJ: { isAdjusted: () => false, info: () => null } }));
-  check('④ 상가 양도세 계산표: 차익·장특공·과표·산출세액·지방세·합계(엔진 값 1,676만 원)', cg.ok && cg.value.total === 1676 && cg.value.calcView && cg.value.calcView.rows.length === 7 && cg.value.calcView.result.value === AT.won(1676), cg.value && cg.value.calcView);
+  check('④ 상가 양도세 계산표: 차익·장특공·과표·산출세액·지방세·합계(엔진 값 1,676만 원)', cg.ok && cg.value.total === 1676 && cg.value.calcView && ['양도차익', '장기보유특별공제', '과세표준', '산출세액', '지방소득세', '납부할 세금'].every(k => cg.value.calcView.rows.some(x => x.label.indexOf(k) === 0)) && cg.value.calcView.rows[cg.value.calcView.rows.length - 1].value === AT.won(1676) && cg.value.calcView.result.value === AT.won(1676), cg.value && cg.value.calcView);
   const RS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'asst-rule-tools.js'), 'utf8');
   check('⑤ 계산기 도구 설명: 취득세·양도세·대출 한도 금액은 계산표 도구(acq_tax·transfer_tax·loan_limit)로', /취득세·양도세·대출 한도 금액은 계산표가 나오는 acq_tax·transfer_tax·loan_limit 로/.test(RS));
   const o2 = await AT.run({ id: 'x', tool: 'acq_tax', args: { price: 18000, kind: 'offi' } }, E), h2 = await AT.run({ id: 'x', tool: 'acq_tax', args: { price: 60000 } }, E);

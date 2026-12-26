@@ -44,10 +44,10 @@
      계산 방법 law: 'auto'(기본: 시행 중 + 국회 통과·확정 규칙) · 'current'(지금 법이 그대로 간다면) · 'reform'(정부안까지 모두 적용) */
   /* 세법 개편 상태는 이 REFORM 한 곳에서만 정하고, 화면 문구(규칙 이름·안내 줄·tax/index.html 의 [data-law-reform])는 모두 여기서 만든다
      (전체 점검 12/25 #654 15번: 한 화면에 '공포 전'·'확정'·'심의 중'이 섞여 나오던 것).
-     2026-12-25 확인: 국가법령정보센터·국민참여입법센터에 2026.12.2 가결 소득세법·종합부동산세법 개정 법률의 공포(법률 번호)가 아직 없음 → 공포 전.
-     공포되면 promulgated: true, promulgatedOn·lawNo 를 넣으면 모든 문구가 '공포'로 바뀜 */
-  const REFORM = { status: 'passed', checked: '2026-12-25', passedOn: '2026-12-02', promulgated: false, promulgatedOn: '', lawNo: '',
-    src: 'docs/collab/38-tax-reform-2026.md' };
+     2026-12-26 확인: 국가법령정보센터 연혁 — 소득세법 법률 제22151호·종합부동산세법 법률 제22153호·조세특례제한법 제22152호, 2026.12.22 공포
+       (소득세법 시행 2027.1.1, 제95조 장기거주·장기보유 소득공제는 2028.1.1 — 부칙 제1조). 원문 대조 결과는 docs/tax_reform_2026_law.md */
+  const REFORM = { status: 'passed', checked: '2026-12-26', passedOn: '2026-12-02', promulgated: true, promulgatedOn: '2026-12-22', lawNo: '소득세법 법률 제22151호 · 종합부동산세법 법률 제22153호',
+    src: 'docs/tax_reform_2026_law.md' };
   const koD0 = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? (+m[1]) + '년 ' + (+m[2]) + '월 ' + (+m[3]) + '일' : ''; };
   const PASSED_T = REFORM.promulgated ? '국회 통과·공포' : '국회 통과·공포 전';
   REFORM.note = koD0(REFORM.passedOn) + ' 국회 본회의 통과' + (REFORM.promulgated ? (REFORM.promulgatedOn ? ' · ' + koD0(REFORM.promulgatedOn) + ' 공포' : ' · 공포') : '(공포 전)');
@@ -63,16 +63,19 @@
   const CGT_RULES = [
     { id: 'now', from: '0000-01-01', status: 'now', what: '장기보유특별공제 표1(보유 연 2%, 최대 30%)·표2(1세대1주택 보유 연 4% + 거주 연 4%, 최대 80%, 한도 없음), 기본공제 250만 원',
       src: '소득세법 제95조·제103조' },
+    /* 부칙 제14조 제2항(법률 제22151호): 2026.5.10~12.31 양도분이라도 2027.1.1 이후 제105조 예정신고·제110조 확정신고를 하면
+       종전 제104조 제7항 대신 기본세율 + 5%p(3주택 이상 10%p). 기준은 양도한 달이 아니라 '실제 신고 시점' → 규칙표가 아니라 calcCGT 의 fileAfter2027 입력으로 판단(ChatGPT #742 C·D).
+       대상 주택(보유기간 등)은 제104조 제8항의 대통령령 위임 — 시행령 전이라 '보유 2년 이상'은 가정(minHold). */
     { id: 'heavy27', from: '2027-01-01', to: '2027-12-31', status: REFORM.status, heavy: { two: 0.05, three: 0.10, minHold: 2 },
-      what: '조정대상지역 다주택 중과 한시 완화: 2주택 +5%p, 3주택 이상 +10%p(2년 이상 보유한 집)', src: '소득세법 개정(2026.12.2 국회 통과) — 38-tax-reform-2026.md' },
+      what: '조정대상지역 다주택 중과 한시 완화: 2주택 +5%p, 3주택 이상 +10%p(대상 주택은 시행령 위임 — 보유 2년 이상으로 가정)', src: '소득세법 제104조 제8항(법률 제22151호, 2027.1.1 시행)' },
     { id: 'heavy28', from: '2028-01-01', to: '2028-12-31', status: REFORM.status, heavy: { two: 0.10, three: 0.15, minHold: 2 },
-      what: '조정대상지역 다주택 중과 한시 완화: 2주택 +10%p, 3주택 이상 +15%p(2년 이상 보유한 집)', src: '소득세법 개정(2026.12.2 국회 통과) — 38-tax-reform-2026.md' },
+      what: '조정대상지역 다주택 중과 한시 완화: 2주택 +10%p, 3주택 이상 +15%p(대상 주택은 시행령 위임 — 보유 2년 이상으로 가정)', src: '소득세법 제104조 제8항(법률 제22151호, 2027.1.1 시행)' },
     { id: 'ltd28', from: '2028-01-01', to: '2028-12-31', status: REFORM.status, ltd: { one: { hold: 0.02, resid: 0.06 }, gen: { hold: 0.01, holdMax: 0.15, resid: 0.02, residMax: 0.30 }, cap: 20 * 100000000 },
-      what: '장기거주 소득공제(중간 단계): 1세대1주택 보유 연 2% + 거주 연 6%(최대 80%), 그 밖 주택 보유 연 1%(최대 15%) 또는 거주 연 2%(최대 30%), 공제 한도 20억 원', src: '소득세법 제95조 개정(2026.12.2 국회 통과) — 38-tax-reform-2026.md' },
+      what: '장기거주 소득공제(중간 단계): 1세대1주택 보유 연 2% + 거주 연 6%(최대 80%), 그 밖 주택 보유 연 1%(최대 15%) 또는 거주 연 2%(최대 30%), 공제 한도 20억 원', src: '소득세법 제95조 제4항~제8항(법률 제22151호, 2028.1.1 시행 — 부칙 제1조·제11조)' },
     { id: 'ltd29', from: '2029-01-01', status: REFORM.status, ltd: { one: { hold: 0, resid: 0.08 }, gen: { hold: 0, holdMax: 0, resid: 0.02, residMax: 0.30 }, cap: 10 * 100000000 },
-      what: '장기거주 소득공제(본격 시행): 보유기간 공제 없음, 1세대1주택 거주 연 8%(최대 80%), 그 밖 주택 거주 연 2%(최대 30%), 공제 한도 10억 원', src: '소득세법 제95조 개정(2026.12.2 국회 통과) — 38-tax-reform-2026.md' },
-    { id: 'basic28', from: '2028-01-01', status: REFORM.status, basic: { amt: 25000000, residY: 10, maxPrice: 30 * 100000000 },
-      what: '10년 이상 거주·양도가액 30억 원 이하 1세대1주택 기본공제 250만 → 2,500만 원(시작일은 언론 시뮬레이션 기준 2028년 양도분 — 공포 법률로 재확인)', src: '소득세법 제103조 개정(2026.12.2 국회 통과) — 38-tax-reform-2026.md' }
+      what: '장기거주 소득공제(본격 시행): 보유기간 공제 없음, 1세대1주택 거주 연 8%(최대 80%), 그 밖 주택 거주 연 2%(최대 30%), 공제 한도 10억 원', src: '소득세법 제95조 제4항~제8항(법률 제22151호, 2028.1.1 시행 — 부칙 제1조·제11조)' },
+    { id: 'basic27', from: '2027-01-01', status: REFORM.status, basic: { amt: 25000000, residY: 10, maxPrice: 30 * 100000000 },
+      what: '보유기간 중 10년 이상 거주·양도가액 30억 원 이하 1세대1주택 기본공제 250만 → 2,500만 원(2027년 양도분부터 — 부칙 제13조 "이 법 시행 이후 양도하는 경우부터")', src: '소득세법 제103조 제1항 단서·부칙 제13조(법률 제22151호)' }
   ];
   /** 양도일·계산 방법에 맞는 규칙 [{...}] (현행 'now' 는 항상 포함) */
   function rulesAt(date, law) {
@@ -136,6 +139,13 @@
    *  결과에 rules(적용된 규칙 id), basicDed, ltdCap, ltdName 을 담아요.
    */
   function calcCGT(p) {
+    const R = calcCGT0(p);
+    /* 부칙 제14조 제2항 — 신고 시점을 모르면 '2027년 이후 신고' 결과도 함께(ChatGPT #742 D: 미확인 시 두 조건별 금액) */
+    if (R.fileRule && !R.fileRule.known) { const a = calcCGT0(Object.assign({}, p, { fileAfter2027: true }));
+      R.alt = { key: 'fileAfter2027', label: '2027년 1월 1일 이후 예정·확정신고하면', total: a.total, tax: a.tax, local: a.local, heavy: a.heavy, diff: R.total - a.total }; }
+    return R;
+  }
+  function calcCGT0(p) {
     const R = { reasons: [], notes: [], exempt: 'none', heavy: 0, kind: 'basic', ltdRate: 0, ltdTable: 0, law: p.law || 'auto' };
     const RS = rulesAt(p.saleDate, R.law), rLtd = RS.filter(r => r.ltd).pop(), rHeavy = RS.filter(r => r.heavy).pop(), rBasic = RS.filter(r => r.basic).pop();
     R.rules = RS.map(r => r.id); R.ruleStatus = RS.some(r => r.status === 'bill') ? 'bill' : RS.some(r => r.status === 'passed') ? 'passed' : 'now';
@@ -183,9 +193,19 @@
     if (!exemptOK && p.houses >= 2 && p.saleAdj === true) {
       if (p.saleDate >= GRACE_FROM && p.saleDate <= GRACE_TO) R.reasons.push('다주택 중과 한시 배제 기간(2022.5.10~2026.5.9) 양도분이라 중과하지 않습니다.');
       else if (p.saleDate >= '2018-04-01') { R.heavy = p.houses >= 3 ? 0.30 : 0.20;
+        const gap26 = !rHeavy && R.law !== 'current' && p.saleDate >= '2026-05-10' && p.saleDate <= '2026-12-31';
         if (rHeavy && holdY >= rHeavy.heavy.minHold) { R.heavy = p.houses >= 3 ? rHeavy.heavy.three : rHeavy.heavy.two;
-          R.reasons.push(p.saleDate.slice(0, 4) + '년 양도분 다주택 중과 한시 완화(' + RULE_STATUS[rHeavy.status] + '): 2년 이상 보유한 집이라 기본세율에 ' + Math.round(R.heavy * 100) + '%p만 더합니다.'); }
-        else R.reasons.push('양도일에 조정대상지역이고 ' + (p.houses >= 3 ? '3주택 이상' : '2주택') + '이라 기본세율에 ' + Math.round(R.heavy * 100) + '%p를 더합니다 (소득세법 제104조 제7항' + (rHeavy ? ', 보유 2년 미만이라 한시 완화 대상 아님' : ', 2026.5.10 이후 양도분 중과 재개') + ').');
+          R.reasons.push(p.saleDate.slice(0, 4) + '년 양도분 다주택 중과 한시 완화(' + RULE_STATUS[rHeavy.status] + ', 소득세법 제104조 제8항): 기본세율에 ' + Math.round(R.heavy * 100) + '%p만 더합니다.');
+          R.notes.push('한시 완화 대상 주택(보유기간 등)은 시행령으로 정해져요(제104조 제8항 위임, 시행령 전). 이 계산은 2년 이상 보유하면 대상이라고 가정했어요.'); }
+        else if (gap26 && holdY >= 2) {
+          /* 부칙 제14조 제2항: 실제 신고 시점으로 판단 — fileAfter2027 true(2027.1.1 이후 예정·확정신고) / false(2026년에 신고 끝) / 모름(두 결과 모두) */
+          const eased = p.houses >= 3 ? 0.10 : 0.05;
+          R.fileRule = { eased, full: R.heavy, known: p.fileAfter2027 === true || p.fileAfter2027 === false };
+          if (p.fileAfter2027 === true) { R.heavy = eased; R.reasons.push('2026년 5월 10일~12월 31일 양도분을 2027년 1월 1일 이후 예정·확정신고하므로 중과가 ' + Math.round(eased * 100) + '%p로 줄어요(개정 소득세법 부칙 제14조 제2항).'); }
+          else R.reasons.push('양도일에 조정대상지역이고 ' + (p.houses >= 3 ? '3주택 이상' : '2주택') + '이라 기본세율에 ' + Math.round(R.heavy * 100) + '%p를 더합니다(소득세법 제104조 제7항)' + (p.fileAfter2027 === false ? ' — 2026년 안에 신고를 마쳐 부칙 제14조 제2항 완화를 받지 못해요.' : '.'));
+          if (p.fileAfter2027 == null) R.notes.push('2027년 1월 1일 이후에 예정신고(판 달 말일부터 2개월 안)나 확정신고(다음 해 5월)를 하면 중과가 +' + Math.round(eased * 100) + '%p로 줄어요(개정 소득세법 부칙 제14조 제2항). 신고 시점을 몰라 원래 중과(+' + Math.round(R.heavy * 100) + '%p)로 계산했어요 — 아래 \'2027년 이후 신고하면\' 금액도 함께 봐 주세요.');
+          R.notes.push('완화 대상 주택(보유기간 등)은 시행령으로 정해져요(제104조 제8항 위임). 2년 이상 보유하면 대상이라고 가정했어요.'); }
+        else R.reasons.push('양도일에 조정대상지역이고 ' + (p.houses >= 3 ? '3주택 이상' : '2주택') + '이라 기본세율에 ' + Math.round(R.heavy * 100) + '%p를 더합니다 (소득세법 제104조 제7항' + (rHeavy ? ', 보유 2년 미만이라 한시 완화 대상이 아니라고 봤어요(시행령 전 가정)' : ', 2026.5.10 이후 양도분 중과 재개') + ').');
         R.notes.push('중과 제외 주택(수도권·광역시·세종 밖 공시가격 3억 원 이하 주택, 장기임대주택, 상속주택, 혼인·봉양 합가 등 — 소득세법 시행령 제167조의10·제167조의11)이나 주택 수에서 빠지는 집이 있으면 중과가 안 될 수 있어요. 해당하면 세무사 확인이 필요해요.'); }
     } else if (!exemptOK && p.houses >= 2) R.reasons.push('양도일에 조정대상지역이 아니어서 다주택이어도 중과하지 않습니다.');
 
@@ -216,8 +236,15 @@
     if (R.ltdCap && ltd > R.ltdCap) { R.ltdUncapped = ltd; ltd = R.ltdCap; R.ltdCapped = true;
       R.reasons.push(p.saleDate.slice(0, 4) + '년 양도분은 공제 한도가 ' + man(R.ltdCap) + '이라 공제액 ' + man(R.ltdUncapped) + ' 중 ' + man(R.ltdCap) + '만 뺍니다(인별 연간·양도 물건별 한도).'); }
     const income = taxable - ltd;
-    if (rBasic && !p.noBasicDed && exemptOK && residY >= rBasic.basic.residY && p.salePrice <= rBasic.basic.maxPrice) {
-      R.basicDed = rBasic.basic.amt; R.reasons.push('10년 이상 거주·양도가액 30억 원 이하 1세대1주택이라 기본공제 ' + man(R.basicDed) + '(' + RULE_STATUS[rBasic.status] + ').'); }
+    if (rBasic && !p.noBasicDed && exemptOK && residY >= rBasic.basic.residY && p.salePrice <= rBasic.basic.maxPrice && p.relatedParty === true)
+      R.relatedExcluded = true, R.reasons.push('가족 등 특수관계인에게 파는 경우라 10년 거주 1주택 기본공제 2,500만 원을 받지 못하고 250만 원만 빼요(소득세법 제103조 제1항 단서 — 대통령령으로 정하는 특수관계인 양도 제외).');
+    else if (rBasic && !p.noBasicDed && exemptOK && residY >= rBasic.basic.residY && p.salePrice <= rBasic.basic.maxPrice) {
+      const sh = p.share > 0 && p.share < 1 ? p.share : 1;
+      R.basicDed = BASIC_DED + won((rBasic.basic.amt - BASIC_DED) * sh); R.basicLong = R.basicDed - BASIC_DED;
+      if (sh < 1) R.notes.push('공동소유라 늘어난 공제(2,250만 원)를 지분 ' + Math.round(sh * 1000) / 10 + '%만큼만 넣었어요(제103조 제1항 단서 — 안분 방법은 시행령으로 정해져요).');
+      if (p.relatedParty == null) R.notes.push('가족 등 특수관계인에게 파는 경우는 기본공제 2,500만 원이 아니라 250만 원이에요(제103조 제1항 단서). 남에게 판다고 보고 계산했어요.');
+      R.notes.push('늘어난 공제(250만 원 넘는 부분)는 이 장기거주주택의 양도소득에서만 빼요 — 같은 해 다른 양도에는 못 써요.');
+      R.reasons.push('보유기간 중 10년 이상 거주·양도가액 30억 원 이하 1세대1주택이라 기본공제 ' + man(R.basicDed) + '(소득세법 제103조 제1항 단서, ' + RULE_STATUS[rBasic.status] + ').'); }
     const base = Math.max(0, income - R.basicDed);
 
     // 4) 세율
@@ -246,7 +273,7 @@
     const price = Math.round(h.price * Math.pow(1 + (opt.growth || 0) / 100, yrs) / 10000) * 10000;
     const resid = (h.residMonths || 0) + (h.living ? fullMonths(opt.today, date) : 0);
     return calcCGT({ acqDate: h.acqDate, acqPrice: h.acqPrice, saleDate: date, salePrice: price, expenses: h.expenses,
-      residMonths: resid, houses: h.houses, acqAdj: h.acqAdj, saleAdj: h.adjAt(date), tempTwo: h.tempTwo, law: opt.law });
+      residMonths: resid, houses: h.houses, acqAdj: h.acqAdj, saleAdj: h.adjAt(date), tempTwo: h.tempTwo, law: opt.law, fileAfter2027: h.fileAfter2027 });
   }
   function timeline(h, opt) {
     const months = opt.months || 60, points = [];
@@ -332,8 +359,9 @@
     const cap = items.reduce((m, it) => Math.max(m, it.r.ltdCap || 0), 0);
     if (cap) { let left = cap; items.forEach(it => { if (!(it.r.ltd > 0)) return; const use = Math.min(it.r.ltd, left); if (use < it.r.ltd) { it.r = Object.assign({}, it.r, { income: it.r.income + (it.r.ltd - use), ltd: use, ltdYearCapped: true }); } left -= use; }); }
     const taxedItems = items.filter(it => it.r.income > 0);
-    let dedLeft = items.reduce((m, it) => Math.max(m, it.r.basicDed != null ? it.r.basicDed : BASIC_DED), 0);
-    taxedItems.forEach(it => { const d = Math.min(dedLeft, it.r.income); dedLeft -= d; it.base = it.r.income - d; it.tax = won(taxBy(it.r.kind, it.r.heavy, it.base)); });
+    /* 기본공제: 연 250만 원은 먼저 판 것부터 한 번, 250만 원 넘는 부분(2027~ 장기거주주택)은 그 집 양도소득에서만(제103조 제1항 단서) */
+    let dedLeft = BASIC_DED;
+    taxedItems.forEach(it => { const ext = Math.min(it.r.basicLong || 0, it.r.income), d = Math.min(dedLeft, it.r.income - ext); dedLeft -= d; it.base = it.r.income - ext - d; it.tax = won(taxBy(it.r.kind, it.r.heavy, it.base)); });
     items.filter(it => !(it.r.income > 0)).forEach(it => { it.base = 0; it.tax = 0; });
     const sum = taxedItems.reduce((s, it) => s + it.tax, 0);
     let yearTax = sum, compared = false;
@@ -617,54 +645,71 @@
      - 재산세 중복분 공제: 같은 법 제9조 제3항, 시행령 제4조의3 — 재산세 부과세액(도시지역분 제외) × [(공시합계 − 공제액) × 60% × 재산세 공정시장가액비율
          × 재산세 표준세율] ÷ 재산세 표준세율로 계산한 재산세 상당액. 분자의 표준세율은 과세기준 초과 부분에 해당하는 최고세율 0.4%로 계산(신고서 부표 작성요령).
          재산세 공정시장가액비율이 주택마다 다르면 공시가격 가중평균(국세청 유권해석) — 이 계산기에서는 1세대1주택 45%(6억 초과), 그 밖 60%.
-         분모는 주택들의 재산세 과세표준을 합산해 표준세율(누진)로 한 번 계산한 금액(2026-11-20 책자 대조로 수정 — 그전에는 주택별 세액 합을 써서
-         2주택 이상이면 공제액이 커지고 종부세가 적게 나왔음).
+         분모는 주택들의 재산세 과세표준을 합산해 표준세율(누진)로 한 번 계산한 금액(2026-11-20 책자 대조로 수정).
      - 1세대1주택 세액공제: 제9조 제6항(연령 만 60~65세 20%, 65~70세 30%, 70세 이상 40%), 제8항(보유 5~10년 20%, 10~15년 40%, 15년 이상 50%),
          두 공제 합계 80% 한도(제9조 제9항).
      - 세부담상한: 제10조 — 개인, 직전 연도 총세액상당액(재산세+종부세)의 150%. 법인(2.7%·5% 세율 적용)은 적용 없음.
      - 농어촌특별세: 농어촌특별세법 제5조 제1항 제8호 — 종부세 납부세액의 20%.
-     - 2026 세제개편(종합부동산세법 일부개정법률안, 2026.12.2 국회 본회의 가결 — 재석 257·찬성 163 · 공포 전, engine #167):
-         과세 연도(year) 기준 규칙표 CPT_RULES(아래). year 를 주지 않으면 2026년 과세분(지금 법) 그대로.
-         2027년분~ 확인된 것: 1세대1주택 기본공제 실거주 14억·비거주 12억(과세 기준선 공시 14억), 공정시장가액비율 법정 하한 60→70%,
-         과세표준 6억~12억 구간 1.0→1.3%, 2주택 이하 최고세율 2.7→3.5%(2027)·5.0%(2028~, 주택 수 차등 없애고 0.5~5.0% 하나로),
-         1세대1주택 고령자·장기보유 세액공제 금액 한도 800만(2027)·600만(2028~), 세부담상한 150% 유지.
-         확인 못 한 것(공포 원문·시행령 대기): 실제 공정시장가액비율(시행령 — 70%로 계산), 12억 초과 구간 중간 세율, 주택가액 기준 일원화의
-         구간, 다주택 공제 9억 변경 여부, 실거주 정의(1년 이상 거주 후 부득이 사유로 떠난 기간 최대 4년 인정 등) →
-         그래서 2027년분 이후 금액은 '적어도 이만큼'(하한 추정, lowerBound)으로만 내고 화면도 그렇게 말해요. 공제·비과세 판정은 확정값. */
+     [2027년분부터 — 종합부동산세법 법률 제22153호, 2026.12.2 국회 가결 · 2026.12.22 공포 · 2027.1.1 시행(부칙: 시행 이후 납세의무 성립분부터)]
+       국가법령정보센터 시행 예정 본문(2026-12-26 대조, docs/tax_reform_2026_law.md):
+     - 납세의무자(제7조): 1세대1주택자 공시가격 14억 원 초과(거주 여부와 관계없음 — 그래서 안 사는 1주택도 14억 이하면 0원), 법인 0원, 그 밖의 자 9억 원 초과.
+     - 공제(제8조 제1항): 1세대1주택 '소유한 주택에 거주하는 자로서 대통령령으로 정하는 자' 14억, 그 밖의 1세대1주택 12억,
+         부부 공동명의 1주택 거주 각 9억·비거주 각 6억, 그 밖의 자 4억 + 5억 × (거주주택가액 ÷ 주택가액 합계).
+     - 공정시장가액비율: 100분의 70부터 100분의 100까지 대통령령(시행령 미발표) — 국회예산정책처 「2026년 개정세법 심의 결과」의 정부 계획:
+         1세대1주택·지방 1·2주택 70%, 3주택 이상·조정대상지역 다주택 2027년 70%·2028년 80%. 이 계산은 2027년 모두 70%, 2028년부터 3주택 이상 80%(계획값).
+     - 세율(제9조 제1항): 2027년분 2주택 이하 0.5·0.7·1.3·1.5·2.0·2.7·3.5%(누진 150만·360만·1,140만·3,090만·8,090만·1억9,970만 원 — 원문 표와 같음),
+         2027년분 3주택 이상과 2028년분부터 모든 주택 0.5·0.7·1.3·2.0·3.0·4.0·5.0%. 법인(제9조 제2항) 2027년 3.5%(3주택 이상 5.0%)·2028년부터 5.0%.
+     - 1세대1주택 세액공제(제9조 제5항~제11항): 연령 20·30·40%는 그대로. 2027년분은 보유기간 공제(5년 10%·10년 20%·15년 25%)와
+         거주기간 공제(5년 20%·10년 40%·15년 50%) 중 큰 것, 2028년분부터 거주기간 공제만. 연령과 합쳐 80% 한도, 금액 한도 2027년 800만·2028년부터 600만 원.
+         거주기간은 보유기간 중 거주한 기간을 합산(부득이한 사유로 못 산 기간은 합산 4년까지 인정 — 이 계산에는 넣지 않음). */
   const CPT_BRK = [[3e8, 0.005, 0], [6e8, 0.007, 600000], [12e8, 0.010, 2400000], [25e8, 0.013, 6000000], [50e8, 0.015, 11000000], [94e8, 0.020, 36000000], [Infinity, 0.027, 101800000]];
   const CPT_BRK3 = [[3e8, 0.005, 0], [6e8, 0.007, 600000], [12e8, 0.010, 2400000], [25e8, 0.020, 14400000], [50e8, 0.030, 39400000], [94e8, 0.040, 89400000], [Infinity, 0.050, 183400000]];
   const CPT_FMR = 0.60;
   const ageCredit = a => a >= 70 ? 0.40 : a >= 65 ? 0.30 : a >= 60 ? 0.20 : 0;
   const holdCredit = y => y >= 15 ? 0.50 : y >= 10 ? 0.40 : y >= 5 ? 0.20 : 0;
-  /* 과세 연도 기준 종부세 규칙표(engine #167) — status: law(시행 중) · passed(국회 통과·공포 전) */
+  const holdCredit27 = y => y >= 15 ? 0.25 : y >= 10 ? 0.20 : y >= 5 ? 0.10 : 0;     // 2027년분 보유기간 공제(제9조 제9항 제2호)
+  const residCredit = y => y >= 15 ? 0.50 : y >= 10 ? 0.40 : y >= 5 ? 0.20 : 0;      // 2027년분~ 거주기간 공제(제9조 제8항)
+  /* 과세 연도 기준 종부세 규칙표 — status: law(시행 중) · passed(국회 통과 — 공포 여부는 REFORM) */
   const brk = rates => { const caps = [3e8, 6e8, 12e8, 25e8, 50e8, 94e8, Infinity]; let d = 0; return caps.map((c, i) => { if (i) d += caps[i - 1] * (rates[i] - rates[i - 1]); return [c, rates[i], Math.round(d)]; }); };
+  const CPT_BRK27 = brk([0.005, 0.007, 0.013, 0.015, 0.020, 0.027, 0.035]), CPT_BRK28 = brk([0.005, 0.007, 0.013, 0.020, 0.030, 0.040, 0.050]);
   const CPT_RULES = [
     { id: 'cpt-now', from: 0, to: 2026, status: 'law', what: '1세대1주택 12억·그 밖 9억 공제, 공정시장가액비율 60%, 2주택 이하 0.5~2.7%·3주택 이상 0.5~5.0%' },
-    { id: 'cpt-2027', from: 2027, to: 2027, status: 'passed', capCredit: 800e4, top: 0.035,
-      what: '실거주 1주택 공제 14억(안 살면 12억), 공정시장가액비율 70% 이상, 6억~12억 구간 1.3%, 최고세율 3.5%, 1주택 세액공제 800만 원 한도' },
-    { id: 'cpt-2028', from: 2028, to: 9999, status: 'passed', capCredit: 600e4, top: 0.05,
-      what: '주택 수 차등 없이 0.5~5.0% 하나의 세율표, 1주택 세액공제 600만 원 한도(그 밖은 2027년과 같음)' }
+    { id: 'cpt-2027', from: 2027, to: 2027, status: 'passed', capCredit: 800e4, corp: [0.035, 0.05],
+      what: '1주택 공시 14억 원 넘을 때만 과세(실제로 살면 14억·안 살면 12억 공제), 다주택 공제 4억 + 5억×(사는 집 값 비율), 공정시장가액비율 70% 이상, 2주택 이하 0.5~3.5%·3주택 이상 0.5~5.0%, 1주택 세액공제 800만 원 한도' },
+    { id: 'cpt-2028', from: 2028, to: 9999, status: 'passed', capCredit: 600e4, corp: [0.05, 0.05],
+      what: '주택 수 차등 없이 0.5~5.0% 하나의 세율표, 1주택 세액공제는 거주기간 기준·600만 원 한도(그 밖은 2027년과 같음)' }
   ];
   const cptRule = y => CPT_RULES.find(r => y >= r.from && y <= r.to) || CPT_RULES[0];
-  /* 2027년분~ 하한 세율표: 확인된 값(6억~12억 1.3%, 최고세율)과 지금 세율 중 큰 값 — 세율은 오르기만 한다고 보도된 개정이라 '적어도'로만 써요 */
-  const cptLowBrk = (rule, heavy) => brk(heavy ? [0.005, 0.007, 0.013, 0.020, 0.030, 0.040, 0.050] : [0.005, 0.007, 0.013, 0.013, 0.015, 0.020, rule.top]);
   /** p: { prices:[공시가격...], corp(법인), one(1세대1주택), age(만 나이), years(보유 연수), prevTotal(작년 재산세+종부세, 선택),
-   *      year(과세 연도, 기본 2026), resident(1세대1주택을 실제로 살고 있는지 — 2027년분부터 14억/12억을 가름) } */
+   *      year(과세 연도, 기본 2026), resident(1세대1주택을 실제로 살고 있는지 — 2027년분부터 14억/12억을 가름),
+   *      residYears(2027년분~ 1주택 세액공제용 거주 연수 — 없으면 resident 면 보유 연수, 아니면 0),
+   *      residPrice(2027년분~ 다주택: 실제로 사는 집의 공시가격 — 없으면 0, 공제 4억) } */
   function compTax(p) {
     const prices = (p.prices || []).filter(x => x > 0), n = prices.length, sum = prices.reduce((s, x) => s + x, 0);
     const one = !p.corp && !!p.one && n === 1;
     const year = p.year || 2026, rule = cptRule(year), next = rule.id !== 'cpt-now';
-    const ded = p.corp ? 0 : one ? (next && p.resident === true ? 14 * EOK : 12 * EOK) : 9 * EOK;
-    const fmr = next ? 0.70 : CPT_FMR;
-    const R = { n, sum, one, ded, notes: [], year, rule: rule.id, status: rule.status, fmr, lowerBound: false };
-    if (next && one && p.resident !== true) R.notes.push(year + '년분부터 실제로 사는 1주택은 14억 원을 빼요. ' + (p.resident === false ? '안 사는 집이라 12억 원으로 계산했어요.' : '실제로 사는지 몰라 12억 원으로 계산했어요 — 살고 있으면 더 적어져요.'));
-    const base = Math.max(0, won((sum - ded) * fmr));
-    const heavy = n >= 3 && !(next && year >= 2028);
-    let calc;
-    if (p.corp) calc = won(base * (heavy ? 0.05 : 0.027));
-    const tbl = next ? cptLowBrk(rule, heavy) : heavy ? CPT_BRK3 : CPT_BRK;
-    if (!p.corp) calc = won(progressive(base, tbl));
-    if (next && base > 0) { R.lowerBound = true; R.notes.push(year + '년분 금액은 국회 통과(2026.12.2)·공포 전 개정법으로 계산한 하한이에요 — 공정시장가액비율 70%·확인된 세율만 넣어 실제는 이보다 많을 수 있어요(시행령·공포 원문 확인 전).'); }
+    const R = { n, sum, one, notes: [], year, rule: rule.id, status: rule.status, lowerBound: false };
+    let ded, thr;
+    const joint = !p.corp && !!p.joint && n === 1;   // 부부 공동명의 1주택의 한 사람 지분(prices 에 그 사람 지분 공시가격)
+    if (!next) { ded = p.corp ? 0 : one ? 12 * EOK : 9 * EOK; thr = ded; }
+    else if (p.corp) { ded = 0; thr = 0; R.notes.push('일반 법인 세율(종합부동산세법 제9조 제2항 제3호)로 계산했어요. 공익법인·사회적기업 등 제9조 제2항 제1·2호 법인은 공제·세율이 달라 세무사 확인이 필요해요.'); }
+    else if (joint) { ded = p.resident === true ? 9 * EOK : 6 * EOK; thr = ded; R.joint = true;   // 제8조 제1항: 공동명의 1주택 거주 각 9억·그 밖 각 6억
+      R.notes.push(year + '년분부터 부부 공동명의 1주택은 한 사람마다 ' + (p.resident === true ? '실제로 살면 9억 원' : '안 살면(또는 모르면) 6억 원') + '을 빼요(종합부동산세법 제8조 제1항).' + (p.resident === true ? '' : ' 살고 있으면 9억 원이라 더 적어져요.')); }
+    else if (one) { ded = p.resident === true ? 14 * EOK : 12 * EOK; thr = 14 * EOK;
+      if (p.resident === true) R.notes.push('취학·근무·질병 등 부득이한 사유로 잠시 못 사는 경우도 시행령 요건을 갖추면 실제로 사는 것으로 봐요(종합부동산세법 제8조 제2항 — 시행령 전).');
+      if (p.resident !== true) R.notes.push(year + '년분부터 1주택은 공시가격 14억 원 넘을 때만 종부세를 내요(종합부동산세법 제7조). 넘으면 실제로 사는 집은 14억, ' + (p.resident === false ? '안 사는 집이라 12억 원을 빼고 계산했어요.' : '사는지 몰라 안 사는 경우(12억 원)로 계산했어요 — 살고 있으면 14억 원을 빼서 더 적어져요.')); }
+    else { const rp = Math.min(sum, Math.max(0, p.residPrice || 0)); ded = won(4 * EOK + 5 * EOK * (sum > 0 ? rp / sum : 0)); thr = 9 * EOK; R.residPrice = rp;
+      R.notes.push(year + '년분부터 다주택은 공시가격 합계 9억 원 넘을 때만 내고, 넘으면 4억 원 + 5억 원 × (실제로 사는 집 공시가격 ÷ 합계)를 빼요(종합부동산세법 제8조 제1항).' + (rp ? '' : ' 사는 집이 없는 것으로 계산했어요(4억 원) — 이 중 한 집에 살면 더 적어져요.')); }
+    R.ded = ded; R.thr = thr;
+    const fmr = !next ? CPT_FMR : p._fmr || ((year >= 2028 && n >= 3) ? 0.80 : 0.70);
+    R.fmr = fmr; R.fmrPlan = next;
+    const base = sum <= thr && thr > 0 ? 0 : Math.max(0, won((sum - ded) * fmr));
+    const heavy = !next ? n >= 3 : (year === 2027 && n >= 3);
+    let calc, tbl;
+    if (p.corp) { const cr = next ? (n >= 3 ? rule.corp[1] : rule.corp[0]) : (n >= 3 ? 0.05 : 0.027); calc = won(base * cr); R.corpRate = cr; }
+    else { tbl = !next ? (heavy ? CPT_BRK3 : CPT_BRK) : (year >= 2028 || heavy ? CPT_BRK28 : CPT_BRK27); calc = won(progressive(base, tbl)); }
+    if (next && base > 0) { R.lowerBound = fmr === 0.70;
+      R.notes.push(year + '년분은 ' + PASSED_PH + ' 개정 종합부동산세법의 공제·세율로 계산했어요. 공정시장가액비율은 시행령(아직 안 나옴)으로 70~100% 안에서 정해져 ' + (fmr === 0.70 ? '법이 정한 최저 70%로 넣었어요 — 실제는 이보다 많을 수 있어요.' : '정부 계획값 80%(3주택 이상, 2028년부터)로 넣었어요.')); }
     // 재산세 (주택별)
     const props = prices.map(pr => propertyTax({ price: pr, one }));
     const propSum = props.reduce((s, x) => s + x.tax, 0);
@@ -675,17 +720,31 @@
     let propDed = 0;
     if (base > 0 && propStd > 0) propDed = Math.min(calc, propSum, won(propSum * (base * ptr * 0.004) / propStd));
     const afterDed = calc - propDed;
-    let creditRate = 0, credit = 0;
-    if (one) { creditRate = Math.min(0.8, ageCredit(p.age || 0) + holdCredit(p.years || 0)); credit = won(afterDed * creditRate);
-      if (rule.capCredit && credit > rule.capCredit) { R.notes.push('세액공제가 ' + year + '년분 한도 ' + man(rule.capCredit) + '을 넘어 한도까지만 뺐어요.'); credit = rule.capCredit; } }
+    let creditRate = 0, credit = 0, ageRate = 0, holdRate = 0, residRate = 0, residY = null;
+    if (one) {
+      ageRate = ageCredit(p.age || 0);
+      if (!next) holdRate = holdCredit(p.years || 0);
+      else { /* 거주 기간은 말한 값만 — 모르면 보유 기간으로 짐작하지 않고 0년으로 계산하고 '쭉 살았으면' 금액을 함께(ChatGPT #742 B) */
+        residY = p.residYears != null ? Math.min(Math.max(0, +p.residYears || 0), p.years != null ? Math.max(+p.years || 0, 0) || Infinity : Infinity) : 0; residRate = residCredit(residY);
+        if (year === 2027) holdRate = holdCredit27(p.years || 0);
+        if (p.residYears == null && (p.years || 0) >= 5) R.residUnknown = true; }
+      const stay = Math.max(holdRate, residRate);   // 2027년분: 보유·거주 중 큰 것(제9조 제9항·제11항), 2028년분~: 거주만(holdRate 0)
+      creditRate = Math.min(0.8, ageRate + stay); credit = won(afterDed * creditRate);
+      if (rule.capCredit && credit > rule.capCredit) { R.notes.push('세액공제가 ' + year + '년분 한도 ' + man(rule.capCredit) + '을 넘어 한도까지만 뺐어요(종합부동산세법 제9조 제5항).'); R.creditUncapped = credit; credit = rule.capCredit; } }
     let tax = afterDed - credit, capCut = 0;
     if (!p.corp && p.prevTotal > 0) {
       const lim = won(p.prevTotal * 1.5), now = propSum + tax;
       if (now > lim) { capCut = Math.min(tax, now - lim); tax -= capCut; R.notes.push('세부담상한: 올해 재산세+종부세가 작년 합계의 150%(' + man(lim) + ')를 넘는 부분 ' + man(capCut) + '을 뺐습니다.'); }
     }
     const farm = won(tax * 0.2);
-    return Object.assign(R, { base, heavy, rateText: p.corp ? (heavy ? '5.0%' : '2.7%') + ' 단일' : Math.round((tbl.find(([c]) => base <= c) || [0, 0])[1] * 1000) / 10 + '%' + (heavy ? ' (3주택 이상)' : ''),
-      calc, props, propSum, propDed, ptr, afterDed, creditRate, ageRate: one ? ageCredit(p.age || 0) : 0, holdRate: one ? holdCredit(p.years || 0) : 0, credit, capCut, tax, farm, total: tax + farm,
+    if (R.residUnknown && !p._noAlt) { const a = compTax(Object.assign({}, p, { residYears: p.years || 0, _noAlt: true }));
+      if (a.total !== tax + farm) { R.alt = { key: 'residYears', label: '보유한 ' + (p.years || 0) + '년 동안 쭉 살았다면', total: a.total, diff: tax + farm - a.total };
+        R.notes.push('세액공제에 쓰는 실제로 산 기간을 몰라 0년으로 계산했어요(보유 기간으로 짐작하지 않아요). ' + R.alt.label + ' ' + man(a.total) + '이에요(제9조 제8항 — 보유기간 중 거주한 기간 합산).'); } }
+    if (next && base > 0 && !p._noAlt && (year >= 2028 || n >= 3)) { const fa = fmr === 0.80 ? 0.70 : 0.80;   // 공정시장가액비율 시나리오(시행령 전)
+      const b = compTax(Object.assign({}, p, { _noAlt: true, _fmr: fa })); R.fmrAlt = { fmr: fa, total: b.total }; R.notes.push('공정시장가액비율이 ' + Math.round(fa * 100) + '%로 정해지면 ' + man(b.total) + '이에요(시행령으로 70~100% 안에서 정해요 — 아직 안 나옴).'); }
+    const rateOf = () => p.corp ? Math.round(R.corpRate * 1000) / 10 + '% 단일' : Math.round((tbl.find(([c]) => base <= c) || [0, 0])[1] * 1000) / 10 + '%' + (heavy ? ' (3주택 이상)' : '');
+    return Object.assign(R, { base, heavy, tbl, rateText: rateOf(), marginalDed: tbl ? ((tbl.find(([c]) => base <= c) || [0, 0, 0])[2]) : 0,
+      calc, props, propSum, propStd, propDed, ptr, afterDed, creditRate, ageRate, holdRate, residRate, residY, credit, capCut, tax, farm, total: tax + farm,
       holdTotal: tax + farm + props.reduce((s, x) => s + x.total, 0) });
   }
 
@@ -758,10 +817,10 @@
      세법이 바뀌면 AS_OF 와 해당 항목을 고치고 tools/tax-official-test.js 를 다시 돌린다. 출처: docs/tax_rules_sources.md */
   const AS_OF = '2026-11-21';
   const LAW = {
-    cgt: { name: '양도소득세', arts: ['소득세법 제55조(세율)', '제89조 제1항 제3호(1세대1주택 비과세·12억)', '제95조(장기보유특별공제 표1·표2)', '제103조(기본공제 250만)', '제104조(단기·중과세율)', '시행령 제154조·제155조·제160조·제167조의10·제167조의11', '지방세법 제103조의3(지방소득세 10%)', '개정 소득세법(2026.12.2 국회 통과·공포 전 — 2028년 양도분부터 장기거주 소득공제·한도, 2027~2028년 중과 한시 완화, 팔 날짜 기준 적용)'] },
+    cgt: { name: '양도소득세', arts: ['소득세법 제55조(세율)', '제89조 제1항 제3호(1세대1주택 비과세·12억)', '제95조(장기보유특별공제 표1·표2)', '제103조(기본공제 250만)', '제104조(단기·중과세율)', '시행령 제154조·제155조·제160조·제167조의10·제167조의11', '지방세법 제103조의3(지방소득세 10%)', '개정 소득세법(법률 제22151호, 2026.12.22 공포 — 2027년 양도분부터 10년 거주 1주택 기본공제 2,500만, 2026.11~2028년 중과 한시 완화(부칙 제14조), 2028년 양도분부터 장기거주 소득공제·한도, 팔 날짜 기준 적용)'] },
     acq: { name: '취득세', arts: ['지방세법 제11조 제1항 제8호(주택 유상 1~3%)', '제13조의2(다주택 중과)', '시행령 제28조의5(일시적 2주택 — 조정→조정 2년, 그 밖 3년)', '제151조(지방교육세)', '지방세특례제한법 제36조의3(생애최초 감면 200만·300만 원)', '농어촌특별세법 제5조'] },
     prop: { name: '재산세', arts: ['지방세법 제110조·시행령 제109조(공정시장가액비율)', '제111조·제111조의2(세율·1주택 특례)', '제112조(도시지역분)', '제122조(세부담상한)', '제151조(지방교육세)'] },
-    cpt: { name: '종합부동산세', arts: ['종합부동산세법 제8조(과세표준·공제 12억/9억)', '제9조(세율·세액공제)', '제10조(세부담상한)', '시행령 제2조의4(공정시장가액비율 60%)·제4조의3', '농어촌특별세법 제5조'] },
+    cpt: { name: '종합부동산세', arts: ['종합부동산세법 제8조(과세표준·공제 12억/9억)', '제9조(세율·세액공제)', '제10조(세부담상한)', '시행령 제2조의4(공정시장가액비율 60%)·제4조의3', '농어촌특별세법 제5조', '개정 종합부동산세법(법률 제22153호, 2026.12.22 공포 — 2027년분부터 1주택 14억 원 초과 과세·공제·세율·세액공제)'] },
     gift: { name: '증여세', arts: ['상속세 및 증여세법 제26조·제56조(세율)', '제47조(10년 합산·부담부증여)', '제53조·제53조의2(증여재산공제)', '제57조(세대생략 할증)', '제69조(신고세액공제 3%)', '지방세법 제11조 제1항 제2호·제13조의2 제2항(증여 취득세)'] }
   };
   LAW.order = { name: '다주택 매도 순서', arts: LAW.cgt.arts.concat(['소득세법 제104조 제5항(같은 해 비교과세)']) };
@@ -816,8 +875,115 @@
   };
   SCOPE.order = SCOPE.cgt;
 
+
+  /* ---------- 계산 과정(한 줄씩) — 화면 '계산 과정 보기'와 내 비서 계산표가 같은 줄을 씀 (대표 12/26 14:06 '계산 과정도 그대로 볼 수 있게') ----------
+     줄 모양: { k: 항목, v: 금액(원, 숫자) 또는 글, op: '−'|'+'|'='|'', f: 어떻게 계산했는지(숫자 그대로), law: 근거 조문 } */
+  const fw = v => { v = Math.round(v || 0); return v === 0 ? '0원' : Math.abs(v) >= 1e6 || v % 10000 === 0 ? man(v) : v.toLocaleString('ko-KR') + '원'; };   // 100만 원 이상은 '1억 2,345만 원'(만 원 반올림), 그보다 작은 세금은 원 단위 그대로
+  const pc = r => (Math.round(r * 100000) / 1000) + '%';
+  const brkOf = (tbl, base) => tbl.find(([c]) => base <= c) || tbl[tbl.length - 1];
+  function cgtSteps(R, p) {
+    const S = [], L = '소득세법 ';
+    S.push({ k: '양도가액', v: p.salePrice, op: '', f: '판 값', law: L + '제96조' });
+    S.push({ k: '취득가액', v: p.acqPrice, op: '−', f: '산 값', law: L + '제97조 제1항 제1호' });
+    S.push({ k: '필요경비', v: p.expenses || 0, op: '−', f: p.expNote || '살 때 취득세·중개보수·자본적 지출(넣은 값)', law: L + '제97조 제1항 제2호, 시행령 제163조' });
+    S.push({ k: '양도차익', v: R.gain, op: '=', f: fw(p.salePrice) + ' − ' + fw(p.acqPrice) + ' − ' + fw(p.expenses || 0), law: L + '제95조 제1항' });
+    if (R.gain <= 0) { S.push({ k: '낼 세금', v: 0, op: '=', f: '차익이 없어 세금이 없어요', law: L + '제95조' }); return S; }
+    if (R.exempt === 'full') { S.push({ k: '1세대1주택 비과세', v: 0, op: '=', f: '보유 ' + R.holdY + '년' + (R.residM ? '·거주 ' + Math.floor(R.residM / 12) + '년 ' + (R.residM % 12) + '개월' : '') + ', 양도가액 12억 원 이하', law: L + '제89조 제1항 제3호, 시행령 제154조' }); return S; }
+    if (R.exempt === 'partial') S.push({ k: '과세 양도차익(12억 원 초과분)', v: R.taxableGain, op: '=', f: fw(R.gain) + ' × (' + fw(p.salePrice) + ' − 12억 원) ÷ ' + fw(p.salePrice), law: L + '제95조 제3항, 시행령 제160조 제1항' });
+    const yr = (p.saleDate || '').slice(0, 4), reform = R.ltdName === '장기거주 소득공제';
+    const lf = R.heavy > 0 ? '다주택 중과 대상이라 공제 없음' : R.holdY < 3 ? '보유 3년 미만이라 공제 없음'
+      : fw(R.taxableGain) + ' × ' + pc(R.ltdRate) + (R.ltdTable === 2 ? ' (보유 ' + R.holdY + '년 ' + pc(R.ltdHold || 0) + ' + 거주 ' + R.residY + '년 ' + pc(R.ltdResid || 0) + ')' : ' (보유 ' + R.holdY + '년' + (reform && R.ltdResid ? '·거주 ' + R.residY + '년 중 큰 것' : '') + ')')
+        + (R.ltdCapped ? ' = ' + fw(R.ltdUncapped) + ' → 한도 ' + fw(R.ltdCap) : '');
+    S.push({ k: (R.ltdName || '장기보유특별공제') + ' ' + pc(R.ltdRate), v: R.ltd, op: '−', f: lf,
+      law: reform ? L + '제95조 제4항~제8항(법률 제22151호, ' + yr + '년 양도분)' : L + '제95조 제2항 ' + (R.ltdTable === 2 ? '표2' : '표1') + (R.heavy > 0 ? ' 단서' : '') });
+    S.push({ k: '양도소득금액', v: R.income, op: '=', f: fw(R.taxableGain) + ' − ' + fw(R.ltd), law: L + '제95조 제1항' });
+    const bd = Math.min(R.basicDed != null ? R.basicDed : BASIC_DED, R.income);
+    S.push({ k: '기본공제', v: bd, op: '−', f: R.relatedExcluded ? '10년 거주 1주택이지만 특수관계인에게 팔아 2,500만 원 대신 250만 원' : R.basicLong ? '10년 이상 거주·양도가액 30억 원 이하 1세대1주택: 250만 원 + 장기거주주택 추가 ' + fw(R.basicLong) + ' (특수관계인 양도 제외)' : '1년에 한 번 250만 원(그해 다른 양도가 없다고 봄)', law: L + '제103조' + (R.basicLong ? ' 제1항 단서(2027년 양도분부터)' : '') });
+    S.push({ k: '과세표준', v: R.base, op: '=', f: fw(R.income) + ' − ' + fw(bd), law: L + '제92조' });
+    const [, r0, d0] = brkOf(BRACKETS, R.base), add = R.heavy || 0;
+    const gen = fw(R.base) + ' × ' + pc(r0 + add) + ' − 누진공제 ' + fw(d0);
+    const rheavy = (R.rules || []).find(id => /^heavy/.test(id));
+    const hLaw = !add ? '' : R.fileRule && R.heavy === R.fileRule.eased ? ', 개정 소득세법 부칙 제14조 제2항(2027년 이후 신고)' : rheavy ? ', 제104조 제8항(한시 완화 — 대상 주택 시행령 위임)' : ', 제104조 제7항(중과)';
+    const sf = R.kind === 'short70' || R.kind === 'short60' ? fw(R.base) + ' × ' + (R.kind === 'short70' ? '70%' : '60%') + (add ? ' 와 ' + gen + ' 중 큰 것' : '') : gen;
+    S.push({ k: '산출세액(' + R.rateText + ')', v: R.tax, op: '=', f: sf + (add ? ' (기본세율 ' + pc(r0) + ' + 중과 ' + Math.round(add * 100) + '%p)' : ''),
+      law: L + (R.kind === 'basic' ? '제55조 제1항' : '제104조 제1항 ' + (R.kind === 'short70' ? '제3호' : '제2호')) + hLaw });
+    S.push({ k: '감면·세액공제', v: 0, op: '−', f: '넣은 조건에 해당하는 감면 없음(지방 이주 감면 등은 세무사 확인)', law: '조세특례제한법' });
+    S.push({ k: '지방소득세(10%)', v: R.local, op: '+', f: fw(R.tax) + ' × 10%', law: '지방세법 제103조의3' });
+    S.push({ k: '납부할 세금', v: R.total, op: '=', f: fw(R.tax) + ' + ' + fw(R.local) + ' = ' + R.total.toLocaleString('ko-KR') + '원', law: '' });
+    if (R.alt) S.push({ k: '참고: ' + R.alt.label, v: R.alt.total, op: '', f: '중과 +' + Math.round(R.alt.heavy * 100) + '%p로 계산 — 위 금액보다 ' + fw(R.alt.diff) + ' 적어요', law: '개정 소득세법(법률 제22151호) 부칙 제14조 제2항' });
+    return S;
+  }
+  function cgtNonHouseSteps(R, p) {
+    const S = [], L = '소득세법 ';
+    S.push({ k: '양도가액', v: p.salePrice, op: '', f: '판 값', law: L + '제96조' }, { k: '취득가액', v: p.acqPrice, op: '−', f: '산 값', law: L + '제97조' }, { k: '필요경비', v: p.expenses || 0, op: '−', f: p.expNote || '넣은 값', law: L + '제97조' });
+    S.push({ k: '양도차익', v: R.gain, op: '=', f: fw(p.salePrice) + ' − ' + fw(p.acqPrice) + ' − ' + fw(p.expenses || 0), law: L + '제95조 제1항' });
+    if (R.gain <= 0) return S;
+    S.push({ k: '장기보유특별공제 ' + pc(R.ltdRate), v: R.ltd, op: '−', f: R.ltdRate ? fw(R.gain) + ' × ' + pc(R.ltdRate) + ' (보유 ' + R.holdY + '년)' : '보유 3년 미만이라 없음', law: L + '제95조 제2항 표1' });
+    S.push({ k: '양도소득금액', v: R.income, op: '=', f: fw(R.gain) + ' − ' + fw(R.ltd), law: L + '제95조' }, { k: '기본공제', v: R.income - R.base, op: '−', f: '연 250만 원', law: L + '제103조' }, { k: '과세표준', v: R.base, op: '=', f: fw(R.income) + ' − ' + fw(R.income - R.base), law: L + '제92조' });
+    const [, r0, d0] = brkOf(BRACKETS, R.base);
+    S.push({ k: '산출세액(' + R.kindRate + ')', v: R.tax, op: '=', f: R.holdY < 2 ? fw(R.base) + ' × ' + (R.holdY < 1 ? '50%' : '40%') : fw(R.base) + ' × ' + pc(r0 + (/10%p/.test(R.kindRate) ? 0.1 : 0)) + ' − 누진공제 ' + fw(d0), law: L + '제104조 제1항' + (/10%p/.test(R.kindRate) ? ' 제8호(비사업용 토지)' : '') });
+    S.push({ k: '지방소득세(10%)', v: R.local, op: '+', f: fw(R.tax) + ' × 10%', law: '지방세법 제103조의3' }, { k: '납부할 세금', v: R.total, op: '=', f: fw(R.tax) + ' + ' + fw(R.local), law: '' });
+    return S;
+  }
+  function acqSteps(r, price) {
+    const S = [{ k: '취득가액', v: price, op: '', f: '산 값', law: '지방세법 제10조의3' }];
+    const six9 = !r.heavy && r.rate > 0.01 && r.rate < 0.03 && price > 6 * EOK && price <= 9 * EOK;
+    S.push({ k: '취득세 ' + pc(r.rate), v: r.acq, op: '', f: fw(price) + ' × ' + pc(r.rate) + (six9 ? ' (6억~9억 구간: 취득가액 × 2 ÷ 3억 − 3 = ' + pc(r.rate) + ')' : '') + ' — ' + (r.why || ''),
+      law: r.heavy ? '지방세법 제13조의2' : r.kind && !isHouseKind(r.kind) ? '지방세법 제11조 제1항 제7호' : '지방세법 제11조 제1항 제8호' });
+    if (r.relief) S.push({ k: '생애최초 감면', v: r.relief, op: '−', f: '산출 취득세 ' + fw(r.acq) + ', 한도 ' + fw(r.reliefCap), law: '지방세특례제한법 제36조의3' });
+    S.push({ k: '지방교육세 ' + pc(r.eduRate), v: r.edu, op: '+', f: fw(price) + ' × ' + pc(r.eduRate), law: '지방세법 제151조 제1항 제1호' });
+    S.push({ k: '농어촌특별세 ' + pc(r.farmRate), v: r.farm, op: '+', f: r.farm ? fw(price) + ' × ' + pc(r.farmRate) + (r.reliefFarm ? ' + 감면세액 × 20%' : '') : '전용 85㎡ 이하 주택은 없음', law: '농어촌특별세법 제5조' });
+    S.push({ k: '합계', v: r.total, op: '=', f: fw(r.acq) + (r.relief ? ' − ' + fw(r.relief) : '') + ' + ' + fw(r.edu) + ' + ' + fw(r.farm), law: '' });
+    return S;
+  }
+  function propSteps(r, price) {
+    const L = '지방세법 ', tbl = r.special ? PT_BRK_ONE : PT_BRK, [, r0, d0] = brkOf(tbl, r.base);
+    const S = [{ k: '공시가격', v: price, op: '', f: '6월 1일 기준 공시가격', law: L + '제110조 제1항' },
+      { k: '과세표준', v: r.base, op: '=', f: fw(price) + ' × 공정시장가액비율 ' + pc(r.ratio) + (r.base < r.base0 ? ' = ' + fw(r.base0) + ' → 상한 ' + fw(r.base) : ''), law: '지방세법 시행령 제109조' + (r.base < r.base0 ? ', 제110조 제3항(과세표준상한)' : '') },
+      { k: '재산세(' + r.rate + ')', v: r.tax, op: '=', f: fw(r.base) + ' × ' + pc(r0) + ' − 누진공제 ' + fw(d0) + (r.tax < ten(progressive(r.base, tbl)) ? ' → 세부담상한으로 ' + fw(r.tax) : ''), law: L + (r.special ? '제111조의2' : '제111조 제1항 제3호') + (r.burdenRate ? ', 제122조' : '') },
+      { k: '도시지역분', v: r.urban, op: '+', f: fw(r.base) + ' × 0.14%', law: L + '제112조' },
+      { k: '지방교육세', v: r.edu, op: '+', f: fw(r.tax) + ' × 20%', law: L + '제151조 제1항 제6호' },
+      { k: '합계', v: r.total, op: '=', f: fw(r.tax) + ' + ' + fw(r.urban) + ' + ' + fw(r.edu), law: '10원 미만 버림' }];
+    return S;
+  }
+  function cptSteps(r) {
+    const L = '종합부동산세법 ', nx = r.rule !== 'cpt-now', S = [];
+    S.push({ k: r.joint ? '이 사람 지분 공시가격' : '공시가격 합계(' + r.n + '채)', v: r.sum, op: '', f: '6월 1일 기준', law: L + '제7조' });
+    if (r.base <= 0) { S.push({ k: '종부세', v: 0, op: '=', f: r.thr && r.sum <= r.thr ? '합계가 ' + fw(r.thr) + ' 이하라 내지 않아요' : '공제 뒤 남는 금액이 없어요', law: L + '제7조' + (nx ? '(' + r.year + '년분)' : '') }); return S; }
+    const df = r.joint ? '부부 공동명의 1주택 한 사람: ' + (r.ded === 9 * EOK ? '실제로 살면 9억 원' : '안 살면(또는 모르면) 6억 원') : r.one ? (nx ? (r.ded === 14 * EOK ? '실제로 사는 1주택 14억 원' : '안 사는(또는 모르는) 1주택 12억 원 — 14억 원을 넘어 과세') : '1세대1주택 12억 원')
+      : r.ded === 0 ? '법인은 공제 없음' : nx ? '4억 원 + 5억 원 × (사는 집 ' + fw(r.residPrice || 0) + ' ÷ ' + fw(r.sum) + ')' : '그 밖의 개인 9억 원';
+    S.push({ k: '공제액', v: r.ded, op: '−', f: df, law: L + '제8조 제1항' });
+    S.push({ k: '과세표준', v: r.base, op: '=', f: '(' + fw(r.sum) + ' − ' + fw(r.ded) + ') × 공정시장가액비율 ' + pc(r.fmr) + (nx ? '(시행령 전 — ' + (r.fmr === 0.7 ? '법정 최저' : '정부 계획값') + ')' : ''), law: L + '제8조 제1항, 시행령 제2조의4' });
+    S.push({ k: '산출세액(' + r.rateText + ')', v: r.calc, op: '=', f: r.corpRate ? fw(r.base) + ' × ' + pc(r.corpRate) : fw(r.base) + ' × ' + pc(brkOf(r.tbl, r.base)[1]) + ' − 누진공제 ' + fw(r.marginalDed), law: L + (r.corpRate ? '제9조 제2항' : '제9조 제1항') + (nx ? '(' + r.year + '년분 세율표)' : '') });
+    S.push({ k: '재산세 겹친 부분 빼기', v: r.propDed, op: '−', f: '재산세 ' + fw(r.propSum) + ' × (과세표준 × ' + pc(r.ptr) + ' × 0.4%) ÷ ' + fw(r.propStd), law: L + '제9조 제3항, 시행령 제4조의3' });
+    if (r.one) S.push({ k: '1주택 세액공제 ' + pc(r.creditRate), v: r.credit, op: '−', f: fw(r.afterDed) + ' × (나이 ' + pc(r.ageRate) + ' + ' + (nx ? (r.year === 2027 ? '보유 ' + pc(r.holdRate) + '·거주 ' + pc(r.residRate) + ' 중 큰 것' : '거주 ' + (r.residY || 0) + '년 ' + pc(r.residRate)) : '보유 ' + pc(r.holdRate)) + ', 합계 80% 한도)' + (r.creditUncapped ? ' = ' + fw(r.creditUncapped) + ' → 한도 ' + fw(r.credit) : ''), law: L + '제9조 제5항~제' + (nx ? '11' : '9') + '항' });
+    if (r.capCut) S.push({ k: '세부담상한 넘는 부분', v: r.capCut, op: '−', f: '작년 재산세+종부세의 150% 초과분', law: L + '제10조' });
+    S.push({ k: '종합부동산세', v: r.tax, op: '=', f: fw(r.calc) + ' − ' + fw(r.propDed) + (r.one ? ' − ' + fw(r.credit) : '') + (r.capCut ? ' − ' + fw(r.capCut) : ''), law: '' });
+    S.push({ k: '농어촌특별세(20%)', v: r.farm, op: '+', f: fw(r.tax) + ' × 20%', law: '농어촌특별세법 제5조 제1항 제8호' });
+    S.push({ k: '납부할 세금', v: r.total, op: '=', f: fw(r.tax) + ' + ' + fw(r.farm) + ' = ' + r.total.toLocaleString('ko-KR') + '원', law: '' });
+    if (r.alt) S.push({ k: '참고: ' + r.alt.label, v: r.alt.total, op: '', f: '세액공제 거주 기간을 보유 기간과 같게 넣으면', law: L + '제9조 제8항' });
+    if (r.fmrAlt) S.push({ k: '참고: 공정시장가액비율 ' + Math.round(r.fmrAlt.fmr * 100) + '%라면', v: r.fmrAlt.total, op: '', f: '시행령(미발표)으로 70~100% 안에서 정해져요', law: L + '제8조 제1항' });
+    return S;
+  }
+  function giftSteps(g, value) {
+    const L = '상속세 및 증여세법 ', S = [{ k: '증여재산가액', v: value, op: '', f: '시가', law: L + '제60조' }];
+    if (g.debt) S.push({ k: '넘겨받은 빚', v: g.debt, op: '−', f: '부담부증여', law: L + '제47조 제1항' });
+    if (g.prior) S.push({ k: '10년 안 같은 분 증여 합산', v: g.prior, op: '+', f: '', law: L + '제47조 제2항' });
+    S.push({ k: '증여재산공제', v: g.ded, op: '−', f: g.relText, law: L + '제53조·제53조의2' });
+    S.push({ k: '과세표준', v: g.base, op: '=', f: fw(g.total) + ' − ' + fw(g.ded) + (g.base === 0 && g.total > g.ded ? ' (50만 원 미만이라 0)' : ''), law: L + '제55조' });
+    const [, r0, d0] = brkOf(GIFT_BRK, g.base);
+    S.push({ k: '산출세액', v: g.calc, op: '=', f: g.base ? fw(g.base) + ' × ' + pc(r0) + ' − 누진공제 ' + fw(d0) : '과세표준 없음', law: L + '제56조·제26조' });
+    if (g.surcharge) S.push({ k: '세대생략 할증', v: g.surcharge, op: '+', f: fw(g.calc) + ' × ' + pc(g.skipRate), law: L + '제57조' });
+    if (g.priorTax) S.push({ k: '이전에 낸 증여세', v: g.priorTax, op: '−', f: '', law: L + '제58조' });
+    S.push({ k: '신고세액공제 3%', v: g.filing, op: '−', f: g.filing ? '(' + fw(g.calc + g.surcharge - g.priorTax) + ') × 3%' : '기한 안 신고 안 함', law: L + '제69조 제2항' });
+    S.push({ k: '증여세', v: g.tax, op: '=', f: '', law: '' });
+    return S;
+  }
+  /** 화면·AI 공용: 줄 → { label, value, note } (note = 계산식 · 조문) */
+  const stepRows = (S, fmt) => (S || []).map(x => ({ label: x.k, value: typeof x.v === 'number' ? (x.op === '−' && x.v ? '−' : x.op === '+' && x.v ? '+' : '') + (fmt || fw)(x.v) : String(x.v), note: [x.f, x.law].filter(Boolean).join(' · ') }));
+
   const API = { calcCGT, timeline, lawAdvice, reformLine, rulesAt, CGT_RULES, RULE_STATUS, REFORM, compareOrders, acqTax, buyerAcqTax, basicTax, tempTwoDeadline, fullYears, fullMonths, addMonths, addYears, addDays, todayStr, permutations, combineYear,
-    propertyTax, fireTax, compTax, CPT_RULES, acqTaxKind, acqTaxHouseAt, cgtNonHouse, propTaxNonHouse, compTaxLand, HOUSE_KINDS, OTHER_KINDS, kindName, isHouseKind, giftTax, giftDebtGain, giftAcqTax, AS_OF, LAW, SCOPE,
+    propertyTax, fireTax, compTax, CPT_RULES, acqTaxKind, acqTaxHouseAt, cgtNonHouse, propTaxNonHouse, compTaxLand, HOUSE_KINDS, OTHER_KINDS, kindName, isHouseKind, giftTax, giftDebtGain, giftAcqTax, AS_OF, LAW, SCOPE, cgtSteps, cgtNonHouseSteps, acqSteps, propSteps, cptSteps, giftSteps, stepRows,
     CONST: { HIGH_PRICE, BASIC_DED, GRACE_FROM, GRACE_TO, BRACKETS, PT_BRK, PT_BRK_ONE, CPT_BRK, CPT_BRK3, CPT_FMR, GIFT_BRK, GIFT_DED, FIRST_MAX, FIRST_CAP, FIRST_CAP_SMALL, FIRST_TO, CHECKED: AS_OF } };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_TAX = API;

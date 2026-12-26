@@ -40,7 +40,9 @@
     const why = [(one ? `1세대1주택이라 공정시장가액비율 ${pct(r.ratio)}` : '1세대1주택이 아니라 공정시장가액비율 60%') + ` → 과세표준 ${wonW(r.base)}`, r.special ? '공시가격 9억 원 이하 1주택 특례세율(0.05~0.35%)' : '표준세율(0.1~0.4%)'].concat(r.notes || []);
     const assume = [a.prev_pub > 0 ? '' : '작년 공시가격을 넣지 않아 과세표준상한제(작년 대비 약 5% 한도)는 따지지 않았어요 — 공시가격이 많이 올랐다면 실제 세금은 더 적을 수 있어요', '도시지역분(0.14%)·지방교육세 포함, 소방분 지역자원시설세는 빠졌어요'].filter(Boolean);
     return { ok: true, value: { total: man(r.total), total_won: r.total, tax: man(r.tax), tax_won: r.tax, urban_won: r.urban, edu_won: r.edu, ratio: r.ratio, base_won: r.base, special: !!r.special, july_won: r.july, sept_won: r.sept, lump: !!r.lump,
-      rows: [['재산세', wonW(r.tax)], ['도시지역분', wonW(r.urban)], ['지방교육세', wonW(r.edu)], ['합계', wonW(r.total)], [r.lump ? '7월 한 번에' : '7월 · 9월', r.lump ? wonW(r.total) : `${wonW(r.july)} · ${wonW(r.sept)}`]] },
+      rows: [['재산세', wonW(r.tax)], ['도시지역분', wonW(r.urban)], ['지방교육세', wonW(r.edu)], ['합계', wonW(r.total)], [r.lump ? '7월 한 번에' : '7월 · 9월', r.lump ? wonW(r.total) : `${wonW(r.july)} · ${wonW(r.sept)}`]],
+      steps: T.propSteps ? T.stepRows(T.propSteps(r, a.pub * 1e4)) : null,   // 계산 과정 한 줄씩 { label, value, note(계산식 · 조문) } — 세금 화면과 같은 줄
+      calcView: T.propSteps ? { title: '재산세 계산(2026년분)', inputs: [{ label: '공시가격', value: won(a.pub) }, { label: '1세대 1주택', value: one ? '예' : '아니요' }], result: { label: '재산세 합계(도시지역분·지방교육세 포함)', value: wonW(r.total) }, rows: T.stepRows(T.propSteps(r, a.pub * 1e4)) } : undefined },
       basis: why, asOf: asOf(T) + ' · 2026년 과세분(과세기준일 6월 1일)', assume, src: [{ t: '지방세법 제110~112조·제111조의2·제122조·제151조', url: LAWURL.prop }], screen: 'tax/#prop' };
   }
 
@@ -65,7 +67,9 @@
     const dg = debt > 0 && a.donor_acqp > 0 && T.giftDebtGain ? T.giftDebtGain(a.value * 1e4, debt * 1e4, a.donor_acqp * 1e4) : null;
     const rows = [['증여재산가액', won(a.value)]].concat(debt ? [['넘기는 빚(부담부증여)', '-' + won(debt)]] : [], g.prior ? [['10년 안 이전 증여 합산', wonW(g.prior)]] : [], [['증여재산공제', '-' + wonW(g.ded)], ['과세표준', wonW(g.base)], ['산출세액', wonW(g.calc)]],
       g.surcharge ? [['세대생략 할증', wonW(g.surcharge)]] : [], g.priorTax ? [['이전에 낸 증여세', '-' + wonW(g.priorTax)]] : [], g.filing ? [['신고세액공제(3%)', '-' + wonW(g.filing)]] : [], [['증여세', wonW(g.tax)]], acq ? [['받는 사람 취득세(지방교육세 등 포함)', wonW(acq.total_won)]] : []);
-    return { ok: true, value: { tax: man(g.tax), tax_won: g.tax, ded_won: g.ded, base_won: g.base, rate: g.rate, rel: g.relText, acq, debt_gain: dg ? { sale_won: dg.salePrice, acq_won: dg.acqPrice, gain_won: dg.gain, share: dg.share } : null, missing, rows },
+    const steps = T.giftSteps ? T.stepRows(T.giftSteps(g, a.value * 1e4)) : null;   // 계산 과정 한 줄씩(계산식 · 조문)
+    return { ok: true, value: { tax: man(g.tax), tax_won: g.tax, ded_won: g.ded, base_won: g.base, rate: g.rate, rel: g.relText, acq, debt_gain: dg ? { sale_won: dg.salePrice, acq_won: dg.acqPrice, gain_won: dg.gain, share: dg.share } : null, missing, rows, steps,
+      calcView: steps ? { title: '증여세 계산', inputs: [{ label: '증여재산가액', value: won(a.value) }, { label: '관계', value: g.relText }], result: { label: '증여세', value: wonW(g.tax) }, rows: steps } : undefined },
       basis: [`관계: ${g.relText} — 증여재산공제 ${wonW(g.ded)}${g.prior ? '(10년 안 이전 증여와 합쳐 한 번만)' : ''}`, `과세표준 ${wonW(g.base)} · 세율 ${pct(g.rate)}`, acq ? `취득세: ${acq.why}` : ''].concat(debt && !dg ? ['부담부증여: 넘기는 빚 부분은 주는 분의 양도세 대상(donor_acqp 주는 분 취득가를 주면 차익 안분)'] : []).filter(Boolean),
       asOf: asOf(T), assume: [a.filed === 'n' ? '기한 안에 신고하지 않는다고 보고 신고세액공제를 빼지 않았어요' : '기한(증여일이 속한 달 말일부터 3개월) 안에 신고한다고 보고 3% 공제를 넣었어요', a.marriage === 'y' ? '혼인·출산 증여재산공제 1억 원을 더했어요' : ''].filter(Boolean),
       src: [{ t: '상속세 및 증여세법 제47·53·56·57·69조, 지방세법 제11조·제13조의2', url: LAWURL.gift }], screen: 'tax/#gift' };

@@ -64,7 +64,7 @@ r = cg({ acqDate: '2016-01-01', acqPrice: 5 * E, saleDate: '2026-05-10', salePri
 check('C20', '중과 재개 첫날(2026.5.10) → +20%p, 장특공 배제', r.tax, 152610000, '제104조 제7항, 제95조 제2항 단서: 과표 2.975억');
 r = cg({ acqDate: '2025-06-01', acqPrice: 5 * E, saleDate: '2026-12-01', salePrice: 6 * E, houses: 3, saleAdj: true });
 check('C21', '3주택 보유 1~2년: 60%와 +30%p 중 큰 세액', r.tax, 58500000, '제104조 제7항 후단: max(5,850만, 5,566.5만)');
-r = cg({ acqDate: '2016-01-01', acqPrice: 5 * E, saleDate: '2026-12-01', salePrice: 8 * E, houses: 3, saleAdj: true });
+r = cg({ acqDate: '2016-01-01', acqPrice: 5 * E, saleDate: '2026-10-01', salePrice: 8 * E, houses: 3, saleAdj: true });
 check('C22', '3주택 중과 +30%p', r.tax, 182360000, '3,706만 + 1.475억×38% + 2.975억×30%');
 r = cg({ acqDate: '2024-01-01', acqPrice: 5 * E, saleDate: '2026-12-01', salePrice: 20 * E, houses: 2 });
 check('C23', '과표 10억 초과 45% 구간', r.tax, 607935000, '제55조: 3억8,406만 + 4.975억 × 45%');

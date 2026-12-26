@@ -120,6 +120,7 @@ table.calc{width:100%;border-collapse:collapse;font-size:15px;margin:0 0 12px}
 table.calc td{padding:8px 2px;font-variant-numeric:tabular-nums}
 table.calc td:last-child{text-align:right;font-weight:700;white-space:nowrap}
 table.calc tr.tot td{border-top:2px solid var(--text);font-weight:900;font-size:16px}
+table.calc.steps td{vertical-align:top;border-bottom:1px solid var(--line)}table.calc.steps td:first-child{padding-right:10px}table.calc small.sf{display:block;font-size:12.5px;font-weight:500;color:var(--sub);line-height:1.45;margin-top:2px;word-break:keep-all;overflow-wrap:anywhere}
 .law{font-size:13.5px;color:var(--sub3);margin:0 0 12px;line-height:1.6}
 .panel{margin:18px 20px 0}
 .panel h2{margin-bottom:6px}
@@ -272,6 +273,16 @@ table.calc tr.tot td{border-top:2px solid var(--text);font-weight:900;font-size:
       <div class="help">다음 화면에서 앞으로 5년 동안 달마다 팔았을 때의 세금도 함께 보여 드려요.</div>
     </div>
 
+    <div class="wq" data-q="file" hidden>
+      <p class="ql">양도세 신고는 언제 하실 예정이세요?</p>
+      <div class="opts" id="oFile">
+        <button type="button" class="opt" data-v="before">2026년 안에 신고<small>올해 안에 예정신고를 마쳐요</small></button>
+        <button type="button" class="opt" data-v="after">2027년 이후 신고<small>2027년 1월 1일 이후 예정신고·확정신고</small></button>
+        <button type="button" class="opt" data-v="unknown">모름<small>두 경우 금액을 함께 보여 드려요</small></button>
+      </div>
+      <div class="help">2026년 5월 10일~12월 31일에 판 다주택은 2027년 1월 1일 이후에 신고하면 중과가 +20%p에서 +5%p(3주택 이상은 +30%p에서 +10%p)로 줄어요(개정 소득세법 부칙 제14조 제2항). 그래서 언제 신고하느냐에 따라 세금이 크게 달라져요. 예정신고 기한은 판 달 말일부터 2개월이에요.</div>
+    </div>
+
     <div class="wq" data-q="exp" hidden>
       <p class="ql">취득세·중개보수·수리비 같은 필요경비는요?</p>
       <div class="box"><input id="expenses" inputmode="numeric" autocomplete="off" placeholder="비우면 추정값" aria-label="필요경비(만 원)"><span>만 원</span></div>
@@ -310,7 +321,7 @@ table.calc tr.tot td{border-top:2px solid var(--text);font-weight:900;font-size:
       <div class="pick" aria-live="polite"><div><div class="d" id="pkD"></div><div class="t" id="pkT"></div></div><div class="c" id="pkC"></div></div>
       <div class="best" id="tlBest"></div>
       <ul class="ev" id="tlEv" aria-label="세금이 바뀌는 날"></ul>
-      <p class="law" style="margin-top:12px" data-law-reform>2027년 이후 양도분은 2026년 12월 2일 국회를 통과한(공포 전) 2026년 세제개편(다주택 중과 한시 완화, 2028년 장기보유특별공제 거주 중심 개편 등)을 넣어 계산했어요(2026년 12월 25일 확인). 공포된 법률 원문과 다르면 달라질 수 있어요.</p>
+      <p class="law" style="margin-top:12px" data-law-reform>2027년 이후 양도분은 2026년 12월 2일 국회를 통과하고 2026년 12월 22일 공포된 2026년 세제개편(다주택 중과 한시 완화, 2028년 장기보유특별공제 거주 중심 개편 등)을 넣어 계산했어요(2026년 12월 26일 확인).</p>
     </div>
     <div class="soonc"><b>보유 vs 매도 지역 전망 — 곧 추가</b><br>계속 보유할 때 이 지역의 예상 시세 흐름과, 지금 팔 때의 세후 금액을 나란히 비교해 드릴 예정이에요.</div>
     <div class="btns sec"><button type="button" class="btn ghost" id="cgtEdit">입력 고치기</button><a class="btn ghost" href="cost/" data-track="tax_cgt_to_cost">매도 부대비용</a><button type="button" class="btn ghost" data-go="order">매도 순서 비교</button><button type="button" class="btn ghost" data-go="acq">취득세</button></div>
@@ -462,6 +473,16 @@ table.calc tr.tot td{border-top:2px solid var(--text);font-weight:900;font-size:
       <p class="ql">작년에 낸 재산세와 종부세 합계를 아시나요? (선택)</p>
       <div class="box"><input id="cPrev" class="money" inputmode="numeric" autocomplete="off" placeholder="모르면 비워 두세요" aria-label="작년 재산세+종부세(만 원)"><span>만 원</span></div>
       <div class="help">올해 재산세+종부세가 작년의 150%를 넘으면 넘는 만큼 빼 줘요(세부담상한). 재산세는 도시지역분·지방교육세를 뺀 본세, 종부세는 농어촌특별세를 뺀 금액이에요. 비워 두시면 상한 없이 계산해요.</div>
+    </div>
+    <!-- 집 목록 질문(data-q="list")과 같은 화면: 2채 이상이면 실제로 사는 집 — 공유 주소 칸 순서가 바뀌지 않게 맨 뒤 쪽에 둠 -->
+    <div class="wq" data-q="list" hidden><div id="cResW" hidden>
+      <div class="fl"><label for="cResIdx">이 가운데 실제로 사는 집 (2027년분부터 공제에 쓰여요)</label><select id="cResIdx" class="s"><option value="">모름 — 집마다 조건별로 보여 드려요</option><option value="0">사는 집 없음</option></select></div>
+      <div class="help">2027년분부터 다주택은 4억 원 + 5억 원 × (실제로 사는 집 공시가격 ÷ 합계)를 빼요. 그래서 어느 집에 사느냐에 따라 세금이 달라져요.</div>
+    </div></div>
+    <!-- 나이·보유 기간 질문과 같은 화면(data-q="age")에 함께 보여요. 공유 주소의 칸 순서가 바뀌지 않게 맨 뒤에 둠 -->
+    <div class="wq" data-q="age" hidden>
+      <div class="fl"><label for="cResid">그중 실제로 산 기간 (선택 · 2027년분 계산용)</label><div class="box"><input id="cResid" inputmode="numeric" autocomplete="off" placeholder="모르면 비워 두세요"><span>년</span></div></div>
+      <div class="help">2027년분부터 1주택 세액공제는 보유 기간과 실제로 산 기간 중 유리한 쪽(2028년부터는 산 기간만)으로 계산해요. 비워 두면 0년으로 계산하고, 쭉 살았을 때 금액을 함께 보여 드려요.</div>
     </div>
     <div class="err werr" role="alert"></div>
     <div class="nav"><button type="button" class="btn prev wprev">이전</button><button type="submit" class="btn primary next wnext">다음</button></div>
