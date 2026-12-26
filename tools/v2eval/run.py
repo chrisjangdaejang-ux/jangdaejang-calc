@@ -6,7 +6,7 @@ ONLY=set(sys.argv[4].split(',')) if len(sys.argv)>4 and sys.argv[4] else None
 import os
 V=os.environ.get('V2','1')
 URL='https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assistant/?v2='+V
-ROWS="()=>[...document.querySelectorAll('.gch-log > *')].map(e=>({c:e.className,t:e.innerText}))"
+ROWS="()=>[...document.querySelectorAll('.gch-log > *')].map(e=>({c:e.className,t:e.innerText,links:[...e.querySelectorAll('a[href]')].map(a=>[a.innerText.trim(),a.getAttribute('href')]).slice(0,30),btns:[...e.querySelectorAll('button')].map(b=>[b.innerText.trim(),b.dataset.qv||b.dataset.plan||b.dataset.open||'']).slice(0,30)}))"   # 3회차: 답 끝 바로가기(링크 주소)·이어 묻기 단추도 저장(대화 품질 판정)
 BUSY=['확인하고 있어요','계산 중','계산하고 있어요','기다려 주세요','찾고 있어요','생각 중','살펴보고','불러오는 중']
 async def turn(pg, q, reqs):
   n0=len(await pg.evaluate(ROWS)); r0=len(reqs)
