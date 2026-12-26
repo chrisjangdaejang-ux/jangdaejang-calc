@@ -11,22 +11,40 @@
   "theme_color": "#FFFFFF",
   "icons": [
     {
-      "src": "./assets/icons/zy-icon-192.png?brand=20261211",
+      "src": "./assets/icons/zy-icon-192.png?brand=20261214",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./assets/icons/zy-icon-512.png?brand=20261211",
+      "src": "./assets/icons/zy-icon-512.png?brand=20261214",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./assets/icons/zy-maskable-512.png?brand=20261211",
+      "src": "./assets/icons/zy-maskable-512.png?brand=20261214",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    },
+    {
+      "src": "./assets/icons/zy-favicon-16.png?brand=20261214",
+      "sizes": "16x16",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/zy-favicon-32.png?brand=20261214",
+      "sizes": "32x32",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/zy-favicon-48.png?brand=20261214",
+      "sizes": "48x48",
+      "type": "image/png",
+      "purpose": "any"
     }
   ],
   "prefer_related_applications": false,
@@ -44,7 +62,7 @@
       "url": "./?go=asst&src=pwa-sc",
       "icons": [
         {
-          "src": "./assets/icons/zy-icon-192.png?brand=20261211",
+          "src": "./assets/icons/zy-icon-192.png?brand=20261214",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -57,7 +75,7 @@
       "url": "./value/?src=pwa-sc",
       "icons": [
         {
-          "src": "./assets/icons/zy-icon-192.png?brand=20261211",
+          "src": "./assets/icons/zy-icon-192.png?brand=20261214",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -70,7 +88,7 @@
       "url": "./map/?src=pwa-sc",
       "icons": [
         {
-          "src": "./assets/icons/zy-icon-192.png?brand=20261211",
+          "src": "./assets/icons/zy-icon-192.png?brand=20261214",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -82,7 +100,7 @@
       "url": "./mine/?src=pwa-sc",
       "icons": [
         {
-          "src": "./assets/icons/zy-icon-192.png?brand=20261211",
+          "src": "./assets/icons/zy-icon-192.png?brand=20261214",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -94,7 +112,7 @@
       "url": "./check/?src=pwa-sc",
       "icons": [
         {
-          "src": "./assets/icons/zy-icon-192.png?brand=20261211",
+          "src": "./assets/icons/zy-icon-192.png?brand=20261214",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -106,7 +124,7 @@
       "url": "./chungyak/?src=pwa-sc",
       "icons": [
         {
-          "src": "./assets/icons/zy-icon-192.png?brand=20261211",
+          "src": "./assets/icons/zy-icon-192.png?brand=20261214",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -118,7 +136,7 @@
       "url": "./tax/?src=pwa-sc",
       "icons": [
         {
-          "src": "./assets/icons/zy-icon-192.png?brand=20261211",
+          "src": "./assets/icons/zy-icon-192.png?brand=20261214",
           "sizes": "192x192",
           "type": "image/png"
         }
