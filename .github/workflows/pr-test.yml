@@ -31,14 +31,49 @@ jobs:
         run: cp tools/agent-backend.gs /tmp/agent-backend.js && node --check /tmp/agent-backend.js
       - name: 전체 시험(tools/*-test.js) ${{ matrix.shard }}/3 — 서버 자동 배포와 같은 기준
         run: bash tools/run-tests.sh ${{ matrix.shard }} 3
-  # 브랜치 규칙의 필수 검사 이름은 'test' — 세 칸이 모두 통과해야 통과
+  # 대표 승인 12/26 22:31 — 카테고리 끝까지 시험(tools/category-e2e-test.js) 한 벌을 실제 브라우저로: 11종 × 412px × 서울 강남구, 실패한 경우만 1번 다시.
+  # 세 칸(shard)에는 브라우저가 없어 그 시험이 스스로 건너뛰고, 여기서만 playwright·chromium 을 깔아 돌려요. 시험 자체는 5분(300초) 제한.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      PLAYWRIGHT_PATH: /tmp/pw/node_modules/playwright
+      PLAYWRIGHT_BROWSERS_PATH: /home/runner/.cache/ms-playwright
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 브라우저 저장본(chromium) 다시 쓰기
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/.cache/ms-playwright
+          key: pw-chromium-1.63.0-${{ runner.os }}
+      - name: playwright·chromium 설치
+        run: |
+          npm install --prefix /tmp/pw --no-save --no-audit --no-fund playwright@1.63.0
+          cd /tmp/pw && npx playwright install --with-deps chromium
+      - name: 브라우저가 실제로 있는지(없으면 시험이 건너뛰어 통과로 보이지 않게 여기서 실패)
+        run: node -e "const p=require(process.env.PLAYWRIGHT_PATH).chromium.executablePath(); if(!require('fs').existsSync(p)){console.error('chromium 없음', p); process.exit(1)} console.log('chromium', p)"
+      - name: 카테고리 끝까지 시험 한 벌(11종 × 412px × 강남, 실패 시 1회 재시도)
+        run: timeout 300 node tools/category-e2e-test.js </dev/null
+      - name: 실패하면 화면 사진 남기기
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cat-e2e
+          path: /tmp/cat-e2e
+          retention-days: 5
+  # 브랜치 규칙의 필수 검사 이름은 'test' — 세 칸과 e2e 가 모두 통과해야 통과
   test:
-    needs: shard
+    needs: [shard, e2e]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: 세 칸 모두 통과했는지
+      - name: 세 칸과 e2e 모두 통과했는지
         run: |
-          echo "결과: ${{ needs.shard.result }}"
-          test "${{ needs.shard.result }}" = "success"
+          echo "결과: 세 칸 ${{ needs.shard.result }} · e2e ${{ needs.e2e.result }}"
+          test "${{ needs.shard.result }}" = "success" && test "${{ needs.e2e.result }}" = "success"

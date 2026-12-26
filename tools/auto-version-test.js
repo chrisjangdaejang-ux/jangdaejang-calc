@@ -78,7 +78,8 @@ const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
   /* ---------- ③ 워크플로 ---------- */
   const wf = f => { try { return read('.github/workflows/' + f); } catch (e) { return ''; } };
   const PR = wf('pr-test.yml'), PD = wf('pages-deploy.yml'), SD = wf('server-deploy.yml'), WD = wf('worker-deploy.yml'), RT = read('tools/run-tests.sh');
-  check('PR 시험: 3칸 동시 + 필수 검사 이름 test(세 칸 모두 통과해야)', /shard: \[1, 2, 3\]\n/.test(PR) && /\n  test:\n    needs: shard\n    if: always\(\)/.test(PR) && /needs\.shard\.result \}\}" = "success"/.test(PR) && /fail-fast: false/.test(PR));
+  check('PR 시험: 3칸 동시 + 브라우저 e2e 한 벌 + 필수 검사 이름 test(세 칸과 e2e 모두 통과해야 — 대표 승인 12/26 22:31)', /shard: \[1, 2, 3\]\n/.test(PR) && /\n  test:\n    needs: \[shard, e2e\]\n    if: always\(\)/.test(PR) && /needs\.shard\.result \}\}" = "success"/.test(PR) && /needs\.e2e\.result \}\}" = "success"/.test(PR) && /fail-fast: false/.test(PR)
+    && /\n  e2e:\n/.test(PR) && /playwright install --with-deps chromium/.test(PR) && /timeout 300 node tools\/category-e2e-test\.js/.test(PR) && /chromium\.executablePath\(\)/.test(PR));
   check('서버·AI 서버 배포 전 시험도 5칸(배포는 모두 통과해야)', /run-tests\.sh \$\{\{ matrix\.shard \}\} 5/.test(SD) && /needs\.verify\.result == 'success'/.test(SD) && /run-tests\.sh \$\{\{ matrix\.shard \}\} 5/.test(WD) && /if: matrix\.shard == 1\n\s+run: node tools\/cf-worker-test\.js/.test(WD));
   check('나눠 돌리기: 같은 시험 파일·300초 제한, 칸 번호로 번갈아(모든 시험이 꼭 한 칸)', /for f in tools\/\*-test\.js/.test(RT) && /timeout 300 node "\$f"/.test(RT) && /\(i-1\) % total \+ 1/.test(RT));
   check('사이트 배포: Pages 가 GitHub Actions 방식일 때만 · 자동 커밋·push 없음(무한 반복 없음) · 쓰기 권한은 pages 만', /build_type/.test(PD) && /needs\.check\.outputs\.on == '1'/.test(PD) && !/git push|git commit|contents: write/.test(PD) && /node tools\/pages-stamp\.js/.test(PD) && /actions\/deploy-pages@v4/.test(PD));
