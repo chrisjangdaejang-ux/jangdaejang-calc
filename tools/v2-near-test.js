@@ -30,6 +30,16 @@ const E = { ix, M, loadAux: async p => P[p] || null, loadSido: async () => null 
   t(o.ok && /직선 800m 안/.test(o.value.head) && o.value.rows.every(r => !/답십리동|용두동/.test(r)), '반경과 동 목록을 함께 주면 반경 우선', o.value);
   o = await AT.TOOLS.region_rank.run({ region: '동대문구', near: '없는대학교', radius: 1000, dongs: '전농동,답십리동', metric: 'hi' }, E);
   t(o.ok && /좌표를 집예보 자료에서 찾지 못해 동 목록으로 근사했어요\(실제 거리는 재지 않음\)/.test(o.value.head), '좌표가 없으면 동 목록 근사(밝힘)', o.value);
+  /* 지도 담당 12/26: ① 장소 이름 + dongs(반경 말 없음)도 좌표 먼저 ② '서울대병원' = '서울대학교병원' ③ 정확히 같은 이름 먼저 */
+  o = await AT.TOOLS.region_rank.run({ region: '동대문구', near: '서울시립대', dongs: '전농동,답십리동', metric: 'hi' }, E);
+  t(o.ok && /직선 1,000m 안/.test(o.value.head) && /좌표 직선거리/.test(o.value.scope_use || ''), '반경을 말하지 않아도 장소 좌표가 있으면 반경 먼저 · 범위 안내', o.value);
+  P['places/near'].rows.push(['h', '서울대학교병원', 127.0560, 37.5835, '상급종합'], ['u', '전북대학교', 127.0500, 37.5790, '대학교'], ['h', '전북대학교병원', 127.0300, 37.5740, '상급종합']);
+  o = await AT.TOOLS.region_rank.run({ region: '동대문구', near: '서울대병원', radius: 1000, metric: 'hi' }, E);
+  t(o.ok && /서울대학교병원에서 직선/.test(o.value.head), "'서울대병원' → 서울대학교병원 좌표", o.value && o.value.head);
+  o = await AT.TOOLS.region_rank.run({ region: '동대문구', near: '전북대', radius: 300, metric: 'hi' }, E);
+  t(o.ok && /전북대학교에서 직선/.test(o.value.head) && !/전북대학교병원/.test(o.value.head), "'전북대' → 이름이 같은 전북대학교 먼저(병원 아님)", o.value && o.value.head);
+  o = await AT.TOOLS.region_rank.run({ region: '동대문구', dongs: '전농동,답십리동', metric: 'hi' }, E);
+  t(o.ok && /km 안.*쓰지 마세요/.test(o.value.scope_use || ''), "동 목록만이면 'km 안'이라고 쓰지 말라는 안내", o.value && o.value.scope_use);
   delete P['places/near'];
   console.log(`v2-near: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();

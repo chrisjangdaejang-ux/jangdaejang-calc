@@ -731,15 +731,16 @@
          near = 역 이름이면 역 좌표(poi — 수도권·지방 도시철도역) 반경 radius m(기본 1,000) 안 단지만. 기준(총액·평형 무관)은 그대로 밝힘 */
       let nearNote = '';
       /* 반경과 동 목록을 함께 주면(#612 독립 검증 P0 #785 '서울시립대 직선 1km' — dongs 가 반경 조건을 지움): 좌표를 찾으면 반경 우선, 못 찾을 때만 동 목록(근사 — 실제 거리 안 잼)으로 */
-      const coordFirst = !!(a.near && +a.radius > 0 && a.dongs);
+      const coordFirst = !!(a.near && a.dongs);   // 장소 이름이 있으면 좌표 반경 먼저(반경을 말하지 않아도 — 지도 담당 12/26 '시립대 근처'가 동 목록으로만 답하고 글은 '3km 안'), 못 찾을 때만 동 목록
       const dongsRun = () => { const L = String(a.dongs).split(/[,·\s]+/).map(x => x.trim().replace(/\d+가$|동$/, '')).filter(x => x.length >= 1).slice(0, 10), have = new Set(units.filter(u => !opt.codes || opt.codes.indexOf(u[0]) >= 0).map(u => String(u[1] || '').replace(/\d+가$|동$/, '')));
         const okL = L.filter(x => have.has(x)); if (!okL.length) return { ok: false, why: 'nomatch', value: { head: `${rg.name}에서 ${a.dongs} 동을 찾지 못했어요 — 그 지역의 실제 동 이름으로 다시 불러 주세요` } };
         opt.dongs = new Set(okL); opt.dong = ''; opt.where = `${a.near ? a.near + ' 근처 ' : ''}${okL.map(x => x + '동').join('·')}`; nearNote = `${a.near ? a.near + ' 근처로 ' : ''}${okL.map(x => x + '동').join('·')} 단지만 봤어요`; return null; };
       if (a.dongs && !coordFirst) { const bad0 = dongsRun(); if (bad0) return bad0; }
       /* 공개 장소 목록(data/places/near.json — 대학 u·상급종합·종합병원 h·역 s 좌표, engine #548): 이름이 맞는 곳의 실제 좌표 반경. 파일이 없거나 못 찾으면 아래 역 자료(poi)로 */
       if ((!a.dongs || coordFirst) && a.near && E.loadAux && !opt.keys) { try { const PL = await Promise.resolve(E.loadAux('places/near')).catch(() => null);
-        if (PL && Array.isArray(PL.rows)) { const nz = x => String(x || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, '').replace(/역$/, '').replace(/대학교$/, '대').replace(/대학$/, '대');
-          const q = nz(a.near), hit = PL.rows.filter(r => Array.isArray(r) && +r[2] && +r[3] && (nz(r[1]) === q || (q.length >= 3 && (nz(r[1]).indexOf(q) >= 0 || q.indexOf(nz(r[1])) >= 0))));
+        if (PL && Array.isArray(PL.rows)) { const nz = x => String(x || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, '').replace(/역$/, '').replace(/대학교병원/g, '대병원').replace(/대학병원/g, '대병원').replace(/대학교/g, '대').replace(/대학(?!원)/g, '대');   // 약칭 맞춤('서울대학교병원' = '서울대병원', '전북대학교' = '전북대')
+          const q = nz(a.near), hit0 = PL.rows.filter(r => Array.isArray(r) && +r[2] && +r[3] && (nz(r[1]) === q || (q.length >= 3 && (nz(r[1]).indexOf(q) >= 0 || q.indexOf(nz(r[1])) >= 0))));
+          const hitEq = hit0.filter(r => nz(r[1]) === q), hit = hitEq.length ? hitEq : hit0;   // 정확히 같은 이름 먼저('전북대' → 전북대학교, 전북대학교병원 아님)
           if (hit.length) { const sd = AR.sidOf ? AR.sidOf(rg, ix) : ''; const sds = sd ? [sd] : [...new Set((rg.codes || []).map(c => (ix.sido || []).find(x => x.name === ((ix.sgg || {})[c] || {}).sido)).filter(Boolean).map(x => x.id))];
             const R0 = +a.radius || 1000, km = (p, q2) => Math.hypot((p[0] - q2[0]) * 88.2, (p[1] - q2[1]) * 111) * 1000, codesOk = new Set(rg.codes || []);
             const found = [];
@@ -783,7 +784,8 @@
       const dayTxt = lastD ? `${String(lastD).slice(0, 4)}.${String(lastD).slice(4, 6)}.${String(lastD).slice(6, 8)} 계약까지` : '';
       const dSpan = x => lastD ? String(x || '').replace(/(\d{4})년\s*(\d{1,2})월\s*~\s*(\d{4})년\s*(\d{1,2})월\s*계약/, (m0, y1, m1) => `${y1}.${String(m1).padStart(2, '0')}.01~${String(lastD).slice(0, 4)}.${String(lastD).slice(4, 6)}.${String(lastD).slice(6, 8)} 계약`) : String(x || '');
       if (dayTxt && !C.perLab) { tbl.cap = dSpan(tbl.cap); C.asOf = dSpan(C.asOf); }
-      return { ok: true, value: { head: (nearNote ? nearNote + ' · ' : '') + C.head + (C.perLab ? ` (${C.asOf.replace(/ — 그 기간에 실제 계약이 있는 단지\) 국토교통부 실거래\(집예보 집계\)$/, ')')})` : '') + (!C.perLab && dayTxt ? ` (${dSpan(C.asOf).match(/\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약/) ? dSpan(C.asOf).match(/\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약/)[0] : dayTxt})` : ''), rows: C.ex2.map(r => r.join(' — ')), total: R.total, sort_basis: SB, basis_note: metric === 'hi' ? '총액 기준(평형 무관) — 먼저 이 기준으로 답하고 84㎡ 기준(area 84)도 볼지 제안하세요(되묻기 전에 답하기)' : undefined },
+      const scopeUse = opt.keys ? `범위는 '${opt.where}'(좌표 직선거리) — 답에도 이 범위 그대로` : opt.dongs ? `범위는 근처 동 목록(${opt.where}) — 실제 거리를 재지 않았으니 'km 안'·'반경'이라고 쓰지 마세요` : '';   // 글과 표의 범위 맞추기(지도 담당 12/26 — 동 목록인데 글은 '3km 안')
+      return { ok: true, value: { scope_use: scopeUse || undefined, head: (nearNote ? nearNote + ' · ' : '') + C.head + (C.perLab ? ` (${C.asOf.replace(/ — 그 기간에 실제 계약이 있는 단지\) 국토교통부 실거래\(집예보 집계\)$/, ')')})` : '') + (!C.perLab && dayTxt ? ` (${dSpan(C.asOf).match(/\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약/) ? dSpan(C.asOf).match(/\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약/)[0] : dayTxt})` : ''), rows: C.ex2.map(r => r.join(' — ')), total: R.total, sort_basis: SB, basis_note: metric === 'hi' ? '총액 기준(평형 무관) — 먼저 이 기준으로 답하고 84㎡ 기준(area 84)도 볼지 제안하세요(되묻기 전에 답하기)' : undefined },
         basis: [C.ex].concat(AR.scopeLine ? [AR.scopeLine(U)] : []).filter(Boolean), asOf: C.asOf, src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }], tbl };
     } };
   /* 비주거 순위(engine docs/collab/58 3순위, 대표 12/12 14:24 — 건물·상가·토지·공장·창고 질문에 가진 자료로 답, 아파트 순위로 바꿔치기 금지): assets/asst-nonres.js */
@@ -874,6 +876,13 @@
       /* 순위 결과는 시세가 아님(평가 2회차 12/26 c4 '대전 유성구 오피스텔 3억 6,800만~9억 1,500만'을 시세로 말함): 높은·낮은 순 예시 거래라고 밝히게 */
       const sortSay = nrTbl ? `표의 정렬 기준: '${nrTbl.sort_basis}' — 답에도 이 정렬 이름 그대로 쓰고 다른 정렬이라고 말하지 마세요` : '';   // 운영 12/26 화순 7턴: 표는 '거래가 높은 순'인데 글은 '대지 3.3㎡당 낮은 순'
       const notSise = /^(hi|lo|pp|pplo)$/.test(String(a.metric || 'hi')) && a.kind !== 'rent' ? `이 결과는 ${/lo$/.test(String(a.metric || 'hi')) ? '낮은' : '높은'} 순 거래 ${(R.lines || []).length}건(순위 예시)이에요 — 이 범위를 그 지역 시세라고 말하지 마세요. 시세(가운데값)를 물으면 area_trades(또는 상가·건물은 comm_price)로 답하세요` : '';
+      /* 건물 정보 공용 함수(assets/site-facts.js — 지도 카드와 같은 계산, #794): 순위 줄에 개발 계획(철도 2km·개발 3km·정비구역 1km)·없던 가까운 역을 덧붙임. 층수는 자료 없음 */
+      if ((a.kind === 'building' || a.kind === 'shop') && E.loadAux && Array.isArray(R.rows) && R.rows.length) { try { const SF = root.JDJ_SITEF || req('./site-facts.js');
+        if (SF && SF.loadCtx && SF.many) { const g0 = codes[0], sd0 = ((ix.sido || []).find(x => x.name === ((ix.sgg || {})[g0] || {}).sido) || {}).id;
+          const cx = await SF.loadCtx(p => E.loadAux(p), { g: g0, sd: sd0, fp: E.future && E.future.D });
+          R.lines = R.lines.map((l, i) => { const r0 = R.rows[i]; if (!r0 || !r0.raw) return l; const f = SF.facts(r0.raw, cx, { k: a.kind === 'building' ? 'g' : 'c' }); if (!f) return l;
+            const add = []; if (!r0.st && f.station && f.station.name) add.push(`가까운 역 ${f.station.say}`); if (f.plans && f.plans.n) add.push(`개발 계획 ${f.plans.say}`);
+            return add.length ? `${l} — ${add.join(' · ')}` : l; }); } } catch (e) {} }
       /* 목표 수익률 역산(운영 v2 12/26 '연 4% 수익률에 필요한 월 순영업소득은?' — calc_card 를 말로 불러 계산 못 하거나 다시 순위만 보여 주던 것): yield_pct 를 주면 줄마다 '매입가 × 목표 수익률 ÷ 12' 가정 역산 */
       const YP = +a.yield_pct > 0 ? +a.yield_pct : 0;
       if (YP && Array.isArray(R.rows) && Array.isArray(R.lines)) R.lines = R.lines.map((l, i) => { const am = R.rows[i] && +R.rows[i].amt; if (!(am > 0)) return l; const yr = Math.round(am * YP / 100), mo = Math.round(am * YP / 100 / 12); return `${l} — 목표 연 ${YP}% 가정 역산: 연 ${NR.won(yr)} · 월 ${NR.won(mo)}`; });
