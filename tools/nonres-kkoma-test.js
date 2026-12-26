@@ -106,6 +106,22 @@ const amts = R => R.rows.map(r => r.amt);
   t(/우선 20억 원~100억 원 꼬마빌딩을 대상으로/.test(r.value.kkoma) && /정의가 아니라 탐색 범위/.test(r.value.kkoma), '첫 답 안내(탐색 범위)', r.value.kkoma);
   r = await T.TOOLS.nonres_rank.run({ kind: 'land', region: '서울 중구' }, E);
   t(!r.ok || !r.quick || r.quick.some(x => /개발 가능성/.test(x[1])), '토지 단추(자료 있을 때)');
+  /* 땅 기간·총액(#612 ChatGPT P0 #784 — '2025년 해남군 답 순위'·'매매가 100만 원 이하') */
+  { const ixL = { sgg: { '46820': { sido: '전라남도', name: '해남군' } }, sido: [{ id: 's04', name: '전라남도', short: '전남' }], months: ['202611'] };
+    const RAW = [['2026.09.24', '해남읍', 900], ['2026.10.02', '해남읍', 1000], ['2026.10.20', '해남읍', 1100], ['2026.11.05', '해남읍', 1200], ['2026.11.30', '해남읍', 1300], ['2026.12.10', '해남읍', 1550],
+      ['2026.01.10', '삼산면', 950], ['2026.03.10', '삼산면', 1000], ['2026.05.10', '삼산면', 1050]].map(([d, dong, amt]) => ({ date: d, dong, sub: '답', area: 600, amt }));
+    const EL = { ix: ixL, today: '2026-12-26', TL: { loadTx: async () => RAW.slice() }, loadNR: async (f, c) => f === 'land' && c === '46820' ? { e: {}, to: '202611' } : null, loadAux: async () => null };
+    let L = await T.TOOLS.nonres_rank.run({ kind: 'land', region: '해남군', jimok: '답' }, EL);
+    t(L.ok && L.value.rows.length >= 1, '땅 기본(최근) 순위는 그대로', L.value);
+    L = await T.TOOLS.nonres_rank.run({ kind: 'land', region: '해남군', jimok: '답', period: 'y2025' }, EL);
+    t(!L.ok && !(L.value && L.value.rows), '2025년만 물으면 2026 거래를 섞지 않음(그 기간 자료 없음)', L);
+    L = await T.TOOLS.nonres_rank.run({ kind: 'land', region: '해남군', jimok: '답', price_max: 100 }, EL);
+    t(!L.ok, '총액 100만 원 이하 → 0건(땅도 총액으로 거름)', L);
+    L = await T.TOOLS.nonres_rank.run({ kind: 'land', region: '해남군', jimok: '답', price_max: 1300 }, EL);
+    t(L.ok && /해남읍/.test(L.value.rows[0]) && /~2026\.11\.30 계약 5건/.test(L.value.rows[0]), '총액 1,300만 원 이하 거래만으로 계산(1,550만 원 거래 빠짐)', L.value && L.value.rows);
+    const EL2 = Object.assign({}, EL, { TL: { loadTx: async () => null } });
+    L = await T.TOOLS.nonres_rank.run({ kind: 'land', region: '해남군', jimok: '답', period: 'y2025' }, EL2);
+    t(!L.ok && /거를 수 없어요/.test(L.value.head), '원자료를 못 받으면 기간 조건 없는 값으로 대신 답하지 않음', L.value); }
   /* v2: 사용자 말에 꼬마빌딩 → kkoma */
   const V2 = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-v2.js'), 'utf8');
   t(/name === 'nonres_rank' && args\.kind === 'building' && args\.kkoma == null/.test(V2), 'v2: 꼬마빌딩 말이 있으면 kkoma 켬');
