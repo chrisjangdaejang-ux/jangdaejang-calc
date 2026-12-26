@@ -1,5 +1,6 @@
 # v2 평가 판정기 2판 — ChatGPT #612 8086703422 지적 반영(거짓 합격·거짓 실패)
 import json, re, sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import dq as DQM   # 대화 품질(대표 12/26 21:21)
 from collections import defaultdict
 CASES={c['id']:c for c in json.load(open(os.environ.get('CASES','cases.json')))}
 TR=json.load(open(os.environ.get('TRUTH','truth.json'))); RUN=json.load(open(sys.argv[1])); OUT=sys.argv[2]
@@ -120,7 +121,7 @@ for c in RUN:
     CUT=re.compile(r'(기간별 거래 수·중간값|최근 계약 \d+건|거래 \d+건 \(|낮은 거래 \d+건|높은 거래 \d+건|높은 동 \d+곳|낮은 동 \d+곳|순위·대상|^취득세 계산|^대출 한도 계산|^양도소득세 계산|^기준 |^근거 |다른 기간 보기|^계약일\t|후보 \d+곳|청약 진행·예정 공고|단지\t단계)')
     L=a.split('\n'); k=next((ii for ii,l in enumerate(L) if CUT.search(l.strip())),len(L))
     a_txt='\n'.join(l for l in L[:k] if '\t' not in l)   # AI 가 쓴 글(화면이 붙이는 표·카드 앞까지)
-    truth=TR[c['id']][i] if i<len(TR[c['id']]) else None
+    truth=TR.get(c['id'],[])[i] if i<len(TR.get(c['id'],[])) else None   # 비교 세트(g··)는 정답 없음
     io=tool_io(t.get('bodies',[]))
     chk={}; why=[]
     asked=bool(ASK.search(a_txt)) and len(moneys(a_txt))<=1
@@ -229,13 +230,18 @@ for c in RUN:
           okk=near((moneys(m.group(1)) or [0])[0],set(moneys(a))) or bool(vd and (vd.group(1)+'%') in a)
           chk['화면일치']=okk
           if not okk: why.append('매물 가격 확인 화면과 다름(비교 기준 '+m.group(1).strip()+(f' · {vd.group(1)}% {vd.group(2)}음' if vd else '')+')')
+    # 9 대화 품질(대표 12/26 — 대화는 ChatGPT처럼, 숫자는 집예보). 기본은 따로 셈 · DQ_GATE=1 이면 통과 조건에 넣음
+    dqr=DQM.dq(q, a_txt, t, asked=asked, ground_ok=chk.get('근거있는숫자'), ctxq=' '.join(x for x in cs['qs'][:i]), a_all=a) if a else None
+    if dqr and os.environ.get('DQ_GATE')=='1':
+      chk['대화품질']=dqr['ok']
+      if not dqr['ok']: why.append('대화 품질: '+'; '.join(dqr['why'][:3]))
     ok=all(v for v in chk.values()) and bool(a)
     if not a: why.append('답 없음')
     won=(tr or {}).get('won',0) if isinstance(tr,dict) else 0
     res.append({'id':c['id'],'turn':i+1,'sido':cs['sido'],'type':cs['type'],'intent':cs['intent'],'tier':cs.get('tier','-'),'q':q,'ok':ok,'asked':asked,'chk':chk,'why':why,'won':won,
-                'tools':[x['name'] for x in io],'args':[x['args'] for x in io][:6],'sec':t.get('sec'),'a':a})
+                'dq':dqr,'tools':[x['name'] for x in io],'args':[x['args'] for x in io][:6],'sec':t.get('sec'),'a':a})
     prev_out+=list(set(moneys(outs))|set(jsonnums(outs))); prev_ans=a; prevq=q
-for r in res: r['ik']=r['intent'] if r['id'][0]=='s' else ({'qa':'QX-A','qb':'QX-B'}.get(r['id'][:2]) or {'m':'연속','r':'대표','d':'단지+화면','l':'저통과 보강','c':'연속5~10'}.get(r['id'][0],'기타'))
+for r in res: r['ik']=r['intent'] if r['id'][0]=='s' else ({'qa':'QX-A','qb':'QX-B'}.get(r['id'][:2]) or {'m':'연속','r':'대표','d':'단지+화면','l':'저통과 보강','c':'연속5~10','g':'ChatGPT 비교'}.get(r['id'][0],'기타'))
 json.dump(res,open(OUT,'w'),ensure_ascii=False,indent=1)
 def rate(rows): n=len(rows); p=sum(r['ok'] for r in rows); return f'{p}/{n} ({round(p*100/max(n,1))}%)'
 print('전체',rate(res),'· 비용',round(sum(r['won'] or 0 for r in res),1),'원 · 턴',len(res))
@@ -247,3 +253,14 @@ ck=defaultdict(lambda:[0,0])
 for r in res:
   for k,v in r['chk'].items(): ck[k][0]+=v; ck[k][1]+=1
 print('[항목]',' · '.join(f'{k} {a}/{b}' for k,(a,b) in ck.items()))
+# 대화 품질 요약(따로 셈 — 기존 8항목 통과율과 섞지 않음)
+dd=[r for r in res if r.get('dq')]
+if dd:
+  it=defaultdict(lambda:[0,0])
+  for r in dd:
+    for k,v in r['dq']['items'].items():
+      if v is not None: it[k][0]+=bool(v); it[k][1]+=1
+  print('[대화 품질] 통과',sum(r['dq']['ok'] for r in dd),'/',len(dd),f"({round(sum(r['dq']['ok'] for r in dd)*100/len(dd))}%) · 평균 점수",round(sum(r['dq']['score'] for r in dd)/len(dd)),'· 기존+대화 품질 모두 통과',sum(1 for r in dd if r['ok'] and r['dq']['ok']),'/',len(res))
+  print('[대화 품질 항목]',' · '.join(f'{k} {a}/{b}' for k,(a,b) in sorted(it.items())))
+  op=[r for r in dd if r['dq']['open']]
+  if op: print('[열린 질문(순위·추천·투자)]',len(op),'턴 · 대화 품질 통과',sum(r['dq']['ok'] for r in op),'· 평균 점수',round(sum(r['dq']['score'] for r in op)/len(op)))

@@ -1,0 +1,422 @@
+[
+ {
+  "id": "g01",
+  "sido": "서울",
+  "type": "building",
+  "intent": "ChatGPT 비교 · 꼬마빌딩 순위",
+  "tier": "-",
+  "region": "서울 중구",
+  "budget": 0,
+  "qs": [
+   "서울 중구 꼬마빌딩 순위 알려줘",
+   "20억~100억원 사이 꼬마빌딩 투자가치 순위 10개 알려줘. 실거래가 기준으로 분석해줘"
+  ],
+  "truth": [
+   null,
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g02",
+  "sido": "부산",
+  "type": "building",
+  "intent": "ChatGPT 비교 · 꼬마빌딩 추천",
+  "tier": "-",
+  "region": "부산 해운대구",
+  "budget": 300000,
+  "qs": [
+   "부산 해운대구 꼬마빌딩 30억 이하로 투자할 만한 곳 추천해줘"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g03",
+  "sido": "경기",
+  "type": "apt",
+  "intent": "ChatGPT 비교 · 아파트 추천",
+  "tier": "-",
+  "region": "경기 성남시 분당구",
+  "budget": 100000,
+  "qs": [
+   "성남 분당구 아파트 10억 이하로 실거주할 만한 곳 추천해줘"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g04",
+  "sido": "대전",
+  "type": "apt",
+  "intent": "ChatGPT 비교 · 아파트 추천",
+  "tier": "-",
+  "region": "대전 유성구",
+  "budget": 50000,
+  "qs": [
+   "대전 유성구에 신혼부부가 살기 좋은 아파트 5억 이하로 추천해줘"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g05",
+  "sido": "서울",
+  "type": "apt",
+  "intent": "ChatGPT 비교 · 아파트 추천(기준 없음)",
+  "tier": "-",
+  "region": "서울 성동구",
+  "budget": 0,
+  "qs": [
+   "서울 성동구 아파트 추천해줘",
+   "실거주용 15억 이하, 지하철역 가까운 곳으로"
+  ],
+  "truth": [
+   null,
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g06",
+  "sido": "대구",
+  "type": "apt",
+  "intent": "ChatGPT 비교 · 시세",
+  "tier": "-",
+  "region": "대구 수성구",
+  "budget": 0,
+  "qs": [
+   "대구 수성구 아파트 시세 어때?"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g07",
+  "sido": "광주",
+  "type": "apt",
+  "intent": "ChatGPT 비교 · 시세",
+  "tier": "-",
+  "region": "광주광역시 남구",
+  "budget": 0,
+  "qs": [
+   "광주광역시 남구 봉선동 아파트 시세랑 요즘 흐름 알려줘"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g08",
+  "sido": "인천",
+  "type": "apt",
+  "intent": "ChatGPT 비교 · 전세",
+  "tier": "-",
+  "region": "인천 연수구",
+  "budget": 30000,
+  "qs": [
+   "인천 연수구 아파트 전세 3억 이하로 구할 만한 곳 추천해줘"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g09",
+  "sido": "전남",
+  "type": "apt",
+  "intent": "ChatGPT 비교 · 전세",
+  "tier": "-",
+  "region": "전남 여수시",
+  "budget": 0,
+  "qs": [
+   "여수 아파트 전세 시세 어때? 전세가율도 알려줘"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g10",
+  "sido": "서울",
+  "type": "offi",
+  "intent": "ChatGPT 비교 · 월세",
+  "tier": "-",
+  "region": "서울 마포구",
+  "budget": 0,
+  "qs": [
+   "서울 마포구 오피스텔 월세 시세 알려줘"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g11",
+  "sido": "경기",
+  "type": "shop",
+  "intent": "ChatGPT 비교 · 상가 투자",
+  "tier": "-",
+  "region": "경기 수원시 영통구",
+  "budget": 30000,
+  "qs": [
+   "수원 영통구 상가 3억 이하로 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g12",
+  "sido": "서울",
+  "type": "shop",
+  "intent": "ChatGPT 비교 · 상가 순위",
+  "tier": "-",
+  "region": "서울 강남구",
+  "budget": 0,
+  "qs": [
+   "서울 강남구 상가 투자 순위 알려줘"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g13",
+  "sido": "경기",
+  "type": "land",
+  "intent": "ChatGPT 비교 · 토지 추천",
+  "tier": "-",
+  "region": "경기 평택시",
+  "budget": 0,
+  "qs": [
+   "평택 토지 투자할 만한 곳 추천해줘"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g14",
+  "sido": "제주",
+  "type": "land",
+  "intent": "ChatGPT 비교 · 토지 시세",
+  "tier": "-",
+  "region": "제주 제주시",
+  "budget": 10000,
+  "qs": [
+   "제주시 토지 1억 이하 실거래 시세 알려줘"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g15",
+  "sido": "강원",
+  "type": "apt",
+  "intent": "ChatGPT 비교 · 취득세",
+  "tier": "-",
+  "region": "강원 원주시",
+  "budget": 30000,
+  "qs": [
+   "원주 아파트 3억에 사면 취득세 얼마야? 1주택자야"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g16",
+  "sido": "서울",
+  "type": "apt",
+  "intent": "ChatGPT 비교 · 양도세",
+  "tier": "-",
+  "region": "서울 송파구",
+  "budget": 150000,
+  "qs": [
+   "송파구 아파트 15억에 팔면 양도세 얼마야? 8억에 사서 10년 보유하고 10년 살았어, 1주택이야"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g17",
+  "sido": "서울",
+  "type": "apt",
+  "intent": "ChatGPT 비교 · 대출",
+  "tier": "-",
+  "region": "서울 노원구",
+  "budget": 60000,
+  "qs": [
+   "노원구 아파트 6억짜리 사려는데 대출 얼마나 나와? 무주택이고 연소득 7천이야"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g18",
+  "sido": "충북",
+  "type": "apt",
+  "intent": "ChatGPT 비교 · 청약",
+  "tier": "-",
+  "region": "충북 청주시",
+  "budget": 0,
+  "qs": [
+   "청주 아파트 청약 가점 몇 점이면 당첨돼?"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g19",
+  "sido": "세종",
+  "type": "apt",
+  "intent": "ChatGPT 비교 · 청약",
+  "tier": "-",
+  "region": "세종",
+  "budget": 0,
+  "qs": [
+   "세종 아파트 청약 일정 알려줘"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g20",
+  "sido": "경남",
+  "type": "villa",
+  "intent": "ChatGPT 비교 · 빌라 투자",
+  "tier": "-",
+  "region": "경남 창원시 성산구",
+  "budget": 20000,
+  "qs": [
+   "창원 성산구 빌라 2억 이하로 투자 괜찮은 곳 있어?"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g21",
+  "sido": "전북",
+  "type": "house",
+  "intent": "ChatGPT 비교 · 단독 시세",
+  "tier": "-",
+  "region": "전북 전주시 완산구",
+  "budget": 0,
+  "qs": [
+   "전주 완산구 단독주택 시세 알려줘"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g22",
+  "sido": "충남",
+  "type": "factory",
+  "intent": "ChatGPT 비교 · 공장 시세",
+  "tier": "-",
+  "region": "충남 천안시 서북구",
+  "budget": 0,
+  "qs": [
+   "천안 서북구 공장 매매 시세 알려줘"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g23",
+  "sido": "울산",
+  "type": "apt",
+  "intent": "ChatGPT 비교 · 갭투자",
+  "tier": "-",
+  "region": "울산 남구",
+  "budget": 50000,
+  "qs": [
+   "울산 남구 아파트 5억으로 갭투자 할 만한 곳 있어?"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g24",
+  "sido": "경북",
+  "type": "presale",
+  "intent": "ChatGPT 비교 · 분양권",
+  "tier": "-",
+  "region": "경북 포항시 북구",
+  "budget": 0,
+  "qs": [
+   "포항 북구 아파트 분양권 시세 알려줘"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g25",
+  "sido": "경기",
+  "type": "apt",
+  "intent": "ChatGPT 비교 · 매물 판단",
+  "tier": "-",
+  "region": "경기 용인시 수지구",
+  "budget": 90000,
+  "qs": [
+   "용인 수지구 풍덕천동 84㎡ 아파트 9억에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "g26",
+  "sido": "부산",
+  "type": "apt",
+  "intent": "ChatGPT 비교 · 시장 판단",
+  "tier": "-",
+  "region": "부산",
+  "budget": 0,
+  "qs": [
+   "부산 아파트 지금 사도 될까?"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ }
+]
