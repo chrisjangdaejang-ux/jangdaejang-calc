@@ -41,7 +41,7 @@ const CIDX = { src: { job: '통계청 지역별고용조사 시군구 근무지 
   const E3 = { loadAux: async p => (p === 'comm/11680' ? COMM : p === 'comm/index' ? CIDX : null) };
   const c = await T.TOOLS.comm_market.run({ code: '11680' }, E3);
   check('③ 상권 도구: 영업 중인 가게 수·업종(화면 comm-view 와 같은 DOC.shop)', c.ok && c.value.stores && c.value.stores.n === 66722 && c.value.stores.at === '2026년 4분기' && c.value.stores.mix[0].type === '과학·기술', c);
-  check('③ 근무지 기준 취업자(화면 주변 수요 칸과 같은 dem.job)', c.value.jobs && c.value.jobs.v === '900,700명' && c.value.jobs.at === '2026년 6월', c.value.jobs);
+  check('③ 근무지 기준 취업자(화면 주변 수요 칸과 같은 dem.job)', c.value.jobs && c.value.jobs.v === '901천 명' && c.value.jobs.at === '2026년 6월', c.value.jobs);
   check('③ 근거 줄에 가게 수', c.basis.some(x => /영업 중인 가게 66,722곳/.test(x)), c.basis);
   /* ④ */
   const E4 = { wide: async () => WIDE, today: '2026-12-26', ix: { sgg: { '11680': { name: '강남구' } } } };

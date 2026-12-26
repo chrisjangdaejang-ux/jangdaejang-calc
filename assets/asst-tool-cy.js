@@ -121,6 +121,7 @@
     return base(head, { value: { items, notes: extra, other: (C.SPECIAL_OTHER || []).map(x => `${x.t}(${x.law})`), foreign: many ? '' : C.FOREIGN_TXT || '', more: many ? '유형 하나의 전체 요건·서류는 topic 을 그 유형(new·first·multi·old·baby·inst·youth·reloc)으로 다시 부르세요' : '', msg: given ? '판정은 말씀하신 조건까지만이에요 — 소득·자산·세대주·당첨 이력 등 확인할 것을 함께 말하세요' : '' }, tbl, basis: [head].concat(items.slice(0, 4).map(x => `${x.name}(${x.kind}): ${x.how}`)) });
   }
   /* 특별공급 유형별 신청·공급·경쟁률(engine scripts/chungyak.py save_special → chungyak/special.json, 청약홈 특별공급 신청현황 그대로) */
+  const pbKo = d => { const t = String(d || ''); return /^\d{8}$/.test(t) ? `${t.slice(0, 4)}.${+t.slice(4, 6)}.${+t.slice(6)}` : t; };
   const SPK = { multi: '다자녀', new: '신혼부부', first: '생애최초', old: '노부모 부양', baby: '신생아', inst: '기관추천', reloc: '이전기관', youth: '청년' };
   async function cySpecial(a, E) {
     let J = null; try { J = E && E.loadAux ? await E.loadAux('chungyak/special') : null; } catch (e) { J = null; }
@@ -142,7 +143,8 @@
       const all2 = Object.keys(tot).reduce((t, k) => ({ sup: t.sup + tot[k].sup, req: t.req + tot[k].req }), { sup: 0, req: 0 });
       return { no, name: (J.meta[no] || {}).n || '', pb: (J.meta[no] || {}).pb || '', ad: recent ? String((J.meta[no] || {}).ad || '').split(' ').slice(0, 2).join(' ') : undefined, all: { sup: all2.sup, req: all2.req, rate: all2.sup > 0 ? Math.round(all2.req / all2.sup * 100) / 100 : null },
         total: Object.keys(tot).filter(k => tot[k].sup > 0 || tot[k].req > 0).map(k => ({ type: SPK[k] || k, sup: tot[k].sup, req: tot[k].req, rate: tot[k].sup > 0 ? Math.round(tot[k].req / tot[k].sup * 100) / 100 : null })), types: recent ? undefined : tys.slice(0, 8) }; });
-    return { ok: true, value: Object.assign({ items }, recent ? { recent, say: '단지·지역을 말하지 않아 최근 공고 달의 단지들을 보여 줘요 — 단지마다 특별공급 전체(all)와 유형별(total) 신청 ÷ 공급을 그대로 쓰세요' } : {}), basis: items.map(x => `${x.name}: ` + x.total.map(t => `${t.type} ${t.req}/${t.sup}${t.rate != null ? ` (${t.rate}:1)` : ''}`).join(' · ')), asOf: `청약홈 특별공급 신청현황 · 수집 ${J.updated || ''}`,
+    return { ok: true, value: Object.assign({ items }, recent ? { recent, say: '단지·지역을 말하지 않아 최근 공고 달의 단지들을 보여 줘요 — 단지마다 특별공급 전체(all)와 유형별(total) 신청 ÷ 공급을 그대로 쓰세요' } : {}), basis: items.map(x => `${x.name}${x.pb ? `(${pbKo(x.pb)} 공고)` : ''}: ` + x.total.map(t => `${t.type} 신청 ${t.req.toLocaleString('ko-KR')}·공급 ${t.sup.toLocaleString('ko-KR')}${t.rate != null ? ` (${t.rate}:1)` : ''}`).join(' · ')),
+      asOf: (() => { const ps = items.map(x => String(x.pb || '')).filter(x => /^\d{8}$/.test(x)).sort(); return `${ps.length ? `모집공고 ${pbKo(ps[0])}${ps[0] !== ps[ps.length - 1] ? `~${pbKo(ps[ps.length - 1])}` : ''} · ` : ''}청약홈 특별공급 신청현황${J.updated ? `(집예보가 받은 날 ${J.updated})` : ''}`; })(),
       assume: ['경쟁률 = 신청 건수 ÷ 공급 세대(청약홈 공개 값 그대로)'].concat(J.unknown && J.unknown.length ? ['일부 칸은 유형을 나누지 못해 빠졌어요'] : []), src: [{ t: '한국부동산원 청약홈 특별공급 신청현황', url: 'https://www.applyhome.co.kr/' }] };
   }
   const DEFS = { cy_special: { t: '청약 특별공급 유형별 신청·공급·경쟁률(단지·주택형)', d: 'no 공고번호 또는 name 단지 이름 또는 region 주소 일부. 셋 다 비우면 최근 공고 달(이번 달 공고가 있으면 이번 달)의 단지들 — \'이번 달 특별공급 경쟁률\' 같은 질문.', args: { no: { type: 'str', max: 20 }, name: { type: 'str', max: 60 }, region: { type: 'str', max: 30 } }, run: cySpecial },
