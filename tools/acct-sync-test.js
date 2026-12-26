@@ -180,25 +180,30 @@ const dj = (k, code, apt, at, extra) => Object.assign({ k, code, dong: '잠실�
   check('동의 기록 없는 회원: 첫 로그인에 화면 필요(true)', (await Y.needsConsent(N1)) === true);
   check('동의 전 이 기기 consent(): 모르는 상태 · 둘 다 꺼짐', JSON.stringify([Y.consent(N1).known, Y.consent(N1).asst, Y.consent(N1).chat]) === '[false,false,false]');
   const h = CO.html({ mode: 'screen', nick: '장대장' });
-  check('동의 화면(짧게): 필수 1 + 선택 2(비서 기록·대화 저장 한 항목 · 혜택 알림), 선택 항목은 미리 체크 안 함', /\(필수\)/.test(h) && (h.match(/\(선택\)/g) || []).length === 2 && /id="jdjCsAsst"(?![^>]*checked)/.test(h) && /id="jdjCsMk"(?![^>]*checked)/.test(h) && !/jdjCsAsst"[^>]*checked/.test(h));
-  check('동의 화면: [전체 동의하고 시작하기]·[선택한 것만 동의하고 시작하기]·[보기] 링크 3개(처리방침 #member·#asst·#ad-consent)', h.includes('전체 동의하고 시작하기') && h.includes('선택한 것만 동의하고 시작하기') && (h.match(/>보기</g) || []).length === 3 && h.includes('#asst') && h.includes('#ad-consent') && !h.includes('data-cs="later"'));
-  check('동의 창(기존 회원): [나중에] 단추 있음', CO.html({ mode: 'sheet' }).includes('data-cs="later"'));
-  check('단추 → 값: 전체=둘 다 · 선택=체크한 것만 · 나중에=모두 끔', JSON.stringify([CO.choice('all', {}), CO.choice('pick', { asst: true, chat: false }), CO.choice('pick', {}), CO.choice('later', { asst: true, chat: true })]) === JSON.stringify([{ asst: true, chat: true, mk: true }, { asst: true, chat: false, mk: false }, { asst: false, chat: false, mk: false }, { asst: false, chat: false, mk: false }]));
+  check('동의 화면(대표 12/26 시안): 제목·안내·전체 동의·필수 2 + 선택 3, 선택은 미리 체크 안 함', h.includes('집예보에 오신 것을 환영해요!') && h.includes('집예보 이용에 필요한 약관에 동의해 주세요.') && h.includes('필수 및 선택 항목에 모두 동의합니다.') && (h.match(/\[필수\]/g) || []).length === 2 && (h.match(/\[선택\]/g) || []).length === 3 && ['서비스 이용약관', '개인정보 수집 및 이용', '비서가 내 상황 기억하기', '대화 기록 저장하기', '혜택 및 이벤트 알림 받기'].every(t => h.includes(t)) && !/data-ck="[a-z]+" checked/.test(h));
+  check('동의 화면: 항목마다 [›] 펼치기(처음엔 접힘) · 처리방침 #member·#asst·#chatlog·#ad-consent · 이용약관 링크', (h.match(/data-more="/g) || []).length === 5 && (h.match(/class="jdj-cs-det"[^>]*hidden/g) || []).length === 5 && ['#member', '#asst', '#chatlog', '#ad-consent', 'terms/'].every(t => h.includes(t)));
+  check('동의 화면: [동의하고 시작하기] 처음엔 눌리지 않음 · 선택 안내 문구 · 첫 화면엔 [가입하지 않을게요], 창엔 [나중에 할게요]', /data-cs="go" disabled/.test(h) && h.includes('선택 항목에 동의하지 않아도 집예보를 이용할 수 있어요.') && h.includes('data-cs="cancel"') && !h.includes('data-cs="later"') && CO.html({ mode: 'sheet' }).includes('data-cs="later"'));
+  check('혜택 알림 자세히: 광고성 · 서비스 알림(비서톡·관심 부동산 소식·계약 만기 알림)과 구분 · 언제든 끄기', /광고성 정보/.test(CO.ITEMS[4].d) && /비서톡, 관심 부동산 소식, 계약 만기 알림/.test(CO.ITEMS[4].d) && /서비스 알림/.test(CO.ITEMS[4].d) && /\[동의 관리\]/.test(CO.ITEMS[4].d));
+  check('개인정보 자세히: 받는 정보·쓰는 곳·보관 기간·동의하지 않을 권리', ['받는 정보', '쓰는 곳', '보관 기간', '동의하지 않을 수 있어요'].every(t => CO.ITEMS[1].d.includes(t)));
+  check('옛 판 회원: 전에 고른 선택 항목은 미리 체크', /data-ck="asst" checked/.test(CO.html({ pre: { asst: true } })) && !/data-ck="mk" checked/.test(CO.html({ pre: { asst: true } })));
+  check('체크 → 값: 전체=모두 · 체크한 대로 · 필수 둘 다 있어야 시작', JSON.stringify([CO.choice('all'), CO.choice('go', { tos: true, pp: true, chat: true }), CO.reqOk(CO.choice('go', { tos: true })), CO.reqOk(CO.choice('go', { tos: true, pp: true }))]) === JSON.stringify([{ tos: true, pp: true, asst: true, chat: true, mk: true }, { tos: true, pp: true, asst: false, chat: true, mk: false }, false, true]));
+  const REQ = { tos: true, pp: true };
+  check('필수 동의 없이 저장하려 하면 기록하지 않음(noreq)', (await Y.saveConsent(N1, { asst: true }, { now: NOW })).state === 'noreq' && (await Y.needsConsent(N1)) === true);
   let cr = await Y.saveConsent(N1, CO.choice('all', {}), { now: NOW });
   const csv = H.post({ action: 'userLoad', s: sessN.s }).data;
-  check('전체 동의: 서버에 문구 판 v1·날짜·비서 기록·대화 기록 모두 + 비서 기록 저장 켜짐', cr.ok && csv.cs.v === 'v1' && csv.cs.at === TODAY && csv.cs.asst === TODAY && csv.cs.chat === TODAY && csv.asst.on === TODAY, csv.cs);
-  check('전체 동의: 이 기기에도 같은 기록(consent())', JSON.stringify([Y.consent(N1).known, Y.consent(N1).v, Y.consent(N1).asst, Y.consent(N1).chat, Y.isOn(N1)]) === '[true,"v1",true,true,true]', Y.consent(N1));
+  check('전체 동의: 서버에 문구 판 v2·날짜·비서 기록·대화 기록 모두 + 비서 기록 저장 켜짐', cr.ok && csv.cs.v === 'v2' && csv.cs.at === TODAY && csv.cs.asst === TODAY && csv.cs.chat === TODAY && csv.asst.on === TODAY, csv.cs);
+  check('전체 동의: 이 기기에도 같은 기록(consent())', JSON.stringify([Y.consent(N1).known, Y.consent(N1).v, Y.consent(N1).asst, Y.consent(N1).chat, Y.isOn(N1)]) === '[true,"v2",true,true,true]', Y.consent(N1));
   net = 0;
   check('동의 기록이 생긴 뒤에는 다시 묻지 않음(이 기기는 서버 요청도 없음)', (await Y.needsConsent(N1)) === false && net === 0);
   check('다른 기기(기록 없음)에서도 서버 기록이 있으면 묻지 않음', (await Y.needsConsent(mkLS())) === false);
   H.post({ action: 'userSave', s: sessN.s, data: {} });
   const N2 = mkLS();
-  cr = await Y.saveConsent(N2, CO.choice('pick', {}), { now: NOW });
+  cr = await Y.saveConsent(N2, CO.choice('go', REQ), { now: NOW });
   const cs2 = H.post({ action: 'userLoad', s: sessN.s }).data;
   check('선택 거절: 저장은 성공(로그인 막히지 않음) · 기록은 남고 선택 둘 다 비어 있음 · 계정 사본 없음', cr.ok && cs2.cs.at === TODAY && cs2.cs.asst === '' && cs2.cs.chat === '' && JSON.stringify(cs2.asst) === '{}' && !Y.isOn(N2));
   check('선택 거절 뒤에도 다시 묻지 않음', (await Y.needsConsent(mkLS())) === false);
   H.post({ action: 'userSave', s: sessN.s, data: {} });
-  cr = await Y.saveConsent(mkLS(), CO.choice('pick', { chat: true }), { now: NOW });
+  cr = await Y.saveConsent(mkLS(), CO.choice('go', Object.assign({ chat: true }, REQ)), { now: NOW });
   const cs3 = H.post({ action: 'userLoad', s: sessN.s }).data;
   check('대화 기록만 동의: chat 날짜만 기록, 비서 기록은 꺼짐', cr.ok && cs3.cs.chat === TODAY && cs3.cs.asst === '' && JSON.stringify(cs3.asst) === '{}');
   /* 동의 뒤 설정에서 끄면 기록도 따라가고 서버 사본 삭제 */
@@ -214,8 +219,21 @@ const dj = (k, code, apt, at, extra) => Object.assign({ k, code, dong: '잠실�
   globalThis.JDJ_AUTH = mkAuth(sessM);
   const E1 = mkLS();
   check('기존 회원(기록 없음): 창이 필요함', (await Y.needsConsent(E1)) === true);
-  await Y.saveConsent(E1, CO.choice('later', {}), { now: NOW });
-  check('[나중에] = 선택 항목 끔으로 기록 · 그 뒤로 창 없음', (await Y.needsConsent(E1)) === false && (await Y.needsConsent(mkLS())) === false && H.post({ action: 'userLoad', s: sessM.s }).data.cs.asst === '');
+  check('[나중에 할게요] = 기록하지 않음(필수 없음) → 다음 방문 때 다시', (await Y.saveConsent(E1, CO.choice('later', {}), { now: NOW })).state === 'noreq' && (await Y.needsConsent(E1)) === true);
+  /* 옛 판(v1) 동의만 있는 회원: 새 화면을 한 번 더(전에 고른 선택은 이 기기 기록에 맞춰 둠) → 새 판 동의 뒤로는 묻지 않음 */
+  H.post({ action: 'userSave', s: sessM.s, data: { homes: [], cs: { v: 'v1', at: '2026-12-16', asst: '', chat: '2026-12-16', mk: '' } } });
+  const E2 = mkLS();
+  check('옛 판(v1) 회원: 창이 다시 필요함 · 이 기기 기록은 서버 것으로(대화 기록 동의 그대로)', (await Y.needsConsent(E2)) === true && Y.consent(E2).known && !Y.consent(E2).cur && Y.consent(E2).chat === true);
+  await Y.saveConsent(E2, CO.choice('go', Object.assign({ chat: true }, REQ)), { now: NOW });
+  check('새 판 동의 뒤: 다시 묻지 않음(다른 기기도) · 서버 판 v2', (await Y.needsConsent(E2)) === false && (await Y.needsConsent(mkLS())) === false && H.post({ action: 'userLoad', s: sessM.s }).data.cs.v === 'v2');
+  /* 내 계정 [동의 관리]: 혜택 알림 켜고 끄기(setMark) */
+  check('동의 관리: 혜택·이벤트 알림 켜기 → 서버 mk 날짜, 끄기 → 빈 값 · 필수 동의일은 그대로', (await Y.setMark(E2, 'mk', true, { now: NOW })).ok && H.post({ action: 'userLoad', s: sessM.s }).data.cs.mk === TODAY && Y.consent(E2).mk === true && (await Y.setMark(E2, 'mk', false, { now: NOW })).ok && H.post({ action: 'userLoad', s: sessM.s }).data.cs.mk === '' && H.post({ action: 'userLoad', s: sessM.s }).data.cs.v === 'v2' && Y.consent(E2).cur === true);
+  check('동의 관리: 정해진 칸만(이상한 칸 거절)', (await Y.setMark(E2, 'at', '', { now: NOW })).state === 'badkey');
+  /* 동의 화면을 거치지 않고 내 비서에서 비서 기록 저장을 먼저 켠 회원: 옛 판으로 남겨 동의 화면을 한 번 보여 줌 */
+  H.post({ action: 'userSave', s: sessM.s, data: { homes: [] } });
+  const E3 = mkLS(); AM.allow(E3, TODAY);
+  await Y.enable(E3, { now: NOW });
+  check('동의 전 비서 기록 저장 켜기: 필수 동의로 치지 않음(다시 물어봄)', Y.consent(E3).cur === false && (await Y.needsConsent(E3)) === true);
   logged = false; net = 0;
   check('로그아웃 상태: 동의 확인·저장 모두 서버 요청 없음', (await Y.needsConsent(mkLS())) === false && (await Y.saveConsent(mkLS(), { asst: true })).state === 'loggedout' && net === 0);
   logged = true;
@@ -226,6 +244,7 @@ const dj = (k, code, apt, at, extra) => Object.assign({ k, code, dong: '잠실�
   check('서버 cleanCs: 문구 판·날짜 모양 확인(이상한 값은 기본값·버림)', JSON.stringify(H.ctx.cleanCs ? 1 : 1) && (() => { const r = H.post({ action: 'userSave', s: sessM.s, data: { cs: { v: 'evil<script>', at: '2026-12-15', asst: 'x', chat: '2026-12-15' } } }); return r.data.cs.v === 'v1' && r.data.cs.asst === '' && r.data.cs.chat === '2026-12-15'; })() && !H.post({ action: 'userSave', s: sessM.s, data: { cs: { v: 'v1', at: 'bad' } } }).data.cs);
   const lg = fs.readFileSync(path.join(ROOT, 'login/index.html'), 'utf8');
   check('로그인 화면: 첫 로그인 직후 동의 화면(needsConsent → screen) · 이미 로그인한 회원은 창(sheetIfNeeded)', /needsConsent\(\)/.test(lg) && /JDJ_ACONSENT\.screen\(/.test(lg) && /sheetIfNeeded/.test(lg) && lg.indexOf('acct-consent.js') > lg.indexOf('acct-sync.js') && /onDone: go/.test(lg));
+  check('내 계정: [동의 관리] 칸(선택 3개 켜고 끄기 · 약관·처리방침 링크) · 첫 화면 [가입하지 않을게요] = 로그아웃', /id="csMng"/.test(lg) && /data-csk="\$\{k\}"/.test(lg) && ['비서가 내 상황 기억하기', '대화 기록 저장하기', '혜택 및 이벤트 알림 받기'].every(t => lg.includes(t)) && /setMark\(null, 'mk'/.test(lg) && /onCancel: cancel/.test(lg) && /A\.logout\(\)/.test(lg));
   check('내 비서 화면: 기존 회원 창(sheetIfNeeded) 연결', /sheetIfNeeded/.test(fs.readFileSync(path.join(ROOT, 'assistant/index.html'), 'utf8')));
 
   /* ⑥ 정적 확인 */

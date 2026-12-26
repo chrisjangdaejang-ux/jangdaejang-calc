@@ -22,8 +22,8 @@
 <script src="../assets/config.js?v=17"></script>
 <script src="../assets/auth.js?v=14"></script>
 <script src="../assets/amem.js?v=6"></script>
-<script src="../assets/acct-sync.js?v=4"></script>
-<script src="../assets/acct-consent.js?v=2"></script>
+<script src="../assets/acct-sync.js?v=5"></script>
+<script src="../assets/acct-consent.js?v=3"></script>
 <script src="../assets/mine-core.js?v=29"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -64,6 +64,12 @@ h1{font-size:clamp(24px,6vw,32px);margin:6px 0 10px;line-height:1.3}
 .btn.warn.armed{background:var(--neg);border-color:var(--neg);color:#fff}
 .btn.primary{background:var(--blue);color:#fff}
 .msg{font-size:14px;font-weight:700;margin-top:8px;min-height:20px}
+.box.cs{padding:22px 18px}
+.csw{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line2);cursor:pointer}
+.csw:last-of-type{border-bottom:0}
+.csw input{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--brand)}
+.csw b{display:block;font-size:15.5px}
+.csw small{display:block;font-size:13.5px;color:var(--sub2);line-height:1.5;margin-top:2px;word-break:keep-all}
 </style>
 <script src="../assets/back.js?v=8" defer></script>
 </head>
@@ -113,7 +119,12 @@ async function finishLogin(){
     const go = () => { app.innerHTML = `<div class="st"><b>${esc(r.nick)} 님, ${r.isNew ? '반가워요' : '다시 오셨네요'}.</b><br>보던 화면으로 돌아가요…</div>`; setTimeout(() => location.replace(r.back), 700); };
     /* 동의 기록이 없는 회원(첫 로그인)에게 한 번만 가입 동의 화면(assets/acct-consent.js) — 선택 항목을 안 해도 로그인은 그대로 */
     let need = false; try { need = !!(window.JDJ_ACONSENT && window.JDJ_ASYNC && await window.JDJ_ASYNC.needsConsent()); } catch (e) { need = false; }
-    if (need) { app.innerHTML = '<div class="box" id="csBox"></div>'; window.JDJ_ACONSENT.screen(document.getElementById('csBox'), { nick: esc(r.nick), onDone: go }); return; }
+    if (need) {
+      app.innerHTML = '<div class="box cs" id="csBox"></div>';
+      /* [가입하지 않을게요] = 이 기기에서 로그아웃하고 보던 화면으로(동의 기록 없음 → 다음 로그인 때 다시 물어봄) */
+      const cancel = () => { app.innerHTML = '<div class="st">로그아웃하고 보던 화면으로 돌아가요…</div>'; A.logout().catch(() => {}).then(() => setTimeout(() => location.replace(r.back), 500)); };
+      window.JDJ_ACONSENT.screen(document.getElementById('csBox'), { nick: esc(r.nick), onDone: go, onCancel: cancel }); return;
+    }
     go();
   } catch (e) {
     intro(`<div class="st err" style="margin-bottom:14px">${esc(e.message)}</div>`);
@@ -159,6 +170,31 @@ function qzTier(){
     el.hidden = false;
   }).catch(() => {});
 }
+/* 동의 관리(대표 12/26) — 선택 항목 3개를 언제든 켜고 끄기. 필수 두 가지는 탈퇴로만 거둘 수 있어요 */
+function consentHtml(){
+  const Y = window.JDJ_ASYNC; if (!Y) return '';
+  const c = Y.consent(), row = (k, t, on, sub) => `<label class="csw"><input type="checkbox" data-csk="${k}" ${on ? 'checked' : ''}><span><b>[선택] ${t}</b><small>${sub}</small></span></label>`;
+  return `<div class="box" id="csMng"><h2>동의 관리</h2>
+    ${row('asst', '비서가 내 상황 기억하기', c.asst, '찾아본 단지·내 상황 요약을 내 계정에 저장해 기기를 바꿔도 이어져요')}
+    ${row('chat', '대화 기록 저장하기', c.chat, '내 비서와 나눈 대화를 내 계정에 저장해요. 끄면 서버 사본을 바로 지워요')}
+    ${row('mk', '혜택 및 이벤트 알림 받기', c.mk, '광고성 정보예요. 비서톡·관심 부동산 소식·계약 만기 같은 서비스 알림은 이것과 상관없이 받아요')}
+    <p class="note">${c.cur ? '필수 항목(서비스 이용약관 · 개인정보 수집 및 이용) 동의일: ' + esc(c.at) + ' · ' : ''}<a href="${JB.SITE}terms/">이용약관</a> · <a href="${JB.SITE}privacy/">개인정보처리방침</a> · 필수 항목 동의를 거두려면 아래 [탈퇴하기]를 눌러 주세요.</p>
+    <div class="msg" id="csMsg" role="status"></div></div>`;
+}
+function consentWire(){
+  const Y = window.JDJ_ASYNC, box = $('csMng'); if (!Y || !box) return;
+  box.querySelectorAll('[data-csk]').forEach(b => b.onchange = () => {
+    const k = b.dataset.csk, on = b.checked, m = $('csMsg'); b.disabled = true; m.style.color = '#4E5968'; m.textContent = '바꾸는 중이에요…';
+    const job = k === 'chat' ? Y.setChat(null, on) : k === 'mk' ? Y.setMark(null, 'mk', on) : (on ? Y.enable(localStorage) : Y.disable(localStorage).then(r => Y.setMark(null, 'asst', false).then(() => r)));
+    Promise.resolve(job).catch(e => ({ ok: false, err: e && e.message })).then(r => {
+      b.disabled = false;
+      if (!r || r.ok === false) { m.style.color = '#C2410C'; m.textContent = '지금은 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요.'; b.checked = !on; return; }
+      b.checked = on;
+      m.style.color = '#096F55'; m.textContent = on ? '켰어요.' : (k === 'mk' ? '껐어요. 이제 혜택·이벤트 알림을 보내지 않아요.' : '껐어요. 서버에 저장된 사본을 지웠어요(이 기기 안 기록은 그대로예요).');
+      try { if (window.JDJ && JDJ.track) JDJ.track('acct_consent_set', { k: k, v: on ? 1 : 0 }); } catch (e) {}
+    });
+  });
+}
 async function account(){
   app.innerHTML = '<div class="st">내 계정을 불러오는 중이에요…</div>';
   let st;
@@ -168,13 +204,14 @@ async function account(){
   app.innerHTML = `<div class="who"><span class="av" aria-hidden="true">${esc((u.nick || '카')[0])}</span><div><b>${esc(u.nick)} 님</b><small>카카오 간편 로그인했어요</small></div></div>
     ${homesHtml(d)}${favsHtml(d)}${repsHtml(d)}${areasHtml(d)}${alertsHtml(st.alerts || [])}
     <div class="box" id="qzTier" hidden></div>
+    ${consentHtml()}
     <div class="box"><h2>로그아웃</h2><p class="empty">이 기기에서만 로그아웃해요. 이 기기에 저장된 내 집 목록은 그대로 남아요.</p><div class="acts" style="margin-top:10px"><button type="button" class="btn ghost" id="outBtn">로그아웃</button></div></div>
     <div class="box del"><h2>탈퇴</h2><p class="empty">탈퇴하면 집예보가 보관한 카카오 회원번호·닉네임과 계정에 저장한 내 집·관심 단지·리포트·알림 신청을 바로 지워요. 지운 뒤에는 되살릴 수 없어요. 이 기기 브라우저에 저장된 내 집 목록은 남아 있고, 브라우저 설정에서 지울 수 있어요.</p>
       <div class="acts" style="margin-top:10px"><button type="button" class="btn warn" id="delBtn">탈퇴하기</button></div><div class="msg" id="delMsg" role="status"></div></div>`;
   app.querySelectorAll('[data-fav]').forEach(b => b.onclick = () => { b.disabled = true; A.removeFav(d.favs[+b.dataset.fav]).then(account).catch(e => { b.textContent = e.message; }); });
   app.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => { b.disabled = true; A.removeReport(d.reports[+b.dataset.rep].id).then(account).catch(e => { b.textContent = e.message; }); });
   app.querySelectorAll('[data-al]').forEach(b => b.onclick = () => { b.disabled = true; A.unsubscribe([b.dataset.al]).then(account).catch(e => { b.textContent = e.message; }); });
-  qzTier();
+  qzTier(); consentWire();
   $('outBtn').onclick = () => { $('outBtn').disabled = true; A.logout().then(() => intro('<div class="st" style="margin-bottom:14px">로그아웃했어요.</div>')); };
   let arm = false;
   $('delBtn').onclick = () => {

@@ -1,51 +1,143 @@
-/* 가입 동의 화면(대표 12/15 08:33) — 첫 카카오 로그인 때 한 번, 이미 가입한 회원은 다음 방문 때 한 번(아래에서 올라오는 창).
-   - 필수: 회원 서비스 이용(이미 있는 것). 선택 3개: 비서 기록을 내 계정에 저장 · 대화 기록을 내 계정에 저장 · 혜택·이벤트 알림(광고성 정보 수신 — 정보통신망법, 부동산 소식 알림과 분리). 중개사 연결(제3자 제공)은 받는 중개사가 정해질 때 그 자리에서 따로 묻는다(받는 자·항목·기간을 알려야 해서 가입 때 미리 받지 않음) — 선택 항목은 처음에 체크하지 않아요(따로 보여 줌).
-   - [전체 동의하고 시작하기] = 한 번에 모두 체크해 시작 · [선택하고 시작하기] = 체크한 것만. 선택 항목을 안 해도 로그인·이용은 그대로예요. 창에서는 [나중에] = 선택 항목 모두 끔.
+/* 가입 동의 화면(대표 12/15 08:33 → 12/26 09:20 개편: "간단하게 몇 개로, 자세한 내용은 펼치면 보이게, 처음에 모두 동의를 한 번에")
+   - 첫 카카오 로그인 때 한 번, 옛 판(v1) 동의만 있는 회원은 다음 방문 때 한 번(아래에서 올라오는 창).
+   - [전체 동의] 한 번으로 모두 체크 · 항목마다 따로 체크/해제 · 각 항목 [›]를 누르면 자세한 내용이 펼쳐짐(내용은 줄이지 않고 보여 주는 방식만 간단히).
+   - 필수 2: 서비스 이용약관 · 개인정보 수집 및 이용 — 둘 다 체크해야 [동의하고 시작하기]가 눌림.
+   - 선택 3: 비서가 내 상황 기억하기(asst) · 대화 기록 저장하기(chat) · 혜택 및 이벤트 알림 받기(mk, 광고성 — 정보통신망법 제50조).
+     선택은 처음에 체크하지 않음(이미 동의한 적이 있으면 그대로 체크해 보여 줌). 선택을 안 해도 집예보 이용은 그대로.
+   - 서비스 알림(비서톡·관심 부동산 소식·계약 만기 알림)은 광고가 아니라서 이 화면에서 묻지 않음 — 각 화면에서 켠 대로.
+   - 이 화면에서 묻지 않는 것: 말로 묻기(처음 쓸 때 한 번), 중개사에게 연락처 보내기(보내는 그 순간 따로), 휴대폰 알림 허용(브라우저가 따로).
    - 저장·확인은 assets/acct-sync.js(JDJ_ASYNC.needsConsent·saveConsent). 이 파일은 화면만.
-   window.JDJ_ACONSENT = { VER, html, screen, sheetIfNeeded } */
+   window.JDJ_ACONSENT = { VER, ITEMS, html, choice, screen, sheetIfNeeded } */
 (function (root) {
   'use strict';
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
-  const PRIV = JB.SITE + 'privacy/';
-  /** 화면 글(쉬운 말) — 선택 항목은 체크 없이 시작 */
+  const S = JB.SITE, PRIV = S + 'privacy/', TERMS = S + 'terms/';
+  const lk = (href, t) => `<a href="${href}" target="_blank" rel="noopener">${t}</a>`;
+  /** 항목(순서 = 화면 순서). d = 펼치면 보이는 자세한 내용 — 처리방침·약관과 같은 내용을 쉬운 말로 */
+  const ITEMS = [
+    { k: 'tos', req: true, t: '서비스 이용약관', d: `<ul>
+<li>집예보는 국토교통부 실거래가 같은 공공 자료로 계산한 <b>참고 정보</b>를 드려요. 집을 사고팔라는 권유나 가격 보장이 아니에요.</li>
+<li>로그인하지 않아도 대부분의 기능을 쓸 수 있고, 로그인하면 여러 기기 저장·알림 같은 회원 기능을 더 쓸 수 있어요. 탈퇴는 내 계정 화면에서 언제든 할 수 있어요.</li>
+<li>유료 상품은 고른 기간만큼 한 번에 결제해요. <b>자동 결제·자동 연장은 없어요.</b> 환불은 환불 정책을 따라요.</li>
+<li>예측 맞히기는 누구나 무료로 참여하고, 포인트는 현금으로 바꾸거나 다른 사람에게 넘길 수 없어요.</li>
+</ul><p>${lk(TERMS, '이용약관 전문 보기')} · ${lk(S + 'refund/', '환불 정책 보기')}</p>` },
+    { k: 'pp', req: true, t: '개인정보 수집 및 이용', d: `<table><tbody>
+<tr><th>받는 정보</th><td>카카오 회원번호, 닉네임, 가입일·최근 로그인 일시. 회원 기능을 쓸 때 직접 저장한 내 집·관심 단지·리포트 조건·알림 설정, 예측 맞히기 답·별명. <b>이메일·전화번호는 받지 않아요.</b></td></tr>
+<tr><th>쓰는 곳</th><td>로그인 확인, 휴대폰·PC에서 같은 목록 보여 주기, 신청한 알림 보내기, 예측 맞히기 순위·보상</td></tr>
+<tr><th>보관 기간</th><td>탈퇴할 때까지 — 탈퇴하면 바로 지워요(법으로 보관해야 하는 결제 기록은 정해진 기간만).</td></tr>
+</tbody></table>
+<p>동의하지 않을 수 있어요. 이 경우 회원 가입만 안 되고, 로그인 없이 쓰는 기능은 그대로 쓸 수 있어요. 만 14세 미만은 가입할 수 없어요.</p>
+<p>${lk(PRIV + '#member', '개인정보처리방침 보기')}</p>` },
+    { k: 'asst', req: false, t: '비서가 내 상황 기억하기', d: `<ul>
+<li>내 비서가 챙겨 둔 <b>찾아본 단지·지역, 관심 목록, 내 일정, 맞춤 소식 설정</b>과 대화에서 직접 말씀하신 <b>내 상황 요약</b>(항목마다 80자 이내, 최대 40개)을 내 계정에 저장해요.</li>
+<li>그래서 휴대폰을 바꾸거나 PC에서 열어도 비서가 내 상황을 이어서 알아요.</li>
+<li>전화번호·이메일·주민등록번호·계좌번호·동·호수는 저장하기 전에 지워요. 기억한 내용은 내 비서 설정에서 직접 보고 고치고 지울 수 있어요.</li>
+<li>끄거나 탈퇴하면 서버에 저장된 사본을 바로 지워요. 동의하지 않으면 이 기기 안에만 남아요.</li>
+</ul><p>${lk(PRIV + '#asst', '개인정보처리방침 보기')}</p>` },
+    { k: 'chat', req: false, t: '대화 기록 저장하기', d: `<ul>
+<li>내 비서와 나눈 <b>대화(질문과 답, 계산 카드, 시각)</b>를 내 계정에 저장해 다른 기기에서도 지난 대화를 그대로 보고 이어서 물어볼 수 있어요.</li>
+<li>주민등록번호·카드번호·계좌번호·전화번호·이메일처럼 보이는 글은 저장하기 전에 가려요.</li>
+<li>최근 1,000개까지 2년 동안 보관하고, 1년 넘게 쓰지 않으면 모두 지워요. 보관은 Cloudflare(미국) 서버가 맡아요.</li>
+<li>끄거나 탈퇴하면 서버에 저장된 대화를 바로 지워요. 동의하지 않으면 대화는 이 기기 안에만 남아요.</li>
+</ul><p>${lk(PRIV + '#chatlog', '개인정보처리방침 보기')}</p>` },
+    { k: 'mk', req: false, t: '혜택 및 이벤트 알림 받기', d: `<ul>
+<li>집예보 혜택·이벤트(분양·청약 일정 안내 등 <b>광고성 정보</b>)를 휴대폰 알림·카카오톡으로 보내 드려요.</li>
+<li>광고에는 맨 앞에 (광고)를 붙이고, 밤 9시부터 아침 8시까지는 보내지 않아요. 2년마다 동의 여부를 다시 여쭤봐요.</li>
+<li><b>비서톡, 관심 부동산 소식, 계약 만기 알림</b>처럼 내가 신청한 <b>서비스 알림</b>은 광고가 아니라서 이 항목과 상관없이 각 화면에서 켠 대로 받아요.</li>
+<li>내 계정 화면의 [동의 관리]에서 언제든 끌 수 있어요.</li>
+</ul><p>${lk(PRIV + '#ad-consent', '개인정보처리방침 보기')}</p>` }
+  ];
+  const OPT = ITEMS.filter(x => !x.req).map(x => x.k);
+  /** 화면 글(쉬운 말) — o.pre = 이미 동의한 선택 항목 {asst, chat, mk}(옛 판 회원), o.mode = 'screen'|'sheet' */
   function html(o) {
-    o = o || {}; const later = o.mode === 'sheet';
+    o = o || {}; const pre = o.pre || {}, sheet = o.mode === 'sheet';
+    const it = x => `<li class="jdj-cs-it">
+<div class="jdj-cs-row"><label class="jdj-cs-lb"><input type="checkbox" data-ck="${x.k}"${!x.req && pre[x.k] ? ' checked' : ''}><span class="jdj-cs-box" aria-hidden="true"></span><span class="jdj-cs-tx"><em class="${x.req ? 'req' : 'opt'}">[${x.req ? '필수' : '선택'}]</em> ${x.t}</span></label><button type="button" class="jdj-cs-more" data-more="${x.k}" aria-expanded="false" aria-controls="jdjCsD_${x.k}" aria-label="${x.t} 자세히 보기"><span aria-hidden="true">›</span></button></div>
+<div class="jdj-cs-det" id="jdjCsD_${x.k}" hidden>${x.d}</div></li>`;
     return `<div class="jdj-cs" role="group" aria-labelledby="jdjCsT">
-<h2 id="jdjCsT">${o.nick ? o.nick + ' 님, ' : ''}시작하기 전에 확인해 주세요</h2>
-<div class="jdj-cs-it"><label><input type="checkbox" checked disabled> <b>(필수)</b> 회원 서비스 이용</label> <a href="${PRIV}#member" target="_blank" rel="noopener">보기</a></div>
-<div class="jdj-cs-it"><label><input type="checkbox" id="jdjCsAsst"> <b>(선택)</b> 비서 기록·대화 저장 — 기기를 바꿔도 이어져요</label> <a href="${PRIV}#asst" target="_blank" rel="noopener">보기</a></div>
-<div class="jdj-cs-it"><label><input type="checkbox" id="jdjCsMk"> <b>(선택)</b> 혜택·이벤트 알림</label> <a href="${PRIV}#ad-consent" target="_blank" rel="noopener">보기</a></div>
-<button type="button" class="jdj-cs-all" data-cs="all">전체 동의하고 시작하기</button>
-<button type="button" class="jdj-cs-pick" data-cs="pick">선택한 것만 동의하고 시작하기</button>${later ? '\n<button type="button" class="jdj-cs-later" data-cs="later">나중에</button>' : ''}
+<h2 id="jdjCsT">${o.nick ? o.nick + ' 님, ' : ''}집예보에 오신 것을 환영해요!</h2>
+<p class="jdj-cs-sub">${sheet ? '집예보 약관 동의 화면이 새로 바뀌었어요. 한 번만 다시 확인해 주세요.' : '집예보 이용에 필요한 약관에 동의해 주세요.'}</p>
+<label class="jdj-cs-all"><input type="checkbox" data-ck="all"><span class="jdj-cs-box" aria-hidden="true"></span><span class="jdj-cs-tx"><b>전체 동의</b><small>필수 및 선택 항목에 모두 동의합니다.</small></span></label>
+<ul class="jdj-cs-list">${ITEMS.map(it).join('')}</ul>
+<p class="jdj-cs-note">선택 항목에 동의하지 않아도 집예보를 이용할 수 있어요.</p>
+<button type="button" class="jdj-cs-go" data-cs="go" disabled>동의하고 시작하기</button>
+<p class="jdj-cs-hint" data-hint aria-live="polite">필수 항목 2개에 동의하면 시작할 수 있어요.</p>
+${sheet ? '<button type="button" class="jdj-cs-later" data-cs="later">나중에 할게요</button>' : '<button type="button" class="jdj-cs-later" data-cs="cancel">가입하지 않을게요</button>'}
 </div>`;
   }
-  const CSS = `.jdj-cs h2{font-size:18px;font-weight:900;margin:0 0 10px;line-height:1.4}.jdj-cs-it{border-top:1px solid #E5E8EB;padding:10px 0}.jdj-cs-it label{font-size:15px;display:flex;align-items:center;gap:8px;min-height:44px}.jdj-cs-it input{width:22px;height:22px}.jdj-cs-it p{margin:0 0 0 30px;font-size:14px;line-height:1.55;color:#4E5968;word-break:keep-all}.jdj-cs-note{font-size:13.5px;color:#4E5968;line-height:1.55;margin:8px 0 12px;word-break:keep-all}.jdj-cs button{display:block;width:100%;min-height:52px;border-radius:12px;font:inherit;font-size:16px;font-weight:800;cursor:pointer;margin-top:8px}.jdj-cs-all{border:0;background:#4338CA;color:#fff}.jdj-cs-pick{border:1px solid #4338CA;background:#fff;color:#4338CA}.jdj-cs-later{border:0;background:transparent;color:#4E5968;font-weight:700}.jdj-cs-sheet{position:fixed;left:0;right:0;bottom:0;z-index:2147483000;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18);padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto;max-width:640px;margin:0 auto}`;
+  const B = 'var(--brand,#087F60)';
+  const CSS = `.jdj-cs{font-size:15px;color:var(--text,#192D32)}.jdj-cs h2{font-size:21px;font-weight:900;margin:2px 0 6px;line-height:1.4;word-break:keep-all}.jdj-cs-sub{margin:0 0 16px;font-size:15px;color:var(--sub2,#4A5E63);line-height:1.55;word-break:keep-all}
+.jdj-cs input[type=checkbox]{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.jdj-cs-box{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid #C5D0CC;background:#fff;display:inline-flex;align-items:center;justify-content:center;transition:background .15s,border-color .15s}
+.jdj-cs-box::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg);opacity:0}
+.jdj-cs input:checked+.jdj-cs-box{background:${B};border-color:${B}}.jdj-cs input:checked+.jdj-cs-box::after{opacity:1}
+.jdj-cs input:focus-visible+.jdj-cs-box{outline:3px solid #9ADBC6;outline-offset:2px}
+.jdj-cs-all{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1.5px solid var(--brand-line,#B8DDD0);background:var(--brand-soft,#E5F5EF);border-radius:14px;cursor:pointer;position:relative}
+.jdj-cs-all .jdj-cs-box{width:26px;height:26px}.jdj-cs-all b{display:block;font-size:17px;font-weight:900}.jdj-cs-all small{display:block;font-size:13.5px;color:var(--sub2,#4A5E63);margin-top:2px}
+.jdj-cs-list{list-style:none;margin:10px 0 0;padding:0 4px}.jdj-cs-it{border-bottom:1px solid var(--line2,#EDF2F0)}.jdj-cs-it:last-child{border-bottom:0}
+.jdj-cs-row{display:flex;align-items:center;gap:6px}.jdj-cs-lb{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:50px;cursor:pointer;position:relative;padding-left:12px}
+.jdj-cs-tx{line-height:1.45;word-break:keep-all}.jdj-cs-tx em{font-style:normal;font-weight:800;margin-right:2px}.jdj-cs-tx em.req{color:${B}}.jdj-cs-tx em.opt{color:var(--sub3,#53686D)}
+.jdj-cs-more{flex:none;width:44px;height:44px;border:0;background:transparent;border-radius:10px;cursor:pointer;color:var(--sub3,#53686D);font:inherit;font-size:24px;line-height:1;display:flex;align-items:center;justify-content:center}
+.jdj-cs-more span{display:inline-block;transition:transform .15s}.jdj-cs-more[aria-expanded=true] span{transform:rotate(90deg)}.jdj-cs-more:hover{background:var(--gray,#F1F5F3)}
+.jdj-cs-det{margin:0 0 12px 12px;padding:12px 14px;background:var(--gray2,#F7F9F8);border-radius:12px;font-size:14px;line-height:1.6;color:var(--sub,#32464B);word-break:keep-all}
+.jdj-cs-det ul{margin:0;padding-left:18px}.jdj-cs-det li{margin:0 0 4px}.jdj-cs-det p{margin:8px 0 0}.jdj-cs-det a{color:${B};font-weight:700}
+.jdj-cs-det table{border-collapse:collapse;width:100%}.jdj-cs-det th{text-align:left;vertical-align:top;white-space:nowrap;padding:4px 10px 4px 0;font-weight:800;color:var(--text,#192D32)}.jdj-cs-det td{padding:4px 0}
+.jdj-cs-note{font-size:13.5px;color:var(--sub2,#4A5E63);line-height:1.55;margin:14px 0 12px;word-break:keep-all}
+.jdj-cs button.jdj-cs-go{display:block;width:100%;min-height:54px;border:0;border-radius:14px;background:${B};color:#fff;font:inherit;font-size:17px;font-weight:800;cursor:pointer}
+.jdj-cs button.jdj-cs-go:disabled{background:#C9D3D0;color:#fff;cursor:not-allowed}
+.jdj-cs-hint{margin:8px 0 0;font-size:13px;color:var(--sub3,#53686D);text-align:center;min-height:18px}
+.jdj-cs button.jdj-cs-later{display:block;margin:6px auto 0;min-height:44px;padding:0 14px;border:0;background:transparent;color:var(--sub2,#4A5E63);font:inherit;font-size:14.5px;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.jdj-cs-sheet{position:fixed;left:0;right:0;bottom:0;z-index:2147483000;background:#fff;border-radius:20px 20px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18);padding:20px 18px calc(16px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto;max-width:560px;margin:0 auto}`;
   function style() { if (typeof document === 'undefined' || document.getElementById('jdjCsCss')) return; const s = document.createElement('style'); s.id = 'jdjCsCss'; s.textContent = CSS; document.head.appendChild(s); }
-  /** 누른 단추 → 저장할 값 */
-  const choice = (which, box) => which === 'all' ? { asst: true, chat: true, mk: true } : which === 'pick' ? { asst: !!(box && box.asst), chat: !!(box && (box.chat != null ? box.chat : box.asst)), mk: !!(box && box.mk) } : { asst: false, chat: false, mk: false };
-  /** el 안에 동의 화면을 그리고, 단추를 누르면 저장한 뒤 onDone(결과) — 저장이 안 돼도 onDone 은 부름(로그인은 막지 않음) */
+  /** 체크 상태 → 저장할 값 {tos, pp, asst, chat, mk}. which: 'go'(체크한 대로) · 'all'(모두) · 그 밖(선택 모두 끔, 필수 없음 = 저장 안 함) */
+  const choice = (which, box) => {
+    box = box || {};
+    if (which === 'all') return { tos: true, pp: true, asst: true, chat: true, mk: true };
+    if (which === 'go') return { tos: !!box.tos, pp: !!box.pp, asst: !!box.asst, chat: !!box.chat, mk: !!box.mk };
+    return { tos: false, pp: false, asst: false, chat: false, mk: false };
+  };
+  const reqOk = v => !!(v && v.tos && v.pp);
+  /** el 안에 동의 화면을 그리고, [동의하고 시작하기]를 누르면 저장한 뒤 onDone(결과, 값) — 저장이 안 돼도 onDone 은 부름(로그인은 막지 않음).
+      [나중에 할게요](창) = 이번에는 닫고 다음 방문 때 다시 · [가입하지 않을게요](첫 화면) = onCancel */
   function mount(el, o, wrapSheet) {
     style(); const Y = root.JDJ_ASYNC; el.innerHTML = html(o);
+    const q = k => el.querySelector('[data-ck="' + k + '"]'), go = el.querySelector('[data-cs="go"]'), hint = el.querySelector('[data-hint]');
+    const read = () => { const v = {}; ITEMS.forEach(x => { v[x.k] = !!q(x.k).checked; }); return v; };
+    const paint = () => { const v = read(); q('all').checked = ITEMS.every(x => v[x.k]); go.disabled = !reqOk(v); hint.textContent = reqOk(v) ? '' : '필수 항목 2개에 동의하면 시작할 수 있어요.'; };
+    paint();
     let done = false;
+    el.addEventListener('change', e => {
+      const k = e.target && e.target.getAttribute && e.target.getAttribute('data-ck'); if (!k) return;
+      if (k === 'all') { const on = !!e.target.checked; ITEMS.forEach(x => { q(x.k).checked = on; }); }
+      paint();
+    });
     el.addEventListener('click', e => {
-      const b = e.target.closest && e.target.closest('[data-cs]'); if (!b || done) return; done = true;
-      const v = choice(b.getAttribute('data-cs'), { asst: !!el.querySelector('#jdjCsAsst').checked, chat: !!el.querySelector('#jdjCsAsst').checked, mk: !!(el.querySelector('#jdjCsMk') && el.querySelector('#jdjCsMk').checked) });
-      Array.prototype.forEach.call(el.querySelectorAll('button'), x => { x.disabled = true; });
-      (Y ? Y.saveConsent(null, v) : Promise.resolve({ ok: false })).catch(() => ({ ok: false })).then(r => { try { if (root.JDJ && root.JDJ.track) root.JDJ.track('acct_consent', { a: v.asst ? 1 : 0, c: v.chat ? 1 : 0, w: b.getAttribute('data-cs') }); } catch (er) {} if (wrapSheet) wrapSheet.remove(); if (o && o.onDone) o.onDone(r, v); });
+      const m = e.target.closest && e.target.closest('[data-more]');
+      if (m) { const d = el.querySelector('#jdjCsD_' + m.getAttribute('data-more')), open = m.getAttribute('aria-expanded') !== 'true'; m.setAttribute('aria-expanded', open ? 'true' : 'false'); d.hidden = !open; return; }
+      const b = e.target.closest && e.target.closest('[data-cs]'); if (!b || done) return;
+      const w = b.getAttribute('data-cs');
+      if (w === 'later') { try { sessionStorage.setItem('jdj_cs_later', '1'); } catch (er) {} if (wrapSheet) wrapSheet.remove(); if (o && o.onLater) o.onLater(); return; }
+      if (w === 'cancel') { if (o && o.onCancel) { done = true; o.onCancel(); } return; }
+      const v = choice('go', read()); if (!reqOk(v)) { paint(); return; }
+      done = true; Array.prototype.forEach.call(el.querySelectorAll('button,input'), x => { x.disabled = true; });
+      (Y ? Y.saveConsent(null, v) : Promise.resolve({ ok: false })).catch(() => ({ ok: false })).then(r => { try { if (root.JDJ && root.JDJ.track) root.JDJ.track('acct_consent', { a: v.asst ? 1 : 0, c: v.chat ? 1 : 0, m: v.mk ? 1 : 0, w: OPT.every(k => v[k]) ? 'all' : 'pick' }); } catch (er) {} if (wrapSheet) wrapSheet.remove(); if (o && o.onDone) o.onDone(r, v); });
     });
   }
+  /** 이 기기에 남은 옛 동의(선택 항목) — 새 화면에서 미리 체크해 보여 줌 */
+  const prev = () => { try { const c = root.JDJ_ASYNC && root.JDJ_ASYNC.consent(); return c && c.known && c.mine ? { asst: !!c.asst, chat: !!c.chat, mk: !!c.mk } : {}; } catch (e) { return {}; } };
   /** 첫 로그인 화면: 칸(el) 안에 */
-  function screen(el, o) { mount(el, Object.assign({ mode: 'screen' }, o)); }
-  /** 이미 가입한 회원 — 동의 기록이 없으면 아래에서 올라오는 창을 한 번만(나중에 = 선택 항목 끔으로 기록) */
+  function screen(el, o) { mount(el, Object.assign({ mode: 'screen', pre: prev() }, o)); }
+  /** 이미 로그인한 회원 — 지금 판 동의 기록이 없으면 아래에서 올라오는 창(이번 방문에 [나중에 할게요]를 눌렀으면 다시 안 띄움) */
   function sheetIfNeeded(o) {
     const Y = root.JDJ_ASYNC; if (!Y || typeof document === 'undefined') return Promise.resolve(false);
+    try { if (sessionStorage.getItem('jdj_cs_later') === '1') return Promise.resolve(false); } catch (e) {}
     return Y.needsConsent().then(need => {
       if (!need || document.getElementById('jdjCsSheet')) return false;
-      const w = document.createElement('div'); w.id = 'jdjCsSheet'; w.className = 'jdj-cs-sheet'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'false');
-      document.body.appendChild(w); mount(w, Object.assign({ mode: 'sheet' }, o), w); return true;
+      const w = document.createElement('div'); w.id = 'jdjCsSheet'; w.className = 'jdj-cs-sheet'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'false'); w.setAttribute('aria-labelledby', 'jdjCsT');
+      document.body.appendChild(w); mount(w, Object.assign({ mode: 'sheet', pre: prev() }, o), w); return true;
     }).catch(() => false);
   }
-  const API = { VER: 'v1', html, choice, screen, sheetIfNeeded };
+  const API = { VER: 'v2', ITEMS, OPT, html, choice, reqOk, screen, sheetIfNeeded };
   root.JDJ_ACONSENT = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
