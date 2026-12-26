@@ -80,6 +80,7 @@ check('lastDay: 이번 달 이어 붙인 toDay 가 더 늦으면 그 날', BC.la
 check('동 카드: 시세 기간 이름·날짜, 3년은 건수만', /시세 최근 3개월\(적으면 1년\) · 거래 수 최근 3년 매매/.test(map) && /마지막 계약일\(\$\{esc\(dl\(it\.end\)\)\}\)부터 /.test(map) && /BC\.recent\(l, end, md, 'l'\)/.test(map));
 check('건물 카드·목록: rp(기간 하나 규칙) 값 · 3년 값은 흐름 참고', /const cbV = st => st && st\.rp \? st\.rp\.um/.test(map) && /흐름 참고/.test(map));
 check('목록 줄: 기간 이름(per)', /\$\{v\.per \|\| '최근 3년'\} \$\{vp\[0\]\}/.test(map));
+check('말풍선 누르기: 글자가 같아도 새 항목으로(이어 붙인 뒤 예전 카드가 열리지 않게)', /p\.tap = v\.tap;/.test(map) && /const q = PINS\.get\(k\); if \(q && q\.tap\) q\.tap\(e\);/.test(map));
 check('화면 문구에 AI·실시간 낱말 없음(새 문구)', !/최근 3개월\(적으면 1년\)[^`]*(AI|실시간)/.test(map));
 
 console.log(`상가·통건물 시세 기간 하나 규칙: ${pass}개 통과, ${fail}개 실패`);
