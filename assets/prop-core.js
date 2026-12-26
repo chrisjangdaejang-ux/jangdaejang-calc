@@ -54,10 +54,14 @@
     }
     return AP().lookup(P.addr, E);
   }
-  /** 필지 경계(연속지적도 — 새 서버 /vw/bound, 브이월드 키가 들어간 뒤부터) */
+  /** 필지 경계(연속지적도): ① 사용자 브라우저가 브이월드에 직접(asst-parcel vwBoundDirect — 12/26 09:18) → ② 새 서버 /vw/bound → 둘 다 없으면 null(화면은 칸 숨김) */
   async function bound(pnu, E) {
+    if (!/^\d{19}$/.test(String(pnu || ''))) return null;
+    const A = AP(); let d = null;
+    try { d = A && A.vwBoundDirect ? await A.vwBoundDirect(pnu, E) : null; } catch (e) { d = null; }
+    if (d && d.ok) return d;
     if (E && typeof E.vwBound === 'function') return E.vwBound(pnu);
-    if (typeof fetch !== 'function' || typeof window === 'undefined' || !/^\d{19}$/.test(String(pnu || ''))) return null;
+    if (typeof fetch !== 'function' || typeof window === 'undefined') return null;
     const u = WK(); if (!/^https:\/\/[a-z0-9.-]+\.workers\.dev$/.test(u)) return null;
     const ac = typeof AbortController === 'function' ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), 7000) : 0;
     try { const r = await fetch(u + '/vw/bound?pnu=' + pnu, ac ? { signal: ac.signal } : {}); return r.ok ? await r.json() : null; } catch (e) { return null; } finally { if (tm) clearTimeout(tm); }
@@ -173,7 +177,7 @@
   }
 
   /* ---------- 5. 한 번에 ---------- */
-  /** q(지번·도로명 글 또는 {xy}) → 상세 묶음. E: loadNR(공개 자료) · ixP · today · landAddrFull/landXY/vwLand/vwBound(시험) · future(미래 계획 자료 D) */
+  /** q(지번·도로명 글 또는 {xy}) → 상세 묶음. E: loadNR(공개 자료) · ixP · today · landAddrFull/landXY/vwLand/vwBound/vwKey·jsonp(시험 — 브이월드 직접 조회 가상 응답) · future(미래 계획 자료 D) */
   async function get(q, E) {
     E = E || {};
     const P = parseQ(q); if (!P) return { ok: false, why: 'parse' };

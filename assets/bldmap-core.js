@@ -114,11 +114,21 @@
     return out.sort((a, b) => b.n - a.n || (a.dong < b.dong ? -1 : 1));
   }
   /** 가운데값(말풍선·카드): 총액이면 총액 가운데, 단가면 단가 가운데 — 직거래 포함, 지분 거래는 뺌. 3건 미만이면 null(한두 건 값이 그대로 드러나 대표값으로 쓰기 어려움) */
+  /* 지분 거래를 면적당 값에 넣을지(대표 12/26 08:18 '지분 거래를 왜 제외하지?') — 국토교통부 원자료 표본(64개 시·군·구, 2024~)으로 확인:
+     · 토지·통건물 대지면적: 지분 거래 면적이 '산 몫의 면적'(같은 동·종류 일반 거래 면적의 0.32·0.37배, ㎡당 값은 0.92·0.97배) → 넣음
+     · 구분상가 전용면적·통건물 연면적: 호실·건물 전체 면적이 그대로 와서(면적 0.71·0.63배, ㎡당 값 0.62·0.56배) → 빼요
+     총액 가운데값은 어느 종류든 지분 거래를 빼요(일부 지분 값이라). trade-list.js SHARE_UNIT 과 같은 규칙(시험이 둘을 맞춰 봐요) */
+  const shareInUnit = (k, basis) => k === 'g' && basis !== 'b';
+  /** 가운데값에 쓰는 거래: mode 't' 총액 = 지분 뺌 · 면적당 = 지분은 산 몫 면적일 때만 */
+  function unitRows(list, mode, basis) {
+    return (list || []).filter(d => mode === 't' ? plain(d) && d.amt > 0 : unitPrice(d, mode, basis) != null && (plain(d) || shareInUnit(d.k, basis)));
+  }
   function stat(list, mode, basis) {
-    const v = list.filter(plain).map(d => mode === 't' ? d.amt : unitPrice(d, mode, basis));
-    const ok = v.filter(x => x != null);
+    const ok = unitRows(list, mode, basis).map(d => mode === 't' ? d.amt : unitPrice(d, mode, basis));
     return ok.length >= 3 ? median(ok) : null;
   }
+  /** 가운데값 건수 안내: 5건 미만이면 '○건 기준이라 참고용' */
+  const fewNote = n => n > 0 && n < 5 ? `${n}건 기준이라 참고용이에요` : '';
   /** 같은 동 가운데 둘레 자리(해바라기 꼴, 겹치지 않게) — i번째/n개, 반지름은 거래 수에 따라 120~450m. 같은 입력이면 늘 같은 자리 */
   function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; }
   function ring(c, key, i, n, rMax) {
@@ -243,7 +253,7 @@
   }
 
   const API = { PY, TYPES, USES, YEARS, isInd, useTag, ymShort, scatter, PRICES, AREAS, KS, useGroup, since, ymAdd, median, decode, unitPrice, areaOf, filter, plain, shortWon, won, label, modeName, flagText, areaText, fmtArea,
-    fmtDate, byDong, stat, ring, hash, dongCenter, landRows, jimoks, landPrice, toQuery, fromQuery, routeQuery, recentFrom, mergeTx, withRecent };
+    fmtDate, byDong, stat, ring, hash, dongCenter, landRows, jimoks, landPrice, toQuery, fromQuery, routeQuery, recentFrom, mergeTx, withRecent, shareInUnit, unitRows, fewNote };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_BMAPC = API;
 })(typeof window !== 'undefined' ? window : globalThis);

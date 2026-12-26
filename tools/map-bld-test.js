@@ -66,7 +66,7 @@ check('지목을 적으면 그 지목 거래가 있는 곳만', MB.find(li, P('�
 
 /* ③ 화면 연결 */
 const map = read('map/index.html'), bm = read('assets/bldmap.js'), sw = read('sw.js');
-check('지도: map-bld.js·map-stats.js 불러오고 sw 미리 저장 판 같음', /map-bld\.js\?v=5/.test(map) && /trade-list\.js\?v=\d+/.test(map) && /map-stats\.js\?v=3/.test(map) && sw.includes("'./assets/map-bld.js?v=5'") && sw.includes("'./assets/map-stats.js?v=3'"));
+check('지도: map-bld.js·map-stats.js 불러오고 sw 미리 저장 판 같음', ['map-bld', 'map-stats'].every(f => { const m = new RegExp(f + '\\.js\\?v=(\\d+)').exec(map); return m && sw.includes(`'./assets/${f}.js?v=${m[1]}'`); }) && /trade-list\.js\?v=\d+/.test(map));   // 번호는 배포 때 자동(COLLAB 10번) — 같은지만 봄
 check('종류 줄 상가·건물·토지는 같은 지도(다른 지도로 옮기지 않음)', K.KINDS.filter(k => k.href).length === 0 && K.kindOk('bld') && K.kindOk('land'));
 check('전체·상가·건물·토지 보기에 동 요약 넣음(bShow·kInView)', /const bShow = \(\) =>/.test(map) && /if \(bShow\(\)\) \{ const bp = bPad\(bb\); for \(const g in BF\)/.test(map));
 check('검색: 상가·건물·토지 찾기(bldSearch) → 누르면 그 동으로 이동·카드', /const bq = bldSearch\(q\), bh = bldRows\(bq\)/.test(map) && /button\[data-bk\][\s\S]{0,400}MAP\.setView\(it\.lat, it\.lng, 15\); openBldCard\(it, q\)/.test(map));
@@ -163,7 +163,7 @@ check('상가·건물·토지만 볼 때는 아파트 시·도·구 파일을 �
   const ES = MB.estItems(de, '11680');
   check('통건물 추정 위치: 최근 3년·추정 자리가 있는 거래만(지번·이름 없음)', ES.length === 1 && ES[0].est && ES[0].name === '가동 통건물 거래' && !('jibun' in ES[0]) && ES[0].grade === 1, ES);
   check("위치 추정 말풍선: 금액(신고 실거래) 먼저 · '위치 추정'은 뒤에(금액을 추정한 것처럼 보이지 않게)", MB.valueOf(ES[0], 's').main === BC.shortWon(2000000) + ' · 위치 추정', MB.valueOf(ES[0], 's'));
-  check("카드: '거래 금액 = 국토교통부 신고 실거래 · 계약일'과 '거래 위치 = 공개 자료로 찾은 추정 위치' 두 줄 구분", /\['거래 금액', `<b>\$\{esc\(BC\.won\(d\.amt\)\)\}<\/b><small>국토교통부 신고 실거래 · /.test(map) && /\['거래 위치', `<b>근처 추정 위치<\/b><small>공개 자료\(면적·연도·용도\)로 찾은 추정 위치예요 · /.test(map) && !/실제 건물과 다를 수 있어요|정확한 건물이 아닐 수 있어요|실제와 다를 수 있어요\./.test(map) && /if \(it\.est\) return openEstCard\(it\);/.test(map) && !/추정 · \$\{C\.shortWon/.test(read('assets/map-bld.js')));
+  check("카드: '거래 금액 = 국토교통부 신고 실거래 · 계약일'과 '거래 위치 = 공개 자료로 찾은 추정 위치' 두 줄 구분 · 덧붙임 없음(추정 정도·거래 방식은 아래 칸)", /\['거래 금액', `<b>\$\{esc\(BC\.won\(d\.amt\)\)\}<\/b><small>국토교통부 신고 실거래 · /.test(map) && /\['거래 위치', `<b>근처 추정 위치<\/b><small>공개 자료\(면적·연도·용도\)로 찾은 추정 위치예요<\/small>`\]/.test(map) && /계약<\/small>`\],\n/.test(map) && /\['거래 방식', \[d\.flag & 2/.test(map) && !/실제 건물과 다를 수 있어요|정확한 건물이 아닐 수 있어요|실제와 다를 수 있어요\./.test(map) && /if \(it\.est\) return openEstCard\(it\);/.test(map) && !/추정 · \$\{C\.shortWon/.test(read('assets/map-bld.js')));
   check("'말풍선 숫자 뜻'·범례에도 금액(신고 실거래)·위치(추정) 구분", /금액은 국토교통부 신고 실거래, 위치는 추정 위치인/.test(map) && /= 신고 실거래 금액 · 추정 위치/.test(map));
   check('위치 추정 거래는 다른 건물과 묶지도 묶이지도 않게 따로 놓고, 막히면 조금 비켜서', /const bz = kitems\.filter\(x => x\.d\.zone \|\| x\.d\.est\)/.test(map) && /es = djc\.filter\(c => c\.d && c\.d\.est\)/.test(map) && /!zb\.includes\(c\) && !es\.includes\(c\)/.test(map));
   check('지도: 확대 16부터 점선 추정 자리(est 클래스)', /BF\[g\]\.items\.est/.test(map) && /\(it\.est \? ' est' : ''\)/.test(map) && /\.jm-b\.kd\.est\{/.test(map));
@@ -182,6 +182,16 @@ check('상가·건물·토지만 볼 때는 아파트 시·도·구 파일을 �
   check('지도·상가·건물 지도·내 비서가 같은 함수로 이어 붙임', /BCX\.withRecent\(doc, g, window\.JDJ_TLIST\)/.test(map) && /BC\.withRecent\(doc, g, window\.JDJ_TLIST\)/.test(bm) && /C\.withRecent\(doc0, code, TLX\)/.test(read('assets/asst-tool-comm.js')));
   check('거래 목록: 구분상가 지번 공개(통건물·공장·토지·단독은 계속 가림)', /const HIDEJ = \{ house: 1, hrent: 1, bldg: 1, indu: 1, land: 1 \}/.test(read('assets/trade-list.js')));
   check('단독 동 요약: 3년 가운데값 옆에 같은 기간 건수(n36) · 실제 마지막 계약일(tl)', /최근 3년 매매 가운데값\(건물 전체 값\$\{e\.n36 \?/.test(map) && !/최근 3년 매매 가운데값\(건물 전체 값\) · 최근 1년/.test(map) && /it\.tl \? ymdK\(it\.tl\) \+ ' 계약분'/.test(map) && /tl: doc\.tl \|\| ''/.test(read('assets/map-kinds.js')));
+}
+{ /* 지분 거래(12/26 08:18): 3.3㎡당 가운데값엔 산 몫 면적(토지·통건물 대지)만 넣고, 총액 가운데값은 늘 뺌 */
+  const r = (amt, up, share, k) => Object.assign({ date: 20261101, amt, up, share }, k ? { k } : {});
+  const land = MB.listSum([r(1e5, 1000, 0), r(9e4, 1100, 0), r(8e4, 900, 0), r(2e4, 700, 1), r(1e4, 600, 1)]);
+  check('땅 목록: 3.3㎡당에 지분 2건 포함(5건), 총액은 3건', land.un === 5 && land.ush === 2 && land.mn === 3 && land.upm === BC.median([1000, 1100, 900, 700, 600]) && land.med === 90000, land);
+  const shop = MB.listSum([r(1e5, 1000, 0, 'c'), r(9e4, 1100, 0, 'c'), r(8e4, 900, 0, 'c'), r(2e4, 700, 1, 'c')]);
+  check('구분상가 목록: 전용 3.3㎡당에 지분 거래 뺌', shop.un === 3 && shop.ush === 0 && shop.upm === 1000, shop);
+  const bl = MB.listSum([r(1e5, 1000, 0, 'g'), r(9e4, 1100, 0, 'g'), r(2e4, 700, 1, 'g')]);
+  check('통건물 목록: 대지 3.3㎡당에 지분 포함(3건이면 값 냄)', bl.un === 3 && bl.ush === 1 && bl.upm === 1000 && bl.med == null, bl);
+  check('5건 미만 참고용 문구(bldmap-core fewNote)', BC.fewNote(3) === '3건 기준이라 참고용이에요' && BC.fewNote(0) === '' && BC.fewNote(12) === '');
 }
 console.log(`지도 상가·건물·토지 찾기·동 요약: ${pass}개 통과, ${fail}개 실패`);
 process.exit(fail ? 1 : 0);
