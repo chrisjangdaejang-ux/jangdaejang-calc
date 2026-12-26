@@ -1542,6 +1542,8 @@
     if (rvr) { const v = rvr.r.value; msg.hy.tbl = { cap: v.cap || '재건축·재개발 투자 어림 — 추정, 가정은 아래', head: ['항목'].concat(v.cols || []), rows: v.rows, note: v.tnote || '' }; msg.hy.assume = (rvr.r.assume || []).slice(0, 6); }
     /* calc #411(대표 12/20 09:59): 거래 관련 답에는 중간값 하나가 아니라 최근 계약 5건·기간별 거래 수·3.3㎡당·[최근 거래 더 보기] — 도구가 준 표가 있으면 그대로, 없으면 종류·지역이 정해진 도구에서 공개 파일로 만들어 붙임(AI 호출 추가 없음) */
     if (!msg.hy.tradeTables) { const own = (r.results || []).filter(x => x && x.r && x.r.ok && Array.isArray(x.r.tradeTables) && x.r.tradeTables.length).pop(); if (own) msg.hy.tradeTables = own.r.tradeTables; }
+    /* 전세·월세를 물었는데 매매 거래 표만 있으면 붙이지 않음(물은 거래 종류 지키기 — 12/26 P0 은마 전세 질문에 매매 표·매매 16건) */
+    if (Array.isArray(msg.hy.tradeTables) && /^(jeonse|wolse|rent)$/.test(dealOf(t))) { const kept = msg.hy.tradeTables.filter(g => g && /(전세|월세|전월세|보증금)/.test(String(g.cap || '') + ' ' + (g.head || []).join(' '))); msg.hy.tradeTables = kept.length ? kept : null; }
     if (!msg.hy.tradeTables) { const TLx = TLS(), tt = await autoTrades(r.results, E, TLx && TLx.monthsOf ? TLx.monthsOf(t) : 0, t).catch(() => null); if (tt && tt.length) msg.hy.tradeTables = tt; }
     { const lead = siseLead(t, msg.hy, r.results); if (lead) msg.hy.t = lead + '\n\n' + String(msg.hy.t || '').replace(/^\s+/, ''); }
     /* 매도가별 양도세 계산(판 값을 모를 때 — 산 값의 1.2·1.5·2배)은 AI 글과 상관없이 표로(12/26 연속 대화: 계산해 놓고 '비교해 드릴게요'로만 끝나던 것) */
@@ -1816,7 +1818,8 @@
     if (!SISE_Q.test(t) || RANK_Q.test(t) || !hy || !Array.isArray(hy.tradeTables)) return '';
     /* 단지 시세(recent_trades): 첫 줄(head — 지도·내 집과 같은 3개월 값)이 AI 첫 문단에 없으면 그 줄을 맨 앞에(12/26 운영 '춘천 퇴계이안 84㎡ 시세'가 전세 값부터 말하던 것) */
     { const rt = (results || []).filter(x => x && x.tool === 'recent_trades' && x.r && x.r.ok && x.r.value && x.r.value.head).pop();
-      if (rt) { const hd = String(rt.r.value.head), mm = /가운데값 ([\d억,천만 ]+원)/.exec(hd); return mm && String(hd).length < 200 && String(hy.t || '').slice(0, 220).indexOf(mm[1].trim()) < 0 ? hd.replace(/\s*$/, '') + '이에요.' : ''; } }
+      if (rt) { const dl = dealOf(t), v0 = rt.r.value, hd = String(dl === 'jeonse' && v0.jeonseHead ? v0.jeonseHead : dl === 'wolse' && v0.wolseHead ? v0.wolseHead : dl === 'rent' && v0.jeonseHead ? v0.jeonseHead + (v0.wolseHead ? ' / ' + v0.wolseHead.replace(/^\S+\s+\S+\s+/, '') : '') : dl && dl !== 'sale' ? '' : v0.head), mm = /가운데값 ([\d억,천만 ]+원)|(\d+건)/.exec(hd);
+        if (!hd) return ''; return mm && String(hd).length < 300 && String(hy.t || '').slice(0, 220).indexOf(String(mm[1] || mm[2]).trim()) < 0 ? hd.replace(/\s*$/, '') + '이에요.' : ''; } }
     if ((results || []).some(x => x && x.r && x.r.ok && /^(recent_trades|market_lookup|region_lease|danji_compare)$/.test(x.tool) && !(x.tool === 'region_lease' && Array.isArray(x.r.tradeTables)))) return '';   // region_lease 가 매매 거래 표(area_trades)로 바뀐 경우는 첫 문장 고정(12/26 '전주 덕진구 단독주택 시세'가 최근 1개월 값부터 말하던 것)
     const st = hy.tradeTables.find(g => g && /기간별 거래 수/.test(String(g.cap || '')) && Array.isArray(g.rows) && g.rows.length), lt = hy.tradeTables.find(g => g && /최근 계약/.test(String(g.cap || '')) && Array.isArray(g.rows) && g.rows.length);
     if (!st) return '';
@@ -1830,6 +1833,9 @@
       if (r0 && ai > 0) { const mv = mi > 0 ? String(r0[mi]).split('\n')[0] : ''; last = ` · 가장 최근 계약 ${String(r0[0]).split('\n')[0]} ${mi > 0 ? (/없음|전세/.test(mv) ? '전세 ' + String(r0[ai]).split('\n')[0] : `보증금 ${String(r0[ai]).split('\n')[0]} · 월 ${mv}`) : String(r0[ai]).split('\n')[0]}`; } }   // 전월세 줄은 전세·월세를 밝힘(월세 보증금 1,000만 원을 전세처럼 보이던 것)
     return `${scope} ${per[0]}(${per[1] || ''} 계약) ${n(row).toLocaleString('ko-KR')}건 ${what} ${medTxt}${last}이에요.`.replace('( 계약)', '');
   }
+  /** 물은 거래 종류(한 곳에서 판정 — 첫 줄 고정·표 고르기 공통): 'jeonse'|'wolse'|'rent'(전월세)|'sale'|'' (12/26 P0 은마 '요즘 전세 거래 얼마'에 매매 첫 줄이 붙던 것) */
+  function dealOf(t) { const s = String(t || ''), j = /(전세|보증금)/.test(s), w = /(월세|임대료|렌트)/.test(s), sl = /(매매|매수|매도|집값|팔|사려|살\s*때|실거래가)/.test(s);
+    if (/전월세/.test(s) || (j && w)) return 'rent'; if (j && !sl) return 'jeonse'; if (w && !sl) return 'wolse'; return sl ? 'sale' : ''; }
   const JUDGE_Q = /(적당|적정|비싸|비싼\s*(가|건가|편|거)|싸(?:\s*[?？]|게|요|나|ㄴ가|다|지)|싼\s*(가|건가|편|거)|괜찮(은|아|나|을)|살\s*만|사도\s*(돼|될|되|괜찮)|가격\s*(어때|어떤가|어떄)|값\s*어때)/;   // 매물 값이 적당한지 묻는 말
   function create(o) {
     const gw = o.gw, E = o.E;
@@ -2133,7 +2139,7 @@
   }
   const cssOf = () => ((AV() || {}).CSS || '');   // 글 모양(CSS)도 assets/answer-render.js 로(12/22)
 
-  const API = { _groundArgs: groundArgs, saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, cyPre, rsCases, CALC_Q, topicSwitch, cyFacts, cyFix, acqPre, needGate, cyRulesPre, guCode, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades, _gwangjuAsk: gwangjuAsk, _siseLead: siseLead, _ambReply: ambReply, _givenFrom: givenFrom };
+  const API = { _groundArgs: groundArgs, saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, cyPre, rsCases, CALC_Q, topicSwitch, cyFacts, cyFix, acqPre, needGate, cyRulesPre, guCode, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades, _gwangjuAsk: gwangjuAsk, _siseLead: siseLead, _dealOf: dealOf, _ambReply: ambReply, _givenFrom: givenFrom };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);
