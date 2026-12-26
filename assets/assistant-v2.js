@@ -186,7 +186,12 @@
       /* 글과 표는 같은 도구 결과에서(SSOT — 평가 1회차 12/26 '울산 남구 빌라 거래량' 글 33건(trade_volume 달 단위) · 표 22건(거래 목록 날짜 기준)):
          도구가 직접 준 표만 붙이고, 자동 거래 표는 같은 기간 규칙으로 계산하는 시세 도구(market_lookup — 거래 목록과 같은 끝 날·같은 3개월)일 때만 */
       if (!msg.hy.tradeTables && !msg.hy.noAutoTrades && HB && HB.autoTrades && (results || []).some(x => x && x.tool === 'market_lookup' && x.r && x.r.ok)) { const tt = await HB.autoTrades((results || []).filter(x => x && x.tool === 'market_lookup'), E2, 0, t).catch(() => null); if (tt && tt.length) msg.hy.tradeTables = tt; }
-      if (HB && HB.calcViewsOf && HB.CALC_Q && HB.CALC_Q.test(String(t || ''))) { const LOAN_Q = /(대출|한도|LTV|DSR|빌리|빌릴|담보|융자)/i.test(String(t || '')), cv = HB.calcViewsOf((results || []).filter(x => !(x && x.tool === 'region_lease' && !/(수익|월세|임대\s*수입)/.test(String(t || ''))) && !(x && /^(comm_loan|loan_limit)$/.test(x.tool) && !LOAN_Q)));   /* 대출을 묻지 않았으면 대출 카드 안 붙임(운영 v2 12/26 '오피스텔 5% 수익 월세'에 오피스텔 담보대출 카드) */ /* 수익률 예시 카드는 수익률·월세를 물었을 때만(6차 V-R1 '송파구 전세가율'에 수익률 0.8% 카드가 붙던 것) */ const cvR = cardsRel(cv || [], t, msg.hy.t); if (cvR.length) { msg.hy.calcViews = cvR; if (HB.stripCalcDupMd) msg.hy.t = HB.stripCalcDupMd(msg.hy.t, cvR); calcMany(msg); } }
+      /* 계산 카드를 붙이는 때(v1 과 같게 — 12/26 v1·v2 기능 대조): 계산 낱말 · 숫자를 말한 계산 도구(가점·세금·대출) · 비서가 물은 값을 답한 말 · '말고·는?' 짧은 이어 묻기(앞 말이 계산) */
+      const lastU = String((E2 && E2.lastU) || ''), lastB = String((E2 && E2.lastB) || '');
+      const numCalc = /\d/.test(String(t || '')) && (results || []).some(x => x && /^(chungyak|acq_tax|transfer_tax|loan_limit|afford|switch_funds)$/.test(x.tool) && x.r && x.r.ok && (x.r.calcView || (x.r.value && x.r.value.calcView)));
+      const supply = /\d/.test(String(t || '')) && /(알려\s*주|알려주|어떻게\s*되|인가요\s*\?|있으신가요|몇\s*(년|명|개월)|아니라|아니고)/.test(lastB + ' ' + String(t || ''));
+      const calcQ = HB && HB.CALC_Q && (HB.CALC_Q.test(String(t || '')) || numCalc || supply || (String(t || '').length <= 30 && /(말고|는\s*[?？]?$|은\s*[?？]?$|도\s*[?？]?$|어때|바꾸|바꿔)/.test(String(t || '')) && HB.CALC_Q.test(lastU)));
+      if (HB && HB.calcViewsOf && calcQ) { const LOAN_Q = /(대출|한도|LTV|DSR|빌리|빌릴|담보|융자)/i.test(String(t || '')), cv = HB.calcViewsOf((results || []).filter(x => !(x && x.tool === 'region_lease' && !/(수익|월세|임대\s*수입)/.test(String(t || ''))) && !(x && /^(comm_loan|loan_limit)$/.test(x.tool) && !LOAN_Q)));   /* 대출을 묻지 않았으면 대출 카드 안 붙임(운영 v2 12/26 '오피스텔 5% 수익 월세'에 오피스텔 담보대출 카드) */ /* 수익률 예시 카드는 수익률·월세를 물었을 때만(6차 V-R1 '송파구 전세가율'에 수익률 0.8% 카드가 붙던 것) */ const cvR = cardsRel(cv || [], t, msg.hy.t); if (cvR.length) { msg.hy.calcViews = cvR; if (HB.stripCalcDupMd) msg.hy.t = HB.stripCalcDupMd(msg.hy.t, cvR); calcMany(msg); } }
       if (AS && AS.chartsOf) { const ch = AS.chartsOf(results); if (ch && ch.length) msg.hy.charts = ch; }
     }
     let last = null, talkRegion = '';
@@ -572,7 +577,8 @@
         candPut(results);
         last = { key: keyOf(body).slice(0, 40), ctx: [talkRegion ? `대화 지역(가장 최근 도구 지역): ${talkRegion}` : '', candLine(), c0, last && last.ctx0 ? '[그 전 답] ' + last.ctx0 : ''].filter(Boolean).join('\n').slice(0, 2400), ctx0: c0.slice(0, 700) }; }
       const msg = { who: 'bot', hy: { kind: 'ai', v2: 1, t: body, links, asOf, src: src.slice(0, 4), tools: results.map(x => x && x.tool).filter(Boolean).slice(0, 12) } };
-      await views(msg, results, t, EV).catch(() => null);
+      await views(msg, results, t, Object.assign({}, EV, { lastU: uAll.length ? uAll[uAll.length - 1] : '', lastB: (turns.filter(x => x.r === 'b').pop() || {}).t || '' })).catch(() => null);
+      { const V = AVW(); if (V && V.v1extras) { try { V.v1extras(msg, results, t); } catch (e) {} } }   // v1 에만 있던 답 다듬기(참고 칸·단지 비교 표·매도가별 양도세 표·필지 질문·근처 단지 링크)
       /* 답 끝 바로가기(대표 12/26 — 모든 답에 주제 맞는 화면 단추, 지역·단지·면적을 주소에): 도구가 준 링크 뒤에 같은 주제 화면 */
       { const V = AVW(), sc = V && V.shortcuts ? V.shortcuts(results, t, E) : []; const L0 = Array.isArray(msg.hy.links) ? msg.hy.links : [];
         msg.hy.links = L0.concat(sc.filter(l => !L0.some(y => String(y.href).split('#')[0] === String(l.href).split('#')[0]))).slice(0, 6); }
