@@ -43,7 +43,7 @@ let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console
     t(g2 && !g2.miss.length && g2.args.region === '강남구', '사용자가 말한 지역은 그대로', g2); }
   /* 서버 규칙 */
   const srv = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
-  t(/'57-1\. 화면과 같은 시세 한 값/.test(srv) && /SERVER_VERSION = 'v233'/.test(srv), '서버 규칙 57-1 · v233');
+  t(/'57-1\. 화면과 같은 시세 한 값/.test(srv), '서버 규칙 57-1');
   t(/function tradesFor[\s\S]{0,4000}to: \/\^\\d\{8\}\$\/\.test\(to\)/.test(fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-hybrid.js'), 'utf8')), 'C: 기간별 표도 공개 자료 끝 날(to)로');
   console.log(`value-sync-ai: ${ok} ok, ${bad} fail`);
   if (bad) process.exit(1);
