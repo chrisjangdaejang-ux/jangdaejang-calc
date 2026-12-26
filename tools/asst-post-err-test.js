@@ -40,7 +40,13 @@ let ok = 0, bad = 0; const check = (n, c, x) => { if (c) ok++; else { bad++; con
     check("평당 30만 원 → ㎡당 약 9만 원(계산 카드 없이 값만)", cc && cc.r.ok && /㎡당 약 9만 원/.test(cc.r.value.head) && !cc.r.value.calcView, cc && cc.r); }
   { const r = await run3('오년 보유하면 양도세는? 이억에 샀어', [['rule_info', { q: '양평 토지 2억에 사서 5년 보유 후 팔면 양도세는?' }]], [{ r: 'u', t: '양평 토지 평당 얼마야?' }, { r: 'b', t: '양평군 땅…' }]);
     const tt = r.find(x => x.tool === 'transfer_tax' || x.tool === 'rule_info');
-    check('토지 양도세(판 값 모름) → 매도가별 계산 3가지', tt && tt.r && tt.r.value && Array.isArray(tt.r.value.cases) && tt.r.value.cases.length === 3 && tt.r.value.cases[0].salep === 24000, tt && tt.r); }
+    check('토지 양도세(판 값 모름) → 매도가별 계산 3가지', tt && tt.r && tt.r.value && Array.isArray(tt.r.value.cases) && tt.r.value.cases.length === 3 && tt.r.value.cases[0].salep === 24000, tt && tt.r);
+    /* 국세청 기준 손계산(소득세법 제95조 장특 5년 10% · 제103조 기본공제 250만 · 제104조 기본세율/비사업용 +10%p · 지방소득세 10%): 필요경비 추정 1,118만
+       2.4억: 차익 2,882만 → 과표 2,343.8만 × 15% − 126만 = 225.6만 × 1.1 = 248만 / 비사업용 25% → 506만 · 3억: 1,411만 / 2,263만 · 4억: 4,806만 / 6,647만 */
+    const cs = tt && tt.r && tt.r.value && tt.r.value.cases || [], mw = v => Math.round(v);
+    check('토지 양도세 숫자 = 국세청 기준 손계산(사업용 248·1,411·4,806만 / 비사업용 506·2,263·6,647만)', cs.length === 3 && [248, 1411, 4806].every((v, i) => Math.abs(mw(cs[i].tax) - v) <= 1) && [506, 2263, 6647].every((v, i) => Math.abs(mw(cs[i].taxNb) - v) <= 1), cs);
+    check('계산 기준 한 줄(장특 10%·기본공제 250만·지방소득세 포함)', /장기보유특별공제 10%/.test(tt.r.value.cond_note || '') && /기본공제 250만/.test(tt.r.value.cond_note) && /지방소득세/.test(tt.r.value.cond_note), tt.r.value.cond_note);
+    check('놓치기 쉬운 조건(비사업용·농지 자경 감면) 안내', /비사업용/.test(tt.r.value.watch_note || '') && /8년 이상 직접 경작/.test(tt.r.value.watch_note), tt.r.value.watch_note); }
   console.log(`asst-post-err: ${ok} 통과 · ${bad} 실패`);
   if (bad) process.exit(1);
 })();
