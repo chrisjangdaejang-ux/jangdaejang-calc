@@ -528,6 +528,7 @@
             const row = { apt: nm, dong: c0.dong || undefined, area: c0.area, price: c0.price, jeonse: c0.jeonse_med, gap: c0.jeonse_med != null ? c0.price - c0.jeonse_med : undefined, by_own: {} };
             for (const ow of owns) { let x = null; try { x = await T.run({ id: 'v2all', tool: 'closing_costs', args: Object.assign({ price: c0.price, own: ow }, c0.area ? { area: c0.area } : {}, c0.jeonse_med != null ? { jeonse: c0.jeonse_med } : {}, c0.code ? { code: c0.code } : {}) }, EV); } catch (e) { x = null; }
               if (x && x.ok && x.value) row.by_own[ow] = { acq_total: x.value.acq_total, total: x.value.total, cash_with_acq: x.value.cash ? x.value.cash.cash_with_acq : undefined, cash_with_all: x.value.cash ? x.value.cash.cash_with_all : undefined, keep_acq_total: x.value.keep ? x.value.keep.acq_total : undefined, keep_heavy: x.value.keep ? !!x.value.keep.heavy : undefined }; }   // 지금 1채면 일시적 2주택 값 + 기존 집을 계속 가질 때(keep — 중과 여부) 값도
+            { const XC = root.JDJ_XCOST || (typeof require === 'function' ? (() => { try { return require('./asst-tool-costs.js'); } catch (e) { return null; } })() : null); const rk = XC && XC.jeonseRisk && row.jeonse != null ? XC.jeonseRisk(row.price, row.jeonse) : null; if (rk) row.risk = rk; }
             rows.push(row); }
           const wn = v => { const m = Math.round(+v || 0), e = Math.floor(Math.abs(m) / 1e4), r0 = Math.abs(m) % 1e4, sg = m < 0 ? '-' : ''; return !m ? '0원' : sg + (e && r0 ? `${e}억 ${r0.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r0.toLocaleString('ko-KR')}만 원`); };
           const noJ = rows.filter(r => r.jeonse == null).length;
@@ -539,6 +540,9 @@
           const o1 = owns[0];
           r0.tbl = { cap: `후보 ${rows.length}곳 전세 끼고 필요한 돈 — ${OWN_KO[o1]}${owns.length > 1 ? ' 기준(다른 경우는 위 글)' : ''}`, head: ['단지', '매매', '신규 전세', '갭', '갭+취득세', '부대비용까지'],
             rows: rows.map(r => { const b = r.by_own[o1] || {}; return [r.apt, wn(r.price), r.jeonse != null ? wn(r.jeonse) : '대표값 없음', r.gap != null ? wn(r.gap) : '-', b.cash_with_acq != null ? wn(b.cash_with_acq) : (b.acq_total != null ? `취득세 ${wn(b.acq_total)}` : '-'), b.cash_with_all != null ? wn(b.cash_with_all) : (b.total != null ? `부대비용 ${wn(b.total)}` : '-')]; }) };
+          /* 깡통전세 위험 신호(메인 12/26): 갭 0 이하·전세가율 90% 이상 후보는 표에 '위험' 표시 + 첫머리 안내 + 전세 안전 점검 화면 */
+          { const rr = rows.filter(r => r.risk); if (rr.length) { r0.value.risk = { level: rr.some(r => r.risk.level === 'over') ? 'over' : 'high', say: `후보 중 ${rr.slice(0, 4).map(r => `${r.apt}(전세가율 ${r.risk.ratio}%)`).join('·')}${rr.length > 4 ? ` 등 ${rr.length}곳` : ''}은 전세가가 매매가에 가깝거나 넘어 집값이 조금만 내려도 보증금을 돌려주기 어려울 수 있어요 — 깡통전세 위험 신호예요`, use: rr[0].risk.use };
+            r0.links = [rr[0].risk.link]; if (r0.tbl) r0.tbl.rows = r0.tbl.rows.map((x, i) => rows[i] && rows[i].risk ? [x[0], x[1], x[2], `${x[3]} (깡통전세 위험)`].concat(x.slice(4)) : x); } }
           used0.closing_costs = (used0.closing_costs || 0);   // 묶음 계산은 한 번으로 셈
           used.push({ tool: name, args: { all: 'y', own: args.own }, r: r0 }); return r0;
         }
@@ -597,7 +601,10 @@
       /* 자기모순 검사(대표 12/26 공통 규칙 1 — '오 억 대전 투자': 후보 표를 보여 주고 '실거래 자료를 확인할 수 없어 추천하지 않을게요'): 이번 도구 결과에 자료(후보·표·값)가 있으면
          '자료를 확인할 수 없다·찾지 못했다·추천하지 않겠다' 문장은 빼고 내보냄(그 문장만 — 숫자·표는 그대로) */
       const hasData = (r.results || used).some(x => x && x.r && x.r.ok && x.r.value && ((Array.isArray(x.r.value.items) && x.r.value.items.length) || (Array.isArray(x.r.value.rows) && x.r.value.rows.length) || x.r.tbl || (Array.isArray(x.r.tradeTables) && x.r.tradeTables.length) || x.r.value.head));
-      const body = denyStrip(tidy(r.text), hasData);
+      let body = denyStrip(tidy(r.text), hasData);
+      /* 깡통전세 위험 신호는 답 첫머리에(메인 12/26 — 구미 갭 −1,000만 원을 '자기자금이 들지 않는 구조'처럼 쓰던 것): 도구 결과 risk 가 있고 AI 첫 문단에 위험 안내가 없으면 그 말을 맨 앞에 */
+      { const rk = (r.results || used).map(x => x && x.r && x.r.ok !== undefined && x.r.value && x.r.value.risk).filter(Boolean)[0];
+        if (rk && rk.say && !/(깡통|보증금을\s*돌려\s*주기\s*어려|역전세)/.test(String(body).split(/\n\s*\n/)[0] || '')) body = `**${rk.say}**\n\n` + body; }
       /* 기준일(평가 2회차 12/26 — 답에 '기준 2026-12-26'(오늘)만 적고 자료 마지막 계약일 12.21 을 적지 않던 것): 자료 기준일(계약·실거래·자료 날짜)이 있으면 오늘 날짜뿐인 기준은 뺌 */
       const asOf0 = uniq([].concat(...rs.filter(x => x.ok).map(x => [].concat(x.asOf || [])))).map(String), today0 = String(E.today || ''), isToday = x => { const y = x.replace(/[^\d]/g, ''); return !!today0 && (y === today0.replace(/-/g, '') || /^(기준\s*)?\d{4}-\d{2}-\d{2}(\s*기준)?$/.test(x.trim()) && x.indexOf(today0) >= 0); };
       const asOf = (asOf0.some(x => /(계약|실거래|자료\s|공시|발표|분기)/.test(x)) ? asOf0.filter(x => !isToday(x)) : asOf0).slice(0, 4);

@@ -55,11 +55,13 @@
     const cashOver = JO ? { jeonse: JO, gap: a.price - JO, over: 1, acq_total: acqW == null ? undefined : man(acqW), cash_with_acq: acqW == null ? undefined : man(acqW), cash_with_all: man(r.total),
       label_gap: '갭(매매가 − 전세) — 0 이하', label_with_acq: '전세가 매매가 이상이라 갭 없이 취득세(지방교육세 등 포함)만', label_with_all: '취득세 + 중개보수·인지세·등기·법무사(국민주택채권 제외)',
       note: `전세(${won(JO)})가 매매가(${won(a.price)}) 이상이라 갭은 ${won(Math.abs(a.price - JO))} 마이너스예요 — 전세를 끼면 현금은 취득세·부대비용 정도지만, 보증금이 집값보다 커서 세입자 보증금 반환(역전세)·보증보험 가입 거절 위험이 커요. 실제 승계 보증금·선순위 권리를 꼭 확인하세요` } : null;
-    return { ok: true, value: { side, own_assumed: ownAsm ? '무주택(말씀하지 않아 가정)' : undefined, acq_if_have_home: alt2 || undefined, apt: a.apt ? String(a.apt).slice(0, 30) : undefined, area: +a.area > 0 ? +a.area : undefined, price: a.price, acq_total: acqW == null ? undefined : man(acqW), cash: cash || undefined, cash_over: cashOver || undefined, total: man(r.total), total_won: r.total, lo_won: r.lo, hi_won: r.hi, missing: r.missing, acq_rate: r.acq.rate, items: r.items.map(x => ({ name: x.name, won: x.v, lo_won: x.lo, hi_won: x.hi, note: x.note })), input: { metro, regulated, large: o.large }, temp_two: a.own === 'one' ? '지금 1채 → 일시적 2주택(기존 집을 기한 안에 팔 조건) 세율로 계산 — 기존 집을 계속 가지면 keep 값' : undefined, keep: keep || undefined },
+    const out0 = { ok: true, value: { side, own_assumed: ownAsm ? '무주택(말씀하지 않아 가정)' : undefined, acq_if_have_home: alt2 || undefined, apt: a.apt ? String(a.apt).slice(0, 30) : undefined, area: +a.area > 0 ? +a.area : undefined, price: a.price, acq_total: acqW == null ? undefined : man(acqW), cash: cash || undefined, cash_over: cashOver || undefined, risk: jeonseRisk(a.price, a.jeonse) || undefined, total: man(r.total), total_won: r.total, lo_won: r.lo, hi_won: r.hi, missing: r.missing, acq_rate: r.acq.rate, items: r.items.map(x => ({ name: x.name, won: x.v, lo_won: x.lo, hi_won: x.hi, note: x.note })), input: { metro, regulated, large: o.large }, temp_two: a.own === 'one' ? '지금 1채 → 일시적 2주택(기존 집을 기한 안에 팔 조건) 세율로 계산 — 기존 집을 계속 가지면 keep 값' : undefined, keep: keep || undefined },
       basis: (cash ? [`${a.apt ? String(a.apt).slice(0, 30) + ' ' : ''}매매가 ${won(a.price)} − 전세 ${won(J)} = ${won(a.price - J)}${cash.cash_with_acq != null ? ` · + 취득세 ${won(cash.acq_total)} = ${won(cash.cash_with_acq)}` : ''} · 부대비용 전체 더하면 ${won(cash.cash_with_all)}`] : []).concat(r.items.map(x => `${x.name} ${x.v == null ? '계산 전' : wonW(x.v)} — ${x.note}`)).slice(0, 7),
       asOf: `규칙 확인일 ${C.CHECKED}`,
       assume: [ownAsm ? `집 수를 말씀하지 않아 무주택으로 보고(생애최초 감면은 빼고) 계산했어요${alt2 ? (acqW != null && alt2.acq_total === man(acqW) ? ' — 이미 집이 1채 있어도 이 집은 취득세가 같아요(규제지역 아님)' : ` — 이미 집이 1채 있고 계속 가지면 취득세 ${won(alt2.acq_total)}(세율 ${Math.round(alt2.rate * 10000) / 100}%${alt2.heavy ? ' 중과' : ''})라 필요한 현금이 달라져요`) : ''}` : '', a.own === 'one' ? `지금 집 1채 있는 상태에서 사면 일시적 2주택(기존 집을 기한 안에 팔 조건)으로 보고 1주택 세율로 계산했어요${keep ? ` — 기존 집을 계속 가지면 취득세 ${wonW(keep.acq_total_won)}(세율 ${Math.round(keep.rate * 10000) / 100}%${keep.heavy ? ' 중과' : ''})` : ''}` : '', a.metro == null && !a.code ? '집이 서울·광역시에 있다고 보고 국민주택채권 비율을 골랐어요(화면 기본값)' : '', r.missing.length ? `${r.missing.join('·')}은(는) 합계에 넣지 않았어요(공시가격·그날 채권 할인율을 주면 계산)` : '', a.self === 'y' ? '' : '법무사 보수는 보수기준 최대 금액이에요 — 직접 등기하면 0원'].filter(Boolean),
       src: Object.keys(C.SRC).filter(k => ['acq', 'broker', 'stamp', 'bond', 'reg', 'scr'].indexOf(k) >= 0).map(k => ({ t: C.SRC[k].nm, url: C.SRC[k].url || '' })), screen: 'tax/cost/' };
+    if (out0.value && out0.value.risk) out0.links = [].concat(out0.links || [], [RISK_LINK]);   // 깡통전세 위험이면 전세 안전 점검 화면
+    return out0;
   }
 
   /* ---------- 대출 갈아타기(대환) 손익 ---------- */
@@ -113,7 +115,17 @@
       args: { dep: { type: 'money', req: 1 }, type: { type: 'enum', opts: ['apt', 'offi', 'villa', 'house', 'dandok', 'dagagu'] }, senior: { type: 'int', min: 0, max: 9999999 }, pub: { type: 'money' }, kb: { type: 'money' }, code: { type: 'code' }, metro: { type: 'enum', opts: ['y', 'n'] }, months: { type: 'int', min: 1, max: 120 }, disc: { type: 'int', min: 0, max: 1, dec: 1 } },
       run: hugCheck }
   };
-  const API = { DEFS, closingCosts, refiCalc, hugCheck };
+  /* 깡통전세 위험 신호(메인 12/26 — 구미 진평미래타운 갭 −1,000만 원을 '돈이 남는다'처럼 보이게 둔 것): 갭 0 이하 또는 전세가율 90% 이상이면 첫머리 안내 + 전세 안전 점검 화면.
+     투자 매력(돈이 남음·소액 투자)처럼 말하지 않게. 만 원 */
+  const RISK_LINK = { t: '전세 안전 점검', href: 'jeonse/safety/' };
+  function jeonseRisk(price, jeonse) {
+    const p = +price, j = +jeonse; if (!(p > 0) || !(j > 0)) return null;
+    const ratio = Math.round(j / p * 1000) / 10; if (j < p && ratio < 90) return null;
+    const say = j >= p ? `전세가(${won(j)})가 매매가(${won(p)}) 이상이라(전세가율 ${ratio}%) 집값이 조금만 내려도 보증금을 돌려주기 어려울 수 있어요 — 깡통전세 위험 신호예요`
+      : `전세가율이 ${ratio}%(전세 ${won(j)} · 매매 ${won(p)})로 높아 집값이 조금만 내려도 보증금을 돌려주기 어려울 수 있어요 — 깡통전세 위험 신호예요`;
+    return { level: j >= p ? 'over' : 'high', ratio, say, use: '이 말을 답 첫머리에 그대로 쓰고, 갭이 작거나 마이너스인 것을 돈이 남는다·소액 투자 기회처럼 말하지 마세요. 전세 안전 점검 화면을 함께 안내하세요', link: RISK_LINK };
+  }
+  const API = { DEFS, closingCosts, refiCalc, hugCheck, jeonseRisk, RISK_LINK };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_XCOST = API;
 })(typeof window !== 'undefined' ? window : globalThis);

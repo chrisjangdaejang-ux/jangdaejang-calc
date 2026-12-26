@@ -1499,9 +1499,9 @@
   TOOLS.closing_costs.cases = async (args, ctx) => {   // 부대비용: 집 수(own)를 모르면 없음·1채·2채 이상 모두
     const cases = [];
     for (const ow of ['none', 'one', 'multi']) { let x = null; try { x = await ctx.run('closing_costs', Object.assign({}, args, { own: ow })); } catch (e) { x = null; }
-      if (x && x.ok && x.value) cases.push({ own: ow, own_ko: { none: '지금 집 없음', one: '지금 1채(일시적 2주택)', multi: '지금 2채 이상' }[ow], acq_total: x.value.acq_total, total: x.value.total, cash_with_acq: x.value.cash ? x.value.cash.cash_with_acq : undefined, cash_with_all: x.value.cash ? x.value.cash.cash_with_all : undefined, gap: x.value.cash ? x.value.cash.gap : undefined, over_gap: x.value.cash_over ? x.value.cash_over.gap : undefined, over_note: x.value.cash_over ? x.value.cash_over.note : undefined }); }
+      if (x && x.ok && x.value) cases.push({ own: ow, own_ko: { none: '지금 집 없음', one: '지금 1채(일시적 2주택)', multi: '지금 2채 이상' }[ow], acq_total: x.value.acq_total, total: x.value.total, cash_with_acq: x.value.cash ? x.value.cash.cash_with_acq : undefined, cash_with_all: x.value.cash ? x.value.cash.cash_with_all : undefined, gap: x.value.cash ? x.value.cash.gap : undefined, over_gap: x.value.cash_over ? x.value.cash_over.gap : undefined, over_note: x.value.cash_over ? x.value.cash_over.note : undefined, risk: x.value.risk || undefined }); }
     return { ok: false, why: 'need', need: ['own'], ask: { t: '지금 집이 몇 채인지(없음·1채·2채 이상) 알려 주시면 정확히 계산해요', why: '이걸 여쭤보는 이유: 생애 첫 집 감면·2주택 이상 중과로 취득세가 수백만~수천만 원 달라져요' },
-      value: cases.length ? { apt: args.apt, cases, msg: '집 수를 모르니 경우별 계산(cases)을 표로 먼저 보여 주고 어느 경우인지 물으세요 — 한 경우를 골라 결론 내지 마세요' } : undefined,
+      value: cases.length ? Object.assign({ apt: args.apt, cases, msg: '집 수를 모르니 경우별 계산(cases)을 표로 먼저 보여 주고 어느 경우인지 물으세요 — 한 경우를 골라 결론 내지 마세요' }, cases[0].risk ? { risk: cases[0].risk } : {}) : undefined, links: cases.length && cases[0].risk ? [cases[0].risk.link] : undefined,
       basis: cases.map(x => `${args.apt ? args.apt + ' ' : ''}${x.own_ko}: 취득세 ${won(x.acq_total)}${x.cash_with_acq != null ? ` · 전세 끼고 취득세까지 ${won(x.cash_with_acq)}` : ''} · 부대비용 합계 ${won(x.total)}`) };
   };
   TOOLS.transfer_tax.cases = async (args, ctx, c) => {   // 양도세: 판 값을 모르면 산 값의 1.2·1.5·2배(산 날이 없으면 'N년 보유'로 오늘에서 N년 전)
