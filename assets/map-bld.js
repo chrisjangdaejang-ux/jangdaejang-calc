@@ -157,6 +157,7 @@
     const p = new URLSearchParams(); p.set('k', it.kind === 'land' ? 'land' : 'bld'); p.set('g', it.code); if (!(it.kind === 'bld' && /[읍면]$/.test(it.dong) && it.list && it.list.some(d => d.ri))) p.set('sel', it.code + '|' + it.dong);   // 리를 묶은 읍·면은 그 지도에서 리마다 따로라 동 고르기 없이 그 자리로
     if (q && q.use && it.kind === 'bld') p.set('us', q.use);
     if (q && q.ty && it.kind === 'bld') p.set('ty', q.ty);
+    if (q && q.xi && it.kind === 'bld') p.set('xi', '1');
     if (q && q.jimok && it.kind === 'land') p.set('jm', q.jimok);
     p.set('lat', it.lat.toFixed(4)); p.set('lng', it.lng.toFixed(4)); p.set('z', '15');
     return p.toString();
@@ -170,11 +171,13 @@
   /** 기간 시작(YYYYMMDD 숫자): 끝 날짜(YYYYMMDD 또는 YYYYMM) 포함 최근 y년 — 상가·건물 지도와 같은 계산(끝 달 포함 12×y 달) */
   function sinceOf(end, y) { const e = String(end || ''); return B().since(e.slice(0, 6), y); }
   /** 상가·건물 동 목록 → [{k:'c'|'g', date, type, use, zone, area, land, floor, amt, um(㎡당 만원), up(3.3㎡당), share, direct, ind}] 최근 순 */
+  /** 종류 조건 하나 — c 구분상가·사무실 · g 통건물(둘 다 공장·창고 자료 줄 빼고) · f 공장·창고(엔진 표시 비트 4) · '' 모두. 지도 칩·동 카드 목록·상세 링크가 같은 조건(12/26 #797 QA) */
+  const tyOk = (C, d, ty) => !ty ? true : ty === 'f' ? C.isInd(d) : (d.k === ty && !C.isInd(d));
   function bldList(doc, dong, years, opt) {
     opt = opt || {}; if (!doc) return [];
     const C = B(), t0 = sinceOf(doc.to, years || YR), f = String(dong || '');
     const same = d => d.dong === f || (RI.test(d.dong) && d.dong.split(' ')[0] === f);
-    return C.decode(doc).filter(d => same(d) && d.date >= t0 && (opt.share !== false || C.plain(d)) && (!opt.ty || d.k === opt.ty))
+    return C.decode(doc).filter(d => same(d) && d.date >= t0 && (opt.share !== false || C.plain(d)) && tyOk(C, d, opt.ty))
       .map(d => { const a = d.k === 'g' ? d.land : d.area, um = a > 0 && d.amt > 0 ? d.amt / a : null, bm = d.k === 'g' && d.area > 0 && d.amt > 0 ? d.amt / d.area : null;
         return { k: d.k, date: d.date, type: C.TYPES[d.k].short, use: d.use || '', zone: d.zone || '', area: d.area, land: d.land, floor: d.floor, amt: d.amt,
           um, up: um == null ? null : um * PY, bup: bm == null ? null : bm * PY, share: !!(d.flag & 2), direct: !!(d.flag & 1), ind: C.isInd(d), ri: d.dong !== f ? d.dong.split(' ').slice(1).join(' ') : '' }; })

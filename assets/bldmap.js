@@ -374,7 +374,7 @@ body.bm .mwrap{background:#EEF1F4}
     // 구 단위 줌에서는 기존 가시성 유지, 개별 핀은 아래 화면 경계 검사 유지.
     return Object.keys(entries).filter(g => { const c = gCenter(g); return (minDeg > 0 && selected === g) || (c && inB(b, c, pad, minDeg)); });
   }
-  const fopt = () => ({ types: S.types, years: S.yr, price: S.pr, area: S.ar, use: S.us, basis: S.bs, to: (IDX && IDX.to) || '' });
+  const fopt = () => ({ types: S.types, xi: !!S.xi, years: S.yr, price: S.pr, area: S.ar, use: S.us, basis: S.bs, to: (IDX && IDX.to) || '' });
   /* 기간 0 = 최근 3개월(적으면 1년): 시·군·구 마지막 계약일부터 동마다 3개월 가운데값 거래가 5건이면 3개월, 아니면 1년(bldmap-core recentDeals — 지도 동 말풍선·내 비서와 같은 규칙) */
   const RD = new Map();
   function recentOf(g) {
@@ -597,12 +597,13 @@ body.bm .mwrap{background:#EEF1F4}
   function bindShell() {
     $('bmR1').addEventListener('click', e => {
       const lb = e.target.closest('#bmLb button'); if (lb) { S.lb = lb.dataset.v; controls(); render(); if (CARD) openCard(CARD); saveUrl(); return; }
-      const ty = e.target.closest('[data-ty]'); if (ty) { const k = ty.dataset.ty; S.types[k] = !S.types[k]; if (!S.types.c && !S.types.g) S.types[k === 'c' ? 'g' : 'c'] = true; controls(); legend(); render(); if (CARD) openCard(CARD); saveUrl(); }
+      const ty = e.target.closest('[data-ty]'); if (ty) { const k = ty.dataset.ty; S.types[k] = !S.types[k]; S.xi = false;   // 종류를 직접 바꾸면 지도에서 넘어온 '공장·창고 빼기'(xi)도 풂
+        if (!S.types.c && !S.types.g) S.types[k === 'c' ? 'g' : 'c'] = true; controls(); legend(); render(); if (CARD) openCard(CARD); saveUrl(); }
     });
     $('fil').addEventListener('click', e => { const bs = e.target.closest('#bmBs button'); if (bs) { S.bs = bs.dataset.v; controls(); render(); if (CARD) openCard(CARD); saveUrl(); } });
     $('fil').addEventListener('change', e => {
       const t = e.target, v = t.value;
-      if (t.id === 'bmYr') S.yr = v === '0' && !LAND() ? 0 : (+v || BC.defYr(S.k)); else if (t.id === 'bmPr') S.pr = v; else if (t.id === 'bmAr') S.ar = v; else if (t.id === 'bmUs') S.us = v; else if (t.id === 'bmJm') S.jm = v; else return;
+      if (t.id === 'bmYr') S.yr = v === '0' && !LAND() ? 0 : (+v || BC.defYr(S.k)); else if (t.id === 'bmPr') S.pr = v; else if (t.id === 'bmAr') S.ar = v; else if (t.id === 'bmUs') { S.us = v; S.xi = false; } else if (t.id === 'bmJm') S.jm = v; else return;
       controls(); render(); if (CARD) openCard(CARD); saveUrl();
     });
     $('zin').onclick = () => MAP && MAP.zoomBy(1); $('zout').onclick = () => MAP && MAP.zoomBy(-1);

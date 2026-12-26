@@ -2325,7 +2325,9 @@ function openBldCard(it, q){
   const BC = window.JDJ_BMAPC, t = KTAG(it.kind), sdn = (IX.sido.find(s => s.id === sdOfCode(it.code)) || {}).short || '', gname = sggName(it.code) || (BIX && BIX.sgg && BIX.sgg[it.code] || {}).n || '';
   const ix = BIX && typeof BIX === 'object' ? BIX : null, cond = q ? MB.condText(q) : '';
   let rows = [], acts = '', src = '';
-  const detail = JB.SITE + 'map/?' + MB.detailQuery(it, q);
+  /* 지도에서 고른 상가·건물 칩(BTY)을 상세 지도 링크·거래 목록에 그대로(12/26 #797 QA — 통건물을 골랐는데 상세·목록이 전체로 열리던 것) */
+  const bq = it.kind === 'bld' && BTY ? (BTY === 'f' ? { use: 'f' } : { ty: BTY, xi: 1 }) : null;
+  const detail = JB.SITE + 'map/?' + MB.detailQuery(it, Object.assign({}, bq || {}, q || {}));
   const dl = v => BC.fmtDate(v);
   if (it.kind === 'bld') {
     /* 기간 하나 규칙(12/26 — bldmap-core recent): 값은 시·군·구 마지막 계약일부터 최근 3개월(가운데값 거래 5건부터), 모자라면 최근 1년. 3년은 건수·흐름만 */
@@ -2358,7 +2360,7 @@ function openBldCard(it, q){
     <div class="acts" style="grid-template-columns:1fr">${acts}</div>
     <p class="note">${src}</p>`;
   showSheet();
-  BL = { it, y: MB.YR, share: true, ty: q && q.ty ? q.ty : '', jm: q && q.jimok ? q.jimok : '', shown: 20, land: null, err: false };
+  BL = { it, y: MB.YR, share: true, ty: q && q.ty ? q.ty : (it.kind === 'bld' ? BTY : ''), jm: q && q.jimok ? q.jimok : '', shown: 20, land: null, err: false };
   blDraw();
   if (it.kind === 'bld') { cEnsure([it.code]); cbDraw(); }
   if (it.kind === 'land') { const lp = ltEnsure(it.code); lrDraw(it); if (lp && lp.then) lp.then(() => { if (KSEL === it) lrDraw(it); }); }
@@ -2395,7 +2397,7 @@ function blDraw(){
   const L = blRows(), BC = window.JDJ_BMAPC;
   const chip = (a, v, cur, txt) => `<button type="button" class="chip${cur === v ? ' on' : ''}" data-${a}="${esc(v)}" aria-pressed="${cur === v}">${esc(txt)}</button>`;
   const kinds = land ? [['', '모든 지목']].concat(Object.keys(it.pj || {}).sort((a, b) => (it.pj[b][0] || 0) - (it.pj[a][0] || 0)).slice(0, 4).map(j => [j, j]))
-    : [['', '모두'], ['c', '구분상가·사무실'], ['g', '통건물']];
+    : [['', '모두'], ['c', '구분상가·사무실'], ['g', '통건물'], ['f', '공장·창고']];
   let h = `<h3 class="bl-h">거래 목록 <small>최근 순 · 한 건씩</small></h3>
     <div class="bl-ctl"><div role="group" aria-label="기간">${[1, 3, 5].map(y => chip('bly', String(y), String(BL.y), `최근 ${y}년`)).join('')}</div>
     <div role="group" aria-label="${land ? '지목' : '종류'}">${kinds.map(([v, tx]) => chip(land ? 'blj' : 'blt', v, land ? BL.jm : BL.ty, tx)).join('')}</div>
@@ -2414,6 +2416,7 @@ function blDraw(){
 let CBN = 8;
 function cbDraw(){
   const el = $('cbBox'), CB = window.JDJ_CBLD; if (!el || !BL || !CB || BL.it.kind !== 'bld') return;
+  if (BTY && BTY !== 'c') { el.innerHTML = ''; return; }   // 통건물·공장·창고를 고르면 구분상가 건물별 칸은 숨김(같은 종류 조건)
   const it = BL.it, cf = CF[it.code];
   if (!cf || cf.st === 'wait') { el.innerHTML = '<h3 class="bl-h">구분상가 건물별 <small>지번 공개 · 불러오는 중이에요…</small></h3>'; return; }
   const L = (cf.items || []).filter(b => b.dong === it.dong || b.dong.split(' ')[0] === it.dong);
