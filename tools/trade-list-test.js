@@ -197,7 +197,7 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
     const r = await AT.TOOLS.recent_trades.run({ danji: { code: '11680', dong: '역삼동', apt: '테스트아파트', jibun: '700' } }, { loadUnits: async () => [u], M, A, months, dataAt: '2026-12-19' }).catch(e => ({ err: e.message }));
     assert(r && r.ok, JSON.stringify(r).slice(0, 200)); assert(Array.isArray(r.tradeTables) && r.tradeTables.length === 2);
     assert.equal(r.tradeTables[1].rows.length, 5); assert(r.tradeTables[1].cap.includes('84㎡대 아파트'));
-    assert(/^trades\/\?k=apt&g=11680&d=.+&n=.+&a=84-85&from=\d{8}$/.test(r.tradeTables[1].href), r.tradeTables[1].href);
+    assert(/^trades\/\?k=apt&g=11680&d=.+&n=.+&a=84-85&from=\d{8}(&to=\d{8})?$/.test(r.tradeTables[1].href), r.tradeTables[1].href);
   });
   await check('공용 전체 목록 화면: 같은 모듈·거르기 칸·50건씩·휴대폰 카드형·비서 주소 직접 링크 없음', () => {
     const f = fs.readFileSync(path.join(__dirname, '../trades/index.html'), 'utf8');

@@ -18,6 +18,13 @@ let ok = 0, bad = 0; const check = (n, c, x) => { if (c) ok++; else { bad++; con
   check("'**A31** 0.05:1, **A34**' 굵은 글씨로", A.md('- **고덕엘리스트 A31** 0.05:1, **A34** 0.08:1', e) === '<ul><li><b>고덕엘리스트 A31</b> 0.05:1, <b>A34</b> 0.08:1</li></ul>', A.md('- **고덕엘리스트 A31** 0.05:1, **A34** 0.08:1', e));
   check("'**7.88:1**, **0.05:1**' 굵은 글씨로", !/＊/.test(A.md('경쟁률은 **7.88:1**, **0.05:1**이에요', e)));
   check("가린 지번 '구로동 7**'은 전각 별표", /7＊＊/.test(A.md('구로동 7** 1.4억', e)) && /<b>구로동 7＊＊<\/b>/.test(A.md('**구로동 7**** 1.4억', e)));
+  /* 빌라 질문에 비주거 담보대출 도구(comm_loan)를 부르면 막음(12/26 '강서 가양 빌라'에 '오피스텔 담보대출 일반 범위' 카드) — 상가 질문은 그대로 */
+  const gw2 = q => ({ cfg: gw.cfg, adapter: gw.adapter, state: gw.state, chat: async (req, cb) => { const r = await cb('comm_loan', { price: 30000, kind: 'offi' }); return { ok: true, text: '답', results: [{ tool: 'comm_loan', args: { price: 30000, kind: 'offi' }, r }], won: 1, rounds: 1 }; } });
+  for (const [q, blocked] of [['강서구 가양동 빌라 3억이면 대출 얼마 나와?', true], ['강남 상가 3억 대출 얼마 나와?', false]]) {
+    const o2 = await HYB.create({ gw: gw2(q), E }).handle(q, null, { live: true, first: 1, turns: [], users: [], noPre: 1 }).catch(e => ({ err: String(e) }));
+    const rr = o2 && o2.trace && Array.isArray(o2.trace.res) ? o2.trace.res.find(x => x.tool === 'comm_loan') : null;
+    check(`${q} → ${blocked ? '비주거 대출 도구 막음' : '그대로'}`, rr && (blocked ? rr.r.why === 'wrong_kind' : rr.r.why !== 'wrong_kind'), rr && rr.r);
+  }
   console.log(`asst-post-err: ${ok} 통과 · ${bad} 실패`);
   if (bad) process.exit(1);
 })();
