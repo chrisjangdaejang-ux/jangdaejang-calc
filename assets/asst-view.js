@@ -229,6 +229,7 @@
     if (has(/^(comp_tax)$/) || /(종부세|종합부동산세|보유세|재산세)/.test(q)) return 'cpt';
     if (has(/^(price_check)$/) || /(나왔는데|매물|적당해|비싼\s*거|싼\s*거|살\s*만해|호가)/.test(q)) return 'check';
     if (has(/^(chungyak|cy_scores|cy_notices|cy_nearby|presale_notice)$/) || /(청약|가점|특별공급|분양\s*공고|당첨)/.test(q)) return 'cy';
+    if (R.some(x => x.tool === 'loan_limit' && x.r && x.r.why === 'gap' && x.r.value && x.r.value.kind)) return 'comm';   // 상가·토지·건물 대출(주택 대출 계산은 막힘 — critical-385 MX029): 주택 대출 계산기 대신 상가 화면
     if (has(/^(comm_price|comm_loan|lot_lookup)$/) || R.some(x => /^(nonres_rank|trade_volume|area_trades)$/.test(x.tool) && /^(shop|building|factory|land)$/.test(String((x.args || {}).kind || ''))) || /(상가|건물|빌딩|공장|창고|토지|땅|임야|농지)/.test(q)) return 'comm';
     if (has(/^(loan_limit|afford)$/) || /(대출|LTV|DSR|주담대|이자)/i.test(q)) return 'loan';
     if (has(/^(region_lease)$/) || /(전세|월세|전월세|보증금|전세가율)/.test(q)) return 'rent';
