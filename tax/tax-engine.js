@@ -237,7 +237,7 @@
       R.reasons.push(p.saleDate.slice(0, 4) + '년 양도분은 공제 한도가 ' + man(R.ltdCap) + '이라 공제액 ' + man(R.ltdUncapped) + ' 중 ' + man(R.ltdCap) + '만 뺍니다(인별 연간·양도 물건별 한도).'); }
     const income = taxable - ltd;
     if (rBasic && !p.noBasicDed && exemptOK && residY >= rBasic.basic.residY && p.salePrice <= rBasic.basic.maxPrice && p.relatedParty === true)
-      R.reasons.push('가족 등 특수관계인에게 파는 경우라 10년 거주 1주택 기본공제 2,500만 원을 받지 못하고 250만 원만 빼요(소득세법 제103조 제1항 단서 — 대통령령으로 정하는 특수관계인 양도 제외).');
+      R.relatedExcluded = true, R.reasons.push('가족 등 특수관계인에게 파는 경우라 10년 거주 1주택 기본공제 2,500만 원을 받지 못하고 250만 원만 빼요(소득세법 제103조 제1항 단서 — 대통령령으로 정하는 특수관계인 양도 제외).');
     else if (rBasic && !p.noBasicDed && exemptOK && residY >= rBasic.basic.residY && p.salePrice <= rBasic.basic.maxPrice) {
       const sh = p.share > 0 && p.share < 1 ? p.share : 1;
       R.basicDed = BASIC_DED + won((rBasic.basic.amt - BASIC_DED) * sh); R.basicLong = R.basicDed - BASIC_DED;
@@ -897,7 +897,7 @@
       law: reform ? L + '제95조 제4항~제8항(법률 제22151호, ' + yr + '년 양도분)' : L + '제95조 제2항 ' + (R.ltdTable === 2 ? '표2' : '표1') + (R.heavy > 0 ? ' 단서' : '') });
     S.push({ k: '양도소득금액', v: R.income, op: '=', f: fw(R.taxableGain) + ' − ' + fw(R.ltd), law: L + '제95조 제1항' });
     const bd = Math.min(R.basicDed != null ? R.basicDed : BASIC_DED, R.income);
-    S.push({ k: '기본공제', v: bd, op: '−', f: R.basicLong ? '10년 이상 거주·양도가액 30억 원 이하 1세대1주택: 250만 원 + 장기거주주택 추가 ' + fw(R.basicLong) + ' (특수관계인 양도 제외)' : '1년에 한 번 250만 원(그해 다른 양도가 없다고 봄)', law: L + '제103조' + (R.basicLong ? ' 제1항 단서(2027년 양도분부터)' : '') });
+    S.push({ k: '기본공제', v: bd, op: '−', f: R.relatedExcluded ? '10년 거주 1주택이지만 특수관계인에게 팔아 2,500만 원 대신 250만 원' : R.basicLong ? '10년 이상 거주·양도가액 30억 원 이하 1세대1주택: 250만 원 + 장기거주주택 추가 ' + fw(R.basicLong) + ' (특수관계인 양도 제외)' : '1년에 한 번 250만 원(그해 다른 양도가 없다고 봄)', law: L + '제103조' + (R.basicLong ? ' 제1항 단서(2027년 양도분부터)' : '') });
     S.push({ k: '과세표준', v: R.base, op: '=', f: fw(R.income) + ' − ' + fw(bd), law: L + '제92조' });
     const [, r0, d0] = brkOf(BRACKETS, R.base), add = R.heavy || 0;
     const gen = fw(R.base) + ' × ' + pc(r0 + add) + ' − 누진공제 ' + fw(d0);
