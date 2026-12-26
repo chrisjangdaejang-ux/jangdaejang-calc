@@ -97,6 +97,14 @@
     let now = null, at = '';
     if (Array.isArray(S) && S.length >= 2) { const start = +S[0] || 0, vals = S.slice(1); let li = vals.length - 1; while (li >= 0 && !(vals[li] > 0)) li--; if (li >= 0) { now = vals[li]; at = ymAt(start + li); } }
     const jr = x11.jr && x11.jr.r > 0 ? x11.jr : null, out = { jeonse: now, at, rentTo: String(R.to || ''), ratio: null };
+    /* 전월세 실제 계약 통계(12/26 P0 '은마 요즘 전세 얼마'에 매매 34억·16건으로 답하던 것): 끝 날 = 그 구 전월세 자료 마지막 계약일(R.last), 최근 3개월·1년 전세·월세 건수·가운데값, 마지막 전세·월세 계약 */
+    { const L = Array.isArray(u[10]) ? u[10].filter(r => Array.isArray(r) && r[0]) : [], TLp = root.JDJ_TLIST || req('./trade-list.js');
+      let end = /^\d{8}$/.test(String(R.last || '')) ? +R.last : 0; if (!end) L.forEach(r => { if (+r[0] > end) end = +r[0]; });
+      if (end && TLp && TLp.periodFrom) { const f3 = +TLp.periodFrom(String(end), 3), f12 = +TLp.periodFrom(String(end), 12), md = a => { const x = a.slice().sort((p, q) => p - q), n = x.length; return n ? (n % 2 ? x[(n - 1) / 2] : (x[n / 2 - 1] + x[n / 2]) / 2) : null; };
+        const J = L.filter(r => !(+r[4] > 0) && +r[3] > 0), W = L.filter(r => +r[4] > 0), win = (A, f) => A.filter(r => +r[0] >= f && +r[0] <= end);
+        const st = (A, f) => { const x = win(A, f); return { n: x.length, nNew: x.filter(r => r[5] === 0).length, nRenew: x.filter(r => r[5] === 1).length, med: md(x.map(r => +r[3])), mon: md(x.map(r => +r[4]).filter(v => v > 0)) }; };
+        const lastOf = A => { const r = A.slice().sort((p, q) => q[0] - p[0])[0]; return r ? { date: String(r[0]), dep: +r[3], mon: +r[4] || 0, renew: r[5] === 1 ? '갱신' : r[5] === 0 ? '신규' : '' } : null; };
+        out.rent = { from3: String(f3), from12: String(f12), to: String(end), j3: st(J, f3), j12: st(J, f12), w3: st(W, f3), w12: st(W, f12), lastJ: lastOf(J), lastW: lastOf(W) }; } }
     /* 전세가율 하나(대표 원칙 12/26): 지도 카드·내 집과 같은 함수(JDJ_PRICE.jrCalc — 매매·전세 같은 3개월·같은 평형 가운데값, 모자라면 1년) */
     const PS = root.JDJ_PRICE || (typeof window === 'undefined' ? req('./price-sheet.js') : null), TL0 = root.JDJ_TLIST || req('./trade-list.js'), g0 = String(d.code || '');
     if (PS && PS.RECX && TL0 && TL0.REC && !PS.RECX[g0] && TL0.REC[g0]) PS.RECX[g0] = TL0.REC[g0];
@@ -172,6 +180,14 @@
         last: tr.map(x => ({ date: x.date, amt: x.amt, floor: x.floor })), bands: rows.map(x => x[3]), high: hi ? { date: hi.date, amt: hi.amt, floor: hi.floor, since: first ? first.date : '', lastIsHigh: !!(tr[0] && +tr[0].amt >= +hi.amt) } : null };
       { const TLq = root.JDJ_TLIST || req('./trade-list.js'), R3 = recent3Of(u, units, E); if (R3) value.recent3d = { from: R3.from, to: R3.to, n: R3.n, med: R3.med }; }   // 첫 줄과 같은 값(실제 계약 가운데값) — price(3.3㎡당 시세 어림)는 전세가율 계산과 같은 기준이라 그대로
       if (JS && JS.jeonse) { value.jeonse = JS.jeonse; value.jeonseAt = JS.at; }
+      if (JS && JS.rent) { const Rn = JS.rent, dD = v => `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}.${String(v).slice(6, 8)}`, per3 = `${dD(Rn.from3)}~${dD(Rn.to).slice(5)} 계약`, cnt = x => `${x.n}건${x.n ? `(신규 ${x.nNew}·갱신 ${x.nRenew})` : ''}`;
+        value.rent = Rn;
+        value.jeonseHead = `${dj.apt} ${u[3]} 전세 최근 3개월(${per3}) ${cnt(Rn.j3)}${Rn.j3.n ? ` 가운데값 ${won(Rn.j3.med)}` : ''} · 최근 1년 ${Rn.j12.n}건${Rn.j12.n ? ` 가운데값 ${won(Rn.j12.med)}` : ''}${Rn.lastJ ? ` · 마지막 전세 계약 ${dD(Rn.lastJ.date)} ${won(Rn.lastJ.dep)}${Rn.lastJ.renew ? `(${Rn.lastJ.renew})` : ''}` : ''}`;
+        value.wolseHead = `${dj.apt} ${u[3]} 월세 최근 3개월(${per3}) ${cnt(Rn.w3)}${Rn.w3.n ? ` 가운데값 보증금 ${won(Rn.w3.med)} · 월 ${won(Rn.w3.mon)}` : ''} · 최근 1년 ${Rn.w12.n}건${Rn.w12.n ? ` 가운데값 보증금 ${won(Rn.w12.med)} · 월 ${won(Rn.w12.mon)}` : ''}${Rn.lastW ? ` · 마지막 월세 계약 ${dD(Rn.lastW.date)} 보증금 ${won(Rn.lastW.dep)} · 월 ${won(Rn.lastW.mon)}` : ''}`;
+        value.use = '답 첫 문장: 매매를 물으면 head, 전세를 물으면 jeonseHead, 월세를 물으면 wolseHead 그대로(물은 거래 종류의 건수만 — 매매 건수를 전세 건수로 말하지 않기). value.redev 가 있으면 그 안내를 한 줄 그대로'; }
+      /* 재건축 추진 단지 안내(내 집·지도와 같은 함수 redev-note.js — 은마처럼 이주를 앞둔 단지는 새 전월세 계약이 거의 없음) */
+      try { const RN = root.JDJ_REDEV_NOTE || req('./redev-note.js') || (E.redevNote ? await E.redevNote() : null), ZJ = RN && E.loadAux ? await Promise.resolve(E.loadAux('redev/zones')).catch(() => null) : null;
+        const z = RN && ZJ && Array.isArray(ZJ.z) ? RN.match(dj, ZJ.z, null) : null; if (z) value.redev = RN.text(z, { fewRent: !!(value.rent && value.rent.j3.n < 3) }); } catch (e) {}
       if (JS && JS.ratio) value.jeonseRatio = JS.ratio;
       if (a.danji.note) value.note = a.danji.note;
       const basis = [`${dj.apt} ${u[3]} ${lastOnly ? `최근 3개월 거래 없음 — 마지막 실거래 달(${ymKo(sm.at)}) 중간값` : '최근 3개월 실거래 중간값'} ${won(sm.price)}`, tr.length ? `가장 최근 거래 ${tr[0].date} ${won(tr[0].amt)}(${tr[0].floor}층)` : '', hi && first ? `${first.date} 이후 자료에 있는 ${u[3]} 거래 중 최고가 ${hi.date} ${won(hi.amt)}(${hi.floor}층)${tr[0] && +tr[0].amt >= +hi.amt ? ' — 가장 최근 거래가 이 최고가(신고가)' : ' — 가장 최근 거래는 최고가보다 낮음'}` : '',

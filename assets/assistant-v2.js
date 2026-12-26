@@ -209,9 +209,12 @@
       const rvr = okR.filter(x => x.tool === 'redev_value' && x.r.value && Array.isArray(x.r.value.rows) && x.r.value.rows.length).pop();
       if (rvr) { const v = rvr.r.value; msg.hy.tbl = { cap: v.cap || '재건축·재개발 투자 어림 — 추정, 가정은 아래', head: ['항목'].concat(v.cols || []), rows: v.rows, note: v.tnote || '' }; }
       if (!msg.hy.tradeTables) { const own = okR.filter(x => Array.isArray(x.r.tradeTables) && x.r.tradeTables.length).pop(); if (own) msg.hy.tradeTables = own.r.tradeTables; }
+      /* 물은 거래 종류 지키기(대표 12/26 공통 규칙 · 은마 P0): 전세·월세를 물었는데 도구가 준 표가 매매 거래 표뿐이면 붙이지 않음 */
+      { const q = String(t || ''), rq = /(전세|월세|전월세|보증금|임대료)/.test(q), sq = /(매매|매수|매도|집값|실거래가|사려|살\s*때)/.test(q);
+        if (rq && !sq && Array.isArray(msg.hy.tradeTables)) { const kept = msg.hy.tradeTables.filter(g => g && /(전세|월세|전월세|보증금)/.test(String(g.cap || '') + ' ' + (g.head || []).join(' '))); msg.hy.tradeTables = kept.length ? kept : null; msg.hy.noAutoTrades = !kept.length; } }
       /* 글과 표는 같은 도구 결과에서(SSOT — 평가 1회차 12/26 '울산 남구 빌라 거래량' 글 33건(trade_volume 달 단위) · 표 22건(거래 목록 날짜 기준)):
          도구가 직접 준 표만 붙이고, 자동 거래 표는 같은 기간 규칙으로 계산하는 시세 도구(market_lookup — 거래 목록과 같은 끝 날·같은 3개월)일 때만 */
-      if (!msg.hy.tradeTables && HB && HB._autoTrades && (results || []).some(x => x && x.tool === 'market_lookup' && x.r && x.r.ok)) { const tt = await HB._autoTrades((results || []).filter(x => x && x.tool === 'market_lookup'), E2, 0, t).catch(() => null); if (tt && tt.length) msg.hy.tradeTables = tt; }
+      if (!msg.hy.tradeTables && !msg.hy.noAutoTrades && HB && HB._autoTrades && (results || []).some(x => x && x.tool === 'market_lookup' && x.r && x.r.ok)) { const tt = await HB._autoTrades((results || []).filter(x => x && x.tool === 'market_lookup'), E2, 0, t).catch(() => null); if (tt && tt.length) msg.hy.tradeTables = tt; }
       if (HB && HB.calcViewsOf && HB.CALC_Q && HB.CALC_Q.test(String(t || ''))) { const cv = HB.calcViewsOf((results || []).filter(x => !(x && x.tool === 'region_lease' && !/(수익|월세|임대\s*수입)/.test(String(t || ''))))); /* 수익률 예시 카드는 수익률·월세를 물었을 때만(6차 V-R1 '송파구 전세가율'에 수익률 0.8% 카드가 붙던 것) */ const cvR = cardsRel(cv || [], t, msg.hy.t); if (cvR.length) { msg.hy.calcViews = cvR; if (HB.stripCalcDupMd) msg.hy.t = HB.stripCalcDupMd(msg.hy.t, cvR); calcMany(msg); } }
       if (AS && AS.chartsOf) { const ch = AS.chartsOf(results); if (ch && ch.length) msg.hy.charts = ch; }
     }
@@ -252,6 +255,14 @@
     const fbNote = (why, text) => { const again = !/^(budget|limit|pubcap|pubday|day|dev|testday|betacap|stop|nocode|code|consent|nokey|nolive|off)$/.test(String(why));
       return { who: 'bot', t: (again ? 'AI 연결이 잠시 원활하지 않아 AI 답을 받지 못했어요.' : '지금은 AI 사용 한도에 닿아 AI 답을 드릴 수 없어요.') + ' 아래는 AI 답이 아니라 집예보 기본 계산으로 먼저 찾은 안내예요.' + (again ? ' [다시 시도]를 누르면 같은 질문을 AI에 다시 보내요.' : ''),
         quick: again ? [['^ai:' + String(text || '').slice(0, 300), '다시 시도']] : undefined, outage: String(why), v2fb: 1 }; };
+    const MAN_KEYS = { exp: 1, deposit: 1, dep: 1, rent: 1, jeonse: 1, price: 1, price_min: 1, price_max: 1, min: 1, max: 1, salep: 1, acqp: 1, cash: 1, income: 1, debt: 1, loan: 1, sale: 1, buy: 1 };
+    function argFix(name, args, spec, uSents) {
+      Object.keys(args).forEach(k => { const sp = spec[k]; if (!sp || typeof args[k] !== 'number') return; if (!(sp.type === 'money' || (sp.type === 'int' && MAN_KEYS[k]))) return;
+        const v = args[k]; if (v >= 1e7 && v % 1e4 === 0) args[k] = v / 1e4; });
+      if (spec.exp) { const G0 = root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null);
+        const sn = (uSents || []).find(x => /(필요\s*경비|경비)/.test(x) && /\d|[일이삼사오육칠팔구십백천]\s*(억|천|만)/.test(x));
+        if (sn && G0 && G0.moneys) { const fx = G0.spokenFix ? G0.spokenFix(sn).text : sn, i = fx.search(/(필요\s*경비|경비)/), ms = G0.moneys(fx).filter(m => m.i >= i - 20);
+          const m = ms.sort((a, b) => Math.abs(a.i - i) - Math.abs(b.i - i))[0]; if (m && m.v > 0 && m.v < 1e7) { args.exp = m.v; delete args.exp_unknown; } } } }
     async function handle(text, hst, info) {
       info = info || {};
       const t = mask(String(text || '').trim()); if (!t) return null;
@@ -299,6 +310,15 @@
         if (name === 'chungyak' && args.acc_months == null && args.acc_years == null && args.no_acc !== 'y') { const sn = uSents.find(x => OWN_ACC.test(x) && /통장|청약\s*(저축|예금)|주택\s*청약/.test(x) && NUMOF.acc_months(x) != null); if (sn) args.acc_months = NUMOF.acc_months(sn); }
         /* 지역 글 정리(3차 매트릭스 — '송도동 빌라 전세가율'·'민락동'처럼 동 이름만 온 지역을 도구마다 따로 못 읽던 것): 법정동 사전으로 동 → 시·군·구 하나면
            region 은 '시·도 시·군·구', dong 칸이 있는 도구는 dong 에 동 이름 — 모든 지역 도구에 같은 규칙(AI 가 고른 동을 바꾸지 않고 구만 채움) */
+        /* 같은 이름 지역(광주 — 광주광역시·경기 광주시, 남구·중구처럼 여러 시·도에 있는 구): 도구 계약으로 확인(대표 12/26 09:38 '광주 오피스텔 2억'을 한 곳으로 짐작해 답하던 것).
+           사용자 말(가장 최근부터)에 어느 곳인지 있으면 그곳으로, 없으면 계산하지 않고 need region(후보 이름) → AI 가 되물음. 규칙이 먼저 답하지 않음 */
+        if (T.TOOLS[name].args && T.TOOLS[name].args.region && typeof args.region === 'string' && E.sggList) {
+          const G0 = E.G || root.JDJ_GUIDE_CORE, cx = { sgg: E.sggList || [], sido: E.sidoList || [] }, ex0 = G0 && G0.extract ? G0.extract(args.region + (args.dong ? ' ' + args.dong : ''), cx) : null;
+          if (ex0 && !ex0.region && ex0.cityChoice && ex0.cityChoice.amb) {
+            let fix = null; for (const sn of uSents) { const ex1 = G0.extract(sn, cx); if (ex1 && ex1.region && ex1.region.code) { const nm = String(ex1.region.name || ''), cn = String(ex0.cityChoice.name || '').replace(/시$/, ''); if (nm.indexOf(cn) >= 0 || (ex0.cityChoice.districts || []).some(d => d.code === ex1.region.code)) { fix = (ex1.region.sido ? ex1.region.sido + ' ' : '') + nm; break; } }
+              if (ex1 && !ex1.region && ex1.sido && ex1.cityChoice && !ex1.cityChoice.amb && String(ex1.cityChoice.name || '').indexOf(String(ex0.cityChoice.name || '').replace(/시$/, '')) >= 0) { fix = String(ex1.cityChoice.name); break; } }
+            if (fix) args.region = fix;
+            else { const opts = ex0.cityChoice.gj || /^광주시?$/.test(String(ex0.cityChoice.name || '')) ? ['광주광역시', '경기 광주시'] : (ex0.cityChoice.lab || []).slice(0, 5); const o = { ok: false, why: 'need', need: ['region'], value: { said: args.region, options: opts }, ask: { key: 'region', t: `‘${ex0.cityChoice.name}’은(는) ${opts.join(' · ')} 여러 곳이 있어요. 어느 곳인가요?`, why: '이걸 여쭤보는 이유: 같은 이름이라도 곳마다 거래 자료와 시세가 완전히 달라서, 한 곳으로 짐작하면 숫자가 틀려져요' } }; used.push({ tool: name, args, r: o }); return o; } } }
         if (T.TOOLS[name].args && T.TOOLS[name].args.region && typeof args.region === 'string') {
           const rf = regionFix(args.region); if (rf) { args.region = rf.region; if (T.TOOLS[name].args.dong && !args.dong) args.dong = rf.dong; else if (!T.TOOLS[name].args.dong) args.region = rf.region + ' ' + rf.dong; }
         }   // 청약 가점 범위(14~76점 등)도 사용자가 대충을 원할 때만 — 아니면 빠진 항목을 물음(ChatGPT 18:33 반례)   // '경우별 비교'(1·2·3주택 표)는 가정이 아니라 비교 — 통과
@@ -322,6 +342,10 @@
         if (name === 'transfer_tax') { const TX = HOLD_RS([t].concat(uAll.slice().reverse()));
           if (TX.hold != null) { args.hold_months = TX.hold; delete args.acq; }
           if (TX.rs != null) { args.rs_months = TX.rs; delete args.live; } }
+        /* 공용 인자 검증(대표 12/26 '도구 인자는 공용 검증 함수 하나로' · #333 HOLD P0 '토지 필요경비 1천→2천 정정해도 카드 세액 불변'):
+           ① 원 단위로 넣은 금액(10,000,000 = 1천만 원)은 만 원 단위로 — 그대로 두면 도구 범위 검사에서 빠져 필요경비 0원으로 계산되던 것
+           ② 사용자가 말한 필요경비는 가장 최근 말의 값 그대로(AI 가 빼거나 앞 값으로 두면 사용자 말로) */
+        argFix(name, args, T.TOOLS[name].args || {}, uSents);
         /* 앞 후보의 평형 이어 쓰기(12/25 점검 #654-7 '거기 최근 실거래 보여줘' → 후보 59㎡ 가 84㎡ 로 바뀜): 이번 말에 면적·평형을 말하지 않았으면 후보 표의 전용면적으로 */
         if (name === 'recent_trades' && args.danji && typeof args.danji.apt === 'string' && !/(\d+\s*(㎡|m2|제곱|평)|평형|소형|대형|중형)/.test(t)) {
           const c0 = CANDS.get(String(args.danji.apt).trim()); if (c0 && !c0.dup && c0.area > 0) args.area = Math.round(c0.area);
