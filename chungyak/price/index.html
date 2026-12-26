@@ -68,7 +68,7 @@ h1{font-size:clamp(25px,6.4vw,34px);margin:6px 0 8px}
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="../../" aria-label="집예보 홈"><svg class="bi" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#4338CA"/><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="59" r="6" fill="#4338CA"/><path d="M46.5 62 L44 74 H56 L53.5 62 Z" fill="#4338CA"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg>집예보</a>
+  <a class="brand" href="../../" aria-label="집예보 홈"><svg class="bi" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="var(--brand,#087F60)"/><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="59" r="6" fill="var(--brand,#087F60)"/><path d="M46.5 62 L44 74 H56 L53.5 62 Z" fill="var(--brand,#087F60)"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg>집예보</a>
   <div class="badge plain">분양가·입지 분석</div>
 </header>
 <main class="wrap">
@@ -92,18 +92,38 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
   const P = window.JDJ_CYPLAN, E = window.JDJ_CYE, L = window.JDJ_CYL;
   if (P) P.style();
   const DATA = JB.DATA + 'data/', getJ = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
-  const nj = await getJ(DATA + 'chungyak/notices.json');
+  const [nj, rtj] = await Promise.all([getJ(DATA + 'chungyak/notices.json'), getJ(DATA + 'chungyak/rates.json')]);
   const N = ((nj && nj.rows) || []).find(n => n.no === no) || null;
+  const rtRow = (rtj && rtj.rows && rtj.rows[no]) || null;
   const prof = P ? P.profile() : { my: null };
   let my = prof.my;
   const sec = (id, t, lead, body) => `<section class="cyq-sec" id="${id}"><h2>${t}</h2>${lead ? `<p class="cyq-lead">${lead}</p>` : ''}${body}</section>`;
-  /* 일정·D-day·달력(assets/cy-list.js 와 같은 계산) */
+  /* 7개 청약 일정 + 모집공고 원문 보기 + 특별/일반공급 경쟁률 분리 */
+  const rng = a => Array.isArray(a) && a[0] ? ymd(a[0]) + (a[1] && a[1] !== a[0] ? '~' + ymd(a[1]).slice(5) : '') : (typeof a === 'string' && a ? ymd(a) : '');
   const sched = () => {
     if (!N || !L) return '';
     const d = L.dday(N), ev = L.events(N);
+    const r2Val = rng(N.r2) || (N.rc && N.rc[1] && N.r1 && N.rc[1] > (N.r1[1] || N.r1[0] || '') ? ymd(N.rc[1]) : '공고문 확인');
+    const items7 = [
+      ['입주자모집공고', ymd(N.pb || D.pb) || '공고문 확인'],
+      ['특별공급', rng(N.sp) || '공고문 확인'],
+      ['1순위(해당·기타)', rng(N.r1) || rng(N.rc) || '공고문 확인'],
+      ['2순위', r2Val],
+      ['당첨자 발표', ymd(N.pw) || '공고문 확인'],
+      ['계약', rng(N.ct || D.ct) || '공고문 확인'],
+      ['입주예정', (D.mv || N.mv) ? `${String(D.mv || N.mv).slice(0, 4)}년 ${+String(D.mv || N.mv).slice(4, 6)}월` : '공고문 확인']
+    ];
+    const spReq = rtRow && +rtRow.sp_sup > 0 ? +rtRow.sp_req : (N.sp_rate && +N.sp_rate.sup > 0 ? +N.sp_rate.req : null);
+    const spSup = rtRow && +rtRow.sp_sup > 0 ? +rtRow.sp_sup : (N.sp_rate && +N.sp_rate.sup > 0 ? +N.sp_rate.sup : null);
+    const spLine = spSup > 0 ? `<b>전체 특별공급 경쟁률 ${(spReq / spSup).toFixed(1)}대 1</b> (전체 접수 ${Number(spReq).toLocaleString('ko-KR')}건 ÷ 전체 공급 ${Number(spSup).toLocaleString('ko-KR')}세대 · 단순 평균 아님)` : '특별공급 경쟁률 미공개 · 공고문 확인';
+    const gnLine = rtRow && +rtRow.sup > 0 ? `<b>일반공급 1순위 평균 ${(rtRow.req / rtRow.sup).toFixed(2)}대 1</b> (접수 ${Number(rtRow.req).toLocaleString('ko-KR')}건 ÷ 일반 ${Number(rtRow.sup).toLocaleString('ko-KR')}세대)` : '일반공급 경쟁률 발표 전 · 미공개';
     return `<div class="cyq-sched"><div><span class="dd">${esc(d.txt)}</span><b>${esc(L.LABEL[L.stOf(N)] || '')}</b></div>
-      <ul>${ev.map(v => `<li><span>${esc(v.t)}</span><b>${ymd(v.b)}${v.e !== v.b ? '~' + ymd(v.e).slice(5) : ''}</b></li>`).join('')}${D.mv ? `<li><span>입주 예정</span><b>${D.mv.slice(0, 4)}년 ${+D.mv.slice(4, 6)}월</b></li>` : ''}</ul>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${ev.length ? '<button type="button" class="cyq-btn" id="icsBtn" data-track="cy_price_ics" style="margin-top:0">내 달력에 추가</button>' : ''}${N.u ? `<a class="cyq-btn" style="margin-top:0;text-decoration:none" href="${esc(N.u)}" target="_blank" rel="noopener">청약홈 공고 원문 ↗</a>` : ''}</div></div>`;
+      <ul>${items7.map(([k, v]) => `<li><span>${esc(k)}</span><b>${esc(v)}</b></li>`).join('')}</ul>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid #E1E8E5;font-size:13.5px;color:#4A5E63">
+        <div><span style="display:inline-block;padding:1px 7px;border-radius:6px;background:var(--brand-soft,#E5F5EF);color:var(--brand-strong,#096F55);font-weight:800;font-size:12px;margin-right:6px">특별공급</span>${spLine}</div>
+        <div><span style="display:inline-block;padding:1px 7px;border-radius:6px;background:#F1F5F3;color:#192D32;font-weight:800;font-size:12px;margin-right:6px">일반공급</span>${gnLine}</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${ev.length ? '<button type="button" class="cyq-btn" id="icsBtn" data-track="cy_price_ics" style="margin-top:0">내 달력에 추가</button>' : ''}${N.u ? `<a class="cyq-btn" style="margin-top:0;text-decoration:none;background:var(--brand,#087F60);color:#fff" href="${esc(N.u)}" target="_blank" rel="noopener">모집공고 원문 보기 ↗</a>` : ''}</div></div>`;
   };
   box.innerHTML = `<div class="eyebrow">청약 공고 · 분양가·입지 분석</div><h1>${esc(D.name)}</h1>
     <div class="meta">${esc(D.sd)} ${esc(D.gn)} ${esc(D.dg || '')} · ${D.k ? esc(D.k) + ' · ' : ''}총 ${Number(D.hh || 0).toLocaleString('ko-KR')}세대 · 모집공고 ${ymd(D.pb)}</div>
@@ -111,7 +131,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
     <nav class="toc" aria-label="이 화면 차례"><a href="#cyDiagS">청약 점검</a><a href="#cyTypeS">평형별 분양가</a><a href="#cyOddsS">당첨 가능성</a><a href="#cyLocS">입지</a><a href="#cyRuleS">전매·실거주</a><a href="#paid">유료 리포트</a><a href="#cyp1">자세한 분석</a></nav>
     ${sec('cyDiagS', '이 공고 청약 점검', '내 가점·1순위·특별공급 8가지·제출 전 3대 실수·전매제한을 이 공고 기준으로 한 번에 봐요. 청약 가점 화면에서 답한 내용을 이 기기에서 그대로 써요.', '<div id="cyDiag"></div>')}
     ${sec('cyTypeS', '평형별 분양가, 주변 신축과 비교', '주택형마다 최고 분양가를 3.3㎡당으로 바꿔, 같은 면적대 주변 준공 10년 이내 아파트 실거래 중간값과 견줬어요.', P ? P.typeCompareHTML(D) : '')}
-    ${sec('cyOddsS', '내 가점으로 본 당첨 가능성', '주택형마다 면적대별 예상 최저 당첨 가점과 내 가점을 견주고, 비슷한 단지의 과거 결과도 함께 보여 드려요.', `<div class="myrow"><label for="myScore"><b>내 청약 가점</b></label><input id="myScore" type="number" inputmode="numeric" min="0" max="84" placeholder="예: 64" value="${my == null ? '' : my}"><span>${my == null ? '<a href="' + JB.SITE + 'chungyak/">가점 계산하기 ›</a>' : '청약 가점 화면에서 계산한 점수예요'}</span></div><div id="cyOdds"></div>`)}
+    ${sec('cyOddsS', '내 가점으로 본 당첨 가능성 (일반공급 참고 비교)', '일반공급 가점제 기준이며, 특별공급(추첨·배점·우선공급)과 분리해서 봐야 해요. 해당지역·기타지역과 A/B/C 세부 주택형에 따라 실제 커트라인이 달라지며, 당첨 확률이나 확정을 뜻하지 않아요.', `<div class="myrow"><label for="myScore"><b>내 청약 가점</b></label><input id="myScore" type="number" inputmode="numeric" min="0" max="84" placeholder="예: 59" value="${my == null ? '' : my}"><span>${my == null ? '<a href="' + JB.SITE + 'chungyak/">가점 계산하기 ›</a>' : '청약 가점 화면에서 계산한 점수예요(참고 비교용)'}</span></div><div id="cyOdds"></div>`)}
     ${sec('cyLocS', '입지 요약', '공고 위치에서 가까운 지하철역·중학교와, 공식 자료로 확인한 주변 개발 정보예요.', '<div id="cyLoc"><div class="cyq-na">위치 자료를 불러오는 중이에요…</div></div>')}
     ${sec('cyRuleS', '전매제한·실거주의무·재당첨 제한', '', N && P ? P.rulesHTML(N) : '<p class="cyq-na">공고 자료를 불러오지 못했어요.</p>')}
     <section class="paid cyq-paidwrap" id="paid"><h2>유료 리포트 · ${esc(PR.name)} ${won(PR.amount)}</h2>
