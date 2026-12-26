@@ -17,8 +17,12 @@
     let units = null; try { units = E && E.loadUnits ? await E.loadUnits(R.code) : null; } catch (e) { units = null; } if (!units || !units.length) return null;
     const PS = root.JDJ_PRICE || (typeof window === 'undefined' ? req('./price-sheet.js') : null), TL0 = root.JDJ_TLIST || req('./trade-list.js'); if (!PS || !PS.bandRecent || !TL0 || !TL0.periodFrom) return null;
     if (PS.RECX && TL0.REC && !PS.RECX[R.code] && TL0.REC[R.code]) PS.RECX[R.code] = TL0.REC[R.code];
-    const dn = String(a.dong).replace(/\s/g, ''), st = dn.replace(/동$/, ''), area = +a.area > 0 ? +a.area : 84;
-    const inD = units.filter(u => String(u[0]) === R.code && String(u[1] || '').replace(/\s/g, '').indexOf(st) === 0 && +u[4] >= area * 0.9 && +u[4] <= area * 1.1);
+    /* 동 이름 대조(#612 ChatGPT P0 #786 '중동' 에 '중앙동' 거래가 섞임 — 접두어 비교) · 여러 법정동(#789 행정동 → 'dong=중동,중앙동' 이 통째 글자라 0건): 쉼표 목록 각각을 정확히 —
+       같은 이름 · '동' 붙임/뗌 · 숫자 붙은 법정동(을지로 → 을지로3가, 신당 → 신당1동)만 같은 동으로 */
+    const area = +a.area > 0 ? +a.area : 84, esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const DK = String(a.dong).split(/[,·]/).map(x => x.replace(/\s/g, '')).filter(Boolean).map(k => new RegExp('^' + esc(k.replace(/동$/, '')) + '(동|동?\\d+가|\\d+동)?$'));
+    const sameDong = nm => { const n = String(nm || '').replace(/\s/g, ''); return DK.some(re => re.test(n)); };
+    const inD = units.filter(u => String(u[0]) === R.code && sameDong(u[1]) && +u[4] >= area * 0.9 && +u[4] <= area * 1.1);
     if (!inD.length) return { ok: false, why: 'notfound', value: { msg: `${R.name || ''} ${a.dong}에서 전용 ${area}㎡대 아파트를 찾지 못했어요 — 단지 이름을 알려 주세요` } };
     const to = PS.sggLast(R.code, units); if (!to) return null;
     const md = v => { const b = v.slice().sort((x, y) => x - y), k = b.length; return k ? (k % 2 ? b[(k - 1) / 2] : (b[k / 2 - 1] + b[k / 2]) / 2) : 0; };

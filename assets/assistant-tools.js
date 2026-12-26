@@ -730,11 +730,14 @@
       /* 랜드마크 근처(대표 12/26 16:56 '시립대 근처 가장 비싼 아파트' — 서울 전체 순위가 붙던 것): dongs = 그 근처 동 여러 개(AI 가 아는 대학·병원·학교 위치 → 동 이름, 실제 있는 동만),
          near = 역 이름이면 역 좌표(poi — 수도권·지방 도시철도역) 반경 radius m(기본 1,000) 안 단지만. 기준(총액·평형 무관)은 그대로 밝힘 */
       let nearNote = '';
-      if (a.dongs) { const L = String(a.dongs).split(/[,·\s]+/).map(x => x.trim().replace(/\d+가$|동$/, '')).filter(x => x.length >= 1).slice(0, 10), have = new Set(units.filter(u => !opt.codes || opt.codes.indexOf(u[0]) >= 0).map(u => String(u[1] || '').replace(/\d+가$|동$/, '')));
+      /* 반경과 동 목록을 함께 주면(#612 ChatGPT P0 #785 '서울시립대 직선 1km' — dongs 가 반경 조건을 지움): 좌표를 찾으면 반경 우선, 못 찾을 때만 동 목록(근사 — 실제 거리 안 잼)으로 */
+      const coordFirst = !!(a.near && +a.radius > 0 && a.dongs);
+      const dongsRun = () => { const L = String(a.dongs).split(/[,·\s]+/).map(x => x.trim().replace(/\d+가$|동$/, '')).filter(x => x.length >= 1).slice(0, 10), have = new Set(units.filter(u => !opt.codes || opt.codes.indexOf(u[0]) >= 0).map(u => String(u[1] || '').replace(/\d+가$|동$/, '')));
         const okL = L.filter(x => have.has(x)); if (!okL.length) return { ok: false, why: 'nomatch', value: { head: `${rg.name}에서 ${a.dongs} 동을 찾지 못했어요 — 그 지역의 실제 동 이름으로 다시 불러 주세요` } };
-        opt.dongs = new Set(okL); opt.dong = ''; opt.where = `${a.near ? a.near + ' 근처 ' : ''}${okL.map(x => x + '동').join('·')}`; nearNote = `${a.near ? a.near + ' 근처로 ' : ''}${okL.map(x => x + '동').join('·')} 단지만 봤어요`; }
+        opt.dongs = new Set(okL); opt.dong = ''; opt.where = `${a.near ? a.near + ' 근처 ' : ''}${okL.map(x => x + '동').join('·')}`; nearNote = `${a.near ? a.near + ' 근처로 ' : ''}${okL.map(x => x + '동').join('·')} 단지만 봤어요`; return null; };
+      if (a.dongs && !coordFirst) { const bad0 = dongsRun(); if (bad0) return bad0; }
       /* 공개 장소 목록(data/places/near.json — 대학 u·상급종합·종합병원 h·역 s 좌표, engine #548): 이름이 맞는 곳의 실제 좌표 반경. 파일이 없거나 못 찾으면 아래 역 자료(poi)로 */
-      if (!a.dongs && a.near && E.loadAux && !opt.keys) { try { const PL = await Promise.resolve(E.loadAux('places/near')).catch(() => null);
+      if ((!a.dongs || coordFirst) && a.near && E.loadAux && !opt.keys) { try { const PL = await Promise.resolve(E.loadAux('places/near')).catch(() => null);
         if (PL && Array.isArray(PL.rows)) { const nz = x => String(x || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, '').replace(/역$/, '').replace(/대학교$/, '대').replace(/대학$/, '대');
           const q = nz(a.near), hit = PL.rows.filter(r => Array.isArray(r) && +r[2] && +r[3] && (nz(r[1]) === q || (q.length >= 3 && (nz(r[1]).indexOf(q) >= 0 || q.indexOf(nz(r[1])) >= 0))));
           if (hit.length) { const sd = AR.sidOf ? AR.sidOf(rg, ix) : ''; const sds = sd ? [sd] : [...new Set((rg.codes || []).map(c => (ix.sido || []).find(x => x.name === ((ix.sgg || {})[c] || {}).sido)).filter(Boolean).map(x => x.id))];
@@ -746,13 +749,14 @@
             if (far.length > 1) return { ok: false, why: 'need', need: ['near'], value: { msg: `'${a.near}' 이름의 장소가 여러 곳이에요 — 어느 곳인지 물어보세요`, cands: far.slice(0, 4).map(f => `${f.h[1]}(${f.h[4] || ''})`) } };
             if (far.length === 1) { const f = far[0], kind = { u: '대학', h: '병원', s: '역' }[f.h[0]] || '장소', srcT = (PL.src || {})[f.h[0]] || '', at = (PL.at || {})[f.h[0]] || '';
               opt.keys = new Set(f.ks); opt.where = `${f.h[1]} ${R0.toLocaleString('ko-KR')}m 안`; nearNote = `${f.h[1]}에서 직선 ${R0.toLocaleString('ko-KR')}m 안 단지만 봤어요(단지 위치 기준 · ${kind} 좌표${srcT ? ` — ${srcT}` : ''}${at ? ` ${at} 기준` : ''})`; } } } } catch (e) {} }
-      if (!a.dongs && a.near && E.loadAux && !opt.keys) { const sd = AR.sidOf ? AR.sidOf(rg, ix) : ''; const sds = sd ? [sd] : [...new Set((rg.codes || []).map(c => (ix.sido || []).find(x => x.name === ((ix.sgg || {})[c] || {}).sido)).filter(Boolean).map(x => x.id))];
+      if ((!a.dongs || coordFirst) && a.near && E.loadAux && !opt.keys) { const sd = AR.sidOf ? AR.sidOf(rg, ix) : ''; const sds = sd ? [sd] : [...new Set((rg.codes || []).map(c => (ix.sido || []).find(x => x.name === ((ix.sgg || {})[c] || {}).sido)).filter(Boolean).map(x => x.id))];
         const nm = String(a.near).replace(/\s+/g, '').replace(/역$/, '');
         for (const s0 of sds.slice(0, 2)) { const [poi, xy] = await Promise.all([Promise.resolve(E.loadAux('poi/' + s0)).catch(() => null), Promise.resolve(E.loadAux(s0 + '_xy')).catch(() => null)]);
           const st = poi && (poi.st || []).find(x => String(x[0]).replace(/\s+/g, '').replace(/역$/, '') === nm); if (!st || !xy || !xy.xy) continue;
           const R0 = +a.radius || 1000, km = (p, q) => Math.hypot((p[0] - q[0]) * 88.2, (p[1] - q[1]) * 111) * 1000, keys = new Set(Object.keys(xy.xy).filter(k => km(xy.xy[k], [st[1], st[2]]) <= R0));
           if (keys.size) { opt.keys = keys; opt.where = `${st[0]}역 ${R0.toLocaleString('ko-KR')}m 안`; nearNote = `${st[0]}역에서 직선 ${R0.toLocaleString('ko-KR')}m 안 단지만 봤어요(단지 위치 기준)`; } break; }
-        if (!opt.keys) return { ok: false, why: 'nomatch', value: { head: `'${a.near}' 위치를 집예보 자료(지하철역)에서 찾지 못했어요 — 대학·병원·학교처럼 역이 아닌 곳이면 그 근처 동 이름을 dongs 에 넣어 다시 불러 주세요` } }; }
+        if (!opt.keys && coordFirst) { const bad1 = dongsRun(); if (bad1) return bad1; nearNote = `'${a.near}' 좌표를 집예보 자료에서 찾지 못해 동 목록으로 근사했어요(실제 거리는 재지 않음) · ` + nearNote; }
+        if (!opt.keys && !opt.dongs) return { ok: false, why: 'nomatch', value: { head: `'${a.near}' 위치를 집예보 자료(지하철역)에서 찾지 못했어요 — 대학·병원·학교처럼 역이 아닌 곳이면 그 근처 동 이름을 dongs 에 넣어 다시 불러 주세요` } }; }
       /* 기간 하나 규칙(메인 12/26 — 시립대 순위가 '2026.06.01~11.28' 6개월·끝 날이 자료 마지막 계약일보다 이르던 것): 끝 날 = 시·군·구 공개 자료 마지막 계약일(이번 달 신고 중 포함, price_recent last),
          그 날부터 3개월 안 실제 계약이 있는 단지로 순위 — 5곳이 안 되면 '최근 1년'(이름 붙여). 순위 값 계산은 asst-rank 그대로(화면 순위 카드와 같은 함수) */
       const n0 = opt.n; if (metric !== 'vol') opt.n = 80;
