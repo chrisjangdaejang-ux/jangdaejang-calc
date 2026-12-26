@@ -177,10 +177,11 @@
     opt = opt || {}; if (!doc) return [];
     const C = B(), t0 = sinceOf(doc.to, years || YR), f = String(dong || '');
     const same = d => d.dong === f || (RI.test(d.dong) && d.dong.split(' ')[0] === f);
-    return C.decode(doc).filter(d => same(d) && d.date >= t0 && (opt.share !== false || C.plain(d)) && tyOk(C, d, opt.ty))
+    /* opt.deals: 동 요약(말풍선·검색 결과)이 이미 가진 거래(it.list)를 그대로 — 카드 목록 건수가 말풍선·검색과 한 건도 다르지 않게(구 파일이 이번 달 거래로 다시 합쳐지는 사이에도) */
+    return (opt.deals || C.decode(doc)).filter(d => same(d) && d.date >= t0 && (opt.share !== false || C.plain(d)) && tyOk(C, d, opt.ty))
       .map(d => { const a = d.k === 'g' ? d.land : d.area, um = a > 0 && d.amt > 0 ? d.amt / a : null, bm = d.k === 'g' && d.area > 0 && d.amt > 0 ? d.amt / d.area : null;
         return { k: d.k, date: d.date, type: C.TYPES[d.k].short, use: d.use || '', zone: d.zone || '', area: d.area, land: d.land, floor: d.floor, amt: d.amt,
-          um, up: um == null ? null : um * PY, bup: bm == null ? null : bm * PY, share: !!(d.flag & 2), direct: !!(d.flag & 1), ind: C.isInd(d), ri: d.dong !== f ? d.dong.split(' ').slice(1).join(' ') : '' }; })
+          um, up: um == null ? null : um * PY, bup: bm == null ? null : bm * PY, share: !!(d.flag & 2), direct: !!(d.flag & 1), ind: C.isInd(d), ri: d.ri || (d.dong !== f ? d.dong.split(' ').slice(1).join(' ') : '') }; })
       .sort((a, b) => b.date - a.date || b.amt - a.amt);
   }
   /** 토지 동 목록(공용 원자료 줄 rows — trade-list txRow 'land') → [{date, jimok, zone, area, amt, um, up, share, direct}] 최근 순. dong = 읍·면·동(읍·면이면 그 안 ○○리 포함) */

@@ -38,4 +38,7 @@ check('아무것도 안 고르면 칩 셋 모두 켜짐(셋 다 보인다는 뜻
 check('동 카드: 목록 기본 종류 = 고른 칩(BTY) · 상세 링크에 같은 조건', /ty: q && q\.ty \? q\.ty : \(it\.kind === 'bld' \? BTY : ''\)/.test(src) && /BTY === 'f' \? \{ use: 'f' \} : \{ ty: BTY, xi: 1 \}/.test(src));
 check('동 카드 목록 칩에 공장·창고', /\['f', '공장·창고'\]\];/.test(src));
 check('통건물·공장·창고를 고르면 구분상가 건물별 칸 숨김', /if \(BTY && BTY !== 'c'\) \{ el\.innerHTML = ''; return; \}/.test(src));
+check('카드 목록 기본 3년 = 말풍선·검색과 같은 거래 묶음(it.list) · 같은 끝 달(it.to)', /deals: BL\.y === MB\.YR && it\.list \? it\.list : null/.test(src) && /Object\.assign\(\{\}, f\.doc, \{ to: it\.to \}\)/.test(src));
+check('이번 달 거래를 합친 뒤 검색 결과 건수도 다시', /runSearch\(\); \}\)\.catch\(\(\) => \{\}\); \}\);   \/\/ 검색 결과 건수도/.test(src));
+check('카드 요약: 고른 종류 칸만', /const boxes = !BTY \?/.test(src));
 console.log(`map-bty: ${pass} 통과, ${fail} 실패`); process.exit(fail ? 1 : 0);
