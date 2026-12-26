@@ -26,7 +26,7 @@
   const r1 = v => (Math.round(Math.abs(+v) * 10) / 10).toFixed(1).replace(/\.0$/, '');
   const sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + r1(v);
   const ymKo = ym => { const s = String(ym || '').replace(/[^0-9]/g, ''); return s.length >= 6 ? `${s.slice(0, 4)}년 ${+s.slice(4, 6)}월` : s.length === 4 ? `${s}년` : ''; };
-  const ymdKo = v => { const s = String(v || '').replace(/[^0-9]/g, ''); return s.length >= 8 ? `${s.slice(0, 4)}.${+s.slice(4, 6)}.${+s.slice(6, 8)}` : ymKo(s); };
+  const ymdKo = v => { const s = String(v || '').replace(/[^0-9]/g, ''); return s.length >= 8 ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6, 8)}` : ymKo(s); };   // 화면 공통 날짜 모양 YYYY.MM.DD(0 붙임 — 공용 dot8 과 같게, 대표 12/26 '2026.11.2 → 2026.11.02')
   const clip = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n || 200);
   /* 화면 문구 그대로(바꿀 때는 원본 화면과 함께) */
   const SAY = {

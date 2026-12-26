@@ -55,7 +55,7 @@ const E = { ix: { sgg: { 41281: { name: '고양시 덕양구', sido: '경기도'
       const x = await CY.run({ region: '서울', q }, EE(rw));
       check(`최저 질문 '${q}': 3년 전체에서 27점 단지`, x.ok && x.value.low.lo === 27 && x.value.low.name === '센텀A', x.value && x.value.head);
       check(`최저 질문 '${q}': 날짜까지(모집공고일·발표일)`, /2023년 12월 4일 모집공고·2023년 12월 20일 당첨자 발표/.test(x.value.head) && /2023년 12월 4일~2026년 11월 10일 모집공고/.test(x.value.head), x.value.head);
-      check(`최저 질문 '${q}': 표 기준이 제목에·낮은 순`, /최저 당첨 가점이 낮은 순/.test(x.tbl.cap) && x.tbl.rows.map(r => r[3]).join() === '27~68점,48~69점,49~69점,69~84점' && x.tbl.rows[0][1] === '2023.12.4', x.tbl.cap); }
+      check(`최저 질문 '${q}': 표 기준이 제목에·낮은 순`, /최저 당첨 가점이 낮은 순/.test(x.tbl.cap) && x.tbl.rows.map(r => r[3]).join() === '27~68점,48~69점,49~69점,69~84점' && x.tbl.rows[0][1] === '2023.12.04', x.tbl.cap); }
     const h = await CY.run({ region: '서울', order: 'high' }, EE(rw));
     check('최고 질문: 높은 순', /최고 당첨 가점이 높은 순/.test(h.tbl.cap) && h.tbl.rows[0][0] === '서초구 서초B', h.tbl.cap);
     const r0 = await CY.run({ region: '서울', months: 36 }, EE(rw));
