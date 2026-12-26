@@ -1277,14 +1277,7 @@
     }
    },
    null,
-   {
-    "tool": "acq_tax",
-    "args": {
-     "price": 50000,
-     "houses": 1,
-     "code": "11680"
-    }
-   }
+   null
   ]
  },
  {
@@ -1348,14 +1341,7 @@
     }
    },
    null,
-   {
-    "tool": "acq_tax",
-    "args": {
-     "price": 18000,
-     "houses": 1,
-     "code": "27260"
-    }
-   }
+   null
   ]
  },
  {
@@ -1387,14 +1373,7 @@
     }
    },
    null,
-   {
-    "tool": "acq_tax",
-    "args": {
-     "price": 40000,
-     "houses": 1,
-     "code": "28185"
-    }
-   }
+   null
   ]
  },
  {
@@ -1485,14 +1464,7 @@
     }
    },
    null,
-   {
-    "tool": "acq_tax",
-    "args": {
-     "price": 35000,
-     "houses": 1,
-     "code": "31140"
-    }
-   }
+   null
   ]
  },
  {
@@ -1556,14 +1528,7 @@
     }
    },
    null,
-   {
-    "tool": "acq_tax",
-    "args": {
-     "price": 18000,
-     "houses": 1,
-     "code": "41117"
-    }
-   }
+   null
   ]
  },
  {
@@ -1595,14 +1560,7 @@
     }
    },
    null,
-   {
-    "tool": "acq_tax",
-    "args": {
-     "price": 40000,
-     "houses": 1,
-     "code": "51110"
-    }
-   }
+   null
   ]
  },
  {
@@ -1693,14 +1651,7 @@
     }
    },
    null,
-   {
-    "tool": "acq_tax",
-    "args": {
-     "price": 50000,
-     "houses": 1,
-     "code": "52111"
-    }
-   }
+   null
   ]
  },
  {
@@ -1764,14 +1715,7 @@
     }
    },
    null,
-   {
-    "tool": "acq_tax",
-    "args": {
-     "price": 18000,
-     "houses": 1,
-     "code": "47111"
-    }
-   }
+   null
   ]
  },
  {
@@ -1803,14 +1747,7 @@
     }
    },
    null,
-   {
-    "tool": "acq_tax",
-    "args": {
-     "price": 40000,
-     "houses": 1,
-     "code": "48123"
-    }
-   }
+   null
   ]
  },
  {

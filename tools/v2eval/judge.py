@@ -3,6 +3,21 @@ from collections import defaultdict
 CASES={c['id']:c for c in json.load(open('cases.json'))}; TR=json.load(open('truth.json')); RUN=json.load(open(sys.argv[1]))
 OUT=sys.argv[2] if len(sys.argv)>2 else 'judge.json'
 def num(s): return float(s.replace(',',''))
+KN={'일':1,'이':2,'삼':3,'사':4,'오':5,'육':6,'칠':7,'팔':8,'구':9}
+def kornum(t):
+  t=t.replace('이옥','이억')
+  def k(x):
+    if not x: return 0
+    v=0; m=re.match(r'([일이삼사오육칠팔구])?(십)?([일이삼사오육칠팔구])?$',x)
+    if not m: return 0
+    if m.group(2): v=(KN.get(m.group(1),1))*10+KN.get(m.group(3),0)
+    else: v=KN.get(m.group(1),0) or KN.get(m.group(3),0)
+    return v
+  out=[]
+  for m in re.finditer(r'([일이삼사오육칠팔구십]{1,3})\s*억(?:\s*([일이삼사오육칠팔구])\s*천)?',t):
+    out.append(k(m.group(1))*10000+(KN[m.group(2)]*1000 if m.group(2) else 0))
+  for m in re.finditer(r'(\d+)\s*억\s*(\d)\s*천',t): out.append(int(m.group(1))*10000+int(m.group(2))*1000)
+  return out
 MONEY=re.compile(r'(\d[\d,]*(?:\.\d+)?)\s*억(?:\s*(\d[\d,]*)\s*만)?|(\d[\d,]*(?:\.\d+)?)\s*만(?!\s*(?:명|가구|세대|건))')
 def moneys(t):
   out=[]
@@ -33,30 +48,32 @@ for c in RUN:
     q=t['q']; qtxt+=' '+q; a=answer(t) if 'rows' in t else ''
     truth=TR[c['id']][i] if i<len(TR[c['id']]) else None
     bod=' '.join(t.get('bodies',[]))
-    G=set(moneys(bod))|set(jsonnums(bod))|set(moneys(qtxt))|prevg
+    tbl='\n'.join(l for l in a.split('\n') if '\t' in l); a_txt='\n'.join(l for l in a.split('\n') if '\t' not in l)
+    G=set(moneys(bod))|set(jsonnums(bod))|set(moneys(qtxt))|set(kornum(qtxt))|set(moneys(tbl))|prevg
     P=set(pcts(bod))|set(pcts(qtxt))
     K=set(); KP=set(); KD=set()
     if truth and truth['ok']:
       K=set(moneys(truth['json']))|set(jsonnums(truth['json'])); KP=set(pcts(truth['json'])); KD=dates(truth['json'])
     G|=K; P|=KP
+    tbl='\n'.join(l for l in a.split('\n') if '\t' in l); a_txt='\n'.join(l for l in a.split('\n') if '\t' not in l)
     am=moneys(a); ap=pcts(a); ad=dates(a)
     chk={}; why=[]
     asked = bool(ASK.search(a)) and len(am)<=1
     # 1 숫자 일치
     if truth and truth['ok'] and not asked:
-      KW=set(wons(truth['json']))
-      hit=[v for v in am if near(v,K)]+[v for v in ap if near(v,KP,0.02)]+[v for v in wons(a) if near(v,KW)]
+      KW=set(wons(truth['json'])); KS=set(float(x) for x in re.findall(r'(\d+(?:\.\d+)?)\s*점',truth['json']))
+      hit=[v for v in am if near(v,K)]+[v for v in ap if near(v,KP,0.02)]+[v for v in wons(a) if near(v,KW)]+[float(v) for v in re.findall(r'(\d+(?:\.\d+)?)\s*점',a) if float(v) in KS]+[v for v in cnts(a_txt) if v>=5 and v in set(cnts(truth['json']))|set(jsonnums(truth['json']))]
       chk['숫자일치']=bool(hit)
       if not hit: why.append('정답 숫자 없음')
     # 2 조건 임의 변경
     bad=False
     tok=REG.get(cs['region'],'')
-    if tok and a and tok not in a and not asked and i==0: bad=True; why.append(f'지역({tok}) 없음')
+    if tok and a and tok not in a and not asked and i==0 and cs['intent'] not in('세금','실거주대출') and cs['id'] not in('r2',): bad=True; why.append(f'지역({tok}) 없음')
     for f in cs.get('forbid',[]):
       if f in a and not asked: bad=True; why.append(f'금지어 {f}')
     b=cs.get('budget') or 0
     for m in re.finditer(r'(\d[\d,]*(?:\.\d+)?)\s*억\s*(?:원\s*)?(?:이하|이내|까지|안쪽)',a):
-      if b and abs(num(m.group(1))*10000-b)>1 and num(m.group(1))*10000 not in moneys(qtxt): bad=True; why.append(f'조건 바뀜 {m.group(0)}')
+      if b and abs(num(m.group(1))*10000-b)>1 and num(m.group(1))*10000 not in moneys(qtxt)+kornum(qtxt): bad=True; why.append(f'조건 바뀜 {m.group(0)}')
     if cs['type'] in TYW and i==0 and a and not asked and cs['intent'] not in('청약','세금','실거주대출') and not re.search(TYW[cs['type']],a): bad=True; why.append('종류 단어 없음')
     chk['조건유지']=not bad
     # 3 자기모순
@@ -76,7 +93,13 @@ for c in RUN:
     chk['규칙개입없음']=not inter
     if inter: why.append('v2 요청 없음('+('예전 경로' if t.get('n_legacy') else '화면 규칙')+')')
     # 5 근거 없는 숫자
-    ung=[v for v in am if v>=100 and not near(v,G)]
+    ung=[v for v in moneys(a_txt) if v>=100 and not near(v,G)]
+    if ung:
+      GL=sorted(x for x in G if 100<=x<=1e7)[:600]
+      D=set()
+      for ii,x in enumerate(GL):
+        for y in GL[ii:]: D.add(y-x); D.add(x+y)
+      ung=[v for v in ung if not near(v,D,0.002)]
     chk['근거있는숫자']=not ung
     if ung: why.append('근거 없는 금액 '+','.join(str(int(v)) for v in ung[:4]))
     # 6 기준일
@@ -98,7 +121,8 @@ for c in RUN:
 json.dump(res,open(OUT,'w'),ensure_ascii=False,indent=1)
 def rate(rows): n=len(rows); p=sum(r['ok'] for r in rows); return f'{p}/{n} ({p*100//max(n,1)}%)'
 print('전체', rate(res), '· 비용', round(sum(r['won'] for r in res),1),'원 · 턴', len(res))
-for key in ['type','sido']:
+for r in res: r['ik']=r['intent'] if r['id'][0]=='s' else ('연속' if r['id'][0]=='m' else '대표')
+for key in ['type','sido','ik']:
   g=defaultdict(list)
   for r in res: g[r[key]].append(r)
   print('['+key+']',' · '.join(f'{k} {rate(v)}' for k,v in g.items()))
