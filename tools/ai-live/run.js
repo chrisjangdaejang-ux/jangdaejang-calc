@@ -107,6 +107,18 @@ const SLIM = require('./slim.js');
 /** 결과 파일·채점에 넘기는 도구 결과 — 글자 자르기 대신 JSON 모양을 지키며 줄임(engine #367 12/19: 1500자 자르기로 JSON 이 깨져 채점이 맞는 숫자를 틀렸다고 봄) */
 function resBrief(res) { return (res || []).map(x => ({ tool: x.tool, args: x.args, r: SLIM.slim(x.r || null, 1500) })); }
 
+/** engine #501 상담형 예약 중복 확인 → { skip, why, of } · o.fetch 로 시험 */
+async function simDupCheck(o) {
+  const now = o.now || Date.now(), k = new Date(now + 9 * 3600000), mins = k.getUTCHours() * 60 + k.getUTCMinutes(), day = k.toISOString().slice(0, 10);
+  if (mins < 160) return { skip: false, why: '' };   // 02:40 KST 전(대신 실행 창 전) — 제때 온 예약
+  const since = new Date(Date.parse(day + 'T01:00:00+09:00')).toISOString().slice(0, 19) + 'Z', repo = o.repo || 'chrisjangdaejang-ux/jangdaejang-calc';
+  const F = o.fetch || (typeof fetch === 'function' ? fetch : null);
+  let j = null; try { const r = await F(`https://api.github.com/repos/${repo}/actions/workflows/ai-live-test.yml/runs?event=workflow_dispatch&created=>=${since}&per_page=30`, { headers: Object.assign({ Accept: 'application/vnd.github+json', 'User-Agent': 'ai-live' }, process.env.GITHUB_TOKEN ? { Authorization: 'Bearer ' + process.env.GITHUB_TOKEN } : {}), signal: AbortSignal.timeout(15000) }); j = r.ok ? await r.json() : null; } catch (e) { j = null; }
+  if (!j || !Array.isArray(j.workflow_runs)) return { skip: true, why: '늦게 온 예약인데 오늘 실행 목록을 못 읽어 새 비용을 막으려고 건너뜀' };
+  const prev = j.workflow_runs.filter(r => r && String(r.id) !== String(o.runId || '') && String(r.created_at || '') >= since && String(r.created_at) < new Date(Date.parse(day + 'T05:00:00+09:00')).toISOString());
+  if (prev.length) return { skip: true, why: `오늘 이미 대신 실행됨(Actions ${prev[prev.length - 1].id}, ${prev[prev.length - 1].created_at}) — 늦게 온 01:13 예약은 건너뜀`, of: String(prev[prev.length - 1].id) };
+  return { skip: false, why: '늦게 왔지만 오늘 대신 실행이 없어 그대로 실행' };
+}
 async function main() {
   const o = args(process.argv.slice(2)), TOKEN = String(process.env.AI_TEST_TOKEN || '').trim();
   const out = path.resolve(o.out || 'out'), site = path.resolve(o.site || '.'), budget = Math.max(0, +o.budget || 3000);
@@ -143,6 +155,14 @@ async function main() {
   /* only=base(일반 AI 답과 비교, 대표 12/16 11:54): 워크플로가 sim 이 0 이 아닐 때만 채점 AI 키를 넘기므로, base 일 때 sim 은 '키 열기 + 연속 대화 수' — sim=1 이면 세트 질문만 비교(연속 대화 없음) */
   const SEEDP = ST.parseSeed(o.seed), SIMN = SEEDP ? 1 : (o.base && +o.sim === 1 ? 0 : o.matrix && +o.sim === 1 ? 0 : Math.max(0, Math.min(400, +o.sim || 0))), KEY = String(process.env.OPENAI_API_KEY || '').trim();
   if (SIMN && KEY.length < 20) { fin(G.summary([], { stop: 'nokey' }), [], {}); console.log('OPENAI_API_KEY 가 없어요(사용자 역할·채점 AI)'); process.exitCode = 2; return; }
+  /* engine #501(12/21·24·25·26 네 번 — 하루 약 6,000원 중복): 01:13 상담형 예약(schedule·sim>0)이 늦게 와서, 구글 서버 감시(aiTestWatch)가
+     이미 대신 실행(workflow_dispatch)한 날 또 도는 것. 오늘 01:00 KST 뒤 이 워크플로의 다른 workflow_dispatch 실행이 있으면 AI 를 부르지 않고 끝냄.
+     목록을 못 읽으면 실행하지 않음(새 유료 호출 막기 — ChatGPT #501 조건). 제때(02:40 전) 온 예약은 그대로 */
+  if (SIMN && process.env.GITHUB_EVENT_NAME === 'schedule') {
+    const dup = await simDupCheck({ now: Date.now(), runId: process.env.GITHUB_RUN_ID, repo: process.env.GITHUB_REPOSITORY });
+    if (dup.skip) { fin(G.summary([], { stop: 'dup' }), [], { dupOf: dup.of || '' }); console.log(`상담형 시험 건너뜀: ${dup.why}`); return; }
+    if (dup.why) console.log(`상담형 시험 중복 확인: ${dup.why}`);
+  }
   /* 실제 화면 시험(세트 파일 "ui": true — tools/ai-live/ui.js, 대표 12/12 13:28): sim 값은 채점 AI 키를 여는 데만 씀 */
   const uiSet = String(o.set || '').split(',').some(f => { try { return JSON.parse(fs.readFileSync(path.join(site, f.trim()), 'utf8')).ui === true; } catch (e) { return false; } });
   /* 경우의 수 조합 시험(only 토큰 matrix=N, 대표 12/16 21:37): 세트 대신 matrix.js 가 만든 템플릿 연속 대화 N개(사용자 역할 AI 없음 — sim=1 은 일반 AI 비교 키 열기용) */
@@ -368,5 +388,5 @@ async function main() {
   await browser.close(); srv.close();
   if (/^notlive|^error/.test(stop) && !rows.length) process.exitCode = 1;
 }
-module.exports = { setFiles, QUEUE_DIR, args, loadSets, pick, serve, resBrief, warmProbe, speedOf, main };
+module.exports = { setFiles, QUEUE_DIR, args, loadSets, pick, serve, resBrief, warmProbe, speedOf, main, simDupCheck };
 if (require.main === module) main().catch(e => { console.log('실제 AI 시험 실행기 오류: ' + String(e && e.message || e).slice(0, 200)); process.exitCode = 1; });
