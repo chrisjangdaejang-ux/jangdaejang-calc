@@ -79,7 +79,12 @@ button.more[hidden]{display:none}
   var am = /^(\d{0,3})-(\d{0,3})$/.exec(q.get('a') || '');
   var from0 = /^\d{8}$/.test(q.get('from') || '') ? q.get('from') : '', to0 = /^\d{8}$/.test(q.get('to') || '') ? q.get('to') : '';
   var K = T && T.KINDS[k];
-  if (!K || !/^\d{5}$/.test(g) || d0.some(function (x) { return !/^[가-힣0-9·]{1,12}$/.test(x); })) { $('status').textContent = '조회 조건을 확인할 수 없어요. 이전 화면에서 다시 열어 주세요.'; return; }
+  if (!K || !/^\d{5}$/.test(g) || d0.some(function (x) { return !/^[가-힣0-9·]{1,12}$/.test(x); })) {   /* 주소만 따로 열었을 때(북마크·공유 등) 막다른 화면이 되지 않게 — 빈 거르기 칸은 숨기고 갈 곳을 보여 줘요(사용자 점검 12/26) */
+    Array.prototype.forEach.call(document.querySelectorAll('section.card[aria-label="요약"], section.card[aria-label="거르기"], #basis'), function (el) { el.hidden = true; });
+    $('status').innerHTML = '<b>어느 지역 거래를 볼지 아직 정해지지 않았어요.</b><br>지도에서 동네를 누르거나, 내 집 시세에서 단지를 찾은 뒤 [최근 거래 더 보기]를 누르면 이 화면에 그 지역 거래가 모두 나와요.'
+      + '<span style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><a href="../map/" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;background:#4433bb;color:#fff;font-weight:700;text-decoration:none">지도에서 동네 고르기</a>'
+      + '<a href="../mine/" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #cfd3de;font-weight:700;text-decoration:none">단지 이름으로 찾기</a></span>';
+    return; }
   document.title = (gu ? gu + ' ' : '') + K.t + ' 최근 실거래 | 집예보';
   $('ttl').textContent = [gu, d0.join('·'), n0].filter(Boolean).join(' ') + ' ' + K.t + ' 최근 실거래';
   /* #493 대표 12/21 22:40: 동을 눌러 동 전체가 보일 때도 번지를 알면 바로 필지 상세로(주소는 탭 안에만) */

@@ -78,6 +78,7 @@
 <script src="../assets/comm-bldg.js?v=2"></script>
 <script src="../assets/comm-view.js?v=19"></script>
 <script src="../assets/rent-core.js?v=9"></script>
+<script src="../assets/redev-note.js?v=1"></script>
 <script src="../assets/villa-core.js?v=3"></script>
 <script src="../assets/villa-view.js?v=12"></script>
 <script src="../assets/community.js?v=5"></script>
@@ -773,6 +774,7 @@ function render(d, map, units){
       <div class="st"><div class="k">3년 변동</div><div class="v">${chTxt(sm.ch3)}</div><div class="d">평당가 기준</div></div>
       ${RF && gp ? `<div class="st"><div class="k">${esc(sggName(d.code))} 중간값 대비</div><div class="v"><span class="${updown(gp.diff)}">${M.pctTxt(gp.diff)}</span></div><div class="d">평당가 · ${ym(gp.at)} 기준</div></div>` : ''}
     </div>
+    <div id="redevNote"></div>
     ${HI ? P.highsHtml(HI, 'hib') : ''}
     ${!has ? `<p class="basis lowc">최근 3년 거래 <b>${u[5]}건</b> 기준이에요. 거래가 적어 한두 건 가격에 따라 시세가 크게 달라질 수 있으니 아래 실거래 목록을 함께 봐 주세요.</p>` : ''}
     ${RF ? '<details class="rf-src"><summary>계산 근거</summary>' : ''}
@@ -927,6 +929,7 @@ function render(d, map, units){
     params: Object.fromEntries(new URLSearchParams(location.search))}, {root: $('res')});
   drawCharts(u0, sgg);
   fillJr(d, u0, units);
+  fillRedev(d, u0, units, r3);
   { const ne = document.getElementById('narM'); if (ne) JDJ_NAR.bind(ne); }
   P.wireMore($('trades'));
   wireResult(d, u0, sm, AT);
@@ -1047,6 +1050,22 @@ function guOf(u, sgg){ return P.guOf(CUR && CUR.hf, sgg, IX.months, u[4], (sgg &
 function jrNow(t){ return M.jrNow(t); }
 /* 지금 전세가율 = price-sheet jrRecent(매매·전세 같은 3개월·같은 평형 가운데값, 모자라면 1년) — 지도 카드·내 비서와 같은 값(대표 원칙 12/26).
    80% 넘으면 세입자 주의 안내(rent-core vjNote), 값이 있으면 근거 한 줄. 차트 아래 띠(월별 전세가율)는 그래프 설명으로만 */
+/* 재건축 추진 단지 안내(assets/redev-note.js — 지도 카드와 같은 함수): 정비사업 자료(redev/zones.json)에서 이 단지가 재건축 구역으로 확인될 때만.
+   최근 3개월 매매는 3건 이상인데 전세가 모자라 1년으로 넓힌 경우(jrRecent months 12)에만 '새 전월세 계약이 거의 없을 수 있어요'를 덧붙임 — 은마처럼 이주 준비로 0건인 것을 자료 빠짐으로 오해하지 않게(12/26) */
+const REDEVZ = {};
+function fillRedev(d, u0, units, r3){
+  const N = window.JDJ_REDEV_NOTE, sd = S.sd, key = S.dkey, sdo = (IX.sido || []).find(x => x.id === sd);
+  if (!N || sd !== 's00' || !sdo) return;   // 정비사업 추진현황 자료는 서울만
+  const zP = REDEVZ.z || (REDEVZ.z = fetch(DATA + 'redev/zones.json', {cache:'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null));
+  const xyP = STNXY[sd] || (STNXY[sd] = fetch(DATA + (sdo.xy || sd + '_xy.json'), {cache:'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null));
+  Promise.all([zP, xyP]).then(([Z, X]) => {
+    const z = Z && N.match(d, Z.z || [], X && X.xy); if (!z || S.dkey !== key || !$('redevNote')) return;
+    const paint = few => { if (S.dkey === key && $('redevNote')) $('redevNote').innerHTML = N.html(z, {fewRent: few, site: '../'}); };
+    paint(false);
+    if (!P.jrRecent || !(r3 && r3.n >= (P.JR_MIN || 3))) return;   // r3 = 위 '최근 3개월 거래'와 같은 값(매매가 모자란 경우는 전세 탓이 아니라서 빼요)
+    P.jrRecent(u0, units).then(v => { if (v && v.months === 12) paint(true); });
+  });
+}
 function fillJr(d, u0, units){
   const box = $('jrNow'); if (!box || !P.jrRecent) return;
   P.jrRecent(u0, units).then(v => {

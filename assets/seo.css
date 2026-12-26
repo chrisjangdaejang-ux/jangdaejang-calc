@@ -65,3 +65,6 @@ td:first-child{white-space:normal;min-width:120px}
  .near{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.near a{overflow-wrap:anywhere}.near li{padding:9px 10px}
  .top{padding:10px 16px}.top nav{gap:10px;font-size:13px}
 }
+/* 사용자 점검 12/26: 휴대폰에서 누르는 칸 44px 이상 — 지역 칸은 칸 전체가 눌리게(글자 줄 26px만 눌리던 것), 위 메뉴·위치 줄 글자도 높이 44px */
+.near li{position:relative}.near a::after{content:"";position:absolute;inset:0;border-radius:10px}
+.top nav a,.bc a{display:inline-flex;align-items:center;min-height:44px}

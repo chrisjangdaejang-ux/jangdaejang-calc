@@ -854,6 +854,8 @@ function nowRows(u) {
   let h = '';
   try {
     const sm = M.bandSummary ? M.bandSummary(u, S.ix.months) : null, ms = S.ix.months || [];
+    /* 내 집 맨 위·지도 카드와 같은 함수(price-sheet bandRecent — 구 공개 자료 마지막 계약일부터 거꾸로 3개월, 이번 달 신고분 포함). 12/26 사용자 점검:
+       예전 월별 시세(bandSummary)를 써서 은마 84㎡대가 내 집 '34억 3,000만 · 16건'과 달리 '34억 8,400만 · 18건'으로 나오면서 '같은 값'이라고 적혀 있었음 */
     /* 최근 시세 = price-sheet bandRecent(시·군·구 마지막 계약일부터 3개월 거래 가운데값) — 지도 카드·내 집 맨 위·내 비서와 같은 숫자(대표 원칙 12/26). 3개월 거래가 없으면 예전 월별 값 */
     const b3 = P && P.bandRecent ? P.bandRecent(S.row || u, 3, S.units) : null;
     if (b3 && b3.n > 0 && b3.med > 0) h += `<dt>최근 시세</dt><dd>${won(b3.med)}<br><small class="basis">최근 3개월(${esc(P.rangeTxt(b3.from, b3.to))} 계약) ${b3.n}건 가운데값 · 지도·내 집 화면과 같은 값</small></dd>`;
