@@ -711,7 +711,7 @@
   /* 동네 구성 통계(engine #193·#194): 1·2인 세대 비중·노후 주택·무주택/다주택·빈집·통근·시도 평균 분양가 — assets/region-stats-core.js query 그대로 */
   /* 지역 안 아파트 순위(대표 12/12 — 실제 AI 가 '대구에서 가장 비싼 아파트'를 '순위를 확인하지 못했어요'로 답하던 것): 화면 순위 카드와 같은 자료·같은 규칙(assets/asst-rank.js —
      시·도 단지 파일 공개 실거래, 최근 3개월 안 실제 거래 달·6개월 2건 이상·튀는 값 제외). metric: hi 최근 거래 총액 높은 순 · pp 전용 3.3㎡당 높은 순 · lo 총액 낮은 순 · vol 최근 1년 거래 많은 순 */
-  TOOLS.region_rank = { t: '지역 아파트 순위', d: 'region: 시·도나 시·군·구 이름(사용자가 말한 것). metric: hi 최근 거래가(총액) 높은 순 · pp 전용 3.3㎡당 높은 순 · lo 낮은 순 · vol 거래 많은 순. area: 전용㎡(84 → 76~92㎡ 평형만). price_max·price_min: 만 원. offset: 5면 6위부터. dong: 동 하나만(예 청담동 — region 은 그 구). small: y 면 1~2개 동·30세대 이하 소규모 아파트(등기상 아파트지만 고급빌라처럼 거래 — 고급빌라 질문에 빌라 순위와 함께). 결과 rows 의 단지·값·기준 기간을 그대로 쓰세요. 대학·병원·학교 근처는 dongs(근처 동 이름 쉼표로), 역 근처는 near(역 이름) — 시·도 전체 순위로 대신하지 않기.',
+  TOOLS.region_rank = { t: '지역 아파트 순위', d: 'region: 시·도나 시·군·구 이름(사용자가 말한 것). metric: hi 최근 거래가(총액) 높은 순 · pp 전용 3.3㎡당 높은 순 · lo 낮은 순 · vol 거래 많은 순. area: 전용㎡(84 → 76~92㎡ 평형만). price_max·price_min: 만 원. offset: 5면 6위부터. dong: 동 하나만(예 청담동 — region 은 그 구). small: y 면 1~2개 동·30세대 이하 소규모 아파트(등기상 아파트지만 고급빌라처럼 거래 — 고급빌라 질문에 빌라 순위와 함께). 결과 rows 의 단지·값·기준 기간을 그대로 쓰세요. 역·대학·종합병원 근처는 near(그 이름 — 실제 좌표 반경, 못 찾으면 알려 줌), 학교·공원·관공서 등은 dongs(근처 동 이름 쉼표로) — 시·도 전체 순위로 대신하지 않기.',
     args: { region: { type: 'str', req: 1 }, metric: { type: 'enum', opts: ['hi', 'pp', 'lo', 'vol'] }, area: { type: 'int', min: 20, max: 300 }, price_max: { type: 'money' }, price_min: { type: 'money' }, offset: { type: 'int', min: 0, max: 50 }, dong: { type: 'str' }, dongs: { type: 'str', max: 80 }, near: { type: 'str', max: 30 }, radius: { type: 'int', min: 300, max: 3000 }, small: { type: 'enum', opts: ['y'] } },
     async run(a, E) {
       const AR = root.JDJ_ARANK || req('./asst-rank.js'), ix = E && (E.ix || (E.ixP ? await E.ixP() : null));
@@ -733,7 +733,20 @@
       if (a.dongs) { const L = String(a.dongs).split(/[,·\s]+/).map(x => x.trim().replace(/\d+가$|동$/, '')).filter(x => x.length >= 1).slice(0, 10), have = new Set(units.filter(u => !opt.codes || opt.codes.indexOf(u[0]) >= 0).map(u => String(u[1] || '').replace(/\d+가$|동$/, '')));
         const okL = L.filter(x => have.has(x)); if (!okL.length) return { ok: false, why: 'nomatch', value: { head: `${rg.name}에서 ${a.dongs} 동을 찾지 못했어요 — 그 지역의 실제 동 이름으로 다시 불러 주세요` } };
         opt.dongs = new Set(okL); opt.dong = ''; opt.where = `${a.near ? a.near + ' 근처 ' : ''}${okL.map(x => x + '동').join('·')}`; nearNote = `${a.near ? a.near + ' 근처로 ' : ''}${okL.map(x => x + '동').join('·')} 단지만 봤어요`; }
-      else if (a.near && E.loadAux) { const sd = AR.sidOf ? AR.sidOf(rg, ix) : ''; const sds = sd ? [sd] : [...new Set((rg.codes || []).map(c => (ix.sido || []).find(x => x.name === ((ix.sgg || {})[c] || {}).sido)).filter(Boolean).map(x => x.id))];
+      /* 공개 장소 목록(data/places/near.json — 대학 u·상급종합·종합병원 h·역 s 좌표, engine #548): 이름이 맞는 곳의 실제 좌표 반경. 파일이 없거나 못 찾으면 아래 역 자료(poi)로 */
+      if (!a.dongs && a.near && E.loadAux && !opt.keys) { try { const PL = await Promise.resolve(E.loadAux('places/near')).catch(() => null);
+        if (PL && Array.isArray(PL.rows)) { const nz = x => String(x || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, '').replace(/역$/, '').replace(/대학교$/, '대').replace(/대학$/, '대');
+          const q = nz(a.near), hit = PL.rows.filter(r => Array.isArray(r) && +r[2] && +r[3] && (nz(r[1]) === q || (q.length >= 3 && (nz(r[1]).indexOf(q) >= 0 || q.indexOf(nz(r[1])) >= 0))));
+          if (hit.length) { const sd = AR.sidOf ? AR.sidOf(rg, ix) : ''; const sds = sd ? [sd] : [...new Set((rg.codes || []).map(c => (ix.sido || []).find(x => x.name === ((ix.sgg || {})[c] || {}).sido)).filter(Boolean).map(x => x.id))];
+            const R0 = +a.radius || 1000, km = (p, q2) => Math.hypot((p[0] - q2[0]) * 88.2, (p[1] - q2[1]) * 111) * 1000, codesOk = new Set(rg.codes || []);
+            const found = [];
+            for (const s0 of sds.slice(0, 2)) { const xy = await Promise.resolve(E.loadAux(s0 + '_xy')).catch(() => null); if (!xy || !xy.xy) continue;
+              for (const h of hit) { const ks = Object.keys(xy.xy).filter(k => km(xy.xy[k], [+h[2], +h[3]]) <= R0 && (!codesOk.size || codesOk.has(String(k).split('|')[0]) || ![...codesOk].length)); if (ks.length) found.push({ h, ks }); } }
+            const far = found.filter((f, i) => found.findIndex(g => km([+g.h[2], +g.h[3]], [+f.h[2], +f.h[3]]) < 2000) === i);
+            if (far.length > 1) return { ok: false, why: 'need', need: ['near'], value: { msg: `'${a.near}' 이름의 장소가 여러 곳이에요 — 어느 곳인지 물어보세요`, cands: far.slice(0, 4).map(f => `${f.h[1]}(${f.h[4] || ''})`) } };
+            if (far.length === 1) { const f = far[0], kind = { u: '대학', h: '병원', s: '역' }[f.h[0]] || '장소', srcT = (PL.src || {})[f.h[0]] || '', at = (PL.at || {})[f.h[0]] || '';
+              opt.keys = new Set(f.ks); opt.where = `${f.h[1]} ${R0.toLocaleString('ko-KR')}m 안`; nearNote = `${f.h[1]}에서 직선 ${R0.toLocaleString('ko-KR')}m 안 단지만 봤어요(단지 위치 기준 · ${kind} 좌표${srcT ? ` — ${srcT}` : ''}${at ? ` ${at} 기준` : ''})`; } } } } catch (e) {} }
+      if (!a.dongs && a.near && E.loadAux && !opt.keys) { const sd = AR.sidOf ? AR.sidOf(rg, ix) : ''; const sds = sd ? [sd] : [...new Set((rg.codes || []).map(c => (ix.sido || []).find(x => x.name === ((ix.sgg || {})[c] || {}).sido)).filter(Boolean).map(x => x.id))];
         const nm = String(a.near).replace(/\s+/g, '').replace(/역$/, '');
         for (const s0 of sds.slice(0, 2)) { const [poi, xy] = await Promise.all([Promise.resolve(E.loadAux('poi/' + s0)).catch(() => null), Promise.resolve(E.loadAux(s0 + '_xy')).catch(() => null)]);
           const st = poi && (poi.st || []).find(x => String(x[0]).replace(/\s+/g, '').replace(/역$/, '') === nm); if (!st || !xy || !xy.xy) continue;
@@ -1397,11 +1410,38 @@
     return { ask: { ok: false, why: 'need', need: ['dong'], value: { place: P.w, options, src: P.src, msg: '후보를 그대로 보여 주고 고르게 하세요. 고르면 region 에 시·군·구, dong 에 그 법정동(전체면 dong 없이 시·군·구)을 넣어 다시 부르세요' },
       ask: { key: 'dong', t, why: '이걸 여쭤보는 이유: 실거래 신고는 법정동 기준이라, 생활권 이름만으로는 어느 동 거래인지 정할 수 없어요', opts: options } } };
   }
+  /** 행정동 → 법정동(공개 data/region/hmap.json — 행정안전부 건물DB, engine #550): '인동'·'인동동'처럼 법정동이 아닌 행정동 이름이면 그 법정동들을 합쳐 조회(어떤 동을 묶었는지 밝힘).
+      파일이 없으면 null(지금처럼). 형식 {v, at, src, full, g:{시군구5:{행정동명:[법정동…]}}} — 법정동은 건물 많은 순 */
+  const HMAPC = typeof WeakMap === 'function' ? new WeakMap() : null;   // 자료 창구(loadAux)마다 한 번만 받음
+  async function hmapFix(name, a, E) {
+    const sp = (TOOLS[name] || {}).args || {}; if (!sp.region || !a || !E || !E.loadAux) return null;
+    if (!a.dong) { const ws = String(a.region || '').trim().split(/\s+/); if (ws.length < 2 || !/[가-힣]{1,8}$/.test(ws[ws.length - 1]) || /(시|군|구|도)$/.test(ws[ws.length - 1])) return null; a = Object.assign({}, a, { region: ws.slice(0, -1).join(' '), dong: ws[ws.length - 1] }); }   // '구미 인동'처럼 지역 글 끝에 붙은 동네 이름
+    let C0 = HMAPC && HMAPC.get(E.loadAux); if (!C0 || Date.now() - C0.at > 6 * 36e5) { C0 = { at: Date.now(), v: await Promise.resolve(E.loadAux('region/hmap')).catch(() => null) || false }; if (HMAPC) HMAPC.set(E.loadAux, C0); }
+    const HMAP = C0.v; if (!HMAP || !HMAP.g) return null;
+    const G = (E && E.G) || root.JDJ_GUIDE_CORE || req('./guide-core.js'), sl = (E && E.sggList) || [], sd = (E && E.sidoList) || [];
+    let codes = /^\d{5}$/.test(String(a.code || '')) ? [String(a.code)] : [];
+    if (!codes.length && a.region && G && G.extract) { const ex = G.extract(String(a.region), { sgg: sl, sido: sd }); if (ex && ex.region && ex.region.code) codes = [String(ex.region.code)]; else if (ex && ex.cityChoice && Array.isArray(ex.cityChoice.districts) && !ex.cityChoice.amb) codes = ex.cityChoice.districts.map(d => String(d.code)); }
+    if (!codes.length) return null;
+    const dn = String(a.dong).replace(/\s+/g, ''), BJ = (E && E.BJD) || root.JDJ_BJD || req('./bjd.json');
+    for (const c of codes) { const H = HMAP.g[c]; if (!H) continue;
+      const bj = BJ && BJ.d ? (Array.isArray(BJ.d) ? ((BJ.d.find(x => String(x[0]) === c) || [])[1] || []) : (BJ.d[c] || [])) : [];
+      if (bj.indexOf(dn) >= 0) return null;   // 법정동 이름 그대로면 바꾸지 않음
+      const key = [dn, dn + '동', dn.replace(/동$/, '') + '동'].find(k => Array.isArray(H[k]) && H[k].length);
+      if (!key) continue;
+      const L = H[key].filter(x => !bj.length || bj.indexOf(x) >= 0).slice(0, 8); if (!L.length) continue;
+      const A = Object.assign({}, a);
+      if (sp.dongs) { A.dongs = L.join(','); delete A.dong; } else A.dong = L.length === 1 ? L[0] : L.join(',');
+      const gname = (sl.find(x => x.code === c) || {}).name || '';
+      return { args: A, note: `'${a.dong}'은 행정동(${key})이라 법정동 ${L.join('·')}${L.length > 1 ? '을 합쳐' : '으로'} 봤어요${HMAP.full === false ? '(행정동 표가 아직 일부라 빠진 동이 있을 수 있어요)' : ''} — 근거: ${HMAP.src || '행정안전부 건물DB 행정동·법정동'}${HMAP.at ? ` ${HMAP.at} 기준` : ''}${gname ? ` · ${gname}` : ''}` };
+    }
+    return null;
+  }
   /** 도구 실행(확인 뒤) → 결과. 엔진 오류는 {ok:false, why:'fail'} */
   async function run(call, E) {
     const ck = checkCall(call); if (!ck.ok) return Object.assign({ ok: false }, ck);
     try {
       let pf = null; try { pf = placeFix(ck.call.tool, ck.call.args, E); } catch (e) { pf = null; }
+      if (!pf) { try { pf = await hmapFix(ck.call.tool, ck.call.args, E); } catch (e) { pf = null; } }
       if (pf && pf.ask) return Object.assign({ tool: ck.call.tool }, pf.ask);
       const r = await TOOLS[ck.call.tool].run(pf ? pf.args : ck.call.args, E);
       if (pf && r && typeof r === 'object') { if (r.value && typeof r.value === 'object' && !Array.isArray(r.value)) r.value = Object.assign({ place_note: pf.note }, r.value); r.basis = [pf.note].concat(r.basis || []).slice(0, 9); r.place = { note: pf.note, args: { region: pf.args.region, dong: pf.args.dong || '' } }; }

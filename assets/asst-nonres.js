@@ -255,8 +255,9 @@
     if (kind !== 'land' && kind !== 'rent' && kind !== 'jeonse') { const D2 = dropOdd(rows, kind); rows = D2.keep; odd = D2.out; }
     if (o.pMin || o.pMax) rows = rows.filter(r => kind === 'land' || ((!o.pMin || r.amt >= o.pMin) && (!o.pMax || r.amt <= o.pMax)));   // 비슷한 가격대(만 원) — '주변에 비슷한 가격의 다른 부동산'
     if (kind === 'rent') { const seen = new Set(); rows = rows.filter(r => { const k = r.d + '|' + r.t; if (seen.has(k)) return false; seen.add(k); return true; }); }   // 같은 상권이 여러 구 파일에 실림
-    const inDong = r => { if (!o.dong) return true; const dn = String(o.dong).replace(/\s/g, '').replace(/동$/, ''); return String(r.d || '').replace(/\s/g, '').indexOf(dn) === 0; };
-    if (o.dong) { const dn = String(o.dong).replace(/\s/g, '').replace(/동$/, ''); rows = rows.filter(r => kind === 'rent' ? String(r.d || '').replace(/\s/g, '').indexOf(dn) >= 0 : String(r.d || '').replace(/\s/g, '').indexOf(dn) === 0); }
+    const DNS = String(o.dong || '').split(',').map(x => x.replace(/\s/g, '').replace(/동$/, '')).filter(Boolean);   // 여러 법정동(행정동을 푼 목록)도
+    const inDong = r => { if (!DNS.length) return true; const d = String(r.d || '').replace(/\s/g, ''); return DNS.some(dn => d.indexOf(dn) === 0); };
+    if (DNS.length) rows = rows.filter(r => { const d = String(r.d || '').replace(/\s/g, ''); return DNS.some(dn => kind === 'rent' ? d.indexOf(dn) >= 0 : d.indexOf(dn) === 0); });
     let offiWide = false;
     if (kind === 'offi') { const r3 = rows.filter(r => !r.old); if (r3.length >= 3 || r3.length === rows.length) rows = r3; else offiWide = true; }
     const total = rows.length;
@@ -265,7 +266,7 @@
     const near = o.pMin && o.pMax && kind !== 'land' && kind !== 'rent';   // 가격대가 양쪽 다 있으면 '비슷한 가격' — 가운데 값에 가까운 순
     if (near) { const mid = (o.pMin + o.pMax) / 2; rows.sort((a, b) => Math.abs(a.amt - mid) - Math.abs(b.amt - mid)); }
     const pick = rows.slice(off, off + n);
-    const place = (o.regionName || '') + (o.dong ? ' ' + o.dong : '') + (o.pMin || o.pMax ? ` ${o.pMin ? won(o.pMin) : ''}~${o.pMax ? won(o.pMax) : ''}` : '');
+    const place = (o.regionName || '') + (o.dong ? ' ' + String(o.dong).split(',').join('·') : '') + (o.pMin || o.pMax ? ` ${o.pMin ? won(o.pMin) : ''}~${o.pMax ? won(o.pMax) : ''}` : '');
     const what = metric === 'lo' ? '낮은' : metric === 'pp' ? `${K.unit} 가격 높은` : kind === 'land' ? '3.3㎡당 가격 높은' : '거래가 높은';
     const pl = P && kind !== 'land' && kind !== 'rent' && kind !== 'jeonse' ? P.label + ' ' : '';
     const head = kind === 'land' ? `${place} 땅(${jimok}) 3.3㎡당 가격 ${metric === 'lo' ? '낮은' : '높은'} 동 ${pick.length}곳` : `${place} ${pl}${K.t} ${what} 거래 ${pick.length}건`;

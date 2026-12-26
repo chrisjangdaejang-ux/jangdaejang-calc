@@ -17,5 +17,14 @@ const E = { ix, M, loadAux: async p => P[p] || null, loadSido: async () => null 
   t(o.ok && o.value.rows.length === 2 && /청량리역에서 직선 1,000m 안/.test(o.value.head) && !o.value.rows.some(r => /용두동/.test(r)), '역 반경 1km 안 단지만(용두동 라단지는 1.5km 밖)', o.value);
   o = await AT.TOOLS.region_rank.run({ region: '동대문구', near: '서울시립대', metric: 'hi' }, E);
   t(!o.ok && /dongs 에 넣어/.test(o.value.head), '역이 아닌 곳(대학)을 near 로만 부르면 근처 동 이름으로 다시 부르라고', o.value);
+  /* 공개 장소 목록(data/places/near.json — engine #548): 대학·종합병원 실제 좌표 반경 */
+  P['places/near'] = { v: 1, at: { u: '2026-12-26' }, src: { u: '교육부 대학알리미', h: '건강보험심사평가원', s: '공공 역 표' }, rows: [['u', '서울시립대학교', 127.0560, 37.5835, '대학교 · 서울'], ['h', '가나병원', 127.0300, 37.5740, '종합병원'], ['u', '한빛대학교', 127.0500, 37.5790, '대학교 · 서울'], ['u', '한빛대학교(제2캠퍼스)', 129.0, 35.1, '대학교 · 부산']] };
+  o = await AT.TOOLS.region_rank.run({ region: '동대문구', near: '서울시립대', radius: 1000, metric: 'hi' }, E);
+  t(o.ok && o.value.rows.length >= 1 && /서울시립대학교에서 직선 1,000m 안/.test(o.value.head) && /대학 좌표 — 교육부 대학알리미/.test(o.value.head) && !o.value.rows.some(r => /용두동/.test(r)), '대학 근처: 장소 목록 좌표 반경(시립대 → 서울시립대학교)', o.value);
+  o = await AT.TOOLS.region_rank.run({ region: '동대문구', near: '가나병원', radius: 500, metric: 'hi' }, E);
+  t(o.ok && o.value.rows.length === 1 && /용두동/.test(o.value.rows[0]), '종합병원 반경 500m', o.value);
+  o = await AT.TOOLS.region_rank.run({ region: '동대문구', near: '한빛대학교', radius: 1000, metric: 'hi' }, E);
+  t(o.ok && /한빛대학교에서/.test(o.value.head), '같은 이름 분교가 다른 지역이면 질문 지역 쪽 좌표로', o.value);
+  delete P['places/near'];
   console.log(`v2-near: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();

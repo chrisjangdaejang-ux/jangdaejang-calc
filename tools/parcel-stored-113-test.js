@@ -56,9 +56,9 @@ bldItems = [
 let E = mk();
 const r = get(E, { action: 'landAddr', addr: '서울 강남구 논현동 12-3' });
 ok(r.ok && r.v === 113, '주소 조회 성공(v113)');
-ok(JSON.stringify(r.price) === JSON.stringify([['2026', 12500000]]), '공시지가 = 저장본 값(브이월드 999 아님)');
+ok(JSON.stringify(r.price) === JSON.stringify([['2025', 999], ['2026', 12500000]]), '공시지가: 올해는 저장본 값, 저장본에 없는 지난해는 브이월드 연도별 값으로 채움(대표 12/26 22:33 한 해만 나오던 것)');
 ok(r.feat && r.feat.jimok === '대' && r.feat.zone === '일반상업지역' && r.feat.road === '광대소각', '토지특성 = 저장본');
-ok(!calls.some(u => /getIndvdLandPriceAttr|getLandCharacteristics/.test(u)), '저장본이 있으면 공시지가·토지특성 브이월드 안 부름');
+ok(!calls.some(u => /getLandCharacteristics/.test(u)) && calls.filter(u => /getIndvdLandPriceAttr/.test(u)).length === 1, '저장본이 있으면 토지특성 브이월드 안 부름 · 공시지가는 지난 연도만 한 번');
 ok(calls.some(u => /getLandUseAttr/.test(u)) && r.rules.length === 1, '토지이용계획은 즉시 조회(1차)');
 ok(calls.some(u => /parcel\/house\/11680\.json\.gz/.test(u)) && calls.some(u => /getIndvdHousingPriceAttr/.test(u)), '개별주택가격 저장본 없음 → 브이월드');
 ok(r.stored.join() === 'price,feat' && /집예보 저장 자료/.test(r.src), '저장본 사용 표시');

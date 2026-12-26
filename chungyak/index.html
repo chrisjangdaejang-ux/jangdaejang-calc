@@ -42,10 +42,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
 :root{
-  /* 예전 이름 그대로, 값은 A+ 테마(assets/aplus.css)와 같게 — aplus.css 가 뒤에서 다시 덮어씀 */
-  --cream:#FFFFFF; --cream2:#F2F4F6; --olive:#4338CA; --olive2:#4338CA;
-  --gold:#B8942A; --gold2:#EEEDFB; --ink:#191F28; --muted:#4E5968;
-  --red:#C2410C; --green:#0E7A4F; --amber:#9A5B00; --card:#FFFFFF; --line:#E5E8EB;
+  /* 진한 민트(#087F60/#096F55/#E5F5EF) 브랜드 토큰 — aplus.css 와 [data-theme="blue"] 복원 테마와 연동 */
+  --cream:#FFFFFF; --cream2:#F1F5F3; --olive:var(--brand,#087F60); --olive2:var(--brand-strong,#096F55);
+  --gold:var(--brand,#087F60); --gold2:var(--brand-soft,#E5F5EF); --ink:var(--text,#192D32); --muted:var(--text-sub,#4A5E63);
+  --red:#C92A2A; --green:#096F55; --amber:#B45309; --card:#FFFFFF; --line:#E1E8E5;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--cream);color:var(--ink);font-family:'Noto Sans KR',system-ui,sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
@@ -168,13 +168,32 @@ th.num{white-space:normal;word-break:keep-all}
 <script src="../assets/layout.js?v=1" defer></script>
 <script src="../assets/nw.js?v=1" defer></script>
 <link rel="stylesheet" href="../assets/cy-price.css?v=6">
-<style id="tone">/* 색 규칙: 금색은 로고 별·헤더 배지·점수 링에만, 나머지 강조는 파랑. 버튼 모서리 14px·알약 999px */
-:root{--gold:#4338CA}
-.premium .pt{color:var(--blue)}
-.mpinw.on .mpin{background:var(--blue)}.mpinw.on .mpin:after{border-top-color:var(--blue)}
-.st.pre{background:var(--blue-l);color:var(--blue)}
-.why li::marker{color:var(--blue)}
+<style id="tone">/* 집예보 진한 민트(#087F60/#096F55/#E5F5EF) 통일 + [data-theme="blue"] 1줄 복원 */
+:root{--gold:var(--brand,#087F60);--olive:var(--brand,#087F60);--olive2:var(--brand-strong,#096F55);--gold2:var(--brand-soft,#E5F5EF)}
+.premium .pt{color:var(--brand-strong,#096F55)}
+.mpinw.on .mpin{background:var(--brand,#087F60)}.mpinw.on .mpin:after{border-top-color:var(--brand,#087F60)}
+.st.pre{background:var(--brand-soft,#E5F5EF);color:var(--brand-strong,#096F55)}
+.st.on{background:var(--brand,#087F60);color:#fff}
+.why li::marker{color:var(--brand,#087F60)}
 .btn{border-radius:14px}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:8px;border:1px solid var(--line,#E1E8E5);border-radius:12px;background:#fff}
+.tw table{margin-top:0;min-width:520px}
+.tw th{background:var(--bg,#F7F9F8);padding:8px 8px;white-space:nowrap}
+.tw td{padding:8px 8px}
+.cy-subtag{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:6px;background:var(--surface-muted,#F1F5F3);color:var(--text-sub,#4A5E63);margin-right:4px}
+.cy-subtag.here{background:var(--brand-soft,#E5F5EF);color:var(--brand-strong,#096F55)}
+.cy-subtag.warn{background:#FFF6E5;color:#B45309}
+.cy-ref{margin-top:12px;background:var(--brand-soft,#E5F5EF);border:1px solid var(--brand-line,#B8DDD0);border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.6;color:var(--text,#192D32);word-break:keep-all}
+.cy-ref b{color:var(--brand-strong,#096F55)}
+.cy-bt{margin-top:10px;border:1px solid var(--line,#E1E8E5);border-radius:14px;background:#fff;padding:4px 14px}
+.cy-bt summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;font-size:14.5px;font-weight:800;color:var(--brand-strong,#096F55);cursor:pointer;list-style:none}
+.cy-bt summary::-webkit-details-marker{display:none}
+.cy-bt ol{margin:4px 0 12px;padding-left:18px;display:grid;gap:5px;font-size:13.5px;color:var(--text,#192D32);line-height:1.55}
+.cy-spbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--bg,#F7F9F8);border:1px solid var(--line,#E1E8E5);font-size:13.5px;line-height:1.5;color:var(--text-sub,#4A5E63)}
+.cy-spbar b{color:var(--text,#192D32)}
+.cy-st4{padding:20px 16px;text-align:center;color:var(--text-sub,#4A5E63);border:1px dashed var(--brand-line,#B8DDD0);border-radius:14px;background:#fff;font-size:14.5px;line-height:1.55;word-break:keep-all}
+.cy-st4 b{display:block;color:var(--text,#192D32);font-size:15.5px;margin-bottom:4px}
+.cy-st4 button{margin-top:10px;min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--brand,#087F60);background:#fff;color:var(--brand-strong,#096F55);font:inherit;font-weight:800;cursor:pointer}
 </style>
 <style>
 .wrap{max-width:760px;padding:28px 20px 60px}
@@ -272,7 +291,7 @@ body.cyr #result>.box:first-child{margin-top:0!important}
 </head>
 <body data-lay="side">
 <header class="top">
-  <a class="brand" href="../" aria-label="집예보 홈"><svg class="bi" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#4338CA"/><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="59" r="6" fill="#4338CA"/><path d="M46.5 62 L44 74 H56 L53.5 62 Z" fill="#4338CA"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg>집예보</a>
+  <a class="brand" href="../" aria-label="집예보 홈"><svg class="bi" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="var(--brand,#087F60)"/><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="59" r="6" fill="var(--brand,#087F60)"/><path d="M46.5 62 L44 74 H56 L53.5 62 Z" fill="var(--brand,#087F60)"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg>집예보</a>
   <div class="badge plain">청약 가점</div>
 </header>
 
@@ -290,12 +309,12 @@ body.cyr #result>.box:first-child{margin-top:0!important}
   <p class="lead" style="font-size:14px;margin-top:6px">입력한 내용은 이 기기 밖으로 보내지 않아요.</p>
   <div class="jas jas-top" data-ad-slot="chungyak_top" data-ad-cat="chungyak" data-ad-top></div>
   <div id="areaStrip"></div>
-  <a href="../my/alerts/#cyT" data-track="cy_to_alerts" style="display:flex;align-items:center;min-height:48px;margin:8px 0 0;padding:0 14px;border-radius:14px;background:#FBF8EF;border:1px solid #EFE6CC;color:#191F28;font-size:15px;font-weight:700;text-decoration:none">내 지역·가점에 맞는 새 공고, 접수 하루 전, 발표일을 알림으로 받기 ›</a>
+  <a href="../my/alerts/#cyT" data-track="cy_to_alerts" style="display:flex;align-items:center;min-height:48px;margin:8px 0 0;padding:0 14px;border-radius:14px;background:var(--brand-soft,#E5F5EF);border:1px solid var(--brand-line,#B8DDD0);color:var(--text,#192D32);font-size:15px;font-weight:700;text-decoration:none">내 지역·가점에 맞는 새 공고, 접수 하루 전, 발표일을 알림으로 받기 ›</a>
 
   <!-- 1. 가점 계산 -->
   <div class="box" id="wiz">
     <div class="quick" id="quickBox"><b>가점을 이미 알고 있나요?</b> <span style="font-size:14px;color:var(--sub)">점수만 넣으면 지금 공고를 단지별로 바로 비교해 드려요.</span>
-      <div class="qrow"><input type="number" id="qScore" inputmode="numeric" min="0" max="84" step="1" placeholder="예: 64" aria-label="내 청약 가점(0~84점)"><button class="btn olive" id="qGo" type="button">단지별로 보기</button></div>
+      <div class="qrow"><input type="number" id="qScore" inputmode="numeric" min="0" max="84" step="1" placeholder="예: 59" aria-label="내 청약 가점(0~84점)"><button class="btn olive" id="qGo" type="button">단지별로 보기</button></div>
       <div class="err" id="qErr"></div></div>
     <div class="prog"><i id="progBar" style="width:0"></i></div>
     <div id="qBox"></div>
@@ -310,8 +329,22 @@ body.cyr #result>.box:first-child{margin-top:0!important}
       <div class="total"><div class="big"><span id="tot">0</span><small> / 84점</small></div><span class="tbtns"><a class="btn ghost" href="#gen" id="toGen" style="padding:8px 12px;font-size:14px;min-height:44px;align-items:center;text-decoration:none">단지별 진단 보기</a><button class="btn ghost" id="redo" type="button" style="padding:8px 12px;font-size:14px">다시 입력</button></span></div>
       </div>
       <div id="narCy"></div>
-      <a id="toAsst" hidden href="../assistant/?from=cy" data-track="cy_to_asst" style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;margin:10px 0 4px;padding:10px 14px;border:1px solid #C9C6F2;border-radius:14px;background:#FBFAFF;color:#191F28;text-decoration:none;font-size:15px;line-height:1.45;word-break:keep-all"><span><b>내 비서와 이어서 보기</b> — 이 가점으로 넣어 볼 만한 공고·일반공급과 특별공급·가점 올리는 방법</span><span aria-hidden="true" style="color:#4338CA;font-weight:800">›</span></a>
+      <a id="toAsst" hidden href="../assistant/?from=cy" data-track="cy_to_asst" style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;margin:10px 0 4px;padding:10px 14px;border:1px solid var(--brand-line,#B8DDD0);border-radius:14px;background:var(--brand-soft,#E5F5EF);color:var(--text,#192D32);text-decoration:none;font-size:15px;line-height:1.45;word-break:keep-all"><span><b>내 비서와 이어서 보기</b> — 이 가점으로 넣어 볼 만한 공고·일반공급과 특별공급·가점 올리는 방법</span><span aria-hidden="true" style="color:var(--brand-strong,#096F55);font-weight:800">›</span></a>
       <div class="bars" id="bars"></div>
+      <div class="cy-ref">
+        <b>청약통장 가입기간 기준 참고</b> · 본인 통장 <b>10년 이상 11년 미만 12점</b>(배우자 합산 없음 기준). 배우자 청약통장이 있으면 가입기간 50%를 최대 3점까지 합산할 수 있으며(총 17점 한도), 미혼이거나 배우자 미가입이면 배우자 합산 없이 본인 기간만 계산해요.
+      </div>
+      <details class="cy-bt">
+        <summary><span>버팀목 전세자금대출 6개 핵심 요건 구분 보기</span><span aria-hidden="true">▾</span></summary>
+        <ol>
+          <li><b>무주택 세대주</b> — 대출 접수일 기준 세대주(예비 세대주 포함) 및 세대원 전원 무주택</li>
+          <li><b>부부합산 연소득</b> — 일반 5천만 원 이하(신혼·2자녀 이상·신생아 등 유형별 상향 한도는 주택도시기금 기준 확인)</li>
+          <li><b>순자산 가액</b> — 통계청 가계금융복지조사 기준 당해 연도 순자산 기준액 이하</li>
+          <li><b>대상 주택 면적</b> — 전용 85㎡ 이하(수도권 제외 도시지역 아닌 읍·면 지역은 100㎡ 이하)</li>
+          <li><b>임차보증금 한도</b> — 수도권·비수도권 및 일반/청년/신혼 유형별 보증금 상한 이내</li>
+          <li><b>계약·대출 한도</b> — 임대차계약 체결 및 보증금 5% 이상 지급 완료, 보증금의 70~80% 이내 및 유형별 최대 한도 적용</li>
+        </ol>
+      </details>
       <div class="caution">무주택 인정 예외(소형·저가주택 등), 부양가족 인정 여부는 청약 신청 전 청약홈 가점 계산기와 입주자모집공고문으로 꼭 확인하세요. 가점을 잘못 입력해 당첨되면 부적격 처리될 수 있어요.</div>
       <label style="display:block;font-size:13.5px;font-weight:700;color:var(--muted);margin-top:12px">기준일(입주자모집공고일) 바꾸기</label>
       <input type="date" id="refDate">
@@ -358,18 +391,18 @@ body.cyr #result>.box:first-child{margin-top:0!important}
     </div>
 
     <!-- 2-1. 일반공급 진단 (가점만 바로 넣었으면 placeGen 이 점수 칸 바로 아래로 옮김) -->
-    <h2 class="sec" id="genH">일반공급 진단 · 진행·예정 공고<small>내 가점을 각 공고의 예상 당첨 가점(커트라인) 범위와 비교해 ‘가능성 높음 / 경합 / 낮음’으로 보여 드려요</small></h2>
+    <h2 class="sec" id="genH">일반공급 진단 · 진행·예정 공고<small>일반공급 가점제 기준 참고 비교예요(특별공급과 분리). 예상 커트라인과 비교해 참고 구간을 보여 드리며, 당첨 확률이나 확정을 뜻하지 않아요</small></h2>
     <div class="box" id="gen"><div class="loading">공고와 과거 당첨 가점 자료를 불러오는 중이에요…</div></div>
 
     <!-- 3. 과거 당첨 가점 비교 -->
-    <h2 class="sec">내 점수로 어디가 가능했을까요?<small>청약홈 공식 결과(주택형별 당첨 가점 최저·평균)와 내 점수를 비교해요</small></h2>
+    <h2 class="sec">일반공급 과거 당첨 가점 비교<small>청약홈 공식 결과(주택형별 최저·평균 가점, 해당지역·기타지역·세부 주택형 구분)와 내 점수를 참고 비교해요(특별공급 제외)</small></h2>
     <div class="box" id="hist">
       <div class="loading">과거 당첨 가점 자료를 불러오는 중이에요…</div>
     </div>
   </div>
 
   <!-- 4. 분양 공고 -->
-  <h2 class="sec">진행 중·예정 분양 · 예상 당첨 가점<small>청약홈 APT 분양 공고 기준 · 당첨자 발표 전 공고 · 민영주택은 면적대별 예상 당첨 가점 범위와 추첨제 비율, 모든 공고에 분양가·입지 분석(주변 시세 대비 위치·주변 청약 결과·미래가치·수요·공급)을 함께 보여 드려요</small></h2>
+  <h2 class="sec">진행 중·예정 분양 · 예상 당첨 가점<small>청약홈 APT 분양 공고 기준 · 7개 일정과 모집공고 원문, 특별공급·일반공급 구분, 분양가·입지 분석(주변 시세 대비 위치·주변 청약 결과·수요·공급)을 함께 보여 드려요</small></h2>
   <div class="box">
     <div class="grid2" style="margin-bottom:10px"><div><label for="nSido">지역</label><select id="nSido"><option value="">전체</option></select></div></div>
     <div id="notices"><div class="loading">분양 공고를 불러오는 중이에요…</div></div>
@@ -670,18 +703,18 @@ async function renderHist() {
   if (!LAST || !IDX || !IDX.scores || !IDX.scores.n || !$('hOut')) return;
   const want = sidoNorm($('hSido').value) || SIDO[0];
   const files = IDX.scores.sido.filter(s => sidoNorm(s.n) === want);
-  if (!files.length) { $('hOut').innerHTML = `<div class="empty">${esc(sidoLbl(want))}에는 아직 공식 당첨 가점 자료가 없어 준비 중이에요(최근 청약홈 공고 결과 기준). 자료가 들어오면 자동으로 보여 드릴게요.</div>`; return; }
+  if (!files.length) { $('hOut').innerHTML = `<div class="cy-st4" data-st-kind="unreleased"><b>${esc(sidoLbl(want))} 당첨 가점 자료 미공개 · 준비 중</b>아직 청약홈 공식 당첨 가점 자료가 공개되지 않았어요. 자료가 반영되면 자동으로 보여 드릴게요.</div>`; return; }
   const sd = { n: want, f: files.map(x => x.f).join('+') };
   if (!SC[sd.f]) {
     $('hOut').innerHTML = '<div class="loading">불러오는 중이에요…</div>';
     try { SC[sd.f] = await sidoRows(want); }
-    catch (e) { $('hOut').innerHTML = '<div class="empty">자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</div>'; return; }
+    catch (e) { $('hOut').innerHTML = '<div class="cy-st4" data-st-kind="error"><b>당첨 가점 자료를 불러오지 못했어요</b>일시적인 통신 오류로 자료를 가져오지 못했어요.<br><button type="button" id="hRetry">다시 불러오기</button></div>'; const rb = $('hRetry'); if (rb) rb.onclick = () => renderHist(); return; }
   }
   const my = LAST.sum, now = new Date();
   const fromYm = (() => { const d = new Date(now.getFullYear(), now.getMonth() - HP, 1); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`; })();
-  // 행: [시군구, 단지, 공고년월, 전용(㎡), 면적대, 거주구분, 최저, 평균, 최고, 1순위 경쟁률, 주택관리번호]
+  // 행: [시군구, 단지, 공고년월, 전용(㎡), 면적대, 거주구분, 최저, 평균, 최고, 1순위 경쟁률, 주택관리번호, (선택)세부주택형]
   const rows = SC[sd.f].filter(x => x[2] >= fromYm && (HB === 'all' || String(x[4]) === HB) && (HR === 'all' || x[5] === 'h'));
-  if (!rows.length) { $('hOut').innerHTML = '<div class="empty">이 조건의 공식 당첨 가점 자료가 없어요. 기간이나 면적을 바꿔 보세요.</div>'; NAR_H = null; narCy(); return; }
+  if (!rows.length) { $('hOut').innerHTML = '<div class="cy-st4" data-st-kind="zero"><b>조건에 맞는 당첨 가점 결과 0건</b>선택한 기간·면적·거주구분의 일반공급 당첨 가점 자료가 없어요. 기간이나 면적을 넓혀 보세요.</div>'; NAR_H = null; narCy(); return; }
   const hit = rows.filter(x => x[6] <= my), pct = Math.round(hit.length / rows.length * 100);
   const mins = rows.map(x => x[6]).sort((a, b) => a - b), med = mins[Math.floor(mins.length / 2)];
   NAR_H = { sido: sidoLbl(sd.n), span: (HP === 12 ? '최근 1년' : '최근 3년') + (HB === 'all' ? '' : ' ' + BAND_TXT[+HB]), n: rows.length, hit: hit.length, pct, med }; narCy();
@@ -689,17 +722,21 @@ async function renderHist() {
   const bins = Array(17).fill(0); mins.forEach(v => bins[Math.min(16, Math.floor(v / 5))]++);
   const mx = Math.max(...bins), W = 340, H = 120, bw = W / 17;
   const svg = `<svg class="hist" viewBox="0 0 ${W} ${H + 18}" role="img" aria-label="최저 당첨 가점 분포">${bins.map((c, i) => { const h = c ? Math.max(2, c / mx * H) : 0; const on = i * 5 + 4 < my || (my >= i * 5 && my < i * 5 + 5);
-      return `<rect x="${i * bw + 1}" y="${H - h}" width="${bw - 2}" height="${h}" rx="2" fill="${on ? '#4338CA' : '#D1D6DB'}"><title>${i * 5}~${i * 5 + 4}점: ${c}개</title></rect>`; }).join('')}
-    <line x1="${my / 85 * W}" x2="${my / 85 * W}" y1="0" y2="${H}" stroke="#C2410C" stroke-width="2"/><text x="${Math.min(W - 30, Math.max(2, my / 85 * W + 3))}" y="12" font-size="11" font-weight="700" fill="#C2410C">내 ${my}점</text>
-    ${[0, 20, 40, 60, 80].map(v => `<text x="${v / 85 * W}" y="${H + 14}" font-size="10" fill="#6B7684">${v}</text>`).join('')}</svg>`;
+      return `<rect x="${i * bw + 1}" y="${H - h}" width="${bw - 2}" height="${h}" rx="2" fill="${on ? 'var(--brand,#087F60)' : '#D1D6DB'}"><title>${i * 5}~${i * 5 + 4}점: ${c}개</title></rect>`; }).join('')}
+    <line x1="${my / 85 * W}" x2="${my / 85 * W}" y1="0" y2="${H}" stroke="#C92A2A" stroke-width="2"/><text x="${Math.min(W - 36, Math.max(2, my / 85 * W + 3))}" y="12" font-size="11" font-weight="700" fill="#C92A2A">내 ${my}점</text>
+    ${[0, 20, 40, 60, 80].map(v => `<text x="${v / 85 * W}" y="${H + 14}" font-size="10" fill="#4A5E63">${v}</text>`).join('')}</svg>`;
   const sorted = rows.slice().sort((a, b) => b[2].localeCompare(a[2]) || a[6] - b[6]);
   const show = sorted.slice(0, 40);
-  $('hOut').innerHTML = `<div class="sum">${esc(sidoLbl(sd.n))} ${HP === 12 ? '최근 1년' : '최근 3년'} 주택형 <b>${fmt(rows.length)}</b>개 중 최저 당첨 가점이 내 점수(${my}점) 이하였던 곳은 <b>${fmt(hit.length)}</b>개(${pct}%)예요.<br><span style="font-size:14px;color:var(--muted)">최저 당첨 가점 중간값 ${med}점</span></div>
-    ${svg}<div style="font-size:13.5px;color:var(--muted)">막대: 주택형별 최저 당첨 가점 분포(5점 간격) · 진한 막대는 내 점수 이하 구간</div>
-    <table><tr><th>단지 · 주택형</th><th class="num">최저/평균</th><th class="num">1순위 경쟁률</th><th class="num">내 점수와</th></tr>
-    ${show.map(x => { const d = my - x[6]; return `<tr><td><b>${esc(x[1])}</b><br><span style="color:var(--muted)">${esc(x[0])} · ${ymTxt(x[2])} 공고 · ${x[3] ? x[3] + '㎡' : '-'}${x[5] === 'h' ? '' : x[5] === 'g' ? ' · 기타경기' : ' · 기타지역'}</span></td><td class="num">${x[6]} / ${x[7] == null ? '-' : x[7]}</td><td class="num">${x[9] ? esc(x[9]) + ':1' : '-'}</td><td class="num ${d >= 0 ? 'up' : 'dn'}">${d >= 0 ? '+' + d : d}점</td></tr>`; }).join('')}</table>
+  $('hOut').innerHTML = `<div class="sum">${esc(sidoLbl(sd.n))} ${HP === 12 ? '최근 1년' : '최근 3년'} 일반공급 주택형 <b>${fmt(rows.length)}</b>개 중 최저 당첨 가점이 내 점수(<b>내 ${my}점</b>) 이하였던 곳은 <b>${fmt(hit.length)}</b>개(${pct}%)예요.<br><span style="font-size:13.5px;color:var(--muted)">최저 당첨 가점 중간값 ${med}점 · 과거 실적 참고 비교이며 당첨 확률이나 확정을 뜻하지 않아요</span></div>
+    ${svg}<div style="font-size:13.5px;color:var(--muted)">막대: 일반공급 주택형별 최저 당첨 가점 분포(5점 간격) · 진한 막대는 내 ${my}점 이하 구간</div>
+    <div class="tw"><table><tr><th>단지 · 거주구분 · 세부 주택형</th><th class="num">최저/평균</th><th class="num">1순위 경쟁률</th><th class="num">내 ${my}점과 차이</th></tr>
+    ${show.map(x => { const d = my - x[6];
+      const resTag = x[5] === 'h' ? '<span class="cy-subtag here">해당지역</span>' : x[5] === 'g' ? '<span class="cy-subtag">기타경기</span>' : '<span class="cy-subtag">기타지역</span>';
+      const subTy = x[11] ? `<span class="cy-subtag">${esc(x[11])}</span>` : '<span class="cy-subtag warn">세부 주택형 확인 중 / 가점 비교 불가</span>';
+      const diffCell = x[11] ? `<td class="num ${d >= 0 ? 'up' : 'dn'}">${d >= 0 ? '+' + d : d}점</td>` : `<td class="num" style="color:var(--muted)">비교 불가</td>`;
+      return `<tr><td><b>${esc(x[1])}</b><br>${resTag}${subTy}<span style="color:var(--muted)">${esc(x[0])} · ${ymTxt(x[2])} 공고 · ${x[3] ? x[3] + '㎡' : '-'}</span></td><td class="num">${x[6]} / ${x[7] == null ? '-' : x[7]}</td><td class="num">${x[9] ? esc(x[9]) + ':1' : '-'}</td>${diffCell}</tr>`; }).join('')}</table></div>
     ${sorted.length > show.length ? `<div style="font-size:13.5px;color:var(--muted);margin-top:6px">최근 공고 순으로 ${show.length}개만 보여 드려요(전체 ${fmt(sorted.length)}개).</div>` : ''}
-    <div style="font-size:13.5px;color:var(--muted);margin-top:8px">자료 기간 ${ymTxt(IDX.scores.from)}~${ymTxt(IDX.scores.to)} 공고 · 갱신 ${esc(IDX.updated)} · 가점이 없는 주택형(미달·추첨 등)은 뺐어요.</div>`;
+    <div style="font-size:13.5px;color:var(--muted);margin-top:8px">자료 기간 ${ymTxt(IDX.scores.from)}~${ymTxt(IDX.scores.to)} 공고 · 갱신 ${esc(IDX.updated)} · 일반공급 가점제 결과만 표시하며(특별공급 분리), A/B/C 세부 주택형 미확인 행은 가점 비교를 보류해요.</div>`;
 }
 
 /* 분석 설명(assets/narrative.js cat.cy): 결과 맨 위 한 줄 결론(내 가점 vs 진행 공고 예상 커트라인) → 요약 → 자세히 보기. 가점·답은 화면 안에서만 씀 */
@@ -720,7 +757,7 @@ function narCy() {
   } catch (e) { console.warn('nar', e); box.innerHTML = ''; }
 }
 /* 분양 공고 + 예상 당첨 가점 */
-let NOT = [], PRED = {}, PRED_ST = 'wait', GEN_SCOPE = 'mine';
+let NOT = [], NOT_ERR = false, RATES = {}, PRED = {}, PRED_ST = 'wait', GEN_SCOPE = 'mine';
 let CYP = {};   /* 공고별 분양가·입지 분석 요약(엔진 scripts/cy_price.py → chungyak/price.json, 화면 assets/cy-price.js) */
 const BAND_TXT = ['60㎡ 이하', '60~85㎡', '85㎡ 초과'];
 const DG = { hi: ['ok', '가능성 높음'], mid: ['chk2', '경합'], lo: ['no', '낮음'] };
@@ -833,29 +870,52 @@ function ruleLine(n) {
 }
 function renderNotices() {
   const t = today().replace(/-/g, ''), sd = $('nSido').value;
+  if (NOT_ERR) {
+    $('notices').innerHTML = '<div class="cy-st4" data-st-kind="error"><b>분양 공고를 불러오지 못했어요</b>일시적인 통신 오류로 공고 목록을 가져오지 못했어요.<br><button type="button" id="nRetry">다시 불러오기</button></div>';
+    const rb = $('nRetry'); if (rb) rb.onclick = () => init();
+    return;
+  }
   const rows = NOT.filter(n => (!sd || noticeSido(n) === sd) && isLive(n, t));
-  if (!rows.length) { $('notices').innerHTML = `<div class="empty">${NOT.length ? `${sd ? esc(sidoLbl(sd)) + '에는 ' : ''}현재 진행 중·예정인 공고가 없어요(청약홈 기준). 새 공고가 올라오면 자동으로 보여 드려요.` : '분양 공고 자료를 준비하고 있어요. 잠시 뒤 다시 와 주세요.'}</div>`; return; }
+  if (!rows.length) {
+    $('notices').innerHTML = NOT.length
+      ? `<div class="cy-st4" data-st-kind="zero"><b>${sd ? esc(sidoLbl(sd)) + ' ' : ''}진행·예정 공고 0건</b>현재 청약홈 기준 진행 중·예정인 공고가 없어요. 다른 지역을 골라 보세요.</div>`
+      : '<div class="cy-st4" data-st-kind="unreleased"><b>분양 공고 자료 미공개 · 준비 중</b>청약홈 공개 자료가 반영되면 자동으로 보여 드려요.</div>';
+    return;
+  }
+  const rngTxt = a => Array.isArray(a) && a[0] ? d8txt(a[0]) + (a[1] && a[1] !== a[0] ? '~' + d8txt(a[1]).slice(5) : '') : (typeof a === 'string' && a ? d8txt(a) : '');
   $('notices').innerHTML = `<div class="cards">${rows.slice(0, 60).map(n => { const [c, l] = stOf(n, t);
-    const ty = (n.ty || []).filter(x => x[1]).map(x => `<li><span>${Math.floor(x[1])}㎡ · ${x[2] + x[3]}세대</span><b>${x[4] ? '최고 ' + won(x[4]) : '-'}</b></li>`);
+    const ty = (n.ty || []).filter(x => x[1]).map(x => {
+      const code = String(x[0] || '').replace(/^0+/, '').replace(/\.\d+/, '');
+      return `<li><span><b>${esc(code || Math.floor(x[1]) + '㎡')}</b> · 전용 ${x[1]}㎡ · 일반 ${fmt(x[2])} / 특별 ${fmt(x[3])}세대</span><b>${x[4] ? '최고 ' + won(x[4]) : '-'}</b></li>`;
+    });
     const bands = PRED[n.no];
     let pr = '';
     if (n.k === '민영') pr = PRED_ST === 'wait' ? '<div class="prs" style="margin-top:8px">예상 당첨 가점을 계산하는 중이에요…</div>' : (bands || []).map(bandBlock).join('');
     else pr = `<div class="pubnote">국민주택(공공분양)은 일반공급을 청약 가점이 아니라 납입 인정 금액·횟수 등(순차제)으로 뽑아 가점 커트라인을 계산하지 않아요.${/신혼희망타운/.test(n.n) ? ' 신혼희망타운은 별도 배점 기준을 써요.' : ''} 선정 방식은 입주자모집공고문을 확인하세요.</div>`;
+    const r2Val = rngTxt(n.r2) || (n.rc && n.rc[1] && n.r1 && n.rc[1] > (n.r1[1] || n.r1[0] || '') ? d8txt(n.rc[1]) : '공고문 확인');
+    const rt = RATES[n.no] || null;
+    const spReq = rt && +rt.sp_sup > 0 ? +rt.sp_req : (n.sp_rate && +n.sp_rate.sup > 0 ? +n.sp_rate.req : null);
+    const spSup = rt && +rt.sp_sup > 0 ? +rt.sp_sup : (n.sp_rate && +n.sp_rate.sup > 0 ? +n.sp_rate.sup : null);
+    const spHtml = spSup > 0 ? `<b>전체 특별공급 경쟁률 ${(spReq / spSup).toFixed(1)}대 1</b><br>전체 접수 ${fmt(spReq)}건 ÷ 전체 공급 ${fmt(spSup)}세대 (단순 평균 아님)` : '특별공급 경쟁률 미공개 · 공고문 확인';
+    const gnHtml = rt && +rt.sup > 0 ? `<b>일반공급 1순위 평균 ${(rt.req / rt.sup).toFixed(2)}대 1</b><br>1순위 접수 ${fmt(rt.req)}건 ÷ 일반공급 ${fmt(rt.sup)}세대` : '일반공급 경쟁률 발표 전 · 미공개';
     return `<div class="card"><div class="name"><span class="st ${c}">${l}</span>${esc(n.n)}</div>
       <div class="loc">${esc(n.ad || (n.sd + ' ' + n.g))}${n.k ? ' · ' + esc(n.k) : ''}${n.hh ? ' · 총 ' + fmt(n.hh) + '세대' : ''}</div>
-      <table style="margin-top:8px"><tr><td>모집공고</td><td class="num">${d8txt(n.pb) || '-'}</td></tr>
-      ${n.sp[0] ? `<tr><td>특별공급 접수</td><td class="num">${d8txt(n.sp[0])}${n.sp[1] && n.sp[1] !== n.sp[0] ? '~' + d8txt(n.sp[1]).slice(5) : ''}</td></tr>` : ''}
-      ${n.r1[0] ? `<tr><td>1순위 해당지역</td><td class="num">${d8txt(n.r1[0])}</td></tr>` : ''}
-      <tr><td>청약 접수</td><td class="num">${d8txt(n.rc[0]) || '-'}${n.rc[1] && n.rc[1] !== n.rc[0] ? '~' + d8txt(n.rc[1]).slice(5) : ''}</td></tr>
-      <tr><td>당첨자 발표</td><td class="num">${d8txt(n.pw) || '-'}</td></tr>${n.mv ? `<tr><td>입주 예정</td><td class="num">${ymTxt(n.mv)}</td></tr>` : ''}</table>
-      ${ty.length ? `<div class="tyl"><div class="tyh">주택형(일반+특별 세대) · 분양가</div><ul>${ty.slice(0, 6).join('')}</ul>${ty.length > 6 ? `<div class="tyh">외 ${ty.length - 6}개 주택형</div>` : ''}</div>` : ''}
+      <table style="margin-top:8px"><tr><td>입주자모집공고</td><td class="num">${d8txt(n.pb) || '공고문 확인'}</td></tr>
+      <tr><td>특별공급 접수</td><td class="num">${rngTxt(n.sp) || '공고문 확인'}</td></tr>
+      <tr><td>1순위(해당·기타)</td><td class="num">${rngTxt(n.r1) || rngTxt(n.rc) || '공고문 확인'}</td></tr>
+      <tr><td>2순위 접수</td><td class="num">${r2Val}</td></tr>
+      <tr><td>당첨자 발표</td><td class="num">${d8txt(n.pw) || '공고문 확인'}</td></tr>
+      <tr><td>계약</td><td class="num">${rngTxt(n.ct) || '공고문 확인'}</td></tr>
+      <tr><td>입주 예정</td><td class="num">${n.mv ? ymTxt(n.mv) : '공고문 확인'}</td></tr></table>
+      <div class="cy-spbar"><div><span class="cy-subtag here">특별공급</span>${spHtml}</div><div><span class="cy-subtag">일반공급</span>${gnHtml}</div></div>
+      ${ty.length ? `<div class="tyl"><div class="tyh">세부 주택형(A/B/C · 일반/특별 세대) · 최고 분양가</div><ul>${ty.slice(0, 6).join('')}</ul>${ty.length > 6 ? `<div class="tyh">외 ${ty.length - 6}개 주택형</div>` : ''}</div>` : ''}
       ${n.f && n.f.length ? `<div class="fl">${n.f.map(f => `<span>${esc(f)}</span>`).join('')}</div>` : ''}
       ${pr}
       ${ruleLine(n)}
       ${CYP[n.no] && window.JDJ_CYP ? JDJ_CYP.card(CYP[n.no]) : ''}
-      ${n.u ? `<div style="margin-top:10px"><a class="btn ghost" style="padding:8px 12px;font-size:14px" href="${esc(n.u)}" target="_blank" rel="noopener" data-track="chungyak_notice">청약홈 공고 보기</a></div>` : ''}</div>`; }).join('')}</div>
-    ${rows.length > 60 ? `<div style="font-size:13.5px;color:#4E5968;margin-top:6px">가까운 일정 순으로 60건만 보여 드려요.</div>` : ''}
-    <div class="prs" style="margin-top:10px">예상 당첨 가점은 청약홈에 공개된 과거 당첨 결과로 만든 범위예요. 계산 방법은 아래 ‘계산 기준과 한계’를 확인하세요.</div>`;
+      ${n.u ? `<div style="margin-top:10px"><a class="btn ghost" style="padding:8px 12px;font-size:14px;min-height:44px;display:inline-flex;align-items:center" href="${esc(n.u)}" target="_blank" rel="noopener" data-track="chungyak_notice">모집공고 원문 보기 ↗</a></div>` : ''}</div>`; }).join('')}</div>
+    ${rows.length > 60 ? `<div style="font-size:13.5px;color:#4A5E63;margin-top:6px">가까운 일정 순으로 60건만 보여 드려요.</div>` : ''}
+    <div class="prs" style="margin-top:10px">예상 당첨 가점은 청약홈에 공개된 과거 일반공급 당첨 결과로 만든 참고 범위이며 당첨 확률이나 확정을 뜻하지 않아요. 계산 방법은 아래 ‘계산 기준과 한계’를 확인하세요.</div>`;
 }
 /* 일반공급 진단: 내 가점 vs 진행·예정 민영 공고(면적대별) */
 function renderGen() {
@@ -933,7 +993,9 @@ async function init() {
   try { const r = await fetch(DATA + 'index.json'); if (r.ok) IDX = await r.json(); } catch (e) {}
   histUI();
   if (LAST) { const hs = $('hSido'); if (hs && !hs.dataset.touched && $('eSido')) hs.value = $('eSido').value; renderHist(); }
-  try { const r = await fetch(DATA + 'notices.json'); if (r.ok) NOT = (await r.json()).rows || []; } catch (e) {}
+  NOT_ERR = false;
+  try { const r = await fetch(DATA + 'notices.json'); if (r.ok) NOT = (await r.json()).rows || []; else NOT_ERR = true; } catch (e) { NOT_ERR = true; }
+  try { const r = await fetch(DATA + 'rates.json'); if (r.ok) RATES = (await r.json()).rows || {}; } catch (e) {}
   renderMk();
   /* 공고별 분석 화면에서 넘어온 경우(?no=공고번호#eligH·#mkH): 그 공고의 지역·규제·주택 종류로 세부 진단을 맞추고, 저장된 답이 있으면 결과를 바로 보여 줘요 */
   const upNo = (UP.get('no') || '').replace(/\D/g, ''), upN = upNo && NOT.find(n => n.no === upNo);

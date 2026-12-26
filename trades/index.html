@@ -5,46 +5,61 @@
 <link rel="icon" type="image/png" href="../assets/icons/zy-favicon-48.png">
 <!-- calc #411 (대표 2026-12-20 09:59): 모든 종류 공용 '최근 거래 더 보기' 화면. 내 비서 답·각 화면의 [최근 거래 더 보기]가 같은 구·동·종류·기간으로 여기를 열어요.
      숫자는 공개 실거래 파일 값 그대로(assets/trade-list.js) — 손으로 넣은 값 없음. -->
+<link rel="stylesheet" href="../assets/aplus.css?v=50">
+<link rel="stylesheet" href="../assets/layout.css?v=5">
+<script src="../assets/tabbar.js?v=11" defer></script>
 <style>
-:root{font-family:"Noto Sans KR",system-ui,-apple-system,"Malgun Gothic",sans-serif;color:#1f2330;background:#f4f5f9;line-height:1.55;-webkit-text-size-adjust:100%}
-*{box-sizing:border-box}body{margin:0}main{max-width:1080px;margin:auto;padding:18px 16px 56px}a{color:#3f33b0}
-.back{display:inline-block;padding:8px 0;font-weight:700;text-decoration:none}
-h1{font-size:clamp(21px,4.6vw,28px);line-height:1.3;margin:8px 0 4px;word-break:keep-all}
-.sub{color:#555c6b;font-size:14.5px;margin:0 0 12px;word-break:keep-all}
-.card{background:#fff;border:1px solid #e4e6ee;border-radius:16px;padding:16px;margin-top:12px}
-.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-.sum div{background:#f6f5fd;border-radius:12px;padding:10px 12px}.sum b{display:block;font-size:18px;font-variant-numeric:tabular-nums}.sum span{font-size:13px;color:#555c6b;word-break:keep-all}
+body{margin:0;background:var(--bg,#F7F9F8);color:var(--text,#192D32);line-height:1.55;-webkit-text-size-adjust:100%}
+main{max-width:1080px;margin:auto;padding:16px 16px 76px;min-width:0}
+a{color:var(--brand-strong,#096F55)}
+.back{display:inline-flex;align-items:center;min-height:44px;padding:4px 0;font-weight:800;text-decoration:none;color:var(--brand-strong,#096F55)}
+h1{font-size:clamp(21px,4.6vw,28px);line-height:1.3;margin:6px 0 4px;word-break:keep-all;color:var(--text,#192D32)}
+.sub{color:var(--text-sub,#4A5E63);font-size:14.5px;margin:0 0 12px;word-break:keep-all}
+.card{background:var(--surface,#FFFFFF);border:1px solid var(--line,#E1E8E5);border-radius:16px;padding:16px;margin-top:12px;min-width:0}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
+.sum div{background:var(--brand-soft,#E5F5EF);border:1px solid var(--brand-line,#B8DDD0);border-radius:12px;padding:10px 12px;min-width:0}.sum b{display:block;font-size:18px;font-variant-numeric:tabular-nums;color:var(--brand-strong,#096F55)}.sum span{font-size:13px;color:var(--sub,#32464B);word-break:keep-all}
 .flt{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
-.flt label{display:flex;flex-direction:column;font-size:13px;color:#4a5060;gap:4px;font-weight:600}
-.flt select,.flt input[type=text]{font:inherit;font-size:15px;padding:9px 10px;border:1px solid #cfd3de;border-radius:10px;background:#fff;min-height:44px;width:100%}
-.flt .ck{flex-direction:row;align-items:center;gap:8px;min-height:44px;font-size:14.5px}.flt .ck input{width:20px;height:20px}
-.tw{overflow-x:auto;margin-top:6px}
-table{border-collapse:collapse;width:100%;font-size:14.5px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #eceef3;white-space:nowrap}
-thead th{background:#f1effa;font-size:13.5px;position:sticky;top:0}
-td.n{text-align:right;font-variant-numeric:tabular-nums}td.p{font-weight:700}
-.dir{color:#9a5a00}
-button.more{display:block;width:100%;background:#4433bb;color:#fff;border:0;border-radius:12px;font:inherit;font-weight:700;padding:12px;min-height:48px;margin-top:14px;cursor:pointer}
+.flt label{display:flex;flex-direction:column;font-size:13px;color:var(--sub,#32464B);gap:4px;font-weight:700;min-width:0}
+.flt select,.flt input[type=text],.flt input[type=date]{font:inherit;font-size:15px;padding:9px 10px;border:1px solid var(--line,#E1E8E5);border-radius:10px;background:#fff;color:var(--text,#192D32);min-height:44px;width:100%;min-width:0;box-sizing:border-box}
+.flt .ck{flex-direction:row;align-items:center;gap:8px;min-height:44px;font-size:14.5px}.flt .ck input{width:20px;height:20px;accent-color:var(--brand,#087F60)}
+.dir-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--brand-soft,#E5F5EF);border:1px solid var(--brand-line,#B8DDD0);color:var(--brand-strong,#096F55);font-size:12.5px;font-weight:800;margin-bottom:8px}
+.tw-hint{display:none;font-size:12px;color:var(--text-sub,#4A5E63);margin:4px 0}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:6px;max-width:100%;border:1px solid var(--line2,#EDF2F0);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:10px 9px;border-bottom:1px solid var(--line2,#EDF2F0);white-space:nowrap}
+thead th{background:var(--brand-soft,#E5F5EF);color:var(--brand-strong,#096F55);font-size:13px;font-weight:800;position:sticky;top:0}
+tbody tr:last-child td{border-bottom:0}
+td.n{text-align:right;font-variant-numeric:tabular-nums}td.p{font-weight:800;color:var(--text,#192D32)}
+.dir{color:var(--warn,#B45309);font-weight:700}
+button.more{display:block;width:100%;background:var(--brand,#087F60);color:#fff;border:0;border-radius:12px;font:inherit;font-weight:800;padding:12px;min-height:48px;margin-top:14px;cursor:pointer}
+button.more:hover{background:var(--brand-strong,#096F55)}
 button.more[hidden]{display:none}
-.muted{color:#555c6b;font-size:13.5px;word-break:keep-all}.notice{background:#fbf6e8;border-radius:10px;padding:10px 12px;color:#5a4826;font-size:14px;word-break:keep-all}
-:focus-visible{outline:3px solid #8473f4;outline-offset:2px}
+.muted{color:var(--text-sub,#4A5E63);font-size:13px;word-break:keep-all}.notice{background:#FFFDF6;border:1px solid #F1DFA6;border-radius:12px;padding:10px 12px;color:#5C4500;font-size:13.5px;word-break:keep-all;margin-top:12px}
+.st-err{background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;border-radius:12px;padding:12px 14px;font-size:14.5px;line-height:1.6}
+.st-err button{margin-top:8px;min-height:44px;padding:0 16px;border-radius:10px;border:0;background:var(--brand,#087F60);color:#fff;font:inherit;font-weight:800;cursor:pointer}
+.st-empty{background:#FFFDF6;border:1px solid #F1DFA6;color:#5C4500;border-radius:12px;padding:12px 14px;font-size:14.5px;line-height:1.6}
+.cta-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.cta-row a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;font-weight:800;text-decoration:none}
+.cta-row a.p{background:var(--brand,#087F60);color:#fff}
+.cta-row a.g{border:1.5px solid var(--brand,#087F60);background:#fff;color:var(--brand-strong,#096F55)}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--brand,#087F60);outline-offset:2px}
 /* 기간별 표 칸 두 줄(건수 / 직거래 N건 포함 · 기간 / 날짜 — 대표 12/24 22:17, 비서 답과 같은 칸 글) */
 .st td{white-space:pre-line}
-/* 휴대폰: 표 한 줄을 카드 하나로(가로 밀기 없이) */
-@media(max-width:640px){main{padding:12px 12px 48px}.card{padding:13px}
-  table,tbody,tr,td{display:block;width:100%}thead{display:none}
-  tr{border:1px solid #e4e6ee;border-radius:12px;padding:8px 12px;margin:0 0 10px;background:#fff}
-  td{border:0;padding:3px 0;white-space:normal;display:flex;justify-content:space-between;gap:12px;text-align:right}
-  td::before{content:attr(data-l);color:#666c7a;font-size:13px;text-align:left;flex:none}
-  td.n{text-align:right}td:first-child{font-weight:700}
-  .st td:first-child{justify-content:flex-start;text-align:left}.st td:first-child::before{content:none}.sum b{font-size:16.5px}}
-.pyw{display:inline-block;text-align:right}.pyw .pyh{display:block;font-size:15.5px;font-weight:800;white-space:nowrap}.pyw small{display:block}
+/* 휴대폰: 3열 이상 표도 세로 카드 강제 변환 금지 — 표 내부 가로 스크롤 유지 + 화면 좌우 밀림 0px */
+@media(max-width:640px){main{padding:12px 12px 80px}.card{padding:13px}.sum b{font-size:16.5px}th,td{padding:9px 8px;font-size:13.5px}}
+.pyw{display:inline-block;text-align:right}.pyw .pyh{display:block;font-size:15px;font-weight:800;white-space:nowrap}.pyw small{display:block;color:var(--text-sub,#4A5E63)}
 </style><script src="../assets/back.js?v=8" defer></script>
 </head>
-<body><main>
+<body>
+<header class="top">
+  <a class="brand" href="../" aria-label="집예보 홈"><svg class="bi" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="var(--brand,#087F60)"/><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="59" r="6" fill="var(--brand,#087F60)"/><path d="M46.5 62 L44 74 H56 L53.5 62 Z" fill="var(--brand,#087F60)"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg>집예보</a>
+  <div class="badge plain">최근 실거래 전체 보기</div>
+</header>
+<main>
 <h1 id="ttl">최근 실거래 전체 보기</h1>
 <p class="sub" id="scope"></p>
 <div id="ps"></div>
-<section class="card" aria-label="요약"><div class="sum" id="sum"></div><p class="muted" id="sumNote"></p><p class="muted" style="margin:12px 0 4px;font-weight:700">기간별 거래 수(같은 동·이름·면적 조건)</p><div class="tw st"><table><thead><tr id="sHd"></tr></thead><tbody id="sRows"></tbody></table></div></section>
+<section class="card" aria-label="요약"><span class="dir-pill">기본값: 전체(직거래 포함) · 국토교통부 실거래 기준</span><div class="sum" id="sum"></div><p class="muted" id="sumNote"></p><p class="muted" style="margin:12px 0 4px;font-weight:700">기간별 거래 수(같은 동·이름·면적 조건)</p><div class="tw st"><table><thead><tr id="sHd"></tr></thead><tbody id="sRows"></tbody></table></div></section>
 <section class="card" aria-label="거르기">
   <div class="flt">
     <label>동<select id="fDong"></select></label>
@@ -55,7 +70,7 @@ button.more[hidden]{display:none}
     <label id="lTo" hidden>끝일<input type="date" id="fTo"></label>
     <label id="lDeal" hidden>계약 종류<select id="fDeal"><option value="">전세·월세 모두</option><option value="j">전세만</option><option value="w">월세만</option></select></label>
     <label>정렬<select id="fSort"><option value="new">최근 계약 먼저</option><option value="hi">금액 높은 순</option><option value="lo">금액 낮은 순</option><option value="u">3.3㎡당 높은 순</option></select></label>
-    <label class="ck" id="lDir"><input type="checkbox" id="fDir"> 직거래 빼기</label>
+    <label class="ck" id="lDir"><input type="checkbox" id="fDir"> 직거래 빼고 보기</label>
   </div>
 </section>
 <section class="card" aria-label="거래 목록">
@@ -81,9 +96,10 @@ button.more[hidden]{display:none}
   var K = T && T.KINDS[k];
   if (!K || !/^\d{5}$/.test(g) || d0.some(function (x) { return !/^[가-힣0-9·]{1,12}$/.test(x); })) {   /* 주소만 따로 열었을 때(북마크·공유 등) 막다른 화면이 되지 않게 — 빈 거르기 칸은 숨기고 갈 곳을 보여 줘요(사용자 점검 12/26) */
     Array.prototype.forEach.call(document.querySelectorAll('section.card[aria-label="요약"], section.card[aria-label="거르기"], #basis'), function (el) { el.hidden = true; });
-    $('status').innerHTML = '<b>어느 지역 거래를 볼지 아직 정해지지 않았어요.</b><br>지도에서 동네를 누르거나, 내 집 시세에서 단지를 찾은 뒤 [최근 거래 더 보기]를 누르면 이 화면에 그 지역 거래가 모두 나와요.'
-      + '<span style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><a href="../map/" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;background:#4433bb;color:#fff;font-weight:700;text-decoration:none">지도에서 동네 고르기</a>'
-      + '<a href="../mine/" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #cfd3de;font-weight:700;text-decoration:none">단지 이름으로 찾기</a></span>';
+    $('status').innerHTML = '<div class="st-empty"><b>어느 지역 거래를 볼지 아직 정해지지 않았어요.</b><br>지도에서 동네를 누르거나, 내 집 시세에서 단지를 찾은 뒤 [최근 거래 더 보기]를 누르면 이 화면에 그 지역 거래가 모두 나와요.'
+      + '<div class="cta-row"><a class="p" href="../map/">지도에서 동네 고르기</a>'
+      + '<a class="g" href="../mine/">단지 이름으로 찾기</a>'
+      + '<a class="g" href="../parcel/">지번·도로명으로 찾기</a></div></div>';
     return; }
   document.title = (gu ? gu + ' ' : '') + K.t + ' 최근 실거래 | 집예보';
   $('ttl').textContent = [gu, d0.join('·'), n0].filter(Boolean).join(' ') + ' ' + K.t + ' 최근 실거래';
@@ -100,13 +116,13 @@ button.more[hidden]{display:none}
     latest = TXI.to;
     loadedFrom = from0 && from0 < T.periodFrom(latest, 12) ? from0 : T.periodFrom(latest, 12);
     ALL = await T.loadTx(k, g, { idx: TXI, from: loadedFrom });
-  } else if (K.txOnly) { $('status').textContent = '이 지역의 ' + K.t + ' 공개 거래 자료가 아직 없어요.'; return; }
+  } else if (K.txOnly) { $('status').innerHTML = '<div class="st-empty"><b>자료 없음</b><br>이 지역의 ' + K.t + ' 공개 거래 자료가 아직 없어요.</div>'; return; }
   else {
     var D = await Promise.all([get(K.file(g)), K.file2 ? get(K.file2(g)) : null, K.sup && T.preSupply ? T.preSupply(g, get) : null]);   // 평형(공급면적, 대표 12/20 13:12)
-    if (!D[0]) { $('status').textContent = '공개 거래 자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'; return; }
+    if (!D[0]) { $('status').innerHTML = '<div class="st-err"><b>자료를 불러오지 못했어요</b><br>일시적인 연결 지연으로 공개 거래 자료를 받아오지 못했어요. 잠시 뒤 다시 시도해 주세요.<br><button type="button" onclick="location.reload()">다시 불러오기</button></div>'; return; }
     ALL = T.rowsOf(k, D[0], D[1]);
   }
-  if (!ALL || (!ALL.length && !TXI)) { $('status').textContent = '이 지역의 ' + K.t + ' 공개 거래 자료가 없어요.'; return; }
+  if (!ALL || (!ALL.length && !TXI)) { $('status').innerHTML = '<div class="st-empty"><b>자료 없음</b><br>이 지역의 ' + K.t + ' 공개 거래 자료가 없어요.</div>'; return; }
   latest = latest || (ALL[0] && ALL[0].date) || '';
   /** 고른 기간이 받아 둔 연도보다 앞이면 그 연도 파일만 더 받음(한 번 받은 연도는 다시 안 받음) */
   async function ensure(from) {
@@ -161,6 +177,7 @@ button.more[hidden]{display:none}
     var H = T.head(k); $('hd').innerHTML = H.map(function (h) { return '<th scope="col">' + h + '</th>'; }).join('');
     $('rows').innerHTML = ''; shown = 0;
     $('tw').hidden = !rows.length;
+    if ($('twHint')) $('twHint').hidden = !rows.length;
     $('status').textContent = rows.length ? '' : '이 조건에 맞는 공개 거래가 없어요. 기간을 늘리거나 조건을 바꿔 보세요.';
     $('status').hidden = !!rows.length;
     more(50);

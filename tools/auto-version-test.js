@@ -1,7 +1,7 @@
 /* 캐시·서버 번호 자동 매기기 시험(대표 2026-12-26 09:01 '불필요한 절차 다 고쳐')
    ① 서버: 저장소 SERVER_VERSION 을 손으로 안 올려도 배포가 운영+1 로 매기고, 같은 코드면 다시 안 올림(tools/gas-deploy.js)
    ② 사이트: ?v= 를 파일 내용 해시로, sw.js V 는 내용이 바뀔 때만 운영+1(tools/pages-stamp.js) — 저장소 파일은 안 바꿈
-   ③ 워크플로: 시험 5칸 동시·필수 검사 이름 test 유지·사이트 배포는 자동 커밋 없음(무한 반복 없음) */
+   ③ 워크플로: PR 시험 3칸·배포 전 시험 5칸 동시·필수 검사 이름 test 유지·사이트 배포는 자동 커밋 없음(무한 반복 없음) */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.join(__dirname, '..');
@@ -78,7 +78,7 @@ const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
   /* ---------- ③ 워크플로 ---------- */
   const wf = f => { try { return read('.github/workflows/' + f); } catch (e) { return ''; } };
   const PR = wf('pr-test.yml'), PD = wf('pages-deploy.yml'), SD = wf('server-deploy.yml'), WD = wf('worker-deploy.yml'), RT = read('tools/run-tests.sh');
-  check('PR 시험: 5칸 동시 + 필수 검사 이름 test(다섯 칸 모두 통과해야)', /shard: \[1, 2, 3, 4, 5\]/.test(PR) && /\n  test:\n    needs: shard\n    if: always\(\)/.test(PR) && /needs\.shard\.result \}\}" = "success"/.test(PR) && /fail-fast: false/.test(PR));
+  check('PR 시험: 3칸 동시 + 필수 검사 이름 test(세 칸 모두 통과해야)', /shard: \[1, 2, 3\]\n/.test(PR) && /\n  test:\n    needs: shard\n    if: always\(\)/.test(PR) && /needs\.shard\.result \}\}" = "success"/.test(PR) && /fail-fast: false/.test(PR));
   check('서버·AI 서버 배포 전 시험도 5칸(배포는 모두 통과해야)', /run-tests\.sh \$\{\{ matrix\.shard \}\} 5/.test(SD) && /needs\.verify\.result == 'success'/.test(SD) && /run-tests\.sh \$\{\{ matrix\.shard \}\} 5/.test(WD) && /if: matrix\.shard == 1\n\s+run: node tools\/cf-worker-test\.js/.test(WD));
   check('나눠 돌리기: 같은 시험 파일·300초 제한, 칸 번호로 번갈아(모든 시험이 꼭 한 칸)', /for f in tools\/\*-test\.js/.test(RT) && /timeout 300 node "\$f"/.test(RT) && /\(i-1\) % total \+ 1/.test(RT));
   check('사이트 배포: Pages 가 GitHub Actions 방식일 때만 · 자동 커밋·push 없음(무한 반복 없음) · 쓰기 권한은 pages 만', /build_type/.test(PD) && /needs\.check\.outputs\.on == '1'/.test(PD) && !/git push|git commit|contents: write/.test(PD) && /node tools\/pages-stamp\.js/.test(PD) && /actions\/deploy-pages@v4/.test(PD));
