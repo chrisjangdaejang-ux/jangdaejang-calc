@@ -2136,7 +2136,15 @@ const wonM = v => v > 0 ? M.won(Math.round(v)) : '';
    날짜를 모르는 카드(아파트·오피스텔 — 평형별 계약일 칸이 지도 자료에 없음)는 'YYYY.MM 기준' 그대로 */
 const rentAt = (at, lastD) => { const d = String(lastD || ''), a = String(at || '').slice(0, 6), mi = x => +x.slice(0, 4) * 12 + +x.slice(4, 6);
   /* 시세 달 값은 그 달까지 3개월 계약으로 냄 → 마지막 계약일이 그 3개월 안(시세 달 포함 앞 2달)이면 그 날짜가 실제 끝 */
-  return /^\d{8}$/.test(d) && /^\d{6}$/.test(a) && mi(d) <= mi(a) && mi(a) - mi(d) <= 2 ? `${ymdK(d)} 계약분까지` : `${ymL(at)} 기준`; };
+  return /^\d{8}$/.test(d) && /^\d{6}$/.test(a) && mi(d) <= mi(a) && mi(a) - mi(d) <= 2 ? `${ymdK(d)} 계약분까지` : (ym3Span(at, d) || `${ymL(at)} 기준`); };   // 날짜를 모르면 'YYYY.MM 기준' 대신 그 달 값의 실제 범위(3개월)
+/** 월별 시세 한 달 값(그 달까지 3개월 계약)의 실제 날짜 범위 — 'YYYY.MM 기준' 대신(12/26 대표 '기간은 달이 아니라 실제 날짜').
+    at = 시세 달 YYYYMM, lastD = 실제 마지막 계약일(있으면, 그 달 안이면 끝을 그 날로) → '2026.09.01~11.30 계약' */
+const ym3Span = (at, lastD) => { const a = String(at || '').slice(0, 6); if (!/^\d{6}$/.test(a)) return ''; const y = +a.slice(0, 4), m = +a.slice(4, 6);
+  const st = new Date(Date.UTC(y, m - 3, 1)), eom = new Date(Date.UTC(y, m, 0)), d = String(lastD || ''), p2 = n => String(n).padStart(2, '0');
+  let end = `${y}${p2(m)}${p2(eom.getUTCDate())}`; if (/^\d{8}$/.test(d) && d.slice(0, 6) === a && d < end) end = d;
+  const s8 = `${st.getUTCFullYear()}${p2(st.getUTCMonth() + 1)}01`, f = t => `${t.slice(4, 6)}.${t.slice(6, 8)}`;
+  return `${s8.slice(0, 4)}.${f(s8)}~${s8.slice(0, 4) === end.slice(0, 4) ? '' : end.slice(0, 4) + '.'}${f(end)} 계약`; };
+const atText = (at, lastD) => { const r = rentAt(at, lastD); return /계약분까지$/.test(r) ? r : (ym3Span(at, lastD) || r); };
 function rentDd(r, basis, lastJ, lastW){
   if (!r) return ['', ''];
   lastJ = lastJ || r.lastJ; lastW = lastW || r.lastW;   // 아파트·오피스텔: 평형 줄의 마지막 계약일(엔진 pmap/r·o 8번째 칸, 없으면 예전 표기)
@@ -2156,7 +2164,7 @@ function openKindCard(it){
   const t = KTAG(it.kind), sd = sdOfCode(it.code), url = K.pageUrl(it, sd);
   let rows = [], note = '', meta = [`${sggName(it.code)} ${it.dong}`, t.full || t.t, it.by ? `${it.by}년 준공` : ''].filter(Boolean).join(' · ');
   if (it.kind === 'o') {
-    const sale = it.sale ? `<b>${esc(wonM(it.sale.v))}</b><small>${esc(ymL(it.sale.at))} 기준 · 최근 3개월 실거래 전용 면적당 가운데값 × 대표 전용 ${esc(String(it.area))}㎡ · 3년 거래 ${it.n.toLocaleString()}건</small>`
+    const sale = it.sale ? `<b>${esc(wonM(it.sale.v))}</b><small><span id="oSaleAt">${esc(ym3Span(it.sale.at) || ymL(it.sale.at) + ' 기준')}</span> · 최근 3개월 실거래 전용 면적당 가운데값 × 대표 전용 ${esc(String(it.area))}㎡ · 3년 거래 ${it.n.toLocaleString()}건</small>`
       : it.saleOld ? `최근 3개월 매매가 없어요<small>참고: 마지막 시세 ${esc(ymL(it.saleOld.at))} ${esc(wonM(it.saleOld.v))}</small>` : '최근 매매 자료가 없어요';
     const rj = K.rentPick(it.rent, 'j'), rw = K.rentPick(it.rent, 'w'), [j] = rentDd(rj, rj ? `${rj.band} 최근 3개월 가운데값` : ''), [, w] = rentDd(rw, rw ? `${rw.band} 최근 3개월 가운데값` : '');
     rows = [['매매', sale], ['전세', j], ['월세', w]];
@@ -2246,6 +2254,8 @@ async function kindDeals(it, deal){
     ? `<p class="kdl-c"><b>${list.length.toLocaleString()}건</b> · 가장 최근 ${esc(ymdK(list[0].d))} 계약</p>${K.dealsHtml(list, deal, { show: 8, kind: kd, named })}<p class="jps-note">자료: ${esc(src)}. 해제(취소) 신고 거래는 뺐어요. 최근 한 달 계약은 신고 기간(30일)이라 더 들어올 수 있어요.${esc(extra)}</p>`
     : `<p class="jps-note">${esc(kdEmpty(it, deal, src))}${esc(extra)}</p>`;
   if (window.JDJ_PRICE) JDJ_PRICE.wireMore(box());
+  /* 오피스텔 매매 줄 'YYYY.MM 기준' → 이 건물 실제 마지막 매매 계약일(목록을 받은 뒤, 시세 달의 3개월 안일 때 — rentAt 과 같은 규칙, 12/26) */
+  if (it.kind === 'o' && deal === 's' && it.sale && list.length) { const sa = document.getElementById('oSaleAt'); if (sa) sa.textContent = atText(it.sale.at, list[0].d); }
   KG.it = it; KG.deal = deal; KG.list = list; kindChart();
 }
 /* 오피스텔·빌라·단독 카드 시세 그래프(메인 12/25 — 아파트 카드와 같은 그리기 price-sheet mount·tipFn) — 위 '실거래 한 건씩' 목록과 같은 공개 거래로 그려요.
@@ -2545,7 +2555,7 @@ function openCard(d, band, keep){
     <p class="meta">${esc(meta)}</p>
     ${d.bands.length > 1 ? `<div class="bands" role="group" aria-label="평형">${d.bands.map(u => `<button type="button" data-b="${esc(u[3])}" class="${u[3] === b.band ? 'on' : ''}" aria-pressed="${u[3] === b.band}">${esc(u[3])}</button>`).join('')}</div>` : ''}
     <dl class="kv">
-      <dt>최근 시세</dt><dd>${b.price > 0 ? `<b id="r3B">${esc(M.won(b.price))}</b><span class="ppy" id="r3Y">${esc(C.ppyText(b.ppy))}</span><small id="r3S" data-mon="${esc(M.ymLabel(b.at))}" data-mp="${esc(M.won(b.mprice || b.price))}">${b.q3 ? `최근 3개월(${esc(P0().rangeTxt(b.q3.from, b.q3.to))} 계약) ${b.q3.n.toLocaleString()}건 가운데값 · ${esc(M.ymLabel(b.at))} 기준 월별 시세 ${esc(M.won(b.mprice))}` : `${esc(M.ymLabel(b.at))} 기준 월별 시세(그 달까지 3개월 실거래 중간값)<span id="r3V"></span>`}</small>` : (b.last ? `${esc(C.quietText(b, IX.months))}이에요<small>참고: 마지막 거래 ${esc(M.ymLabel(b.last.at))} ${esc(M.won(b.last.price))} · 실거래 자료 ${esc(M.ymLabel(IX.months[IX.months.length - 1]))}까지 기준 · 아래 최근 실거래에서 거래를 볼 수 있어요</small>` : (b.u && b.u.old ? `최근 3년 실거래가 없어요<small>참고: 마지막 거래 ${esc(ymdK(b.u.old.d))} ${esc(M.won(b.u.old.amt))} · 전용 ${esc(String(b.u.old.area))}㎡ (국토교통부 실거래, 2006년부터 모은 자료)</small>` : '최근 3년 실거래가 없어요<small>아래 최근 실거래에서 지난 거래를 볼 수 있어요</small>'))}</dd>
+      <dt>최근 시세</dt><dd>${b.price > 0 ? `<b id="r3B">${esc(M.won(b.price))}</b><span class="ppy" id="r3Y">${esc(C.ppyText(b.ppy))}</span><small id="r3S" data-at="${esc(String(b.at || ''))}" data-mon="${esc(M.ymLabel(b.at))}" data-mp="${esc(M.won(b.mprice || b.price))}">${b.q3 ? `최근 3개월(${esc(P0().rangeTxt(b.q3.from, b.q3.to))} 계약) ${b.q3.n.toLocaleString()}건 가운데값 · 월별 시세(${esc(ym3Span(b.at) || M.ymLabel(b.at) + ' 기준')}) ${esc(M.won(b.mprice))}` : `월별 시세(${esc(ym3Span(b.at) || M.ymLabel(b.at) + ' 기준')} 실거래 중간값)<span id="r3V"></span>`}</small>` : (b.last ? `${esc(C.quietText(b, IX.months))}이에요<small>참고: 마지막 거래 ${esc(M.ymLabel(b.last.at))} ${esc(M.won(b.last.price))} · 실거래 자료 ${esc(M.ymLabel(IX.months[IX.months.length - 1]))}까지 기준 · 아래 최근 실거래에서 거래를 볼 수 있어요</small>` : (b.u && b.u.old ? `최근 3년 실거래가 없어요<small>참고: 마지막 거래 ${esc(ymdK(b.u.old.d))} ${esc(M.won(b.u.old.amt))} · 전용 ${esc(String(b.u.old.area))}㎡ (국토교통부 실거래, 2006년부터 모은 자료)</small>` : '최근 3년 실거래가 없어요<small>아래 최근 실거래에서 지난 거래를 볼 수 있어요</small>'))}</dd>
       <dt class="jrr">전세가율</dt><dd class="jrr" id="jrV"><small>불러오는 중이에요…</small></dd>
       ${d.rent ? (() => { const r = d.rent.find(x => x.band === b.band) || K.rentPick(d.rent, 'j'), [j, w] = rentDd(r, r ? `${r.band} 최근 3개월 가운데값` : ''); return kvRows([['전세', j], ['월세', w]]); })() : ''}
       ${b.fv != null ? `<dt>미래가치</dt><dd><div class="fvrow"><span class="fvb ${C.tone(b.fv)}">${b.fv}점</span><span class="head">${esc(head || '100점 만점, 앞으로 2년 같은 시·도 아파트와 비교한 점수예요.')}</span></div>${cfo ? `<small class="cfl cf-${cfo.lv}">${esc(window.JDJ_CONF.line(cfo))}</small>` : ''}</dd>` : ''}
@@ -2649,7 +2659,7 @@ function cardTrades(d, b, then){
     /* 큰 숫자 = 최근 3개월 거래 금액 가운데값(내 집 맨 위·내 비서와 같은 값, 대표 원칙 '모든 화면 숫자 같게' 12/26) · 월별 시세는 작은 글씨로 구분 */
     { const r3 = P.bandRecent && P.bandRecent(u, 3, g.units || []), el = $('r3V'), sb = $('r3S');
       if (r3 && r3.n > 0 && r3.med > 0 && sb && $('r3B')) { $('r3B').textContent = M.won(r3.med); if ($('r3Y')) $('r3Y').textContent = r3.ppy ? C.ppyText(r3.ppy) : '';
-        sb.textContent = `최근 3개월(${P.rangeTxt(r3.from, r3.to)} 계약) ${r3.n.toLocaleString()}건 가운데값 · ${sb.dataset.mon} 기준 월별 시세 ${sb.dataset.mp}`; }
+        sb.textContent = `최근 3개월(${P.rangeTxt(r3.from, r3.to)} 계약) ${r3.n.toLocaleString()}건 가운데값 · 월별 시세(${atText(sb.dataset.at, r3.to)}) ${sb.dataset.mp}`; }   // 'YYYY.MM 기준' → 마지막 계약일(시세 달의 3개월 안이면, 12/26)
       else if (el && r3) el.textContent = ` · 최근 3개월(${P.rangeTxt(r3.from, r3.to)} 계약) ${r3.n.toLocaleString()}건`; }
     const sm = M.bandSummary(u, IX.months), cls = c => !c ? '' : c.pct > 0.0005 ? 'up' : c.pct < -0.0005 ? 'dn' : '';
     const arrow = c => !c ? '-' : (c.pct > 0.0005 ? '▲ ' : c.pct < -0.0005 ? '▼ ' : '') + M.pctTxt(c.pct);

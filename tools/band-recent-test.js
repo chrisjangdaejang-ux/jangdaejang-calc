@@ -29,9 +29,9 @@ check('이번 달 자료가 없으면 시세 파일 개별 거래 중 가장 늦
 const map = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8'), mine = fs.readFileSync(path.join(__dirname, '../mine/index.html'), 'utf8');
 check('지도 카드: 같은 함수(bandRecent · 구 파일 units)로 건수·날짜', /P\.bandRecent\(u, 3, g\.units \|\| \[\]\)/.test(map) && /최근 3개월\(\$\{P\.rangeTxt\(r3\.from, r3\.to\)\} 계약\)/.test(map) && !/s3\.recent3/.test(map), true);
 check('내 집: 단지 화면·내 집 카드 모두 같은 함수', (mine.match(/P\.bandRecent\((u0|u0 \|\| u|x), (3|12), units\)/g) || []).length, 5);
-check('내 집 맨 위 최근 시세 = bandRecent 가운데값(월별 시세는 \'OO 기준 월별 시세\'로 구분)', /const KS = r3 && r3\.n > 0 && r3\.med > 0 \? \[`최근 시세 \(\$\{esc\(BN\(S\.band\)\)\}\)`, M\.won\(r3\.med\)/.test(mine) && /기준 월별 시세/.test(mine), true);
+check('내 집 맨 위 최근 시세 = bandRecent 가운데값(월별 시세는 \'OO 기준 월별 시세\'로 구분)', /const KS = r3 && r3\.n > 0 && r3\.med > 0 \? \[`최근 시세 \(\$\{esc\(BN\(S\.band\)\)\}\)`, M\.won\(r3\.med\)/.test(mine) && /월별 시세\(\$\{ym3\(/.test(mine) && !/기준 월별 시세/.test(mine), true);
 check('내 집 카드 큰 숫자·평형별 표·대출·지도 연결도 같은 값', /const pr = r3ok \? r3\.med/.test(mine) && /q3 && q3\.n > 0 && q3\.med > 0 \? `\$\{M\.won\(q3\.med\)\}/.test(mine) && /loanHref\(\{src:'mine', price: \(r3 && r3\.n > 0/.test(mine), true);
-check('지도 카드 큰 숫자 = bandRecent 가운데값 · 월별 시세는 작은 글씨', /\$\('r3B'\)\.textContent = M\.won\(r3\.med\)/.test(map) && /기준 월별 시세 \$\{sb\.dataset\.mp\}/.test(map), true);
+check('지도 카드 큰 숫자 = bandRecent 가운데값 · 월별 시세는 작은 글씨', /\$\('r3B'\)\.textContent = M\.won\(r3\.med\)/.test(map) && /월별 시세\(\$\{atText\(sb\.dataset\.at, r3\.to\)\}\) \$\{sb\.dataset\.mp\}/.test(map) && !/기준 월별 시세/.test(map), true);
 /* 지도 말풍선: 엔진 pmap 평형 칸(engine #541 — [3개월 수, 1년 수, 3개월 평당 가운데, 3개월 금액 가운데])이 있으면 그 금액(카드·내 집·AI 와 같은 숫자), 없으면 월별 시세 */
 { globalThis.JDJ_MINE = require('../assets/mine-core.js'); globalThis.JDJ_MAPK = require('../assets/map-kinds.js');
   const C = require('../assets/map-core.js'), months = ['202609', '202610', '202611'];
@@ -79,10 +79,11 @@ check('성적표 최근 실거래 = 최신 자료(unitStats last — 시세 파�
   check('bandRecent 최저·최고가', r && [r.lo, r.hi], [110000, 120000]); }
 check('지도 통계 층 요약: 사이트 사본을 먼저(공개 data 404 요청 막기)', /MLF\(JB\.SITE \+ 'assets\/map-layers\.json'\)\)\.then\(x => x && x\.g \? Object\.assign\(x, \{ copy: true \}\) : Promise\.resolve\(MLF\(JB\.DATA/.test(fs.readFileSync(path.join(__dirname, '../assets/map-stats.js'), 'utf8')), true);
 { const mp = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8');
-  const m = /const rentAt = (\(at, lastD\) => \{[\s\S]*?기준`; \});/.exec(mp);
+  const m = /const rentAt = (\(at, lastD\) => \{[\s\S]*?기준`\); \});/.exec(mp), m2 = /const ym3Span = (\(at, lastD\) => \{[\s\S]*?계약`; \});/.exec(mp);
+  const ym3Span = m2 ? eval(m2[1]) : null;
   const ymdK = d => { const t = String(d || ''); return /^\d{8}$/.test(t) ? `${t.slice(0, 4)}.${+t.slice(4, 6)}.${+t.slice(6, 8)}` : ''; }, ymL = ym => `${String(ym).slice(0, 4)}.${String(ym).slice(4, 6)}`;
   const rentAt = m ? eval(m[1]) : null;
-  check('전월세 기준 표기: 마지막 계약일이 시세 달까지 3개월 안이면 날짜, 아니면·모르면 달', rentAt && [rentAt('202612', 20261223), rentAt('202612', 20261123), rentAt('202612', 20260930), rentAt('202612', '')], ['2026.12.23 계약분까지', '2026.11.23 계약분까지', '2026.12 기준', '2026.12 기준']);
+  check('전월세 기준 표기: 마지막 계약일이 시세 달까지 3개월 안이면 날짜, 아니면·모르면 그 달 값의 실제 범위(달 표기 없음, 12/26)', rentAt && [rentAt('202612', 20261223), rentAt('202612', 20261123), rentAt('202612', 20260930), rentAt('202612', ''), rentAt('202602', '')], ['2026.12.23 계약분까지', '2026.11.23 계약분까지', '2026.10.01~12.31 계약', '2026.10.01~12.31 계약', '2025.12.01~2026.02.28 계약']);
   check('단독·빌라 동 카드가 마지막 계약일을 넘김', /rentDd\(rj, rj \? `계약면적 \$\{rj\.band\} 최근 3개월 가운데값` : '', LJ, LW\)/.test(mp) && /rentAt\(it\.j\.at, it\.last && it\.last\.j && it\.last\.j\.d\)/.test(mp), true); }
 { const K2 = require('../assets/map-kinds.js'), mt = { m0: '202612', to: '202612' };
   const a = K2.rentOf(['84㎡대', 84.5, 3, 2, [0, 50000], [0, 1000], [0, 100], [20261223, 20261221]], mt, '가나동', '가나', '1'), b = K2.rentOf(['84㎡대', 84.5, 3, 2, [0, 50000], [0, 1000], [0, 100]], mt, '가나동', '가나', '1');
