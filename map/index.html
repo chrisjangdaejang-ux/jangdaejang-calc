@@ -72,6 +72,7 @@
 <script src="../assets/ads.js?v=7"></script>
 <script src="../assets/devmap-view.js?v=4"></script>
 <script src="../assets/price-sheet.js?v=38"></script>
+<script src="../assets/redev-note.js?v=1"></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
 <script src="../assets/chiprow.js?v=2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -868,6 +869,24 @@ function ensureHJ(codes){
 function hjOf(d, band){ const H = HJ[d.code]; if (H === 'wait' || H == null) return undefined; if (H === 'err') return null; const v = H.get([d.dong, d.jibun || '', d.apt, band].join('|')); return v > 0 ? v : null; }
 /* 카드 전세가율 = price-sheet jrRecent(매매·전세 같은 3개월·같은 평형 가운데값, 모자라면 1년) — 내 집·내 비서와 같은 값(대표 원칙 12/26).
    예전 월별 평당가 비율(hjOf)은 지도 색·전세가율 거르기에만 남김. 카드는 구 시세 파일(price/{구})의 단지 행이 있어야 계산 → cardTrades 가 받은 뒤 채움 */
+/* 재건축 추진 단지 안내 — 내 집과 같은 함수·같은 문장(assets/redev-note.js, 사용자 점검 12/26). 서울 정비사업 자료에서 구역으로 확인될 때만.
+   최근 3개월 매매는 3건 이상인데 전세가 모자라 1년으로 넓힌 경우에만 '새 전월세 계약이 거의 없을 수 있어요'를 덧붙임(내 집 fillRedev 와 같은 조건) */
+const REDEVZ = {};
+function cardRedev(d, b, u, units){
+  const N = window.JDJ_REDEV_NOTE, P = window.JDJ_PRICE, sdo = (IX.sido || []).find(x => x.id === d.sd);
+  if (!N || d.sd !== 's00' || !sdo) return;
+  const zP = REDEVZ.z || (REDEVZ.z = J(DATA + 'redev/zones.json').catch(() => null));
+  const xyP = REDEVZ[d.sd] || (REDEVZ[d.sd] = J(DATA + (sdo.xy || d.sd + '_xy.json')).catch(() => null));
+  const mine = () => SEL && SEL.d === d && SEL.band === b.band && $('redevNote');
+  Promise.all([zP, xyP]).then(([Z, X]) => {
+    const z = Z && N.match({ code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun }, Z.z || [], X && X.xy); if (!z || !mine()) return;
+    const paint = few => { if (mine()) $('redevNote').innerHTML = N.html(z, { fewRent: few, site: '../' }); };
+    paint(false);
+    const r3 = P && P.bandRecent ? P.bandRecent(u, 3, units) : null;
+    if (!P || !P.jrRecent || !(r3 && r3.n >= (P.JR_MIN || 3))) return;
+    P.jrRecent(u, units).then(v => { if (v && v.months === 12) paint(true); });
+  });
+}
 function cardJrNew(d, b, u, units){
   const P = window.JDJ_PRICE; if (!P || !P.jrRecent) return;
   P.jrRecent(u, units || []).then(v => {
@@ -2454,6 +2473,7 @@ function openCard(d, band, keep){
       ${d.rent ? (() => { const r = d.rent.find(x => x.band === b.band) || K.rentPick(d.rent, 'j'), [j, w] = rentDd(r, r ? `${r.band} 최근 3개월 가운데값` : ''); return kvRows([['전세', j], ['월세', w]]); })() : ''}
       ${b.fv != null ? `<dt>미래가치</dt><dd><div class="fvrow"><span class="fvb ${C.tone(b.fv)}">${b.fv}점</span><span class="head">${esc(head || '100점 만점, 앞으로 2년 같은 시·도 아파트와 비교한 점수예요.')}</span></div>${cfo ? `<small class="cfl cf-${cfo.lv}">${esc(window.JDJ_CONF.line(cfo))}</small>` : ''}</dd>` : ''}
     </dl>
+    <div id="redevNote"></div>
     ${window.JDJ_PRICE ? `<section class="trv" id="trV" aria-label="시세 흐름과 최근 실거래"><h3 class="sec">최근 실거래 · ${esc(b.band)}</h3><small>불러오는 중이에요…</small></section>` : ''}
     <dl class="kv kv2">
       <dt class="stn" hidden>가까운 역</dt><dd class="stn" hidden id="stnV"></dd>
@@ -2548,6 +2568,7 @@ function cardTrades(d, b, then){
     if (!u) return fail('이 평형의 개별 거래 자료가 아직 없어요. 시세·전망 보기에서 확인해 주세요.');
     /* 최근 3개월 건수·날짜 = 거래 목록과 같은 기준(구 공개 자료 마지막 계약일부터, 이번 달 신고분 포함 — price-sheet bandRecent) */
     cardJrNew(d, b, u, g.units || []);
+    cardRedev(d, b, u, g.units || []);
     /* 큰 숫자 = 최근 3개월 거래 금액 가운데값(내 집 맨 위·내 비서와 같은 값, 대표 원칙 '모든 화면 숫자 같게' 12/26) · 월별 시세는 작은 글씨로 구분 */
     { const r3 = P.bandRecent && P.bandRecent(u, 3, g.units || []), el = $('r3V'), sb = $('r3S');
       if (r3 && r3.n > 0 && r3.med > 0 && sb && $('r3B')) { $('r3B').textContent = M.won(r3.med); if ($('r3Y')) $('r3Y').textContent = r3.ppy ? C.ppyText(r3.ppy) : '';

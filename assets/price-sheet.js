@@ -71,7 +71,9 @@
     const to = sggLast(u[0], units && units.length ? units : [u]); if (!to) return null;
     const from = TL.periodFrom(to, months), R = (withRecent(u)[11] || []).filter(t => Array.isArray(t) && String(t[0]) >= from && String(t[0]) <= to && +t[3] > 0);
     const md = a => { const b = a.slice().sort((x, y) => x - y), k = b.length; return k ? (k % 2 ? b[(k - 1) / 2] : (b[k / 2 - 1] + b[k / 2]) / 2) : 0; };
-    return { n: R.length, from, to, med: R.length ? Math.round(md(R.map(t => +t[3]))) : 0, ppy: R.length ? Math.round(md(R.filter(t => +t[1] > 0).map(t => +t[3] / +t[1] * 3.3058))) : 0 };
+    const amts = R.map(t => +t[3]);
+    return { n: R.length, from, to, med: R.length ? Math.round(md(amts)) : 0, ppy: R.length ? Math.round(md(R.filter(t => +t[1] > 0).map(t => +t[3] / +t[1] * 3.3058))) : 0,
+      lo: R.length ? Math.min.apply(null, amts) : 0, hi: R.length ? Math.max.apply(null, amts) : 0 };   // lo·hi = 그 기간 실제 거래 최저·최고가(직거래 포함)
   }
   /* 전세가율 하나(대표 원칙 '모든 화면 숫자 같게' 12/26): 매매·전세 모두 같은 기간(시·군·구 공개 자료 마지막 계약일부터 3개월)·같은 평형의 거래 금액 가운데값으로.
      둘 중 하나라도 3건 미만이면 1년으로 넓힘(그래도 둘 다 1건 이상일 때만, few 표시). 지도 카드·내 집·내 비서(recent_trades)가 이 함수 하나를 씀.

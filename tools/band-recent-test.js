@@ -28,7 +28,7 @@ check('이번 달 자료가 없으면 시세 파일 개별 거래 중 가장 늦
 
 const map = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8'), mine = fs.readFileSync(path.join(__dirname, '../mine/index.html'), 'utf8');
 check('지도 카드: 같은 함수(bandRecent · 구 파일 units)로 건수·날짜', /P\.bandRecent\(u, 3, g\.units \|\| \[\]\)/.test(map) && /최근 3개월\(\$\{P\.rangeTxt\(r3\.from, r3\.to\)\} 계약\)/.test(map) && !/s3\.recent3/.test(map), true);
-check('내 집: 단지 화면·내 집 카드 모두 같은 함수', (mine.match(/P\.bandRecent\((u0|u0 \|\| u|x), (3|12), units\)/g) || []).length, 4);
+check('내 집: 단지 화면·내 집 카드 모두 같은 함수', (mine.match(/P\.bandRecent\((u0|u0 \|\| u|x), (3|12), units\)/g) || []).length, 5);
 check('내 집 맨 위 최근 시세 = bandRecent 가운데값(월별 시세는 \'OO 기준 월별 시세\'로 구분)', /const KS = r3 && r3\.n > 0 && r3\.med > 0 \? \[`최근 시세 \(\$\{esc\(BN\(S\.band\)\)\}\)`, M\.won\(r3\.med\)/.test(mine) && /기준 월별 시세/.test(mine), true);
 check('내 집 카드 큰 숫자·평형별 표·대출·지도 연결도 같은 값', /const pr = r3ok \? r3\.med/.test(mine) && /q3 && q3\.n > 0 && q3\.med > 0 \? `\$\{M\.won\(q3\.med\)\}/.test(mine) && /loanHref\(\{src:'mine', price: \(r3 && r3\.n > 0/.test(mine), true);
 check('지도 카드 큰 숫자 = bandRecent 가운데값 · 월별 시세는 작은 글씨', /\$\('r3B'\)\.textContent = M\.won\(r3\.med\)/.test(map) && /기준 월별 시세 \$\{sb\.dataset\.mp\}/.test(map), true);
@@ -72,5 +72,10 @@ check('내 비서: \'전세가율\' 질문에 매매 첫 줄(siseLead)을 앞에
   check('매물 가격 확인·price_check 가 같은 기준값을 넘김(toD·withRecent) · 전세가율 jrRecent · 최근 시세 bandRecent', /toD: P\.sggLast \? P\.sggLast\(d\.code, S\.units\) : '', withRecent: P\.withRecent/.test(ck) && /P\.jrRecent\(row, S\.units\)/.test(ck) && /P\.bandRecent\(S\.row \|\| u, 3, S\.units\)/.test(ck) && /toD, withRecent: PS && PS\.withRecent/.test(tc), true);
 }
 check('성적표 최근 실거래 = 최신 자료(unitStats last — 시세 파일 거래 + 이번 달 신고분)', /te\.innerHTML = `<h3>최근 실거래/.test(fs.readFileSync(path.join(__dirname, '../my/report/index.html'), 'utf8')) && /const last = L\.slice\(0, 8\)/.test(fs.readFileSync(path.join(__dirname, '../assets/price-sheet.js'), 'utf8')), true);
+{ const mp = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8'), mn = fs.readFileSync(path.join(__dirname, '../mine/index.html'), 'utf8');
+  check('지도 아파트 카드 재건축 안내 = 내 집과 같은 함수(JDJ_REDEV_NOTE.match·html)', /redev-note\.js\?v=\d+/.test(mp) && /N\.match\(\{ code: d\.code, dong: d\.dong, apt: d\.apt, jibun: d\.jibun \}, Z\.z \|\| \[\], X && X\.xy\)/.test(mp) && /id="redevNote"/.test(mp), true);
+  check('내 집 1년 범위 = 실거래(bandRecent 12개월 lo~hi) — 월별 시세 범위 문구 없음', /P\.bandRecent\(u0, 12, units\)/.test(mn) && !/월별 시세 범위/.test(mn), true);
+  const r = P.bandRecent(['99999', '가나동', '가나아파트', '84㎡대', 84.5, 4, [], '', '1', 0, [], [[20261120, 84.5, 3, 120000, 0, 0], [20260922, 84.5, 5, 110000, 0, 0]]], 3, []);
+  check('bandRecent 최저·최고가', r && [r.lo, r.hi], [110000, 120000]); }
 console.log(`band-recent: ${n - fail}/${n} 통과`);
 process.exit(fail ? 1 : 0);
