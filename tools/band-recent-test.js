@@ -32,5 +32,17 @@ check('내 집: 단지 화면·내 집 카드 모두 같은 함수', (mine.match
 check('내 집 맨 위 최근 시세 = bandRecent 가운데값(월별 시세는 \'OO 기준 월별 시세\'로 구분)', /const KS = r3 && r3\.n > 0 && r3\.med > 0 \? \[`최근 시세 \(\$\{esc\(BN\(S\.band\)\)\}\)`, M\.won\(r3\.med\)/.test(mine) && /기준 월별 시세/.test(mine), true);
 check('내 집 카드 큰 숫자·평형별 표·대출·지도 연결도 같은 값', /const pr = r3ok \? r3\.med/.test(mine) && /q3 && q3\.n > 0 && q3\.med > 0 \? `\$\{M\.won\(q3\.med\)\}/.test(mine) && /loanHref\(\{src:'mine', price: \(r3 && r3\.n > 0/.test(mine), true);
 check('지도 카드 큰 숫자 = bandRecent 가운데값 · 월별 시세는 작은 글씨', /\$\('r3B'\)\.textContent = M\.won\(r3\.med\)/.test(map) && /기준 월별 시세 \$\{sb\.dataset\.mp\}/.test(map), true);
+/* 지도 말풍선: 엔진 pmap 평형 칸(engine #541 — [3개월 수, 1년 수, 3개월 평당 가운데, 3개월 금액 가운데])이 있으면 그 금액(카드·내 집·AI 와 같은 숫자), 없으면 월별 시세 */
+{ globalThis.JDJ_MINE = require('../assets/mine-core.js'); globalThis.JDJ_MAPK = require('../assets/map-kinds.js');
+  const C = require('../assets/map-core.js'), months = ['202609', '202610', '202611'];
+  const s = { units: [], list: [], byKey: new Map() };
+  const doc = { g: '99999', pr: { to: '20261221', f3: '20260922', f12: '20251222' }, d: [['가나동', '가나아파트', '1', 127, 37.5, [['84㎡대', 84.5, 4, [0, 0, 9000], 1, 2, 1, 9000, [[20261120, 84.5, 120000]]]], { '84㎡대': [3, 5, 4695, 120000] }]] };
+  C.mergeGu(s, doc, 's00', 36);
+  const b = C.bandInfo(s.list[0].bands[0], months);
+  check('말풍선 값 = 엔진 3개월 금액 가운데값 · 월별 시세는 따로(mprice)', [b.price, b.q3 && b.q3.n, b.mprice > 0], [120000, 3, true]);
+  const s2 = { units: [], list: [], byKey: new Map() }, d2 = JSON.parse(JSON.stringify(doc)); delete d2.pr;
+  C.mergeGu(s2, d2, 's00', 36);
+  check('엔진 pr 이 없으면 예전 월별 시세 그대로', [C.bandInfo(s2.list[0].bands[0], months).q3 || null, C.bandInfo(s2.list[0].bands[0], months).price === C.bandInfo(s2.list[0].bands[0], months).mprice], [null, false]);
+}
 console.log(`band-recent: ${n - fail}/${n} 통과`);
 process.exit(fail ? 1 : 0);
