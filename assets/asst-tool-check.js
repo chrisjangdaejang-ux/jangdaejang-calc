@@ -9,8 +9,38 @@
   const CK_ = E => (E && E.CK) || root.JDJ_CHECK || req('./check-core.js');
   const MC = E => (E && E.M) || root.JDJ_MINE || req('./mine-core.js');
   const won = m => { m = Math.round(+m || 0); const e = Math.floor(m / 1e4), r = m % 1e4; return e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`; };
+  /* 단지 이름 없이 동·평형대로(12/26 운영 v2 '전주 효자동 84㎡ 3억 2천에 나왔는데 적당해?' — 단지가 없다며 판단하지 못하던 것):
+     같은 동 · 같은 평형대(전용 ±10%, 말하지 않으면 84㎡) 아파트 거래의 전용 3.3㎡당 가운데값으로 비교 기준을 만들고 차이 %.
+     기간 = 시·군·구 공개 자료 마지막 계약일까지 최근 3개월(공용 price-sheet bandRecent 와 같은 끝 날·같은 거래), 5건 미만이면 최근 1년. 그 동 단지 후보도 함께 — 단지를 알려 주면 더 정확해요 */
+  async function dongCheck(a, E, CK, M) {
+    const R = await codeOf(a, E); if (!R) return null;
+    let units = null; try { units = E && E.loadUnits ? await E.loadUnits(R.code) : null; } catch (e) { units = null; } if (!units || !units.length) return null;
+    const PS = root.JDJ_PRICE || (typeof window === 'undefined' ? req('./price-sheet.js') : null), TL0 = root.JDJ_TLIST || req('./trade-list.js'); if (!PS || !PS.bandRecent || !TL0 || !TL0.periodFrom) return null;
+    if (PS.RECX && TL0.REC && !PS.RECX[R.code] && TL0.REC[R.code]) PS.RECX[R.code] = TL0.REC[R.code];
+    const dn = String(a.dong).replace(/\s/g, ''), st = dn.replace(/동$/, ''), area = +a.area > 0 ? +a.area : 84;
+    const inD = units.filter(u => String(u[0]) === R.code && String(u[1] || '').replace(/\s/g, '').indexOf(st) === 0 && +u[4] >= area * 0.9 && +u[4] <= area * 1.1);
+    if (!inD.length) return { ok: false, why: 'notfound', value: { msg: `${R.name || ''} ${a.dong}에서 전용 ${area}㎡대 아파트를 찾지 못했어요 — 단지 이름을 알려 주세요` } };
+    const to = PS.sggLast(R.code, units); if (!to) return null;
+    const md = v => { const b = v.slice().sort((x, y) => x - y), k = b.length; return k ? (k % 2 ? b[(k - 1) / 2] : (b[k / 2 - 1] + b[k / 2]) / 2) : 0; };
+    let mo = 3, T = [];
+    for (const m of [3, 12]) { const from = TL0.periodFrom(to, m); T = [];
+      for (const u of inD) for (const t of ((PS.withRecent ? PS.withRecent(u) : u)[11] || [])) if (Array.isArray(t) && String(t[0]) >= from && String(t[0]) <= to && +t[3] > 0 && +t[1] > 0) T.push({ u, d: String(t[0]), a: +t[1], amt: +t[3], ppy: +t[3] / +t[1] * UPY });
+      mo = m; if (T.length >= 5) break; }
+    if (T.length < 3) return { ok: false, why: 'nodata', value: { few: T.length, cands: [...new Set(T.map(x => x.u[2]))].slice(0, 5), msg: `${R.name || ''} ${a.dong} 전용 ${area}㎡대 아파트는 최근 1년 거래가 ${T.length}건뿐이라 비교 기준을 만들지 않았어요(3건 이상일 때만) — 단지 이름을 알려 주시면 그 단지 거래로 견줘 볼게요` } };
+    const ppy = Math.round(md(T.map(x => x.ppy))), base = Math.round(ppy * area / UPY), diff = a.price / base - 1, dw = CK.diffWord(diff, `${a.dong} ${area}㎡대 최근 거래`);
+    const from = TL0.periodFrom(to, mo), d8 = v => `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}.${String(v).slice(6, 8)}`, lab = mo === 3 ? '최근 3개월' : '최근 1년';
+    const by = new Map(); T.forEach(x => { const k = x.u[2]; const o = by.get(k) || { apt: k, dong: x.u[1], jibun: x.u[8] || '', amts: [] }; o.amts.push(x.amt); by.set(k, o); });
+    const cands = [...by.values()].sort((p, q) => q.amts.length - p.amts.length).slice(0, 5).map(o => ({ apt: o.apt, dong: o.dong, n: o.amts.length, med: Math.round(md(o.amts)), med_txt: won(Math.round(md(o.amts))) }));
+    const lo = Math.min(...T.map(x => x.amt)), hi = Math.max(...T.map(x => x.amt));
+    return { ok: true, value: { scope: 'dong_band', place: `${R.name || ''} ${a.dong} 전용 ${area}㎡대(±10%) 아파트`, price: a.price, verdict: dw.text, dir: dw.dir || '', diff_pct: Math.round(diff * 1000) / 10,
+        base, base_txt: won(base), ppy_med: ppy, n: T.length, period: `${lab} ${d8(from)}~${d8(to)} 계약`, lo, hi, range_txt: `${won(lo)}~${won(hi)}`, rank: `같은 기간 ${T.length}건 가운데 매물보다 싼 거래 ${T.filter(x => x.amt < a.price).length}건 · 비싼 거래 ${T.filter(x => x.amt > a.price).length}건`, cands,
+        use: `단지 이름이 없어 같은 동·같은 평형대 거래 전체로 견준 값이에요 — 답에 '${a.dong} ${area}㎡대 ${lab} ${T.length}건 기준'이라고 밝히고, cands(그 동 단지 후보·건수·가운데값)를 보여 준 뒤 '어느 단지인지 알려 주시면 그 단지 같은 평형 거래로 더 정확히 견줘 드려요'를 붙이세요. 단지마다 값 차이가 커서 이 비교는 참고용이에요` },
+      basis: [`${a.dong} 전용 ${area}㎡대(±10%) 아파트 ${lab}(${d8(from)}~${d8(to)} 계약) ${T.length}건 전용 3.3㎡당 가운데값 ${won(ppy)} × 전용 ${area}㎡ = 비교 기준 ${won(base)} — 매물 ${won(a.price)}은 ${dw.text}`, `같은 기간 거래 범위 ${won(lo)}~${won(hi)} · 직거래 포함`],
+      asOf: `${d8(from)}~${d8(to)} 계약 아파트 실거래`, assume: ['단지를 몰라 같은 동·같은 평형대 전체 거래와 견줬어요 — 단지·층·연식에 따라 차이가 커요', '호가가 아닌 실거래와 비교해요'], src: [{ t: '국토교통부 아파트 매매 실거래가', url: 'https://rt.molit.go.kr/' }], screen: 'check/?t=apt' + (R.code ? '&g=' + R.code : '') + '&dn=' + encodeURIComponent(a.dong) };
+  }
   async function priceCheck(a, E) {
     const CK = CK_(E), M = MC(E); if (!CK || !CK.aptEval || !M) return { ok: false, why: 'nodata' };
+    if (!a.danji && (a.region || a.code) && a.dong && a.price > 0) { const D = await dongCheck(a, E, CK, M); if (D) return D; }
     if (!a.danji) return { ok: false, why: 'need', need: ['danji'], ask: { key: 'danji', t: '어느 아파트 매물인가요? (danji_find 로 먼저 찾기)', why: '이걸 여쭤보는 이유: 같은 단지·같은 평형 실거래와 비교해야 가격을 판단할 수 있어요' } };
     if (!(a.price > 0)) return { ok: false, why: 'need', need: ['price'], ask: { key: 'price', t: '매물 가격(호가)은 얼마인가요?', why: '이걸 여쭤보는 이유: 그 가격을 최근 실거래와 견줘요' } };
     let units = null; try { units = E && E.loadUnits ? await E.loadUnits(a.danji.code) : null; } catch (e) { units = null; }
@@ -106,7 +136,7 @@
       basis: r ? [`${ymL(r.from)}~${ymL(r.to)} 계약 ${r.n}건 전용 3.3㎡당 중간값 ${won(Math.round(r.ppm * UPY))} × 전용 ${B.area}㎡(${pyOf(B.area)}평) = 비교 기준 ${won(r.base)}`].concat(r.months > 6 && B.scope !== 'dong' ? [`최근 6개월 거래가 ${CK.MIN_DEALS}건이 안 돼 ${r.months}개월로 넓혔어요`] : []) : [`이 건물·같은 동 비슷한 면적 매매 실거래가 최근 ${isO ? 12 : 36}개월 동안 없어요`],
       asOf: r ? `${ymL(r.from)}~${ymL(r.to)} 실거래` : '', assume: ['직거래는 비교에서 빼요', '호가가 아닌 실거래와 비교해요'], src: `국토교통부 ${isO ? '오피스텔' : '연립·다세대'} 매매 실거래가` });
   }
-  const DEFS = { price_check: { t: '매물 가격 확인(최근 실거래 대비 높은지·낮은지 — 매물 가격 확인 화면과 같은 계산)', d: '\'○○ 매물 N억 적당해·싼 거야\'는 종류와 상관없이 이 도구 먼저(화면 매물 가격 확인과 같은 숫자). kind apt(기본)·villa·offi·comm 상가·land 토지. apt: danji(danji_find 결과)·price 필수. villa·offi: region 시·군·구·dong·name 건물 이름 또는 지번·price. comm: region·dong·name 지번이나 건물 이름(구분상가)·area 전용㎡·price, ctype bldg 면 건물 한 채(대지㎡). land: region·dong 읍·면·동·jimok(대·전·답·임야…)·area ㎡·price — 번지 없어도 돼요. floor 층 선택.',
+  const DEFS = { price_check: { t: '매물 가격 확인(최근 실거래 대비 높은지·낮은지 — 매물 가격 확인 화면과 같은 계산)', d: '\'○○ 매물 N억 적당해·싼 거야\'는 종류와 상관없이 이 도구 먼저(화면 매물 가격 확인과 같은 숫자). kind apt(기본)·villa·offi·comm 상가·land 토지. apt: danji(danji_find 결과)·price — 단지 이름이 없으면 region·dong·area(전용㎡)·price 로 같은 동·같은 평형대와 견줘요(후보 단지도 함께). villa·offi: region 시·군·구·dong·name 건물 이름 또는 지번·price. comm: region·dong·name 지번이나 건물 이름(구분상가)·area 전용㎡·price, ctype bldg 면 건물 한 채(대지㎡). land: region·dong 읍·면·동·jimok(대·전·답·임야…)·area ㎡·price — 번지 없어도 돼요. floor 층 선택.',
     args: { kind: { type: 'enum', opts: ['apt', 'villa', 'offi', 'comm', 'land'] }, danji: { type: 'danji' }, price: { type: 'money' }, area: { type: 'int', min: 5, max: 100000, dec: 1 }, floor: { type: 'int', min: 1, max: 99 },
       region: { type: 'str', max: 40 }, code: { type: 'code' }, dong: { type: 'str', max: 20 }, name: { type: 'str', max: 40 }, jimok: { type: 'str', max: 8 }, ctype: { type: 'enum', opts: ['unit', 'bldg'] } },
     run: (a, E) => (a && a.kind && a.kind !== 'apt' ? priceCheckKind(a, E) : priceCheck(a, E)) } };

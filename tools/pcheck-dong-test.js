@@ -1,0 +1,22 @@
+/* 단지 이름 없는 아파트 매물 판단(12/26 운영 v2 '전주 효자동 84㎡ 3억 2천에 나왔는데 적당해?'):
+   같은 동·같은 평형대(±10%) · 최근 3개월(5건 미만이면 1년) 전용 3.3㎡당 가운데값 × 면적 = 비교 기준 · 차이 % · 그 동 단지 후보 · '단지를 알려 주면 더 정확' */
+'use strict';
+const X = require('../assets/asst-tool-check.js'), CK = require('../assets/check-core.js'), M = require('../assets/mine-core.js');
+let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 500) : ''); } };
+const U = (dong, apt, area, trades) => ['52111', dong, apt, '84㎡대', area, 9, [], [], '1', 0, 0, trades];
+const units = [U('효자동1가', '가단지', 84, [[20261220, 84, 5, 50000, 0], [20261110, 84, 7, 52000, 0], [20261001, 84, 3, 48000, 0]]), U('효자동2가', '나단지', 85, [[20261215, 85, 9, 60000, 0], [20261020, 85, 2, 58000, 0]]),
+  U('효자동2가', '다단지', 59, [[20261201, 59, 3, 30000, 0]]), U('중화산동1가', '라단지', 84, [[20261224, 84, 3, 90000, 0]])];
+const ix = { sgg: { '52111': { name: '전주시 완산구', sido: '전북특별자치도' } }, sido: [{ id: 's12', name: '전북특별자치도', short: '전북' }], months: ['202611'] };
+const E = { ix, ixP: async () => ix, months: ix.months, loadUnits: async c => c === '52111' ? units : null, CK, M, code: '52111' };
+(async () => {
+  const r = await X.DEFS.price_check.run({ kind: 'apt', code: '52111', dong: '효자동', area: 84, price: 32000 }, E);
+  const v = r.value || {};
+  t(r.ok && v.scope === 'dong_band' && v.n === 5 && /최근 3개월 2026\.09\.2\d~2026\.12\.24 계약/.test(v.period), '같은 동(효자동1·2가)·84㎡대(59㎡·중화산동 제외) 최근 3개월 5건', v);
+  t(v.diff_pct < -30 && /낮은 편/.test(v.verdict) && v.base > 50000, '비교 기준과 차이 %', v);
+  t(Array.isArray(v.cands) && v.cands.length === 2 && v.cands[0].apt === '가단지' && /더 정확히/.test(v.use), '그 동 단지 후보 + 단지를 알려 주면 더 정확', v.cands);
+  const r2 = await X.DEFS.price_check.run({ kind: 'apt', code: '52111', dong: '중화산동', area: 84, price: 90000 }, E);
+  t(!r2.ok && r2.value.few === 1 && /3건 이상일 때만/.test(r2.value.msg), '1년에도 3건 미만이면 비교 기준을 만들지 않음(후보만)', r2.value);
+  const r3 = await X.DEFS.price_check.run({ kind: 'apt', price: 32000 }, E);
+  t(!r3.ok && r3.why === 'need', '지역·동도 없으면 지금처럼 단지를 물음', r3);
+  console.log(`pcheck-dong: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
+})();
