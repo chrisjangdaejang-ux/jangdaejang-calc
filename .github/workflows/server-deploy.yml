@@ -14,6 +14,8 @@ on:
       version: { description: 'rollback 일 때 되돌릴 버전 번호', required: false, default: '' }
 permissions:
   contents: read
+  issues: read
+  actions: read
 concurrency:
   group: server-deploy
   cancel-in-progress: false
@@ -48,9 +50,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: 중대 결함 차단 (검사 실패 시 배포 중단)
+        if: github.event.inputs.mode != 'dry'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/release-stop.js
       - name: 배포(실패하면 이전 버전 유지)
         env:
           GAS_CREDS: ${{ secrets.GAS_CREDS }}
