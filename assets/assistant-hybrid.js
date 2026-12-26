@@ -1648,7 +1648,7 @@
     if (opts.length < 2) return null;
     const bare = nm.replace(/(시|군)$/, ''), rw = lab => cc.gj ? t.replace(/광주\s*시(?![가-힣])|광주(?!\s*(광역|시청))/, lab) : t.replace(new RegExp(nm + '|' + bare), lab);
     const where = cc.gj ? '광주광역시와 경기 광주시 두 곳' : `${opts.join(' · ')} 여러 곳`;
-    return { hy: { kind: 'ask', t: `‘${cc.gj ? '광주' : nm}’는 ${where}이 있어요. 어느 곳에서 찾을까요?`, why: '이걸 여쭤보는 이유: 같은 이름이라도 곳마다 거래 자료와 시세가 완전히 달라서, 한 곳으로 짐작해 답하면 숫자가 틀려져요',
+    return { hy: { kind: 'ask', t: `‘${cc.gj ? '광주' : nm}’${(w => { const c = w.charCodeAt(w.length - 1) - 0xAC00; return c >= 0 && c < 11172 && c % 28 ? '은' : '는'; })(cc.gj ? '광주' : nm)} ${where}이 있어요. 어느 곳에서 찾을까요?`, why: '이걸 여쭤보는 이유: 같은 이름이라도 곳마다 거래 자료와 시세가 완전히 달라서, 한 곳으로 짐작해 답하면 숫자가 틀려져요',
       quick: opts.map(o => ['^q:' + rw(o), o]) } };
   }
   /** 위 고르기에 짧게 답한 말('광주광역시'·'경기'·'강원') → 원래 질문에 그 이름을 넣은 문장(앞 대화의 다른 금액으로 찾지 않게 — 12/26 시험 '30억에 팔 거야' 뒤 '광주광역시'가 30억으로 찾던 것) */
