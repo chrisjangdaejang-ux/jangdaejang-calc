@@ -168,4 +168,4 @@ CASES=cases_p0.json TRUTH=truth_r3.json python3 judge2.py p0_v2.json jp0.json | 
 ## 원문은 저장소 밖에(12/27 — 공개 저장소에 실지번이 섞인 원문이 올라간 것 바로잡음)
 - `run.py` 는 결과 경로가 저장소 안이면 `V2EVAL_OUT`(기본 `~/v2eval-out`)으로 옮겨 써요. 답·서버 응답·화면 원문(지번·사업자 정보가 섞일 수 있음)은 **커밋하지 않아요** — `.gitignore` 에 raw/·*.json.gz·실행 결과 파일.
 - 저장소에 올리는 보고서(실패 표·비교 보고·사람 판정 표본)는 `report.py`·`cmp.py` 가 `mask.py` 로 지번·호수·사업자 정보·이메일을 가려서 써요. 손으로 만든 파일은 `python3 mask.py 파일…` 로 가린 뒤 올려요.
-- 위 예시 명령의 `raw/…` 원문 파일은 저장소에서 지웠어요(평가 담당 작업 폴더에만 보관).
+- 위 예시 명령의 `raw/…` 원문 파일과 단지 지번이 든 `danji.json` 은 저장소에서 지웠어요(#829 — 평가 담당 작업 폴더에만 보관, danji.json 은 `node pickdanji.js > danji.json` 으로 다시 만듦).
