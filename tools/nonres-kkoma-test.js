@@ -50,8 +50,9 @@ const amts = R => R.rows.map(r => r.amt);
 { const R = NR.rank(docs, { kind: 'building', metric: 'hi', n: 10, regionName: '서울 중구', pMin: 200000, pMax: 1000000, gMax: 3000 });
   const a = amts(R); t(a.every((v, i) => !i || a[i - 1] >= v), '20억~100억: 금액 높은 순', a);
   t(!R.near && /거래가 높은/.test(R.head), '제목이 실제 정렬과 같음', R.head);
-  const N = NR.rank(docs, { kind: 'building', metric: 'hi', n: 10, regionName: '서울 중구', pMin: 500000, pMax: 700000 });
-  t(N.near && /가운데에 가까운/.test(N.head), '좁은 가격대(±20%)만 가운데에 가까운 순 — 제목도 그렇게', N.head); }
+  const N = NR.rank(docs, { kind: 'building', metric: 'hi', n: 10, regionName: '서울 중구', pMin: 500000, pMax: 700000, near: true });
+  const N2 = NR.rank(docs, { kind: 'building', metric: 'hi', n: 10, regionName: '서울 중구', pMin: 500000, pMax: 700000 }); t(!N2.near && N2.rows.every((r, i) => !i || N2.rows[i - 1].amt >= r.amt), '말한 범위(좁아도)는 단순 필터 — 높은 순', N2.rows.map(r => r.amt));
+  t(N.near && /가운데에 가까운/.test(N.head), '비슷한 가격(near)만 가운데에 가까운 순 — 제목도 그렇게', N.head); }
 /* ④ 투자 검토 후보(#612 ChatGPT P0: 종합 점수·추천 순위 대신 밝힌 기준 하나 + 객관적 현황) */
 { const ST = [['을지로4가', 126.99792, 37.56697, '2호선·5호선'], ['동대문역사문화공원', 127.00743, 37.56514, '2호선']];
   const R = NR.rank(docs, { kind: 'building', metric: 'value', n: 10, regionName: '서울 중구', pMin: 200000, pMax: 1000000, gMax: 3000, stations: ST, today: '2026-12-26' });

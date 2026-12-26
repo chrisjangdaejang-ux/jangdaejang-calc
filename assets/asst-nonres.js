@@ -326,7 +326,7 @@
     const key = metric === 'value' ? (r => r.ppy > 0 ? 1e9 - r.ppy : 0) : kind === 'rent' ? (r => metric === 'pp' ? (r.rent || 0) : metric === 'lo' ? (r.vac != null ? 100 - r.vac : 0) : (r.incY != null ? 1000 + r.incY : r.incQ != null ? 500 + r.incQ : r.rent ? r.rent / 1000 : 0)) : kind === 'land' ? (r => r.med) : metric === 'pp' || metric === 'pplo' ? (r => r.ppy) : (r => r.amt);   // 표시 기준과 같은 칸으로 정렬(총액 = amt · 3.3㎡당 = ppy)
     rows = rows.filter(r => key(r) > 0).sort((a, b) => metric === 'lo' || metric === 'pplo' ? key(a) - key(b) : key(b) - key(a));   // 전체 후보를 정렬한 뒤 자름(아래 pick)
     /* '비슷한 가격'(가운데 값에 가까운 순)은 좁은 가격대(상한 ≤ 하한 × 1.5 — 앞 금액 ±20%)나 o.near 일 때만. '20억~100억 순위'는 넓은 범위 안 높은 순(운영 v2 12/26 — 4위 65억이 1위 60억보다 큰데 '높은 순' 표시) */
-    const near = metric !== 'value' && (o.near || (o.pMin && o.pMax && o.pMax <= o.pMin * 1.5)) && kind !== 'land' && kind !== 'rent';   // 가격대가 양쪽 다 있으면 '비슷한 가격' — 가운데 값에 가까운 순
+    const near = metric !== 'value' && !!o.near && o.pMin && o.pMax && kind !== 'land' && kind !== 'rent';   // '비슷한 가격'을 말했을 때만(o.near) — 사용자가 말한 범위(2억 이상 3억 이하)는 단순 필터(운영 v2 12/26 구미 빌라 — 범위를 가까운 순으로)   // 가격대가 양쪽 다 있으면 '비슷한 가격' — 가운데 값에 가까운 순
     if (near) { const mid = (o.pMin + o.pMax) / 2; rows.sort((a, b) => Math.abs(a.amt - mid) - Math.abs(b.amt - mid)); }
     const pick = rows.slice(off, off + n);
     const place = (o.regionName || '') + (o.dong ? ' ' + String(o.dong).split(',').join('·') : '') + (o.pMin || o.pMax ? ` ${o.pMin ? won(o.pMin) : ''}~${o.pMax ? won(o.pMax) : ''}` : '');
