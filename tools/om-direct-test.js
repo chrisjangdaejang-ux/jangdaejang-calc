@@ -71,7 +71,7 @@ const unb = s => Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'b
   r = await M.morning(env, T0, { om, gas: f.gas, sendOne: async () => { sent.push(1); throw Error('timeout'); } });
   led = f.calls.find(x => x.action === 'pushOmLedger' && !x.claim);
   check('④ 응답 없음(시간 초과)은 불명(unk) 으로 기록 — 서버가 unknown 으로 막음', r.okN === 0 && r.unk === 1 && led && led.unk === 1, [r, led]);
-  f = fake({ items: T, ledger: [{ mid: om.id, msha: om.sha256, status: 'accepted' }] }); sent = [];
+  f = fake({ items: T, ledger: [{ mid: om.id, msha: om.sha256, status: 'accepted', at: Date.now() }] }); sent = [];
   r = await M.morning(env, T0 + 10 * 6e4, { om, gas: f.gas, sendOne: async () => { sent.push(1); return { ok: true }; } });
   check('④ 이미 보낸 원고(옛 GitHub 길이 먼저 보냈어도)는 다시 안 보냄', r.why === 'already_sent' && !sent.length, r);
   f = fake({ items: T, log: [{ mid: om.id, result: 'hold:gate_failed:⑤ 금지 문구' }] }); sent = [];

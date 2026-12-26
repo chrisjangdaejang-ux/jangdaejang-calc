@@ -14943,7 +14943,10 @@ function pushOmTargets() {
 /* v234(12/26 ChatGPT #132 8076860926 반례 2): 원장 줄 하나라도 모양이 틀리면([{}]·null·모르는 상태) 원장 전체를 믿지 않고 거절(fail closed) — 빈 원장처럼 보고 칸을 잡지 않음 */
 function pushOmLedgerPlan(ledger, b, now) {
   const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
-  const rowOk = x => !!x && typeof x === 'object' && !Array.isArray(x) && ['failed', 'accepted', 'unknown', 'claimed'].indexOf(x.status) >= 0 && (x.mid === undefined || typeof x.mid === 'string') && (x.msha === undefined || typeof x.msha === 'string');
+  /* v235(12/26 ChatGPT #696 8080278037 반례 ①): 원고 줄은 mid(owner-YYYYMMDD-vN)·msha(64자) 둘 다 바른 값, 예전 시험 길 줄은 mid·msha 없이 request·sha 가 있어야 함 — 빈 값·한쪽만·시각 없음·날짜 모양 틀림은 원장 전체 거절 */
+  const rowOk = x => !!x && typeof x === 'object' && !Array.isArray(x) && ['failed', 'accepted', 'unknown', 'claimed'].indexOf(x.status) >= 0 && typeof x.at === 'number' && isFinite(x.at) && x.at > 0
+    && (x.day === undefined || /^\d{4}-\d{2}-\d{2}$/.test(String(x.day)))
+    && ((typeof x.mid === 'string' && OWNER_MID.test(x.mid) && typeof x.msha === 'string' && /^[a-f0-9]{64}$/.test(x.msha)) || (x.mid === undefined && x.msha === undefined && typeof x.request === 'string' && !!x.request && typeof x.sha === 'string' && !!x.sha));
   if (Array.isArray(ledger) && !ledger.every(rowOk)) return { err: 'ledger_invalid' };
   if (!Array.isArray(ledger) || !b || !OWNER_MID.test(String(b.mid || '')) || !/^[a-f0-9]{64}$/.test(String(b.msha || '')) || b.day !== day || String(b.mid).slice(6, 14) !== day.replace(/-/g, '')) return { err: 'message_invalid' };
   const same = x => x && x.mid === b.mid && x.msha === b.msha;
@@ -14954,8 +14957,9 @@ function pushOmLedgerPlan(ledger, b, now) {
      다시 보낼 수 있는 것은 푸시 서비스가 명시적으로 거절한 실패(failed)뿐, 그것도 하루 세 번까지 */
   const okN = Math.max(0, Math.floor(Number(b.okN) || 0)), n = Math.max(0, Math.floor(Number(b.n) || 0)), unk = Math.max(0, Math.floor(Number(b.unk) || 0));
   /* v234(12/26 ChatGPT #132 8076860926 반례 1): unk 칸이 없는 결과(예전 Worker wk14 이하 — 시간 초과도 응답 없음과 구분 못 함)는 '실패'가 아니라 '불명' — 다시 칸을 잡지 않음(fail closed) */
-  const hasUnk = typeof b.unk === 'number' && isFinite(b.unk);
-  const res = okN > 0 ? 'accepted' : (!hasUnk || unk > 0) ? 'unknown' : 'failed';   // v220 unk = 응답을 못 받은 전송(시간 초과·연결 끊김 — 휴대폰에 갔을 수도 있음) → 불명. 명시적 거절(4xx·5xx 응답)만 failed
+  /* v235 반례 ②: 명시적 실패(failed)는 unk 가 0(정수)·n 이 1 이상 정수·okN 0 으로 앞뒤가 맞을 때만 — 음수·소수·문자열·없음은 불명 */
+  const hasUnk = Number.isInteger(b.unk) && b.unk === 0 && Number.isInteger(b.n) && b.n >= 1 && (b.okN === 0 || b.okN === undefined);
+  const res = okN > 0 ? 'accepted' : !hasUnk ? 'unknown' : 'failed';   // v220 unk = 응답을 못 받은 전송(시간 초과·연결 끊김 — 휴대폰에 갔을 수도 있음) → 불명. 명시적 거절(4xx·5xx 응답)만 failed
   if (b.claim !== true) {
     if (!b.request) return { err: 'request_not_claimed' };   // v220 칸(claim) 없이 결과만 쓰는 예전 길 막음 — 모든 발송은 먼저 칸을 잡음
     const x = ledger.find(e => e && e.request === String(b.request) && same(e) && e.status === 'claimed' && e.via === 'cf');
@@ -15252,7 +15256,7 @@ function omTestTakePlan(st, now) { return !!(st.req && !st.done && !st.taken && 
 function omTestTake() {
   const P = PropertiesService.getScriptProperties(), st = omTestGet(P), now = Date.now();
   if (!omTestTakePlan(st, now)) return { ok: true, take: false };
-  const t = pushOmTargets(); st.taken = now; st.to = t.items && t.items.length === 1 ? String(t.items[0].id || '').slice(0, 6) : ''; P.setProperty('OM_TEST', JSON.stringify(st));   // v234 보낸 기기(앞 6자) — 수신 확인을 이 요청·이 기기에 묶음
+  const t = pushOmTargets(); st.taken = now; st.to = t.items && t.items.length === 1 ? String(t.items[0].id || '').slice(0, 6) : ''; st.toId = t.items && t.items.length === 1 && /^[a-f0-9]{32}$/.test(String(t.items[0].id || '')) ? String(t.items[0].id) : '';   // v235 반례 ③ 기기 번호 전체로 묶음(서버 안에만 — 표시·로그는 앞 6자) P.setProperty('OM_TEST', JSON.stringify(st));   // v234 보낸 기기(앞 6자) — 수신 확인을 이 요청·이 기기에 묶음
   return { ok: true, take: true, req: st.req, items: t.items, own: t.own, noKey: t.noKey, single: 1 };   // v220 시험 알림도 pushOmPick 1대(single 표시 — Worker 가 확인)
 }
 function omTestDone(b) {
@@ -15370,7 +15374,7 @@ function ownerSendNote(P, o) {
 function omTestAckPlan(st, b, id, now) {
   if (!st || !st.req || !/^[a-f0-9]{32}$/.test(String(id || ''))) return null;
   const id6 = String(id).slice(0, 6), a6 = Array.isArray(st.acks) ? st.acks : [], u6 = Array.isArray(st.acksU) ? st.acksU : [];
-  const bound = Number(b && b.req) === Number(st.req) && !!st.to && st.to === id6;
+  const bound = Number(b && b.req) === Number(st.req) && !!st.toId && st.toId === String(id);
   const o = Object.assign({}, st);
   if (bound) { if (a6.indexOf(id6) >= 0 || a6.length >= 5) return null; if (!o.ack) { o.ack = now; o.ackBy = id6; } o.ackOk = 1; o.acks = a6.concat([id6]); return o; }
   if (u6.indexOf(id6) >= 0 || u6.length >= 5) return null;
@@ -16192,7 +16196,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v234';
+const SERVER_VERSION = 'v235';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

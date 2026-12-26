@@ -123,6 +123,16 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('② v220 모르는 상태 값이 섞인 원장은 막음(v234 원장 전체 거절)', S.pushOmLedgerPlan([Object.assign({}, c0, { status: 'weird' })], B({ claim: true }), T0).err === 'ledger_invalid');
   /* v234 ChatGPT #132 8076860926 반례 2: 모양이 틀린 원장 줄([{}]·null·배열·숫자·상태 없음·mid 숫자)이 하나라도 있으면 칸을 잡지 않음 — 다른 원고 줄이어도 */
   [[{}], [null], [[]], [7], [{ status: 'failed' , mid: 5 }], [c0, {}], [{ mid: 'owner-20261201-v1' }]].forEach((L, i) => check('② v234 모양 틀린 원장 ' + i + ' → 칸 안 잡음(ledger_invalid)', S.pushOmLedgerPlan(L, B({ claim: true }), T0).err === 'ledger_invalid', S.pushOmLedgerPlan(L, B({ claim: true }), T0)));
+  /* v235 ChatGPT #696 8080278037 반례 ①: 필수 식별값 빠짐·빈 값 — 서버·Worker 둘 다 거절 */
+  [[{ status: 'accepted' }], [{ status: 'unknown', mid: '', msha: '', at: T0 }], [{ status: 'failed', mid: om.id, at: T0 }], [{ status: 'claimed', mid: om.id, msha: om.sha256 }], [{ status: 'failed', mid: om.id, msha: om.sha256, at: T0, day: '12/26' }], [{ status: 'failed', request: '', sha: 'x', at: T0 }]].forEach((L, i) => {
+    check('② v235 필수값 빠진 원장 ' + i + ' → 서버 ledger_invalid', S.pushOmLedgerPlan(L, B({ claim: true }), T0).err === 'ledger_invalid', S.pushOmLedgerPlan(L, B({ claim: true }), T0));
+    check('② wk17 같은 원장 ' + i + ' → Worker 안 보냄', M.sendSkip({ ledger: L }, { id: om.id, sha256: om.sha256, date: day }, T0) === 'ledger_invalid'); });
+  check('② v235 예전 시험 길 줄(request·sha·at, mid 없음)은 정상', !!S.pushOmLedgerPlan([{ request: 'r1', sha: 's1', at: T0, status: 'accepted' }], B({ claim: true }), T0).entry);
+  /* v235 반례 ②: unk 음수·소수, n 0·소수는 불명(failed 아님) — 601초 뒤 새 칸 거절 */
+  { const cl = S.pushOmLedgerPlan([], B({ claim: true }), T0).entry;
+    [{ unk: -1 }, { unk: 0.5 }, { unk: 0, n: 0 }, { unk: 0, n: 1.5 }].forEach((x, i) => { const r = S.pushOmLedgerPlan([cl], Object.assign(B({}), { request: cl.request, n: 1, okN: 0 }, x), T0 + 1000);
+      check('② v235 일관되지 않은 결과 ' + i + ' = unknown', r.status === 'unknown', r);
+      check('② v235 그 뒤 601초 새 칸 거절 ' + i, S.pushOmLedgerPlan([Object.assign({}, cl, { status: r.status })], B({ claim: true }), T0 + 601000).err === 'message_unknown'); }); }
   check('② v234 빈 원장 []·정상 줄만 있는 원장은 그대로 칸 잡음', !!S.pushOmLedgerPlan([], B({ claim: true }), T0).entry);
   /* v234 반례 1: unk 칸 없는 결과(예전 Worker wk14 — 시간 초과도 실패로 보냄)는 불명 → 그 뒤 새 칸 안 잡힘(601초 뒤에도) */
   { const cl = S.pushOmLedgerPlan([], B({ claim: true }), T0).entry, r = S.pushOmLedgerPlan([cl], Object.assign(B({}), { request: cl.request, n: 1, okN: 0 }), T0 + 1000);
