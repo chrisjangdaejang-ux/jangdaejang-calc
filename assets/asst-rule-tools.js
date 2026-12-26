@@ -482,9 +482,16 @@
   async function kindRentCard(q, P, AM) {
     const kd = /오피스텔/.test(q) ? 'o' : /(빌라|다세대|연립)/.test(q) ? 'v' : '';
     if (!kd || /(아파트|매매|살\s*때|매입)/.test(q) || !/(전세|월세|전월세|임대료|보증금)/.test(q)) return null;
-    const E = P.mkt || {}, B = E.bjd ? await E.bjd().catch(() => null) : null, R = AM && AM.regionFind ? AM.regionFind(q, B) : null;
+    const E = P.mkt || {}, B = E.bjd ? await E.bjd().catch(() => null) : null; let R = AM && AM.regionFind ? AM.regionFind(q, B) : null;
     if (!R || !R.codes || !R.codes.length) return null;
     const load = E.loadDoc || P.loadDoc; if (!load) return null;
+    /* 같은 이름 동이 여러 구에(창원 상남동 — 성산구·마산합포구): 그 종류 계약이 가장 많은 구의 동으로(12/26 연속 대화: 창원시 전체 값으로 답하던 것) — 다른 구 동은 이름표에 함께 */
+    let ambNote = '';
+    if (R.amb && R.amb.length > 1) {
+      const cnt = await Promise.all(R.amb.slice(0, 4).map(async x => { const d = await Promise.resolve(load(kd === 'o' ? 'rent/o' : 'rent/v', x.g)).catch(() => null); return { x, n: d && Array.isArray(d.units) ? d.units.filter(u => u[0] === x.dong).reduce((k, u) => k + (Array.isArray(u[10]) ? u[10].length : 0), 0) : 0 }; }));
+      cnt.sort((p1, p2) => p2.n - p1.n);
+      if (cnt[0] && cnt[0].n > 0) { R = Object.assign({}, R, { codes: [cnt[0].x.g], dong: cnt[0].x.dong, name: cnt[0].x.name, amb: null }); ambNote = cnt.slice(1).filter(c => c.n > 0).map(c => c.x.name).join('·'); }
+    }
     const docs = (await Promise.all(R.codes.slice(0, 4).map(g => Promise.resolve(load(kd === 'o' ? 'rent/o' : 'rent/v', g)).catch(() => null)))).filter(d => d && Array.isArray(d.units));
     if (!docs.length) return null;
     const last = Math.max.apply(null, docs.map(d => +d.last || 0)); if (!(last > 0)) return null;
@@ -494,6 +501,7 @@
     docs.forEach(d => d.units.forEach(u => { if (dong && u[0] !== dong) return; (Array.isArray(u[10]) ? u[10] : []).forEach(r => { if (!Array.isArray(r) || +r[0] <= from || +r[0] > last || r[5] === 1) return; const a = +r[1] || +u[4] || 0; if (+r[4] > 0) W.push({ a, dep: +r[3], mr: +r[4] }); else if (+r[3] > 0) J.push({ a, dep: +r[3] }); }); }));
     if (J.length + W.length < 5) return null;
     const lab = kd === 'o' ? '오피스텔' : '빌라(다세대·연립)', place = (R.name || '') + (dong && R.name.indexOf(dong) < 0 ? ' ' + dong : '');
+    const placeNote = ambNote ? ` (같은 이름: ${ambNote} — 따로 물어봐 주세요)` : '';
     const bands = [['전용 40㎡ 이하', x => x.a <= 40], ['40~60㎡', x => x.a > 40 && x.a <= 60], ['60㎡ 넘음', x => x.a > 60]];
     const nums = [], rows = [];
     if (J.length) nums.push({ k: `${lab} 전세 가운데 값`, v: won(medN(J.map(x => x.dep))), s: `신규 전세 ${J.length.toLocaleString('ko-KR')}건` });
@@ -501,7 +509,7 @@
     bands.forEach(([b, f]) => { const j = J.filter(f), w = W.filter(f); if (j.length + w.length < 3) return;
       rows.push([b, [j.length >= 3 ? `전세 ${won(medN(j.map(x => x.dep)))}(${j.length}건)` : '', w.length >= 3 ? `월세 보증금 ${won(medN(w.map(x => x.dep)))} · 월 ${won(medN(w.map(x => x.mr)))}(${w.length}건)` : ''].filter(Boolean).join(' / ')]); });
     const asOf = `${ymdK(String(from + 1))}~${ymdK(ls)} 계약(신규, 갱신 뺌)`;
-    return { ok: true, value: { head: `${place} ${lab} 전월세 — 최근 6개월 실제 신고 계약 가운데 값`, nums, rows, ex: '가운데 값은 계약을 금액 순으로 줄 세웠을 때 가운데 값이에요. 같은 지역도 건물·층·면적·준공 연도에 따라 차이가 커요.', lines: [`기간: ${asOf}`] },
+    return { ok: true, value: { head: `${place} ${lab} 전월세 — 최근 6개월 실제 신고 계약 가운데 값${placeNote}`, nums, rows, ex: '가운데 값은 계약을 금액 순으로 줄 세웠을 때 가운데 값이에요. 같은 지역도 건물·층·면적·준공 연도에 따라 차이가 커요.', lines: [`기간: ${asOf}`] },
       basis: [`${place} ${lab} 전월세 실거래 ${asOf}`].concat(nums.map(n => `${n.k}: ${n.v} (${n.s})`)), asOf, src: [{ t: `국토교통부 ${lab} 전월세 실거래가`, url: 'https://rt.molit.go.kr/' }] };
   }
 

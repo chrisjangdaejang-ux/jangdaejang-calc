@@ -1323,6 +1323,34 @@
         if (L) { args.jibun = (L.san ? '산 ' : '') + L.main + (L.sub ? '-' + L.sub : ''); if (!args.dong) args.dong = L.dong; } else if (!/\d/.test(String(args.jibun || ''))) delete args.jibun; }   // AI 에는 가린 주소 — 조회는 이 기기에서 사용자가 쓴 원래 주소로
       try { if (root.JDJ_ASTAGE) root.JDJ_ASTAGE(STAGE[name] || '자료 확인 중'); } catch (e) {}
       const utexts = card.length ? texts.slice(0, texts.length - card.length) : texts;   // 사용자 말만(소식 카드 글 제외)
+      /* 땅·상가·건물 양도세인데 판 값을 모르고 AI 가 규칙 안내(rule_info)만 부르면 매도가별 계산 표로(메인 12/26 — #675 상가 방식, '양평 토지 5년 보유하면 양도세는? 2억에 샀어') */
+      if (name === 'rule_info' && T.TOOLS.transfer_tax && /(양도세|양도소득세)/.test(t + ' ' + String(args && args.q || ''))) {
+        const ut4 = utexts.slice(0, 4).join(' '), G0 = E.G || GC(), kd = /(농지|밭|논)/.test(ut4) ? 'farmland' : /(땅|토지|대지|임야)/.test(ut4) ? 'land' : /(상가|점포|사무실)/.test(ut4) ? 'comm' : /(건물|빌딩)/.test(ut4) ? 'building' : '';
+        const am = G0 && G0.moneys ? utexts.slice(0, 4).map(x => { const ms = G0.moneys(G0.spokenFix ? G0.spokenFix(String(x)).text : String(x)); const k = ms.find(m => /(에\s*샀|에\s*산|에\s*사|취득|매입|주고\s*샀)/.test(String(x).slice(m.i, m.i + m.s.length + 10))); return k ? k.v : null; }).find(v => v > 0) : null;
+        const hy = (() => { const s0 = G0 && G0.spokenFix ? G0.spokenFix(ut4).text : ut4, m = /(\d+|[일이삼사오육칠팔구십]+)\s*년\s*(?:동안|간|째)?\s*(보유|가지고|갖고|들고|됐|되었|지났)/.exec(s0); if (!m) return 0; const n = /^\d+$/.test(m[1]) ? +m[1] : ({ 일: 1, 이: 2, 삼: 3, 사: 4, 오: 5, 육: 6, 칠: 7, 팔: 8, 구: 9, 십: 10 })[m[1]] || 0; return n; })();
+        const saidSale = /(에\s*팔|팔면|매도가|양도가|파는\s*값)/.test(ut4) && G0 && G0.moneys && utexts.slice(0, 4).some(x => G0.moneys(String(x)).some(m => /(에\s*팔|팔면|매도|양도가)/.test(String(x).slice(m.i, m.i + m.s.length + 8))));
+        if (kd && am > 0 && hy > 0 && !saidSale) {
+          const a2 = { kind: kd, acqp: am, hold_months: hy * 12, hh: 1, exp_unknown: 'y' }, cases = [];
+          for (const m of [1.2, 1.5, 2]) { const sp = Math.round(am * m); let x = null; try { x = await T.run({ id: 'sc', tool: 'transfer_tax', args: Object.assign({}, a2, { salep: sp }) }, E); } catch (e) { x = null; }
+            if (x && x.ok && x.value) cases.push({ salep: sp, times: m, gain: x.value.gain, tax: x.value.total != null ? x.value.total : x.value.tax }); }
+          if (cases.length) { const sc = { ok: false, why: 'ask_user', need: ['salep'], value: { cases, kind: kd, acqp: am, hold_years: hy, exp_note: '필요경비는 모르면 공용 추정값(살 때 취득세·중개보수)으로 넣었어요', msg: '팔 값을 모르니 매도가별 계산(cases — 산 값의 1.2배·1.5배·2배)을 표로 먼저 보여 주고 한 값으로 결론 내지 말고, 얼마에 팔 예정인지 물어보세요. 비사업용 토지면 세율이 10%p 높아요.' },
+              basis: cases.map(x => `${won(x.salep)}에 팔면 양도세 등 ${won(x.tax)}`), ask: { key: 'salep', t: '얼마에 팔 예정이세요?', why: '이걸 여쭤보는 이유: 판 값에 따라 차익과 세율 구간이 달라져요' } };
+            prior.push({ tool: 'transfer_tax', r: sc }); used.push({ tool: 'transfer_tax', args: { acqp: am, kind: kd } }); return sc; } } }
+      /* 땅 질문에 다가구 수익률 표(region_lease kind house)를 붙이지 않음 · 평당↔㎡당 단위 바꾸기는 계산 카드 없이 값만(12/26 연속 대화: '고성 땅 평당 30만 원이면 싸?'에 '3.3㎡ = 약 1평' 카드와 다가구 표가 붙던 것) */
+      { const ut3 = utexts.slice(0, 3).join(' ');
+        if (name === 'region_lease' && args && String(args.kind) === 'house' && /(땅|토지|대지|임야|농지|밭|논|지목)/.test(ut3) && !/(다가구|단독|주택|원룸|월세|전세|건물)/.test(ut3)) { const o = { ok: false, why: 'wrong_kind', value: { msg: '땅(토지) 질문이에요 — 다가구 수익률이 아니라 nonres_rank kind land(지목별 ㎡당 가운데값) 결과로 답하세요' } }; prior.push({ tool: name, r: o }); return o; }
+        if (name === 'calc_card' && args && /(평당|3\.3\s*㎡\s*당)/.test(String(args.q || '')) && /㎡\s*당/.test(String(args.q || '').replace(/3\.3\s*㎡\s*당/g, '')) && !/(취득세|대출|수익률|이자|양도|보유세|중개)/.test(String(args.q || ''))) {
+          const G0 = E.G || GC(), m = G0 && G0.moneys ? G0.moneys(String(args.q)) : [];
+          if (m.length) { const v = +m[0].v, per = Math.round(v / 3.3058 * 10) / 10, o = { ok: true, value: { head: `평당(3.3㎡당) ${won(v)} = ㎡당 약 ${per >= 1 ? won(Math.round(per)) : Math.round(per * 10000).toLocaleString('ko-KR') + '원'}`, formula: '㎡당 = 평당 ÷ 3.3058' } }; prior.push({ tool: name, r: o }); return o; } } }
+      /* 단독·빌라·오피스텔 '시세'(매매)를 물었는데 전월세 통계 도구(region_lease)를 부르면 매매 거래 표(area_trades deal sale)로(12/26 연속 대화: '전주 효자동 단독주택 시세'에 구별 월세 표로 답하던 것).
+         '전주시 + 효자동'처럼 구가 여럿인 시와 동이면 그 동이 있는 구로(법정동 사전) */
+      if (name === 'region_lease' && args && /^(house|villa|offi)$/.test(String(args.kind || '')) && T.TOOLS.area_trades && SISE_Q.test(t) && !/(전세|월세|전월세|임대|수익|전세가율|보증금|세입|갭|깡통)/.test(t)) {
+        let rg = String(args.region || ''), dn = String(args.dong || '');
+        if (dn && E.sggList) { const B = root.JDJ_BJD || (E.bjd ? await Promise.resolve(E.bjd()).catch(() => null) : null), ent = B && B.d ? (Array.isArray(B.d) ? B.d : Object.entries(B.d)) : [], city = rg.replace(/\s+/g, '').replace(/시$/, ''), stem = dn.replace(/동$/, '');
+          const gs = (E.sggList || []).filter(g => String(g.name || '').replace(/\s+/g, '').indexOf(city) === 0 && String(g.name || '').indexOf(' ') > 0 && ((ent.find(x => String(x[0]) === String(g.code)) || [])[1] || []).some(d => String(d).indexOf(stem) === 0));
+          if (gs.length === 1) rg = gs[0].name; }
+        const r2 = await T.run({ id: 'c', tool: 'area_trades', args: { kind: args.kind, deal: 'sale', region: rg, dong: dn || undefined } }, E).catch(() => null);
+        if (r2 && r2.ok) { prior.push({ tool: 'area_trades', r: r2 }); used.push({ tool: 'area_trades', args: { kind: args.kind, region: rg, dong: dn } }); return r2; } }
       /* 주택(빌라·아파트·단독·다가구) 질문에 비주거 담보대출 도구(comm_loan — '오피스텔 담보대출 일반 범위' 카드)를 부르면 막고 주택담보대출(loan_limit)로(12/26 통계 점검 '강서 가양 빌라') */
       if (name === 'comm_loan') { const ut1 = utexts.slice(0, 3).join(' ');
         if (/(빌라|다세대|연립|아파트|단독\s*주택|다가구|주택)/.test(ut1) && !/(상가|오피스텔|빌딩|건물|토지|땅|공장|창고|사무실|점포)/.test(ut1)) { const o = { ok: false, why: 'wrong_kind', value: { msg: '빌라·아파트·단독 같은 주택은 이 도구가 아니에요 — 주택담보대출 loan_limit(집값·지역·집 보유)로 계산하세요' } }; prior.push({ tool: name, r: o }); return o; } }
