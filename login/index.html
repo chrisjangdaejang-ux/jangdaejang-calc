@@ -22,8 +22,8 @@
 <script src="../assets/config.js?v=17"></script>
 <script src="../assets/auth.js?v=14"></script>
 <script src="../assets/amem.js?v=6"></script>
-<script src="../assets/acct-sync.js?v=5"></script>
-<script src="../assets/acct-consent.js?v=3"></script>
+<script src="../assets/acct-sync.js?v=4"></script>
+<script src="../assets/acct-consent.js?v=2"></script>
 <script src="../assets/mine-core.js?v=29"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -172,7 +172,7 @@ function qzTier(){
 }
 /* 동의 관리(대표 12/26) — 선택 항목 3개를 언제든 켜고 끄기. 필수 두 가지는 탈퇴로만 거둘 수 있어요 */
 function consentHtml(){
-  const Y = window.JDJ_ASYNC; if (!Y) return '';
+  const Y = window.JDJ_ASYNC; if (!Y || !Y.setMark) return '';   // 예전 파일이 잠시 캐시에 남아 있으면 칸을 숨김(다음 새로 고침에 나옴)
   const c = Y.consent(), row = (k, t, on, sub) => `<label class="csw"><input type="checkbox" data-csk="${k}" ${on ? 'checked' : ''}><span><b>[선택] ${t}</b><small>${sub}</small></span></label>`;
   return `<div class="box" id="csMng"><h2>동의 관리</h2>
     ${row('asst', '비서가 내 상황 기억하기', c.asst, '찾아본 단지·내 상황 요약을 내 계정에 저장해 기기를 바꿔도 이어져요')}
