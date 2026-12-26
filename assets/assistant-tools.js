@@ -811,6 +811,13 @@
           const b1 = BCm.withRecent && TLX ? await BCm.withRecent(b0, x.code, TLX).catch(() => b0) : b0, G = BCm.decode(b1).filter(d => d.k === 'g' && d.amt > 0);
           const old = ((x.doc.tr || {}).g || []).length; if (G.length < old) return;
           x.doc = Object.assign({}, x.doc, { tr: Object.assign({}, x.doc.tr || {}, { g: G.sort((p, q) => q.date - p.date).map(d => [d.date, d.dong, '', d.use, d.zone, d.area, d.land, null, d.amt, d.flag || 0, null]) }) }); } catch (e) {} })); }   // t[9] = 지도와 같은 표시(1 직거래 · 2 지분)
+      /* 토지 3.3㎡당(12/26 공통 기간 규칙 — 지도 땅 카드와 같은 값): 원자료 거래(tx/land)를 공용 bldmap-core landRecent 로 — 시·군·구 마지막 계약일까지 최근 3개월(가운데값 거래 5건 이상),
+         적으면 최근 1년(3건 이상), 둘 다 안 되면 값 없음. 예전 36개월 묶음(land/{구} pj)은 시세로 쓰지 않음 */
+      if (a.kind === 'land') { const BCm = (E && E.BMAPC) || root.JDJ_BMAPC || req('./bldmap-core.js'), TLX = (E && E.TL) || root.JDJ_TLIST || req('./trade-list.js');
+        if (BCm && BCm.landRecent && TLX && TLX.loadTx) await Promise.all(docs.slice(0, 20).map(async x => { try {
+          const td = String(E.today || new Date().toISOString().slice(0, 10)).replace(/-/g, ''), from = String(+td.slice(0, 4) - 2) + td.slice(4, 8);
+          const rows = await TLX.loadTx('land', x.code, { from, getJ: E.loadAux ? (q => Promise.resolve(E.loadAux(q)).catch(() => null)) : undefined }).catch(() => null);
+          if (rows && rows.length) { const R0 = BCm.landRecent(rows, { byJimok: true, jimok: a.jimok || '대' }); x.doc = Object.assign({}, x.doc, { lr: R0, lrSpan: BCm.periodSpan }); } } catch (e) {} })); }
       const rq = per => NR.rank(docs, { kind: a.kind, metric: a.metric || 'hi', n: 5, off: +a.offset || 0, dong: dong, jimok: a.jimok || '', regionName: rg.name, pMin: a.price_min || 0, pMax: a.price_max || 0, period: per });
       let R = rq(/^(m\d{1,2}|ty|ly|lly|pm|y\d{4}|ym\d{6})$/.test(String(a.period || '')) ? a.period : NR.periodKey ? NR.periodKey(String(a.period || '')) : '');
       /* 최근 1년에 거래가 없으면 숨기지 않고 사실대로 + 이전 거래를 날짜와 함께 참고(대표 12/24 22:05 공통 원칙 · 3차 매트릭스 '정자동 꼬마빌딩'·'주엽동 빌라') */

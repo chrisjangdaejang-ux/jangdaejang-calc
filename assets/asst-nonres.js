@@ -165,6 +165,11 @@
   }
   function landRows(doc, gname, jimok) {
     const rows = [];
+    /* 공용 landRecent 결과(assistant-tools 가 원자료로 계산해 넣음 — 지도 땅 카드와 같은 값): 최근 3개월(적으면 1년) 동별 3.3㎡당. 값 없는 동(1년 3건 미만)은 따로 */
+    if (doc.lr && Array.isArray(doc.lr.rows)) { const none = [];
+      doc.lr.rows.forEach(r => { if (jimok && r.jimok && r.jimok !== jimok) return; if (r.v == null) { none.push(r.dong); return; }
+        rows.push({ g: gname, d: r.dong, n: r.n, med: r.v * 10000 / PY, ppy: r.v, lr: 1, label: r.label, span: doc.lrSpan ? doc.lrSpan(r.lead) : '', why: r.why || '' }); });
+      return { rows, none, end: doc.lr.end, lr: 1 }; }
     Object.keys(doc.e || {}).forEach(d => {
       const pj = ((doc.e[d] || {}).pj || {})[jimok];
       if (!Array.isArray(pj) || !(+pj[0] >= 3) || !(+pj[2] > 0)) return;   // 가운데값에 쓴 거래 3건 이상만(pjv 2 = 지분 거래 포함 수, 그 전 = 일반 거래 수)
@@ -278,11 +283,18 @@
       basis = '국토교통부 전월세 실거래의 전세 보증금(최근 3개월 중간값)이에요. 매매가가 아니라 전세금끼리 비교했어요.';
       return { kind, metric, head: h2, lines, rows: pick, basis, asOf: pick[0] ? ymKo(pick[0].dt) : '', total, src: K.src };
     }
-    if (kind === 'land') {
+    if (kind === 'land' && docs.some(x => x.doc && x.doc.lr)) {
+      const end = docs.map(x => +((x.doc && x.doc.lr && x.doc.lr.end) || 0)).sort((p, q) => q - p)[0] || 0;
+      const none = [].concat(...docs.map(x => x.doc && x.doc.lr ? x.doc.lr.rows.filter(r => r.v == null && (!jimok || !r.jimok || r.jimok === jimok)).map(r => `${x.name} ${r.dong}`) : [])).filter(z => !o.dong || z.indexOf(String(o.dong).replace(/\s/g, '')) >= 0);
+      lines = pick.map((r, i) => `${off + i + 1}. ${r.g} ${r.d} — 3.3㎡당 ${won(r.ppy)} · ${r.label} ${r.span} ${r.n}건${r.n < 5 ? ' — 건수가 적어 참고용' : ''}${r.why ? ` (${r.why})` : ''}`);
+      basis = `지목 '${jimok}' 땅의 읍·면·동별 3.3㎡당 실거래 가운데값이에요. 시·군·구 마지막 계약일${end ? `(${ymd8(String(end))})` : ''}까지 최근 3개월 거래가 5건 이상이면 최근 3개월, 아니면 최근 1년(3건 이상) 값 — 지분 거래도 산 몫의 면적으로 넣었어요(지도 땅 카드와 같은 계산).${none.length ? ` 최근 1년 거래 3건 미만이라 값을 내지 않은 곳: ${none.slice(0, 8).join('·')}${none.length > 8 ? ` 외 ${none.length - 8}곳` : ''}.` : ''} 땅은 필지마다 값 차이가 커요.`;
+      asOf = end ? `${ymd8(String(end))} 계약까지(국토교통부 토지 실거래)` : '';
+      if (none.length) notes.push(`최근 1년 거래 3건 미만: ${none.slice(0, 8).join('·')}`);
+    } else if (kind === 'land') {
       const D = docs[0] && docs[0].doc || {};
       lines = pick.map((r, i) => `${off + i + 1}. ${r.g} ${r.d} — 3.3㎡당 가운데 ${won(r.ppy)}(㎡당 ${won(r.med / 10000)})${r.p90 ? ` · 비싼 쪽 10% 경계 3.3㎡당 ${won(r.p90 * PY / 10000)}` : ''} · ${(D.pjv >= 2) ? `거래 ${r.n}건${r.sh ? `(지분 ${r.sh}건 포함)` : ''}` : `일반 거래 ${r.n}건`}${r.n < 5 ? ` · ${r.n}건 기준이라 참고용이에요` : ''}`);
-      basis = `지목 '${jimok}' 땅의 동별 3.3㎡당 거래가 분포예요(최근 36개월${D.pfrom ? ` ${ymKo(D.pfrom)}~${ymKo(D.to)}` : ''}, ${(D.pjv >= 2) ? '지분 거래도 산 몫의 면적으로 넣음, 거래 3건 이상인 동만' : '지분 거래 제외, 일반 거래 3건 이상인 동만'}). 땅은 필지마다 값 차이가 커서 한 필지 최고가 대신 동별 가운데 값으로 비교해요.${P ? ` 땅 값은 이 36개월 묶음으로만 있어 물어보신 기간(${P.label})만 따로 나눠 보지는 못했어요.` : ''} 특정 필지는 주소로 개별공시지가를 확인할 수 있어요.`;
-      asOf = D.to ? `${D.pfrom ? ymKo(D.pfrom) + '~' : ''}${ymKo(D.to)} 계약(최근 36개월)` : '';   // 표 제목·출처에 달 하나('2026년 11월')만 쓰면 본문 기간과 기준 달이 둘로 보이던 것(12/26 홍천 토지)
+      basis = `참고 흐름(최근 시세 아님 — 원자료를 받지 못해 3년 묶음 값으로 보여 드려요): 지목 '${jimok}' 땅의 동별 3.3㎡당 거래가 분포예요(최근 3년 묶음${D.pfrom ? ` ${ymKo(D.pfrom)}~${ymKo(D.to)}` : ''}, ${(D.pjv >= 2) ? '지분 거래도 산 몫의 면적으로 넣음, 거래 3건 이상인 동만' : '지분 거래 제외, 일반 거래 3건 이상인 동만'}). 땅은 필지마다 값 차이가 커서 한 필지 최고가 대신 동별 가운데 값으로 비교해요.${P ? ` 땅 값은 이 36개월 묶음으로만 있어 물어보신 기간(${P.label})만 따로 나눠 보지는 못했어요.` : ''} 특정 필지는 주소로 개별공시지가를 확인할 수 있어요.`;
+      asOf = D.to ? `참고 흐름 ${D.pfrom ? ymKo(D.pfrom) + '~' : ''}${ymKo(D.to)} 계약(최근 3년 묶음 — 최근 시세 아님)` : '';   // 표 제목·출처에 달 하나('2026년 11월')만 쓰면 본문 기간과 기준 달이 둘로 보이던 것(12/26 홍천 토지)
     } else {
       lines = pick.map((r, i) => `${off + i + 1}. ` + (K.f === 'comm' ? commLine(r, kind) : kind === 'offi' ? offiLine(r)
         : kind === 'villa' ? `${r.g} ${r.d} ${r.n || mj(r.j)} (${r.t}) — 전용 ${sq(r.a)}㎡${r.l ? ` · 대지권 ${sq(r.l)}㎡` : ''} ${won(r.amt)}${r.ppy ? ` (대지지분 3.3㎡당 ${won(r.ppy)})` : ''} — ${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}`
