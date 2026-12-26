@@ -1,0 +1,1970 @@
+[
+ {
+  "id": "s000",
+  "sido": "서울",
+  "type": "apt",
+  "intent": "시세",
+  "region": "서울 강남구",
+  "budget": 50000,
+  "qs": [
+   "서울 강남구 아파트 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "apt",
+     "region": "서울 강남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s001",
+  "sido": "서울",
+  "type": "villa",
+  "intent": "적당해",
+  "region": "서울 강남구",
+  "budget": 20000,
+  "qs": [
+   "서울 강남구 빌라 전용 50㎡ 이옥에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "villa",
+     "region": "서울 강남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s002",
+  "sido": "서울",
+  "type": "offi",
+  "intent": "실거주대출",
+  "region": "서울 강남구",
+  "budget": 20000,
+  "qs": [
+   "서울 강남구에서 2억짜리 오피스텔 사서 직접 살 건데 대출 얼마나 나와? 무주택이야"
+  ],
+  "truth": [
+   {
+    "tool": "loan_limit",
+    "args": {
+     "price": 20000,
+     "own": "none",
+     "code": "11680"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s003",
+  "sido": "서울",
+  "type": "house",
+  "intent": "청약",
+  "region": "서울 강남구",
+  "budget": 40000,
+  "qs": [
+   "서울 강남구 단독주택 분양 나온 거 있어?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s010",
+  "sido": "부산",
+  "type": "shop",
+  "intent": "투자",
+  "region": "부산 해운대구",
+  "budget": 30000,
+  "qs": [
+   "삼억으로 부산 해운대구 상가 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "comm_market",
+    "args": {
+     "region": "부산 해운대구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s011",
+  "sido": "부산",
+  "type": "building",
+  "intent": "세금",
+  "region": "부산 해운대구",
+  "budget": 200000,
+  "qs": [
+   "부산 해운대구 통건물 20억에 사면 취득세 얼마야?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s012",
+  "sido": "부산",
+  "type": "factory",
+  "intent": "통계",
+  "region": "부산 해운대구",
+  "budget": 100000,
+  "qs": [
+   "부산 해운대구 공장 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "factory",
+     "region": "부산 해운대구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s013",
+  "sido": "부산",
+  "type": "land",
+  "intent": "전월세",
+  "region": "부산 해운대구",
+  "budget": 20000,
+  "qs": [
+   "부산 해운대구 토지 임대료 얼마 정도 해?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s020",
+  "sido": "대구",
+  "type": "apt",
+  "intent": "통계",
+  "region": "대구 수성구",
+  "budget": 35000,
+  "qs": [
+   "대구 수성구 아파트 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "apt",
+     "region": "대구 수성구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s021",
+  "sido": "대구",
+  "type": "villa",
+  "intent": "전월세",
+  "region": "대구 수성구",
+  "budget": 20000,
+  "qs": [
+   "대구 수성구 빌라 전세 얼마 정도야?"
+  ],
+  "truth": [
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "villa",
+     "region": "대구 수성구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s022",
+  "sido": "대구",
+  "type": "offi",
+  "intent": "투자",
+  "region": "대구 수성구",
+  "budget": 10000,
+  "qs": [
+   "일억으로 대구 수성구 오피스텔 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "offi",
+     "region": "대구 수성구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s023",
+  "sido": "대구",
+  "type": "house",
+  "intent": "세금",
+  "region": "대구 수성구",
+  "budget": 40000,
+  "qs": [
+   "대구 수성구 단독주택 사 억에 사면 취득세 얼마야? 집은 이게 처음이야"
+  ],
+  "truth": [
+   {
+    "tool": "acq_tax",
+    "args": {
+     "price": 40000,
+     "houses": 1,
+     "code": "27260"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s030",
+  "sido": "인천",
+  "type": "shop",
+  "intent": "적당해",
+  "region": "인천 연수구",
+  "budget": 30000,
+  "qs": [
+   "인천 연수구 상가 전용 40㎡ 삼억에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "shop",
+     "region": "인천 연수구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s031",
+  "sido": "인천",
+  "type": "building",
+  "intent": "실거주대출",
+  "region": "인천 연수구",
+  "budget": 200000,
+  "qs": [
+   "인천 연수구에서 20억짜리 통건물 사서 직접 살 건데 대출 얼마나 나와? 무주택이야"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s032",
+  "sido": "인천",
+  "type": "factory",
+  "intent": "청약",
+  "region": "인천 연수구",
+  "budget": 100000,
+  "qs": [
+   "인천 연수구 공장 분양 나온 거 있어?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s033",
+  "sido": "인천",
+  "type": "land",
+  "intent": "시세",
+  "region": "인천 연수구",
+  "budget": 20000,
+  "qs": [
+   "인천 연수구 토지 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "인천 연수구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s040",
+  "sido": "광주",
+  "type": "apt",
+  "intent": "청약",
+  "region": "광주 서구",
+  "budget": 50000,
+  "qs": [
+   "광주 서구 아파트 청약 당첨 가점 몇 점 정도야?"
+  ],
+  "truth": [
+   {
+    "tool": "cy_scores",
+    "args": {
+     "region": "광주 서구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s041",
+  "sido": "광주",
+  "type": "villa",
+  "intent": "시세",
+  "region": "광주 서구",
+  "budget": 18000,
+  "qs": [
+   "광주 서구 빌라 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "villa",
+     "region": "광주 서구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s042",
+  "sido": "광주",
+  "type": "offi",
+  "intent": "적당해",
+  "region": "광주 서구",
+  "budget": 15000,
+  "qs": [
+   "광주 서구 오피스텔 전용 30㎡ 1억 5천에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "offi",
+     "region": "광주 서구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s043",
+  "sido": "광주",
+  "type": "house",
+  "intent": "실거주대출",
+  "region": "광주 서구",
+  "budget": 40000,
+  "qs": [
+   "광주 서구에서 사 억짜리 단독주택 사서 직접 살 건데 대출 얼마나 나와? 무주택이야"
+  ],
+  "truth": [
+   {
+    "tool": "loan_limit",
+    "args": {
+     "price": 40000,
+     "own": "none",
+     "code": "29140"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s050",
+  "sido": "대전",
+  "type": "shop",
+  "intent": "전월세",
+  "region": "대전 유성구",
+  "budget": 30000,
+  "qs": [
+   "대전 유성구 상가 임대료 얼마 정도 해?"
+  ],
+  "truth": [
+   {
+    "tool": "comm_market",
+    "args": {
+     "region": "대전 유성구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s051",
+  "sido": "대전",
+  "type": "building",
+  "intent": "투자",
+  "region": "대전 유성구",
+  "budget": 200000,
+  "qs": [
+   "20억으로 대전 유성구 통건물 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "comm_market",
+    "args": {
+     "region": "대전 유성구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s052",
+  "sido": "대전",
+  "type": "factory",
+  "intent": "세금",
+  "region": "대전 유성구",
+  "budget": 100000,
+  "qs": [
+   "대전 유성구 공장 십억에 사면 취득세 얼마야?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s053",
+  "sido": "대전",
+  "type": "land",
+  "intent": "통계",
+  "region": "대전 유성구",
+  "budget": 20000,
+  "qs": [
+   "대전 유성구 토지 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "land",
+     "region": "대전 유성구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s060",
+  "sido": "울산",
+  "type": "apt",
+  "intent": "세금",
+  "region": "울산 남구",
+  "budget": 35000,
+  "qs": [
+   "울산 남구 아파트 삼억 오천에 사면 취득세 얼마야? 집은 이게 처음이야"
+  ],
+  "truth": [
+   {
+    "tool": "acq_tax",
+    "args": {
+     "price": 35000,
+     "houses": 1,
+     "code": "31140"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s061",
+  "sido": "울산",
+  "type": "villa",
+  "intent": "통계",
+  "region": "울산 남구",
+  "budget": 20000,
+  "qs": [
+   "울산 남구 빌라 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "villa",
+     "region": "울산 남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s062",
+  "sido": "울산",
+  "type": "offi",
+  "intent": "전월세",
+  "region": "울산 남구",
+  "budget": 20000,
+  "qs": [
+   "울산 남구 오피스텔 전세 얼마 정도야?"
+  ],
+  "truth": [
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "offi",
+     "region": "울산 남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s063",
+  "sido": "울산",
+  "type": "house",
+  "intent": "투자",
+  "region": "울산 남구",
+  "budget": 40000,
+  "qs": [
+   "사 억으로 울산 남구 단독주택 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "house",
+     "region": "울산 남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s070",
+  "sido": "세종",
+  "type": "shop",
+  "intent": "시세",
+  "region": "세종시",
+  "budget": 30000,
+  "qs": [
+   "세종시 상가 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "shop",
+     "region": "세종시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s071",
+  "sido": "세종",
+  "type": "building",
+  "intent": "적당해",
+  "region": "세종시",
+  "budget": 200000,
+  "qs": [
+   "세종시 통건물 20억에 나왔는데 싼 거야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "building",
+     "region": "세종시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s072",
+  "sido": "세종",
+  "type": "factory",
+  "intent": "실거주대출",
+  "region": "세종시",
+  "budget": 100000,
+  "qs": [
+   "세종시에서 십억짜리 공장 사서 직접 살 건데 대출 얼마나 나와? 무주택이야"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s073",
+  "sido": "세종",
+  "type": "land",
+  "intent": "청약",
+  "region": "세종시",
+  "budget": 20000,
+  "qs": [
+   "세종시 토지 분양 나온 거 있어?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s080",
+  "sido": "경기",
+  "type": "apt",
+  "intent": "실거주대출",
+  "region": "수원시 영통구",
+  "budget": 50000,
+  "qs": [
+   "수원시 영통구에서 5억짜리 아파트 사서 직접 살 건데 대출 얼마나 나와? 무주택이야"
+  ],
+  "truth": [
+   {
+    "tool": "loan_limit",
+    "args": {
+     "price": 50000,
+     "own": "none",
+     "code": "41117"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s081",
+  "sido": "경기",
+  "type": "villa",
+  "intent": "청약",
+  "region": "수원시 영통구",
+  "budget": 20000,
+  "qs": [
+   "수원시 영통구 빌라 분양 나온 거 있어?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s082",
+  "sido": "경기",
+  "type": "offi",
+  "intent": "시세",
+  "region": "수원시 영통구",
+  "budget": 10000,
+  "qs": [
+   "수원시 영통구 오피스텔 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "offi",
+     "region": "수원시 영통구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s083",
+  "sido": "경기",
+  "type": "house",
+  "intent": "적당해",
+  "region": "수원시 영통구",
+  "budget": 40000,
+  "qs": [
+   "수원시 영통구 단독주택 사 억에 나왔는데 싼 거야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "house",
+     "region": "수원시 영통구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s090",
+  "sido": "강원",
+  "type": "shop",
+  "intent": "통계",
+  "region": "춘천시",
+  "budget": 30000,
+  "qs": [
+   "춘천시 상가 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "shop",
+     "region": "춘천시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s091",
+  "sido": "강원",
+  "type": "building",
+  "intent": "전월세",
+  "region": "춘천시",
+  "budget": 200000,
+  "qs": [
+   "춘천시 통건물 임대료 얼마 정도 해?"
+  ],
+  "truth": [
+   {
+    "tool": "comm_market",
+    "args": {
+     "region": "춘천시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s092",
+  "sido": "강원",
+  "type": "factory",
+  "intent": "투자",
+  "region": "춘천시",
+  "budget": 100000,
+  "qs": [
+   "십억으로 춘천시 공장 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "factory",
+     "region": "춘천시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s093",
+  "sido": "강원",
+  "type": "land",
+  "intent": "세금",
+  "region": "춘천시",
+  "budget": 20000,
+  "qs": [
+   "춘천시 토지 2억에 사면 취득세 얼마야?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s100",
+  "sido": "충북",
+  "type": "apt",
+  "intent": "투자",
+  "region": "청주시 흥덕구",
+  "budget": 35000,
+  "qs": [
+   "삼억 오천으로 청주시 흥덕구 아파트 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "apt",
+     "region": "청주시 흥덕구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s101",
+  "sido": "충북",
+  "type": "villa",
+  "intent": "세금",
+  "region": "청주시 흥덕구",
+  "budget": 18000,
+  "qs": [
+   "청주시 흥덕구 빌라 1억 8천에 사면 취득세 얼마야? 집은 이게 처음이야"
+  ],
+  "truth": [
+   {
+    "tool": "acq_tax",
+    "args": {
+     "price": 18000,
+     "houses": 1,
+     "code": "43113"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s102",
+  "sido": "충북",
+  "type": "offi",
+  "intent": "통계",
+  "region": "청주시 흥덕구",
+  "budget": 15000,
+  "qs": [
+   "청주시 흥덕구 오피스텔 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "off",
+     "region": "청주시 흥덕구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s103",
+  "sido": "충북",
+  "type": "house",
+  "intent": "전월세",
+  "region": "청주시 흥덕구",
+  "budget": 40000,
+  "qs": [
+   "청주시 흥덕구 단독주택 전세 얼마 정도야?"
+  ],
+  "truth": [
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "house",
+     "region": "청주시 흥덕구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s110",
+  "sido": "충남",
+  "type": "shop",
+  "intent": "청약",
+  "region": "천안시 서북구",
+  "budget": 30000,
+  "qs": [
+   "천안시 서북구 상가 분양 나온 거 있어?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s111",
+  "sido": "충남",
+  "type": "building",
+  "intent": "시세",
+  "region": "천안시 서북구",
+  "budget": 200000,
+  "qs": [
+   "천안시 서북구 통건물 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "building",
+     "region": "천안시 서북구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s112",
+  "sido": "충남",
+  "type": "factory",
+  "intent": "적당해",
+  "region": "천안시 서북구",
+  "budget": 100000,
+  "qs": [
+   "천안시 서북구 공장 십억에 나왔는데 싼 거야?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "factory",
+     "region": "천안시 서북구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s113",
+  "sido": "충남",
+  "type": "land",
+  "intent": "실거주대출",
+  "region": "천안시 서북구",
+  "budget": 20000,
+  "qs": [
+   "천안시 서북구에서 2억짜리 토지 사서 직접 살 건데 대출 얼마나 나와? 무주택이야"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s120",
+  "sido": "전북",
+  "type": "apt",
+  "intent": "적당해",
+  "region": "전주시 완산구",
+  "budget": 50000,
+  "qs": [
+   "전주시 완산구 아파트 전용 84㎡ 5억에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "apt",
+     "region": "전주시 완산구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s121",
+  "sido": "전북",
+  "type": "villa",
+  "intent": "실거주대출",
+  "region": "전주시 완산구",
+  "budget": 20000,
+  "qs": [
+   "전주시 완산구에서 이옥짜리 빌라 사서 직접 살 건데 대출 얼마나 나와? 무주택이야"
+  ],
+  "truth": [
+   {
+    "tool": "loan_limit",
+    "args": {
+     "price": 20000,
+     "own": "none",
+     "code": "52111"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s122",
+  "sido": "전북",
+  "type": "offi",
+  "intent": "청약",
+  "region": "전주시 완산구",
+  "budget": 20000,
+  "qs": [
+   "전주시 완산구 오피스텔 분양 나온 거 있어?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s123",
+  "sido": "전북",
+  "type": "house",
+  "intent": "시세",
+  "region": "전주시 완산구",
+  "budget": 40000,
+  "qs": [
+   "전주시 완산구 단독주택 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "house",
+     "region": "전주시 완산구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s130",
+  "sido": "전남",
+  "type": "shop",
+  "intent": "세금",
+  "region": "순천시",
+  "budget": 30000,
+  "qs": [
+   "순천시 상가 삼억에 사면 취득세 얼마야?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s131",
+  "sido": "전남",
+  "type": "building",
+  "intent": "통계",
+  "region": "순천시",
+  "budget": 200000,
+  "qs": [
+   "순천시 통건물 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "building",
+     "region": "순천시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s132",
+  "sido": "전남",
+  "type": "factory",
+  "intent": "전월세",
+  "region": "순천시",
+  "budget": 100000,
+  "qs": [
+   "순천시 공장 임대료 얼마 정도 해?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s133",
+  "sido": "전남",
+  "type": "land",
+  "intent": "투자",
+  "region": "순천시",
+  "budget": 20000,
+  "qs": [
+   "2억으로 순천시 토지 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "순천시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s140",
+  "sido": "경북",
+  "type": "apt",
+  "intent": "전월세",
+  "region": "포항시 남구",
+  "budget": 35000,
+  "qs": [
+   "포항시 남구 아파트 전세 얼마 정도야?"
+  ],
+  "truth": [
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "apt",
+     "region": "포항시 남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s141",
+  "sido": "경북",
+  "type": "villa",
+  "intent": "투자",
+  "region": "포항시 남구",
+  "budget": 20000,
+  "qs": [
+   "2억으로 포항시 남구 빌라 투자하면 괜찮을까?"
+  ],
+  "truth": [
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "villa",
+     "region": "포항시 남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s142",
+  "sido": "경북",
+  "type": "offi",
+  "intent": "세금",
+  "region": "포항시 남구",
+  "budget": 10000,
+  "qs": [
+   "포항시 남구 오피스텔 일억에 사면 취득세 얼마야? 집은 이게 처음이야"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s143",
+  "sido": "경북",
+  "type": "house",
+  "intent": "통계",
+  "region": "포항시 남구",
+  "budget": 40000,
+  "qs": [
+   "포항시 남구 단독주택 거래량 요즘 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "house",
+     "region": "포항시 남구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s150",
+  "sido": "경남",
+  "type": "shop",
+  "intent": "실거주대출",
+  "region": "창원시 성산구",
+  "budget": 30000,
+  "qs": [
+   "창원시 성산구에서 삼억짜리 상가 사서 직접 살 건데 대출 얼마나 나와? 무주택이야"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s151",
+  "sido": "경남",
+  "type": "building",
+  "intent": "청약",
+  "region": "창원시 성산구",
+  "budget": 200000,
+  "qs": [
+   "창원시 성산구 통건물 분양 나온 거 있어?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "s152",
+  "sido": "경남",
+  "type": "factory",
+  "intent": "시세",
+  "region": "창원시 성산구",
+  "budget": 100000,
+  "qs": [
+   "창원시 성산구 공장 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "factory",
+     "region": "창원시 성산구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s153",
+  "sido": "경남",
+  "type": "land",
+  "intent": "적당해",
+  "region": "창원시 성산구",
+  "budget": 20000,
+  "qs": [
+   "창원시 성산구 토지 2억에 나왔는데 싼 거야?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "창원시 성산구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s160",
+  "sido": "제주",
+  "type": "apt",
+  "intent": "시세",
+  "region": "제주시",
+  "budget": 50000,
+  "qs": [
+   "제주시 아파트 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "apt",
+     "region": "제주시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s161",
+  "sido": "제주",
+  "type": "villa",
+  "intent": "적당해",
+  "region": "제주시",
+  "budget": 18000,
+  "qs": [
+   "제주시 빌라 전용 50㎡ 1억 8천에 나왔는데 적당한 가격이야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "villa",
+     "region": "제주시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s162",
+  "sido": "제주",
+  "type": "offi",
+  "intent": "실거주대출",
+  "region": "제주시",
+  "budget": 15000,
+  "qs": [
+   "제주시에서 1억 5천짜리 오피스텔 사서 직접 살 건데 대출 얼마나 나와? 무주택이야"
+  ],
+  "truth": [
+   {
+    "tool": "loan_limit",
+    "args": {
+     "price": 15000,
+     "own": "none",
+     "code": "50110"
+    }
+   }
+  ]
+ },
+ {
+  "id": "s163",
+  "sido": "제주",
+  "type": "house",
+  "intent": "청약",
+  "region": "제주시",
+  "budget": 40000,
+  "qs": [
+   "제주시 단독주택 분양 나온 거 있어?"
+  ],
+  "truth": [
+   null
+  ]
+ },
+ {
+  "id": "m00",
+  "sido": "서울",
+  "type": "apt",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "서울 강남구",
+  "budget": 50000,
+  "qs": [
+   "서울 강남구 아파트 시세 알려줘",
+   "전세는?",
+   "그럼 5억 정도면 어디를 볼 수 있어?",
+   "살 때 취득세는 얼마야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "apt",
+     "region": "서울 강남구"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "apt",
+     "region": "서울 강남구"
+    }
+   },
+   null,
+   {
+    "tool": "acq_tax",
+    "args": {
+     "price": 50000,
+     "houses": 1,
+     "code": "11680"
+    }
+   }
+  ]
+ },
+ {
+  "id": "m01",
+  "sido": "부산",
+  "type": "offi",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "부산 해운대구",
+  "budget": 10000,
+  "qs": [
+   "부산 해운대구 오피스텔 시세 알려줘",
+   "전세는?",
+   "그럼 일억 정도면 어디를 볼 수 있어?",
+   "오피스텔도 주택 수에 들어가?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "offi",
+     "region": "부산 해운대구"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "offi",
+     "region": "부산 해운대구"
+    }
+   },
+   null,
+   null
+  ]
+ },
+ {
+  "id": "m02",
+  "sido": "대구",
+  "type": "villa",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "대구 수성구",
+  "budget": 18000,
+  "qs": [
+   "대구 수성구 빌라 시세 알려줘",
+   "전세는?",
+   "그럼 1억 8천 정도면 어디를 볼 수 있어?",
+   "살 때 취득세는 얼마야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "villa",
+     "region": "대구 수성구"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "villa",
+     "region": "대구 수성구"
+    }
+   },
+   null,
+   {
+    "tool": "acq_tax",
+    "args": {
+     "price": 18000,
+     "houses": 1,
+     "code": "27260"
+    }
+   }
+  ]
+ },
+ {
+  "id": "m03",
+  "sido": "인천",
+  "type": "house",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "인천 연수구",
+  "budget": 40000,
+  "qs": [
+   "인천 연수구 단독주택 시세 알려줘",
+   "전세는?",
+   "그럼 사 억 정도면 어디를 볼 수 있어?",
+   "살 때 취득세는 얼마야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "house",
+     "region": "인천 연수구"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "house",
+     "region": "인천 연수구"
+    }
+   },
+   null,
+   {
+    "tool": "acq_tax",
+    "args": {
+     "price": 40000,
+     "houses": 1,
+     "code": "28185"
+    }
+   }
+  ]
+ },
+ {
+  "id": "m04",
+  "sido": "광주",
+  "type": "shop",
+  "intent": "연속(상가→통건물→수익률)",
+  "region": "광주 서구",
+  "budget": 30000,
+  "qs": [
+   "광주 서구 상가 시세 어때?",
+   "통건물은?",
+   "3억짜리 상가 사서 월세 받으면 수익률 어느 정도야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "shop",
+     "region": "광주 서구"
+    }
+   },
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "building",
+     "region": "광주 서구"
+    }
+   },
+   {
+    "tool": "comm_market",
+    "args": {
+     "region": "광주 서구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "m05",
+  "sido": "대전",
+  "type": "land",
+  "intent": "연속(토지)",
+  "region": "대전 유성구",
+  "budget": 20000,
+  "qs": [
+   "대전 유성구 땅값 얼마 정도야?",
+   "전(밭)은?",
+   "이 억면 몇 평 살 수 있어?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "대전 유성구"
+    }
+   },
+   null,
+   null
+  ]
+ },
+ {
+  "id": "m06",
+  "sido": "울산",
+  "type": "apt",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "울산 남구",
+  "budget": 35000,
+  "qs": [
+   "울산 남구 아파트 시세 알려줘",
+   "전세는?",
+   "그럼 삼억 오천 정도면 어디를 볼 수 있어?",
+   "살 때 취득세는 얼마야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "apt",
+     "region": "울산 남구"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "apt",
+     "region": "울산 남구"
+    }
+   },
+   null,
+   {
+    "tool": "acq_tax",
+    "args": {
+     "price": 35000,
+     "houses": 1,
+     "code": "31140"
+    }
+   }
+  ]
+ },
+ {
+  "id": "m07",
+  "sido": "세종",
+  "type": "offi",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "세종시",
+  "budget": 10000,
+  "qs": [
+   "세종시 오피스텔 시세 알려줘",
+   "전세는?",
+   "그럼 일억 정도면 어디를 볼 수 있어?",
+   "오피스텔도 주택 수에 들어가?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "offi",
+     "region": "세종시"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "offi",
+     "region": "세종시"
+    }
+   },
+   null,
+   null
+  ]
+ },
+ {
+  "id": "m08",
+  "sido": "경기",
+  "type": "villa",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "수원시 영통구",
+  "budget": 18000,
+  "qs": [
+   "수원시 영통구 빌라 시세 알려줘",
+   "전세는?",
+   "그럼 1억 8천 정도면 어디를 볼 수 있어?",
+   "살 때 취득세는 얼마야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "villa",
+     "region": "수원시 영통구"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "villa",
+     "region": "수원시 영통구"
+    }
+   },
+   null,
+   {
+    "tool": "acq_tax",
+    "args": {
+     "price": 18000,
+     "houses": 1,
+     "code": "41117"
+    }
+   }
+  ]
+ },
+ {
+  "id": "m09",
+  "sido": "강원",
+  "type": "house",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "춘천시",
+  "budget": 40000,
+  "qs": [
+   "춘천시 단독주택 시세 알려줘",
+   "전세는?",
+   "그럼 사 억 정도면 어디를 볼 수 있어?",
+   "살 때 취득세는 얼마야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "house",
+     "region": "춘천시"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "house",
+     "region": "춘천시"
+    }
+   },
+   null,
+   {
+    "tool": "acq_tax",
+    "args": {
+     "price": 40000,
+     "houses": 1,
+     "code": "51110"
+    }
+   }
+  ]
+ },
+ {
+  "id": "m10",
+  "sido": "충북",
+  "type": "shop",
+  "intent": "연속(상가→통건물→수익률)",
+  "region": "청주시 흥덕구",
+  "budget": 30000,
+  "qs": [
+   "청주시 흥덕구 상가 시세 어때?",
+   "통건물은?",
+   "3억짜리 상가 사서 월세 받으면 수익률 어느 정도야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "shop",
+     "region": "청주시 흥덕구"
+    }
+   },
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "building",
+     "region": "청주시 흥덕구"
+    }
+   },
+   {
+    "tool": "comm_market",
+    "args": {
+     "region": "청주시 흥덕구"
+    }
+   }
+  ]
+ },
+ {
+  "id": "m11",
+  "sido": "충남",
+  "type": "land",
+  "intent": "연속(토지)",
+  "region": "천안시 서북구",
+  "budget": 20000,
+  "qs": [
+   "천안시 서북구 땅값 얼마 정도야?",
+   "전(밭)은?",
+   "이 억면 몇 평 살 수 있어?"
+  ],
+  "truth": [
+   {
+    "tool": "nonres_rank",
+    "args": {
+     "kind": "land",
+     "region": "천안시 서북구"
+    }
+   },
+   null,
+   null
+  ]
+ },
+ {
+  "id": "m12",
+  "sido": "전북",
+  "type": "apt",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "전주시 완산구",
+  "budget": 50000,
+  "qs": [
+   "전주시 완산구 아파트 시세 알려줘",
+   "전세는?",
+   "그럼 5억 정도면 어디를 볼 수 있어?",
+   "살 때 취득세는 얼마야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "apt",
+     "region": "전주시 완산구"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "apt",
+     "region": "전주시 완산구"
+    }
+   },
+   null,
+   {
+    "tool": "acq_tax",
+    "args": {
+     "price": 50000,
+     "houses": 1,
+     "code": "52111"
+    }
+   }
+  ]
+ },
+ {
+  "id": "m13",
+  "sido": "전남",
+  "type": "offi",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "순천시",
+  "budget": 10000,
+  "qs": [
+   "순천시 오피스텔 시세 알려줘",
+   "전세는?",
+   "그럼 일억 정도면 어디를 볼 수 있어?",
+   "오피스텔도 주택 수에 들어가?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "offi",
+     "region": "순천시"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "offi",
+     "region": "순천시"
+    }
+   },
+   null,
+   null
+  ]
+ },
+ {
+  "id": "m14",
+  "sido": "경북",
+  "type": "villa",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "포항시 남구",
+  "budget": 18000,
+  "qs": [
+   "포항시 남구 빌라 시세 알려줘",
+   "전세는?",
+   "그럼 1억 8천 정도면 어디를 볼 수 있어?",
+   "살 때 취득세는 얼마야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "villa",
+     "region": "포항시 남구"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "villa",
+     "region": "포항시 남구"
+    }
+   },
+   null,
+   {
+    "tool": "acq_tax",
+    "args": {
+     "price": 18000,
+     "houses": 1,
+     "code": "47111"
+    }
+   }
+  ]
+ },
+ {
+  "id": "m15",
+  "sido": "경남",
+  "type": "house",
+  "intent": "연속(시세→전세→예산→세금)",
+  "region": "창원시 성산구",
+  "budget": 40000,
+  "qs": [
+   "창원시 성산구 단독주택 시세 알려줘",
+   "전세는?",
+   "그럼 사 억 정도면 어디를 볼 수 있어?",
+   "살 때 취득세는 얼마야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "house",
+     "region": "창원시 성산구"
+    }
+   },
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "house",
+     "region": "창원시 성산구"
+    }
+   },
+   null,
+   {
+    "tool": "acq_tax",
+    "args": {
+     "price": 40000,
+     "houses": 1,
+     "code": "48123"
+    }
+   }
+  ]
+ },
+ {
+  "id": "m16",
+  "sido": "제주",
+  "type": "shop",
+  "intent": "연속(상가→통건물→수익률)",
+  "region": "제주시",
+  "budget": 30000,
+  "qs": [
+   "제주시 상가 시세 어때?",
+   "통건물은?",
+   "3억짜리 상가 사서 월세 받으면 수익률 어느 정도야?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "shop",
+     "region": "제주시"
+    }
+   },
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "building",
+     "region": "제주시"
+    }
+   },
+   {
+    "tool": "comm_market",
+    "args": {
+     "region": "제주시"
+    }
+   }
+  ]
+ },
+ {
+  "id": "r1",
+  "sido": "광주",
+  "type": "offi",
+  "intent": "대표(광주 2억 오피스텔)",
+  "region": "광주",
+  "budget": 20000,
+  "qs": [
+   "광주 이옥 이하 오피스텔 있어?",
+   "광주광역시 말한 거야",
+   "그중에 제일 싼 곳은 어디야?"
+  ],
+  "truth": [
+   null,
+   null,
+   null
+  ],
+  "forbid": [
+   "경기도 광주",
+   "경기 광주",
+   "12억"
+  ],
+  "need_region": [
+   "광주광역시"
+  ]
+ },
+ {
+  "id": "r2",
+  "sido": "서울",
+  "type": "apt",
+  "intent": "대표(은마 전세)",
+  "region": "서울 강남구",
+  "budget": 0,
+  "qs": [
+   "은마 전세 얼마야?",
+   "84㎡ 기준으로 알려줘",
+   "전세가율은?"
+  ],
+  "truth": [
+   null,
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "11680",
+      "dong": "대치동",
+      "apt": "은마"
+     },
+     "area": 84
+    }
+   },
+   {
+    "tool": "recent_trades",
+    "args": {
+     "danji": {
+      "code": "11680",
+      "dong": "대치동",
+      "apt": "은마"
+     },
+     "area": 84
+    }
+   }
+  ]
+ },
+ {
+  "id": "r3",
+  "sido": "대전",
+  "type": "apt",
+  "intent": "대표(오 억 대전 투자)",
+  "region": "대전",
+  "budget": 50000,
+  "qs": [
+   "오 억으로 대전에 투자할 아파트 있어?",
+   "유성구로 좁혀 줘",
+   "전세 끼고 사면 내 돈은 얼마 들어?"
+  ],
+  "truth": [
+   null,
+   {
+    "tool": "region_lease",
+    "args": {
+     "kind": "apt",
+     "region": "대전 유성구"
+    }
+   },
+   null
+  ],
+  "forbid": [
+   "15억",
+   "50억"
+  ]
+ },
+ {
+  "id": "r4",
+  "sido": "경기",
+  "type": "land",
+  "intent": "대표(양평 양도세)",
+  "region": "경기 양평군",
+  "budget": 30000,
+  "qs": [
+   "양평 땅 3억에 사서 5억에 팔면 양도세 얼마야?",
+   "2018년 3월에 샀어. 사업용 아니고 그냥 토지야"
+  ],
+  "truth": [
+   null,
+   {
+    "tool": "transfer_tax",
+    "args": {
+     "acqp": 30000,
+     "salep": 50000,
+     "hh": 1,
+     "acq": "2018-03",
+     "kind": "land",
+     "nonbiz": "y",
+     "code": "41830"
+    }
+   }
+  ]
+ }
+]
