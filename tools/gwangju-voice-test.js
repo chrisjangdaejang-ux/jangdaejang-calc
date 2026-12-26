@@ -73,8 +73,14 @@ t(V.fixSpoken('이옥으로 살 수 있는 곳').fixes[0].to === '2억', '음성
   t(H._ambReply('경기', { turns }) === '경기 광주 오피스텔 2억으로 살 수 있는 곳 추천해줘', "'경기'만 답 → '경기 광주 …'", H._ambReply('경기', { turns }));
   t(H._ambReply('광주광역시 북구', { turns }) === '광주광역시 북구 오피스텔 2억으로 살 수 있는 곳 추천해줘', '구까지 답해도');
   t(H._ambReply('광주광역시', { turns: turns.slice(0, 2) }) === '', '고르기 말풍선 뒤가 아니면 그대로');
+  { const tn = [{ r: 'u', t: '남구 아파트 시세' }, { r: 'b', t: '‘남구’는 부산 남구 · 대구 남구 여러 곳이 있어요. 어느 곳에서 찾을까요?' }];
+    t(H._ambReply('이억 오천이면 살 만해?', { turns: tn }) === '', "고르기 뒤 금액·판단 질문('이억 오천이면 살 만해?')은 지역 답이 아님 — 원래 질문 앞에 붙여 다시 묻지 않음");
+    t(H._ambReply('대구요', { turns: tn }) === '대구 남구 아파트 시세', "'대구요' → '대구 남구 …'", H._ambReply('대구요', { turns: tn })); }
   const T1 = ['광주광역시 오피스텔 2억으로 살 수 있는 곳 추천해줘', '30억에 집 팔 거야'];
   t(H.groundArgs('nonres_rank', { kind: 'offi', region: '광주광역시', price_min: 250000, price_max: 300000 }, T1, [], { G }).miss.length > 0, '순위 도구도 앞 대화 30억 가격대로 찾지 않음');
   t(!H.groundArgs('nonres_rank', { kind: 'offi', region: '광주광역시', price_max: 20000 }, T1, [], { G }).miss.length, '이번 말 2억은 통과'); }
+{ const r = ex('포항 남구 아파트 시세'); t(r.region && r.region.code === '47111', "'포항 남구' → 포항시 남구(여러 남구 고르기 아님)", r); }
+{ const r = ex('포항 북구 아파트'); t(r.region && r.region.code === '47113', "'포항 북구' → 포항시 북구", r); }
+{ const r = ex('남구 아파트 시세'); t(!r.region && r.cityChoice, "'남구'만 → 고르기 그대로", r); }
 console.log(`gwangju-voice: ${ok} ok, ${bad} fail`);
 if (bad) process.exit(1);

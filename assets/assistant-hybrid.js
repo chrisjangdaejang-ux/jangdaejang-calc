@@ -1301,13 +1301,22 @@
         if (L0) args = Object.assign({}, args, { dong: args.dong || L0.dong, name: (L0.san ? '산 ' : '') + L0.main + (L0.sub ? '-' + L0.sub : '') }); }
       /* '○○동 123 상가 30㎡ 5억 적당해?'처럼 상가 매물 값이 적당한지 묻는 말은 종류와 상관없이 매물 가격 확인(price_check — 매물 가격 확인 화면과 같은 계산, 그 건물 호실 거래와 비교)으로
          (12/26 통계 점검 '해운대 좌동 1467-2 상가 30㎡ 5억 적당해?'가 comm_price 구 전체 ㎡당 488만 원과 비교하던 것 — 화면은 그 건물 호실 696건 ㎡당 612만 원). 상가 시세만 묻는 말은 그대로 */
-      if ((name === 'parcel_info' || name === 'comm_price' || name === 'nonres_rank' || name === 'lot_lookup') && T.TOOLS.price_check && JUDGE_Q.test(t) && /(상가|사무실|점포|구분\s*상가)/.test(t)) {
+      /* 지번 없이 '역삼동 30평 사무실 매매 오억이면 적당해?'도 같음 — AI 가 상권 시세(comm_market)·계산 카드(calc_card)로 답하던 것(12/26 연속 대화) */
+      if ((name === 'parcel_info' || name === 'comm_price' || name === 'nonres_rank' || name === 'lot_lookup' || name === 'comm_market' || (name === 'calc_card' && !/(취득세|양도세|세금|대출|이자|수익률|월세\s*수익)/.test(t))) && T.TOOLS.price_check && JUDGE_Q.test(t) && /(상가|사무실|점포|구분\s*상가)/.test(t)) {
         const G0 = E.G || GC(), ms = G0 && G0.moneys ? G0.moneys(t) : [], ex0 = G0 && G0.extract ? G0.extract(t, { sgg: E.sggList || [], sido: E.sidoList || [] }) : null;
         const LT = root.JDJ_XLOT || (typeof require === 'function' ? (() => { try { return require('./asst-lot.js'); } catch (e) { return null; } })() : null), L0 = LT && LT.lotInText ? LT.lotInText(t) : null;
         const am = /(\d+(?:\.\d+)?)\s*(?:㎡|m2|제곱)/i.exec(t), ap = !am && /(\d+(?:\.\d+)?)\s*평(?!형)/.exec(t), area = am ? +am[1] : ap ? Math.round(+ap[1] * 3.3058 * 10) / 10 : undefined;
-        if (ms.length && ex0 && ex0.region && ex0.region.code) {
-          const pa = { kind: 'comm', code: ex0.region.code, region: ex0.region.name, price: ms[ms.length - 1].v };
+        let rgn = ex0 && ex0.region && ex0.region.code ? ex0.region : null;
+        if (!rgn && !L0 && ms.length) {   // 지역 없이 동만('역삼동') — 법정동 사전에서 그 동이 한 구에만 있으면 그 구(AI 가 넣은 지역이 있으면 그 구 안에서)
+          const dm = /([가-힣]{1,6}[0-9]?동)(?=\s|$|에|의)/.exec(t), B = dm ? root.JDJ_BJD || (E.bjd ? await Promise.resolve(E.bjd()).catch(() => null) : null) || (typeof require === 'function' ? (() => { try { return require('./bjd.json'); } catch (e) { return null; } })() : null) : null;
+          const ent = B && B.d ? (Array.isArray(B.d) ? B.d : Object.entries(B.d)) : [], ar = String((args && args.region) || '').replace(/\s+/g, '');
+          let gs = dm ? (E.sggList || []).filter(g => ((ent.find(x => String(x[0]) === String(g.code)) || [])[1] || []).some(d => String(d) === dm[1])) : [];
+          if (gs.length > 1 && ar) gs = gs.filter(g => String(g.name || '').replace(/\s+/g, '').indexOf(ar.replace(/(특별시|광역시|시|도)$/, '')) >= 0 || ar.indexOf(String(g.name || '').replace(/\s+/g, '')) >= 0);
+          if (gs.length === 1) rgn = { code: gs[0].code, name: gs[0].name }; }
+        if (ms.length && rgn) {
+          const pa = { kind: 'comm', code: rgn.code, region: rgn.name, price: ms[ms.length - 1].v };
           if (L0) { pa.dong = L0.dong; pa.name = (L0.san ? '산 ' : '') + L0.main + (L0.sub ? '-' + L0.sub : ''); } else if (args && args.dong) pa.dong = args.dong;
+          else { const dm = /([가-힣]{1,6}[0-9]?(?:동|가|읍|면))(?=\s|$|에|의)/.exec(t); if (dm && !/(구|시|군)$/.test(dm[1])) pa.dong = dm[1]; }
           if (area) pa.area = area;
           const pr = await T.run({ id: 'c', tool: 'price_check', args: pa }, E).catch(() => null);
           if (pr && pr.ok) { prior.push({ tool: 'price_check', r: pr }); used.push({ tool: 'price_check', args: { region: pa.region, dong: pa.dong, price: pa.price } }); return pr; } } }
@@ -1753,7 +1762,8 @@
     if (!lb || !lu || !AMB_ASK_RX.test(String(lb.t || '').trim()) || String(t).length > 16 || GJ_TOPIC.test(t)) return '';
     const q = String(lu.t || ''), m = /^‘([^’]+)’/.exec(String(lb.t).trim()), nm = m ? m[1] : '';
     if (!nm || q.indexOf(nm.replace(/(시|군)$/, '')) < 0) return '';
-    const bare = nm.replace(/(시|군)$/, ''), a = String(t).trim().replace(/[.!?~]+$/, '');
+    const bare = nm.replace(/(시|군)$/, ''), a = String(t).trim().replace(/[.!?~]+$/, '').replace(/(?:으로|로|이요|요|에서)$/, '');
+    if (/[0-9?]|[일이삼사오육칠팔구십]?\s*억|천\s*만|만\s*원|(살\s*만|사도|얼마|괜찮|적당|어때|어떨|할까|될까|비싸|싸요)/.test(String(t)) && a.indexOf(bare) < 0) return '';   // 고르기 대신 금액·판단을 물으면 지역 답이 아님(12/26 '이억 오천이면 살 만해?'를 원래 질문 앞에 붙여 다시 묻던 것)
     if (a.indexOf(bare) >= 0) return q.replace(nm === '광주' ? /광주\s*시(?![가-힣])|광주(?!\s*(광역|시청))/ : new RegExp(nm + '|' + bare), a);
     return a + ' ' + q;
   }

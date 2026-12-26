@@ -394,7 +394,8 @@
         /* 낱말 머리에서만(engine #168 — '삼성동'의 '성동'을 성동구로 읽던 것): 앞 글자가 한글이면 시·도 이름 뒤('서울성동구')일 때만 */
         if (!wordAt(raw, c, (ctx && ctx.sido) || [])) continue;
         /* 시·도 이름을 함께 썼으면 그 시·도를 먼저(예: '부산 중구') */
-        const sdHit = sdIn(flat, g.sido, g.short) ? 1 : 0, s2 = c.length * 2 + sdHit * 3 + (c === nm.replace(/\s/g, '') ? 1 : 0);
+        const sdHit = sdIn(flat, g.sido, g.short) ? 1 : 0, cityHit = nm.indexOf(' ') > 0 && flat.indexOf(nm.split(' ')[0].replace(/시$/, '')) >= 0 ? 1 : 0;   // '포항 남구' — 시 이름을 함께 쓰면 그 시의 구(12/26 연속 대화: 여러 남구 중 고르기로 묻던 것)
+        const s2 = c.length * 2 + sdHit * 3 + cityHit * 3 + (c === nm.replace(/\s/g, '') ? 1 : 0);
         if (!best || s2 > best.sc) best = { sc: s2, code: g.code, name: nm, sido: g.sido, short: g.short, bare: c === bare && c !== nm.replace(/\s/g, '') };
       }
     }
