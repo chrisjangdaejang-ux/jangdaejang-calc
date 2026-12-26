@@ -2176,7 +2176,9 @@ function openKindCard(it){
     const e = it.e, rj = K.houseRentPick(it, 'j'), rw = K.houseRentPick(it, 'w');
     const LJ = it.last && it.last.j && it.last.j.d, LW = it.last && it.last.w && it.last.w.d;
     const [j] = rentDd(rj, rj ? `계약면적 ${rj.band} 최근 3개월 가운데값` : '', LJ, LW), [, w] = rentDd(rw, rw ? `계약면적 ${rw.band} 최근 3개월 가운데값` : '', LJ, LW);
-    rows = [['매매', e && e.p36 > 0 ? `<b>${esc(wonM(e.p36))}</b><small>최근 3년 매매 가운데값(건물 전체 값${e.n36 ? ` · ${e.n36.toLocaleString()}건 기준` : ''})${e.pp36 ? ` · 대지 3.3㎡당 ${manK(e.pp36)}` : ''}${it.pr ? ` · 최근 1년(${esc(K.prRange(it.pr, 'f12'))} 계약) ${((it.q && it.q[0] && it.q[0][0]) || 0).toLocaleString()}건` : ''} · 실거래 자료 ${esc(it.tl ? ymdK(it.tl) + ' 계약분' : ymL(it.to || it.ok))}까지</small>` : '최근 3년 매매 자료가 없어요'], ['전세', j], ['월세', w]];
+    /* 기간 공통 규칙(12/26): 대표값은 최근 3개월(5건부터) → 최근 1년(3건부터) 가운데값, 실제 날짜와 함께. 3년 값은 흐름 참고로 작게 */
+    const hs = K.houseSale ? K.houseSale(it) : null, hsR = hs && it.pr && hs.m !== 36 ? K.prRange(it.pr, hs.m === 3 ? 'f3' : 'f12') : '';
+    rows = [['매매', hs ? `<b>${esc(wonM(hs.v))}</b><small>${hs.label}${hsR ? `(${esc(hsR)} 계약)` : ''} 매매 가운데값(건물 전체 값 · ${hs.n.toLocaleString()}건 기준)${hs.ref ? ' — 최근 1년 거래가 3건보다 적어 3년 값(흐름 참고)' : ''}${hs.m !== 36 && e && e.p36 > 0 ? ` · 3년 가운데값 ${esc(wonM(e.p36))}(흐름 참고)` : ''}${e && e.pp36 ? ` · 대지 3.3㎡당 ${manK(e.pp36)}(3년)` : ''} · 실거래 자료 ${esc(it.tl ? ymdK(it.tl) + ' 계약분' : ymL(it.to || it.ok))}까지</small>` : '최근 3년 매매 자료가 없어요'], ['전세', j], ['월세', w]];
     note = `${it.dong} 단독·다가구를 모은 '동 시세 요약'이에요. 국토교통부가 단독·다가구 거래의 지번을 가려 공개해서, 건물 위치 대신 동 가운데에 표시했어요(개별 위치가 아니에요).`;
   }
   /* 값 일치 점검(12/26 대표 '시세는 최근 거래 날짜와 함께, 중간값과 함께'): 동 요약 가운데값 옆에 그 동 가장 최근 계약 날짜·금액 — 아래 '실거래 한 건씩' 목록 첫 줄과 같은 자료(pmap 마지막 거래 칸) */

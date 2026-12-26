@@ -162,12 +162,21 @@
       return it.w && it.w.rent > 0 ? { main: wolse(it.w.dep, it.w.rent), old: '', at: '', v: it.w.rent } : lastVal(it, 'w') || none;
     }
     if (it.kind === 'd') {
-      if (deal === 's') return it.e && it.e.p36 > 0 ? { main: eok(it.e.p36), old: '', at: '', v: it.e.p36 } : lastVal(it, 's') || none;
+      if (deal === 's') { const hs = houseSale(it); return hs ? { main: eok(hs.v), old: '', at: '', v: hs.v, m: hs.m } : lastVal(it, 's') || none; }   // 말풍선도 카드와 같은 기간 규칙(12/26)
       const r = houseRentPick(it, deal); if (!r) return lastVal(it, deal) || none;
       if (deal === 'j') return r.j ? { main: '전세 ' + eok(r.j.v), old: '', at: '', v: r.j.v, band: r.band } : r.jOld ? { main: '', old: '전세 ' + eok(r.jOld.v), at: ymS(r.jOld.at), atYm: r.jOld.at, v: 0, band: r.band } : none;
       return r.wr ? { main: wolse(r.wd.v, r.wr.v), old: '', at: '', v: r.wr.v, band: r.band } : r.wOld ? { main: '', old: wolse(r.wOld.dep, r.wOld.rent), at: ymS(r.wOld.at), atYm: r.wOld.at, v: 0, band: r.band } : none;
     }
     return none;
+  }
+  /** 단독·다가구 매매 대표값 — 기간 공통 규칙(SSOT): 시·군·구 마지막 계약일부터 최근 3개월(5건부터), 적으면 최근 1년(3건부터), 그래도 없으면 3년 값은 흐름 참고로만.
+      q = [1년, 3개월] 각각 [건수, 금액 가운데값, 직거래 수](엔진 period_stats) → { v, m(3|12|36), n, label } | null */
+  function houseSale(it) {
+    const q = it && it.q, e = it && it.e;
+    if (q && q[1] && q[1][0] >= 5 && q[1][1] > 0) return { v: q[1][1], m: 3, n: q[1][0], label: '최근 3개월' };
+    if (q && q[0] && q[0][0] >= 3 && q[0][1] > 0) return { v: q[0][1], m: 12, n: q[0][0], label: '최근 1년' };
+    if (e && e.p36 > 0) return { v: e.p36, m: 36, n: e.n36 || 0, label: '최근 3년', ref: true };
+    return null;
   }
   /** 단독·다가구 전월세 대표 면적대: 계약(전세+월세)이 가장 많은 면적대 — 면적이 제각각이라 84㎡ 기준을 쓰지 않음 */
   function houseRentPick(it, deal) {
@@ -319,7 +328,7 @@
     return '';
   }
 
-  const API = { KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
+  const API = { KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseSale, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
     rentRow, rentDeals, offiDeals, villaDeals, houseDeals, houseRentScope, dealsHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPK = API;
