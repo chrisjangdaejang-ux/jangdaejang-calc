@@ -254,7 +254,14 @@
     const TYPE_OF = { region_rank: 'apt', price_trend: 'apt', recent_trades: 'apt', danji_compare: 'apt', nonres_rank: a => K2T[String(a.kind || '')] || '', trade_volume: a => K2T[String(a.kind || '')] || '',
       area_trades: a => K2T[String(a.kind || '')] || '', region_lease: a => K2T[String(a.kind || '')] || '', budget_search: a => K2T[String(a.kind || 'apt')] || '' };
     const TYPE_W = [[/(빌라|다세대|연립)/, 'villa'], [/오피스텔/, 'offi'], [/(단독\s*주택|단독|다가구|전원\s*주택)/, 'house'], [/(상가|점포)/, 'comm'], [/(꼬마\s*빌딩|빌딩|통\s*건물|건물)/, 'bldg'], [/(토지|땅|임야|농지|대지)/, 'land'], [/(공장|창고)/, 'factory'], [/(아파트|단지)/, 'apt']];
-    const typesIn = x => { const s0 = String(x || ''); return TYPE_W.filter(([re]) => re.test(s0)).map(([, k]) => k); };
+    /* 부정·전환(#612 ChatGPT P0 12/26 '대구 수성구 아파트 말고 빌라 매매'): 'X 말고·빼고·제외·대신·아니고·아닌' 의 X 는 뺌 · 'X에서 Y로(바꿔)' 는 Y 만 · 비교('X랑 Y 비교')는 둘 다 */
+    const NEG_AFTER = /^\s*(?:은|는|이|가|을|를)?\s*(?:말고|말구|빼고|빼면|제외|대신|아니고|아니라|아닌|말곤|말고는)/;
+    const typesIn = x => { const s0 = String(x || ''), out = [];
+      TYPE_W.forEach(([re, k]) => { const g = new RegExp(re.source, 'g'); let m, pos = 0, neg = 0;
+        while ((m = g.exec(s0))) { pos++; const after = s0.slice(m.index + m[0].length, m.index + m[0].length + 8);
+          if (NEG_AFTER.test(after) || (/^\s*에서\s/.test(after) && /(로|으로)\s*(바꿔|바꾸|갈아|변경|전환|보여|찾아|알려)/.test(s0.slice(m.index)))) neg++; }
+        if (pos && neg < pos) out.push(k); });
+      return out; };
     /* 단지(⑤) — 이 대화에서 단지 찾기가 돌려준 단지(value·후보)만. 화면 안에만(전송·저장 안 함) */
     const DJSEEN = new Map(), DJCHK = {};
     const djNorm = x => String(x || '').replace(/[\s()·\-]/g, '').toLowerCase();
@@ -303,7 +310,9 @@
             if (args[CK[1]] == null && UP && !(DOWN && vs.length === 1)) args[CK[1]] = hi;   // 상한을 말했는데 AI 가 뺀 경우
             if (args[CK[0]] != null && !vs.some(v => same(args[CK[0]], v)) && !DOWN) { if (lo != null) args[CK[0]] = lo; else delete args[CK[0]]; }
             if (DOWN && vs.length === 1 && args[CK[0]] != null && !same(args[CK[0]], vs[0])) args[CK[0]] = vs[0];
-            if (DOWN && vs.length === 1 && !UP && args[CK[1]] != null && same(args[CK[1]], vs[0]) && args[CK[0]] == null) { args[CK[0]] = vs[0]; delete args[CK[1]]; } } } }
+            if (DOWN && vs.length === 1 && !UP && args[CK[1]] != null && same(args[CK[1]], vs[0]) && args[CK[0]] == null) { args[CK[0]] = vs[0]; delete args[CK[1]]; }
+            /* 하한을 말했는데 AI 가 뺀 경우(#612 ChatGPT P0 12/26 '대구 수성구 아파트 5억 이상' — min 없이 통과 · '2억 이상 3억 이하' — 상한만): 말한 그대로 넣음 */
+            if (DOWN && args[CK[0]] == null) { if (vs.length === 1 && !UP) args[CK[0]] = vs[0]; else if (vs.length > 1) { args[CK[0]] = lo; if (UP && args[CK[1]] == null) args[CK[1]] = hi; } } } } }
       if (typeof args.assume === 'string' && /(소득|연봉|현금|대출|주택\s*수|무주택|1주택)/.test(args.assume) && !uSents.some(x => /(소득|연봉|월급|현금|가진\s*돈|대출|무주택|주택|채)/.test(x))) delete args.assume;
       /* 단지 찾기에 지역이 비었으면 사용자가 가장 최근 말한 지역을 넣음(평가 2회차 d14 — 제주시 단지를 이름만으로 찾아 서울 목동 단지로) */
       if (name === 'danji_find' && !args.region && E.sggList) { const cx = { sgg: E.sggList || [], sido: E.sidoList || [] }, u0 = uSents.map(x => G0.extract(fx(x), cx)).find(e => e && (e.region || e.sido));
@@ -312,9 +321,17 @@
       if (/^(nonres_rank|region_rank)$/.test(name) && args.price_max != null && args.price_min == null && (args.metric === 'lo' || args.metric == null) && !uSents.slice(0, 2).some(x => /(싼|싸게|저렴|최저|낮은|제일\s*작은|가장\s*작은)/.test(x))) args.metric = 'hi';
       /* 판 값(salep)은 사용자가 말한 값만(운영 v2 12/26 '양평 땅 2억에 2021년 5월에 샀는데 나중에 팔면 양도세 얼마?' — AI 가 판 값을 산 값과 같게(2억) 지어내 필요경비만 되묻던 것):
          사용자 글의 금액에 없거나, 산 값과 같은 금액이 글에 한 번만 나왔으면 빼서 도구가 매도가별 경우(cases)로 계산하게 */
-      if (/^(transfer_tax|sell_settle)$/.test(name) && args.salep != null && G0.moneys) {
-        const all = uSents.map(fx).join(' '), ms = G0.moneys(all).map(m => +m.v), n = ms.filter(v => v === +args.salep).length;
-        if (!n || (args.acqp != null && +args.acqp === +args.salep && n < 2)) delete args.salep; }
+      /* 금액 역할(#612 ChatGPT 12/26 21:33 — '2억에 샀고 대출이 1억인데 팔면' 에 salep 1억 허용 · '같은 가격에 팔면' 에 salep 삭제): 숫자가 있는지가 아니라
+         그 금액 바로 뒤 말로 역할을 봄 — 판 값 '…에 팔·매도·양도', 산 값 '…에 샀·매입·구입·취득·분양', 그 밖(대출·보증금·전세·월세·경비)은 판 값·산 값이 아님.
+         '같은 가격·산 값 그대로 팔면' 은 판 값 = 산 값. 맞지 않으면 빼서 도구가 매도가별 경우로 계산하거나 되물음 */
+      if (/^(transfer_tax|sell_settle)$/.test(name) && G0.moneys) {
+        const SALE = /^\s*(?:원)?\s*(?:에|으로|로|정도에|쯤에|선에)?\s*(?:팔|매도|양도|처분|내놓|넘기)/, BUY = /^\s*(?:원)?\s*(?:에|으로|로|주고|정도에|쯤에)?\s*(?:샀|사서|산\s|매입|구입|취득|분양\s*받|낙찰)/;
+        const SAME = /(같은\s*(?:가격|값|금액)|산\s*(?:값|가격)\s*(?:그대로|에|으로)|본전|그대로\s*팔)/;
+        const role = { sale: [], buy: [], other: [], none: [] }, OTHER = /(대출|융자|빚|보증금|전세|월세|경비|수리비|중개|세금|취득세|이자)\s*(?:이|가|은|는|을|를|도)?\s*(?:약\s*)?$/; let same = false;
+        uSents.map(fx).forEach(x => { if (SAME.test(x)) same = true; G0.moneys(x).forEach(m => { const after = x.slice(m.i + m.s.length, m.i + m.s.length + 10); const before = x.slice(Math.max(0, m.i - 8), m.i); if (SALE.test(after)) role.sale.push(+m.v); else if (BUY.test(after)) role.buy.push(+m.v); else if (OTHER.test(before)) role.other.push(+m.v); else role.none.push(+m.v); }); });
+        if (args.acqp != null && role.buy.length && role.buy.indexOf(+args.acqp) < 0) args.acqp = role.buy[0];
+        if (args.salep != null && !(role.sale.indexOf(+args.salep) >= 0 || (same && args.acqp != null && +args.salep === +args.acqp) || (role.none.indexOf(+args.salep) >= 0 && !(args.acqp != null && +args.salep === +args.acqp)))) delete args.salep;   // 역할을 알 수 없는 금액('팔 때 4억')은 그대로 — 산 값과 같으면 뺌(예전 규칙)
+        if (args.salep == null && same && args.acqp != null) args.salep = +args.acqp; }
       /* ④ 부동산 종류와 거래 종류는 따로(ChatGPT #612 07:36Z m02 — '수성구 빌라' 다음 '전세는?'에 아파트 전세 순위(nonres_rank kind=jeonse)로 11~14억):
          사용자가 가장 최근에 말한 부동산 종류(빌라·오피스텔·단독·상가·건물·토지·공장·아파트)와 도구가 볼 종류가 다르면 계산하지 않고 다시 고르게 */
       { const ptOf = TYPE_OF[name], pt = typeof ptOf === 'function' ? ptOf(args) : ptOf;
