@@ -57,7 +57,7 @@ const CIDX = { src: { job: '통계청 지역별고용조사 시군구 근무지 
   check('⑤ \'성동구 착공\' → 공급', (top('성동구 착공') || {}).id === 'supply');
   check('⑤ \'강남구 가게 몇 개\' → 상권', (top('강남구 가게 몇 개') || {}).id === 'commmkt');
   check('⑤ \'음식점 인허가\'는 그대로 음식점', (top('음식점 인허가') || {}).id === 'food');
-  check('⑤ AI 도구 설명: 상권 도구가 가게 수·취업자를, 공급 도구가 인허가·착공을 안내', /가게/.test(T.TOOLS.comm_market.d) && /인허가/.test(T.TOOLS.supply_info.d) && /셋 다 비우면 최근 공고/.test(T.TOOLS.cy_special.d));
+  check('⑤ AI 도구 설명: 상권 도구가 가게 수·취업자를, 공급 도구가 인허가·착공을 안내', /가게 수/.test(T.TOOLS.comm_market.d) && /인허가/.test(T.TOOLS.supply_info.d) && /셋 다 비우면 최근 공고/.test(T.TOOLS.cy_special.d) && /stores/.test(T.TOOLS.comm_market.d));
   console.log(`stats-consist-1226: ${pass} 통과 · ${fail} 실패`);
   process.exit(fail ? 1 : 0);
 })();

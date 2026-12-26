@@ -196,7 +196,7 @@
       args: { code: { type: 'code' }, region: { type: 'str', max: 40 }, name: { type: 'str', max: 60 }, dong: { type: 'str', max: 20 }, area: { type: 'int', min: 10, max: 300, dec: 1 }, kind: { type: 'enum', opts: ['b', 'i'] }, from: { type: 'str', max: 8 }, to: { type: 'str', max: 8 } }, run: presaleDeal },
     market_temp: { t: '지역 아파트 시장 온도(이번 주 — 거래량·오른 거래·신고가·수급지수)', d: '요즘 분위기·시장 온도 질문에. code 또는 region(전국·시·도·시군구). 그 지역 지난 기록과 비교한 단계.',
       args: { code: { type: 'code' }, region: { type: 'str', max: 40 } }, run: marketTemp },
-    comm_market: { t: '상권 지표(상가·오피스 공실률·임대료·수익률, 서울 상권 매출 변화, 영업 중인 가게 수·업종, 근무지 취업자)', d: '상가·오피스 공실률·임대료·수익률(한국부동산원 분기)·서울 상권 매출·영업 중인 가게(상가업소) 수와 업종 구성(stores)·근무지 기준 취업자(jobs). \'○○구 가게 몇 개·업종 구성·상권 규모\'도 이 도구. code 또는 region, type 거르기. 사용자가 매입가를 말하고 수익·월세를 물으면 price(만 원)를 넣으세요 — 결과 example(상권 소득수익률로 연·월 임대소득 어림)을 예시로 그대로 쓰고, 개별 점포 수익이 아니라고 함께 말하세요.',
+    comm_market: { t: '상권 지표(상가·오피스 공실률·임대료·수익률, 서울 상권 매출 변화)', d: '상가·오피스 공실률·임대료·수익률(한국부동산원 분기)·서울 상권 매출·가게 수·업종(stores)·근무지 취업자(jobs). code 또는 region, type 거르기. 사용자가 매입가를 말하고 수익·월세를 물으면 price(만 원)를 넣으세요 — 결과 example(상권 소득수익률로 연·월 임대소득 어림)을 예시로 그대로 쓰고, 개별 점포 수익이 아니라고 함께 말하세요.',
       args: { code: { type: 'code' }, region: { type: 'str', max: 40 }, type: { type: 'enum', opts: ['중대형상가', '소규모상가', '집합상가', '오피스'] }, price: { type: 'money' } },
       run: commMarket }
   };

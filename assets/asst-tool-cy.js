@@ -147,7 +147,7 @@
       asOf: (() => { const ps = items.map(x => String(x.pb || '')).filter(x => /^\d{8}$/.test(x)).sort(); return `${ps.length ? `모집공고 ${pbKo(ps[0])}${ps[0] !== ps[ps.length - 1] ? `~${pbKo(ps[ps.length - 1])}` : ''} · ` : ''}청약홈 특별공급 신청현황${J.updated ? `(집예보가 받은 날 ${J.updated})` : ''}`; })(),
       assume: ['경쟁률 = 신청 건수 ÷ 공급 세대(청약홈 공개 값 그대로)'].concat(J.unknown && J.unknown.length ? ['일부 칸은 유형을 나누지 못해 빠졌어요'] : []), src: [{ t: '한국부동산원 청약홈 특별공급 신청현황', url: 'https://www.applyhome.co.kr/' }] };
   }
-  const DEFS = { cy_special: { t: '청약 특별공급 유형별 신청·공급·경쟁률(단지·주택형)', d: 'no 공고번호 또는 name 단지 이름 또는 region 주소 일부. 셋 다 비우면 최근 공고 달(이번 달 공고가 있으면 이번 달)의 단지들 — \'이번 달 특별공급 경쟁률\' 같은 질문.', args: { no: { type: 'str', max: 20 }, name: { type: 'str', max: 60 }, region: { type: 'str', max: 30 } }, run: cySpecial },
+  const DEFS = { cy_special: { t: '청약 특별공급 유형별 신청·공급·경쟁률(단지·주택형)', d: 'no 공고번호 또는 name 단지 이름 또는 region 주소 일부. 셋 다 비우면 최근 공고 달 단지들.', args: { no: { type: 'str', max: 20 }, name: { type: 'str', max: 60 }, region: { type: 'str', max: 30 } }, run: cySpecial },
     cy_rules: { t: '청약 법규·자격(특별공급·1순위·가점/추첨 비율·예치금·무주택·부양가족)',
     d: '청약 법규·자격. topic: special·new·first·multi·old·baby·inst·youth·reloc·rank1·ratio·deposit·nohome·deps·rewin·resale·live(sido·city·zone·sh·pub_land·lease)·dup·smallcheap·pub_general. kind p 민영/g 국민, ratio 는 area·zone(tg·ov·pub·etc). 조건을 주면 판정. 결과가 기억보다 우선',
     args: { topic: { type: 'enum', req: 1, opts: ['special', 'all', 'new', 'first', 'multi', 'old', 'baby', 'inst', 'youth', 'reloc', 'rank1', 'ratio', 'deposit', 'nohome', 'deps', 'rewin', 'resale', 'live', 'dup', 'smallcheap', 'multi_score', 'youth_detail', 'pub_general'] },
