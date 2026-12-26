@@ -330,10 +330,13 @@
       if (a.rs_months == null && !a.live) {
         /* 실제로 산 기간을 모를 때: 쭉 살았을 때·안 살았을 때 두 번 계산해 차이를 '이걸 여쭤보는 이유'로(대표 12/5 12:09) */
         let why = '';
-        try { const x = TOOLS.transfer_tax.run(Object.assign({}, a, { live: 'acq' }), E), y = TOOLS.transfer_tax.run(Object.assign({}, a, { live: 'none' }), E);
+        try { const eU = a.exp == null && a.exp_unknown == null ? { exp_unknown: 'y' } : {};   // 비교만을 위해 필요경비 모름이면 공용 추정으로(비과세면 필요경비와 상관없음)
+          const x = TOOLS.transfer_tax.run(Object.assign({}, a, eU, { live: 'acq' }), E), y = TOOLS.transfer_tax.run(Object.assign({}, a, eU, { live: 'none' }), E);
           if (x.ok && y.ok && x.value.total !== y.value.total) why = `이걸 여쭤보는 이유: 산 날부터 쭉 사셨으면 양도세 ${won(x.value.total)}, 안 사셨으면 ${won(y.value.total)} — 약 ${won(Math.abs(x.value.total - y.value.total))} 달라져요`;
           /* 살았든 안 살았든 세금이 같으면 묻지 않고 바로 답(12/26 운영 v2 '창원 성산구 6억 양도세, 2019년 3억에 산 1주택' — 결과가 같은데 거주 기간을 되묻던 것) */
-          else if (x.ok && y.ok && x.value.total === y.value.total) return Object.assign({}, y, { assume: [].concat(y.assume || [], ['실제로 살았는지와 상관없이 결과가 같아요(산 날부터 쭉 살았을 때·안 살았을 때 모두 계산)']) }); } catch (e) { why = ''; }
+          else if (x.ok && y.ok && x.value.total === y.value.total) { const same = '실제로 살았는지와 상관없이 결과가 같아요(산 날부터 쭉 살았을 때·안 살았을 때 모두 계산)';
+            if (!eU.exp_unknown || !(+y.value.total > 0)) return Object.assign({}, y, { assume: [].concat(y.assume || [], [same], eU.exp_unknown && y.value.exempt === 'full' ? ['비과세라 필요경비와 상관없이 0원이에요'] : []) });
+            const z = TOOLS.transfer_tax.run(Object.assign({}, a, { live: 'none' }), E); if (z) return Object.assign({}, z, { assume: [].concat(z.assume || [], [same]) }); } } catch (e) { why = ''; }
         return { ok: false, why: 'need', need: ['rs'], ask: { key: 'rs', t: '그 집에 실제로 사셨나요? 산 기간(전입일)을 알려 주세요', why: why || '이걸 여쭤보는 이유: 실제로 산 기간에 따라 비과세(살 때 조정대상지역이면 2년 거주)와 장기보유특별공제가 달라져요' } };
       }
       const ad = dateOf(a.acq), today = E.today, sd = saleD(a.sale_date, today);
