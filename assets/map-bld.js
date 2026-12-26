@@ -187,12 +187,12 @@
     const C = B(), tags = [r.share ? '<i class="bl-t sh">지분</i>' : '', r.direct ? '<i class="bl-t">직거래</i>' : ''].join('');
     if (kind === 'land') {
       const top = [C.fmtDate(r.date), r.jimok ? '지목 ' + r.jimok : '', r.ri].filter(Boolean).join(' · ');
-      const sub = [r.zone, m2(r.area) ? '토지 ' + m2(r.area) : '', r.um != null ? '㎡당 ' + manTxt(r.um) : '', r.up != null ? '3.3㎡당 ' + manTxt(r.up) : ''].filter(Boolean).join(' · ');
+      const sub = [r.zone, m2(r.area) ? '토지 ' + m2(r.area) : '', r.up != null ? '3.3㎡당 ' + manTxt(r.up) : '', r.um != null ? '㎡당 ' + manTxt(r.um) : ''].filter(Boolean).join(' · ');
       return `<li><div class="bl-a"><span>${escH(top)}</span><b>${escH(C.won(r.amt))}</b></div><div class="bl-s">${escH(sub)}${tags}</div></li>`;
     }
     const top = [C.fmtDate(r.date), r.ind ? '공장·창고' : r.type, r.jibun ? (r.ri ? r.ri + ' ' : '') + r.jibun + '번지' : r.ri, r.use, r.floor != null ? r.floor + '층' : ''].filter(Boolean).join(' · ');   // 구분상가는 국토교통부가 지번을 공개 — 지번 표시(통건물·공장은 가려져 없음)
     const area = r.k === 'g' ? [m2(r.land) ? '대지 ' + m2(r.land) : '', m2(r.area) ? '연면적 ' + m2(r.area) : ''].filter(Boolean).join(' · ') : (m2(r.area) ? '전용 ' + m2(r.area) : '');
-    const unit = r.um != null ? `${r.k === 'g' ? '대지 ' : '전용 '}㎡당 ${manTxt(r.um)} · 3.3㎡당 ${manTxt(r.up)}` : '';
+    const unit = r.um != null ? `${r.k === 'g' ? '대지 ' : '전용 '}3.3㎡당 ${manTxt(r.up)} · ㎡당 ${manTxt(r.um)}` : '';
     const sub = [r.zone, area, unit].filter(Boolean).join(' · ');
     return `<li><div class="bl-a"><span>${escH(top)}</span><b>${escH(C.won(r.amt))}</b></div><div class="bl-s">${escH(sub)}${tags}</div></li>`;
   }

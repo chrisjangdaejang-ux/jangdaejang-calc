@@ -78,5 +78,11 @@ check('성적표 최근 실거래 = 최신 자료(unitStats last — 시세 파�
   const r = P.bandRecent(['99999', '가나동', '가나아파트', '84㎡대', 84.5, 4, [], '', '1', 0, [], [[20261120, 84.5, 3, 120000, 0, 0], [20260922, 84.5, 5, 110000, 0, 0]]], 3, []);
   check('bandRecent 최저·최고가', r && [r.lo, r.hi], [110000, 120000]); }
 check('지도 통계 층 요약: 사이트 사본을 먼저(공개 data 404 요청 막기)', /MLF\(JB\.SITE \+ 'assets\/map-layers\.json'\)\)\.then\(x => x && x\.g \? Object\.assign\(x, \{ copy: true \}\) : Promise\.resolve\(MLF\(JB\.DATA/.test(fs.readFileSync(path.join(__dirname, '../assets/map-stats.js'), 'utf8')), true);
+{ const mp = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8');
+  const m = /const rentAt = (\(at, lastD\) => \{[^\n]*\});/.exec(mp);
+  const ymdK = d => { const t = String(d || ''); return /^\d{8}$/.test(t) ? `${t.slice(0, 4)}.${+t.slice(4, 6)}.${+t.slice(6, 8)}` : ''; }, ymL = ym => `${String(ym).slice(0, 4)}.${String(ym).slice(4, 6)}`;
+  const rentAt = m ? eval(m[1]) : null;
+  check('전월세 기준 표기: 같은 달의 실제 마지막 계약일이면 날짜, 모르면 달', rentAt && [rentAt('202612', 20261223), rentAt('202612', 20261130), rentAt('202612', '')], ['2026.12.23 계약분까지', '2026.12 기준', '2026.12 기준']);
+  check('단독·빌라 동 카드가 마지막 계약일을 넘김', /rentDd\(rj, rj \? `계약면적 \$\{rj\.band\} 최근 3개월 가운데값` : '', LJ, LW\)/.test(mp) && /rentAt\(it\.j\.at, it\.last && it\.last\.j && it\.last\.j\.d\)/.test(mp), true); }
 console.log(`band-recent: ${n - fail}/${n} 통과`);
 process.exit(fail ? 1 : 0);

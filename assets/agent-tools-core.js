@@ -5,7 +5,7 @@
    - 호가는 공개 자료가 없어 '중개사가 입력한 호가' 칸으로만 받는다(우리가 추정하지 않음).
    - 향(남향 등)은 국토부 실거래 자료에 없어 다루지 않는다. 층은 개별 거래에 있을 때만.
    - 미래가치 점수는 광고·제휴·요금과 무관하게 자료 값 그대로.
-   u(price/{구}.json) = [구코드, 동, 단지, 평형대, 전용㎡, 거래수, 월별 평당가 36, 월별 거래수 문자열, 지번, 점수 1/0, 그 달 중앙 평당가, 개별 거래, 전체 기간 요약]
+   u(price/{구}.json) = [구코드, 동, 단지, 평형대, 전용㎡, 거래수, 월별 3.3㎡당 가격 36, 월별 거래수 문자열, 지번, 점수 1/0, 그 달 중앙 3.3㎡당 가격, 개별 거래, 전체 기간 요약]
    window.JDJ_AGT = { sheet, floorBands, askCompare, encode, decode, aliasOk, cleanNote, clientStore, newRef, eventLine, KIND } */
 (function (root) {
   'use strict';

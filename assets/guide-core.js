@@ -1749,7 +1749,7 @@
     if (g && Array.isArray(g.s) && g.s.length >= 13) {
       const s = g.s, last = s[s.length - 1], y1 = s[s.length - 13], ch = y1 > 0 ? last / y1 - 1 : null;
       const c = g.c || [], c12 = c.slice(-12).reduce((x, y) => x + y, 0), c0 = c.slice(-24, -12).reduce((x, y) => x + y, 0);
-      if (ch != null) ref.push({ k: `${a.region.name} 아파트 평당가 1년 변화`, v: (ch >= 0 ? '+' : '') + pct(ch, 1), s: `3.3㎡당 ${won(y1)} → ${won(last)}(실거래 중간값, ${E.IX.months ? E.IX.months[E.IX.months.length - 1].slice(0, 4) + '년 ' + (+E.IX.months[E.IX.months.length - 1].slice(4)) + '월까지' : ''})` });
+      if (ch != null) ref.push({ k: `${a.region.name} 아파트 3.3㎡당 가격 1년 변화`, v: (ch >= 0 ? '+' : '') + pct(ch, 1), s: `3.3㎡당 ${won(y1)} → ${won(last)}(실거래 중간값, ${E.IX.months ? E.IX.months[E.IX.months.length - 1].slice(0, 4) + '년 ' + (+E.IX.months[E.IX.months.length - 1].slice(4)) + '월까지' : ''})` });
       if (c0 > 0) ref.push({ k: '최근 1년 매매 거래', v: `${c12.toLocaleString()}건`, s: `그 전 1년 ${c0.toLocaleString()}건보다 ${c12 >= c0 ? '+' : ''}${pct(c12 / c0 - 1)}` });
       if (g.r && g.r.jr) ref.push({ k: '전세가율', v: `${g.r.jr}%`, s: '매매 시세 대비 전세 시세(구 전체)' });
     }
@@ -2058,7 +2058,7 @@
     return { head: `중개보수는 최대 ${won(f.fee)}이에요(부가세 10% 포함)`,
       nums: [{ k: '중개보수(최대)', v: won(f.fee), s: VAT_LINE }, { k: '부가세 전', v: won(f.feeBase), s: `상한 요율 ${pct(f.rate, 1)}${f.cap ? ` · 한도 ${won(f.cap)}` : ''}` },
         { k: '거래 금액', v: won(f.amt), s: a.deal === 'wolse' ? `보증금 + 월세 × ${f.amt === +a.amt + (+a.wrent || 0) * 70 ? 70 : 100}` : '' }],
-      warn: ['상한 요율 안에서 중개사와 협의해 정해요. 계약 전에 금액을 미리 정해 두세요.', '시·도 조례마다 요율이 조금 다를 수 있어요. 서울 기준이에요.'],
+      warn: ['상한 요율 안에서 중개사와 협의해 정해요. 계약 전에 금액을 미리 정해 두세요.', '상한 요율은 시·도 조례로 정하는데, 2021년 10월 개정 뒤 시·도 주택 요율이 같아요. 중개사무소에 붙은 요율표로 한 번 더 확인하세요.'],
       note: `${({ sale: '매매', jeonse: '전세', wolse: '월세' })[a.deal]} ${won(+a.amt)}${a.deal === 'wolse' ? ` · 월세 ${won(+a.wrent || 0)}` : ''}`, src: ['broker20', 'brokerSeoul'] };
   };
 
@@ -2079,9 +2079,9 @@
   S.areaMove = (a, E) => {
     const rg = a.work || a.region; if (!rg) return { need: [a.work === undefined && a.region === undefined ? 'region' : 'work'] };
     const g = E.IX && E.IX.sgg && E.IX.sgg[rg.code], nums = [];
-    if (g && Array.isArray(g.s) && g.s.length) { const s = g.s, last = s[s.length - 1]; nums.push({ k: `${rg.name} 아파트 평당가(3.3㎡)`, v: won(last), s: '최근 실거래 중간값' }); if (g.r && g.r.jr) nums.push({ k: '전세가율', v: `${g.r.jr}%`, s: `전세 평당가 약 ${won(Math.round(last * g.r.jr / 100))}` }); }
-    if (a.btype === 'buy' && a.cash > 0 && a.income > 0) { const B = budgetCalc(Object.assign({ own: 'none' }, a, { region: rg }), E, +a.cash); if (B.P) nums.push({ k: '내 예산 최대 집값', v: won(B.P), s: g && g.s ? `평당가 기준 약 ${Math.floor(B.P / g.s[g.s.length - 1])}평` : '' }); }
-    if (a.btype === 'jeonse' && a.cash > 0 && g && g.s && g.r && g.r.jr) { const jp = g.s[g.s.length - 1] * g.r.jr / 100; nums.push({ k: '내 돈으로 구할 수 있는 전세 넓이', v: `약 ${Math.floor(a.cash / jp)}평`, s: `전세 평당가 약 ${won(Math.round(jp))} 기준(대출 제외)` }); }
+    if (g && Array.isArray(g.s) && g.s.length) { const s = g.s, last = s[s.length - 1]; nums.push({ k: `${rg.name} 아파트 3.3㎡당 가격`, v: won(last), s: '최근 실거래 중간값' }); if (g.r && g.r.jr) nums.push({ k: '전세가율', v: `${g.r.jr}%`, s: `전세 3.3㎡당 가격 약 ${won(Math.round(last * g.r.jr / 100))}` }); }
+    if (a.btype === 'buy' && a.cash > 0 && a.income > 0) { const B = budgetCalc(Object.assign({ own: 'none' }, a, { region: rg }), E, +a.cash); if (B.P) nums.push({ k: '내 예산 최대 집값', v: won(B.P), s: g && g.s ? `3.3㎡당 가격 기준 약 ${Math.floor(B.P / g.s[g.s.length - 1])}평` : '' }); }
+    if (a.btype === 'jeonse' && a.cash > 0 && g && g.s && g.r && g.r.jr) { const jp = g.s[g.s.length - 1] * g.r.jr / 100; nums.push({ k: '내 돈으로 구할 수 있는 전세 넓이', v: `약 ${Math.floor(a.cash / jp)}평`, s: `전세 3.3㎡당 가격 약 ${won(Math.round(jp))} 기준(대출 제외)` }); }
     return { head: `${rg.name} 기준으로 시세와 내 예산을 맞춰 봤어요`, nums, warn: ['학교 배정은 주소(학구)마다 달라요. 계약 전에 교육지원청 학구도를 확인해 주세요.', '구 평균이라 단지마다 차이가 커요. 지도에서 단지별 시세를 함께 보세요.'], note: '국토교통부 실거래 기준 구 전체 값', src: ['molit_rt', 'loan'] };
   };
 
@@ -2126,7 +2126,7 @@
   /* ---------- 즉답(입력하자마자 첫 카드) ----------
      1) 문장·기억 값만으로 정확히 계산되면 그 카드(exact)
      2) 값이 모자라면 공개 자료·법령으로 먼저 보여 줄 수 있는 카드(ex: '예시' 또는 '일부' 표시) + 더 필요한 칸(need)
-     예시 값은 공개 실거래(구 아파트 평당가 중간값)·법령 숫자에서만 만들고, 무엇을 가정했는지 ex 글자에 적어요. */
+     예시 값은 공개 실거래(구 아파트 3.3㎡당 가격 중간값)·법령 숫자에서만 만들고, 무엇을 가정했는지 ex 글자에 적어요. */
   const PY_M2 = 3.305785;
   /** 구 아파트 전용 84㎡ 예시 가격(만원): index.json 구 평당가(3.3㎡, 최근 실거래 중간값) × 84 ÷ 3.3058 */
   function regionExample(E, rg) {
@@ -2186,7 +2186,7 @@
   Q.buyWhen = (a, E) => {
     const base = Q.budget(a, E) || null, ref = [];
     const g = a.region && E.IX && E.IX.sgg && E.IX.sgg[a.region.code];
-    if (g && Array.isArray(g.s) && g.s.length >= 13) { const s0 = g.s, last = s0[s0.length - 1], y1 = s0[s0.length - 13]; if (y1 > 0) ref.push({ k: `${a.region.name} 아파트 평당가 1년 변화`, v: (last >= y1 ? '+' : '') + pct(last / y1 - 1, 1), s: `3.3㎡당 ${won(y1)} → ${won(last)}(실거래 중간값)` }); if (g.r && g.r.jr) ref.push({ k: '전세가율', v: `${g.r.jr}%`, s: '구 전체 매매 대비 전세' }); }
+    if (g && Array.isArray(g.s) && g.s.length >= 13) { const s0 = g.s, last = s0[s0.length - 1], y1 = s0[s0.length - 13]; if (y1 > 0) ref.push({ k: `${a.region.name} 아파트 3.3㎡당 가격 1년 변화`, v: (last >= y1 ? '+' : '') + pct(last / y1 - 1, 1), s: `3.3㎡당 ${won(y1)} → ${won(last)}(실거래 중간값)` }); if (g.r && g.r.jr) ref.push({ k: '전세가율', v: `${g.r.jr}%`, s: '구 전체 매매 대비 전세' }); }
     if (a.facts && a.facts.price) ref.push({ k: `${a.facts.apt} ${a.facts.band} 최근 시세`, v: won(a.facts.price), s: '국토교통부 실거래 기준' });
     if (a.facts && a.facts.fv != null) ref.push({ k: '미래가치 점수(참고)', v: `${a.facts.fv}점`, s: `${a.facts.fvBase} 중 순위${a.facts.track ? ` · 과거 성적 ${a.facts.track.n}번 중 ${a.facts.track.hit}번 맞음` : ''}` });
     if (E.tempRef) ref.unshift(E.tempRef);

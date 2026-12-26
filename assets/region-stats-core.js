@@ -75,9 +75,9 @@
       const key = a.sidoShort || sshort; const x = key && D.sd && D.sd[key];
       if (!x || !x.bp) return { ok: false, why: key ? 'none' : 'need', need: key ? null : ['region'] };
       const [now, ago, ym] = x.bp, ch = ago ? (now / ago - 1) * 100 : null;
-      const nums = [{ k: `${key} ㎡당 평균 분양가(${ymKo(ym)})`, v: `${n0(now / 10)}만 원`, s: `3.3㎡당 약 ${ppy(now)}` }];
-      if (ago) nums.push({ k: '1년 전 같은 달', v: `${n0(ago / 10)}만 원`, s: `${ch >= 0 ? '+' : ''}${p1(ch)}` });
-      return { ok: true, value: { area: key, topic, main: nums[0], nums, say: `${key} 민간아파트 평균 분양가는 ${ymKo(ym)} 기준 ㎡당 ${n0(now / 10)}만 원(3.3㎡당 약 ${ppy(now)})이에요.${ago ? ` 1년 전 같은 달(㎡당 ${n0(ago / 10)}만 원)보다 ${p1(Math.abs(ch))} ${ch >= 0 ? '높아요' : '낮아요'}.` : ''} 그달 분양한 단지가 적으면 평균이 크게 흔들려요.` },
+      const nums = [{ k: `${key} 3.3㎡당 평균 분양가(${ymKo(ym)})`, v: ppy(now), s: `㎡당 ${n0(now / 10)}만 원(공식 기준)` }];   // 대표 12/26 13:03 3.3㎡당 먼저
+      if (ago) nums.push({ k: '1년 전 같은 달', v: ppy(ago), s: `${ch >= 0 ? '+' : ''}${p1(ch)}` });
+      return { ok: true, value: { area: key, topic, main: nums[0], nums, say: `${key} 민간아파트 평균 분양가는 ${ymKo(ym)} 기준 3.3㎡당 ${ppy(now)}(㎡당 ${n0(now / 10)}만 원, 공식 기준)이에요.${ago ? ` 1년 전 같은 달(3.3㎡당 ${ppy(ago)})보다 ${p1(Math.abs(ch))} ${ch >= 0 ? '높아요' : '낮아요'}.` : ''} 그달 분양한 단지가 적으면 평균이 크게 흔들려요.` },
         asOf: `${ymKo(ym)} 기준(주택도시보증공사 공표)`, src: [{ t: S.nm, url: S.url }], assume: ['분양 보증을 받은 민간아파트 평균이라 지역 안 단지마다 크게 달라요', '시·도 단위 숫자예요(시·군·구 숫자는 공표되지 않아요)'] };
     }
     if (!/^\d{5}$/.test(code)) return { ok: false, why: 'need', need: ['region'] };
@@ -174,7 +174,7 @@
     if (!rows.length) return '';
     const top = rows[0], v = top.value;
     const more = rows.slice(1).concat(bp && bp.ok ? [bp] : []).map(r => {
-      const isBp = r.value.topic === 'bp', k = isBp ? `${r.value.area} 평균 분양가(㎡당)` : r.value.main.k;
+      const isBp = r.value.topic === 'bp', k = isBp ? `${r.value.area} 평균 분양가(3.3㎡당)` : r.value.main.k;
       const sub = [r.value.nums[0].s, isBp ? r.asOf.replace(/\(.*\)/, '').trim() : r.asOf.split(' · ')[0]].filter(Boolean).join(' · ');
       return `<li><div class="rs-row"><span>${esc(k)}</span><b>${esc(r.value.main.v)}</b></div><small>${esc(sub)}</small></li>`;
     }).join('');

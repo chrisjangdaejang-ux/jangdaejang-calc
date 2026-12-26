@@ -186,7 +186,7 @@
     const I = await load(), B = T.backtestRows(I);
     if (!B) { el.hidden = true; return; }
     el.hidden = false;
-    el.innerHTML = `<table class="tmp-bt"><thead><tr><th>그때 온도</th><th>사례</th><th>1년 뒤 평당가<br>(중간값)</th><th>1년 뒤 오른 비율</th><th>같은 시·도 평균보다<br>더 오른 비율</th></tr></thead><tbody>
+    el.innerHTML = `<table class="tmp-bt"><thead><tr><th>그때 온도</th><th>사례</th><th>1년 뒤 3.3㎡당 가격<br>(중간값)</th><th>1년 뒤 오른 비율</th><th>같은 시·도 평균보다<br>더 오른 비율</th></tr></thead><tbody>
       ${B.rows.map(x => `<tr><td>${chip(x.l)}</td><td>${x.n.toLocaleString('ko-KR')}</td><td>${x.med > 0 ? '+' : ''}${x.med.toFixed(1)}%</td><td>${x.up.toFixed(0)}%</td><td>${x.beat != null ? x.beat.toFixed(0) + '%' : '-'}</td></tr>`).join('')}</tbody></table>
       <p class="tmp-basis">${esc(T.backtestText(I))} 같은 달 여러 구를 함께 세서 사례끼리 겹쳐요 — 숫자는 경향만 봐 주세요.</p>`;
   }

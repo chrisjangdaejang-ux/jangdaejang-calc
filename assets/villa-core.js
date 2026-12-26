@@ -1,8 +1,8 @@
 /* 내 집 시세 '빌라' 탭 계산 규칙 — 화면(assets/villa-view.js)·검증(tools/villa-tab-test.js)이 같이 쓴다.
    자료(비공개 엔진 scripts/villa.py·villa_hist.py·rent_site.py 가 국토교통부 연립·다세대 실거래로 만든 것):
      data/villa/index.json        {from, to, hm(있으면 매매 자료 첫 달), fill:{trade, rent}, bt(있으면 보유 기간별 검증), sido:[{n, g:[{c, n, b, z}]}]}
-     data/villa/{구}.json         b = 건물 카드 {n 이름, d 동, j 지번, y 준공, t 유형, p 최근 거래가, a 전용, l 대지권, dt 계약일, pp 대지지분 평당가,
-                                  tr 최근 3년 거래 [계약일, 금액, 전용, 대지권, 층](최대 10건), jr 전세가율, jl 최근 전세 계약, xy, sc(있으면 점수)}, dm 동 대지지분 평당가, dj·djl 동 전세가율
+     data/villa/{구}.json         b = 건물 카드 {n 이름, d 동, j 지번, y 준공, t 유형, p 최근 거래가, a 전용, l 대지권, dt 계약일, pp 대지지분 3.3㎡당 가격,
+                                  tr 최근 3년 거래 [계약일, 금액, 전용, 대지권, 층](최대 10건), jr 전세가율, jl 최근 전세 계약, xy, sc(있으면 점수)}, dm 동 대지지분 3.3㎡당 가격, dj·djl 동 전세가율
      data/villa/h/{구}.json       (다음 자료 갱신부터) {hm, to, ta:{'동|지번|이름': [계약일, 전용, 층, 금액, 직거래 1/0]…}, ds:{동: [1년 매매 수, ㎡당 중간값, 금액 중간값, 건물 수]}, dss:{동: [시작 칸, ㎡당…]}}
      data/rent/v/{구}.json        전월세 빌라(assets/rent-core.js 설명) — 같은 동·지번·이름 행이 이 건물
    금액 단위: 만원. 이 파일은 공개 자료를 읽어 보여 줄 숫자·문장만 만든다(가중치·임계값 없음). */

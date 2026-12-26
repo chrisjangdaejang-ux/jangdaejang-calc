@@ -44,7 +44,8 @@ const E = { bjd: async () => B, regionFind: MK.regionFind, commDoc: async g => g
   t('대표 문장 — 가장 최근 2026.10.14 220억 원(금액 단위 만원)', A && /2026\.10\.14 청담동 통건물 220억 원/.test(A.card.ex));
   t('대표 문장 — 명품거리 범위 밝힘', A && /명품거리/.test(A.card.ex) && /청담동 전체/.test(A.card.ex));
   t('대표 문장 — 기본 기간 밝힘', A && /최근 6개월 기준/.test(A.card.ex));
-  t('대표 문장 — 대지 ㎡당 값(220억/328.2㎡ = 6,703만 원)', A && A.card.ex2.some(r => /대지 328㎡\(㎡당 6,703만 원\)/.test(r[0]) && r[1] === '220억 원'));
+  t('대표 문장 — 대지 3.3㎡당 값(220억/328.2㎡ × 3.3058 = 2억 2,160만 원 — 대표 12/26 13:03)', A && A.card.ex2.some(r => /대지 328㎡\(3\.3㎡당 2억 2,160만 원\)/.test(r[0]) && r[1] === '220억 원'));
+  if (process.env.DBG) console.log(JSON.stringify(A && A.card.ex2));
   t('대표 문장 — 직거래 표시', A && A.card.ex2.some(r => /직거래/.test(r[0])));
   t('대표 문장 — 출처·해제 제외', A && /국토교통부 상업업무용/.test(A.card.asOf) && /해제 신고 제외/.test(A.card.asOf));
   t('대표 문장 — 상가·건물 화면 링크', A && A.links[0].href === 'mine/?t=c&cg=11680&ck=g');
