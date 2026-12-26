@@ -19,7 +19,7 @@
   function propCore() {
     if (root.JDJ_PROP) return Promise.resolve(root.JDJ_PROP);
     if (typeof document === 'undefined' || typeof window === 'undefined') return Promise.resolve(typeof require === 'function' ? (() => { try { return require('./prop-core.js'); } catch (e) { return null; } })() : null);
-    return PCP || (PCP = new Promise(res => { const sc = document.createElement('script'); const base = (root.JDJ_BASE && root.JDJ_BASE.SITE) || '/'; sc.src = base + 'assets/prop-core.js?v=2'; sc.onload = () => res(root.JDJ_PROP || null); sc.onerror = () => res(null); document.head.appendChild(sc); }));
+    return PCP || (PCP = new Promise(res => { const sc = document.createElement('script'); const base = (root.JDJ_BASE && root.JDJ_BASE.SITE) || '/'; sc.src = base + 'assets/prop-core.js?v=3'; sc.onload = () => res(root.JDJ_PROP || null); sc.onerror = () => res(null); document.head.appendChild(sc); }));
   }
   /* ---------- 숫자 글 ---------- */
   const nk = v => Math.round(+v).toLocaleString('ko-KR');

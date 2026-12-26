@@ -990,7 +990,7 @@ function doGet(e) {
   if (act === 'leadConfig') return out(ldDispatch({ action: 'leadConfig' }));      // v77 분양 상담 연결 열림 여부·단가
   if (act === 'guardConfig') return out(jgConfig());                                 // v73 지킴이 열림 여부·가격
   if (act === 'landParcel') return out(landParcel(e.parameter));                  // v83 토지 필지 카드(engine #155)
-  if (act === 'bldEnergy') { const pn = String((e.parameter || {}).pnu || '').replace(/\D/g, ''); const en = /^\d{19}$/.test(pn) ? bldEnergyOf(pn) : null; return out(en ? Object.assign({ ok: true }, en) : { ok: false }); }   // 개별 부동산 상세 — 건물 에너지(건축HUB, 6시간 기억, 저장·기록 없음)
+  if (act === 'bldEnergy') { const pn = String((e.parameter || {}).pnu || '').replace(/\D/g, ''), dg = String((e.parameter || {}).diag || '') === '1'; const en = /^\d{19}$/.test(pn) ? bldEnergyOf(pn, dg) : null; return out(en ? Object.assign({ ok: !!(en.elec || en.gas) }, en) : { ok: false }); }   // diag=1: 달별 응답 상태·건수·칸 이름(값 없는 진단 — 공개 건물 자료)   // 개별 부동산 상세 — 건물 에너지(건축HUB, 6시간 기억, 저장·기록 없음)
   if (act === 'landAddr') return out(landAddr(e.parameter));                      // v109 주소 → 필지 공적 정보(내 비서 parcel_info)
   if (act === 'landProbe') return out(landProbe(e.parameter));                    // v109 배포 확인(건수만)
   if (act === 'apiProbe') return out(apiProbe());                                 // v117 활용신청 자료 확인(값 없이 상태·칸 이름만)
@@ -14792,24 +14792,35 @@ function apiProbe() {
   return o;
 }
 /** v117 건물별 월 전기·가스 사용량(건축HUB 건물에너지정보 — 필지 조회에 붙임, 최근 6개월, 값만). 칸 이름은 응답에서 찾음(사용년월·사용량) */
-function bldEnergyOf(pnu) {
+function bldEnergyOf(pnu, diag) {
   if (!/^\d{19}$/.test(pnu)) return null;
-  const C = CacheService.getScriptCache(), ck = 'be1_' + pnu, hit = C.get(ck);
+  const C = CacheService.getScriptCache(), ck = 'be2_' + pnu, hit = diag ? null : C.get(ck);
   if (hit) { try { return JSON.parse(hit); } catch (e) {} }
-  const base = 'sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&platGbCd=' + (pnu[10] === '2' ? '1' : '0') + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + '&numOfRows=50&pageNo=1&_type=json';
-  const o = {};
-  for (const k of ['bld_elec', 'bld_gas']) {
-    const rows = [];
-    for (let i = 2; i <= 7; i++) {
-      const ym = Utilities.formatDate(new Date(Date.now() - i * 30.5 * 864e5), 'Asia/Seoul', 'yyyyMM');
-      const r = apiTry(k, base + '&useYm=' + ym);
-      if (r.st !== 'ok') { if (r.st !== 'ok' && !rows.length) o.st = r.st; break; }
-      let it = []; try { const j = JSON.parse(r.t); const x = (((j || {}).response || {}).body || {}).items; it = x && x.item ? [].concat(x.item) : []; } catch (e) {}
-      const sum = it.reduce((a, x) => { const f = Object.keys(x).find(f => /usage|useQty|usgQty|sumQty/i.test(f)); return a + (f ? +x[f] || 0 : 0); }, 0);
-      if (it.length) rows.push([ym, Math.round(sum)]);
+  const key = PropertiesService.getScriptProperties().getProperty('DATA_GO_KR_KEY'); if (!key) return null;
+  /* v233 공식 요청 변수(공공데이터포털 15135963): sigunguCd·bjdongCd·bun·ji·useYm(필수) — platGbCd 는 이 서비스에 없어 뺌. 자료가 몇 달 늦게 올라와서 최근 12개월을 한 번에(fetchAll) 묻고 값 있는 달만.
+     제공 범위(공식): 2020.01~, 단독주택·200세대 미만 공동주택은 없음 → 빈 결과가 정상인 건물이 많음 */
+  const base = '?serviceKey=' + dpKeyParam(key) + '&sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + '&numOfRows=100&pageNo=1&_type=json';
+  const yms = []; for (let i = 1; i <= 12; i++) yms.push(Utilities.formatDate(new Date(Date.now() - i * 30.5 * 864e5), 'Asia/Seoul', 'yyyyMM'));
+  const o = {}, dg = [];
+  for (const [k, cand] of [['elec', 'bld_elec'], ['gas', 'bld_gas']]) {
+    const known = C.get('apiep_' + cand), eps = (known ? [known] : []).concat(API_CANDS[cand].filter(u => u !== known));
+    for (const ep of eps) {   // 맞은 주소(apiTry 가 기억) 먼저, 주소가 틀리면(no_api) 다음 후보
+      const jobs = yms.map(ym => ({ k: k, ym: ym, url: ep + base + '&useYm=' + ym }));
+      let rs = []; try { rs = UrlFetchApp.fetchAll(jobs.map(x => ({ url: x.url, muteHttpExceptions: true }))); } catch (e) { rs = []; }
+      let noApi = 0;
+  jobs.forEach((x, n) => { const r = rs[n]; let it = [], st = 'down', flds = [];
+    try { const code = r.getResponseCode(), t = r.getContentText(); st = apiState(code, t); if (st === 'ok') { const j = JSON.parse(t); const b = ((j || {}).response || {}).body || {}; const xs = b.items && b.items.item; it = xs ? [].concat(xs) : []; } } catch (e) { st = 'fmt'; }
+    if (it[0]) flds = Object.keys(it[0]).slice(0, 20);
+    const f = it[0] ? Object.keys(it[0]).find(c => /useQty|usgQty|usage|sumQty|Qty$/i.test(c)) : null;
+    const sum = f ? it.reduce((a, y) => a + (+y[f] || 0), 0) : 0;
+    if (st === 'no_api') noApi++;
+    if (diag) dg.push([x.k, x.ym, st, it.length, flds.join(',')]);
+    if (it.length && f) (o[x.k] = o[x.k] || []).push([x.ym, Math.round(sum)]); });
+      if (noApi < jobs.length) break;
     }
-    if (rows.length) o[k === 'bld_elec' ? 'elec' : 'gas'] = rows.reverse();
   }
+  ['elec', 'gas'].forEach(k => { if (o[k]) o[k].sort((a, b) => a[0] < b[0] ? -1 : 1); });
+  if (diag) return { diag: dg, elec: o.elec || null, gas: o.gas || null };
   try { C.put(ck, JSON.stringify(o), 21600); } catch (e) {}
   return (o.elec || o.gas) ? o : null;
 }
