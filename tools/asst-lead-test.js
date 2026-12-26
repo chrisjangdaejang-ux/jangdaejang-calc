@@ -90,7 +90,7 @@ const check = (name, cond, info) => { if (cond) ok++; else { bad++; console.log(
   const FK = { v: 1, sd: 's00', ym: '202610', g: { 11710: [3000, 13] }, u: { '11710|가락동|913': [3000, 1359, 1641, 120, '202610', 734781, [], '헬리오시티'], '11710|가락동|100': [2600, 1, 1, 100, '202610', 10000, [], 'A'], '11710|가락동|200': [2800, 1, 1, 100, '202610', 10000, [], 'B'] } };
   LIFE.setFetch(async u => (/kcost\/s00\.json/.test(u) ? FK : null));
   const KE = await LIFE.answer('가락삼익맨숀 관리비 얼마예요?', { findDanji: async () => ({ pick: { code: '11710', dong: '가락동', jibun: '999', apt: '가락삼익맨숀', sd: 's00' } }), ctx: { sgg: [{ code: '11710', name: '송파구' }] } });
-  check('관리비 자료 없음 → 같은 동 3곳 가운데값(㎡당 2,800원)으로 추정 · 추정이라고 밝힘', KE && KE.est && /\(추정\)/.test(KE.card.head) && KE.card.nums.some(n => n.v === '2,800원') && /이 단지 실제 금액이 아닌 추정/.test(KE.card.ex), KE && KE.card);
+  check('관리비 자료 없음 → 같은 동 3곳 가운데값(3.3㎡당 9,256원 · ㎡당 2,800원)으로 추정 · 추정이라고 밝힘', KE && KE.est && /\(추정\)/.test(KE.card.head) && KE.card.nums.some(n => n.v === '9,256원' && n.s === '㎡당 2,800원') && /이 단지 실제 금액이 아닌 추정/.test(KE.card.ex), KE && KE.card);
   const KG = await LIFE.answer('가락삼익맨숀 관리비 얼마예요?', { findDanji: async () => ({ pick: { code: '11710', dong: '문정동', jibun: '1', apt: '문정X', sd: 's00' } }), ctx: { sgg: [{ code: '11710', name: '송파구' }] } });
   check('같은 동 단지가 없으면 같은 구 가운데값(5곳 이상)', KG && KG.est && KG.card.nums.some(n => /송파구 단지 13곳/.test(n.k)), KG && KG.card);
   LIFE.setFetch(async () => null);
