@@ -1158,7 +1158,8 @@
     args: { region: { type: 'str' }, band: { type: 'enum', opts: ['0', '1', '2'] }, months: { type: 'int', min: 3, max: 36 }, danji: { type: 'str', max: 40 }, order: { type: 'enum', opts: ['low', 'high', 'recent'] } },
     async run(a, E) { const X = CYS(); return X ? X.run(Object.assign({}, a, { q: (E && (E.q || E.question || E.text)) || a.q || '' }), E) : { ok: false, why: 'nodata' }; } };
   /* 지역·동 최근 실거래(engine #333 — 실거래 도구화: '삼산동 아파트 최근 실거래 알려줘'에 AI 가 '확인하지 못했어요'라고 쓴 뒤 화면이 표를 붙이던 것 → AI 가 직접 부르는 도구). 표 만들기는 trade-list(검색 화면 trades/ 와 같은 자료) */
-  const HYM = () => root.JDJ_HYBRID || (typeof require === 'function' ? (() => { try { return require('./assistant-hybrid.js'); } catch (e) { return null; } })() : null);
+  /* 최근 거래 표·전월세 짝 통계는 공용 assets/asst-view.js(12/26 v2·v1 분리 — 도구가 v1 규칙 파일 assistant-hybrid.js 를 부르지 않게) */
+  const HYM = () => root.JDJ_AVIEW || (typeof require === 'function' ? (() => { try { return require('./asst-view.js'); } catch (e) { return null; } })() : null);
   const AREA_K = { apt: ['apt', 'rent'], offi: ['offi', 'orent'], villa: ['villa', 'vrent'], house: ['house', 'hrent'], shop: ['comm', ''], building: ['bldg', ''], presale: ['presale', ''] };
   TOOLS.area_trades = { t: '지역·동 최근 실거래(기간별 거래 수·중간값 + 최근 계약)', d: '"○○동·○○구 아파트(오피스텔·빌라·단독·상가·건물·분양권) 최근 실거래·거래 내역·요즘 얼마에 팔렸나·전월세 계약" 질문에. kind apt·offi·villa·house·shop·building·presale, deal sale(매매·기본)·rent(전월세 — 상가·건물·분양권 제외), region 시·군·구(세종은 세종), dong 동·읍·면(선택), months 고객이 말한 기간(개월 — 최근 3개월 3·1년 12·3년 36, 말하지 않았으면 비움). "○○구 아파트 최근 3년 거래"처럼 기간을 말한 실거래·건수·중간값 질문도 이 도구(months) — 거래량이 늘었나·줄었나 흐름만 물으면 trade_volume. 국토교통부 실거래(직거래 포함). 결과 표를 화면이 그대로 보여 주니 숫자는 head·rows 그대로 쓰세요. 1년 전 비교는 value.yoy. 단지 하나면 danji_find → recent_trades.',
     args: { kind: { type: 'enum', opts: Object.keys(AREA_K), req: 1 }, deal: { type: 'enum', opts: ['sale', 'rent'] }, region: { type: 'str', req: 1, max: 40 }, dong: { type: 'str', max: 12 }, months: { type: 'int', min: 1, max: 120 } },
@@ -1448,7 +1449,22 @@
     if (!cases.length) return null;
     return { value: { cases: cases.map(x => Object.assign({}, x, { total_txt: won(x.total) })), msg: '산 뒤 집 수를 모르니 경우별 계산(cases)을 표로 먼저 보여 주고 어느 경우인지 물으세요 — 한 경우를 골라 결론 내지 마세요' }, basis: cases.map(x => `${x.houses}주택이면 합계 ${won(x.total)}`) };
   };
-  const API = { TOOLS, NAMES, RULE_KINDS, placeFix, checkCall, argOk, normArg, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiTry, gongsiLine, ZONE_LIM, zoneLim, buildable };
+  /* (12/26 assistant-v2.js 에서 옮김 — v1·v2 공용 인자 읽기) 말에서 보유·거주 기간(개월): '2년 보유'·'3년 가지고'·'1년 6개월 보유'·'2년 거주'·'2년 살았' — 산 날짜(20xx년·20xx.)를 말한 문장의 보유는 쓰지 않음(날짜가 우선) */
+  function HOLD_RS(texts) {
+    const N = '(\\d+(?:\\.\\d+)?)\\s*년(?:\\s*(\\d{1,2})\\s*개월)?|(\\d{1,3})\\s*개월';
+    const HR = new RegExp('(?:' + N + ')\\s*(?:동안|간|째|정도)?\\s*(?:보유|가지고|갖고|소유|들고)'), RR = new RegExp('(?:' + N + ')\\s*(?:동안|간|째|정도)?\\s*(?:실\\s*)?(?:거주|살았|살고|살아|살면|살다)');
+    const mon = m => m[3] != null ? +m[3] : Math.round(+m[1] * 12) + (m[2] ? +m[2] : 0);
+    const DATE = /(?:19|20)\d{2}\s*(?:년|[.\-\/]\s*\d)/;
+    let hold = null, rs = null;
+    for (const x of texts || []) { const s = String(x || '');
+      if (hold == null) { const all = [...s.matchAll(new RegExp(HR.source, 'g'))], m = all[all.length - 1];   /* 같은 문장에 둘이면 마지막('7년 보유가 아니라 5년 보유' → 5년) */
+        if (m && !DATE.test(s)) hold = mon(m); else if (DATE.test(s) && /(샀|매수|취득|구입|산\s)/.test(s)) hold = -1; }
+      if (rs == null) { const all = [...s.matchAll(new RegExp(RR.source, 'g'))], m = all[all.length - 1]; if (m) rs = mon(m); }
+      if (hold != null && rs != null) break; }
+    return { hold: hold > 0 ? hold : null, rs };
+  }
+
+  const API = { TOOLS, NAMES, HOLD_RS, RULE_KINDS, placeFix, checkCall, argOk, normArg, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiTry, gongsiLine, ZONE_LIM, zoneLim, buildable };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ATOOLS = API;
 })(typeof window !== 'undefined' ? window : globalThis);
