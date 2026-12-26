@@ -317,7 +317,7 @@ body.bm .mwrap{background:#EEF1F4}
   /* ---------- 칸 크기 → 지도 비키기 ---------- */
   function sheetH() {
     const H = $('mwrap').clientHeight - Math.max(0, MT);
-    return SHEET === 'peek' ? 74 : SHEET === 'full' ? Math.round(H * 0.82) : Math.round(H * 0.5);
+    return SHEET === 'peek' ? 74 : SHEET === 'full' ? Math.round(H * 0.82) : Math.max(160, Math.min(Math.round(H * 0.5), H - 230));   // 반쯤 연 카드: 작은 폰(360×800)에서도 지도가 230px 넘게 보이게(위 거르기 줄이 두 줄인 땅 지도에서 186px까지 줄던 것)
   }
   let LAYK = '';
   function layout() {

@@ -24,17 +24,23 @@
    · 아파트: 미래가치 점수(2차 출시)를 기다리지 않음 — 시세가 먼저 보이고, 1차에는 미래가치 문구·점수가 결과에 없어야 함
    · 원룸·투룸 추가(11종) · 아파트가 아닌 종류가 아파트 지도로 열리면 '주변 아파트 · ○○ 거래 지도 아님' 안내가 있어야 함 */
 'use strict';
-/* 합치기 전 전체 시험(pr-test.yml: tools/*-test.js 를 5분 안에 하나씩)에서는 건너뜀 — 브라우저 160번·바깥 자료를 받는 긴 시험이라 직접 실행(또는 CAT_E2E=1)으로만 */
-if (process.env.CI && process.env.CAT_E2E !== '1') { console.log('카테고리 끝까지 시험: CI 에서는 건너뜀(직접 실행: node tools/category-e2e-test.js)'); process.exit(0); }
+/* 합치기 전 전체 시험(pr-test.yml: tools/*-test.js 를 5분 안에 하나씩)에서는 '한 벌'만(12/26): 11종 × 412×915 × 서울 강남구, 실패한 경우만 1번 다시(불러오기 지연 대비) — 약 1~2분.
+   전체(11종 × 화면 4 × 지역 4)는 20분쯤이라 직접 실행(또는 CAT_E2E=1)으로. CI 에 브라우저(playwright·chromium)가 없으면 건너뜀(워크플로는 그대로) */
+const CI_SMOKE = !!process.env.CI && process.env.CAT_E2E !== '1';
 const fs = require('fs'), path = require('path');
 let chromium;
-try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require(process.env.PLAYWRIGHT_PATH || '/opt/npm-tools/node_modules/playwright')); }
+try { ({ chromium } = require('playwright')); } catch (e) { try { ({ chromium } = require(process.env.PLAYWRIGHT_PATH || '/opt/npm-tools/node_modules/playwright')); } catch (e2) { chromium = null; } }
+if (!chromium || (CI_SMOKE && (() => { try { return !fs.existsSync(chromium.executablePath()); } catch (e) { return true; } })())) {
+  if (CI_SMOKE || process.env.CAT_SKIP_NOBROWSER === '1') { console.log('카테고리 끝까지 시험: 이 환경에 브라우저(playwright·chromium)가 없어 건너뜀 — 직접 실행: node tools/category-e2e-test.js'); process.exit(0); }
+  throw new Error('playwright 를 찾지 못했어요');
+}
 const L = require('./e2e/lib');
 const zlib = require('zlib'), TLX = require('../assets/trade-list.js'), CBX = require('../assets/comm-bldg.js');
 
 const OUT = process.env.CAT_OUT || '/tmp/cat-e2e';
 const arg = k => (process.argv.find(a => a.startsWith('--' + k + '=')) || '').slice(k.length + 3).split(',').filter(Boolean);
-const ONLY = arg('only'), VONLY = arg('views'), RONLY = arg('regions');
+const ONLY = CI_SMOKE ? [] : arg('only'), VONLY = CI_SMOKE ? ['412'] : arg('views'), RONLY = CI_SMOKE ? ['강남'] : arg('regions');
+const RETRY = CI_SMOKE ? 1 : Math.max(0, +(process.env.CAT_RETRY || (arg('retry')[0] || 0)) || 0);   // 실패한 경우만 다시(불러오기 지연 대비)
 const ALL_VIEWS = [{ w: 360, h: 800, m: true }, { w: 390, h: 844, m: true }, { w: 412, h: 915, m: true }, { w: 1280, h: 800, m: false }];
 const VIEWS = ALL_VIEWS.filter(v => !VONLY.length || VONLY.includes(String(v.w)));
 const ALL_REGIONS = [
@@ -200,19 +206,19 @@ const ORACLE = {
     const u = (J.units || []).find(x => x[0] === dong && x[1] === band); if (!u) return { why: `동·면적대 기록 없음(${dong} ${band})` };
     const m = /전세\s*(\d+)[\s\S]*?월세\s*(\d+)/.exec(row || ''), c0 = (hd.cells || [])[0];
     return { want: { nj: u[2], nw: u[3], band: u[1], dong: u[0] }, got: m ? { nj: +m[1], nw: +m[2], band: c0, dong: String(hd.h || '').replace(/\s*단독·다가구.*$/, '').trim() } : null, key: `${dong} ${band}` }; },
-  /* 토지: 표 한 줄의 칸을 하나씩 — 지목 · 일반 거래 건수 · ㎡당 가운데값(화면에 '자료 부족'이면 원자료도 값이 없어야) · 지분 거래 건수 + 읍·면·동 */
+  /* 토지: 표 한 줄의 칸을 하나씩 — 지목 · 일반 거래 건수 · 3.3㎡당 가운데값(원자료 ㎡당 × 3.3058, 화면 L.won 처럼 만 원 반올림)(화면에 '자료 부족'이면 원자료도 값이 없어야) · 지분 거래 건수 + 읍·면·동 */
   '토지': (W, q, txt, row, hd) => { const code = q.get('c'), emd = q.get('e');
     const J = fileJ(W, new RegExp('^data/land/' + code + '\\.json$')); if (!J) return { why: 'land 파일 없음' };
     const cells = hd.cells || []; if (cells.length < 4) return { why: `표 칸이 ${cells.length}개뿐(지목·건수·가운데값·지분 4칸이어야)` };
     const jm = cells[0], pj = J.e && J.e[emd] && J.e[emd].pj && J.e[emd].pj[jm]; if (!pj) return { why: `동·지목 기록 없음(${emd} ${jm})` };
     const where = String(hd.where || '').trim().split(/\s+/).pop();
-    return { want: { jm, n: pj[0], med: wonShown(pj[2]), share: pj[5], emd }, got: { jm: cells[0], n: numOf(cells[1]), med: wonOf(cells[2]), share: numOf(cells[3]), emd: where }, key: `${emd} ${jm}`, shown: cells.join(' | ') }; },
+    return { want: { jm, n: pj[0], med: wonShown(pj[2] == null ? null : pj[2] * 3.3058), share: pj[5], emd }, got: { jm: cells[0], n: numOf(cells[1]), med: wonOf(cells[2]), share: numOf(cells[3]), emd: where }, key: `${emd} ${jm}`, shown: cells.join(' | ') }; },
   /* 원룸·투룸: 화면 '월세 (보통)'·'전세 (보통)' 칸 = 원자료에서 따로 계산한 중간값(월세는 소수 첫째 자리, 전세는 만 원 반올림) + 머리의 지역
-     기간 = 자료가 덮는 마지막 계약일(min(파일 끝 달 말일, 받은 날 — 판 표시 'YYYY-MM-DD/…'))까지 최근 12개월, 날짜 단위(대표 2026-12-20 08:02 '통계가 있는 날짜로').
+     기간 = 자료가 덮는 마지막 계약일(min(파일 끝 달 말일 또는 그 달 실제 마지막 계약일 last, 받은 날 — 판 표시 'YYYY-MM-DD/…'))까지 최근 12개월, 날짜 단위(대표 2026-12-20 08:02 '통계가 있는 날짜로').
      시험은 날짜 창을 따로 셈(화면 코드 period-core 를 쓰지 않음) */
   '원룸·투룸': (W, q, txt, row, hd) => { const F = oneroomFiles(W, q), M = F.v || F.o || F.d; if (!M) return { why: 'rent/v·rent/o 파일 없음' };
     const D8 = d => +(String(d.getUTCFullYear()) + String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0'));
-    const ends = [F.v, F.o, F.d].filter(f => f && /^\d{6}$/.test(String(f.to))).map(f => { const m = /(\d{4})-(\d{2})-(\d{2})/.exec(String(f.v || '')), g = m ? +(m[1] + m[2] + m[3]) : 0, me = D8(new Date(Date.UTC(+String(f.to).slice(0, 4), +String(f.to).slice(4, 6), 0))); return g && g < me ? g : me; });
+    const ends = [F.v, F.o, F.d].filter(f => f && /^\d{6}$/.test(String(f.to))).map(f => { const m = /(\d{4})-(\d{2})-(\d{2})/.exec(String(f.v || '')), g = m ? +(m[1] + m[2] + m[3]) : 0, me0 = D8(new Date(Date.UTC(+String(f.to).slice(0, 4), +String(f.to).slice(4, 6), 0))), l = /^\d{8}$/.test(String(f.last || '')) && String(f.last).slice(0, 6) === String(f.to) ? +f.last : 0, me = l && l < me0 ? l : me0; return g && g < me ? g : me; });   // 끝 = 그 파일 실제 마지막 계약일(last, 같은 달일 때) — 화면 period-core coverEnd 와 같게(12/26)
     const end = Math.min(...ends), es = String(end), e = new Date(Date.UTC(+es.slice(0, 4), +es.slice(4, 6) - 1, +es.slice(6, 8)));
     const bk = new Date(Date.UTC(e.getUTCFullYear(), e.getUTCMonth() - 12, 1)); bk.setUTCDate(Math.min(e.getUTCDate(), new Date(Date.UTC(bk.getUTCFullYear(), bk.getUTCMonth() + 1, 0)).getUTCDate()) + 1);
     const e1 = new Date(e); e1.setUTCDate(e1.getUTCDate() + 1);
@@ -861,9 +867,11 @@ async function homeEntry(p, base, C) {
   if (!lo1.why && same(lo1.want, lo1.got)) bad.push('토지: 화면에 중앙값이 없는데(잡종지 65건) 합격');
   const lo2 = ORACLE['토지'](Wl, ql, '', '', { cells: ['잡종지', '65건', '자료 부족', '3건'], where: '서울 강남구 개포동' });
   if (same(lo2.want, lo2.got)) bad.push("토지: 원자료 중앙값이 있는데 화면 '자료 부족'이 합격");
-  const lo3 = ORACLE['토지'](Wl, ql, '', '', { cells: ['잡종지', '65건', '687만 원', '3건'], where: '서울 강남구 개포동' });
-  if (!same(lo3.want, lo3.got)) bad.push('토지: 정상 줄(65건 · 687만 원 · 지분 3건)이 불합격');
-  const lo4 = ORACLE['토지'](Wl, ql, '', '', { cells: ['잡종지', '65건', '688만 원', '3건'], where: '서울 강남구 개포동' });
+  const lo3 = ORACLE['토지'](Wl, ql, '', '', { cells: ['잡종지', '65건', '2,271만 원', '3건'], where: '서울 강남구 개포동' });
+  if (!same(lo3.want, lo3.got)) bad.push('토지: 정상 줄(65건 · 3.3㎡당 2,271만 원 · 지분 3건)이 불합격');
+  const lo3m = ORACLE['토지'](Wl, ql, '', '', { cells: ['잡종지', '65건', '687만 원', '3건'], where: '서울 강남구 개포동' });
+  if (same(lo3m.want, lo3m.got)) bad.push('토지: ㎡당 값(687만 원)을 3.3㎡당 칸에서 합격');
+  const lo4 = ORACLE['토지'](Wl, ql, '', '', { cells: ['잡종지', '65건', '2,272만 원', '3건'], where: '서울 강남구 개포동' });
   if (same(lo4.want, lo4.got)) bad.push('토지: 중앙값 1만 원 틀려도 합격');
   if (wonOf('687만 원') !== 6870000 || wonOf('1억 2,000만 원') !== 120000000 || wonOf('9,500원') !== 9500 || wonOf('자료 부족') !== null) bad.push('금액(원) 읽기');
   const pl = parseLoc('전세 · 경기도 수원시 권선구 권선동 1234-5 · 1999년 준공', { sd: /경기/, g: /수원/ });
@@ -891,11 +899,15 @@ async function homeEntry(p, base, C) {
       const p = await ctx.newPage(); const W = watchPage(p, base);
       const h = await homeEntry(p, base, C).catch(e => ({ ok: false, why: '홈 열기 실패: ' + e.message.slice(0, 80) }));
       for (const R of REGIONS) {
-        W.errs.length = 0; W.data.clear(); W.files.length = 0; W.raw.length = 0;
         let r;
-        try { r = await runFlow(p, W, base, C, R, v, h.ok ? h.url : ''); } catch (e) { r = { cat: C.cat, region: R.n, view: v.w + '×' + v.h, ok: false, steps: {}, why: ['시험 중 멈춤: ' + String(e.message).slice(0, 120)] }; }
-        r.steps['홈'] = h.ok ? '○' : '✗'; if (!h.ok) { r.why.unshift('홈: ' + h.why); r.ok = false; }
-        if (W.errs.length) { r.steps['오류'] = '✗'; r.why.push(...[...new Set(W.errs)].slice(0, 3)); r.ok = false; } else r.steps['오류'] = '○';
+        for (let t = 0; t <= RETRY; t++) {
+          W.errs.length = 0; W.data.clear(); W.files.length = 0; W.raw.length = 0;
+          try { r = await runFlow(p, W, base, C, R, v, h.ok ? h.url : ''); } catch (e) { r = { cat: C.cat, region: R.n, view: v.w + '×' + v.h, ok: false, steps: {}, why: ['시험 중 멈춤: ' + String(e.message).slice(0, 120)] }; }
+          r.steps['홈'] = h.ok ? '○' : '✗'; if (!h.ok) { r.why.unshift('홈: ' + h.why); r.ok = false; }
+          if (W.errs.length) { r.steps['오류'] = '✗'; r.why.push(...[...new Set(W.errs)].slice(0, 3)); r.ok = false; } else r.steps['오류'] = '○';
+          if (r.ok || !h.ok || t === RETRY) { if (t) r.note = (r.note ? r.note + ' · ' : '') + `다시 시도 ${t}번`; break; }
+          console.log(`다시 시도 ${C.cat} · ${R.n} · ${r.view} — ${(r.why || []).slice(0, 1).join('').slice(0, 80)}`);
+        }
         all.push(r);
         console.log(`${r.ok ? '통과' : '실패'} ${C.cat} · ${R.n} · ${r.view}${r.note ? ' (' + r.note + ')' : ''}${r.pick ? ' · ' + r.pick.slice(0, 40) : ''}${r.matched ? ' · 원자료 일치 ' + r.matched : ''}${r.oracle ? ' · 정답 ' + r.oracle : ''}${r.count ? ' · 개수 ' + r.count : ''}${r.series ? ' · 그래프 ' + r.series : ''}${r.center ? ' · 지도 가운데 ' + r.center : ''}${r.mapKind ? ' · 지도 ' + r.mapKind : ''}${r.mapMs != null ? ` · 지도 표시까지 ${(r.mapMs / 1000).toFixed(1)}초${r.mapMs > 20000 ? '(느림)' : ''}` : ''}${r.ok ? '' : '\n    ' + r.why.join('\n    ')}`);
       }
