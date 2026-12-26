@@ -1,0 +1,22 @@
+/* 대화 품질 보강(3회차 #612 8101565910 — 기준 밝힘·목적별 정리·이어 묻기) — asst-style dqFix: 빠진 칸만, 숫자는 넣지 않음 */
+const S = require('../assets/asst-style.js');
+let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console.log('FAIL', m, x === undefined ? '' : JSON.stringify(x).slice(0, 400)); } };
+const R = (tool, kind, sb) => [{ tool, args: kind ? { kind } : {}, r: { ok: true, tbl: sb ? { sort_basis: sb } : undefined } }];
+const digits = s => (String(s).replace(/3\.3㎡/g, '').match(/\d/g) || []).length;
+let d = S.dqFix('가 빌딩 50억 원이에요.', '시험구 꼬마빌딩 추천해줘', R('nonres_rank', 'building', '대지 3.3㎡당 낮은 순'), {});
+t(/기준으로 골랐어요/.test(d.text) && /목적이라면/.test(d.text) && d.quick && d.quick.length >= 3, '열린 질문: 기준·목적별·단추 채움', d);
+t(digits(d.text) === digits('가 빌딩 50억 원이에요.'), '숫자를 새로 넣지 않음', d.text);
+d = S.dqFix('실거주라면 역 가까운 곳, 투자라면 거래 많은 곳이에요. 대지 3.3㎡당 낮은 순 기준으로 골랐어요.', '시험구 아파트 추천해줘', R('region_rank', '', 'x'), {});
+t(d.added.indexOf('목적별') < 0 && d.added.indexOf('기준') < 0, '이미 있으면 덧붙이지 않음', d.added);
+d = S.dqFix('1위 가 단지예요.', '그중 1위랑 2위 비교해줘', R('region_rank', '', 'x'), {});
+t(d.added.indexOf('목적별') < 0 && d.added.indexOf('기준') < 0 && d.quick, '이어 묻기 턴은 기준·목적별 새로 넣지 않고 단추만', d.added);
+d = S.dqFix('어느 지역에서 볼까요?', '꼬마빌딩 추천', [], {});
+t(!d.added.length, '되묻기 턴은 그대로', d.added);
+d = S.dqFix('양도세는 1,000만 원이에요.', '양도세 얼마야', [{ tool: 'transfer_tax', args: {}, r: { ok: true } }], {});
+t(d.quick && d.quick.some(q => /다른 경우/.test(q[1])) && !/목적별로/.test(d.text), '계산 질문: 주제 단추만', d);
+d = S.dqFix('가 단지 5억이에요.', '시험구 아파트 시세', R('area_trades', 'apt'), { quick: [['~x', 'x']] });
+t(d.quick.length === 1 && d.quick[0][1] === 'x', '도구 단추가 있으면 그대로', d.quick);
+const AV = require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'assistant-v2.js'), 'utf8');
+t(/AS\.dqFix\(msg\.hy\.t, t, results/.test(AV), 'v2 답 후처리에 연결');
+t(/14-6\. 대화 품질/.test(S.sysLines().join('\n')), '서버 지시문 14-6');
+console.log(`v2-dq-r3: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
