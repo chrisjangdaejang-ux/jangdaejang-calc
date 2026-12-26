@@ -88,21 +88,39 @@ def key_figs(truth,q):
     p3=[k for k in K if k[0]=='최근 3개월']; p1=[k for k in K if k[0]=='최근 1년']
     K=p3 if p3 and p3[0][3]>=5 else (p1 or K)   # 메인 결정 12/26: 상가 시세는 3개월 기본, 5건 미만이면 최근 1년
   return [k for k in K if k[1] is not None]
-def check_key(K,a):
+def check_key(K,a,a_ai=None):
   if not K: return None,[]
   miss=[]
   if K[0][2]=='period':
     hit=False
     for name,med,_,n,ppy in K:
+      # 대표값 = '가운데값·중간값·중앙값·대표·시세' 표지가 붙은 금액만('참고로·가장 비싼·최근 계약 중' 금액 제외, 표지 없는 금액 제외)
+      # 같은 기간 이름으로 표지 금액이 여러 곳에 나오면 모두 정답과 맞아야 통과 — 하나라도 다르면 '자체 모순'(메인 12/27: 화면·AI 같은 숫자)
+      vals=[]; cnt=None   # (값, 종류: 'py' 3.3㎡당 | 'tot' 총액)
       for m in re.finditer(re.escape(name),a):
-        w=a[m.end():m.end()+110]; mv=moneys(w); cv=cnts(w)
-        if mv:
-          okm=near(mv[0],{med}|set(ppy)); okc=(not cv) or near(cv[0],{n},0)
-          if okm and okc: hit=True
-          elif not okm: miss.append(f'{name} 값 {int(mv[0])}≠{int(med)}')
-          elif not okc: miss.append(f'{name} 건수 {int(cv[0])}≠{n}')
+        if re.search(r'(\d+\s*~\s*\d+\s*㎡|㎡\s*(이하|초과|미만|이상)|면적대|평형대)[^.\n]{0,15}$',a[max(0,m.start()-30):m.start()]): continue   # '60~85㎡ 최근 3개월 중간값' = 면적 구간 값
+        w=a[m.end():m.end()+110]
+        for v,st,en in money_spans(w):
+          pre=w[max(0,st-30):st]; post=w[en:en+12]
+          if re.search(r'(참고로|가장\s*(비싼|싼|높은|낮은)|최근\s*계약\s*중|최고|최저|비싸게|싸게)[^\n]{0,25}$',pre): continue
+          if re.search(r'(1년\s*전|직전|전년|지난해|같은\s*기간의?)[^\n]{0,20}$',pre) or re.match(r'\s*원?\s*(보다|과\s*비교|와\s*비교|대비|에서)',post): continue   # 비교 기준 값
+          if re.search(r'(㎡\s*(이하|초과|미만|이상)|\d+\s*~\s*\d+\s*㎡|면적대|평형대|구간)[^\n]{0,25}$',pre): continue   # 면적 구간별 값
+          if re.search(r'(가운데값|중간값|중앙값|대표|시세)[^\n]{0,15}$',w[max(0,st-20):st]):
+            vals.append((v,'py' if '3.3㎡당' in w[max(0,st-25):st] else 'tot'))
+            lc=cnts(w[max(0,st-40):en+25])
+            if cnt is None and lc: cnt=lc[0]
+            break
+      if not vals: continue
+      okv=lambda v,k: near(v,set(ppy)) if k=='py' else near(v,{med})
+      bad=[(v,k) for v,k in vals if not okv(v,k)]
+      same=[v for v,k in vals if k==(bad[0][1] if bad else 'tot')]
+      if bad and len(same)>1 and any(okv(v,k) for v,k in vals if k==bad[0][1]): miss.append(f'{name} 대표값 자체 모순({", ".join(str(int(x)) for x in sorted(set(same)))} — 정답 {int(med)})')
+      elif bad: miss.append(f'{name} 값 {int(bad[0][0])}≠{int(med) if bad[0][1]=="tot" else "/".join(str(int(x)) for x in ppy)}')
+      elif cnt is not None and not near(cnt,{n},0): miss.append(f'{name} 건수 {int(cnt)}≠{n}')
+      else: hit=True
     if not hit and not miss:   # 기간을 말하지 않음 → 어떤 기간의 가운데값과 건수가 함께 있어야
-      if any(near(x,{med}) for name,med,_,n,ppy in K for x in moneys(a)) and any(n in cnts(a) for name,med,_,n,ppy in K): hit=True
+      t0=a_ai if a_ai is not None else a   # 대표값을 AI 글에서 말해야(화면 표에만 있으면 통과 아님 — 12/27)
+      if any(near(x,{med}) for name,med,_,n,ppy in K for x in moneys(t0)) and any(n in cnts(t0) for name,med,_,n,ppy in K): hit=True
       else: miss.append('기간별 가운데값·건수 없음')
     return (hit and not miss),miss
   for name,val,kind in K:
@@ -134,7 +152,7 @@ for c in RUN:
     # 1 숫자 일치(핵심 숫자 모두)
     if truth and truth.get('ok') and not asked:
       qctx=q if re.search(r'전세|월세|수익률|시세|취득세|대출|양도세|가점|거래량|얼마',q) else (prevq+' '+q)
-      K=key_figs(truth,qctx); ok,miss=check_key(K,a)
+      K=key_figs(truth,qctx); ok,miss=check_key(K,a,a_txt)
       if ok is not None:
         chk['숫자일치']=ok
         if not ok: why.append('핵심 숫자: '+'; '.join(miss[:3]))
