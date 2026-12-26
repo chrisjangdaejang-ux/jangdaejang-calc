@@ -49,6 +49,11 @@ const ran = (r, tool) => r.seen.filter(x => x[0] === tool);
   t(ran(r, 'budget_search')[0] && ran(r, 'budget_search')[0][1].min === 50000, '하한도 오차 없이: 30000 → 50000', r.seen);
   r = await go('대구 수성구 아파트 전세 보증금 2억 이하', [], [['budget_search', { region: '대구 수성구', kind: 'apt', deal: 'jeonse', max: 25000 }]]);
   t(ran(r, 'budget_search')[0] && ran(r, 'budget_search')[0][1].max === 20000, '전세 보증금 상한은 보증금 값(2억)으로', r.seen);
+  /* 예산 상한 가까운 순 */
+  r = await go('대구 수성구 빌라 1억 5천 이하 있어?', [], [['nonres_rank', { region: '대구 수성구', kind: 'villa', price_max: 15000, metric: 'lo' }]]);
+  t(ran(r, 'nonres_rank')[0] && ran(r, 'nonres_rank')[0][1].metric === 'hi', '상한만 말하면 상한에 가까운 순(lo → hi)', r.seen);
+  r = await go('대구 수성구 빌라 1억 5천 이하 제일 싼 곳', [], [['nonres_rank', { region: '대구 수성구', kind: 'villa', price_max: 15000, metric: 'lo' }]]);
+  t(ran(r, 'nonres_rank')[0] && ran(r, 'nonres_rank')[0][1].metric === 'lo', "'제일 싼'을 물으면 낮은 순 그대로", r.seen);
   /* 장소 근처 */
   r = await go('경북대 근처 가장 비싼 아파트', [], [['region_rank', { region: '대구', metric: 'hi' }]]);
   t(!ran(r, 'region_rank').length && r.out.some(o => o.why === 'near_scope') && !r.tbl, '대학 근처 + 지역 전체 순위 → 막고 표 없음', r.out);

@@ -298,6 +298,8 @@
       /* 단지 찾기에 지역이 비었으면 사용자가 가장 최근 말한 지역을 넣음(평가 2회차 d14 — 제주시 단지를 이름만으로 찾아 서울 목동 단지로) */
       if (name === 'danji_find' && !args.region && E.sggList) { const cx = { sgg: E.sggList || [], sido: E.sidoList || [] }, u0 = uSents.map(x => G0.extract(fx(x), cx)).find(e => e && (e.region || e.sido));
         if (u0) args.region = u0.region ? `${u0.region.sido || ''} ${u0.region.name || ''}`.trim() : String(u0.sido || ''); }
+      /* 예산 상한에 가까운 순(12/26 운영 v2 '김천 빌라 1억 5천 이하 있어?' — 낮은 순 800만·1,750만 원 거래만 보여 주던 것): 상한만 말하고 '싼·저렴·최저'를 묻지 않았으면 상한 안에서 높은 순(= 상한에 가까운 순) */
+      if (/^(nonres_rank|region_rank)$/.test(name) && args.price_max != null && args.price_min == null && (args.metric === 'lo' || args.metric == null) && !uSents.slice(0, 2).some(x => /(싼|싸게|저렴|최저|낮은|제일\s*작은|가장\s*작은)/.test(x))) args.metric = 'hi';
       /* ④ 부동산 종류와 거래 종류는 따로(ChatGPT #612 07:36Z m02 — '수성구 빌라' 다음 '전세는?'에 아파트 전세 순위(nonres_rank kind=jeonse)로 11~14억):
          사용자가 가장 최근에 말한 부동산 종류(빌라·오피스텔·단독·상가·건물·토지·공장·아파트)와 도구가 볼 종류가 다르면 계산하지 않고 다시 고르게 */
       { const ptOf = TYPE_OF[name], pt = typeof ptOf === 'function' ? ptOf(args) : ptOf;
