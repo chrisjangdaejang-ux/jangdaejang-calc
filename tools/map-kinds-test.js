@@ -132,6 +132,8 @@ check('보통 단지는 u.old 없음', 'old' in K.aptU('11680', '청담동', 'A'
 has('오래된 단지: 말풍선·목록·카드에 마지막 거래 + 날짜', /b\.u && b\.u\.old\) return \{ main, old: C\.eokShort\(b\.u\.old\.amt\)[\s\S]*b\.u && b\.u\.old \? `\$\{C\.eokShort[\s\S]*최근 3년 실거래가 없어요<small>참고: 마지막 거래[\s\S]*최근 3년 동안 이 평형 거래가 없어요/);
 has('휴대폰: 종류 카드도 가린 건물 말풍선을 카드 위로(reveal)', /showSheet\(\);\n  if \(!it\.zone\) reveal\(it\.lat, it\.lng\);/);
 has('카드 높이·위 칸이 바뀌어도 고른 건물 말풍선을 다시 보이는 자리로', /else if \(KSEL && !KSEL\.zone\) reveal\(KSEL\.lat, KSEL\.lng\)/);
+has('고른 말풍선이 예전 거래(na)여도 고른 색 바탕(흰 바탕에 흰 글자 막기)', /\.jm-b\.dj\.na\.sel\{background:var\(--brand\)[\s\S]*\.jm-b\.dj\.kd\.na\.sel\{background:var\(--kc/);
+has('빌라 건물 예전 값 말풍선은 \'거래\'(동 요약은 \'기준\')', /x\.kv\.at \+ \(x\.d\.bld \? ' 거래' : ' 기준'\)/);
 has('한 건씩 목록이 비면 범위를 밝히고 마지막 시세를 날짜와 함께', /function kdEmpty\(it, deal, src\)[\s\S]*참고로 마지막/);
 has('카드: 첫 표(최근 실거래) 먼저 — 학군·역·버스·관리비·시설·전세가율은 표가 뜬 뒤', /const extras = \(\) => \{ if \(exOn[\s\S]*setTimeout\(extras, 2500\);\n  cardTrades\(d, b, extras\);/);
 check('종류 화면 문구에 실시간 없음', /실시간/.test(fs.readFileSync(path.join(__dirname, '../assets/map-kinds.js'), 'utf8')), false);

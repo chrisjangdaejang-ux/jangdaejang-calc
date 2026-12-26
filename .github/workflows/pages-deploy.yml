@@ -1,0 +1,65 @@
+name: 사이트 자동 배포
+# 대표 2026-12-26 09:01 '일을 효율적으로 하기 위해 불필요한 절차 다 고쳐' — PR 마다 sw.js 캐시 번호(V)·?v= 번호를 손으로 올리던 일(PR 끼리 충돌 → CI 다시 20분)을 없앰.
+# main 에 합쳐지면: ① tools/pages-stamp.js 가 올릴 폴더에서만 ?v= 를 파일 내용 해시로, sw.js V 를 (내용이 바뀌었을 때만) 운영+1 로 → ② GitHub Pages 로 배포 → ③ 운영 sw.js 가 새 V 인지 확인.
+# 저장소 파일은 바꾸지 않아요(자동 커밋 없음 → 무한 반복 없음).
+# 켜는 조건: 저장소 설정 Pages 의 Source 가 'GitHub Actions' 일 때만 배포해요. 아직 'Deploy from a branch' 면 아무것도 하지 않고 끝나요(기존 자동 배포가 그대로 함).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      on: ${{ steps.mode.outputs.on }}
+    steps:
+      - name: 배포 방식 확인(GitHub Actions 일 때만)
+        id: mode
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bt=$(gh api "repos/${GITHUB_REPOSITORY}/pages" --jq '.build_type' 2>/dev/null || echo '?')
+          echo "Pages 배포 방식: $bt"
+          if [ "$bt" = "workflow" ]; then echo "on=1" >> "$GITHUB_OUTPUT"; else echo "on=0" >> "$GITHUB_OUTPUT"; echo "- 사이트 자동 배포: 저장소 설정 Pages Source 가 아직 'Deploy from a branch'($bt) — 기존 배포가 그대로 해요(이 실행은 건너뜀)" >> "$GITHUB_STEP_SUMMARY"; fi
+  deploy:
+    needs: check
+    if: needs.check.outputs.on == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.dep.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 캐시 번호 자동 매기기(올릴 폴더에서만)
+        run: node tools/pages-stamp.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - name: 배포
+        id: dep
+        uses: actions/deploy-pages@v4
+      - name: 운영 sw.js 확인(새 V 가 보일 때까지 최대 약 3분)
+        run: |
+          want=$(grep -oE "const V = 'jdj-v[0-9]+'" sw.js | head -1)
+          for i in $(seq 1 18); do
+            got=$(curl -s "https://chrisjangdaejang-ux.github.io/jangdaejang-calc/sw.js?b=$(date +%s%N)" | grep -oE "const V = 'jdj-v[0-9]+'" | head -1)
+            [ "$got" = "$want" ] && { echo "운영 sw.js: $got"; echo "- 운영 sw.js 확인: $got" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+            sleep 10
+          done
+          echo "::error::운영 sw.js 가 새 판이 아니에요(기대 $want, 지금 ${got:-응답 없음})"; exit 1
