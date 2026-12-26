@@ -2,7 +2,7 @@
    국토교통부 실거래 원자료에는 단지 이름이 없는 건물이 '역삼동 000-0 업무시설 (홍길동)'처럼 '지번 + 용도 (건축주 이름)'으로 들어오는 일이 있어요.
    이름이 '동·리 지번 용도' 꼴이고 괄호 안이 한글 2~4자(사람 이름처럼 보임, '외 1인' 포함)일 때만 괄호를 뺍니다.
    '(가동)'·'(별관)'·'(상가)' 같은 건물 구분과 회사 이름('…개발'·'…건설'·'…신탁')은 그대로 둡니다. 원자료(공개 파일)는 바꾸지 않고 화면에 쓰기 직전에만 정리해요.
-   브라우저: 공개 자료(jangdaejang-data/data/…) JSON 을 읽을 때 한 번에 정리(Response.json) — 화면마다 따로 고치지 않아도 같은 이름이 나옴.
+   브라우저: 공개 자료(JB.DATA + data/…) JSON 을 읽을 때 한 번에 정리(Response.json) — 화면마다 따로 고치지 않아도 같은 이름이 나옴.
    tools/nm-tidy-test.js 가 전국 표본(가린 것·둔 것)을 확인합니다. */
 (function (root) {
   'use strict';
@@ -22,7 +22,8 @@
     for (var k in o) { if (!Object.prototype.hasOwnProperty.call(o, k)) continue; var w = o[k]; if (typeof w === 'string') { if (w.indexOf('(') >= 0) o[k] = tidyName(w); } else if (w && typeof w === 'object') tidyDoc(w, depth + 1); }
     return o;
   }
-  var DATA_URL = /\/jangdaejang-data\/data\//;
+  var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
+  var DATA_URL = { test: function (u) { try { return String(u || '').indexOf(new URL(JB.DATA + 'data/', root && root.location ? root.location.href : 'https://x.invalid/').href) === 0; } catch (e) { return false; } } };   // 공개 자료 주소(JB.DATA)만
   var API = { tidyName: tidyName, tidyDoc: tidyDoc, NM_RE: NM_RE, KEEP: KEEP, DATA_URL: DATA_URL };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   if (root) {

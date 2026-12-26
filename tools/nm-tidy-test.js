@@ -35,12 +35,12 @@ t(/T\.tidyDoc\(j\)/.test(read('assets/trade-list.js')), 'trade-list 연도 묶�
   /* 브라우저 Response.json 고리: 공개 자료 주소만 정리 */
   if (typeof Response === 'function') {
     delete require.cache[require.resolve('../assets/nm-tidy.js')];
-    global.window = global; require('../assets/nm-tidy.js');
+    global.window = global; global.location = new URL('https://chrisjangdaejang-ux.github.io/jangdaejang-calc/map/'); require('../assets/nm-tidy.js');   // 예전 주소(github.io) 화면에서 읽는 것처럼
     const mk = (u, body) => { const r = new Response(JSON.stringify(body)); Object.defineProperty(r, 'url', { value: u }); return r; };
-    const a = await mk('https://x.github.io/jangdaejang-data/data/offi/00000.json', { n: '가나동 9999-9 업무시설 (홍길동)' }).json();
+    const a = await mk('https://chrisjangdaejang-ux.github.io/jangdaejang-data/data/offi/00000.json', { n: '가나동 9999-9 업무시설 (홍길동)' }).json();
     const b = await mk('https://x.example/other.json', { n: '가나동 9999-9 업무시설 (홍길동)' }).json();
     t(a.n === '가나동 9999-9 업무시설' && b.n === '가나동 9999-9 업무시설 (홍길동)', 'Response.json: 공개 자료만 정리', [a, b]);
-    delete global.window;
+    delete global.window; delete global.location;
   }
   console.log(`nm-tidy: ${ok} ok, ${bad} fail`);
   if (bad) process.exit(1);

@@ -73,10 +73,11 @@ const kDate = d => `${+d.slice(0, 4)}년 ${+d.slice(4, 6)}월 ${+d.slice(6)}일`
   { const I = FX['tx/land/47750'], tto = String(I.to), f1 = TL.periodFrom(tto, 12);
     const L = Object.values(FX['txrows/land/47750']).flat().map(r => ({ d: String(r[0]), j: r[3], a: r[5], p: r[6], dir: r[7] & 1, sh: r[7] & 2 })).filter(r => r.a > 0 && r.p > 0 && r.d >= f1 && r.d <= tto);
     const by = {}; L.forEach(r => (by[r.j] = by[r.j] || []).push(r)); const j0 = Object.keys(by).sort((a, b) => by[b].length - by[a].length)[0];
-    const ns = by[j0].filter(r => !r.sh), m = medLo(ns.map(r => r.p / r.a)) * 3.3058;
+    const ns = by[j0], m = medLo(ns.map(r => r.p / r.a)) * 3.3058;
     const pywL = x => { if (x >= 10) return won(x).replace(/^(\d+)억/, '$1억'); let mm = Math.floor(x), c = Math.round((x - mm) * 10); if (c === 10) { mm++; c = 0; } return `${mm ? mm + '만' : ''}${c ? (mm ? ' ' : '') + c + '천' : ''} 원`; };
     t('청송군 토지: 최근 1년(실제 날짜) 지목별 가운데 값', A && A.kind === 'kind_land' && A.card.head.includes(`최근 1년(${kDate(f1)}~${kDate(tto)} 계약)`) && !/2023년/.test(A.card.head), A && A.card.head);
-    t('청송군 토지: 가장 많은 지목 3.3㎡당 가운데 값 = 표본(지분 제외·직거래 포함)', A.card.ex.includes(`${j0}(지목) 최근 1년 3.3㎡당 가운데 값은 ${pywL(m)}`) && A.card.ex.includes(`${by[j0].length.toLocaleString('ko-KR')}건(직거래 ${by[j0].filter(r => r.dir).length.toLocaleString('ko-KR')}건 포함)`), [A.card.ex, j0, pywL(m), by[j0].length]);
+    { const dn = by[j0].filter(r => r.dir).length, sn = by[j0].filter(r => r.sh).length, inc = [dn ? `직거래 ${dn.toLocaleString('ko-KR')}건` : '', sn ? `지분 ${sn.toLocaleString('ko-KR')}건` : ''].filter(Boolean).join(' · ');
+      t('청송군 토지: 가장 많은 지목 3.3㎡당 가운데 값 = 표본(지분 포함 — 산 몫 면적 · 직거래 포함, 대표 12/26 08:18)', A.card.ex.includes(`${j0}(지목) 최근 1년 3.3㎡당 가운데 값은 ${pywL(m)}`) && A.card.ex.includes(`${by[j0].length.toLocaleString('ko-KR')}건${inc ? `(${inc} 포함)` : ''}`) && !/지분 거래 \d+건을 뺀/.test(A.card.ex), [A.card.ex, j0, pywL(m), by[j0].length, inc]); }
     t('청송군 토지: 최근 거래 5건 표 + 더 보기(토지 공용 목록)', A.card.trades[0] && A.card.trades[0].rows.length === 5 && /^trades\/\?k=land&g=47750/.test(A.links[0].href) && A.card.rows.length === 5, A.card.trades[0] && A.card.trades[0].cap);
     t('청송군 토지: "0만 원" 없음', !/(^|[^\d,])0만 원/.test(JSON.stringify(A.card))); }
   A = await ask('울릉군 토지 전(밭) 평당 얼마야');
