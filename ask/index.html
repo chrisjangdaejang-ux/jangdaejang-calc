@@ -191,6 +191,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
 const M = window.JDJ_MINE, A = window.JDJ_ASK_CORE, P = window.JDJ_PRICE, PL = window.JDJ_PLAIN, $ = id => document.getElementById(id);
 const DATA = JB.DATA + 'data/';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const manK = v => { v = Math.round(+v || 0); const e = Math.floor(Math.abs(v) / 10000), r = Math.abs(v) % 10000; return (v < 0 ? '-' : '') + (e ? e.toLocaleString('ko-KR') + '억' + (r ? ' ' + r.toLocaleString('ko-KR') + '만' : '') : r.toLocaleString('ko-KR') + '만'); };   // 3.3㎡당 만 원 → '1억 2,999만'(1억 넘으면 억 단위, 사용자 점검 12/26)
 const NA = '<span class="na">자료 없음</span>';
 const COL = ['#4338CA', '#F26B1D', '#14A06B'];
 const Q = new URLSearchParams(location.search);
@@ -414,10 +415,10 @@ function rowsOf(items){
   add({ grp: '단지 · 가격' });
   add({ l: '입주년도', h: '건축물대장·K-apt의 사용승인(준공) 연도예요. 연차는 올해 기준이에요.', v: items.map(x => { const t = A.ageText(x.by, Y); return t ? t.replace(/\((.+)\)/, '<small>$1</small>') : NA; }) });
   add({ l: '세대수', h: '단지 전체 세대수(K-apt)예요. 세대수가 많을수록 거래가 많고 시세 확인이 쉬운 편이에요.', v: items.map(x => x.hh ? `${x.hh.toLocaleString()}세대${x.hh >= 1000 ? '<small>대단지</small>' : ''}` : NA), n: items.map(x => x.hh), d: 1 });
-  add({ l: '평당가', h: '3.3㎡당 가격이에요. 그 달까지 3개월 매매 실거래 평당가의 중간값이에요.', v: items.map(x => x.ppy ? `${x.ppy.v.toLocaleString()}만원<small>${esc(A.ymText(x.ppy.at))} 기준</small>` : NA) });
-  add({ l: '최근 시세', h: '최근 3개월 매매 실거래 평당가 중간값 × 이 평형 전용면적이에요.', v: items.map(x => x.price ? `<b>${M.won(x.price.v)}</b><small>${esc(A.ymText(x.price.at))} 기준${x.price.stale ? ' · 이후 거래 없음' : ''}</small>` : NA) });
+  add({ l: '3.3㎡당 가격', h: '3.3㎡당 가격이에요. 그 달까지 3개월 매매 실거래 3.3㎡당 가격의 중간값이에요.', v: items.map(x => x.ppy ? `${manK(x.ppy.v)} 원<small>${esc(A.ymText(x.ppy.at))} 기준</small>` : NA) });
+  add({ l: '최근 시세', h: '최근 3개월 매매 실거래 3.3㎡당 가격 중간값 × 이 평형 전용면적이에요.', v: items.map(x => x.price ? `<b>${M.won(x.price.v)}</b><small>${esc(A.ymText(x.price.at))} 기준${x.price.stale ? ' · 이후 거래 없음' : ''}</small>` : NA) });
   add({ l: '실거래 평균', h: '최근 3개월(거래가 없으면 1년) 신고된 매매 금액의 단순 평균이에요(직거래 포함). 시세와 계산 방법이 달라 값이 다를 수 있어요.', v: items.map(x => x.avg ? `${M.won(x.avg.v)}<small>${esc(A.ymText(x.avg.from))}~${esc(A.ymText(x.avg.to))} ${x.avg.n}건</small>` : NA) });
-  add({ l: '구 대비 평당가', h: '같은 구(시) 모든 아파트의 3개월 실거래 평당가 중간값과 비교했어요.', v: items.map(x => { const p = x.gu ? A.pctDiff(x.gu.diff) : null; return p ? (p.same ? '비슷해요' : `${p.p}% ${p.up ? '높아요' : '낮아요'}`) + `<small>${esc(x.gu.name)} 대비</small>` : NA; }) });
+  add({ l: '구 대비 3.3㎡당 가격', h: '같은 구(시) 모든 아파트의 3개월 실거래 3.3㎡당 가격 중간값과 비교했어요.', v: items.map(x => { const p = x.gu ? A.pctDiff(x.gu.diff) : null; return p ? (p.same ? '비슷해요' : `${p.p}% ${p.up ? '높아요' : '낮아요'}`) + `<small>${esc(x.gu.name)} 대비</small>` : NA; }) });
   add({ l: '전세가율', h: '전세 시세 ÷ 매매 시세예요. 높을수록 매매가와 전세가 차이가 작아요.', v: items.map(x => x.jeon ? `${Math.round(x.jeon.jr * 100)}%${x.jeon.at ? `<small>${esc(A.ymText(x.jeon.at))} 기준</small>` : ''}` : NA) });
   add({ l: '매매전세갭', h: '매매 시세 − 전세 시세예요. 전세를 끼고 살 때 필요한 돈에 가까워요(세금·중개보수 제외). 적을수록 적은 돈으로 살 수 있어요.', v: items.map(x => x.jeon && x.jeon.gap != null ? `${M.won(x.jeon.gap)}<small>매매 ${M.won(x.jeon.sale)} − 전세 ${M.won(x.jeon.jeonse)}</small>` : NA), n: items.map(x => x.jeon && x.jeon.gap != null ? x.jeon.gap : null), d: -1 });
   add({ l: '거래 회전율', h: '최근 1년 매매 건수(모든 평형, 직거래 포함) ÷ 세대수예요. 높을수록 사고팔기가 활발한 단지예요.', v: items.map(x => x.turn ? `${(x.turn.r * 100).toFixed(1)}%<small>1년 ${x.turn.n}건 ÷ ${x.turn.hh.toLocaleString()}세대</small>` : NA), n: items.map(x => x.turn ? Math.round(x.turn.r * 1000) : null), d: 1 });

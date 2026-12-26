@@ -310,15 +310,16 @@ const sz = (k, r) => { const m = slim(r).length; if (m > 6000) big.push([k, m]);
     check('학군: 단지가 없으면 되물음', !sn.ok && sn.need[0] === 'danji'); sz('school_info', sc); }
 
   /* 15. 매물 가격 확인 = 화면 evalApt 가 부르는 check-core aptEval(같은 함수) — 같은 구 단지 파일(실제 공개 자료 일부) */
-  { const CKc = require('../assets/check-core.js'), Mc = require('../assets/mine-core.js'), PF = JSON.parse(fs.readFileSync(W('tools/fixtures/dong-search/price-11350.json'), 'utf8'));
+  { const CKc = require('../assets/check-core.js'), Mc = require('../assets/mine-core.js'), PSc = require('../assets/price-sheet.js'), PF = JSON.parse(fs.readFileSync(W('tools/fixtures/dong-search/price-11350.json'), 'utf8'));
     const EC = Object.assign({}, E, { M: Mc, months: PF.months, loadUnits: async () => PF.units });
     const hs = fs.readFileSync(W('check/index.html'), 'utf8');
     check('매물 가격 확인 화면이 check-core aptEval 을 부름(비교 흐름 한 곳)', /CK\.aptEval\(\{ M, bands: bs, units: S\.units/.test(hs) && !/const ownAll = pick\(row\)/.test(hs));
+    check('매물 가격 확인 화면이 같은 날짜 기준(toD·withRecent)을 넘김', /toD: P\.sggLast \? P\.sggLast\(d\.code, S\.units\) : '', withRecent: P\.withRecent/.test(hs));
     bad = []; cnt = 0;
     for (const [apt, price, area, floor] of [['청암2단지', 48000, 49.8, 10], ['청암2단지', 55000, 0, 0], ['은빛1단지', 45000, 49.8, 3], ['벽산', 40000, 0, 12], ['두산', 52000, 0, 0]]) {
       const bands = PF.units.filter(u => u[2] === apt).sort((x, y) => x[4] - y[4]); if (!bands.length) continue; const dj = { code: bands[0][0], dong: bands[0][1], apt, jibun: String(bands[0][8] || '') };
       const r = await AT.run({ id: 'x', tool: 'price_check', args: Object.assign({ danji: dj, price }, area ? { area } : {}, floor ? { floor } : {}) }, EC); cnt++; sz('price_check', r);
-      const to = String(PF.months[PF.months.length - 1]), X = CKc.aptEval({ M: Mc, bands: bands.filter(u => String(u[8] || '') === dj.jibun), units: PF.units, band: bands[0][3], area: area || 0, shownArea: area ? 0 : +bands[0][4], months: PF.months, to, price, kind: 'sale', floor: floor || null, word: '' });
+      const to = String(PF.months[PF.months.length - 1]), X = CKc.aptEval({ M: Mc, bands: bands.filter(u => String(u[8] || '') === dj.jibun), units: PF.units, band: bands[0][3], area: area || 0, shownArea: area ? 0 : +bands[0][4], months: PF.months, to, toD: PSc.sggLast(dj.code, PF.units), withRecent: PSc.withRecent, price, kind: 'sale', floor: floor || null, word: '' });   // 화면 evalApt 와 같은 날짜 기준(시·군·구 마지막 계약일 · 이번 달 신고분 — 12/26)
       if (!r.ok || !X || !X.r || r.value.base !== X.r.base || r.value.n !== X.r.n || r.value.verdict !== CKc.diffWord(X.r.diff, '최근 거래').text) bad.push({ apt, price, tool: r.ok ? [r.value.base, r.value.n] : r.why, page: X && X.r ? [X.r.base, X.r.n] : null });
     }
     check(`매물 가격 확인 ${cnt}개: 도구 = 화면 aptEval(비교 기준가·건수·큰 문장 글자)`, cnt >= 3 && !bad.length, bad.slice(0, 3));

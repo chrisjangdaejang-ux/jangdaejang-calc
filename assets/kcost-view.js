@@ -28,41 +28,43 @@
     return { t: r[0], c: r[1], i: r[2], l: r[3], ym: r[4], area: r[5], big: r[6] || [], nm: r[7] || '', code: String(key).split('|')[0] };
   }
   /* 면적(전용 ㎡)을 넣으면 한 달 어림 — 면적을 모르면 84㎡ 로 */
+  /* 대표 12/26 13:03: 3.3㎡당으로(㎡당 × 3.3058, 원 단위는 백 원 단위 반올림 — assets/unit-py.js wonText 와 같은 규칙), K-apt 공식 ㎡당은 괄호 */
+  const py = w => { const v = Math.round((+w || 0) * 3.3058 / 100) * 100; return v >= 1e4 ? `${Math.floor(v / 1e4).toLocaleString('ko-KR')}만${v % 1e4 ? ' ' + (v % 1e4).toLocaleString('ko-KR') : ''}원` : `${v.toLocaleString('ko-KR')}원`; };
   function est(o, area) { const a = +area > 10 && +area < 400 ? +area : 84; return { a: Math.round(a), w: o.t * a, l: o.l ? o.l * a : null }; }
   /* 구 가운데값과 비교 → '○○구 단지 가운데값보다 12% 높아요' | '' (단지 5곳 이상일 때만) */
   function cmp(o, F, gu) {
     const g = F && F.g && F.g[o.code]; if (!g || g[1] < 5 || !(g[0] > 0)) return null;
     const p = Math.round((o.t / g[0] - 1) * 100);
-    return { med: g[0], n: g[1], p, t: Math.abs(p) < 5 ? `${gu || '이 지역'} 단지 가운데값(㎡당 ${n0(g[0])}원)과 비슷해요` : `${gu || '이 지역'} 단지 가운데값(㎡당 ${n0(g[0])}원)보다 ${Math.abs(p)}% ${p > 0 ? '높아요' : '낮아요'}` };
+    return { med: g[0], n: g[1], p, t: Math.abs(p) < 5 ? `${gu || '이 지역'} 단지 가운데값(3.3㎡당 ${py(g[0])})과 비슷해요` : `${gu || '이 지역'} 단지 가운데값(3.3㎡당 ${py(g[0])})보다 ${Math.abs(p)}% ${p > 0 ? '높아요' : '낮아요'}` };
   }
   const winter = ym => /(11|12|01|02|03)$/.test(String(ym || ''));
   /* 카드 한 줄: { v: '전용 84㎡ 월 약 23만 원', s: '㎡당 2,750원 · 2026년 10월 · K-apt' } */
   function line(o, area) {
     if (!o) return null;
     const e = est(o, area);
-    return { v: `전용 ${e.a}㎡ 월 약 ${manWon(e.w)}`, s: `㎡당 ${n0(o.t)}원 · ${ymKo(o.ym)} 부과분 · 단지 평균` };
+    return { v: `전용 ${e.a}㎡ 월 약 ${manWon(e.w)}`, s: `3.3㎡당 ${py(o.t)}(㎡당 ${n0(o.t)}원) · ${ymKo(o.ym)} 부과분 · 단지 평균` };
   }
   /* 더 보기(접기) 안쪽 */
   function html(o, F, area, gu) {
     if (!o) return '';
     const e = est(o, area), c = cmp(o, F, gu);
     const rows = [
-      ['공용 관리비(㎡당)', `${n0(o.c)}원`, '인건비·청소·경비·승강기 등 단지 전체가 함께 내는 몫'],
-      ['개별 사용료(㎡당)', `${n0(o.i)}원`, '난방·전기·수도·가스 등 쓴 만큼'],
+      ['공용 관리비(3.3㎡당)', `${py(o.c)}(㎡당 ${n0(o.c)}원)`, '인건비·청소·경비·승강기 등 단지 전체가 함께 내는 몫'],
+      ['개별 사용료(3.3㎡당)', `${py(o.i)}(㎡당 ${n0(o.i)}원)`, '난방·전기·수도·가스 등 쓴 만큼'],
     ];
-    if (o.l) rows.push(['장기수선충당금(㎡당)', `${n0(o.l)}원`, `전용 ${e.a}㎡면 월 약 ${manWon(e.l)} — 관리비와 따로 쌓는 큰 수리 대비 돈(세입자가 냈으면 이사 갈 때 집주인에게 돌려받아요)`]);
+    if (o.l) rows.push(['장기수선충당금(3.3㎡당)', `${py(o.l)}(㎡당 ${n0(o.l)}원)`, `전용 ${e.a}㎡면 월 약 ${manWon(e.l)} — 관리비와 따로 쌓는 큰 수리 대비 돈(세입자가 냈으면 이사 갈 때 집주인에게 돌려받아요)`]);
     if (c) rows.push(['같은 지역과 비교', c.p > 0 ? `+${c.p}%` : `${c.p}%`, c.t]);
-    const big = (o.big || []).map(b => `${esc(b[0])} ${n0(b[1])}원`).join(' · ');
+    const big = (o.big || []).map(b => `${esc(b[0])} ${py(b[1])}`).join(' · ');
     return `<dl class="jkc">${rows.map(r => `<div><dt>${esc(r[0])}</dt><dd><b>${esc(r[1])}</b><small>${esc(r[2])}</small></dd></div>`).join('')}</dl>`
-      + (big ? `<p class="jkc-big">가장 큰 항목(㎡당): ${big}</p>` : '')
+      + (big ? `<p class="jkc-big">가장 큰 항목(3.3㎡당): ${big}</p>` : '')
       + `<p class="jkc-src">출처: ${esc((F && F.src) || '국토교통부 공동주택관리정보시스템(K-apt)')} · ${esc(ymKo(o.ym))} 부과분. 단지 전체 금액 ÷ 전용면적 합이라 집마다 면적·사용량에 따라 달라요.${winter(o.ym) ? ' 겨울 달은 난방비 때문에 더 나와요.' : ' 겨울(11~3월)엔 난방비로 더 나와요.'}</p>`;
   }
   /* 비서 한 문단 */
   function say(o, F, area, apt, gu) {
     const e = est(o, area), c = cmp(o, F, gu);
-    return `${apt || o.nm} 관리비는 ${ymKo(o.ym)} 부과분 기준 전용 ㎡당 월 ${n0(o.t)}원이에요(공용 관리비 ${n0(o.c)}원 + 개별 사용료 ${n0(o.i)}원). `
+    return `${apt || o.nm} 관리비는 ${ymKo(o.ym)} 부과분 기준 전용 3.3㎡당 월 ${py(o.t)}(㎡당 ${n0(o.t)}원)이에요(공용 관리비 ${py(o.c)} + 개별 사용료 ${py(o.i)}, 3.3㎡당). `
       + `전용 ${e.a}㎡면 한 달 약 ${manWon(e.w)} 정도예요.`
-      + (o.l ? ` 이와 별도로 장기수선충당금이 ㎡당 ${n0(o.l)}원(전용 ${e.a}㎡ 월 약 ${manWon(e.l)}) 쌓여요.` : '')
+      + (o.l ? ` 이와 별도로 장기수선충당금이 3.3㎡당 ${py(o.l)}(전용 ${e.a}㎡ 월 약 ${manWon(e.l)}) 쌓여요.` : '')
       + (c ? ` ${c.t}.` : '')
       + ` 단지 전체 금액을 면적으로 나눈 평균이라 집마다 다르고, ${winter(o.ym) ? '이 달은 겨울이라 난방비가 들어 있어요' : '겨울엔 난방비로 더 나와요'}.`;
   }

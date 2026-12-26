@@ -23,7 +23,7 @@
     { id: 'mine', t: '아파트 단지 시세·실거래', d: '단지를 고르면 평형별 최근 거래가·시세 흐름·전세가', k: ['apt'], tp: 'price', u: '단지', src: MOLIT, dt: 'tr:apt_trade', go: 'mine/', tags: '단지 시세 매매가 실거래가 아파트값' },
     { id: 'aptlist', t: '지역별 아파트 실거래가 목록', d: '시·군·구를 고르면 단지별 최근 거래가', k: ['apt'], tp: 'price', u: '시·군·구', src: MOLIT, dt: 'tr:apt_trade', go: 'apt/', gog: 'apt/{g}/', tags: '구별 단지 목록' },
     { id: 'trend', t: '지역 아파트 값 흐름', d: '최근 30일 같은 단지·같은 평형 거래가 직전 3개월보다 얼마나 달라졌나 · 1년 전 대비', k: ['apt'], tp: 'price', u: '시·군·구', src: MOLIT + '(집예보 집계)', dt: 'brief', v: 'trend', need: 'g', tags: '오르나 내리나 상승 하락 집값 흐름' },
-    { id: 'mapprice', t: '지역 아파트 가격 변화 지도', d: '구 전체 아파트 3.3㎡당 실거래 중간값이 1년·3년·5년·10년 동안 얼마나 변했는지', k: ['apt'], tp: 'price', u: '시·군·구', src: MOLIT, dt: 'rs:price', map: 'price', tags: '평당가 지도 변동률' },
+    { id: 'mapprice', t: '지역 아파트 가격 변화 지도', d: '구 전체 아파트 3.3㎡당 실거래 중간값이 1년·3년·5년·10년 동안 얼마나 변했는지', k: ['apt'], tp: 'price', u: '시·군·구', src: MOLIT, dt: 'rs:price', map: 'price', tags: '3.3㎡당 가격 지도 변동률' },
     { id: 'rix', t: '한국부동산원 아파트 매매·전세가격지수', d: '부동산원 표본 조사 지수가 1년 동안 얼마나 변했는지(매매·전세 따로)', k: ['apt'], tp: 'price', u: '시·군·구', src: '한국부동산원 전국주택가격동향조사', dt: '', v: 'rix', need: 'g', tags: '부동산원 지수 매매지수 전세지수 공식 통계', ml: 'rix' },
     { id: 'weekly', t: '주간 실거래 동향', d: '지난주 같은 집 직전 거래 대비 오르내림·거래 수·신고가 비율', k: ['apt'], tp: 'price', u: '전국·시·도·시·군·구', src: MOLIT + '(집예보 주간 계산)', dt: 'weekly', go: 'weekly/', tags: '주간 동향 지난주 신고가' },
     { id: 'temp', t: '시장 온도', d: '거래량·오른 거래·신고가·부동산원 수급지수로 본 우리 지역 5단계 분위기', k: ['apt'], tp: 'price', u: '전국·시·도·시·군·구', src: MOLIT + ' · 한국부동산원', dt: 'temp', go: 'temp/', gog: 'temp/?g={g}', tags: '분위기 과열 침체 수급', ml: 'temp' },
@@ -72,7 +72,7 @@
     { id: 'cyscore', t: '지역 청약 당첨 가점', d: '최근 청약 단지별 당첨 가점 최저~최고·평균·경쟁률', k: ['presale'], tp: 'cy', u: '시·도', src: '청약홈 당첨 결과', dt: 'cys', v: 'cyscore', need: 'g', tags: '당첨 가점 커트라인 경쟁률 몇 점', ml: 'cy' },
     { id: 'cysp', t: '특별공급 유형별 신청·경쟁률', d: '단지·주택형마다 신혼부부·생애최초·다자녀·노부모 부양·기관추천 등 특별공급 공급 세대와 신청 건수(청약홈 공개 값 그대로)', k: ['presale'], tp: 'cy', u: '단지', src: '청약홈 특별공급 신청현황', dt: '', v: 'cysp', need: 'g', tags: '특별공급 특공 신혼부부 생애최초 다자녀 노부모 신생아 기관추천 신청 경쟁률 몇 대 1' },
     { id: 'chungyak', t: '청약 가점 계산·과거 당첨 가점 비교', d: '내 가점 계산과 비슷한 단지의 지난 당첨 가점', k: ['presale'], tp: 'cy', u: '시·도·단지', src: '청약홈 당첨 결과', dt: 'cys', go: 'chungyak/', tags: '가점 계산 청약 점수' },
-    { id: 'bp', t: '민간아파트 평균 분양가', d: '시·도 ㎡당·3.3㎡당 평균 분양가와 1년 전 비교', k: ['presale', 'apt'], tp: 'cy', u: '시·도', src: '주택도시보증공사(HUG) 분양가격 동향', dt: 'more:bp', v: 'bp', need: 'g', tags: '분양가 평당 분양가격', ml: 'bp' },
+    { id: 'bp', t: '민간아파트 평균 분양가', d: '시·도 ㎡당·3.3㎡당 평균 분양가와 1년 전 비교', k: ['presale', 'apt'], tp: 'cy', u: '시·도', src: '주택도시보증공사(HUG) 분양가격 동향', dt: 'more:bp', v: 'bp', need: 'g', tags: '분양가 3.3㎡당 분양가격', ml: 'bp' },
     /* 인구·가구 */
     { id: 'hh', t: '1·2인 세대 비중', d: '주민등록 세대 중 혼자·둘이 사는 세대 비율', k: ALLK, tp: 'pop', u: '시·군·구', src: '행정안전부 주민등록 세대', dt: 'more:hh', v: 'hh', need: 'g', tags: '1인 가구 세대 구성 인구', ml: 'hh' },
     { id: 'age', t: '지은 지 30년 넘은 집', d: '전체 주택 중 30년 넘은 노후 주택 비율', k: ['apt', 'villa', 'house'], tp: 'pop', u: '시·군·구', src: '통계청 인구주택총조사', dt: 'more:age', v: 'age', need: 'g', tags: '노후도 노후 주택 구축 재건축', ml: 'age' },

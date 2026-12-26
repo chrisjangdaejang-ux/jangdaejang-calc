@@ -386,14 +386,14 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
     const wsd = ((IX.sido || []).find(s => s.name === (IX.sgg[gcode] || {}).sido) || {}).id || '';
     let h = `<div class="tmh"><p class="nm">${esc(u.apt)}<small>${esc(gname)} ${esc(u.umd)} · ${esc(u.band)}</small></p>${window.JDJ_WATCH && wsd ? JDJ_WATCH.star({ sd: wsd, code: gcode, dong: u.umd, jibun: u.jibun || '', apt: u.apt, band: u.band }) : ''}</div>`;
     if (t) {
-      h += `<div class="row"><div class="bx"><small>${T.ymKo(t.t0)} 점수</small><b>${t.score}점</b><span>${esc(gname)} 안 ${t.gn}곳 중 ${t.gr}등${t.p0 ? ` · 평당 ${T.nf(t.p0)}만 원` : ''}</span></div>`
-        + `<div class="bx"><small>그 뒤 2년 실제 시세(${T.ymKo(t.end)}까지)</small><b style="color:${t.chg >= 0 ? 'var(--blue)' : 'var(--neg)'}">${T.pc(t.chg)}</b><span>같은 구 중간값보다 ${T.pp(t.vs)} · 구 안 오른 폭 ${t.q >= 50 ? `상위 ${Math.max(1, 100 - t.q)}%` : `하위 ${Math.max(1, t.q)}%`}${t.p1 ? ` · 평당 약 ${T.nf(t.p1)}만 원` : ''}</span></div></div>`
+      h += `<div class="row"><div class="bx"><small>${T.ymKo(t.t0)} 점수</small><b>${t.score}점</b><span>${esc(gname)} 안 ${t.gn}곳 중 ${t.gr}등${t.p0 ? ` · 3.3㎡당 ${T.nf(t.p0)}만 원` : ''}</span></div>`
+        + `<div class="bx"><small>그 뒤 2년 실제 시세(${T.ymKo(t.end)}까지)</small><b style="color:${t.chg >= 0 ? 'var(--blue)' : 'var(--neg)'}">${T.pc(t.chg)}</b><span>같은 구 중간값보다 ${T.pp(t.vs)} · 구 안 오른 폭 ${t.q >= 50 ? `상위 ${Math.max(1, 100 - t.q)}%` : `하위 ${Math.max(1, t.q)}%`}${t.p1 ? ` · 3.3㎡당 약 ${T.nf(t.p1)}만 원` : ''}</span></div></div>`
         + `<p class="vd">${esc(t.verdict)}</p>`;
     } else h += '<p class="nowl">아직 2년 뒤 결과가 나온 기록이 없어요.</p>';
     h += `<p class="nowl">가장 최근 기록(${T.ymKo(P.now.t0)}) 점수는 <b>${P.now.score}점</b>이에요. 이 점수의 2년 뒤 결과는 ${T.ymKo(P.now.end)}에 나와요.</p>`;
     if (R.length > 1) h += `<div class="tw"><table class="tt"><thead><tr><th>기준 월</th><th>점수</th><th>2년 뒤 시세</th><th>같은 구 중간값 대비</th></tr></thead><tbody>`
       + R.map(r => `<tr><td>${r.t0.slice(0, 4)}.${r.t0.slice(4)}</td><td>${r.score}점</td><td class="${cls(r.chg)}">${T.pc(r.chg)}</td><td class="${cls(r.vs)}">${T.pp(r.vs)}</td></tr>`).join('') + '</tbody></table></div>';
-    h += `<p class="tnote">점수는 지금 계산 방식으로 그때까지 자료만 넣어 다시 계산한 값(같은 시·도 안 순위, 0~100)이에요. 시세는 실거래 중간값(평당)이에요.</p>`;
+    h += `<p class="tnote">점수는 지금 계산 방식으로 그때까지 자료만 넣어 다시 계산한 값(같은 시·도 안 순위, 0~100)이에요. 시세는 실거래 중간값(3.3㎡당)이에요.</p>`;
     h += `<a class="lnk" href="${JB.SITE}mine/" data-track="track_tm_to_mine">이 단지 지금 점수 보기 →</a>`;
     $('tmR').innerHTML = h;
     history.replaceState(null, '', `?g=${gcode}&k=${encodeURIComponent(key)}#tm`);

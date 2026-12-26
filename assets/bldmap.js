@@ -167,7 +167,7 @@ body.bm .mwrap{background:#EEF1F4}
   const sidoShort = g => String(((IDX && IDX.sgg[g]) || {}).sd || '').replace(/(특별자치도|특별자치시|특별시|광역시|도)$/, '').replace(/^(전라|경상|충청)(남|북)$/, (m, a, b) => a[0] + b) || '';
   const gCenter = g => { const c = GEO && GEO.sgg && GEO.sgg[g]; return Array.isArray(c) ? { lng: c[0], lat: c[1] } : null; };
   const levelOf = z => z <= 11 ? 'sgg' : (LAND() || z <= 14) ? 'dong' : 'deal';
-  const unitMode = () => S.lb === 't' ? 'm' : S.lb;       // 카드 단가 칸: 총액 보기일 때는 ㎡당
+  const unitMode = () => S.lb === 't' ? 'p' : S.lb;       // 카드 단가 칸: 총액 보기일 때는 3.3㎡당(대표 12/26 13:03)
 
   /* ---------- 지도 위 안내(ⓘ 칩 — 지도 화면 아파트 모드와 같은 모양) ---------- */
   const INFO_LOC = { c: '동네 위치예요', l: '정확한 위치가 아니라 동네 위치예요',
@@ -278,11 +278,11 @@ body.bm .mwrap{background:#EEF1F4}
     const sel = (id, opts, cur, label, on) => `<select class="chip${on ? ' on' : ''}" id="${id}" aria-label="${label}">${opts.map(o => `<option value="${esc(o.id)}"${o.id === cur ? ' selected' : ''}>${esc(o.t)}</option>`).join('')}</select>`;
     const yrs = BC.YEARS.map(y => ({ id: String(y), t: `최근 ${y}년` }));
     if (LAND()) {
-      $('bmR1').innerHTML = seg('bmLb', [['m', '㎡당'], ['p', '3.3㎡당']], S.lb === 'p' ? 'p' : 'm', '가격 단위') + `<span class="bm-hint">동네 묶음 · 지분거래 비율</span>`;
+      $('bmR1').innerHTML = seg('bmLb', [['p', '3.3㎡당'], ['m', '㎡당']], S.lb === 'm' ? 'm' : 'p', '가격 단위') + `<span class="bm-hint">동네 묶음 · 지분거래 비율</span>`;
       const jm = [{ id: '', t: '모든 지목' }].concat(landJimoks().map(j => ({ id: j, t: j })));
       $('fil').innerHTML = sel('bmYr', yrs, String(S.yr), '기간', S.yr !== 3) + sel('bmJm', jm, S.jm, '지목', !!S.jm);
     } else {
-      $('bmR1').innerHTML = seg('bmLb', [['t', '총액'], ['m', '㎡당'], ['p', '3.3㎡당']], S.lb, '말풍선 값')
+      $('bmR1').innerHTML = seg('bmLb', [['t', '총액'], ['p', '3.3㎡당'], ['m', '㎡당']], S.lb, '말풍선 값')
         + ['c', 'g'].map(k => `<button type="button" class="chip ty ${k}${S.types[k] ? ' on' : ''}" data-ty="${k}" aria-pressed="${S.types[k]}" title="${T[k].name} 거래 보기·숨기기"><i style="background:${T[k].color}" aria-hidden="true"></i>${T[k].short}</button>`).join('');
       const basis = S.types.g ? seg('bmBs', [['l', '대지 기준'], ['b', '연면적 기준']], S.bs, '통건물 단가·면적 기준') : '';
       $('fil').innerHTML = sel('bmYr', yrs, String(S.yr), '기간', S.yr !== 3) + sel('bmPr', BC.PRICES, S.pr, '거래 금액', !!S.pr)
@@ -439,7 +439,7 @@ body.bm .mwrap{background:#EEF1F4}
           const lr = BC.landRows(f.doc.l, S.yr, S.jm); if (!lr.length) return;
           const C = centers(g, lr.map(o => o.dong));
           lr.forEach(o => { const c = C[o.dong]; if (!c) return; const vis = inB(b, c, 0);
-            const pj = S.jm ? o.pj[S.jm] : null, pv = pj ? BC.landPrice(pj[2], S.lb === 'p' ? 'p' : 'm') : null;
+            const pj = S.jm ? o.pj[S.jm] : null, pv = pj ? BC.landPrice(pj[2], S.lb === 'm' ? 'm' : 'p') : null;
             if (vis) rows.push({ g, dong: o.dong, name: o.dong, sub: `${sggName(g)} · 지분거래 ${o.h.toLocaleString()}건${o.r != null ? ` (${Math.round(o.r * 100)}%)` : ''}`, n: o.n, v: o.n.toLocaleString() + '건', num: pv ? pj[2] : o.n, lat: c.lat, lng: c.lng, last: 0 });
             if (!inB(b, c, 0.15)) return;
             pins.push({ k: 'D' + g + o.dong, lat: c.lat, lng: c.lng, z: o.n, w: 130, h: 34, cls: 'bd l' + (CARD && CARD.g === g && CARD.dong === o.dong ? ' sel' : ''),
@@ -511,7 +511,7 @@ body.bm .mwrap{background:#EEF1F4}
       const r = BC.landRows(f.doc.l, S.yr, '').find(x => x.dong === o.dong);
       if (!r) html += '<p class="bm-empty">이 기간에는 거래가 없어요.</p>';
       else {
-        const un = S.lb === 'p' ? 'p' : 'm';
+        const un = S.lb === 'm' ? 'm' : 'p';
         html += `<div class="bm-stats"><div><div class="k">최근 ${S.yr}년 땅 거래</div><div class="v">${r.n.toLocaleString()}건</div></div>
           <div><div class="k">그중 지분거래</div><div class="v">${r.h.toLocaleString()}건</div><div class="d">${r.r != null ? `거래의 ${Math.round(r.r * 100)}%` : ''}</div></div></div>`;
         const pj = Object.keys(r.pj);

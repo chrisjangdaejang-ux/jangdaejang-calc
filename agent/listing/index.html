@@ -318,7 +318,7 @@ function chart(t){
   const X = i => L + (W - L - Rr) * i / (n - 1), Y = v => Tp + (H - Tp - B) * (1 - (v - (lo - pad)) / ((hi + pad) - (lo - pad)));
   const d = pts.map((p, k) => `${k ? 'L' : 'M'}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join('');
   const last = pts[pts.length - 1], ymL = s => `${String(s).slice(2,4)}.${String(s).slice(4,6)}`;
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 3년 평당가 흐름">
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 3년 3.3㎡당 가격 흐름">
     <line x1="${L}" x2="${W - Rr}" y1="${Y(hi).toFixed(1)}" y2="${Y(hi).toFixed(1)}" stroke="#E5E8EB" stroke-dasharray="3 3"/><line x1="${L}" x2="${W - Rr}" y1="${Y(lo).toFixed(1)}" y2="${Y(lo).toFixed(1)}" stroke="#E5E8EB" stroke-dasharray="3 3"/>
     <text x="${W - Rr + 4}" y="${(Y(hi) + 4).toFixed(1)}" font-size="10" fill="#5F6B7A">${hi.toLocaleString('ko-KR')}</text><text x="${W - Rr + 4}" y="${(Y(lo) + 4).toFixed(1)}" font-size="10" fill="#5F6B7A">${lo.toLocaleString('ko-KR')}</text>
     <path d="${d}" fill="none" stroke="#4338CA" stroke-width="2.2" stroke-linejoin="round"/>
@@ -339,7 +339,7 @@ function sheetHtml(S, prof){
   /* 2 주변 단지 */
   const t2 = S.near.rows.length ? `<table><thead><tr><th>단지 (직선 거리)</th><th>계약일</th><th class="n">거래가</th></tr></thead><tbody>${S.near.rows.map(r => `<tr><td>${esc(r.apt)} <span style="color:#5F6B7A">${T.mText(r.m)}</span></td><td>${esc(r.date)}${r.x ? ' · 직거래' : ''}</td><td class="n"><b>${T.won(r.amt).replace(' 원','')}</b></td></tr>`).join('')}</tbody></table>` : `<p class="miss">${esc(S.near.miss)}</p>`;
   /* 3 가격 흐름 */
-  const t3 = tr.miss ? `<p class="miss">${esc(tr.miss)}</p>` : `${chart(tr)}<p class="sm">평당가(1평 = 3.3㎡당 가격, 만원) · 1년 <b class="${cls(tr.ch1)}">${pc(tr.ch1)}</b> · 3년 <b class="${cls(tr.ch3)}">${pc(tr.ch3)}</b> · 최근 1년 거래 ${tr.cnt12}건</p>`;
+  const t3 = tr.miss ? `<p class="miss">${esc(tr.miss)}</p>` : `${chart(tr)}<p class="sm">3.3㎡당 가격(만원) · 1년 <b class="${cls(tr.ch1)}">${pc(tr.ch1)}</b> · 3년 <b class="${cls(tr.ch3)}">${pc(tr.ch3)}</b> · 최근 1년 거래 ${tr.cnt12}건</p>`;
   /* 4 학교·역 */
   const pl = (a, miss, unit) => a.length ? `<ul class="lst">${a.map(x => `<li><b>${esc(x.nm)}${unit}</b><span>직선 ${T.mText(x.m)} · 걸어서 약 ${T.walkMin(x.m)}분</span></li>`).join('')}</ul>` : `<p class="miss">${esc(miss)}</p>`;
   const po = S.poi;
@@ -369,8 +369,8 @@ function sheetHtml(S, prof){
     <div class="ls-top"><div><div class="k">${esc(S.title)}</div><h2>${esc(S.apt)} · ${esc(S.band)}</h2><small>${sub}</small></div>
       <div class="ls-logo"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#B8942A"/><path d="M5 12.5 12 6.5l7 6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.5 11v7h9v-7" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg><div>${esc(SITE)}<small style="display:block">만든 날 ${esc(S.date)}</small></div></div></div>
     <div class="ls-key">${keyAsk}${keyPv}
-      <div><div class="k">1년 변동</div><div class="v ${cls(tr.ch1)}">${pc(tr.ch1)}</div><small>평당가 기준</small></div>
-      <div><div class="k">3년 변동</div><div class="v ${cls(tr.ch3)}">${pc(tr.ch3)}</div><small>${tr.ch3From ? T.ymK(tr.ch3From) + '부터' : '평당가 기준'}</small></div></div>
+      <div><div class="k">1년 변동</div><div class="v ${cls(tr.ch1)}">${pc(tr.ch1)}</div><small>3.3㎡당 가격 기준</small></div>
+      <div><div class="k">3년 변동</div><div class="v ${cls(tr.ch3)}">${pc(tr.ch3)}</div><small>${tr.ch3From ? T.ymK(tr.ch3From) + '부터' : '3.3㎡당 가격 기준'}</small></div></div>
     ${S.memo ? `<div class="ls-memo"><b>메모</b> · ${esc(S.memo)}</div>` : ''}
     <div class="ls-cols">
       <div class="ls-col">

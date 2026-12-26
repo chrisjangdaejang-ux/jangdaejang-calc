@@ -280,6 +280,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
 const M = window.JDJ_MINE, R = window.JDJ_RENT, P = window.JDJ_PRICE, $ = id => document.getElementById(id);
 const DATA = JB.DATA + 'data/';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const manK = v => { v = Math.round(+v || 0); const e = Math.floor(Math.abs(v) / 10000), r = Math.abs(v) % 10000; return (v < 0 ? '-' : '') + (e ? e.toLocaleString('ko-KR') + '억' + (r ? ' ' + r.toLocaleString('ko-KR') + '만' : '') : r.toLocaleString('ko-KR') + '만'); };   // 3.3㎡당 만 원 → '1억 2,999만'(1억 넘으면 억 단위, 사용자 점검 12/26)
 /* 금액 칸: '3억 5,000'·'2억5천'처럼 한글로 넣어도 만 원 숫자로(화면 실사용 시험 12/21 — 예전엔 '3억'을 3만원으로 읽음) */
 const num = s => R.parseMan(s);
 const ym = v => M.ymLabel(v), won = v => M.won(v);
@@ -558,7 +559,7 @@ function riskPanel(c, u, sm){
   const V = k === 'v', vNote = V && rk ? R.vjNote(jr.r, jr.at, 'checklist/?k=v') : '';
   let basis = '';
   if (V) basis = jr && jr.r > 0 ? esc(R.vjBasis(jr, c.d.dong).replace(/\.$/, '')) : '';
-  else if (jr && k === 'a') basis = `${ym(jr.at)} 이 평형 전세 시세 ${won(jr.j)} ÷ 매매 시세 ${won(jr.s)} (각각 3개월 실거래 평당가 중간값 × 전용면적, 내 집 시세 화면과 같은 값)`;
+  else if (jr && k === 'a') basis = `${ym(jr.at)} 이 평형 전세 시세 ${won(jr.j)} ÷ 매매 시세 ${won(jr.s)} (각각 3개월 실거래 3.3㎡당 가격 중간값 × 전용면적, 내 집 시세 화면과 같은 값)`;
   else if (jr) basis = `최근 1년 이 건물·평형 전세 ㎡당 보증금 중간값(${jr.nj}건) ÷ ${jr.b === 'b' ? `최근 3년 같은 건물 매매 ㎡당 가격 중간값(${jr.ns}건)` : `최근 1년 같은 동 빌라 매매 ㎡당 가격 중간값(${jr.ns}건, 건물마다 차이가 커서 참고만)`}`;
   const msg = V && vNote ? vNote : rk ? (rk.over
       ? `<div class="rmsg hi"><b>이 집 전세가율은 ${rk.pct}%예요.</b> HUG 전세보증금반환보증은 <b>보증금과 선순위채권(근저당 등)을 더한 금액이 주택가격의 90% 이내</b>여야 가입할 수 있어요. 이 수준이면 보증 가입이 어려울 수 있어요. 매매가 대비 전셋값이 높을수록 보증금 회수 위험이 커져요.</div>`
@@ -625,7 +626,7 @@ function areaPanel(code, box){
   const more = (rows, n) => rows.length > n ? rows.slice(0, n).join('') + `</ul><details class="msum"><summary>${rows.length - n}곳 더 보기</summary><ul>${rows.slice(n).join('')}</ul></details><ul>` : rows.join('');
   box.innerHTML = `<div class="panel"><h2>우리 동네 전세 흐름 · ${esc(nm)}<small>공개된 사실 정보만 모았어요</small></h2>
     ${gs ? `<div class="chead"><h3>${esc(nm)} 아파트 전세 추이 (3.3㎡당 보증금)</h3></div><div class="chart" id="cG" style="min-height:140px"></div>
-    <p class="basis">${last ? `${ym(last.at)} ${last.v.toLocaleString()}만원/3.3㎡` : ''}${ch1 ? ` · 1년 전보다 <span class="${updown(ch1.pct)}">${M.pctTxt(ch1.pct)}</span>` : ''} · 구 안 모든 아파트 순수 전세 계약의 3개월 중간값(전용면적 3.3㎡당)</p>` : ''}
+    <p class="basis">${last ? `${ym(last.at)} 3.3㎡당 ${manK(last.v)} 원` : ''}${ch1 ? ` · 1년 전보다 <span class="${updown(ch1.pct)}">${M.pctTxt(ch1.pct)}</span>` : ''} · 구 안 모든 아파트 순수 전세 계약의 3개월 중간값(전용면적 3.3㎡당)</p>` : ''}
     <div class="facts" style="margin-top:10px">
       <div class="fbox"><div class="k">${esc(nm)} 아파트 전세가율 중간값</div><div class="v">${g.jr ? (g.jr[0] * 100).toFixed(1) + '%' : '-'}</div><p class="basis">${g.jr ? `전세가율을 계산할 수 있는 단지·평형 ${g.jr[1].toLocaleString()}개의 가운데 값` : '계산할 단지가 부족해요'}</p></div>
       <div class="fbox"><div class="k">앞으로 2년 입주 예정</div><div class="v">${sup ? sup.n.toLocaleString() + '세대' : '없음'}</div>
@@ -636,7 +637,7 @@ function areaPanel(code, box){
         <p class="basis">이주가 시작되면 살던 가구가 주변에서 집을 구해 전세 수요가 늘 수 있어요. 출처: ${srcM ? `서울시 정비사업 추진현황(20${srcM[1]}년 ${srcM[2]}월 기준)` : '정비사업 추진현황'}, 서울 밖은 국토교통부 도시정비사업 현황(현재 단계만).</p></div>` : ''}
     </div>
     <div class="outlook">전세 전망은 과거 자료와 맞춰 보는 중이에요 — 과거에 그대로 써 봐서 잘 맞으면 이 자리에 보여 드려요.</div></div>`;
-  if (gs) chartInto($('cG'), [{ a: gs.s, c: '#4338CA', w: 2.4 }], gs.months, v => Math.round(v).toLocaleString(), 170, [{ k: '3.3㎡당 전세', a: gs.s, c: '#4338CA', fmt: v => Math.round(v).toLocaleString() + '만' }], { aria: nm + ' 아파트 전세 추이' });
+  if (gs) chartInto($('cG'), [{ a: gs.s, c: '#4338CA', w: 2.4 }], gs.months, v => Math.round(v).toLocaleString(), 170, [{ k: '3.3㎡당 전세', a: gs.s, c: '#4338CA', fmt: v => manK(v) }], { aria: nm + ' 아파트 전세 추이' });
 }
 
 /* ---------- 단독·다가구: 동 × 면적대 ---------- */

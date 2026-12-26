@@ -68,3 +68,12 @@ td:first-child{white-space:normal;min-width:120px}
 /* 사용자 점검 12/26: 휴대폰에서 누르는 칸 44px 이상 — 지역 칸은 칸 전체가 눌리게(글자 줄 26px만 눌리던 것), 위 메뉴·위치 줄 글자도 높이 44px */
 .near li{position:relative}.near a::after{content:"";position:absolute;inset:0;border-radius:10px}
 .top nav a,.bc a{display:inline-flex;align-items:center;min-height:44px}
+/* 바닥글 링크 누름 칸(biz.js 의 보이지 않는 44px 칸)이 위아래 줄끼리 겹치지 않게 줄 간격만 넓힘(12/26) */
+.foot nav,.foot .bizlinks{display:flex;flex-wrap:wrap;gap:24px 16px;justify-content:center}
+/* 검색용 화면 사업자 정보: 다른 화면과 같이 항목마다 띄우고 제목은 굵게(기울임·붙은 글자 정리, 12/26) */
+.foot .bizlinks{margin-top:24px}
+.bizrows{font-size:13px;line-height:1.7;color:#4E5968;margin:16px 0 0}
+.bizrows span{display:inline-block;margin:0 10px 2px 0}
+.bizrows em{font-style:normal;font-weight:700;color:#333D4B;margin-right:2px}
+/* 사업자 정보 칸(biz.js)에 이용약관·개인정보처리방침·환불정책·서비스 소개가 다시 나와 바닥글에 두 번씩 보이던 것 — 위 줄의 같은 링크만 숨김(12/26) */
+.foot>nav:not(.bizlinks) a[href$="about/"],.foot>nav:not(.bizlinks) a[href$="terms/"],.foot>nav:not(.bizlinks) a[href$="privacy/"],.foot>nav:not(.bizlinks) a[href$="refund/"]{display:none}
