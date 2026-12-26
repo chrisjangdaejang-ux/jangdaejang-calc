@@ -9,7 +9,8 @@
   'use strict';
 
   /* 꼬마빌딩 잠정 기준(대표 12/26 — 사용자가 금액·면적을 말하면 그 값이 우선). 금액 만 원 · 면적 ㎡ */
-  const KKOMA = { maxWon: 1000000, maxGfa: 3000, label: '거래금액 100억 원 이하 · 연면적 3,000㎡ 미만 통건물' };
+  const NR = root.JDJ_NONRES || (typeof require === 'function' ? require('./asst-nonres.js') : null);
+  const KKOMA = NR.KKOMA;   // 상수는 assets/asst-nonres.js 한 곳(도구가 실제로 거르는 값과 같게)
 
   /* 공통 순서 — 해당 없는 칸은 건너뛴다(빈 칸을 억지로 채우지 않음) */
   const ORDER = [
@@ -58,7 +59,7 @@
       '14-1. 숫자·표기: 답의 모든 숫자는 이번 도구 결과·사용자 말에서만 가져온다. 없는 값은 "자료 없음"이라고 쓴다(지어내지 않음). 좋다·싸다·적합하다 같은 판단은 "참고 의견:"으로 쓰고 근거 숫자를 함께 쓴다. 기간은 실제 날짜(○○○○.○○.○○~○○○○.○○.○○ 계약)로 쓰고, 범위는 "○○구 전체 국토교통부 실거래 기준"처럼 시·군·구 전체 신고 거래를 본 것임을 해석 줄이나 표 아래에 밝힌다(공개 사이트 일부 사례를 고른 것이 아님). 지번은 도구가 가린 그대로.',
       '14-2. 기준이 애매할 때(순위·추천·"좋은 곳"): 기본 기준을 밝히고 바로 그 기준으로 답한 뒤, 끝에 "다른 기준(○○·○○·○○)으로도 볼 수 있어요"처럼 기준 2~4개를 제안한다. 되묻기만 하고 끝내지 않는다.',
       '14-3. 유형별 틀(공통 순서 안에서): ' + Object.keys(TYPES).map(k => `[${TYPES[k].t}] ${TYPES[k].f}`).join(' / ') + '.',
-      `14-4. 꼬마빌딩(잠정 기준 ${KKOMA.label}): 답 첫 줄에 이 기준을 밝히고 nonres_rank(kind building, price_max ${KKOMA.maxWon})로 찾는다 — 결과에 연면적 ${KKOMA.maxGfa.toLocaleString('en-US')}㎡ 이상 거래가 있으면 기준 밖이라고 따로 밝힌다. 사용자가 금액·면적을 말하면 그 값이 우선이다. 건물 정보(준공·연면적·층수·용도지역·가까운 역·개발 계획)는 도구 결과에 있는 것만 쓰고 없으면 "자료 없음".`
+      `14-4. 꼬마빌딩(대표 12/26 22:31 — 지역마다 시세가 크게 달라 "작은 규모에 건물치고 크지 않은 금액"): nonres_rank(kind building, kkoma y)로 찾는다(기준 ${KKOMA.label}). 답 첫머리에 결과 kkoma 의 금액·규모 기준과 그렇게 정한 이유를 밝히고, ${KKOMA.ask}를 알려 주시면 다시 맞춰 드린다고 한 줄로 제안하되 되묻기만 하지 말고 기본값으로 바로 답한다. 사용자가 금액·면적을 말하면 그 값(price_min·price_max·gfa_max)이 우선이다. "투자가치·유망·추천" 순위는 거절하지 말고 metric value(투자 검토 후보 — 대지 3.3㎡당 낮은 순)로 답한다: "투자 검토 후보"라고 부르고 종합 점수·투자 추천 순위·미래가치라고 하지 않으며, "가격 높은 순" 결과를 투자가치 순위로 바꿔 부르지 않는다. 줄마다 결과의 현황·확인할 점을 장단점·리스크로 쓰고 판단은 "참고 의견:". 거래된 건물은 지금 매물이 아니라고 밝힌다. 목표 수익 계산은 "가격 × 목표 수익률 ÷ 12 가정 역산"이라고 밝힌다. 건물 정보(준공·연면적·용도지역·가까운 역)는 도구 결과에 있는 것만 쓰고 없으면 "자료 없음". 개발 계획은 future_plans 로 확인한다. 이어 묻기("1위와 2위 비교"·"30~50억만"·"다른 구도 같은 기준")는 같은 지역·기간·기준을 유지하고 새 조건만 바꾼다.`
     ];
   }
 
@@ -99,8 +100,8 @@
     const type = o.type || classify(o.q), T = TYPES[type] || TYPES.sise;
     const text = String(answer || '').replace(/\r/g, ''), L = text.split('\n').filter(l => l.trim()), P = text.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
     let need = T.need.slice(); if (o.calc && need.indexOf('calc') < 0) need.push('calc'); if (!o.calc && type !== 'loan') need = need.filter(k => k !== 'calc');
-    if (o.kkoma) need.push('kkoma');
-    const miss = need.filter(k => k === 'kkoma' ? !/100억\s*원\s*이하/.test(P[0] || '') || !/3,000㎡/.test(P[0] || '') : !PART[k](L, P, o));
+    if (o.kkoma) need.push('kkoma');   // 꼬마빌딩: 첫 문단에 금액·규모 기준
+    const miss = need.filter(k => k === 'kkoma' ? !(/꼬마빌딩/.test(P[0] || '') && /기준/.test(P[0] || '') && /\d\s*(억|만)\s*원?/.test(P[0] || '') && /㎡/.test(P[0] || '')) : !PART[k](L, P, o));
     return { ok: !miss.length, type, miss };
   }
   /** 숫자 출처 검사(시험): 답의 숫자(목록 번호·3.3·순위 'N위' 제외)가 도구 결과·사용자 말에 있는지 — allow(numGuard 와 같은 allowSet) 로 → { ok, bad[] } */
