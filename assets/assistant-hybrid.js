@@ -1517,7 +1517,11 @@
     /* calc #411(대표 12/20 09:59): 거래 관련 답에는 중간값 하나가 아니라 최근 계약 5건·기간별 거래 수·3.3㎡당·[최근 거래 더 보기] — 도구가 준 표가 있으면 그대로, 없으면 종류·지역이 정해진 도구에서 공개 파일로 만들어 붙임(AI 호출 추가 없음) */
     if (!msg.hy.tradeTables) { const own = (r.results || []).filter(x => x && x.r && x.r.ok && Array.isArray(x.r.tradeTables) && x.r.tradeTables.length).pop(); if (own) msg.hy.tradeTables = own.r.tradeTables; }
     if (!msg.hy.tradeTables) { const TLx = TLS(), tt = await autoTrades(r.results, E, TLx && TLx.monthsOf ? TLx.monthsOf(t) : 0, t).catch(() => null); if (tt && tt.length) msg.hy.tradeTables = tt; }
-    { const lead = siseLead(t, msg.hy, r.results); if (lead) msg.hy.t = lead + '\n\n' + String(msg.hy.t || '').replace(/^\s+/, ''); }   // 시세 질문이면 첫 문장에 대표값(기간·건수·가운데값·가장 최근 계약) 고정
+    { const lead = siseLead(t, msg.hy, r.results); if (lead) msg.hy.t = lead + '\n\n' + String(msg.hy.t || '').replace(/^\s+/, ''); }
+    /* 매도가별 양도세 계산(판 값을 모를 때 — 산 값의 1.2·1.5·2배)은 AI 글과 상관없이 표로(12/26 연속 대화: 계산해 놓고 '비교해 드릴게요'로만 끝나던 것) */
+    { const sc = (r.results || []).map(x => x && x.r).filter(x => x && x.value && Array.isArray(x.value.cases) && x.value.cases.length).pop();
+      if (sc && !msg.hy.tbl) { const v = sc.value; msg.hy.tbl = { cap: `예상 매도가별 양도세 어림${v.acqp ? `(산 값 ${won(v.acqp)}` : ''}${v.hold_years ? ` · ${v.hold_years}년 보유` : ''}${v.acqp ? ')' : ''}`, head: ['팔 값', '양도차익', '양도세 등(지방소득세 포함)'], rows: v.cases.map(c => [`${won(c.salep)} (산 값의 ${c.times}배)`, c.gain != null ? won(c.gain) : '-', c.tax != null ? won(c.tax) : '-']) };
+        if (v.exp_note) msg.hy.assume = (msg.hy.assume || []).concat([v.exp_note]); } }   // 시세 질문이면 첫 문장에 대표값(기간·건수·가운데값·가장 최근 계약) 고정
     const pr0 = (r.results || []).filter(x => x && x.tool === 'parcel_info' && x.r && x.r.parcelSt).pop(), pst = pr0 ? pr0.r.parcelSt : null;
     if (pr0 && pr0.r.parcelAsk && !/[?？]/.test(String(msg.hy.t || '').trim().slice(-200))) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n' + pr0.r.parcelAsk;   // 정확도를 높일 질문 하나는 끝에
     return { msgs: [msg], hst: pst || hst || null, trace: { chat: 1, provider: 'server', live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed || 0, dropped0: r.dropped0 || [], tools: r.results.map(x => x.tool), pick: r.pick, res: r.results.map(x => ({ tool: x.tool, args: x.args, r: x.r })).concat((r.cands || []).filter(c => !r.results.some(x => x.pre && x.tool === c.tool && JSON.stringify(x.args) === JSON.stringify(c.args))).map(c => ({ tool: c.tool, args: c.args, r: c.r, cand: 1 }))), lat: r.lat || null, pre: r.results.filter(x => x.pre).length, cand: (r.cands || []).length } };   // v18 lat(서버 왕복별 ms·도구 ms·미리 계산 ms)·pre(미리 계산으로 붙인 도구 수)   // v101 res: 도구 결과(두 AI 실제 AI 시험 채점 — 숫자 근거 대조용, 화면에는 안 보임)
@@ -1617,7 +1621,9 @@
       all = L.rowsOf(hit.k, d1, d2);
     }
     const dong = /^[가-힣0-9]{1,10}[동리가로읍면]$/.test(String(a.dong || '').trim()) ? String(a.dong).trim() : '';
-    const rows = L.filter(all, { dong });
+    let rows = L.filter(all, { dong });
+    /* '효자동'처럼 법정동이 '효자동1가·2가…'로 나뉜 곳은 그 이름으로 시작하는 동을 모두(12/26 연속 대화: '전주 효자동 단독' 0건 → 구 전체로 답하던 것) */
+    if (dong && !rows.length) { const st = dong.replace(/동$/, ''), ds = [...new Set(all.map(r => r.dong).filter(d => d && st.length >= 2 && String(d).indexOf(st) === 0))]; if (ds.length && ds.length <= 8) rows = L.filter(all, { dong: ds.join(',') }); }
     if (a.raw) return { code, gu: ((ix.sgg || {})[code] || {}).name || '', sd: ((ix.sgg || {})[code] || {}).sido || '', all, rows, dong };
     if (!rows.length) return null;
     /* 셀 수 있는 첫 날: 연도 파일은 받은 첫 해 1월 1일(자료 시작이 더 늦으면 그날), 공개 파일은 가장 오래된 계약 달의 1일 — 고른 기간이 더 길면 표에 'O부터 센 값'으로 밝힘 */
