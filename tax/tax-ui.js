@@ -66,7 +66,7 @@
   window.addEventListener('popstate', e => { const h = e.state; if (h && h.tw && TW[h.tw]) TW[h.tw](h.q); else Object.values(TW).forEach(f => f(0, true)); });
 
   /* ---------- 1. 양도세 한 질문씩 ---------- */
-  const S = { houses: null, acqAdjAns: null };
+  const S = { houses: null, acqAdjAns: null, fileAns: null };
   const rSel = regionPicker($('rSido'), $('rGu'), { sido: '서울', gu: '마포구' });
   const nSel = regionPicker($('nSido'), $('nGu'), { sido: '서울', gu: '마포구' });
   $('saleDate').value = TODAY;
@@ -77,6 +77,10 @@
   }
   optGroup($('oHouses'), 'houses');
   optGroup($('oAcqAdj'), 'acqAdjAns');
+  optGroup($('oFile'), 'fileAns');
+  /* 신고 시점 질문(부칙 제14조 제2항): 2026.5.10~12.31 에 파는 다주택일 때만 — 입력 화면과 AI 도구(transfer_tax file_after)가 같은 정보로 같은 결과 */
+  const askFile = () => (S.houses === '2' || S.houses === '3') && $('saleDate').value >= '2026-05-10' && $('saleDate').value <= '2026-12-31';
+  const fileAfter = () => !askFile() ? undefined : S.fileAns === 'after' ? true : S.fileAns === 'before' ? false : undefined;
   $('qResid').addEventListener('click', e => { const b = e.target.closest('button'); if (b) $('residM').value = b.dataset.v; });
   $('qExp').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -93,7 +97,9 @@
   function flow() {
     const f = ['houses', 'region', 'acq'];
     if ($('acqDate').value && acqAdjAuto() === 'ask') f.push('acqAdj');
-    f.push('sale', 'exp', 'resid');
+    f.push('sale');
+    if (askFile()) f.push('file');
+    f.push('exp', 'resid');
     if (S.houses === 't') f.push('newHouse');
     return f;
   }
@@ -115,6 +121,7 @@
       if (!num($('acqPrice'))) return '취득가를 넣어 주세요.';
     }
     if (q === 'acqAdj' && !S.acqAdjAns) return '하나를 골라 주세요.';
+    if (q === 'file' && !S.fileAns) return '하나를 골라 주세요. 모르시면 [모름]을 눌러 주세요.';
     if (q === 'sale') {
       if (!num($('salePrice'))) return '예상 매도가를 넣어 주세요.';
       if (!$('saleDate').value) return '매도 예정일을 넣어 주세요.';
@@ -154,19 +161,20 @@
     /* 필요경비 칸이 비어 있으면 공용 추정값(대표 12/24 10:50 — 물어보고, 모르면 추정이라고 밝혀 계산) */
     const expBlank = !String($('expenses').value || '').trim(), expEst = expBlank && window.JDJ_EXPEST ? window.JDJ_EXPEST.estimate(num($('acqPrice')), acqDate) : null;
     return { acqDate, acqPrice: num($('acqPrice')) * MAN, price: num($('salePrice')) * MAN, expenses: expEst ? Math.round(expEst.total) * MAN : num($('expenses')) * MAN, expEst,
-      houses, acqAdj, adjAt: adjFn(rg), tempTwo, living: $('living').checked, residMonths: num($('residM')), region: rg };
+      houses, acqAdj, adjAt: adjFn(rg), tempTwo, living: $('living').checked, residMonths: num($('residM')), region: rg, fileAfter2027: fileAfter() };
   }
   function runCgt(scroll) {
     const h = houseModel(), saleDate = $('saleDate').value;
     const residAtSale = h.residMonths + (h.living && saleDate > TODAY ? T.fullMonths(TODAY, saleDate) : 0);
     const r = T.calcCGT({ acqDate: h.acqDate, acqPrice: h.acqPrice, saleDate, salePrice: h.price, expenses: h.expenses, residMonths: residAtSale,
-      houses: h.houses, acqAdj: h.acqAdj, saleAdj: h.adjAt(saleDate) === true, tempTwo: h.tempTwo });
+      houses: h.houses, acqAdj: h.acqAdj, saleAdj: h.adjAt(saleDate) === true, tempTwo: h.tempTwo, fileAfter2027: h.fileAfter2027 });
     const pill = r.exempt === 'full' ? '<span class="pill ok">비과세</span>' : r.exempt === 'partial' ? '<span class="pill mid">비과세 · 12억 초과분만 과세</span>'
       : r.heavy ? '<span class="pill no">다주택 중과 +' + r.heavy * 100 + '%p</span>' : '<span class="pill mid">과세</span>';
     const cp = { salePrice: h.price, acqPrice: h.acqPrice, expenses: h.expenses, saleDate, expNote: h.expEst ? window.JDJ_EXPEST.note(h.expEst) : '' };
     $('cgtRes').innerHTML =
       '<div class="lbl">' + dKo(saleDate) + '에 ' + krw(h.price) + '에 팔면 예상 세금 (지방소득세 포함)</div>' +
       '<div class="big">' + krw(r.total) + '</div>' + pill +
+      (r.alt ? '<p class="alt" style="margin:8px 0 0;font-size:15px">신고 시점을 모르셔서 2026년 안에 신고하는 경우로 계산했어요. <b>' + esc(r.alt.label) + ' ' + krw(r.alt.total) + '</b>(' + krw(r.alt.diff) + ' 적어요).</p>' : r.fileRule ? '<p class="alt" style="margin:8px 0 0;font-size:15px">' + (r.heavy === r.fileRule.eased ? '2027년 이후 신고로 계산했어요(중과 +' + Math.round(r.heavy * 100) + '%p). 2026년 안에 신고하면 더 많아져요.' : '2026년 안에 신고하는 경우로 계산했어요. 2027년 1월 1일 이후에 신고하면 중과가 줄어요.') + '</p>' : '') +
       '<div class="stats"><div class="stat"><div class="k">양도차익</div><div class="v">' + krw(r.gain) + '</div></div>' +
       '<div class="stat"><div class="k">보유 · 거주</div><div class="v">' + r.holdY + '년 · ' + Math.floor(r.residM / 12) + '년 ' + (r.residM % 12) + '개월</div></div>' +
       '<div class="stat"><div class="k">' + (r.ltdName || '장기보유특별공제') + '</div><div class="v">' + pct(r.ltdRate) + '</div></div>' +
@@ -488,6 +496,12 @@
             '세율은 과세표준 6억~12억 원 구간이 1.0%에서 1.3%로 오르고, 2주택 이하 최고세율 3.5%(2028년부터 모든 주택 0.5~5.0% 하나의 표)예요. 1주택 세액공제는 나이 + 보유·거주 기간 중 큰 것(2028년부터 거주 기간만), 금액은 800만 원(2028년부터 600만 원)까지예요.',
             '공정시장가액비율은 시행령(아직 안 나옴)으로 70~100% 안에서 정해져, 법이 정한 최저 70%로 넣었어요 — 그래서 \'적어도 이만큼\'이에요.']) +
           rows.filter(([, x]) => x.total > 0).map(([k, x]) => '<details class="how"><summary>2027년분 ' + HOW + ' — ' + esc(k) + '</summary>' + stepsH(T.cptSteps(x)) + ul(x.notes) + '</details>').join('') + '</div>';   // 갈래마다 계산 과정(#742 A: 사는 집 있을 때 공제 4억+5억×비율도 줄로)
+        /* 2028년분 보기(입력 화면과 AI 도구 comp_tax year:2028 이 같은 결과 — 메인 12/26): 세율표 하나로·세액공제는 실제로 산 기간만·한도 600만 */
+        const rows8 = rows.map(([k, x]) => [k, T.compTax(Object.assign({}, o, { year: 2028, resident: one ? /실제로 살면/.test(k) : undefined, residYears: one && /실제로 살면/.test(k) ? ry : one ? 0 : undefined, residPrice: !one && /1번 집/.test(k) ? prices[0] : undefined }))]);
+        nx += '<details class="nx28 how" style="margin-top:12px"><summary>2028년분 보기</summary>' +
+          '<p class="help" style="margin:0 0 8px">2028년분부터는 집 수와 관계없이 세율표가 0.5~5.0% 하나로 바뀌고, 1주택 세액공제는 보유 기간이 아니라 실제로 산 기간만 쳐요(한도 600만 원). 그래서 2027년분과 금액이 달라져요.' + (n >= 3 ? ' 3채 이상은 공정시장가액비율 80%(정부 계획)로 넣었어요.' : '') + '</p>' +
+          table(rows8.map(([k, x]) => [k, amt(x)])) +
+          rows8.filter(([, x]) => x.total > 0).map(([k, x]) => '<details class="how"><summary>2028년분 ' + HOW + ' — ' + esc(k) + '</summary>' + stepsH(T.cptSteps(x)) + ul(x.notes) + '</details>').join('') + '</details>';
       }
       $('cRes').innerHTML = (r.base > 0
         ? '<div class="lbl">' + (corp ? '법인' : one ? '1세대1주택' : n + '주택') + ' · 공시가격 합계 ' + krw(r.sum) + '의 2026년 종부세 (농어촌특별세 포함)</div><div class="big">' + krw(r.total) + '</div>' +
@@ -566,7 +580,7 @@
   /* ---------- 가족과 자세히 공유(assets/share.js): 지금 보이는 계산기의 입력칸·고른 버튼을 담고, 받는 쪽은 그대로 다시 계산 ---------- */
   const SECS = { cgt: 'vCgt', order: 'vOrder', acq: 'vAcq', prop: 'vProp', cpt: 'vCpt', gift: 'vGift' };
   const WZK = { prop: 'pWiz', cpt: 'cWiz', gift: 'gWiz' };
-  const BTN = { cgt: [['oHouses', 'v', v => { S.houses = v; }], ['oAcqAdj', 'v', v => { S.acqAdjAns = v; }], ['gChips', 'g', v => { growth = +v; }]],
+  const BTN = { cgt: [['oHouses', 'v', v => { S.houses = v; }], ['oAcqAdj', 'v', v => { S.acqAdjAns = v; }], ['oFile', 'v', v => { S.fileAns = v; }], ['gChips', 'g', v => { growth = +v; }]],
     order: [['oInt', 'v', v => { interval = +v; }]], acq: [['aN', 'v', v => { aN = +v; aUpd(); }]], gift: [['gRecv', 'v', v => { gRecvN = +v; }]] };
   const fieldsOf = sec => [...sec.querySelectorAll('input, select')].filter(el => !/^(button|submit|hidden|email|search|file)$/.test(el.type));
   function snap(v) {
@@ -650,7 +664,9 @@
         if (/^\d{1,3}$/.test(P.rm || '')) $('residM').value = P.rm;
         if (P.hs === '1' || P.hs === '2' || P.hs === '3') { S.houses = P.hs; $('oHouses').querySelectorAll('.opt').forEach(o => o.classList.toggle('on', o.dataset.v === P.hs)); }
         if (P.ask === 'y' || P.ask === 'n') { S.acqAdjAns = P.ask; $('oAcqAdj').querySelectorAll('.opt').forEach(o => o.classList.toggle('on', o.dataset.v === P.ask)); }
-        const ready = S.houses && date(P.ad) && P.ap && P.sp && (acqAdjAuto() !== 'ask' || S.acqAdjAns);
+        if (date(P.sd2)) $('saleDate').value = P.sd2;
+        if (/^(before|after|unknown)$/.test(P.fa || '')) { S.fileAns = P.fa; $('oFile').querySelectorAll('.opt').forEach(o => o.classList.toggle('on', o.dataset.v === P.fa)); }
+        const ready = S.houses && date(P.ad) && P.ap && P.sp && (acqAdjAuto() !== 'ask' || S.acqAdjAns) && (!askFile() || S.fileAns);
         if (ready) runCgt(false); else render();
       } else if (v === 'order') {
         /* 다주택 매도 순서: #order;h1=시·도|시·군·구|취득일|취득가|지금 시세|거주 개월|지금 거주(1)|산 때 조정(y/n)|필요경비;h2=…(최대 5채);st=첫 매도일;iv=간격(개월 6·12·24) */

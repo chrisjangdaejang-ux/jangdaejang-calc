@@ -273,7 +273,7 @@
     const price = Math.round(h.price * Math.pow(1 + (opt.growth || 0) / 100, yrs) / 10000) * 10000;
     const resid = (h.residMonths || 0) + (h.living ? fullMonths(opt.today, date) : 0);
     return calcCGT({ acqDate: h.acqDate, acqPrice: h.acqPrice, saleDate: date, salePrice: price, expenses: h.expenses,
-      residMonths: resid, houses: h.houses, acqAdj: h.acqAdj, saleAdj: h.adjAt(date), tempTwo: h.tempTwo, law: opt.law });
+      residMonths: resid, houses: h.houses, acqAdj: h.acqAdj, saleAdj: h.adjAt(date), tempTwo: h.tempTwo, law: opt.law, fileAfter2027: h.fileAfter2027 });
   }
   function timeline(h, opt) {
     const months = opt.months || 60, points = [];

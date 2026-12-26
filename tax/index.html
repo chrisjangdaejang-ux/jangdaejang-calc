@@ -273,6 +273,16 @@ table.calc.steps td{vertical-align:top;border-bottom:1px solid var(--line)}table
       <div class="help">다음 화면에서 앞으로 5년 동안 달마다 팔았을 때의 세금도 함께 보여 드려요.</div>
     </div>
 
+    <div class="wq" data-q="file" hidden>
+      <p class="ql">양도세 신고는 언제 하실 예정이세요?</p>
+      <div class="opts" id="oFile">
+        <button type="button" class="opt" data-v="before">2026년 안에 신고<small>올해 안에 예정신고를 마쳐요</small></button>
+        <button type="button" class="opt" data-v="after">2027년 이후 신고<small>2027년 1월 1일 이후 예정신고·확정신고</small></button>
+        <button type="button" class="opt" data-v="unknown">모름<small>두 경우 금액을 함께 보여 드려요</small></button>
+      </div>
+      <div class="help">2026년 5월 10일~12월 31일에 판 다주택은 2027년 1월 1일 이후에 신고하면 중과가 +20%p에서 +5%p(3주택 이상은 +30%p에서 +10%p)로 줄어요(개정 소득세법 부칙 제14조 제2항). 그래서 언제 신고하느냐에 따라 세금이 크게 달라져요. 예정신고 기한은 판 달 말일부터 2개월이에요.</div>
+    </div>
+
     <div class="wq" data-q="exp" hidden>
       <p class="ql">취득세·중개보수·수리비 같은 필요경비는요?</p>
       <div class="box"><input id="expenses" inputmode="numeric" autocomplete="off" placeholder="비우면 추정값" aria-label="필요경비(만 원)"><span>만 원</span></div>
