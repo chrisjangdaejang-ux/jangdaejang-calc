@@ -847,7 +847,7 @@
 
   /* ---------- 계산 과정(한 줄씩) — 화면 '계산 과정 보기'와 내 비서 계산표가 같은 줄을 씀 (대표 12/26 14:06 '계산 과정도 그대로 볼 수 있게') ----------
      줄 모양: { k: 항목, v: 금액(원, 숫자) 또는 글, op: '−'|'+'|'='|'', f: 어떻게 계산했는지(숫자 그대로), law: 근거 조문 } */
-  const fw = v => { v = Math.round(v || 0); return v === 0 ? '0원' : Math.abs(v) >= 1e7 || v % 10000 === 0 ? man(v) : v.toLocaleString('ko-KR') + '원'; };   // 1천만 원 넘거나 만 원 단위면 '1억 2,345만 원', 작은 세금은 원 단위 그대로
+  const fw = v => { v = Math.round(v || 0); return v === 0 ? '0원' : Math.abs(v) >= 1e6 || v % 10000 === 0 ? man(v) : v.toLocaleString('ko-KR') + '원'; };   // 100만 원 이상은 '1억 2,345만 원'(만 원 반올림), 그보다 작은 세금은 원 단위 그대로
   const pc = r => (Math.round(r * 100000) / 1000) + '%';
   const brkOf = (tbl, base) => tbl.find(([c]) => base <= c) || tbl[tbl.length - 1];
   function cgtSteps(R, p) {

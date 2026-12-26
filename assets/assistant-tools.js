@@ -36,6 +36,8 @@
   const wonW = w => man(w) === 0 ? '0원' : won(man(w));
   const cvRow = (label, w, note) => ({ label, value: typeof w === 'string' ? w : wonW(w), note: note || '' });
   const cvM = (label, m, note) => ({ label, value: typeof m === 'string' ? m : (Math.round(m) === 0 ? '0원' : won(m)), note: note || '' });   // 만 원 단위 값
+  /* 세금 계산 과정 줄(엔진 T.*Steps → stepRows): 줄마다 계산식·근거 조문을 note 로 — 세금 화면 '계산 과정 보기'와 같은 줄(대표 12/26 14:06) */
+  const stepCv = (E, fn, ...a) => { try { return E.T[fn] && E.T.stepRows ? E.T.stepRows(E.T[fn](...a)) : null; } catch (e) { return null; } };
   const ymKo = ym => { const s = String(ym || ''); return s.length >= 6 ? `${s.slice(0, 4)}년 ${+s.slice(4, 6)}월` : s; };
   const isoKo = iso => ISO.test(String(iso || '')) ? `${iso.slice(0, 4)}년 ${+iso.slice(5, 7)}월 ${+iso.slice(8, 10)}일` : String(iso || '');
   const lastDay = (y, m) => new Date(Date.UTC(+y, +m, 0)).getUTCDate();
@@ -284,7 +286,7 @@
         const r = run1(a.nonbiz === 'y'), alt = (a.kind === 'land' || a.kind === 'farmland') && !a.nonbiz ? run1(true) : null;
         /* 계산표(engine #333 매트릭스 — 상가·건물·토지 양도세 답에 표가 없던 것): 엔진 값 그대로 */
         const cvN = { title: `양도소득세 계산(${r.kindName || '주택 외'})`, inputs: [{ label: '판 값', value: won(a.salep) }, { label: '산 값', value: won(a.acqp) }, { label: expEN ? '필요경비(추정)' : '필요경비', value: won(Math.round(expWN / 1e4)) }, { label: '산 날 · 판 날', value: `${ad0.d} · ${sd0}` }], result: { label: '양도세 합계(지방소득세 포함)', value: won(man(r.total)) },
-          rows: [{ label: '양도차익', value: won(man(r.gain)) }, { label: `장기보유특별공제(${Math.round((r.ltdRate || 0) * 100)}% · 보유 ${r.holdY}년)`, value: '-' + won(man(r.ltd || 0)) }, { label: '양도소득금액', value: won(man(r.income || 0)) }, { label: '과세표준(기본공제 뺌)', value: won(man(r.base || 0)) }, { label: `산출세액(${r.kindRate || r.rateText || ''})`, value: won(man(r.tax || 0)) }, { label: '지방소득세(10%)', value: won(man(r.local || 0)) }, { label: '합계', value: won(man(r.total)) }] };
+          rows: stepCv(E, 'cgtNonHouseSteps', r, { salePrice: a.salep * 1e4, acqPrice: a.acqp * 1e4, expenses: expWN, expNote: expEN ? `추정(영수증 금액을 몰라 가정): 살 때 취득세 ${won(Math.round(expEN.tax))} + 중개보수 상한 ${won(Math.round(expEN.broker))} = ${won(Math.round(expEN.total))}` : '' }) || [{ label: '양도차익', value: won(man(r.gain)) }, { label: '합계', value: won(man(r.total)) }] };
         return { ok: true, value: { total_won: r.total, total: man(r.total), gain: man(r.gain), exempt: 'none', heavy: 0, ltdRate: r.ltdRate || 0, holdY: r.holdY, rate: r.kindRate, kind: a.kind, saleDate: sd0, acqDate: ad0.d, nonbiz_total: alt ? man(alt.total) : null, exp_won: expWN, exp_estimated: !!expEN, exp_est: expEN ? { total: Math.round(expEN.total), tax: Math.round(expEN.tax), broker: Math.round(expEN.broker) } : undefined, calcView: cvN },
           basis: [`차익 ${won(man(r.gain))}(판 값 − 산 값 − 필요경비 ${won(Math.round(expWN / 1e4))}) · 보유 ${r.holdY}년 · 장기보유특별공제 ${Math.round((r.ltdRate || 0) * 100)}%`, `세율 ${r.kindRate}`].concat(alt ? [`비사업용 토지라면 ${won(man(alt.total))}(기본세율 + 10%p)`] : []),
           asOf: `세법 기준일 ${E.T.AS_OF}`, assume: [a.sale_date ? '' : `오늘(${isoKo(E.today)}) 판다고 보고 계산했어요`, expLine].concat((r.notes || []).slice(0, 1)).filter(Boolean),
@@ -329,11 +331,11 @@
       const ltd = r.ltdTable === 2 ? '보유+거주' : r.ltdTable === 1 ? '보유만' : '';
       const calcView = { title: '양도소득세 계산', inputs: [cvRow('판 값', a.salep * 1e4), cvRow('산 값', a.acqp * 1e4), cvRow(expE ? '필요경비(추정)' : '필요경비', expW, expE ? '살 때 취득세·중개보수 추정 — 영수증 금액을 주면 그 값' : ''), cvRow('산 날 · 판 날', `${ad.d} · ${sd}`), cvRow('주택 수', `${a.hh}채`), cvRow('실제로 산 기간', `${Math.floor(resM / 12)}년${resM % 12 ? ` ${resM % 12}개월` : ''}`)],
         result: cvRow('양도세 합계(지방소득세 포함)', r.total, r.exempt === 'full' ? '1세대 1주택 비과세' : ''),
-        rows: r.exempt === 'full' ? [cvRow('양도차익', r.gain), cvRow('비과세', '1세대 1주택 — 세금 없음')] : [cvRow('양도차익', r.gain), cvRow('과세 대상 차익', r.taxableGain, r.exempt === 'partial' ? '12억 원 넘는 부분' : ''), cvRow(`장기보유특별공제(${Math.round((r.ltdRate || 0) * 100)}%)`, '-' + wonW(r.ltd || 0), ltd ? ltd : ''), cvRow('양도소득금액', r.income), cvRow('기본공제', '-' + wonW(r.basicDed || 0)), cvRow('과세표준', r.base), cvRow(`산출세액(${r.rateText ? r.rateText + ' 구간, 누진공제 뺌' : ''})`, r.tax, r.heavy ? `다주택 중과 +${Math.round(r.heavy * 100)}%p` : ''), cvRow('지방소득세(10%)', r.local), cvRow('합계', r.total)] };
+        rows: stepCv(E, 'cgtSteps', r, { salePrice: p.salePrice, acqPrice: p.acqPrice, expenses: expW, saleDate: sd, expNote: expE ? XE.note(expE) : '' }) || (r.exempt === 'full' ? [cvRow('양도차익', r.gain), cvRow('비과세', '1세대 1주택 — 세금 없음')] : [cvRow('양도차익', r.gain), cvRow('과세 대상 차익', r.taxableGain, r.exempt === 'partial' ? '12억 원 넘는 부분' : ''), cvRow(`장기보유특별공제(${Math.round((r.ltdRate || 0) * 100)}%)`, '-' + wonW(r.ltd || 0), ltd ? ltd : ''), cvRow('양도소득금액', r.income), cvRow('기본공제', '-' + wonW(r.basicDed || 0)), cvRow('과세표준', r.base), cvRow(`산출세액(${r.rateText ? r.rateText + ' 구간, 누진공제 뺌' : ''})`, r.tax, r.heavy ? `다주택 중과 +${Math.round(r.heavy * 100)}%p` : ''), cvRow('지방소득세(10%)', r.local), cvRow('합계', r.total)]) };
       const out = { ok: true, value: { exp_won: expW, exp_estimated: !!expE, exp_est: expE ? { total: Math.round(expE.total), tax: Math.round(expE.tax), broker: Math.round(expE.broker) } : undefined, total_won: r.total, total: man(r.total), gain: man(r.gain), exempt: r.exempt, heavy: r.heavy || 0, ltdRate: r.ltdRate || 0, ltdTable: r.ltdTable || 0, holdY: r.holdY, residY: r.residY, residM: resM, saleDate: sd, acqDate: ad.d, acqAdj: p.acqAdj, saleAdj: p.saleAdj, calcView },
         basis: [`차익 ${won(man(r.gain))} · 보유 ${r.holdY}년 · 실제로 산 기간 ${Math.floor(resM / 12)}년${resM % 12 ? ` ${resM % 12}개월` : ''}`,
           r.exempt === 'full' ? '1세대 1주택 비과세' : r.exempt === 'partial' ? `1세대 1주택 — 12억 원 넘는 부분만 과세 · 장기보유특별공제 ${Math.round(r.ltdRate * 100)}%(${ltd})` : r.heavy ? `다주택 중과 +${Math.round(r.heavy * 100)}%p · 장기보유특별공제 없음` : `장기보유특별공제 ${Math.round((r.ltdRate || 0) * 100)}%${ltd ? `(${ltd})` : ''}`],
-        asOf: `세법 기준일 ${E.T.AS_OF}`, assume: ['지금 시행 중인 법으로 계산했어요', ad.assume, a.sale_date ? '' : `오늘(${isoKo(today)}) 판다고 보고 계산했어요`, expE ? XE.note(expE) : `필요경비 ${won(a.exp)}을 뺐어요(말씀하신 값)`, a.acq_adj ? (a.acq_adj === 'y' ? '살 때 조정대상지역이었다고 말씀하신 대로 계산했어요' : '살 때 조정대상지역이 아니었다고 말씀하신 대로 계산했어요') : p.acqAdj ? ((E.ADJ.info && E.ADJ.info(sdOf(a.code || ''), a.gu || '', ad.d, { code: a.code, dong: a.dong }).why) || '살 때 조정대상지역이었어요(국토교통부 공고 이력)') : ''].filter(Boolean),
+        asOf: `세법 기준일 ${E.T.AS_OF}`, assume: [(r.rules || []).some(id => id !== 'now') ? `판 날(${isoKo(sd)}) 기준 개정 소득세법(2026.12.22 공포, 법률 제22151호)까지 넣어 계산했어요` : '판 날 기준 지금 시행 중인 소득세법으로 계산했어요', ad.assume, a.sale_date ? '' : `오늘(${isoKo(today)}) 판다고 보고 계산했어요`, expE ? XE.note(expE) : `필요경비 ${won(a.exp)}을 뺐어요(말씀하신 값)`, a.acq_adj ? (a.acq_adj === 'y' ? '살 때 조정대상지역이었다고 말씀하신 대로 계산했어요' : '살 때 조정대상지역이 아니었다고 말씀하신 대로 계산했어요') : p.acqAdj ? ((E.ADJ.info && E.ADJ.info(sdOf(a.code || ''), a.gu || '', ad.d, { code: a.code, dong: a.dong }).why) || '살 때 조정대상지역이었어요(국토교통부 공고 이력)') : ''].filter(Boolean),
         src: [{ t: '소득세법 제89·95·104조(국가법령정보센터)', url: 'https://www.law.go.kr/법령/소득세법' }] };
       if (expE) out.ask = { key: 'exp', t: '실제 필요경비(취득세·중개보수·법무사·샷시 같은 공사비 영수증)를 알려 주시면 다시 계산할게요', why: XE.note(expE) };
       return out;
@@ -354,7 +356,7 @@
         /* 계산표(engine #333 매트릭스 — 오피스텔·건물 취득세 답에 표가 없던 것): 엔진 값 그대로 나눠 보이기 */
         const P0 = a.price * 1e4, base = k.acq != null ? k.acq : Math.round(P0 * k.rate), edu = k.edu != null ? k.edu : Math.round(P0 * (k.eduRate || 0)), farm = k.farm != null ? k.farm : Math.round(P0 * (k.farmRate || 0));
         const calcView = { title: '취득세 계산(주택 외)', inputs: [{ label: '매매가', value: won(a.price) }, { label: '종류', value: String(k.why || '').split('(')[0] || '주택 외' }], result: { label: '취득세 합계(지방교육세·농어촌특별세 포함)', value: won(man(k.total)) },
-          rows: [{ label: `취득세(${Math.round(k.rate * 10000) / 100}%)`, value: won(man(base)) }, { label: `지방교육세(${Math.round((k.eduRate || 0) * 10000) / 100}%)`, value: won(man(edu)) }, { label: `농어촌특별세(${Math.round((k.farmRate || 0) * 10000) / 100}%)`, value: won(man(farm)) }, { label: '합계', value: won(man(k.total)), note: `세율 합계 ${Math.round((k.rate + (k.eduRate || 0) + (k.farmRate || 0)) * 10000) / 100}%` }] };
+          rows: stepCv(E, 'acqSteps', k, P0) || [{ label: `취득세(${Math.round(k.rate * 10000) / 100}%)`, value: won(man(base)) }, { label: `지방교육세(${Math.round((k.eduRate || 0) * 10000) / 100}%)`, value: won(man(edu)) }, { label: `농어촌특별세(${Math.round((k.farmRate || 0) * 10000) / 100}%)`, value: won(man(farm)) }, { label: '합계', value: won(man(k.total)), note: `세율 합계 ${Math.round((k.rate + (k.eduRate || 0) + (k.farmRate || 0)) * 10000) / 100}%` }] };
         return { ok: true, value: { total_won: k.total, total: man(k.total), rate: k.rate, heavy: !!k.heavy, why: k.why, kind: k.kind, calcView },
           basis: [`세율 ${Math.round(k.rate * 10000) / 100}% — ${k.why}`, `지방교육세 ${Math.round(k.eduRate * 10000) / 100}% · 농어촌특별세 ${Math.round(k.farmRate * 10000) / 100}% 포함`], asOf: `세법 기준일 ${E.T.AS_OF}`,
           assume: (k.notes || []).slice(0, 2), src: [{ t: a.corp === 'y' ? '지방세법 제13조의2(법인 주택 중과)' : '지방세법 제11조 제1항 제7호(주택 외 유상취득)', url: 'https://www.law.go.kr/법령/지방세법' }] };
@@ -363,7 +365,7 @@
       const r = E.T.acqTax({ price: a.price * 1e4, houses: a.houses, adj, over85: a.over85 === 'y', temp: a.temp === 'y' && a.houses === 2, first: a.first === 'y' });
       const pct = x => `${Math.round(x * 100000) / 1000}%`;
       const calcView = { title: '취득세 계산', inputs: [cvRow('매매가', a.price * 1e4), cvRow('취득 뒤 주택 수', `${a.houses}채`), cvRow('조정대상지역', adj ? '예' : '아니요'), cvRow('전용 85㎡ 초과', a.over85 === 'y' ? '예' : '아니요(85㎡ 이하로 계산)')].concat(a.first === 'y' ? [cvRow('생애최초', '예')] : []),
-        result: cvRow('취득세 합계(지방교육세·농어촌특별세 포함)', r.total), rows: [cvRow(`취득세(${pct(r.rate)})`, r.acq, r.why)].concat(r.relief ? [cvRow('생애최초 감면', '-' + wonW(r.relief), '한도 200만 원')] : [], [cvRow(`지방교육세(${pct(r.eduRate)})`, r.edu)], r.farm ? [cvRow(`농어촌특별세(${pct(r.farmRate)})`, r.farm)] : [], [cvRow('합계', r.total)]) };
+        result: cvRow('취득세 합계(지방교육세·농어촌특별세 포함)', r.total), rows: stepCv(E, 'acqSteps', r, a.price * 1e4) || [cvRow(`취득세(${pct(r.rate)})`, r.acq, r.why)].concat(r.relief ? [cvRow('생애최초 감면', '-' + wonW(r.relief), '한도 200만 원')] : [], [cvRow(`지방교육세(${pct(r.eduRate)})`, r.edu)], r.farm ? [cvRow(`농어촌특별세(${pct(r.farmRate)})`, r.farm)] : [], [cvRow('합계', r.total)]) };
       return { ok: true, value: { total_won: r.total, total: man(r.total), rate: r.rate, heavy: !!r.heavy, why: r.why, calcView },
         basis: [`세율 ${Math.round(r.rate * 10000) / 100}% — ${r.why}`, a.over85 === 'y' ? '지방교육세·농어촌특별세(전용 85㎡ 초과 0.2%) 포함' : '지방교육세 포함 · 전용 85㎡ 이하로 계산(넘으면 농어촌특별세 0.2% 추가)'].concat(r.relief ? [`생애최초 감면 ${won(man(r.relief))}`] : []), asOf: `세법 기준일 ${E.T.AS_OF}`, assume: [a.houses === 1 ? '산 뒤 우리 세대 집이 이 집 하나라고 보고 계산했어요' : '', a.houses === 2 && adj && a.temp !== 'y' ? '예전 집을 계속 가진다고 보고 계산했어요 — 기한 안에 팔 예정(일시적 2주택)이면 1~3%로 줄어요' : ''].concat((r.notes || []).slice(0, 1)).filter(Boolean),
         src: [{ t: '지방세법 제11조·제13조의2(국가법령정보센터)', url: 'https://www.law.go.kr/법령/지방세법' }] };
@@ -497,7 +499,7 @@
   }
 
   /* 종부세: tax-engine compTax 그대로(engine #167 과세 연도 규칙표). 공시가격은 사용자가 말한 값, 아니면 집예보 공시가격 자료(국토교통부 공동주택 공시가격)에서 단지·평형으로 찾은 값 — 시세로 공시가격을 짐작하지 않음.
-     2027년분~는 국회 통과·공포 전 개정법으로 계산한 하한(lowerBound) → '적어도'. 실거주 여부를 모르면 12억 공제로 계산하고 되묻기 표시 */
+     2027년분~는 개정법(2026.12.22 공포)으로, 공정시장가액비율만 시행령 전이라 하한(lowerBound) → '적어도'. 실거주 여부를 모르면 12억 공제로 계산하고 되묻기 표시 */
   TOOLS.comp_tax = { t: '종부세', d: '공시가격(price)을 모르면 묻지 말고 danji(danji_find 결과)와 area(전용㎡, 34평이면 84)를 넣으세요 — 국토교통부 공시가격 같은 평형 중간값으로 계산해요. 부부 공동명의(50:50)면 joint:"y" — 각자 9억 원 공제 금액과 1세대 1주택 특례(12억 공제·세액공제) 금액을 둘 다 계산해 적은 쪽을 알려 줘요.',
     args: { price: { type: 'money' }, danji: { type: 'danji' }, area: { type: 'int', min: 20, max: 300 }, year: { type: 'int', min: 2026, max: 2030 }, one: { type: 'enum', opts: ['y', 'n'] }, joint: { type: 'enum', opts: ['y', 'n'] }, resident: { type: 'enum', opts: ['y', 'n'] }, age: { type: 'int', min: 19, max: 110 }, years: { type: 'int', min: 0, max: 60 } },
     async run(a, E) {
@@ -520,7 +522,9 @@
         jt = { per_won: rj.total, sum_won: sum, sum: man(sum), per: man(rj.total), none: rj.base <= 0, ded: man(rj.ded),
           special: one ? man(oneTot) : null, better: one ? (sum < oneTot ? 'joint' : sum > oneTot ? 'special' : 'same') : 'joint' };
       }
-      return { ok: true, value: { year, price, joint: jt, total_won: r.total, total: man(r.total), lowerBound: !!r.lowerBound, ded: man(r.ded), base: man(r.base), none: r.base <= 0, askResident: one && year >= 2027 && a.resident == null, status: r.status,
+      const calcView = { title: `${year}년분 종합부동산세 계산`, inputs: [cvRow('공시가격', price * 1e4, gs ? '같은 평형 중간값' : ''), cvRow('1세대 1주택', one ? '예' : '아니요'), cvRow('실제로 사는지', a.resident === 'y' ? '예' : a.resident === 'n' ? '아니요' : '모름(안 사는 쪽으로 계산)')],
+        result: cvRow('종부세 합계(농어촌특별세 포함)', r.total, r.total ? (r.lowerBound ? '공정시장가액비율 시행령 전 — 적어도 이만큼' : '') : '종부세 없음'), rows: stepCv(E, 'cptSteps', r) || [] };
+      return { ok: true, value: { year, price, joint: jt, calcView, total_won: r.total, total: man(r.total), lowerBound: !!r.lowerBound, ded: man(r.ded), base: man(r.base), none: r.base <= 0, askResident: one && year >= 2027 && a.resident == null && price > 140000, status: r.status,
           pub: gs ? { v: gs.v, lo: gs.lo, mid: gs.mid, hi: gs.hi, min: gs.min, max: gs.max, n: gs.n, band: gs.band, area: gs.area, d: gs.d, y: gs.y, dflt: gs.dflt, auto: true } : null },
         basis: [`${year}년분 · 공시가격 ${won(price)} − 공제 ${won(man(r.ded))} = ${r.base > 0 ? '과세' : '공제 안이라 종부세 없음'}`, r.base > 0 ? `공정시장가액비율 ${Math.round(r.fmr * 100)}% · 세율 ${r.rateText}` : '', one && r.credit ? `고령·장기보유 세액공제 ${Math.round(r.creditRate * 100)}%` : '',
           gs ? `공시가격 ${gongsiLine(gs)} — ${dayKo(gs.d) || gs.y + '년'} 기준 국토교통부 공동주택 공시가격` : '',
@@ -530,7 +534,7 @@
         asOf: `세법 기준일 ${E.T.AS_OF}${gs && gs.d ? ` · 공시가격 ${dayKo(gs.d)} 기준` : ''}`,
         assume: [one ? '우리 세대 집이 이 집 하나(1세대 1주택)라고 보고 계산했어요' : '', gs ? '공시가격은 같은 평형 여러 호의 중간값이에요 — 우리 집 동·층에 따라 조금 달라요' : '', gs && gs.dflt ? `평형을 말씀하지 않아 이 단지에서 가장 흔한 ${gs.band} 기준이에요` : '',
           gs && gy && year > gy ? `${year}년분도 ${gy}년 공시가격 그대로라고 보고 계산했어요(새 공시가격은 보통 그해 4월 말 발표)` : '',
-          r.lowerBound ? `${year}년분은 국회 통과(2026.12.2)·공포 전 개정법으로 계산한 하한이에요 — 실제는 이보다 많을 수 있어요` : '', rule.status === 'passed' ? rule.what : ''].concat(r.notes.filter(n => !/하한/.test(n))).filter(Boolean),
+          r.lowerBound ? `${year}년분은 개정 종합부동산세법(2026.12.22 공포)으로 계산했고, 공정시장가액비율은 시행령 전이라 최저 70%로 넣었어요 — 실제는 이보다 많을 수 있어요` : '', rule.status === 'passed' ? rule.what : ''].concat(r.notes.filter(n => !/공정시장가액비율은 시행령/.test(n))).filter(Boolean),
         src: [{ t: '종합부동산세법 제8·9조(국가법령정보센터)', url: 'https://www.law.go.kr/법령/종합부동산세법' }].concat(gs ? [{ t: '국토교통부 공동주택 공시가격(부동산공시가격알리미)', url: 'https://www.realtyprice.kr/notice/main/mainBody.htm' }] : []) };
     } };
 

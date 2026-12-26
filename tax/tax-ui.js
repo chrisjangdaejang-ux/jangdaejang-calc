@@ -163,7 +163,7 @@
       houses: h.houses, acqAdj: h.acqAdj, saleAdj: h.adjAt(saleDate) === true, tempTwo: h.tempTwo });
     const pill = r.exempt === 'full' ? '<span class="pill ok">비과세</span>' : r.exempt === 'partial' ? '<span class="pill mid">비과세 · 12억 초과분만 과세</span>'
       : r.heavy ? '<span class="pill no">다주택 중과 +' + r.heavy * 100 + '%p</span>' : '<span class="pill mid">과세</span>';
-    const cp = { salePrice: h.price, acqPrice: h.acqPrice, expenses: h.expenses, saleDate, expNote: h.expEst ? '칸을 비워 추정: ' + window.JDJ_EXPEST.note(h.expEst) : '' };
+    const cp = { salePrice: h.price, acqPrice: h.acqPrice, expenses: h.expenses, saleDate, expNote: h.expEst ? window.JDJ_EXPEST.note(h.expEst) : '' };
     $('cgtRes').innerHTML =
       '<div class="lbl">' + dKo(saleDate) + '에 ' + krw(h.price) + '에 팔면 예상 세금 (지방소득세 포함)</div>' +
       '<div class="big">' + krw(r.total) + '</div>' + pill +
