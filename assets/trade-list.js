@@ -450,6 +450,20 @@
   const HREF_RE = /^trades\/\?k=[a-z]{3,8}&g=\d{5}(&gu=[^"<>&\s]+)?(&d=[^"<>&\s]+)?(&n=[^"<>&\s]+)?(&a=\d{0,3}-\d{0,3})?(&from=\d{8})?(&to=\d{8})?$/;
 
   /** 내 비서 답 표 한 묶음(assistant-hybrid tradeTablesH 가 그대로 그림): 최근 3건 + 중간값·건수·실제 계약일 + [최근 거래 더 보기] */
+  /** 거래 한 줄 → 그 부동산 상세 화면(대표 12/26 09:38 '표의 이름·거래를 누르면 그 매물 페이지로'):
+      아파트·오피스텔·빌라(지번 공개) → 내 집 화면(단지·건물 상세 — 지도 카드와 같은 거래 목록·그래프), 구분상가(지번 공개) → 개별 부동산 화면(주소는 이 탭 안에만 — paddr),
+      지번이 가려진 단독·통건물·공장·토지와 전월세 동 줄 → 그 동의 거래 목록 */
+  const RENT_OF = { rent: 'apt', orent: 'offi', vrent: 'villa' };
+  function rowLink(kind, r, q) {
+    const g = String((q && q.g) || ''), k0 = RENT_OF[kind] || kind, j = String(r.jibun || ''), open = j && !/\*/.test(j), enc = encodeURIComponent;
+    if (!/^\d{5}$/.test(g) || !r) return { href: '' };
+    if (k0 === 'apt' && open && r.name) return { href: `mine/?d=${enc([g, r.dong, j, r.name].join('|'))}` };
+    if (k0 === 'offi' && r.dong && (open || r.name)) return { href: `mine/?t=o&og=${g}&ob=${enc(r.dong + '|' + (open ? j : '#' + r.name))}` };
+    if (k0 === 'villa' && open && r.dong) return { href: `mine/?t=v&vg=${g}&vb=${enc([r.dong, j, r.name || ''].join('|'))}` };
+    if (kind === 'comm' && open && r.dong && q && q.gu) return { href: 'parcel/', paddr: `${q.gu} ${r.dong} ${j}` };
+    const tk = RENT_OF[kind] ? '' : kind; if (!tk || !r.dong) return { href: '' };
+    return { href: href(tk, { g, gu: q && q.gu, dong: r.dong }) };
+  }
   function table(kind, rows, q) {
     q = Object.assign({}, q || {});
     /* 기간: 말한 기간이 없으면 가장 최근 계약일부터 1년(중간값이 오래된 거래로 흐려지지 않게) — 화면에는 실제 첫·마지막 계약일을 적음 */
@@ -466,13 +480,14 @@
       + (rows.pend ? ' ' + pendSay(rows.pend) : '')
       + (K.sup ? ` 평형(공급) 기준 평당 = 거래가 × 3.3058 ÷ 공급면적, 전용 기준 3.3㎡당 = 거래가 × 3.3058 ÷ ${BASIS_SAY[K.basis]}. ${SUP_SRC}${rows.some(r => !r.sup) ? ' 건축물대장에서 공급면적을 찾지 못한 거래는 전용면적만 적었어요(짐작해서 채우지 않아요).' : ''}`
         : ` 면적은 ${BASIS_SAY[K.basis] || K.basis}${K.land ? ` · ${BASIS_SAY[K.land]}` : ''} 기준, 3.3㎡당 = 거래가 × 3.3058 ÷ 면적.`) + ` 직거래도 빼지 않고 목록·중간값에 모두 넣었고, 목록에 '직거래'로 표시했어요. 자료: 국토교통부 실거래 신고(해제 거래 제외)${K.sup ? ' · 국토교통부 건축물대장(공급면적)' : ''}.`;
-    const h = href(kind, q);
-    return { kind, cap: `${scope ? scope + ' · ' : ''}${K.t} 최근 계약 ${Math.min(LATEST, rows.length)}건`, head: head(kind), rows: rows.slice(0, LATEST).map(r => cells(kind, r)), note,
+    const h = href(kind, q), top = rows.slice(0, LATEST), RL = top.map(r => rowLink(kind, r, q));
+    return { kind, cap: `${scope ? scope + ' · ' : ''}${K.t} 최근 계약 ${Math.min(LATEST, rows.length)}건`, head: head(kind), rows: top.map(r => cells(kind, r)), note,
+      hrefs: RL.map(x => x.href), paddrs: RL.map(x => x.paddr || ''),
       href: rows.length > LATEST && h ? h : '', label: `최근 거래 더 보기 (${rows.length.toLocaleString('ko-KR')}건)`, sum: s };
   }
 
   const shareIn = (kind, field) => !!(SHARE_UNIT[kind] || {})[field];   // 이 칸의 면적당 값에 지분 거래를 넣는지
-  const API = { SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -34,7 +34,17 @@
   }
 
   /** 문장 속 지역: 시·도(sido id) 또는 시·군·구(code 여러 개). 시·도와 구가 함께면 그 시·도 안의 구. 같은 이름 구가 여러 시·도에 있고 시·도를 말하지 않았으면 amb */
+  /* '광주'는 두 곳(대표 12/26 09:38): '광주'·'광주광역시'(전남 말 없이) → 광주광역시 다섯 구(동·서·남·북·광산 — 전남광주통합특별시 전체가 아님),
+     경기 말·경기 광주 읍·면 없이 '광주시'만 → 경기 광주시와 광주광역시 중 고르기(amb) */
   function regionOf(t, IX) {
+    const r = regionOf0(t, IX), s = String(t || ''), sgg = (IX && IX.sgg) || {};
+    const metro = () => Object.keys(sgg).filter(c => /광주/.test(String(sgg[c].sido || '')) && /^(동구|서구|남구|북구|광산구)$/.test(String(sgg[c].name || ''))).sort();
+    if (r && r.kind === 'sido' && r.id === 's04' && /광주/.test(s) && !/(전남|전라\s*남도|전남\s*광주)/.test(s)) { const m = metro(); if (m.length) return { kind: 'sgg', id: 's04', name: '광주광역시', codes: m }; }
+    if (r && r.kind === 'sgg' && r.codes && r.codes.length === 1 && sgg[r.codes[0]] && sgg[r.codes[0]].name === '광주시' && /경기/.test(String(sgg[r.codes[0]].sido || ''))
+      && !/(경기|곤지암|오포|초월|퇴촌|남한산성|도척|남종|경안)/.test(s)) { const m = metro(); if (m.length) return { kind: 'amb', cands: [{ code: r.codes[0], name: '광주시', sido: '경기도' }, { code: m.join(','), name: '광주광역시', sido: '' }] }; }
+    return r;
+  }
+  function regionOf0(t, IX) {
     t = String(t || '').replace(/(재산세|종부세|종합부동산세|취득세|양도세|양도소득세|증여세|상속세|보유세|세종로)/g, '·');   // '재산세종부세'의 '세종'이 지역으로 걸리지 않게
     const sido = (IX && IX.sido) || [], sgg = (IX && IX.sgg) || {};
     /* 붙여 쓴 문장('10억아파트취득세얼마야서울')은 낱말 경계가 없어 이름이 들어 있기만 하면(2글자 이상) — 띄어 쓴 문장은 낱말 경계로 */

@@ -22,7 +22,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
   check('월세 오피스텔: 전월세 화면(오피스텔·서울)', h1 && h1.cond && /^jeonse\/\?/.test(h1.cond.href) && qOf(h1.cond.href).k === 'o' && qOf(h1.cond.href).sdn === '서울', h1 && h1.cond);
   check('월세 오피스텔: 요약 = 월세 100만 원 이하 · 서울 · 오피스텔(가정한 보증금은 없음)', h1 && h1.cond.sum.join(' · ') === '월세 100만 원 이하 · 서울 · 오피스텔', h1 && h1.cond.sum);
   const v1 = one('월세 오피스텔', h1);
-  check('월세 오피스텔: 화면에 이렇게 이해했어요 줄', /<p class="hy-und2"><b>이렇게 이해했어요:<\/b> 월세 100만 원 이하 · 서울 · 오피스텔<\/p><div class="ac">/.test(v1), v1.slice(-600));
+  check('월세 오피스텔: 화면에 이렇게 이해했어요 줄', /<p class="hy-und2"><b>이렇게 이해했어요:<\/b> <button[^>]*data-fix="월세 100만 원 이하"[^>]*>월세 100만 원 이하<\/button> · <button[^>]*data-fix="서울"[^>]*>서울<\/button> · <button[^>]*data-fix="오피스텔"[^>]*>오피스텔<\/button> <small class="hy-fixh">[^<]*<\/small><\/p><div class="ac">/.test(v1), v1.slice(-600));
   /* 아파트 월세는 지도 조건(hq)에 월세 상한까지 */
   const h1b = await run('마포구 아파트 보증금 2억에 월세 150만 원 이하', [{ name: 'budget_search', args: { deal: 'wolse', max: 20000, rent_max: 150, region: '마포구', kind: 'apt' } }]);
   const hq = h1b && /^map\/\?hq=/.test(h1b.cond.href) ? JSON.parse(decodeURIComponent(h1b.cond.href.slice(8))) : null;

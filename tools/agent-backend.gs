@@ -14803,34 +14803,59 @@ function vwKeyOut() {
 /** v117 건물별 월 전기·가스 사용량(건축HUB 건물에너지정보 — 필지 조회에 붙임, 최근 6개월, 값만). 칸 이름은 응답에서 찾음(사용년월·사용량) */
 function bldEnergyOf(pnu, diag) {
   if (!/^\d{19}$/.test(pnu)) return null;
-  const C = CacheService.getScriptCache(), ck = 'be2_' + pnu, hit = diag ? null : C.get(ck);
+  const C = CacheService.getScriptCache(), ck = 'be3_' + pnu, hit = diag ? null : C.get(ck);
   if (hit) { try { return JSON.parse(hit); } catch (e) {} }
   const key = PropertiesService.getScriptProperties().getProperty('DATA_GO_KR_KEY'); if (!key) return null;
-  /* v233 공식 요청 변수(공공데이터포털 15135963): sigunguCd·bjdongCd·bun·ji·useYm(필수) — platGbCd 는 이 서비스에 없어 뺌. 자료가 몇 달 늦게 올라와서 최근 12개월을 한 번에(fetchAll) 묻고 값 있는 달만.
-     제공 범위(공식): 2020.01~, 단독주택·200세대 미만 공동주택은 없음 → 빈 결과가 정상인 건물이 많음 */
-  const base = '?serviceKey=' + dpKeyParam(key) + '&sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + '&numOfRows=100&pageNo=1&_type=json';
-  const yms = []; for (let i = 1; i <= 12; i++) yms.push(Utilities.formatDate(new Date(Date.now() - i * 30.5 * 864e5), 'Asia/Seoul', 'yyyyMM'));
+  /* 공식 요청 변수(공공데이터포털 15135963): sigunguCd·bjdongCd·bun·ji·useYm(필수) — platGbCd 는 이 서비스에 없음.
+     제공 범위(공식): 2020.01~, 단독주택·200세대 미만 공동주택은 없음 → 빈 결과가 정상인 건물도 많음.
+     12/26 운영 진단(서울시청·테헤란로 업무·대치동·잠실 대단지·여의도 업무, diag=1): ① 자료가 몇 달~1년 늦게 올라옴 — 2026-12-26 기준 2026년 달은 모두 빈 결과, 2025-12 에만 값
+     → '최근 12개월'이 아니라 '자료가 올라온 마지막 달부터 12개월'을 물음(마지막 달은 공공 건물 한 곳으로 하루 한 번 찾아 모든 건물에 같이 씀)
+     ② 24건을 한꺼번에 물으면 HTTP 429(요청 너무 많음) → 6건씩 나눠 묻고, 429 면 잠깐 쉬었다 한 번 더. */
+  const qOf = p => '?serviceKey=' + dpKeyParam(key) + '&sigunguCd=' + p.slice(0, 5) + '&bjdongCd=' + p.slice(5, 10) + '&bun=' + p.slice(11, 15) + '&ji=' + p.slice(15, 19) + '&numOfRows=100&pageNo=1&_type=json';
+  const ymAdd = (ym, d) => { const t = +ym.slice(0, 4) * 12 + (+ym.slice(4, 6) - 1) + d; return String(Math.floor(t / 12)) + String(t % 12 + 1).padStart(2, '0'); };
+  const now1 = ymAdd(Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMM'), -1);
+  /** 여러 달을 6건씩 — [{ym, st, it}] (429 는 1.5초 쉬고 한 번 더) */
+  const ask = (ep, q, yms) => {
+    const out = [];
+    for (let i = 0; i < yms.length; i += 6) {
+      const part = yms.slice(i, i + 6);
+      const get = L => { let rs = []; try { rs = UrlFetchApp.fetchAll(L.map(ym => ({ url: ep + q + '&useYm=' + ym, muteHttpExceptions: true }))); } catch (e) { rs = []; }
+        return L.map((ym, n) => { const r = rs[n]; let it = [], st = 'down'; try { const code = r.getResponseCode(), t = r.getContentText(); st = apiState(code, t); if (st === 'ok') { const b = ((JSON.parse(t) || {}).response || {}).body || {}; const xs = b.items && b.items.item; it = xs ? [].concat(xs) : []; } } catch (e) { st = r ? 'fmt' : 'down'; } return { ym, st, it }; }); };
+      let got = get(part);
+      const again = got.filter(x => x.st === 'http429').map(x => x.ym);
+      if (again.length) { Utilities.sleep(1500); const g2 = get(again); got = got.map(x => g2.find(y => y.ym === x.ym && y.st !== 'http429') || x); }
+      got.forEach(x => out.push(x));
+      if (i + 6 < yms.length) Utilities.sleep(300);
+    }
+    return out;
+  };
   const o = {}, dg = [];
   for (const [k, cand] of [['elec', 'bld_elec'], ['gas', 'bld_gas']]) {
     const known = C.get('apiep_' + cand), eps = (known ? [known] : []).concat(API_CANDS[cand].filter(u => u !== known));
     for (const ep of eps) {   // 맞은 주소(apiTry 가 기억) 먼저, 주소가 틀리면(no_api) 다음 후보
-      const jobs = yms.map(ym => ({ k: k, ym: ym, url: ep + base + '&useYm=' + ym }));
-      let rs = []; try { rs = UrlFetchApp.fetchAll(jobs.map(x => ({ url: x.url, muteHttpExceptions: true }))); } catch (e) { rs = []; }
-      let noApi = 0;
-  jobs.forEach((x, n) => { const r = rs[n]; let it = [], st = 'down', flds = [];
-    try { const code = r.getResponseCode(), t = r.getContentText(); st = apiState(code, t); if (st === 'ok') { const j = JSON.parse(t); const b = ((j || {}).response || {}).body || {}; const xs = b.items && b.items.item; it = xs ? [].concat(xs) : []; } } catch (e) { st = 'fmt'; }
-    if (it[0]) flds = Object.keys(it[0]).slice(0, 20);
-    const f = it[0] ? Object.keys(it[0]).find(c => /useQty|usgQty|usage|sumQty|Qty$/i.test(c)) : null;
-    const sum = f ? it.reduce((a, y) => a + (+y[f] || 0), 0) : 0;
-    if (st === 'no_api') noApi++;
-    if (diag) dg.push([x.k, x.ym, st, it.length, flds.join(',')]);
-    if (it.length && f) (o[x.k] = o[x.k] || []).push([x.ym, Math.round(sum)]); });
-      if (noApi < jobs.length) break;
+      /* 자료가 올라온 마지막 달(하루 기억, 모든 건물 공통): 서울시청 부지(공공 건물)로 지난달부터 거꾸로 24개월까지 6건씩 */
+      let last = C.get('be_last_' + k), probe = [];
+      if (!last) {
+        for (let m = 0; m < 24 && !last; m += 6) { const L = []; for (let d = 0; d < 6; d++) L.push(ymAdd(now1, -(m + d)));
+          const r = ask(ep, qOf('1114010300100310000'), L); probe = probe.concat(r); const h = r.filter(x => x.it.length).map(x => x.ym).sort().pop(); if (h) last = h;
+          if (r.every(x => x.st === 'no_api')) break; }
+        if (last) { try { C.put('be_last_' + k, last, 86400); } catch (e) {} }
+        if (probe.length && probe.every(x => x.st === 'no_api')) continue;   // 이 주소는 없는 서비스 — 다음 후보
+      }
+      if (diag) dg.push([k, 'last', last || '', probe.length, '']);
+      const end = last || now1, yms = []; for (let d = 0; d < 12; d++) yms.push(ymAdd(end, -d));
+      const rs = ask(ep, qOf(pnu), yms);
+      if (rs.some(x => x.st === 'http429' || x.st === 'down')) o.busy = 1;   // 다 못 받았으면 기억하지 않음(다음에 다시)
+      rs.forEach(x => { const f = x.it[0] ? Object.keys(x.it[0]).find(c => /useQty|usgQty|usage|sumQty|Qty$/i.test(c)) : null;
+        if (diag) dg.push([k, x.ym, x.st, x.it.length, x.it[0] ? Object.keys(x.it[0]).slice(0, 20).join(',') : '']);
+        if (x.it.length && f) (o[k] = o[k] || []).push([x.ym, Math.round(x.it.reduce((a, y) => a + (+y[f] || 0), 0))]); });
+      if (!rs.every(x => x.st === 'no_api')) { try { C.put('apiep_' + cand, ep, 21600); } catch (e) {} break; }   // 맞은 주소 기억(다음 건물은 틀린 후보를 다시 묻지 않음)
     }
   }
   ['elec', 'gas'].forEach(k => { if (o[k]) o[k].sort((a, b) => a[0] < b[0] ? -1 : 1); });
   if (diag) return { diag: dg, elec: o.elec || null, gas: o.gas || null };
-  try { C.put(ck, JSON.stringify(o), 21600); } catch (e) {}
+  const busy = o.busy; delete o.busy;
+  if (!busy) { try { C.put(ck, JSON.stringify(o), 21600); } catch (e) {} }
   return (o.elec || o.gas) ? o : null;
 }
 /** 대표 확인용: 편집기 위 함수 목록에서 landSelfTest 를 고르고 '실행' → 아래 '실행 로그'에 자료별 결과. 시험 필지는 서울시청 부지(공공 건물). */

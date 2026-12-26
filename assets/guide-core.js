@@ -114,6 +114,23 @@
     }
     return out;
   }
+  /** 말로 한 금액 바로잡기(대표 12/26 09:38 — 음성 입력에서 '2억'이 '이옥'으로 들어가 금액을 못 읽고 앞 대화의 12억으로 찾던 것):
+      한글 숫자 + 억(이억·십이억)과 소리 비슷한 오인식(이옥·오옥·삼엌) → 2억·12억, '삼억 오천' → '3억 5천', '오천만' → '5천만'.
+      앞이 한글이 아닐 때만(기억·추억·사옥 이전 같은 말은 그대로), 지역 이름 '이천'·'사천'처럼 만·억이 없는 말은 건드리지 않음 → { text, fixes:[{from,to}] } */
+  const SP_AFTER_EOK = /^(?=\s*[일이삼사오육칠팔구]?\s*천|\s*원|으로|로|에|짜리|이하|이내|미만|이상|안쪽|안팎|대|정도|쯤|까지|선|내외|이면|이요|이에요|예요|요|이고|하고|이랑|을|은|는|이|도|만|$|[\s,.!?~])/;
+  const SP_AFTER_OK = /^\s*(?:[일이삼사오육칠팔구]?\s*천|원|으로|짜리|이하|이내|미만|안쪽|안팎|대(?![가-힣])|정도|쯤|까지|선(?![가-힣])|내외|(?:예산|가지고|갖고|들고|있|에|로)\s*(?:살|사|구|매|전세|월세)|$|[,.!?~])/;
+  function spokenFix(text) {
+    const s = String(text == null ? '' : text), fixes = [];
+    let out = s.replace(/(^|[^가-힣])([일이삼사오육칠팔구십백]{1,4})\s?(옥|엌|억)/g, (m0, pre, num, unit, off, all) => {
+      const n = hanNum(num); if (!(n > 0) || n > 9999) return m0;
+      const rest = all.slice(off + m0.length);
+      if (unit === '억' ? !SP_AFTER_EOK.test(rest) : !SP_AFTER_OK.test(rest) || (num === '사' && !/^\s*(?:원|짜리|이하|이내|미만|안쪽|대(?![가-힣])|정도|쯤|까지)/.test(rest))) return m0;
+      fixes.push({ from: num + unit, to: n + '억' }); return pre + n + '억';
+    });
+    out = out.replace(/(\d+억)\s*([일이삼사오육칠팔구])\s*천(\s*만)?/g, (m0, eok, d, man) => { const to = `${eok} ${HN[d]}천${man ? '만' : ''}`; fixes.push({ from: m0.trim(), to }); return to; });
+    out = out.replace(/(^|[^가-힣])([일이삼사오육칠팔구])\s*천\s*만/g, (m0, pre, d) => { fixes.push({ from: m0.slice(pre.length).trim(), to: HN[d] + '천만' }); return pre + HN[d] + '천만'; });
+    return { text: out, fixes };
+  }
   /** 금액 앞뒤 말로 어떤 금액인지: 연소득·보증금·월세·현금·공시가격·산 값·팔 값·집값 */
   function moneyRole(raw, m) {
     const before = raw.slice(Math.max(0, m.i - 14), m.i).replace(/\s/g, ''), after = raw.slice(m.i + m.s.length, m.i + m.s.length + 8).replace(/\s/g, '');
@@ -278,8 +295,27 @@
     if (best.length > 1) { const g = best.filter(z => z.gn && F.indexOf(z.gn) >= 0); if (g.length) best = g; }
     return best.length === 1 ? best[0] : null;
   }
+  /** 광주 두 곳 가르기 → null(해당 없음) | { pick: 시·군·구 } | { choice: cityChoice } */
+  const GG_GJ_W = /(경기\s*도?\s*광주|곤지암|오포|초월|퇴촌|경안동|태전동|쌍령동|탄벌동|도척면|남종면|남한산성|능평|양벌|목현동|신현리|직동|매산리)/;
+  const GJ_METRO_W = /(광주\s*광역\s*시|광역\s*시\s*광주|광주\s*(?:시\s*)?(?:동구|서구|남구|북구|광산구)|광산구|상무지구|첨단지구|수완지구|봉선동|치평동)/;
+  function gwangjuOf(raw, flat, best, sgg) {
+    const gg = sgg.find(g => g.name === '광주시' && /경기/.test(String(g.sido || '')));
+    if (flat.indexOf('광주') < 0) return gg && !best && /(곤지암|오포읍|초월읍|퇴촌면|남한산성면|도척면|남종면)/.test(raw) ? { pick: { code: gg.code, name: gg.name, sido: gg.sido, short: gg.short } } : null;   // '곤지암 오피스텔' — 경기 광주시 읍·면 이름만
+    const metro = sgg.filter(g => /광주/.test(String(g.sido || '')) && /^(동구|서구|남구|북구|광산구)$/.test(String(g.name || ''))).sort((a, b) => String(a.code).localeCompare(String(b.code)));
+    if (!gg || !metro.length) return null;
+    const lab = g => g === gg ? '경기 광주시' : '광주광역시 ' + g.name, dd = g => ({ code: g.code, name: g.name, sido: g.sido, short: g.short });
+    const isGG = best && best.code === gg.code, isMetro = best && metro.some(g => g.code === best.code);
+    if (GG_GJ_W.test(raw)) return isGG || !best ? { pick: { code: gg.code, name: gg.name, sido: gg.sido, short: gg.short } } : null;
+    if (isMetro) return null;                                       // '광주 서구'·'광주광역시 북구' — 이미 정해짐
+    if (best && !isGG) return null;                                 // 다른 지역을 말함(예: '광주 말고 성남') — 그대로
+    if (GJ_METRO_W.test(raw)) return { choice: { name: '광주광역시', districts: metro.map(dd), lab: metro.map(lab) } };
+    /* '광주'·'광주시'만: 두 곳 */
+    if (!/광주\s*(?:시)?(?![가-힣])|광주(?:시)?(?:에서|에|의|쪽|은|는|이|가|도|로|으로|오피스텔|아파트|빌라|상가|다가구|단독|토지|땅|집값|시세|전세|월세|매매)/.test(raw)) return null;
+    const all = [gg].concat(metro);
+    return { choice: { name: '광주', amb: 1, gj: 1, districts: all.map(dd), lab: all.map(lab), ask: '광주광역시와 경기 광주시 중 어디인가요?' } };
+  }
   function extract(text, ctx) {
-    const raw = String(text || '').replace(/\s+/g, ' ').trim(), flat = raw.replace(/\s/g, ''), out = { money: {}, moneys: [] };
+    const raw = spokenFix(String(text || '').replace(/\s+/g, ' ').trim()).text, flat = raw.replace(/\s/g, ''), out = { money: {}, moneys: [] };   // 말로 한 금액 오인식('이옥')도 바로잡아 읽음
     const ms0 = moneys(raw);
     for (const m of ms0) { let r = moneyRole(raw, m); if (r === 'dep' && out.money.dep != null && out.money.wdep == null) r = 'wdep'; out.moneys.push({ v: m.v, role: r }); if (out.money[r] == null) out.money[r] = m.v; else if (r === 'price' && out.money.salep == null && out.money.acqp != null) out.money.salep = m.v; }
     if (out.money.debtMon != null && out.money.debt == null) out.money.debt = out.money.debtMon * 12;   // 기존 대출 매달 납입액 × 12 = 1년 원리금(DSR 입력, calc #385 H1)
@@ -405,12 +441,16 @@
       const last = String(best.name).split(' ').pop(), city = String(best.name).indexOf(' ') > 0 ? String(best.name).split(' ')[0].replace(/시$/, '') : '';
       const said = sdIn(flat, best.sido, best.short) || (city && flat.indexOf(city) >= 0);
       const same = said ? [] : sgg.filter(g => String(g.name || '').split(' ').pop() === last).sort((a, b) => String(a.code).localeCompare(String(b.code)));
-      if (same.length > 1 && /구$/.test(last)) {
+      if (same.length > 1 && /(구|군)$/.test(last)) {   // 군도(고성군: 강원·경남 — 대표 12/26 09:38 '같은 종류의 이름이 전국에 더 있는지')
         out.cityChoice = { name: last, amb: 1, districts: same.map(g => ({ code: g.code, name: g.name, sido: g.sido, short: g.short })),
           lab: same.map(g => String(g.name).indexOf(' ') > 0 ? String(g.name) : `${g.short || g.sido} ${g.name}`) };
         best = null;
       }
     }
+    /* '광주'·'광주시'는 광주광역시(전남광주통합특별시의 동·서·남·북·광산구)와 경기 광주시 두 곳 — 하나로 정하지 않음(대표 12/26 09:38 운영: '광주 오피스텔 2억'을
+       경기 광주시로만 답하던 것). '광주광역시'·광주 구 이름 → 광주광역시 구 고르기, '경기 광주'·곤지암·오포 등 경기 광주 동네 → 경기 광주시, 그 밖엔 두 곳 중 고르게 */
+    { const G2 = gwangjuOf(raw, flat, best, sgg);
+      if (G2) { if (G2.pick) best = G2.pick; else { best = null; out.cityChoice = G2.choice; } } }
     if (best) out.region = { code: best.code, name: best.name, sido: best.sido, short: best.short };
     else if (!out.cityChoice) {
       const choice = cityDistrictChoice(raw, sgg, (ctx && ctx.sido) || []);
@@ -418,6 +458,7 @@
     }
     const sd = ((ctx && ctx.sido) || []).find(s => flat.indexOf(s.short) >= 0 || flat.indexOf(String(s.name).replace(/\s/g, '')) >= 0) || (best ? null : ((ctx && ctx.sido) || []).find(s => sdIn(flat, s.name, s.short)));
     if (sd) out.sido = sd.name; else if (best) out.sido = best.sido;
+    if (out.cityChoice && out.cityChoice.gj) delete out.sido;   // '광주'만 — 광주광역시인지 경기 광주시인지 모름(시·도도 정하지 않음)
     const incomes = ms0.flatMap((m, i) => {
       const label = raw.slice(i ? ms0[i - 1].i + ms0[i - 1].s.length : 0, m.i);
       const income = out.moneys[i].role === 'income';
@@ -3264,7 +3305,7 @@
   function gsAsk(why) {
     return (GS_WHY[why] || '') + (why ? '부동산 공시가격 알리미에서 우리 집 공시가격을 확인해 적어 주셔도 돼요. 예: 공시가격 16억' : '종부세·재산세는 시세가 아니라 공시가격으로 계산해요. 단지 이름과 평형을 알려 주시면 국토교통부 공시가격을 찾아 바로 계산해요. 예: 은마 34평 · 공시가격을 아시면 ‘공시가격 16억’처럼 적어 주셔도 돼요');
   }
-  const API = { placeOf, PLACE_ALIAS, rateRiseQ: f => RATE_RISE_Q(String(f || '').replace(/\s/g, '')), houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, setCityChoice, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
+  const API = { spokenFix, gwangjuOf, placeOf, PLACE_ALIAS, rateRiseQ: f => RATE_RISE_Q(String(f || '').replace(/\s/g, '')), houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, setCityChoice, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_GUIDE_CORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);
