@@ -74,18 +74,18 @@ has('검색: 고른 종류로 좁히기', /kindSearch\(text, ids\)/);
 has('전세만 있는 아파트 카드', /function openRentCard/);
 /* 대표 12/25 19:53 '모든 종류의 매물 시세 자료가 모두' — 마지막 거래 + 날짜 · 빌라 건물별 · 거래 한 건씩 (지번은 가짜 값) */
 const vNo = K.villaDong(['가동', 127, 37.5, null, 3, null, null, { s: [20220105, 31000, 40.1], j: [20240301, 20000, 40.1], w: [20231101, 1000, 70, 33] }], { to: '202612' }, '11111');
-check('빌라 동: 최근 1년 매매가 없으면 마지막 거래 + 날짜(기간 제한 없음)', [K.valueOf(vNo, 's').main, K.valueOf(vNo, 's').old, K.valueOf(vNo, 's').at], ['', '3.1억', '22.1월']);
-check('빌라 동: 전세·월세도 마지막 계약 + 날짜', [K.valueOf(vNo, 'j').old, K.valueOf(vNo, 'w').old, K.valueOf(vNo, 'w').at], ['전세 2억', '1,000만/70만', '23.11월']);
+check('빌라 동: 최근 1년 매매가 없으면 마지막 거래 + 날짜(기간 제한 없음)', [K.valueOf(vNo, 's').main, K.valueOf(vNo, 's').old, K.valueOf(vNo, 's').at], ['', '3.1억', '22.01.05']);
+check('빌라 동: 전세·월세도 마지막 계약 + 날짜', [K.valueOf(vNo, 'j').old, K.valueOf(vNo, 'w').old, K.valueOf(vNo, 'w').at], ['전세 2억', '1,000만/70만', '23.11.01']);
 const vOld = K.villaDong(['나동', 127, 37.5, null, 0, null, null, null], { to: '202612' }, '11111');
 check('빌라 동: 마지막 거래 칸이 없으면(예전 파일) 말풍선 없음', K.valueOf(vOld, 's').old, '');
 const hNo = K.houseDong(['다동', 127, 37.5, { t12: 0, p36: null }, [], { s: [20190505, 90000, 300, 150], w: [20250101, 500, 45, 30] }], { to: '202611', rm: '201101', m0: '202312' }, '11111');
-check('단독 동: 3년 가운데값이 없으면 마지막 매매 + 날짜', [K.valueOf(hNo, 's').old, K.valueOf(hNo, 's').at], ['9억', '19.5월']);
+check('단독 동: 3년 가운데값이 없으면 마지막 매매 + 날짜', [K.valueOf(hNo, 's').old, K.valueOf(hNo, 's').at], ['9억', '19.05.05']);
 check('단독 동: 전월세 면적대 없으면 마지막 계약', K.valueOf(hNo, 'w').old, '500만/45만');
 const oOld = K.offiItem(['라동', '999-9', '가짜오피스텔', 2001, 30, 127, 37.5, [0, 1000], 2, []], { hm: '201101', to: '202611', m0: '202312' }, '11111');
 check('오피스텔: 3년보다 오래된 마지막 시세도 날짜와 함께 말풍선(예전엔 숨김)', [K.valueOf(oOld, 's').main, K.valueOf(oOld, 's').old !== '', K.valueOf(oOld, 's').at], ['', true, '11.1월']);
 const vb = K.villaBld(['마동', '999-9', '가짜빌라', 127.001, 37.501, [20260905, 35000, 40.1, '2'], 4, [20231001, 20000, 40.1], null], { to: '202612', rto: '202612' }, '11111');
 check('빌라 건물: 공공 좌표 건물별 항목 · 이름 · 주소(vb)', [vb.kind, vb.bld, vb.name, vb.jibun, /vb=%EB%A7%88%EB%8F%99%7C999-9%7C/.test(K.pageUrl(vb))], ['v', true, '가짜빌라', '999-9', true]);
-check('빌라 건물: 12개월 안 마지막 매매는 그 값 · 오래된 전세는 참고(날짜)', [K.valueOf(vb, 's').main, K.valueOf(vb, 'j').main, K.valueOf(vb, 'j').old, K.valueOf(vb, 'j').at, K.valueOf(vb, 'w').old], ['3.5억', '', '전세 2억', '23.10월', '']);
+check('빌라 건물: 12개월 안 마지막 매매는 그 값 · 오래된 전세는 참고(날짜)', [K.valueOf(vb, 's').main, K.valueOf(vb, 'j').main, K.valueOf(vb, 'j').old, K.valueOf(vb, 'j').at, K.valueOf(vb, 'w').old], ['3.5억', '', '전세 2억', '23.10.01', '']);
 
 const rentDoc = { units: [['라동', '가짜오피스텔', '40㎡ 이하', '999-9', 30, 2, 2, [0], [0], [0], [[20261101, 30, 3, 20000, 0, 0], [20261020, 30, 5, 1000, 80, 1], [20260101, 30, 2, 15000, 0, 2], [20250101, 30, 9, 0, 0, 0]], {}],
   ['라동', '다른건물', '40㎡ 이하', '999-8', 30, 1, 0, [0], [0], [0], [[20261201, 30, 1, 30000, 0, 0]], {}]] };
@@ -133,7 +133,8 @@ has('오래된 단지: 말풍선·목록·카드에 마지막 거래 + 날짜', 
 has('휴대폰: 종류 카드도 가린 건물 말풍선을 카드 위로(reveal)', /showSheet\(\);\n  if \(!it\.zone\) reveal\(it\.lat, it\.lng\);/);
 has('카드 높이·위 칸이 바뀌어도 고른 건물 말풍선을 다시 보이는 자리로', /else if \(KSEL && !KSEL\.zone\) reveal\(KSEL\.lat, KSEL\.lng\)/);
 has('고른 말풍선이 예전 거래(na)여도 고른 색 바탕(흰 바탕에 흰 글자 막기)', /\.jm-b\.dj\.na\.sel\{background:var\(--brand\)[\s\S]*\.jm-b\.dj\.kd\.na\.sel\{background:var\(--kc/);
-has('빌라 건물 예전 값 말풍선은 \'거래\'(동 요약은 \'기준\')', /x\.kv\.at \+ \(x\.d\.bld \? ' 거래' : ' 기준'\)/);
+has('예전 값 말풍선: 실제 마지막 계약일이면 \'YY.MM.DD 거래\', 날짜를 모르는 시세 달이면 \'기준\'(12/26)', /x\.kv\.at \+ \(x\.kv\.deal \|\| x\.d\.bld \? ' 거래' : ' 기준'\)/);
+{ const K3 = require('../assets/map-kinds.js'); check('오피스텔: 최근 3개월 매매가 없고 엔진 마지막 매매 칸이 있으면 그 날짜·금액(거래)', (() => { const v = K3.valueOf({ kind: 'o', sale: null, saleOld: { v: 50000, at: '202212' }, lastS: { d: 20221215, v: 48000 }, rent: [] }, 's'); return [v.old, v.at, !!v.deal]; })(), ['4.8억', '22.12.15', true]); }
 has('한 건씩 목록이 비면 범위를 밝히고 마지막 시세를 날짜와 함께', /function kdEmpty\(it, deal, src\)[\s\S]*참고로 마지막/);
 has('카드: 첫 표(최근 실거래) 먼저 — 학군·역·버스·관리비·시설·전세가율은 표가 뜬 뒤', /const extras = \(\) => \{ if \(exOn[\s\S]*setTimeout\(extras, 2500\);\n  cardTrades\(d, b, extras\);/);
 check('종류 화면 문구에 실시간 없음', /실시간/.test(fs.readFileSync(path.join(__dirname, '../assets/map-kinds.js'), 'utf8')), false);
