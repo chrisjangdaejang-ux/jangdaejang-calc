@@ -130,6 +130,10 @@ window.JDJ_SITE = {
   VOICE_ENABLED: true,
   LAND_ENABLED: true,
   ASSISTANT_ENABLED: true,
+  /* 주변 생활 선택 자료 켜기(assets/near-core.js optOn): 미세먼지 air/now.json — 한국환경공단 에어코리아 측정소 674곳 공식 위치·원래 측정값(대표 공개 승인 2026-12-25 10:02, 엔진 living_api AIR_RULE) ·
+     지하철 출구 subway/exit.json — 공개 파일이 생겨(2026-12-27 확인) 단지 상세·지도 카드에 보여요. 파일이 없어지면 칸만 비어요 */
+  NEAR_AIR: true,
+  NEAR_EXIT: true,
   /* ACCT_SYNC_LIVE: 회원 비서 기록·대화 기록 계정 저장과 가입 동의 화면(engine #377). 개인정보처리방침 개정(대표 승인 12/15 09:57 — 일반 소비자 AI 앱 가입 동의 수준, 변호사 검토 생략) 반영과 함께 true */
   ACCT_SYNC_LIVE: true,
   /* 처리방침 '시행 7일 전 공지' 약속(9장) — 12/15 공지, 12/22 00:00(한국 시각)부터 일반 회원에게 동의 화면·계정 저장. 그 전에는 운영자 미리 보기 기기만 */
