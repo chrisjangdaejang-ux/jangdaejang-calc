@@ -127,6 +127,12 @@
     });
     return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   }
+  const DENY = /(자료를?\s*(지금\s*)?(확인|조회)할\s*수\s*없|자료(에서|가)?\s*(확인되지|확인하지\s*못|찾지\s*못|없어\s*(특정|추천))|실거래\s*자료를\s*확인할\s*수\s*없|사실처럼\s*추천하(진|지)\s*않|추천하지\s*않(을게|겠)|특정할\s*수\s*없어|도구\s*결과가\s*없)/;
+  /** 도구 자료가 있는데 '확인할 수 없어요·추천하지 않을게요' 문장(자기모순) 빼기 — 표 줄은 그대로 */
+  function denyStrip(text, hasData) {
+    if (!hasData) return text;
+    return String(text || '').split('\n').map(l => /^\s*\|/.test(l) ? l : l.split(/(?<=[.!?。])\s+/).filter(sn => !DENY.test(sn)).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
   /* 화면 쪽 개인정보 가림(서버도 가림) — 전화·주민번호·이메일 */
   const mask = s => String(s || '').replace(/\b01[016789][-\s]?\d{3,4}[-\s]?\d{4}\b/g, '010-****-****').replace(/\b\d{6}[-\s]?[1-4]\d{6}\b/g, '******-*******').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '(이메일)');
   const keyOf = s => mask(s).replace(/\*\*|__|`/g, '').replace(/\s+/g, ' ').trim();   // 직전 답 대조용(꾸밈·줄바꿈 없이)
@@ -518,7 +524,10 @@
       }
       const results = r.results || used;
       const rs = results.map(x => x && x.r).filter(Boolean);
-      const body = tidy(r.text);
+      /* 자기모순 검사(대표 12/26 공통 규칙 1 — '오 억 대전 투자': 후보 표를 보여 주고 '실거래 자료를 확인할 수 없어 추천하지 않을게요'): 이번 도구 결과에 자료(후보·표·값)가 있으면
+         '자료를 확인할 수 없다·찾지 못했다·추천하지 않겠다' 문장은 빼고 내보냄(그 문장만 — 숫자·표는 그대로) */
+      const hasData = (r.results || used).some(x => x && x.r && x.r.ok && x.r.value && ((Array.isArray(x.r.value.items) && x.r.value.items.length) || (Array.isArray(x.r.value.rows) && x.r.value.rows.length) || x.r.tbl || (Array.isArray(x.r.tradeTables) && x.r.tradeTables.length) || x.r.value.head));
+      const body = denyStrip(tidy(r.text), hasData);
       const asOf = uniq([].concat(...rs.filter(x => x.ok).map(x => [].concat(x.asOf || [])))).map(String).slice(0, 4);
       const src = []; rs.forEach(x => (x.ok && x.src || []).forEach(s => { if (s && s.t && !src.some(y => y.t === s.t)) src.push(s); }));
       const links = []; rs.forEach(x => ((x.ok && (x.links || (x.value && x.value.links))) || []).forEach(l => { if (l && l.href && !links.some(y => y.href === l.href) && links.length < 4) links.push(l); }));
@@ -551,7 +560,7 @@
     }
     return { handle, contract, tidy };
   }
-  const API = { create, contract, tidy, mask, NEED, ROUGH, FRAG, fragMsg, HOLD_RS };
+  const API = { create, contract, tidy, denyStrip, mask, NEED, ROUGH, FRAG, fragMsg, HOLD_RS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ASST_V2 = API;
 })(typeof window !== 'undefined' ? window : globalThis);
