@@ -113,6 +113,7 @@
     let rows = L.filter(all, { dong });
     /* '효자동'처럼 법정동이 '효자동1가·2가…'로 나뉜 곳은 그 이름으로 시작하는 동을 모두(12/26 연속 대화: '전주 효자동 단독' 0건 → 구 전체로 답하던 것) */
     if (dong && !rows.length) { const st = dong.replace(/동$/, ''), ds = [...new Set(all.map(r => r.dong).filter(d => d && st.length >= 2 && String(d).indexOf(st) === 0))]; if (ds.length && ds.length <= 8) rows = L.filter(all, { dong: ds.join(',') }); }
+    if (a.sub) { const sb = String(a.sub), okS = r => String(r.sub || '') === sb || String(r.sub || '').replace(/지$/, '') === sb, kp = rows.capped, kd = rows.pend; rows = rows.filter(okS); if (kp) rows.capped = kp; if (kd) rows.pend = kd; }   // 토지 지목(대·전·답… — 3회차 qa0607 '지목 대인 토지')
     if (a.raw) return { code, gu: ((ix.sgg || {})[code] || {}).name || '', sd: ((ix.sgg || {})[code] || {}).sido || '', all, rows, dong };
     if (!rows.length) return null;
     /* 셀 수 있는 첫 날: 연도 파일은 받은 첫 해 1월 1일(자료 시작이 더 늦으면 그날), 공개 파일은 가장 오래된 계약 달의 1일 — 고른 기간이 더 길면 표에 'O부터 센 값'으로 밝힘 */
