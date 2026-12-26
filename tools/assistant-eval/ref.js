@@ -45,7 +45,7 @@ function seoulAdj(gu, date) {
    제95조 표1·표2(장기보유특별공제), 제103조(기본공제 250만), 제104조(단기 70·60%, 조정지역 다주택 +20·30%p, 2022.5.10~2026.5.9 한시 배제),
    지방세법 제103조의3(지방소득세 10%).
    개정(38 문서 2장): 2027 중과 +5·10%p · 2028 +10·15%p(2년 이상 보유), 2029 원래대로 / 2028 1주택 보유2%+거주6%·일반 보유1%(15%)·거주2%(30%) 중 큰 것, 한도 20억 /
-   2029~ 1주택 거주8%·일반 거주2%(30%), 한도 10억 / 2028~ 10년 거주·30억 이하 1주택 기본공제 2,500만.
+   2029~ 1주택 거주8%·일반 거주2%(30%), 한도 10억 / 2027~ 10년 거주·30억 이하 1주택 기본공제 2,500만(법률 제22151호 부칙 제13조), 2026.11~12 양도분 중과 +5·10%p(부칙 제14조 제2항).
    p: { acq, sale(YYYY-MM-DD), acqP, saleP(원), hh(1|2|3), residM, acqAdj, saleAdj, exp } → { total, tax, local, base, taxable, ltdRate, exempt, heavy } */
 function cgt(p) {
   const hold = fullY(p.acq, p.sale), resY = Math.floor((p.residM || 0) / 12), gain = p.saleP - p.acqP - (p.exp || 0);
@@ -64,7 +64,7 @@ function cgt(p) {
   let heavy = 0;
   if (!okOne && p.hh >= 2 && p.saleAdj && !(p.sale >= '2022-05-10' && p.sale <= '2026-05-09')) {
     heavy = p.hh >= 3 ? 0.30 : 0.20;
-    if (hold >= 2 && yr === 2027) heavy = p.hh >= 3 ? 0.10 : 0.05;
+    if (hold >= 2 && (yr === 2027 || p.sale >= '2026-11-01' && yr === 2026)) heavy = p.hh >= 3 ? 0.10 : 0.05;   // 2026.11~12 양도분: 법률 제22151호 부칙 제14조 제2항(2027년 예정신고)
     if (hold >= 2 && yr === 2028) heavy = p.hh >= 3 ? 0.15 : 0.10;
   }
   /* 장기 공제 */
@@ -85,7 +85,7 @@ function cgt(p) {
   }
   rate = Math.round(rate * 100) / 100;
   const ltd = Math.min(Math.floor(taxable * rate), cap);
-  const basic = yr >= 2028 && okOne && resY >= 10 && p.saleP <= 30 * EOK ? 25e6 : 2.5e6;
+  const basic = yr >= 2027 && okOne && resY >= 10 && p.saleP <= 30 * EOK ? 25e6 : 2.5e6;
   const base = Math.max(0, taxable - ltd - basic);
   let tax = slices(base, INC_CAPS, INC_RATES, heavy);
   if (hold < 1) tax = Math.max(base * 0.7, heavy ? tax : 0);
@@ -133,10 +133,11 @@ function ptRatioRef(pub, one) { return !one ? 0.6 : pub <= 3 * EOK ? 0.43 : pub 
 function cpt1(p) {
   const year = p.year || 2026, nx = year >= 2027;
   const ded = nx && p.resident === true ? 14 * EOK : 12 * EOK, fmr = nx ? 0.7 : 0.6;
-  const base = Math.max(0, Math.floor((p.pub - ded) * fmr));
+  /* 종합부동산세법 제7조(법률 제22153호): 2027년분부터 1주택은 공시 14억 원 초과일 때만 납세의무 */
+  const base = nx && p.pub <= 14 * EOK ? 0 : Math.max(0, Math.floor((p.pub - ded) * fmr));
   if (!base) return { total: 0, base: 0, lowerBound: false };
   const caps = [3e8, 6e8, 12e8, 25e8, 50e8, 94e8, INF];
-  const rates = !nx ? [0.005, 0.007, 0.010, 0.013, 0.015, 0.020, 0.027] : [0.005, 0.007, 0.013, 0.013, 0.015, 0.020, year >= 2028 ? 0.05 : 0.035];
+  const rates = !nx ? [0.005, 0.007, 0.010, 0.013, 0.015, 0.020, 0.027] : (year >= 2028 ? [0.005, 0.007, 0.013, 0.020, 0.030, 0.040, 0.05] : [0.005, 0.007, 0.013, 0.015, 0.020, 0.027, 0.035])   // 제9조 제1항 원문 표;
   const calc = Math.floor(slices(base, caps, rates) + 1e-6);
   const pr = ptRatioRef(p.pub, true), pBase = Math.floor(p.pub * pr);
   const pStd = ten(slices(pBase, PT_CAPS, PT_RATES));
@@ -144,7 +145,10 @@ function cpt1(p) {
   const pDed = Math.min(calc, pTax, Math.floor(pTax * (base * pr * 0.004) / pStd));
   const after = calc - pDed;
   const a = p.age || 0, y = p.years || 0;
-  const cr = Math.min(0.8, (a >= 70 ? 0.4 : a >= 65 ? 0.3 : a >= 60 ? 0.2 : 0) + (y >= 15 ? 0.5 : y >= 10 ? 0.4 : y >= 5 ? 0.2 : 0));
+  const ry = p.resident === true ? y : 0, rc = ry >= 15 ? 0.5 : ry >= 10 ? 0.4 : ry >= 5 ? 0.2 : 0, hc27 = y >= 15 ? 0.25 : y >= 10 ? 0.2 : y >= 5 ? 0.1 : 0;
+  /* 제9조 제5항~제11항: 2027년분 보유(10·20·25%)·거주(20·40·50%) 중 큰 것, 2028년분~ 거주만 — 거주 연수는 실거주면 보유 연수로 봄 */
+  const stay = !nx ? (y >= 15 ? 0.5 : y >= 10 ? 0.4 : y >= 5 ? 0.2 : 0) : year === 2027 ? Math.max(hc27, rc) : rc;
+  const cr = Math.min(0.8, (a >= 70 ? 0.4 : a >= 65 ? 0.3 : a >= 60 ? 0.2 : 0) + stay);
   let credit = Math.floor(after * cr);
   if (nx) credit = Math.min(credit, year >= 2028 ? 600e4 : 800e4);
   const tax = after - credit;
