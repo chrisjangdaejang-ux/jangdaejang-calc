@@ -6,7 +6,7 @@
             → AI 본문 그대로 화면에(결론 상자·숫자 칸·강제 양식 없음). 후처리 4가지만: ① 숫자 출처 검사(llm-gateway numGuard — 어긋나면 AI 에 한 번 재작성 요청)
               ② 개인정보 가림(서버 aiMask + 화면 mask) ③ 경쟁 서비스 이름 빼기 ④ 집예보가 미래 가격을 예측한다는 문장 빼기
    쓰지 않는 것(v1 규칙 경로): preTools·groundArgs·cyFix·topicSwitch·needGate·calc 카드 고르기·parcel/switch/future/plan/hold/sanitize/fill 분기.
-   AI 가 실패(장애·한도·시간 초과)하면 그때만 legacy(v1 assistant-hybrid handle)로 '장애 대체' — trace.v2fb 에 이유.
+   AI 가 실패(장애·한도·시간 초과)하면 v1 으로 넘기지 않고 'AI 답을 만들지 못했어요' + [다시 시도] + 같은 자료 화면 바로가기(12/26 대표) — trace.v2fail 에 이유. v1 파일(assistant-hybrid.js)은 부르지 않음.
    켜기: 내 비서 화면(index.html)의 v2On() — 주소 ?v2=1 · 기기 jdj_v2=1 · 서버 설정 ASST_V2(기본 꺼짐, 대표 승인 뒤 켬). 시험: node tools/assistant-v2-test.js */
 (function (root) {
   'use strict';
@@ -99,7 +99,7 @@
 
   function create(o) {
     o = o || {};
-    const gw = o.gw, E = o.E || {}, legacy = o.legacy || null, T = TL_(o);
+    const gw = o.gw, E = o.E || {}, T = TL_(o);   // o.legacy(v1)는 받아도 쓰지 않음(12/26)
     /* v2 도구 환경: 화면 환경(E)을 그대로 읽되 v2 전용 표시만 덧붙임(v1 과 같은 E 를 바꾸지 않게 — 프로토타입 연결)
        expAskFirst: 대표 12/24 10:50 양도세·매도 정산 필요경비는 먼저 묻고(need), 모르면 추정값으로 계산하되 추정이라 밝힘(#589 transfer_tax·sell_settle exp/exp_unknown) */
     const EV = Object.create(E); EV.expAskFirst = 1;
@@ -159,7 +159,8 @@
       msg.hy.calcViews = cv.slice(0, 1);
     }
     async function views(msg, results, t, E2) {
-      const HB = root.JDJ_HYBRID || (typeof require === 'function' ? (() => { try { return require('./assistant-hybrid.js'); } catch (e) { return null; } })() : null);
+      /* 답 화면 다듬기 공용 함수(assets/asst-view.js) — v1 규칙 파일(assistant-hybrid.js)은 부르지 않음(12/26 대표 '질문 가로채기 완전 제거' · 시험 tools/v2-no-v1-test.js) */
+      const HB = root.JDJ_AVIEW || (typeof require === 'function' ? (() => { try { return require('./asst-view.js'); } catch (e) { return null; } })() : null);
       const AS = root.JDJ_ANSWER || (typeof require === 'function' ? (() => { try { return require('./answer-schema.js'); } catch (e) { return null; } })() : null);
       const okR = (results || []).filter(x => x && x.r && x.r.ok);
       const tbls = okR.filter(x => TB_TOOLS[x.tool] && x.r.tbl && Array.isArray(x.r.tbl.rows) && x.r.tbl.rows.length);
@@ -183,7 +184,7 @@
         if (rq && !sq && Array.isArray(msg.hy.tradeTables)) { const kept = msg.hy.tradeTables.filter(g => g && /(전세|월세|전월세|보증금)/.test(String(g.cap || '') + ' ' + (g.head || []).join(' '))); msg.hy.tradeTables = kept.length ? kept : null; msg.hy.noAutoTrades = !kept.length; } }
       /* 글과 표는 같은 도구 결과에서(SSOT — 평가 1회차 12/26 '울산 남구 빌라 거래량' 글 33건(trade_volume 달 단위) · 표 22건(거래 목록 날짜 기준)):
          도구가 직접 준 표만 붙이고, 자동 거래 표는 같은 기간 규칙으로 계산하는 시세 도구(market_lookup — 거래 목록과 같은 끝 날·같은 3개월)일 때만 */
-      if (!msg.hy.tradeTables && !msg.hy.noAutoTrades && HB && HB._autoTrades && (results || []).some(x => x && x.tool === 'market_lookup' && x.r && x.r.ok)) { const tt = await HB._autoTrades((results || []).filter(x => x && x.tool === 'market_lookup'), E2, 0, t).catch(() => null); if (tt && tt.length) msg.hy.tradeTables = tt; }
+      if (!msg.hy.tradeTables && !msg.hy.noAutoTrades && HB && HB.autoTrades && (results || []).some(x => x && x.tool === 'market_lookup' && x.r && x.r.ok)) { const tt = await HB.autoTrades((results || []).filter(x => x && x.tool === 'market_lookup'), E2, 0, t).catch(() => null); if (tt && tt.length) msg.hy.tradeTables = tt; }
       if (HB && HB.calcViewsOf && HB.CALC_Q && HB.CALC_Q.test(String(t || ''))) { const LOAN_Q = /(대출|한도|LTV|DSR|빌리|빌릴|담보|융자)/i.test(String(t || '')), cv = HB.calcViewsOf((results || []).filter(x => !(x && x.tool === 'region_lease' && !/(수익|월세|임대\s*수입)/.test(String(t || ''))) && !(x && /^(comm_loan|loan_limit)$/.test(x.tool) && !LOAN_Q)));   /* 대출을 묻지 않았으면 대출 카드 안 붙임(운영 v2 12/26 '오피스텔 5% 수익 월세'에 오피스텔 담보대출 카드) */ /* 수익률 예시 카드는 수익률·월세를 물었을 때만(6차 V-R1 '송파구 전세가율'에 수익률 0.8% 카드가 붙던 것) */ const cvR = cardsRel(cv || [], t, msg.hy.t); if (cvR.length) { msg.hy.calcViews = cvR; if (HB.stripCalcDupMd) msg.hy.t = HB.stripCalcDupMd(msg.hy.t, cvR); calcMany(msg); } }
       if (AS && AS.chartsOf) { const ch = AS.chartsOf(results); if (ch && ch.length) msg.hy.charts = ch; }
     }
@@ -220,10 +221,13 @@
       return `${x.tool} ${JSON.stringify(a)} → ${(x.tool === 'parcel_info' ? '' : mask(String(v.head || (x.r.basis || [])[0] || '')).replace(/(산\s*)?\d+\s*-\s*\d+|(산\s*)?\d+\s*(번지|호)|\d+\s*동\s*\d+\s*호?|\d{3,4}\s*호/g, '○')).slice(0, 160)}${Object.keys(kv).length ? ' · 값 ' + JSON.stringify(kv) : ''}${its ? ' · 후보 ' + JSON.stringify(its) : ''}${v.all && Array.isArray(v.rows) ? ' · 후보 전부 계산(도구 값) ' + JSON.stringify(v.rows.slice(0, 20).map(r0 => { const o1 = (v.owns && v.owns[0] && v.owns[0].own) || 'none', b = (r0.by_own || {})[o1] || {}; return { apt: SAFE(r0.apt), price: r0.price, gap: r0.gap, own: o1, cash_with_acq: b.cash_with_acq, cash_with_all: b.cash_with_all, acq_total: b.acq_total }; })) : ''}${v.gap_rank && typeof v.gap_rank === 'object' ? ' · 갭 순위(도구 계산 — 신규 전세 대표값 있는 후보만) ' + JSON.stringify({ ranked_n: v.gap_rank.ranked_n, of: v.gap_rank.of, total_found: v.gap_rank.total_found, one_case_n: v.gap_rank.one_case_n, none_n: v.gap_rank.none_n, top: (v.gap_rank.top || []).map(g => ({ apt: SAFE(g.apt || ''), area: g.area, price: g.price, jeonse_med: g.jeonse_med, jeonse_n: g.jeonse_n, gap_real: g.gap_real })) }) : ''}`;   // 이어 묻기 '그중 제일 적게 드는 곳은?'(독립 검증 08:33 V-G4#2) — 후보 6곳 요약만으로 비교하지 않게
     }).join('\n').slice(0, 2400);
     /* AI 장애 안내(v1 대체 답 앞에 붙임): 다시 보내도 같은 이유(한도·예산·꺼짐)면 [다시 시도] 없이 이유만 */
-    const NOFB = {};
-    const fbNote = (why, text) => { const again = !/^(budget|limit|pubcap|pubday|day|dev|testday|betacap|stop|nocode|code|consent|nokey|nolive|off)$/.test(String(why));
-      return { who: 'bot', t: (again ? 'AI 연결이 잠시 원활하지 않아 AI 답을 받지 못했어요.' : '지금은 AI 사용 한도에 닿아 AI 답을 드릴 수 없어요.') + ' 아래는 AI 답이 아니라 집예보 기본 계산으로 먼저 찾은 안내예요.' + (again ? ' [다시 시도]를 누르면 같은 질문을 AI에 다시 보내요.' : ''),
-        quick: again ? [['^ai:' + String(text || '').slice(0, 300), '다시 시도']] : undefined, outage: String(why), v2fb: 1 }; };
+    /* AI 실패 안내(규칙 답 없음) — 한도·꺼짐(again 아님)은 [다시 시도] 없이 화면 바로가기만 */
+    const AVW = () => root.JDJ_AVIEW || (typeof require === 'function' ? (() => { try { return require('./asst-view.js'); } catch (e) { return null; } })() : null);
+    const FAIL_WHY = { timeout: '답을 만드는 데 시간이 너무 오래 걸렸어요.', rounds: '자료를 여러 번 확인하다 시간이 모자랐어요.', empty: 'AI가 빈 답을 보냈어요.', num: 'AI 답의 숫자가 집예보 자료와 맞지 않아 보여 드리지 않았어요.', bad: 'AI 답 형식이 올바르지 않았어요.', net: '인터넷 연결이 끊겼어요.', offline: '인터넷 연결이 끊겼어요.' };
+    const failMsg = (why, text, t) => { const w = String(why || 'fail'), again = !/^(budget|limit|pubcap|pubday|day|dev|testday|betacap|stop|nocode|code|consent|nokey|nolive|off)$/.test(w);
+      const V = AVW(), links = V && V.shortcuts ? V.shortcuts([], String(t || text || ''), E) : [];
+      const say = again ? `AI 답을 만들지 못했어요. ${FAIL_WHY[w] || 'AI 연결이 잠시 원활하지 않았어요.'} 아래 [다시 시도]를 누르면 같은 질문을 AI에 다시 보내요.` : '지금은 오늘 AI 사용 한도에 닿아 AI 답을 만들지 못했어요. 잠시 뒤 다시 물어 주세요.';
+      return { who: 'bot', hy: { kind: 'ai', v2: 1, fail: 1, t: say + (links.length ? ' 같은 자료는 아래 화면에서 바로 볼 수 있어요.' : ''), links, asOf: [], src: [], quick: again ? [['^ai:' + String(text || '').slice(0, 300), '다시 시도']] : undefined, outage: w } }; };
     const MAN_KEYS = { exp: 1, deposit: 1, dep: 1, rent: 1, jeonse: 1, price: 1, price_min: 1, price_max: 1, min: 1, max: 1, salep: 1, acqp: 1, cash: 1, income: 1, debt: 1, loan: 1, sale: 1, buy: 1 };
     /* 사용자 조건 대조(ChatGPT P0 12/26 #612 8086818928·8086703422 — 모든 도구 공통):
        ① 금액 상한: 사용자가 가장 최근에 말한 금액이 상한('N억으로·이하·짜리')이면 AI 가 다른 상한(84,500 등 — 지어낸 소득·assume '경우별'로 넓힘)을 넣어도 사용자 값으로. '현금·가진 돈 N억'이면 자기 돈이라 그대로.
@@ -472,12 +476,10 @@
         if (!bad(r)) tries.push({ why: 'ok', tier: r.tier }); else if (tries.length < 3 && RETRY_WHY[tries[tries.length - 1].why]) tries.push({ why: (r && r.why) || 'empty', srv: r && r.srv ? String(r.srv).slice(0, 20) : undefined, tier: r && r.tier });
       }
       if (bad(r)) {
-        /* 장애 대체(AI 장애·한도·시간 초과·빈 답) — v1 경로 */
+        /* AI 가 답을 못 만들었을 때(대표 12/26 '질문 가로채기 완전 제거'): 예전 규칙 답(v1 '집예보 기본 계산')을 보여 주지 않음 — 규칙이 만든 숫자 0개.
+           'AI 답을 만들지 못했어요' + 이유 한 줄 + [다시 시도](한도·꺼짐이 아닐 때) + 같은 자료를 보는 화면 바로가기(질문 주제·지역으로) */
         const why = (r && r.why) || 'fail';
-        /* 장애 때 v1 답은 몰래 바꾸지 않고 맨 앞에 안내 + [다시 시도](대표 12/26 — v1 은 AI 장애 때만, 그 사실을 화면에 분명히) */
-        if (legacy && legacy.handle && !NOFB[why]) { const L = await legacy.handle(text, hst, info).catch(() => null);
-          if (L && Array.isArray(L.msgs) && L.msgs.length) { L.msgs = [fbNote(why, text)].concat(L.msgs); L.trace = Object.assign({}, L.trace || {}, { v2fb: why, v2try: tries }); return L; } }
-        return { fallback: 'v2:' + why };
+        return { msgs: [failMsg(why, text, t)], hst: hst || null, trace: { v2: 1, v2fail: why, v2try: tries, live: false, tools: [], won: (r && +r.won) || 0 } };
       }
       const results = r.results || used;
       const rs = results.map(x => x && x.r).filter(Boolean);
@@ -498,7 +500,10 @@
         candPut(results);
         last = { key: keyOf(body).slice(0, 40), ctx: [talkRegion ? `대화 지역(가장 최근 도구 지역): ${talkRegion}` : '', candLine(), c0, last && last.ctx0 ? '[그 전 답] ' + last.ctx0 : ''].filter(Boolean).join('\n').slice(0, 2400), ctx0: c0.slice(0, 700) }; }
       const msg = { who: 'bot', hy: { kind: 'ai', v2: 1, t: body, links, asOf, src: src.slice(0, 4), tools: results.map(x => x && x.tool).filter(Boolean).slice(0, 12) } };
-      await views(msg, results, t, EV).catch(() => null);   // 도구 표·기간 접기·단추·최근 거래 표·그래프(v1 과 같은 렌더러 — 기간표 #606)
+      await views(msg, results, t, EV).catch(() => null);
+      /* 답 끝 바로가기(대표 12/26 — 모든 답에 주제 맞는 화면 단추, 지역·단지·면적을 주소에): 도구가 준 링크 뒤에 같은 주제 화면 */
+      { const V = AVW(), sc = V && V.shortcuts ? V.shortcuts(results, t, E) : []; const L0 = Array.isArray(msg.hy.links) ? msg.hy.links : [];
+        msg.hy.links = L0.concat(sc.filter(l => !L0.some(y => String(y.href).split('#')[0] === String(l.href).split('#')[0]))).slice(0, 6); }   // 도구 표·기간 접기·단추·최근 거래 표·그래프(v1 과 같은 렌더러 — 기간표 #606)
       /* 먼저 보여 주고 나머지는 같은 화면에 이어 붙이기(대표 12/25 '10개 정도 먼저 보여주고 나머지는 불러오게'): 후보 찾기가 시간 안에 다 못 불러온 지역(pending_n)이 있으면
          답은 먼저 보여 주고, 화면이 hy.later() 를 불러 나머지 자료까지 넣은 같은 도구 결과로 표를 바꿈(같은 인자·같은 함수 — 파일은 이미 뒤에서 불러오는 중이라 캐시).
          다음 턴 자료(ctx)도 새 결과로 바꿈. AI 를 다시 부르지 않음(비용 0) — 글은 처음 확인한 자료 기준이라고 밝힘 */

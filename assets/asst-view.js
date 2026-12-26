@@ -218,7 +218,58 @@
     return out;
   }
 
-  const API = { dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
+  /* ---------- 답 끝 바로가기(대표 12/26 — 모든 AI 답 마지막에 주제에 맞는 화면 단추, 지역·단지·면적을 주소에) ----------
+     주제: 시세 → 내 집 시세·지도 · 세금 → 그 세금 계산기 · 매물 판단 → 매물 가격 확인 · 청약 → 청약 · 상가·건물·토지 → 상가 지도 · 전월세 → 전월세 · 대출 → 대출 계산기.
+     도구 결과(단지·지역 코드)와 질문 글에서만 — 숫자를 만들지 않음. AI 가 답을 못 만들었을 때(실패 안내)도 같은 함수(질문 글만) */
+  const CK_T = { apt: 'apt', offi: 'offi', off: 'offi', villa: 'villa', shop: 'comm', building: 'comm', comm: 'comm', land: 'land', factory: 'comm' };
+  function topicOf(results, t) {
+    const R = (results || []).filter(x => x && x.tool), has = re => R.some(x => re.test(x.tool)), q = String(t || '');
+    if (has(/^(transfer_tax)$/) || /(양도세|양도소득세|비과세)/.test(q)) return 'cgt';
+    if (has(/^(acq_tax|closing_costs)$/) || /(취득세|부대\s*비용|중개\s*보수|복비)/.test(q)) return 'acq';
+    if (has(/^(comp_tax)$/) || /(종부세|종합부동산세|보유세|재산세)/.test(q)) return 'cpt';
+    if (has(/^(price_check)$/) || /(나왔는데|매물|적당해|비싼\s*거|싼\s*거|살\s*만해|호가)/.test(q)) return 'check';
+    if (has(/^(chungyak|cy_scores|cy_notices|cy_nearby|presale_notice)$/) || /(청약|가점|특별공급|분양\s*공고|당첨)/.test(q)) return 'cy';
+    if (has(/^(comm_price|comm_loan|lot_lookup)$/) || R.some(x => /^(nonres_rank|trade_volume|area_trades)$/.test(x.tool) && /^(shop|building|factory|land)$/.test(String((x.args || {}).kind || ''))) || /(상가|건물|빌딩|공장|창고|토지|땅|임야|농지)/.test(q)) return 'comm';
+    if (has(/^(loan_limit|afford)$/) || /(대출|LTV|DSR|주담대|이자)/i.test(q)) return 'loan';
+    if (has(/^(region_lease)$/) || /(전세|월세|전월세|보증금|전세가율)/.test(q)) return 'rent';
+    return 'sise';
+  }
+  function shortcuts(results, t, E) {
+    E = E || {}; const R = (results || []).filter(x => x && x.tool), L = [], put = (tt, href) => { if (href && !L.some(l => l.href === href) && L.length < 3) L.push({ t: tt, href, sc: 1 }); };
+    const AT = root.JDJ_ATOOLS || (typeof require === 'function' ? (() => { try { return require('./assistant-tools.js'); } catch (e) { return null; } })() : null);
+    /* 단지: 이번 도구 결과의 단지(단지 찾기 value) */
+    const dj = R.map(x => x.tool === 'danji_find' && x.r && x.r.ok && x.r.value ? x.r.value : (x.args && x.args.danji && typeof x.args.danji === 'object' ? x.args.danji : null)).filter(Boolean).pop();
+    /* 지역 코드: 도구 인자 code → 지역 이름(화면 지역 사전) */
+    const sg = E.sggList || [];
+    let code = ''; for (const x of R) { const a = x.args || {}; if (/^\d{5}$/.test(String(a.code || ''))) code = String(a.code); else if (typeof a.region === 'string' && a.region && E.G && E.G.extract) { const e = E.G.extract(a.region, { sgg: sg, sido: E.sidoList || [] }); if (e && e.region && e.region.code) code = String(e.region.code); } }
+    if (!code && dj && /^\d{5}$/.test(String(dj.code || ''))) code = String(dj.code);
+    if (!code && t && E.G && E.G.extract) { const e = E.G.extract(String(t), { sgg: sg, sido: E.sidoList || [] }); if (e && e.region && e.region.code) code = String(e.region.code); }
+    const kindArg = (R.map(x => (x.args || {}).kind).filter(Boolean).pop()) || (/오피스텔/.test(t) ? 'offi' : /(빌라|다세대|연립)/.test(t) ? 'villa' : /(상가|건물|빌딩)/.test(t) ? 'comm' : /(토지|땅)/.test(t) ? 'land' : 'apt');
+    const area = R.map(x => +((x.args || {}).area) || 0).filter(v => v > 0).pop() || 0;
+    const tp = topicOf(R, t);
+    const danjiH = dj && AT && AT.danjiHref ? AT.danjiHref(dj, area ? String(area) : '') : '';
+    const KD = { offi: 'o', off: 'o', villa: 'v', house: 'd', house_rent: 'd', shop: 'bld', building: 'bld', comm: 'bld', factory: 'bld', land: 'land' }, kd = KD[kindArg] || '';
+    const mapH = kd ? 'map/?kd=' + kd : code ? 'map/?hq=' + encodeURIComponent(JSON.stringify({ d: [], g: [code], t: ['apt'], l: [], b: null, r: null, w: null, p: null, a: null, y: null, x: 0, f: { any: [], all: [] } })) : 'map/';   // 지도 종류 kd(assets/map-kinds.js) · 아파트는 지역 조건(hq)
+    const ck = CK_T[kindArg] || 'apt', checkH = 'check/?' + ['t=' + ck, code ? 'g=' + code : '', dj && dj.dong ? 'dn=' + encodeURIComponent(dj.dong) : ''].filter(Boolean).join('&');
+    const nm = dj && dj.apt ? String(dj.apt).slice(0, 20) : '';
+    switch (tp) {
+      case 'cgt': put('양도세 계산기', 'tax/#cgt'); break;
+      case 'acq': put('취득세 계산기', 'tax/#acq'); if (/(부대|중개|복비)/.test(String(t || ''))) put('부대비용 계산기', 'tax/cost/'); break;
+      case 'cpt': put('종부세·재산세 계산기', 'tax/#cpt'); break;
+      case 'check': put('매물 가격 확인', checkH); break;
+      case 'cy': put('청약 공고·가점', 'chungyak/'); break;
+      case 'comm': put(kd === 'land' ? '토지 지도' : '상가·건물 지도', 'map/?kd=' + (kd === 'land' ? 'land' : 'bld')); put('매물 가격 확인', 'check/?t=' + (ck === 'land' ? 'land' : 'comm') + (code ? '&g=' + code : '')); break;
+      case 'loan': put('대출 계산기', 'loan/'); break;
+      case 'rent': put('전월세 시세', 'jeonse/?' + ['k=' + (kindArg === 'offi' ? 'o' : kindArg === 'villa' ? 'v' : 'a'), code ? 'g=' + code : ''].filter(Boolean).join('&')); break;
+      default: break;
+    }
+    if (danjiH) put(nm ? `${nm} 내 집 시세` : '내 집 시세', danjiH);
+    else if (tp === 'sise' || tp === 'rent' || tp === 'check') put('내 집 시세', kindArg === 'offi' ? 'mine/?t=o' + (code ? '&og=' + code : '') : kindArg === 'villa' ? 'mine/?t=v' + (code ? '&vg=' + code : '') : 'mine/');
+    if (/^(sise|rent|check)$/.test(tp)) put('지도에서 보기', mapH);
+    return L;
+  }
+
+  const API = { topicOf, shortcuts, dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_AVIEW = API;
 })(typeof window !== 'undefined' ? window : globalThis);
