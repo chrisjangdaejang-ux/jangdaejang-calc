@@ -10,14 +10,15 @@ concurrency:
   group: pr-test-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
-  # 12/26 대표 '불필요한 대기 없애' — 같은 시험(tools/*-test.js 전부·300초 제한)을 5칸으로 나눠 동시에(약 22분 → 약 5~6분). 기준은 그대로.
+  # 12/26 대표 '불필요한 대기 없애' — 같은 시험(tools/*-test.js 전부·300초 제한)을 3칸으로 나눠 동시에(약 22분 → 약 8~9분). 기준은 그대로.
+  # 5칸이던 것을 3칸으로: PR 여러 개가 실행기(동시 실행 한도)를 다 차지해 사이트·서버 배포가 줄을 서던 일 막기. 배포 전 시험은 5칸 그대로.
   shard:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,16 +29,16 @@ jobs:
       - name: 서버 문법 검사
         if: matrix.shard == 1
         run: cp tools/agent-backend.gs /tmp/agent-backend.js && node --check /tmp/agent-backend.js
-      - name: 전체 시험(tools/*-test.js) ${{ matrix.shard }}/5 — 서버 자동 배포와 같은 기준
-        run: bash tools/run-tests.sh ${{ matrix.shard }} 5
-  # 브랜치 규칙의 필수 검사 이름은 'test' — 다섯 칸이 모두 통과해야 통과
+      - name: 전체 시험(tools/*-test.js) ${{ matrix.shard }}/3 — 서버 자동 배포와 같은 기준
+        run: bash tools/run-tests.sh ${{ matrix.shard }} 3
+  # 브랜치 규칙의 필수 검사 이름은 'test' — 세 칸이 모두 통과해야 통과
   test:
     needs: shard
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: 다섯 칸 모두 통과했는지
+      - name: 세 칸 모두 통과했는지
         run: |
           echo "결과: ${{ needs.shard.result }}"
           test "${{ needs.shard.result }}" = "success"
