@@ -789,7 +789,15 @@
     const pick = COND_PRI.map(n => used.filter(u => u && u.tool === n).pop()).find(Boolean);
     const solve = () => { const fl = links.find(l => l && FORM_RE.test(String(l.href || ''))); return fl ? fl.href : 'solve/?q=' + encodeURIComponent(String(o.t || '').slice(0, 200)) + '&form=1'; };
     const out = (href, sum) => ({ t: COND_T, href: href || solve(), sum: (sum || []).filter(Boolean).slice(0, 6) });
-    if (!pick) { const hq = links.find(l => /^map\/\?hq=/.test(String(l.href || ''))); return out(hq ? hq.href : catOf(o.t), []); }
+    if (!pick) {
+      // #420: 명시적 등기부 확인/분석/첨부 요청은 전세 안전 점검의 실제 등기부 입력 영역으로 곧바로.
+      // 계산 도구를 선택한 복합 질문에는 기존 조건·화면을 유지. 유료 조회 가능 여부는 목적 화면에서 확인.
+      const f = flatOf(o.t);
+      if (/(등기부(?:등본)?|등기사항증명서|등기등본)/.test(f) && /(확인|분석|검토|첨부|업로드|올리|올려|사진|pdf|열람|발급|떼|읽어|봐줘|보여|보는법|어디서)/i.test(f)) {
+        return { t: '등기부등본 확인·분석하기', href: 'jeonse/safety/#regSec', sum: [] };
+      }
+      const hq = links.find(l => /^map\/\?hq=/.test(String(l.href || ''))); return out(hq ? hq.href : catOf(o.t), []);
+    }
     const a = pick.args || {}, sum = [], rg = a.region ? regionOf(a.region, E) : (a.code ? { code: a.code, name: (((E.sggList || []).find(x => x.code === a.code)) || {}).name || '', short: '' } : null);
     const rgName = a.region ? String(a.region) : rg && rg.name ? rg.name : '';
     const mine = links.filter(l => /^mine\/\?/.test(String(l.href || '')) && /[?&]d=/.test(l.href));
