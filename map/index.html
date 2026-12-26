@@ -866,7 +866,18 @@ function ensureHJ(codes){
 }
 /** 단지·평형 전세가율(0~1): 받은 구면 값 또는 null, 아직 받는 중이면 undefined */
 function hjOf(d, band){ const H = HJ[d.code]; if (H === 'wait' || H == null) return undefined; if (H === 'err') return null; const v = H.get([d.dong, d.jibun || '', d.apt, band].join('|')); return v > 0 ? v : null; }
+/* 카드 전세가율 = price-sheet jrRecent(매매·전세 같은 3개월·같은 평형 가운데값, 모자라면 1년) — 내 집·내 비서와 같은 값(대표 원칙 12/26).
+   예전 월별 평당가 비율(hjOf)은 지도 색·전세가율 거르기에만 남김. 카드는 구 시세 파일(price/{구})의 단지 행이 있어야 계산 → cardTrades 가 받은 뒤 채움 */
+function cardJrNew(d, b, u, units){
+  const P = window.JDJ_PRICE; if (!P || !P.jrRecent) return;
+  P.jrRecent(u, units || []).then(v => {
+    if (!SEL || SEL.d !== d || SEL.band !== b.band) return; const el = $('jrV'); if (!el) return;
+    document.querySelectorAll('.jrr').forEach(x => { x.hidden = !v; });
+    if (v) el.innerHTML = `<b>${esc(C.pct(v.r))}</b><small>${esc(P.jrSay(v))}</small>`;
+  });
+}
 function cardJr(d, b){
+  if (window.JDJ_PRICE && window.JDJ_PRICE.jrRecent) return;   // 새 기준(cardJrNew)으로만 — 같은 칸에 다른 값이 잠깐 보이지 않게
   const el = $('jrV'); if (!el) return;
   const show = v => { document.querySelectorAll('.jrr').forEach(x => { x.hidden = v === null; }); if (v != null) el.innerHTML = `<b>${esc(C.pct(v))}</b><small>최근 3개월 전세 ÷ 매매(내 집 시세와 같은 기준)</small>`; };
   const v = hjOf(d, b.band);
@@ -2529,13 +2540,14 @@ function openCard(d, band, keep){
    1년·3년 변동(평당가 기준)은 내 집 시세·시세 한눈에 창과 같은 계산(mine-core bandSummary) */
 function cardTrades(d, b, then){
   const P = window.JDJ_PRICE, after = () => { if (then) setTimeout(then, 0); }; if (!P || !$('trV')) return after();
-  const fail = t => { const v = $('trV'); if (v && SEL && SEL.d === d && SEL.band === b.band) v.querySelector('small').textContent = t; after(); };
+  const fail = t => { const v = $('trV'); if (v && SEL && SEL.d === d && SEL.band === b.band) { v.querySelector('small').textContent = t; document.querySelectorAll('.jrr').forEach(x => { x.hidden = true; }); } after(); };
   P.loadSgg(d.code, d.sd).then(g => {
     const v = $('trV'); if (!v || !SEL || SEL.d !== d || SEL.band !== b.band) return;
     const u = P.findUnit(g.units || [], { sgg: d.code, dong: d.dong, apt: d.apt, band: b.band, jibun: d.jibun || '' });
     if (!u && b.u && b.u.old) return fail(`최근 3년 동안 이 평형 거래가 없어요. 마지막 거래는 ${ymdK(b.u.old.d)} · 전용 ${b.u.old.area}㎡ · ${M.won(b.u.old.amt)}이에요.`);   // 3년 넘게 거래 없는 단지
     if (!u) return fail('이 평형의 개별 거래 자료가 아직 없어요. 시세·전망 보기에서 확인해 주세요.');
     /* 최근 3개월 건수·날짜 = 거래 목록과 같은 기준(구 공개 자료 마지막 계약일부터, 이번 달 신고분 포함 — price-sheet bandRecent) */
+    cardJrNew(d, b, u, g.units || []);
     /* 큰 숫자 = 최근 3개월 거래 금액 가운데값(내 집 맨 위·내 비서와 같은 값, 대표 원칙 '모든 화면 숫자 같게' 12/26) · 월별 시세는 작은 글씨로 구분 */
     { const r3 = P.bandRecent && P.bandRecent(u, 3, g.units || []), el = $('r3V'), sb = $('r3S');
       if (r3 && r3.n > 0 && r3.med > 0 && sb && $('r3B')) { $('r3B').textContent = M.won(r3.med); if ($('r3Y')) $('r3Y').textContent = r3.ppy ? C.ppyText(r3.ppy) : '';

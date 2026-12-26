@@ -73,6 +73,31 @@
     const md = a => { const b = a.slice().sort((x, y) => x - y), k = b.length; return k ? (k % 2 ? b[(k - 1) / 2] : (b[k / 2 - 1] + b[k / 2]) / 2) : 0; };
     return { n: R.length, from, to, med: R.length ? Math.round(md(R.map(t => +t[3]))) : 0, ppy: R.length ? Math.round(md(R.filter(t => +t[1] > 0).map(t => +t[3] / +t[1] * 3.3058))) : 0 };
   }
+  /* 전세가율 하나(대표 원칙 '모든 화면 숫자 같게' 12/26): 매매·전세 모두 같은 기간(시·군·구 공개 자료 마지막 계약일부터 3개월)·같은 평형의 거래 금액 가운데값으로.
+     둘 중 하나라도 3건 미만이면 1년으로 넓힘(그래도 둘 다 1건 이상일 때만, few 표시). 지도 카드·내 집·내 비서(recent_trades)가 이 함수 하나를 씀.
+     jrows = 공개 전월세 개별 계약(rent/{구}.json 행 칸 10: [계약일, 전용, 층, 보증금, 월세, …]) — 월세 0 = 순수 전세 */
+  const JR_MIN = 3;
+  const medOf = a => { const b = a.slice().sort((x, y) => x - y), k = b.length; return k ? (k % 2 ? b[(k - 1) / 2] : (b[k / 2 - 1] + b[k / 2]) / 2) : 0; };
+  function jrCalc(u, units, jrows) {
+    const J = (jrows || []).filter(t => Array.isArray(t) && +t[4] === 0 && +t[3] > 0 && /^\d{8}$/.test(String(t[0])));
+    for (const mo of [3, 12]) {
+      const sl = bandRecent(u, mo, units); if (!sl) return null;
+      const R = J.filter(t => String(t[0]) >= sl.from && String(t[0]) <= sl.to), ok = sl.n >= JR_MIN && R.length >= JR_MIN;
+      if ((ok || (mo === 12 && sl.n > 0 && R.length > 0)) && sl.med > 0) { const jm = Math.round(medOf(R.map(t => +t[3])));
+        return { r: jm / sl.med, months: mo, from: sl.from, to: sl.to, sale: sl.med, ns: sl.n, jeonse: jm, nj: R.length, few: !ok }; }
+    }
+    return null;
+  }
+  /** 단지·평형(시세 파일 행 u) 전세가율 — 전월세 자료를 받아 jrCalc (Promise → 값 | null) */
+  function jrRecent(u, units) {
+    const id = rentIdentity(u); if (!id) return Promise.resolve(null);
+    return loadRentFor(id).then(d => { const rows = rentRows(d, id, 'jeonse'); return rows ? jrCalc(u, units, rows) : null; }).catch(() => null);
+  }
+  /** 전세가율 근거 한 줄(화면·내 비서 같은 글): '최근 3개월(2026.09.22~12.21 계약) 전세 가운데값 6억(5건) ÷ 매매 가운데값 31억 3,000만(33건)' */
+  function jrSay(v) {
+    if (!v) return ''; const w = x => M().won(x);
+    return `${v.months === 3 ? '최근 3개월' : '최근 3개월 거래가 적어 최근 1년'}(${rangeTxt(v.from, v.to)} 계약) 전세 가운데값 ${w(v.jeonse)}(${v.nj}건) ÷ 매매 가운데값 ${w(v.sale)}(${v.ns}건)${v.few ? ' · 거래가 적어 참고용' : ''}`;
+  }
   /** '2026.09.22~12.21'(같은 해면 뒤 연도 생략) */
   function rangeTxt(from, to) { const a = String(from || ''), b = String(to || ''); if (!/^\d{8}$/.test(a) || !/^\d{8}$/.test(b)) return ''; const f = t => `${t.slice(4, 6)}.${t.slice(6, 8)}`; return `${a.slice(0, 4)}.${f(a)}~${a.slice(0, 4) === b.slice(0, 4) ? '' : b.slice(0, 4) + '.'}${f(b)}`; }
   function supAt(u, area) {
@@ -846,7 +871,7 @@
       + `<p>전셋값이 집값에 가까우면 집값이 조금만 내려도 집을 팔아 보증금을 다 돌려받기 어려울 수 있어요(깡통전세). 주택도시보증공사(HUG) 전세보증금반환보증은 보증금과 선순위채권(근저당 등)을 더한 금액이 주택가격의 ${lim}% 이내여야 가입할 수 있어요. 이 값은 실거래 시세로 계산한 것이라, 실제 계약하는 집의 가격·근저당은 따로 확인해야 해요.</p>`
       + `<a href="${esc(href || '../jeonse/checklist/')}" data-track="jr_chip_to_checklist">전세 계약 전 체크리스트 보기 →</a></div>`;
   }
-  const API = { RECX, PTO, recLoad, withRecent, sggLast, bandRecent, rangeTxt, SUPX, supAt, supLoad, rentIdentity, rentRows, rentTableHtml, renewTxt, rentHref, rentQPath, jrChip, jrLimit, niceTicks, eokAxis, open, close, btn, loanHref, loadSgg, loadHist, histOf, scoreUnits, findUnit, tradesHtml, pastYearsHtml, wireMore, miniChart, histChart, histNote, linePaths, mountBars, SPARSE, SPARSE_PTS, GAP_MIN, highsHtml, spanBtns, baseName, plot, mount, tipFn, histTip, histSpec, refCut, mountHist, cntMap, eok, guOf, guNote, ppySpec, mountPpy };
+  const API = { RECX, PTO, recLoad, withRecent, sggLast, bandRecent, rangeTxt, jrCalc, jrRecent, jrSay, JR_MIN, SUPX, supAt, supLoad, rentIdentity, rentRows, rentTableHtml, renewTxt, rentHref, rentQPath, jrChip, jrLimit, niceTicks, eokAxis, open, close, btn, loanHref, loadSgg, loadHist, histOf, scoreUnits, findUnit, tradesHtml, pastYearsHtml, wireMore, miniChart, histChart, histNote, linePaths, mountBars, SPARSE, SPARSE_PTS, GAP_MIN, highsHtml, spanBtns, baseName, plot, mount, tipFn, histTip, histSpec, refCut, mountHist, cntMap, eok, guOf, guNote, ppySpec, mountPpy };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_PRICE = API;
 })(typeof self !== 'undefined' ? self : this);
