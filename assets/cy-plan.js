@@ -25,7 +25,7 @@
     return (neg ? '-' : '') + (e ? e + '억' + (r ? ' ' + fmt(r) + '만' : '') + ' 원' : fmt(r) + '만 원');
   }
   const d8 = s => String(s || '').replace(/\D/g, '').slice(0, 8);
-  const dot = s => { s = d8(s); return s.length === 8 ? `${s.slice(0, 4)}.${+s.slice(4, 6)}.${+s.slice(6, 8)}` : ''; };
+  const dot = s => { s = d8(s); return s.length === 8 ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6, 8)}` : ''; };
   const ymK = s => { s = String(s || ''); return s.length >= 6 ? `${s.slice(0, 4)}년 ${+s.slice(4, 6)}월` : ''; };
   const ymDot = s => { s = String(s || ''); return s.length >= 6 ? `${s.slice(0, 4)}.${s.slice(4, 6)}` : ''; };
   const toDate = s => { s = d8(s); return new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8))); };

@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
   const fmt = v => Math.round(+v || 0).toLocaleString('ko-KR');
-  const dot = s => { s = String(s || '').replace(/\D/g, ''); return s.length >= 8 ? `${s.slice(0, 4)}.${+s.slice(4, 6)}.${+s.slice(6, 8)}` : ''; };
+  const dot = s => { s = String(s || '').replace(/\D/g, ''); return s.length >= 8 ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6, 8)}` : ''; };
   /** R = rates.json, no = 공고번호 → { ratio, req, sup, n, at } | null */
   function rateOf(R, no) {
     const r = R && R.rows && R.rows[String(no || '')];
