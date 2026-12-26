@@ -20,7 +20,8 @@ ChatGPT·Claude 가 같은 묶음으로 **따로 채점**할 수 있게, 파일�
 cd tools/v2eval
 python3 gen.py                       # cases.json (89개 대화 · 142턴)
 node truth.js                        # truth.json (정답 — 공개 자료를 받아 계산, 몇 분)
-python3 run.py cases.json round.json 4   # 운영 서버에 묻기(동시 4창) — 회차당 200턴 안쪽
+python3 run.py cases.json round.json 4   # 운영 서버에 묻기(동시 4창) — 회차당 200턴 안쪽 · V2=0 을 앞에 붙이면 v1 비교
+V1=1 python3 judge.py v1round.json jv1.json  # v1 판정(규칙 개입 항목 빼고)
 python3 judge.py round.json judge.json   # 판정 표
 ```
 필요: node 20+, python3, `pip install playwright && playwright install chromium`.
@@ -32,7 +33,8 @@ python3 judge.py round.json judge.json   # 판정 표
 4. **구 규칙 개입 0건** — 그 턴에 `mode:"v2"` 서버 요청이 한 번 이상 있음. 없으면 '화면 규칙'(요청 자체가 없음) 또는 '예전 경로'(v1 요청)로 적음.
 5. **근거 있는 숫자** — 답의 금액(100만 원 이상)이 그 턴까지의 도구 결과(서버 요청 본문)·질문·정답 값 어디에도 없으면 실패.
 6. **기준일** — 시세·전월세·가격 판단 턴: 답의 날짜에 정답 자료의 가장 최근 계약일이 있음.
-7. **3.3㎡당 표기** — '평당' 또는 3.3 없는 '㎡당'이 없음('(㎡당 ○원, 공식 기준)' 괄호는 허용).
+7. **도구 실패 회피 없음** — 도구가 ok:false 인데 금액 없이 '알 수 없어요·찾지 못했어요'로 끝난 답이면 실패(되묻기는 제외).
+8. **3.3㎡당 표기** — '평당' 또는 3.3 없는 '㎡당'이 없음('(㎡당 ○원, 공식 기준)' 괄호는 허용).
 
 ## 비용
 회차마다 `judge.py` 첫 줄에 합계(원)를 적어요(화면 trace 의 won 합). 1턴 평균 약 2~3원.
