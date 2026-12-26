@@ -142,7 +142,7 @@ body.kb .row1>.cr-box,body.kb .row1>#fil{display:none!important}
 .sheet .cb-row{all:unset;display:block;width:100%;cursor:pointer;box-sizing:border-box}.sheet .cb-row:focus-visible{outline:2px solid #087F60;outline-offset:2px}.sheet .cb-row small{font-weight:600;color:var(--sub2)}
 .sheet .bl-more{display:block;width:100%;min-height:44px;margin:8px 0 2px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:14px;font-weight:800;cursor:pointer}.sheet .bl-more small{font-weight:700;color:var(--sub2)}
 .sheet .bl-note{font-size:12px;color:var(--sub2);margin:6px 0 0;line-height:1.5}
-.mlist .v{white-space:normal;max-width:60%;word-break:keep-all}
+.mlist .v{white-space:normal;max-width:60%;word-break:keep-all}.mlist .v small{display:block;font-size:12px;font-weight:500;color:#6B7684;white-space:nowrap}
 .sheet .mc-lg{white-space:nowrap}.sheet .mc-lg i{display:inline-block;width:18px;height:0;border-top:2.5px solid #4338CA;vertical-align:middle;margin:0 4px 0 2px}.sheet .mc-lg i.d{border-top:2px dashed rgba(67,56,202,.5)}
 .sheet .mc{margin:4px 0 10px}.sheet .mc-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.sheet .mc-hd .sec{margin:0}
 .sheet .mc-seg{display:inline-flex;gap:4px;flex-wrap:wrap}.sheet .mc-seg button{font:inherit;font-size:13px;font-weight:800;min-height:34px;padding:0 11px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--sub);cursor:pointer}
@@ -1176,6 +1176,8 @@ function djBox(x, y, main, badge, name, more){
 /* ---------- PC 나눠 보기: 지금 지도에 보이는 곳 목록(1024px 이상, assets/layout.css .mlist) ----------
    지도에 올린 말풍선과 같은 값만 그대로 줄 세움(새 숫자를 만들지 않음). 줄을 누르면 말풍선을 누른 것과 같다 */
 let LROWS = [], LSORT = 'p';
+/* 목록 날짜는 연도까지(사용자 점검 R7 — '25.5월 거래'는 2025년인지 알기 어렵고 값과 붙어 세 줄로 깨짐): 'YY.M월 …' → 'YYYY년 M월 …', 값 아래 작은 줄로 */
+const fullAt = t => String(t || '').replace(/^(\d{2})\.(\d{1,2})월/, (m, y, mo) => `20${y}년 ${+mo}월`);
 const LV_T = { sido: '시·도', sgg: '시·군·구', dong: '동', danji: '단지' };
 function drawList(lv, msg){
   const el = $('mlist'); if (!el || innerWidth < 1024) return;
@@ -1193,7 +1195,7 @@ function drawList(lv, msg){
   const sorts = [['p', pName], ...(hasV ? [['v', vName]] : []), ['n', '가나다 순']];
   el.innerHTML = `<div class="mlist-hd"><div class="mlist-top"><b>지도에 보이는 ${lv === 'danji' && K && ['v', 'd', 'bld', 'land'].includes(S.kd) ? '동' : (LV_T[lv] || '')} ${rows.length ? rows.length.toLocaleString() + (LROWS.length > rows.length ? '+' : '') + '곳' : ''}</b><button type="button" class="mlist-col" id="mlistCol" aria-label="목록 접기">◀ 접기</button></div><small>${danji ? '줄을 누르면 단지 카드가 열려요' : '줄을 누르면 지도가 그곳으로 가까이 가요'} · 지도를 움직이면 목록도 바뀌어요</small>
     <div class="mlist-sort" role="group" aria-label="목록 순서">${sorts.map(([k, t]) => `<button type="button" data-ls="${k}" aria-pressed="${LSORT === k}">${esc(t)}</button>`).join('')}</div></div>`
-    + (rows.length ? `<ol>${rows.map((r, i) => `<li><button type="button" data-li="${i}"${SEL && SEL.d && SEL.d.key === r.k ? ' class="sel"' : ''}><span class="nm"><b>${esc(r.name)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span><span class="v">${esc(r.v || '')}</span></button></li>`).join('')}</ol>`
+    + (rows.length ? `<ol>${rows.map((r, i) => `<li><button type="button" data-li="${i}"${SEL && SEL.d && SEL.d.key === r.k ? ' class="sel"' : ''}><span class="nm"><b>${esc(r.name)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span><span class="v">${esc(r.v || '')}${r.at ? `<small>${esc(r.at)}</small>` : ''}</span></button></li>`).join('')}</ol>`
       : `<p class="empty">${esc(msg || '지도를 움직이거나 확대해 보세요.')}</p>`);
   el._rows = rows;
 }
@@ -1239,7 +1241,7 @@ function render(){
     }
     msg = wait ? '구별 미래가치 순위 자료를 불러오는 중이에요…' : S.mode === 'price' ? INFO('구 전체 아파트 3.3㎡당 가격(전용, 최근 3개월 실거래 중간값)예요.', '3.3㎡당 가격 기준', '구별 3.3㎡당 가격 · 최근 3개월 실거래') : S.mode === 'jr' ? INFO('구 전체 아파트 전세가율(집값 대비 전셋값)이에요.', '전세가율 기준', '구별 전세가율(집값 대비 전셋값)') : INFO('구별 미래가치 순위(같은 시·도 안 지역 흐름 점수)예요. 구를 누르면 이유가 보여요. 파랑 상위권 · 회색 중위권 · 주황 하위권', '순위 기준', '구별 미래가치 순위 · 누르면 이유');
   } else {
-    const ids = viewIds(bb), wait = showA || S.dl !== 's' || !(S.kd === 'bld' || S.kd === 'land') ? ensure(ids) : 0, guWait = S.mode === 'fv' || S.kd === 'bld' || S.kd === 'land' ? 0 : guView(bb), kWait = kView(bb);   // 상가·건물·토지만 볼 때는 아파트 시·도·구 파일을 기다리지 않고 바로 그림(12/25 전체 점검: 강남 z14 '불러오는 중'만 계속) · (djc·showName 은 아래 겹침 정리 뒤 말풍선으로) · 미래가치 보기는 점수 단지만이라 구 파일 안 받음
+    const ids = viewIds(bb), wait = showA ? ensure(ids) : 0, guWait = S.mode === 'fv' || !showA ? 0 : guView(bb), kWait = kView(bb);   // 핀 속도(사용자 점검 12/26 PC 12~25초): 빌라·오피스텔·단독만 볼 때도 아파트 시·도 파일(서울 0.9MB·경기 1.7MB)과 아파트 구 파일을 받던 것 → 아파트를 보여 줄 때만(items 도 showA 일 때만 그림)   // 상가·건물·토지만 볼 때는 아파트 시·도·구 파일을 기다리지 않고 바로 그림(12/25 전체 점검: 강남 z14 '불러오는 중'만 계속) · (djc·showName 은 아래 겹침 정리 뒤 말풍선으로) · 미래가치 보기는 점수 단지만이라 구 파일 안 받음
     const items = [], fo = S.mode === 'fv' ? Object.assign({ model: true }, FOPT()) : FOPT(), jgCodes = new Set();   // jgCodes: 전세가율 구간을 골랐는데 아직 구 파일을 안 받은 구
     const rentA = S.mode === 'price' && S.dl !== 's';                 // 아파트 전세·월세 보기(전월세 화면과 같은 rent-core 값)
     if (showA) for (const id of ids) {
@@ -1289,7 +1291,7 @@ function render(){
         const nm = showName || d.zone ? vv.name : '';                 // 동 요약은 이름(○○동 빌라)이 있어야 뜻이 통해요
         djc.push({ d, b, main, old, oldAt, vv, k: !!x0.kv, list: c.list, p: (sel ? 1e7 : 0) + djW(x0), box: djBox(c.list[0].x, c.list[0].y, (vv.tag ? vv.tag + ' ' : '') + (main || (old ? old + ' ' + oldAt : '최근 거래 없음')), badge, nm, c.list.length > 1) });
       }
-      LROWS = kitems.map(x => { const v = vOf(x), bk = x.d.kind === 'bld' || x.d.kind === 'land', vp = bk ? String(v.main || '').split(' · ') : null; return { k: x.d.key, name: x.d.name, sub: x.d.est ? `${sggName(x.d.code)} · 추정 위치(약 100m) · ${window.JDJ_BMAPC.fmtDate(x.d.d.date)} 계약` : bk ? `${sggName(x.d.code)} · 최근 3년 ${vp[0]}` : `${sggName(x.d.code)} ${x.d.dong} · ${KTAG(x.d.kind).t || ''}${x.d.zone ? ' 동 요약' : ''}`, v: bk ? (vp[1] || vp[0]) : v.main || (v.old ? `${v.old}(${v.oldAt})` : ''), p: x.d.n || 0, num: x.d.kind ? x.b.price : 0, tap: () => openKindCard(x.d) }; }).concat(items.map(x => x.rv ? { k: x.d.key, name: x.d.apt, sub: `${sggName(x.d.code)} ${x.d.dong} · ${x.rv.band}`, v: x.rv.main || `${x.rv.old}(${x.rv.at} 기준)`, p: x.d.n || 0, num: x.rv.v, tap: () => openCard(x.d) } : null).filter(Boolean)).concat(items.filter(x => !x.rv).map(({ d, b }) => ({ k: d.key, name: d.apt, sub: `${sggName(d.code)} ${d.dong} · ${b.band}`, v: C.mainText(S.mode, b) || (S.mode === 'price' ? (C.oldText(b) ? `${C.oldText(b)}(${C.ymShort(b.last.at)} 거래)` : b.u && b.u.old ? `${C.eokShort(b.u.old.amt)}(${C.ymShort(b.u.old.at)} 거래)` : '최근 거래 없음') : '자료 없음'), p: d.n || 0, num: S.mode === 'fv' ? b.fv : S.mode === 'jr' ? b.jr : b.price, tap: () => openCard(d) })));
+      LROWS = kitems.map(x => { const v = vOf(x), bk = x.d.kind === 'bld' || x.d.kind === 'land', vp = bk ? String(v.main || '').split(' · ') : null; return { k: x.d.key, name: x.d.name, sub: x.d.est ? `${sggName(x.d.code)} · 추정 위치(약 100m) · ${window.JDJ_BMAPC.fmtDate(x.d.d.date)} 계약` : bk ? `${sggName(x.d.code)} · 최근 3년 ${vp[0]}` : `${sggName(x.d.code)} ${x.d.dong} · ${KTAG(x.d.kind).t || ''}${x.d.zone ? ' 동 요약' : ''}`, v: bk ? (vp[1] || vp[0]) : v.main || v.old || '', at: !bk && !v.main && v.old ? fullAt(v.oldAt) : '', p: x.d.n || 0, num: x.d.kind ? x.b.price : 0, tap: () => openKindCard(x.d) }; }).concat(items.map(x => x.rv ? { k: x.d.key, name: x.d.apt, sub: `${sggName(x.d.code)} ${x.d.dong} · ${x.rv.band}`, v: x.rv.main || x.rv.old, at: x.rv.main ? '' : fullAt(x.rv.at + ' 기준'), p: x.d.n || 0, num: x.rv.v, tap: () => openCard(x.d) } : null).filter(Boolean)).concat(items.filter(x => !x.rv).map(({ d, b }) => ({ k: d.key, name: d.apt, sub: `${sggName(d.code)} ${d.dong} · ${b.band}`, v: C.mainText(S.mode, b) || (S.mode === 'price' ? (C.oldText(b) ? `${C.oldText(b)}(${C.ymShort(b.last.at)} 거래)` : b.u && b.u.old ? `${C.eokShort(b.u.old.amt)}(${C.ymShort(b.u.old.at)} 거래)` : '최근 거래 없음') : '자료 없음'), p: d.n || 0, num: S.mode === 'fv' ? b.fv : S.mode === 'jr' ? b.jr : b.price, tap: () => openCard(d) })));
       /* 동 시세 요약(빌라·단독)은 동 가운데 한 점이라, 동 안을 확대해 보면 화면 밖일 수 있어요 → 가까운 동 이름·값을 안내 */
       const onS = x => { const P = BMV.get(x.d.key) || x.d, p = MAP.project(P.lat, P.lng); return p.x >= 62 && p.y >= 56 && p.x <= sz.w - 62 && p.y <= sz.h - 30; };   // 말풍선이 가장자리에 걸리지 않고 다 보이는 자리
       const offA = kitems.filter(x => x.d.zone && !onS(x)).sort((a, b) => (b.d.n || 0) - (a.d.n || 0));
@@ -1299,7 +1301,9 @@ function render(){
         : items.length || kitems.length ? (S.mode === 'jr' ? INFO('단지 전세가율 = 같은 평형 최근 3개월 전세 중간값 ÷ 매매 중간값이에요(내 집 시세와 같은 기준).', '전세가율 기준', '전세가율 = 전세 ÷ 매매(최근 3개월)') : '') : (wait ? '' : (S.size || S.price || S.age || S.stn) ? '이 화면에 고른 조건(평형·가격대·준공·역 거리)에 맞는 단지가 없어요.' : '이 화면에는 표시할 단지가 없어요.');
     }
     if (!wait && !jrWait && S.mode === 'price' && (kitems.length || rentA || !showA) && !(items.length + kitems.length) && !kWait) msg = `이 화면에는 ${showA && S.kd === 'all' ? '' : kindName + ' '}${S.dl === 'j' ? '전세' : S.dl === 'w' ? '월세' : '매매'} 시세 자료가 없어요. 지도를 움직이거나 다른 종류·거래를 골라 보세요.`;
-    if (wait || ((guWait || kWait) && !items.length && !kitems.length)) msg = '단지 자료를 불러오는 중이에요…';
+    /* 사용자 점검 R8·R9(PC 지도 12/26): 빌라를 골라 핀이 이미 그려졌는데 '단지 자료를 불러오는 중'이 핀 위에 떠 두 번째 핀을 가림 →
+       아무 핀도 없을 때만, 고른 종류 이름으로(아파트·전체만 '단지') */
+    if ((wait || guWait || kWait) && !items.length && !kitems.length) msg = S.kd === 'all' || S.kd === 'a' ? '단지 자료를 불러오는 중이에요…' : `${kindName} 자료를 불러오는 중이에요…`;
     else if (jrWait) msg = '전세가율 자료를 불러오는 중이에요…';
     else if (ids.some(id => SD[id] && SD[id].st === 'err')) msg = '일부 지역 자료를 불러오지 못했어요. 잠시 뒤 지도를 다시 움직여 주세요.';
   }
