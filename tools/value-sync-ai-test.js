@@ -36,6 +36,11 @@ let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console
   /* 2차: 묻지 않은 거래 종류 표는 붙이지 않음(전세 질문에 매매 표) */
   const at = await HYB._autoTrades([{ tool: 'area_trades', args: { kind: 'offi', region: '청주시 흥덕구' }, r: { ok: true, value: {} } }], { loadAux: async () => null, ix: { sgg: {} } }, 0, '청주 흥덕구 오피스텔 전세 시세');
   t(at === null, "'오피스텔 전세' 질문에 매매 거래 표를 붙이지 않음", at);
+  /* 12/26 재시험: 사용자가 지역을 말하지 않은 단지 이름('은마 74㎡ 시세')에 AI 가 붙인 지역은 빼고 부름(되묻기 → '확인하지 못했어요'로 끝나던 것) */
+  { const g1 = HYB.groundArgs('danji_find', { name: '은마', region: '강남구' }, ['은마 74㎡ 시세'], [], { G });
+    t(g1 && !g1.miss.length && g1.args.name === '은마' && !g1.args.region, "'은마 74㎡ 시세': AI 가 붙인 지역은 빼고 단지 찾기", g1);
+    const g2 = HYB.groundArgs('danji_find', { name: '은마', region: '강남구' }, ['강남 은마 74㎡ 시세'], [], { G });
+    t(g2 && !g2.miss.length && g2.args.region === '강남구', '사용자가 말한 지역은 그대로', g2); }
   /* 서버 규칙 */
   const srv = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
   t(/'57-1\. 화면과 같은 시세 한 값/.test(srv) && /SERVER_VERSION = 'v233'/.test(srv), '서버 규칙 57-1 · v233');

@@ -645,6 +645,9 @@
         if (!ok && k === 'name') { const lev1 = (a, b) => { if (Math.abs(a.length - b.length) > 1 || a.length < 3) return false; let i = 0, j = 0, d = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return d + (a.length - i) + (b.length - j) <= 1; };
           const uw = texts.join(' ').split(/[\s,.?!]+/).map(flatOf).filter(w => w.length >= 3).map(w => w.replace(/(시세|실거래|전세|매매|아파트|은|는|이|가|을|를|의)$/, '')); if (uw.some(w => lev1(w, flatOf(String(v))))) ok = true; }
         if (!ok && (k === 'place' || k === 'name' || k === 'station')) { const ws = String(v).split(/\s+/).filter(Boolean); if (ws.length && ws.every(w => { const c = flatOf(w).replace(/(역|선|노선|지구|단지|아파트|신도시)$/, ''); return c.length >= 2 && f.indexOf(c) >= 0; })) ok = true; }
+        /* 단지 찾기의 지역은 같은 이름 단지 가르기용 선택 인자 — 사용자가 지역을 말하지 않았는데 AI 가 붙인 지역('은마' → 강남구)은 빼고 부름(거래가 가장 많은 같은 이름 단지 + note).
+           되물으면 '은마 74㎡ 시세'가 운영에서 '확인하지 못했어요'로 끝나던 것(12/26 값 일치 재시험) */
+        if (!ok && k === 'region' && !sp.req && name === 'danji_find') continue;
       }
       /* engine #440 P0(12/22 운영 재시험 M2TAX#1 '매도가도 7억 원이라고 가정할 경우 양도세 0원'): 양도세 판 값이 산 값과 같은데 사용자가 그 금액을 '팔·매도·양도' 말과 함께 쓴 적이 없으면 AI 가 지어낸 판 값 → 묻기 */
       /* 판 값은 사용자가 '팔·매도·양도' 말과 함께 말한 금액이거나 시세 도구 결과 금액일 때만(앞 답에서 AI 가 예로 든 '8억'으로 계산하던 것 — 12/22 TX3) */
