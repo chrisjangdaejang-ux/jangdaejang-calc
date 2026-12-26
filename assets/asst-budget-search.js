@@ -59,6 +59,8 @@
     if (!BJ || !BJ.d) return null;
     const ent = Array.isArray(BJ.d) ? BJ.d : Object.entries(BJ.d);
     const words = [].concat(a.dong ? [String(a.dong)] : [], String(a.region || '').split(/\s+/)).map(w => w.trim()).filter(w => /[가-힣0-9](동|가|읍|면|리)$/.test(w) && !/(특별시|광역시|자치시|자치도|도)$/.test(w));
+    /* 여러 법정동(행정동을 법정동으로 푼 '인의동,구평동,황상동' — assistant-tools hmapFix): 모든 동이 들어 있는 시·군·구만 */
+    if (a.dong && String(a.dong).indexOf(',') > 0) { const ps = String(a.dong).split(',').map(x => x.trim()).filter(Boolean); const codes = ent.filter(x => ps.every(p => (x[1] || []).indexOf(p) >= 0)).map(x => x[0]); if (codes.length) return { dong: ps.join(','), codes, rest: String(a.region || '').trim() }; }
     for (const w of words) { const codes = ent.filter(x => (x[1] || []).indexOf(w) >= 0).map(x => x[0]); if (codes.length) return { dong: w, codes, rest: String(a.region || '').replace(w, '').trim() }; }
     return null;
   }
@@ -122,7 +124,7 @@
     const DS = await dongScope(a, E, ix, AR);
     if (DS.need) return DS.need;
     let rg = DS.rg;
-    const dongF = DS.dong;
+    const dongF = DS.dong, dongSet = String(dongF || '').split(',').filter(Boolean);
     if (!rg) return { ok: false, why: 'need', need: ['region'], ask: { t: '어느 지역(시·도나 시·군·구)에서 찾을까요?', why: '이걸 여쭤보는 이유: 지역마다 거래된 단지와 가격이 달라서 후보가 달라져요' } };
     if (rg.kind === 'amb') return { ok: false, why: 'need', need: ['region'], ask: { t: `같은 이름의 구가 여러 시·도에 있어요. ${rg.cands.slice(0, 4).map(c => c.sido + ' ' + c.name).join(' · ')} 중 어디인가요?` } };
     const codes = rg.kind === 'sgg' ? rg.codes.slice() : Object.keys(ix.sgg || {}).filter(c => (ix.sgg[c].sido === rg.name));
@@ -165,7 +167,7 @@
     const cands = new Map(); let noXy = 0, noStn = 0, farCommute = 0;
     for (const u of units) {
       if (!u || !codeSet.has(u[0])) continue;
-      if (dongF && u[1] !== dongF) continue;   // 동을 말했으면 그 동 단지만
+      if (dongF && dongSet.indexOf(u[1]) < 0) continue;   // 동을 말했으면 그 동 단지만(여러 법정동이면 그 동들)
       const k = keyOf(u[0], u[1], u[8] || '', u[2]);
       let d = cands.get(k); if (!d) { d = { k, code: u[0], dong: u[1], apt: u[2], jibun: u[8] || '', sd: sid, hh: 0, by: 0, jr: 0, bands: [] }; cands.set(k, d); }
       const x = u[9] && typeof u[9] === 'object' ? u[9] : {}; if (+x.hh > 0) d.hh = +x.hh; if (+x.by > 0) d.by = +x.by; if (+x.jr > 0) d.jr = +x.jr;
@@ -289,7 +291,7 @@
     }
     const SORT_KO = { best: F ? `${tgtName} 출퇴근을 우선한 추천 순(통근·넓이·거래 수 함께)` : '추천 순(넓이·예산 활용·거래 수 함께)', area: '넓은 면적 순', cheap: `${deal === 'sale' ? '매매가' : deal === 'jeonse' ? '전세금' : '보증금'} 낮은 순`, commute: '통근 시간 짧은 순', trades: '거래 많은 순', value: '집예보 통계 순(1년 가격 흐름·거래 활발·세대수·연식·넓이 함께 — 미래 가격 예측 아님)', price: '예산 상한에 가까운(가격 높은) 순' , gap: '갭(매매 − 전세 어림) 낮은 순' };
 
-    const dealKo = DEAL[deal] || deal, where = rg.name + (dongF ? ' ' + dongF : '');
+    const dealKo = DEAL[deal] || deal, where = rg.name + (dongF ? ' ' + String(dongF).split(',').join('·') : '');
     const lim = deal === 'wolse' ? `보증금 ${won(max)} 이하${a.rent_max ? ` · 월세 ${(+a.rent_max).toLocaleString('ko-KR')}만 원 이하` : ''}` : `${min ? won(min) + '~' : ''}${max ? won(max) + ' 이하' : ''}`.replace(/~$/, ' 이상');
     const cond = `${where} 아파트 ${dealKo} ${lim}${deal === 'sale' && +a.gap_max > 0 ? `${lim ? ' · ' : ''}갭 ${won(+a.gap_max)} 이하` : ''}${a.area ? ` · 전용 ${a.area}㎡ 안팎` : ''}${F ? ` · ${tgtName}까지 대중교통 ${cmax}분 이내(추정)` : ''}`;
     const lab = deal === 'sale' ? '매매' : deal === 'jeonse' ? '전세' : '월세 보증금';
@@ -506,7 +508,7 @@
           const okC = (deal === 'wolse' ? (!rmax || rent <= rmax) && rent > 0 : true) && (!dmax || dep <= dmax) && (!dmin || dep >= dmin);
           if (!okC) { if (deal === 'wolse' && rmax && rent <= rmax * 1.2) nearMiss.push(r); continue; }
           if (!place(r, D[g + '|' + u[0]] ? D[g + '|' + u[0]].c : null, true)) continue;
-          if (!dongF || r.dong === dongF) rows.push(r); continue;
+          if (!dongF || String(dongF).split(',').indexOf(r.dong) >= 0) rows.push(r); continue;
         }
         const cs = (Array.isArray(u[10]) ? u[10] : []).filter(c => Array.isArray(c) && +c[0] >= from12 && +c[3] >= 0 && c[5] !== 1 && (deal === 'wolse' ? +c[4] > 0 : !(+c[4] > 0)) && (!aMin || (+c[1] >= aMin && +c[1] <= aMax)));
         if (!cs.length) continue;
@@ -518,7 +520,7 @@
         const key = g + '|' + u[0] + '|' + (u[3] || '');
         const xy = kind === 'apt' && XY[key] ? XY[key] : Array.isArray(ex.xy) ? ex.xy : null;
         if (!place(r, xy || proxyXY(D, g, u[0], u[3]), !xy)) continue;
-        if (!dongF || r.dong === dongF) rows.push(r);
+        if (!dongF || String(dongF).split(',').indexOf(r.dong) >= 0) rows.push(r);
       }
     }
     /* 건물당 한 평형(조건 맞는 계약이 가장 많은 것) */
@@ -552,7 +554,7 @@
 
     /* ⑥ 문구 */
     const dealKo = deal === 'wolse' ? '월세' : '전세';
-    const where = stn ? `${stn.n} 근처(직선 약 1.2km 안)` : rg.name + (dongF ? ' ' + dongF : '');
+    const where = stn ? `${stn.n} 근처(직선 약 1.2km 안)` : rg.name + (dongF ? ' ' + String(dongF).split(',').join('·') : '');
     const lim = deal === 'wolse' ? [dmax ? `보증금 ${won(dmax)} 이하` : '보증금 제한 없음', rmax ? `월세 ${num(rmax)}만 원 이하` : ''].filter(Boolean).join(' · ') : `${dmin ? won(dmin) + '~' : ''}${dmax ? won(dmax) + ' 이하' : ''}`.replace(/~$/, ' 이상');
     const cond = `${where} ${K.t} ${dealKo} ${lim}${a.area ? ` · 전용 ${a.area}㎡ 안팎` : ''}${F ? ` · ${tgtName}까지 대중교통 ${cmax}분 이내(추정)` : ''}`;
     const SORT_KO = { best: `추천 순(${loc ? '역 거리·' : ''}실제 계약 수·3.3㎡당 ${deal === 'wolse' ? '월세' : '보증금'} 함께)`, area: '넓은 면적 순', cheap: `${dealKo === '월세' ? '월세' : '전세금'} 낮은 순`, near: stn ? '역 가까운 순' : '통근 짧은 순', trades: '실제 계약 많은 순', price: '금액 높은 순' };

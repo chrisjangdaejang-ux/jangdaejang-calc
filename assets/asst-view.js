@@ -109,7 +109,7 @@
       if (!d1) return null;
       all = L.rowsOf(hit.k, d1, d2);
     }
-    const dong = /^[가-힣0-9]{1,10}[동리가로읍면]$/.test(String(a.dong || '').trim()) ? String(a.dong).trim() : '';
+    const dong = /^[가-힣0-9]{1,10}[동리가로읍면](,[가-힣0-9]{1,10}[동리가로읍면]){0,7}$/.test(String(a.dong || '').trim()) ? String(a.dong).trim() : '';   // 여러 법정동(행정동을 푼 'a동,b동')도
     let rows = L.filter(all, { dong });
     /* '효자동'처럼 법정동이 '효자동1가·2가…'로 나뉜 곳은 그 이름으로 시작하는 동을 모두(12/26 연속 대화: '전주 효자동 단독' 0건 → 구 전체로 답하던 것) */
     if (dong && !rows.length) { const st = dong.replace(/동$/, ''), ds = [...new Set(all.map(r => r.dong).filter(d => d && st.length >= 2 && String(d).indexOf(st) === 0))]; if (ds.length && ds.length <= 8) rows = L.filter(all, { dong: ds.join(',') }); }

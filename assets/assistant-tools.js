@@ -1410,11 +1410,38 @@
     return { ask: { ok: false, why: 'need', need: ['dong'], value: { place: P.w, options, src: P.src, msg: '후보를 그대로 보여 주고 고르게 하세요. 고르면 region 에 시·군·구, dong 에 그 법정동(전체면 dong 없이 시·군·구)을 넣어 다시 부르세요' },
       ask: { key: 'dong', t, why: '이걸 여쭤보는 이유: 실거래 신고는 법정동 기준이라, 생활권 이름만으로는 어느 동 거래인지 정할 수 없어요', opts: options } } };
   }
+  /** 행정동 → 법정동(공개 data/region/hmap.json — 행정안전부 건물DB, engine #550): '인동'·'인동동'처럼 법정동이 아닌 행정동 이름이면 그 법정동들을 합쳐 조회(어떤 동을 묶었는지 밝힘).
+      파일이 없으면 null(지금처럼). 형식 {v, at, src, full, g:{시군구5:{행정동명:[법정동…]}}} — 법정동은 건물 많은 순 */
+  const HMAPC = typeof WeakMap === 'function' ? new WeakMap() : null;   // 자료 창구(loadAux)마다 한 번만 받음
+  async function hmapFix(name, a, E) {
+    const sp = (TOOLS[name] || {}).args || {}; if (!sp.region || !a || !E || !E.loadAux) return null;
+    if (!a.dong) { const ws = String(a.region || '').trim().split(/\s+/); if (ws.length < 2 || !/[가-힣]{1,8}$/.test(ws[ws.length - 1]) || /(시|군|구|도)$/.test(ws[ws.length - 1])) return null; a = Object.assign({}, a, { region: ws.slice(0, -1).join(' '), dong: ws[ws.length - 1] }); }   // '구미 인동'처럼 지역 글 끝에 붙은 동네 이름
+    let C0 = HMAPC && HMAPC.get(E.loadAux); if (!C0 || Date.now() - C0.at > 6 * 36e5) { C0 = { at: Date.now(), v: await Promise.resolve(E.loadAux('region/hmap')).catch(() => null) || false }; if (HMAPC) HMAPC.set(E.loadAux, C0); }
+    const HMAP = C0.v; if (!HMAP || !HMAP.g) return null;
+    const G = (E && E.G) || root.JDJ_GUIDE_CORE || req('./guide-core.js'), sl = (E && E.sggList) || [], sd = (E && E.sidoList) || [];
+    let codes = /^\d{5}$/.test(String(a.code || '')) ? [String(a.code)] : [];
+    if (!codes.length && a.region && G && G.extract) { const ex = G.extract(String(a.region), { sgg: sl, sido: sd }); if (ex && ex.region && ex.region.code) codes = [String(ex.region.code)]; else if (ex && ex.cityChoice && Array.isArray(ex.cityChoice.districts) && !ex.cityChoice.amb) codes = ex.cityChoice.districts.map(d => String(d.code)); }
+    if (!codes.length) return null;
+    const dn = String(a.dong).replace(/\s+/g, ''), BJ = (E && E.BJD) || root.JDJ_BJD || req('./bjd.json');
+    for (const c of codes) { const H = HMAP.g[c]; if (!H) continue;
+      const bj = BJ && BJ.d ? (Array.isArray(BJ.d) ? ((BJ.d.find(x => String(x[0]) === c) || [])[1] || []) : (BJ.d[c] || [])) : [];
+      if (bj.indexOf(dn) >= 0) return null;   // 법정동 이름 그대로면 바꾸지 않음
+      const key = [dn, dn + '동', dn.replace(/동$/, '') + '동'].find(k => Array.isArray(H[k]) && H[k].length);
+      if (!key) continue;
+      const L = H[key].filter(x => !bj.length || bj.indexOf(x) >= 0).slice(0, 8); if (!L.length) continue;
+      const A = Object.assign({}, a);
+      if (sp.dongs) { A.dongs = L.join(','); delete A.dong; } else A.dong = L.length === 1 ? L[0] : L.join(',');
+      const gname = (sl.find(x => x.code === c) || {}).name || '';
+      return { args: A, note: `'${a.dong}'은 행정동(${key})이라 법정동 ${L.join('·')}${L.length > 1 ? '을 합쳐' : '으로'} 봤어요${HMAP.full === false ? '(행정동 표가 아직 일부라 빠진 동이 있을 수 있어요)' : ''} — 근거: ${HMAP.src || '행정안전부 건물DB 행정동·법정동'}${HMAP.at ? ` ${HMAP.at} 기준` : ''}${gname ? ` · ${gname}` : ''}` };
+    }
+    return null;
+  }
   /** 도구 실행(확인 뒤) → 결과. 엔진 오류는 {ok:false, why:'fail'} */
   async function run(call, E) {
     const ck = checkCall(call); if (!ck.ok) return Object.assign({ ok: false }, ck);
     try {
       let pf = null; try { pf = placeFix(ck.call.tool, ck.call.args, E); } catch (e) { pf = null; }
+      if (!pf) { try { pf = await hmapFix(ck.call.tool, ck.call.args, E); } catch (e) { pf = null; } }
       if (pf && pf.ask) return Object.assign({ tool: ck.call.tool }, pf.ask);
       const r = await TOOLS[ck.call.tool].run(pf ? pf.args : ck.call.args, E);
       if (pf && r && typeof r === 'object') { if (r.value && typeof r.value === 'object' && !Array.isArray(r.value)) r.value = Object.assign({ place_note: pf.note }, r.value); r.basis = [pf.note].concat(r.basis || []).slice(0, 9); r.place = { note: pf.note, args: { region: pf.args.region, dong: pf.args.dong || '' } }; }
