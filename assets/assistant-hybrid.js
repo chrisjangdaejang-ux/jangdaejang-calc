@@ -559,6 +559,11 @@
       if (k === 'period' && sp.type === 'str' && flatOf(texts.join(' ')).indexOf(flatOf(String(v))) < 0) continue;
       let ok = true;
       if (sp.type === 'money') ok = grounded('salep', v, texts) || priorNums.has(+v);
+      /* 이번 말에 금액을 말했으면 집 찾기 예산(max·min)은 이번 말의 금액만(대표 12/26 09:38 — '이옥으로 살 수 있는 곳'을 못 읽어 앞 대화의 12억으로 찾던 것).
+         이번 말 금액과 다르면 지어낸 값으로 보고 물음 */
+      if (ok && sp.type === 'money' && name === 'budget_search' && (k === 'max' || k === 'min')) { const G0 = (ctx && ctx.G && ctx.G.moneys) ? ctx.G : GC(), cur = G0 && G0.moneys ? G0.moneys(G0.spokenFix ? G0.spokenFix(String(texts[0] || '')).text : String(texts[0] || '')) : [];
+        const said0 = cur.length > 0 || /([일이삼사오육칠팔구십]\s?(옥|엌|억)|억\s*(으로|짜리|이하|대|정도))/.test(String(texts[0] || ''));
+        if (said0 && !cur.some(m => +m.v === +v || +m.v * 10000 === +v)) ok = false; }
       /* 전세 끼고 사는 현금(closing_costs price·jeonse): 앞 비서 답에서 보여 준 매매·전세 대표값(예: '매매 중간값 1억 2,200만 원, 전세 중간값 9,750만 원')은 지어낸 값이 아님 — 대표 12/26 '전세 끼고 사면 얼마 필요해?'가 숫자 없이 끝나던 것 */
       if (!ok && sp.type === 'money' && name === 'closing_costs' && (k === 'price' || k === 'jeonse')) { const G0 = (ctx && ctx.G && ctx.G.moneys) ? ctx.G : GC(); ok = !!(G0 && G0.moneys) && ((ctx && ctx.bot) || []).some(b => G0.moneys(String(b)).some(m => +m.v === +v)); }
       /* 월세 상한·보증금 상한: '월세 70'·'보증금 1천'처럼 단위 없이 말한 값도 사용자 값(12/16 경쟁 AI 비교 R003 — rent_max 70 이 막혀 ask_user) */
@@ -1620,6 +1625,18 @@
   }
   /** 서버가 future_plans 도구를 받는지(llmStatus 의 tools — v87~) */
   function futureLive(gw) { const st = (gw && gw.state) || {}; return Array.isArray(st.srvTools) && st.srvTools.indexOf('future_plans') >= 0; }
+  /** '광주'만 말한 부동산 질문 → 고르기 말풍선(hy ask) | null. 앞 사용자 말(info.turns)에 '광주광역시·경기·곤지암·광주 서구' 등이 있으면 null */
+  const GJ_TOPIC = /(시세|아파트|오피스텔|빌라|다세대|연립|상가|건물|빌딩|집|전세|월세|전월세|매매|살\s*수|사고|추천|얼마|거래|땅|토지|단독|다가구|원룸|투룸|분양|청약|재개발|재건축|대출|취득세|양도세|수익률|임대)/;
+  function gwangjuAsk(t, info, E) {
+    const G = (E && E.G) || GC(); if (!G || !G.extract || !/광주/.test(t) || !GJ_TOPIC.test(t)) return null;
+    const ctx = { sgg: (E && E.sggList) || [], sido: (E && E.sidoList) || [] }; if (!ctx.sgg.length) return null;
+    const ex = (() => { try { return G.extract(t, ctx); } catch (e) { return null; } })(); if (!ex || !ex.cityChoice || !ex.cityChoice.gj) return null;
+    const us = ((info && info.turns) || []).filter(x => x && x.r === 'u' && x.t).map(x => String(x.t)).slice(-4);
+    if (us.some(u => /(광주\s*광역\s*시|광역\s*시|경기|곤지암|오포|초월|퇴촌|전남\s*광주|광주\s*(동구|서구|남구|북구|광산구))/.test(u))) return null;
+    const rw = nm => t.replace(/광주\s*시(?![가-힣])|광주(?!\s*(광역|시청))/, nm);
+    return { hy: { kind: 'ask', t: '‘광주’는 광주광역시와 경기 광주시 두 곳이 있어요. 어느 곳에서 찾을까요?', why: '이걸 여쭤보는 이유: 두 곳은 거래 자료와 시세가 완전히 달라서, 한 곳으로 짐작해 답하면 숫자가 틀려져요',
+      quick: [['^q:' + rw('광주광역시'), '광주광역시'], ['^q:' + rw('경기 광주시'), '경기 광주시']] } };
+  }
   function create(o) {
     const gw = o.gw, E = o.E;
     const liveOn = () => typeof o.live === 'function' ? !!o.live() : gwLive(gw);
@@ -1660,7 +1677,7 @@
     async function handle0(text, hst, info) {
       info = Object.assign({}, info || {});
       if (info.live == null) info.live = liveOn();
-      const t = String(text || '').trim(); hst = hst && typeof hst === 'object' ? JSON.parse(JSON.stringify(hst)) : null;
+      const t = ((G0 => G0 && G0.spokenFix ? G0.spokenFix(String(text || '').trim()).text : String(text || '').trim())((E && E.G) || GC())); hst = hst && typeof hst === 'object' ? JSON.parse(JSON.stringify(hst)) : null;   // 말로 한 금액 오인식('이옥' → 2억, 대표 12/26 09:38)
       /* 조각 입력 되묻기(대표 12/25 20:04 '가평에.' — 앞 대화 청약 맥락을 이어 붙여 엉뚱하게 답하던 것): v2 와 같은 판단(assets/assistant-v2.js FRAG) — AI·도구 호출 없이 짧게 되물음 */
       { const V2M = root.JDJ_ASST_V2 || (typeof require === 'function' ? (() => { try { return require('./assistant-v2.js'); } catch (e) { return null; } })() : null);
         if (V2M && V2M.FRAG) {
@@ -1670,6 +1687,9 @@
           const asked = !!(lb && /(어느\s*(지역|동네|동|구|시|군|곳|도시)|어디(에|로|를|가|쯤)?|지역을|동네를|지역은|동네는|지역이|사시는\s*곳)/.test(String(lb.t || '').slice(-160)));
           const fr = asked && t.replace(/[\s.,!?]+/g, '') ? null : V2M.FRAG(t, B, tu.some(x => x.r === 'u') || !!hst);
           if (fr) return { msgs: [V2M.fragMsg(fr)], hst: null, trace: { frag: fr.kind, live: false, tools: [], won: 0 } }; } }
+      /* 이름이 두 곳인 '광주'(광주광역시 · 경기 광주시 — 대표 12/26 09:38 운영 '광주 오피스텔 2억으로 살 수 있는 곳'을 경기 광주시로만 답하던 것):
+         이번 말과 앞 사용자 말 어디에도 어느 곳인지 없으면 AI·도구를 부르지 않고 두 곳 중 고르게(고르면 같은 질문을 그곳 이름으로 다시 — 실제 AI 먼저 경로 ^q:) */
+      { const am = gwangjuAsk(t, info, E); if (am) return { msgs: [am], hst, trace: { amb: 'gwangju', live: false, tools: [], won: 0 } }; }
       { const AP = APC();
         if (AP && !info.noParcel) {
           const fo = hst && hst.goal === 'parcel' ? AP.follow(t, hst) : null;   // 바로 앞 주소 시세 답에 이어 '월세 200만이에요'
@@ -1866,7 +1886,8 @@
     if (!L.length && !extra && !always) return '';
     const a = L.map((l, i) => l.cond ? `<a class="hy-cond${L.length === 1 ? ' p' : ''}" href="${e(href(l.href))}" data-track="asst_cond">${e(l.t)} ›</a>`
       : `<a class="${i === 0 ? 'p' : ''}${l.form ? ' hy-form' : ''}" href="${e(href(l.href))}"${l.form ? ` data-track="asst_form" title="${e(l.t0)}"` : ''}>${e(l.t)} ›</a>`).join('');
-    return (sum.length ? `<p class="hy-und2"><b>이렇게 이해했어요:</b> ${sum.map(e).join(' · ')}</p>` : '') + `<div class="ac">${a}${extra || ''}</div>`;
+    /* 조건마다 누르면 고칠 수 있게(대표 12/26 09:38 — '매매 12억 원 이하'를 눌러 2억으로 고치고 다시 찾기): 누르면 입력칸에 'OO 말고 '를 넣고 커서를 둠(바로 보내지 않음) */
+    return (sum.length ? `<p class="hy-und2"><b>이렇게 이해했어요:</b> ${sum.map(x => `<button type="button" class="hy-fixc" data-fix="${e(x)}" aria-label="${e(x)} 고치기" title="눌러서 고치기">${e(x)}</button>`).join(' · ')} <small class="hy-fixh">다르면 눌러서 고쳐 주세요</small></p>` : '') + `<div class="ac">${a}${extra || ''}</div>`;
   }
   /** #440 계산 화면 공용 계약. 도구가 calcView={title,inputs:[{label,value}],result:{label,value},rows:[{label,value,note}]} 생성.
       성공한 도구 결과에만 연결하며, 문자열 그대로 보여 주고 유추/계산/단위 변경하지 않는다. 누락값은 임의로 0을 채우지 않음. */
@@ -1915,7 +1936,7 @@
   }
   const cssOf = () => ((AV() || {}).CSS || '');   // 글 모양(CSS)도 assets/answer-render.js 로(12/22)
 
-  const API = { _groundArgs: groundArgs, saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, cyPre, rsCases, CALC_Q, topicSwitch, cyFacts, cyFix, acqPre, needGate, cyRulesPre, guCode, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
+  const API = { _groundArgs: groundArgs, saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, cyPre, rsCases, CALC_Q, topicSwitch, cyFacts, cyFix, acqPre, needGate, cyRulesPre, guCode, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades, _gwangjuAsk: gwangjuAsk };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);
