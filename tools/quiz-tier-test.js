@@ -81,6 +81,18 @@ E.sheets['예측답'].appendRow([new Date(E.now), 'n1', E.T.qzUid('k1'), 'up', '
 r = E.post({ action: 'quizBoard' });
 const rowA = r.board.rows.find(x => x.nick === '집 박사'), rowB = r.board.rows.find(x => x.nick === '분석왕');
 check('순위표 등급 배지: 보이는 분은 등급, 숨긴 분은 빈칸', rowA && rowA.tier === '새싹' && rowB && rowB.tier === '', r.board.rows);
+/* 순위에 내 별명 보이지 않기(대표 12/26 '순위 공개 여부 선택') — 순위·점수는 그대로, 별명·등급만 '익명 참여자'로 */
+let pr = E.post({ action: 'quizPrefs', s: ss[0], hall: true, meet: true, anon: true });
+r = E.post({ action: 'quizBoard' });
+const rowAn = r.board.rows.find(x => x.nick === '익명 참여자');
+check('순위 익명: 켠 분은 별명 대신 익명 참여자 · 등급 빈칸 · 순위·점수 그대로 · 다른 설정 유지', pr.ok && pr.prefs.anon === true && pr.prefs.hall === true && rowAn && rowAn.tier === '' && rowAn.rank === rowA.rank && rowAn.pts === rowA.pts && !r.board.rows.some(x => x.nick === '집 박사') && r.board.rows.some(x => x.nick === '분석왕'), r.board.rows);
+check('순위 익명: 설정 시트 맨 뒤 칸(순위익명) · 머리칸 채움 · 내 기록에 anon', E.sheets['예측설정'].rows[0][5] === '순위익명' && E.post({ action: 'quizMine', s: ss[0] }).prefs.anon === true);
+check('순위 익명: 명예의 전당은 따로(켠 그대로)', E.post({ action: 'quizHall' }).all.map(x => x.nick).join() === '집 박사');
+E.post({ action: 'quizPrefs', s: ss[0], hall: true, meet: true, anon: false });
+check('순위 익명 끄기: 다시 별명', E.post({ action: 'quizBoard' }).board.rows.some(x => x.nick === '집 박사'));
+check('별명으로 익명 참여자는 못 씀', E.post({ action: 'quizNick', s: ss[2], nick: '익명 참여자' }).ok !== true);
+{ const fs_ = require('fs'), pth_ = require('path'), qz = fs_.readFileSync(pth_.join(__dirname, '../quiz/index.html'), 'utf8'), tm = fs_.readFileSync(pth_.join(__dirname, '../terms/index.html'), 'utf8');
+check('화면: [순위에 내 별명 보이지 않기] 스위치·저장(anon)·안내 문구', /id="pfAnon"/.test(qz) && /anon: \$\('pfAnon'\)\.checked/.test(qz) && /‘익명 참여자’로 보여요/.test(qz) && /\[순위에 내 별명 보이지 않기\]를 켜면 ‘익명 참여자’로/.test(qz) && /\[순위에 내 별명 보이지 않기\]를 켜면 순위에는 별명과 등급 대신 ‘익명 참여자’로 보이고/.test(tm)); }
 /* 유료가 열린 뒤 */
 E = mk(true); ss = seedDirect(E);
 E.post({ action: 'quizBoard' });

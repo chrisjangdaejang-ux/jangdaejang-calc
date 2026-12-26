@@ -254,7 +254,7 @@
   }
 
   /* ---------- 가입 동의(첫 카카오 로그인 때 한 번 — 대표 12/15, 12/26 화면 개편): 계정(서버 cs)과 이 기기('jdj_async_cs')에 문구 판·날짜와 함께 남김
-     판 v2(12/26) = [필수] 서비스 이용약관 + [필수] 개인정보 수집·이용을 각각 체크해 동의(at = 필수 동의일) · 선택 asst·chat·mk = 각 동의일('' = 안 함).
+     판 v2(12/26) = [필수] 만 14세 이상 + [필수] 서비스 이용약관 + [필수] 개인정보 수집·이용을 각각 체크해 동의(at = 필수 동의일, age = 만 14세 이상 확인일) · 선택 asst·chat·mk = 각 동의일('' = 안 함).
      v1(12/15) = 필수 '회원 서비스 이용' 한 줄이던 옛 화면 → 다음 방문 때 새 화면을 한 번 더 보여 줌(전에 고른 선택 항목은 미리 체크) ---------- */
   const CS = 'jdj_async_cs', CS_VER = 'v2', CS_OLD = 'v1';
   const verN = v => { const m = /^v(\d{1,2})$/.exec(String(v || '')); return m ? +m[1] : 0; };
@@ -263,9 +263,9 @@
   /** 이 기기에 남은 동의 기록 → {known, v, at, asst(비서 기록 계정 저장), chat(대화 기록 계정 저장), asstAt, chatAt} */
   function consent(ls) {
     ls = ls || ls0(); const j = (ls && gj(ls, CS)) || {};
-    return { known: ISO.test(String(j.at || '')), mine: !!j.who && j.who === who(), cur: csCur(j), v: String(j.v || ''), at: String(j.at || ''), asst: ISO.test(String(j.asst || '')), chat: ISO.test(String(j.chat || '')), mk: ISO.test(String(j.mk || '')), asstAt: ISO.test(String(j.asst || '')) ? j.asst : '', chatAt: ISO.test(String(j.chat || '')) ? j.chat : '', mkAt: ISO.test(String(j.mk || '')) ? j.mk : '' };
+    return { known: ISO.test(String(j.at || '')), mine: !!j.who && j.who === who(), cur: csCur(j), v: String(j.v || ''), at: String(j.at || ''), asst: ISO.test(String(j.asst || '')), chat: ISO.test(String(j.chat || '')), mk: ISO.test(String(j.mk || '')), age: ISO.test(String(j.age || '')), asstAt: ISO.test(String(j.asst || '')) ? j.asst : '', chatAt: ISO.test(String(j.chat || '')) ? j.chat : '', mkAt: ISO.test(String(j.mk || '')) ? j.mk : '' };
   }
-  const putCs = (ls, rec) => sj(ls, CS, Object.assign({ v: CS_OLD, at: '', asst: '', chat: '', mk: '', who: who() }, rec, { who: who() }));
+  const putCs = (ls, rec) => sj(ls, CS, Object.assign({ v: CS_OLD, at: '', age: '', asst: '', chat: '', mk: '', who: who() }, rec, { who: who() }));
 
   /* ---------- 대화 기록 서버 사본 지우기(새 AI 상담 서버 /hist/wipe — 세션만 확인, 동의를 끈 뒤에도 가능) ---------- */
   const HW = 'jdj_hsync_wipe', WKRE = /^https:\/\/[a-z0-9.-]+\.workers\.dev$/;
@@ -309,13 +309,13 @@
       return true;
     }).catch(() => false);
   }
-  /** 동의 저장({tos, pp: 필수 두 가지 — 둘 다 true 여야 저장, asst, chat, mk: 선택 켬/끔}). 선택 항목을 거절해도 ok — 로그인은 막히지 않음. 서버가 안 되면 ok:false(화면은 그대로 진행) */
+  /** 동의 저장({age, tos, pp: 필수 세 가지 — 모두 true 여야 저장, asst, chat, mk: 선택 켬/끔}). 선택 항목을 거절해도 ok — 로그인은 막히지 않음. 서버가 안 되면 ok:false(화면은 그대로 진행) */
   function saveConsent(ls, v, opt) {
     ls = ls || ls0(); v = v || {}; opt = opt || {}; const now = opt.now == null ? Date.now() : opt.now, today = todayKST(now);
     if (!live()) return Promise.resolve({ ok: false, state: 'loggedout' });
-    if (v.tos !== true || v.pp !== true) return Promise.resolve({ ok: false, state: 'noreq' });   // 필수 두 가지에 동의하지 않으면 기록하지 않음(다음에 다시 물어봄)
+    if (v.age !== true || v.tos !== true || v.pp !== true) return Promise.resolve({ ok: false, state: 'noreq' });   // 필수 세 가지에 동의하지 않으면 기록하지 않음(다음에 다시 물어봄)
     const hadChat = consent(ls).chat;
-    const rec = { v: CS_VER, at: today, asst: v.asst ? today : '', chat: v.chat ? today : '', mk: v.mk ? today : '' };   // mk: 혜택·이벤트(광고성) 알림 수신 동의일
+    const rec = { v: CS_VER, at: today, age: today, asst: v.asst ? today : '', chat: v.chat ? today : '', mk: v.mk ? today : '' };   // mk: 혜택·이벤트(광고성) 알림 수신 동의일
     return AU().update(d => { d.cs = rec; }).then(() => {
       putCs(ls, rec);
       if (hadChat && !v.chat) histWipe(ls, opt);   // 대화 기록 동의를 거둠 → 서버 사본도 바로 지움(기다리지 않음)

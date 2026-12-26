@@ -189,7 +189,7 @@ h1{font-size:clamp(26px,6.6vw,32px);margin:2px 0 6px;letter-spacing:-.6px}
     <div id="pqBadges"></div>
     <a class="hall" href="hall/" data-track="quiz_to_hall">명예의 전당 보기 ›</a>
     <p class="fun">포인트는 재미용이며 현금이나 상품으로 바꿀 수 없어요.</p>
-    <p class="note">문제와 정답은 공개 자료로만 정해요. 한국부동산원 주간 아파트 매매가격지수(목요일 발표), 국토교통부 아파트 매매 실거래가(계약 뒤 30일 신고 기한이 지난 뒤), 청약홈 청약접수 경쟁률을 써요. 보합·같은 값·거래 없음처럼 정답을 정할 수 없으면 무효로 하고, 포인트와 연속 기록에는 영향이 없어요. 맞히면 10점, 세 번 연속 맞힐 때부터 한 번마다 5점을 더해요. 순위에는 직접 정한 별명과 등급(숨길 수 있어요)만 보여요. 등급·보상 기준은 <a href="../terms/#quiz">이용약관</a>에 적었어요. 만든 문제와 정한 정답은 아래 '문제·정답 기록'에 그대로 남겨요.</p>
+    <p class="note">문제와 정답은 공개 자료로만 정해요. 한국부동산원 주간 아파트 매매가격지수(목요일 발표), 국토교통부 아파트 매매 실거래가(계약 뒤 30일 신고 기한이 지난 뒤), 청약홈 청약접수 경쟁률을 써요. 보합·같은 값·거래 없음처럼 정답을 정할 수 없으면 무효로 하고, 포인트와 연속 기록에는 영향이 없어요. 맞히면 10점, 세 번 연속 맞힐 때부터 한 번마다 5점을 더해요. 순위에는 직접 정한 별명과 등급(숨길 수 있어요)만 보이고, [순위에 내 별명 보이지 않기]를 켜면 ‘익명 참여자’로 보여요. 등급·보상 기준은 <a href="../terms/#quiz">이용약관</a>에 적었어요. 만든 문제와 정한 정답은 아래 '문제·정답 기록'에 그대로 남겨요.</p>
     <details class="note" id="pqAudit"><summary style="min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:800;color:var(--sub)">문제·정답 기록 보기</summary><div id="pqAuditBody"></div></details>
   </section>
   </div>
@@ -354,7 +354,7 @@ function drawMe(){
   if (!ME) { el.innerHTML = ''; return; }
   const S = ME.score || { pts: 0, ok: 0, n: 0, streak: 0 };
   el.innerHTML = `<div class="me"><div><b>${S.pts.toLocaleString('ko-KR')}</b><small>내 포인트</small></div><div><b>${S.streak}</b><small>연속 적중</small></div><div><b>${S.ok}/${S.n}</b><small>맞힌 예측</small></div></div>
-    <div class="nk"><span>순위에 보이는 별명: <b>${esc(ME.nick || '')}</b>${ME.season && ME.prefs && !ME.prefs.hide ? `<span class="tb">${esc(ME.season.me.t)}</span>` : ''}</span><button type="button" id="nkEdit">별명 바꾸기</button></div><div id="nkBox"></div>${tierHtml()}`;
+    <div class="nk"><span>순위에 보이는 별명: <b>${ME.prefs && ME.prefs.anon ? '익명 참여자' : esc(ME.nick || '')}</b>${ME.prefs && ME.prefs.anon ? ` <small>(내 별명 ${esc(ME.nick || '')} 숨김)</small>` : ''}${ME.season && ME.prefs && !ME.prefs.hide && !ME.prefs.anon ? `<span class="tb">${esc(ME.season.me.t)}</span>` : ''}</span><button type="button" id="nkEdit">별명 바꾸기</button></div><div id="nkBox"></div>${tierHtml()}`;
   bindTier();
   $('nkEdit').onclick = () => {
     $('nkBox').innerHTML = `<div class="nkf"><input id="nkIn" maxlength="10" value="${esc(ME.nick || '')}" aria-label="새 별명(2~10자)"><button type="button" id="nkSave">저장</button></div><p class="sr" id="nkMsg" role="status">한글·영문·숫자 2~10자. 실명이나 연락처는 넣지 말아 주세요.</p>`;
@@ -376,12 +376,13 @@ function tierHtml(){
     ${wait.length || can.length ? `<div class="gr"><b>내 보상</b><br>${wait.map(g => `${esc(g.season)} ${esc(g.t)} — 보관 중`).concat(can.map(g => `${esc(g.t)} — ${g.left}장 남음(결제 화면에서 [이용권으로 열기])`)).join('<br>')}${wait.length ? `<br><button type="button" class="claim" id="claimBtn">보상 받기</button><div class="sr" id="claimMsg" role="status"></div>` : ''}</div>` : ''}
     <div class="gr"><label class="sw2"><input type="checkbox" id="pfHide" ${pr.hide ? 'checked' : ''}> 등급 배지 숨기기</label>
     <label class="sw2"><input type="checkbox" id="pfHall" ${pr.hall ? 'checked' : ''}> 명예의 전당에 별명 올리기</label>
-    <label class="sw2"><input type="checkbox" id="pfMeet" ${pr.meet ? 'checked' : ''}> 임장 모임 초대 받기(시즌 달인·고수)</label></div></div>`;
+    <label class="sw2"><input type="checkbox" id="pfMeet" ${pr.meet ? 'checked' : ''}> 임장 모임 초대 받기(시즌 달인·고수)</label>
+    <label class="sw2"><input type="checkbox" id="pfAnon" ${pr.anon ? 'checked' : ''}> 순위에 내 별명 보이지 않기(‘익명 참여자’로 보여요)</label></div></div>`;
 }
 function bindTier(){
   const box = $('tierBox'); if (!box) return;
-  const save = () => call('quizPrefs', { hide: $('pfHide').checked, hall: $('pfHall').checked, meet: $('pfMeet').checked }).then(j => { ME.prefs = j.prefs; drawMe(); drawBoard(); }).catch(() => {});
-  ['pfHide', 'pfHall', 'pfMeet'].forEach(id => { $(id).onchange = save; });
+  const save = () => call('quizPrefs', { hide: $('pfHide').checked, hall: $('pfHall').checked, meet: $('pfMeet').checked, anon: $('pfAnon').checked }).then(j => { ME.prefs = j.prefs; return call('quizBoard').then(b => { if (b && b.ok) PUB = b; }, () => {}); }).then(() => { drawMe(); drawBoard(); }).catch(() => {});
+  ['pfHide', 'pfHall', 'pfMeet', 'pfAnon'].forEach(id => { $(id).onchange = save; });
   if ($('claimBtn')) $('claimBtn').onclick = () => call('quizClaim').then(j => { ME.grants = j.grants; $('claimMsg').textContent = j.msg || ''; if (!j.pending) drawMe(); }).catch(e => { $('claimMsg').textContent = e.message; });
 }
 function drawQs(){

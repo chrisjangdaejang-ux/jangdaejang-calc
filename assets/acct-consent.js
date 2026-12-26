@@ -1,7 +1,7 @@
 /* 가입 동의 화면(대표 12/15 08:33 → 12/26 09:20 개편: "간단하게 몇 개로, 자세한 내용은 펼치면 보이게, 처음에 모두 동의를 한 번에")
    - 첫 카카오 로그인 때 한 번, 옛 판(v1) 동의만 있는 회원은 다음 방문 때 한 번(아래에서 올라오는 창).
    - [전체 동의] 한 번으로 모두 체크 · 항목마다 따로 체크/해제 · 각 항목 [›]를 누르면 자세한 내용이 펼쳐짐(내용은 줄이지 않고 보여 주는 방식만 간단히).
-   - 필수 2: 서비스 이용약관 · 개인정보 수집 및 이용 — 둘 다 체크해야 [동의하고 시작하기]가 눌림.
+   - 필수 3: 만 14세 이상이에요 · 서비스 이용약관 · 개인정보 수집 및 이용 — 셋 다 체크해야 [동의하고 시작하기]가 눌림.
    - 선택 3: 비서가 내 상황 기억하기(asst) · 대화 기록 저장하기(chat) · 혜택 및 이벤트 알림 받기(mk, 광고성 — 정보통신망법 제50조).
      선택은 처음에 체크하지 않음(이미 동의한 적이 있으면 그대로 체크해 보여 줌). 선택을 안 해도 집예보 이용은 그대로.
    - 서비스 알림(비서톡·관심 부동산 소식·계약 만기 알림)은 광고가 아니라서 이 화면에서 묻지 않음 — 각 화면에서 켠 대로.
@@ -15,6 +15,7 @@
   const lk = (href, t) => `<a href="${href}" target="_blank" rel="noopener">${t}</a>`;
   /** 항목(순서 = 화면 순서). d = 펼치면 보이는 자세한 내용 — 처리방침·약관과 같은 내용을 쉬운 말로 */
   const ITEMS = [
+    { k: 'age', req: true, t: '만 14세 이상이에요', d: `<p style="margin:0">집예보 회원 가입은 만 14세 이상만 할 수 있어요. 만 14세 미만 아동의 개인정보는 받지 않아요(개인정보 보호법 제22조의2). 만 14세 미만이면 가입하지 않아도 로그인 없이 쓰는 기능은 그대로 쓸 수 있어요.</p><p>${lk(TERMS, '이용약관 제2조 보기')}</p>` },
     { k: 'tos', req: true, t: '서비스 이용약관', d: `<ul>
 <li>집예보는 국토교통부 실거래가 같은 공공 자료로 계산한 <b>참고 정보</b>를 드려요. 집을 사고팔라는 권유나 가격 보장이 아니에요.</li>
 <li>로그인하지 않아도 대부분의 기능을 쓸 수 있고, 로그인하면 여러 기기 저장·알림 같은 회원 기능을 더 쓸 수 있어요. 탈퇴는 내 계정 화면에서 언제든 할 수 있어요.</li>
@@ -61,7 +62,7 @@
 <ul class="jdj-cs-list">${ITEMS.map(it).join('')}</ul>
 <p class="jdj-cs-note">선택 항목에 동의하지 않아도 집예보를 이용할 수 있어요.</p>
 <button type="button" class="jdj-cs-go" data-cs="go" disabled>동의하고 시작하기</button>
-<p class="jdj-cs-hint" data-hint aria-live="polite">필수 항목 2개에 동의하면 시작할 수 있어요.</p>
+<p class="jdj-cs-hint" data-hint aria-live="polite">필수 항목 3개에 동의하면 시작할 수 있어요.</p>
 ${sheet ? '<button type="button" class="jdj-cs-later" data-cs="later">나중에 할게요</button>' : '<button type="button" class="jdj-cs-later" data-cs="cancel">가입하지 않을게요</button>'}
 </div>`;
   }
@@ -92,18 +93,18 @@ ${sheet ? '<button type="button" class="jdj-cs-later" data-cs="later">나중에 
   /** 체크 상태 → 저장할 값 {tos, pp, asst, chat, mk}. which: 'go'(체크한 대로) · 'all'(모두) · 그 밖(선택 모두 끔, 필수 없음 = 저장 안 함) */
   const choice = (which, box) => {
     box = box || {};
-    if (which === 'all') return { tos: true, pp: true, asst: true, chat: true, mk: true };
-    if (which === 'go') return { tos: !!box.tos, pp: !!box.pp, asst: !!box.asst, chat: !!box.chat, mk: !!box.mk };
-    return { tos: false, pp: false, asst: false, chat: false, mk: false };
+    if (which === 'all') return { age: true, tos: true, pp: true, asst: true, chat: true, mk: true };
+    if (which === 'go') return { age: !!box.age, tos: !!box.tos, pp: !!box.pp, asst: !!box.asst, chat: !!box.chat, mk: !!box.mk };
+    return { age: false, tos: false, pp: false, asst: false, chat: false, mk: false };
   };
-  const reqOk = v => !!(v && v.tos && v.pp);
+  const reqOk = v => !!(v && v.age && v.tos && v.pp);
   /** el 안에 동의 화면을 그리고, [동의하고 시작하기]를 누르면 저장한 뒤 onDone(결과, 값) — 저장이 안 돼도 onDone 은 부름(로그인은 막지 않음).
       [나중에 할게요](창) = 이번에는 닫고 다음 방문 때 다시 · [가입하지 않을게요](첫 화면) = onCancel */
   function mount(el, o, wrapSheet) {
     style(); const Y = root.JDJ_ASYNC; el.innerHTML = html(o);
     const q = k => el.querySelector('[data-ck="' + k + '"]'), go = el.querySelector('[data-cs="go"]'), hint = el.querySelector('[data-hint]');
     const read = () => { const v = {}; ITEMS.forEach(x => { v[x.k] = !!q(x.k).checked; }); return v; };
-    const paint = () => { const v = read(); q('all').checked = ITEMS.every(x => v[x.k]); go.disabled = !reqOk(v); hint.textContent = reqOk(v) ? '' : '필수 항목 2개에 동의하면 시작할 수 있어요.'; };
+    const paint = () => { const v = read(); q('all').checked = ITEMS.every(x => v[x.k]); go.disabled = !reqOk(v); hint.textContent = reqOk(v) ? '' : '필수 항목 3개에 동의하면 시작할 수 있어요.'; };
     paint();
     let done = false;
     el.addEventListener('change', e => {

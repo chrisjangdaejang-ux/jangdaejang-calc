@@ -3177,7 +3177,7 @@ function cleanAsst(a, nowMs) {
 function cleanCs(c) {
   if (!c || typeof c !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(String(c.at || ''))) return null;
   const iso = x => /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? String(x) : '';
-  return { v: /^v\d{1,2}$/.test(String(c.v || '')) ? String(c.v) : 'v1', at: String(c.at), asst: iso(c.asst), chat: iso(c.chat), mk: iso(c.mk) };   // mk: 혜택·이벤트(광고성) 알림 수신 동의일(정보통신망법 — 2년마다 다시 확인 필요)
+  return { v: /^v\d{1,2}$/.test(String(c.v || '')) ? String(c.v) : 'v1', at: String(c.at), age: iso(c.age), asst: iso(c.asst), chat: iso(c.chat), mk: iso(c.mk) };   // age: [필수] 만 14세 이상 확인일(v2 동의 화면, 12/26)   // mk: 혜택·이벤트(광고성) 알림 수신 동의일(정보통신망법 — 2년마다 다시 확인 필요)
 }
 function cleanUserData(d, blim) {
   d = d && typeof d === 'object' ? d : {};
@@ -11122,8 +11122,8 @@ function quizBoard(b) {
   if (hit) { try { return JSON.parse(hit); } catch (e) {} }
   const W = qzWeek(), res = withLock(() => { const x = qzSettle(W); qzSeasonClose(x, new Date()); return x; }), ans = qzAnswers(), nm = qzNicks(), week = qzBoardWeek(res);
   const cfg = qzCfgNow(), pf = qzPrefsAll(), live = qzLiveTable(res, ans, nm, cfg), tierBy = {};
-  live.forEach(x => { if (!qzPrefsOf(x.uid, pf).hide) tierBy[x.nick] = pqTierName(x.tier, cfg); });
-  const rows = pqBoard(Object.keys(ans).map(uid => ({ nick: qzNickOf(uid, nm), answers: ans[uid] })), res, week, QZ_BOARD_MAX).map(x => Object.assign(x, { tier: tierBy[x.nick] || '' }));
+  live.forEach(x => { const p = qzPrefsOf(x.uid, pf); if (!p.hide && !p.anon) tierBy[x.nick] = pqTierName(x.tier, cfg); });
+  const rows = pqBoard(Object.keys(ans).map(uid => ({ nick: qzPrefsOf(uid, pf).anon ? QZ_ANON : qzNickOf(uid, nm), answers: ans[uid] })), res, week, QZ_BOARD_MAX).map(x => Object.assign(x, { tier: x.nick === QZ_ANON ? '' : (tierBy[x.nick] || '') }));
   const se = pqSeason(ymd(new Date()));
   const r = { ok: true, v: 2, counts: qzCounts(ans), board: { week: week, label: qzWeekLabel(week), rows: rows }, n: Object.keys(ans).length, note: PQ_NOTE,
     season: { id: se, label: pqSeasonLabel(se), n: live.length }, cfg: cfg };
@@ -11160,6 +11160,7 @@ function quizAnswer(b) {
 function quizNick(b) {
   const u = sessionUser(b.s), uid = qzUid(u.k), nick = pqNick(b.nick);
   if (!nick) throw new Error('별명은 한글·영문·숫자 2~10자로 적어 주세요.');
+  if (nick.replace(/\s/g, '') === QZ_ANON.replace(/\s/g, '')) throw new Error('이 별명은 쓸 수 없어요. 순위에 별명을 안 보이게 하려면 [순위에 내 별명 보이지 않기]를 켜 주세요.');
   const nm = qzNicks();
   if (Object.keys(nm).some(x => x !== uid && nm[x] === nick)) throw new Error('이미 다른 분이 쓰는 별명이에요. 다른 별명을 골라 주세요.');
   const sh = uSheet(SH_QN, QNH), v = sh.getDataRange().getValues();
@@ -11184,7 +11185,7 @@ function qzUserGone(k) {
      리포트 = '사용 가능' 이용권 → 결제 화면 [이용권으로 열기](quizVoucherUse, 단지 리포트·청약 당첨 플랜 1건)). 받는 사람 확인 = 카카오 로그인 계정 하나.
    - 명예의 전당(quiz/hall/)은 [명예의 전당에 별명 올리기]를 켠 분만, 별명만. 임장 모임은 '예측임장모임' 시트(운영자만) — 날짜 약속 없음.
    ===================================================================== */
-const SH_QP = '예측설정', QPH = ['회원', '등급숨김', '명예의전당', '임장모임', '수정시각'];
+const SH_QP = '예측설정', QPH = ['회원', '등급숨김', '명예의전당', '임장모임', '수정시각', '순위익명'];   // 순위익명(12/26 대표 '순위 공개 여부 선택'): 켜면 주간 순위에 별명 대신 '익명 참여자' — 맨 뒤 칸이라 예전 행은 그대로 읽힘
 const SH_QSE = '예측시즌', QSEH = ['시즌', '회원', '별명', '등급', '참여', '맞힘', '정확도', '포인트', '순위', '마감시각'];
 const SH_QR = '예측보상', QRH = ['id', '시즌', '회원', '등급', '종류', '수량', '남은수', '상태', '만든시각', '처리시각', '메모'];
 const SH_QM = '예측임장모임', QMH = ['시즌', '별명', '등급', '정확도', '참여', '알림메일', '정리시각'];
@@ -11192,10 +11193,11 @@ const QR_ST = { wait: '대기', ok: '지급', can: '사용 가능', used: '다 �
 function qzCfgNow() { return pqCfg(parseJ(PropertiesService.getScriptProperties().getProperty('QZ_TIER_CFG'), null)); }
 function qzPrefsAll() {
   const sh = book().getSheetByName(SH_QP), m = {}; if (!sh || sh.getLastRow() < 2) return m;
-  sh.getRange(2, 1, sh.getLastRow() - 1, QPH.length).getValues().forEach(r => { if (r[0]) m[String(r[0])] = { hide: r[1] === true, hall: r[2] === true, meet: r[3] === true }; });
+  sh.getRange(2, 1, sh.getLastRow() - 1, QPH.length).getValues().forEach(r => { if (r[0]) m[String(r[0])] = { hide: r[1] === true, hall: r[2] === true, meet: r[3] === true, anon: r[5] === true }; });
   return m;
 }
-function qzPrefsOf(uid, all) { return (all || qzPrefsAll())[uid] || { hide: false, hall: false, meet: false }; }
+function qzPrefsOf(uid, all) { return (all || qzPrefsAll())[uid] || { hide: false, hall: false, meet: false, anon: false }; }
+const QZ_ANON = '익명 참여자';   // 순위익명을 켠 분이 주간 순위에 보이는 이름(순위·점수는 그대로, 별명·등급만 가림)
 function qzUsers(ans, nm) { return Object.keys(ans).map(uid => ({ uid: uid, nick: qzNickOf(uid, nm), answers: ans[uid] })); }
 /** 지난 시즌(들) 마감 — 아직 안 했으면 한 번. 돌려줌: 마감한 시즌 목록 */
 function qzSeasonClose(res, now) {
@@ -11227,11 +11229,12 @@ function qzGrantsOf(uid) {
 function qzGrantPublic(g) { return { id: g.id, season: g.season, tier: g.tier, k: g.k, n: g.n, left: g.left, st: g.st, t: (PQ_REWARD_NM[g.k] || '') + ' ' + g.n + (g.k === 'brief' ? '개월' : '장') }; }
 function quizPrefs(b) {
   const u = sessionUser(b.s), uid = qzUid(u.k), sh = uSheet(SH_QP, QPH), v = sh.getDataRange().getValues();
-  const row = [uid, b.hide === true, b.hall === true, b.meet === true, new Date()];
+  if (String((v[0] || [])[QPH.length - 1] || '') !== QPH[QPH.length - 1]) sh.getRange(1, 1, 1, QPH.length).setValues([QPH]);   // 예전 시트에 '순위익명' 머리칸 채우기
+  const row = [uid, b.hide === true, b.hall === true, b.meet === true, new Date(), b.anon === true];
   let at = 0; for (let i = 1; i < v.length; i++) if (String(v[i][0]) === uid) { at = i + 1; break; }
   if (at) sh.getRange(at, 1, 1, QPH.length).setValues([row]); else sh.appendRow(row);
   try { CacheService.getScriptCache().remove('qzboard'); CacheService.getScriptCache().remove('qzhall'); } catch (e) {}
-  return { ok: true, prefs: { hide: row[1], hall: row[2], meet: row[3] } };
+  return { ok: true, prefs: { hide: row[1], hall: row[2], meet: row[3], anon: row[5] } };
 }
 /** 보상 받기(카카오 로그인 회원 본인만). 유료가 닫혀 있으면 '대기' 그대로 */
 function quizClaim(b) {
