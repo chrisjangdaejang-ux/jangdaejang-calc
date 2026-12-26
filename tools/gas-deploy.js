@@ -5,7 +5,7 @@
      ② 지금 배포(GAS_DEPLOYMENT_ID)의 버전 번호 = 되돌릴 곳 · 지금 코드(HEAD) 보관
      ③ 프로젝트의 서버 파일 하나만 새 코드로 바꿈(appsscript.json·다른 파일 그대로). 서버 파일은 '장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드' 머리글로 찾음(다른 프로젝트에 잘못 올리지 않게)
      ④ 새 버전 만들기 → 같은 배포 ID 를 새 버전으로(웹 앱 주소 그대로)
-     ⑤ 확인: 웹 앱 GET ?action=ping 이 새 SERVER_VERSION 을 돌려줄 때까지(최대 약 1분)
+     ⑤ 확인: 웹 앱 GET ?action=ping 이 새 SERVER_VERSION(배포가 매긴 번호 — 저장소 번호는 손으로 올리지 않음)을 돌려줄 때까지(최대 약 1분)
      ⑥ 실패하면 배포를 이전 버전으로, 코드(HEAD)도 이전 것으로 되돌리고 실패로 끝냄(이전 버전 유지)
    --rollback=N : 배포만 N 번 버전으로 되돌림(코드 안 바꿈) · --dry : 확인만(바꾸지 않음)
    로그에는 버전 번호·결과만(토큰·주소 열쇠 없음). */
@@ -31,6 +31,14 @@ function credsOf(raw) {
   return c.id && c.secret && c.refresh ? c : null;
 }
 function versionOf(src) { const m = /const SERVER_VERSION = '(v\d+)'/.exec(String(src || '')); return m ? m[1] : ''; }
+/* 12/26 대표 '불필요한 절차 다 고쳐' — PR 마다 SERVER_VERSION 을 손으로 올리던 일(충돌·번호 겹침의 원인)을 없앰.
+   저장소의 SERVER_VERSION 은 기준 번호일 뿐이고, 운영 번호는 배포가 정함: max(저장소 번호, 운영 번호+1, 올라가 있는 코드 번호+1).
+   '같은 코드인가'는 SERVER_VERSION 한 줄을 뺀 나머지로 비교해요(배포가 번호만 바꿔 올린 코드와 저장소 코드가 같으면 할 일 없음). */
+const VER_RE = /const SERVER_VERSION = '(v\d+)'/;
+function verNum(v) { const m = /^v(\d+)$/.exec(String(v || '')); return m ? +m[1] : 0; }
+function stampVersion(src, v) { return String(src || '').replace(VER_RE, "const SERVER_VERSION = '" + v + "'"); }
+function sameCode(a, b) { return stampVersion(a, 'v0') === stampVersion(b, 'v0'); }
+function nextVersion(src, live, deployedSrc) { return 'v' + Math.max(verNum(versionOf(src)), verNum(live) + 1, verNum(versionOf(deployedSrc)) + 1); }
 /** 프로젝트 파일 중 서버 파일 고르기 */
 function pickFile(files, name) {
   const js = (files || []).filter(f => f.type === 'SERVER_JS');
@@ -60,17 +68,17 @@ async function deploy(o) {
     await call('PUT', '/deployments/' + o.deploymentId, { deploymentConfig: { scriptId: o.scriptId, versionNumber: +o.rollback, manifestFileName: 'appsscript', description: `되돌리기 → ${o.rollback}` } });
     log(`배포를 ${o.rollback} 번 버전으로 되돌렸어요.`); return { ok: true, rolledBack: +o.rollback };
   }
-  const want = versionOf(o.src);
-  if (!want) throw new Error('no SERVER_VERSION in source');
+  if (!versionOf(o.src)) throw new Error('no SERVER_VERSION in source');
   const cont = await call('GET', '/content');
   const tgt = pickFile(cont.files, o.fileName);
   if (!tgt) throw new Error('server file not found (머리글 확인 — GAS_FILE 로 파일 이름 지정 가능)');
   const live = url ? await ping() : '';
-  log(`프로젝트 서버 파일: ${tgt.name} · 지금 웹 앱 버전: ${live || '확인 안 됨'} · 올릴 버전: ${want}`);
-  if (tgt.source === o.src && live === want) { log('이미 같은 코드가 배포돼 있어요 — 할 일 없음.'); return { ok: true, same: true }; }
-  if (o.dry) { log('확인만(--dry) — 바꾸지 않았어요.'); return { ok: true, dry: true }; }
+  if (sameCode(tgt.source, o.src) && versionOf(tgt.source) && live === versionOf(tgt.source)) { log(`이미 같은 코드가 배포돼 있어요(${live}) — 할 일 없음.`); return { ok: true, same: true, v: live }; }
+  const want = nextVersion(o.src, live, tgt.source), src = stampVersion(o.src, want);   // 운영 번호는 배포가 매김(PR 이 손으로 올리지 않음)
+  log(`프로젝트 서버 파일: ${tgt.name} · 지금 웹 앱 버전: ${live || '확인 안 됨'} · 저장소 기준 ${versionOf(o.src)} → 올릴 버전: ${want}`);
+  if (o.dry) { log('확인만(--dry) — 바꾸지 않았어요.'); return { ok: true, dry: true, v: want }; }
   const oldFiles = cont.files;
-  await call('PUT', '/content', { files: replaceFile(oldFiles, tgt, o.src) });
+  await call('PUT', '/content', { files: replaceFile(oldFiles, tgt, src) });
   let ver = 0;
   try {
     const v = await call('POST', '/versions', { description: `${want} ${String(o.sha || '').slice(0, 7)} 자동 배포(GitHub Actions)` });
@@ -87,7 +95,7 @@ async function deploy(o) {
         try { const r = await F(url + '?action=landProbe&pnu=' + pnu + (pnu.length === 10 ? '&fresh=1' : ''), { redirect: 'follow' }); log(`필지 자료 확인(landProbe ${pnu} — 건수만): ` + JSON.stringify(await r.json()).slice(0, 900)); } catch (e) { log('필지 자료 확인 건너뜀: ' + String(e.message).slice(0, 80)); }
       }
     }
-    return { ok: true, version: ver, prev };
+    return { ok: true, version: ver, prev, v: want };
   } catch (e) {
     log(`배포 확인 실패(${String(e.message).slice(0, 120)}) — 이전 버전으로 되돌려요.`);
     try { if (prev) await call('PUT', '/deployments/' + o.deploymentId, { deploymentConfig: { scriptId: o.scriptId, versionNumber: prev, manifestFileName: 'appsscript', description: `자동 되돌리기 → ${prev}` } }); } catch (x) { log('배포 되돌리기 실패 — 대표 확인 필요: Apps Script → 배포 관리에서 이전 버전 선택'); }
@@ -97,12 +105,12 @@ async function deploy(o) {
 }
 /** 배포 ID 를 따로 넣지 않으면 화면이 부르는 웹 앱 주소(assets/agents.js — 이미 공개된 값)의 /macros/s/<배포 ID>/exec 에서 읽음(대표 설정 하나 줄임) */
 function depFromSite(root) { try { const m = /script\.google\.com\/macros\/s\/([A-Za-z0-9_-]{20,})\/exec/.exec(fs.readFileSync(path.join(root, 'assets', 'agents.js'), 'utf8')); return m ? m[1] : ''; } catch (e) { return ''; } }
-module.exports = { depFromSite, credsOf, versionOf, pickFile, replaceFile, deploy, MARK };
+module.exports = { depFromSite, credsOf, versionOf, verNum, stampVersion, sameCode, nextVersion, pickFile, replaceFile, deploy, MARK };
 if (require.main === module) {
   const a = {}; process.argv.slice(2).forEach(x => { const m = /^--([a-z]+)(?:=(.*))?$/.exec(x); if (m) a[m[1]] = m[2] == null ? true : m[2]; });
   const ROOT = path.join(__dirname, '..');
   deploy({ fetch: globalThis.fetch, creds: process.env.GAS_CREDS || '', scriptId: process.env.GAS_SCRIPT_ID || '', deploymentId: process.env.GAS_DEPLOYMENT_ID || depFromSite(ROOT), fileName: process.env.GAS_FILE || '',
     src: fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8'), sha: process.env.GITHUB_SHA || '', rollback: a.rollback || 0, dry: !!a.dry, smoke: true })
-    .then(r => { if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- 서버 자동 배포: ${r.same ? '이미 최신' : r.dry ? '확인만' : r.rolledBack ? '버전 ' + r.rolledBack + ' 로 되돌림' : '버전 ' + r.version + ' 배포·확인 끝'}\n`); })
+    .then(r => { if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- 서버 자동 배포: ${r.same ? '이미 최신' : r.dry ? '확인만' : r.rolledBack ? '버전 ' + r.rolledBack + ' 로 되돌림' : '버전 ' + r.version + '(' + r.v + ') 배포·확인 끝'}\n`); })
     .catch(e => { console.log('서버 자동 배포 실패: ' + String(e && e.message || e).slice(0, 200)); if (process.env.GITHUB_STEP_SUMMARY) try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '- 서버 자동 배포 실패 — 이전 버전 유지: ' + String(e.message).slice(0, 120) + '\n'); } catch (x) {} process.exitCode = 1; });
 }
