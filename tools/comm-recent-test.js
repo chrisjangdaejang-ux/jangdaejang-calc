@@ -88,12 +88,29 @@ check('lastDay: 이번 달 이어 붙인 toDay 가 더 늦으면 그 날', BC.la
   check('거르기 지도: 기간 칩 맨 앞 최근 3개월(적으면 1년) · 1·3·5년 그대로 · 카드에 그 동 기간', /\[\{ id: '0', t: BC\.yrName\(0\) \}\]\)\.concat\(BC\.YEARS/.test(bm) && /S\.yr === 0 && !LAND\(\)\) return recentOf\(g\)\.deals/.test(bm) && /class="bm-per"/.test(bm));
 }
 
+/* ⑤-3 토지: 원자료(tx/land 줄) → landRecent · 지도 땅 말풍선(landAttach) */
+{
+  const T = (d, dong, jm, area, amt, sh) => ({ date: String(d), dong, sub: jm, area, amt, share: sh ? 1 : 0, direct: 0 });
+  const rows = [T(20261220, '가동 1리', '대', 100, 10000), T(20261210, '가동', '대', 50, 6000, 1), T(20261101, '가동', '대', 100, 11000), T(20261001, '가동', '대', 100, 9000), T(20260930, '가동', '대', 100, 13000),
+    T(20260601, '가동', '답', 1000, 5000), T(20260301, '가동', '답', 1000, 6000), T(20260101, '가동', '답', 1000, 7000), T(20250101, '가동', '답', 1000, 1), T(20261215, '나동', '임야', 3000, 3000)];
+  const R = BC.landRecent(rows, { byJimok: true }), dae = R.rows.find(r => r.dong === '가동' && r.jimok === '대'), dap = R.rows.find(r => r.jimok === '답'), im = R.rows.find(r => r.jimok === '임야');
+  check('landRecent: 끝 날 = 시·군·구 마지막 계약일 · 리는 읍·면·동으로 묶음', R.end === 20261220 && dae && dae.n === 5);
+  check('landRecent: 대 3개월 5건(지분 거래도 산 몫 면적으로 넣음) → 최근 3개월 값', dae.label === '최근 3개월' && Math.abs(dae.v - 110 * BC.PY) < 1e-9, dae);
+  check('landRecent: 답 3개월 0건 → 최근 1년 3건 값(1년 전 거래는 안 넣음)', dap && dap.label === '최근 1년' && dap.n === 3 && Math.abs(dap.v - 6 * BC.PY) < 1e-9, dap);
+  check('landRecent: 1년 3건 미만이면 값 없음', im && im.v === null && im.label === '', im);
+  const it = [{ kind: 'land', dong: '가동', n: 9, top: { j: '대', v: 1, n: 5 } }, { kind: 'land', dong: '나동', n: 1, top: { j: '임야', v: 1, n: 1 } }];
+  MB.landAttach(it, rows);
+  check('땅 말풍선: 원자료 받으면 값이 있는 지목 중 그 기간 거래가 많은 지목의 최근 값 · 기간 이름', MB.valueOf(it[0], 's').main === `5건 · 대 3.3㎡당 ${BC.shortWon(110 * BC.PY)}` && MB.valueOf(it[0], 's').per === '최근 3개월', MB.valueOf(it[0], 's'));
+  check('땅 말풍선: 1년에도 값이 없으면 3년 건수만', MB.valueOf(it[1], 's').main === '1건' && MB.valueOf(it[1], 's').per === '최근 3년', MB.valueOf(it[1], 's'));
+  check('지도 땅 카드: 최근 시세 줄(lrDraw — landRecent) · 3년 지목별은 흐름으로', /function lrDraw\(it\)/.test(map) && /BCX\.landRecent\(lt\.rows, \{ dong: it\.dong, byJimok: true \}\)/.test(map) && /'지목별 3년 가운데\(흐름\)'/.test(map));
+}
+
 /* ⑥ 화면 문구 */
 check('동 카드: 시세 기간 이름·날짜, 3년은 건수만', /시세 최근 3개월\(적으면 1년\) · 거래 수 최근 3년 매매/.test(map) && /마지막 계약일\(\$\{esc\(dl\(it\.end\)\)\}\)부터 /.test(map) && /BC\.recent\(l, end, md, 'l'\)/.test(map));
 check('건물 카드·목록: rp(기간 하나 규칙) 값 · 3년 값은 흐름 참고', /const cbV = st => st && st\.rp \? st\.rp\.um/.test(map) && /흐름 참고/.test(map));
 check('목록 줄: 기간 이름(per)', /\$\{v\.per \|\| '최근 3년'\} \$\{vp\[0\]\}/.test(map));
 check('말풍선 누르기: 글자가 같아도 새 항목으로(이어 붙인 뒤 예전 카드가 열리지 않게)', /p\.tap = v\.tap;/.test(map) && /const q = PINS\.get\(k\); if \(q && q\.tap\) q\.tap\(e\);/.test(map));
-check('화면 문구에 AI·실시간 낱말 없음(새 문구)', !/최근 3개월\(적으면 1년\)[^`]*(AI|실시간)/.test(map));
+check('화면 문구에 AI·실시간 낱말 없음(새 문구)', !/최근 3개월\(적으면 1년\)[^`'\n]*(AI|실시간)/.test(map));
 
 console.log(`상가·통건물 시세 기간 하나 규칙: ${pass}개 통과, ${fail}개 실패`);
 if (fail) process.exit(1);

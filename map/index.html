@@ -1045,13 +1045,23 @@ function cEnsure(gs){
 function bBuild(g){
   const f = BF[g], rows = bDong(g.slice(0, 2)); if (!f || f.st !== 'ok' || rows === undefined) return;
   const c = GEO && GEO.sgg && GEO.sgg[g], gc = c ? { lng: c[0], lat: c[1] } : null;
-  try { f.items = { bld: zoneRadius(MB.bldItems(f.doc, g, null, rows, gc)), land: zoneRadius(MB.landItems(f.doc, g, rows, gc)), est: MB.estItems ? MB.estItems(f.doc, g) : [] }; } catch (e) { f.items = { bld: [], land: [], est: [] }; }   // 동 반경 어림(zoneHits — 주거 동 요약과 같은 기준)
+  try { f.items = { bld: zoneRadius(MB.bldItems(f.doc, g, null, rows, gc)), land: zoneRadius(MB.landItems(f.doc, g, rows, gc)), est: MB.estItems ? MB.estItems(f.doc, g) : [] }; } catch (e) { f.items = { bld: [], land: [], est: [] }; }
+  if (LT[g] && LT[g].rows && MB.landAttach) MB.landAttach(f.items.land, LT[g].rows);   // 땅: 원자료 받았으면 최근 3개월(적으면 1년) 값   // 동 반경 어림(zoneHits — 주거 동 요약과 같은 기준)
+}
+/* 땅 원자료(tx/land 연도 파일, 거래 한 건씩) — 땅 말풍선·카드 값을 기간 하나 규칙(최근 3개월, 적으면 1년)으로(12/26). 2년치만, 땅을 보여 줄 때·확대 13부터 */
+const LT = {};
+function ltEnsure(g){
+  const TL = window.JDJ_TLIST, BCX = window.JDJ_BMAPC; if (LT[g] || !TL || !TL.loadTx || !BCX || !BCX.landRecent) return LT[g] && LT[g].p;
+  const f = BF[g], to = (f && f.doc && ((f.doc.l && f.doc.l.to) || f.doc.to)) || '', from = to ? String(MB.sinceOf(to, 2)) : '';
+  LT[g] = { p: TL.loadTx('land', g, from ? { from } : {}).then(r => { LT[g].rows = r || []; if (BF[g] && BF[g].items) { MB.landAttach(BF[g].items.land, LT[g].rows); render(); if (KSEL && KSEL.kind === 'land' && KSEL.code === g) lrDraw(KSEL); } return LT[g].rows; }).catch(() => { LT[g].rows = null; return null; }) };
+  return LT[g].p;
 }
 let BWAIT = null;
 function bEnsure(gs){
   let w = 0;
   for (const g of gs.slice(0, 40)) {
     if (BF[g] && !CF[g] && K && K.shows(S.kd, 'bld') && MAP && MAP.zoom() >= 15) cEnsure([g]);
+    if (BF[g] && BF[g].st === 'ok' && K && K.shows(S.kd, 'land') && MAP && MAP.zoom() >= 13) ltEnsure(g);
     if (BF[g]) { if (BF[g].st === 'wait' || (BF[g].st === 'ok' && !BF[g].items)) w++; continue; }
     BF[g] = { st: 'wait' }; w++;
     J(DATA + 'bmap/' + g + '.json').then(doc => { BF[g] = doc ? { st: 'ok', doc } : { st: 'err' }; if (doc) bBuild(g); render(); if (BWAIT) BWAIT();
@@ -1299,7 +1309,7 @@ function render(){
       const offA = kitems.filter(x => x.d.zone && !onS(x)).sort((a, b) => (b.d.n || 0) - (a.d.n || 0));
       const nearHint = false && offA.length && !kitems.some(x => x.d.zone && onS(x)) ? offA.slice(0, 2).map(x => { const v = vOf(x); return `${x.d.name} ${v.main || v.old}`; }).join(' · ') : '';
       msg = nearHint && !items.length && !kitems.some(x => !x.d.zone && onS(x)) ? INFO(`가까운 동 시세 요약: ${nearHint}. 동 가운데에 표시해서 지금 화면 밖에 있어요. 지도를 조금 축소하면 보여요.`, '가까운 동 시세', `가까운 동: ${nearHint}`)
-        : (S.kd === 'bld' || S.kd === 'land') && kitems.length ? INFO(`${kindName} 말풍선 = ${S.kd === 'bld' ? `동네마다 최근 3개월 매매(시·군·구 마지막 계약일부터 3개월) 3.3㎡당 가운데 가격과 그 값에 쓴 건수예요. 3개월 거래가 5건보다 적은 동은 최근 1년 값이고, 1년에도 값을 낼 거래가 없으면 최근 3년 거래 수만 보여 드려요(3년은 흐름만). ` : '동네마다 최근 3년 매매 건수 · 3.3㎡당 가운데 가격이에요. '}${S.kd === 'bld' ? "확대하면 나오는 '금액 · 위치 추정' 말풍선은 금액은 국토교통부 신고 실거래, 위치는 추정 위치인 통건물 거래예요. " : ''}${S.kd === 'land' ? '건수는 그 동 땅 전체(모든 지목·지분 거래 포함)이고, 3.3㎡당 값은 그중 거래가 가장 많은 지목의 일반 거래만으로 낸 값이라 기준 건수가 달라요.' : '3.3㎡당 값은 거래가 많은 종류(구분상가·사무실 또는 통건물) 하나로만 냈어요.'} 동을 누르면 값의 기준 건수를 볼 수 있어요(${S.kd === 'land' ? '거래가 가장 많은 지목 기준' : '구분상가·사무실은 전용면적, 통건물은 대지면적 기준 — 그 동에서 거래가 많은 쪽'}, 지분 거래 뺌${bAsOf() ? `, ${bAsOf()} 계약분까지` : ''}). 국토교통부가 지번을 가리거나 앞자리만 공개해서 정확한 위치가 아니라 동네 위치에 놓았어요. 확대해서 동 가운데가 화면 밖이면 화면 안 그 동 쪽으로 옮겨 보여 드려요. 누르면 그 동네 거래를 한 건씩 볼 수 있어요.`, '말풍선 숫자 뜻', S.kd === 'bld' ? '최근 3개월(적으면 1년) 3.3㎡당 가운데 · 동네 위치' : '최근 3년 거래 수 · 3.3㎡당 가운데 · 동네 위치')
+        : (S.kd === 'bld' || S.kd === 'land') && kitems.length ? INFO(`${kindName} 말풍선 = ${S.kd === 'bld' ? `동네마다 최근 3개월 매매(시·군·구 마지막 계약일부터 3개월) 3.3㎡당 가운데 가격과 그 값에 쓴 건수예요. 3개월 거래가 5건보다 적은 동은 최근 1년 값이고, 1년에도 값을 낼 거래가 없으면 최근 3년 거래 수만 보여 드려요(3년은 흐름만). ` : '동네마다 최근 거래가 가장 많은 지목의 최근 3개월(시·군·구 마지막 계약일부터, 거래가 5건보다 적으면 최근 1년) 3.3㎡당 가운데 가격과 그 값에 쓴 건수예요. 원자료를 받기 전에는 최근 3년 값을 잠깐 보여 드려요. '}${S.kd === 'bld' ? "확대하면 나오는 '금액 · 위치 추정' 말풍선은 금액은 국토교통부 신고 실거래, 위치는 추정 위치인 통건물 거래예요. " : ''}${S.kd === 'land' ? '건수는 그 동 땅 전체(모든 지목·지분 거래 포함)이고, 3.3㎡당 값은 그중 거래가 가장 많은 지목의 일반 거래만으로 낸 값이라 기준 건수가 달라요.' : '3.3㎡당 값은 거래가 많은 종류(구분상가·사무실 또는 통건물) 하나로만 냈어요.'} 동을 누르면 값의 기준 건수를 볼 수 있어요(${S.kd === 'land' ? '거래가 가장 많은 지목 기준' : '구분상가·사무실은 전용면적, 통건물은 대지면적 기준 — 그 동에서 거래가 많은 쪽'}, 지분 거래 뺌${bAsOf() ? `, ${bAsOf()} 계약분까지` : ''}). 국토교통부가 지번을 가리거나 앞자리만 공개해서 정확한 위치가 아니라 동네 위치에 놓았어요. 확대해서 동 가운데가 화면 밖이면 화면 안 그 동 쪽으로 옮겨 보여 드려요. 누르면 그 동네 거래를 한 건씩 볼 수 있어요.`, '말풍선 숫자 뜻', '최근 3개월(적으면 1년) 3.3㎡당 가운데 · 동네 위치')
         : items.length || kitems.length ? (S.mode === 'jr' ? INFO('단지 전세가율 = 같은 평형 최근 3개월 전세 중간값 ÷ 매매 중간값이에요(내 집 시세와 같은 기준).', '전세가율 기준', '전세가율 = 전세 ÷ 매매(최근 3개월)') : '') : (wait ? '' : (S.size || S.price || S.age || S.stn) ? '이 화면에 고른 조건(평형·가격대·준공·역 거리)에 맞는 단지가 없어요.' : '이 화면에는 표시할 단지가 없어요.');
     }
     if (!wait && !jrWait && S.mode === 'price' && (kitems.length || rentA || !showA) && !(items.length + kitems.length) && !kWait) msg = `이 화면에는 ${showA && S.kd === 'all' ? '' : kindName + ' '}${S.dl === 'j' ? '전세' : S.dl === 'w' ? '월세' : '매매'} 시세 자료가 없어요. 지도를 움직이거나 다른 종류·거래를 골라 보세요.`;
@@ -2310,7 +2320,7 @@ function openBldCard(it, q){
   } else {
     const pj = Object.keys(it.pj || {}).sort((a, b) => (it.pj[b][0] || 0) - (it.pj[a][0] || 0)).slice(0, 5);
     const tb = pj.map(j => { const v = it.pj[j]; return `<li>${esc(j)} ${(v[0] || 0).toLocaleString()}건 ${v[2] != null ? `<b>3.3㎡당 ${esc(BC.landPrice(v[2], 'p'))}</b>` : '<small style="display:inline">· 5건 미만이라 가격은 비워 둬요</small>'}</li>`; }).join('');
-    rows = [['말풍선 값 기준', it.top ? `<b>지목 ${esc(it.top.j)} ${it.pv >= 2 ? '' : '일반 '}거래 ${(it.top.n || 0).toLocaleString()}건 기준${it.pv >= 2 ? '(지분 거래 포함)' : ''}</b><small>같은 기간 땅 전체 ${it.n.toLocaleString()}건(${it.pv >= 2 ? '다른 지목' : '다른 지목·지분 거래'} 포함)${it.pv >= 2 ? ' · 지분 거래는 산 몫의 면적으로 나눠 ㎡당 값이 같은 기준이에요' : ''}</small>` : ''], ['최근 3년 땅 거래', `<b>${it.n.toLocaleString()}건</b><small>그중 지분거래 ${it.h.toLocaleString()}건${it.r != null ? ` (${Math.round(it.r * 100)}%)` : ''} · ${esc(ymL(BC.ymAdd(it.to, -35)))} ~ ${esc(ymL(it.to))} 계약</small>`], [q && q.jimok ? '찾은 지목' : '', q && q.jimok ? `<b>${esc(q.jimok)} ${MB.countFor(it, q).toLocaleString()}건</b>` : ''], ['지목별 가운데 가격', tb ? `<ul class="bl-last">${tb}</ul>` : '']];
+    rows = [['말풍선 값 기준', it.rtop && it.rtop.v != null ? `<b>지목 ${esc(it.rtop.jimok)} ${esc(it.rtop.label)} 거래 ${it.rtop.n.toLocaleString()}건 기준(지분 거래 포함)</b><small>${esc(BC.periodSpan(it.rtop.lead))}${it.rtop.why ? ' · ' + esc(it.rtop.why) : ''} · 가운데값을 낼 수 있는 지목 중 이 기간 거래가 가장 많은 지목이에요</small>` : it.top ? `<b>지목 ${esc(it.top.j)} ${it.pv >= 2 ? '' : '일반 '}거래 ${(it.top.n || 0).toLocaleString()}건 기준${it.pv >= 2 ? '(지분 거래 포함)' : ''}</b><small>같은 기간 땅 전체 ${it.n.toLocaleString()}건(${it.pv >= 2 ? '다른 지목' : '다른 지목·지분 거래'} 포함)${it.pv >= 2 ? ' · 지분 거래는 산 몫의 면적으로 나눠 ㎡당 값이 같은 기준이에요' : ''}</small>` : ''], ['최근 3년 땅 거래', `<b>${it.n.toLocaleString()}건</b><small>그중 지분거래 ${it.h.toLocaleString()}건${it.r != null ? ` (${Math.round(it.r * 100)}%)` : ''} · ${esc(ymL(BC.ymAdd(it.to, -35)))} ~ ${esc(ymL(it.to))} 계약</small>`], [q && q.jimok ? '찾은 지목' : '', q && q.jimok ? `<b>${esc(q.jimok)} ${MB.countFor(it, q).toLocaleString()}건</b>` : ''], ['최근 시세', '<div id="lrBox"><small>지목별 최근 3개월(적으면 1년) 값을 불러오는 중이에요…</small></div>'], ['지목별 3년 가운데(흐름)', tb ? `<ul class="bl-last">${tb}</ul>` : '']];
     acts = `<a href="${esc(detail)}" data-track="map_land_detail">이 동네 땅 거래를 지도에서 지목으로 거르기</a><a class="ghost" href="${esc(JB.SITE + 'land/?c=' + encodeURIComponent(it.code) + '&e=' + encodeURIComponent(it.dong))}" data-track="map_land_risk">이 동네 땅 위험 신호 확인</a>`;
     src = `자료: ${ix ? esc(ix.src.land) : '국토교통부 토지 매매 실거래가'} · 지목별 가격은 최근 3년 ${it.pv >= 2 ? '거래(지분 거래는 산 몫의 면적으로 나눠 포함)' : '일반 거래(지분거래 뺌)'}, 5건보다 적으면 비워 둬요. 해제(취소) 신고된 거래는 국토교통부 자료 단계에서 빠져 있어요.`;
   }
@@ -2326,6 +2336,7 @@ function openBldCard(it, q){
   BL = { it, y: MB.YR, share: true, ty: q && q.ty ? q.ty : '', jm: q && q.jimok ? q.jimok : '', shown: 20, land: null, err: false };
   blDraw();
   if (it.kind === 'bld') { cEnsure([it.code]); cbDraw(); }
+  if (it.kind === 'land') { const lp = ltEnsure(it.code); lrDraw(it); if (lp && lp.then) lp.then(() => { if (KSEL === it) lrDraw(it); }); }
   if (window.jdjStat) jdjStat('feature_use', { feature: 'map_kind_card_' + it.kind });
 }
 /* 동 카드 거래 목록 — 상가·건물: 구 파일(최근 5년) · 토지: 공용 원자료 tx/land(assets/trade-list.js loadTx, 고른 기간 연도 파일만 받음) */
@@ -2336,6 +2347,15 @@ function blRows(){
     if (cf && cf.jm && CB) for (const r of L) if (r.k === 'c') r.jibun = CB.jibunFor(cf.jm, { k: 'c', dong: r.ri ? it.dong + ' ' + r.ri : it.dong, date: r.date, amt: r.amt, area: r.area, floor: r.floor });   // 구분상가는 지번 공개
     return L; }
   return BL.land ? MB.landList(BL.land, it.dong, BL.y, it.to, { share: BL.share, jimok: BL.jm }) : null;
+}
+/* 땅 카드 '최근 시세' — 지목별 최근 3개월(가운데값 거래 5건부터, 적으면 1년) 3.3㎡당(bldmap-core landRecent, 내 비서 토지 순위와 같은 함수) */
+function lrDraw(it){
+  const el = $('lrBox'), BCX = window.JDJ_BMAPC; if (!el || !it || it.kind !== 'land') return;
+  const lt = LT[it.code]; if (!lt) { ltEnsure(it.code); return; } if (!lt.rows) { if (lt.rows === null) el.innerHTML = '<small>원자료를 불러오지 못했어요 — 아래 3년 값을 참고해 주세요</small>'; return; }
+  const R = BCX.landRecent(lt.rows, { dong: it.dong, byJimok: true }), L = R.rows.slice().sort((a, b) => b.n - a.n).slice(0, 5);
+  if (!L.length) { el.innerHTML = `<small>최근 1년(${esc(BCX.fmtDate(+BCX.periodFrom(R.end, 12)))}~${esc(BCX.fmtDate(R.end))}) 이 동네 땅 거래가 없어요</small>`; return; }
+  el.innerHTML = `<ul class="bl-last">${L.map(r => { const p = r.lead || r.y1; return `<li>${esc(r.jimok || '지목 없음')} ${r.v != null ? `<b>${esc(r.label)} 3.3㎡당 ${esc(BCX.won(Math.round(r.v)))}</b>` : ''}<small style="display:inline"> · ${esc(BCX.periodSpan(p))} ${(r.lead ? r.lead.n : r.y1.n).toLocaleString()}건${r.v == null ? ' · 최근 1년 거래가 3건이 안 돼 가운데값은 비워요' : r.why ? ' · ' + esc(r.why) : ''}</small></li>`; }).join('')}</ul>
+    <small>${esc(sggName(it.code))} 마지막 계약일 ${esc(BCX.fmtDate(R.end))}부터 · 3.3㎡당 = 금액 ÷ 거래 면적 × 3.3058(지분 거래는 산 몫 면적) · 지도 말풍선·내 비서와 같은 계산</small>`;
 }
 function blLoad(){
   const it = BL.it, TL = window.JDJ_TLIST, my = BL; if (it.kind !== 'land' || !TL || !TL.loadTx) return;
