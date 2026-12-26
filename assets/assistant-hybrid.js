@@ -1608,6 +1608,12 @@
     let code = /^\d{5}$/.test(String(a.code || '')) ? String(a.code) : '';
     if (!code) { const rg = AR.regionOf(String(a.region || '') + ' ' + String(a.dong || ''), ix); if (rg && rg.kind === 'sgg' && Array.isArray(rg.codes) && rg.codes.length === 1) code = rg.codes[0];
       else if (rg && rg.kind === 'sido') { const cs = Object.keys(ix.sgg || {}).filter(c => (ix.sgg[c] || {}).sido === rg.name); if (cs.length === 1) code = cs[0]; } }   // 시·군·구가 하나뿐인 시·도(세종)
+    /* 구가 여럿인 시 + 동('전주시 효자동'): 법정동 사전으로 그 동(효자동1가… 포함)이 있는 구 하나로(12/26 연속 대화) */
+    if (!code && a.dong) { const rg = AR.regionOf(String(a.region || ''), ix), cs = rg && rg.kind === 'sgg' && Array.isArray(rg.codes) ? rg.codes : [];
+      if (cs.length > 1) { const B = root.JDJ_BJD || (E.bjd ? await Promise.resolve(E.bjd()).catch(() => null) : null) || (typeof require === 'function' ? (() => { try { return require('./bjd.json'); } catch (e) { return null; } })() : null);
+        const ent = B && B.d ? (Array.isArray(B.d) ? B.d : Object.entries(B.d)) : [], st = String(a.dong).trim().replace(/동$/, '');
+        const hitC = st.length >= 2 ? cs.filter(c => ((ent.find(x => String(x[0]) === String(c)) || [])[1] || []).some(d => String(d).indexOf(st) === 0)) : [];
+        if (hitC.length === 1) code = hitC[0]; } }
     if (!code) return null;   // 시·도 전체·여러 구는 목록이 너무 넓어 붙이지 않음(답의 순위 표가 대신)
     const K = L.KINDS[hit.k];
     /* 원자료 전체 연도별 파일(tx, calc #454)이 있는 종류는 같은 공용 읽기(loadTx)로 최근 1년 — 검색 화면(trades/)과 같은 자료 */
