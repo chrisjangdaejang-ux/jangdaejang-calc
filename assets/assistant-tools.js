@@ -711,7 +711,7 @@
   /* 동네 구성 통계(engine #193·#194): 1·2인 세대 비중·노후 주택·무주택/다주택·빈집·통근·시도 평균 분양가 — assets/region-stats-core.js query 그대로 */
   /* 지역 안 아파트 순위(대표 12/12 — 실제 AI 가 '대구에서 가장 비싼 아파트'를 '순위를 확인하지 못했어요'로 답하던 것): 화면 순위 카드와 같은 자료·같은 규칙(assets/asst-rank.js —
      시·도 단지 파일 공개 실거래, 최근 3개월 안 실제 거래 달·6개월 2건 이상·튀는 값 제외). metric: hi 최근 거래 총액 높은 순 · pp 전용 3.3㎡당 높은 순 · lo 총액 낮은 순 · vol 최근 1년 거래 많은 순 */
-  TOOLS.region_rank = { t: '지역 아파트 순위', d: 'region: 시·도나 시·군·구 이름(사용자가 말한 것). metric: hi 최근 거래가(총액) 높은 순 · pp 전용 3.3㎡당 높은 순 · lo 낮은 순 · vol 거래 많은 순. area: 전용㎡(84 → 76~92㎡ 평형만). price_max·price_min: 만 원. offset: 5면 6위부터. dong: 동 하나만(예 청담동 — region 은 그 구). small: y 면 1~2개 동·30세대 이하 소규모 아파트(등기상 아파트지만 고급빌라처럼 거래 — 고급빌라 질문에 빌라 순위와 함께). 결과 rows 의 단지·값·기준 기간을 그대로 쓰세요. 대학·병원·학교 근처는 dongs(근처 동 이름 쉼표로), 역 근처는 near(역 이름) — 시·도 전체 순위로 대신하지 않기.',
+  TOOLS.region_rank = { t: '지역 아파트 순위', d: 'region: 시·도나 시·군·구 이름(사용자가 말한 것). metric: hi 최근 거래가(총액) 높은 순 · pp 전용 3.3㎡당 높은 순 · lo 낮은 순 · vol 거래 많은 순. area: 전용㎡(84 → 76~92㎡ 평형만). price_max·price_min: 만 원. offset: 5면 6위부터. dong: 동 하나만(예 청담동 — region 은 그 구). small: y 면 1~2개 동·30세대 이하 소규모 아파트(등기상 아파트지만 고급빌라처럼 거래 — 고급빌라 질문에 빌라 순위와 함께). 결과 rows 의 단지·값·기준 기간을 그대로 쓰세요. 역·대학·종합병원 근처는 near(그 이름 — 실제 좌표 반경, 못 찾으면 알려 줌), 학교·공원·관공서 등은 dongs(근처 동 이름 쉼표로) — 시·도 전체 순위로 대신하지 않기.',
     args: { region: { type: 'str', req: 1 }, metric: { type: 'enum', opts: ['hi', 'pp', 'lo', 'vol'] }, area: { type: 'int', min: 20, max: 300 }, price_max: { type: 'money' }, price_min: { type: 'money' }, offset: { type: 'int', min: 0, max: 50 }, dong: { type: 'str' }, dongs: { type: 'str', max: 80 }, near: { type: 'str', max: 30 }, radius: { type: 'int', min: 300, max: 3000 }, small: { type: 'enum', opts: ['y'] } },
     async run(a, E) {
       const AR = root.JDJ_ARANK || req('./asst-rank.js'), ix = E && (E.ix || (E.ixP ? await E.ixP() : null));
@@ -733,7 +733,20 @@
       if (a.dongs) { const L = String(a.dongs).split(/[,·\s]+/).map(x => x.trim().replace(/\d+가$|동$/, '')).filter(x => x.length >= 1).slice(0, 10), have = new Set(units.filter(u => !opt.codes || opt.codes.indexOf(u[0]) >= 0).map(u => String(u[1] || '').replace(/\d+가$|동$/, '')));
         const okL = L.filter(x => have.has(x)); if (!okL.length) return { ok: false, why: 'nomatch', value: { head: `${rg.name}에서 ${a.dongs} 동을 찾지 못했어요 — 그 지역의 실제 동 이름으로 다시 불러 주세요` } };
         opt.dongs = new Set(okL); opt.dong = ''; opt.where = `${a.near ? a.near + ' 근처 ' : ''}${okL.map(x => x + '동').join('·')}`; nearNote = `${a.near ? a.near + ' 근처로 ' : ''}${okL.map(x => x + '동').join('·')} 단지만 봤어요`; }
-      else if (a.near && E.loadAux) { const sd = AR.sidOf ? AR.sidOf(rg, ix) : ''; const sds = sd ? [sd] : [...new Set((rg.codes || []).map(c => (ix.sido || []).find(x => x.name === ((ix.sgg || {})[c] || {}).sido)).filter(Boolean).map(x => x.id))];
+      /* 공개 장소 목록(data/places/near.json — 대학 u·상급종합·종합병원 h·역 s 좌표, engine #548): 이름이 맞는 곳의 실제 좌표 반경. 파일이 없거나 못 찾으면 아래 역 자료(poi)로 */
+      if (!a.dongs && a.near && E.loadAux && !opt.keys) { try { const PL = await Promise.resolve(E.loadAux('places/near')).catch(() => null);
+        if (PL && Array.isArray(PL.rows)) { const nz = x => String(x || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, '').replace(/역$/, '').replace(/대학교$/, '대').replace(/대학$/, '대');
+          const q = nz(a.near), hit = PL.rows.filter(r => Array.isArray(r) && +r[2] && +r[3] && (nz(r[1]) === q || (q.length >= 3 && (nz(r[1]).indexOf(q) >= 0 || q.indexOf(nz(r[1])) >= 0))));
+          if (hit.length) { const sd = AR.sidOf ? AR.sidOf(rg, ix) : ''; const sds = sd ? [sd] : [...new Set((rg.codes || []).map(c => (ix.sido || []).find(x => x.name === ((ix.sgg || {})[c] || {}).sido)).filter(Boolean).map(x => x.id))];
+            const R0 = +a.radius || 1000, km = (p, q2) => Math.hypot((p[0] - q2[0]) * 88.2, (p[1] - q2[1]) * 111) * 1000, codesOk = new Set(rg.codes || []);
+            const found = [];
+            for (const s0 of sds.slice(0, 2)) { const xy = await Promise.resolve(E.loadAux(s0 + '_xy')).catch(() => null); if (!xy || !xy.xy) continue;
+              for (const h of hit) { const ks = Object.keys(xy.xy).filter(k => km(xy.xy[k], [+h[2], +h[3]]) <= R0 && (!codesOk.size || codesOk.has(String(k).split('|')[0]) || ![...codesOk].length)); if (ks.length) found.push({ h, ks }); } }
+            const far = found.filter((f, i) => found.findIndex(g => km([+g.h[2], +g.h[3]], [+f.h[2], +f.h[3]]) < 2000) === i);
+            if (far.length > 1) return { ok: false, why: 'need', need: ['near'], value: { msg: `'${a.near}' 이름의 장소가 여러 곳이에요 — 어느 곳인지 물어보세요`, cands: far.slice(0, 4).map(f => `${f.h[1]}(${f.h[4] || ''})`) } };
+            if (far.length === 1) { const f = far[0], kind = { u: '대학', h: '병원', s: '역' }[f.h[0]] || '장소', srcT = (PL.src || {})[f.h[0]] || '', at = (PL.at || {})[f.h[0]] || '';
+              opt.keys = new Set(f.ks); opt.where = `${f.h[1]} ${R0.toLocaleString('ko-KR')}m 안`; nearNote = `${f.h[1]}에서 직선 ${R0.toLocaleString('ko-KR')}m 안 단지만 봤어요(단지 위치 기준 · ${kind} 좌표${srcT ? ` — ${srcT}` : ''}${at ? ` ${at} 기준` : ''})`; } } } } catch (e) {} }
+      if (!a.dongs && a.near && E.loadAux && !opt.keys) { const sd = AR.sidOf ? AR.sidOf(rg, ix) : ''; const sds = sd ? [sd] : [...new Set((rg.codes || []).map(c => (ix.sido || []).find(x => x.name === ((ix.sgg || {})[c] || {}).sido)).filter(Boolean).map(x => x.id))];
         const nm = String(a.near).replace(/\s+/g, '').replace(/역$/, '');
         for (const s0 of sds.slice(0, 2)) { const [poi, xy] = await Promise.all([Promise.resolve(E.loadAux('poi/' + s0)).catch(() => null), Promise.resolve(E.loadAux(s0 + '_xy')).catch(() => null)]);
           const st = poi && (poi.st || []).find(x => String(x[0]).replace(/\s+/g, '').replace(/역$/, '') === nm); if (!st || !xy || !xy.xy) continue;
