@@ -25,6 +25,11 @@ const E = { ix, M, loadAux: async p => P[p] || null, loadSido: async () => null 
   t(o.ok && o.value.rows.length === 1 && /용두동/.test(o.value.rows[0]), '종합병원 반경 500m', o.value);
   o = await AT.TOOLS.region_rank.run({ region: '동대문구', near: '한빛대학교', radius: 1000, metric: 'hi' }, E);
   t(o.ok && /한빛대학교에서/.test(o.value.head), '같은 이름 분교가 다른 지역이면 질문 지역 쪽 좌표로', o.value);
+  /* 반경 + 동 목록(#612 ChatGPT P0 #785): 좌표가 있으면 반경 우선(답십리동 나단지 — 시립대에서 1km 밖 — 는 빠짐) */
+  o = await AT.TOOLS.region_rank.run({ region: '동대문구', near: '서울시립대', radius: 800, dongs: '전농동,답십리동', metric: 'hi' }, E);
+  t(o.ok && /직선 800m 안/.test(o.value.head) && o.value.rows.every(r => !/답십리동|용두동/.test(r)), '반경과 동 목록을 함께 주면 반경 우선', o.value);
+  o = await AT.TOOLS.region_rank.run({ region: '동대문구', near: '없는대학교', radius: 1000, dongs: '전농동,답십리동', metric: 'hi' }, E);
+  t(o.ok && /좌표를 집예보 자료에서 찾지 못해 동 목록으로 근사했어요\(실제 거리는 재지 않음\)/.test(o.value.head), '좌표가 없으면 동 목록 근사(밝힘)', o.value);
   delete P['places/near'];
   console.log(`v2-near: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();

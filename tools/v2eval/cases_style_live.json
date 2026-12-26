@@ -1,0 +1,10 @@
+[
+ {"id":"L1","sido":"전남","type":"building","intent":"꼬마빌딩 지방 10턴","region_tok":["화순"],"region":"전남 화순군","budget":0,"nobudgetcheck":1,
+  "qs":["화순군 꼬마빌딩 추천해줘","그중 1위랑 2위 비교해줘","3억 이하만 보여줘","대지 3.3㎡당 낮은 순으로","연 5% 수익률이면 월 순수입이 얼마나 필요해?","지금 팔고 있는 매물이야?","광주 북구도 같은 기준으로","토지는 3.3㎡당 얼마야?","화순읍 상가 임대료는?","정리해줘"],"truth":[null,null,null,null,null,null,null,null,null,null]},
+ {"id":"L2","sido":"경북","type":"apt","intent":"지방 저가 아파트 10턴","region_tok":["구미"],"region":"경북 구미시","budget":10000,
+  "qs":["구미 1억 이하 아파트 추천","59㎡대로 좁혀 줘","그중 전세가율 제일 높은 곳은?","전세 끼고 사면 얼마 필요해?","취득세까지 포함하면?","무주택이에요","월세 놓으면 수익률은?","아파트 말고 빌라는?","2억 이상 3억 이하 빌라는?","오늘 대화 정리해줘"],"truth":[null,null,null,null,null,null,null,null,null,null]},
+ {"id":"L3","sido":"서울","type":"building","intent":"꼬마빌딩 ChatGPT 흐름","region_tok":["중구"],"region":"서울 중구","budget":0,"nobudgetcheck":1,
+  "qs":["서울 중구 꼬마빌딩 순위 알려줘","20억~100억원 사이 꼬마빌딩 투자가치 순위 10개 알려줘. 실거래가 기준으로 분석해줘","1위와 2위 자세히 비교해줘","30억~50억만","대구 중구도 같은 기준으로 비교해줘","연 4% 수익률에 필요한 월 순영업소득은?","현재 팔고 있는 매물이야?"],"truth":[null,null,null,null,null,null,null]},
+ {"id":"L4","sido":"강원","type":"land","intent":"지방 땅 저가","region_tok":["홍천"],"region":"강원 홍천군","budget":5000,
+  "qs":["홍천 땅 5천만 원 이하로 살 만한 곳","전원주택 지으려면 어디가 좋아?","농지 말고 대지로만","2025년 거래만 보면?"],"truth":[null,null,null,null]}
+]

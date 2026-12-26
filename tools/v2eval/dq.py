@@ -205,3 +205,78 @@ def cmp_check(a_txt, a_full):
       okk = all(pp[j] >= pp[j + 1] for j in range(len(pp) - 1)) if m.group(1) == '높은' else all(pp[j] <= pp[j + 1] for j in range(len(pp) - 1))
       if not okk: bad.append(f"'{m.group(1)} 순' 목록 순서가 금액과 다름({', '.join(str(int(v)) for v in pp[:6])})")
   return bad, n
+
+# ---- 숫자 근거 세부(ChatGPT #612 13:37Z — '100만 이상 숫자 집합·모든 쌍 차이 허용'은 느슨함) ----
+KEYNUM = re.compile(r'"([a-zA-Z_][a-zA-Z0-9_]*)"\s*:\s*(-?\d+(?:\.\d+)?)')
+def list_rows(a_full):
+  """답에 붙은 후보 행(표의 이름 열 · '1. …' 순위 목록) → [(이름, 금액들)]"""
+  R = []
+  for hd, rows in _tables(a_full):
+    for r in rows:
+      nm = re.sub(r'\s*›$', '', r[0]); R.append((nm, [v for v in (_won(c) for c in r[1:]) if v]))
+  for ln in a_full.split('\n'):
+    m = re.match(r'^\s*\d{1,2}\.\s+([가-힣A-Za-z][^\t—]*?)\s*(?:\t|—)(.*)$', ln)
+    if m and re.search(r'\d\s*(억|만)', m.group(2)):
+      vs = [v for v in (_won(g) for g in re.findall(r'\d[\d,]*(?:\.\d+)?\s*억(?:\s*\d[\d,]*\s*만)?|\d[\d,]*\s*만', m.group(2))) if v]
+      R.append((m.group(1).strip(), vs))
+  return R
+def ground_detail(a_txt, a_full, outs):
+  """돌려줌: 문제 목록. ① 단지·행 결합: 글에서 A 단지와 함께 말한 금액이 표의 다른 단지 값이고 A 행에는 없음
+     ② %p 역할: 도구가 %p(키 이름 pp·pt·point)로 준 값을 '%'로 말함 ③ 근거 없는 %: 비율 문장의 %가 도구 값·질문에 없음"""
+  bad = []
+  R = [(nm, vs) for nm, vs in list_rows(a_full) if vs]
+  if len(R) >= 2:
+    core = [(nm.split()[-1] if len(nm.split()) > 1 else nm) for nm, _ in R]
+    for s in re.split(r'(?<=[.요다])\s+|\n', a_txt):
+      if '\t' in s: continue
+      for k, c in enumerate(core):
+        if len(c) < 2 or c not in s or re.fullmatch(r'아파트|오피스텔|빌라|다가구|단독|상가|건물|토지|공장|창고|단지|기준', c): continue
+        seg = s[s.index(c):s.index(c) + 70]
+        cut = [seg.find(c2, len(c)) for j, c2 in enumerate(core) if c2 != c and len(c2) >= 2 and seg.find(c2, len(c)) >= 0]
+        if cut: seg = seg[:min(cut)]
+        for m in re.finditer(r'\d[\d,]*(?:\.\d+)?\s*억(?:\s*\d[\d,]*\s*만)?\s*원?|\d[\d,]*\s*만\s*원', seg):
+          v = _won(m.group(0))
+          if not v or v < 1000: continue
+          same = [j for j in range(len(R)) if core[j] == c]   # 같은 이름 행(표·목록 두 곳에 나온 같은 단지)
+          mine = any(abs(v - x) <= max(1, x * 0.006) for j in same for x in R[j][1])
+          other = [R[j][0] for j in range(len(R)) if core[j] != c and c not in R[j][0] and any(abs(v - x) <= max(1, x * 0.006) for x in R[j][1])]
+          if not mine and other: bad.append(f"'{c}' 와 함께 말한 {m.group(0).strip()} 은 표에서 {other[0]} 값")
+  kv = KEYNUM.findall(outs or '')
+  pp = {round(abs(float(v)), 1) for k, v in kv if re.search(r'(^|_)(pp|pt|point|ppt)($|_)|_pp$|Pp$', k)}
+  allv = {abs(float(v)) for k, v in kv} | {float(x) for x in re.findall(r'(\d+(?:\.\d+)?)\s*%', outs or '')}
+  for s in re.split(r'(?<=[.요다])\s+|\n', a_txt):
+    if '\t' in s: continue
+    for m in re.finditer(r'(\d+(?:\.\d+)?)\s*%(?!\s*p|포인트)', s):
+      x = float(m.group(1))
+      if pp and round(x, 1) in pp and re.search(r'(전세가율|비율|수익률|공실률|비중)[^.\n]{0,30}' + re.escape(m.group(1)) + r'\s*%\s*(높|낮|올|내|상승|하락|늘|줄|오르|떨어)', s):
+        bad.append(f"%p 값 {m.group(1)}을 '%'로 말함")
+      elif re.search(r'전세가율|수익률|공실률|비율|LTV|DSR|금리|세율|상승률|하락률|변동률|높아|낮아|올랐|내렸', s) and x not in (100.0,) and allv and not any(abs(x - y) <= max(0.06, y * 0.02) or abs(x - round(y)) < 0.01 for y in allv):
+        bad.append(f'근거 없는 % {m.group(1)}%')
+  return bad
+def diff_ok(v, sent, nums, a_txt):
+  """두 도구 값의 차로 낸 금액은 '차이·갭·차액·더 비싸/싸' 문장에서, 두 값 중 하나가 답에 함께 나올 때만 인정"""
+  if not re.search(r'차이|차액|차익|갭|빼면|뺀|더\s*(비싸|싸|높|낮|들|필요)|만큼|남는|모자|보다[^.\n]{0,20}(낮|높|싸|비싸|적|많|크|작)', sent): return False
+  shown = {x for x in nums if re.search(r'\d', str(x))}
+  for x in nums:
+    for y in nums:
+      if x > y and abs((x - y) - v) <= max(1, v * 0.002):
+        sx = f'{x:,.0f}'; sy = f'{y:,.0f}'
+        if any(abs(x - z) <= max(1, x * 0.006) or abs(y - z) <= max(1, y * 0.006) for z in _moneys_all(a_txt)): return True
+  return False
+def _moneys_all(t):
+  return [v for v in (_won(g) for g in re.findall(r'\d[\d,]*(?:\.\d+)?\s*억(?:\s*\d[\d,]*\s*만)?|\d[\d,]*\s*만', t)) if v]
+# ---- 고정 회귀(cases 의 reg) ----
+def reg_check(rule, a_txt, a_full, chk, dqr):
+  bad = []
+  R = list_rows(a_full); amts = [max(vs) for nm, vs in R if vs]
+  if 'min_rows' in rule and len(R) < rule['min_rows']: bad.append(f"후보 {len(R)}곳(<{rule['min_rows']})")
+  if 'max_money' in rule and any(x > rule['max_money'] for x in amts): bad.append(f"기본 범위 밖 후보({int(max(amts))}만 > {rule['max_money']}만)")
+  if 'min_money' in rule and amts and min(amts) < rule['min_money']: bad.append(f"기본 범위 밖 후보({int(min(amts))}만 < {rule['min_money']}만)")
+  for k in rule.get('need', []):
+    v = chk.get(k) if k in chk else ((dqr or {}).get('items') or {}).get(k)
+    if v is False: bad.append(f'{k} 실패')
+  if 'min_btns' in rule and len((dqr or {}).get('btns') or []) < rule['min_btns'] and not len(re.findall(r'(^|\n)\s*[-•·]\s*\S', a_txt)) >= rule['min_btns']: bad.append(f"고를 조건(이어 묻기) {len((dqr or {}).get('btns') or [])}개(<{rule['min_btns']})")
+  if 'forbid' in rule:
+    for f in rule['forbid']:
+      if re.search(f, a_txt): bad.append(f'금지 문구 {f}')
+  return bad

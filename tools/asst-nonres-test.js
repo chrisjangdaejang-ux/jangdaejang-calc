@@ -68,7 +68,7 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     const r3 = await T.run({ kind: 'building', region: '성동구', dong: '성수동' }, E);
     check('도구: 성수동 건물 → region 성동구 + dong 성수동', r3.ok && r3.value.rows.every(l => /성동구 성수동/.test(l)), r3.value);
     const r4 = await T.run({ kind: 'shop', region: '대구', metric: 'lo' }, E);
-    check('도구: 대구 가장 싼 상가 → 대구 안 상가 낮은 순', r4.ok && /대구광역시 상가·사무실\(구분 호실\) 낮은/.test(r4.value.head), r4.value && r4.value.head);
+    check('도구: 대구 가장 싼 상가 → 대구 안 상가 낮은 순', r4.ok && /대구광역시 상가·사무실\(구분 호실\) (거래가 )?낮은/.test(r4.value.head), r4.value && r4.value.head);
     loaded.length = 0;
     const r5 = await T.run({ kind: 'offi', region: '서울', metric: 'hi' }, E);
     check('도구: 서울 오피스텔 → 자료가 커서 아파트 값 상위 6개 구 안에서(기준에 밝힘 · 비슷한 종류 단추 확인용 빌라 파일 1개는 따로 — 12/16)', loaded.filter(x => /^offi\//.test(x)).length === 6 && loaded.filter(x => !/^offi\//.test(x)).length <= 1 && (!r5.ok || /6개 구/.test(r5.value.basis)) , { loaded, v: r5.value && r5.value.basis });
@@ -90,7 +90,7 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     const rpp = await T.run({ kind: 'rent', region: '강남', metric: 'pp' }, E), rv = (rpp.value.rows || []).map(l => +((/임대료 ㎡당 월 ([\d,.]+)천/.exec(l) || [])[1] || '0').replace(/,/g, ''));
     check('도구 rent: 임대료 높은 순 정렬', rpp.ok && rv.every((v, i) => !i || rv[i - 1] >= v), rv);
     check('종류 읽기: 임대수익률 → rent', NR.kindOf('그중 임대수익률이 가장 높은 곳은?') === 'rent');
-    const rj = await T.run({ kind: 'jeonse', region: '강남구', price_min: 72000, price_max: 108000 }, E), mids = (rj.value && rj.value.rows || []).map(l => { const m = /전세 약 (\d+)억(?: ([\d,]+)만)? 원/.exec(l); return m ? +m[1] * 10000 + (m[2] ? +m[2].replace(/,/g, '') : 0) : 0; });
+    const rj = await T.run({ kind: 'jeonse', region: '강남구', price_min: 72000, price_max: 108000, near: 'y' }, E), mids = (rj.value && rj.value.rows || []).map(l => { const m = /전세 약 (\d+)억(?: ([\d,]+)만)? 원/.exec(l); return m ? +m[1] * 10000 + (m[2] ? +m[2].replace(/,/g, '') : 0) : 0; });
     check('도구 jeonse(코디네이터 12/12 — 전세는 전세끼리): 강남구 전세 9억 ±20% 안 · 가운데 가까운 순 · 매매 아님 밝힘', rj.ok && /전세 비슷한 곳/.test(rj.value.head) && mids.length >= 3 && mids.every(v => v >= 72000 && v <= 108000) && Math.abs(mids[0] - 90000) <= Math.abs(mids[mids.length - 1] - 90000) && /매매가가 아니라 전세금끼리/.test(rj.value.basis), { head: rj.value && rj.value.head, mids });
     const rp = await T.run({ kind: 'building', region: '서울', price_min: 500000, price_max: 1500000 }, E);
     check('도구: 가격대(50억~150억) 안 거래만', rp.ok && rp.value.rows.length >= 1 && /50억 원~150억 원/.test(rp.value.head), rp.value && rp.value.head);

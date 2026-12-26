@@ -20,5 +20,13 @@ const E = { ix, ixP: async () => ix, months: ix.months, loadUnits: async c => c 
   t(!r2.ok && r2.value.few === 1 && /3건 이상일 때만/.test(r2.value.msg), '1년에도 3건 미만이면 비교 기준을 만들지 않음(후보만)', r2.value);
   const r3 = await X.DEFS.price_check.run({ kind: 'apt', price: 32000 }, E);
   t(!r3.ok && r3.why === 'need', '지역·동도 없으면 지금처럼 단지를 물음', r3);
+  /* #612 ChatGPT P0 #786 동 접두어('중동'에 '중앙동') · #789 여러 법정동('중동,중앙동') */
+  { const U2 = (dong, apt, amt) => ['41190', dong, apt, '84㎡대', 84, 9, [], [], '1', 0, 0, [5, 4, 3, 2, 1].map(i => [20261100 + i * 3, 84, i + 1, amt + i * 10, 0])];
+    const u2 = [U2('중동', '가', 30000), U2('중앙동', '나', 90000)], ix2 = { sgg: { '41190': { name: '부천시', sido: '경기도' } }, sido: [{ id: 's08', name: '경기도', short: '경기' }], months: ['202611'] };
+    const E2 = Object.assign({}, E, { ix: ix2, ixP: async () => ix2, loadUnits: async c => c === '41190' ? u2 : null, code: '41190' });
+    let q = await X.DEFS.price_check.run({ kind: 'apt', code: '41190', dong: '중동', area: 84, price: 30000 }, E2);
+    t(q.ok && q.value.n === 5 && Math.abs(q.value.base - 30030) <= 30 && Math.abs(q.value.diff_pct) < 1, "'중동'은 중동만(중앙동 9억 거래 섞이지 않음)", q.value);
+    q = await X.DEFS.price_check.run({ kind: 'apt', code: '41190', dong: '중동,중앙동', area: 84, price: 30000 }, E2);
+    t(q.ok && q.value.n === 10, '여러 법정동(중동,중앙동) 목록은 둘 다', q.value); }
   console.log(`pcheck-dong: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();

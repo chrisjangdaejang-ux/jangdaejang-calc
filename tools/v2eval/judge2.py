@@ -115,12 +115,13 @@ def check_key(K,a):
   return (not miss),miss
 res=[]
 for c in RUN:
-  cs=CASES[c['id']]; prev_out=[]; qtxt=''; region=None; prev_ans=''; prevq=''; curb=0
+  cs=CASES[c['id']]; prev_out=[]; prev_out_txt=[]; qtxt=''; region=None; prev_ans=''; prevq=''; curb=0
   for i,t in enumerate(c['turns']):
     q=t['q']; qtxt+=' '+q; a=answer(t) if 'rows' in t else ''
     CUT=re.compile(r'(기간별 거래 수·중간값|최근 계약 \d+건|거래 \d+건 \(|낮은 거래 \d+건|높은 거래 \d+건|높은 동 \d+곳|낮은 동 \d+곳|순위·대상|^취득세 계산|^대출 한도 계산|^양도소득세 계산|^기준 |^근거 |다른 기간 보기|^계약일\t|후보 \d+곳|청약 진행·예정 공고|단지\t단계)')
     L=a.split('\n'); k=next((ii for ii,l in enumerate(L) if CUT.search(l.strip())),len(L))
     a_txt='\n'.join(l for l in L[:k] if '\t' not in l)   # AI 가 쓴 글(화면이 붙이는 표·카드 앞까지)
+    a_txt=re.sub(r'(\d)\s*천\s*만', r'\g<1>000만', a_txt)   # '3억 5천만 원' = 3억 5000만(3회차 — 쌍 차이 허용을 없애며 생긴 거짓 실패 막기)
     truth=TR.get(c['id'],[])[i] if i<len(TR.get(c['id'],[])) else None   # 비교 세트(g··)는 정답 없음
     io=tool_io(t.get('bodies',[]))
     chk={}; why=[]
@@ -196,13 +197,22 @@ for c in RUN:
     # 5 근거 있는 숫자 — 이번·앞 턴 도구 결과 + 질문만(대화 기록·화면 표·합차 빼고, 매매−전세 같은 두 값 차이만 허용)
     outs=' '.join(x['out'] for x in io)
     G=set(moneys(outs))|set(jsonnums(outs))|set(moneys(qtxt))|set(kornum(qtxt))|set(prev_out)
-    ung=[v for v in moneys(a_txt) if v>=100 and not near(v,G)]
-    if ung:
-      cur=sorted(x for x in set(moneys(outs))|set(jsonnums(outs))|set(kornum(qtxt))|set(moneys(qtxt)) if 100<=x<=1e7)[:300]
-      D={abs(x-y) for x in cur for y in cur}
-      ung=[v for v in ung if not near(v,D,0.002)]
+    ung=[]
+    cur=sorted(x for x in set(moneys(outs))|set(jsonnums(outs))|set(kornum(qtxt))|set(moneys(qtxt)) if 100<=x<=1e7)[:300]
+    for v,s0,e0 in money_spans(a_txt):
+      if v<100 or near(v,G): continue
+      if re.match(r'\s*대', a_txt[e0:e0+2]) and any(v<=x<v+(10000 if v>=10000 else 1000) for x in G): continue   # '2억대' = 2억 이상 3억 미만 값이 도구에 있으면 인정
+      # 3회차(ChatGPT #612 13:37Z): 모든 쌍 차이를 허용하지 않고, '차이·갭·차액' 문장에서 두 값 중 하나가 답에 함께 나올 때만 차로 인정
+      st=max(a_txt.rfind('.',0,s0),a_txt.rfind('\n',0,s0))+1; en=min([x for x in (a_txt.find('.',e0),a_txt.find('\n',e0)) if x>=0] or [len(a_txt)])
+      if DQM.diff_ok(v,a_txt[st:en],cur,a_txt): continue
+      ung.append(v)
     chk['근거있는숫자']=not ung
     if ung: why.append('근거 없는 금액 '+','.join(str(int(v)) for v in ung[:4]))
+    # 5-1 근거 세부: 단지·행 결합 · %p 역할 · 근거 없는 %(ChatGPT #612 13:37Z — 행 ID·지표 단위로 대조)
+    if a and not asked:
+      gd=DQM.ground_detail(a_txt,a,outs+' '+' '.join(prev_out_txt))
+      chk['근거세부']=not gd
+      if gd: why.append('근거 세부: '+'; '.join(gd[:2]))
     # 6 기준일
     if truth and truth.get('ok') and truth['call']['tool'] in('area_trades','recent_trades') and not asked and a:
       KD=dates(truth['json']); ad=dates(a)
@@ -238,18 +248,25 @@ for c in RUN:
         if bd: why.append('비교·정렬: '+'; '.join(bd[:2]))
     # 9 대화 품질(대표 12/26 — 대화는 ChatGPT처럼, 숫자는 집예보). 기본은 따로 셈 · DQ_GATE=1 이면 통과 조건에 넣음
     dqr=DQM.dq(q, a_txt, t, asked=asked, ground_ok=chk.get('근거있는숫자'), ctxq=' '.join(x for x in cs['qs'][:i]), a_all=a) if a else None
-    if dqr and os.environ.get('DQ_GATE')=='1':
+    ok_num=all(v for v in chk.values()) and bool(a)   # 숫자만 합격(대화 품질 빼고)
+    rg=(cs.get('reg') or {}).get(str(i+1))
+    if rg and a:   # 고정 회귀(g01 꼬마빌딩·g03 면적 비교 문장 등)
+      rb=DQM.reg_check(rg,a_txt,a,chk,dqr); chk['고정회귀']=not rb
+      if rb: why.append('고정 회귀: '+'; '.join(rb[:3]))
+      ok_num=ok_num and not rb
+    if dqr and os.environ.get('DQ_GATE','1')=='1':   # 3회차부터 기본으로 대화 품질을 합격 조건에(ChatGPT #612 13:37Z) — 끄려면 DQ_GATE=0
       chk['대화품질']=dqr['ok']
       if not dqr['ok']: why.append('대화 품질: '+'; '.join(dqr['why'][:3]))
     ok=all(v for v in chk.values()) and bool(a)
     if not a: why.append('답 없음')
     won=(tr or {}).get('won',0) if isinstance(tr,dict) else 0
     res.append({'id':c['id'],'turn':i+1,'sido':cs['sido'],'type':cs['type'],'intent':cs['intent'],'tier':cs.get('tier','-'),'q':q,'ok':ok,'asked':asked,'chk':chk,'why':why,'won':won,
-                'dq':dqr,'tools':[x['name'] for x in io],'args':[x['args'] for x in io][:6],'sec':t.get('sec'),'a':a})
-    prev_out+=list(set(moneys(outs))|set(jsonnums(outs))); prev_ans=a; prevq=q
+                'dq':dqr,'ok_num':ok_num,'tools':[x['name'] for x in io],'args':[x['args'] for x in io][:6],'sec':t.get('sec'),'a':a})
+    prev_out+=list(set(moneys(outs))|set(jsonnums(outs))); prev_out_txt.append(outs[:20000]); prev_ans=a; prevq=q
 for r in res: r['ik']=r['intent'] if r['id'][0]=='s' else ({'qa':'QX-A','qb':'QX-B'}.get(r['id'][:2]) or {'m':'연속','r':'대표','d':'단지+화면','l':'저통과 보강','c':'연속5~10','g':'ChatGPT 비교'}.get(r['id'][0],'기타'))
 json.dump(res,open(OUT,'w'),ensure_ascii=False,indent=1)
 def rate(rows): n=len(rows); p=sum(r['ok'] for r in rows); return f'{p}/{n} ({round(p*100/max(n,1))}%)'
+print('숫자만 합격',f"{sum(r['ok_num'] for r in res)}/{len(res)} ({round(sum(r['ok_num'] for r in res)*100/max(1,len(res)))}%)",'· 대화 품질 포함 합격(DQ_GATE='+os.environ.get('DQ_GATE','1')+')',rate(res))
 print('전체',rate(res),'· 비용',round(sum(r['won'] or 0 for r in res),1),'원 · 턴',len(res))
 for key in ['type','ik','tier','sido']:
   g=defaultdict(list)
@@ -270,3 +287,5 @@ if dd:
   print('[대화 품질 항목]',' · '.join(f'{k} {a}/{b}' for k,(a,b) in sorted(it.items())))
   op=[r for r in dd if r['dq']['open']]
   if op: print('[열린 질문(순위·추천·투자)]',len(op),'턴 · 대화 품질 통과',sum(r['dq']['ok'] for r in op),'· 평균 점수',round(sum(r['dq']['score'] for r in op)/len(op)))
+rr=[r for r in res if 'reg' in (CASES[r['id']].get('reg') or {}) or str(r['turn']) in (CASES[r['id']].get('reg') or {})]
+if rr: print('[고정 회귀]',' · '.join(f"{r['id']}-{r['turn']} {'통과' if r['chk'].get('고정회귀',True) and r['chk'].get('비교정렬',True) else '실패'}" for r in rr))

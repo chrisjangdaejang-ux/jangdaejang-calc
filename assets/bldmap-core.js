@@ -76,6 +76,7 @@
       if (pr.id && !(d.amt > pr.lo && d.amt <= pr.hi)) return false;
       if (ar.id) { const a = areaOf(d, F.basis); if (!(a > ar.lo && a <= ar.hi)) return false; }
       if (F.use && useGroup(d) !== F.use) return false;
+      if (F.xi && F.use !== 'f' && isInd(d)) return false;   // xi: 공장·창고 자료 줄 빼기(지도 '구분상가'·'통건물' 칩에서 넘어올 때 — 같은 종류 조건 유지, 12/26 #797 QA)
       return true;
     });
   }
@@ -257,7 +258,7 @@
     q.set('k', S.k === 'land' ? 'land' : 'bld');
     const ty = (S.types.c ? 'c' : '') + (S.types.g ? 'g' : ''); if (S.k !== 'land' && ty !== 'cg') q.set('ty', ty || 'c');
     if (S.lb !== 't') q.set('lb', S.lb); if (S.bs === 'b') q.set('bs', 'b'); if (S.yr !== defYr(S.k)) q.set('yr', String(S.yr));
-    if (S.pr) q.set('pr', S.pr); if (S.ar) q.set('ar', S.ar); if (S.us) q.set('us', S.us); if (S.jm) q.set('jm', S.jm);
+    if (S.pr) q.set('pr', S.pr); if (S.ar) q.set('ar', S.ar); if (S.us) q.set('us', S.us); if (S.jm) q.set('jm', S.jm); if (S.xi && S.k !== 'land') q.set('xi', '1');
     if (view) { q.set('lat', view.lat.toFixed(4)); q.set('lng', view.lng.toFixed(4)); q.set('z', String(view.zoom)); }
     if (/^\d{5}$/.test(S.g || '')) q.set('g', S.g);
     if (S.sel) q.set('sel', S.sel);
@@ -284,7 +285,7 @@
     const sel = q.get('sel') || '';
     return { k, types: { c: ty.indexOf('c') >= 0 || !/[cg]/.test(ty), g: ty.indexOf('g') >= 0 }, lb: ['t', 'm', 'p'].includes(q.get('lb')) ? q.get('lb') : 't',
       bs: q.get('bs') === 'b' ? 'b' : 'l', yr, pr: pick(q.get('pr'), PRICES), ar: pick(q.get('ar'), AREAS), us: pick(q.get('us'), USES),
-      jm: (q.get('jm') || '').slice(0, 10), g: /^\d{5}$/.test(g) ? g : '', sel: /^\d{5}\|[^|<>"]{1,30}$/.test(sel) ? sel : '' };
+      jm: (q.get('jm') || '').slice(0, 10), xi: q.get('xi') === '1' && k !== 'land', g: /^\d{5}$/.test(g) ? g : '', sel: /^\d{5}\|[^|<>"]{1,30}$/.test(sel) ? sel : '' };
   }
 
   /* ---------- 최신 거래 이어 붙이기(12/26 값 일치 점검 D — 상가·건물 지도 파일 bmap 은 지난달까지 월 단위, 원자료 tx 는 이번 달 신고분까지 일 단위라
