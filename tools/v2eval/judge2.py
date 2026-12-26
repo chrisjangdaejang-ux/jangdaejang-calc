@@ -251,7 +251,7 @@ for c in RUN:
     ok_num=all(v for v in chk.values()) and bool(a)   # 숫자만 합격(대화 품질 빼고)
     rg=(cs.get('reg') or {}).get(str(i+1))
     if rg and a:   # 고정 회귀(g01 꼬마빌딩·g03 면적 비교 문장 등)
-      rb=DQM.reg_check(rg,a_txt,a,chk,dqr); chk['고정회귀']=not rb
+      rb=DQM.reg_check(rg,a_txt,a,chk,dqr,io); chk['고정회귀']=not rb
       if rb: why.append('고정 회귀: '+'; '.join(rb[:3]))
       ok_num=ok_num and not rb
     if dqr and os.environ.get('DQ_GATE','1')=='1':   # 3회차부터 기본으로 대화 품질을 합격 조건에(ChatGPT #612 13:37Z) — 끄려면 DQ_GATE=0

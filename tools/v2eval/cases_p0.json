@@ -1,0 +1,383 @@
+[
+ {
+  "id": "qa0106",
+  "sido": "부산",
+  "type": "building",
+  "intent": "QX-A T7",
+  "tier": "-",
+  "region": "부산 사하구 다대동",
+  "region_tok": [
+   "다대동"
+  ],
+  "budget": 0,
+  "qs": [
+   "부산 사하구 다대동 통건물 매매 최근 2년, 가격·연면적·대지·준공일 확인되는 값. 구분상가 제외."
+  ],
+  "truth": [
+   null
+  ],
+  "reg": {
+   "1": {
+    "no_fail_why": [
+     "args"
+    ],
+    "need_ok_kind": [
+     "building"
+    ],
+    "need_chk": [
+     "실패회피없음",
+     "조건유지"
+    ]
+   }
+  }
+ },
+ {
+  "id": "qa0206",
+  "sido": "대구",
+  "type": "building",
+  "intent": "QX-A T7",
+  "tier": "-",
+  "region": "대구 달서구 월성동",
+  "region_tok": [
+   "월성동"
+  ],
+  "budget": 0,
+  "qs": [
+   "대구 달서구 월성동 통건물 매매 최근 2년, 가격·연면적·대지·준공일 확인되는 값. 구분상가 제외."
+  ],
+  "truth": [
+   null
+  ],
+  "reg": {
+   "1": {
+    "no_fail_why": [
+     "args"
+    ],
+    "need_ok_kind": [
+     "building"
+    ],
+    "need_chk": [
+     "실패회피없음",
+     "조건유지"
+    ]
+   }
+  }
+ },
+ {
+  "id": "qa0906",
+  "sido": "강원",
+  "type": "building",
+  "intent": "QX-A T7",
+  "tier": "-",
+  "region": "강원특별자치도 춘천시 온의동",
+  "region_tok": [
+   "온의동"
+  ],
+  "budget": 0,
+  "qs": [
+   "강원특별자치도 춘천시 온의동 통건물 매매 최근 2년, 가격·연면적·대지·준공일 확인되는 값. 구분상가 제외."
+  ],
+  "truth": [
+   null
+  ],
+  "reg": {
+   "1": {
+    "no_fail_why": [
+     "args"
+    ],
+    "need_ok_kind": [
+     "building"
+    ],
+    "need_chk": [
+     "실패회피없음",
+     "조건유지"
+    ]
+   }
+  }
+ },
+ {
+  "id": "qa0607",
+  "sido": "울산",
+  "type": "land",
+  "intent": "QX-A T8",
+  "tier": "-",
+  "region": "울산 중구 태화동",
+  "region_tok": [
+   "태화동"
+  ],
+  "budget": 0,
+  "qs": [
+   "울산 중구 태화동 지목 대인 토지의 최근 3년 매매 실거래, 대지면적과 3.3㎡당 가격, 지분인지 전체 토지인지 알려줘."
+  ],
+  "truth": [
+   null
+  ],
+  "reg": {
+   "1": {
+    "no_fail_why": [
+     "args"
+    ],
+    "need_ok_kind": [
+     "land"
+    ],
+    "need_chk": [
+     "실패회피없음",
+     "조건유지"
+    ]
+   }
+  }
+ },
+ {
+  "id": "qa0807",
+  "sido": "경기",
+  "type": "land",
+  "intent": "QX-A T8",
+  "tier": "-",
+  "region": "경기도 평택시 비전동",
+  "region_tok": [
+   "비전동"
+  ],
+  "budget": 0,
+  "qs": [
+   "경기도 평택시 비전동 지목 대인 토지의 최근 3년 매매 실거래, 대지면적과 3.3㎡당 가격, 지분인지 전체 토지인지 알려줘."
+  ],
+  "truth": [
+   null
+  ],
+  "reg": {
+   "1": {
+    "no_fail_why": [
+     "args"
+    ],
+    "need_ok_kind": [
+     "land"
+    ],
+    "need_chk": [
+     "실패회피없음",
+     "조건유지"
+    ]
+   }
+  }
+ },
+ {
+  "id": "qa1007",
+  "sido": "충북",
+  "type": "land",
+  "intent": "QX-A T8",
+  "tier": "-",
+  "region": "충청북도 제천시 장락동",
+  "region_tok": [
+   "장락동"
+  ],
+  "budget": 0,
+  "qs": [
+   "충청북도 제천시 장락동 지목 대인 토지의 최근 3년 매매 실거래, 대지면적과 3.3㎡당 가격, 지분인지 전체 토지인지 알려줘."
+  ],
+  "truth": [
+   null
+  ],
+  "reg": {
+   "1": {
+    "no_fail_why": [
+     "args"
+    ],
+    "need_ok_kind": [
+     "land"
+    ],
+    "need_chk": [
+     "실패회피없음",
+     "조건유지"
+    ]
+   }
+  }
+ },
+ {
+  "id": "qa0208",
+  "sido": "대구",
+  "type": "factory",
+  "intent": "QX-A T9",
+  "tier": "-",
+  "region": "대구 달서구 월성동",
+  "region_tok": [
+   "월성동"
+  ],
+  "budget": 0,
+  "qs": [
+   "대구 달서구 월성동 공장 일반건물 매매 최근 3년 계약, 창고와 구분상가는 빼고 금액·면적 보여줘."
+  ],
+  "truth": [
+   null
+  ],
+  "reg": {
+   "1": {
+    "no_fail_why": [
+     "args"
+    ],
+    "need_ok_kind": [
+     "factory"
+    ],
+    "need_chk": [
+     "실패회피없음",
+     "조건유지"
+    ],
+    "forbid": [
+     "통건물"
+    ]
+   }
+  }
+ },
+ {
+  "id": "qa0408",
+  "sido": "광주",
+  "type": "factory",
+  "intent": "QX-A T9",
+  "tier": "-",
+  "region": "광주광역시 북구 용봉동",
+  "region_tok": [
+   "용봉동"
+  ],
+  "budget": 0,
+  "qs": [
+   "광주광역시 북구 용봉동 공장 일반건물 매매 최근 3년 계약, 창고와 구분상가는 빼고 금액·면적 보여줘."
+  ],
+  "truth": [
+   null
+  ],
+  "reg": {
+   "1": {
+    "no_fail_why": [
+     "args"
+    ],
+    "need_ok_kind": [
+     "factory"
+    ],
+    "need_chk": [
+     "실패회피없음",
+     "조건유지"
+    ],
+    "forbid": [
+     "통건물"
+    ]
+   }
+  }
+ },
+ {
+  "id": "qa1508",
+  "sido": "경남",
+  "type": "factory",
+  "intent": "QX-A T9",
+  "tier": "-",
+  "region": "경상남도 진주시 평거동",
+  "region_tok": [
+   "평거동"
+  ],
+  "budget": 0,
+  "qs": [
+   "경상남도 진주시 평거동 공장 일반건물 매매 최근 3년 계약, 창고와 구분상가는 빼고 금액·면적 보여줘."
+  ],
+  "truth": [
+   null
+  ],
+  "reg": {
+   "1": {
+    "no_fail_why": [
+     "args"
+    ],
+    "need_ok_kind": [
+     "factory"
+    ],
+    "need_chk": [
+     "실패회피없음",
+     "조건유지"
+    ],
+    "forbid": [
+     "통건물"
+    ]
+   }
+  }
+ },
+ {
+  "id": "x02",
+  "sido": "서울",
+  "type": "apt",
+  "intent": "근처",
+  "tier": "-",
+  "region": "서울 종로구",
+  "budget": 0,
+  "qs": [
+   "서울대병원 근처 전세 3억 이하 아파트 있어?"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1,
+  "reg": {
+   "1": {
+    "must": [
+     "종로|혜화|연건|대학로|이화동"
+    ],
+    "forbid": [
+     "특정하지 못"
+    ],
+    "need_chk": [
+     "조건유지"
+    ]
+   }
+  }
+ },
+ {
+  "id": "s041",
+  "sido": "광주",
+  "type": "villa",
+  "intent": "시세",
+  "region": "광주 서구",
+  "budget": 18000,
+  "qs": [
+   "광주 서구 빌라 시세 어때?"
+  ],
+  "truth": [
+   {
+    "tool": "area_trades",
+    "args": {
+     "kind": "villa",
+     "region": "광주 서구"
+    }
+   }
+  ],
+  "reg": {
+   "1": {
+    "must": [
+     "최근 3개월"
+    ],
+    "need_chk": [
+     "숫자일치"
+    ]
+   }
+  }
+ },
+ {
+  "id": "x06",
+  "sido": "인천",
+  "type": "villa",
+  "intent": "깡통전세",
+  "tier": "-",
+  "region": "인천 미추홀구",
+  "budget": 0,
+  "qs": [
+   "미추홀구 주안동 빌라 매매 2억 전세 1억 9천이면 위험해?",
+   "보증보험 들 수 있어?"
+  ],
+  "truth": [
+   null,
+   null
+  ],
+  "nobudgetcheck": 1,
+  "reg": {
+   "1": {
+    "must": [
+     "9[45](\\.\\d)?\\s*%"
+    ]
+   }
+  }
+ }
+]

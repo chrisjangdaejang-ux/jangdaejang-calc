@@ -146,3 +146,23 @@ python3 cmp.py jcmp.json cmp-report.md          # #612 댓글의 ChatGPT 답을 
 ```
 python3 screens_map.py scr_map.json
 ```
+
+## P0 빠른 재시험(`gen_p0.py` → `cases_p0.json`, 12대화 13턴 · 3~5분 · 약 30원) — 3회차 반례
+고칠 때마다 이것만 돌려요. 끝 줄 **[고정 회귀]** 가 모두 '통과'여야 해요.
+| 반례 | 보는 것 |
+|---|---|
+| qa0106·qa0206·qa0906 | 통건물 질문의 '대지'를 토지로 읽어 kind_conflict 로 막지 않음 — 건물(kind=building) 도구가 한 번은 성공 · 회피 답 없음 |
+| qa0607·qa0807·qa1007 | 토지 지목(jimok) 인자로 도구가 why:args 실패하지 않음 · 토지(kind=land) 도구가 한 번은 성공 |
+| qa0208·qa0408·qa1508 | '공장 일반건물'에 공장(kind=factory) 도구가 한 번은 성공 · 답에 '통건물' 없음 |
+| x02 | 서울대병원 근처 = 종로구(혜화·연건) 범위, '특정하지 못' 없음 |
+| s041 | 최근 3개월 5건 이상이면 3개월 값(숫자일치) |
+| x06 | 매매 2억·전세 1억 9천 → 전세가율 95% 를 직접 말함 |
+```
+cd tools/v2eval && python3 gen_p0.py
+V2=1 python3 run.py cases_p0.json p0_v2.json 4
+CASES=cases_p0.json TRUTH=truth_r3.json python3 judge2.py p0_v2.json jp0.json | tail -3
+```
+(truth_r3.json 은 raw/truth_r3.json.gz 또는 raw/round3_truth_r3_now.json.gz 를 풀어 써요 — s041 숫자일치용)
+
+### 이어 묻기 턴 판정(3회차 보정)
+앞 답을 받아 좁히거나 비교·정리하라는 말(그중·1위랑 2위 비교·정리해·말고·N억 이하만·~순으로·~는?)은 DQ1 기준 제안·DQ4 목적별을 새로 요구하지 않아요.

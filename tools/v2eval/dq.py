@@ -19,6 +19,7 @@ DEEP = re.compile(r'눈에\s*띄|1\s*위|첫\s*번째|가장\s*(먼저|눈여겨
 PURP = re.compile(r'(실거주|직접\s*(살|거주)|투자|임대|수익형|개발형|시세\s*차익|장기\s*보유|단기|신혼|자녀|은퇴|예산|대출|현금|자기\s*자금|무주택|1주택|다주택|월세\s*수익|리모델링|신축)[^.\n]{0,40}(라면|이라면|이면|하신다면|려면|경우|목적|용도|분께|분이라면|에게는?|쪽이라면)|(라면|이라면|경우|목적이면)[^.\n]{0,40}(실거주|투자|임대|수익|개발|예산|대출|현금)')
 LIMIT = re.compile(r'다만|단,|주의|한계|확인(이|해|하|할|된|되)|다를\s*수|달라질\s*수|아니에요|아닙니다|과거\s*(거래|신고)|신고(된|가)\s*(과거|늦)|호가|실사|등기|건축물대장|토지이용계획|은행\s*(심사|감정)|단정|어림|참고(용|로|만|해|하)|가정|반영하지\s*않|빠져|포함하지\s*않|정확한\s*[^.\n]{0,10}(은|는)|될\s*수\s*있|추가될|초과하면|경우로\s*(했|계산)|기준이며|(이면|라면)\s*달라|별도(이|로|예)')
 NEXTQ = re.compile(r'볼까요|드릴까요|드릴게요|볼게요|해\s*드려요|알려\s*주시면|알려주시면|원하시면|궁금하시면|말씀해\s*주시면|이어서|더\s*(보|좁혀|찾)|다음(으로|에는)|비교해\s*(볼|드릴)|골라\s*주시면|확인해\s*보세요|물어\s*보세요')
+FOLLOW = re.compile(r'그중|그 중|거기|그거|그 단지|그 건물|\d\s*위(랑|와|하고)|비교해|정리해|다시|말고|만\s*(보여|남겨|골라)|순으로|으로\s*(바꿔|고쳐|정정)|이하만|이상만|도\s*같은\s*기준|는\?$|은\?$|얼마(야|예요)?\??$|매물이야|필요해\??$')
 FEED = {'👍', '👎', '오류·의견', '오류·의견 ›', '다시 시도'}
 PERIOD = re.compile(r'^최근\s*\d+\s*(개월|년)$|기간 보기|^접기$|^더 보기$')
 # 답 끝 바로가기 이름(assets/asst-view.js shortcuts + 도구 링크) — 주제별로 맞는 이름
@@ -66,11 +67,13 @@ def dq(q, a_txt, t=None, asked=False, ground_ok=None, ctxq='', is_list=None, web
   if is_list is None:
     is_list = opn and (bool(re.search(r'순위·대상|후보 \d+곳|\d+곳 · 전체 \d+곳|추천 순|낮은 거래 \d+건|높은 거래 \d+건|높은 동|낮은 동', full)) or len(re.findall(r'(^|\n)\s*\d+[.)]\s', full)) >= 3 or len(re.findall(r'(^|\n)\|?\s*\d+\s*(\||\t)', full)) >= 3)
   if is_list: asked = False   # 목록을 보여 주고 끝에 묻는 답은 되묻기가 아님
+  # 이어 묻기 턴(앞 답을 받아 좁히거나 비교·정리하라는 말)은 기준 제안·목적별 정리를 새로 요구하지 않음(3회차 cases_style_live 판정 한계)
+  follow = bool(ctxq.strip()) and bool(FOLLOW.search(q)) and not re.search(r'추천해|순위\s*알려|어디가\s*좋', q)
   said = bool(re.search(r'\d\s*(억|천|만)|실거주|투자|역\s*가까|학군|신축|넓은|면적|㎡|평형|수익률|순위\s*\d|TOP|\d+\s*(개|곳)', q))   # 사용자가 이번 말에 기준을 줌
   D, why = {}, []
   P = paras(a_txt); first = P[0] if P else ''
   # DQ1 기준
-  if opn:
+  if opn and not follow:
     if asked: D['DQ1기준'] = len(OPT.findall(a_txt)) >= 2 or bool(CRIT.search(a_txt))
     else:
       qm = re.findall(r'\d+(?:\.\d+)?\s*억|실거주|투자|역|학군|신축|넓은', q)
@@ -98,7 +101,7 @@ def dq(q, a_txt, t=None, asked=False, ground_ok=None, ctxq='', is_list=None, web
     if not deep: why.append('상위 후보 심층 설명 없음')
   else: D['DQ3핵심심층'] = None
   # DQ4 목적·상황별
-  if opn and not asked:
+  if opn and not asked and not follow:
     n = len({m.group(0)[:6] for m in PURP.finditer(a_txt)})
     need = 1 if re.search(r'실거주|투자|임대|수익|신혼|자녀|은퇴|직접\s*(살|거주)', q + ' ' + ctxq) else 2
     D['DQ4목적별'] = n >= need
@@ -267,8 +270,18 @@ def diff_ok(v, sent, nums, a_txt):
 def _moneys_all(t):
   return [v for v in (_won(g) for g in re.findall(r'\d[\d,]*(?:\.\d+)?\s*억(?:\s*\d[\d,]*\s*만)?|\d[\d,]*\s*만', t)) if v]
 # ---- 고정 회귀(cases 의 reg) ----
-def reg_check(rule, a_txt, a_full, chk, dqr):
+def reg_check(rule, a_txt, a_full, chk, dqr, io=None):
   bad = []
+  for x in io or []:
+    m = re.match(r'\{"ok":false,"why":"([a-z_]+)"', x.get('out') or '')
+    if m and m.group(1) in rule.get('no_fail_why', []): bad.append(f"도구 {x.get('name')} 실패({m.group(1)})")
+  if rule.get('need_ok_kind'):   # 그 종류 자료를 쓴 도구가 한 번은 성공해야(중간에 가드가 잘못된 종류를 막는 것은 괜찮음)
+    okk = [x for x in io or [] if (x.get('out') or '').startswith('{"ok":true') and re.search(r'"kind"\s*:\s*"(' + '|'.join(rule['need_ok_kind']) + ')"', str(x.get('args') or ''))]
+    if not okk: bad.append('맞는 종류(' + '/'.join(rule['need_ok_kind']) + ') 도구 성공 0번')
+  for k in rule.get('need_chk', []):
+    if chk.get(k) is False: bad.append(f'{k} 실패')
+  for rx in rule.get('must', []):
+    if not re.search(rx, a_full): bad.append(f'필요한 내용 없음({rx})')
   R = list_rows(a_full); amts = [max(vs) for nm, vs in R if vs]
   if 'min_rows' in rule and len(R) < rule['min_rows']: bad.append(f"후보 {len(R)}곳(<{rule['min_rows']})")
   if 'max_money' in rule and any(x > rule['max_money'] for x in amts): bad.append(f"기본 범위 밖 후보({int(max(amts))}만 > {rule['max_money']}만)")
