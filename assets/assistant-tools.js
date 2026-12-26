@@ -449,7 +449,7 @@
       return { ok: true, value: { net, sellFee: Math.round(fs), buyFee: Math.round(fb), need, own, loan: a.loan, gap, calcView },
         basis: [`손에 남는 돈 = 판 돈 ${won(a.sale)} − 양도세 ${won(a.tax)} − 중개보수 ${won(fs)}${a.debt ? ` − 갚을 대출 ${won(a.debt)}` : ''}`, `필요한 돈 = 살 집 ${won(a.buy)} + 취득세 ${won(a.buy_tax)} + 중개보수 ${won(fb)}`, `${gap >= 0 ? '여유' : '부족'} = 손에 남는 돈${a.cash ? ' + 가진 현금' : ''} + 대출 − 필요한 돈`],
         asOf: '', assume: [a.debt ? '' : '지금 집에 갚을 대출은 없다고 봤어요', '중개보수는 법정 상한(부가세 포함)이에요 — 협의로 줄 수 있어요', '이사·등기·수리 비용은 따로예요'].filter(Boolean),
-        src: [{ t: '공인중개사법 시행규칙 제20조·서울특별시 조례(중개보수 상한)', url: 'https://www.law.go.kr/' }] };
+        src: [{ t: '공인중개사법 시행규칙 제20조·시·도 조례(주택 중개보수 상한 요율)', url: 'https://www.law.go.kr/' }] };
     } };
 
   /* 규제 확인: 그 구·동이 오늘 조정대상지역·투기과열지구·토지거래허가구역인지(reg-zones 표 그대로) */
@@ -1078,7 +1078,7 @@
   /* 지역·동 최근 실거래(engine #333 — 실거래 도구화: '삼산동 아파트 최근 실거래 알려줘'에 AI 가 '확인하지 못했어요'라고 쓴 뒤 화면이 표를 붙이던 것 → AI 가 직접 부르는 도구). 표 만들기는 trade-list(검색 화면 trades/ 와 같은 자료) */
   const HYM = () => root.JDJ_HYBRID || (typeof require === 'function' ? (() => { try { return require('./assistant-hybrid.js'); } catch (e) { return null; } })() : null);
   const AREA_K = { apt: ['apt', 'rent'], offi: ['offi', 'orent'], villa: ['villa', 'vrent'], house: ['house', 'hrent'], shop: ['comm', ''], building: ['bldg', ''], presale: ['presale', ''] };
-  TOOLS.area_trades = { t: '지역·동 최근 실거래(기간별 거래 수·중간값 + 최근 계약)', d: '"○○동·○○구 아파트(오피스텔·빌라·단독·상가·건물·분양권) 최근 실거래·거래 내역·요즘 얼마에 팔렸나·전월세 계약" 질문에. kind apt·offi·villa·house·shop·building·presale, deal sale(매매·기본)·rent(전월세 — 상가·건물·분양권 제외), region 시·군·구(세종은 세종), dong 동·읍·면(선택), months 고객이 말한 기간(개월 — 최근 3개월 3·1년 12·3년 36, 말하지 않았으면 비움). "○○구 아파트 최근 3년 거래"처럼 기간을 말한 실거래·건수·중간값 질문도 이 도구(months) — 거래량이 늘었나·줄었나 흐름만 물으면 trade_volume. 국토교통부 실거래 그대로(직거래도 표시). 결과 표를 화면이 그대로 보여 주니 숫자는 head·rows 그대로 쓰세요. 단지 하나면 danji_find → recent_trades.',
+  TOOLS.area_trades = { t: '지역·동 최근 실거래(기간별 거래 수·중간값 + 최근 계약)', d: '"○○동·○○구 아파트(오피스텔·빌라·단독·상가·건물·분양권) 최근 실거래·거래 내역·요즘 얼마에 팔렸나·전월세 계약" 질문에. kind apt·offi·villa·house·shop·building·presale, deal sale(매매·기본)·rent(전월세 — 상가·건물·분양권 제외), region 시·군·구(세종은 세종), dong 동·읍·면(선택), months 고객이 말한 기간(개월 — 최근 3개월 3·1년 12·3년 36, 말하지 않았으면 비움). "○○구 아파트 최근 3년 거래"처럼 기간을 말한 실거래·건수·중간값 질문도 이 도구(months) — 거래량이 늘었나·줄었나 흐름만 물으면 trade_volume. 국토교통부 실거래 그대로(직거래도 표시). 결과 표를 화면이 그대로 보여 주니 숫자는 head·rows 그대로 쓰세요. "1년 전과 비교"는 value.yoy(최근 3개월 vs 1년 전 같은 3개월) 그대로. 단지 하나면 danji_find → recent_trades.',
     args: { kind: { type: 'enum', opts: Object.keys(AREA_K), req: 1 }, deal: { type: 'enum', opts: ['sale', 'rent'] }, region: { type: 'str', req: 1, max: 40 }, dong: { type: 'str', max: 12 }, months: { type: 'int', min: 1, max: 120 } },
     async run(a, E) {
       const H = HYM(), m = AREA_K[a.kind]; if (!H || !H.tradesFor || !m) return { ok: false, why: 'nodata' };
@@ -1093,7 +1093,8 @@
       if (!G0 || !G0.length) return { ok: false, why: 'nomatch', value: { head: `${a.region}${a.dong ? ' ' + a.dong : ''} 공개 실거래 목록을 찾지 못했어요(시·군·구 하나로 알려 주세요)` } };
       const txt = g => [g.cap || g.label || ''].concat((g.rows || []).slice(0, 6).map(r => (Array.isArray(r) ? r : [r]).map(x => String(x).replace(/\n/g, ' ')).join(' · ')), g.note ? [g.note] : []).filter(Boolean).join('\n');
       const st0 = G0.find(g => g && g.fold != null && Array.isArray(g.months)), per = st0 && st0.months.length ? st0.months.map(x => x % 12 ? x + '개월' : x / 12 + '년').join('·') : '';
-      return { ok: true, value: Object.assign({ head: note + (G0[0].cap || '최근 실거래'), rows: G0.map(txt) }, per ? { periodOrder: `기간 표는 ${per} 순(화면은 첫 기간만 펼치고 나머지는 [다른 기간 보기]에 접어 둠, 아래에 기간 고르기 단추). 답 글에서도 이 순서로, 첫 기간 숫자를 먼저 말하고 다른 기간을 모두 늘어놓지 마세요. 기간을 고르는 질문은 화면 단추가 하니 글로 다시 묻지 마세요.` } : {}), tradeTables: G0, basis: ['국토교통부 실거래 신고(해제 거래 제외) — 집예보 검색 화면(trades/)과 같은 자료'], src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
+      const yy = st0 && st0.yoy && st0.yoy.say ? st0.yoy.say : '';   // '1년 전과 비교' 질문에 쓸 값(표에는 없음)
+      return { ok: true, value: Object.assign({ head: note + (G0[0].cap || '최근 실거래'), rows: G0.map(txt) }, yy ? { yoy: yy } : {}, per ? { periodOrder: `기간 표는 ${per} 순(화면은 첫 기간만 펼치고 나머지는 [다른 기간 보기]에 접어 둠, 아래에 기간 고르기 단추). 답 글에서도 이 순서로, 첫 기간 숫자를 먼저 말하고 다른 기간을 모두 늘어놓지 마세요. 기간을 고르는 질문은 화면 단추가 하니 글로 다시 묻지 마세요.` } : {}), tradeTables: G0, basis: ['국토교통부 실거래 신고(해제 거래 제외) — 집예보 검색 화면(trades/)과 같은 자료'], src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
     } };
   /* 단독·다가구 수익률 어림(대표 12/24 22:05) — assets/house-yield.js(화면과 같은 함수)
      자료: 원자료 전체 연도별 파일 tx/house·tx/hrent(검색 화면 trades/ 와 같은 공용 읽기 — 대표 12/24 23:37 '시군구 전체 검색을 최근 30건으로 제한한 이유') →
