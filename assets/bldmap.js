@@ -58,14 +58,15 @@ body.bm .mwrap{background:#EEF1F4}
 .jm-b.bd.c{border-color:${T.c.color}}.jm-b.bd.c i{background:${T.c.color}}
 .jm-b.bd.g{border-color:${T.g.color}}.jm-b.bd.g i{background:${T.g.color}}
 .jm-b.bd.l{border-color:${T.l.color}}.jm-b.bd.l i{background:${T.l.color}}
-.jm-b.bd.sel,.jm-b.bg.sel{outline:3px solid rgba(25,31,40,.8);outline-offset:1px}
+.jm-b.bd.sel,.jm-b.bg.sel{background:var(--brand,#087F60)!important;border-color:var(--brand-strong,#096F55)!important;color:#fff!important;outline:3px solid rgba(8,127,96,.35);outline-offset:1px}
+.jm-b.bd.sel small{color:rgba(255,255,255,.92)}
 .jm-b.dl{transform:translate(-50%,calc(-100% - 6px));display:flex;flex-direction:column;align-items:center;min-width:46px;padding:0 0 2px;border-radius:7px;color:#fff;box-shadow:0 1px 5px rgba(0,0,0,.25);line-height:1.2;border:1.5px solid #fff;overflow:visible}
 .jm-b.dl em{font-style:normal;font-size:10.5px;font-weight:800;background:#fff;color:var(--bc);border-radius:5px 5px 0 0;width:100%;text-align:center;padding:1px 4px;box-sizing:border-box}
 .jm-b.dl b{font-size:13px;font-weight:900;padding:1px 6px 0}.jm-b.dl small{font-size:10.5px;font-weight:700;opacity:.92}
 .jm-b.dl::after{content:'';position:absolute;left:50%;bottom:-6px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top:6px solid var(--bc)}
 .jm-b.dl.c{background:${T.c.color};--bc:${T.c.color}}.jm-b.dl.g{background:${T.g.color};--bc:${T.g.color}}
-.jm-b.dl.est{background:#fff;color:${T.g.color};border:2px dashed ${T.g.color}}.jm-b.dl.est em{background:${T.g.color};color:#fff}
-.jm-b.dl.sel{outline:3px solid rgba(25,31,40,.8);outline-offset:1px;z-index:5}
+.jm-b.dl.est{background:#fff;color:var(--brand-strong,#096F55);border:2px dashed var(--brand,#087F60)}.jm-b.dl.est em{background:var(--brand-soft,#E5F5EF);color:var(--brand-strong,#096F55)}
+.jm-b.dl.sel{background:var(--brand,#087F60)!important;border-color:var(--brand-strong,#096F55)!important;border-style:solid!important;color:#fff!important;--bc:var(--brand-strong,#096F55);outline:3px solid rgba(8,127,96,.35);outline-offset:1px;z-index:5}.jm-b.dl.sel em{background:rgba(255,255,255,.16);color:#fff}
 .jm-b.dn{transform:translate(-50%,-50%);padding:2px 9px;border-radius:999px;background:rgba(255,255,255,.94);border:1px dashed #8B95A1;color:var(--sub);font-size:11.5px;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.12);min-height:26px;display:flex;align-items:center}
 /* 목록·카드 칸 */
 .bm-panel{position:absolute;left:0;right:0;bottom:0;z-index:34;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -4px 16px rgba(25,45,50,.14);display:flex;flex-direction:column;overscroll-behavior:contain;transition:height .18s}
