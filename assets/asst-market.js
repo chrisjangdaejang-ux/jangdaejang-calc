@@ -307,6 +307,7 @@
     if (deal === 'sale') {
       const files = await Promise.all(codes.map(g => (E.loadPrice ? E.loadPrice(g) : Promise.resolve(null)).catch(() => null)));
       if (!files.some(Boolean)) return noFile(files, '매매');
+      { const TLp = TLOF(); if (TLp && TLp.preRecent && E.loadAux) await Promise.all(codes.map(g => TLp.preRecent(g, pth => Promise.resolve(E.loadAux(pth))).catch(() => null))); }   // 이번 달 신고 중 계약(최근 3개월 끝 날 = 공개 자료 마지막 계약일 — 거래 목록과 같게)
       const S = saleSummary(files.filter(Boolean), R.dong);
       const G1 = grpOfBand(band), h1 = S && G1 ? S.by.find(x => x.g === G1 && x.med) : null;
       if (!S || S.n < SPARSE_MIN) {   // 거래가 적은 지역(calc #488) — 숫자를 안 만들고 끝내지 않고 기간을 넓혀 실제 거래로 답함
