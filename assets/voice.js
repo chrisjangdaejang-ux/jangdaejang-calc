@@ -215,12 +215,23 @@
 
   /* 입력칸 옆에 마이크 + 아래에 '답 방식' 고르기(홈·내 비서·길잡이·단지 찾기 공용 — 대표 12/25 20:12 결정).
      - 마이크를 누르면 이용자가 끝낼 때까지 계속 들어요(쉬어도 끝내지 않음). 들리는 대로 입력칸에 바로 보여 줌(중간 글 포함).
-     - 듣는 동안 [보내기]·[취소]: [보내기] = 듣기를 끝내고 그 글을 바로 보냄 · [취소] = 듣기를 끝내고 글을 지움.
+     - 듣는 동안 [보내기]·[취소]: [보내기] = 듣기를 끝내고 그 글을 바로 보냄(금액 오인 후보가 있으면 수정 확인 먼저) · [취소] = 듣기를 끝내고 글을 지움.
      - 마이크를 다시 누르면 듣기만 멈추고 글은 입력칸에 남김 → 고친 뒤 원래 [보내기]로 보냄. 이용자가 누르기 전에는 절대 자동으로 보내지 않음.
      - 보낼 때 onVoice(text) 가 기존 보내기와 같게 처리하고, 답을 읽힐 문장을 돌려주면(Promise 가능) 읽어 줌.
      - 브라우저가 말로 묻기를 지원하지 않으면 o.showUnsupported 일 때 마이크는 두되 누르면 쉬운 안내만.
      - 화면이 튕기지 않게: 누를 때·안내를 띄울 때 스크롤하지 않고(preventScroll), 휴대폰에선 입력칸에 커서를 두지 않음(키보드가 올라와 밀리지 않게).
      - o.barInside: 상태 줄을 입력줄 안에(내 비서 — 휴대폰은 입력줄이 화면 아래 고정이라 바깥에 두면 안 보임), 휴대폰 좁은 화면에선 마이크와 [보내기]가 한 자리를 번갈아 씀 */
+  /* 금액을 잘못 받아 적은 듯하면 멋대로 바꾸지 않고 이용자에게 수정 후보만 보여 줌(calc #698).
+     부동산·금액 문맥 및 뒤 단어가 맞을 때만. 이름(이옥빌딩 등)이나 보통 글은 건드리지 않음. */
+  function moneySpeechHint(t) {
+    t = String(t || '');
+    if (!/(매매|매수|매도|살\s*수|사려|사고|팔려|전세|월세|보증금|예산|가격|오피스텔|아파트|빌라|상가|건물|토지|주택)/.test(t)) return null;
+    const m = /(^|[\s,，])((?:일|이|삼|사|오|육|칠|팔|구|십|[1-9]\d*)\s*옥)(?=\s*(?:원|으로|로|이하|미만|정도|짜리|에(?=\s|$)|까지|[.,!?]|$))/.exec(t);
+    if (!m) return null;
+    const a = m[2].replace(/\s|옥/g, ''), n = ({일:1,이:2,삼:3,사:4,오:5,육:6,칠:7,팔:8,구:9,십:10})[a] || a;
+    const from = m.index + m[1].length, replacement = n + '억';
+    return { word: m[2], replacement, corrected: t.slice(0, from) + replacement + t.slice(from + m[2].length) };
+  }
   function attach(o) {
     const doc = o.doc || root.document; if (!doc || !o.form || !o.input) return null;
     if (!enabled()) return null;
@@ -232,10 +243,10 @@
     const bar = doc.createElement('div'); bar.className = 'jv-bar';
     bar.innerHTML = '<div class="jv-live" hidden><span class="jv-dot" aria-hidden="true"></span><span class="jv-lt">듣고 있어요… 말을 다 하면 [보내기]를 눌러 주세요</span><button type="button" class="jv-send">보내기</button><button type="button" class="jv-cancel">취소</button></div>'
       + (can ? `<span class="jv-lab">말로 물으면</span><span class="jv-seg" role="group" aria-label="답 방식"><button type="button" data-m="both">소리+글로 답하기</button><button type="button" data-m="text">글로만 답하기</button></span>${canSpeak() ? '<button type="button" class="jv-stop" hidden>소리 멈추기</button>' : ''}` : '')
-      + '<span class="jv-msg" role="status" aria-live="polite"></span>' + (can ? '<button type="button" class="jv-more" hidden>이어서 말하기</button>' : '');
+      + '<span class="jv-msg" role="status" aria-live="polite"></span>' + (can ? '<button type="button" class="jv-more" hidden>이어서 말하기</button><button type="button" class="jv-more jv-fix" hidden>금액 수정</button>' : '');
     if (o.barInside) { bar.classList.add('jv-in'); o.form.appendChild(bar); } else (o.barAfter || o.form).insertAdjacentElement('afterend', bar);
     const q = s => bar.querySelector(s);
-    const seg = bar.querySelectorAll('[data-m]'), stopB = q('.jv-stop'), msg0 = q('.jv-msg'), live = q('.jv-live'), sendB = q('.jv-send'), cancelB = q('.jv-cancel'), moreB = q('.jv-more');
+    const seg = bar.querySelectorAll('[data-m]'), stopB = q('.jv-stop'), msg0 = q('.jv-msg'), live = q('.jv-live'), sendB = q('.jv-send'), cancelB = q('.jv-cancel'), moreB = q('.jv-more'), fixB = q('.jv-fix');
     let used = false, busy = false, REQ = 0, PEND = 0, AFTER = null, USTOP = 0;   // PEND: 말로 넣은 글이 입력칸에 있고 아직 안 보냄 · AFTER: 듣기가 끝나면 할 일(send)
     const cl = (el, k, on) => { if (!el || !el.classList) return; if (on) el.classList.add(k); else el.classList.remove(k); };
     const paintBar = () => cl(bar, 'act', !!(msg0 && msg0.textContent) || used || busy || (ask && !ask.hidden));
@@ -278,9 +289,20 @@
       btn.setAttribute('aria-label', on ? '듣는 중 — 누르면 듣기를 멈춰요(글은 남아요)' : '말로 묻기'); btn.title = on ? '듣기 멈추기' : '말로 묻기';
       paintSwap(); paintBar();
     };
+    const paintHint = () => {
+      const h = !busy && PEND ? moneySpeechHint(o.input.value) : null;
+      if (fixB) { fixB.hidden = !h; if (h) fixB.textContent = h.word + ' → ' + h.replacement + ' 수정'; }
+      if (h) msg.textContent = '금액을 잘못 들었을 수 있어요. 확인한 뒤 보내 주세요.';
+      return h;
+    };
+    if (fixB) fixB.addEventListener('click', () => {
+      const h = moneySpeechHint(o.input.value); if (!h || busy || !PEND) return;
+      o.input.value = h.corrected; msg.textContent = '금액을 수정했어요. 확인 후 [보내기]를 눌러 주세요.';
+      paintHint(); paintSwap();
+    });
     /* 보내기: 말로 넣은 글이면 onVoice 로(기존 보내기와 같은 처리 + 답 읽기) */
     async function sendVoice(v) {
-      v = String(v || '').trim(); PEND = 0; if (moreB) moreB.hidden = true; msg.textContent = '';
+      v = String(v || '').trim(); PEND = 0; if (moreB) moreB.hidden = true; if (fixB) fixB.hidden = true; msg.textContent = '';
       if (!v) return;
       const my = ++REQ;
       if (root.jdjStat) try { root.jdjStat('feature_use', { feature: 'voice_ask', from: o.from || '', mode: mode() }); } catch (e) {}
@@ -293,7 +315,7 @@
       if (e && e.preventDefault) e.preventDefault();
       if (busy) { AFTER = null; USTOP = 1; stopListen(); return; }      // 다시 누르면 듣기만 멈춤 — 글은 입력칸에 남김
       if (!consented(extAI(o.from))) { showConsent(); return; }
-      const pend0 = PEND; stop(); PEND = 0; AFTER = null; USTOP = 0; if (moreB) moreB.hidden = true; msg.textContent = '';
+      const pend0 = PEND; stop(); PEND = 0; AFTER = null; USTOP = 0; if (moreB) moreB.hidden = true; if (fixB) fixB.hidden = true; msg.textContent = '';
       if (mode() === 'both') unlock();
       ls.set(NK, '1');
       used = true; setBusy(true);
@@ -307,9 +329,11 @@
       const act = AFTER; AFTER = null;
       setBusy(false);
       if (cancelled || act === 'cancel') { o.input.value = before; PEND = 0; paintSwap(); msg.textContent = act === 'cancel' ? '말한 내용을 지웠어요.' : ''; return; }
-      if (!text && act === 'send' && before) { o.input.value = before; msg.textContent = ''; if (typeof o.onVoice === 'function') sendVoice(before); else { PEND = 0; try { if (o.form.requestSubmit) o.form.requestSubmit(); } catch (e2) {} } return; }   // 이어 말하다 새 말 없이 [보내기] → 앞 글 그대로 보냄
-      if (!text) { o.input.value = before; PEND = before ? pend0 : 0; if (before && moreB && pend0) moreB.hidden = false; if (before && !USTOP) msg.textContent = '새로 들린 말이 없어요. 다 됐으면 [보내기]를 눌러 주세요.'; paintSwap(); return; }
+      if (!text && act === 'send' && before) { o.input.value = before; PEND = 1; if (paintHint()) { if (moreB) moreB.hidden = false; paintSwap(); return; } msg.textContent = ''; if (typeof o.onVoice === 'function') sendVoice(before); else { PEND = 0; try { if (o.form.requestSubmit) o.form.requestSubmit(); } catch (e2) {} } return; }   // 이어 말하다 새 말 없이 [보내기] → 앞 글 그대로 보냄
+      if (!text) { o.input.value = before; PEND = before ? pend0 : 0; if (before && moreB && pend0) moreB.hidden = false; if (paintHint()) { paintSwap(); return; } if (before && !USTOP) msg.textContent = '새로 들린 말이 없어요. 다 됐으면 [보내기]를 눌러 주세요.'; paintSwap(); return; }
       put(text);
+      PEND = 1;
+      if (paintHint()) { if (moreB) moreB.hidden = false; paintSwap(); return; } // 의심 금액은 전송 요청이 있어도 먼저 확인
       if (act === 'send') { const v = o.input.value; if (typeof o.onVoice === 'function') { sendVoice(v); } else { PEND = 0; try { o.form.requestSubmit ? o.form.requestSubmit() : null; } catch (e2) {} } return; }
       PEND = 1; if (moreB) moreB.hidden = false;
       /* 이용자가 멈추지 않았는데 끝남 = 브라우저가 이어 듣기를 막음(아이폰 사파리 등) — 글은 남기고 [이어서 말하기]로 다시 누르게 */
@@ -320,7 +344,12 @@
     if (sendB) sendB.addEventListener('click', e => { if (e && e.preventDefault) e.preventDefault(); if (!busy) return; AFTER = 'send'; USTOP = 1; stopListen(); });
     if (cancelB) cancelB.addEventListener('click', e => { if (e && e.preventDefault) e.preventDefault(); if (!busy) return; AFTER = 'cancel'; USTOP = 1; cancelListen(); });
     /* 입력칸을 비우면 말로 넣은 글이 아님 */
-    if (o.input.addEventListener) o.input.addEventListener('input', () => { if (!busy && !String(o.input.value || '').trim()) { PEND = 0; if (moreB) moreB.hidden = true; if (msg.textContent) msg.textContent = ''; } });
+    if (o.input.addEventListener) o.input.addEventListener('input', () => {
+      if (busy) return;
+      const had = fixB && !fixB.hidden;
+      if (!String(o.input.value || '').trim()) { PEND = 0; if (moreB) moreB.hidden = true; if (fixB) fixB.hidden = true; if (msg.textContent) msg.textContent = ''; }
+      else if (!paintHint() && had) msg.textContent = '내용을 확인한 뒤 [보내기]를 눌러 주세요.';
+    });
     /* 원래 [보내기]·Enter: 듣는 중이면 [보내기](듣기 끝내고 보냄)와 같게, 말로 넣은 글이면 onVoice 로. 다른 보내기 처리보다 먼저(capture) 받음 */
     o.form.addEventListener('submit', e => {
       if (busy) { e.preventDefault(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); AFTER = 'send'; stopListen(); return; }
@@ -344,7 +373,7 @@
     return { btn, bar, begin, speakFor, paint: paintSwap };
   }
 
-  const API = { NOTICE, CONSENT_VER, consentItems, extAI, consented, setConsent, enabled, canListen, canSpeak, mode, setMode, toSpeech, fromChat, speak, stop, speaking, listen, stopListen, cancelListen, joinFinals, abort, unlock, attach, UNSUP, DENIED, MAX_MS };
+  const API = { NOTICE, CONSENT_VER, consentItems, extAI, consented, setConsent, enabled, canListen, canSpeak, mode, setMode, toSpeech, fromChat, speak, stop, speaking, listen, stopListen, cancelListen, joinFinals, abort, unlock, attach, moneySpeechHint, UNSUP, DENIED, MAX_MS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_VOICE = API;
 })(typeof self !== 'undefined' ? self : this);
