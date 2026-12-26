@@ -120,7 +120,18 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('② 처리 중 칸: 1분·11분·3시간 뒤 모두 재청구 거절(busy)', [1, 11, 180].every(m => S.pushOmLedgerPlan([c0], B({ claim: true }), T0 + m * 60000).err === 'busy'));
   check('② 접수 뒤 재청구 거절 · 불명 뒤 재청구 거절', S.pushOmLedgerPlan([Object.assign({}, c0, { status: 'accepted' })], B({ claim: true }), T0).err === 'message_already_sent' && S.pushOmLedgerPlan([Object.assign({}, c0, { status: 'unknown' })], B({ claim: true }), T0).err === 'message_unknown');
   check('② v220 같은 id 새 해시도 막음(busy) · 새 id 같은 원문 해시도 막음(우회 금지 — ChatGPT #625 반례 3) · 새 id 새 해시만 새 칸', S.pushOmLedgerPlan([c0], B({ claim: true, msha: 'f'.repeat(64) }), T0).err === 'busy' && S.pushOmLedgerPlan([Object.assign({}, c0, { status: 'accepted' })], B({ claim: true, mid: 'owner-20261225-v2' }), T0).err === 'message_already_sent' && !!S.pushOmLedgerPlan([Object.assign({}, c0, { status: 'accepted' })], B({ claim: true, mid: 'owner-20261225-v2', msha: 'f'.repeat(64) }), T0).entry);
-  check('② v220 모르는 상태 값이 섞인 원장은 막음', S.pushOmLedgerPlan([Object.assign({}, c0, { status: 'weird' })], B({ claim: true }), T0).err === 'ledger_unknown_status');
+  check('② v220 모르는 상태 값이 섞인 원장은 막음(v234 원장 전체 거절)', S.pushOmLedgerPlan([Object.assign({}, c0, { status: 'weird' })], B({ claim: true }), T0).err === 'ledger_invalid');
+  /* v234 ChatGPT #132 8076860926 반례 2: 모양이 틀린 원장 줄([{}]·null·배열·숫자·상태 없음·mid 숫자)이 하나라도 있으면 칸을 잡지 않음 — 다른 원고 줄이어도 */
+  [[{}], [null], [[]], [7], [{ status: 'failed' , mid: 5 }], [c0, {}], [{ mid: 'owner-20261201-v1' }]].forEach((L, i) => check('② v234 모양 틀린 원장 ' + i + ' → 칸 안 잡음(ledger_invalid)', S.pushOmLedgerPlan(L, B({ claim: true }), T0).err === 'ledger_invalid', S.pushOmLedgerPlan(L, B({ claim: true }), T0)));
+  check('② v234 빈 원장 []·정상 줄만 있는 원장은 그대로 칸 잡음', !!S.pushOmLedgerPlan([], B({ claim: true }), T0).entry);
+  /* v234 반례 1: unk 칸 없는 결과(예전 Worker wk14 — 시간 초과도 실패로 보냄)는 불명 → 그 뒤 새 칸 안 잡힘(601초 뒤에도) */
+  { const cl = S.pushOmLedgerPlan([], B({ claim: true }), T0).entry, r = S.pushOmLedgerPlan([cl], Object.assign(B({}), { request: cl.request, n: 1, okN: 0 }), T0 + 1000);
+    const L = [Object.assign({}, cl, { status: r.status })];
+    check('② v234 unk 없는 0대 결과 = unknown(실패 아님)', r.status === 'unknown', r);
+    check('② v234 그 뒤 601초·1시간 지나도 새 칸 거절(message_unknown)', S.pushOmLedgerPlan(L, B({ claim: true }), T0 + 601000).err === 'message_unknown' && S.pushOmLedgerPlan(L, B({ claim: true }), T0 + 3600000).err === 'message_unknown');
+    const r2 = S.pushOmLedgerPlan([cl], Object.assign(B({}), { request: cl.request, n: 1, okN: 0, unk: 0 }), T0 + 1000);
+    check('② v234 wk15+ 가 unk:0(명시적 거절)을 보낸 때만 failed', r2.status === 'failed', r2);
+    check('② v234 unk 가 문자열·null 이면 불명', S.pushOmLedgerPlan([cl], Object.assign(B({}), { request: cl.request, n: 1, okN: 0, unk: '0' }), T0).status === 'unknown' && S.pushOmLedgerPlan([cl], Object.assign(B({}), { request: cl.request, n: 1, okN: 0, unk: null }), T0).status === 'unknown'); }
   { const src = cut('function pushOmLedger(b)', '/* v170 모든 사용자'); const props = { PUSH_TEST_LEDGER: '{깨진' }; const P = { getProperty: k => props[k] == null ? null : props[k], setProperty: (k, v) => { props[k] = v; } };
     const fL = new Function('PropertiesService', 'ownerTestLedger', 'pushOmLedgerPlan', 'ownerSendNote', 'bOps', 'ymd', 'book', 'pushRows', 'SH_PUSH', src + '\nreturn pushOmLedger;')({ getScriptProperties: () => P }, () => null, S.pushOmLedgerPlan, () => {}, () => {}, () => day, () => null, () => [], '알림신청');
     const rr = fL(B({ claim: true }));
@@ -130,6 +141,11 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('② ownerResendPlan 은 어떤 기록이든 []', [{}, { recvBy: [] }, { recv: 0 }, { resent: 0 }].every(x => S.ownerResendPlan(x, [{ id: K('b') }]).length === 0));
   check('② 서버 pushOmNoAck 는 resend: [] 만 돌려줌', /return \{ ok: true, alerted: true, resend: \[\] \};/.test(cut('function pushOmNoAck(b)', 'function ownerResendPlan')));
   check('① 사전 점검(22:00·07:00)이 08:00 과 같은 고르기(pushOmPick)로 multi 를 경보', /pk = pushOmPick\(rows, fixedId\)/.test(cut('function ownerDevicePlan', 'function ownerDeviceCheck')) && /'multi'/.test(cut('function ownerDeviceCheck', '/* v97 점검용 상태')));
+  { const om0 = { id: 'owner-20261226-v1', sha256: 'a'.repeat(64), date: '2026-12-26' };
+    check('wk16 Worker: 모양 틀린 원장([{}]·null·모르는 상태) → 보내지 않음(ledger_invalid)', M.sendSkip({ ledger: [{}] }, om0, 0) === 'ledger_invalid' && M.sendSkip({ ledger: [null] }, om0, 0) === 'ledger_invalid' && M.sendSkip({ ledger: [{ status: 'x', mid: 'm' }] }, om0, 0) === 'ledger_invalid' && M.sendSkip({ ledger: [] }, om0, 0) === '');
+    check('wk16 Worker: 시험 알림에 요청 번호(req) 실음 · 이상한 번호는 안 실음', M.testPayload(Date.now(), 123).req === 123 && !('req' in M.testPayload(Date.now(), NaN)) && !('req' in M.testPayload(Date.now())));
+    const swSrc = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+    check('wk16 서비스 워커: 시험 알림 req 를 받아 수신 확인에 돌려줌', /o\.req = j\.req/.test(swSrc) && /o\.req \? \{ req: o\.req \}/.test(swSrc)); }
   check('Worker: 1대가 아니면 보내지 않음 · 응답 없음은 unk · 재발송 코드 없음', /tg\.items\.length !== 1\) return \{ act: 'skip', why: 'targets_not_one'/.test(fs.readFileSync(path.join(ROOT, 'worker', 'src', 'morning.js'), 'utf8')) && M.sendClass({ ok: false, code: 'err' }) === 'unk' && M.sendClass({ ok: false, code: 410, gone: true }) === 'rej' && M.sendClass({ ok: true, code: 201 }) === 'ok' && !/pushOmResent/.test(fs.readFileSync(path.join(ROOT, 'worker', 'src', 'morning.js'), 'utf8')));
 
   /* ---------- 조건 ④ 서비스 워커 중복 표시 ---------- */

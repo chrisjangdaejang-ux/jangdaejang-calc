@@ -6,7 +6,6 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
- * v233 변경 요약 한 줄(건물 에너지 빈 결과 — 12/26 운영 확인): bldEnergyOf 가 공식 요청 변수만(platGbCd 뺌)·최근 12개월 한 번에·bldEnergy&diag=1 진단(달별 상태·건수·칸 이름). 되돌리기: v232.
  * v232 변경 요약 한 줄(대표 12/26 05:20·05:28 개별 부동산 검색): landAddr 가 xy(경도,위도)로도 필지를 찾음(카카오 좌표→법정동 코드·지번, 저장 없음)·응답에 표시용 좌표·숫자 든 리(창선1리) · 새 조회 action=bldEnergy(건물 에너지) · apiProbe 실패 응답 앞부분(키 가림). 되돌리기: v231.
  * v231 변경 요약 한 줄(12/26 남은 점 3가지 — 생활권 이름·전세 끼고 사기·시·도 다가구 월세): LLM_SYS 규칙 59(생활권 이름은 region 에 그대로 → 화면이 법정동으로·place_note, 전세 끼고 사면 closing_costs(price·jeonse) 숫자 표, 시·도 다가구 월세는 구·군별 가운데값 먼저, 시세 첫 문장에 최근 계약일, 구분상가는 지번·건물 이름으로 lot_lookup, 지번 가림 거래는 금액(신고 실거래)·위치(추정) 구분). 비용 변화 없음. 되돌리기: 앞 판(#677 v229·#660 v230 뒤).
  * v230 변경 요약 한 줄(대표 12/26 05:02 '개인정보처리방침 지금 바로 적용 · 2번 그렇게' — calc #654·#660): 고객 제보 목록 rptList 는 접수번호·유형·화면 이름만 내보냄(글·캡처·마지막 질문·앱 버전·화면 폭은 서버에만 90일), 캡처 내려받기(shot) 없앰.
@@ -14932,8 +14931,11 @@ function pushOmTargets() {
   return { ok: true, items: items, own: ownRows, noKey: Math.max(0, ownRows - pk.cand), cand: pk.cand, why: pk.why, single: 1 };   // v220 single: 단일 기기 강제 서버(Cloudflare 가 확인)
 }
 /** Cloudflare 08:00 발송 결과 {mid, msha, day, n, okN, gone:[기기번호]} → 발송 기록(대표 원고 기록과 같은 모양 — 앱 표시·표시 확인이 그대로 씀) */
+/* v234(12/26 ChatGPT #132 8076860926 반례 2): 원장 줄 하나라도 모양이 틀리면([{}]·null·모르는 상태) 원장 전체를 믿지 않고 거절(fail closed) — 빈 원장처럼 보고 칸을 잡지 않음 */
 function pushOmLedgerPlan(ledger, b, now) {
   const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+  const rowOk = x => !!x && typeof x === 'object' && !Array.isArray(x) && ['failed', 'accepted', 'unknown', 'claimed'].indexOf(x.status) >= 0 && (x.mid === undefined || typeof x.mid === 'string') && (x.msha === undefined || typeof x.msha === 'string');
+  if (Array.isArray(ledger) && !ledger.every(rowOk)) return { err: 'ledger_invalid' };
   if (!Array.isArray(ledger) || !b || !OWNER_MID.test(String(b.mid || '')) || !/^[a-f0-9]{64}$/.test(String(b.msha || '')) || b.day !== day || String(b.mid).slice(6, 14) !== day.replace(/-/g, '')) return { err: 'message_invalid' };
   const same = x => x && x.mid === b.mid && x.msha === b.msha;
   const any = x => x && (x.mid === b.mid || (x.msha === b.msha && x.day === day));   // v220 같은 id 또는 같은 원문 해시(새 id 로 같은 글 우회 금지 — ChatGPT #625 반례 3)
@@ -14942,7 +14944,9 @@ function pushOmLedgerPlan(ledger, b, now) {
      예전(v172)엔 10분 지난 '보내는 중'을 다시 잡게 해서, 보내다 결과 기록만 못 한 경우 같은 원고가 두 번 갈 수 있었어요.
      다시 보낼 수 있는 것은 푸시 서비스가 명시적으로 거절한 실패(failed)뿐, 그것도 하루 세 번까지 */
   const okN = Math.max(0, Math.floor(Number(b.okN) || 0)), n = Math.max(0, Math.floor(Number(b.n) || 0)), unk = Math.max(0, Math.floor(Number(b.unk) || 0));
-  const res = okN > 0 ? 'accepted' : unk > 0 ? 'unknown' : 'failed';   // v220 unk = 응답을 못 받은 전송(시간 초과·연결 끊김 — 휴대폰에 갔을 수도 있음) → 불명. 명시적 거절(4xx·5xx 응답)만 failed
+  /* v234(12/26 ChatGPT #132 8076860926 반례 1): unk 칸이 없는 결과(예전 Worker wk14 이하 — 시간 초과도 응답 없음과 구분 못 함)는 '실패'가 아니라 '불명' — 다시 칸을 잡지 않음(fail closed) */
+  const hasUnk = typeof b.unk === 'number' && isFinite(b.unk);
+  const res = okN > 0 ? 'accepted' : (!hasUnk || unk > 0) ? 'unknown' : 'failed';   // v220 unk = 응답을 못 받은 전송(시간 초과·연결 끊김 — 휴대폰에 갔을 수도 있음) → 불명. 명시적 거절(4xx·5xx 응답)만 failed
   if (b.claim !== true) {
     if (!b.request) return { err: 'request_not_claimed' };   // v220 칸(claim) 없이 결과만 쓰는 예전 길 막음 — 모든 발송은 먼저 칸을 잡음
     const x = ledger.find(e => e && e.request === String(b.request) && same(e) && e.status === 'claimed' && e.via === 'cf');
@@ -15233,13 +15237,13 @@ function omTestReq(b) {
 function omTestStatus(b) {
   if (!omTestIsOps(b)) return { ok: false, err: 'auth' };
   const st = omTestGet(PropertiesService.getScriptProperties());
-  return { ok: true, req: +st.req || 0, taken: +st.taken || 0, done: +st.done || 0, r: st.r || null, ack: +st.ack || 0, now: Date.now() };   // v185 ack = 휴대폰 서비스 워커가 시험 알림을 띄웠다고 알린 시각
+  return { ok: true, req: +st.req || 0, taken: +st.taken || 0, done: +st.done || 0, r: st.r || null, ack: +st.ack || 0, ackOk: st.ackOk ? 1 : 0, acksU: Array.isArray(st.acksU) ? st.acksU.length : 0, now: Date.now() };   // v185 ack = 휴대폰 서비스 워커가 시험 알림을 띄웠다고 알린 시각
 }
 function omTestTakePlan(st, now) { return !!(st.req && !st.done && !st.taken && now - st.req < 15 * 60000); }
 function omTestTake() {
   const P = PropertiesService.getScriptProperties(), st = omTestGet(P), now = Date.now();
   if (!omTestTakePlan(st, now)) return { ok: true, take: false };
-  const t = pushOmTargets(); st.taken = now; P.setProperty('OM_TEST', JSON.stringify(st));
+  const t = pushOmTargets(); st.taken = now; st.to = t.items && t.items.length === 1 ? String(t.items[0].id || '').slice(0, 6) : ''; P.setProperty('OM_TEST', JSON.stringify(st));   // v234 보낸 기기(앞 6자) — 수신 확인을 이 요청·이 기기에 묶음
   return { ok: true, take: true, req: st.req, items: t.items, own: t.own, noKey: t.noKey, single: 1 };   // v220 시험 알림도 pushOmPick 1대(single 표시 — Worker 가 확인)
 }
 function omTestDone(b) {
@@ -15352,6 +15356,17 @@ function ownerSendNote(P, o) {
 /* v185 기기 수신 확인(대표 12/20 09:00 '비서톡으로는 안 왔고 앱에 들어가니 와 있네'): 푸시 서비스가 받았다(201)는 것만으로는 휴대폰에 알림이 떴는지 모름.
    서비스 워커가 원고 알림(t:'om')·시험 알림(t:'omt')을 띄운 뒤 { action:'pushAck', t, id(알림 주소 SHA-256 앞 32자 = 알림 신청 줄 번호), mid, msha } 를 보냄.
    알림 신청 줄에 있는 번호여야 하고, 원고는 오늘 보낸(접수된) 같은 id·해시 기록에만 — 기록에는 첫 수신 시각과 번호 앞 6자(최대 5대)만. 주소·키·본문 없음 */
+/* v234(12/26 ChatGPT #132 반례 3 — 시험 알림 수신 확인이 어느 요청·어느 기기 것인지 몰랐음): 알림에 요청 번호(req)를 싣고, 수신 확인도 그 번호를 돌려줘야
+   '이번 요청을 보낸 그 기기가 받음(ackOk)'으로 셈. 번호가 없거나(예전 서비스 워커) 다르거나 다른 기기면 acksU(묶이지 않은 수신)에만 — 시험 통과 근거로 쓰지 않음 */
+function omTestAckPlan(st, b, id, now) {
+  if (!st || !st.req || !/^[a-f0-9]{32}$/.test(String(id || ''))) return null;
+  const id6 = String(id).slice(0, 6), a6 = Array.isArray(st.acks) ? st.acks : [], u6 = Array.isArray(st.acksU) ? st.acksU : [];
+  const bound = Number(b && b.req) === Number(st.req) && !!st.to && st.to === id6;
+  const o = Object.assign({}, st);
+  if (bound) { if (a6.indexOf(id6) >= 0 || a6.length >= 5) return null; if (!o.ack) { o.ack = now; o.ackBy = id6; } o.ackOk = 1; o.acks = a6.concat([id6]); return o; }
+  if (u6.indexOf(id6) >= 0 || u6.length >= 5) return null;
+  o.acksU = u6.concat([id6]); return o;
+}
 function pushAckPlan(ledger, b, now) {
   const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
   if (!Array.isArray(ledger) || !b || !OWNER_MID.test(String(b.mid || '')) || !/^[a-f0-9]{64}$/.test(String(b.msha || ''))) return null;
@@ -15370,7 +15385,7 @@ function pushAck(b) {
   try { sh.getRange(i + 2, 6).setValue(ymd(new Date())); } catch (e) {}   // 마지막 도착(기기가 실제로 받은 날)
   if (b.t === 'rx') return pushRxSave(P, id, b.k, now, b);   // v206 서비스 워커 '도착' 신호(띄우기 전) — 수신 확인(ack)으로 치지 않음
   if (/^[A-Za-z]{1,24}$/.test(String(b.se || ''))) ownerSendNote(P, { mid: b.t === 'om' && OWNER_MID.test(String(b.mid || '')) ? String(b.mid) : 'device', result: 'showerr:' + id.slice(0, 6) + ':' + String(b.se) });   // v206 꾸민 알림 실패 → 기본 알림으로 띄움
-  if (b.t === 'omt') { const st = omTestGet(P), a6 = Array.isArray(st.acks) ? st.acks : []; if (!st.req || a6.indexOf(id.slice(0, 6)) >= 0 || a6.length >= 5) return { ok: true, saved: false }; if (!st.ack) { st.ack = now; st.ackBy = id.slice(0, 6); } st.acks = a6.concat([id.slice(0, 6)]); P.setProperty('OM_TEST', JSON.stringify(st)); return { ok: true, saved: true }; }   // v204 기기마다 시험 알림 수신(앞 6자)
+  if (b.t === 'omt') { const st = omTestGet(P), q = omTestAckPlan(st, b, id, now); if (!q) return { ok: true, saved: false }; P.setProperty('OM_TEST', JSON.stringify(q)); return { ok: true, saved: true, bound: !!q.ackOk }; }   // v204 기기마다 시험 알림 수신(앞 6자) · v234 요청·기기 묶음
   const ledger = ownerTestLedger(P) || [], p = pushAckPlan(ledger, b, now);
   if (!p || p.dup) return { ok: true, saved: false };
   p.x.recv = p.x.recv || now; p.x.recvBy = (Array.isArray(p.x.recvBy) ? p.x.recvBy : []).concat([p.id6]).slice(0, 5);
@@ -16168,7 +16183,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v233';
+const SERVER_VERSION = 'v234';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
