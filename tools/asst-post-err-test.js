@@ -46,6 +46,9 @@ let ok = 0, bad = 0; const check = (n, c, x) => { if (c) ok++; else { bad++; con
     const cs = tt && tt.r && tt.r.value && tt.r.value.cases || [], mw = v => Math.round(v);
     check('토지 양도세 숫자 = 국세청 기준 손계산(사업용 248·1,411·4,806만 / 비사업용 506·2,263·6,647만)', cs.length === 3 && [248, 1411, 4806].every((v, i) => Math.abs(mw(cs[i].tax) - v) <= 1) && [506, 2263, 6647].every((v, i) => Math.abs(mw(cs[i].taxNb) - v) <= 1), cs);
     check('계산 기준 한 줄(장특 10%·기본공제 250만·지방소득세 포함)', /장기보유특별공제 10%/.test(tt.r.value.cond_note || '') && /기본공제 250만/.test(tt.r.value.cond_note) && /지방소득세/.test(tt.r.value.cond_note), tt.r.value.cond_note);
+    /* 필요경비 없이 손계산(메인 12/26 재검증): 2.4억 차익 4,000만 × 0.9 − 250 = 3,350만 × 15% − 126 = 376.5만 × 1.1 = 414만 / 비사업용 25% → 783만 · 3억 1,676 / 2,639만 · 4억 5,226 / 7,179만 */
+    check('필요경비 0원이면 손계산(414·1,676·5,226만 / 783·2,639·7,179만)', [414, 1676, 5226].every((v, i) => Math.abs(mw(cs[i].tax0) - v) <= 1) && [783, 2639, 7179].every((v, i) => Math.abs(mw(cs[i].taxNb0) - v) <= 1), cs.map(c => [c.tax0, c.taxNb0]));
+    { const en = String(tt.r.value.exp_note || ''); check('답에 필요경비 가정을 숫자로(취득세 920만·중개보수 198만·합계 1,118만 + 경비 없이 414만)', /취득세 920만/.test(en) && /198만/.test(en) && /1,118만/.test(en) && /414만/.test(en), en); }
     check('놓치기 쉬운 조건(비사업용·농지 자경 감면) 안내', /비사업용/.test(tt.r.value.watch_note || '') && /8년 이상 직접 경작/.test(tt.r.value.watch_note), tt.r.value.watch_note); }
   { const G = require('../assets/guide-core.js'), t = ['오년 보유하면 양도세는? 이억에 샀어', '양평 토지 평당 얼마야?'];
     const g = HYB.groundArgs('transfer_tax', { acqp: 20000, salep: 30000, hh: 1, kind: 'land', hold_months: 60, exp_unknown: 'y' }, t, [], { G, utexts: t });
