@@ -121,7 +121,7 @@
     return base(head, { value: { items, notes: extra, other: (C.SPECIAL_OTHER || []).map(x => `${x.t}(${x.law})`), foreign: many ? '' : C.FOREIGN_TXT || '', more: many ? '유형 하나의 전체 요건·서류는 topic 을 그 유형(new·first·multi·old·baby·inst·youth·reloc)으로 다시 부르세요' : '', msg: given ? '판정은 말씀하신 조건까지만이에요 — 소득·자산·세대주·당첨 이력 등 확인할 것을 함께 말하세요' : '' }, tbl, basis: [head].concat(items.slice(0, 4).map(x => `${x.name}(${x.kind}): ${x.how}`)) });
   }
   /* 특별공급 유형별 신청·공급·경쟁률(engine scripts/chungyak.py save_special → chungyak/special.json, 청약홈 특별공급 신청현황 그대로) */
-  const pbKo = d => { const t = String(d || ''); return /^\d{8}$/.test(t) ? `${t.slice(0, 4)}.${+t.slice(4, 6)}.${+t.slice(6)}` : t; };
+  const pbKo = d => { const t = String(d || ''); return /^\d{8}$/.test(t) ? `${t.slice(0, 4)}.${t.slice(4, 6)}.${t.slice(6)}` : t; };
   const SPK = { multi: '다자녀', new: '신혼부부', first: '생애최초', old: '노부모 부양', baby: '신생아', inst: '기관추천', reloc: '이전기관', youth: '청년' };
   async function cySpecial(a, E) {
     let J = null; try { J = E && E.loadAux ? await E.loadAux('chungyak/special') : null; } catch (e) { J = null; }

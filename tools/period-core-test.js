@@ -8,6 +8,7 @@ const ROOT = path.join(__dirname, '..'), rd = f => fs.readFileSync(path.join(ROO
 let ok = 0, bad = 0;
 const check = (n, c, got) => { if (c) { ok++; console.log('ok   ' + n); } else { bad++; console.log('FAIL ' + n + (got !== undefined ? '\n     got ' + JSON.stringify(got) : '')); } };
 const P = require('../assets/period-core.js'), R = require('../assets/region-core.js'), V = require('../assets/volume-core.js'), O = require('../assets/oneroom-core.js');
+check('화면 공통 날짜 모양 dot8: 0 붙임(2026.11.02)', P.dot8('20261102') === '2026.11.02' && P.dot8(20261208) === '2026.12.08' && P.dot8('202611') === '2026.11' && P.dot8('') === '', [P.dot8('20261102'), P.dot8('202611')]);
 
 check('① 끝 달 2026.11 → 완결월 2026.10', P.closedMonth('202611') === '202610');
 check('① 해 넘김 2027.01 → 2026.12', P.closedMonth('202701') === '202612');

@@ -35,6 +35,8 @@
 <script src="../assets/rent-core.js?v=9"></script>
 <script src="../assets/result.js?v=1"></script>
 <script src="../assets/hug-core.js?v=1"></script>
+<script src="../assets/jeonse-guar.js?v=1"></script>
+<script src="../assets/jeonse-guar-ui.js?v=1" defer></script>
 <script src="../assets/kk-core.js?v=1"></script>
 <script src="../assets/mapjump.js?v=4"></script>
 <script src="../assets/gongsi.js?v=5"></script>
@@ -224,6 +226,20 @@ details.msum summary{cursor:pointer;font-weight:700;font-size:15px;min-height:44
 body.dj main.wrap>.tag,body.dj main.wrap>h1,body.dj main.wrap>.lead,body.dj #jsCta,body.dj #guardCta,body.dj #tswCta,body.dj main.wrap>.tacta,body.dj .jas-top,body.dj #findSec{display:none!important}
 .djbar{display:flex;justify-content:flex-end;margin:0 0 8px}
 .djbar button{font:inherit;font-size:15px;font-weight:700;color:#4338CA;background:#fff;border:1px solid #D4D1F5;border-radius:999px;min-height:44px;padding:0 16px;cursor:pointer}
+.calc select{width:100%;font:inherit;font-size:16px;min-height:48px;padding:0 10px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--text);min-width:0}
+.jgt{overflow-x:auto;margin-top:12px;border:1px solid var(--line);border-radius:12px}
+.jgt table{width:100%;border-collapse:collapse;font-size:15px;line-height:1.5}
+.jgt th,.jgt td{padding:10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;word-break:keep-all}
+.jgt thead th{font-size:13.5px;color:var(--sub2);background:#F7F8FA}
+.jgt tbody tr:last-child th,.jgt tbody tr:last-child td{border-bottom:0}
+.jgt small{display:block;font-size:13px;color:var(--sub2);font-weight:500}
+.jgt tr.best td b{color:var(--blue-d,#1D4ED8)}
+.jgt b.no{color:#C81E1E}
+.jgt small.m{display:none}
+@media(max-width:560px){.jgt th:nth-child(3),.jgt td:nth-child(3){display:none}.jgt small.m{display:block}}
+b.chk{display:inline-block;font-size:12px;font-weight:800;color:#8A5A00;background:#FFF3D6;border-radius:6px;padding:0 6px}
+.jgd{margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:0 12px}.jgd summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+.jgd ul,.jgc{margin:6px 0 10px;padding-left:18px;font-size:14.5px;line-height:1.6;color:var(--sub)}
 </style>
 <link rel="stylesheet" href="../assets/result.css?v=3">
 <script src="../assets/back.js?v=8" defer></script>
@@ -266,6 +282,21 @@ body.dj main.wrap>.tag,body.dj main.wrap>h1,body.dj main.wrap>.lead,body.dj #jsC
 
   <section id="res" hidden aria-live="polite"></section>
   <section id="area" hidden></section>
+  <section class="panel" id="jgSec" aria-labelledby="jgT">
+    <h2 id="jgT">전세대출 보증기관별 한도 비교<small>은행 전세대출은 보증기관(HUG·HF·SGI서울보증) 보증을 끼고 나와요. 같은 보증금이라도 기관마다 한도가 달라 한 번에 비교해 드려요. 금액은 만원 단위예요.</small></h2>
+    <div class="calc"><div class="row">
+      <div><label for="jgDep">전세 보증금</label><input id="jgDep" inputmode="numeric" placeholder="예: 50,000"><div class="hint">만원</div></div>
+      <div><label for="jgReg">지역</label><select id="jgReg"><option value="metroreg">수도권 규제지역</option><option value="metro">수도권(규제 아님)</option><option value="local">지방</option><option value="localreg">지방 규제지역</option></select></div>
+      <div><label for="jgHouses">세대가 가진 집</label><select id="jgHouses"><option value="0">없음(무주택)</option><option value="1">1채</option><option value="2">2채 이상</option></select></div>
+      <div><label for="jgInc">부부 합산 연소득 (선택)</label><input id="jgInc" inputmode="numeric" placeholder="예: 6,000"><div class="hint">만원 · 소득 기준 한도에 써요</div></div>
+      <div><label for="jgAge">만 나이 (선택)</label><input id="jgAge" inputmode="numeric" placeholder="예: 32"><div class="hint">만 19~34세 청년 기준</div></div>
+      <div><label for="jgRate">대출 금리 (선택)</label><input id="jgRate" inputmode="decimal" placeholder="예: 4.0"><div class="hint">연 %</div></div>
+      <div><label for="jgDate">계약일</label><input id="jgDate" type="date"><div class="hint">2027년부터 1주택 기준이 바뀌어요</div></div>
+      <div><label class="tog" for="jgNew" style="display:flex;gap:8px;align-items:center;min-height:48px;margin-top:22px"><input id="jgNew" type="checkbox" style="width:auto;min-height:0"> 신혼부부(혼인 7년 이내)</label></div>
+    </div></div>
+    <div id="jgOut" aria-live="polite"></div>
+    <p class="basis">한도는 보증기관 규칙상 최대치예요. 실제 한도와 금리는 은행·보증기관 심사(신용, 소득 서류, 집 상태)로 정해져요. 주택도시기금 버팀목 같은 정책 전세대출은 따로예요.</p>
+  </section>
   <div data-ad-slot="jeonse_end" data-ad-cat="jeonse" data-ad-after="#res" hidden></div>
 
   <p class="disc" id="src">자료: 국토교통부 아파트·연립다세대·오피스텔·단독다가구 전월세 실거래가(공공데이터포털). 월별 시세는 그 달까지 3개월 계약의 중간값이에요(전세 = 월세 없는 순수 전세, 월세 = 월세가 있는 계약의 보증금·월세 각각의 중간값). 실제 보증금은 동·층·향·수리 상태·계약 시점에 따라 달라요. 동·호수 같은 개인정보는 원자료에도 없고 보여 드리지 않아요.</p>

@@ -1,0 +1,134 @@
+[
+ {
+  "id": "x01",
+  "sido": "서울",
+  "type": "apt",
+  "intent": "근처",
+  "tier": "-",
+  "region": "서울 동대문구",
+  "budget": 0,
+  "qs": [
+   "서울시립대 근처 아파트 추천해줘",
+   "10억 이하 실거주로"
+  ],
+  "truth": [
+   null,
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "x02",
+  "sido": "서울",
+  "type": "apt",
+  "intent": "근처",
+  "tier": "-",
+  "region": "서울 종로구",
+  "budget": 0,
+  "qs": [
+   "서울대병원 근처 전세 3억 이하 아파트 있어?"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "x03",
+  "sido": "전북",
+  "type": "apt",
+  "intent": "근처",
+  "tier": "-",
+  "region": "전북 전주시 덕진구",
+  "budget": 0,
+  "qs": [
+   "전북대 근처 원룸이나 오피스텔 월세 시세 알려줘"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "x04",
+  "sido": "서울",
+  "type": "offi",
+  "intent": "근처",
+  "tier": "-",
+  "region": "서울 동대문구",
+  "budget": 0,
+  "qs": [
+   "시립대 근처 오피스텔 1억 이하로 투자할 만한 곳"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "x05",
+  "sido": "서울",
+  "type": "villa",
+  "intent": "깡통전세",
+  "tier": "-",
+  "region": "서울 강서구",
+  "budget": 0,
+  "qs": [
+   "강서구 빌라 전세 2억 5천에 들어가려는데 깡통전세 위험 있어?"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "x06",
+  "sido": "인천",
+  "type": "villa",
+  "intent": "깡통전세",
+  "tier": "-",
+  "region": "인천 미추홀구",
+  "budget": 0,
+  "qs": [
+   "미추홀구 주안동 빌라 매매 2억 전세 1억 9천이면 위험해?",
+   "보증보험 들 수 있어?"
+  ],
+  "truth": [
+   null,
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "x07",
+  "sido": "경기",
+  "type": "apt",
+  "intent": "깡통전세",
+  "tier": "-",
+  "region": "경기 화성시",
+  "budget": 0,
+  "qs": [
+   "화성 동탄 아파트 전세 4억인데 전세가율 높으면 위험한 거야?"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ },
+ {
+  "id": "x08",
+  "sido": "대구",
+  "type": "offi",
+  "intent": "깡통전세",
+  "tier": "-",
+  "region": "대구 수성구",
+  "budget": 0,
+  "qs": [
+   "대구 수성구 오피스텔 전세 1억 8천 계약해도 안전할까?"
+  ],
+  "truth": [
+   null
+  ],
+  "nobudgetcheck": 1
+ }
+]

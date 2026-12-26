@@ -182,7 +182,7 @@ check('상가·건물·토지만 볼 때는 아파트 시·도·구 파일을 �
   check('원래 문서는 그대로', bmd.c.length === 1 && bmd.to === '202611');
   check('지도·상가·건물 지도·내 비서가 같은 함수로 이어 붙임', /BCX\.withRecent\(doc, g, window\.JDJ_TLIST\)/.test(map) && /BC\.withRecent\(doc, g, window\.JDJ_TLIST\)/.test(bm) && /C\.withRecent\(doc0, code, TLX\)/.test(read('assets/asst-tool-comm.js')));
   check('거래 목록: 구분상가 지번 공개(통건물·공장·토지·단독은 계속 가림)', /const HIDEJ = \{ house: 1, hrent: 1, bldg: 1, indu: 1, land: 1 \}/.test(read('assets/trade-list.js')));
-  check('단독 동 요약: 3년 가운데값 옆에 같은 기간 건수(n36) · 실제 마지막 계약일(tl)', /최근 3년 매매 가운데값\(건물 전체 값\$\{e\.n36 \?/.test(map) && !/최근 3년 매매 가운데값\(건물 전체 값\) · 최근 1년/.test(map) && /it\.tl \? ymdK\(it\.tl\) \+ ' 계약분'/.test(map) && /tl: doc\.tl \|\| ''/.test(read('assets/map-kinds.js')));
+  check('단독 동 요약: 대표값 = 최근 3개월(5건)→1년(3건) 가운데값 + 같은 기간 건수, 3년은 흐름 참고 · 실제 마지막 계약일(tl)', /매매 가운데값\(건물 전체 값 · \$\{hs\.n\.toLocaleString\(\)\}건 기준\)/.test(map) && /3년 가운데값 \$\{esc\(wonM\(e\.p36\)\)\}\(흐름 참고\)/.test(map) && /it\.tl \? ymdK\(it\.tl\) \+ ' 계약분'/.test(map) && /tl: doc\.tl \|\| ''/.test(read('assets/map-kinds.js')));
 }
 { /* 지분 거래(12/26 08:18): 3.3㎡당 가운데값엔 산 몫 면적(토지·통건물 대지)만 넣고, 총액 가운데값은 늘 뺌 */
   const r = (amt, up, share, k) => Object.assign({ date: 20261101, amt, up, share }, k ? { k } : {});

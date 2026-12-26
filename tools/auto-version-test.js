@@ -1,7 +1,7 @@
 /* 캐시·서버 번호 자동 매기기 시험(대표 2026-12-26 09:01 '불필요한 절차 다 고쳐')
    ① 서버: 저장소 SERVER_VERSION 을 손으로 안 올려도 배포가 운영+1 로 매기고, 같은 코드면 다시 안 올림(tools/gas-deploy.js)
    ② 사이트: ?v= 를 파일 내용 해시로, sw.js V 는 내용이 바뀔 때만 운영+1(tools/pages-stamp.js) — 저장소 파일은 안 바꿈
-   ③ 워크플로: 시험 5칸 동시·필수 검사 이름 test 유지·사이트 배포는 자동 커밋 없음(무한 반복 없음) */
+   ③ 워크플로: PR 시험 3칸·배포 전 시험 5칸 동시·필수 검사 이름 test 유지·사이트 배포는 자동 커밋 없음(무한 반복 없음) */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.join(__dirname, '..');
@@ -67,7 +67,14 @@ const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const S3 = PS.stampSw(tmp, P2.out.get('sw.js'), S1.text);
   check('저장 목록 화면(./page/)이 바뀌면 V +1', S3.v === 'jdj-v986' && !S3.same);
   let ok = true; try { new Function(S3.text.replace(/importScripts\([^)]*\)/g, '0')); } catch (e) { ok = false; } check('새 sw.js 문법', ok);
+  /* 12/26: 변수로 이어 붙인 주소(assets/ 아래 이름이 하나뿐인 파일)·?v= 없는 html script·link 도 해시 */
+  put('assets/vendor/x/pdfz.min.js', 'x1'); put('assets/d.js', "var u = V() + 'pdfz.min.js?v=7'; var w = V() + 'dup.js?v=1';"); put('assets/one/dup.js', 'a'); put('assets/two/dup.js', 'b');
+  put('n/index.html', '<script src="../assets/b.css"></script><script src="../assets/d.js"></script><link rel="stylesheet" href="../assets/b.css"><script src="https://cdn.example/z.js"></script><script src="../assets/none.js"></script>');
+  const P3 = PS.plan(tmp), d3 = P3.out.get('assets/d.js'), n3 = P3.out.get('n/index.html');
+  check('변수로 이어 붙인 주소도 assets/ 아래 이름이 하나뿐이면 해시 · 같은 이름이 둘이면 그대로', /^\d{10}$/.test(num(d3, 'pdfz.min.js')) && /'dup\.js\?v=1'/.test(d3));
+  check('?v= 없는 html script·link(저장소 파일)도 해시 · 바깥 주소·없는 파일은 그대로', /^\d{10}$/.test(num(n3, 'd.js')) && /href="\.\.\/assets\/b\.css\?v=\d{10}"/.test(n3) && /cdn\.example\/z\.js"/.test(n3) && /assets\/none\.js"/.test(n3));
   fs.rmSync(tmp, { recursive: true, force: true });
+  { const PR = PS.plan(ROOT); check('실제 저장소: 해시를 못 붙이는 ?v= 주소 0개', PR.missed === 0, PR.missed); }
 
   /* 실제 저장소 sw.js: 저장 목록·importScripts 의 ?v= 주소가 모두 실제 파일로 찾아짐(못 찾으면 배포 때 번호가 안 바뀜) */
   const RS = PS.resolver(ROOT), swr = read('sw.js'); let miss = [];
@@ -78,7 +85,8 @@ const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
   /* ---------- ③ 워크플로 ---------- */
   const wf = f => { try { return read('.github/workflows/' + f); } catch (e) { return ''; } };
   const PR = wf('pr-test.yml'), PD = wf('pages-deploy.yml'), SD = wf('server-deploy.yml'), WD = wf('worker-deploy.yml'), RT = read('tools/run-tests.sh');
-  check('PR 시험: 5칸 동시 + 필수 검사 이름 test(다섯 칸 모두 통과해야)', /shard: \[1, 2, 3, 4, 5\]/.test(PR) && /\n  test:\n    needs: shard\n    if: always\(\)/.test(PR) && /needs\.shard\.result \}\}" = "success"/.test(PR) && /fail-fast: false/.test(PR));
+  check('PR 시험: 3칸 동시 + 브라우저 e2e 한 벌 + 필수 검사 이름 test(세 칸과 e2e 모두 통과해야 — 대표 승인 12/26 22:31)', /shard: \[1, 2, 3\]\n/.test(PR) && /\n  test:\n    needs: \[shard, e2e\]\n    if: always\(\)/.test(PR) && /needs\.shard\.result \}\}" = "success"/.test(PR) && /needs\.e2e\.result \}\}" = "success"/.test(PR) && /fail-fast: false/.test(PR)
+    && /\n  e2e:\n/.test(PR) && /playwright install --with-deps chromium/.test(PR) && /timeout 300 node tools\/category-e2e-test\.js/.test(PR) && /chromium\.executablePath\(\)/.test(PR));
   check('서버·AI 서버 배포 전 시험도 5칸(배포는 모두 통과해야)', /run-tests\.sh \$\{\{ matrix\.shard \}\} 5/.test(SD) && /needs\.verify\.result == 'success'/.test(SD) && /run-tests\.sh \$\{\{ matrix\.shard \}\} 5/.test(WD) && /if: matrix\.shard == 1\n\s+run: node tools\/cf-worker-test\.js/.test(WD));
   check('나눠 돌리기: 같은 시험 파일·300초 제한, 칸 번호로 번갈아(모든 시험이 꼭 한 칸)', /for f in tools\/\*-test\.js/.test(RT) && /timeout 300 node "\$f"/.test(RT) && /\(i-1\) % total \+ 1/.test(RT));
   check('사이트 배포: Pages 가 GitHub Actions 방식일 때만 · 자동 커밋·push 없음(무한 반복 없음) · 쓰기 권한은 pages 만', /build_type/.test(PD) && /needs\.check\.outputs\.on == '1'/.test(PD) && !/git push|git commit|contents: write/.test(PD) && /node tools\/pages-stamp\.js/.test(PD) && /actions\/deploy-pages@v4/.test(PD));

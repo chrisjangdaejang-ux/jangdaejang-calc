@@ -31,7 +31,8 @@ const E = { loadNR: async (f, c) => f === 'bmap' && c === '11680' ? doc : null, 
   const ig = MB.bldItems(docG, '11680', null, null, { lat: 37.5, lng: 127.0 }).find(x => x.dong === '역삼동');
   t(rg.ok && rg.value.unit_n_3y === 6 && rg.value.unit_share_n === 2 && rg.value.periods.m3.n === 3 && rg.value.lead_months === 12 && /최근 3개월은 거래 3건뿐이라 최근 1년 값이에요/.test(rg.value.head) && !/참고용/.test(rg.value.head), '통건물 대지 3.3㎡당: 3개월 3건(5건 미만) → 최근 1년 대표 · 3년 6건(지분 2건 포함)은 따로', rg.value.head);
   t(ig && ig.um && Math.round(ig.um.v) === rg.value.unit_med_3y && ig.um.n === 6, '통건물 3.3㎡당: 지도 말풍선과 같은 값·건수', [ig && ig.um, rg.value.unit_med]);
-  t(rg.value.total_med === Math.round(BC.median([2000000, 1500000, 900000, 2700000])), '총액 가운데값은 지분 거래 뺌', rg.value.total_med);
+  t(rg.value.total_med_3y === Math.round(BC.median([2000000, 1500000, 900000, 2700000])), '총액 가운데값은 지분 거래 뺌', rg.value.total_med_3y);
+  t(rg.value.total_med === undefined && rg.value.n === undefined && rg.value.periods.m3.total_n != null && rg.value.periods.y1.total_n != null && /같은 묶음/.test(rg.value.bundle), '숫자 결합(3회차 m16·l041): 거래가 가운데값·건수는 기간 묶음 안에만, 3년 값은 _3y 이름', rg.value.periods);
   /* 지도와 같은 값(지도 담당 #763·#767 공용 함수 bldmap-core recent/lastDay): 장흥읍처럼 3개월 거래가 3~4건인 곳 — AI 대표값 = 지도 카드 값(최근 1년) */
   { const docJ = { g: '46800', to: '202611', toDay: '20261215', d: ['장흥읍'], u: ['제1종근린생활'], z: ['일반상업'], e: [], b: [],
       c: [[0, 20261201, 0, 0, 40, 1, 12000, 0], [0, 20261110, 0, 0, 50, 2, 14000, 0], [0, 20261020, 0, 0, 45, 1, 11000, 0], [0, 20261001, 0, 0, 60, 1, 18000, 0], [0, 20260701, 0, 0, 55, 1, 15000, 0], [0, 20260301, 0, 0, 42, 1, 9000, 0], [0, 20260101, 0, 0, 38, 1, 8000, 0], [0, 20250101, 0, 0, 30, 1, 5000, 0]] };

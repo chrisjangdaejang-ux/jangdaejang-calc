@@ -22,4 +22,5 @@ for r in J:
     m=re.search(r'"head":"([^"]{0,160})',tr['json']); ts=(tr['call']['tool']+': '+(m.group(1) if m else tr['json'][:160]))
   esc=lambda s:s.replace('|','/').replace('\n',' ')
   L.append(f"| {r['id']} | {r['turn']} | {r['type']}·{r['intent'][:12]} | {esc(r['q'])} | {esc('; '.join(r['why']) or '통과')} | {esc(hv)} | {esc(ts)} | {esc(','.join(r.get('tools') or [])[:60])} | {esc(r['a'][:220])} | {esc(cause(r))} |")
-open(sys.argv[2],'w').write('\n'.join(L)+'\n'); print(len(L)-3,'줄')
+from mask import mask
+open(sys.argv[2],'w').write(mask('\n'.join(L)+'\n')); print(len(L)-3,'줄')

@@ -69,7 +69,9 @@
     return { now: { from: f, to: t }, yago: { from: ymAdd(ok, -(n - 1) - 12) + '01', to: monthEnd(ymAdd(ok, -12)) }, span, cut,
       text: `${span} 계약 비교` + (g ? ` · ${mdKo(g, t)}까지 신고분` : '') + ` · ${cut}` };
   }
-  const API = { LAG, ymAdd, closedMonth, lastN, isPending, okYmd, monthEnd, dayAdd, ymdOf, dayKo, mdKo, coverEnd, priceWin, priceLabel, recentNote, volLabel };
+  /** 화면 공통 날짜 모양(12/26 대표 '2026.11.2 → 2026.11.02'): YYYYMMDD → 'YYYY.MM.DD' (0 붙임) · YYYYMM → 'YYYY.MM' */
+  function dot8(d) { const s = String(d || '').replace(/\D/g, ''); return s.length >= 8 ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6, 8)}` : s.length >= 6 ? `${s.slice(0, 4)}.${s.slice(4, 6)}` : ''; }
+  const API = { dot8, LAG, ymAdd, closedMonth, lastN, isPending, okYmd, monthEnd, dayAdd, ymdOf, dayKo, mdKo, coverEnd, priceWin, priceLabel, recentNote, volLabel };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_PERIOD = API;
 })(typeof window !== 'undefined' ? window : globalThis);

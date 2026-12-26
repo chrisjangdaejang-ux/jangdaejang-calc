@@ -13,7 +13,7 @@
   const ymKo = s => { s = String(s || ''); return s.length >= 6 ? `${s.slice(0, 4)}년 ${+s.slice(4, 6)}월` : s; };
   /* 12/22 대표 21:45 '구체적인 날짜는 안 나오네' — 행 [11] 모집공고일·[12] 당첨자 발표일(YYYYMMDD, engine #486)이 있으면 날짜까지 */
   const ymdKo = s => { s = String(s || ''); return s.length >= 8 ? `${s.slice(0, 4)}년 ${+s.slice(4, 6)}월 ${+s.slice(6, 8)}일` : ymKo(s); };
-  const ymdDot = s => { s = String(s || ''); return s.length >= 8 ? `${s.slice(0, 4)}.${+s.slice(4, 6)}.${+s.slice(6, 8)}` : (s.length >= 6 ? `${s.slice(0, 4)}.${+s.slice(4, 6)}` : s); };
+  const ymdDot = s => { s = String(s || '').replace(/\D/g, ''); return s.length >= 8 ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6, 8)}` : (s.length >= 6 ? `${s.slice(0, 4)}.${s.slice(4, 6)}` : s); };   // YYYY.MM.DD·YYYY.MM(0 붙임 — 공용 dot8 과 같게)
   const med = a => { const v = a.slice().sort((x, y) => x - y), n = v.length; return n ? (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2) : null; };
   const r1 = v => Math.round(v * 10) / 10;
 
@@ -91,7 +91,7 @@
       src: [{ t: '청약홈 청약접수 경쟁률·당첨가점(한국부동산원)', url: 'https://www.applyhome.co.kr/' }],
       links: [{ t: '내 청약 가점 계산·당첨 가능성 보기', href: 'chungyak/?sido=' + encodeURIComponent(sd2) }],
       tbl: { cap: `${where} 청약 당첨 가점(해당지역·가점제) — ${ORD_KO[order]} ${pick.length}곳 · 전체 ${cx.length}곳(${from}~${to}${pbW})`, head: ['단지', pbs.length ? '모집공고일' : '공고', '전용', '당첨 가점', '경쟁률'],
-        rows: pick.map(c => [`${c.gu} ${c.name}`, c.pb ? ymdDot(c.pb) : ymKo(c.ym).replace('년 ', '.').replace('월', ''), `${c.areas.join('·')}㎡`, `${c.lo}~${c.hi}점`, c.rate != null ? `${c.rate}:1` : '-']),
+        rows: pick.map(c => [`${c.gu} ${c.name}`, c.pb ? ymdDot(c.pb) : ymdDot(c.ym), `${c.areas.join('·')}㎡`, `${c.lo}~${c.hi}점`, c.rate != null ? `${c.rate}:1` : '-']),
         hrefs: pick.map(() => 'chungyak/?sido=' + encodeURIComponent(sd2)) },
       quick: [['~내 청약 가점을 계산해 줘', '청약 가점 계산하기'], ['~내 가점으로 당첨 가능성이 있는 단지를 찾아 줘', '청약 당첨 가능성 확인하기'], [`~지금 접수 중이거나 곧 접수하는 ${pl.label} 청약 알려 줘`, '지금 넣을 수 있는 청약'], ['~특별공급 자격(신혼부부·생애최초·다자녀) 알려 줘', '특별공급 자격 알아보기']] };
   }
