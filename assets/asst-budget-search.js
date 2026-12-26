@@ -67,6 +67,10 @@
   async function dongScope(a, E, ix, AR) {
     const BJ = await bjdOf(E), dg = dongOf(a, BJ);
     let rg = AR.regionOf(String(dg && dg.rest != null ? dg.rest : a.region || '').replace(/^seoul$/i, '서울').replace(/^busan$/i, '부산'), ix);
+    /* 동네·생활권 이름('인천 송도'·'분당'·'잠실')은 시·도로만 잡히면 길잡이 지역 사전(guide-core extract — REGION_ALIAS·PLACE_ALIAS)으로 시·군·구까지(12/26 연속 대화: '송도 3억 5천 아파트'가 인천 전체 517곳으로) */
+    if ((!rg || rg.kind === 'sido') && !(dg && dg.codes.length) && a.region) { const G0 = (E && E.G) || root.JDJ_GUIDE_CORE || req('./guide-core.js'), sl = Object.keys(ix.sgg || {}).map(c => { const g = ix.sgg[c], sd = (ix.sido || []).find(x => x.name === g.sido) || {}; return { code: c, name: g.name, sido: g.sido, short: sd.short || '' }; });
+      const ex = G0 && G0.extract ? (() => { try { return G0.extract(String(a.region), { sgg: sl, sido: ix.sido || [] }); } catch (e) { return null; } })() : null;
+      if (ex && ex.region && ex.region.code && (!rg || ex.region.sido === rg.name)) { const sd = (ix.sido || []).find(x => x.name === ex.region.sido) || {}; rg = { kind: 'sgg', id: sd.id || '', name: `${sd.short || ''} ${ex.region.name}`.trim(), codes: [ex.region.code] }; } }
     /* 말한 시·도·구와 동 코드는 늘 교집합(12/24 12:33 독립 검토 반례 — '부산 상계동'이 서울 노원구로, '부산 대치동'이 서울 강남구로 바뀌던 것): 교집합이 없으면 다른 지역으로 바꾸지 않고 되물음 */
     if (dg && dg.codes.length) { const sgN = c => ((ix.sgg || {})[c] || {}), inRg = !rg ? dg.codes
         : rg.kind === 'sgg' ? dg.codes.filter(c => rg.codes.indexOf(c) >= 0)
