@@ -42,7 +42,7 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   const B = await AP.build('장흥군 회진면 회진리 123-4번지 시세 알려줘', E);
   const hy = B.msgs[0].hy, T = hy.tradeTables, all = JSON.stringify(hy);
   ok(asked[0] === '장흥군 회진면 회진리 123-4', '서버에는 고객이 말한 주소만');
-  ok(B.kind === 'bldg' && T.length === 4, '표 4개(필지·건물 / 비교 거래 / 추정 / 수익률)');
+  ok(B.kind === 'bldg' && T.length === 3 && !T.some(t => /임대료/.test(t.cap)), '표 3개(필지·건물 / 비교 거래 / 추정) — 임대료를 말하지 않으면 수익률 표를 지어내지 않음(대표 12/26 22:33)');
   const info = T[0].rows.map(r => r.join(':')).join(' | ');
   ok(/도로명 주소:장흥군 회진면 회진로 400-1/.test(info) && /대지면적:520㎡\(157\.3평\) — 본 필지 470㎡ \+ 부속 필지 50㎡/.test(info), '도로명 주소·대지면적(본 필지 + 부속 필지)');
   ok(/부속 필지:125-2번지 50㎡/.test(info) && /지목·용도지역:대 · 계획관리지역/.test(info) && /사용승인:1991\.05\.02 \(35년 지남\)/.test(info), '부속 필지·용도지역·사용승인일·경과연수');
@@ -57,7 +57,14 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   const es = T[2].rows.map(r => r.join(':')).join(' | ');
   ok(T[2].rows.length === 4 && /주변 건물 대지 3\.3㎡당 가격 적용/.test(es) && /주변 건물 연면적 3\.3㎡당 가격 적용/.test(es) && /땅값과 건물값 나눠 더하기/.test(es) && /종합 판단:세 방법 가운데 값 기준:약 .+ 전후/.test(es), '세 방법 + 종합 판단');
   ok(B.est.mid > 10000 && B.est.mid < 100000 && B.est.lo <= B.est.mid && B.est.mid <= B.est.hi, '종합 판단이 범위 안');
-  ok(/월 임대료/.test(T[3].head[0]) && T[3].rows.length >= 3 && T[3].rows.every(r => r.length === 4), '수익률표(5·6·7%)');
+  { const B2 = await AP.build('장흥군 회진면 회진리 123-4번지 시세 알려줘', E, { rents: [200, 300] }), T2 = B2.msgs[0].hy.tradeTables, Y = T2.find(t => /임대료/.test(t.cap));
+    ok(Y && /월 임대료/.test(Y.head[0]) && Y.rows.length === 2 && Y.rows[0][0] === '월 200만 원' && Y.rows.every(r => r.length === 4), '말한 임대료가 있을 때만 수익률표(5·6·7%)'); }
+  ok(AP.yieldRows({ mid: 6363000000 }).length === 0 && AP.yieldRows({ mid: 50000 }, [0, -1]).length === 0, '근거 없는 임대료(추정값 × 6%)로 줄을 만들지 않음');
+  ok(/공공업무시설/.test(AP.hardEst({ use: '업무시설', useEtc: '공공업무시설' }, 93079, [])) && /학교|교육연구/.test(AP.hardEst({ use: '교육연구시설', useEtc: '' }, 5000, [])) && /아주 큰 건물/.test(AP.hardEst({ use: '업무시설', useEtc: '사무소' }, 45000, [])) && AP.hardEst({ use: '제2종근린생활시설', useEtc: '사무소' }, 800, []) === '', '추정 어려운 건물: 공공청사·학교·아주 큰 건물 / 보통 상가는 아님');
+  ok(AP.zoneTidy('일반상업지역, 지정되지않음') === '일반상업지역' && AP.zoneTidy('제2종일반주거지역, 방화지구') === '제2종일반주거지역 · 방화지구', '용도지역 칸: 지정되지않음 빼기');
+  { const J1 = JSON.parse(JSON.stringify(J0)); J1.bx = Object.assign({}, J1.bx, { main: Object.assign({}, (J1.bx || {}).main || J1.bld || {}, { use: '업무시설', useEtc: '공공업무시설' }) }); if (J1.bld) J1.bld = Object.assign({}, J1.bld, { use: '업무시설', useEtc: '공공업무시설' });
+    const E3 = Object.assign({}, E, { landAddrFull: async () => JSON.parse(JSON.stringify(J1)) }), B3 = await AP.build('장흥군 회진면 회진리 123-4번지 시세 알려줘', E3), h3 = B3.msgs[0].hy;
+    ok(h3.hard && /추정하기 어려워요/.test(h3.t) && !h3.tradeTables.some(t => /추정|임대료/.test(t.cap)) && !B3.est, '공공청사: 시세 추정·수익률 표 없이 까닭을 말함', h3.t.slice(0, 200)); }
   ok(/약 .+ 전후/.test(hy.t) && /[?]$/.test(hy.t.trim()) && hy.t.split('\n\n').pop().length <= 80, '정해진 문장: 종합 판단 + 끝에 질문 하나(80자 안)');
   ok(!/12억|30억|양도세/.test(all), '앞 대화 숫자·세금 말 없음');
   ok(!/(헤이집|밸류맵|디스코|부동산플래닛|네이버|직방|다방|실시간)/.test(all), '다른 서비스 이름·실시간 말 없음');
@@ -83,17 +90,17 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   ok(reqs.length === 1 && reqs[0].known === '' && reqs[0].ctab === '' && reqs[0].pre.length === 0, 'AI 켜짐(대표 12/21 22:53): 규칙 미리 계산 카드 없이 AI 가 직접 이해 — 기억한 금액 조건표는 안 보냄');
   ok(asked.slice(-1)[0] === '장흥군 회진면 회진리 123-4' && tout.length === 1 && !/123-4|125-2|400-1|회진로/.test(tout[0]) && /인근_유사_거래/.test(tout[0]), 'AI 가 가린 주소로 도구를 불러도 이 기기에서 원래 주소로 조회, AI 에 가는 결과는 지번 없는 근거 묶음');
   const m0 = R.msgs[0].hy;
-  ok(R.msgs.length === 1 && m0.tradeTables.length === 4 && /전후로 추정돼요/.test(m0.t) && /[?]$/.test(m0.t.trim()) && R.trace.live === true, 'AI 문장 + 같은 표 + 끝 질문');
+  ok(R.msgs.length === 1 && m0.tradeTables.length === 3 && /전후로 추정돼요/.test(m0.t) && /[?]$/.test(m0.t.trim()) && R.trace.live === true, 'AI 문장 + 같은 표 + 끝 질문');
   ok(!R.msgs.some(m => m.hy && m.hy.kind === 'card'), '세금 카드가 먼저 끼지 않음');
   ok(R.hst && R.hst.goal === 'parcel' && R.trace.tools.indexOf('parcel_info') >= 0, '대화 상태: 주소 시세(AI 가 부른 도구)');
   /* ④ AI 꺼짐 — 같은 표, 정해진 문장 */
   reqs.length = 0;
   const R2 = await H.handle('장흥군 회진면 회진리 123-4 얼마야', null, { first: 1, live: false, turns });
-  ok(reqs.length === 0 && R2.msgs[0].hy.tradeTables.length === 4 && /약 .+ 전후/.test(R2.msgs[0].hy.t) && R2.trace.live === false, 'AI 꺼짐: AI 부르지 않고 같은 표');
+  ok(reqs.length === 0 && R2.msgs[0].hy.tradeTables.length === 3 && /약 .+ 전후/.test(R2.msgs[0].hy.t) && R2.trace.live === false, 'AI 꺼짐: AI 부르지 않고 같은 표');
   /* AI 가 늦거나 실패해도 표·정해진 문장 */
   const gwBad = Object.assign({}, gw, { chat: async () => ({ ok: false, why: 'fail' }) });
   const R3 = await HY.create({ gw: gwBad, E: E2 }).handle('회진면 회진리 123-4 시세', null, { first: 1, live: true, turns: [] });
-  ok(R3.msgs[0].hy.tradeTables.length === 4 && /약 .+ 전후/.test(R3.msgs[0].hy.t), 'AI 실패 → 정해진 문장으로');
+  ok(R3.msgs[0].hy.tradeTables.length === 3 && /약 .+ 전후/.test(R3.msgs[0].hy.t), 'AI 실패 → 정해진 문장으로');
   /* ⑤ 이어 묻기: 월세 */
   const F = await H.handle('월세 200만 원이에요', R.hst, { first: 1, live: false, turns: [] });
   ok(F && F.trace.parcel === 'follow' && F.msgs[0].hy.tbl.rows.length === 3 && /월세 200만 원이면 연 임대료 2,400만 원이라, 수익률 6%로 보면 약 4억 원/.test(F.msgs[0].hy.t), '월세 200만 → 수익률별 값(6% 4억 원)과 앞 추정 비교');
