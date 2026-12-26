@@ -130,6 +130,11 @@
     return [where, [r.use, r.lu].filter(Boolean).join(' · '), sz.filter(Boolean).join(' · '), won(r.amt) + (r.ppy ? ` (${KINDS[kind].unit} ${won(r.ppy)})` : ''), `${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}${r.direct ? ' · 직거래' : ''}`].filter(Boolean).join(' — ');
   }
 
+  /* 오피스텔 순위 한 줄: 실제 가장 최근 계약(날짜·전용·금액·층)을 먼저, 시세 어림(대표 전용 × 최근 3개월 ㎡당 가운데값)은 기준과 함께 뒤에 */
+  function offiLine(r) {
+    const L = r.lt, est = `시세 어림 약 ${won(r.amt)}(대표 전용 ${sq(r.a)}㎡ × ${ymKo(r.dt)}까지 3개월 ㎡당 가운데값, 전용 3.3㎡당 ${won(r.ppy)})`;
+    return `${r.g} ${r.d} ${r.n || mj(r.j)} — ${L ? `가장 최근 계약 ${ymd8(L.date)} 전용 ${sq(L.a)}㎡ ${won(L.amt)}${L.fl != null && L.fl !== '' ? `(${L.fl}층)` : ''} · ` : ''}${est}${r.by ? ` · ${r.by}년 준공` : ''}`;
+  }
   function offiRows(doc, gname, from) {
     const hm = String(doc.hm || ''), to = String(doc.to || ''), rows = [];
     if (!hm || !to) return { rows };
@@ -137,8 +142,12 @@
       const s = Array.isArray(u.s) ? u.s : null; if (!s || s.length < 2 || !(+u.a > 0)) return;
       for (let k = s.length - 1; k >= 1; k--) {
         const v = +s[k]; if (!(v > 0)) continue;
-        const ym = ymAdd(hm, s[0] + k - 1); if (ym < ymAdd(to, -2)) break;   // 최근 3개월 안 값만
-        rows.push({ g: gname, d: u.d, j: u.j || '', n: u.n || '', a: +u.a, amt: Math.round(v * u.a / 100) * 100, ppy: v * PY, dt: ym, by: +u.by || 0 });
+        const ym = ymAdd(hm, s[0] + k - 1); if (ym < ymAdd(to, -11)) break;   // 최근 1년 안 값(3개월 밖은 old — 3개월 안 후보가 3곳 미만일 때만 씀, 대표 12/26 09:38 '거래가 적은 곳은 기간을 넓혀')
+        /* 이 단지의 실제 가장 최근 계약(대표 12/26 09:38 — 답 첫 줄 '전용 41.6㎡ 약 2억 원(2026년 11월 시세)'과 거래 표 '35.32㎡ 1억 7,000만 원(2026.09.14)'이 달라 보이던 것):
+           첫 값은 실제 계약(날짜·면적·금액), ㎡당 시세 어림은 기준을 밝혀 뒤에 */
+        const T = (Array.isArray(u.t) ? u.t : []).filter(x => Array.isArray(x) && +x[3] > 0).sort((x, y) => String(y[0]).localeCompare(String(x[0]))), t0 = T[0];
+        rows.push({ g: gname, d: u.d, j: u.j || '', n: u.n || '', a: +u.a, amt: Math.round(v * u.a / 100) * 100, ppy: v * PY, dt: ym, by: +u.by || 0,
+          lt: t0 ? { date: String(t0[0]), a: +t0[1] || 0, amt: +t0[3], fl: t0[2] } : null, old: ym < ymAdd(to, -2) ? 1 : 0 });
         break;
       }
     });
@@ -243,6 +252,8 @@
     if (kind === 'rent') { const seen = new Set(); rows = rows.filter(r => { const k = r.d + '|' + r.t; if (seen.has(k)) return false; seen.add(k); return true; }); }   // 같은 상권이 여러 구 파일에 실림
     const inDong = r => { if (!o.dong) return true; const dn = String(o.dong).replace(/\s/g, '').replace(/동$/, ''); return String(r.d || '').replace(/\s/g, '').indexOf(dn) === 0; };
     if (o.dong) { const dn = String(o.dong).replace(/\s/g, '').replace(/동$/, ''); rows = rows.filter(r => kind === 'rent' ? String(r.d || '').replace(/\s/g, '').indexOf(dn) >= 0 : String(r.d || '').replace(/\s/g, '').indexOf(dn) === 0); }
+    let offiWide = false;
+    if (kind === 'offi') { const r3 = rows.filter(r => !r.old); if (r3.length >= 3 || r3.length === rows.length) rows = r3; else offiWide = true; }
     const total = rows.length;
     const key = kind === 'rent' ? (r => metric === 'pp' ? (r.rent || 0) : metric === 'lo' ? (r.vac != null ? 100 - r.vac : 0) : (r.incY != null ? 1000 + r.incY : r.incQ != null ? 500 + r.incQ : r.rent ? r.rent / 1000 : 0)) : kind === 'land' ? (r => r.med) : metric === 'pp' ? (r => r.ppy) : (r => r.amt);
     rows = rows.filter(r => key(r) > 0).sort((a, b) => metric === 'lo' ? key(a) - key(b) : key(b) - key(a));
@@ -273,14 +284,16 @@
       basis = `지목 '${jimok}' 땅의 동별 ㎡당 거래가 분포예요(최근 36개월${D.pfrom ? ` ${ymKo(D.pfrom)}~${ymKo(D.to)}` : ''}, ${(D.pjv >= 2) ? '지분 거래도 산 몫의 면적으로 넣음, 거래 3건 이상인 동만' : '지분 거래 제외, 일반 거래 3건 이상인 동만'}). 땅은 필지마다 값 차이가 커서 한 필지 최고가 대신 동별 가운데 값으로 비교해요.${P ? ` 땅 값은 이 36개월 묶음으로만 있어 물어보신 기간(${P.label})만 따로 나눠 보지는 못했어요.` : ''} 특정 필지는 주소로 개별공시지가를 확인할 수 있어요.`;
       asOf = D.to ? ymKo(D.to) : '';
     } else {
-      lines = pick.map((r, i) => `${off + i + 1}. ` + (K.f === 'comm' ? commLine(r, kind) : kind === 'offi' ? `${r.g} ${r.d} ${r.n || mj(r.j)} — 전용 ${sq(r.a)}㎡ 약 ${won(r.amt)} (전용 3.3㎡당 ${won(r.ppy)}) — ${ymKo(r.dt)} 시세${r.by ? ` · ${r.by}년 준공` : ''}`
+      lines = pick.map((r, i) => `${off + i + 1}. ` + (K.f === 'comm' ? commLine(r, kind) : kind === 'offi' ? offiLine(r)
         : kind === 'villa' ? `${r.g} ${r.d} ${r.n || mj(r.j)} (${r.t}) — 전용 ${sq(r.a)}㎡${r.l ? ` · 대지권 ${sq(r.l)}㎡` : ''} ${won(r.amt)}${r.ppy ? ` (대지지분 3.3㎡당 ${won(r.ppy)})` : ''} — ${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}`
         : `${r.g} ${r.d} ${r.t} — 연면적 ${sq(r.ba)}㎡ · 대지 ${sq(r.la)}㎡ ${won(r.amt)}${r.ppy ? ` (대지 3.3㎡당 ${won(r.ppy)})` : ''} — ${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}`));
       /* 1년 최고가 거래(sum.hi1)는 최근 300건 밖일 수 있어 따로 밝힘(12/12 대표 7문 — '8월 14일 이후'라면서 7월 거래가 1위라 모순으로 채점) */
       const pw = P ? `물어보신 기간 ${P.label}` : `최근 1년(${ymKo(from)}~${ymKo(to)})`;
-      const span = K.f === 'comm' || kind === 'house' ? (oldest && oldest.slice(0, 6) > from ? `${pw} 계약 가운데 구마다 최근 신고 ${kind === 'house' ? 30 : 300}건(${ymd8(oldest)} 이후)${K.f === 'comm' && kind !== 'factory' && !P ? '과 1년 최고가 거래' : ''}로` : `${pw} 계약`) : kind === 'offi' ? `최근 3개월 안 시세(월별 ㎡당 중간값 × 대표 전용면적)${P ? ` — 오피스텔은 최근 3개월 시세만 있어 물어보신 기간(${P.label}) 대신 이 값으로` : ''}` : `${pw} 계약`;
+      const span = K.f === 'comm' || kind === 'house' ? (oldest && oldest.slice(0, 6) > from ? `${pw} 계약 가운데 구마다 최근 신고 ${kind === 'house' ? 30 : 300}건(${ymd8(oldest)} 이후)${K.f === 'comm' && kind !== 'factory' && !P ? '과 1년 최고가 거래' : ''}로` : `${pw} 계약`) : kind === 'offi' ? `${offiWide ? '최근 3개월 안 후보가 3곳 미만이라 최근 1년 안' : '최근 3개월 안'} 시세(월별 ㎡당 중간값 × 대표 전용면적)와 단지마다 실제 가장 최근 계약${P ? ` — 오피스텔은 최근 3개월 시세만 있어 물어보신 기간(${P.label}) 대신 이 값으로` : ''}` : `${pw} 계약`;
       basis = `${kind === 'building' ? '건물 한 동을 통째로 산 거래만 봤어요(구분상가·사무실 한 칸 거래는 뺐어요). ' : kind === 'shop' ? '상가·사무실 한 칸(구분 호실) 거래만 봤어요. ' : ''}${span} ${K.src}로 비교했어요.${K.f === 'comm' ? ' 지분 거래는 뺐고, 지번은 국토교통부 공개 그대로(일부 가림)예요.' : ''} 매물 호가가 아니라 신고된 거래가예요.`;
       asOf = to ? ymKo(to) : '';
+      /* 오피스텔: 기준일은 실제 가장 최근 계약일(자료 달이 아니라 — '2026년 11월 기준'인데 마지막 계약이 9.14이던 것) */
+      if (kind === 'offi') { const ld = pick.map(r => r.lt && r.lt.date).filter(Boolean).sort().pop(); if (ld) asOf = `${ymd8(ld)} 계약까지(자료 ${ymKo(to)})`; }
     }
     /* 참고 칸(대표 12/19 06:58): 이상 거래를 무조건 빼지 말고, 일반 거래 순위를 먼저 보여 준 뒤 '이런 거래도 있었어요'로 이유와 함께 — 순위·첫 답으로는 쓰지 않음 */
     /* 참고는 순위 끝과 같은 쪽 거래만: 낮은 순이면 일반 1위보다 싼 거래, 높은 순이면 일반 마지막보다 비싼 거래(70억 지분 거래가 '가장 싼' 참고로 나오지 않게) */

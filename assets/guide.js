@@ -2103,6 +2103,9 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     el.querySelector('form').addEventListener('submit', e => { e.preventDefault(); const v = inp.value; inp.value = ''; TYPED = 1; send(v); });
     log.addEventListener('click', e => {
       const b = e.target.closest('[data-qv]'); if (b) { send('', b.dataset.qv, b.textContent); return; }
+      /* '이렇게 이해했어요'의 조건 누르기(대표 12/26 09:38): 입력칸에 '그 조건 말고 '를 넣고 커서를 둠 — 사용자가 바른 값을 적고 [보내기](자동으로 보내지 않음) */
+      const pa = e.target.closest('a[data-paddr]'); if (pa) { try { sessionStorage.setItem('jdj_parcel_q', String(pa.dataset.paddr || '').slice(0, 100)); } catch (x) {} }   // 표의 구분상가 줄 → 개별 부동산 화면(주소는 이 탭 안에만)
+      const fx = e.target.closest('[data-fix]'); if (fx) { inp.value = String(fx.dataset.fix || '').slice(0, 60) + ' 말고 '; try { inp.focus(); const n = inp.value.length; inp.setSelectionRange(n, n); } catch (x) {} return; }
       const a = e.target.closest('a'); if (a && ST && ST.id && /solve\/\?s=/.test(a.getAttribute('href') || '')) { try { sessionStorage.setItem(IN, JSON.stringify({ a: stripA(ST.a), from: ST.from, nf: ST.nf && ST.nf.id ? ST.nf : undefined, t: Date.now() })); } catch (x) {} }
     });
     if (el.querySelector('[data-reset]')) el.querySelector('[data-reset]').addEventListener('click', () => { ST = null; LOG = []; HQS = null; TPEND = null; MPEND = null; LASTSC = null; VPEND = RPEND = SPEND = LPEND = ''; ls.del(CKx); start0(); });

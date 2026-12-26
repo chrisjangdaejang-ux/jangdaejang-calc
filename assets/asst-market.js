@@ -76,7 +76,9 @@
     if (!B || !B.g) return null;
     const ws = toks(text), G = B.g, D = B.d || {}, SD = B.sd || {};
     let sd = null;
-    for (const w of ws) for (const k in SD) if (SD[k].some(n => n === w || (n.length >= 2 && w === n + '시'))) sd = k;
+    /* '경기 광주(시)'의 광주는 경기도 광주시 — 광주광역시(전남광주) 시·도로 덮어쓰지 않음(12/26 시험: '경기 광주시 아파트 시세'가 전남광주 구 고르기로 끝나던 것) */
+    const ggGj = /경기\s*도?\s*광주/.test(String(text || ''));
+    for (const w of ws) for (const k in SD) if (SD[k].some(n => n === w || (n.length >= 2 && w === n + '시')) && !(ggGj && /^광주(시)?$/.test(w))) sd = k;
     const inSd = g => !sd || String(g).slice(0, 2) === sd;
     let codes = [], name = '';
     const used = [];
@@ -118,6 +120,9 @@
     for (const w of ws) for (const k in SD) if (SD[k].some(n => n === w || w === n + '시')) used.push(w);
     /* 구·시가 하나뿐인 시·도(세종)는 시·도 이름만으로 그 지역 — '어느 구(시)를 볼까요?'로 되묻던 것(12/22 '세종시 아파트 전세 시세') */
     if (!codes.length && !amb && sd) { const one = Object.keys(G).filter(g => inSd(g)); if (one.length === 1) return { codes: one, name: G[one[0]], dong: '', sd, amb: null, used }; }
+    /* '광주광역시'·'광주'(전남 말 없이)만 → 광주광역시 다섯 구 묶음(전남광주통합특별시 전체·순천시 등으로 되묻지 않게 — 대표 12/26 09:38) */
+    if (!codes.length && !amb && sd && (SD[sd] || []).indexOf('광주') >= 0 && /광주/.test(String(text || '')) && !/(전남|전라\s*남도|전남\s*광주)/.test(String(text || ''))) {
+      const m = Object.keys(G).filter(g => inSd(g) && /^(동구|서구|남구|북구|광산구)$/.test(G[g])).sort(); if (m.length) return { codes: m, name: '광주광역시', dong: '', sd, amb: null, used }; }
     if (!codes.length && !amb) return sd ? { codes: [], sd, name: (SD[sd] || [])[1] || (SD[sd] || [])[0] || '', sdOnly: 1, used } : null;
     return { codes, name, dong, sd, amb, used };
   }
