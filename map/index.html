@@ -708,7 +708,10 @@ function setFilOpen(v){
   if (pop) pop.classList.toggle('open', FIL_OPEN);
   if (btn) btn.setAttribute('aria-expanded', String(FIL_OPEN));
 }
-let BTY = '';
+/* 상가·건물 칩 셋(구분상가·통건물·공장·창고, #779) — 고른 종류만 지도에 보이게(비우면 셋 다). 주소 ?bty=c|g|f 로 공유·뒤로 가기 유지 */
+let BTY = /^[cgf]$/.test(Q.get('bty') || '') && S.kd === 'bld' ? Q.get('bty') : '';
+/** 이 거래가 고른 상가·건물 종류인지 — c 구분상가·사무실 · g 통건물 · f 공장·창고(엔진 표시 비트 4) */
+const btyOk = d => { const BC = window.JDJ_BMAPC; if (!BTY || !d) return true; const ind = BC && BC.isInd ? BC.isInd(d) : false; return BTY === 'f' ? ind : !ind && d.k === BTY; };
 const UI_KINDS = [
   { id: 'all', t: '전체', tag: '' },
   { id: 'a', t: '아파트', tag: '' },
@@ -732,7 +735,7 @@ function drawKinds(){
   /* 한 줄(휴대폰은 옆으로 밀기): 휴대폰은 [매매·전세·월세] 묶음을 맨 앞에 작게, PC 는 종류 뒤에 — 줄을 더 늘리지 않게 */
   const dl = S.mode === 'price' ? `<span class="dgrp" role="group" aria-label="거래 종류">${dealChips()}</span><span class="ksep" aria-hidden="true"></span>` : '';
   el.innerHTML = dl + UI_KINDS.map(k => {
-      const on = k.bty ? (S.kd === 'bld' && (BTY === k.bty || (!BTY && k.bty === 'c'))) : S.kd === k.id;
+      const on = k.bty ? (S.kd === 'bld' && (!BTY || BTY === k.bty)) : S.kd === k.id;
       return `<button type="button" class="chip kc${on ? ' on' : ''}" data-kd="${k.id}"${k.bty ? ` data-bty="${k.bty}"` : ''} aria-pressed="${on}">${k.tag ? `<i class="ktag" aria-hidden="true">${esc(k.tag)}</i>` : ''}${esc(k.t)}${k.sr ? `<span class="sr-only">${esc(k.sr)}</span>` : ''}</button>`;
     }).join('')
     + (S.mode === 'price' ? `<span class="ksep kp" aria-hidden="true"></span><span class="dgrp kp" role="group" aria-label="거래 종류">${dealChips()}</span>` : '');
@@ -787,7 +790,7 @@ document.addEventListener('pointerdown', e => { if (FIL_OPEN && !e.target.closes
 $('mode').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (!b) return; S.mode = b.dataset.m; if ((S.mode === 'fv' || S.mode === 'jr') && S.kd !== 'all' && S.kd !== 'a') S.kd = 'a'; after(); });
 for (const id of ['krow']) if ($(id)) $(id).addEventListener('click', e => {
   const b = e.target.closest('button[data-kd],button[data-dl]'); if (!b) return;
-  if (b.dataset.kd) { S.kd = b.dataset.kd; BTY = b.dataset.bty || ''; if (S.kd !== 'all' && S.kd !== 'a' && S.mode !== 'price' && S.mode !== 'reg') S.mode = 'price'; if (S.kd === 'bld' || S.kd === 'land') S.dl = 's'; }   // 상가·건물·토지는 매매 거래만 공개돼요
+  if (b.dataset.kd) { const bty0 = BTY; S.kd = b.dataset.kd; BTY = S.kd === 'bld' ? (b.dataset.bty || '') : ''; if (BTY !== bty0) for (const g in BF) if (BF[g] && BF[g].items) bBuild(g); if (S.kd !== 'all' && S.kd !== 'a' && S.mode !== 'price' && S.mode !== 'reg') S.mode = 'price'; if (S.kd === 'bld' || S.kd === 'land') S.dl = 's'; }   // 상가·건물·토지는 매매 거래만 공개돼요
   else S.dl = b.dataset.dl;
   if (KSEL) { KSEL = null; closeSheet(); }
   after();
@@ -1027,7 +1030,7 @@ function kInView(bb){
   const out = []; if (!K || S.mode !== 'price') return out;
   for (const k of ['o', 'v', 'd']) if (K.shows(S.kd, k)) for (const g in KX[k]) { const X = KX[k][g]; if (X.st === 'ok') for (const it of X.items) if (C.inBox(bb, it.lat, it.lng, 0.15) || (it.zone && zoneHits(bb, it))) out.push(it); }
   if (bShow() && K.shows(S.kd, 'bld') && MAP && MAP.zoom() >= 16) for (const g in BF) for (const it of (BF[g].items && BF[g].items.est) || []) if (C.inBox(bb, it.lat, it.lng, 0.05)) out.push(it);   // 통건물 추정 위치(약 100m, 점선) — 확대 16부터
-  if (bShow() && K.shows(S.kd, 'bld') && MAP && MAP.zoom() >= 16) for (const g in CF) for (const it of CF[g].items || []) if (it.lat != null && C.inBox(bb, it.lat, it.lng, 0.05)) out.push(it);   // 구분상가 건물(지번 공개) — 확대 16부터 건물 점
+  if (bShow() && K.shows(S.kd, 'bld') && (!BTY || BTY === 'c') && MAP && MAP.zoom() >= 16) for (const g in CF) for (const it of CF[g].items || []) if (it.lat != null && C.inBox(bb, it.lat, it.lng, 0.05)) out.push(it);   // 구분상가 건물(지번 공개) — 확대 16부터 건물 점
   if (bShow()) { const bp = bPad(bb); for (const g in BF) { const f = BF[g]; if (!f.items) continue; for (const k of ['bld', 'land']) if (K.shows(S.kd, k)) for (const it of f.items[k]) if (C.inBox(bb, it.lat, it.lng, 0.15) || zoneHits(bb, it) || (!it.zr && C.inBox(bb, it.lat, it.lng, bp))) out.push(it); } }   // 상가·건물·토지도 주거 동 요약과 같은 기준(동 반경 zoneHits, #650)
   return out;
 }
@@ -1064,7 +1067,10 @@ function cEnsure(gs){
 function bBuild(g){
   const f = BF[g], rows = bDong(g.slice(0, 2)); if (!f || f.st !== 'ok' || rows === undefined) return;
   const c = GEO && GEO.sgg && GEO.sgg[g], gc = c ? { lng: c[0], lat: c[1] } : null;
-  try { f.items = { bld: zoneRadius(MB.bldItems(f.doc, g, null, rows, gc)), land: zoneRadius(MB.landItems(f.doc, g, rows, gc)), est: MB.estItems ? MB.estItems(f.doc, g) : [] }; } catch (e) { f.items = { bld: [], land: [], est: [] }; }
+  try { const BC = window.JDJ_BMAPC, deals = BTY && BC ? BC.decode(f.doc).filter(btyOk) : null;
+  /* 종류를 골라도 기간 끝은 시·군·구 공개 자료 전체의 마지막 계약일(기간 하나 규칙) */
+  const bdoc = deals && BC.lastDay ? Object.assign({}, f.doc, { toDay: String(BC.lastDay(f.doc) || '') }) : f.doc;
+  f.items = { bld: zoneRadius(MB.bldItems(bdoc, g, deals, rows, gc)), land: zoneRadius(MB.landItems(f.doc, g, rows, gc)), est: MB.estItems ? MB.estItems(f.doc, g).filter(it => btyOk(it.d)) : [] }; } catch (e) { f.items = { bld: [], land: [], est: [] }; }
   if (LT[g] && LT[g].rows && MB.landAttach) MB.landAttach(f.items.land, LT[g].rows);   // 땅: 원자료 받았으면 최근 3개월(적으면 1년) 값   // 동 반경 어림(zoneHits — 주거 동 요약과 같은 기준)
 }
 /* 땅 원자료(tx/land 연도 파일, 거래 한 건씩) — 땅 말풍선·카드 값을 기간 하나 규칙(최근 3개월, 적으면 1년)으로(12/26). 2년치만, 땅을 보여 줄 때·확대 13부터 */
@@ -3273,7 +3279,7 @@ function saveUrl(z){
     S.age ? p.set('ag', S.age) : p.delete('ag'); S.stn ? p.set('sn', '1') : p.delete('sn'); S.hh ? p.set('hh', S.hh) : p.delete('hh'); S.jg ? p.set('jg', S.jg) : p.delete('jg');
     S.bun ? p.set('ly', 'bun') : p.delete('ly'); S.fut ? p.delete('fu') : p.set('fu', '0');
     S.nb ? p.set('nb', '1') : p.delete('nb');
-    S.kd && S.kd !== 'all' ? p.set('kd', S.kd) : p.delete('kd'); S.dl && S.dl !== 's' ? p.set('dl', S.dl) : p.delete('dl');
+    S.kd && S.kd !== 'all' ? p.set('kd', S.kd) : p.delete('kd'); S.kd === 'bld' && BTY ? p.set('bty', BTY) : p.delete('bty'); S.dl && S.dl !== 's' ? p.set('dl', S.dl) : p.delete('dl');
     S.poi === F.on ? p.delete('po') : p.set('po', S.poi ? '1' : '0');
     for (const [k, v, d] of [['ri', REG.ind, 'price'], ['rp', REG.per, '1y'], ['rf', REG.freq, 'm'], ['rs', REG.sd, ''], ['rg', REG.gu, '']]) S.mode === 'reg' && v && v !== d ? p.set(k, v) : p.delete(k);
     S.mode === 'reg' && REG.ind === 'ride' && /^T/.test(PTSEL) ? p.set('st', PTSEL.slice(1)) : p.delete('st');
