@@ -33,6 +33,9 @@ function walk(root, rel, out) {
 /** 주소 → 저장소 안 파일(없으면 null). 화면 파일이 부르는 주소는 그 파일 폴더 기준, JS 가 만드는 주소는 화면 기준이라 몇 곳을 차례로 봄 */
 function resolver(root) {
   const seen = new Map();
+  /* 12/26: JS 가 폴더 변수와 이어 붙이는 주소(V() + 'pdf-lib.min.js?v=…', 'period-core.js?v=2' 목록)는 위 두 기준으로 못 찾음 → assets/ 아래에 같은 파일 이름이 딱 하나면 그 파일 */
+  let byName = null;
+  const nameIndex = () => { if (byName) return byName; byName = new Map(); const go = rel => { let ds = []; try { ds = fs.readdirSync(path.join(root, rel), { withFileTypes: true }); } catch (e) {} for (const d of ds) { const r = rel + '/' + d.name; if (d.isDirectory()) go(r); else byName.set(d.name, byName.has(d.name) ? null : r); } }; go('assets'); return byName; };
   const exists = r => { if (!seen.has(r)) { let ok = false; try { ok = fs.statSync(path.join(root, r)).isFile(); } catch (e) {} seen.set(r, ok); } return seen.get(r); };
   const norm = p => { const parts = []; for (const s of p.split('/')) { if (!s || s === '.') continue; if (s === '..') { if (!parts.length) return null; parts.pop(); } else parts.push(s); } return parts.join('/'); };
   return (fromFile, ref) => {
@@ -44,6 +47,7 @@ function resolver(root) {
       cands.push(norm(ref.replace(/^(\.\.?\/)+/, '')));   // JS 가 화면 기준으로 만드는 주소(assets/… 등)
     }
     for (const c of cands) if (c && exists(c)) return c;
+    if (!ref.includes('/')) { const u = nameIndex().get(ref); if (u) return u; }   // 이름이 같은 파일이 둘 이상이면(null) 손대지 않음
     return null;
   };
 }
@@ -52,7 +56,11 @@ function resolver(root) {
 function plan(root, opt) {
   opt = opt || {};
   const files = opt.files || walk(root, '', []), res = resolver(root), srcs = new Map(), links = new Map();
-  for (const f of files) { const t = fs.readFileSync(path.join(root, f), 'utf8'); if (t.indexOf('?v=') >= 0) srcs.set(f, t); }
+  /* 12/26: html 의 <script src>·<link href> 중 ?v= 가 아예 없는 저장소 파일(assets/agents.js 등 79곳)도 내용 해시를 붙임 — 손으로 번호를 붙이지 않아도 바뀐 파일만 새 주소 */
+  const TAG = /(<(?:script\b[^>]*?\ssrc|link\b[^>]*?\shref)=)(["'])([^"'?#]+\.(?:js|css))\2/g;
+  for (const f of files) { let t = fs.readFileSync(path.join(root, f), 'utf8');
+    if (/\.html$/.test(f)) t = t.replace(TAG, (all, a, q, u) => (/^[a-z]+:|^\/\//i.test(u) || !res(f, u) ? all : a + q + u + '?v=0' + q));
+    if (t.indexOf('?v=') >= 0) srcs.set(f, t); }
   const raw = new Map(), rawH = r => { if (!raw.has(r)) raw.set(r, numHash(fs.readFileSync(path.join(root, r)))); return raw.get(r); };
   /* 번호 = '바꾼 뒤' 내용의 해시: a.js 가 b.js?v= 를 부르고 b 가 바뀌면 a 의 번호도 바뀌어야 옛 a 가 옛 b 를 부르지 않음 → 몇 번 되풀이해 고정점까지 */
   let out = new Map(), H = new Map(), refs = 0, missed = 0;

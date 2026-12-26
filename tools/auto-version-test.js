@@ -67,7 +67,14 @@ const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const S3 = PS.stampSw(tmp, P2.out.get('sw.js'), S1.text);
   check('저장 목록 화면(./page/)이 바뀌면 V +1', S3.v === 'jdj-v986' && !S3.same);
   let ok = true; try { new Function(S3.text.replace(/importScripts\([^)]*\)/g, '0')); } catch (e) { ok = false; } check('새 sw.js 문법', ok);
+  /* 12/26: 변수로 이어 붙인 주소(assets/ 아래 이름이 하나뿐인 파일)·?v= 없는 html script·link 도 해시 */
+  put('assets/vendor/x/pdfz.min.js', 'x1'); put('assets/d.js', "var u = V() + 'pdfz.min.js?v=7'; var w = V() + 'dup.js?v=1';"); put('assets/one/dup.js', 'a'); put('assets/two/dup.js', 'b');
+  put('n/index.html', '<script src="../assets/b.css"></script><script src="../assets/d.js"></script><link rel="stylesheet" href="../assets/b.css"><script src="https://cdn.example/z.js"></script><script src="../assets/none.js"></script>');
+  const P3 = PS.plan(tmp), d3 = P3.out.get('assets/d.js'), n3 = P3.out.get('n/index.html');
+  check('변수로 이어 붙인 주소도 assets/ 아래 이름이 하나뿐이면 해시 · 같은 이름이 둘이면 그대로', /^\d{10}$/.test(num(d3, 'pdfz.min.js')) && /'dup\.js\?v=1'/.test(d3));
+  check('?v= 없는 html script·link(저장소 파일)도 해시 · 바깥 주소·없는 파일은 그대로', /^\d{10}$/.test(num(n3, 'd.js')) && /href="\.\.\/assets\/b\.css\?v=\d{10}"/.test(n3) && /cdn\.example\/z\.js"/.test(n3) && /assets\/none\.js"/.test(n3));
   fs.rmSync(tmp, { recursive: true, force: true });
+  { const PR = PS.plan(ROOT); check('실제 저장소: 해시를 못 붙이는 ?v= 주소 0개', PR.missed === 0, PR.missed); }
 
   /* 실제 저장소 sw.js: 저장 목록·importScripts 의 ?v= 주소가 모두 실제 파일로 찾아짐(못 찾으면 배포 때 번호가 안 바뀜) */
   const RS = PS.resolver(ROOT), swr = read('sw.js'); let miss = [];
