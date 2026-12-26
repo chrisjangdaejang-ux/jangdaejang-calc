@@ -31,6 +31,16 @@ let ok = 0, bad = 0; const check = (n, c, x) => { if (c) ok++; else { bad++; con
     check('하한 1 → 빼고 부름(되묻지 않음)', !g1.miss.length && g1.args.price_min == null && g1.args.price_max === 20000, g1);
     const g2 = HYB.groundArgs('nonres_rank', { kind: 'offi', region: '광주광역시', price_min: 15000, price_max: 20000 }, T0, [], { G });
     check('하한 1억 5천(이번 말 2억 이하) → 통과', !g2.miss.length, g2); }
+  /* 12/26 남은 5건: 땅 질문의 다가구 표 막기 · 평당↔㎡당 단위 바꾸기 · 토지 양도세 규칙 안내 → 매도가별 계산 */
+  const gw3 = calls => ({ cfg: gw.cfg, adapter: gw.adapter, state: gw.state, chat: async (req, cb) => { const results = []; for (const [n, a] of calls) results.push({ tool: n, args: a, r: await cb(n, a) }); return { ok: true, text: '답', results, won: 1, rounds: 1 }; } });
+  const run3 = async (q, calls, turns) => { const o = await HYB.create({ gw: gw3(calls), E }).handle(q, null, { live: true, first: 1, turns: turns || [], users: [], noPre: 1 }).catch(e => ({ err: String(e) })); return (o && o.trace && o.trace.res) || []; };
+  { const r = await run3('평당 30만 원이면 싼 거야?', [['region_lease', { kind: 'house', region: '강원 고성군' }], ['calc_card', { q: '평당 30만 원을 3.3㎡당 30만 원으로 보면 ㎡당 얼마인지 계산해줘' }]], [{ r: 'u', t: '고성 땅 시세 알려줘' }, { r: 'b', t: '강원 고성군 땅(대)…' }, { r: 'u', t: '강원' }]);
+    const rl = r.find(x => x.tool === 'region_lease'), cc = r.find(x => x.tool === 'calc_card');
+    check('땅 질문의 다가구 수익률 표(region_lease house) 막음', rl && rl.r.why === 'wrong_kind', rl && rl.r);
+    check("평당 30만 원 → ㎡당 약 9만 원(계산 카드 없이 값만)", cc && cc.r.ok && /㎡당 약 9만 원/.test(cc.r.value.head) && !cc.r.value.calcView, cc && cc.r); }
+  { const r = await run3('오년 보유하면 양도세는? 이억에 샀어', [['rule_info', { q: '양평 토지 2억에 사서 5년 보유 후 팔면 양도세는?' }]], [{ r: 'u', t: '양평 토지 평당 얼마야?' }, { r: 'b', t: '양평군 땅…' }]);
+    const tt = r.find(x => x.tool === 'transfer_tax' || x.tool === 'rule_info');
+    check('토지 양도세(판 값 모름) → 매도가별 계산 3가지', tt && tt.r && tt.r.value && Array.isArray(tt.r.value.cases) && tt.r.value.cases.length === 3 && tt.r.value.cases[0].salep === 24000, tt && tt.r); }
   console.log(`asst-post-err: ${ok} 통과 · ${bad} 실패`);
   if (bad) process.exit(1);
 })();
