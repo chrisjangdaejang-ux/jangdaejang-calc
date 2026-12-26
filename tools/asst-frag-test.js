@@ -4,9 +4,9 @@
 'use strict';
 const V2 = require('../assets/assistant-v2.js'), HB = require('../assets/assistant-hybrid.js'), B = require('../assets/bjd.json');
 let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console.log('FAIL', m, x !== undefined ? JSON.stringify(x) : ''); } };
-const F = (s, p) => V2.FRAG(s, B, p);
-t(F('가평에.', 1) && F('가평에.', 1).name === '가평군' && /경기도 가평군에서 무엇을 알아볼까요/.test(V2.fragMsg(F('가평에.', 1)).hy.t), "'가평에.' → 경기도 가평군에서 무엇을 알아볼까요?");
-t(V2.fragMsg(F('가평', 0)).hy.quick.some(q => /전원주택/.test(q[0])), '군 지역 되묻기에 전원주택 짓는 비용 단추');
+const F = (s, p) => HB.FRAG(s, B, p);   // FRAG 는 v1 전용(12/26 assistant-hybrid.js 로 옮김)
+t(F('가평에.', 1) && F('가평에.', 1).name === '가평군' && /경기도 가평군에서 무엇을 알아볼까요/.test(HB.fragMsg(F('가평에.', 1)).hy.t), "'가평에.' → 경기도 가평군에서 무엇을 알아볼까요?");
+t(HB.fragMsg(F('가평', 0)).hy.quick.some(q => /전원주택/.test(q[0])), '군 지역 되묻기에 전원주택 짓는 비용 단추');
 t(F('?', 0) && F('?', 0).kind === 'empty', "'?'만 → 되묻기");
 t(F('해운대에서', 1) && F('해운대에서', 1).full === '부산광역시 해운대구', "'해운대에서' → 부산광역시 해운대구");
 t(F('부산', 0) && F('부산', 0).sido, "'부산' → 시·도 되묻기");
@@ -27,7 +27,7 @@ for (const s of ['가평에 전원주택 지을려면', '부산 해운대구 아
   t(!(R3 && R3.msgs && R3.msgs[0] && R3.msgs[0].hy && R3.msgs[0].hy.frag), '비서가 지역을 물은 뒤 지역 답 → 되묻지 않음');
   { let c2 = 0; const H2 = V2.create({ gw: { chat: async () => { c2++; return { ok: true, text: 'x' }; } }, E });
     const R4 = await H2.handle('가평에.', null, { turns });
-    t(R4 && R4.msgs && R4.msgs[0].hy.frag && c2 === 0, 'v2: 가평에. → 되묻기 · AI 호출 0회', R4 && R4.msgs && R4.msgs[0].hy); }
+    t(R4 && R4.msgs && R4.msgs[0].hy.v2 === 1 && !R4.msgs[0].hy.frag && c2 === 1, 'v2: 가평에. → 규칙 되묻기 없이 AI 가 이해(대표 12/26 질문 가로채기 제거 — FRAG 는 AI 장애 때 v1 에서만)', R4 && R4.msgs && R4.msgs[0].hy); }
   console.log(`asst-frag: ${ok} ok, ${bad} fail`);
   if (bad) process.exit(1);
 })();

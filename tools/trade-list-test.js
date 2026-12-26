@@ -45,7 +45,7 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
     L.setSupply('11680', { u: { '역삼동|700|테스트아파트': [[84.97, 112.4, 84.97, 100]], '대치동|1|다른아파트': [[59.9, 84.75, 59.9, 30]] } });
     try {
       const r = L.rowsOf('apt', apt), t = r.find(x => x.date === '20261120'), c = L.cells('apt', t);
-      assert.deepEqual(L.head('apt').slice(2, 6), ['평형 · 전용㎡(평)', '거래가', '평형(공급) 기준 평당', '전용 기준 3.3㎡당']);
+      assert.deepEqual(L.head('apt').slice(2, 6), ['평형 · 전용㎡(평)', '거래가', '평형(공급) 기준 3.3㎡당', '전용 기준 3.3㎡당']);
       assert.equal(t.sup, 112.4);
       assert.equal(c[2], `${Math.round(112.4 / PY)}평형 · 공급 112.4㎡ · 전용 84.97㎡(${P(84.97)}평)`); assert.equal(c[2], '34평형 · 공급 112.4㎡ · 전용 84.97㎡(25.7평)');
       assert.equal(L.pyeong(109.47), '33평형'); assert.equal(L.pyeong(111.52), '34평형'); assert.equal(L.supTxt(109.47), '공급 109.5㎡');   // 정수 반올림(33.11→33, 33.73→34)
@@ -61,14 +61,14 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
       assert.equal(c2[2], '전용 84.5㎡(25.6평)'); assert.equal(c2[4], '-');
       /* 기간별 표: 평형 기준 중간값은 공급면적 확인된 거래로(직거래 포함 — 대표 지시 12/21) */
       const rr = L.filter(r, { name: '테스트' }), st = L.statsTable('apt', rr, { g: '11680' });
-      assert.deepEqual(st.head, ['기간(계약일)', '거래 수', '거래가 중간값', '평형(공급) 기준 평당 중간값', '전용 기준 3.3㎡당 중간값']);
+      assert.deepEqual(st.head, ['기간(계약일)', '거래 수', '거래가 중간값', '평형(공급) 기준 3.3㎡당 중간값', '전용 기준 3.3㎡당 중간값']);
       const y1 = rr.filter(x => x.date >= L.periodFrom('20261120', 12) && x.amt);
       const sw = y1.filter(x => x.sup).map(x => U(x.amt, x.sup)), ew = y1.map(x => U(x.amt, x.area));
       assert.equal(st.rows[3][3], L.won(L.med(sw)) + (sw.length < y1.length ? `\n평형 확인 ${sw.length}건` : ''));   // 1년 줄(맨 아래 — 1개월이 맨 위)
       assert.equal(st.rows[3][4], L.won(L.med(ew)));
       assert(st.note.startsWith(L.PYEONG_SAY));
       const tb = L.table('apt', rr, { g: '11680' });
-      assert(tb.note.startsWith(L.PYEONG_SAY) && tb.note.includes('평형(공급) 기준 평당 중간값') && tb.note.includes('건축물대장'));
+      assert(tb.note.startsWith(L.PYEONG_SAY) && tb.note.includes('평형(공급) 기준 3.3㎡당 중간값') && tb.note.includes('건축물대장'));
       assert.equal(tb.note.split(L.PYEONG_SAY).length - 1, 1);   // 표마다 한 번만
       /* 다른 단지 이름·지번이면 잇지 않음 */
       assert.equal(L.supOf('11680', '역삼동', '701', '테스트아파트', 84.97), null); assert.equal(L.supOf('11650', '역삼동', '700', '테스트아파트', 84.97), null);
@@ -79,9 +79,9 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
     PS.SUPX['11680'] = { u: { '역삼동|700|테스트아파트': [[84.97, 112.4, 84.97, 100]] } };
     try {
       const h = PS.tradesHtml(u, ['202611'], { show: 10 }).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-      assert(h.includes('34평형 공급 112.4㎡ · 전용 84.97㎡(25.7평)')); assert(h.includes('평형은 건축물대장 공급면적 기준이라 분양 때 부르던 평형과 1평 안팎 다를 수 있어요.')); assert(h.includes(`평형 기준 평당 ${U(250000, 112.4).toLocaleString()}만`)); assert(h.includes(`전용 기준 3.3㎡당 ${U(250000, 84.97).toLocaleString()}만`));
+      assert(h.includes('34평형 공급 112.4㎡ · 전용 84.97㎡(25.7평)')); assert(h.includes('평형은 건축물대장 공급면적 기준이라 분양 때 부르던 평형과 1평 안팎 다를 수 있어요.')); const MK = v => { const e = Math.floor(v / 10000), r = v % 10000; return e ? `${e}억${r ? ' ' + r.toLocaleString() + '만' : ''}` : `${r.toLocaleString()}만`; }; assert(h.includes(`평형 기준 3.3㎡당 ${MK(U(250000, 112.4))}`)); assert(h.includes(`전용 기준 3.3㎡당 ${MK(U(250000, 84.97))}`));
       assert(h.includes('전용 84.5㎡') && !h.includes('평형 확인 중'));          // 다른 면적은 짐작하지 않음
-      assert(h.includes('평당가는 보통 평형(공급면적)으로 말해요.'));
+      assert(h.includes('3.3㎡당 가격은 보통 평형(공급면적)으로 말해요.'));
       assert.equal(PS.supAt(u, 84.97), 112.4); assert.equal(PS.supAt(u, 84.9), null);
     } finally { delete PS.SUPX['11680']; }
   });
@@ -197,7 +197,7 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
     const r = await AT.TOOLS.recent_trades.run({ danji: { code: '11680', dong: '역삼동', apt: '테스트아파트', jibun: '700' } }, { loadUnits: async () => [u], M, A, months, dataAt: '2026-12-19' }).catch(e => ({ err: e.message }));
     assert(r && r.ok, JSON.stringify(r).slice(0, 200)); assert(Array.isArray(r.tradeTables) && r.tradeTables.length === 2);
     assert.equal(r.tradeTables[1].rows.length, 5); assert(r.tradeTables[1].cap.includes('84㎡대 아파트'));
-    assert(/^trades\/\?k=apt&g=11680&d=.+&n=.+&a=84-85&from=\d{8}$/.test(r.tradeTables[1].href), r.tradeTables[1].href);
+    assert(/^trades\/\?k=apt&g=11680&d=.+&n=.+&a=84-85&from=\d{8}(&to=\d{8})?$/.test(r.tradeTables[1].href), r.tradeTables[1].href);
   });
   await check('공용 전체 목록 화면: 같은 모듈·거르기 칸·50건씩·휴대폰 카드형·비서 주소 직접 링크 없음', () => {
     const f = fs.readFileSync(path.join(__dirname, '../trades/index.html'), 'utf8');
@@ -229,6 +229,20 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
     const h = win.JDJ_GUIDE._miniCard({ head: '테스트아파트 시세', trades: G }, [], null);
     assert(h.includes('기간별 거래 수')); assert(h.includes('최근 계약 5건')); assert(h.includes('/jangdaejang-calc/trades/?k=apt&amp;g=11680')); assert(h.includes('전용 기준 3.3㎡당'));
     assert(!win.JDJ_GUIDE._miniCard({ head: 'x' }, [], null).includes('hy-trades'));
+  });
+  await check('지분 거래: 토지 면적·통건물 대지 3.3㎡당에는 넣고, 총액·구분상가 전용에서는 뺌(bldmap-core unitRows 와 같은 규칙)', () => {
+    const BC = require('../assets/bldmap-core.js');
+    const mk = (amt, area, land, share) => ({ date: '20261101', dong: '역삼동', amt, area, land, share: share ? 1 : 0, direct: 0 });
+    const R = [mk(100000, 100, 50), mk(120000, 110, 60), mk(90000, 80, 40), mk(30000, 50, 15, 1), mk(20000, 40, 10, 1)];
+    const land = L.summary('land', R), bldg = L.summary('bldg', R), comm = L.summary('comm', R);
+    assert.equal(land.mn, 3); assert.equal(land.un, 5); assert.equal(land.ush, 2);
+    assert.equal(land.umed, L.med(R.map(r => L.unit(r.amt, r.area))));
+    assert.equal(bldg.lun, 5); assert.equal(bldg.lush, 2); assert.equal(bldg.un, 3);
+    assert.equal(comm.un, 3); assert.equal(comm.ush, 0);
+    assert.equal(land.med, L.med([100000, 120000, 90000]));
+    /* 지도 쪽 규칙과 일치: 통건물 대지는 지분 포함, 연면적·구분상가는 제외 */
+    assert.equal(BC.shareInUnit('g', 'l'), true); assert.equal(BC.shareInUnit('g', 'b'), false); assert.equal(BC.shareInUnit('c', 'l'), false);
+    assert.equal(BC.fewNote(4), '4건 기준이라 참고용이에요'); assert.equal(BC.fewNote(5), '');
   });
   console.log(fails.length ? `trade-list 시험: ${n}개 통과, ${fails.length}개 실패` : `trade-list 시험: ${n}개 모두 통과`);
   if (fails.length) process.exit(1);

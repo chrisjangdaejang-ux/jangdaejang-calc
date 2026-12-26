@@ -905,7 +905,7 @@ function reasons(x){
     r.push([x.ch>=0.08?'c':'', '최근 6개월: '+PL.momText(x.ch,GLS), EVK(x,'mom')]);
   }
   if (Math.abs(x.rel)>=0.05){
-    r.push(['', x.rel>0 ? `이 단지 평당가는 ${sggName(x.code)} 평균보다 ${Math.round(x.rel*100)}% 낮아요 — ${sggName(x.code)} 안에서 가격 부담이 적은 편이에요` : `이 단지 평당가는 ${sggName(x.code)} 평균보다 ${Math.round(-x.rel*100)}% 높아요 — ${sggName(x.code)} 안에서 선호가 높은 단지예요`, EVK(x,'rel')]);
+    r.push(['', x.rel>0 ? `이 단지 3.3㎡당 가격은 ${sggName(x.code)} 평균보다 ${Math.round(x.rel*100)}% 낮아요 — ${sggName(x.code)} 안에서 가격 부담이 적은 편이에요` : `이 단지 3.3㎡당 가격은 ${sggName(x.code)} 평균보다 ${Math.round(-x.rel*100)}% 높아요 — ${sggName(x.code)} 안에서 선호가 높은 단지예요`, EVK(x,'rel')]);
   }
   if (x.c.capital && x.P>140000 && x.P<=150000) r.push(['c', '이 단지는 15억 바로 아래예요 — 15억을 넘으면 대출 한도가 6억 → 4억으로 줄어요']);
   if (x.nd.loan.by==='DSR') r.push(['c', '소득(DSR)이 대출 한도를 결정 — 금리 유형에 따라 한도가 달라져요']);
@@ -1378,7 +1378,7 @@ async function render(){
   if (withNotes.length){
     h += withNotes.map(code=>{
       const n=noteOf(code), s=IX.sgg[code], ch=s?change6(s.s):null;
-      return `<div class="region"><h4>${esc(sggName(code))}<small>${isReg(code)?'규제지역 · 토지거래허가구역':'비규제지역'}${ch!==null?` · 지역 평당가 6개월 ${(ch*100>=0?'+':'')+(ch*100).toFixed(1)}%`:''}</small></h4>
+      return `<div class="region"><h4>${esc(sggName(code))}<small>${isReg(code)?'규제지역 · 토지거래허가구역':'비규제지역'}${ch!==null?` · 지역 3.3㎡당 가격 6개월 ${(ch*100>=0?'+':'')+(ch*100).toFixed(1)}%`:''}</small></h4>
         <ul>${(n.t||[]).map(t=>`<li><b>교통</b> ${esc(t)}</li>`).join('')}${(n.d||[]).map(t=>`<li><b>개발</b> ${esc(t)}</li>`).join('')}</ul></div>`;
     }).join('');
   } else {

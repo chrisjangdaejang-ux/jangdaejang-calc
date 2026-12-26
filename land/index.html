@@ -33,7 +33,7 @@ h1{font-size:clamp(27px,6.4vw,40px);margin:6px 0 8px}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--gray);border-radius:14px;padding:5px}
 .tabs button{font:inherit;font-size:16px;font-weight:700;border:0;background:transparent;color:var(--sub2);min-height:50px;border-radius:10px;cursor:pointer;word-break:keep-all}
 .tabs button.on{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(0,0,0,.08)}
-.form{border:1px solid #D4D1F5;background:#F5F8FF;border-radius:16px;padding:14px}
+.form{border:1px solid var(--brand-line,#B8DDD0);background:var(--brand-soft,#E5F5EF);border-radius:16px;padding:14px}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media(max-width:640px){.grid3,.grid2{grid-template-columns:1fr}}
@@ -41,7 +41,7 @@ h1{font-size:clamp(27px,6.4vw,40px);margin:6px 0 8px}
 .form input,.form select{width:100%;font:inherit;font-size:16px;min-height:48px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--text);min-width:0;box-sizing:border-box}
 .form .hint{font-size:13px;color:var(--sub2);margin:4px 0 10px;line-height:1.5}
 .form .opt{font-size:12.5px;font-weight:700;color:var(--sub2);background:var(--gray);border-radius:5px;padding:1px 6px;margin-left:4px}
-.form .sep{border:0;border-top:1px dashed #D4D1F5;margin:6px 0 12px}
+.form .sep{border:0;border-top:1px dashed var(--brand-line,#B8DDD0);margin:6px 0 12px}
 .srch{display:flex;gap:8px}.srch input{flex:1}.srch .btn{flex:none;min-height:48px}
 .unit{display:flex;gap:6px}.unit input{flex:1}.unit select{flex:none;width:84px}
 .readout{font-size:13.5px;color:var(--blue);font-weight:700;min-height:1em;margin-top:4px}
@@ -66,12 +66,12 @@ h1{font-size:clamp(27px,6.4vw,40px);margin:6px 0 8px}
 .sum{background:var(--text);color:#fff;border-radius:16px;padding:16px;margin:12px 0}
 .sum b{font-size:20px}.sum p{margin:6px 0 0;font-size:15px;line-height:1.65;color:#D1D6DB}
 .where{font-size:14px;color:var(--sub2);margin:0 0 4px}
-.lmap{margin:0 0 10px;font-size:15px;font-weight:700}.lmap a{display:inline-flex;align-items:center;min-height:44px;color:#4338CA;text-decoration:none}
+.lmap{margin:0 0 10px;font-size:15px;font-weight:700}.lmap a{display:inline-flex;align-items:center;min-height:44px;color:var(--brand-strong,#096F55);text-decoration:none}
 .vt{font-size:14px;font-weight:800;margin:12px 0 0!important;color:var(--text)}
 .chart{margin:10px 0 2px}
 .chart svg{width:100%;height:190px;display:block}
 .chart .gl{stroke:#E5E8EB;stroke-width:1}.chart .ax{font-size:11px;fill:#6B7684}
-.chart .bn{fill:#C9CEF5}.chart .bh{fill:#4338CA}
+.chart .bn{fill:var(--brand-line,#B8DDD0)}.chart .bh{fill:var(--brand,#087F60)}
 .chart-hd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
 .lg{font-size:13px;color:var(--sub2);display:flex;gap:12px}.lg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .seg2{display:inline-flex;background:var(--gray);border-radius:10px;padding:3px}
@@ -106,7 +106,7 @@ body.rtop #app>h1,body.rtop #app>.lead,body.rtop #app>.tabs,body.rtop #inBox{dis
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="../" aria-label="홈"><svg class="bi" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#4338CA"/><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="59" r="6" fill="#4338CA"/><path d="M46.5 62 L44 74 H56 L53.5 62 Z" fill="#4338CA"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg><span data-site-name></span></a>
+  <a class="brand" href="../" aria-label="홈"><svg class="bi" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="var(--brand,#087F60)"/><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="59" r="6" fill="var(--brand,#087F60)"/><path d="M46.5 62 L44 74 H56 L53.5 62 Z" fill="var(--brand,#087F60)"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg><span data-site-name></span></a>
   <div class="badge plain">땅 위험 신호 체크</div>
 </header>
 
@@ -180,7 +180,7 @@ body.rtop #app>h1,body.rtop #app>.lead,body.rtop #app>.tabs,body.rtop #inBox{dis
     </div>
     <div class="sig" id="sigPub">
       <h3>공시지가 <span class="lv n">직접 확인</span></h3>
-      <p>정부가 매년 정하는 이 땅의 ㎡당 가격(개별공시지가)은 부동산 공시가격 알리미에서 주소로 찾을 수 있어요. 공시지가는 보통 시세보다 낮게 정해져서 공시지가보다 비싼 것 자체는 흔해요. 위의 주변 실거래 비교와 함께 보세요.</p>
+      <p>정부가 매년 정하는 이 땅의 ㎡당 가격(개별공시지가 — 공식 기준은 ㎡당, 3.3㎡당은 × 3.3058)은 부동산 공시가격 알리미에서 주소로 찾을 수 있어요. 공시지가는 보통 시세보다 낮게 정해져서 공시지가보다 비싼 것 자체는 흔해요. 위의 주변 실거래 비교와 함께 보세요.</p>
       <a class="lnk" href="https://www.realtyprice.kr/" target="_blank" rel="noopener">부동산 공시가격 알리미 열기 ↗</a>
     </div>
     <p class="disc" id="srcLine"></p>
@@ -310,7 +310,7 @@ body.rtop #app>h1,body.rtop #app>.lead,body.rtop #app>.tabs,body.rtop #inBox{dis
   function chartHtml(d, emd) {
     var rows = view === 'm' ? L.monthBars(d, emd, 36) : L.yearBars(d, emd);
     var tot = rows.reduce(function (a, r) { return a + r.n; }, 0);
-    return '<div class="chart-hd"><div class="lg"><span><i style="background:#4338CA"></i>지분거래</span><span><i style="background:#C9CEF5"></i>일반 거래</span></div>'
+    return '<div class="chart-hd"><div class="lg"><span><i style="background:var(--brand,#087F60)"></i>지분거래</span><span><i style="background:var(--brand-line,#B8DDD0)"></i>일반 거래</span></div>'
       + '<div class="seg2" role="group" aria-label="그래프 기간"><button type="button" data-v="m" class="' + (view === 'm' ? 'on' : '') + '" aria-pressed="' + (view === 'm') + '">최근 3년(월별)</button><button type="button" data-v="y" class="' + (view === 'y' ? 'on' : '') + '" aria-pressed="' + (view === 'y') + '">전체(연도별)</button></div></div>'
       + (tot ? '<div class="chart">' + L.barsSvg(rows, { label: emd + ' 토지 거래 건수 막대 그래프' }) + '</div>' : '<p class="na">이 기간에는 거래가 없어요.</p>')
       + '<p class="sub">' + emd + ' 토지 거래 건수(해제 거래 제외). ' + (view === 'y' && rows.length && rows[rows.length - 1].mo < 12 ? rows[rows.length - 1].t + '년은 ' + rows[rows.length - 1].mo + '개월만 셌어요. ' : '') + '가장 최근 1~2달은 신고가 다 들어오지 않았을 수 있어요(계약 후 30일 안에 신고).</p>';
@@ -350,10 +350,10 @@ body.rtop #app>h1,body.rtop #app>.lead,body.rtop #app>.tabs,body.rtop #inBox{dis
     return T.lv;
   }
   function jimokTable(d, emd, me) {
-    var e = d.e[emd], pj = (e && e.pj) || {}, ks = Object.keys(pj).filter(function (k) { return pj[k][0] + pj[k][5] >= 3; }).slice(0, 8);
+    var e = d.e[emd], pj = (e && e.pj) || {}, ks = Object.keys(pj).filter(function (k) { return L.pjN(d, pj[k]).all >= 3; }).slice(0, 8), v2 = (d.pjv || 0) >= 2;
     if (!ks.length) return '';
-    return '<table class="jt"><thead><tr><th>지목</th><th>일반 거래</th><th>㎡당 가운데값</th><th>지분 거래</th></tr></thead><tbody>'
-      + ks.map(function (k) { var a = pj[k]; return '<tr' + (k === me ? ' class="me"' : '') + '><td>' + esc(k) + '</td><td>' + a[0] + '건</td><td>' + (a[2] != null ? L.won(a[2]) : '<span class="na">자료 부족</span>') + '</td><td>' + a[5] + '건</td></tr>'; }).join('')
+    return '<table class="jt"><thead><tr><th>지목</th><th>' + (v2 ? '거래(지분 포함)' : '일반 거래') + '</th><th>3.3㎡당 가운데값</th><th>' + (v2 ? '그중 지분' : '지분 거래') + '</th></tr></thead><tbody>'
+      + ks.map(function (k) { var a = pj[k]; return '<tr' + (k === me ? ' class="me"' : '') + '><td>' + esc(k) + '</td><td>' + a[0] + '건</td><td>' + (a[2] != null ? L.won(a[2] * L.PY) : '<span class="na">자료 부족</span>') + '</td><td>' + a[5] + '건</td></tr>'; }).join('')
       + '</tbody></table>';
   }
   function renderPrice(d, emd) {
@@ -362,16 +362,16 @@ body.rtop #app>h1,body.rtop #app>.lead,body.rtop #app>.tabs,body.rtop #inBox{dis
     var period = L.span(d.pfrom, d.to), body = '', lv = 'n', badge = null;
     if (jm && P.scope) {
       var st = P.st, where = P.scope === 'emd' ? esc(emd) : esc(d.n) + ' 전체';
-      body += '<p>' + period + ' ' + where + ' <b>' + esc(jm) + '</b> 일반 거래(지분거래 제외) ' + st[0].toLocaleString('ko-KR') + '건 — 가운데값 <b>' + L.perM2(st[2]) + '</b>. '
-        + '가운데 절반은 ㎡당 ' + L.won(st[1]) + '~' + L.won(st[3]) + '에 거래됐어요.</p>';
-      if (P.scope === 'sgg') body += '<p class="sub">' + esc(emd) + '의 같은 지목 일반 거래는 ' + (P.emdN || 0) + '건뿐이라 ' + esc(d.n) + ' 전체로 비교했어요.</p>';
-      if (st[6] != null) body += '<p class="sub">같은 기간 ' + esc(jm) + ' 지분거래: ' + st[5].toLocaleString('ko-KR') + '건, ㎡당 가운데값 ' + L.won(st[6]) + '.</p>';
+      body += '<p>' + period + ' ' + where + ' <b>' + esc(jm) + '</b> ' + L.pjSay(d, st) + ' — 가운데값 <b>' + L.perM2(st[2]) + '</b>. '
+        + '가운데 절반은 3.3㎡당 ' + L.won(st[1] * L.PY) + '~' + L.won(st[3] * L.PY) + '에 거래됐어요.</p>';
+      if (P.scope === 'sgg') body += '<p class="sub">' + esc(emd) + '의 같은 지목 ' + ((d.pjv || 0) >= 2 ? '거래' : '일반 거래') + '는 ' + (P.emdN || 0) + '건뿐이라 ' + esc(d.n) + ' 전체로 비교했어요.</p>';
+      if (st[6] != null) body += '<p class="sub">같은 기간 ' + esc(jm) + ' 지분거래' + ((d.pjv || 0) >= 2 ? '만 보면' : '') + ': ' + st[5].toLocaleString('ko-KR') + '건, 3.3㎡당 가운데값 ' + L.won(st[6] * L.PY) + '.</p>';
       var c = L.compare(st, per);
       if (c) {
         lv = c.lv;
         var posTxt = c.pos === 'p90' ? '주변 일반 거래 10건 중 9건보다 비싸요.' : c.pos === 'p75' ? '주변 일반 거래 4건 중 3건보다 비싸요.' : c.pos === 'mid' ? '주변 일반 거래의 가운데 절반 범위 안이에요.' : '주변 일반 거래 4건 중 3건보다 싸요.';
-        body = '<div class="vs"><div class="me"><small>제시받은 가격</small><b>' + L.won(c.per) + '</b><span>㎡당 · 평당 ' + L.won(c.per * L.PY) + '</span></div>'
-          + '<div><small>주변 ' + esc(jm) + ' 가운데값</small><b>' + L.won(st[2]) + '</b><span>㎡당 · ' + st[0] + '건</span></div></div>'
+        body = '<div class="vs"><div class="me"><small>제시받은 가격</small><b>' + L.won(c.per * L.PY) + '</b><span>3.3㎡당 · ㎡당 ' + L.won(c.per) + '</span></div>'
+          + '<div><small>주변 ' + esc(jm) + ' 가운데값</small><b>' + L.won(st[2] * L.PY) + '</b><span>3.3㎡당 · ' + st[0] + '건</span></div></div>'
           + '<p>제시받은 가격은 주변 실제 거래 가운데값의 <span class="big">' + L.times(c.mult) + '</span>예요. ' + posTxt + '</p>' + body;
       } else if (price || area) body += '<p class="sub">금액과 면적을 모두 넣으면 제시받은 가격과 비교해 드려요.</p>';
       else badge = '비교할 가격 없음';

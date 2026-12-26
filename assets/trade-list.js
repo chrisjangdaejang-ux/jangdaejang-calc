@@ -5,6 +5,10 @@
    쓰는 곳: 내 비서 답(assistant-tools recent_trades · assistant-hybrid 자동 덧붙임) · 공용 전체 목록 화면 trades/ · 단위 시험 tools/trade-list-test.js */
 (function (root) {
   'use strict';
+  /** 지분 거래를 면적당 가운데값에 넣는 칸(국토교통부 원자료에서 지분 거래 면적이 '산 몫'인 칸) — bldmap-core shareInUnit 과 같음 */
+  const SHARE_UNIT = { land: { area: 1 }, bldg: { land: 1 }, indu: { land: 1 } };
+  /** 가운데값 건수가 적을 때 알림 — bldmap-core fewNote 와 같은 기준(5건 미만) */
+  const fewSay = n => n > 0 && n < 5 ? ` · ${n}건 기준이라 참고용이에요` : '';
   const HIDEJ = { house: 1, hrent: 1, bldg: 1, indu: 1, land: 1 };   // 지번을 보여 주지 않는 종류(가린 지번) — 구분상가(comm)는 국토교통부가 지번을 공개해서 보여 줘요(대표 12/26 05:02)
   const PY = 3.305785;
   const LATEST = 5;                  // 답에 바로 보이는 최근 계약 수(대표 12/20 10:0x 추가 지시 — 3건 → 5건)
@@ -25,10 +29,10 @@
     hrent: { t: '단독·다가구 전월세', basis: '연면적', rent: 1, file: g => 'house/' + g, cap: 30, tx: 'hrent' }
   };
   /* ---------- 평형(공급면적) — 대표 2026-12-20 13:12: "아파트·주택 평당가는 보통 평형(공급면적)으로 말하니 평형을 전용면적 앞에 쓰고,
-     평당가는 평형 기준·전용 기준 둘 다". 공급면적은 엔진이 건축물대장(전용 + 주거공용: 계단·복도·승강기·홀·벽체)에서 계산해 공개한
+     3.3㎡당 가격은 평형 기준·전용 기준 둘 다". 공급면적은 엔진이 건축물대장(전용 + 주거공용: 계단·복도·승강기·홀·벽체)에서 계산해 공개한
      supply/{구}.json 값 그대로 — 거래 전용면적이 대장 타입과 이어진 것만. 없으면 '전용 ○㎡'만(일정 비율로 짐작하지 않음 · 12/25 점검 #654-9 — 줄마다 '평형 확인 중'이 반복돼 덜 만든 화면처럼 보이던 것). */
   const SUP = {};                      // 구 코드 → { u: {'동|지번|이름': [[거래 전용, 공급, 대장 전용, 호 수]]}, at, note }
-  const PYEONG_SAY = '평당가는 보통 평형(공급면적)으로 말해요. 같은 집이라도 전용면적으로 나누면 더 높게 나와요.';
+  const PYEONG_SAY = '3.3㎡당 가격은 보통 평형(공급면적)으로 말해요. 같은 집이라도 전용면적으로 나누면 더 높게 나와요.';
   const SUP_SRC = '평형은 건축물대장 공급면적 기준이라 분양 때 부르던 평형과 1평 안팎 다를 수 있어요.';   // 대표 승인 문구(12/20)
   function setSupply(g, j) { if (/^\d{5}$/.test(String(g || ''))) SUP[g] = j && typeof j === 'object' && j.u && typeof j.u === 'object' ? j : { u: {} }; return SUP[g]; }
   const SUPP = {};
@@ -90,6 +94,17 @@
     rec = rec || (u && REC[String(u[0])]);
     const add = u ? recentOf(rec, u[1], String(u[8] == null ? '' : u[8]), u[2], u[3], toMonth) : [];
     return add.length ? add.concat(base).sort((x, y) => y[0] - x[0] || y[3] - x[3]) : base;
+  }
+  /** 단지 한 평형의 '최근 3개월' = 공개 자료 마지막 계약일(이번 달 신고 중 계약 포함)부터 거꾸로 3개월 실제 계약(메인 12/26 결정 — 1년과 같은 원칙, 지도·내 집·AI·거래 목록 공통).
+      → { from, to('YYYYMMDD'), n, med(만 원, 지분 아닌 거래 전부·직거래 포함), last:{date,amt,floor} } | null */
+  function recent3(u, rec, toMonth, dataEnd) {
+    rec = rec || (u && REC[String(u[0])]);
+    const R = tradesWithRecent(u, toMonth, rec).filter(t => Array.isArray(t) && +t[3] > 0 && /^\d{8}$/.test(String(t[0])));
+    if (!R.length) return null;
+    /* 끝 날 = 공개 자료 마지막 계약일(구 전체 — 신고 중 파일 last·시세 파일 끝 달 말일 중 늦은 날). 이 단지 마지막 거래일이 아님(몇 달 전 거래를 '최근 3개월'로 부르지 않게) */
+    const own = Math.max(...R.map(t => +t[0])), endM = toMonth && /^\d{6}$/.test(String(toMonth)) ? +(String(toMonth) + String(new Date(Date.UTC(+String(toMonth).slice(0, 4), +String(toMonth).slice(4, 6), 0)).getUTCDate()).padStart(2, '0')) : 0;
+    const to = String(Math.max(own, +(dataEnd || 0) || 0, rec && /^\d{8}$/.test(String(rec.last || '')) ? +rec.last : 0, endM)), from = periodFrom(to, 3), inP = R.filter(t => String(t[0]) >= from && String(t[0]) <= to), top = R.slice().sort((x, y) => y[0] - x[0])[0];
+    return { from, to, n: inP.length, med: inP.length ? med(inP.map(t => +t[3])) : null, last: { date: String(top[0]), amt: +top[3], floor: top[2] } };
   }
   /** 신고 중인 달 안내 — rows.pend('YYYYMM')가 있으면 */
   const pendSay = ym => /^\d{6}$/.test(String(ym || '')) ? `${+String(ym).slice(4, 6)}월 계약은 아직 신고 기간(계약 뒤 30일)이라 앞으로 더 들어올 수 있어요.` : '';
@@ -206,9 +221,13 @@
       const j = rows.filter(r => r.mon === 0 && r.dep > 0), w = rows.filter(r => r.mon > 0);
       return { n: rows.length, jn: j.length, jmed: med(j.map(r => r.dep)), wn: w.length, wdep: med(w.map(r => r.dep)), wmon: med(w.map(r => r.mon)), from: rows.length ? rows[rows.length - 1].date : '', to: rows.length ? rows[0].date : '', latest: rows.slice(0, LATEST) };
     }
-    const ok = rows.filter(r => r.amt && !r.share), u = ok.map(r => unit(r.amt, r.area)).filter(Boolean), lu = ok.map(r => unit(r.amt, r.land)).filter(Boolean);
+    /* 면적당 가운데값에 지분 거래 넣기(대표 12/26 08:18) — 지분 거래 면적이 산 몫인 칸만: 토지 면적·통건물/공장 대지면적(bldmap-core shareInUnit 과 같은 규칙). 총액 가운데값은 늘 지분 뺌 */
+    const SU = SHARE_UNIT[kind] || {}, ok = rows.filter(r => r.amt && !r.share);
+    const ua = rows.filter(r => r.amt && (!r.share || SU.area)), ul = rows.filter(r => r.amt && (!r.share || SU.land));
+    const u = ua.map(r => unit(r.amt, r.area)).filter(Boolean), lu = ul.map(r => unit(r.amt, r.land)).filter(Boolean);
+    const un = ua.filter(r => unit(r.amt, r.area)).length, lun = ul.filter(r => unit(r.amt, r.land)).length, ush = ua.filter(r => r.share && unit(r.amt, r.area)).length, lush = ul.filter(r => r.share && unit(r.amt, r.land)).length;
     const su = K.sup ? ok.map(r => unit(r.amt, r.sup)).filter(Boolean) : [];   // 평형(공급) 기준 — 공급면적이 확인된 거래만
-    return { n: rows.length, mn: ok.length, med: med(ok.map(r => r.amt)), umed: med(u), lumed: K.land ? med(lu) : null, smed: K.sup ? med(su) : null, sn: su.length, nd: rows.filter(r => r.direct === 1).length, ndm: ok.filter(r => r.direct === 1).length,   /* ndm = 중간값에 쓴 거래(지분 뺌) 중 직거래 — '3건(직거래 30건 포함)'처럼 기준 건수보다 큰 수가 붙던 것(12/26 값 일치 점검, 개포동 토지) */
+    return { n: rows.length, mn: ok.length, med: med(ok.map(r => r.amt)), umed: med(u), lumed: K.land ? med(lu) : null, un, lun, ush, lush, smed: K.sup ? med(su) : null, sn: su.length, nd: rows.filter(r => r.direct === 1).length, ndm: ok.filter(r => r.direct === 1).length,   /* ndm = 중간값에 쓴 거래(지분 뺌) 중 직거래 — '3건(직거래 30건 포함)'처럼 기준 건수보다 큰 수가 붙던 것(12/26 값 일치 점검, 개포동 토지) */
       from: rows.length ? rows[rows.length - 1].date : '', to: rows.length ? rows[0].date : '', latest: rows.slice(0, LATEST) };
   }
 
@@ -225,7 +244,10 @@
     if (kind === 'land') return { date: String(t[0]), dong: t[1], jibun: String(t[2] || ''), sub: t[3] || '', zone: t[4] || '', name: '', area: pos(t[5]), amt: pos(t[6]), direct: (+t[7] & 1) ? 1 : 0, share: (+t[7] & 2) ? 1 : 0 };
     return null;
   }
-  async function gunzipJson(buf) {
+  /* 건물 이름 괄호 속 사람 이름 숨기기(assets/nm-tidy.js — 모든 화면 같은 함수). 연도 묶음(gz)은 Response.json 을 거치지 않아 여기서 정리 */
+  const NMT = () => (typeof window !== 'undefined' && window.JDJ_NMT) || (typeof require === 'function' ? (() => { try { return require('./nm-tidy.js'); } catch (e) { return null; } })() : null);
+  async function gunzipJson(buf) { const j = await gunzipRaw(buf), T = NMT(); return T ? T.tidyDoc(j) : j; }
+  async function gunzipRaw(buf) {
     const u = new Uint8Array(buf);
     if (u[0] === 0x1f && u[1] === 0x8b) {
       if (typeof DecompressionStream === 'function') { const st = new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip')); return JSON.parse(await new Response(st).text()); }
@@ -319,7 +341,7 @@
     if (kind === 'house' || kind === 'bldg' || kind === 'indu') return ['계약일', '동·유형', '대지면적㎡(평)', '연면적㎡(평)', '거래가', '대지 3.3㎡당', '연면적 3.3㎡당(참고)', '거래 구분'];
     if (kind === 'land') return ['계약일', '읍·면·동·지번·지목', '토지면적㎡(평)', '거래가', '3.3㎡당', '용도지역', '거래 구분'];   // 대표 12/20 10:34: 단독·다가구·건물은 땅(대지면적) 기준이 먼저, 연면적은 참고
     if (kind === 'villa') return ['계약일', '건물·동·층', '전용㎡(평)', '거래가', '전용 3.3㎡당', '대지권 3.3㎡당', '거래 구분'];
-    if (K.sup) return ['계약일', '단지·동·층', '평형 · 전용㎡(평)', '거래가', '평형(공급) 기준 평당', '전용 기준 3.3㎡당', '거래 구분'];   // 대표 12/20 13:12: 평형 먼저, 평당가 두 기준
+    if (K.sup) return ['계약일', '단지·동·층', '평형 · 전용㎡(평)', '거래가', '평형(공급) 기준 3.3㎡당', '전용 기준 3.3㎡당', '거래 구분'];   // 대표 12/20 13:12: 평형 먼저, 3.3㎡당 가격 두 기준
     return ['계약일', kind === 'comm' ? '동·용도·층' : '단지·건물·동·층', '전용㎡(평)', '거래가', '전용 3.3㎡당', '거래 구분'];
   }
   const gubun = r => [r.direct === 1 ? '직거래' : r.direct === 0 ? '중개거래' : '', r.share ? '지분' : '', r.sub && /입주권|분양권/.test(r.sub) ? r.sub : ''].filter(Boolean).join(' · ') || '미확인';
@@ -369,7 +391,7 @@
     const K = KINDS[kind] || {}, to = ymd(q.to) || (rows[0] && rows[0].date) || '', scope = [q.gu, q.dong, q.name].filter(Boolean).join(' ');
     const H = K.rent ? ['기간(계약일)', '계약 수', '전세 보증금 중간값', '월세 중간값(보증금·월세)']
       : K.landFirst ? ['기간(계약일)', '거래 수', '거래가 중간값', `${K.land} 3.3㎡당 중간값`, `${K.basis} 3.3㎡당 중간값(참고)`]
-      : K.sup ? ['기간(계약일)', '거래 수', '거래가 중간값', '평형(공급) 기준 평당 중간값', '전용 기준 3.3㎡당 중간값']
+      : K.sup ? ['기간(계약일)', '거래 수', '거래가 중간값', '평형(공급) 기준 3.3㎡당 중간값', '전용 기준 3.3㎡당 중간값']
       : ['기간(계약일)', '거래 수', '거래가 중간값', `${K.basis} 3.3㎡당 중간값`].concat(K.land ? [`${K.land} 3.3㎡당 중간값`] : []);
     const fm = Math.round(+q.months) || 0, focus = fm >= 1 && fm <= 120 ? fm : 0;
     const base = PERIODS.map(p => p[0]);
@@ -395,7 +417,13 @@
     const place = q.gu && !q.name ? [q.gu, q.dong].filter(Boolean).join(' ') : '';   // 구 이름이 있는 지역 답만(단지 하나 답은 단지 화면 단추가 따로)
     const opts = place && q.pick !== false ? [3, 12, 36, 6, 1, 24].filter(m => m !== focus).slice(0, 3).map(m => [`^q:${place} ${K.t} ${pLabel(m)} 거래`, pLabel(m)]) : [];
     const sayNote = to ? `${K.sup ? PYEONG_SAY + ' ' : ''}공개 자료에 들어온 가장 최근 계약일(${dateLong(to)})까지 센 값이에요.${rows.pend ? ' ' + pendSay(rows.pend) : ''}${rows.capped ? ` 이 종류는 공개 목록에 구 전체 최근 ${K.cap}건(${dateKo(rows.capped)} 이후)만 있어 그보다 긴 기간은 건수를 다 세지 못해요.` : ''} 중간값은 직거래까지 모든 거래로 냈고${rows.some(r => r.share) ? '(지분 거래만 뺌)' : ''}, 신고가 늦게 들어오면 최근 1개월 건수는 늘어날 수 있어요.` : '이 조건으로 공개 자료에서 확인된 계약이 없어요.';
-    return { kind, cap: `${scope ? scope + ' · ' : ''}${K.t} 기간별 거래 수·중간값`, head: H, rows: to ? out : [], months: ms,
+    /* 1년 전 같은 3개월과 비교(12/26 연속 대화 '노형동 아파트 … 1년 전이랑 비교하면?'에 1년 중간값만 답하던 것) — 표에는 넣지 않고 AI 에게만(같은 자료·같은 중간값 계산) */
+    let yoy = null;
+    if (to && !K.rent) { const f3 = periodFrom(to, 3), f15 = periodFrom(to, 15), f12 = periodFrom(to, 12), e12 = (() => { const d = new Date(Date.UTC(+f12.slice(0, 4), +f12.slice(4, 6) - 1, +f12.slice(6))); d.setUTCDate(d.getUTCDate() - 1); return String(d.getUTCFullYear()) + String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0'); })();
+      const now = summary(kind, rows.filter(r => r.date >= f3 && r.date <= to)), ago = summary(kind, rows.filter(r => r.date >= f15 && r.date <= e12)), okLoad = (!loadedFrom || loadedFrom <= f15) && !(rows.capped && f15 < rows.capped);
+      if (okLoad && now.mn >= 3 && ago.mn >= 3) yoy = { now: { from: f3, to, n: now.mn, med: now.med }, ago: { from: f15, to: e12, n: ago.mn, med: ago.med }, pct: Math.round((now.med / ago.med - 1) * 1000) / 10,
+        say: `최근 3개월(${dateKo(f3)}~${dateKo(to)}) ${now.mn.toLocaleString('ko-KR')}건 중간값 ${won(now.med)} · 1년 전 같은 3개월(${dateKo(f15)}~${dateKo(e12)}) ${ago.mn.toLocaleString('ko-KR')}건 중간값 ${won(ago.med)} → ${now.med >= ago.med ? '+' : ''}${Math.round((now.med / ago.med - 1) * 1000) / 10}%(여러 단지·면적을 합친 중간값이라 집값 변동률과는 달라요)` }; }
+    return { kind, cap: `${scope ? scope + ' · ' : ''}${K.t} 기간별 거래 수·중간값`, head: H, rows: to ? out : [], months: ms, yoy,
       fold: to && fold < out.length ? fold : 0, foldLabel: hid.length ? `다른 기간 보기(${hid.join('·')})` : '',
       pick: to && opts.length ? { t: '알고 싶은 기간을 골라 주세요.', opts } : null,
       note: sayNote };
@@ -439,6 +467,20 @@
   const HREF_RE = /^trades\/\?k=[a-z]{3,8}&g=\d{5}(&gu=[^"<>&\s]+)?(&d=[^"<>&\s]+)?(&n=[^"<>&\s]+)?(&a=\d{0,3}-\d{0,3})?(&from=\d{8})?(&to=\d{8})?$/;
 
   /** 내 비서 답 표 한 묶음(assistant-hybrid tradeTablesH 가 그대로 그림): 최근 3건 + 중간값·건수·실제 계약일 + [최근 거래 더 보기] */
+  /** 거래 한 줄 → 그 부동산 상세 화면(대표 12/26 09:38 '표의 이름·거래를 누르면 그 매물 페이지로'):
+      아파트·오피스텔·빌라(지번 공개) → 내 집 화면(단지·건물 상세 — 지도 카드와 같은 거래 목록·그래프), 구분상가(지번 공개) → 개별 부동산 화면(주소는 이 탭 안에만 — paddr),
+      지번이 가려진 단독·통건물·공장·토지와 전월세 동 줄 → 그 동의 거래 목록 */
+  const RENT_OF = { rent: 'apt', orent: 'offi', vrent: 'villa' };
+  function rowLink(kind, r, q) {
+    const g = String((q && q.g) || ''), k0 = RENT_OF[kind] || kind, j = String(r.jibun || ''), open = j && !/\*/.test(j), enc = encodeURIComponent;
+    if (!/^\d{5}$/.test(g) || !r) return { href: '' };
+    if (k0 === 'apt' && open && r.name) return { href: `mine/?d=${enc([g, r.dong, j, r.name].join('|'))}` };
+    if (k0 === 'offi' && r.dong && (open || r.name)) return { href: `mine/?t=o&og=${g}&ob=${enc(r.dong + '|' + (open ? j : '#' + r.name))}` };
+    if (k0 === 'villa' && open && r.dong) return { href: `mine/?t=v&vg=${g}&vb=${enc([r.dong, j, r.name || ''].join('|'))}` };
+    if (kind === 'comm' && open && r.dong && q && q.gu) return { href: 'parcel/', paddr: `${q.gu} ${r.dong} ${j}` };
+    const tk = RENT_OF[kind] ? '' : kind; if (!tk || !r.dong) return { href: '' };
+    return { href: href(tk, { g, gu: q && q.gu, dong: r.dong }) };
+  }
   function table(kind, rows, q) {
     q = Object.assign({}, q || {});
     /* 기간: 말한 기간이 없으면 가장 최근 계약일부터 1년(중간값이 오래된 거래로 흐려지지 않게) — 화면에는 실제 첫·마지막 계약일을 적음 */
@@ -448,19 +490,21 @@
     const per = s.from && s.to ? `${dateKo(s.from)}~${dateKo(s.to)} 계약` : '';
     let medTxt;
     if (K.rent) medTxt = [s.jn ? `전세 보증금 중간값 ${won(s.jmed)}(${s.jn}건)` : '', s.wn ? `월세 중간값 보증금 ${won(s.wdep)} · 월 ${(s.wmon || 0).toLocaleString('ko-KR')}만 원(${s.wn}건)` : ''].filter(Boolean).join(' · ');
-    else if (K.sup) medTxt = s.mn ? `거래가 중간값 ${won(s.med)}(${s.mn}건${s.ndm ? `, 직거래 ${s.ndm}건 포함` : ''}${s.n > s.mn ? `, 지분 거래 ${s.n - s.mn}건 뺌` : ''})${s.smed ? ` · 평형(공급) 기준 평당 중간값 ${won(s.smed)}${s.sn < s.mn ? `(평형 확인된 ${s.sn}건)` : ''}` : ''}${s.umed ? ` · 전용 기준 3.3㎡당 중간값 ${won(s.umed)}` : ''}` : '';
-    else medTxt = s.mn ? `거래가 중간값 ${won(s.med)}(${s.mn}건${s.ndm ? `, 직거래 ${s.ndm}건 포함` : ''}${s.n > s.mn ? `, 지분 거래 ${s.n - s.mn}건 뺌` : ''})${K.landFirst ? `${s.lumed ? ` · ${K.land} 3.3㎡당 중간값 ${won(s.lumed)}` : ` · ${K.land} 미확인`}${s.umed ? ` · ${K.basis} 3.3㎡당 중간값(참고) ${won(s.umed)}` : ''}` : `${s.umed ? ` · ${K.basis} 3.3㎡당 중간값 ${won(s.umed)}` : ''}${s.lumed ? ` · ${K.land} 3.3㎡당 중간값 ${won(s.lumed)}` : ''}`}` : '';
+    else if (K.sup) medTxt = s.mn ? `거래가 중간값 ${won(s.med)}(${s.mn}건${s.ndm ? `, 직거래 ${s.ndm}건 포함` : ''}${s.n > s.mn ? `, 지분 거래 ${s.n - s.mn}건 뺌` : ''})${s.smed ? ` · 평형(공급) 기준 3.3㎡당 중간값 ${won(s.smed)}${s.sn < s.mn ? `(평형 확인된 ${s.sn}건)` : ''}` : ''}${s.umed ? ` · 전용 기준 3.3㎡당 중간값 ${won(s.umed)}` : ''}` : '';
+    else medTxt = s.mn ? `거래가 중간값 ${won(s.med)}(${s.mn}건${s.ndm ? `, 직거래 ${s.ndm}건 포함` : ''}${s.n > s.mn ? `, 지분 거래 ${s.n - s.mn}건 뺌` : ''})${K.landFirst ? `${s.lumed ? ` · ${K.land} 3.3㎡당 중간값 ${won(s.lumed)}(${s.lun}건${s.lush ? `, 지분 ${s.lush}건 포함` : ''}${fewSay(s.lun)})` : ` · ${K.land} 미확인`}${s.umed ? ` · ${K.basis} 3.3㎡당 중간값(참고) ${won(s.umed)}` : ''}` : `${s.umed ? ` · ${K.basis} 3.3㎡당 중간값 ${won(s.umed)}(${s.un}건${s.ush ? `, 지분 ${s.ush}건 포함` : ''}${fewSay(s.un)})` : ''}${s.lumed ? ` · ${K.land} 3.3㎡당 중간값 ${won(s.lumed)}(${s.lun}건${s.lush ? `, 지분 ${s.lush}건 포함` : ''}${fewSay(s.lun)})` : ''}`}` : '';
     const capN = K.cap && rows.length >= K.cap ? ` 공개 자료에 담긴 구 전체 최근 ${K.cap}건 안에서 찾은 값이에요.` : '';
     const note = (K.sup ? PYEONG_SAY + ' ' : '') + (rows.length ? `${per} 공개 실거래 ${rows.length}건 기준${medTxt ? ' — ' + medTxt : ''}.` : '이 조건으로 공개 자료에서 확인된 계약이 없어요.') + capN
       + (rows.pend ? ' ' + pendSay(rows.pend) : '')
-      + (K.sup ? ` 평형(공급) 기준 평당 = 거래가 × 3.3058 ÷ 공급면적, 전용 기준 3.3㎡당 = 거래가 × 3.3058 ÷ ${BASIS_SAY[K.basis]}. ${SUP_SRC}${rows.some(r => !r.sup) ? ' 건축물대장에서 공급면적을 찾지 못한 거래는 전용면적만 적었어요(짐작해서 채우지 않아요).' : ''}`
+      + (K.sup ? ` 평형(공급) 기준 3.3㎡당 = 거래가 × 3.3058 ÷ 공급면적, 전용 기준 3.3㎡당 = 거래가 × 3.3058 ÷ ${BASIS_SAY[K.basis]}. ${SUP_SRC}${rows.some(r => !r.sup) ? ' 건축물대장에서 공급면적을 찾지 못한 거래는 전용면적만 적었어요(짐작해서 채우지 않아요).' : ''}`
         : ` 면적은 ${BASIS_SAY[K.basis] || K.basis}${K.land ? ` · ${BASIS_SAY[K.land]}` : ''} 기준, 3.3㎡당 = 거래가 × 3.3058 ÷ 면적.`) + ` 직거래도 빼지 않고 목록·중간값에 모두 넣었고, 목록에 '직거래'로 표시했어요. 자료: 국토교통부 실거래 신고(해제 거래 제외)${K.sup ? ' · 국토교통부 건축물대장(공급면적)' : ''}.`;
-    const h = href(kind, q);
-    return { kind, cap: `${scope ? scope + ' · ' : ''}${K.t} 최근 계약 ${Math.min(LATEST, rows.length)}건`, head: head(kind), rows: rows.slice(0, LATEST).map(r => cells(kind, r)), note,
+    const h = href(kind, q), top = rows.slice(0, LATEST), RL = top.map(r => rowLink(kind, r, q));
+    return { kind, cap: `${scope ? scope + ' · ' : ''}${K.t} 최근 계약 ${Math.min(LATEST, rows.length)}건`, head: head(kind), rows: top.map(r => cells(kind, r)), note,
+      hrefs: RL.map(x => x.href), paddrs: RL.map(x => x.paddr || ''),
       href: rows.length > LATEST && h ? h : '', label: `최근 거래 더 보기 (${rows.length.toLocaleString('ko-KR')}건)`, sum: s };
   }
 
-  const API = { loadTx, loadRows, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const shareIn = (kind, field) => !!(SHARE_UNIT[kind] || {})[field];   // 이 칸의 면적당 값에 지분 거래를 넣는지
+  const API = { recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);

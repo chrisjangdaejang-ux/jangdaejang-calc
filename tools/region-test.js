@@ -31,7 +31,7 @@ check('최근 3개월 30건 → 거래 적음 아님 / 18건 → 거래 적음',
 const g = { s, j: ['202501', 800], sup: [100, 50, 0, 2], dev: { '재개발': 3, '재건축': 2 }, uns: [12, 30, 1] };
 const x = { c: c36, r: { jr: 61.3 } };
 const st = R.stat('price', g, x, { period: '1y' });
-check('가격 변화(1년): +30.0%, 평당 1,300만, 빨강', [st.main, st.sub, st.tone, st.src], ['+30.0%', '평당 1,300만', 'up', 'deal'], '');
+check('가격 변화(1년): +30.0%, 3.3㎡당 1,300만, 빨강', [st.main, st.sub, st.tone, st.src], ['+30.0%', '3.3㎡당 1,300만', 'up', 'deal'], '');
 check('거래 적은 구는 회색(값은 그대로)', R.stat('price', g, { c: [1, 1, 1] }, { period: '1y' }).tone, 'few', '');
 check('기간 자료 없으면 빈칸', R.stat('price', g, x, { period: '3y' }).v, null, '2023.1 자료 없음');
 check('부동산원 월간 지수가 있으면 지수로', R.stat('price', Object.assign({}, g, { ix: { ms: ['202501', 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112.5] } }), x, { period: '1y' }).main, '+12.5%', '');

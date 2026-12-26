@@ -118,7 +118,7 @@
         s: `100보다 높으면 사려는 사람이 팔려는 사람보다 많다는 뜻 · ${r.rsd.wd || ''}${d != null ? ` · 4주 전보다 ${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}` : ''}${r.rsd.zone ? ' · 서울은 생활권 단위로만 발표돼요' : ''}` });
     }
     if (r.wk && r.wk.c4 != null) out.push({ t: '한국부동산원 주간 아파트값', v: `4주 ${sgn(r.wk.c4)}`, s: `지난주 ${sgn(r.wk.c1)} · ${r.wk.wd ? dotDate(r.wk.wd) + ' 조사' : ''} · 조사 기반 공식 지수로 계산(발표 변동률과 소수 둘째 자리에서 다를 수 있어요)` });
-    if (r.jr && r.jr[0] != null) out.push({ t: '전세가율', v: `${r.jr[0].toFixed(1)}%`, s: `매매 평당가 대비 전세 평당가 · ${ymTxt(r.jm)}${r.jr[1] != null ? ` · 1년 전 ${r.jr[1].toFixed(1)}%` : ''}` });
+    if (r.jr && r.jr[0] != null) out.push({ t: '전세가율', v: `${r.jr[0].toFixed(1)}%`, s: `매매 3.3㎡당 가격 대비 전세 3.3㎡당 가격 · ${ymTxt(r.jm)}${r.jr[1] != null ? ` · 1년 전 ${r.jr[1].toFixed(1)}%` : ''}` });
     if (r.uns && r.uns[0] != null) out.push({ t: '미분양', v: `${n0(r.uns[0])}세대`, s: `${ymTxt(r.um)}${r.uns[1] != null ? ` · 1년 전 ${n0(r.uns[1])}세대` : ''} · 국토교통부 미분양주택현황` });
     return out;
   }
@@ -141,7 +141,7 @@
     const B = backtestRows(I);
     if (!B || B.rows.length < 2) return '';
     const lo = B.rows[0], hi = B.rows[B.rows.length - 1];
-    return `${B.from ? ymTxt(B.from) : ''}부터 ${B.to ? ymTxt(B.to) : ''}까지 구마다 매달 그때까지의 자료로만 온도를 매겨 보니, 1년 뒤 그 구 아파트 평당가(실거래 중간값)는 '${lo.t}'일 때 중간값 ${sgn(lo.med, 1)}, '${hi.t}'일 때 ${sgn(hi.med, 1)}였어요. `
+    return `${B.from ? ymTxt(B.from) : ''}부터 ${B.to ? ymTxt(B.to) : ''}까지 구마다 매달 그때까지의 자료로만 온도를 매겨 보니, 1년 뒤 그 구 아파트 3.3㎡당 가격(실거래 중간값)는 '${lo.t}'일 때 중간값 ${sgn(lo.med, 1)}, '${hi.t}'일 때 ${sgn(hi.med, 1)}였어요. `
       + `같은 시·도 다른 구들보다 더 오른 비율은 '${lo.t}' ${lo.beat != null ? lo.beat.toFixed(0) + '%' : '-'} → '${hi.t}' ${hi.beat != null ? hi.beat.toFixed(0) + '%' : '-'}로 차이는 있지만 크지 않아요. `
       + `온도는 지금 분위기를 요약한 것이지 앞으로의 가격을 맞히는 예측이 아니에요.`;
   }

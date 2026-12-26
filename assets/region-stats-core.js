@@ -53,11 +53,13 @@
     own: v => v && v[0] && v[1] != null ? [v[1], v[0]] : null,
     age: v => v && v[2] && v[0] != null ? [v[0], v[2]] : null,
     vac: v => v && v[2] && v[1] != null ? [v[1], v[2]] : null,
-    com: v => v && v[0] ? [(v[3] || 0) + (v[4] || 0), v[0]] : null
+    com: v => v && v[0] ? [(v[3] || 0) + (v[4] || 0), v[0]] : null,
+    own2: v => v && v[0] && v[3] != null ? [(v[3] || 0) + (v[4] || 0), v[0]] : null   // 2채 이상 가진 가구(평균 비교용 — 자료 칸은 own)
   };
   function avg(D, topic, pre) {
     let a = 0, b = 0;
-    for (const [c, g] of Object.entries(D.gu)) { if (pre && c.slice(0, 2) !== pre) continue; const r = RATE[topic](g[topic]); if (r) { a += r[0]; b += r[1]; } }
+    const col = topic === 'own2' ? 'own' : topic;
+    for (const [c, g] of Object.entries(D.gu)) { if (pre && c.slice(0, 2) !== pre) continue; const r = RATE[topic](g[col]); if (r) { a += r[0]; b += r[1]; } }
     return b > 0 ? a / b * 100 : null;
   }
   function srcOf(D, topic) { const s = (D.src || {})[topic] || {}; return { nm: s.nm || '', when: s.ym ? ymKo(s.ym) : s.y ? `${s.y}년` : s.at ? `${s.at.slice(0, 4)}년 ${+s.at.slice(4, 6)}월` : '', got: s.got || '', url: s.url || '' }; }
@@ -73,9 +75,9 @@
       const key = a.sidoShort || sshort; const x = key && D.sd && D.sd[key];
       if (!x || !x.bp) return { ok: false, why: key ? 'none' : 'need', need: key ? null : ['region'] };
       const [now, ago, ym] = x.bp, ch = ago ? (now / ago - 1) * 100 : null;
-      const nums = [{ k: `${key} ㎡당 평균 분양가(${ymKo(ym)})`, v: `${n0(now / 10)}만 원`, s: `3.3㎡당 약 ${ppy(now)}` }];
-      if (ago) nums.push({ k: '1년 전 같은 달', v: `${n0(ago / 10)}만 원`, s: `${ch >= 0 ? '+' : ''}${p1(ch)}` });
-      return { ok: true, value: { area: key, topic, main: nums[0], nums, say: `${key} 민간아파트 평균 분양가는 ${ymKo(ym)} 기준 ㎡당 ${n0(now / 10)}만 원(3.3㎡당 약 ${ppy(now)})이에요.${ago ? ` 1년 전 같은 달(㎡당 ${n0(ago / 10)}만 원)보다 ${p1(Math.abs(ch))} ${ch >= 0 ? '높아요' : '낮아요'}.` : ''} 그달 분양한 단지가 적으면 평균이 크게 흔들려요.` },
+      const nums = [{ k: `${key} 3.3㎡당 평균 분양가(${ymKo(ym)})`, v: ppy(now), s: `㎡당 ${n0(now / 10)}만 원(공식 기준)` }];   // 대표 12/26 13:03 3.3㎡당 먼저
+      if (ago) nums.push({ k: '1년 전 같은 달', v: ppy(ago), s: `${ch >= 0 ? '+' : ''}${p1(ch)}` });
+      return { ok: true, value: { area: key, topic, main: nums[0], nums, say: `${key} 민간아파트 평균 분양가는 ${ymKo(ym)} 기준 3.3㎡당 ${ppy(now)}(㎡당 ${n0(now / 10)}만 원, 공식 기준)이에요.${ago ? ` 1년 전 같은 달(3.3㎡당 ${ppy(ago)})보다 ${p1(Math.abs(ch))} ${ch >= 0 ? '높아요' : '낮아요'}.` : ''} 그달 분양한 단지가 적으면 평균이 크게 흔들려요.` },
         asOf: `${ymKo(ym)} 기준(주택도시보증공사 공표)`, src: [{ t: S.nm, url: S.url }], assume: ['분양 보증을 받은 민간아파트 평균이라 지역 안 단지마다 크게 달라요', '시·도 단위 숫자예요(시·군·구 숫자는 공표되지 않아요)'] };
     }
     if (!/^\d{5}$/.test(code)) return { ok: false, why: 'need', need: ['region'] };
@@ -97,7 +99,9 @@
     const r = RATE[topic](g), me = r ? pct(r[0], r[1]) : null, sa = avg(D, topic, pre), ka = avg(D, topic, '');
     const cmpTxt = `${sshort || sido} 평균 ${p1(sa)} · 전국 ${p1(ka)}`;
     const nums = [], area = name || code;
-    const avgTile = { k: `${sshort || sido} 평균`, v: p1(sa), s: `전국 ${p1(ka)}` };   // 같은 값 두 번 보이지 않게(1-2장) — 개수 대신 비교 칸
+    /* 비교 칸 이름에 무엇의 평균인지 적음(12/26 운영 AI 시험: 전주 완산구 '다주택 비중' 질문에 '전북 평균 38.9%'(무주택 평균)를 2채 이상 평균으로 읽어 답함) */
+    const AVGK = { hh: '1·2인 세대', own: '무주택 가구', age: '30년 넘은 집', vac: '빈집 비율', com: '다른 시·군·구로 출퇴근·통학' };
+    const avgTile = { k: `${sshort || sido} 평균(${AVGK[topic] || ''})`, v: p1(sa), s: `전국 ${p1(ka)}` };   // 같은 값 두 번 보이지 않게(1-2장) — 개수 대신 비교 칸
     let say = '', mainK = '';
     if (topic === 'hh') {
       mainK = '1·2인 세대 비중';
@@ -106,8 +110,10 @@
     } else if (topic === 'own') {
       mainK = '무주택 가구 비중';
       const multi = pct((g[3] || 0) + (g[4] || 0), g[0]);
-      nums.push({ k: mainK, v: p1(me), s: cmpTxt }, { k: '1채 가진 가구', v: p1(pct(g[2], g[0])) }, { k: '2채 이상 가진 가구', v: p1(multi), s: `3채 이상 ${p1(pct(g[4], g[0]))}` }, avgTile);
-      say = `${area}는 ${S.when} 기준 가구의 ${p1(me)}가 집이 없고(무주택), ${p1(multi)}가 2채 이상 가지고 있어요(${cmpTxt}).`;
+      const sa2 = avg(D, 'own2', pre), ka2 = avg(D, 'own2', '');
+      nums.push({ k: mainK, v: p1(me), s: `무주택 ${cmpTxt}` }, { k: '1채 가진 가구', v: p1(pct(g[2], g[0])) }, { k: '2채 이상 가진 가구', v: p1(multi), s: `3채 이상 ${p1(pct(g[4], g[0]))} · 2채 이상 ${sshort || sido} 평균 ${p1(sa2)} · 전국 ${p1(ka2)}` }, avgTile,
+        { k: `${sshort || sido} 평균(2채 이상 가진 가구)`, v: p1(sa2), s: `전국 ${p1(ka2)}` });
+      say = `${area}는 ${S.when} 기준 가구의 ${p1(me)}가 집이 없고(무주택 — ${sshort || sido} 평균 ${p1(sa)} · 전국 ${p1(ka)}), ${p1(multi)}가 2채 이상 가지고 있어요(2채 이상 — ${sshort || sido} 평균 ${p1(sa2)} · 전국 ${p1(ka2)}).`;
     } else if (topic === 'age') {
       mainK = '지은 지 30년 넘은 집';
       nums.push({ k: mainK, v: p1(me), s: cmpTxt }, { k: '20~30년 된 집', v: p1(pct(g[1], g[2])), s: `${n0(g[1])}호` }, avgTile, { k: '전체 주택', v: `${n0(g[2])}호` });
@@ -168,7 +174,7 @@
     if (!rows.length) return '';
     const top = rows[0], v = top.value;
     const more = rows.slice(1).concat(bp && bp.ok ? [bp] : []).map(r => {
-      const isBp = r.value.topic === 'bp', k = isBp ? `${r.value.area} 평균 분양가(㎡당)` : r.value.main.k;
+      const isBp = r.value.topic === 'bp', k = isBp ? `${r.value.area} 평균 분양가(3.3㎡당)` : r.value.main.k;
       const sub = [r.value.nums[0].s, isBp ? r.asOf.replace(/\(.*\)/, '').trim() : r.asOf.split(' · ')[0]].filter(Boolean).join(' · ');
       return `<li><div class="rs-row"><span>${esc(k)}</span><b>${esc(r.value.main.v)}</b></div><small>${esc(sub)}</small></li>`;
     }).join('');

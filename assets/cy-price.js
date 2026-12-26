@@ -89,7 +89,7 @@
       h += '<div class="cyp-b"><div class="cyp-bh"><b>' + BAND[b.b] + '</b> 3.3㎡당 ' + fmt(b.ppy) + '만 원 ' + tierPill(b) + '</div>'
         + '<div class="cyp-s">' + esc(posTxt(b)) + '</div>' + (b.m ? '<div class="cyp-s">' + esc(marginTxt(b)) + '</div>' : '') + '</div>';
     });
-    h += '<ul class="cyp-l"><li><b>주변 청약</b> ' + esc(compTxt(r.comp)) + '</li><li><b>미래가치</b> ' + esc(fvTxt(r.fv, r.gn)) + '</li><li><b>수요·공급</b> ' + esc(supTxt(r)) + '</li>'
+    h += '<ul class="cyp-l"><li><b>주변 청약</b> ' + esc(compTxt(r.comp)) + '</li><li data-fv="1"><b>미래가치</b> ' + esc(fvTxt(r.fv, r.gn)) + '</li><li><b>수요·공급</b> ' + esc(supTxt(r)) + '</li>'
       + (r.risks && r.risks.length ? '<li><b>살펴볼 점</b> ' + esc(r.risks.filter(function (x, i, a) { return a.indexOf(x) === i; }).join(' · ')) + '</li>' : '') + '</ul>'
       + '<a class="cyp-go" href="' + BASE + 'chungyak/price/?no=' + encodeURIComponent(r.no) + '" data-track="cy_price_open">분석 자세히 보기 · 자금 계획 ›</a></div>';
     return h;
@@ -161,7 +161,7 @@
       fv += '<div class="cyp-st"><span>' + esc(x[0]) + ' ' + (x[2] || 0) + '곳</span>' + (x[1] ? '<b>중앙 ' + x[1][1] + '점</b><small>하위 25% ' + (x[1][0] == null ? '–' : x[1][0]) + ' · 상위 25% ' + (x[1][2] == null ? '–' : x[1][2]) + '</small>' : '<b class="cyp-na">자료 부족</b>') + '</div>';
     });
     h += section('3. 미래가치 — 주변 단지 점수 분포', '<div class="cyp-g3">' + fv + '</div>' + (f.past ? '<div class="cyp-s cyp-k">' + esc(pastTxt(f.past, D.sd)) + ' (평균 상위 ' + (f.past.top > 0 ? '+' : '') + f.past.top + '% · 하위 ' + (f.past.bot > 0 ? '+' : '') + f.past.bot + '%) 앞으로도 같다는 보장은 없어요.</div>' : '<div class="cyp-s">과거 성적 자료를 정리하고 있어요.</div>')
-      + '<div class="cyp-s">점수는 집예보 공개 점수 그대로(같은 시·도 아파트 안 백분위)예요. 새 단지 자체 점수가 아니라 주변 단지들의 분포예요.</div>', 'cyp3');
+      + '<div class="cyp-s">점수는 집예보 공개 점수 그대로(같은 시·도 아파트 안 백분위)예요. 새 단지 자체 점수가 아니라 주변 단지들의 분포예요.</div>', 'cyp3" data-fv="1');
     var sup = '<div class="cyp-g3">'
       + '<div class="cyp-st"><span>입주 예정(청약홈 공고)</span>' + (D.sup ? '<b>' + fmt(D.sup[0] + D.sup[1] + D.sup[2]) + '세대</b><small>1년 안 ' + fmt(D.sup[0]) + ' · 1~2년 ' + fmt(D.sup[1]) + ' · 2~3년 ' + fmt(D.sup[2]) + '</small>' : '<b class="cyp-na">자료 없음</b>') + '</div>'
       + ['uns', 'und'].map(function (k) { var u = D[k]; return '<div class="cyp-st"><span>' + (k === 'uns' ? '미분양' : '준공 후 미분양') + '(국토교통부)</span>' + (u ? '<b>' + fmt(u.now) + '호</b><small>' + ym(u.ym) + (u.y1 != null ? ' · 1년 전 ' + fmt(u.y1) + '호' : '') + (u.grp > 1 ? ' · 시 단위' : '') + '</small>' : '<b class="cyp-na">최근 자료 없음</b>') + '</div>'; }).join('') + '</div>';
@@ -186,20 +186,20 @@
     if (q[0] == null || q[2] == null) return '';
     var X = function (x) { return 12 + (x - lo) / (hi - lo) * (W - 24); };
     /* 분양가 글자는 위, 주변 중간값 글자는 아래 — 두 값이 가까워도 겹치지 않게 */
-    return '<svg class="cyp-bar" viewBox="0 0 ' + W + ' 62" role="img" aria-label="주변 거래 분포와 분양가"><line x1="6" y1="30" x2="' + (W - 6) + '" y2="30" stroke="#E5E8EB" stroke-width="2"/>'
-      + '<rect x="' + X(q[0]).toFixed(1) + '" y="23" width="' + (X(q[2]) - X(q[0])).toFixed(1) + '" height="14" rx="4" fill="#EEEDFB" stroke="#9DB5F5"/>'
-      + '<line x1="' + X(q[1]).toFixed(1) + '" y1="19" x2="' + X(q[1]).toFixed(1) + '" y2="41" stroke="#4E5968" stroke-width="2"/>'
-      + '<text x="' + Math.min(W - 40, Math.max(40, X(q[1]))).toFixed(1) + '" y="56" font-size="10" text-anchor="middle" fill="#4E5968">주변 중앙 ' + fmt(q[1]) + '</text>'
-      + '<circle cx="' + X(b.ppy).toFixed(1) + '" cy="30" r="6.5" fill="#4338CA" stroke="#fff" stroke-width="2"/>'
-      + '<text x="' + Math.min(W - 40, Math.max(40, X(b.ppy))).toFixed(1) + '" y="13" font-size="10" font-weight="700" text-anchor="middle" fill="#4338CA">분양가 ' + fmt(b.ppy) + '</text></svg>';
+    return '<svg class="cyp-bar" viewBox="0 0 ' + W + ' 62" role="img" aria-label="주변 거래 분포와 분양가"><line x1="6" y1="30" x2="' + (W - 6) + '" y2="30" stroke="#E1E8E5" stroke-width="2"/>'
+      + '<rect x="' + X(q[0]).toFixed(1) + '" y="23" width="' + (X(q[2]) - X(q[0])).toFixed(1) + '" height="14" rx="4" fill="var(--brand-soft,#E5F5EF)" stroke="var(--brand-line,#B8DDD0)"/>'
+      + '<line x1="' + X(q[1]).toFixed(1) + '" y1="19" x2="' + X(q[1]).toFixed(1) + '" y2="41" stroke="#4A5E63" stroke-width="2"/>'
+      + '<text x="' + Math.min(W - 40, Math.max(40, X(q[1]))).toFixed(1) + '" y="56" font-size="10" text-anchor="middle" fill="#4A5E63">주변 중앙 ' + fmt(q[1]) + '</text>'
+      + '<circle cx="' + X(b.ppy).toFixed(1) + '" cy="30" r="6.5" fill="var(--brand,#087F60)" stroke="#fff" stroke-width="2"/>'
+      + '<text x="' + Math.min(W - 40, Math.max(40, X(b.ppy))).toFixed(1) + '" y="13" font-size="10" font-weight="700" text-anchor="middle" fill="var(--brand-strong,#096F55)">분양가 ' + fmt(b.ppy) + '</text></svg>';
   }
   function unsBars(s) {
     var pts = s.filter(function (x) { return x[1] != null; }); if (!pts.length) return '';
     var mx = Math.max.apply(null, pts.map(function (x) { return x[1]; })) || 1, W = 340, H = 90, bw = (W - 10) / s.length;
     return '<svg class="cyp-bar" viewBox="0 0 ' + W + ' ' + (H + 14) + '" role="img" aria-label="최근 24개월 미분양">' + s.map(function (x, i) {
       if (x[1] == null) return ''; var h = Math.max(1, (H - 14) * x[1] / mx);
-      return '<rect x="' + (5 + i * bw + 1).toFixed(1) + '" y="' + (H - h).toFixed(1) + '" width="' + (bw - 2).toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + (i === s.length - 1 ? '#4338CA' : '#C9D7FB') + '"><title>' + ym(x[0]) + ' ' + fmt(x[1]) + '호</title></rect>'
-        + (i % 6 === 0 ? '<text x="' + (5 + i * bw).toFixed(1) + '" y="' + (H + 12) + '" font-size="9" fill="#6B7684">' + x[0].slice(2, 4) + '.' + (+x[0].slice(4, 6)) + '</text>' : '');
+      return '<rect x="' + (5 + i * bw + 1).toFixed(1) + '" y="' + (H - h).toFixed(1) + '" width="' + (bw - 2).toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + (i === s.length - 1 ? 'var(--brand,#087F60)' : 'var(--brand-line,#B8DDD0)') + '"><title>' + ym(x[0]) + ' ' + fmt(x[1]) + '호</title></rect>'
+        + (i % 6 === 0 ? '<text x="' + (5 + i * bw).toFixed(1) + '" y="' + (H + 12) + '" font-size="9" fill="#4A5E63">' + x[0].slice(2, 4) + '.' + (+x[0].slice(4, 6)) + '</text>' : '');
     }).join('') + '</svg><div class="cyp-s">최근 24개월 미분양(호, 마지막 달 진한 막대)</div>';
   }
 
@@ -260,7 +260,7 @@
     var r = head && head.r || {}, minN = r.min_n || 10, age = r.age || 10;
     var rows = (o.xy ? planRow('반경 ' + (r.r1 || 1) + 'km', o.r1, minN) + planRow('반경 ' + (r.r2 || 2) + 'km', o.r2, minN) : '') + planRow('같은 구(' + (o.gn || '') + ')', o.gu, minN);
     var allLack = (!o.xy || (o.r1 && o.r1.lack && o.r2 && o.r2.lack)) && o.gu && o.gu.lack;
-    return '<div class="cyp plan"><div class="cyp-h"><b>주변 신축 평당 시세</b><span class="cyp-tag">참고값 · 3.3㎡당</span></div>'
+    return '<div class="cyp plan"><div class="cyp-h"><b>주변 신축 3.3㎡당 시세</b><span class="cyp-tag">참고값 · 3.3㎡당</span></div>'
       + (allLack ? '<p class="cyp-s">주변에 준공 ' + age + '년 이내 아파트 거래가 적어 숫자를 내지 않았어요(비교 자료 부족).</p>' : rows)
       + (o.xy ? '' : '<p class="cyp-s">위치 좌표가 없어 반경 비교는 하지 않았어요.</p>')
       + (opt && opt.short ? '' : planNote(head)) + '</div>';

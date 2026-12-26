@@ -6,8 +6,8 @@
   'use strict';
   const M = () => root.JDJ_MINE || (typeof require === 'function' ? require('./mine-core.js') : null);
   const PY = 3.3058;
-  const TYPES = { c: { short: '구분상가·사무실', long: '집합 건물의 한 칸(구분상가·사무실 호실)', area: '전용면적', unit: '전용 ㎡당' },
-                  g: { short: '통건물', long: '건물 한 채 전체(통건물)', area: '대지면적', unit: '대지 ㎡당' } };
+  const TYPES = { c: { short: '구분상가·사무실', long: '집합 건물의 한 칸(구분상가·사무실 호실)', area: '전용면적', unit: '전용 3.3㎡당' },
+                  g: { short: '통건물', long: '건물 한 채 전체(통건물)', area: '대지면적', unit: '대지 3.3㎡당' } };
   const LU = { all: '전체', com: '상업지역', res: '주거지역', etc: '그 밖(공업·녹지·관리 등)' };
   const RMET = { vac: '공실률', rent: '임대료', inv: '투자수익률', inc: '소득수익률' };
 
@@ -21,6 +21,8 @@
   /** 1366.1 → '1,366만 원', 12973 → '1억 2,973만 원' (㎡당, 억 단위는 mine-core manS) */
   const perM2 = v => v == null || !isFinite(v) ? '-' : M().manS(v) + ' 원';
   /** ㎡당 → 3.3㎡(1평)당 */
+  /** 원 → 1만 원 이상 '21만 7,400원'(백 원 단위) — 임대료처럼 원 단위 값의 3.3㎡당(assets/unit-py.js wonText 와 같은 반올림은 만 원 미만에만) */
+  const pyWonTxt = w => { const r = Math.round(w / 100) * 100; return r >= 1e4 ? `${Math.floor(r / 1e4).toLocaleString('ko-KR')}만${r % 1e4 ? ' ' + (r % 1e4).toLocaleString('ko-KR') : ''}원` : `${r.toLocaleString('ko-KR')}원`; };
   const perPy = v => v == null || !isFinite(v) ? '-' : M().manS(v * PY) + ' 원';
   /** 마지막 값(최근 3개월 안) */
   function latest(a, months) {
@@ -159,7 +161,7 @@
   function roneVal(i) {
     const v = +i.v; if (!isFinite(v)) return '-';
     if (i.met === 'vac') return v.toFixed(1) + '%';
-    if (i.met === 'rent') return i.unit === '천원/㎡' ? `㎡당 ${Math.round(v * 1000).toLocaleString('ko-KR')}원` : `${Math.round(v * 10) / 10}${i.unit}`;
+    if (i.met === 'rent') return i.unit === '천원/㎡' ? `3.3㎡당 ${pyWonTxt(v * 1000 * PY)} (㎡당 ${Math.round(v * 1000).toLocaleString('ko-KR')}원, 공식 기준)` : `${Math.round(v * 10) / 10}${i.unit}`;   // 대표 12/26 13:03 3.3㎡당 — 부동산원 공식 단위(㎡당)는 괄호에
     if (i.met === 'inc' || i.met === 'inv') return `분기 ${v.toFixed(2)}%` + (i.y != null ? ` · 최근 1년 ${i.y.toFixed(2)}%` : '');
     return `${v}${i.unit}`;
   }

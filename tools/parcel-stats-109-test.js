@@ -62,7 +62,7 @@ const WIDE = { at: '2026-12-12', src: { cofix: { nm: 'COFIX', got: '2026-12-12' 
 const E2 = { wide: () => Promise.resolve(WIDE), landAddr: () => Promise.resolve(r), G: { extract: () => ({ region: { code: '11680', name: '강남구' } }) } };
 (async () => {
   const p = await T.run({ tool: 'parcel_info', args: { addr: '서울 강남구 논현동 12-3' } }, E2);
-  ok(p.ok && p.value.nums[0].v === '㎡당 1,100,000원' && /땅값 합계/.test(p.value.nums[0].s), 'parcel_info 공시지가 줄');
+  ok(p.ok && p.value.nums[0].v === '3.3㎡당 364만 원(㎡당 1,100,000원, 공식 기준)' && /땅값 합계/.test(p.value.nums[0].s), 'parcel_info 공시지가 줄');
   ok(p.value.nums.some(x => /개별주택가격/.test(x.k)) && p.value.rows.some(x => /토지거래/.test(x[1])), 'parcel_info 주택가격·규제');
   const nf = await T.run({ tool: 'parcel_info', args: { addr: '어딘가 없는 주소' } }, Object.assign({}, E2, { landAddr: () => Promise.resolve({ ok: false, err: 'notfound' }) }));
   ok(!nf.ok && nf.why === 'need' && nf.ask && nf.ask.why, '못 찾으면 되묻기(이유 포함)');

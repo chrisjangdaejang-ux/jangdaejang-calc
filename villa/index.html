@@ -11,6 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="집예보">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="../assets/nm-tidy.js?v=2"></script>
 <script src="../assets/reg-zones.js?v=3"></script>
 <script src="../assets/region-pick.js?v=3"></script>
 <script src="../assets/pwa.js?v=5" defer></script>
@@ -18,11 +19,11 @@
 <title>집예보 재개발·빌라 체크 — 빌라 실거래·정비구역·입주권 위험</title>
 <meta name="application-name" content="집예보">
 <link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/villa/">
-<meta name="description" content="연립·다세대(빌라) 실거래가로 대지지분 평당가와 동 중간값을 비교하고, 같은 동 재개발 정비구역의 진행 단계와 입주권(현금청산) 위험을 확인하세요.">
+<meta name="description" content="연립·다세대(빌라) 실거래가로 대지지분 3.3㎡당 가격과 동 중간값을 비교하고, 같은 동 재개발 정비구역의 진행 단계와 입주권(현금청산) 위험을 확인하세요.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="집예보">
 <meta property="og:title" content="집예보 재개발·빌라 체크">
-<meta property="og:description" content="빌라 실거래 + 정비구역 단계 + 대지지분 평당가 + 입주권 위험 체크">
+<meta property="og:description" content="빌라 실거래 + 정비구역 단계 + 대지지분 3.3㎡당 가격 + 입주권 위험 체크">
 <meta property="og:url" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/villa/">
 <meta property="og:image" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assets/og/villa.png">
 <meta property="og:image:width" content="1200">
@@ -30,7 +31,7 @@
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="집예보 재개발·빌라 체크">
-<meta name="twitter:description" content="빌라 실거래 + 정비구역 단계 + 대지지분 평당가 + 입주권 위험 체크">
+<meta name="twitter:description" content="빌라 실거래 + 정비구역 단계 + 대지지분 3.3㎡당 가격 + 입주권 위험 체크">
 <meta name="twitter:image" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assets/og/villa.png">
 <script>window.JDJ_CONFIG = { tool:'villa', GA4_ID:'G-V2VR9VL7EM', CLARITY_ID:'' };</script>
 <script src="../assets/track.js?v=3"></script>
@@ -166,7 +167,7 @@ td.dt{white-space:nowrap}td small{color:var(--muted);font-size:12.5px}
 <div class="wrap">
   <span class="tag">빌라 · 재개발 체크</span>
   <h1>이 빌라, <em>재개발</em>과<br>얼마나 가까울까요?</h1>
-  <p class="lead">국토교통부 연립·다세대 실거래가로 대지지분 평당가를 동 중간값과 비교하고, 같은 동의 정비구역 진행 단계와 입주권(현금청산) 위험을 함께 보여 드려요. 전세를 알아보는 분은 건물별 전세가율과 최근 전세 계약도 확인할 수 있어요. 빌라 한 곳의 시세 흐름은 <a href="../mine/?t=v" data-track="villa_lead_to_price">내 집 시세의 빌라 탭</a>에서 볼 수 있어요.</p>
+  <p class="lead">국토교통부 연립·다세대 실거래가로 대지지분 3.3㎡당 가격을 동 중간값과 비교하고, 같은 동의 정비구역 진행 단계와 입주권(현금청산) 위험을 함께 보여 드려요. 전세를 알아보는 분은 건물별 전세가율과 최근 전세 계약도 확인할 수 있어요. 빌라 한 곳의 시세 흐름은 <a href="../mine/?t=v" data-track="villa_lead_to_price">내 집 시세의 빌라 탭</a>에서 볼 수 있어요.</p>
 
   <a class="zmap" href="zone/" data-track="villa_to_zone"><b>재개발·재건축 구역 지도</b><small>구역 단계 이력과 착공까지 보통 몇 년 걸리는지 보기</small><span aria-hidden="true">›</span></a>
   <div class="jas jas-top" data-ad-slot="villa_top" data-ad-cat="villa" data-ad-top></div>
@@ -185,7 +186,7 @@ td.dt{white-space:nowrap}td small{color:var(--muted);font-size:12.5px}
   <details class="how">
     <summary>이 화면을 읽는 법</summary>
     <ul>
-      <li><b>대지지분 평당가</b> — 거래가 ÷ 대지권 면적(평). 재개발에서는 건물보다 땅 지분이 권리가액에 크게 작용하므로, 같은 동 최근 12개월 중간값과 비교해 드려요.</li>
+      <li><b>대지지분 3.3㎡당 가격</b> — 거래가 ÷ 대지권 면적(평). 재개발에서는 건물보다 땅 지분이 권리가액에 크게 작용하므로, 같은 동 최근 12개월 중간값과 비교해 드려요.</li>
       <li><b>구역 안(공식 경계)</b> — 서울 열린데이터광장 ‘서울시 의제처리구역 위치정보’(정비구역 경계 공개 자료)와 건물 지번 위치로 확인한 경우예요. 정비구역 경계는 서울시 공개 자료 기준이며 참고용이에요(법적 효력 없음). 최종 확인은 구청 고시도면으로 하세요. 같은 동이라도 경계 밖으로 확인되면 ‘같은 동·구역 밖’으로 표시해요.</li>
       <li><b>구역 대표 지번</b> — 서울시 정비사업 추진현황의 구역 대표 지번과 건물 지번이 같은 경우예요. 구역 안에 있을 가능성이 높지만, 구역 경계는 구청 고시도면으로 확인하세요.</li>
       <li><b>같은 동 정비구역</b> — 같은 법정동에 재개발 계열 구역이 있다는 뜻일 뿐, 이 건물이 구역 안에 있다는 뜻은 아닙니다. 구역 포함 여부는 꼭 확인하세요.</li>
@@ -260,7 +261,7 @@ const BD_NOTE = '<small style="color:var(--muted)">정비구역 경계는 서울
 function inout(z){
   if (!z.bd || !z.pin) return '';
   const f = v => v[0] ? fmt(v[0])+'만원('+v[1]+'건)' : '거래 없음';
-  return `<small>대지지분 평당가(최근 12개월 중간값) · 구역 안 ${f(z.pin)} · 같은 동 구역 밖 ${f(z.pout)}${(z.pin[1]<5||z.pout[1]<5)?' · 거래가 적어 참고만':''}</small>`;
+  return `<small>대지지분 3.3㎡당 가격(최근 12개월 중간값) · 구역 안 ${f(z.pin)} · 같은 동 구역 밖 ${f(z.pout)}${(z.pin[1]<5||z.pout[1]<5)?' · 거래가 적어 참고만':''}</small>`;
 }
 function linked(b){ return (b.z||[]).filter(z=>z[1]!==3); }
 
@@ -292,7 +293,7 @@ function card(b, i){
       <div class="price"><b>${won(b.p)}</b><small>최근 거래 ${ymd(b.dt)}</small></div></div>
     ${narV(b, i)}
     <div class="row">
-      <div class="mini"><div class="k">대지지분 평당가</div><div class="v">${b.pp?fmt(b.pp)+'<small>만원</small>':'-'}</div></div>
+      <div class="mini"><div class="k">대지지분 3.3㎡당 가격</div><div class="v">${b.pp?fmt(b.pp)+'<small>만원</small>':'-'}</div></div>
       <div class="mini"><div class="k">${esc(b.d)} 빌라 중간값 대비</div><div class="v">${dm}</div></div>
       <div class="mini"><div class="k">대지권</div><div class="v">${b.l?b.l+'<small>㎡ · '+py(b.l)+'평</small>':(b.lbad?'<small>자료 확인 중</small>':'-')}</div></div>
       <div class="mini"><div class="k">전용면적</div><div class="v">${b.a}<small>㎡ · ${py(b.a)}평</small></div></div>
@@ -373,7 +374,7 @@ function renderDong(){
   const zl = [...zi.keys()].map(i=>CUR.z[i]).sort((a,b)=>b.lv-a.lv);
   if (zl.length && window.jdjStat) jdjStat('feature_use',{feature:'redev'});
   $('dongBox').innerHTML = `<div class="dong"><h3>${esc(CUR.meta.n)} ${esc(d)}</h3>
-    <div style="font-size:15px">${esc(d)} 빌라 대지지분 평당가는 최근 12개월 중간값 <b>${m?fmt(m.m)+'만원':'자료 부족'}</b>${m?` <span style="color:var(--muted);font-size:13.5px">(${fmt(m.c)}건 기준)</span>`:''}</div>
+    <div style="font-size:15px">${esc(d)} 빌라 대지지분 3.3㎡당 가격은 최근 12개월 중간값 <b>${m?fmt(m.m)+'만원':'자료 부족'}</b>${m?` <span style="color:var(--muted);font-size:13.5px">(${fmt(m.c)}건 기준)</span>`:''}</div>
     ${zl.length?`<div class="zl">${zl.map(z=>`<div class="zrow"><b>${esc(z.n)}</b> <small>${esc(z.t)} · 10단계 중 ${z.lv}단계(${esc(z.st)})${z.b?' · 가장 이른 공식 단계 '+ym(z.b):''}${z.src==='n'?' · 구역 이름으로 같은 동 추정':''}</small>${lvbar(z.lv)}${xnote(z)}${inout(z)}</div>`).join('')}</div>`
       :'<div style="font-size:14px;color:var(--muted);margin-top:6px">자료상 이 동에 연결된 재개발 계열 정비구역이 없어요.</div>'}${dongJr(d)}</div>`;
   drawDongJr(d);
@@ -403,7 +404,7 @@ function shareVilla(tot, zc){
   const area = CUR.meta.n + ($('dong').value ? ' ' + $('dong').value : '');
   JDJ_SHARE.update({
     head: zc ? `${area} 빌라 ${fmt(tot)}개 중 정비구역과 연결된 ${fmt(zc)}개를 찾았어요` : `${area} 빌라 ${fmt(tot)}개의 재개발 가능성을 살펴봤어요`,
-    lines: ['대지지분 평당가를 같은 동 중간값과 비교', '정비구역 진행 단계와 입주권(현금청산) 위험까지', '국토교통부 실거래·서울시 정비사업 공식 자료 기준'],
+    lines: ['대지지분 3.3㎡당 가격을 같은 동 중간값과 비교', '정비구역 진행 단계와 입주권(현금청산) 위험까지', '국토교통부 실거래·서울시 정비사업 공식 자료 기준'],
     params: JDJ_SHARE.pick(['g','d'])
   }, {root: $('list')});
 }

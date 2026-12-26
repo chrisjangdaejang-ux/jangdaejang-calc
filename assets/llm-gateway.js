@@ -278,6 +278,7 @@
   }
   /* engine #440 P0: 판 값을 말하지 않았는데 '매도가가 취득가와 같다고 가정하면 양도세 0원'처럼 지어낸 판 값으로 세액을 말하는 문장 — 숫자 확인과 별개로 뺌 */
   const SALE_ASSUME = /(매도가|양도가|파는\s*값|판\s*값|팔고|팔면|판다고|양도한다고)[^.!?\n]{0,60}(가정|임시로|라고\s*보면|이라면|라면|같다고|같은\s*금액)[^.!?\n]{0,80}(0원|발생하지\s*않|없어요|없습니다|없으므로|안\s*나와)|(가정|임시로)[^.!?\n]{0,40}(취득가와\s*(?:양도가|매도가)가?\s*같|차익이?\s*없)|(취득가|산\s*가격|산\s*값|매수가|매입가)[^.!?\n]{0,6}(와|과)\s*(같은|동일한)[^.!?\n]{0,30}(매도|팔|판다|양도)|(?:매매|양도)?차익[은이]?\s*없(?:으므로|어서|으니)[^.!?\n]{0,40}(0원|과세할|발생하지\s*않)/;
+  const PRICE_RANGE = /\d[\d,.]*\s*(?:억|천|만)[^~∼〜\n]{0,12}[~∼〜]\s*\d[\d,.]*\s*(?:억|천|만)/;
   function numGuard(text, sources, users) {
     const A = allowSet(sources), dropped = [], toks = placeTokens(users || (sources && sources.users) || []);
     A.add('3.3');   // 3.3㎡(평) 단위 숫자
@@ -286,7 +287,9 @@
       return parts.filter(p => {
         const body = p.replace(/^\s*(\d{1,2}[.)]|[-*•])\s+/, '');       // 목록 번호는 숫자로 보지 않음
         if (SALE_ASSUME.test(body) && !(users || []).some(u => /(같은\s*값|그대로|본전|산\s*값에\s*팔)/.test(String(u || '')))) { dropped.push({ s: p.slice(0, 80), n: ['판 값 가정'] }); return false; }
-        if (!OURS.test(body) && !OURS_CALC.test(body) && !OURS_FUT.test(body) && !placePrice(body, toks)) return true;                                  // 집예보 출처 문장이 아니면 일반 답 그대로
+        /* 가격대 범위('매매가 8,000만~1억 2,000만 원 거래 분포')는 출처 말이 없어도 검사 — 도구 결과·사용자 말에 없는 금액 범위를 지어 붙이던 것(12/26 통계 점검 포항 흥해 대지) */
+        const rangeP = PRICE_RANGE.test(body) && /(거래|분포|시세|가격대|매매가|실거래|범위|사이)/.test(body);
+        if (!rangeP && !OURS.test(body) && !OURS_CALC.test(body) && !OURS_FUT.test(body) && !placePrice(body, toks)) return true;                                  // 집예보 출처 문장이 아니면 일반 답 그대로
         const bad = numsOf(body).filter(t => !A.has(nrm(t)));
         if (bad.length) { dropped.push({ s: p.slice(0, 80), n: bad.slice(0, 3) }); return false; }
         return true;

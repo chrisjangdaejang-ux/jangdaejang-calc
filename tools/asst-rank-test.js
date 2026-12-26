@@ -21,7 +21,8 @@ for (const [id, names] of Object.entries(SD)) for (const nm of names) for (const
   const q = `${nm}${pt} ${w} ${tl}`; nQ++;
   const it = R.intent(q), rg = R.regionOf(q, IX);
   check(`시도 의도: ${q}`, it && it.metric === m, it);
-  check(`시도 지역: ${q}`, rg && rg.kind === 'sido' && rg.id === id, rg);
+  /* '광주'는 광주광역시 다섯 구(전남광주통합특별시 전체가 아님 — 대표 12/26 09:38) */
+  check(`시도 지역: ${q}`, nm === '광주' ? rg && rg.kind === 'sgg' && rg.id === id && rg.name === '광주광역시' && rg.codes.length === 5 : rg && rg.kind === 'sido' && rg.id === id, rg);
 }
 /* 말 순서 바꿈·띄어쓰기 없음 */
 [['가장 비싼 아파트 대구에서 어디야', 's02', 'hi'], ['대구가장비싼아파트', 's02', 'hi'], ['비싼 아파트 순위 부산', 's01', 'hi'], ['서울 대장 아파트 어디예요', 's00', 'hi'], ['경기도에서 거래량 많은 단지 탑10', 's08', 'vol']]
@@ -35,6 +36,7 @@ for (const [code, g] of Object.entries(FX.sgg)) {
   const rg = R.regionOf(q, IX), dup = byName[g.name].length > 1, one = Object.values(FX.sgg).filter(x => x.sido === g.sido).length === 1, sdId = (FX.sido.find(x => x.name === g.sido) || {}).id;
   if (one) { check(`구 하나뿐인 시·도: ${q}`, rg && (rg.id === sdId), rg); continue; }
   if (dup) check(`구 같은 이름 되묻기: ${q}`, rg && (rg.kind === 'amb' || (rg.kind === 'sido')) , rg);
+  else if (g.name === '광주시') check(`'광주시'만(경기 광주시·광주광역시 두 곳) 되묻기: ${q}`, rg && rg.kind === 'amb' && rg.cands.some(c => c.code === code), rg);
   else check(`구 지역: ${q}`, rg && rg.kind === 'sgg' && rg.codes.indexOf(code) >= 0 && rg.codes.every(c => FX.sgg[c].sido === g.sido), rg);
   const q2 = `${short(g.sido)} ${g.name} 제일 싼 아파트`; nQ++;
   const r2 = R.regionOf(q2, IX);
@@ -157,7 +159,7 @@ check('guide.js: 구 중간값(index sgg.s) 넘겨줌', /guPpy: c =>/.test(GJ));
   check('화면: 참고 꼬리표 두 종류·숫자 섞인 참고 줄도 보임(대표 12/22 일반 숫자 그대로)', /<span class="k">참고 · 일반 정보<\/span> 고급 주택/.test(h) && /참고 · 언론 보도<\/span>/.test(h) && /2억/.test(h), h);
   const a = H.html({ kind: 'ai', t: '첫 문단이에요.\n\n**  **' }, { esc: e, row: 1 });
   check('화면: 빈 \'설명 더 보기\' 숨김', !/설명 더 보기/.test(a), a);
-  check('도구: region_rank dong·small', /dong: \{ type: 'str' \}, small: \{ type: 'enum', opts: \['y'\] \}/.test(fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-tools.js'), 'utf8'))); }
+  check('도구: region_rank dong·dongs·near(랜드마크 근처 12/26)·small', /dong: \{ type: 'str' \}, dongs: \{ type: 'str', max: 80 \}, near: \{ type: 'str', max: 30 \}, radius: \{[^}]*\}, small: \{ type: 'enum', opts: \['y'\] \}/.test(fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-tools.js'), 'utf8'))); }
 console.log(`asst-rank(지역 순위·의도 말·이름 충돌): 질문 ${nQ}개 · ${ok} 통과 · ${bad} 실패`);
 if (bad) { console.log('실패 갈래:', JSON.stringify(fails)); process.exitCode = 1; }
 })();

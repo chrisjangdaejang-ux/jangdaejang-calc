@@ -54,7 +54,7 @@ check('③ 구·시가 여럿인 경기도는 기존처럼 되묻기', (MK.regio
   const mk = (kind, n) => ({ last: 20261218, units: [['마곡동', '가', '', '1', 22, 0, 0, [], [], [], Array.from({ length: n }, (_, i) => [20261201 - i * 100, 22 + (i % 3) * 20, 5, i % 2 ? 1000 + i * 10 : 20000 + i * 100, i % 2 ? 60 + i : 0, i === 4 ? 1 : 0])]] });
   const TT = RT.make({ G: require('../assets/guide-core.js'), mkt: { bjd: async () => B0, loadDoc: async (f, g) => g === '11500' ? mk(f, 12) : null } });
   const kr = await TT.run('market', '강서구 오피스텔 월세 시세');
-  check('⑥ 오피스텔 월세 → 실제 계약 가운데 값 카드(갱신 뺌·기간 실제 날짜)', kr && kr.ok && /오피스텔 전월세/.test(kr.value.head) && kr.value.nums.length === 2 && /2026년 \d+월 \d+일~2026년 12월 18일/.test(kr.asOf), kr && (kr.value || kr));
+  check('⑥ 오피스텔 월세 → 실제 계약 가운데 값 카드(갱신 뺌·기간 실제 날짜 · 12/26 공통 기간 규칙 3개월→적으면 1년)', kr && kr.ok && /오피스텔 전월세/.test(kr.value.head) && kr.value.nums.length === 2 && /^최근 (3개월|1년) 20\d\d년 \d+월 \d+일~2026년 12월 18일/.test(kr.asOf), kr && (kr.value || kr));
   const kv = await TT.run('market', '강서구 빌라 전세 시세 어때?');
   check('⑥ 빌라 전세 → 빌라 카드', kv && kv.ok && /빌라/.test(kv.value.head));
   const kl = await TT.run('market', '양평 서종면 토지 평당 시세');

@@ -132,7 +132,8 @@ async function fetchJson(url, now) { try { const r = await fetch(url + '?t=' + n
     예전엔 '보내는 중'이면 몇 시간이 지나도 막았고(예전 GitHub 길이 칸만 잡고 못 보내면 그날 끝), 서버·기기 문제로 남은 보류 기록(server_…)도 새 길을 막았어요 */
 /* wk16(12/26 ChatGPT #132 반례 2): 원장 줄 하나라도 모양이 틀리면([{}]·null·모르는 상태) 원장을 믿지 않고 보내지 않음 — 서버 v234 와 같은 기준(혼합 배포에도 안전) */
 const LEDGER_ST = ['failed', 'accepted', 'unknown', 'claimed'];
-export function ledgerRowOk(x) { return !!x && typeof x === 'object' && !Array.isArray(x) && LEDGER_ST.indexOf(x.status) >= 0 && (x.mid === undefined || typeof x.mid === 'string') && (x.msha === undefined || typeof x.msha === 'string'); }
+export function ledgerRowOk(x) { return !!x && typeof x === 'object' && !Array.isArray(x) && LEDGER_ST.indexOf(x.status) >= 0 && typeof x.at === 'number' && isFinite(x.at) && x.at > 0 && (x.day === undefined || /^\d{4}-\d{2}-\d{2}$/.test(String(x.day)))
+  && ((typeof x.mid === 'string' && /^owner-\d{8}-v\d{1,3}$/.test(x.mid) && typeof x.msha === 'string' && /^[a-f0-9]{64}$/.test(x.msha)) || (x.mid === undefined && x.msha === undefined && typeof x.request === 'string' && !!x.request && typeof x.sha === 'string' && !!x.sha)); }   // wk17 서버 v235 와 같은 기준(ChatGPT #696 반례 ①)
 export function sendSkip(st, om, now) {
   if (!Array.isArray(st.ledger) || !st.ledger.every(ledgerRowOk)) return 'ledger_invalid';
   const same = x => x && (x.mid === om.id || (x.msha === om.sha256 && x.day === om.date));   // wk15 같은 id 또는 같은 원문 해시(새 id 로 같은 글 우회 금지)

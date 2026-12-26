@@ -27,6 +27,10 @@
 <script src="../../assets/today-core.js?v=1"></script>
 <script src="../../assets/alerts-core.js?v=5"></script>
 <script src="../../assets/watch-core.js?v=2"></script>
+<script src="../../assets/mine-core.js?v=29"></script>
+<script src="../../assets/nm-tidy.js?v=2"></script>
+<script src="../../assets/trade-list.js?v=11"></script>
+<script src="../../assets/price-sheet.js?v=38"></script>
 <script src="../../assets/amem.js?v=6"></script>
 <script src="../../assets/watch.js?v=10"></script>
 <script src="../../assets/tabbar.js?v=11" defer></script>
@@ -92,7 +96,7 @@ h1{font-size:clamp(26px,6.4vw,32px);margin:4px 0 8px;letter-spacing:-.6px}
   <section class="brief" id="brief" hidden aria-labelledby="briefT"></section>
   <div id="login"></div>
   <p class="login"><a href="../alerts/" data-track="watch_to_alerts">알림 센터에서 관심 단지 알림을 메일로 받거나 단지별로 끌 수 있어요 ›</a></p>
-  <p class="note">자료: 국토교통부 아파트 매매 실거래가 공개 자료(공공데이터포털). '새로 올라온 거래'는 하루 4번 갱신할 때 우리 공개 자료에 처음 보인 거래예요(실거래 자료에 신고일이 없어서 처음 보인 때를 기준으로 해요). 신고가는 같은 단지·같은 전용면적에서 그 전 최고가보다 비싸게 거래된 경우, 큰 하락은 최근 2년 최고가보다 10% 넘게 낮은 거래예요. 미래가치 점수·순위는 공개 자료 값 그대로예요. 전세가율은 같은 단지·같은 평형의 최근 3개월 순수 전세 거래 평당가 중간값 ÷ 매매 거래 평당가 중간값이에요(내 집 시세·지도와 같은 기준). 지난번 본 기록은 이 기기에만 남아요.</p>
+  <p class="note">자료: 국토교통부 아파트 매매 실거래가 공개 자료(공공데이터포털). '새로 올라온 거래'는 하루 4번 갱신할 때 우리 공개 자료에 처음 보인 거래예요(실거래 자료에 신고일이 없어서 처음 보인 때를 기준으로 해요). 신고가는 같은 단지·같은 전용면적에서 그 전 최고가보다 비싸게 거래된 경우, 큰 하락은 최근 2년 최고가보다 10% 넘게 낮은 거래예요. 미래가치 점수·순위는 공개 자료 값 그대로예요. 전세가율은 같은 단지·같은 평형의 최근 3개월 순수 전세 거래 3.3㎡당 가격 중간값 ÷ 매매 거래 3.3㎡당 가격 중간값이에요(내 집 시세·지도와 같은 기준). 지난번 본 기록은 이 기기에만 남아요.</p>
 </main>
 <footer class="foot">과거 데이터 기반 분석 정보예요. 자세한 분석 방법은 <a href="../../about/">서비스 소개</a>에서 볼 수 있어요.<br>★ <span data-site-name>집예보</span> · <a href="../../">홈</a> · <a href="../report/">내 집 성적표</a></footer>
 <script>
@@ -130,8 +134,17 @@ function rankLine(r, nfv, sdName){
   const mv = r.from - r.to;
   return `미래가치 순위 ${esc(sdName)} ${nfv ? `${nfv.toLocaleString('ko-KR')}곳 중 ` : ''}${r.from.toLocaleString('ko-KR')}위 → <b>${r.to.toLocaleString('ko-KR')}위</b> <span class="${mv > 0 ? 'up' : 'dn'}">${Math.abs(mv).toLocaleString('ko-KR')}계단 ${mv > 0 ? '올라감' : '내려감'}</span>`;
 }
-const jrLine = r => `전세가율 ${r.from.toFixed(1)}% → <b>${r.to.toFixed(1)}%</b> <span class="${r.to > r.from ? 'up' : 'dn'}">${pp(r.to - r.from)}%p</span>`;
+const jrLine = r => `전세가율(매일 비교 지표) ${r.from.toFixed(1)}% → <b>${r.to.toFixed(1)}%</b> <span class="${r.to > r.from ? 'up' : 'dn'}">${pp(r.to - r.from)}%p</span>`;
 
+/* 지금 전세가율 = 내 집·지도 카드·내 비서와 같은 함수(price-sheet jrCalc — 매매·전세 같은 3개월·같은 평형 가운데값, 모자라면 1년, 대표 원칙 12/26).
+   '어제보다·지난번 본 뒤' 변화 줄은 매일 비교용 엔진 값(today/g) 그대로 — 변화 알림 기준이라 같은 날끼리 비교 */
+function fillJr(list){
+  const P = window.JDJ_PRICE; if (!P || !P.unitStats) return;
+  list.forEach(p => P.unitStats(p).then(v => {
+    const el = document.querySelector(`[data-jrid="${CSS.escape(C.idOf(p))}"]`); if (!el || !v || !v.jr) return;
+    el.innerHTML = `<small>전세가율</small><b>${Math.round(v.jr.r * 100)}%</b><em title="${esc(P.jrSay(v.jr))}">${v.jr.months === 3 ? '최근 3개월' : '최근 1년'} ${esc(P.rangeTxt(v.jr.from, v.jr.to))} · 전세 ${v.jr.nj}건·매매 ${v.jr.ns}건</em>`;
+  }));
+}
 async function main(){
   if (AU && AU.user()) await W.sync();
   const list = W.list();
@@ -167,6 +180,7 @@ async function main(){
   saveSnaps(S);
   W.markSeen(gf);
   drawBrief(rows, gf, bst);
+  fillJr(list);
   if (window.jdjStat) jdjStat('feature_use', {feature: 'watch_view', n: list.length, news});
 }
 
@@ -176,7 +190,7 @@ function card(x, sgg, sdOf, bst){
   const nowBox = `<div class="now">
     <div><small>최근 거래</small>${last ? `<b title="${won(last.p)}">${eok(last.p)}</b><em>${String(last.dt).slice(0, 4)}.${md(last.dt).replace('/', '.')} · ${last.f != null ? esc(last.f) + '층' : ''}</em>` : '<b>-</b><em>최근 3년 거래 없음</em>'}</div>
     <div><small>미래가치 점수</small>${nowv && nowv.fv != null ? `<b>${Math.min(99, nowv.fv)}점</b><em>${nowv.fvr ? `${esc(sdName)} ${sd.nfv ? sd.nfv.toLocaleString('ko-KR') + '곳 중 ' : ''}${nowv.fvr.toLocaleString('ko-KR')}위` : ''}</em>` : '<b>-</b><em>점수 자료 없음</em>'}</div>
-    <div><small>전세가율</small>${nowv && nowv.jr != null ? `<b>${nowv.jr.toFixed(1)}%</b><em>매매가 대비 전세가</em>` : '<b>-</b><em>전세 자료 없음</em>'}</div></div>`;
+    <div data-jrid="${esc(C.idOf(p))}"><small>전세가율</small>${nowv && nowv.jr != null ? `<b>${nowv.jr.toFixed(1)}%</b><em>매매가 대비 전세가</em>` : '<b>-</b><em>전세 자료 없음</em>'}</div></div>`;
   const Y = D.yday, V = D.visit;
   const yl = Y.trades.length ? `<ul>${Y.trades.map(t => tradeLine(t, true)).join('')}</ul>` : '<p class="none">새로 올라온 거래가 없어요.</p>';
   const ych = [Y.rank ? rankLine(Y.rank, sd.nfv, sdName) : '', Y.jr ? jrLine(Y.jr) : ''].filter(Boolean);

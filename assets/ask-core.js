@@ -125,7 +125,7 @@
     if (!ex.length && h.length === 1) return { pick: h[0], cands: [] };
     /* 후보 중 한 곳의 최근 3년 거래가 압도적으로 많으면(다음 곳의 4배 이상, 30건 이상) 그 단지로 — 화면에 위치를 함께 보여 줌 */
     const pool = (ex.length ? ex : h).slice().sort((a, b) => b.n - a.n);
-    if (pool.length >= 2 && pool[0].n >= 30 && pool[0].n >= pool[1].n * 4) return { pick: pool[0], cands: [], dominant: true };
+    if (pool.length >= 2 && pool[0].n >= 30 && pool[0].n >= pool[1].n * 4) return { pick: pool[0], cands: [], dominant: true, alts: pool.slice(1, 4) };   // alts: 같은 이름 다른 단지(AI 비서는 지역 근거 없이 자동으로 고르지 않고 되물음 — 독립 검증 #612 12/26)
     return { pick: null, cands: (ex.length ? ex : h).slice(0, 6) };
   }
   /** 문장 한 번에: {segs:[{q, pick, cands}], skipped, hint, more(3곳 넘게 찾음)} */
@@ -340,7 +340,7 @@
       const one = new Set(gu.map(x => x.gu.name)).size === 1;
       const part = (x, last) => { const p = Math.round(Math.abs(x.gu.diff) * 100), up = x.gu.diff > 0;
         return `${Jn(x, '은', '는')} ${one ? '' : x.gu.name + '보다 '}` + (p === 0 ? (last ? '비슷해요' : '비슷하고') : `${p}% ${up ? (last ? '높아요' : '높고') : (last ? '낮아요' : '낮고')}`); };
-      out.push((one ? `평당가로 보면 ${gu[0].gu.name}보다 ` : '같은 구 아파트 평당가 중간값과 비교하면 ') + gu.map((x, i) => part(x, i === gu.length - 1)).join(', ') + '.');
+      out.push((one ? `3.3㎡당 가격으로 보면 ${gu[0].gu.name}보다 ` : '같은 구 아파트 3.3㎡당 가격 중간값과 비교하면 ') + gu.map((x, i) => part(x, i === gu.length - 1)).join(', ') + '.');
     }
     return out.slice(0, 4);
   }
@@ -413,7 +413,7 @@
     { id: 'mapjr', re: /전세가율\s*(이|가)?\s*(높은|낮은|높|낮|순)|갭\s*(이|가)?\s*(작은|적은|큰)|갭\s*투자/, title: '지도에서 전세가율 보기', desc: '단지마다 전세가율(집값 대비 전셋값 비율)을 지도에 띄워, 높은 곳·낮은 곳을 한눈에 보여 드려요', path: 'map/?m=jr' },
     { id: 'jsafe', re: /깡통|전세\s*사기|사기\s*(당|걱정|피하|예방)|보증\s*보험|반환\s*보증|보증금\s*(못\s*받|떼|돌려\s*받|안전|지키)|전세\s*(안전|위험)|계약해도\s*될/, title: '전세 안전 점검', desc: '집과 보증금만 넣으면 전세가율·HUG 전세보증 기준·깡통전세 위험을 신호등 한 장으로 보여 드려요', path: 'jeonse/safety/' },
     { id: 'jeonse', re: /전세|월세|전월세|보증금|깡통|전세\s*사기|역전세|세입자|임대차/, title: '전월세 전망·전세사기 예방', desc: '전세·월세 시세, 전세가율(집값 대비 전셋값 비율), 깡통전세 위험을 보여 드려요', path: 'jeonse/', danjiOk: true },
-    { id: 'villa', re: /빌라|연립|다세대|대지\s*지분/, title: '재개발·빌라 체크', desc: '빌라 실거래와 대지지분 평당가, 같은 동 정비구역 단계를 보여 드려요', path: 'villa/' },
+    { id: 'villa', re: /빌라|연립|다세대|대지\s*지분/, title: '재개발·빌라 체크', desc: '빌라 실거래와 대지지분 3.3㎡당 가격, 같은 동 정비구역 단계를 보여 드려요', path: 'villa/' },
     { id: 'offi', re: /오피스텔/, title: '오피스텔 시세', desc: '오피스텔 실거래 시세와 흐름을 보여 드려요', path: 'mine/?t=o' },
     { id: 'shop', re: /상가|통건물|꼬마\s*빌딩|건물\s*시세/, title: '상가·건물 시세', desc: '상가·건물 실거래를 보여 드려요', path: 'mine/?t=c' },
     { id: 'week', re: /지난\s*주|이번\s*주|주간/, title: '주간 실거래 동향', desc: '지난주 계약된 아파트가 같은 집 직전 거래보다 얼마나 올랐는지 보여 드려요', path: 'weekly/' },

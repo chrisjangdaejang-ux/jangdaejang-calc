@@ -192,6 +192,8 @@
     p.ctl = ctl;
     return p;
   }
+  /** 말로 한 금액 오인식 바로잡기 — 길잡이 계산 파일(guide-core spokenFix)이 있는 화면에서만, 없으면 그대로 */
+  function fixSpoken(t) { try { const G = root.JDJ_GUIDE_CORE || (typeof require === 'function' ? require('./guide-core.js') : null); if (G && G.spokenFix) return G.spokenFix(String(t || '')); } catch (e) {} return { text: String(t || ''), fixes: [] }; }
   /* 마이크를 다시 누르면: 들은 말은 남기고 듣기만 끝냄 */
   function stopListen() { if (listen.ctl) listen.ctl.stop(); }
   function cancelListen() { if (listen.ctl) listen.ctl.cancel(); }
@@ -309,7 +311,10 @@
       if (cancelled || act === 'cancel') { o.input.value = before; PEND = 0; paintSwap(); msg.textContent = act === 'cancel' ? '말한 내용을 지웠어요.' : ''; return; }
       if (!text && act === 'send' && before) { o.input.value = before; msg.textContent = ''; if (typeof o.onVoice === 'function') sendVoice(before); else { PEND = 0; try { if (o.form.requestSubmit) o.form.requestSubmit(); } catch (e2) {} } return; }   // 이어 말하다 새 말 없이 [보내기] → 앞 글 그대로 보냄
       if (!text) { o.input.value = before; PEND = before ? pend0 : 0; if (before && moreB && pend0) moreB.hidden = false; if (before && !USTOP) msg.textContent = '새로 들린 말이 없어요. 다 됐으면 [보내기]를 눌러 주세요.'; paintSwap(); return; }
+      /* 말로 한 금액 오인식 바로잡기(대표 12/26 09:38 — '2억'이 '이옥'으로 들어감): 고친 글을 입력칸에 보이게 두고, 고친 곳이 있으면 [보내기]를 눌렀어도 바로 보내지 않고 확인받음 */
+      const fx = fixSpoken(text); if (fx.fixes.length) text = fx.text;
       put(text);
+      if (fx.fixes.length) { PEND = 1; if (moreB) moreB.hidden = false; msg.textContent = `${fx.fixes.slice(0, 3).map(x => `‘${x.from}’을 ‘${x.to}’로`).join(', ')} 고쳐 넣었어요. 맞는지 확인하고 [보내기]를 눌러 주세요(다르면 입력칸에서 바로 고칠 수 있어요).`; try { o.input.focus(); } catch (e2) {} return; }
       if (act === 'send') { const v = o.input.value; if (typeof o.onVoice === 'function') { sendVoice(v); } else { PEND = 0; try { o.form.requestSubmit ? o.form.requestSubmit() : null; } catch (e2) {} } return; }
       PEND = 1; if (moreB) moreB.hidden = false;
       /* 이용자가 멈추지 않았는데 끝남 = 브라우저가 이어 듣기를 막음(아이폰 사파리 등) — 글은 남기고 [이어서 말하기]로 다시 누르게 */
@@ -344,7 +349,7 @@
     return { btn, bar, begin, speakFor, paint: paintSwap };
   }
 
-  const API = { NOTICE, CONSENT_VER, consentItems, extAI, consented, setConsent, enabled, canListen, canSpeak, mode, setMode, toSpeech, fromChat, speak, stop, speaking, listen, stopListen, cancelListen, joinFinals, abort, unlock, attach, UNSUP, DENIED, MAX_MS };
+  const API = { fixSpoken, NOTICE, CONSENT_VER, consentItems, extAI, consented, setConsent, enabled, canListen, canSpeak, mode, setMode, toSpeech, fromChat, speak, stop, speaking, listen, stopListen, cancelListen, joinFinals, abort, unlock, attach, UNSUP, DENIED, MAX_MS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_VOICE = API;
 })(typeof self !== 'undefined' ? self : this);

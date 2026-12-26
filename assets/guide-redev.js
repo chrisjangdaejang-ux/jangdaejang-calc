@@ -337,7 +337,7 @@
       return `구역 안(공식 경계·구역 대표 지번) 빌라(연립·다세대) 매매 실거래 ${ymK(b.from)}~${ymK(b.to)} 기준이에요. 구역·단계는 서울시 정비사업 추진현황(${ymK(z.asof)} 기준)이에요. 정렬은 고른 기준일 뿐 추천 순위가 아니에요.`;
     }
     const m = (X.IX && X.IX.months) || [];
-    return `내 집 마련 맞춤 단지에서 ‘재건축 단지만 보기’를 켜고 같은 조건으로 찾은 목록과 똑같아요(시세 = 최근 3개월 실거래 평당가 중간값 × 면적, ${ymK(m[m.length - 1])}까지). 재건축 단계는 서울시 정비사업 추진현황 기준이고, 오래된 단지는 값이 싼 곳이 많아 예산보다 많이 싼 단지도 빼지 않았어요. 정렬은 고른 기준일 뿐 추천 순위가 아니에요.`;
+    return `내 집 마련 맞춤 단지에서 ‘재건축 단지만 보기’를 켜고 같은 조건으로 찾은 목록과 똑같아요(시세 = 최근 3개월 실거래 3.3㎡당 가격 중간값 × 면적, ${ymK(m[m.length - 1])}까지). 재건축 단계는 서울시 정비사업 추진현황 기준이고, 오래된 단지는 값이 싼 곳이 많아 예산보다 많이 싼 단지도 빼지 않았어요. 정렬은 고른 기준일 뿐 추천 순위가 아니에요.`;
   }
   /** 표: {head, rows} — 칸 값 {t, href} 는 링크, {t, g} 는 색 */
   function tableOf(id, R, H, lim) {
@@ -570,7 +570,7 @@
     const nums = numsOf(id, st, R, X).slice(0, 2).map(n => ({ k: n.k, v: n.v }));
     const ex2 = id === 'rebuild_live' && st.cash == null ? [] : R.rows.slice(0, 4).map(r => id === 'redev_budget' ? [`${r.n} (${r.gu}) ${r.st}단계`, r.lo === r.hi ? wonS(r.lo) : `${wonS(r.lo)}~${wonS(r.hi)}`] : [`${r.apt} (${r.gu}) ${r.z || r.rzOnly ? r.st + '단계' : r.by + '년'}`, wonS(r.price)]);
     const sn = id === 'redev_budget' ? '단계 높은 순' : ((RCc().sortsFor(true).find(s => s[0] === R.sort) || [0, '재건축 단계 순'])[1]);
-    return { head: headOf(id, st, R), nums, ex2, ex: `${sn}(추천 순위 아님) · ${id === 'redev_budget' ? '구역 안 빌라 최근 3년 실거래' : '최근 3개월 실거래 평당가 중간값'} 기준이에요.` , n: R.n };
+    return { head: headOf(id, st, R), nums, ex2, ex: `${sn}(추천 순위 아님) · ${id === 'redev_budget' ? '구역 안 빌라 최근 3년 실거래' : '최근 3개월 실거래 3.3㎡당 가격 중간값'} 기준이에요.` , n: R.n };
   }
   /** 대화창 질문 꼴(guide-core chatNext 가 씀) */
   function chatQ(id, st) { const k = next(id, st); if (!k) return null; const q = Q[k]; return { key: k, nf: 1, ext: 1, q, quick: q.opts.slice() }; }

@@ -82,7 +82,7 @@ const check = (name, ok, got) => { n++; if (!ok) { fail++; console.log('실패:'
 
   /* ⑥-2 위치 확인 거래(txloc — 연구 담당 자리)·근처 추정 위치 거래(bmap e) */
   { const PN = '9999910100100990000';
-    const E5 = Object.assign({}, E3, { loadNR: async (f, c) => f === 'txloc' && c === '99999' ? { v: 1, rows: { [PN]: [['매매', '20260801', 150000, 300, 100, null, 'pub']] } }
+    const asked = []; const E5 = Object.assign({}, E3, { ixP: async () => ({ txloc: ['99999'] }), loadNR: async (f, c) => f === 'txloc' && c === '99999' ? { v: 1, rows: { [PN]: [['매매', '20260801', 150000, 300, 100, null, 'pub']] } }
       : f === 'bmap' && c === '99999' ? { to: '202611', d: ['가상동'], u: ['제2종근린생활'], z: ['일반상업'], e: [[127.1001, 37.5001, 1, 'p'], [127.2, 37.6, 1, 'p']], b: [[0, 20260501, 0, 0, 300, 100, 120000, 0, 0], [0, 20260401, 0, 0, 300, 100, 99999, 0, 1], [0, 20200101, 0, 0, 300, 100, 88888, 0, 0]] } : null,
       landAddrFull: async () => Object.assign({}, base, { pnu: PN, xy: [127.1, 37.5], bx: { n: 1, main: { use: '제2종근린생활시설', area: 300, year: 1999, floors: 4, plat: 100 }, tot: 300, plat: 100 } }) });
     const o5 = await P.get('가상시 가상구 가상동 99', E5);
@@ -90,6 +90,9 @@ const check = (name, ok, got) => { n++; if (!ok) { fail++; console.log('실패:'
     check('⑥-2 공적 자료로 위치 확인된 거래는 이 건물 실거래에 [확인] 표시로', cr && cr.amt === 150000 && o5.exact.confirmed === 1, o5.exact);
     check('⑥-2 근처 추정 위치 거래: 300m 안·최근 3년만', o5.nearEst.length === 1 && o5.nearEst[0].amt === 120000 && o5.nearEst[0].loc === 'est', o5.nearEst);
     check('⑥-2 금액 확정·위치 추정 문구', P.AMT_T === '국토교통부 신고 실거래' && P.LOC_T.est === '추정 위치');
+    const E5n = Object.assign({}, E5, { ixP: async () => ({ sgg: {} }), loadNR: async (f, c) => { asked.push(f); return E5.loadNR(f, c); } });
+    const o5n = await P.get('가상시 가상구 가상동 99', E5n);
+    check('⑥-2 색인(index.json txloc)에 없는 시·군·구는 txloc 파일을 묻지 않음', asked.indexOf('txloc') < 0 && !(o5n.exact && o5n.exact.confirmed), asked);
     const bf = P.brief(o5); check('⑥-2 AI 근거에 추정 거래는 이 필지 거래 아님으로', bf.근처_추정_위치_거래.length === 1 && /^추정 위치/.test(bf.근처_추정_위치_거래[0].위치_구분), bf); }
 
   /* ⑥-3 내 비서 parcel_info 근거에도 같은 이 건물 실거래(지번 없이) */

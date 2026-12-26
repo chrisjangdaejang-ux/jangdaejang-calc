@@ -21,11 +21,12 @@ const doc = { g: '11680', to: '202611', from: '202112', d: ['청담동', '논현
 const deals = BC.decode(doc), F = { types: { c: true, g: true }, years: 3, to: doc.to };
 const ref = BC.byDong(BC.filter(deals, F), 't', 'l');
 const items = MB.bldItems(doc, '11680', null, null, { lat: 37.5, lng: 127.0 });
-check('동 요약 = 상가·건물 지도 동 말풍선(거래 수·총액 가운데)', items.length === ref.length && items.every(it => { const r = ref.find(x => x.dong === it.dong); return r && r.n === it.n && r.med === it.med; }), items.map(i => [i.dong, i.n, i.med]));
+check('동 요약 = 상가·건물 지도 동 말풍선(3년 거래 수·3년 총액 가운데 med3)', items.length === ref.length && items.every(it => { const r = ref.find(x => x.dong === it.dong); return r && r.n === it.n && r.med === it.med3; }), items.map(i => [i.dong, i.n, i.med3]));
+check('동 요약 값 = 기간 하나 규칙(시·군·구 마지막 계약일부터 3개월, 5건 미만이면 1년 — bldmap-core recent)', items.every(it => { const r = BC.recent(it.list, BC.lastDay(doc), 't', 'l'); return it.end === 20260901 && it.med === (r.lead ? r.lead.v : null); }), items.map(i => [i.dong, i.end, i.med]));
 check('5년 넘은 거래는 빼고(최근 3년)', !items.some(it => it.list.some(d => d.date < 20231201)));
 const cd = items.find(i => i.dong === '청담동');
 check('동 가운데(구 파일 dc) 자리', cd && cd.lat === 37.5246 && cd.lng === 127.0505 && !cd.approx, cd && [cd.lat, cd.lng]);
-check('말풍선 글자: 건수 + (3건 미만이면) 총액 가운데', K.valueOf(cd, 's').main === (cd.um ? `${cd.n}건 · ${cd.um.t} 3.3㎡당 ${BC.shortWon(cd.um.v)}` : `${cd.n}건 · 가운데 ${BC.shortWon(cd.med)}`), K.valueOf(cd, 's'));
+check('말풍선 글자: 그 기간 값에 쓴 건수 + 3.3㎡당(없으면 총액 가운데, 그것도 없으면 3년 건수만)', K.valueOf(cd, 's').main === (cd.um ? `${cd.um.n}건 · ${cd.um.t} 3.3㎡당 ${BC.shortWon(cd.um.v)}` : cd.med != null ? `${cd.medP.n}건 · 가운데 ${BC.shortWon(cd.med)}` : `${cd.n}건`), K.valueOf(cd, 's'));
 check('상가·건물은 매매만(전세·월세 값 없음)', K.valueOf(cd, 'j').main === '' && K.valueOf(cd, 'w').main === '');
 check('항목에 지번 칸 없음', items.every(it => !('jibun' in it)) && deals.every(d => !('jibun' in d)));
 const li = MB.landItems(doc, '11680', null, null), lref = BC.landRows(doc.l, 3, '');
@@ -66,7 +67,7 @@ check('지목을 적으면 그 지목 거래가 있는 곳만', MB.find(li, P('�
 
 /* ③ 화면 연결 */
 const map = read('map/index.html'), bm = read('assets/bldmap.js'), sw = read('sw.js');
-check('지도: map-bld.js·map-stats.js 불러오고 sw 미리 저장 판 같음', /map-bld\.js\?v=5/.test(map) && /trade-list\.js\?v=\d+/.test(map) && /map-stats\.js\?v=3/.test(map) && sw.includes("'./assets/map-bld.js?v=5'") && sw.includes("'./assets/map-stats.js?v=3'"));
+check('지도: map-bld.js·map-stats.js 불러오고 sw 미리 저장 판 같음', ['map-bld', 'map-stats'].every(f => { const m = new RegExp(f + '\\.js\\?v=(\\d+)').exec(map); return m && sw.includes(`'./assets/${f}.js?v=${m[1]}'`); }) && /trade-list\.js\?v=\d+/.test(map));   // 번호는 배포 때 자동(COLLAB 10번) — 같은지만 봄
 check('종류 줄 상가·건물·토지는 같은 지도(다른 지도로 옮기지 않음)', K.KINDS.filter(k => k.href).length === 0 && K.kindOk('bld') && K.kindOk('land'));
 check('전체·상가·건물·토지 보기에 동 요약 넣음(bShow·kInView)', /const bShow = \(\) =>/.test(map) && /if \(bShow\(\)\) \{ const bp = bPad\(bb\); for \(const g in BF\)/.test(map));
 check('검색: 상가·건물·토지 찾기(bldSearch) → 누르면 그 동으로 이동·카드', /const bq = bldSearch\(q\), bh = bldRows\(bq\)/.test(map) && /button\[data-bk\][\s\S]{0,400}MAP\.setView\(it\.lat, it\.lng, 15\); openBldCard\(it, q\)/.test(map));
@@ -98,7 +99,7 @@ check('화면 글: 경쟁 서비스 이름·실시간 없음', !/(호갱노노|�
 {
   const um = MB.unitMed(BC.decode(doc).filter(d => d.dong === '논현동'));
   check('면적당 가운데: 거래가 많은 종류 하나로(논현동 = 통건물 대지)', um && um.k === 'g' && um.t === '대지' && um.v === BC.stat(BC.decode(doc).filter(d => d.dong === '논현동' && d.k === 'g'), 'p', 'l'), um);
-  check('화면 안내: 말풍선 숫자 뜻(3.3㎡당 · 최근 3년 · 실제 계약일)', /말풍선 = 동네마다 최근 3년 매매 건수 · 3\.3㎡당 가운데 가격/.test(map) && /function bAsOf\(\)/.test(map));
+  check('화면 안내: 말풍선 숫자 뜻(3.3㎡당 · 최근 3개월, 적으면 1년 · 실제 계약일)', /동네마다 최근 3개월 매매\(시·군·구 마지막 계약일부터 3개월\) 3\.3㎡당 가운데 가격/.test(map) && /5건보다 적은 동은 최근 1년 값/.test(map) && /function bAsOf\(\)/.test(map));
 }
 /* ⑥ 동 카드 거래 목록(대표 12/25 19:50·19:51) — 상가·건물·토지 한 건씩, 지번 없음 */
 {
@@ -147,15 +148,15 @@ check('화면 글: 경쟁 서비스 이름·실시간 없음', !/(호갱노노|�
   check('가려질 때 옮겨 볼 자리: 그 동이 차지한 점들, 가운데에서 가까운 순', cp.length > 3 && cp.every((p, i) => !i || Math.hypot(p.lat - 37.522, (p.lng - 127.048) * 0.79) >= Math.hypot(cp[i - 1].lat - 37.522, (cp[i - 1].lng - 127.048) * 0.79) - 1e-12), cp.length);
   check('지도: 동 요약은 가리면 다른 자리로(cellPts) · 위치 자료 없는 동은 지도에서 빼고 목록·찾기로', /MB\.cellPts\(c\.d, bb, sites/.test(map) && /if \(x\.d\.approx\) continue;/.test(map) && /!d\.approx && \(d\.kind === 'bld'/.test(map));
 }
-check('상가·건물·토지만 볼 때는 아파트 시·도·구 파일을 기다리지 않고 바로 그림(강남 z14 불러오는 중만 계속)', /wait = showA \|\| S\.dl !== 's' \|\| !\(S\.kd === 'bld' \|\| S\.kd === 'land'\) \? ensure\(ids\) : 0/.test(map) && /guWait = S\.mode === 'fv' \|\| S\.kd === 'bld' \|\| S\.kd === 'land' \? 0 : guView\(bb\)/.test(map));
+check('상가·건물·토지만 볼 때는 아파트 시·도·구 파일을 기다리지 않고 바로 그림(강남 z14 불러오는 중만 계속)', /wait = showA \? ensure\(ids\) : 0/.test(map) && /guWait = S\.mode === 'fv' \|\| !showA \? 0 : guView\(bb\)/.test(map));   // 12/26 핀 속도: 아파트를 보여 줄 때만(빌라·오피스텔·단독도 안 받음)
 {
   const d2 = { g: '11680', to: '202611', d: ['가동'], u: ['제2종근린생활'], z: ['일반상업'], e: [], dc: { '가동': [127.05, 37.52, 'h'] },
     c: [[0, 20260901, 0, 0, 30, 1, 90000, 0], [0, 20260801, 0, 0, 40, 2, 120000, 0], [0, 20260101, 0, 0, 50, 3, 80000, 0], [0, 20250601, 0, 0, 20, 1, 50000, 2], [0, 20250301, 0, 0, 60, 1, 100000, 0]],
     b: [[0, 20260501, 0, 0, 500, 200, 2000000, 0]] };
   const yd = MB.bldItems(d2, '11680', null, null, { lat: 37.5, lng: 127.0 })[0];
-  check('말풍선 값 기준 건수(um.n) = 거래 많은 종류의 지분 뺀 일반 거래 수, 건수(n)는 전체', yd && yd.um && yd.um.k === 'c' && yd.um.n === 4 && yd.n === 6, yd && [yd.n, yd.um]);
-  check("카드 첫 줄 '말풍선 값 기준': ○○ 일반 거래 n건 기준 · 같은 기간 상가·건물 전체 n건(AI #673 과 같은 표현)", /\['말풍선 값 기준', basis\]/.test(map) && /일반 거래 \$\{um\.n\.toLocaleString\(\)\}건 기준/.test(map) && /같은 기간 상가·건물 전체 \$\{it\.n\.toLocaleString\(\)\}건/.test(map) && /같은 기간 땅 전체/.test(map));
-  check("'말풍선 숫자 뜻' 칩: 건수와 값의 기준 건수가 다르다고 밝힘", /기준 건수가 달라요/.test(map));
+  check('말풍선 값 기준 건수(um.n) = 그 기간(3개월 2건 → 최근 1년) 거래 많은 종류의 지분 뺀 일반 거래 수, 3년 값(um3)·건수(n)는 따로', yd && yd.um && yd.um.k === 'c' && yd.um.n === 3 && yd.um.months === 12 && yd.um.m3n === 2 && yd.um.from === '20250902' && yd.um3.n === 4 && yd.n === 6, yd && [yd.n, yd.um, yd.um3]);
+  check("카드 첫 줄 '말풍선 값 기준': 기간 이름 ○○ 일반 거래 n건 기준 · 1년이면 까닭(3개월 건수)", /\['말풍선 값 기준', basis\]/.test(map) && /일반 거래 \$\{um\.n\.toLocaleString\(\)\}건 기준/.test(map) && /최근 3개월은 거래 \$\{um\.m3n\.toLocaleString\(\)\}건뿐이라 최근 1년 값이에요/.test(map) && /같은 기간 땅 전체/.test(map));
+  check("'말풍선 숫자 뜻' 칩: 땅은 건수와 값의 기준 건수가 다르다고 밝힘", /기준 건수가 달라요/.test(map));
 }
 {
   const de = { g: '11680', to: '202611', d: ['가동'], u: ['숙박', '공장'], z: ['일반상업'], e: [],
@@ -163,7 +164,7 @@ check('상가·건물·토지만 볼 때는 아파트 시·도·구 파일을 �
   const ES = MB.estItems(de, '11680');
   check('통건물 추정 위치: 최근 3년·추정 자리가 있는 거래만(지번·이름 없음)', ES.length === 1 && ES[0].est && ES[0].name === '가동 통건물 거래' && !('jibun' in ES[0]) && ES[0].grade === 1, ES);
   check("위치 추정 말풍선: 금액(신고 실거래) 먼저 · '위치 추정'은 뒤에(금액을 추정한 것처럼 보이지 않게)", MB.valueOf(ES[0], 's').main === BC.shortWon(2000000) + ' · 위치 추정', MB.valueOf(ES[0], 's'));
-  check("카드: '거래 금액 = 국토교통부 신고 실거래 · 계약일'과 '거래 위치 = 공개 자료로 찾은 추정 위치' 두 줄 구분", /\['거래 금액', `<b>\$\{esc\(BC\.won\(d\.amt\)\)\}<\/b><small>국토교통부 신고 실거래 · /.test(map) && /\['거래 위치', `<b>근처 추정 위치<\/b><small>공개 자료\(면적·연도·용도\)로 찾은 추정 위치예요 · /.test(map) && !/실제 건물과 다를 수 있어요|정확한 건물이 아닐 수 있어요|실제와 다를 수 있어요\./.test(map) && /if \(it\.est\) return openEstCard\(it\);/.test(map) && !/추정 · \$\{C\.shortWon/.test(read('assets/map-bld.js')));
+  check("카드: '거래 금액 = 국토교통부 신고 실거래 · 계약일'과 '거래 위치 = 공개 자료로 찾은 추정 위치' 두 줄 구분 · 덧붙임 없음(추정 정도·거래 방식은 아래 칸)", /\['거래 금액', `<b>\$\{esc\(BC\.won\(d\.amt\)\)\}<\/b><small>국토교통부 신고 실거래 · /.test(map) && /\['거래 위치', `<b>근처 추정 위치<\/b><small>공개 자료\(면적·연도·용도\)로 찾은 추정 위치예요<\/small>`\]/.test(map) && /계약<\/small>`\],\n/.test(map) && /\['거래 방식', \[d\.flag & 2/.test(map) && !/실제 건물과 다를 수 있어요|정확한 건물이 아닐 수 있어요|실제와 다를 수 있어요\./.test(map) && /if \(it\.est\) return openEstCard\(it\);/.test(map) && !/추정 · \$\{C\.shortWon/.test(read('assets/map-bld.js')));
   check("'말풍선 숫자 뜻'·범례에도 금액(신고 실거래)·위치(추정) 구분", /금액은 국토교통부 신고 실거래, 위치는 추정 위치인/.test(map) && /= 신고 실거래 금액 · 추정 위치/.test(map));
   check('위치 추정 거래는 다른 건물과 묶지도 묶이지도 않게 따로 놓고, 막히면 조금 비켜서', /const bz = kitems\.filter\(x => x\.d\.zone \|\| x\.d\.est\)/.test(map) && /es = djc\.filter\(c => c\.d && c\.d\.est\)/.test(map) && /!zb\.includes\(c\) && !es\.includes\(c\)/.test(map));
   check('지도: 확대 16부터 점선 추정 자리(est 클래스)', /BF\[g\]\.items\.est/.test(map) && /\(it\.est \? ' est' : ''\)/.test(map) && /\.jm-b\.kd\.est\{/.test(map));
@@ -182,6 +183,16 @@ check('상가·건물·토지만 볼 때는 아파트 시·도·구 파일을 �
   check('지도·상가·건물 지도·내 비서가 같은 함수로 이어 붙임', /BCX\.withRecent\(doc, g, window\.JDJ_TLIST\)/.test(map) && /BC\.withRecent\(doc, g, window\.JDJ_TLIST\)/.test(bm) && /C\.withRecent\(doc0, code, TLX\)/.test(read('assets/asst-tool-comm.js')));
   check('거래 목록: 구분상가 지번 공개(통건물·공장·토지·단독은 계속 가림)', /const HIDEJ = \{ house: 1, hrent: 1, bldg: 1, indu: 1, land: 1 \}/.test(read('assets/trade-list.js')));
   check('단독 동 요약: 3년 가운데값 옆에 같은 기간 건수(n36) · 실제 마지막 계약일(tl)', /최근 3년 매매 가운데값\(건물 전체 값\$\{e\.n36 \?/.test(map) && !/최근 3년 매매 가운데값\(건물 전체 값\) · 최근 1년/.test(map) && /it\.tl \? ymdK\(it\.tl\) \+ ' 계약분'/.test(map) && /tl: doc\.tl \|\| ''/.test(read('assets/map-kinds.js')));
+}
+{ /* 지분 거래(12/26 08:18): 3.3㎡당 가운데값엔 산 몫 면적(토지·통건물 대지)만 넣고, 총액 가운데값은 늘 뺌 */
+  const r = (amt, up, share, k) => Object.assign({ date: 20261101, amt, up, share }, k ? { k } : {});
+  const land = MB.listSum([r(1e5, 1000, 0), r(9e4, 1100, 0), r(8e4, 900, 0), r(2e4, 700, 1), r(1e4, 600, 1)]);
+  check('땅 목록: 3.3㎡당에 지분 2건 포함(5건), 총액은 3건', land.un === 5 && land.ush === 2 && land.mn === 3 && land.upm === BC.median([1000, 1100, 900, 700, 600]) && land.med === 90000, land);
+  const shop = MB.listSum([r(1e5, 1000, 0, 'c'), r(9e4, 1100, 0, 'c'), r(8e4, 900, 0, 'c'), r(2e4, 700, 1, 'c')]);
+  check('구분상가 목록: 전용 3.3㎡당에 지분 거래 뺌', shop.un === 3 && shop.ush === 0 && shop.upm === 1000, shop);
+  const bl = MB.listSum([r(1e5, 1000, 0, 'g'), r(9e4, 1100, 0, 'g'), r(2e4, 700, 1, 'g')]);
+  check('통건물 목록: 대지 3.3㎡당에 지분 포함(3건이면 값 냄)', bl.un === 3 && bl.ush === 1 && bl.upm === 1000 && bl.med == null, bl);
+  check('5건 미만 참고용 문구(bldmap-core fewNote)', BC.fewNote(3) === '3건 기준이라 참고용이에요' && BC.fewNote(0) === '' && BC.fewNote(12) === '');
 }
 console.log(`지도 상가·건물·토지 찾기·동 요약: ${pass}개 통과, ${fail}개 실패`);
 process.exit(fail ? 1 : 0);

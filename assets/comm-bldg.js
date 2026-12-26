@@ -5,7 +5,8 @@
    통건물·공장·토지는 국토교통부가 지번을 가려 여기 들어오지 않아요(동 요약 그대로) — 두 종류를 섞지 않아요.
    건물 위치: 엔진 bldxy(행안부 주소 좌표)가 units[].xy 를 채우면 그 값(약 100m, 소수 셋째 자리) — 그 전에는 같은 지번에 이미 공개된 오피스텔·아파트 건물 점(pmap/o·pmap/{구})만,
    그것도 소수 셋째 자리로 맞춰 씀. 위치가 없는 건물은 지도 점 없이 동 카드 '구분상가 건물별' 목록에만.
-   계산(지도 동 말풍선·내 비서 comm_price 와 같은 규칙): 3.3㎡당 = 금액 ÷ 전용㎡ × 3.3058, 가운데값은 지분 거래 뺀 최근 3년 거래(직거래 포함), 3건 미만이면 값 없음.
+   계산(지도 동 말풍선·내 비서 comm_price 와 같은 규칙): 3.3㎡당 = 금액 ÷ 전용㎡ × 3.3058, 지분 거래 뺀 일반 거래(직거래 포함), 3건 미만이면 값 없음.
+   대표 시세(st.rp, 12/26 기간 하나 규칙 — bldmap-core recent 와 같음): 이 구 마지막 계약일부터 최근 3개월(5건부터), 모자라면 최근 1년. 3년 값(st.um)은 흐름·대조용.
    브라우저 window.JDJ_CBLD · node require(시험: node tools/comm-bldg-test.js) */
 (function (root) {
   'use strict';
@@ -23,12 +24,29 @@
     return m;
   }
 
-  /** 건물 한 곳 통계 — {n(최근 3년 전체), np(지분 뺀 일반 거래), um(전용 3.3㎡당 가운데, 3건부터), tmed(총액 가운데), last, first, lastAmt} */
-  function stat(u) {
+  const BC = () => root.JDJ_BMAPC || (typeof require === 'function' ? (() => { try { return require('./bldmap-core.js'); } catch (e) { return null; } })() : null);
+  /** 시·군·구 마지막 계약일(YYYYMMDD 숫자) — 이 구 구분상가 건물 거래 중 가장 늦은 날(이번 달 이어 붙인 toDay 포함) */
+  function lastDay(doc) {
+    let m = /^\d{8}$/.test(String((doc && doc.toDay) || '')) ? +doc.toDay : 0;
+    for (const u of (doc && doc.units) || []) for (const x of u.t || []) if (+x[0] > m) m = +x[0];
+    return m;
+  }
+  /** 건물 한 곳 통계 — {n(최근 3년 전체), np(지분 뺀 일반 거래), um(전용 3.3㎡당 가운데, 3건부터 — 3년), tmed(총액 가운데 — 3년), last, first, lastAmt,
+      rp(end 를 주면 기간 하나 규칙: {months, label, from, to, n, um, tmed, why} | null — 3개월 일반 거래 5건부터 3개월, 아니면 최근 1년(3건부터), 둘 다 없으면 null)} */
+  function stat(u, end) {
     const t = (u && u.t) || [], ok = t.filter(x => !(x[5] & 2) && x[1] > 0 && x[3] > 0);
     const dates = t.map(x => +x[0]).filter(Boolean).sort((a, b) => a - b), last = t.slice().sort((a, b) => b[0] - a[0] || b[3] - a[3])[0];
-    return { n: t.length, np: ok.length, um: ok.length >= 3 ? med(ok.map(x => x[3] / x[1] * PY)) : null, tmed: ok.length >= 3 ? med(ok.map(x => x[3])) : null,
+    const out = { n: t.length, np: ok.length, um: ok.length >= 3 ? med(ok.map(x => x[3] / x[1] * PY)) : null, tmed: ok.length >= 3 ? med(ok.map(x => x[3])) : null,
       last: dates.length ? dates[dates.length - 1] : 0, first: dates.length ? dates[0] : 0, lastAmt: last ? last[3] : null };
+    const C = end ? BC() : null;
+    if (C && C.periodFrom) {
+      const per = mo => { const fr = +C.periodFrom(end, mo) || 0, L = ok.filter(x => +x[0] >= fr && +x[0] <= +end);
+        return { months: mo, label: C.periodName(mo), from: fr ? String(fr) : '', to: String(end), n: L.length, um: L.length >= 3 ? med(L.map(x => x[3] / x[1] * PY)) : null, tmed: L.length >= 3 ? med(L.map(x => x[3])) : null }; };
+      const m3 = per(3), y1 = per(12), lead = m3.um != null && m3.n >= C.RECENT_MIN ? m3 : y1.um != null ? y1 : null;
+      out.rp = lead ? Object.assign({}, lead, { why: lead === m3 ? '' : `최근 3개월은 일반 거래 ${m3.n}건뿐이라 최근 1년 값이에요` }) : { months: 0, label: '', from: '', to: String(end), n: 0, um: null, tmed: null, why: `최근 1년 일반 거래가 ${y1.n}건뿐이라 가운데값을 내지 않았어요(3건부터)` };
+      out.m3 = m3; out.y1 = y1;
+    }
+    return out;
   }
 
   /** 이번 달 신고 거래 이어 붙이기(12/26 값 일치 점검 D) — comm 파일은 지난달(to)까지라, 원자료 tx/comm(trade-list txRow, 지번 공개)의 그 뒤 거래를
@@ -69,11 +87,11 @@
 
   /** comm 문서 → 건물 목록 [{kind:'bld', cb:true, key, code, dong, jibun, name, lat, lng, xySrc, use, zone, by, n, st, u}] (위치 없는 건물도 포함 — lat null) */
   function buildings(doc, g, xy) {
-    const out = [];
+    const out = [], end = lastDay(doc);   // 기간 하나 규칙: 시·군·구(이 구 구분상가) 마지막 계약일 하나로 모든 건물을
     for (const u of (doc && doc.units) || []) {
       if (!u || !u.d || !u.j) continue;
       const k = keyOf(u.d, u.j), own = Array.isArray(u.xy) && u.xy[0] && u.xy[1] ? { lng: r3(+u.xy[0]), lat: r3(+u.xy[1]), name: '', src: 'p' } : null, p = own || (xy && xy.get(k)) || null;
-      const st = stat(u); if (!st.n) continue;
+      const st = stat(u, end); if (!st.n) continue;
       out.push({ kind: 'bld', cb: true, zone: false, key: 'cb|' + g + '|' + k, code: g, dong: u.d, jibun: String(u.j), name: (p && p.name) || u.nm || '', lat: p ? p.lat : null, lng: p ? p.lng : null,
         xySrc: p ? p.src : '', use: u.u || '', zone_t: u.lu || '', by: u.by || null, n: st.n, st, u });
     }
@@ -122,7 +140,7 @@
     }).sort((a, b) => b.n - a.n);
   }
 
-  const API = { PY, xyIndex, mergeTx, mergeDoc, buildings, stat, rows, series, jibunMap, jibunFor, find, title, dot, med };
+  const API = { PY, lastDay, xyIndex, mergeTx, mergeDoc, buildings, stat, rows, series, jibunMap, jibunFor, find, title, dot, med };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_CBLD = API;
 })(typeof window !== 'undefined' ? window : globalThis);

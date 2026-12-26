@@ -64,13 +64,13 @@ const SETS = { gangnam: ['은마', '래미안대치팰리스', '한보미도맨�
   }
   const G = out.gangnam.C, Q = out.goesan.C;
   check('① 강남: 은마 사업시행인가 · 미도 추진위원회 승인 · 래미안대치팰리스 진행 중 사업 확인 안 됨', G.table.find(r => r.k === '재건축·정비 단계').cells.map(c => c.t).join('|') === '사업시행인가|진행 중 사업 확인 안 됨|추진위원회 승인');
-  check('① 강남: 평형(공급면적) 자료가 없으면 \'평형 확인 중\'(짐작하지 않음) + 차이 요약은 전용 기준으로', G.table.find(r => r.k === '평당가(평형 기준)').cells.every(c => c.t === '평형 확인 중') && /전용면적 기준 3\.3㎡당 값/.test(G.diff.find(x => x.k === '평당가').t));
+  check('① 강남: 평형(공급면적) 자료가 없으면 \'평형 확인 중\'(짐작하지 않음) + 차이 요약은 전용 기준으로', G.table.find(r => r.k === '3.3㎡당 가격(평형 기준)').cells.every(c => c.t === '평형 확인 중') && /전용면적 기준 3\.3㎡당 값/.test(G.diff.find(x => x.k === '3.3㎡당 가격').t));
   check('② 괴산(거래 희소): 거래 없음·미확인 표시 · 금액 비교에서 뺐다는 안내 · 정비 단계 미확인(서울 외)', /거래 없음/.test(JSON.stringify(Q.table)) && Q.diff.some(x => x.k === '거래 없음') && Q.table.find(r => r.k === '재건축·정비 단계').cells.every(c => c.t === M.MISS));
   /* 평형이 있으면 평형 기준으로 비교 */
   {
     const D = FX('gangnam'); D.supply = { at: '시험', u: { '대치동|316|은마': [[84.43, 102.47, 84.43, 1000]] } };
     const k2 = out.gangnam.keys.slice(0, 2), C2 = M.build(k2.map(k => K.build(D, k, { now: NOW })), { now: NOW });
-    check('① 평형: 한 단지만 공급면적이 있으면 그 단지만 \'31평형\', 차이 요약은 전용 기준', C2.table.find(r => r.k === '평형(공급·전용)').cells[0].t === '31평형' && C2.table.find(r => r.k === '평형(공급·전용)').cells[1].t === '84㎡대' && /전용면적 기준/.test(C2.diff.find(x => x.k === '평당가').t));
+    check('① 평형: 한 단지만 공급면적이 있으면 그 단지만 \'31평형\', 차이 요약은 전용 기준', C2.table.find(r => r.k === '평형(공급·전용)').cells[0].t === '31평형' && C2.table.find(r => r.k === '평형(공급·전용)').cells[1].t === '84㎡대' && /전용면적 기준/.test(C2.diff.find(x => x.k === '3.3㎡당 가격').t));
   }
   check('① 같은 단지·평형 두 번 → 거절 · 1곳 → 거절', M.build([G.items[0].R, G.items[0].R]).err === 'dup' && M.build([G.items[0].R]).err === 'count');
   check('① 파일 이름 = 집예보_단지비교_단지A_단지B_YYYYMMDD.pdf', out.suwon.C.file === '집예보_단지비교_자연앤힐스테이트_광교센트럴뷰_20261220.pdf');
@@ -125,7 +125,7 @@ const SETS = { gangnam: ['은마', '래미안대치팰리스', '한보미도맨�
 
   /* ---------- ⑤ 상품 안내 = PDF 내용 ---------- */
   const p = Pr.get('danji_pack'), inc = p.includes.join(' ');
-  check('⑤ 상품 안내: 한눈에 비교표·평당가 두 기준·전세 신규/갱신·3년 겹친 그래프·1·3·6·12개월·차이 요약·실거래 5건·생활환경·확인할 점·출처', /한눈에 비교표/.test(inc) && /평당가\(평형 기준\)/.test(inc) && /전용 기준/.test(inc) && /신규·갱신/.test(inc) && /겹쳐/.test(inc) && /1·3·6·12개월/.test(inc) && /차이 요약/.test(inc) && /실거래 5건/.test(inc) && /생활환경/.test(inc) && /확인할 점/.test(inc) && /출처/.test(inc));
+  check('⑤ 상품 안내: 한눈에 비교표·평당가 두 기준·전세 신규/갱신·3년 겹친 그래프·1·3·6·12개월·차이 요약·실거래 5건·생활환경·확인할 점·출처', /한눈에 비교표/.test(inc) && /3\.3㎡당 가격\(평형 기준\)/.test(inc) && /전용 기준/.test(inc) && /신규·갱신/.test(inc) && /겹쳐/.test(inc) && /1·3·6·12개월/.test(inc) && /차이 요약/.test(inc) && /실거래 5건/.test(inc) && /생활환경/.test(inc) && /확인할 점/.test(inc) && /출처/.test(inc));
   check('⑤ 상품 안내에 미래가치·점수 약속 없음 · PDF 내려받기·모든 쪽 집예보 표시 · 90일', !/미래가치|점수 /.test(inc) && /PDF 파일 내려받기/.test(p.delivery) && /집예보 표시/.test(p.delivery) && /90일/.test(p.validity));
   const pm = read('premium/index.html'), sec = (pm.split('id="danjiPackPlan"')[1] || '').split('</section>')[0];
   check('⑤ 상품 안내 화면: 29,000원 · 숨기지 않음(data-fv 아님) · PDF 순서 표지 + 9개 장 · 선택 단추 data-plan="danji_pack"', /2곳 14,900원 · 3곳 19,900원/.test(sec) && !/id="danjiPackPlan"[^>]*data-fv/.test(pm) && (sec.split('</ol>')[0].match(/<li>/g) || []).length === 10 && /data-plan="danji_pack"/.test(sec));

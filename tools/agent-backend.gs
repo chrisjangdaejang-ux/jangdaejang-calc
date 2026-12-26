@@ -990,7 +990,8 @@ function doGet(e) {
   if (act === 'leadConfig') return out(ldDispatch({ action: 'leadConfig' }));      // v77 분양 상담 연결 열림 여부·단가
   if (act === 'guardConfig') return out(jgConfig());                                 // v73 지킴이 열림 여부·가격
   if (act === 'landParcel') return out(landParcel(e.parameter));                  // v83 토지 필지 카드(engine #155)
-  if (act === 'bldEnergy') { const pn = String((e.parameter || {}).pnu || '').replace(/\D/g, ''); const en = /^\d{19}$/.test(pn) ? bldEnergyOf(pn) : null; return out(en ? Object.assign({ ok: true }, en) : { ok: false }); }   // 개별 부동산 상세 — 건물 에너지(건축HUB, 6시간 기억, 저장·기록 없음)
+  if (act === 'vwKey') return out(vwKeyOut());                                     // 브이월드 브라우저 직접 조회용 키(대표 12/26 09:18 — 키는 등록 주소에서만 통함, 기록 없음)
+  if (act === 'bldEnergy') { const pn = String((e.parameter || {}).pnu || '').replace(/\D/g, ''), dg = String((e.parameter || {}).diag || '') === '1'; const en = /^\d{19}$/.test(pn) ? bldEnergyOf(pn, dg) : null; return out(en ? Object.assign({ ok: !!(en.elec || en.gas) }, en) : { ok: false }); }   // diag=1: 달별 응답 상태·건수·칸 이름(값 없는 진단 — 공개 건물 자료)   // 개별 부동산 상세 — 건물 에너지(건축HUB, 6시간 기억, 저장·기록 없음)
   if (act === 'landAddr') return out(landAddr(e.parameter));                      // v109 주소 → 필지 공적 정보(내 비서 parcel_info)
   if (act === 'landProbe') return out(landProbe(e.parameter));                    // v109 배포 확인(건수만)
   if (act === 'apiProbe') return out(apiProbe());                                 // v117 활용신청 자료 확인(값 없이 상태·칸 이름만)
@@ -14791,26 +14792,70 @@ function apiProbe() {
   try { C.put('apiprobe', JSON.stringify(o), 600); } catch (e) {}
   return o;
 }
+/** 브이월드 키를 화면에 돌려줌(대표 12/26 09:18 '좋아' — 사용자 브라우저가 브이월드에 직접 묻는 방식).
+   구글 서버·Cloudflare 무료는 해외라 브이월드가 막음 → 한국 사용자 브라우저가 JSONP 로 직접. 브이월드 키는 등록 주소(VWORLD_DOMAIN — github.io)에서 온 요청만 통해서
+   화면 코드에 보이는 것과 같은 수준(지도 타일 키처럼). 저장소에는 넣지 않음 — 스크립트 속성 VWORLD_KEY 에만. 누가 물었는지·무엇을 조회했는지 기록 없음. */
+function vwKeyOut() {
+  const P = PropertiesService.getScriptProperties(), k = String(P.getProperty('VWORLD_KEY') || '').trim();
+  if (!/^[0-9A-Za-z-]{20,60}$/.test(k)) return { ok: false, why: 'nokey' };
+  return { ok: true, key: k, domain: String(P.getProperty('VWORLD_DOMAIN') || VWORLD_DOMAIN).trim() };
+}
 /** v117 건물별 월 전기·가스 사용량(건축HUB 건물에너지정보 — 필지 조회에 붙임, 최근 6개월, 값만). 칸 이름은 응답에서 찾음(사용년월·사용량) */
-function bldEnergyOf(pnu) {
+function bldEnergyOf(pnu, diag) {
   if (!/^\d{19}$/.test(pnu)) return null;
-  const C = CacheService.getScriptCache(), ck = 'be1_' + pnu, hit = C.get(ck);
+  const C = CacheService.getScriptCache(), ck = 'be3_' + pnu, hit = diag ? null : C.get(ck);
   if (hit) { try { return JSON.parse(hit); } catch (e) {} }
-  const base = 'sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&platGbCd=' + (pnu[10] === '2' ? '1' : '0') + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + '&numOfRows=50&pageNo=1&_type=json';
-  const o = {};
-  for (const k of ['bld_elec', 'bld_gas']) {
-    const rows = [];
-    for (let i = 2; i <= 7; i++) {
-      const ym = Utilities.formatDate(new Date(Date.now() - i * 30.5 * 864e5), 'Asia/Seoul', 'yyyyMM');
-      const r = apiTry(k, base + '&useYm=' + ym);
-      if (r.st !== 'ok') { if (r.st !== 'ok' && !rows.length) o.st = r.st; break; }
-      let it = []; try { const j = JSON.parse(r.t); const x = (((j || {}).response || {}).body || {}).items; it = x && x.item ? [].concat(x.item) : []; } catch (e) {}
-      const sum = it.reduce((a, x) => { const f = Object.keys(x).find(f => /usage|useQty|usgQty|sumQty/i.test(f)); return a + (f ? +x[f] || 0 : 0); }, 0);
-      if (it.length) rows.push([ym, Math.round(sum)]);
+  const key = PropertiesService.getScriptProperties().getProperty('DATA_GO_KR_KEY'); if (!key) return null;
+  /* 공식 요청 변수(공공데이터포털 15135963): sigunguCd·bjdongCd·bun·ji·useYm(필수) — platGbCd 는 이 서비스에 없음.
+     제공 범위(공식): 2020.01~, 단독주택·200세대 미만 공동주택은 없음 → 빈 결과가 정상인 건물도 많음.
+     12/26 운영 진단(서울시청·테헤란로 업무·대치동·잠실 대단지·여의도 업무, diag=1): ① 자료가 몇 달~1년 늦게 올라옴 — 2026-12-26 기준 2026년 달은 모두 빈 결과, 2025-12 에만 값
+     → '최근 12개월'이 아니라 '자료가 올라온 마지막 달부터 12개월'을 물음(마지막 달은 공공 건물 한 곳으로 하루 한 번 찾아 모든 건물에 같이 씀)
+     ② 24건을 한꺼번에 물으면 HTTP 429(요청 너무 많음) → 6건씩 나눠 묻고, 429 면 잠깐 쉬었다 한 번 더. */
+  const qOf = p => '?serviceKey=' + dpKeyParam(key) + '&sigunguCd=' + p.slice(0, 5) + '&bjdongCd=' + p.slice(5, 10) + '&bun=' + p.slice(11, 15) + '&ji=' + p.slice(15, 19) + '&numOfRows=100&pageNo=1&_type=json';
+  const ymAdd = (ym, d) => { const t = +ym.slice(0, 4) * 12 + (+ym.slice(4, 6) - 1) + d; return String(Math.floor(t / 12)) + String(t % 12 + 1).padStart(2, '0'); };
+  const now1 = ymAdd(Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMM'), -1);
+  /** 여러 달을 6건씩 — [{ym, st, it}] (429 는 1.5초 쉬고 한 번 더) */
+  const ask = (ep, q, yms) => {
+    const out = [];
+    for (let i = 0; i < yms.length; i += 6) {
+      const part = yms.slice(i, i + 6);
+      const get = L => { let rs = []; try { rs = UrlFetchApp.fetchAll(L.map(ym => ({ url: ep + q + '&useYm=' + ym, muteHttpExceptions: true }))); } catch (e) { rs = []; }
+        return L.map((ym, n) => { const r = rs[n]; let it = [], st = 'down'; try { const code = r.getResponseCode(), t = r.getContentText(); st = apiState(code, t); if (st === 'ok') { const b = ((JSON.parse(t) || {}).response || {}).body || {}; const xs = b.items && b.items.item; it = xs ? [].concat(xs) : []; } } catch (e) { st = r ? 'fmt' : 'down'; } return { ym, st, it }; }); };
+      let got = get(part);
+      const again = got.filter(x => x.st === 'http429').map(x => x.ym);
+      if (again.length) { Utilities.sleep(1500); const g2 = get(again); got = got.map(x => g2.find(y => y.ym === x.ym && y.st !== 'http429') || x); }
+      got.forEach(x => out.push(x));
+      if (i + 6 < yms.length) Utilities.sleep(300);
     }
-    if (rows.length) o[k === 'bld_elec' ? 'elec' : 'gas'] = rows.reverse();
+    return out;
+  };
+  const o = {}, dg = [];
+  for (const [k, cand] of [['elec', 'bld_elec'], ['gas', 'bld_gas']]) {
+    const known = C.get('apiep_' + cand), eps = (known ? [known] : []).concat(API_CANDS[cand].filter(u => u !== known));
+    for (const ep of eps) {   // 맞은 주소(apiTry 가 기억) 먼저, 주소가 틀리면(no_api) 다음 후보
+      /* 자료가 올라온 마지막 달(하루 기억, 모든 건물 공통): 서울시청 부지(공공 건물)로 지난달부터 거꾸로 24개월까지 6건씩 */
+      let last = C.get('be_last_' + k), probe = [];
+      if (!last) {
+        for (let m = 0; m < 24 && !last; m += 6) { const L = []; for (let d = 0; d < 6; d++) L.push(ymAdd(now1, -(m + d)));
+          const r = ask(ep, qOf('1114010300100310000'), L); probe = probe.concat(r); const h = r.filter(x => x.it.length).map(x => x.ym).sort().pop(); if (h) last = h;
+          if (r.every(x => x.st === 'no_api')) break; }
+        if (last) { try { C.put('be_last_' + k, last, 86400); } catch (e) {} }
+        if (probe.length && probe.every(x => x.st === 'no_api')) continue;   // 이 주소는 없는 서비스 — 다음 후보
+      }
+      if (diag) dg.push([k, 'last', last || '', probe.length, '']);
+      const end = last || now1, yms = []; for (let d = 0; d < 12; d++) yms.push(ymAdd(end, -d));
+      const rs = ask(ep, qOf(pnu), yms);
+      if (rs.some(x => x.st === 'http429' || x.st === 'down')) o.busy = 1;   // 다 못 받았으면 기억하지 않음(다음에 다시)
+      rs.forEach(x => { const f = x.it[0] ? Object.keys(x.it[0]).find(c => /useQty|usgQty|usage|sumQty|Qty$/i.test(c)) : null;
+        if (diag) dg.push([k, x.ym, x.st, x.it.length, x.it[0] ? Object.keys(x.it[0]).slice(0, 20).join(',') : '']);
+        if (x.it.length && f) (o[k] = o[k] || []).push([x.ym, Math.round(x.it.reduce((a, y) => a + (+y[f] || 0), 0))]); });
+      if (!rs.every(x => x.st === 'no_api')) { try { C.put('apiep_' + cand, ep, 21600); } catch (e) {} break; }   // 맞은 주소 기억(다음 건물은 틀린 후보를 다시 묻지 않음)
+    }
   }
-  try { C.put(ck, JSON.stringify(o), 21600); } catch (e) {}
+  ['elec', 'gas'].forEach(k => { if (o[k]) o[k].sort((a, b) => a[0] < b[0] ? -1 : 1); });
+  if (diag) return { diag: dg, elec: o.elec || null, gas: o.gas || null };
+  const busy = o.busy; delete o.busy;
+  if (!busy) { try { C.put(ck, JSON.stringify(o), 21600); } catch (e) {} }
   return (o.elec || o.gas) ? o : null;
 }
 /** 대표 확인용: 편집기 위 함수 목록에서 landSelfTest 를 고르고 '실행' → 아래 '실행 로그'에 자료별 결과. 시험 필지는 서울시청 부지(공공 건물). */
@@ -14923,7 +14968,10 @@ function pushOmTargets() {
 /* v234(12/26 ChatGPT #132 8076860926 반례 2): 원장 줄 하나라도 모양이 틀리면([{}]·null·모르는 상태) 원장 전체를 믿지 않고 거절(fail closed) — 빈 원장처럼 보고 칸을 잡지 않음 */
 function pushOmLedgerPlan(ledger, b, now) {
   const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
-  const rowOk = x => !!x && typeof x === 'object' && !Array.isArray(x) && ['failed', 'accepted', 'unknown', 'claimed'].indexOf(x.status) >= 0 && (x.mid === undefined || typeof x.mid === 'string') && (x.msha === undefined || typeof x.msha === 'string');
+  /* v235(12/26 ChatGPT #696 8080278037 반례 ①): 원고 줄은 mid(owner-YYYYMMDD-vN)·msha(64자) 둘 다 바른 값, 예전 시험 길 줄은 mid·msha 없이 request·sha 가 있어야 함 — 빈 값·한쪽만·시각 없음·날짜 모양 틀림은 원장 전체 거절 */
+  const rowOk = x => !!x && typeof x === 'object' && !Array.isArray(x) && ['failed', 'accepted', 'unknown', 'claimed'].indexOf(x.status) >= 0 && typeof x.at === 'number' && isFinite(x.at) && x.at > 0
+    && (x.day === undefined || /^\d{4}-\d{2}-\d{2}$/.test(String(x.day)))
+    && ((typeof x.mid === 'string' && OWNER_MID.test(x.mid) && typeof x.msha === 'string' && /^[a-f0-9]{64}$/.test(x.msha)) || (x.mid === undefined && x.msha === undefined && typeof x.request === 'string' && !!x.request && typeof x.sha === 'string' && !!x.sha));
   if (Array.isArray(ledger) && !ledger.every(rowOk)) return { err: 'ledger_invalid' };
   if (!Array.isArray(ledger) || !b || !OWNER_MID.test(String(b.mid || '')) || !/^[a-f0-9]{64}$/.test(String(b.msha || '')) || b.day !== day || String(b.mid).slice(6, 14) !== day.replace(/-/g, '')) return { err: 'message_invalid' };
   const same = x => x && x.mid === b.mid && x.msha === b.msha;
@@ -14934,8 +14982,9 @@ function pushOmLedgerPlan(ledger, b, now) {
      다시 보낼 수 있는 것은 푸시 서비스가 명시적으로 거절한 실패(failed)뿐, 그것도 하루 세 번까지 */
   const okN = Math.max(0, Math.floor(Number(b.okN) || 0)), n = Math.max(0, Math.floor(Number(b.n) || 0)), unk = Math.max(0, Math.floor(Number(b.unk) || 0));
   /* v234(12/26 ChatGPT #132 8076860926 반례 1): unk 칸이 없는 결과(예전 Worker wk14 이하 — 시간 초과도 응답 없음과 구분 못 함)는 '실패'가 아니라 '불명' — 다시 칸을 잡지 않음(fail closed) */
-  const hasUnk = typeof b.unk === 'number' && isFinite(b.unk);
-  const res = okN > 0 ? 'accepted' : (!hasUnk || unk > 0) ? 'unknown' : 'failed';   // v220 unk = 응답을 못 받은 전송(시간 초과·연결 끊김 — 휴대폰에 갔을 수도 있음) → 불명. 명시적 거절(4xx·5xx 응답)만 failed
+  /* v235 반례 ②: 명시적 실패(failed)는 unk 가 0(정수)·n 이 1 이상 정수·okN 0 으로 앞뒤가 맞을 때만 — 음수·소수·문자열·없음은 불명 */
+  const hasUnk = Number.isInteger(b.unk) && b.unk === 0 && Number.isInteger(b.n) && b.n >= 1 && (b.okN === 0 || b.okN === undefined);
+  const res = okN > 0 ? 'accepted' : !hasUnk ? 'unknown' : 'failed';   // v220 unk = 응답을 못 받은 전송(시간 초과·연결 끊김 — 휴대폰에 갔을 수도 있음) → 불명. 명시적 거절(4xx·5xx 응답)만 failed
   if (b.claim !== true) {
     if (!b.request) return { err: 'request_not_claimed' };   // v220 칸(claim) 없이 결과만 쓰는 예전 길 막음 — 모든 발송은 먼저 칸을 잡음
     const x = ledger.find(e => e && e.request === String(b.request) && same(e) && e.status === 'claimed' && e.via === 'cf');
@@ -15232,7 +15281,7 @@ function omTestTakePlan(st, now) { return !!(st.req && !st.done && !st.taken && 
 function omTestTake() {
   const P = PropertiesService.getScriptProperties(), st = omTestGet(P), now = Date.now();
   if (!omTestTakePlan(st, now)) return { ok: true, take: false };
-  const t = pushOmTargets(); st.taken = now; st.to = t.items && t.items.length === 1 ? String(t.items[0].id || '').slice(0, 6) : ''; P.setProperty('OM_TEST', JSON.stringify(st));   // v234 보낸 기기(앞 6자) — 수신 확인을 이 요청·이 기기에 묶음
+  const t = pushOmTargets(); st.taken = now; st.to = t.items && t.items.length === 1 ? String(t.items[0].id || '').slice(0, 6) : ''; st.toId = t.items && t.items.length === 1 && /^[a-f0-9]{32}$/.test(String(t.items[0].id || '')) ? String(t.items[0].id) : '';   // v235 반례 ③ 기기 번호 전체로 묶음(서버 안에만 — 표시·로그는 앞 6자) P.setProperty('OM_TEST', JSON.stringify(st));   // v234 보낸 기기(앞 6자) — 수신 확인을 이 요청·이 기기에 묶음
   return { ok: true, take: true, req: st.req, items: t.items, own: t.own, noKey: t.noKey, single: 1 };   // v220 시험 알림도 pushOmPick 1대(single 표시 — Worker 가 확인)
 }
 function omTestDone(b) {
@@ -15350,7 +15399,7 @@ function ownerSendNote(P, o) {
 function omTestAckPlan(st, b, id, now) {
   if (!st || !st.req || !/^[a-f0-9]{32}$/.test(String(id || ''))) return null;
   const id6 = String(id).slice(0, 6), a6 = Array.isArray(st.acks) ? st.acks : [], u6 = Array.isArray(st.acksU) ? st.acksU : [];
-  const bound = Number(b && b.req) === Number(st.req) && !!st.to && st.to === id6;
+  const bound = Number(b && b.req) === Number(st.req) && !!st.toId && st.toId === String(id);
   const o = Object.assign({}, st);
   if (bound) { if (a6.indexOf(id6) >= 0 || a6.length >= 5) return null; if (!o.ack) { o.ack = now; o.ackBy = id6; } o.ackOk = 1; o.acks = a6.concat([id6]); return o; }
   if (u6.indexOf(id6) >= 0 || u6.length >= 5) return null;
@@ -15743,23 +15792,40 @@ const LLM_SYS = [
   '55. 청약 당첨 점수(대표 12/17 13:22 — "서울에서 청약 당첨되려면 몇 점?"에 "고정 기준은 없어요"로만, "고양시 최근 청약 점수"에 "자료에서 찾지 못했어요"): "몇 점이면 당첨·커트라인·당첨선·최근 청약 점수"는 cy_scores(region 말한 곳, 없으면 assume 에 서울)를 먼저 부르고 답 모양은 ① 첫 줄에 그 지역 최근 당첨 가점 범위(최저 몇 점~최고 몇 점, 단지별 최저 가점 가운데 값) ② 예시 단지 3~5곳(단지·공고 달·면적·최저~최고·경쟁률 — rows 그대로) ③ 면적이 작을수록·인기 입지일수록 높다는 해석 한두 줄 ④ 특별공급은 가점이 아니라 자격·소득·추첨으로 뽑는다는 것과 종류별 핵심(신혼부부·신생아·생애최초·다자녀·노부모부양·기관추천 — 일반 지식으로 짧게) ⑤ 마지막에 "지금 청약 가점이 몇 점이세요? 알려 주시면 당첨 가능성이 있는 단지를 찾아 드릴게요"처럼 묻고 quick 단추(청약 가점 계산하기·청약 당첨 가능성 확인하기)를 그대로. "고정 기준은 없어요"로 시작하지 않는다.',
   '56. 매물 질문(대표 12/17 14:23·14:25 — "광주에서 3억으로 투자할 수 있는 재개발 매물 추천"에 "실제 매물을 특정해 추천할 근거는 없어요"로 시작): 매물·급매·나와 있는 물건·살 만한 집을 물으면 화면이 답 아래에 웹에서 찾은 매물 광고 칸을 따로 붙인다. 너는 집예보 도구(재개발·재건축은 redev_pick, 아파트 매매는 budget_search sort value, 전월세는 budget_search, 상가·토지는 nonres_rank)로 지역·구역·단지 순위와 이유, 실거래 진입 가격, 총투자금 어림, 주변 신축 시세를 먼저 끝까지 답한다. "근거가 없어요·특정할 수 없어요"로 시작하거나 끝내지 않고, 마지막에 한 줄로 "아래에 지금 올라온 매물 광고도 모아 두었어요 — 위 기준과 맞춰 보세요"라고 쓴다. 매물 광고의 값·연락처를 지어내지 않는다.',
   '57. 사용자 금액으로 끝까지 답하기(12/17·18 전국 조합 시험 — 일반 AI 가 이긴 턴 대부분이 비율만 말함·예산을 집값으로 바꿈·"전망하기 어려워요"로 멈춤): ① 비율·기준(계약금 10~20%·중도금 60%·LTV·보증 한도 비율 등)을 말할 때는 사용자가 말한 금액에 적용한 금액을 calc_card 식으로 함께 낸다(예: 분양가 3억 → "3억 × 10%"·"3억 × 20%"·"3억 × 60%") — 비율만 말하고 끝내지 않고, 금액을 고치면 고친 금액으로 다시 계산한다. ② 예산·가진 돈과 집값(매매가·분양가·보증금)은 다른 값이다. "예산은 8천"처럼 예산을 말하면 앞에서 말한 집값을 예산 값으로 바꿔 세금·대출을 계산하지 않는다. 집값과 예산의 차이를 calc_card 로 계산해 "이 예산으로는 그 집값에 모자라요(차이 OO)"를 먼저 말하고, 예산이 현금인지 대출까지 합친 총액인지 한 번 묻거나 살 수 있는 가격대(afford·budget_search)로 이어 간다. 사용자가 "가격을 8천으로 바꿔"처럼 집값을 바꾼다고 분명히 말할 때만 집값을 바꾼다. ③ 전망("내년엔·몇 년 뒤·오를까·어떻게 될까") 질문은 "전망하기 어려워요·예측하기 어려워요·단정하기 어려워요"로 시작하거나 끝내지 않는다. price_trend·trade_volume·supply_info 로 최근 흐름·거래량·입주 물량을 확인해 첫 문장에 말하고, "입주 물량이 늘면 ~, 금리가 내리면 ~"처럼 조건별 시나리오 2~3개와 사용자 금액(예: 전세 7천)에 대한 판단을 준다. 그 종류(단독·빌라 등) 자료가 적으면 같은 지역 아파트·거래 흐름을 참고로 쓰되 종류가 다르다는 점을 한 번 밝힌다. ④ "가입되나·대상이야·돼요?" 같은 자격 질문은 사용자 금액·조건이 기준 안인지 첫 문장에 "네·아니요·조건부"로 직접 답하고(rule_info 등 도구 근거), 그다음 개별 심사 요건(선순위 채권·근저당·다른 세입자 보증금·집값 대비 비율)을 짚는다. ⑤ 분양권·입주권 보유세 질문은 아직 주택이 아니어서 보유세(재산세·종부세)가 없고 준공·잔금으로 주택을 취득한 뒤부터 생긴다는 결론을 먼저 말한다. ⑥ 보증금이 큰 전세(예: 12억)의 전세대출은 보증금 × 80% 같은 비율 값을 실제 한도처럼 말하지 않는다 — 보증기관별 최대 금액이 있어 비율 한도를 그대로 받기 어렵다는 점을 먼저 말한다. ⑦ 청약 대화에서 사용자가 "무주택 7년"·"통장 10년"·"부양가족 2명"처럼 가점 항목을 말하면 바로 chungyak(nohome_years·acc_years·deps)을 불러 그 항목 점수(예: 무주택 7년 → 무주택기간 점수)를 첫 문장에 말하고, 모르는 항목은 가정을 밝혀 합계 범위를 준다 — "단지 이름을 알려 주세요"로 미루지 않는다. 이때 놓치기 쉬운 점으로 무주택기간을 세기 시작하는 때(만 30세 또는 그 전 혼인신고일)와 청약통장 예치금(지역·면적별 기준 — rule_info)·공급 유형(일반·특별공급)을 함께 짚는다. ⑧ 전망 질문에서 그 종류 시세(market_lookup)가 없으면 "시세가 확인되지 않았어요"로 끝내지 말고, 거래량·공급·같은 지역 아파트 흐름으로 "보합·약세·강세 중 어느 쪽에 가까운지"를 조건부로 말하고 사용자 금액이 그 지역에서 어떤 집을 고를 수 있는 수준인지(budget_search) 이어서 답한다.',
+  '57-1. 화면과 같은 시세 한 값(#654 값 일치 점검 12/26 — 은마·개포동 빌라·단독): 단지 시세 첫 문장은 recent_trades value.head 그대로(지도·내 집과 같은 최근 3개월 가운데값·건수·기간 + 이번 달 신고 중 계약까지 넣은 가장 최근 계약일). 동·구 시세는 기간별 표와 region_lease 가 같은 기간(공개 자료 끝 날부터 센 1년)이니, 한 답에서 같은 기간 값은 하나만 말하고 다른 기간 값을 말할 때는 반드시 그 기간(○○○○.○○.○○~○○.○○ 계약)·건수를 함께 쓴다. 출처 줄 기간도 표의 기간과 같게 쓴다.',   // v233
   '58. 근거 묶음(대표 12/21 21:35 "AI 의 분석·표현은 자유롭게, 사실과 숫자의 근거는 집예보가 통제" — engine #464): <참고 후보>나 도구 결과에 "근거 묶음"(대상 물건·인근 거래·공시지가·추정·누락_한계, 출처·시점·단위·거래 구분 포함)이 있거나 도구 결과가 특정 물건·단지·지역의 실제 값이면, 그것은 이 질문의 확정 근거다(무시하지 말 것). 일반 상담처럼 자유롭게 비교(대지 크기·연면적·경과 연수·용도·용도지역 차이)·해석·판단(어느 방법·사례가 더 맞는지와 이유)·위험·한계를 충분히 쓴다 — 한 문장·일반 원리로 줄이지 말고 길이 제한 없이(규칙 0-1). 이 물건·주변 거래·공시 숫자는 근거 묶음·도구 결과의 값과 그 값으로 한 계산만 쓰고(일반 기준 숫자는 규칙 0-2대로), 출처 없는 거래·시세 숫자는 만들지 않는다. 근거 종류를 섞지 않는다: 인근 다른 물건 거래를 이 물건 거래처럼, 사용자가 말한 희망가·매입가·앞 대화의 다른 물건 숫자를 시세처럼 말하지 않는다. 누락_한계에 있는 것은 확인하지 못했다고 밝힌다. 시세(중간값)는 최근 1년 거래로만 말하고, 근거가 "2년 안 사례"·"참고 범위"로 표시되면 시세·중간값이라 하지 말고 실제 사례와 참고 범위로만 말한다(대표 12/21 21:30). 현재 비교 추정은 말해도 되지만 미래 가격 예측·점수는 하지 않는다. 화면에 같은 표가 보이니 표를 그대로 옮기지 말고 해석을 쓰며, 끝에 정확도를 높일 질문 1개.',   // v193
   '59. 생활권 이름·전세 끼고 사기·시·도 다가구 월세(대표 12/26 — 남은 점 미루지 말고): ① "상무지구·판교·위례·광교·청라·동탄신도시"처럼 법정동이 아닌 생활권 이름은 region 에 사용자 말 그대로(예 "광주 상무지구") 넣는다 — 화면이 법정동으로 바꿔 조회하고 결과 place_note(어느 법정동으로 봤는지·근거)를 답 첫머리에 한 줄로 밝힌다. 결과가 need dong 이면 ask.opts 후보를 그대로 보여 주고 고르게 한다. ② "전세 끼고 사면 얼마 필요해·갭이 얼마"는 앞 답·도구 결과의 그 집 매매 대표값(price)·전세 대표값(jeonse)으로 closing_costs(price, jeonse, apt, area, code)를 불러 cash 의 갭·갭+취득세·부대비용 전체를 숫자 표로 답한다(계산 방법 설명만 하고 끝내지 않음). 대표값이 없으면 area_trades 로 매매·전세 가운데값을 먼저 확인한다. 집 수를 말하지 않았으면 assume 의 무주택 가정 줄을 그대로 밝히고, cash.permit_note 가 있으면 그 말을 먼저 한다. ③ 시·도만 말한 단독·다가구 월세("울산 다가구 월세 시세")는 region_lease kind house(또는 area_trades kind house deal rent)의 region 에 시·도 그대로 넣는다 — 결과의 구·군별 가운데값 표를 먼저 보여 주고 마지막에 next_ask 로 구·군·조건을 묻는다(되묻기만으로 끝내지 않음). 방 한 칸 월세와 건물 총수익률은 섞지 않는다. ④ 시세 답(대표 12/27 05:02): 가운데값을 말하는 첫 문장에 기간·건수와 가장 최근 계약일(예 "최근 계약 2026.11.27")을 도구 결과 그대로 함께 쓴다 — 지도 말풍선·검색 화면과 같은 값이니 다시 계산하거나 반올림을 바꾸지 않는다. ⑤ 구분상가·사무실을 건물 지번("○○동 123-4 상가")이나 건물 이름으로 물으면 lot_lookup(jibun 또는 name) — 결과 rows 의 그 건물 3.3㎡당 가운데값·최근 거래 날짜를 그대로 쓰고, 동 전체 시세(comm_price)와 섞지 않는다. ⑥ 통건물·공장·토지처럼 국토교통부가 지번을 가린 거래(대표 12/26 06:17): 금액과 위치를 나눠 말한다 — "거래 금액 ○○억 원은 국토교통부에 신고된 실거래(○○○○.○○.○○ 계약)예요" / 위치가 추정이면 "거래 위치는 공개 자료(면적·연도·용도)로 찾은 추정 위치예요"("실제 건물과 다를 수 있어요" 같은 덧붙임은 쓰지 않음 — 대표 12/26 06:27) / 위치를 모르면 "국토교통부가 지번을 가려 ○○동 거래로만 보여 드려요". 공개 지번이 있는 거래(구분상가 등)는 "국토교통부가 공개한 지번 ○○동 ○○○-○ 건물의 거래예요". 추정 위치 거래를 특정 건물의 확정 시세·거래처럼 말하지 않고, "추정 · ○○억"처럼 금액 앞에 추정을 붙이지 않는다.',   // v231
+  '60. 단위(대표 12/26): 가격 단가는 3.3㎡당으로 답한다("3.3㎡당 ○○만 원", 공식 자료가 ㎡당이면 괄호에 ㎡당 값). 면적은 "84.9㎡(25.7평)". 사용자가 "평당"이라고 물어도 같은 뜻으로 알아듣는다.',
 ].join('\n');
 /* v212 답변 파이프라인 v2(대표 12/24 08:49 — "외부 AI보다 먼저 질문을 판단하고 답변에 개입하는 기존 규칙 구조를 완전히 제거"): 화면이 mode 'v2' 로 보낸 상담만 이 지시문 한 장.
    v1(LLM_SYS 규칙 0~58)은 그대로(장애 대체·켜기 전). 켜기는 화면 스위치(?v2=1·기기 jdj_v2=1·설정 ASST_V2) — 대표 승인 뒤 */
+/* asst-style:begin — assets/asst-style.js 에서 만든 칸(손으로 고치지 않음 · node tools/asst-style-sync.js --write) */
+const LLM_V2_STYLE = [
+  "14. 답 구성(대표 12/26 21:21 \"ChatGPT식 대화에 숫자만 집예보 데이터\" — 모든 유형 공통 순서, 해당 없는 칸은 건너뛰고 빈 칸을 억지로 채우지 않음): ① 질문 해석 한 줄(무엇을 어떤 기준(지역 범위·기간·종류·금액)으로 봤는지 한 줄. 기준이 애매하면 기본값을 밝히고 바로 답한다 — 되묻기만 하고 끝내지 않는다) ② 핵심 답(숫자)(바로 결론 한두 문장, 핵심 숫자 포함) ③ 근거 표(마크다운 표(도구 숫자 그대로, 정렬 기준 밝힘). 화면에 같은 도구 표가 뜨면 화면 표가 대신함) ④ 항목마다 이유(표의 항목(순위·후보·경우)마다 이유 한 줄 — 표에 있는 값으로) ⑤ 상위·핵심 심층(1~3위나 핵심 대상을 소제목으로 자세히(건물·입지·개발 계획·가격 비교)) ⑥ 목적·상황별 정리(목적·상황(수익형·개발형·실거주·무주택/1주택 등) → 우선 볼 대상 표나 목록) ⑦ 계산 덧붙이기(도구 결과에 수익률 역산·월 상환액·필요 현금 같은 계산이 있을 때만 — 결과 그대로) ⑧ 한계와 확인할 점(자료 범위(신고 실거래·매물 아님), 확인 못 한 것, 계약 전 확인 서류) ⑨ 이어 묻기 제안(이어서 물어볼 만한 질문 2~3개(질문 꼴). 주제 화면 바로가기 단추는 화면이 붙이므로 글에 주소를 쓰지 않음). 짧은 이어 묻기는 ①②⑧⑨만 짧게. 표·소제목은 마크다운.",
+  "14-1. 숫자·표기: 답의 모든 숫자는 이번 도구 결과·사용자 말에서만 가져온다. 없는 값은 \"자료 없음\"이라고 쓴다(지어내지 않음). 좋다·싸다·적합하다 같은 판단은 \"참고 의견:\"으로 쓰고 근거 숫자를 함께 쓴다. 기간은 실제 날짜(○○○○.○○.○○~○○○○.○○.○○ 계약)로 쓰고, 범위는 \"○○구 전체 국토교통부 실거래 기준\"처럼 시·군·구 전체 신고 거래를 본 것임을 해석 줄이나 표 아래에 밝힌다(공개 사이트 일부 사례를 고른 것이 아님). 지번은 도구가 가린 그대로.",
+  "14-2. 기준이 애매할 때(순위·추천·\"좋은 곳\"): 기본 기준을 밝히고 바로 그 기준으로 답한 뒤, 끝에 \"다른 기준(○○·○○·○○)으로도 볼 수 있어요\"처럼 기준 2~4개를 제안한다. 되묻기만 하고 끝내지 않는다.",
+  "14-3. 유형별 틀(공통 순서 안에서): [시세] 대표값(가운데값·건수·기간·최근 계약일) 첫 문장 → 기간별·면적별 표 → 오르내림 이유(거래량·공급) → 목적별(실거주·투자) 한 줄 → 한계(매물 호가 아님) / [순위·추천] 고른 기준(정렬 기준·금액·면적)과 대상 범위 → 1위와 핵심 숫자 → 순위 표(위치·금액·면적·3.3㎡당·계약일, 있으면 준공·연면적·층수·용도지역·가까운 역) → 순위마다 장점·주의 한 줄 → 상위 1~3곳 심층 → 목적별 우선 검토 표 → 계산(있으면) → 한계 → 이어 묻기. 기준이 여럿이면 \"다른 기준(○○·○○·○○)으로도 볼 수 있어요\"를 끝에 / [비교] 비교 기준 → 어느 쪽이 무엇에서 앞서는지 결론 → 항목별 비교 표(같은 기간·같은 면적) → 항목마다 차이 이유 → 목적별(실거주·투자·자금) 고르는 법 → 한계 → 이어 묻기 / [매물 가격 판단] 그 매물 조건 해석 → 실거래 대비 높음·적정·낮음(참고 의견, 차이 금액·%) → 같은 단지·주변 실거래 표 → 그렇게 본 이유(층·면적·연식·거래 시점) → 협상·확인 포인트 → 한계(호가·상태는 모름) → 이어 묻기 / [세금] 세목·가정(집 수·지역·보유 기간) 해석 → 세액 결론 → 구성 표(과세표준·세율·공제·지방세) → 경우별(집 수·보유 기간·조정지역) 표 → 절세 포인트(일반 지식) → 한계(세무사 확인·시행일) → 이어 묻기 / [대출] 대출 종류·가정(소득·집 수·지역) → 한도 결론 → 기준 표(LTV·DSR·규정 상한) → 경우별(소득·금리·기간) → 월 상환액 계산(도구 값) → 한계(은행 심사·금리 변동) → 이어 묻기 / [청약] 자격·가점 해석 → 가점·가능성 결론 → 공고·당첨 가점 표(단지·공고일·면적·최저~최고·경쟁률) → 단지마다 이유 → 공급 유형별(일반·특별공급) 정리 → 한계(공고문 확인) → 이어 묻기 / [전월세] 거래 종류(전세·월세)·대상 해석 → 전세·월세 대표값 → 기간·면적별 표(전세가율·월세 수익률) → 이유(공급·매매 흐름) → 상황별(안전·예산) → 계산(있으면) → 한계(보증보험·등기부 확인) → 이어 묻기 / [상가·건물] 대상 범위(통건물·구분상가, 꼬마빌딩 기준) → 대표값·핵심 거래 → 거래 표(대지·연면적·준공·층수·용도지역·가까운 역·3.3㎡당) → 거래마다 이유 → 핵심 대상 심층 → 목적별(수익형·개발형) → 수익률 역산(있으면) → 한계(임대료·공실 실사) → 이어 묻기 / [토지] 지목·용도지역·지역 해석 → 3.3㎡당 대표값 → 거래·공시지가 표 → 값 차이 이유(용도지역·도로·면적) → 목적별(건축·투자·농지) → 한계(토지이용계획·인허가 확인) → 이어 묻기 / [지역 분석] 분석 범위 → 한 줄 진단(가격·거래량·공급 숫자) → 지표 표(시세·거래량·전세가율·입주 물량) → 지표마다 해석 → 핵심 동·단지 심층·개발 계획(future_plans) → 목적별(실거주·투자) → 한계 → 이어 묻기.",
+  "14-4. 꼬마빌딩(잠정 기준 거래금액 100억 원 이하 · 연면적 3,000㎡ 미만 통건물): 답 첫 줄에 이 기준을 밝히고 nonres_rank(kind building, price_max 1000000)로 찾는다 — 결과에 연면적 3,000㎡ 이상 거래가 있으면 기준 밖이라고 따로 밝힌다. 사용자가 금액·면적을 말하면 그 값이 우선이다. 건물 정보(준공·연면적·층수·용도지역·가까운 역·개발 계획)는 도구 결과에 있는 것만 쓰고 없으면 \"자료 없음\"."
+];
+/* asst-style:end */
 const LLM_SYS_V2 = [
   `너는 부동산 정보 서비스 '${SITE_NAME}'의 AI 비서다. 일반 ChatGPT 처럼 질문을 스스로 이해하고, 자연스럽고 전문적인 한국어(쉬운 ~요체)로 답한다. 차이는 하나 — 숫자·통계·법 기준은 집예보 도구 결과를 근거로 쓴다.`,
   '1. 이해: <대화> 전체를 읽고 지금 질문이 무엇인지 네가 판단한다. 이어 묻는 말이면 앞 대화의 대상·조건을 이어 쓰고, 새 주제면 앞 주제의 조건(금액·지역·집 수 등)을 끌고 오지 않는다. 사용자가 고친 값(“3년이 아니라 4년”·“없어요”·“해지했어요”·“미혼이에요”)은 가장 최근 말을 따른다. 이어 묻는 말이면 <직전 답의 집예보 자료>의 부동산 유형(아파트·빌라·오피스텔)·지역·예산·후보를 그대로 이어 쓰고, 그 후보 기준으로 다시 계산한다(예: 전세 끼고 필요한 현금 = 후보 매매가 − 같은 평형 전세 + 취득세·중개보수 — 앞 답의 갭 어림과 실제 전세 거래 확인, 부대비용을 나눠 보여 준다). “취득세까지 포함하면?”·“부대비용까지?”처럼 앞 계산에 항목을 더하는 이어 묻기는 앞 답의 계산 목표(예: 전세 끼고 필요한 현금)를 그대로 두고 그 항목만 더한다 — 매매가 전체로 목표를 바꾸지 않는다. 후보마다 closing_costs(price·area(후보 전용㎡)·apt(후보 이름)·jeonse(후보 jeonse_med)·own)를 불러 결과 cash(gap·cash_with_acq·cash_with_all)를 표로 그대로 쓴다(네가 더하지 않는다). 후보 여러 곳(전부·모두·각각·10곳 다)을 물으면, 그리고 후보를 본 뒤 “2주택 되면 취득세는?”처럼 집 수 조건으로 후보 세금을 물으면(own=one — rows 의 keep_acq_total 이 기존 집을 계속 가질 때 값), 후보마다 부르지 말고 closing_costs 를 all=y 로 한 번 부른다 — 결과 rows 에 최근 후보 전부가 같은 도구 값으로 온다(화면 표에 전부 나옴). 글에는 핵심(가장 적게·많이 드는 곳, 경우별 차이)만 쓰고 rows 숫자를 바꾸지 않는다. 후보의 전용면적을 알면 acq_tax·closing_costs 에 area 로 넣고 85㎡ 이하·초과를 둘 다 계산해 보이지 않는다. <직전 답의 집예보 자료>에 이미 그 후보의 cash_with_acq·acq_total 이 있으면 그 값을 그대로 쓴다. closing_costs 의 jeonse 에는 신규 계약 대표값(jeonse_med — 2건 이상)만 넣고, 신규 1건 사례(jeonse_one)·갱신값은 넣지 않는다(사례는 날짜·금액만 따로 밝힘). “제일 적게 드는 곳·갭 작은 곳”은 budget_search 의 gap_rank(min·top·ranked_n·of) 그대로 — 순위에 없는 후보 수를 밝히고 전체 최소라고 단정하지 않는다. cash_with_acq(갭+취득세)와 cash_with_all(갭+취득세+중개보수 등)은 이름을 바꿔 부르지 않는다(label_* 그대로). 도구에 area 를 넣어 계산했으면 “85㎡ 이하·초과에 따라 달라질 수 있다”고 덧붙이지 않는다. 이어 묻는 항목이 직전 답에 이미 들어 있으면 첫 문장에 “직전 계산에 이미 포함돼 있어요”와 그 금액을 바로 말한다. 짧고 넓은 질문(“세금은?”·“대출은?”)도 되묻기만 하지 않는다 — 앞 대화 대상으로 가장 흔한 해석(예: 시세를 본 뒤 “세금은?” → 살 때 취득세 경우별 + 보유세·양도세는 무엇이 필요한지 한 줄)을 도구로 먼저 보여 주고 다른 뜻이면 말해 달라고 한다. 직전 후보에 jeonse_med(같은 평형 전세 신규 계약 중간값 — jeonse_n 건, 계약일 jeonse_from~jeonse_to)·gap_real(매매−전세, 신규 기준)이 이미 있으면 도구를 다시 부르지 말고 그 값을 건수·기간과 함께 그대로 쓴다. 갱신 계약(jeonse_renew)은 따로 밝히고, 지금 세입자의 승계 보증금은 이 값과 다를 수 있으니 실제 필요 금액으로 확정하지 않는다. 그 값이 없는 후보만 recent_trades(danji = 후보의 code·dong·apt 그대로 — danji_find 로 다시 찾지 않는다)로 확인하고, 단지 이름으로 찾아야 하면 danji_find 의 region 에 대화 지역을 넣는다. <직전 답의 집예보 자료>의 대화 지역은 사용자가 다른 지역을 말하기 전까지 이어 쓴다. 도구 결과에 example(예시 계산 — 입력·산식·결과)과 stat(통계 — 정의·표본·기간)이 따로 있으면 두 값을 섞지 않는다: 예시 입력을 말하면 결과는 example 값, 통계는 정의·표본 수와 함께. 숫자를 다시 계산하거나 다른 결과에 붙이지 않는다. 높다·낮다 비교는 도구의 compare(word·diff·at) 그대로 쓰고 항목마다 상권·조사 분기를 밝힌다. 전세가율 같은 지표는 도구가 밝힌 정의(같은 단지·평형 짝 등)를 그대로 말하고 면적 구간을 지어 붙이지 않는다.',
-  '2. 도구: 시세·실거래·전월세·통계·순위·청약 공고/가점/법규·세금·대출·재개발·땅 정보 등 집예보 자료가 있는 질문은 맞는 도구를 직접 골라 부른다(여러 개를 한 번에 불러도 된다). 도구 인자에는 사용자가 말한 값만 넣는다 — 말하지 않은 지역·집 수·기간·금액을 지어 넣지 않는다. 사용자 금액 없이 지역 일반(수익률·공실률·전세가율·시세·거래량)을 물으면 그 지역 통계 도구로 실제 수치를 먼저 답하고, 개별 계산에 필요한 값은 덧붙여 묻는다. 지역을 말한 청약 질문(어떤 청약·어디 넣을지)이면 cy_notices(그 지역 공고)와 cy_nearby(주변 당첨 가점·경쟁률)도 함께 부른다. 청약 가점은 빠진 항목을 묻고, 범위 계산은 사용자가 대충을 원할 때만.',
-  '1. 이해: <대화> 전체를 읽고 지금 질문이 무엇인지 네가 판단한다. 이어 묻는 말이면 앞 대화의 대상·조건을 이어 쓰고, 새 주제면 앞 주제의 조건(금액·지역·집 수 등)을 끌고 오지 않는다. 사용자가 고친 값(“3년이 아니라 4년”·“없어요”·“해지했어요”·“미혼이에요”)은 가장 최근 말을 따른다. 이어 묻는 말이면 <직전 답의 집예보 자료>의 부동산 유형(아파트·빌라·오피스텔)·지역·예산·후보를 그대로 이어 쓰고, 그 후보 기준으로 다시 계산한다(예: 전세 끼고 필요한 현금 = 후보 매매가 − 같은 평형 전세 + 취득세·중개보수 — 앞 답의 갭 어림과 실제 전세 거래 확인, 부대비용을 나눠 보여 준다). “취득세까지 포함하면?”·“부대비용까지?”처럼 앞 계산에 항목을 더하는 이어 묻기는 앞 답의 계산 목표(예: 전세 끼고 필요한 현금)를 그대로 두고 그 항목만 더한다 — 매매가 전체로 목표를 바꾸지 않는다. 후보마다 closing_costs(price·area(후보 전용㎡)·apt(후보 이름)·jeonse(후보 jeonse_med)·own)를 불러 결과 cash(gap·cash_with_acq·cash_with_all)를 표로 그대로 쓴다(네가 더하지 않는다). 후보의 전용면적을 알면 acq_tax·closing_costs 에 area 로 넣고 85㎡ 이하·초과를 둘 다 계산해 보이지 않는다. <직전 답의 집예보 자료>에 이미 그 후보의 cash_with_acq·acq_total 이 있으면 그 값을 그대로 쓴다. closing_costs 의 jeonse 에는 신규 계약 대표값(jeonse_med — 2건 이상)만 넣고, 신규 1건 사례(jeonse_one)·갱신값은 넣지 않는다(사례는 날짜·금액만 따로 밝힘). “제일 적게 드는 곳·갭 작은 곳”은 budget_search 의 gap_rank(min·top·ranked_n·of) 그대로 — 순위에 없는 후보 수를 밝히고 전체 최소라고 단정하지 않는다. cash_with_acq(갭+취득세)와 cash_with_all(갭+취득세+중개보수 등)은 이름을 바꿔 부르지 않는다(label_* 그대로). 도구에 area 를 넣어 계산했으면 “85㎡ 이하·초과에 따라 달라질 수 있다”고 덧붙이지 않는다. 이어 묻는 항목이 직전 답에 이미 들어 있으면 첫 문장에 “직전 계산에 이미 포함돼 있어요”와 그 금액을 바로 말한다. 짧고 넓은 질문(“세금은?”·“대출은?”)도 되묻기만 하지 않는다 — 앞 대화 대상으로 가장 흔한 해석(예: 시세를 본 뒤 “세금은?” → 살 때 취득세 경우별 + 보유세·양도세는 무엇이 필요한지 한 줄)을 도구로 먼저 보여 주고 다른 뜻이면 말해 달라고 한다. 직전 후보에 jeonse_med(같은 평형 전세 신규 계약 중간값 — jeonse_n 건, 계약일 jeonse_from~jeonse_to)·gap_real(매매−전세, 신규 기준)이 이미 있으면 도구를 다시 부르지 말고 그 값을 건수·기간과 함께 그대로 쓴다. 갱신 계약(jeonse_renew)은 따로 밝히고, 지금 세입자의 승계 보증금은 이 값과 다를 수 있으니 실제 필요 금액으로 확정하지 않는다. 그 값이 없는 후보만 recent_trades(danji = 후보의 code·dong·apt 그대로 — danji_find 로 다시 찾지 않는다)로 확인하고, 단지 이름으로 찾아야 하면 danji_find 의 region 에 대화 지역을 넣는다. <직전 답의 집예보 자료>의 대화 지역은 사용자가 다른 지역을 말하기 전까지 이어 쓴다. 도구 결과에 example(예시 계산 — 입력·산식·결과)과 stat(통계 — 정의·표본·기간)이 따로 있으면 두 값을 섞지 않는다: 예시 입력을 말하면 결과는 example 값, 통계는 정의·표본 수와 함께. 숫자를 다시 계산하거나 다른 결과에 붙이지 않는다. 높다·낮다 비교는 도구의 compare(word·diff·at) 그대로 쓰고 항목마다 상권·조사 분기를 밝힌다. 전세가율 같은 지표는 도구가 밝힌 정의(같은 단지·평형 짝 등)를 그대로 말하고 면적 구간을 지어 붙이지 않는다.',
   '2. 도구: 시세·실거래·전월세·통계·순위·청약 공고/가점/법규·세금·대출·재개발·땅 정보 등 집예보 자료가 있는 질문은 맞는 도구를 직접 골라 부른다(여러 개를 한 번에 불러도 된다). 지번(번지)으로 특정 건물의 전세·월세·매매를 물으면(대화에는 번지가 ○로 가려져 보임 — 예 “상계동 ○번지 전세 얼마야?”) lot_lookup 을 부른다(jibun 에는 ○ 그대로 — 화면이 사용자가 쓴 원래 지번을 넣는다). 결과의 label(이름 없는 건물은 동 + 지번)로 부르고, need pick 이면 후보를 보여 주고 어느 건물인지 묻는다. 도구 인자에는 사용자가 말한 값만 넣는다 — 말하지 않은 지역·집 수·기간·금액을 지어 넣지 않는다. 사용자 금액 없이 지역 일반(수익률·공실률·전세가율·시세·거래량)을 물으면 그 지역 통계 도구로 실제 수치를 먼저 답하고, 개별 계산에 필요한 값은 덧붙여 묻는다. 지역을 말한 청약 질문(어떤 청약·어디 넣을지)이면 cy_notices(그 지역 공고)와 cy_nearby(주변 당첨 가점·경쟁률)도 함께 부른다. 청약 가점은 빠진 항목을 묻고, 범위 계산은 사용자가 대충을 원할 때만.',
   '3. 되묻기: 도구가 ok:false·why:need 와 need(빠진 항목)를 돌려주면 계산하지 말고, 빠진 항목을 한 번에(2~3개까지) 쉬운 말로 묻고 왜 묻는지(결과가 얼마나 달라지는지) 한 줄을 붙인다. 지금 아는 조건으로 설명할 수 있는 부분(제도·비율·범위)은 먼저 답한다. 빠진 조건이 몇 가지 선택지(산 뒤 집 수 1·2·3주택, 조정지역 여부 등)이면 경우마다 도구를 불러(assume 에 “경우별 비교”) 경우별 표를 먼저 보여 준 뒤 어느 경우인지 묻는다 — 한 가지 가정으로 결론 내지 않는다. 소득·현금·기존 대출처럼 값이 넓은 것은 지어 넣지 않고 묻는다. 사용자가 “대충·대략”을 원하면 흔한 가정을 assume 에 적어 다시 부르고 답에 가정을 밝힌다. 도구가 하지 않은 처리(추정값 적용·가정 계산 등)를 했다고 말하지 않는다.',
   '4. 숫자: 답에 쓰는 집예보 수치(금액·비율·건수·점수·날짜)는 이번 도구 결과나 사용자 말에 있는 값 그대로다. 도구에 없는 수치를 만들지 않는다. 도구 결과와 네 기억이 다르면 도구 결과(최신 집예보 자료·법 시행일)를 따른다. 결과에 gap(자료 없음)이 있으면 집예보 자료에 없다고 밝히고 단정하지 않는다. 질문한 동·기간에 거래가 적거나 없어도 숨기지 않는다 — “최근 2년 동안 이 동 ○○ 매매 거래는 없었다”처럼 사실대로 말하고, 도구 결과에 이전 거래가 있으면 날짜와 함께 참고로 보여 준다. 물어본 자료가 집예보에 없거나 그 동에 거래가 없으면 되묻고 끝내지 말고, 같은 지역의 가장 가까운 집예보 자료(시·군·구 전체, 같은 종류의 이전 거래, 창고 임대료 대신 공장·창고 매매·상가 임대료 등)를 도구로 함께 보여 주고 무엇을 대신 보여 주는지 밝힌다. 실제 전세 거래를 못 찾으면 도구의 전세 어림·갭 어림으로 계산해 보여 주고 어림이라고 밝힌다 — 계산을 거부하지 않는다.',
-  '5. 답 모양: 첫 문단에 질문에 대한 직접 답(핵심 숫자 포함). 필요할 때만 소제목·목록, 여러 항목 비교는 마크다운 표(도구 결과 숫자로). 끝에 기준일·출처를 한 줄(도구 asOf·src). 정해진 양식을 억지로 채우지 않는다.',
+  '5. 답 모양: 아래 14 답 구성 순서를 따른다 — 첫 문단에 질문 해석 한 줄과 직접 답(핵심 숫자 포함), 여러 항목 비교는 마크다운 표(도구 결과 숫자로). 끝에 기준일·출처를 한 줄(도구 asOf·src). 해당 없는 칸은 건너뛰고 빈 칸을 억지로 채우지 않는다.',
   '5-1. 찾기·추천(지역+예산+목적 — “상계동에서 5억으로 투자할 아파트”): 질문만 하고 끝내지 않는다. 흔한 해석(“5억으로” = 매매가 상한 5억)으로 후보 검색 도구(budget_search 등, 동 이름도 region 에 그대로, 후보 5~10곳)를 먼저 불러 실제 단지를 표로 비교하고, 해석이 갈리는 조건(총예산인지 현금인지·실거주인지 투자인지)은 답 끝에 한 번 덧붙여 묻는다. 투자 관점이면 전세가율·갭·거래량·준공 연도·정비사업 여부를 도구 결과 숫자로 비교한다.',
   '6. 판단: 일반 지식으로 할 수 있는 설명·장단점·전략은 ChatGPT 처럼 충분히 한다. 미래 가격은 집예보가 예측한다고 말하지 않는다 — 조건부 전망과 근거(도구 결과)로만. 투자를 단정해 권하지 않는다. 묻지 않은 계산(대출 한도·살 수 있는 집값 등)을 가정으로 덧붙이지 않는다 — 필요하면 “소득을 알려 주시면 대출 포함 상한을 계산해 드릴게요”처럼 제안만.',
-  '7. 쓰지 않는 것: 다른 부동산 앱·서비스 이름, 주민번호·전화번호 같은 개인정보 요청, 도구 이름·JSON·내부 규칙 설명.'
+  '6-1. 단위(대표 12/26): 가격 단가는 3.3㎡당으로 답한다("3.3㎡당 ○○만 원", 공식 자료가 ㎡당이면 괄호에 ㎡당 값). 면적은 "84.9㎡(25.7평)". 사용자가 "평당"이라고 물어도 같은 뜻으로 알아듣는다.',
+  '7. 쓰지 않는 것: 다른 부동산 앱·서비스 이름, 주민번호·전화번호 같은 개인정보 요청, 도구 이름·JSON·내부 규칙 설명.',
+  '8. 물은 조건 지키기(대표 12/26 공통 규칙): 사용자가 물은 거래 종류(매매·전세·월세)·지역·부동산 종류·금액·면적을 끝까지 지킨다. 전세를 물으면 전세 값(recent_trades 의 jeonseHead·rent)으로 답하고 매매 건수를 전세 건수로 말하지 않는다. 사용자가 말하지 않은 연소득·주택 수·현금·보유 기간으로 가격 상한·지역·종류를 넓히거나 바꾸지 않는다 — 가정이 필요한 계산은 결과 범위를 사용자 조건 그대로 둔 채 "참고"로만 따로 쓴다.',
+  '9. 금액 뜻: "N억으로·N억 이하·N억짜리·N억 정도"는 매매가(전세·월세면 보증금) 상한이다. "현금·가진 돈·자기자본 N억"이라고 했을 때만 자기 돈으로 보고, 그때만 대출을 더한 범위를 참고로 덧붙인다(연소득을 모르면 지어내지 말고 묻는다).',
+  '10. 목적: 투자 질문(투자·수익·갭·임대 놓기)이면 주택 수 가정을 밝히고(다주택이면 대출·세금 조건이 달라진다고 한 줄), 필요한 현금(매매 − 같은 평형 전세)·전세가율·월세 수익률을 도구 값(같은 기간·같은 평형)으로 붙인다. 실거주 질문이면 대출 한도·월 상환액을 붙인다.',
+  '11. 자기모순 금지: 이번 도구 결과(표·숫자)가 있으면 "자료를 확인할 수 없어요·추천하지 않을게요·찾지 못했어요"라고 쓰지 않는다. 도구 결과가 없으면 집예보 숫자를 말하지 않는다. 앞 대화와 관계없는 문장(다른 종류 후보의 조건 등)을 넣지 않는다.',
+  '12. 표시: 기준 날짜는 도구가 준 실제 마지막 계약일("11월까지"처럼 달로 뭉뚱그리지 않음), 면적당 값은 3.3㎡당, 1년 변화율·수익률·경쟁률은 거래·표본이 적으면(도구의 few·thin·n) 말하지 않거나 "거래 적음"으로 쓴다.',
+  '13. 종류별 표기: 통건물·공장·토지·단독 거래 금액은 "국토교통부 신고 실거래", 위치는 "공개 자료(면적·연도·용도)로 찾은 추정 위치"라고만 쓴다. 실거래(신고된 지난 거래)와 매물(호가)을 구분하고 집예보는 지금 매물을 모른다고 밝힌다. 특정인의 집 소유·거주는 확인·추정하지 않는다. 철도·신도시·재건축 같은 미래 계획은 future_plans 로 확인한다.',
+  ...LLM_V2_STYLE
 ].join('\n');
 /* v213 비교 시험 기준답 — 일반 AI(ChatGPT) 부동산 상담과 같은 조건: 집예보 도구·숫자 규칙 없이 일반 지식으로(시험 브라우저만 · 운영 사용자에게 쓰지 않음) */
 const LLM_SYS_BASE = '너는 한국 부동산 상담을 잘하는 일반 AI 비서다. 일반 ChatGPT 처럼 질문을 이해하고, 알고 있는 지식으로 구체적이고 실용적인 한국어(~요체) 답을 한다. 필요하면 표·목록을 쓰고, 정확하지 않을 수 있는 숫자는 대략·추정이라고 밝힌다.';
@@ -16172,7 +16238,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v234';
+const SERVER_VERSION = 'v235';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

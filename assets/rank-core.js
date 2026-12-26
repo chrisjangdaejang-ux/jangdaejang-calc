@@ -1,5 +1,5 @@
 /* 집예보 순위 화면(/rank/) 계산 — 화면·테스트(tools/rank-test.js) 공용, DOM 없음.
-   자료는 공개 파일 그대로: index.json sgg[구].s(그 달까지 3개월 실거래 평당가 중간값, 만원)·c(월별 거래 수)·gs(지역 흐름 점수 0~100),
+   자료는 공개 파일 그대로: index.json sgg[구].s(그 달까지 3개월 실거래 3.3㎡당 가격 중간값, 만원)·c(월별 거래 수)·gs(지역 흐름 점수 0~100),
    model.json region(지역 점수 검증), rank.json(지난달 스냅숏 대비 점수 변화 — 아직 없음). 여기서 새 숫자를 만들지 않고 두 달 값의 비율·정렬만 한다.
    단지 미래가치 순위(첫 화면 'TOP 3'·/rank/ 단지별)는 공개 요약 home/sNN.json top(엔진 scripts/home_pulse.py 가 sNN.json 점수로 줄 세운 것)을 그대로 읽는다
    → 두 화면의 등수·점수가 같은 파일에서 나와 어긋나지 않는다.
@@ -8,7 +8,7 @@
   'use strict';
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   const PERIODS = [1, 3, 6, 12];
-  const MIN_TRADES = 10;            // 비교하는 두 시점 모두 3개월 거래가 10건 이상인 구·시·군만 순위에 넣음(몇 건으로 평당가가 크게 출렁이는 곳 제외)
+  const MIN_TRADES = 10;            // 비교하는 두 시점 모두 3개월 거래가 10건 이상인 구·시·군만 순위에 넣음(몇 건으로 3.3㎡당 가격이 크게 출렁이는 곳 제외)
   const SPARK = 12;
   const BASE = JB.SITE;
 
@@ -22,7 +22,7 @@
 
   /* 구별 시세 순위
      sido: 시·도 이름(index.json sgg[].sido) 또는 'all'(전국), k: 비교 개월(1·3·6·12), dir: 'up'|'down'
-     → { at(기준 달 YYYYMM), from(비교 달), rows:[{code, name, sido, r(등수), p(평당가 만원), ch(변동률 %, 소수 1자리), spark(최근 12개월)}],
+     → { at(기준 달 YYYYMM), from(비교 달), rows:[{code, name, sido, r(등수), p(3.3㎡당 가격 만원), ch(변동률 %, 소수 1자리), spark(최근 12개월)}],
          up, down, flat(소수 1자리로 0.0%), skip(거래가 적어 뺀 곳 수) } */
   function price(IX, sido, k, dir) {
     const months = (IX && IX.months) || [], i = months.length - 1, j = i - k;

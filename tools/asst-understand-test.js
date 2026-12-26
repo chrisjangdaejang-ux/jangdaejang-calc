@@ -80,7 +80,8 @@ const BASE_FILE = path.join(__dirname, 'fixtures', 'asst-understand-base.json');
 try { Object.assign(BASE, JSON.parse(fs.readFileSync(BASE_FILE, 'utf8'))); } catch (e) {}
 const fails = {}, ex = {};
 const bad = (k, c, got) => { fails[k] = (fails[k] || 0) + 1; (ex[k] = ex[k] || []).length < 6 && ex[k].push({ q: c.q, got }); };
-const regOk = (c, rg) => rg && (c.rg.kind === 'sido' ? rg.id === c.rg.id && (rg.kind === 'sido' || rg.kind === 'sgg') : rg.kind === 'sgg' && rg.codes.indexOf(c.rg.code) >= 0);
+/* '광주시'만(경기 말 없이)은 경기 광주시·광주광역시 두 곳 — 되묻기(amb)에 그 곳이 들어 있으면 맞음(대표 12/26 09:38) */
+const regOk = (c, rg) => rg && (c.rg.kind === 'sido' ? rg.id === c.rg.id && (rg.kind === 'sido' || rg.kind === 'sgg') : (rg.kind === 'sgg' && rg.codes.indexOf(c.rg.code) >= 0) || (rg.kind === 'amb' && /광주시/.test(c.q) && rg.cands.some(x => String(x.code).split(',').indexOf(String(c.rg.code)) >= 0)));
 const ctx = { today: '2026-12-12' };
 const t0 = Date.now();
 for (const c of cases) {

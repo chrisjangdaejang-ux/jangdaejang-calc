@@ -114,6 +114,23 @@
     }
     return out;
   }
+  /** 말로 한 금액 바로잡기(대표 12/26 09:38 — 음성 입력에서 '2억'이 '이옥'으로 들어가 금액을 못 읽고 앞 대화의 12억으로 찾던 것):
+      한글 숫자 + 억(이억·십이억)과 소리 비슷한 오인식(이옥·오옥·삼엌) → 2억·12억, '삼억 오천' → '3억 5천', '오천만' → '5천만'.
+      앞이 한글이 아닐 때만(기억·추억·사옥 이전 같은 말은 그대로), 지역 이름 '이천'·'사천'처럼 만·억이 없는 말은 건드리지 않음 → { text, fixes:[{from,to}] } */
+  const SP_AFTER_EOK = /^(?=\s*[일이삼사오육칠팔구]?\s*천|\s*원|으로|로|에|짜리|이하|이내|미만|이상|안쪽|안팎|대|정도|쯤|까지|선|내외|이면|이요|이에요|예요|요|이고|하고|이랑|을|은|는|이|도|만|$|[\s,.!?~])/;
+  const SP_AFTER_OK = /^\s*(?:[일이삼사오육칠팔구]?\s*천|원|으로|짜리|이하|이내|미만|안쪽|안팎|대(?![가-힣])|정도|쯤|까지|선(?![가-힣])|내외|(?:예산|가지고|갖고|들고|있|에|로)\s*(?:살|사|구|매|전세|월세)|에\s*(?:나왔|나온|내놓|팔|샀|산|팔면|사면|팔았|샀는|매물)|이면|이야|인데|짜리|이에요|$|[,.!?~])/;   // '이옥에 나왔는데'(s001 매물 값 — ChatGPT 12/26)
+  function spokenFix(text) {
+    const s = String(text == null ? '' : text), fixes = [];
+    let out = s.replace(/(^|[^가-힣])([일이삼사오육칠팔구십백]{1,4})\s?(옥|엌|억)/g, (m0, pre, num, unit, off, all) => {
+      const n = hanNum(num); if (!(n > 0) || n > 9999) return m0;
+      const rest = all.slice(off + m0.length);
+      if (unit === '억' ? !SP_AFTER_EOK.test(rest) : !SP_AFTER_OK.test(rest) || (num === '사' && !/^\s*(?:원|짜리|이하|이내|미만|안쪽|대(?![가-힣])|정도|쯤|까지)/.test(rest))) return m0;
+      fixes.push({ from: num + unit, to: n + '억' }); return pre + n + '억';
+    });
+    out = out.replace(/(\d+억)\s*([일이삼사오육칠팔구])\s*천(\s*만)?/g, (m0, eok, d, man) => { const to = `${eok} ${HN[d]}천${man ? '만' : ''}`; fixes.push({ from: m0.trim(), to }); return to; });
+    out = out.replace(/(^|[^가-힣])([일이삼사오육칠팔구])\s*천\s*만/g, (m0, pre, d) => { fixes.push({ from: m0.slice(pre.length).trim(), to: HN[d] + '천만' }); return pre + HN[d] + '천만'; });
+    return { text: out, fixes };
+  }
   /** 금액 앞뒤 말로 어떤 금액인지: 연소득·보증금·월세·현금·공시가격·산 값·팔 값·집값 */
   function moneyRole(raw, m) {
     const before = raw.slice(Math.max(0, m.i - 14), m.i).replace(/\s/g, ''), after = raw.slice(m.i + m.s.length, m.i + m.s.length + 8).replace(/\s/g, '');
@@ -194,6 +211,15 @@
       src: '경기도 광교택지개발사업 준공 발표(2025.2.6, 서울신문 보도) — 수원시 영통구 이의동·원천동·하동, 용인시 수지구 상현동 일원(확인 2026-12-26)' },
     { w: ['청라국제도시', '청라지구', '청라'], o: [{ code: '28275', dongs: ['청라동'] }],
       src: '행정안전부 법정동(assets/bjd.json) 서해구 청라동 · 인천광역시 산업단지 안내 "서해구 파랑로 460(청라동)"(확인 2026-12-26)' },
+    /* 옛 구 이름(인천 행정체제 개편 2026.7.1 — 인천광역시 누리집 '행정체제 개편' 안내: 중구 내륙·동구 → 제물포구, 중구 섬지역 → 영종구, 서구 → 서해구(아라뱃길 남쪽)·검단구(북쪽)) */
+    { w: ['인천광역시 동구', '인천 동구', '인천동구'], old: 1, o: [{ code: '28125', dongs: [] }], src: '인천광역시 행정체제 개편(2026.7.1 시행) — 동구는 중구 내륙과 합쳐 제물포구(확인 2026-12-27)' },
+    { w: ['인천광역시 중구', '인천 중구', '인천중구'], old: 1, o: [{ code: '28125', dongs: [] }, { code: '28155', dongs: [] }], src: '인천광역시 행정체제 개편(2026.7.1 시행) — 중구 내륙은 제물포구, 섬지역(영종·용유)은 영종구(확인 2026-12-27)' },
+    { w: ['인천광역시 서구', '인천 서구', '인천서구'], old: 1, o: [{ code: '28275', dongs: [] }, { code: '28290', dongs: [] }], src: '인천광역시 행정체제 개편(2026.7.1 시행) — 서구는 아라뱃길 남쪽 서해구, 북쪽 검단구(확인 2026-12-27)' },
+    /* 12/26 운영 v2 10턴 대화 '원주 기업도시 쪽은 어때' → 원주시 전체 후보로 답하던 것 */
+    { w: ['원주기업도시', '원주 기업도시'], o: [{ code: '51130', dongs: ['지정면', '호저면'] }], wide: '대부분 지정면(가곡리·신평리 일대)이에요',
+      src: '강원특별자치도 누리집 「원주기업도시」 — 위치 원주시 지정면·호저면 일원 529만㎡(확인 2026-12-26)' },
+    { w: ['원주혁신도시', '원주 혁신도시'], o: [{ code: '51130', dongs: ['반곡동'] }],
+      src: '강원특별자치도 누리집 「강원원주 혁신도시」 — 위치 원주시 반곡동 일원 360만㎡(확인 2026-12-26)' },
     { w: ['동탄신도시', '동탄1신도시', '동탄2신도시'], o: [{ code: '41597', dongs: [] }],
       src: '화성시 동탄구(2026년 구 설치) — 국토교통부 2026.6.30 보도자료 "동탄구" 표기(확인 2026-12-26)' }];
   /** 글 안의 생활권 이름 → { w, opts:[{code, dongs}], wide, src } 또는 null */
@@ -203,7 +229,7 @@
       let i = raw.indexOf(w);
       while (i >= 0) {
         const pre = raw.slice(0, i), post = raw.slice(i + w.length);
-        if (!/[가-힣A-Za-z0-9]$/.test(pre) || /(광주|성남|분당|수원|용인|하남|송파|인천|화성|서구|서해구)$/.test(pre.replace(/\s/g, ''))) { if (!(P.no && P.no.test(post))) return { w, opts: P.o, wide: P.wide || '', src: P.src }; }
+        if (!/[가-힣A-Za-z0-9]$/.test(pre) || /(광주|성남|분당|수원|용인|하남|송파|인천|화성|서구|서해구)$/.test(pre.replace(/\s/g, ''))) { if (!(P.no && P.no.test(post))) return { w, opts: P.o, wide: P.wide || '', src: P.src, old: !!P.old }; }
         i = raw.indexOf(w, i + 1);
       }
     }
@@ -274,8 +300,27 @@
     if (best.length > 1) { const g = best.filter(z => z.gn && F.indexOf(z.gn) >= 0); if (g.length) best = g; }
     return best.length === 1 ? best[0] : null;
   }
+  /** 광주 두 곳 가르기 → null(해당 없음) | { pick: 시·군·구 } | { choice: cityChoice } */
+  const GG_GJ_W = /(경기\s*도?\s*광주|곤지암|오포|초월|퇴촌|경안동|태전동|쌍령동|탄벌동|도척면|남종면|남한산성|능평|양벌|목현동|신현리|직동|매산리)/;
+  const GJ_METRO_W = /(광주\s*광역\s*시|광역\s*시\s*광주|광주\s*(?:시\s*)?(?:동구|서구|남구|북구|광산구)|광산구|상무지구|첨단지구|수완지구|봉선동|치평동)/;
+  function gwangjuOf(raw, flat, best, sgg) {
+    const gg = sgg.find(g => g.name === '광주시' && /경기/.test(String(g.sido || '')));
+    if (flat.indexOf('광주') < 0) return gg && !best && /(곤지암|오포읍|초월읍|퇴촌면|남한산성면|도척면|남종면)/.test(raw) ? { pick: { code: gg.code, name: gg.name, sido: gg.sido, short: gg.short } } : null;   // '곤지암 오피스텔' — 경기 광주시 읍·면 이름만
+    const metro = sgg.filter(g => /광주/.test(String(g.sido || '')) && /^(동구|서구|남구|북구|광산구)$/.test(String(g.name || ''))).sort((a, b) => String(a.code).localeCompare(String(b.code)));
+    if (!gg || !metro.length) return null;
+    const lab = g => g === gg ? '경기 광주시' : '광주광역시 ' + g.name, dd = g => ({ code: g.code, name: g.name, sido: g.sido, short: g.short });
+    const isGG = best && best.code === gg.code, isMetro = best && metro.some(g => g.code === best.code);
+    if (GG_GJ_W.test(raw)) return isGG || !best ? { pick: { code: gg.code, name: gg.name, sido: gg.sido, short: gg.short } } : null;
+    if (isMetro) return null;                                       // '광주 서구'·'광주광역시 북구' — 이미 정해짐
+    if (best && !isGG) return null;                                 // 다른 지역을 말함(예: '광주 말고 성남') — 그대로
+    if (GJ_METRO_W.test(raw)) return { choice: { name: '광주광역시', districts: metro.map(dd), lab: metro.map(lab) } };
+    /* '광주'·'광주시'만: 두 곳 */
+    if (!/광주\s*(?:시)?(?![가-힣])|광주(?:시)?(?:에서|에|의|쪽|은|는|이|가|도|로|으로|오피스텔|아파트|빌라|상가|다가구|단독|토지|땅|집값|시세|전세|월세|매매)/.test(raw)) return null;
+    const all = [gg].concat(metro);
+    return { choice: { name: '광주', amb: 1, gj: 1, districts: all.map(dd), lab: all.map(lab), ask: '광주광역시와 경기 광주시 중 어디인가요?' } };
+  }
   function extract(text, ctx) {
-    const raw = String(text || '').replace(/\s+/g, ' ').trim(), flat = raw.replace(/\s/g, ''), out = { money: {}, moneys: [] };
+    const raw = spokenFix(String(text || '').replace(/\s+/g, ' ').trim()).text, flat = raw.replace(/\s/g, ''), out = { money: {}, moneys: [] };   // 말로 한 금액 오인식('이옥')도 바로잡아 읽음
     const ms0 = moneys(raw);
     for (const m of ms0) { let r = moneyRole(raw, m); if (r === 'dep' && out.money.dep != null && out.money.wdep == null) r = 'wdep'; out.moneys.push({ v: m.v, role: r }); if (out.money[r] == null) out.money[r] = m.v; else if (r === 'price' && out.money.salep == null && out.money.acqp != null) out.money.salep = m.v; }
     if (out.money.debtMon != null && out.money.debt == null) out.money.debt = out.money.debtMon * 12;   // 기존 대출 매달 납입액 × 12 = 1년 원리금(DSR 입력, calc #385 H1)
@@ -354,7 +399,8 @@
         /* 낱말 머리에서만(engine #168 — '삼성동'의 '성동'을 성동구로 읽던 것): 앞 글자가 한글이면 시·도 이름 뒤('서울성동구')일 때만 */
         if (!wordAt(raw, c, (ctx && ctx.sido) || [])) continue;
         /* 시·도 이름을 함께 썼으면 그 시·도를 먼저(예: '부산 중구') */
-        const sdHit = sdIn(flat, g.sido, g.short) ? 1 : 0, s2 = c.length * 2 + sdHit * 3 + (c === nm.replace(/\s/g, '') ? 1 : 0);
+        const sdHit = sdIn(flat, g.sido, g.short) ? 1 : 0, cityHit = nm.indexOf(' ') > 0 && flat.indexOf(nm.split(' ')[0].replace(/시$/, '')) >= 0 ? 1 : 0;   // '포항 남구' — 시 이름을 함께 쓰면 그 시의 구(12/26 연속 대화: 여러 남구 중 고르기로 묻던 것)
+        const s2 = c.length * 2 + sdHit * 3 + cityHit * 3 + (c === nm.replace(/\s/g, '') ? 1 : 0);
         if (!best || s2 > best.sc) best = { sc: s2, code: g.code, name: nm, sido: g.sido, short: g.short, bare: c === bare && c !== nm.replace(/\s/g, '') };
       }
     }
@@ -385,9 +431,9 @@
           /* 다른 시·도·시 이름을 함께 썼으면 그 생활권이 아님('수원 판교'·'부산 위례') — REGION_ALIAS 와 같은 규칙(Codex P2) */
           .filter(o => { const sdS = ((ctx && ctx.sido) || []).filter(x => sdIn(flat, x.name, x.short)).map(x => x.name), cs = [...new Set(sgg.map(x => String(x.name || '')).filter(n => n.indexOf(' ') > 0).map(n => n.split(' ')[0]))].filter(c => flat.indexOf(c.replace(/시$/, '')) >= 0);
             return (!sdS.length || sdS.indexOf(o.sido) >= 0) && (!cs.length || cs.some(c => String(o.name).indexOf(c + ' ') === 0)); });
-        const inO = best && opts.find(o => o.code === best.code), weak = !best || best.bare || best.sc == null;
+        const inO = best && opts.find(o => o.code === best.code), weak = !best || best.bare || best.sc == null || (PL.old && !opts.some(x => x.sido === best.sido));
         if (opts.length) {
-          out.place = { w: PL.w, opts: inO ? [inO] : opts, wide: PL.wide, src: PL.src };
+          out.place = { w: PL.w, opts: inO ? [inO] : opts, wide: PL.wide, src: PL.src, old: PL.old };
           if (inO) best = { code: inO.code, name: inO.name, sido: inO.sido, short: inO.short };
           else if (weak && opts.length === 1) best = { code: opts[0].code, name: opts[0].name, sido: opts[0].sido, short: opts[0].short };
           else if (weak) { best = null; out.cityChoice = { name: PL.w, amb: 1, place: 1, districts: opts.map(g => ({ code: g.code, name: g.name, sido: g.sido, short: g.short })), lab: opts.map(g => `${String(g.name).indexOf(' ') > 0 ? g.name : `${g.short || g.sido} ${g.name}`} ${g.dongs.join('·')}`.trim()) }; }
@@ -401,12 +447,16 @@
       const last = String(best.name).split(' ').pop(), city = String(best.name).indexOf(' ') > 0 ? String(best.name).split(' ')[0].replace(/시$/, '') : '';
       const said = sdIn(flat, best.sido, best.short) || (city && flat.indexOf(city) >= 0);
       const same = said ? [] : sgg.filter(g => String(g.name || '').split(' ').pop() === last).sort((a, b) => String(a.code).localeCompare(String(b.code)));
-      if (same.length > 1 && /구$/.test(last)) {
+      if (same.length > 1 && /(구|군)$/.test(last)) {   // 군도(고성군: 강원·경남 — 대표 12/26 09:38 '같은 종류의 이름이 전국에 더 있는지')
         out.cityChoice = { name: last, amb: 1, districts: same.map(g => ({ code: g.code, name: g.name, sido: g.sido, short: g.short })),
           lab: same.map(g => String(g.name).indexOf(' ') > 0 ? String(g.name) : `${g.short || g.sido} ${g.name}`) };
         best = null;
       }
     }
+    /* '광주'·'광주시'는 광주광역시(전남광주통합특별시의 동·서·남·북·광산구)와 경기 광주시 두 곳 — 하나로 정하지 않음(대표 12/26 09:38 운영: '광주 오피스텔 2억'을
+       경기 광주시로만 답하던 것). '광주광역시'·광주 구 이름 → 광주광역시 구 고르기, '경기 광주'·곤지암·오포 등 경기 광주 동네 → 경기 광주시, 그 밖엔 두 곳 중 고르게 */
+    { const G2 = gwangjuOf(raw, flat, best, sgg);
+      if (G2) { if (G2.pick) best = G2.pick; else { best = null; out.cityChoice = G2.choice; } } }
     if (best) out.region = { code: best.code, name: best.name, sido: best.sido, short: best.short };
     else if (!out.cityChoice) {
       const choice = cityDistrictChoice(raw, sgg, (ctx && ctx.sido) || []);
@@ -414,6 +464,7 @@
     }
     const sd = ((ctx && ctx.sido) || []).find(s => flat.indexOf(s.short) >= 0 || flat.indexOf(String(s.name).replace(/\s/g, '')) >= 0) || (best ? null : ((ctx && ctx.sido) || []).find(s => sdIn(flat, s.name, s.short)));
     if (sd) out.sido = sd.name; else if (best) out.sido = best.sido;
+    if (out.cityChoice && out.cityChoice.gj) delete out.sido;   // '광주'만 — 광주광역시인지 경기 광주시인지 모름(시·도도 정하지 않음)
     const incomes = ms0.flatMap((m, i) => {
       const label = raw.slice(i ? ms0[i - 1].i + ms0[i - 1].s.length : 0, m.i);
       const income = out.moneys[i].role === 'income';
@@ -1703,7 +1754,7 @@
     if (g && Array.isArray(g.s) && g.s.length >= 13) {
       const s = g.s, last = s[s.length - 1], y1 = s[s.length - 13], ch = y1 > 0 ? last / y1 - 1 : null;
       const c = g.c || [], c12 = c.slice(-12).reduce((x, y) => x + y, 0), c0 = c.slice(-24, -12).reduce((x, y) => x + y, 0);
-      if (ch != null) ref.push({ k: `${a.region.name} 아파트 평당가 1년 변화`, v: (ch >= 0 ? '+' : '') + pct(ch, 1), s: `3.3㎡당 ${won(y1)} → ${won(last)}(실거래 중간값, ${E.IX.months ? E.IX.months[E.IX.months.length - 1].slice(0, 4) + '년 ' + (+E.IX.months[E.IX.months.length - 1].slice(4)) + '월까지' : ''})` });
+      if (ch != null) ref.push({ k: `${a.region.name} 아파트 3.3㎡당 가격 1년 변화`, v: (ch >= 0 ? '+' : '') + pct(ch, 1), s: `3.3㎡당 ${won(y1)} → ${won(last)}(실거래 중간값, ${E.IX.months ? E.IX.months[E.IX.months.length - 1].slice(0, 4) + '년 ' + (+E.IX.months[E.IX.months.length - 1].slice(4)) + '월까지' : ''})` });
       if (c0 > 0) ref.push({ k: '최근 1년 매매 거래', v: `${c12.toLocaleString()}건`, s: `그 전 1년 ${c0.toLocaleString()}건보다 ${c12 >= c0 ? '+' : ''}${pct(c12 / c0 - 1)}` });
       if (g.r && g.r.jr) ref.push({ k: '전세가율', v: `${g.r.jr}%`, s: '매매 시세 대비 전세 시세(구 전체)' });
     }
@@ -2012,7 +2063,7 @@
     return { head: `중개보수는 최대 ${won(f.fee)}이에요(부가세 10% 포함)`,
       nums: [{ k: '중개보수(최대)', v: won(f.fee), s: VAT_LINE }, { k: '부가세 전', v: won(f.feeBase), s: `상한 요율 ${pct(f.rate, 1)}${f.cap ? ` · 한도 ${won(f.cap)}` : ''}` },
         { k: '거래 금액', v: won(f.amt), s: a.deal === 'wolse' ? `보증금 + 월세 × ${f.amt === +a.amt + (+a.wrent || 0) * 70 ? 70 : 100}` : '' }],
-      warn: ['상한 요율 안에서 중개사와 협의해 정해요. 계약 전에 금액을 미리 정해 두세요.', '시·도 조례마다 요율이 조금 다를 수 있어요. 서울 기준이에요.'],
+      warn: ['상한 요율 안에서 중개사와 협의해 정해요. 계약 전에 금액을 미리 정해 두세요.', '상한 요율은 시·도 조례로 정하는데, 2021년 10월 개정 뒤 시·도 주택 요율이 같아요. 중개사무소에 붙은 요율표로 한 번 더 확인하세요.'],
       note: `${({ sale: '매매', jeonse: '전세', wolse: '월세' })[a.deal]} ${won(+a.amt)}${a.deal === 'wolse' ? ` · 월세 ${won(+a.wrent || 0)}` : ''}`, src: ['broker20', 'brokerSeoul'] };
   };
 
@@ -2033,9 +2084,9 @@
   S.areaMove = (a, E) => {
     const rg = a.work || a.region; if (!rg) return { need: [a.work === undefined && a.region === undefined ? 'region' : 'work'] };
     const g = E.IX && E.IX.sgg && E.IX.sgg[rg.code], nums = [];
-    if (g && Array.isArray(g.s) && g.s.length) { const s = g.s, last = s[s.length - 1]; nums.push({ k: `${rg.name} 아파트 평당가(3.3㎡)`, v: won(last), s: '최근 실거래 중간값' }); if (g.r && g.r.jr) nums.push({ k: '전세가율', v: `${g.r.jr}%`, s: `전세 평당가 약 ${won(Math.round(last * g.r.jr / 100))}` }); }
-    if (a.btype === 'buy' && a.cash > 0 && a.income > 0) { const B = budgetCalc(Object.assign({ own: 'none' }, a, { region: rg }), E, +a.cash); if (B.P) nums.push({ k: '내 예산 최대 집값', v: won(B.P), s: g && g.s ? `평당가 기준 약 ${Math.floor(B.P / g.s[g.s.length - 1])}평` : '' }); }
-    if (a.btype === 'jeonse' && a.cash > 0 && g && g.s && g.r && g.r.jr) { const jp = g.s[g.s.length - 1] * g.r.jr / 100; nums.push({ k: '내 돈으로 구할 수 있는 전세 넓이', v: `약 ${Math.floor(a.cash / jp)}평`, s: `전세 평당가 약 ${won(Math.round(jp))} 기준(대출 제외)` }); }
+    if (g && Array.isArray(g.s) && g.s.length) { const s = g.s, last = s[s.length - 1]; nums.push({ k: `${rg.name} 아파트 3.3㎡당 가격`, v: won(last), s: '최근 실거래 중간값' }); if (g.r && g.r.jr) nums.push({ k: '전세가율', v: `${g.r.jr}%`, s: `전세 3.3㎡당 가격 약 ${won(Math.round(last * g.r.jr / 100))}` }); }
+    if (a.btype === 'buy' && a.cash > 0 && a.income > 0) { const B = budgetCalc(Object.assign({ own: 'none' }, a, { region: rg }), E, +a.cash); if (B.P) nums.push({ k: '내 예산 최대 집값', v: won(B.P), s: g && g.s ? `3.3㎡당 가격 기준 약 ${Math.floor(B.P / g.s[g.s.length - 1])}평` : '' }); }
+    if (a.btype === 'jeonse' && a.cash > 0 && g && g.s && g.r && g.r.jr) { const jp = g.s[g.s.length - 1] * g.r.jr / 100; nums.push({ k: '내 돈으로 구할 수 있는 전세 넓이', v: `약 ${Math.floor(a.cash / jp)}평`, s: `전세 3.3㎡당 가격 약 ${won(Math.round(jp))} 기준(대출 제외)` }); }
     return { head: `${rg.name} 기준으로 시세와 내 예산을 맞춰 봤어요`, nums, warn: ['학교 배정은 주소(학구)마다 달라요. 계약 전에 교육지원청 학구도를 확인해 주세요.', '구 평균이라 단지마다 차이가 커요. 지도에서 단지별 시세를 함께 보세요.'], note: '국토교통부 실거래 기준 구 전체 값', src: ['molit_rt', 'loan'] };
   };
 
@@ -2080,7 +2131,7 @@
   /* ---------- 즉답(입력하자마자 첫 카드) ----------
      1) 문장·기억 값만으로 정확히 계산되면 그 카드(exact)
      2) 값이 모자라면 공개 자료·법령으로 먼저 보여 줄 수 있는 카드(ex: '예시' 또는 '일부' 표시) + 더 필요한 칸(need)
-     예시 값은 공개 실거래(구 아파트 평당가 중간값)·법령 숫자에서만 만들고, 무엇을 가정했는지 ex 글자에 적어요. */
+     예시 값은 공개 실거래(구 아파트 3.3㎡당 가격 중간값)·법령 숫자에서만 만들고, 무엇을 가정했는지 ex 글자에 적어요. */
   const PY_M2 = 3.305785;
   /** 구 아파트 전용 84㎡ 예시 가격(만원): index.json 구 평당가(3.3㎡, 최근 실거래 중간값) × 84 ÷ 3.3058 */
   function regionExample(E, rg) {
@@ -2140,7 +2191,7 @@
   Q.buyWhen = (a, E) => {
     const base = Q.budget(a, E) || null, ref = [];
     const g = a.region && E.IX && E.IX.sgg && E.IX.sgg[a.region.code];
-    if (g && Array.isArray(g.s) && g.s.length >= 13) { const s0 = g.s, last = s0[s0.length - 1], y1 = s0[s0.length - 13]; if (y1 > 0) ref.push({ k: `${a.region.name} 아파트 평당가 1년 변화`, v: (last >= y1 ? '+' : '') + pct(last / y1 - 1, 1), s: `3.3㎡당 ${won(y1)} → ${won(last)}(실거래 중간값)` }); if (g.r && g.r.jr) ref.push({ k: '전세가율', v: `${g.r.jr}%`, s: '구 전체 매매 대비 전세' }); }
+    if (g && Array.isArray(g.s) && g.s.length >= 13) { const s0 = g.s, last = s0[s0.length - 1], y1 = s0[s0.length - 13]; if (y1 > 0) ref.push({ k: `${a.region.name} 아파트 3.3㎡당 가격 1년 변화`, v: (last >= y1 ? '+' : '') + pct(last / y1 - 1, 1), s: `3.3㎡당 ${won(y1)} → ${won(last)}(실거래 중간값)` }); if (g.r && g.r.jr) ref.push({ k: '전세가율', v: `${g.r.jr}%`, s: '구 전체 매매 대비 전세' }); }
     if (a.facts && a.facts.price) ref.push({ k: `${a.facts.apt} ${a.facts.band} 최근 시세`, v: won(a.facts.price), s: '국토교통부 실거래 기준' });
     if (a.facts && a.facts.fv != null) ref.push({ k: '미래가치 점수(참고)', v: `${a.facts.fv}점`, s: `${a.facts.fvBase} 중 순위${a.facts.track ? ` · 과거 성적 ${a.facts.track.n}번 중 ${a.facts.track.hit}번 맞음` : ''}` });
     if (E.tempRef) ref.unshift(E.tempRef);
@@ -2686,7 +2737,7 @@
         ex: '거래가 없다는 건 비교할 시세가 없다는 뜻이지 안전하다는 뜻이 아니에요. 빌라(다세대)는 거래가 드물어 비슷한 크기·연식의 이웃 빌라 거래를 함께 보고, 전세보증보험(HUG) 가입 가능 여부(보증금 + 빚이 공시가격의 126% 이하)로 한 번 더 확인하세요.', src: ['hug', 'molit_rt'], ask: { key: 'kb', t: '이 집 공시가격(또는 매매 시세)과 등기부의 근저당 금액을 알려 주시면 전세가율을 계산해 드려요.', why: '이걸 여쭤보는 이유: 최근 거래가 없어도 공시가격과 빚으로 보증금이 집값의 몇 %인지 계산할 수 있고, 그 비율로 돌려받기 어려운지가 갈려요' } }) },
     { id: 'one_deal', sc: '', when: f => /(거래|실거래|매매)\S{0,4}(한건|1건|하나|단한건)(뿐|밖에|만)?/.test(f) && /(시세|비교|믿|대표|기준|봐도|써도)/.test(f),
       make: () => ({ head: '거래 한 건은 그 집의 한 번 가격이지 시세가 아니에요 — 비교할 때는 표본이 적다고 표시하고 봐야 해요', nums: [{ k: '먼저 볼 것', v: '그 거래의 계약일·전용면적·층·해제 여부' }, { k: '넓혀 보기', v: '같은 동네 비슷한 크기·연식 빌라 거래를 1~3년으로' }, { k: '함께 볼 값', v: '공시가격(두 빌라를 같은 기준으로 비교)' }],
-        ex: '거래가 한 건뿐이면 급매·특수 거래인지 알 수 없어서 대표 시세로 쓰거나 둘 중 어느 쪽이 싸다고 단정하지 않아요. 해제(취소)된 거래는 빼고, 계약일이 오래됐으면 지금 값과 차이가 클 수 있어요.', src: ['molit_rt', 'realty'], ask: { key: 'two', t: '두 빌라의 주소(동·건물 이름)나 면적을 알려 주시면 같은 기준으로 나란히 볼게요.', why: '이걸 여쭤보는 이유: 면적·연식이 다르면 거래가를 그대로 비교할 수 없어서, ㎡당 가격과 공시가격으로 맞춰 봐야 해요' } }) },
+        ex: '거래가 한 건뿐이면 급매·특수 거래인지 알 수 없어서 대표 시세로 쓰거나 둘 중 어느 쪽이 싸다고 단정하지 않아요. 해제(취소)된 거래는 빼고, 계약일이 오래됐으면 지금 값과 차이가 클 수 있어요.', src: ['molit_rt', 'realty'], ask: { key: 'two', t: '두 빌라의 주소(동·건물 이름)나 면적을 알려 주시면 같은 기준으로 나란히 볼게요.', why: '이걸 여쭤보는 이유: 면적·연식이 다르면 거래가를 그대로 비교할 수 없어서, 면적당(3.3㎡당) 가격과 공시가격으로 맞춰 봐야 해요' } }) },
     { id: 'room_area', sc: '', when: f => /(같은|동일|똑같은)(전용)?(면적|평형|평수|크기)/.test(f) && /방\S{0,1}(개수|갯수|수|몇개)|방이몇/.test(f),
       make: (f) => ({ head: '같은 전용면적이라도 방 개수는 다를 수 있어요 — 면적만으로 방 개수를 짐작하지 않아요', nums: [{ k: '아파트', v: '조건으로 집 찾기에서 방 개수 자료가 있는 단지만 확인 — 없으면 \'방 개수 미확인\'으로 따로 표시' }, { k: '빌라·다세대', v: '타입 자료가 거의 없어 평면도·현장으로 확인(자료 없으면 미확인)' }],
         ex: (/빌라|다세대|연립/.test(f) ? '빌라는 같은 건물 안에서도 호마다 방 배치가 다른 경우가 많아요. ' : '') + '같은 면적에 방 2개·3개 타입이 함께 있는 단지도 있어요. 매물 정보의 방 개수는 중개사에게 평면도를 받아 맞는지 확인하세요.', src: [] }) },
@@ -3260,7 +3311,7 @@
   function gsAsk(why) {
     return (GS_WHY[why] || '') + (why ? '부동산 공시가격 알리미에서 우리 집 공시가격을 확인해 적어 주셔도 돼요. 예: 공시가격 16억' : '종부세·재산세는 시세가 아니라 공시가격으로 계산해요. 단지 이름과 평형을 알려 주시면 국토교통부 공시가격을 찾아 바로 계산해요. 예: 은마 34평 · 공시가격을 아시면 ‘공시가격 16억’처럼 적어 주셔도 돼요');
   }
-  const API = { placeOf, PLACE_ALIAS, rateRiseQ: f => RATE_RISE_Q(String(f || '').replace(/\s/g, '')), houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, setCityChoice, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
+  const API = { spokenFix, gwangjuOf, placeOf, PLACE_ALIAS, rateRiseQ: f => RATE_RISE_Q(String(f || '').replace(/\s/g, '')), houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, setCityChoice, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_GUIDE_CORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

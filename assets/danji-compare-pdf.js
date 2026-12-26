@@ -90,7 +90,7 @@
     /* 1. 한눈에 비교 */
     w.h2(1, '한눈에 비교', { newPage: true });
     w.table(colsFor('항목'), C.table.map(r => [{ t: r.k, bold: true }].concat(r.cells.map(cellOf))), { cont: '한눈에 비교', size: 8.8 });
-    w.para(`기간: ${C.period.same ? C.period.label : C.period.each.map(e => `${e.id} ${e.label}`).join(' / ')}. 직거래는 중간값·최고·최저에서 뺐어요. ${k.PYEONG_SAY} 평당가 = 거래 금액 × 3.305785 ÷ 면적(평형 기준은 공급면적, 전용 기준은 전용면적). 공급면적을 확인하지 못한 단지는 '평형 확인 중'으로 적었어요(비율로 짐작하지 않음).`, { size: 8.4, color: Cc.muted });
+    w.para(`기간: ${C.period.same ? C.period.label : C.period.each.map(e => `${e.id} ${e.label}`).join(' / ')}. 직거래는 중간값·최고·최저에서 뺐어요. ${k.PYEONG_SAY} 3.3㎡당 가격 = 거래 금액 × 3.305785 ÷ 면적(평형 기준은 공급면적, 전용 기준은 전용면적). 공급면적을 확인하지 못한 단지는 '평형 확인 중'으로 적었어요(비율로 짐작하지 않음).`, { size: 8.4, color: Cc.muted });
 
     /* 2. 흐름 */
     w.h2(2, '가격·거래량 흐름(최근 3년)', { newPage: true });
@@ -111,7 +111,7 @@
     /* 4. 최근 실거래 */
     w.h2(4, '최근 매매 실거래(단지마다 5건)', { newPage: true });
     w.para('계약일 최신순이에요. 해제(취소) 신고 거래는 뺐어요. 단지마다 최근 1년 거래 전체는 단지 리포트(검증 자료)나 집예보 무료 화면에서 볼 수 있어요.', { size: 8.4, color: Cc.muted });
-    const TCOLS = [{ h: '계약일', w: 1.05 }, { h: '층', w: 0.5, al: 'r' }, { h: '평형(공급·전용)', w: 1.5, al: 'r' }, { h: '거래 금액', w: 1.4, al: 'r' }, { h: '평당가(평형 / 전용)', w: 1.45, al: 'r' }];
+    const TCOLS = [{ h: '계약일', w: 1.05 }, { h: '층', w: 0.5, al: 'r' }, { h: '평형(공급·전용)', w: 1.5, al: 'r' }, { h: '거래 금액', w: 1.4, al: 'r' }, { h: '3.3㎡당 가격(평형 / 전용)', w: 1.45, al: 'r' }];
     const trow = t => [{ t: t.date, sub: t.direct ? '직거래' : (t.hi ? '그때까지 최고가' : '') }, t.floor == null ? '-' : t.floor + '층', t.pyeong ? { t: `${t.pyeong}평형`, bold: true, sub: `공급 ${m2(Math.round(t.sup * 10) / 10)} · 전용 ${m2(t.area)}` } : { t: '평형 확인 중', sub: `전용 ${m2(t.area)}(${t.py}평)` }, { t: won(t.amt), bold: true }, t.ppaSup ? { t: man(t.ppaSup), sub: `전용 기준 ${man(t.ppa)}` } : { t: man(t.ppa), sub: '전용 기준' }];
     it.forEach(x => {
       w.ensure(120); const y0 = w.y; w.rect(ML, y0 + 1, 18, 16, { fill: x.color }); w.line(x.id, ML + 9, y0 + 4, 10, { bold: true, color: Cc.white, align: 'center' });

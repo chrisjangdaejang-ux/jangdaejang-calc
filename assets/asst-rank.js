@@ -17,7 +17,7 @@
   const VOL = /(거래\s*(?:가|량이|량)?\s*(?:가장|제일|젤)?\s*많|많이\s*(?:거래|팔린|사고판)|거래량|인기\s*(?:많|있|높))/;
   const PP = /(평당|평단가|평단|3\.3\s*㎡?\s*당|㎡\s*당|단위\s*면적)/;
   const TARGET = /(아파트|단지|아팟|아파|집|곳|데|대장주|매물)/;
-  const NOTAPT = /(빌라|다세대|연립|오피스텔|상가|건물|빌딩|꼬마|토지|땅|임야|농지|나대지|필지|대지(?!\s*지분|권)|단독|다가구|공장|창고|지식산업|분양권|입주권|지역|동네|구는|시는|군은)/;   // '대지 평당 제일 비싼 곳'이 아파트 순위로 가던 것(상식 시험 12/18)
+  const NOTAPT = /(빌라|다세대|연립|오피스텔|상가|건물|빌딩|꼬마|토지|땅|임야|농지|나대지|필지|대지(?!\s*지분|권)|단독|다가구|공장|창고|지식산업|분양권|입주권|지역|동네|구는|시는|군은)/;   // '대지 3.3㎡당 제일 비싼 곳'이 아파트 순위로 가던 것(상식 시험 12/18)
   const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   /** 순위 의도 읽기(지역은 regionOf 로 따로). 아니면 null */
@@ -34,7 +34,17 @@
   }
 
   /** 문장 속 지역: 시·도(sido id) 또는 시·군·구(code 여러 개). 시·도와 구가 함께면 그 시·도 안의 구. 같은 이름 구가 여러 시·도에 있고 시·도를 말하지 않았으면 amb */
+  /* '광주'는 두 곳(대표 12/26 09:38): '광주'·'광주광역시'(전남 말 없이) → 광주광역시 다섯 구(동·서·남·북·광산 — 전남광주통합특별시 전체가 아님),
+     경기 말·경기 광주 읍·면 없이 '광주시'만 → 경기 광주시와 광주광역시 중 고르기(amb) */
   function regionOf(t, IX) {
+    const r = regionOf0(t, IX), s = String(t || ''), sgg = (IX && IX.sgg) || {};
+    const metro = () => Object.keys(sgg).filter(c => /광주/.test(String(sgg[c].sido || '')) && /^(동구|서구|남구|북구|광산구)$/.test(String(sgg[c].name || ''))).sort();
+    if (r && r.kind === 'sido' && r.id === 's04' && /광주/.test(s) && !/(전남|전라\s*남도|전남\s*광주)/.test(s)) { const m = metro(); if (m.length) return { kind: 'sgg', id: 's04', name: '광주광역시', codes: m }; }
+    if (r && r.kind === 'sgg' && r.codes && r.codes.length === 1 && sgg[r.codes[0]] && sgg[r.codes[0]].name === '광주시' && /경기/.test(String(sgg[r.codes[0]].sido || ''))
+      && !/(경기|곤지암|오포|초월|퇴촌|남한산성|도척|남종|경안)/.test(s)) { const m = metro(); if (m.length) return { kind: 'amb', cands: [{ code: r.codes[0], name: '광주시', sido: '경기도' }, { code: m.join(','), name: '광주광역시', sido: '' }] }; }
+    return r;
+  }
+  function regionOf0(t, IX) {
     t = String(t || '').replace(/(재산세|종부세|종합부동산세|취득세|양도세|양도소득세|증여세|상속세|보유세|세종로)/g, '·');   // '재산세종부세'의 '세종'이 지역으로 걸리지 않게
     const sido = (IX && IX.sido) || [], sgg = (IX && IX.sgg) || {};
     /* 붙여 쓴 문장('10억아파트취득세얼마야서울')은 낱말 경계가 없어 이름이 들어 있기만 하면(2글자 이상) — 띄어 쓴 문장은 낱말 경계로 */
@@ -101,6 +111,8 @@
     for (const u of units || []) {
       if (!u || (codes && !codes.has(u[0]))) continue;
       if (opt.dong && String(u[1] || '').replace(/\d+가$|동$/, '') !== String(opt.dong).replace(/\d+가$|동$/, '')) continue;   // 동 하나만(대표 12/13 '청담동 고급빌라')
+      if (opt.dongs && !opt.dongs.has(String(u[1] || '').replace(/\d+가$|동$/, ''))) continue;   // 여러 동(랜드마크 근처 — 대표 12/26 '시립대 근처 가장 비싼 아파트')
+      if (opt.keys && !opt.keys.has([u[0], u[1], u[8] || ''].join('|'))) continue;   // 역 반경 안 단지(좌표)
       const k = [u[0], u[1], u[8] || '', u[2]].join('|');
       const s = u[6] || [], c = M.counts(u[7]), n = s.length;
       const cur = by.get(k) || { code: u[0], dong: u[1], apt: u[2], jibun: u[8] || '', cnt12: 0, bands: [], hh: 0 };
@@ -136,7 +148,7 @@
   /** 화면 카드({head, asOf, ex2, ex, stack}) — 줄마다 '이름·평형' 위, '값' 아래(휴대폰 좁은 화면에서 넘치지 않게 — 대표 12/12 09:55) */
   function card(R, reg, metric, gu) {
     const lab = { hi: '최근 거래가(총액) 높은 아파트', pp: '전용 3.3㎡당 가격 높은 아파트', lo: '최근 거래가(총액) 낮은 아파트(전용 40㎡ 이상)', vol: '최근 1년 거래가 많은 아파트' }[metric];
-    const where = reg.name + (R && R.opt && R.opt.dong ? ' ' + R.opt.dong : '');
+    const where = reg.name + (R && R.opt && R.opt.where ? ' ' + R.opt.where : R && R.opt && R.opt.dong ? ' ' + R.opt.dong : '');
     if (!R || !R.rows.length) return { head: `${where} ${lab} — 자료 미확인`, asOf: `${ymKo(R && R.from)}~${ymKo(R && R.to)} 실거래`, ex: '이 기간 공개 실거래 자료에서 조건에 맞는 단지를 찾지 못했어요. 거래가 없다는 뜻은 아니에요.' };
     const rows = R.rows.slice(0, 5);
     const sm = !!(R.opt && R.opt.small);
@@ -150,7 +162,7 @@
       ex2, ex: metric === 'vol' ? `${basis}. 단지 안 모든 평형 거래 건수를 합쳤어요. 거래가 많다고 값이 오른다는 뜻은 아니에요.`
         /* 대표 12/12 실제 화면 시험(대전 카드 '설명이 길어 읽기 어렵다') — 두 문장으로 */
         /* 총액 순 카드에 '전용 3.3㎡당' 설명이 섞여 기준이 헷갈린다는 채점(12/12 실제 화면 시험 48958404195 대구·부산) — 기준마다 그 기준 말만 */
-        : metric === 'pp' ? `${basis}이에요. 단지마다 3.3㎡당 값이 가장 높은 평형의 최근 거래 중간값으로 비교했어요(최근 6개월 2건 이상 · 튀는 거래 제외 · 호가 아닌 실거래). 전용면적 기준이라 공급면적 평당가보다 높게 보여요.`
+        : metric === 'pp' ? `${basis}이에요. 단지마다 3.3㎡당 값이 가장 높은 평형의 최근 거래 중간값으로 비교했어요(최근 6개월 2건 이상 · 튀는 거래 제외 · 호가 아닌 실거래). 전용면적 기준이라 공급면적 3.3㎡당 가격보다 높게 보여요.`
         : `${basis}이에요. 단지마다 ${metric === 'lo' ? '가장 싼' : '가장 비싼'} 평형의 최근 거래 금액(중간값)으로 비교했어요(최근 6개월 2건 이상 · 튀는 거래 제외 · 호가 아닌 실거래).` };
   }
 
@@ -174,7 +186,7 @@
 
   /** 순위에 쓸 단지 행(대표 12/25 08:12 '지도 통계가 누락된 것처럼 보유 통계 중 반영 안 된 것 모두 반영' — 지도와 같은 누락):
       예전엔 미래가치 점수 단지 파일(sNN.json, 서울 4,120 평형)만 봐서 시세 목록에 있는 단지 대부분(서울 13,581 평형 — 소규모·거래 드문 단지)이 순위에서 빠졌어요.
-      이제 단지 시세 화면(mine/)과 같은 시세 목록 구 파일(price/{구}.json — 첫 9칸이 sNN 과 같은 모양: 월별 평당가 36칸·월별 거래 수)을 그 지역 구마다 받아 씀.
+      이제 단지 시세 화면(mine/)과 같은 시세 목록 구 파일(price/{구}.json — 첫 9칸이 sNN 과 같은 모양: 월별 3.3㎡당 가격 36칸·월별 거래 수)을 그 지역 구마다 받아 씀.
       L = { gu: 구코드 → Promise<units|null>, sido: 시·도 id → Promise<units> }, small 이면 점수 파일의 세대수(fx.hh)를 같은 단지·평형에 붙임.
       → { units, src: 'price'|'score', n(받은 구 수), miss(못 받은 구 수) } */
   async function unitsFor(rg, IX, L, opt) {

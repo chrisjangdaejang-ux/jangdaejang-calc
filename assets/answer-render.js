@@ -14,7 +14,6 @@
        ('**구로동 7** 1.4억'처럼 숫자 뒤 '**'가 굵은 글씨를 닫는 경우: 줄 나머지 '**' 수가 짝수면 닫는 표시로 봄) */
     const maskFix = line => {
       let out = '', open = false, i = 0;
-      const restPairs = from => (line.slice(from).replace(/[0-9]\*+/g, '').match(/\*\*/g) || []).length;
       while (i < line.length) {
         if (line[i] !== '*') { out += line[i++]; continue; }
         let j = i; while (line[j] === '*') j++;
@@ -22,7 +21,7 @@
         if (dig) {
           let m = k;
           if (open && k >= 3) m = k - 2;
-          else if (open && k === 2 && restPairs(j) % 2 === 0) m = 0;
+          else if (open && k === 2) m = 0;   // 굵은 글씨가 열려 있으면 숫자 뒤 '**'는 닫는 표시(12/26 '**A31** 0.05:1, **A34**'·'**7.88:1**, **0.05:1**'에 '＊＊'가 남던 것 — 뒤 짝 세기가 숫자 뒤 별표를 빼고 세어 틀림)
           out += '＊'.repeat(m) + '*'.repeat(k - m); if (k - m >= 2) open = !open;
         } else { out += line.slice(i, j); if (k >= 2) open = (Math.floor(k / 2) % 2) ? !open : open; }
         i = j;
@@ -74,7 +73,8 @@
   function tblH(T, e, href) {
     if (!T || !Array.isArray(T.rows) || !T.rows.length) return '';
     /* 첫 칸(단지·건물 이름)에 상세 화면 주소가 있으면 누르면 바로 그 개요로(대표 12/17 13:07) — 사이트 안 상대 주소만 */
-    const H = Array.isArray(T.hrefs) ? T.hrefs : [], go = (c, k) => { const u = String(H[k] || ''); return u && /^[a-z][a-z0-9_%.\/-]*\/(\?[^"<>\s]*)?$/i.test(u) ? `<a class="hy-tgo" href="${e(href ? href(u) : u)}" data-track="asst_tbl_go">${e(c)} ›</a>` : cellH(c, e); };
+    /* 거래 줄(trade-list rowLink): 아파트·오피스텔·빌라 → 내 집 상세, 구분상가 → 개별 부동산 화면(주소는 data-paddr — 누를 때 이 탭 안에만 넘김, 주소창에 남기지 않음) */
+    const H = Array.isArray(T.hrefs) ? T.hrefs : [], PA = Array.isArray(T.paddrs) ? T.paddrs : [], go = (c, k) => { const u = String(H[k] || ''), pa = u === 'parcel/' ? String(PA[k] || '').slice(0, 80) : ''; return u && (u !== 'parcel/' || pa) && /^[a-z][a-z0-9_%.\/-]*\/(\?[^"<>\s]*)?$/i.test(u) ? `<a class="hy-tgo" href="${e(href ? href(u) : u)}"${pa ? ` data-paddr="${e(pa)}"` : ''} data-track="asst_tbl_go">${e(c)} ›</a>` : cellH(c, e); };
     const cols = Math.max(Array.isArray(T.head) ? T.head.length : 0, T.rows.reduce((m, r) => Math.max(m, Array.isArray(r) ? r.length : 0), 0));
     const wideCls = cols >= 3 ? ' hy-tw-x' : '';
     const sortTag = T.sort_basis && (!T.cap || String(T.cap).indexOf(T.sort_basis) < 0) ? ` <span class="hy-sort-tag">${e(T.sort_basis)}</span>` : '';
@@ -140,6 +140,7 @@
     + '.hy-t2 th[scope=row]{width:auto;color:var(--text,#192D32);font-weight:700;word-break:keep-all}'
     + '.hy-t2 td{font-weight:650;color:var(--text,#192D32);font-variant-numeric:tabular-nums;white-space:nowrap}'
     + '.hy-tw-x .hy-t2{min-width:340px}.hy-tw-x .hy-t2 th[scope=row]{min-width:86px;white-space:normal}'
+    + '@media (min-width:1024px){.hy-t2 td,.hy-t2 thead th,.hy-mdtable thead th{white-space:normal;word-break:keep-all}.hy-tw-x .hy-t2{min-width:0}}'   // PC 1440px 에서는 칸 안에서 줄바꿈 — 가로로 밀지 않고 한눈에(대표 12/26 '세대수·준공 칸이 잘림'), 휴대폰은 그대로 가로 스크롤
     + '.hy-t2 tbody tr:nth-child(even),.hy-calc-t tbody tr:nth-child(even){background:var(--bg,#F7F9F8)}'
     + '.hy-tnote{padding:8px 12px;margin:0;border-top:1px solid var(--line,#E1E8E5);background:var(--surface,#FFFFFF)}'
     + '.hy-calc{margin:14px 0 16px;padding:14px;border:1px solid var(--line,#E1E8E5);border-radius:14px;min-width:0;box-sizing:border-box;background:var(--surface,#FFFFFF)}'
@@ -151,6 +152,7 @@
     + '.hy-calc-t th{font-weight:600;width:54%;color:var(--text-sub,#4A5E63);white-space:normal;word-break:keep-all}.hy-calc-t td{text-align:right;font-weight:700;color:var(--text,#192D32);white-space:nowrap}.hy-calc-t small{display:block;font-size:12.5px;color:var(--text-sub,#4A5E63);font-weight:400}'
     + '.hy-calc .hy-m{margin:8px 0 0}'
     + '.hy-und2{margin:10px 0 0;font-size:13px;line-height:1.6;color:var(--text-sub,#4A5E63);overflow-wrap:anywhere}.hy-und2 b{color:var(--text,#192D32);font-weight:700;margin-right:2px}'
+    + '.hy-fixc{font:inherit;font-size:13px;line-height:1.4;color:var(--brand-strong,#096F55);background:var(--surface,#fff);border:1px dashed var(--brand-line,#B8DDD0);border-radius:8px;padding:8px 10px;margin:3px 0;min-height:44px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}.hy-fixc:focus-visible{outline:2px solid var(--brand,#087F60);outline-offset:2px}.hy-fixh{display:block;font-size:12px;color:var(--text-sub,#4A5E63);margin-top:2px}'
     + '.hy .ac a.hy-cond{white-space:nowrap;background:var(--brand-soft,#E5F5EF)}.hy .ac a.hy-cond.p{background:var(--brand,#087F60);color:#fff}'
     + '.hy{font-family:Pretendard,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:var(--text,#192D32);font-variant-numeric:tabular-nums;letter-spacing:-.012em}'
     + '.hy h3{font-size:17px;line-height:1.45;font-weight:800;letter-spacing:-.025em;margin:0 0 10px;overflow-wrap:anywhere}'

@@ -125,11 +125,11 @@
     const nG = rows.filter(x => x.k === 'g').length, nC = rows.length - nG;
     const line = x => { const r = x.r, g = x.k === 'g', area = g ? r[6] : r[5], ppm = area > 0 ? r[8] / area : 0;
       const flag = [(r[9] & 1) ? '직거래' : '', (r[9] & 2) ? '지분' : ''].filter(Boolean).join('·');
-      return [`${dot(r[0])} · ${r[1]}${g ? ' 통건물' : ' 구분'}${area > 0 ? ` · ${g ? '대지' : '전용'} ${f(area)}㎡(㎡당 ${won(ppm)})` : ''}${r[3] ? ` · ${r[3]}` : ''}${flag ? ` · ${flag}` : ''}`, won(r[8])]; };   // 휴대폰에서 값 칸이 넘치지 않게 금액만 오른쪽
+      return [`${dot(r[0])} · ${r[1]}${g ? ' 통건물' : ' 구분'}${area > 0 ? ` · ${g ? '대지' : '전용'} ${f(area)}㎡(3.3㎡당 ${won(ppm * PY)})` : ''}${r[3] ? ` · ${r[3]}` : ''}${flag ? ` · ${flag}` : ''}`, won(r[8])]; };   // 휴대폰에서 값 칸이 넘치지 않게 금액만 오른쪽
     const top = rows[0];
     const head = `${place} ${lab} 최근 거래 — ${span} ${f(rows.length)}건${K.k === 'cg' ? `(통건물 ${nG}·구분 ${nC})` : ''}`;
-    const ex = `${widened}${scope}가장 최근은 ${dot(top.r[0])} ${top.r[1]} ${top.k === 'g' ? '통건물' : '구분상가·사무실'} ${won(top.r[8])}이에요. ${P.said ? '' : '기간을 따로 말씀하지 않아 최근 6개월 기준이에요. '}통건물은 대지 ㎡당, 구분상가·사무실은 전용 ㎡당 값이라 서로 바로 비교하면 안 돼요. ${cut}`.trim();
-    return { kind: 'comm_trades', card: { head, ex, ex2: rows.slice(0, 8).map(line), asOf }, links: [link], next: '건물마다 땅 크기·용도가 달라 금액만으로 비교하기 어려워요. 대지 ㎡당 값이나 다른 동과 비교해 볼까요?', quick: [['~' + `${gu} ${lab} 최근 1년 거래`, `${gu} 전체 1년`]] };
+    const ex = `${widened}${scope}가장 최근은 ${dot(top.r[0])} ${top.r[1]} ${top.k === 'g' ? '통건물' : '구분상가·사무실'} ${won(top.r[8])}이에요. ${P.said ? '' : '기간을 따로 말씀하지 않아 최근 6개월 기준이에요. '}통건물은 대지 3.3㎡당, 구분상가·사무실은 전용 3.3㎡당 값이라 서로 바로 비교하면 안 돼요. ${cut}`.trim();
+    return { kind: 'comm_trades', card: { head, ex, ex2: rows.slice(0, 8).map(line), asOf }, links: [link], next: '건물마다 땅 크기·용도가 달라 금액만으로 비교하기 어려워요. 대지 3.3㎡당 값이나 다른 동과 비교해 볼까요?', quick: [['~' + `${gu} ${lab} 최근 1년 거래`, `${gu} 전체 1년`]] };
   }
   /* ---- 전국 시군구 × 종류 실제 자료 답(calc #463, 대표 12/21 05:05 '전국의 다양한 부동산을 물어보면 답해야 한다')
      오피스텔·빌라·단독/다가구·공장/창고·토지·분양권 — 지역을 말했는데 '지역을 적어 주세요'로 끝나던 것. 공개 파일(엔진이 국토교통부 실거래로 만든 것)만 씀:
@@ -189,7 +189,7 @@
   }
   /* ---------- 토지: 개별 거래 원자료(tx/land — 공용 trade-list loadTx)로 최근 1년 지목별 3.3㎡당 가운데 값 + 최근 거래 5건(calc #488, 대표 12/21 21:30)
      1년 안 거래가 지목에 5건 이상이면 가운데 값, 1~4건이면 'N건(사례)', 1년 안 거래가 없으면 2년 실제 거래를 사례로, 그것도 없으면 가장 최근 거래.
-     지분 거래는 가운데 값에서 빼고(일부 지분 값), 직거래는 넣고 'N건(직거래 M건 포함)'. ---------- */
+     3.3㎡당 가운데 값에는 지분 거래도 넣음(토지 원자료의 지분 거래 면적은 산 몫이라 ㎡당 값이 같은 기준 — 대표 12/26 08:18, trade-list shareIn('land','area')와 같은 규칙), 직거래도 넣고 'N건(직거래 M건 · 지분 K건 포함)'. ---------- */
   const TLOF = () => root.JDJ_TLIST || (typeof require === 'function' ? (() => { try { return require('./trade-list.js'); } catch (e) { return null; } })() : null);
   const LWANT = t => /(^|\s)전(\s|$|은|으로|\()|밭/.test(t) ? '전' : /(^|\s)(논|답)(\s|$|은|으로|\()/.test(t) ? '답' : /임야|(^|\s)산(\s|$)/.test(t) ? '임야' : /(대지|집\s*지을|건축)/.test(t) ? '대' : '';
   async function landRecent(t, E, code, dong, place, link, asOf) {
@@ -206,18 +206,19 @@
     const fr1 = TL.periodFrom(to, 12), fr2 = TL.periodFrom(to, 24);
     const R1 = pool.filter(r => r.date >= fr1 && r.date <= to);
     const u = r => r.amt / r.area;   // ㎡당 만 원
-    const cntS = R => `${f(R.length)}건${R.filter(r => r.direct === 1).length ? `(직거래 ${f(R.filter(r => r.direct === 1).length)}건 포함)` : ''}`;
+    const inU = r => !r.share || !TL.shareIn || TL.shareIn('land', 'area');
+    const cntS = R => { const dn = R.filter(r => r.direct === 1).length, sn = R.filter(r => r.share).length, p = [dn ? `직거래 ${f(dn)}건` : '', sn ? `지분 ${f(sn)}건` : ''].filter(Boolean).join(' · '); return `${f(R.length)}건${p ? `(${p} 포함)` : ''}`; };
     const per1 = `${TL.dateLong(fr1)}~${TL.dateLong(to)} 계약`;
     let head, ex, ex2 = [], shown, mode;
     if (R1.length) {
       const by = {}; for (const r of R1) (by[r.sub || '기타'] = by[r.sub || '기타'] || []).push(r);
       const js = Object.keys(by).sort((a, b) => by[b].length - by[a].length);
-      ex2 = js.slice(0, 4).map(j => { const L = by[j], ns = L.filter(r => !r.share); return ns.length >= 5 ? [`${j} · 최근 1년 ${cntS(L)} · 가운데 50% 범위 ${pywL(q(ns.map(u), 0.25))}~${pywL(q(ns.map(u), 0.75))}`, pywL(med(ns.map(u)))] : [`${j} · 최근 1년 ${cntS(L)} — 거래가 적어 아래 실제 거래 참고`, ns.length ? `${pywL(med(ns.map(u)))}(${ns.length}건)` : '지분 거래만']; });
-      const lead = want || js[0], L0 = by[lead] || [], n0 = L0.filter(r => !r.share);
+      ex2 = js.slice(0, 4).map(j => { const L = by[j], ns = L.filter(inU); return ns.length >= 5 ? [`${j} · 최근 1년 ${cntS(L)} · 가운데 50% 범위 ${pywL(q(ns.map(u), 0.25))}~${pywL(q(ns.map(u), 0.75))}`, pywL(med(ns.map(u)))] : [`${j} · 최근 1년 ${cntS(L)} — 거래가 적어 아래 실제 거래 참고`, ns.length ? `${pywL(med(ns.map(u)))}(${ns.length}건)` : '지분 거래만']; });
+      const lead = want || js[0], L0 = by[lead] || [], n0 = L0.filter(inU);
       mode = n0.length >= 5 ? 'med' : 'few';
       head = `${place} 토지 3.3㎡당 가격 — 최근 1년(${per1}) ${want ? want + ' ' : '지목별 '}가운데 값`;
       ex = mode === 'med'
-        ? `${want ? '' : '거래가 가장 많은 '}${lead}(지목) 최근 1년 3.3㎡당 가운데 값은 ${pywL(med(n0.map(u)))}(㎡당 ${pywL(med(n0.map(u)) / PY)})이에요. 최근 1년 ${lead} 거래 ${cntS(L0)}${L0.length > n0.length ? ` 중 지분 거래 ${L0.length - n0.length}건을 뺀 ${f(n0.length)}건` : ''}으로 셌어요. 땅은 같은 동이라도 도로·모양·용도지역에 따라 값 차이가 커서 아래 최근 실거래를 함께 보세요.`
+        ? `${want ? '' : '거래가 가장 많은 '}${lead}(지목) 최근 1년 3.3㎡당 가운데 값은 ${pywL(med(n0.map(u)))}(㎡당 ${pywL(med(n0.map(u)) / PY)})이에요. 최근 1년 ${lead} 거래 ${cntS(L0)}${L0.length > n0.length ? ` 중 지분 거래 ${L0.length - n0.length}건을 뺀 ${f(n0.length)}건` : ''}으로 셌어요${n0.some(r => r.share) ? '(지분 거래는 산 몫의 면적으로 ㎡당 값을 셌어요)' : ''}. 땅은 같은 동이라도 도로·모양·용도지역에 따라 값 차이가 커서 아래 최근 실거래를 함께 보세요.`
         : `${lead}(지목) 최근 1년 실제 거래가 ${cntS(L0)}뿐이라 가운데 값 대신 실제 거래를 그대로 보여 드려요.`;
       shown = R1; if (want) head = head.replace(' 가운데 값', mode === 'med' ? ' 가운데 값' : ' 실제 거래');
     } else {
@@ -322,7 +323,9 @@
       const src = dong && D.e && D.e[dong] ? D.e[dong] : D;
       const pj = (src && src.pj) || {};
       const rows = Object.keys(pj).map(j => [j].concat(pj[j])).filter(r => r[1] > 0 && r[3] > 0).sort((a, b) => b[1] - a[1]);
-      const nAll = Object.keys(pj).reduce((s, j) => s + (pj[j][0] || 0) + (pj[j][5] || 0), 0);
+      const V2 = (D.pjv || 0) >= 2;   // 엔진 land_feed pjv 2: pj[0] = 지분 포함 수(산 몫 면적이라 ㎡당에 넣음), pj[5] = 그중 지분 수 · 그 전: pj[0] = 일반 수
+      const nAll = Object.keys(pj).reduce((s, j) => s + (pj[j][0] || 0) + (V2 ? 0 : pj[j][5] || 0), 0);
+      const cnt = r => V2 ? `거래 ${f(r[1])}건${r[6] ? `(지분 ${f(r[6])}건 포함)` : ''}` : `일반 거래 ${f(r[1])}건`;
       const sp = `${ymD(D.pfrom || from0)}~${ymD(to, 1)} 계약`;
       if (!rows.length) return { kind: 'kind_none', card: { head: `${place} 토지 거래는 ${sp} 중 지목별 가격을 낼 만큼 신고된 것이 없어요`, ex: `지분 거래까지 ${f(nAll)}건이에요. 거래가 적어 가운데 값을 내지 않았어요(짐작 금지).`, asOf }, links: [link], next: '시·군 전체나 이웃 동으로 넓혀 볼까요?' };
       const want = /(^|\s)전(\s|$|은|으로|\()|밭/.test(t) ? '전' : /(^|\s)(논|답)(\s|$|은|으로|\()/.test(t) ? '답' : /임야|(^|\s)산(\s|$)/.test(t) ? '임야' : /(대지|집\s*지을|건축)/.test(t) ? '대' : '';
@@ -330,8 +333,8 @@
       const line = r => [`${r[0]} · ${f(r[1])}건 · 가운데 50% 범위 ${pywL(r[2] / 1e4)}~${pywL(r[4] / 1e4)}(3.3㎡당)`, `${pywL(r[3] / 1e4)}`];
       const lead = top[0];
       return { kind: 'kind_land', card: { head: `${place} 토지 3.3㎡당 참고 값 — ${sp} 지목별 가운데 값(3년 묶음 — 최근 1년 값은 토지 화면에서 보세요)`,
-        ex: `${want ? '' : '거래가 가장 많은 '}${lead[0]}(지목) 3.3㎡당 가운데 값은 ${pywL(lead[3] / 1e4)}(㎡당 ${pywL(lead[3] / 1e4 / PY)}, 일반 거래 ${f(lead[1])}건)이에요. 지분 거래는 값이 달라서 따로 셌어요. 땅은 같은 동이라도 도로·모양·용도지역에 따라 값 차이가 커요. 필지별 거래 목록은 토지 화면에서 보세요.`,
-        ex2: top.map(line), asOf: `${asOf} · 지목별 가운데 값(지분 거래 제외)` }, links: [link], next: '전·답·임야·대지 중 어떤 땅인지, 또는 용도지역을 알려 주시면 그 기준으로 다시 볼게요.', quick: ['전(밭)', '답(논)', '임야', '대지'] };
+        ex: `${want ? '' : '거래가 가장 많은 '}${lead[0]}(지목) 3.3㎡당 가운데 값은 ${pywL(lead[3] / 1e4)}(㎡당 ${pywL(lead[3] / 1e4 / PY)}, ${cnt(lead)}${lead[1] < 5 ? ` · ${f(lead[1])}건 기준이라 참고용이에요` : ''})이에요.${V2 ? ' 지분 거래도 산 몫의 면적으로 ㎡당 값을 셌어요.' : ' 지분 거래는 값이 달라서 따로 셌어요.'} 땅은 같은 동이라도 도로·모양·용도지역에 따라 값 차이가 커요. 필지별 거래 목록은 토지 화면에서 보세요.`,
+        ex2: top.map(line), asOf: `${asOf} · 지목별 가운데 값(${V2 ? '지분 거래 포함' : '지분 거래 제외'})` }, links: [link], next: '전·답·임야·대지 중 어떤 땅인지, 또는 용도지역을 알려 주시면 그 기준으로 다시 볼게요.', quick: ['전(밭)', '답(논)', '임야', '대지'] };
     }
     let all = [];
     if (k === 'aptr') for (const u of D.units || []) { if (!Array.isArray(u) || !inDong(u[1], dong)) continue; const L = Array.isArray(u[11]) ? u[11] : []; for (const r of L) if (Array.isArray(r)) all.push({ d: +r[0], a: r[1], fl: r[2], p: r[3], dir: r[4] === 1, nm: u[2], dg: u[1] }); }

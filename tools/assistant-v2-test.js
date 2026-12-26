@@ -45,7 +45,7 @@ function fakeGw(calls, finalOf) {
   /* ④ AI 장애 때만 v1 대체 */
   { const gw = { chat: async () => ({ ok: false, why: 'timeout' }) }, legacy = { handle: async () => ({ msgs: [{ who: 'bot', hy: { kind: 'card', head: 'v1' } }], trace: {} }) };
     const r = await V2.create({ gw, E, TL: AT, legacy }).handle('마포 아파트 시세', null, {});
-    check('④ AI 시간 초과 → v1(장애 대체) 결과 + trace.v2fb', r && r.msgs[0].hy.head === 'v1' && r.trace.v2fb === 'timeout', r); }
+    check('④ AI 시간 초과 → v1 규칙 답 없이 \'AI 답을 만들지 못했어요\' + [다시 시도] + 같은 자료 화면 바로가기 · trace.v2fail(대표 12/26 질문 가로채기 완전 제거)', r && r.msgs.length === 1 && r.msgs[0].hy.fail === 1 && /AI 답을 만들지 못했어요/.test(r.msgs[0].hy.t) && r.msgs[0].hy.quick && /^\^ai:/.test(r.msgs[0].hy.quick[0][0]) && (r.msgs[0].hy.links || []).some(l => /^(mine|map)\//.test(l.href)) && !JSON.stringify(r.msgs).includes('v1') && r.trace.v2fail === 'timeout', r); }
   /* ⑤ 서버·화면 연결 */
   { const SRV = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8'), WK = fs.readFileSync(path.join(__dirname, '..', 'worker', 'src', 'index.js'), 'utf8'), BLD = fs.readFileSync(path.join(__dirname, '..', 'worker', 'build.js'), 'utf8');
     check('⑤ 서버: LLM_SYS_V2(지시문 한 장 — 이해·도구·되묻기·숫자·답 모양·판단·금지) · mode v2 만 · 사용자 메시지 v2(오늘·대화·새 문장) · 구글 서버·새 서버 같게',
@@ -216,7 +216,7 @@ function fakeGw(calls, finalOf) {
     const leak = ['1234-5678', '9876-5432', 'hong@', '1203', '101동', '12-3'].filter(x => out.indexOf(x) >= 0);
     check('㉔ 다음 턴 요청 본문 전체에 전화·메일·동호수·번지 없음(단지 동·값은 남음)', !leak.length && /상계동/.test(out) && /40000/.test(out), { leak, ctx: (F.sent.slice(n1).find(b => b.start) || {}).start }); }
   /* ㉕ 수익률: 예시 계산(보여 준 입력으로 도구가 계산)과 같은 건물 짝 통계를 다른 칸으로(ChatGPT 5차 M3-L20-2#16 — 2.7억·3천·월 90만인데 5.8%) */
-  { const HB = require('../assets/assistant-hybrid.js'), keep = HB.leaseStats;
+  { const HB = require('../assets/asst-view.js'), keep = HB.leaseStats;   // 전월세 짝 통계는 공용 asst-view.js(12/26 v2·v1 분리)
     HB.leaseStats = async () => ({ mode: 'stat', where: '해운대구 반여동', basis: '최근 1년 실거래', o: { sale: 27000, jeonse: 24500, wdep: 3000, wmon: 90, n: 27, jn: 79, wn: 47, ratio: 90.3, rb: 2, yld: 5.8, yb: 2 }, tbl: { cap: 'c', rows: [['a', 'b']] } });
     let r; try { r = await AT.TOOLS.region_lease.run({ kind: 'offi', region: '부산 해운대구', dong: '반여동' }, E); } finally { HB.leaseStats = keep; }
     const v = r.value, cv = v.calcView;
@@ -232,7 +232,7 @@ function fakeGw(calls, finalOf) {
     const k = T.acqTax({ price: 374000000, houses: 2, adj: true });
     check('㉗ 1채 있음: 일시적 2주택 조건 명시 + 계속 보유 시 취득세(엔진 값 그대로·8% 중과) · 무주택은 없음', r.ok && r.value.acq_rate === 0.01 && r.value.keep && r.value.keep.acq_total_won === k.total && r.value.keep.rate === 0.08 && /일시적 2주택/.test(r.assume[0]) && !r0.value.keep, { v: r.value.keep, a: r.assume[0] }); }
   /* ㉘ 6차 V-R1: 전세가율 질문에 수익률 예시 카드 없음 · 수익률 질문에는 있음 */
-  { const HB = require('../assets/assistant-hybrid.js'), keep = HB.leaseStats;
+  { const HB = require('../assets/asst-view.js'), keep = HB.leaseStats;   // 전월세 짝 통계는 공용 asst-view.js(12/26 v2·v1 분리)
     HB.leaseStats = async () => ({ mode: 'stat', where: '송파구', basis: '최근 1년 실거래', o: { sale: 183000, jeonse: 80000, wdep: 20000, wmon: 115, n: 9, jn: 9, wn: 9, ratio: 42.8, rb: 507, yld: 2.1, yb: 300 }, tbl: { cap: 'c', rows: [['a', 'b']] } });
     const TLr = { NAMES: ['region_lease'], TOOLS: AT.TOOLS, checkCall: AT.checkCall, run: c => AT.TOOLS.region_lease.run(c.args, E) };
     const go = async q => (await V2.create({ gw: fakeGw([['region_lease', { kind: 'apt', region: '서울 송파구' }]], () => '송파구 전세가율은 42.8%예요.').gw, E, TL: TLr }).handle(q, null, {})).msgs[0].hy;

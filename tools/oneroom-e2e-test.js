@@ -9,7 +9,7 @@
    결과: 지역 × 화면 크기 표 + /tmp/oneroom-e2e/result.json · 화면 사진 /tmp/oneroom-e2e/*.png. 실패가 있으면 종료 코드 1.
 
    정답 계산은 이 파일 안에서 원자료(JSON)를 직접 읽어 따로 한다(화면 코드 assets/oneroom-core.js 를 쓰지 않음):
-     원룸 = 전용 33㎡ 이하 · 기간 = 자료가 덮는 마지막 계약일(= min(자료 끝 달 말일, 자료를 받은 날 — 파일 판 표시 'YYYY-MM-DD/…'))까지 최근 12개월, 날짜 단위
+     원룸 = 전용 33㎡ 이하 · 기간 = 자료가 덮는 마지막 계약일(= min(자료 끝 달 말일, 파일의 실제 마지막 계약일 last, 자료를 받은 날 — 파일 판 표시 'YYYY-MM-DD/…'))까지 최근 12개월, 날짜 단위
        (대표 2026-12-20 08:02 '통계가 있는 날짜로 표기' — 신고가 아직 들어오는 마지막 달도 넣고, 화면에 실제 날짜 '…년 …월 …일 ~ …년 …월 …일 계약 · …월 …일까지 신고된 거래 기준'과 최근 달 안내)
        · 갱신(구분 1) 뺌 · 월세 = 월세 > 0 계약의 월세 중간값 · 전세 = 월세 0 계약 보증금 중간값
      매매 = 빌라(villa/h)·오피스텔(offi) 같은 크기·같은 날짜 기간 직거래 포함 금액 중간값(대표 12/21)
@@ -49,7 +49,11 @@ const dOf = n => { const s = String(n); return new Date(Date.UTC(+s.slice(0, 4),
 function windowOf(fs) {
   let got = 0; const ends = [];
   for (const f of fs) { if (!f || !/^\d{6}$/.test(String(f.to))) continue; const m = /(\d{4})-(\d{2})-(\d{2})/.exec(String(f.v || '')); const g = m ? Number(m[1] + m[2] + m[3]) : 0; if (g && !got) got = g;
-    const me = D8(new Date(Date.UTC(+String(f.to).slice(0, 4), +String(f.to).slice(4, 6), 0))); ends.push(g && g < me ? g : me); }
+    /* 12/26 메인 기준 '공개 자료 마지막 계약일부터 거꾸로': 파일에 실제 마지막 계약일(last, 엔진 rent_site.cur_end)이 있으면 그 날(같은 달·더 이를 때) — 화면 period-core coverEnd 와 같은 규칙.
+       예전에는 받은 날(12/26)까지로 셌는데 자료에는 12/24 계약까지만 있어 하루씩 어긋났음 */
+    let me = D8(new Date(Date.UTC(+String(f.to).slice(0, 4), +String(f.to).slice(4, 6), 0))); const l = +f.last || 0;
+    if (l && l < me && String(l).slice(0, 6) === String(f.to)) me = l;
+    ends.push(g && g < me ? g : me); }
   if (!ends.length) return null; const end = Math.min(...ends), e = dOf(end);
   const back = new Date(Date.UTC(e.getUTCFullYear(), e.getUTCMonth() - 12, 1)); const last = new Date(Date.UTC(back.getUTCFullYear(), back.getUTCMonth() + 1, 0)).getUTCDate();
   back.setUTCDate(Math.min(e.getUTCDate(), last)); back.setUTCDate(back.getUTCDate() + 1);

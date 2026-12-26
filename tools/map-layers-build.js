@@ -32,7 +32,7 @@ const CTYPE = ['중대형상가', '소규모상가', '집합상가', '오피스'
 function pickComm(v) {
   const a = v && Array.isArray(v.rone) && v.rone[0]; if (!a || !Array.isArray(a.items)) return null;
   if (!/시·군·구 이름/.test(a.how || '')) return null;   // 그 시·군·구 상권이 아니라 시·도 값으로 대신한 곳은 구 동그라미에 쓰지 않음(오해 방지)
-  const one = metric => { for (const t of CTYPE) { const i = a.items.find(x => x.type === t && x.metric === metric && x.value); if (i) return [t, i.value, typeof i.raw === 'number' ? i.raw : null, i.at || '']; } return null; };
+  const one = metric => { for (const t of CTYPE) { const i = a.items.find(x => x.type === t && x.metric === metric && x.value); if (i) { const m2 = /\(㎡당 ([\d,]+)원/.exec(String(i.value)); return [t, i.value, typeof i.raw === 'number' ? i.raw : m2 ? +m2[1].replace(/,/g, '') / 1000 : null, i.at || '']; } } return null; };
   const vac = one('공실률'), rent = one('임대료');
   return vac || rent ? { area: a.area || '', vac, rent } : null;
 }

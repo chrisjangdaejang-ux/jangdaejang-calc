@@ -553,6 +553,8 @@
       /* 거래가 적은 지역 답(calc #488 asst-market sparseAnswer): 공용 최근 거래 함수(trade-list.js — 내 비서 화면에는 이미 있음, 다른 화면은 그때 받음)·평형(공급면적) */
       tlist: async () => root.JDJ_TLIST || (await script('assets/trade-list.js?v=11'), root.JDJ_TLIST || null),
       preSupply: g => root.JDJ_TLIST && root.JDJ_TLIST.preSupply && /^\d{5}$/.test(String(g || '')) ? root.JDJ_TLIST.preSupply(g, p => getJ('sp' + p, DATA + p + '.json')) : null,
+      loadAux: p => /^(price_recent\/\d{5}|redev\/zones)$/.test(String(p)) ? getJ('ax' + p, DATA + p + '.json').catch(() => null) : Promise.resolve(null),   // + 정비구역(재건축 단지 전월세 안내 — 내 집과 같은 redev-note.js, 12/26)
+      redevNote: async () => root.JDJ_REDEV_NOTE || (await script('assets/redev-note.js'), root.JDJ_REDEV_NOTE || null),   // 이번 달 신고 중 계약(지역 시세 최근 3개월 끝 날 — 메인 12/26, 거래 목록과 같게)
       loadPrice: g => getJ('pg' + g, DATA + 'price/' + g + '.json')   /* 단지 시세(danjiFacts)와 같은 열쇠 — 같은 구 파일을 두 번 받지 않게 */, loadRent: rentFull, loadRentDj: rentDj,
       rentIndex: () => getJ('rentix', DATA + 'rent/index.json'), commIndex: () => getJ('cmix', DATA + 'comm/index.json'), commDoc: g => getJ('cm' + g, DATA + 'comm/' + g + '.json'),   /* 상가 수익률 카드 + 같은 지역 거래·공실률(47 문서 7장 ③) */ nameText: t => (root.JDJ_ASK_CORE && root.JDJ_ASK_CORE.nameText ? root.JDJ_ASK_CORE.nameText(t) : { name: '' }),
       sggName: g => (sg[g] || {}).name || '', sggOf: sd => Object.keys(sg).filter(g => g.slice(0, 2) === sd).sort((a, b) => (sg[b].c || []).slice(-6).reduce((x, y) => x + y, 0) - (sg[a].c || []).slice(-6).reduce((x, y) => x + y, 0)).map(g => sg[g].name),
@@ -1377,8 +1379,11 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         const ty = { who: 'bot', t: '…', typing: 1, stage: 'ai' }; LOG.push(ty); paint();
         let H = null; try { H = await o.hybrid(t, { first: 1, btn: false, hq: '', users: usersOf(prev), bots: botsOf(prev), turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing) }); } catch (e) { H = null; }
         { const k = LOG.indexOf(ty); if (k >= 0) LOG.splice(k, 1); }
-        stat('guide_v2', { v: H && H.msgs && H.msgs.length ? 'ok' : 'fb' });
+        stat('guide_v2', { v: H && H.msgs && H.msgs.length ? (H.msgs[0] && H.msgs[0].hy && H.msgs[0].hy.fail ? 'fail:' + String(H.msgs[0].hy.outage || '').slice(0, 12) : 'ok') : 'fb' });   // fail = AI 답 못 만듦 안내(규칙 답 없음)
         if (H && H.msgs && H.msgs.length) { H.msgs.forEach(m => LOG.push(laterOf(Object.assign({ id: uid(), at: Date.now() }, m)))); ST = null; TPEND = null; VPEND = RPEND = SPEND = LPEND = ''; MPEND = null; KPEND = null; save(); paint(); return; }
+        /* v2 가 답도 대체 답도 못 냈으면 아래 화면 규칙(문장 바꾸기·길잡이·조건 이어 묻기)으로 몰래 넘기지 않고 장애 안내 + [다시 시도]만(대표 12/26 '질문 가로채기 완전히 제거') */
+        { const fw = String((H && H.fallback) || 'none').replace(/^v2:/, ''); stat('guide_ai_outage', { v: fw, n: OUTAGE_SAID, v2: 1 }); OUTAGE_SAID++;
+          bot('AI 답을 만들지 못했어요. AI 연결이 잠시 원활하지 않았어요. 아래 [다시 시도]를 누르면 같은 질문을 AI에 다시 보내요.', { quick: [['^ai:' + t.slice(0, 300), '다시 시도']], outage: fw }); save(); paint(); return; }
       }
       if (t && qv === undefined && !aiOn) {
         if (!root.JDJ_ATOPIC) await script('assets/asst-topics.js?v=30');
@@ -2103,6 +2108,9 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     el.querySelector('form').addEventListener('submit', e => { e.preventDefault(); const v = inp.value; inp.value = ''; TYPED = 1; send(v); });
     log.addEventListener('click', e => {
       const b = e.target.closest('[data-qv]'); if (b) { send('', b.dataset.qv, b.textContent); return; }
+      /* '이렇게 이해했어요'의 조건 누르기(대표 12/26 09:38): 입력칸에 '그 조건 말고 '를 넣고 커서를 둠 — 사용자가 바른 값을 적고 [보내기](자동으로 보내지 않음) */
+      const pa = e.target.closest('a[data-paddr]'); if (pa) { try { sessionStorage.setItem('jdj_parcel_q', String(pa.dataset.paddr || '').slice(0, 100)); } catch (x) {} }   // 표의 구분상가 줄 → 개별 부동산 화면(주소는 이 탭 안에만)
+      const fx = e.target.closest('[data-fix]'); if (fx) { inp.value = String(fx.dataset.fix || '').slice(0, 60) + ' 말고 '; try { inp.focus(); const n = inp.value.length; inp.setSelectionRange(n, n); } catch (x) {} return; }
       const a = e.target.closest('a'); if (a && ST && ST.id && /solve\/\?s=/.test(a.getAttribute('href') || '')) { try { sessionStorage.setItem(IN, JSON.stringify({ a: stripA(ST.a), from: ST.from, nf: ST.nf && ST.nf.id ? ST.nf : undefined, t: Date.now() })); } catch (x) {} }
     });
     if (el.querySelector('[data-reset]')) el.querySelector('[data-reset]').addEventListener('click', () => { ST = null; LOG = []; HQS = null; TPEND = null; MPEND = null; LASTSC = null; VPEND = RPEND = SPEND = LPEND = ''; ls.del(CKx); start0(); });

@@ -122,7 +122,7 @@ async function waitSt(p, want, ms) { const t0 = Date.now(); while (Date.now() - 
         window.JDJ_BOT._reset(); const d = document.querySelector('.jbot-dock'), bt = [], gl = [];
         new MutationObserver(() => { if (d.classList.contains('blink')) bt.push(performance.now()); if (d.getAttribute('data-gl') !== gl[gl.length - 1]) gl.push(d.getAttribute('data-gl')); }).observe(d, { attributes: true, attributeFilter: ['class', 'data-gl'] });
         await new Promise(r => setTimeout(r, 16000));
-        const iv = []; for (let k = 1; k < bt.length; k++) iv.push(Math.round(bt[k] - bt[k - 1]));
+        const b1 = bt.filter((x, k) => !k || x - bt[k - 1] > 400), iv = []; for (let k = 1; k < b1.length; k++) iv.push(Math.round(b1[k] - b1[k - 1]));   // 두 번 깜빡임(0.13초 뒤 한 번 더)은 첫 깜빡임으로 묶어 잼 — 둘째 깜빡임부터 재면 다음 간격이 0.13초 짧게 나와 2.9초 경계에 걸리던 흔들림(main 에서도 재현 12/26)
         return { bt: bt.length, iv, gl: gl.filter(Boolean), fl: d.style.getPropertyValue('--fl') };
       });
       const big = RN.iv.filter(x => x > 400);   // 두 번 깜빡임(0.26초)은 빼고
@@ -260,19 +260,19 @@ async function waitSt(p, want, ms) { const t0 = Date.now(); while (Date.now() - 
   }
   /* 첫 화면 표시 시간: 캐릭터 있음 vs 없음(asst-bot.js 막음 — 예전 그림으로 표시) */
   {
-    const T = async block => {
-      const out = [];
-      for (let k = 0; k < 5; k++) {
+    /* 캐릭터 있음·없음을 번갈아 5번씩(12/26 — 한쪽을 다 잰 뒤 다른 쪽을 재면 그사이 기계 부하가 달라 차이가 2초까지 벌어지던 흔들림) */
+    const T1 = async block => {
+      {
         const ctx = await chromium.newContext({ viewport: { width: 412, height: 915 }, isMobile: true }), p = await ctx.newPage();
         if (block) await p.route(/asst-bot\.js/, r => r.abort());
         const t0 = Date.now(); await p.goto(base, { waitUntil: 'domcontentloaded' });
         await p.waitForSelector('#chat .arow .av', { timeout: 20000 }).catch(() => {});
-        out.push(await p.evaluate(() => Math.round(performance.now())));
-        await ctx.close();
+        const v = await p.evaluate(() => Math.round(performance.now()));
+        await ctx.close(); return v;
       }
-      out.sort((a, b) => a - b); return out[2];
     };
-    const off = await T(true), on = await T(false);
+    const offs = [], ons = []; for (let k = 0; k < 5; k++) { offs.push(await T1(true)); ons.push(await T1(false)); }
+    const med = a => a.slice().sort((x, y) => x - y)[2], off = med(offs), on = med(ons);
     console.log(`  첫 화면 표시(대화 첫 줄 얼굴까지, 중앙값 5회): 캐릭터 없음 ${off}ms · 캐릭터 있음 ${on}ms (차이 ${on - off}ms)`);
     check('첫 화면 표시 시간 차이 300ms 이하', on - off <= 300, { off, on });
   }

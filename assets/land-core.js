@@ -83,7 +83,19 @@
     return { st: a || b || null, scope: null };
   }
 
-  /** 제시받은 ㎡당 가격이 주변 일반 거래(지분거래 제외) 안에서 어디쯤인지 — 4분위 값 그대로 비교 */
+  /** pj 한 줄 건수 — 엔진 pjv 2(12/26): [지분 포함 수, …, 지분 수, 지분 가운데, 일반 수, 일반 가운데], 그 전: [일반 수, …, 지분 수, 지분 가운데] */
+  function pjN(d, a) {
+    if (!a) return { all: 0, plain: 0, share: 0, v2: false };
+    var v2 = !!(d && d.pjv >= 2), sh = +a[5] || 0;
+    return v2 ? { all: +a[0] || 0, plain: a[7] != null ? +a[7] : (+a[0] || 0) - sh, share: sh, v2: true } : { all: (+a[0] || 0) + sh, plain: +a[0] || 0, share: sh, v2: false };
+  }
+  /** 가운데값에 쓴 거래 건수 문구 — 화면·가격 확인·내 비서 같은 말 */
+  function pjSay(d, a) {
+    var c = pjN(d, a), n = c.v2 ? c.all : c.plain;
+    var s = c.v2 ? '거래 ' + n.toLocaleString('ko-KR') + '건' + (c.share ? '(지분 ' + c.share.toLocaleString('ko-KR') + '건 포함)' : '') : '일반 거래 ' + n.toLocaleString('ko-KR') + '건(지분 거래 제외)';
+    return s + (n > 0 && n < 5 ? ' · ' + n + '건 기준이라 참고용이에요' : '');
+  }
+  /** 제시받은 ㎡당 가격이 주변 거래(pjv 2부터 지분 거래 포함 — 산 몫 면적이라 같은 ㎡당 기준) 안에서 어디쯤인지 — 4분위 값 그대로 비교 */
   function compare(st, per) {
     if (!st || st[2] == null || !(per > 0)) return null;
     var pos = per > st[4] ? 'p90' : per > st[3] ? 'p75' : per >= st[1] ? 'mid' : 'low';
@@ -138,14 +150,16 @@
     return n.toLocaleString('ko-KR') + '원';
   }
   /** ㎡당 원 → '㎡당 12만 원(평당 40만 원)' */
-  function perM2(v) { return '㎡당 ' + won(v) + '(평당 ' + won(v * PY) + ')'; }
+  /* 대표 12/26 13:03: 단가는 3.3㎡당 먼저, ㎡당은 괄호(assets/unit-py.js 와 같은 계산) */
+  function perM2(v) { return '3.3㎡당 ' + won(v * PY) + '(㎡당 ' + won(v) + ')'; }
+  function perPy(v) { return '3.3㎡당 ' + won(v * PY); }
   function pct(r) { return r == null ? '-' : (Math.round(r * 1000) / 10) + '%'; }
   function times(x) { return (x >= 10 ? Math.round(x) : Math.round(x * 10) / 10) + '배'; }
   function span(a, b) { return a === b ? label(a) : label(a) + '~' + (a.slice(0, 4) === b.slice(0, 4) ? (+b.slice(4)) + '월' : label(b)); }
   function num(v) { v = String(v == null ? '' : v).replace(/[^0-9.]/g, ''); return v ? Number(v) : 0; }
 
-  var API = { MIN_N: MIN_N, PY: PY, ymAdd: ymAdd, months: months, shareStat: shareStat, ruralStat: ruralStat, trend: trend, trendLine: trendLine, RURAL: RURAL, flags: flags, monthBars: monthBars, yearBars: yearBars,
-    pickStats: pickStats, compare: compare, findPlace: findPlace, barsSvg: barsSvg, label: label, esc: esc, won: won, perM2: perM2, pct: pct, times: times, span: span, num: num };
+  var API = { pjN: pjN, pjSay: pjSay, MIN_N: MIN_N, PY: PY, ymAdd: ymAdd, months: months, shareStat: shareStat, ruralStat: ruralStat, trend: trend, trendLine: trendLine, RURAL: RURAL, flags: flags, monthBars: monthBars, yearBars: yearBars,
+    pickStats: pickStats, compare: compare, findPlace: findPlace, barsSvg: barsSvg, label: label, esc: esc, won: won, perM2: perM2, perPy: perPy, pct: pct, times: times, span: span, num: num };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   if (root) root.JDJ_LAND = API;
 })(typeof window !== 'undefined' ? window : null);
