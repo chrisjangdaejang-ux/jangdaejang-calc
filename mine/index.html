@@ -715,7 +715,7 @@ function render(d, map, units){
   const G0 = CUR && CUR.d.key === d.key ? CUR : {}, HT = P.histOf(G0.g, G0.hf, u0), hist = G0.g && G0.g.hist;
   const GU = HT ? guOf(u0, sgg) : null;
   /* 다른 평형 전세가율(세입자 보호): 80% 이상 평형은 맨 위에 그 평형 이름으로, 차트 아래 '다른 평형' 줄마다 표시 */
-  const RJ = window.JDJ_RENT, JO = HT && RJ && RJ.bandTop ? d.bands.filter(x => x !== u0).map(x => { const t = P.histOf(G0.g, G0.hf, x), v = t ? jrNow(t) : [0, '']; return { bd: x[3], r: v[0], at: v[1] }; }).filter(x => x.r > 0) : [];
+  const RJ = window.JDJ_RENT;   // 다른 평형 전세가율도 jrRecent(같은 기준) — fillJr 가 받은 뒤 #jrTop·#jrOther 에 채움
   const HI = M.highs(u0, hist, sm.price || (last ? last.price : 0));
   const dp = M.dongPosition(units, u), gp = M.sggPosition(sgg, u, IX.months), vol = M.volume(u0);
   const sv = sgg && sgg.c ? M.volumeCounts(sgg.c) : null;
@@ -759,7 +759,7 @@ function render(d, map, units){
     <div class="bands" role="group" aria-label="평형 선택">${d.bands.map(x => `<button type="button" data-b="${esc(x[3])}" class="${x[3] === S.band ? 'on' : ''}" aria-pressed="${x[3] === S.band}">${esc(BN(x[3]))}</button>`).join('')}</div>
     ${AT.length ? `<div class="areas" role="group" aria-label="우리 집 전용면적 고르기"><span class="al">우리 집 전용면적</span>${AT.map(t => `<button type="button" data-ar="${t.a}" class="${t === AP ? 'on' : ''}" aria-pressed="${t === AP}">${t.a}㎡<small>3년 ${t.n}건</small></button>`).join('')}</div>
     <p class="basis">같은 ${esc(BN(S.band))} 안에도 전용면적이 ${AT.length}가지예요. 우리 집 면적을 누르면 그 면적 시세로 바꿔 보여 드려요.${mine ? ' 내 집에 저장한 면적도 함께 바뀌어요.' : ''} <span id="arMsg" role="status"></span></p>` : ''}
-    ${JO.length ? RJ.bandTop(JO, '../jeonse/checklist/') : ''}
+    <div id="jrTop"></div>
     ${RF ? `<section class="rf-v" aria-label="결론">
       <div class="rf-k">${KS[0]} · ${KS[2]}</div>
       <div class="rf-big"><b class="num">${KS[1]}</b>${sm.ch1 || sm.ch3 ? `<span class="rf-chg num">${sm.ch1 ? `1년 ${chTxt(sm.ch1)}` : ''}${sm.ch1 && sm.ch3 ? ' · ' : ''}${sm.ch3 ? `3년 ${chTxt(sm.ch3)}` : ''}</span>` : ''}</div>
@@ -805,8 +805,8 @@ function render(d, map, units){
     <div class="chart" id="cPrice"></div>
     <div class="legend"><span><i></i>${M.isSparse(HT.s) ? '매매 실거래(점)' : '매매 시세'}</span>${HT.j.some(v => v > 0) ? '<span><i class="j"></i>전세 시세</span>' : ''}${GU ? `<span><i class="g"></i>${esc(GU.name)} 아파트 같은 면적 환산</span>` : ''}<span>${esc(BN(S.band))} · 전용 ${u0[4]}㎡ 환산</span></div>
     ${ALT ? `<p class="basis">가격 추이와 아래 실거래 목록은 ${esc(BN(S.band))} 전체 기준이에요(가장 많이 거래된 전용 ${u0[4]}㎡로 환산). 위 최근 시세·변동은 고른 전용 ${u[4]}㎡ 기준이에요.</p>` : ''}
-    ${HT.jr.some(v => v > 0) ? (RJ && RJ.vjNote ? RJ.vjNote(...jrNow(HT), '../jeonse/checklist/') : P.jrChip(...jrNow(HT), '../jeonse/checklist/')) : ''}
-    ${JO.length ? `<p class="basis">다른 평형 전세가율 · ${JO.map(x => `${esc(x.bd)} ${Math.round(x.r * 100)}%${RJ.bandTag(x.r)}`).join(' · ')}</p>` : ''}
+    <div id="jrNow"></div>
+    <div id="jrOther"></div>
     <details class="msum"><summary>그래프 읽는 법·자료 기간</summary>
     ${GU ? `<p class="basis" id="guNote">${esc(P.guNote(GU, M.histWindow(HT, S.hspan).months[0]))}</p>` : ''}
     <p class="basis">${esc(P.histNote(hist, HT))}</p>
@@ -926,6 +926,7 @@ function render(d, map, units){
       (f.fv != null && window.JDJ_STRENGTH && JDJ_STRENGTH.now('share')) || '국토교통부 실거래 신고 기준 시세·추이'],
     params: Object.fromEntries(new URLSearchParams(location.search))}, {root: $('res')});
   drawCharts(u0, sgg);
+  fillJr(d, u0, units);
   { const ne = document.getElementById('narM'); if (ne) JDJ_NAR.bind(ne); }
   P.wireMore($('trades'));
   wireResult(d, u0, sm, AT);
@@ -1043,7 +1044,23 @@ function fillLife(d){
 /** 구 전체 비교선 자료(price/h 의 sgg 전체 기간, 없으면 index.json sgg[].s·months 최근 3년) → 이 평형 전용면적으로 환산해 매매·전세 차트에 회색 점선 */
 function guOf(u, sgg){ return P.guOf(CUR && CUR.hf, sgg, IX.months, u[4], (sgg && sgg.name) || sggName(u[0])); }
 /** 가장 최근 전세가율 [0~1, 연월] — 자료 끝 3개월 안에서 매매·전세가 모두 있는 달(없으면 [0, '']) */
-function jrNow(t){ return M.jrNow(t); }   // 공용 기준 함수(assets/mine-core.js) — 지도·관심 목록·성적표와 같은 값
+function jrNow(t){ return M.jrNow(t); }
+/* 지금 전세가율 = price-sheet jrRecent(매매·전세 같은 3개월·같은 평형 가운데값, 모자라면 1년) — 지도 카드·내 비서와 같은 값(대표 원칙 12/26).
+   80% 넘으면 세입자 주의 안내(rent-core vjNote), 값이 있으면 근거 한 줄. 차트 아래 띠(월별 전세가율)는 그래프 설명으로만 */
+function fillJr(d, u0, units){
+  const box = $('jrNow'); if (!box || !P.jrRecent) return;
+  P.jrRecent(u0, units).then(v => {
+    if (!v || !$('jrNow') || !CUR || CUR.d.key !== d.key || u0[3] !== S.band) return;
+    const RJ = window.JDJ_RENT, warn = RJ && RJ.vjNote ? RJ.vjNote(v.r, '', '../jeonse/checklist/') : P.jrChip(v.r, '', '../jeonse/checklist/');
+    $('jrNow').innerHTML = (warn || '') + `<p class="basis">${esc(BN(S.band))} 지금 전세가율 <b>${Math.round(v.r * 100)}%</b> = ${esc(P.jrSay(v))}</p>`;
+  });
+  const RJ = window.JDJ_RENT, others = d.bands.filter(x => x !== u0);
+  if (RJ && RJ.bandTop && others.length) Promise.all(others.map(x => P.jrRecent(x, units).then(v => v ? { bd: x[3], r: v.r, at: '' } : null))).then(L => {
+    if (!CUR || CUR.d.key !== d.key || u0[3] !== S.band) return; const JO = L.filter(x => x && x.r > 0); if (!JO.length) return;
+    if ($('jrTop')) $('jrTop').innerHTML = RJ.bandTop(JO, '../jeonse/checklist/') || '';
+    if ($('jrOther')) $('jrOther').innerHTML = `<p class="basis">다른 평형 전세가율(같은 기준) · ${JO.map(x => `${esc(BN(x.bd))} ${Math.round(x.r * 100)}%${RJ.bandTag(x.r)}`).join(' · ')}</p>`;
+  });
+}   // 공용 기준 함수(assets/mine-core.js) — 지도·관심 목록·성적표와 같은 값
 function drawCharts(u, sgg){
   const HT = CUR && CUR.ht;
   if (HT){
