@@ -320,7 +320,7 @@
           args[k] = Object.assign({}, d, { code: seen.code, dong: seen.dong, apt: seen.apt }); } }
       /* ⑥ 장소 근처 질문(ChatGPT #612 08:35Z — 근처를 물었는데 지역 전체 순위 표): 근처(dongs·near·dong·station)로 좁히지 않은 순위·후보 도구는 부르지 않고 좁혀 부르게(빈 배열·빈 글자는 좁힌 것 아님) */
       if (/^(region_rank|nonres_rank|budget_search)$/.test(name) && NEAR_RX.test(String(t || '')) && !narrowed(args)) {
-        return { ok: false, why: 'near_scope', value: { msg: '사용자는 특정 장소 근처를 물었어요 — 지역 전체 순위·후보로 답하지 마세요. 역이면 near(역 이름), 대학·병원·공원·관공서 같은 장소면 그 장소가 있는 동과 바로 옆 동을 dongs 로 넣어 다시 부르세요(동 목록은 실제 거리를 잰 것이 아니라고 답에 밝혀요). 어느 동인지 모르면 사용자에게 물으세요' } }; }
+        return { ok: false, why: 'near_scope', value: { msg: '사용자는 특정 장소 근처를 물었어요 — 지역 전체 순위·후보로 답하지 마세요. 역·대학·종합병원이면 near(그 이름 — 실제 좌표 반경), 못 찾았거나 공원·관공서·학교 같은 장소면 그 장소가 있는 동과 바로 옆 동을 dongs 로 넣어 다시 부르세요(동 목록은 실제 거리를 잰 것이 아니라고 답에 밝혀요). 어느 동인지 모르면 사용자에게 물으세요' } }; }
       /* ② */
       if (T.TOOLS[name] && T.TOOLS[name].args && T.TOOLS[name].args.region && typeof args.region === 'string' && E.sggList) {
         const cx = { sgg: E.sggList || [], sido: E.sidoList || [] }, flat = x => String(x || '').replace(/\s+/g, '');
