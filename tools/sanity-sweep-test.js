@@ -40,7 +40,7 @@ const codes = v => v.map(x => x.code);
 }
 /* ①-2 12/18 밤 수정 회귀(기간·대지 종류·가린 지번·판정기 거짓 경보) */
 {
-  const NR = require('../assets/asst-nonres.js'), AR = require('../assets/asst-rank.js'), HY = require('../assets/assistant-hybrid.js');
+  const NR = require('../assets/asst-nonres.js'), AR = require('../assets/asst-rank.js'), HY = require('../assets/answer-render.js');   // 글 그리기(md)는 공용 answer-render.js — v1 파일 삭제
   check("①-2 답 글 '대지 3.3㎡당 1억' 은 구분상가 한 칸으로 잡지 않음(거짓 경보)", !SG.gradeText('서울 건물 — 대지 3.3㎡당 1억 2,000만 원', { kind: 'building' }).length);
   check("①-2 답 글 '대지 10.3㎡' 건물은 여전히 잡음", codes(SG.gradeText('서울 건물 — 대지 10.3㎡ · 건물 136.6㎡', { kind: 'building' })).includes('unit_as_building_text'));
   const tiny = SG.gradeRows('building', [{ g: '구로구', d: '구로동', amt: 14000, la: 56, ba: 22, dt: '20260601' }], {});
@@ -57,7 +57,7 @@ const codes = v => v.map(x => x.code);
   ['7**', '7\\*\\*', '1***'].forEach(v => { const o = strip(HY.md(`- **구로동 ${v}** 1.4억 · **서울** · 구로동 ${v} 다시`, esc)); check(`①-2 화면 글: AI 가 쓴 가린 지번 '${v}' 가 굵은 글씨에 먹히거나 역슬래시로 보이지 않음`, !/\\/.test(o) && /[0-9０-９][＊*]/.test(o) && !/\*\*/.test(o.replace(/[0-9０-９][＊*]+/g, '')), o); });
   /* 기간 끝까지: 질문 → 도구 인자(rankPeriod) → 거래 고르기 → 답 글 */
   const turns = [{ r: 'u', t: '서울 건물중 올해 제일 싸게 거래된 사례는?' }, { r: 'a', t: '…' }, { r: 'u', t: '그다음으로 저렴하게 거래된것은?' }];
-  check("①-2 도구 인자: '올해' 질문 → ty · 이어 묻기 '그다음으로 저렴하게…' → 앞 기간 ty 이어 받음 · '부산 가장 싼 상가'(새 질문) → 기간 없음", HY.rankPeriod('서울 건물중 올해 제일 싸게 거래된 사례는?', []) === 'ty' && HY.rankPeriod('그다음으로 저렴하게 거래된것은?', turns) === 'ty' && HY.rankPeriod('부산 가장 싼 상가', turns) === '');
+  /* (v1 파일 삭제 — v1 기간 읽기 rankPeriod 확인 뺌. v2 는 AI 가 period 인자를 넣고 도구가 periodKey 로 읽음 — asst-nonres periodKey 시험) */
   const L = S.loader(''), ix = L.ix, codes2 = Object.keys(ix.sgg || {}).filter(c => (ix.sgg[c] || {}).sido === '서울특별시');
   const docs = codes2.map(c => { const d = L.doc('comm', c); return d ? { code: c, name: ix.sgg[c].name, doc: d } : null; }).filter(Boolean);
   if (docs.length) {

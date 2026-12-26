@@ -214,15 +214,7 @@ function villaFloor(codes) {
   t = await TL.run({ tool: 'trade_volume', args: { kind: 'apt' } }, TE);
   check('도구: 아파트 지역 없으면 전국', t.ok && t.value.area === '전국', t.value || t);
   /* 말한 종류와 AI 가 고른 종류가 다르면 말한 종류로 바로잡음(assistant-hybrid groundArgs) */
-  const HYB = require('../assets/assistant-hybrid.js');
-  const g1 = HYB.groundArgs('trade_volume', { kind: 'apt', region: '강남구' }, ['강남구 오피스텔 거래량 알려줘'], [], {});
-  check('말한 종류로 바로잡기: AI 가 apt 를 골라도 오피스텔 질문이면 off', g1.args.kind === 'off', g1);
-  const g2 = HYB.groundArgs('trade_volume', { kind: 'apt', region: '강남구' }, ['아파트 분양권 거래량'], [], {});
-  check('아파트 분양권은 bunyang 으로 바로잡기', g2.args.kind === 'bunyang', g2);
-  const g3 = HYB.groundArgs('trade_volume', { kind: 'apt', region: '세종시' }, ['세종시 아파트 거래량'], [], {});
-  check('말한 종류가 같으면 그대로', g3.args.kind === 'apt', g3);
-  const g4 = HYB.groundArgs('trade_volume', { kind: 'house', region: '세종시' }, ['세종시 공장 거래 늘었어?'], [], {});
-  check('단독·다가구로 잘못 고르면 factory 로', g4.args.kind === 'factory', g4);
+/* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
 
   /* ⑦ 받는 파일 수: 시군구 하나는 필요한 파일만 */
   FETCHED.length = 0; reset();

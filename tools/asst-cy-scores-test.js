@@ -5,7 +5,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const FX = p => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'cy-scores', p + '.json'), 'utf8'));
-const C = require('../assets/asst-cy-scores.js'), TL = require('../assets/assistant-tools.js'), HY = require('../assets/assistant-hybrid.js');
+const C = require('../assets/asst-cy-scores.js'), TL = require('../assets/assistant-tools.js'), HY = require('../assets/asst-view.js');
 let ok = 0, bad = 0;
 const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('실패: ' + n, d !== undefined ? JSON.stringify(d).slice(0, 400) : ''); } };
 const E = { ix: { sgg: { 41281: { name: '고양시 덕양구', sido: '경기도' }, 41285: { name: '고양시 일산동구', sido: '경기도' }, 11680: { name: '강남구', sido: '서울특별시' } } },

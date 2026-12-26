@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const P = require('../assets/asst-redev-pick.js');
-const HY = require('../assets/assistant-hybrid.js');
+const HY = require('../assets/asst-view.js');
 const AD = require('../assets/asst-data-tools.js');
 const fs = require('node:fs');
 const range = {from:'20241201',to:'20261220'};

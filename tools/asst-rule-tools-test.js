@@ -3,7 +3,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
-const R = require('./assistant-eval/run.js'), TL = require('../assets/assistant-tools.js'), LLM = require('../assets/llm-gateway.js'), HYB = require('../assets/assistant-hybrid.js');
+const R = require('./assistant-eval/run.js'), TL = require('../assets/assistant-tools.js'), LLM = require('../assets/llm-gateway.js');
 const AN = require('../assets/asst-news.js'), RT = require('../assets/asst-rule-tools.js'), ACTX = require('../assets/asst-ctx.js'), HQ = require('../assets/home-query.js'), AT = require('../assets/asst-topics.js'), AM = require('../assets/asst-market.js');
 const NF = require('./fixtures/asst-news.json');
 let ok = 0, bad = 0;
@@ -31,7 +31,7 @@ const check = (name, cond, info) => { if (cond) ok++; else { bad++; console.log(
   const d0 = await AN.answer('오늘 신고가 많이 나왔어?', Object.assign({}, NE, { market: async () => null }));
   check('오늘 거래 자료가 없으면 0건이라 하지 않음', d0.none && /0건으로 보지 말고/.test(d0.card.ex), d0.card);
   /* 규칙 경로(내 비서 화면 순서) — 대표 원문 질문이 메뉴 카드가 아니라 뉴스로 */
-  for (const q of P0.concat(['기준금리 지금 얼마야?'])) { const a = await R.converse([q], R.envOf()); check(`규칙 경로: '${q}' → 뉴스·금리 카드(메뉴·되묻기 아님)`, /^news_/.test(a.route) && !/바로 계산하지 못해요/.test(a.text), a.route); }
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 규칙 경로 뉴스·금리 카드 확인 뺌 — v2 는 news_rates 도구) */
   check('화면 guide.js: 뉴스 경로(asst-news.js)가 청약 공고·시세보다 먼저 · 공개 news.json·brief/market.json·loan_rates.json', /JDJ_ANEWS/.test(read('assets/guide.js')) && /DATA \+ 'news\.json'/.test(read('assets/guide.js')) && /brief\/market\.json/.test(read('assets/guide.js')) && read('assets/guide.js').indexOf('JDJ_ANEWS') < read('assets/guide.js').indexOf("script('assets/asst-notice.js"));
 
   /* ② 규칙 상담 모듈 도구 9종 */
@@ -83,14 +83,7 @@ const check = (name, cond, info) => { if (cond) ok++; else { bad++; console.log(
   };
   const gw = LLM.create({ on: true, provider: 'server', mockFallback: true, code: 'jdj-test-2026', dev: 'abcdefgh12345678', post });
   gw.state.srvLive = true;
-  const HY = HYB.create({ gw, E });
-  const out = await HY.handle('부모님이 10억 아파트를 성인 아들한테 증여하면 세금 얼마나 돼?', null, { first: 1, live: true, turns: [] });
-  const ai = out && out.msgs && out.msgs[0];
-  check('실제 AI 먼저: 계획 단계 없이 바로 도구 왕복(plan 요청 없음)', !seen.some(b => b.kind === 'plan') && seen[0].kind === 'chat', seen.map(b => b.kind));
-  const outs = (seen[1].items || []).filter(i => i.type === 'function_call_output').map(i => JSON.parse(i.output));
-  check('q 속 숫자 근거: 사용자가 말한 10억은 실행, 말하지 않은 12억은 실행 안 하고 ask_user', outs[0].ok === true && /2억 1,825만/.test(outs[0].value.head) && outs[1].why === 'ask_user', outs);
-  check('숫자 검증: 근거 없는 숫자(9억·1억 7천)를 잡아 한 번 다시 요청 → 고친 답', out.trace.fixed === 1 && seen[2] && seen[2].fix && seen[2].fix.bad.length >= 1 && /2억 1,825만 원/.test(ai.hy.t) && !/1억 7천/.test(ai.hy.t), { t: ai && ai.hy.t, tr: out.trace });
-  check('답 링크: 계산기 열기(규칙 상담 도구 → 기존 화면)', ai.hy.links.some(l => l.href === 'solve/'), ai.hy.links);
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 대화 경로 숫자 검증 확인 뺌 — v2 는 assistant-v2-test) */
 
   /* ④ 대량 시험에서 찾아 고친 오류 회귀 */
   check('단지 이름 속 구조 낱말은 조건 찾기 아님: 우방1·라테라스청담·연세리버테라스·펜트힐캐스케이드', ['우방1 시세', '라테라스청담 시세', '연세리버테라스 요즘 얼마예요?', '펜트힐캐스케이드 시세'].every(q => !HQ.detect(q)));
@@ -106,8 +99,7 @@ const check = (name, cond, info) => { if (cond) ok++; else { bad++; console.log(
   const pf = ACTX.pickFollow('그럼 전세는?', lg);
   check("후보 되묻기 뒤 '그럼 전세는?' → 그 후보들의 전세 단추로 다시(대상을 지어내지 않음)", pf && /전세 시세를 볼까요/.test(pf.ask.t) && pf.ask.quick.length === 2 && /거여동 현대3차 전세 시세/.test(pf.ask.quick[0][0]), pf);
   check('후보 되묻기가 아니면 pickFollow 없음', !ACTX.pickFollow('그럼 전세는?', [{ who: 'bot', t: '잠실엘스', at: Date.now() }]));
-  const cv = await R.converse(['잠실엘스 시세', '그럼 전세는?'], R.envOf());
-  check("이어 묻기에 동 이름: '그럼 전세는?' → '잠실동 잠실엘스 84㎡ 전세 시세'(13억 5,000만 원)", /13억 5,000만 원/.test(cv.text), cv.text.slice(0, 200));
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 대화 이어 묻기 확인 뺌 — v2 는 v2-p0 시험) */
 
   const AL = require('../assets/asst-life.js'), ACo = require('../assets/ask-core.js');
   check("생활 질문 단지 이름: 조사만 낱말 끝에서 지움('은마'·'은행주공'·'월드메르디앙'·'가락쌍용'이 잘리던 것)", ['은마 관리비 얼마예요?', '은행주공 관리비', '월드메르디앙 관리비', '가락쌍용 관리비', '헬리오시티는 관리비가 얼마예요?'].map(q => AL.danjiName(q, ACo).name).join('|') === '은마|은행주공|월드메르디앙|가락쌍용|헬리오시티');

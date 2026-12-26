@@ -4,7 +4,7 @@
 'use strict';
 const assert = require('node:assert/strict'), zlib = require('node:zlib');
 const L = require('../assets/trade-list.js');
-const HY = require('../assets/assistant-hybrid.js');
+const HY = require('../assets/asst-view.js');
 let n = 0; const fails = [];
 async function check(name, fn) { try { await fn(); n++; console.log('통과: ' + name); } catch (e) { fails.push(name); console.log('실패: ' + name + ' — ' + (e && e.stack)); } }
 const gz = o => { const b = zlib.gzipSync(Buffer.from(JSON.stringify(o))); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
@@ -86,7 +86,7 @@ const getBin = p => { fetched.push(p); return Promise.resolve(F[p] ? gz(F[p]) : 
     const E = { ix: { sgg: { 11680: { name: '강남구' } } }, loadAux: p => Promise.resolve(T2[p] || null) };
     const orig = global.fetch; global.fetch = u => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(gz({ r: [[Number(`${yr}0105`), '논현동', '다가구', '1**', 300, 150, '1990', 400000, 0]] })) });
     try {
-      const g = await HY._autoTrades([{ tool: 'trade_volume', args: { kind: 'house', code: '11680' }, r: { ok: true } }], E);
+      const g = await HY.autoTrades([{ tool: 'trade_volume', args: { kind: 'house', code: '11680' }, r: { ok: true } }], E);
       assert(g && g.length); assert.match(JSON.stringify(g), /논현동/);
     } finally { global.fetch = orig; }
   });

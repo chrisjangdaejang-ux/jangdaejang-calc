@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const G = require('../assets/guide-core.js');
 const L = require('../assets/loan-core.js');
 const TL = require('../assets/assistant-tools.js');
-const HY = require('../assets/assistant-hybrid.js');
+/* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
 const S = require('../assets/asst-switch-recommend.js');
 const ix = {
   sido: [{ id: 's00', name: '서울특별시', short: '서울' }],
@@ -33,8 +33,7 @@ const info = { users, turns: users.map(t => ({ r: 'u', t })) };
   assert.deepEqual(S.inputs([...users, '매도 예정가는 18억 아니고 17억이야.'], G), { cash: 40000, sale: 170000 });
   assert.equal(S.inputs([...users, '매도 계획은 취소할게.'], G).sale, undefined);
   assert.equal(S.inputs([...users, '판 돈이 현금에 포함돼 있어.'], G).included, true);
-  assert.match(HY.ctabOf(gangnam, info), /매도 예정가 18억/);
-  assert.equal(HY.preQs(move, { turns: info.turns.slice(0, -1) }).some(([, t]) => t.includes(sale)), false);
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
   assert(S.requested(move, users));
   assert(S.requested(gangnam, users));
   assert(!S.requested('갈아타려면 양도세 다시 계산해줘', users));

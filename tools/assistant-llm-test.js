@@ -8,7 +8,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const LLM = require('../assets/llm-gateway.js'), HYB = require('../assets/assistant-hybrid.js'), TL = require('../assets/assistant-tools.js');
+const LLM = require('../assets/llm-gateway.js'), TL = require('../assets/assistant-tools.js');
 const G = require('../assets/guide-core.js'), M = require('../assets/mine-core.js'), AC = require('../assets/ask-core.js');
 const PW = require('./push-wake.js');
 let pass = 0, fail = 0;
@@ -181,20 +181,7 @@ const mk = (now, data) => {
     const v = JSON.parse(outs[0].output).value || {};
     return { ok: true, step: 'final', tier: 'luna', model: 'gpt-6-luna', won: 0.4, text: `${v.apt}는 ${v.gu || ''} ${v.dong} 단지예요. 이 단지는 5,000세대가 넘어요.\n대출은 집값을 먼저 알려 주시면 계산해 볼게요.` };
   }) });
-  const HY = HYB.create({ gw, E });
-  const out = await HY.handle('헬리오시티는 어떤 단지인지 궁금해요 살기 좋아요?', null, { ruleTop: null, turns: [] });
-  const ai = out && out.msgs && out.msgs.find(m => m.hy && m.hy.kind === 'ai');
-  check('왕복 상담: 계획이 none 이면 실제 AI 도구 왕복으로 답(v100 숫자 검증 재시도 1번 포함 — 3번째 요청)', !!ai && out.trace.chat === 1 && out.trace.live === true && out.trace.rounds === 3 && out.trace.fixed === 1, out && (out.trace || out));
-  { const fx = seen.find(b => b.fix); check('v100 숫자 검증: 근거 없는 숫자(5000)를 찾으면 방금 답·숫자를 붙여 한 번 다시 요청(도구 결과 항목 유지)', !!fx && fx.fix.bad.indexOf('5000') >= 0 && /5,000세대/.test(fx.fix.prev) && Array.isArray(fx.items) && fx.items.some(x => x.type === 'function_call_output'), fx && fx.fix); }
-  const outs2 = (seen.find(b => b.round === 2) || { items: [] }).items.filter(x => x.type === 'function_call_output');
-  check('왕복 상담: 도구 결과를 붙여 다시 보냄(단지 찾기 실행됨)', outs2.length === 2 && JSON.parse(outs2[0].output).ok === true && /헬리오시티/.test(outs2[0].output), outs2);
-  check('왕복 상담: 사용자가 말하지 않은 금액(30억) 인자는 실행 안 하고 되묻게(ask_user)', JSON.parse(outs2[1].output).why === 'ask_user', outs2[1]);
-  check('왕복 상담: 지어낸 숫자 문장(5,000세대) 뺌', ai && !/5,000세대/.test(ai.hy.t) && /헬리오시티/.test(ai.hy.t) && out.trace.dropped.length === 1, ai && ai.hy.t);
-  const href = await HYB.aptPageHref({ code: '11680', dong: '개포동', jibun: '1283', apt: '개포자이르네' });
-  check('검색용 단지 페이지 주소: 엔진 규칙과 같음(apt/11680/00272ac1-개포자이르네/ — 저장소에 있는 페이지)', href === 'apt/11680/00272ac1-개포자이르네/' && fs.existsSync(path.join(ROOT, href, 'index.html')), href);
-  check('왕복 상담: 답에 단지 상세 화면 바로가기(#176 — assistant-tools danjiHref 와 같은 주소)', ai && ai.hy.links[0] && ai.hy.links[0].href === TL.danjiHref(JSON.parse(outs2[0].output).value) && /^mine\/\?/.test(ai.hy.links[0].href), ai && ai.hy.links);
-  const html = HYB.html(ai.hy, { esc: s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), href: h => '/' + h });
-  check('왕복 상담 화면: 문단·링크 단추', /class="hy-ai"/.test(html) && /href="\/mine\/\?/.test(html));
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 혼합 비서 왕복·화면 확인 뺌. 같은 gateway 숫자 검증은 아래 gw2·서버 시험과 assistant-v2-test) */
   /* v100 숫자 검증: 재시도에서 고친 답이면 그 답 그대로(뺀 문장 없음) · 도구 없이 바로 답했으면 재시도에 첫 문장(start)을 다시 보냄 */
   { const seen2 = []; let k2 = 0;
     const gw2 = LLM.create({ on: true, provider: 'server', mockFallback: true, code: 'jdj-test-2026', dev, post: fakePost(b => { seen2.push(b); k2++;
@@ -209,9 +196,7 @@ const mk = (now, data) => {
     const cf = OAI.calls[OAI.calls.length - 1];
     check('v100 서버: 도구 결과 없는 재시도도 받음 → 입력 = 첫 문장 + 방금 답 + 숫자 검증 문장', rf.ok && rf.step === 'final' && cf.body.input.length === 3 && cf.body.input[1].role === 'assistant' && /숫자 검증/.test(cf.body.input[2].content), cf && cf.body.input); }
   /* 모의 응답일 때는 왕복 상담 안 함(지금처럼) */
-  const gwM = LLM.create({ on: true, provider: 'server', mockFallback: true, code: '', dev, post: fakePost(() => ({ ok: true })) });
-  const outM = await HYB.create({ gw: gwM, E }).handle('헬리오시티는 어떤 단지인지 궁금해요 살기 좋아요?', null, { ruleTop: null, turns: [] });
-  check('모의 응답이면 왕복 상담 없이 자체 경로(fallback)', outM && outM.fallback === 'none', outM);
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 혼합 비서 왕복·화면 확인 뺌. 같은 gateway 숫자 검증은 아래 gw2·서버 시험과 assistant-v2-test) */
   /* 도구 설명 */
   check('도구 설명: 허용 목록 전부·필수 인자', defs.length === TL.NAMES.length && defs.find(d => d.name === 'transfer_tax').parameters.required.indexOf('acqp') >= 0);
   /* 화면: 시험 코드 칸·표시 */

@@ -46,7 +46,7 @@ Object.values(DJ).forEach(d => { const u = units.find(x => x[0] === d.code && x[
   check("guide.js 에 '}을 찾았어요' 같은 고정 조사 없음", !/\}을 찾았어요/.test(GS));
   check("asst-market 되묻기: 단지 이름 한 번만('송도더샵퍼스트파크가 여러 단지예요')", !/\$\{nameLeft\.join\(' '\)\}\$\{J\(/.test(read('assets/asst-market.js')));
   check('asst-market 전월세 없음 문구 조사 함수', /\$\{J\(d\.apt, '은', '는'\)\} 최근/.test(read('assets/asst-market.js')));
-  check('assistant-hybrid 지역 조사(강남구가 산 날)', /\$\{J\(A\.gu \|\| '그 지역', '이\/가'\)\} 산 날/.test(read('assets/assistant-hybrid.js')));
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
 
   /* ② 변형 30개 — 이름·면적·거래 종류 읽기 */
   const V = [

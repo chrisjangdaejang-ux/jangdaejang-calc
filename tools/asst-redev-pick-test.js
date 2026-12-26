@@ -5,7 +5,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const FX = p => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'redev-pick', p + '.json'), 'utf8'));
-const P = require('../assets/asst-redev-pick.js'), TL = require('../assets/assistant-tools.js'), HY = require('../assets/assistant-hybrid.js'), M = require('../assets/mine-core.js');
+const P = require('../assets/asst-redev-pick.js'), TL = require('../assets/assistant-tools.js'), HY = require('../assets/asst-view.js'), M = require('../assets/mine-core.js');
 let ok = 0, bad = 0;
 const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('실패: ' + n, d !== undefined ? JSON.stringify(d).slice(0, 500) : ''); } };
 const ZI = FX('zone-index'), DT = FX('zone-detail'), VL = FX('villa'), UN = FX('s04-units'), IX = FX('ix');
@@ -40,7 +40,7 @@ const E = { ix: IX, M, loadSido: async s => s === 's04' ? UN : null,
   check('화면: 스크립트·오프라인 목록', /asst-redev-pick\.js\?v=\d+/.test(html) && /asst-redev-pick\.js\?v=\d+/.test(sw));
   check('조건 입력: redev_pick → 재개발 지도', HY.condOf([{ tool: 'redev_pick', args: { region: '광주', budget: 30000 } }], { t: '광주 3억 재개발' }).href === 'villa/zone/');
   /* ③ 답에 없는 구역 단추 빼기(서동·도산7통) */
-  { const H = HY.create({ gw: null, E: {} }); check('단추: 생성기 있음', !!H); }
+  /* (v1 파일 삭제 — v1 생성기 확인 뺌) */
   /* ④ 웹 매물 칸 — 서버 함수(구글 서버 원본을 그대로 실행) */
   const G = {}; { const lines = gs.split('\n'), pick = re => { const i = lines.findIndex(l => re.test(l)); let j = i + 1; while (j < lines.length && !/^(function |const |let |\/\*|\/\/)/.test(lines[j])) j++; return lines.slice(i, j).join('\n'); };
     const src = ['^const WEB_FEE_USD', '^const WEB_LIST_SYS', '^const WEB_LIST_SCHEMA', '^function webListPayload\\(', '^function webListRead\\(', '^function webTake\\('].map(s => pick(new RegExp(s))).join('\n');
@@ -74,7 +74,7 @@ const E = { ix: IX, M, loadSido: async s => s === 's04' ? UN : null,
   const wh = HY.webH({ kind: 'web', items: [{ title: '광천동 84A', deal: '매매', price: '2억 2,000만', place: '광주 서구 광천동', kind: '입주권', posted: '2026-12-12', detail: '권리가액 5,384만', url: 'https://example.com/a' }, { title: 'x', url: 'javascript:1' }] }, es, u => '../' + u);
   check('화면: 웹 매물 칸(원문 새 창·확인 안내·나쁜 주소 없음)', /지금 올라온 매물 광고/.test(wh) && /집예보가 확인한 매물이 아니에요/.test(wh) && /href="https:\/\/example\.com\/a" target="_blank" rel="noopener nofollow ugc"/.test(wh) && !/javascript/.test(wh) && (wh.match(/<li>/g) || []).length === 1, wh);
   check('화면: 찾는 중·못 찾음·한도', /찾고 있어요/.test(HY.webH({ kind: 'web', wait: 1, t0: Date.now() }, es)) && /한도/.test(HY.webH({ kind: 'web', fail: 'webcap' }, es, u => u)) && /찾지 못했어요/.test(HY.webH({ kind: 'web', items: [] }, es, u => u)));
-  check('화면: 매물 질문이면 답 아래 웹 칸 부름', /HYB\.webWant\(t\)\) try \{ webKick\(t, r\.msgs\)/.test(html) && /action: 'webList'/.test(html));
+  check('화면: 매물 질문이면 답 아래 웹 칸 부름', /\.webWant\(t\)\) try \{ webKick\(t, r\.msgs\)/.test(html) && /action: 'webList'/.test(html));
   /* ⑥ v163 미래 비교 꼴(앞 대화 두 대상 '5년 뒤 어느 쪽이 더 오를까') — 회피 금지 <답 모양> */
   { const m = /const futQ = !cmpQ && (\/.*\/)\.test/.exec(gs), re = m ? eval(m[1]) : null;
     check('v163: 미래 비교 꼴 잡기', re && re.test('5년뒤 어느쪽이 더 많이 오를까?') && re.test('앞으로 어디가 더 오를까요') && !re.test('5년 뒤 집값 어때'));

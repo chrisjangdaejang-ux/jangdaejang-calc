@@ -162,11 +162,11 @@ const call = (a, E) => TL.run({ id: 'b', tool: 'budget_search', args: a }, E || 
   check('통계 순: 등록(sort value 허용)', TL.checkCall({ tool: 'budget_search', args: { deal: 'sale', max: 1000, region: '서울', sort: 'value' } }).ok);
   /* ⑩ 대표 12/17 13:07 '추천한 부동산을 누르면 그 부동산 개요로 바로' — 표 첫 칸 링크 */
   check('바로 가기: 통계 순 표에 단지 상세 주소', v1.tbl && Array.isArray(v1.tbl.hrefs) && v1.tbl.hrefs.length === v1.tbl.rows.length && v1.tbl.hrefs.every(h => /^mine\/\?/.test(h)), v1.tbl && v1.tbl.hrefs);
-  { const HY = require('../assets/assistant-hybrid.js'), es = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  { const HY = require('../assets/answer-render.js'), es = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     const h = HY.tblH({ head: ['단지', '전용'], rows: [['상계동 보람아파트', '69㎡'], ['나쁜 주소', '1']], hrefs: ['mine/?d=1', 'javascript:alert(1)'] }, es, u => '../' + u);
     check('바로 가기: 표 이름 칸이 링크(사이트 안 주소만)', /<a class="hy-tgo" href="\.\.\/mine\/\?d=1"[^>]*>상계동 보람아파트 ›<\/a>/.test(h) && !/javascript:/.test(h), h);
-    const hs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-hybrid.js'), 'utf8');
-    check('바로 가기: 답 카드로 주소 전달(msg.hy.tbl.hrefs)', /hrefs: Array\.isArray\(v\.tbl\.hrefs\)/.test(hs)); }
+    const hs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-v2.js'), 'utf8');   // v1 파일 삭제 — v2 는 도구 표를 통째로(hrefs 포함) 답 카드에
+    check('바로 가기: 답 카드로 주소 전달(v2 — 도구 표 통째로 msg.hy.tbl)', /msg\.hy\.tbl = Object\.assign\(\{\}, v\.tbl\)/.test(hs)); }
   { const bs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'asst-budget-search.js'), 'utf8');
     check('바로 가기: 전월세 표도 빈 주소로 덮지 않음', !/hrefs: top\.map\(\(\) => ''\)/.test(bs) && /jeonse\/\?k=\$\{K\.k\}&g=/.test(bs)); }
   check('서버: 규칙 54(추천 거절 금지·afford → budget_search value)', /'54\. 예산으로/.test(gs) && /sort value/.test(gs));

@@ -78,12 +78,9 @@ const check = (name, cond, info) => { if (cond) ok++; else { bad++; console.log(
   const gj = fs.readFileSync(path.join(ROOT, 'assets/guide.js'), 'utf8'), rj = fs.readFileSync(path.join(ROOT, 'tools/assistant-eval/run.js'), 'utf8');
   check('화면 guide.js·시험 run.js 둘 다 뉴스 다음에 흔한 질문 모듈', /asst-generic\.js\?v=\d+/.test(gj) && gj.indexOf('root.JDJ_AGEN.answer') > gj.indexOf("AN.topicOf(root.JDJ_ALEAD") && /AGEN\.answer\(t\)/.test(rj) && /asst-generic\.js\?v=\d+/.test(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8')));
   /* 20~30턴 실제 AI 시험(Actions 48557220706) — 짧은 답 '네'·'아니요' 빈 답 38건 · 소득·현금 되물음 반복 42건 */
-  const HY = require('../assets/assistant-hybrid.js');
+/* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
   const tb = [{ r: 'u', t: '무주택이고 현금 3억, 연봉 5천만이에요.' }, { r: 'b', t: '소득을 넣어 다시 계산해 볼까요?' }];
-  check("비서가 물은 뒤 '네'·'아니요'는 실제 AI 로(앞 질문 이어 받기)", HY.route('네', null, { live: true, turns: tb }) && HY.route('아니요', null, { live: true, turns: tb }));
-  check("물음 없이 '네'·인사: AI 켜짐이면 AI 가(engine #333), AI 꺼짐이면 규칙 경로", HY.route('네', null, { live: true, turns: [{ r: 'b', t: '계산했어요.' }] }) && HY.route('안녕하세요', null, { live: true, turns: tb }) && !HY.route('네', null, { live: false, turns: tb }));
-  check('계산 도구 질문에 이미 말한 조건 붙임(현금·연봉·무주택, 이번 말의 정정이 우선)', HY.addKnown('10억 아파트 대출 한도', '현금 4억으로 바꿔서 다시 계산해줘', { turns: tb }) === '10억 아파트 대출 한도 현금 4억 연봉 5천만 무주택');
-  check('이미 q 에 있는 조건은 겹쳐 붙이지 않음', HY.addKnown('현금 4억 연봉 6천 집값', '정정', { turns: tb }) === '현금 4억 연봉 6천 집값 무주택');
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
   /* 새 AI 상담 서버: 시험 토큰 끝 줄바꿈 때문에 시험 러너 요청이 거절 → 늘 구글로 전환되던 원인(12/11 진단 Actions 48618428774 — last 'net') */
   const wsrc = fs.readFileSync(path.join(ROOT, 'worker/src/index.js'), 'utf8'), wdp = fs.readFileSync(path.join(ROOT, '.github/workflows/worker-deploy.yml'), 'utf8');
   check('새 서버: 시험 토큰은 앞뒤 빈칸·줄바꿈 떼고 비교·동기화', /const testTok = env => String\(\(env && env\.AI_TEST_TOKEN\) \|\| ''\)\.trim\(\)/.test(wsrc) && (wsrc.match(/env\.AI_TEST_TOKEN/g) || []).length === 1);

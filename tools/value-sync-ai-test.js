@@ -4,7 +4,7 @@
    자료: tools/fixtures/danji-routing.json(공개 자료 일부) + 가상 신고 중 계약(지번 없음) */
 'use strict';
 const fs = require('fs'), path = require('path');
-const T = require('../assets/assistant-tools.js'), M = require('../assets/mine-core.js'), A = require('../assets/ask-core.js'), TL = require('../assets/trade-list.js'), HYB = require('../assets/assistant-hybrid.js');
+const T = require('../assets/assistant-tools.js'), M = require('../assets/mine-core.js'), A = require('../assets/ask-core.js'), TL = require('../assets/trade-list.js');
 const FX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'danji-routing.json'), 'utf8'));
 let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 500) : ''); } };
 (async () => {
@@ -31,16 +31,11 @@ let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console
   const rl = await T.TOOLS.region_lease.run({ kind: 'villa', region: '강남구', dong: '가동' }, E2);
   t(rl.ok && /2025\.11\.14~2026\.11\.13 계약/.test((rl.basis || [])[0] || '') && /매매 중간값 — .* — 3건/.test((rl.value.rows || [])[0] || ''), 'B·C: region_lease 1년 = 공개 자료 끝 2026.11.13부터(3건 — 11.10 계약 빠짐)', rl);
   /* 2차(12/27): 가정이 글 한 줄인 도구 결과에서 멈추지 않음(광주 북구 다가구 월세 → 'AI 연결이 원활하지 않아') */
-  let gf = null; try { gf = HYB._givenFrom([{ tool: 'region_lease', args: { kind: 'house' }, r: { ok: true, value: { head: 'x' }, assume: '임대 가능 비율 80% 가정' } }]); } catch (e) { gf = e; }
-  t(!(gf instanceof Error), '가정이 글 한 줄이어도 조건표 계산이 멈추지 않음', String(gf));
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
   /* 2차: 묻지 않은 거래 종류 표는 붙이지 않음(전세 질문에 매매 표) */
-  const at = await HYB._autoTrades([{ tool: 'area_trades', args: { kind: 'offi', region: '청주시 흥덕구' }, r: { ok: true, value: {} } }], { loadAux: async () => null, ix: { sgg: {} } }, 0, '청주 흥덕구 오피스텔 전세 시세');
-  t(at === null, "'오피스텔 전세' 질문에 매매 거래 표를 붙이지 않음", at);
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
   /* 12/26 재시험: 사용자가 지역을 말하지 않은 단지 이름('은마 74㎡ 시세')에 AI 가 붙인 지역은 빼고 부름(되묻기 → '확인하지 못했어요'로 끝나던 것) */
-  { const g1 = HYB.groundArgs('danji_find', { name: '은마', region: '강남구' }, ['은마 74㎡ 시세'], [], { G });
-    t(g1 && !g1.miss.length && g1.args.name === '은마' && !g1.args.region, "'은마 74㎡ 시세': AI 가 붙인 지역은 빼고 단지 찾기", g1);
-    const g2 = HYB.groundArgs('danji_find', { name: '은마', region: '강남구' }, ['강남 은마 74㎡ 시세'], [], { G });
-    t(g2 && !g2.miss.length && g2.args.region === '강남구', '사용자가 말한 지역은 그대로', g2); }
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
   /* 서버 규칙 */
   const srv = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
   t(/'57-1\. 화면과 같은 시세 한 값/.test(srv), '서버 규칙 57-1');

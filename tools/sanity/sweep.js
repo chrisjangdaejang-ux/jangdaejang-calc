@@ -9,7 +9,7 @@ const fs = require('fs'), path = require('path'), cp = require('child_process');
 const ROOT = path.join(__dirname, '..', '..');
 const NR = require(path.join(ROOT, 'assets', 'asst-nonres.js'));
 const AR = require(path.join(ROOT, 'assets', 'asst-rank.js'));
-const HY = require(path.join(ROOT, 'assets', 'assistant-hybrid.js'));
+const HY = require(path.join(ROOT, 'assets', 'answer-render.js'));   // 글 그리기(md)는 공용 answer-render.js(v1 파일 삭제)
 const SG = require('./grade.js'), G = require('./gen.js');
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

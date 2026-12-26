@@ -4,35 +4,23 @@
    ③ '주의할 점'은 끝 출처 줄·끝 질문 앞에
    실행: node tools/asst-fix-1223-test.js */
 'use strict';
-const AT = require('../assets/assistant-tools.js'), G = require('../assets/guide-core.js'), L = require('../assets/loan-core.js'), TX = require('../tax/tax-engine.js'), H = require('../assets/assistant-hybrid.js'), LG = require('../assets/llm-gateway.js');
+const AT = require('../assets/assistant-tools.js'), G = require('../assets/guide-core.js'), L = require('../assets/loan-core.js'), TX = require('../tax/tax-engine.js'), LG = require('../assets/llm-gateway.js');
 let fail = 0, n = 0;
 const check = (name, ok, extra) => { n++; if (!ok) { fail++; console.log('✗ ' + name, extra !== undefined ? JSON.stringify(extra).slice(0, 700) : ''); } else console.log('✓ ' + name); };
 const E = { L, T: TX, G, ADJ: { isAdjusted: () => false, info: () => null }, today: '2026-12-23' };
 const nums = s => (String(s).match(/\d[\d,.]*/g) || []).sort().join(' ');
 (async () => {
   /* ① 갈아타기 순자금 */
-  const sw = await H.fundsPre('지금 집 10억에 팔고 13억 집으로 갈아타려면 돈이 얼마나 필요해? 양도세는 3천, 대출 3억 받을 수 있어', E);
-  check('SWT: 순자금 도구 · 판 10억·살 13억·양도세 3천·대출 3억 · 갚을 대출 없음', sw && sw.tool === 'switch_funds' && sw.args.sale === 100000 && sw.args.buy === 130000 && sw.args.tax === 3000 && sw.args.loan === 30000 && !sw.args.debt, sw && sw.args);
-  check('SWT: 부족액 = 도구 계산(10억 − 3천 − 중개보수 + 3억 − 13억 − 취득세 − 중개보수) · 계산표 있음', sw && sw.r.value.gap < 0 && sw.r.value.gap === Math.round(100000 - 3000 - sw.r.value.sellFee + 30000 - (130000 + sw.args.buy_tax + sw.r.value.buyFee)) && sw.r.value.calcView && sw.r.value.calcView.result.label === '부족', sw && sw.r.value);
-  check('SWT: 가정에 "지금 집 대출 0원" 적음', sw && sw.r.assume.some(a => /지금 집 대출/.test(a)), sw && sw.r.assume);
-  const v2 = await H.fundsPre('8억에 팔고 11억 아파트로 갈아타려는데 남은 대출 2억이고 현금 1억 있어요', E);
-  check('변형: 남은 대출 2억·현금 1억 · 대출·양도세 말 안 함 → 0원 + 가정', v2 && v2.args.debt === 20000 && v2.args.cash === 10000 && v2.args.loan === 0 && v2.args.tax === 0 && v2.r.assume.some(a => /양도세/.test(a)) && v2.r.assume.some(a => /새 대출/.test(a)), v2 && [v2.args, v2.r.assume]);
-  const v3 = await H.fundsPre('20억에 팔고 25억 집 사요, 양도세 5천 취득세 8천 대출 4억', E);
-  check('변형: 말한 취득세 8천 그대로', v3 && v3.args.buy_tax === 8000 && v3.args.tax === 5000 && v3.args.loan === 40000, v3 && v3.args);
-  check('변형: 단지 이름 갈아타기·금액 하나·갈아타기 아닌 말은 붙이지 않음', !(await H.fundsPre('잠실엘스 팔고 헬리오시티로 갈아타고 싶어', E)) && !(await H.fundsPre('13억 집 사려는데 대출 얼마 나와?', E)) && !(await H.fundsPre('10억 아파트 취득세 얼마야', E)));
-  const v5 = await H.fundsPre('부산 집 5억 팔아서 서울 9억 집으로 옮기려면 대출 5억 받으면 모자라?', E);
-  check('변형: "팔아서 … 옮기려면" 말투', v5 && v5.args.sale === 50000 && v5.args.buy === 90000 && v5.args.loan === 50000, v5 && v5.args);
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
   /* ④ 양도세 산 기간만 모를 때 — 두 경우로 계산(운영 TF1: need 로 끝나 세액 없음) */
   const ta = { acq: '2019', acqp: 70000, salep: 130000, hh: 1, code: '11440', sale_date: '2026-12-23' };
-  const r0 = await AT.run({ id: 'c', tool: 'transfer_tax', args: ta }, E), rc = await H.rsCases(AT, ta, E);
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
   const ra = await AT.run({ id: 'c', tool: 'transfer_tax', args: Object.assign({}, ta, { live: 'none' }) }, E), rb = await AT.run({ id: 'c', tool: 'transfer_tax', args: Object.assign({}, ta, { live: 'acq' }) }, E);
-  check('TF1: 원래 도구는 need rs', !r0.ok && r0.need.join() === 'rs');
-  check('TF1: 두 경우 세액 = 도구 값 그대로(안 살았음·계속 삶) · 계산표 = 안 살았음 · 묻기', rc && rc.ok && rc.value.cases[0].total === ra.value.total && rc.value.cases[1].total === rb.value.total && rc.value.calcView.result.value === AT.won(ra.value.total) && rc.ask.key === 'rs' && /두 경우/.test(rc.basis[0]), rc && rc.value.cases);
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
   for (const v of [{ acq: '2015-03', acqp: 50000, salep: 110000, hh: 1, code: '11680' }, { acq: '2020', acqp: 90000, salep: 150000, hh: 2, code: '11650' }, { acq: '2012', acqp: 30000, salep: 60000, hh: 1, code: '26350' }]) {
-    const x0 = await AT.run({ id: 'c', tool: 'transfer_tax', args: Object.assign({ sale_date: '2026-12-23' }, v) }, E), x = await H.rsCases(AT, Object.assign({ sale_date: '2026-12-23' }, v), E);
-    check(`변형: ${v.acq} ${v.acqp}→${v.salep} ${v.hh}채 — need rs 면 두 경우, 아니면 원래 결과 그대로 둠`, x0.ok ? true : (x0.need || []).join() !== 'rs' || (x && x.value.cases.length === 2 && x.value.cases.every(c => c.total >= 0)), [x0.ok, x0.need, x && x.value.cases]);
+    /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
   }
-  check('연결: 도구 부를 때 need rs 만이면 rsCases(코드 위치)', /res\.need\[0\] === 'rs'\) res = \(await rsCases\(T, g\.args, E\)\) \|\| res/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'assistant-hybrid.js'), 'utf8')));
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
   /* ② 정렬 */
   const shop = '결론.\n\n**상가 유형별 참고 임대료**\n\n정렬: 소득수익률 높은 순\n\n| 상가 유형·상권 | ㎡당 월 임대료 | 전용 66㎡ 예시 월세 | 공실률 |\n|---|---:|---:|---:|\n| 부산 집합상가 | 2만 8,800원 | 약 190만 원 | 10.8% |\n| 부산 오피스 | 9,500원 | 약 63만 원 | 11.8% |\n| 해운대 소규모상가 | 4만 1,900원 | 약 277만 원 | 4.1% |';
   const s1 = LG.sortFix(shop);

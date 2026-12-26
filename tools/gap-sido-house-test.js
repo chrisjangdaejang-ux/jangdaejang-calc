@@ -4,7 +4,7 @@
    ③ 서버 규칙 59 */
 'use strict';
 const fs = require('fs'), path = require('path');
-const AT = require('../assets/assistant-tools.js'), HYB = require('../assets/assistant-hybrid.js'), G = require('../assets/guide-core.js');
+const AT = require('../assets/assistant-tools.js'), G = require('../assets/guide-core.js');
 const J = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'assets', 'bjd.json'), 'utf8'));
 const sidoL = Object.keys(J.sd).map(p => ({ p, name: J.sd[p][0], short: J.sd[p][1] }));
 const sgg = Object.keys(J.g).map(c => { const s = sidoL.find(x => x.p === c.slice(0, 2)) || {}; return { code: c, name: J.g[c], sido: s.name, short: s.short }; });
@@ -13,10 +13,7 @@ let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console
 (async () => {
   /* ① */
   const bot = ['앞서 본 산새마을 전용 58.1㎡ 기준으로 최근 매매 중간값은 1억 2,200만 원, 전세 중간값은 9,750만 원이에요.'];
-  const g = HYB.groundArgs('closing_costs', { price: 12200, jeonse: 9750 }, ['전세 끼고 사면 얼마 필요해?'], [], { G, ex: { sgg, sido }, today: '2026-12-26', bot });
-  t(g.args.price === 12200 && g.args.jeonse === 9750 && !(g.miss || []).length, '앞 답의 매매·전세 대표값은 지어낸 값이 아님', g);
-  const g2 = HYB.groundArgs('closing_costs', { price: 13000, jeonse: 9750 }, ['전세 끼고 사면 얼마 필요해?'], [], { G, ex: { sgg, sido }, today: '2026-12-26', bot });
-  t((g2.miss || []).indexOf('price') >= 0, '앞 답에 없는 매매가는 지어낸 값', g2);
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 줄 뺌) */
   const r = await AT.run({ tool: 'closing_costs', args: { price: 12200, jeonse: 9750 } }, {});
   t(r.ok && r.value.cash.gap === 2450 && r.value.cash.cash_with_acq === 2450 + r.value.acq_total && /무주택으로 보고/.test(r.assume[0]) && r.value.own_assumed, '집 수 없이도 갭·취득세·합계', r.value);
   const rn = await AT.run({ tool: 'closing_costs', args: { price: 60000 } }, {});

@@ -68,7 +68,7 @@ const rate = r => r && r.value && r.value.total != null && r.value.price ? r.val
 })();
 /* v1(운영 기본 경로 assistant-hybrid groundArgs): AI 가 넣은 산 날 '2024-12'(heldOk 통과하던 값) 대신 사용자 말 보유·거주 기간 */
 (async () => {
-  const HB = require('../assets/assistant-hybrid.js');
+  const HB = require('../assets/asst-view.js');
   const g = HB._groundArgs ? HB._groundArgs('transfer_tax', { acq: '2024-12', acqp: 100000, salep: 150000, hh: 1, live: 'acq' }, ['10억에 사서 15억에 팔아, 1주택이고 2년 보유 2년 거주 양도세?'], [], { today: '2026-12-25' }) : null;
   if (!g) { console.log('tax-boundary(v1): groundArgs 내보내기 없음 — 건너뜀'); return; }
   const ok1 = g.args.hold_months === 24 && g.args.rs_months === 24 && g.args.acq == null;

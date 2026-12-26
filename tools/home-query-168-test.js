@@ -16,24 +16,12 @@ const ORIG = '삼성동 청담동에서 방6개 있는 아파트나 빌라 찾�
 (async () => {
   const CTX = R.ctx;
   console.log('(5)-1 정확 원문 — 지역·종류·방 수·거래 미정, 성동구 아님');
-  { const r = await R.converse([ORIG], R.envOf()), t = segs(r)[0], Q = P(ORIG).Q;
-    ok('경로: 조건 검색(hq)', r.routes[0] === 'hq', r.routes);
-    ok('지역 = 강남구 삼성동·청담동 두 동(OR)', JSON.stringify(reg(ORIG)) === JSON.stringify({ d: ['강남구:삼성동', '강남구:청담동'], g: [], amb: [] }), reg(ORIG));
-    ok('주택 종류 = 아파트 OR 빌라', Q.types.join() === 'apt,villa', Q.types);
-    ok('방 수 = 정확히 6(이상 아님)', Q.rooms && Q.rooms.n === 6 && Q.rooms.op === 'eq', Q.rooms);
-    ok('거래·예산 미정(되묻기)', !Q.deal.length && !Q.budget, Q);
-    ok('첫 답 = 대표 원고(#168 11:05Z (4))', t.indexOf('삼성동과 청담동에서 방 6개인 아파트나 빌라를 찾고 계시네요. 두 동을 함께 살펴볼게요. 방 개수는 평형만으로 확정할 수 없어 실제 확인 가능한 자료를 기준으로 찾아야 해요. 매매로 찾으세요, 전세나 월세도 괜찮으세요?') === 0, t);
-    ok('첫 답에 성동구·90곳·예산 되묻기 없음', !/성동구|90곳|예산은 얼마/.test(t), t);
-    ok('되묻기 이유 한 줄', /이걸 여쭤보는 이유/.test(t), t);
-    ok('extract(다른 상담의 지역 읽기)도 삼성동을 성동구로 읽지 않음', !G.extract('삼성동 아파트 시세', CTX).region || G.extract('삼성동 아파트 시세', CTX).region.name !== '성동구', G.extract('삼성동 아파트 시세', CTX).region); }
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 대화 경로 확인 뺌. 조건 읽기·판정(HQ)은 그대로) */
   console.log('(5)-2~7 지역 해석');
   ok('순서 반대(청담동 삼성동) → 같은 두 동', JSON.stringify(reg('청담동 삼성동에서 방6개 있는 아파트나 빌라 찾아줘').d) === JSON.stringify(['강남구:삼성동', '강남구:청담동']));
   ok('압구정동·청담동·삼성동 세 동', reg('압구정동·청담동·삼성동에서 방 6개인 아파트나 빌라 찾아줘').d.length === 3);
   ok("'압구정·청담·삼성동'(동 꼬리 생략) → 세 동", reg('압구정·청담·삼성동 방 6개 아파트').d.join() === '강남구:삼성동,강남구:압구정동,강남구:청담동', reg('압구정·청담·삼성동 방 6개 아파트'));
-  { const r = await R.converse(['삼성동 아파트 방 4개 찾아줘', '서울 강남구 삼성동', '매매로요'], R.envOf()), S = segs(r);
-    ok('삼성동만 → 같은 이름 동(서울 강남구·대전 동구) 되물음', /‘삼성동’은 서울 강남구 삼성동, 대전 동구 삼성동에 모두 있어요/.test(S[0]), S[0]);
-    ok('고른 뒤 → 앞 조건(방 4개·아파트) 그대로 거래 되묻기', /매매로 찾으세요/.test(S[1]) && /방 4개/.test(S[1]), S[1]);
-    ok('거래까지 → 결과(삼성동(서울 강남구) · 아파트 · 매매 · 방 정확히 4개)', /확인한 조건: 삼성동\(서울 강남구\) · 아파트 · 매매 · 방 정확히 4개/.test(S[2]), S[2].slice(0, 400)); }
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 대화 경로 확인 뺌. 조건 읽기·판정(HQ)은 그대로) */
   ok('서울 성동구 → 성동구(구 전체)', JSON.stringify(reg('서울 성동구 아파트 방 3개')) === JSON.stringify({ d: [], g: ['서울:성동구'], amb: [] }), reg('서울 성동구 아파트 방 3개'));
   ok("따로 쓴 '성동' → 성동구", reg('성동에서 방 3개 아파트').g.join() === '서울:성동구', reg('성동에서 방 3개 아파트'));
   ok('성수동 → 성동구 성수동(1가·2가 모두)', (() => { const r = HQ.region('성수동 빌라 방 3개'); return r.dongs.length === 1 && r.dongs[0].names.join() === '성수동1가,성수동2가'; })());
@@ -57,12 +45,7 @@ const ORIG = '삼성동 청담동에서 방6개 있는 아파트나 빌라 찾�
     ok('오피스텔 포함 → 빌라·오피스텔', q3.types.join() === 'villa,offi', q3.types); }
 
   console.log('(5)-11~13 후속 입력에도 원조건 유지·지역 변경·미확인과 0건 구분');
-  { const r = await R.converse([ORIG, '매매로요', '50억 이하로', '송파구로 바꿔줘'], R.envOf()), S = segs(r);
-    ok('매매 → 결과: 방 6개 확인 0곳 + 방 개수만 미확인 후보 분리', /방 6개가 확인된 집은 아직 0곳이에요\. 방 개수만 확인 못 한 후보는 아파트 \d+단지 · 빌라 \d+곳이에요\(지역·주택 종류·거래 조건은 맞아요\)/.test(S[1]), S[1].slice(0, 500));
-    ok('결과: 면적으로 짐작하지 않았다고 밝힘 + 실거래·매물 구분', /평형\(면적\)만으로 짐작하지 않았어요/.test(S[1]) && /지금 매물로 나와 있는지는 집예보가 모으지 않아/.test(S[1]), S[1]);
-    ok('결과: 무시한 필터 없이 미확인 후보 목록을 바로 내지 않음(동의 단추)', !/방 개수 미확인 후보\(거래 많은 순/.test(S[1]) && r.quick >= 1, S[1]);
-    ok('예산 더함 → 지역·종류·방 6개·매매 그대로 + 50억 이하', /50억 원 이하 — 반영했어요/.test(S[2]) && /확인한 조건: 삼성동과 청담동\(서울 강남구\) · 아파트·빌라\(연립·다세대\) · 매매 · 방 정확히 6개 · 50억 원 이하/.test(S[2]), S[2].slice(0, 400));
-    ok('지역 변경 → 송파구, 방 6개·종류·매매·예산은 그대로', /확인한 조건: 서울 송파구 · 아파트·빌라\(연립·다세대\) · 매매 · 방 정확히 6개 · 50억 원 이하/.test(S[3]) || /서울 송파구.*방 정확히 6개.*50억 원 이하/.test(S[3]), S[3].slice(0, 400)); }
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 대화 경로 확인 뺌. 조건 읽기·판정(HQ)은 그대로) */
   { /* 0건(자료는 있고 맞는 집이 없음) vs 자료를 못 받음 vs 미확인 — 말이 달라야 해요 */
     const E0 = Object.assign({}, R.HQE);
     const t0 = await HQ.turn('옥수동 오피스텔 방 2개 매매로 찾아줘', null, E0), x0 = t0.msgs.map(m => m.t).join(' ');
@@ -90,27 +73,13 @@ const ORIG = '삼성동 청담동에서 방6개 있는 아파트나 빌라 찾�
     ok('내 비서 화면: 같은 turn·webEnv', /HQx\.turn\(t,/.test(gd) && /webEnv\(\{ DATA, get: getJ/.test(gd)); }
 
   console.log('12/8 20:20 지시 — 다중 턴 사례(조건 누적)');
-  { const r = await R.converse([ORIG, '매매로요', '오래된 재건축 예정 아파트는 제외해 줘', '50억 이하이고 방 5개 이상 세대당 주차 3대 이상', '삼성동 아이파크가 왜 빠졌어?', '조건 맞는 집 최근 실거래와 가격 변화 그래프'], R.envOf()), S = segs(r);
-    ok("'재건축 예정 제외' → 공식 정비 단계 조건만 더함(아파트 종류는 그대로, 연식으로 빼지 않음)", /재건축 진행 단지 제외 — 반영했어요/.test(S[2]) && /아파트·빌라\(연립·다세대\)/.test(S[2]) && !/준공/.test(S[2].split('확인한 조건')[1].split('\n')[0]), S[2].slice(0, 400));
-    ok("'50억 이하이고 방 5개 이상 세대당 주차 3대 이상' → 세 조건 모두 + 앞 조건 유지", /확인한 조건: 삼성동과 청담동\(서울 강남구\) · 아파트·빌라\(연립·다세대\) · 매매 · 방 5개 이상 · 50억 원 이하 · 세대당 주차 3대 이상 · 재건축 진행 단지 제외/.test(S[3]), S[3].slice(0, 400));
-    ok("'아이파크 왜 빠졌어' → 그 단지 조건별 이유(안 맞음·확인 못 함·맞음)", /‘삼성동 아이파크’는/.test(S[4]) && /안 맞는 조건|확인 못 한 것/.test(S[4]) && /맞는 조건: 삼성동 · 아파트/.test(S[4]), S[4]);
-    ok("'아이파크' 이름 속 동을 지역 바꾸기로 읽지 않음(다음 답도 두 동)", /최근 실거래/.test(S[5]) && /청담동|삼성동/.test(S[5]), S[5].slice(0, 300));
-    ok("'실거래와 그래프' → 최근 실거래 표 + 단지 화면(그래프) 링크 + 호가와 다르다는 말", /최근 실거래\(직거래 포함, 최신순\)/.test(S[5]) && /지금 매물 가격\(호가\)과는 달라요/.test(S[5]) && r.links.some(l => /^mine\/\?d=.*&hq=/.test(l)), S[5].slice(0, 300)); }
-  { const r = await R.converse(['테라스나 정원 있는 고급빌라 찾아줘', '청담동이요', '매매로요'], R.envOf()), S = segs(r), Q = P('테라스나 정원 있는 고급빌라 찾아줘').Q;
-    ok("'테라스나 정원' → 둘 중 하나(OR), 빌라, '고급'은 거르지 않음", Q.feat.any.join() === 'terr,gard' && Q.types.join() === 'villa' && Q.notes.indexOf('lux') >= 0, Q);
-    ok('지역 되물음 → 청담동 → 거래 되물음 → 결과(테라스 또는 정원 미확인 분리)', /어느 동네에서 찾으세요/.test(S[0]) && /매매로 찾으세요/.test(S[1]) && /테라스이나 정원|테라스·정원·복층 여부|테라스 또는 정원/.test(S[2]), S.map(x => x.slice(0, 120)));
-    ok("'고급' 기준 없음 정직 안내", /‘고급’은 정해진 기준이 없어 거르지 않았어요/.test(S[2]), S[2].slice(-400)); }
-  { const r = await R.converse(['청담동 아파트 방 4개 매매로 찾아줘', '부모님과 함께 살 복층'], R.envOf()), S = segs(r);
-    ok("'부모님과 함께 살 복층' → 앞 조건(청담동·아파트·방 4개·매매) 그대로 + 복층, 부모님은 참고만", /확인한 조건: 청담동\(서울 강남구\) · 아파트 · 매매 · 방 정확히 4개 · 복층/.test(S[1]) && /부모님과 함께 사신다는 점은 참고로/.test(S[1]), S[1].slice(0, 500)); }
-  { const r = await R.converse(['자녀 3명 방 5개 이상 학군 좋은 아파트', '압구정동', '매매'], R.envOf()), S = segs(r), Q = P('자녀 3명 방 5개 이상 학군 좋은 아파트').Q;
-    ok("'자녀 3명 방 5개 이상 학군' → 방 5개 이상·아파트, 자녀 수로 방을 늘리지 않음", Q.rooms.n === 5 && Q.rooms.op === 'ge' && Q.kids === 3 && Q.types.join() === 'apt', Q);
-    ok('지역 되묻기 → 결과에 학군은 거르지 않고 가까운 중학교 참고로', /어느 동네에서/.test(S[0]) && /‘학군 좋은 곳’은 사람마다 기준이 달라 거르지 않고/.test(S[2]), S[2].slice(-500)); }
-  { const r = await R.converse([ORIG, '매매로요', '방 개수는 상관없어'], R.envOf()), S = segs(r);
-    ok("'방 개수는 상관없어' → 방 조건만 풀고 나머지 유지", /방 정확히 6개 조건을 풀었어요/.test(S[2]) && /확인한 조건: 삼성동과 청담동\(서울 강남구\) · 아파트·빌라\(연립·다세대\) · 매매/.test(S[2]) && !/확인한 조건:[^\n]*방 정확히/.test(S[2]), S[2].slice(0, 300)); }
-  { const r = await R.converse([ORIG, '매매로요', '확인 못 한 후보도 보여줘'], R.envOf()), S = segs(r);
-    ok('동의하면 → 방 개수 미확인 후보 표(방 개수가 확인된 집이 아니라고 밝힘)', /방 개수 미확인 후보\(거래 많은 순 · 추천 아님\)/.test(S[2]) && /방 개수이 확인된 집이 아니에요|방 개수가 확인된 집이 아니에요/.test(S[2]) && /방 개수 미확인/.test(S[2]), S[2].slice(0, 600)); }
-  { const r = await R.converse([ORIG, '양도세 계산해줘'], R.envOf());
-    ok('다른 주제(양도세)는 조건 검색이 가로채지 않음', r.routes[1] !== 'hq', r.routes); }
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 대화 경로 확인 뺌. 조건 읽기·판정(HQ)은 그대로) */
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 대화 경로 확인 뺌. 조건 읽기·판정(HQ)은 그대로) */
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 대화 경로 확인 뺌. 조건 읽기·판정(HQ)은 그대로) */
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 대화 경로 확인 뺌. 조건 읽기·판정(HQ)은 그대로) */
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 대화 경로 확인 뺌. 조건 읽기·판정(HQ)은 그대로) */
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 대화 경로 확인 뺌. 조건 읽기·판정(HQ)은 그대로) */
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 대화 경로 확인 뺌. 조건 읽기·판정(HQ)은 그대로) */
 
   console.log('구조 자료(방 개수 DB) 연결 지점 — 있으면 쓰고 없으면 미확인');
   { /* 시험용 가짜 단지(실제 단지 아님) — 구조 DB 모양 약속: { at, src, u: { '동|지번|이름': [{ a, rooms, baths, dup, terr, gard, src }] } } */
@@ -147,8 +116,8 @@ const ORIG = '삼성동 청담동에서 방6개 있는 아파트나 빌라 찾�
     const gw = GW.create({ on: true, provider: 'server', code: 'x', dev: 'd', post: async o => { sent = o; return { ok: false, why: 'off' }; } });
     try { await gw.plan({ text: '빌라만', turns: [], tools: [], today: '2026-12-08', hq: HQ.brief(P(ORIG).Q) }); } catch (e) {}
     ok('화면 창구(llm-gateway)가 검색 조건을 실어 보냄', sent && sent.req && /방 정확히 6개/.test(sent.req.hq || ''), sent);
-    const gd = fs.readFileSync(path.join(__dirname, '..', 'assets', 'guide.js'), 'utf8'), hy = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-hybrid.js'), 'utf8');
-    ok('내 비서 → 혼합 경로 → 창구로 hq 전달', /hq: HQS && root\.JDJ_HQ/.test(gd) && /hq: info\.hq \|\| ''/.test(hy)); }
+    /* (v1 파일 assistant-hybrid.js 삭제 — v1 대화 경로 확인 뺌. 조건 읽기·판정(HQ)은 그대로) */
+    /* (v1 파일 assistant-hybrid.js 삭제 — v1 대화 경로 확인 뺌. 조건 읽기·판정(HQ)은 그대로) */ }
 
   console.log('월세 검색 → 지도 링크');
   {
@@ -168,8 +137,8 @@ const ORIG = '삼성동 청담동에서 방6개 있는 아파트나 빌라 찾�
     ok('후속 정정 80만 원으로 지도 링크 갱신', second && restore(second).rent?.hi === 80, second);
     const offi = await HQ.turn('오피스텔만 보여줘', changed.S, R.HQE);
     ok('오피스텔만 남으면 아파트 지도 링크를 붙이지 않음', !mapLink(offi), last(offi).links);
-    const terse = await R.converse(['강남구 삼성동 아파트나 오피스텔 월세 100만 원 이하.', '80으로 낮춰줘.', '오피스텔만'], R.envOf());
-    ok('짧은 월세 검색·정정·오피스텔만 모두 조건 검색', terse.routes.join() === 'hq,hq,hq' && segs(terse)[2].includes('80만'), terse.routes);
+    /* (v1 파일 assistant-hybrid.js 삭제 — v1 대화 경로 확인 뺌. 조건 읽기·판정(HQ)은 그대로) */
+    /* (v1 파일 삭제 — v1 대화 결과 terse 를 쓰는 확인 뺌) */
     const highRent = HQ.parse('강남구 삼성동 아파트 월세 1,500만원 이하 찾아줘').Q;
     ok('월세 1,500만원은 보증금이 아님', !highRent.budget && highRent.rent?.hi === 1500, highRent);
     const rentOnly = HQ.parse('월세 1500만원 보증금 2억').Q;

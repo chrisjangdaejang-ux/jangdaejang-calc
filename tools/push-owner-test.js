@@ -11,7 +11,7 @@ const OM=require('../assets/owner-msg.js');
 const REPO='chrisjangdaejang-ux/jangdaejang-calc';
 const DATA='https://chrisjangdaejang-ux.github.io/jangdaejang-data/data/brief/';
 const SITE='https://chrisjangdaejang-ux.github.io/jangdaejang-calc/';
-const files=['assistant/index.html','sw.js','assets/assistant-core.js','assets/assistant-hybrid.js','assets/guide.js','assets/owner-msg.js','assistant/owner-msg.json'];
+const files=['assistant/index.html','sw.js','assets/assistant-core.js','assets/guide.js','assets/owner-msg.js','assistant/owner-msg.json'];
 function deploymentOK(main, build){return !!(main&&/^[a-f0-9]{40}$/.test(main.sha||'')&&build&&build.status==='built'&&build.commit===main.sha);}
 async function verifyDeployment(getJson,getText) {
   const [main,build]=await Promise.all([getJson('commits/main'),getJson('pages/builds/latest')]);

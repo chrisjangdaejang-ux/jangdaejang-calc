@@ -1,6 +1,6 @@
 /* #440 UI-only: actual shared renderer, no AI/server or tax accuracy claims. */
 const assert = require('node:assert/strict');
-const H = require('../assets/assistant-hybrid.js');
+const H = Object.assign({}, require('../assets/answer-render.js'), require('../assets/asst-view.js'));
 const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const opts = {esc, href:x=>x, row:1};
 let count=0;
@@ -41,7 +41,7 @@ assert(!/<details\b|설명 더 보기/.test(proposal));
 for (const label of uses) assert(proposal.includes(label), '개발 대안이 사라짐 ' + label);
 assert(proposal.includes('어느 쪽에서 차량이 진입하나요?'));
 assert(proposal.indexOf(uses[0]) < proposal.indexOf(uses.at(-1))); count++;
-assert(H.AI_SELF && typeof H.calcViewsOf === 'function', '기존 AI 도구 사용 및 계산 표시 기능 모두 유지'); count++;
+assert(typeof H.calcViewsOf === 'function', '계산 표시 기능 유지(v1 AI_SELF 는 v1 파일과 함께 삭제)'); count++;
 
 console.log('PASS '+count+'/'+count+' common renderer cases (not live AI or production deployment)');
 

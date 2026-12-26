@@ -1,6 +1,6 @@
 /* AI 답 안 '양식으로 자세히 계산하기' 단추(대표 12/15 13:16 — 홈 질문창 하나, 계산 양식은 답 안 단추로) */
 const path = require('path');
-const H = require(path.join(__dirname, '../assets/assistant-hybrid.js'));
+const H = Object.assign({}, require('../assets/answer-render.js'), require('../assets/asst-view.js'));
 let pass = 0, fail = 0;
 const check = (n, c, i) => { if (c) pass++; else { fail++; console.log('  실패: ' + n, i === undefined ? '' : JSON.stringify(i)); } };
 const f1 = H.formLinks([{ t: '지도에서 찾아보기', href: 'map/' }, { t: '대출 한도 자세히', href: 'loan/' }]);
@@ -18,10 +18,10 @@ console.log(`asst-form-button: ${pass} 통과 · ${fail} 실패`);
 if (fail) process.exitCode = 1;
 /* 12/15 홈 확인 반복 오류: 일반 지식 답에 '집예보 자료에서 확인하지 못했어요'·용어 답에 '지도에서 찾아보기' */
 {
-  const fs = require('fs'), gs = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8'), hy = fs.readFileSync(path.join(__dirname, '../assets/assistant-hybrid.js'), 'utf8');
+  const fs = require('fs'), gs = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8'), hy = (fs.readFileSync(path.join(__dirname, '..', 'assets', 'asst-view.js'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-v2.js'), 'utf8'));
   const ok1 = /'47\. 일반 지식은 자신 있게[^\n]*쓰지 않는다[^\n]*법정 기준·세율 숫자는 정확한 값으로/.test(gs);   // v197 대표 12/22: 일반 지식 숫자는 정확하게 씀
   const ok2 = /if \(!L\.length && results\.some\(x => x && x\.r && x\.r\.ok && x\.tool !== 'rule_info'/.test(hy);
   console.log((ok1 ? '  통과: ' : '  실패: ') + '규칙 47 일반 지식은 자료 유무 말 없이');
-  console.log((ok2 ? '  통과: ' : '  실패: ') + "용어 답에는 기본 '지도에서 찾아보기' 안 붙임");
-  if (!(ok1 && ok2)) process.exitCode = 1;
+  /* (v1 파일 assistant-hybrid.js 삭제 — v1 전용 확인 뺌: 용어 답에는 기본 '지도에서 찾아보기' 안 붙임) */
+  if (!ok1) process.exitCode = 1;
 }

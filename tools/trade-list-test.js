@@ -5,7 +5,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path'), fs = require('node:fs'), vm = require('node:vm');
 const L = require('../assets/trade-list.js');
-const HY = require('../assets/assistant-hybrid.js');
+const HY = require('../assets/asst-view.js');
 const AT = require('../assets/assistant-tools.js');
 const AD = require('../assets/asst-data-tools.js');
 let n = 0; const fails = [];
@@ -182,13 +182,13 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
   const files = { 'offi/11680': offi, 'house/11680': house, 'comm/11680': comm, 'presale/11680': presale, 'price/11680': apt, 'villa/h/11680': villaH, 'villa/11680': villaB };
   const loaded = []; const E = { ix, loadAux: async p => { loaded.push(p); return files[p] || null; } };
   await check('자동 덧붙임: 거래량(오피스텔 강남구) → 오피스텔 표 · 청약 답이면 안 붙임 · 토지면 안 붙임', async () => {
-    const tt = await HY._autoTrades([{ tool: 'trade_volume', args: { kind: 'off', region: '강남구' }, r: { ok: true } }], E);
+    const tt = await HY.autoTrades([{ tool: 'trade_volume', args: { kind: 'off', region: '강남구' }, r: { ok: true } }], E);
     assert(tt && tt.length === 2); assert(tt[1].cap.includes('오피스텔')); assert.equal(tt[1].rows.length, 4); assert(loaded.includes('offi/11680'));
-    assert.equal(await HY._autoTrades([{ tool: 'trade_volume', args: { kind: 'off', region: '강남구' }, r: { ok: true } }, { tool: 'cy_scores', args: {}, r: { ok: true } }], E), null);
-    assert.equal(await HY._autoTrades([{ tool: 'trade_volume', args: { kind: 'land', region: '강남구' }, r: { ok: true } }], E), null);
-    assert.equal(await HY._autoTrades([{ tool: 'trade_volume', args: { kind: 'off', region: '서울' }, r: { ok: true } }], E), null);   // 시·도 전체는 안 붙임
-    const b = await HY._autoTrades([{ tool: 'nonres_rank', args: { kind: 'building', region: '강남구' }, r: { ok: true } }], E); assert.equal(b[1].head[5], '대지 3.3㎡당');
-    const h = await HY._autoTrades([{ tool: 'nonres_rank', args: { kind: 'house', region: '강남구', dong: '역삼동' }, r: { ok: true } }], E); assert(h[1].rows.every(x => x[1].includes('역삼동')));
+    assert.equal(await HY.autoTrades([{ tool: 'trade_volume', args: { kind: 'off', region: '강남구' }, r: { ok: true } }, { tool: 'cy_scores', args: {}, r: { ok: true } }], E), null);
+    assert.equal(await HY.autoTrades([{ tool: 'trade_volume', args: { kind: 'land', region: '강남구' }, r: { ok: true } }], E), null);
+    assert.equal(await HY.autoTrades([{ tool: 'trade_volume', args: { kind: 'off', region: '서울' }, r: { ok: true } }], E), null);   // 시·도 전체는 안 붙임
+    const b = await HY.autoTrades([{ tool: 'nonres_rank', args: { kind: 'building', region: '강남구' }, r: { ok: true } }], E); assert.equal(b[1].head[5], '대지 3.3㎡당');
+    const h = await HY.autoTrades([{ tool: 'nonres_rank', args: { kind: 'house', region: '강남구', dong: '역삼동' }, r: { ok: true } }], E); assert(h[1].rows.every(x => x[1].includes('역삼동')));
   });
   await check('단지 시세(recent_trades): 같은 평형 최근 5건·기간별 표·전체 목록 주소(같은 단지·평형 면적)', async () => {
     const M = require('../assets/mine-core.js'), A = require('../assets/ask-core.js');
