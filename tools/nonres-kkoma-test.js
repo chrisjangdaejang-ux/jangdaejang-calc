@@ -67,6 +67,17 @@ const amts = R => R.rows.map(r => r.amt);
 { const R = NR.rank(docs, { kind: 'building', metric: 'hi', n: 10, regionName: '서울 중구', pMin: 200000, pMax: 1000000 });
   t(!/투자/.test(R.head) && !R.lines.some(l => /현황: /.test(l)), "가격 높은 순은 '투자' 이름·현황 없이 그대로"); }
 
+/* ⑥ 정렬 = 표시 기준 칸(평가 #798 '비교정렬' · g01-2 '대지 3.3㎡당 높은 순'인데 6,838→16,349→10,792): 전체를 정렬한 뒤 자르고, 번호 1부터 */
+{ const mono = (v, asc) => v.every((x, i) => !i || (asc ? v[i - 1] <= x : v[i - 1] >= x));
+  [['hi', r => r.amt, 0], ['lo', r => r.amt, 1], ['pp', r => r.ppy, 0], ['pplo', r => r.ppy, 1]].forEach(([m, f, asc]) => [[0, 0], [200000, 1000000], [300000, 700000]].forEach(([mn, mx]) => {
+    const R = NR.rank(docs, { kind: 'building', metric: m, n: 10, regionName: '서울 중구', pMin: mn, pMax: mx });
+    if (R.near) return;   // 좁은 가격대(±20% 안)만 가까운 순 — 제목도 그렇게(위 ③)
+    t(mono(R.rows.map(f), asc), `${m} ${mn}~${mx}: 표시 칸 순서대로`, R.rows.map(f));
+    t(R.lines.every((l, i) => l.indexOf(`${i + 1}. `) === 0), `${m}: 번호 1부터`, R.lines.map(l => l.slice(0, 3))); })); }
+{ const A = NR.rank(docs, { kind: 'building', metric: 'hi', n: 3, regionName: '서울 중구' }), B = NR.rank(docs, { kind: 'building', metric: 'hi', n: 3, off: 3, regionName: '서울 중구' }), C = NR.rank(docs, { kind: 'building', metric: 'hi', n: 6, regionName: '서울 중구' });
+  t(JSON.stringify(A.rows.concat(B.rows).map(r => r.k)) === JSON.stringify(C.rows.map(r => r.k)), '두 쪽(1~3·4~6) = 한 번에 6개');
+  t(/^\(4위부터\)/.test(B.head) && B.lines[0].indexOf('4. ') === 0, '두 번째 쪽은 제목에 4위부터·번호 4부터', B.head); }
+
 /* 도구: kkoma y · 사용자 금액 우선 · 표 정렬 이름 */
 (async () => {
   const ix = { sgg: { '11140': { sido: '서울특별시', name: '중구' } }, sido: [{ id: 's00', name: '서울특별시', short: '서울' }], months: ['202611'] };

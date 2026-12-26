@@ -284,7 +284,7 @@
   }
   /** docs: [{ code, name(구 이름), doc }] · o: { kind, metric hi|pp|lo, n, off, dong, jimok } → { rows, lines, head, basis, asOf, total, note } */
   function rank(docs, o) {
-    const kind = KINDS[o.kind] ? o.kind : 'building', K = KINDS[kind], metric = /^(hi|pp|lo)$/.test(o.metric || '') || (o.metric === 'value' && kind === 'building') ? o.metric : 'hi', n = Math.max(1, Math.min(10, o.n || 5)), off = Math.max(0, o.off || 0);
+    const kind = KINDS[o.kind] ? o.kind : 'building', K = KINDS[kind], metric = /^(hi|pp|lo|pplo)$/.test(o.metric || '') || (o.metric === 'value' && kind === 'building') ? o.metric : 'hi', n = Math.max(1, Math.min(10, o.n || 5)), off = Math.max(0, o.off || 0);
     /* 마지막 달: 자료의 to(없으면 — 빌라 구 파일 — 가장 늦은 계약일의 달). 빌라 1년 창이 꺼져 2024년 거래가 1위로 나오던 것(12/12 실제 화면 시험) */
     const to = docs.map(x => String((x.doc || {}).to || '')).filter(Boolean).sort().pop() || docs.map(x => ((x.doc || {}).b || []).map(b => String(b.dt || '').slice(0, 6)).sort().pop() || '').filter(Boolean).sort().pop() || '';
     const P = o.period ? periodRange(o.period, to) : null;   // 물어본 기간(없으면 최근 1년)
@@ -317,16 +317,16 @@
       o.stations.forEach(q => { if (!Array.isArray(q) || !(+q[1]) || !(+q[2])) return; const m = Math.hypot((r.xy[0] - q[1]) * 88200, (r.xy[1] - q[2]) * 111000); if (!b || m < b.m) b = { n: String(q[0]), m, line: q[3] || '' }; });
       if (b && b.m <= 2000) r.st = b; });
     if (metric === 'value') reviewFacts(rows, o);   // 투자 검토 후보: 줄마다 객관적 현황(r.why)
-    const key = metric === 'value' ? (r => r.ppy > 0 ? 1e9 - r.ppy : 0) : kind === 'rent' ? (r => metric === 'pp' ? (r.rent || 0) : metric === 'lo' ? (r.vac != null ? 100 - r.vac : 0) : (r.incY != null ? 1000 + r.incY : r.incQ != null ? 500 + r.incQ : r.rent ? r.rent / 1000 : 0)) : kind === 'land' ? (r => r.med) : metric === 'pp' ? (r => r.ppy) : (r => r.amt);
-    rows = rows.filter(r => key(r) > 0).sort((a, b) => metric === 'lo' ? key(a) - key(b) : key(b) - key(a));
+    const key = metric === 'value' ? (r => r.ppy > 0 ? 1e9 - r.ppy : 0) : kind === 'rent' ? (r => metric === 'pp' ? (r.rent || 0) : metric === 'lo' ? (r.vac != null ? 100 - r.vac : 0) : (r.incY != null ? 1000 + r.incY : r.incQ != null ? 500 + r.incQ : r.rent ? r.rent / 1000 : 0)) : kind === 'land' ? (r => r.med) : metric === 'pp' || metric === 'pplo' ? (r => r.ppy) : (r => r.amt);   // 표시 기준과 같은 칸으로 정렬(총액 = amt · 3.3㎡당 = ppy)
+    rows = rows.filter(r => key(r) > 0).sort((a, b) => metric === 'lo' || metric === 'pplo' ? key(a) - key(b) : key(b) - key(a));   // 전체 후보를 정렬한 뒤 자름(아래 pick)
     /* '비슷한 가격'(가운데 값에 가까운 순)은 좁은 가격대(상한 ≤ 하한 × 1.5 — 앞 금액 ±20%)나 o.near 일 때만. '20억~100억 순위'는 넓은 범위 안 높은 순(운영 v2 12/26 — 4위 65억이 1위 60억보다 큰데 '높은 순' 표시) */
     const near = metric !== 'value' && (o.near || (o.pMin && o.pMax && o.pMax <= o.pMin * 1.5)) && kind !== 'land' && kind !== 'rent';   // 가격대가 양쪽 다 있으면 '비슷한 가격' — 가운데 값에 가까운 순
     if (near) { const mid = (o.pMin + o.pMax) / 2; rows.sort((a, b) => Math.abs(a.amt - mid) - Math.abs(b.amt - mid)); }
     const pick = rows.slice(off, off + n);
     const place = (o.regionName || '') + (o.dong ? ' ' + String(o.dong).split(',').join('·') : '') + (o.pMin || o.pMax ? ` ${o.pMin ? won(o.pMin) : ''}~${o.pMax ? won(o.pMax) : ''}` : '');
-    const what = metric === 'value' ? '투자 검토 후보(대지 3.3㎡당 낮은 순)' : near ? '가격대 가운데에 가까운' : metric === 'lo' ? '낮은' : metric === 'pp' ? `${K.unit} 가격 높은` : kind === 'land' ? '3.3㎡당 가격 높은' : '거래가 높은';
+    const what = metric === 'value' ? '투자 검토 후보(대지 3.3㎡당 낮은 순)' : near ? '가격대 가운데에 가까운' : metric === 'lo' ? '거래가 낮은' : metric === 'pplo' ? `${K.unit} 가격 낮은` : metric === 'pp' ? `${K.unit} 가격 높은` : kind === 'land' ? '3.3㎡당 가격 높은' : '거래가 높은';
     const pl = P && kind !== 'land' && kind !== 'rent' && kind !== 'jeonse' ? P.label + ' ' : '';
-    const head = kind === 'land' ? `${place} 땅(${jimok}) 3.3㎡당 가격 ${metric === 'lo' ? '낮은' : '높은'} 동 ${pick.length}곳` : `${place} ${pl}${o.gMax && kind === 'building' ? `꼬마빌딩(연면적 ${num(o.gMax)}㎡ 미만) ` : ''}${K.t} ${what} 거래 ${pick.length}건`;
+    const head = kind === 'land' ? `${place} 땅(${jimok}) 3.3㎡당 가격 ${metric === 'lo' ? '낮은' : '높은'} 동 ${pick.length}곳` : `${off ? `(${off + 1}위부터) ` : ''}${place} ${pl}${o.gMax && kind === 'building' ? `꼬마빌딩(연면적 ${num(o.gMax)}㎡ 미만) ` : ''}${K.t} ${what} 거래 ${pick.length}건`;
     let lines, basis, asOf;
     if (kind === 'rent') {
       const h2 = `${place} 상권 ${metric === 'pp' ? '임대료 높은' : metric === 'lo' ? '공실률 낮은' : '임대수익률(소득수익률) 높은'} 곳 ${pick.length}곳`;
