@@ -77,5 +77,6 @@ check('성적표 최근 실거래 = 최신 자료(unitStats last — 시세 파�
   check('내 집 1년 범위 = 실거래(bandRecent 12개월 lo~hi) — 월별 시세 범위 문구 없음', /P\.bandRecent\(u0, 12, units\)/.test(mn) && !/월별 시세 범위/.test(mn), true);
   const r = P.bandRecent(['99999', '가나동', '가나아파트', '84㎡대', 84.5, 4, [], '', '1', 0, [], [[20261120, 84.5, 3, 120000, 0, 0], [20260922, 84.5, 5, 110000, 0, 0]]], 3, []);
   check('bandRecent 최저·최고가', r && [r.lo, r.hi], [110000, 120000]); }
+check('지도 통계 층 요약: 사이트 사본을 먼저(공개 data 404 요청 막기)', /MLF\(JB\.SITE \+ 'assets\/map-layers\.json'\)\)\.then\(x => x && x\.g \? Object\.assign\(x, \{ copy: true \}\) : Promise\.resolve\(MLF\(JB\.DATA/.test(fs.readFileSync(path.join(__dirname, '../assets/map-stats.js'), 'utf8')), true);
 console.log(`band-recent: ${n - fail}/${n} 통과`);
 process.exit(fail ? 1 : 0);
