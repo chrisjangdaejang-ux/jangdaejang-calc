@@ -55,10 +55,8 @@ python3 judge.py round.json judge.json   # 판정 표
 - **AI 글만**: 화면이 답 아래 자동으로 붙이는 표·카드는 '근거·모순' 검사에서 빼고 AI가 쓴 글만 봐요.
 - **사람 판정**: 애매한 실패는 사람이 읽고 human_r2v2.json 에 정답/오답/보류를 적고 실패 표의 '사람 판정' 칸에 보여 줘요.
 
-## 원문(재현용) — raw/
-- round1all·v1round1·r2_v2·r2_v1 .json.gz: 턴마다 답 원문(화면 글 전체), 서버 요청 본문(도구 호출 인자·도구 결과 원문 포함, mode), 화면 trace(도구·비용).
-- truth_r2.json.gz: 정답 도구 호출과 결과 원문. scr_r2.json.gz: 내 집·매물 가격 확인 화면 원문.
-- 3회차부터 run.py 가 서버 응답 원문(resps)과 시작 시각·main SHA·Pages SHA(.meta.json)·대화별 끝난 시각도 저장해요.
+## 원문(재현용)
+- 답·서버 응답·화면 원문은 실지번이 섞여 저장소에 두지 않고 평가 담당 작업 폴더에만 보관해요(아래 '원문은 저장소 밖에'). 정답 truth_r3.json 은 지번을 가려 저장소에 둬요.
 
 ## 실행 예(2회차)
 ```
@@ -74,10 +72,10 @@ HUMAN=human_r2v2.json TRUTH=truth_r2.json python3 report.py j2v2.json round2-v2-
 - `python3 gen3.py` → cases_r3.json = 2회차 301턴 + ChatGPT QX-1226(#612 06:07Z) A 187턴(17개 시·도 × T1~T11) + B 85턴(17대화 × 5턴) = **573턴**.
 - 정답 바꿈(메인 결정 12/26): 상가·통건물 시세 = 거래 목록 **최근 3개월 가운데값(3개월 5건 미만이면 최근 1년)** · 상가 '적당해' = 매물 가격 확인과 같은 **price_check(comm)** 의 비교 기준(3.3㎡당 또는 총액)과 차이 %.
 - QX 는 ChatGPT 가 기대값을 따로 확정하기 전이라 숫자 정답 없이 경로·지역(읍·면·동 이름)·조건(가장 최근 질문 금액)·근거·모순·3.3㎡당·음성·앞 목록 문맥으로만 판정해요.
-- 정답: raw/truth_r3.json.gz 를 풀어 truth_r3.json 으로.
+- 정답: truth_r3.json(지번 가림) — 새로 내려면 `CASES=cases_r3.json TRUTH=truth_r3.json node truth2.js` 뒤 `python3 mask.py truth_r3.json`.
 
 ```
-cd tools/v2eval && gunzip -kf raw/truth_r3.json.gz && mv raw/truth_r3.json .   # 또는 CASES=cases_r3.json TRUTH=truth_r3.json node truth2.js
+cd tools/v2eval   # truth_r3.json 은 저장소에 있음(지번 가림) · 새로: CASES=cases_r3.json TRUTH=truth_r3.json node truth2.js && python3 mask.py truth_r3.json
 python3 screens.py scr_r3.json p                               # 내 집·매물 가격 확인 화면 원문(단지 17곳)
 V2=1 python3 run.py cases_r3.json r3_v2.json 5 &               # 운영 ?v2=1 (meta·서버 응답·시각 저장)
 V2=0 python3 run.py cases_r3.json r3_v1.json 5 &               # 같은 묶음 v1
