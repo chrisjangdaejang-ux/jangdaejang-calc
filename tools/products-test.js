@@ -75,7 +75,7 @@ check('동네 파트너: 월 기본 요금', +(dc.match(/base: (\d+)/) || [])[1]
 /* ③ 결제 단추가 있는 화면은 모두 상품 안내 한 곳을 씀 */
 const PAY_RX = /결제하기|결제하고|충전하기|카드 등록하기|파트너 신청하기|requestPayment|requestBillingAuth/;
 const SKIP = { 'assets/billing.js': '카드 등록 창 여는 공용 도우미', 'assets/dongne.js': '공용 도우미', 'assets/back.js': '화면 이름표', 'assets/config.js': '설명 주석', 'assets/products.js': '상품 안내 한 곳',
-  'premium/fail/index.html': '결제 실패 안내 — 다시 결제는 상품 안내로', 'dongne/terms/index.html': '약관 본문' };
+  'premium/fail/index.html': '결제 실패 안내 — 다시 결제는 상품 안내로', 'dongne/terms/index.html': '약관 본문', 'move/terms/index.html': '약관 본문(1건 결제 단추 이름 안내)', 'refund/index.html': '환불 정책 본문(1건 결제 단추 이름 안내)' };
 const files = [];
 (function walk(d, rel) {
   for (const f of fs.readdirSync(d, { withFileTypes: true })) {
