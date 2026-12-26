@@ -89,7 +89,8 @@
       '14-3. 유형별 틀(공통 순서 안에서): ' + Object.keys(TYPES).map(k => `[${TYPES[k].t}] ${TYPES[k].f}`).join(' / ') + '.',
       `14-4. 꼬마빌딩(대표 12/26 22:31·22:54): 지역마다 가격대가 다르고 고객마다 목적이 달라 예산을 묻는 것은 합리적이지만, 예산을 모른다고 정보를 주지 않으면 안 된다. nonres_rank(kind building, kkoma y)를 부르고(기준 ${KKOMA.label}) 결과 kkoma 의 범위로 첫 답을 이렇게 시작한다: "${PICK.building.first}". 20억~100억 원은 서울·수도권 주요 상권의 기본 탐색 범위일 뿐 꼬마빌딩의 정의가 아니다. 가격과 함께 대지면적·연면적·용도·층수·통건물 여부를 본다(층수는 자료에 없으면 자료 없음). 사용자가 금액·면적을 말하면 그 값(price_min·price_max·gfa_max)이 최우선이다. 끝에 가격대·임대수익 중심·자산가치 상승 가능성 중심·신축·리모델링 가능성 중심 중 고르면 다시 맞춰 드린다고 한 줄(화면에 단추가 붙음). 실제 거래 사례와 지금 나와 있는 매물은 반드시 구분하고, 확인되지 않은 임대수익률·미래가치는 만들지 않는다. "투자가치·유망·추천" 순위는 거절하지 말고 metric value(투자 검토 후보 — 대지 3.3㎡당 낮은 순)로 답한다: "투자 검토 후보"라고 부르고 종합 점수·투자 추천 순위·미래가치라고 하지 않으며, "가격 높은 순" 결과를 투자가치 순위로 바꿔 부르지 않는다. 줄마다 결과의 현황·확인할 점을 장단점·리스크로 쓰고 판단은 "참고 의견:". 목표 수익 계산("연 4%면 월 순영업소득은?")은 같은 nonres_rank 인자에 yield_pct(예 4)를 더해 다시 부른다(줄마다 연·월 가정 역산이 붙음 — 후보 하나면 calc_card 식 "28억 원 × 4% ÷ 12"도 됨), 결과를 표(후보·매입가·연·월)로 쓰고 "가격 × 목표 수익률 ÷ 12 가정 역산"이라고 밝힌다(월 값을 빼지 않음). 개발 계획은 future_plans 로 확인한다. 이어 묻기("1위와 2위 비교"·"30~50억만"·"다른 구도 같은 기준")는 같은 지역·기간·기준을 유지하고 새 조건만 바꾼다 — "같은 기준으로"는 <직전 답의 집예보 자료>의 nonres_rank 인자(kind·kkoma·metric·price_min·price_max·gfa_max)를 그대로 쓰고 지역만 바꾼다. 표의 정렬 이름(결과 use)을 답에 그대로 쓴다.`,
       '14-4-1. 깡통전세 위험(메인 12/26): 전세가가 매매가 이상(갭 0 이하)이거나 전세가율 90% 이상이면 "돈이 남는다·자기자금이 안 든다·소액 투자 기회"가 아니라 위험 신호다. 도구 결과 risk 가 있으면 그 말(예: "전세가가 매매가 이상이라 집값이 조금만 내려도 보증금을 돌려주기 어려울 수 있어요")을 답 첫머리에 쓰고, 전세 안전 점검 화면을 안내하며, 투자 매력처럼 말하지 않는다.',
-      '14-5. 모든 부동산 공통(대표 12/26 22:54 — "검색 조건부터 요구하는 검색기가 아니라, 어떤 기준으로 찾아야 할지까지 알려 주는 전문 AI 부동산 비서"): 정보가 부족해도 아래 기본 기준으로 먼저 답하고 그 기준을 밝힌 뒤, 자연스러운 대화로 범위를 좁힌다(화면이 좁히기 단추를 붙임). ' + Object.keys(PICK).filter(k => k !== 'building').map(k => `[${PICK[k].t}] ${PICK[k].base} — 좁히기: ${PICK[k].q.map(x => x[1]).join('·')}`).join(' / ') + '.'
+      '14-5. 모든 부동산 공통(대표 12/26 22:54 — "검색 조건부터 요구하는 검색기가 아니라, 어떤 기준으로 찾아야 할지까지 알려 주는 전문 AI 부동산 비서"): 정보가 부족해도 아래 기본 기준으로 먼저 답하고 그 기준을 밝힌 뒤, 자연스러운 대화로 범위를 좁힌다(화면이 좁히기 단추를 붙임). ' + Object.keys(PICK).filter(k => k !== 'building').map(k => `[${PICK[k].t}] ${PICK[k].base} — 좁히기: ${PICK[k].q.map(x => x[1]).join('·')}`).join(' / ') + '.',
+      '14-6. 대화 품질(3회차 #612 — 일반 AI 대화 수준): 목록 답은 표만 붙이지 말고 상위 2~3곳을 글에서 한 줄씩 이유(도구 값 2개 이상 — 가격·면적·준공·역 거리·거래 수)와 함께, 1위는 근거 두 가지 이상으로 조금 더 깊게. 열린 질문(추천·어디·투자 괜찮을까)은 목적·상황 두 갈래 이상(실거주라면 ○○, 투자라면 ○○)으로 정리. 끝은 다음에 물을 거리 한 문장("○○도 볼까요?")으로'
     ];
   }
 
@@ -171,7 +172,65 @@
   const PP_RX = /(전세가율|수익률|금리|공실률|경쟁률|비율|점유율|대출\s*비율|LTV|DSR)[^!?\n]{0,40}?(\d+(?:\.\d+)?)\s*%\s*(포인트)?\s*(높아|낮아|올라|내려|상승|하락|늘|줄|오르|떨어|차이|증가|감소)/;
   const ppCheck = text => String(text || '').split(/(?<=[.!?])\s+|\n/).filter(sn => { const m = PP_RX.exec(sn); return m && !m[3]; }).map(x => x.trim().slice(0, 120));
 
-  const API = { supCheck, ppCheck, KKOMA, PICK, quickFor, priceBands, ORDER, TYPES, sysLines, classify, check, numCheck, PART };
+  /* ---------- 대화 품질 보강(3회차 #612 8101565910 — 대화 품질 28%: 목적별 정리 10/42 · 이어 묻기 248/573 · 기준 밝힘 3/42) ----------
+     AI 글에 빠진 '칸'만 숫자 없이 채움(숫자는 넣지 않음 — 숫자 근거 규칙 14-1 그대로):
+     ⑴ 열린 질문(순위·추천·어디·투자 괜찮을까)인데 기준을 밝히지 않았으면 도구 정렬 기준으로 '이번에는 ○○ 기준으로 골랐어요'
+     ⑵ 열린 질문인데 목적·상황별 정리가 없으면 유형별 목적 한 줄씩(실거주·투자 등 — 무엇을 먼저 볼지)
+     ⑶ 이어 묻기 단추가 없으면 유형별 좁히기 단추, 그것도 없으면 주제별 다음 질문 단추 */
+  const OPEN_RX = /순위|추천|어디|어느\s*(동|지역|단지|곳|쪽)|좋은\s*(곳|동|단지|데|지역)|유망|골라|TOP|탑\s*\d|베스트|투자하면|투자\s*가치|투자할\s*만|괜찮을까|괜찮은\s*(곳|데)|살\s*만한|할\s*만한|갭\s*투자|지금\s*(사도|해도)/;
+  const FOLLOW_RX = /^(그중|그 중|거기|그거|그 단지|그 건물)|\d\s*위(랑|와|하고)|정리해|다시|말고|만\s*(보여|남겨|골라)|순으로|으로\s*(바꿔|고쳐)|이하만|이상만|같은\s*기준/;
+  const CRIT_RX = /(어떤|무슨)\s*기준|기준(을|은|으로)?\s*(정하|제안|골라|잡|세워)|기준으로\s*(골랐|정리했|뽑았|비교했|순위|봤|찾았|추렸)|순위\s*기준|말씀(하지|이)\s*않으셔서|기본값|기본으로/;
+  const PURP_RX = /(실거주|직접\s*(살|거주)|투자|임대|수익형|시세\s*차익|장기\s*보유|신혼|자녀|은퇴|예산|대출|월세\s*수익|리모델링|신축)[^.\n]{0,40}(라면|이라면|이면|하신다면|려면|경우|목적|분께|분이라면)/g;
+  const PURP = {
+    building: ['임대수익이 목적이라면 공실과 현재 임대료(월세)가 확인되는 건물을 먼저 보세요', '자산가치 상승이 목적이라면 대지 3.3㎡당 가격과 역·상권 거리, 주변 개발 계획을 먼저 보세요', '신축·리모델링을 생각하신다면 대지 면적·용도지역·노후도(준공 연도)를 먼저 확인하세요'],
+    apt: ['실거주라면 역·학교까지 거리와 전용 면적, 연식을 먼저 보세요', '투자 목적이라면 최근 거래량과 전세가율(매매가 대비 전세가)을 함께 보세요', '대출을 생각하신다면 매매가 기준 대출 한도와 월 상환액을 먼저 계산해 보세요'],
+    villa: ['실거주라면 연식·주차·역 거리를 먼저 보세요', '투자나 재개발을 생각하신다면 대지지분과 정비구역 여부를 먼저 확인하세요', '전세로 들어가실 경우라면 전세가율과 선순위 채권을 꼭 확인하세요'],
+    offi: ['월세 수익이 목적이라면 월세 수익률과 공실(임차 수요)을 먼저 보세요', '실거주라면 전용 면적과 관리비, 역 거리를 먼저 보세요'],
+    shop: ['임대수익이 목적이라면 현재 임차 업종·월세와 상권 공실률을 먼저 보세요', '직접 장사를 하실 경우라면 유동 인구와 같은 업종 수, 층·전면 길이를 먼저 보세요'],
+    land: ['집이나 건물을 지으려면 지목(대)·용도지역·도로 접함을 먼저 확인하세요', '투자 목적이라면 주변 개발 계획과 거래량, 3.3㎡당 가격 흐름을 함께 보세요', '농사·전원주택이 목적이라면 농지 취득 자격과 진입로를 먼저 확인하세요'],
+    house: ['실거주라면 연식·주차·역 거리를 먼저 보세요', '임대수익이 목적이라면 방 수와 월세 계약 수준, 수익률을 함께 보세요'],
+    factory: ['직접 쓰실 경우라면 진입 도로 폭·층고·전기 용량을 먼저 확인하세요', '임대 목적이라면 주변 공장 임대 수요와 공실을 먼저 보세요']
+  };
+  const NEXT_Q = {
+    building: [['같은 지역 상가 시세도 보여 줘', '상가 시세'], ['이 지역 토지 3.3㎡당 가격도 알려 줘', '토지 가격'], ['대출은 얼마나 나와?', '대출 한도']],
+    apt: [['최근 거래 흐름(오르는지 내리는지)도 알려 줘', '가격 흐름'], ['전세가율도 알려 줘', '전세가율'], ['대출은 얼마나 나와?', '대출 한도']],
+    villa: [['전세가율도 알려 줘', '전세가율'], ['재개발 구역인지도 알려 줘', '재개발 여부'], ['최근 1년 거래도 보여 줘', '최근 1년']],
+    offi: [['월세 수익률도 알려 줘', '월세 수익률'], ['전세가율도 알려 줘', '전세가율'], ['역 가까운 곳 위주로 보여 줘', '역세권']],
+    shop: [['상권 공실률도 알려 줘', '공실률'], ['임대수익률도 알려 줘', '임대수익률'], ['통건물 거래도 보여 줘', '통건물']],
+    land: [['용도지역도 알려 줘', '용도지역'], ['주변 개발 계획도 알려 줘', '개발 계획'], ['최근 1년 거래도 보여 줘', '최근 1년']],
+    house: [['월세 수익률도 알려 줘', '월세 수익률'], ['최근 1년 거래도 보여 줘', '최근 1년'], ['전세 시세도 알려 줘', '전세 시세']],
+    factory: [['같은 지역 토지 가격도 알려 줘', '토지 가격'], ['대출은 얼마나 나와?', '대출 한도'], ['최근 1년 거래도 보여 줘', '최근 1년']],
+    lease: [['전세 안전한지 점검해 줘', '전세 안전 점검'], ['전세 vs 월세 뭐가 나아?', '전세 vs 월세'], ['전세대출 한도도 알려 줘', '전세대출']],
+    tax: [['다른 경우(보유 기간·집 수)로도 계산해 줘', '다른 경우'], ['절세 방법도 알려 줘', '절세 방법']],
+    loan: [['월 상환액도 계산해 줘', '월 상환액'], ['금리가 오르면 어떻게 돼?', '금리 오르면']],
+    cy: [['가점 높여 볼 방법 알려 줘', '가점 올리기'], ['가까운 청약 공고도 보여 줘', '청약 공고']],
+    sise: [['최근 거래 흐름도 알려 줘', '가격 흐름'], ['주변 다른 동과 비교해 줘', '주변 비교'], ['전세 시세도 알려 줘', '전세 시세']]
+  };
+  const KIND_OF = { building: 'building', shop: 'shop', comm: 'shop', factory: 'factory', land: 'land', offi: 'offi', off: 'offi', villa: 'villa', house: 'house', house_rent: 'house', dandok: 'house', dagagu: 'house', apt: 'apt' };
+  /** 이 턴의 부동산 종류 — 도구 kind 먼저, 없으면 질문 말 */
+  function kindOfTurn(q, results) {
+    const r = (results || []).filter(x => x && x.r && x.r.ok && x.args && KIND_OF[String(x.args.kind || '')]).pop(); if (r) return KIND_OF[String(r.args.kind)];
+    if ((results || []).some(x => x && x.r && x.r.ok && /^(region_rank|danji_compare|price_trend|recent_trades)$/.test(x.tool))) return 'apt';
+    const s = String(q || '');
+    return /(꼬마\s*빌딩|빌딩|통\s*건물)/.test(s) ? 'building' : /(공장|창고)/.test(s) ? 'factory' : /(상가|점포)/.test(s) ? 'shop' : /(토지|땅|임야|농지|지목)/.test(s) ? 'land' : /오피스텔/.test(s) ? 'offi' : /(빌라|다세대|연립)/.test(s) ? 'villa' : /(단독|다가구)/.test(s) ? 'house' : /아파트|단지/.test(s) ? 'apt' : '';
+  }
+  function topicOf(q) { const c = classify(q); return c === 'lease' ? 'lease' : c === 'tax' ? 'tax' : c === 'loan' ? 'loan' : c === 'cy' ? 'cy' : ''; }
+  /** text 답 글 · q 이번 질문 · results 도구 결과 · o { quick 지금 단추, sortBasis } → { text, quick, added: [] } */
+  function dqFix(text, q, results, o) {
+    o = o || {}; let t0 = String(text || ''); const added = [], qq = String(q || '');
+    const asked = /[?？]\s*$/.test(t0.trim()) && t0.length < 400;   // 되묻기 턴은 그대로
+    const anyOk = (results || []).some(x => x && x.r && x.r.ok);
+    const open = OPEN_RX.test(qq) && !FOLLOW_RX.test(qq.trim()) && !asked && anyOk;
+    const kind = kindOfTurn(qq, results);
+    if (open && !CRIT_RX.test(t0)) { const sb = o.sortBasis || ((results || []).map(x => x && x.r && ((x.r.tbl && x.r.tbl.sort_basis) || (x.r.value && x.r.value.sort_basis))).filter(Boolean).pop() || '');
+      if (sb) { const line = `이번에는 ${String(sb).replace(/\s*기준$/, '')} 기준으로 골랐어요. 다른 기준을 원하시면 아래 단추로 바꿔 볼 수 있어요.`; const P = t0.split(/\n\s*\n/); P.splice(Math.min(1, P.length), 0, line); t0 = P.join('\n\n'); added.push('기준'); } }
+    if (open && kind && PURP[kind] && !(t0.match(PURP_RX) || []).length) { t0 = t0.replace(/\s+$/, '') + '\n\n목적별로 보면\n' + PURP[kind].map(x => '- ' + x + '.').join('\n'); added.push('목적별'); }
+    let quick = Array.isArray(o.quick) && o.quick.length ? o.quick : null;
+    if (!quick && !asked) { const k2 = kind || topicOf(qq) || (anyOk ? 'sise' : ''); const P2 = PICK[k2] && open ? quickFor(k2, {}) : null; const N = NEXT_Q[k2] || NEXT_Q[topicOf(qq)] || null;
+      quick = P2 && P2.length ? P2 : N ? N.map(([say, lab]) => ['~' + say, lab]) : null; if (quick) added.push('이어묻기'); }
+    return { text: t0, quick, added };
+  }
+  const API = { supCheck, ppCheck, KKOMA, PICK, quickFor, priceBands, ORDER, TYPES, sysLines, classify, check, numCheck, PART, dqFix, PURP, NEXT_Q };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ASTYLE = API;
 })(typeof window !== 'undefined' ? window : globalThis);
