@@ -250,6 +250,14 @@
     const fbNote = (why, text) => { const again = !/^(budget|limit|pubcap|pubday|day|dev|testday|betacap|stop|nocode|code|consent|nokey|nolive|off)$/.test(String(why));
       return { who: 'bot', t: (again ? 'AI 연결이 잠시 원활하지 않아 AI 답을 받지 못했어요.' : '지금은 AI 사용 한도에 닿아 AI 답을 드릴 수 없어요.') + ' 아래는 AI 답이 아니라 집예보 기본 계산으로 먼저 찾은 안내예요.' + (again ? ' [다시 시도]를 누르면 같은 질문을 AI에 다시 보내요.' : ''),
         quick: again ? [['^ai:' + String(text || '').slice(0, 300), '다시 시도']] : undefined, outage: String(why), v2fb: 1 }; };
+    const MAN_KEYS = { exp: 1, deposit: 1, dep: 1, rent: 1, jeonse: 1, price: 1, price_min: 1, price_max: 1, min: 1, max: 1, salep: 1, acqp: 1, cash: 1, income: 1, debt: 1, loan: 1, sale: 1, buy: 1 };
+    function argFix(name, args, spec, uSents) {
+      Object.keys(args).forEach(k => { const sp = spec[k]; if (!sp || typeof args[k] !== 'number') return; if (!(sp.type === 'money' || (sp.type === 'int' && MAN_KEYS[k]))) return;
+        const v = args[k]; if (v >= 1e7 && v % 1e4 === 0) args[k] = v / 1e4; });
+      if (spec.exp) { const G0 = root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null);
+        const sn = (uSents || []).find(x => /(필요\s*경비|경비)/.test(x) && /\d|[일이삼사오육칠팔구십백천]\s*(억|천|만)/.test(x));
+        if (sn && G0 && G0.moneys) { const fx = G0.spokenFix ? G0.spokenFix(sn).text : sn, i = fx.search(/(필요\s*경비|경비)/), ms = G0.moneys(fx).filter(m => m.i >= i - 20);
+          const m = ms.sort((a, b) => Math.abs(a.i - i) - Math.abs(b.i - i))[0]; if (m && m.v > 0 && m.v < 1e7) { args.exp = m.v; delete args.exp_unknown; } } } }
     async function handle(text, hst, info) {
       info = info || {};
       const t = mask(String(text || '').trim()); if (!t) return null;
@@ -320,6 +328,10 @@
         if (name === 'transfer_tax') { const TX = HOLD_RS([t].concat(uAll.slice().reverse()));
           if (TX.hold != null) { args.hold_months = TX.hold; delete args.acq; }
           if (TX.rs != null) { args.rs_months = TX.rs; delete args.live; } }
+        /* 공용 인자 검증(대표 12/26 '도구 인자는 공용 검증 함수 하나로' · #333 HOLD P0 '토지 필요경비 1천→2천 정정해도 카드 세액 불변'):
+           ① 원 단위로 넣은 금액(10,000,000 = 1천만 원)은 만 원 단위로 — 그대로 두면 도구 범위 검사에서 빠져 필요경비 0원으로 계산되던 것
+           ② 사용자가 말한 필요경비는 가장 최근 말의 값 그대로(AI 가 빼거나 앞 값으로 두면 사용자 말로) */
+        argFix(name, args, T.TOOLS[name].args || {}, uSents);
         /* 앞 후보의 평형 이어 쓰기(12/25 점검 #654-7 '거기 최근 실거래 보여줘' → 후보 59㎡ 가 84㎡ 로 바뀜): 이번 말에 면적·평형을 말하지 않았으면 후보 표의 전용면적으로 */
         if (name === 'recent_trades' && args.danji && typeof args.danji.apt === 'string' && !/(\d+\s*(㎡|m2|제곱|평)|평형|소형|대형|중형)/.test(t)) {
           const c0 = CANDS.get(String(args.danji.apt).trim()); if (c0 && !c0.dup && c0.area > 0) args.area = Math.round(c0.area);
