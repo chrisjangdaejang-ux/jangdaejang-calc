@@ -14465,12 +14465,17 @@ function landVwCall(kind, pnu, rows, page, year, withPnu) {
 function landParcel(p) {
   const pnu = String((p || {}).pnu || '').replace(/\D/g, '');
   if (pnu.length !== 19) return { ok: false, err: 'pnu' };
-  const C = CacheService.getScriptCache(), ck = 'lp1_' + pnu, hit = C.get(ck);
+  const C = CacheService.getScriptCache(), ck = 'lp2_' + pnu, hit = C.get(ck);   // lp2: 공시지가 연도별 합침(12/26) — 예전 6시간 캐시(lp1)는 안 씀
   if (hit) { try { return JSON.parse(hit); } catch (e) {} }
   const r = { ok: true, v: 83 };
   ['feat', 'price', 'use', 'own', 'house'].forEach(k => {   // v113 대표 12/12 07:02 '우리 저장 자료로 답' — 공시지가·개별주택가격·토지특성은 집예보가 모아 둔 자료 먼저, 없을 때만 브이월드
     const s = (k === 'price' || k === 'house' || k === 'feat') ? landStored(k, pnu) : null;
     r[k] = s || landVwCall(k, pnu);
+    /* 대표 12/26 22:33 서울시청 '개별공시지가 변화가 2026년 한 해만' — 저장 자료는 올해 값 한 줄뿐이라, 공시지가는 브이월드 연도별 값도 받아 합침(없는 해만 채움) */
+    if (k === 'price' && s && s.ok && (s.rows || []).length < 2) {
+      const v = landVwCall('price', pnu);
+      if (v && v.ok && (v.rows || []).length) { const have = {}; s.rows.forEach(x => { have[String(x.stdrYear)] = 1; }); r.price = { ok: true, stored: true, total: s.rows.length, rows: s.rows.concat(v.rows.filter(x => !have[String(x.stdrYear)])) }; }
+    }
   });   // v109 house = 개별주택가격(단독·다가구 — 아파트·땅은 빈 목록)
   if (r.house && r.house.ok) r.house.rows.sort((a, b) => String(a.stdrYear).localeCompare(String(b.stdrYear)));
   if (r.feat.ok === false && r.feat.why === 'no_key') return { ok: false, err: 'no_key' };
@@ -14536,7 +14541,7 @@ function landTidy(r) {
   if (r.feat && r.feat.ok) { const f = byYear(r.feat.rows, x => x).pop(); if (f) o.feat = { year: f.stdrYear, lp: +f.pblntfPclnd || null, area: f.lndpclAr, jimok: f.lndcgrCodeNm, zone: [f.prposArea1Nm, f.prposArea2Nm].filter(Boolean).join(', '), use: f.ladUseSittnNm, height: f.tpgrphHgCodeNm, shape: f.tpgrphFrmCodeNm, road: f.roadSideCodeNm }; }
   if (r.price && r.price.ok) o.price = byYear(r.price.rows, x => [x.stdrYear, +x.pblntfPclnd || null]).filter(x => x[1]).slice(-10);
   if (r.house && r.house.ok) o.house = byYear(r.house.rows, x => [x.stdrYear, +x.housePc || null, +x.buldAllTotAr || null, +x.ladRegstrAr || null]).filter(x => x[1]).slice(-10);
-  if (r.use && r.use.ok) { const m = {}; (r.use.rows || []).forEach(x => { const k = x.prposAreaDstrcCode || x.prposAreaDstrcCodeNm; if (k && !m[k]) m[k] = [x.prposAreaDstrcCodeNm, x.cnflcAtNm || '']; }); o.rules = Object.keys(m).map(k => m[k]).slice(0, 30); }
+  if (r.use && r.use.ok) { const m = {}; (r.use.rows || []).forEach(x => { const k = x.prposAreaDstrcCode || x.prposAreaDstrcCodeNm; if (k && !m[k]) m[k] = [x.prposAreaDstrcCodeNm, x.cnflcAtNm || '', x.prposAreaDstrcCode || '']; }); o.rules = Object.keys(m).map(k => m[k]).slice(0, 60); }   // 3번째 = 용도지역지구 코드(필지 화면 토지이용계획확인서 칸 법령 구분, 12/26)
   if (r.own && r.own.ok) o.own = { kind: r.own.kind, co: r.own.co };
   ['feat', 'price', 'use', 'house'].forEach(k => { if (r[k] && r[k].ok === false) (o.miss = o.miss || []).push(k); });
   return o;
