@@ -1432,10 +1432,11 @@
     if (!c || typeof c !== 'object' || typeof c.tool !== 'string') return { ok: false, why: 'shape' };
     const T = TOOLS[c.tool]; if (!T || !Object.prototype.hasOwnProperty.call(TOOLS, c.tool)) return { ok: false, why: 'tool', tool: String(c.tool).slice(0, 40) };
     const args = {}, bad = [];
-    for (const [k, v0] of Object.entries(c.args || {})) { if (!T.args[k]) continue; if (v0 == null) continue; const v = normArg(T.args[k], v0); if (v === undefined) continue; if (argOk(T.args[k], v)) args[k] = v; else bad.push(k); }
+    const adj = [];   // 범위 끝으로 맞춘 칸(clamp)·버린 칸(soft) — 결과에 밝힘(메인 12/27 '말없이 기간을 바꾸면 안 돼요')
+    for (const [k, v0] of Object.entries(c.args || {})) { if (!T.args[k]) continue; if (v0 == null) continue; const v = normArg(T.args[k], v0); if (v === undefined) { if (T.args[k].soft) adj.push({ k, from: v0, to: null }); continue; } if (v !== v0 && T.args[k].type === 'int' && T.args[k].clamp && typeof v0 === 'number') adj.push({ k, from: v0, to: v }); if (argOk(T.args[k], v)) args[k] = v; else bad.push(k); }
     const miss = Object.keys(T.args).filter(k => T.args[k].req && args[k] == null);
     if (bad.length || miss.length) return { ok: false, why: 'args', bad, miss, tool: c.tool };
-    return { ok: true, call: { id: String(c.id || c.tool).slice(0, 20), tool: c.tool, args } };
+    return { ok: true, call: { id: String(c.id || c.tool).slice(0, 20), tool: c.tool, args }, adj };
   }
   /** 생활권·신도시 이름(guide-core PLACE_ALIAS — '상무지구'·'판교'·'위례')을 법정동으로(대표 12/26 '광주 상무지구 상가 시세' 0건 — 실거래 신고는 법정동 기준).
       region·dong 에 생활권 이름이 있으면: 한 시·군·구·한 동이면 그 법정동으로 바꿔 조회하고 결과에 place_note · 여러 곳에 걸치면 후보를 보여 주고 물음(need dong).
@@ -1507,6 +1508,10 @@
         const k = r.need[0], w = WHY_T[k] ? '이걸 여쭤보는 이유: ' + WHY_T[k] : G && G.whyAsk ? G.whyAsk(k, {}, null) : '';
         if (w) r.ask = Object.assign({ key: k }, r.ask || {}, { why: w });
       }
+      /* 바꾼 인자 밝히기: 'months 24 → 12' 처럼 도구 범위 끝으로 맞췄으면 답 글에 바뀐 기간·값을 쓰게 */
+      if (r && typeof r === 'object' && ck.adj && ck.adj.length) { const LAB = { months: m => `${m}개월`, n: m => `${m}곳`, limit: m => `${m}곳` }, say = ck.adj.map(x => x.to == null ? `'${x.k}: ${x.from}' 조건은 이 자료에 없는 값이라 빼고 계산했어요` : `요청하신 ${(LAB[x.k] || String)(x.from)} 대신 이 자료의 최대인 ${(LAB[x.k] || String)(x.to)} 기준으로 계산했어요`).join(' · ');
+        r.arg_adjusted = { say, items: ck.adj, use: '답 글에 이 바뀐 조건(실제 기간·날짜 범위)을 꼭 밝히세요 — 말없이 기간을 바꾼 것처럼 쓰지 않기' + (ck.call.tool === 'trade_volume' && ck.adj.some(x => x.k === 'months' && x.from > 12) && TOOLS.area_trades && AREA_K[ck.call.args.kind === 'off' ? 'offi' : ck.call.args.kind === 'building' ? 'building' : ck.call.args.kind] ? ` · 요청하신 ${ck.adj.find(x => x.k === 'months').from}개월 흐름은 area_trades(같은 kind, months ${Math.min(120, ck.adj.find(x => x.k === 'months').from)})로 기간별 거래 수를 함께 보여 줄 수 있어요` : '') };
+        if (r.value && typeof r.value === 'object' && !Array.isArray(r.value)) r.value = Object.assign({ arg_adjusted: say }, r.value); r.assume = [say].concat(r.assume || []); }
       return Object.assign({ tool: ck.call.tool }, r);
     }
     catch (e) { return { ok: false, why: 'fail', tool: ck.call.tool }; }

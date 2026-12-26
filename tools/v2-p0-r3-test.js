@@ -50,6 +50,11 @@ const ran = (r, tool) => r.seen.filter(x => x[0] === tool);
   t(ran(r, 'area_trades')[0] && ran(r, 'area_trades')[0][1].months == null, "기간 말 없음 → months 뺌(s041)", r.seen);
   r = await go('광주 서구 빌라 최근 1년 시세', [], [['area_trades', { kind: 'villa', deal: 'sale', region: '광주 서구', months: 12 }]]);
   t(ran(r, 'area_trades')[0] && ran(r, 'area_trades')[0][1].months === 12, "'최근 1년' → months 12 그대로", r.seen);
+  /* ⑤ 바꾼 인자는 결과에 밝힘(메인 12/27 '말없이 기간을 바꾸면 안 돼요') */
+  { const rr = await AT.run({ tool: 'trade_volume', args: { kind: 'land', region: '시험구', months: 24 } }, {});
+    t(rr.arg_adjusted && /요청하신 24개월 대신/.test(rr.arg_adjusted.say) && /area_trades/.test(rr.arg_adjusted.use) && (rr.assume || [])[0] === rr.arg_adjusted.say, 'months 24 → 12 를 결과·가정에 밝힘 + 2년 흐름 안내', rr);
+    const r2 = await AT.run({ tool: 'trade_volume', args: { kind: 'land', region: '시험구', months: 6 } }, {});
+    t(!r2.arg_adjusted, '범위 안이면 밝힐 것 없음', r2); }
   /* ③ periodKey */
   const NR = require('../assets/asst-nonres.js');
   t(NR.periodKey('2024-12-27~2026-12-27') === 'm24' && NR.periodKey('2023-12-27~2026-12-27') === 'm36' && NR.periodKey('최근 2년') === 'm24', 'periodKey 날짜 범위 → 개월', [NR.periodKey('2024-12-27~2026-12-27')]);
