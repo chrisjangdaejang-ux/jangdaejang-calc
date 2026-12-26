@@ -1346,8 +1346,8 @@
           const a2 = { kind: kd, acqp: am, hold_months: hy * 12, hh: 1, exp_unknown: 'y' }, cases = [];
           for (const m of [1.2, 1.5, 2]) { const sp = Math.round(am * m); let x = null, y = null; try { x = await T.run({ id: 'sc', tool: 'transfer_tax', args: Object.assign({}, a2, { salep: sp }) }, E); } catch (e) { x = null; }
             if (/^(land|farmland)$/.test(kd)) { try { y = await T.run({ id: 'sc', tool: 'transfer_tax', args: Object.assign({}, a2, { salep: sp, nonbiz: 'y' }) }, E); } catch (e) { y = null; } }   // 비사업용 토지(+10%p)도 함께 — 사용자가 놓치기 쉬움(메인 12/26)
-            if (x && x.ok && x.value) cases.push({ salep: sp, times: m, gain: x.value.gain, tax: x.value.total != null ? x.value.total : x.value.tax, taxNb: y && y.ok && y.value ? (y.value.total != null ? y.value.total : y.value.tax) : undefined, ltd: x.value.ltdRate }); }
-          if (cases.length) { const sc = { ok: false, why: 'ask_user', need: ['salep'], value: { cases, kind: kd, acqp: am, hold_years: hy, exp_note: '필요경비는 모르면 공용 추정값(살 때 취득세·중개보수)으로 넣었어요', cond_note: `계산 기준: 장기보유특별공제 ${hy >= 3 ? Math.min(hy, 15) * 2 + '%(보유 ' + hy + '년, 연 2%)' : '없음(3년 미만)'} · 기본공제 250만 원 · 지방소득세(양도세의 10%) 포함 — 소득세법 제95조·제103조·제104조`, watch_note: /^(land|farmland)$/.test(kd) ? '놓치기 쉬운 조건: 직접 농사짓거나 사업에 쓴 기간이 기준에 못 미치면 비사업용 토지라 세율이 10%p 높아요(오른쪽 칸). 8년 이상 직접 경작한 농지는 양도세 감면(연 1억 원 한도)이 있을 수 있어요.' : '', msg: '팔 값을 모르니 매도가별 계산(cases — 산 값의 1.2배·1.5배·2배)을 표로 먼저 보여 주고 한 값으로 결론 내지 말고, 얼마에 팔 예정인지 물어보세요. 비사업용 토지면 세율이 10%p 높아요.' },
+            if (x && x.ok && x.value) cases.push({ salep: sp, times: m, gain: x.value.gain, tax: x.value.total != null ? x.value.total : x.value.tax, taxNb: y && y.ok && y.value ? (y.value.total != null ? y.value.total : y.value.tax) : undefined, est: x.value.exp_est || null, ...(await noExpOf(x, y, T, E, Object.assign({}, a2, { salep: sp }))), ltd: x.value.ltdRate }); }
+          if (cases.length) { const sc = { ok: false, why: 'ask_user', need: ['salep'], value: { cases, kind: kd, acqp: am, hold_years: hy, exp_note: expNoteOf(cases), cond_note: `계산 기준: 장기보유특별공제 ${hy >= 3 ? Math.min(hy, 15) * 2 + '%(보유 ' + hy + '년, 연 2%)' : '없음(3년 미만)'} · 기본공제 250만 원 · 지방소득세(양도세의 10%) 포함 — 소득세법 제95조·제103조·제104조`, watch_note: /^(land|farmland)$/.test(kd) ? '놓치기 쉬운 조건: 직접 농사짓거나 사업에 쓴 기간이 기준에 못 미치면 비사업용 토지라 세율이 10%p 높아요(오른쪽 칸). 8년 이상 직접 경작한 농지는 양도세 감면(연 1억 원 한도)이 있을 수 있어요.' : '', msg: '첫 설명에 exp_note(필요경비 추정 금액과, 빼지 않았을 때 세금)를 한 문장으로 꼭 밝히세요. 팔 값을 모르니 매도가별 계산(cases — 산 값의 1.2배·1.5배·2배)을 표로 먼저 보여 주고 한 값으로 결론 내지 말고, 얼마에 팔 예정인지 물어보세요. 비사업용 토지면 세율이 10%p 높아요.' },
               basis: cases.map(x => `${won(x.salep)}에 팔면 양도세 등 ${won(x.tax)}`), ask: { key: 'salep', t: '얼마에 팔 예정이세요?', why: '이걸 여쭤보는 이유: 판 값에 따라 차익과 세율 구간이 달라져요' } };
             prior.push({ tool: 'transfer_tax', r: sc }); used.push({ tool: 'transfer_tax', args: { acqp: am, kind: kd } }); return sc; } } }
       /* 땅 질문에 다가구 수익률 표(region_lease kind house)를 붙이지 않음 · 평당↔㎡당 단위 바꾸기는 계산 카드 없이 값만(12/26 연속 대화: '고성 땅 평당 30만 원이면 싸?'에 '3.3㎡ = 약 1평' 카드와 다가구 표가 붙던 것) */
@@ -1438,9 +1438,9 @@
         const cases = [];
         for (const m of [1.2, 1.5, 2]) { let x = null, y = null; const sp = Math.round(+a2.acqp * m); try { x = await T.run({ id: 'sc', tool: name, args: Object.assign({}, a2, { salep: sp }) }, E); } catch (e) { x = null; }
           if (/^(land|farmland)$/.test(String(a2.kind || '')) && a2.nonbiz !== 'y') { try { y = await T.run({ id: 'sc', tool: name, args: Object.assign({}, a2, { salep: sp, nonbiz: 'y' }) }, E); } catch (e) { y = null; } }   // 비사업용 토지(+10%p)도 함께
-          if (x && x.ok && x.value) cases.push({ salep: sp, times: m, gain: x.value.gain, tax: x.value.total != null ? x.value.total : x.value.tax, taxNb: y && y.ok && y.value ? (y.value.total != null ? y.value.total : y.value.tax) : undefined }); }
+          if (x && x.ok && x.value) cases.push({ salep: sp, times: m, gain: x.value.gain, tax: x.value.total != null ? x.value.total : x.value.tax, taxNb: y && y.ok && y.value ? (y.value.total != null ? y.value.total : y.value.tax) : undefined, est: x.value.exp_est || null, ...(await noExpOf(x, y, T, E, Object.assign({}, a2, { salep: sp }))) }); }
         if (cases.length) { const wn = v => won(v);
-          const sc = { ok: false, why: 'ask_user', need: ['salep'], value: { cases, exp_note: '필요경비는 모르면 공용 추정값(살 때 취득세·중개보수)으로 넣었어요', msg: '팔 값을 모르니 매도가별 계산(cases — 산 값의 1.2배·1.5배·2배)을 표로 먼저 보여 주고 예상 매도가를 물으세요. 한 값으로 결론 내지 마세요' },
+          const sc = { ok: false, why: 'ask_user', need: ['salep'], value: { cases, exp_note: expNoteOf(cases), msg: '첫 설명에 exp_note(필요경비 추정 금액과, 빼지 않았을 때 세금)를 한 문장으로 꼭 밝히세요. 팔 값을 모르니 매도가별 계산(cases — 산 값의 1.2배·1.5배·2배)을 표로 먼저 보여 주고 예상 매도가를 물으세요. 한 값으로 결론 내지 마세요' },
             basis: cases.map(x => `${wn(x.salep)}에 팔면 양도세 등 ${wn(x.tax)}`), ask: { key: 'salep', t: '얼마에 팔 예정이세요?', why: '이걸 여쭤보는 이유: 판 값에 따라 차익과 세율 구간이 달라져요' } };
           prior.push({ tool: name, r: sc }); return sc; }
       }
@@ -1470,9 +1470,9 @@
         const cases = [];
         for (const m of [1.2, 1.5, 2]) { let x = null, y = null; const sp = Math.round(+a2.acqp * m); try { x = await T.run({ id: 'sc', tool: name, args: Object.assign({}, a2, { salep: sp }) }, E); } catch (e) { x = null; }
           if (/^(land|farmland)$/.test(String(a2.kind || '')) && a2.nonbiz !== 'y') { try { y = await T.run({ id: 'sc', tool: name, args: Object.assign({}, a2, { salep: sp, nonbiz: 'y' }) }, E); } catch (e) { y = null; } }   // 비사업용 토지(+10%p)도 함께
-          if (x && x.ok && x.value) cases.push({ salep: sp, times: m, gain: x.value.gain, tax: x.value.total != null ? x.value.total : x.value.tax, taxNb: y && y.ok && y.value ? (y.value.total != null ? y.value.total : y.value.tax) : undefined }); }
+          if (x && x.ok && x.value) cases.push({ salep: sp, times: m, gain: x.value.gain, tax: x.value.total != null ? x.value.total : x.value.tax, taxNb: y && y.ok && y.value ? (y.value.total != null ? y.value.total : y.value.tax) : undefined, est: x.value.exp_est || null, ...(await noExpOf(x, y, T, E, Object.assign({}, a2, { salep: sp }))) }); }
         if (cases.length) { const wn = v => won(v);
-          const sc = { ok: false, why: 'ask_user', need: ['salep'], value: { cases, exp_note: '필요경비는 모르면 공용 추정값(살 때 취득세·중개보수)으로 넣었어요', msg: '팔 값을 모르니 매도가별 계산(cases — 산 값의 1.2배·1.5배·2배)을 표로 먼저 보여 주고 예상 매도가를 물으세요. 한 값으로 결론 내지 마세요' },
+          const sc = { ok: false, why: 'ask_user', need: ['salep'], value: { cases, exp_note: expNoteOf(cases), msg: '첫 설명에 exp_note(필요경비 추정 금액과, 빼지 않았을 때 세금)를 한 문장으로 꼭 밝히세요. 팔 값을 모르니 매도가별 계산(cases — 산 값의 1.2배·1.5배·2배)을 표로 먼저 보여 주고 예상 매도가를 물으세요. 한 값으로 결론 내지 마세요' },
             basis: cases.map(x => `${wn(x.salep)}에 팔면 양도세 등 ${wn(x.tax)}`), ask: { key: 'salep', t: '얼마에 팔 예정이세요?', why: '이걸 여쭤보는 이유: 판 값에 따라 차익과 세율 구간이 달라져요' } };
           res = sc; }
       }
@@ -1546,7 +1546,8 @@
     { const lead = siseLead(t, msg.hy, r.results); if (lead) msg.hy.t = lead + '\n\n' + String(msg.hy.t || '').replace(/^\s+/, ''); }
     /* 매도가별 양도세 계산(판 값을 모를 때 — 산 값의 1.2·1.5·2배)은 AI 글과 상관없이 표로(12/26 연속 대화: 계산해 놓고 '비교해 드릴게요'로만 끝나던 것) */
     { const sc = (r.results || []).map(x => x && x.r).filter(x => x && x.value && Array.isArray(x.value.cases) && x.value.cases.length).pop();
-      if (sc && !msg.hy.tbl) { const v = sc.value; msg.hy.tbl = { cap: `예상 매도가별 양도세 어림${v.acqp ? `(산 값 ${won(v.acqp)}` : ''}${v.hold_years ? ` · ${v.hold_years}년 보유` : ''}${v.acqp ? ')' : ''}`, head: ['팔 값', '양도차익', v.cases.some(c => c.taxNb != null) ? '양도세 등 — 사업용 토지' : '양도세 등(지방소득세 포함)'].concat(v.cases.some(c => c.taxNb != null) ? ['비사업용 토지면(+10%p)'] : []), rows: v.cases.map(c => [`${won(c.salep)} (산 값의 ${c.times}배)`, c.gain != null ? won(c.gain) : '-', c.tax != null ? won(c.tax) : '-'].concat(v.cases.some(x => x.taxNb != null) ? [c.taxNb != null ? won(c.taxNb) : '-'] : [])) };
+      if (sc && !msg.hy.tbl) { const v = sc.value; msg.hy.tbl = { cap: `예상 매도가별 양도세 어림${v.acqp ? `(산 값 ${won(v.acqp)}` : ''}${v.hold_years ? ` · ${v.hold_years}년 보유` : ''}${v.acqp ? ')' : ''}${v.cases[0] && v.cases[0].est && v.cases[0].est.total > 0 ? ` — 필요경비 추정 ${won(v.cases[0].est.total)}(취득세 ${won(v.cases[0].est.tax)}·중개보수 ${won(v.cases[0].est.broker)})을 뺀 값` : ''}`, head: ['팔 값', '양도차익', v.cases.some(c => c.taxNb != null) ? '양도세 등 — 사업용 토지' : '양도세 등(지방소득세 포함)'].concat(v.cases.some(c => c.taxNb != null) ? ['비사업용 토지면(+10%p)'] : []), rows: v.cases.map(c => [`${won(c.salep)} (산 값의 ${c.times}배)`, c.gain != null ? won(c.gain) : '-', c.tax != null ? won(c.tax) : '-'].concat(v.cases.some(x => x.taxNb != null) ? [c.taxNb != null ? won(c.taxNb) : '-'] : [])) };
+        if (dupTbl(msg.hy.tbl, msg.hy.t)) msg.hy.t = stripDupMd(msg.hy.t, msg.hy.tbl);   // AI 가 같은 매도가별 표를 글로 다시 그리면 뺌(12/26 양평 — 표가 두 번)
         msg.hy.assume = (msg.hy.assume || []).concat([v.cond_note, v.exp_note].filter(Boolean));
         if (v.watch_note && String(msg.hy.t || '').indexOf('비사업용') < 0) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n' + v.watch_note; } }   // 놓치기 쉬운 조건은 답에 한 줄로   // 시세 질문이면 첫 문장에 대표값(기간·건수·가운데값·가장 최근 계약) 고정
     const pr0 = (r.results || []).filter(x => x && x.tool === 'parcel_info' && x.r && x.r.parcelSt).pop(), pst = pr0 ? pr0.r.parcelSt : null;
@@ -1773,6 +1774,19 @@
     const where = cc.gj ? '광주광역시와 경기 광주시 두 곳' : `${opts.join(' · ')} 여러 곳`;
     return { hy: { kind: 'ask', t: `‘${cc.gj ? '광주' : nm}’${(w => { const c = w.charCodeAt(w.length - 1) - 0xAC00; return c >= 0 && c < 11172 && c % 28 ? '은' : '는'; })(cc.gj ? '광주' : nm)} ${where}이 있어요. 어느 곳에서 찾을까요?`, why: '이걸 여쭤보는 이유: 같은 이름이라도 곳마다 거래 자료와 시세가 완전히 달라서, 한 곳으로 짐작해 답하면 숫자가 틀려져요',
       quick: opts.map(o => ['^q:' + rw(o), o]) } };
+  }
+  /** 판 값을 모를 때 매도가별 양도세 표의 필요경비 가정을 숫자로 밝힘(메인 12/26 재검증 — '2억에 사서 2억 4천' 필요경비 없이 414만 원인데 표는 248만 원: 추정 필요경비 1,118만 원을 뺀 값이라는 걸 답에 밝히지 않아 틀린 숫자로 보일 수 있었음) */
+  async function noExpOf(x, y, T, E, base) {
+    if (!x || !x.value || !x.value.exp_estimated || !base) return {};
+    const b0 = Object.assign({}, base, { exp: 0 }); delete b0.exp_unknown; delete b0.nonbiz;
+    const v = r => r && r.ok && r.value ? (r.value.total != null ? r.value.total : r.value.tax) : undefined;
+    try { const [z, zz] = await Promise.all([T.run({ id: 'sc', tool: 'transfer_tax', args: b0 }, E), y && y.ok ? T.run({ id: 'sc', tool: 'transfer_tax', args: Object.assign({}, b0, { nonbiz: 'y' }) }, E) : null]);
+      return { tax0: v(z), taxNb0: v(zz) }; } catch (e) { return {}; }
+  }
+  function expNoteOf(cases) {
+    const c0 = (cases || [])[0], e = c0 && c0.est; if (!e || !(e.total > 0)) return '필요경비(살 때 취득세·중개보수)는 빼지 않았어요 — 영수증 금액을 알려 주시면 세금이 줄어요';
+    const z = (cases || []).filter(c => c.tax0 != null).map(c => `${won(c.salep)}에 팔면 ${won(c.tax0)}${c.taxNb0 != null ? `(비사업용 ${won(c.taxNb0)})` : ''}`);
+    return `표의 양도세는 살 때 취득세 ${won(e.tax)}·중개보수 상한 ${won(e.broker)} 등 필요경비 추정 ${won(e.total)}을 뺀 값이에요${z.length ? ` — 필요경비를 빼지 않으면 ${z.join(' · ')}` : ''}. 실제 영수증 금액을 알려 주시면 그 값으로 다시 계산해요.`;
   }
   /** 위 고르기에 짧게 답한 말('광주광역시'·'경기'·'강원') → 원래 질문에 그 이름을 넣은 문장(앞 대화의 다른 금액으로 찾지 않게 — 12/26 시험 '30억에 팔 거야' 뒤 '광주광역시'가 30억으로 찾던 것) */
   function ambReply(t, info) {
