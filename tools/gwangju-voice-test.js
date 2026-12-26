@@ -63,5 +63,18 @@ t(V.fixSpoken('이옥으로 살 수 있는 곳').fixes[0].to === '2억', '음성
   t(/class="hy-tgo" href="mine\/\?d=/.test(AV.tblH(tb, e, x => x)), '표 첫 칸이 상세 화면 링크');
   const tc = { cap: 'c', head: ['계약일', 'x'], rows: [['2026.12.01', 'a']], hrefs: ['parcel/'], paddrs: ['강남구 수서동 724'] };
   t(/data-paddr="강남구 수서동 724"/.test(AV.tblH(tc, e, x => x)), '구분상가 줄 링크에 탭 안 주소'); }
+/* 12/26 시험 보완: 고성(강원·경남) 묻기 · 고르기에 짧게 답하면 원래 질문 + 그 이름 */
+{ const E = { G, sggList: sgg, sidoList: IX.sido };
+  const g1 = H._gwangjuAsk('고성 아파트 시세 알려줘', { turns: [] }, E);
+  t(g1 && g1.hy.quick.length === 2 && g1.hy.quick.every(q => /고성군 아파트 시세 알려줘$/.test(q[0])), "'고성' → 강원·경남 고르기", g1);
+  const ask = H._gwangjuAsk('광주 오피스텔 2억으로 살 수 있는 곳 추천해줘', { turns: [] }, E).hy.t;
+  const turns = [{ r: 'u', t: '30억에 집 팔 거야' }, { r: 'b', t: '양도세는…' }, { r: 'u', t: '광주 오피스텔 2억으로 살 수 있는 곳 추천해줘' }, { r: 'b', t: ask }];
+  t(H._ambReply('광주광역시', { turns }) === '광주광역시 오피스텔 2억으로 살 수 있는 곳 추천해줘', "'광주광역시'만 답 → 원래 질문(2억)으로", H._ambReply('광주광역시', { turns }));
+  t(H._ambReply('경기', { turns }) === '경기 광주 오피스텔 2억으로 살 수 있는 곳 추천해줘', "'경기'만 답 → '경기 광주 …'", H._ambReply('경기', { turns }));
+  t(H._ambReply('광주광역시 북구', { turns }) === '광주광역시 북구 오피스텔 2억으로 살 수 있는 곳 추천해줘', '구까지 답해도');
+  t(H._ambReply('광주광역시', { turns: turns.slice(0, 2) }) === '', '고르기 말풍선 뒤가 아니면 그대로');
+  const T1 = ['광주광역시 오피스텔 2억으로 살 수 있는 곳 추천해줘', '30억에 집 팔 거야'];
+  t(H.groundArgs('nonres_rank', { kind: 'offi', region: '광주광역시', price_min: 250000, price_max: 300000 }, T1, [], { G }).miss.length > 0, '순위 도구도 앞 대화 30억 가격대로 찾지 않음');
+  t(!H.groundArgs('nonres_rank', { kind: 'offi', region: '광주광역시', price_max: 20000 }, T1, [], { G }).miss.length, '이번 말 2억은 통과'); }
 console.log(`gwangju-voice: ${ok} ok, ${bad} fail`);
 if (bad) process.exit(1);
