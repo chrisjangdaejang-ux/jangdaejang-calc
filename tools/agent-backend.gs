@@ -990,7 +990,8 @@ function doGet(e) {
   if (act === 'leadConfig') return out(ldDispatch({ action: 'leadConfig' }));      // v77 분양 상담 연결 열림 여부·단가
   if (act === 'guardConfig') return out(jgConfig());                                 // v73 지킴이 열림 여부·가격
   if (act === 'landParcel') return out(landParcel(e.parameter));                  // v83 토지 필지 카드(engine #155)
-  if (act === 'bldEnergy') { const pn = String((e.parameter || {}).pnu || '').replace(/\D/g, ''); const en = /^\d{19}$/.test(pn) ? bldEnergyOf(pn) : null; return out(en ? Object.assign({ ok: true }, en) : { ok: false }); }   // 개별 부동산 상세 — 건물 에너지(건축HUB, 6시간 기억, 저장·기록 없음)
+  if (act === 'vwKey') return out(vwKeyOut());                                     // 브이월드 브라우저 직접 조회용 키(대표 12/26 09:18 — 키는 등록 주소에서만 통함, 기록 없음)
+  if (act === 'bldEnergy') { const pn = String((e.parameter || {}).pnu || '').replace(/\D/g, ''), dg = String((e.parameter || {}).diag || '') === '1'; const en = /^\d{19}$/.test(pn) ? bldEnergyOf(pn, dg) : null; return out(en ? Object.assign({ ok: !!(en.elec || en.gas) }, en) : { ok: false }); }   // diag=1: 달별 응답 상태·건수·칸 이름(값 없는 진단 — 공개 건물 자료)   // 개별 부동산 상세 — 건물 에너지(건축HUB, 6시간 기억, 저장·기록 없음)
   if (act === 'landAddr') return out(landAddr(e.parameter));                      // v109 주소 → 필지 공적 정보(내 비서 parcel_info)
   if (act === 'landProbe') return out(landProbe(e.parameter));                    // v109 배포 확인(건수만)
   if (act === 'apiProbe') return out(apiProbe());                                 // v117 활용신청 자료 확인(값 없이 상태·칸 이름만)
@@ -14791,25 +14792,44 @@ function apiProbe() {
   try { C.put('apiprobe', JSON.stringify(o), 600); } catch (e) {}
   return o;
 }
+/** 브이월드 키를 화면에 돌려줌(대표 12/26 09:18 '좋아' — 사용자 브라우저가 브이월드에 직접 묻는 방식).
+   구글 서버·Cloudflare 무료는 해외라 브이월드가 막음 → 한국 사용자 브라우저가 JSONP 로 직접. 브이월드 키는 등록 주소(VWORLD_DOMAIN — github.io)에서 온 요청만 통해서
+   화면 코드에 보이는 것과 같은 수준(지도 타일 키처럼). 저장소에는 넣지 않음 — 스크립트 속성 VWORLD_KEY 에만. 누가 물었는지·무엇을 조회했는지 기록 없음. */
+function vwKeyOut() {
+  const P = PropertiesService.getScriptProperties(), k = String(P.getProperty('VWORLD_KEY') || '').trim();
+  if (!/^[0-9A-Za-z-]{20,60}$/.test(k)) return { ok: false, why: 'nokey' };
+  return { ok: true, key: k, domain: String(P.getProperty('VWORLD_DOMAIN') || VWORLD_DOMAIN).trim() };
+}
 /** v117 건물별 월 전기·가스 사용량(건축HUB 건물에너지정보 — 필지 조회에 붙임, 최근 6개월, 값만). 칸 이름은 응답에서 찾음(사용년월·사용량) */
-function bldEnergyOf(pnu) {
+function bldEnergyOf(pnu, diag) {
   if (!/^\d{19}$/.test(pnu)) return null;
-  const C = CacheService.getScriptCache(), ck = 'be1_' + pnu, hit = C.get(ck);
+  const C = CacheService.getScriptCache(), ck = 'be2_' + pnu, hit = diag ? null : C.get(ck);
   if (hit) { try { return JSON.parse(hit); } catch (e) {} }
-  const base = 'sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&platGbCd=' + (pnu[10] === '2' ? '1' : '0') + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + '&numOfRows=50&pageNo=1&_type=json';
-  const o = {};
-  for (const k of ['bld_elec', 'bld_gas']) {
-    const rows = [];
-    for (let i = 2; i <= 7; i++) {
-      const ym = Utilities.formatDate(new Date(Date.now() - i * 30.5 * 864e5), 'Asia/Seoul', 'yyyyMM');
-      const r = apiTry(k, base + '&useYm=' + ym);
-      if (r.st !== 'ok') { if (r.st !== 'ok' && !rows.length) o.st = r.st; break; }
-      let it = []; try { const j = JSON.parse(r.t); const x = (((j || {}).response || {}).body || {}).items; it = x && x.item ? [].concat(x.item) : []; } catch (e) {}
-      const sum = it.reduce((a, x) => { const f = Object.keys(x).find(f => /usage|useQty|usgQty|sumQty/i.test(f)); return a + (f ? +x[f] || 0 : 0); }, 0);
-      if (it.length) rows.push([ym, Math.round(sum)]);
+  const key = PropertiesService.getScriptProperties().getProperty('DATA_GO_KR_KEY'); if (!key) return null;
+  /* v233 공식 요청 변수(공공데이터포털 15135963): sigunguCd·bjdongCd·bun·ji·useYm(필수) — platGbCd 는 이 서비스에 없어 뺌. 자료가 몇 달 늦게 올라와서 최근 12개월을 한 번에(fetchAll) 묻고 값 있는 달만.
+     제공 범위(공식): 2020.01~, 단독주택·200세대 미만 공동주택은 없음 → 빈 결과가 정상인 건물이 많음 */
+  const base = '?serviceKey=' + dpKeyParam(key) + '&sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + '&numOfRows=100&pageNo=1&_type=json';
+  const yms = []; for (let i = 1; i <= 12; i++) yms.push(Utilities.formatDate(new Date(Date.now() - i * 30.5 * 864e5), 'Asia/Seoul', 'yyyyMM'));
+  const o = {}, dg = [];
+  for (const [k, cand] of [['elec', 'bld_elec'], ['gas', 'bld_gas']]) {
+    const known = C.get('apiep_' + cand), eps = (known ? [known] : []).concat(API_CANDS[cand].filter(u => u !== known));
+    for (const ep of eps) {   // 맞은 주소(apiTry 가 기억) 먼저, 주소가 틀리면(no_api) 다음 후보
+      const jobs = yms.map(ym => ({ k: k, ym: ym, url: ep + base + '&useYm=' + ym }));
+      let rs = []; try { rs = UrlFetchApp.fetchAll(jobs.map(x => ({ url: x.url, muteHttpExceptions: true }))); } catch (e) { rs = []; }
+      let noApi = 0;
+  jobs.forEach((x, n) => { const r = rs[n]; let it = [], st = 'down', flds = [];
+    try { const code = r.getResponseCode(), t = r.getContentText(); st = apiState(code, t); if (st === 'ok') { const j = JSON.parse(t); const b = ((j || {}).response || {}).body || {}; const xs = b.items && b.items.item; it = xs ? [].concat(xs) : []; } } catch (e) { st = 'fmt'; }
+    if (it[0]) flds = Object.keys(it[0]).slice(0, 20);
+    const f = it[0] ? Object.keys(it[0]).find(c => /useQty|usgQty|usage|sumQty|Qty$/i.test(c)) : null;
+    const sum = f ? it.reduce((a, y) => a + (+y[f] || 0), 0) : 0;
+    if (st === 'no_api') noApi++;
+    if (diag) dg.push([x.k, x.ym, st, it.length, flds.join(',')]);
+    if (it.length && f) (o[x.k] = o[x.k] || []).push([x.ym, Math.round(sum)]); });
+      if (noApi < jobs.length) break;
     }
-    if (rows.length) o[k === 'bld_elec' ? 'elec' : 'gas'] = rows.reverse();
   }
+  ['elec', 'gas'].forEach(k => { if (o[k]) o[k].sort((a, b) => a[0] < b[0] ? -1 : 1); });
+  if (diag) return { diag: dg, elec: o.elec || null, gas: o.gas || null };
   try { C.put(ck, JSON.stringify(o), 21600); } catch (e) {}
   return (o.elec || o.gas) ? o : null;
 }
@@ -14920,8 +14940,11 @@ function pushOmTargets() {
   return { ok: true, items: items, own: ownRows, noKey: Math.max(0, ownRows - pk.cand), cand: pk.cand, why: pk.why, single: 1 };   // v220 single: 단일 기기 강제 서버(Cloudflare 가 확인)
 }
 /** Cloudflare 08:00 발송 결과 {mid, msha, day, n, okN, gone:[기기번호]} → 발송 기록(대표 원고 기록과 같은 모양 — 앱 표시·표시 확인이 그대로 씀) */
+/* v234(12/26 ChatGPT #132 8076860926 반례 2): 원장 줄 하나라도 모양이 틀리면([{}]·null·모르는 상태) 원장 전체를 믿지 않고 거절(fail closed) — 빈 원장처럼 보고 칸을 잡지 않음 */
 function pushOmLedgerPlan(ledger, b, now) {
   const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+  const rowOk = x => !!x && typeof x === 'object' && !Array.isArray(x) && ['failed', 'accepted', 'unknown', 'claimed'].indexOf(x.status) >= 0 && (x.mid === undefined || typeof x.mid === 'string') && (x.msha === undefined || typeof x.msha === 'string');
+  if (Array.isArray(ledger) && !ledger.every(rowOk)) return { err: 'ledger_invalid' };
   if (!Array.isArray(ledger) || !b || !OWNER_MID.test(String(b.mid || '')) || !/^[a-f0-9]{64}$/.test(String(b.msha || '')) || b.day !== day || String(b.mid).slice(6, 14) !== day.replace(/-/g, '')) return { err: 'message_invalid' };
   const same = x => x && x.mid === b.mid && x.msha === b.msha;
   const any = x => x && (x.mid === b.mid || (x.msha === b.msha && x.day === day));   // v220 같은 id 또는 같은 원문 해시(새 id 로 같은 글 우회 금지 — ChatGPT #625 반례 3)
@@ -14930,7 +14953,9 @@ function pushOmLedgerPlan(ledger, b, now) {
      예전(v172)엔 10분 지난 '보내는 중'을 다시 잡게 해서, 보내다 결과 기록만 못 한 경우 같은 원고가 두 번 갈 수 있었어요.
      다시 보낼 수 있는 것은 푸시 서비스가 명시적으로 거절한 실패(failed)뿐, 그것도 하루 세 번까지 */
   const okN = Math.max(0, Math.floor(Number(b.okN) || 0)), n = Math.max(0, Math.floor(Number(b.n) || 0)), unk = Math.max(0, Math.floor(Number(b.unk) || 0));
-  const res = okN > 0 ? 'accepted' : unk > 0 ? 'unknown' : 'failed';   // v220 unk = 응답을 못 받은 전송(시간 초과·연결 끊김 — 휴대폰에 갔을 수도 있음) → 불명. 명시적 거절(4xx·5xx 응답)만 failed
+  /* v234(12/26 ChatGPT #132 8076860926 반례 1): unk 칸이 없는 결과(예전 Worker wk14 이하 — 시간 초과도 응답 없음과 구분 못 함)는 '실패'가 아니라 '불명' — 다시 칸을 잡지 않음(fail closed) */
+  const hasUnk = typeof b.unk === 'number' && isFinite(b.unk);
+  const res = okN > 0 ? 'accepted' : (!hasUnk || unk > 0) ? 'unknown' : 'failed';   // v220 unk = 응답을 못 받은 전송(시간 초과·연결 끊김 — 휴대폰에 갔을 수도 있음) → 불명. 명시적 거절(4xx·5xx 응답)만 failed
   if (b.claim !== true) {
     if (!b.request) return { err: 'request_not_claimed' };   // v220 칸(claim) 없이 결과만 쓰는 예전 길 막음 — 모든 발송은 먼저 칸을 잡음
     const x = ledger.find(e => e && e.request === String(b.request) && same(e) && e.status === 'claimed' && e.via === 'cf');
@@ -15221,13 +15246,13 @@ function omTestReq(b) {
 function omTestStatus(b) {
   if (!omTestIsOps(b)) return { ok: false, err: 'auth' };
   const st = omTestGet(PropertiesService.getScriptProperties());
-  return { ok: true, req: +st.req || 0, taken: +st.taken || 0, done: +st.done || 0, r: st.r || null, ack: +st.ack || 0, now: Date.now() };   // v185 ack = 휴대폰 서비스 워커가 시험 알림을 띄웠다고 알린 시각
+  return { ok: true, req: +st.req || 0, taken: +st.taken || 0, done: +st.done || 0, r: st.r || null, ack: +st.ack || 0, ackOk: st.ackOk ? 1 : 0, acksU: Array.isArray(st.acksU) ? st.acksU.length : 0, now: Date.now() };   // v185 ack = 휴대폰 서비스 워커가 시험 알림을 띄웠다고 알린 시각
 }
 function omTestTakePlan(st, now) { return !!(st.req && !st.done && !st.taken && now - st.req < 15 * 60000); }
 function omTestTake() {
   const P = PropertiesService.getScriptProperties(), st = omTestGet(P), now = Date.now();
   if (!omTestTakePlan(st, now)) return { ok: true, take: false };
-  const t = pushOmTargets(); st.taken = now; P.setProperty('OM_TEST', JSON.stringify(st));
+  const t = pushOmTargets(); st.taken = now; st.to = t.items && t.items.length === 1 ? String(t.items[0].id || '').slice(0, 6) : ''; P.setProperty('OM_TEST', JSON.stringify(st));   // v234 보낸 기기(앞 6자) — 수신 확인을 이 요청·이 기기에 묶음
   return { ok: true, take: true, req: st.req, items: t.items, own: t.own, noKey: t.noKey, single: 1 };   // v220 시험 알림도 pushOmPick 1대(single 표시 — Worker 가 확인)
 }
 function omTestDone(b) {
@@ -15340,6 +15365,17 @@ function ownerSendNote(P, o) {
 /* v185 기기 수신 확인(대표 12/20 09:00 '비서톡으로는 안 왔고 앱에 들어가니 와 있네'): 푸시 서비스가 받았다(201)는 것만으로는 휴대폰에 알림이 떴는지 모름.
    서비스 워커가 원고 알림(t:'om')·시험 알림(t:'omt')을 띄운 뒤 { action:'pushAck', t, id(알림 주소 SHA-256 앞 32자 = 알림 신청 줄 번호), mid, msha } 를 보냄.
    알림 신청 줄에 있는 번호여야 하고, 원고는 오늘 보낸(접수된) 같은 id·해시 기록에만 — 기록에는 첫 수신 시각과 번호 앞 6자(최대 5대)만. 주소·키·본문 없음 */
+/* v234(12/26 ChatGPT #132 반례 3 — 시험 알림 수신 확인이 어느 요청·어느 기기 것인지 몰랐음): 알림에 요청 번호(req)를 싣고, 수신 확인도 그 번호를 돌려줘야
+   '이번 요청을 보낸 그 기기가 받음(ackOk)'으로 셈. 번호가 없거나(예전 서비스 워커) 다르거나 다른 기기면 acksU(묶이지 않은 수신)에만 — 시험 통과 근거로 쓰지 않음 */
+function omTestAckPlan(st, b, id, now) {
+  if (!st || !st.req || !/^[a-f0-9]{32}$/.test(String(id || ''))) return null;
+  const id6 = String(id).slice(0, 6), a6 = Array.isArray(st.acks) ? st.acks : [], u6 = Array.isArray(st.acksU) ? st.acksU : [];
+  const bound = Number(b && b.req) === Number(st.req) && !!st.to && st.to === id6;
+  const o = Object.assign({}, st);
+  if (bound) { if (a6.indexOf(id6) >= 0 || a6.length >= 5) return null; if (!o.ack) { o.ack = now; o.ackBy = id6; } o.ackOk = 1; o.acks = a6.concat([id6]); return o; }
+  if (u6.indexOf(id6) >= 0 || u6.length >= 5) return null;
+  o.acksU = u6.concat([id6]); return o;
+}
 function pushAckPlan(ledger, b, now) {
   const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
   if (!Array.isArray(ledger) || !b || !OWNER_MID.test(String(b.mid || '')) || !/^[a-f0-9]{64}$/.test(String(b.msha || ''))) return null;
@@ -15358,7 +15394,7 @@ function pushAck(b) {
   try { sh.getRange(i + 2, 6).setValue(ymd(new Date())); } catch (e) {}   // 마지막 도착(기기가 실제로 받은 날)
   if (b.t === 'rx') return pushRxSave(P, id, b.k, now, b);   // v206 서비스 워커 '도착' 신호(띄우기 전) — 수신 확인(ack)으로 치지 않음
   if (/^[A-Za-z]{1,24}$/.test(String(b.se || ''))) ownerSendNote(P, { mid: b.t === 'om' && OWNER_MID.test(String(b.mid || '')) ? String(b.mid) : 'device', result: 'showerr:' + id.slice(0, 6) + ':' + String(b.se) });   // v206 꾸민 알림 실패 → 기본 알림으로 띄움
-  if (b.t === 'omt') { const st = omTestGet(P), a6 = Array.isArray(st.acks) ? st.acks : []; if (!st.req || a6.indexOf(id.slice(0, 6)) >= 0 || a6.length >= 5) return { ok: true, saved: false }; if (!st.ack) { st.ack = now; st.ackBy = id.slice(0, 6); } st.acks = a6.concat([id.slice(0, 6)]); P.setProperty('OM_TEST', JSON.stringify(st)); return { ok: true, saved: true }; }   // v204 기기마다 시험 알림 수신(앞 6자)
+  if (b.t === 'omt') { const st = omTestGet(P), q = omTestAckPlan(st, b, id, now); if (!q) return { ok: true, saved: false }; P.setProperty('OM_TEST', JSON.stringify(q)); return { ok: true, saved: true, bound: !!q.ackOk }; }   // v204 기기마다 시험 알림 수신(앞 6자) · v234 요청·기기 묶음
   const ledger = ownerTestLedger(P) || [], p = pushAckPlan(ledger, b, now);
   if (!p || p.dup) return { ok: true, saved: false };
   p.x.recv = p.x.recv || now; p.x.recvBy = (Array.isArray(p.x.recvBy) ? p.x.recvBy : []).concat([p.id6]).slice(0, 5);
@@ -16156,7 +16192,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v232';
+const SERVER_VERSION = 'v234';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
