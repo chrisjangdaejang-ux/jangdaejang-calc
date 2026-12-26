@@ -64,6 +64,20 @@ check('기록부 반영 후 다음 날 뽑기는 새 쌍을 더 덮음', cov2.co
 const days = M.coverDays(40);
 check('하루 40개면 모든 쌍을 30일 안에 덮음', days > 0 && days <= 30, days);
 check('저장소 기록부 파일 모양', M.loadLedgerFile().v === 1);
+/* 12/26 기록부 이어받기(engine #367 12/25 ⑤): 최근 날짜에 회귀만 돌린 결과가 10개 넘어도 그 전 날 조합 기록부를 찾음 */
+const ledP = (async () => {
+  const L = Object.assign(M.emptyLedger(), { total: 850 }), calls = [];
+  const files = { '2026-12-25': Array.from({ length: 12 }, (_, i) => ({ name: (900 + i) + '.json' })), '2026-12-24': [{ name: '800.json' }, { name: '799.json' }] };
+  const F = async u => { calls.push(u); const ok = j => ({ ok: true, json: async () => j });
+    if (/latest\.json$/.test(u)) return ok({ meta: {} });
+    if (/contents\/runs\?ref/.test(u)) return ok([{ type: 'dir', name: '2026-12-25' }, { type: 'dir', name: '2026-12-24' }, { type: 'dir', name: '2026-12-23' }]);
+    const m = /contents\/runs\/([\d-]+)\?ref/.exec(u); if (m) return ok((files[m[1]] || []).map(f => Object.assign({ type: 'file' }, f)));
+    if (/runs\/2026-12-24\/800\.json$/.test(u)) return ok({ meta: { matrix: { ledger: L } } });
+    return ok({ meta: {} }); };
+  const r = await M.loadLedger({ fetch: F, file: '/nonexistent' });
+  check('기록부: 회귀만 12개 뒤 전날 조합 결과에서 이어받음(누적 850)', r.ledger.total === 850 && r.src === 'runs/2026-12-24/800.json', r.src);
+  check('기록부: 찾으면 더 옛 결과는 안 받음', !calls.some(u => /799\.json|2026-12-23\?/.test(u)));
+})();
 
 /* ⑥ 조합 채점(가짜 답) */
 const mk = (sido, sgg, o) => Object.assign({ region: { sido, sgg, names: M.regionNames(sido, sgg), allowed: M.regionNames(sido, sgg) }, type: '아파트', deal: '매매', intent: '시세', regionMust: true, price: { deal: '매매', v: 20000 } }, o || {});
@@ -102,5 +116,7 @@ check('실행기: matrix=N@날짜 = 시드 지정', o2.matrix === '10' && o2.mxs
 const run = fs.readFileSync(path.join(__dirname, 'ai-live/run.js'), 'utf8');
 check('실행기: 조합 채점·기록부 결과 파일·로그 축별 표·8대 동시·sim=1 은 키만', /MX\.check\(x\.mx, ans\.text\)/.test(run) && /matrix-ledger\.json/.test(run) && /MX\.markdown\(S/.test(run) && /SIMN \|\| MXN \? 8/.test(run) && /o\.matrix && \+o\.sim === 1 \? 0/.test(run) && /meta\.matrix = \{[^}]*ledger: L2/.test(run));
 
+ledP.catch(e => { fail++; console.log('  실패: 기록부 시험 오류', e && e.message); }).then(() => {
 console.log(`조합 시험(matrix): ${pass} 통과 / ${fail} 실패 · 축 ${T.values.join('×')} · 조합 ${T.bySido.toLocaleString()}(시·군·구 ${T.bySgg.toLocaleString()}) · 쌍 ${T.pairs} · 하루 40개면 ${days}일`);
 process.exit(fail ? 1 : 0);
+});

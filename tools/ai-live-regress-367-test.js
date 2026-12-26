@@ -70,7 +70,8 @@ Object.entries(T).forEach(([id, [bad, good]]) => { const c = by(id); if (!c) ret
     check('run.js only=v2 토큰', /t === 'v2'\) o\.v2 = '1'/.test(RS));
     check('run.js v2 면 jdj_v2=1, 아니면 그대로', /if \(v2\) localStorage\.setItem\('jdj_v2', '1'\)/.test(RS) && !/setItem\('jdj_v2', v2 \? '1' : '0'\)/.test(RS));
     const R = require('./ai-live/regress.js'), all = R.loadRegistry ? R.loadRegistry() : [];
-    ['MX009-1224-asan-yield', 'MX011-1224-gwangju-rate', 'MX010-1224-hwaseong-oft-hold', 'MX026-1224-jeonju-mgmt', 'MX035-1224-jeju-sejeon'].forEach(id => check(`12/24 실패 등록: ${id}`, all.some(c => c.id === id && c.status === 'open')));
+    ['MX011-1224-gwangju-rate', 'MX026-1224-jeonju-mgmt'].forEach(id => check(`12/24 실패 등록: ${id}`, all.some(c => c.id === id && c.status === 'open')));
+    ['MX009-1224-asan-yield', 'MX010-1224-hwaseong-oft-hold', 'MX035-1224-jeju-sejeon'].forEach(id => check(`12/24 실패 등록 → 12/26 이틀 연속 통과 fixed: ${id}`, all.some(c => c.id === id && c.status === 'fixed' && c.fixedAt === '2026-12-26')));
     const pick = id => all.find(c => c.id === id) || { must: [], mustNot: [] }, ok = (id, t) => R.check(pick(id), t, []).length === 0;
     check('등록 정규식: 버팀목 8,000만 원 답은 통과', ok('MX012-1224-ulsan-jloan', '정정하신 보증금 1억 8,000만 원 기준 일반 버팀목은 70%인 1억 2,600만 원과 지방 상한 8,000만 원 중 작은 쪽이라 약 8,000만 원이에요.'));
     check('등록 정규식: 수익률 숫자 없으면 실패', !ok('MX009-1224-asan-yield', '매입가를 몰라 수익률을 산출할 수 없어요.'));
