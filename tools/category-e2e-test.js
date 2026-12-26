@@ -30,6 +30,7 @@ const fs = require('fs'), path = require('path');
 let chromium;
 try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require(process.env.PLAYWRIGHT_PATH || '/opt/npm-tools/node_modules/playwright')); }
 const L = require('./e2e/lib');
+const zlib = require('zlib'), TLX = require('../assets/trade-list.js'), CBX = require('../assets/comm-bldg.js');
 
 const OUT = process.env.CAT_OUT || '/tmp/cat-e2e';
 const arg = k => (process.argv.find(a => a.startsWith('--' + k + '=')) || '').slice(k.length + 3).split(',').filter(Boolean);
@@ -179,12 +180,13 @@ const ORACLE = {
     const t = newest(u.t), sh = shownTrade(txt, /거래금액/), L = parseLoc(hd.loc, hd.R);
     return { want: t && { ymd: +t[0], man: t[3], dong: u.d, jibun: u.j }, got: sh && { ymd: sh.ymd, man: sh.man, dong: L.dong, jibun: L.jibun }, key: `${dong} ${jibun}` }; },
   '상가(구분상가)': (W, q, txt, row, hd) => { const code = q.get('cg'), [dong, jibun] = String(q.get('cb') || '').split('|');
-    const J = fileJ(W, new RegExp('^data/comm/' + code + '\\.json$')); if (!J) return { why: 'comm 파일 없음' };
-    const u = (J.units || []).find(x => x.d === dong && x.j === jibun); if (!u) return { why: `건물 기록 없음(${dong} ${jibun})` };
+    const J0 = fileJ(W, new RegExp('^data/comm/' + code + '\\.json$')); if (!J0) return { why: 'comm 파일 없음' };
+    const J = commWithTx(W, J0, code), u = (J.units || []).find(x => x.d === dong && x.j === jibun); if (!u) return { why: `건물 기록 없음(${dong} ${jibun})` };
     const t = newest(u.t), sh = shownTrade(txt, /거래금액/), L = parseLoc(hd.loc, hd.R);
     return { want: t && { ymd: +t[0], man: t[3], dong: u.d, jibun: u.j }, got: sh && { ymd: sh.ymd, man: sh.man, dong: L.dong, jibun: L.jibun }, key: `${dong} ${jibun}` }; },
   '건물(통건물)': (W, q, txt, row) => { const code = q.get('cg');
-    const J = fileJ(W, new RegExp('^data/comm/' + code + '\\.json$')); if (!J) return { why: 'comm 파일 없음' };
+    const J0 = fileJ(W, new RegExp('^data/comm/' + code + '\\.json$')); if (!J0) return { why: 'comm 파일 없음' };
+    const J = commWithTx(W, J0, code);   // 화면은 이번 달 신고 거래까지 이어 붙여 보여 줌(지난달까지 파일 tr 만 보면 12월 거래를 틀렸다고 함)
     /* 최근 거래 줄: '2026.11.24 · 논현동 1** … 75억' — 화면 줄의 동을 읽어 원자료 거래의 동과 비교 */
     const t = newest(J.tr && J.tr.g), sh = shownTrade(row || '', null), dm = /\d{2,4}\.\d{1,2}\.\d{1,2}\s*·\s*([^\s·]+[읍면]\s+[^\s·]+리|[^\s·]+)/.exec(row || '');
     return { want: t && { ymd: +t[0], man: t[8], dong: t[1] }, got: sh && { ymd: sh.ymd, man: sh.man, dong: dm ? dm[1] : undefined }, key: `${code} 통건물 최근 거래` }; },
@@ -328,11 +330,11 @@ const SERIES = {
   '상가(구분상가)': (W, q) => { const code = q.get('cg'), [dong, jibun] = String(q.get('cb') || '').split('|');
     const J = fileJ(W, new RegExp('^data/comm/' + code + '\\.json$')); if (!J) return { why: 'comm 파일 없음' };
     const u = (J.units || []).find(x => x.d === dong && x.j === jibun); if (!u) return { why: '건물 기록 없음' };
-    const ms = monthsFrom(J.hm, J.to), a = unpack(u.s, ms.length), s = new Map(); a.forEach((v, i) => { if (v > 0) s.set(ms[i], Math.round(v)); });
+    const ms = monthsFrom(J.hm, J.to), a = unpack(u.s, ms.length), s = new Map(); a.forEach((v, i) => { if (v > 0) s.set(ms[i], Math.round(v * 3.3058)); });   // 화면은 3.3㎡당(1평) — 원자료 ㎡당 × 3.3058
     return { label: '이 건물', s, sel: '#cmCU' }; },
   '건물(통건물)': (W, q) => { const code = q.get('cg');
     const J = fileJ(W, new RegExp('^data/comm/' + code + '\\.json$')); if (!J) return { why: 'comm 파일 없음' };
-    const ms = monthsFrom(J.hm, J.to), a = unpack(((J.ser || {}).g || {}).all, ms.length), s = new Map(); a.forEach((v, i) => { if (v > 0) s.set(ms[i], Math.round(v)); });
+    const ms = monthsFrom(J.hm, J.to), a = unpack(((J.ser || {}).g || {}).all, ms.length), s = new Map(); a.forEach((v, i) => { if (v > 0) s.set(ms[i], Math.round(v * 3.3058)); });   // 3.3㎡당
     return { label: '전체', s, sel: '#cmCP' }; },
   '단독·다가구': (W, q) => { const code = q.get('g'), dong = q.get('d'), band = q.get('b');
     const J = fileJ(W, new RegExp('^data/rent/d/' + code + '\\.json$')); if (!J) return { why: 'rent/d 파일 없음' };
@@ -470,9 +472,24 @@ function watchPage(p, base) {
     const u = r.url();
     if (new URL(u).host !== host) return;
     if (r.status() >= 400 && !/\/jangdaejang-data\//.test(u) && !/favicon/.test(u)) W.errs.push(`같은 사이트 ${r.status()}: ${u.replace(/^https?:\/\/[^/]+/, '').slice(0, 120)}`);
+    if (/\/tx\/[a-z]+\/\d{5}\/\d{4}\.json\.gz(\?|$)/.test(u) && r.ok()) return;   // 연도별 원자료는 아래(다른 주소에서도 받음)
     if (/\/jangdaejang-data\/.*\.json/.test(u) && r.ok()) { try { const t = await r.text(); numsOf(t, W.data); W.raw.push(t); W.files.push(u.replace(/^.*\/jangdaejang-data\//, '')); } catch (e) {} }
   });
+  /* 연도별 원자료(tx/{종류}/{구}/{연도}.json.gz — 화면이 이번 달 신고 거래를 이어 붙일 때 받는 파일, 원자료 서버 주소가 사이트와 다름)도 정답 계산에 씀(12/26) */
+  p.on('response', async r => {
+    const m = /\/tx\/([a-z]+)\/(\d{5})\/(\d{4})\.json\.gz(?:\?|$)/.exec(r.url()); if (!m || !r.ok()) return;
+    try { let b = await r.body(); if (b[0] === 0x1f && b[1] === 0x8b) b = zlib.gunzipSync(b); const t = b.toString('utf8'); JSON.parse(t);
+      numsOf(t, W.data); W.raw.push(t); W.files.push(`data/tx/${m[1]}/${m[2]}/${m[3]}.json`); } catch (e) {}
+  });
   return W;
+}
+/** 화면과 같게 이번 달 신고 거래를 붙인 상가 문서(comm-bldg mergeDoc — 받은 연도별 원자료 tx/comm·bldg·indu 로) */
+function commWithTx(W, J, code) {
+  const tx = {}; let any = false;
+  for (const k of ['comm', 'bldg', 'indu']) { tx[k] = [];
+    W.files.forEach((f, i) => { if (!new RegExp('^data/tx/' + k + '/' + code + '/\\d{4}\\.json$').test(f)) return; let j; try { j = JSON.parse(W.raw[i]); } catch (e) { return; }
+      for (const t of (j && Array.isArray(j.r) ? j.r : [])) { const r = TLX.txRow(k, t); if (r && r.date) { r.date = String(r.date).replace(/\D/g, '').slice(0, 8); tx[k].push(r); any = true; } } }); }
+  return any ? CBX.mergeDoc(J, tx) : J;
 }
 /** 고르기 칸이 접힌 칸 안에 있으면 펼침 */
 async function revealSelect(p, sel) {
