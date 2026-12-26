@@ -699,7 +699,9 @@
        도구가 그달 말일(2024-12-31)로 잡아 보유 1년 11개월·60% 세율 3억 원대). 산 날짜를 말하지 않고 'n년 보유'만 말했으면 hold_months(판 날 기준 정확히), 'n년 거주'는 rs_months */
     if (name === 'transfer_tax') {
       const V2M = root.JDJ_ASST_V2 || (typeof require === 'function' ? (() => { try { return require('./assistant-v2.js'); } catch (e) { return null; } })() : null);
-      const ut = (ctx && Array.isArray(ctx.utexts) && ctx.utexts.length ? ctx.utexts : texts), TX = V2M && V2M.HOLD_RS ? V2M.HOLD_RS([ut[0]].concat(ut.slice(1).reverse())) : { hold: null, rs: null };   // 이번 말 → 최근 말 순
+      /* 한글 숫자 기간('오년 보유'·'십년 거주' — 음성 입력에서 흔함)도 숫자로 읽음(12/26 운영: '오년 보유하면 양도세는?'의 보유 5년이 지어낸 값으로 막혀 매도가별 표가 안 나오던 것) */
+      const HNY = { 일: 1, 이: 2, 삼: 3, 사: 4, 오: 5, 육: 6, 칠: 7, 팔: 8, 구: 9, 십: 10 }, hanY = x => String(x || '').replace(/(^|[^가-힣])([일이삼사오육칠팔구]?십[일이삼사오육칠팔구]?|[일이삼사오육칠팔구])\s*년(?=\s*(?:동안|간|째|이상|넘게|정도|쯤)?\s*(?:보유|거주|살|가지고|갖고|들고|됐|되었|지났|넘|이상|$|[,.?!\s]))/g, (m0, pre, w) => { let n = 0; if (w.indexOf('십') >= 0) { const [aa, bb] = w.split('십'); n = (aa ? HNY[aa] : 1) * 10 + (bb ? HNY[bb] : 0); } else n = HNY[w]; return n ? `${pre}${n}년` : m0; });
+      const ut = (ctx && Array.isArray(ctx.utexts) && ctx.utexts.length ? ctx.utexts : texts).map(hanY), TX = V2M && V2M.HOLD_RS ? V2M.HOLD_RS([ut[0]].concat(ut.slice(1).reverse())) : { hold: null, rs: null };   // 이번 말 → 최근 말 순
       if (TX.hold != null) { out.hold_months = TX.hold; delete out.acq; delete out.sale_date; ['acq', 'sale_date', 'hold_months'].forEach(k => { if (miss.indexOf(k) >= 0) miss.splice(miss.indexOf(k), 1); }); }   // 판 날은 도구가 오늘로(보유 기간만 같으면 세율·공제가 같음)
       if (TX.rs != null) { out.rs_months = TX.rs; delete out.live; if (miss.indexOf('rs_months') >= 0) miss.splice(miss.indexOf('rs_months'), 1); }
     }

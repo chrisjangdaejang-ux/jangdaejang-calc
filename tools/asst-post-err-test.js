@@ -47,6 +47,9 @@ let ok = 0, bad = 0; const check = (n, c, x) => { if (c) ok++; else { bad++; con
     check('토지 양도세 숫자 = 국세청 기준 손계산(사업용 248·1,411·4,806만 / 비사업용 506·2,263·6,647만)', cs.length === 3 && [248, 1411, 4806].every((v, i) => Math.abs(mw(cs[i].tax) - v) <= 1) && [506, 2263, 6647].every((v, i) => Math.abs(mw(cs[i].taxNb) - v) <= 1), cs);
     check('계산 기준 한 줄(장특 10%·기본공제 250만·지방소득세 포함)', /장기보유특별공제 10%/.test(tt.r.value.cond_note || '') && /기본공제 250만/.test(tt.r.value.cond_note) && /지방소득세/.test(tt.r.value.cond_note), tt.r.value.cond_note);
     check('놓치기 쉬운 조건(비사업용·농지 자경 감면) 안내', /비사업용/.test(tt.r.value.watch_note || '') && /8년 이상 직접 경작/.test(tt.r.value.watch_note), tt.r.value.watch_note); }
+  { const G = require('../assets/guide-core.js'), t = ['오년 보유하면 양도세는? 이억에 샀어', '양평 토지 평당 얼마야?'];
+    const g = HYB.groundArgs('transfer_tax', { acqp: 20000, salep: 30000, hh: 1, kind: 'land', hold_months: 60, exp_unknown: 'y' }, t, [], { G, utexts: t });
+    check("'오년 보유' → 보유 60개월(한글 숫자) · 판 값만 묻기", g.args.hold_months === 60 && g.miss.join() === 'salep', g); }
   console.log(`asst-post-err: ${ok} 통과 · ${bad} 실패`);
   if (bad) process.exit(1);
 })();
