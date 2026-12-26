@@ -40,7 +40,7 @@ def answer(t):
   return s.replace('집예보 비서','',1).strip()
 REG={'서울 강남구':'강남','부산 해운대구':'해운대','대구 수성구':'수성','인천 연수구':'연수','광주 서구':'서구','대전 유성구':'유성','울산 남구':'남구','세종시':'세종','수원시 영통구':'영통','춘천시':'춘천','청주시 흥덕구':'흥덕','천안시 서북구':'서북','전주시 완산구':'완산','순천시':'순천','포항시 남구':'포항','창원시 성산구':'성산','제주시':'제주','광주':'광주','대전':'대전','경기 양평군':'양평'}
 TYW={'apt':'아파트','villa':'빌라|다세대|연립','offi':'오피스텔','house':'단독|다가구|주택','shop':'상가|상권','building':'건물|빌딩','factory':'공장|창고','land':'토지|땅|대지|임야|밭|논|농지'}
-ASK=re.compile(r'알려 주시면|알려주시면|알려 주세요|어느 .*인지|말씀해 주시면|확인해 주시면|골라 주세요|인가요\?|건가요\?|할까요\?')
+ASK=re.compile(r'까요\?|알려 주시면|알려주시면|알려 주세요|어느 .*인지|말씀해 주시면|확인해 주시면|골라 주세요|인가요\?|건가요\?|할까요\?')
 res=[]; 
 for c in RUN:
   cs=CASES[c['id']]; prevg=set(); qtxt=''
@@ -72,7 +72,7 @@ for c in RUN:
     for f in cs.get('forbid',[]):
       if f in a and not asked: bad=True; why.append(f'금지어 {f}')
     b=cs.get('budget') or 0
-    for m in re.finditer(r'(\d[\d,]*(?:\.\d+)?)\s*억\s*(?:원\s*)?(?:이하|이내|까지|안쪽)',a):
+    for m in re.finditer(r'(\d[\d,]*(?:\.\d+)?)\s*억\s*(?:원\s*)?(?:이하|이내|까지|안쪽)(?![^\n]{0,6}(?:%|세율))',re.sub(r'[^\n]*(?:세율|구간|LTV|DTI|DSR|규제)[^\n]*','',a_txt)):
       if b and abs(num(m.group(1))*10000-b)>1 and num(m.group(1))*10000 not in moneys(qtxt)+kornum(qtxt): bad=True; why.append(f'조건 바뀜 {m.group(0)}')
     if cs['type'] in TYW and i==0 and a and not asked and cs['intent'] not in('청약','세금','실거주대출') and not re.search(TYW[cs['type']],a): bad=True; why.append('종류 단어 없음')
     chk['조건유지']=not bad
@@ -89,9 +89,17 @@ for c in RUN:
     if len(jr)>1: why.append(f'전세가율 여러 값 {sorted(jr)}')
     # 4 구 규칙 개입
     tr=t.get('trace')
-    inter = t.get('n_v2',0)==0
-    chk['규칙개입없음']=not inter
-    if inter: why.append('v2 요청 없음('+('예전 경로' if t.get('n_legacy') else '화면 규칙')+')')
+    import os
+    if os.environ.get('V1')!='1':
+      inter = t.get('n_v2',0)==0
+      chk['규칙개입없음']=not inter
+      if inter: why.append('v2 요청 없음('+('예전 경로' if t.get('n_legacy') else '화면 규칙')+')')
+    # 4-1 도구 실패 회피 답
+    rs=(tr or {}).get('res') if isinstance(tr,dict) else None
+    failed=[x.get('tool') for x in (rs or []) if not x.get('ok')]
+    dodge = bool(failed) and bool(re.search(r'알 수 없|확인할 수 없|특정할 수 없|찾지 못|자료가 없|확인되지 않', a_txt)) and not moneys(a_txt) and not asked
+    chk['실패회피없음']=not dodge
+    if dodge: why.append('도구 실패 뒤 회피 답('+','.join(failed)+')')
     # 5 근거 없는 숫자
     ung=[v for v in moneys(a_txt) if v>=100 and not near(v,G)]
     if ung:
