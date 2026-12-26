@@ -482,9 +482,16 @@
   async function kindRentCard(q, P, AM) {
     const kd = /오피스텔/.test(q) ? 'o' : /(빌라|다세대|연립)/.test(q) ? 'v' : '';
     if (!kd || /(아파트|매매|살\s*때|매입)/.test(q) || !/(전세|월세|전월세|임대료|보증금)/.test(q)) return null;
-    const E = P.mkt || {}, B = E.bjd ? await E.bjd().catch(() => null) : null, R = AM && AM.regionFind ? AM.regionFind(q, B) : null;
+    const E = P.mkt || {}, B = E.bjd ? await E.bjd().catch(() => null) : null; let R = AM && AM.regionFind ? AM.regionFind(q, B) : null;
     if (!R || !R.codes || !R.codes.length) return null;
     const load = E.loadDoc || P.loadDoc; if (!load) return null;
+    /* 같은 이름 동이 여러 구에(창원 상남동 — 성산구·마산합포구): 그 종류 계약이 가장 많은 구의 동으로(12/26 연속 대화: 창원시 전체 값으로 답하던 것) — 다른 구 동은 이름표에 함께 */
+    let ambNote = '';
+    if (R.amb && R.amb.length > 1) {
+      const cnt = await Promise.all(R.amb.slice(0, 4).map(async x => { const d = await Promise.resolve(load(kd === 'o' ? 'rent/o' : 'rent/v', x.g)).catch(() => null); return { x, n: d && Array.isArray(d.units) ? d.units.filter(u => u[0] === x.dong).reduce((k, u) => k + (Array.isArray(u[10]) ? u[10].length : 0), 0) : 0 }; }));
+      cnt.sort((p1, p2) => p2.n - p1.n);
+      if (cnt[0] && cnt[0].n > 0) { R = Object.assign({}, R, { codes: [cnt[0].x.g], dong: cnt[0].x.dong, name: cnt[0].x.name, amb: null }); ambNote = cnt.slice(1).filter(c => c.n > 0).map(c => c.x.name).join('·'); }
+    }
     const docs = (await Promise.all(R.codes.slice(0, 4).map(g => Promise.resolve(load(kd === 'o' ? 'rent/o' : 'rent/v', g)).catch(() => null)))).filter(d => d && Array.isArray(d.units));
     if (!docs.length) return null;
     const last = Math.max.apply(null, docs.map(d => +d.last || 0)); if (!(last > 0)) return null;
@@ -494,6 +501,7 @@
     docs.forEach(d => d.units.forEach(u => { if (dong && u[0] !== dong) return; (Array.isArray(u[10]) ? u[10] : []).forEach(r => { if (!Array.isArray(r) || +r[0] <= from || +r[0] > last || r[5] === 1) return; const a = +r[1] || +u[4] || 0; if (+r[4] > 0) W.push({ a, dep: +r[3], mr: +r[4] }); else if (+r[3] > 0) J.push({ a, dep: +r[3] }); }); }));
     if (J.length + W.length < 5) return null;
     const lab = kd === 'o' ? '오피스텔' : '빌라(다세대·연립)', place = (R.name || '') + (dong && R.name.indexOf(dong) < 0 ? ' ' + dong : '');
+    const placeNote = ambNote ? ` (같은 이름: ${ambNote} — 따로 물어봐 주세요)` : '';
     const bands = [['전용 40㎡ 이하', x => x.a <= 40], ['40~60㎡', x => x.a > 40 && x.a <= 60], ['60㎡ 넘음', x => x.a > 60]];
     const nums = [], rows = [];
     if (J.length) nums.push({ k: `${lab} 전세 가운데 값`, v: won(medN(J.map(x => x.dep))), s: `신규 전세 ${J.length.toLocaleString('ko-KR')}건` });
@@ -501,7 +509,7 @@
     bands.forEach(([b, f]) => { const j = J.filter(f), w = W.filter(f); if (j.length + w.length < 3) return;
       rows.push([b, [j.length >= 3 ? `전세 ${won(medN(j.map(x => x.dep)))}(${j.length}건)` : '', w.length >= 3 ? `월세 보증금 ${won(medN(w.map(x => x.dep)))} · 월 ${won(medN(w.map(x => x.mr)))}(${w.length}건)` : ''].filter(Boolean).join(' / ')]); });
     const asOf = `${ymdK(String(from + 1))}~${ymdK(ls)} 계약(신규, 갱신 뺌)`;
-    return { ok: true, value: { head: `${place} ${lab} 전월세 — 최근 6개월 실제 신고 계약 가운데 값`, nums, rows, ex: '가운데 값은 계약을 금액 순으로 줄 세웠을 때 가운데 값이에요. 같은 지역도 건물·층·면적·준공 연도에 따라 차이가 커요.', lines: [`기간: ${asOf}`] },
+    return { ok: true, value: { head: `${place} ${lab} 전월세 — 최근 6개월 실제 신고 계약 가운데 값${placeNote}`, nums, rows, ex: '가운데 값은 계약을 금액 순으로 줄 세웠을 때 가운데 값이에요. 같은 지역도 건물·층·면적·준공 연도에 따라 차이가 커요.', lines: [`기간: ${asOf}`] },
       basis: [`${place} ${lab} 전월세 실거래 ${asOf}`].concat(nums.map(n => `${n.k}: ${n.v} (${n.s})`)), asOf, src: [{ t: `국토교통부 ${lab} 전월세 실거래가`, url: 'https://rt.molit.go.kr/' }] };
   }
 
@@ -518,7 +526,13 @@
 
         const TX = root.JDJ_TAX || (typeof require === 'function' ? (() => { try { return require('../tax/tax-engine.js'); } catch (e) { return null; } })() : null);
         const row = TX && TX.SCOPE && (TX.SCOPE.cgt || []).find(r => /분양권/.test(r[0]));
-        if (row) return { ok: true, value: { head: '분양권을 팔 때 양도세', lines: [row[1]], next: '산 때·산 값(분양가+웃돈)·팔 값을 알려 주시면 주택과 다른 점을 짚어 드려요 — 세액은 세무사 확인을 권해요' },
+        /* engine #367 12/25 ① MX043 '2년 뒤 팔면 양도세는?' → AI 가 '2년 지나면 60%가 아니라 일반 세율'이라고 틀리게 답함(입주권·주택 규칙과 섞음):
+           분양권은 1년 미만 70%, 1년 이상은 2년이 넘어도 60%(소득세법 제104조 제1항) — 첫 줄에 못 박고 계산 예시를 붙임 */
+        if (row) return { ok: true, value: { head: '분양권을 팔 때 양도세 — 1년 미만 70%, 1년 이상이면 2년·3년이 지나도 60%(지방소득세 더하면 66%)',
+          lines: [row[1], '분양권은 주택이 아니라서 2년 이상 보유해도 일반 세율(6~45%)로 바뀌지 않고, 1세대 1주택 비과세·장기보유특별공제도 없어요 — 입주권·주택의 "2년 이상이면 기본세율"과 다른 점이에요',
+            '계산 순서: 양도차익(판 웃돈 − 산 웃돈 − 필요경비: 중개보수 등) − 기본공제 250만 원 → × 60% → 지방소득세 10% 더함. 예: 웃돈 차익 5,000만 원이면 (5,000만 − 250만) × 60% = 2,850만 원 + 지방소득세 285만 원 = 약 3,135만 원',
+            '완공 뒤 잔금을 내고 등기하면 그때부터는 주택 — 주택 보유 기간·세율·비과세 규정으로 바뀌어요'],
+          next: '산 웃돈과 팔 때 예상 웃돈(또는 산 값·팔 값)을 알려 주시면 세액을 계산해 드려요' },
           basis: [`${row[0]}: ${row[1]}`, TX.LAW && TX.LAW.cgt ? TX.LAW.cgt.arts.slice(0, 1).join('') : '소득세법 제104조'], asOf: TX.AS_OF ? `세법 기준일 ${TX.AS_OF}` : '' };
       }   // 용도지역 건폐율·용적률은 지역 조례 값(계산·주제 카드보다 먼저)
       if (kind === 'calc' || kind === 'topic') {   // 증여 취득세 + 증여세(매매 세율로 계산하던 것 — 12/16)

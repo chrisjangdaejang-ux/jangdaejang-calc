@@ -33,8 +33,8 @@ ok(!/DGKEY-SECRET/.test(JSON.stringify(a)), '키가 결과에 없음');
 calls.length = 0;
 ok(vm.runInContext("apiTry('bld_gas', 'x=1').st", E.ctx) === 'ok' && !calls.some(u => /BldEngyHubService/.test(u)), '맞은 주소 기억(6시간) — 틀린 후보 다시 안 부름');
 const en = vm.runInContext("bldEnergyOf('1168010800100120003')", E.ctx);
-ok(en && en.elec.length === 6 && en.elec[5][1] === 1300 && en.gas[5][1] === 300, '건물 전기·가스 6개월(한 달 여러 줄은 합계)');
-ok(/sigunguCd=11680&bjdongCd=10800&platGbCd=0&bun=0012&ji=0003/.test(calls.join(' ')), '묻기: 시군구·법정동·대지·본번·부번');
+ok(en && en.elec.length === 12 && en.elec[11][1] === 1300 && en.gas[11][1] === 300, '건물 전기·가스 최근 12개월(v233 — 한 달 여러 줄은 합계)');
+ok(/sigunguCd=11680&bjdongCd=10800&bun=0012&ji=0003/.test(calls.join(' ')) && !/BldEngyService_v2[^ ]*platGbCd/.test(calls.join(' ')), '묻기: 공식 요청 변수 시군구·법정동·본번·부번(v233 platGbCd 뺌)');
 ok(/apiProbe/.test(require('fs').readFileSync(__dirname + '/gas-deploy.js', 'utf8')), '배포 확인이 apiProbe 를 부름');
 const TL = require('../assets/assistant-tools.js');
 (async () => {

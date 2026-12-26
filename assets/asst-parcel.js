@@ -19,7 +19,7 @@
   function propCore() {
     if (root.JDJ_PROP) return Promise.resolve(root.JDJ_PROP);
     if (typeof document === 'undefined' || typeof window === 'undefined') return Promise.resolve(typeof require === 'function' ? (() => { try { return require('./prop-core.js'); } catch (e) { return null; } })() : null);
-    return PCP || (PCP = new Promise(res => { const sc = document.createElement('script'); const base = (root.JDJ_BASE && root.JDJ_BASE.SITE) || '/'; sc.src = base + 'assets/prop-core.js?v=2'; sc.onload = () => res(root.JDJ_PROP || null); sc.onerror = () => res(null); document.head.appendChild(sc); }));
+    return PCP || (PCP = new Promise(res => { const sc = document.createElement('script'); const base = (root.JDJ_BASE && root.JDJ_BASE.SITE) || '/'; sc.src = base + 'assets/prop-core.js?v=3'; sc.onload = () => res(root.JDJ_PROP || null); sc.onerror = () => res(null); document.head.appendChild(sc); }));
   }
   /* ---------- 숫자 글 ---------- */
   const nk = v => Math.round(+v).toLocaleString('ko-KR');
@@ -75,6 +75,82 @@
     if (typeof fetch !== 'function' || typeof window === 'undefined') return null;   // 시험(node)에서는 바깥 서버를 부르지 않음 — E.landAddrFull 로만
     const r = await fetch(API0() + '?action=landAddr&full=1&addr=' + encodeURIComponent(addr)).catch(() => null);
     return r && r.ok ? r.json().catch(() => null) : null;
+  }
+
+  /* ---------- 2-2. 브이월드 브라우저 직접 조회(대표 12/26 09:18 '좋아') ----------
+     구글 서버(미국)·Cloudflare 무료(한국 요청도 미국 LAX)는 브이월드가 해외 접속을 막아 공시지가·토지특성·토지이용계획·필지 경계가 비었음
+     → 한국에 있는 사용자 브라우저가 브이월드에 직접 묻고, 실패하면 기존 서버 경로, 둘 다 실패면 그 칸을 숨김(해외 사용자는 숨김이 정상).
+     브이월드는 CORS 를 열지 않아 JSONP(callback)로 부름 — 브이월드 공식 예제(github.com/V-world/V-world_API_sample '[검색, DATA] 주소 검색 후 필지 표출':
+     req/data LP_PA_CBND_BUBUN 을 dataType 'jsonp' 로 'cors 우회를 위해 jsonp 이용') · ned/data 도 같은 방식으로 쓰는 공개 사이트 예(github.io 의 ned/data getLandCharacteristics·getIndvdLandPriceAttr JSONP).
+     키: 구글 서버 action=vwKey 가 스크립트 속성 VWORLD_KEY 를 돌려줌 → 이 탭 메모리에만(저장소·localStorage·sessionStorage·주소창에 두지 않음). 키는 브이월드에 등록한 주소(github.io)에서만 통함.
+     받은 필지 고유번호·값은 화면·내 비서 근거에만 — 서버로 보내거나 기록하지 않음. */
+  let VWK = null;   // { key, dom } 약속(이 탭 메모리만)
+  function vwKey(E) {
+    if (E && typeof E.vwKey === 'function') return Promise.resolve(E.vwKey()).catch(() => null);
+    if (typeof fetch !== 'function' || typeof window === 'undefined') return Promise.resolve(null);
+    return VWK || (VWK = fetch(API0() + '?action=vwKey').then(r => r.ok ? r.json() : null).then(j => j && j.ok && /^[0-9A-F-]{20,60}$/i.test(String(j.key || '')) ? { key: String(j.key), dom: String(j.domain || 'chrisjangdaejang-ux.github.io') } : null)
+      .catch(() => null).then(k => { if (!k) setTimeout(() => { VWK = null; }, 60000); return k; }));   // 실패면 1분 뒤 다시 물을 수 있게
+  }
+  let JPN = 0;
+  /** JSONP 한 번(6초) — 해외·차단이면 null */
+  function jsonp(url, E, ms) {
+    if (E && typeof E.jsonp === 'function') return Promise.resolve(E.jsonp(url)).catch(() => null);
+    if (typeof document === 'undefined' || typeof window === 'undefined') return Promise.resolve(null);
+    return new Promise(res => {
+      const cb = '__jdjVw' + Date.now().toString(36) + (++JPN), s = document.createElement('script');
+      let tm = 0; const done = v => { clearTimeout(tm); try { delete window[cb]; } catch (e) { window[cb] = undefined; } if (s.parentNode) s.parentNode.removeChild(s); res(v); };
+      tm = setTimeout(() => { done(null); window[cb] = () => { try { delete window[cb]; } catch (e) {} }; }, ms || 6000);   // 늦게 온 응답이 오류를 내지 않게 한 번 받고 사라지는 빈 함수
+      window[cb] = d => done(d && typeof d === 'object' ? d : null);
+      s.onerror = () => done(null); s.async = true; s.referrerPolicy = 'origin';
+      s.src = url + '&callback=' + cb; document.head.appendChild(s);
+    });
+  }
+  const VW_NED = { feat: ['getLandCharacteristics', ['stdrYear', 'lndpclAr', 'lndcgrCodeNm', 'prposArea1Nm', 'prposArea2Nm', 'ladUseSittnNm', 'tpgrphHgCodeNm', 'tpgrphFrmCodeNm', 'roadSideCodeNm', 'pblntfPclnd']],
+    price: ['getIndvdLandPriceAttr', ['stdrYear', 'pblntfPclnd']], use: ['getLandUseAttr', ['prposAreaDstrcCodeNm', 'cnflcAtNm']] };
+  /** 브이월드 응답에서 field 줄 찾기(새 서버 /vw/land 와 같은 방식) */
+  function nedRows(j, cols) {
+    let arr = null; (function f(o, n) { if (!o || typeof o !== 'object' || n > 4 || arr) return; if (Array.isArray(o.field)) { arr = o.field; return; } if (o.field && typeof o.field === 'object') { arr = [o.field]; return; } Object.keys(o).forEach(x => f(o[x], n + 1)); })(j, 0);
+    return (arr || []).map(x => { const y = {}; cols.forEach(c => { if (x && x[c] !== undefined && x[c] !== '') y[c] = x[c]; }); return y; });
+  }
+  /** 토지특성·공시지가·토지이용계획 세 줄 → 새 서버 /vw/land 와 같은 모양 { ok, feat, price, rules } */
+  function vwTidy(fe, pr, us) {
+    const by = rows => { const m = {}; (rows || []).forEach(x => { const y = String(x.stdrYear || ''); if (y) m[y] = x; }); return Object.keys(m).sort().map(y => m[y]); };
+    const f = fe && fe.length ? by(fe).pop() : null, o = { ok: false };
+    if (f) o.feat = { year: f.stdrYear, area: +f.lndpclAr || null, jimok: f.lndcgrCodeNm || '', zone: [f.prposArea1Nm, f.prposArea2Nm].filter(Boolean).join(', '), use: f.ladUseSittnNm || '', height: f.tpgrphHgCodeNm || '', shape: f.tpgrphFrmCodeNm || '', road: f.roadSideCodeNm || '', lp: +f.pblntfPclnd || null };
+    if (pr && pr.length) o.price = by(pr).map(x => [String(x.stdrYear), +x.pblntfPclnd || null]).filter(x => x[1]).slice(-10);
+    if (us && us.length) { const m = {}; us.forEach(x => { const k = x.prposAreaDstrcCodeNm; if (k && !(k in m)) m[k] = x.cnflcAtNm || ''; }); o.rules = Object.keys(m).slice(0, 30).map(k => [k, m[k]]); }
+    o.ok = !!(o.feat || (o.price && o.price.length) || (o.rules && o.rules.length));
+    return o;
+  }
+  const altDom = d => /^https?:\/\//.test(d) ? d.replace(/^https?:\/\//, '') : 'https://' + d;
+  /** 응답이 키·등록 주소 오류인가(브이월드 오류 코드 INCORRECT_KEY·UNAVAILABLE_KEY·도메인 오류 류) */
+  const vwDomErr = rs => rs.some(x => { const t = x ? JSON.stringify(x).slice(0, 600) : ''; return !!t && /INCORRECT_KEY|UNAVAILABLE_KEY|INVALID_?DOMAIN|DOMAIN|인증키|도메인/i.test(t) && !/"field"/.test(t); });
+  /** 브라우저가 브이월드에 직접: 공시지가·토지특성·토지이용계획 → { ok, feat, price, rules, via:'browser' } · 막히면 null */
+  async function vwLandDirect(pnu, E) {
+    if (!/^\d{19}$/.test(String(pnu || ''))) return null;
+    const K = await vwKey(E); if (!K) return null;
+    const url = (op, dom) => 'https://api.vworld.kr/ned/data/' + op + '?key=' + encodeURIComponent(K.key) + '&domain=' + encodeURIComponent(dom) + '&pnu=' + pnu + '&format=json&numOfRows=50&pageNo=1';
+    const ask = dom => Promise.all(['feat', 'price', 'use'].map(k => jsonp(url(VW_NED[k][0], dom), E)));
+    const tidy = rs => vwTidy(rs[0] && nedRows(rs[0], VW_NED.feat[1]), rs[1] && nedRows(rs[1], VW_NED.price[1]), rs[2] && nedRows(rs[2], VW_NED.use[1]));
+    let rs = await ask(K.dom);
+    if (rs.every(x => !x)) return null;   // 해외·차단(응답 자체가 없음)
+    let o = tidy(rs);
+    if (!o.ok && vwDomErr(rs)) { const d2 = altDom(K.dom); rs = await ask(d2); o = tidy(rs); if (o.ok) K.dom = d2; }   // 등록 주소 표기(https:// 있고 없고)가 다르다는 오류면 한 번만 다른 표기로 — 맞은 표기는 이 탭 동안 기억
+    o.via = 'browser'; return o.ok ? o : null;
+  }
+  /** 브라우저가 브이월드에 직접: 필지 경계(연속지적도 LP_PA_CBND_BUBUN) → { ok, ring:[[[경도, 위도]…]…] } · 새 서버 /vw/bound 와 같은 모양(점 400개까지) */
+  async function vwBoundDirect(pnu, E) {
+    if (!/^\d{19}$/.test(String(pnu || ''))) return null;
+    const K = await vwKey(E); if (!K) return null;
+    const ask = dom => jsonp('https://api.vworld.kr/req/data?service=data&request=GetFeature&version=2.0&data=LP_PA_CBND_BUBUN&format=json&errorformat=json&size=1&page=1&geometry=true&attribute=false&crs=EPSG:4326&attrFilter=' + encodeURIComponent('pnu:=:' + pnu) + '&key=' + encodeURIComponent(K.key) + '&domain=' + encodeURIComponent(dom), E);
+    let j = await ask(K.dom);
+    if (j && vwDomErr([j])) { const d2 = altDom(K.dom), j2 = await ask(d2); if (j2 && !vwDomErr([j2])) { j = j2; K.dom = d2; } }
+    const f = ((((j || {}).response || {}).result || {}).featureCollection || {}).features || [];
+    const g = f[0] && f[0].geometry; if (!g || !Array.isArray(g.coordinates)) return null;
+    const polys = g.type === 'MultiPolygon' ? g.coordinates : g.type === 'Polygon' ? [g.coordinates] : [];
+    let n = 0; const R = x => Math.round(+x * 1e6) / 1e6, ring = [];
+    polys.forEach(P => (P || []).forEach(rg => { if (n > 400 || !Array.isArray(rg)) return; const pts = rg.slice(0, 400 - n).map(c => [R(c[0]), R(c[1])]); n += pts.length; if (pts.length >= 3) ring.push(pts); }));
+    return ring.length ? { ok: true, ring, via: 'browser' } : null;
   }
 
   async function vwLand(pnu, E) {
@@ -222,10 +298,13 @@
         : '건축물대장·공시지가를 대신 받아 오는 공적 자료 창구가 지금 응답하지 않아요. 잠시 뒤 같은 주소로 다시 물어봐 주세요. 그동안 아래 공식 조회에서 바로 확인할 수도 있어요.',
         src: nf ? [] : [{ t: '부동산 공시가격 알리미', url: 'https://www.realtyprice.kr/' }, { t: '세움터(건축물대장)', url: 'https://www.eais.go.kr/' }] } }], st: null, pre: null, fail: nf ? 'notfound' : 'down' };
     }
-    /* 공시지가·토지특성·토지이용계획이 비면(구글 서버에서 브이월드 막힘) 새 서버(Cloudflare, 한국 데이터센터)로 한 번 더(wk11 /vw/land, 6초) */
-    if ((!j.feat || !j.price) && /^\d{19}$/.test(String(j.pnu || ''))) {
-      const v = await vwLand(j.pnu, E).catch(() => null);
-      if (v && v.ok) { if (!j.feat && v.feat) j.feat = v.feat; if (!j.price && v.price && v.price.length) j.price = v.price; if (!j.rules && v.rules) j.rules = v.rules; j.vwVia = v.colo || 'wk'; }
+    /* 공시지가·토지특성·토지이용계획이 비면(구글 서버에서 브이월드 막힘): ① 사용자 브라우저가 브이월드에 직접(12/26 09:18) → ② 새 서버(/vw/land) → 둘 다 없으면 그 칸 숨김.
+       같은 값이 필지 상세(prop-core)·지도 누르기·내 비서 parcel_info 근거(AI 에 넘기는 도구 결과)에 그대로 들어감 */
+    const vwNeed = () => !j.feat || !(j.price && j.price.length) || !(j.rules && j.rules.length);
+    const vwPut = (v, via) => { if (!v || !v.ok) return; if (!j.feat && v.feat) j.feat = v.feat; if (!(j.price && j.price.length) && v.price && v.price.length) j.price = v.price; if (!(j.rules && j.rules.length) && v.rules && v.rules.length) j.rules = v.rules; j.vwVia = j.vwVia || via; };
+    if (vwNeed() && /^\d{19}$/.test(String(j.pnu || ''))) {
+      vwPut(await vwLandDirect(j.pnu, E).catch(() => null), 'browser');
+      if (!j.feat || !(j.price && j.price.length)) { const v = await vwLand(j.pnu, E).catch(() => null); vwPut(v, v && (v.colo || 'wk')); }
     }
     const kind = kindOf(j), bx = j.bx || {}, f = j.feat || {};
     let b = bx.main || j.bld || null;
@@ -341,7 +420,7 @@
     return { msgs: [{ who: 'bot', hy: { kind: 'ai', t: t1, tbl: { cap: `월세 ${nk(rent)}만 원${dep ? `·보증금 ${won(dep)}` : ''} 기준 값(연 임대료 ÷ 수익률${dep ? ' + 보증금' : ''})`, head: ['기준', '값', '앞 추정과 비교'], rows } } }], st: Object.assign({}, st, { at: Date.now(), rent, dep }) };
   }
 
-  const API = { officialLinks, OFFICIAL, parse, want, lookup, kindOf, scope, estimate, yieldRows, build, follow, won, eok, roundMan, areaTxt };
+  const API = { officialLinks, OFFICIAL, parse, want, lookup, vwKey, vwLandDirect, vwBoundDirect, vwTidy, nedRows, kindOf, scope, estimate, yieldRows, build, follow, won, eok, roundMan, areaTxt };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_APARCEL = API;
 })(typeof window !== 'undefined' ? window : globalThis);

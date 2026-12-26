@@ -90,5 +90,14 @@ check('출시 도우미: 이미 출시 상태라 다시 돌려도 바뀔 파일 
 const doc = read('docs/launch_checklist.md');
 check('출시 체크리스트: 땅 위험 신호 체크 절차', /## '땅 위험 신호 체크' 출시하는 날/.test(doc) && /node tools\/land-launch\.js --apply/.test(doc));
 
+/* 지분 거래 ㎡당 포함(엔진 pjv 2, 대표 12/26 08:18) — 예전 자료(pjv 없음)와 새 자료 모두 같은 건수 문구 */
+{ const old = [40, 10, 20, 30, 40, 12, 18], nw = [52, 10, 20, 30, 40, 12, 18, 40, 21];
+  check('pjN: 예전 자료는 일반 수 + 지분 수', eq(L.pjN({}, old), { all: 52, plain: 40, share: 12, v2: false }), L.pjN({}, old));
+  check('pjN: pjv 2 자료는 [0]이 지분 포함 수', eq(L.pjN({ pjv: 2 }, nw), { all: 52, plain: 40, share: 12, v2: true }), L.pjN({ pjv: 2 }, nw));
+  check('pjSay: pjv 2 → 거래 52건(지분 12건 포함)', L.pjSay({ pjv: 2 }, nw) === '거래 52건(지분 12건 포함)', L.pjSay({ pjv: 2 }, nw));
+  check('pjSay: 예전 → 일반 거래 40건(지분 거래 제외)', L.pjSay({}, old) === '일반 거래 40건(지분 거래 제외)');
+  check('pjSay: 5건 미만이면 참고용', /3건 기준이라 참고용이에요$/.test(L.pjSay({ pjv: 2 }, [3, 1, 2, 3, 4, 1, null, 2, null])));
+  check('토지 화면·가격 확인이 같은 문구 함수(pjSay)를 씀', /L\.pjSay\(d, st\)/.test(read('land/index.html')) && /LD\.pjSay\(d, ps\.st\)/.test(read('check/index.html')));
+}
 console.log(`\n땅 위험 신호 체크: ${pass} 통과 · ${fail} 실패`);
 process.exit(fail ? 1 : 0);

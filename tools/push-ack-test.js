@@ -106,7 +106,7 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   check('② 같은 원고는 다시 경보하지 않음', na.ok && na.skip === 'done' && s.notes.filter(x => x[1] === 'owner-noack-' + mid2).length === 1, na);
   na = s.post({ action: 'pushOmNoAck', tok: s.token, mid: 'owner-20261220-v9', msha: msha2 });
   check('② 보내지 않은 원고는 경보 없음', na.ok === false && na.err === 'not_sent', na);
-  s.setProp('OM_TEST', JSON.stringify({ day: '2026-12-20', n: 1, req: now, taken: now, done: now, to: s.devId.slice(0, 6), r: { n: 1, okN: 1 } }));
+  s.setProp('OM_TEST', JSON.stringify({ day: '2026-12-20', n: 1, req: now, taken: now, done: now, to: s.devId.slice(0, 6), toId: s.devId, r: { n: 1, okN: 1 } }));
   /* v234(ChatGPT #132 반례 3): 요청 번호(req) 없는 수신(예전 서비스 워커)·다른 요청 번호는 묶이지 않은 수신(acksU)에만 — 시험 통과 근거 아님 */
   a = s.post({ action: 'pushAck', t: 'omt', id: s.devId });
   let ot0 = JSON.parse(s.prop('OM_TEST'));
@@ -114,6 +114,12 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   a = s.post({ action: 'pushAck', t: 'omt', id: s.devId, req: now - 1 });
   ot0 = JSON.parse(s.prop('OM_TEST'));
   check('② v234 다른 요청 번호 → 묶이지 않음(같은 기기 두 번째는 저장 안 함)', a.saved === false && !ot0.ack, ot0);
+  /* v235 반례 ③: 앞 6자만 같은 다른 기기(같은 req)는 묶이지 않음 */
+  { const st0 = JSON.parse(s.prop('OM_TEST')); s.setProp('OM_TEST', JSON.stringify(Object.assign({}, st0, { toId: s.devId.slice(0, 6) + 'f'.repeat(26) }))); }
+  a = s.post({ action: 'pushAck', t: 'omt', id: s.devId, req: now });
+  ot0 = JSON.parse(s.prop('OM_TEST'));
+  check('② v235 앞 6자만 같은 다른 기기 → ackOk 없음', !ot0.ackOk && !ot0.ack, ot0);
+  { const st0 = JSON.parse(s.prop('OM_TEST')); s.setProp('OM_TEST', JSON.stringify(Object.assign({}, st0, { toId: s.devId }))); }
   a = s.post({ action: 'pushAck', t: 'omt', id: s.devId, req: now });
   const ot = JSON.parse(s.prop('OM_TEST'));
   check('② 시험 알림 수신 확인(같은 요청 번호·보낸 기기) → OM_TEST.ack·ackOk(발송 기록은 그대로)', a.saved === true && a.bound === true && ot.ack === now && ot.ackOk === 1 && ot.ackBy === s.devId.slice(0, 6) && s.ledger().length === 2, ot);

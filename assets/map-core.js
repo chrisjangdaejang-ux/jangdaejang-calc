@@ -75,7 +75,11 @@
   }
   /** 한 평형의 지도용 숫자: {u, band, area, ppy, price, at, fv, jr, last} — 최근 3개월 안 실거래가 없으면 ppy·price = 0,
       그때 last = 마지막 거래 {at(연월), price(만원)} — 내 집 시세와 같은 함수(mine-core lastDeal·monthDeals: 그 달 실제 거래 금액 중앙값 또는 환산)로, 참고용 */
+  /** 엔진 문서 pr = {to, f3, f12}(YYYYMMDD) 모양 확인 */
+  function prOk(p) { return !!(p && /^\d{8}$/.test(p.to) && /^\d{8}$/.test(p.f3)); }
   function bandInfo(u, months) {
+    /* 말풍선·카드 큰 숫자 = 최근 3개월 거래 금액 가운데값(엔진 q3 — 내 집 맨 위·AI·price-sheet bandRecent 와 같은 숫자, 대표 원칙 12/26). 없으면 월별 시세 */
+    if (u.q3 && u.q3.med > 0) { const b0 = bandInfo(Object.assign(u.slice(), { q3: null, lx: u.lx }), months); return Object.assign(b0, { u, price: u.q3.med, ppy: u.q3.ppy || b0.ppy, mprice: b0.price, mppy: b0.ppy, q3: u.q3, last: null }); }
     const s = u[6] || [], li = M().lastIdx(s), ppy = li >= 0 ? s[li] : 0, f = (u[9] && typeof u[9] === 'object') ? u[9] : {};
     const ld = !(ppy > 0) && u[7] && months ? M().lastDeal(u.lx || u, months) : null;   // u.lx = 구 파일의 마지막 거래 달 칸(점수 단지 행에 붙임)
     return { u, band: u[3], area: u[4], ppy, price: M().toPrice(ppy, u[4]), at: li >= 0 && months ? months[li] : '',
@@ -128,8 +132,11 @@
     for (const r of j.d) {
       if (!Array.isArray(r) || r.length < 6 || !Array.isArray(r[5])) continue;
       const [dong, apt, jibun, lng, lat] = r, key = [code, dong, jibun, apt].join('|'), o = s.byKey.get(key);
+      const qm = r[6] && typeof r[6] === 'object' && !Array.isArray(r[6]) && prOk(j.pr) ? r[6] : null;   // 엔진 평형 칸 {평형: [3개월 수, 1년 수, 3개월 평당 가운데, 3개월 금액 가운데]}(구 마지막 계약일부터)
       for (const b of r[5]) {
-        const u = K.aptU(code, dong, apt, jibun, b, nm), mu = ui.get(uk(u));
+        const u = K.aptU(code, dong, apt, jibun, b, nm), mu = ui.get(uk(u)), q = qm && qm[b[0]];
+        const q3 = Array.isArray(q) && +q[0] > 0 && +q[3] > 0 ? { n: +q[0], med: +q[3], ppy: +q[2] || 0, from: j.pr.f3, to: j.pr.to } : null;
+        if (q3) { u.q3 = q3; if (mu) mu.q3 = q3; }
         if (mu) { mu.lx = u; if (o && o.bands.includes(mu)) continue; }
         const v = mu || u;
         if (o) { if (!o.bands.some(x => x[3] === v[3])) { o.bands.push(v); o.n += v[5] || 0; o.bands.sort((a, b2) => a[4] - b2[4]); } continue; }

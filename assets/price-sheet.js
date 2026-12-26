@@ -58,6 +58,56 @@
     if (!add.length) return u;
     const v = u.slice(); v[11] = add.concat(base).sort((x, y) => y[0] - x[0] || y[3] - x[3]); v.pend = String(add[add.length - 1][0]).slice(0, 6); return v;
   }
+  /* 기간 기준 하나(메인 12/26): '최근 3개월'·'1년' = 그 시·군·구 공개 자료의 마지막 계약일부터 거꾸로(단지별 마지막 계약일 아님) — 거래 목록(trade-list periodFrom)과 같은 날짜.
+     구 마지막 계약일 = 이번 달 신고분(price_recent last)과 시세 파일 개별 거래 중 늦은 날 */
+  function sggLast(g, units) {
+    g = String(g || ''); const r = RECX[g]; let m = r && /^\d{8}$/.test(String(r.last)) ? String(r.last) : '';
+    for (const u of units || []) { const L = Array.isArray(u && u[11]) ? u[11] : []; if (L.length && String(u[0]) === g) { const d = String(L[0][0]); if (/^\d{8}$/.test(d) && d > m) m = d; } }
+    return m;
+  }
+  /** 단지·평형(u) 최근 months 개월 실거래(구 마지막 계약일 기준, 이번 달 신고분 포함) → {n, from, to, med(금액 가운데), ppy(전용 3.3㎡당 가운데)} | null */
+  function bandRecent(u, months, units) {
+    const TL = (root && root.JDJ_TLIST) || (typeof window === 'undefined' && typeof require === 'function' ? require('./trade-list.js') : null); if (!u || !TL || !TL.periodFrom) return null;
+    const to = sggLast(u[0], units && units.length ? units : [u]); if (!to) return null;
+    const from = TL.periodFrom(to, months), R = (withRecent(u)[11] || []).filter(t => Array.isArray(t) && String(t[0]) >= from && String(t[0]) <= to && +t[3] > 0);
+    const md = a => { const b = a.slice().sort((x, y) => x - y), k = b.length; return k ? (k % 2 ? b[(k - 1) / 2] : (b[k / 2 - 1] + b[k / 2]) / 2) : 0; };
+    return { n: R.length, from, to, med: R.length ? Math.round(md(R.map(t => +t[3]))) : 0, ppy: R.length ? Math.round(md(R.filter(t => +t[1] > 0).map(t => +t[3] / +t[1] * 3.3058))) : 0 };
+  }
+  /* 전세가율 하나(대표 원칙 '모든 화면 숫자 같게' 12/26): 매매·전세 모두 같은 기간(시·군·구 공개 자료 마지막 계약일부터 3개월)·같은 평형의 거래 금액 가운데값으로.
+     둘 중 하나라도 3건 미만이면 1년으로 넓힘(그래도 둘 다 1건 이상일 때만, few 표시). 지도 카드·내 집·내 비서(recent_trades)가 이 함수 하나를 씀.
+     jrows = 공개 전월세 개별 계약(rent/{구}.json 행 칸 10: [계약일, 전용, 층, 보증금, 월세, …]) — 월세 0 = 순수 전세 */
+  const JR_MIN = 3;
+  const medOf = a => { const b = a.slice().sort((x, y) => x - y), k = b.length; return k ? (k % 2 ? b[(k - 1) / 2] : (b[k / 2 - 1] + b[k / 2]) / 2) : 0; };
+  function jrCalc(u, units, jrows) {
+    const J = (jrows || []).filter(t => Array.isArray(t) && +t[4] === 0 && +t[3] > 0 && /^\d{8}$/.test(String(t[0])));
+    for (const mo of [3, 12]) {
+      const sl = bandRecent(u, mo, units); if (!sl) return null;
+      const R = J.filter(t => String(t[0]) >= sl.from && String(t[0]) <= sl.to), ok = sl.n >= JR_MIN && R.length >= JR_MIN;
+      if ((ok || (mo === 12 && sl.n > 0 && R.length > 0)) && sl.med > 0) { const jm = Math.round(medOf(R.map(t => +t[3])));
+        return { r: jm / sl.med, months: mo, from: sl.from, to: sl.to, sale: sl.med, ns: sl.n, jeonse: jm, nj: R.length, few: !ok }; }
+    }
+    return null;
+  }
+  /** 단지·평형(시세 파일 행 u) 전세가율 — 전월세 자료를 받아 jrCalc (Promise → 값 | null) */
+  function jrRecent(u, units) {
+    const id = rentIdentity(u); if (!id) return Promise.resolve(null);
+    return loadRentFor(id).then(d => { const rows = rentRows(d, id, 'jeonse'); return rows ? jrCalc(u, units, rows) : null; }).catch(() => null);
+  }
+  /** 전세가율 근거 한 줄(화면·내 비서 같은 글): '최근 3개월(2026.09.22~12.21 계약) 전세 가운데값 6억(5건) ÷ 매매 가운데값 31억 3,000만(33건)' */
+  function jrSay(v) {
+    if (!v) return ''; const w = x => M().won(x);
+    return `${v.months === 3 ? '최근 3개월' : '최근 3개월 거래가 적어 최근 1년'}(${rangeTxt(v.from, v.to)} 계약) 전세 가운데값 ${w(v.jeonse)}(${v.nj}건) ÷ 매매 가운데값 ${w(v.sale)}(${v.ns}건)${v.few ? ' · 거래가 적어 참고용' : ''}`;
+  }
+  /** 관심 목록·성적표처럼 단지 정보({code, sd, dong, jibun, apt, band})만 있는 화면용: 구 시세 파일을 받아 같은 함수로 → {r3: bandRecent 3개월, jr: jrCalc} (없으면 null 칸) */
+  function unitStats(p) {
+    if (!p || !/^\d{5}$/.test(String(p.code || ''))) return Promise.resolve(null);
+    return loadSgg(String(p.code), p.sd).then(g => {
+      const u = findUnit(g.units || [], { sgg: String(p.code), dong: p.dong, apt: p.apt, band: p.band, jibun: p.jibun || '' }); if (!u) return null;
+      return jrRecent(u, g.units || []).then(jr => ({ r3: bandRecent(u, 3, g.units || []), jr }));
+    }).catch(() => null);
+  }
+  /** '2026.09.22~12.21'(같은 해면 뒤 연도 생략) */
+  function rangeTxt(from, to) { const a = String(from || ''), b = String(to || ''); if (!/^\d{8}$/.test(a) || !/^\d{8}$/.test(b)) return ''; const f = t => `${t.slice(4, 6)}.${t.slice(6, 8)}`; return `${a.slice(0, 4)}.${f(a)}~${a.slice(0, 4) === b.slice(0, 4) ? '' : b.slice(0, 4) + '.'}${f(b)}`; }
   function supAt(u, area) {
     const TL = root.JDJ_TLIST; if (TL && TL.SUP && TL.SUP[u[0]]) return TL.supOf(u[0], u[1], String(u[8] == null ? '' : u[8]), u[2], area);
     const S = SUPX[u[0]], L = S && S.u && S.u[`${u[1]}|${u[8] == null ? '' : u[8]}|${u[2]}`];
@@ -829,7 +879,7 @@
       + `<p>전셋값이 집값에 가까우면 집값이 조금만 내려도 집을 팔아 보증금을 다 돌려받기 어려울 수 있어요(깡통전세). 주택도시보증공사(HUG) 전세보증금반환보증은 보증금과 선순위채권(근저당 등)을 더한 금액이 주택가격의 ${lim}% 이내여야 가입할 수 있어요. 이 값은 실거래 시세로 계산한 것이라, 실제 계약하는 집의 가격·근저당은 따로 확인해야 해요.</p>`
       + `<a href="${esc(href || '../jeonse/checklist/')}" data-track="jr_chip_to_checklist">전세 계약 전 체크리스트 보기 →</a></div>`;
   }
-  const API = { RECX, PTO, recLoad, withRecent, SUPX, supAt, supLoad, rentIdentity, rentRows, rentTableHtml, renewTxt, rentHref, rentQPath, jrChip, jrLimit, niceTicks, eokAxis, open, close, btn, loanHref, loadSgg, loadHist, histOf, scoreUnits, findUnit, tradesHtml, pastYearsHtml, wireMore, miniChart, histChart, histNote, linePaths, mountBars, SPARSE, SPARSE_PTS, GAP_MIN, highsHtml, spanBtns, baseName, plot, mount, tipFn, histTip, histSpec, refCut, mountHist, cntMap, eok, guOf, guNote, ppySpec, mountPpy };
+  const API = { RECX, PTO, recLoad, withRecent, sggLast, bandRecent, rangeTxt, jrCalc, jrRecent, jrSay, JR_MIN, unitStats, SUPX, supAt, supLoad, rentIdentity, rentRows, rentTableHtml, renewTxt, rentHref, rentQPath, jrChip, jrLimit, niceTicks, eokAxis, open, close, btn, loanHref, loadSgg, loadHist, histOf, scoreUnits, findUnit, tradesHtml, pastYearsHtml, wireMore, miniChart, histChart, histNote, linePaths, mountBars, SPARSE, SPARSE_PTS, GAP_MIN, highsHtml, spanBtns, baseName, plot, mount, tipFn, histTip, histSpec, refCut, mountHist, cntMap, eok, guOf, guNote, ppySpec, mountPpy };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_PRICE = API;
 })(typeof self !== 'undefined' ? self : this);

@@ -87,7 +87,7 @@
 
   /* 같은 평형 전세(공개 전월세 자료 rent/{구}.json — 화면 asst-card.js jeonse 와 같은 칸): 최근 전세 중간값·전세가율.
      전세가율은 자료에 엔진이 낸 값(jr: 같은 평형 최근 매매 중간값 ÷ 전세 중간값)이 있으면 그대로, 없으면 같은 3개월 안의 전세 중간값 ÷ 매매 중간값(매매가 최근 3개월 값일 때만) */
-  async function jeonseOf(d, band, sale, E) {
+  async function jeonseOf(d, band, sale, E, pu, punits) {
     if (!E || !(E.loadRentDj || E.loadRent)) return null;
     let R = null; try { R = await (E.loadRentDj ? E.loadRentDj(d.code, d.dong, d.apt) : E.loadRent(d.code)); } catch (e) { R = null; }
     if (!R || !Array.isArray(R.units) || !/^\d{6}$/.test(String(R.m0 || ''))) return null;
@@ -97,6 +97,11 @@
     let now = null, at = '';
     if (Array.isArray(S) && S.length >= 2) { const start = +S[0] || 0, vals = S.slice(1); let li = vals.length - 1; while (li >= 0 && !(vals[li] > 0)) li--; if (li >= 0) { now = vals[li]; at = ymAt(start + li); } }
     const jr = x11.jr && x11.jr.r > 0 ? x11.jr : null, out = { jeonse: now, at, rentTo: String(R.to || ''), ratio: null };
+    /* 전세가율 하나(대표 원칙 12/26): 지도 카드·내 집과 같은 함수(JDJ_PRICE.jrCalc — 매매·전세 같은 3개월·같은 평형 가운데값, 모자라면 1년) */
+    const PS = root.JDJ_PRICE || (typeof window === 'undefined' ? req('./price-sheet.js') : null), TL0 = root.JDJ_TLIST || req('./trade-list.js'), g0 = String(d.code || '');
+    if (PS && PS.RECX && TL0 && TL0.REC && !PS.RECX[g0] && TL0.REC[g0]) PS.RECX[g0] = TL0.REC[g0];
+    const jc = pu && PS && typeof PS.jrCalc === 'function' ? (() => { try { return PS.jrCalc(pu, punits || [], Array.isArray(u[10]) ? u[10] : []); } catch (e) { return null; } })() : null;
+    if (jc) { out.ratio = { pct: Math.round(jc.r * 100), sale: jc.sale, jeonse: jc.jeonse, at: String(jc.to).slice(0, 6), from: jc.from, to: jc.to, ns: jc.ns, nj: jc.nj, months: jc.months, few: jc.few, how: PS.jrSay(jc) }; out.jeonse = jc.jeonse; out.at = String(jc.to).slice(0, 6); return out; }
     if (jr) out.ratio = { pct: Math.round(jr.r * 1000) / 10, sale: jr.s, jeonse: jr.j, at: String(jr.at || ''), how: '같은 평형 최근 전세 중간값 ÷ 매매 중간값(집예보 전월세 자료 값)' };
     else if (now && sale && sale.price > 0 && !sale.lastOnly && at && sale.at && Math.abs((+at.slice(0, 4) * 12 + +at.slice(4)) - (+String(sale.at).slice(0, 4) * 12 + +String(sale.at).slice(4))) <= 2)
       out.ratio = { pct: Math.round(now / sale.price * 1000) / 10, sale: sale.price, jeonse: now, at, how: '같은 평형 최근 전세 중간값 ÷ 최근 3개월 매매 중간값' };
@@ -118,11 +123,22 @@
   /* 최근 실거래: 단지 → 평형 하나(말한 평형, 없으면 84㎡대) 최근 3개월 중간값·최근 거래 3건·1년 범위 + 같은 평형 전세 중간값·전세가율(jeonseRatio)
      12/16 coverage-v1 C013 '래미안대치팰리스 최고가' nodata: 84㎡대가 최근 3개월 거래가 없어(대치동 토지거래허가) 3개월 중간값 0 → 실패로 끝남.
      → 평형을 말하지 않았으면 최근 3개월 거래가 있는 평형으로, 말했으면(또는 모든 평형이 없으면) 마지막 실거래 달 값(M.lastDeal — 단지 화면과 같은 값)과 그 사실 */
+  /** 단지 한 평형 '최근 3개월'(시·군·구 공개 자료 마지막 계약일부터 거꾸로 3개월, 이번 달 신고 중 포함 — 메인 12/26):
+      지도·내 집 공용 함수 JDJ_PRICE.bandRecent(u, 3, units)가 있으면 그 값(지도 담당 PR), 없으면 같은 규칙의 trade-list recent3 → { from, to('YYYYMMDD'), n, med } */
+  function recent3Of(u, units, E) {
+    const PS = root.JDJ_PRICE, TL0 = root.JDJ_TLIST || req('./trade-list.js'), g0 = String(u && u[0] || '');
+    /* bandRecent 는 시세 시트의 신고 중 계약(RECX)으로 구 마지막 계약일을 정함 — 비서 화면은 trade-list REC 로 받아 두므로 넘겨 줌(안 넘기면 11.30 처럼 지난달 말로 셈) */
+    if (PS && PS.RECX && TL0 && TL0.REC && !PS.RECX[g0] && TL0.REC[g0]) PS.RECX[g0] = TL0.REC[g0];
+    if (PS && typeof PS.bandRecent === 'function') { try { const b = PS.bandRecent(u, 3, units); if (b && b.to) return { from: String(b.from).replace(/\D/g, ''), to: String(b.to).replace(/\D/g, ''), n: +b.n || 0, med: b.med }; } catch (e) {} }
+    const TLq = root.JDJ_TLIST || req('./trade-list.js'); return TLq && TLq.recent3 ? TLq.recent3(u, null, ((E && E.months) || []).slice(-1)[0]) : null;
+  }
   TOOLS.recent_trades = { t: '최근 실거래', d: '단지 하나의 매매 시세·최근 거래·최고가(신고가)와 같은 평형 전세 중간값(value.jeonse)·전세가율(value.jeonseRatio.pct %)을 함께 돌려줘요 — 단지 전세 시세·전세가율 질문도 이 도구로. danji 는 danji_find 결과 value 그대로, area 는 전용㎡(34평이면 84). value.lastOnly 면 최근 3개월 거래가 없어 마지막 실거래 달 값이라고 밝혀요.',
     args: { danji: { type: 'danji', req: 1 }, area: { type: 'int', min: 20, max: 300 } },
     async run(a, E) {
       const units = await E.loadUnits(a.danji.code);
       { const TLp = root.JDJ_TLIST || req('./trade-list.js'); if (TLp && TLp.preSupply && E.loadAux) await TLp.preSupply(a.danji.code, p => Promise.resolve(E.loadAux(p))); }   // 평형(공급면적) — 대표 12/20 13:12
+      /* 이번 달(신고 중) 계약(price_recent) — 지도·내 집과 같은 '가장 최근 계약'(#654 값 일치 점검 A: 은마 74㎡대 AI 가 11.23 에서 멈추고 화면은 2026.12.08) */
+      { const TLp = root.JDJ_TLIST || req('./trade-list.js'); if (TLp && TLp.preRecent && E.loadAux) await TLp.preRecent(String(a.danji.code), p => Promise.resolve(E.loadAux(p))).catch(() => null); }
       const DR = danjiRows(units, a.danji), rows = DR.rows;
       if (!rows.length) return { ok: false, why: 'nodata' };
       const dj = DR.fixed ? Object.assign({}, a.danji, { dong: rows[0][1], jibun: String(rows[0][8] || '') }) : a.danji;
@@ -142,21 +158,33 @@
       const all = E.M.trades(ur) || [], tr = all.slice(0, 3);
       /* 신고가 질문(실제 AI 대량 시험 12/10 M0157 '최근에 신고가 나왔어?'에 답하지 못함): 자료에 있는 이 평형 거래 중 가장 높은 값과 날짜 · 가장 최근 거래가 그 값인지 */
       const hi = all.reduce((m, x) => (x && +x.amt > (m ? +m.amt : 0) ? x : m), null), first = all.length ? all[all.length - 1] : null;
-      const JS = await jeonseOf(dj, u[3], { price: sm.price, at: sm.at, lastOnly }, E).catch(() => null);
-      const value = { band: u[3], area: u[4], price: sm.price, at: sm.at, stale: !!sm.stale, lastOnly, recent3: sm.recent3, cnt12: sm.cnt12, range: sm.range, ch1: sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt } : null,
+      const JS = await jeonseOf(dj, u[3], { price: sm.price, at: sm.at, lastOnly }, E, u, units).catch(() => null);
+      /* 시세 첫 줄(#654 A): 지도·내 집과 같은 최근 3개월 가운데값·건수·기간 + 가장 최근 계약(이번 달 신고 중 포함) */
+      const m3 = (() => { const i = (E.months || []).indexOf(sm.at); return i >= 2 ? E.months[i - 2] : ''; })(), ymD = v => /^\d{6}$/.test(String(v || '')) ? `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}` : String(v || '');
+      let head = lastOnly ? `${dj.apt} ${u[3]} 최근 3개월 거래 없음 — 마지막 실거래 달(${ymD(sm.at)}) 가운데값 ${won(sm.price)}` : `${dj.apt} ${u[3]} 최근 3개월(${m3 ? ymD(m3) + '~' : ''}${ymD(sm.at)} 계약) ${sm.recent3}건 가운데값 ${won(sm.price)}`;
+      /* 최근 3개월 = 공개 자료 마지막 계약일(이번 달 신고 중 포함)부터 거꾸로 3개월 실제 계약(메인 12/26 결정 — 거래 목록·내 집 화면과 같은 trade-list recent3) */
+      { const TLq = root.JDJ_TLIST || req('./trade-list.js'), R3 = recent3Of(u, units, E), dD = v => `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}.${String(v).slice(6, 8)}`;
+        if (R3 && R3.n > 0) head = `${dj.apt} ${u[3]} 최근 3개월(${dD(R3.from)}~${dD(R3.to).slice(String(R3.from).slice(0, 4) === String(R3.to).slice(0, 4) ? 5 : 0)} 계약) ${R3.n}건 가운데값 ${won(R3.med)}`;
+        else if (R3 && lastOnly) head = head.replace(`${dj.apt} ${u[3]} `, `${dj.apt} ${u[3]}(${dD(R3.from)}~${dD(R3.to)} 계약 기준) `);
+        else if (R3) head = `${dj.apt} ${u[3]}(${dD(R3.from)}~${dD(R3.to)} 계약 기준) 최근 3개월 거래 없음 — 마지막 계약 ${dD(R3.last.date)} ${won(R3.last.amt)}`; }
+      const headLast = tr.length ? `가장 최근 계약 ${tr[0].date} ${won(tr[0].amt)}${tr[0].floor != null ? `(${tr[0].floor}층)` : ''}` : '';
+      const value = { head: head + (headLast ? ' · ' + headLast : ''), use: '답 첫 문장은 head 그대로(지도·내 집 화면과 같은 값·기간·건수) — 기간별 표 값은 기간을 붙여서만', band: u[3], area: u[4], price: sm.price, at: sm.at, stale: !!sm.stale, lastOnly, recent3: sm.recent3, cnt12: sm.cnt12, range: sm.range, ch1: sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt } : null,
         last: tr.map(x => ({ date: x.date, amt: x.amt, floor: x.floor })), bands: rows.map(x => x[3]), high: hi ? { date: hi.date, amt: hi.amt, floor: hi.floor, since: first ? first.date : '', lastIsHigh: !!(tr[0] && +tr[0].amt >= +hi.amt) } : null };
+      { const TLq = root.JDJ_TLIST || req('./trade-list.js'), R3 = recent3Of(u, units, E); if (R3) value.recent3d = { from: R3.from, to: R3.to, n: R3.n, med: R3.med }; }   // 첫 줄과 같은 값(실제 계약 가운데값) — price(평당 시세 어림)는 전세가율 계산과 같은 기준이라 그대로
       if (JS && JS.jeonse) { value.jeonse = JS.jeonse; value.jeonseAt = JS.at; }
       if (JS && JS.ratio) value.jeonseRatio = JS.ratio;
       if (a.danji.note) value.note = a.danji.note;
       const basis = [`${dj.apt} ${u[3]} ${lastOnly ? `최근 3개월 거래 없음 — 마지막 실거래 달(${ymKo(sm.at)}) 중간값` : '최근 3개월 실거래 중간값'} ${won(sm.price)}`, tr.length ? `가장 최근 거래 ${tr[0].date} ${won(tr[0].amt)}(${tr[0].floor}층)` : '', hi && first ? `${first.date} 이후 자료에 있는 ${u[3]} 거래 중 최고가 ${hi.date} ${won(hi.amt)}(${hi.floor}층)${tr[0] && +tr[0].amt >= +hi.amt ? ' — 가장 최근 거래가 이 최고가(신고가)' : ' — 가장 최근 거래는 최고가보다 낮음'}` : '',
         JS && JS.jeonse ? `${u[3]} 최근 전세 중간값 ${won(JS.jeonse)}(${ymKo(JS.at)})` : '',
         JS && JS.ratio ? `${u[3]} 전세가율 ${JS.ratio.pct}% — 전세 ${won(JS.ratio.jeonse)} ÷ 매매 ${won(JS.ratio.sale)}(${ymKo(JS.ratio.at)}, ${JS.ratio.how})` : JS && JS.jeonse ? `${u[3]} 전세가율: 같은 기간 매매 중간값이 없어 계산하지 않았어요` : ''].filter(Boolean);
+      basis[0] = value.head;
       const src = [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }];
       /* calc #411(대표 12/20): 중간값 하나만이 아니라 이 평형 최근 계약 5건·기간별 거래 수·전용 3.3㎡당 + [최근 거래 더 보기](같은 단지·평형 전체 목록) */
       const TLX = root.JDJ_TLIST || req('./trade-list.js'), trows = TLX ? TLX.rowsOf('apt', { units: [u] }) : [];
-      const tradeTables = trows.length ? TLX.groups('apt', trows, { g: String(u[0] || a.danji.code || ''), dong: dj.dong, name: dj.apt, amin: Math.min(...trows.map(x => x.area || 999)), amax: Math.max(...trows.map(x => x.area || 0)) }).map(x => Object.assign(x, { cap: x.cap.replace('아파트', `${u[3]} 아파트`) })) : undefined;
+      const R3t = recent3Of(u, units, E);   // 표 기간 끝 날도 첫 줄과 같은 공개 자료 마지막 계약일
+      const tradeTables = trows.length ? TLX.groups('apt', trows, { to: R3t ? R3t.to : undefined, g: String(u[0] || a.danji.code || ''), dong: dj.dong, name: dj.apt, amin: Math.min(...trows.map(x => x.area || 999)), amax: Math.max(...trows.map(x => x.area || 0)) }).map(x => Object.assign(x, { cap: x.cap.replace('아파트', `${u[3]} 아파트`) })) : undefined;
       return { ok: true, value, basis, tradeTables,
-        asOf: `${ymKo(sm.at)} 실거래까지(자료 ${E.dataAt || ''})${JS && JS.rentTo ? ` · 전월세 ${ymKo(JS.rentTo)}까지` : ''}`, assume: [a.area ? '' : moved || `평형을 말씀하지 않아 ${u[3]} 기준이에요${rows.length > 1 ? `(다른 평형: ${rows.filter(x => x !== u).map(x => x[3]).join('·')})` : ''}`, lastOnly ? `최근 3개월 거래가 없어 마지막 실거래 달(${ymKo(sm.at)}) 값이에요` : sm.stale ? '최근 달 거래가 없어 그 전 달 값이에요' : '', DR.fixed ? `${dj.dong} ${dj.apt} 자료로 찾았어요` : ''].filter(Boolean),
+        asOf: `${ymKo(sm.at)} 실거래까지${tr.length ? `(가장 최근 계약 ${tr[0].date}, 이번 달 신고 중 계약 포함)` : ''}(자료 ${E.dataAt || ''})${JS && JS.rentTo ? ` · 전월세 ${ymKo(JS.rentTo)}까지` : ''}`, assume: [a.area ? '' : moved || `평형을 말씀하지 않아 ${u[3]} 기준이에요${rows.length > 1 ? `(다른 평형: ${rows.filter(x => x !== u).map(x => x[3]).join('·')})` : ''}`, lastOnly ? `최근 3개월 거래가 없어 마지막 실거래 달(${ymKo(sm.at)}) 값이에요` : sm.stale ? '최근 달 거래가 없어 그 전 달 값이에요' : '', DR.fixed ? `${dj.dong} ${dj.apt} 자료로 찾았어요` : ''].filter(Boolean),
         src };
     } };
 
@@ -193,10 +221,10 @@
   /* 양도세: tax-engine calcCGT 그대로(길잡이 '언제 팔까'와 같은 입력 만들기) */
   /* 판 날을 해·달만 말했는데 그게 올해(이번 달)면 오늘로 — '2026'을 2026-12-31 로 잡아 아직 오지 않은 날에 판다고 계산하던 것(12/23 운영 마포 양도세 '판 날 2026-12-31') */
   function saleD(v, today) { if (!v) return today; const s = String(v).trim(), t = String(today || ''); if (/^\d{4}$/.test(s) && s === t.slice(0, 4)) return t; if (/^\d{4}-\d{2}$/.test(s) && s === t.slice(0, 7)) return t; return dateOf(v).d; }
-  TOOLS.transfer_tax = { t: '양도세', d: '보유 기간만 말했으면(예: 2년 보유) acq 를 지어내지 말고 hold_months(개월)에 — 도구가 판 날 기준으로 정확히 계산. 필요경비 exp(만 원)를 먼저 물어보고, 모르면 exp_unknown y(공용 추정값·추정이라고 밝힘). kind: comm 상가·building 건물·land 토지·farmland 농지면 주택이 아니라 1주택 비과세·거주 질문 없이 계산(hh 는 1). 비사업용 토지면 nonbiz=y. 아파트·빌라·단독·다가구·주거용 오피스텔은 kind 없이(주택). 부담부증여(빚·보증금을 함께 넘기는 증여)에서 주는 분의 양도세면 salep 에 증여 시가, gift_debt 에 넘기는 빚 — 도구가 빚 비율로 양도가·취득가를 나눠 계산(직접 나누지 말 것). 입주권·분양권을 팔 때의 단기 세율(70·60%)은 이 도구가 넣지 않으니 금액을 내지 말고 rule_info 세율 안내로.',
+  TOOLS.transfer_tax = { t: '양도세', d: '보유 기간만 말했으면(예: 2년 보유) acq 를 지어내지 말고 hold_months(개월)에 — 도구가 판 날 기준으로 정확히 계산. 필요경비 exp(만 원)를 먼저 물어보고, 모르면 exp_unknown y(공용 추정값·추정이라고 밝힘). kind: comm 상가·building 건물·land 토지·farmland 농지면 주택이 아니라 1주택 비과세·거주 질문 없이 계산(hh 는 1). 비사업용 토지면 nonbiz=y. 아파트·빌라·단독·다가구·주거용 오피스텔은 kind 없이(주택). 부담부증여에서 주는 분의 양도세면 salep 에 증여 시가, gift_debt 에 넘기는 빚 — 도구가 빚 비율로 양도가·취득가를 나눠 계산(직접 나누지 말 것). 분양권은 kind presale(1년 미만 70%, 1년 이상은 2년 넘어도 60%). 입주권 단기 세율은 금액 없이 rule_info 로.',
     args: { acq: { type: 'when' }, acqp: { type: 'money', req: 1 }, salep: { type: 'money', req: 1 }, hh: { type: 'int', min: 1, max: 3, req: 1 },   // acq 는 hold_months(보유 기간만 말함)로 대신할 수 있어 필수 칸에서 뺌 — 둘 다 없으면 도구가 되물음(12/26 운영: hold_months 만 넘어가 'args' 거절)
     rs_months: { type: 'int', min: 0, max: 720 }, live: { type: 'enum', opts: ['acq', 'none'] }, code: { type: 'code' }, gu: { type: 'str' }, dong: { type: 'str' }, sale_date: { type: 'when' }, acq_adj: { type: 'enum', opts: ['y', 'n'] },
-    kind: { type: 'enum', opts: ['comm', 'building', 'land', 'farmland'] }, nonbiz: { type: 'enum', opts: ['y', 'n'] }, gift_debt: { type: 'money' }, exp: { type: 'int', min: 0, max: 9999999 }, exp_unknown: { type: 'enum', opts: ['y', 'n'] }, hold_months: { type: 'int', min: 1, max: 960 } },
+    kind: { type: 'enum', opts: ['comm', 'building', 'land', 'farmland', 'presale'] }, nonbiz: { type: 'enum', opts: ['y', 'n'] }, gift_debt: { type: 'money' }, exp: { type: 'int', min: 0, max: 9999999 }, exp_unknown: { type: 'enum', opts: ['y', 'n'] }, hold_months: { type: 'int', min: 1, max: 960 } },
     run(a, E) {
       /* 보유 기간만 말한 경우('2년 보유'): 산 날을 지어내지 않고 판 날에서 정확히 그 기간 전 날짜로(12/25 사용자 점검 P0 — AI 가 '2024-12' 를 넣어 그달 말일로 잡히며 보유 1년 11개월·비과세 빠짐·60% 세율 3억 원대) */
       if (a.hold_months > 0) {
@@ -222,6 +250,22 @@
         if (r && r.value) r.value.gift_debt = { value: V, debt: Dd, share: sh, sale: Dd, acq: acq2, gain: Dd - acq2 };
         if (r && r.ok) { r.basis = [line].concat(r.basis || []); r.assume = (r.assume || []).concat(['빚 부분만 주는 분(증여자)의 양도로 보고 계산했어요 — 나머지는 받는 분의 증여세', '배우자·직계존비속 사이에는 받는 분이 빚을 실제로 갚는지 국세청이 사후관리해요']); r.src = (r.src || []).concat([{ t: '소득세법 시행령 제159조(부담부증여 양도차익)', url: 'https://www.law.go.kr/법령/소득세법시행령/제159조' }]); }
         return r;
+      }
+      /* 분양권(engine #367 12/25 ① MX043 — '2년 지나면 일반 세율'로 틀리게 답하던 것): 소득세법 제104조 제1항 — 1년 미만 70%, 1년 이상은 보유 기간과 관계없이 60%.
+         주택이 아니라 1세대 1주택 비과세·장기보유특별공제 없음. 차익 − 기본공제 250만 원(그해 다른 양도가 없다고 보고) → 세율 → 지방소득세 10% */
+      if (a.kind === 'presale') {
+        const ad0 = dateOf(a.acq), sd0 = saleD(a.sale_date, E.today);
+        if (!ad0.d || ad0.d > sd0) return { ok: false, why: 'bad', need: ['acq'] };
+        const [y1, m1, d1] = ad0.d.split('-').map(Number), [y2, m2, d2] = sd0.split('-').map(Number), hm = Math.max(0, (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0));
+        const exp = a.exp != null ? a.exp : 0, gain = a.salep - a.acqp - exp, rate = hm < 12 ? 0.7 : 0.6, base = Math.max(0, gain - 250), tax = Math.round(base * rate), loc = Math.round(tax * 0.1), tot = tax + loc;
+        const rt = `${Math.round(rate * 100)}%(분양권 보유 ${hm < 12 ? '1년 미만' : '1년 이상 — 2년이 넘어도 같음'})`;
+        return { ok: true, value: { total: gain > 0 ? tot : 0, gain, rate: Math.round(rate * 100), hold_months: hm, kind: 'presale', exempt: 'none', ltdRate: 0, saleDate: sd0, acqDate: ad0.d,
+            head: gain > 0 ? `분양권 양도세 약 ${won(tot)}(양도소득세 ${won(tax)} + 지방소득세 ${won(loc)}) — 세율 ${rt}` : `${gain < 0 ? `손해 ${won(-gain)}` : '차익 0원'}이라 양도세는 없어요`,
+            calcView: { title: '분양권 양도소득세 계산', inputs: [{ label: '판 값', value: won(a.salep) }, { label: '산 값', value: won(a.acqp) }, { label: '필요경비', value: exp ? won(exp) : '0원' }, { label: '산 날 · 판 날', value: `${ad0.d} · ${sd0}` }],
+              result: { label: '양도세 합계(지방소득세 포함)', value: gain > 0 ? won(tot) : '0원' }, rows: [{ label: '양도차익', value: won(gain) }, { label: '기본공제', value: '-' + won(Math.min(250, Math.max(0, gain))) }, { label: '과세표준', value: won(base) }, { label: `세율 ${Math.round(rate * 100)}%`, value: won(tax) }, { label: '지방소득세(10%)', value: won(loc) }] } },
+          basis: [`차익 ${won(gain)}(판 값 − 산 값 − 필요경비 ${won(exp)}) · 분양권 보유 ${Math.floor(hm / 12)}년 ${hm % 12}개월 · 세율 ${rt}`, '분양권은 주택이 아니라 1세대 1주택 비과세·장기보유특별공제가 없어요 — 2년 넘게 가져도 일반 세율(6~45%)로 바뀌지 않아요'],
+          asOf: `세법 기준일 ${E.T.AS_OF}`, assume: [a.sale_date ? '' : `오늘(${isoKo(E.today)}) 판다고 보고 계산했어요`, a.exp != null ? `필요경비 ${won(exp)}을 뺐어요(말씀하신 값)` : '필요경비(중개보수 등)는 빼지 않았어요 — 넣으면 세금이 줄어요', '기본공제 250만 원은 그해 다른 양도가 없다고 보고 뺐어요', '완공 뒤 등기하고 팔면 주택 규정으로 바뀌어요'].filter(Boolean),
+          src: [{ t: '소득세법 제104조(국가법령정보센터)', url: 'https://www.law.go.kr/법령/소득세법/제104조' }] };
       }
       /* 상가·건물·토지·농지(주택 아님): tax-engine cgtNonHouse — 50%·40%·기본세율, 비사업용 토지 +10%p, 장기보유특별공제 표1(대표 12/10 22:27) */
       if (a.kind && E.T.cgtNonHouse) {
@@ -707,7 +751,7 @@
       }
       /* engine #333: AI 가 표를 안 쓰면 화면이 이 표로(순위·값 두 칸 — 줄 글 그대로, 숫자 새로 만들지 않음) */
       const nrTbl = Array.isArray(R.lines) && R.lines.length >= 2 ? { cap: `${R.head}${R.asOf ? ` (${R.asOf})` : ''}`, sort_basis: (a.metric || 'hi') === 'lo' ? '낮은 순' : '높은 순', head: ['순위·대상', '값·기준'], rows: R.lines.map(l => { const s0 = String(l), i = s0.indexOf(' — '); return i > 0 ? [s0.slice(0, i), s0.slice(i + 3)] : [s0, '']; }) } : null;
-      return { ok: true, tbl: nrTbl || undefined, value: Object.assign({ head: R.head, rows: R.lines, total: R.total, basis: pre + narrowed + R.basis }, kindNote ? { kindNote } : {}, R.notes ? { noteHead: R.noteHead, notes: R.notes } : {}), basis: [pre + narrowed + R.basis], asOf: R.asOf, src: [{ t: R.src, url: 'https://rt.molit.go.kr/' }], quick: quick && quick.length ? quick : undefined };
+      return { ok: true, tbl: nrTbl || undefined, value: Object.assign({ head: R.head, rows: R.lines, total: R.total, basis: pre + narrowed + R.basis }, R.use ? { use: R.use } : {}, kindNote ? { kindNote } : {}, R.notes ? { noteHead: R.noteHead, notes: R.notes } : {}), basis: [pre + narrowed + R.basis], asOf: R.asOf, src: [{ t: R.src, url: 'https://rt.molit.go.kr/' }], quick: quick && quick.length ? quick : undefined };
     } };
   /* 빌라 갭투자·같은 빌라 매매·전세 비교(12/14 실제 시험 — '같은 집 매매·전세 둘 다 확인된 사례는 없어요'로 잘못 답함): villa/{구}.json 건물 카드의 jr(평형별 전세가율)·jl(전세)·tr(매매)를 그대로 보여 줌 — assets/villa-gap.js */
   const ymDotG = v => v ? `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}` : '';
@@ -762,7 +806,11 @@
         if (ex && ex.region && /^\d{5}$/.test(ex.region.code || '')) { code = ex.region.code; name = ex.region.name || ''; }
       }
       const sidoShort = a.region ? RS.sidoOf(a.region) : '';
-      if (!code && !((a.topic === 'bp' || a.topic === 'jacc') && sidoShort)) return { ok: false, why: 'need', need: ['region'], value: { said: a.region || '' } };
+      if (!code && !((a.topic === 'bp' || a.topic === 'jacc') && sidoShort)) {
+        /* 이름이 같은 구가 여러 시·도에 있으면(강서구·중구·남구 …) 후보를 붙여 되묻게 — 12/26 운영 시험 '강서구 전세사고'에 화면은 44건인데 AI 는 '확인하지 못했어요' */
+        const said = String(a.region || '').replace(/\s/g, ''), cands = said ? ((E && E.sggList) || []).filter(g => String(g.name || '').replace(/\s/g, '') === said || String(g.name || '').split(' ').pop() === said).slice(0, 6) : [];
+        return { ok: false, why: 'need', need: ['region'], value: { said: a.region || '' }, ask: cands.length > 1 ? { key: 'region', t: `${cands.map(g => `${g.short || g.sido} ${g.name}`).join(' · ')} 중 어디인가요?`, opts: cands.map(g => `${g.short || g.sido} ${g.name}`), why: '이름이 같은 구·시가 여러 곳이라 지역을 먼저 확인해요' } : undefined };
+      }
       if (!code && a.topic === 'jacc') return jaccSido(RS, sidoShort);
       if (a.topic === 'pop' || a.topic === 'buyer' || a.topic === 'inc') {   /* 공개 index.json sgg.r.pp·mk 사실값(assets/region-facts.js — 인구 줄은 단지 리포트와 같은 문구) */
         const RF = root.JDJ_RFACTS || req('./region-facts.js'), IX = E && (E.ix || (E.ixP ? await E.ixP() : null));
@@ -890,7 +938,7 @@
     return { ok: true, value: { head: `미세먼지 측정값 — ${how}`, rows: rows.map(o => [X.airLine(D, o)]), license: X.KOGL.t, links: [{ t: '에어코리아 원문', href: 'https://www.airkorea.or.kr/' }] },
       basis: [`${X.AIR_SRC.t} 측정값 그대로(${X.KOGL.t}) — 한국환경공단이 확정하기 전 값이라 나중에 바뀔 수 있어요. 집예보가 평균이나 순위를 따로 계산하지 않아요`], asOf: airAsOf(D, rows), src: [X.AIR_SRC, X.KOGL] };
   }
-  TOOLS.public_stats = { t: '공식 통계(금리·부담·공사비·토지·산업단지·생활인구·음식점·상권 요약·분양가·전세보증 사고)', d: 'topic: bp 시·도 평균 분양가(평당, region 서울 등), jacc 전세보증 사고(구 또는 시·도), shop 상권 한 장 요약(음식점·카페 개업·폐업 + 생활인구, region 에 구 이름), cofix 변동금리 기준 COFIX(신규취급액·잔액), hai 주택구입부담지수(소득 대비 집 사기 부담, 시·도), cci 건설공사비지수(재건축·신축 공사비 흐름), land 청년의 토지 소유현황(공개 자료 이름·기준연도 그대로 — 일반 토지 소유 통계 아님), kicox 산업단지 입주·가동 업체·고용(지방 일자리), live 서울 구별 낮·밤 생활인구(상가 상담), food 음식점·카페 개업·폐업 수(구별, 최근 13개월), air 미세먼지 측정값(region 또는 station), ride 서울 지하철역 월 승하차(station 역 이름). region 에 시·도나 구 이름(없으면 전국). 통계 사실만 말하고 오른다·내린다는 말은 하지 마세요.',
+  TOOLS.public_stats = { t: '공식 통계(금리·부담·공사비·토지·산업단지·생활인구·음식점·상권 요약·분양가·전세보증 사고)', d: 'topic: bp 시·도 평균 분양가(평당, region 서울 등), jacc 전세보증 사고(구 또는 시·도), shop 상권 한 장 요약(가게 수·업종+음식점·카페 개업·폐업+생활인구, region 구), cofix 변동금리 기준 COFIX(신규취급액·잔액), hai 주택구입부담지수(소득 대비 집 사기 부담, 시·도), cci 건설공사비지수(재건축·신축 공사비 흐름), land 청년의 토지 소유현황(공개 자료 이름·기준연도 그대로 — 일반 토지 소유 통계 아님), kicox 산업단지 입주·가동 업체·고용(지방 일자리), live 서울 구별 낮·밤 생활인구(상가 상담), food 음식점·카페 개업·폐업 수(구별, 결과의 달 그대로), air 미세먼지 측정값(region 또는 station), ride 서울 지하철역 월 승하차(station 역 이름). region 에 시·도나 구 이름(없으면 전국). 통계 사실만 말하고 오른다·내린다는 말은 하지 마세요.',
     args: { topic: { type: 'enum', opts: ['cofix', 'hai', 'cci', 'land', 'kicox', 'live', 'food', 'shop', 'bp', 'jacc', 'air', 'ride'], req: 1 }, region: { type: 'str' }, code: { type: 'code' }, station: { type: 'str', max: 20 } },
     async run(a, E) {
       /* 분양가(bp)·전세보증 사고(jacc)는 동네 통계(region_stats — more.json) 자료: 12/16 실제 AI 시험에서 '서울 분양가 요즘 평당 얼마'·'강서구 전세사고'를 public_stats(bp·jacc)로 불러 인자 오류로 끝나던 것 → 같은 결과로 넘김 */
@@ -928,8 +976,10 @@
       }
       if (a.topic === 'cci') {
         const C = D.cci || {}, ks = Object.keys(C); if (!ks.length) return { ok: false, why: 'nodata' };
-        ks.slice(0, 4).forEach(k => { const x = ser(C[k]), l = x[x.length - 1], p = l && ago1(x, l); if (l) nums.push({ k: `${k}(${ymKo(l[0])})`, v: String(l[1]), s: p ? `1년 전 ${p[1]} (${((l[1] / p[1] - 1) * 100).toFixed(1)}%)` : '' }); });
-        return { ok: true, value: { head: '건설공사비지수(공사비 흐름 — 기준 시점 = 100)', nums, rows: [] }, basis: ['한국건설기술연구원 건설공사비지수(KOSIS)', '재건축·신축 분담금은 공사비 외 사업비·분양가·비례율에 따라 달라짐'], asOf, src: S };
+        let lastM = '';
+        ks.slice(0, 4).forEach(k => { const x = ser(C[k]), l = x[x.length - 1], p = l && ago1(x, l); if (l) { if (String(l[0]) > lastM) lastM = String(l[0]); nums.push({ k: `${k}(${ymKo(l[0])})`, v: String(l[1]), s: p ? `1년 전 ${p[1]} (${((l[1] / p[1] - 1) * 100).toFixed(1)}%)` : '' }); } });
+        /* 기준 줄은 받은 날이 아니라 실제 지수 달(12/26 운영 AI 시험: '2026년 12월 26일 기준(지수는 10월)' — 대표 12/20 '실제 통계 날짜까지') */
+        return { ok: true, value: { head: '건설공사비지수(공사비 흐름 — 기준 시점 = 100)', nums, rows: [] }, basis: ['한국건설기술연구원 건설공사비지수(KOSIS)', '재건축·신축 분담금은 공사비 외 사업비·분양가·비례율에 따라 달라짐'], asOf: lastM ? `${ymKo(lastM)} 지수 기준${src.got ? ` · 집예보가 받은 날 ${src.got}` : ''}` : asOf, src: S };
       }
       if (a.topic === 'land') {
         const L = D.land || {}, d = L.d || {}, key = sd && d[sd] ? sd : (d['전국'] ? '전국' : Object.keys(d)[0]); const o = d[key]; if (!o) return { ok: false, why: 'nodata' };
@@ -944,7 +994,8 @@
         const K = D.kicox || {}, cols = K.cols || [], all = K.rows || []; if (!all.length) return { ok: false, why: 'nodata' };
         const hit = sd || a.region ? all.filter(r => r.some(c => String(c).indexOf(sd || a.region) >= 0)) : all;
         hit.slice(0, 8).forEach(r => rows.push([String(r[0] || ''), cols.slice(1, 8).map((c, i) => `${c}: ${r[i + 1]}`).join(' · ').slice(0, 140)]));
-        return { ok: true, value: { head: `산업단지 현황${sd ? ` — ${sd}` : ''} (${hit.length}줄 중 일부)`, nums, rows }, basis: ['한국산업단지공단 전국산업단지현황통계'], asOf, src: S };
+        const kq = /(\d{4})년\s*(\d)분기/.exec(String(src.file || ''));   // 공표 파일 이름의 조사 분기(통계 모음 기준일과 같은 읽기)
+        return { ok: true, value: { head: `산업단지 현황${sd ? ` — ${sd}` : ''} (${hit.length}줄 중 일부)`, nums, rows, note: sd && !hit.length ? '이 표는 산업단지 유형별(국가·일반·도시첨단·농공) 전국 합계라 시·도별 값이 없어요 — 전국 값을 보여 드려요' : undefined }, basis: ['한국산업단지공단 전국산업단지현황통계'], asOf: kq ? `${kq[1]}년 ${kq[2]}분기 조사 기준${src.got ? ` · 집예보가 받은 날 ${src.got}` : ''}` : asOf, src: S };
       }
       if (a.topic === 'live') {
         const W = (D.live || {}).weekday || {}, H = (D.live || {}).weekend || {}; if (!W.gu) return { ok: false, why: 'nodata' };
@@ -966,18 +1017,25 @@
         }
         const miss = [['rest', '음식점'], ['cafe', '카페·휴게음식점']].filter(([k]) => !((F[k] || {}).o || {})[code]).map(x => x[1]);
         if (!nums.length) return { ok: false, why: 'nodata', value: { note: `${name || code} 음식점·카페 인허가 자료가 집예보에 없어요` } };
-        return { ok: true, value: { head: '음식점·카페 개업·폐업(인허가 기준)', nums, rows, missing: miss.length ? `${miss.join('·')} 자료는 집예보에 없어요` : undefined }, basis: ['행정안전부 지방행정 인허가(식품 일반음식점·휴게음식점)'].concat(miss.length ? [`${miss.join('·')} 자료 없음`] : []), asOf, src: S };
+        /* 기준 줄은 실제 자료 달(12/26 운영 AI 시험: 자료는 2025년 11~12월인데 기준 줄이 '2026-12-25'(받은 날)이라 최신 자료처럼 보였음) */
+        const fm = [].concat(...['rest', 'cafe'].map(k => Object.keys(((F[k] || {}).o || {})[code] || {}).concat(Object.keys(((F[k] || {}).c || {})[code] || {})))).filter(x => /^\d{6}$/.test(x)).sort();
+        const fAs = fm.length ? `${ymKo(fm[0])}${fm[0] !== fm[fm.length - 1] ? `~${ymKo(fm[fm.length - 1])}` : ''} 인허가 기준${src.got ? ` · 집예보가 받은 날 ${src.got}` : ''}` : asOf;
+        return { ok: true, value: { head: '음식점·카페 개업·폐업(인허가 기준)', nums, rows, missing: miss.length ? `${miss.join('·')} 자료는 집예보에 없어요` : undefined }, basis: ['행정안전부 지방행정 인허가(식품 일반음식점·휴게음식점)'].concat(miss.length ? [`${miss.join('·')} 자료 없음`] : []), asOf: fAs, src: S };
       }
       if (a.topic === 'shop') {   /* 상권 한 장 요약(아이디어 ⑥): 음식점·카페 개업·폐업 + 생활인구(서울 구) + 임대료·공실(자료 준비 중) */
         if (!code) return { ok: false, why: 'need', need: ['region'], value: { said: a.region || '', note: '시·군·구 이름을 알려 주세요' } };
         const sub = async t => { try { return await TOOLS.public_stats.run({ topic: t, code, region: a.region }, E); } catch (e) { return null; } };
-        const [fo, li] = await Promise.all([sub('food'), sub('live')]);
+        const cmR = async () => { try { return TOOLS.comm_market ? await TOOLS.comm_market.run({ code }, E) : null; } catch (e) { return null; } };
+        const [fo, li, cm] = await Promise.all([sub('food'), sub('live'), cmR()]);
         const nmK = x => Object.assign({}, x, { k: String(x.k).replace(code, name || a.region || code) });
+        /* 영업 중인 가게 수·업종(상가·건물 화면과 같은 값 — comm_market stores) */
+        const st = cm && cm.ok && cm.value && cm.value.stores;
+        if (st) nums.push({ k: `영업 중인 가게(${st.at})`, v: `${st.n.toLocaleString('ko-KR')}곳`, s: st.mix.slice(0, 4).map(x => `${x.type} ${x.n.toLocaleString('ko-KR')}곳`).join(' · ') });
         (fo && fo.ok ? fo.value.nums : []).forEach(x => nums.push(nmK(x)));
         (li && li.ok ? li.value.nums : []).slice(0, 2).forEach(x => nums.push(nmK(x)));
         rows.push(['임대료·공실률', 'comm_market 도구로 — 한국부동산원 상업용부동산 임대동향(분기, 상가·건물 화면과 같은 값)']);   // 도구 층 v2: 같은 턴 다른 도구와 '준비 중'·'23.8%'로 어긋나던 것(독립 검증 12/24 04:33 S14248-P10)
         if (!nums.length) return { ok: false, why: 'nodata', value: { head: '상권 한 장 요약', rows } };
-        return { ok: true, value: { head: `${name || a.region || code} 상권 한 장 요약`, nums: nums.slice(0, 6), rows }, basis: ['행정안전부 지방행정 인허가(음식점·카페)', '서울 생활인구(서울 자치구만)', '임대료·공실률: comm_market(한국부동산원 임대동향)'], asOf, src: S };
+        return { ok: true, value: { head: `${name || a.region || code} 상권 한 장 요약`, nums: nums.slice(0, 6), rows }, basis: (st ? ['소상공인시장진흥공단 상가(상권)정보(영업 중인 가게)'] : []).concat(['행정안전부 지방행정 인허가(음식점·카페)', '서울 생활인구(서울 자치구만)', '임대료·공실률: comm_market(한국부동산원 임대동향)']), asOf: [st && `가게 수 ${st.at}`, fo && fo.ok && `음식점·카페 ${fo.asOf}`, li && li.ok && `생활인구 ${li.asOf}`].filter(Boolean).join(' · ') || asOf, src: S };
       }
       return { ok: false, why: 'nomatch' };
     } };
@@ -1009,7 +1067,7 @@
   TOOLS.future_value = { t: '미래가치 근거·집값 요인·예측 적중 기록', d: '단지의 앞날·"오를까·왜 비싼가·투자 가치" 질문에. danji(danji_find 결과)·area. 단지 근거(재건축 단계·신설역·학군·역세권·대장 단지·주변 공급 — 사실), 이 단지에 해당하는 집값 요인의 과거 성적, 예측 적중 기록을 돌려줘요. forecast.fv 가 null 이면 "단지별 예측은 검증 중이라 공개 전"이라고 말하고 오른다·내린다 단정 금지. 과거 성적은 "과거 평균"이라고 밝히세요.',
     args: { danji: { type: 'danji', req: 1 }, area: { type: 'int', min: 20, max: 300 } },
     async run(a, E) { const X = ADT(); return X ? X.futureValue(a, E) : { ok: false, why: 'nodata' }; } };
-  TOOLS.supply_info = { t: '공급(입주 예정·신축 현장·LH 공고·대규모 공급지구·미분양)', d: '입주 물량·공급·새 아파트·신축 짓는 곳·LH 공고(행복주택·국민임대·매입임대·공공분양 등 LH 임대 공고는 presale_notice 말고 이것) 질문, 전세·매매 상담의 주변 공급 확인에. region 구·시·군, 또는 시·도(서울·경기)면 구별 많은 순(rank), 또는 danji(단지 주변 신축 1km·공급지구). 청약홈 입주 예정 세대, 건축 인허가 신축 현장(분양가는 모름), 접수 중인 LH 공고, 공급 단계별 과거 평균. 결과에 없는 물량을 지어내지 말고 입주 예정은 청약홈 공고분이라 더 많을 수 있다고 함께 말하세요.',
+  TOOLS.supply_info = { t: '공급(입주 예정·신축 현장·LH 공고·대규모 공급지구·미분양)', d: '입주 물량·미분양 많은 구·공급·새 아파트·신축 짓는 곳·인허가·착공·준공·LH 공고(행복주택·국민임대·매입임대·공공분양 등 LH 임대 공고는 presale_notice 말고 이것) 질문, 전세·매매 상담의 주변 공급 확인에. region 구·시·군, 또는 시·도(서울·경기)면 구별 많은 순(rank), 또는 danji(단지 주변 신축 1km·공급지구). 청약홈 입주 예정 세대, 건축 인허가 신축 현장(분양가는 모름), 접수 중인 LH 공고, 공급 단계별 과거 평균. 결과에 없는 물량을 지어내지 말고 입주 예정은 청약홈 공고분이라 더 많을 수 있다고 함께 말하세요.',
     args: { region: { type: 'str' }, danji: { type: 'danji' }, code: { type: 'code' }, area: { type: 'int', min: 20, max: 300 } },
     async run(a, E) { if (!a.region && !a.danji && !a.code) return { ok: false, why: 'need', need: ['region'] }; const X = ADT(); return X ? X.supplyInfo(a, E) : { ok: false, why: 'nodata' }; } };
   TOOLS.danji_facility = { t: '단지 시설(주차·승강기·CCTV·전기차 충전·주민 시설)', d: '주차(세대당 대수)·승강기·CCTV·전기차 충전기·커뮤니티·어린이집 등 단지 시설 질문, 실거주 단지 비교에. danji(danji_find 결과). K-apt 에 관리사무소가 등록한 값 그대로 — 결과에 없는 시설은 "자료에 없음"이라고 말하세요.',
@@ -1030,7 +1088,7 @@
     async run(a, E) {
       const H = HYM(), m = AREA_K[a.kind]; if (!H || !H.tradesFor || !m) return { ok: false, why: 'nodata' };
       if (a.kind === 'house' && a.deal === 'rent' && !a.dong && !a._fan) { const G = (E && E.G) || root.JDJ_GUIDE_CORE || req('./guide-core.js'), ex = G && G.extract && E ? G.extract(String(a.region || ''), { sgg: E.sggList || [], sido: E.sidoList || [] }) : null;
-        if (ex && !ex.region && ex.sido) { const fan = await houseSido(a, E); if (fan) return fan; } }   // 시·도만 말한 단독·다가구 월세 → 구·군별 가운데값 먼저(대표 12/26 '울산 다가구 월세 시세')
+        if (ex && !ex.region && (ex.sido || ex.cityChoice)) { const fan = await houseSido(a, E); if (fan) return fan; } }   // 시·도만 말한 단독·다가구 월세 → 구·군별 가운데값 먼저(대표 12/26 '울산 다가구 월세 시세')
       const mo = Math.round(+a.months) >= 1 && Math.round(+a.months) <= 120 ? Math.round(+a.months) : 0;   // 고객이 말한 기간(개월) — 그 기간 줄을 맨 위에(대표 12/24 22:17)
       if (mo) a = Object.assign({}, a, { months: mo });
       const k = a.deal === 'rent' ? m[1] : m[0]; if (!k) return { ok: false, why: 'nomatch', value: { head: '이 종류는 전월세 실거래 공개 목록이 없어요 — nonres_rank(kind rent) 상권 임대료로' } };
@@ -1059,8 +1117,11 @@
      region_lease 다가구 수익률)로 가운데값을 먼저 보여 주고, 어느 구·군을 더 볼지 묻기. 구·군이 많은 시·도(경기 등)는 그대로 되물음 */
   async function houseSido(a, E) {
     const G = (E && E.G) || root.JDJ_GUIDE_CORE || req('./guide-core.js'); if (!G || !G.extract || !E) return null;
-    const ex = G.extract(String(a.region || ''), { sgg: E.sggList || [], sido: E.sidoList || [] }); if (!ex || ex.region || !ex.sido) return null;
-    const list = (E.sggList || []).filter(g => g.sido === ex.sido); if (list.length < 2 || list.length > 8) return null;
+    const ex = G.extract(String(a.region || ''), { sgg: E.sggList || [], sido: E.sidoList || [] }); if (!ex || ex.region) return null;
+    /* 구가 여럿인 시(청주·수원·창원 등 — 12/27 운영 '청주 다가구 10억이면 월세'가 자료 없음으로 끝나던 것)도 구별로 */
+    const cc = ex.cityChoice && Array.isArray(ex.cityChoice.districts) && ex.cityChoice.districts.length ? ex.cityChoice.districts : null; if (!cc && !ex.sido) return null;
+    const list = cc ? (E.sggList || []).filter(g => cc.some(d => d.code === g.code)) : (E.sggList || []).filter(g => g.sido === ex.sido); if (list.length < 2 || list.length > 8) return null;
+    const place = cc ? String(ex.cityChoice.name || '').replace(/시$/, '') + '시' : ex.sido;
     const lab = g => `${g.short || ex.sido} ${g.name}`.trim();
     const per = await Promise.all(list.map(async g => {
       const [t, y] = await Promise.all([TOOLS.area_trades.run({ kind: 'house', deal: 'rent', region: lab(g), _fan: 1 }, E).catch(() => null), houseLease({ kind: 'house', region: lab(g), price: a.price }, E).catch(() => null)]);
@@ -1072,7 +1133,7 @@
     const from = ok.map(x => x.sm.from).sort()[0], to = ok.map(x => x.sm.to).sort().pop();
     const rows = ok.map(x => [x.g.name, `보증금 ${won(x.sm.wdep)} · 월 ${won(x.sm.wmon)}`, `${(+x.sm.wn).toLocaleString('ko-KR')}건`, x.sm.jmed ? `${won(x.sm.jmed)}(${x.sm.jn}건)` : '-', x.y && x.y.yld_med != null ? `연 ${x.y.yld_med}%` : '-',
       x.y && x.y.example ? `${won(x.y.example.monthly)}/월` : '-']);
-    const head = `${ex.sido} 단독·다가구 월세 — 구·군별 최근 1년(${d8(from)}~${d8(to)} 계약) 가운데값`;
+    const head = `${place} 단독·다가구 월세 — 구·군별 최근 1년(${d8(from)}~${d8(to)} 계약) 가운데값`;
     const nh = ['구·군', '월세 가운데값(보증금·월세)', '월세 계약 수', '전세 보증금 가운데값', '다가구 건물 총수익률 가운데값'].concat(+a.price > 0 ? [`${won(a.price)} 건물 월 임대수입 어림`] : []);
     return { ok: true, value: { head, rows: rows.map(r => `${r[0]} — 월세 ${r[1]} (${r[2]}) · 전세 ${r[3]} · 건물 총수익률 ${r[4]}${+a.price > 0 ? ` · ${r[5]}` : ''}`), by_gu: ok.map(x => ({ gu: x.g.name, wdep: x.sm.wdep, wmon: x.sm.wmon, wn: x.sm.wn, jmed: x.sm.jmed, yld_med: x.y ? x.y.yld_med : null })),
         next_ask: `구·군마다 차이가 있어요. 어느 구·군(동까지면 더 정확)을 더 자세히 볼까요? 방 크기(원룸·투룸)나 보증금 조건을 알려 주시면 더 맞춰 볼게요`,
@@ -1108,7 +1169,7 @@
     const ex = +a.price > 0 && Number.isFinite(+r.yld) ? (() => { const P = +a.price, annual = Math.round(P * +r.yld / 100); return { price: P, rate_pct: +r.yld, annual, monthly: Math.round(annual / 12), net_rate_pct: Number.isFinite(+r.yldNet) ? +r.yldNet : undefined, formula: '매입가 × 이 지역 다가구 단순 총수익률 중간값 = 연 임대수입 어림, ÷ 12 = 월', note: '이 지역 매매 사례로 어림한 수익률 중간값을 곱한 예시예요 — 실제는 연면적·방 수·공실·관리비에 따라 달라요' }; })() : undefined;
     return { ok: true, value: { example: ex, head, rows: r.rows.slice(0, 12).map(line), more_rows: Math.max(0, r.rows.length - 12), old: r.old.slice(0, 5).map(line), yld_med: r.yld, yld_net_med: r.yldNet, n_sale: r.n_sale, n_yield: r.n_yield, n: r.n_sale, recent_none: r.recentNone,
         period: per, missing_months: C.miss, data_scope: srcTxt, rent: r.rent ? { ppm: r.rent.ppm, depm: Math.round(r.rent.depm * 10) / 10, n: r.rent.n, scope: r.rent.scope || R.name, from: r.rent.from || '', to: r.rent.to || '' } : null, notes: r.notes },
-      assume: r.assume.join(' · '), basis: [head].concat(r.assume, r.notes.slice(0, 3)),
+      assume: r.assume.slice(), basis: [head].concat(r.assume, r.notes.slice(0, 3)),
       tbl: tblRows.length ? { cap: `${r.where} 다가구 수익률 어림(${r.rows.length ? `${per} 매매 ${r.rows.length}건` : '이전 매매 참고'})`, head: ['계약일', '동', '연면적', '매매가', '연 월세 어림', '보증금 어림', '총수익률', '실투자 수익률'], rows: tblRows } : undefined,
       asOf: `${C.last && C.last.length >= 8 ? `매매 ${dKo(C.last)}${r.rent && r.rent.to && String(r.rent.to).length >= 8 && r.rent.to !== C.last ? `·월세 ${dKo(r.rent.to)}` : ''} ` : ''}계약분까지 국토교통부 단독·다가구 매매·전월세 실거래(${srcTxt}, 집예보 집계)`,
       src: [{ t: '국토교통부 단독/다가구 매매·전월세 실거래가', url: 'https://rt.molit.go.kr/' }] };
@@ -1230,12 +1291,14 @@
     const lab = o => String(o.name).indexOf(' ') > 0 ? `${o.short} ${o.name}`.trim() : `${o.short || o.sido} ${o.name}`.trim();
     const dn = a.dong ? String(a.dong).replace(/\s+/g, '') : '';
     let pick = dn ? opts.find(o => o.dongs.indexOf(dn) >= 0) : null;
+    /* 옛 구 이름(인천 중구·서구) + 동: 그 동이 있는 새 구로(법정동 자료 assets/bjd.json) — '인천 중구 운서동' → 영종구 */
+    if (!pick && P.old && dn && opts.length > 1) { const BJ = (E && E.BJD) || root.JDJ_BJD || req('./bjd.json'); const o = BJ && BJ.d ? opts.find(x => (BJ.d[x.code] || []).indexOf(dn) >= 0) : null; if (o) opts = [o]; }
     if (!pick && opts.length > 1 && a.region && G.extract) { const ex = G.extract(String(a.region), { sgg: sl, sido: sd }), o = ex && ex.region && opts.find(x => x.code === ex.region.code); if (o) opts = [o]; }
     const A = Object.assign({}, a), where = o => `${lab(o)}${o.dongs.length ? ' ' + o.dongs.join('·') : ' 전체'}`;
-    const note = o => `'${P.w}'는 법정동 이름이 아니라 생활권 이름이라 ${where(o)} 거래로 봤어요${P.wide ? `(${P.wide})` : ''} — 근거: ${P.src}`;
+    const note = o => P.old ? `'${P.w}'는 2026년 7월 행정구역 개편으로 ${lab(o)}가 됐어요 — ${lab(o)} 거래로 봤어요. 근거: ${P.src}` : `'${P.w}'는 법정동 이름이 아니라 생활권 이름이라 ${where(o)} 거래로 봤어요${P.wide ? `(${P.wide})` : ''} — 근거: ${P.src}`;
     if (pick) { A.region = lab(pick); A.dong = dn; return { args: A, note: `'${P.w}' 안 ${lab(pick)} ${dn} 거래로 봤어요 — 근거: ${P.src}` }; }
     if (opts.length === 1 && (opts[0].dongs.length <= 1 || !sp.dong)) {
-      const o = opts[0]; A.region = lab(o); if (sp.dong) { if (o.dongs.length === 1) A.dong = o.dongs[0]; else delete A.dong; } else delete A.dong;
+      const o = opts[0], keepD = !o.dongs.length && dn && !G.placeOf(dn); A.region = lab(o); if (sp.dong) { if (o.dongs.length === 1) A.dong = o.dongs[0]; else if (!keepD) delete A.dong; } else delete A.dong;
       return { args: A, note: o.dongs.length > 1 ? `'${P.w}'는 ${lab(o)} ${o.dongs.join('·')} 일대예요 — 이 자료는 동별로 나누지 않아 ${lab(o)} 전체 값이에요. 근거: ${P.src}` : note(o) };
     }
     const options = opts.length > 1 ? opts.map(where) : opts[0].dongs.map(d => `${lab(opts[0])} ${d}`).concat([`${lab(opts[0])} 전체`]);

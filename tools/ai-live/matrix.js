@@ -121,16 +121,18 @@ async function loadLedger(o) {
   if (!F || o.remote === false) return { ledger: best, src };
   const raw = p => `https://raw.githubusercontent.com/${repo}/ai-live-results/${p}`;
   const getJ = async u => { try { const r = await F(u, { signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'ai-live-matrix' } }); return r.ok ? await r.json() : null; } catch (e) { return null; } };
-  const consider = (j, s) => { const L = j && j.meta && j.meta.matrix && j.meta.matrix.ledger; if (L && L.v === 1 && (+L.total || 0) > (+best.total || 0)) { best = Object.assign(emptyLedger(), L); src = s; } };
+  const consider = (j, s) => { const L = j && j.meta && j.meta.matrix && j.meta.matrix.ledger; if (L && L.v === 1 && (+L.total || 0) > (+best.total || 0)) { best = Object.assign(emptyLedger(), L); src = s; } return !!(L && L.v === 1 && (+L.total || 0) > 0); };
   consider(await getJ(raw('latest.json')), 'latest.json');
   /* latest.json 을 다른 시험이 덮었을 수 있어 최근 날짜 폴더 결과도 몇 개 봄(공개 저장소 — 인증 없이) */
   try {
     const dirs = await getJ(`https://api.github.com/repos/${repo}/contents/runs?ref=ai-live-results`);
-    const ds = (Array.isArray(dirs) ? dirs : []).filter(d => d.type === 'dir' && /^\d{4}-\d{2}-\d{2}$/.test(d.name)).map(d => d.name).sort().reverse().slice(0, 3);
-    let seen = 0;
+    /* 12/26(engine #367 12/25 ⑤ '기록부 repo 누적 0개'): 12/25 아침 회귀만 돌린 실행이 많아 최근 3일·8개 안에 조합 시험 결과가 없었음 →
+       최근 7일·40개까지 새것부터 보고, 조합 기록부가 실린 첫 결과(누적이라 가장 최근 것이 가장 큼)를 찾으면 멈춤 */
+    const ds = (Array.isArray(dirs) ? dirs : []).filter(d => d.type === 'dir' && /^\d{4}-\d{2}-\d{2}$/.test(d.name)).map(d => d.name).sort().reverse().slice(0, o.days || 7);
+    let seen = 0, found = false; const MAXF = o.maxFiles || 40;
     for (const d of ds) { const fsx = await getJ(`https://api.github.com/repos/${repo}/contents/runs/${d}?ref=ai-live-results`);
       const js = (Array.isArray(fsx) ? fsx : []).filter(f => /^\d+\.json$/.test(f.name)).map(f => f.name).sort((a, b) => parseInt(b) - parseInt(a));
-      for (const f of js) { if (seen++ >= 8) break; consider(await getJ(raw(`runs/${d}/${f}`)), `runs/${d}/${f}`); } if (seen >= 8) break; }
+      for (const f of js) { if (seen++ >= MAXF) break; if (consider(await getJ(raw(`runs/${d}/${f}`)), `runs/${d}/${f}`)) { found = true; break; } } if (found || seen >= MAXF) break; }
   } catch (e) { /* 못 읽으면 저장소 파일 */ }
   return { ledger: best, src };
 }

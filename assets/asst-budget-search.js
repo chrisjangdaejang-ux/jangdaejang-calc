@@ -67,6 +67,15 @@
   async function dongScope(a, E, ix, AR) {
     const BJ = await bjdOf(E), dg = dongOf(a, BJ);
     let rg = AR.regionOf(String(dg && dg.rest != null ? dg.rest : a.region || '').replace(/^seoul$/i, '서울').replace(/^busan$/i, '부산'), ix);
+    let aliasDong = '';
+    /* 동네·생활권 이름('인천 송도'·'분당'·'잠실')은 시·도로만 잡히면 길잡이 지역 사전(guide-core extract — REGION_ALIAS·PLACE_ALIAS)으로 시·군·구까지(12/26 연속 대화: '송도 3억 5천 아파트'가 인천 전체 517곳으로) */
+    if ((!rg || rg.kind === 'sido') && !(dg && dg.codes.length) && a.region) { const G0 = (E && E.G) || root.JDJ_GUIDE_CORE || req('./guide-core.js'), sl = Object.keys(ix.sgg || {}).map(c => { const g = ix.sgg[c], sd = (ix.sido || []).find(x => x.name === g.sido) || {}; return { code: c, name: g.name, sido: g.sido, short: sd.short || '' }; });
+      const ex = G0 && G0.extract ? (() => { try { return G0.extract(String(a.region), { sgg: sl, sido: ix.sido || [] }); } catch (e) { return null; } })() : null;
+      if (ex && ex.region && ex.region.code && (!rg || ex.region.sido === rg.name)) { const sd = (ix.sido || []).find(x => x.name === ex.region.sido) || {}; rg = { kind: 'sgg', id: sd.id || '', name: `${sd.short || ''} ${ex.region.name}`.trim(), codes: [ex.region.code] };
+        /* 생활권 이름이 그 구의 법정동 하나와 같으면(송도 → 송도동) 그 동으로 좁힘(메인 12/26) */
+        const ent = BJ && BJ.d ? (Array.isArray(BJ.d) ? BJ.d : Object.entries(BJ.d)) : [], dl = (ent.find(x => String(x[0]) === String(ex.region.code)) || [])[1] || [];
+        const w2 = String(a.region).split(/\s+/).map(w => w.replace(/(에서|으로|쪽|근처)$/, '')).find(w => w.length >= 2 && dl.indexOf(w + '동') >= 0);
+        if (w2) aliasDong = w2 + '동'; } }
     /* 말한 시·도·구와 동 코드는 늘 교집합(12/24 12:33 독립 검토 반례 — '부산 상계동'이 서울 노원구로, '부산 대치동'이 서울 강남구로 바뀌던 것): 교집합이 없으면 다른 지역으로 바꾸지 않고 되물음 */
     if (dg && dg.codes.length) { const sgN = c => ((ix.sgg || {})[c] || {}), inRg = !rg ? dg.codes
         : rg.kind === 'sgg' ? dg.codes.filter(c => rg.codes.indexOf(c) >= 0)
@@ -75,7 +84,7 @@
       if (rg && !inRg.length) return { need: { ok: false, why: 'need', need: ['region'], ask: { t: `'${rg.name || rg.short || ''}'에서는 '${dg.dong}'을(를) 찾지 못했어요. ${dg.codes.slice(0, 3).map(c => sgN(c).sido + ' ' + sgN(c).name + ' ' + dg.dong).join(' · ')} 중 하나인가요, 아니면 다른 동인가요?`, why: '이걸 여쭤보는 이유: 말씀하신 지역과 동 이름이 맞지 않아, 다른 지역 후보를 임의로 보여 드리지 않으려고요' } } };
       if (inRg.length === 1) rg = { kind: 'sgg', codes: inRg.slice(0, 1), name: sgN(inRg[0]).name || '' };
       else if (inRg.length > 1) return { need: { ok: false, why: 'need', need: ['region'], ask: { t: `'${dg.dong}'은(는) 여러 지역에 있어요. ${inRg.slice(0, 4).map(c => ((ix.sgg || {})[c] || {}).sido + ' ' + ((ix.sgg || {})[c] || {}).name).join(' · ')} 중 어디인가요?`, why: '이걸 여쭤보는 이유: 같은 동 이름이 다른 시·군·구에도 있어요' } } }; }
-    return { rg, dong: dg && dg.codes.length ? dg.dong : '' };
+    return { rg, dong: dg && dg.codes.length ? dg.dong : aliasDong };
   }
   /** 구 전월세 파일 여럿 — 개수로 자르지 않고 6곳씩 묶어 차례로, 전체 시간 budget(ms) 안에 온 것만 이번 답에(대표 12/25 '10개 정도 먼저 보여주고 나머지는 불러오게').
       → { g: doc | null(못 불러옴) } · 시간 안에 못 온 구는 pending 목록(불러오기는 계속 — 화면 캐시라 다시 물으면 바로) */

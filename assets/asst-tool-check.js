@@ -1,7 +1,8 @@
 /* 내 비서 도구 층 — 매물 가격 확인(이 아파트 매물 가격, 적당한가요?) · engine #333 v2 도구 층
    같은 함수: 매물 가격 확인 화면(check/index.html evalApt)이 부르는 assets/check-core.js aptEval(평형 고르기·같은 평형 → 비슷한 평형 → 같은 동 다른 단지 순으로 넓혀 비교·층 보정)
              + diffWord·rankText(화면 큰 문장과 같은 글). 자료: 같은 구 단지 파일(내 비서 E.loadUnits = 화면 P.loadSgg 와 같은 파일).
-   필수: danji(danji_find 결과)·price(매물 가격 만 원). 아파트 매매만(전세·월세 매물 평가는 화면 안내). 브라우저 window.JDJ_XCHK · node require */
+   필수: danji(danji_find 결과)·price(매물 가격 만 원). 아파트 매매(전세·월세 매물 평가는 화면 안내).
+   12/26: kind villa·offi·comm·land — 화면 evalBld·evalComm·evalLand 와 같은 함수(check-core bldEval·commEval, land-core pickStats·compare, comm-bldg find). 브라우저 window.JDJ_XCHK · node require */
 (function (root) {
   'use strict';
   const req = p => (typeof require === 'function' ? (() => { try { return require(p); } catch (e) { return null; } })() : null);
@@ -26,9 +27,80 @@
       basis: r ? [`${r.from}~${r.to} 계약 ${r.n}건 ㎡당 중간값 × 전용 ${X.area}㎡ = 비교 기준 ${won(r.base)}${r.ff && r.ff.ok ? `(층 보정 ${r.ff.factor.toFixed(3)}배)` : ''}`, X.scope === 'similar' ? '이 평형 거래가 적어 비슷한 평형(전용 ±15%)까지 합쳤어요' : X.scope === 'near' ? '이 단지 거래가 적어 같은 동 같은 평형대 다른 단지 거래로 비교했어요' : ''].filter(Boolean) : ['최근 12개월 이 평형 매매가 없어요'],
       asOf: r ? `${r.from}~${r.to} 실거래` : '', assume: ['직거래는 비교에서 빼요', '호가가 아닌 실거래와 비교해요'], src: [{ t: '국토교통부 아파트 매매 실거래가', url: 'https://rt.molit.go.kr/' }], screen: 'check/' };
   }
-  const DEFS = { price_check: { t: '아파트 매물 가격 확인(최근 실거래 대비 높은지·낮은지)', d: 'danji(danji_find 결과)·price(매물 가격 만 원) 필수, area 전용㎡·floor 층 선택.',
-    args: { danji: { type: 'danji' }, price: { type: 'money' }, area: { type: 'int', min: 10, max: 300, dec: 1 }, floor: { type: 'int', min: 1, max: 99 } }, run: priceCheck } };
-  const API = { DEFS, priceCheck };
+  /* ───────── 빌라·오피스텔·상가·토지(12/26 대표 '화면은 있는데 AI 가 못 부르는 통계' — 매물 가격 확인 화면 evalBld·evalComm·evalLand 와 같은 함수) ───────── */
+  const LD_ = E => (E && E.LD) || root.JDJ_LAND || req('./land-core.js');
+  const CB_ = E => (E && E.CBLD) || root.JDJ_CBLD || req('./comm-bldg.js');
+  const ADT_ = E => (E && E.ADT) || root.JDJ_ADATA || req('./asst-data-tools.js');
+  const ymL = ym => { ym = String(ym || ''); return ym.length >= 6 ? `${ym.slice(0, 4)}.${ym.slice(4, 6)}` : ''; };
+  const nz = t => String(t || '').replace(/\s|아파트|오피스텔|빌라|\(.*?\)/g, '').toLowerCase();
+  const KO = { villa: '빌라', offi: '오피스텔', comm: '상가·건물', land: '토지' };
+  async function aux(E, p) { try { return E && E.loadAux ? await E.loadAux(p) : null; } catch (e) { return null; } }
+  async function codeOf(a, E) {
+    if (/^\d{5}$/.test(String(a.code || ''))) return { code: String(a.code), name: '' };
+    if (!a.region) return null;
+    const X = ADT_(E); let IX = null; try { IX = E ? (E.ix || (E.ixP ? await E.ixP() : null)) : null; } catch (e) { IX = null; }
+    const R = X && X.regionOf ? X.regionOf({ region: a.region }, E, IX) : null; return R && R.code ? { code: R.code, name: R.name || '' } : null;
+  }
+  const out = (kind, place, price, r, extra) => {
+    const CK = extra.CK, dw = r ? CK.diffWord(r.diff, extra.cmpWord || '최근 거래') : { text: '' };
+    return { ok: true, value: Object.assign({ kind, kind_t: KO[kind], place, price, verdict: dw.text || '비교할 거래가 없어요', dir: dw.dir || '', diff_pct: r && r.diff != null ? Math.round(r.diff * 1000) / 10 : null,
+      base: r && r.base != null ? r.base : null, n: r ? r.n || 0 : 0, rank: r && r.pts && r.pts.length && extra.rank !== false ? CK.rankText(r, price) : '' }, extra.v || {}),
+      basis: extra.basis || [], asOf: extra.asOf || '', assume: extra.assume || [], src: [{ t: extra.src || '국토교통부 실거래가', url: 'https://rt.molit.go.kr/' }], screen: `check/?t=${kind}` };
+  };
+  async function priceCheckKind(a, E) {
+    const CK = CK_(E), kind = a.kind; if (!CK || !CK.bldEval) return { ok: false, why: 'nodata' };
+    if (!(a.price > 0)) return { ok: false, why: 'need', need: ['price'], ask: { key: 'price', t: '매물 가격은 얼마인가요?', why: '이걸 여쭤보는 이유: 그 가격을 최근 실거래와 견줘요' } };
+    const R = await codeOf(a, E); if (!R) return { ok: false, why: 'need', need: ['region'], ask: { key: 'region', t: '어느 시·군·구 매물인가요?', why: '이걸 여쭤보는 이유: 그 지역 실거래와 견줘요' } };
+    const doc = await aux(E, `${kind}/${R.code}`); if (!doc) return { ok: false, why: 'nodata', value: { msg: `이 지역 ${KO[kind]} 실거래 자료가 없어요` } };
+    const dong = String(a.dong || '').replace(/\s/g, '');
+    if (kind === 'land') {
+      const LD = LD_(E); if (!LD || !LD.pickStats) return { ok: false, why: 'nodata' };
+      const emds = Object.keys(doc.e || {}), emd = emds.find(x => x === dong) || emds.find(x => dong && (x.indexOf(dong) === 0 || dong.indexOf(x) === 0)) || '';
+      if (!emd) return { ok: false, why: 'need', need: ['dong'], ask: { key: 'dong', t: '어느 읍·면·동 땅인가요?', why: '이걸 여쭤보는 이유: 같은 읍·면·동 같은 지목 거래와 견줘요(번지는 없어도 돼요)' } };
+      if (!(a.area > 0)) return { ok: false, why: 'need', need: ['area'], ask: { key: 'area', t: '땅 면적(㎡ 또는 평)은 얼마인가요?', why: '이걸 여쭤보는 이유: ㎡당 가격으로 견줘요' } };
+      const pj = Object.assign({}, doc.pj || {}, (doc.e[emd] && doc.e[emd].pj) || {}), ks = Object.keys(pj), jw = String(a.jimok || '').replace(/지$/, '');
+      const jm = ks.find(k => k === String(a.jimok || '')) || ks.find(k => k === jw) || (/대지|^대$/.test(String(a.jimok || '')) && ks.includes('대') ? '대' : '') || ks.sort((x, y) => ((pj[y] || [0])[0]) - ((pj[x] || [0])[0]))[0];
+      const per = a.price * 10000 / a.area, ps = LD.pickStats(doc, emd, jm), cmp = LD.compare(ps.st, per);
+      const POS = { low: '주변 거래 가운데 값보다 낮은 편', mid: '주변 거래의 보통 범위(아래 25%~위 25% 사이)', p75: '주변 거래 위 25% 안(비싼 편)', p90: '주변 거래 위 10%보다 더 비싸요' };
+      const where = ps.scope === 'emd' ? emd : `${doc.n || R.name} 전체`, nSay = ps.st ? (LD.pjSay ? LD.pjSay(doc, ps.st) : `일반 거래 ${ps.st[0]}건`) : '';
+      return out('land', `${doc.n || R.name} ${emd} · ${jm} · ${a.area}㎡`, a.price, cmp ? { diff: cmp.mult - 1 } : null, { CK, cmpWord: '주변 거래 가운데 값', rank: false,
+        v: { emd, jimok: jm, per_m2: Math.round(per), median_m2: ps.st ? ps.st[2] : null, position: cmp ? POS[cmp.pos] : '', scope: ps.scope === 'sgg' ? `${emd} 거래가 적어 ${doc.n || R.name} 전체 ${jm} 거래로 견줌` : '' },
+        basis: cmp ? [`제시 가격 ㎡당 ${LD.won(per)} · 주변 거래 가운데 값 ㎡당 ${LD.won(ps.st[2])}(${where} ${jm} ${nSay})`, POS[cmp.pos]] : [`${where} ${jm} 거래가 적어 가운데 값을 내지 않았어요`],
+        asOf: `${ymL(doc.pfrom || doc.from)}~${ymL(doc.to)} 계약 토지 실거래`, assume: ['번지 없이 읍·면·동·지목 단위로 견줘요 — 도로·모양·용도지역에 따라 같은 지목도 값이 크게 달라요'], src: '국토교통부 토지 매매 실거래가' });
+    }
+    if (kind === 'comm') {
+      const CB = CB_(E), k = a.ctype === 'bldg' ? 'g' : 'c';
+      if (!(a.area > 0)) return { ok: false, why: 'need', need: ['area'], ask: { key: 'area', t: k === 'g' ? '대지면적(㎡)은 얼마인가요?' : '전용면적(㎡)은 얼마인가요?', why: '이걸 여쭤보는 이유: ㎡당 가격으로 견줘요' } };
+      const list = CB ? CB.buildings(doc, R.code) : [], hit = k === 'c' && a.name && CB ? CB.find(list, `${dong ? dong + ' ' : ''}${a.name}`) : [], b = hit[0] || null;
+      const dn = b ? b.dong : (doc.dong || []).map(x => x[0]).find(x => x === dong) || '';
+      const C = CK.commEval({ doc, k, dn, to: String(doc.to || ''), area: a.area, price: a.price, unit: b ? b.u : null });
+      const nm = b ? `${b.name ? b.name + ' ' : ''}${b.dong} ${b.jibun} 건물` : (C && C.where === 'dong' ? dn : `${R.name || ''} 전체`), s0 = C && C.s;
+      return out('comm', `${R.name || ''} ${nm} · ${k === 'g' ? '건물 한 채(대지 ㎡당)' : '상가·사무실 한 칸(전용 ㎡당)'} · ${a.area}㎡`.trim(), a.price, C && C.r, { CK,
+        v: { bldg: b ? { dong: b.dong, jibun: b.jibun, name: b.name || '' } : null, per_m2: C ? Math.round(C.per) : null, base_m2: s0 ? Math.round(s0.ppm) : null, from: s0 ? s0.from : '', to: s0 ? s0.to : '', where: C ? C.where : '',
+          /* 비교 범위를 답에 그대로(12/26 — 그 건물 호실 696건을 AI 가 '좌동 696건'이라 말하던 것) */
+          scope_say: s0 ? (C.where === 'bldg' && b ? `이 건물(${b.dong} ${b.jibun}${b.name ? ' ' + b.name : ''}) 호실 거래 ${s0.n}건` : C.where === 'dong' ? `${dn} 전체 상가·사무실 호실 거래 ${s0.n}건` : `${R.name || ''} 전체 상가·사무실 호실 거래 ${s0.n}건`) : '',
+          use: s0 ? '비교 범위는 scope_say 그대로 말하세요(건물 거래를 동 거래라고 하지 않기)' : '' },
+        basis: s0 ? [`매물 ㎡당 ${won(Math.round(C.per))} · 비교 기준 ㎡당 ${won(Math.round(s0.ppm))}(${nm} ${ymL(s0.from)}~${ymL(s0.to)} 계약 ${s0.n}건 ㎡당 중간값, 지분 거래 제외·직거래 포함)`] : ['같은 종류 매매 실거래가 없어 비교하지 않았어요'],
+        asOf: s0 ? `${ymL(s0.from)}~${ymL(s0.to)} 계약 상업업무용 실거래` : '', assume: ['층·용도·도로 접면에 따라 차이가 커요'], src: '국토교통부 상업업무용 부동산 매매 실거래가' });
+    }
+    /* 빌라·오피스텔: 건물 이름 또는 지번(같은 동) */
+    const isO = kind === 'offi', rows = (isO ? doc.units : doc.b) || [], q = nz(a.name), jb = String(a.name || '').match(/(\d{1,5}(?:-\d{1,5})?)/);
+    const cand = rows.filter(u => (!dong || String(u.d || '').indexOf(dong) === 0 || dong.indexOf(u.d) === 0) && ((q.length >= 2 && nz(u.n).indexOf(q) >= 0) || (jb && String(u.j) === jb[1])));
+    const nT = u => ((isO ? u.t : u.tr) || []).length, u = cand.sort((x, y) => nT(y) - nT(x))[0];
+    if (!u) return { ok: false, why: 'notfound', value: { msg: `${R.name || ''} ${dong} '${a.name || ''}' ${KO[kind]} 건물을 실거래 자료에서 찾지 못했어요(이름이나 지번을 확인해 주세요)` } };
+    let vto = String(doc.to || ''); if (!isO) { const vi = await aux(E, 'villa/index'); vto = vi && vi.to ? String(vi.to) : vto || String(((E && E.months) || []).slice(-1)[0] || ''); }
+    const B = CK.bldEval({ u, doc, isO, vto, area: a.area || 0, price: a.price, kind: 'sale', floor: a.floor || null }), r = B.r;
+    return out(kind, `${R.name || ''} ${u.d} ${u.n} · 전용 ${B.area}㎡${a.floor ? ' · ' + a.floor + '층' : ''}`, a.price, r, { CK,
+      v: { bldg: { dong: u.d, name: u.n, jibun: u.j || '' }, area: B.area, area_guess: B.ag ? `전용면적을 말하지 않아 가격이 가장 가까운 전용 ${B.ag.area}㎡로 봤어요(이 건물 면적 ${B.ag.all.join('·')}㎡)` : '', from: r ? r.from : '', to: r ? r.to : '', scope: B.scope === 'dong' ? `이 건물 거래가 적어 ${u.d} 비슷한 면적(±20%) ${KO[kind]} 거래로 견줌` : '',
+        jeonse: B.jeon || null, jeonse_ratio_pct: B.jeon && a.price ? Math.round(B.jeon / a.price * 100) : null },
+      basis: r ? [`${ymL(r.from)}~${ymL(r.to)} 계약 ${r.n}건 ㎡당 중간값 ${won(Math.round(r.ppm))} × 전용 ${B.area}㎡ = 비교 기준 ${won(r.base)}`].concat(r.months > 6 && B.scope !== 'dong' ? [`최근 6개월 거래가 ${CK.MIN_DEALS}건이 안 돼 ${r.months}개월로 넓혔어요`] : []) : [`이 건물·같은 동 비슷한 면적 매매 실거래가 최근 ${isO ? 12 : 36}개월 동안 없어요`],
+      asOf: r ? `${ymL(r.from)}~${ymL(r.to)} 실거래` : '', assume: ['직거래는 비교에서 빼요', '호가가 아닌 실거래와 비교해요'], src: `국토교통부 ${isO ? '오피스텔' : '연립·다세대'} 매매 실거래가` });
+  }
+  const DEFS = { price_check: { t: '매물 가격 확인(최근 실거래 대비 높은지·낮은지 — 매물 가격 확인 화면과 같은 계산)', d: '\'○○ 매물 N억 적당해·싼 거야\'는 종류와 상관없이 이 도구 먼저(화면 매물 가격 확인과 같은 숫자). kind apt(기본)·villa·offi·comm 상가·land 토지. apt: danji(danji_find 결과)·price 필수. villa·offi: region 시·군·구·dong·name 건물 이름 또는 지번·price. comm: region·dong·name 지번이나 건물 이름(구분상가)·area 전용㎡·price, ctype bldg 면 건물 한 채(대지㎡). land: region·dong 읍·면·동·jimok(대·전·답·임야…)·area ㎡·price — 번지 없어도 돼요. floor 층 선택.',
+    args: { kind: { type: 'enum', opts: ['apt', 'villa', 'offi', 'comm', 'land'] }, danji: { type: 'danji' }, price: { type: 'money' }, area: { type: 'int', min: 5, max: 100000, dec: 1 }, floor: { type: 'int', min: 1, max: 99 },
+      region: { type: 'str', max: 40 }, code: { type: 'code' }, dong: { type: 'str', max: 20 }, name: { type: 'str', max: 40 }, jimok: { type: 'str', max: 8 }, ctype: { type: 'enum', opts: ['unit', 'bldg'] } },
+    run: (a, E) => (a && a.kind && a.kind !== 'apt' ? priceCheckKind(a, E) : priceCheck(a, E)) } };
+  const API = { DEFS, priceCheck, priceCheckKind };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_XCHK = API;
 })(typeof window !== 'undefined' ? window : globalThis);

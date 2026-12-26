@@ -30,6 +30,8 @@ let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console
   try {
     const u = await AT.run({ tool: 'region_lease', args: { kind: 'house', region: '울산' } }, E);
     t(u.ok && /울산광역시 단독·다가구 월세 — 구·군별 최근 1년\(2025\.12\.25~2026\.12\.24 계약\)/.test(u.value.head) && u.value.rows.length === 5 && /남구 — 월세 보증금 500만 원 · 월 45만 원/.test(u.value.rows.join('\n')) && /어느 구·군/.test(u.value.next_ask), '울산 → 구·군 5곳 가운데값 먼저 + 마지막에 묻기', u.value);
+    const cj = await AT.run({ tool: 'region_lease', args: { kind: 'house', region: '청주' } }, E);
+    t(cj.ok && /^청주시 단독·다가구 월세 — 구·군별/.test(cj.value.head) && cj.value.rows.length === 4, '구가 여럿인 시(청주) → 구별 가운데값 먼저', cj.value || cj);
     const k = await AT.run({ tool: 'region_lease', args: { kind: 'house', region: '경기' } }, E);
     t(!k.ok && k.why === 'need', '구·군이 많은 경기는 그대로 물음', k);
   } finally { AT.TOOLS.area_trades.run = at0; }

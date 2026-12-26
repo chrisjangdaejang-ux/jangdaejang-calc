@@ -1,0 +1,63 @@
+/* 기간 기준 하나(메인 12/26): 아파트 단지·평형 '최근 3개월' = 그 시·군·구 공개 자료의 마지막 계약일부터 거꾸로(단지별 마지막 계약일 아님) — 거래 목록과 같은 날짜·건수.
+   지도 카드(map/index.html cardTrades)·내 집(mine render·homeCard)이 assets/price-sheet.js bandRecent 하나를 씀. 가짜 단지·동만 사용.
+   실행: node tools/band-recent-test.js */
+'use strict';
+const fs = require('fs'), path = require('path');
+globalThis.JDJ_TLIST = require('../assets/trade-list.js');
+const P = require('../assets/price-sheet.js'), TL = globalThis.JDJ_TLIST;
+let n = 0, fail = 0;
+const check = (name, got, want) => { n++; const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) fail++; console.log((ok ? '✓ ' : '✗ ') + name + (ok ? '' : ` — 받은 값 ${JSON.stringify(got)}, 기대 ${JSON.stringify(want)}`)); };
+
+// 구 시세 파일 단지 행(u[11] = 개별 거래 [계약일, 전용, 층, 금액, 유형, 0], 최신순) — 끝 달 2026-11
+const uA = ['99999', '가나동', '가나아파트', '84㎡대', 84.5, 4, [], '', '1', 0, [], [[20261120, 84.5, 3, 120000, 0, 0], [20260922, 84.5, 5, 110000, 0, 0], [20260921, 84.5, 7, 100000, 0, 0], [20260101, 84.5, 7, 90000, 0, 0]]];
+const uB = ['99999', '다라동', '다라아파트', '59㎡대', 59.9, 1, [], '', '2', 0, [], [[20261130, 59.9, 3, 80000, 0, 0]]];
+P.PTO['99999'] = '202611';
+// 이번 달(신고 중) — 구 마지막 계약일 12.21 (다른 단지 거래)
+P.RECX['99999'] = { to: '202611', last: 20261221, u: { '다라동|2|다라아파트': [[20261221, 59.9, 3, 81000, 0, '59㎡대', 0]], '가나동|1|가나아파트': [[20261205, 84.5, 9, 130000, 0, '84㎡대', 0], [20261210, 84.5, 9, 999999, 0, '84㎡대', 1]] } };
+
+check('구 마지막 계약일 = 이번 달 신고분 포함 가장 늦은 날(단지 것 아님)', P.sggLast('99999', [uA, uB]), '20261221');
+const r = P.bandRecent(uA, 3, [uA, uB]);
+check('최근 3개월 = 2026.09.22~12.21(거래 목록 periodFrom 과 같은 날)', [r.from, r.to], [TL.periodFrom('20261221', 3), '20261221']);
+check('건수: 09.22·11.20·12.05 = 3건(09.21 빠짐, 해제 빠짐)', r.n, 3);
+check('가운데값(금액)·평당(전용 3.3㎡당)', [r.med, r.ppy], [120000, Math.round(120000 / 84.5 * 3.3058)]);
+check('날짜 글자', P.rangeTxt(r.from, r.to), '2026.09.22~12.21');
+const r1 = P.bandRecent(uA, 12, [uA, uB]);
+check('최근 1년 = 2025.12.22~2026.12.21 → 5건', [r1.from, r1.n], ['20251222', 5]);
+delete P.RECX['99999'];
+check('이번 달 자료가 없으면 시세 파일 개별 거래 중 가장 늦은 날(구 전체)', P.sggLast('99999', [uA, uB]), '20261130');
+
+const map = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8'), mine = fs.readFileSync(path.join(__dirname, '../mine/index.html'), 'utf8');
+check('지도 카드: 같은 함수(bandRecent · 구 파일 units)로 건수·날짜', /P\.bandRecent\(u, 3, g\.units \|\| \[\]\)/.test(map) && /최근 3개월\(\$\{P\.rangeTxt\(r3\.from, r3\.to\)\} 계약\)/.test(map) && !/s3\.recent3/.test(map), true);
+check('내 집: 단지 화면·내 집 카드 모두 같은 함수', (mine.match(/P\.bandRecent\((u0|u0 \|\| u|x), (3|12), units\)/g) || []).length, 4);
+check('내 집 맨 위 최근 시세 = bandRecent 가운데값(월별 시세는 \'OO 기준 월별 시세\'로 구분)', /const KS = r3 && r3\.n > 0 && r3\.med > 0 \? \[`최근 시세 \(\$\{esc\(BN\(S\.band\)\)\}\)`, M\.won\(r3\.med\)/.test(mine) && /기준 월별 시세/.test(mine), true);
+check('내 집 카드 큰 숫자·평형별 표·대출·지도 연결도 같은 값', /const pr = r3ok \? r3\.med/.test(mine) && /q3 && q3\.n > 0 && q3\.med > 0 \? `\$\{M\.won\(q3\.med\)\}/.test(mine) && /loanHref\(\{src:'mine', price: \(r3 && r3\.n > 0/.test(mine), true);
+check('지도 카드 큰 숫자 = bandRecent 가운데값 · 월별 시세는 작은 글씨', /\$\('r3B'\)\.textContent = M\.won\(r3\.med\)/.test(map) && /기준 월별 시세 \$\{sb\.dataset\.mp\}/.test(map), true);
+/* 지도 말풍선: 엔진 pmap 평형 칸(engine #541 — [3개월 수, 1년 수, 3개월 평당 가운데, 3개월 금액 가운데])이 있으면 그 금액(카드·내 집·AI 와 같은 숫자), 없으면 월별 시세 */
+{ globalThis.JDJ_MINE = require('../assets/mine-core.js'); globalThis.JDJ_MAPK = require('../assets/map-kinds.js');
+  const C = require('../assets/map-core.js'), months = ['202609', '202610', '202611'];
+  const s = { units: [], list: [], byKey: new Map() };
+  const doc = { g: '99999', pr: { to: '20261221', f3: '20260922', f12: '20251222' }, d: [['가나동', '가나아파트', '1', 127, 37.5, [['84㎡대', 84.5, 4, [0, 0, 9000], 1, 2, 1, 9000, [[20261120, 84.5, 120000]]]], { '84㎡대': [3, 5, 4695, 120000] }]] };
+  C.mergeGu(s, doc, 's00', 36);
+  const b = C.bandInfo(s.list[0].bands[0], months);
+  check('말풍선 값 = 엔진 3개월 금액 가운데값 · 월별 시세는 따로(mprice)', [b.price, b.q3 && b.q3.n, b.mprice > 0], [120000, 3, true]);
+  const s2 = { units: [], list: [], byKey: new Map() }, d2 = JSON.parse(JSON.stringify(doc)); delete d2.pr;
+  C.mergeGu(s2, d2, 's00', 36);
+  check('엔진 pr 이 없으면 예전 월별 시세 그대로', [C.bandInfo(s2.list[0].bands[0], months).q3 || null, C.bandInfo(s2.list[0].bands[0], months).price === C.bandInfo(s2.list[0].bands[0], months).mprice], [null, false]);
+}
+/* 전세가율 하나(대표 원칙 12/26): 매매·전세 같은 3개월·같은 평형 가운데값(모자라면 1년) — 지도 카드·내 집·내 비서가 jrCalc/jrRecent 하나 */
+{ P.RECX['88888'] = { to: '202611', last: 20261221, u: {} }; P.PTO['88888'] = '202611';
+  const uS = ['88888', '마바동', '마바아파트', '84㎡대', 84.5, 4, [], '', '7', 0, [], [[20261201, 84.5, 3, 100000, 0, 0], [20261101, 84.5, 3, 110000, 0, 0], [20261001, 84.5, 3, 90000, 0, 0], [20260301, 84.5, 3, 80000, 0, 0]]];
+  const J = [[20261210, 84.5, 2, 60000, 0, 0], [20261120, 84.5, 2, 50000, 0, 0], [20261020, 84.5, 2, 55000, 0, 0], [20261015, 84.5, 2, 30000, 100, 0], [20260401, 84.5, 2, 40000, 0, 0]];
+  const v = P.jrCalc(uS, [uS], J);
+  check('전세가율 3개월: 매매 3건 가운데 10억 · 전세(월세 0만) 3건 가운데 5.5억 → 55%', [v.months, v.ns, v.sale, v.nj, v.jeonse, Math.round(v.r * 100), v.from, v.to], [3, 3, 100000, 3, 55000, 55, '20260922', '20261221']);
+  const v2 = P.jrCalc(uS, [uS], J.slice(0, 2).concat([J[4]]));
+  check('전세 3개월 2건뿐 → 1년으로 넓힘(매매 4건·전세 3건)', [v2.months, v2.ns, v2.nj, v2.few, v2.from], [12, 4, 3, false, '20251222']);
+  check('둘 다 1년에도 없으면 계산 안 함', P.jrCalc(uS, [uS], []), null);
+  check('근거 한 줄', P.jrSay(v), '최근 3개월(2026.09.22~12.21 계약) 전세 가운데값 ' + require('../assets/mine-core.js').won(55000) + '(3건) ÷ 매매 가운데값 ' + require('../assets/mine-core.js').won(100000) + '(3건)');
+  const at = fs.readFileSync(path.join(__dirname, '../assets/assistant-tools.js'), 'utf8');
+  check('지도 카드·내 집·내 비서가 같은 함수', /P\.jrRecent\(u, units \|\| \[\]\)/.test(map) && /P\.jrRecent\(u0, units\)/.test(mine) && /PS\.jrCalc\(pu, punits/.test(at) && /jeonseOf\(dj, u\[3\], \{ price: sm\.price, at: sm\.at, lastOnly \}, E, u, units\)/.test(at), true);
+}
+{ const wt = fs.readFileSync(path.join(__dirname, '../my/watch/index.html'), 'utf8'), rp = fs.readFileSync(path.join(__dirname, '../my/report/index.html'), 'utf8');
+  check('관심 목록·성적표도 같은 함수(unitStats → bandRecent·jrCalc) · 필요한 스크립트', /P\.unitStats\(p\)/.test(wt) && /price-sheet\.js\?v=\d+/.test(wt) && /mine-core\.js\?v=\d+/.test(wt) && /P\.unitStats\(it\.p\)/.test(rp) && /price-sheet\.js\?v=\d+/.test(rp) && /trade-list\.js\?v=\d+/.test(rp), true); }
+console.log(`band-recent: ${n - fail}/${n} 통과`);
+process.exit(fail ? 1 : 0);
