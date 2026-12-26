@@ -596,7 +596,10 @@
         } }
       return { msgs: [msg], hst: hst || null, trace: { v2: 1, chat: 1, live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed, tools: results.map(x => x.tool), res: results.map(x => ({ tool: x.tool, ok: !!(x.r && x.r.ok), why: x.r && x.r.why })), lat: r.lat, v2try: tries.length ? tries : undefined } };
     }
-    return { handle, contract, tidy };
+    /* 실제 AI 연결됨(화면 llmFirst — v1 파일 없이도: assistant-hybrid gwLive 와 같은 판정) */
+    const live = () => { if (typeof o.live === 'function') return !!o.live(); if (!gw || !gw.cfg || gw.cfg.on === false || gw.cfg.provider !== 'server') return false;
+      const ad = gw.adapter ? gw.adapter() : null, st = gw.state || {}; if (!ad || !ad.ready || !ad.ready(gw.cfg)) return false; if (st.why && { nokey: 1, nocode: 1, code: 1 }[st.why]) return false; return st.srvLive === true || st.live === true; };
+    return { handle, contract, tidy, live };
   }
   const API = { create, contract, tidy, denyStrip, mask, NEED, ROUGH };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

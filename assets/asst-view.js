@@ -269,7 +269,79 @@
     return L;
   }
 
-  const API = { topicOf, shortcuts, dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
+  /* ---------- 답 말풍선 그리기(12/26 v1 파일 삭제 준비 — assets/assistant-hybrid.js 에서 글자 그대로 옮김: html·웹 매물 칸·단추 줄·CSS) ---------- */
+  const AS = () => root.JDJ_ANSWER || (typeof require === 'function' ? require('./answer-schema.js') : null), AV = () => root.JDJ_ANSWER_VIEW || (typeof require === 'function' ? require('./answer-render.js') : null);
+  const COND_T = '조건 직접 입력해서 찾기';
+  const pathOf = h => String(h || '').replace(/^\.\//, '').split(/[?#]/)[0];
+  /* v162 웹 매물 칸(대표 12/17 14:23·14:25 — 위에 집예보 분석, 아래에 웹에서 찾은 매물 광고 · 재개발만이 아니라 모든 매물 질문)
+     webWant: 매물을 찾는 질문인가(뜻·제도만 묻는 질문은 아님) · webCtx: 집예보가 이해한 조건 + 집예보 후보 이름(웹 검색이 그 후보 쪽 광고를 먼저 찾게) */
+  const WEB_RX = /(매물|급매|물건\s*(추천|있|찾|좀|보여)|나와\s*있는|올라온\s*(집|아파트|빌라|매물|상가|땅)|경매\s*(물건|나온)|살\s*만한\s*(집|아파트|빌라|오피스텔|상가|땅|곳))/;
+  const WEB_NO = /(뜻|이\s*뭐|란\s*무엇|정의|차이(가|는)?\s*뭐|세금|양도세|취득세|종부세)/;
+  function webWant(t) { const s = String(t || ''); return WEB_RX.test(s) && !WEB_NO.test(s); }
+  function webCtx(msgs) {
+    const L = (msgs || []).filter(m => m && m.hy), last = L[L.length - 1], sum = last && last.hy.cond && Array.isArray(last.hy.cond.sum) ? last.hy.cond.sum : [];
+    const tb = L.map(m => m.hy.tbl).filter(x => x && Array.isArray(x.rows))[0], names = tb ? tb.rows.slice(0, 4).map(r => String(r[0] || '').replace(/\s*›$/, '')) : [];
+    return [sum.filter(Boolean).join(' · '), names.length ? '집예보 후보: ' + names.join(', ') : ''].filter(Boolean).join(' / ').slice(0, 400);
+  }
+  function webH(hy, e, href) {
+    const H = '<h3>지금 올라온 매물 광고</h3>', sub = '<p class="hy-m">웹에서 찾은 광고예요 — 집예보가 확인한 매물이 아니에요. 계약 전에 실제 매물인지, 등기부·권리관계를 꼭 확인하세요.</p>';
+    if (hy.wait) return `<div class="gb bot am hy hy-web">${H}<p class="hy-wait">${Date.now() - (+hy.t0 || 0) < 120000 ? '위 기준에 맞는 매물 광고를 웹에서 찾고 있어요(20~40초)…' : '매물 광고를 불러오지 못했어요. 다시 물어봐 주세요.'}</p></div>`;
+    const it = Array.isArray(hy.items) ? hy.items.filter(x => x && /^https?:\/\//i.test(String(x.url || ''))) : [];
+    if (hy.fail || !it.length) return `<div class="gb bot am hy hy-web">${H}<p class="hy-wait">${hy.fail === 'webcap' ? '오늘 매물 광고 찾기 한도를 다 썼어요. 내일 다시 찾아 드릴게요.' : hy.fail ? '지금은 매물 광고를 찾지 못했어요. 잠시 뒤 다시 물어봐 주세요.' : '조건에 맞는 매물 광고를 찾지 못했어요.'}${hy.note ? ' ' + e(hy.note) : ''}</p>${linkRow({ links: [{ t: '전세 안전·등기부 확인', href: 'jeonse/safety/' }] }, e, href)}</div>`;
+    const li = it.map(x => `<li><a class="hy-wl" href="${e(x.url)}" target="_blank" rel="noopener nofollow ugc" data-track="asst_web_go"><b>${e(x.title || x.kind || '매물')}</b><span class="hy-wp">${e(x.deal && String(x.price || '').indexOf(x.deal) === 0 ? x.price : [x.deal, x.price].filter(Boolean).join(' '))}</span><small>${e([x.place, x.kind, x.posted ? '등록 ' + x.posted : ''].filter(Boolean).join(' · '))}</small>${x.detail ? `<small>${e(x.detail)}</small>` : ''}<span class="hy-wo">원문 보기 ›</span></a></li>`).join('');
+    return `<div class="gb bot am hy hy-web">${H}${sub}<ul class="hy-wls">${li}</ul>${hy.note ? `<p class="hy-m">${e(hy.note)}</p>` : ''}</div>`;
+  }
+  /** AI 답 아래 계산 양식 연결(대표 12/15 13:16 '필요한 계산 양식은 AI 답변 안의 [양식으로 자세히 계산하기] 버튼으로'):
+      집예보 계산 화면(대출·내 집 마련·세금·갈아타기·청약 가점·전세 안전·재개발 분담금·은퇴 비교·매물 평가)으로 가는 첫 링크를 그 이름으로 맨 앞에 — 어떤 계산인지는 괄호로 */
+  const FORM_RE = /^(?:\.\/)?(?:loan\/(?:refi\/)?|buy\/(?!report)|tax\/(?:transfer\/|cost\/|count\/)?|switch\/(?:rent\/)?|chungyak\/(?:price\/)?|jeonse\/(?:safety|guard)\/|villa\/calc\/|retire\/|check\/)(?:[?#].*)?$/;
+  function formLinks(links) {
+    const out = (Array.isArray(links) ? links : []).map(l => Object.assign({}, l));
+    const i = out.findIndex(l => l && FORM_RE.test(String(l.href || '')));
+    if (i < 0) return out;
+    const l = out.splice(i, 1)[0], nm = String(l.t || '').replace(/\s*(?:계산하기|계산|자세히|보기)\s*$/g, '').trim();
+    out.unshift(Object.assign(l, { form: true, t0: l.t, t: '양식으로 자세히 계산하기' + (nm ? ` (${nm})` : '') }));
+    return out;
+  }
+  /** 답 단추 줄: 링크(같은 화면 링크는 cond 로 합침) + 맨 끝 [조건 직접 입력해서 찾기 ›] — 위에 '이렇게 이해했어요: …' 한 줄(조건이 있을 때만). always: 링크가 없어도 줄(규칙 답 next) */
+  function linkRow(hy, e, href, extra, always) {
+    const L = condLinks(hy.links || [], hy.cond), c = hy.cond, sum = c && Array.isArray(c.sum) ? c.sum.filter(Boolean) : [];
+    if (!L.length && !extra && !always) return '';
+    const a = L.map((l, i) => l.cond ? `<a class="hy-cond${L.length === 1 ? ' p' : ''}" href="${e(href(l.href))}" data-track="asst_cond">${e(l.t)} ›</a>`
+      : `<a class="${i === 0 ? 'p' : ''}${l.form ? ' hy-form' : ''}" href="${e(href(l.href))}"${l.form ? ` data-track="asst_form" title="${e(l.t0)}"` : ''}>${e(l.t)} ›</a>`).join('');
+    /* 조건마다 누르면 고칠 수 있게(대표 12/26 09:38 — '매매 12억 원 이하'를 눌러 2억으로 고치고 다시 찾기): 누르면 입력칸에 'OO 말고 '를 넣고 커서를 둠(바로 보내지 않음) */
+    return (sum.length ? `<p class="hy-und2"><b>이렇게 이해했어요:</b> ${sum.map(x => `<button type="button" class="hy-fixc" data-fix="${e(x)}" aria-label="${e(x)} 고치기" title="눌러서 고치기">${e(x)}</button>`).join(' · ')} <small class="hy-fixh">다르면 눌러서 고쳐 주세요</small></p>` : '') + `<div class="ac">${a}${extra || ''}</div>`;
+  }
+  function condLinks(links, cond) {
+    if (!cond || !cond.href) return formLinks(links);
+    const p = pathOf(cond.href), L = (Array.isArray(links) ? links : []).filter(l => l && l.href && pathOf(l.href) !== p);
+    return L.map(l => Object.assign({}, l)).concat([{ t: cond.t || COND_T, href: cond.href, cond: true }]);
+  }
+  /** m.hy → HTML. h: { esc, href } */
+  function html(hy, h) {
+    const e = h.esc, href = h.href || (x => x);
+    const meta = c => (c.asOf && c.asOf.length ? `<p class="hy-m"><b>기준</b> ${c.asOf.map(e).join(' · ')}</p>` : '') + (c.assume && c.assume.length ? `<p class="hy-m"><b>가정</b> ${c.assume.map(e).join(' · ')}</p>` : '') + (c.src && c.src.length ? `<p class="hy-m"><b>근거</b> ${c.src.map(s => s.url ? `<a href="${e(s.url)}" target="_blank" rel="noopener">${e(s.t)}</a>` : e(s.t)).join(' · ')}</p>` : '');
+    const qk = q => q && q.length ? `<div class="ac">${q.map(x => `<button type="button" data-qv="${e(x[0])}">${e(x[1])}</button>`).join('')}</div>` : '';
+    const W = h.row ? '' : '<span class="who">내 비서</span>';   // 내 비서 화면은 줄(얼굴·이름)이 이름을 보여 줌 — 말풍선 안 '내 비서' 머리글 없음(대표 12/8)
+    if (hy.kind === 'ai') {
+      /* 대표 12/20 #440: 모든 AI 답의 핵심·과정·가정·출처를 기본 공개(접기 없음). 12/22: 답 → 구조(assets/answer-schema.js) → 화면(assets/answer-render.js) — 디자인을 바꿔도 숫자는 구조 그대로 */
+      const V = AV(), A = AS(), inner = V && A ? V.body(A.build(hy), { esc: e, href }) : `<div class="hy-ai">${String(hy.t || '').split(/\n{2,}/).map(x => `<p>${e(x)}</p>`).join('')}</div>`;   // 화면 파일을 못 읽었으면 글자만
+      return `<div class="gb bot hy hy-a${h.row ? '' : ' am'}">${W}` + inner + linkRow(hy, e, href) + qk(hy.quick) + '</div>';
+    }
+    if (hy.kind === 'lead') return `<div class="gb bot hy">${W}${e(hy.t)}</div>`;
+    if (hy.kind === 'und') return `<div class="gb bot hy und"><span class="k">이렇게 이해했어요</span><ul>${hy.items.map(x => `<li>${e(x)}</li>`).join('')}</ul><p class="hy-m">다르면 ‘${e(hy.fix || '거주는 5년이었어요')}’처럼 바로 고쳐 말씀해 주세요.</p></div>`;
+    if (hy.kind === 'ask') return `<div class="gb bot hy">${W}${e(hy.t)}${hy.why ? `<p class="hy-m hy-why">${e(hy.why)}</p>` : ''}${qk(hy.quick)}</div>`;
+    if (hy.kind === 'card') return `<div class="gb bot am hy"><span class="k tr">${e(hy.tag || '계산')}</span><h3>${e(hy.head)}</h3>`
+      + (hy.changed ? `<p class="hy-ch"><b>바뀐 조건</b> ${hy.changed.map(e).join(' · ')}<br><b>달라진 결과</b> ${hy.diff.map(e).join(' · ')}</p>` : '')
+      + `<dl class="hy-n">${hy.nums.map(n => `<div><dt>${e(n.k)}</dt><dd>${e(n.v)}${n.s ? `<small>${e(n.s)}</small>` : ''}</dd></div>`).join('')}</dl>${meta(hy)}${hy.cond ? linkRow({ cond: hy.cond }, e, href) : ''}</div>`;
+    if (hy.kind === 'web') return webH(hy, e, href);
+    if (hy.kind === 'cmp') return `<div class="gb bot am hy"><span class="k of">${e(hy.tag)}</span><h3>${e(hy.head)}</h3><div class="hy-tw"><table class="hy-t"><tbody>${hy.rows.map((r, i) => `<tr${i === 0 ? ' class="h"' : ''}><th scope="${i === 0 ? 'col' : 'row'}">${e(r[0])}</th><td>${e(r[1])}</td><td>${e(r[2])}</td></tr>`).join('')}</tbody></table></div>${meta(hy)}${hy.cond ? linkRow({ cond: hy.cond }, e, href) : ''}</div>`;
+    if (hy.kind === 'vars') return `<div class="gb bot am hy"><span class="k hi">${e(hy.tag)}</span><h3>${e(hy.head)}</h3><ol class="hy-v">${hy.items.map(v => `<li><b>${e(v.t)}</b>${e(v.d)}${v.src ? `<small>근거: ${e(v.src)}</small>` : ''}</li>`).join('')}</ol>${meta(hy)}${hy.cond ? linkRow({ cond: hy.cond }, e, href) : ''}</div>`;
+    if (hy.kind === 'next') return `<div class="gb bot am hy"><h3>${e(hy.head)}</h3>${linkRow(hy, e, href, (hy.quick || []).map(x => `<button type="button" data-qv="${e(x[0])}">${e(x[1])}</button>`).join(''), 1)}</div>`;
+    return '';
+  }
+  const cssOf = () => ((AV() || {}).CSS || '');   // 글 모양(CSS)도 assets/answer-render.js 로(12/22)
+
+  const API = { html, get CSS() { return cssOf(); }, webWant, webCtx, webH, formLinks, condLinks, linkRow, COND_T, topicOf, shortcuts, dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_AVIEW = API;
 })(typeof window !== 'undefined' ? window : globalThis);
