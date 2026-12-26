@@ -14465,7 +14465,7 @@ function landVwCall(kind, pnu, rows, page, year, withPnu) {
 function landParcel(p) {
   const pnu = String((p || {}).pnu || '').replace(/\D/g, '');
   if (pnu.length !== 19) return { ok: false, err: 'pnu' };
-  const C = CacheService.getScriptCache(), ck = 'lp2_' + pnu, hit = C.get(ck);   // lp2: 공시지가 연도별 합침(12/26) — 예전 6시간 캐시(lp1)는 안 씀
+  const C = CacheService.getScriptCache(), ck = 'lp1_' + pnu, hit = C.get(ck);   // 12/26: lp2 로 바꿨다가 되돌림 — 이 서버(미국)에서는 브이월드가 막혀(landProbe connect 실패) 새로 받으면 토지특성·토지이용계획이 비고, 6시간 캐시(lp1)에 남은 값만 있었음
   if (hit) { try { return JSON.parse(hit); } catch (e) {} }
   const r = { ok: true, v: 83 };
   ['feat', 'price', 'use', 'own', 'house'].forEach(k => {   // v113 대표 12/12 07:02 '우리 저장 자료로 답' — 공시지가·개별주택가격·토지특성은 집예보가 모아 둔 자료 먼저, 없을 때만 브이월드
