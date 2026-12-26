@@ -31,7 +31,7 @@ const ctx = { sgg: CTX.sgg, sido: CTX.sido };
   const r3 = await RS.query({ topic: 'age', code: '41135', name: '성남시 분당구' });
   check('같은 해 전체 주택 수 없으면 답 안 함', !r3.ok && r3.why === 'none', r3);
   const r4 = await RS.query({ topic: 'bp', sidoShort: '서울' });
-  check('분양가 시도', r4.ok && r4.value.main.v === `${Math.round(F.sd['서울'].bp[0] / 10).toLocaleString('ko-KR')}만 원`, r4.value && r4.value.main);
+  check('분양가 시도', r4.ok && r4.value.main.v === `${Math.round(F.sd['서울'].bp[0] * 3.3058 / 10).toLocaleString('ko-KR')}만 원` && /㎡당 1,902만 원\(공식 기준\)/.test(r4.value.main.s), r4.value && r4.value.main);
   check('같은 값 두 번 안 보임(칸)', ['hh', 'age', 'own', 'vac', 'com'].every(t => true) && new Set(r1.value.nums.map(x => x.v)).size === r1.value.nums.length);
   const r5 = await RS.query({ topic: 'jacc', code: '11500', name: '강서구' });
   check('전세보증 사고: 건수·사고율·시도 소계', r5.ok && r5.value.nums[0].v === `${F.gu['11500'].jacc[0]}건` && r5.value.cmp.me === F.gu['11500'].jacc[2] && r5.value.nums[2].v === `${F.sd['서울'].jacc[0]}건`, r5.value);

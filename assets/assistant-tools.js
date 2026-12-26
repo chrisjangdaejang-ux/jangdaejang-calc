@@ -865,10 +865,10 @@
       }
       const f = j.feat || {}, nums = [], rows = [];
       const pr = (j.price || []).slice(-3), hs = (j.house || []).slice(-3);
-      if (pr.length) { const l = pr[pr.length - 1]; nums.push({ k: `개별공시지가(${l[0]}년)`, v: `㎡당 ${numKo(l[1])}원`, s: f.area ? `토지 면적 ${numKo(f.area)}㎡ 기준 땅값 합계 약 ${won(l[1] * f.area / 10000)}` : '' }); }
+      if (pr.length) { const l = pr[pr.length - 1]; nums.push({ k: `개별공시지가(${l[0]}년)`, v: `3.3㎡당 ${won(Math.round(l[1] * 3.3058 / 10000))}(㎡당 ${numKo(l[1])}원, 공식 기준)`, s: f.area ? `토지 면적 ${numKo(f.area)}㎡ 기준 땅값 합계 약 ${won(l[1] * f.area / 10000)}` : '' }); }
       if (hs.length) { const l = hs[hs.length - 1]; nums.push({ k: `개별주택가격(${l[0]}년)`, v: won(l[1] / 10000), s: '단독·다가구 주택의 땅+건물 공시가격(보유세·취득세 기준)' }); }
       if (f.jimok || f.zone) nums.push({ k: '지목·용도지역', v: [f.jimok, f.zone].filter(Boolean).join(' · '), s: [f.use && `이용 ${f.use}`, f.road && `도로 ${f.road}`, f.height && `지형 ${f.height}`, f.shape && `모양 ${f.shape}`].filter(Boolean).join(', ') });
-      pr.forEach(x => rows.push([`${x[0]}년 공시지가`, `㎡당 ${numKo(x[1])}원`]));
+      pr.forEach(x => rows.push([`${x[0]}년 공시지가`, `3.3㎡당 ${won(Math.round(x[1] * 3.3058 / 10000))}(㎡당 ${numKo(x[1])}원)`]));
       hs.forEach(x => rows.push([`${x[0]}년 개별주택가격`, won(x[1] / 10000)]));
       (j.rules || []).slice(0, 8).forEach(x => rows.push(['토지이용계획', `${x[0]}${x[1] ? `(${x[1]})` : ''}`]));
       const b = j.bld, sv = j.stdval;   // v113 건축물대장 표제부(큰 건물 한 동) · 건물 시가표준액 추정(상가·사무실·공장)
@@ -879,7 +879,7 @@
       const BL = buildable(f.zone, f.area);
       if (BL) { rows.push(['지을 수 있는 규모(법정 상한)', `${BL.zone} 건폐율 최대 ${BL.bcr}% · 용적률 최대 ${BL.far}%${BL.floor ? ` → 땅 ${numKo(BL.land)}㎡에 바닥면적 합계 최대 약 ${numKo(BL.floor)}㎡(건물 바닥 최대 약 ${numKo(BL.foot)}㎡)` : ''} — 시·군 조례·지구단위계획이 더 낮을 수 있어 토지이음에서 확인`]);
         rows.push(['대략 공사비', '자료 준비 중 — 공사비 흐름(건설공사비지수)은 공식 통계로 볼 수 있어요']); }
-      if (sv) nums.push({ k: `건물 시가표준액 추정(${sv.year}년 기준)`, v: won(sv.total / 10000), s: `㎡당 ${numKo(sv.per)}원 — 행정안전부 산정 기준(신축가격기준액 × 구조 ${sv.f.struct} × 용도 ${sv.f.use} × 위치 ${sv.f.loc} × 잔가율 ${sv.f.rest}), 층·승강기 등 가감산 빼고 계산한 추정이라 실제 고지와 다를 수 있어요` });
+      if (sv) nums.push({ k: `건물 시가표준액 추정(${sv.year}년 기준)`, v: won(sv.total / 10000), s: `3.3㎡당 ${won(Math.round(sv.per * 3.3058 / 10000))}(㎡당 ${numKo(sv.per)}원) — 행정안전부 산정 기준(신축가격기준액 × 구조 ${sv.f.struct} × 용도 ${sv.f.use} × 위치 ${sv.f.loc} × 잔가율 ${sv.f.rest}), 층·승강기 등 가감산 빼고 계산한 추정이라 실제 고지와 다를 수 있어요` });
       return { ok: true, value: { head: `${j.label || a.addr} 공적 정보`, nums, rows, many: !!j.many, miss: j.miss || [] },
         basis: [(j.stored && j.stored.length ? '집예보 저장 자료(국토교통부 공시) · ' : '') + '국토교통부 국가공간정보센터 토지특성·개별공시지가·개별주택가격·토지이용계획(브이월드)', b ? '국토교통부 건축HUB 건축물대장 표제부' : '', en ? '국토교통부 건축HUB 건물에너지정보' : '', sv ? '행정안전부 「지방세 시가표준액 조사·산정 기준」으로 계산한 추정 — 정확한 값은 위택스 시가표준액 조회' : '', j.many ? '같은 주소 후보가 여럿이라 첫 번째 필지 기준' : ''].filter(Boolean),
         asOf: j.asOf || '', src: [{ t: '토지이음(토지이용계획 원문 확인)', url: 'https://www.eum.go.kr/' }, { t: '부동산 공시가격 알리미', url: 'https://www.realtyprice.kr/' }].concat(sv ? [{ t: '위택스(건물 시가표준액 조회)', url: 'https://www.wetax.go.kr/' }] : []) };

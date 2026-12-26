@@ -46,7 +46,7 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   const info = T[0].rows.map(r => r.join(':')).join(' | ');
   ok(/도로명 주소:장흥군 회진면 회진로 400-1/.test(info) && /대지면적:520㎡\(157\.3평\) — 본 필지 470㎡ \+ 부속 필지 50㎡/.test(info), '도로명 주소·대지면적(본 필지 + 부속 필지)');
   ok(/부속 필지:125-2번지 50㎡/.test(info) && /지목·용도지역:대 · 계획관리지역/.test(info) && /사용승인:1991\.05\.02 \(35년 지남\)/.test(info), '부속 필지·용도지역·사용승인일·경과연수');
-  ok(/주차:2대/.test(info) && /층별 용도:1층 소매점 260\.1㎡ · 2층 사무소 210\.4㎡/.test(info) && /개별공시지가\(2026년\):㎡당 120,000원 → 대지 합계 약 6,240만 원/.test(info), '주차·층별 용도·공시지가 합계');
+  ok(/주차:2대/.test(info) && /층별 용도:1층 소매점 260\.1㎡ · 2층 사무소 210\.4㎡/.test(info) && /개별공시지가\(2026년\):3\.3㎡당 40만 원\(㎡당 120,000원, 공식 기준\) → 대지 합계 약 6,240만 원/.test(info), '주차·층별 용도·공시지가 합계');
   const cp = T[1];
   ok(/^같은 회진면·같은 용도지역\(계획관리\) 상업·업무용 건물\(통건물\) 최근 2년 실거래 4건\(2025\.03\.12~2026\.07\.22 계약\) — 최근 1년 거래가 모자라 2년 안 실제 거래 사례\(시세 중간값 아님/.test(cp.cap), '비교 거래: 최근 1년 2건뿐 → 2년으로 넓힘(사례 표시), 실제 첫·마지막 계약일');
   ok(/최근 1년 거래가 모자라 2년 안 실제 거래 사례 4건/.test(hy.t) && /사례로 계산한 참고 범위는/.test(hy.t) && !/3년/.test(JSON.stringify(B.msgs)) && /참고 범위/.test(T[2].cap) && /중간값 없음/.test(JSON.stringify(B.pre)), '대표 12/21 21:30: 2년은 사례·참고 범위로만(시세·중간값이라 하지 않음), 3년 넓힘 없음');
@@ -137,7 +137,7 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   { const Jv = Object.assign(JSON.parse(JSON.stringify(J0)), { pnu: '1277038025101230004' }); delete Jv.feat; delete Jv.price; const asks = [];
     const Bv = await AP.build('장흥군 회진면 회진리 123-4 시세', Object.assign({}, E, { landAddrFull: async () => JSON.parse(JSON.stringify(Jv)), vwLand: async p => { asks.push(p); return { ok: true, colo: 'ICN', feat: { area: 470, jimok: '대', zone: '계획관리지역', road: '소로한면', shape: '부정형' }, price: [['2024', 110000], ['2025', 115000], ['2026', 120000]], rules: [['계획관리지역', '포함']] }; } }));
     const iv = Bv.msgs[0].hy.tradeTables[0].rows.map(r => r.join(':')).join(' | ');
-    ok(asks[0] === '1277038025101230004' && /도로 접면·모양:도로 소로한면 · 모양 부정형/.test(iv) && /공시지가 추이\(㎡당\):2024년 110,000원 → 2025년 115,000원 → 2026년 120,000원 \(9\.1%\)/.test(iv) && /토지이용계획:계획관리지역\(포함\)/.test(iv), '구글 서버에서 공시 자료가 비면 새 서버로 받아 도로 접면·공시지가 추이·토지이용계획까지');
+    ok(asks[0] === '1277038025101230004' && /도로 접면·모양:도로 소로한면 · 모양 부정형/.test(iv) && /공시지가 추이\(3\.3㎡당\):2024년 36만 원 → 2025년 38만 원 → 2026년 40만 원 \(9\.1%\)/.test(iv) && /토지이용계획:계획관리지역\(포함\)/.test(iv), '구글 서버에서 공시 자료가 비면 새 서버로 받아 도로 접면·공시지가 추이·토지이용계획까지');
     ok(/"공시지가":\{"단위":"원\/㎡","값":\["2024년 110000"/.test(JSON.stringify(Bv.pre)), '근거 묶음에도 공시지가 추이'); }
   /* ⑦-3 공용 지번 입력칸(parcel-search): 주소는 탭 안 sessionStorage 로만, 주소창(URL)에는 안 남김 */
   { const store = {}; globalThis.sessionStorage = { setItem: (k, v) => { store[k] = v; }, getItem: k => store[k] || null, removeItem: k => { delete store[k]; } };

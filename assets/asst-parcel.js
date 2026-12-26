@@ -265,9 +265,9 @@
       if (fl.length) rows.push(['층별 용도', fl.map(x => `${x[0] === '지하' ? 'B' : ''}${x[1]}층 ${x[2]} ${nk1(x[3])}㎡`).join(' · ')]);
     }
     const pr = (j.price || []).slice(-1)[0];
-    if (pr) rows.push([`개별공시지가(${pr[0]}년)`, `㎡당 ${nk(pr[1])}원${subj.land > 0 ? ` → 대지 합계 약 ${won(Math.round(pr[1] * subj.land / 10000))}` : ''} (세금 기준값 — 시세 아님)`]);
+    if (pr) rows.push([`개별공시지가(${pr[0]}년)`, `3.3㎡당 ${won(Math.round(pr[1] * PY / 10000))}(㎡당 ${nk(pr[1])}원, 공식 기준)${subj.land > 0 ? ` → 대지 합계 약 ${won(Math.round(pr[1] * subj.land / 10000))}` : ''} (세금 기준값 — 시세 아님)`]);
     else rows.push(['개별공시지가', '지금 공적 자료 창구가 응답하지 않아 확인 못 함 — 부동산 공시가격 알리미에서 바로 확인할 수 있어요']);
-    const ps = (j.price || []).slice(-5); if (ps.length > 1) rows.push(['공시지가 추이(㎡당)', ps.map(x => `${x[0]}년 ${nk(x[1])}원`).join(' → ') + ` (${Math.round((ps[ps.length - 1][1] / ps[0][1] - 1) * 1000) / 10}%)`]);
+    const ps = (j.price || []).slice(-5); if (ps.length > 1) rows.push(['공시지가 추이(3.3㎡당)', ps.map(x => `${x[0]}년 ${won(Math.round(x[1] * PY / 10000))}`).join(' → ') + ` (${Math.round((ps[ps.length - 1][1] / ps[0][1] - 1) * 1000) / 10}%)`]);
     return rows;
   }
   function compRows(kind, L) {
