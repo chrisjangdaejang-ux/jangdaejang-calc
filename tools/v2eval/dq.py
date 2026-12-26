@@ -128,3 +128,80 @@ def dq(q, a_txt, t=None, asked=False, ground_ok=None, ctxq='', is_list=None, web
   if D['DQ8숫자근거'] is False: why.append('도구 원문에 없는 숫자')
   app = [v for v in D.values() if v is not None]
   return {'items': D, 'why': why, 'score': round(sum(app) / max(1, len(app)) * 100), 'ok': all(app) if app else True, 'open': opn, 'list': bool(is_list), 'links': [x[0] for x in L][-6:], 'btns': B[:6]}
+
+# ---- 비교 문장·정렬 검사(ChatGPT #612 8094… 요청 — g03 '목련마을SK가 면적이 가장 넓다'인데 표에는 SK-VIEW 84.9㎡가 더 넓음) ----
+# 정확성 검사라 기존 통과 조건에 넣어요(judge2 chk '비교정렬'). 답에 붙은 표(탭 구분 표 · '1. …' 순위 목록)와 AI 글의 '가장 ~' 문장을 대조.
+def _tables(a):
+  T, L = [], a.split('\n'); i = 0
+  while i < len(L):
+    if '\t' in L[i] and re.search(r'단지|전용|매매|거래|대상|가격|면적', L[i]) and not re.search(r'\d', L[i].split('\t')[0]):
+      hd = [h.strip() for h in L[i].split('\t')]; rows = []; j = i + 1
+      while j < len(L) and L[j].count('\t') == L[i].count('\t'):
+        rows.append([c.strip() for c in L[j].split('\t')]); j += 1
+      if rows: T.append((hd, rows))
+      i = j
+    else: i += 1
+  return T
+def _won(s):
+  m = re.search(r'(\d[\d,]*(?:\.\d+)?)\s*억(?:\s*(\d[\d,]*)\s*만)?|(\d[\d,]*)\s*만', s)
+  if not m: return None
+  f = lambda x: float(x.replace(',', ''))
+  return f(m.group(1)) * 10000 + (f(m.group(2)) if m.group(2) else 0) if m.group(1) else f(m.group(3))
+def _val(col, s):
+  if re.search(r'전용|면적|㎡', col): m = re.search(r'(\d+(?:\.\d+)?)\s*㎡', s); return float(m.group(1)) if m else None
+  if re.search(r'거래$|건수|거래 수', col): m = re.search(r'(\d+)\s*건', s); return int(m.group(1)) if m else None
+  return _won(s)
+ADJ = [(r'넓|크게|큰', 'area', max), (r'좁|작은', 'area', min), (r'거래[^.\n]{0,8}많|많이\s*거래', 'cnt', max), (r'거래[^.\n]{0,8}적', 'cnt', min),
+       (r'낮|싸|저렴', 'price', min), (r'높|비싸', 'price', max)]
+def cmp_check(a_txt, a_full):
+  """돌려줌: 문제 목록(빈 목록 = 통과), 검사한 문장 수"""
+  bad, n = [], 0
+  for hd, rows in _tables(a_full):
+    names = [re.sub(r'\s*›$', '', r[0]) for r in rows]
+    core = [nm.split()[-1] if len(nm.split()) > 1 else nm for nm in names]
+    cols = {'area': next((k for k, h in enumerate(hd) if re.search(r'전용|면적', h)), None),
+            'price': next((k for k, h in enumerate(hd) if re.search(r'매매|가격|거래가|전세|보증금', h) and not re.search(r'거래$|수', h)), None),
+            'cnt': next((k for k, h in enumerate(hd) if re.search(r'거래$|건수|거래 수', h)), None)}
+    for s in re.split(r'(?<=[.요다])\s+|\n', a_txt):
+      if '가장' not in s or re.search(r'갭|차액|차이|전세가율|역|도보|수익률', s): continue
+      pos = s.index('가장'); seg = s[pos:pos + 25]
+      hit = [(s.find(c), k) for k, c in enumerate(core) if c and c in s[:pos + 40]]
+      if not hit: continue
+      k0 = sorted(hit)[-1][1] if len(hit) > 1 else hit[0][1]   # '가장' 바로 앞(가까운) 후보
+      for rx, kind, fn in ADJ:
+        if re.search(rx, seg if kind != 'cnt' else s[max(0, pos - 12):pos + 25]):
+          c = cols.get(kind)
+          if kind == 'price' and re.search(r'거래[^.\n]{0,4}(가장\s*)?(많|적)', seg): continue
+          if c is None: break
+          vals = [(_val(hd[c], r[c]) if c < len(r) else None) for r in rows]
+          okv = [v for v in vals if v is not None]
+          if not okv or vals[k0] is None: break
+          n += 1
+          if vals[k0] != fn(okv):
+            best = names[vals.index(fn(okv))]
+            bad.append(f"'{core[k0]} {seg[:12]}' ↔ 표에서는 {best}({hd[c]} {fn(okv)})")
+          break
+  # 순위 목록 정렬·중복('높은 순'·'낮은 순')
+  L = a_full.split('\n')
+  for i, ln in enumerate(L):
+    m = re.search(r'(높은|낮은)\s*순\s*$', ln.strip())
+    if not m: continue
+    rows = []
+    for x in L[i + 1:i + 30]:
+      if re.match(r'^\d+\.\s', x.strip()): rows.append(x.strip())
+      elif rows: break
+      elif x.strip() and not x.startswith('순위'): break
+    pv = []; per = '3.3㎡당' in ln
+    for r in rows:
+      if per:   # 캡션이 '3.3㎡당 가격 높은 순'이면 괄호 안 3.3㎡당 값으로
+        mm = re.search(r'3\.3㎡당\s*([^)]+)\)', r); pv.append(_won(mm.group(1)) if mm else None); continue
+      segs = [g for g in r.split(' — ') if re.search(r'\d\s*(억|만)', g) and '3.3㎡당' not in g.split('(')[0] and '㎡' not in g.split('(')[0]]
+      pv.append(_won(segs[0]) if segs else None)
+    body = [re.sub(r'^\d+\.\s*', '', r) for r in rows]
+    if len(body) != len(set(body)) and len(body) > 1: bad.append('같은 거래가 목록에 두 번')
+    pp = [v for v in pv if v is not None]
+    if len(pp) >= 2:
+      n += 1
+      okk = all(pp[j] >= pp[j + 1] for j in range(len(pp) - 1)) if m.group(1) == '높은' else all(pp[j] <= pp[j + 1] for j in range(len(pp) - 1))
+      if not okk: bad.append(f"'{m.group(1)} 순' 목록 순서가 금액과 다름({', '.join(str(int(v)) for v in pp[:6])})")
+  return bad, n
