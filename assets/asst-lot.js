@@ -75,7 +75,7 @@
     const CB = (E && E.CBLD) || root.JDJ_CBLD || req('./comm-bldg.js');
     if (CM && CB && CB.buildings) CB.buildings(CM, q.code, null).forEach(cb => { if (!dongOk(cb.dong) || !jOk(cb.dong, cb.jibun)) return; const b = put('구분상가·사무실', cb.dong, cb.jibun, cb.name || '');
       const st = cb.st, rs = CB.rows(cb), one = x => ({ date: String(x.date), area: x.area, floor: x.floor, amt: x.amt, ppy: x.up != null ? Math.round(x.up) : null, direct: x.direct, share: x.share });
-      b.comm = { use: cb.use, zone: cb.zone_t, built: cb.by || undefined, n: st.n, n3: st.np, ppy_med: st.um != null ? Math.round(st.um) : undefined, from: st.first ? String(st.first) : '', to: st.last ? String(st.last) : '',
+      b.comm = { use: cb.use, zone: cb.zone_t, built: cb.by || undefined, n: st.n, n3: st.np, ppy_med: st.rp && st.rp.um != null ? Math.round(st.rp.um) : undefined, ppy_label: st.rp && st.rp.um != null ? st.rp.label : undefined, ppy_n: st.rp ? st.rp.n : undefined, ppy_from: st.rp && st.rp.from ? String(st.rp.from) : undefined, ppy_to: st.rp ? String(st.rp.to || '') : undefined, ppy_why: st.rp && st.rp.why ? st.rp.why : undefined, ppy_med_3y: st.um != null ? Math.round(st.um) : undefined, from: st.first ? String(st.first) : '', to: st.last ? String(st.last) : '',   /* 대표 시세 = 지도 건물 카드와 같은 st.rp(3개월 5건부터·아니면 1년) · 3년은 ppy_med_3y */
         last: rs[0] ? one(rs[0]) : null, recent: rs.slice(0, 5).map(one), data_to: String(CM.to || '') }; });
     /* 같은 동·지번에 이름이 있는 건물(오피스텔·아파트 등)이 있으면 구분상가 칸에도 그 이름 */
     [...B.values()].forEach(b => { if (b.name || !b.comm) return; const o = [...B.values()].find(x => x !== b && x.name && x.dong === b.dong && x.jibun === b.jibun); if (o) b.name = o.name; });
