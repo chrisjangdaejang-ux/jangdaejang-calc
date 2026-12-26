@@ -56,7 +56,8 @@ check('땅 가격 글자(원/㎡ → 만 원)', B.landPrice(50000, 'm') === '5�
 const S0 = { k: 'bld', types: { c: true, g: false }, lb: 'p', bs: 'b', yr: 5, pr: 'p3', ar: '', us: 'o', jm: '', sel: '11680|역삼동' };
 const q = B.toQuery(S0, { lat: 37.5, lng: 127.03, zoom: 15 }), back = B.fromQuery(q);
 check('주소 왕복', eq([back.k, back.types, back.lb, back.bs, back.yr, back.pr, back.us, back.sel], ['bld', { c: true, g: false }, 'p', 'b', 5, 'p3', 'o', '11680|역삼동']) && /lat=37\.5000/.test(q), q);
-check('주소: 이상한 값은 버림', eq([B.fromQuery('k=x&yr=7&pr=zz&sel=<b>').k, B.fromQuery('yr=7').yr, B.fromQuery('pr=zz').pr, B.fromQuery('sel=<b>').sel], ['bld', 3, '', '']));
+check('주소: 이상한 값은 버림', eq([B.fromQuery('k=x&yr=7&pr=zz&sel=<b>').k, B.fromQuery('yr=7').yr, B.fromQuery('pr=zz').pr, B.fromQuery('sel=<b>').sel], ['bld', 0, '', '']));
+check('기간 기본: 상가·건물 0(최근 3개월, 적으면 1년) · 땅 3년 · 땅에 0을 주면 3년 · 기본값은 주소에 안 씀', B.fromQuery('k=bld').yr === 0 && B.fromQuery('k=land').yr === 3 && B.fromQuery('k=land&yr=0').yr === 3 && B.fromQuery('k=bld&yr=0').yr === 0 && B.fromQuery('k=bld&yr=1').yr === 1 && !/yr=/.test(B.toQuery({ k: 'bld', types: { c: true, g: true }, lb: 't', yr: 0 })) && /yr=3/.test(B.toQuery({ k: 'bld', types: { c: true, g: true }, lb: 't', yr: 3 })));
 check('단가 분포: 점 3개부터 · 거래 수만큼 점', B.scatter(L.slice(0, 2), 'm', 'l') === '' && (B.scatter(L, 'm', 'l').match(/<circle/g) || []).length === 6);
 
 /* ---------- ② 화면 규칙 ---------- */
