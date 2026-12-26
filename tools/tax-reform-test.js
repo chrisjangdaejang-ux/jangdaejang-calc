@@ -135,7 +135,7 @@ check('[챙겨 줘] 주의 문구: 개편 영향 있으면 세무 전문가 확�
   check('종부세: 같은 조건이면 2027년분 ≥ 2026년분(안 사는 1주택·다주택)', ct([20], { one: true, year: 2027, resident: false }).total >= ct([20], { one: true }).total && ct([10, 15], { year: 2027 }).total >= ct([10, 15]).total);
   check('종부세 규칙표: 연도별 3개·상태 law/passed', T.CPT_RULES.map(r => r.id + ':' + r.status).join(',') === 'cpt-now:law,cpt-2027:passed,cpt-2028:passed');
   const ui = fs.readFileSync(path.join(ROOT, 'tax/tax-ui.js'), 'utf8');
-  check('세금 화면: 종부세 결과에 2027년분(실거주 14억·안 살면 12억) 나란히 + 공포 전·하한 안내', /year: 2027, resident: true/.test(ui) && /year: 2027, resident: false/.test(ui) && /REFORM\.note/.test(ui) && /적어도/.test(ui));
+  check('세금 화면: 종부세 결과에 2027년분(실거주 14억·안 살면 12억) 나란히 + 공포 전·하한 안내', /\['실제로 살면 \(공제 14억\)', \{ resident: true/.test(ui) && /\{ resident: false/.test(ui) && /calcY\(2027\)/.test(ui) && /calcY\(2028\)/.test(ui) && /REFORM\.note/.test(ui) && /적어도/.test(ui));
   const cd = require(path.join(ROOT, 'tax/changes-data.js'));
   check('세법 바뀌는 날: 종부세 2027 항목(국회 통과·2026.12.22 공포) — 예전 입법예고 항목은 없앰', cd.LIST.some(x => x.id === 'cpt-2027' && /14억/.test(x.what)) && !cd.LIST.some(x => x.id === 'cpt-bill'));
 }
