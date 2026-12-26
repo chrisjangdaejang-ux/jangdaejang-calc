@@ -12,11 +12,13 @@ const hide = [
   ['가나동9999-9공동주택(전용호)', '가나동9999-9공동주택'],
   ['가나동9999-99공동주택(김철수외1인)', '가나동9999-99공동주택'],
   ['가나동 9999-9 오피스텔 (최수)', '가나동 9999-9 오피스텔'],
+  ['가나동2가 9-99 업무시설 ((주)가나종합개발 대표이사홍길동)', '가나동2가 9-99 업무시설'],   // 회사 이름 뒤 대표 이름(전국 표본 1건)
+  ['공동주택/오피스텔 (홍길동)', '공동주택/오피스텔'],                                       // 용도만 있는 이름(전국 표본 1건)
 ];
 for (const [a, b] of hide) t(T.tidyName(a) === b, '가림: ' + a, T.tidyName(a));
 const keep = ['가나동9999-9공동주택(가동)', '가나동9999-9공동주택(에이동)', '가나동 9999-9 업무시설 (별관)', '가나동9999-9공동주택(다세대주택)', '가나동 9999-9 단독주택 (가나개발)',
   '가나동 9999-9 공동주택 (주식회사가나건설)', '가나동9999-9공동주택(B동)', '가나빌라(대치)', '한국가나회관(별관)', '가나역(차병원)', '가나주택2차(나동)', '가나동9999-9공동주택Theheim(더하임)',
-  '가나하이빌(가나동9999-9공동주택)', '가나아파트', '', null, 123];
+  '가나하이빌(가나동9999-9공동주택)', '가나아파트', '가나동 9999-9 업무시설 (케이비가나신탁(주))', '가나동 9999-9 업무시설 (유)가나씨)', '공동주택(가동)', '가나오피스텔(가나)', '', null, 123];
 for (const a of keep) t(T.tidyName(a) === a, '둠: ' + a, T.tidyName(a));
 /* 문서 통째로(공개 파일 모양) — 제자리에서 정리, 숫자·다른 칸은 그대로 */
 const doc = { b: [{ n: '가나동 9999-9 업무시설 (홍길동)', a: 30.5, t: ['가나동9999-9공동주택(김철수)', 3] }], d: ['가나동'], x: { y: { z: '가나빌라(가동)' } } };
@@ -25,8 +27,8 @@ t(doc.b[0].n === '가나동 9999-9 업무시설' && doc.b[0].t[0] === '가나동
 /* 같은 함수가 모든 화면에: 공개 자료 JSON 을 읽는 화면마다 config.js 바로 뒤(데이터 읽기 전)에 nm-tidy.js, 연도 묶음(gz)도 trade-list 가 같은 함수로 */
 const read = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 for (const p of ['map/index.html', 'assistant/index.html', 'villa/index.html', 'mine/index.html', 'trades/index.html', 'parcel/index.html', 'index.html', 'oneroom/index.html', 'check/index.html'])
-  t(/assets\/nm-tidy\.js\?v=1/.test(read(p)), '화면에 nm-tidy.js: ' + p);
-t(read('sw.js').includes("'./assets/nm-tidy.js?v=1'"), 'sw 미리 저장');
+  t(/assets\/nm-tidy\.js\?v=2/.test(read(p)), '화면에 nm-tidy.js: ' + p);
+t(read('sw.js').includes("'./assets/nm-tidy.js?v=2'"), 'sw 미리 저장');
 t(/T\.tidyDoc\(j\)/.test(read('assets/trade-list.js')), 'trade-list 연도 묶음(gz)도 정리');
 (async () => {
   const TL = require('../assets/trade-list.js'), zlib = require('zlib');
