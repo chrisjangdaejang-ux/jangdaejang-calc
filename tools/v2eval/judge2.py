@@ -230,6 +230,12 @@ for c in RUN:
           okk=near((moneys(m.group(1)) or [0])[0],set(moneys(a))) or bool(vd and (vd.group(1)+'%') in a)
           chk['화면일치']=okk
           if not okk: why.append('매물 가격 확인 화면과 다름(비교 기준 '+m.group(1).strip()+(f' · {vd.group(1)}% {vd.group(2)}음' if vd else '')+')')
+    # 8-1 비교 문장·정렬(ChatGPT #612 요청 — g03 '가장 넓다' 문장 ↔ 표, '높은 순' 목록 순서·중복). 정확성이라 통과 조건에 넣음
+    if a and not asked:
+      bd,nn=DQM.cmp_check(a_txt,a)
+      if nn or bd:
+        chk['비교정렬']=not bd
+        if bd: why.append('비교·정렬: '+'; '.join(bd[:2]))
     # 9 대화 품질(대표 12/26 — 대화는 ChatGPT처럼, 숫자는 집예보). 기본은 따로 셈 · DQ_GATE=1 이면 통과 조건에 넣음
     dqr=DQM.dq(q, a_txt, t, asked=asked, ground_ok=chk.get('근거있는숫자'), ctxq=' '.join(x for x in cs['qs'][:i]), a_all=a) if a else None
     if dqr and os.environ.get('DQ_GATE')=='1':
