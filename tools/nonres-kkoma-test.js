@@ -110,6 +110,13 @@ const amts = R => R.rows.map(r => r.amt);
   /* 정렬 이름을 답에 그대로(운영 12/26 화순 7턴 — 표는 높은 순인데 글은 낮은 순) */
   r = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', metric: 'hi' }, E);
   t(r.ok && /표의 정렬 기준: '거래가 높은 순'/.test(r.value.use || ''), '도구 use 에 표 정렬 이름', r.value && r.value.use);
+  /* 땅에 metric value → 3.3㎡당 낮은 순, 표 이름도 실제 정렬(운영 홍천 '농지 말고 대지로만') */
+  { const ixL = { sgg: { '46820': { sido: '전라남도', name: '해남군' } }, sido: [{ id: 's04', name: '전라남도', short: '전남' }], months: ['202611'] };
+    const RAW = [];
+    [['해남읍', 1000], ['삼산면', 400], ['황산면', 700]].forEach(([dong, amt]) => { for (let k = 0; k < 5; k++) RAW.push({ date: '2026.1' + (k % 2) + '.0' + (k + 1), dong, sub: '대', area: 330, amt: amt + k }); });
+    const EL = { ix: ixL, today: '2026-12-26', TL: { loadTx: async () => RAW.slice() }, loadNR: async (f, c) => f === 'land' && c === '46820' ? { e: {}, to: '202611' } : null, loadAux: async () => null };
+    const L = await T.TOOLS.nonres_rank.run({ kind: 'land', region: '해남군', jimok: '대', metric: 'value' }, EL);
+    t(L.ok && /삼산면/.test(L.value.rows[0]) && L.tbl && L.tbl.sort_basis === '3.3㎡당 낮은 순', '땅 투자 검토 = 3.3㎡당 낮은 순, 표 이름도 그대로', [L.value && L.value.rows, L.tbl && L.tbl.sort_basis]); }
   /* 땅 기간·총액(#612 ChatGPT P0 #784 — '2025년 해남군 답 순위'·'매매가 100만 원 이하') */
   { const ixL = { sgg: { '46820': { sido: '전라남도', name: '해남군' } }, sido: [{ id: 's04', name: '전라남도', short: '전남' }], months: ['202611'] };
     const RAW = [['2026.09.24', '해남읍', 900], ['2026.10.02', '해남읍', 1000], ['2026.10.20', '해남읍', 1100], ['2026.11.05', '해남읍', 1200], ['2026.11.30', '해남읍', 1300], ['2026.12.10', '해남읍', 1550],
