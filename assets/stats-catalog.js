@@ -60,9 +60,9 @@
     { id: 'jacc', t: '전세보증 사고', d: '전세금 반환보증 사고 건수·금액·사고율', k: ['apt', 'villa', 'offi', 'house'], tp: 'rent', u: '시·군·구', src: '주택도시보증공사(HUG)', dt: 'more:jacc', v: 'jacc', need: 'g', tags: '전세사기 보증 사고 깡통전세 HUG', ml: 'jacc' },
     { id: 'jsafe', t: '전세 안전 점검', d: '보증금이 안전한지 · 2년 뒤 깡통전세 가능성', k: ['apt', 'villa', 'offi', 'house'], tp: 'rent', u: '집 한 채', src: MOLIT + ' · 공시가격', dt: '', go: 'jeonse/safety/', tags: '깡통전세 확률 보증금 안전' },
     /* 수익률 */
-    { id: 'commmkt', t: '상가·오피스 공실률·임대료·수익률', d: '한국부동산원 분기 조사 상권별 공실률·㎡당 임대료·소득수익률 · 서울 상권 매출 변화', k: ['comm'], tp: 'yield', u: '시·군·구·상권', src: '한국부동산원 상업용부동산 임대동향', dt: '', v: 'commmkt', need: 'g', tags: '공실률 임대료 상가 수익률 상권', ml: 'cvac' },
+    { id: 'commmkt', t: '상가·오피스 공실률·임대료·수익률·가게 수', d: '한국부동산원 분기 조사 상권별 공실률·㎡당 임대료·소득수익률 · 서울 상권 매출 변화 · 지금 영업 중인 가게 수와 업종 구성 · 근무지 기준 취업자', k: ['comm'], tp: 'yield', u: '시·군·구·상권', src: '한국부동산원 상업용부동산 임대동향 · 소상공인시장진흥공단 상가정보 · 통계청 지역별고용조사', dt: '', v: 'commmkt', need: 'g', tags: '공실률 임대료 상가 수익률 상권 가게 점포 업종 상가업소 취업자 일자리 매출', ml: 'cvac' },
     /* 공급·미분양 */
-    { id: 'supply', t: '지역 공급(입주 예정·신축 현장·LH 공고)', d: '앞으로 입주할 세대 · 짓고 있는 신축 현장 · 접수 중인 LH 공고', k: ['apt', 'villa', 'offi'], tp: 'sup', u: '시·군·구', src: '청약홈 · 건축 인허가 · LH', dt: 'rs:sup', v: 'supply', need: 'g', tags: '입주 물량 공급 신축 LH', ml: 'nb' },
+    { id: 'supply', t: '지역 공급(입주 예정·신축 현장·LH 공고)', d: '앞으로 입주할 세대 · 짓고 있는 신축 현장 · 접수 중인 LH 공고', k: ['apt', 'villa', 'offi'], tp: 'sup', u: '시·군·구', src: '청약홈 · 건축 인허가 · LH', dt: 'rs:sup', v: 'supply', need: 'g', tags: '입주 물량 공급 신축 LH 인허가 건축허가 착공 준공 사용승인 신축현장', ml: 'nb' },
     { id: 'mapsup', t: '입주 예정 물량 지도', d: '앞으로 3년 안에 입주할 아파트 세대(분양 공고 기준)', k: ['apt'], tp: 'sup', u: '시·군·구', src: '청약홈 분양 모집공고', dt: 'rs:sup', map: 'sup', tags: '입주 물량 공급 폭탄' },
     { id: 'uns', t: '미분양 지도', d: '분양하고 아직 안 팔린 집 · 다 짓고도 안 팔린 집', k: ['apt', 'presale'], tp: 'sup', u: '시·군·구', src: '국토교통부 미분양주택현황', dt: 'rs:uns', map: 'uns', tags: '미분양 악성 준공후' },
     { id: 'bunyang', t: '분양 일정·공급 지도', d: '분양 예정·청약 중·입주 예정 단지를 지도와 목록으로', k: ['presale'], tp: 'sup', u: '시·도·시·군·구', src: '청약홈 공고', dt: 'cyn', go: 'bunyang/', tags: '분양 예정 일정 입주 예정' },

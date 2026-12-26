@@ -890,7 +890,7 @@
     return { ok: true, value: { head: `미세먼지 측정값 — ${how}`, rows: rows.map(o => [X.airLine(D, o)]), license: X.KOGL.t, links: [{ t: '에어코리아 원문', href: 'https://www.airkorea.or.kr/' }] },
       basis: [`${X.AIR_SRC.t} 측정값 그대로(${X.KOGL.t}) — 한국환경공단이 확정하기 전 값이라 나중에 바뀔 수 있어요. 집예보가 평균이나 순위를 따로 계산하지 않아요`], asOf: airAsOf(D, rows), src: [X.AIR_SRC, X.KOGL] };
   }
-  TOOLS.public_stats = { t: '공식 통계(금리·부담·공사비·토지·산업단지·생활인구·음식점·상권 요약·분양가·전세보증 사고)', d: 'topic: bp 시·도 평균 분양가(평당, region 서울 등), jacc 전세보증 사고(구 또는 시·도), shop 상권 한 장 요약(음식점·카페 개업·폐업 + 생활인구, region 에 구 이름), cofix 변동금리 기준 COFIX(신규취급액·잔액), hai 주택구입부담지수(소득 대비 집 사기 부담, 시·도), cci 건설공사비지수(재건축·신축 공사비 흐름), land 청년의 토지 소유현황(공개 자료 이름·기준연도 그대로 — 일반 토지 소유 통계 아님), kicox 산업단지 입주·가동 업체·고용(지방 일자리), live 서울 구별 낮·밤 생활인구(상가 상담), food 음식점·카페 개업·폐업 수(구별, 최근 13개월), air 미세먼지 측정값(region 또는 station), ride 서울 지하철역 월 승하차(station 역 이름). region 에 시·도나 구 이름(없으면 전국). 통계 사실만 말하고 오른다·내린다는 말은 하지 마세요.',
+  TOOLS.public_stats = { t: '공식 통계(금리·부담·공사비·토지·산업단지·생활인구·음식점·상권 요약·분양가·전세보증 사고)', d: 'topic: bp 시·도 평균 분양가(평당, region 서울 등), jacc 전세보증 사고(구 또는 시·도), shop 상권 요약(가게 수·업종+음식점·카페 개업·폐업+생활인구, region 구), cofix 변동금리 기준 COFIX(신규취급액·잔액), hai 주택구입부담지수(소득 대비 집 사기 부담, 시·도), cci 건설공사비지수(재건축·신축 공사비 흐름), land 청년의 토지 소유현황(공개 자료 이름·기준연도 그대로 — 일반 토지 소유 통계 아님), kicox 산업단지 입주·가동 업체·고용(지방 일자리), live 서울 구별 낮·밤 생활인구(상가 상담), food 음식점·카페 개업·폐업 수(구별, 결과의 달 그대로), air 미세먼지 측정값(region 또는 station), ride 서울 지하철역 월 승하차(station 역 이름). region 에 시·도나 구 이름(없으면 전국). 통계 사실만 말하고 오른다·내린다는 말은 하지 마세요.',
     args: { topic: { type: 'enum', opts: ['cofix', 'hai', 'cci', 'land', 'kicox', 'live', 'food', 'shop', 'bp', 'jacc', 'air', 'ride'], req: 1 }, region: { type: 'str' }, code: { type: 'code' }, station: { type: 'str', max: 20 } },
     async run(a, E) {
       /* 분양가(bp)·전세보증 사고(jacc)는 동네 통계(region_stats — more.json) 자료: 12/16 실제 AI 시험에서 '서울 분양가 요즘 평당 얼마'·'강서구 전세사고'를 public_stats(bp·jacc)로 불러 인자 오류로 끝나던 것 → 같은 결과로 넘김 */
@@ -928,8 +928,10 @@
       }
       if (a.topic === 'cci') {
         const C = D.cci || {}, ks = Object.keys(C); if (!ks.length) return { ok: false, why: 'nodata' };
-        ks.slice(0, 4).forEach(k => { const x = ser(C[k]), l = x[x.length - 1], p = l && ago1(x, l); if (l) nums.push({ k: `${k}(${ymKo(l[0])})`, v: String(l[1]), s: p ? `1년 전 ${p[1]} (${((l[1] / p[1] - 1) * 100).toFixed(1)}%)` : '' }); });
-        return { ok: true, value: { head: '건설공사비지수(공사비 흐름 — 기준 시점 = 100)', nums, rows: [] }, basis: ['한국건설기술연구원 건설공사비지수(KOSIS)', '재건축·신축 분담금은 공사비 외 사업비·분양가·비례율에 따라 달라짐'], asOf, src: S };
+        let lastM = '';
+        ks.slice(0, 4).forEach(k => { const x = ser(C[k]), l = x[x.length - 1], p = l && ago1(x, l); if (l) { if (String(l[0]) > lastM) lastM = String(l[0]); nums.push({ k: `${k}(${ymKo(l[0])})`, v: String(l[1]), s: p ? `1년 전 ${p[1]} (${((l[1] / p[1] - 1) * 100).toFixed(1)}%)` : '' }); } });
+        /* 기준 줄은 받은 날이 아니라 실제 지수 달(12/26 운영 AI 시험: '2026년 12월 26일 기준(지수는 10월)' — 대표 12/20 '실제 통계 날짜까지') */
+        return { ok: true, value: { head: '건설공사비지수(공사비 흐름 — 기준 시점 = 100)', nums, rows: [] }, basis: ['한국건설기술연구원 건설공사비지수(KOSIS)', '재건축·신축 분담금은 공사비 외 사업비·분양가·비례율에 따라 달라짐'], asOf: lastM ? `${ymKo(lastM)} 지수 기준${src.got ? ` · 집예보가 받은 날 ${src.got}` : ''}` : asOf, src: S };
       }
       if (a.topic === 'land') {
         const L = D.land || {}, d = L.d || {}, key = sd && d[sd] ? sd : (d['전국'] ? '전국' : Object.keys(d)[0]); const o = d[key]; if (!o) return { ok: false, why: 'nodata' };
@@ -944,7 +946,8 @@
         const K = D.kicox || {}, cols = K.cols || [], all = K.rows || []; if (!all.length) return { ok: false, why: 'nodata' };
         const hit = sd || a.region ? all.filter(r => r.some(c => String(c).indexOf(sd || a.region) >= 0)) : all;
         hit.slice(0, 8).forEach(r => rows.push([String(r[0] || ''), cols.slice(1, 8).map((c, i) => `${c}: ${r[i + 1]}`).join(' · ').slice(0, 140)]));
-        return { ok: true, value: { head: `산업단지 현황${sd ? ` — ${sd}` : ''} (${hit.length}줄 중 일부)`, nums, rows }, basis: ['한국산업단지공단 전국산업단지현황통계'], asOf, src: S };
+        const kq = /(\d{4})년\s*(\d)분기/.exec(String(src.file || ''));   // 공표 파일 이름의 조사 분기(통계 모음 기준일과 같은 읽기)
+        return { ok: true, value: { head: `산업단지 현황${sd ? ` — ${sd}` : ''} (${hit.length}줄 중 일부)`, nums, rows, note: sd && !hit.length ? '이 표는 산업단지 유형별(국가·일반·도시첨단·농공) 전국 합계라 시·도별 값이 없어요 — 전국 값을 보여 드려요' : undefined }, basis: ['한국산업단지공단 전국산업단지현황통계'], asOf: kq ? `${kq[1]}년 ${kq[2]}분기 조사 기준${src.got ? ` · 집예보가 받은 날 ${src.got}` : ''}` : asOf, src: S };
       }
       if (a.topic === 'live') {
         const W = (D.live || {}).weekday || {}, H = (D.live || {}).weekend || {}; if (!W.gu) return { ok: false, why: 'nodata' };
@@ -966,18 +969,25 @@
         }
         const miss = [['rest', '음식점'], ['cafe', '카페·휴게음식점']].filter(([k]) => !((F[k] || {}).o || {})[code]).map(x => x[1]);
         if (!nums.length) return { ok: false, why: 'nodata', value: { note: `${name || code} 음식점·카페 인허가 자료가 집예보에 없어요` } };
-        return { ok: true, value: { head: '음식점·카페 개업·폐업(인허가 기준)', nums, rows, missing: miss.length ? `${miss.join('·')} 자료는 집예보에 없어요` : undefined }, basis: ['행정안전부 지방행정 인허가(식품 일반음식점·휴게음식점)'].concat(miss.length ? [`${miss.join('·')} 자료 없음`] : []), asOf, src: S };
+        /* 기준 줄은 실제 자료 달(12/26 운영 AI 시험: 자료는 2025년 11~12월인데 기준 줄이 '2026-12-25'(받은 날)이라 최신 자료처럼 보였음) */
+        const fm = [].concat(...['rest', 'cafe'].map(k => Object.keys(((F[k] || {}).o || {})[code] || {}).concat(Object.keys(((F[k] || {}).c || {})[code] || {})))).filter(x => /^\d{6}$/.test(x)).sort();
+        const fAs = fm.length ? `${ymKo(fm[0])}${fm[0] !== fm[fm.length - 1] ? `~${ymKo(fm[fm.length - 1])}` : ''} 인허가 기준${src.got ? ` · 집예보가 받은 날 ${src.got}` : ''}` : asOf;
+        return { ok: true, value: { head: '음식점·카페 개업·폐업(인허가 기준)', nums, rows, missing: miss.length ? `${miss.join('·')} 자료는 집예보에 없어요` : undefined }, basis: ['행정안전부 지방행정 인허가(식품 일반음식점·휴게음식점)'].concat(miss.length ? [`${miss.join('·')} 자료 없음`] : []), asOf: fAs, src: S };
       }
       if (a.topic === 'shop') {   /* 상권 한 장 요약(아이디어 ⑥): 음식점·카페 개업·폐업 + 생활인구(서울 구) + 임대료·공실(자료 준비 중) */
         if (!code) return { ok: false, why: 'need', need: ['region'], value: { said: a.region || '', note: '시·군·구 이름을 알려 주세요' } };
         const sub = async t => { try { return await TOOLS.public_stats.run({ topic: t, code, region: a.region }, E); } catch (e) { return null; } };
-        const [fo, li] = await Promise.all([sub('food'), sub('live')]);
+        const cmR = async () => { try { return TOOLS.comm_market ? await TOOLS.comm_market.run({ code }, E) : null; } catch (e) { return null; } };
+        const [fo, li, cm] = await Promise.all([sub('food'), sub('live'), cmR()]);
         const nmK = x => Object.assign({}, x, { k: String(x.k).replace(code, name || a.region || code) });
+        /* 영업 중인 가게 수·업종(상가·건물 화면과 같은 값 — comm_market stores) */
+        const st = cm && cm.ok && cm.value && cm.value.stores;
+        if (st) nums.push({ k: `영업 중인 가게(${st.at})`, v: `${st.n.toLocaleString('ko-KR')}곳`, s: st.mix.slice(0, 4).map(x => `${x.type} ${x.n.toLocaleString('ko-KR')}곳`).join(' · ') });
         (fo && fo.ok ? fo.value.nums : []).forEach(x => nums.push(nmK(x)));
         (li && li.ok ? li.value.nums : []).slice(0, 2).forEach(x => nums.push(nmK(x)));
         rows.push(['임대료·공실률', 'comm_market 도구로 — 한국부동산원 상업용부동산 임대동향(분기, 상가·건물 화면과 같은 값)']);   // 도구 층 v2: 같은 턴 다른 도구와 '준비 중'·'23.8%'로 어긋나던 것(독립 검증 12/24 04:33 S14248-P10)
         if (!nums.length) return { ok: false, why: 'nodata', value: { head: '상권 한 장 요약', rows } };
-        return { ok: true, value: { head: `${name || a.region || code} 상권 한 장 요약`, nums: nums.slice(0, 6), rows }, basis: ['행정안전부 지방행정 인허가(음식점·카페)', '서울 생활인구(서울 자치구만)', '임대료·공실률: comm_market(한국부동산원 임대동향)'], asOf, src: S };
+        return { ok: true, value: { head: `${name || a.region || code} 상권 한 장 요약`, nums: nums.slice(0, 6), rows }, basis: (st ? ['소상공인시장진흥공단 상가(상권)정보(영업 중인 가게)'] : []).concat(['행정안전부 지방행정 인허가(음식점·카페)', '서울 생활인구(서울 자치구만)', '임대료·공실률: comm_market(한국부동산원 임대동향)']), asOf: [st && `가게 수 ${st.at}`, fo && fo.ok && `음식점·카페 ${fo.asOf}`, li && li.ok && `생활인구 ${li.asOf}`].filter(Boolean).join(' · ') || asOf, src: S };
       }
       return { ok: false, why: 'nomatch' };
     } };
@@ -1009,7 +1019,7 @@
   TOOLS.future_value = { t: '미래가치 근거·집값 요인·예측 적중 기록', d: '단지의 앞날·"오를까·왜 비싼가·투자 가치" 질문에. danji(danji_find 결과)·area. 단지 근거(재건축 단계·신설역·학군·역세권·대장 단지·주변 공급 — 사실), 이 단지에 해당하는 집값 요인의 과거 성적, 예측 적중 기록을 돌려줘요. forecast.fv 가 null 이면 "단지별 예측은 검증 중이라 공개 전"이라고 말하고 오른다·내린다 단정 금지. 과거 성적은 "과거 평균"이라고 밝히세요.',
     args: { danji: { type: 'danji', req: 1 }, area: { type: 'int', min: 20, max: 300 } },
     async run(a, E) { const X = ADT(); return X ? X.futureValue(a, E) : { ok: false, why: 'nodata' }; } };
-  TOOLS.supply_info = { t: '공급(입주 예정·신축 현장·LH 공고·대규모 공급지구·미분양)', d: '입주 물량·공급·새 아파트·신축 짓는 곳·LH 공고(행복주택·국민임대·매입임대·공공분양 등 LH 임대 공고는 presale_notice 말고 이것) 질문, 전세·매매 상담의 주변 공급 확인에. region 구·시·군, 또는 시·도(서울·경기)면 구별 많은 순(rank), 또는 danji(단지 주변 신축 1km·공급지구). 청약홈 입주 예정 세대, 건축 인허가 신축 현장(분양가는 모름), 접수 중인 LH 공고, 공급 단계별 과거 평균. 결과에 없는 물량을 지어내지 말고 입주 예정은 청약홈 공고분이라 더 많을 수 있다고 함께 말하세요.',
+  TOOLS.supply_info = { t: '공급(입주 예정·신축 현장·LH 공고·대규모 공급지구·미분양)', d: '입주 물량·공급·새 아파트·신축 짓는 곳·인허가·착공·준공(○○ 인허가는 신축 현장 단계별 곳 수 — 연도별 인허가 통계는 없다고 함께)·LH 공고(행복주택·국민임대·매입임대·공공분양 등 LH 임대 공고는 presale_notice 말고 이것) 질문, 전세·매매 상담의 주변 공급 확인에. region 구·시·군, 또는 시·도(서울·경기)면 구별 많은 순(rank), 또는 danji(단지 주변 신축 1km·공급지구). 청약홈 입주 예정 세대, 건축 인허가 신축 현장(분양가는 모름), 접수 중인 LH 공고, 공급 단계별 과거 평균. 결과에 없는 물량을 지어내지 말고 입주 예정은 청약홈 공고분이라 더 많을 수 있다고 함께 말하세요.',
     args: { region: { type: 'str' }, danji: { type: 'danji' }, code: { type: 'code' }, area: { type: 'int', min: 20, max: 300 } },
     async run(a, E) { if (!a.region && !a.danji && !a.code) return { ok: false, why: 'need', need: ['region'] }; const X = ADT(); return X ? X.supplyInfo(a, E) : { ok: false, why: 'nodata' }; } };
   TOOLS.danji_facility = { t: '단지 시설(주차·승강기·CCTV·전기차 충전·주민 시설)', d: '주차(세대당 대수)·승강기·CCTV·전기차 충전기·커뮤니티·어린이집 등 단지 시설 질문, 실거주 단지 비교에. danji(danji_find 결과). K-apt 에 관리사무소가 등록한 값 그대로 — 결과에 없는 시설은 "자료에 없음"이라고 말하세요.',
