@@ -286,7 +286,7 @@
   /** docs: [{ code, name(구 이름), doc }] · o: { kind, metric hi|pp|lo, n, off, dong, jimok } → { rows, lines, head, basis, asOf, total, note } */
   function rank(docs, o) {
     const o0 = o;   // 사용자·도구가 준 그대로(꼬마빌딩 기준을 넓힐 때 다시 씀)
-    const kind = KINDS[o.kind] ? o.kind : 'building', K = KINDS[kind], metric = /^(hi|pp|lo|pplo)$/.test(o.metric || '') || (o.metric === 'value' && kind === 'building') ? o.metric : 'hi', n = Math.max(1, Math.min(10, o.n || 5)), off = Math.max(0, o.off || 0);
+    const kind = KINDS[o.kind] ? o.kind : 'building', K = KINDS[kind], metric = /^(hi|pp|lo|pplo)$/.test(o.metric || '') || (o.metric === 'value' && kind === 'building') ? o.metric : o.metric === 'value' && kind !== 'rent' && kind !== 'jeonse' ? 'pplo' : 'hi',   /* 건물 밖 '투자 검토'는 3.3㎡당 낮은 순(밝힌 기준 하나) */ n = Math.max(1, Math.min(10, o.n || 5)), off = Math.max(0, o.off || 0);
     /* 마지막 달: 자료의 to(없으면 — 빌라 구 파일 — 가장 늦은 계약일의 달). 빌라 1년 창이 꺼져 2024년 거래가 1위로 나오던 것(12/12 실제 화면 시험) */
     const to = docs.map(x => String((x.doc || {}).to || '')).filter(Boolean).sort().pop() || docs.map(x => ((x.doc || {}).b || []).map(b => String(b.dt || '').slice(0, 6)).sort().pop() || '').filter(Boolean).sort().pop() || '';
     const P = o.period ? periodRange(o.period, to) : null;   // 물어본 기간(없으면 최근 1년)

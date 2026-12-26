@@ -420,7 +420,7 @@
         /* 꼬마빌딩(대표 12/26 잠정 기준 — 운영 v2 '중구 꼬마빌딩 순위'에 6,974억 대형 건물이 1위): 사용자가 꼬마빌딩이라고 말했으면 기준을 켬(금액·면적은 AI 가 사용자 말로 넣은 값이 우선 — 도구가 빈 값만 기준으로 채움) */
         /* '비슷한 가격' 은 사용자가 말했을 때만 가운데에 가까운 순(near) — 말한 범위는 단순 필터 */
         if (name === 'nonres_rank') { if (/(비슷한|비슷하게|같은\s*가격대|그\s*가격\s*(대|정도|근처))/.test(String(t || ''))) { if (args.near == null) args.near = 'y'; } else if (args.near === 'y' && !/(비슷|가격대|근처|정도)/.test(String(t || ''))) delete args.near; }
-        if (name === 'nonres_rank' && args.kind === 'building' && args.kkoma == null && [t].concat(uAll.slice(-5)).some(x => /꼬마\s*빌딩|꼬빌/.test(String(x)))) args.kkoma = 'y';   // 최근 대화 6턴 안
+        if (name === 'nonres_rank' && args.kind === 'building' && args.kkoma == null && [t].concat(uAll.slice(-12)).some(x => /꼬마\s*빌딩|꼬빌/.test(String(x))) && !/(대형|큰\s*빌딩|오피스\s*빌딩|빌딩\s*전체)/.test(String(t || ''))) args.kkoma = 'y';   // 최근 대화 12턴 안(운영 12/26 화순 10턴 — 7턴째 '광주 북구도 같은 기준으로'에 꼬마빌딩 기준이 빠지던 것)
         /* 필요경비 '모름'(exp_unknown)도 사용자가 모른다고 했을 때만(대표 12/24 10:50: 먼저 묻고, 모르면 추정) — AI 가 스스로 '모름'으로 넣어 묻지 않고 추정하던 것(3차 매트릭스 TAX-T7) */
         { const lbq = String(((turns || []).filter(x => x.r === 'b').pop() || {}).t || '').slice(-300), askedExp = EXP_W.test(lbq) && /(\?|요\s*$|주세요|알려|얼마)/.test(lbq);   // 비서가 필요경비를 물었고 이번 말이 '몰라요'(평가 2회차 r4 2턴 — 다시 묻던 것)
           if (args.exp_unknown === 'y' && !uSents.some(sn => EXP_W.test(sn) && EXPU.test(sn)) && !(askedExp && EXPU.test(String(t || '')))) delete args.exp_unknown;
