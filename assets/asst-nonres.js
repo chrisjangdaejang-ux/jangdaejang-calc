@@ -151,7 +151,7 @@
       const share = !!(+t[9] & 2);   // 지분 거래 — 순위에서는 빼고 '참고'에만(대표 12/19: 무조건 빼지 말고 참고로)
       const g = kind === 'building', ba = +t[5] || 0, la = +t[6] || 0, area = g ? la : ba;
       const est = Array.isArray(t[11]) && t[11].length >= 5 ? t[11] : null;
-      (share ? shares : rows).push({ k, multi: 1, share, ba0: t[5], g: gname, d: t[1], j: String(t[2] || ''), use: t[3] || '', lu: t[4] || '', ba, la, fl: t[7], amt: +t[8], dt: String(t[0]), by: +t[10] || 0, direct: !!(+t[9] & 1), hi: !!(+t[9] & 4),
+      (share ? shares : rows).push({ raw: t, k, multi: 1, share, ba0: t[5], g: gname, d: t[1], j: String(t[2] || ''), use: t[3] || '', lu: t[4] || '', ba, la, fl: t[7], amt: +t[8], dt: String(t[0]), by: +t[10] || 0, direct: !!(+t[9] & 1), hi: !!(+t[9] & 4),
         tot: est && +est[4] > 0 ? Math.round(+est[4]) : 0, xy: Array.isArray(t[11]) && +t[11][0] && +t[11][1] ? [+t[11][0], +t[11][1]] : null, xyg: Array.isArray(t[11]) ? t[11][2] : null, ppy: area >= (g ? 33 : 10) ? +t[8] / area * PY : 0 });   // 면적이 아주 작게 신고된 줄(대지 3㎡ 등)은 3.3㎡당 비교에서 뺌
     });
     return { rows, shares, oldest, n: tr.length };
