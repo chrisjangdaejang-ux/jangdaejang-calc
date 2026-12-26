@@ -254,6 +254,46 @@
       return { who: 'bot', t: (again ? 'AI 연결이 잠시 원활하지 않아 AI 답을 받지 못했어요.' : '지금은 AI 사용 한도에 닿아 AI 답을 드릴 수 없어요.') + ' 아래는 AI 답이 아니라 집예보 기본 계산으로 먼저 찾은 안내예요.' + (again ? ' [다시 시도]를 누르면 같은 질문을 AI에 다시 보내요.' : ''),
         quick: again ? [['^ai:' + String(text || '').slice(0, 300), '다시 시도']] : undefined, outage: String(why), v2fb: 1 }; };
     const MAN_KEYS = { exp: 1, deposit: 1, dep: 1, rent: 1, jeonse: 1, price: 1, price_min: 1, price_max: 1, min: 1, max: 1, salep: 1, acqp: 1, cash: 1, income: 1, debt: 1, loan: 1, sale: 1, buy: 1 };
+    /* 사용자 조건 대조(ChatGPT P0 12/26 #612 8086818928·8086703422 — 모든 도구 공통):
+       ① 금액 상한: 사용자가 가장 최근에 말한 금액이 상한('N억으로·이하·짜리')이면 AI 가 다른 상한(84,500 등 — 지어낸 소득·assume '경우별'로 넓힘)을 넣어도 사용자 값으로. '현금·가진 돈 N억'이면 자기 돈이라 그대로.
+          assume(가정 글)은 조건 근거가 아님 — 사용자가 말하지 않은 소득·현금·주택 수가 든 assume 은 뺌
+       ② 지역: 사용자가 가장 최근에 말한 지역(좁히기 '유성구로' 포함)과 AI 지역이 다르면(다른 시·군·구, 더 넓은 시·도, 같은 이름 다른 곳) 계산하지 않고 AI 에 다시 해석하게(region_conflict) — 규칙이 답하지 않음
+       ③ '그중에·거기서' 이어 묻기에 새 후보 검색을 부르면 직전 후보 목록으로 답하게(use_cands — '그중 제일 싼 곳'이 지역 전체 최저로 바뀌던 r1) */
+    const CAPK = { budget_search: ['min', 'max'], nonres_rank: ['price_min', 'price_max'], region_rank: ['price_min', 'price_max'] };
+    function guardArgs(name, args, uSents, t) {
+      const G0 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null); if (!G0) return null;
+      const fx = x => (G0.spokenFix ? G0.spokenFix(String(x || '')).text : String(x || ''));
+      /* ③ */
+      if (/^(budget_search|region_rank|nonres_rank)$/.test(name) && /(그\s*중|그중에|거기서|이\s*중|위\s*후보|목록에서|후보\s*중)/.test(String(t || '')) && CANDS.size) {
+        return { ok: false, why: 'use_cands', value: { msg: '사용자는 직전 후보 목록 안에서 묻고 있어요 — 새로 검색하지 말고 아래 후보(도구 값) 안에서 고르거나 정렬해 답하세요', cands: candLine() } }; }
+      /* ① */
+      const CK = CAPK[name];
+      if (CK) { const ms0 = uSents.map(x => ({ x, m: G0.moneys ? G0.moneys(fx(x)) : [] })).find(o => o.m.length);
+        if (ms0 && !/(현금|가진\s*돈|자기\s*자본|자기\s*자금|모은\s*돈|자금이|자금은)/.test(ms0.x) && !/억\s*(원\s*)?대|천\s*(만\s*)?(원\s*)?대/.test(ms0.x)) {
+          const vs = ms0.m.map(m => +m.v).filter(v => v > 0), hi = Math.max(...vs), lo = vs.length > 1 ? Math.min(...vs) : null, near = (a, b) => Math.abs(a - b) <= Math.max(1, b * 0.01);
+          if (args[CK[1]] != null && !vs.some(v => near(+args[CK[1]], v))) args[CK[1]] = hi;
+          if (args[CK[0]] != null && !vs.some(v => near(+args[CK[0]], v)) && !(/(이상|넘|부터|초과)/.test(ms0.x))) { if (lo != null) args[CK[0]] = lo; else delete args[CK[0]]; } } }
+      if (typeof args.assume === 'string' && /(소득|연봉|현금|대출|주택\s*수|무주택|1주택)/.test(args.assume) && !uSents.some(x => /(소득|연봉|월급|현금|가진\s*돈|대출|무주택|주택|채)/.test(x))) delete args.assume;
+      /* ② */
+      if (T.TOOLS[name] && T.TOOLS[name].args && T.TOOLS[name].args.region && typeof args.region === 'string' && E.sggList) {
+        const cx = { sgg: E.sggList || [], sido: E.sidoList || [] }, flat = x => String(x || '').replace(/\s+/g, '');
+        const us = uSents.map(x => ({ x, e: G0.extract(fx(x), cx) })).find(o => o.e && (o.e.region || o.e.sido || (o.e.cityChoice && !o.e.cityChoice.amb)));
+        const ae = G0.extract(args.region + (args.dong ? ' ' + args.dong : ''), cx);
+        if (us && ae && (ae.region || ae.sido)) {
+          const U = us.e, inSent0 = stem => stem && flat(us.x).indexOf(stem) >= 0, aName = ae.region ? String(ae.region.name || '') : '', aStem = flat(aName).replace(/(특별자치시|특별시|광역시|시|군|구)$/, '');
+          /* AI 지역 이름이 사용자 문장에 그대로 있으면(비교 질문 '강남 vs 서초') 충돌 아님 — 단 같은 이름이 여러 곳이면(광주·남구) 시·도까지 맞아야 */
+          const ambA = (() => { const e2 = G0.extract(aStem, cx); return !!(e2 && e2.cityChoice && e2.cityChoice.amb); })(), sdA = String((ae.region && ae.region.sido) || '').slice(0, 2);
+          const inSent = stem => ambA ? inSent0(sdA + stem) || inSent0(sdA + '도' + stem) : inSent0(stem);
+          const uCodes = U.region ? [String(U.region.code)] : (U.cityChoice && Array.isArray(U.cityChoice.districts) ? U.cityChoice.districts.map(d => String(d.code)) : []);
+          const uSido = U.region ? U.region.sido : U.sido, aSido = ae.region ? ae.region.sido : ae.sido;
+          let bad = false;
+          if (ae.region && uCodes.length && uCodes.indexOf(String(ae.region.code)) < 0 && !(U.region && String(ae.region.code).slice(0, 4) === String(U.region.code).slice(0, 4) && /구$/.test(String(U.region.name || '')) === false)) bad = !inSent(aStem);
+          else if (ae.region && !uCodes.length && uSido && aSido && uSido !== aSido) bad = !inSent(aStem);
+          else if (!ae.region && U.region && aSido && U.region.sido === aSido) bad = true;   // 좁힌 구를 두고 시·도 전체로 넓힘(r3 '유성구로 좁혀 줘' 뒤 대전 전체)
+          if (bad) { const said = U.region ? `${U.region.sido || ''} ${U.region.name || ''}`.trim() : String(U.sido || (U.cityChoice && U.cityChoice.name) || '');
+            return { ok: false, why: 'region_conflict', value: { said, got: args.region, msg: `사용자가 가장 최근에 말한 지역은 '${said}'예요 — 그 지역(그 안의 구·동은 괜찮아요)으로 region 을 다시 넣어 불러 주세요. 다른 곳을 뜻하는지 애매하면 사용자에게 물어보세요` } }; } } }
+      return null;
+    }
     function argFix(name, args, spec, uSents) {
       Object.keys(args).forEach(k => { const sp = spec[k]; if (!sp || typeof args[k] !== 'number') return; if (!(sp.type === 'money' || (sp.type === 'int' && MAN_KEYS[k]))) return;
         const v = args[k]; if (v >= 1e7 && v % 1e4 === 0) args[k] = v / 1e4; });
@@ -263,6 +303,8 @@
           const m = ms.sort((a, b) => Math.abs(a.i - i) - Math.abs(b.i - i))[0]; if (m && m.v > 0 && m.v < 1e7) { args.exp = m.v; delete args.exp_unknown; } } } }
     async function handle(text, hst, info) {
       info = info || {};
+      /* 말로 한 금액 바로잡기(대표 12/26 공통 규칙 6 — '이옥'·'오 억'·'이 억 오천' → 2억·5억·2억 5천, s001 '강남구 빌라 전용 50㎡ 이옥에 나왔는데'를 이름으로 읽던 것): guide-core spokenFix 하나로(화면 입력칸·v1 과 같은 함수) — 질문을 바꾸지 않고 금액 글자만 */
+      { const G0 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null); if (G0 && G0.spokenFix) text = G0.spokenFix(String(text || '')).text; }
       const t = mask(String(text || '').trim()); if (!t) return null;
       /* 법정동 사전을 미리(도구들이 동 이름 '둔산동'을 시·군·구로 — 화면 캐시라 두 번째부터는 바로) */
       if (E.bjd && !root.JDJ_BJD) { try { const B = await E.bjd(); if (B) root.JDJ_BJD = B; } catch (e) { /* 없으면 구 이름만 */ } }
@@ -325,7 +367,9 @@
         const PB = { budget_search: ['min', 'max'], nonres_rank: ['price_min', 'price_max'] }[name];
         if (PB && T.TOOLS[name].args && T.TOOLS[name].args[PB[0]] && args[PB[0]] == null) {
           const band = x => { const m = /(\d{1,2})\s*억\s*(?:원\s*)?대/.exec(x); if (m) return [+m[1] * 1e4, (+m[1] + 1) * 1e4 - 1]; const k = /(?:^|[^\d억])([1-9])\s*천\s*(?:만\s*)?(?:원\s*)?대/.exec(x); return k ? [+k[1] * 1000, (+k[1] + 1) * 1000 - 1] : null; };
-          const bs = [t].concat(uAll.slice().reverse()).map(x => band(String(x || ''))).find(Boolean), hi0 = +args[PB[1]] || 0;
+          /* 가격대는 가장 최근에 금액을 말한 문장에서만(ChatGPT P0 12/26 8086818928: '광주 오피스텔 4억대' 뒤 '대전 아파트 5억 이하'에 앞 주제 4억대를 다시 살려 max 50000 → 4억~4억 9,999만) */
+          const G1 = E.G || root.JDJ_GUIDE_CORE, hasM = x => /\d\s*(억|천|만)|[일이삼사오육칠팔구십]\s*억/.test(String(x || '')), lastM = uSents.find(hasM);
+          const bs = lastM ? band(String(lastM)) : null, hi0 = +args[PB[1]] || 0;
           if (bs && (!hi0 || (hi0 >= bs[0] && hi0 <= bs[1] + 1))) { args[PB[0]] = bs[0]; args[PB[1]] = bs[1]; }
         }
         /* 주소 번지: 서버가 AI 에 보내기 전 번지를 ○로 가림(개인정보) → 조회는 이 기기에서 사용자가 쓴 원래 주소로(v1 과 같은 방식 · 12/24 v2 매트릭스 '회진리 산 23번지'가 '주소를 찾지 못했어요') */
@@ -344,6 +388,7 @@
            ① 원 단위로 넣은 금액(10,000,000 = 1천만 원)은 만 원 단위로 — 그대로 두면 도구 범위 검사에서 빠져 필요경비 0원으로 계산되던 것
            ② 사용자가 말한 필요경비는 가장 최근 말의 값 그대로(AI 가 빼거나 앞 값으로 두면 사용자 말로) */
         argFix(name, args, T.TOOLS[name].args || {}, uSents);
+        { const gd = guardArgs(name, args, uSents, t); if (gd) { used.push({ tool: name, args, r: gd }); return gd; } }
         /* 앞 후보의 평형 이어 쓰기(12/25 점검 #654-7 '거기 최근 실거래 보여줘' → 후보 59㎡ 가 84㎡ 로 바뀜): 이번 말에 면적·평형을 말하지 않았으면 후보 표의 전용면적으로 */
         if (name === 'recent_trades' && args.danji && typeof args.danji.apt === 'string' && !/(\d+\s*(㎡|m2|제곱|평)|평형|소형|대형|중형)/.test(t)) {
           const c0 = CANDS.get(String(args.danji.apt).trim()); if (c0 && !c0.dup && c0.area > 0) args.area = Math.round(c0.area);
