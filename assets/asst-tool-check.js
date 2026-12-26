@@ -22,8 +22,8 @@
     const PS = root.JDJ_PRICE || (typeof window === 'undefined' ? req('./price-sheet.js') : null), TL0 = root.JDJ_TLIST || req('./trade-list.js'), g0 = String(d.code || '');
     if (PS && PS.RECX && TL0 && TL0.REC && !PS.RECX[g0] && TL0.REC[g0]) PS.RECX[g0] = TL0.REC[g0];
     const toD = PS && PS.sggLast ? PS.sggLast(g0, units) : '';
-    /* 면적을 말하지 않았으면 화면·내 집과 같은 기본 평형(ask-core pickBand = mine-core defaultBand — 84㎡대 우선, 드물면 거래 가장 많은 평형) — 가장 작은 평형(59㎡대)으로 계산하던 것(12/26 #746 뒤) */
-    const AK = (E && E.A) || root.JDJ_ASK || req('./ask-core.js'), b0 = a.band || (AK && AK.pickBand ? AK.pickBand({ bands }, a.area ? { area: a.area } : null) : '') || bands[0][3], row0 = bands.find(u => u[3] === b0) || bands[0];
+    /* 면적을 말하지 않았으면 화면·내 집과 같은 기본 평형(mine-core defaultBand — 화면 check/ fallback 과 같은 함수, 84㎡대 우선 · 드물면 거래 가장 많은 평형. 면적을 말하면 aptEval 이 pickAptBand 로 고름) — 가장 작은 평형(59㎡대)으로 계산하던 것(12/26 #746 뒤) */
+    const b0 = a.band || (M && M.defaultBand ? M.defaultBand(bands) : '') || bands[0][3], row0 = bands.find(u => u[3] === b0) || bands[0];
     const X = CK.aptEval({ M, bands, units, band: b0, area: a.area || 0, shownArea: a.area ? 0 : +row0[4], months, to, toD, withRecent: PS && PS.withRecent, price: a.price, kind: 'sale', floor: a.floor || null, word: '' });
     if (!X) return { ok: false, why: 'nodata', value: { msg: '이 단지는 개별 실거래 자료가 아직 없어 비교할 수 없어요(매물 가격 확인 화면과 같음)' } };
     const r = X.r, dw = r ? CK.diffWord(r.diff, '최근 거래') : { text: '' };
