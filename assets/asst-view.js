@@ -229,6 +229,7 @@
     if (has(/^(comp_tax)$/) || /(종부세|종합부동산세|보유세|재산세)/.test(q)) return 'cpt';
     if (has(/^(price_check)$/) || /(나왔는데|매물|적당해|비싼\s*거|싼\s*거|살\s*만해|호가)/.test(q)) return 'check';
     if (has(/^(chungyak|cy_scores|cy_notices|cy_nearby|presale_notice)$/) || /(청약|가점|특별공급|분양\s*공고|당첨)/.test(q)) return 'cy';
+    if (R.some(x => x.tool === 'loan_limit' && x.r && x.r.why === 'gap' && x.r.value && x.r.value.kind)) return 'comm';   // 상가·토지·건물 대출(주택 대출 계산은 막힘 — critical-385 MX029): 주택 대출 계산기 대신 상가 화면
     if (has(/^(comm_price|comm_loan|lot_lookup)$/) || R.some(x => /^(nonres_rank|trade_volume|area_trades)$/.test(x.tool) && /^(shop|building|factory|land)$/.test(String((x.args || {}).kind || ''))) || /(상가|건물|빌딩|공장|창고|토지|땅|임야|농지)/.test(q)) return 'comm';
     if (has(/^(loan_limit|afford)$/) || /(대출|LTV|DSR|주담대|이자)/i.test(q)) return 'loan';
     if (has(/^(region_lease)$/) || /(전세|월세|전월세|보증금|전세가율)/.test(q)) return 'rent';
@@ -269,7 +270,161 @@
     return L;
   }
 
-  const API = { topicOf, shortcuts, dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
+  /* ---------- 조건 줄·조건 직접 입력 단추(12/26 v2 이식 — assistant-hybrid.js 에서 옮김: 대표 12/16 21:29 '모든 답에 조건을 직접 넣어 찾는 화면 단추' · 12/26 09:38 '조건마다 누르면 고칠 수 있게') ---------- */
+  const TL = () => root.JDJ_ATOOLS || (typeof require === 'function' ? (() => { try { return require('./assistant-tools.js'); } catch (e) { return null; } })() : null);
+  const GC = () => root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null);
+  const won = m => { const T = TL(); return T && T.won ? T.won(m) : String(m); };
+  const LOCAL_RX = /(부산|대구|광주광역|대전|울산|세종|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주|창원|청주|천안|전주|포항|김해|구미|원주|춘천|여수|순천|목포|진주|양산|거제|아산)/;
+  const FORM_RE = /^(?:\.\/)?(?:loan\/(?:refi\/)?|buy\/(?!report)|tax\/(?:transfer\/|cost\/|count\/)?|switch\/(?:rent\/)?|chungyak\/(?:price\/)?|jeonse\/(?:safety|guard)\/|villa\/calc\/|retire\/|check\/)(?:[?#].*)?$/;
+  /* ---------- '조건 직접 입력해서 찾기'(대표 12/16 21:29 — 혹시 답을 잘못 찾아 줄 경우를 대비해 모든 답에 조건을 직접 넣어 찾는 화면 단추) ----------
+     이번 답에 쓴 주 도구 → 그 일을 하는 화면, 사용자가 말한 조건(근거 확인을 통과하고 사용자 글에 있는 값 — 가정값·앞 결과에서 온 값은 빼요)만 주소로 미리 채워 보내요.
+     맞는 화면이 없으면 고민 해결 길잡이(solve/?q=질문&form=1 — 양식으로 고르기). sum: '이렇게 이해했어요' 한 줄(잘못 알아들었으면 바로 보이게) */
+  const COND_T = '조건 직접 입력해서 찾기';
+  const COND_PRI = ['redev_pick', 'redev_value', 'redev_zone', 'redev_stage', 'danji_compare', 'transfer_tax', 'acq_tax', 'comp_tax', 'cy_scores', 'chungyak', 'loan_limit', 'afford', 'switch_funds', 'budget_search', 'villa_gap', 'nonres_rank', 'region_rank', 'recent_trades', 'future_value', 'danji_facility', 'danji_find', 'price_trend', 'region_stats', 'trade_volume', 'supply_info', 'public_stats'];
+  const KIND_KO = { apt: '아파트', villa: '빌라', offi: '오피스텔' };
+  const pathOf = h => String(h || '').replace(/^\.\//, '').split(/[?#]/)[0];
+  /** 사용자 글에 있는 값만(근거 확인은 앞 도구 결과 숫자도 통과시키므로 한 번 더 — 주소에 지어낸 값이 들어가지 않게) */
+  /** 사용자 글에 있는 값만(주소에 지어낸 값이 들어가지 않게 — v1 groundArgs 대신 같은 뜻의 짧은 확인, 12/26 v2 이식) */
+  const OWN_RX = { none: /(무주택|집없|집이없|집은없)/, first: /(생애최초|생애첫|처음사|첫집)/, one: /(1주택|한채|1채|집한채|집이한)/, multi: /(2주택|3주택|두채|세채|2채|3채|다주택)/ };
+  function saidArgs(name, args, texts) {
+    const T = TL(), sp = ((T && T.TOOLS) && (T.TOOLS[name] || {}).args) || {}, out = {}, G = GC(), all = texts.map(x => (G && G.spokenFix ? G.spokenFix(String(x || '')).text : String(x || ''))).join(' '), f = all.replace(/\s+/g, '');
+    const ms = G && G.moneys ? G.moneys(all).map(m => +m.v) : [], ds = (all.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+    for (const [k, v] of Object.entries(args || {})) {
+      const s = sp[k]; if (!s || v == null || v === '' || k === 'assume') continue;
+      let ok = true;
+      if (s.type === 'money') ok = ms.some(m => m === +v);
+      else if (s.type === 'when') ok = ds.some(d => d >= 1900 && String(v).indexOf(String(d)) === 0);
+      else if (s.type === 'int') ok = ds.some(d => +d === +v) || (k === 'area' && ds.some(d => Math.round(d * 3.3058 / 1.3) === +v || Math.abs(d * 2.5 - +v) <= 3)) || (k === 'hh' && new RegExp(+v + '\\s*(주택|채)').test(all));
+      else if (k === 'own') ok = OWN_RX[v] ? OWN_RX[v].test(f) : false;
+      else if (k === 'homeown') ok = v === 'n' ? /(무주택|집없|집이없)/.test(f) : /(집있|집이있|주택소유|1주택|유주택)/.test(f);
+      if (ok) out[k] = v;
+    }
+    return out;
+  }
+  function regionOf(v, E) {
+    const G = E && E.G; if (!v || !G || !G.extract) return null;
+    const ex = G.extract(String(v), { sgg: (E && E.sggList) || [], sido: (E && E.sidoList) || [] });
+    if (ex && ex.region && ex.region.code) return { code: ex.region.code, name: ex.region.name, short: ex.region.short || '' };
+    if (ex && ex.sido) { const s = ((E && E.sidoList) || []).find(x => x.name === ex.sido); return { code: '', name: ex.sido, short: s ? s.short : String(ex.sido).slice(0, 2) }; }
+    return null;
+  }
+  const qs = o => Object.keys(o).filter(k => o[k] != null && o[k] !== '').map(k => k + '=' + encodeURIComponent(String(o[k]))).join('&');
+  const hs = (v, o) => { const p = Object.keys(o).filter(k => o[k] != null && o[k] !== '').map(k => k + '=' + encodeURIComponent(String(o[k]))); return v + (p.length ? ';' + p.join(';') : ''); };
+  const isoD = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';
+  const whenKo = v => { const m = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/.exec(String(v || '')); return m ? `${m[1]}년${m[2] ? ` ${+m[2]}월` : ''}${m[3] ? ` ${+m[3]}일` : ''}` : String(v || ''); };
+  /** used: [{ tool, args(사용자 값만) }] · o: { t 질문, E, links 답의 링크 } → { t, href, sum[] } */
+  /** 도구 없이 답했을 때 질문 낱말로 그 분야 화면(대표 12/17 13:22 '청약은 청약, 대출은 대출, 양도세는 양도세 — 전체로 넘어가면 불편') — 맞는 분야가 없으면 '' (길잡이) */
+  const CAT_RX = [[/(전세\s*사기|깡통|보증보험|반환보증|등기부|선순위|전세\s*안전)/, 'jeonse/safety/'], [/(청약|가점|특별공급|특공|분양권|당첨|무순위|줍줍)/, 'chungyak/'],
+    [/(양도세|양도소득세|비과세)/, 'tax/#cgt'], [/(취득세)/, 'tax/#acq'], [/(종부세|종합부동산세|보유세|재산세)/, 'tax/#cpt'], [/(증여|상속)/, 'tax/'],
+    [/(대출|LTV|DSR|DTI|주담대|디딤돌|보금자리|이자)/i, 'loan/'], [/(재개발|재건축|분담금|정비구역|뉴타운|모아타운)/, 'villa/zone/'], [/(갈아타|이사\s*(갈|할)|만기\s*이사|재계약)/, 'switch/timing/'],
+    [/(전세|월세|전월세|보증금)/, 'jeonse/'], [/(상가|건물|빌딩|공장|창고|사무실)/, 'map/?k=bld'], [/(토지|땅)/, 'map/?k=land'], [/(얼마짜리|살 수 있는 집|내 집 마련|예산)/, 'buy/']];
+  function catOf(t) { const s = String(t || ''); const hit = CAT_RX.find(x => x[0].test(s)); return hit ? hit[1] : ''; }
+  function condOf(used, o) {
+    o = o || {}; const E = o.E || {}, T = TL(), links = Array.isArray(o.links) ? o.links : [];
+    const pick = COND_PRI.map(n => used.filter(u => u && u.tool === n).pop()).find(Boolean);
+    const solve = () => { const fl = links.find(l => l && FORM_RE.test(String(l.href || ''))); return fl ? fl.href : 'solve/?q=' + encodeURIComponent(String(o.t || '').slice(0, 200)) + '&form=1'; };
+    const out = (href, sum) => ({ t: COND_T, href: href || solve(), sum: (sum || []).filter(Boolean).slice(0, 6) });
+    if (!pick) { const hq = links.find(l => /^map\/\?hq=/.test(String(l.href || ''))); return out(hq ? hq.href : catOf(o.t), []); }
+    const a = pick.args || {}, sum = [], rg = a.region ? regionOf(a.region, E) : (a.code ? { code: a.code, name: (((E.sggList || []).find(x => x.code === a.code)) || {}).name || '', short: '' } : null);
+    const rgName = a.region ? String(a.region) : rg && rg.name ? rg.name : '';
+    const mine = links.filter(l => /^mine\/\?/.test(String(l.href || '')) && /[?&]d=/.test(l.href));
+    switch (pick.tool) {
+      case 'budget_search': {
+        const k = a.kind || '', d = a.deal;
+        if (d === 'wolse') sum.push(a.rent_max ? `월세 ${won(a.rent_max)} 이하` : '월세', a.max ? `보증금 ${won(a.max)} 이하` : '');
+        else if (d === 'jeonse') sum.push(a.max ? `전세 ${won(a.max)} 이하` : '전세');
+        else sum.push(a.max ? `매매 ${won(a.max)} 이하` : '매매');
+        if (a.min) sum.push(`${won(a.min)} 이상`);
+        sum.push(rgName, KIND_KO[k] || '', a.area ? `전용 ${a.area}㎡` : '', a.commute_to ? `${a.commute_to}까지${a.commute_max ? ` ${a.commute_max}분 안` : ''}` : '');
+        if (k === 'villa' || k === 'offi') {
+          if (d === 'sale') return out(rg && rg.code ? (k === 'offi' ? `mine/?t=o&og=${rg.code}` : `mine/?t=v&vg=${rg.code}`) : (k === 'offi' ? 'mine/?t=o' : 'mine/?t=v'), sum);
+          return out('jeonse/?' + qs({ k: k === 'offi' ? 'o' : 'v', g: rg && rg.code, sdn: rg && !rg.code ? rg.short : '' }), sum);
+        }
+        const hq = { d: [], g: rg && rg.code ? [rg.code] : [], t: ['apt'], l: d ? [d] : [], b: a.max || a.min ? [a.min || 0, a.max || 0] : null, r: null, w: null, p: null, a: null, y: null, x: 0, f: { any: [], all: [] } };
+        if (a.rent_max) hq.m = a.rent_max;
+        return out('map/?hq=' + encodeURIComponent(JSON.stringify(hq)), sum);
+      }
+      case 'afford': {
+        const r = rg ? (/^11/.test(rg.code) || rg.short === '서울' ? 'seoul' : LOCAL_RX.test(rg.name || '') ? 'local' : '') : '';
+        sum.push(a.income ? `연 소득 ${won(a.income)}` : '', a.cash ? `가진 현금 ${won(a.cash)}` : '', a.debt_pay ? `다른 대출 월 ${won(a.debt_pay)}` : '', a.pay ? `월 상환 ${won(a.pay)}` : '', { none: '무주택', first: '생애최초', one: '1주택' }[a.own] || '', rgName, a.rate ? `금리 ${a.rate}%` : '', a.term ? `${a.term}년 만기` : '');
+        const q = qs({ o: a.own, r, rt: a.rate, tm: a.term }), h = hs('', { i: a.income, c: a.cash, d: a.debt_pay ? a.debt_pay * 12 : '' }).slice(1);   // 소득·현금은 # 뒤에만(서버·통계로 안 감)
+        return out('buy/' + (q ? '?' + q : '') + (h ? '#' + h : ''), sum);
+      }
+      case 'loan_limit': {
+        sum.push(a.price ? `집값 ${won(a.price)}` : '', a.income ? `연 소득 ${won(a.income)}` : '', { none: '무주택', first: '생애최초', one: '1주택', multi: '2주택 이상' }[a.own] || '', rgName, a.rate ? `금리 ${a.rate}%` : '');
+        const q = qs({ p: a.price, o: a.own, g: rg && rg.code });   // 연 소득은 # 뒤에만(서버·통계로 안 감 — 대출 화면 원칙)
+        return out('loan/' + (q ? '?' + q : '') + (a.income ? '#i=' + a.income : ''), sum);
+      }
+      case 'transfer_tax': {
+        const sd = rg && rg.code ? T.sdOf(rg.code) : '', gu = rg && rg.code ? (rg.name || '').split(' ').pop() : '';
+        const rsM = a.live === 'acq' && !(a.rs_months > 0) ? null : a.rs_months;   // 쭉 거주 + 0개월(AI 모순) → 쭉 거주로(계산 도구와 같게)
+        sum.push(a.acq ? `산 때 ${whenKo(a.acq)}` : a.hold_months > 0 ? `보유 ${a.hold_months % 12 ? Math.floor(a.hold_months / 12) + '년 ' + (a.hold_months % 12) + '개월' : a.hold_months / 12 + '년'}` : '', a.acqp ? `산 가격 ${won(a.acqp)}` : '', a.salep ? `팔 가격 ${won(a.salep)}` : '', a.hh ? `우리 세대 ${a.hh}주택` : '', rsM != null ? `실제로 산 기간 ${rsM}개월` : a.live === 'acq' ? '산 날부터 쭉 거주' : '', rgName);
+        return out('tax/#' + hs('cgt', { ad: isoD(a.acq), ap: a.acqp, sp: a.salep, hs: a.hh, rm: rsM, sd: sd && sd !== '그 밖의 지역' ? sd : '', gu: sd && sd !== '그 밖의 지역' ? gu : '' }), sum);
+      }
+      case 'acq_tax': {
+        const nk = { offi: '오피스텔', comm: '상가', building: '건물', land: '토지', farmland: '농지' }[a.kind];   // 주택 외는 '집값'·집 수가 아님(운영 12/23 '강남 상가 12억' → '집값 12억 원')
+        sum.push(a.price ? `${nk ? nk + ' 매매가' : '집값'} ${won(a.price)}` : '', a.houses && !nk ? `사고 나면 ${a.houses}주택` : '', a.over85 === 'y' ? '전용 85㎡ 초과' : '', a.first === 'y' ? '생애최초' : '', rgName);
+        return out('tax/#' + hs('acq', { pr: a.price, n: a.houses, o85: a.over85 === 'y' ? 1 : '', fh: a.first === 'y' ? 1 : '' }), sum);
+      }
+      case 'comp_tax': {
+        sum.push(a.price ? `공시가격 ${won(a.price)}` : '', a.danji && a.danji.apt ? a.danji.apt : '', a.one === 'y' ? '1세대 1주택' : '', a.age ? `만 ${a.age}세` : '', a.years ? `${a.years}년 보유` : '');
+        return out('tax/#' + hs('cpt', { std: a.price }), sum);
+      }
+      case 'chungyak': {
+        const sc = /가점\D{0,6}(\d{1,2})\s*점/.exec(String(o.t || '')), sido = a.csido ? String(a.csido).slice(0, 2) : '';
+        sum.push(sc ? `가점 ${sc[1]}점` : '', a.homeown === 'n' ? '무주택' : a.homeown === 'y' ? '집 있음' : '', a.nohome_years != null ? `무주택 ${a.nohome_years}년` : '', a.deps != null ? `부양가족 ${a.deps}명` : '', a.acc_years != null ? `통장 ${a.acc_years}년` : '', a.birth ? `생년 ${whenKo(a.birth)}` : '', sido);
+        const q = qs({ score: sc ? sc[1] : '', sido, own: a.homeown, birth: isoD(a.birth), acc: isoD(a.accd) });
+        return out('chungyak/' + (q ? '?' + q : ''), sum);
+      }
+      case 'cy_scores': {   // 지역 청약 당첨 가점 → 청약 화면(그 시·도)
+        const sd2 = (String(a.region || '서울').match(/(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)/) || [])[1] || '';
+        sum.push(a.region ? String(a.region) : '', a.band != null && a.band !== '' ? ({ 0: '60㎡ 이하', 1: '60~85㎡', 2: '85㎡ 초과' })[a.band] : '', '청약 당첨 가점');
+        return out('chungyak/' + (sd2 ? '?sido=' + encodeURIComponent(sd2) : ''), sum);
+      }
+      case 'switch_funds': sum.push(a.sale ? `팔 집 ${won(a.sale)}` : '', a.buy ? `살 집 ${won(a.buy)}` : ''); return out('switch/', sum);
+      case 'redev_pick': {   // 지역 재개발·재건축 구역 순위 → 구역 지도(그 지역)
+        sum.push(rgName || '', a.budget ? `예산 ${won(a.budget)}` : '', a.kind === 'rb' ? '재건축' : a.kind === 'rd' ? '재개발' : '재개발·재건축');
+        return out('villa/zone/', sum);
+      }
+      case 'redev_value': case 'redev_zone': case 'redev_stage': {
+        const zs = String(a.zones || a.zone || ''), zid = (links.map(l => /^villa\/z\/([^/?#]+)\//.exec(String(l.href || ''))).find(Boolean) || [])[1];
+        sum.push(zs, a.price ? `매수가 ${won(a.price)}` : '', a.contrib ? `분담금 ${won(a.contrib)}` : '');
+        if (pick.tool === 'redev_value') return out('villa/calc/' + (zid ? '?z=' + zid : ''), sum);
+        return out('villa/zone/' + (zid ? '?z=' + zid : ''), sum);
+      }
+      case 'danji_compare': {
+        const ks = mine.map(l => { const m = /[?&]sd=(s\d\d)/.exec(l.href), d = /[?&]d=([^&]+)/.exec(l.href); try { return m && d ? m[1] + '|' + decodeURIComponent(d[1]) : ''; } catch (e) { return ''; } }).filter(Boolean);
+        ['a', 'b', 'c', 'd'].forEach(k => { if (a[k] && a[k].apt) sum.push(a[k].apt); });
+        if (a.area) sum.push(`전용 ${a.area}㎡`);
+        const pk = x => String(x).replace(/%/g, '%25').replace(/!/g, '%21');
+        return out(ks.length >= 2 ? 'ask/?k=' + encodeURIComponent(ks.slice(0, 4).map(pk).join('!')) : 'ask/', sum);
+      }
+      case 'villa_gap': sum.push(rgName, '빌라', a.budget ? `예산 ${won(a.budget)}` : ''); return out(rg && rg.code ? `mine/?t=v&vg=${rg.code}` : 'mine/?t=v', sum);
+      case 'nonres_rank': {
+        const K = { building: '건물', shop: '상가', factory: '공장', land: '토지', offi: '오피스텔', villa: '빌라', house: '단독·다가구', rent: '월세', jeonse: '전세' };
+        sum.push(rgName, K[a.kind] || '', a.price_max ? `${won(a.price_max)} 이하` : '', a.price_min ? `${won(a.price_min)} 이상` : '');
+        const g = rg && rg.code;
+        const h = a.kind === 'offi' ? (g ? `mine/?t=o&og=${g}` : 'mine/?t=o') : a.kind === 'villa' ? (g ? `mine/?t=v&vg=${g}` : 'mine/?t=v') : a.kind === 'land' ? 'map/?k=land' : /^(building|shop|factory)$/.test(a.kind) ? 'map/?k=bld' + (g ? '&g=' + g : '') : 'jeonse/?' + qs({ k: a.kind === 'house' ? 'd' : 'a', g, sdn: rg && !g ? rg.short : '' });
+        return out(h, sum);
+      }
+      case 'region_rank': {
+        sum.push(rgName, '아파트', a.price_max ? `${won(a.price_max)} 이하` : '', a.price_min ? `${won(a.price_min)} 이상` : '', a.area ? `전용 ${a.area}㎡` : '');
+        const hq = { d: [], g: rg && rg.code ? [rg.code] : [], t: ['apt'], l: ['sale'], b: a.price_max || a.price_min ? [a.price_min || 0, a.price_max || 0] : null, r: null, w: null, p: null, a: null, y: null, x: 0, f: { any: [], all: [] } };
+        return out('map/?hq=' + encodeURIComponent(JSON.stringify(hq)), sum);
+      }
+      case 'recent_trades': case 'future_value': case 'danji_facility': case 'danji_find': {
+        const dj = a.danji && a.danji.apt ? a.danji.apt : a.name || '';
+        sum.push(dj, a.area ? `전용 ${a.area}㎡` : '');
+        return out(mine[0] ? mine[0].href : (a.danji && T.danjiHref ? T.danjiHref(a.danji) : ''), sum);
+      }
+      default: {   // price_trend·region_stats·trade_volume·supply_info·public_stats — 지역 화면
+        sum.push(rgName);
+        return out(rg && rg.code ? `apt/${rg.code}/` : '', sum);
+      }
+    }
+  }
+
+  const API = { condOf, saidArgs, COND_T, topicOf, shortcuts, dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_AVIEW = API;
 })(typeof window !== 'undefined' ? window : globalThis);

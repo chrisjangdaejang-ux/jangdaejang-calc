@@ -44,6 +44,11 @@ const E = { G, sggList, sidoList: [], today: '2026-12-26' };
     t((await one('수성구 아파트 84㎡ 5억에 나왔는데 적당해?', ['price_check', { kind: 'apt', region: '대구 수성구', price: 50000, area: 84 }], '비슷해요.')).some(l => /^check\/\?t=apt&g=27260/.test(l.href)), '④ 매물 판단 → 매물 가격 확인(유형·지역)');
     t((await one('청약 가점 계산해 줘', ['chungyak', { nohome_years: 3 }], '가점은 20점이에요.')).some(l => /^chungyak\//.test(l.href)), '④ 청약 → 청약');
     t((await one('수성구 상가 시세', ['comm_price', { region: '대구 수성구' }], '상가 시세예요.')).some(l => /^map\/\?kd=bld/.test(l.href)), '④ 상가 → 상가·건물 지도');
+    { const AVx = require('../assets/asst-view.js'), L = AVx.shortcuts([{ tool: 'loan_limit', args: { price: 30000 }, r: { ok: false, why: 'gap', value: { kind: '상가' } } }], '기존 대출 3천 있어', E);
+      t(!L.some(l => /^(loan|buy)\//.test(l.href)) && L.some(l => /kd=bld/.test(l.href)), '④ 상가 대출(주택 대출 계산 막힘) → 주택 대출 계산기 대신 상가 화면', L); }
+    { const LL = await V2.create({ gw: gwOf([['loan_limit', { price: 50000, income: 6000, own: 'none', code: '11680', assume: '금리 4%' }]], '대출은 3억 5천까지예요.'), E, TL: TLx(() => ({ ok: true, value: { max: 35000 } })), legacy }).handle('강남구 5억 집 연봉 6천 무주택인데 대출 얼마 나와?', null, { turns: [] });
+      const cd = LL && LL.msgs && LL.msgs[0].hy.cond;
+      t(cd && /^loan\/\?p=50000&o=none&g=11680#i=6000$/.test(cd.href) && cd.sum.indexOf('집값 5억 원') >= 0 && cd.sum.indexOf('무주택') >= 0 && !cd.sum.some(x => /금리/.test(x)), "④ '이렇게 이해했어요' 조건 줄·[조건 직접 입력해서 찾기] — 사용자 말 값만(가정 금리 뺌)", cd); }
     /* ③ 실패 경로 */
     for (const why of ['timeout', 'empty', 'error', 'rounds']) {
       const gw = { chat: async () => ({ ok: false, why }) };
