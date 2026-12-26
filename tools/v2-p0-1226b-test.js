@@ -42,6 +42,10 @@ const ran = (r, tool) => r.seen.filter(x => x[0] === tool);
   t(ran(r, 'nonres_rank').length === 1, '두 종류를 함께 말하면(아파트·빌라) 아파트 도구도 통과', r.out);
   r = await go('황성동 땅 평당 얼마야', [{ r: 'u', t: '경주 아파트 2억대로 볼만한 곳' }, { r: 'b', t: '후보예요' }], [['area_trades', { region: '대구 수성구', kind: 'apt' }]]);
   t(!ran(r, 'area_trades').length && r.out.some(o => o.why === 'kind_conflict'), '앞 대화에 아파트가 있어도 이번에 땅을 물으면 아파트 거래 표 막음', r.out);
+  r = await go('양평 땅 2억에 2021년 5월에 샀는데 나중에 팔면 양도세 얼마야?', [], [['transfer_tax', { acq: '2021-05', acqp: 20000, salep: 20000, hh: 1, kind: 'land' }]]);
+  t(!ran(r, 'transfer_tax').some(x => x[1].salep === 20000 && x[1].acqp === 20000 && !x[1].times), '판 값을 산 값과 같게 지어낸 값은 뺌(매도가별 경우로)', r.seen);
+  r = await go('2억에 사서 3억에 팔면 양도세는?', [], [['transfer_tax', { acq: '2021-05', acqp: 20000, salep: 30000, hh: 1 }]]);
+  t(ran(r, 'transfer_tax').some(x => x[1].salep === 30000), '말한 판 값은 그대로', r.seen);
   /* 금액 조건 */
   r = await go('대구 수성구 아파트 5억 이하 추천', [], [['budget_search', { region: '대구 수성구', kind: 'apt', deal: 'sale', max: 50400 }]]);
   t(ran(r, 'budget_search')[0] && ran(r, 'budget_search')[0][1].max === 50000, '상한 1% 오차 없음: 50400 → 50000', r.seen);
