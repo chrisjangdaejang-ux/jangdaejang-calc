@@ -350,8 +350,8 @@
   "user": "양평 서종면 토지 평당 시세",
   "must": [
    {
-    "re": "평당[^.\\n]{0,15}\\d",
-    "why": "평당 금액"
+    "re": "(평당|3\\.3\\s*㎡\\s*당)[^.\\n]{0,15}\\d",
+    "why": "평당(3.3㎡당) 금액 — 12/26 '3.3㎡당 약 138만 원'도 인정"
    }
   ],
   "mustNot": [
@@ -363,7 +363,7 @@
   "stable": [],
   "judgeWhy": "",
   "fixedAt": "2026-12-22",
-  "note": "asst-rule-tools kindRentCard·market 종류 경계"
+  "note": "asst-rule-tools kindRentCard·market 종류 경계 · 12/26 검사기 오판 고침(engine #367 12/25 ⑤)"
  },
  {
   "id": "TAX-1222-salep",
