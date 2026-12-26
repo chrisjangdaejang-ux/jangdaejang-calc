@@ -799,9 +799,6 @@
     const m = M(), months = ix.months, sm = m.bandSummary(u, months), last = m.lastDeal(u, months), few = m.isFew(u);
     const pct = c => c ? `<span style="color:${c.pct > 0.0005 ? '#C2410C' : c.pct < -0.0005 ? '#1D63D8' : 'inherit'}">${m.pctTxt(c.pct)}</span>` : '<span style="font-size:13px;font-weight:600;color:#6B7684">비교 거래 없음</span>';
     let k = '최근 시세', v = sm.price ? m.won(sm.price) : '-', d = sm.at ? m.ymLabel(sm.at) + ' 기준 (3개월 중간값)' : '';
-    /* 최근 3개월 = 공개 자료 마지막 계약일(이번 달 신고 중 포함)부터 거꾸로 3개월 실제 계약 가운데값(메인 12/26 — AI·내 집·거래 목록과 같은 trade-list recent3) */
-    { const TL = root.JDJ_TLIST, g0 = String(u[0]), R3 = !few && TL && TL.recent3 ? TL.recent3(u, RECX[g0], PTO[g0] || (months || [])[months.length - 1]) : null, D = x => `${String(x).slice(0, 4)}.${String(x).slice(4, 6)}.${String(x).slice(6, 8)}`;
-      if (R3 && R3.n > 0) { v = m.won(R3.med); d = `${D(R3.from)}~${D(R3.to).slice(String(R3.from).slice(0, 4) === String(R3.to).slice(0, 4) ? 5 : 0)} 계약 ${R3.n}건 가운데값`; } }
     if (few && last) { k = '최근 거래'; v = m.won(last.price); d = `${m.ymLabel(last.at)} · 최근 3년 ${u[5]}건`; }
     else if (!sm.price && last) { k = '마지막 실거래'; v = m.won(last.price); d = `${m.ymLabel(last.at)} · 그 뒤 거래 없음`; }
     const sgg = ix.sgg && ix.sgg[u[0]], link = `${MINE}?sd=${encodeURIComponent(q.sd || '')}&d=${encodeURIComponent([u[0], u[1], u[8], u[2]].join('|'))}&b=${encodeURIComponent(u[3])}`;
