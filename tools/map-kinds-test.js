@@ -196,9 +196,11 @@ has('단독·다가구 전월세는 동 요약 면적대별 월별 값으로 대
   const hq = K.houseDong(['라동', 127, 37.5, { t12: 5, p36: 90000 }, [], null, [[6, 88000, 1], [2, 90000, 0]]], { to: '202611', rm: '202401', m0: '202401', pr: PR }, '11111');
   check('단독 동: 1년 건수 = 새 칸(6건, 달력 달 5건 대신) · pr', [hq.n, hq.q[0][0], hq.pr && hq.pr.f12], [6, 6, '20251225']);
   const mp = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8');
-  check('카드: 빌라·단독 동 요약에 실제 날짜 범위(최근 1년(…~… 계약))', /최근 1년\$\{it\.pr \? `\(\$\{esc\(K\.prRange\(it\.pr, 'f12'\)\)\} 계약\)` : ''\} 매매 거래가 가운데값/.test(mp) && /최근 1년\(\$\{esc\(K\.prRange\(it\.pr, 'f12'\)\)\} 계약\) \$\{\(\(it\.q && it\.q\[0\] && it\.q\[0\]\[0\]\) \|\| 0\)/.test(mp), true);
+  check('카드: 빌라·단독 동 요약에 실제 날짜 범위(최근 1년(…~… 계약))', /최근 1년\$\{it\.pr \? `\(\$\{esc\(K\.prRange\(it\.pr, 'f12'\)\)\} 계약\)` : ''\} 매매 거래가 가운데값/.test(mp) && /K\.prRange\(it\.pr, hs\.m === 3 \? 'f3' : 'f12'\)/.test(mp) && /\$\{hs\.label\}\$\{hsR \? `\(\$\{esc\(hsR\)\} 계약\)` : ''\}/.test(mp), true);
 }
 
+{ const K2 = require('../assets/map-kinds.js');
+  check('단독 매매 대표값: 3개월 5건이면 3개월, 아니면 1년(3건), 둘 다 없으면 3년(흐름 참고)', (K2.houseSale({ q: [[20, 50000, 0], [6, 52000, 0]], e: { p36: 40000 } }) || {}).m === 3 && (K2.houseSale({ q: [[20, 50000, 0], [4, 52000, 0]], e: { p36: 40000 } }) || {}).v === 50000 && (K2.houseSale({ q: [[2, 50000, 0], [1, 52000, 0]], e: { p36: 40000, n36: 9 } }) || {}).ref === true && K2.houseSale({}) === null, true); }
 const bad = rows.filter(r => !r.ok);
 for (const r of rows) console.log((r.ok ? '통과 ' : '실패 ') + r.name + (r.ok ? '' : ` — 받은 값 ${JSON.stringify(r.got)}, 기대 ${JSON.stringify(r.want)}`));
 console.log(`\n${rows.length - bad.length}/${rows.length} 통과`);
