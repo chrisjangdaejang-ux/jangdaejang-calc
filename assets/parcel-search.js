@@ -15,16 +15,17 @@
   /** 주소 한 줄 → 필지 상세 화면으로(주소는 탭 안에만) */
   function go(addr) { try { root.sessionStorage.setItem(KEY, String(addr).slice(0, 100)); } catch (e) {} root.location.href = site() + 'parcel/'; }
   function take() { try { return root.sessionStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
-  const CSS = '.psq{background:#f6f5fd;border:1px solid #e1def7;border-radius:14px;padding:12px 14px;margin:12px 0}.psq b{display:block;font-size:15px;margin-bottom:6px;word-break:keep-all}'
-    + '.psq form{display:flex;gap:8px;flex-wrap:wrap}.psq input{flex:1 1 220px;min-width:0;max-width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px 12px;border:1px solid #cfd3de;border-radius:10px;min-height:46px;background:#fff}'
-    + '.psq button{font:inherit;font-weight:800;font-size:15px;border:0;border-radius:10px;background:#4433bb;color:#fff;padding:0 16px;min-height:46px;cursor:pointer}.psq p{margin:6px 0 0;font-size:13px;color:#555c6b;word-break:keep-all}.psq .er{color:#b42318}';
+  const CSS = '.psq{background:var(--brand-soft,#E5F5EF);border:1px solid var(--brand-line,#B8DDD0);border-radius:14px;padding:12px 14px;margin:12px 0;color:var(--text,#192D32)}.psq b{display:block;font-size:15px;color:var(--brand-strong,#096F55);margin-bottom:6px;word-break:keep-all}'
+    + '.psq form{display:flex;gap:8px;flex-wrap:wrap}.psq input{flex:1 1 220px;min-width:0;max-width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--brand-line,#B8DDD0);border-radius:10px;min-height:46px;background:#fff;color:var(--text,#192D32)}'
+    + '.psq input:focus{outline:none;border-color:var(--brand,#087F60);box-shadow:0 0 0 3px var(--focus-soft,rgba(8,127,96,.16))}'
+    + '.psq button{font:inherit;font-weight:800;font-size:15px;border:0;border-radius:10px;background:var(--brand,#087F60);color:#fff;padding:0 16px;min-height:46px;cursor:pointer}.psq button:hover{background:var(--brand-strong,#096F55)}.psq p{margin:6px 0 0;font-size:13px;color:var(--text-sub,#4A5E63);word-break:keep-all}.psq .er{color:var(--up,#C92A2A);font-weight:700}';
   function mount(el, o) {
     o = o || {};
     if (!el || el.querySelector('.psq') || document.querySelector('.psq')) return;
     if (!document.getElementById('psqCss')) { const st = document.createElement('style'); st.id = 'psqCss'; st.textContent = CSS; document.head.appendChild(st); }
     const pre = String(o.prefix || '').trim();
     const box = document.createElement('div'); box.className = 'psq';
-    box.innerHTML = `<b>${o.title || '번지를 아시면 입력해 주세요 — 그 필지·건물 정보와 시세 추정으로 바로 보여 드려요'}</b><form><input type="text" inputmode="text" autocomplete="off" aria-label="지번 또는 도로명 주소" placeholder="${pre ? `예: ${pre} 123-4` : '예: 장흥군 회진면 회진리 123-4 · 회진로 400-1'}"><button type="submit">필지 상세 보기</button></form><p>지번(○○동·리 123-4)이나 도로명 주소(○○로 12)를 적어 주세요. 적은 주소는 이 화면 안에서만 쓰고 저장하지 않아요.</p>`;
+    box.innerHTML = `<b>${o.title || '번지를 아시면 입력해 주세요 — 아파트·빌라·상가·건물·공장·토지까지 필지·건물 상세를 바로 보여 드려요'}</b><form><input type="text" inputmode="text" autocomplete="off" aria-label="지번 또는 도로명 주소" placeholder="${pre ? `예: ${pre} 123-4` : '예: 장흥군 회진면 회진리 123-4 · 회진로 400-1'}"><button type="submit">필지 상세 보기</button></form><p>건물명이 없으면 동·리 + 지번(○○동·리 123-4)이나 도로명 주소로 찾아요. 적은 주소는 이 화면 안에서만 쓰고 저장하지 않아요.</p>`;
     const inp = box.querySelector('input'), msg = box.querySelector('p');
     if (pre) inp.value = pre + ' ';
     box.querySelector('form').addEventListener('submit', async ev => {
