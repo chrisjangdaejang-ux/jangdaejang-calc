@@ -61,7 +61,7 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     check('도구: 등록·인자(kind 9종·region 선택 — 비우면 서울 기준)', T && T.args.kind.opts.length === 9 && !T.args.region.req && TL.NAMES.indexOf('nonres_rank') >= 0);
     loaded.length = 0;
     const r1 = await T.run({ kind: 'building', region: '서울' }, E);
-    check('도구: 서울에서 제일 비싼 건물 → 서울 25개 구 상업업무용 자료로 순위', r1.ok && /서울특별시 건물/.test(r1.value.head) && r1.value.rows.length === 5 && loaded.length === 25 && loaded.every(x => /^comm\/11\d{3}$/.test(x)), { head: r1.value && r1.value.head, n: loaded.length });
+    check('도구: 서울에서 제일 비싼 건물 → 서울 25개 구 상업업무용 자료로 순위(통건물 거래는 지도·시세와 같은 bmap 도 함께 — 12/26 SSOT)', r1.ok && /서울특별시 건물/.test(r1.value.head) && r1.value.rows.length === 5 && loaded.filter(x => /^comm\//.test(x)).length === 25 && loaded.every(x => /^(comm|bmap)\/11\d{3}$/.test(x)), { head: r1.value && r1.value.head, n: loaded.length });
     check('도구: 근거·기준 시점·출처(국토교통부)', r1.basis && r1.basis[0] && r1.asOf && /국토교통부/.test(r1.src[0].t));
     const r2 = await T.run({ kind: 'land', region: '강남구' }, E);
     check('도구: 강남 땅 → 강남구 동별 땅값', r2.ok && /서울 강남구 땅\(대\)/.test(r2.value.head) && r2.value.rows.every(l => /강남구 \S+동/.test(l)), r2.value);

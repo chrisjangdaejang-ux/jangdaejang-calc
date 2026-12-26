@@ -750,6 +750,13 @@
       const jobs = a.kind === 'jeonse' ? [].concat(...codes.slice(0, 12).map(c => [['rent', 'a'], ['rent/v', 'v'], ['rent/o', 'o']].map(([f, sub]) => [f, c, sub]))) : codes.slice(0, 60).map(c => [K.f, c, '']);   // 전세: 아파트·빌라·오피스텔(구 12곳까지)
       const docs = (await Promise.all(jobs.map(([f, c, sub]) => Promise.resolve(E.loadNR(f, c)).then(doc => doc ? { code: c, name: (ix.sgg[c] || {}).name || '', doc, sub } : null).catch(() => null)))).filter(Boolean);
       if (!docs.length) return { ok: false, why: 'nodata', value: { said: rg.name, kind: K.t } };
+      /* 통건물 거래는 상가·건물 지도·시세(comm_price)·거래 목록과 같은 자료(bmap + 이번 달 신고 중 — bldmap-core withRecent)로(SSOT · 평가 2회차 l151:
+         comm 요약 파일의 통건물 목록(일부·지난달까지)만 봐 '창원 성산구 20억~30억 최근 1년 거래 없음' — 거래 목록에는 11.12 25억·12.10 27억 있음) */
+      if (a.kind === 'building') { const BCm = (E && E.BMAPC) || root.JDJ_BMAPC || req('./bldmap-core.js'), TLX = (E && E.TL) || root.JDJ_TLIST;
+        if (BCm && BCm.decode) await Promise.all(docs.map(async x => { try { const b0 = await Promise.resolve(E.loadNR('bmap', x.code)).catch(() => null); if (!b0) return;
+          const b1 = BCm.withRecent && TLX ? await BCm.withRecent(b0, x.code, TLX).catch(() => b0) : b0, G = BCm.decode(b1).filter(d => d.k === 'g' && d.amt > 0);
+          const old = ((x.doc.tr || {}).g || []).length; if (G.length < old) return;
+          x.doc = Object.assign({}, x.doc, { tr: Object.assign({}, x.doc.tr || {}, { g: G.sort((p, q) => q.date - p.date).map(d => [d.date, d.dong, '', d.use, d.zone, d.area, d.land, null, d.amt, d.flag || 0, null]) }) }); } catch (e) {} })); }   // t[9] = 지도와 같은 표시(1 직거래 · 2 지분)
       const rq = per => NR.rank(docs, { kind: a.kind, metric: a.metric || 'hi', n: 5, off: +a.offset || 0, dong: dong, jimok: a.jimok || '', regionName: rg.name, pMin: a.price_min || 0, pMax: a.price_max || 0, period: per });
       let R = rq(/^(m\d{1,2}|ty|ly|lly|pm|y\d{4}|ym\d{6})$/.test(String(a.period || '')) ? a.period : NR.periodKey ? NR.periodKey(String(a.period || '')) : '');
       /* 최근 1년에 거래가 없으면 숨기지 않고 사실대로 + 이전 거래를 날짜와 함께 참고(대표 12/24 22:05 공통 원칙 · 3차 매트릭스 '정자동 꼬마빌딩'·'주엽동 빌라') */
