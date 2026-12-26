@@ -19,7 +19,7 @@ check('규칙표: 상태 이름 3가지', Object.values(T.RULE_STATUS).join('|')
 check('세법 개편 안내 한 줄(reformLine): 한 가지 상태·확인한 날 · 심의 중 말 없음', /국회를 통과하고 2026년 12월 22일 공포된 2026년 세제개편/.test(T.reformLine()) && /2026년 12월 26일 확인/.test(T.reformLine()) && !/심의 중|확정/.test(T.reformLine()), T.reformLine());
 check('규칙표: 국회 처리 상태 = 2026-12-02 본회의 통과 · 2026-12-22 공포', T.REFORM.status === 'passed' && T.REFORM.passedOn === '2026-12-02' && T.REFORM.promulgated === true && T.REFORM.promulgatedOn === '2026-12-22');
 check('규칙표: 양도일로 고름 — 2027-12-31 은 현행 공제, 2028-01-01 부터 ltd28, 2029-01-01 부터 ltd29',
-  T.rulesAt('2027-12-31').map(r => r.id).join() === 'now,heavy27,basic27' && T.rulesAt('2028-01-01').map(r => r.id).join() === 'now,heavy28,ltd28,basic27' && T.rulesAt('2029-01-01').map(r => r.id).join() === 'now,ltd29,basic27' && T.rulesAt('2026-12-26').map(r => r.id).join() === 'now,heavy26' && T.rulesAt('2026-10-31').map(r => r.id).join() === 'now');
+  T.rulesAt('2027-12-31').map(r => r.id).join() === 'now,heavy27,basic27' && T.rulesAt('2028-01-01').map(r => r.id).join() === 'now,heavy28,ltd28,basic27' && T.rulesAt('2029-01-01').map(r => r.id).join() === 'now,ltd29,basic27' && T.rulesAt('2026-12-26').map(r => r.id).join() === 'now' && T.rulesAt('2026-10-31').map(r => r.id).join() === 'now');   // 부칙 제14조②는 신고 시점 기준이라 규칙표가 아니라 fileAfter2027 입력(#742 C·D)
 check('규칙표: law=current 면 개편 규칙을 하나도 안 씀', T.rulesAt('2030-01-01', 'current').map(r => r.id).join() === 'now');
 
 /* ---------- ① 정부 시뮬레이션 대조 ---------- */

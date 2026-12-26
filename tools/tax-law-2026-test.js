@@ -31,8 +31,17 @@ check('2027 나이 70 + 거주 15년 = 90% → 80% 한도', c27({ age: 70, years
 /* ---- 양도세 ---- */
 const cg = p => T.calcCGT(Object.assign({ expenses: 0, residMonths: 0, houses: 1, acqAdj: false, saleAdj: false }, p));
 const hv = (d, hs) => cg({ acqDate: '2020-01-01', acqPrice: 5 * E, saleDate: d, salePrice: 8 * E, houses: hs, saleAdj: true });
-check('부칙 제14조②: 2026-10-31 양도는 원래 중과 +20%p(안내 줄) · 2026-11-01 은 +5%p · 3주택 2026-12-31 +10%p', hv('2026-10-31', 2).heavy === 0.2 && /부칙 제14조/.test(hv('2026-10-31', 2).notes.join()) && hv('2026-11-01', 2).heavy === 0.05 && hv('2026-12-31', 3).heavy === 0.1);
-check('2026-05-09 양도는 한시 배제(중과 0)', hv('2026-05-09', 2).heavy === 0);
+/* 부칙 제14조 제2항 — 기준은 양도한 달이 아니라 2027.1.1 이후 실제 예정·확정신고(ChatGPT #742 C·D 반례: 2026.10.15 양도·2027.5.15 확정신고 → +5%p 118,783,500원 / 2026.11.15 양도·2026.12.15 신고 → +20%p 167,871,000원) */
+const hf = (d, hs, f) => cg({ acqDate: '2020-01-01', acqPrice: 5 * E, saleDate: d, salePrice: 8 * E, houses: hs, saleAdj: true, fileAfter2027: f });
+check('C: 2026-10-15 양도 + 2027년 신고 → +5%p, 합계 118,783,500원', (r => r.heavy === 0.05 && r.total === 118783500)(hf('2026-10-15', 2, true)));
+check('D: 2026-11-15 양도 + 2026년 신고 → +20%p, 합계 167,871,000원', (r => r.heavy === 0.2 && r.total === 167871000)(hf('2026-11-15', 2, false)));
+check('신고 시점 모름 → 원래 중과로 계산 + 2027년 신고 금액(alt)을 함께, 차액 49,087,500원', (r => r.heavy === 0.2 && r.alt && r.alt.total === 118783500 && r.alt.diff === 49087500)(hf('2026-11-15', 2, undefined)));
+['2026-05-10', '2026-10-31', '2026-11-01', '2026-12-31'].forEach(d => check('경계 ' + d + ': 2027 신고 2주택 +5%p·3주택 +10%p / 2026 신고 +20·30%p', hf(d, 2, true).heavy === 0.05 && hf(d, 3, true).heavy === 0.1 && hf(d, 2, false).heavy === 0.2 && hf(d, 3, false).heavy === 0.3));
+check('2026-05-09 양도는 신고 시점과 관계없이 한시 배제(0)', hf('2026-05-09', 2, true).heavy === 0 && hf('2026-05-09', 2, false).heavy === 0 && !hf('2026-05-09', 2).alt);
+check('2027-01-01 양도는 제104조 제8항 +5%p(신고 시점 무관) · 보유 2년은 시행령 전 가정으로 표시', hf('2027-01-01', 2).heavy === 0.05 && /시행령/.test(hf('2027-01-01', 2).notes.join()));
+check('보유 2년 미만이면 2026 갭 완화 없음(가정)', cg({ acqDate: '2025-06-01', acqPrice: 5 * E, saleDate: '2026-11-15', salePrice: 8 * E, houses: 2, saleAdj: true, fileAfter2027: true }).heavy === 0.2);
+check('소급 금지: law=current 면 2026년 양도에 개정 규정을 쓰지 않음', cg({ acqDate: '2020-01-01', acqPrice: 5 * E, saleDate: '2026-11-15', salePrice: 8 * E, houses: 2, saleAdj: true, fileAfter2027: true, law: 'current' }).heavy === 0.2);
+check('계산 과정 줄: 신고 시점 모르면 \'참고: 2027년 이후 신고하면\' 줄과 부칙 조문', T.cgtSteps(hf('2026-11-15', 2), { salePrice: 8 * E, acqPrice: 5 * E, saleDate: '2026-11-15' }).some(x => /^참고: 2027년/.test(x.k) && /부칙 제14조 제2항/.test(x.law)));
 const bd = d => cg({ acqDate: '2015-01-01', acqPrice: 10 * E, saleDate: d, salePrice: 20 * E, residMonths: 130 }).basicDed;
 check('기본공제 2,500만: 2026-12-31 250만 → 2027-01-01 2,500만(부칙 제13조)', bd('2026-12-31') === 2500000 && bd('2027-01-01') === 25000000);
 check('기본공제 2,500만: 양도가 30억 정확히는 받음, 30억 1만 원은 250만', cg({ acqDate: '2015-01-01', acqPrice: 10 * E, saleDate: '2027-06-01', salePrice: 30 * E, residMonths: 130 }).basicDed === 25000000 && cg({ acqDate: '2015-01-01', acqPrice: 10 * E, saleDate: '2027-06-01', salePrice: 30 * E + 10000, residMonths: 130 }).basicDed === 2500000);
@@ -46,7 +55,7 @@ check('양도세 줄: 마지막 줄 = 납부할 세금, 모든 줄에 조문(마
 check('양도세 줄: 차익 → 공제 → 과세표준 → 산출세액 → 지방세 순서', ['양도차익', '장기보유특별공제', '양도소득금액', '기본공제', '과세표준', '산출세액', '감면', '지방소득세', '납부할 세금'].every((k, i, a) => { const at = S.findIndex(x => x.k.indexOf(k) === 0); return at >= 0 && (i === 0 || at > S.findIndex(x => x.k.indexOf(a[i - 1]) === 0)); }));
 check('양도세 줄: 산출세액 = 과세표준 × 세율 − 누진공제(손계산 1억 5,571만×38%−1,994만)', /× 38% − 누진공제 1,994만 원/.test(S.find(x => /^산출세액/.test(x.k)).f));
 const c = ct([20], { one: true, year: 2027, resident: true, age: 65, years: 10 }), CS = T.cptSteps(c);
-check('종부세 줄: 마지막 = 합계, 공제 14억·제8조', CS[CS.length - 1].v === c.total && CS.some(x => x.k === '공제액' && x.v === 14 * E && /제8조/.test(x.law)));
+check('종부세 줄: 납부할 세금 = 합계, 공제 14억·제8조', CS.find(x => x.k === '납부할 세금').v === c.total && CS.some(x => x.k === '공제액' && x.v === 14 * E && /제8조/.test(x.law)));
 check('종부세 줄: 비거주 13억은 기준선 안내 한 줄로 0원', (s => s[s.length - 1].v === 0 && /14억 원 이하/.test(s[s.length - 1].f))(T.cptSteps(ct([13], { one: true, year: 2027, resident: false }))));
 const a = T.acqTax({ price: 7 * E, houses: 1 }), AS = T.acqSteps(a, 7 * E);
 check('취득세 줄: 합계 = acqTax total · 6억~9억 산식 표시', AS[AS.length - 1].v === a.total && /2 ÷ 3억 − 3/.test(AS[1].f));
@@ -55,5 +64,17 @@ check('재산세 줄: 합계 = propertyTax total', PS[PS.length - 1].v === pr.to
 const g = T.giftTax({ value: 5 * E, rel: 'child' }), GS = T.giftSteps(g, 5 * E);
 check('증여세 줄: 마지막 = 증여세', GS[GS.length - 1].v === g.tax);
 check('stepRows: 빼는 줄에 −, 더하는 줄에 +', T.stepRows(S).some(x => /^−/.test(x.value)) && T.stepRows(S).some(x => /^\+/.test(x.value)));
+/* E: 기본공제 2,500만 — 특수관계인 양도 제외·공동소유 안분·250만 초과분은 그 집 양도소득에서만 */
+const be = o => cg(Object.assign({ acqDate: '2015-01-01', acqPrice: 10 * E, saleDate: '2027-06-01', salePrice: 20 * E, residMonths: 130 }, o));
+check('E: 특수관계인에게 양도 → 250만(제103조 제1항 단서)', be({ relatedParty: true }).basicDed === 2500000 && be({ relatedParty: false }).basicDed === 25000000);
+check('E: 지분 50% 공동소유 → 250만 + 2,250만×50% = 1,375만', be({ share: 0.5 }).basicDed === 13750000);
+{ const a = be({}), b = cg({ acqDate: '2015-01-01', acqPrice: 5 * E, saleDate: '2027-09-01', salePrice: 6 * E, houses: 2 }), it = [{ r: a }, { r: b }]; T.combineYear(it);
+  check('E: 같은 해 두 건 — 늘어난 2,250만은 장기거주주택에서만, 250만은 한 번', it[0].base === a.income - 25000000 && it[1].base === b.income, [it[0].base, a.income, it[1].base, b.income]); }
+/* A·B·F: 종부세 */
+check('A: 2027 2주택 5억·5억, 한 집 거주 → 공제 6.5억·과표 2.45억·산출 1,225,000원·합계 1,015,546원', (r => r.ded === 6.5 * E && r.base === 245000000 && r.calc === 1225000 && r.total === 1015546)(ct([5, 5], { year: 2027, residPrice: 5 * E })));
+check('B: 2028 40억 1주택 50세·보유 15년·거주 1년 → 세액공제 0·합계 24,628,800원', (r => r.credit === 0 && r.total === 24628800)(ct([40], { one: true, year: 2028, resident: true, age: 50, years: 15, residYears: 1 })));
+check('B: 거주 기간 모르면 보유=거주로 짐작하지 않음(0년) + 쭉 살았으면 17,428,800원(alt)', (r => r.total === 24628800 && r.alt && r.alt.total === 17428800)(ct([40], { one: true, year: 2028, resident: true, age: 50, years: 15 })));
+check('F: 2027 공동명의 20억(지분 10억) 실거주 공제 9억·과표 0.7억 / 비거주 6억·과표 2.8억', (a => a.ded === 9 * E && a.base === 70000000)(ct([10], { joint: true, year: 2027, resident: true })) && (b => b.ded === 6 * E && b.base === 280000000)(ct([10], { joint: true, year: 2027, resident: false })));
+check('공정시장가액비율 시나리오: 2028 3주택은 80%(계획)와 70%를 함께', (r => r.fmr === 0.8 && r.fmrAlt && r.fmrAlt.fmr === 0.7)(ct([10, 10, 10], { year: 2028 })));
 console.log(`tax-law-2026-test: ${pass} 통과, ${fail} 실패`);
 process.exitCode = fail ? 1 : 0;
