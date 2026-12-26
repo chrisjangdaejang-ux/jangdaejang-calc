@@ -1684,6 +1684,15 @@
     if (a.indexOf(bare) >= 0) return q.replace(nm === '광주' ? /광주\s*시(?![가-힣])|광주(?!\s*(광역|시청))/ : new RegExp(nm + '|' + bare), a);
     return a + ' ' + q;
   }
+  /** 지번 + 상가 질문에 그 지번 구분상가 실거래(comm_price bldg)가 있나 */
+  async function commLotHas(t, E) {
+    if (!/(상가|사무실|점포|구분\s*상가)/.test(t) || /(공시|지목|용도\s*지역|건폐|용적|토지\s*이용|규제)/.test(t)) return false;
+    const T = TL(), LT = root.JDJ_XLOT || (typeof require === 'function' ? (() => { try { return require('./asst-lot.js'); } catch (e) { return null; } })() : null), L0 = LT && LT.lotInText ? LT.lotInText(t) : null;
+    if (!L0 || !T || !T.TOOLS.comm_price) return false;
+    const G0 = (E && E.G) || GC(), ex0 = G0 && G0.extract ? G0.extract(t, { sgg: (E && E.sggList) || [], sido: (E && E.sidoList) || [] }) : null; if (!ex0 || !ex0.region || !ex0.region.code) return false;
+    const cr = await T.run({ id: 'c', tool: 'comm_price', args: { code: ex0.region.code, region: ex0.region.name, dong: L0.dong, bldg: (L0.san ? '산 ' : '') + L0.main + (L0.sub ? '-' + L0.sub : '') } }, E).catch(() => null);
+    return !!(cr && cr.ok && cr.value && /구분상가/.test(String(cr.value.head || '')));
+  }
   function create(o) {
     const gw = o.gw, E = o.E;
     const liveOn = () => typeof o.live === 'function' ? !!o.live() : gwLive(gw);
@@ -1743,7 +1752,8 @@
         if (AP && !info.noParcel) {
           const fo = hst && hst.goal === 'parcel' ? AP.follow(t, hst) : null;   // 바로 앞 주소 시세 답에 이어 '월세 200만이에요'
           if (fo && !(info.live && gw && gw.chat)) return { msgs: fo.msgs, hst: fo.st, trace: { parcel: 'follow', live: false, tools: [] } };   // AI 켜짐이면 이어 묻기도 AI 가(앞 대화 + 계산 도구)
-          if (AP.want(t)) {
+          /* '○○동 123 상가 시세'이고 그 지번에 구분상가 실거래가 있으면 필지 경로(건물 전체 추정 — '수서동 724 상가'가 7,502억으로 답하던 것)로 보내지 않고 일반 AI 경로로(구분상가 실거래 comm_price) */
+          if (AP.want(t) && !(await commLotHas(t, E).catch(() => false))) {
             /* 대표 12/21 22:53: AI 가 켜져 있으면 AI 가 질문을 직접 이해하고 parcel_info 도구를 스스로 불러 집예보 수치로 답(규칙 미리 계산 카드 없음). 실패·장애일 때만 정해진 답 */
             if (info.live && gw && gw.chat && !o.parcelPre) {
               const C = await chatAnswer(gw, E, t, Object.assign({}, info, { noPre: true, parcelQ: 1 }), hst).catch(() => null);
