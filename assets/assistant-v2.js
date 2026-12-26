@@ -252,18 +252,22 @@
     function purposeOf(uSents) { for (const x of uSents || []) { const s0 = String(x || ''); if (/(투자|갭|임대\s*(놓|줄|수익)|수익률|세\s*놓|월세\s*받)/.test(s0)) return 'invest'; if (/(실거주|직접\s*살|들어가\s*살|내\s*집\s*마련|우리\s*가족|이사\s*갈)/.test(s0)) return 'live'; } return ''; }
     /* 부동산 종류 판정(④) — 도구·kind → 종류, 사용자 말 → 종류 */
     const TYPE_KO = { apt: '아파트', villa: '빌라(연립·다세대)', offi: '오피스텔', house: '단독·다가구', comm: '상가', bldg: '건물', land: '토지', factory: '공장·창고' };
-    const TYPE_HINT = { villa: "region_lease kind='villa'(전세·월세·전세가율) · area_trades kind='villa' · nonres_rank kind='villa'", offi: "region_lease kind='offi' · area_trades kind='offi' · nonres_rank kind='offi'", house: "region_lease kind='house' · area_trades kind='house' · nonres_rank kind='house'", comm: "comm_price · nonres_rank kind='shop'", bldg: "nonres_rank kind='building' · area_trades kind='building'", land: "trade_volume kind='land' · nonres_rank kind='land'", factory: "nonres_rank kind='factory'", apt: "region_rank · area_trades kind='apt' · region_lease kind='apt'" };
+    const TYPE_HINT = { villa: "region_lease kind='villa'(전세·월세·전세가율) · area_trades kind='villa' · nonres_rank kind='villa'", offi: "region_lease kind='offi' · area_trades kind='offi' · nonres_rank kind='offi'", house: "region_lease kind='house' · area_trades kind='house' · nonres_rank kind='house'", comm: "comm_price · nonres_rank kind='shop'", bldg: "nonres_rank kind='building' · area_trades kind='building'", land: "area_trades kind='land'(jimok) · nonres_rank kind='land' · trade_volume kind='land'", factory: "area_trades kind='factory'(공장·창고 거래 목록) · nonres_rank kind='factory'", apt: "region_rank · area_trades kind='apt' · region_lease kind='apt'" };
     const K2T = { apt: 'apt', villa: 'villa', off: 'offi', offi: 'offi', shop: 'comm', building: 'bldg', factory: 'factory', land: 'land', house: 'house', house_rent: 'house', rent: 'apt', jeonse: 'apt', presale: '', bunyang: '', ipju: '' };
     const TYPE_OF = { region_rank: 'apt', price_trend: 'apt', recent_trades: 'apt', danji_compare: 'apt', nonres_rank: a => K2T[String(a.kind || '')] || '', trade_volume: a => K2T[String(a.kind || '')] || '',
       area_trades: a => K2T[String(a.kind || '')] || '', region_lease: a => K2T[String(a.kind || '')] || '', budget_search: a => K2T[String(a.kind || 'apt')] || '' };
-    const TYPE_W = [[/(빌라|다세대|연립)/, 'villa'], [/오피스텔/, 'offi'], [/(단독\s*주택|단독|다가구|전원\s*주택)/, 'house'], [/(상가|점포)/, 'comm'], [/(꼬마\s*빌딩|빌딩|통\s*건물|건물)/, 'bldg'], [/(토지|땅|임야|농지|대지(?!\s*(?:\d|면적|지분|권|평당|단가|대비|가격|값)))/, 'land'], [/(공장|창고)/, 'factory'], [/(아파트|단지)/, 'apt']];
+    const TYPE_W = [[/(빌라|다세대|연립)/, 'villa'], [/오피스텔/, 'offi'], [/(단독\s*주택|단독|다가구|전원\s*주택)/, 'house'], [/(상가|점포)/, 'comm'], [/(꼬마\s*빌딩|빌딩|통\s*건물|건물)/, 'bldg'], [/(토지|땅|임야|농지|나대지|지목\s*['‘’"]?대(?=인|이|['‘’"]|\s|$)|대지(?!\s*(?:\d|면적|지분|권|평당|단가|대비|가격|값|·|,|\/|와|과|랑|도\s|및)))/, 'land'], [/(공장|창고)/, 'factory'], [/(아파트|단지)/, 'apt']];
     /* 부정·전환(#612 ChatGPT P0 12/26 '대구 수성구 아파트 말고 빌라 매매'): 'X 말고·빼고·제외·대신·아니고·아닌' 의 X 는 뺌 · 'X에서 Y로(바꿔)' 는 Y 만 · 비교('X랑 Y 비교')는 둘 다 */
     const NEG_AFTER = /^\s*(?:은|는|이|가|을|를)?\s*(?:말고|말구|빼고|빼면|제외|대신|아니고|아니라|아닌|말곤|말고는)/;
-    const typesIn = x => { const s0 = String(x || ''), out = [];
+    /* '대지'는 약한 토지 신호(3회차 qa0106 '통건물 매매 …, 가격·연면적·대지·준공일' — 쉼표로 나뉜 조각의 '대지'(대지면적)를 토지로 읽어 건물 도구를 막던 것):
+       목록 속 '·대지·'는 위 정규식에서 빼고, 같은 사용자 말 전체에 다른 종류(건물·공장·상가·단독·빌라·아파트 등)가 있으면 '대지'만으로는 토지로 보지 않음 */
+    const WEAK_LAND = /^(대지)$/;
+    const strongIn = x => TYPE_W.filter(([re, k]) => k !== 'land' && new RegExp(re.source).test(String(x || ''))).length > 0;
+    const typesIn = (x, whole) => { const s0 = String(x || ''), out = [];
       TYPE_W.forEach(([re, k]) => { const g = new RegExp(re.source, 'g'); let m, pos = 0, neg = 0;
         while ((m = g.exec(s0))) { pos++; const after = s0.slice(m.index + m[0].length, m.index + m[0].length + 8);
           if (NEG_AFTER.test(after) || (/^\s*에서\s/.test(after) && /(로|으로)\s*(바꿔|바꾸|갈아|변경|전환|보여|찾아|알려)/.test(s0.slice(m.index)))) neg++; }
-        if (pos && neg < pos) out.push(k); });
+        if (pos && neg < pos) { if (k === 'land' && whole != null) { const ms = s0.match(new RegExp(re.source, 'g')) || []; if (ms.every(w => WEAK_LAND.test(w)) && (strongIn(s0) || strongIn(whole))) return; } out.push(k); } });
       return out; };
     /* 단지(⑤) — 이 대화에서 단지 찾기가 돌려준 단지(value·후보)만. 화면 안에만(전송·저장 안 함) */
     const DJSEEN = new Map(), DJCHK = {};
@@ -316,6 +320,8 @@
             if (DOWN && vs.length === 1 && !UP && args[CK[1]] != null && same(args[CK[1]], vs[0]) && args[CK[0]] == null) { args[CK[0]] = vs[0]; delete args[CK[1]]; }
             /* 하한을 말했는데 AI 가 뺀 경우(#612 ChatGPT P0 12/26 '대구 수성구 아파트 5억 이상' — min 없이 통과 · '2억 이상 3억 이하' — 상한만): 말한 그대로 넣음 */
             if (DOWN && args[CK[0]] == null) { if (vs.length === 1 && !UP) args[CK[0]] = vs[0]; else if (vs.length > 1) { args[CK[0]] = lo; if (UP && args[CK[1]] == null) args[CK[1]] = hi; } } } } }
+      /* 기간을 말하지 않았는데 AI 가 months 를 넣음(3회차 s041 '광주 서구 빌라 시세 어때?' — months 12 로 1년 값을 대표값으로): 빼서 도구의 기본 기간 규칙(지도와 같은 3개월 5건 이상, 아니면 1년)으로 */
+      if (name === 'area_trades' && args.months != null && !/(\d+\s*(개월|달|년|주)|올해|작년|재작년|지난\s*(해|달)|이번\s*달|한\s*달|반\s*년|일\s*년|두\s*해|세\s*해|분기|기간|전부|전체\s*기간|\d{4}\s*년)/.test(String(t || ''))) delete args.months;
       if (typeof args.assume === 'string' && /(소득|연봉|현금|대출|주택\s*수|무주택|1주택)/.test(args.assume) && !uSents.some(x => /(소득|연봉|월급|현금|가진\s*돈|대출|무주택|주택|채)/.test(x))) delete args.assume;
       /* 단지 찾기에 지역이 비었으면 사용자가 가장 최근 말한 지역을 넣음(평가 2회차 d14 — 제주시 단지를 이름만으로 찾아 서울 목동 단지로) */
       if (name === 'danji_find' && !args.region && E.sggList) { const cx = { sgg: E.sggList || [], sido: E.sidoList || [] }, u0 = uSents.map(x => G0.extract(fx(x), cx)).find(e => e && (e.region || e.sido));
@@ -338,7 +344,7 @@
       /* ④ 부동산 종류와 거래 종류는 따로(ChatGPT #612 07:36Z m02 — '수성구 빌라' 다음 '전세는?'에 아파트 전세 순위(nonres_rank kind=jeonse)로 11~14억):
          사용자가 가장 최근에 말한 부동산 종류(빌라·오피스텔·단독·상가·건물·토지·공장·아파트)와 도구가 볼 종류가 다르면 계산하지 않고 다시 고르게 */
       { const ptOf = TYPE_OF[name], pt = typeof ptOf === 'function' ? ptOf(args) : ptOf;
-        if (pt) { const said = uSents.map(x => typesIn(x)).find(a0 => a0.length) || [];
+        if (pt) { const said = uSents.map(x => typesIn(x, t)).find(a0 => a0.length) || [];
           /* 비교 허용은 가장 최근에 종류를 말한 문장 안에서만(12/26 운영 v2 경주 10턴 — 첫 말 '경주 아파트' 때문에 4턴 '황성동 땅 평당'에 아파트 거래 표가 통과하던 것) */
           if (said.length && said.indexOf(pt) < 0) {
             const ko = TYPE_KO[said[0]] || said[0];

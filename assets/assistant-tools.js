@@ -689,7 +689,7 @@
      아파트는 전국 합계도 되지만 나머지는 지역(시·도·시·군·구) 필수. 공장·빌라 등은 공개 자료에 1년 전이 다 없으면 yago null(비교 없음) */
   const VOLX = /^(apt|villa|off|shop|building|factory)$/;
   TOOLS.trade_volume = { t: '거래량(아파트·빌라·오피스텔·상가·건물·공장·토지·단독·다가구·분양권·입주권)', d: 'kind: apt 아파트 매매, villa 빌라(연립·다세대) 매매, off 오피스텔 매매, shop 구분상가·사무실 매매, building 통건물·꼬마빌딩 매매, factory 공장·창고 매매, land 토지·땅·임야·농지 매매(땅 종류는 jimok: farm 농지·임야·대·전 밭·답 논·잡종지), house 단독·다가구 매매, house_rent 단독·다가구 전월세, presale 분양권+입주권, bunyang 분양권, ipju 입주권(\'아파트 분양권\'은 bunyang). 말한 종류 그대로(토지 질문을 단독·다가구로 답하기 금지). region 에 구·시·군이나 시·도 이름(아파트·단독·분양권은 없으면 전국, 나머지는 지역 필수). yago 가 null 이면 1년 전 비교 없이 최근 건수만. assume 의 세는 범위(직거래 제외 등)도 알려 주세요. 거래가 늘고 줄었다는 사실만 말하고 값이 오른다·내린다는 말은 하지 마세요.',
-    args: { kind: { type: 'enum', opts: ['apt', 'villa', 'off', 'shop', 'building', 'factory', 'land', 'house', 'house_rent', 'presale', 'bunyang', 'ipju'], req: 1 }, jimok: { type: 'enum', opts: ['farm', '임야', '대', '전', '답', '과수원', '잡종지', '공장용지', '창고용지'] }, code: { type: 'code' }, region: { type: 'str' }, dong: { type: 'str' }, months: { type: 'int', min: 1, max: 12 } },
+    args: { kind: { type: 'enum', opts: ['apt', 'villa', 'off', 'shop', 'building', 'factory', 'land', 'house', 'house_rent', 'presale', 'bunyang', 'ipju'], req: 1 }, jimok: { type: 'enum', opts: ['farm', '임야', '대', '전', '답', '과수원', '잡종지', '공장용지', '창고용지'] }, code: { type: 'code' }, region: { type: 'str' }, dong: { type: 'str' }, months: { type: 'int', min: 1, max: 12, clamp: 1 } },
     async run(a, E) {
       const V = (E && E.VOL) || root.JDJ_VOL || req('./volume-core.js'); if (!V) return { ok: false, why: 'nodata' };
       let code = a.code || '';
@@ -793,7 +793,7 @@
     } };
   /* 비주거 순위(engine docs/collab/58 3순위, 대표 12/12 14:24 — 건물·상가·토지·공장·창고 질문에 가진 자료로 답, 아파트 순위로 바꿔치기 금지): assets/asst-nonres.js */
   TOOLS.nonres_rank = { t: '건물·상가·땅·공장·창고·오피스텔·빌라·단독 순위', d: 'kind: building 통건물·꼬마빌딩 · shop 구분상가 · factory 공장·창고 · land 땅(jimok, 기본 대) · offi·villa·house(단독·다가구) · rent 상가 임대료·공실률 · jeonse 전세금. region 시·도·시·군·구(동은 dong, 비우면 서울). price_min·price_max 만 원(비슷한 가격: ±20%·near y). metric: hi·lo 거래가 높은·낮은 · pp·pplo 3.3㎡당 높은·낮은 · value 건물 투자 검토 후보(투자가치·추천 질문에, 거절 금지 — 3.3㎡당 낮은 순·현황·확인할 점). 꼬마빌딩은 kkoma y(사용자 금액·면적이 우선 — gfa_max 연면적 ㎡). n·limit 건수(≤10). rows 위치(가린 지번 그대로)·면적·금액·계약일·준공·용도지역·가까운 역만 쓰고 없는 항목은 자료 없음, 이름 짓기 금지. 아파트 아니면 region_rank 대신. notes 는 noteHead 로만(1위 금지).',
-    args: { kind: { type: 'enum', opts: ['building', 'shop', 'factory', 'land', 'offi', 'villa', 'house', 'rent', 'jeonse'], req: 1 }, region: { type: 'str' }, dong: { type: 'str' }, metric: { type: 'enum', opts: ['hi', 'pp', 'lo', 'pplo', 'value'] }, jimok: { type: 'enum', opts: ['대', '전', '답', '임야', '잡종지', '공장용지', '창고용지'] }, price_min: { type: 'money' }, price_max: { type: 'money' }, offset: { type: 'int', min: 0, max: 50 }, period: { type: 'str', max: 10 }, kkoma: { type: 'enum', opts: ['y'] }, near: { type: 'enum', opts: ['y'] }, yield_pct: { type: 'int', dec: 1, min: 0.5, max: 20 }, gfa_max: { type: 'int', min: 50, max: 200000 }, n: { type: 'int', min: 1, max: 10 }, limit: { type: 'int', min: 1, max: 10 } },
+    args: { kind: { type: 'enum', opts: ['building', 'shop', 'factory', 'land', 'offi', 'villa', 'house', 'rent', 'jeonse'], req: 1 }, region: { type: 'str' }, dong: { type: 'str' }, metric: { type: 'enum', opts: ['hi', 'pp', 'lo', 'pplo', 'value'] }, jimok: { type: 'enum', opts: ['대', '전', '답', '임야', '잡종지', '공장용지', '창고용지'] }, price_min: { type: 'money' }, price_max: { type: 'money' }, offset: { type: 'int', min: 0, max: 50 }, period: { type: 'str', max: 40 }, kkoma: { type: 'enum', opts: ['y'] }, near: { type: 'enum', opts: ['y'] }, yield_pct: { type: 'int', dec: 1, min: 0.5, max: 20 }, gfa_max: { type: 'int', min: 50, max: 200000 }, n: { type: 'int', min: 1, max: 10, clamp: 1 }, limit: { type: 'int', min: 1, max: 10, clamp: 1 } },
     async run(a, E) {
       const NR = root.JDJ_NONRES || req('./asst-nonres.js'), AR = root.JDJ_ARANK || req('./asst-rank.js'), ix = E && (E.ix || (E.ixP ? await E.ixP() : null));
       if (!NR || !AR || !ix || !E.loadNR) return { ok: false, why: 'nodata' };
@@ -865,6 +865,9 @@
       let older = '';
       if (!R.rows.length && !a.period && a.kind !== 'rent' && a.kind !== 'jeonse') for (const per of ['m36', 'all']) { const R2 = rq(per); if (R2.rows.length) { older = per === 'm36' ? '최근 3년' : '공개 자료 전체 기간'; R = R2; break; } }
       if (older) R.head = `${rg.name}${dong ? ' ' + dong : ''}에는 최근 1년 동안 신고된 거래가 없었어요 — ${older} 거래를 날짜와 함께 참고로 보여 드려요 · ` + R.head;   // 기간(올해·최근 N개월·작년 — 화면이 질문에서 읽어 넣음)
+      /* 동 안에 거래가 없으면 시·군·구 전체로(3회차 qa0408·1508 '용봉동 공장 일반건물' — 0건으로 끝나고, AI 가 동을 빼고 다시 불러도 같은 동으로 돌아오던 것): 동에 없다고 밝히고 넓힌 값 */
+      if (!R.rows.length && dong && rg.kind === 'sgg' && a.kind !== 'rent' && a.kind !== 'jeonse') { const d0 = dong, Rw = NR.rank(docs, { kind: a.kind, metric: a.metric || 'hi', n: nN, off: +a.offset || 0, dong: '', jimok: a.jimok || '', regionName: rg.name, pMin: a.price_min || 0, pMax: pMax0, gMax: gMax0, kkoma: KK, near: a.near === 'y', stations, today: E.today, period: /^(m\d{1,2}|ty|ly|lly|pm|y\d{4}|ym\d{6})$/.test(String(a.period || '')) ? a.period : NR.periodKey ? NR.periodKey(String(a.period || '')) : '' });
+        if (Rw.rows.length) { R = Rw; dong = ''; R.head = `${d0}에는 ${a.period ? '물어보신 기간에' : '최근 1년'} 신고된 거래가 없어 ${rg.name} 전체로 넓혀 보여 드려요 · ` + R.head; } }
       if (!R.rows.length) return { ok: false, why: 'nomatch', value: { head: R.head, total: R.total, note: dong ? `${dong} 안에는 ${a.period ? '물어보신 기간에' : '최근 1년'} 비교할 거래가 없었어요. 구 전체로 넓혀 볼 수 있어요.` : a.period ? '물어보신 기간에는 신고된 거래가 없었어요(구마다 최근 신고 목록 범위 안). 기간을 넓혀 볼 수 있어요.' : '' } };
       /* 비슷한 다른 종류 단추(대표 12/16 21:33 — 오피스텔·빌라 구분을 모르는 분께 '빌라도 찾아드릴까요?'): 그 종류 자료 파일이 실제로 있을 때만 · 처음 보는 사람용 한 줄 차이 */
       let quick, kindNote;
@@ -1228,9 +1231,9 @@
   /* 최근 거래 표·전월세 짝 통계는 공용 assets/asst-view.js(12/26 v2·v1 분리 — 도구가 v1 규칙 파일 assistant-hybrid.js 를 부르지 않게) */
   const HYM = () => root.JDJ_AVIEW || (typeof require === 'function' ? (() => { try { return require('./asst-view.js'); } catch (e) { return null; } })() : null);
   const SALE3_K = /^(villa|house|shop)$/;   // 지도 기간 공통 규칙(최근 3개월, 5건 미만이면 1년)을 따르는 종류
-  const AREA_K = { apt: ['apt', 'rent'], offi: ['offi', 'orent'], villa: ['villa', 'vrent'], house: ['house', 'hrent'], shop: ['comm', ''], building: ['bldg', ''], presale: ['presale', ''] };
+  const AREA_K = { apt: ['apt', 'rent'], offi: ['offi', 'orent'], villa: ['villa', 'vrent'], house: ['house', 'hrent'], shop: ['comm', ''], building: ['bldg', ''], presale: ['presale', ''], land: ['land', ''], factory: ['indu', ''] };   // 토지·공장·창고(3회차 qa0607·qa0208 — kind land·factory 가 목록 밖이라 why:args): 원자료 연도 파일(tx/land·tx/indu)
   TOOLS.area_trades = { t: '지역·동 최근 실거래(기간별 거래 수·중간값 + 최근 계약)', d: '"○○동·○○구 아파트(오피스텔·빌라·단독·상가·건물·분양권) 최근 실거래·거래 내역·요즘 얼마에 팔렸나·전월세 계약" 질문에. kind apt·offi·villa·house·shop·building·presale, deal sale(매매·기본)·rent(전월세 — 상가·건물·분양권 제외), region 시·군·구(세종은 세종), dong 동·읍·면(선택), months 고객이 말한 기간(개월 — 최근 3개월 3·1년 12·3년 36, 말하지 않았으면 비움). "○○구 아파트 최근 3년 거래"처럼 기간을 말한 실거래·건수·중간값 질문도 이 도구(months) — 거래량이 늘었나·줄었나 흐름만 물으면 trade_volume. 국토교통부 실거래(직거래 포함). 결과 표를 화면이 그대로 보여 주니 숫자는 head·rows 그대로 쓰세요. 1년 전 비교는 value.yoy. 단지 하나면 danji_find → recent_trades.',
-    args: { kind: { type: 'enum', opts: Object.keys(AREA_K), req: 1 }, deal: { type: 'enum', opts: ['sale', 'rent'] }, region: { type: 'str', req: 1, max: 40 }, dong: { type: 'str', max: 12 }, months: { type: 'int', min: 1, max: 120 } },
+    args: { kind: { type: 'enum', opts: Object.keys(AREA_K), req: 1 }, deal: { type: 'enum', opts: ['sale', 'rent'] }, region: { type: 'str', req: 1, max: 40 }, dong: { type: 'str', max: 12 }, months: { type: 'int', min: 1, max: 120, clamp: 1 }, jimok: { type: 'enum', opts: ['대', '전', '답', '임야', '잡종지', '공장용지', '창고용지', '과수원'] } },
     async run(a, E) {
       const H = HYM(), m = AREA_K[a.kind]; if (!H || !H.tradesFor || !m) return { ok: false, why: 'nodata' };
       if (a.kind === 'house' && a.deal === 'rent' && !a.dong && !a._fan) { const G = (E && E.G) || root.JDJ_GUIDE_CORE || req('./guide-core.js'), ex = G && G.extract && E ? G.extract(String(a.region || ''), { sgg: E.sggList || [], sido: E.sidoList || [] }) : null;
@@ -1238,15 +1241,16 @@
       const mo = Math.round(+a.months) >= 1 && Math.round(+a.months) <= 120 ? Math.round(+a.months) : 0;   // 고객이 말한 기간(개월) — 그 기간 줄을 맨 위에(대표 12/24 22:17)
       if (mo) a = Object.assign({}, a, { months: mo });
       const k = a.deal === 'rent' ? m[1] : m[0]; if (!k) return { ok: false, why: 'nomatch', value: { head: '이 종류는 전월세 실거래 공개 목록이 없어요 — nonres_rank(kind rent) 상권 임대료로' } };
-      let G0 = await H.tradesFor(k, { region: a.region, dong: a.dong, months: mo || undefined }, E).catch(() => null), note = '';
+      const sub = a.kind === 'land' && a.jimok ? a.jimok : undefined;   // 토지 지목(대·전·답…) — 원자료 줄의 지목 칸으로 거름
+      let G0 = await H.tradesFor(k, { region: a.region, dong: a.dong, months: mo || undefined, sub }, E).catch(() => null), note = '';
       /* 그 동에 최근 신고된 거래가 없으면 시·군·구 전체로(12/23 매트릭스: '세종 나성동 빌라 최근 거래'가 '목록을 찾지 못했어요') — 동 거래가 없다고 밝힘 */
-      if ((!G0 || !G0.length) && a.dong) { G0 = await H.tradesFor(k, { region: a.region, months: mo || undefined }, E).catch(() => null); if (G0 && G0.length) note = `${a.dong}에는 공개 자료에 최근 신고된 거래가 없어 ${a.region} 전체로 보여 드려요. `; }
+      if ((!G0 || !G0.length) && a.dong) { G0 = await H.tradesFor(k, { region: a.region, months: mo || undefined, sub }, E).catch(() => null); if (G0 && G0.length) note = `${a.dong}에는 공개 자료에 최근 신고된 거래가 없어 ${a.region} 전체로 보여 드려요. `; }
       if (!G0 || !G0.length) return { ok: false, why: 'nomatch', value: { head: `${a.region}${a.dong ? ' ' + a.dong : ''} 공개 실거래 목록을 찾지 못했어요(시·군·구 하나로 알려 주세요)` } };
       let rule3 = '';
       /* 지도와 같은 기간(지도 #822 12/26): 빌라·단독·다가구·상가 매매는 기간을 말하지 않으면 최근 3개월 거래가 5건부터 3개월, 아니면 최근 1년을 맨 위에 */
       if (!mo && a.deal !== 'rent' && SALE3_K.test(a.kind)) { const s0 = G0.find(g => g && Array.isArray(g.months)), i3 = s0 ? s0.months.indexOf(3) : -1, n3 = i3 >= 0 && s0.rows[i3] ? +String(s0.rows[i3][1] || '').replace(/,/g, '').replace(/건[\s\S]*$/, '') : NaN;
         const pick = Number.isFinite(n3) ? (n3 >= 5 ? 3 : 12) : 0;
-        if (pick) { const G1 = await H.tradesFor(k, { region: a.region, dong: note ? undefined : a.dong, months: pick }, E).catch(() => null); if (G1 && G1.length) { G0 = G1; a = Object.assign({}, a, { months: pick }); rule3 = pick === 3 ? '기간을 말하지 않아 지도와 같은 기준으로 최근 3개월(거래 5건 이상)을 맨 위에 두었어요' : '최근 3개월 거래가 5건 미만이라 지도와 같은 기준으로 최근 1년을 맨 위에 두었어요'; } } }
+        if (pick) { const G1 = await H.tradesFor(k, { region: a.region, dong: note ? undefined : a.dong, months: pick, sub }, E).catch(() => null); if (G1 && G1.length) { G0 = G1; a = Object.assign({}, a, { months: pick }); rule3 = pick === 3 ? '기간을 말하지 않아 지도와 같은 기준으로 최근 3개월(거래 5건 이상)을 맨 위에 두었어요' : '최근 3개월 거래가 5건 미만이라 지도와 같은 기준으로 최근 1년을 맨 위에 두었어요'; } } }
       const txt = g => [g.cap || g.label || ''].concat((g.rows || []).slice(0, 6).map(r => (Array.isArray(r) ? r : [r]).map(x => String(x).replace(/\n/g, ' ')).join(' · ')), g.note ? [g.note] : []).filter(Boolean).join('\n');
       const st0 = G0.find(g => g && g.fold != null && Array.isArray(g.months)), per = st0 && st0.months.length ? st0.months.map(x => x % 12 ? x + '개월' : x / 12 + '년').join('·') : '';
       const yy = st0 && st0.yoy && st0.yoy.say ? st0.yoy.say : '';   // '1년 전과 비교' 질문에 쓸 값(표에는 없음)
@@ -1414,8 +1418,11 @@
       if (spec.opts.indexOf('y') >= 0 && YN[t]) return YN[t];
       if (t === 'house' && spec.opts.indexOf('house') < 0 && spec.opts.indexOf('dandok') >= 0) return 'dandok';
       if (spec.opts.indexOf(t) >= 0) return t;
+      if (spec.soft && !spec.req) return undefined;   // 거르기 칸(soft)에 목록 밖 값(3회차 qa0106 comm_market type 'building')은 버리고 나머지로 계산 — 결과의 기준에 실제 거른 값이 나옴
       return v;
     }
+    /* 범위 밖 정수(3회차 qa0607 trade_volume months 36 → why:args 로 도구가 통째로 실패): clamp 칸만 범위 끝으로 — 결과에 실제 쓴 값이 그대로 나옴 */
+    if (spec.type === 'int' && spec.clamp && typeof v === 'number' && isFinite(v)) { const r = Math.round(v); return Math.max(spec.min == null ? 0 : spec.min, Math.min(spec.max == null ? 999 : spec.max, r)); }
     return v;
   }
   /** 인자 하나 확인 → true/false */

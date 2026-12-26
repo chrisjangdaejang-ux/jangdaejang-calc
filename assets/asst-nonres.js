@@ -70,6 +70,9 @@
       'm3' 최근 3개월 · 'ty' 올해 · 'ly' 작년 · 'lly' 재작년 · 'y2025' 그해 · 'ym202605' 그달 · 'pm' 지난달 · '' 말 안 함(기본 최근 1년) */
   function periodKey(t) {
     const s = String(t || '');
+    /* 날짜 범위(3회차 qa0106 AI 가 period '2024-12-27~2026-12-27'): 끝 달까지 몇 달인지로 mNN(최대 36) — 끝이 오늘 근처일 때만(지난 기간 한 조각은 아래 연·월 규칙) */
+    let r = /(\d{4})[-.\/]?(\d{2})(?:[-.\/]?(\d{2}))?\s*[~\-–]\s*(\d{4})[-.\/]?(\d{2})(?:[-.\/]?(\d{2}))?/.exec(s);
+    if (r) { const n = r[3] && r[6] ? Math.round((Date.UTC(+r[4], +r[5] - 1, +r[6]) - Date.UTC(+r[1], +r[2] - 1, +r[3])) / 864e5 / 30.44) : (+r[4] - +r[1]) * 12 + (+r[5] - +r[2]) + 1; if (n >= 1) return 'm' + Math.min(36, n); }
     let m = /(\d{4})\s*년\s*(\d{1,2})\s*월/.exec(s); if (m && +m[2] >= 1 && +m[2] <= 12) return 'ym' + m[1] + String(+m[2]).padStart(2, '0');
     m = /(\d{1,2})\s*개월/.exec(s); if (m && +m[1] >= 1) return 'm' + Math.min(36, +m[1]);
     if (/재작년/.test(s)) return 'lly';
