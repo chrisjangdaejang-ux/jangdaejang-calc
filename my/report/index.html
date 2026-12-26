@@ -30,6 +30,9 @@
 <script src="../../assets/savefb.js?v=1"></script>
 <script src="../../assets/mine-core.js?v=29"></script>
 <script src="../../assets/report-core.js?v=7"></script>
+<script src="../../assets/nm-tidy.js?v=2"></script>
+<script src="../../assets/trade-list.js?v=11"></script>
+<script src="../../assets/price-sheet.js?v=38"></script>
 <script src="../../assets/alerts-core.js?v=5"></script>
 <script src="../../assets/watch-core.js?v=2"></script>
 <script src="../../assets/amem.js?v=6"></script>
@@ -200,10 +203,10 @@ function cardHtml(c, it){
   const L = RC.lines(c, gname(c.p.code)), by = {}; L.forEach(l => { by[l.k] = l; });
   const loc = [gname(c.p.code), c.p.dong, c.p.band, c.price && c.price.ar ? `전용 ${c.price.ar}㎡` : ''].filter(Boolean).join(' · ');
   const k = [];
-  k.push(`<div><small>최근 시세</small><b>${c.price ? esc(RC.won(c.price.v)) : '-'}</b>${c.price ? chg(c.price.v, c.price.v0, '원') : '<i>최근 3개월 거래가 없어요</i>'}</div>`);
+  k.push(`<div id="rcPrice"><small>최근 시세</small><b>${c.price ? esc(RC.won(c.price.v)) : '-'}</b>${c.price ? chg(c.price.v, c.price.v0, '원') : '<i>최근 3개월 거래가 없어요</i>'}</div>`);
   k.push(`<div><small>동네 순위</small><b>${c.rank ? `${c.rank.r}위 <em>/ ${c.rank.n}곳</em>` : '-'}</b>${c.rank ? chg(c.rank.r, c.rank.r0, '위', 'low') : '<i>같은 동 비교 단지가 적어요</i>'}</div>`);
   k.push(`<div><small>미래가치 점수</small><b>${c.fv ? `${c.fv.v}점` : '-'}</b>${c.fv ? chg(c.fv.v, c.fv.v0, '점') : '<i>점수 자료가 없어요</i>'}</div>`);
-  k.push(`<div class="${c.jr && c.jr.line ? 'warn' : ''}"><small>전세가율</small><b>${c.jr ? Number(c.jr.v).toFixed(1) + '%' : '-'}</b>${c.jr ? (c.jr.line ? `<i class="up">${c.jr.line}%를 넘었어요</i>` : chg(Math.round(c.jr.v * 10) / 10, c.jr.v0 == null ? null : Math.round(c.jr.v0 * 10) / 10, '%p')) : '<i>전세 자료가 없어요</i>'}</div>`);
+  k.push(`<div id="rcJr" class="${c.jr && c.jr.line ? 'warn' : ''}"><small>전세가율</small><b>${c.jr ? Number(c.jr.v).toFixed(1) + '%' : '-'}</b>${c.jr ? (c.jr.line ? `<i class="up">${c.jr.line}%를 넘었어요</i>` : chg(Math.round(c.jr.v * 10) / 10, c.jr.v0 == null ? null : Math.round(c.jr.v0 * 10) / 10, '%p')) : '<i>전세 자료가 없어요</i>'}</div>`);
   const trades = c.trades.length ? `<ul>${c.trades.map(t => `<li><span>${esc(RC.md(t.dt))} 계약 · ${t.f != null ? esc(t.f) + '층' : '층 정보 없음'}${t.hi ? '<span class="tg hi">신고가</span>' : ''}${t.x ? '<span class="tg x">직거래</span>' : ''}</span><b>${esc(RC.won(t.p))}</b></li>`).join('')}</ul>` : '<p class="s">최근 3년 거래가 없어요.</p>';
   const nr = c.near, near = nr ? `<div class="rw"><h3>${esc(by.near.h)}</h3><p>${esc(by.near.t)}</p>${nr.list.length ? `<ul>${nr.list.slice(0, 5).map(r => `<li><span>${esc(r.apt)} ${esc(r.band)} · ${esc(RC.md(r.dt))} ${r.f != null ? esc(r.f) + '층' : ''}${r.hi ? '<span class="tg hi">신고가</span>' : ''}</span><b>${esc(RC.won(r.p))}</b></li>`).join('')}</ul>` : ''}<p class="s">${esc(nr.mode === 'new' ? '공개 자료에 처음 보인 거래예요.' : '지금까지 신고된 것만 세었어요(신고는 계약 뒤 30일 안에 해요).')}</p></div>` : '';
   return `<article class="rc" id="rcard">
@@ -337,6 +340,18 @@ function drawSide(c, it){
 }
 
 /* ---------- 그리기 ---------- */
+/* 최근 시세·전세가율 = 내 집·지도 카드·내 비서와 같은 함수(price-sheet bandRecent·jrCalc — 시·군·구 공개 자료 마지막 계약일부터 3개월, 대표 원칙 12/26).
+   지난주 대비 변화(엔진 주간 값)는 기준이 달라 같은 칸에 섞지 않고, 계산 기간을 대신 적음 */
+function fillSame(it){
+  const P = window.JDJ_PRICE; if (!P || !P.unitStats) return;
+  P.unitStats(it.p).then(v => {
+    if (!v || CUR !== it) return;
+    const pe = $('rcPrice'), je = $('rcJr');
+    if (pe && v.r3 && v.r3.n > 0 && v.r3.med > 0) pe.innerHTML = `<small>최근 시세</small><b>${esc(RC.won(v.r3.med))}</b><i>최근 3개월(${esc(P.rangeTxt(v.r3.from, v.r3.to))} 계약) ${v.r3.n}건 가운데값</i>`;
+    if (je && v.jr) { const pct = Math.round(v.jr.r * 100), L = [90, 80].find(x => pct >= x) || 0; je.className = L ? 'warn' : '';
+      je.innerHTML = `<small>전세가율</small><b>${pct}%</b>${L ? `<i class="up">${L}%를 넘었어요</i>` : `<i>${v.jr.months === 3 ? '최근 3개월' : '최근 1년'} ${esc(P.rangeTxt(v.jr.from, v.jr.to))} · 전세 ${v.jr.nj}건·매매 ${v.jr.ns}건</i>`}`; }
+  });
+}
 async function show(it){
   CUR = it;
   document.querySelectorAll('#pick button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === pid(it.p) ? 'true' : 'false'));
@@ -348,6 +363,7 @@ async function show(it){
     $('acts').hidden = true; $('side').innerHTML = ''; return;
   }
   $('card').innerHTML = cardHtml(c, it);
+  fillSame(it);
   drawActs(it.p);
   if (it.mine && recordNet(c)) meSave();
   drawSide(c, it);
