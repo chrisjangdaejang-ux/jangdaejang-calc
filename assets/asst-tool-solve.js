@@ -99,8 +99,8 @@
     if (!r || r.err) return { ok: false, why: 'fail', tool: group };
     if (r.need && r.need.length) return { ok: false, why: 'need', need: r.need.slice(0, 3), ask: { key: r.need[0], t: qOf(r.need[0]) } };
     const nums = (r.nums || []).map(n => ({ k: n.k, v: n.v, s: n.s || '' }));
-    if (jr) { const i = nums.findIndex(n => /^전세가율/.test(n.k) && /확인\s*필요/.test(n.v + n.k)); if (i >= 0) nums.splice(i, 1); nums.unshift({ k: jr.k, v: jr.v, s: jr.s }); if (/판단하지 못했/.test(String(r.head || ''))) r.head = `전세가율 ${jr.v}(말씀하신 매매가 기준) — ${jr.lv}${jr.pct >= 90 ? '예요. 보증금을 돌려받지 못할 위험이 커요' : '예요'}`; }
-    return { ok: true, value: { calc, head: r.head, nums, ex: r.ex || '', steps: (r.steps || r.todo || []).slice ? (r.steps || r.todo || []).slice(0, 6) : [] },
+    /* 화면 계산(nums·head)은 그대로 두고(고민 해결 화면과 같은 답 — tool-screen-equiv), 말씀하신 값 기준 전세가율은 따로 칸에 */
+    return { ok: true, value: Object.assign(jr ? { jeonse_ratio: { pct: jr.pct, level: jr.lv, say: `${jr.k}: ${jr.v} (${jr.s})` }, use: '답 첫머리에 jeonse_ratio(말씀하신 매매가 기준 전세가율)를 먼저 말하세요' } : {}, { calc, head: r.head, nums, ex: r.ex || '', steps: (r.steps || r.todo || []).slice ? (r.steps || r.todo || []).slice(0, 6) : [] }),
       basis: [r.head].concat(nums.slice(0, 5).map(n => `${n.k}: ${n.v}${n.s ? ` (${n.s})` : ''}`)), asOf: r.asOf || (E2 && E2.today ? `계산일 ${E2.today}` : ''),
       assume: filled.map(k => `${qOf(k)} → 화면 기본값 '${SLOT[k].def}'로 계산했어요`).concat(r.note ? [r.note] : []),
       src: (r.src || []).map(k => typeof k === 'string' ? { t: (D && D.src && D.src[k] && (D.src[k].t || D.src[k].nm)) || k, url: (D && D.src && D.src[k] && D.src[k].url) || '' } : k), screen: `solve/?q=${C.id}` };
