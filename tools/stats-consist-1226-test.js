@@ -58,6 +58,12 @@ const CIDX = { src: { job: '통계청 지역별고용조사 시군구 근무지 
   check('⑤ \'강남구 가게 몇 개\' → 상권', (top('강남구 가게 몇 개') || {}).id === 'commmkt');
   check('⑤ \'음식점 인허가\'는 그대로 음식점', (top('음식점 인허가') || {}).id === 'food');
   check('⑤ AI 도구 설명: 상권 도구가 가게 수·취업자를, 공급 도구가 인허가·착공을 안내', /가게 수/.test(T.TOOLS.comm_market.d) && /인허가/.test(T.TOOLS.supply_info.d) && /셋 다 비우면 최근 공고/.test(T.TOOLS.cy_special.d) && /stores/.test(T.TOOLS.comm_market.d));
+  /* ⑥ 2회차: 이름이 같은 구(강서구) → 후보를 붙여 되묻기(화면은 44건인데 AI 는 '확인하지 못했어요') */
+  const E6 = { sggList: [{ code: '11500', name: '강서구', sido: '서울특별시', short: '서울' }, { code: '26440', name: '강서구', sido: '부산광역시', short: '부산' }, { code: '11680', name: '강남구', sido: '서울특별시', short: '서울' }], G: { extract: () => null } };
+  const am = await T.TOOLS.region_stats.run({ topic: 'jacc', region: '강서구' }, E6);
+  check('⑥ 같은 이름 구: 서울·부산 강서구 후보로 되묻기', am.why === 'need' && am.ask && am.ask.opts.join() === '서울 강서구,부산 강서구', am);
+  check('⑥ 하나뿐인 이름은 후보 없이(지어내지 않음)', !(await T.TOOLS.region_stats.run({ topic: 'jacc', region: '없는구' }, E6)).ask);
+  check('⑦ 공급 도구 설명에 미분양 많은 구', /미분양 많은 구/.test(T.TOOLS.supply_info.d));
   console.log(`stats-consist-1226: ${pass} 통과 · ${fail} 실패`);
   process.exit(fail ? 1 : 0);
 })();
