@@ -67,7 +67,7 @@
       const LD = LD_(E); if (!LD || !LD.pickStats) return { ok: false, why: 'nodata' };
       const emds = Object.keys(doc.e || {}), emd = emds.find(x => x === dong) || emds.find(x => dong && (x.indexOf(dong) === 0 || dong.indexOf(x) === 0)) || '';
       if (!emd) return { ok: false, why: 'need', need: ['dong'], ask: { key: 'dong', t: '어느 읍·면·동 땅인가요?', why: '이걸 여쭤보는 이유: 같은 읍·면·동 같은 지목 거래와 견줘요(번지는 없어도 돼요)' } };
-      if (!(a.area > 0)) return { ok: false, why: 'need', need: ['area'], ask: { key: 'area', t: '땅 면적(㎡ 또는 평)은 얼마인가요?', why: '이걸 여쭤보는 이유: 3.3㎡당 가격으로 견줘요' } };
+      if (!(a.area > 0)) return { ok: false, why: 'need', need: ['area'], ask: { key: 'area', t: '땅 면적(㎡ 또는 평)은 얼마인가요?', why: '이걸 여쭤보는 이유: 3.3면적당(3.3㎡당) 가격으로 견줘요' } };
       const pj = Object.assign({}, doc.pj || {}, (doc.e[emd] && doc.e[emd].pj) || {}), ks = Object.keys(pj), jw = String(a.jimok || '').replace(/지$/, '');
       const jm = ks.find(k => k === String(a.jimok || '')) || ks.find(k => k === jw) || (/대지|^대$/.test(String(a.jimok || '')) && ks.includes('대') ? '대' : '') || ks.sort((x, y) => ((pj[y] || [0])[0]) - ((pj[x] || [0])[0]))[0];
       const per = a.price * 10000 / a.area, ps = LD.pickStats(doc, emd, jm), cmp = LD.compare(ps.st, per);
@@ -80,7 +80,7 @@
     }
     if (kind === 'comm') {
       const CB = CB_(E), k = a.ctype === 'bldg' ? 'g' : 'c';
-      if (!(a.area > 0)) return { ok: false, why: 'need', need: ['area'], ask: { key: 'area', t: k === 'g' ? '대지면적(㎡)은 얼마인가요?' : '전용면적(㎡)은 얼마인가요?', why: '이걸 여쭤보는 이유: ㎡당 가격으로 견줘요' } };
+      if (!(a.area > 0)) return { ok: false, why: 'need', need: ['area'], ask: { key: 'area', t: k === 'g' ? '대지면적(㎡)은 얼마인가요?' : '전용면적(㎡)은 얼마인가요?', why: '이걸 여쭤보는 이유: 면적당(3.3㎡당) 가격으로 견줘요' } };
       const list = CB ? CB.buildings(doc, R.code) : [], hit = k === 'c' && a.name && CB ? CB.find(list, `${dong ? dong + ' ' : ''}${a.name}`) : [], b = hit[0] || null;
       const dn = b ? b.dong : (doc.dong || []).map(x => x[0]).find(x => x === dong) || '';
       const C = CK.commEval({ doc, k, dn, to: String(doc.to || ''), area: a.area, price: a.price, unit: b ? b.u : null });
