@@ -22,11 +22,15 @@ check('1주택자 2027.1.1부터 수도권 70%·지방 80% (2026.12.31은 80%·9
 check('무주택은 2027년에도 80%', row({ deposit: 30000, date: '2027-03-01' }, 'hug').guar === 0.8);
 check('보증금액 = 한도 × 보증비율', (r => r.guarAmt === Math.floor(r.limit * r.guar))(row({ deposit: 45000 }, 'hug')));
 /* HF·SGI */
-check('HF 무주택 4억·1주택 2억, 확인 필요 표시', row({ deposit: 60000 }, 'hf').limit === 40000 && row({ deposit: 60000, houses: 1 }, 'hf').limit === 20000 && row({ deposit: 60000 }, 'hf').state === '확인 필요');
-check('SGI 무주택 5억·1주택 3억(보증금 80% 이내), 수도권 7억 넘어도 계산', row({ deposit: 80000 }, 'sgi').limit === 50000 && row({ deposit: 80000, houses: 1 }, 'sgi').limit === 30000 && row({ deposit: 80000 }, 'sgi').ok && !row({ deposit: 80000 }, 'hug').ok);
+/* HF·SGI: 공식 원문 확인 전 — 금액을 밖으로 내지 않음(SHOW 설정 한 곳), 계산은 _calc 에 남김 */
+check('HF·SGI 표시 꺼짐: 금액·이유 없이 공식 기준 확인 중 + 공식 누리집', ['hf', 'sgi'].every(k => (r => r.pending && r.limit === null && r.ok === null && !r.parts.length && /공식 기준 확인 중/.test(r.msg) && /^https:\/\/www\.(hf\.go\.kr|sgic\.co\.kr)/.test(r.official.url))(row({ deposit: 60000 }, k))));
+check('HF 계산 값은 남아 있음(무주택 4억·1주택 2억)', row({ deposit: 60000 }, 'hf')._calc.limit === 40000 && row({ deposit: 60000, houses: 1 }, 'hf')._calc.limit === 20000);
+check('SGI 계산 값은 남아 있음(5억·1주택 3억)', row({ deposit: 80000 }, 'sgi')._calc.limit === 50000 && row({ deposit: 80000, houses: 1 }, 'sgi')._calc.limit === 30000);
+check('밖으로 나가는 출처에 HF·SGI 2차 자료 숫자가 없음', !Object.values(J.compare({ deposit: 30000 }).SRC).some(x => /4억|5억/.test(x.title)));
+check('설정 한 곳(SHOW)으로 켜면 금액이 보임', (() => { J.SHOW.hf = true; const r = row({ deposit: 60000 }, 'hf'); J.SHOW.hf = false; return r.limit === 40000 && !r.pending; })());
 /* 공통 안내 */
 const c1 = J.compare({ deposit: 30000, houses: 1, date: '2027-02-01' });
 check('1주택 수도권: 이자 DSR 반영·2027 비거주 1주택 제한 안내', c1.common.some(x => /DSR/.test(x.t)) && c1.common.some(x => /비거주 1주택자/.test(x.t)));
 check('모든 결과에 은행 심사로 확정 안내', J.compare({ deposit: 30000 }).common.some(x => /심사/.test(x.t)));
-check('가장 큰 한도 기관(best): 보증금 8억 수도권 무주택 → SGI', J.compare({ deposit: 80000 }).best === 'sgi');
+check('가장 큰 한도 기관(best)은 보이는 기관만: 보증금 5억 → HUG, 8억(HUG 상한 초과) → 없음', J.compare({ deposit: 50000 }).best === 'hug' && J.compare({ deposit: 80000 }).best === null);
 console.log(`jeonse-guar-test: ${pass} 통과, ${fail} 실패`); process.exitCode = fail ? 1 : 0;

@@ -7,11 +7,11 @@ const E = { today: '2026-12-26', ADJ: { isAdjusted: () => true } };
 const CASES = [{ deposit: 50000, code: '11680' }, { deposit: 60000, code: '11680', houses: 1, income: 5000, rate: 4.5 }, { deposit: 40000, code: '26350', income: 4000, age: 30 }, { deposit: 80000, code: '11680' }, { deposit: 30000, code: '11680', houses: 2 }];
 for (const a of CASES) {
   const t = X.run(a, E), r = J.compare({ deposit: a.deposit, region: /^(11|28|41)/.test(a.code) ? 'metro' : 'local', reg: true, houses: a.houses || 0, income: a.income, age: a.age, rate: a.rate, date: E.today });
-  check('도구 = 공용 함수 ' + JSON.stringify(a), t.ok && t.value.rows.every((x, i) => x.limit === r.rows[i].limit && x.ok === r.rows[i].ok && x.guar === r.rows[i].guar), [t.value && t.value.rows.map(x => x.limit), r.rows.map(x => x.limit)]);
+  check('도구 = 공용 함수 ' + JSON.stringify(a), t.ok && t.value.rows.every((x, i) => r.rows[i].pending ? x.pending && x.limit === undefined : x.limit === r.rows[i].limit && x.ok === r.rows[i].ok && x.guar === r.rows[i].guar), [t.value && t.value.rows.map(x => x.limit), r.rows.map(x => x.limit)]);
 }
 check('보증금 없으면 되물음', X.run({ code: '11680' }, E).why === 'need');
 check('지역 없으면 되물음', X.run({ deposit: 30000 }, E).why === 'need');
-check('계산표에 HF·SGI 확인 필요 표시', X.run({ deposit: 50000, code: '11680' }, E).value.calcView.rows.filter(x => /확인 필요/.test(x.label)).length === 2);
+check('계산표: HF·SGI는 금액 없이 공식 기준 확인 중 + 누리집', (v => v.calcView.rows.filter(x => x.value === '공식 기준 확인 중' && /https:/.test(x.note)).length === 2 && !/(4억|5억|3억)/.test(JSON.stringify(v.calcView.rows.slice(1))) && !/(4억|5억|3억)/.test(JSON.stringify(X.run({ deposit: 50000, code: '11680' }, E).basis.slice(1))))(X.run({ deposit: 50000, code: '11680' }, E).value));
 check('도구 설명 600자 안', X.DEFS.jeonse_loan.d.length <= 600);
 let pw = null; try { pw = require('playwright'); } catch (e) {}
 if (!pw) { console.log(`jeonse-guar-tool: ${pass}개 통과, ${fail}개 실패(화면 건너뜀)`); process.exit(fail ? 1 : 0); }
@@ -28,7 +28,9 @@ srv.listen(0, '127.0.0.1', async () => {
       await p.goto(`http://127.0.0.1:${srv.address().port}/jangdaejang-calc/jeonse/`, { waitUntil: 'load' }); await p.waitForTimeout(500);
       await p.fill('#jgDep', '60000'); await p.selectOption('#jgReg', 'metroreg'); await p.selectOption('#jgHouses', '1'); await p.fill('#jgInc', '5000'); await p.fill('#jgRate', '4.5'); await p.fill('#jgDate', '2026-12-26'); await p.dispatchEvent('#jgRate', 'input'); await p.waitForTimeout(200);
       const cells = await p.$$eval('#jgOut tbody tr td:nth-child(2) b', bs => bs.map(b => b.textContent.replace(/[\u2060\u00a0]/g, m => m === '\u00a0' ? ' ' : '')));
-      const t = X.run({ deposit: 60000, code: '11680', houses: 1, income: 5000, rate: 4.5 }, E), want = t.value.rows.map(r => r.ok ? J.man(r.limit) : '어려워요');
+      const shownTxt = await p.innerText('#jgSec');
+      check(`${W}px 화면에 HF·SGI 금액(4억·5억·3억 등) 없음 · 공식 기준 확인 중 2곳`, (shownTxt.match(/공식 기준 확인 중/g) || []).length === 2 && !/(무주택 4억|최대 5억|1주택 3억)/.test(shownTxt));
+      const t = X.run({ deposit: 60000, code: '11680', houses: 1, income: 5000, rate: 4.5 }, E), want = t.value.rows.map(r => r.pending ? '공식 기준 확인 중' : r.ok ? J.man(r.limit) : '어려워요');
       check(`${W}px 화면 표 한도 = 도구(${want.join(', ')})`, JSON.stringify(cells) === JSON.stringify(want), cells);
       check(`${W}px 가로 넘침 없음`, (await p.evaluate(() => document.documentElement.scrollWidth)) <= W);
       check(`${W}px 스크립트 오류 없음`, !errs.length, errs);

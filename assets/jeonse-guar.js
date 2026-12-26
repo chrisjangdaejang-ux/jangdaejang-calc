@@ -11,9 +11,15 @@
     fsc250627: { org: '금융위원회', title: '가계부채 관리 강화 방안 — 전세대출 보증비율 수도권·규제지역 90%→80%(주금공·HUG·SGI, 2025.7.21)', pub: '2025-06-27', url: 'https://www.fsc.go.kr/edu/news/84845' },
     fsc251015: { org: '금융위원회', title: '대출수요 관리 방안 — 1주택자 수도권·규제지역 전세대출 이자 DSR 반영(2025.10.29)', pub: '2025-10-15', url: 'https://www.fsc.go.kr/no010101/85432' },
     fsc260813: { org: '금융위원회', title: '부동산 시장 안정을 위한 금융 종합대책 ② — 1주택자 전세대출 보증비율 수도권·규제지역 70%, 그 외 80%(2027.1.1)', pub: '2026-08-13', url: 'https://fsc.go.kr/no040000?cnId=3374' },
-    hfNews: { org: '언론(공사 발표 인용)', title: 'HF 전세자금보증 한도 2억→4억(무주택, 2022.10.11) · 보증 대상 보증금 수도권 7억·지방 5억(2022.1.1)', pub: '2022-10-07', url: 'https://www.kpinews.kr/newsView/179549005215994', note: '한국주택금융공사 누리집(hf.go.kr)이 이 작업 환경에서 열리지 않아 원문 대조 전 — 확인 필요' },
-    sgiNews: { org: '2차 정리 글', title: 'SGI서울보증 전세자금대출 보증 — 최대 5억(1주택 3억)', checked: '2026-12-26', url: 'https://www.xn--vj4b13a.com/real-estate/jeonse-loan-hug-sgi-guide/', note: 'SGI서울보증 누리집(sgic.co.kr)이 이 작업 환경에서 열리지 않아 원문 대조 전 — 확인 필요' }
+    hfNews: { pendingOf: 'hf', org: '언론(공사 발표 인용)', title: 'HF 전세자금보증 한도 2억→4억(무주택, 2022.10.11) · 보증 대상 보증금 수도권 7억·지방 5억(2022.1.1)', pub: '2022-10-07', url: 'https://www.kpinews.kr/newsView/179549005215994', note: '한국주택금융공사 누리집(hf.go.kr)이 이 작업 환경에서 열리지 않아 원문 대조 전 — 확인 필요' },
+    sgiNews: { pendingOf: 'sgi', org: '2차 정리 글', title: 'SGI서울보증 전세자금대출 보증 — 최대 5억(1주택 3억)', checked: '2026-12-26', url: 'https://www.xn--vj4b13a.com/real-estate/jeonse-loan-hug-sgi-guide/', note: 'SGI서울보증 누리집(sgic.co.kr)이 이 작업 환경에서 열리지 않아 원문 대조 전 — 확인 필요' }
   };
+  /* 화면·AI 에 금액을 보여 줄지(설정 한 곳): 공식 원문을 확인한 기관만 true. HF·SGI 는 원문 대조 전이라 계산은 그대로 하되 금액은 숨기고
+     '공식 기준 확인 중' + 공식 누리집 링크만(메인 12/26 — 고객에게 확인 안 된 숫자를 보여 주지 않음). 원문 확인 뒤 true 로 바꾸고 state 를 '확정'으로 */
+  var SHOW = { hug: true, hf: false, sgi: false };
+  var OFFICIAL = { hug: { t: '주택도시보증공사 전세안심보증 안내', url: 'https://www.khug.or.kr/hug/web/ig/dl/igdl000001.jsp' },
+    hf: { t: '한국주택금융공사 전세자금보증 안내', url: 'https://www.hf.go.kr/ko/sub02/sub02_01_01.do', ask: '은행·한국주택금융공사에 문의' },
+    sgi: { t: 'SGI서울보증 누리집', url: 'https://www.sgic.co.kr/', ask: '은행·서울보증에 문의' } };
   var M = 10000;   // 1억(만원)
   /** 보증비율(보증기관이 대출금의 몇 %를 보증하는지): 수도권·규제지역 80%, 그 외 90%(2025.7.21~) / 1주택자는 2027.1.1부터 70%·80% */
   function guarRatio(o) {
@@ -81,12 +87,19 @@
       r.limit = r.ok ? Math.min.apply(null, r.parts.map(function (x) { return x.v; })) : null;
       if (r.limit != null) { r.limit = Math.floor(r.limit); r.binding = r.parts.filter(function (x) { return Math.floor(x.v) === r.limit; })[0].k; r.guarAmt = Math.floor(r.limit * G.v); }
       if (!(D > 0)) r.reasons.push('보증금을 넣어 주세요.');
+      r.official = OFFICIAL[r.key];
+      if (!SHOW[r.key]) {   // 계산 값은 _calc 에만(시험·원문 대조용), 밖으로는 숫자 없이
+        r._calc = { ok: r.ok, limit: r.limit, guarAmt: r.guarAmt, parts: r.parts, reasons: r.reasons, notes: r.notes, binding: r.binding };
+        r.pending = true; r.ok = null; r.limit = null; r.guarAmt = null; r.binding = ''; r.parts = []; r.reasons = []; r.notes = []; r.src = [];
+        r.msg = '공식 기준 확인 중 — ' + OFFICIAL[r.key].ask;
+      }
       rows.push(r);
     }
-    var best = rows.filter(function (r) { return r.ok; }).sort(function (a, b) { return b.limit - a.limit; })[0] || null;
-    return { asOf: ASOF, input: { deposit: D, region: o.region, reg: !!o.reg, income: inc, houses: o.houses, age: age, newlywed: !!o.newlywed, rate: rate, rateAssumed: !(o.rate > 0), date: o.date }, rows: rows, best: best ? best.key : null, common: common, SRC: SRC };
+    var best = rows.filter(function (r) { return r.ok && !r.pending; }).sort(function (a, b) { return b.limit - a.limit; })[0] || null;
+    var srcShown = {}; Object.keys(SRC).forEach(function (k) { if (!SRC[k].pendingOf || SHOW[SRC[k].pendingOf]) srcShown[k] = SRC[k]; });
+    return { asOf: ASOF, input: { deposit: D, region: o.region, reg: !!o.reg, income: inc, houses: o.houses, age: age, newlywed: !!o.newlywed, rate: rate, rateAssumed: !(o.rate > 0), date: o.date }, rows: rows, best: best ? best.key : null, common: common, SRC: srcShown, OFFICIAL: OFFICIAL };
   }
-  var API = { compare: compare, guarRatio: guarRatio, SRC: SRC, ASOF: ASOF, man: man };
+  var API = { compare: compare, guarRatio: guarRatio, SRC: SRC, ASOF: ASOF, man: man, SHOW: SHOW, OFFICIAL: OFFICIAL };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_JGUAR = API;
 })(typeof window !== 'undefined' ? window : globalThis);
