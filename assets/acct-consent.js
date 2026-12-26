@@ -56,7 +56,7 @@
 <div class="jdj-cs-det" id="jdjCsD_${x.k}" hidden>${x.d}</div></li>`;
     return `<div class="jdj-cs" role="group" aria-labelledby="jdjCsT">
 <h2 id="jdjCsT">${o.nick ? o.nick + ' 님, ' : ''}집예보에 오신 것을 환영해요!</h2>
-<p class="jdj-cs-sub">${sheet ? '집예보 약관 동의 화면이 새로 바뀌었어요. 한 번만 다시 확인해 주세요.' : '집예보 이용에 필요한 약관에 동의해 주세요.'}</p>
+<p class="jdj-cs-sub">${o.renew ? '약관 동의 화면이 새로 바뀌었어요. 한 번만 다시 확인해 주세요.' : '집예보 이용에 필요한 약관에 동의해 주세요.'}</p>
 <label class="jdj-cs-all"><input type="checkbox" data-ck="all"><span class="jdj-cs-box" aria-hidden="true"></span><span class="jdj-cs-tx"><b>전체 동의</b><small>필수 및 선택 항목에 모두 동의합니다.</small></span></label>
 <ul class="jdj-cs-list">${ITEMS.map(it).join('')}</ul>
 <p class="jdj-cs-note">선택 항목에 동의하지 않아도 집예보를 이용할 수 있어요.</p>
@@ -134,7 +134,7 @@ ${sheet ? '<button type="button" class="jdj-cs-later" data-cs="later">나중에 
     return Y.needsConsent().then(need => {
       if (!need || document.getElementById('jdjCsSheet')) return false;
       const w = document.createElement('div'); w.id = 'jdjCsSheet'; w.className = 'jdj-cs-sheet'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'false'); w.setAttribute('aria-labelledby', 'jdjCsT');
-      document.body.appendChild(w); mount(w, Object.assign({ mode: 'sheet', pre: prev() }, o), w); return true;
+      const pre = prev(); document.body.appendChild(w); mount(w, Object.assign({ mode: 'sheet', pre, renew: Object.keys(pre).length > 0 }, o), w); return true;
     }).catch(() => false);
   }
   const API = { VER: 'v2', ITEMS, OPT, html, choice, reqOk, screen, sheetIfNeeded };
