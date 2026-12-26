@@ -45,4 +45,5 @@ for r in rows:
   L.append('<table><tr><th width="50%">집예보 v2</th><th width="50%">ChatGPT</th></tr><tr><td valign="top">\n\n' + r['a'][:2200].replace('\n', '<br>') + '\n\n</td><td valign="top">\n\n' + (G.get(k) or '(#612 에 [GPT-CMP ' + k + '] 칸으로 붙여 주세요)')[:2200].replace('\n', '<br>') + '\n\n</td></tr></table>\n')
   d = r.get('dq') or {}
   if d.get('why'): L.append('- 집예보 대화 품질 부족: ' + '; '.join(d['why']) + '\n')
-open(OUT, 'w').write('\n'.join(L) + '\n'); print(OUT, len(rows), '턴 · ChatGPT 답', sum(1 for r in rows if G.get(f"{r['id']}-{r['turn']}")), '· 평균 점수 v2', avg(S['v2']), '· ChatGPT', avg(S['gpt']))
+from mask import mask
+open(OUT, 'w').write(mask('\n'.join(L) + '\n')); print(OUT, len(rows), '턴 · ChatGPT 답', sum(1 for r in rows if G.get(f"{r['id']}-{r['turn']}")), '· 평균 점수 v2', avg(S['v2']), '· ChatGPT', avg(S['gpt']))

@@ -1,7 +1,19 @@
 import asyncio, json, sys, time, re
 from playwright.async_api import async_playwright
 UA='Mozilla/5.0 (Linux; Android 14; SM-S921N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
-CASES=json.load(open(sys.argv[1])); OUTF=sys.argv[2]; PAR=int(sys.argv[3]) if len(sys.argv)>3 else 4
+CASES=json.load(open(sys.argv[1])); OUTF=sys.argv[2]
+import os as _os
+# 원문(답·서버 응답)은 실제 지번이 섞이니 저장소 안에 쓰지 않아요 — 저장소 안 경로면 V2EVAL_OUT(기본 ~/v2eval-out)으로 옮겨 씀
+def _inrepo(p):
+  d=_os.path.dirname(_os.path.abspath(p))
+  while d and d!='/':
+    if _os.path.exists(_os.path.join(d,'.git')): return True
+    d=_os.path.dirname(d)
+  return False
+if _inrepo(OUTF):
+  _od=_os.environ.get('V2EVAL_OUT',_os.path.expanduser('~/v2eval-out')); _os.makedirs(_od,exist_ok=True)
+  OUTF=_os.path.join(_od,_os.path.basename(OUTF)); print('원문은 저장소 밖에 저장:',OUTF,flush=True)
+PAR=int(sys.argv[3]) if len(sys.argv)>3 else 4
 ONLY=set(sys.argv[4].split(',')) if len(sys.argv)>4 and sys.argv[4] else None
 import os
 V=os.environ.get('V2','1')

@@ -11,14 +11,15 @@
 #  DQ8 숫자근거  — 숫자는 도구 원문에만 근거(judge2 '근거있는숫자' 그대로)
 import re
 OPEN = re.compile(r'순위|추천|어디|어느\s*(동|지역|단지|곳|쪽)|좋은\s*(곳|동|단지|데|지역)|유망|골라|TOP|탑\s*\d|베스트|투자하면|투자\s*가치|투자할\s*만|괜찮을까|괜찮은\s*(곳|데)|살\s*만한|할\s*만한|갭\s*투자|지금\s*(사도|해도)|비교해')
-CRIT = re.compile(r'(어떤|무슨)\s*기준|기준(을|은|으로)?\s*(정하|제안|골라|잡|세워)|기준으로\s*(골랐|정리했|뽑았|비교했|순위|봤|찾았|추렸)|순위\s*기준|(별도|따로|특별한)\s*(기준|조건|말씀)[^.\n]{0,20}(없|않)|말씀(하지|이)\s*않으셔서|(가정|전제)(했|하고|해서|하면)|기본값|기본으로|우선\s*[^.\n]{0,24}(기준|으로)\s*(보|정리|골라|찾)|조건(으로|에 맞춰)\s*(찾|골라|정리)|(종합|함께)\s*(보|비교|고려|살펴)|(정해지지|말씀하지|알려\s*주지|정하지)\s*않(아|으셔서)|(골라|추려|뽑아)\s*봤|기준으로\s*삼|살펴[^.\n]{0,20}골라')
+CRIT = re.compile(r'(어떤|무슨)\s*기준|기준(을|은|으로)?\s*(정하|제안|골라|잡|세워)|기준으로\s*(골랐|정리했|뽑았|비교했|순위|봤|찾았|추렸)|순위\s*기준|(별도|따로|특별한)\s*(기준|조건|말씀)[^.\n]{0,20}(없|않)|말씀(하지|이)\s*않으셔서|(가정|전제)(했|하고|해서|하면)|기본값|기본으로|우선\s*[^.\n]{0,24}(기준|으로)\s*(보|정리|골라|찾)|조건(으로|에 맞춰)\s*(찾|골라|정리)|탐색\s*기준|(을|를)\s*대상으로|기준으로\s*(정리|비교|골라)|(종합|함께)\s*(보|비교|고려|살펴)|(정해지지|말씀하지|알려\s*주지|정하지)\s*않(아|으셔서)|(골라|추려|뽑아)\s*봤|기준으로\s*삼|살펴[^.\n]{0,20}골라')
 OPT = re.compile(r'(^|\n)\s*(\d[.)]|[-•·①②③④⑤])\s*\S|(이나|또는|아니면)\s')
 REASON = re.compile(r'역(까지|에서|과)|도보|거래가?\s*(많|적|\d)|가장\s*(낮|높|싸|넓|가까|많)|눈에\s*띄|이라서|라서|여서|이어서|때문|장점|강점|유리|부담|주의|낮아|높아|낮고|높고|가까|넓|저렴|싸고|싸요|비싸|역세권|신축|준공|연식|입지|수요|공실|수익률|상권|교통|학군|개발|정비|호재|규모|차이')
 NAME = re.compile(r'([가-힣]{1,6}(동|읍|면|리|가)\b|[가-힣A-Za-z0-9]{2,}(아파트|오피스텔|빌라|타워|파크|자이|힐스테이트|푸르지오|래미안|아이파크|e편한세상|단지|빌딩|\d단지)|\d+\s*위|첫\s*번째|두\s*번째)')
 DEEP = re.compile(r'눈에\s*띄|1\s*위|첫\s*번째|가장\s*(먼저|눈여겨|추천|유리|싼|저렴|넓|가까)|우선\s*(검토|추천|볼)|눈여겨|상위|대표적으로|특히')
 PURP = re.compile(r'(실거주|직접\s*(살|거주)|투자|임대|수익형|개발형|시세\s*차익|장기\s*보유|단기|신혼|자녀|은퇴|예산|대출|현금|자기\s*자금|무주택|1주택|다주택|월세\s*수익|리모델링|신축)[^.\n]{0,40}(라면|이라면|이면|하신다면|려면|경우|목적|용도|분께|분이라면|에게는?|쪽이라면)|(라면|이라면|경우|목적이면)[^.\n]{0,40}(실거주|투자|임대|수익|개발|예산|대출|현금)')
 LIMIT = re.compile(r'다만|단,|주의|한계|확인(이|해|하|할|된|되)|다를\s*수|달라질\s*수|아니에요|아닙니다|과거\s*(거래|신고)|신고(된|가)\s*(과거|늦)|호가|실사|등기|건축물대장|토지이용계획|은행\s*(심사|감정)|단정|어림|참고(용|로|만|해|하)|가정|반영하지\s*않|빠져|포함하지\s*않|정확한\s*[^.\n]{0,10}(은|는)|될\s*수\s*있|추가될|초과하면|경우로\s*(했|계산)|기준이며|(이면|라면)\s*달라|별도(이|로|예)')
-NEXTQ = re.compile(r'볼까요|드릴까요|해\s*드려요|알려\s*주시면|알려주시면|원하시면|궁금하시면|말씀해\s*주시면|이어서|더\s*(보|좁혀|찾)|다음(으로|에는)|비교해\s*(볼|드릴)|골라\s*주시면|확인해\s*보세요|물어\s*보세요')
+NEXTQ = re.compile(r'볼까요|드릴까요|드릴게요|볼게요|해\s*드려요|알려\s*주시면|알려주시면|원하시면|궁금하시면|말씀해\s*주시면|이어서|더\s*(보|좁혀|찾)|다음(으로|에는)|비교해\s*(볼|드릴)|골라\s*주시면|확인해\s*보세요|물어\s*보세요')
+FOLLOW = re.compile(r'그중|그 중|거기|그거|그 단지|그 건물|\d\s*위(랑|와|하고)|비교해|정리해|다시|말고|만\s*(보여|남겨|골라)|순으로|으로\s*(바꿔|고쳐|정정)|이하만|이상만|도\s*같은\s*기준|는\?$|은\?$|얼마(야|예요)?\??$|매물이야|필요해\??$')
 FEED = {'👍', '👎', '오류·의견', '오류·의견 ›', '다시 시도'}
 PERIOD = re.compile(r'^최근\s*\d+\s*(개월|년)$|기간 보기|^접기$|^더 보기$')
 # 답 끝 바로가기 이름(assets/asst-view.js shortcuts + 도구 링크) — 주제별로 맞는 이름
@@ -66,11 +67,13 @@ def dq(q, a_txt, t=None, asked=False, ground_ok=None, ctxq='', is_list=None, web
   if is_list is None:
     is_list = opn and (bool(re.search(r'순위·대상|후보 \d+곳|\d+곳 · 전체 \d+곳|추천 순|낮은 거래 \d+건|높은 거래 \d+건|높은 동|낮은 동', full)) or len(re.findall(r'(^|\n)\s*\d+[.)]\s', full)) >= 3 or len(re.findall(r'(^|\n)\|?\s*\d+\s*(\||\t)', full)) >= 3)
   if is_list: asked = False   # 목록을 보여 주고 끝에 묻는 답은 되묻기가 아님
+  # 이어 묻기 턴(앞 답을 받아 좁히거나 비교·정리하라는 말)은 기준 제안·목적별 정리를 새로 요구하지 않음(3회차 cases_style_live 판정 한계)
+  follow = bool(ctxq.strip()) and bool(FOLLOW.search(q)) and not re.search(r'추천해|순위\s*알려|어디가\s*좋', q)
   said = bool(re.search(r'\d\s*(억|천|만)|실거주|투자|역\s*가까|학군|신축|넓은|면적|㎡|평형|수익률|순위\s*\d|TOP|\d+\s*(개|곳)', q))   # 사용자가 이번 말에 기준을 줌
   D, why = {}, []
   P = paras(a_txt); first = P[0] if P else ''
   # DQ1 기준
-  if opn:
+  if opn and not follow:
     if asked: D['DQ1기준'] = len(OPT.findall(a_txt)) >= 2 or bool(CRIT.search(a_txt))
     else:
       qm = re.findall(r'\d+(?:\.\d+)?\s*억|실거주|투자|역|학군|신축|넓은', q)
@@ -81,7 +84,8 @@ def dq(q, a_txt, t=None, asked=False, ground_ok=None, ctxq='', is_list=None, web
   if is_list and not asked:
     sents = re.split(r'(?<=[.요다])\s+|\n', a_txt)
     hit = {NAME.search(s).group(0) for s in sents if NAME.search(s) and REASON.search(s)}
-    D['DQ2항목이유'] = len(hit) >= 2
+    rowr = len(re.findall(r'(^|\n)\s*\d+\.\s[^\n]*(현황|확인할 점|장점|주의|이유)', full))   # 후보 행마다 붙은 이유(현황·확인할 점) — 사용자가 보는 표 안 이유도 인정
+    D['DQ2항목이유'] = len(hit) >= 2 or rowr >= 3
     if not D['DQ2항목이유']: why.append(f'후보별 이유 {len(hit)}곳(2곳 이상 필요)')
   else: D['DQ2항목이유'] = None
   # DQ3 핵심·심층
@@ -97,7 +101,7 @@ def dq(q, a_txt, t=None, asked=False, ground_ok=None, ctxq='', is_list=None, web
     if not deep: why.append('상위 후보 심층 설명 없음')
   else: D['DQ3핵심심층'] = None
   # DQ4 목적·상황별
-  if opn and not asked:
+  if opn and not asked and not follow:
     n = len({m.group(0)[:6] for m in PURP.finditer(a_txt)})
     need = 1 if re.search(r'실거주|투자|임대|수익|신혼|자녀|은퇴|직접\s*(살|거주)', q + ' ' + ctxq) else 2
     D['DQ4목적별'] = n >= need
@@ -165,9 +169,9 @@ def cmp_check(a_txt, a_full):
     for s in re.split(r'(?<=[.요다])\s+|\n', a_txt):
       if '가장' not in s or re.search(r'갭|차액|차이|전세가율|역|도보|수익률', s): continue
       pos = s.index('가장'); seg = s[pos:pos + 25]
-      hit = [(s.find(c), k) for k, c in enumerate(core) if c and c in s[:pos + 40]]
+      hit = [(s.rfind(c, 0, pos), k) for k, c in enumerate(core) if c and s.rfind(c, 0, pos) >= 0]
       if not hit: continue
-      k0 = sorted(hit)[-1][1] if len(hit) > 1 else hit[0][1]   # '가장' 바로 앞(가까운) 후보
+      k0 = max(hit)[1]   # '가장' 바로 앞에 나온 후보(3회차: 뒤 후보로 잘못 붙이던 g03 거짓 실패 고침)
       for rx, kind, fn in ADJ:
         if re.search(rx, seg if kind != 'cnt' else s[max(0, pos - 12):pos + 25]):
           c = cols.get(kind)
@@ -266,8 +270,18 @@ def diff_ok(v, sent, nums, a_txt):
 def _moneys_all(t):
   return [v for v in (_won(g) for g in re.findall(r'\d[\d,]*(?:\.\d+)?\s*억(?:\s*\d[\d,]*\s*만)?|\d[\d,]*\s*만', t)) if v]
 # ---- 고정 회귀(cases 의 reg) ----
-def reg_check(rule, a_txt, a_full, chk, dqr):
+def reg_check(rule, a_txt, a_full, chk, dqr, io=None):
   bad = []
+  for x in io or []:
+    m = re.match(r'\{"ok":false,"why":"([a-z_]+)"', x.get('out') or '')
+    if m and m.group(1) in rule.get('no_fail_why', []): bad.append(f"도구 {x.get('name')} 실패({m.group(1)})")
+  if rule.get('need_ok_kind'):   # 그 종류 자료를 쓴 도구가 한 번은 성공해야(중간에 가드가 잘못된 종류를 막는 것은 괜찮음)
+    okk = [x for x in io or [] if (x.get('out') or '').startswith('{"ok":true') and re.search(r'"kind"\s*:\s*"(' + '|'.join(rule['need_ok_kind']) + ')"', str(x.get('args') or ''))]
+    if not okk: bad.append('맞는 종류(' + '/'.join(rule['need_ok_kind']) + ') 도구 성공 0번')
+  for k in rule.get('need_chk', []):
+    if chk.get(k) is False: bad.append(f'{k} 실패')
+  for rx in rule.get('must', []):
+    if not re.search(rx, a_full): bad.append(f'필요한 내용 없음({rx})')
   R = list_rows(a_full); amts = [max(vs) for nm, vs in R if vs]
   if 'min_rows' in rule and len(R) < rule['min_rows']: bad.append(f"후보 {len(R)}곳(<{rule['min_rows']})")
   if 'max_money' in rule and any(x > rule['max_money'] for x in amts): bad.append(f"기본 범위 밖 후보({int(max(amts))}만 > {rule['max_money']}만)")

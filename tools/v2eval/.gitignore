@@ -1,0 +1,14 @@
+# 평가 원문(답·서버 응답·화면 원문)은 실제 지번이 섞여 저장소에 올리지 않아요 — 작업 폴더(V2EVAL_OUT, 기본 ~/v2eval-out)에만
+raw/
+*.json.gz
+*.meta.json
+*_v1.json
+*_v2.json
+scr_*.json
+j[0-9a-z]*v[12].json
+jcmp.json
+jx.json
+jlive.json
+jp0.json
+truth_r*_now.json
+danji.json
