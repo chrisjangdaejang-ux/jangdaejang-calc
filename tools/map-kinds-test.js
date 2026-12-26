@@ -156,7 +156,8 @@ if (dir && fs.existsSync(path.join(dir, 'pmap', 'o'))) {
   for (const f of fs.readdirSync(path.join(dir, 'pmap', 'v')).filter(f => /^\d{5}\.json$/.test(f))) {
     if (!fs.existsSync(path.join(dir, `villa/h/${f}`))) continue;
     const pv = rd(`pmap/v/${f}`), h = rd(`villa/h/${f}`);
-    for (const r of pv.dn) { if (!r[3]) continue; vn++; if (JSON.stringify(K.villaDong(r, pv, f.slice(0, 5)).sum) !== JSON.stringify(V.dongSum(null, h, r[0]))) vbad++; }
+    for (const r of pv.dn) { if (!r[3] || K.prOk(pv.pr)) continue; vn++;   // 새 기간 칸(pr)이 있는 파일은 아래 '마지막 계약일 기준' 시험이 봄
+      if (JSON.stringify(K.villaDong(r, pv, f.slice(0, 5)).sum) !== JSON.stringify(V.dongSum(null, h, r[0]))) vbad++; }
   }
   check(`실제 자료: 빌라 동 요약 ${vn}곳 = villa-core dongSum(다른 곳 ${vbad})`, vbad, 0);
   for (const f of fs.readdirSync(path.join(dir, 'pmap', 'r')).filter(f => /^\d{5}\.json$/.test(f))) {
@@ -181,6 +182,22 @@ if (dir && fs.existsSync(path.join(dir, 'pmap', 'o'))) {
 has('종류 카드 시세 그래프 칸(kgV)과 목록 뒤 그리기', /<div class="mc" id="kgV"><\/div><div id="kdB">/);
 has('종류 그래프: 3개월 가운데값 · 매매 3.3㎡당(단독 대지) · 실제 계약 달 실선/점선', /function kindSeries\(list, deal, kind\)/);
 has('단독·다가구 전월세는 동 요약 면적대별 월별 값으로 대신', /function houseRentChart\(it, deal, el, box, nm\)/);
+
+/* 기간 기준 하나(메인 12/26): 엔진 pmap 새 칸 — 공개 자료 마지막 계약일부터 거꾸로(거래 목록·AI 와 같은 건수), 카드에 실제 날짜 범위 */
+{ const PR = { to: '20261224', f3: '20260925', f12: '20251225' };
+  check('날짜 범위 글자(1년·3개월)', [K.prRange(PR, 'f12'), K.prRange(PR, 'f3')], ['2025.12.25~2026.12.24', '2026.09.25~12.24']);
+  check('pr 모양이 틀리면 안 씀', [K.prOk({ to: '202612' }), K.prOk(null)], [null, null]);
+  const vq = K.villaDong(['가야동', 129, 35.1, [87, 500, 20000, 40, 3], 50, null, null, null, [[88, 510.5, 21000, 41, 4], [20, 520, 22000, 15, 1]]], { to: '202611', pr: PR }, '26230');
+  check('빌라 동: 새 칸이 있으면 1년 = 마지막 계약일 기준 88건(달력 달 87건 대신)', [vq.n, vq.sum.n, vq.sum.price, vq.sum.ppm, vq.sum.nb, vq.pr && vq.pr.to], [88, 88, 21000, 510.5, 41, '20261224']);
+  const v0 = K.villaDong(['나동', 129, 35.1, [3, 500, 20000, 2, 0], 5, null, null, { s: [20250101, 19000, 40] }, [null, null]], { to: '202611', pr: PR }, '26230');
+  check('빌라 동: 새 기준 1년 0건이면 가운데값 없음 → 마지막 거래 참고', [v0.sum, K.valueOf(v0, 's').main, !!K.valueOf(v0, 's').old], [null, '', true]);
+  const vOldDoc = K.villaDong(['다동', 129, 35.1, [3, 500, 20000, 2, 0], 5, null, null, null], { to: '202611' }, '26230');
+  check('빌라 동: 새 칸 없는 예전 파일은 예전 값 그대로', [vOldDoc.sum.n, vOldDoc.pr], [3, null]);
+  const hq = K.houseDong(['라동', 127, 37.5, { t12: 5, p36: 90000 }, [], null, [[6, 88000, 1], [2, 90000, 0]]], { to: '202611', rm: '202401', m0: '202401', pr: PR }, '11111');
+  check('단독 동: 1년 건수 = 새 칸(6건, 달력 달 5건 대신) · pr', [hq.n, hq.q[0][0], hq.pr && hq.pr.f12], [6, 6, '20251225']);
+  const mp = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8');
+  check('카드: 빌라·단독 동 요약에 실제 날짜 범위(최근 1년(…~… 계약))', /최근 1년\$\{it\.pr \? `\(\$\{esc\(K\.prRange\(it\.pr, 'f12'\)\)\} 계약\)` : ''\} 매매 거래가 가운데값/.test(mp) && /최근 1년\(\$\{esc\(K\.prRange\(it\.pr, 'f12'\)\)\} 계약\) \$\{\(\(it\.q && it\.q\[0\] && it\.q\[0\]\[0\]\) \|\| 0\)/.test(mp), true);
+}
 
 const bad = rows.filter(r => !r.ok);
 for (const r of rows) console.log((r.ok ? '통과 ' : '실패 ') + r.name + (r.ok ? '' : ` — 받은 값 ${JSON.stringify(r.got)}, 기대 ${JSON.stringify(r.want)}`));

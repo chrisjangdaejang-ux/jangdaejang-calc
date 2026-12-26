@@ -75,9 +75,12 @@
   /* ---------- 빌라 동(pmap/v/{구}.json) · 단독·다가구 동(pmap/d/{구}.json) ---------- */
   /** 빌라 동 한 줄 → {kind:'v', zone:true, key, name, dong, lat, lng, sum(villa-core dongSum), j:{n, v, at}, w:{n, dep, rent, at}} */
   function villaDong(r, doc, code) {
-    const sum = r[3] ? V().dongSum(null, { ds: { [r[0]]: r[3] } }, r[0]) : null;
+    let sum = r[3] ? V().dongSum(null, { ds: { [r[0]]: r[3] } }, r[0]) : null;
+    /* 기간 기준 하나(메인 12/26): 엔진 새 칸 r[8] = [1년, 3개월] — 공개 자료 마지막 계약일(doc.pr.to)부터 거꾸로, 거래 목록·AI 와 같은 건수. 없으면 예전 달력 달 값(ds) */
+    const pr = prOk(doc.pr), q = pr && Array.isArray(r[8]) ? r[8][0] : undefined;
+    if (q !== undefined) sum = q ? Object.assign({}, sum || {}, { n: q[0], ppm: q[1], price: q[2], nb: q[3], nx: q[4] }) : null;
     return { kind: 'v', zone: true, code, key: 'v|' + code + '|' + r[0], name: r[0] + ' 빌라', dong: r[0], lng: r[1], lat: r[2], nb: r[4] || (sum && sum.nb) || 0,
-      n: (sum && sum.n) || 0, sum, to: doc.to, j: r[5] ? { n: r[5][0], v: r[5][1], at: r[5][2] } : null, w: r[6] ? { n: r[6][0], dep: r[6][1], rent: r[6][2], at: r[6][3] } : null, last: lastOf(r[7]) };
+      n: (sum && sum.n) || 0, sum, to: doc.to, pr: q !== undefined ? pr : null, j: r[5] ? { n: r[5][0], v: r[5][1], at: r[5][2] } : null, w: r[6] ? { n: r[6][0], dep: r[6][1], rent: r[6][2], at: r[6][3] } : null, last: lastOf(r[7]) };
   }
   /** 엔진 마지막 거래 칸 {s:[연월일, 금액, …], j:[연월일, 보증금, …], w:[연월일, 보증금, 월세, …]} → {s:{v, at, d}, j:{v, at, d}, w:{dep, rent, at, d}} (at = 'YYYYMM') */
   function lastOf(o) {
@@ -105,9 +108,19 @@
       const ja = j ? null : lastAny(J, mJ), wda = wd && wr ? null : lastAny(WD, mW), wra = wd && wr ? null : lastAny(WR, mW);
       return { band: x[0], area: x[6], nj: x[1] || 0, nw: x[2] || 0, j, wd: wd && wr ? wd : null, wr: wd && wr ? wr : null, jOld: ja, wOld: wda && wra ? { dep: wda.v, rent: wra.v, at: wra.at > wda.at ? wra.at : wda.at } : null };
     });
-    const e = r[3] || null;
+    const e = r[3] || null, pr = prOk(doc.pr), q = pr && Array.isArray(r[6]) ? r[6] : null;   // q = [1년, 3개월] 각각 [건수, 금액 가운데값, 직거래 수] — 마지막 계약일부터 거꾸로(엔진 period_stats)
+    const t12 = q ? (q[0] ? q[0][0] : 0) : (e && (e.t12 || 0));
     return { kind: 'd', zone: true, code, key: 'd|' + code + '|' + r[0], name: r[0] + ' 단독·다가구', dong: r[0], lng: r[1], lat: r[2], e, to: doc.to, ok: doc.ok, tl: doc.tl || '',
-      n: (e && (e.t12 || 0)) + rent.reduce((a, x) => a + x.nj + x.nw, 0), rent, last: lastOf(r[5]) };
+      n: (t12 || 0) + rent.reduce((a, x) => a + x.nj + x.nw, 0), rent, last: lastOf(r[5]), q, pr: q ? pr : null };
+  }
+
+  /** 엔진 문서 pr = {to, f3, f12}(YYYYMMDD) 모양이 맞으면 그대로 */
+  function prOk(p) { return p && /^\d{8}$/.test(p.to) && /^\d{8}$/.test(p.f12) && /^\d{8}$/.test(p.f3) ? p : null; }
+  /** 실제 날짜 범위 글자: '2025.12.25~2026.12.24' (같은 해면 뒤쪽 연도 생략 '2026.09.25~12.24') */
+  function prRange(pr, key) {
+    const a = String((pr && pr[key]) || ''), b = String((pr && pr.to) || ''); if (!/^\d{8}$/.test(a) || !/^\d{8}$/.test(b)) return '';
+    const f = t => `${t.slice(4, 6)}.${t.slice(6, 8)}`;
+    return `${a.slice(0, 4)}.${f(a)}~${a.slice(0, 4) === b.slice(0, 4) ? '' : b.slice(0, 4) + '.'}${f(b)}`;
   }
 
   /* ---------- 말풍선 값 ---------- */
@@ -305,7 +318,7 @@
     return '';
   }
 
-  const API = { KINDS, DEALS, kindOk, dealOk, shows, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
+  const API = { KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
     rentRow, rentDeals, offiDeals, villaDeals, houseDeals, houseRentScope, dealsHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPK = API;
