@@ -138,7 +138,7 @@ srv.listen(0, '127.0.0.1', async () => {
   const bad = out.filter(r => r.fails.length), warn = out.filter(r => !r.fails.length && r.warns.length);
   console.log(`\n매물 가격 확인 실사용 시험(${SEED}): ${out.length}건 중 통과 ${out.length - bad.length - warn.length} · 주의 ${warn.length} · 실패 ${bad.length}`);
   const cnt = {}; bad.forEach(r => r.fails.forEach(f => { const k = f.slice(0, 1); cnt[k] = (cnt[k] || 0) + 1; })); console.log('실패 종류:', JSON.stringify(cnt));
-  const bySd = {}; out.forEach(r => { const s = bySd[r.sido] = bySd[r.sido] || [0, 0]; s[0]++; if (!r.fails.length) s[1]++; }); console.log('시·도별 통과:', Object.entries(bySd).map(([k, v]) => k.slice(0, 2) + ' ' + v[1] + '/' + v[0]).join(' · '));
+  const bySd = {}; out.forEach(r => { const s = bySd[r.sido] = bySd[r.sido] || [0, 0]; s[0]++; if (!r.fails.length) s[1]++; }); console.log('시·도별 통과:', Object.entries(bySd).map(([k, v]) => (/^(충청|경상|전라)(남|북)도$/.test(k) ? k[0] + k[2] : k.slice(0, 2)) + ' ' + v[1] + '/' + v[0]).join(' · '));
   bad.slice(0, 25).forEach(r => console.log(`  ✗ [${r.sido} ${r.gu}] 글: "${r.text}"\n     고른 단지: ${r.pApt || '-'} (${r.pWhere || '-'}, ${r.pBand || '-'}) · 결과: ${r.big || '-'}\n     → ${r.fails.join(' / ')}`));
   warn.slice(0, 10).forEach(r => console.log(`  · [${r.sido} ${r.gu}] "${r.text}" → ${r.warns.join(' / ')}`));
   fs.mkdirSync('/tmp/page-sweep', { recursive: true }); fs.writeFileSync('/tmp/page-sweep/check-' + SEED + '.json', JSON.stringify(out, null, 1));

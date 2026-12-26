@@ -69,3 +69,25 @@ CASES=cases_r2.json TRUTH=truth_r2.json SCR=scr_r2.json python3 judge2.py r2_v2.
 CASES=cases_r2.json TRUTH=truth_r2.json SCR=scr_r2.json V1=1 python3 judge2.py r2_v1.json j2v1.json
 HUMAN=human_r2v2.json TRUTH=truth_r2.json python3 report.py j2v2.json round2-v2-fails.md "제목"
 ```
+
+## 3회차 묶음(12/27 03:05 KST 시작 예정)
+- `python3 gen3.py` → cases_r3.json = 2회차 301턴 + ChatGPT QX-1226(#612 06:07Z) A 187턴(17개 시·도 × T1~T11) + B 85턴(17대화 × 5턴) = **573턴**.
+- 정답 바꿈(메인 결정 12/26): 상가·통건물 시세 = 거래 목록 **최근 3개월 가운데값(3개월 5건 미만이면 최근 1년)** · 상가 '적당해' = 매물 가격 확인과 같은 **price_check(comm)** 의 비교 기준(3.3㎡당 또는 총액)과 차이 %.
+- QX 는 ChatGPT 가 기대값을 따로 확정하기 전이라 숫자 정답 없이 경로·지역(읍·면·동 이름)·조건(가장 최근 질문 금액)·근거·모순·3.3㎡당·음성·앞 목록 문맥으로만 판정해요.
+- 정답: raw/truth_r3.json.gz 를 풀어 truth_r3.json 으로.
+
+```
+cd tools/v2eval && gunzip -kf raw/truth_r3.json.gz && mv raw/truth_r3.json .   # 또는 CASES=cases_r3.json TRUTH=truth_r3.json node truth2.js
+python3 screens.py scr_r3.json p                               # 내 집·매물 가격 확인 화면 원문(단지 17곳)
+V2=1 python3 run.py cases_r3.json r3_v2.json 5 &               # 운영 ?v2=1 (meta·서버 응답·시각 저장)
+V2=0 python3 run.py cases_r3.json r3_v1.json 5 &               # 같은 묶음 v1
+CASES=cases_r3.json TRUTH=truth_r3.json SCR=scr_r3.json python3 judge2.py r3_v2.json j3v2.json
+CASES=cases_r3.json TRUTH=truth_r3.json SCR=scr_r3.json V1=1 python3 judge2.py r3_v1.json j3v1.json
+```
+
+## 꼭 다시 볼 대화만 빠르게(집중 묶음 — 약 25턴, 5분 안쪽)
+`focus_ids.txt` = d01·d06·d08·d13·d14·c4·m02·r2·r4·s061·l151 (2회차 확정 오답·원인 확인 중).
+```
+V2=1 python3 run.py cases_r3.json focus_v2.json 4 "$(cat focus_ids.txt)"
+CASES=cases_r3.json TRUTH=truth_r3.json SCR=scr_r3.json python3 judge2.py focus_v2.json jfocus.json
+```
