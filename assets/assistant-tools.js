@@ -121,7 +121,10 @@
   /** 단지 한 평형 '최근 3개월'(시·군·구 공개 자료 마지막 계약일부터 거꾸로 3개월, 이번 달 신고 중 포함 — 메인 12/26):
       지도·내 집 공용 함수 JDJ_PRICE.bandRecent(u, 3, units)가 있으면 그 값(지도 담당 PR), 없으면 같은 규칙의 trade-list recent3 → { from, to('YYYYMMDD'), n, med } */
   function recent3Of(u, units, E) {
-    const PS = root.JDJ_PRICE; if (PS && typeof PS.bandRecent === 'function') { try { const b = PS.bandRecent(u, 3, units); if (b && b.to) return { from: String(b.from).replace(/\D/g, ''), to: String(b.to).replace(/\D/g, ''), n: +b.n || 0, med: b.med }; } catch (e) {} }
+    const PS = root.JDJ_PRICE, TL0 = root.JDJ_TLIST || req('./trade-list.js'), g0 = String(u && u[0] || '');
+    /* bandRecent 는 시세 시트의 신고 중 계약(RECX)으로 구 마지막 계약일을 정함 — 비서 화면은 trade-list REC 로 받아 두므로 넘겨 줌(안 넘기면 11.30 처럼 지난달 말로 셈) */
+    if (PS && PS.RECX && TL0 && TL0.REC && !PS.RECX[g0] && TL0.REC[g0]) PS.RECX[g0] = TL0.REC[g0];
+    if (PS && typeof PS.bandRecent === 'function') { try { const b = PS.bandRecent(u, 3, units); if (b && b.to) return { from: String(b.from).replace(/\D/g, ''), to: String(b.to).replace(/\D/g, ''), n: +b.n || 0, med: b.med }; } catch (e) {} }
     const TLq = root.JDJ_TLIST || req('./trade-list.js'); return TLq && TLq.recent3 ? TLq.recent3(u, null, ((E && E.months) || []).slice(-1)[0]) : null;
   }
   TOOLS.recent_trades = { t: '최근 실거래', d: '단지 하나의 매매 시세·최근 거래·최고가(신고가)와 같은 평형 전세 중간값(value.jeonse)·전세가율(value.jeonseRatio.pct %)을 함께 돌려줘요 — 단지 전세 시세·전세가율 질문도 이 도구로. danji 는 danji_find 결과 value 그대로, area 는 전용㎡(34평이면 84). value.lastOnly 면 최근 3개월 거래가 없어 마지막 실거래 달 값이라고 밝혀요.',

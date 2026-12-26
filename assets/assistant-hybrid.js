@@ -1725,6 +1725,9 @@
   const SISE_Q = /(시세|얼마|가격|매매가|전세가|실거래|보통)/, RANK_Q = /(비싼|싼\s|싼곳|싼데|저렴|순위|top|탑|높은|낮은|많은|제일|가장|추천|살\s*수\s*있)/i;
   function siseLead(t, hy, results) {
     if (!SISE_Q.test(t) || RANK_Q.test(t) || !hy || !Array.isArray(hy.tradeTables)) return '';
+    /* 단지 시세(recent_trades): 첫 줄(head — 지도·내 집과 같은 3개월 값)이 AI 첫 문단에 없으면 그 줄을 맨 앞에(12/26 운영 '춘천 퇴계이안 84㎡ 시세'가 전세 값부터 말하던 것) */
+    { const rt = (results || []).filter(x => x && x.tool === 'recent_trades' && x.r && x.r.ok && x.r.value && x.r.value.head).pop();
+      if (rt) { const hd = String(rt.r.value.head), mm = /가운데값 ([\d억,천만 ]+원)/.exec(hd); return mm && String(hd).length < 200 && String(hy.t || '').slice(0, 220).indexOf(mm[1].trim()) < 0 ? hd.replace(/\s*$/, '') + '이에요.' : ''; } }
     if ((results || []).some(x => x && x.r && x.r.ok && /^(recent_trades|market_lookup|region_lease|danji_compare)$/.test(x.tool))) return '';
     const st = hy.tradeTables.find(g => g && /기간별 거래 수/.test(String(g.cap || '')) && Array.isArray(g.rows) && g.rows.length), lt = hy.tradeTables.find(g => g && /최근 계약/.test(String(g.cap || '')) && Array.isArray(g.rows) && g.rows.length);
     if (!st) return '';

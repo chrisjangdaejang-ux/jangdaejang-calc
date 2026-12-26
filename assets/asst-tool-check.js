@@ -76,7 +76,10 @@
       const C = CK.commEval({ doc, k, dn, to: String(doc.to || ''), area: a.area, price: a.price, unit: b ? b.u : null });
       const nm = b ? `${b.name ? b.name + ' ' : ''}${b.dong} ${b.jibun} 건물` : (C && C.where === 'dong' ? dn : `${R.name || ''} 전체`), s0 = C && C.s;
       return out('comm', `${R.name || ''} ${nm} · ${k === 'g' ? '건물 한 채(대지 ㎡당)' : '상가·사무실 한 칸(전용 ㎡당)'} · ${a.area}㎡`.trim(), a.price, C && C.r, { CK,
-        v: { bldg: b ? { dong: b.dong, jibun: b.jibun, name: b.name || '' } : null, per_m2: C ? Math.round(C.per) : null, base_m2: s0 ? Math.round(s0.ppm) : null, from: s0 ? s0.from : '', to: s0 ? s0.to : '', where: C ? C.where : '' },
+        v: { bldg: b ? { dong: b.dong, jibun: b.jibun, name: b.name || '' } : null, per_m2: C ? Math.round(C.per) : null, base_m2: s0 ? Math.round(s0.ppm) : null, from: s0 ? s0.from : '', to: s0 ? s0.to : '', where: C ? C.where : '',
+          /* 비교 범위를 답에 그대로(12/26 — 그 건물 호실 696건을 AI 가 '좌동 696건'이라 말하던 것) */
+          scope_say: s0 ? (C.where === 'bldg' && b ? `이 건물(${b.dong} ${b.jibun}${b.name ? ' ' + b.name : ''}) 호실 거래 ${s0.n}건` : C.where === 'dong' ? `${dn} 전체 상가·사무실 호실 거래 ${s0.n}건` : `${R.name || ''} 전체 상가·사무실 호실 거래 ${s0.n}건`) : '',
+          use: s0 ? '비교 범위는 scope_say 그대로 말하세요(건물 거래를 동 거래라고 하지 않기)' : '' },
         basis: s0 ? [`매물 ㎡당 ${won(Math.round(C.per))} · 비교 기준 ㎡당 ${won(Math.round(s0.ppm))}(${nm} ${ymL(s0.from)}~${ymL(s0.to)} 계약 ${s0.n}건 ㎡당 중간값, 지분 거래 제외·직거래 포함)`] : ['같은 종류 매매 실거래가 없어 비교하지 않았어요'],
         asOf: s0 ? `${ymL(s0.from)}~${ymL(s0.to)} 계약 상업업무용 실거래` : '', assume: ['층·용도·도로 접면에 따라 차이가 커요'], src: '국토교통부 상업업무용 부동산 매매 실거래가' });
     }
