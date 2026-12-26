@@ -78,8 +78,10 @@
   function villaDong(r, doc, code) {
     let sum = r[3] ? V().dongSum(null, { ds: { [r[0]]: r[3] } }, r[0]) : null;
     /* 기간 기준 하나(메인 12/26): 엔진 새 칸 r[8] = [1년, 3개월] — 공개 자료 마지막 계약일(doc.pr.to)부터 거꾸로, 거래 목록·AI 와 같은 건수. 없으면 예전 달력 달 값(ds) */
-    const pr = prOk(doc.pr), q = pr && Array.isArray(r[8]) ? r[8][0] : undefined;
-    if (q !== undefined) sum = q ? Object.assign({}, sum || {}, { n: q[0], ppm: q[1], price: q[2], nb: q[3], nx: q[4] }) : null;
+    /* 기간 공통 규칙(12/26): 최근 3개월 거래가 5건부터면 3개월 값, 아니면 최근 1년 — 단독·다가구(houseSale)·상가와 같게 */
+    const pr = prOk(doc.pr), q1 = pr && Array.isArray(r[8]) ? r[8][0] : undefined, q3 = pr && Array.isArray(r[8]) ? r[8][1] : null;
+    const use3 = !!(q3 && q3[0] >= 5 && q3[2] > 0), q = use3 ? q3 : q1;
+    if (q !== undefined) sum = q ? Object.assign({}, sum || {}, { n: q[0], ppm: q[1], price: q[2], nb: q[3], nx: q[4], m: use3 ? 3 : 12 }) : null;
     return { kind: 'v', zone: true, code, key: 'v|' + code + '|' + r[0], name: r[0] + ' 빌라', dong: r[0], lng: r[1], lat: r[2], nb: r[4] || (sum && sum.nb) || 0,
       n: (sum && sum.n) || 0, sum, to: doc.to, pr: q !== undefined ? pr : null, j: r[5] ? { n: r[5][0], v: r[5][1], at: r[5][2] } : null, w: r[6] ? { n: r[6][0], dep: r[6][1], rent: r[6][2], at: r[6][3] } : null, last: lastOf(r[7]) };
   }

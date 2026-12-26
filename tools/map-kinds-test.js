@@ -188,7 +188,9 @@ has('단독·다가구 전월세는 동 요약 면적대별 월별 값으로 대
   check('날짜 범위 글자(1년·3개월)', [K.prRange(PR, 'f12'), K.prRange(PR, 'f3')], ['2025.12.25~2026.12.24', '2026.09.25~12.24']);
   check('pr 모양이 틀리면 안 씀', [K.prOk({ to: '202612' }), K.prOk(null)], [null, null]);
   const vq = K.villaDong(['가야동', 129, 35.1, [87, 500, 20000, 40, 3], 50, null, null, null, [[88, 510.5, 21000, 41, 4], [20, 520, 22000, 15, 1]]], { to: '202611', pr: PR }, '26230');
-  check('빌라 동: 새 칸이 있으면 1년 = 마지막 계약일 기준 88건(달력 달 87건 대신)', [vq.n, vq.sum.n, vq.sum.price, vq.sum.ppm, vq.sum.nb, vq.pr && vq.pr.to], [88, 88, 21000, 510.5, 41, '20261224']);
+  check('빌라 동: 새 칸이 있고 3개월 거래가 5건부터면 3개월 값(20건) — 기간 공통 규칙', [vq.n, vq.sum.n, vq.sum.price, vq.sum.ppm, vq.sum.nb, vq.sum.m, vq.pr && vq.pr.to], [20, 20, 22000, 520, 15, 3, '20261224']);
+  { const v1 = K.villaDong(['가야동', 129, 35.1, [87, 500, 20000, 40, 3], 50, null, null, null, [[88, 510.5, 21000, 41, 4], [4, 520, 22000, 3, 1]]], { to: '202611', pr: PR }, '26230');
+    check('빌라 동: 3개월 거래가 5건보다 적으면 1년 = 마지막 계약일 기준 88건(달력 달 87건 대신)', [v1.n, v1.sum.n, v1.sum.price, v1.sum.m], [88, 88, 21000, 12]); }
   const v0 = K.villaDong(['나동', 129, 35.1, [3, 500, 20000, 2, 0], 5, null, null, { s: [20250101, 19000, 40] }, [null, null]], { to: '202611', pr: PR }, '26230');
   check('빌라 동: 새 기준 1년 0건이면 가운데값 없음 → 마지막 거래 참고', [v0.sum, K.valueOf(v0, 's').main, !!K.valueOf(v0, 's').old], [null, '', true]);
   const vOldDoc = K.villaDong(['다동', 129, 35.1, [3, 500, 20000, 2, 0], 5, null, null, null], { to: '202611' }, '26230');
@@ -196,7 +198,7 @@ has('단독·다가구 전월세는 동 요약 면적대별 월별 값으로 대
   const hq = K.houseDong(['라동', 127, 37.5, { t12: 5, p36: 90000 }, [], null, [[6, 88000, 1], [2, 90000, 0]]], { to: '202611', rm: '202401', m0: '202401', pr: PR }, '11111');
   check('단독 동: 1년 건수 = 새 칸(6건, 달력 달 5건 대신) · pr', [hq.n, hq.q[0][0], hq.pr && hq.pr.f12], [6, 6, '20251225']);
   const mp = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8');
-  check('카드: 빌라·단독 동 요약에 실제 날짜 범위(최근 1년(…~… 계약))', /최근 1년\$\{it\.pr \? `\(\$\{esc\(K\.prRange\(it\.pr, 'f12'\)\)\} 계약\)` : ''\} 매매 거래가 가운데값/.test(mp) && /K\.prRange\(it\.pr, hs\.m === 3 \? 'f3' : 'f12'\)/.test(mp) && /\$\{hs\.label\}\$\{hsR \? `\(\$\{esc\(hsR\)\} 계약\)` : ''\}/.test(mp), true);
+  check('카드: 빌라·단독 동 요약에 실제 날짜 범위(최근 1년(…~… 계약))', /\$\{sm\.m === 3 \? '최근 3개월' : '최근 1년'\}\$\{it\.pr \? `\(\$\{esc\(K\.prRange\(it\.pr, sm\.m === 3 \? 'f3' : 'f12'\)\)\} 계약\)` : ''\} 매매 거래가 가운데값/.test(mp) && /K\.prRange\(it\.pr, hs\.m === 3 \? 'f3' : 'f12'\)/.test(mp) && /\$\{hs\.label\}\$\{hsR \? `\(\$\{esc\(hsR\)\} 계약\)` : ''\}/.test(mp), true);
 }
 
 { const K2 = require('../assets/map-kinds.js');
