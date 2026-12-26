@@ -193,7 +193,7 @@
   /** 한 줄 숫자: k 이름 · v 값(도구 결과) · s 근거 */
   const N = (k, v, s) => ({ k, v, s: s || '' });
   function asOfAll(rs) { const out = []; rs.forEach(r => { if (r && r.ok && r.asOf && out.indexOf(r.asOf) < 0) out.push(r.asOf); }); return out.slice(0, 4); }
-  function assumeAll(rs) { const out = []; rs.forEach(r => (r && r.ok && r.assume || []).forEach(a => { if (a && out.indexOf(a) < 0) out.push(a); })); return out.slice(0, 6); }
+  function assumeAll(rs) { const out = []; rs.forEach(r => [].concat(r && r.ok && r.assume || []).forEach(a => { if (a && out.indexOf(a) < 0) out.push(a); })); return out.slice(0, 6); }
   function srcAll(rs) { const out = []; rs.forEach(r => (r && r.ok && r.src || []).forEach(s => { if (s && s.t && !out.some(x => x.t === s.t)) out.push(s); })); return out.slice(0, 5); }
   const placeOf = d => d ? `${d.gu ? d.gu + ' ' : ''}${d.dong} ${d.apt}` : '';
 
