@@ -117,6 +117,16 @@ const amts = R => R.rows.map(r => r.amt);
     const EL = { ix: ixL, today: '2026-12-26', TL: { loadTx: async () => RAW.slice() }, loadNR: async (f, c) => f === 'land' && c === '46820' ? { e: {}, to: '202611' } : null, loadAux: async () => null };
     const L = await T.TOOLS.nonres_rank.run({ kind: 'land', region: '해남군', jimok: '대', metric: 'value' }, EL);
     t(L.ok && /삼산면/.test(L.value.rows[0]) && L.tbl && L.tbl.sort_basis === '3.3㎡당 낮은 순', '땅 투자 검토 = 3.3㎡당 낮은 순, 표 이름도 그대로', [L.value && L.value.rows, L.tbl && L.tbl.sort_basis]); }
+  /* 목표 수익률 역산(운영 '연 4% 수익률에 필요한 월 순영업소득은?') */
+  r = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', kkoma: 'y', metric: 'value', yield_pct: 4 }, E);
+  { const l0 = r.value.rows[0], amt = (/— ([\d억,만 ]+원) \(대지/.exec(l0) || [])[1];
+    t(r.ok && r.value.rows.every(l => /목표 연 4% 가정 역산: 연 [^·]+ · 월 /.test(l)) && /매입가 × 연 4% ÷ 12/.test(r.value.use), '줄마다 연·월 가정 역산 + 설명', [l0, r.value.use]); }
+  { const x = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', price_min: 280000, price_max: 280000, yield_pct: 4 }, E);
+    t(!x.ok || x.value.rows.every(l => /28억 원/.test(l) ? /월 933만 원/.test(l) : true), '28억 × 4% ÷ 12 = 월 933만 원'); }
+  /* 건물 정보 공용 함수(site-facts — 지도 카드와 같은 계산): 역 자료 없는 줄에 가까운 역(동 가운데 기준), 개발 계획 */
+  { const E3 = Object.assign({}, E, { loadAux: async p => p === 'poi/s00' ? { st: [['을지로4가', 126.99792, 37.56697, '2호선']] } : p === 'bmap/11140' ? { dc: { '오장동': [126.998, 37.566, 'a'], '장충동1가': [127.005, 37.561, 'a'] } } : null });
+    const r3 = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', kkoma: 'y' }, E3);
+    t(r3.ok && r3.value.rows.some(l => /오장동/.test(l) && /가까운 역 /.test(l)), '추정 위치가 없는 줄도 동 가운데 기준 가까운 역(site-facts)', r3.value && r3.value.rows.filter(l => /오장동/.test(l))); }
   /* 땅 기간·총액(#612 ChatGPT P0 #784 — '2025년 해남군 답 순위'·'매매가 100만 원 이하') */
   { const ixL = { sgg: { '46820': { sido: '전라남도', name: '해남군' } }, sido: [{ id: 's04', name: '전라남도', short: '전남' }], months: ['202611'] };
     const RAW = [['2026.09.24', '해남읍', 900], ['2026.10.02', '해남읍', 1000], ['2026.10.20', '해남읍', 1100], ['2026.11.05', '해남읍', 1200], ['2026.11.30', '해남읍', 1300], ['2026.12.10', '해남읍', 1550],

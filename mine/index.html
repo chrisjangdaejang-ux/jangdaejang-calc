@@ -566,6 +566,9 @@ const sggName = c => (IX.sgg[c] || {}).name || c;
 const sidoName = c => (IX.sgg[c] || {}).sido || '';
 const sdOfCode = c => { const s = IX.sido.find(x => x.name === sidoName(c)); return s ? s.id : ''; };
 const ym = v => M.ymLabel(v);
+/* 월별 시세 한 달 값(그 달까지 3개월 계약)의 실제 날짜 범위 — 'YYYY.MM 기준' 대신(12/26 '기간은 달이 아니라 실제 날짜', 지도 ym3Span 과 같은 규칙) */
+const ym3 = at => { const a = String(at || '').slice(0, 6); if (!/^\d{6}$/.test(a)) return ym(at) + ' 기준'; const y = +a.slice(0, 4), m = +a.slice(4, 6), st = new Date(Date.UTC(y, m - 3, 1)), e = new Date(Date.UTC(y, m, 0)).getUTCDate(), sy = st.getUTCFullYear(), sm2 = String(st.getUTCMonth() + 1).padStart(2, '0');
+  return `${sy}.${sm2}.01~${sy === y ? '' : y + '.'}${String(m).padStart(2, '0')}.${e} 계약`; };
 const updown = v => v == null ? '' : v > 0.0005 ? 'up' : v < -0.0005 ? 'dn' : '';
 
 /* ---------- 고르기 ---------- */
@@ -728,7 +731,7 @@ function render(d, map, units){
   const chTxt = c => c ? `<span class="${updown(c.pct)}">${M.pctTxt(c.pct)}</span>` : '<span style="font-size:13px;font-weight:600;color:#6B7684">비교 거래 없음</span>';   /* 빈 숫자 칸 '-' 대신 이유(대표 지적 '빈 숫자 칸' — sweep empty-num 12/10) */
   const chBasis = c => c ? `${ym(c.fromAt)} ${M.manS(c.from)} → ${ym(c.toAt)} ${M.manS(c.to)}` : '비교할 달의 거래가 없어요';
   const sumRows = d.bands.map(x => { const b = M.bandSummary(x, IX.months), q3 = P.bandRecent ? P.bandRecent(x, 3, units) : null, q12 = P.bandRecent ? P.bandRecent(x, 12, units) : null; return `<tr class="${x[3] === S.band ? 'on' : ''}"><td class="sh">${esc(BN(x[3]))}${x[3] === S.band ? ' <span class="nowb">지금 보는 평형</span>' : ''}<br><small>전용 ${x[4]}㎡</small></td>
-    <td class="num" data-l="최근 시세"><span class="sv">${q3 && q3.n > 0 && q3.med > 0 ? `${M.won(q3.med)}<br><small>최근 3개월 ${q3.n.toLocaleString()}건 가운데</small>` : b.price && !M.isFew(x) ? `${M.won(b.price)}<br><small>${ym(b.at)} 기준 월별 시세</small>` : (() => { const l = M.lastDeal(x, IX.months); return l ? `${M.won(l.price)}<br><small>${ym(l.at)} ${M.isFew(x) ? '최근 거래' : '마지막 거래'}</small>` : '-'; })()}</span></td>
+    <td class="num" data-l="최근 시세"><span class="sv">${q3 && q3.n > 0 && q3.med > 0 ? `${M.won(q3.med)}<br><small>최근 3개월 ${q3.n.toLocaleString()}건 가운데</small>` : b.price && !M.isFew(x) ? `${M.won(b.price)}<br><small>월별 시세(${ym3(b.at)})</small>` : (() => { const l = M.lastDeal(x, IX.months); return l ? `${M.won(l.price)}<br><small>${ym(l.at)} ${M.isFew(x) ? '최근 거래' : '마지막 거래'}</small>` : '-'; })()}</span></td>
     <td class="num" data-l="${M.isFew(x) ? '거래 달·3.3㎡당 가격' : '최근 1년 실거래 범위'}"><span class="sv">${M.isFew(x) ? `<span class="fewl">${M.monthDeals(x, IX.months).map(m => `${ym(m.at)} ${M.manS(m.ppy)}`).join('<br>')}</span>`
       : q12 && q12.n > 0 ? (q12.lo === q12.hi ? M.won(q12.lo) : `${M.won(q12.lo)}<br>~ ${M.won(q12.hi)}`) : '-'}</span></td>
     <td class="num" data-l="1년 거래"><span class="sv">${q12 ? q12.n : b.cnt12}건</span></td></tr>`; }).join('');
@@ -746,11 +749,11 @@ function render(d, map, units){
   /* 결과 공통 틀(assets/result.js): 결론 카드 = 위 맨 앞 숫자 칸과 같은 값(새로 계산하지 않음) */
   const RF = window.JDJ_RF || null;
   /* 맨 위 '최근 시세' = 최근 3개월 실거래 가운데값(구 공개 자료 마지막 계약일부터 — 아래 '최근 3개월 거래' 칸·지도 카드·내 비서와 같은 숫자, 대표 원칙 '모든 화면 숫자 같게' 12/26).
-     월별 시세(sm.price, 그 달까지 3개월 3.3㎡당 가격 중간값 × 전용)는 그래프와 그 설명에만 'OO월 기준 월별 시세'로 */
+     월별 시세(sm.price, 그 달까지 3개월 3.3㎡당 가격 중간값 × 전용)는 그래프와 그 설명에만 '월별 시세(실제 날짜 범위)'로 */
   const KS = r3 && r3.n > 0 && r3.med > 0 ? [`최근 시세 (${esc(BN(S.band))})`, M.won(r3.med), `${ALT ? `${esc(BN(S.band))} 전체 · ` : ''}최근 3개월(${P.rangeTxt(r3.from, r3.to)} 계약) ${r3.n.toLocaleString()}건 가운데값`]
     : few && last ? [`최근 거래${arTxt}`, M.won(last.price), `${arD}${ym(last.at)} 거래 ${last.n}건 · 최근 3년 ${u[5]}건`]
     : !sm.price && last ? [`마지막 실거래${arTxt}`, M.won(last.price), `${arD}${ym(last.at)} · 최근 3개월 거래 없음`]
-    : [sm.price ? `월별 시세${arTxt}` : `최근 시세${arTxt}`, sm.price ? M.won(sm.price) : '거래 없음', `${arD}${sm.at ? ym(sm.at) + ' 기준 월별 시세' + (sm.stale ? ' · 이후 거래 없음' : '') : '최근 3개월 거래 없음'}`];
+    : [sm.price ? `월별 시세${arTxt}` : `최근 시세${arTxt}`, sm.price ? M.won(sm.price) : '거래 없음', `${arD}${sm.at ? '월별 시세(' + ym3(sm.at) + ')' + (sm.stale ? ' · 이후 거래 없음' : '') : '최근 3개월 거래 없음'}`];
   const CF = f.fv != null && window.JDJ_CONF ? JDJ_CONF.build(f, {MH, sido: sidoName(d.code), cnt: c}) : null;
   $('res').innerHTML = `
   <div class="djbar"><div class="dj-left"><span class="dj-ttl">${esc(d.apt)}</span></div><button type="button" id="djFind">다른 단지 찾기</button></div>
