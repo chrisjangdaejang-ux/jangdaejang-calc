@@ -67,6 +67,18 @@
       if (rg0 && r && r.pick && !inRg(r.pick)) { const c2 = (r.cands || []).filter(inRg); r = c2.length === 1 ? Object.assign({}, r, { pick: c2[0], cands: [] }) : c2.length ? Object.assign({}, r, { pick: null, cands: c2 }) : null;
         if (!r) { const r2 = await Promise.resolve(E.findDanji(`${a.region} ${a.name}`)).catch(() => null); r = r2 && ((r2.pick && inRg(r2.pick)) || (r2.cands || []).some(inRg)) ? Object.assign({}, r2, { pick: r2.pick && inRg(r2.pick) ? r2.pick : null, cands: (r2.cands || []).filter(inRg) }) : null; } }
       else if (rg0 && r && !r.pick && (r.cands || []).length && !(r.cands || []).some(inRg)) { const r2 = await Promise.resolve(E.findDanji(`${a.region} ${a.name}`)).catch(() => null); r = r2 && ((r2.pick && inRg(r2.pick)) || (r2.cands || []).some(inRg)) ? Object.assign({}, r2, { pick: r2.pick && inRg(r2.pick) ? r2.pick : null, cands: (r2.cands || []).filter(inRg) }) : null; }
+      /* 그 지역 단지 목록에서 직접 찾기(평가 2회차 d06 '전민동 엑스포'·d08 '아름동 대우푸르지오(10단지)'·d13 '상남동 성원': 흔한 이름이라 전국 검색 후보 6곳에 그 지역 단지가 없어
+         동 통계로 대신 답하던 것) — 지역(구·동)의 단지 시세 목록(price/{구})에서 이름이 맞는 단지, 여럿이면 동이 맞는 곳·거래 많은 곳 */
+      if (rg0 && (!r || (!r.pick && !(r.cands || []).some(inRg))) && E.loadUnits && E.G && E.G.extract) {
+        try { const ex = E.G.extract(String(a.region), { sgg: E.sggList || [], sido: E.sidoList || [] }), code = ex && ex.region && ex.region.code;
+          if (code) { const MC = E.M || root.JDJ_MINE || req('./mine-core.js'), nz = x => (MC && MC.normName ? MC.normName(String(x || '')) : String(x || '').replace(/[\s()·\-]/g, '')).toLowerCase();
+            const q0 = nz(String(a.name).replace(/아파트$/, '')), qd = q0.replace(/(\d+)단지/, '$1'), units = await E.loadUnits(code), by = new Map();
+            for (const u of units || []) { if (!u || u[0] !== code) continue; const n0 = nz(u[2]), n1 = n0.replace(/(\d+)단지/, '$1'); if (!(n0 === q0 || n1 === qd || (q0.length >= 2 && (n0.indexOf(q0) >= 0 || n1.indexOf(qd) >= 0)))) continue;
+              const k = [u[1], u[2], u[8] || ''].join('|'), c = by.get(k) || { code, dong: u[1], apt: u[2], jibun: String(u[8] || ''), sd: ((E.sidoList || []).find(x => x.name === ((E.sggList || []).find(g => g.code === code) || {}).sido) || {}).id, n: 0, exact: n0 === q0 || n1 === qd }; c.n += +u[5] || 0; by.set(k, c); }
+            let L = [...by.values()]; const inD = L.filter(c => c.dong && rg0.indexOf(String(c.dong)) >= 0); if (inD.length) L = inD; const ex1 = L.filter(c => c.exact); if (ex1.length) L = ex1;
+            L.sort((x, y) => y.n - x.n);
+            if (L.length === 1 || (L.length > 1 && L[0].n >= (L[1].n || 0) * 3 && L[0].n >= 10)) r = { pick: L[0], cands: [], local: true };
+            else if (L.length > 1) r = { pick: null, cands: L.slice(0, 4) }; } } catch (e) {} }
       if (!r || (!r.pick && !(r.cands || []).length)) return { ok: false, why: 'notfound', value: { name: a.name, region: a.region || undefined, msg: `${a.region ? a.region + '에서 ' : ''}'${a.name}' 단지를 찾지 못했어요 — 못 찾았다고 밝히고 정확한 단지 이름(또는 지번·동)을 물어보세요. 동·구 통계로 대신 답하지 마세요` } };
       let pick = r.pick, note = '';
       /* 같은 이름 단지가 여러 곳이면 대화 지역(region)으로 고름(5차 뒤 운영 J5 — 상계동 후보 '벽산'을 이름만으로 찾아 성동·노원·금천 4곳 되묻기가 되고 왕복이 늘어 답이 끊기던 것) — 지역에 맞는 곳이 한 곳일 때만 */
