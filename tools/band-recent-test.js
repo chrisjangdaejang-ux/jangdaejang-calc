@@ -60,5 +60,17 @@ check('지도 카드 큰 숫자 = bandRecent 가운데값 · 월별 시세는 �
 { const wt = fs.readFileSync(path.join(__dirname, '../my/watch/index.html'), 'utf8'), rp = fs.readFileSync(path.join(__dirname, '../my/report/index.html'), 'utf8');
   check('관심 목록·성적표도 같은 함수(unitStats → bandRecent·jrCalc) · 필요한 스크립트', /P\.unitStats\(p\)/.test(wt) && /price-sheet\.js\?v=\d+/.test(wt) && /mine-core\.js\?v=\d+/.test(wt) && /P\.unitStats\(it\.p\)/.test(rp) && /price-sheet\.js\?v=\d+/.test(rp) && /trade-list\.js\?v=\d+/.test(rp), true); }
 check('내 비서: \'전세가율\' 질문에 매매 첫 줄(siseLead)을 앞에 붙이지 않음', /SISE_Q\.test\(String\(t \|\| ''\)\.replace\(\/전세\\s\*가율\/g, ''\)\)/.test(fs.readFileSync(path.join(__dirname, '../assets/assistant-hybrid.js'), 'utf8')), true);
+/* 매물 가격 확인(아파트)·내 비서 price_check: 비교 기간 = 시·군·구 마지막 계약일부터(trade-list periodFrom 과 같은 날) · 이번 달 신고분 포함 */
+{ const CK = require('../assets/check-core.js');
+  check('check-core periodFromD = 화면 periodFrom', ['20261221', '20261231', '20260228'].every(d => [3, 6, 12].every(m => CK.periodFromD(d, m) === TL.periodFrom(d, m))), true);
+  check('계약일 8자리 표시', [CK.ymLabel('20261221'), CK.ymLabel('202611')], ['2026.12.21', '2026.11']);
+  const row = ['77777', '사동', '사아파트', '84㎡대', 84.5, 6, [0, 0, 9000], '0', '3', 0, [], [[20261120, 84.5, 3, 100000, 0, 0], [20260701, 84.5, 3, 95000, 0, 0], [20260622, 84.5, 3, 94000, 0, 0], [20260621, 84.5, 3, 10, 0, 0], [20260101, 84.5, 3, 90000, 0, 0]]];
+  const add = x => Object.assign(x.slice(), { 11: [[20261210, 84.5, 9, 110000, 0, 0]].concat(x[11]) });
+  const X = CK.aptEval({ M: require('../assets/mine-core.js'), bands: [row], units: [row], band: '84㎡대', area: 84.5, shownArea: 84.5, months: ['202609', '202610', '202611'], to: '202611', toD: '20261221', withRecent: add, price: 100000, kind: 'sale' });
+  check('aptEval: 6개월 = 2026.06.22~12.21(이번 달 12.10 포함, 06.21 빠짐) · 날짜 표시', [X.r.from, X.r.to, X.r.n, X.r.dated, X.latest.d], ['20260622', '20261221', 4, true, '20261210']);
+  const ck = fs.readFileSync(path.join(__dirname, '../check/index.html'), 'utf8'), tc = fs.readFileSync(path.join(__dirname, '../assets/asst-tool-check.js'), 'utf8');
+  check('매물 가격 확인·price_check 가 같은 기준값을 넘김(toD·withRecent) · 전세가율 jrRecent · 최근 시세 bandRecent', /toD: P\.sggLast \? P\.sggLast\(d\.code, S\.units\) : '', withRecent: P\.withRecent/.test(ck) && /P\.jrRecent\(row, S\.units\)/.test(ck) && /P\.bandRecent\(S\.row \|\| u, 3, S\.units\)/.test(ck) && /toD, withRecent: PS && PS\.withRecent/.test(tc), true);
+}
+check('성적표 최근 실거래 = 최신 자료(unitStats last — 시세 파일 거래 + 이번 달 신고분)', /te\.innerHTML = `<h3>최근 실거래/.test(fs.readFileSync(path.join(__dirname, '../my/report/index.html'), 'utf8')) && /const last = L\.slice\(0, 8\)/.test(fs.readFileSync(path.join(__dirname, '../assets/price-sheet.js'), 'utf8')), true);
 console.log(`band-recent: ${n - fail}/${n} 통과`);
 process.exit(fail ? 1 : 0);

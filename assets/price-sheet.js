@@ -103,7 +103,10 @@
     if (!p || !/^\d{5}$/.test(String(p.code || ''))) return Promise.resolve(null);
     return loadSgg(String(p.code), p.sd).then(g => {
       const u = findUnit(g.units || [], { sgg: String(p.code), dong: p.dong, apt: p.apt, band: p.band, jibun: p.jibun || '' }); if (!u) return null;
-      return jrRecent(u, g.units || []).then(jr => ({ r3: bandRecent(u, 3, g.units || []), jr }));
+      /* 최근 계약 = 거래 목록(tx)·지도 카드와 같은 최신 자료(시세 파일 개별 거래 + 이번 달 신고 중 계약, 해제 제외) — 신고가 = 그 전 3년 자료의 최고가를 넘은 거래 */
+      const L = ((withRecent(u) || u)[11] || []).filter(t => Array.isArray(t) && +t[3] > 0 && /^\d{8}$/.test(String(t[0])));
+      const last = L.slice(0, 8).map((t, i) => ({ dt: String(t[0]), f: t[2] == null ? null : t[2], p: +t[3], x: t[4] === 1, hi: L.slice(i + 1).length >= 3 && +t[3] > Math.max.apply(null, L.slice(i + 1).map(z => +z[3])) }));
+      return jrRecent(u, g.units || []).then(jr => ({ r3: bandRecent(u, 3, g.units || []), jr, last }));
     }).catch(() => null);
   }
   /** '2026.09.22~12.21'(같은 해면 뒤 연도 생략) */
