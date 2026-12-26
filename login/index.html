@@ -91,10 +91,12 @@ const q = new URLSearchParams(location.search);
 const KIND = {trade:'새 실거래', high:'신고가', area:'지역 시세 흐름'};
 const mineLink = h => `${JB.SITE}mine/?sd=${encodeURIComponent(h.sd)}&d=${encodeURIComponent([h.code, h.dong, h.jibun, h.apt].join('|'))}&b=${encodeURIComponent(h.band)}`;
 const clean = () => history.replaceState(null, '', location.pathname);
+/* 미래가치 점수는 2차 출시 기능 — 다른 화면처럼 켜졌을 때(config JDJ_FV_ON)만 문구에 넣어요 */
+const FV = () => { try { return typeof window.JDJ_FV_ON === 'function' && window.JDJ_FV_ON(); } catch (e) { return false; } };
 
 function off(){
   app.innerHTML = `<h1>로그인 없이 모두 쓸 수 있어요</h1>
-    <p class="lead">집예보는 지금 로그인 없이 시세·차트·미래가치 점수·실거래 목록·맞춤 리포트를 모두 보여 드려요. 내 집은 이 기기에 저장돼요.</p>
+    <p class="lead">집예보는 지금 로그인 없이 시세·차트·${FV() ? '미래가치 점수·' : ''}실거래 목록·맞춤 리포트를 모두 보여 드려요. 내 집은 이 기기에 저장돼요.</p>
     <a class="btn primary" href="${JB.SITE}mine/">내 집 시세 보러 가기</a>`;
 }
 function intro(msg){
@@ -104,11 +106,11 @@ function intro(msg){
       <li><span class="ic">1</span><span><b>실거래 전체 보기</b><small>최근 3년 거래 전부와 그보다 이전 연도별 시세</small></span></li>
       <li><span class="ic">2</span><span><b>내 집·관심 단지 여러 기기에 저장</b><small>휴대폰에서 저장한 집을 PC에서도 그대로</small></span></li>
       <li><span class="ic">3</span><span><b>맞춤 분석 리포트 저장</b><small>리포트를 내 계정에 저장해 다른 기기에서도 다시 보기</small></span></li>
-      <li><span class="ic">4</span><span><b>관심 단지·청약 알림을 메일로</b><small>관심 목록 단지에 새 거래·신고가가 나오거나 고른 청약 일정이 다가오면 하루 한 번 알려 드려요</small></span></li>
+      <li><span class="ic">4</span><span><b>관심 단지·청약 알림을 메일로</b><small>관심 목록 단지에 새 거래·신고가가 나오거나 고른 청약 일정이 다가오면 하루 한 번 알려 드려요(받을 메일 주소는 원할 때 알림 센터에서 직접 적어요)</small></span></li>
     </ul>
     ${A.btn('카카오 간편 로그인', /^join_[a-z_]{2,20}$/.test(q.get('from') || '') ? q.get('from') : 'login_page', 'full')}
-    <p class="note">집예보가 카카오에서 받는 정보는 <b>카카오 회원번호와 닉네임</b>뿐이에요. 이메일·전화번호는 받지 않아요. <a href="${JB.SITE}privacy/#member">개인정보처리방침</a></p></div>
-    <p class="free">로그인하지 않아도 시세·차트·미래가치 점수, 최근 실거래 5건, 이 기기에 내 집 저장, 맞춤 분석 리포트 전체(대출·필요 현금·월 상환 포함)는 지금처럼 그대로 볼 수 있어요. 내 돈 계산은 이 기기 안에서만 해요.</p>`;
+    <p class="note">집예보가 카카오에서 받는 정보는 <b>카카오 회원번호와 닉네임</b>뿐이에요. 카카오 계정의 이메일·전화번호는 받지 않아요. 알림을 메일로 받고 싶을 때만 알림 센터에서 받을 이메일 주소를 직접 적어 주시면 돼요(알림을 모두 끄면 30일 뒤, 탈퇴하면 바로 지워요). <a href="${JB.SITE}privacy/#member">개인정보처리방침</a></p></div>
+    <p class="free">로그인하지 않아도 시세·차트${FV() ? '·미래가치 점수' : ''}, 최근 실거래 5건, 이 기기에 내 집 저장, 맞춤 분석 리포트 전체(대출·필요 현금·월 상환 포함)는 지금처럼 그대로 볼 수 있어요. 내 돈 계산은 이 기기 안에서만 해요.</p>`;
 }
 async function finishLogin(){
   const code = q.get('code'), state = q.get('state') || '';
@@ -144,7 +146,7 @@ function favsHtml(d){
 function repsHtml(d){
   const list = d.reports || [];
   return `<div class="box"><h2>저장한 리포트<small>${list.length}/10</small></h2>${list.length ? list.map((r, i) => `<div class="row" style="align-items:flex-start"><a href="${JB.SITE}buy/report/?${esc(r.q)}"><b>${esc(r.title || '맞춤 분석 리포트')}</b><small>${esc(r.t)} 저장 · 누르면 같은 조건으로 다시 열어요</small>
-      ${r.picks && r.picks.length ? `<ol class="picks">${r.picks.slice(0, 5).map(p => `<li>${esc(p.apt)} ${esc(p.band)} · ${esc(won(p.P))}${p.fv != null ? ' · 미래가치 ' + p.fv : ''}</li>`).join('')}</ol>` : ''}</a><button type="button" data-rep="${i}">지우기</button></div>`).join('')
+      ${r.picks && r.picks.length ? `<ol class="picks">${r.picks.slice(0, 5).map(p => `<li>${esc(p.apt)} ${esc(p.band)} · ${esc(won(p.P))}${p.fv != null && FV() ? ' · 미래가치 ' + p.fv : ''}</li>`).join('')}</ol>` : ''}</a><button type="button" data-rep="${i}">지우기</button></div>`).join('')
     : '<p class="empty">아직 저장한 리포트가 없어요. 맞춤 분석 리포트 화면에서 [내 계정에 리포트 저장]을 눌러 주세요.</p>'}
     <p class="note">리포트에는 지역·보유 기간 같은 조건과 그때 추천 단지 목록만 저장해요. 연소득·보유 현금 같은 금액은 저장하지 않아서, 다른 기기에서 열면 그 기기에 넣은 금액으로 다시 계산해요.</p></div>`;
 }
