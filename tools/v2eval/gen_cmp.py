@@ -33,5 +33,11 @@ G = [
 IK = {'취득세': '세금', '양도세': '세금', '대출': '실거주대출', '청약': '청약'}   # judge2 의 세금·대출·청약 예외(지역·종류 단어 검사 제외)를 그대로 받게
 TOK = {'g07': ['봉선동', '남구'], 'g25': ['풍덕천동', '수지'], 'g26': ['부산'], 'g19': ['세종'], 'g09': ['여수'], 'g13': ['평택'], 'g14': ['제주']}
 C = [{'id': i, 'sido': s, 'type': t, 'intent': IK.get(it, 'ChatGPT 비교 · ' + it), 'region_tok': TOK.get(i, [r.split()[-1].rstrip('시구군') if len(r.split()[-1]) > 2 else r.split()[-1]]), 'tier': '-', 'region': r, 'budget': b, 'qs': qs, 'truth': [None] * len(qs), 'nobudgetcheck': 1} for i, s, t, it, r, b, qs in G]
+# 고정 회귀(ChatGPT #612 13:37Z · 대표 12/26 22:4x 꼬마빌딩 기준 동의): 서울 꼬마빌딩 기본 탐색 20억~100억 · 후보 제시 · 고를 조건 · 순서/중복 · g03 면적 비교 문장 = 표
+REG = {'g01': {'1': {'max_money': 1000000, 'min_rows': 5, 'need': ['DQ1기준', '비교정렬'], 'min_btns': 2},
+               '2': {'max_money': 1000000, 'min_money': 200000, 'min_rows': 10, 'need': ['비교정렬', 'DQ2항목이유']}},
+       'g03': {'1': {'need': ['비교정렬', '근거세부']}}}
+for c in C:
+  if c['id'] in REG: c['reg'] = REG[c['id']]
 json.dump(C, open('cases_cmp.json', 'w'), ensure_ascii=False, indent=1)
 print(len(C), '대화', sum(len(c['qs']) for c in C), '턴 · 시·도', len({c['sido'] for c in C}), '· 유형', sorted({c['type'] for c in C}))
