@@ -778,7 +778,11 @@
         if (ex && ex.region && /^\d{5}$/.test(ex.region.code || '')) { code = ex.region.code; name = ex.region.name || ''; }
       }
       const sidoShort = a.region ? RS.sidoOf(a.region) : '';
-      if (!code && !((a.topic === 'bp' || a.topic === 'jacc') && sidoShort)) return { ok: false, why: 'need', need: ['region'], value: { said: a.region || '' } };
+      if (!code && !((a.topic === 'bp' || a.topic === 'jacc') && sidoShort)) {
+        /* 이름이 같은 구가 여러 시·도에 있으면(강서구·중구·남구 …) 후보를 붙여 되묻게 — 12/26 운영 시험 '강서구 전세사고'에 화면은 44건인데 AI 는 '확인하지 못했어요' */
+        const said = String(a.region || '').replace(/\s/g, ''), cands = said ? ((E && E.sggList) || []).filter(g => String(g.name || '').replace(/\s/g, '') === said || String(g.name || '').split(' ').pop() === said).slice(0, 6) : [];
+        return { ok: false, why: 'need', need: ['region'], value: { said: a.region || '' }, ask: cands.length > 1 ? { key: 'region', t: `${cands.map(g => `${g.short || g.sido} ${g.name}`).join(' · ')} 중 어디인가요?`, opts: cands.map(g => `${g.short || g.sido} ${g.name}`), why: '이름이 같은 구·시가 여러 곳이라 지역을 먼저 확인해요' } : undefined };
+      }
       if (!code && a.topic === 'jacc') return jaccSido(RS, sidoShort);
       if (a.topic === 'pop' || a.topic === 'buyer' || a.topic === 'inc') {   /* 공개 index.json sgg.r.pp·mk 사실값(assets/region-facts.js — 인구 줄은 단지 리포트와 같은 문구) */
         const RF = root.JDJ_RFACTS || req('./region-facts.js'), IX = E && (E.ix || (E.ixP ? await E.ixP() : null));
