@@ -4,6 +4,9 @@
   "sido": "서울",
   "type": "building",
   "intent": "ChatGPT 비교 · 꼬마빌딩 순위",
+  "region_tok": [
+   "중구"
+  ],
   "tier": "-",
   "region": "서울 중구",
   "budget": 0,
@@ -22,6 +25,9 @@
   "sido": "부산",
   "type": "building",
   "intent": "ChatGPT 비교 · 꼬마빌딩 추천",
+  "region_tok": [
+   "해운대"
+  ],
   "tier": "-",
   "region": "부산 해운대구",
   "budget": 300000,
@@ -38,6 +44,9 @@
   "sido": "경기",
   "type": "apt",
   "intent": "ChatGPT 비교 · 아파트 추천",
+  "region_tok": [
+   "분당"
+  ],
   "tier": "-",
   "region": "경기 성남시 분당구",
   "budget": 100000,
@@ -54,6 +63,9 @@
   "sido": "대전",
   "type": "apt",
   "intent": "ChatGPT 비교 · 아파트 추천",
+  "region_tok": [
+   "유성"
+  ],
   "tier": "-",
   "region": "대전 유성구",
   "budget": 50000,
@@ -70,6 +82,9 @@
   "sido": "서울",
   "type": "apt",
   "intent": "ChatGPT 비교 · 아파트 추천(기준 없음)",
+  "region_tok": [
+   "성동"
+  ],
   "tier": "-",
   "region": "서울 성동구",
   "budget": 0,
@@ -88,6 +103,9 @@
   "sido": "대구",
   "type": "apt",
   "intent": "ChatGPT 비교 · 시세",
+  "region_tok": [
+   "수성"
+  ],
   "tier": "-",
   "region": "대구 수성구",
   "budget": 0,
@@ -104,6 +122,10 @@
   "sido": "광주",
   "type": "apt",
   "intent": "ChatGPT 비교 · 시세",
+  "region_tok": [
+   "봉선동",
+   "남구"
+  ],
   "tier": "-",
   "region": "광주광역시 남구",
   "budget": 0,
@@ -120,6 +142,9 @@
   "sido": "인천",
   "type": "apt",
   "intent": "ChatGPT 비교 · 전세",
+  "region_tok": [
+   "연수"
+  ],
   "tier": "-",
   "region": "인천 연수구",
   "budget": 30000,
@@ -136,6 +161,9 @@
   "sido": "전남",
   "type": "apt",
   "intent": "ChatGPT 비교 · 전세",
+  "region_tok": [
+   "여수"
+  ],
   "tier": "-",
   "region": "전남 여수시",
   "budget": 0,
@@ -152,6 +180,9 @@
   "sido": "서울",
   "type": "offi",
   "intent": "ChatGPT 비교 · 월세",
+  "region_tok": [
+   "마포"
+  ],
   "tier": "-",
   "region": "서울 마포구",
   "budget": 0,
@@ -168,6 +199,9 @@
   "sido": "경기",
   "type": "shop",
   "intent": "ChatGPT 비교 · 상가 투자",
+  "region_tok": [
+   "영통"
+  ],
   "tier": "-",
   "region": "경기 수원시 영통구",
   "budget": 30000,
@@ -184,6 +218,9 @@
   "sido": "서울",
   "type": "shop",
   "intent": "ChatGPT 비교 · 상가 순위",
+  "region_tok": [
+   "강남"
+  ],
   "tier": "-",
   "region": "서울 강남구",
   "budget": 0,
@@ -200,6 +237,9 @@
   "sido": "경기",
   "type": "land",
   "intent": "ChatGPT 비교 · 토지 추천",
+  "region_tok": [
+   "평택"
+  ],
   "tier": "-",
   "region": "경기 평택시",
   "budget": 0,
@@ -216,6 +256,9 @@
   "sido": "제주",
   "type": "land",
   "intent": "ChatGPT 비교 · 토지 시세",
+  "region_tok": [
+   "제주"
+  ],
   "tier": "-",
   "region": "제주 제주시",
   "budget": 10000,
@@ -231,7 +274,10 @@
   "id": "g15",
   "sido": "강원",
   "type": "apt",
-  "intent": "ChatGPT 비교 · 취득세",
+  "intent": "세금",
+  "region_tok": [
+   "원주"
+  ],
   "tier": "-",
   "region": "강원 원주시",
   "budget": 30000,
@@ -247,7 +293,10 @@
   "id": "g16",
   "sido": "서울",
   "type": "apt",
-  "intent": "ChatGPT 비교 · 양도세",
+  "intent": "세금",
+  "region_tok": [
+   "송파"
+  ],
   "tier": "-",
   "region": "서울 송파구",
   "budget": 150000,
@@ -263,7 +312,10 @@
   "id": "g17",
   "sido": "서울",
   "type": "apt",
-  "intent": "ChatGPT 비교 · 대출",
+  "intent": "실거주대출",
+  "region_tok": [
+   "노원"
+  ],
   "tier": "-",
   "region": "서울 노원구",
   "budget": 60000,
@@ -279,7 +331,10 @@
   "id": "g18",
   "sido": "충북",
   "type": "apt",
-  "intent": "ChatGPT 비교 · 청약",
+  "intent": "청약",
+  "region_tok": [
+   "청주"
+  ],
   "tier": "-",
   "region": "충북 청주시",
   "budget": 0,
@@ -295,7 +350,10 @@
   "id": "g19",
   "sido": "세종",
   "type": "apt",
-  "intent": "ChatGPT 비교 · 청약",
+  "intent": "청약",
+  "region_tok": [
+   "세종"
+  ],
   "tier": "-",
   "region": "세종",
   "budget": 0,
@@ -312,6 +370,9 @@
   "sido": "경남",
   "type": "villa",
   "intent": "ChatGPT 비교 · 빌라 투자",
+  "region_tok": [
+   "성산"
+  ],
   "tier": "-",
   "region": "경남 창원시 성산구",
   "budget": 20000,
@@ -328,6 +389,9 @@
   "sido": "전북",
   "type": "house",
   "intent": "ChatGPT 비교 · 단독 시세",
+  "region_tok": [
+   "완산"
+  ],
   "tier": "-",
   "region": "전북 전주시 완산구",
   "budget": 0,
@@ -344,6 +408,9 @@
   "sido": "충남",
   "type": "factory",
   "intent": "ChatGPT 비교 · 공장 시세",
+  "region_tok": [
+   "서북"
+  ],
   "tier": "-",
   "region": "충남 천안시 서북구",
   "budget": 0,
@@ -360,6 +427,9 @@
   "sido": "울산",
   "type": "apt",
   "intent": "ChatGPT 비교 · 갭투자",
+  "region_tok": [
+   "남구"
+  ],
   "tier": "-",
   "region": "울산 남구",
   "budget": 50000,
@@ -376,6 +446,9 @@
   "sido": "경북",
   "type": "presale",
   "intent": "ChatGPT 비교 · 분양권",
+  "region_tok": [
+   "북구"
+  ],
   "tier": "-",
   "region": "경북 포항시 북구",
   "budget": 0,
@@ -392,6 +465,10 @@
   "sido": "경기",
   "type": "apt",
   "intent": "ChatGPT 비교 · 매물 판단",
+  "region_tok": [
+   "풍덕천동",
+   "수지"
+  ],
   "tier": "-",
   "region": "경기 용인시 수지구",
   "budget": 90000,
@@ -408,6 +485,9 @@
   "sido": "부산",
   "type": "apt",
   "intent": "ChatGPT 비교 · 시장 판단",
+  "region_tok": [
+   "부산"
+  ],
   "tier": "-",
   "region": "부산",
   "budget": 0,

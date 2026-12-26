@@ -30,6 +30,8 @@ G = [
  ('g25', '경기', 'apt', '매물 판단', '경기 용인시 수지구', 90000, ['용인 수지구 풍덕천동 84㎡ 아파트 9억에 나왔는데 적당한 가격이야?']),
  ('g26', '부산', 'apt', '시장 판단', '부산', 0, ['부산 아파트 지금 사도 될까?']),
 ]
-C = [{'id': i, 'sido': s, 'type': t, 'intent': 'ChatGPT 비교 · ' + it, 'tier': '-', 'region': r, 'budget': b, 'qs': qs, 'truth': [None] * len(qs), 'nobudgetcheck': 1} for i, s, t, it, r, b, qs in G]
+IK = {'취득세': '세금', '양도세': '세금', '대출': '실거주대출', '청약': '청약'}   # judge2 의 세금·대출·청약 예외(지역·종류 단어 검사 제외)를 그대로 받게
+TOK = {'g07': ['봉선동', '남구'], 'g25': ['풍덕천동', '수지'], 'g26': ['부산'], 'g19': ['세종'], 'g09': ['여수'], 'g13': ['평택'], 'g14': ['제주']}
+C = [{'id': i, 'sido': s, 'type': t, 'intent': IK.get(it, 'ChatGPT 비교 · ' + it), 'region_tok': TOK.get(i, [r.split()[-1].rstrip('시구군') if len(r.split()[-1]) > 2 else r.split()[-1]]), 'tier': '-', 'region': r, 'budget': b, 'qs': qs, 'truth': [None] * len(qs), 'nobudgetcheck': 1} for i, s, t, it, r, b, qs in G]
 json.dump(C, open('cases_cmp.json', 'w'), ensure_ascii=False, indent=1)
 print(len(C), '대화', sum(len(c['qs']) for c in C), '턴 · 시·도', len({c['sido'] for c in C}), '· 유형', sorted({c['type'] for c in C}))
