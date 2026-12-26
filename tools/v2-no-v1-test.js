@@ -49,6 +49,17 @@ const E = { G, sggList, sidoList: [], today: '2026-12-26' };
     { const LL = await V2.create({ gw: gwOf([['loan_limit', { price: 50000, income: 6000, own: 'none', code: '11680', assume: '금리 4%' }]], '대출은 3억 5천까지예요.'), E, TL: TLx(() => ({ ok: true, value: { max: 35000 } })), legacy }).handle('강남구 5억 집 연봉 6천 무주택인데 대출 얼마 나와?', null, { turns: [] });
       const cd = LL && LL.msgs && LL.msgs[0].hy.cond;
       t(cd && /^loan\/\?p=50000&o=none&g=11680#i=6000$/.test(cd.href) && cd.sum.indexOf('집값 5억 원') >= 0 && cd.sum.indexOf('무주택') >= 0 && !cd.sum.some(x => /금리/.test(x)), "④ '이렇게 이해했어요' 조건 줄·[조건 직접 입력해서 찾기] — 사용자 말 값만(가정 금리 뺌)", cd); }
+    /* ⑤ v1 에만 있던 답 다듬기가 v2 에도(12/26 기능 대조 — 대표 지시 기능이 v2 전환 뒤 사라지지 않게) */
+    { const one2 = async (q, call, res, txt) => (await V2.create({ gw: gwOf([call], txt), E, TL: TLx(() => res), legacy }).handle(q, null, { turns: [] })).msgs[0].hy;
+      let h = await one2('대구 수성구 상가 최고가 순위', ['nonres_rank', { region: '대구 수성구', kind: 'shop' }], { ok: true, value: { head: 'h', rows: ['1. 범어동 가 10억'], noteHead: '이런 거래도 있었어요(순위에서 뺀 거래)', notes: ['범어동 1억 — 지분 거래'] }, tbl: { cap: 'c', head: ['순위·대상', '값'], rows: [['1. 범어동 가', '10억']], hrefs: ['check/?t=comm&g=27260'] } }, '범어동 가가 10억이에요.');
+      t(/이런 거래도 있었어요/.test(h.t) && /지분 거래/.test(h.t), '⑤ 비주거 순위 참고 칸(이런 거래도 있었어요)', h.t);
+      t(h.tbl && Array.isArray(h.tbl.hrefs) && h.tbl.hrefs[0] === 'check/?t=comm&g=27260', '⑤ 표 이름 누르면 그 화면으로(도구 표 hrefs 그대로)', h.tbl);
+      h = await one2('은마랑 래미안 비교', ['danji_compare', { a: { code: '11680', dong: '대치동', apt: '은마' }, b: { code: '11680', dong: '대치동', apt: '래미안' } }], { ok: true, value: { head: ['은마', '래미안'], rows: [['매매', '30억', '28억']] } }, '은마가 비싸요.');
+      t(h.tbl && /단지 비교/.test(h.tbl.cap) && h.tbl.head[1] === '은마', '⑤ 단지 비교 표', h.tbl);
+      { const AVx = require('../assets/asst-view.js'), m = { hy: { t: '팔 값에 따라 달라요.', links: [] } };
+        AVx.v1extras(m, [{ tool: 'transfer_tax', args: {}, r: { ok: false, why: 'need', value: { acqp: 20000, cases: [{ salep: 24000, times: 1.2, gain: 3500, tax: 500 }, { salep: 30000, times: 1.5, gain: 9500, tax: 2000 }], watch_note: '비사업용 토지면 10%p 더해요' } } }], '양도세는?');
+        t(m.hy.tbl && /예상 매도가별 양도세/.test(m.hy.tbl.cap) && m.hy.tbl.rows.length === 2 && /비사업용/.test(m.hy.t), '⑤ 예상 매도가별 양도세 표·놓치기 쉬운 조건(공용 v1extras)', m.hy);
+        t(/v1extras\(msg, results, t\)/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'assistant-v2.js'), 'utf8')), '⑤ v2 답이 v1extras 를 부름'); } }
     /* ③ 실패 경로 */
     for (const why of ['timeout', 'empty', 'error', 'rounds']) {
       const gw = { chat: async () => ({ ok: false, why }) };

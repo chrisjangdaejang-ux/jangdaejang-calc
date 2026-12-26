@@ -424,7 +424,33 @@
     }
   }
 
-  const API = { condOf, saidArgs, COND_T, topicOf, shortcuts, dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
+  /* ---------- v1 답 다듬기 중 v2 에 빠졌던 것(12/26 v1·v2 기능 대조 — assistant-hybrid chatAnswer 에서 글자 그대로): ----------
+     ① 비주거 순위 '참고 칸'(이런 거래도 있었어요 — 대표 12/19) ② 단지 비교 표(+재건축 단계) ③ 예상 매도가별 양도세 표·놓치기 쉬운 조건 ④ 필지 정확도 질문 하나 ⑤ 미래 계획 근처 단지 링크 */
+  function v1extras(msg, results, t) {
+    const r = { results: results || [] }, won = m => { const T = TL(); return T && T.won ? T.won(m) : String(m); };
+    { const nr = (r.results || []).filter(x => x && x.tool === 'nonres_rank' && x.r && x.r.ok && x.r.value && Array.isArray(x.r.value.notes) && x.r.value.notes.length).pop();
+      if (nr && String(msg.hy.t || '').indexOf(nr.r.value.noteHead) < 0) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n**' + nr.r.value.noteHead + '**\n' + nr.r.value.notes.map(x => '- ' + x).join('\n'); }
+    const dcr = !msg.hy.tbl && (r.results || []).filter(x => x && x.tool === 'danji_compare' && x.r && x.r.ok && x.r.value && Array.isArray(x.r.value.rows) && Array.isArray(x.r.value.head)).pop();
+    if (dcr) { const v = dcr.r.value, rows = v.rows.map(rw => rw.map(c => String(c == null ? '' : c)));
+      const rz = (r.results || []).filter(x => x && x.tool === 'redev_zone' && x.r && x.r.ok && x.r.value && Array.isArray(x.r.value.zones)).map(x => x.r.value.zones).reduce((a, b) => a.concat(b), []);
+      if (rz.length) { const key = n => String(n || '').replace(/\s|아파트|재건축|재개발|정비구역|구역|지구/g, '');
+        const zOf = apt => rz.find(z => key(z.name) === key(apt)) || rz.find(z => key(z.name).indexOf(key(apt)) === 0 || key(apt).indexOf(key(z.name)) === 0);
+        const hit = v.head.map(zOf); if (hit.some(Boolean)) { rows.push(['재건축 진행 단계'].concat(hit.map(z => z ? String(z.stage).replace(/\(.*\)/, '') + (z.since ? ` (${z.since}~)` : '') : '-')));
+          if (hit.some(z => z && z.startEst)) rows.push(['착공 예상(참고)'].concat(hit.map(z => { const m = z && /착공은\s*(\d{4}~\d{4}년)/.exec(z.startEst || ''); return m ? m[1] + ' 무렵' : '-'; }))); } }
+      msg.hy.tbl = { cap: '단지 비교 — 국토교통부 실거래(같은 평형 최근 3개월 중간값) 기준', head: ['항목'].concat(v.head.map(String)), rows }; }
+    { const sc = (r.results || []).map(x => x && x.r).filter(x => x && x.value && Array.isArray(x.value.cases) && x.value.cases.length).pop();
+      if (sc && !msg.hy.tbl) { const v = sc.value; msg.hy.tbl = { cap: `예상 매도가별 양도세 어림${v.acqp ? `(산 값 ${won(v.acqp)}` : ''}${v.hold_years ? ` · ${v.hold_years}년 보유` : ''}${v.acqp ? ')' : ''}${v.cases[0] && v.cases[0].est && v.cases[0].est.total > 0 ? ` — 필요경비 추정 ${won(v.cases[0].est.total)}(취득세 ${won(v.cases[0].est.tax)}·중개보수 ${won(v.cases[0].est.broker)})을 뺀 값` : ''}`, head: ['팔 값', '양도차익', v.cases.some(c => c.taxNb != null) ? '양도세 등 — 사업용 토지' : '양도세 등(지방소득세 포함)'].concat(v.cases.some(c => c.taxNb != null) ? ['비사업용 토지면(+10%p)'] : []), rows: v.cases.map(c => [`${won(c.salep)} (산 값의 ${c.times}배)`, c.gain != null ? won(c.gain) : '-', c.tax != null ? won(c.tax) : '-'].concat(v.cases.some(x => x.taxNb != null) ? [c.taxNb != null ? won(c.taxNb) : '-'] : [])) };
+        if (dupTbl(msg.hy.tbl, msg.hy.t)) msg.hy.t = stripDupMd(msg.hy.t, msg.hy.tbl);   // AI 가 같은 매도가별 표를 글로 다시 그리면 뺌(12/26 양평 — 표가 두 번)
+        msg.hy.assume = (msg.hy.assume || []).concat([v.cond_note, v.exp_note].filter(Boolean));
+        if (v.watch_note && String(msg.hy.t || '').indexOf('비사업용') < 0) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n' + v.watch_note; } }   // 놓치기 쉬운 조건은 답에 한 줄로   // 시세 질문이면 첫 문장에 대표값(기간·건수·가운데값·가장 최근 계약) 고정
+    const pr0 = (r.results || []).filter(x => x && x.tool === 'parcel_info' && x.r && x.r.parcelSt).pop();
+    if (pr0 && pr0.r.parcelAsk && !/[?？]/.test(String(msg.hy.t || '').trim().slice(-200))) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n' + pr0.r.parcelAsk;   // 정확도를 높일 질문 하나는 끝에
+    const L = Array.isArray(msg.hy.links) ? msg.hy.links : (msg.hy.links = []);
+    for (const x of r.results) if (x && x.tool === 'future_plans' && x.r && x.r.ok && x.r.value) (x.r.value.alts || []).forEach(a => { if (a && a.href && a.top && !L.some(l => l.href === a.href) && L.length < 6) L.push({ t: `${a.top.apt}(${a.station}) 단지 정보`, href: a.href }); });
+    return pr0 ? pr0.r.parcelSt : null;
+  }
+
+  const API = { v1extras, condOf, saidArgs, COND_T, topicOf, shortcuts, dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_AVIEW = API;
 })(typeof window !== 'undefined' ? window : globalThis);
