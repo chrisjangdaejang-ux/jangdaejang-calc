@@ -94,8 +94,8 @@ const nums = s => (String(s).match(/\d[\d,.]*/g) || []).map(x => x.replace(/,/g,
 
   /* ④ public_stats 인자·지역 */
   r = await call('public_stats', { topic: 'bp', region: '서울' });
-  check('분양가(서울 평당): 인자 오류 대신 시·도 평균 분양가 · 3.3㎡당 값', shape(r) && r.value.topic === 'bp' && /서울 ㎡당 평균 분양가/.test(r.value.head) && /3\.3㎡당 약 [\d,]+만 원/.test(r.value.head) && /주택도시보증공사/.test(r.src[0].t), r);
-  check('분양가: 숫자는 공표 값 그대로(㎡당 천원 → 만 원)', r.value.nums[0].v === `${Math.round(MORE.sd['서울'].bp[0] / 10).toLocaleString('ko-KR')}만 원`, r.value.nums[0]);
+  check('분양가(서울 평당): 인자 오류 대신 시·도 평균 분양가 · 3.3㎡당 값', shape(r) && r.value.topic === 'bp' && /서울 3\.3㎡당 평균 분양가\(\d{4}년 \d+월\) [\d,]+만 원/.test(r.value.head) && /㎡당 [\d,]+만 원\(공식 기준\)/.test(r.value.head) && /주택도시보증공사/.test(r.src[0].t), r);
+  check('분양가: 숫자는 공표 값 그대로(㎡당 천원 → 3.3㎡당 만 원, 공식 ㎡당은 괄호)', r.value.nums[0].v === `${Math.round(MORE.sd['서울'].bp[0] * 3.3058 / 10).toLocaleString('ko-KR')}만 원` && r.value.nums[0].s === `㎡당 ${Math.round(MORE.sd['서울'].bp[0] / 10).toLocaleString('ko-KR')}만 원(공식 기준)`, r.value.nums[0]);
   check('인자 확인: public_stats {topic:bp, region:서울} 통과', TL.checkCall({ tool: 'public_stats', args: { topic: 'bp', region: '서울' } }).ok);
   r = await call('public_stats', { topic: 'jacc', region: '강서구' });
   check('전세사고(강서구): 구별 사고 건수·사고율 그대로', r.ok && r.value.area === '강서구' && r.value.nums[0].v === `${MORE.gu['11500'].jacc[0]}건` && /강서구 전세보증 사고 44건/.test(r.value.head), r);

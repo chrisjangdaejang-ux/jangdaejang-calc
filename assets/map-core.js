@@ -257,7 +257,7 @@
     const e = man / 10000; return (e >= 100 ? Math.round(e) : Math.round(e * 10) / 10).toString() + '억';
   }
   /** 평당가(만원/3.3㎡) → '평당 4,520만' */
-  const ppyText = ppy => ppy > 0 ? `3.3㎡당 ${n0(ppy)}만` : '';
+  const ppyText = ppy => { if (!(ppy > 0)) return ''; const v = Math.round(ppy), e = Math.floor(v / 10000), r = v % 10000; return `3.3㎡당 ${e ? e.toLocaleString('ko-KR') + '억' + (r ? ' ' + n0(r) + '만' : '') : n0(r) + '만'}`; };
   const pct = v => v == null ? '' : Math.round(v * 100) + '%';
   /** 미래가치 점수 → 색 단계 (assets/narrative.js 의 말과 같은 구간: 70·55·45·30) */
   function tone(fv) { return fv == null ? 'na' : fv >= 70 ? 't5' : fv >= 55 ? 't4' : fv > 45 ? 't3' : fv > 30 ? 't2' : 't1'; }

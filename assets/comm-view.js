@@ -4,6 +4,7 @@
    URL: ?t=c&cg=구코드&ck=c|g&cb=동|지번 (아파트 탭의 sd·d·b, 오피스텔 탭의 og·ob 와 겹치지 않게 따로 씀) */
 (function () {
   'use strict';
+  const manK = v => { v = Math.round(+v || 0); const e = Math.floor(Math.abs(v) / 10000), r = Math.abs(v) % 10000; return (v < 0 ? '-' : '') + (e ? e.toLocaleString('ko-KR') + '억' + (r ? ' ' + r.toLocaleString('ko-KR') + '만' : '') : r.toLocaleString('ko-KR') + '만'); };   // 3.3㎡당 만 원 → '1억 2,999만'(1억 넘으면 억 단위, 사용자 점검 12/26)
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   const DATA = JB.DATA + 'data/';
   const $ = id => document.getElementById(id);
@@ -252,7 +253,7 @@
   const COL = { all: '#4338CA', com: '#B8942A', res: '#0E9F6E', etc: '#8B95A1' };
   const spans = (n, cur) => `<div class="seg2" role="group" aria-label="기간">${[12, 36].filter(m => m < n).map(m => ({ s: m, l: m / 12 + '년' })).concat([{ s: 0, l: '전체' }]).map(b => `<button type="button" data-cmspan="${b.s}" class="${b.s === cur || (!b.s && (!cur || cur >= n)) ? 'on' : ''}" aria-pressed="${b.s === cur}">${b.l}</button>`).join('')}</div>`;
   const cut = (a, months, span) => { if (!span || span >= months.length) return { a, months }; const k = months.length - span; return { a: a.map(x => x.slice(k)), months: months.slice(k) }; };
-  const m2fmt = v => Math.round(v).toLocaleString() + '만';
+  const m2fmt = v => manK(v);
   const perM2 = v => '3.3㎡당 ' + K.perM2(v);   // 그래프 값은 이미 3.3㎡당으로 바꾼 값(PYA) — 대표 12/26 13:03
   const PYA = a => (a || []).map(v => v == null ? v : v * K.PY);
   function drawCharts() {

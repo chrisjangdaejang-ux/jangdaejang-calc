@@ -303,7 +303,7 @@
       { k: '최근 1년 최저가', v: s.lo ? won(s.lo.amt) : '-', d: s.lo ? `${s.lo.date} 계약${s.lo.direct ? '(직거래)' : ''} · ${fl(s.lo.floor)}${s.lo.pyeong ? ` · ${s.lo.pyeong}평형` : ''} · 3.3㎡당 가격 ${s.lo.ppaSup ? `평형 ${man(s.lo.ppaSup)} · ` : ''}전용 ${man(s.lo.ppa)}` : '' }
     ]);
     w.h3(`기간별 매매 거래(${d.band}, 직거래 포함)`, 110);
-    w.table([{ h: '기간', w: 0.75 }, { h: '계약일 범위', w: 2.1 }, { h: '건수', w: 0.55, al: 'r' }, { h: '거래 금액 중간값', w: 1.35, al: 'r' }, { h: '3.3㎡당 가격 평형 기준', w: 1.15, al: 'r' }, { h: '3.3㎡당 가격 전용 기준', w: 1.15, al: 'r' }],
+    w.table([{ h: '기간', w: 0.75 }, { h: '계약일 범위', w: 2.1 }, { h: '건수', w: 0.55, al: 'r' }, { h: '거래 금액 중간값', w: 1.35, al: 'r' }, { h: '3.3㎡당 평형 기준', w: 1.15, al: 'r' }, { h: '3.3㎡당 전용 기준', w: 1.15, al: 'r' }],
       R.periods.map(p => [`최근 ${p.m}개월`, p.span, p.n + '건' + (p.nDirect ? `(직거래 ${p.nDirect}건 포함)` : ''), p.n ? { t: won(p.med), bold: true } : '거래 없음', p.nSup ? man(p.medPpaSup) : (p.n ? '평형 확인 중' : '-'), p.n ? man(p.medPpa) : '-']), { cont: '기간별 매매 거래' });
     w.para(`${R.period.gotKo}까지 신고된 거래 기준 · 중간값은 건수(표본)가 적으면 크게 흔들려요` + (R.period.note ? ` · ${R.period.note}` : ''), { size: 8.6, color: C.muted });
     if (R.allTime) w.para(`자료에 있는 가장 높은 거래(${R.allTime.fromKo}부터 집계): ${won(R.allTime.amt)} · ${R.allTime.date} 계약 · 전용 ${m2(R.allTime.area)} · 전용 3.3m²당 ${man(R.allTime.ppa)}` + (s.n && R.allTime.amt > 0 ? ` · 최근 1년 중간값은 이 값의 ${Math.round(s.med / R.allTime.amt * 1000) / 10}%` : ''), { size: 8.6, color: C.muted });

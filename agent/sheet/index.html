@@ -145,6 +145,7 @@ const $ = id => document.getElementById(id);
 const DATA = JB.DATA + 'data/';
 const M = window.JDJ_MINE, P = window.JDJ_PRICE, G = window.JDJ_AGT, R = window.JDJ_RANK, A = window.JDJ_AGENTS;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const manK = v => { v = Math.round(+v || 0); const e = Math.floor(Math.abs(v) / 10000), r = Math.abs(v) % 10000; return (v < 0 ? '-' : '') + (e ? e.toLocaleString('ko-KR') + '억' + (r ? ' ' + r.toLocaleString('ko-KR') + '만' : '') : r.toLocaleString('ko-KR') + '만'); };   // 3.3㎡당 만 원 → '1억 2,999만'(1억 넘으면 억 단위, 사용자 점검 12/26)
 const j = u => fetch(DATA + u, {cache:'no-cache'}).then(r => { if (!r.ok) throw new Error(u); return r.json(); });
 const pc = v => v == null ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%';
 const cls = v => v == null ? '' : v > 0 ? 'up' : v < 0 ? 'dn' : '';
@@ -227,9 +228,9 @@ function sheetHtml(s, ag){
       <small style="margin-top:4px">이 값은 중개사가 직접 넣은 호가예요. 공개 자료가 아니에요.</small></div>`
     : `<div class="ask"><div class="k">호가</div><div class="v" style="font-size:18px;color:#5F6B7A">입력하지 않았어요</div><small>공개된 호가 자료가 없어 집예보는 호가를 채우지 않아요. 중개사가 아는 호가를 넣으면 시세·최고가와 차이를 보여 드려요.</small></div>`;
   const tr = s.trades.length ? `<table><thead><tr><th>계약일</th>${s.hasFloor ? '<th class="n">층</th>' : ''}<th class="n ar">전용㎡</th><th class="n">거래가</th><th class="n">3.3㎡당 가격</th></tr></thead><tbody>${s.trades.map(t =>
-      `<tr><td>${esc(t.date)}${t.hi ? '<span class="hi">신고가</span>' : ''}${t.type === '직거래' ? '<span class="dir">직거래</span>' : ''}</td>${s.hasFloor ? `<td class="n">${t.floor || '-'}</td>` : ''}<td class="n ar">${t.area}</td><td class="n"><b>${M.won(t.amt)}</b></td><td class="n">${t.ppy ? t.ppy.toLocaleString('ko-KR') + '만' : '-'}</td></tr>`).join('')}</tbody></table>`
+      `<tr><td>${esc(t.date)}${t.hi ? '<span class="hi">신고가</span>' : ''}${t.type === '직거래' ? '<span class="dir">직거래</span>' : ''}</td>${s.hasFloor ? `<td class="n">${t.floor || '-'}</td>` : ''}<td class="n ar">${t.area}</td><td class="n"><b>${M.won(t.amt)}</b></td><td class="n">${t.ppy ? manK(t.ppy) : '-'}</td></tr>`).join('')}</tbody></table>`
     : '<p class="hint">개별 거래 목록이 없는 자료예요(월별 요약만 있어요).</p>';
-  const fl = s.floors.length ? `<h3>최근 1년 층별 3.3㎡당 가격 <small style="font-weight:500;color:#4E5968;font-size:12.5px">중개 거래만 · 2건 이상인 층만 값 표시</small></h3><div class="grid" style="grid-template-columns:repeat(${s.floors.length},1fr)">${s.floors.map(f => `<div class="st"><div class="k">${esc(f.t)}</div><div class="v">${f.ppy ? f.ppy.toLocaleString('ko-KR') + '만' : '–'}</div><small>${f.n}건${f.ppy ? ` · ${M.won(M.toPrice(f.ppy, s.area))}` : ''}</small></div>`).join('')}</div>` : '';
+  const fl = s.floors.length ? `<h3>최근 1년 층별 3.3㎡당 가격 <small style="font-weight:500;color:#4E5968;font-size:12.5px">중개 거래만 · 2건 이상인 층만 값 표시</small></h3><div class="grid" style="grid-template-columns:repeat(${s.floors.length},1fr)">${s.floors.map(f => `<div class="st"><div class="k">${esc(f.t)}</div><div class="v">${f.ppy ? manK(f.ppy) : '–'}</div><small>${f.n}건${f.ppy ? ` · ${M.won(M.toPrice(f.ppy, s.area))}` : ''}</small></div>`).join('')}</div>` : '';
   const vcT = s.vc ? (s.vc.ok ? `이 점수 방법을 과거에 그대로 써 봤더니 ${s.vc.n}번 중 ${s.vc.hit}번 맞았어요(${esc(s.vc.where)} 기준).` : `과거에 그대로 써 봤더니 ${s.vc.n}번 중 ${s.vc.hit}번 맞아, 참고로만 보세요(${esc(s.vc.where)} 기준).`) : '';
   const fv = s.fv != null ? `<div class="fv"><div class="ring">${s.fv}</div><p><b>미래가치 점수(2년) ${s.fv}점</b>${s.fvg != null ? ` · ${esc(s.gu)} 안 점수 ${s.fvg}점` : ''}<br>${vcT}<br><small style="color:#5F6B7A">점수는 광고·제휴·이용료와 상관없이 같은 방법으로 매겨요.</small></p></div>`
     : `<div class="fv"><p>이 단지·평형은 거래가 적어 미래가치 점수를 매기지 않았어요. ${vcT}</p></div>`;
@@ -242,7 +243,7 @@ function sheetHtml(s, ag){
       <div class="st"><div class="k">1년 변동</div><div class="v ${cls(s.ch1)}">${pc(s.ch1)}</div><small>3.3㎡당 가격 기준</small></div>
       <div class="st"><div class="k">3년 변동</div><div class="v ${cls(s.ch3)}">${pc(s.ch3)}</div><small>${s.ch3From ? ymK(s.ch3From) + '부터' : '3.3㎡당 가격 기준'}</small></div>
       <div class="st"><div class="k">${s.hi ? esc(s.hi.label) + ' 대비' : '최고가 대비'}</div><div class="v ${cls(s.hi && s.hi.vs)}">${s.hi ? pc(s.hi.vs) : '–'}</div><small>${s.hi ? `${M.won(s.hi.amt)} · ${ymd(s.hi.ymd)}` : '자료 없음'}</small></div>
-      <div class="st"><div class="k">${esc(s.gu)} 평균 대비</div><div class="v ${cls(s.vsGu)}">${pc(s.vsGu)}</div><small>${s.sggPpy ? `구 3.3㎡당 가격 ${s.sggPpy.toLocaleString('ko-KR')}만 · 이 단지 ${s.ppy ? s.ppy.toLocaleString('ko-KR') + '만' : '-'}` : '같은 달 구 자료 없음'}</small></div>
+      <div class="st"><div class="k">${esc(s.gu)} 평균 대비</div><div class="v ${cls(s.vsGu)}">${pc(s.vsGu)}</div><small>${s.sggPpy ? `구 3.3㎡당 가격 ${manK(s.sggPpy)} · 이 단지 ${s.ppy ? manK(s.ppy) : '-'}` : '같은 달 구 자료 없음'}</small></div>
     </div>
     <div class="grid" style="grid-template-columns:repeat(3,1fr)">
       <div class="st"><div class="k">최근 3개월 거래</div><div class="v">${s.recent3}건</div></div>

@@ -760,7 +760,7 @@ async function drawPeers(R) {
   const meP = o.kind === 'sale' && area > 0 ? o.price / area : 0, mx = Math.max(...pe.map(x => x.ppm), meP);
   const where = x => x.me ? ' (이 단지)' : x.km > 0 && (x.dong !== d.dong || x.code !== d.code) ? ` <small>${esc(x.code !== d.code ? (sggName(x.code) + ' ') : '')}${esc(x.dong)} · 약 ${x.km < 0.95 ? Math.max(100, Math.round(x.km * 10) * 100) + 'm' : x.km.toFixed(1) + 'km'}</small>` : '';
   const rows = pe.map(x => `<tr class="${x.me ? 'me' : ''}"><td>${esc(x.apt)}${where(x)}<div class="bar"><i style="width:${(x.ppm / mx * 100).toFixed(1)}%"></i></div></td><td class="n">${py(x.ppm)}<br><small>${x.n}건</small></td></tr>`);
-  if (meP) rows.push(`<tr class="ask"><td>이 매물<div class="bar"><i style="width:${(meP / mx * 100).toFixed(1)}%;background:#191F28"></i></div></td><td class="n">${won(Math.round(meP))}</td></tr>`);
+  if (meP) rows.push(`<tr class="ask"><td>이 매물<div class="bar"><i style="width:${(meP / mx * 100).toFixed(1)}%;background:#191F28"></i></div></td><td class="n">${py(meP)}</td></tr>`);
   const scope = pe.R ? `${esc(d.dong)}에서 약 ${pe.R}km 안` : esc(d.dong);
   const nearTop = pe.filter(x => !x.me).sort((a, b) => ((a.km > 0 ? a.km : 99) - (b.km > 0 ? b.km : 99)) || (b.n - a.n)).slice(0, 3);
   const nearHtml = nearTop.length ? `<div class="peer-top" aria-label="바로 옆 비교 단지"><div class="peer-top-lb">바로 옆 비교 단지 ${nearTop.length}곳</div><div class="peer-top-grid">${nearTop.map(x => {

@@ -475,6 +475,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
 const M = window.JDJ_MINE, $ = id => document.getElementById(id);
 const DATA = JB.DATA + 'data/';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const manK = v => { v = Math.round(+v || 0); const e = Math.floor(Math.abs(v) / 10000), r = Math.abs(v) % 10000; return (v < 0 ? '-' : '') + (e ? e.toLocaleString('ko-KR') + '억' + (r ? ' ' + r.toLocaleString('ko-KR') + '만' : '') : r.toLocaleString('ko-KR') + '만'); };   // 3.3㎡당 만 원 → '1억 2,999만'(1억 넘으면 억 단위, 사용자 점검 12/26)
 /* 평형 이름 표시(engine #233 P0): 자료 열쇠 '40㎡ 이하'는 실제 전용 0~45㎡ 미만이라 화면에는 '45㎡ 미만'(내 비서 bandName 과 같은 말). 자료 열쇠·주소의 b= 는 그대로 */
 const BN = b => b === '40㎡ 이하' ? '45㎡ 미만' : (b || '');
 const num = s => { const v = parseInt(String(s || '').replace(/[^\d]/g, ''), 10); return isFinite(v) ? v : 0; };
@@ -732,7 +733,7 @@ function render(d, map, units){
     <td class="num" data-l="1년 거래"><span class="sv">${q12 ? q12.n : b.cnt12}건</span></td></tr>`; }).join('');
   const c = M.counts(u[7]);
   const mrows = []; for (let i = IX.months.length - 1; i >= Math.max(0, IX.months.length - 12); i--) {
-    const p = u[6][i]; mrows.push(`<tr><td style="white-space:nowrap">${ym(IX.months[i])}<br><small>${c[i]}건</small></td><td class="num">${p ? p.toLocaleString() + '만' : '-'}</td><td class="num">${p ? M.won(M.toPrice(p, u[4])).replace(/원$/, '') : '-'}</td></tr>`); }
+    const p = u[6][i]; mrows.push(`<tr><td style="white-space:nowrap">${ym(IX.months[i])}<br><small>${c[i]}건</small></td><td class="num">${p ? manK(p) : '-'}</td><td class="num">${p ? M.won(M.toPrice(p, u[4])).replace(/원$/, '') : '-'}</td></tr>`); }
   const sdo = IX.sido.find(x => x.name === sidoName(d.code)) || {};
   const rs = M.reasonItems(f, {apt:d.apt, dong:d.dong, sgg:sggName(d.code), sido:sidoName(d.code), sidoShort:sdo.short || '', nfv:sdo.nfv, nfvg:(IX.sgg[d.code] || {}).nfvg, label:LABEL, gname:sggName, schNA:true, PL, G:PL ? PL.gloss() : null, sid:sdo.id, ev:EVD, sp:SUP, IX, code:d.code});
   const rli = o => `<li class="${o.c}">${esc(o.t)}${o.ev && PL ? PL.evHtml(o.ev, false, esc) : ''}</li>`;
@@ -815,7 +816,7 @@ function render(d, map, units){
     : `<div class="chead"><h3>가격 추이 (3.3㎡당 가격)</h3><div class="seg2" role="group" aria-label="기간">${[12, 36].map(n => `<button type="button" data-span="${n}" class="${S.span === n ? 'on' : ''}" aria-pressed="${S.span === n}">${n / 12}년</button>`).join('')}</div></div>
     <div class="chart" id="cPrice"></div>
     <div class="legend"><span><i></i>${esc(d.apt)} ${esc(BN(S.band))}</span><span><i class="g"></i>${esc(sggName(d.code))} 아파트 전체</span></div>
-    <p class="basis">단위: 만원/3.3㎡ · 각 달 값 = 그 달까지 3개월 실거래 3.3㎡당 가격 중간값. 거래가 없던 기간은 점선으로 이어 표시해요. 차트 위를 움직이거나 누르면 그 달 이 단지·${esc(sggName(d.code))} 전체 3.3㎡당 가격과 차이를 보여 드려요.</p>`}
+    <p class="basis">단위: 3.3㎡당 만 원 · 각 달 값 = 그 달까지 3개월 실거래 3.3㎡당 가격 중간값. 거래가 없던 기간은 점선으로 이어 표시해요. 차트 위를 움직이거나 누르면 그 달 이 단지·${esc(sggName(d.code))} 전체 3.3㎡당 가격과 차이를 보여 드려요.</p>`}
     <p class="ckrow"><a class="btn ghost ckbtn" href="${esc(window.JDJ_CHECK ? JDJ_CHECK.prefillUrl(JB.SITE, {sd:S.sd, d:S.dkey, b:S.band}) : JB.SITE + 'check/')}" data-track="mine_to_check">이 단지 매물 평가하기</a><small>보고 있는 매물 가격이 최근 거래보다 비싼지 싼지 바로 확인해요</small></p>
     <div class="chead" style="margin-top:18px"><h3>거래량 추이 (월별 건수)</h3></div>
     <div class="chart" id="cVol" style="min-height:150px"></div>
@@ -1178,7 +1179,7 @@ function homeCard(h, u, u0, units){
   return head + `<div class="p"><b>${pr ? M.won(pr) : '거래 없음'}</b><small style="display:block;font-size:13.5px;color:#4E5968">${r3ok ? `최근 3개월(${esc(P.rangeTxt(r3.from, r3.to))} 계약) ${r3.n.toLocaleString()}건 가운데값` : alt ? M.ymLabel(last.at) + (M.isFew(u) ? ` 거래 (3년 ${u[5]}건)` : ' 마지막 실거래') : sm.at ? M.ymLabel(sm.at) + ' 최근 시세' : '최근 3개월 거래 없음'}</small></div></div>
     <div class="grid">
       <div class="st"><div class="k">매수가 대비</div><div class="v">${vb ? `<span class="${updown(vb.pct)}">${vb.diff >= 0 ? '+' : ''}${M.won(vb.diff)}</span>` : '-'}</div><div class="d">${vb ? M.pctTxt(vb.pct) + ` · 매수가 ${M.won(h.bp)}` : h.bp ? `매수가 ${M.won(h.bp)} · 최근 3개월 거래가 없어 비교하지 못했어요` : '매수가를 넣으면 보여 드려요'}${hm != null ? ` · 보유 ${Math.floor(hm / 12) ? Math.floor(hm / 12) + '년 ' : ''}${hm % 12}개월` : ''}</div></div>
-      <div class="st"><div class="k">최근 3개월 거래</div><div class="v">${r3 ? r3.n : sm.recent3}건</div><div class="d">${r3 ? `${esc(P.rangeTxt(r3.from, r3.to))} 계약${r3.ppy ? ` · 3.3㎡당 가운데 ${r3.ppy.toLocaleString()}만` : ''}` : `3개월 중앙 3.3㎡당 가격 ${sm.ppy ? sm.ppy.toLocaleString() + '만' : '-'}`}</div></div>
+      <div class="st"><div class="k">최근 3개월 거래</div><div class="v">${r3 ? r3.n : sm.recent3}건</div><div class="d">${r3 ? `${esc(P.rangeTxt(r3.from, r3.to))} 계약${r3.ppy ? ` · 3.3㎡당 가운데 ${manK(r3.ppy)}` : ''}` : `3개월 중앙 3.3㎡당 가격 ${sm.ppy ? manK(sm.ppy) : '-'}`}</div></div>
       <div class="st"><div class="k">1년 변동</div><div class="v">${sm.ch1 ? `<span class="${updown(sm.ch1.pct)}">${M.pctTxt(sm.ch1.pct)}</span>` : '<span style="font-size:13px;font-weight:600;color:#6B7684">비교 거래 없음</span>'}</div><div class="d">${gp ? `${esc(sggName(h.code))} 대비 ${M.pctTxt(gp.diff)}` : '3.3㎡당 가격 기준'}</div></div>
     </div>
     ${arSel}

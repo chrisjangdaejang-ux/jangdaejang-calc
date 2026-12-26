@@ -67,7 +67,7 @@ check('전세가율 모름(null·받는 중)은 구간을 고르면 빠지고, �
 
 /* 말 */
 check('금액 줄임: 11.4억 / 9,800만 / 125억', [C.eokShort(114000), C.eokShort(9800), C.eokShort(1250000)], ['11.4억', '9,800만', '125억'], '');
-check('평당가 문구', C.ppyText(4520), '평당 4,520만', '');
+check('3.3㎡당 문구', C.ppyText(4520), '3.3㎡당 4,520만', '');
 check('점수 색 구간(narrative.js 와 같은 70·55·45·30)', [70, 69, 55, 54, 46, 45, 31, 30, null].map(C.tone), ['t5', 't4', 't4', 't3', 't3', 't2', 't2', 't1', 'na'], '');
 check('말풍선 값: 시세/점수/전세가율', [C.mainText('price', b0), C.mainText('fv', b0), C.mainText('jr', b0)], [C.eokShort(b0.price), '72점', '전세 45%'], '');
 check('자료 없는 값은 빈칸', C.mainText('jr', C.pick(d, months, { size: 'l' })), '', '전세가율 자료 없음');
@@ -159,7 +159,7 @@ if (dir && fs.existsSync(path.join(dir, 'index.json'))) {
 /* 2026-11-26: PC 목록 정렬 이름 '큰 곳 먼저'가 무엇이 큰지 알 수 없던 문제 → 실제 기준 이름 + 구·동도 말풍선 값(평당가·순위)으로 정렬 */
 {
   const MP = fs.readFileSync(path.join(__dirname, '..', 'map', 'index.html'), 'utf8');
-  check('지도 목록: 큰 곳 먼저 대신 실제 기준 이름', [MP.includes("'큰 곳 먼저'"), MP.includes("'거래 많은 순'"), MP.includes("'평당가 높은 순'")], [false, true, true], 'map/index.html drawList');
+  check('지도 목록: 큰 곳 먼저 대신 실제 기준 이름', [MP.includes("'큰 곳 먼저'"), MP.includes("'거래 많은 순'"), MP.includes("'3.3㎡당 가격 높은 순'")], [false, true, true], 'map/index.html drawList');
   check('지도 목록: 구 목록도 값 정렬(숫자 없는 줄은 맨 뒤)', [/const numOf = t =>/.test(MP), /-Infinity/.test(MP)], [true, true], 'map/index.html drawList');
 }
 

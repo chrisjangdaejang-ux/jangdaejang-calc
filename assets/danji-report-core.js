@@ -43,7 +43,7 @@
     const e = Math.floor(man / 10000), r = man % 10000;
     return e ? `${e}억${r ? ' ' + r.toLocaleString('ko-KR') + '만' : ''} 원` : `${r.toLocaleString('ko-KR')}만 원`;
   }
-  const manTxt = v => `${Math.round(v).toLocaleString('ko-KR')}만 원`;
+  const manTxt = v => { v = Math.round(v); const e = Math.floor(Math.abs(v) / 10000), r = Math.abs(v) % 10000; return (v < 0 ? '-' : '') + (e ? `${e.toLocaleString('ko-KR')}억${r ? ' ' + r.toLocaleString('ko-KR') + '만' : ''} 원` : `${r.toLocaleString('ko-KR')}만 원`); };   // 3.3㎡당 값도 1억 넘으면 '1억 1,534만 원'(사용자 점검 12/26)
   const norm = s => String(s || '').replace(/\s+|아파트|\(.*?\)|[·.,\-]/g, '').toLowerCase();
   /** 한국 시각 'YYYY-MM-DD HH:mm' · 'YYYYMMDD' */
   function kst(now) {
