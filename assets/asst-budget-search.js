@@ -332,6 +332,9 @@
     if (thin) miss.push(`거래가 적은(최근 6개월 2건 미만) 평형 ${thin}곳은 '참고용'으로 뒤에 두었어요`);
     if (mixedN) miss.push(`같은 평형 전세 계약 금액이 크게 엇갈리는(최저·최고 2.5배 넘음 — 특수 계약·신고 오류일 수 있음) ${mixedN}곳은 대표값으로 보지 않고 '참고용'으로 뒤에 두었어요`);
     miss.push('실거래 기준이에요(지금 올라온 매물·호가가 아니에요). 가격은 같은 평형 최근 3개월 중간값이라 실제 계약은 위아래로 달라요');
+    /* 단지 점수 파일에는 계약일이 없어 lastDay 가 0 일 때가 많음 — 후보 구들의 이번 달 신고 중 계약 파일(price_recent last — 거래 목록·지도와 같은 '공개 자료 마지막 계약일')에서 */
+    if (!lastDay && deal === 'sale') { const gs = [...new Set(top.map(r => r.code).filter(c => /^\d{5}$/.test(String(c || ''))))].slice(0, 10); const Ls = await Promise.all(gs.map(g => aux('price_recent/' + g)));
+      Ls.forEach(j => { if (j && +j.last > lastDay) lastDay = +j.last; }); }
     const dayKo = lastDay ? `${String(lastDay).slice(0, 4)}.${String(lastDay).slice(4, 6)}.${String(lastDay).slice(6, 8)} 계약` : ymKo(baseAt);
     const asOf = deal === 'sale' ? `${dayKo}까지 국토교통부 매매 실거래(집예보 집계)` : `${ymKo(baseAt)}까지 국토교통부 전월세 실거래(집예보 집계)`;
     const src = [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }].concat(F ? [{ t: '역 위치: 서울시 역사마스터 정보 · 전국도시철도역사정보 표준데이터(행정안전부)', url: 'https://www.data.go.kr/data/15013205/standard.do' }] : []);
