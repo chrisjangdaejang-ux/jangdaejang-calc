@@ -50,6 +50,10 @@ const ran = (r, tool) => r.seen.filter(x => x[0] === tool);
   t(ran(r, 'area_trades')[0] && ran(r, 'area_trades')[0][1].months == null, "기간 말 없음 → months 뺌(s041)", r.seen);
   r = await go('광주 서구 빌라 최근 1년 시세', [], [['area_trades', { kind: 'villa', deal: 'sale', region: '광주 서구', months: 12 }]]);
   t(ran(r, 'area_trades')[0] && ran(r, 'area_trades')[0][1].months === 12, "'최근 1년' → months 12 그대로", r.seen);
+  /* ⑥ 시세 질문에 순위표를 붙이지 않음(s041) · 장소가 있는 구·동을 이름에(x02) — 코드 연결 */
+  { const fs2 = require('fs'), V2S = fs2.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-v2.js'), 'utf8'), BS = fs2.readFileSync(path.join(__dirname, '..', 'assets', 'asst-budget-search.js'), 'utf8');
+    t(/시세를 물었는데 순위표/.test(V2S) && /nonres_rank\|region_rank\)\$\/\.test\(tbls\[i\]\.tool\)\) tbls\.splice/.test(V2S), 's041 순위표 빼기 연결');
+    t(/stn\.at = `\$\{sgn\(g0\)\} \$\{d0\}`/.test(BS) && /\$\{stn\.at \? `\(\$\{stn\.at\} 쪽\)`/.test(BS), 'x02 장소 구·동 이름 연결'); }
   /* ③ periodKey */
   const NR = require('../assets/asst-nonres.js');
   t(NR.periodKey('2024-12-27~2026-12-27') === 'm24' && NR.periodKey('2023-12-27~2026-12-27') === 'm36' && NR.periodKey('최근 2년') === 'm24', 'periodKey 날짜 범위 → 개월', [NR.periodKey('2024-12-27~2026-12-27')]);
