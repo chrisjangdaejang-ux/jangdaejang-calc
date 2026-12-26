@@ -11,6 +11,10 @@
   const won = m => { m = Math.round(+m || 0); const e = Math.floor(m / 1e4), r = m % 1e4; return !m ? '0원' : (e && r ? `${e.toLocaleString('ko-KR')}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e.toLocaleString('ko-KR')}억 원` : `${r.toLocaleString('ko-KR')}만 원`); };
   const dot = d => { const s = String(d || ''); return s.length >= 8 ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6, 8)}` : s; };
   const sq = v => (+v > 0 ? (Math.round(+v * 10) / 10).toLocaleString('ko-KR') : '-');
+  /* 거래 목록(trade-list periodFrom)과 같은 기간 계산 — 끝 날 포함 N개월 전 다음 날부터(그 파일을 불러오면 지도 자료 합치기가 바뀌어 여기서 따로) */
+  function pFrom(to, months) { const t = String(to || ''); if (t.length < 8) return ''; const y = +t.slice(0, 4), m = +t.slice(4, 6) - 1, d = +t.slice(6, 8), eom = new Date(Date.UTC(y, m + 1, 0)).getUTCDate() === d;
+    const st = new Date(Date.UTC(y, m - months, 1)), last = new Date(Date.UTC(st.getUTCFullYear(), st.getUTCMonth() + 1, 0)).getUTCDate(); st.setUTCDate((eom ? last : Math.min(d, last)) + 1);
+    return String(st.getUTCFullYear()) + String(st.getUTCMonth() + 1).padStart(2, '0') + String(st.getUTCDate()).padStart(2, '0'); }
   const KIND_T = { c: '구분상가·사무실(호실)', g: '통건물(건물 한 채)' };
 
   async function codeOf(a, E) {
@@ -71,10 +75,17 @@
     /* 건수 기준을 지도 말풍선과 같게 보여 줌(12/26 운영 대조: 지도 역삼동 '682건 · 전용 3.3㎡당 5,044만' vs 비서 '481건') — 말풍선 건수는 그 동의 상가·건물 전체 거래(통건물·지분 포함),
        3.3㎡당 값은 거래가 많은 쪽(구분상가 일반 거래) 기준. 두 숫자를 같이 밝혀 화면끼리 같은 기준으로 읽히게 */
     const nAll = list.length;
-    const head = `${place} ${KIND_T[k]} 시세 — ${basisT} 3.3㎡당 가운데값 ${won(v)}(${KIND_T[k]} 거래 ${unT} 기준 · ${span}${few ? ' · ' + few : ''}) · 같은 기간 상가·건물 전체 거래 ${nAll}건(지도 말풍선 건수)`;
+    /* 기간 하나 규칙(SSOT — 평가 1회차 12/26: 제주 상가 comm_price 3년 1,039만 vs 거래 목록 3개월 786만): '최근 시세'는 시·군·구 공개 자료 마지막 계약일부터 3개월(거래 목록·지도 bandRecent 와 같은 규칙),
+       1년·3년(지도 말풍선 기본)은 이름을 붙여 따로. 3개월이 3건 미만이면 1년 값을 대표로(밝힘) */
+    const TLp = { periodFrom: pFrom }, endD = String(doc.toDay || '') || (dates.length ? String(dates[dates.length - 1]) : '');
+    const per = mo => { const fr = TLp && TLp.periodFrom && endD ? +TLp.periodFrom(endD, mo) : 0, Lm = fr ? L.filter(d => +d.date >= fr && +d.date <= +endD) : L, Um = C.unitRows(Lm, 'p', 'l'), vm = C.stat(Lm, 'p', 'l'), Pm = Lm.filter(C.plain);
+      return { months: mo, from: fr ? String(fr) : '', to: endD, n: Um.length, unit_med: vm != null ? Math.round(vm) : null, total_med: Pm.length ? Math.round(C.median(Pm.map(d => d.amt))) : null }; };
+    const P3 = per(3), P12 = per(12), P36 = { months: 36, from: dates.length ? String(dates[0]) : '', to: endD, n: U.length, unit_med: Math.round(v), total_med: tmed != null ? Math.round(tmed) : null };
+    const lead = P3.unit_med != null ? P3 : P12.unit_med != null ? P12 : P36, pl = x => x.months === 3 ? '최근 3개월' : x.months === 12 ? '최근 1년' : '최근 3년', ps = x => x.from ? `${dot(x.from)}~${dot(x.to)} 계약` : '';
+    const head = `${place} ${KIND_T[k]} 시세 — ${pl(lead)}(${ps(lead)}) ${basisT} 3.3㎡당 가운데값 ${won(lead.unit_med)}(${lead.n}건)${lead !== P3 ? ` · 최근 3개월은 거래 ${P3.n}건뿐이라 ${pl(lead)} 값부터` : ''}${lead !== P12 && P12.unit_med != null ? ` · 최근 1년 ${won(P12.unit_med)}(${P12.n}건)` : ''}${lead !== P36 ? ` · 최근 3년 ${won(P36.unit_med)}(${P36.n}건 — 지도 말풍선 기준)` : ''}${few ? ' · ' + few : ''} · 3년 상가·건물 전체 거래 ${nAll}건(지도 말풍선 건수)`;
     const other = k === 'c' ? ng : nc;
     return { ok: true,
-      value: { place, kind: k, kind_t: KIND_T[k], unit_med: Math.round(v), unit_basis: basisT, unit_n: U.length, unit_share_n: ush, few_note: few || null, total_med: tmed != null ? Math.round(tmed) : null, n: P.length, n_all: nAll, span, other_kind_n: other, head, rows: recent.map(line), same_as_map: '지도 상가·건물 말풍선과 같은 기준' },
+      value: { place, kind: k, kind_t: KIND_T[k], unit_med: lead.unit_med, unit_basis: basisT, unit_n: lead.n, periods: { m3: P3, y1: P12, y3: P36 }, lead_months: lead.months, use: '첫 문장은 head 그대로 — 대표값은 최근 3개월(거래 목록·지도와 같은 기간 규칙), 1년·3년 값은 기간 이름을 붙여서만', unit_med_3y: Math.round(v), unit_n_3y: U.length, unit_share_n: ush, few_note: few || null, total_med: tmed != null ? Math.round(tmed) : null, n: P.length, n_all: nAll, span, other_kind_n: other, head, rows: recent.map(line), same_as_map: '지도 상가·건물 말풍선과 같은 기준' },
       tbl: { cap: `${place} ${KIND_T[k]} 최근 거래 ${recent.length}건(시세 근거)`, head: ['계약일', '동·용도', '면적', '거래가', `${basisT} 3.3㎡당`], rows: recent.map(d => { const u = C.unitPrice(d, 'p', 'l'); return [dot(d.date) + (d.flag & 1 ? ' 직거래' : ''), `${d.dong} · ${d.use || '-'}`, k === 'g' ? `대지 ${sq(d.land)}㎡ · 연면적 ${sq(d.area)}㎡` : `전용 ${sq(d.area)}㎡${d.floor != null ? ` · ${d.floor}층` : ''}`, won(d.amt), u ? won(u) : '-']; }) },
       basis: [head, `거래가 가운데값 ${tmed != null ? won(tmed) : '-'}(${P.length}건) · 직거래 포함·지분 거래 제외${k === 'g' ? ' · 대지 3.3㎡당은 지분 거래도 산 몫의 대지면적으로 넣음' : ''} · ${k === 'g' ? '통건물은 대지면적' : '구분상가·사무실은 전용면적'} 기준(지도 말풍선과 같음)`].concat(other ? [`같은 기간 ${k === 'c' ? '통건물' : '구분상가·사무실'} 거래 ${other}건은 기준이 달라 따로 봐요`] : []),
       asOf: `국토교통부 상업업무용 부동산 매매 실거래 · 자료 ${doc.toDay ? dot(doc.toDay) + ' 계약분' : to.slice(0, 4) + '.' + to.slice(4, 6)}까지 · 통건물 지번은 국토교통부가 가려 보여 주지 않아요`,
