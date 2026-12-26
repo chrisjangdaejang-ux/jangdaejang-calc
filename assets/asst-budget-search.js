@@ -132,7 +132,7 @@
     let units = null; try { units = await E.loadSido(sid); } catch (e) { units = null; }
     if (!units || !units.length) return { ok: false, why: 'nodata' };
     const notes = [], assume = [];
-    const aMin = a.area ? Math.round(a.area * 0.9) : 0, aMax = a.area ? Math.round(a.area * 1.1) : 0;
+    const aMin = +a.area_min > 0 ? +a.area_min : a.area && !(+a.area_max > 0) ? Math.round(a.area * 0.9) : 0, aMax = +a.area_max > 0 ? +a.area_max : a.area ? Math.round(a.area * 1.1) : 0;   // 'N㎡ 이하·이상'(area_max·area_min — #333 HOLD 구미 '전용 30㎡ 이하'에 32.7㎡ 가 들고 23.8㎡ 가 빠지던 것)
     const aux = async p => { try { return E.loadAux ? await E.loadAux(p) : null; } catch (e) { return null; } };
 
     /* ---- ① 통근: 연결망·목적지·단지 위치 ---- */
@@ -191,8 +191,8 @@
       assume.push('전세가율·전세·갭은 단지 자료의 전세가율(최근 전세 ÷ 매매)로 어림한 값이에요 — 단지 화면에서 실제 전세 계약을 확인하세요');
       const M = E.M || root.JDJ_MINE || req('./mine-core.js'), last = months.length - 1;
       for (const d of pass) for (const u of d.bands) {
-        if (aMin && (u[4] < aMin || u[4] > aMax)) continue;
-        if (!aMin && u[4] < 40) continue;   // 전용 40㎡ 미만(원룸형·소형)은 3.3㎡당 가격이 튀어 매매 후보에서 뺌(순위 도구 lo 와 같은 규칙) — 평형을 말하면 그대로
+        if ((aMin && u[4] < aMin) || (aMax && u[4] > aMax)) continue;
+        if (!aMin && !aMax && u[4] < 40) continue;   // 전용 40㎡ 미만(원룸형·소형)은 3.3㎡당 가격이 튀어 매매 후보에서 뺌(순위 도구 lo 와 같은 규칙) — 평형을 말하면 그대로
         const s = u[6] || [], c = M.counts(u[7]); let li = -1; for (let i = s.length - 1; i >= 0; i--) if ((c[i] || 0) > 0 && s[i] > 0) { li = i; break; }
         if (li < 0 || li < last - 11) continue;
         const price = M.toPrice(s[li], u[4]); if (!price) continue;
@@ -223,8 +223,8 @@
         const dTo = String(doc.to || to), m0 = String(doc.m0), from6 = ymAdd(dTo, -5) + '01';
         for (const r of doc.units) {
           const d = cands.get(keyOf(g, r[0], r[3] || '', r[1])); if (!d || d.drop) continue;
-          if (aMin && (r[4] < aMin || r[4] > aMax)) continue;
-          if (!aMin && deal === 'jeonse' && r[4] < 40) continue;
+          if ((aMin && r[4] < aMin) || (aMax && r[4] > aMax)) continue;
+          if (!aMin && !aMax && deal === 'jeonse' && r[4] < 40) continue;
           const cons = (Array.isArray(r[10]) ? r[10] : []).filter(x => x && String(x[0]) >= from6 && (deal === 'jeonse' ? !(x[4] > 0) : x[4] > 0));
           const val = deal === 'jeonse' ? lastIn(r[7], m0, dTo, 3) : lastIn(r[8], m0, dTo, 3), wr = deal === 'wolse' ? lastIn(r[9], m0, dTo, 3) : null;
           let price = val ? val.v : (cons.length ? med(cons.map(x => x[3])) : 0), at = val ? val.ym : (cons.length ? dTo : ''), rent = wr ? wr.v : (cons.length ? med(cons.map(x => x[4])) : 0);
@@ -477,7 +477,7 @@
     if (bad.length) skipped = skipped.concat(bad);
 
     /* ④ 건물별 실제 계약 */
-    const aMin = a.area ? a.area * 0.9 : 0, aMax = a.area ? a.area * 1.1 : 0;
+    const aMin = +a.area_min > 0 ? +a.area_min : a.area && !(+a.area_max > 0) ? a.area * 0.9 : 0, aMax = +a.area_max > 0 ? +a.area_max : a.area ? a.area * 1.1 : 0;   // 'N㎡ 이하·이상'(area_max·area_min)
     const rows = [], nearMiss = []; let farN = 0, noXy = 0, to = '';
     const place = (r, xy, approx) => {
       if (!xy) { noXy++; return false; }
@@ -494,7 +494,7 @@
         let r = null;
         if (kind === 'house') {   // 동·평형 단위 3개월 중간값(계약 목록 없음)
           const m0 = String(doc.m0 || ''), ar = +u[7] || 0;
-          if (aMin && (ar < aMin || ar > aMax)) continue;
+          if ((aMin && ar < aMin) || (aMax && ar > aMax)) continue;
           const J = lastIn(u[4], m0, dTo, 3), WD = lastIn(u[5], m0, dTo, 3), WR = lastIn(u[6], m0, dTo, 3);
           const dep = deal === 'wolse' ? (WD ? WD.v : 0) : (J ? J.v : 0), rent = deal === 'wolse' ? (WR ? WR.v : 0) : 0;
           if (!dep && !rent) continue;

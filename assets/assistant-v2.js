@@ -209,7 +209,10 @@
       const usedTbl = x => !/^(nonres_rank|region_rank)$/.test(x.tool) || x.r.tbl.rows.some(r0 => { const nm = rowName(r0); return nm.length >= 2 && String(msg.hy.t || '').indexOf(nm.split(/\s+/).pop()) >= 0; });
       for (let i = tbls.length - 1; i >= 0; i--) if (!usedTbl(tbls[i])) tbls.splice(i, 1);
       const bsr = tbls.filter(x => x.tool === 'cy_notices').pop() || tbls.pop();
-      if (bsr) { const v = bsr.r; if (Array.isArray(v.tradeTables)) msg.hy.tradeTables = v.tradeTables; dedupe(v.tbl); msg.hy.tbl = Object.assign({}, v.tbl); if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 7); }
+      /* 표 범위 ≠ 질문 범위(대표 12/26 16:56 '시립대 근처' 질문에 '서울 전체' 순위 표): 근처·주변·역세권을 물었는데 도구가 근처(dongs·near·dong)로 좁히지 않은 지역 전체 표면 '참고: ○○ 전체'로 이름을 붙임 */
+      const NEAR_Q = /(근처|주변|인근|부근|가까운|역세권|반경|도보|걸어서)/.test(String(t || ''));
+      const wideOf = x => x && /^(region_rank|nonres_rank|budget_search|area_trades|comm_price)$/.test(x.tool) && x.args && !x.args.dongs && !x.args.near && !x.args.dong && !x.args.station && !x.args.commute_to;
+      if (bsr) { const v = bsr.r; if (Array.isArray(v.tradeTables)) msg.hy.tradeTables = v.tradeTables; dedupe(v.tbl); msg.hy.tbl = Object.assign({}, v.tbl); if (NEAR_Q && wideOf(bsr)) { msg.hy.tbl.cap = `참고: ${String(bsr.args.region || '지역')} 전체 — ${msg.hy.tbl.cap || ''}`; msg.hy.tbl.scope_wide = 1; } if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 7); }
       if (bsr && bsr.tool === 'cy_notices') { const nb = tbls.filter(x => x.tool === 'cy_nearby').pop(); if (nb) { dedupe(nb.r.tbl); msg.hy.tbl2 = Object.assign({}, nb.r.tbl); } }
       if (!bsr) { const qx = (results || []).filter(x => x && (x.tool === 'budget_search' || x.tool === 'nonres_rank') && x.r && Array.isArray(x.r.quick) && x.r.quick.length).pop(); if (qx) msg.hy.quick = qx.r.quick.slice(0, 5); }
       const rvr = okR.filter(x => x.tool === 'redev_value' && x.r.value && Array.isArray(x.r.value.rows) && x.r.value.rows.length).pop();
@@ -221,7 +224,7 @@
       /* 글과 표는 같은 도구 결과에서(SSOT — 평가 1회차 12/26 '울산 남구 빌라 거래량' 글 33건(trade_volume 달 단위) · 표 22건(거래 목록 날짜 기준)):
          도구가 직접 준 표만 붙이고, 자동 거래 표는 같은 기간 규칙으로 계산하는 시세 도구(market_lookup — 거래 목록과 같은 끝 날·같은 3개월)일 때만 */
       if (!msg.hy.tradeTables && !msg.hy.noAutoTrades && HB && HB._autoTrades && (results || []).some(x => x && x.tool === 'market_lookup' && x.r && x.r.ok)) { const tt = await HB._autoTrades((results || []).filter(x => x && x.tool === 'market_lookup'), E2, 0, t).catch(() => null); if (tt && tt.length) msg.hy.tradeTables = tt; }
-      if (HB && HB.calcViewsOf && HB.CALC_Q && HB.CALC_Q.test(String(t || ''))) { const cv = HB.calcViewsOf((results || []).filter(x => !(x && x.tool === 'region_lease' && !/(수익|월세|임대\s*수입)/.test(String(t || ''))))); /* 수익률 예시 카드는 수익률·월세를 물었을 때만(6차 V-R1 '송파구 전세가율'에 수익률 0.8% 카드가 붙던 것) */ const cvR = cardsRel(cv || [], t, msg.hy.t); if (cvR.length) { msg.hy.calcViews = cvR; if (HB.stripCalcDupMd) msg.hy.t = HB.stripCalcDupMd(msg.hy.t, cvR); calcMany(msg); } }
+      if (HB && HB.calcViewsOf && HB.CALC_Q && HB.CALC_Q.test(String(t || ''))) { const LOAN_Q = /(대출|한도|LTV|DSR|빌리|빌릴|담보|융자)/i.test(String(t || '')), cv = HB.calcViewsOf((results || []).filter(x => !(x && x.tool === 'region_lease' && !/(수익|월세|임대\s*수입)/.test(String(t || ''))) && !(x && /^(comm_loan|loan_limit)$/.test(x.tool) && !LOAN_Q)));   /* 대출을 묻지 않았으면 대출 카드 안 붙임(운영 v2 12/26 '오피스텔 5% 수익 월세'에 오피스텔 담보대출 카드) */ /* 수익률 예시 카드는 수익률·월세를 물었을 때만(6차 V-R1 '송파구 전세가율'에 수익률 0.8% 카드가 붙던 것) */ const cvR = cardsRel(cv || [], t, msg.hy.t); if (cvR.length) { msg.hy.calcViews = cvR; if (HB.stripCalcDupMd) msg.hy.t = HB.stripCalcDupMd(msg.hy.t, cvR); calcMany(msg); } }
       if (AS && AS.chartsOf) { const ch = AS.chartsOf(results); if (ch && ch.length) msg.hy.charts = ch; }
     }
     let last = null, talkRegion = '';
@@ -276,6 +279,9 @@
       /* ③ */
       if (/^(budget_search|region_rank|nonres_rank)$/.test(name) && /(그\s*중|그중에|거기서|이\s*중|위\s*후보|목록에서|후보\s*중)/.test(String(t || '')) && CANDS.size) {
         return { ok: false, why: 'use_cands', value: { msg: '사용자는 직전 후보 목록 안에서 묻고 있어요 — 새로 검색하지 말고 아래 후보(도구 값) 안에서 고르거나 정렬해 답하세요', cands: candLine() } }; }
+      /* 면적 이하·이상(#333 HOLD 구미 '전용 30㎡ 이하'): AI 가 area(±10%)로 넣으면 사용자 말대로 area_max·area_min 으로 */
+      if (args.area != null && T.TOOLS[name] && T.TOOLS[name].args && T.TOOLS[name].args.area_max) { const sa = uSents.find(x => /\d+(?:\.\d+)?\s*(㎡|m2|제곱|평)/.test(x));
+        if (sa) { const m = /(\d+(?:\.\d+)?)\s*(㎡|m2|제곱미터|제곱|평)\s*(이하|이내|미만|까지|아래|안쪽|이상|넘|초과|부터)/.exec(sa); if (m) { const v = Math.round(m[2] === '평' ? +m[1] * 3.3058 : +m[1]); if (/(이상|넘|초과|부터)/.test(m[3])) args.area_min = v; else args.area_max = v; delete args.area; } } }
       /* ① */
       const CK = CAPK[name];
       if (CK) { const ms0 = uSents.map(x => ({ x, m: G0.moneys ? G0.moneys(fx(x)) : [] })).find(o => o.m.length);
