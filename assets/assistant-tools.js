@@ -193,10 +193,10 @@
   /* 양도세: tax-engine calcCGT 그대로(길잡이 '언제 팔까'와 같은 입력 만들기) */
   /* 판 날을 해·달만 말했는데 그게 올해(이번 달)면 오늘로 — '2026'을 2026-12-31 로 잡아 아직 오지 않은 날에 판다고 계산하던 것(12/23 운영 마포 양도세 '판 날 2026-12-31') */
   function saleD(v, today) { if (!v) return today; const s = String(v).trim(), t = String(today || ''); if (/^\d{4}$/.test(s) && s === t.slice(0, 4)) return t; if (/^\d{4}-\d{2}$/.test(s) && s === t.slice(0, 7)) return t; return dateOf(v).d; }
-  TOOLS.transfer_tax = { t: '양도세', d: '보유 기간만 말했으면(예: 2년 보유) acq 를 지어내지 말고 hold_months(개월)에 — 도구가 판 날 기준으로 정확히 계산. 필요경비 exp(만 원)를 먼저 물어보고, 모르면 exp_unknown y(공용 추정값·추정이라고 밝힘). kind: comm 상가·building 건물·land 토지·farmland 농지면 주택이 아니라 1주택 비과세·거주 질문 없이 계산(hh 는 1). 비사업용 토지면 nonbiz=y. 아파트·빌라·단독·다가구·주거용 오피스텔은 kind 없이(주택). 부담부증여(빚·보증금을 함께 넘기는 증여)에서 주는 분의 양도세면 salep 에 증여 시가, gift_debt 에 넘기는 빚 — 도구가 빚 비율로 양도가·취득가를 나눠 계산(직접 나누지 말 것). 입주권·분양권을 팔 때의 단기 세율(70·60%)은 이 도구가 넣지 않으니 금액을 내지 말고 rule_info 세율 안내로.',
+  TOOLS.transfer_tax = { t: '양도세', d: '보유 기간만 말했으면(예: 2년 보유) acq 를 지어내지 말고 hold_months(개월)에 — 도구가 판 날 기준으로 정확히 계산. 필요경비 exp(만 원)를 먼저 물어보고, 모르면 exp_unknown y(공용 추정값·추정이라고 밝힘). kind: comm 상가·building 건물·land 토지·farmland 농지면 주택이 아니라 1주택 비과세·거주 질문 없이 계산(hh 는 1). 비사업용 토지면 nonbiz=y. 아파트·빌라·단독·다가구·주거용 오피스텔은 kind 없이(주택). 부담부증여에서 주는 분의 양도세면 salep 에 증여 시가, gift_debt 에 넘기는 빚 — 도구가 빚 비율로 양도가·취득가를 나눠 계산(직접 나누지 말 것). 분양권은 kind presale(1년 미만 70%, 1년 이상은 2년 넘어도 60%). 입주권 단기 세율은 금액 없이 rule_info 로.',
     args: { acq: { type: 'when' }, acqp: { type: 'money', req: 1 }, salep: { type: 'money', req: 1 }, hh: { type: 'int', min: 1, max: 3, req: 1 },   // acq 는 hold_months(보유 기간만 말함)로 대신할 수 있어 필수 칸에서 뺌 — 둘 다 없으면 도구가 되물음(12/26 운영: hold_months 만 넘어가 'args' 거절)
     rs_months: { type: 'int', min: 0, max: 720 }, live: { type: 'enum', opts: ['acq', 'none'] }, code: { type: 'code' }, gu: { type: 'str' }, dong: { type: 'str' }, sale_date: { type: 'when' }, acq_adj: { type: 'enum', opts: ['y', 'n'] },
-    kind: { type: 'enum', opts: ['comm', 'building', 'land', 'farmland'] }, nonbiz: { type: 'enum', opts: ['y', 'n'] }, gift_debt: { type: 'money' }, exp: { type: 'int', min: 0, max: 9999999 }, exp_unknown: { type: 'enum', opts: ['y', 'n'] }, hold_months: { type: 'int', min: 1, max: 960 } },
+    kind: { type: 'enum', opts: ['comm', 'building', 'land', 'farmland', 'presale'] }, nonbiz: { type: 'enum', opts: ['y', 'n'] }, gift_debt: { type: 'money' }, exp: { type: 'int', min: 0, max: 9999999 }, exp_unknown: { type: 'enum', opts: ['y', 'n'] }, hold_months: { type: 'int', min: 1, max: 960 } },
     run(a, E) {
       /* 보유 기간만 말한 경우('2년 보유'): 산 날을 지어내지 않고 판 날에서 정확히 그 기간 전 날짜로(12/25 사용자 점검 P0 — AI 가 '2024-12' 를 넣어 그달 말일로 잡히며 보유 1년 11개월·비과세 빠짐·60% 세율 3억 원대) */
       if (a.hold_months > 0) {
@@ -222,6 +222,22 @@
         if (r && r.value) r.value.gift_debt = { value: V, debt: Dd, share: sh, sale: Dd, acq: acq2, gain: Dd - acq2 };
         if (r && r.ok) { r.basis = [line].concat(r.basis || []); r.assume = (r.assume || []).concat(['빚 부분만 주는 분(증여자)의 양도로 보고 계산했어요 — 나머지는 받는 분의 증여세', '배우자·직계존비속 사이에는 받는 분이 빚을 실제로 갚는지 국세청이 사후관리해요']); r.src = (r.src || []).concat([{ t: '소득세법 시행령 제159조(부담부증여 양도차익)', url: 'https://www.law.go.kr/법령/소득세법시행령/제159조' }]); }
         return r;
+      }
+      /* 분양권(engine #367 12/25 ① MX043 — '2년 지나면 일반 세율'로 틀리게 답하던 것): 소득세법 제104조 제1항 — 1년 미만 70%, 1년 이상은 보유 기간과 관계없이 60%.
+         주택이 아니라 1세대 1주택 비과세·장기보유특별공제 없음. 차익 − 기본공제 250만 원(그해 다른 양도가 없다고 보고) → 세율 → 지방소득세 10% */
+      if (a.kind === 'presale') {
+        const ad0 = dateOf(a.acq), sd0 = saleD(a.sale_date, E.today);
+        if (!ad0.d || ad0.d > sd0) return { ok: false, why: 'bad', need: ['acq'] };
+        const [y1, m1, d1] = ad0.d.split('-').map(Number), [y2, m2, d2] = sd0.split('-').map(Number), hm = Math.max(0, (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0));
+        const exp = a.exp != null ? a.exp : 0, gain = a.salep - a.acqp - exp, rate = hm < 12 ? 0.7 : 0.6, base = Math.max(0, gain - 250), tax = Math.round(base * rate), loc = Math.round(tax * 0.1), tot = tax + loc;
+        const rt = `${Math.round(rate * 100)}%(분양권 보유 ${hm < 12 ? '1년 미만' : '1년 이상 — 2년이 넘어도 같음'})`;
+        return { ok: true, value: { total: gain > 0 ? tot : 0, gain, rate: Math.round(rate * 100), hold_months: hm, kind: 'presale', exempt: 'none', ltdRate: 0, saleDate: sd0, acqDate: ad0.d,
+            head: gain > 0 ? `분양권 양도세 약 ${won(tot)}(양도소득세 ${won(tax)} + 지방소득세 ${won(loc)}) — 세율 ${rt}` : `${gain < 0 ? `손해 ${won(-gain)}` : '차익 0원'}이라 양도세는 없어요`,
+            calcView: { title: '분양권 양도소득세 계산', inputs: [{ label: '판 값', value: won(a.salep) }, { label: '산 값', value: won(a.acqp) }, { label: '필요경비', value: exp ? won(exp) : '0원' }, { label: '산 날 · 판 날', value: `${ad0.d} · ${sd0}` }],
+              result: { label: '양도세 합계(지방소득세 포함)', value: gain > 0 ? won(tot) : '0원' }, rows: [{ label: '양도차익', value: won(gain) }, { label: '기본공제', value: '-' + won(Math.min(250, Math.max(0, gain))) }, { label: '과세표준', value: won(base) }, { label: `세율 ${Math.round(rate * 100)}%`, value: won(tax) }, { label: '지방소득세(10%)', value: won(loc) }] } },
+          basis: [`차익 ${won(gain)}(판 값 − 산 값 − 필요경비 ${won(exp)}) · 분양권 보유 ${Math.floor(hm / 12)}년 ${hm % 12}개월 · 세율 ${rt}`, '분양권은 주택이 아니라 1세대 1주택 비과세·장기보유특별공제가 없어요 — 2년 넘게 가져도 일반 세율(6~45%)로 바뀌지 않아요'],
+          asOf: `세법 기준일 ${E.T.AS_OF}`, assume: [a.sale_date ? '' : `오늘(${isoKo(E.today)}) 판다고 보고 계산했어요`, a.exp != null ? `필요경비 ${won(exp)}을 뺐어요(말씀하신 값)` : '필요경비(중개보수 등)는 빼지 않았어요 — 넣으면 세금이 줄어요', '기본공제 250만 원은 그해 다른 양도가 없다고 보고 뺐어요', '완공 뒤 등기하고 팔면 주택 규정으로 바뀌어요'].filter(Boolean),
+          src: [{ t: '소득세법 제104조(국가법령정보센터)', url: 'https://www.law.go.kr/법령/소득세법/제104조' }] };
       }
       /* 상가·건물·토지·농지(주택 아님): tax-engine cgtNonHouse — 50%·40%·기본세율, 비사업용 토지 +10%p, 장기보유특별공제 표1(대표 12/10 22:27) */
       if (a.kind && E.T.cgtNonHouse) {

@@ -77,6 +77,15 @@ const info={ok:true,value:{nums:[{k:'계약금',v:'보통 분양가의 10~20%'},
     assert.doesNotMatch(hd(['강남 상가 보증금 1억 대출 한도']),/버팀목\) 기준상/);
     assert.doesNotMatch(hd(['서울 마포구 빌라 전세 1억인데 갱신하면서 1억 1천으로 올리면 전세대출 얼마?']),/7,700만/);   // 갱신 증액은 신규 비율 상한 안 씀(ChatGPT 12/24)
     assert.match(hd(['충북 음성군 빌라 전세 9,999만 원 대출 한도?']),/6,999만 원/); }   // 내림
+  /* engine #367 12/25 ③ RE-50219944682-MX032 담양: 월세 보증금 대출 — 청년 보증부월세대출 기준(보증금 6,500만·월세 70만 원 이하 집, 보증금 4,500만·월세 월 50만×24=1,200만) */
+  { const DS=require('../assets/asst-deal-scope.js'), G=require('../assets/guide-core.js'), gv=m=>DS.guide(DS.read(m,{G}),'loan_limit').value;
+    const a=gv(['전남 담양군에서 아파트 월세 보증금 이천만 원에 월 팔십만으로 하려면 대출 한도가 어떻게 돼?']);
+    assert.match(a.head,/대상이 아니에요.*월세 70만 원 이하.*4,500만 원.*1,200만 원/); assert.doesNotMatch(a.head,/원는/);
+    const b=gv(['서울 관악구 원룸 월세 보증금 1천에 월 45만이면 대출 얼마나 돼?']);
+    assert.match(b.head,/보증금 700만 원·월세 월 45만 원씩 24개월 1,080만 원까지/);
+    const c=gv(['서울 관악구 원룸 월세 보증금 6천에 월 60만이면 대출 얼마나 돼?']);
+    assert.match(JSON.stringify(c.nums),/4,200만 원 \(보증금의 70%/); assert.match(JSON.stringify(c.nums),/50만 원 넘는 10만 원은 직접/);
+    assert.doesNotMatch(gv(['서울 마포구 빌라 전세 2억 대출 한도']).head,/보증부월세/); }
   /* Codex #415·#421 · ChatGPT 12/20 독립 재시험 */
   { const r=await replay(['부평구 분양권 매매가 6억이면 시세에 맞는 거야?','분양권 말고 아파트로 찾아줘']); assert.doesNotMatch(r.cand||'',/종류는 분양권/); assert.match(r.cand||'',/마지막에 말한 종류는 아파트/); }
   { const DS=require('../assets/asst-deal-scope.js'), G=require('../assets/guide-core.js');

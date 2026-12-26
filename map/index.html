@@ -44,7 +44,7 @@
 <script src="../assets/asst-lot.js?v=3"></script>
 <script src="../assets/map-kinds.js?v=4"></script>
 <script src="../assets/map-core.js?v=10"></script>
-<script src="../assets/asst-deal-scope.js?v=10"></script>
+<script src="../assets/asst-deal-scope.js?v=11"></script>
 <script src="../assets/guide-core.js?v=82"></script>
 <script src="../assets/home-query.js?v=8"></script>
 <script src="../assets/mapjump.js?v=4"></script>
@@ -1942,7 +1942,7 @@ function setSheet(st, anim, fit){
   const H = sheetHs(el);
   el.style.height = H[st] + 'px';
   $('mwrap').style.setProperty('--shh', H[st] + 'px');          // 작게 단계: 확대 단추·범례를 카드 위로
-  if (wasBig !== (st !== 'peek') && MAP) { MAP.relayout(); if (SEL && SEL.d) reveal(SEL.d.lat, SEL.d.lng); render(); }
+  if (wasBig !== (st !== 'peek') && MAP) { MAP.relayout(); if (SEL && SEL.d) reveal(SEL.d.lat, SEL.d.lng); else if (KSEL && !KSEL.zone) reveal(KSEL.lat, KSEL.lng); render(); }
   el.dataset.st = st;
   const g = el.querySelector('.grab'); if (g) g.setAttribute('aria-label', st === 'full' ? '카드 줄이기' : '카드 크게 펼치기');
   if (st === 'peek') el.scrollTop = 0;
@@ -2116,6 +2116,7 @@ function openKindCard(it){
     ${note ? `<p class="note loc">${esc(note)}</p>` : ''}
     ${url ? `<div class="acts" style="grid-template-columns:1fr"><a href="${esc(url)}" data-track="map_kind_to_${it.kind}">${esc((t.t || '') + ' 시세 자세히 보기')}</a></div>` : ''}`;
   showSheet();
+  if (!it.zone) reveal(it.lat, it.lng);   // 휴대폰: 카드에 가린 건물 말풍선(오피스텔·빌라 건물)을 카드 위 지도 칸으로 — 아파트 카드와 같은 동작
   $('sheet').querySelectorAll('[data-kdl]').forEach(b => b.onclick = () => { $('sheet').querySelectorAll('[data-kdl]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); }); kindDeals(it, b.dataset.kdl); });
   kindDeals(it, S.dl);
   if (window.jdjStat) jdjStat('feature_use', { feature: 'map_kind_card_' + it.kind });
@@ -3182,7 +3183,7 @@ function syncTop(){
   const h = document.querySelector('.mtop').offsetHeight;
   if (h === MT) return; MT = h;
   $('mwrap').style.setProperty('--mt', h + 'px');
-  if (MAP) { MAP.relayout(); render(); if (SEL && SEL.d && !$('sheet').hidden) reveal(SEL.d.lat, SEL.d.lng); }   // 카드가 열리며 위 칸이 접히면 고른 단지를 다시 보이는 자리로
+  if (MAP) { MAP.relayout(); render(); if (SEL && SEL.d && !$('sheet').hidden) reveal(SEL.d.lat, SEL.d.lng); else if (KSEL && !KSEL.zone && !$('sheet').hidden) reveal(KSEL.lat, KSEL.lng); }   // 카드가 열리며 위 칸이 접히면 고른 단지를 다시 보이는 자리로
 }
 if (window.ResizeObserver) new ResizeObserver(syncTop).observe(document.querySelector('.mtop'));
 /* 지도 위 소식 한 줄: 닫기(✕) — 이번 방문 동안 지도 화면에서만 숨김(다른 화면의 소식 칸은 그대로) */
