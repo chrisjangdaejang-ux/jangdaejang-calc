@@ -211,6 +211,10 @@
       src: '경기도 광교택지개발사업 준공 발표(2025.2.6, 서울신문 보도) — 수원시 영통구 이의동·원천동·하동, 용인시 수지구 상현동 일원(확인 2026-12-26)' },
     { w: ['청라국제도시', '청라지구', '청라'], o: [{ code: '28275', dongs: ['청라동'] }],
       src: '행정안전부 법정동(assets/bjd.json) 서해구 청라동 · 인천광역시 산업단지 안내 "서해구 파랑로 460(청라동)"(확인 2026-12-26)' },
+    /* 옛 구 이름(인천 행정체제 개편 2026.7.1 — 인천광역시 누리집 '행정체제 개편' 안내: 중구 내륙·동구 → 제물포구, 중구 섬지역 → 영종구, 서구 → 서해구(아라뱃길 남쪽)·검단구(북쪽)) */
+    { w: ['인천광역시 동구', '인천 동구', '인천동구'], old: 1, o: [{ code: '28125', dongs: [] }], src: '인천광역시 행정체제 개편(2026.7.1 시행) — 동구는 중구 내륙과 합쳐 제물포구(확인 2026-12-27)' },
+    { w: ['인천광역시 중구', '인천 중구', '인천중구'], old: 1, o: [{ code: '28125', dongs: [] }, { code: '28155', dongs: [] }], src: '인천광역시 행정체제 개편(2026.7.1 시행) — 중구 내륙은 제물포구, 섬지역(영종·용유)은 영종구(확인 2026-12-27)' },
+    { w: ['인천광역시 서구', '인천 서구', '인천서구'], old: 1, o: [{ code: '28275', dongs: [] }, { code: '28290', dongs: [] }], src: '인천광역시 행정체제 개편(2026.7.1 시행) — 서구는 아라뱃길 남쪽 서해구, 북쪽 검단구(확인 2026-12-27)' },
     { w: ['동탄신도시', '동탄1신도시', '동탄2신도시'], o: [{ code: '41597', dongs: [] }],
       src: '화성시 동탄구(2026년 구 설치) — 국토교통부 2026.6.30 보도자료 "동탄구" 표기(확인 2026-12-26)' }];
   /** 글 안의 생활권 이름 → { w, opts:[{code, dongs}], wide, src } 또는 null */
@@ -220,7 +224,7 @@
       let i = raw.indexOf(w);
       while (i >= 0) {
         const pre = raw.slice(0, i), post = raw.slice(i + w.length);
-        if (!/[가-힣A-Za-z0-9]$/.test(pre) || /(광주|성남|분당|수원|용인|하남|송파|인천|화성|서구|서해구)$/.test(pre.replace(/\s/g, ''))) { if (!(P.no && P.no.test(post))) return { w, opts: P.o, wide: P.wide || '', src: P.src }; }
+        if (!/[가-힣A-Za-z0-9]$/.test(pre) || /(광주|성남|분당|수원|용인|하남|송파|인천|화성|서구|서해구)$/.test(pre.replace(/\s/g, ''))) { if (!(P.no && P.no.test(post))) return { w, opts: P.o, wide: P.wide || '', src: P.src, old: !!P.old }; }
         i = raw.indexOf(w, i + 1);
       }
     }
@@ -421,9 +425,9 @@
           /* 다른 시·도·시 이름을 함께 썼으면 그 생활권이 아님('수원 판교'·'부산 위례') — REGION_ALIAS 와 같은 규칙(Codex P2) */
           .filter(o => { const sdS = ((ctx && ctx.sido) || []).filter(x => sdIn(flat, x.name, x.short)).map(x => x.name), cs = [...new Set(sgg.map(x => String(x.name || '')).filter(n => n.indexOf(' ') > 0).map(n => n.split(' ')[0]))].filter(c => flat.indexOf(c.replace(/시$/, '')) >= 0);
             return (!sdS.length || sdS.indexOf(o.sido) >= 0) && (!cs.length || cs.some(c => String(o.name).indexOf(c + ' ') === 0)); });
-        const inO = best && opts.find(o => o.code === best.code), weak = !best || best.bare || best.sc == null;
+        const inO = best && opts.find(o => o.code === best.code), weak = !best || best.bare || best.sc == null || (PL.old && !opts.some(x => x.sido === best.sido));
         if (opts.length) {
-          out.place = { w: PL.w, opts: inO ? [inO] : opts, wide: PL.wide, src: PL.src };
+          out.place = { w: PL.w, opts: inO ? [inO] : opts, wide: PL.wide, src: PL.src, old: PL.old };
           if (inO) best = { code: inO.code, name: inO.name, sido: inO.sido, short: inO.short };
           else if (weak && opts.length === 1) best = { code: opts[0].code, name: opts[0].name, sido: opts[0].sido, short: opts[0].short };
           else if (weak) { best = null; out.cityChoice = { name: PL.w, amb: 1, place: 1, districts: opts.map(g => ({ code: g.code, name: g.name, sido: g.sido, short: g.short })), lab: opts.map(g => `${String(g.name).indexOf(' ') > 0 ? g.name : `${g.short || g.sido} ${g.name}`} ${g.dongs.join('·')}`.trim()) }; }
