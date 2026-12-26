@@ -307,7 +307,7 @@
     return Object.assign({ kind: 'region_volume' }, A, { kind: 'region_volume', rg: R.name || '', deal: 'sale' });
   }
   async function regionAnswer(R, deal, band, budget, E) {
-    const codes = R.codes.slice(0, 6), w = DEAL_KO[deal], where = R.name || (E.sggName ? E.sggName(codes[0]) : '');
+    const codes = R.codes.slice() /* 시·도 질문도 구·군 전부(SSOT 12/26 구조 점검 — 앞 6곳만 계산해 '서울'·'경기' 값이 일부 구 값이던 것) */, w = DEAL_KO[deal], where = R.name || (E.sggName ? E.sggName(codes[0]) : '');
     const many = codes.length > 1;
     /* 자료 파일을 하나도 못 받았으면 '거래 없음(0건)'이 아니라 '불러오지 못함'(engine #239 대량 시험 12/10 — 수집·받기 실패를 0건처럼 말하지 않기, 서버 지시문 규칙 19와 같은 원칙) */
     const noFile = (files, k) => ({ kind: 'region_nodata', card: { head: `${where} 아파트 ${k} 자료를 지금 불러오지 못했어요`, ex: '거래가 없다는 뜻이 아니라 자료를 받지 못한 거예요. 잠시 뒤 다시 물어봐 주시거나 지도에서 확인해 주세요.', asOf: '' },
