@@ -18,11 +18,11 @@
 <title data-fv-text="집예보 주간 순위 — 구별 아파트 시세 변동·미래가치 순위">집예보 주간 순위 — 구별 아파트 시세 변동 순위</title>
 <meta name="application-name" content="집예보">
 <link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/rank/">
-<meta name="description" content="시·도별로 시·군·구 아파트 평당가가 1개월·3개월·6개월·1년 동안 얼마나 올랐고 내렸는지 순위로 한눈에 보세요." data-fv-content="시·도별로 시·군·구 아파트 평당가가 1개월·3개월·6개월·1년 동안 얼마나 올랐고 내렸는지, 앞으로 2년 지역 흐름 점수로 본 구별 미래가치 순위를 한눈에 보세요.">
+<meta name="description" content="시·도별로 시·군·구 아파트 3.3㎡당 가격이 1개월·3개월·6개월·1년 동안 얼마나 올랐고 내렸는지 순위로 한눈에 보세요." data-fv-content="시·도별로 시·군·구 아파트 3.3㎡당 가격이 1개월·3개월·6개월·1년 동안 얼마나 올랐고 내렸는지, 앞으로 2년 지역 흐름 점수로 본 구별 미래가치 순위를 한눈에 보세요.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="집예보">
 <meta property="og:title" content="집예보 주간 순위 — 구별 시세 변동 순위" data-fv-content="집예보 주간 순위 — 구별 시세 변동·미래가치 순위">
-<meta property="og:description" content="우리 구 아파트 평당가는 몇 위일까? 많이 오른 순서·내린 순서를 한눈에." data-fv-content="우리 구 아파트 평당가는 몇 위일까? 상승·하락 순위와 구별 미래가치 순위를 한눈에.">
+<meta property="og:description" content="우리 구 아파트 3.3㎡당 가격은 몇 위일까? 많이 오른 순서·내린 순서를 한눈에." data-fv-content="우리 구 아파트 3.3㎡당 가격은 몇 위일까? 상승·하락 순위와 구별 미래가치 순위를 한눈에.">
 <meta property="og:url" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/rank/">
 <meta property="og:image" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assets/og/default.png">
 <meta property="og:locale" content="ko_KR">
@@ -106,7 +106,7 @@ h1{font-size:clamp(26px,6vw,36px);margin:6px 0 8px}
 <main class="wrap">
   <span class="tag">주간 순위</span>
   <h1>우리 구, 지금 몇 위일까요?</h1>
-  <p class="lead">같은 시·도 안에서 시·군·구 아파트 평당가가 얼마나 올랐는지<span data-fv>, 앞으로 2년 지역 흐름은 몇 위인지</span> 순위로 보여 드려요. 순위 줄을 누르면 지도에서 그 구를 볼 수 있어요.</p>
+  <p class="lead">같은 시·도 안에서 시·군·구 아파트 3.3㎡당 가격이 얼마나 올랐는지<span data-fv>, 앞으로 2년 지역 흐름은 몇 위인지</span> 순위로 보여 드려요. 순위 줄을 누르면 지도에서 그 구를 볼 수 있어요.</p>
 
   <div class="jas jas-top" data-ad-slot="rank_top" data-ad-cat="rank" data-ad-top></div>
   <div class="tabs" role="tablist" aria-label="순위 종류">
@@ -216,20 +216,20 @@ function drawPrice(){
   if (!o.rows.length) { $('pane').innerHTML = `<div class="empty"><b>비교할 수 있는 ${unit}가 없어요</b>${esc(sd.short)}은 ${KL[S.k]} 전과 지금 모두 거래가 충분한 ${unit}가 없어요. 기간을 바꿔 보세요.</div>`; share(null); return; }
   const rows = S.all ? o.rows : o.rows.slice(0, SHOW);
   const head = `<div class="sum"><span>${esc(sd.short)} ${tot}개 ${unit} 중</span><span class="cnt"><span class="up">상승 ${o.up}</span><span class="dn">하락 ${o.down}</span><span class="fl">보합 ${o.flat}</span></span></div>
-    <p class="sum"><span class="at">${R.ym(o.at)} 기준 · ${R.ym(o.from)}보다 평당가가 ${S.dir === 'up' ? '많이 오른' : '많이 내린'} 순</span></p>`;
+    <p class="sum"><span class="at">${R.ym(o.at)} 기준 · ${R.ym(o.from)}보다 3.3㎡당 가격이 ${S.dir === 'up' ? '많이 오른' : '많이 내린'} 순</span></p>`;
   const li = rows.map(x => {
     const cls = x.ch > 0 ? 'up' : x.ch < 0 ? 'dn' : 'fl';
     return `<li><a href="${esc(R.mapUrl(GEO, x.code, 'price'))}" data-track="rank_to_map"><span class="rk">${x.r}</span>
       <span class="nm"><b>${esc(x.name)}</b><small>${tmpTxt(x.code)}지도에서 보기 ›</small></span>
-      <span class="vals">${sparkSvg(x.spark, cls)}<span class="num"><b class="${cls}">${R.pct(x.ch)}</b><small>평당 ${esc(R.won(x.p))}</small></span></span></a></li>`;
+      <span class="vals">${sparkSvg(x.spark, cls)}<span class="num"><b class="${cls}">${R.pct(x.ch)}</b><small>3.3㎡당 ${esc(R.won(x.p))}</small></span></span></a></li>`;
   }).join('');
   $('pane').innerHTML = head + `<ol class="list">${li}</ol>`
     + (o.rows.length > SHOW ? `<button type="button" class="more" id="more" aria-expanded="${S.all}">${S.all ? '접기' : `${o.rows.length}곳 모두 보기`}</button>` : '')
-    + `<p class="note">평당가는 전용 3.3㎡당 가격이에요. 그 달까지 최근 3개월 아파트 실거래가의 중간값으로, 작은 선은 최근 12개월 흐름이에요. `
+    + `<p class="note">3.3㎡당 가격은 전용 3.3㎡당 가격이에요. 그 달까지 최근 3개월 아파트 실거래가의 중간값으로, 작은 선은 최근 12개월 흐름이에요. `
     + `비교하는 두 달 모두 3개월 거래가 ${R.MIN_TRADES}건 이상인 ${unit}만 넣었어요${o.skip ? `(거래가 적어 ${o.skip}곳 뺌)` : ''}. 보합은 변동률이 0.0%인 곳이에요.</p>`;
   const m = $('more'); if (m) m.onclick = () => { S.all = !S.all; drawPrice(); };
   const t3 = o.rows.slice(0, 3);
-  share({ head: `${sd.short} ${unit}별 아파트 평당가 ${KL[S.k]} ${S.dir === 'up' ? '상승' : '하락'} 순위`,
+  share({ head: `${sd.short} ${unit}별 아파트 3.3㎡당 가격 ${KL[S.k]} ${S.dir === 'up' ? '상승' : '하락'} 순위`,
     lines: [`${R.ym(o.at)} 기준 ${tot}개 ${unit} 중 상승 ${o.up} · 하락 ${o.down} · 보합 ${o.flat}`,
       t3.map(x => `${x.r}위 ${x.name} ${R.pct(x.ch)}`).join(', '), '국토교통부 실거래 신고 기준'] });
 }

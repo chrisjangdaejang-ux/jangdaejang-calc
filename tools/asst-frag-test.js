@@ -27,7 +27,7 @@ for (const s of ['가평에 전원주택 지을려면', '부산 해운대구 아
   t(!(R3 && R3.msgs && R3.msgs[0] && R3.msgs[0].hy && R3.msgs[0].hy.frag), '비서가 지역을 물은 뒤 지역 답 → 되묻지 않음');
   { let c2 = 0; const H2 = V2.create({ gw: { chat: async () => { c2++; return { ok: true, text: 'x' }; } }, E });
     const R4 = await H2.handle('가평에.', null, { turns });
-    t(R4 && R4.msgs && R4.msgs[0].hy.frag && c2 === 0, 'v2: 가평에. → 되묻기 · AI 호출 0회', R4 && R4.msgs && R4.msgs[0].hy); }
+    t(R4 && R4.msgs && R4.msgs[0].hy.v2 === 1 && !R4.msgs[0].hy.frag && c2 === 1, 'v2: 가평에. → 규칙 되묻기 없이 AI 가 이해(대표 12/26 질문 가로채기 제거 — FRAG 는 AI 장애 때 v1 에서만)', R4 && R4.msgs && R4.msgs[0].hy); }
   console.log(`asst-frag: ${ok} ok, ${bad} fail`);
   if (bad) process.exit(1);
 })();

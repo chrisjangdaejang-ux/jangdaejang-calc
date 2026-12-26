@@ -245,15 +245,18 @@
       const kv = {}; if (!its && x.tool !== 'parcel_info') { ['apt', 'band', 'area', 'price', 'at', 'jeonse', 'jeonseAt', 'total', 'acq_total'].forEach(k => { const z = v[k]; if (typeof z === 'number' && Number.isFinite(z)) kv[k] = z; else if (typeof z === 'string' && z && z.length <= 20) kv[k] = SAFE(z); }); if (v.jeonseRatio && Number.isFinite(+v.jeonseRatio.pct)) kv.jr_pct = +v.jeonseRatio.pct; if (v.cash && typeof v.cash === 'object') ['jeonse', 'gap', 'cash_with_acq', 'cash_with_all'].forEach(k => { if (Number.isFinite(+v.cash[k])) kv[k] = +v.cash[k]; }); }   // 전세 끼고 필요한 현금(closing_costs cash — 도구가 더한 값)
       return `${x.tool} ${JSON.stringify(a)} → ${(x.tool === 'parcel_info' ? '' : mask(String(v.head || (x.r.basis || [])[0] || '')).replace(/(산\s*)?\d+\s*-\s*\d+|(산\s*)?\d+\s*(번지|호)|\d+\s*동\s*\d+\s*호?|\d{3,4}\s*호/g, '○')).slice(0, 160)}${Object.keys(kv).length ? ' · 값 ' + JSON.stringify(kv) : ''}${its ? ' · 후보 ' + JSON.stringify(its) : ''}${v.all && Array.isArray(v.rows) ? ' · 후보 전부 계산(도구 값) ' + JSON.stringify(v.rows.slice(0, 20).map(r0 => { const o1 = (v.owns && v.owns[0] && v.owns[0].own) || 'none', b = (r0.by_own || {})[o1] || {}; return { apt: SAFE(r0.apt), price: r0.price, gap: r0.gap, own: o1, cash_with_acq: b.cash_with_acq, cash_with_all: b.cash_with_all, acq_total: b.acq_total }; })) : ''}${v.gap_rank && typeof v.gap_rank === 'object' ? ' · 갭 순위(도구 계산 — 신규 전세 대표값 있는 후보만) ' + JSON.stringify({ ranked_n: v.gap_rank.ranked_n, of: v.gap_rank.of, total_found: v.gap_rank.total_found, one_case_n: v.gap_rank.one_case_n, none_n: v.gap_rank.none_n, top: (v.gap_rank.top || []).map(g => ({ apt: SAFE(g.apt || ''), area: g.area, price: g.price, jeonse_med: g.jeonse_med, jeonse_n: g.jeonse_n, gap_real: g.gap_real })) }) : ''}`;   // 이어 묻기 '그중 제일 적게 드는 곳은?'(독립 검증 08:33 V-G4#2) — 후보 6곳 요약만으로 비교하지 않게
     }).join('\n').slice(0, 2400);
+    /* AI 장애 안내(v1 대체 답 앞에 붙임): 다시 보내도 같은 이유(한도·예산·꺼짐)면 [다시 시도] 없이 이유만 */
+    const NOFB = {};
+    const fbNote = (why, text) => { const again = !/^(budget|limit|pubcap|pubday|day|dev|testday|betacap|stop|nocode|code|consent|nokey|nolive|off)$/.test(String(why));
+      return { who: 'bot', t: (again ? 'AI 연결이 잠시 원활하지 않아 AI 답을 받지 못했어요.' : '지금은 AI 사용 한도에 닿아 AI 답을 드릴 수 없어요.') + ' 아래는 AI 답이 아니라 집예보 기본 계산으로 먼저 찾은 안내예요.' + (again ? ' [다시 시도]를 누르면 같은 질문을 AI에 다시 보내요.' : ''),
+        quick: again ? [['^ai:' + String(text || '').slice(0, 300), '다시 시도']] : undefined, outage: String(why), v2fb: 1 }; };
     async function handle(text, hst, info) {
       info = info || {};
       const t = mask(String(text || '').trim()); if (!t) return null;
       /* 법정동 사전을 미리(도구들이 동 이름 '둔산동'을 시·군·구로 — 화면 캐시라 두 번째부터는 바로) */
       if (E.bjd && !root.JDJ_BJD) { try { const B = await E.bjd(); if (B) root.JDJ_BJD = B; } catch (e) { /* 없으면 구 이름만 */ } }
       const turns = (info.turns || []).filter(x => x && x.t).map(x => ({ r: x.r === 'u' ? 'u' : 'b', t: mask(String(x.t)), f: x.f, k: x.k }));
-      /* 직전 비서 말이 지역·조건을 물었으면('어느 지역을 보실까요?') 지역 이름만 온 것도 그 답 — AI 로 넘김 */
-      { const lb = turns.filter(x => x.r === 'b').pop(), asked = !!(lb && /(어느\s*(지역|동네|동|구|시|군|곳|도시)|어디(에|로|를|가|쯤)?|지역을|동네를|지역은|동네는|지역이|사시는\s*곳)/.test(String(lb.t || '').slice(-160)));
-        const fr = asked && String(t).replace(/[\s.,!?]+/g, '') ? null : FRAG(t, root.JDJ_BJD || (typeof require === 'function' ? (() => { try { return require('./bjd.json'); } catch (e) { return null; } })() : null), turns.some(x => x.r === 'u')); if (fr) return { msgs: [fragMsg(fr)], hst: hst || null, trace: { v2: 1, frag: fr.kind, won: 0 } }; }
+      /* 조각 입력('가평에.') 되묻기 규칙(FRAG)은 v2 정상 경로에서 쓰지 않음 — 대표 12/26 '질문 가로채기 완전히 제거': 짧은 말도 AI 가 앞 대화와 함께 이해하고 필요하면 AI 가 되물음(FRAG 는 AI 장애 때 v1 에서만) */
       /* 대화 상태(ChatGPT 12/24 18:33 반례 — '좌동 4억 아파트' 뒤 '전세 끼고 사면 얼마 필요해?'가 빌라로 바뀜): 최근 비서 답 2개는 길게(f:1)
          + 직전 답의 집예보 자료(도구·조건·후보 — 유형·지역·예산)를 AI 에 그대로 넘겨 AI 가 이어 판단(규칙으로 고치지 않음) */
       { let k = 2; for (let i = turns.length - 1; i >= 0 && k > 0; i--) if (turns[i].r === 'b') { turns[i].f = 1; k--; } }
@@ -439,7 +442,9 @@
       if (bad(r)) {
         /* 장애 대체(AI 장애·한도·시간 초과·빈 답) — v1 경로 */
         const why = (r && r.why) || 'fail';
-        if (legacy && legacy.handle) { const L = await legacy.handle(text, hst, info).catch(() => null); if (L) { L.trace = Object.assign({}, L.trace || {}, { v2fb: why, v2try: tries }); return L; } }
+        /* 장애 때 v1 답은 몰래 바꾸지 않고 맨 앞에 안내 + [다시 시도](대표 12/26 — v1 은 AI 장애 때만, 그 사실을 화면에 분명히) */
+        if (legacy && legacy.handle && !NOFB[why]) { const L = await legacy.handle(text, hst, info).catch(() => null);
+          if (L && Array.isArray(L.msgs) && L.msgs.length) { L.msgs = [fbNote(why, text)].concat(L.msgs); L.trace = Object.assign({}, L.trace || {}, { v2fb: why, v2try: tries }); return L; } }
         return { fallback: 'v2:' + why };
       }
       const results = r.results || used;

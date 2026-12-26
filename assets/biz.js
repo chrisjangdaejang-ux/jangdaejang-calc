@@ -44,7 +44,16 @@
 </div>`;
   }
 
+  /* 바닥글 링크 누름 칸 44px(사용자 점검 12/26 — '홈' 12×16px 등): 보이는 글자·줄 간격은 그대로 두고,
+     링크 둘레에 보이지 않는 누름 칸(::after, 높이 44px·너비 최소 44px)을 넓혀요. 모든 화면 바닥글(body > footer·.foot)과 사업자 정보 칸 공통 */
+  const TAP_CSS = 'body>footer a,body>.foot a,.bizinfo a{position:relative}.bizrows a{white-space:nowrap}'
+    + 'body>footer a::after,body>.foot a::after,.bizinfo a::after{content:"";position:absolute;left:50%;top:50%;width:max(calc(100% + 12px),44px);height:44px;transform:translate(-50%,-50%)}';
+  function tapCss() {
+    if (document.getElementById('bizTap')) return;
+    const st = document.createElement('style'); st.id = 'bizTap'; st.textContent = TAP_CSS; (document.head || document.documentElement).appendChild(st);
+  }
   function mount() {
+    tapCss();
     if (document.getElementById('bizinfo')) return;
     const feet = document.querySelectorAll('body > footer, body > .foot');
     let host = feet[feet.length - 1];

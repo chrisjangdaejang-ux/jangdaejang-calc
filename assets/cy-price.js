@@ -260,7 +260,7 @@
     var r = head && head.r || {}, minN = r.min_n || 10, age = r.age || 10;
     var rows = (o.xy ? planRow('반경 ' + (r.r1 || 1) + 'km', o.r1, minN) + planRow('반경 ' + (r.r2 || 2) + 'km', o.r2, minN) : '') + planRow('같은 구(' + (o.gn || '') + ')', o.gu, minN);
     var allLack = (!o.xy || (o.r1 && o.r1.lack && o.r2 && o.r2.lack)) && o.gu && o.gu.lack;
-    return '<div class="cyp plan"><div class="cyp-h"><b>주변 신축 평당 시세</b><span class="cyp-tag">참고값 · 3.3㎡당</span></div>'
+    return '<div class="cyp plan"><div class="cyp-h"><b>주변 신축 3.3㎡당 시세</b><span class="cyp-tag">참고값 · 3.3㎡당</span></div>'
       + (allLack ? '<p class="cyp-s">주변에 준공 ' + age + '년 이내 아파트 거래가 적어 숫자를 내지 않았어요(비교 자료 부족).</p>' : rows)
       + (o.xy ? '' : '<p class="cyp-s">위치 좌표가 없어 반경 비교는 하지 않았어요.</p>')
       + (opt && opt.short ? '' : planNote(head)) + '</div>';

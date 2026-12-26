@@ -1,7 +1,7 @@
 /* 집예보 단지 추천 공통 로직 — 내 집 마련 리포트(buy/report)와 갈아타기(switch)가 함께 쓴다.
    조건 검색 엔진 search()는 내 집 마련 리포트와 길잡이(solve/ '현금 + 대출로 살 수 있는 서울 아파트')가 같이 써서, 같은 조건이면 두 화면의 단지·순서·숫자가 같다(tools/guide-same-test.js).
    자료: jangdaejang-data data/sNN.json 의 units
-     u = [시군구코드, 동, 단지, 평형대, 전용㎡, 최근1년 거래수, 월별 평당가(만원) 36개, 월별 거래수 문자열, 지역 일자리, 미래가치 등 fx]
+     u = [시군구코드, 동, 단지, 평형대, 전용㎡, 최근1년 거래수, 월별 3.3㎡당 가격(만원) 36개, 월별 거래수 문자열, 지역 일자리, 미래가치 등 fx]
    규제지역·LTV: assets/loan-rules.js(공식 출처·적용일 포함) 한 곳에서 읽음 — 이 파일보다 먼저 불러와야 함
    ※ 점수 계산 세부 기준은 내부 기준이라 화면에 숫자로 보여 주지 않는다. */
 (function (root) {
@@ -176,7 +176,7 @@
 
   /* ---------- 조건 검색(맞춤 단지) — 내 집 마련 리포트(buy/report)와 길잡이(solve/ budget_apts)가 같은 함수를 써요 ----------
      q = { units, sggs:Set|배열(구 코드), areas:Set|배열(평형대 — 비면 전체), cash(만원), ctxBy·dsrBy·maxBy:{reg,capfree,local}(loan-core ctx·dsrMax·maxPrice),
-           need(P, c, dsr, large)(loan-core need), groupOf(code), noteOf(code)→참/거짓, sggPpy:{코드: 구 평당가},
+           need(P, c, dsr, large)(loan-core need), groupOf(code), noteOf(code)→참/거짓, sggPpy:{코드: 구 3.3㎡당 가격},
            newb(준공 N년 이내 — 0·없음 = 상관없음), pmax(집값 상한 만원 — 0·없음 = 상관없음), year(준공 연수 기준 해 = 자료 갱신 해), any(지역 상관없음), sidoOf(code), max(첫 쪽 곳 수, 기본 10),
            sort(rec·stn·new·deal·stage(재건축 단지만일 때) — 기본 rec), rebuild(참 = 재건축 단지만, rebuildOf) }
      조건: 고른 구 → 고른 평형 → 최근 시세 있음 → 최근 3개월 거래 1건 이상 → 신축 → 집값 상한 → 재건축 단지만 → 내 돈으로 살 수 있음(need ≤ cash) → 최대 매수 가능액의 55% 미만 제외(MIN_FIT)

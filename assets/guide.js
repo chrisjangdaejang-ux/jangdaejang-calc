@@ -1380,6 +1380,9 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         { const k = LOG.indexOf(ty); if (k >= 0) LOG.splice(k, 1); }
         stat('guide_v2', { v: H && H.msgs && H.msgs.length ? 'ok' : 'fb' });
         if (H && H.msgs && H.msgs.length) { H.msgs.forEach(m => LOG.push(laterOf(Object.assign({ id: uid(), at: Date.now() }, m)))); ST = null; TPEND = null; VPEND = RPEND = SPEND = LPEND = ''; MPEND = null; KPEND = null; save(); paint(); return; }
+        /* v2 가 답도 대체 답도 못 냈으면 아래 화면 규칙(문장 바꾸기·길잡이·조건 이어 묻기)으로 몰래 넘기지 않고 장애 안내 + [다시 시도]만(대표 12/26 '질문 가로채기 완전히 제거') */
+        { const fw = String((H && H.fallback) || 'none').replace(/^v2:/, ''); stat('guide_ai_outage', { v: fw, n: OUTAGE_SAID, v2: 1 }); OUTAGE_SAID++;
+          bot('AI 연결이 잠시 원활하지 않아 답을 받지 못했어요. 아래 [다시 시도]를 누르면 같은 질문을 AI에 다시 보내요.', { quick: [['^ai:' + t.slice(0, 300), '다시 시도']], outage: fw }); save(); paint(); return; }
       }
       if (t && qv === undefined && !aiOn) {
         if (!root.JDJ_ATOPIC) await script('assets/asst-topics.js?v=30');

@@ -45,7 +45,7 @@ function fakeGw(calls, finalOf) {
   /* ④ AI 장애 때만 v1 대체 */
   { const gw = { chat: async () => ({ ok: false, why: 'timeout' }) }, legacy = { handle: async () => ({ msgs: [{ who: 'bot', hy: { kind: 'card', head: 'v1' } }], trace: {} }) };
     const r = await V2.create({ gw, E, TL: AT, legacy }).handle('마포 아파트 시세', null, {});
-    check('④ AI 시간 초과 → v1(장애 대체) 결과 + trace.v2fb', r && r.msgs[0].hy.head === 'v1' && r.trace.v2fb === 'timeout', r); }
+    check('④ AI 시간 초과 → 맨 앞 장애 안내([다시 시도]) + v1(장애 대체) 결과 + trace.v2fb — 대표 12/26 v1 은 장애 때만, 화면에 분명히', r && r.msgs[0].v2fb === 1 && /AI 답이 아니라/.test(r.msgs[0].t) && r.msgs[0].quick && /^\^ai:/.test(r.msgs[0].quick[0][0]) && r.msgs[1].hy.head === 'v1' && r.trace.v2fb === 'timeout', r); }
   /* ⑤ 서버·화면 연결 */
   { const SRV = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8'), WK = fs.readFileSync(path.join(__dirname, '..', 'worker', 'src', 'index.js'), 'utf8'), BLD = fs.readFileSync(path.join(__dirname, '..', 'worker', 'build.js'), 'utf8');
     check('⑤ 서버: LLM_SYS_V2(지시문 한 장 — 이해·도구·되묻기·숫자·답 모양·판단·금지) · mode v2 만 · 사용자 메시지 v2(오늘·대화·새 문장) · 구글 서버·새 서버 같게',

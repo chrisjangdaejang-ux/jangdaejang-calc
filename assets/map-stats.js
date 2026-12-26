@@ -31,14 +31,14 @@
     { id: 'ojr', cat: 'lease_offi', t: '오피스텔 전세가율', d: '같은 건물 오피스텔 매매·전세 짝으로 본 전세가율(최근 1년)', kind: 'ml', f: 'lo', key: 'jr' },
     { id: 'oyl', cat: 'lease_offi', t: '오피스텔 수익률', d: '같은 건물 오피스텔 매매·월세 짝으로 본 단순 수익률(연, 세금·관리비 빼기 전)', kind: 'ml', f: 'lo', key: 'yl' },
     { id: 'cvac', cat: 'commmkt', t: '상가 공실률', d: '한국부동산원 조사 상권의 빈 상가 비율(그 시·군·구 이름이 든 상권)', kind: 'ml', f: 'c', key: 'vac' },
-    { id: 'crent', cat: 'commmkt', t: '상가 임대료', d: '한국부동산원 조사 상권의 ㎡당 월 임대료', kind: 'ml', f: 'c', key: 'rent' },
+    { id: 'crent', cat: 'commmkt', t: '상가 임대료', d: '한국부동산원 조사 상권의 3.3㎡당 월 임대료(공식 발표는 ㎡당)', kind: 'ml', f: 'c', key: 'rent' },
     { id: 'nb', cat: 'supply', t: '신축 현장', d: '건축 허가·착공·준공 직후 기록으로 찾은 신축 현장 수(분양 여부는 알 수 없음)', kind: 'ml', f: 'nb' },
     { id: 'pop', cat: 'pop', t: '인구 이동', d: '30~40대 인구 변화·최근 1년 순이동(전입 − 전출)', kind: 'ml', f: 'pop' },
     { id: 'buyer', cat: 'buyer', t: '아파트 매수자', d: '아파트를 산 사람 중 다른 시·군·구에 사는 사람 비중', kind: 'ml', f: 'buyer' },
     { id: 'inc', cat: 'inc', t: '근로자 급여', d: '근로자 1인당 평균 급여(연말정산, 사는 곳 기준)', kind: 'ml', f: 'inc' },
     { id: 'rix', cat: 'rix', t: '부동산원 전세지수', d: '한국부동산원 아파트 전세가격지수 1년 변화(매매지수는 가격 변화 층)', kind: 'ml', f: 'rix', pick: /^전세가격지수/ },
     /* 시·도 단위 통계 — 구 동그라미 대신 시·도 하나에 하나(오해 방지) */
-    { id: 'bp', cat: 'bp', t: '평균 분양가', d: '민간아파트 ㎡당 평균 분양가(시·도 단위, 주택도시보증공사)', kind: 'ml', f: 'bp', unit: 'sido' },
+    { id: 'bp', cat: 'bp', t: '평균 분양가', d: '민간아파트 3.3㎡당 평균 분양가(시·도 단위, 주택도시보증공사 — 공식 발표는 ㎡당)', kind: 'ml', f: 'bp', unit: 'sido' },
     { id: 'cy', cat: 'cyscore', t: '청약 당첨 가점', d: '최근 청약 단지별 최저 당첨 가점의 가운데 값(시·도 단위)', kind: 'ml', f: 'cy', unit: 'sido' },
     /* 점 층(kind 'pt'): 시·군·구 동그라미가 아니라 측정소·역 위치에 점으로(코디 12/25 — 공개 data/air/now.json·data/subway/ride.json) */
     { id: 'air', cat: 'air', t: '미세먼지', d: '측정소마다 미세먼지(PM10)·초미세먼지(PM2.5) 측정값과 등급 — 한국환경공단 값 그대로', kind: 'pt' },
@@ -65,7 +65,8 @@
     if (L.kind !== 'ml') return true; const D = await mlLoad(); if (!D) return false;
     const pool = L.unit === 'sido' ? D.sd : D.g; return Object.keys(pool || {}).some(k => { const x = pool[k][L.f]; return x && (!L.key || x[L.key]); }); }
   const layerOf = id => LAYERS.find(l => l.id === id) || null;
-  const num = s => { const m = /-?\d[\d,]*(\.\d+)?/.exec(String(s || '')); return m ? parseFloat(m[0].replace(/,/g, '')) : null; };
+  /* 색 칠할 숫자: '3.3㎡당 27만 2,000원 (㎡당 82,273원, 공식 기준)'처럼 3.3㎡당 글(대표 12/26 13:03)은 괄호 속 ㎡당 원으로 — 지역끼리 같은 단위로 견줘요 */
+  const num = s => { s = String(s || ''); const o = /㎡당\s*([\d,]+)원/.exec(s.replace(/^3\.3㎡당[^()]*\(/, '(')); if (/^3\.3㎡당/.test(s) && o) return parseFloat(o[1].replace(/,/g, '')); const m = /-?\d[\d,]*(\.\d+)?/.exec(s.replace(/^3\.3㎡당\s*/, '')); return m ? parseFloat(m[0].replace(/,/g, '')) : null; };
   let TEMPI = null;
   function tempLoad() {
     if (TEMPI) return TEMPI;

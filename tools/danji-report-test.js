@@ -116,7 +116,7 @@ const PY = 3.3058, med = a => { const s = a.slice().sort((x, y) => x - y), n = s
   }
   if (pdfjs && out.gangSup) {
     const sp = await X.make(out.gangSup, { PDFLib: PL, fontkit: fk, fonts, biz, now: NOW }), SP = (await pagesText(sp.bytes)).map(p => p.t).join('\n');
-    check('③ 평형 있는 PDF: 31평형·공급·전용·평당가 평형 기준/전용 기준 표시', /31평형/.test(SP) && /공급 102\.5m²/.test(SP) && /평당가 평형 기준/.test(SP) && /전용 기준/.test(SP));
+    check('③ 평형 있는 PDF: 31평형·공급·전용·3.3㎡당 평형 기준/전용 기준 표시', /31평형/.test(SP) && /공급 102\.5m²/.test(SP) && /3\.3(㎡|m²)당( 가격)? 평형 기준/.test(SP) && /전용 기준/.test(SP));
     const GP = (await pagesText((await X.make(G, { PDFLib: PL, fontkit: fk, fonts, biz, now: NOW })).bytes)).map(p => p.t).join('\n');
     check('③ 공급면적 없는 PDF: 평형 확인 중 + 전용 기준만', /평형 확인 중/.test(GP) && !/\d+평형 /.test(GP.replace(/평형 확인 중/g, '')));
   }

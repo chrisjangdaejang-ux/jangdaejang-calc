@@ -330,7 +330,7 @@ function cmpHtml(x) {
     return `<div class="row"><b>${BAND[b]}</b>
       <div class="vs"><div><small>분양가 (3.3㎡당)</small><strong>${fmt(my)}만원</strong></div><div><small>${esc(sc)} 실거래 중간값 (3.3㎡당)</small><strong>${fmt(nb)}만원</strong></div></div>
       <div class="why">분양가는 같은 동네 같은 면적대 실거래 중간값보다 <b>${Math.abs(d)}% ${d >= 0 ? '높은' : '낮은'}</b> 수준이에요.${nw ? ` 준공 10년 이내 단지(${nn}곳)만 보면 실거래 중간값 ${fmt(nw)}만원이에요.` : ''}<br>
-      근거: ${esc(sc)} 아파트 중 ${BAND[b]} ${nu}개 단지·면적대, ${per} 거래 ${fmt(nt)}건의 최근 3개월 이동 중앙 평당가를 다시 중간값으로 묶었어요. 분양가는 이 면적대 주택형별 분양 최고금액 ÷ 전용면적(3.3㎡당)의 중간값이에요.</div>
+      근거: ${esc(sc)} 아파트 중 ${BAND[b]} ${nu}개 단지·면적대, ${per} 거래 ${fmt(nt)}건의 최근 3개월 이동 중앙 3.3㎡당 가격을 다시 중간값으로 묶었어요. 분양가는 이 면적대 주택형별 분양 최고금액 ÷ 전용면적(3.3㎡당)의 중간값이에요.</div>
       ${x.g && window.JDJ_PRICE ? `<details class="du" data-b="${b}" data-sc="${esc(sc)}"><summary>비교에 쓰인 ${esc(sc)} 단지 ${nu}곳 시세 흐름 보기</summary><div class="dul">불러오는 중이에요…</div></details>` : ''}</div>`; }).join('')}
     <p class="why" style="margin:6px 0 0">분양가에는 발코니 확장·옵션 비용이 빠져 있고, 실거래 단지는 연식·입지·브랜드가 달라요.</p></div>`;
 }
@@ -383,7 +383,7 @@ function detail(x, push) {
   $('sheet').querySelectorAll('details.du').forEach(d => d.addEventListener('toggle', () => { if (d.open && !d.dataset.done) { d.dataset.done = 1; dealUnits(x, d); } }));
 }
 /* 실거래 비교에 쓰인 동네 단지 목록 — 엔진(scripts/bunyang.py compare)과 같은 기준:
-   같은 구(동 범위면 같은 동)·같은 면적 구간의 점수용 단지 중 최근 3개월 평당가가 있고 최근 6개월 거래가 있는 단지 */
+   같은 구(동 범위면 같은 동)·같은 면적 구간의 점수용 단지 중 최근 3개월 3.3㎡당 가격이 있고 최근 6개월 거래가 있는 단지 */
 const bandOf = a => a <= 60 ? 0 : a <= 85 ? 1 : 2;
 let SDIX = null;
 async function sdIdOf(name) {

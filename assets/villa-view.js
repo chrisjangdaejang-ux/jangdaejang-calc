@@ -272,7 +272,7 @@
     if (s && s.n != null) rows.push(`<div class="st"><div class="k">${esc(nm)} 최근 1년 매매</div><div class="v">${fmt(s.n)}건${s.nx ? `<small>(직거래 ${fmt(s.nx)}건 포함)</small>` : ''}</div><div class="d">거래된 건물 ${fmt(s.nb)}곳${s.nx == null ? '' : ' · 직거래 포함'}</div></div>`,
       `<div class="st"><div class="k">${esc(nm)} 거래가 중간값</div><div class="v">${won(s.price)}</div><div class="d">최근 1년</div></div>`,
       `<div class="st"><div class="k">${esc(nm)} 전용 ㎡당 가격</div><div class="v">${M.manS(s.ppm)} 원</div><div class="d">이 건물 전용 ${CUR.area}㎡로 환산하면 약 ${won(Math.round(s.ppm * CUR.area / 100) * 100)}</div></div>`);
-    if (s && s.landPy) rows.push(`<div class="st"><div class="k">${esc(nm)} 대지지분 평당가</div><div class="v">${M.manS(s.landPy.m)} 원</div><div class="d">최근 1년 중간값 · ${fmt(s.landPy.c)}건</div></div>`);
+    if (s && s.landPy) rows.push(`<div class="st"><div class="k">${esc(nm)} 대지지분 3.3㎡당 가격</div><div class="v">${M.manS(s.landPy.m)} 원</div><div class="d">최근 1년 중간값 · ${fmt(s.landPy.c)}건</div></div>`);
     if (s && s.jr) rows.push(`<div class="st"><div class="k">${esc(nm)} 전체 전세가율</div><div class="v">${Math.round(s.jr.r * 100)}%</div><div class="d">${ymL(s.jr.at)} 기준 · 전세 ${fmt(s.jr.nj)}건, 매매 ${fmt(s.jr.ns)}건</div></div>`);
     const lead = few ? `<div class="vl-few">이 건물은 최근 1년 매매가 ${few.n}건${few.n ? '뿐' : '도 없'}이라 이 건물 숫자만으로는 시세를 판단하기 어려워요. 그래서 같은 동 빌라 전체 숫자를 함께 보여 드려요.</div>` : '';
     return `<div class="panel" id="vlDong"><h2>${esc(b.d)} 빌라 전체<small>같은 동 연립·다세대 실거래를 모두 모은 숫자예요. 같은 건물끼리 맞춘 값이 아니라 동네 흐름을 보는 참고값이에요.</small></h2>${lead}
@@ -303,7 +303,7 @@
       <div class="stats">
         <div class="st key"><div class="k">최근 거래가</div><div class="v">${lt ? won(lt.amt) : '-'}</div><div class="d">${lt ? `${esc(lt.date)} · 전용 ${lt.area}㎡${lt.floor != null ? ` · ${lt.floor}층` : ''}${lt.direct ? ' · 직거래' : ''}` : '최근 매매가 없어요'}</div></div>
         <div class="st"><div class="k">${last ? '최근 시세' : '마지막 시세'} (전용 ${area}㎡)</div><div class="v">${last ? won(last.v) : any ? won(any.v) : '확인 불가'}</div><div class="d">${last ? ymL(last.at) + ' 기준 · 3개월 거래 중간값' : any ? ymL(any.at) + ' · 최근 3개월 거래 없음' : '거래가 적어요'}</div></div>
-        <div class="st"><div class="k">대지권(대지지분)</div><div class="v">${b.l ? `${b.l}㎡` : '확인 불가'}</div><div class="d">${b.l ? `약 ${py(b.l)}평${b.pp ? ` · 대지지분 평당가 ${M.manS(b.pp)} 원` : ''}` : '최근 거래 신고에 대지권 면적이 없어요'}</div></div>
+        <div class="st"><div class="k">대지권(대지지분)</div><div class="v">${b.l ? `${b.l}㎡` : '확인 불가'}</div><div class="d">${b.l ? `약 ${py(b.l)}평${b.pp ? ` · 대지지분 3.3㎡당 가격 ${M.manS(b.pp)} 원` : ''}` : '최근 거래 신고에 대지권 면적이 없어요'}</div></div>
         <div class="st"><div class="k">최근 1년 매매</div><div class="v">${n1}건${nx1 ? `<small>(직거래 ${nx1}건 포함)</small>` : ''}</div><div class="d">1년 변동 ${chTxt(c1)} · 3년 ${chTxt(c3)}</div></div>
       </div>
       ${hi.hi ? (V_SAME(hi.hi, hi.hi1) ? `<div class="hib">${hiBox(`최고가 (${ymK(hiFrom)} 이후) · 최근 1년 안`, hi.hi)}</div>` : `<div class="hib">${hiBox(`최고가 (${ymK(hiFrom)} 이후)`, hi.hi)}${hiBox('최근 1년 최고가', hi.hi1)}</div>`) : ''}
@@ -336,7 +336,7 @@
     ${MJ ? MJ.btn(mjo, 'bottom', '이 빌라 주변 시세와 개발·교통 예정, 역·학교를 지도에서 확인해 보세요', 'villa_tab_to_map_end') : ''}
     <div class="panel"><h2>이어서 알아보기</h2>
       <div class="links">
-        <a class="main" href="${esc(redevHref(b))}" data-track="villa_tab_to_redev"><b>이 빌라의 재개발 정보 보기 →</b><small>정비구역 안·밖, 대지지분 평당가, 사업 단계, 입주권 확인</small></a>
+        <a class="main" href="${esc(redevHref(b))}" data-track="villa_tab_to_redev"><b>이 빌라의 재개발 정보 보기 →</b><small>정비구역 안·밖, 대지지분 3.3㎡당 가격, 사업 단계, 입주권 확인</small></a>
         <a href="${esc(jeonseHref(b))}" data-track="villa_tab_to_jeonse"><b>이 빌라 전월세 시세 →</b><small>전세·월세 추이, 전세가율, 깡통전세 체크</small></a>
         <a href="../jeonse/checklist/?k=v" data-track="villa_tab_to_checklist"><b>빌라 전세 계약 전 체크리스트 →</b><small>등기부등본·공시가격·보증보험 확인 순서</small></a>
         <a href="../buy/?src=villa"><b>살 수 있는 예산 계산 →</b><small>내 예산·대출로 필요한 돈</small></a>

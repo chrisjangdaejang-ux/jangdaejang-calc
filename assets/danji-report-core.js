@@ -4,10 +4,10 @@
    ★ 이 파일은 미래가치 점수·예측·순위를 읽지도 쓰지도 않아요. 점수 자료 파일(sNN.json)·점수 칸(fx)·전망 문구는 쓰지 않고,
      시험(tools/danji-report-test.js)이 결과 안에 '미래가치·점수·예측·전망' 같은 글자가 없는지, 결과 칸 이름이 정해진 목록뿐인지 검사해요.
    자료(모두 공개 jangdaejang-data data/ — 숫자는 파일 값 그대로, 여기서는 고르기·세기·중간값·단위 환산만):
-     price/{구}.json   매매 실거래(assets/mine-core.js 설명): u = [구, 동, 단지, 평형, 대표 전용㎡, 3년 거래수, 월별 평당가 36개(3개월 중간값),
-                       월별 거래수 문자열, 지번, 점수 표시(안 씀), 거래 달 평당가, 개별 거래 [[계약일, 전용㎡, 층, 금액(만원), 0 중개·1 직거래·2 미기재, 신고가 1/0]…], 전체 기간 요약{f, hi, hi1}]
+     price/{구}.json   매매 실거래(assets/mine-core.js 설명): u = [구, 동, 단지, 평형, 대표 전용㎡, 3년 거래수, 월별 3.3㎡당 가격 36개(3개월 중간값),
+                       월별 거래수 문자열, 지번, 점수 표시(안 씀), 거래 달 3.3㎡당 가격, 개별 거래 [[계약일, 전용㎡, 층, 금액(만원), 0 중개·1 직거래·2 미기재, 신고가 1/0]…], 전체 기간 요약{f, hi, hi1}]
      rent/{구}.json(또는 조각 rent/q/{구}/{n}.json)  전월세: [동, 단지, 평형, 지번, 전용, 3년 전세 수, 3년 월세 수, J, WD, WR, 계약 [[계약일, 전용, 층, 보증금, 월세, 0 신규·1 갱신·2 미기재, 기간, 종전 보증금, 종전 월세]…], {jr 전세가율, by 준공}]
-     index.json        자료 기간(months)·시·도/구 이름·구 전체 아파트 3개월 중간 평당가(sgg.s)·구 거래수(sgg.c)
+     index.json        자료 기간(months)·시·도/구 이름·구 전체 아파트 3개월 중간 3.3㎡당 가격(sgg.s)·구 거래수(sgg.c)
      rent/index.json   구별 입주 예정(sgg.sup — 청약홈 분양정보)
      {시·도}_xy.json   단지 좌표 · poi/{시·도}.json 지하철역 · life/{시·도}.json 학교·병원·공원·대형마트 · redev/zones.json 서울 정비사업 단계
    기간은 달 이름만 쓰지 않고 실제 날짜로(대표 12/20 08:02): assets/period-core.js(JDJ_PERIOD) 그대로.
@@ -43,7 +43,7 @@
     const e = Math.floor(man / 10000), r = man % 10000;
     return e ? `${e}억${r ? ' ' + r.toLocaleString('ko-KR') + '만' : ''} 원` : `${r.toLocaleString('ko-KR')}만 원`;
   }
-  const manTxt = v => `${Math.round(v).toLocaleString('ko-KR')}만 원`;
+  const manTxt = v => { v = Math.round(v); const e = Math.floor(Math.abs(v) / 10000), r = Math.abs(v) % 10000; return (v < 0 ? '-' : '') + (e ? `${e.toLocaleString('ko-KR')}억${r ? ' ' + r.toLocaleString('ko-KR') + '만' : ''} 원` : `${r.toLocaleString('ko-KR')}만 원`); };   // 3.3㎡당 값도 1억 넘으면 '1억 1,534만 원'(사용자 점검 12/26)
   const norm = s => String(s || '').replace(/\s+|아파트|\(.*?\)|[·.,\-]/g, '').toLowerCase();
   /** 한국 시각 'YYYY-MM-DD HH:mm' · 'YYYYMMDD' */
   function kst(now) {
@@ -80,9 +80,9 @@
 
   /* ---------- 평형(공급면적) — 대표 12/20 13:12·평형 정수 결정(calc #433·#436, assets/trade-list.js 와 같은 규칙) ----------
      공급면적 = 엔진이 건축물대장(전용 + 주거공용)에서 계산해 공개한 supply/{구}.json 값 그대로, 거래 전용면적이 대장 타입과 0.005㎡ 안으로 하나만 맞을 때만.
-     평형 = 공급㎡ ÷ 3.305785 정수 반올림('34평형'), 평당가(평형 기준) = 금액 × 3.305785 ÷ 공급㎡. 없으면 '평형 확인 중'(비율로 짐작하지 않음) */
+     평형 = 공급㎡ ÷ 3.305785 정수 반올림('34평형'), 3.3㎡당 가격(평형 기준) = 금액 × 3.305785 ÷ 공급㎡. 없으면 '평형 확인 중'(비율로 짐작하지 않음) */
   const PYC = 3.305785;
-  const PYEONG_SAY = '평당가는 보통 평형(공급면적)으로 말해요. 같은 집이라도 전용면적으로 나누면 더 높게 나와요.';
+  const PYEONG_SAY = '3.3㎡당 가격은 보통 평형(공급면적)으로 말해요. 같은 집이라도 전용면적으로 나누면 더 높게 나와요.';
   const SUP_SRC = '평형은 건축물대장 공급면적(전용 + 계단·복도·승강기·벽체 같은 주거공용) 기준이라 분양 때 부르던 평형과 1평 안팎 다를 수 있어요.';
   function supOf(SUP, dong, jibun, name, area) {
     const L = SUP && SUP.u && SUP.u[`${dong}|${jibun}|${name}`];
@@ -273,7 +273,7 @@
   const LIMITS = [
     '국토교통부 실거래는 계약 뒤 30일 안에 신고돼요. 가장 최근 달은 신고가 더 들어올 수 있어 건수·중간값이 바뀔 수 있어요.',
     '해제(취소) 신고된 거래는 뺐어요. 직거래는 빼지 않고 목록·중간값·최고·최저·월별 시세 계산에 모두 넣었고, 목록과 최고·최저에 직거래라고 표시했어요.',
-    '평당가는 두 가지로 적었어요: 평형 기준 = 금액 × 3.305785 ÷ 공급면적(건축물대장), 전용 기준 = 금액 × 3.305785 ÷ 전용면적. 같은 집이라도 전용 기준이 더 높게 나와요. 공급면적을 확인하지 못한 거래는 \'평형 확인 중\'으로 두고 전용 기준만 적었어요.',
+    '3.3㎡당 가격은 두 가지로 적었어요: 평형 기준 = 금액 × 3.305785 ÷ 공급면적(건축물대장), 전용 기준 = 금액 × 3.305785 ÷ 전용면적. 같은 집이라도 전용 기준이 더 높게 나와요. 공급면적을 확인하지 못한 거래는 \'평형 확인 중\'으로 두고 전용 기준만 적었어요.',
     '평형은 건축물대장 공급면적 ÷ 3.305785를 반올림한 정수예요. 분양 때 부르던 평형과 1평 안팎 다를 수 있어요.',
     '월별 시세는 그 달까지 3개월 실거래 3.3㎡당 값의 중간값이에요. 3개월 거래가 3건 미만인 달은 표본이 적다고 표시했어요.',
     '거리는 모두 직선 거리예요. 걸어서 몇 분은 직선 거리 × 1.3 ÷ 분당 67m로 어림한 값이라 실제 길과 달라요.',
@@ -293,14 +293,14 @@
     const out = [];
     out.push(`<section class="drs drs-cover"><div class="dr-ey">단지 리포트(검증 자료)</div><h2>${esc(d.apt)}</h2><p>${esc(d.addr)} · ${d.pyeong ? `${d.pyeong}평형(공급 ${Math.round(d.sup * 10) / 10}㎡ · 전용 ${d.area}㎡)` : `${esc(d.band)} · 전용 ${d.area}㎡(${d.py}평) · 평형 확인 중`}${d.built ? ` · ${d.built}년 준공` : ''}</p><p class="dr-sub">발행 ${esc(R.issued.ko)}(한국 시간) · ${esc(R.period.gotKo)}까지 신고된 실거래 기준</p></section>`);
     out.push(`<section class="drs"><h3>1. 한눈에 요약</h3><dl class="drk">
-      <div><dt>최근 1년 거래 중간값</dt><dd>${s.n ? esc(won(s.med)) : '거래 없음'}<small>${s.n}건 · 평당가 ${s.nSup ? '평형 ' + esc(manTxt(s.medPpaSup)) + ' · ' : ''}전용 ${s.n ? esc(manTxt(s.medPpa)) : '-'}</small></dd></div>
+      <div><dt>최근 1년 거래 중간값</dt><dd>${s.n ? esc(won(s.med)) : '거래 없음'}<small>${s.n}건 · 3.3㎡당 가격 ${s.nSup ? '평형 ' + esc(manTxt(s.medPpaSup)) + ' · ' : ''}전용 ${s.n ? esc(manTxt(s.medPpa)) : '-'}</small></dd></div>
       <div><dt>최근 1년 최고가</dt><dd>${s.hi ? esc(won(s.hi.amt)) : '-'}<small>${s.hi ? esc(s.hi.date + ' · ' + fl(s.hi.floor) + (s.hi.direct ? ' · 직거래' : '')) : ''}</small></dd></div>
       <div><dt>최근 1년 최저가</dt><dd>${s.lo ? esc(won(s.lo.amt)) : '-'}<small>${s.lo ? esc(s.lo.date + ' · ' + fl(s.lo.floor) + (s.lo.direct ? ' · 직거래' : '')) : ''}</small></dd></div>
       <div><dt>전세가율</dt><dd>${R.jr ? R.jr.pct + '%' : '자료 없음'}<small>${R.jr ? esc(`${R.jr.atKo} 기준 · 매매 ${won(R.jr.s)} · 전세 ${won(R.jr.j)}`) : ''}</small></dd></div></dl>
       <p class="dr-note">기간: ${esc(s.label)}${s.nDirect ? ` · 직거래 ${s.nDirect}건 포함` : ''}${R.period.note ? ' · ' + esc(R.period.note) : ''}</p>
       ${R.allTime ? `<p class="dr-note">자료에 있는 가장 높은 거래(${esc(R.allTime.fromKo)}부터): ${esc(won(R.allTime.amt))} · ${esc(R.allTime.date)} · 전용 ${R.allTime.area}㎡</p>` : ''}
-      <h4>기간별 매매 거래(같은 평형, 직거래 포함)</h4>${tbl(['기간', '건수', '중간값', '평당가(평형/전용)'], R.periods.map(p => tr([`최근 ${p.m}개월<small>${esc(p.span)}</small>`, p.n + '건' + (p.nDirect ? `<small>직거래 ${p.nDirect}건 포함</small>` : ''), p.n ? `<b>${esc(won(p.med))}</b>` : '거래 없음', p.n ? `${p.nSup ? esc(manTxt(p.medPpaSup)) : '평형 확인 중'}<small>전용 기준 ${esc(manTxt(p.medPpa))}</small>` : '-'])))}
-      <h4>최신 매매 실거래 ${R.recent.length}건</h4>${R.recent.length ? tbl(['계약일', '층', '평형(공급·전용)', '거래 금액', '평당가(평형/전용)'], tradeRows(R.recent)) + `<p class="dr-note">${esc(PYEONG_SAY)} ${esc(SUP_SRC)}</p>` : '<p class="dr-note">최근 3년 개별 거래가 없어요.</p>'}</section>
+      <h4>기간별 매매 거래(같은 평형, 직거래 포함)</h4>${tbl(['기간', '건수', '중간값', '3.3㎡당 가격(평형/전용)'], R.periods.map(p => tr([`최근 ${p.m}개월<small>${esc(p.span)}</small>`, p.n + '건' + (p.nDirect ? `<small>직거래 ${p.nDirect}건 포함</small>` : ''), p.n ? `<b>${esc(won(p.med))}</b>` : '거래 없음', p.n ? `${p.nSup ? esc(manTxt(p.medPpaSup)) : '평형 확인 중'}<small>전용 기준 ${esc(manTxt(p.medPpa))}</small>` : '-'])))}
+      <h4>최신 매매 실거래 ${R.recent.length}건</h4>${R.recent.length ? tbl(['계약일', '층', '평형(공급·전용)', '거래 금액', '3.3㎡당 가격(평형/전용)'], tradeRows(R.recent)) + `<p class="dr-note">${esc(PYEONG_SAY)} ${esc(SUP_SRC)}</p>` : '<p class="dr-note">최근 3년 개별 거래가 없어요.</p>'}</section>
       <section class="drs"><h3>2. 전세·월세</h3>${R.jr ? `<p>전세가율 <b>${R.jr.pct}%</b> — ${esc(R.jr.atKo)} 기준 3개월 중간값: 매매 ${esc(won(R.jr.s))} · 전세 ${esc(won(R.jr.j))} · 차이 ${esc(won(R.jr.s - R.jr.j))}</p>` : ''}${R.rent && R.rent.recent.length ? tbl(['계약일', '층', '전용', '보증금·월세', '갱신 전'], rentRows(R.rent.recent.slice(0, 5))) + `<p class="dr-note">${esc(R.rent.label)} · 전세 ${R.rent.nJ}건(중간값 ${R.rent.nJ ? esc(won(R.rent.medJ)) : '-'}) · 월세 ${R.rent.nM}건 · 신규 ${R.rent.newN}건 · 갱신 ${R.rent.renewN}건</p>` : '<p class="dr-note">확보한 자료에서 이 평형의 전월세 계약을 찾지 못했어요(계약이 없다는 뜻은 아니에요).</p>'}</section>`);
     out.push(`<section class="drs"><h3>3. 가격·거래량 흐름(최근 3년)</h3>${svgTrend(R)}${svgVol(R)}<p class="dr-note">${esc(R.period.span3)} · 선 = 그 달까지 3개월 실거래 3.3㎡당 중간값, 빈 동그라미 = 3개월 거래 3건 미만(표본 적음) · 점선 = ${esc(R.trend.sggName)} 전체 아파트${R.trend.pending ? ` · ${esc(ymKo(R.trend.pending))}은 아직 신고 중` : ''}</p></section>`);
     const cr = [R.comps.me].concat(R.comps.list);

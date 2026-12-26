@@ -1,7 +1,7 @@
 /* 집예보 '지도' 화면(map/) 공통 계산 — 화면과 tools/map-test.js 가 함께 쓴다. 지도 엔진(카카오·Leaflet)과는 상관없는 순수 계산만.
    자료: jangdaejang-data data/sNN.json units (assets/mine-core.js 설명과 같은 모양) + sNN_xy.json {xy: {'구코드|동|지번': [경도, 위도]}}
    - 단지 묶기는 mine-core 의 groupDanji(같은 키 규칙)를 그대로 쓴다 → [시세·전망 보기] 주소가 내 집 시세 화면과 맞는다.
-   - 숫자는 공개 자료 값을 그대로(최근 평당가 = 그 달까지 3개월 실거래 평당가 중간값, 미래가치 점수 fx.fv, 전세가율은 화면(map/)이 price/h 로 내 집 시세와 같은 기준 값(mine-core jrNow)으로 바꿔 씀 — 여기 fx.jr 는 받기 전 자리값)
+   - 숫자는 공개 자료 값을 그대로(최근 3.3㎡당 가격 = 그 달까지 3개월 실거래 3.3㎡당 가격 중간값, 미래가치 점수 fx.fv, 전세가율은 화면(map/)이 price/h 로 내 집 시세와 같은 기준 값(mine-core jrNow)으로 바꿔 씀 — 여기 fx.jr 는 받기 전 자리값)
      또는 단순 평균만 쓴다. 자료가 없으면 빈칸(추정으로 메우지 않음).
    window.JDJ_MAPC = { ... } (아래 API) */
 (function (root) {
@@ -132,7 +132,7 @@
     for (const r of j.d) {
       if (!Array.isArray(r) || r.length < 6 || !Array.isArray(r[5])) continue;
       const [dong, apt, jibun, lng, lat] = r, key = [code, dong, jibun, apt].join('|'), o = s.byKey.get(key);
-      const qm = r[6] && typeof r[6] === 'object' && !Array.isArray(r[6]) && prOk(j.pr) ? r[6] : null;   // 엔진 평형 칸 {평형: [3개월 수, 1년 수, 3개월 평당 가운데, 3개월 금액 가운데]}(구 마지막 계약일부터)
+      const qm = r[6] && typeof r[6] === 'object' && !Array.isArray(r[6]) && prOk(j.pr) ? r[6] : null;   // 엔진 평형 칸 {평형: [3개월 수, 1년 수, 3개월 3.3㎡당 가운데, 3개월 금액 가운데]}(구 마지막 계약일부터)
       for (const b of r[5]) {
         const u = K.aptU(code, dong, apt, jibun, b, nm), mu = ui.get(uk(u)), q = qm && qm[b[0]];
         const q3 = Array.isArray(q) && +q[0] > 0 && +q[3] > 0 ? { n: +q[0], med: +q[3], ppy: +q[2] || 0, from: j.pr.f3, to: j.pr.to } : null;
@@ -257,7 +257,7 @@
     const e = man / 10000; return (e >= 100 ? Math.round(e) : Math.round(e * 10) / 10).toString() + '억';
   }
   /** 평당가(만원/3.3㎡) → '평당 4,520만' */
-  const ppyText = ppy => ppy > 0 ? `평당 ${n0(ppy)}만` : '';
+  const ppyText = ppy => { if (!(ppy > 0)) return ''; const v = Math.round(ppy), e = Math.floor(v / 10000), r = v % 10000; return `3.3㎡당 ${e ? e.toLocaleString('ko-KR') + '억' + (r ? ' ' + n0(r) + '만' : '') : n0(r) + '만'}`; };
   const pct = v => v == null ? '' : Math.round(v * 100) + '%';
   /** 미래가치 점수 → 색 단계 (assets/narrative.js 의 말과 같은 구간: 70·55·45·30) */
   function tone(fv) { return fv == null ? 'na' : fv >= 70 ? 't5' : fv >= 55 ? 't4' : fv > 45 ? 't3' : fv > 30 ? 't2' : 't1'; }

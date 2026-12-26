@@ -15,7 +15,7 @@
     return e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`;
   }
   /** 큰 금액은 천만 원 단위로 반올림해 읽기 쉽게(중간값·어림) */
-  const wonR = m => won(m >= 10000 ? Math.round(m / 1000) * 1000 : Math.round(m / 100) * 100);
+  const wonR = m => won(Math.round(m));   // 거래 표(trade-list)와 같은 값 그대로 — 1,000만 원 단위로 반올림하면 같은 답의 표와 달라 보였음(12/26 연속 대화 수완동 첫 문장 6억 3,000만 vs 표·다음 답 6억 2,500만)
   const WHY = '이걸 여쭤보는 이유: ';
   const q = (t, label) => ['~' + t, label || t];
   const median = a => { const x = a.filter(v => v > 0).sort((p, r) => p - r), n = x.length; return n ? (n % 2 ? x[(n - 1) / 2] : (x[n / 2 - 1] + x[n / 2]) / 2) : null; };
@@ -144,8 +144,15 @@
       const TLr = TLOF(), rows = TLr && TLr.tradesWithRecent ? TLr.tradesWithRecent(u) : (Array.isArray(u[11]) ? u[11] : []);   // 이번 달 신고 중 계약도(거래 목록과 같게)
       rows.forEach(r => { if (r && r[3] > 0 && r[1] > 0) tr.push({ d: r[0], a: r[1], p: r[3], dir: r[4] === 1, u }); });
     }
+    /* 구 전체 파일(hist)이면 시세 목록에 아직 없는 단지·평형의 이번 달 신고 중 계약도(거래 목록 rowsOf 와 같게 — 12/26 '노형동 시세' 첫 문장 62건 vs 표 64건) */
+    { const TLr = TLOF(); if (TLr && TLr.rowsOf) for (const F of files) { if (!F || !F.hist || !Array.isArray(F.units) || !F.units[0]) continue;
+      const have = {}, kk = (dg, d, p, a) => [dg, +d, +p, Math.round(+a * 10)].join('|'); tr.forEach(x => { const k = kk(x.u[1], x.d, x.p, x.a); have[k] = (have[k] || 0) + 1; });
+      TLr.rowsOf('apt', F).forEach(r => { if (!r.rc || (dong && r.dong !== dong) || !(r.amt > 0) || !(r.area > 0)) return; const k = kk(r.dong, r.date, r.amt, r.area); if (have[k] > 0) { have[k]--; return; }
+        tr.push({ d: +r.date, a: r.area, p: r.amt, dir: r.direct === 1, u: [F.units[0][0], r.dong, r.name, '', 0, 0, 0, 0, r.jibun] }); }); } }
     if (!tr.length) return null;
-    const last = Math.max(...tr.map(x => mIdx(x.d))), toD = Math.max(...tr.map(x => d8n(x.d))), fromD = backM(toD, 3), pfD = backM(fromD - 1 > 0 ? fromD : fromD, 3);
+    /* 끝 날 = 그 시·군·구 공개 자료의 마지막 계약일(동만 거를 때도 — 12/26 연속 대화 '노형동 시세' 첫 문장이 동 마지막 계약 12.21까지 센 64건·5억 8,000만, 같은 답 표와 다음 답은 구 마지막 계약 12.24까지 5억 6,400만) */
+    let rEnd = 0; if (dong) for (const F of files) for (const u of (F && F.units) || []) { const TLr = TLOF(), rows = TLr && TLr.tradesWithRecent ? TLr.tradesWithRecent(u) : (Array.isArray(u[11]) ? u[11] : []); rows.forEach(r => { if (r && r[0]) { const v = d8n(r[0]); if (v > rEnd) rEnd = v; } }); }
+    const last = Math.max(...tr.map(x => mIdx(x.d))), toD = Math.max(rEnd, ...tr.map(x => d8n(x.d))), fromD = backM(toD, 3), pfD = backM(fromD - 1 > 0 ? fromD : fromD, 3);
     const rec = tr.filter(x => d8n(x.d) >= fromD && d8n(x.d) <= toD), prev = tr.filter(x => d8n(x.d) >= pfD && d8n(x.d) < fromD);
     /* 같은 단지·같은 평형끼리 직전 3개월과 비교(단지 구성 차이를 뺀 흐름) */
     const key = x => x.u[1] + '|' + x.u[2] + '|' + x.u[3], A = {}, P = {};
@@ -165,7 +172,8 @@
       const x = u[11] || {}; if (x.jr && x.jr.r > 0 && x.jr.r < 1.5) jrs.push(x.jr.r);
     }
     if (!tr.length) return null;
-    const last = Math.max(...tr.map(x => mIdx(x.d))), toD = Math.max(...tr.map(x => d8n(x.d))), fromD = backM(toD, 3), pfD = backM(fromD, 3);
+    let rEnd = 0; if (dong || apt) for (const F of files) for (const u of (F && F.units) || []) (Array.isArray(u[10]) ? u[10] : []).forEach(r => { if (r && r[0]) { const v = d8n(r[0]); if (v > rEnd) rEnd = v; } });   // 끝 날 = 구 자료 마지막 계약일(위 매매와 같게)
+    const last = Math.max(...tr.map(x => mIdx(x.d))), toD = Math.max(rEnd, ...tr.map(x => d8n(x.d))), fromD = backM(toD, 3), pfD = backM(fromD, 3);
     const rec = tr.filter(x => d8n(x.d) >= fromD && d8n(x.d) <= toD), prev = tr.filter(x => d8n(x.d) >= pfD && d8n(x.d) < fromD);
     const key = x => x.u[0] + '|' + x.u[1] + '|' + x.u[2], A = {}, P = {};
     rec.forEach(x => (A[key(x)] = A[key(x)] || []).push(x.dep)); prev.forEach(x => (P[key(x)] = P[key(x)] || []).push(x.dep));
@@ -401,7 +409,7 @@
       head = `${where} 아파트 ${scope}매매는 ${pick.lab} 거래 중간값 ${won(s.med)}이에요`;
       nums = [{ k: `${pick.lab} 중간값`, v: won(s.med), s: `${TL.dateKo(pick.fr)}~${TL.dateKo(to)} 계약 ${cntS}` }];
       if (s.umed) nums.push({ k: '전용 3.3㎡당 중간값', v: won(s.umed), s: '거래가 × 3.3058 ÷ 전용면적' });
-      if (s.smed) nums.push({ k: '평형(공급) 기준 평당', v: won(s.smed), s: `공급면적 확인 ${s.sn}건` });
+      if (s.smed) nums.push({ k: '평형(공급) 기준 3.3㎡당', v: won(s.smed), s: `공급면적 확인 ${s.sn}건` });
     } else if (deal === 'jeonse') {
       head = budget ? `${where}에서 아파트 ${scope}전세로 들어가려면 ${pick.lab} 계약 중간값 ${wonR(s.jmed)} 정도예요` : `${where} 아파트 ${scope}전세는 ${pick.lab} 계약 중간값 ${wonR(s.jmed)}이에요`;
       nums = [{ k: `${pick.lab} 전세 중간값`, v: wonR(s.jmed), s: `${TL.dateKo(pick.fr)}~${TL.dateKo(to)} 계약 ${cntS}` }];

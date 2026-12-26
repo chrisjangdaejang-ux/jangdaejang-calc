@@ -297,21 +297,21 @@
     /* 1. 요약 — 기간별 건수·중간값, 최신 실거래 10건 */
     w.h2(1, '한눈에 요약', { newPage: true });
     w.stats([
-      { k: '최근 1년 거래 중간값', v: s.n ? won(s.med) : '거래 없음', d: s.n ? `${s.n}건${s.nDirect ? `(직거래 ${s.nDirect}건 포함)` : ''} · 평당가 ${s.nSup ? `평형 기준 ${man(s.medPpaSup)} · ` : ''}전용 기준 ${man(s.medPpa)}` : '최근 1년(아래 기간) 이 평형 매매가 없어요', key: true },
+      { k: '최근 1년 거래 중간값', v: s.n ? won(s.med) : '거래 없음', d: s.n ? `${s.n}건${s.nDirect ? `(직거래 ${s.nDirect}건 포함)` : ''} · 3.3㎡당 가격 ${s.nSup ? `평형 기준 ${man(s.medPpaSup)} · ` : ''}전용 기준 ${man(s.medPpa)}` : '최근 1년(아래 기간) 이 평형 매매가 없어요', key: true },
       { k: '전세가율(매매 대비 전세)', v: R.jr ? R.jr.pct + '%' : '자료 없음', d: R.jr ? `${R.jr.atKo} 기준 3개월 중간값 · 매매 ${won(R.jr.s)} · 전세 ${won(R.jr.j)}` : '같은 달 매매·전세 계약이 함께 있어야 계산돼요' },
-      { k: '최근 1년 최고가', v: s.hi ? won(s.hi.amt) : '-', d: s.hi ? `${s.hi.date} 계약${s.hi.direct ? '(직거래)' : ''} · ${fl(s.hi.floor)}${s.hi.pyeong ? ` · ${s.hi.pyeong}평형` : ''} · 평당가 ${s.hi.ppaSup ? `평형 ${man(s.hi.ppaSup)} · ` : ''}전용 ${man(s.hi.ppa)}` : '' },
-      { k: '최근 1년 최저가', v: s.lo ? won(s.lo.amt) : '-', d: s.lo ? `${s.lo.date} 계약${s.lo.direct ? '(직거래)' : ''} · ${fl(s.lo.floor)}${s.lo.pyeong ? ` · ${s.lo.pyeong}평형` : ''} · 평당가 ${s.lo.ppaSup ? `평형 ${man(s.lo.ppaSup)} · ` : ''}전용 ${man(s.lo.ppa)}` : '' }
+      { k: '최근 1년 최고가', v: s.hi ? won(s.hi.amt) : '-', d: s.hi ? `${s.hi.date} 계약${s.hi.direct ? '(직거래)' : ''} · ${fl(s.hi.floor)}${s.hi.pyeong ? ` · ${s.hi.pyeong}평형` : ''} · 3.3㎡당 가격 ${s.hi.ppaSup ? `평형 ${man(s.hi.ppaSup)} · ` : ''}전용 ${man(s.hi.ppa)}` : '' },
+      { k: '최근 1년 최저가', v: s.lo ? won(s.lo.amt) : '-', d: s.lo ? `${s.lo.date} 계약${s.lo.direct ? '(직거래)' : ''} · ${fl(s.lo.floor)}${s.lo.pyeong ? ` · ${s.lo.pyeong}평형` : ''} · 3.3㎡당 가격 ${s.lo.ppaSup ? `평형 ${man(s.lo.ppaSup)} · ` : ''}전용 ${man(s.lo.ppa)}` : '' }
     ]);
     w.h3(`기간별 매매 거래(${d.band}, 직거래 포함)`, 110);
-    w.table([{ h: '기간', w: 0.75 }, { h: '계약일 범위', w: 2.1 }, { h: '건수', w: 0.55, al: 'r' }, { h: '거래 금액 중간값', w: 1.35, al: 'r' }, { h: '평당가 평형 기준', w: 1.15, al: 'r' }, { h: '평당가 전용 기준', w: 1.15, al: 'r' }],
+    w.table([{ h: '기간', w: 0.75 }, { h: '계약일 범위', w: 2.1 }, { h: '건수', w: 0.55, al: 'r' }, { h: '거래 금액 중간값', w: 1.35, al: 'r' }, { h: '3.3㎡당 평형 기준', w: 1.15, al: 'r' }, { h: '3.3㎡당 전용 기준', w: 1.15, al: 'r' }],
       R.periods.map(p => [`최근 ${p.m}개월`, p.span, p.n + '건' + (p.nDirect ? `(직거래 ${p.nDirect}건 포함)` : ''), p.n ? { t: won(p.med), bold: true } : '거래 없음', p.nSup ? man(p.medPpaSup) : (p.n ? '평형 확인 중' : '-'), p.n ? man(p.medPpa) : '-']), { cont: '기간별 매매 거래' });
     w.para(`${R.period.gotKo}까지 신고된 거래 기준 · 중간값은 건수(표본)가 적으면 크게 흔들려요` + (R.period.note ? ` · ${R.period.note}` : ''), { size: 8.6, color: C.muted });
     if (R.allTime) w.para(`자료에 있는 가장 높은 거래(${R.allTime.fromKo}부터 집계): ${won(R.allTime.amt)} · ${R.allTime.date} 계약 · 전용 ${m2(R.allTime.area)} · 전용 3.3m²당 ${man(R.allTime.ppa)}` + (s.n && R.allTime.amt > 0 ? ` · 최근 1년 중간값은 이 값의 ${Math.round(s.med / R.allTime.amt * 1000) / 10}%` : ''), { size: 8.6, color: C.muted });
     w.y += 2; w.h3(`최신 매매 실거래 ${R.recent.length}건${R.recent.length < 10 ? '(최근 3년 자료에 있는 전부)' : ''}`, 90);
-    const TCOLS = [{ h: '계약일', w: 1.05 }, { h: '층', w: 0.5, al: 'r' }, { h: '평형(공급·전용)', w: 1.5, al: 'r' }, { h: '거래 금액', w: 1.4, al: 'r' }, { h: '평당가(평형 / 전용)', w: 1.45, al: 'r' }];
+    const TCOLS = [{ h: '계약일', w: 1.05 }, { h: '층', w: 0.5, al: 'r' }, { h: '평형(공급·전용)', w: 1.5, al: 'r' }, { h: '거래 금액', w: 1.4, al: 'r' }, { h: '3.3㎡당 가격(평형 / 전용)', w: 1.45, al: 'r' }];
     const trow = t => [{ t: t.date, sub: t.direct ? '직거래' : (t.hi ? '그때까지 최고가' : '') }, fl(t.floor), t.pyeong ? { t: `${t.pyeong}평형`, bold: true, sub: `공급 ${m2(Math.round(t.sup * 10) / 10)} · 전용 ${m2(t.area)}` } : { t: '평형 확인 중', sub: `전용 ${m2(t.area)}(${t.py}평)` }, { t: won(t.amt), bold: true }, t.ppaSup ? { t: man(t.ppaSup), sub: `전용 기준 ${man(t.ppa)}` } : { t: man(t.ppa), sub: '전용 기준' }];
     if (R.recent.length) w.table(TCOLS, R.recent.map(trow), { cont: '최신 매매 실거래' }); else w.para('최근 3년 개별 거래가 없어요.', { size: 9.5, color: C.muted });
-    w.para(`해제(취소) 신고 거래는 뺐어요. ${d.supSay} 평당가 = 거래 금액 × 3.305785 ÷ 면적(평형 기준은 공급면적, 전용 기준은 전용면적). ${d.supSrc}${d.sup ? '' : ' 이 단지는 공급면적 자료를 아직 확인하지 못해 전용 기준만 적었어요.'} 모든 거래는 집예보 무료 화면에서도 볼 수 있어요.`, { size: 8.4, color: C.muted });
+    w.para(`해제(취소) 신고 거래는 뺐어요. ${d.supSay} 3.3㎡당 가격 = 거래 금액 × 3.305785 ÷ 면적(평형 기준은 공급면적, 전용 기준은 전용면적). ${d.supSrc}${d.sup ? '' : ' 이 단지는 공급면적 자료를 아직 확인하지 못해 전용 기준만 적었어요.'} 모든 거래는 집예보 무료 화면에서도 볼 수 있어요.`, { size: 8.4, color: C.muted });
 
     /* 2. 전세·월세 */
     w.h2(2, '전세·월세', { keep: 150 });
