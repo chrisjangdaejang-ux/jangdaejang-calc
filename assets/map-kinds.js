@@ -40,7 +40,8 @@
     const j = R().latest(t.j, t.months), wd = R().latest(t.wd, t.months), wr = R().latest(t.wr, t.months);
     const ja = j ? null : lastAny(t.j, t.months), wda = wd && wr ? null : lastAny(t.wd, t.months), wra = wd && wr ? null : lastAny(t.wr, t.months);
     return { band: rb[0], area: rb[1], nj: rb[2] || 0, nw: rb[3] || 0, j, wd: wd && wr ? wd : null, wr: wd && wr ? wr : null,
-      jOld: ja, wOld: wda && wra ? { dep: wda.v, rent: wra.v, at: wra.at > wda.at ? wra.at : wda.at } : null, u };
+      jOld: ja, wOld: wda && wra ? { dep: wda.v, rent: wra.v, at: wra.at > wda.at ? wra.at : wda.at } : null, u,
+      lastJ: Array.isArray(rb[7]) && rb[7][0] > 0 ? +rb[7][0] : 0, lastW: Array.isArray(rb[7]) && rb[7][1] > 0 ? +rb[7][1] : 0 };   // 엔진 8번째 칸(engine #546) = 평형별 전세·월세 마지막 계약일 — 없으면 0(화면은 예전 'YYYY.MM 기준')
   }
   /** 여러 평형 중 대표: 고른 거래에 최근 값이 있는 평형 → 전용 84㎡에 가까운 것 → 계약 많은 것 */
   function rentPick(list, deal) {

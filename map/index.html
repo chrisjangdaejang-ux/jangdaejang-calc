@@ -2097,9 +2097,12 @@ const wonM = v => v > 0 ? M.won(Math.round(v)) : '';
 /** 전세·월세 한 평형 줄(rent-core 값) → [전세 dd, 월세 dd] HTML */
 /* 기준 표기는 달이 아니라 실제 계약일(대표 12/26 '달이 아니라 날짜'): 그 거래 종류의 가장 최근 계약일(lastD, YYYYMMDD)이 시세 달과 같으면 '2026.12.23 계약분까지',
    날짜를 모르는 카드(아파트·오피스텔 — 평형별 계약일 칸이 지도 자료에 없음)는 'YYYY.MM 기준' 그대로 */
-const rentAt = (at, lastD) => { const d = String(lastD || ''); return /^\d{8}$/.test(d) && d.slice(0, 6) === String(at || '').slice(0, 6) ? `${ymdK(d)} 계약분까지` : `${ymL(at)} 기준`; };
+const rentAt = (at, lastD) => { const d = String(lastD || ''), a = String(at || '').slice(0, 6), mi = x => +x.slice(0, 4) * 12 + +x.slice(4, 6);
+  /* 시세 달 값은 그 달까지 3개월 계약으로 냄 → 마지막 계약일이 그 3개월 안(시세 달 포함 앞 2달)이면 그 날짜가 실제 끝 */
+  return /^\d{8}$/.test(d) && /^\d{6}$/.test(a) && mi(d) <= mi(a) && mi(a) - mi(d) <= 2 ? `${ymdK(d)} 계약분까지` : `${ymL(at)} 기준`; };
 function rentDd(r, basis, lastJ, lastW){
   if (!r) return ['', ''];
+  lastJ = lastJ || r.lastJ; lastW = lastW || r.lastW;   // 아파트·오피스텔: 평형 줄의 마지막 계약일(엔진 pmap/r·o 8번째 칸, 없으면 예전 표기)
   const j = r.j ? `<b>${esc(wonM(r.j.v))}</b><small>${esc(rentAt(r.j.at, lastJ))} · ${esc(basis)} · 3년 전세 ${r.nj.toLocaleString()}건</small>`
     : r.jOld ? `최근 3개월 전세 계약이 없어요<small>참고: 마지막 시세 ${esc(ymL(r.jOld.at))} ${esc(wonM(r.jOld.v))} · ${esc(basis)}</small>` : '';
   const w = r.wr ? `<b>보증금 ${esc(wonM(r.wd.v))} · 월 ${esc(wonM(r.wr.v))}</b><small>${esc(rentAt(r.wr.at, lastW))} · ${esc(basis)} · 3년 월세 ${r.nw.toLocaleString()}건</small>`
