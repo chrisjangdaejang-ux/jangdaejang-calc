@@ -225,9 +225,9 @@
     /* AI 실패 안내(규칙 답 없음) — 한도·꺼짐(again 아님)은 [다시 시도] 없이 화면 바로가기만 */
     const AVW = () => root.JDJ_AVIEW || (typeof require === 'function' ? (() => { try { return require('./asst-view.js'); } catch (e) { return null; } })() : null);
     const FAIL_WHY = { timeout: '답을 만드는 데 시간이 너무 오래 걸렸어요.', rounds: '자료를 여러 번 확인하다 시간이 모자랐어요.', empty: 'AI가 빈 답을 보냈어요.', num: 'AI 답의 숫자가 집예보 자료와 맞지 않아 보여 드리지 않았어요.', bad: 'AI 답 형식이 올바르지 않았어요.', net: '인터넷 연결이 끊겼어요.', offline: '인터넷 연결이 끊겼어요.' };
-    const failMsg = (why, text, t) => { const w = String(why || 'fail'), again = !/^(budget|limit|pubcap|pubday|day|dev|testday|betacap|stop|nocode|code|consent|nokey|nolive|off)$/.test(w);
+    const failMsg = (why, text, t) => { const w0 = String(why || 'fail'), w = (w0 === 'fail' || w0 === 'error') && root.navigator && root.navigator.onLine === false ? 'offline' : w0, again = !/^(long|budget|limit|pubcap|pubday|day|dev|testday|betacap|stop|nocode|code|consent|nokey|nolive|off)$/.test(w);
       const V = AVW(), links = V && V.shortcuts ? V.shortcuts([], String(t || text || ''), E) : [];
-      const say = again ? `AI 답을 만들지 못했어요. ${FAIL_WHY[w] || 'AI 연결이 잠시 원활하지 않았어요.'} 아래 [다시 시도]를 누르면 같은 질문을 AI에 다시 보내요.` : '지금은 오늘 AI 사용 한도에 닿아 AI 답을 만들지 못했어요. 잠시 뒤 다시 물어 주세요.';
+      const say = w === 'long' ? 'AI 답을 만들지 못했어요. 질문이나 앞 대화가 너무 길어 한 번에 처리할 수 있는 양을 넘었어요. [대화 지우기]를 누르거나 질문을 짧게 나눠 다시 물어 주세요.' : again ? `AI 답을 만들지 못했어요. ${FAIL_WHY[w] || 'AI 연결이 잠시 원활하지 않았어요.'} 아래 [다시 시도]를 누르면 같은 질문을 AI에 다시 보내요.` : '지금은 오늘 AI 사용 한도에 닿아 AI 답을 만들지 못했어요. 잠시 뒤 다시 물어 주세요.';
       return { who: 'bot', hy: { kind: 'ai', v2: 1, fail: 1, t: say + (links.length ? ' 같은 자료는 아래 화면에서 바로 볼 수 있어요.' : ''), links, asOf: [], src: [], quick: again ? [['^ai:' + String(text || '').slice(0, 300), '다시 시도']] : undefined, outage: w } }; };
     const MAN_KEYS = { exp: 1, deposit: 1, dep: 1, rent: 1, jeonse: 1, price: 1, price_min: 1, price_max: 1, min: 1, max: 1, salep: 1, acqp: 1, cash: 1, income: 1, debt: 1, loan: 1, sale: 1, buy: 1 };
     /* 사용자 조건 대조(ChatGPT P0 12/26 #612 8086818928·8086703422 — 모든 도구 공통):
@@ -538,6 +538,7 @@
         let won0 = (r && +r.won) || 0;
         for (const step of ['same', 'other']) {
           const why = (r && r.why) || (r ? 'empty' : 'error'); tries.push({ why, srv: r && r.srv ? String(r.srv).slice(0, 20) : undefined, tier: r && r.tier }); if (!RETRY_WHY[why]) break;
+          if (step === 'same' && why === 'timeout') continue;   /* 시간 초과(한 번 최대 100초)는 같은 모델로 또 기다리지 않고 다른 모델로 한 번만 — 기다림 최대 약 200초 */
           if (step === 'same') await new Promise(res => setTimeout(res, o.retryMs != null ? o.retryMs : 700));
           const tier = step === 'other' ? ((r && r.tier) === 'sol' ? 'luna' : 'sol') : (r && r.tier) || undefined;
           r = await once(tier); won0 += (r && +r.won) || 0;
@@ -549,7 +550,7 @@
         /* AI 가 답을 못 만들었을 때(대표 12/26 '질문 가로채기 완전 제거'): 예전 규칙 답(v1 '집예보 기본 계산')을 보여 주지 않음 — 규칙이 만든 숫자 0개.
            'AI 답을 만들지 못했어요' + 이유 한 줄 + [다시 시도](한도·꺼짐이 아닐 때) + 같은 자료를 보는 화면 바로가기(질문 주제·지역으로) */
         const why = (r && r.why) || 'fail';
-        return { msgs: [failMsg(why, text, t)], hst: hst || null, trace: { v2: 1, v2fail: why, v2try: tries, live: false, tools: [], won: (r && +r.won) || 0 } };
+        return { msgs: [failMsg(why === 'limit' && r && r.srv === 'long' ? 'long' : why, text, t)], hst: hst || null, trace: { v2: 1, v2fail: why, v2try: tries, live: false, tools: [], won: (r && +r.won) || 0 } };
       }
       const results = r.results || used;
       const rs = results.map(x => x && x.r).filter(Boolean);

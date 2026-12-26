@@ -10,9 +10,9 @@ const mk = outs => { const seen = []; return { seen, gw: { chat: async req => { 
     const r = await V2.create({ gw: F.gw, E: {}, TL: AT, legacy, retryMs: 0 }).handle('강남구 시세', null, {});
     check('① 서버 오류 → 같은 v2 한 번 더 → 성공(v1 로 안 감)', r.msgs && r.msgs[0].hy.v2 === 1 && /두 번째/.test(r.msgs[0].hy.t) && F.seen.length === 2, { seen: F.seen, r: r.trace });
     check('① 원인 기록(trace.v2try: fail 503 → ok) · 비용은 두 시도 합', r.trace.v2try && r.trace.v2try[0].why === 'fail' && r.trace.v2try[0].srv === '503' && r.trace.v2try[1].why === 'ok' && r.trace.won === 1.5, r.trace); }
-  { const F = mk([{ ok: false, why: 'timeout', tier: 'luna' }, { ok: false, why: 'timeout', tier: 'luna' }, { ok: true, text: '다른 모델로 답했어요.', tier: 'sol' }]);
+  { const F = mk([{ ok: false, why: 'timeout', tier: 'luna' }, { ok: true, text: '다른 모델로 답했어요.', tier: 'sol' }]);
     const r = await V2.create({ gw: F.gw, E: {}, TL: AT, legacy, retryMs: 0 }).handle('강남구 시세', null, {});
-    check('② 두 번 시간 초과 → 다른 모델(sol)로 v2 성공', r.msgs && r.msgs[0].hy.v2 === 1 && F.seen.length === 3 && F.seen[2] === 'sol', F.seen); }
+    check('② 시간 초과 → 같은 모델로 또 기다리지 않고 다른 모델(sol)로 한 번 · v2 성공(기다림 최대 약 200초)', r.msgs && r.msgs[0].hy.v2 === 1 && F.seen.length === 2 && F.seen[1] === 'sol', F.seen); }
   { const F = mk([{ ok: false, why: 'rounds', tier: 'sol' }]);
     const r = await V2.create({ gw: F.gw, E: {}, TL: AT, legacy, retryMs: 0 }).handle('강남구 시세', null, {});
     check('③ 세 번 다 실패 → v1 답 없이 실패 안내 하나([다시 시도]) · 다른 모델은 luna · 시도 기록 3건', r.msgs && r.msgs.length === 1 && r.msgs[0].hy.fail === 1 && !/v1 답/.test(JSON.stringify(r.msgs)) && r.msgs[0].hy.quick && F.seen.length === 3 && F.seen[2] === 'luna' && r.trace.v2fail === 'rounds' && r.trace.v2try.length === 3, { seen: F.seen, tr: r.trace }); }
