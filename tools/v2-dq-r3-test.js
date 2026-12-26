@@ -19,4 +19,6 @@ t(d.quick.length === 1 && d.quick[0][1] === 'x', '도구 단추가 있으면 그
 const AV = require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'assistant-v2.js'), 'utf8');
 t(/AS\.dqFix\(msg\.hy\.t, t, results/.test(AV), 'v2 답 후처리에 연결');
 t(/14-6\. 대화 품질/.test(S.sysLines().join('\n')), '서버 지시문 14-6');
+t(/14-1-2\. 숫자 결합/.test(S.sysLines().join('\n')), '서버 지시문 14-1-2 숫자 결합');
+t(/14-6-1\. 대표값과 개별 거래[^\n]*예외적인 값[^\n]*이유/.test(S.sysLines().join('\n')), '서버 지시문 14-6-1 대표값과 다른 개별 거래는 성격·이유');
 console.log(`v2-dq-r3: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
