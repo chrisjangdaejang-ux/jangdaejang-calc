@@ -15,5 +15,8 @@ t(r2.ok && r2.value.rti_amt === 32000 && r2.value.upper === 32000 && r2.assume.s
 const r3 = AT.TOOLS.comm_loan.run({ price: 50000, tz: 'y' });
 t(r3.ok && r3.value.cap_amt === 20000, '토지거래허가구역 신규 40%');
 t(!AT.TOOLS.comm_loan.run({}).ok, '매매가 없으면 물음');
+/* 8회차 s072-1: 공장 10억 — kind factory 가 인자 실패(why args)로 빠지지 않고 공장으로 */
+{ const c = AT.checkCall ? AT.checkCall({ tool: 'comm_loan', args: { price: 100000, kind: 'factory' } }) : null; t(!c || c.ok !== false, "kind 'factory' 인자 통과", c);
+  const rf = AT.TOOLS.comm_loan.run({ price: 100000, kind: 'factory' }); t(rf.ok && rf.value.kind === 'factory' && /^공장 10억 원/.test(rf.value.head) && rf.value.cap_amt === 70000, '공장 10억 → 공장 담보대출 상한 70% 7억', rf); }
 console.log(`comm-loan: ${ok} ok, ${bad} fail`);
 if (bad) process.exit(1);
