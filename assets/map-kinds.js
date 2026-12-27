@@ -35,13 +35,29 @@
   /** 전월세 평형 칸 [평형, 전용, 3년 전세 수, 3년 월세 수, J, WD, WR] → rent-core 행 모양 */
   const rentU = (rb, dong, name, jibun) => [dong || '', name || '', rb[0], jibun || '', rb[1], rb[2], rb[3], rb[4], rb[5], rb[6], [], {}];
   /** 한 평형 전월세: rent-core summary 와 같은 값(최근 3개월 안) + 없으면 마지막 값(참고) → {band, area, nj, nw, j, wd, wr, jOld, wOld} */
+  /** 엔진 pmap/r 평형 9번째 칸(engine #567) = 신규 계약 기간 통계 {j: {n, a}, w: {n, a}} → 기간 SSOT(3개월 5건부터 3개월, 아니면 최근 1년)로 고른
+      {m, n, v(전세) | dep·mon(월세), from, to, few, ref(같은 기간 갱신 포함 값 — 참고)} | null — 전세·월세 대표값은 신규 계약 기준(메인 12/27, rep-core rentRep 과 같은 규칙) */
+  const RENT_MIN = 5;
+  function newPick(x, pr, deal) {
+    const o = x && x[deal]; if (!o || !Array.isArray(o.n) || !prOk(pr)) return null;
+    const at = (a, m) => deal === 'j' ? (m === 3 ? { n: +a[0] || 0, v: +a[1] || 0 } : { n: +a[2] || 0, v: +a[3] || 0 })
+      : (m === 3 ? { n: +a[0] || 0, dep: +a[1] || 0, mon: +a[2] || 0 } : { n: +a[3] || 0, dep: +a[4] || 0, mon: +a[5] || 0 });
+    const ok = q => q.n > 0 && (deal === 'j' ? q.v > 0 : q.mon > 0);
+    const q3 = at(o.n, 3), q12 = at(o.n, 12), m = ok(q3) && q3.n >= RENT_MIN ? 3 : ok(q12) ? 12 : 0; if (!m) return null;
+    const p = Object.assign(m === 3 ? q3 : q12, { m, from: m === 3 ? pr.f3 : pr.f12, to: pr.to });
+    p.few = p.n < RENT_MIN; p.ref = Array.isArray(o.a) ? at(o.a, m) : null;
+    return p;
+  }
   function rentOf(rb, meta, dong, name, jibun) {
     const u = rentU(rb, dong, name, jibun), t = R().series(u, meta);
-    const j = R().latest(t.j, t.months), wd = R().latest(t.wd, t.months), wr = R().latest(t.wr, t.months);
+    let j = R().latest(t.j, t.months), wd = R().latest(t.wd, t.months), wr = R().latest(t.wr, t.months);
+    const pr = meta && meta.pr, jn = rb[8] ? newPick(rb[8], pr, 'j') : null, wn = rb[8] ? newPick(rb[8], pr, 'w') : null;
+    if (jn) j = { v: jn.v, at: String(pr.to).slice(0, 6), nw: 1 };                                   // 신규 계약 칸이 있으면 대표값 = 신규 계약(칸 없으면 예전처럼)
+    if (wn) { wd = { v: wn.dep, at: String(pr.to).slice(0, 6), nw: 1 }; wr = { v: wn.mon, at: String(pr.to).slice(0, 6), nw: 1 }; }
     const ja = j ? null : lastAny(t.j, t.months), wda = wd && wr ? null : lastAny(t.wd, t.months), wra = wd && wr ? null : lastAny(t.wr, t.months);
     return { band: rb[0], area: rb[1], nj: rb[2] || 0, nw: rb[3] || 0, j, wd: wd && wr ? wd : null, wr: wd && wr ? wr : null,
       jOld: ja, wOld: wda && wra ? { dep: wda.v, rent: wra.v, at: wra.at > wda.at ? wra.at : wda.at } : null, u,
-      lastJ: Array.isArray(rb[7]) && rb[7][0] > 0 ? +rb[7][0] : 0, lastW: Array.isArray(rb[7]) && rb[7][1] > 0 ? +rb[7][1] : 0 };   // 엔진 8번째 칸(engine #546) = 평형별 전세·월세 마지막 계약일 — 없으면 0(화면은 예전 'YYYY.MM 기준')
+      lastJ: Array.isArray(rb[7]) && rb[7][0] > 0 ? +rb[7][0] : 0, lastW: Array.isArray(rb[7]) && rb[7][1] > 0 ? +rb[7][1] : 0, jn, wn };   // 엔진 8번째 칸(engine #546) = 평형별 전세·월세 마지막 계약일 — 없으면 0(화면은 예전 'YYYY.MM 기준')
   }
   /** 여러 평형 중 대표: 고른 거래에 최근 값이 있는 평형 → 전용 84㎡에 가까운 것 → 계약 많은 것 */
   function rentPick(list, deal) {
@@ -198,7 +214,7 @@
       매매 거래가 없는 단지(전세·월세만)는 좌표가 있으면 새 단지(d.ro = true, 매매 칸은 비움)로. → 더한 단지 수 */
   function mergeRent(s, j, sd, code, nm) {
     if (!s || !j || !Array.isArray(j.d)) return 0;
-    const meta = { m0: j.m0, to: j.to }; let n = 0;
+    const meta = { m0: j.m0, to: j.to, pr: prOk(j.pr) ? j.pr : null }; let n = 0;   // pr = 구 마지막 계약일 기준 기간(engine #567, 신규 계약 칸용)
     for (const r of j.d) {
       const key = [code, r[0], r[2], r[1]].join('|'); let d = s.byKey.get(key);
       if (!d) {
@@ -336,7 +352,7 @@
     return '';
   }
 
-  const API = { ymdS, oldD, KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseSale, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
+  const API = { ymdS, oldD, newPick, RENT_MIN, KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseSale, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
     rentRow, rentDeals, offiDeals, villaDeals, houseDeals, houseRentScope, dealsHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPK = API;
