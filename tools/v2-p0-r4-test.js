@@ -67,6 +67,9 @@ async function go(q, info, rounds, res, final) { const seen = [], bodies = []; l
     const g1 = LLM.numGuard('국토교통부 실거래 2023.12.24~2026.12.23에 21건이고 2026.07.12 계약은 2억 7,600만 원이에요.', [src], []);
     const g2 = LLM.numGuard('국토교통부 실거래 2026.11.30 계약 21건이에요.', [src], []);
     t(!g1.dropped.length && g2.dropped.length === 1, '숫자 검사: 기간 날짜 짝 근거 인정 · 없는 날짜는 뺌', [g1.dropped, g2.dropped]); }
+  /* 바로가기: 보증보험·깡통 이어 묻기는 전월세 주제 + 전세 안전 점검(x06 2턴) */
+  { const AV = require('../assets/asst-view.js'), sc = AV.shortcuts([{ tool: 'lease_calc', args: { calc: 'jeonse_safety', region: '미추홀구' }, r: { ok: true } }], '보증보험 들 수 있어?', { G, sggList, sidoList: IX.sido });
+    t(sc.some(l => l.href === 'jeonse/safety/') && sc.some(l => /^jeonse\/\?/.test(l.href)), "'보증보험 들 수 있어?' → 전세 안전 점검·전월세 시세 바로가기", sc); }
   /* 8회차 l133 LOCAL: 가격 판단 질문에 AI 가 다른 도구(building_price)를 먼저 부르면 화면이 price_check 를 사용자 말(종류·지역·면적·금액)로 보장 */
   { const x = await go('순천시 빌라 전용 50㎡ 2억 5천에 나왔는데 적당한 가격이야?', {}, [[['nonres_rank', { region: '순천시', kind: 'villa' }]]], c => c.tool === 'price_check' ? { ok: true, value: { head: '이 매물 2억 5,000만 원은 순천시 같은 종류 최근 3개월 가운데값보다 높은 편이에요' } } : { ok: true, value: { head: '건물 시세' } });
     const pc = x.seen.find(s0 => s0[0] === 'price_check'), o = x.outs.find(z => z.value && z.value.price_ref);
@@ -74,9 +77,6 @@ async function go(q, info, rounds, res, final) { const seen = [], bodies = []; l
     t(o && /높은 편/.test(o.value.price_ref.head), '다른 도구 결과에 price_ref(결론 첫 문장)', x.outs);
     const y = await go('순천시 빌라 시세 알려줘', {}, [[['area_trades', { region: '순천시', kind: 'villa' }]]], () => ({ ok: true, value: { head: 'h' } }));
     t(!y.seen.some(s0 => s0[0] === 'price_check'), '가격 판단이 아닌 시세 질문에는 부르지 않음', y.seen); }
-  /* 바로가기: 보증보험·깡통 이어 묻기는 전월세 주제 + 전세 안전 점검(x06 2턴) */
-  { const AV = require('../assets/asst-view.js'), sc = AV.shortcuts([{ tool: 'lease_calc', args: { calc: 'jeonse_safety', region: '미추홀구' }, r: { ok: true } }], '보증보험 들 수 있어?', { G, sggList, sidoList: IX.sido });
-    t(sc.some(l => l.href === 'jeonse/safety/') && sc.some(l => /^jeonse\/\?/.test(l.href)), "'보증보험 들 수 있어?' → 전세 안전 점검·전월세 시세 바로가기", sc); }
   /* 매물 가격 판단: 건물을 특정 못 하면(why:args·notfound·need) 같은 지역·같은 종류 실거래 가운데값과 견줌(4회차 s083·s001·s120) */
   { const res = c => c.tool === 'price_check' ? { ok: false, why: 'args' } : c.tool === 'area_trades' ? { ok: true, value: { head: '영통구 · 단독·다가구', rows: ['최근 3개월 2026.09.25~12.24 · 12건'] }, asOf: '최근 3개월 2026.09.25~2026.12.24 계약', tradeTables: [{ cap: '기간별', head: ['기간(계약일)', '거래 수', '거래가 중간값', '대지면적 3.3㎡당 중간값'], rows: [['최근 3개월\n2026.09.25~12.24', '12건']], months: [3, 1, 6, 12] }, { cap: '최근 계약', rows: [], sum: { n: 12, mn: 12, med: 50000, umed: 0 } }] } : { ok: true, value: {} };
     const x = await go('수원시 영통구 단독주택 사 억에 나왔는데 싼 거야?', {}, [[['price_check', { kind: 'house', region: '수원시 영통구', price: 40000 }]]], res, '이 매물 4억 원은 가운데값 5억 원(12건)보다 20% 낮아요.');
