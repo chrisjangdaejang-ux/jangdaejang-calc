@@ -602,7 +602,7 @@
           let r2 = null; if (ak) { try { r2 = await T.run({ id: 'v2pc', tool: 'area_trades', args: Object.assign({ kind: ak, deal: 'sale', region: args.region }, args.dong && args.dong !== args.region ? { dong: args.dong } : {}) }, EV); } catch (e) { r2 = null; } }
           const G0t = r2 && r2.ok && Array.isArray(r2.tradeTables) ? r2.tradeTables : [], tb = G0t.find(g => g && g.sum), st = G0t.find(g => g && Array.isArray(g.months));
           if (tb && tb.sum && (tb.sum.med > 0 || tb.sum.umed > 0)) {
-            const S0 = tb.sum, pr = +args.price, ar = +args.area > 0 ? +args.area : 0, useU = ar > 0 && S0.umed > 0, mine = useU ? Math.round(pr * 3.3058 / ar) : pr, med = useU ? Math.round(S0.umed) : Math.round(S0.med);
+            const S0 = tb.sum, pr = +args.price, ar = +args.area > 0 ? +args.area : 0, useU = ar > 0 && S0.umed > 0, mine = useU ? Math.round(pr * ((root.JDJ_REP && root.JDJ_REP.PY) || 400 / 121) / ar) : pr, med = useU ? Math.round(S0.umed) : Math.round(S0.med);
             const pct = med > 0 ? Math.round((mine / med - 1) * 1000) / 10 : null, word = pct == null ? '' : pct >= 5 ? '높아요' : pct <= -5 ? '낮아요' : '비슷해요';
             const per = r2.asOf || (st && st.rows && st.rows[0] ? String(st.rows[0][0]).replace(/\n/, ' ') : '');
             const basisK = useU ? (st && st.head && st.head[3] ? String(st.head[3]).replace(/\s*중간값.*$/, '') : '3.3㎡당') : '거래가';
