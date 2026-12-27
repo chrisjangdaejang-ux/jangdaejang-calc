@@ -178,8 +178,10 @@
   };
   /** 도구 결과 → 사실 묶음([] 이면 사실표 없음) */
   function factsOf(tool, r) {
-    const f = BUILD[tool]; if (!f || !r || (!r.ok && !(r.value && Array.isArray(r.value.cases)))) return [];   // 되묻기(need)에 붙인 경우별 계산(cases)도 묶음
-    let out = []; try { out = f(r) || []; } catch (e) { out = []; }
+    const f = BUILD[tool], rp0 = r && r.ok && r.value && r.value.region_rep && Array.isArray(r.value.region_rep.facts); if ((!f && !rp0) || !r || (!r.ok && !(r.value && Array.isArray(r.value.cases)))) return [];   // 되묻기(need)에 붙인 경우별 계산(cases)도 묶음
+    let out = []; try { out = f ? f(r) || [] : []; } catch (e) { out = []; }
+    /* 지역 대표값(assistant-v2 region_rep.facts — 순위·흐름 결과에 붙인 같은 지역·종류 맨 위 기간 줄): 그 결과의 묶음 앞에(8회차 c0-1) */
+    const rp = r && r.value && r.value.region_rep; if (rp && Array.isArray(rp.facts)) out = rp.facts.filter(x => x && x.t && x.v).concat(out);
     /* 기간 끝 날에 해 붙이기(P0 s041 12/27 — region_lease '2026.08.24~11.23 계약'이 그대로 답에 들어가 기준일 2026.11.23 을 못 읽음 · 대표 규칙: 기간은 실제 날짜) */
     const yr = x => S(x).replace(/(\d{4})\.(\d{2})\.(\d{2})\s*~\s*(\d{2})\.(\d{2})(?!\d)/g, (m, y, a1, b1, c1, d1) => `${y}.${a1}.${b1}~${+(c1 + d1) < +(a1 + b1) ? +y + 1 : y}.${c1}.${d1}`);
     return out.filter(x => x && x.t && x.v).slice(0, 24).map(x => Object.assign({}, x, { s: yr(x.s), t: yr(x.t) }));
