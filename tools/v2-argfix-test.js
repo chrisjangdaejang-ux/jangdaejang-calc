@@ -53,5 +53,9 @@ const E = { T, ADJ, today: '2026-12-26' }, base = { kind: 'land', acqp: 20000, s
     t(G.spokenFix('성북동 10억이야 빌라').text === '성북동 10억 이하 빌라' && G.spokenFix('이 집 3억이야 맞아?').text === '이 집 3억이야 맞아?' && G.spokenFix('강남 5억 5천이야 아파트').text === '강남 5억 5천 이하 아파트', "받아쓰기 '억이야+종류' → '억 이하'(종류 말이 뒤에 올 때만)");
     const cd = AV.condOf([{ tool: 'nonres_rank', args: { kind: 'villa', region: '성북구', dong: '성북동', price_max: 100000 } }], { t: '성북동 10억 이하 빌라', E: {} });
     t(cd && cd.sum.some(x => /성북구 성북동/.test(x)) && cd.sum.some(x => /10억 원 이하/.test(x)), "'이렇게 이해했어요'에 동까지·예산", cd && cd.sum); }
+  /* 7회차 qb09-2: 계산기가 사용자가 말하지 않은 3.3㎡당 값으로 나눈 결과는 쓰지 않음 */
+  { const T0 = AT.TOOLS.calc_card.run; AT.TOOLS.calc_card.run = async () => ({ ok: true, value: { head: '12억 원 ÷ 3.3㎡당 6억 7,000만 원 = 약 1.8평(약 5.9㎡)', calc: 'math' } });
+    const G = fakeGw([['calc_card', { q: '6억 7,000만 원 ÷ 연면적 385.1㎡ 3.3㎡당' }]]); await V2.create({ gw: G.gw, E, TL: AT }).handle('연면적 3.3㎡당 기준', null, { turns: [{ r: 'u', t: '비전동 통건물 매매 12억 이하 최근 2년' }, { r: 'b', t: '목록' }] });
+    AT.TOOLS.calc_card.run = T0; const o = G.out()[0]; t(o && !o.ok && o.why === 'use_tool', '말하지 않은 3.3㎡당 값으로 나눈 계산기 결과는 막음', o); }
   console.log(`v2-argfix: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();
