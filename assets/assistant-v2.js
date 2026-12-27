@@ -214,6 +214,7 @@
     /* 이름 없는 건물(지번 이름)은 다음 턴 자료에서 지번이 가려지므로 '지번건물N' 표로 넘기고 지번은 이 화면에만 — lot_lookup 이 그 표를 받으면 화면이 원래 지번으로 바꿔 조회(운영 시험 JB-5#2) */
     const LOTREF = {}; let lotK = 0;
     const lotTok = it => { const k = Object.keys(LOTREF).find(t => LOTREF[t].jibun === it.name && LOTREF[t].dong === it.dong); if (k) return k; if (lotK >= 60) return ''; const t = '지번건물' + (++lotK); LOTREF[t] = { jibun: String(it.name), dong: String(it.dong || ''), code: /^\d{5}$/.test(String(it.code || '')) ? String(it.code) : '' }; return t; };
+    let LASTRANK = [];   // 직전 답의 순위 줄(nonres_rank·region_rank — 지번 가림) — '그중' 이어 묻기 후보
     let LASTC = [];   // 가장 최근 후보 찾기 결과의 후보 순서(후보 전부 계산 — closing_costs all)
     const candPut = results => (results || []).forEach(x => { if (!x || x.tool !== 'budget_search' || !x.r || !x.r.value || !Array.isArray(x.r.value.items)) return; LASTC = x.r.value.items.filter(it => it && typeof it.apt === 'string' && +it.price > 0).map(it => it.apt.trim());
       x.r.value.items.forEach(it => { if (!it || typeof it.apt !== 'string' || !(+it.price > 0)) return; const k = it.apt.trim(); const prev = CANDS.get(k);
@@ -327,8 +328,9 @@
       const G0 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null); if (!G0) return null;
       const fx = x => (G0.spokenFix ? G0.spokenFix(String(x || '')).text : String(x || ''));
       /* ③ */
-      if (/^(budget_search|region_rank|nonres_rank)$/.test(name) && /(그\s*중|그중에|거기서|이\s*중|위\s*후보|목록에서|후보\s*중)/.test(String(t || '')) && CANDS.size) {
-        return { ok: false, why: 'use_cands', value: { msg: '사용자는 직전 후보 목록 안에서 묻고 있어요 — 새로 검색하지 말고 아래 후보(도구 값) 안에서 고르거나 정렬해 답하세요', cands: candLine() } }; }
+      if (/^(budget_search|region_rank|nonres_rank)$/.test(name) && /(그\s*중|그중에|거기서|이\s*중|위\s*후보|목록에서|후보\s*중)/.test(String(t || '')) && (CANDS.size || LASTRANK.length)) {
+        /* 순위 목록 뒤 '그중'(4회차 r1-3 '광주 2억 이하 오피스텔' 목록 뒤 '그중에 제일 싼 곳' — 낮은 순으로 새로 찾아 목록 밖 제일오피스텔): 직전 순위 줄도 후보로 */
+        return { ok: false, why: 'use_cands', value: { msg: '사용자는 직전 후보 목록 안에서 묻고 있어요 — 새로 검색하지 말고 아래 후보(도구 값) 안에서 고르거나 정렬해 답하세요', cands: [CANDS.size ? candLine() : '', LASTRANK.length ? '직전 순위 목록(도구 값 — 이 안에서만): ' + LASTRANK.join(' | ') : ''].filter(Boolean).join('\n') } }; }
       /* 면적 이하·이상(#333 HOLD 구미 '전용 30㎡ 이하'): AI 가 area(±10%)로 넣으면 사용자 말대로 area_max·area_min 으로 */
       if (args.area != null && T.TOOLS[name] && T.TOOLS[name].args && T.TOOLS[name].args.area_max) { const sa = uSents.find(x => /\d+(?:\.\d+)?\s*(㎡|m2|제곱|평)/.test(x));
         if (sa) { const m = /(\d+(?:\.\d+)?)\s*(㎡|m2|제곱미터|제곱|평)\s*(이하|이내|미만|까지|아래|안쪽|이상|넘|초과|부터)/.exec(sa); if (m) { const v = Math.round(m[2] === '평' ? +m[1] * 3.3058 : +m[1]); if (/(이상|넘|초과|부터)/.test(m[3])) args.area_min = v; else args.area_max = v; delete args.area; } } }
@@ -711,6 +713,9 @@
         if (rg) talkRegion = rg.replace(/\d+\s*-\s*\d+|\d+\s*(번지|호)/g, '○').slice(0, 40);
         /* 직전 두 답의 자료 + 대화 지역(20턴 대화에서 앞 지역을 잃던 것 — 4차 M3-L20-2 '오피스텔은?') */
         candPut(results);
+        { const rk = (results || []).filter(x => x && x.r && x.r.ok && /^(nonres_rank|region_rank)$/.test(x.tool) && x.r.value && Array.isArray(x.r.value.rows) && x.r.value.rows.length).pop();
+          if (rk) LASTRANK = rk.r.value.rows.slice(0, 10).map(l => mask(String(l)).replace(/(산\s*)?\d+\s*-\s*\d+|(산\s*)?\d+\s*(번지|호)|\d{3,4}\s*호/g, '○').replace(/\s*—\s*(현황|확인할 점):[^\n]*$/, '').slice(0, 160));
+          else if ((results || []).some(x => x && x.tool === 'budget_search' && x.r && x.r.ok)) LASTRANK = []; }
         last = { key: keyOf(body).slice(0, 40), ctx: [talkRegion ? `대화 지역(가장 최근 도구 지역): ${talkRegion}` : '', candLine(), c0, last && last.ctx0 ? '[그 전 답] ' + last.ctx0 : ''].filter(Boolean).join('\n').slice(0, 2400), ctx0: c0.slice(0, 700) }; }
       const msg = { who: 'bot', hy: { kind: 'ai', v2: 1, t: body, links, asOf, src: src.slice(0, 4), tools: results.map(x => x && x.tool).filter(Boolean).slice(0, 12) } };
       await views(msg, results, t, Object.assign({}, EV, { lastU: uAll.length ? uAll[uAll.length - 1] : '', lastB: (turns.filter(x => x.r === 'b').pop() || {}).t || '' })).catch(() => null);
