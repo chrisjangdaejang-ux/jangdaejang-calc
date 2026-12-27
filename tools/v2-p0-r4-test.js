@@ -84,6 +84,8 @@ async function go(q, info, rounds, res, final) { const seen = [], bodies = []; l
     o = x.outs.find(z => z.value && z.value.recent_n); t(o && /최근 3개월 2026\.09\.20~12\.19 · 34건/.test(o.value.recent_n.line), '거래량 질문: 최근 3개월 거래 수(실제 날짜) 함께', x.outs);
     x = await go('대구 수성구 아파트 최근 6개월 거래량', {}, [[['trade_volume', { kind: 'apt', region: '대구 수성구', months: 6 }]]], c => c.tool === 'area_trades' ? AT0 : { ok: true, value: { now: 321 } });
     t(!x.outs.some(z => z.value && z.value.recent_n), '기간을 말했으면 붙이지 않음', x.outs); }
+  { const x = await go('대구 수성구 아파트 거래량 요즘 어때?', {}, [[['trade_volume', { kind: 'apt', region: '대구 수성구', months: 1 }]]], () => ({ ok: true, value: { now: 881 } }));
+    const c0 = x.seen.find(s0 => s0[0] === 'trade_volume'); t(c0 && c0[1].months == null, "거래량: 기간을 말하지 않으면 AI 의 months 를 빼서 기본(신고 끝난 최근 3개월)으로(s020)", x.seen); }
   /* 서버 지시문(답 구성 14-1-2·14-6)에도 같은 규칙 */
   { const GS = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8'); t(/한 답에서 같은 기간은 한 표기/.test(GS) && /순위·목록 답의 첫 문단에는 그 결과의 핵심 숫자 2개 이상/.test(GS), '서버 지시문에 기간 하나·순위 첫 문단 규칙'); }
   console.log(`v2-p0-r4: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
