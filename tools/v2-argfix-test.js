@@ -92,6 +92,10 @@ const E = { T, ADJ, today: '2026-12-26' }, base = { kind: 'land', acqp: 20000, s
     const n0 = sent.length; await A.handle('연면적 3.3㎡당 기준', null, { turns: h0.concat([{ r: 'b', t: b1 }]) });
     const outs = sent.slice(n0).flatMap(b => (b.items || []).filter(i => i.type === 'function_call_output').map(i => JSON.parse(i.output))), o = outs.find(x => x && x.value && x.value.reorder);
     t(o && o.value.reorder.by === '연면적 3.3㎡당' && o.value.reorder.lowest === '5위 317만 원' && o.value.reorder.highest === '1위 1,377만 원' && /^5위 평택시 비전동 연면적 3\.3㎡당 317만 원$/.test(o.value.reorder.low_to_high[0]), "'연면적 3.3㎡당 기준' → 화면이 직전 줄을 정렬(가장 낮은 5위 317만 원)", outs);
+    SEQ.push([['nonres_rank', { kind: 'building', region: '평택시', dong: '비전동', metric: 'pp' }]], null); const n1 = sent.length;
+    await A.handle('연면적 3.3㎡당 기준', null, { turns: h0.concat([{ r: 'b', t: b1 }]) });
+    const o2 = sent.slice(n1).flatMap(b => (b.items || []).filter(i => i.type === 'function_call_output').map(i => JSON.parse(i.output))).find(x => x && x.value && x.value.reorder);
+    t(o2 && o2.value.reorder.highest === '1위 1,377만 원' && o2.value.reorder.lowest === '5위 317만 원', '순위 도구를 다시 불러도 물은 기준(연면적)으로 정렬해 붙임', o2);
     AT.TOOLS.nonres_rank.run = NR0; AT.TOOLS.calc_card.run = CC0; }
   console.log(`v2-argfix: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();

@@ -288,7 +288,7 @@
       const parts = [place ? `지역 ${SAFE(place)}` : '', kind ? `종류 ${TYPE_KO[kind] || kind}` : ''].concat(order.map(k => `${COND_KO[k]} ${wonK(got[k])}`)).filter(Boolean);
       const jr = got.price > 0 && got.dep > 0 && got.dep <= got.price * 2 ? Math.round(got.dep / got.price * 1000) / 10 : null;
       return `사용자가 이 대화에서 말한 조건(가장 최근 값): ${parts.join(' · ')}${jr != null ? ` · 보증금 ÷ 매매가 ${jr}%` : ''}\n` +
-        '이어 묻는 말이면 이 조건(지역·종류·금액)을 그대로 이어 쓰고 첫 문장에 밝힌 뒤, 이 값으로 판단할 수 있는 기준(예: 전세보증 가입은 보증금이 주택가격의 90% 이하 · 깡통전세 신호 전세가율 90% 이상 · 대출 비율 상한)과 비교한 결론부터 말해요. 결론을 바꿀 수 있는 확인 사항(공시가격·선순위 채권 등)은 결론 뒤에. "추가 확인이 필요해요"만으로 끝내지 않아요. 합계·차액·나눗셈(예산 ÷ 3.3㎡당 = 평수, 매매가 + 취득세)은 직접 셈하지 말고 calc_card 식으로, 3.3㎡당 값은 앞 답의 대표값(가운데값 — 기간·건수와 함께)을 쓰고 가장 비싼·싼 개별 값으로 하지 않아요(필요하면 범위로). 새 주제면 이 조건을 끌고 오지 않아요';
+        '이어 묻는 말이면 이 조건(지역·종류·금액)을 그대로 이어 쓰고 첫 문장에 밝힌 뒤, 이 값으로 판단할 수 있는 기준(예: 전세보증 가입은 보증금이 주택가격의 90% 이하 · 깡통전세 신호 전세가율 90% 이상 · 대출 비율 상한)과 비교한 결론부터 말해요. 결론을 바꿀 수 있는 확인 사항(공시가격·선순위 채권 등)은 결론 뒤에. "추가 확인이 필요해요"만으로 끝내지 않아요. 합계·차액·나눗셈(예산 ÷ 3.3㎡당 = 평수, 매매가 + 취득세)은 직접 셈하지 말고 calc_card 식으로, 3.3㎡당 값은 앞 답의 대표값(가운데값 — 기간·건수와 함께)을 쓰고 가장 비싼·싼 개별 값으로 하지 않아요(필요하면 범위로). 계산식·공식만 물어도 직전 답 자료에 쓸 숫자가 있으면 그 숫자(기간·출처와 함께)를 넣은 예시 한 줄을 붙여요(8회차 qb05-4). 새 주제면 이 조건을 끌고 오지 않아요';
     }
     /** 질문 목적(한 곳에서 판정 — 대표 12/26 공통 규칙 4): 'invest' 투자·갭·임대·수익 · 'live' 실거주·직접 살·내 집 · '' 모름(가장 최근 말부터) */
     function purposeOf(uSents) { for (const x of uSents || []) { const s0 = String(x || ''); if (/(투자|갭|임대\s*(놓|줄|수익)|수익률|세\s*놓|월세\s*받)/.test(s0)) return 'invest'; if (/(실거주|직접\s*살|들어가\s*살|내\s*집\s*마련|우리\s*가족|이사\s*갈)/.test(s0)) return 'live'; } return ''; }
@@ -723,6 +723,8 @@
             const pct = Math.round(+dep.v / +sale.v * 1000) / 10;
             r.value.user_case = { sale: +sale.v, dep: +dep.v, ratio_pct: pct, say: `말씀하신 매매가 ${sale.s} · 전세보증금 ${dep.s} → 전세가율 ${pct}%${pct >= 90 ? ' — 위험 신호(90% 이상)' : pct >= 80 ? ' — 주의(80% 이상)' : ''}`, use: '그 집 전세가율(user_case.say)을 답 첫 문장에 그대로 쓰고, 지역 통계는 비교 기준으로만', safety: x && x.ok ? x.value : undefined };
             if (x) used.push({ tool: 'lease_calc', args: { calc: 'jeonse_safety', dep: +dep.v, kb: +sale.v }, r: x }); } } }
+        /* 순위 결과를 다른 기준으로 다시 부른 경우도(8회차 LOCAL qb09-2 — '연면적 3.3㎡당 기준'에 nonres_rank(pp, 대지 기준 정렬)를 다시 불러 '연면적 가장 높은 1,113만 원'(실제 1,377만 원)): 이 결과 줄을 물은 기준으로 정렬해 붙임 */
+        if (r && r.ok && r.value && /^(nonres_rank|region_rank)$/.test(name) && Array.isArray(r.value.rows) && uSents.length > 1) { const ro = reorder(t, '줄(도구 값): ' + r.value.rows.map(l => String(l).replace(/\n/g, ' ')).join(' | ')); if (ro) r.value.reorder = ro.reorder; }
         used.push({ tool: name, args, r }); return r;
       };
       /* 같은 턴 같은 호출은 한 번만(대표 12/27 개발 순서 1 · P0 qa1007·x06 — AI 가 같은 도구를 같은 인자로 2~3번 불러 왕복·비용만 늘던 것): 도구 이름 + 인자(키 순서 무관)가 같으면
