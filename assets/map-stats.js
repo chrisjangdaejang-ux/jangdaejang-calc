@@ -138,6 +138,8 @@
   const ymKo = ym => /^\d{6}$/.test(String(ym)) ? `${String(ym).slice(0, 4)}년 ${+String(ym).slice(4)}월` : '';
   const stKey = n => String(n || '').replace(/\([^)]*\)/g, '').replace(/역$/, '').trim();
   const airV = (x, g, f) => f ? `미확인(${f})` : x == null ? '미확인' : `${Math.round(x)}㎍/㎥${g ? ' ' + g : ''}`;
+  /** 측정 시각 표기(near-core airTime — '24:00' → 다음 날 '00:00') */
+  const airT = t => { const N = (typeof root !== 'undefined' && root && root.JDJ_NEAR) || (typeof require === 'function' ? (() => { try { return require('./near-core.js'); } catch (e) { return null; } })() : null); return N && N.airTime ? N.airTime(t) : String(t || ''); };
   function airPts(A) {
     const out = []; let miss = 0;
     (A.s || []).forEach((r, i) => {
@@ -148,11 +150,11 @@
         main: ok ? `${Math.round(r[7])}㎍/㎥` : '미확인', sub: ok ? g10 : (r[11] || '값 없음'), v: ok ? +r[7] : null, color: ok && AIR_COL[g10] ? AIR_COL[g10] : '#8B95A1', lvl: AIR_GRADES.indexOf(g10),
         nums: [{ k: '미세먼지(PM10)', v: airV(r[7], r[9], r[11]), s: r[13] != null ? `24시간 이동 ${Math.round(r[13])}㎍/㎥` : '' },
           { k: '초미세먼지(PM2.5)', v: airV(r[8], r[10], r[12]), s: r[14] != null ? `24시간 이동 ${Math.round(r[14])}㎍/㎥` : '' },
-          { k: '측정 시각', v: String(r[6] || ''), s: (r[5] || '') + (r[4] === 'n' ? ' · 측정소 위치 추정(이름으로 어림)' : '') }] });
+          { k: '측정 시각', v: airT(r[6]), s: (r[5] || '') + (r[4] === 'n' ? ' · 측정소 위치 추정(이름으로 어림)' : '') }] });
     });
     const at = String(A.at || '');
     return { id: 'air', at, pts: out, miss,
-      asOf: `측정 시각 ${at}`, src: [{ t: `${A.src || '한국환경공단 에어코리아 대기오염정보'} · ${(A.kogl && A.kogl.name) || '공공누리 제3유형(출처표시·변경금지)'}`, url: A.url || '' }],
+      asOf: `측정 시각 ${airT(at)}`, src: [{ t: `${A.src || '한국환경공단 에어코리아 대기오염정보'} · ${(A.kogl && A.kogl.name) || '공공누리 제3유형(출처표시·변경금지)'}`, url: A.url || '' }],
       note: '측정값은 한국환경공단의 확정 전 자료라 나중에 바뀔 수 있어요.' + (miss ? ` 위치를 확인하지 못한 측정소 ${miss}곳은 지도에 찍지 않았어요.` : '') + (out.some(p => p.est) ? ' 위치 옆 ‘추정’은 측정소 이름으로 어림한 위치예요.' : '') };
   }
   function ridePts(R, P) {
