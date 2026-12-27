@@ -1,4 +1,4 @@
-const assert = require('assert'); const { plan } = require('./owner-shown-check.js');
+const assert = require('assert'); const { plan, verdict } = require('./owner-shown-check.js');
 const M = 60000, T = 1e12, d = '2026-12-11', om = { v: 2, send: true, date: d, id: 'owner-20261211-v2', sha256: 'b' };
 const st = l => ({ ok: true, ledger: l }); let n = 0; const t = (c, ok) => { assert.strictEqual(c.ok, ok, c.why); n++; };
 t(plan(om, null, d, T, 600, T), false);                                         // 서버 확인 실패
@@ -38,3 +38,20 @@ console.log('owner-shown-check ' + n + '/' + n);
     { ok: true, own: 2, noKey: 0, items: [{ id: 'abcdef0123456789abcdef0123456789', e: 'https://fcm.googleapis.com/fcm/send/SECRET', p: 'PKEY', a: 'AKEY' }] }, '2026-12-20');
   assert.strictEqual(L.length, 3); assert.ok(/08:30 owner-20261220-v1 accepted/.test(L[0]) && /sent:cf 1\/2/.test(L[1]) && /abcdef@fcm\.googleapis\.com/.test(L[2]), L.join('|'));
   assert.ok(!/SECRET|PKEY|AKEY|0123456789/.test(L.join('|'))); n++; }
+{ /* 12/27 원고 부재 ↔ 표시 실패 구분(engine #132 8112644443 규칙 5) */
+  const K = Date.parse('2026-12-11T00:10:00Z'), hold = { mid: 'premsg', at: Date.parse('2026-12-10T21:40:00Z'), result: 'hold:06:40 점검: 오늘 대표 원고(owner-msg.json)가 없거나 검사에 걸림(date)' };
+  const pn = plan(null, st([]), d, K, 9 * 60 + 10, 0);
+  assert.strictEqual(pn.ok, false); assert.strictEqual(pn.kind, 'no_msg'); n++;
+  let v = verdict(pn, { ok: true, ledger: [], log: [hold] }, d);
+  assert.strictEqual(v.code, 0, v.why); assert.ok(/원고 부재/.test(v.label) && /06:40/.test(v.why), v.why); n++;   // 서버가 보류를 기록 → 표시 실패로 세지 않음
+  v = verdict(pn, { ok: true, ledger: [], log: [] }, d);
+  assert.strictEqual(v.code, 1, v.why); assert.ok(/점검 기록도 없음/.test(v.why)); n++;   // 서버 점검 기록조차 없으면 서버 문제 → 실패
+  v = verdict(pn, { ok: true, ledger: [], log: [{ ...hold, at: Date.parse('2026-12-09T21:40:00Z') }] }, d);
+  assert.strictEqual(v.code, 1); n++;   // 어제 보류 기록은 오늘 것으로 안 침
+  v = verdict(pn, { ok: true, ledger: [], log: [{ ...hold, result: 'gate:ok' }] }, d);
+  assert.strictEqual(v.code, 1); n++;   // 보류가 아닌 기록은 안 침
+  const pf = plan(null, null, d, K, 600, 0); v = verdict(pf, null, d);
+  assert.strictEqual(v.code, 1); assert.strictEqual(v.label, '표시 실패'); n++;   // 서버 상태 확인 실패는 그대로 실패
+  const ps = plan(om, st([]), d, T, 600, T - 40 * M); v = verdict(ps, { ok: true, ledger: [], log: [hold] }, d);
+  assert.strictEqual(v.code, 1); n++;   // 원고가 있는데 발송 기록 없음 → 보류 기록이 있어도 실패
+  assert.strictEqual(verdict({ ok: true, why: 'x' }, null, d).code, 0); n++; console.log('owner-shown-check 원고 부재 구분 8/8'); }
