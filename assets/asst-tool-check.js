@@ -77,7 +77,7 @@
   const LD_ = E => (E && E.LD) || root.JDJ_LAND || req('./land-core.js');
   const CB_ = E => (E && E.CBLD) || root.JDJ_CBLD || req('./comm-bldg.js');
   const ADT_ = E => (E && E.ADT) || root.JDJ_ADATA || req('./asst-data-tools.js');
-  const UPY = 3.3058, pyOf = a => Math.round(a / UPY * 10) / 10;   // 3.3㎡당(대표 12/26 13:03 — assets/unit-py.js 와 같은 계산)
+  const UPY = 400 / 121, pyOf = a => Math.round(a / UPY * 10) / 10;   // 3.3㎡당(대표 12/26 13:03 — assets/unit-py.js 와 같은 계산)
   const wonPy = w => { const v = w * UPY; return v >= 1e4 ? won(Math.round(v / 1e4)) : `${(Math.round(v / 100) * 100).toLocaleString('ko-KR')}원`; };
   const ymL = ym => { ym = String(ym || ''); return ym.length >= 6 ? `${ym.slice(0, 4)}.${ym.slice(4, 6)}` : ''; };
   const nz = t => String(t || '').replace(/\s|아파트|오피스텔|빌라|\(.*?\)/g, '').toLowerCase();

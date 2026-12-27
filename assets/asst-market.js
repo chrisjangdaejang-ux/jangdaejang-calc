@@ -410,12 +410,12 @@
     if (deal === 'sale') {
       head = `${where} 아파트 ${scope}매매는 ${pick.lab} 거래 중간값 ${won(s.med)}이에요`;
       nums = [{ k: `${pick.lab} 중간값`, v: won(s.med), s: `${TL.dateKo(pick.fr)}~${TL.dateKo(to)} 계약 ${cntS}` }];
-      if (s.umed) nums.push({ k: '전용 3.3㎡당 중간값', v: won(s.umed), s: '거래가 × 3.3058 ÷ 전용면적' });
+      if (s.umed) nums.push({ k: '전용 3.3㎡당 중간값', v: won(s.umed), s: '거래가 × 3.305785 ÷ 전용면적' });
       if (s.smed) nums.push({ k: '평형(공급) 기준 3.3㎡당', v: won(s.smed), s: `공급면적 확인 ${s.sn}건` });
     } else if (deal === 'jeonse') {
       head = budget ? `${where}에서 아파트 ${scope}전세로 들어가려면 ${pick.lab} 계약 중간값 ${wonR(s.jmed)} 정도예요` : `${where} 아파트 ${scope}전세는 ${pick.lab} 계약 중간값 ${wonR(s.jmed)}이에요`;
       nums = [{ k: `${pick.lab} 전세 중간값`, v: wonR(s.jmed), s: `${TL.dateKo(pick.fr)}~${TL.dateKo(to)} 계약 ${cntS}` }];
-      const u = med2(pick.R.map(r => r.area > 0 ? r.dep * 3.305785 / r.area : 0)); if (u) nums.push({ k: '전용 3.3㎡당 전세 중간값', v: won(u), s: '보증금 × 3.3058 ÷ 전용면적' });
+      const u = med2(pick.R.map(r => r.area > 0 ? r.dep * 3.305785 / r.area : 0)); if (u) nums.push({ k: '전용 3.3㎡당 전세 중간값', v: won(u), s: '보증금 × 3.305785 ÷ 전용면적' });
     } else {
       head = `${where} 아파트 ${scope}월세는 ${pick.lab} 계약 중간값 보증금 ${wonR(s.wdep)}에 월 ${Math.round(s.wmon || 0)}만 원이에요`;
       nums = [{ k: '보증금 중간값', v: wonR(s.wdep), s: `${TL.dateKo(pick.fr)}~${TL.dateKo(to)} 계약 ${cntS}` }, { k: '월세 중간값', v: `${Math.round(s.wmon || 0)}만 원`, s: pick.lab }];

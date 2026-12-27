@@ -8,7 +8,8 @@ let ok = 0, bad = 0; const t = (c, m) => { if (c) ok++; else { bad++; console.lo
 const OLD = /3\.3058(?![0-9])/;
 const NEW = ['assets/bldmap-core.js', 'assets/map-bld.js', 'assets/comm-bldg.js', 'assets/comm-core.js', 'assets/presale-core.js', 'assets/danji-report-core.js',
   'assets/unit-py.js', 'assets/tswitch-core.js', 'assets/villa-view.js', 'assets/kcost-view.js', 'assets/region-stats-core.js', 'assets/villa-core.js', 
-  'assets/trade-list.js', 'assets/land-core.js', 'assets/prop-core.js', 'assets/site-facts.js', 'assets/zone-ord.js', 'assets/volume-core.js'];
+  'assets/trade-list.js', 'assets/land-core.js', 'assets/prop-core.js', 'assets/site-facts.js', 'assets/zone-ord.js', 'assets/volume-core.js',
+  /* AI 파일(AI 담당 12/27) — 거래 금액·면적으로 3.3㎡당을 새로 계산하는 곳 */ 'assets/asst-budget-search.js', 'assets/asst-market.js', 'assets/asst-tool-comm.js', 'assets/asst-tool-check.js', 'assets/asst-kind.js'];
 for (const f of NEW) t(!OLD.test(A(f)), `① 새로 계산하는 파일에 3.3058 이 남음: ${f}`);
 const REV = [['assets/mine-core.js', /const PY = 3\.3058;/], ['assets/rec-core.js', /const PY = 3\.3058;/], ['assets/cy-plan.js', /const PY = 3\.3058,/], ['assets/check-core.js', /var PY = 3\.3058;/], ['assets/leads-core.js', /m2 \/ 3\.3058/], ['assets/guide-core.js', /const PY_M2 = 3\.3058;/], ['assets/guide-core.js', /ppy \* area \/ 3\.3058 \/ 100/],
   ['map/index.html', /u\[6\] \|\| \[\]\)\.map\(v => v > 0 \? Math\.round\(v \* \(\+u\[4\] \|\| 0\) \/ 3\.3058\)/], ['assets/price-sheet.js', /÷ 3\.3058\(같은 면적이면/]];

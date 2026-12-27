@@ -139,7 +139,7 @@
        land/{구}.json pj[지목] / e[동].pj[지목] = [일반 거래 수, 25%, 가운데, 75%, 90%, 지분 거래 수, 지분 가운데] ㎡당 원(pfrom~to) — 필지별 거래는 공개 파일에 없음
        presale/{구}.json rt 최근 30건 [계약일, 동, 단지, 지번, 전용, 층, 금액, 분/입, 거래 유형] · cx 단지별 최근 1년 건수
      금액 단위 만 원. 숫자는 파일 값 그대로(새 계산은 ㎡당·3.3㎡당 나누기와 가운데 값뿐). 기간 표기는 실제 계약일(달 단위 금지). */
-  const PY = 3.3058;
+  const PY = 400 / 121;   // 3.3㎡ 상수 규칙(메인 12/27 · tools/py-rule-test.js): 거래 ㎡당 값을 3.3㎡당으로 새로 바꾸는 곳 = 400/121
   const KQ = /(거래|실거래|팔렸|팔린|매매|시세|얼마|가격|평당|㎡당|최근|요즘|땅값|웃돈|프리미엄|피\s|피가|매물|동향)/;
   const KIND_FILE = { aptr: 'price', redev: 'redev/zone', room: 'rent/d', off: 'offi', villa: 'villa', house: 'house', fac: 'comm', land: 'land', presale: 'presale' };
   const KLINK = { aptr: ['아파트 실거래', 'mine/'], redev: ['재개발·재건축 구역 지도', 'redev/'], room: ['원룸·투룸 전월세', 'rent/?k=d'], off: ['오피스텔 시세', 'mine/?t=o'], villa: ['빌라 시세', 'mine/?t=v'], house: ['단독·다가구 주택', 'villa/'], fac: ['공장·창고 거래', 'mine/?t=c'], land: ['토지 분석', 'land/'], presale: ['분양권 시세', 'presale/'] };
