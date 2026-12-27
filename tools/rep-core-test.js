@@ -7,7 +7,7 @@ let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console
 /* ① */
 for (const d of ['20261224', '20261130', '20260229', '20260331', '20261215', '20250101', '20240229', '20261031']) for (const m of [1, 3, 6, 12, 36])
   t(R.periodFrom(d, m) === TL.periodFrom(d, m) && R.periodFrom(d, m) === BC.periodFrom(d, m), `periodFrom ${d} ${m}`, [R.periodFrom(d, m), TL.periodFrom(d, m), BC.periodFrom(d, m)]);
-t(Math.abs(R.PY - 3.305785) < 1e-6, '3.3㎡ = 3.305785㎡');
+t(R.PY === 3.3058, '3.3㎡ = 3.3058㎡(엔진과 같은 값 — 엔진 3.3㎡당 값을 금액으로 되돌릴 때 그대로 맞게)');
 const W = R.window('20261224'); t(W.f3 === '20260925' && W.f12 === '20251225', '창 2026.09.25~12.24 · 1년 2025.12.25~', W);
 t(R.span(W.f3, W.to) === '2026.09.25~12.24 계약' && R.span('20251225', '20261224') === '2025.12.25~2026.12.24 계약', '기간 글자');
 t(R.lastDay([{ date: '20261201' }, { date: '20261224' }, { date: 'x' }]) === '20261224', '마지막 계약일');

@@ -5,14 +5,14 @@
    · 전세·월세 대표값은 신규 계약만. 갱신까지 넣은 값은 참고(ref)로 따로.
    · 상가: 구분상가·사무실은 전용 3.3㎡당. 통건물·공장은 대지 3.3㎡당이 기본이고, 연면적 3.3㎡당도 함께 내요. 어느 면적 기준인지 늘 basis 로 돌려줘요.
    · 지분 거래: 총액 가운데값에서는 늘 빼요. 면적당 값에는 거래 면적이 산 몫일 때만 넣어요(통건물·공장 대지, 토지). 구분상가 전용·통건물 연면적에서는 빼요(trade-list SHARE_UNIT 와 같은 규칙).
-   · 3.3㎡ = 3.305785㎡(400/121). 한 건씩 반올림하지 않고, 가운데값을 낸 뒤 마지막에 한 번만 반올림해요.
+   · 3.3㎡ = 3.3058㎡(엔진과 같은 값). 한 건씩 반올림하지 않고, 가운데값을 낸 뒤 마지막에 한 번만 반올림해요.
    · 같은 묶음 숫자: pick 은 건수·가운데값·총액 가운데값·기간(from·to)을 한 묶음으로 돌려줘요. 다른 묶음 숫자를 이어 붙이지 않게 하려는 것이에요.
    행 모양 = trade-list txRow: { date 'YYYYMMDD', dong, area(전용·연면적 ㎡), land(대지 ㎡), amt(만원), dep, mon(만원), renew '신규'|'갱신'|'', share 0|1, direct }
    window.JDJ_REP = { PY, MIN, periodFrom, lastDay, window, inWin, median, pick, commPpy, rentRep, basisText, label, span }
    시험: tools/rep-core-test.js */
 (function (root) {
   'use strict';
-  const PY = 400 / 121;                     // 3.3㎡(1평) = 3.305785㎡
+  const PY = 3.3058;                        // 3.3㎡(1평) = 3.3058㎡ — 엔진(scripts/*.py 25곳, 점수 파일 포함)이 이 값으로 3.3㎡당 값을 만들어서, 화면이 같은 값으로 되돌려야 금액이 그대로 맞아요(12/27)
   const MIN = 5;                            // 3개월 값에 쓴 거래가 이보다 적으면 최근 1년
   const pos = v => typeof v === 'number' ? v > 0 : +v > 0;
   const ymd = d => { const s = String(d == null ? '' : d).replace(/\D/g, '').slice(0, 8); return s.length === 8 ? s : ''; };
