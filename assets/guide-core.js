@@ -221,17 +221,46 @@
     { w: ['원주혁신도시', '원주 혁신도시'], o: [{ code: '51130', dongs: ['반곡동'] }],
       src: '강원특별자치도 누리집 「강원원주 혁신도시」 — 위치 원주시 반곡동 일원 360만㎡(확인 2026-12-26)' },
     { w: ['동탄신도시', '동탄1신도시', '동탄2신도시'], o: [{ code: '41597', dongs: [] }],
-      src: '화성시 동탄구(2026년 구 설치) — 국토교통부 2026.6.30 보도자료 "동탄구" 표기(확인 2026-12-26)' }];
+      src: '화성시 동탄구(2026년 구 설치) — 국토교통부 2026.6.30 보도자료 "동탄구" 표기(확인 2026-12-26)' },
+    /* 지도 검색용 생활권 이름(map: 1 — 지도 찾기 칸만 씀, 글 읽기 placeOf 는 건너뜀: '서면'(문서)·'홍대'처럼 문장 속 다른 뜻이 있어 AI 쪽은 메인이 시험 뒤 켬).
+       12/27 시험 담당: 지도에서 '서면'을 찾으면 강원 홍천 서면만 나와 부산 서면(부전동·전포동)을 못 찾던 것 */
+    { w: ['서면', '서면역'], map: 1, o: [{ code: '26230', dongs: ['부전동', '전포동'] }],
+      src: '한국민족문화대백과사전(한국학중앙연구원) 「부산진구」 — 부전동 "전포동과 함께 부산 최대의 상권인 서면을 형성", 전포동 "서쪽은 부전동과 함께 서면으로 불리는 곳"(확인 2026-12-27)' },
+    { w: ['강남역'], map: 1, o: [{ code: '11680', dongs: ['역삼동'] }, { code: '11650', dongs: ['서초동'] }],
+      src: '서울시 내 손안에 서울 「2호선 역명 따라 만나는 옛이야기」 — "강남역은 강남구 역삼동과 서초구 서초동에 걸쳐 위치"(확인 2026-12-27)' },
+    { w: ['홍대입구', '홍대앞', '홍대'], map: 1, o: [{ code: '11440', dongs: ['서교동', '상수동'] }],
+      src: '한국민족문화대백과사전 「홍익대학교」 — "서울특별시 마포구 상수동", 서울시 내 손안에 서울 「\'홍대앞\' 어제와 오늘」 — 홍대앞 서교동 365번지(확인 2026-12-27)' },
+    { w: ['성수역', '성수'], map: 1, no: /^(동|로|대교)/, o: [{ code: '11200', dongs: ['성수동1가', '성수동2가'] }],
+      src: '서울시 내 손안에 서울 「2호선 역명 따라 만나는 옛이야기」 — 성수역 "인근에 성수동이 있어서 역명으로 정하였다" · 행정안전부 법정동(assets/bjd.json) 성동구 성수동1가·성수동2가(확인 2026-12-27)' },
+    { w: ['건대입구', '건대입구역', '건대'], map: 1, o: [{ code: '11215', dongs: ['화양동'] }],
+      src: '서울시 내 손안에 서울 「2호선 역명 따라 만나는 옛이야기」 — 건대입구역 "광진구 화양동에 소재"(확인 2026-12-27)' }];
   /** 글 안의 생활권 이름 → { w, opts:[{code, dongs}], wide, src } 또는 null */
   function placeOf(text) {
     const raw = String(text || '');
     for (const P of PLACE_ALIAS) for (const w of P.w) {
+      if (P.map) continue;                       // 지도 찾기 칸 전용 이름(아래 placeMap)
       let i = raw.indexOf(w);
       while (i >= 0) {
         const pre = raw.slice(0, i), post = raw.slice(i + w.length);
         if (!/[가-힣A-Za-z0-9]$/.test(pre) || /(광주|성남|분당|수원|용인|하남|송파|인천|화성|서구|서해구)$/.test(pre.replace(/\s/g, ''))) { if (!(P.no && P.no.test(post))) return { w, opts: P.o, wide: P.wide || '', src: P.src, old: !!P.old }; }
         i = raw.indexOf(w, i + 1);
       }
+    }
+    return null;
+  }
+  /** 지도 찾기 칸: 검색어 전체가 생활권 이름이면(띄어쓰기 무시, '부산 서면'처럼 앞에 시·도·시·군·구 이름이 붙어도) → { w, opts, src } | null.
+      글 읽기(placeOf)와 같은 사전을 쓰되 map 전용 이름도 봄 — 결과는 '사람이 많이 찾는 생활권'을 먼저 보이고 같은 이름의 법정동·읍·면은 다른 후보로 */
+  const MAP_SD = { '11': ['서울', '서울시', '서울특별시'], '26': ['부산', '부산시', '부산광역시'], '27': ['대구', '대구시', '대구광역시'], '28': ['인천', '인천시', '인천광역시'], '29': ['광주', '광주시', '광주광역시'],
+    '30': ['대전', '대전시', '대전광역시'], '31': ['울산', '울산시', '울산광역시'], '41': ['경기', '경기도'] };
+  function placeMap(q) {
+    const t = String(q || '').replace(/\s+/g, '');
+    if (t.length < 2) return null;
+    for (const P of PLACE_ALIAS) for (const w of P.w) {
+      const ww = w.replace(/\s+/g, '');
+      const pre = t.length > ww.length && t.endsWith(ww) ? t.slice(0, -ww.length) : '';
+      /* 앞에 붙은 말은 그 생활권의 시·도 이름만('부산 서면' ○, '춘천시 서면'·'홍천 서면' ✕ — 다른 곳의 같은 이름 면은 보통 찾기로) */
+      if (t === ww || (pre && P.o.some(o => (MAP_SD[String(o.code).slice(0, 2)] || []).indexOf(pre) >= 0)))
+        return { w, opts: P.o, src: P.src, old: !!P.old };
     }
     return null;
   }
@@ -681,7 +710,7 @@
     for (const c of Object.keys((IX && IX.sgg) || {})) {
       const g = IX.sgg[c]; if (st.sido && g.sido !== st.sido) continue; if (st.gus && st.gus.length && st.gus.indexOf(g.name) < 0) continue;
       const ppy = Array.isArray(g.s) && g.s.length ? g.s[g.s.length - 1] : 0; if (!(ppy > 0)) continue;
-      out.push({ code: c, name: g.name, price: Math.round(ppy * area / 3.305785 / 100) * 100, ppy });
+      out.push({ code: c, name: g.name, price: Math.round(ppy * area / 3.3058 / 100) * 100, ppy });   // 엔진 평당가 → 금액은 엔진과 같은 3.3058(왕복이 원래 금액과 같게)
     }
     return out.sort((a, b) => b.price - a.price);
   }
@@ -2132,7 +2161,7 @@
      1) 문장·기억 값만으로 정확히 계산되면 그 카드(exact)
      2) 값이 모자라면 공개 자료·법령으로 먼저 보여 줄 수 있는 카드(ex: '예시' 또는 '일부' 표시) + 더 필요한 칸(need)
      예시 값은 공개 실거래(구 아파트 3.3㎡당 가격 중간값)·법령 숫자에서만 만들고, 무엇을 가정했는지 ex 글자에 적어요. */
-  const PY_M2 = 3.305785;
+  const PY_M2 = 3.3058;   // 엔진 구 평당가 → 84㎡ 금액(엔진과 같은 값으로 되돌림)
   /** 구 아파트 전용 84㎡ 예시 가격(만원): index.json 구 평당가(3.3㎡, 최근 실거래 중간값) × 84 ÷ 3.3058 */
   function regionExample(E, rg) {
     const g = rg && E.IX && E.IX.sgg && E.IX.sgg[rg.code]; if (!g || !Array.isArray(g.s) || !g.s.length) return null;
@@ -3311,7 +3340,7 @@
   function gsAsk(why) {
     return (GS_WHY[why] || '') + (why ? '부동산 공시가격 알리미에서 우리 집 공시가격을 확인해 적어 주셔도 돼요. 예: 공시가격 16억' : '종부세·재산세는 시세가 아니라 공시가격으로 계산해요. 단지 이름과 평형을 알려 주시면 국토교통부 공시가격을 찾아 바로 계산해요. 예: 은마 34평 · 공시가격을 아시면 ‘공시가격 16억’처럼 적어 주셔도 돼요');
   }
-  const API = { spokenFix, gwangjuOf, placeOf, PLACE_ALIAS, rateRiseQ: f => RATE_RISE_Q(String(f || '').replace(/\s/g, '')), houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, setCityChoice, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
+  const API = { spokenFix, gwangjuOf, placeOf, placeMap, PLACE_ALIAS, rateRiseQ: f => RATE_RISE_Q(String(f || '').replace(/\s/g, '')), houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, setCityChoice, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_GUIDE_CORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

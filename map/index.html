@@ -59,6 +59,7 @@
 <script src="../assets/temp-core.js?v=1"></script>
 <script src="../assets/temp-view.js?v=3"></script>
 <script src="../assets/map-engine.js?v=4"></script>
+<script src="../assets/rep-core.js"></script>
 <script src="../assets/bldmap-core.js?v=5"></script>
 <script src="../assets/bldmap.js?v=10"></script>
 <script src="../assets/map-bld.js?v=5"></script>
@@ -2149,9 +2150,9 @@ function rentDd(r, basis, lastJ, lastW){
   if (!r) return ['', ''];
   lastJ = lastJ || r.lastJ; lastW = lastW || r.lastW;   // 아파트·오피스텔: 평형 줄의 마지막 계약일(엔진 pmap/r·o 8번째 칸, 없으면 예전 표기)
   const j = r.j ? `<b>${esc(wonM(r.j.v))}</b><small>${esc(rentAt(r.j.at, lastJ))} · ${esc(basis)} · 3년 전세 ${r.nj.toLocaleString()}건</small>`
-    : r.jOld ? `최근 3개월 전세 계약이 없어요<small>참고: 마지막 시세 ${esc(ymL(r.jOld.at))} ${esc(wonM(r.jOld.v))} · ${esc(basis)}</small>` : '';
+    : r.jOld ? `최근 3개월 전세 계약이 없어요<small>참고: 마지막 시세 ${esc(ym3Span(r.jOld.at, lastJ) || ymL(r.jOld.at))} ${esc(wonM(r.jOld.v))} · ${esc(basis)}${K.oldD(r.jOld.at, lastJ) ? ` · 가장 최근 계약 ${esc(ymdK(lastJ))}` : ''}</small>` : '';
   const w = r.wr ? `<b>보증금 ${esc(wonM(r.wd.v))} · 월 ${esc(wonM(r.wr.v))}</b><small>${esc(rentAt(r.wr.at, lastW))} · ${esc(basis)} · 3년 월세 ${r.nw.toLocaleString()}건</small>`
-    : r.wOld ? `최근 3개월 월세 계약이 없어요<small>참고: 마지막 시세 ${esc(ymL(r.wOld.at))} 보증금 ${esc(wonM(r.wOld.dep))} · 월 ${esc(wonM(r.wOld.rent))}</small>` : '';
+    : r.wOld ? `최근 3개월 월세 계약이 없어요<small>참고: 마지막 시세 ${esc(ym3Span(r.wOld.at, lastW) || ymL(r.wOld.at))} 보증금 ${esc(wonM(r.wOld.dep))} · 월 ${esc(wonM(r.wOld.rent))}${K.oldD(r.wOld.at, lastW) ? ` · 가장 최근 계약 ${esc(ymdK(lastW))}` : ''}</small>` : '';
   return [j, w];
 }
 function kvRows(rows){ return rows.filter(r => r[1]).map(r => `<dt>${esc(r[0])}</dt><dd>${r[1]}</dd>`).join(''); }
@@ -2264,7 +2265,7 @@ async function kindDeals(it, deal){
    실선 = 그 달 실제 계약이 있는 달, 연한 점선 = 계약 없이 앞선 거래로 이어진 값, 3개월 동안 계약이 없으면 선을 끊어요 */
 const KG = { it: null, deal: 's', list: [], span: 36 };
 function kindSeries(list, deal, kind){
-  const PYK = 3.3058, val = t => deal === 'w' ? (t.rent > 0 ? t.rent : 0) : deal === 'j' ? (t.dep > 0 && t.area > 0 ? t.dep / t.area * PYK : 0)
+  const PYK = 3.305785, val = t => deal === 'w' ? (t.rent > 0 ? t.rent : 0) : deal === 'j' ? (t.dep > 0 && t.area > 0 ? t.dep / t.area * PYK : 0)
     : kind === 'd' ? (t.amt > 0 && t.land > 0 ? t.amt / t.land * PYK : 0) : (t.amt > 0 && t.area > 0 ? t.amt / t.area * PYK : 0);
   const by = new Map(); for (const t of list || []) { const v = val(t), ym = String(t.d || '').slice(0, 6); if (!(v > 0) || !/^\d{6}$/.test(ym)) continue; (by.get(ym) || by.set(ym, []).get(ym)).push(v); }
   if (!by.size) return null;
@@ -2317,7 +2318,7 @@ function openEstCard(it){
   const BC = window.JDJ_BMAPC, d = it.d, ind = BC.isInd(d), kt = ind ? '공장·창고' : '통건물';
   SEL = null; KSEL = it; BL = null; render();
   const sdn = (IX.sido.find(x => x.id === sdOfCode(it.code)) || {}).short || '', m2 = a => a > 0 ? (Math.round(a * 10) / 10).toLocaleString() + '㎡' : '-';
-  const up = d.land > 0 ? d.amt / d.land * 3.3058 : null, ua = d.area > 0 ? d.amt / d.area * 3.3058 : null;
+  const up = d.land > 0 ? d.amt / d.land * 3.305785 : null, ua = d.area > 0 ? d.amt / d.area * 3.305785 : null;
   const rows = [['거래 금액', `<b>${esc(BC.won(d.amt))}</b><small>국토교통부 신고 실거래 · ${esc(BC.fmtDate(d.date))} 계약</small>`],
     ['거래 위치', `<b>근처 추정 위치</b><small>공개 자료(면적·연도·용도)로 찾은 추정 위치예요</small>`],   // 두 줄 문구에 덧붙이지 않음(추정 정도·거래 방식은 아래 칸 — 12/26 운영 확인)
     ['대지면적', esc(m2(d.land)) + (up ? `<small>대지 3.3㎡당 ${esc(BC.won(Math.round(up)))}</small>` : '')], ['연면적', esc(m2(d.area)) + (ua ? `<small>연면적 3.3㎡당 ${esc(BC.won(Math.round(ua)))}</small>` : '')],
@@ -2397,7 +2398,7 @@ function lrDraw(it){
   const R = BCX.landRecent(lt.rows, { dong: it.dong, byJimok: true }), L = R.rows.slice().sort((a, b) => b.n - a.n).slice(0, 5);
   if (!L.length) { el.innerHTML = `<small>최근 1년(${esc(BCX.fmtDate(+BCX.periodFrom(R.end, 12)))}~${esc(BCX.fmtDate(R.end))}) 이 동네 땅 거래가 없어요</small>`; return; }
   el.innerHTML = `<ul class="bl-last">${L.map(r => { const p = r.lead || r.y1; return `<li>${esc(r.jimok || '지목 없음')} ${r.v != null ? `<b>${esc(r.label)} 3.3㎡당 ${esc(BCX.won(Math.round(r.v)))}</b>` : ''}<small style="display:inline"> · ${esc(BCX.periodSpan(p))} ${(r.lead ? r.lead.n : r.y1.n).toLocaleString()}건${r.v == null ? ' · 최근 1년 거래가 3건이 안 돼 가운데값은 비워요' : r.why ? ' · ' + esc(r.why) : ''}</small></li>`; }).join('')}</ul>
-    <small>${esc(sggName(it.code))} 마지막 계약일 ${esc(BCX.fmtDate(R.end))}부터 · 3.3㎡당 = 금액 ÷ 거래 면적 × 3.3058(지분 거래는 산 몫 면적) · 지도 말풍선·내 비서와 같은 계산</small>`;
+    <small>${esc(sggName(it.code))} 마지막 계약일 ${esc(BCX.fmtDate(R.end))}부터 · 3.3㎡당 = 금액 ÷ 거래 면적 × 3.305785(지분 거래는 산 몫 면적) · 지도 말풍선·내 비서와 같은 계산</small>`;
 }
 function blLoad(){
   const it = BL.it, TL = window.JDJ_TLIST, my = BL; if (it.kind !== 'land' || !TL || !TL.loadTx) return;
@@ -2465,7 +2466,7 @@ function openCommBldgCard(b){
     <p class="cb-go"><button type="button" class="cb-detail" data-track="map_comm_bldg_detail">건물 상세 보기 — 건축물대장·공시지가·전체 거래 ›</button></p>
     <div class="mc" id="cbChart"></div>
     <section class="bl-box" id="cbTr" aria-label="호실 거래 목록"></section>
-    <p class="note">자료: 국토교통부 상업업무용 부동산 매매 실거래(집합) · 3.3㎡당 = 금액 ÷ 전용면적 × 3.3058 · 해제(취소) 신고된 거래는 국토교통부 자료 단계에서 빠져 있어요. 내 비서 상가 시세와 같은 자료·같은 계산이에요.</p>`;
+    <p class="note">자료: 국토교통부 상업업무용 부동산 매매 실거래(집합) · 3.3㎡당 = 금액 ÷ 전용면적 × 3.305785 · 해제(취소) 신고된 거래는 국토교통부 자료 단계에서 빠져 있어요. 내 비서 상가 시세와 같은 자료·같은 계산이에요.</p>`;
   showSheet();
   CBC = { b, span: 0, n: 20 };
   { const go = $('sheet').querySelector('.cb-detail'); if (go) go.onclick = () => { try { sessionStorage.setItem('jdj_parcel_q', [sdn, sggName(b.code), b.dong, b.jibun].filter(Boolean).join(' ')); } catch (e) {} location.href = JB.SITE + 'parcel/'; }; }   // 지번 공개 건물(구분상가)만 — 통건물 추정 카드는 상세로 넘기지 않음(가린 지번을 특정 건물로 굳히지 않게)
@@ -2556,7 +2557,7 @@ function openCard(d, band, keep){
     <p class="meta">${esc(meta)}</p>
     ${d.bands.length > 1 ? `<div class="bands" role="group" aria-label="평형">${d.bands.map(u => `<button type="button" data-b="${esc(u[3])}" class="${u[3] === b.band ? 'on' : ''}" aria-pressed="${u[3] === b.band}">${esc(u[3])}</button>`).join('')}</div>` : ''}
     <dl class="kv">
-      <dt>최근 시세</dt><dd>${b.price > 0 ? `<b id="r3B">${esc(M.won(b.price))}</b><span class="ppy" id="r3Y">${esc(C.ppyText(b.ppy))}</span><small id="r3S" data-at="${esc(String(b.at || ''))}" data-mon="${esc(M.ymLabel(b.at))}" data-mp="${esc(M.won(b.mprice || b.price))}">${b.q3 ? `최근 3개월(${esc(P0().rangeTxt(b.q3.from, b.q3.to))} 계약) ${b.q3.n.toLocaleString()}건 가운데값 · 월별 시세(${esc(ym3Span(b.at) || M.ymLabel(b.at) + ' 기준')}) ${esc(M.won(b.mprice))}` : `월별 시세(${esc(ym3Span(b.at) || M.ymLabel(b.at) + ' 기준')} 실거래 가운데값)<span id="r3V"></span>`}</small>` : (b.last ? `${esc(C.quietText(b, IX.months))}이에요<small>참고: 마지막 거래 ${esc(b.last.d ? ymdK(b.last.d) + ' 계약' : M.ymLabel(b.last.at))} ${esc(M.won(b.last.price))}${b.last.d && b.last.area > 0 ? ` · 전용 ${esc(String(b.last.area))}㎡(${Math.round(b.last.area / 3.3058)}평)` : ''} · 실거래 자료 ${esc(b.last.to ? ymdK(b.last.to) + ' 계약분' : M.ymLabel(IX.months[IX.months.length - 1]))}까지 · 아래 최근 실거래에서 거래를 볼 수 있어요</small>` : (b.u && b.u.old ? `최근 3년 실거래가 없어요<small>참고: 마지막 거래 ${esc(ymdK(b.u.old.d))} ${esc(M.won(b.u.old.amt))} · 전용 ${esc(String(b.u.old.area))}㎡ (국토교통부 실거래, 2006년부터 모은 자료)</small>` : '최근 3년 실거래가 없어요<small>아래 최근 실거래에서 지난 거래를 볼 수 있어요</small>'))}</dd>
+      <dt>최근 시세</dt><dd>${b.price > 0 ? `<b id="r3B">${esc(M.won(b.price))}</b><span class="ppy" id="r3Y">${esc(C.ppyText(b.ppy))}</span><small id="r3S" data-at="${esc(String(b.at || ''))}" data-mon="${esc(M.ymLabel(b.at))}" data-mp="${esc(M.won(b.mprice || b.price))}">${b.q3 ? `${b.q3.m === 12 ? '최근 1년' : '최근 3개월'}(${esc(P0().rangeTxt(b.q3.from, b.q3.to))} 계약) ${b.q3.n.toLocaleString()}건 가운데값${b.q3.m === 12 ? ' — 최근 3개월 거래가 5건보다 적어 1년 값' : b.q3.few ? ' · 거래가 적어 참고용' : ''} · 월별 시세(${esc(ym3Span(b.at) || M.ymLabel(b.at) + ' 기준')}) ${esc(M.won(b.mprice))}` : `월별 시세(${esc(ym3Span(b.at) || M.ymLabel(b.at) + ' 기준')} 실거래 가운데값)<span id="r3V"></span>`}</small>` : (b.last ? `${esc(C.quietText(b, IX.months))}이에요<small>참고: 마지막 거래 ${esc(b.last.d ? ymdK(b.last.d) + ' 계약' : M.ymLabel(b.last.at))} ${esc(M.won(b.last.price))}${b.last.d && b.last.area > 0 ? ` · 전용 ${esc(String(b.last.area))}㎡(${Math.round(b.last.area / 3.3058)}평)` : ''} · 실거래 자료 ${esc(b.last.to ? ymdK(b.last.to) + ' 계약분' : M.ymLabel(IX.months[IX.months.length - 1]))}까지 · 아래 최근 실거래에서 거래를 볼 수 있어요</small>` : (b.u && b.u.old ? `최근 3년 실거래가 없어요<small>참고: 마지막 거래 ${esc(ymdK(b.u.old.d))} ${esc(M.won(b.u.old.amt))} · 전용 ${esc(String(b.u.old.area))}㎡ (국토교통부 실거래, 2006년부터 모은 자료)</small>` : '최근 3년 실거래가 없어요<small>아래 최근 실거래에서 지난 거래를 볼 수 있어요</small>'))}</dd>
       <dt class="jrr">전세가율</dt><dd class="jrr" id="jrV"><small>불러오는 중이에요…</small></dd>
       ${d.rent ? (() => { const r = d.rent.find(x => x.band === b.band) || K.rentPick(d.rent, 'j'), [j, w] = rentDd(r, r ? `${r.band} 최근 3개월 가운데값` : ''); return kvRows([['전세', j], ['월세', w]]); })() : ''}
       ${b.fv != null ? `<dt>미래가치</dt><dd><div class="fvrow"><span class="fvb ${C.tone(b.fv)}">${b.fv}점</span><span class="head">${esc(head || '100점 만점, 앞으로 2년 같은 시·도 아파트와 비교한 점수예요.')}</span></div>${cfo ? `<small class="cfl cf-${cfo.lv}">${esc(window.JDJ_CONF.line(cfo))}</small>` : ''}</dd>` : ''}
@@ -2658,9 +2659,12 @@ function cardTrades(d, b, then){
     cardJrNew(d, b, u, g.units || []);
     cardRedev(d, b, u, g.units || []);
     /* 큰 숫자 = 최근 3개월 거래 금액 가운데값(내 집 맨 위·내 비서와 같은 값, 대표 원칙 '모든 화면 숫자 같게' 12/26) · 월별 시세는 작은 글씨로 구분 */
+    /* 기간 공통 규칙(SSOT): 3개월 거래 5건부터 3개월, 아니면 최근 1년(이름 붙여) — 말풍선(map-core periodPick)과 같은 규칙. 1년에도 없으면 3개월 건수만 */
     { const r3 = P.bandRecent && P.bandRecent(u, 3, g.units || []), el = $('r3V'), sb = $('r3S');
-      if (r3 && r3.n > 0 && r3.med > 0 && sb && $('r3B')) { $('r3B').textContent = M.won(r3.med); if ($('r3Y')) $('r3Y').textContent = r3.ppy ? C.ppyText(r3.ppy) : '';
-        sb.textContent = `최근 3개월(${P.rangeTxt(r3.from, r3.to)} 계약) ${r3.n.toLocaleString()}건 가운데값 · 월별 시세(${atText(sb.dataset.at, r3.to)}) ${sb.dataset.mp}`; }   // 'YYYY.MM 기준' → 마지막 계약일(시세 달의 3개월 안이면, 12/26)
+      const r12 = r3 && r3.n < C.PERIOD_MIN && P.bandRecent ? P.bandRecent(u, 12, g.units || []) : null, rr = r3 && r3.n >= C.PERIOD_MIN ? r3 : r12 && r12.n > 0 && r12.med > 0 ? r12 : null;
+      const lab = rr === r12 ? '최근 1년' : '최근 3개월', why = rr === r12 ? ` — 최근 3개월 거래가 ${r3.n}건뿐이라 1년 값` : '';
+      if (rr && rr.med > 0 && sb && $('r3B')) { $('r3B').textContent = M.won(rr.med); if ($('r3Y')) $('r3Y').textContent = rr.ppy ? C.ppyText(rr.ppy) : '';
+        sb.textContent = `${lab}(${P.rangeTxt(rr.from, rr.to)} 계약) ${rr.n.toLocaleString()}건 가운데값${why}${rr.n < C.PERIOD_MIN ? ' · 거래가 적어 참고용' : ''} · 월별 시세(${atText(sb.dataset.at, rr.to)}) ${sb.dataset.mp}`; }   // 'YYYY.MM 기준' → 마지막 계약일(시세 달의 3개월 안이면, 12/26)
       else if (el && r3) el.textContent = ` · 최근 3개월(${P.rangeTxt(r3.from, r3.to)} 계약) ${r3.n.toLocaleString()}건`; }
     const sm = M.bandSummary(u, IX.months), cls = c => !c ? '' : c.pct > 0.0005 ? 'up' : c.pct < -0.0005 ? 'dn' : '';
     const arrow = c => !c ? '-' : (c.pct > 0.0005 ? '▲ ' : c.pct < -0.0005 ? '▼ ' : '') + M.pctTxt(c.pct);
@@ -2931,7 +2935,23 @@ function nationwideAsk(q) {
   }
   return nationwideSearch.then(a => a ? a.ask(q) : null).catch(() => null);
 }
+/* 생활권 이름(서면·강남역·홍대·성수·건대 — guide-core PLACE_ALIAS, 길잡이·AI 와 같은 사전): 그 법정동 쪽으로 가는 줄을 맨 위에.
+   같은 이름의 다른 동·읍·면(강원 홍천 서면 등)은 아래 보통 결과로 그대로 고를 수 있게(12/27 시험 담당: '서면'이 홍천 서면만 나오던 것) */
+let PLACE_HTML = { q: '', h: '' };
+function placeRows(q){
+  const G = window.JDJ_GUIDE_CORE, P = G && G.placeMap ? G.placeMap(q) : null; if (!P || !IX) return { wait: 0, html: '' };
+  let wait = 0; const rows = [];
+  for (const o of P.opts) {
+    const R = bDong(String(o.code).slice(0, 2)); if (R === undefined) { wait++; continue; }
+    const pts = (o.dongs || []).map(n => R && R[o.code + '|' + n]).filter(Array.isArray), c = GEO && GEO.sgg && GEO.sgg[o.code];
+    const p = pts.length ? [pts.reduce((a, x) => a + x[0], 0) / pts.length, pts.reduce((a, x) => a + x[1], 0) / pts.length] : c; if (!p) continue;
+    const sdn = (IX.sido.find(x => x.name === sggOf(o.code).sido) || {}).short || '';
+    rows.push(`<li><button type="button" data-rlat="${p[1]}" data-rlng="${p[0]}" data-rz="${pts.length ? 15 : C.LV.sgg + 1}"><b>${esc(P.w)} · ${esc(sdn)} ${esc(sggName(o.code))}</b><small>${o.dongs.length ? esc(o.dongs.join('·')) + ' 일대 · ' : ''}생활권 이름 · 지도에서 이 지역 보기</small></button></li>`);
+  }
+  return { wait, html: rows.join('') };
+}
 function showSearchResults(out, query, results) {
+  if (PLACE_HTML.q === query && PLACE_HTML.h) results = PLACE_HTML.h + results;
   out.innerHTML = results;
   const open = openSearchQuery === query;
   openSearchQuery = '';
@@ -3122,11 +3142,13 @@ function statRows(q){
 async function runSearch(){
   const request = ++runSearchId, q = $('q').value.trim(), out = $('sres');
   const active = () => request === runSearchId && $('q').value.trim() === q;
-  if (!IX || !MAP) { out.innerHTML = '<li class="msg">지도를 불러오는 중이에요…</li>'; return; }
+  if (!IX || !MAP) { out.innerHTML = '<li class="msg">지도를 불러오는 중이에요…</li>'; if (q) { clearTimeout(qt); qt = setTimeout(runSearch, 500); } return; }   // 지도가 뜨기 전에 입력해도 뜬 뒤 다시 찾기(12/27 화면 시험: '불러오는 중'에서 멈춤)
   $('qClr').hidden = !q;
   if (!q) { out.innerHTML = ''; return; }
+  { const pr = placeRows(q); PLACE_HTML = { q, h: pr.html };
+    if (pr.wait) { const wh = '<li class="msg">지역을 찾는 중이에요…</li>'; if (out._wh !== wh) { out.innerHTML = wh; out._wh = wh; } clearTimeout(qt); qt = setTimeout(runSearch, 300); return; } }
   const sx = statRows(q);
-  if (sx && sx.only) { out._wh = ''; out.innerHTML = sx.html; if (openSearchQuery === q) { openSearchQuery = ''; const b0 = out.querySelector('button'); if (b0) b0.click(); } return; }
+  if (sx && sx.only) { out._wh = ''; out.innerHTML = (PLACE_HTML.q === q ? PLACE_HTML.h : '') + sx.html; if (openSearchQuery === q) { openSearchQuery = ''; const b0 = out.querySelector('button'); if (b0) b0.click(); } return; }
   const sq = sidoFromQuery(q), ids = sq ? [sq.id] : [...new Set([centerSido(), ...Object.keys(SD).filter(id => SD[id].st === 'ok')].filter(Boolean))];
   const text = sq ? sq.rest : q;
   { const jq = jibunSearch(q);
@@ -3186,6 +3208,7 @@ async function runSearch(){
   if (bq.want && bh && !res.length && !krows.length) { showSearchResults(out, q, regs.map(regionRow).join('') + bh); return; }
   if (bq.want && bq.list.length) { showSearchResults(out, q, bh + regs.map(regionRow).join('')); return; }   // 용도·종류를 적었으면 상가·건물·토지 먼저
   if (res.length || regs.length || krows.length || bq.list.length) { const nA = Math.max(0, 12 - regs.length - Math.min(krows.length, showAq ? 4 : 12)); showSearchResults(out, q, regs.map(regionRow).join('') + (showAq ? res.slice(0, nA).map(row).join('') + krows.slice(0, 12 - regs.length - Math.min(res.length, nA)).join('') : krows.slice(0, 12).join('')) + bh); return; }
+  if (PLACE_HTML.q === q && PLACE_HTML.h && !res.length && !regs.length && !krows.length && !bq.list.length) { showSearchResults(out, q, ''); return; }   // 생활권 이름만 맞으면 그 줄만
   if (!showAq) { openSearchQuery = ''; out.innerHTML = `<li class="msg">'${esc(text)}'(으)로 찾은 ${esc(kindName())}이 없어요. 건물 이름이나 동 이름을 입력해 보세요.</li>`; return; }
   if (!sq && text.replace(/\s/g, '').length >= 2) {
     out.innerHTML = '<li class="msg">전국 단지에서 찾는 중이에요…</li>';

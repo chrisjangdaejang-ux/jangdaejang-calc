@@ -40,10 +40,10 @@ const check = (name, ok, info) => { n++; if (ok) console.log('ok  ' + name); els
     check('미세먼지: 위치 있는 측정소 수 = 점 수, 위치 없는 수 = miss', P && P.pts.length === withPos.length && P.miss === A.s.length - withPos.length, P && [P.pts.length, withPos.length, P.miss]);
     const r0 = withPos.find(r => r[7] != null && !r[11]);
     const p0 = r0 && P.pts.find(p => p.name === r0[0] + ' 측정소' && p.lat === +r0[2]);
-    check('미세먼지: 측정값·등급·측정 시각 그대로', !!(p0 && p0.v === +r0[7] && p0.sub === (r0[9] || '') && p0.nums[2].v === String(r0[6])), p0);
+    check('미세먼지: 측정값·등급 그대로 · 측정 시각은 같은 시각을 읽기 쉬운 표기로(near-core airTime: 24:00 → 다음 날 00:00, 12/27)', !!(p0 && p0.v === +r0[7] && p0.sub === (r0[9] || '') && p0.nums[2].v === require('../assets/near-core.js').airTime(r0[6])), p0);
     check('미세먼지: 등급 색이 에어코리아 등급 글자 그대로', !p0 || !r0[9] || p0.color === M.AIR_COL[r0[9]]);
     const line = M.ptSrcLine(P);
-    check('미세먼지 출처 줄: 공공누리 제3유형 · 측정 시각', /공공누리 제3유형/.test(line) && line.indexOf('측정 시각 ' + A.at) >= 0, line);
+    check('미세먼지 출처 줄: 공공누리 제3유형 · 측정 시각', /공공누리 제3유형/.test(line) && line.indexOf('측정 시각 ' + require('../assets/near-core.js').airTime(A.at)) >= 0, line);
     check('미세먼지: 2차 가공(평균·순위) 값 없음', P.pts.every(p => !('avg' in p) && !('rank' in p)));
 
     const Q = await M.ptLoad('ride');

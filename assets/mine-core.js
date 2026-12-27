@@ -351,12 +351,15 @@
         pool = []; for (const id of ids) pool.push(X.list[id]);
       }
     }
+    /* 같은 순위면 검색어가 이름에 글자 그대로 들어 있는 단지를 먼저(12/27 지도 '해오름마을1단지' → 파주 '해오름마을1단지중흥S-클래스에듀하이'가
+       이름 꼴만 맞은 화성 '해오름마을봉담그대가1단지'보다 뒤에 나오던 것), 그다음 거래 많은 순 */
+    const qk = normLight(String(q || '').replace(/\s+/g, ''));
     for (const d of (pool || groups.values())) {
       const r = matchDanji(d, q);
-      if (r != null) out.push([r, -d.n, d]);
+      if (r != null) out.push([r, qk && normLight(d.apt).indexOf(qk) >= 0 ? 0 : 1, -d.n, d]);
     }
-    out.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2].apt.localeCompare(b[2].apt, 'ko'));
-    return out.slice(0, limit || 20).map(x => x[2]);
+    out.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3].apt.localeCompare(b[3].apt, 'ko'));
+    return out.slice(0, limit || 20).map(x => x[3]);
   }
   /** 어떤 이름으로 찾았는지(별칭으로 찾았을 때만 그 별칭, 아니면 '') — 결과 목록에 '○○(으)로 찾음' 표시용 */
   function matchedAlias(d, q) {
