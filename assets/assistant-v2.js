@@ -732,7 +732,7 @@
           if (supBad.length) { let tx = String(msg.hy.t || ''); supBad.forEach(b => { tx = tx.replace(b.s, ''); }); msg.hy.t = tx.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim(); }
           ppSus = AS.ppCheck ? AS.ppCheck(msg.hy.t) : []; } catch (e) {} } }   // v1 에만 있던 답 다듬기(참고 칸·단지 비교 표·매도가별 양도세 표·필지 질문·근처 단지 링크)
       /* 답 끝 바로가기(대표 12/26 — 모든 답에 주제 맞는 화면 단추, 지역·단지·면적을 주소에): 도구가 준 링크 뒤에 같은 주제 화면 */
-      { const V = AVW(), sc = V && V.shortcuts ? V.shortcuts(results, t, E) : []; const L0 = Array.isArray(msg.hy.links) ? msg.hy.links : [];
+      { const V = AVW(), sc = V && V.shortcuts ? V.shortcuts(results, t, Object.assign({}, E, { ctxU: uAll.slice(-2).join(' ') })) : []; const L0 = Array.isArray(msg.hy.links) ? msg.hy.links : [];
         msg.hy.links = L0.concat(sc.filter(l => !L0.some(y => String(y.href).split('#')[0] === String(l.href).split('#')[0]))).slice(0, 6); }
       /* '이렇게 이해했어요' 조건 줄 + [조건 직접 입력해서 찾기](대표 12/16 21:29 · 12/26 09:38 '조건마다 누르면 고칠 수 있게' — v1 에만 있던 것을 공용 asst-view condOf 로): 사용자 말에 있는 값만 */
       { const V = AVW(); if (V && V.condOf && V.saidArgs) { try { const texts = [t].concat(uAll.slice(-6).reverse()), used = (results || []).filter(x => x && x.tool && x.r && x.r.ok).map(x => ({ tool: x.tool, args: V.saidArgs(x.tool, x.args || {}, texts) }));
