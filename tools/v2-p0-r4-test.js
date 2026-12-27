@@ -99,7 +99,9 @@ async function go(q, info, rounds, res, final) { const seen = [], bodies = []; l
     const x = await go('제주시 빌라 전용 50㎡ 1억 8천에 나왔는데 적당한 가격이야?', {}, [[['price_check', { kind: 'villa', region: '제주시', area: 50, price: 18000 }]]], PC, '이 매물은 전용면적 3.3㎡당 1,190만 원으로 비교 기준보다 11.1% 높아요.\n\n다만 건물마다 달라요.');
     t(x.hy && /제주시 빌라\(연립·다세대\) 최근 3개월\(2026\.09\.24~2026\.12\.23 계약\) 거래는 287건이고, 거래가 가운데값은 2억 2,000만 원이에요\./.test(x.hy.t), '가격 판단: 첫 문단 뒤에 맨 위 기간 줄(거래 수·가운데값·실제 날짜)', x.hy && x.hy.t);
     const y = await go('제주시 빌라 전용 50㎡ 1억 8천에 나왔는데 적당한 가격이야?', {}, [[['price_check', { kind: 'villa', region: '제주시', area: 50, price: 18000 }]]], PC, '제주시 빌라 최근 3개월 거래가 가운데값은 2억 2,000만 원(287건)이에요.');
-    t(y.hy && !/거래는 287건이고/.test(y.hy.t), '첫 문단에 이미 있으면 붙이지 않음', y.hy && y.hy.t); }
+    t(y.hy && !/거래는 287건이고/.test(y.hy.t), '첫 문단에 이미 있으면 붙이지 않음', y.hy && y.hy.t);
+    const z = await go('제주시 빌라 전용 50㎡ 1억 8천에 나왔는데 적당한 가격이야?', {}, [[['area_trades', { kind: 'villa', region: '제주시' }]]], c => ({ ok: true, value: { head: 'h', rows: ['r'] }, tradeTables: TT }), '제주시 빌라는 지역 기준보다 높은 편이에요.');
+    t(z.hy && /거래는 287건이고, 거래가 가운데값은 2억 2,000만 원이에요/.test(z.hy.t), 'area_trades 로 답한 가격 판단도 같은 한 문장', z.hy && z.hy.t); }
   /* 열린 질문 답 모양 — 이번 후보 이름·후보별 이유·1위 심층·목적별(상가·건물은 임대수익·시세차익) */
   { const x = await go('삼억으로 부산 해운대구 상가 투자하면 괜찮을까?', {}, [[['nonres_rank', { kind: 'shop', region: '부산 해운대구', price_max: 30000 }]]], c => c.tool === 'area_trades' ? { ok: false, why: 'nomatch' } : { ok: true, value: { head: '후보', rows: ['1. 해운대구 우동 — 2억 9,000만 원', '2. 해운대구 중동 — 2억 8,000만 원', '3. 해운대구 좌동 — 2억 5,000만 원'], total: 30 } });
     const o = x.outs.find(z => z.value && z.value.answer_plan); t(o && /'해운대구 우동'·'해운대구 중동'·'해운대구 좌동'/.test(o.value.answer_plan) && /1위 자세히/.test(o.value.answer_plan) && /임대수익이 목적이라면/.test(o.value.answer_plan), '열린 질문: 답 모양(후보 이름·1위 심층·목적별)', o && o.value.answer_plan);
