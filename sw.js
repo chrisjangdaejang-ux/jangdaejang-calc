@@ -43,6 +43,7 @@ self.addEventListener('fetch', e => {
    알림을 누르면 '내 비서' 대화창의 그 메시지로(#m=<메시지 id>) — 이미 열린 창이 있으면 그 창을 앞으로 가져와 그 메시지로 옮겨요. */
 try { importScripts('./assets/assistant-core.js?v=28'); } catch (e) {}
 try { importScripts('./assets/owner-msg.js?v=2'); } catch (e) {}
+try { importScripts('./assets/rep-core.js?v=1'); } catch (e) {}   // 공용 대표값 계산(기간 SSOT — 지도·AI 도구와 같은 기간·값)
 try { importScripts('./assets/asst-tailor.js?v=1'); } catch (e) {}   // 맞춤형 비서톡(스위치 켠 기기만 — snap.tl): 왜 한 줄·질문 단추를 기기 안에서 계산(AI·서버 전송 없음)   // v97 대표 비서톡 원고 검사·해시(engine #234)
 const ASST_URL = BASE + 'assistant/';   // 알림을 눌렀을 때만 여는 주소(캐시 목록 SHELL 에는 넣지 않음 — 일반 공개 전에는 미리 보기 주소로)
 const ASST_DATA = (BASE !== '/' ? DATA_PATH : 'https://chrisjangdaejang-ux.github.io' + DATA_PATH) + 'data/brief/';   // 화면과 같은 규칙(예전 주소는 같은 사이트, 새 도메인은 공개 자료 주소)
@@ -132,11 +133,18 @@ async function asstMsgs(A, sn, qa, J, fresh) {
   if (m && sn.tl === 1 && self.JDJ_ATAILOR) {
     try {
       const S = new Set(fresh ? [] : [].concat(seen || [], sent || [])), pool = msgs.filter(x => x && !S.has(A.msgKey(x, today)));
-      const T = self.JDJ_ATAILOR.tailor(pool, { homes: sn.homes || [], watch: sn.danji || [], areas: (sn.areas || []).map(g => ({ g })), topics: sn.tq || [], plans: sn.plans || [] }), P = T && self.JDJ_ATAILOR.push(T);
+      const tc = { homes: sn.homes || [], watch: sn.danji || [], areas: (sn.areas || []).map(g => ({ g })), topics: sn.tq || [], plans: sn.plans || [] };
+      let T = self.JDJ_ATAILOR.tailor(pool, tc);
+      /* 고른 소식이 단지 실거래 흐름이면 그 구 공개 실거래(price/{구}.json — 구 코드만 담긴 주소, 개인 정보 없음)를 받아 공용 계산(rep-core)으로 기간·값을 다시 — 못 받으면 숫자 없이 */
+      if (T && T.m && T.m.kind === 'insight' && /^\d{5}$/.test(String(T.code || '')) && self.JDJ_REP) {
+        const PJ = await J(ASST_DATA.replace(/brief\/$/, 'price/') + T.code + '.json');
+        if (PJ && Array.isArray(PJ.units)) T = self.JDJ_ATAILOR.tailor(pool, Object.assign({ units: { [T.code]: PJ.units }, REP: self.JDJ_REP }, tc));
+      }
+      const P = T && self.JDJ_ATAILOR.push(T);
       if (P) { TL = T; m = T.m; p = { title: P.title, body: P.body, actions: P.actions, q: P.asks.map(a => a[0]), m }; }
     } catch (e) { TL = null; }
   }   // 시험 톡: 처음 받은 것처럼(오늘 첫 소식부터) — 보낸 기록은 지우지 않고 그대로 쌓아요
-  if (m) { p.id = A.msgKey(m, today); await asstPut('sent', [].concat(Array.isArray(sent) ? sent : [], [p.id]).slice(-200)); await asstKeep({ id: p.id, kind: m.kind, head: String(m.head || '').slice(0, 160), body: String(m.body || '').slice(0, 400), at: String(m.at || '').slice(0, 120), tip: String(m.tip || '').slice(0, 300), why: String(m.why || '').slice(0, 300), short: String(m.short || '').slice(0, 40), num: String(m.num || '').slice(0, 20), tag: String(m.tag || '').slice(0, 20), ty: String(m.ty || '').slice(0, 20), apt: String(m.apt || '').slice(0, 60), wk: m.wk ? 1 : 0, nums: (m.nums || []).slice(0, 6), links: (m.links || []).slice(0, 5), ask: (TL ? TL.asks : (m.ask || [])).slice(0, 3), t: Date.now(), ...(TL ? { why: String(TL.why || m.why || '').slice(0, 300), bs: String(TL.basis || '').slice(0, 200), tl: 1 } : {}) }); }   // 짧은 제목·숫자·꼬리표도(대화 줄에 새 모양으로 — 대표 12/7 09:10)
+  if (m) { p.id = A.msgKey(m, today); await asstPut('sent', [].concat(Array.isArray(sent) ? sent : [], [p.id]).slice(-200)); await asstKeep({ id: p.id, kind: m.kind, head: String(m.head || '').slice(0, 160), body: String(m.body || '').slice(0, 400), at: String(m.at || '').slice(0, 120), tip: String(m.tip || '').slice(0, 300), why: String(m.why || '').slice(0, 300), short: String(m.short || '').slice(0, 40), num: String(m.num || '').slice(0, 20), tag: String(m.tag || '').slice(0, 20), ty: String(m.ty || '').slice(0, 20), apt: String(m.apt || '').slice(0, 60), wk: m.wk ? 1 : 0, nums: (m.nums || []).slice(0, 6), links: (m.links || []).slice(0, 5), ask: (TL ? TL.asks : (m.ask || [])).slice(0, 3), t: Date.now(), ...(TL ? { why: String(TL.why || m.why || '').slice(0, 300), bs: String(TL.basis || '').slice(0, 200), tl: 1 } : {}), ...(TL && TL.card ? { head: TL.card.head.slice(0, 160), short: TL.card.short, num: TL.card.num.slice(0, 20), body: TL.card.body.slice(0, 400), at: TL.card.at } : {}) }); }   // 짧은 제목·숫자·꼬리표도(대화 줄에 새 모양으로 — 대표 12/7 09:10)
   delete p.m;
   return p;
 }

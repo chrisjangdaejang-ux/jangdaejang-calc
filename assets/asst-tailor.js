@@ -1,12 +1,12 @@
 /* 맞춤형 비서톡(대표 개발 순서 2단계 — 2026-12-27) — 화면 없음, 계산만. 시험: node tools/asst-tailor-test.js
    알림 순간에 그 사람의 내 집·관심 단지·관심 지역·이전 질문 주제를 오늘 바뀐 소식과 이어서
-     ① '왜 나에게 중요한지' 쉬운 말 한 줄(숫자에는 실제 날짜 범위)  ② 그 사람에게 가장 쓸모 있는 다음 질문 2~3개  ③ AI(v2)가 이어 받을 근거 줄 을 만들어요.
+     ① '왜 나에게 중요한지' 쉬운 말 한 줄(숫자·기간은 공용 계산 rep-core — 지도·AI 와 같은 기간·같은 값)  ② 그 사람에게 가장 쓸모 있는 다음 질문 2~3개  ③ AI(v2)가 이어 받을 근거 줄 을 만들어요.
    - 모두 기기 안에서 공개 자료로 계산해요. 서버로 아무것도 보내지 않아요(관심 단지·질문 문장 그대로 — 지금 알림 구조와 같음).
    - AI 는 부르지 않아요. 사용자가 알림·단추를 눌러 질문할 때만 내 비서 화면이 v2 를 불러요(비용 0원 → 물을 때만).
    - 숫자는 소식 카드에 이미 있는 집예보 자료 값만 써요. 수익률·미래 가격·전망은 만들지 않아요. 광고성 항목(ad·lead·web)은 다루지 않아요(정보 알림만).
    - 질문 단추 값은 '^q:질문' — 손으로 친 질문과 같은 경로(v2 가 켜져 있으면 v2 가 앞 대화·카드 근거와 함께 답).
    - 켜짐: assets/config.js ASST_TAILOR === true(기본 꺼짐) 또는 이 기기 미리 보기(jdj_tailor_preview=1, 주소 ?preview=tailor). 꺼져 있으면 부르는 쪽이 지금 그대로.
-   window.JDJ_ATAILOR = { on, topicsOf, roleOf, why, asks, basis, tailor, push, rank, periodKo } */
+   window.JDJ_ATAILOR = { on, topicsOf, roleOf, why, asks, basis, tailor, push, rank, repOf, moveLine } */
 (function (root) {
   'use strict';
   const PV = 'jdj_tailor_preview';
@@ -45,19 +45,6 @@
     return e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`;
   }
   const pctTxt = x => `${Math.abs(Math.round(x * 10) / 10)}%`;
-  const ISO = /^\d{4}-\d{2}-\d{2}$/;
-  const lastDay = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
-  /** 기간 비교 칸 이름('10~12월', '7~9월', '1~3월')을 실제 날짜 범위로. asOf(자료 확인일 'YYYY-MM-DD')가 든 칸은 그날까지.
-      → '2026년 10월 1일~12월 27일' (알 수 없으면 '') */
-  function periodKo(lab, asOf) {
-    const m = /^(\d{1,2})~(\d{1,2})월$/.exec(String(lab || '').trim()); if (!m || !ISO.test(String(asOf || ''))) return '';
-    const a = +m[1], b = +m[2], y0 = +asOf.slice(0, 4), mo = +asOf.slice(5, 7);
-    /* 해: 이 칸 첫 달이 확인일 달보다 뒤면 지난해(예: 12월 확인 → '10~12월' 올해, 1월 확인 → '10~12월' 지난해) */
-    const y = a > mo ? y0 - 1 : y0;
-    const cur = y === y0 && a <= mo && mo <= b;
-    const endD = cur ? +asOf.slice(8, 10) : lastDay(y, b);
-    return `${y}년 ${a}월 1일~${cur ? mo : b}월 ${endD}일`;
-  }
   const NO_FUTURE = /(오를\s*(거|것)|내릴\s*(거|것)|전망|예상\s*수익|수익률|오를\s*가능성|상승\s*예상|하락\s*예상)/;
 
   /* ---------- 이 소식이 누구 이야기인지 ---------- */
@@ -92,16 +79,34 @@
 
   /* ---------- ① 왜 나에게 중요한지(쉬운 말 한 줄 — 근거 있는 것만) ---------- */
   const TOPIC_KO = { tax: '세금', loan: '대출·금리', jeonse: '전세', cy: '청약', sell: '집 팔기', buy: '집 사기', redev: '재개발·재건축' };
-  function moveLine(item, short) {   // 자체 분석 카드: '실거래 중간값이 2026년 7월 1일~9월 30일 1억 3,400만 원(7건)에서 2026년 10월 1일~12월 27일 1억 6,300만 원(5건)으로 21.6% 올랐어요'
-    const c = item && item.cx; if (!c || !Array.isArray(c.w) || c.w.length < 2) return '';
-    const a = c.w[c.w.length - 2], b = c.w[c.w.length - 1], pa = periodKo(a[0], c.asOf), pb = periodKo(b[0], c.asOf);
-    if (!pa || !pb || !(a[1] > 0) || !(b[1] > 0) || !isFinite(+c.chg)) return '';
-    const dir = c.chg > 0 ? '올랐어요' : '내렸어요';
-    if (short) {   // 알림 한 줄: 같은 해면 해를 빼고 '10월 1일~12월 27일 실거래 중간값 1억 6,300만 원(5건), 7월 1일~9월 30일보다 21.6% 올랐어요'
-      const y = String(c.asOf).slice(0, 4) + '년 ', s0 = x => x.indexOf(y) === 0 ? x.slice(y.length) : x;
-      return `${s0(pb)} 실거래 중간값 ${won(b[1])}(${b[2]}건), ${s0(pa)}보다 ${pctTxt(c.chg)} ${dir}`;
-    }
-    return `실거래 중간값이 ${pa} ${won(a[1])}(${a[2]}건)에서 ${pb} ${won(b[1])}(${b[2]}건)으로 ${pctTxt(c.chg)} ${dir}${b[2] < 10 ? '(거래가 적어 흔들릴 수 있어요)' : ''}`;
+  /* 기간·값은 공용 계산 rep-core(window.JDJ_REP — 지도·AI 도구와 같은 계산, engine/calc #850) 하나로:
+     시·군·구 공개 자료의 마지막 계약일부터 최근 3개월(값에 쓴 거래 5건 미만이면 최근 1년), 비교는 그 직전 같은 길이. 끝 날은 확인일이 아니라 실제 마지막 계약일.
+     ctx.units = { 시군구코드: price/{구}.json units } (이 기기가 공개 자료를 받아 넘김) · units 행 [11] = [계약일, 전용㎡, 층, 금액(만원), 유형, 신고가] */
+  const toRows = u => (Array.isArray(u && u[11]) ? u[11] : []).filter(x => Array.isArray(x) && +x[3] > 0).map(x => ({ date: String(x[0]), area: +x[1], amt: +x[3], share: 0, direct: x[4] === 1 ? 1 : 0 }));
+  function dayBefore(d) { const s = String(d || ''); if (!/^\d{8}$/.test(s)) return ''; const t = new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8)) - 864e5); return t.getUTCFullYear() + String(t.getUTCMonth() + 1).padStart(2, '0') + String(t.getUTCDate()).padStart(2, '0'); }
+  /** 소식의 단지·평형 → { m, label, period, n, v(총액 중간값 만원), ppy(3.3㎡당 만원), why1, prev:{label, period, n, v}|null, chg(%)|null } | null(자료 없음) */
+  function repOf(item, ctx) {
+    ctx = ctx || {};
+    const REP = ctx.REP || root.JDJ_REP, s = subjOf(item), U = s && ctx.units ? ctx.units[String(s.code)] : null;
+    if (!REP || !s || !Array.isArray(U) || !U.length) return null;
+    const all = []; U.forEach(u => toRows(u).forEach(r => all.push(r)));
+    const win = REP.window(REP.lastDay(all)); if (!win) return null;
+    const u = U.find(r => r && r[2] === s.apt && (!s.dong || r[1] === s.dong) && (!s.band || r[3] === s.band)); if (!u) return null;
+    const rows = toRows(u), cur = REP.pick(rows, win); if (!cur || !cur.lead) return null;
+    const pp = REP.pick(rows, win, { val: r => (r.area > 0 && r.amt > 0 ? r.amt * REP.PY / r.area : null) }), ppB = pp ? (cur.m === 3 ? pp.m3 : pp.y1) : null;
+    const pw = REP.window(dayBefore(cur.from)), P = pw ? REP.pick(rows, pw, { min: 1 }) : null, pb = P ? (cur.m === 3 ? P.m3 : P.y1) : null;
+    const prev = pb && pb.v != null && pb.n > 0 ? { label: cur.m === 3 ? '그 전 3개월' : '그 전 1년', period: REP.span(pb.from, pb.to), n: pb.n, v: pb.v } : null;
+    return { m: cur.m, label: cur.label, period: cur.period, n: cur.n, v: cur.v, ppy: ppB && ppB.v != null ? Math.round(ppB.v) : null, why1: cur.why || '',
+      prev, chg: prev ? Math.round((cur.v / prev.v - 1) * 1000) / 10 : null };
+  }
+  /** rp(repOf) → 쉬운 말 한 줄. short: 알림용 짧은 꼴 */
+  function moveLine(rp, short) {
+    if (!rp || !(rp.v > 0)) return '';
+    const dir = rp.chg == null ? '' : Math.abs(rp.chg) < 0.05 ? `${rp.prev.label}과 같아요` : `${rp.prev.label}보다 ${pctTxt(rp.chg)} ${rp.chg > 0 ? '올랐어요' : '내렸어요'}`;
+    if (short) return `${rp.label}(${rp.period}) 실거래 중간값 ${won(rp.v)}(${rp.n}건)${dir ? ', ' + dir : '이에요'}`;
+    return `실거래 중간값이 ${rp.label}(${rp.period}) ${won(rp.v)}${rp.ppy ? `(3.3㎡당 ${won(rp.ppy)}` + `·${rp.n}건)` : `(${rp.n}건)`}이에요.` +
+      (rp.prev ? ` ${rp.prev.label}(${rp.prev.period}) ${won(rp.prev.v)}(${rp.prev.n}건)${rp.chg != null && Math.abs(rp.chg) >= 0.05 ? `보다 ${pctTxt(rp.chg)} ${rp.chg > 0 ? '올랐어요' : '내렸어요'}` : '과 같아요'}.` : '') +
+      (rp.why1 ? ` ${rp.why1}.` : '');
   }
   /** 문장 끝에서 자르기(낱말 중간에서 끊지 않음) */
   function cut(s, n) {
@@ -112,12 +117,14 @@
   }
   function why(item, ctx) {
     const R = roleOf(item, ctx), k = kindOf(item), s = subjOf(item), nm = s ? s.apt : '';
-    const mv = moveLine(item);
+    const rp = repOf(item, ctx), mv = moveLine(rp);
     const who = R.r === 'own' ? `내 집 ${nm}` : R.r === 'watch' ? `관심 단지 ${nm}` : '';
     let out = '';
-    if (k === 'insight' && mv) {
-      out = who ? `${who}${eunNeun(who)} ${mv}.` : R.r === 'area' && R.d && R.d.n ? `관심 지역 ${R.d.n}의 ${nm} ${mv}.` : '';
-      if (out && R.r === 'own') out += ' 팔거나 갈아탈 계획이 있다면 세금과 함께 보면 좋아요.';
+    if (k === 'insight' && (who || R.r === 'area')) {
+      const sb = who || `내 동네 ${nm}`, band = s && s.band ? ' ' + s.band : '';
+      /* 공용 계산 값이 있을 때만 숫자 — 없으면 숫자 없이(카드의 분기 이름 값은 알림 문장에 옮기지 않음) */
+      out = mv ? `${sb}${band}${eunNeun(band || sb)} ${mv}` : `${sb}${band}의 실거래 흐름이 바뀌었어요. 눌러서 최근 3개월 실거래를 확인해 보세요.`;
+      if (R.r === 'own') out += ' 팔거나 갈아탈 계획이 있다면 세금과 함께 보면 좋아요.';
     } else if ((k === 'high' || k === 'trade' || k === 'drop') && who) {
       const t = String(item.t || '').replace(/^[^:]+:\s*/, '');
       out = `${who}에 ${k === 'high' ? '신고가' : k === 'drop' ? '눈에 띄게 낮은' : '새'} 거래가 올라왔어요${t ? `(${t})` : ''}.` + (R.r === 'own' ? ' 내 집 시세를 다시 확인해 볼 때예요.' : '');
@@ -178,11 +185,15 @@
 
   /* ---------- ③ AI 가 이어 받을 근거 줄(대화 기록 카드 줄 — 200자) ---------- */
   function basis(item, ctx) {
-    const R = roleOf(item, ctx), s = subjOf(item), mv = moveLine(item), k = kindOf(item);
+    const R = roleOf(item, ctx), s = subjOf(item), k = kindOf(item), rp = k === 'insight' ? repOf(item, ctx) : null;
     const who = R.r === 'own' ? '사용자의 내 집' : R.r === 'watch' ? '사용자의 관심 단지' : R.r === 'area' ? '사용자의 관심 지역' : '';
     const subj = s ? [s.dong, s.apt, s.band].filter(Boolean).join(' ') : '';
     const src = String((item && item.at) || '').slice(0, 60);
-    const fact = mv || String((item && (item.t || item.body || item.head)) || '').slice(0, 100);
+    if (rp && rp.v > 0) {   // 다음 턴 AI 가 그대로 이어 받는 숫자(공용 계산 한 묶음 — 지도·AI 도구와 같은 기간·값)
+      const pv = rp.prev ? `, ${rp.prev.label}(${rp.prev.period}) ${won(rp.prev.v)}(${rp.prev.n}건) 대비 ${rp.chg > 0 ? '+' : rp.chg < 0 ? '−' : ''}${pctTxt(rp.chg || 0)}` : '';
+      return `알림 근거(${who || '소식'} · 집예보 공용 계산, 지도·AI와 같은 기간·값): ${subj} ${rp.label}(${rp.period}) 중간값 ${won(rp.v)}(${rp.ppy ? `3.3㎡당 ${won(rp.ppy)}·` : ''}${rp.n}건)${pv}`.replace(/\s+/g, ' ').slice(0, 200);
+    }
+    const fact = k === 'insight' ? String(item.head || '') : String((item && (item.t || item.body || item.head)) || '').slice(0, 100);
     return `알림으로 보낸 소식(${k || '소식'}${who ? ' · ' + who : ''}): ${subj ? subj + ' — ' : ''}${fact}${src ? ' · 출처 ' + src : ''}`.replace(/\s+/g, ' ').slice(0, 200);
   }
 
@@ -198,7 +209,13 @@
   /** → { m, role, why, asks:[[qv,label]], basis, cls:'info' } | null */
   function tailor(msgs, ctx) {
     const L = rank(msgs, ctx), m = L[0]; if (!m) return null;
-    return { m, role: roleOf(m, ctx).r, why: why(m, ctx), asks: asks(m, ctx, 3), basis: basis(m, ctx), cls: 'info', more: L.length - 1 };
+    const rp = kindOf(m) === 'insight' ? repOf(m, ctx) : null, sj = subjOf(m) || {};
+    /* 카드 글도 같은 공용 계산 값으로(한 카드 안에 엔진 분기 값과 공용 계산 값이 섞이지 않게) — 공용 값이 없으면 카드는 원래 그대로 */
+    const card = rp && rp.v > 0 ? { head: `${rp.chg == null ? '실거래 흐름' : rp.chg > 0 ? '값이 오른 곳' : rp.chg < 0 ? '값이 내린 곳' : '값이 그대로인 곳'}: ${sj.apt}`,
+      short: `${rp.chg == null ? '실거래 흐름' : rp.chg > 0 ? '값이 오른 곳' : rp.chg < 0 ? '값이 내린 곳' : '값이 그대로'} · ${sj.apt}`.slice(0, 40),
+      num: rp.chg == null ? '' : `${rp.chg > 0 ? '+' : rp.chg < 0 ? '−' : ''}${pctTxt(rp.chg)}`, body: moveLine(rp, false),
+      at: '국토교통부 실거래 공개 자료 · 집예보 공용 계산(지도·AI와 같은 기간·값)' } : null;
+    return { m, role: roleOf(m, ctx).r, why: why(m, ctx), asks: asks(m, ctx, 3), basis: basis(m, ctx), rp, card, code: sj.code || '', cls: 'info', more: L.length - 1 };
   }
   /** 알림 한 벌: { title, body, actions:[{action:'a0'|'a1', title}], asks } — 알림 단추는 2개까지(안드로이드), 단추 글은 짧게 */
   function push(T) {
@@ -206,7 +223,7 @@
     const m = T.m, head = String(m.short || m.head || m.t || '').replace(/\*\*/g, '').trim();
     const pre = T.role === 'own' ? '내 집 소식' : T.role === 'watch' ? '관심 단지 소식' : T.role === 'area' ? '내 동네 소식' : '오늘 챙길 소식';
     const title = `집예보 비서 · ${pre}`.slice(0, 60);
-    const s = subjOf(m), mv = moveLine(m, true);
+    const s = subjOf(m), mv = moveLine(T.rp, true);
     const lead = mv && s ? `${T.role === 'own' ? '내 집' : T.role === 'watch' ? '관심 단지' : ''} ${s.apt} ${s.band || ''}: ${mv}.`.replace(/\s+/g, ' ').trim() : (T.why || head);
     const tail = T.more > 0 ? ` 외 ${Math.min(T.more, 2)}가지` : '';
     const body = cut(lead, 140 - tail.length) + tail;
@@ -214,7 +231,7 @@
     return { title, body, actions: acts, asks: (T.asks || []).slice(0, 3) };
   }
 
-  const API = { PV, TOPIC_RX, on, topicsOf, roleOf, why, asks, basis, rank, tailor, push, periodKo, moveLine, NO_FUTURE };
+  const API = { PV, TOPIC_RX, on, topicsOf, roleOf, why, asks, basis, rank, tailor, push, repOf, moveLine, NO_FUTURE };
   root.JDJ_ATAILOR = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

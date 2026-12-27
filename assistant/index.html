@@ -1113,7 +1113,7 @@ html body.gchat-on .jtab{display:flex!important}
     return out.map(function (x) {
       if (!x || x.k !== 'card') return x;
       /* 카드 줄이 어느 알림 카드인지: 같은 id, 아니면(가리키는 카드로 고른 줄은 id 가 없음) 근거 줄의 단지 이름(동·단지·평형)이 그 줄에 들어 있는 가장 최근 카드 */
-      var row = x.id ? rows.filter(function (m) { return m.id === x.id; })[0] : rows.slice().reverse().filter(function (m) { var sj = /\):\s(.+?)\s—\s/.exec(m.am.bs); return sj && String(x.t || '').indexOf(sj[1]) >= 0; })[0];
+      var row = x.id ? rows.filter(function (m) { return m.id === x.id; })[0] : rows.slice().reverse().filter(function (m) { var sj = /\):\s(.+?)\s(?:—\s|최근 (?:3개월|1년)\()/.exec(m.am.bs); if (!sj) return false; var w = sj[1].split(' '), apt = w.length > 2 ? w.slice(1, -1).join(' ') : sj[1], tx = String(x.t || ''); return tx.indexOf(sj[1]) >= 0 || (apt.length >= 2 && tx.indexOf(apt) >= 0); })[0];   // 동·단지·평형 그대로, 또는 단지 이름(카드 짧은 제목에는 동·평형이 없음)
       return row ? Object.assign({}, x, { t: String(row.am.bs).slice(0, 200) }) : x;
     });
   }
