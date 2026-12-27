@@ -2265,7 +2265,7 @@ async function kindDeals(it, deal){
    실선 = 그 달 실제 계약이 있는 달, 연한 점선 = 계약 없이 앞선 거래로 이어진 값, 3개월 동안 계약이 없으면 선을 끊어요 */
 const KG = { it: null, deal: 's', list: [], span: 36 };
 function kindSeries(list, deal, kind){
-  const PYK = 3.3058, val = t => deal === 'w' ? (t.rent > 0 ? t.rent : 0) : deal === 'j' ? (t.dep > 0 && t.area > 0 ? t.dep / t.area * PYK : 0)
+  const PYK = 3.305785, val = t => deal === 'w' ? (t.rent > 0 ? t.rent : 0) : deal === 'j' ? (t.dep > 0 && t.area > 0 ? t.dep / t.area * PYK : 0)
     : kind === 'd' ? (t.amt > 0 && t.land > 0 ? t.amt / t.land * PYK : 0) : (t.amt > 0 && t.area > 0 ? t.amt / t.area * PYK : 0);
   const by = new Map(); for (const t of list || []) { const v = val(t), ym = String(t.d || '').slice(0, 6); if (!(v > 0) || !/^\d{6}$/.test(ym)) continue; (by.get(ym) || by.set(ym, []).get(ym)).push(v); }
   if (!by.size) return null;
@@ -2318,7 +2318,7 @@ function openEstCard(it){
   const BC = window.JDJ_BMAPC, d = it.d, ind = BC.isInd(d), kt = ind ? '공장·창고' : '통건물';
   SEL = null; KSEL = it; BL = null; render();
   const sdn = (IX.sido.find(x => x.id === sdOfCode(it.code)) || {}).short || '', m2 = a => a > 0 ? (Math.round(a * 10) / 10).toLocaleString() + '㎡' : '-';
-  const up = d.land > 0 ? d.amt / d.land * 3.3058 : null, ua = d.area > 0 ? d.amt / d.area * 3.3058 : null;
+  const up = d.land > 0 ? d.amt / d.land * 3.305785 : null, ua = d.area > 0 ? d.amt / d.area * 3.305785 : null;
   const rows = [['거래 금액', `<b>${esc(BC.won(d.amt))}</b><small>국토교통부 신고 실거래 · ${esc(BC.fmtDate(d.date))} 계약</small>`],
     ['거래 위치', `<b>근처 추정 위치</b><small>공개 자료(면적·연도·용도)로 찾은 추정 위치예요</small>`],   // 두 줄 문구에 덧붙이지 않음(추정 정도·거래 방식은 아래 칸 — 12/26 운영 확인)
     ['대지면적', esc(m2(d.land)) + (up ? `<small>대지 3.3㎡당 ${esc(BC.won(Math.round(up)))}</small>` : '')], ['연면적', esc(m2(d.area)) + (ua ? `<small>연면적 3.3㎡당 ${esc(BC.won(Math.round(ua)))}</small>` : '')],
@@ -2398,7 +2398,7 @@ function lrDraw(it){
   const R = BCX.landRecent(lt.rows, { dong: it.dong, byJimok: true }), L = R.rows.slice().sort((a, b) => b.n - a.n).slice(0, 5);
   if (!L.length) { el.innerHTML = `<small>최근 1년(${esc(BCX.fmtDate(+BCX.periodFrom(R.end, 12)))}~${esc(BCX.fmtDate(R.end))}) 이 동네 땅 거래가 없어요</small>`; return; }
   el.innerHTML = `<ul class="bl-last">${L.map(r => { const p = r.lead || r.y1; return `<li>${esc(r.jimok || '지목 없음')} ${r.v != null ? `<b>${esc(r.label)} 3.3㎡당 ${esc(BCX.won(Math.round(r.v)))}</b>` : ''}<small style="display:inline"> · ${esc(BCX.periodSpan(p))} ${(r.lead ? r.lead.n : r.y1.n).toLocaleString()}건${r.v == null ? ' · 최근 1년 거래가 3건이 안 돼 가운데값은 비워요' : r.why ? ' · ' + esc(r.why) : ''}</small></li>`; }).join('')}</ul>
-    <small>${esc(sggName(it.code))} 마지막 계약일 ${esc(BCX.fmtDate(R.end))}부터 · 3.3㎡당 = 금액 ÷ 거래 면적 × 3.3058(지분 거래는 산 몫 면적) · 지도 말풍선·내 비서와 같은 계산</small>`;
+    <small>${esc(sggName(it.code))} 마지막 계약일 ${esc(BCX.fmtDate(R.end))}부터 · 3.3㎡당 = 금액 ÷ 거래 면적 × 3.305785(지분 거래는 산 몫 면적) · 지도 말풍선·내 비서와 같은 계산</small>`;
 }
 function blLoad(){
   const it = BL.it, TL = window.JDJ_TLIST, my = BL; if (it.kind !== 'land' || !TL || !TL.loadTx) return;
@@ -2466,7 +2466,7 @@ function openCommBldgCard(b){
     <p class="cb-go"><button type="button" class="cb-detail" data-track="map_comm_bldg_detail">건물 상세 보기 — 건축물대장·공시지가·전체 거래 ›</button></p>
     <div class="mc" id="cbChart"></div>
     <section class="bl-box" id="cbTr" aria-label="호실 거래 목록"></section>
-    <p class="note">자료: 국토교통부 상업업무용 부동산 매매 실거래(집합) · 3.3㎡당 = 금액 ÷ 전용면적 × 3.3058 · 해제(취소) 신고된 거래는 국토교통부 자료 단계에서 빠져 있어요. 내 비서 상가 시세와 같은 자료·같은 계산이에요.</p>`;
+    <p class="note">자료: 국토교통부 상업업무용 부동산 매매 실거래(집합) · 3.3㎡당 = 금액 ÷ 전용면적 × 3.305785 · 해제(취소) 신고된 거래는 국토교통부 자료 단계에서 빠져 있어요. 내 비서 상가 시세와 같은 자료·같은 계산이에요.</p>`;
   showSheet();
   CBC = { b, span: 0, n: 20 };
   { const go = $('sheet').querySelector('.cb-detail'); if (go) go.onclick = () => { try { sessionStorage.setItem('jdj_parcel_q', [sdn, sggName(b.code), b.dong, b.jibun].filter(Boolean).join(' ')); } catch (e) {} location.href = JB.SITE + 'parcel/'; }; }   // 지번 공개 건물(구분상가)만 — 통건물 추정 카드는 상세로 넘기지 않음(가린 지번을 특정 건물로 굳히지 않게)

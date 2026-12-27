@@ -20,7 +20,7 @@
   const TLS = () => root.JDJ_TLIST || req('trade-list.js');      // 이번 달(신고 중) 매매 계약 더하기 규칙(recentOf) — 거래 목록·건수만, 시세 흐름 그래프·점수와 무관
   const STN = () => root.JDJ_STN || req('station-near.js');
   const LIFE = () => root.JDJ_LIFE || req('life-view.js');
-  const PY = 3.3058;
+  const PY = 3.305785;
   const PRODUCT = { id: 'danji', name: '단지 리포트(검증 자료)', amount: 9900 };
   /* 결과(R) 맨 위 칸 이름 — 이 목록 밖의 칸은 만들지 않아요(시험이 확인) */
   const FIELDS = ['v', 'product', 'issued', 'danji', 'period', 'recent', 'periods', 'sum12', 'pop', 'allTime', 'jr', 'rent', 'trend', 'comps', 'life', 'redev', 'supply', 'regulated', 'checklist', 'sources', 'limits', 'appendix', 'notes'];
@@ -31,8 +31,8 @@
   const counts = s => { const o = []; for (const ch of String(s || '')) o.push(Math.max(0, ch.charCodeAt(0) - 48)); return o; };
   const median = a => { const s = a.filter(v => isFinite(v)).slice().sort((x, y) => x - y), n = s.length; if (!n) return 0; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
   const r1 = v => Math.round(v * 10) / 10;
-  const ppaOf = (amt, area) => (amt > 0 && area > 0) ? Math.round(amt / area * PY) : 0;   // 3.3㎡당(만원) = 금액 ÷ 전용㎡ × 3.3058
-  const pyOf = a => a > 0 ? r1(a / PY) : 0;                                                 // 전용 평 = 전용㎡ ÷ 3.3058
+  const ppaOf = (amt, area) => (amt > 0 && area > 0) ? Math.round(amt / area * PY) : 0;   // 3.3㎡당(만원) = 금액 ÷ 전용㎡ × 3.305785
+  const pyOf = a => a > 0 ? r1(a / PY) : 0;                                                 // 전용 평 = 전용㎡ ÷ 3.305785
   const ymdDot = d => { const s = String(d); return s.length >= 8 ? `${s.slice(0, 4)}.${s.slice(4, 6)}` + (s.slice(6, 8) !== '00' ? '.' + s.slice(6, 8) : '') : s; };
   const ymDot = ym => { const s = String(ym || ''); return s.length >= 6 ? `${s.slice(0, 4)}.${s.slice(4, 6)}` : ''; };
   const ymKo = ym => { const s = String(ym || ''); return s.length >= 6 ? `${s.slice(0, 4)}년 ${+s.slice(4, 6)}월` : ''; };

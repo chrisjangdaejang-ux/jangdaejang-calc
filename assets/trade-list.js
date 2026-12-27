@@ -116,7 +116,7 @@
     return h.length === 1 ? +h[0][1] : null;
   }
   /** 평형 글자(소수 첫째) — '33.7평형' */
-  /** 평형 글자 — 공급㎡ ÷ 3.3058 정수 반올림 '34평형'(대표 12/20 결정). 평당가 계산은 공급㎡ 그대로(이 글자로 나누지 않음) */
+  /** 평형 글자 — 공급㎡ ÷ 3.305785 정수 반올림 '34평형'(대표 12/20 결정). 평당가 계산은 공급㎡ 그대로(이 글자로 나누지 않음) */
   const pyeong = sup => pos(sup) ? `${Math.round(+sup / PY)}평형` : '';
   /** 공급㎡ 소수 첫째 */
   const supTxt = sup => pos(sup) ? `공급 ${(Math.round(+sup * 10) / 10).toLocaleString('ko-KR')}㎡` : '';
@@ -498,8 +498,8 @@
     const capN = K.cap && rows.length >= K.cap ? ` 공개 자료에 담긴 구 전체 최근 ${K.cap}건 안에서 찾은 값이에요.` : '';
     const note = (K.sup ? PYEONG_SAY + ' ' : '') + (rows.length ? `${per} 공개 실거래 ${rows.length}건 기준${medTxt ? ' — ' + medTxt : ''}.` : '이 조건으로 공개 자료에서 확인된 계약이 없어요.') + capN
       + (rows.pend ? ' ' + pendSay(rows.pend) : '')
-      + (K.sup ? ` 평형(공급) 기준 3.3㎡당 = 거래가 × 3.3058 ÷ 공급면적, 전용 기준 3.3㎡당 = 거래가 × 3.3058 ÷ ${BASIS_SAY[K.basis]}. ${SUP_SRC}${rows.some(r => !r.sup) ? ' 건축물대장에서 공급면적을 찾지 못한 거래는 전용면적만 적었어요(짐작해서 채우지 않아요).' : ''}`
-        : ` 면적은 ${BASIS_SAY[K.basis] || K.basis}${K.land ? ` · ${BASIS_SAY[K.land]}` : ''} 기준, 3.3㎡당 = 거래가 × 3.3058 ÷ 면적.`) + ` 직거래도 빼지 않고 목록·중간값에 모두 넣었고, 목록에 '직거래'로 표시했어요. 자료: 국토교통부 실거래 신고(해제 거래 제외)${K.sup ? ' · 국토교통부 건축물대장(공급면적)' : ''}.`;
+      + (K.sup ? ` 평형(공급) 기준 3.3㎡당 = 거래가 × 3.305785 ÷ 공급면적, 전용 기준 3.3㎡당 = 거래가 × 3.305785 ÷ ${BASIS_SAY[K.basis]}. ${SUP_SRC}${rows.some(r => !r.sup) ? ' 건축물대장에서 공급면적을 찾지 못한 거래는 전용면적만 적었어요(짐작해서 채우지 않아요).' : ''}`
+        : ` 면적은 ${BASIS_SAY[K.basis] || K.basis}${K.land ? ` · ${BASIS_SAY[K.land]}` : ''} 기준, 3.3㎡당 = 거래가 × 3.305785 ÷ 면적.`) + ` 직거래도 빼지 않고 목록·중간값에 모두 넣었고, 목록에 '직거래'로 표시했어요. 자료: 국토교통부 실거래 신고(해제 거래 제외)${K.sup ? ' · 국토교통부 건축물대장(공급면적)' : ''}.`;
     const h = href(kind, q), top = rows.slice(0, LATEST), RL = top.map(r => rowLink(kind, r, q));
     return { kind, cap: `${scope ? scope + ' · ' : ''}${K.t} 최근 계약 ${Math.min(LATEST, rows.length)}건`, head: head(kind), rows: top.map(r => cells(kind, r)), note,
       hrefs: RL.map(x => x.href), paddrs: RL.map(x => x.paddr || ''),

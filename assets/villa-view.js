@@ -16,7 +16,7 @@
   let M, V, R, VX = null, DOC = null, H = null, RD = null, RH = null, CUR = null, inited = false;
   const S = { si: 0, g: '', d: '', key: '', span: 0 };
   const won = v => M.won(v), ymL = v => M.ymLabel(v), ymK = v => M.ymKo(v);
-  const py = a => a ? (a / 3.3058).toFixed(1) : '';
+  const py = a => a ? (a / 3.305785).toFixed(1) : '';
   const fmt = n => Number(n).toLocaleString('ko-KR');
   const updown = v => v == null ? '' : v > 0.0005 ? 'up' : v < -0.0005 ? 'dn' : '';
   const sgOf = c => { for (const s of (VX && VX.sido) || []) { const g = s.g.find(x => x.c === c); if (g) return { sido: s.n, name: g.n }; } return { sido: '', name: c }; };
