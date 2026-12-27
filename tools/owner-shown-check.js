@@ -9,7 +9,7 @@ const MIN = 60000;
 function plan(om, st, today, now, kstMin, omAt) {
   if (!st || !st.ok || !Array.isArray(st.ledger)) return { ok: false, why: '서버 상태 확인 실패' };
   if (!om || om.v !== 2 || om.send !== true || om.date !== today) {
-    if (kstMin >= 9 * 60) return { ok: false, why: '09시가 지났는데 오늘(' + today + ') 발송할 원고가 main 에 없음' };
+    if (kstMin >= 9 * 60) return { ok: false, kind: 'no_msg', why: '09시가 지났는데 오늘(' + today + ') 발송할 원고가 main 에 없음' };
     return { ok: true, why: '오늘 원고 아직 없음(09시 전)' };
   }
   const mine = st.ledger.filter(x => x.mid === om.id && x.msha === om.sha256);
@@ -89,7 +89,20 @@ function cntLines(dg) {
   if ((c.warn || []).length) out.push('  ⚠ 경보: ' + c.warn.map(w => W[w] || w).join(' · '));
   return out;
 }
-module.exports = { plan, diag, dayLine, rxLines, cntLines };
+/* 12/27 원고 부재 ↔ 표시 실패 구분(engine #132 8112644443 규칙 5 · ChatGPT 8112999483 동의 '원고 부재 표시 실패와 서버 장애의 구분'):
+   원고가 main 에 없어서 생긴 결과는 '표시 실패'가 아님 — 서버(Cloudflare 06:40·07:30 점검)가 오늘 '원고 없음 — 보내지 않음(대체물 없음)'을 기록했으면
+   종료 0 + 경고(원고 부재·보류)로 남기고 '배포 실패 경보'(표시 확인 실패)로 세지 않음. 그 점검 기록조차 없으면 서버 쪽 문제라 실패(종료 1).
+   원고가 있는데 안 나갔거나·접수 뒤 표시가 없는 경우는 지금처럼 실패. 원고를 다시 보내지 않음 */
+function verdict(p, st, today) {
+  if (p.ok) return { code: 0, label: '정상', why: p.why };
+  if (p.kind !== 'no_msg') return { code: 1, label: '표시 실패', why: p.why };
+  const dayOf = ms => new Date(Number(ms || 0) + 9 * 3600000).toISOString().slice(0, 10);
+  const held = ((st && st.log) || []).filter(e => e && e.mid === 'premsg' && /^hold:/.test(String(e.result || '')) && dayOf(e.at) === today);
+  if (!held.length) return { code: 1, label: '원고 부재 + 서버 점검 기록 없음', why: p.why + ' — 서버의 06:40·07:30 원고 점검 기록도 없음(서버·예약 실행 확인 필요)' };
+  const hm = ms => new Date(Number(ms || 0) + 9 * 3600000).toISOString().slice(11, 16);
+  return { code: 0, label: '원고 부재(보류) — 시스템 표시 실패 아님', why: p.why + ' — 서버가 ' + held.map(e => hm(e.at)).join('·') + ' 점검에서 보내지 않음(대체물 없음)을 기록' };
+}
+module.exports = { plan, diag, dayLine, rxLines, cntLines, verdict };
 if (require.main === module) (async () => {
   const tok = process.env.PUSH_TOKEN;
   if (!tok) { console.log('PUSH_TOKEN 없음'); process.exit(1); }
@@ -101,7 +114,9 @@ if (require.main === module) (async () => {
   const st = await r.json().catch(() => null);
   const k = new Date(Date.now() + 9 * 3600000), today = k.toISOString().slice(0, 10), kstMin = k.getUTCHours() * 60 + k.getUTCMinutes();
   const p = plan(om, st, today, Date.now(), kstMin, omAt);
-  console.log('대표 비서톡 표시 확인: ' + p.why);
+  const vd = verdict(p, st, today);
+  console.log('대표 비서톡 표시 확인: [' + vd.label + '] ' + vd.why);
+  if (vd.code === 0 && !p.ok) console.log('::warning title=원고 부재(보류)::' + vd.why);
   const dl = dayLine(om, st, today); console.log(dl);   // 12/22 아침 보고용 한 줄
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, dl + '\n');
   try { const tg = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushOmTargets', tok }), redirect: 'follow' }).then(x => x.json()).catch(() => null); const pl = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushList', tok, mode: 'm', n: 50 }), redirect: 'follow' }).then(x => x.json()).catch(() => null); diag(st, tg, today, 3, pl).forEach(l => console.log('  ' + l)); } catch (e) { console.log('  진단 실패'); }
@@ -125,6 +140,6 @@ if (require.main === module) (async () => {
       console.log('  시험 알림 요청: ' + (q && q.ok ? (q.pending ? '이미 대기 중' : '접수 ' + hmK(q.at) + ' — Cloudflare 10분 실행이 보냄') : '실패 ' + ((q && q.err) || '')));
     }
   } catch (e) { console.log('  진단(알림 줄) 실패'); }
-  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '대표 비서톡 표시 확인: ' + p.why + '\n');
-  process.exit(p.ok ? 0 : 1);
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '대표 비서톡 표시 확인: [' + vd.label + '] ' + vd.why + '\n');
+  process.exit(vd.code);
 })();
