@@ -1017,10 +1017,10 @@
       }
       const f = j.feat || {}, nums = [], rows = [];
       const pr = (j.price || []).slice(-3), hs = (j.house || []).slice(-3);
-      if (pr.length) { const l = pr[pr.length - 1]; nums.push({ k: `개별공시지가(${l[0]}년)`, v: `3.3㎡당 ${won(Math.round(l[1] * 3.3058 / 10000))}(㎡당 ${numKo(l[1])}원, 공식 기준)`, s: f.area ? `토지 면적 ${numKo(f.area)}㎡ 기준 땅값 합계 약 ${won(l[1] * f.area / 10000)}` : '' }); }
+      if (pr.length) { const l = pr[pr.length - 1]; nums.push({ k: `개별공시지가(${l[0]}년)`, v: `3.3㎡당 ${won(Math.round(l[1] * (400 / 121) / 10000))}(공시지가 ㎡당 ${numKo(l[1])}원, 공식 고시값)`, s: f.area ? `토지 면적 ${numKo(f.area)}㎡ 기준 땅값 합계 약 ${won(l[1] * f.area / 10000)}` : '' }); }
       if (hs.length) { const l = hs[hs.length - 1]; nums.push({ k: `개별주택가격(${l[0]}년)`, v: won(l[1] / 10000), s: '단독·다가구 주택의 땅+건물 공시가격(보유세·취득세 기준)' }); }
       if (f.jimok || f.zone) nums.push({ k: '지목·용도지역', v: [f.jimok, f.zone].filter(Boolean).join(' · '), s: [f.use && `이용 ${f.use}`, f.road && `도로 ${f.road}`, f.height && `지형 ${f.height}`, f.shape && `모양 ${f.shape}`].filter(Boolean).join(', ') });
-      pr.forEach(x => rows.push([`${x[0]}년 공시지가`, `3.3㎡당 ${won(Math.round(x[1] * 3.3058 / 10000))}(㎡당 ${numKo(x[1])}원)`]));
+      pr.forEach(x => rows.push([`${x[0]}년 공시지가`, `3.3㎡당 ${won(Math.round(x[1] * (400 / 121) / 10000))}(공시지가 ㎡당 ${numKo(x[1])}원)`]));   // ㎡↔3.3㎡ 새로 계산은 400/121(대표 3.3 상수 규칙)
       hs.forEach(x => rows.push([`${x[0]}년 개별주택가격`, won(x[1] / 10000)]));
       (j.rules || []).slice(0, 8).forEach(x => rows.push(['토지이용계획', `${x[0]}${x[1] ? `(${x[1]})` : ''}`]));
       const b = j.bld, sv = j.stdval;   // v113 건축물대장 표제부(큰 건물 한 동) · 건물 시가표준액 추정(상가·사무실·공장)
@@ -1206,7 +1206,12 @@
   /* 예산·통근 조건으로 단지 찾기(대표 12/15 실제 화면 — '전세 10억 서울 아파트' → '삼성역까지 대중교통 30분'에 '후보를 찾지 못했어요'): 로직은 assets/asst-budget-search.js(통근 어림은 assets/asst-transit.js) */
   TOOLS.budget_search = { t: '예산·통근·역 조건 집 찾기(아파트·오피스텔·빌라·원룸 전월세)', d: 'deal jeonse 전세·sale 매매·wolse 월세. 월세는 rent_max(월세 상한 만 원)·deposit_max(보증금 상한, 말 안 했으면 비움 — max 에 월세를 넣지 않기). 전세·매매는 max·min(만 원). kind apt·offi 오피스텔·villa 빌라·house 단독·다가구 원룸(오피스텔·빌라·원룸은 전월세만). region 시·도나 구, 역·생활권(강남역·여의도)은 station 에(도보 15분 안). commute_to 역·commute_max 분(말 안 했으면 assume 에 40분 가정). area 전용㎡. sort best·area·cheap·near·trades·value(매매 미래가치·투자 추천: 1년 흐름·거래·세대수·연식 통계 순). n 3·5·10·all. 실제 계약 값 — rows·fit·tips·ask 그대로. 갭투자: gap_max(갭 상한)·sort gap. N㎡ 이하·이상은 area_max·area_min.',
     args: { deal: { type: 'enum', opts: ['jeonse', 'sale', 'wolse'], req: 1 }, max: { type: 'money' }, region: { type: 'str', req: 1 }, min: { type: 'money' }, area: { type: 'int', min: 10, max: 300 }, area_max: { type: 'int', min: 10, max: 300 }, area_min: { type: 'int', min: 10, max: 300 }, rent_max: { type: 'money' }, deposit_max: { type: 'money' }, kind: { type: 'enum', opts: ['apt', 'villa', 'offi', 'house'] }, station: { type: 'str' }, commute_to: { type: 'str' }, commute_max: { type: 'int', min: 5, max: 120 }, sort: { type: 'enum', opts: ['best', 'area', 'cheap', 'commute', 'near', 'trades', 'price', 'value', 'gap'] }, n: { type: 'enum', opts: ['3', '5', '10', 'all'] }, dong: { type: 'str', max: 12 }, jr_min: { type: 'int', min: 1, max: 100 }, jr_max: { type: 'int', min: 1, max: 100 }, gap_max: { type: 'money' } },
-    async run(a, E) { const B = root.JDJ_BSEARCH || req('./asst-budget-search.js'); return B ? B.run(a, E) : { ok: false, why: 'nodata' }; } };
+    async run(a, E) { const B = root.JDJ_BSEARCH || req('./asst-budget-search.js'); if (!B) return { ok: false, why: 'nodata' };
+      /* 빌라·오피스텔·단독 매매는 같은 예산으로 실거래 예(nonres_rank — 가격대 가운데에 가까운 순)를 바로(5회차 m03-3 '연수구 단독 사 억 정도면 어디' — budget_search 가 아파트만이라 '자료 없음'으로 끝남) */
+      if (a.deal === 'sale' && /^(villa|offi|house)$/.test(String(a.kind || '')) && TOOLS.nonres_rank && a.region) {
+        const mx = +a.max || 0, mn = +a.min || 0, r = await TOOLS.nonres_rank.run(Object.assign({ kind: a.kind, region: a.region, near: 'y', n: Math.min(10, +a.n || 5) }, mx ? { price_max: mx } : {}, mn ? { price_min: mn } : (mx ? { price_min: Math.round(mx * 0.8) } : {})), E).catch(() => null);
+        if (r && r.ok) { r.value = Object.assign({}, r.value, { from_budget: `예산 ${mx ? '~' + won(mx) : ''} ${({ villa: '빌라', offi: '오피스텔', house: '단독·다가구' })[a.kind]} 매매 — 최근 실거래에서 예산 가까운 순(지금 매물이 아님)` }); return r; } }
+      return B.run(a, E); } };
 
   /* 모든 자료 연결(대표 12/15 11:01 '집예보가 가지고 있는 모든 자료를 AI가 사용할 수 있게' · 11:13 '묻지 않은 것도 먼저'): 화면에만 쓰이던 공개 자료 → 도구. 로직은 assets/asst-data-tools.js(화면과 같은 함수·문구)
      자료 지도: tools/ai-data-coverage.json */

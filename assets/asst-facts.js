@@ -134,7 +134,9 @@
   function factsOf(tool, r) {
     const f = BUILD[tool]; if (!f || !r || !r.ok) return [];
     let out = []; try { out = f(r) || []; } catch (e) { out = []; }
-    return out.filter(x => x && x.t && x.v).slice(0, 24);
+    /* 기간 끝 날에 해 붙이기(P0 s041 12/27 — region_lease '2026.08.24~11.23 계약'이 그대로 답에 들어가 기준일 2026.11.23 을 못 읽음 · 대표 규칙: 기간은 실제 날짜) */
+    const yr = x => S(x).replace(/(\d{4})\.(\d{2})\.(\d{2})\s*~\s*(\d{2})\.(\d{2})(?!\d)/g, (m, y, a1, b1, c1, d1) => `${y}.${a1}.${b1}~${+(c1 + d1) < +(a1 + b1) ? +y + 1 : y}.${c1}.${d1}`);
+    return out.filter(x => x && x.t && x.v).slice(0, 24).map(x => Object.assign({}, x, { s: yr(x.s), t: yr(x.t) }));
   }
   const USE = '이 결과의 핵심 숫자(가운데값·건수·기간·3.3㎡당·차이)는 아래 facts 의 자리표시로 쓰세요(facts 가 없는 결과의 숫자는 도구 값 그대로 직접): {{F번호}} = 값과 기간·건수를 한 번에(예: "광교 빌라는 {{F3}}이에요"), {{F번호.v}} = 값만, {{F번호.s}} = 기간·건수만. 한 문장에서 서로 다른 묶음의 숫자를 섞어 잇지 말고, facts 에 없는 숫자는 쓰지 마세요';
   /** 글의 자리표시 채우기 → { text, bad(못 찾은 자리표시), n(채운 수) } — 못 찾은 자리표시가 든 문장은 뺌(지어낸 숫자 없게) */
@@ -151,6 +153,9 @@
     let sub2 = sub; for (const f of facts || []) { if (!f || !f.v || !f.s) continue; const e = x => S(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       sub2 = sub2.replace(new RegExp(`${e(f.v)}([가-힣]{0,4})\\(\\s*${e(f.v)}\\(${e(f.s)}\\)\\s*\\)`, 'g'), (m, j) => `${f.v}(${f.s})${j}`); }
     sub2 = sub2.replace(/(\d\s?(?:만|억)?\s?원)(\([^()]*\))?였/g, (m, w, p) => `${w}${p || ''}이었`).replace(/(\d\s?(?:만|억)?\s?원)(\([^()]*\))?예요/g, (m, w, p) => `${w}${p || ''}이에요`);   // '2억 4,000만 원였어요' → '원이었어요'(받침)
+    /* 한 문장에 같은 기간 괄호가 여러 번(P0 s041 '최근 3개월(2026.08.24~2026.11.23 계약) 거래 10건(2026.08.24~…)의 가운데값은 7,500만 원(2026.08.24~… · 10건)'): 처음 한 번만 두고 뒤는 건수만 */
+    sub2 = sub2.split('\n').map(l => /^\s*\|/.test(l) ? l : l.split(/(?<=[.!?])(?=\s|$)/).map(sen => { const seen = new Set();
+      return sen.replace(/\((\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약)(?:\s*·\s*([^()]*))?\)/g, (m, sp, rest) => { if (!seen.has(sp)) { seen.add(sp); return m; } return rest ? `(${rest})` : ''; }); }).join('')).join('\n');
     if (!bad.length) return { text: sub2, bad, n };
     const out = sub2.split('\n').map(l => /^\s*\|/.test(l) ? (l.indexOf('\u0000') >= 0 ? '' : l) : l.replace(/(^|[^\d])([.!?。])\s+/g, '$1$2\u0001').split('\u0001').filter(x => x.indexOf('\u0000') < 0).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
     return { text: out, bad, n };
