@@ -76,7 +76,16 @@ function rxLines(dg, today) {
   if (!out.length) out.push('  서비스 워커 도착(rx)·기기 진단 기록 없음(서버 v206·sw jdj-v837 이후부터)');
   return out;
 }
-module.exports = { plan, diag, dayLine, rxLines };
+/** 12/27 대표 '보낸 수·받은 수·누른 수'(서버 pushDiag cnt) — 오늘 공용·대표 원고 숫자 + 시험 수신기 + 경보 */
+function cntLines(dg) {
+  const c = dg && dg.cnt; if (!c || !c.dy) return ['  오늘 보냄·받음·누름: 서버 숫자 없음(새 서버 배포 전)'];
+  const one = (name, x) => '  ' + name + ' 오늘' + (x.mid ? ' ' + x.mid : '') + ': 보냄 ' + x.n + ' · 푸시 접수 ' + x.okN + ' · 휴대폰 표시 ' + x.sh + ' · 누름 ' + x.ck + (x.rate === null || x.rate === undefined ? '' : ' (받은 비율 ' + x.rate + '%)');
+  const out = [one('공용 비서톡', c.dy), one('대표 비서톡', c.om)];
+  (c.probe || []).forEach(p => out.push('  시험 수신기 ' + p.id6 + ': 공용 원고 표시 ' + (p.sh ? '받음' : '없음') + ' · 누름 ' + (p.ck ? '있음' : '없음')));
+  if ((c.warn || []).length) out.push('  ⚠ 경보: ' + c.warn.map(w => w === 'dy_rate_low' ? '공용 비서톡 받은 비율 60% 아래' : w === 'probe_miss' ? '시험 수신기가 오늘 공용 비서톡을 못 받음' : w).join(' · '));
+  return out;
+}
+module.exports = { plan, diag, dayLine, rxLines, cntLines };
 if (require.main === module) (async () => {
   const tok = process.env.PUSH_TOKEN;
   if (!tok) { console.log('PUSH_TOKEN 없음'); process.exit(1); }
@@ -98,6 +107,7 @@ if (require.main === module) (async () => {
     if (dg && dg.ok) dg.rows.forEach(x => console.log('  알림 줄 ' + x.id6 + ' 아침 ' + x.m + ' 대표 ' + x.own + ' 키 ' + x.key + ' 만든날 ' + x.made + ' 마지막 도착 ' + (x.arrive || '-') + ' 마지막 열림 ' + (x.open || '-')));
     /* v205: 서비스 워커 '도착(rx)'(알림을 띄우기 전 — 복호화·실행 성공) · 기기 진단 한 줄(브라우저·앱/탭·서비스 워커 판·알림 허용) */
     if (dg && dg.ok) rxLines(dg, today).forEach(l => console.log(l));
+    if (dg && dg.ok) cntLines(dg).forEach(l => console.log(l));   // 12/27 보냄·받음·누름
     ((st && st.ledger) || []).filter(x => x && x.day === today && (x.to && x.to.length || x.resent)).forEach(x => console.log('  기기별 접수 ' + x.mid + ' → ' + (x.to || []).join(',') + (x.resent ? ' · 다시 보냄 ' + hmK(x.resent) + '(' + (x.rok || 0) + ')' : '')));
     const t = st && st.omt;
     if (t && t.req) console.log('  시험 알림(omt) 요청 ' + hmK(t.req) + ' · 가져감 ' + (t.taken ? hmK(t.taken) : '-') + ' · 보냄 ' + (t.done ? hmK(t.done) + (t.r ? '(' + t.r.okN + '/' + t.r.n + ')' : '') : '-') + ' · 휴대폰 수신 ' + (t.ack ? hmK(t.ack) + '(' + (t.acks || []).join(',') + ')' : '없음') + (t.r && Array.isArray(t.r.codes) && t.r.codes.length ? ' · 푸시 서비스 응답 ' + t.r.codes.join(',') : ''));
