@@ -94,7 +94,8 @@
       if (/^\s*\|/.test(l)) return RIVAL.test(l) ? '' : l;   // 표 줄은 통째로
       return l.split(/(?<=[.!?。])\s+/).filter(sn => !RIVAL.test(sn) && !PREDICT.test(sn) && !INTERNAL.test(sn)).join(' ');
     });
-    return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    /* 받침 있는 단위 뒤 '예요·였'(6회차 LOCAL qb10-4 '460만 원예요') → '이에요·이었' */
+    return lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/(\d\s?(?:만|억)?\s?[원건])(\([^()\n]*\))?(예요|였)/g, (m, w, p, e) => `${w}${p || ''}${e === '예요' ? '이에요' : '이었'}`).trim();
   }
   const DENY = /(자료를?\s*(지금\s*)?(확인|조회)할\s*수\s*없|자료(에서|가)?\s*(확인되지|확인하지\s*못|찾지\s*못|없어\s*(특정|추천))|실거래\s*자료를\s*확인할\s*수\s*없|사실처럼\s*추천하(진|지)\s*않|추천하지\s*않(을게|겠)|특정할\s*수\s*없어|도구\s*결과가\s*없)/;
   /** 도구 자료가 있는데 '확인할 수 없어요·추천하지 않을게요' 문장(자기모순) 빼기 — 표 줄은 그대로 */
