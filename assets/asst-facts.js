@@ -93,6 +93,10 @@
     const out = [];
     v.rows.slice(0, 10).forEach(l => { const m = /^\s*(\d+)\.\s*([^—]+?)\s+—/.exec(S(l)); if (!m) return; const body = S(l).slice(m[0].length);
       const amt = (MONEY.exec(body.replace(/\([^)]*\)/g, '')) || [])[1], unit = /\(([^()]*3\.3㎡당\s*([\d,억만\s]+원))\)/.exec(body), dt = (/(\d{4}\.\d{2}\.\d{2})\s*계약/.exec(body) || [])[1];
+      /* 동별 가운데값 줄(토지 — '3.3㎡당 62만 원 · 최근 1년 2025.12.24~2026.12.23 계약 6건', 6회차 g13-1: 기간 끝 날을 계약일로 읽어 '62만 원(2026.12.23 계약)'): 기간·건수로 */
+      const spn = /(최근\s*\S+)\s+(\d{4}\.\d{2}\.\d{2}\s*~\s*(?:\d{4}\.)?\d{2}\.\d{2})\s*계약\s*([\d,]+)건/.exec(body), sS = spn ? `${spn[1]} ${fullSpan(spn[2])} · ${spn[3]}건` : (dt ? `${dt} 계약` : '');
+      const ppOnly = spn && !/\(([^()]*3\.3㎡당)/.test(body), u2 = ppOnly ? /(3\.3㎡당)\s*([\d,억만\s]+원)/.exec(body) : null;
+      if (u2) { out.push({ t: `${m[1]}위 ${clean(m[2])} 3.3㎡당 가운데값`, v: clean(u2[2]), s: sS, kind: clean(m[2]), basis: '3.3㎡당' }); return; }
       const nm = clean(m[2]);
       if (amt) out.push({ t: `${m[1]}위 ${nm} 거래가`, v: clean(amt), s: dt ? `${dt} 계약` : '', kind: nm, basis: '' });
       if (unit) out.push({ t: `${m[1]}위 ${nm} ${clean(unit[1].replace(unit[2], ''))}`.replace(/\s+/g, ' '), v: clean(unit[2]), s: dt ? `${dt} 계약` : '', kind: nm, basis: clean(unit[1].replace(unit[2], '')) }); });
@@ -115,12 +119,36 @@
   BUILD.recent_trades = r => {
     const v = r && r.value; if (!v) return [];
     const out = [], nm = clean(`${v.apt || ''} ${v.band || ''}`);
-    if (+v.price > 0) out.push({ t: `${nm} 매매 대표값`, v: won(v.price), s: clean(S(v.head || '').match(/\(([^)]*계약[^)]*)\)/) ? S(v.head).match(/\(([^)]*계약[^)]*)\)/)[1] : ''), kind: nm, basis: '' });
+    if (v.rep && +v.rep.med > 0) { out.push({ t: `${nm} 최근 ${v.rep.months === 12 ? '1년' : '3개월'} 매매 가운데값`, v: won(v.rep.med), s: `${span8(v.rep.from, v.rep.to)} · ${v.rep.n}건`, kind: nm, basis: '' });
+      if (v.rep.n3 != null) out.push({ t: `${nm} 최근 3개월 매매 가운데값(거래 적어 참고)`, v: won(v.rep.med3), s: `${v.rep.n3}건`, kind: nm, basis: '' }); }
+    else if (+v.price > 0) out.push({ t: `${nm} 매매 대표값`, v: won(v.price), s: clean(S(v.head || '').match(/\(([^)]*계약[^)]*)\)/) ? S(v.head).match(/\(([^)]*계약[^)]*)\)/)[1] : ''), kind: nm, basis: '' });
     if (+v.jeonse > 0) out.push({ t: `${nm} 같은 평형 전세`, v: won(v.jeonse), s: clean(S(v.jeonseHead || '').slice(0, 60)), kind: nm, basis: '' });
     if (v.jeonseRatio && v.jeonseRatio.pct != null) out.push({ t: `${nm} 전세가율`, v: `${v.jeonseRatio.pct}%`, s: '', kind: nm, basis: '' });
     return out;
   };
   /* 거래량(trade_volume): 신고 끝난 달 기준 건수·1년 전·최근 3개월 창(recent_n) */
+  /* 계산 카드(세금·비용 — acq_tax·transfer_tax·lease_calc 등 calcView 가 있는 결과): 결과 줄 + 계산 과정 줄. s = 입력 요약(매매가·종류 — 어떤 조건의 값인지) */
+  const viewFacts = (cv, tag) => { if (!cv || typeof cv !== 'object') return []; const inp = (cv.inputs || []).filter(x => x && x.value).slice(0, 2).map(x => `${clean(x.label)} ${clean(x.value)}`).join(' · '), title = clean(cv.title || tag || '');
+    /* 결과 줄의 조건은 이름(t)에(5회차 LOCAL qb10-2 — s 에 '매매가 1억 4,000만 원'을 넣었더니 AI 가 이 번호를 매매가로 써 '매매가 644만 원'), 입력값(매매가 등)은 따로 묶음 */
+    const out = []; if (cv.result && /\d/.test(S(cv.result.value))) out.push({ t: `${clean(cv.result.label)}${inp ? ` — 조건 ${inp}` : ''}`, v: clean(cv.result.value), s: '', kind: title, basis: '' });
+    (cv.inputs || []).filter(x => x && /\d/.test(S(x.value)) && /(원|년|개월|㎡|%)/.test(S(x.value))).slice(0, 4).forEach(x => out.push({ t: `입력 — ${clean(x.label)}`, v: clean(x.value), s: '', kind: title, basis: '' }));
+    (cv.rows || []).filter(x => x && /\d/.test(S(x.value)) && !/^합계$/.test(clean(x.label)) && !/이면 합계$/.test(clean(x.label))).slice(0, 10).forEach(x => out.push({ t: clean(x.label), v: clean(x.value), s: '', kind: title, basis: '' }));   // 계산 과정 줄은 값만(조건은 결과 줄에 한 번)
+    return out; };
+  const byPrice = v => (Array.isArray(v && v.by_price) ? v.by_price : []).filter(x => x && x.total != null).map(x => ({ t: `매매가 ${won(x.price)} 취득세 합계`, v: won(x.total), s: `매매가 ${won(x.price)}${x.kind_ko ? ' · ' + x.kind_ko : ''}${x.rate_say ? ' · ' + x.rate_say : ''}`, kind: '취득세(사례별)', basis: '' }));
+  BUILD.acq_tax = r => { const v = r && r.value; return v ? viewFacts(v.calcView, '취득세').concat(byPrice(v)) : []; };
+  BUILD.transfer_tax = r => { const v = r && r.value; if (!v) return []; const out = viewFacts(v.calcView, '양도세');
+    if (v.nonbiz_total != null) out.push({ t: '비사업용 토지로 계산한 양도세 합계', v: won(v.nonbiz_total), s: '', kind: '양도세', basis: '' }); return out; };
+  BUILD.lease_calc = r => { const v = r && r.value; return v ? viewFacts(v.calcView, '전월세 계산').concat(Array.isArray(v.nums) ? BUILD.market_lookup(r) : []) : []; };
+  BUILD.calc_card = r => { const v = r && r.value; if (!v) return []; const cv = viewFacts(v.calcView, ''); if (cv.length) return cv;
+    return Array.isArray(v.nums) ? v.nums.filter(x => x && /\d/.test(S(x.v))).map(x => ({ t: clean(x.k), v: clean(x.v), s: clean(x.s || ''), kind: clean(v.head || '').slice(0, 40), basis: '' })) : []; };
+  /* 부대비용(closing_costs): 한 집이면 항목별 + 합계, 후보 여럿이면 후보마다 '지금 집 없음' 기준 취득세·부대비용 합계 */
+  BUILD.closing_costs = r => { const v = r && r.value; if (!v) return []; const out = [];
+    if (Array.isArray(v.rows)) { v.rows.slice(0, 8).forEach(x => { const o = x && x.by_own && (x.by_own.none || x.by_own.one); if (!o) return; const nm = clean(`${x.dong || ''} ${x.apt || ''}`), sp = `매매가 ${won(x.price)}${x.area ? ' · 전용 ' + x.area + '㎡' : ''} · 지금 집 없음 기준`;
+      out.push({ t: `${nm} 취득세`, v: won(o.acq_total), s: sp, kind: '부대비용(후보별)', basis: '' }, { t: `${nm} 취득세·부대비용 합계`, v: won(o.total), s: sp, kind: '부대비용(후보별)', basis: '' }); }); return out; }
+    const sp = `매매가 ${won(v.price)}${v.area ? ' · 전용 ' + v.area + '㎡' : ''}`;
+    if (v.total != null) out.push({ t: '취득세·부대비용 합계', v: won(v.total), s: sp, kind: '부대비용', basis: '' });
+    (v.items || []).filter(x => x && x.won != null).forEach(x => out.push({ t: clean(x.name), v: won(Math.round(x.won / 1e4)), s: '', kind: '부대비용', basis: '' }));
+    return out; };
   BUILD.trade_volume = r => {
     const v = r && r.value; if (!v || v.now == null) return [];
     const md = (x, end) => { const s0 = S(x); if (!/^\d{6}$/.test(s0)) return ''; const d = end ? new Date(Date.UTC(+s0.slice(0, 4), +s0.slice(4, 6), 0)).getUTCDate() : 1; return `${s0.slice(0, 4)}.${s0.slice(4, 6)}.${String(d).padStart(2, '0')}`; };
@@ -142,13 +170,15 @@
   /** 글의 자리표시 채우기 → { text, bad(못 찾은 자리표시), n(채운 수) } — 못 찾은 자리표시가 든 문장은 뺌(지어낸 숫자 없게) */
   function fill(text, facts) {
     const M = new Map((facts || []).map(f => [S(f.id), f])), bad = []; let n = 0;
+    /* F번호가 아닌 중괄호(6회차 s063-1 '{{해당 결과에 facts 번호가 없어 직접 표기: 5.3%}}'가 화면에 그대로): ':' 뒤 값만 남김(그 숫자는 뒤 숫자 확인을 그대로 거침), 값이 없으면 못 찾은 자리표시로 */
+    text = S(text).replace(/\{\{(?!\s*F\d+(?:\.(?:v|s|t))?\s*\}\})([^{}]{0,200})\}\}/g, (m, inner) => { const k = inner.lastIndexOf(':'), val = k >= 0 ? inner.slice(k + 1).trim() : ''; return val && /\d/.test(val) ? val : '{{F0}}'; });
     const sub = S(text).replace(/\{\{\s*(F\d+)(?:\.(v|s|t))?\s*\}\}/g, (m, id, part) => {
       const f = M.get(id); if (!f) { bad.push(m); return '\u0000'; }
       n++;
       if (part === 's') return f.s || ''; if (part === 't') return f.t;
       /* 값 뒤 단위를 AI 가 한 번 더 붙인 것('{{F1}}건' → '0건(…)건' — P0 qa0408 p0_facts3): 겉 묶음 다음 같은 단위 한 글자는 지움 */
       const u = /([건원%호평개월년])$/.exec(S(f.v)); return (f.s && part !== 'v' ? `${f.v}(${f.s})` : f.v) + (u ? '\u0003' + u[1] + '\u0004' : '');
-    }).replace(/\u0003(.)\u0004(?:\1(?![수물씩]))?/g, '')
+    }).replace(/\u0003([원건])\u0004(가|는|를|와|로|라)(?=[\s,.!?]|$)/g, (m, u, j) => ({ 가: '이', 는: '은', 를: '을', 와: '과', 로: '으로', 라: '이라' })[j]).replace(/\u0003(.)\u0004(?:\1(?![수물씩]))?/g, '')
     /* 값을 먼저 쓰고 바로 뒤 괄호에 같은 묶음을 또 쓴 것('2억 6,179만 원이에요(2억 6,179만 원(…))' — P0 qa0408 p0_facts5) → '2억 6,179만 원(…)이에요' */
     let sub2 = sub; for (const f of facts || []) { if (!f || !f.v || !f.s) continue; const e = x => S(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       sub2 = sub2.replace(new RegExp(`${e(f.v)}([가-힣]{0,4})\\(\\s*${e(f.v)}\\(${e(f.s)}\\)\\s*\\)`, 'g'), (m, j) => `${f.v}(${f.s})${j}`); }
