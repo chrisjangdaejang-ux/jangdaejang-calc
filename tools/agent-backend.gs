@@ -15429,14 +15429,18 @@ function pushAck(b) {
   if (i < 0) return { ok: true, saved: false };
   const P = PropertiesService.getScriptProperties(), now = Date.now();
   try { sh.getRange(i + 2, 6).setValue(ymd(new Date())); } catch (e) {}   // 마지막 도착(기기가 실제로 받은 날)
-  if (b.t === 'rx') return pushRxSave(P, id, b.k, now, b);
+  /* 12/27 늦게 보낸 수신 기록(sw ackq — 휴대폰이 절전에서 깨어나 통신이 안 돼 처음 보내기에 실패한 것): late = 몇 분 늦었는지, fe = 처음 실패 이유.
+     도착·수신 시각은 실제 시각(지금 − late)으로 남기고, 대표 기기 종류(om·omt·rx)만 운영 기록에 한 줄(공용 원고 기기 수백 대로 기록이 넘치지 않게) */
+  const late = Math.max(0, Math.min(1440, Math.floor(Number(b.late) || 0))), at = now - late * 60000, fe = /^(api|net|to|http)$/.test(String(b.fe || '')) ? String(b.fe) : '';
+  if ((late > 0 || fe) && /^(rx|om|omt)$/.test(String(b.t))) ownerSendNote(P, { mid: 'device', result: 'late:' + id.slice(0, 6) + ':' + String(b.t) + (b.t === 'rx' ? '/' + String(b.k || '').replace(/[^a-z]/g, '').slice(0, 4) : '') + ':+' + late + 'm' + (fe ? ':' + fe : '') });
+  if (b.t === 'rx') return pushRxSave(P, id, b.k, at, b);
   if (b.t === 'clk') { try { return pushCntSave(P, String(b.k || ''), 'ck', id, rows[i], b, now); } catch (e) { return { ok: true, saved: false }; } }   // 12/27 대표 '누른 수' — 서비스 워커가 알림을 누를 때 종류(om·dy·omt)·기기 번호만
   if (b.t === 'dy') { try { return pushCntSave(P, 'dy', 'sh', id, rows[i], b, now); } catch (e) { return { ok: true, saved: false }; } }   // 12/27 공용 원고(dy)를 휴대폰이 실제로 띄움 — 예전엔 마지막 도착 날짜만 남아 하루 '받은 수'를 셀 수 없었음   // v206 서비스 워커 '도착' 신호(띄우기 전) — 수신 확인(ack)으로 치지 않음
   if (/^[A-Za-z]{1,24}$/.test(String(b.se || ''))) ownerSendNote(P, { mid: b.t === 'om' && OWNER_MID.test(String(b.mid || '')) ? String(b.mid) : 'device', result: 'showerr:' + id.slice(0, 6) + ':' + String(b.se) });   // v206 꾸민 알림 실패 → 기본 알림으로 띄움
-  if (b.t === 'omt') { const st = omTestGet(P), q = omTestAckPlan(st, b, id, now); if (!q) return { ok: true, saved: false }; P.setProperty('OM_TEST', JSON.stringify(q)); return { ok: true, saved: true, bound: !!q.ackOk }; }   // v204 기기마다 시험 알림 수신(앞 6자) · v234 요청·기기 묶음
+  if (b.t === 'omt') { const st = omTestGet(P), q = omTestAckPlan(st, b, id, at); if (!q) return { ok: true, saved: false }; P.setProperty('OM_TEST', JSON.stringify(q)); return { ok: true, saved: true, bound: !!q.ackOk }; }   // v204 기기마다 시험 알림 수신(앞 6자) · v234 요청·기기 묶음
   const ledger = ownerTestLedger(P) || [], p = pushAckPlan(ledger, b, now);
   if (!p || p.dup) return { ok: true, saved: false };
-  p.x.recv = p.x.recv || now; p.x.recvBy = (Array.isArray(p.x.recvBy) ? p.x.recvBy : []).concat([p.id6]).slice(0, 5);
+  p.x.recv = p.x.recv || at; p.x.recvBy = (Array.isArray(p.x.recvBy) ? p.x.recvBy : []).concat([p.id6]).slice(0, 5);
   P.setProperty('PUSH_TEST_LEDGER', JSON.stringify(ledger.slice(-60)));
   ownerSendNote(P, { mid: p.x.mid, result: 'recv:' + p.id6 });
   try { pushCntSave(P, 'om', 'sh', id, rows[i], { mid: p.x.mid, msha: p.x.msha }, now); } catch (e) {}   // 세기가 실패해도 수신 확인은 그대로
@@ -15693,7 +15697,7 @@ function pushTestStatus() {
   return { ok: true, enabled: P.getProperty('PUSH_TEST_ENABLED') === '1', device: /^[a-f0-9]{32}$/.test(String(P.getProperty('PUSH_TEST_DEVICE_ID') || '')), today: ymd(new Date()),
     ledger: L.map(x => ({ day: x.day, at: x.at, status: x.status, mid: x.mid || '', msha: x.msha || '', peek: x.peek || 0, shown: x.shown || 0, shownSha: x.shownSha || '', via: x.via || '', n: +x.n || 0, okN: +x.okN || 0, done: +x.done || 0, recv: +x.recv || 0, recvBy: Array.isArray(x.recvBy) ? x.recvBy.slice(0, 5) : [], noack: +x.noack || 0, to: Array.isArray(x.to) ? x.to.slice(0, 10) : [], resent: +x.resent || 0, rok: +x.rok || 0 })),
     log: parseJ(P.getProperty('OWNER_SEND_LOG'), null) || [],
-    omt: (function () { const t = omTestGet(P); return { req: +t.req || 0, taken: +t.taken || 0, done: +t.done || 0, r: t.r || null, ack: +t.ack || 0, acks: Array.isArray(t.acks) ? t.acks.slice(0, 5) : (t.ackBy ? [String(t.ackBy)] : []) }; })()   // v204 시험 알림 결과(기기 번호 앞 6자만)
+    omt: (function () { const t = omTestGet(P); return { req: +t.req || 0, taken: +t.taken || 0, done: +t.done || 0, r: t.r || null, ack: +t.ack || 0, acks: Array.isArray(t.acks) ? t.acks.slice(0, 5) : (t.ackBy ? [String(t.ackBy)] : []), acksU: Array.isArray(t.acksU) ? t.acksU.slice(0, 5) : [], ackOk: t.ackOk ? 1 : 0 }; })()   // 12/27 요청·기기와 안 맞는 수신 확인(acksU)도 보여 줌 — '없음'과 구분   // v204 시험 알림 결과(기기 번호 앞 6자만)
   };
 }
 /* v97 원고 감시(briefWatch 30분 트리거 안 — 새 트리거 없음): 사이트에 올라간 오늘 원고(v2·send:true)가 아직 안 나갔으면 대표 전용 발송 워크플로를 깨움.
