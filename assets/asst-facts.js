@@ -146,9 +146,13 @@
       if (part === 's') return f.s || ''; if (part === 't') return f.t;
       /* 값 뒤 단위를 AI 가 한 번 더 붙인 것('{{F1}}건' → '0건(…)건' — P0 qa0408 p0_facts3): 겉 묶음 다음 같은 단위 한 글자는 지움 */
       const u = /([건원%호평개월년])$/.exec(S(f.v)); return (f.s && part !== 'v' ? `${f.v}(${f.s})` : f.v) + (u ? '\u0003' + u[1] + '\u0004' : '');
-    }).replace(/\u0003(.)\u0004(?:\1(?![수물씩]))?/g, '');
-    if (!bad.length) return { text: sub, bad, n };
-    const out = sub.split('\n').map(l => /^\s*\|/.test(l) ? (l.indexOf('\u0000') >= 0 ? '' : l) : l.replace(/(^|[^\d])([.!?。])\s+/g, '$1$2\u0001').split('\u0001').filter(x => x.indexOf('\u0000') < 0).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    }).replace(/\u0003(.)\u0004(?:\1(?![수물씩]))?/g, '')
+    /* 값을 먼저 쓰고 바로 뒤 괄호에 같은 묶음을 또 쓴 것('2억 6,179만 원이에요(2억 6,179만 원(…))' — P0 qa0408 p0_facts5) → '2억 6,179만 원(…)이에요' */
+    let sub2 = sub; for (const f of facts || []) { if (!f || !f.v || !f.s) continue; const e = x => S(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      sub2 = sub2.replace(new RegExp(`${e(f.v)}([가-힣]{0,4})\\(\\s*${e(f.v)}\\(${e(f.s)}\\)\\s*\\)`, 'g'), (m, j) => `${f.v}(${f.s})${j}`); }
+    sub2 = sub2.replace(/(\d\s?(?:만|억)?\s?원)(\([^()]*\))?였/g, (m, w, p) => `${w}${p || ''}이었`);   // '2억 4,000만 원였어요' → '원이었어요'(받침)
+    if (!bad.length) return { text: sub2, bad, n };
+    const out = sub2.split('\n').map(l => /^\s*\|/.test(l) ? (l.indexOf('\u0000') >= 0 ? '' : l) : l.replace(/(^|[^\d])([.!?。])\s+/g, '$1$2\u0001').split('\u0001').filter(x => x.indexOf('\u0000') < 0).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
     return { text: out, bad, n };
   }
   const API = { factsOf, fill, USE, BUILD, fullSpan };
