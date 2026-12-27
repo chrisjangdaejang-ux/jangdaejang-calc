@@ -12,7 +12,8 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
-  if (r.method !== 'GET' || u.origin !== location.origin) return;           // 구글 시트·GA·지도 타일·카카오맵 SDK 등 외부는 그대로(캐시 안 함)
+  if (r.method !== 'GET' || u.origin !== location.origin) return;
+  if (r.mode === 'navigate' && Date.now() - ackFlushAt > 5 * 60000) { try { e.waitUntil(ackFlush().catch(() => 0)); } catch (x) {} }   // 12/27 앱을 열 때(5분에 한 번) 못 보낸 수신 기록 다시 보내기           // 구글 시트·GA·지도 타일·카카오맵 SDK 등 외부는 그대로(캐시 안 함)
   if (!u.pathname.startsWith(BASE) && !u.pathname.startsWith(DATA_PATH)) return;
   if (u.pathname.startsWith(BASE + 'premium/') && u.search) return;   // 결제·열람 주소(결제키·열람 토큰)는 기기 캐시에 남기지 않음
   if (u.pathname.startsWith(BASE + 'login/') && u.search) return;
@@ -165,20 +166,78 @@ self.addEventListener('pushsubscriptionchange', e => {
    서버에 다시 묻지 않고 바로 띄우고, 화면이 같은 원고를 보여 주도록 [오늘, id, 해시]만 남겨요(화면이 사이트 원고 파일의 해시를 다시 확인). 모양이 틀리면 예전 길 */
 /* 12/20 서버 v185 기기 수신 확인(대표 09:00 '비서톡으로는 안 왔고 앱에 들어가니 와 있네' — 푸시 서비스가 받았다는 기록만 있고 휴대폰이 받았는지 몰랐음):
    대표 원고(om)·시험 알림(omt)을 띄운 뒤 이 기기 번호(알림 주소 SHA-256 앞 32자 — 서버 알림 신청 줄 번호와 같음)와 원고 id·해시만 서버에 알림. 본문·주소는 보내지 않음 */
+/* 12/27 수신 기록이 서버에 안 닿을 때(대표 12/27 17:14 — 시험 알림은 휴대폰에 떴는데 서버에는 도착(rx)·수신 확인이 0, 12/24 이후 계속):
+   예전엔 보내기 실패를 그냥 버렸어요(.catch(() => null)) — 휴대폰이 절전에서 막 깨어나 통신이 안 되면 기록이 영영 사라지고 이유도 몰랐음.
+   ① 서버 주소: 받아 오면 기기 저장소(kv 'api')에 기억, 못 받으면 기억해 둔 주소로(통신 한 번 덜 기대게)
+   ② 보내기 실패(주소 못 찾음 api·통신 끊김 net·시간 초과 to·응답 오류 http)면 그 기록을 kv 'ackq'(최근 20개·하루 지난 것 버림)에 남기고
+      다음 알림·알림 누름·앱 열기 때 다시 보냄. 늦게 보낸 것에는 late(분)·fe(처음 실패 이유)를 붙여 서버가 실제 시각과 이유를 기록. 본문·주소는 보내지 않음 */
+const API_RE = /^https:\/\/script\.google\.com\//;
+const kvWait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
+async function ackApi() {
+  if (self.JDJ_PUSH_API) return self.JDJ_PUSH_API;
+  let a = '';
+  try { a = await fetch(BASE + 'assets/agents.js', { signal: AbortSignal.timeout(8000) }).then(r => r.text()).then(t => (/const API = '([^']+)'/.exec(t) || [])[1] || ''); } catch (err) { a = ''; }
+  if (API_RE.test(a)) { kvWait(asstPut('api', a), 800).catch(() => null); return a; }
+  const k = await kvWait(kvGet('api'), 800).catch(() => null);   // kvGet 은 글자 그대로(asstGet 은 목록만)
+  return API_RE.test(String(k || '')) ? String(k) : '';
+}
+async function ackPost(api, body) {
+  try { const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) }); return r && r.ok ? '' : 'http'; }
+  catch (err) { return err && (err.name === 'TimeoutError' || err.name === 'AbortError') ? 'to' : 'net'; }
+}
+let ackQChain = Promise.resolve();   // 도착·수신 확인이 동시에 실패해도 하나가 지워지지 않게 한 줄로 차례대로 저장
+function ackQueue(body, fe) {
+  ackQChain = ackQChain.then(async () => {
+    try {
+      const now = Date.now(), q = await kvWait(asstGet('ackq'), 800).catch(() => null);
+      const a = (Array.isArray(q) ? q : []).filter(x => x && x.b && now - (+x.at || 0) < 864e5);
+      a.push({ b: body, at: now, fe: fe });
+      await kvWait(asstPut('ackq', a.slice(-20)), 1500);
+    } catch (err) {}
+  });
+  return ackQChain;
+}
+let ackFlushing = null, ackFlushAt = 0;
+function ackFlush() {
+  if (ackFlushing) return ackFlushing;
+  ackFlushAt = Date.now();
+  ackFlushing = (async () => {
+    try {
+      await ackQChain;
+      const q = await kvWait(asstGet('ackq'), 800).catch(() => null), now = Date.now();
+      const a = (Array.isArray(q) ? q : []).filter(x => x && x.b && now - (+x.at || 0) < 864e5);
+      if (!a.length) { if (Array.isArray(q) && q.length) await kvWait(asstPut('ackq', []), 800); return 0; }
+      const api = await ackApi(); if (!api) return 0;
+      const done = {}; let sent = 0;
+      const key = x => (+x.at || 0) + '|' + String(x.b.t) + '|' + String(x.b.k || '') + '|' + String(x.b.req || x.b.mid || '');
+      for (let i = 0; i < a.length; i++) {
+        const x = a[i];
+        const fe2 = await ackPost(api, Object.assign({}, x.b, { late: Math.max(0, Math.min(1440, Math.floor((Date.now() - x.at) / 60000))), fe: x.fe }));
+        if (fe2) break;   // 하나가 또 실패하면 나머지는 다음에(통신이 아직 안 될 때 시간 낭비 없게)
+        done[key(x)] = 1; sent++;
+      }
+      /* 보낸 것만 지움 — 다시 보내는 사이에 새로 남긴 기록은 그대로(같은 줄로 차례대로) */
+      ackQChain = ackQChain.then(async () => { try { const c = await kvWait(asstGet('ackq'), 800).catch(() => null), n2 = Date.now(); await kvWait(asstPut('ackq', (Array.isArray(c) ? c : []).filter(x => x && x.b && n2 - (+x.at || 0) < 864e5 && !done[key(x)]).slice(-20)), 1500); } catch (err) {} });
+      await ackQChain;
+      return sent;
+    } catch (err) { return 0; } finally { ackFlushing = null; }
+  })();
+  return ackFlushing;
+}
 async function pushAckSend(o, stage, se) {
   try {
     if (!o || (o.t !== 'om' && o.t !== 'omt' && o.t !== 'dy')) return;
-    if (stage === 'rx' && o.t === 'dy') return;   // 12/23 v206 '도착' 신호는 대표 원고·시험 알림만(공용 원고 기기 수백 대가 서버를 두 번 부르지 않게)   // 12/23 dy(공용 원고)도 '이 기기가 받음'만(서버 마지막 도착 날짜 — 어느 알림 줄이 살아 있는지)
+    if (stage === 'rx' && o.t === 'dy') return;   // 12/23 v206 '도착' 신호는 대표 원고·시험 알림만(공용 원고 기기 수백 대가 서버를 두 번 부르지 않게)
     const sub = await self.registration.pushManager.getSubscription(); if (!sub || !sub.endpoint) return;
     const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(sub.endpoint))));
     const id = Array.from(h).map(b => ('0' + b.toString(16)).slice(-2)).join('').slice(0, 32);
-    const api = self.JDJ_PUSH_API || (await fetch(BASE + 'assets/agents.js').then(r => r.text()).then(t => (/const API = '([^']+)'/.exec(t) || [])[1]).catch(() => ''));
-    if (!/^https:\/\/script\.google\.com\//.test(String(api || ''))) return;
     let body = o.t === 'omt' ? Object.assign({ action: 'pushAck', t: 'omt', id }, o.req ? { req: o.req } : {}) : o.t === 'dy' ? { action: 'pushAck', t: 'dy', id, mid: o.mid, msha: o.msha } : { action: 'pushAck', t: 'om', id, mid: o.mid, msha: o.msha };
-    if (stage === 'clk') body = Object.assign({ action: 'pushAck', t: 'clk', k: o.t, id }, o.mid ? { mid: o.mid } : {});   // 12/27 v2: 어느 원고를 눌렀는지(원고 id) — 서버가 지금 원고와 같을 때만 셈   // 12/27 대표 '누른 수' — 종류·기기 번호만
-    else if (stage === 'rx') { body = { action: 'pushAck', t: 'rx', k: o.t, id }; if (o.sq) { body.q = o.sq; body.mid = o.mid; body.dl = Math.max(0, Math.min(1440, Math.floor(Date.now() / 60000) - o.st)); } }   // 12/24 v211 어느 발송(q)이 몇 분 늦게(dl) 도착했는지 — 08:00 첫 발송이 절전 휴대폰에 늦게 오는지 안 오는지 가려냄   // v206 알림을 띄우기 전 '서비스 워커가 알림을 받음'(복호화·실행 성공) — 띄우기 실패와 아예 안 옴을 가려냄
+    if (stage === 'clk') body = Object.assign({ action: 'pushAck', t: 'clk', k: o.t, id }, o.mid ? { mid: o.mid } : {});   // 12/27 어느 원고를 눌렀는지(원고 id) — 서버가 지금 원고와 같을 때만 셈
+    else if (stage === 'rx') { body = { action: 'pushAck', t: 'rx', k: o.t, id }; if (o.sq) { body.q = o.sq; body.mid = o.mid; body.dl = Math.max(0, Math.min(1440, Math.floor(Date.now() / 60000) - o.st)); } }   // 12/24 v211 어느 발송(q)이 몇 분 늦게(dl) 도착했는지
     else if (se) body.se = String(se).replace(/[^A-Za-z]/g, '').slice(0, 24);   // v206 꾸민 알림이 실패해 기본 알림으로 다시 띄웠을 때 그 오류 이름만
-    await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) }).catch(() => null);
+    const api = await ackApi();
+    const fe = api ? await ackPost(api, body) : 'api';
+    if (fe) await ackQueue(body, fe);   // 12/27 실패를 버리지 않고 남겨 다음에 다시 보냄
   } catch (err) {}
 }
 function omPayload(e) {
@@ -240,7 +299,7 @@ function pushShow(t) {
 self.addEventListener('push', e => {
   const om = omPayload(e), rp = om ? null : rpPayload(e);
   const rx = om ? pushAckSend(om, 'rx') : Promise.resolve();
-  e.waitUntil(Promise.all([rx, (om ? omShow(om) : rp ? rpShow(rp) : asstText()).catch(() => ({ title: '집예보 비서', body: '오늘 소식을 정리했어요. 눌러서 확인해 보세요.' }))
+  e.waitUntil(Promise.all([ackFlush().catch(() => 0), rx, (om ? omShow(om) : rp ? rpShow(rp) : asstText()).catch(() => ({ title: '집예보 비서', body: '오늘 소식을 정리했어요. 눌러서 확인해 보세요.' }))
     .then(t => pushShow(t))
     .then(se => pushAckSend(om, '', se))]));   // 알림을 띄운 뒤에만 수신 확인(띄우기 실패면 확인을 보내지 않아 경보가 감)
 });
@@ -267,5 +326,6 @@ self.addEventListener('notificationclick', e => {
   const u = d.u || ASST_URL, uq = q && /^\^q:/.test(q) ? u + (u.indexOf('#') >= 0 ? '&' : '#') + 'ask=' + encodeURIComponent(q.slice(0, 200)) : u;
   const kind = /^(om|dy):/.exec(String(d.id || '')) ? String(d.id).split(':')[0] : d.id === 'omt' ? 'omt' : '';   // 12/27 누른 수: 아침 원고(om·dy)·시험 알림(omt)만
   if (kind) e.waitUntil(pushAckSend(Object.assign({ t: kind }, kind !== 'omt' ? { mid: String(d.id).slice(kind.length + 1, kind.length + 1 + 40) } : {}), 'clk'));   // 창 열기와 따로(실패해도 화면 열림에 영향 없음)
+  e.waitUntil(ackFlush().catch(() => 0));   // 12/27 못 보낸 수신 기록 다시 보내기(누를 때는 휴대폰이 깨어 있음)
   e.waitUntil(asstOpen(uq));
 });

@@ -104,7 +104,7 @@ const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(
   check('⑥ 첫 발송 19분 늦게 → rx:1b00f6:a:+19m', n1 && n1.mid === MID && n1.result === 'rx:1b00f6:a:+19m', n1);
   check('⑥ 다시 보냄 → rx:…:r:+0m', N && N({ k: 'om', q: 'r', dl: 0, mid: MID }, '1b00f6').result === 'rx:1b00f6:r:+0m');
   check('⑥ 예전 모양·시험 알림·이상한 값은 로그 없음', N && N({ k: 'om' }, 'x') === null && N({ k: 'omt', q: 'a', dl: 1, mid: MID }, 'x') === null && N({ k: 'om', q: 'z', dl: 1, mid: MID }, 'x') === null && N({ k: 'om', q: 'a', dl: -1, mid: MID }, 'x') === null && N({ k: 'om', q: 'a', dl: 3, mid: 'evil' }, 'x') === null);
-  check('⑥ pushAck rx 가 b 를 넘기고 pushRxSave 가 로그를 남김 · v211 요약 줄', /if \(b\.t === 'rx'\) return pushRxSave\(P, id, b\.k, now, b\);/.test(gs) && /const nt = pushRxNote\(b, id\.slice\(0, 6\)\); if \(nt\) ownerSendNote\(P, nt\);/.test(gs) && /const SERVER_VERSION = 'v(21[1-9]|2[2-9]\d)';/.test(gs) && gs.indexOf('v211 변경 요약') > 0 && gs.indexOf('v211 변경 요약') < gs.indexOf('v209 변경 요약'));
+  check('⑥ pushAck rx 가 b 를 넘기고 pushRxSave 가 로그를 남김 · v211 요약 줄(12/27: 늦게 온 기록은 실제 시각 at = 지금 − late)', /if \(b\.t === 'rx'\) return pushRxSave\(P, id, b\.k, (now|at), b\);/.test(gs) && /const nt = pushRxNote\(b, id\.slice\(0, 6\)\); if \(nt\) ownerSendNote\(P, nt\);/.test(gs) && /const SERVER_VERSION = 'v(21[1-9]|2[2-9]\d)';/.test(gs) && gs.indexOf('v211 변경 요약') > 0 && gs.indexOf('v211 변경 요약') < gs.indexOf('v209 변경 요약'));
   const idx = fs.readFileSync(path.join(ROOT, 'worker', 'src', 'index.js'), 'utf8');
   check('⑥ Cloudflare 판 wk14 이상', /const WK_VERSION = 'wk(1[4-9]|[2-9]\d)';/.test(idx));
 
