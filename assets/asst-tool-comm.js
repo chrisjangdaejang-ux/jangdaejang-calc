@@ -42,7 +42,7 @@
     return { ok: true, value: { place: ttl, kind: 'c', kind_t: KIND_T.c, bldg: { dong: b.dong, jibun: b.jibun, name: b.name || '' }, unit_med: rp ? Math.round(rp.um) : null, unit_basis: '전용', total_med: rp && rp.tmed != null ? Math.round(rp.tmed) : null, rp: st.rp || null, unit_med_3y: st.um != null ? Math.round(st.um) : null,
         n: st.np, n_all: st.n, span, last: st.last, last_amt: st.lastAmt, head, rows: recent.map(line), same_as_map: '지도 구분상가 건물 카드와 같은 자료·같은 계산', others: hit.slice(1, 4).map(x => CB.title(x) + ' ' + x.dong + ' ' + x.jibun) },
       tbl: { cap: `${ttl} 최근 호실 거래 ${recent.length}건`, head: ['계약일', '층', '전용㎡', '거래가', '전용 3.3㎡당'], rows: recent.map(r => [dot(r.date) + (r.share ? ' (지분)' : ''), r.floor != null ? r.floor + '층' : '-', sq(r.area), won(r.amt), r.up ? won(r.up) : '-']) },
-      basis: [head, '국토교통부 상업업무용 매매 실거래(집합) · 최근 3년 · 직거래 포함·지분 거래 제외 · 3.3㎡당 = 금액 ÷ 전용면적 × 3.3058'],
+      basis: [head, '국토교통부 상업업무용 매매 실거래(집합) · 최근 3년 · 직거래 포함·지분 거래 제외 · 3.3㎡당 = 금액 ÷ 전용면적 × 3.305785'],
       asOf: `국토교통부 상업업무용 부동산 매매 실거래 · 자료 ${String(doc.to || '').slice(0, 4)}.${String(doc.to || '').slice(4, 6)}까지 · 구분상가는 국토교통부가 지번을 공개해요`,
       assume: ['같은 건물이라도 층·호실 크기에 따라 값 차이가 커요'], src: [{ t: '국토교통부 실거래가 공개시스템(상업업무용)', url: 'https://rt.molit.go.kr/' }] };
   }
