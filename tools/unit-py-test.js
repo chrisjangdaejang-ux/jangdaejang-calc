@@ -2,7 +2,7 @@
 'use strict';
 const U = require('../assets/unit-py.js');
 let pass = 0, fail = 0; const check = (n, ok, x) => { if (ok) pass++; else { fail++; console.log('  실패:', n, JSON.stringify(x)); } };
-check('PY = 3.3058', U.PY === 3.3058);
+check('PY = 3.305785', U.PY === 3.305785);
 check('만 원 ㎡당 612 → 3.3㎡당 2,023만 원', U.per(612, { man: true }) === '3.3㎡당 2,023만 원', U.per(612, { man: true }));
 check('원 ㎡당 524,357 → 3.3㎡당 173만 원', U.per(524357) === '3.3㎡당 173만 원', U.per(524357));
 check('공식 기준 병기: 공시지가 ㎡당 85,000원', U.per(85000, { official: true }) === '3.3㎡당 28만 원 (㎡당 85,000원, 공식 기준)', U.per(85000, { official: true }));

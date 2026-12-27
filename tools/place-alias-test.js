@@ -59,6 +59,17 @@ R('원주 기업도시 쪽 아파트', '51130'); R('원주혁신도시 아파트
   t(g.args.region === '광주 서구' && g.args.dong === '치평동' && !(g.miss || []).length, 'AI 가 바꿔 넣은 서구·치평동 통과', g);
   const g2 = HYB.groundArgs('comm_price', { region: '광주 서구', dong: '쌍촌동' }, ['광주 상무지구 상가 시세'], [], { G, ex: { sgg, sido }, today: '2026-12-26' });
   t(g2.args.dong == null, '생활권 밖 동(쌍촌동)은 지어낸 값 — 넣지 않음', g2);
+  /* ⑤ 지도 찾기 칸 생활권 이름(placeMap, 12/27 '서면'이 홍천 서면만 나오던 것) — 글 읽기(placeOf·extract)에는 쓰지 않음(map: 1) */
+  const pm = q => { const r = G.placeMap(q); return r ? r.opts.map(o => o.code + ':' + o.dongs.join('·')).join('|') : null; };
+  t(pm('서면') === '26230:부전동·전포동' && pm('부산 서면') === '26230:부전동·전포동' && pm('서면역') === '26230:부전동·전포동', '지도: 서면 → 부산진구 부전동·전포동', pm('서면'));
+  t(pm('홍천 서면') === null && pm('춘천시 서면') === null, '지도: 다른 시·군 이름이 붙은 서면은 생활권 아님(보통 찾기로)', [pm('홍천 서면'), pm('춘천시 서면')]);
+  t(pm('강남역') === '11680:역삼동|11650:서초동' && pm('서울 강남역') === '11680:역삼동|11650:서초동', '지도: 강남역 → 역삼동·서초동 두 곳', pm('강남역'));
+  t(pm('홍대') === '11440:서교동·상수동' && pm('성수') === '11200:성수동1가·성수동2가' && pm('건대입구') === '11215:화양동', '지도: 홍대·성수·건대입구', [pm('홍대'), pm('성수'), pm('건대입구')]);
+  t(pm('성수동') === null && pm('서면으로') === null && pm('상무지구') === '12240:치평동', '지도: 법정동 이름·다른 말은 그대로 · 기존 생활권도 지도에서', [pm('성수동'), pm('서면으로'), pm('상무지구')]);
+  t(!G.placeOf('서면으로 계약해요') && !G.placeOf('홍대 근처 원룸') && !G.placeOf('강남역 오피스텔') && !!G.placeOf('상무지구 아파트'), '글 읽기(AI·길잡이)에는 지도 전용 이름을 쓰지 않음(기존 생활권은 그대로)');
+  t(!ex('서면으로 계약하면 되나요').place && !ex('홍대 원룸 월세').place, 'extract 도 지도 전용 이름 건너뜀');
+  const mp = fs.readFileSync(path.join(__dirname, '..', 'map', 'index.html'), 'utf8');
+  t(/function placeRows\(q\)\{/.test(mp) && /G\.placeMap\(q\)/.test(mp) && /if \(PLACE_HTML\.q === query && PLACE_HTML\.h\) results = PLACE_HTML\.h \+ results;/.test(mp), '지도 화면: 생활권 줄을 검색 결과 맨 위에(다른 후보는 그 아래)');
   console.log(`place-alias: ${ok} ok, ${bad} fail`);
   if (bad) process.exit(1);
 })();

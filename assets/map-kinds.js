@@ -131,6 +131,9 @@
   const ymS = ym => { const t = String(ym || ''); return /^\d{6}/.test(t) ? `${t.slice(2, 4)}.${+t.slice(4, 6)}월` : ''; };
   /** 오래된 값의 실제 마지막 계약일(말풍선은 짧게 'YY.MM.DD') — 대표 규칙 '기간은 달이 아니라 실제 날짜'(12/26) */
   const ymdS = d => { const t = String(d || ''); return /^\d{8}$/.test(t) ? `${t.slice(2, 4)}.${t.slice(4, 6)}.${t.slice(6, 8)}` : ''; };
+  /** 오래된 전월세 시세(그 달까지 3개월 가운데값)의 실제 마지막 계약일 'YY.MM.DD' — 평형 마지막 계약일 d 가 시세 달 at 의 3개월 안이면(엔진 8번째 칸), 아니면 '' */
+  const oldD = (at, d) => { const a = String(at || '').slice(0, 6), t = String(d || ''); if (!/^\d{6}$/.test(a) || !/^\d{8}$/.test(t)) return '';
+    const g = M().ymDiff(t.slice(0, 6), a); return g >= 0 && g <= 2 ? ymdS(t) : ''; };
   const wolse = (dep, rent) => `${eok(dep) || '0'}/${Math.round(rent).toLocaleString('ko-KR')}만`;
   /** 항목·거래 → {main(최근 값 글자), old(최근 값이 없을 때 참고 글자), at(참고 날짜 'YY.M월'), v(정렬용 숫자)} — 값이 없으면 main·old 모두 '' */
   /* 최근 시세가 없으면 기간 제한 없이 '마지막 거래 + 날짜'(작은 글씨)로 — 대표 12/25 19:53 '모든 종류의 매물 시세 자료가 모두 있어야'.
@@ -157,8 +160,8 @@
     if (it.kind === 'o') {
       if (deal === 's') return it.sale ? { main: eok(it.sale.v), old: '', at: '', v: it.sale.v } : it.lastS ? { main: '', old: eok(it.lastS.v), at: ymdS(it.lastS.d), atYm: String(it.lastS.d).slice(0, 6), d: it.lastS.d, deal: true, v: 0 } : it.saleOld ? { main: '', old: eok(it.saleOld.v), at: ymS(it.saleOld.at), atYm: it.saleOld.at, v: 0 } : none;   // 최근 3개월 매매가 없으면 실제 마지막 매매(엔진 pmap/o 11번째 칸, 있을 때) — 없으면 예전처럼 마지막 시세 달
       const r = rentPick(it.rent, deal); if (!r) return none;
-      if (deal === 'j') return r.j ? { main: '전세 ' + eok(r.j.v), old: '', at: '', v: r.j.v, band: r.band } : r.jOld ? { main: '', old: '전세 ' + eok(r.jOld.v), at: ymS(r.jOld.at), atYm: r.jOld.at, v: 0, band: r.band } : none;
-      return r.wr ? { main: wolse(r.wd.v, r.wr.v), old: '', at: '', v: r.wr.v, band: r.band } : r.wOld ? { main: '', old: wolse(r.wOld.dep, r.wOld.rent), at: ymS(r.wOld.at), atYm: r.wOld.at, v: 0, band: r.band } : none;
+      if (deal === 'j') return r.j ? { main: '전세 ' + eok(r.j.v), old: '', at: '', v: r.j.v, band: r.band } : r.jOld ? { main: '', old: '전세 ' + eok(r.jOld.v), at: oldD(r.jOld.at, r.lastJ) || ymS(r.jOld.at), atYm: r.jOld.at, v: 0, band: r.band } : none;
+      return r.wr ? { main: wolse(r.wd.v, r.wr.v), old: '', at: '', v: r.wr.v, band: r.band } : r.wOld ? { main: '', old: wolse(r.wOld.dep, r.wOld.rent), at: oldD(r.wOld.at, r.lastW) || ymS(r.wOld.at), atYm: r.wOld.at, v: 0, band: r.band } : none;
     }
     if (it.kind === 'v' && it.bld) return villaBldVal(it, deal);
     if (it.kind === 'v') {
@@ -169,8 +172,8 @@
     if (it.kind === 'd') {
       if (deal === 's') { const hs = houseSale(it); return hs ? { main: eok(hs.v), old: '', at: '', v: hs.v, m: hs.m } : lastVal(it, 's') || none; }   // 말풍선도 카드와 같은 기간 규칙(12/26)
       const r = houseRentPick(it, deal); if (!r) return lastVal(it, deal) || none;
-      if (deal === 'j') return r.j ? { main: '전세 ' + eok(r.j.v), old: '', at: '', v: r.j.v, band: r.band } : r.jOld ? { main: '', old: '전세 ' + eok(r.jOld.v), at: ymS(r.jOld.at), atYm: r.jOld.at, v: 0, band: r.band } : none;
-      return r.wr ? { main: wolse(r.wd.v, r.wr.v), old: '', at: '', v: r.wr.v, band: r.band } : r.wOld ? { main: '', old: wolse(r.wOld.dep, r.wOld.rent), at: ymS(r.wOld.at), atYm: r.wOld.at, v: 0, band: r.band } : none;
+      if (deal === 'j') return r.j ? { main: '전세 ' + eok(r.j.v), old: '', at: '', v: r.j.v, band: r.band } : r.jOld ? { main: '', old: '전세 ' + eok(r.jOld.v), at: oldD(r.jOld.at, r.lastJ) || ymS(r.jOld.at), atYm: r.jOld.at, v: 0, band: r.band } : none;
+      return r.wr ? { main: wolse(r.wd.v, r.wr.v), old: '', at: '', v: r.wr.v, band: r.band } : r.wOld ? { main: '', old: wolse(r.wOld.dep, r.wOld.rent), at: oldD(r.wOld.at, r.lastW) || ymS(r.wOld.at), atYm: r.wOld.at, v: 0, band: r.band } : none;
     }
     return none;
   }
@@ -214,8 +217,8 @@
     const C = root.JDJ_MAPC || (typeof require === 'function' ? require('./map-core.js') : null);
     let list = d.rent || []; if (size) list = list.filter(r => C.sizeOf(r.area) === size);
     const r = rentPick(list, deal); if (!r) return null;
-    if (deal === 'j') return r.j ? { main: '전세 ' + eok(r.j.v), old: '', at: '', v: r.j.v, band: r.band, r } : r.jOld ? { main: '', old: '전세 ' + eok(r.jOld.v), at: ymS(r.jOld.at), v: 0, band: r.band, r } : null;
-    return r.wr ? { main: wolse(r.wd.v, r.wr.v), old: '', at: '', v: r.wr.v, band: r.band, r } : r.wOld ? { main: '', old: wolse(r.wOld.dep, r.wOld.rent), at: ymS(r.wOld.at), v: 0, band: r.band, r } : null;
+    if (deal === 'j') return r.j ? { main: '전세 ' + eok(r.j.v), old: '', at: '', v: r.j.v, band: r.band, r } : r.jOld ? { main: '', old: '전세 ' + eok(r.jOld.v), at: oldD(r.jOld.at, r.lastJ) || ymS(r.jOld.at), v: 0, band: r.band, r } : null;
+    return r.wr ? { main: wolse(r.wd.v, r.wr.v), old: '', at: '', v: r.wr.v, band: r.band, r } : r.wOld ? { main: '', old: wolse(r.wOld.dep, r.wOld.rent), at: oldD(r.wOld.at, r.lastW) || ymS(r.wOld.at), v: 0, band: r.band, r } : null;
   }
 
   /* ---------- 카드 '거래 한 건씩' 목록 (대표 12/25 19:53 '개별 매물 정보가 하나도 없네' → 모든 종류 실거래를 한 건씩) ----------
@@ -333,7 +336,7 @@
     return '';
   }
 
-  const API = { ymdS, KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseSale, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
+  const API = { ymdS, oldD, KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseSale, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
     rentRow, rentDeals, offiDeals, villaDeals, houseDeals, houseRentScope, dealsHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPK = API;
