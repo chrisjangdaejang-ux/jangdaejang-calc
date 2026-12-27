@@ -60,6 +60,9 @@
     let list = C.filter(C.decode(doc), { types: { c: true, g: true }, years: 3, to });
     const dong = a.dong ? String(a.dong).replace(/\s+/g, '') : '';
     if (dong) { const dl = list.filter(d => String(d.dong || '').replace(/\s+/g, '').indexOf(dong) === 0); if (dl.length) list = dl; else return { ok: false, why: 'nomatch', value: { msg: `${dong}에는 최근 3년 상가·건물 매매 신고가 없어요 — 구 전체로 볼까요?` } }; }
+    /* 통건물 묶음(g)에서 공장·창고(flag 4)는 뺌(지도 담당 12/27 — 천안 서북구 통건물 대지 245만은 공장 10건이 섞인 값, 빼면 466만) · 공장은 상가 시세가 아니라 area_trades kind factory 로 */
+    const nAll0 = list.length;   // 지도 말풍선 건수(공장 포함 상가·건물 전체)
+    if (C.isInd) list = list.filter(d => !(d.k === 'g' && C.isInd(d)));
     const nc = list.filter(d => d.k === 'c').length, ng = list.length - nc;
     const k = a.type === 'building' ? 'g' : a.type === 'shop' ? 'c' : ng > nc ? 'g' : 'c';
     /* 3.3㎡당 가운데값에 쓴 거래 = bldmap-core unitRows(지도·카드와 같은 함수) — 통건물 대지면적은 지분 거래도 산 몫이라 포함, 구분상가 전용은 지분 제외(12/26 08:18) */
@@ -76,7 +79,7 @@
       if (RP && AV && AV.tradesFor && E.loadAux) { let X = null; try { X = await AV.tradesFor(k === 'g' ? 'bldg' : 'comm', { code, dong: dong || '', raw: 1, months: 12 }, E); } catch (e) { X = null; }
         const all = X && Array.isArray(X.all) ? X.all : null;
         if (all && all.length) { const t1 = String((all.tx && all.tx.last) || '').replace(/\D/g, ''), t2 = RP.lastDay(all), to = t1 > t2 ? t1 : t2, win = RP.window(to), rows = Array.isArray(X.rows) && X.rows.length ? X.rows : (dong ? [] : all);
-          const P = rows.length ? RP.commPpy(rows, k, win) : null;
+          const P = rows.length ? RP.commPpy(rows, k, win, { minV: 3 }) : null;   // 지도(bldmap-core recent)와 같은 '3건부터'
           if (P && P.lead) { const bk = b => b ? { months: b.m, from: b.from, to: b.to, n: b.n, v: b.v, amt: b.amt, amtN: b.amtN } : null;
             REPv = P; REPv._to = to; } } } }
     if (v == null && !REPv) return { ok: true, value: { place, kind: k, n: P.length, head: `${place} ${KIND_T[k]} 최근 3년 매매가 ${P.length}건뿐이라 가운데값을 내지 않았어요(3건 이상일 때만)`, rows: [] },
@@ -86,7 +89,7 @@
     const line = d => { const u = C.unitPrice(d, 'p', 'l'); return `${d.dong} · ${d.use || (k === 'g' ? '건물' : '상가')} — ${k === 'g' ? `대지 ${sq(d.land)}㎡ · 연면적 ${sq(d.area)}㎡` : `전용 ${sq(d.area)}㎡${d.floor != null ? ` · ${d.floor}층` : ''}`} — ${won(d.amt)}${u ? ` (${basisT} 3.3㎡당 ${won(u)})` : ''} — ${dot(d.date)} 계약${d.flag & 1 ? ' · 직거래' : ''}`; };
     /* 건수 기준을 지도 말풍선과 같게 보여 줌(12/26 운영 대조: 지도 역삼동 '682건 · 전용 3.3㎡당 5,044만' vs 비서 '481건') — 말풍선 건수는 그 동의 상가·건물 전체 거래(통건물·지분 포함),
        3.3㎡당 값은 거래가 많은 쪽(구분상가 일반 거래) 기준. 두 숫자를 같이 밝혀 화면끼리 같은 기준으로 읽히게 */
-    const nAll = list.length;
+    const nAll = nAll0;
     /* 기간 하나 규칙(SSOT — 평가 1회차 12/26: 제주 상가 comm_price 3년 1,039만 vs 거래 목록 3개월 786만): '최근 시세'는 시·군·구 공개 자료 마지막 계약일부터 3개월(거래 목록·지도 bandRecent 와 같은 규칙),
        1년·3년(지도 말풍선 기본)은 이름을 붙여 따로. 3개월이 3건 미만이면 1년 값을 대표로(밝힘) */
     /* 기간 하나 규칙(지도 담당 #763·#767 공용 함수 — 지도 동 말풍선·건물 카드와 같은 값): 끝 날 = 시·군·구 전체 마지막 계약일(C.lastDay), 3개월 일반 거래 5건부터 3개월, 아니면 최근 1년, 둘 다 없으면 대표값 없음(3년 값을 대표로 내지 않음) */
