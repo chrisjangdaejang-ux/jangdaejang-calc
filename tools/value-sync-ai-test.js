@@ -29,7 +29,7 @@ let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console
   const saleRows = mkRows(['20260922', '20260101', '20251120', '20251110']), allSale = [{ dong: '나동', name: 'X', area: 60, amt: 1, date: '20261113' }].concat(saleRows);
   const E2 = { today: '2026-12-26', L: TL, G, tradesFor: async k => /rent/.test(k) ? { sd: '서울특별시', gu: '강남구', dong: '가동', rows: [], all: [] } : { sd: '서울특별시', gu: '강남구', dong: '가동', rows: saleRows, all: allSale } };
   const rl = await T.TOOLS.region_lease.run({ kind: 'villa', region: '강남구', dong: '가동' }, E2);
-  t(rl.ok && /2025\.11\.14~2026\.11\.13 계약/.test((rl.basis || [])[0] || '') && /매매 중간값 — .* — 3건/.test((rl.value.rows || [])[0] || ''), 'B·C: region_lease 1년 = 공개 자료 끝 2026.11.13부터(3건 — 11.10 계약 빠짐)', rl);
+  t(rl.ok && /2025\.11\.14~2026\.11\.13 계약/.test((rl.basis || [])[0] || '') && /매매 (중간값|가운데값) — .* — 3건/.test((rl.value.rows || [])[0] || '') && /최근 1년 2025\.11\.14~2026\.11\.13 계약/.test((rl.value.rows || [])[0] || ''), 'B·C: region_lease 1년 = 공개 자료 끝 2026.11.13부터(3건 — 11.10 계약 빠짐)', rl);
   /* 2차(12/27): 가정이 글 한 줄인 도구 결과에서 멈추지 않음(광주 북구 다가구 월세 → 'AI 연결이 원활하지 않아') */
   let gf = null; try { gf = HYB._givenFrom([{ tool: 'region_lease', args: { kind: 'house' }, r: { ok: true, value: { head: 'x' }, assume: '임대 가능 비율 80% 가정' } }]); } catch (e) { gf = e; }
   t(!(gf instanceof Error), '가정이 글 한 줄이어도 조건표 계산이 멈추지 않음', String(gf));
