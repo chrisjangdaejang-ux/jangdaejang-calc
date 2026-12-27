@@ -1332,20 +1332,25 @@
     const lab = g => `${g.short || ex.sido} ${g.name}`.trim();
     const per = await Promise.all(list.map(async g => {
       const [t, y] = await Promise.all([TOOLS.area_trades.run({ kind: 'house', deal: 'rent', region: lab(g), _fan: 1 }, E).catch(() => null), houseLease({ kind: 'house', region: lab(g), price: a.price }, E).catch(() => null)]);
-      const sm = t && t.ok && (t.tradeTables || []).map(x => x && x.sum).find(Boolean);
-      return { g, sm, y: y && y.ok ? y.value : null };
+      const tg = t && t.ok && (t.tradeTables || []).find(x => x && x.sum), sm = tg ? tg.sum : null;
+      /* 기간 이름(8회차 qb05-3 — 제목이 '최근 1년'으로 고정인데 값·날짜는 기간 공통 규칙의 최근 3개월): 표 맨 위 기간 줄 이름, 없으면 날짜 차이로 */
+      let pl = tg && Array.isArray(tg.rows) && tg.rows[0] ? String(Array.isArray(tg.rows[0]) ? tg.rows[0][0] : tg.rows[0]).split('\n')[0].trim() : '';
+      if (!/^최근\s/.test(pl) && sm && /^\d{8}$/.test(String(sm.from)) && /^\d{8}$/.test(String(sm.to))) { const dd = (Date.UTC(+String(sm.to).slice(0, 4), +String(sm.to).slice(4, 6) - 1, +String(sm.to).slice(6, 8)) - Date.UTC(+String(sm.from).slice(0, 4), +String(sm.from).slice(4, 6) - 1, +String(sm.from).slice(6, 8))) / 864e5; pl = dd <= 100 ? '최근 3개월' : dd <= 200 ? '최근 6개월' : '최근 1년'; }
+      return { g, sm, pl: /^최근\s/.test(pl) ? pl : '', y: y && y.ok ? y.value : null };
     }));
     const ok = per.filter(x => x.sm && x.sm.wn > 0); if (!ok.length) return null;
     const d8 = v => v ? `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}.${String(v).slice(6, 8)}` : '';
     const from = ok.map(x => x.sm.from).sort()[0], to = ok.map(x => x.sm.to).sort().pop();
-    const rows = ok.map(x => [x.g.name, `보증금 ${won(x.sm.wdep)} · 월 ${won(x.sm.wmon)}`, `${(+x.sm.wn).toLocaleString('ko-KR')}건`, x.sm.jmed ? `${won(x.sm.jmed)}(${x.sm.jn}건)` : '-', x.y && x.y.yld_med != null ? `연 ${x.y.yld_med}%` : '-',
+    const pls = [...new Set(ok.map(x => x.pl).filter(Boolean))], same = pls.length === 1 && ok.every(x => x.pl === pls[0]), pname = same ? pls[0] : '최근 3개월(거래가 적은 곳은 최근 1년)';
+    const span = x => `${x.pl ? x.pl + ' ' : ''}${d8(x.sm.from)}~${d8(x.sm.to)}`;
+    const rows = ok.map(x => [same ? x.g.name : `${x.g.name}(${span(x)})`, `보증금 ${won(x.sm.wdep)} · 월 ${won(x.sm.wmon)}`, `${(+x.sm.wn).toLocaleString('ko-KR')}건`, x.sm.jmed ? `${won(x.sm.jmed)}(${x.sm.jn}건)` : '-', x.y && x.y.yld_med != null ? `연 ${x.y.yld_med}%` : '-',
       x.y && x.y.example ? `${won(x.y.example.monthly)}/월` : '-']);
-    const head = `${place} 단독·다가구 월세 — 구·군별 최근 1년(${d8(from)}~${d8(to)} 계약) 가운데값`;
+    const head = `${place} 단독·다가구 월세 — 구·군별 ${pname}${same ? `(${d8(from)}~${d8(to)} 계약)` : '(구·군마다 기간은 줄에)'} 신규 계약 가운데값`;
     const nh = ['구·군', '월세 가운데값(보증금·월세)', '월세 계약 수', '전세 보증금 가운데값', '다가구 건물 총수익률 가운데값'].concat(+a.price > 0 ? [`${won(a.price)} 건물 월 임대수입 어림`] : []);
     return { ok: true, value: { head, rows: rows.map(r => `${r[0]} — 월세 ${r[1]} (${r[2]}) · 전세 ${r[3]} · 건물 총수익률 ${r[4]}${+a.price > 0 ? ` · ${r[5]}` : ''}`), by_gu: ok.map(x => ({ gu: x.g.name, wdep: x.sm.wdep, wmon: x.sm.wmon, wn: x.sm.wn, jmed: x.sm.jmed, yld_med: x.y ? x.y.yld_med : null })),
         next_ask: `구·군마다 차이가 있어요. 어느 구·군(동까지면 더 정확)을 더 자세히 볼까요? 방 크기(원룸·투룸)나 보증금 조건을 알려 주시면 더 맞춰 볼게요`,
         use: '표의 구·군별 가운데값을 먼저 보여 주고(되묻기로 끝내지 않기), 마지막에 next_ask 로 어느 구·군·조건을 볼지 물으세요. 월세는 방 한 칸 세입자 계약, 총수익률은 건물주 기준 — 두 값을 섞지 않기' },
-      basis: [head, '월세·전세 = 국토교통부 단독·다가구 전월세 실거래 최근 1년(직거래 포함) 구·군별 가운데값', '총수익률 = 같은 자료의 다가구 매매·월세로 낸 구·군별 가운데값(region_lease kind house 와 같음)'],
+      basis: [head, `월세·전세 = 국토교통부 단독·다가구 전월세 실거래 ${pname}(직거래 포함) 구·군별 신규 계약 가운데값(갱신 계약 제외)`, '총수익률 = 같은 자료의 다가구 매매·월세로 낸 구·군별 가운데값(region_lease kind house 와 같음)'],
       tbl: { cap: head, head: nh, rows: rows.map(r => +a.price > 0 ? r : r.slice(0, 5)) }, asOf: `${d8(to)} 계약분까지 국토교통부 단독·다가구 전월세 실거래(집예보 집계)`,
       src: [{ t: '국토교통부 단독/다가구 매매·전월세 실거래가', url: 'https://rt.molit.go.kr/' }] };
   }
