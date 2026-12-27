@@ -80,5 +80,18 @@ const E = { T, ADJ, today: '2026-12-26' }, base = { kind: 'land', acqp: 20000, s
     const n1 = sent.length; SEQ.push(null); await A1.handle('상가 수익률과 섞지 말고 결과 다시.', null, { turns: h0 });
     const S3 = JSON.stringify(sent.slice(n1)); t(!/종류 상가/.test(S3) && /종류 단독·다가구/.test(S3), "'상가 수익률과 섞지 말고' → 종류는 단독·다가구 그대로", S3.slice(0, 900));
     AT.TOOLS.region_lease.run = RL0; AT.TOOLS.calc_card.run = CC0; }
+  /* 8회차 qb09-2: '연면적 3.3㎡당 기준' 이어 묻기 — 계산 카드가 못 내면 직전 순위 줄을 화면이 그 기준으로 정렬(가장 낮은 = 317만 원) */
+  { const NR0 = AT.TOOLS.nonres_rank.run, CC0 = AT.TOOLS.calc_card.run, L = (n, nm, p, d, f) => `${n}. 평택시 비전동 — ${nm} — 대지 1㎡ · 건물(연면적) 1㎡ — ${p} (대지 3.3㎡당 ${d} · 연면적 3.3㎡당 ${f}) — 2025.09.01 계약`;
+    AT.TOOLS.nonres_rank.run = async () => ({ ok: true, value: { head: '비전동 통건물', rows: [L(1, '제1종근린생활', '10억 3,000만 원', '548만 원', '1,377만 원'), L(2, '동물 및 식물', '10억 원', '237만 원', '1,113만 원'), L(3, '제1종근린생활', '6억 7,000만 원', '1,181만 원', '575만 원'), L(4, '제1종근린생활', '6억 6,800만 원', '977만 원', '774만 원'), L(5, '제1종근린생활', '1억 5,278만 원', '451만 원', '317만 원')] }, basis: ['b'] });
+    AT.TOOLS.calc_card.run = async () => ({ ok: false, why: 'nomatch' });
+    const SEQ = [[['nonres_rank', { kind: 'building', region: '평택시', dong: '비전동', price_max: 120000 }]], null, [['calc_card', { q: '연면적 3.3㎡당 기준으로 비교' }]], null], sent = []; let k = 0;
+    const gw = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => { if (b.action === 'llmStatus') return { ok: true, live: true }; sent.push(JSON.parse(JSON.stringify(b))); const c = SEQ[k++];
+      return c ? { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'tool', items: [{ role: 'user', content: 'u' }], calls: c.map((x, i) => ({ call_id: 'q' + k + i, name: x[0], arguments: JSON.stringify(x[1]) })) } : { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: '비전동 통건물 1위는 10억 3,000만 원이에요.' }; } });
+    const A = V2.create({ gw, E, TL: AT }), h0 = [{ r: 'u', t: '비전동 통건물 매매 12억 이하 최근 2년' }];
+    const r1 = await A.handle('비전동 통건물 매매 12억 이하 최근 2년', null, { turns: [] }), b1 = (r1 && r1.msgs && r1.msgs[0] && r1.msgs[0].hy && r1.msgs[0].hy.t) || '';
+    const n0 = sent.length; await A.handle('연면적 3.3㎡당 기준', null, { turns: h0.concat([{ r: 'b', t: b1 }]) });
+    const outs = sent.slice(n0).flatMap(b => (b.items || []).filter(i => i.type === 'function_call_output').map(i => JSON.parse(i.output))), o = outs.find(x => x && x.value && x.value.reorder);
+    t(o && o.value.reorder.by === '연면적 3.3㎡당' && o.value.reorder.lowest === '5위 317만 원' && o.value.reorder.highest === '1위 1,377만 원' && /^5위 평택시 비전동 연면적 3\.3㎡당 317만 원$/.test(o.value.reorder.low_to_high[0]), "'연면적 3.3㎡당 기준' → 화면이 직전 줄을 정렬(가장 낮은 5위 317만 원)", outs);
+    AT.TOOLS.nonres_rank.run = NR0; AT.TOOLS.calc_card.run = CC0; }
   console.log(`v2-argfix: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();

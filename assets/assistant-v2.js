@@ -652,8 +652,9 @@
         }
         let r; try { r = await T.run({ id: 'v2', tool: name, args: args || {} }, EV); } catch (e) { r = { ok: false, why: 'fail' }; }
         /* 도구 실패 뒤 답 피하기(8회차 qb05-4·5 — 계산 카드 nomatch 뒤 '자료가 확인되지 않아 계산하지 않았어요'만): 실패해도 직전 답의 집예보 자료(ctx)에 쓸 숫자가 있으면 그 값(기간·출처와 함께)으로 답하게 — 모든 도구 공통 */
+        if (r && !r.ok && r.why === 'use_tool' && ctx) { const ro = reorder(t, ctx); if (ro) r = Object.assign({}, r, { value: Object.assign({}, r.value || {}, ro) }); }
         if (r && !r.ok && /^(nomatch|nodata|notfound|fail|error|empty|timeout)$/.test(String(r.why || '')) && ctx && /\d/.test(String(ctx)))
-          r = Object.assign({}, r, { value: Object.assign({}, r.value || {}, { fallback: '이 도구는 답을 못 냈어요. <직전 답의 집예보 자료>에 이 질문에 쓸 숫자(가운데값·수익률·건수 등)가 있으면 그 값을 기간·출처와 함께 그대로 써서 답하세요(계산식 질문이면 식 + 그 숫자를 넣은 예시 한 줄). 같은 도구를 같은 인자로 다시 부르지 말고, "확인되지 않았어요"로만 끝내지 마세요' }) });
+          r = Object.assign({}, r, { value: Object.assign({}, r.value || {}, reorder(t, ctx) || {}, { fallback: '이 도구는 답을 못 냈어요. <직전 답의 집예보 자료>에 이 질문에 쓸 숫자(가운데값·수익률·건수 등)가 있으면 그 값을 기간·출처와 함께 그대로 써서 답하세요(계산식 질문이면 식 + 그 숫자를 넣은 예시 한 줄). 같은 도구를 같은 인자로 다시 부르지 말고, "확인되지 않았어요"로만 끝내지 마세요' }) });
         /* 계산기 나눗셈이 사용자가 말하지 않은 '3.3㎡당 값'으로 나눈 경우(7회차 qb09-2 '연면적 3.3㎡당 기준' — '12억 원 ÷ 3.3㎡당 6억 7,000만 원 = 1.8평'): 쓰지 않고 순위 결과의 연면적 3.3㎡당 값을 쓰게 */
         if (name === 'calc_card' && r && r.ok && r.value && r.value.calc === 'math' && /÷\s*3\.3㎡당/.test(String(r.value.head || '')) && !/(3\.3\s*㎡\s*당|평당)\s*[\d일이삼사오육칠팔구십백천만억]/.test(uSents.join(' ')))
           r = { ok: false, why: 'use_tool', value: { msg: '계산기가 3.3㎡당 값을 잘못 잡았어요(사용자가 말한 3.3㎡당 값이 없음). 통건물·상가 3.3㎡당은 nonres_rank 결과 줄의 대지·연면적 3.3㎡당 값을 그대로 쓰고, 직접 나누지 마세요' } };
@@ -726,6 +727,17 @@
       };
       /* 같은 턴 같은 호출은 한 번만(대표 12/27 개발 순서 1 · P0 qa1007·x06 — AI 가 같은 도구를 같은 인자로 2~3번 불러 왕복·비용만 늘던 것): 도구 이름 + 인자(키 순서 무관)가 같으면
          앞 결과를 다시 계산하지 않고 '이미 불렀어요 — 앞 결과로 바로 답하세요'만 돌려줌(표·숫자는 첫 결과 그대로 — 결과 목록에도 넣지 않음). 실패(fail·error·timeout)만 다시 해 봄 */
+      /* 직전 순위 목록을 다른 기준으로 다시 정렬(8회차 qb09-2 '연면적 3.3㎡당 기준' — 계산 카드 nomatch 뒤 AI 가 직접 정렬하다 575만 원을 '가장 낮은'으로 잘못 말함):
+         질문에 기준(연면적·대지·전용 3.3㎡당·거래가)과 직전 답 자료의 순위 줄에 그 값이 있으면 화면이 값 그대로 정렬해 order 로 줌(새 숫자 없음) */
+      function reorder(q, cx) { const Q = String(q || ''), m = /(연면적|대지|전용|토지|건물)?\s*3\.3\s*㎡\s*당|평당|거래가|금액|가격/.exec(Q); if (!m || !cx || !/(기준|순|정렬|낮은|높은|싼|비싼|따로)/.test(Q)) return null;
+        const seg = (/줄\(도구 값[^)]*\):\s*([^\n]+)/.exec(String(cx)) || [])[1]; if (!seg) return null;
+        const lab = /3\.3|평당/.test(m[0]) ? `${m[1] || ''} 3.3㎡당`.trim() : '거래가', toMan = x => { const e = /(\d[\d,]*)\s*억/.exec(x), w = /(?:억\s*)?(\d[\d,]*)\s*만/.exec(x); return (e ? +e[1].replace(/,/g, '') * 1e4 : 0) + (w ? +w[1].replace(/,/g, '') : 0) || null; };
+        const rows = seg.split(' | ').map(l => { const no = (/^\s*(\d+)\./.exec(l) || [])[1]; if (!no) return null; let v = null, txt = '';
+          if (lab === '거래가') { const k = /—\s*([\d억,\s]+만?\s*원)\s*\(/.exec(l); if (k) { txt = k[1].trim(); v = toMan(txt); } }
+          else { const re = new RegExp((m[1] ? m[1] : '') + '\\s*3\\.3㎡당\\s*([\\d억,\\s]+만\\s*원)'), k = re.exec(l); if (k) { txt = k[1].trim(); v = toMan(txt); } }
+          return v != null ? { no: +no, v, txt, row: SAFE(l.split(' — ')[0].replace(/^\s*\d+\.\s*/, '')) } : null; }).filter(Boolean);
+        if (rows.length < 2) return null; rows.sort((a, b) => a.v - b.v);
+        return { reorder: { by: lab, low_to_high: rows.map(x => `${x.no}위 ${x.row} ${lab} ${x.txt}`), lowest: `${rows[0].no}위 ${rows[0].txt}`, highest: `${rows[rows.length - 1].no}위 ${rows[rows.length - 1].txt}`, use: `직전 목록을 ${lab} 낮은 순으로 화면이 정렬한 결과예요 — '가장 낮은·높은'과 순서는 이 값 그대로 쓰고 직접 정렬하지 마세요` } }; }
       const MEMO = new Map(), stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}' : JSON.stringify(v);
       const run = async (name, args0) => {
         const dk = name + ' ' + stable(args0 || {});
