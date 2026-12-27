@@ -801,6 +801,14 @@
           [/^trade_volume$/, '거래량 변화만으로 집값이 오르거나 내린다고 단정하긴 어려워요.'], [/^(acq_tax|transfer_tax|closing_costs|comp_tax|prop_tax)$/, '실제 세액은 취득·양도 시점과 주택 수 판정에 따라 달라질 수 있어 신고 전에 확인이 필요해요.'],
           [/^(loan_limit|afford|comm_loan|jeonse_loan)$/, '실제 한도와 금리는 은행 심사로 정해져요.']], hit = LINE.find(([re]) => tl.some(n => re.test(n)));
         if (hit && /\d/.test(body) && !LIMW.test(body)) body = `${body}\n\n${hit[1]}`; }
+      /* 계산식 질문의 숫자 예시 보장(8회차 qb05-4 LOCAL — '연 수익률 계산식만 설명'에 식만 말하고 직전 답의 북구 총수익률 연 8.3% 같은 집예보 값이 빠짐):
+         수익률 계산식을 묻고 답에 % 값이 없으면, 이번 결과(yield_ref)나 직전 답 자료의 '건물 총수익률' 줄 중 대화 지역 줄을 그대로 한 문장(값·기간 그대로 — 새 계산 없음) */
+      if (/(계산식|공식|식만|식\s*(을|좀)?\s*(알려|설명)|어떻게\s*계산)/.test(String(t || '')) && YQ.test(String(t || '')) && !/\d+(?:\.\d+)?\s*%/.test(body)) {
+        const src0 = [].concat(...(r.results || used).map(x => x && x.r && x.r.value && x.r.value.yield_ref ? [{ head: x.r.value.yield_ref.head, rows: x.r.value.yield_ref.rows || [] }] : x && x.tool === 'region_lease' && x.r && x.r.ok && x.r.value && Array.isArray(x.r.value.rows) ? [{ head: x.r.value.head, rows: x.r.value.rows }] : []));
+        if (!src0.length && ctx) { const m0 = /region_lease [^\n]*?→\s*([^\n·]*?(?:\([^)]*\))?[^\n·]*?) · 줄\(도구 값[^)]*\):\s*([^\n]+)/.exec(String(ctx)); if (m0) src0.push({ head: m0[1], rows: m0[2].split(' | ') }); }
+        const tr = String(talkRegion || ''), pick = src0.map(sx => { const rws = (sx.rows || []).filter(l => /총수익률\s*연\s*\d/.test(String(l))); return { sx, row: rws.find(l => tr && tr.indexOf(String(l).split(' — ')[0].trim()) >= 0) || (rws.length === 1 ? rws[0] : null) }; }).find(z => z.row);
+        if (pick) { const gu = String(pick.row).split(' — ')[0].trim(), y0 = (/총수익률\s*(연\s*\d+(?:\.\d+)?%)/.exec(String(pick.row)) || [])[1], sp = (/\((\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약)\)/.exec(String(pick.sx.head || '')) || [])[1] || '', wl = (/월세\s*(보증금[^()·]*·\s*월\s*[\d,]+만\s*원)/.exec(String(pick.row)) || [])[1];
+          if (y0) body = `${body}\n\n예시로 집예보 자료에서 ${gu} 단독·다가구 건물 총수익률 가운데값은 ${y0}${sp ? `(${sp})` : ''}${wl ? `, 월세 가운데값은 ${wl}` : ''}이에요. 이 식에 실제 월세와 매입가를 넣으면 그 건물의 수익률이 나와요.`; } }
       /* 소득을 모르는 대출 한도면 끝에 한 번 묻기(대표 12/27 — 소득을 가정하지 않고 묻기, v1 과 같은 문장) */
       { const LQ = (r.results || used).map(x => x && x.r && x.r.ok && x.r.value && x.r.value.next_ask && x.tool === 'loan_limit' ? x.r.value.next_ask : '').find(Boolean);
         if (LQ && !/(소득|연봉)[^.\n]{0,40}(알려|말씀)/.test(body)) body = `${body}\n\n${LQ}`; }
