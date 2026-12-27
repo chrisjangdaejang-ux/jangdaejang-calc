@@ -74,9 +74,9 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
     ctx.self = { location: ctx.location, addEventListener: (n, f) => { ev[n] = f; }, registration: { showNotification: async () => {}, pushManager: { getSubscription: async () => ({ endpoint }) } },
       clients: { claim() {}, matchAll: async () => [], openWindow: async u => { opened.push(u); return null; } }, skipWaiting() {} };
     vm.createContext(ctx); vm.runInContext(SW, ctx);
-    let w = null;
-    ev.notificationclick({ notification: { data, close() {} }, action: action || '', waitUntil: x => { w = x; } });
-    try { await w; } catch (e) {}
+    const ws = [];
+    ev.notificationclick({ notification: { data, close() {} }, action: action || '', waitUntil: x => { ws.push(x); } });
+    await Promise.all(ws.map(x => Promise.resolve(x).catch(() => null)));
     return { posts, opened, id: sha(endpoint).slice(0, 32) };
   };
   const k1 = await click({ u: 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assistant/', id: 'dy:daily-20261228-v1' });

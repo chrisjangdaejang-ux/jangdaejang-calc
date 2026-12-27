@@ -266,5 +266,6 @@ self.addEventListener('notificationclick', e => {
   /* 맞춤형 비서톡 질문 단추: 그 질문을 내 비서가 손으로 친 질문처럼 바로 보내도록 주소 끝(#…&ask=)에 — 주소 끝(#)은 서버로 가지 않고, 화면이 읽자마자 지워요 */
   const u = d.u || ASST_URL, uq = q && /^\^q:/.test(q) ? u + (u.indexOf('#') >= 0 ? '&' : '#') + 'ask=' + encodeURIComponent(q.slice(0, 200)) : u;
   const kind = /^(om|dy):/.exec(String(d.id || '')) ? String(d.id).split(':')[0] : d.id === 'omt' ? 'omt' : '';   // 12/27 누른 수: 아침 원고(om·dy)·시험 알림(omt)만
-  e.waitUntil(Promise.all([asstOpen(uq), kind ? pushAckSend({ t: kind }, 'clk') : Promise.resolve()]));
+  if (kind) e.waitUntil(pushAckSend({ t: kind }, 'clk'));   // 창 열기와 따로(실패해도 화면 열림에 영향 없음)
+  e.waitUntil(asstOpen(uq));
 });
