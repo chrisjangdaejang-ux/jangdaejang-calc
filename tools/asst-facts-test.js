@@ -45,5 +45,8 @@ const AREA = { ok: true, value: { head: '서구 · 빌라 기간별', rows: ['r'
     t(NR.some(f => f.v === '72억 원' && f.s === '2024.12.26 계약') && NR.some(f => f.v === '585만 원' && /대지 3\.3㎡당/.test(f.basis)) && NR.some(f => f.v === '14건'), '순위 줄 묶음(거래가·대지 3.3㎡당·전체 건수)', NR);
     const TV = AF.factsOf('trade_volume', { ok: true, value: { area: '수성구', kindKo: '아파트 매매', now: 881, yago: 1218, pct: -28, from: '202608', to: '202610' } });
     t(TV[0].v === '881건' && /2026\.08\.01~2026\.10\.31 계약/.test(TV[0].s) && TV.some(f => f.v === '-28%'), '거래량 묶음', TV); }
+  /* ⑥ 값 뒤 같은 단위를 한 번 더 붙인 것(P0 qa0408 '0건(…)건') */
+  { const ff = [{ id: 'F1', v: '0건', s: '2023.12.10~2026.12.09 계약' }, { id: 'F2', v: '3억 원', s: '최근 1년' }];
+    t(AF.fill('계약은 {{F1}}건이라', ff).text === '계약은 0건(2023.12.10~2026.12.09 계약)이라' && AF.fill('{{F2.v}}원', ff).text === '3억 원' && AF.fill('{{F1}}건수', ff).text === '0건(2023.12.10~2026.12.09 계약)건수', '단위 겹침 지움(건수는 그대로)'); }
   console.log(`asst-facts: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

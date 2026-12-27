@@ -143,9 +143,10 @@
     const sub = S(text).replace(/\{\{\s*(F\d+)(?:\.(v|s|t))?\s*\}\}/g, (m, id, part) => {
       const f = M.get(id); if (!f) { bad.push(m); return '\u0000'; }
       n++;
-      if (part === 'v') return f.v; if (part === 's') return f.s || ''; if (part === 't') return f.t;
-      return f.s ? `${f.v}(${f.s})` : f.v;
-    });
+      if (part === 's') return f.s || ''; if (part === 't') return f.t;
+      /* 값 뒤 단위를 AI 가 한 번 더 붙인 것('{{F1}}건' → '0건(…)건' — P0 qa0408 p0_facts3): 겉 묶음 다음 같은 단위 한 글자는 지움 */
+      const u = /([건원%호평개월년])$/.exec(S(f.v)); return (f.s && part !== 'v' ? `${f.v}(${f.s})` : f.v) + (u ? '\u0003' + u[1] + '\u0004' : '');
+    }).replace(/\u0003(.)\u0004(?:\1(?![수물씩]))?/g, '');
     if (!bad.length) return { text: sub, bad, n };
     const out = sub.split('\n').map(l => /^\s*\|/.test(l) ? (l.indexOf('\u0000') >= 0 ? '' : l) : l.replace(/(^|[^\d])([.!?。])\s+/g, '$1$2\u0001').split('\u0001').filter(x => x.indexOf('\u0000') < 0).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
     return { text: out, bad, n };
