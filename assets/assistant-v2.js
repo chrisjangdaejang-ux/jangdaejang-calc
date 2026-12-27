@@ -495,8 +495,20 @@
       /* 같은 단지 조회 도구를 한 턴에 너무 많이(6차 M3-10-apt#2: 후보 10곳 recent_trades 를 한꺼번에 → 세 번째 왕복 요청이 커져 서버 실패 → 예전 경로로 대체) — 한 턴에 5번까지, 그 뒤는 직전 자료 값을 쓰라고 돌려줌 */
       const CAP = { recent_trades: 5, danji_find: 6, acq_tax: 6, closing_costs: 6 }, used0 = {};
       const CX = nm => ({ run: (tool, a0) => T.run({ id: 'v2c', tool, args: a0 }, EV), uSents, today: E.today, name: nm });   // 도구 cases 에 넘기는 것(같은 도구 실행·사용자 문장·오늘)
+      /* 가격 판단 질문이면 매물 가격 확인(price_check)을 화면이 보장(8회차 l133 LOCAL — 같은 '빌라 2억 5천에 나왔는데 적당해?'가 building_price·nonres_rank 경로로 가면 지역 대표값 없이 '단정하기 어려워요'):
+         AI 가 다른 도구를 먼저 부르고 이번 턴에 price_check 가 없으면 사용자 말(종류·지역·면적·금액)로 한 번 불러 그 결과를 함께 줌 — 숫자는 도구 값(같은 지역·종류 실거래 비교) */
+      const PJQ = /(나왔는데|나온|매물|호가|부르는데|에\s*샀|사려는데)[^.?!\n]{0,20}(적당|괜찮|싼|비싼|비싸|저렴|높|낮|시세보다|어때|맞아)|(적당한\s*가격|싼\s*거|비싼\s*거|비싼\s*편|싼\s*편)/;
+      const pjArgs = () => { const G0 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null); if (!G0 || !G0.moneys) return null;
+        const fx = G0.spokenFix ? G0.spokenFix(String(t)).text : String(t), m = G0.moneys(fx).find(x => +x.v > 0); if (!m) return null;
+        const kd = (typesIn(fx, '') || [])[0], KM = { apt: ['apt'], villa: ['villa'], offi: ['offi'], shop: ['comm'], building: ['comm', 'bldg'], land: ['land'] }, km = KM[kd]; if (!km) return null;
+        const ur = userRegion([t], G0, x => (G0.spokenFix ? G0.spokenFix(String(x || '')).text : String(x || ''))); const rw = (/(?:^|\s)([가-힣]{1,6}(?:시|군|구))(?=\s)/.exec(fx) || [])[1], rg = rw && (!ur || !ur.said || ur.codes.length === 0) ? rw : ur && ur.said; if (!rg) return null;   // 시·군·구 낱말을 그대로(도구가 지역을 풀어 씀)
+        const ma = /(\d+(?:\.\d+)?)\s*(㎡|m2|제곱)/.exec(fx), mp = /(\d+(?:\.\d+)?)\s*평(?!형|당)/.exec(fx), area = ma ? +ma[1] : mp ? Math.round(+mp[1] * 3.3058 * 10) / 10 : 0;
+        return Object.assign({ kind: km[0], region: rg, price: +m.v }, km[1] ? { ctype: km[1] } : {}, area > 0 ? { area } : {}); };
       const run1 = async (name, args0) => {
         if (!T || !T.TOOLS || !T.TOOLS[name]) return { ok: false, why: 'unknown' };
+        if (name !== 'price_check' && !/^(danji_find|recent_trades|danji_compare)$/.test(name) && PJQ.test(String(t || '')) && !used.some(u => u.tool === 'price_check') && !used0.price_check && T.TOOLS.price_check) { const pa = pjArgs();
+          if (pa) { let pr = null; try { pr = await run('price_check', pa); } catch (e) { pr = null; }
+            if (pr && pr.ok && pr.value) { used0[name] = Math.max(0, (used0[name] || 1) - 1); const o0 = await run1(name, args0); return o0 && o0.value && typeof o0.value === 'object' ? Object.assign({}, o0, { value: Object.assign({}, o0.value, { price_ref: { head: pr.value.head, use: '가격 판단 질문이에요 — 이 매물 비교(price_ref.head, 같은 지역·종류 실거래)를 결론 첫 문장에 쓰고, 지역 대표값(기간·건수)을 함께 밝히세요' } }) }) : o0; } } }
         used0[name] = (used0[name] || 0) + 1;
         if (CAP[name] && used0[name] > CAP[name]) return { ok: false, why: 'limit', value: { msg: `한 번에 ${CAP[name]}곳까지만 조회해요 — 나머지 후보는 <직전 답의 집예보 자료>의 값(jeonse_med·gap_real 등)을 그대로 쓰거나, 대표 후보만 보여 주고 더 볼지 물어보세요` } };
         const args = Object.assign({}, args0 || {}); if (!rough && args.assume != null && !/경우별/.test(String(args.assume))) delete args.assume;
