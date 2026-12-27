@@ -155,8 +155,17 @@
     return { months, from: fr ? String(fr) : '', to: e ? String(e) : '', n: unitRows(L, mode, basis).length, cnt: L.length, v: stat(L, mode, basis) };
   }
   /** 대표 시세: {lead(m3 | y1 | null), m3, y1, label('최근 3개월'|'최근 1년'|''), why} — 3개월이 5건 이상이면 3개월, 아니면 1년(값이 있을 때), 둘 다 없으면 null */
+  /* 대표값 공용 계산(assets/rep-core.js JDJ_REP — 지도·거래 목록·AI 같은 함수, 메인 12/27): 있으면 그 pick 으로 고르고, 없으면(예전 화면) 아래 예전 계산 */
+  const REP = () => root.JDJ_REP || (typeof require === 'function' ? (() => { try { return require('./rep-core.js'); } catch (e) { return null; } })() : null);
   function recent(list, end, mode, basis) {
     mode = mode || 'p'; basis = basis || 'l';
+    const R = REP(), win = R && R.pick && end ? R.window(String(end)) : null;
+    if (win) {
+      const val = d => unitRows([d], mode, basis).length ? (mode === 't' ? d.amt : unitPrice(d, mode, basis)) : null;
+      const p = R.pick(list || [], win, { val, amtOk: d => plain(d) && d.amt > 0, min: RECENT_MIN, minV: 3 });   // 가운데값은 3건부터(예전 stat 과 같음)
+      const cv = x => ({ months: x.m, from: x.from, to: x.to, n: x.n, cnt: x.cnt, v: x.v }), m3 = cv(p.m3), y1 = cv(p.y1), lead = p.lead ? (p.lead.m === 3 ? m3 : y1) : null;
+      return { lead, m3, y1, label: lead ? periodName(lead.months) : '', why: p.why };
+    }
     const m3 = periodStat(list, end, 3, mode, basis), y1 = periodStat(list, end, 12, mode, basis);
     const lead = m3.v != null && m3.n >= RECENT_MIN ? m3 : y1.v != null ? y1 : null;
     return { lead, m3, y1, label: lead ? periodName(lead.months) : '', why: lead && lead !== m3 ? `최근 3개월은 거래 ${m3.n}건뿐이라 최근 1년 값이에요` : '' };
