@@ -2735,10 +2735,12 @@ html body.gchat-on .jtab{display:flex!important}
     close();
     return out.filter(function (g) { return g.b && g.mid; });
   }
+  /* 오류 접수에 함께 보낼 답 요약: 답의 첫 문단 글자만(12/27 실사용 — 표 칸(td)·목록·문단을 모두 이어 붙여 '대출 한도 계산 4억 원 6억 원 4억 원 6억 원…'으로 깨지던 것). 표·접수 줄은 빼요 */
   function erText(b) {
-    var t = Array.prototype.map.call(b.querySelectorAll('p,li,h3,td'), function (x) { return x.closest('.erl') ? '' : x.textContent; }).join(' ');
-    if (t.replace(/\s/g, '').length < 10) { var c = b.cloneNode(true), e = c.querySelector('.erl'); if (e) e.remove(); t = c.textContent; }
-    return t.replace(/\s+/g, ' ').trim().slice(0, 600);
+    var ps = Array.prototype.filter.call(b.querySelectorAll('p,li'), function (x) { return !x.closest('.erl,table,.tbl,.qs2') && !(x.tagName === 'P' && x.closest('li')); });
+    for (var i = 0; i < ps.length; i++) { var t0 = String(ps[i].textContent || '').replace(/\s+/g, ' ').trim(); if (t0.replace(/\s/g, '').length >= 10) return t0.slice(0, 600); }
+    var c = b.cloneNode(true); Array.prototype.forEach.call(c.querySelectorAll('.erl,table,.tbl,.qs2'), function (e) { e.remove(); });
+    return String(c.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 600);
   }
   function erDecorate() {
     var log = document.querySelector('#chat .gch-log'); if (!log || erBusy) return;
