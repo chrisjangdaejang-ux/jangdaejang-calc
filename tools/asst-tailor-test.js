@@ -120,5 +120,91 @@ check('서버로 보내는 코드 없음(fetch·XHR·sendBeacon·localStorage �
 const cfg = fs.existsSync(path.join(ROOT, 'assets/config.js')) ? fs.readFileSync(path.join(ROOT, 'assets/config.js'), 'utf8') : '';
 check('운영 설정에서 켜 두지 않음', !/ASST_TAILOR\s*:\s*true/.test(cfg));
 
-console.log(`맞춤형 비서톡 확인: 통과 ${pass} · 실패 ${fail}`);
-process.exit(fail ? 1 : 0);
+
+/* ---------- 기기 저장본(amem.snap): 스위치 켠 기기만 내 집·질문 주제 이름 ---------- */
+const MEMJ = require('../assets/amem.js');
+const sOff = MEMJ.snap({ areas: [] }, { areas: [], danji: [] }, [], [DJ0], 0, { own: true });
+check('스위치 끔: 저장본에 내 집·질문 주제 없음(지금 그대로)', !('homes' in sOff) && !('tq' in sOff) && !('tl' in sOff), Object.keys(sOff));
+const sOn = MEMJ.snap({ areas: [] }, { areas: [], danji: [] }, [], [DJ0], 0, { own: true, tl: true, homes: [Object.assign({ jibun: '123-4', sd: '부산' }, DJ0)], tq: ['tax', 'loan', '양도세 얼마예요?', 'X'] });
+check('스위치 켬: 내 집은 단지 칸만(지번 없음)', sOn.tl === 1 && sOn.homes.length === 1 && !('jibun' in sOn.homes[0]) && sOn.homes[0].apt === R0.a, sOn.homes);
+check('스위치 켬: 질문 주제는 낱말 이름만(문장 버림)', JSON.stringify(sOn.tq) === JSON.stringify(['tax', 'loan']), sOn.tq);
+
+/* ---------- 서비스 워커(sw.js): 알림 문장·단추·눌렀을 때 주소 ---------- */
+const vm = require('vm');
+function swBox() {
+  const ev = {}, shown = [], opened = [], kept = [], kv = {};
+  const ctx = { console, URL, URLSearchParams, TextEncoder, Promise, Date, Math, JSON, Set, setTimeout, AbortSignal,
+    location: new URL('https://chrisjangdaejang-ux.github.io/jangdaejang-calc/sw.js'), caches: { open: async () => ({}), keys: async () => [] },
+    fetch: async () => ({ ok: false, json: async () => null }), indexedDB: { open: () => ({}) }, importScripts: () => {} };
+  ctx.self = ctx; ctx.globalThis = ctx;
+  ctx.addEventListener = (k, f) => { ev[k] = f; };
+  ctx.registration = { showNotification: async (t, o) => { shown.push({ t, o }); }, pushManager: { getSubscription: async () => null } };
+  ctx.clients = { matchAll: async () => [], openWindow: async u => { opened.push(u); return null; } };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), ctx);
+  ctx.JDJ_ASSIST = A; ctx.JDJ_ATAILOR = T;
+  ctx.asstGet = async k => kv[k] || null; ctx.asstPut = async (k, v) => { kv[k] = v; }; ctx.asstKeep = async it => { kept.push(it); return true; };
+  return { ctx, ev, shown, opened, kept, kv };
+}
+const J = async u => /market\.json$/.test(u) ? M : null;
+(async () => {
+  let B = swBox();
+  const qa = null;
+  A.todayKST = () => TODAY;
+  let p0 = await B.ctx.asstMsgs(A, { areas: [], danji: [DJ0], plans: [], f: {} }, qa, J, false);
+  check('sw 스위치 끔: 지금 알림 그대로(단추 없음)', /^집예보 비서 · 오늘 소식/.test(p0.title) && !p0.actions, p0);
+  check('sw 스위치 끔: 남긴 카드는 원래 질문(~)', B.kept[0] && (B.kept[0].ask || []).every(a => a[0][0] === '~') && !B.kept[0].tl, B.kept[0]);
+  B = swBox();
+  let p1 = await B.ctx.asstMsgs(A, { areas: [], danji: [DJ0], plans: [], f: {}, tl: 1, homes: [DJ0], tq: ['tax'] }, qa, J, false);
+  check('sw 스위치 켬 + 내 집: 제목·짧은 본문·단추 2개', p1.title === '집예보 비서 · 내 집 소식' && /^내 집 가상숲아파트 59㎡대: 10월 1일~12월 27일/.test(p1.body) && p1.actions.length === 2 && p1.q.length === 3 && p1.q.every(x => /^\^q:/.test(x)), p1);
+  check('sw: 남긴 카드에 맞춤 질문(^q:)·왜·근거 줄', B.kept[0] && B.kept[0].tl === 1 && B.kept[0].ask[0][0].indexOf('^q:') === 0 && /2026년 10월 1일~12월 27일/.test(B.kept[0].bs) && /^내 집/.test(B.kept[0].why), B.kept[0]);
+  check('sw: 보낸 기록에 남김(같은 소식 다시 안 보냄)', Array.isArray(B.kv.sent) && B.kv.sent.length === 1, B.kv.sent);
+  /* 같은 소식은 다시 알리지 않음 */
+  const p2 = await B.ctx.asstMsgs(A, { areas: [], danji: [DJ0], plans: [], f: {}, tl: 1, homes: [DJ0] }, qa, J, false);
+  check('sw: 두 번째 깨우기에서 같은 내 집 소식을 또 고르지 않음', !(p2.title === '집예보 비서 · 내 집 소식' && p2.id === p1.id), [p1.id, p2.id, p2.title]);
+  /* 알림 띄우기: 단추·질문 값 */
+  await B.ctx.pushShow(Object.assign({ id: p1.id }, p1));
+  const sh = B.shown[0];
+  check('알림 띄우기: 단추 2개·data.q', sh && sh.o.actions && sh.o.actions.length === 2 && sh.o.data.q.length === 2 && sh.o.data.q[0] === p1.q[0], sh && sh.o);
+  await B.ctx.pushShow({ title: '집예보 비서', body: '오늘 소식', id: 'x' });
+  check('알림 띄우기: 기본 알림엔 단추 없음', B.shown[1] && !B.shown[1].o.actions && !B.shown[1].o.data.q, B.shown[1] && B.shown[1].o);
+  /* 알림 단추 누름 → #m=…&ask=^q:… */
+  let opened = '';
+  B.ctx.asstOpen = u => { opened = u; return Promise.resolve(); };
+  const click = act => B.ev.notificationclick({ action: act, notification: { close() {}, data: sh.o.data }, waitUntil() {} });
+  click('a0');
+  const mA = /#m=([^&]+)&ask=([^&]+)$/.exec(opened);
+  check('단추 누름: 그 소식으로 + 질문 붙임', mA && decodeURIComponent(mA[2]) === p1.q[0], opened);
+  click('');
+  check('알림 본문 누름: 질문 없이 그 소식으로(지금 그대로)', !/ask=/.test(opened) && /#m=/.test(opened), opened);
+  click('a9');
+  check('모르는 단추: 질문 없이', !/ask=/.test(opened), opened);
+
+  /* ---------- 내 비서 화면(assistant/index.html) ---------- */
+  const IDX = fs.readFileSync(path.join(ROOT, 'assistant/index.html'), 'utf8');
+  check('화면: 맞춤형 비서톡 파일을 불러옴', /<script src="\.\.\/assets\/asst-tailor\.js\?v=\d+"><\/script>/.test(IDX));
+  check('화면: v2 켜졌을 때만 ~ 단추를 ^q: 로(캡처 단계)', /closest\('#chat \[data-qv\]'\) : null; if \(!b \|\| !v2On\(\)\) return;/.test(IDX) && /addEventListener\('click', function \(e\) \{[\s\S]{0,400}'\^q:' \+ v\.slice\(1\)\);\s*\}, true\);/.test(IDX));
+  check('화면: 알림 질문은 스위치 켠 기기만·^q: 모양만·주소 끝 지움', /if \(!\/\^\\\^q:\[\\s\\S\]\{2,200\}\$\/\.test\(q\) \|\| !CHAT \|\| !tailorOn\(\)\) return false;/.test(IDX) && /history\.replaceState\(null, '', location\.pathname \+ location\.search \+ location\.hash\.replace\(/.test(IDX), 'askFromHash');
+  check('화면: 첫 화면을 그린 뒤에 질문 보냄(카드가 대화 줄에 먼저)', /firstView\(hid\);\n\s*try \{ askFromHash\(\); \}/.test(IDX));
+  check('화면: 저장본에 내 집·질문 주제는 스위치 켠 기기만', /tl: tailorOn\(\), homes: tailorOn\(\) \? hm : \[\], tq: tailorOn\(\) && TLR \? TLR\.topicsOf\(sum\.qs \|\| \[\], Date\.now\(\)\) : \[\]/.test(IDX));
+
+  /* ---------- 연속 상담: 알림 카드 근거 줄이 여러 턴 뒤에도 AI 대화 기록 맨 앞에 ---------- */
+  const ACARD = require('../assets/asst-card.js');
+  const fnSrc = /function tlTurns\(L, out\) \{[\s\S]*?\n  \}\n/.exec(IDX);
+  check('화면: tlTurns 있음', !!fnSrc);
+  const tlTurns = fnSrc ? new Function(fnSrc[0] + '; return tlTurns;')() : (L, o) => o;
+  const k0 = B.kept[0], at0 = Date.now() - 60e3;
+  const LOG = [{ who: 'bot', push: 1, id: k0.id, at: at0, am: { kind: k0.kind, head: k0.head, body: k0.body, at: k0.at, why: k0.why, short: k0.short, num: k0.num, tag: k0.tag, nums: [], links: [], ask: k0.ask, bs: k0.bs } }];
+  const turnsAt = (L, q) => tlTurns(L, ACARD.turnsOf(L, q, 6));
+  let tr = turnsAt(LOG, '지금 팔면 세금은?');
+  check('1턴: 카드 줄 = 근거 줄(내 집·숫자·실제 날짜)', tr.some(x => x.k === 'card' && x.t === k0.bs), tr);
+  for (let i = 0; i < 8; i++) { LOG.push({ who: 'me', t: ['보유 3년이에요', '1주택이에요', '그럼 갈아탈 곳은?', '전세는?', '대출은?', '취득세는?', '그 단지 말고 다른 곳', '처음 그 집 기준으로 다시'][i], id: 'u' + i, at: at0 + i * 2 + 1 }); LOG.push({ who: 'bot', hy: { t: '답 ' + i }, id: 'b' + i, at: at0 + i * 2 + 2 }); }
+  tr = turnsAt(LOG, '처음 알림 숫자 다시 알려줘');
+  check('9턴 뒤에도 알림 근거 줄이 대화 기록에 남음(맨 앞)', tr[0] && tr[0].k === 'card' && tr[0].t === k0.bs && /1억 6,300만 원/.test(tr[0].t), tr.slice(0, 2));
+  check('대화 기록 줄 수는 그대로(6줄 안)', tr.length <= 6, tr.length);
+  const plain = [{ who: 'bot', push: 1, id: 'p1', at: at0, am: { kind: 'rate', head: '대출 금리 소식', body: '금리 변화', ask: [] } }];
+  check('근거 줄 없는 예전 카드는 지금 그대로', JSON.stringify(turnsAt(plain, '이자?')) === JSON.stringify(ACARD.turnsOf(plain, '이자?', 6)));
+
+  console.log(`맞춤형 비서톡 확인: 통과 ${pass} · 실패 ${fail}`);
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.log('시험 오류', e); process.exit(1); });
