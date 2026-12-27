@@ -1577,14 +1577,14 @@
   /* 여러 가격(후보 사례)을 한 번에(5회차 qb10-4 — 1억 6천 상한·1억·9천만 사례별 취득세를 AI 가 직접 곱해 414만을 씀): prices 에 다른 매매가(만 원, 쉼표)를 주면 같은 조건으로 하나씩 계산해 by_price 로 */
   { const run0 = TOOLS.acq_tax.run; TOOLS.acq_tax.args.prices = { type: 'str', max: 80 };
     TOOLS.acq_tax.d += ' 가격이 여럿이면 prices(만 원, 쉼표) — 결과 by_price 그대로.';
-    TOOLS.acq_tax.run = async function (a, E) { const r = await run0.call(this, a, E); if (!r || !r.ok || !a || !a.prices) return r;
+    TOOLS.acq_tax.run = function (a, E) { if (!a || !a.prices) return run0.call(this, a, E); const self = this; return (async () => { const r = await run0.call(self, a, E); if (!r || !r.ok) return r;
       const ps = [...new Set(String(a.prices).split(/[,\s/·]+/).map(x => Math.round(+String(x).replace(/[^\d.]/g, ''))).filter(x => x >= 100 && x < 1e7 && x !== +a.price))].slice(0, 5);
       const rows = [{ price: +a.price, total: r.value.total }];
-      for (const p of ps) { const r2 = await run0.call(this, Object.assign({}, a, { price: p, prices: undefined }), E); if (r2 && r2.ok && r2.value) rows.push({ price: p, total: r2.value.total }); }
+      for (const p of ps) { const r2 = await run0.call(self, Object.assign({}, a, { price: p, prices: undefined }), E); if (r2 && r2.ok && r2.value) rows.push({ price: p, total: r2.value.total }); }
       const kk = (r.value.calcView && (r.value.calcView.inputs || []).find(x => x.label === '종류')) || null;
       r.value = Object.assign({}, r.value, { by_price: rows.map(x => Object.assign(x, kk ? { kind_ko: kk.value } : {})), by_price_use: '가격마다 취득세 합계는 by_price 값 그대로(직접 곱하지 않기)' });
       if (r.value.calcView) r.value.calcView = Object.assign({}, r.value.calcView, { rows: (r.value.calcView.rows || []).concat(rows.length > 1 ? rows.map(x => ({ label: `매매가 ${won(x.price)}이면 합계`, value: won(x.total) })) : []) });
-      return r; }; }
+      return r; })(); }; }
   TOOLS.acq_tax.cases = async (args, ctx, c) => {   // 취득세: 산 뒤 집 수를 모르면 1·2·3주택
     if (!c || c.need.join() !== 'houses' || !args.price) return null;
     const cases = [];
