@@ -571,6 +571,11 @@
            ② 사용자가 말한 필요경비는 가장 최근 말의 값 그대로(AI 가 빼거나 앞 값으로 두면 사용자 말로) */
         argFix(name, args, T.TOOLS[name].args || {}, uSents);
         priceArgsFix(name, args, uSents);
+        /* 월세 상한 단위(7회차 qa0402-1 — '월세 65 이하'를 rent_max 65000 으로 넣어 '월세 65,000만 원 이하'가 도구 글·되묻기에 들어감): 월세는 만 원 단위라 1,000 넘으면
+           사용자 말의 '월세 N(만 원)'으로, 없으면 1,000·10,000 으로 나눠 맞는 값으로(보증금 칸에 같은 값이 들어갔으면 비움) */
+        if ((name === 'budget_search' || name === 'nonres_rank') && +args.rent_max > 1000) { const old = +args.rent_max, us = uSents.join(' ').replace(/(\d),(?=\d{3})/g, '$1');
+          const m = /월세\s*(\d{1,4})(?:\s*만\s*원?|만)?\s*(?:원\s*)?(이하|까지|이내|미만|정도|짜리|$|[^\d억천])/.exec(us); let nv = m && +m[1] > 0 && +m[1] <= 1000 ? +m[1] : old % 10000 === 0 && old / 10000 <= 1000 && old / 10000 >= 5 ? old / 10000 : old % 1000 === 0 && old / 1000 <= 1000 ? old / 1000 : 0;
+          if (nv) { args.rent_max = nv; if (+args.max === old) args.max = +args.deposit_max > 0 ? +args.deposit_max : 0; } }
         /* ⑤ 앞 단계: 이 대화의 단지 찾기 결과에 없는 단지가 오면 같은 이름·사용자 지역으로 한 번 찾아 같은 단지(지역코드·이름)인지 확인 — 같으면 그대로, 다르면 막음 */
         { const sp = (T.TOOLS[name] || {}).args || {}; for (const k of Object.keys(sp)) { const d = args[k]; if (sp[k].type !== 'danji' || !d || typeof d !== 'object' || !E.findDanji || DJSEEN.has(djKey(d)) || DJCHK[djKey(d)]) continue;
           const G1 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null), ur = G1 ? userRegion(uSents, G1, x => (G1.spokenFix ? G1.spokenFix(String(x || '')).text : String(x || ''))) : null;
