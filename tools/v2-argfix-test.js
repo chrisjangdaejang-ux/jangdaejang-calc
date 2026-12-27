@@ -17,5 +17,20 @@ const E = { T, ADJ, today: '2026-12-26' }, base = { kind: 'land', acqp: 20000, s
     const o = G.out()[0]; t(o.ok && o.value.gain === 8000 && o.value.total === 1201, '정정한 필요경비 2,000만(가장 최근 말) — AI 가 앞 값 1,000만을 넣어도 사용자 말로(1,201만)', o); }
   { const G = fakeGw([['acq_tax', { price: 500000000, kind: 'comm' }]]); await V2.create({ gw: G.gw, E, TL: AT }).handle('천안 5억 상가 취득세?', null, { turns: [] });
     const o = G.out()[0]; t(o.ok && o.value.total === 2300, '원 단위 매매가 5억 → 만 원(상가 취득세 4.6% 2,300만)', o); }
-  console.log(`v2-argfix: ${ok} ok, ${bad} fail`); if (bad) process.exit(1);
+  /* 5회차 qb17-4: 단위 없는 '필요경비 800' — 가장 가까운 '양도 2억 4천'을 필요경비로 넣어 양도세 0원이던 것 */
+  { const b2 = { kind: 'land', acqp: 15000, salep: 24000, hold_months: 96, hh: 1, nonbiz: 'n' };
+    const G = fakeGw([['transfer_tax', Object.assign({ exp: 800 }, b2)]]); await V2.create({ gw: G.gw, E, TL: AT }).handle('이 땅 양도세 예시: 취득 1억 5천·양도 2억 4천·필요경비 800·8년 보유, 정확히 계산에 더 필요한 조건 뭐야?', null, { turns: [] });
+    const o = G.out()[0]; t(o.ok && o.value.gain === 8200, '단위 없는 필요경비 800(만 원) — 양도가를 필요경비로 넣지 않음(차익 8,200만)', o);
+    const G2 = fakeGw([['transfer_tax', Object.assign({ exp: 800 }, b2)]]); await V2.create({ gw: G2.gw, E, TL: AT }).handle('취득 1억 5천, 양도 2억 4천, 필요경비 1,200만 원이면?', null, { turns: [] });
+    const o2 = G2.out()[0]; t(o2.ok && o2.value.gain === 7800, '경비 뒤 금액(1,200만)을 사용자 말로(AI 800 → 1,200)', o2); }
+  /* 5회차 qb06-5: 상가 한 호실 취득세를 주택 카드(calc_card)·주택 kind 로 계산하지 않음 */
+  { const G = fakeGw([['calc_card', { q: '구분상가 한 호실 2억 9천 취득세에 주택 수가 필요해?' }]]); await V2.create({ gw: G.gw, E, TL: AT }).handle('취득세 질문인데 주택 수가 필요한지?', null, { turns: [{ r: 'u', t: '관평동 구분상가 전용면적 50㎡ 이상 3억 2천 이하' }, { r: 'b', t: '후보' }] });
+    const o = G.out()[0]; t(o && !o.ok && o.why === 'kind_conflict' && /acq_tax\(kind='comm'/.test(o.value.msg), '상가 취득세 → calc_card 막고 acq_tax comm 으로', o);
+    const G2 = fakeGw([['acq_tax', { price: 29000 }]]); await V2.create({ gw: G2.gw, E, TL: AT }).handle('2억 9천 상가 한 호실 취득세는?', null, { turns: [] });
+    const o2 = G2.out()[0]; t(o2 && !o2.ok && o2.why === 'kind_conflict', '상가인데 acq_tax 주택(기본 apt) → 다시 고르게', o2);
+    const G3 = fakeGw([['acq_tax', { price: 29000, kind: 'comm' }]]); await V2.create({ gw: G3.gw, E, TL: AT }).handle('2억 9천 상가 한 호실 취득세는?', null, { turns: [] });
+    const o3 = G3.out()[0]; t(o3 && o3.ok && o3.value.total === 1334, '상가 acq_tax comm 4.6% = 1,334만', o3); }
+  { const G = fakeGw([['calc_card', { q: '취득가 1억 5,000만 원, 양도가 2억 4,000만 원, 필요경비 1,600만 원일 때 양도차익 다시 계산' }]]); await V2.create({ gw: G.gw, E, TL: AT }).handle('필요경비를 1,600으로 정정, 차익 다시 계산.', null, { turns: [] });
+    const o = G.out()[0]; t(o && !o.ok && o.why === 'use_tool' && /transfer_tax/.test(o.value.msg), '양도차익 정정 → calc_card 막고 transfer_tax 로', o); }
+  console.log(`v2-argfix: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();

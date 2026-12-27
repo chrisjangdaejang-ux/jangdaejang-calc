@@ -288,7 +288,9 @@
     const TYPE_HINT = { villa: "region_lease kind='villa'(전세·월세·전세가율) · area_trades kind='villa' · nonres_rank kind='villa'", offi: "region_lease kind='offi' · area_trades kind='offi' · nonres_rank kind='offi'", house: "region_lease kind='house' · area_trades kind='house' · nonres_rank kind='house'", comm: "comm_price · nonres_rank kind='shop'", bldg: "nonres_rank kind='building' · area_trades kind='building'", land: "area_trades kind='land'(jimok) · nonres_rank kind='land' · trade_volume kind='land'", factory: "area_trades kind='factory'(공장·창고 거래 목록) · nonres_rank kind='factory'", apt: "region_rank · area_trades kind='apt' · region_lease kind='apt'" };
     const K2T = { apt: 'apt', villa: 'villa', off: 'offi', offi: 'offi', shop: 'comm', building: 'bldg', factory: 'factory', land: 'land', house: 'house', house_rent: 'house', rent: 'apt', jeonse: 'apt', presale: '', bunyang: '', ipju: '' };
     const TYPE_OF = { region_rank: 'apt', price_trend: 'apt', recent_trades: 'apt', danji_compare: 'apt', nonres_rank: a => K2T[String(a.kind || '')] || '', trade_volume: a => K2T[String(a.kind || '')] || '',
-      area_trades: a => K2T[String(a.kind || '')] || '', region_lease: a => K2T[String(a.kind || '')] || '', budget_search: a => K2T[String(a.kind || 'apt')] || '' };
+      area_trades: a => K2T[String(a.kind || '')] || '', region_lease: a => K2T[String(a.kind || '')] || '', budget_search: a => K2T[String(a.kind || 'apt')] || '',
+      /* 취득세도 종류 대조(5회차 qb06-5 '관평동 구분상가 한 호실 취득세' → 1주택 세율 카드 290만): 건물(building)은 공장·창고에도 쓰므로 대조하지 않음 */
+      acq_tax: a => ({ apt: 'apt', villa: 'villa', dandok: 'house', dagagu: 'house', offi: 'offi', comm: 'comm', land: 'land', farmland: 'land' })[String(a.kind || 'apt')] || '' };
     const TYPE_W = [[/(빌라|다세대|연립)/, 'villa'], [/오피스텔/, 'offi'], [/(단독\s*주택|단독|다가구|전원\s*주택)/, 'house'], [/(상가|점포)/, 'comm'], [/(꼬마\s*빌딩|빌딩|통\s*건물|건물)/, 'bldg'], [/(토지|땅|임야|농지|나대지|지목\s*['‘’"]?대(?=인|이|['‘’"]|\s|$)|대지(?!\s*(?:\d|면적|지분|권|평당|단가|대비|가격|값|·|,|\/|와|과|랑|도\s|및)))/, 'land'], [/(공장|창고)/, 'factory'], [/(아파트|단지)/, 'apt']];
     /* 부정·전환(#612 ChatGPT P0 12/26 '대구 수성구 아파트 말고 빌라 매매'): 'X 말고·빼고·제외·대신·아니고·아닌' 의 X 는 뺌 · 'X에서 Y로(바꿔)' 는 Y 만 · 비교('X랑 Y 비교')는 둘 다 */
     const NEG_AFTER = /^\s*(?:은|는|이|가|을|를)?\s*(?:말고|말구|빼고|빼면|제외|대신|아니고|아니라|아닌|말곤|말고는)/;
@@ -375,6 +377,12 @@
         if (args.acqp != null && role.buy.length && role.buy.indexOf(+args.acqp) < 0) args.acqp = role.buy[0];
         if (args.salep != null && !(role.sale.indexOf(+args.salep) >= 0 || (same && args.acqp != null && +args.salep === +args.acqp) || (role.none.indexOf(+args.salep) >= 0 && !(args.acqp != null && +args.salep === +args.acqp)))) delete args.salep;   // 역할을 알 수 없는 금액('팔 때 4억')은 그대로 — 산 값과 같으면 뺌(예전 규칙)
         if (args.salep == null && same && args.acqp != null) args.salep = +args.acqp; }
+      /* 양도차익·양도세·필요경비 정정은 계산 카드(calc_card)가 아니라 transfer_tax 로(5회차 LOCAL qb17-5 '필요경비를 1,600으로 정정, 차익 다시 계산' — calc_card nomatch 로 계산을 못 함) */
+      if (name === 'calc_card' && T.TOOLS.transfer_tax && /(양도\s*차익|양도\s*세|양도\s*소득|필요\s*경비)/.test(String((args && args.q) || ''))) {
+        return { ok: false, why: 'use_tool', value: { msg: `양도차익·양도세는 계산 카드가 아니라 transfer_tax 로 계산해요. 앞 계산과 같은 산 값·판 값·보유 기간·종류에 사용자가 바꾼 값만 고쳐 transfer_tax 를 다시 부르세요(차익 = 결과 gain 값 그대로)` } }; }
+      /* 계산 카드로 취득세를 물을 때 사용자가 말한 종류가 주택이 아니면 acq_tax 로(5회차 qb06-5 — 상가 한 호실인데 calc_card 가 1주택 세율 카드를 붙임) */
+      if (name === 'calc_card' && /취득세/.test(String((args && args.q) || '') + ' ' + t)) { const said = uSents.map(x => typesIn(x, t)).find(a0 => a0.length) || [], k0 = ({ comm: 'comm', bldg: 'building', land: 'land', factory: 'building', offi: 'offi' })[said[0]];
+        if (k0) return { ok: false, why: 'kind_conflict', value: { said: TYPE_KO[said[0]] || said[0], got: '주택 취득세 계산 카드', msg: `사용자가 말한 부동산 종류는 '${TYPE_KO[said[0]] || said[0]}'예요 — 주택 취득세 카드(calc_card)는 쓰지 않았어요. acq_tax(kind='${k0}', price 사용자가 말한 값)로 다시 부르세요. 주택이 아니면 주택 수와 관계없이 acq_tax 결과의 세율이 그대로 적용된다는 점도 함께 말하세요(세율은 결과 값 그대로)` } }; }
       /* ④ 부동산 종류와 거래 종류는 따로(ChatGPT #612 07:36Z m02 — '수성구 빌라' 다음 '전세는?'에 아파트 전세 순위(nonres_rank kind=jeonse)로 11~14억):
          사용자가 가장 최근에 말한 부동산 종류(빌라·오피스텔·단독·상가·건물·토지·공장·아파트)와 도구가 볼 종류가 다르면 계산하지 않고 다시 고르게 */
       { const ptOf = TYPE_OF[name], pt = typeof ptOf === 'function' ? ptOf(args) : ptOf;
@@ -424,7 +432,15 @@
       if (spec.exp) { const G0 = root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null);
         const sn = (uSents || []).find(x => /(필요\s*경비|경비)/.test(x) && /\d|[일이삼사오육칠팔구십백천]\s*(억|천|만)/.test(x));
         if (sn && G0 && G0.moneys) { const fx = G0.spokenFix ? G0.spokenFix(sn).text : sn, i = fx.search(/(필요\s*경비|경비)/), ms = G0.moneys(fx).filter(m => m.i >= i - 20);
-          const m = ms.sort((a, b) => Math.abs(a.i - i) - Math.abs(b.i - i))[0]; if (m && m.v > 0 && m.v < 1e7) { args.exp = m.v; delete args.exp_unknown; } } } }
+          /* 경비 바로 뒤 값을 먼저(5회차 qb17-4 '취득 1억 5천·양도 2억 4천·필요경비 800' — 단위 없는 800 을 못 읽고 가장 가까운 '양도 2억 4천'을 필요경비로 넣어 양도세 0원):
+             ① 경비 뒤 12자 안의 금액 ② 경비 뒤 단위 없는 숫자(만 원으로 읽음 — AI 값과 같으면 그대로) ③ 앞쪽 금액은 '취득·양도·판·산·매매' 낱말이 바로 앞에 붙지 않은 것만 */
+          const j = fx.slice(i).search(/경비/) + i + 2, after = ms.filter(m => m.i >= j && m.i - j <= 12).sort((a, b) => a.i - b.i)[0];
+          const bare = /^\s*(?:는|은|가|이|로|으로)?\s*(?:약\s*)?(\d{1,3}(?:,\d{3})*|\d+)(?!\s*(?:억|천|만|원|%|년|개월|㎡|평))/.exec(fx.slice(j));
+          const ROLE = /(취득|양도|판\s*값|산\s*값|매매|매도|매입|분양)\s*(?:가|가격|가액|금액)?\s*(?:은|는|이|가)?\s*$/;
+          const before = ms.filter(m => m.i < i && !ROLE.test(fx.slice(Math.max(0, m.i - 8), m.i))).sort((a, b) => b.i - a.i)[0];
+          let v = after ? after.v : bare ? +bare[1].replace(/,/g, '') : before ? before.v : 0;
+          if (!after && bare && +args.exp > 0 && +args.exp === v) v = +args.exp;
+          if (v > 0 && v < 1e7) { args.exp = v; delete args.exp_unknown; } } } }
     async function handle(text, hst, info) {
       info = info || {};
       /* 말로 한 금액 바로잡기(대표 12/26 공통 규칙 6 — '이옥'·'오 억'·'이 억 오천' → 2억·5억·2억 5천, s001 '강남구 빌라 전용 50㎡ 이옥에 나왔는데'를 이름으로 읽던 것): guide-core spokenFix 하나로(화면 입력칸·v1 과 같은 함수) — 질문을 바꾸지 않고 금액 글자만 */
@@ -446,7 +462,8 @@
       const userAll = [t].concat(turns.filter(x => x.r === 'u').slice(-4).map(x => x.t)).join(' ');
       /* 사용자 문장 목록(최신이 앞) — 가장 최근 뜻을 따름(독립 검토 12/24 23:33: '아까는 대충, 지금은 정확하게'에서 대충으로 보던 것) */
       const uAll = Array.isArray(info.users) && info.users.length ? info.users.map(x => mask(String(x || ''))).filter(x => x && x !== t) : turns.filter(x => x.r === 'u').map(x => x.t);   // 대화 전체 사용자 말(5차 판정 MX-L1#20: 20턴 대화에서 앞서 말한 무주택 7년·부양가족 2명을 다시 묻던 것 — 최근 4개만 보던 것)
-      const uSents = [t].concat(uAll.slice(-40).reverse()).map(String).reduce((A, m) => A.concat(m.split(/(?<=[.?!。\n])(?!\d)\s*|(?:,|그리고|근데|지금은|이번엔|이번에는)\s*/).filter(Boolean).reverse()), []);
+      /* 천 단위 쉼표(1,200만)는 문장을 나누지 않음(qb17 반례 — '필요경비 1' · '200만 원'으로 쪼개져 필요경비 1만 원) */
+      const uSents = [t].concat(uAll.slice(-40).reverse()).map(String).reduce((A, m) => A.concat(m.split(/(?<=[.?!。\n])(?!\d)\s*|(?:(?<!\d),|,(?!\d)|그리고|근데|지금은|이번엔|이번에는)\s*/).filter(Boolean).reverse()), []);
       const cond = uAll.length ? (() => { try { return condOf(t, uAll); } catch (e) { return ''; } })() : '';   // 이어 묻기 조건 한 줄(첫 질문에는 없음)
       const rough = (() => { for (const sn of uSents) { const r = ROUGH.test(sn), x = EXACT.test(sn); if (r || x) return r && !x; } return false; })();
       /* 같은 단지 조회 도구를 한 턴에 너무 많이(6차 M3-10-apt#2: 후보 10곳 recent_trades 를 한꺼번에 → 세 번째 왕복 요청이 커져 서버 실패 → 예전 경로로 대체) — 한 턴에 5번까지, 그 뒤는 직전 자료 값을 쓰라고 돌려줌 */
