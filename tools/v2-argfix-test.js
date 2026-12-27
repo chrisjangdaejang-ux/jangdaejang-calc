@@ -57,5 +57,10 @@ const E = { T, ADJ, today: '2026-12-26' }, base = { kind: 'land', acqp: 20000, s
   { const T0 = AT.TOOLS.calc_card.run; AT.TOOLS.calc_card.run = async () => ({ ok: true, value: { head: '12억 원 ÷ 3.3㎡당 6억 7,000만 원 = 약 1.8평(약 5.9㎡)', calc: 'math' } });
     const G = fakeGw([['calc_card', { q: '6억 7,000만 원 ÷ 연면적 385.1㎡ 3.3㎡당' }]]); await V2.create({ gw: G.gw, E, TL: AT }).handle('연면적 3.3㎡당 기준', null, { turns: [{ r: 'u', t: '비전동 통건물 매매 12억 이하 최근 2년' }, { r: 'b', t: '목록' }] });
     AT.TOOLS.calc_card.run = T0; const o = G.out()[0]; t(o && !o.ok && o.why === 'use_tool', '말하지 않은 3.3㎡당 값으로 나눈 계산기 결과는 막음', o); }
+  /* 7회차 qa0402-1: '월세 65 이하'를 rent_max 65000 으로 넣으면 '월세 65,000만 원 이하' — 사용자 말의 월세 65(만 원)로 */
+  { const B0 = AT.TOOLS.budget_search.run; let got = null; AT.TOOLS.budget_search.run = async a => { got = a; return { ok: true, value: { head: 'h', items: [] } }; };
+    const G = fakeGw([['budget_search', { deal: 'wolse', region: '북구', max: 65000, rent_max: 65000, deposit_max: 2000, kind: 'offi' }]]);
+    await V2.create({ gw: G.gw, E, TL: AT }).handle('광주광역시 북구 용봉동 오피스텔 보증금 2천 이하 월세 65 이하 계약, 최근 1년 실거래만', null, { turns: [] });
+    AT.TOOLS.budget_search.run = B0; t(got && +got.rent_max === 65 && +got.max !== 65000, "월세 상한 65000 → 사용자 말 '월세 65'(만 원) · 보증금 칸의 같은 값 비움", got); }
   console.log(`v2-argfix: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();
