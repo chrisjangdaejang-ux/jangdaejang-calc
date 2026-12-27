@@ -237,7 +237,7 @@
     /* 12/26(engine #367 12/25 ⑤ MX051 '땅 육억에 사면' · S002): 사용자 글의 한글 금액('육억'·'이천만'·'이십오억')도 숫자로 — 답의 '6억 원' 문장이 근거 없는 숫자로 빠지던 것 */
     const han = s => { if (typeof s !== 'string' || !/[일이삼사오육칠팔구십백천]\s*(억|천만|백만|만)/.test(s)) return s; let ms = []; try { const G = GC(); ms = G && G.moneys ? G.moneys(s) : []; } catch (e) { ms = []; } return ms.length ? s + ' ' + ms.map(m => m.v).join(' ') : s; };
     (sources || []).forEach(src => numsOf(dates(typeof src === 'string' ? han(src) : JSON.stringify(src))).forEach(t => {
-      const x = +t; add(x); add(Math.round(x));
+      const x = +t; add(x); add(Math.round(x)); if (!Number.isInteger(x)) add(Math.round(x * 10) / 10);   // 소수 결과의 한 자리 반올림('47.8469' → 답 '약 47.8평' — 4회차 m05-3 계산 결과 문장이 빠져 '확인할 수 없어요'로 답하던 것)
       if (Number.isInteger(x) && x >= 10000) { add(Math.floor(x / 10000)); add(x % 10000); add(Math.round(x / 1000) / 10); add(Math.round(x / 100) / 100); }   // 만 원 → 억
       if (Number.isInteger(x) && x >= 1e5) { const m = Math.round(x / 1e4); add(m); add(Math.floor(m / 1e4)); add(m % 1e4); add(Math.round(m / 1000) / 10); }   // 원 → 만 원 → 억
       if (x > 0 && x < 1) { add(x * 100); add(Math.round(x * 1000) / 10); add(Math.round(x * 100)); }                                          // 비율 → %
