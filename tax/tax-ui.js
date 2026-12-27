@@ -433,11 +433,12 @@
   });
 
   /* ---------- 5. 종합부동산세 ---------- */
+  let cHid = 0;
   function cRow(v) {
     const list = $('cList');
     if (list.children.length >= 10) return;
     const d = document.createElement('div');
-    d.className = 'box';
+    d.className = 'box'; d.dataset.hid = 'h' + (++cHid);   // 집마다 바뀌지 않는 번호(#742 K·L: 빼기·빈칸 뒤에도 사는 집 선택이 다른 집으로 옮겨 가지 않게)
     d.innerHTML = '<b></b><input class="money" inputmode="numeric" autocomplete="off" placeholder="공시가격" aria-label="주택 공시가격(만 원)"><span>만 원</span><button type="button">빼기</button>';
     list.appendChild(d);
     if (v) d.querySelector('input').value = v.toLocaleString('ko-KR');
@@ -446,18 +447,26 @@
     d.querySelector('button').addEventListener('click', () => { d.remove(); cSum(); });
     cSum();
   }
-  const cPrices = () => [...$('cList').querySelectorAll('input')].map(i => num(i) * MAN).filter(x => x > 0);
+  /* 집 목록: 줄마다 { hid, price } — 빈 줄은 계산 전에 고치게 하고(압축하지 않음), 사는 집은 번호가 아니라 hid 로 기억 */
+  const cRowsAll = () => [...$('cList').children].map(r => ({ hid: r.dataset.hid, price: num(r.querySelector('input')) * MAN }));
+  const cBlank = () => { const a = cRowsAll(); return a.length > 1 && a.some(x => !(x.price > 0)); };
+  const cPrices = () => cRowsAll().map(x => x.price).filter(x => x > 0);
   function cSum() {
     const rows = [...$('cList').children];
     rows.forEach((r, i) => { r.querySelector('b').textContent = (i + 1) + '번'; r.querySelector('button').hidden = rows.length <= 1; });
     $('cAdd').hidden = rows.length >= 10;
     const p = cPrices();
-    const sel = $('cResIdx'); if (sel) { const keep = sel.value, nn = rows.length;   // 실제로 사는 집(2채 이상일 때만)
-      sel.innerHTML = '<option value="">모름 — 집마다 조건별로 보여 드려요</option><option value="0">사는 집 없음</option>' + rows.map((_, i) => '<option value="' + (i + 1) + '">' + (i + 1) + '번 집</option>').join('');
-      sel.value = [...sel.options].some(o => o.value === keep) ? keep : ''; $('cResW').hidden = nn < 2; }
+    const sel = $('cResIdx'); if (sel) { const keep = sel.value, nn = rows.length;   // 실제로 사는 집(2채 이상일 때만) — 값은 집 고유 번호(hid)
+      sel.innerHTML = '<option value="">모름 — 집마다 조건별로 보여 드려요</option><option value="none">사는 집 없음</option>' + rows.map((r, i) => '<option value="' + r.dataset.hid + '">' + (i + 1) + '번 집</option>').join('');
+      const gone = keep === 're' || (keep && ![...sel.options].some(o => o.value === keep));   // 사는 집으로 고른 집을 뺐으면 다른 집으로 옮기지 않고 다시 물음
+      if (gone && nn >= 2) sel.insertAdjacentHTML('afterbegin', '<option value="re">다시 골라 주세요 — 고른 집을 뺐어요</option>');
+      sel.value = gone ? (nn >= 2 ? 're' : '') : keep;
+      $('cResNote').hidden = !(gone && nn >= 2); $('cResNote').textContent = gone && nn >= 2 ? '실제로 사는 집으로 고른 집을 뺐어요. 남은 집 가운데 실제로 사는 집을 다시 골라 주세요(모르면 \'모름\').' : '';
+      $('cResW').hidden = nn < 2; }
     $('cSum').innerHTML = p.length ? '합계 <b>' + krw(p.reduce((s, x) => s + x, 0)) + '</b> · ' + p.length + '채' + (p.length >= 3 ? ' (3주택 이상 세율)' : '') : '';
   }
   cRow(); $('cAdd').addEventListener('click', () => cRow());
+  $('cResIdx').addEventListener('change', () => { const sel = $('cResIdx'); if (sel.value !== 're') { const o = sel.querySelector('option[value="re"]'); if (o) o.remove(); $('cResNote').hidden = true; } });
   WZ.cWiz = wizard($('cWiz'), {
     out: 'cOut', last: '종부세 계산하기',
     flow(st) {
@@ -470,6 +479,8 @@
     validate(q, st) {
       if (q === 'owner' && !st.owner) return '하나를 골라 주세요.';
       if (q === 'list' && !cPrices().length) return '공시가격을 한 채 이상 넣어 주세요.';
+      if (q === 'list' && $('cResIdx').value === 're') return '실제로 사는 집으로 고른 집을 뺐어요. [이 가운데 실제로 사는 집]을 다시 골라 주세요(모르면 \'모름\').';
+      if (q === 'list' && cBlank()) return '공시가격이 비어 있는 줄이 있어요. 가격을 넣거나 그 줄의 [빼기]를 눌러 주세요.';
       if (q === 'one' && !st.cOne) return '하나를 골라 주세요.';
       if (q === 'age' && (!$('cAge').value || !$('cYears').value)) return '나이와 보유 기간을 넣어 주세요.';
       if (q === 'age' && $('cResid').value && num($('cResid')) > num($('cYears'))) return '실제로 산 기간이 보유 기간보다 길어요. 다시 확인해 주세요.';
@@ -492,7 +503,7 @@
         const o = { prices, one, age: num($('cAge')), years: num($('cYears')) }, ry = String($('cResid').value || '').trim() === '' ? undefined : num($('cResid'));
         const amt = x => x.total > 0 ? (x.lowerBound ? '적어도 ' : '약 ') + krw(x.total) : '종부세 없음';
         /* 갈래(조건): 1주택 = 실제로 살면·안 살면 / 다주택 = '실제로 사는 집' 칸 값(모르면 사는 집 없음 + 집마다 — ChatGPT #742 G: 2번 집에 살 때도 같은 금액) */
-        const rv = $('cResIdx') ? $('cResIdx').value : '', ri = rv === '' ? null : +rv;
+        const rv = $('cResIdx') ? $('cResIdx').value : '', rowsA = cRowsAll().filter(x => x.price > 0), ri = rv === '' ? null : rv === 'none' ? 0 : (rowsA.findIndex(x => x.hid === rv) + 1 || null);
         const conds = one ? [['실제로 살면 (공제 14억)', { resident: true, residYears: ry }], ['안 살면 (14억 넘을 때 공제 12억)', { resident: false, residYears: 0 }]]
           : ri != null && ri <= n ? [[ri ? n + '주택 · ' + ri + '번 집(' + krw(prices[ri - 1]) + ')에 살면' : n + '주택 · 사는 집 없음 (공제 4억)', { residPrice: ri ? prices[ri - 1] : 0 }]]
           : [[n + '주택 · 사는 집 없음 (공제 4억)', { residPrice: 0 }]].concat(prices.map((pr, k) => [n + '주택 · ' + (k + 1) + '번 집(' + krw(pr) + ')에 살면', { residPrice: pr }]));
@@ -596,7 +607,10 @@
     (BTN[v] || []).forEach(([id, k]) => { const on = $(id) && $(id).querySelector('.on[data-' + k + ']'); if (on) out.b[id] = on.dataset[k]; });
     if (WZK[v]) out.st = Object.assign({}, WZ[WZK[v]].st);
     if (v === 'order') out.n = HL.length;
-    if (v === 'cpt') out.n = $('cList').children.length;
+    if (v === 'cpt') { out.n = $('cList').children.length;   // 사는 집은 집 고유 번호(hid)가 아니라 '몇 번째 줄'로 저장 — 새로 연 화면은 hid 가 다시 매겨져 다른 집을 가리키지 않게(#742 L)
+      const rv = $('cResIdx').value, k = [...$('cList').children].findIndex(r => r.dataset.hid === rv);
+      out.ri = rv === 'none' ? 'none' : k >= 0 ? k + 1 : '';
+      const fi = fieldsOf(sec).indexOf($('cResIdx')); if (fi >= 0) out.f[fi] = ''; }
     return out;
   }
   function restore(d) {
@@ -615,6 +629,8 @@
       const bs = [...g.querySelectorAll('[data-' + k + ']')], b = bs.find(y => y.dataset[k] === String(x)); if (!b) return;
       bs.forEach(y => y.classList.toggle('on', y === b)); set(String(x));
     });
+    if (v === 'cpt') { const rows = [...$('cList').children], ri = d.ri;   // 사는 집: 저장한 줄 위치 → 지금 화면의 그 줄(없거나 옛 주소면 '모름')
+      $('cResIdx').value = ri === 'none' ? 'none' : (+ri >= 1 && rows[+ri - 1] ? rows[+ri - 1].dataset.hid : ''); }
     if (WZK[v] && d.st && typeof d.st === 'object') {
       const w = WZ[WZK[v]], form = $(WZK[v]);
       Object.keys(d.st).forEach(k => { if (!/^\w{1,12}$/.test(k)) return; const val = String(d.st[k]); w.st[k] = val;

@@ -476,7 +476,8 @@ table.calc.steps td{vertical-align:top;border-bottom:1px solid var(--line)}table
     </div>
     <!-- 집 목록 질문(data-q="list")과 같은 화면: 2채 이상이면 실제로 사는 집 — 공유 주소 칸 순서가 바뀌지 않게 맨 뒤 쪽에 둠 -->
     <div class="wq" data-q="list" hidden><div id="cResW" hidden>
-      <div class="fl"><label for="cResIdx">이 가운데 실제로 사는 집 (2027년분부터 공제에 쓰여요)</label><select id="cResIdx" class="s"><option value="">모름 — 집마다 조건별로 보여 드려요</option><option value="0">사는 집 없음</option></select></div>
+      <div class="fl"><label for="cResIdx">이 가운데 실제로 사는 집 (2027년분부터 공제에 쓰여요)</label><select id="cResIdx" class="s"><option value="">모름 — 집마다 조건별로 보여 드려요</option><option value="none">사는 집 없음</option></select></div>
+      <p class="help" id="cResNote" hidden style="margin:6px 0 0;color:#B45309;font-weight:700"></p>
       <div class="help">2027년분부터 다주택은 4억 원 + 5억 원 × (실제로 사는 집 공시가격 ÷ 합계)를 빼요. 그래서 어느 집에 사느냐에 따라 세금이 달라져요.</div>
     </div></div>
     <!-- 나이·보유 기간 질문과 같은 화면(data-q="age")에 함께 보여요. 공유 주소의 칸 순서가 바뀌지 않게 맨 뒤에 둠 -->

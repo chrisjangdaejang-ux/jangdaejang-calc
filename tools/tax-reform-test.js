@@ -16,7 +16,7 @@ const cg = p => T.calcCGT(Object.assign({ expenses: 0, residMonths: 0, houses: 1
 /* ---------- 규칙표 형식 ---------- */
 check('규칙표: 규칙마다 시작일·내용·상태·근거', T.CGT_RULES.every(r => /^\d{4}-\d{2}-\d{2}$/.test(r.from) && r.what && T.RULE_STATUS[r.status] && r.src), T.CGT_RULES.map(r => r.id));
 check('규칙표: 상태 이름 3가지', Object.values(T.RULE_STATUS).join('|') === '시행 중|정부안·국회 처리 확인 필요|국회 통과·공포');   // 2026-12-22 공포(소득세법 법률 제22151호·종합부동산세법 법률 제22153호 — 국가법령정보센터 연혁, 2026-12-26 확인)
-check('세법 개편 안내 한 줄(reformLine): 한 가지 상태·확인한 날 · 심의 중 말 없음', /국회를 통과하고 2026년 12월 22일 공포된 2026년 세제개편/.test(T.reformLine()) && /2026년 12월 26일 확인/.test(T.reformLine()) && !/심의 중|확정/.test(T.reformLine()), T.reformLine());
+check('세법 개편 안내 한 줄(reformLine): 한 가지 상태·확인한 날 · 심의 중 말 없음', /국회를 통과하고 2026년 12월 22일 공포된 2026년 세제개편/.test(T.reformLine()) && /2026년 12월 2[67]일 확인/.test(T.reformLine()) && !/심의 중|확정/.test(T.reformLine()), T.reformLine());
 check('규칙표: 국회 처리 상태 = 2026-12-02 본회의 통과 · 2026-12-22 공포', T.REFORM.status === 'passed' && T.REFORM.passedOn === '2026-12-02' && T.REFORM.promulgated === true && T.REFORM.promulgatedOn === '2026-12-22');
 check('규칙표: 양도일로 고름 — 2027-12-31 은 현행 공제, 2028-01-01 부터 ltd28, 2029-01-01 부터 ltd29',
   T.rulesAt('2027-12-31').map(r => r.id).join() === 'now,heavy27,basic27' && T.rulesAt('2028-01-01').map(r => r.id).join() === 'now,heavy28,ltd28,basic27' && T.rulesAt('2029-01-01').map(r => r.id).join() === 'now,ltd29,basic27' && T.rulesAt('2026-12-26').map(r => r.id).join() === 'now' && T.rulesAt('2026-10-31').map(r => r.id).join() === 'now');   // 부칙 제14조②는 신고 시점 기준이라 규칙표가 아니라 fileAfter2027 입력(#742 C·D)

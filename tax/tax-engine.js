@@ -46,7 +46,7 @@
      (전체 점검 12/25 #654 15번: 한 화면에 '공포 전'·'확정'·'심의 중'이 섞여 나오던 것).
      2026-12-26 확인: 국가법령정보센터 연혁 — 소득세법 법률 제22151호·종합부동산세법 법률 제22153호·조세특례제한법 제22152호, 2026.12.22 공포
        (소득세법 시행 2027.1.1, 제95조 장기거주·장기보유 소득공제는 2028.1.1 — 부칙 제1조). 원문 대조 결과는 docs/tax_reform_2026_law.md */
-  const REFORM = { status: 'passed', checked: '2026-12-26', passedOn: '2026-12-02', promulgated: true, promulgatedOn: '2026-12-22', lawNo: '소득세법 법률 제22151호 · 종합부동산세법 법률 제22153호',
+  const REFORM = { status: 'passed', checked: '2026-12-27', passedOn: '2026-12-02', promulgated: true, promulgatedOn: '2026-12-22', lawNo: '소득세법 법률 제22151호 · 종합부동산세법 법률 제22153호',
     src: 'docs/tax_reform_2026_law.md' };
   const koD0 = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? (+m[1]) + '년 ' + (+m[2]) + '월 ' + (+m[3]) + '일' : ''; };
   const PASSED_T = REFORM.promulgated ? '국회 통과·공포' : '국회 통과·공포 전';
@@ -982,7 +982,11 @@
   /** 화면·AI 공용: 줄 → { label, value, note } (note = 계산식 · 조문) */
   const stepRows = (S, fmt) => (S || []).map(x => ({ label: x.k, value: typeof x.v === 'number' ? (x.op === '−' && x.v ? '−' : x.op === '+' && x.v ? '+' : '') + (fmt || fw)(x.v) : String(x.v), note: [x.f, x.law].filter(Boolean).join(' · ') }));
 
-  const API = { calcCGT, timeline, lawAdvice, reformLine, rulesAt, CGT_RULES, RULE_STATUS, REFORM, compareOrders, acqTax, buyerAcqTax, basicTax, tempTwoDeadline, fullYears, fullMonths, addMonths, addYears, addDays, todayStr, permutations, combineYear,
+  /** 계산 기준 한 줄(AI 계산표·화면 공용): 현행 법령 확인일 + 공포된 개정 세법(법률 번호·공포일·시행일) + 확인일 */
+  function lawAsOf() {
+    return '세법 기준: ' + koD0(AS_OF) + ' 시행 법령 + ' + (REFORM.promulgated ? koD0(REFORM.promulgatedOn) + ' 공포 개정 세법(' + REFORM.lawNo + ' — 2027년 1월 1일부터 차례로 시행)' : PASSED_PH + ' 개정안') + ' · 국가법령정보센터 ' + koD0(REFORM.checked) + ' 확인';
+  }
+  const API = { lawAsOf, calcCGT, timeline, lawAdvice, reformLine, rulesAt, CGT_RULES, RULE_STATUS, REFORM, compareOrders, acqTax, buyerAcqTax, basicTax, tempTwoDeadline, fullYears, fullMonths, addMonths, addYears, addDays, todayStr, permutations, combineYear,
     propertyTax, fireTax, compTax, CPT_RULES, acqTaxKind, acqTaxHouseAt, cgtNonHouse, propTaxNonHouse, compTaxLand, HOUSE_KINDS, OTHER_KINDS, kindName, isHouseKind, giftTax, giftDebtGain, giftAcqTax, AS_OF, LAW, SCOPE, cgtSteps, cgtNonHouseSteps, acqSteps, propSteps, cptSteps, giftSteps, stepRows,
     CONST: { HIGH_PRICE, BASIC_DED, GRACE_FROM, GRACE_TO, BRACKETS, PT_BRK, PT_BRK_ONE, CPT_BRK, CPT_BRK3, CPT_FMR, GIFT_BRK, GIFT_DED, FIRST_MAX, FIRST_CAP, FIRST_CAP_SMALL, FIRST_TO, CHECKED: AS_OF } };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
