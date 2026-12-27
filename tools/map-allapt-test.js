@@ -40,7 +40,11 @@ check('새 단지 시세 말풍선', C.mainText('price', b2), C.eokShort(M.bandS
 const b1 = C.bandInfo(mu, months);
 check('청담동삼성1차 84㎡대: 최근 3개월 시세 없음', b1.price, 0);
 const fullRow = mu.slice(0, 10).concat([[8991, 8951], [[20260220, 84.57, 14, 229000, 0, 0], [20240310, 84.57, 3, 205000, 0, 0]]]);   // 내 집 시세가 읽는 price/{구}.json 행
-check('마지막 거래 = 내 집 시세 lastDeal(price/{구}.json 전체 행)', b1.last, { at: '202602', price: M.lastDeal(fullRow, months).price });
+check('마지막 거래 = 내 집 시세 lastDeal(price/{구}.json 전체 행) 달·금액', [b1.last.at, b1.last.price], ['202602', M.lastDeal(fullRow, months).price]);
+check('마지막 거래 실제 계약일·전용(그 달 가장 늦은 계약 — 기간은 달이 아니라 실제 날짜)', [b1.last.d, b1.last.area], [20260220, 84.57]);
+check('말풍선 날짜 = 실제 계약일 YY.MM.DD', C.lastAt(b1.last), '26.02.20');
+check('개별 거래가 없으면 예전처럼 달', C.lastAt(C.lastReal([], { at: '202602', price: 1 })), '26.2월');
+check('그 달 여러 건이면 가장 늦은 계약 금액', C.lastReal(Object.assign([], { 11: [[20260203, 84, 0, 200000], [20260225, 84, 0, 210000]] }), { at: '202602', price: 205000 }), { at: '202602', price: 210000, d: 20260225, area: 84, to: '' });
 check('마지막 거래 금액 22.9억(실거래 229,000만)', b1.last.price, 229000);
 check('말풍선 금액·날짜', [C.oldText(b1), C.ymShort(b1.last.at)], ['22.9억', '26.2월']);
 check('거래 없던 기간 사실대로', C.quietText(b1, months), '최근 9개월 거래 없음');
@@ -65,7 +69,7 @@ has('구 파일 한 번만 받기(guFile 캐시)', /GUP\[g\] \|\| \(GUP\[g\] = J
 has('종류 파일 한 번만 받기(kFile 캐시)', /KXP\[k \+ g\] \|\| \(KXP\[k \+ g\] = J\(DATA \+ 'pmap\/' \+ k/);
 has('시·도 자료가 늦게 와도 구 파일 적용', /for \(const g in GU\) guApply\(g\)/);
 has('말풍선: 마지막 거래 금액 + 날짜', /small class="ago"/);
-has('카드: 거래 없던 기간 + 마지막 거래 참고 + 자료 끝 달', /참고: 마지막 거래 \$\{esc\(M\.ymLabel\(b\.last\.at\)\)\}/);
+has('카드: 거래 없던 기간 + 마지막 거래 참고(실제 계약일) + 자료 마지막 계약일', /참고: 마지막 거래 \$\{esc\(b\.last\.d \? ymdK\(b\.last\.d\) \+ ' 계약'[\s\S]{0,400}실거래 자료 \$\{esc\(b\.last\.to \? ymdK\(b\.last\.to\) \+ ' 계약분'/);
 has('미래가치 보기는 점수 단지만', /S\.mode === 'fv' && d\.x\) continue/);
 has('검색: 시세 목록 단지도 지도로', /data-g="\$\{esc\(d\.code\)\}"/);
 has('바로 가기(강조): 구 파일 좌표', /guNeed/);

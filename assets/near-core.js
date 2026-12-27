@@ -102,7 +102,7 @@
   const airWhere = a => a ? `${a.n} 측정소(직선 약 ${mTxt(a.d)}${a.prec === 'n' ? ', 측정소 위치 추정' : ''}${a.alt ? `, 더 가까운 ${a.alt.n} 측정소는 ${a.alt.why}` : ''}) · 측정 시각 ${a.t}` : '';
   function airLine(a) { return a ? `미세먼지 ${airVal(a)} — ${airWhere(a)}` : ''; }
   const AIR_USUAL = '평소 수준은 미확인(측정값을 모으는 중이에요)';
-  const airSrc = a => a ? '한국환경공단 에어코리아 대기오염정보(실시간 측정값은 확정 전 자료라 바뀔 수 있어요)' : '';
+  const airSrc = a => a ? '한국환경공단 에어코리아 대기오염정보(측정소에서 막 들어온 값은 확정 전 자료라 바뀔 수 있어요)' : '';
   /** 한 줄: '직선 300m 안 4곳 · 500m 안 9곳 · 가장 가까운 정류장 직선 120m(걸어서 약 2분, 추정)' */
   function busLine(b) {
     if (!b) return '';
