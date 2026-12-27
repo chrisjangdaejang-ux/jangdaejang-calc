@@ -11,6 +11,7 @@ for f in tools/*-test.js; do
   [ $(( (i-1) % total + 1 )) -eq "$shard" ] || continue
   n=$((n+1)); s=$(date +%s)
   if ! timeout 300 node "$f" </dev/null > "$log" 2>&1; then echo "::error::실패: $f"; tail -5 "$log"; fails=$((fails+1)); fi
+  grep -h '^::warning' "$log" || true   # 통과한 시험이라도 '건너뜀' 같은 경고는 GitHub 화면에 노랗게 보이게(#742: 브라우저 없이 건너뛴 화면 시험이 그냥 성공으로 보이지 않게)
   echo "$(( $(date +%s) - s )) $f" >> "$times"
 done
 echo "칸 $shard/$total: 시험 $n 개 · 실패 $fails 개 · 오래 걸린 시험:"; sort -rn "$times" | head -8
