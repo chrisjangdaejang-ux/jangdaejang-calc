@@ -78,11 +78,15 @@ function rxLines(dg, today) {
 }
 /** 12/27 대표 '보낸 수·받은 수·누른 수'(서버 pushDiag cnt) — 오늘 공용·대표 원고 숫자 + 시험 수신기 + 경보 */
 function cntLines(dg) {
-  const c = dg && dg.cnt; if (!c || !c.dy) return ['  오늘 보냄·받음·누름: 서버 숫자 없음(새 서버 배포 전)'];
-  const one = (name, x) => '  ' + name + ' 오늘' + (x.mid ? ' ' + x.mid : '') + ': 보냄 ' + x.n + ' · 푸시 접수 ' + x.okN + ' · 휴대폰 표시 ' + x.sh + ' · 누름 ' + x.ck + (x.rate === null || x.rate === undefined ? '' : ' (받은 비율 ' + x.rate + '%)');
+  const c = dg && dg.cnt; if (!c) return ['  오늘 보냄·받음·누름: 서버 숫자 없음(새 서버 배포 전)'];
+  if (c.err || !c.dy) return ['  오늘 보냄·받음·누름: 서버 숫자 읽기 실패 — 불완전(0 이나 정상으로 보지 않음)'];
+  const WHY = { send_failed: '발송 실패', send_unknown: '발송 결과 불명', send_claimed: '보내는 중', cap: '세기 상한(800대) 넘음', sh_gt_okN: '표시가 접수보다 많음', legacy: '예전 판 기기 신호(원고 확인 불가)', save_err: '저장 실패' };
+  const one = (name, x) => x.state === 'none' ? '  ' + name + ' 오늘: 보낸 기록 없음' : '  ' + name + ' 오늘 ' + x.mid + ': 보냄 ' + x.n + ' · 푸시 접수 ' + x.okN + ' · 휴대폰 표시 ' + x.sh + ' · 누름 ' + x.ck + (x.state === 'ok' ? (x.rate === null ? '' : ' (받은 비율 ' + x.rate + '%)') : ' — 불완전: ' + (x.why || []).map(w => WHY[w] || w).join(', ') + ' (비율 계산 안 함)');
   const out = [one('공용 비서톡', c.dy), one('대표 비서톡', c.om)];
-  (c.probe || []).forEach(p => out.push('  시험 수신기 ' + p.id6 + ': 공용 원고 표시 ' + (p.sh ? '받음' : '없음') + ' · 누름 ' + (p.ck ? '있음' : '없음')));
-  if ((c.warn || []).length) out.push('  ⚠ 경보: ' + c.warn.map(w => w === 'dy_rate_low' ? '공용 비서톡 받은 비율 60% 아래' : w === 'probe_miss' ? '시험 수신기가 오늘 공용 비서톡을 못 받음' : w).join(' · '));
+  const PS = { unregistered: '알림 신청 줄 없음(등록 안 됨)', not_target: '공용 원고 대상 아님(아침 끔·키 없음·대표 줄)', no_send: '오늘 공용 원고 안 보냄', target: '' };
+  (c.probe || []).forEach(p => out.push('  시험 수신기 ' + p.id6 + ': ' + (p.state === 'target' ? '공용 원고 표시 ' + (p.sh ? '받음' : '없음') + ' · 누름 ' + (p.ck ? '있음' : '없음') : PS[p.state] || p.state)));
+  const W = { dy_rate_low: '공용 비서톡 받은 비율 60% 아래', probe_miss: '접수 30분 뒤에도 시험 수신기가 공용 비서톡을 못 받음', cnt_incomplete: '오늘 숫자 불완전(성공률로 쓰지 않음)', probe_setup: '시험 수신기 설정 확인 필요' };
+  if ((c.warn || []).length) out.push('  ⚠ 경보: ' + c.warn.map(w => W[w] || w).join(' · '));
   return out;
 }
 module.exports = { plan, diag, dayLine, rxLines, cntLines };
