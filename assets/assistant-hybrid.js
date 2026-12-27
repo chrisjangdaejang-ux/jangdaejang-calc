@@ -1513,6 +1513,9 @@
     const rs = r.results.map(x => x.r); try { candPutV1(E, r.results); } catch (e) {}   // 다음 턴 후보 목록(v1)
     /* 다음 턴 문맥용 근거 한 줄(대표 7문 12/12 — 앞 턴 도구 결과의 숫자(상권 월 임대료 예시·전세 9억)가 다음 턴에 안 넘어가 '확인하지 못했어요'): 성공한 도구의 제목 + 첫 줄. 화면에는 안 보임 */
     const facts = r.results.filter(x => x && x.r && x.r.ok && x.r.value && typeof x.r.value === 'object' && x.r.value.head).map(x => { const v = x.r.value; return String(v.head) + (Array.isArray(v.rows) && v.rows[0] ? ': ' + String(v.rows[0]).replace(/^1\.\s*/, '') : ''); }).join(' / ').slice(0, 400);
+    /* 소득을 모르는 대출 한도면 끝에 한 번 묻기(대표 12/27 지인 '성북동 10억' 대출 카드 — 소득을 가정하지 않고 묻기, v2 와 같은 문장) */
+    { const LQ = (r.results || []).map(x => x && x.r && x.r.ok && x.r.value && x.r.value.next_ask && x.tool === 'loan_limit' ? x.r.value.next_ask : '').find(Boolean);
+      if (LQ && typeof r.text === 'string' && !/(소득|연봉)[^.\n]{0,40}(알려|말씀)/.test(r.text)) r.text = `${r.text}\n\n${LQ}`; }
     const gv = givenFrom(r.results), msg = { who: 'bot', hy: Object.assign({ kind: 'ai', t: card.length ? noSelfDeny(r.text) : r.text, links: await linksOf(r.results), asOf: asOfAll(rs), src: srcAll(rs) }, facts ? { facts } : {}, gv.length ? { nums: gv } : {}) };   // v144 nums: 이 답에서 비서가 말한 숫자와 근거(다음 턴 조건표)
     /* #440: 계산 도구가 명시적으로 제공한 구조만 표시(임의 수치 생성 금지). 성공 결과별 가정·기준 보존. */
     /* 대표 12/23 22:46: 계산 카드(계산표)는 사용자가 계산을 물었을 때만 — '어떤 청약?'에 '가점 9점' 카드가 붙던 것. 금액·점수·세금·수익률·'~이면?' 같은 말이 있으면 계산 질문 */
