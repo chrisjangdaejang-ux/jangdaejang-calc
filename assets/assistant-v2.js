@@ -258,6 +258,7 @@
        ③ '그중에·거기서' 이어 묻기에 새 후보 검색을 부르면 직전 후보 목록으로 답하게(use_cands — '그중 제일 싼 곳'이 지역 전체 최저로 바뀌던 r1) */
     /* 이어 묻기 조건(대표 12/27 개발 순서 1 · P0 x06 2턴 '보증보험 들 수 있어?' — 앞 턴의 미추홀구 주안동·빌라·매매 2억·전세 1억 9천을 잃고 '추가 확인이 필요해요'로만 답하던 것):
        사용자가 이 대화에서 말한 지역·종류·금액(역할별 가장 최근 값)을 한 줄로 AI 에 넘김(직전 답의 집예보 자료 맨 앞) — 모든 유형 공통(값의 출처 = 사용자 말, 규칙이 답하지 않음. 조건표·기억한 조건(v1 칸)은 쓰지 않음) */
+    const OPEN_Q = /(추천|어디|괜찮|좋을까|좋아\?|살\s*만|투자|골라|볼\s*수\s*있|볼\s*만|어떤\s*곳|어느\s*곳|후보|순위|top|베스트)/i;   // 열린 질문(추천·어디·투자 괜찮을까)
     const PERIOD_SAID = /(\d+\s*(개월|달|년|주)|올해|작년|재작년|지난\s*(해|달)|이번\s*달|한\s*달|반\s*년|일\s*년|두\s*해|세\s*해|분기|기간|전부|전체\s*기간|\d{4}\s*년)/;   // 사용자가 기간을 말했는지(기간 공통 규칙 — 말하지 않으면 3개월·5건 미만 1년)
     const COND_KO = { price: '매매가', dep: '전세 보증금', wdep: '월세 보증금', wrent: '월세', cash: '현금', income: '연소득', acqp: '산 값', salep: '팔 값', pub: '공시가격', dbal: '기존 대출' };
     const won0 = v => { const m = Math.round(+v || 0), e = Math.floor(m / 1e4), r0 = m % 1e4; return e && r0 ? `${e}억 ${r0.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r0.toLocaleString('ko-KR')}만 원`; };
@@ -626,6 +627,15 @@
           if (kk) { let r3 = null; try { r3 = await T.run({ id: 'v2vol', tool: 'area_trades', args: Object.assign({ kind: kk, deal: 'sale', region: args.region }, typeof args.dong === 'string' && args.dong ? { dong: args.dong } : {}) }, EV); } catch (e) { r3 = null; }
             const st = r3 && r3.ok && Array.isArray(r3.tradeTables) ? r3.tradeTables.find(g => g && Array.isArray(g.months)) : null, row = st && st.rows && st.rows[0];
             if (row) r.value.recent_n = { line: `${st.cap} — ${row.map(x => String(x).replace(/\n/g, ' ')).join(' · ')}`, asOf: r3.asOf || '', use: '첫 문장에 이 줄의 기간(실제 날짜)·거래 수를 쓰고, 1년 전 비교(now·yago·pct)는 "신고가 끝난 ○월 기준"이라고 이름을 붙여 따로 말하세요(두 숫자를 한 기간처럼 잇지 않기)' }; } }
+        /* 열린 질문 답 모양(4회차 열린 질문 24턴 대화 품질 통과 0 — 표만 붙이고 후보별 이유·1위 심층·목적별 정리가 빠짐): 순위·후보 결과에 이번 후보 이름을 넣은 답 모양을 붙임.
+           모든 유형 공통(일반 AI 답처럼 이유·심층·목적별 — 숫자는 이 결과 값만) */
+        if (r && r.ok && r.value && /^(budget_search|nonres_rank|region_rank)$/.test(name) && OPEN_Q.test(String(t || ''))) {
+          const v0 = r.value, nm = x => String((x && (x.apt || x.name)) || '').trim();
+          let names = Array.isArray(v0.items) ? v0.items.map(nm).filter(Boolean) : [];
+          if (!names.length && Array.isArray(v0.rows)) names = v0.rows.map(l => String(l).replace(/^\s*\d+\.\s*/, '').split(/\s+—\s+/)[0].trim()).filter(Boolean);
+          names = names.filter((x, i) => names.indexOf(x) === i).slice(0, 3);
+          if (names.length >= 2) { const nonhouse = /^(shop|building|land|factory|comm)$/.test(String(args.kind || ''));
+            v0.answer_plan = `답 모양(빠뜨리지 말 것): ① 첫 문단 — 고른 기준(가격대·정렬·범위)을 밝히고 핵심 숫자(후보 수·1위 값, 있으면 region_rep 지역 대표값과 비교) ② 표 ③ 후보별 이유 — ${names.map(x => `'${SAFE(x)}'`).join('·')} 각각 한 줄, 이 결과의 값 2개 이상(가격·면적·준공·역 거리·거래 수·전세가율 중) ④ **1위 자세히** 소제목 — '${SAFE(names[0])}'를 근거 두 가지 이상으로 ⑤ **목적별로 보면** 소제목 — ${nonhouse ? "'임대수익이 목적이라면 …' / '시세차익·개발이 목적이라면 …'" : "'실거주라면 …' / '투자라면 …'"} 두 줄 이상 ⑥ 한계(실거래·매물 아님 등) ⑦ 다른 기준 2~3개 제안(질문 꼴)`; } }
         /* 투자·추천 질문의 지역 대표값(4회차 s022·s100·s141·r3-2 — 후보 목록만 보이고 그 지역 매매 가운데값이 없어 '이 값이 싼지·비싼지' 기준이 없던 것 · 열린 질문 대화 품질 DQ1 기준):
            후보를 찾은 같은 지역·같은 종류 실거래 대표값(area_trades 맨 위 기간 줄 — 기간 공통 규칙)을 결과에 붙여 첫 문단 기준으로 쓰게. 화면 자료만(추가 AI 호출 없음) */
         if (r && r.ok && r.value && /^(budget_search|nonres_rank)$/.test(name) && typeof args.region === 'string' && (purposeOf(uSents) === 'invest' || /(추천|어디|괜찮|좋을까|살\s*만|투자|골라)/.test(String(t || '')))) {

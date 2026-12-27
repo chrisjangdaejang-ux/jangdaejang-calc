@@ -233,6 +233,7 @@
     if (R.some(x => x.tool === 'loan_limit' && x.r && x.r.why === 'gap' && x.r.value && x.r.value.kind)) return 'comm';   // 상가·토지·건물 대출(주택 대출 계산은 막힘 — critical-385 MX029): 주택 대출 계산기 대신 상가 화면
     if (has(/^(comm_price|comm_loan|lot_lookup)$/) || R.some(x => /^(nonres_rank|trade_volume|area_trades)$/.test(x.tool) && /^(shop|building|factory|land)$/.test(String((x.args || {}).kind || ''))) || /(상가|건물|빌딩|공장|창고|토지|땅|임야|농지)/.test(q)) return 'comm';
     if (has(/^(loan_limit|afford)$/) || /(대출|LTV|DSR|주담대|이자)/i.test(q)) return 'loan';
+    if (R.some(x => x.tool === 'budget_search' && /^(jeonse|wolse)$/.test(String((x.args || {}).deal || '')))) return 'rent';   // 전세·월세 예산 후보(4회차 m06-3·m12-3 — 전세 대화 뒤 '어디를 볼 수 있어?'에 매매 바로가기)
     if (has(/^(region_lease|lease_calc|hug_check|jeonse_loan|villa_gap)$/) || /(전세|월세|전월세|보증금|전세가율|보증\s*보험|반환\s*보증|HUG|깡통|역전세|확정\s*일자|전입\s*신고)/i.test(q)) return 'rent';   // 전세 안전·보증보험 이어 묻기(P0 x06 2턴 '보증보험 들 수 있어?'에 '내 집 시세' 바로가기)도 전월세 주제
     return 'sise';
   }

@@ -86,6 +86,12 @@ async function go(q, info, rounds, res, final) { const seen = [], bodies = []; l
     t(!x.outs.some(z => z.value && z.value.recent_n), '기간을 말했으면 붙이지 않음', x.outs); }
   { const x = await go('대구 수성구 아파트 거래량 요즘 어때?', {}, [[['trade_volume', { kind: 'apt', region: '대구 수성구', months: 1 }]]], () => ({ ok: true, value: { now: 881 } }));
     const c0 = x.seen.find(s0 => s0[0] === 'trade_volume'); t(c0 && c0[1].months == null, "거래량: 기간을 말하지 않으면 AI 의 months 를 빼서 기본(신고 끝난 최근 3개월)으로(s020)", x.seen); }
+  /* 열린 질문 답 모양 — 이번 후보 이름·후보별 이유·1위 심층·목적별(상가·건물은 임대수익·시세차익) */
+  { const x = await go('삼억으로 부산 해운대구 상가 투자하면 괜찮을까?', {}, [[['nonres_rank', { kind: 'shop', region: '부산 해운대구', price_max: 30000 }]]], c => c.tool === 'area_trades' ? { ok: false, why: 'nomatch' } : { ok: true, value: { head: '후보', rows: ['1. 해운대구 우동 — 2억 9,000만 원', '2. 해운대구 중동 — 2억 8,000만 원', '3. 해운대구 좌동 — 2억 5,000만 원'], total: 30 } });
+    const o = x.outs.find(z => z.value && z.value.answer_plan); t(o && /'해운대구 우동'·'해운대구 중동'·'해운대구 좌동'/.test(o.value.answer_plan) && /1위 자세히/.test(o.value.answer_plan) && /임대수익이 목적이라면/.test(o.value.answer_plan), '열린 질문: 답 모양(후보 이름·1위 심층·목적별)', o && o.value.answer_plan);
+    const y = await go('부산 해운대구 상가 거래가 높은 순 보여줘', {}, [[['nonres_rank', { kind: 'shop', region: '부산 해운대구' }]]], () => ({ ok: true, value: { head: '후보', rows: ['1. 가 — 1억', '2. 나 — 2억'], total: 3 } }));
+    t(!y.outs.some(z => z.value && z.value.answer_plan), '닫힌 질문(정렬해 보여줘)에는 붙이지 않음'); }
+  { const AV = require('../assets/asst-view.js'); t(AV.topicOf([{ tool: 'budget_search', args: { deal: 'jeonse' } }], '그럼 삼억 오천 정도면 어디를 볼 수 있어?') === 'rent', '전세 예산 후보 → 전월세 바로가기 주제'); }
   /* 서버 지시문(답 구성 14-1-2·14-6)에도 같은 규칙 */
   { const GS = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8'); t(/한 답에서 같은 기간은 한 표기/.test(GS) && /순위·목록 답의 첫 문단에는 그 결과의 핵심 숫자 2개 이상/.test(GS), '서버 지시문에 기간 하나·순위 첫 문단 규칙'); }
   console.log(`v2-p0-r4: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
