@@ -146,6 +146,26 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
     const fL = new Function('PropertiesService', 'ownerTestLedger', 'pushOmLedgerPlan', 'ownerSendNote', 'bOps', 'ymd', 'book', 'pushRows', 'SH_PUSH', src + '\nreturn pushOmLedger;')({ getScriptProperties: () => P }, () => null, S.pushOmLedgerPlan, () => {}, () => {}, () => day, () => null, () => [], '알림신청');
     const rr = fL(B({ claim: true }));
     check('② v220 원장 손상(읽기 실패) → 칸 거절(ledger_invalid) · 원장 덮어쓰지 않음(ChatGPT #625 반례 1)', rr.ok === false && rr.err === 'ledger_invalid' && props.PUSH_TEST_LEDGER === '{깨진', rr); }
+  /* v236(12/27 ChatGPT engine #132 8082590607 P0 반례): ⑴ okN 누락(n=1·unk=0) ⑵ 단일 기기 규칙 어긋난 n=2(okN=0·unk=0) → failed 아님(불명) · ⑶ okN 문자열 '0' 도 불명 · 정상(n=1·okN=0·unk=0)만 failed */
+  { const cl = S.pushOmLedgerPlan([], B({ claim: true }), T0).entry, R = x => S.pushOmLedgerPlan([cl], Object.assign(B({}), { request: cl.request }, x), T0 + 1000);
+    check('② v236 okN 누락(n=1·unk=0) → unknown(다시 안 보냄)', R({ n: 1, unk: 0 }).status === 'unknown', R({ n: 1, unk: 0 }));
+    check('② v236 n=2(okN=0·unk=0, 단일 기기 규칙 어긋남) → unknown', R({ n: 2, okN: 0, unk: 0 }).status === 'unknown', R({ n: 2, okN: 0, unk: 0 }));
+    check('② v236 okN 문자열 "0"·null → unknown', R({ n: 1, okN: '0', unk: 0 }).status === 'unknown' && R({ n: 1, okN: null, unk: 0 }).status === 'unknown');
+    check('② v236 n=1·okN=0·unk=0 정수일 때만 failed · okN=1 은 accepted', R({ n: 1, okN: 0, unk: 0 }).status === 'failed' && R({ n: 1, okN: 1, unk: 0 }).status === 'accepted'); }
+  /* v236 P0: omTestTake 실제 함수 격리 실행 — 잠금 안 take 뒤 저장(setProperty 1회), 같은 요청 두 번째 take=false, taken·toId 저장, omTestDone 뒤 다시 take=false */
+  { const props = {}, sets = []; const P = { getProperty: k => props[k] == null ? null : props[k], setProperty: (k, v) => { sets.push(k); props[k] = v; } };
+    const now0 = Date.now(), dev = 'ab'.repeat(16);
+    props.OM_TEST = JSON.stringify({ req: now0 - 60000 });
+    const body = [cut('function omTestGet(P)', '\n') , cut('function omTestTakePlan', 'function pushTestClaim')].join('\n');
+    const F = new Function('PropertiesService', 'pushOmTargets', 'parseJ', body + '\nreturn { omTestTake, omTestDone, omTestGet };')({ getScriptProperties: () => P }, () => ({ items: [{ id: dev }], own: 1, noKey: 0 }), (x, d) => { try { return x == null ? d : JSON.parse(x); } catch (e) { return d; } });
+    let lock = Promise.resolve(); const withLock = f => (lock = lock.then(() => f()));
+    const [a, b2] = await Promise.all([withLock(F.omTestTake), withLock(F.omTestTake)]);
+    const st = JSON.parse(props.OM_TEST || '{}');
+    check('③ v236 omTestTake 같은 요청 연속 두 번(잠금 순서대로) → take true/false(ChatGPT 반례 true/true)', a.take === true && b2.take === false, [a.take, b2.take]);
+    check('③ v236 omTestTake 저장 1회 · taken 시각 · toId 전체 번호 · to 앞 6자 저장', sets.filter(k => k === 'OM_TEST').length === 1 && st.taken > 0 && st.toId === dev && st.to === dev.slice(0, 6), { sets, st });
+    const d = F.omTestDone({ req: st.req, n: 1, okN: 1, gone: 0, own: 1, noKey: 0, codes: [] });
+    check('③ v236 omTestDone 같은 요청 기록 뒤 다시 take=false · 결과 남음', d.ok === true && F.omTestTake().take === false && JSON.parse(props.OM_TEST).r.okN === 1, JSON.parse(props.OM_TEST));
+    check('③ v236 저장문이 주석 뒤에 붙어 있지 않음(줄 맨 앞 실행문)', /\n  P\.setProperty\('OM_TEST', JSON\.stringify\(st\)\);[^\n]*\n  return \{ ok: true, take: true/.test(cut('function omTestTake()', 'function omTestDone'))); }
   check('② v220 예비 GitHub 길 retryUnshown 은 늘 거절(접수된 원고 다시 보내기 끔 — 반례 2)', /if \(b\.retryUnshown === true\) return err\('retry_not_allowed'\);/.test(cut('function ownerTestPlan', 'function ownerOnePick')));
   check('wk15 예전 서버(single 없음)·시험 알림 2대 → Worker 안 보냄(반례 4)', /tg\.single !== 1/.test(fs.readFileSync(path.join(ROOT, 'worker', 'src', 'morning.js'), 'utf8')) && /tk\.single !== 1/.test(fs.readFileSync(path.join(ROOT, 'worker', 'src', 'morning.js'), 'utf8')));
   check('② ownerResendPlan 은 어떤 기록이든 []', [{}, { recvBy: [] }, { recv: 0 }, { resent: 0 }].every(x => S.ownerResendPlan(x, [{ id: K('b') }]).length === 0));

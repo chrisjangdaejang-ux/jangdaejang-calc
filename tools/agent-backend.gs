@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v236 변경 요약 한 줄(12/27 ChatGPT engine #132 8082590607 P0 — 비서톡 HOLD 해제 조건): omTestTake 저장문(P.setProperty OM_TEST)이 v235 주석 뒤 같은 줄에 붙어 실행 안 되던 것 복원 — 잠금 안에서 take→저장, 같은 요청 두 번째 take 거절·taken·toId 저장 · pushOmLedgerPlan 명시적 실패(failed)는 n === 1·okN === 0(정수)·unk === 0 일 때만(okN 누락·n=2 는 불명 — 다시 안 보냄). 비용 변화 없음. 되돌리기: v235.
  * v232 변경 요약 한 줄(대표 12/26 05:20·05:28 개별 부동산 검색): landAddr 가 xy(경도,위도)로도 필지를 찾음(카카오 좌표→법정동 코드·지번, 저장 없음)·응답에 표시용 좌표·숫자 든 리(창선1리) · 새 조회 action=bldEnergy(건물 에너지) · apiProbe 실패 응답 앞부분(키 가림). 되돌리기: v231.
  * v231 변경 요약 한 줄(12/26 남은 점 3가지 — 생활권 이름·전세 끼고 사기·시·도 다가구 월세): LLM_SYS 규칙 59(생활권 이름은 region 에 그대로 → 화면이 법정동으로·place_note, 전세 끼고 사면 closing_costs(price·jeonse) 숫자 표, 시·도 다가구 월세는 구·군별 가운데값 먼저, 시세 첫 문장에 최근 계약일, 구분상가는 지번·건물 이름으로 lot_lookup, 지번 가림 거래는 금액(신고 실거래)·위치(추정) 구분). 비용 변화 없음. 되돌리기: 앞 판(#677 v229·#660 v230 뒤).
  * v230 변경 요약 한 줄(대표 12/26 05:02 '개인정보처리방침 지금 바로 적용 · 2번 그렇게' — calc #654·#660): 고객 제보 목록 rptList 는 접수번호·유형·화면 이름만 내보냄(글·캡처·마지막 질문·앱 버전·화면 폭은 서버에만 90일), 캡처 내려받기(shot) 없앰.
@@ -14988,7 +14989,8 @@ function pushOmLedgerPlan(ledger, b, now) {
   const okN = Math.max(0, Math.floor(Number(b.okN) || 0)), n = Math.max(0, Math.floor(Number(b.n) || 0)), unk = Math.max(0, Math.floor(Number(b.unk) || 0));
   /* v234(12/26 ChatGPT #132 8076860926 반례 1): unk 칸이 없는 결과(예전 Worker wk14 이하 — 시간 초과도 응답 없음과 구분 못 함)는 '실패'가 아니라 '불명' — 다시 칸을 잡지 않음(fail closed) */
   /* v235 반례 ②: 명시적 실패(failed)는 unk 가 0(정수)·n 이 1 이상 정수·okN 0 으로 앞뒤가 맞을 때만 — 음수·소수·문자열·없음은 불명 */
-  const hasUnk = Number.isInteger(b.unk) && b.unk === 0 && Number.isInteger(b.n) && b.n >= 1 && (b.okN === 0 || b.okN === undefined);
+  /* v236(12/27 ChatGPT #132 8082590607 P0): 대표 원고는 기기 1대(pushOmPick single)라 명시적 실패는 n === 1 · okN === 0(정수, 빠지면 안 됨) · unk === 0 셋 다 맞을 때만. okN 누락·n=2 같은 앞뒤 안 맞는 결과는 불명(다시 안 보냄) */
+  const hasUnk = Number.isInteger(b.unk) && b.unk === 0 && Number.isInteger(b.n) && b.n === 1 && Number.isInteger(b.okN) && b.okN === 0;
   const res = okN > 0 ? 'accepted' : !hasUnk ? 'unknown' : 'failed';   // v220 unk = 응답을 못 받은 전송(시간 초과·연결 끊김 — 휴대폰에 갔을 수도 있음) → 불명. 명시적 거절(4xx·5xx 응답)만 failed
   if (b.claim !== true) {
     if (!b.request) return { err: 'request_not_claimed' };   // v220 칸(claim) 없이 결과만 쓰는 예전 길 막음 — 모든 발송은 먼저 칸을 잡음
@@ -15286,7 +15288,8 @@ function omTestTakePlan(st, now) { return !!(st.req && !st.done && !st.taken && 
 function omTestTake() {
   const P = PropertiesService.getScriptProperties(), st = omTestGet(P), now = Date.now();
   if (!omTestTakePlan(st, now)) return { ok: true, take: false };
-  const t = pushOmTargets(); st.taken = now; st.to = t.items && t.items.length === 1 ? String(t.items[0].id || '').slice(0, 6) : ''; st.toId = t.items && t.items.length === 1 && /^[a-f0-9]{32}$/.test(String(t.items[0].id || '')) ? String(t.items[0].id) : '';   // v235 반례 ③ 기기 번호 전체로 묶음(서버 안에만 — 표시·로그는 앞 6자) P.setProperty('OM_TEST', JSON.stringify(st));   // v234 보낸 기기(앞 6자) — 수신 확인을 이 요청·이 기기에 묶음
+  const t = pushOmTargets(); st.taken = now; st.to = t.items && t.items.length === 1 ? String(t.items[0].id || '').slice(0, 6) : ''; st.toId = t.items && t.items.length === 1 && /^[a-f0-9]{32}$/.test(String(t.items[0].id || '')) ? String(t.items[0].id) : '';   // v235 반례 ③ 기기 번호 전체로 묶음(서버 안에만 — 표시·로그는 앞 6자)
+  P.setProperty('OM_TEST', JSON.stringify(st));   // v236(12/27 ChatGPT #132 8082590607 P0): 저장문이 주석 뒤에 붙어 실행 안 되던 것 복원 — 잠금(withLock) 안에서 take→저장이라 같은 요청 두 번째 take 는 taken 으로 거절 · v234 보낸 기기(앞 6자) — 수신 확인을 이 요청·이 기기에 묶음
   return { ok: true, take: true, req: st.req, items: t.items, own: t.own, noKey: t.noKey, single: 1 };   // v220 시험 알림도 pushOmPick 1대(single 표시 — Worker 가 확인)
 }
 function omTestDone(b) {
@@ -16249,7 +16252,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v235';
+const SERVER_VERSION = 'v236';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
