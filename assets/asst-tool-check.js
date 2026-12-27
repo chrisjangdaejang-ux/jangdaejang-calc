@@ -66,6 +66,7 @@
     if (!X) return { ok: false, why: 'nodata', value: { msg: '이 단지는 개별 실거래 자료가 아직 없어 비교할 수 없어요(매물 가격 확인 화면과 같음)' } };
     const r = X.r, dw = r ? CK.diffWord(r.diff, '최근 거래') : { text: '' };
     return { ok: true, value: { apt: d.apt, dong: d.dong, area: X.area, price: a.price, verdict: dw.text || '비교할 거래가 없어요', dir: dw.dir || '', diff_pct: r && r.diff != null ? Math.round(r.diff * 1000) / 10 : null,
+        diff_amt: r && r.base > 0 && +a.price > 0 ? Math.abs(Math.round(r.base - +a.price)) : null,   // 비교 기준과 매물 가격 차이(만 원) — AI 가 직접 빼지 않게(4회차 d09-3 '3억 500만 원 낮고')
         base: r ? r.base : null, n: r ? r.n : 0, from: r ? r.from : '', to: r ? r.to : '', lo: r ? r.lo : null, hi: r ? r.hi : null, rank: r ? CK.rankText(r, a.price) : '', scope: X.scope,
         floor_adj: r && r.ff && r.ff.ok ? r.ff.factor : null, latest: X.latest ? { date: X.latest.d, amt: X.latest.amt, area: X.latest.area, floor: X.latest.floor } : null, direct_n: X.directDeals.length,
         band: X.row ? X.row[3] : b0, band_miss: X.bandMiss || null,
