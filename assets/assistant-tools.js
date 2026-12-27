@@ -71,7 +71,10 @@
       { const MCn = E.M || root.JDJ_MINE || req('./mine-core.js'), nn = x => (MCn && MCn.normName ? MCn.normName(String(x || '')) : String(x || '').replace(/[\s()·\-]/g, '')).toLowerCase(), q1 = nn(String(a.name || '').replace(/아파트$/, ''));
         const AKC = root.JDJ_ASK_CORE || (typeof require === 'function' ? (() => { try { return require('./ask-core.js'); } catch (e) { return null; } })() : null), AL = (AKC && AKC.ALIAS) || {}, alq = Object.keys(AL).find(k => nn(k) === q1), q2 = alq ? nn(AL[alq]) : '';   // 줄임말(마래푸 → 마포래미안푸르지오)은 그 이름으로 대조
         const okName = d => { const n1 = nn(d && d.apt); return !q1 || /\d/.test(q1) || n1.indexOf(q1) >= 0 || q1.indexOf(n1) >= 0 || (q2 && (n1.indexOf(q2) >= 0 || q2.indexOf(n1) >= 0)); };
-        if (rg0 && r && r.pick && !okName(r.pick)) r = (r.cands || []).filter(okName).length ? Object.assign({}, r, { pick: null, cands: (r.cands || []).filter(okName) }) : null; }
+        if (rg0 && r && r.pick && !okName(r.pick)) r = (r.cands || []).filter(okName).length ? Object.assign({}, r, { pick: null, cands: (r.cands || []).filter(okName) }) : null;
+        /* 후보 목록에도 같은 대조(8회차 d13-2 운영: '성원'이 서울 후보만 → '상남동, 창원시 성산구 성원' 다시 찾기의 첫 조각이 지역 낱말('상남동')이라 후보가 [동성, 대동] →
+           아래 '대화 지역으로 고르기'가 이름 대조 없이 대동을 고름). 이름이 맞는 후보만 남기고, 없으면 지역 단지 목록에서 이름으로 다시 찾음 */
+        else if (rg0 && r && !r.pick && (r.cands || []).length && (r.cands || []).some(d => !okName(d))) { const c3 = r.cands.filter(okName); r = c3.length ? Object.assign({}, r, { cands: c3 }) : null; } }
       /* 그 지역 단지 목록에서 직접 찾기(평가 2회차 d06 '전민동 엑스포'·d08 '아름동 대우푸르지오(10단지)'·d13 '상남동 성원': 흔한 이름이라 전국 검색 후보 6곳에 그 지역 단지가 없어
          동 통계로 대신 답하던 것) — 지역(구·동)의 단지 시세 목록(price/{구})에서 이름이 맞는 단지, 여럿이면 동이 맞는 곳·거래 많은 곳 */
       if (rg0 && (!r || (!r.pick && !(r.cands || []).some(inRg))) && E.loadUnits && E.G && E.G.extract) {
