@@ -1,0 +1,128 @@
+/* 스스로 고치는 알림 — 실행: node tools/push-heal-test.js
+   대표 12/27 20:36 '고객이 한 번 설정하면 알림이 계속 와야 한다. 계속 설정하라고 하면 아무도 안 쓴다.'
+   (1) 앱을 열 때 허용(granted)이면 조용히 구독 확인·갱신  (2) 서비스 워커 pushsubscriptionchange → 예전 번호(prev)로 설정 이어받기
+   (3) 만료(404·410) 주소는 서버가 기억 → 같은 죽은 주소를 다시 올리면 gone → 화면이 사용자 조작 없이 새로 구독
+   (4) 보낸 날 3일 이상 도착 기록 없음 → stale → '알림이 끊겼어요 [다시 켜기]' 한 번  (5) 서비스 워커 판이 바뀌어도 구독을 끊지 않음
+   (6) 카카오톡 안 화면·아이폰(홈 화면 추가 전) 안내   — 실발송·네트워크 0 */
+const fs = require('fs'), path = require('path'), crypto = require('crypto'), vm = require('vm');
+const ROOT = path.join(__dirname, '..');
+let pass = 0, fail = 0;
+const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  실패:', n, got === undefined ? '' : JSON.stringify(got).slice(0, 500)); } };
+const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('hex').slice(0, 32);
+
+(async () => {
+  /* ---------- 서버(실제 함수 — owner-server-sim) ---------- */
+  const SIM = require('./owner-server-sim.js');
+  let now = Date.parse('2026-12-27T12:00:00Z');
+  const s = SIM.make({ now: () => now });
+  const P = s.fn('PropertiesService').getScriptProperties();
+  const gp = s.fn('pushGonePlan'), stale = s.fn('pushStalePlan');
+  let L = gp([], ['a'.repeat(32), 'b'.repeat(32), 'a'.repeat(32)], '2026-12-27');
+  check('(3) 만료 기억: 번호 앞 10자·같은 것 한 번', L.length === 2 && L[0][0] === 'a'.repeat(10) && L[0][1] === '2026-12-27', L);
+  L = gp([['c'.repeat(10), '2026-11-01']].concat(L), [], '2026-12-27');
+  check('(3) 만료 기억: 30일 지난 것은 버림', L.length === 2 && !L.some(x => x[0] === 'c'.repeat(10)), L);
+  let big = []; for (let i = 0; i < 400; i++) big = gp(big, [sha('g' + i)], '2026-12-27');
+  check('(3) 만료 기억: 300개까지 · 9KB 안', big.length === 300 && JSON.stringify(big).length < 9000, [big.length, JSON.stringify(big).length]);
+  /* 실제 doPost pushSub: 죽은 주소는 되살리지 않음 */
+  const dead = 'https://fcm.googleapis.com/fcm/send/dead-endpoint-1';
+  s.setProp('PUSH_GONE', JSON.stringify([[sha(dead).slice(0, 10), '2026-12-27']]));
+  const r1 = s.post({ action: 'pushSub', e: dead, m: 1, g: [], pv: 1 });
+  check('(3) 만료된 주소로 다시 신청 → gone:1 · 줄 안 만듦', r1.ok === false && r1.gone === 1 && r1.code === 'gone', r1);
+  /* 알림 열기 전(닫힘): 처음 보는 기기는 거절, 예전 번호(prev)가 있는 기기의 주소 바뀜은 받음 */
+  const e2 = 'https://fcm.googleapis.com/fcm/send/new-endpoint-2';
+  const r2 = s.post({ action: 'pushSub', e: e2, m: 1, g: [], pv: 0 });
+  check('닫힘: 처음 보는 기기(예전 번호 없음)는 그대로 거절', r2.ok === false && r2.code === 'closed', r2);
+  const r3 = s.post({ action: 'pushSub', e: e2, m: 1, g: [], pv: 0, prev: s.devId, chg: 1 });
+  check('(2) 서비스 워커 주소 바뀜(prev=예전 줄) → 닫혀 있어도 새 줄 · moved', r3.ok === true && r3.id === sha(e2) && r3.moved === 1, r3);
+  const e3 = 'https://fcm.googleapis.com/fcm/send/new-endpoint-3';
+  const r4 = s.post({ action: 'pushSub', e: e3, m: 1, g: [], pv: 0, prev: sha(dead) });
+  check('(3) 만료로 지워진 기기(예전 번호가 만료 기억에 있음)의 새 구독 → 받음', r4.ok === true && r4.moved === 1, r4);
+  const gs = fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8');
+  check('(2) 예전 줄은 지움(한 기기 한 줄) · 고정 대표 번호도 따라 옮김', /const dropPrev = \(\) => \{[^\n]*sh\.deleteRow\(j \+ 2\)[^\n]*ownerSubFollow\(prev, id\)/.test(gs));
+  check('(3) 공용·대표 원고 발송 결과의 만료 번호를 기억', (gs.match(/pushGoneAdd\(/g) || []).length >= 3);
+  /* 끊김 감지 */
+  const row = (o) => Object.assign(['k' + 'd'.repeat(32), 'x', 1, '', '2026-12-01', '2026-12-23', '', '{}', ''], o || {});
+  const dyL = ['2026-12-24', '2026-12-25', '2026-12-26'].map(d => ({ day: d, status: 'accepted', mid: 'daily-' + d.replace(/-/g, '') + '-v1' }));
+  check('(4) 마지막 도착(12-23) 뒤 공용 원고 3일 보냄 · 도착 없음 → stale', stale(row(), dyL, [], 'd'.repeat(32)).stale === 1 && stale(row(), dyL, [], 'd'.repeat(32)).miss === 3);
+  check('(4) 2일이면 아직 아님', stale(row(), dyL.slice(0, 2), [], 'd'.repeat(32)).stale === 0);
+  check('(4) 보내지 않은 날(보류·실패)은 세지 않음', stale(row(), dyL.map(x => ({ ...x, status: 'failed' })), [], 'd'.repeat(32)).stale === 0);
+  check('(4) 아침 끈 기기는 공용 원고 기준 안 셈', stale(row({ 2: 0 }), dyL, [], 'd'.repeat(32)).stale === 0);
+  check('(4) 도착이 최근(12-26)이면 아님', stale(row({ 5: '2026-12-26' }), dyL, [], 'd'.repeat(32)).stale === 0);
+  const omL = dyL.map(x => ({ day: x.day, status: 'accepted', mid: 'owner-x', to: ['dddddd'] }));
+  check('(4) 대표 기기: 이 기기(to)로 보낸 대표 원고 3일 · 도착 없음 → stale', stale(row({ 8: 1 }), [], omL, 'd'.repeat(32)).stale === 1 && stale(row({ 8: 1 }), [], omL.map(x => ({ ...x, to: ['eeeeee'] })), 'd'.repeat(32)).stale === 0);
+  check('(4) 새로 켠 기기(만든날이 최근)는 만든날부터 셈', stale(row({ 4: '2026-12-26', 5: '' }), dyL, [], 'd'.repeat(32)).stale === 0);
+
+  /* ---------- 화면(assets/asst-push.js heal) ---------- */
+  const SRC = fs.readFileSync(path.join(ROOT, 'assets', 'asst-push.js'), 'utf8');
+  const mkPage = (o) => {
+    const store = { jdj_apush: JSON.stringify(o.saved || { id: sha('https://fcm.googleapis.com/fcm/send/old'), m: 1, kv: 1, h: '2026-01-01', ep: 'old' }) };
+    let subN = 0, cur = o.noSub ? null : { endpoint: 'https://fcm.googleapis.com/fcm/send/old', toJSON: () => ({ keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) } }), unsubscribe: async () => { calls.unsub++; cur = null; return true; } };
+    const calls = { unsub: 0, sub: 0, posts: [] };
+    const regn = { active: {}, pushManager: { getSubscription: async () => cur, subscribe: async () => { calls.sub++; subN++; cur = { endpoint: 'https://fcm.googleapis.com/fcm/send/new' + subN, toJSON: () => ({ keys: { p256dh: 'C'.repeat(87), auth: 'b'.repeat(22) } }), unsubscribe: async () => { calls.unsub++; cur = null; return true; } }; return cur; }, permissionState: async () => 'granted' } };
+    const win = {
+      localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
+      JDJ_AGENTS: { api: 'https://script.google.com/macros/s/TEST/exec' }, JDJ_SITE: { PUSH_PUBLIC_KEY: 'BAAA' }, JDJ_BASE: { SITE: '/jangdaejang-calc/' },
+      PushManager: function () {}, Notification: { permission: o.perm || 'granted' }, caches: { keys: async () => ['jdj-v1040'] }, matchMedia: () => ({ matches: false }),
+      crypto: crypto.webcrypto, atob: x => Buffer.from(x, 'base64').toString('binary')
+    };
+    const ctx = { atob: win.atob, Notification: win.Notification, PushManager: win.PushManager, window: win, navigator: { userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/159', serviceWorker: { getRegistration: async () => regn, register: async () => regn, ready: Promise.resolve(regn) } }, fetch: async (u, op) => { const b = JSON.parse(op.body); calls.posts.push(b); const r = o.server(b, calls.posts.length); return { json: async () => r }; }, TextEncoder, Uint8Array, Promise, JSON, Date, Math, String, Number, Array, Object, Buffer, console, setTimeout, module: { exports: {} } };
+    ctx.globalThis = win; Object.assign(win, { navigator: ctx.navigator, fetch: ctx.fetch, TextEncoder });
+    vm.createContext(ctx); vm.runInContext(SRC.replace(/\}\)\(typeof window !== 'undefined' \? window : globalThis\);\s*$/, '})(window);'), ctx);
+    return { P: win.JDJ_APUSH, calls, store };
+  };
+  /* (1) 매일 첫 열기: 조용히 서버와 맞춤 */
+  let pg = mkPage({ server: (b) => ({ ok: true, id: sha(b.e), o: 0, k: 1 }) });
+  let r = await pg.P.heal();
+  check('(1) 허용 상태 · 하루 첫 열기 → 조용히 서버에 다시 알림(prev 함께) · 구독은 그대로', r.ok && r.act === 'sync' && pg.calls.posts.length === 1 && pg.calls.posts[0].prev === sha('https://fcm.googleapis.com/fcm/send/old') && pg.calls.unsub === 0 && pg.calls.sub === 0, [r, pg.calls]);
+  r = await pg.P.heal();
+  check('(1) 같은 날 두 번째 열기는 서버를 부르지 않음', r.act === 'none' && pg.calls.posts.length === 1, [r, pg.calls.posts.length]);
+  /* (1) 구독이 사라졌으면 다시 구독 */
+  pg = mkPage({ noSub: true, server: (b) => ({ ok: true, id: sha(b.e) }) });
+  r = await pg.P.heal();
+  check('(1) 브라우저 구독이 사라짐 → 사용자 조작 없이 다시 구독·서버 갱신', r.ok && r.act === 'resub' && pg.calls.sub === 1 && pg.calls.posts.length === 1, [r, pg.calls]);
+  /* (3) 서버가 만료(gone) → 한 번 새로 구독 */
+  pg = mkPage({ server: (b, n) => n === 1 ? { ok: false, gone: 1, code: 'gone' } : { ok: true, id: sha(b.e) } });
+  r = await pg.P.heal();
+  check('(3) 서버 gone → 예전 구독 끊고 새 주소로 다시(예전 번호 prev) · 결과 renew', r.ok && r.act === 'renew' && pg.calls.unsub === 1 && pg.calls.sub === 1 && pg.calls.posts.length === 2 && pg.calls.posts[1].e !== pg.calls.posts[0].e && !!pg.calls.posts[1].prev, [r, pg.calls]);
+  pg = mkPage({ server: () => ({ ok: false, gone: 1 }) });
+  r = await pg.P.heal();
+  check('(3) 새 주소도 gone 이면 한 번에서 멈춤(무한 반복 없음)', r.ok === false && r.why === 'gone' && pg.calls.posts.length === 2, [r, pg.calls.posts.length]);
+  /* (4) stale → 결과에 표시, [다시 켜기] = repair */
+  pg = mkPage({ server: (b) => ({ ok: true, id: sha(b.e), stale: 1, miss: 3 }) });
+  r = await pg.P.heal();
+  check('(4) 서버 stale → heal 결과 stale:1', r.ok && r.stale === 1, r);
+  pg = mkPage({ server: (b) => ({ ok: true, id: sha(b.e) }) });
+  r = await pg.P.repair();
+  check('(4) [다시 켜기](repair) → 지금 구독 끊고 새 주소로 다시 · 설정(아침) 유지', r.ok && r.act === 'renew' && pg.calls.unsub === 1 && pg.calls.sub === 1 && pg.calls.posts[0].m === 1, [r, pg.calls]);
+  /* 허용이 꺼졌거나 알림을 켠 적 없으면 아무것도 안 함 */
+  pg = mkPage({ perm: 'denied', server: () => ({ ok: true }) });
+  r = await pg.P.heal();
+  check('허용이 꺼진 기기는 건드리지 않음(권한을 묻지 않음)', r.act === 'none' && pg.calls.posts.length === 0);
+  pg = mkPage({ noSub: true, saved: {}, server: () => ({ ok: true }) });
+  r = await pg.P.heal();
+  check('알림을 켠 적 없는 기기는 새로 구독하지 않음', r.act === 'none' && pg.calls.sub === 0);
+
+  /* ---------- 서비스 워커 ---------- */
+  const SW = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  const ev = {}, posts = [];
+  const oldEp = 'https://fcm.googleapis.com/fcm/send/sw-old', newEp = 'https://fcm.googleapis.com/fcm/send/sw-new';
+  const ctx = { self: null, console, URL, TextEncoder, crypto: crypto.webcrypto, AbortSignal, setTimeout, clearTimeout, location: new URL('https://chrisjangdaejang-ux.github.io/jangdaejang-calc/sw.js'), importScripts() {}, caches: { open: async () => ({}), keys: async () => [] }, indexedDB: { open() { return {}; } },
+    fetch: async (u, o) => { if (/agents\.js$/.test(String(u))) return { text: async () => "const API = 'https://script.google.com/macros/s/TEST/exec';" }; posts.push(JSON.parse(o.body)); return { ok: true, json: async () => ({ ok: true }) }; } };
+  ctx.self = { location: ctx.location, addEventListener: (n, f) => { ev[n] = f; }, registration: { pushManager: { getSubscription: async () => null } }, clients: { claim() {}, matchAll: async () => [] }, skipWaiting() {} };
+  vm.createContext(ctx); vm.runInContext(SW, ctx);
+  let w = null;
+  ev.pushsubscriptionchange({ oldSubscription: { endpoint: oldEp, options: {} }, newSubscription: { endpoint: newEp, toJSON: () => ({ keys: { p256dh: 'p', auth: 'a' } }) }, waitUntil: p => { w = p; } });
+  await w;
+  check('(2) pushsubscriptionchange → 새 주소 + 예전 번호(prev) + chg:1 로 서버에', posts.length === 1 && posts[0].action === 'pushSub' && posts[0].e === newEp && posts[0].prev === sha(oldEp) && posts[0].chg === 1, posts);
+  check('(5) 서비스 워커 설치·새 판 켜기(install·activate)에서 구독을 끊지 않음', !/unsubscribe\(/.test(SW.slice(SW.indexOf("addEventListener('install'"), SW.indexOf("addEventListener('fetch'"))) && !/pushManager\.subscribe|unsubscribe/.test(SW.slice(0, SW.indexOf("addEventListener('fetch'"))));
+  check('(5) 서비스 워커 등록 주소·범위가 판마다 같음(구독은 등록에 붙어 있어 판이 바뀌어도 유지)', /register\(JB\.SITE \+ 'sw\.js', \{ scope: JB\.SITE \}\)/.test(SRC));
+
+  /* ---------- 화면 안내 ---------- */
+  const H = fs.readFileSync(path.join(ROOT, 'assistant', 'index.html'), 'utf8');
+  check('(6) 카카오톡 안 화면 안내(다른 브라우저로 열기 · Safari로 열기) · 카카오톡일 때만', /id="kakaoTip" hidden>/.test(H) && /다른 브라우저로 열기/.test(H) && /Safari로 열기/.test(H) && /\$\('kakaoTip'\)\.hidden = !\/KAKAOTALK\/i\.test/.test(H));
+  check('(6) 아이폰 홈 화면 추가 안내 유지', /id="iosTip"/.test(H) && /홈 화면에 추가/.test(H));
+  check('(4) 끊김 안내: stale 일 때만 · 3일에 한 번 · [다시 켜기] = repair', /if \(r && r\.stale\) pushStaleTip\(\)/.test(H) && /3 \* 864e5/.test(H) && />다시 켜기<\/button>/.test(H) && /PUSH\.repair/.test(H));
+
+  console.log('스스로 고치는 알림: ' + pass + '개 통과, ' + fail + '개 실패');
+  process.exit(fail ? 1 : 0);
+})();

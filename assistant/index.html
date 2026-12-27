@@ -648,6 +648,7 @@ html body.gchat-on .jtab{display:flex!important}
       <section class="pan" id="push" hidden aria-labelledby="puT">
         <h2 id="puT">알림 설정 <button type="button" class="x" data-close>닫기</button></h2>
         <p class="pushst" id="pushSt">불러오는 중…</p>
+        <p class="warnbox" id="kakaoTip" hidden>카카오톡 안에서 연 화면은 휴대폰 알림을 받을 수 없어요. 안드로이드는 오른쪽 위 <b>⋮</b> → <b>다른 브라우저로 열기</b>, 아이폰은 오른쪽 아래 <b>공유</b> 버튼 → <b>Safari로 열기</b>를 누른 뒤 그 화면에서 알림을 켜 주세요.</p>
         <p class="warnbox" id="iosTip" hidden>아이폰은 사파리 아래 <b>공유</b> 버튼 → <b>홈 화면에 추가</b>를 누른 뒤, 홈 화면에 생긴 아이콘으로 열어야 알림을 받을 수 있어요(iOS 16.4 이상).</p>
         <div class="pushbtns">
           <label><input type="checkbox" id="pushU"><span>중요한 소식(관심 지역 신고가·청약 공고 등)은 바로 알려 주세요 — 이때만 관심 지역(구 단위)을 알림 서버에 알려 줘요. 단지 이름은 알려 주지 않아요.</span></label>
@@ -1856,6 +1857,7 @@ html body.gchat-on .jtab{display:flex!important}
   function drawPush() {
     var s = PUSH.state(), on = consent() === 'on';
     $('iosTip').hidden = !(s.ios && !s.standalone);
+    $('kakaoTip').hidden = !/KAKAOTALK/i.test(navigator.userAgent || '');   // 12/27 카카오톡 안 화면은 웹 알림을 받을 수 없음 — 다른 브라우저로 열기 안내
     $('pushSt').textContent = !s.support && !s.ios ? WHY.support : s.on ? '휴대폰 알림: 받는 중' + (s.u ? ' · 중요한 소식은 바로 알려 드려요' : '') + '.' : on ? '휴대폰 알림: 꺼져 있어요. 새 소식은 이 대화창에 먼저 쌓아 둬요.' : '맞춤 소식이 꺼져 있어요. 위 [맞춤 소식 받기]를 누르면 휴대폰 알림 허용도 함께 물어봐요.';
     $('pushOn').hidden = s.on || !on; $('pushOff').hidden = !s.on; $('pushU').checked = s.u;
     /* 12/18 21:13 대표 휴대폰: 화면은 '받는 중'인데 크롬 알림 허용이 꺼져 있었음(2주 오류의 원인) → 허용이 꺼졌으면 그대로 알리고 다시 켜기 단추 */
@@ -2769,7 +2771,22 @@ html body.gchat-on .jtab{display:flex!important}
     erDecorate(); setTimeout(erDecorate, 1500);
   })();
   try { PUSH.touch(); } catch (e) {}
-  try { if (PUSH.heal) PUSH.heal(); } catch (e) {}   // 알림 주소가 바뀌거나 서버에서 지워져도 앱을 열면 조용히 다시 연결(대표 12/18)
+  /* 12/27 대표 20:36 '한 번 설정하면 알림이 계속 와야 한다': 앱을 열면 조용히 다시 연결(만료 주소면 새로 구독까지 자동).
+     서버가 '며칠째(보낸 날 3일 이상) 이 휴대폰에 도착 기록이 없다'(stale)고 하면 화면 위에 한 번만 '알림이 끊겼어요 [다시 켜기]'(3일에 한 번까지) */
+  function pushStaleTip() {
+    try {
+      if (document.getElementById('pushStaleTip') || Date.now() - (+st.get('jdj_push_stale_tip') || 0) < 3 * 864e5) return;
+      st.set('jdj_push_stale_tip', String(Date.now()));
+      var d = document.createElement('div'); d.id = 'pushStaleTip'; d.className = 'warnbox'; d.setAttribute('role', 'status'); d.style.margin = '8px 0';
+      d.innerHTML = '<b>알림이 끊겼어요.</b> 며칠째 이 휴대폰에 비서톡이 도착하지 않았어요. <button type="button" class="btn primary" id="pushStaleFix">다시 켜기</button> <span class="smsg" id="pushStaleMsg"></span>';
+      app.insertBefore(d, app.firstChild);
+      $('pushStaleFix').addEventListener('click', function () {
+        $('pushStaleMsg').textContent = '다시 연결하는 중…';
+        (PUSH.repair ? PUSH.repair() : PUSH.heal(true)).then(function (r) { $('pushStaleMsg').textContent = r && r.ok ? '다시 연결했어요. 내일 아침 비서톡부터 이 휴대폰으로 와요.' : '다시 연결하지 못했어요. 아래 [알림 설정]에서 [휴대폰 알림 켜기]를 눌러 주세요.'; }).catch(function () { $('pushStaleMsg').textContent = '다시 연결하지 못했어요. 아래 [알림 설정]에서 [휴대폰 알림 켜기]를 눌러 주세요.'; });
+      });
+    } catch (e) {}
+  }
+  try { if (PUSH.heal) Promise.resolve(PUSH.heal()).then(function (r) { if (r && r.stale) pushStaleTip(); }).catch(function () {}); } catch (e) {}
   try { ownerTestSync(); } catch (e) {}
   /* engine #234 대표 전용 시험 톡(대표 12/8 10:38 '처음 보낸다 생각하고 다시'): 서비스 워커가 시험 신호를 받았으면(kv/fresh = 오늘)
      오늘 대화(아침 묶음·오늘 질문·답)와 오늘 보낸 기록만 지우고 — 지우기 전 대화 전체를 이 기기 안에 1개 백업(jdj_asst_thread_bak) —

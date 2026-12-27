@@ -156,9 +156,11 @@ self.addEventListener('pushsubscriptionchange', e => {
     try {
       const old = e.oldSubscription, opts = (old && old.options) || null;
       const sub = e.newSubscription || (opts && opts.applicationServerKey ? await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: opts.applicationServerKey }) : null);
-      const api = self.JDJ_PUSH_API || (await fetch(BASE + 'assets/agents.js').then(r => r.text()).then(t => (/const API = '([^']+)'/.exec(t) || [])[1]).catch(() => ''));
+      const api = await ackApi();   // 12/27 기억해 둔 서버 주소도 씀(#877)
       let k = null; try { const j = sub && sub.toJSON ? sub.toJSON() : null; if (j && j.keys && j.keys.p256dh && j.keys.auth) k = { p: String(j.keys.p256dh), a: String(j.keys.auth) }; } catch (x) {}   // 12/23 새 알림 줄에도 공개 키(원고를 알림에 실으려면 필요)
-      if (sub && api) await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action: 'pushSub', e: sub.endpoint, m: 1, g: [], pv: 0 }, k ? { k } : {})) }).catch(() => null);
+      /* 12/27 예전 번호(prev)·chg:1 — 서버가 예전 줄의 아침·지역·대표 표시를 이어받고 예전 줄을 지움(설정을 다시 하지 않아도 계속 옴, 한 기기 한 줄) */
+      let prev = ''; try { if (old && old.endpoint) { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(old.endpoint)))); prev = Array.from(h).map(b => ('0' + b.toString(16)).slice(-2)).join('').slice(0, 32); } } catch (x) {}
+      if (sub && api) await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action: 'pushSub', e: sub.endpoint, m: 1, g: [], pv: 0, chg: 1 }, k ? { k } : {}, prev ? { prev } : {})) }).catch(() => null);
     } catch (err) {}
   })());
 });
