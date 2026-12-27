@@ -759,6 +759,9 @@
          '자료를 확인할 수 없다·찾지 못했다·추천하지 않겠다' 문장은 빼고 내보냄(그 문장만 — 숫자·표는 그대로) */
       const hasData = (r.results || used).some(x => x && x.r && x.r.ok && x.r.value && ((Array.isArray(x.r.value.items) && x.r.value.items.length) || (Array.isArray(x.r.value.rows) && x.r.value.rows.length) || x.r.tbl || (Array.isArray(x.r.tradeTables) && x.r.tradeTables.length) || x.r.value.head));
       let body = denyStrip(tidy(r.text), hasData);
+      /* 소득을 모르는 대출 한도면 끝에 한 번 묻기(대표 12/27 — 소득을 가정하지 않고 묻기, v1 과 같은 문장) */
+      { const LQ = (r.results || used).map(x => x && x.r && x.r.ok && x.r.value && x.r.value.next_ask && x.tool === 'loan_limit' ? x.r.value.next_ask : '').find(Boolean);
+        if (LQ && !/(소득|연봉)[^.\n]{0,40}(알려|말씀)/.test(body)) body = `${body}\n\n${LQ}`; }
       /* 깡통전세 위험 신호(메인 12/26 · #612 독립 검증 18:36Z — 위험 낱말이 있는지로 판단하면 '깡통전세가 아니므로 안심하셔도 됩니다'도 통과): 도구 risk 가 있으면
          ① 위험을 부정·안심시키는 문장과 '돈이 남는다·자기자금이 안 든다' 같은 투자 매력 문장은 빼고 ② 도구 경고 문장을 늘 맨 앞에(같은 문장이 이미 있으면 한 번만) */
       { const rk = (r.results || used).map(x => x && x.r && x.r.ok !== undefined && x.r.value && x.r.value.risk).filter(Boolean)[0];
