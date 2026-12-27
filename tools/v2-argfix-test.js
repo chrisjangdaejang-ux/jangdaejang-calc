@@ -45,5 +45,8 @@ const E = { T, ADJ, today: '2026-12-26' }, base = { kind: 'land', acqp: 20000, s
     t(argsSeen && argsSeen.price_min == null && +argsSeen.price_max === 120000, '사용자가 말하지 않은 가격 범위(3억~5억)는 빼고 사용자 조건(12억 이하)으로', argsSeen);
     const EQ = LLM.eqWrong('계산식은 2억 4,000만 원 − 1억 5,000만 원 − 1,600만 원 = 8,400만 원이에요.');
     t(EQ.length === 1 && EQ[0].right === 7400 && !LLM.eqWrong('2억 4,000만 원 − 1억 5,000만 원 − 1,600만 원 = 7,400만 원').length, '식 검산(틀린 8,400만 → 맞는 값 7,400만)', EQ); }
+  /* 6회차 l001-1: 사용자 금액의 10배로 넣은 매매가(25억 → 250억) */
+  { const G = fakeGw([['acq_tax', { price: 2500000, kind: 'building' }]]); await V2.create({ gw: G.gw, E, TL: AT }).handle('서울 강남구 통건물 25억에 나왔는데 취득세는?', null, { turns: [] });
+    const o = G.out()[0]; t(o && o.ok && o.value.total === 11500, '사용자 금액 10배 매매가는 사용자 말로(25억 4.6% = 1억 1,500만)', o); }
   console.log(`v2-argfix: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();
