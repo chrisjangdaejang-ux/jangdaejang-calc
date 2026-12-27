@@ -1235,7 +1235,7 @@
         if (a.station && B.nearDongs) { const ND = await B.nearDongs(a.station, E).catch(() => null), ix0 = E && (E.ix || (E.ixP ? await E.ixP() : null));
           if (ND && ND.dongs.length) { const cnt = {}; ND.dongs.forEach(x => { cnt[x.code] = (cnt[x.code] || 0) + 1; }); const top = Object.keys(cnt).sort((x, y) => cnt[y] - cnt[x])[0], g = ((ix0 && ix0.sgg) || {})[top];
             if (g) { rg0 = `${g.sido || ''} ${g.name}`.trim(); dg0 = ND.dongs.filter(x => x.code === top).slice(0, 8).map(x => x.dong).join(','); nearSay = `${ND.name} 직선 1.5km 안 동(${dg0.split(',').join('·')})`; } } }
-        const mx = +a.max || 0, mn = +a.min || 0, r = await TOOLS.nonres_rank.run(Object.assign({ kind: a.kind, region: rg0, near: 'y', n: Math.min(10, +a.n || 5) }, dg0 ? { dong: dg0 } : {}, mx ? { price_max: mx } : {}, mn ? { price_min: mn } : (mx ? { price_min: Math.round(mx * 0.8) } : {})), E).catch(() => null);
+        const mx = +a.max || 0, mn = +a.min || 0, r = await TOOLS.nonres_rank.run(Object.assign({ kind: a.kind, region: rg0, near: 'y', n: Math.min(10, +a.n || 5) }, dg0 ? { dong: dg0 } : typeof a.dong === 'string' && a.dong ? { dong: a.dong } : {}, mx ? { price_max: mx } : {}, mn ? { price_min: mn } : (mx ? { price_min: Math.round(mx * 0.8) } : {})), E).catch(() => null);
         if (r && r.ok) { r.value = Object.assign({}, r.value, { from_budget: `예산 ${mx ? '~' + won(mx) : ''} ${({ villa: '빌라', offi: '오피스텔', house: '단독·다가구' })[a.kind]} 매매${nearSay ? ' · ' + nearSay : a.station ? ` · '${a.station}' 위치를 찾지 못해 지역 전체` : ''} — 최근 실거래에서 예산 가까운 순(지금 매물이 아님)` }); return r; } }
       return B.run(a, E); } };
 

@@ -532,7 +532,14 @@
             else { const opts = ex0.cityChoice.gj || /^광주시?$/.test(String(ex0.cityChoice.name || '')) ? ['광주광역시', '경기 광주시'] : (ex0.cityChoice.lab || []).slice(0, 5); const o = { ok: false, why: 'need', need: ['region'], value: { said: args.region, options: opts }, ask: { key: 'region', t: `‘${ex0.cityChoice.name}’은(는) ${opts.join(' · ')} 여러 곳이 있어요. 어느 곳인가요?`, why: '이걸 여쭤보는 이유: 같은 이름이라도 곳마다 거래 자료와 시세가 완전히 달라서, 한 곳으로 짐작하면 숫자가 틀려져요' } }; used.push({ tool: name, args, r: o }); return o; } } }
         if (T.TOOLS[name].args && T.TOOLS[name].args.region && typeof args.region === 'string') {
           const rf = regionFix(args.region); if (rf) { args.region = rf.region; if (T.TOOLS[name].args.dong && !args.dong) args.dong = rf.dong; else if (!T.TOOLS[name].args.dong) args.region = rf.region + ' ' + rf.dong; }
-        }   // 청약 가점 범위(14~76점 등)도 사용자가 대충을 원할 때만 — 아니면 빠진 항목을 물음(ChatGPT 18:33 반례)   // '경우별 비교'(1·2·3주택 표)는 가정이 아니라 비교 — 통과
+        }
+        /* 사용자가 동까지 말했는데 AI 가 구만 넣은 경우(대표 지인 12/27 '성북동 10억 이하 빌라' → nonres_rank region 성북구, dong 없음 — 성북구 전체 목록):
+           이번 말의 'OO동' 낱말이 혼자서 같은 시·군·구로 풀리면 dong 을 채움(동 단위 유지) */
+        if (T.TOOLS[name].args && T.TOOLS[name].args.dong && T.TOOLS[name].args.region && typeof args.region === 'string' && !args.dong && E.sggList) { const G2 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null);
+          if (G2 && G2.extract) { const cx = { sgg: E.sggList || [], sido: E.sidoList || [] }, eR = G2.extract(String(args.region), cx), rc = eR && eR.region ? String(eR.region.code) : '';
+            const toks = (String(t || '').match(/(?:^|\s)([가-힣]{2,6}\d?가?동)(?=\s|$|[,.?!]|에|의|은|는|쪽|근처|에서)/g) || []).map(x => x.trim());
+            for (const tk of toks) { if (String(args.region).indexOf(tk) >= 0) continue; const e1 = G2.extract(tk, cx); if (rc && e1 && e1.region && String(e1.region.code) === rc) { args.dong = tk; break; } } } }
+        // 청약 가점 범위(14~76점 등)도 사용자가 대충을 원할 때만 — 아니면 빠진 항목을 물음(ChatGPT 18:33 반례)   // '경우별 비교'(1·2·3주택 표)는 가정이 아니라 비교 — 통과
         /* 'N억대'·'N천만 원대' 가격대(engine #333 N-7#1: '전남 순천 아파트 1억대'에 AI 가 상한만 넣어 5,600만~9,100만 원이 나오던 것): 사용자가 가격대를 말했고
            AI 가 하한을 비웠으면 그 가격대의 하한·상한을 채움 — AI 상한이 그 가격대 밖(더 크거나 하한보다 작음)이면 다른 뜻으로 보고 건드리지 않음 */
         const PB = { budget_search: ['min', 'max'], nonres_rank: ['price_min', 'price_max'] }[name];

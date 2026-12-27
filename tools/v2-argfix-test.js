@@ -48,5 +48,10 @@ const E = { T, ADJ, today: '2026-12-26' }, base = { kind: 'land', acqp: 20000, s
   /* 6회차 l001-1: 사용자 금액의 10배로 넣은 매매가(25억 → 250억) */
   { const G = fakeGw([['acq_tax', { price: 2500000, kind: 'building' }]]); await V2.create({ gw: G.gw, E, TL: AT }).handle('서울 강남구 통건물 25억에 나왔는데 취득세는?', null, { turns: [] });
     const o = G.out()[0]; t(o && o.ok && o.value.total === 11500, '사용자 금액 10배 매매가는 사용자 말로(25억 4.6% = 1억 1,500만)', o); }
+  /* 대표 지인 12/27(아이폰 음성): '성북동 10억 이하 빌라' → 받아쓰기 '10억이야 빌라' · '이렇게 이해했어요'가 구로 넓어짐 */
+  { const G = require('../assets/guide-core.js'), AV = require('../assets/asst-view.js');
+    t(G.spokenFix('성북동 10억이야 빌라').text === '성북동 10억 이하 빌라' && G.spokenFix('이 집 3억이야 맞아?').text === '이 집 3억이야 맞아?' && G.spokenFix('강남 5억 5천이야 아파트').text === '강남 5억 5천 이하 아파트', "받아쓰기 '억이야+종류' → '억 이하'(종류 말이 뒤에 올 때만)");
+    const cd = AV.condOf([{ tool: 'nonres_rank', args: { kind: 'villa', region: '성북구', dong: '성북동', price_max: 100000 } }], { t: '성북동 10억 이하 빌라', E: {} });
+    t(cd && cd.sum.some(x => /성북구 성북동/.test(x)) && cd.sum.some(x => /10억 원 이하/.test(x)), "'이렇게 이해했어요'에 동까지·예산", cd && cd.sum); }
   console.log(`v2-argfix: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();

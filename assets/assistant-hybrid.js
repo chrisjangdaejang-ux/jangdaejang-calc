@@ -791,7 +791,7 @@
     const out = (href, sum) => ({ t: COND_T, href: href || solve(), sum: (sum || []).filter(Boolean).slice(0, 6) });
     if (!pick) { const hq = links.find(l => /^map\/\?hq=/.test(String(l.href || ''))); return out(hq ? hq.href : catOf(o.t), []); }
     const a = pick.args || {}, sum = [], rg = a.region ? regionOf(a.region, E) : (a.code ? { code: a.code, name: (((E.sggList || []).find(x => x.code === a.code)) || {}).name || '', short: '' } : null);
-    const rgName = a.region ? String(a.region) : rg && rg.name ? rg.name : '';
+    const rgName = (a.region ? String(a.region) : rg && rg.name ? rg.name : '') + (typeof a.dong === 'string' && a.dong && String(a.region || '').indexOf(a.dong) < 0 ? ' ' + a.dong : '');   // 동을 말했으면 동까지(asst-view condOf 와 같게 — 대표 지인 12/27 '성북동 10억 이하 빌라'가 '성북구')
     const mine = links.filter(l => /^mine\/\?/.test(String(l.href || '')) && /[?&]d=/.test(l.href));
     switch (pick.tool) {
       case 'budget_search': {
