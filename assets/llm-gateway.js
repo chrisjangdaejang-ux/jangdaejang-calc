@@ -230,7 +230,9 @@
   function allowSet(sources) {
     const A = new Set(), add = x => { if (isFinite(+x)) A.add(nrm(x)); };
     /* 날짜 '2026.02.12'·'202602'(도구 결과 모양)는 연·월·일로 나눠 넣음 — 소수로 읽으면 '2월'의 2가 근거 없는 숫자로 빠져 '최고가 2026년 2월 12일 …' 문장이 통째로 지워지던 것(12/10 실제 AI 시험 '대상 전환 실패'·숫자) */
-    const dates = s => s.replace(/\b((?:19|20)\d\d)[.\-/]([01]?\d)(?:[.\-/]([0-3]?\d))?\b/g, (m, y, mo, d) => ` ${y} ${+mo}${d ? ' ' + (+d) : ''} `)
+    /* 기간 날짜 짝(P0 12/27 qa0807 — 도구 '2023.12.24~2026.12.23'은 연·월·일로 나뉘는데 답의 같은 날짜는 '2026.12'(소수)로 읽혀 근거 없는 숫자로 빠지고 재작성 왕복이 한 번 더 들던 것):
+       답 쪽 모양(연.월 소수 — '2026.12')도 함께 넣음 · JSON 글의 '\\n2026.07.12'처럼 앞이 글자여도 날짜로(앞뒤가 숫자·점만 아니면) */
+    const dates = s => s.replace(/(?<![\d.])((?:19|20)\d\d)[.\-/]([01]?\d)(?:[.\-/]([0-3]?\d))?(?![\d])/g, (m, y, mo, d) => ` ${y} ${+mo}${d ? ' ' + (+d) : ''} ${y}.${String(+mo).padStart(2, '0')} `)
       .replace(/"((?:19|20)\d\d)(0[1-9]|1[0-2])([0-3]\d)?"/g, (m, y, mo, d) => `"${m.slice(1, -1)}" ${y} ${+mo}${d ? ' ' + (+d) : ''}`);
     /* 12/26(engine #367 12/25 ⑤ MX051 '땅 육억에 사면' · S002): 사용자 글의 한글 금액('육억'·'이천만'·'이십오억')도 숫자로 — 답의 '6억 원' 문장이 근거 없는 숫자로 빠지던 것 */
     const han = s => { if (typeof s !== 'string' || !/[일이삼사오육칠팔구십백천]\s*(억|천만|백만|만)/.test(s)) return s; let ms = []; try { const G = GC(); ms = G && G.moneys ? G.moneys(s) : []; } catch (e) { ms = []; } return ms.length ? s + ' ' + ms.map(m => m.v).join(' ') : s; };
@@ -686,7 +688,7 @@
       const userTexts = [String((req && req.text) || '')].concat((req && req.turns || []).filter(x => x && (x.r === 'u' || x.k === 'card')).map(x => String(x.t || ''))).concat([String((req && req.today) || ''), String((req && req.known) || ''), String((req && req.ctab) || '')]);   // 조건표(사용자 말·비서가 앞서 말한 숫자)도 숫자 근거   // 기억한 조건(최근 대화 밖에서 사용자가 말한 현금·연봉)도 숫자 근거
       const results = [], srcs = [], lat = { srv: [], tool: 0, pre: +(req && req.preMs) || 0, preN: 0, preFail: '' };
       const slimOf = (out, cap) => slimJSON(out, cap || 6000);   // 글자 수로 자르지 않고 구조로 줄임(JSON 이 깨지지 않게 · need·ask 는 늘 전달)
-      let items = null, won = 0, tier = pick.tier, model = '', fix = null, fixed = 0, dropped0 = [], round0 = 1;   // v144 미리 계산은 후보(start.cand)라 더는 round 2 로 건너뛰지 않음
+      let items = null, won = 0, tier = pick.tier, model = '', fix = null, fixed = 0, dropped0 = [], round0 = 1, dupStop = false;   // v144 미리 계산은 후보(start.cand)라 더는 round 2 로 건너뛰지 않음
       /* v14 실시간 답(새 AI 상담 서버 흘려보내기 — 대표 12/10 19:08 ③): 글 조각을 받는 대로 화면 준비 말풍선에 보여 줌.
          숫자 검증층 유지: 끝난 문장은 numGuard 로 대조해 근거 있는 문장만, 아직 쓰는 중인 문장은 숫자가 없을 때만 보여 줌(근거 없는 숫자는 한 번도 화면에 안 나옴).
          최종 답은 지금처럼 전체를 numGuard(+필요하면 재작성) — 화면은 그 답으로 바꿈. 구글 서버 경로면 이 부분은 쓰이지 않음 */
@@ -718,7 +720,7 @@
          '이 숫자들은 근거가 없다 — 도구로 확인하거나 빼고 다시 써라'를 한 번 돌려보냄(재시도 1번 — v13 부터 답이 크게 깨질 때만). 그래도 남으면 그 문장을 빼고(numGuard), 다 빠지면 자체 경로 */
       for (let round = round0; round <= ROUNDS + 1; round++) {
         const body = fix ? Object.assign({ kind: 'chat', tier, round: Math.min(ROUNDS, Math.max(1, round)), tools: defs, fix }, items ? { items } : { start })
-          : round === 1 ? { kind: 'chat', tier, round, tools: defs, start } : { kind: 'chat', tier, round: Math.min(ROUNDS, round), tools: defs, items };
+          : round === 1 ? { kind: 'chat', tier, round, tools: defs, start } : { kind: 'chat', tier, round: dupStop ? ROUNDS : Math.min(ROUNDS, round), tools: defs, items };   // 앞 차례 호출이 모두 되풀이(dup)면 서버가 도구 없이 바로 답하게(마지막 차례 번호 — 서버 tool_choice none)
         fix = null; if (V2) body.mode = 'v2';   // 서버가 v2 지시문 한 장으로
         const t0 = Date.now(), r = await srv(body, sv ? sv.round() : undefined); lat.srv.push(Date.now() - t0);
         if (r && r.via) { lat.via = r.via; (lat.vias = lat.vias || []).push(r.via); }
@@ -782,6 +784,8 @@
           return { c, args, out: out && typeof out === 'object' ? out : { ok: false, why: 'empty' } };
         }));
         lat.tool += Date.now() - t1;
+        /* 같은 턴 같은 호출 되풀이(v2 화면이 dup 로 돌려줌 — 대표 12/27 P0 qa0106: '이미 불렀어요'를 받고도 같은 호출을 4번) → 다음 차례는 도구 없이 답만 */
+        if (outs.length && outs.every(o => o.out && o.out.dup)) dupStop = true;
         outs.forEach(({ c, args, out }) => {
           results.push({ tool: c.name, args, r: out });
           const s = slimOf(REF ? Object.assign({ ref: 'r' + results.length }, out) : out); srcs.push(s);

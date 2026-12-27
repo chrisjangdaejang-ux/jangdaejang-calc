@@ -20,8 +20,8 @@ const check = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('실
   calls = []; N3 = 20; r = await run({ kind: 'villa', region: '시험구', months: 6 });
   check('고객이 말한 기간은 그대로', calls.length === 1 && calls[0].months === 6 && !r.value.period_rule, calls);
   calls = []; r = await run({ kind: 'apt', region: '시험구' });
-  check('아파트는 그대로(지도 규칙 밖)', calls.length === 1 && !r.value.period_rule, calls);
+  check('아파트도 같은 기간 규칙(기간 SSOT 12/27 — 3개월 5건 이상이면 3개월 맨 위)', calls.length === 2 && calls[1].months === 3 && /최근 3개월/.test(r.value.period_rule || ''), calls);
   calls = []; r = await run({ kind: 'villa', deal: 'rent', region: '시험구' });
-  check('전월세는 그대로', calls.length === 1, calls);
+  check('전월세도 같은 기간 규칙(4회차 d03·s042 — 글은 3개월인데 표 첫 칸 1개월)', calls.length === 2 && calls[1].months === 3, calls);
   console.log(`v2-villa-period: ${pass} 통과 · ${fail} 실패`); process.exit(fail ? 1 : 0);
 })();

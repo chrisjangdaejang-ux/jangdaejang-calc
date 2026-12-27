@@ -92,7 +92,7 @@
     const span = (a, b) => a.slice(0, 4) === b.slice(0, 4) ? (a === b ? mo(a) : `${a.slice(0, 4)}년 ${+a.slice(4, 6)}~${+b.slice(4, 6)}월`) : `${mo(a)}~${mo(b)}`;
     let from, till, said;
     let m = /^m(\d{1,2})$/.exec(key);
-    if (m) { const n = Math.max(1, Math.min(36, +m[1])); from = ymAdd(to, -(n - 1)); till = to; said = `최근 ${n === 12 ? '1년' : n + '개월'}`; }
+    if (m) { const n = Math.max(1, Math.min(36, +m[1])); from = ymAdd(to, -(n - 1)); till = to; said = `최근 ${n % 12 === 0 ? n / 12 + '년' : n + '개월'}`; }
     else if (key === 'all') { from = '000000'; till = to; said = '공개 자료 전체 기간'; }   // 최근 거래가 없을 때 이전 거래 참고(대표 12/24 22:05)
     else if (key === 'ty') { from = `${Y}01`; till = to; said = '올해'; }
     else if (key === 'ly') { from = `${Y - 1}01`; till = `${Y - 1}12`; said = '작년'; }
@@ -103,7 +103,9 @@
     else return null;
     if (from > to) return { from, till, label: said, empty: 1 };
     const sp = span(from, till);
-    return { from, till, label: /^(y|ym)\d/.test(key) ? sp : `${said}(${sp})` };
+    /* 기간 이름에 달 묶음('최근 24개월(2024년 12월~2026년 11월)')을 붙이지 않음(대표 12/20 '달이 아니라 실제 날짜' · P0 qa0106 12/27 표 제목에 달 묶음이 두 번):
+       실제 계약 날짜는 기준 줄(asOf '최근 2년 2024.12.01~2026.11.12 계약')이 적음 — 이름은 '최근 2년'·'올해'처럼 말한 그대로. 연·달을 집어 말한 기간(2025년·2026년 3월)은 그 이름 */
+    return { from, till, label: /^(y|ym)\d/.test(key) ? sp : said, span: sp };
   }
   /** ㎡당 값(만 원) — 종류마다 비교 면적: 건물·단독 대지, 상가·공장 건물(전용), 빌라·오피스텔은 이미 계산된 3.3㎡당 */
   function ppmOf(r, kind) {
