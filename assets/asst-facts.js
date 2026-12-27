@@ -127,7 +127,9 @@
     if (v.rep && +v.rep.med > 0) { out.push({ t: `${nm} 최근 ${v.rep.months === 12 ? '1년' : '3개월'} 매매 가운데값`, v: won(v.rep.med), s: `${span8(v.rep.from, v.rep.to)} · ${v.rep.n}건`, kind: nm, basis: '' });
       if (v.rep.n3 != null) out.push({ t: `${nm} 최근 3개월 매매 가운데값(거래 적어 참고)`, v: won(v.rep.med3), s: `${v.rep.n3}건`, kind: nm, basis: '' }); }
     else if (+v.price > 0) out.push({ t: `${nm} 매매 대표값`, v: won(v.price), s: clean(S(v.head || '').match(/\(([^)]*계약[^)]*)\)/) ? S(v.head).match(/\(([^)]*계약[^)]*)\)/)[1] : ''), kind: nm, basis: '' });
-    if (+v.jeonse > 0) out.push({ t: `${nm} 같은 평형 전세`, v: won(v.jeonse), s: clean(S(v.jeonseHead || '').slice(0, 60)), kind: nm, basis: '' });
+    { const J = v.rent && v.rent.rep && v.rent.rep.j; if (J && J.v != null) { out.push({ t: `${nm} 전세 ${J.label} 신규 계약 가운데값`, v: won(J.v), s: `${fullSpan(J.period)} · ${J.n}건`, kind: nm, basis: '신규 계약' });
+      if (J.ref && J.ref.v != null) out.push({ t: `${nm} 전세 갱신 포함 가운데값(참고)`, v: won(J.ref.v), s: `${J.ref.n}건`, kind: nm, basis: '' }); } }
+    if (!(v.rent && v.rent.rep && v.rent.rep.j && v.rent.rep.j.v != null) && +v.jeonse > 0) out.push({ t: `${nm} 같은 평형 전세`, v: won(v.jeonse), s: clean(S(v.jeonseHead || '').slice(0, 60)), kind: nm, basis: '' });
     if (v.jeonseRatio && v.jeonseRatio.pct != null) out.push({ t: `${nm} 전세가율`, v: `${v.jeonseRatio.pct}%`, s: '', kind: nm, basis: '' });
     return out;
   };

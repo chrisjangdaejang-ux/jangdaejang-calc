@@ -125,7 +125,14 @@
         const J = L.filter(r => !(+r[4] > 0) && +r[3] > 0), W = L.filter(r => +r[4] > 0), win = (A, f) => A.filter(r => +r[0] >= f && +r[0] <= end);
         const st = (A, f) => { const x = win(A, f); return { n: x.length, nNew: x.filter(r => r[5] === 0).length, nRenew: x.filter(r => r[5] === 1).length, med: md(x.map(r => +r[3])), mon: md(x.map(r => +r[4]).filter(v => v > 0)) }; };
         const lastOf = A => { const r = A.slice().sort((p, q) => q[0] - p[0])[0]; return r ? { date: String(r[0]), dep: +r[3], mon: +r[4] || 0, renew: r[5] === 1 ? '갱신' : r[5] === 0 ? '신규' : '' } : null; };
-        out.rent = { from3: String(f3), from12: String(f12), to: String(end), j3: st(J, f3), j12: st(J, f12), w3: st(W, f3), w12: st(W, f12), lastJ: lastOf(J), lastW: lastOf(W) }; } }
+        out.rent = { from3: String(f3), from12: String(f12), to: String(end), j3: st(J, f3), j12: st(J, f12), w3: st(W, f3), w12: st(W, f12), lastJ: lastOf(J), lastW: lastOf(W) };
+        /* 대표값 = 신규 계약(rep-core rentRep — 지도 말풍선·카드·거래 목록과 같은 함수), 기간 끝 = 그 구 전월세 자료 마지막 계약일(구 안 모든 단지 계약 중 가장 늦은 날)
+           (지도 담당 12/27 08:20Z 해운대 더샵센텀파크1차 84㎡대: 지도 신규 10건 6억 5,000만 · AI 는 갱신 포함 29건 5억 6,000만 · 창이 하루 밀림 09.25~12.24) */
+        const RC = root.JDJ_REP || req('./rep-core.js');
+        if (RC && RC.rentRep && RC.window) { let gEnd = /^\d{8}$/.test(String(R.rlast || '')) ? String(R.rlast) : '';   // rlast = 구 전월세 계약 행의 마지막 계약일(자료에 있으면) — 없으면 받은 행 중 가장 늦은 날(meta last 는 행에 없는 계약까지 셈: 해운대 12.24 · 행 12.23)
+          if (!gEnd) for (const x of R.units) { const L2 = x && Array.isArray(x[10]) ? x[10] : null; if (L2) for (const r of L2) { const dd = String(r && r[0] || ''); if (/^\d{8}$/.test(dd) && dd > gEnd) gEnd = dd; } }
+          const win = RC.window(gEnd || String(end)), rows = L.map(r => ({ date: String(r[0]), dep: +r[3], mon: +r[4] || 0, renew: r[5] === 1 ? '갱신' : r[5] === 0 ? '신규' : '' }));
+          const rr = win ? RC.rentRep(rows, win) : null; if (rr) out.rent.rep = { j: rr.j, w: rr.w, to: win.to }; } } }
     /* 전세가율 하나(대표 원칙 12/26): 지도 카드·내 집과 같은 함수(JDJ_PRICE.jrCalc — 매매·전세 같은 3개월·같은 평형 가운데값, 모자라면 1년) */
     const PS = root.JDJ_PRICE || (typeof window === 'undefined' ? req('./price-sheet.js') : null), TL0 = root.JDJ_TLIST || req('./trade-list.js'), g0 = String(d.code || '');
     if (PS && PS.RECX && TL0 && TL0.REC && !PS.RECX[g0] && TL0.REC[g0]) PS.RECX[g0] = TL0.REC[g0];
@@ -211,8 +218,14 @@
       if (JS && JS.jeonse) { value.jeonse = JS.jeonse; value.jeonseAt = JS.at; }
       if (JS && JS.rent) { const Rn = JS.rent, dD = v => `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}.${String(v).slice(6, 8)}`, per3 = `${dD(Rn.from3)}~${dD(Rn.to).slice(5)} 계약`, cnt = x => `${x.n}건${x.n ? `(신규 ${x.nNew}·갱신 ${x.nRenew})` : ''}`;
         value.rent = Rn;
+        const RJ = Rn.rep && Rn.rep.j && Rn.rep.j.v != null ? Rn.rep.j : null, RW = Rn.rep && Rn.rep.w && Rn.rep.w.v != null ? Rn.rep.w : null;
+        const repJ = RJ ? `${dj.apt} ${u[3]} 전세 ${RJ.label}(${RJ.period}) 신규 계약 ${RJ.n}건 가운데값 ${won(RJ.v)}${RJ.why ? `(${RJ.why})` : ''}${RJ.ref && RJ.ref.v != null ? ` · 갱신 포함 ${RJ.ref.n}건 ${won(RJ.ref.v)}(참고)` : ''}` : '';
+        const repW = RW ? `${dj.apt} ${u[3]} 월세 ${RW.label}(${RW.period}) 신규 계약 ${RW.n}건 가운데값${RW.dep != null ? ` 보증금 ${won(RW.dep)}` : ''} · 월 ${won(RW.v)}${RW.why ? `(${RW.why})` : ''}` : '';
+        if (RJ) value.jeonse_new = RJ.v;
         value.jeonseHead = `${dj.apt} ${u[3]} 전세 최근 3개월(${per3}) ${cnt(Rn.j3)}${Rn.j3.n ? ` 가운데값 ${won(Rn.j3.med)}` : ''} · 최근 1년 ${Rn.j12.n}건${Rn.j12.n ? ` 가운데값 ${won(Rn.j12.med)}` : ''}${Rn.lastJ ? ` · 마지막 전세 계약 ${dD(Rn.lastJ.date)} ${won(Rn.lastJ.dep)}${Rn.lastJ.renew ? `(${Rn.lastJ.renew})` : ''}` : ''}`;
         value.wolseHead = `${dj.apt} ${u[3]} 월세 최근 3개월(${per3}) ${cnt(Rn.w3)}${Rn.w3.n ? ` 가운데값 보증금 ${won(Rn.w3.med)} · 월 ${won(Rn.w3.mon)}` : ''} · 최근 1년 ${Rn.w12.n}건${Rn.w12.n ? ` 가운데값 보증금 ${won(Rn.w12.med)} · 월 ${won(Rn.w12.mon)}` : ''}${Rn.lastW ? ` · 마지막 월세 계약 ${dD(Rn.lastW.date)} 보증금 ${won(Rn.lastW.dep)} · 월 ${won(Rn.lastW.mon)}` : ''}`;
+        if (repJ) value.jeonseHead = `${repJ} · 마지막 전세 계약 ${Rn.lastJ ? `${dD(Rn.lastJ.date)} ${won(Rn.lastJ.dep)}${Rn.lastJ.renew ? `(${Rn.lastJ.renew})` : ''}` : '없음'}`;
+        if (repW) value.wolseHead = `${repW}${Rn.lastW ? ` · 마지막 월세 계약 ${dD(Rn.lastW.date)} 보증금 ${won(Rn.lastW.dep)} · 월 ${won(Rn.lastW.mon)}` : ''}`;
         value.use = '답 첫 문장: 매매를 물으면 head, 전세를 물으면 jeonseHead, 월세를 물으면 wolseHead 그대로(물은 거래 종류의 건수만 — 매매 건수를 전세 건수로 말하지 않기). value.redev 가 있으면 그 안내를 한 줄 그대로'; }
       /* 재건축 추진 단지 안내(내 집·지도와 같은 함수 redev-note.js — 은마처럼 이주를 앞둔 단지는 새 전월세 계약이 거의 없음) */
       try { const RN = root.JDJ_REDEV_NOTE || req('./redev-note.js') || (E.redevNote ? await E.redevNote() : null), ZJ = RN && E.loadAux ? await Promise.resolve(E.loadAux('redev/zones')).catch(() => null) : null;
