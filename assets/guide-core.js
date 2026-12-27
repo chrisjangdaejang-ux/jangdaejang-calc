@@ -234,14 +234,16 @@
       src: '서울시 내 손안에 서울 「2호선 역명 따라 만나는 옛이야기」 — 성수역 "인근에 성수동이 있어서 역명으로 정하였다" · 행정안전부 법정동(assets/bjd.json) 성동구 성수동1가·성수동2가(확인 2026-12-27)' },
     { w: ['건대입구', '건대입구역', '건대'], map: 1, o: [{ code: '11215', dongs: ['화양동'] }],
       src: '서울시 내 손안에 서울 「2호선 역명 따라 만나는 옛이야기」 — 건대입구역 "광진구 화양동에 소재"(확인 2026-12-27)' }];
+  const PLACE_CTX = /^\s*(?:역)?\s*(?:에\s*있는\s*|에서\s*(?:가까운|걸어서)\s*|쪽\s*)?(?:근처|주변|인근|부근|일대|쪽|상권|동네|역세권|아파트|오피스텔|빌라|상가|원룸|투룸|전세|월세|매매|시세|집값|땅|토지|건물)/;
   /** 글 안의 생활권 이름 → { w, opts:[{code, dongs}], wide, src } 또는 null */
   function placeOf(text) {
     const raw = String(text || '');
     for (const P of PLACE_ALIAS) for (const w of P.w) {
-      if (P.map) continue;                       // 지도 찾기 칸 전용 이름(아래 placeMap)
       let i = raw.indexOf(w);
       while (i >= 0) {
         const pre = raw.slice(0, i), post = raw.slice(i + w.length);
+        /* 지도 검색용 생활권 이름(서면·강남역·홍대·성수·건대입구)은 글에서는 장소 문맥일 때만(메인 12/27 — '서면으로 계약' 같은 다른 뜻 오인 방지): 바로 뒤가 근처·주변·상권·동네·쪽·일대·역세권 또는 부동산 낱말 */
+        if (P.map && !PLACE_CTX.test(post)) { i = raw.indexOf(w, i + 1); continue; }
         if (!/[가-힣A-Za-z0-9]$/.test(pre) || /(광주|성남|분당|수원|용인|하남|송파|인천|화성|서구|서해구)$/.test(pre.replace(/\s/g, ''))) { if (!(P.no && P.no.test(post))) return { w, opts: P.o, wide: P.wide || '', src: P.src, old: !!P.old }; }
         i = raw.indexOf(w, i + 1);
       }
