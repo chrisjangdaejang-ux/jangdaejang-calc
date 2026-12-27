@@ -190,10 +190,12 @@
     const M = new Map((facts || []).map(f => [S(f.id), f])), bad = []; let n = 0;
     /* F번호가 아닌 중괄호(6회차 s063-1 '{{해당 결과에 facts 번호가 없어 직접 표기: 5.3%}}'가 화면에 그대로): ':' 뒤 값만 남김(그 숫자는 뒤 숫자 확인을 그대로 거침), 값이 없으면 못 찾은 자리표시로 */
     text = S(text).replace(/\{\{(?!\s*F\d+(?:\.(?:v|s|t))?\s*\}\})([^{}]{0,200})\}\}/g, (m, inner) => { const k = inner.lastIndexOf(':'), val = k >= 0 ? inner.slice(k + 1).trim() : ''; return val && /\d/.test(val) ? val : '{{F0}}'; });
-    const sub = S(text).replace(/\{\{\s*(F\d+)(?:\.(v|s|t))?\s*\}\}/g, (m, id, part) => {
+    const sub = S(text).replace(/\{\{\s*(F\d+)(?:\.(v|s|t))?\s*\}\}/g, (m, id, part, at, all) => {
       const f = M.get(id); if (!f) { bad.push(m); return '\u0000'; }
       n++;
       if (part === 's') return f.s || ''; if (part === 't') return f.t;
+      /* 3.3㎡당 묶음은 값 앞에 기준을 붙임(8회차 l133-1 — '같은 기준 가운데값인 1,184만 원(최근 3개월…)'이 거래가 가운데값 1억 9,952만 원과 같은 기간 대표값 두 개로 읽힘): 바로 앞에 3.3㎡당을 이미 썼으면 그대로 */
+      const bs = S(f.basis); if (/3\.3㎡당/.test(bs) && !/(3\.3\s*㎡\s*당|평당|㎡당)[^.!?,\n]{0,14}$/.test(S(all).slice(Math.max(0, at - 24), at)) && !/3\.3㎡당/.test(S(f.v))) return bs + ' ' + ((f.s && part !== 'v' ? `${f.v}(${f.s})` : f.v)) + ((/([건원%호평개월년])$/.exec(S(f.v)) || [])[1] ? '\u0003' + /([건원%호평개월년])$/.exec(S(f.v))[1] + '\u0004' : '');
       /* 값 뒤 단위를 AI 가 한 번 더 붙인 것('{{F1}}건' → '0건(…)건' — P0 qa0408 p0_facts3): 겉 묶음 다음 같은 단위 한 글자는 지움 */
       const u = /([건원%호평개월년])$/.exec(S(f.v)); return (f.s && part !== 'v' ? `${f.v}(${f.s})` : f.v) + (u ? '\u0003' + u[1] + '\u0004' : '');
     }).replace(/\u0003([원건])\u0004(\*\*)?(가|는|를|와|로|라|예요|였)(?=[\s,.!?요어고다]|$)/g, (m, u, b, j) => (b || '') + ({ 가: '이', 는: '은', 를: '을', 와: '과', 로: '으로', 라: '이라', 예요: '이에요', 였: '이었' })[j]).replace(/\u0003(.)\u0004(?:\1(?![수물씩]))?/g, '')
