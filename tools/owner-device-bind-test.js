@@ -196,7 +196,7 @@ const sha32 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest(
     return { shows, posts };
   };
   let w = await runSW({ t: 'dy', mid: 'daily-20261223-v1', msha: 'c'.repeat(64), day: '2026-12-23', ti: '내 비서', bd: '내년 1월 전국 1만 426가구 입주 예정' });
-  check('⑥ 공용 원고(dy)도 띄운 뒤 받음 확인(기기 번호만 — 서버 마지막 도착 날짜)', w.shows.length === 1 && w.posts.length === 1 && w.posts[0].action === 'pushAck' && w.posts[0].t === 'dy' && w.posts[0].id === INEW && !w.posts[0].mid, w);
+  check('⑥ 공용 원고(dy)도 띄운 뒤 받음 확인(기기 번호 + 원고 id·해시 — 12/27 ChatGPT #866 반례 ③: 같은 날 다른 원고 ACK 가 섞이지 않게, 본문 없음)', w.shows.length === 1 && w.posts.length === 1 && w.posts[0].action === 'pushAck' && w.posts[0].t === 'dy' && w.posts[0].id === INEW && w.posts[0].mid === 'daily-20261223-v1' && w.posts[0].msha === 'c'.repeat(64) && !('bd' in w.posts[0]), w);
   w = await runSW({ t: 'om', mid: MID, msha: MSHA, day: '2026-12-23', ti: 'a', bd: '오늘 소식' }, { omsend: ['2026-12-23', MID, MSHA] });
   check('⑥ 같은 원고를 다시 받으면(08:20 다시 보냄) 소리 없이 같은 자리(renotify:false) · 수신 확인은 보냄', w.shows.length === 1 && w.shows[0].renotify === false && w.shows[0].tag === 'jdj-asst' && w.posts.some(p => p.t === 'om' && p.id === INEW), w);
   w = await runSW({ t: 'om', mid: MID, msha: MSHA, day: '2026-12-23', ti: 'a', bd: '오늘 소식' }, {});

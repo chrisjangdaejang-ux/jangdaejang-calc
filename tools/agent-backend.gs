@@ -15430,8 +15430,8 @@ function pushAck(b) {
   const P = PropertiesService.getScriptProperties(), now = Date.now();
   try { sh.getRange(i + 2, 6).setValue(ymd(new Date())); } catch (e) {}   // 마지막 도착(기기가 실제로 받은 날)
   if (b.t === 'rx') return pushRxSave(P, id, b.k, now, b);
-  if (b.t === 'clk') { try { return pushCntSave(P, String(b.k || ''), 'ck', id, now); } catch (e) { return { ok: true, saved: false }; } }   // 12/27 대표 '누른 수' — 서비스 워커가 알림을 누를 때 종류(om·dy·omt)·기기 번호만
-  if (b.t === 'dy') { try { return pushCntSave(P, 'dy', 'sh', id, now); } catch (e) { return { ok: true, saved: false }; } }   // 12/27 공용 원고(dy)를 휴대폰이 실제로 띄움 — 예전엔 마지막 도착 날짜만 남아 하루 '받은 수'를 셀 수 없었음   // v206 서비스 워커 '도착' 신호(띄우기 전) — 수신 확인(ack)으로 치지 않음
+  if (b.t === 'clk') { try { return pushCntSave(P, String(b.k || ''), 'ck', id, rows[i], b, now); } catch (e) { return { ok: true, saved: false }; } }   // 12/27 대표 '누른 수' — 서비스 워커가 알림을 누를 때 종류(om·dy·omt)·기기 번호만
+  if (b.t === 'dy') { try { return pushCntSave(P, 'dy', 'sh', id, rows[i], b, now); } catch (e) { return { ok: true, saved: false }; } }   // 12/27 공용 원고(dy)를 휴대폰이 실제로 띄움 — 예전엔 마지막 도착 날짜만 남아 하루 '받은 수'를 셀 수 없었음   // v206 서비스 워커 '도착' 신호(띄우기 전) — 수신 확인(ack)으로 치지 않음
   if (/^[A-Za-z]{1,24}$/.test(String(b.se || ''))) ownerSendNote(P, { mid: b.t === 'om' && OWNER_MID.test(String(b.mid || '')) ? String(b.mid) : 'device', result: 'showerr:' + id.slice(0, 6) + ':' + String(b.se) });   // v206 꾸민 알림 실패 → 기본 알림으로 띄움
   if (b.t === 'omt') { const st = omTestGet(P), q = omTestAckPlan(st, b, id, now); if (!q) return { ok: true, saved: false }; P.setProperty('OM_TEST', JSON.stringify(q)); return { ok: true, saved: true, bound: !!q.ackOk }; }   // v204 기기마다 시험 알림 수신(앞 6자) · v234 요청·기기 묶음
   const ledger = ownerTestLedger(P) || [], p = pushAckPlan(ledger, b, now);
@@ -15439,7 +15439,7 @@ function pushAck(b) {
   p.x.recv = p.x.recv || now; p.x.recvBy = (Array.isArray(p.x.recvBy) ? p.x.recvBy : []).concat([p.id6]).slice(0, 5);
   P.setProperty('PUSH_TEST_LEDGER', JSON.stringify(ledger.slice(-60)));
   ownerSendNote(P, { mid: p.x.mid, result: 'recv:' + p.id6 });
-  try { pushCntSave(P, 'om', 'sh', id, now); } catch (e) {}   // 세기가 실패해도 수신 확인은 그대로
+  try { pushCntSave(P, 'om', 'sh', id, rows[i], { mid: p.x.mid, msha: p.x.msha }, now); } catch (e) {}   // 세기가 실패해도 수신 확인은 그대로
   ownerStaleSweep(P, id);   // v204 다른 대표 기기가 받았는데 2번 연속 못 받은 대표 줄은 대표 표시를 뗌
   return { ok: true, saved: true };
 }
@@ -15513,50 +15513,105 @@ function pushOmResent(b) {
   return { ok: true };
 }
 /** v185 알림 신청 줄 진단(PUSH_TOKEN, 읽기 전용): 번호 앞 6자·호스트·아침·만든날·마지막 도착·마지막 열림·대표·공개 키 여부만 */
-/* ===== 12/27 대표 결정(13:50 KST '보낸 수·받은 수·누른 수' · 집 안드로이드폰 시험 수신기) =====
-   PUSH_DAY_CNT = 오늘(KST) 하루치만 {day, om:{sh:[], ck:[]}, dy:{...}, omt:{...}} — 기기 번호 앞 6자 목록(같은 기기 한 번), 종류·칸마다 250대까지(넘으면 +more 숫자만).
-   속성 하나(9KB 안)에 하루치만 두고 날짜가 바뀌면 새로 시작. 본문·주소·개인정보 없음. 발송 길(누구에게 보내나)은 바꾸지 않음 — 세기만 함 */
-const PUSH_PROBE_ID6 = [];   // 시험 수신기(대표 집 안드로이드폰 등 — 일반 고객과 같은 공용 원고 길로 받음, 대표 기기 아님) 기기 번호 앞 6자. 등록 뒤 한 줄 PR 로 채움
-function pushCntPlan(st, day, kind, slot, id6) {
-  const o = st && typeof st === 'object' && !Array.isArray(st) && st.day === day ? st : { day: day };
-  if (['om', 'dy', 'omt'].indexOf(kind) < 0 || ['sh', 'ck'].indexOf(slot) < 0 || !/^[a-f0-9]{6}$/.test(String(id6))) return { st: o, added: false };
-  const g = o[kind] && typeof o[kind] === 'object' && !Array.isArray(o[kind]) ? o[kind] : (o[kind] = {});
-  const a = Array.isArray(g[slot]) ? g[slot] : (g[slot] = []);
-  if (a.indexOf(id6) >= 0) return { st: o, added: false };
-  if (a.length >= 250) { g[slot + 'More'] = (Math.floor(+g[slot + 'More']) || 0) + 1; return { st: o, added: true }; }
-  a.push(id6); return { st: o, added: true };
+/* ===== 12/27 대표 결정(13:50 KST '보낸 수·받은 수·누른 수' · 집 안드로이드폰 시험 수신기) — v2(ChatGPT #866 8112999104 반례 ①②③ 수정) =====
+   칸(kind·slot)마다 속성 하나: PUSH_CNT_<dy|om|omt>_<sh|ck> = {day, ref, ids, full}. ids = 기기 번호 앞 10자를 이어 붙인 글(쉼표 없음), 800대까지(8,000자 + 머리 → 9KB 안).
+   ref = 서버가 정한 '지금 원고'(공용: 오늘 마지막 접수된 daily id·해시 · 대표: owner id·해시 · 시험: omt 요청 번호). 휴대폰이 알린 원고가 ref 와 다르면 세지 않음(늦은·이전 원고 ACK 혼입 금지).
+   중복: 같은 기기는 한 번(800대 넘어도 늘리지 않고 full 표시 → '불완전'). 보낸 대상이 아닌 기기(아침 끔·키 없음·대표 줄·omt 다른 기기)는 세지 않음.
+   예전 판 휴대폰(원고 id 없이 알림)·저장 실패는 PUSH_CNT_BAD 로 세고 그날 숫자를 '불완전'으로 표시 — 수치 0 이나 정상으로 보이지 않게. 발송 길은 바꾸지 않음(세기만) */
+const PUSH_PROBE_IDS = [];   // 시험 수신기(대표 집 안드로이드폰 등 — 일반 고객과 같은 공용 원고 길로 받음, 대표 기기 아님) 기기 번호 앞 6자 이상. 등록 뒤 한 줄 PR 로 채움
+const PUSH_CNT_CAP = 800, PUSH_CNT_W = 10;
+function pushCntKey(kind, slot) { return 'PUSH_CNT_' + kind + '_' + slot; }
+function pushCntHas(st, id10) { if (!st || typeof st.ids !== 'string') return false; for (let i = 0; i < st.ids.length; i += PUSH_CNT_W) if (st.ids.substr(i, PUSH_CNT_W) === id10) return true; return false; }
+function pushCntN(st) { return st && typeof st.ids === 'string' ? Math.floor(st.ids.length / PUSH_CNT_W) : 0; }
+function pushCntPlan(st, day, ref, id10) {
+  if (!ref || !/^[a-f0-9]{10}$/.test(String(id10))) return { st: st, added: false, why: 'bad' };
+  const same = st && typeof st === 'object' && st.day === day && st.ref === ref && typeof st.ids === 'string' && st.ids.length % PUSH_CNT_W === 0 && /^[a-f0-9]*$/.test(st.ids);
+  const o = same ? st : { day: day, ref: ref, ids: '', full: 0 };
+  if (pushCntHas(o, id10)) return { st: o, added: false, why: 'dup', write: !same };
+  if (pushCntN(o) >= PUSH_CNT_CAP) { const ch = !o.full; o.full = 1; return { st: o, added: false, why: 'full', write: ch || !same }; }
+  o.ids += id10; return { st: o, added: true, write: true };
 }
-function pushCntGet(P) { try { const j = JSON.parse(P.getProperty('PUSH_DAY_CNT') || 'null'); return j && typeof j === 'object' && !Array.isArray(j) ? j : null; } catch (e) { return null; } }
-function pushCntSave(P, kind, slot, id, now) {
+function pushCntGet(P, kind, slot) { try { const j = JSON.parse(P.getProperty(pushCntKey(kind, slot)) || 'null'); return j && typeof j === 'object' && !Array.isArray(j) ? j : null; } catch (e) { return null; } }
+function pushCntBad(P, day, why) {
+  try { let j = null; try { j = JSON.parse(P.getProperty('PUSH_CNT_BAD') || 'null'); } catch (e) { j = null; } if (!j || j.day !== day) j = { day: day };
+    const k = String(why).replace(/[^a-z_]/g, '').slice(0, 12) || 'x'; j[k] = Math.min(99999, (Math.floor(+j[k]) || 0) + 1); P.setProperty('PUSH_CNT_BAD', JSON.stringify(j)); } catch (e) {}
+}
+/** 지금 세는 원고(ref)와 이 기기가 그 원고를 받을 대상이었는지 — 아니면 '' */
+function pushCntRef(P, kind, row, id, b, day) {
+  if (kind === 'dy') {
+    const cur = pushDailyLedgerGet(P).filter(x => x && x.day === day && x.status === 'accepted').pop();
+    if (!cur || !row || Number(row[2]) !== 1 || !String(row[7] || '') || Number(row[8]) === 1) return '';
+    return String(b.mid || '') === cur.mid && (b.msha === undefined || String(b.msha) === cur.msha) ? cur.mid + ':' + cur.msha : '';
+  }
+  if (kind === 'om') {
+    const L = ownerTestLedger(P); if (!Array.isArray(L)) return '';
+    const cur = L.filter(x => x && x.day === day && x.status === 'accepted' && OWNER_MID.test(String(x.mid || ''))).pop();
+    if (!cur || String(b.mid || '') !== cur.mid || (b.msha !== undefined && String(b.msha) !== cur.msha)) return '';
+    if (Array.isArray(cur.to) && cur.to.length ? cur.to.indexOf(String(id).slice(0, 6)) < 0 : !row || Number(row[8]) !== 1) return '';
+    return cur.mid + ':' + cur.msha;
+  }
+  if (kind === 'omt') { const st = omTestGet(P); return st.req && st.toId && st.toId === id && new Date(+st.req + 9 * 3600000).toISOString().slice(0, 10) === day ? 'omt:' + st.req : ''; }
+  return '';
+}
+function pushCntSave(P, kind, slot, id, row, b, now) {
+  const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+  if (['dy', 'om', 'omt'].indexOf(kind) < 0 || ['sh', 'ck'].indexOf(slot) < 0) return { ok: true, saved: false, why: 'kind' };
   try {
-    const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
-    withLock(() => { const p = pushCntPlan(pushCntGet(P), day, kind, slot, String(id).slice(0, 6)); if (p.added) P.setProperty('PUSH_DAY_CNT', JSON.stringify(p.st)); });   // 수백 대가 한꺼번에 알려도 덮어써 지워지지 않게 잠금 안에서
-    return { ok: true, saved: true };
-  } catch (e) { return { ok: true, saved: false }; }
+    if (kind === 'dy' && !b.mid) { pushCntBad(P, day, 'legacy'); return { ok: true, saved: false, why: 'legacy' }; }   // 예전 판 서비스 워커(원고 id 없음) — 어느 원고인지 몰라 세지 않고 '불완전'
+    const ref = pushCntRef(P, kind, row, id, b || {}, day);
+    if (!ref) return { ok: true, saved: false, why: 'not_target' };
+    let r = null;
+    withLock(() => { r = pushCntPlan(pushCntGet(P, kind, slot), day, ref, String(id).slice(0, PUSH_CNT_W)); if (r.write) P.setProperty(pushCntKey(kind, slot), JSON.stringify(r.st)); });   // 수백 대가 한꺼번에 알려도 덮어써 지워지지 않게 잠금 안에서
+    return { ok: true, saved: !!(r && r.added), why: r ? r.why || '' : '' };
+  } catch (e) { pushCntBad(P, day, 'err'); return { ok: true, saved: false, why: 'err' }; }
 }
-/** 오늘 숫자: 보냄(n)·푸시 서비스 접수(okN)·휴대폰 표시(sh)·누름(ck) + 받은 비율 · 시험 수신기 받음/누름 */
-function pushDayStatsPlan(cnt, dyLedger, omLedger, day, probes) {
-  const c = cnt && cnt.day === day ? cnt : {}, num = (g, k) => (g && Array.isArray(g[k]) ? g[k].length : 0) + (g ? Math.floor(+g[k + 'More']) || 0 : 0);
-  const last = (L, pre) => (Array.isArray(L) ? L : []).filter(x => x && x.day === day && String(x.mid || '').indexOf(pre) === 0 && (x.status === 'accepted' || x.status === 'failed' || x.status === 'unknown')).pop() || null;
-  const one = (kind, row) => { const g = c[kind], n = row ? Math.floor(+row.n) || 0 : 0, okN = row ? Math.floor(+row.okN) || 0 : 0, sh = num(g, 'sh'), ck = num(g, 'ck');
-    return { mid: row ? String(row.mid) : '', n: n, okN: okN, sh: sh, ck: ck, rate: okN ? Math.round(sh * 100 / okN) : null }; };
-  const dy = one('dy', last(dyLedger, 'daily-')), om = one('om', last(omLedger, 'owner-'));
-  const has = (kind, slot, x) => !!(c[kind] && Array.isArray(c[kind][slot]) && c[kind][slot].indexOf(x) >= 0);
-  const pr = (Array.isArray(probes) ? probes : []).filter(x => /^[a-f0-9]{6}$/.test(x)).map(x => ({ id6: x, sh: has('dy', 'sh', x) ? 1 : 0, ck: has('dy', 'ck', x) ? 1 : 0 }));
-  /* 경보: 공용 원고를 5대 이상 접수시켰는데 표시 비율 60% 아래, 또는 시험 수신기가 오늘 공용 원고를 못 받음(보낸 날만) */
+/** 오늘 숫자(순수 계산): c = {dy_sh, dy_ck, om_sh, om_ck, omt_ck, bad} · 보냄(n)·푸시 접수(okN)·휴대폰 표시(sh)·누름(ck)·받은 비율 · 완전/불완전 · 시험 수신기 · 경보 */
+function pushDayStatsPlan(c, dyLedger, omLedger, day, now, probes, rows) {
+  c = c || {};
+  const bad = c.bad && c.bad.day === day ? c.bad : null;
+  const cnt = (st, ref) => st && st.day === day && st.ref === ref ? { n: pushCntN(st), full: !!st.full } : { n: 0, full: false };
+  const one = (kind, L, pre) => {
+    const rowsT = (Array.isArray(L) ? L : []).filter(x => x && x.day === day && String(x.mid || '').indexOf(pre) === 0);
+    const cur = rowsT.filter(x => x.status === 'accepted').pop() || rowsT.filter(x => x.status === 'failed' || x.status === 'unknown' || x.status === 'claimed').pop() || null;
+    if (!cur) return { mid: '', state: 'none', n: 0, okN: 0, sh: 0, ck: 0, rate: null, why: [] };
+    const ref = cur.mid + ':' + cur.msha, s = cnt(c[kind + '_sh'], ref), k = cnt(c[kind + '_ck'], ref);
+    const n = Math.floor(+cur.n) || 0, okN = Math.floor(+cur.okN) || 0, why = [];
+    if (cur.status !== 'accepted') why.push('send_' + cur.status);
+    if (s.full || k.full) why.push('cap');
+    if (s.n > okN) why.push('sh_gt_okN');
+    if (kind === 'dy' && bad && bad.legacy) why.push('legacy');
+    if (bad && bad.err) why.push('save_err');
+    return { mid: cur.mid, at: +cur.at || 0, state: why.length ? 'incomplete' : 'ok', n: n, okN: okN, sh: s.n, ck: k.n, rate: !why.length && okN ? Math.round(s.n * 100 / okN) : null, why: why };
+  };
+  const dy = one('dy', dyLedger, 'daily-'), om = one('om', omLedger, 'owner-');
+  const dyRef = dy.mid ? (dyLedger || []).filter(x => x && x.mid === dy.mid && x.day === day).pop() : null;
+  const R = Array.isArray(rows) ? rows : [];
+  const pr = (Array.isArray(probes) ? probes : []).filter(x => /^[a-f0-9]{6,32}$/.test(x)).map(x => {
+    const r = R.find(y => String(y[0] || '').slice(1).indexOf(x) === 0);
+    if (!r) return { id6: x.slice(0, 6), state: 'unregistered', sh: 0, ck: 0 };
+    const id10 = String(r[0]).slice(1, 1 + PUSH_CNT_W), ref = dyRef ? dyRef.mid + ':' + dyRef.msha : '';
+    const st = c.dy_sh && c.dy_sh.day === day && c.dy_sh.ref === ref ? c.dy_sh : null, ck = c.dy_ck && c.dy_ck.day === day && c.dy_ck.ref === ref ? c.dy_ck : null;
+    const target = Number(r[2]) === 1 && !!String(r[7] || '') && Number(r[8]) !== 1;
+    return { id6: x.slice(0, 6), state: !target ? 'not_target' : dy.state === 'none' ? 'no_send' : 'target', sh: pushCntHas(st, id10) ? 1 : 0, ck: pushCntHas(ck, id10) ? 1 : 0 };
+  });
+  /* 경보: (가) 숫자가 완전한데 접수 5대 이상·표시 60% 미만 (나) 공용 원고 접수 30분 뒤에도 시험 수신기(대상인 기기) 미표시 (다) 보낸 날 숫자 불완전 (라) 시험 수신기 미등록·대상 아님 */
   const warn = [];
-  if (dy.okN >= 5 && dy.rate !== null && dy.rate < 60) warn.push('dy_rate_low');
-  if (dy.okN > 0 && pr.some(x => !x.sh)) warn.push('probe_miss');
+  if (dy.state === 'ok' && dy.okN >= 5 && dy.rate !== null && dy.rate < 60) warn.push('dy_rate_low');
+  if (dy.okN > 0 && now - (dy.at || 0) >= 30 * 60000 && pr.some(x => x.state === 'target' && !x.sh)) warn.push('probe_miss');
+  if (dy.state === 'incomplete' || om.state === 'incomplete') warn.push('cnt_incomplete');
+  if (pr.some(x => x.state === 'unregistered' || x.state === 'not_target')) warn.push('probe_setup');
   return { day: day, dy: dy, om: om, probe: pr, warn: warn };
 }
-function pushDayStats(P, now) {
-  const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
-  return pushDayStatsPlan(pushCntGet(P), pushDailyLedgerGet(P), ownerTestLedger(P) || [], day, PUSH_PROBE_ID6);
+function pushDayStats(P, now, rows) {
+  const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10), c = {};
+  [['dy', 'sh'], ['dy', 'ck'], ['om', 'sh'], ['om', 'ck'], ['omt', 'ck']].forEach(k => { c[k[0] + '_' + k[1]] = pushCntGet(P, k[0], k[1]); });
+  try { c.bad = JSON.parse(P.getProperty('PUSH_CNT_BAD') || 'null'); } catch (e) { c.bad = { day: day, err: 1 }; }
+  return pushDayStatsPlan(c, pushDailyLedgerGet(P), ownerTestLedger(P) || [], day, now, PUSH_PROBE_IDS, rows);
 }
 function pushDiag() {
   const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : [], d = v => v instanceof Date ? ymd(v) : String(v || '').slice(0, 10), P = PropertiesService.getScriptProperties();
-  let cnt = null; try { cnt = pushDayStats(P, Date.now()); } catch (e) { cnt = null; }   // 12/27 오늘 보냄·받음·누름
-  return { ok: true, rx: pushRxGet(P), dg: pushDgGet(P), cnt: cnt, n: rows.length, rows: rows.slice(0, 40).map(r => ({ id6: String(r[0] || '').slice(1, 7), probe: PUSH_PROBE_ID6.indexOf(String(r[0] || '').slice(1, 7)) >= 0 ? 1 : 0, host: (/^'?https:\/\/([^/]+)/.exec(String(r[1] || '')) || [])[1] || '', m: Number(r[2]) === 1 ? 1 : 0, made: d(r[4]), arrive: d(r[5]), open: d(r[6]), own: Number(r[8]) === 1 ? 1 : 0, key: String(r[7] || '') ? 1 : 0 })) };
+  let cnt = null; try { cnt = pushDayStats(P, Date.now(), rows); } catch (e) { cnt = { err: 1 }; }   // 읽기 실패는 '없음'이 아니라 오류 표시   // 12/27 오늘 보냄·받음·누름
+  return { ok: true, rx: pushRxGet(P), dg: pushDgGet(P), cnt: cnt, n: rows.length, rows: rows.slice(0, 40).map(r => ({ id6: String(r[0] || '').slice(1, 7), probe: PUSH_PROBE_IDS.some(x => String(r[0] || '').slice(1).indexOf(x) === 0) ? 1 : 0, host: (/^'?https:\/\/([^/]+)/.exec(String(r[1] || '')) || [])[1] || '', m: Number(r[2]) === 1 ? 1 : 0, made: d(r[4]), arrive: d(r[5]), open: d(r[6]), own: Number(r[8]) === 1 ? 1 : 0, key: String(r[7] || '') ? 1 : 0 })) };
 }
 function pushTestNote(b) {
   /* v196 검증 관문 통과 기록(gate:ok — 메일 없음): Cloudflare 08:00 은 이 원고의 마지막 관문 기록이 보류일 때만 막음(06:35 실패 → 07:45 통과면 보냄) */
