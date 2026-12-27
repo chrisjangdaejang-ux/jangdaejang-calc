@@ -734,7 +734,10 @@
         won += +r.won || 0; tier = r.tier || tier; model = r.model || model; st.live = true; st.why = '';
         if (r.step === 'final') {
           if (REF) { const NR = numRefs(r.text, results); r.text = NR.text; if (NR.bad.length) lat.refBad = NR.bad.slice(0, 6); lat.refN = NR.n; }
-          if (AF && /\{\{\s*F\d+/.test(String(r.text || ''))) { const FF = AF.fill(r.text, FACTS); r.text = FF.text; lat.factN = FF.n; if (FF.bad.length) lat.factBad = FF.bad.slice(0, 6); }
+          if (AF && /\{\{\s*F\d+/.test(String(r.text || ''))) { const raw0 = String(r.text || ''), FF = AF.fill(raw0, FACTS); lat.factN = FF.n; if (FF.bad.length) lat.factBad = FF.bad.slice(0, 6);
+            /* facts 에 없는 번호를 쓴 답(사실표가 없는 결과에 {{F7}}) → 한 번 다시 쓰게(그 숫자는 도구 값 그대로) — 그래도 남으면 그 문장만 뺌 */
+            if (FF.bad.length && !fixed && round <= ROUNDS) { fixed = 1; if (sv) sv.reset(); fix = { prev: raw0.replace(/\{\{\s*(F\d+)[^}]*\}\}/g, (m, id) => (FACTS.some(f => f.id === id) ? m : '[없는 자리표시]')).slice(0, 3000), bad: [] }; continue; }
+            r.text = FF.text; }
           const G = numGuard(r.text, srcs.concat(userTexts), userTexts);
           const raw = String(r.text || ''), lead0 = raw.replace(/^[\s*#>-]+/, '').slice(0, 24);
           /* 첫 문장(답의 핵심)이 빠지면 남은 글이 '다만 …'으로 시작해 질문에 답하지 못함 → 한 번 다시 쓰게(실제 AI 대량 시험 12/10 — M0157·M1081·M1681·M2029·M2917) */

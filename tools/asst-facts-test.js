@@ -31,5 +31,19 @@ const AREA = { ok: true, value: { head: '서구 · 빌라 기간별', rows: ['r'
   t(sent && Array.isArray(sent.facts) && sent.facts[0].id === 'F1' && /자리표시/.test(sent.facts_use || ''), 'AI 에 보내는 도구 결과 맨 앞에 facts·사용법', sent && Object.keys(sent));
   const body = out && out.msgs && out.msgs[0].hy.t;
   t(/7,500만 원\(2026\.08\.24~2026\.11\.23 계약 · 10건\)이에요/.test(body || '') && !/\{\{/.test(body || ''), '최종 답: 자리표시가 묶음 값으로 채워지고 숫자 검사도 통과', body);
+  /* ④ facts 에 없는 번호 → 한 번 다시 쓰게(fix) — 다시 쓴 답을 보여 줌 */
+  { let n = 0, fixSeen = null;
+    const gw2 = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => { if (b.action === 'llmStatus') return { ok: true, live: true };
+      n++; if (b.fix) fixSeen = b.fix;
+      if (n === 1) return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'tool', items: [{ role: 'user', content: 'u' }], calls: [{ call_id: 'c1', name: 'area_trades', arguments: JSON.stringify({ kind: 'villa', region: '광주 서구' }) }] };
+      if (n === 2) return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: '국토교통부 실거래 기준 가운데값은 {{F9}}이에요.' };
+      return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: '국토교통부 실거래 기준 가운데값은 {{F1}}이에요.' }; } });
+    const H2 = V2.create({ gw: gw2, E: { G }, TL }), o2 = await H2.handle('광주 서구 빌라 시세 어때?', null, { turns: [] });
+    t(fixSeen && /없는 자리표시/.test(fixSeen.prev) && /7,500만 원\(/.test(o2.msgs[0].hy.t), 'facts 에 없는 번호 → 한 번 다시 쓰게 → 채운 답', [fixSeen, o2.msgs[0].hy.t]); }
+  /* ⑤ 도구별 묶음: 순위 줄 · 거래량 */
+  { const NR = AF.factsOf('nonres_rank', { ok: true, value: { rows: ['1. 사하구 다대동 — 창고 — 대지 4,072.1㎡ — 72억 원 (대지 3.3㎡당 585만 원) — 2024.12.26 계약'], total: 14 }, asOf: '최근 2년 2024.12.01~2026.11.12 계약' });
+    t(NR.some(f => f.v === '72억 원' && f.s === '2024.12.26 계약') && NR.some(f => f.v === '585만 원' && /대지 3\.3㎡당/.test(f.basis)) && NR.some(f => f.v === '14건'), '순위 줄 묶음(거래가·대지 3.3㎡당·전체 건수)', NR);
+    const TV = AF.factsOf('trade_volume', { ok: true, value: { area: '수성구', kindKo: '아파트 매매', now: 881, yago: 1218, pct: -28, from: '202608', to: '202610' } });
+    t(TV[0].v === '881건' && /2026\.08\.01~2026\.10\.31 계약/.test(TV[0].s) && TV.some(f => f.v === '-28%'), '거래량 묶음', TV); }
   console.log(`asst-facts: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
