@@ -73,5 +73,6 @@ const AREA = { ok: true, value: { head: '서구 · 빌라 기간별', rows: ['r'
     t(pf.some(f => /이 매물/.test(f.t) && f.v === '1,322만 원') && pf.some(f => /3\.3㎡당 차이/.test(f.t) && f.v === '4,002만 원') && pf.some(f => /지역 대표값/.test(f.t) && f.v === '5억 4,500만 원' && /2026\.09\.13~2026\.12\.12 계약 · 191건/.test(f.s)), '매물 가격 판단 묶음(매물 3.3㎡당·차이·지역 대표값 — 6회차 s001)', pf); }
   { const ix = require('./fixtures/owner-seq/index.json'), G = require('../assets/guide-core.js'), sido = (ix.sido || []).map(x => ({ id: x.id, name: x.name, short: x.short }));
     t(!G.extract('계산동 아파트 전용 84㎡대 전세 신규 2억 8천 이하', { sgg: [], sido }).sido && G.extract('대전 아파트 30평대 전세', { sgg: [], sido }).sido === '대전광역시', "'84㎡대 전세'는 대전이 아님(6회차 qb04)"); }
+  t(AF.fill('양도차익은 **{{F5.v}}**예요. 세금은 **{{F5.v}}**로 봐요.', [{ id: 'F5', v: '7,400만 원', s: '' }]).text === '양도차익은 **7,400만 원**이에요. 세금은 **7,400만 원**으로 봐요.', '굵게 표시 뒤 조사(6회차 LOCAL qb17-5)');
   console.log(`asst-facts: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
