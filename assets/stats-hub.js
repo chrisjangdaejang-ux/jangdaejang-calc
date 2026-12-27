@@ -28,13 +28,58 @@
   }
 
   const S = { kind: 'all', topic: 'all', q: '', code: '', open: '', st: '' };
+  /* 11개 독립 부동산 유형(UI 계층 — 내부 catalog KINDS 7개는 그대로 유지하고 구분상가/통건물/공장·창고, 청약/분양권·입주권을 독립 분류) */
+  const UI_KINDS = [
+    ['all', '전체'], ['apt', '아파트'], ['villa', '빌라'], ['offi', '오피스텔'], ['house', '단독·다가구'],
+    ['shop', '구분상가'], ['bldg', '통건물'], ['factory', '공장·창고'], ['land', '토지'],
+    ['cy', '청약'], ['presale_deal', '분양권·입주권']
+  ];
+  const UI_KIND_NAME = k => (UI_KINDS.find(x => x[0] === k) || C.KINDS.find(x => x[0] === k) || [])[1] || '';
+  const SHOP_IDS = new Set(['comm', 'commlist', 'commmkt', 'food']);
+  const BLDG_IDS = new Set(['comm', 'commlist', 'commmkt', 'nonres', 'cci']);
+  const FAC_IDS = new Set(['factory', 'kicox']);
+  const CY_IDS = new Set(['cy', 'cyrate', 'cyscore', 'cysp', 'chungyak', 'bp', 'bunyang', 'uns']);
+  const PS_DEAL_IDS = new Set(['presaletr']);
+  function matchKind(it, k) {
+    if (!k || k === 'all') return true;
+    if (k === 'shop') return SHOP_IDS.has(it.id) || it.k.length >= 7;
+    if (k === 'bldg') return BLDG_IDS.has(it.id) || it.k.length >= 7;
+    if (k === 'factory') return FAC_IDS.has(it.id) || it.k.length >= 7;
+    if (k === 'cy') return CY_IDS.has(it.id) || it.k.length >= 7;
+    if (k === 'presale_deal') return PS_DEAL_IDS.has(it.id) || it.k.length >= 7;
+    return it.k.indexOf(k) >= 0;
+  }
+  function filterUI(list, o) {
+    o = o || {};
+    const base = C.filter(list, { kind: 'all', topic: o.topic, q: o.q });
+    return o.kind && o.kind !== 'all' ? base.filter(it => matchKind(it, o.kind)) : base;
+  }
+  function countsUI(list) {
+    const out = { all: list.length };
+    UI_KINDS.slice(1).forEach(([k]) => { out[k] = list.filter(it => matchKind(it, k)).length; });
+    return out;
+  }
+  /* 기능 ② 쉬운 보기 | 전문가 보기 (같은 데이터 응답, 표현 방식만 전환 · 기기 저장으로 탭 이동 시 유지) */
+  const VM_KEY = 'jdj_view_mode';
+  function getVMode() { try { return root.localStorage.getItem(VM_KEY) === 'expert' ? 'expert' : 'easy'; } catch (e) { return 'easy'; } }
+  function applyVMode(m) {
+    const v = m === 'expert' ? 'expert' : 'easy';
+    doc.documentElement.setAttribute('data-vmode', v);
+    try { root.localStorage.setItem(VM_KEY, v); } catch (e) {}
+    doc.querySelectorAll('[data-vmode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vmode === v)));
+    const hint = $('hubVmHint');
+    if (hint) hint.textContent = v === 'easy'
+      ? '쉬운 보기: 큰 글씨와 핵심 결론·0원 기준 비례 막대, 어려운 용어 1줄 풀이로 보여 드려요.'
+      : '전문가 보기: 상세 통계 표·기간 비교·신규/갱신/계약구분 미기재·중개/직거래 기준과 전체 출처를 함께 보여 드려요.';
+    try { root.dispatchEvent(new CustomEvent('jdj:vmode', { detail: v })); } catch (e) {}
+  }
   /* 하나의 통계 찾기 색인(assets/stats-index.js — 지도·첫 화면 찾기 칸과 같은 규칙): 통계 이름·쉬운 별칭·지역·역 이름을 함께 읽어요 */
   const IXM = root.JDJ_STATS_IX, IXE = IXM ? IXM.build(C) : null;
   let RDICT = null, FOUND = null;
   const F = {};   // 기준일 계산용 공개 파일
   let regions = [], geo = null, ITEMS = C.ITEMS, runID = 0;
   const qs = new URLSearchParams(root.location.search);
-  if (C.KINDS.some(k => k[0] === qs.get('hk'))) S.kind = qs.get('hk');
+  if (UI_KINDS.some(k => k[0] === qs.get('hk')) || C.KINDS.some(k => k[0] === qs.get('hk'))) S.kind = qs.get('hk');
   if (C.TOPICS.some(k => k[0] === qs.get('ht'))) S.topic = qs.get('ht');
   if (/^\d{5}$/.test(qs.get('code') || '')) S.code = qs.get('code');
   if (/^[가-힣A-Za-z0-9]{1,20}$/.test(qs.get('st') || '')) S.st = qs.get('st');
@@ -59,23 +104,30 @@
 
   /* ---------- 뼈대 ---------- */
   function skeleton(host) {
+    const vm = getVMode();
     host.innerHTML = '<section class="hub" aria-labelledby="hubTitle">'
-      + '<div class="hub-hd"><h2 id="hubTitle">집예보 통계 모음</h2><p id="hubIntro">집예보가 모은 부동산 통계를 종류와 주제로 한곳에서 찾아보세요. 숫자는 모두 공공 자료를 그대로 계산한 값이고, 항목마다 실제 자료가 있는 날짜를 함께 적었어요.</p></div>'
+      + '<div class="hub-toprow"><div class="hub-hd"><h2 id="hubTitle">집예보 통계 모음</h2><p id="hubIntro">집예보가 모은 부동산 통계를 종류와 주제로 한곳에서 찾아보세요. 숫자는 모두 공공 자료를 그대로 계산한 값이고, 항목마다 실제 자료가 있는 날짜를 함께 적었어요.</p></div>'
+      + '<div class="vmode-seg" role="group" aria-label="보기 방식 전환">'
+      + '<button type="button" data-vmode="easy" aria-pressed="' + String(vm === 'easy') + '">쉬운 보기</button>'
+      + '<button type="button" data-vmode="expert" aria-pressed="' + String(vm === 'expert') + '">전문가 보기</button></div></div>'
+      + '<p class="vmode-hint" id="hubVmHint"></p>'
       + '<div class="hub-find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="hubQ" type="search" maxlength="40" autocomplete="off" aria-label="통계 이름으로 찾기" enterkeyhint="search" placeholder="통계·지역으로 찾기 (예: 강남구 미세먼지, 청약 경쟁률)"></div>'
       + '<p class="hub-best" id="hubBest" hidden></p>'
       + '<div class="hub-reg"><label>시·도<select id="hubSd" disabled><option value="">불러오는 중</option></select></label><label>시·군·구<select id="hubGu" disabled><option value="">시·도 먼저</option></select></label>'
       + '<p class="hub-regnote" id="hubRegNote">지역을 고르면 바로가기와 바로 보기가 그 지역으로 열려요.</p></div>'
-      + '<div class="hub-lab">부동산 종류</div><div class="hub-kinds" id="hubKinds" role="group" aria-label="부동산 종류"></div>'
-      + '<div class="hub-lab">주제</div><div class="hub-topics" id="hubTopics" role="group" aria-label="주제"></div>'
+      + '<div class="hub-lab"><span>부동산 유형 (11개)</span><small>가로로 넘겨 선택</small></div><div class="hub-kinds" id="hubKinds" role="group" aria-label="부동산 유형"></div>'
+      + '<div class="hub-lab"><span>통계 주제</span><small>직거래 포함 · 최대 30일 신고 기한 변동 가능</small></div><div class="hub-topics" id="hubTopics" role="group" aria-label="주제"></div>'
       + '<div id="hubView" class="hub-view" hidden tabindex="-1" aria-live="polite"></div>'
       + '<p class="hub-count" id="hubCount" role="status"></p><div id="hubList"></div></section>';
+    host.querySelectorAll('[data-vmode]').forEach(b => { b.onclick = () => applyVMode(b.dataset.vmode); });
+    applyVMode(vm);
   }
   function chips() {
-    const cnt = C.counts(ITEMS), K = $('hubKinds'), Tp = $('hubTopics');
+    const cnt = countsUI(ITEMS), K = $('hubKinds'), Tp = $('hubTopics');
     K.replaceChildren();
-    C.KINDS.forEach(([k, t]) => { const b = el('button', null, 'hk'); b.type = 'button'; b.dataset.k = k; b.setAttribute('aria-pressed', String(S.kind === k)); b.append(el('span', t), el('small', String(cnt[k] || 0))); b.onclick = () => { S.kind = k; save(); chips(); list(); }; K.append(b); });
+    UI_KINDS.forEach(([k, t]) => { const b = el('button', null, 'hk'); b.type = 'button'; b.dataset.k = k; b.setAttribute('aria-pressed', String(S.kind === k)); b.append(el('span', t), el('small', String(cnt[k] || 0))); b.onclick = () => { S.kind = k; save(); chips(); list(); }; K.append(b); });
     Tp.replaceChildren();
-    const inKind = C.filter(ITEMS, { kind: S.kind });
+    const inKind = filterUI(ITEMS, { kind: S.kind });
     [['all', '전체 주제']].concat(C.TOPICS).forEach(([k, t]) => {
       const n = k === 'all' ? inKind.length : inKind.filter(it => it.tp === k).length; if (k !== 'all' && !n) return;
       const b = el('button', null, 'ht'); b.type = 'button'; b.dataset.t = k; b.setAttribute('aria-pressed', String(S.topic === k)); b.append(el('span', t), el('small', String(n)));
@@ -87,10 +139,18 @@
     const a = el('article', null, 'hcard'); a.dataset.id = it.id;
     const top = el('div', null, 'hc-top'); top.append(el('span', C.topicName(it.tp), 'hc-tp'), el('span', it.u, 'hc-u')); if (it.v) top.append(el('span', '바로 보기', 'hc-new'));
     a.append(top, el('h4', it.t), el('p', it.d, 'hc-d'));
-    const kinds = it.k.length >= 7 ? '모든 종류' : it.k.map(C.kindName).join(' · ');
+    const kinds = it.k.length >= 7 ? '모든 유형' : it.k.map(C.kindName).join(' · ');
     const dt = it.dt ? C.dateOf(it.dt, F) : '';
-    const meta = el('p', null, 'hc-dt'); meta.append(el('b', '기준 '), doc.createTextNode(dt || (it.dt ? (F._done ? '결과 화면에 표시' : '날짜 확인 중') : '화면에 기준일 표시')));
-    a.append(meta, el('p', kinds + ' · 출처: ' + it.src, 'hc-src'));
+    const metaAcc = el('details', null, 'hc-meta-acc');
+    const sum = el('summary', '출처·기간·기준일·단위 보기');
+    const mlist = el('div', null, 'hc-meta-list');
+    const rowM = (k, v) => { const s = el('span'); s.append(el('b', k), doc.createTextNode(v)); mlist.append(s); };
+    rowM('출처', it.src);
+    rowM('기준일·기간', dt || (it.dt ? (F._done ? '결과 화면에 표시' : '날짜 확인 중') : '결과 화면에 표시'));
+    rowM('집계 단위', it.u + ' · ' + kinds);
+    rowM('거래 기준', '전체(직거래 포함) · 최대 30일 신고 기한 내 변동 가능');
+    metaAcc.append(sum, mlist);
+    a.append(metaAcc);
     const r = region();
     if (it.v) {
       const b = el('button', it.need === 'g' && !r ? '지역 고르고 바로 보기' : '바로 보기', 'hc-go hc-view'); b.type = 'button'; b.dataset.view = it.id; b.onclick = () => openView(it.id, true); a.append(b);
@@ -106,17 +166,18 @@
   }
   function list() {
     const L = $('hubList'); L.replaceChildren();
-    let got = C.filter(ITEMS, { kind: S.kind, topic: S.topic, q: S.q });
+    let got = filterUI(ITEMS, { kind: S.kind, topic: S.topic, q: S.q });
     const F0 = S.q && FOUND && FOUND.q === S.q ? FOUND : null;
     if (F0 && F0.words.length) {
-      const pass = it => (S.kind === 'all' || it.k.indexOf(S.kind) >= 0) && (S.topic === 'all' || it.tp === S.topic);
+      const pass = it => matchKind(it, S.kind) && (S.topic === 'all' || it.tp === S.topic);
       got = F0.hits.map(h => h.it).filter(pass);
       if (!got.length && F0.hits.length) got = F0.hits.map(h => h.it);   // 고른 종류·주제에 없으면 찾은 것 전부(찾은 통계를 숨기지 않게)
-    } else if (F0) got = C.filter(ITEMS, { kind: S.kind, topic: S.topic });   // 지역·역 이름만 적은 경우: 전부(그 지역으로 열림)
+    } else if (F0) got = filterUI(ITEMS, { kind: S.kind, topic: S.topic });   // 지역·역 이름만 적은 경우: 전부(그 지역으로 열림)
     const r0 = region();
-    $('hubCount').textContent = (S.q ? `'${S.q}' 찾은 통계 ` : '') + got.length + '가지' + (S.kind !== 'all' ? ' · ' + C.kindName(S.kind) : '') + (S.topic !== 'all' ? ' · ' + C.topicName(S.topic) : '') + (F0 && F0.region && r0 ? ` · ${r0.gn} 기준` : '');
+    const hc = $('hubCount'); hc.replaceChildren();
+    hc.append(doc.createTextNode((S.q ? `'${S.q}' 찾은 통계 ` : '등록된 통계 ') + got.length + '가지' + (S.kind !== 'all' ? ' · ' + UI_KIND_NAME(S.kind) : '') + (S.topic !== 'all' ? ' · ' + C.topicName(S.topic) : '') + (F0 && F0.region && r0 ? ` · ${r0.gn} 기준` : '')), el('small', '등록 메타데이터 자동 집계'));
     if (!got.length) {
-      L.append(el('p', '찾는 통계가 없어요. 다른 이름(예: 시세, 거래량, 전세, 청약)으로 찾거나 종류를 전체로 바꿔 보세요.', 'hub-none'));
+      L.append(el('p', '찾는 통계가 없어요. 다른 이름(예: 시세, 거래량, 전세, 청약)으로 찾거나 유형을 전체로 바꿔 보세요.', 'hub-none'));
       const sim = F0 && F0.similar.length ? F0.similar : (IXM ? IXM.POPULAR.map(id => ITEMS.find(x => x.id === id)).filter(Boolean).slice(0, 4) : []);
       if (sim.length) { const sec = el('section', null, 'hgrp hsim'); const h = el('h3', '이런 통계는 어떠세요?'); sec.append(h); const grid = el('div', null, 'hgrid'); sim.forEach(it => grid.append(card(it))); sec.append(grid); L.append(sec); }
       return;
@@ -127,11 +188,25 @@
       if (more.length) { const s2 = el('section', null, 'hgrp hsim'); s2.append(el('h3', '함께 볼 만한 통계')); const g2 = el('div', null, 'hgrid'); more.forEach(it => g2.append(card(it))); s2.append(g2); L.append(s2); }
       return;
     }
-    C.TOPICS.forEach(([tp, tn]) => {
-      const g = got.filter(it => it.tp === tp); if (!g.length) return;
-      const sec = el('section', null, 'hgrp'); sec.id = 'hub-' + tp; const h = el('h3', tn); h.append(el('small', g.length + '가지')); sec.append(h);
-      const grid = el('div', null, 'hgrid'); g.forEach(it => grid.append(card(it))); sec.append(grid); L.append(sec);
-    });
+    const groups = C.TOPICS.map(([tp, tn]) => ({ tp, tn, items: got.filter(it => it.tp === tp) })).filter(g => g.items.length);
+    const makeGrp = g => {
+      const sec = el('section', null, 'hgrp'); sec.id = 'hub-' + g.tp;
+      const h = el('h3', g.tn); h.append(el('small', g.items.length + '가지')); sec.append(h);
+      const grid = el('div', null, 'hgrid'); g.items.forEach(it => grid.append(card(it))); sec.append(grid);
+      return sec;
+    };
+    const isPC = typeof root.innerWidth === 'number' && root.innerWidth >= 1024;
+    if (groups.length <= 2 || S.topic !== 'all') {
+      groups.forEach(g => L.append(makeGrp(g)));
+      return;
+    }
+    L.append(makeGrp(groups[0]));
+    const rest = groups.slice(1), restCnt = rest.reduce((a, g) => a + g.items.length, 0);
+    const acc = el('details', null, 'hub-acc');
+    if (isPC) acc.open = true;
+    acc.append(el('summary', `분류별 등록 통계 더 보기 (${rest.length}개 분류 · ${restCnt}가지)`));
+    rest.forEach(g => acc.append(makeGrp(g)));
+    L.append(acc);
   }
   function needRegion(name) {
     const n = $('hubRegNote'); n.textContent = (name ? `'${name}'은(는) ` : '') + '지역을 골라야 열려요. 위에서 시·도와 시·군·구를 골라 주세요.'; n.classList.add('warn');
@@ -205,6 +280,18 @@
     if (S.open) openView(S.open, false);
   }
 
+  /* ---------- 5대 상태 단독 카드(실제 거래 0건 / 자료 미수집 / 조회 오류 / 표본 부족 / 확인 불가) ---------- */
+  function stateCard(type, title, desc, onRetry) {
+    const box = el('div', null, 'st-state st-' + type);
+    box.setAttribute('role', 'status');
+    box.append(el('span', title, 'st-badge'), el('p', desc));
+    if (onRetry) {
+      const btn = el('button', '다시 시도', 'st-retry'); btn.type = 'button'; btn.onclick = onRetry;
+      box.append(btn);
+    }
+    return box;
+  }
+
   /* ---------- 바로 보기(AI 비서 도구 결과 그대로) ---------- */
   function closeView() { S.open = ''; runID++; const v = $('hubView'); v.hidden = true; v.replaceChildren(); save(); }
   async function openView(id, focus) {
@@ -216,7 +303,7 @@
     hd.append(el('h3', it.t + (r && it.need === 'g' ? ' · ' + (it.u === '시·도' ? r.sdn : r.sdn + ' ' + r.gn) : '') + (it.need === 'st' && S.st ? ' · ' + S.st + '역' : '')), x);
     V.append(hd, el('p', it.d, 'hv-d'));
     if (focus) { try { V.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {} V.focus({ preventScroll: true }); }
-    if (it.need === 'g' && !r) { V.append(el('p', '위에서 시·도와 시·군·구를 고르면 바로 보여 드려요.', 'hv-st')); needRegion(''); return; }
+    if (it.need === 'g' && !r) { V.append(stateCard('unknown', '확인 불가 · 지역 미선택', '위에서 시·도와 시·군·구를 고르면 해당 지역의 공식 통계를 확인해 보여 드려요.')); needRegion(''); return; }
     if (it.need === 'st' && !S.st) {   // 역 이름 묻기(예: 강남역)
       const f = el('form', null, 'hv-stf'), i = el('input'); i.type = 'search'; i.maxLength = 20; i.placeholder = '역 이름 (예: 강남역)'; i.setAttribute('aria-label', '지하철역 이름');
       const b = el('button', '보기', 'hc-go'); b.type = 'submit'; f.append(i, b);
@@ -225,32 +312,68 @@
     }
     const st = el('p', '공공 자료를 불러와 계산하고 있어요…', 'hv-st'); st.setAttribute('role', 'status'); V.append(st);
     const K = await loadTools(); if (my !== runID) return;
-    if (!K) { st.textContent = '계산 도구를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.'; st.classList.add('err'); toolsP = null; return; }
-    if (!C.usable(it, K.T.TOOLS)) { st.textContent = '이 통계는 곧 열려요. 지금은 다른 통계를 먼저 봐 주세요.'; return; }
+    if (!K) { st.remove(); toolsP = null; V.append(stateCard('error', '조회 오류', '계산 도구를 불러오지 못했어요. 네트워크를 확인한 뒤 다시 시도해 주세요.', () => openView(id, false))); return; }
+    if (!C.usable(it, K.T.TOOLS)) { st.remove(); V.append(stateCard('unknown', '확인 불가', '이 통계의 필수 조회 조건이 아직 준비되지 않아 확정 수치를 표시하지 않아요.')); return; }
     let res = null; try { res = await K.T.run(C.callOf(it.v, Object.assign({}, r || {}, { st: S.st })), K.E); } catch (e) { res = null; }
     if (my !== runID) return;
     const m = C.model(res);
-    if (!m) { st.textContent = C.whyText(res); st.classList.add('err'); return; }
+    if (!m) {
+      st.remove();
+      const why = res && res.why;
+      if (why === 'zero' || why === 'empty') V.append(stateCard('zero', '실제 거래 0건 (-)', '공식 공개 자료 확인 결과 해당 조건의 실제 거래는 0건이에요. 수치는 -로 표기합니다.'));
+      else if (why === 'nodata' || why === 'missing' || why === 'partial') V.append(stateCard('missing', '자료 미수집 (0건 아님)', C.whyText(res) + ' 실제 거래가 0건이라는 뜻은 아니에요.'));
+      else if (why === 'low' || why === 'few') V.append(stateCard('low', '표본 부족', '거래 건수가 1~2건으로 적어 대표 시세로 단정하기 어려워요.'));
+      else if (!res || why === 'fail' || why === 'error' || why === 'net') V.append(stateCard('error', '조회 오류', C.whyText(res), () => openView(id, false)));
+      else V.append(stateCard('unknown', '확인 불가', C.whyText(res)));
+      return;
+    }
     st.remove(); draw(V, m, it);
   }
   function draw(V, m, it) {
     const box = el('div', null, 'hv-res'); box.dataset.view = it.id;
     if (m.head) box.append(el('p', m.head, 'hv-head'));
-    if (m.nums.length) { const g = el('div', null, 'hv-nums'); m.nums.forEach(n => { const c = el('div', null, 'hv-num'); c.append(el('span', n.k), el('strong', n.v)); if (n.s) c.append(el('small', n.s)); g.append(c); }); box.append(g); }
+    if (m.nums.length) {
+      const g = el('div', null, 'hv-nums');
+      m.nums.forEach(n => { const c = el('div', null, 'hv-num'); c.append(el('span', n.k), el('strong', n.v)); if (n.s) c.append(el('small', n.s)); g.append(c); });
+      box.append(g);
+    }
+    /* 쉬운 보기 전용 1줄 용어 풀이 */
+    const gloss = el('p', null, 'hv-easy-gloss vm-easy-only');
+    gloss.append(el('b', '쉬운 용어 풀이 · '), doc.createTextNode('가운데값은 거래 가격을 순서대로 세웠을 때 한가운데 값이고, 전체(직거래 포함)는 중개·직거래를 모두 포함한 공식 신고 기준이에요.'));
+    box.append(gloss);
+    /* 전월세 항목: 신규/갱신/계약구분 미기재 3종 및 보증금·월세 분리 안내(없는 필드는 임의 추정하지 않음) */
+    if (/lease_|jeonse|hrent|oneroom/.test(it.id) || it.tp === 'rent' || it.tp === 'jr') {
+      const rs = el('div', null, 'hv-rent-split vm-expert-only');
+      const tags = el('div', null, 'rs-tags');
+      ['신규', '갱신', '계약구분 미기재', '월세 보증금·월세 분리', '전체(직거래 포함)'].forEach(t => tags.append(el('span', t)));
+      rs.append(tags, doc.createTextNode('전세·월세는 신규·갱신·계약구분 미기재를 구분해 해석하며, 월세는 보증금과 월세 금액을 분리 표기합니다.'));
+      box.append(rs);
+    }
     if (m.table && m.table.rows.length) {
       const w = el('div', null, 'hv-tw'), t = el('table'), th = el('tr'); m.table.cols.forEach(c => th.append(el('th', c))); const thead = el('thead'); thead.append(th); t.append(thead);
       const tb = el('tbody'); m.table.rows.slice(0, 60).forEach(r => { const tr = el('tr'); r.forEach(c => tr.append(el('td', c))); tb.append(tr); }); t.append(tb); w.append(t); box.append(w);
     }
     if (m.rows.length) { const ul = el('ul', null, 'hv-rows'); m.rows.slice(0, 30).forEach(r => { const li = el('li'); if (r.length > 1) { li.append(el('b', r[0]), doc.createTextNode(' ' + r.slice(1).filter(Boolean).join(' · '))); } else li.textContent = r[0]; ul.append(li); }); box.append(ul); }
     if (m.lines.length) { const ul = el('ul', null, 'hv-lines'); m.lines.slice(0, 16).forEach(l => ul.append(el('li', l))); box.append(ul); }
-    const card = it.dt ? C.dateOf(it.dt, F) : '';
+    const cardDt = it.dt ? C.dateOf(it.dt, F) : '';
+    /* 5대 메타 아코디언(출처·기준일·조회 기간·거래 건수·단위 + 30일 신고 기한 변동 가능) */
+    const metaAcc = el('details', null, 'sp-meta-acc');
+    if (getVMode() === 'expert') metaAcc.open = true;
+    metaAcc.append(el('summary', '출처·기간·기준일·단위 보기'));
+    const mg = el('div', null, 'sp-meta-grid');
+    const addM = (k, v) => { const d = el('div'); d.append(el('b', k), doc.createTextNode(v)); mg.append(d); };
+    addM('출처', m.src.length ? m.src.map(s => s.t).join(' · ') : it.src);
+    addM('기준일·조회 기간', m.asOf || cardDt || '결과 상단 표시');
+    addM('집계 기준·단위', it.u + ' · 전체(직거래 포함) · 최대 30일 신고 기한 내 변동 가능');
+    metaAcc.append(mg);
+    box.append(metaAcc);
     if (m.asOf) box.append(el('p', '기준: ' + m.asOf, 'hv-asof'));
-    if (card && (!m.asOf || m.asOf.indexOf(card) < 0)) box.append(el('p', '받아 둔 자료: ' + card, 'hv-asof hv-have'));
+    if (cardDt && (!m.asOf || m.asOf.indexOf(cardDt) < 0)) box.append(el('p', '받아 둔 자료: ' + cardDt, 'hv-asof hv-have'));
     if (m.notes.length) { const ul = el('ul', null, 'hv-notes'); m.notes.slice(0, 5).forEach(n => ul.append(el('li', n))); box.append(ul); }
     const foot = el('div', null, 'hv-foot');
     m.src.forEach(s => { if (s.url) { const a = el('a', '출처: ' + s.t); a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; foot.append(a); } else foot.append(el('span', '출처: ' + s.t)); });
     if (m.screen) { const a = el('a', '자세한 화면 열기 ›', 'hv-more'); a.href = '../' + m.screen; foot.append(a); }
-    box.append(foot, el('p', '집예보 AI 비서가 답할 때와 같은 자료·같은 계산이에요. 집값이 오른다·내린다는 예측이 아니라 지난 기록이에요.', 'hv-same'));
+    box.append(foot, el('p', '집예보 AI 비서가 답할 때와 같은 자료·같은 계산이에요. 집값이 오른다·내린다는 예측이 아니라 지난 공식 기록이에요.', 'hv-same'));
     V.append(box);
   }
 
@@ -258,7 +381,7 @@
   function start() {
     const host = $('statsHub'); if (!host) return;
     skeleton(host);
-    $('hubIntro').textContent = `집예보가 모은 부동산 통계 ${ITEMS.length}가지를 종류와 주제로 한곳에서 찾아보세요. 숫자는 모두 공공 자료를 그대로 계산한 값이고, 항목마다 실제 자료가 있는 날짜를 함께 적었어요.`;
+    $('hubIntro').textContent = `집예보에 등록된 부동산 통계 ${ITEMS.length}가지를 11개 유형과 주제로 찾아보세요. 숫자는 모두 공공 자료를 그대로 계산한 값이고, 항목마다 출처·기준일·단위를 함께 적었어요.`;
     const q = $('hubQ'); let tq = 0; q.addEventListener('input', () => { clearTimeout(tq); clearTimeout(tAuto); tq = setTimeout(() => { S.q = q.value.trim().slice(0, 40); runFind(true); }, 150); });
     q.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); clearTimeout(tq); S.q = q.value.trim().slice(0, 40); runFind(false); openTop(); });
     /* 지역 사전: 법정동 사전(시·도·시·군·구·동 — 지도 찾기 칸과 같은 파일) */

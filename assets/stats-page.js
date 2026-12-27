@@ -107,13 +107,32 @@ function show(r,v){
  const PDv=root.JDJ_PERIOD, VL=PDv&&PDv.volLabel?PDv.volLabel(v.to,v.months||+$('months').value,v.asOf):null;
  const pt=el('p',VL?VL.text:ym(v.from)+'~'+ym(v.to)+' 계약 · '+v.asOf,'note');pt.id='periodText';
  result.append(el('h3',v.area+' · '+v.kindKo),pt);
+ if(v.now===0){const st=el('div',null,'st-state st-zero');st.append(el('span','실제 거래 0건 (-)','st-badge'),el('p','공식 공개 자료 확인 결과 해당 기간에 신고된 실제 거래가 0건이에요.'));result.append(st);}
+ else if(v.now>0&&v.now<=2){const st=el('div',null,'st-state st-low');st.append(el('span','표본 부족','st-badge'),el('p','거래 건수가 '+v.now+'건으로 적어 기간 추세나 대표 시세로 단정하기 어려워요.'));result.append(st);}
  if(VL&&v.yago!==null)result.append(el('p','1년 전 같은 기간: '+PDv.dayKo(VL.yago.from)+' ~ '+PDv.dayKo(VL.yago.to)+' 계약','note'));
  const metrics=el('div',null,'metrics');
  [['최근 '+$('months').value+'개월',fmt(v.now)],['1년 전 같은 기간',fmt(v.yago)],['전년 대비',v.pct===null?'비교 불가':(v.pct>0?'+':'')+v.pct+'%']].forEach(([l,n])=>{const box=el('div',l,'metric');box.append(el('strong',n));metrics.append(box);});
- result.append(metrics,el('h3','월별 거래 건수'));
+ result.append(metrics,el('h3','월별 거래 건수 (0건 기준 비례 막대)'));
  const chart=el('div',null,'chart'),max=Math.max(1,...v.points.map(p=>p.n||0));
  v.points.forEach(p=>{const row=el('div',null,'bar-row'+(p.partial?' pre':''));row.dataset.month=p.ym;row.dataset.value=p.n===null?'':String(p.n);row.append(el('span',ym(p.ym)+(p.partial?'*':'')));const track=el('div',null,'track');if(p.n!==null){const bar=el('div',null,'fill');bar.style.width=(p.n/max*100)+'%';track.append(bar);}row.append(track,el('span',fmt(p.n)));chart.append(row);});
- result.append(chart,el('p','그래프는 공개 자료의 최근 12개 월별 수치예요. * 잠정 달은 비교 합계에서 제외되므로 12개월 합계의 최초 1개월은 그래프에 없을 수 있어요.','note'));
+ result.append(chart);
+ const easyGloss=el('p',null,'hv-easy-gloss vm-easy-only');
+ easyGloss.append(el('b','쉬운 풀이 · '),doc.createTextNode('막대는 0건부터 비례로 그리며, * 표시된 최근 달은 아직 신고 기한(최대 30일)이 끝나지 않아 비교 합계에서 제외해요.'));
+ result.append(easyGloss);
+ /* 전문가 보기: 월별 거래량·잠정 여부 표(가로 스크롤, 세로 카드 변환 없음) */
+ const expW=el('div',null,'hv-tw sp-exp-tbl vm-expert-only'), expT=el('table'), expH=el('thead'), expTr=el('tr');
+ ['계약 월','거래 건수','집계 구분','비고'].forEach(c=>expTr.append(el('th',c)));expH.append(expTr);expT.append(expH);
+ const expB=el('tbody');
+ v.points.forEach(p=>{const tr=el('tr');tr.append(el('td',ym(p.ym)),el('td',p.n===0?'0건 (-)':fmt(p.n)),el('td',p.partial?'잠정(신고 진행)':'확정 비교 포함'),el('td','전체(직거래 포함)'));expB.append(tr);});
+ expT.append(expB);expW.append(expT);result.append(expW);
+ /* 5대 메타 아코디언: 출처·기준일·조회 기간·거래 건수·단위 */
+ const mAcc=el('details',null,'sp-meta-acc');
+ if(doc.documentElement.getAttribute('data-vmode')==='expert')mAcc.open=true;
+ mAcc.append(el('summary','출처·기간·기준일·단위 보기'));
+ const mGrid=el('div',null,'sp-meta-grid');
+ [['출처','국토교통부 실거래가 공개시스템'],['기준일',v.asOf||'결과 상단 표시'],['조회 기간',ym(v.from)+'~'+ym(v.to)+' 계약'],['거래 건수',v.now===0?'0건 (-)':fmt(v.now)],['단위·거래 기준','건 · 전체(직거래 포함) · 최대 30일 신고 기한 변동 가능']].forEach(([k,val])=>{const d=el('div');d.append(el('b',k),doc.createTextNode(val));mGrid.append(d);});
+ mAcc.append(mGrid);result.append(mAcc);
+ result.append(el('p','그래프는 공개 자료의 최근 12개 월별 수치예요. * 잠정 달은 비교 합계에서 제외되므로 12개월 합계의 최초 1개월은 그래프에 없을 수 있어요.','note'));
  const links=el('div',null,'morelinks'),h=mapHref(v.kind,v.code,geo), detail=detailHref(v.kind,v.code,aptCodes), related=relatedHref(v.kind,v.code,regions);
  if(detail){const d=el('a',v.kind==='house_rent'?'같은 지역 전월세 상세·동 위치 보기':['villa','off'].includes(v.kind)?'같은 지역 건물 검색·상세 지도 보기':'같은 지역 실거래 상세 보기');d.href=detail;d.id='detailLink';links.append(d);result.append(links);}
  if(h){const a=el('a',v.kind==='apt'?'선택 지역 거래량 지도 보기':'선택 지역 중심 거래 지도 보기');a.href=h;a.id='mapLink';links.append(a);result.append(links,el('p','지도는 별도의 거래 자료·기간·필터를 사용하고 화면 범위에 인접 지역이 함께 보일 수 있어요. 위 거래량 합계와 동일하다고 단정하지 않아요.','note'));}
@@ -127,7 +146,12 @@ $('filters').onsubmit=async e=>{
  resetResult();const id=++runID;$('run').disabled=true;$('status').textContent='실거래 통계를 불러오는 중이에요…';
  let r;try{r=await V.query(req);if(req.kind==='apt')await aptCodesPromise;}catch(_){r=null;}if(id!==runID)return;
  $('run').disabled=false;const v=viewResult(r,req);
- if(!v){$('status').className='status error';$('status').textContent=message(r);return;}
+ if(!v){
+  $('status').className='status error';$('status').textContent=message(r);
+  const rb=el('button','다시 시도','st-retry');rb.type='button';rb.onclick=()=>$('filters').requestSubmit();
+  $('status').append(doc.createTextNode(' '),rb);
+  return;
+ }
  $('status').textContent='통계 조회 완료';saveSelection(true);show(r,v);
 };
 (async()=>{
