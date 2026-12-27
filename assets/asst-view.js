@@ -261,7 +261,10 @@
     const kindArg = (R.map(x => (x.args || {}).kind).filter(Boolean).pop()) || (/오피스텔/.test(t) ? 'offi' : /(빌라|다세대|연립)/.test(t) ? 'villa' : /(상가|건물|빌딩)/.test(t) ? 'comm' : /(토지|땅)/.test(t) ? 'land' : 'apt');
     const area = R.map(x => +((x.args || {}).area) || 0).filter(v => v > 0).pop() || 0;
     /* 주제가 이번 말·도구로 안 잡히면(기본 '시세') 앞 사용자 말(E.ctxU — 최근 2개)로 다시(4회차 바로가기 47턴: '그럼 5억 정도면 어디를 볼 수 있어?'(앞 말 '전세는?')에 전월세 바로가기 없음) */
+    const has = R0 => (R0 || []).some(x => x && x.r && x.r.ok && /^(recent_trades|area_trades|market_lookup|region_rank|price_trend|danji_compare)$/.test(x.tool));   // 이번 턴이 시세 도구를 썼으면 시세 그대로
     let tp = topicOf(R, t); if (tp === 'sise' && E.ctxU) { const t2 = topicOf([], E.ctxU); if (t2 !== 'sise' && t2 !== 'check') tp = t2; }
+    /* 그래도 '시세'면 대화 전체 사용자 말(첫 말 포함)의 주제로(7회차 바로가기 주제 다름 11턴 — 토지 대화 qb03 2~5턴·대출 qb02-5에 '내 집 시세' 바로가기) */
+    if (tp === 'sise' && E.ctxAll && !has(R)) { const t3 = topicOf([], E.ctxAll); if (t3 !== 'sise' && t3 !== 'check') tp = t3; }
     const has0 = re => R.some(x => re.test(x.tool));
     const danjiH = dj && AT && AT.danjiHref ? AT.danjiHref(dj, area ? String(area) : '') : '';
     const KD = { offi: 'o', off: 'o', villa: 'v', house: 'd', house_rent: 'd', shop: 'bld', building: 'bld', comm: 'bld', factory: 'bld', land: 'land' }, kd = KD[kindArg] || '';
