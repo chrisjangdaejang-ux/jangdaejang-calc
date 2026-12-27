@@ -67,5 +67,7 @@ const AREA = { ok: true, value: { head: '서구 · 빌라 기간별', rows: ['r'
     t(ck[0] && ck[0].v === '1,200만 원' && ck[0].s === '4%', '계산 카드 nums 묶음', ck); }
   t(AF.fill('취득세 {{F1}}가 들어요. {{F1.v}}는 별도.', [{ id: 'F1', v: '644만 원', s: '' }]).text === '취득세 644만 원이 들어요. 644만 원은 별도.', '받침 단위 뒤 조사');
   t(AF.fill('수익률은 {{해당 결과에 facts 번호가 없어 직접 표기: 5.3%}}예요.', []).text === '수익률은 5.3%예요.' && !/\{\{/.test(AF.fill('값은 {{모름}}이에요. 끝.', []).text), 'F번호 아닌 중괄호는 값만 남기거나 문장째 뺌(6회차 s063-1)');
+  { const cf = AF.factsOf('acq_tax', { ok: false, why: 'need', value: { cases: [{ houses: 1, total: 198, rate: 0.01 }, { houses: 2, total: 1512, rate: 0.08 }] } });
+    t(cf.some(f => f.v === '1,314만 원' && /1주택보다/.test(f.t)), '집 수별 취득세 차이 묶음(6회차 m08-4)', cf); }
   console.log(`asst-facts: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

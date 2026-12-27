@@ -322,7 +322,9 @@
     /** 사용자가 가장 최근에 말한 지역 → { codes:[시·군·구], sido, said } | null */
     function userRegion(uSents, G0, fx) {
       if (!E.sggList || !G0 || !G0.extract) return null; const cx = { sgg: E.sggList || [], sido: E.sidoList || [] };
-      for (const x of uSents || []) { const e = G0.extract(fx(x), cx); if (!e) continue;
+      /* 'A 말고 B'·'A 아니고 B'(6회차 qb05 '경기도 광주 말고 전남 쪽 광주광역시야' — 부정한 A 를 사용자 지역으로 잡아 광주광역시 호출을 막음): 부정한 앞부분은 빼고 읽음 */
+      const NEG = v => String(v || '').replace(/(^|[,.!?]\s*)[^,.!?]*?\s*(?:말고(?!도)|아니고|아니라)\s+/g, '$1');
+      for (const x of uSents || []) { const e = G0.extract(NEG(fx(x)), cx); if (!e) continue;
         if (e.region) return { codes: [String(e.region.code)], sido: e.region.sido, said: `${e.region.sido || ''} ${e.region.name || ''}`.trim() };
         if (e.cityChoice && Array.isArray(e.cityChoice.districts) && !e.cityChoice.amb) return { codes: e.cityChoice.districts.map(d => String(d.code)), sido: '', said: String(e.cityChoice.name || '') };
         if (e.sido) return { codes: [], sido: String(e.sido), said: String(e.sido) }; }

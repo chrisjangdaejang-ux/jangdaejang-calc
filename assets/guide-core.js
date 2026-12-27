@@ -351,7 +351,7 @@
     return { choice: { name: '광주', amb: 1, gj: 1, districts: all.map(dd), lab: all.map(lab), ask: '광주광역시와 경기 광주시 중 어디인가요?' } };
   }
   function extract(text, ctx) {
-    const raw = spokenFix(String(text || '').replace(/\s+/g, ' ').trim()).text, flat = raw.replace(/\s/g, ''), out = { money: {}, moneys: [] };   // 말로 한 금액 오인식('이옥')도 바로잡아 읽음
+    const raw = spokenFix(String(text || '').replace(/\s+/g, ' ').trim()).text, flat = raw.replace(/\s/g, '').replace(/(\d|㎡|평|억|천|만)대(?=[전구])/g, '$1대·'), out = { money: {}, moneys: [] };   // '84㎡대 전세'·'30평대 구축'을 붙여 읽으면 '대전'·'대구'(6회차 qb04 — 계산동 질문이 대전광역시로)   // 말로 한 금액 오인식('이옥')도 바로잡아 읽음
     const ms0 = moneys(raw);
     for (const m of ms0) { let r = moneyRole(raw, m); if (r === 'dep' && out.money.dep != null && out.money.wdep == null) r = 'wdep'; out.moneys.push({ v: m.v, role: r }); if (out.money[r] == null) out.money[r] = m.v; else if (r === 'price' && out.money.salep == null && out.money.acqp != null) out.money.salep = m.v; }
     if (out.money.debtMon != null && out.money.debt == null) out.money.debt = out.money.debtMon * 12;   // 기존 대출 매달 납입액 × 12 = 1년 원리금(DSR 입력, calc #385 H1)
