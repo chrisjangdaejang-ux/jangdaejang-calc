@@ -321,6 +321,17 @@
     if (best.role === 'dep' && rk === 'jeonse') return false;   // 전세 보증금
     return best.role !== rk;
   }
+  /* 답 안의 금액 식(덧셈·뺄셈) 검산 → 틀린 식 [{ expr, said(답이 쓴 결과 글), right(맞는 값, 만 원) }] */
+  const MONEY_T = '(?:\\d+(?:\\.\\d+)?\\s*억(?:\\s*\\d{1,3}(?:,\\d{3})*\\s*만)?|\\d{1,3}(?:,\\d{3})*\\s*만|\\d+\\s*만)\\s*원?';
+  const EQ_RE = new RegExp(`(${MONEY_T}(?:\\s*[−\\-–+＋]\\s*${MONEY_T})+)\\s*(?:=|은|는|이면)\\s*(?:약\\s*)?(${MONEY_T})`, 'g');
+  const manOf = t => { const x = String(t).replace(/,/g, '').replace(/\s/g, ''); let v = 0, m; if ((m = /(\d+(?:\.\d+)?)억/.exec(x))) v += +m[1] * 1e4; if ((m = /(?:억)?(\d+)만/.exec(x.replace(/^\d+(?:\.\d+)?억/, '')))) v += +m[1]; else if (!/억/.test(x) && (m = /(\d+)만/.exec(x))) v += +m[1]; return v; };
+  function eqWrong(text) {
+    const out = []; let m; EQ_RE.lastIndex = 0;
+    while ((m = EQ_RE.exec(String(text || '')))) { const lhs = m[1], terms = lhs.split(/\s*([−\-–+＋])\s*/); let v = manOf(terms[0]);
+      for (let i = 1; i + 1 < terms.length; i += 2) v += (/[+＋]/.test(terms[i]) ? 1 : -1) * manOf(terms[i + 1]);
+      const said = manOf(m[2]); if (said > 0 && Math.abs(said - v) > Math.max(1, Math.abs(v) * 0.001)) out.push({ expr: lhs.trim(), said: m[2].trim(), right: Math.round(v) }); }
+    return out;
+  }
   function numRefs(text, results) {
     const bad = []; let n = 0;
     const get = (o, path) => path.reduce((a, k) => (a != null && typeof a === 'object' && Object.prototype.hasOwnProperty.call(a, k) ? a[k] : undefined), o);
@@ -738,6 +749,12 @@
             /* facts 에 없는 번호를 쓴 답(사실표가 없는 결과에 {{F7}}) → 한 번 다시 쓰게(그 숫자는 도구 값 그대로) — 그래도 남으면 그 문장만 뺌 */
             if (FF.bad.length && !fixed && round <= ROUNDS) { fixed = 1; if (sv) sv.reset(); fix = { prev: raw0.replace(/\{\{\s*(F\d+)[^}]*\}\}/g, (m, id) => (FACTS.some(f => f.id === id) ? m : '[없는 자리표시]')).slice(0, 3000), bad: [] }; continue; }
             r.text = FF.text; }
+          /* 식 검산(6회차 qb17-5 '2억 4,000만 원 − 1억 5,000만 원 − 1,600만 원 = 8,400만 원' — 맞는 값 7,400만): 답 안 '금액 ± 금액 … = 금액' 식을 셈해 보고
+             틀리면 한 번 다시 쓰게(맞는 값과 '계산 도구를 다시 부르라'는 말을 함께), 그래도 틀리면 그 식과 틀린 값이 든 문장을 뺌 */
+          { const EQ = eqWrong(String(r.text || ''));
+            if (EQ.length && !fixed && round <= ROUNDS) { fixed = 1; if (sv) sv.reset(); lat.eqBad = EQ.slice(0, 3);
+              fix = { prev: String(r.text || '').slice(0, 3000) + `\n[식 검산: ${EQ.map(e => `${e.expr} 의 맞는 값은 ${wonFmt(e.right)}`).join(' · ')} — 금액을 직접 더하고 빼지 말고 계산 도구(transfer_tax·acq_tax·calc_card 등)를 다시 불러 그 결과 값으로 쓰세요]`, bad: [] }; continue; }
+            if (EQ.length) { lat.eqBad = EQ.slice(0, 3); r.text = String(r.text || '').split('\n').map(l => l.split(/(?<=[.!?])\s+/).filter(sn => !EQ.some(e => sn.indexOf(e.said) >= 0)).join(' ')).join('\n'); } }
           const G = numGuard(r.text, srcs.concat(userTexts), userTexts);
           const raw = String(r.text || ''), lead0 = raw.replace(/^[\s*#>-]+/, '').slice(0, 24);
           /* 첫 문장(답의 핵심)이 빠지면 남은 글이 '다만 …'으로 시작해 질문에 답하지 못함 → 한 번 다시 쓰게(실제 AI 대량 시험 12/10 — M0157·M1081·M1681·M2029·M2917) */
@@ -886,7 +903,7 @@
     if (s.length > cap) s = JSON.stringify(Object.assign({}, head, { trimmed: 1 }));
     return s;
   }
-  const API = { pruneItems, numRefs, OURS, fitItems, slimJSON, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView, leadFirst, sortFix, cyTotalBad, cyTotalFix, sortCellNum, fundSlots, dropEmptyTables };
+  const API = { eqWrong, pruneItems, numRefs, OURS, fitItems, slimJSON, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView, leadFirst, sortFix, cyTotalBad, cyTotalFix, sortCellNum, fundSlots, dropEmptyTables };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_LLM = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -323,7 +323,7 @@
     function userRegion(uSents, G0, fx) {
       if (!E.sggList || !G0 || !G0.extract) return null; const cx = { sgg: E.sggList || [], sido: E.sidoList || [] };
       /* 'A 말고 B'·'A 아니고 B'(6회차 qb05 '경기도 광주 말고 전남 쪽 광주광역시야' — 부정한 A 를 사용자 지역으로 잡아 광주광역시 호출을 막음): 부정한 앞부분은 빼고 읽음 */
-      const NEG = v => String(v || '').replace(/(^|[,.!?]\s*)[^,.!?]*?\s*(?:말고(?!도)|아니고|아니라)\s+/g, '$1');
+      const NEG = v => String(v || '');   // 부정한 앞부분 빼기는 guide-core extract 안에서(공용)
       for (const x of uSents || []) { const e = G0.extract(NEG(fx(x)), cx); if (!e) continue;
         if (e.region) return { codes: [String(e.region.code)], sido: e.region.sido, said: `${e.region.sido || ''} ${e.region.name || ''}`.trim() };
         if (e.cityChoice && Array.isArray(e.cityChoice.districts) && !e.cityChoice.amb) return { codes: e.cityChoice.districts.map(d => String(d.code)), sido: '', said: String(e.cityChoice.name || '') };
@@ -436,6 +436,13 @@
             return { ok: false, why: 'region_conflict', value: { said, got: args.region, msg: `사용자가 가장 최근에 말한 지역은 '${said}'예요 — 그 지역(그 안의 구·동은 괜찮아요)으로 region 을 다시 넣어 불러 주세요. 다른 곳을 뜻하는지 애매하면 사용자에게 물어보세요` } }; } } }
       return null;
     }
+    /* 순위 도구의 가격 범위는 사용자가 말한 금액만(6회차 qb09-3 '대지 3.3㎡당도 따로' — 앞 조건은 12억 이하인데 AI 가 price_min 3억·price_max 5억을 지어 넣음):
+       price_min·price_max 가 이 대화 사용자 말의 금액('N억대'면 그 1억 범위 안)이 아니면 뺌 */
+    function priceArgsFix(name, args, uSents) {
+      if (!/^(nonres_rank|region_rank)$/.test(name) || !args) return; const G0 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null); if (!G0 || !G0.moneys) return;
+      const said = [], dae = []; (uSents || []).forEach(x => { const fx = G0.spokenFix ? G0.spokenFix(String(x)).text : String(x); G0.moneys(fx).forEach(m => { said.push(+m.v); if (/^\s*대/.test(fx.slice(m.i + m.s.length, m.i + m.s.length + 2))) dae.push(+m.v); }); });
+      const ok = v => said.some(s0 => Math.abs(s0 - v) < 1) || dae.some(d => v >= d && v < d + (d >= 10000 ? 10000 : 1000));
+      ['price_min', 'price_max'].forEach(k => { if (args[k] != null && +args[k] > 0 && !ok(+args[k])) delete args[k]; }); }
     function argFix(name, args, spec, uSents) {
       Object.keys(args).forEach(k => { const sp = spec[k]; if (!sp || typeof args[k] !== 'number') return; if (!(sp.type === 'money' || (sp.type === 'int' && MAN_KEYS[k]))) return;
         const v = args[k]; if (v >= 1e7 && v % 1e4 === 0) args[k] = v / 1e4; });
@@ -547,6 +554,7 @@
            ① 원 단위로 넣은 금액(10,000,000 = 1천만 원)은 만 원 단위로 — 그대로 두면 도구 범위 검사에서 빠져 필요경비 0원으로 계산되던 것
            ② 사용자가 말한 필요경비는 가장 최근 말의 값 그대로(AI 가 빼거나 앞 값으로 두면 사용자 말로) */
         argFix(name, args, T.TOOLS[name].args || {}, uSents);
+        priceArgsFix(name, args, uSents);
         /* ⑤ 앞 단계: 이 대화의 단지 찾기 결과에 없는 단지가 오면 같은 이름·사용자 지역으로 한 번 찾아 같은 단지(지역코드·이름)인지 확인 — 같으면 그대로, 다르면 막음 */
         { const sp = (T.TOOLS[name] || {}).args || {}; for (const k of Object.keys(sp)) { const d = args[k]; if (sp[k].type !== 'danji' || !d || typeof d !== 'object' || !E.findDanji || DJSEEN.has(djKey(d)) || DJCHK[djKey(d)]) continue;
           const G1 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null), ur = G1 ? userRegion(uSents, G1, x => (G1.spokenFix ? G1.spokenFix(String(x || '')).text : String(x || ''))) : null;
