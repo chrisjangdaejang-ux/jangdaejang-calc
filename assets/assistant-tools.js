@@ -1017,10 +1017,10 @@
       }
       const f = j.feat || {}, nums = [], rows = [];
       const pr = (j.price || []).slice(-3), hs = (j.house || []).slice(-3);
-      if (pr.length) { const l = pr[pr.length - 1]; nums.push({ k: `개별공시지가(${l[0]}년)`, v: `3.3㎡당 ${won(Math.round(l[1] * 3.3058 / 10000))}(㎡당 ${numKo(l[1])}원, 공식 기준)`, s: f.area ? `토지 면적 ${numKo(f.area)}㎡ 기준 땅값 합계 약 ${won(l[1] * f.area / 10000)}` : '' }); }
+      if (pr.length) { const l = pr[pr.length - 1]; nums.push({ k: `개별공시지가(${l[0]}년)`, v: `3.3㎡당 ${won(Math.round(l[1] * (400 / 121) / 10000))}(공시지가 ㎡당 ${numKo(l[1])}원, 공식 고시값)`, s: f.area ? `토지 면적 ${numKo(f.area)}㎡ 기준 땅값 합계 약 ${won(l[1] * f.area / 10000)}` : '' }); }
       if (hs.length) { const l = hs[hs.length - 1]; nums.push({ k: `개별주택가격(${l[0]}년)`, v: won(l[1] / 10000), s: '단독·다가구 주택의 땅+건물 공시가격(보유세·취득세 기준)' }); }
       if (f.jimok || f.zone) nums.push({ k: '지목·용도지역', v: [f.jimok, f.zone].filter(Boolean).join(' · '), s: [f.use && `이용 ${f.use}`, f.road && `도로 ${f.road}`, f.height && `지형 ${f.height}`, f.shape && `모양 ${f.shape}`].filter(Boolean).join(', ') });
-      pr.forEach(x => rows.push([`${x[0]}년 공시지가`, `3.3㎡당 ${won(Math.round(x[1] * 3.3058 / 10000))}(㎡당 ${numKo(x[1])}원)`]));
+      pr.forEach(x => rows.push([`${x[0]}년 공시지가`, `3.3㎡당 ${won(Math.round(x[1] * (400 / 121) / 10000))}(공시지가 ㎡당 ${numKo(x[1])}원)`]));   // ㎡↔3.3㎡ 새로 계산은 400/121(대표 3.3 상수 규칙)
       hs.forEach(x => rows.push([`${x[0]}년 개별주택가격`, won(x[1] / 10000)]));
       (j.rules || []).slice(0, 8).forEach(x => rows.push(['토지이용계획', `${x[0]}${x[1] ? `(${x[1]})` : ''}`]));
       const b = j.bld, sv = j.stdval;   // v113 건축물대장 표제부(큰 건물 한 동) · 건물 시가표준액 추정(상가·사무실·공장)

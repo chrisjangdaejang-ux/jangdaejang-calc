@@ -82,8 +82,15 @@
   const INTERNAL = /(도구(가|에서)?\s*(반환|돌려준|목록)|전달된\s*결과|결과에\s*\d+\s*곳(만|중)|세부\s*정보를\s*확인할\s*수\s*있|길이\s*때문에|AI\s*에게만|trimmed|JSON|함수)/;
   /* 단가 표기는 '3.3㎡당'(대표 12/26 · 5회차 비교 세트 '평당' 재발 방지 — 출력 단계에서): 'N평당'·'평당 가격' → '3.3㎡당' (사용자 말 인용·면적 '84㎡ 당첨'은 그대로) */
   const PYUNG = t => String(t).replace(/(^|[^\d.가-힣])평당(?=\s|[0-9가-힣(]|$)/g, '$13.3㎡당').replace(/(^|[^\d.])1\s*평당/g, '$13.3㎡당');
+  /* ㎡당 금액도 3.3㎡당을 먼저(대표 규칙 — 모든 자료 3.3㎡당 · 5회차 c2-4 '기본형건축비 ㎡당 232만 8천 원'): '㎡당 N원' → '3.3㎡당 X(㎡당 N원)'. 이미 3.3㎡당 값 옆 괄호 안이면 그대로 */
+  const wonOf = s0 => { let r = 0, m; const x = String(s0).replace(/,/g, ''); if ((m = /(\d+(?:\.\d+)?)\s*억/.exec(x))) r += +m[1] * 1e8; if ((m = /(\d+(?:\.\d+)?)\s*만/.exec(x))) r += +m[1] * 1e4; if ((m = /(?:만\s*)?(\d+)\s*천/.exec(x))) r += +m[1] * 1e3;
+    if (!/[억만천]/.test(x) && (m = /(\d+(?:\.\d+)?)/.exec(x))) r = +m[1]; return r; };
+  const wonKo = w => { w = Math.round(w); if (w >= 1e8) { const e = Math.floor(w / 1e8), mn = Math.round((w % 1e8) / 1e4); return `${e}억${mn ? ' ' + mn.toLocaleString('ko-KR') + '만' : ''} 원`; } if (w >= 1e6) return `${Math.round(w / 1e4).toLocaleString('ko-KR')}만 원`; if (w >= 1e4) { const r0 = Math.round((w % 1e4) / 100) * 100, mm = Math.floor(w / 1e4) + (r0 >= 1e4 ? 1 : 0), rr = r0 >= 1e4 ? 0 : r0; return `${mm}만${rr ? ' ' + rr.toLocaleString('ko-KR') + '원' : ' 원'}`; } return `${w.toLocaleString('ko-KR')}원`; };
+  const M2 = t => String(t).replace(/(^|[^\d.])((?:㎡|m²|제곱미터)\s*당\s*(?:약\s*)?((?:\d[\d,]*(?:\.\d+)?\s*(?:억|만|천)?\s*)+원))/g, (m, pre, all, amt, off, str) => {
+    const before = str.slice(Math.max(0, off - 40), off); if (/3\.3\s*$/.test(before + pre) || /3\.3\s*㎡\s*당[^()]*\([^)]*$/.test(before + pre)) return m;
+    const w = wonOf(amt); if (!(w > 0)) return m; return `${pre}3.3㎡당 ${wonKo(w * 400 / 121)}(${/공시\s*지가[^.]{0,12}$/.test(before + pre) && !/공시/.test(all) ? '공시지가 ' : ''}${all.trim()})`; });
   function tidy(text) {
-    const lines = String(text || '').split('\n').map(PYUNG).map(l => {
+    const lines = String(text || '').split('\n').map(PYUNG).map(M2).map(l => {
       if (/^\s*\|/.test(l)) return RIVAL.test(l) ? '' : l;   // 표 줄은 통째로
       return l.split(/(?<=[.!?。])\s+/).filter(sn => !RIVAL.test(sn) && !PREDICT.test(sn) && !INTERNAL.test(sn)).join(' ');
     });
