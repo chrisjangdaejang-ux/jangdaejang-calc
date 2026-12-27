@@ -258,7 +258,9 @@
        ③ '그중에·거기서' 이어 묻기에 새 후보 검색을 부르면 직전 후보 목록으로 답하게(use_cands — '그중 제일 싼 곳'이 지역 전체 최저로 바뀌던 r1) */
     /* 이어 묻기 조건(대표 12/27 개발 순서 1 · P0 x06 2턴 '보증보험 들 수 있어?' — 앞 턴의 미추홀구 주안동·빌라·매매 2억·전세 1억 9천을 잃고 '추가 확인이 필요해요'로만 답하던 것):
        사용자가 이 대화에서 말한 지역·종류·금액(역할별 가장 최근 값)을 한 줄로 AI 에 넘김(직전 답의 집예보 자료 맨 앞) — 모든 유형 공통(값의 출처 = 사용자 말, 규칙이 답하지 않음. 조건표·기억한 조건(v1 칸)은 쓰지 않음) */
+    const PERIOD_SAID = /(\d+\s*(개월|달|년|주)|올해|작년|재작년|지난\s*(해|달)|이번\s*달|한\s*달|반\s*년|일\s*년|두\s*해|세\s*해|분기|기간|전부|전체\s*기간|\d{4}\s*년)/;   // 사용자가 기간을 말했는지(기간 공통 규칙 — 말하지 않으면 3개월·5건 미만 1년)
     const COND_KO = { price: '매매가', dep: '전세 보증금', wdep: '월세 보증금', wrent: '월세', cash: '현금', income: '연소득', acqp: '산 값', salep: '팔 값', pub: '공시가격', dbal: '기존 대출' };
+    const won0 = v => { const m = Math.round(+v || 0), e = Math.floor(m / 1e4), r0 = m % 1e4; return e && r0 ? `${e}억 ${r0.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r0.toLocaleString('ko-KR')}만 원`; };
     const wonK = v => { const m = Math.round(+v || 0), e = Math.floor(m / 1e4), r0 = m % 1e4; return e && r0 ? `${e}억 ${r0.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r0.toLocaleString('ko-KR')}만 원`; };
     function condOf(t, uAll) {
       const G0 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null); if (!G0 || !G0.extract) return '';
@@ -348,7 +350,7 @@
             /* 하한을 말했는데 AI 가 뺀 경우(#612 ChatGPT P0 12/26 '대구 수성구 아파트 5억 이상' — min 없이 통과 · '2억 이상 3억 이하' — 상한만): 말한 그대로 넣음 */
             if (DOWN && args[CK[0]] == null) { if (vs.length === 1 && !UP) args[CK[0]] = vs[0]; else if (vs.length > 1) { args[CK[0]] = lo; if (UP && args[CK[1]] == null) args[CK[1]] = hi; } } } } }
       /* 기간을 말하지 않았는데 AI 가 months 를 넣음(3회차 s041 '광주 서구 빌라 시세 어때?' — months 12 로 1년 값을 대표값으로): 빼서 도구의 기본 기간 규칙(지도와 같은 3개월 5건 이상, 아니면 1년)으로 */
-      if (name === 'area_trades' && args.months != null && !/(\d+\s*(개월|달|년|주)|올해|작년|재작년|지난\s*(해|달)|이번\s*달|한\s*달|반\s*년|일\s*년|두\s*해|세\s*해|분기|기간|전부|전체\s*기간|\d{4}\s*년)/.test(String(t || ''))) delete args.months;
+      if (name === 'area_trades' && args.months != null && !PERIOD_SAID.test(String(t || ''))) delete args.months;
       if (typeof args.assume === 'string' && /(소득|연봉|현금|대출|주택\s*수|무주택|1주택)/.test(args.assume) && !uSents.some(x => /(소득|연봉|월급|현금|가진\s*돈|대출|무주택|주택|채)/.test(x))) delete args.assume;
       /* 단지 찾기에 지역이 비었으면 사용자가 가장 최근 말한 지역을 넣음(평가 2회차 d14 — 제주시 단지를 이름만으로 찾아 서울 목동 단지로) */
       if (name === 'danji_find' && !args.region && E.sggList) { const cx = { sgg: E.sggList || [], sido: E.sidoList || [] }, u0 = uSents.map(x => G0.extract(fx(x), cx)).find(e => e && (e.region || e.sido));
@@ -593,6 +595,23 @@
           used.push({ tool: name, args, r: c }); return c;
         }
         let r; try { r = await T.run({ id: 'v2', tool: name, args: args || {} }, EV); } catch (e) { r = { ok: false, why: 'fail' }; }
+        /* 매물 가격 판단 공통(4회차 s001·s083·s120 — 단독·통건물 종류는 why:args, 빌라·아파트는 건물·단지를 몰라 notfound·need 로 끝나 '판단할 수 없어요'만): 건물을 특정하지 못하면
+           같은 시·군·구(동)·같은 종류 실거래(area_trades — 기간 공통 규칙·검색 화면과 같은 계산)의 가운데값과 견줌. 차이 %는 그 묶음 값과 사용자 금액으로만 */
+        if (name === 'price_check' && r && !r.ok && /^(args|notfound|need|nomatch|nodata)$/.test(String(r.why || '')) && typeof args.region === 'string' && +args.price > 0 && !(args.danji && typeof args.danji === 'object')) {
+          const KM = { apt: 'apt', villa: 'villa', offi: 'offi', house: 'house', dandok: 'house', comm: 'shop', shop: 'shop', building: 'building', bldg: 'building', factory: 'factory', land: 'land' }, ak = KM[String(args.kind || 'apt')] || '';
+          let r2 = null; if (ak) { try { r2 = await T.run({ id: 'v2pc', tool: 'area_trades', args: Object.assign({ kind: ak, deal: 'sale', region: args.region }, args.dong && args.dong !== args.region ? { dong: args.dong } : {}) }, EV); } catch (e) { r2 = null; } }
+          const G0t = r2 && r2.ok && Array.isArray(r2.tradeTables) ? r2.tradeTables : [], tb = G0t.find(g => g && g.sum), st = G0t.find(g => g && Array.isArray(g.months));
+          if (tb && tb.sum && (tb.sum.med > 0 || tb.sum.umed > 0)) {
+            const S0 = tb.sum, pr = +args.price, ar = +args.area > 0 ? +args.area : 0, useU = ar > 0 && S0.umed > 0, mine = useU ? Math.round(pr * 3.305785 / ar) : pr, med = useU ? Math.round(S0.umed) : Math.round(S0.med);
+            const pct = med > 0 ? Math.round((mine / med - 1) * 1000) / 10 : null, word = pct == null ? '' : pct >= 5 ? '높아요' : pct <= -5 ? '낮아요' : '비슷해요';
+            const per = r2.asOf || (st && st.rows && st.rows[0] ? String(st.rows[0][0]).replace(/\n/, ' ') : '');
+            const basisK = useU ? (st && st.head && st.head[3] ? String(st.head[3]).replace(/\s*중간값.*$/, '') : '3.3㎡당') : '거래가';
+            const where = `${args.region}${args.dong && args.dong !== args.region ? ' ' + args.dong : ''}`;
+            r = { ok: true, tool: 'price_check', value: { fallback: 'area', kind: ak, price: pr, area: ar || undefined, cmp: { basis: basisK, mine, med, n: S0.mn || S0.n, diff_pct: pct, word, period: per },
+                head: `이 매물 ${won0(pr)}${ar ? `(${ar}㎡ → 3.3㎡당 ${won0(mine)})` : ''}은 ${where} 같은 종류 ${per} ${basisK} 가운데값 ${won0(med)}(${S0.mn || S0.n}건)보다 ${pct == null ? '' : `${Math.abs(pct)}% ${pct >= 0 ? '높' : '낮'}아 `}${word === '비슷해요' ? '비슷한 수준이에요' : word === '높아요' ? '높은 편이에요' : '낮은 편이에요'}`,
+                note: '건물·단지를 특정하지 못해 같은 시·군·구(동)·같은 종류 거래의 가운데값과 견준 값이에요(참고 의견) — 면적·층·연식 차이가 커서 건물 이름·지번·면적을 알려 주면 그 건물 거래로 다시 봐요. head 를 첫 문장에 쓰고 기간·건수를 함께 밝히세요',
+                rows: r2.value && r2.value.rows }, tradeTables: r2.tradeTables, asOf: r2.asOf, basis: (r2.basis || []).concat(['매물 가격 판단: 같은 지역·같은 종류 실거래 가운데값 비교(건물 특정 못 함)']), src: r2.src };
+          } }
         if (r && (name === 'danji_find' || name === 'budget_search')) djPut(r);   // ⑤ 이 대화에서 찾은 단지
         if (name === 'budget_search' && r && r.ok) candPut([{ tool: name, r }]);   // 같은 턴의 '후보 전부 계산'도 방금 찾은 후보로
         /* 목적별 지표(대표 12/26 공통 규칙 4 — 판정은 여기 한 곳): 투자 질문 후보 찾기에는 주택 수 가정·다주택 조건·투자 지표 안내를, 실거주 질문에는 대출·월 상환 안내를 도구 결과에 붙여 AI 가 같은 방식으로 답하게 */
@@ -600,6 +619,20 @@
            숫자는 이 결과(total·rows 첫 줄)에서만 — 규칙이 숫자를 만들지 않음 */
         if (r && r.ok && r.value && /^(region_rank|nonres_rank)$/.test(name) && Array.isArray(r.value.rows) && r.value.rows.length) r.value.lead = `첫 문단(핵심 답)에 이 결과의 숫자를 2개 이상 넣으세요 — 이 기간·범위 전체 거래 수${+r.value.total > 0 ? `(total ${+r.value.total}건)` : ''}와 1위의 금액·계약일(rows 첫 줄 그대로). "아래 표와 같아요"처럼 표만 가리키고 숫자 없이 시작하지 마세요. 기간은 asOf 의 이름·날짜 그대로(달 단위로 바꾸지 않음)`;
         if (r && r.ok && r.value && name === 'area_trades' && Array.isArray(r.value.rows) && r.value.rows.length) r.value.lead = `첫 문단(핵심 답)에 맨 위 기간 줄의 숫자(거래 수·거래가 가운데값 — 기간 이름·날짜와 함께)를 넣으세요. 0건이면 "이 기간 ○○ 거래는 0건"이라고 숫자로 밝히고 대신 볼 자료를 말하세요. "확인되지 않아요·제시할 수 없어요"로 시작하지 마세요`;
+        /* 거래량 질문(4회차 s020·s053·s061·s102 — '요즘 거래량'에 신고 끝난 한 달(10월 321건)만 말해 기간 공통 규칙의 최근 3개월 건수가 없던 것): 같은 지역·종류의
+           최근 3개월(5건 미만이면 1년, 시·군·구 마지막 계약일 기준 실제 날짜) 거래 수를 함께 붙임 — 첫 문장은 이 건수, 1년 전 비교는 신고 끝난 달 값으로(이름을 붙여 따로) */
+        if (r && r.ok && r.value && name === 'trade_volume' && typeof args.region === 'string' && (args.months == null || !PERIOD_SAID.test(String(t || '')))) {
+          const VK = { apt: 'apt', villa: 'villa', offi: 'offi', house: 'house', shop: 'shop', comm: 'shop', building: 'building', land: 'land', factory: 'factory' }, kk = VK[String(args.kind || 'apt')];
+          if (kk) { let r3 = null; try { r3 = await T.run({ id: 'v2vol', tool: 'area_trades', args: Object.assign({ kind: kk, deal: 'sale', region: args.region }, typeof args.dong === 'string' && args.dong ? { dong: args.dong } : {}) }, EV); } catch (e) { r3 = null; }
+            const st = r3 && r3.ok && Array.isArray(r3.tradeTables) ? r3.tradeTables.find(g => g && Array.isArray(g.months)) : null, row = st && st.rows && st.rows[0];
+            if (row) r.value.recent_n = { line: `${st.cap} — ${row.map(x => String(x).replace(/\n/g, ' ')).join(' · ')}`, asOf: r3.asOf || '', use: '첫 문장에 이 줄의 기간(실제 날짜)·거래 수를 쓰고, 1년 전 비교(now·yago·pct)는 "신고가 끝난 ○월 기준"이라고 이름을 붙여 따로 말하세요(두 숫자를 한 기간처럼 잇지 않기)' }; } }
+        /* 투자·추천 질문의 지역 대표값(4회차 s022·s100·s141·r3-2 — 후보 목록만 보이고 그 지역 매매 가운데값이 없어 '이 값이 싼지·비싼지' 기준이 없던 것 · 열린 질문 대화 품질 DQ1 기준):
+           후보를 찾은 같은 지역·같은 종류 실거래 대표값(area_trades 맨 위 기간 줄 — 기간 공통 규칙)을 결과에 붙여 첫 문단 기준으로 쓰게. 화면 자료만(추가 AI 호출 없음) */
+        if (r && r.ok && r.value && /^(budget_search|nonres_rank)$/.test(name) && typeof args.region === 'string' && (purposeOf(uSents) === 'invest' || /(추천|어디|괜찮|좋을까|살\s*만|투자|골라)/.test(String(t || '')))) {
+          const RK = { apt: 'apt', villa: 'villa', offi: 'offi', house: 'house', shop: 'shop', building: 'building', land: 'land', factory: 'factory' }, kk = name === 'budget_search' ? (String(args.deal || 'sale') === 'sale' ? RK[String(args.kind || 'apt')] : '') : RK[String(args.kind || '')];
+          if (kk) { let r3 = null; try { r3 = await T.run({ id: 'v2rep', tool: 'area_trades', args: Object.assign({ kind: kk, deal: 'sale', region: args.region }, typeof args.dong === 'string' && args.dong ? { dong: args.dong } : {}) }, EV); } catch (e) { r3 = null; }
+            const st = r3 && r3.ok && Array.isArray(r3.tradeTables) ? r3.tradeTables.find(g => g && Array.isArray(g.months)) : null, row = st && st.rows && st.rows[0];
+            if (row) r.value.region_rep = { line: `${st.cap} — ${row.map(x => String(x).replace(/\n/g, ' ')).join(' · ')}`, head: st.head, asOf: r3.asOf || '', use: '이 지역·종류 대표값(맨 위 기간 줄 — 기간·건수와 함께)을 첫 문단에 기준으로 밝히고, 후보 값이 그보다 높은지·낮은지 비교해 말하세요(숫자는 이 줄 그대로)' }; } }
         if (r && r.ok && r.value && /^(budget_search|region_rank|nonres_rank)$/.test(name)) { const pu = purposeOf(uSents);
           if (pu === 'invest') r.value.purpose_note = '투자 질문이에요 — 답에 ① 주택 수 가정(말하지 않았으면 "지금 집이 없다고 보면"처럼 밝히고, 다주택이면 대출 한도·취득세·양도세 조건이 달라진다고 한 줄) ② 후보별 필요한 현금(매매 − 같은 평형 신규 전세)·전세가율·(있으면) 월세 수익률을 도구 값 그대로 붙이세요';
           else if (pu === 'live') r.value.purpose_note = '실거주 질문이에요 — 대출 한도·월 상환액이 궁금할 수 있으니 소득을 말했으면 loan_limit 로, 말하지 않았으면 다음 질문으로 제안하세요'; }

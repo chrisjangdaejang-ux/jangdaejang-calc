@@ -70,6 +70,20 @@ async function go(q, info, rounds, res, final) { const seen = [], bodies = []; l
   /* 바로가기: 보증보험·깡통 이어 묻기는 전월세 주제 + 전세 안전 점검(x06 2턴) */
   { const AV = require('../assets/asst-view.js'), sc = AV.shortcuts([{ tool: 'lease_calc', args: { calc: 'jeonse_safety', region: '미추홀구' }, r: { ok: true } }], '보증보험 들 수 있어?', { G, sggList, sidoList: IX.sido });
     t(sc.some(l => l.href === 'jeonse/safety/') && sc.some(l => /^jeonse\/\?/.test(l.href)), "'보증보험 들 수 있어?' → 전세 안전 점검·전월세 시세 바로가기", sc); }
+  /* 매물 가격 판단: 건물을 특정 못 하면(why:args·notfound·need) 같은 지역·같은 종류 실거래 가운데값과 견줌(4회차 s083·s001·s120) */
+  { const res = c => c.tool === 'price_check' ? { ok: false, why: 'args' } : c.tool === 'area_trades' ? { ok: true, value: { head: '영통구 · 단독·다가구', rows: ['최근 3개월 2026.09.25~12.24 · 12건'] }, asOf: '최근 3개월 2026.09.25~2026.12.24 계약', tradeTables: [{ cap: '기간별', head: ['기간(계약일)', '거래 수', '거래가 중간값', '대지면적 3.3㎡당 중간값'], rows: [['최근 3개월\n2026.09.25~12.24', '12건']], months: [3, 1, 6, 12] }, { cap: '최근 계약', rows: [], sum: { n: 12, mn: 12, med: 50000, umed: 0 } }] } : { ok: true, value: {} };
+    const x = await go('수원시 영통구 단독주택 사 억에 나왔는데 싼 거야?', {}, [[['price_check', { kind: 'house', region: '수원시 영통구', price: 40000 }]]], res, '이 매물 4억 원은 가운데값 5억 원(12건)보다 20% 낮아요.');
+    const o = x.outs.find(z => z.value && z.value.fallback === 'area');
+    t(o && o.value.cmp.med === 50000 && o.value.cmp.diff_pct === -20 && /최근 3개월 2026\.09\.25~2026\.12\.24 계약/.test(o.value.head) && /12건/.test(o.value.head) && /낮은 편/.test(o.value.head), '단독 4억: 같은 지역 단독 가운데값 5억과 비교(-20%·기간·건수)', x.outs);
+    t(x.seen.some(s0 => s0[0] === 'area_trades' && s0[1].kind === 'house' && s0[1].deal === 'sale'), 'area_trades kind house 매매로 조회', x.seen); }
+  /* 투자 질문 지역 대표값 · 거래량 질문 최근 3개월 건수 — 같은 지역·종류 area_trades 맨 위 기간 줄 */
+  { const AT0 = { ok: true, value: { head: 'h', rows: ['r'] }, asOf: '최근 3개월 2026.09.20~2026.12.19 계약', tradeTables: [{ cap: '수성구 · 빌라 기간별 거래 수·중간값', head: ['기간(계약일)', '거래 수', '거래가 중간값'], rows: [['최근 3개월\n2026.09.20~12.19', '34건', '1억 7,250만 원\n34건 기준']], months: [3] }] };
+    let x = await go('2억으로 포항시 남구 빌라 투자하면 괜찮을까?', {}, [[['nonres_rank', { kind: 'villa', region: '포항시 남구', price_max: 20000 }]]], c => c.tool === 'area_trades' ? AT0 : { ok: true, value: { head: '후보', rows: ['1. 가빌라 — 1억 9,000만 원'], total: 30 } });
+    let o = x.outs.find(z => z.value && z.value.region_rep); t(o && /34건/.test(o.value.region_rep.line) && /1억 7,250만 원/.test(o.value.region_rep.line), '투자 질문: 후보 결과에 지역 대표값(맨 위 기간 줄)', x.outs);
+    x = await go('대구 수성구 아파트 거래량 요즘 어때?', {}, [[['trade_volume', { kind: 'apt', region: '대구 수성구' }]]], c => c.tool === 'area_trades' ? AT0 : { ok: true, value: { now: 321, yago: 410 } });
+    o = x.outs.find(z => z.value && z.value.recent_n); t(o && /최근 3개월 2026\.09\.20~12\.19 · 34건/.test(o.value.recent_n.line), '거래량 질문: 최근 3개월 거래 수(실제 날짜) 함께', x.outs);
+    x = await go('대구 수성구 아파트 최근 6개월 거래량', {}, [[['trade_volume', { kind: 'apt', region: '대구 수성구', months: 6 }]]], c => c.tool === 'area_trades' ? AT0 : { ok: true, value: { now: 321 } });
+    t(!x.outs.some(z => z.value && z.value.recent_n), '기간을 말했으면 붙이지 않음', x.outs); }
   /* 서버 지시문(답 구성 14-1-2·14-6)에도 같은 규칙 */
   { const GS = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8'); t(/한 답에서 같은 기간은 한 표기/.test(GS) && /순위·목록 답의 첫 문단에는 그 결과의 핵심 숫자 2개 이상/.test(GS), '서버 지시문에 기간 하나·순위 첫 문단 규칙'); }
   console.log(`v2-p0-r4: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
