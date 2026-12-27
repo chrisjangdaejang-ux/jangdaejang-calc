@@ -2178,7 +2178,7 @@ function openKindCard(it){
   let rows = [], note = '', meta = [`${sggName(it.code)} ${it.dong}`, t.full || t.t, it.by ? `${it.by}년 준공` : ''].filter(Boolean).join(' · ');
   if (it.kind === 'o') {
     const sale = it.sale ? `<b>${esc(wonM(it.sale.v))}</b><small><span id="oSaleAt">${esc(ym3Span(it.sale.at) || ymL(it.sale.at) + ' 기준')}</span> · 최근 3개월 실거래 전용 면적당 가운데값 × 대표 전용 ${esc(String(it.area))}㎡ · 3년 거래 ${it.n.toLocaleString()}건</small>`
-      : it.lastS ? `최근 3개월 매매가 없어요<small>참고: 마지막 매매 ${esc(ymdK(it.lastS.d))} 계약 ${esc(wonM(it.lastS.v))}${it.lastS.area ? ` · 전용 ${esc(String(it.lastS.area))}㎡` : ''}</small>`
+      : it.lastS ? `최근 3개월 매매가 없어요<small>참고: 마지막 매매 ${esc(ymdK(it.lastS.d))} 계약 ${esc(wonM(it.lastS.v))}${it.lastS.area > 0 ? ` · 전용 ${esc(String(it.lastS.area))}㎡(${Math.round(it.lastS.area / 3.305785)}평)` : ''}</small>`
       : it.saleOld ? `최근 3개월 매매가 없어요<small>참고: 마지막 시세 ${esc(ym3Span(it.saleOld.at) || ymL(it.saleOld.at))} ${esc(wonM(it.saleOld.v))}</small>` : '최근 매매 자료가 없어요';
     const rj = K.rentPick(it.rent, 'j'), rw = K.rentPick(it.rent, 'w'), [j] = rentDd(rj, rj ? `${rj.band} 최근 3개월 가운데값` : ''), [, w] = rentDd(rw, rw ? `${rw.band} 최근 3개월 가운데값` : '');
     rows = [['매매', sale], ['전세', j], ['월세', w]];
