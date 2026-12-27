@@ -249,7 +249,8 @@
       /* 단지 하나 결과(recent_trades 등)의 핵심 값 — 매매 중간값·같은 평형 전세·전세가율·세액 합계(5차 뒤 운영 J2 3번째 턴: 직전 답의 전세 중간값이 자료에 없어 AI 가 단지를 다시 찾다 왕복이 끝나던 것) */
       const kv = {}; if (!its && x.tool !== 'parcel_info') { ['apt', 'band', 'area', 'price', 'at', 'jeonse', 'jeonseAt', 'total', 'acq_total'].forEach(k => { const z = v[k]; if (typeof z === 'number' && Number.isFinite(z)) kv[k] = z; else if (typeof z === 'string' && z && z.length <= 20) kv[k] = SAFE(z); }); if (v.jeonseRatio && Number.isFinite(+v.jeonseRatio.pct)) kv.jr_pct = +v.jeonseRatio.pct; if (v.cash && typeof v.cash === 'object') ['jeonse', 'gap', 'cash_with_acq', 'cash_with_all'].forEach(k => { if (Number.isFinite(+v.cash[k])) kv[k] = +v.cash[k]; }); }   // 전세 끼고 필요한 현금(closing_costs cash — 도구가 더한 값)
       /* 순위 결과(nonres_rank·region_rank)는 items 가 아니라 rows(줄 글) — 다음 턴 '1위·2위 비교'·'그 매입가로 수익률' 에 후보 값이 남도록 앞 10줄(줄마다 140자, 가린 지번 그대로)을 넘김(운영 v2 12/26 화순 10턴 — '후보 상세 숫자가 없어 순위를 다시 제시할 수 없어요') */
-      const rl = !its && /^(nonres_rank|region_rank)$/.test(x.tool) && Array.isArray(v.rows) ? v.rows.slice(0, 10).map(l => mask(String(l)).replace(/(산\s*)?\d+\s*-\s*\d+|(산\s*)?\d+\s*(번지|호)|\d{3,4}\s*호/g, '○').replace(/\s*—\s*(현황|확인할 점):[^\n]*$/, '').slice(0, 140)) : null;
+      /* region_lease 구·군별 줄도(8회차 qb05-4 — '연 수익률 계산식' 이어 묻기에 직전 답의 구별 총수익률이 빠져 '자료가 확인되지 않았어요') */
+      const rl = !its && /^(nonres_rank|region_rank|region_lease)$/.test(x.tool) && Array.isArray(v.rows) ? v.rows.slice(0, 10).map(l => mask(String(l)).replace(/(산\s*)?\d+\s*-\s*\d+|(산\s*)?\d+\s*(번지|호)|\d{3,4}\s*호/g, '○').replace(/\s*—\s*(현황|확인할 점):[^\n]*$/, '').slice(0, 140)) : null;
       if (rl && rl.length) return `${x.tool} ${JSON.stringify(a)} → ${mask(String(v.head || '')).slice(0, 160)} · 줄(도구 값 — 순위·금액은 이대로): ${rl.join(' | ')}`;
       return `${x.tool} ${JSON.stringify(a)} → ${(x.tool === 'parcel_info' ? '' : mask(String(v.head || (x.r.basis || [])[0] || '')).replace(/(산\s*)?\d+\s*-\s*\d+|(산\s*)?\d+\s*(번지|호)|\d+\s*동\s*\d+\s*호?|\d{3,4}\s*호/g, '○')).slice(0, 160)}${Object.keys(kv).length ? ' · 값 ' + JSON.stringify(kv) : ''}${its ? ' · 후보 ' + JSON.stringify(its) : ''}${v.all && Array.isArray(v.rows) ? ' · 후보 전부 계산(도구 값) ' + JSON.stringify(v.rows.slice(0, 20).map(r0 => { const o1 = (v.owns && v.owns[0] && v.owns[0].own) || 'none', b = (r0.by_own || {})[o1] || {}; return { apt: SAFE(r0.apt), price: r0.price, gap: r0.gap, own: o1, cash_with_acq: b.cash_with_acq, cash_with_all: b.cash_with_all, acq_total: b.acq_total }; })) : ''}${v.gap_rank && typeof v.gap_rank === 'object' ? ' · 갭 순위(도구 계산 — 신규 전세 대표값 있는 후보만) ' + JSON.stringify({ ranked_n: v.gap_rank.ranked_n, of: v.gap_rank.of, total_found: v.gap_rank.total_found, one_case_n: v.gap_rank.one_case_n, none_n: v.gap_rank.none_n, top: (v.gap_rank.top || []).map(g => ({ apt: SAFE(g.apt || ''), area: g.area, price: g.price, jeonse_med: g.jeonse_med, jeonse_n: g.jeonse_n, gap_real: g.gap_real })) }) : ''}`;   // 이어 묻기 '그중 제일 적게 드는 곳은?'(독립 검증 08:33 V-G4#2) — 후보 6곳 요약만으로 비교하지 않게
     }).join('\n').slice(0, 2400);
@@ -301,14 +302,14 @@
       acq_tax: a => ({ apt: 'apt', villa: 'villa', dandok: 'house', dagagu: 'house', offi: 'offi', comm: 'comm', land: 'land', farmland: 'land' })[String(a.kind || 'apt')] || '' };
     const TYPE_W = [[/(빌라|다세대|연립)/, 'villa'], [/오피스텔/, 'offi'], [/(단독\s*주택|단독|다가구|전원\s*주택)/, 'house'], [/(상가|점포)/, 'comm'], [/(꼬마\s*빌딩|빌딩|통\s*건물|건물)/, 'bldg'], [/(토지|땅|임야|농지|나대지|지목\s*['‘’"]?대(?=인|이|['‘’"]|\s|$)|대지(?!\s*(?:\d|면적|지분|권|평당|단가|대비|가격|값|·|,|\/|와|과|랑|도\s|및)))/, 'land'], [/(공장|창고)/, 'factory'], [/(아파트|단지)/, 'apt']];
     /* 부정·전환(#612 ChatGPT P0 12/26 '대구 수성구 아파트 말고 빌라 매매'): 'X 말고·빼고·제외·대신·아니고·아닌' 의 X 는 뺌 · 'X에서 Y로(바꿔)' 는 Y 만 · 비교('X랑 Y 비교')는 둘 다 */
-    const NEG_AFTER = /^\s*(?:은|는|이|가|을|를)?\s*(?:말고|말구|빼고|빼면|제외|대신|아니고|아니라|아닌|말곤|말고는)/;
+    const NEG_AFTER = /^\s*(?:은|는|이|가|을|를)?\s*(?:말고|말구|빼고|빼면|제외|대신|아니고|아니라|아닌|말곤|말고는)|^\s*(?:수익률?|시세|가격|자료|통계|값|대출|세금)?\s*(?:와|과|랑|이랑|하고|는|은)\s*(?:섞지|섞|헷갈리지|혼동하지|따로|구분)/;   // 8회차 qb05-5 '상가 수익률과 섞지 말고' — 종류가 상가로 바뀌던 것
     /* '대지'는 약한 토지 신호(3회차 qa0106 '통건물 매매 …, 가격·연면적·대지·준공일' — 쉼표로 나뉜 조각의 '대지'(대지면적)를 토지로 읽어 건물 도구를 막던 것):
        목록 속 '·대지·'는 위 정규식에서 빼고, 같은 사용자 말 전체에 다른 종류(건물·공장·상가·단독·빌라·아파트 등)가 있으면 '대지'만으로는 토지로 보지 않음 */
     const WEAK_LAND = /^(대지)$/;
     const strongIn = x => TYPE_W.filter(([re, k]) => k !== 'land' && new RegExp(re.source).test(String(x || ''))).length > 0;
     const typesIn = (x, whole) => { const s0 = String(x || ''), out = [];
       TYPE_W.forEach(([re, k]) => { const g = new RegExp(re.source, 'g'); let m, pos = 0, neg = 0;
-        while ((m = g.exec(s0))) { pos++; const after = s0.slice(m.index + m[0].length, m.index + m[0].length + 8);
+        while ((m = g.exec(s0))) { pos++; const after = s0.slice(m.index + m[0].length, m.index + m[0].length + 12);
           if (NEG_AFTER.test(after) || (/^\s*에서\s/.test(after) && /(로|으로)\s*(바꿔|바꾸|갈아|변경|전환|보여|찾아|알려)/.test(s0.slice(m.index)))) neg++; }
         if (pos && neg < pos) { if (k === 'land' && whole != null) { const ms = s0.match(new RegExp(re.source, 'g')) || []; if (ms.every(w => WEAK_LAND.test(w)) && (strongIn(s0) || strongIn(whole))) return; } out.push(k); } });
       return out; };
@@ -650,6 +651,9 @@
           used.push({ tool: name, args, r: c }); return c;
         }
         let r; try { r = await T.run({ id: 'v2', tool: name, args: args || {} }, EV); } catch (e) { r = { ok: false, why: 'fail' }; }
+        /* 도구 실패 뒤 답 피하기(8회차 qb05-4·5 — 계산 카드 nomatch 뒤 '자료가 확인되지 않아 계산하지 않았어요'만): 실패해도 직전 답의 집예보 자료(ctx)에 쓸 숫자가 있으면 그 값(기간·출처와 함께)으로 답하게 — 모든 도구 공통 */
+        if (r && !r.ok && /^(nomatch|nodata|notfound|fail|error|empty|timeout)$/.test(String(r.why || '')) && ctx && /\d/.test(String(ctx)))
+          r = Object.assign({}, r, { value: Object.assign({}, r.value || {}, { fallback: '이 도구는 답을 못 냈어요. <직전 답의 집예보 자료>에 이 질문에 쓸 숫자(가운데값·수익률·건수 등)가 있으면 그 값을 기간·출처와 함께 그대로 써서 답하세요(계산식 질문이면 식 + 그 숫자를 넣은 예시 한 줄). 같은 도구를 같은 인자로 다시 부르지 말고, "확인되지 않았어요"로만 끝내지 마세요' }) });
         /* 계산기 나눗셈이 사용자가 말하지 않은 '3.3㎡당 값'으로 나눈 경우(7회차 qb09-2 '연면적 3.3㎡당 기준' — '12억 원 ÷ 3.3㎡당 6억 7,000만 원 = 1.8평'): 쓰지 않고 순위 결과의 연면적 3.3㎡당 값을 쓰게 */
         if (name === 'calc_card' && r && r.ok && r.value && r.value.calc === 'math' && /÷\s*3\.3㎡당/.test(String(r.value.head || '')) && !/(3\.3\s*㎡\s*당|평당)\s*[\d일이삼사오육칠팔구십백천만억]/.test(uSents.join(' ')))
           r = { ok: false, why: 'use_tool', value: { msg: '계산기가 3.3㎡당 값을 잘못 잡았어요(사용자가 말한 3.3㎡당 값이 없음). 통건물·상가 3.3㎡당은 nonres_rank 결과 줄의 대지·연면적 3.3㎡당 값을 그대로 쓰고, 직접 나누지 마세요' } };
