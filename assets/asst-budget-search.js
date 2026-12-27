@@ -163,10 +163,25 @@
       assume.push('통근 시간은 지하철+도보만 어림한 추정이에요 — ' + TR.METHOD);
     }
 
+    /* ---- ①-2 장소·역 근처(6회차 x01·x04 '서울시립대 근처 아파트 추천' — 매매는 station 을 쓰지 않아 서울 전체 2,213곳에서 한남동·압구정동이 나오던 것):
+       전월세와 같은 장소 찾기(지하철역 → 공개 장소 목록 places/near)로 좌표를 잡고 단지 좌표(없으면 동 가운데)가 직선 1.5km 안인 단지만 */
+    let nearXY = null, nearName = '', nearMap = null, nearD = null;
+    { const stw0 = a.station ? stNm(a.station) : '';
+      if (stw0) { const names = [stw0].concat(PLACE[stw0] && PLACE[stw0] !== stw0 ? [PLACE[stw0]] : []);
+        const P = await aux('poi/' + sid); const hit = ((P && P.st) || []).find(x => x && names.indexOf(stNm(x[0])) >= 0 && isFinite(x[1])); if (hit) { nearXY = [hit[1], hit[2]]; nearName = stNm(hit[0]) + '역'; }
+        if (!nearXY) { const PL = await aux('places/near'); if (PL && Array.isArray(PL.rows)) {
+          const nz = x => String(x || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, '').replace(/역$/, '').replace(/대학교병원/g, '대병원').replace(/대학병원/g, '대병원').replace(/대학교/g, '대').replace(/대학(?!원)/g, '대');
+          const q = nz(a.station), hs = q.length >= 2 ? PL.rows.filter(r => Array.isArray(r) && r[0] !== 's' && +r[2] && +r[3] && (nz(r[1]) === q || (q.length >= 3 && (nz(r[1]).indexOf(q) === 0 || q.indexOf(nz(r[1])) === 0)))) : [];
+          const hq = hs.filter(r => nz(r[1]) === q), h = (hq.length ? hq : hs)[0]; if (h) { nearXY = [+h[2], +h[3]]; nearName = h[1]; } } }
+        if (nearXY) { const X = XY && XY.xy ? XY : await aux(sid + '_xy'); nearMap = (X && X.xy) || null; nearD = nearMap ? dongIdx(nearMap) : null;
+          if (nearMap) notes.push(`${nearName} 직선 ${APPROX_R / 1000}km 안 단지만 봤어요(단지 좌표, 없으면 동 가운데)`); else nearXY = null; }
+        if (!nearXY) notes.push(`'${a.station}' 위치를 찾지 못해 ${rg.name} 전체에서 찾았어요 — 구·동이나 가까운 지하철역을 알려 주시면 좁혀 드려요`); } }
+    const nearOk = u => { if (!nearXY) return true; const p = nearMap[`${u[0]}|${u[1]}|${u[8] || ''}`] || (nearD && nearD[`${u[0]}|${u[1]}`] ? nearD[`${u[0]}|${u[1]}`].c : null); return !!(p && TR.hav(p, nearXY) <= APPROX_R); };
     /* ---- ② 후보 단지(시·도 단지 파일): 지역·위치·통근 ---- */
     const cands = new Map(); let noXy = 0, noStn = 0, farCommute = 0;
     for (const u of units) {
       if (!u || !codeSet.has(u[0])) continue;
+      if (!nearOk(u)) continue;
       if (dongF && dongSet.indexOf(u[1]) < 0) continue;   // 동을 말했으면 그 동 단지만(여러 법정동이면 그 동들)
       const k = keyOf(u[0], u[1], u[8] || '', u[2]);
       let d = cands.get(k); if (!d) { d = { k, code: u[0], dong: u[1], apt: u[2], jibun: u[8] || '', sd: sid, hh: 0, by: 0, jr: 0, bands: [] }; cands.set(k, d); }
@@ -299,7 +314,7 @@
 
     const dealKo = DEAL[deal] || deal, where = rg.name + (dongF ? ' ' + String(dongF).split(',').join('·') : '');
     const lim = deal === 'wolse' ? `보증금 ${won(max)} 이하${a.rent_max ? ` · 월세 ${(+a.rent_max).toLocaleString('ko-KR')}만 원 이하` : ''}` : `${min ? won(min) + '~' : ''}${max ? won(max) + ' 이하' : ''}`.replace(/~$/, ' 이상');
-    const cond = `${where} 아파트 ${dealKo} ${lim}${deal === 'sale' && +a.gap_max > 0 ? `${lim ? ' · ' : ''}갭 ${won(+a.gap_max)} 이하` : ''}${a.area ? ` · 전용 ${a.area}㎡ 안팎` : ''}${F ? ` · ${tgtName}까지 대중교통 ${cmax}분 이내(추정)` : ''}`;
+    const cond = `${where} 아파트 ${dealKo} ${lim}${deal === 'sale' && +a.gap_max > 0 ? `${lim ? ' · ' : ''}갭 ${won(+a.gap_max)} 이하` : ''}${a.area ? ` · 전용 ${a.area}㎡ 안팎` : ''}${F ? ` · ${tgtName}까지 대중교통 ${cmax}분 이내(추정)` : ''}${nearXY ? ` · ${nearName} 직선 ${APPROX_R / 1000}km 안` : ''}`;
     const lab = deal === 'sale' ? '매매' : deal === 'jeonse' ? '전세' : '월세 보증금';
     const links = [];
     const rowTxt = (r, i) => {
@@ -651,7 +666,23 @@
       total: list.length, sortKo: SORT_KO[sort] || SORT_KO.best };
   }
 
-  const API = { run, DEAL, METRO, lastIn, jeonOf, loadRentAll, normArgs, stationWord, KIND, KIND_NOTE, SIB };
+  /** 장소·역 이름 → 근처 동 목록(빌라·오피스텔·단독 매매처럼 단지 좌표 없이 동 단위로 찾는 도구용 — 6회차 x04 '시립대 근처 오피스텔 1억 이하'):
+      { name, xy, sid, dongs:[{code, dong, d}] } (직선 r 안 동 가운데, 가까운 순) | null */
+  async function nearDongs(station, E, r) {
+    const aux = async p => { try { return E.loadAux ? await E.loadAux(p) : null; } catch (e) { return null; } }, TR = root.JDJ_TRANSIT || req('./asst-transit.js'), q0 = stNm(station || ''); if (!q0 || !TR) return null;
+    const names = [q0].concat(PLACE[q0] && PLACE[q0] !== q0 ? [PLACE[q0]] : []); let xy = null, name = '', sid = '';
+    for (const s0 of METRO.concat(['s01', 's02'])) { const P = await aux('poi/' + s0); const hit = ((P && P.st) || []).find(x => x && names.indexOf(stNm(x[0])) >= 0 && isFinite(x[1])); if (hit) { xy = [hit[1], hit[2]]; name = stNm(hit[0]) + '역'; sid = s0; break; } }
+    if (!xy) { const PL = await aux('places/near'); if (PL && Array.isArray(PL.rows)) {
+      const nz = x => String(x || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, '').replace(/역$/, '').replace(/대학교병원/g, '대병원').replace(/대학병원/g, '대병원').replace(/대학교/g, '대').replace(/대학(?!원)/g, '대');
+      const q = nz(station), hs = q.length >= 2 ? PL.rows.filter(x => Array.isArray(x) && x[0] !== 's' && +x[2] && +x[3] && (nz(x[1]) === q || (q.length >= 3 && (nz(x[1]).indexOf(q) === 0 || q.indexOf(nz(x[1])) === 0)))) : [];
+      const hq = hs.filter(x => nz(x[1]) === q), h = (hq.length ? hq : hs)[0]; if (h) { xy = [+h[2], +h[3]]; name = h[1];
+        for (const s0 of METRO.concat(['s01', 's02'])) { const X = await aux(s0 + '_xy'); const pts = X && X.xy ? Object.values(X.xy) : []; if (pts.some(p => Array.isArray(p) && TR.hav(p, xy) <= NEAR_GU_R)) { sid = s0; break; } } } } }
+    if (!xy || !sid) return null;
+    const X = await aux(sid + '_xy'), D = dongIdx((X && X.xy) || {}), R = r || APPROX_R;
+    const dongs = Object.keys(D).map(k => ({ code: k.split('|')[0], dong: k.split('|')[1], d: TR.hav(D[k].c, xy) })).filter(x => x.d <= R).sort((x, y) => x.d - y.d);
+    return { name, xy, sid, dongs };
+  }
+  const API = { run, DEAL, METRO, lastIn, jeonOf, loadRentAll, normArgs, stationWord, KIND, KIND_NOTE, SIB, nearDongs };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_BSEARCH = API;
 })(typeof window !== 'undefined' ? window : globalThis);

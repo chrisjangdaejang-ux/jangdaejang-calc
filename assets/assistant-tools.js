@@ -1217,8 +1217,13 @@
     async run(a, E) { const B = root.JDJ_BSEARCH || req('./asst-budget-search.js'); if (!B) return { ok: false, why: 'nodata' };
       /* 빌라·오피스텔·단독 매매는 같은 예산으로 실거래 예(nonres_rank — 가격대 가운데에 가까운 순)를 바로(5회차 m03-3 '연수구 단독 사 억 정도면 어디' — budget_search 가 아파트만이라 '자료 없음'으로 끝남) */
       if (a.deal === 'sale' && /^(villa|offi|house)$/.test(String(a.kind || '')) && TOOLS.nonres_rank && a.region) {
-        const mx = +a.max || 0, mn = +a.min || 0, r = await TOOLS.nonres_rank.run(Object.assign({ kind: a.kind, region: a.region, near: 'y', n: Math.min(10, +a.n || 5) }, mx ? { price_max: mx } : {}, mn ? { price_min: mn } : (mx ? { price_min: Math.round(mx * 0.8) } : {})), E).catch(() => null);
-        if (r && r.ok) { r.value = Object.assign({}, r.value, { from_budget: `예산 ${mx ? '~' + won(mx) : ''} ${({ villa: '빌라', offi: '오피스텔', house: '단독·다가구' })[a.kind]} 매매 — 최근 실거래에서 예산 가까운 순(지금 매물이 아님)` }); return r; } }
+        /* 역·장소 근처(6회차 x04 '시립대 근처 오피스텔 1억 이하' — 서울 전체 거래 예로 답함): 그 근처 동(직선 1.5km)이 가장 많은 구의 그 동들로 */
+        let rg0 = a.region, dg0 = '', nearSay = '';
+        if (a.station && B.nearDongs) { const ND = await B.nearDongs(a.station, E).catch(() => null), ix0 = E && (E.ix || (E.ixP ? await E.ixP() : null));
+          if (ND && ND.dongs.length) { const cnt = {}; ND.dongs.forEach(x => { cnt[x.code] = (cnt[x.code] || 0) + 1; }); const top = Object.keys(cnt).sort((x, y) => cnt[y] - cnt[x])[0], g = ((ix0 && ix0.sgg) || {})[top];
+            if (g) { rg0 = `${g.sido || ''} ${g.name}`.trim(); dg0 = ND.dongs.filter(x => x.code === top).slice(0, 8).map(x => x.dong).join(','); nearSay = `${ND.name} 직선 1.5km 안 동(${dg0.split(',').join('·')})`; } } }
+        const mx = +a.max || 0, mn = +a.min || 0, r = await TOOLS.nonres_rank.run(Object.assign({ kind: a.kind, region: rg0, near: 'y', n: Math.min(10, +a.n || 5) }, dg0 ? { dong: dg0 } : {}, mx ? { price_max: mx } : {}, mn ? { price_min: mn } : (mx ? { price_min: Math.round(mx * 0.8) } : {})), E).catch(() => null);
+        if (r && r.ok) { r.value = Object.assign({}, r.value, { from_budget: `예산 ${mx ? '~' + won(mx) : ''} ${({ villa: '빌라', offi: '오피스텔', house: '단독·다가구' })[a.kind]} 매매${nearSay ? ' · ' + nearSay : a.station ? ` · '${a.station}' 위치를 찾지 못해 지역 전체` : ''} — 최근 실거래에서 예산 가까운 순(지금 매물이 아님)` }); return r; } }
       return B.run(a, E); } };
 
   /* 모든 자료 연결(대표 12/15 11:01 '집예보가 가지고 있는 모든 자료를 AI가 사용할 수 있게' · 11:13 '묻지 않은 것도 먼저'): 화면에만 쓰이던 공개 자료 → 도구. 로직은 assets/asst-data-tools.js(화면과 같은 함수·문구)

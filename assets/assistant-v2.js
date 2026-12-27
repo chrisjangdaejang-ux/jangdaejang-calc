@@ -678,6 +678,16 @@
         if (r && r.ok && r.value && /^(budget_search|region_rank|nonres_rank)$/.test(name)) { const pu = purposeOf(uSents);
           if (pu === 'invest') r.value.purpose_note = '투자 질문이에요 — 답에 ① 주택 수 가정(말하지 않았으면 "지금 집이 없다고 보면"처럼 밝히고, 다주택이면 대출 한도·취득세·양도세 조건이 달라진다고 한 줄) ② 후보별 필요한 현금(매매 − 같은 평형 신규 전세)·전세가율·(있으면) 월세 수익률을 도구 값 그대로 붙이세요';
           else if (pu === 'live') r.value.purpose_note = '실거주 질문이에요 — 대출 한도·월 상환액이 궁금할 수 있으니 소득을 말했으면 loan_limit 로, 말하지 않았으면 다음 질문으로 제안하세요'; }
+        /* 사용자가 매매가·전세보증금을 함께 말한 위험 질문(P0 x06-1 고정 회귀 '주안동 빌라 매매 2억 전세 1억 9천이면 위험해?' — 6회차 AI 가 지역 통계만 보고 95% 계산을 빠뜨림):
+           지역 전세가율 도구 결과에 그 집의 전세가율(보증금 ÷ 매매가, lease_calc jeonse_safety 와 같은 계산)을 붙여 첫 문장에 쓰게 */
+        if (r && r.ok && r.value && /^(region_lease|villa_gap|recent_trades|area_trades)$/.test(name) && /(위험|안전|깡통|괜찮|떼일|돌려받)/.test(String(t || '')) && !used.some(u => u.tool === 'lease_calc')) { const G0m = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null);
+          if (G0m && G0m.moneys) {
+          const fx0 = G0m.spokenFix ? G0m.spokenFix(String(t)).text : String(t), ms = G0m.moneys(fx0), sale = ms.find(m => /(매매|매매가|시세|집값)\s*(?:가|는|은)?\s*$/.test(fx0.slice(Math.max(0, m.i - 8), m.i))), dep = ms.find(m => /(전세|보증금)\s*(?:가|는|은)?\s*$/.test(fx0.slice(Math.max(0, m.i - 8), m.i)));
+          if (sale && dep && +sale.v > 0 && +dep.v > 0) { const HT = { villa: 'villa', offi: 'offi', house: 'house', apt: 'apt' }[String(args.kind || (name === 'villa_gap' ? 'villa' : 'apt'))] || 'villa';
+            let x = null; try { x = await T.run({ id: 'v2js', tool: 'lease_calc', args: { calc: 'jeonse_safety', htype: HT, dep: +dep.v, kb: +sale.v, region: String(args.region || ''), senior: 0 } }, EV); } catch (e) { x = null; }
+            const pct = Math.round(+dep.v / +sale.v * 1000) / 10;
+            r.value.user_case = { sale: +sale.v, dep: +dep.v, ratio_pct: pct, say: `말씀하신 매매가 ${sale.s} · 전세보증금 ${dep.s} → 전세가율 ${pct}%${pct >= 90 ? ' — 위험 신호(90% 이상)' : pct >= 80 ? ' — 주의(80% 이상)' : ''}`, use: '그 집 전세가율(user_case.say)을 답 첫 문장에 그대로 쓰고, 지역 통계는 비교 기준으로만', safety: x && x.ok ? x.value : undefined };
+            if (x) used.push({ tool: 'lease_calc', args: { calc: 'jeonse_safety', dep: +dep.v, kb: +sale.v }, r: x }); } } }
         used.push({ tool: name, args, r }); return r;
       };
       /* 같은 턴 같은 호출은 한 번만(대표 12/27 개발 순서 1 · P0 qa1007·x06 — AI 가 같은 도구를 같은 인자로 2~3번 불러 왕복·비용만 늘던 것): 도구 이름 + 인자(키 순서 무관)가 같으면
