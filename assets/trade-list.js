@@ -487,7 +487,10 @@
     if (!ymd(q.from) && rows.length) q.from = periodFrom(ymd(q.to) || rows[0].date, Math.round(+q.months) >= 1 && Math.round(+q.months) <= 120 ? Math.round(+q.months) : 12);
     rows = filter(rows, { from: ymd(q.from), to: ymd(q.to), amin: q.amin, amax: q.amax });
     const K = KINDS[kind] || {}, s = summary(kind, rows), scope = [q && q.gu, q && q.dong, q && q.name].filter(Boolean).join(' ');
-    const per = s.from && s.to ? `${dateKo(s.from)}~${dateKo(s.to)} 계약` : '';
+    /* 기간 하나(공통 규칙 14-1-2 · P0 s041 12/27 — 기간표 '최근 3개월 2026.08.24~11.23'인데 이 줄만 첫 계약일 '09.12~11.23'로 적어 한 답에 기간이 둘로 보이던 것):
+       본 기간(시·군·구 마지막 계약일부터 거꾸로 센 창 — 기간표와 같은 날짜)으로 적음. 창이 없을 때만 실제 첫·마지막 계약일 */
+    const wf = ymd(q.from), wt = ymd(q.to) || s.to;
+    const per = wf && wt && s.from ? `${dateKo(wf)}~${dateKo(wt)} 계약` : s.from && s.to ? `${dateKo(s.from)}~${dateKo(s.to)} 계약` : '';
     let medTxt;
     if (K.rent) medTxt = [s.jn ? `전세 보증금 중간값 ${won(s.jmed)}(${s.jn}건)` : '', s.wn ? `월세 중간값 보증금 ${won(s.wdep)} · 월 ${(s.wmon || 0).toLocaleString('ko-KR')}만 원(${s.wn}건)` : ''].filter(Boolean).join(' · ');
     else if (K.sup) medTxt = s.mn ? `거래가 중간값 ${won(s.med)}(${s.mn}건${s.ndm ? `, 직거래 ${s.ndm}건 포함` : ''}${s.n > s.mn ? `, 지분 거래 ${s.n - s.mn}건 뺌` : ''})${s.smed ? ` · 평형(공급) 기준 3.3㎡당 중간값 ${won(s.smed)}${s.sn < s.mn ? `(평형 확인된 ${s.sn}건)` : ''}` : ''}${s.umed ? ` · 전용 기준 3.3㎡당 중간값 ${won(s.umed)}` : ''}` : '';

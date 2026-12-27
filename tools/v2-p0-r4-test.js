@@ -1,0 +1,76 @@
+/* v2 P0 재시험 남은 공통 문제 3가지(대표 12/27 개발 순서 1 — AI 담당 #612) — 모든 유형 공통 규칙
+   (가) 한 답 안의 같은 기간은 한 표기: nonres_rank 기간 이름에 달 묶음('최근 24개월(2024년 12월~2026년 11월)') 없음 · area_trades 기준 줄 = 맨 위 기간 줄 · 화면에서 뺀 표의 기준 줄은 뺌
+   (나) 이어 묻기 조건(지역·종류·금액)을 AI 자료(ctx 맨 앞)에 · 같은 턴 같은 호출은 한 번만
+   (다) 순위 결과에 '첫 문단에 핵심 숫자' 안내(lead) */
+const fs = require('fs'), path = require('path');
+const V2 = require('../assets/assistant-v2.js'), LLM = require('../assets/llm-gateway.js'), AT = require('../assets/assistant-tools.js'), G = require('../assets/guide-core.js'), NR = require('../assets/asst-nonres.js');
+const IX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'gwangju-index.json'), 'utf8'));
+const sggList = Object.keys(IX.sgg).map(c => { const g = IX.sgg[c], sd = IX.sido.find(x => x.name === g.sido) || {}; return { code: c, name: g.name, sido: g.sido, short: sd.short || '' }; })
+  .concat([{ code: '28177', name: '미추홀구', sido: '인천광역시', short: '인천' }, { code: '26380', name: '사하구', sido: '부산광역시', short: '부산' }]);
+let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console.log('FAIL', m, x === undefined ? '' : JSON.stringify(x).slice(0, 600)); } };
+/** 가짜 서버: calls 를 차례로(한 왕복에 여러 개도) 돌려주고 마지막에 final. 보낸 본문(start)·도구 결과를 기록 */
+async function go(q, info, rounds, res, final) { const seen = [], bodies = []; let k = 0, outs = [];
+  const TL = { NAMES: Object.keys(AT.TOOLS), TOOLS: AT.TOOLS, run: async c => { seen.push([c.tool, JSON.parse(JSON.stringify(c.args))]); return res ? res(c) : { ok: true, value: { head: 'ok', rows: ['1. 가'] } }; } };
+  const gw = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => { if (b.action === 'llmStatus') return { ok: true, live: true }; bodies.push(b);
+    if (k < rounds.length) { const cs = rounds[k++]; return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'tool', items: [{ role: 'user', content: 'u' }], calls: cs.map((c, i) => ({ call_id: `c${k}_${i}`, name: c[0], arguments: JSON.stringify(c[1]) })) }; }
+    outs = (b.items || []).filter(i => i.type === 'function_call_output').map(i => JSON.parse(i.output)); return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: final || '답이에요.' }; } });
+  const E = { G, sggList, sidoList: IX.sido, today: '2026-12-27' };
+  const r = await V2.create({ gw, E, TL }).handle(q, null, info || {}); return { seen, outs, bodies, r, hy: r && r.msgs && r.msgs[0] && r.msgs[0].hy, trace: r && r.trace }; }
+(async () => {
+  /* (가) 기간 이름 — 달 묶음 없음, 말한 그대로 */
+  { const P = NR.periodKey ? null : null; }
+  const src = fs.readFileSync(path.join(__dirname, '..', 'assets', 'asst-nonres.js'), 'utf8');
+  t(/label: \/\^\(y\|ym\)\\d\/\.test\(key\) \? sp : said, span: sp/.test(src), "nonres 기간 이름 = '최근 2년'(달 묶음은 span 에만)");
+  t(/n % 12 === 0 \? n \/ 12 \+ '년'/.test(src), "24개월 → '최근 2년'");
+  /* (가) area_trades 기준 줄 = 맨 위 기간 줄(같은 해 끝 날짜는 연도까지 붙여) */
+  { const AV = require('../assets/asst-view.js'), keep = AV.tradesFor;
+    AV.tradesFor = async () => [{ cap: '서구 · 빌라(연립·다세대) 기간별 거래 수·중간값', months: [3, 1, 6, 12], fold: 1, rows: [['최근 3개월\n2026.08.24~11.23', '10건', '7,500만 원\n10건 기준', '832만 원']] }, { cap: '최근 계약 5건', rows: [['2026.11.23', '가']], note: '2026.08.24~2026.11.23 계약 공개 실거래 10건 기준' }];
+    try { const rr = await AT.TOOLS.area_trades.run({ kind: 'apt', region: '광주 서구' }, { G });
+      t(rr.ok && rr.asOf === '최근 3개월 2026.08.24~2026.11.23 계약', 'area_trades asOf = 맨 위 기간 줄 이름·날짜', rr.asOf); } finally { AV.tradesFor = keep; } }
+  /* (가) 화면에서 뺀 순위표(시세 질문)의 기준 줄은 빼고, 보이는 표의 기준 줄만 */
+  { const res = c => c.tool === 'nonres_rank' ? { ok: true, value: { head: '광주 서구 빌라 거래가 높은 거래 5건', rows: ['1. 서구 광천동 가빌라 — 2억 원 — 2026.11.23 계약'], total: 40 }, tbl: { cap: '순위', head: ['순위', '값'], rows: [['1. 서구 광천동 가빌라', '2억 원']] }, asOf: '최근 1년 2025.12.01~2026.11.23 계약' }
+      : { ok: true, value: { head: '서구 · 빌라 기간별 거래 수·중간값', rows: ['최근 3개월 2026.08.24~11.23 · 10건'] }, tradeTables: [{ cap: '서구 · 빌라 기간별', head: ['기간', '거래 수'], rows: [['최근 3개월\n2026.08.24~11.23', '10건']], months: [3] }], asOf: '최근 3개월 2026.08.24~2026.11.23 계약' };
+    const x = await go('광주 서구 빌라 시세 어때?', {}, [[['nonres_rank', { kind: 'villa', region: '광주 서구', metric: 'hi', n: 5 }], ['area_trades', { kind: 'villa', deal: 'sale', region: '광주 서구' }]]], res, '광주 서구 빌라는 최근 3개월 10건 거래됐어요.');
+    if (process.env.DBG) console.log(JSON.stringify(x.trace).slice(0,800), JSON.stringify(x.hy).slice(0,1500));
+    t(x.hy && JSON.stringify(x.hy.asOf) === JSON.stringify(['최근 3개월 2026.08.24~2026.11.23 계약']), '시세 질문: 뺀 순위표의 최근 1년 기준 줄 빠짐 — 기준 줄 하나', x.hy && x.hy.asOf);
+    t(x.hy && !('_dropT' in x.hy), '임시 칸(_dropT)은 화면 자료에 남지 않음'); }
+  /* (나) 같은 턴 같은 호출은 한 번만 — 다른 왕복·같은 왕복 모두, 키 순서 달라도 */
+  { const x = await go('제천시 장락동 지목 대 토지 최근 3년 매매', {}, [[['area_trades', { kind: 'land', deal: 'sale', region: '제천시', dong: '장락동', months: 36, jimok: '대' }]], [['area_trades', { jimok: '대', months: 36, dong: '장락동', region: '제천시', deal: 'sale', kind: 'land' }]], [['area_trades', { kind: 'land', deal: 'sale', region: '제천시', dong: '장락동', months: 36, jimok: '대' }], ['area_trades', { kind: 'land', deal: 'sale', region: '제천시', dong: '장락동', months: 36, jimok: '대' }]]]);
+    t(x.seen.filter(s => s[0] === 'area_trades').length === 1, '같은 인자 area_trades 4번 → 실제 실행 1번(qa1007)', x.seen.length);
+    t((x.trace.tools || []).filter(n => n === 'area_trades').length === 1, '결과 목록(trace)에도 1번', x.trace.tools);
+    t(x.outs.filter(o => o.value && /이미 불렀어요/.test(o.value.msg || '')).length >= 1, "되풀이 호출엔 '이미 불렀어요 — 앞 결과로 답'", x.outs); }
+  { const A = ['nonres_rank', { kind: 'building', region: '부산 사하구', dong: '다대동', metric: 'hi', period: '최근 2년', n: 10 }];
+    const x = await go('부산 사하구 다대동 통건물 매매 최근 2년', {}, [[A], [A]]);
+    const rs = x.bodies.filter(b => b.kind === 'chat').map(b => b.round);
+    t(rs.length === 3 && rs[1] === 2 && rs[2] === 4, "앞 차례 호출이 모두 되풀이면 다음 차례는 마지막 차례 번호(서버 tool_choice none — 도구 없이 답)", rs); }
+  { const x = await go('달서구 월성동 공장 최근 3년', {}, [[['area_trades', { kind: 'factory', region: '달서구', dong: '월성동', months: 36 }]], [['area_trades', { kind: 'factory', region: '달서구', dong: '월성동', months: 12 }]]]);
+    t(x.seen.filter(s => s[0] === 'area_trades').length === 2, '인자가 다르면 따로 실행', x.seen); }
+  { let n = 0; const x = await go('달서구 월성동 공장 최근 3년', {}, [[['area_trades', { kind: 'factory', region: '달서구', dong: '월성동', months: 36 }]], [['area_trades', { kind: 'factory', region: '달서구', dong: '월성동', months: 36 }]]], c => (++n === 1 ? { ok: false, why: 'fail' } : { ok: true, value: { head: 'ok', rows: ['1'] } }));
+    t(x.seen.length === 2, '앞 호출이 실패(fail)면 같은 인자라도 다시 실행', x.seen); }
+  /* (나) 이어 묻기 조건 — 앞 턴의 지역·종류·금액(역할별)과 보증금÷매매가 */
+  { const turns = [{ r: 'b', t: '안녕하세요' }, { r: 'u', t: '미추홀구 주안동 빌라 매매 2억 전세 1억 9천이면 위험해?' }, { r: 'b', t: '매매가 2억 원, 전세보증금 1억 9천만 원이면 위험도가 높아요.' }];
+    const x = await go('보증보험 들 수 있어?', { turns, users: ['미추홀구 주안동 빌라 매매 2억 전세 1억 9천이면 위험해?', '보증보험 들 수 있어?'] }, [], null, '전세가율 95%라 90% 기준을 넘어요.');
+    const st = x.bodies.find(b => b.start) || {}, s0 = st.start || {};
+    const ctx = String(s0.ctx || ''), kn = String(s0.known || '');
+    t(/사용자가 이 대화에서 말한 조건/.test(ctx) && /종류 빌라/.test(ctx) && /매매가 2억 원/.test(ctx) && /전세 보증금 1억 9,000만 원/.test(ctx) && /보증금 ÷ 매매가 95%/.test(ctx), 'x06 2턴: ctx 에 종류·매매가·전세 보증금·95%', ctx);
+    t(/주안동/.test(ctx), 'x06 2턴: ctx 에 지역(동)', ctx);
+    t(/90% 이하/.test(ctx) && /결론부터/.test(ctx), '기준선과 비교한 결론부터 — 안내', ctx);
+    t(!kn, 'v1 칸(기억한 조건 known)은 쓰지 않음 — ctx 에만', kn);
+    t(x.hy && /95%/.test(x.hy.t), "답의 '95%'가 숫자 검사에서 빠지지 않음", x.hy && x.hy.t); }
+  { const x = await go('광주 서구 빌라 시세 어때?', { turns: [{ r: 'b', t: '안녕하세요' }] }, []);
+    const s0 = (x.bodies.find(b => b.start) || {}).start || {}; t(!/사용자가 이 대화에서 말한 조건/.test(String(s0.ctx || '')) && !s0.known, '첫 질문에는 조건 줄 없음', s0); }
+  /* (다) 순위 결과 lead 안내 */
+  { const x = await go('부산 사하구 다대동 통건물 매매 최근 2년', {}, [[['nonres_rank', { kind: 'building', region: '부산 사하구', dong: '다대동', metric: 'hi', period: '최근 2년', n: 10 }]]], () => ({ ok: true, value: { head: '부산 사하구 다대동 최근 2년 건물 거래가 높은 거래 10건', rows: ['1. 사하구 다대동 — 72억 원 — 2024.12.26 계약'], total: 14 } }));
+    const o = x.outs.find(z => z.value && z.value.lead); t(o && /total 14건/.test(o.value.lead) && /1위의 금액·계약일/.test(o.value.lead) && /첫 문단/.test(o.value.lead), 'nonres_rank 결과에 첫 문단 핵심 숫자 안내(qa0106)', x.outs); }
+  /* 숫자 검사: 도구 '2023.12.24~2026.12.23'(JSON 글 안 '\\n' 뒤 날짜 포함)과 답의 같은 날짜는 근거 있음 — 재작성 왕복 없음(qa0807) · 없는 날짜는 그대로 걸림 */
+  { const src = JSON.stringify({ ok: true, value: { rows: ['평택시 비전동 · 토지 기간별 거래 수·중간값\n최근 3년 2023.12.24~2026.12.23 · 21건', '최근 계약\n2026.07.12 · 228.2㎡ · 2억 7,600만 원'] } });
+    const g1 = LLM.numGuard('국토교통부 실거래 2023.12.24~2026.12.23에 21건이고 2026.07.12 계약은 2억 7,600만 원이에요.', [src], []);
+    const g2 = LLM.numGuard('국토교통부 실거래 2026.11.30 계약 21건이에요.', [src], []);
+    t(!g1.dropped.length && g2.dropped.length === 1, '숫자 검사: 기간 날짜 짝 근거 인정 · 없는 날짜는 뺌', [g1.dropped, g2.dropped]); }
+  /* 바로가기: 보증보험·깡통 이어 묻기는 전월세 주제 + 전세 안전 점검(x06 2턴) */
+  { const AV = require('../assets/asst-view.js'), sc = AV.shortcuts([{ tool: 'lease_calc', args: { calc: 'jeonse_safety', region: '미추홀구' }, r: { ok: true } }], '보증보험 들 수 있어?', { G, sggList, sidoList: IX.sido });
+    t(sc.some(l => l.href === 'jeonse/safety/') && sc.some(l => /^jeonse\/\?/.test(l.href)), "'보증보험 들 수 있어?' → 전세 안전 점검·전월세 시세 바로가기", sc); }
+  /* 서버 지시문(답 구성 14-1-2·14-6)에도 같은 규칙 */
+  { const GS = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8'); t(/한 답에서 같은 기간은 한 표기/.test(GS) && /순위·목록 답의 첫 문단에는 그 결과의 핵심 숫자 2개 이상/.test(GS), '서버 지시문에 기간 하나·순위 첫 문단 규칙'); }
+  console.log(`v2-p0-r4: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

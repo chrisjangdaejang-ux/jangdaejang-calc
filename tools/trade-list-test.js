@@ -85,7 +85,7 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
       assert.equal(PS.supAt(u, 84.97), 112.4); assert.equal(PS.supAt(u, 84.9), null);
     } finally { delete PS.SUPX['11680']; }
   });
-  await check('아파트: 중간값은 직거래 포함(대표 지시 12/21 모든 거래 그대로) · 건수·실제 첫/마지막 계약일 · 최근 5건', () => {
+  await check('아파트: 중간값은 직거래 포함(대표 지시 12/21 모든 거래 그대로) · 건수·기간(가장 최근 계약일부터 센 창 — 기간표와 같은 날짜, 공통 규칙 14-1-2) · 최근 5건', () => {
     const r = L.filter(L.rowsOf('apt', apt), { name: '테스트' }), t = L.table('apt', r, { g: '11680', gu: '강남구', dong: '역삼동', name: '테스트아파트' });
     /* 기본 기간 = 가장 최근 계약(2026.11.20)부터 1년 → 2025.10.01 거래는 빠짐 */
     const inYr = r.filter(x => x.date >= L.periodFrom('20261120', 12));
@@ -94,7 +94,7 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
     const ok = inYr.map(x => x.amt).sort((a, b) => a - b);
     assert.equal(t.sum.med, ok.length % 2 ? ok[(ok.length - 1) / 2] : Math.round((ok[ok.length / 2 - 1] + ok[ok.length / 2]) / 2));
     assert.equal(t.sum.mn, 6); assert.equal(t.sum.nd, 1); assert.equal(t.sum.n, 6);
-    assert(t.note.includes('2026.07.01~2026.11.20 계약')); assert(t.note.includes('6건, 직거래 1건 포함')); assert(!t.note.includes('직거래 1건 제외')); assert(!/실시간/.test(t.note));
+    assert(t.note.includes('2025.11.21~2026.11.20 계약')); assert(!t.note.includes('2026.07.01~')); assert(t.note.includes('6건, 직거래 1건 포함')); assert(!t.note.includes('직거래 1건 제외')); assert(!/실시간/.test(t.note));
     assert(t.note.includes('전용면적(집 안 실제 사용 면적)'));
     assert(t.href.startsWith('trades/?k=apt&g=11680&gu=')); assert(L.HREF_RE.test(t.href)); assert(t.href.includes('&from=20251121'));
     assert.equal(t.label, '최근 거래 더 보기 (6건)');

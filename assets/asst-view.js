@@ -233,7 +233,7 @@
     if (R.some(x => x.tool === 'loan_limit' && x.r && x.r.why === 'gap' && x.r.value && x.r.value.kind)) return 'comm';   // 상가·토지·건물 대출(주택 대출 계산은 막힘 — critical-385 MX029): 주택 대출 계산기 대신 상가 화면
     if (has(/^(comm_price|comm_loan|lot_lookup)$/) || R.some(x => /^(nonres_rank|trade_volume|area_trades)$/.test(x.tool) && /^(shop|building|factory|land)$/.test(String((x.args || {}).kind || ''))) || /(상가|건물|빌딩|공장|창고|토지|땅|임야|농지)/.test(q)) return 'comm';
     if (has(/^(loan_limit|afford)$/) || /(대출|LTV|DSR|주담대|이자)/i.test(q)) return 'loan';
-    if (has(/^(region_lease)$/) || /(전세|월세|전월세|보증금|전세가율)/.test(q)) return 'rent';
+    if (has(/^(region_lease|lease_calc|hug_check|jeonse_loan|villa_gap)$/) || /(전세|월세|전월세|보증금|전세가율|보증\s*보험|반환\s*보증|HUG|깡통|역전세|확정\s*일자|전입\s*신고)/i.test(q)) return 'rent';   // 전세 안전·보증보험 이어 묻기(P0 x06 2턴 '보증보험 들 수 있어?'에 '내 집 시세' 바로가기)도 전월세 주제
     return 'sise';
   }
   function shortcuts(results, t, E) {
@@ -248,7 +248,7 @@
     if (!code && t && E.G && E.G.extract) { const e = E.G.extract(String(t), { sgg: sg, sido: E.sidoList || [] }); if (e && e.region && e.region.code) code = String(e.region.code); }
     const kindArg = (R.map(x => (x.args || {}).kind).filter(Boolean).pop()) || (/오피스텔/.test(t) ? 'offi' : /(빌라|다세대|연립)/.test(t) ? 'villa' : /(상가|건물|빌딩)/.test(t) ? 'comm' : /(토지|땅)/.test(t) ? 'land' : 'apt');
     const area = R.map(x => +((x.args || {}).area) || 0).filter(v => v > 0).pop() || 0;
-    const tp = topicOf(R, t);
+    const tp = topicOf(R, t), has0 = re => R.some(x => re.test(x.tool));
     const danjiH = dj && AT && AT.danjiHref ? AT.danjiHref(dj, area ? String(area) : '') : '';
     const KD = { offi: 'o', off: 'o', villa: 'v', house: 'd', house_rent: 'd', shop: 'bld', building: 'bld', comm: 'bld', factory: 'bld', land: 'land' }, kd = KD[kindArg] || '';
     const mapH = kd ? 'map/?kd=' + kd : code ? 'map/?hq=' + encodeURIComponent(JSON.stringify({ d: [], g: [code], t: ['apt'], l: [], b: null, r: null, w: null, p: null, a: null, y: null, x: 0, f: { any: [], all: [] } })) : 'map/';   // 지도 종류 kd(assets/map-kinds.js) · 아파트는 지역 조건(hq)
@@ -262,7 +262,7 @@
       case 'cy': put('청약 공고·가점', 'chungyak/'); break;
       case 'comm': put(kd === 'land' ? '토지 지도' : '상가·건물 지도', 'map/?kd=' + (kd === 'land' ? 'land' : 'bld')); put('매물 가격 확인', 'check/?t=' + (ck === 'land' ? 'land' : 'comm') + (code ? '&g=' + code : '')); break;
       case 'loan': put('대출 계산기', 'loan/'); break;
-      case 'rent': put('전월세 시세', 'jeonse/?' + ['k=' + (kindArg === 'offi' ? 'o' : kindArg === 'villa' ? 'v' : 'a'), code ? 'g=' + code : ''].filter(Boolean).join('&')); break;
+      case 'rent': if (/(보증\s*보험|반환\s*보증|HUG|깡통|역전세|위험|안전|떼일|돌려\s*받)/i.test(String(t || '')) || has0(/^(hug_check|lease_calc)$/)) put('전세 안전 점검', 'jeonse/safety/'); put('전월세 시세', 'jeonse/?' + ['k=' + (kindArg === 'offi' ? 'o' : kindArg === 'villa' ? 'v' : 'a'), code ? 'g=' + code : ''].filter(Boolean).join('&')); break;
       default: break;
     }
     if (danjiH) put(nm ? `${nm} 내 집 시세` : '내 집 시세', danjiH);
