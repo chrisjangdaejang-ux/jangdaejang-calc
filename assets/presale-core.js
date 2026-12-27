@@ -19,7 +19,7 @@
    window.JDJ_PRESALE = { DEFAULT_RATIO, bandOf, findComplex, yearsFor, rowsOf, summary, typeOf, premiumOf, payPlan, nearNew, load } · node require 됨 */
 (function (root) {
   'use strict';
-  const PY = 3.3058;
+  const PY = 3.305785;
   const DEFAULT_RATIO = { dep: 10, mid: 60, bal: 30, midN: 6 };      // 일반적 예시(가정) — 공고문 값 우선
   const median = a => { const s = a.filter(v => isFinite(v)).slice().sort((x, y) => x - y), n = s.length; if (!n) return null; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
   const rnd = v => v == null ? null : Math.round(v);

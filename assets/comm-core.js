@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
   const M = () => root.JDJ_MINE || (typeof require === 'function' ? require('./mine-core.js') : null);
-  const PY = 3.3058;
+  const PY = 3.305785;
   const TYPES = { c: { short: '구분상가·사무실', long: '집합 건물의 한 칸(구분상가·사무실 호실)', area: '전용면적', unit: '전용 3.3㎡당' },
                   g: { short: '통건물', long: '건물 한 채 전체(통건물)', area: '대지면적', unit: '대지 3.3㎡당' } };
   const LU = { all: '전체', com: '상업지역', res: '주거지역', etc: '그 밖(공업·녹지·관리 등)' };

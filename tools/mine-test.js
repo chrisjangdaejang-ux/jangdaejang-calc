@@ -455,6 +455,8 @@ if (DIR && fs.existsSync(path.join(DIR, 'index.json'))) {
   check('deals 없으면 예전 그대로(선)', [sp2.pre === PS2.SPARSE, !!sp2.lines[1].pts], [true, false], '');
 }
 
+{ const g = new Map(); for (const [apt, n] of [['해오름마을봉담그대가1단지', 300], ['해오름마을1단지중흥S-클래스에듀하이', 50]]) g.set(apt, { apt, dong: 'x동', n, al: [], bands: [] });
+  check('같은 순위면 검색어가 이름에 그대로 든 단지 먼저(12/27 해오름마을1단지)', M.searchDanji(g, '해오름마을1단지', 5).map(d => d.apt), ['해오름마을1단지중흥S-클래스에듀하이', '해오름마을봉담그대가1단지'], '지도 검색 실사용'); }
 let bad = 0;
 for (const r of rows) { if (!r.ok) bad++; console.log((r.ok ? 'OK  ' : 'FAIL') + ' ' + r.name + (r.ok ? '' : `\n     got ${JSON.stringify(r.got)}\n    want ${JSON.stringify(r.want)}  (${r.basis})`)); }
 console.log(`\n${rows.length - bad}/${rows.length} 통과`);

@@ -18,6 +18,7 @@ ONLY=set(sys.argv[4].split(',')) if len(sys.argv)>4 and sys.argv[4] else None
 import os
 V=os.environ.get('V2','1')
 URL='https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assistant/?v2='+V
+LOCAL=os.environ.get('LOCAL','')   # 예: LOCAL=$PWD/../.. — 화면 스크립트만 작업 폴더 것으로(서버 지시문은 운영 그대로)
 ROWS="()=>[...document.querySelectorAll('.gch-log > *')].map(e=>({c:e.className,t:e.innerText,links:[...e.querySelectorAll('a[href]')].map(a=>[a.innerText.trim(),a.getAttribute('href')]).slice(0,30),btns:[...e.querySelectorAll('button')].map(b=>[b.innerText.trim(),b.dataset.qv||b.dataset.plan||b.dataset.open||'']).slice(0,30)}))"   # 3회차: 답 끝 바로가기(링크 주소)·이어 묻기 단추도 저장(대화 품질 판정)
 BUSY=['확인하고 있어요','계산 중','계산하고 있어요','기다려 주세요','찾고 있어요','생각 중','살펴보고','불러오는 중']
 async def turn(pg, q, reqs):
@@ -41,8 +42,14 @@ async def turn(pg, q, reqs):
           'n_v2':sum(1 for x in rq if x['v2']),'n_legacy':sum(1 for x in rq if not x['v2']),'bodies':[x['b'] for x in rq]}
 async def one(b, c, out, sem):
   async with sem:
-    ctx=await b.new_context(viewport={'width':412,'height':915}, user_agent=UA, is_mobile=True, has_touch=True, locale='ko-KR')
+    ctx=await b.new_context(viewport={'width':412,'height':915}, user_agent=UA, is_mobile=True, has_touch=True, locale='ko-KR', **({'service_workers':'block'} if LOCAL else {}))
     await ctx.add_init_script("try{localStorage.setItem('jdj_ai_runner','1');localStorage.setItem('jdj_v2','"+V+"')}catch(e){}")
+    if LOCAL:   # 병합 전 확인: 운영 화면·운영 AI 서버 그대로, 화면 스크립트(assets/*.js)만 이 작업 폴더 파일로(LOCAL=저장소 경로)
+      async def _loc(route):
+        u=route.request.url.split('?')[0]; rel=u.split('/jangdaejang-calc/',1)[-1]; fp=os.path.join(LOCAL,rel)
+        if rel.startswith('assets/') and rel.endswith('.js') and os.path.isfile(fp): await route.fulfill(path=fp, content_type='application/javascript; charset=utf-8', headers={'cache-control':'no-store'})
+        else: await route.continue_()
+      await ctx.route('**/jangdaejang-calc/assets/**', _loc)
     pg=await ctx.new_page(); errs=[]; reqs=[]; resps=[]
     pg.on('pageerror', lambda e: errs.append(str(e)[:150]))
     def onreq(r):
