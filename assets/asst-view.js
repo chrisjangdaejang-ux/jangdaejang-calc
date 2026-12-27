@@ -194,8 +194,19 @@
     }
     const o = one(sale, jeon, wol);
     if (!o.n && !rent.length) return { empty: true, basis };
-    return { mode: 'stat', where, o, basis, tbl: { cap: `${where} ${SK[2]} 매매·전월세 중간값(최근 ${years > 1 ? years + '년' : '1년'} ${from.slice(0, 4)}.${from.slice(4, 6)}.${from.slice(6, 8)}~${today.slice(0, 4)}.${today.slice(4, 6)}.${today.slice(6, 8)} 계약${band})`, head: ['항목', '값', '거래 수'],
-      rows: [['매매 중간값', o.sale != null ? won(o.sale) : '-', `${o.n}건`], ['전세 중간값', o.jeonse != null ? won(o.jeonse) : '-', `${o.jn}건`], ['월세(보증금·월세) 중간값', o.wmon != null ? `${won(o.wdep || 0)} · 월 ${won(o.wmon)}` : '-', `${o.wn}건`], ['전세가율(같은 건물 짝)', o.ratio != null ? `${o.ratio}%` : '-', `짝 ${o.rb}곳${o.rb && o.rb < 3 ? ' — 참고' : ''}`], ['단순 수익률(연, 같은 건물 짝)', o.yld != null ? `${o.yld}%` : '-', `짝 ${o.yb}곳${o.yb && o.yb < 3 ? ' — 참고' : ''}`]] } };
+    /* 대표값은 공용 계산(rep-core — 대표 12/27 '같은 데이터·같은 계산' · 5회차 정의 차이 18턴: 전세 대표값이 도구마다 달라 정답 region_lease 와 market_lookup 이 갈림):
+       매매·전세·월세 가운데값 = 기간 공통 규칙(시·군·구 자료 마지막 계약일부터 3개월, 5건 미만이면 1년) · 전세·월세는 신규 계약(갱신 포함은 참고). 전세가율·수익률은 같은 건물 짝이라 최근 1년(짝이 적으면 3년)으로 따로 */
+    const RPc = root.JDJ_REP || (typeof require === 'function' ? (() => { try { return require('./rep-core.js'); } catch (e) { return null; } })() : null);
+    let rp = null;
+    if (RPc && (years || 1) === 1) { const nb = r => String(r.date || '').replace(/\D/g, ''), RR = R.rows.filter(r => r.dep != null && inA(r)).map(r => Object.assign({}, r, { date: nb(r) })), SS = S.rows.filter(r => r.amt > 0 && inA(r)).map(r => Object.assign({}, r, { date: nb(r) }));
+      const rr = RPc.rentRep(RR, RPc.window(rEnd)), sp = RPc.pick(SS, RPc.window(today)), lb = x => x && x.lead ? { v: x.v, n: x.n, label: x.label, period: x.period, from: x.from, to: x.to } : null;
+      rp = { sale: lb(sp), j: lb(rr.j), jref: rr.j && rr.j.ref ? lb(rr.j.ref) : null, w: rr.w && rr.w.lead ? Object.assign(lb(rr.w), { dep: rr.w.dep }) : null, basis: '전세·월세는 신규 계약 기준(갱신 포함 값은 참고)' };
+      if (rp.sale) { o.sale = Math.round(rp.sale.v); o.n = rp.sale.n; } if (rp.j) { o.jeonse = Math.round(rp.j.v); o.jn = rp.j.n; } if (rp.w) { o.wmon = Math.round(rp.w.v); o.wdep = rp.w.dep != null ? Math.round(rp.w.dep) : o.wdep; o.wn = rp.w.n; }
+      o.rep = rp; }
+    const per = x => x ? `${x.label} ${x.period}` : `최근 1년 ${from.slice(0, 4)}.${from.slice(4, 6)}.${from.slice(6, 8)}~${today.slice(0, 4)}.${today.slice(4, 6)}.${today.slice(6, 8)} 계약`;
+    return { mode: 'stat', where, o, basis: rp ? basis + ` · 대표값(매매 ${per(rp.sale)} · 전세 신규 ${per(rp.j)}${rp.w ? ` · 월세 신규 ${per(rp.w)}` : ''}) — 전세가율·수익률은 최근 1년 같은 건물 짝` : basis, tbl: { cap: rp ? `${where} ${SK[2]} 매매·전월세 대표값(기간 공통 규칙 · 전세·월세는 신규 계약${band})` : `${where} ${SK[2]} 매매·전월세 중간값(최근 ${years > 1 ? years + '년' : '1년'} ${from.slice(0, 4)}.${from.slice(4, 6)}.${from.slice(6, 8)}~${today.slice(0, 4)}.${today.slice(4, 6)}.${today.slice(6, 8)} 계약${band})`, head: rp ? ['항목', '값', '거래 수·기간'] : ['항목', '값', '거래 수'],
+      rows: (rp ? [['매매 가운데값', o.sale != null ? won(o.sale) : '-', `${o.n}건 · ${per(rp.sale)}`], ['전세 가운데값(신규 계약)', o.jeonse != null ? won(o.jeonse) : '-', `${o.jn}건 · ${per(rp.j)}`]].concat(rp.jref && rp.jref.v != null ? [['전세(갱신 포함 — 참고)', won(Math.round(rp.jref.v)), `${rp.jref.n}건 · ${per(rp.jref)}`]] : []).concat([['월세(보증금·월세) 가운데값(신규 계약)', o.wmon != null ? `${won(o.wdep || 0)} · 월 ${won(o.wmon)}` : '-', `${o.wn}건 · ${per(rp.w)}`]])
+      : [['매매 중간값', o.sale != null ? won(o.sale) : '-', `${o.n}건`], ['전세 중간값', o.jeonse != null ? won(o.jeonse) : '-', `${o.jn}건`], ['월세(보증금·월세) 중간값', o.wmon != null ? `${won(o.wdep || 0)} · 월 ${won(o.wmon)}` : '-', `${o.wn}건`]]).concat([['전세가율(같은 건물 짝)', o.ratio != null ? `${o.ratio}%` : '-', `짝 ${o.rb}곳${o.rb && o.rb < 3 ? ' — 참고' : ''}`], ['단순 수익률(연, 같은 건물 짝)', o.yld != null ? `${o.yld}%` : '-', `짝 ${o.yb}곳${o.yb && o.yb < 3 ? ' — 참고' : ''}`]]) } };
   }
   /** #440 계산 화면 공용 계약. 도구가 calcView={title,inputs:[{label,value}],result:{label,value},rows:[{label,value,note}]} 생성.
       성공한 도구 결과에만 연결하며, 문자열 그대로 보여 주고 유추/계산/단위 변경하지 않는다. 누락값은 임의로 0을 채우지 않음. */

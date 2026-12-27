@@ -8,7 +8,7 @@ const FX = path.join(__dirname, 'fixtures', 'lease'), get = p => { try { return 
 const E = { L, G, today: '2026-12-23', loadAux: p => Promise.resolve(get(p)), ixP: () => Promise.resolve(get('index')) };
 (async () => {
   const r = await AT.TOOLS.region_lease.run({ kind: 'offi', region: '창원시 성산구' }, E);
-  check('창원 성산구 오피스텔: 매매·전세·월세 중간값 + 전세가율·수익률(같은 건물 짝 3곳 이상)', r.ok && r.value.ratio != null && r.value.yield != null && r.tbl.rows.length === 5, r.value);
+  check('창원 성산구 오피스텔: 매매·전세·월세 중간값 + 전세가율·수익률(같은 건물 짝 3곳 이상)', r.ok && r.value.ratio != null && r.value.yield != null && r.tbl.rows.length >= 5 && r.tbl.rows.some(x => /전세 가운데값\(신규 계약\)/.test(x[0])) && r.tbl.rows.some(x => /갱신 포함 — 참고/.test(x[0])), r.value);   // 12/27: 대표값 rep-core(신규 기준·기간 공통 규칙) + 갱신 포함 참고 줄
   check('전세가율은 같은 건물 짝이라 상식 범위(40~110%) — 지역 중간값끼리 나눈 141%·231% 아님', r.value.ratio >= 40 && r.value.ratio <= 110, r.value.ratio);
   check('단순 수익률 계산표(calcView)·기준 줄(짝·세금 전)', r.value.calcView && /단순 수익률/.test(r.value.calcView.result.label) && /같은 건물/.test(r.basis[0]) && /세금·관리비·공실 빼기 전/.test(r.basis[0]));
   const k = await AT.TOOLS.region_lease.run({ kind: 'offi', region: '창원시 성산구', mode: 'rank' }, E);

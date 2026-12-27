@@ -17,5 +17,16 @@ let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console
   const o = outs.find(z => z.why === 'use_cands');
   t(o && /직전 순위 목록/.test(o.value.cands) && /가오피스텔/.test(o.value.cands) && /나오피스텔/.test(o.value.cands), "순위 목록 뒤 '그중' → 새로 찾지 않고 직전 순위 줄 안에서(use_cands)", outs);
   t(seen.filter(x => x === 'nonres_rank').length === 1, '두 번째 턴에 순위 도구를 다시 실행하지 않음', seen);
+  /* 단가 표기 출력 단계 막기 — '평당' → '3.3㎡당', '84㎡ 당첨'은 그대로 */
+  t(V2.tidy('평당 2,000만 원이에요.') === '3.3㎡당 2,000만 원이에요.' && V2.tidy('1평당 500만 원') === '3.3㎡당 500만 원' && V2.tidy('전용 84㎡ 당첨 가점') === '전용 84㎡ 당첨 가점', "출력: '평당' → '3.3㎡당'");
+  /* region_lease 대표값 = rep-core(신규 계약·기간 공통 규칙) */
+  { const AV = require('../assets/asst-view.js'), TLm = require('../assets/trade-list.js');
+    const sale = [], rent = []; for (let i = 0; i < 6; i++) sale.push({ dong: '가동', name: 'A', area: 60, amt: 20000 + i * 100, date: '202612' + String(10 + i) });
+    for (let i = 0; i < 6; i++) rent.push({ dong: '가동', name: 'A', area: 60, dep: 15000 + i * 100, mon: 0, renew: '신규', date: '202612' + String(10 + i) });
+    rent.push({ dong: '가동', name: 'A', area: 60, dep: 5000, mon: 0, renew: '갱신', date: '20261216' });
+    sale.reverse(); rent.sort((a, b) => b.date.localeCompare(a.date));
+    const E3 = { today: '2026-12-27', L: TLm, G, tradesFor: async k => /rent/.test(k) ? { sd: '서울특별시', gu: '강남구', dong: '가동', rows: rent, all: rent } : { sd: '서울특별시', gu: '강남구', dong: '가동', rows: sale, all: sale } };
+    const r = await AT.TOOLS.region_lease.run({ kind: 'villa', region: '강남구', dong: '가동' }, E3), rows = (r.value && r.value.rows) || [];
+    t(r.ok && rows.some(x => /전세 가운데값\(신규 계약\) — 1억 5,250만 원 — 6건 · 최근 3개월/.test(x)) && rows.some(x => /갱신 포함 — 참고/.test(x)), 'region_lease 전세 대표값 = 신규 계약 3개월(갱신 5,000만 원은 참고 줄)', rows); }
   console.log(`v2-crit5: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

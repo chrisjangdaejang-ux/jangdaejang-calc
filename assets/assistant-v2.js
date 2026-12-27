@@ -80,8 +80,10 @@
   const PREDICT = /집예보[^.\n]{0,40}(예측|전망|예상)[^.\n]{0,30}(오를|오른다|상승|떨어|하락|억\s*원|만\s*원)|집예보[^.\n]{0,60}(오를|올라|상승|떨어|하락)[^.\n]{0,20}(예측|전망|예상)|집예보[^.\n]{0,20}(미래\s*가격|향후\s*가격)/;
   /* 내부 처리 사정이 답에 새어 나온 문장(전국 대화 시험 AC-2: '도구가 반환한 목록에서는 15곳의 세부 정보를 확인할 수 있어') — 문장째 뺌(숫자는 바꾸지 않음) */
   const INTERNAL = /(도구(가|에서)?\s*(반환|돌려준|목록)|전달된\s*결과|결과에\s*\d+\s*곳(만|중)|세부\s*정보를\s*확인할\s*수\s*있|길이\s*때문에|AI\s*에게만|trimmed|JSON|함수)/;
+  /* 단가 표기는 '3.3㎡당'(대표 12/26 · 5회차 비교 세트 '평당' 재발 방지 — 출력 단계에서): 'N평당'·'평당 가격' → '3.3㎡당' (사용자 말 인용·면적 '84㎡ 당첨'은 그대로) */
+  const PYUNG = t => String(t).replace(/(^|[^\d.가-힣])평당(?=\s|[0-9가-힣(]|$)/g, '$13.3㎡당').replace(/(^|[^\d.])1\s*평당/g, '$13.3㎡당');
   function tidy(text) {
-    const lines = String(text || '').split('\n').map(l => {
+    const lines = String(text || '').split('\n').map(PYUNG).map(l => {
       if (/^\s*\|/.test(l)) return RIVAL.test(l) ? '' : l;   // 표 줄은 통째로
       return l.split(/(?<=[.!?。])\s+/).filter(sn => !RIVAL.test(sn) && !PREDICT.test(sn) && !INTERNAL.test(sn)).join(' ');
     });
