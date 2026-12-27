@@ -387,6 +387,9 @@
         if (args.acqp != null && role.buy.length && role.buy.indexOf(+args.acqp) < 0) args.acqp = role.buy[0];
         if (args.salep != null && !(role.sale.indexOf(+args.salep) >= 0 || (same && args.acqp != null && +args.salep === +args.acqp) || (role.none.indexOf(+args.salep) >= 0 && !(args.acqp != null && +args.salep === +args.acqp)))) delete args.salep;   // 역할을 알 수 없는 금액('팔 때 4억')은 그대로 — 산 값과 같으면 뺌(예전 규칙)
         if (args.salep == null && same && args.acqp != null) args.salep = +args.acqp; }
+      /* 빌라·오피스텔·단독 '시세'(매매)는 market_lookup 이 아니라 region_lease·area_trades(7회차 LOCAL P0 s041 — '광주 서구 빌라 시세'에 market_lookup 을 세 번 불러 매매 시세를 못 내고 전월세만) */
+      if (name === 'market_lookup' && /(빌라|다세대|연립|오피스텔|단독|다가구)/.test(t) && /(시세|얼마|가격)/.test(t) && !/(전세|월세|보증금|임대)/.test(t))
+        return { ok: false, why: 'use_tool', value: { msg: "빌라·오피스텔·단독 매매 시세는 market_lookup 이 아니라 region_lease(kind villa·offi·house — 매매·전월세 대표값) 또는 area_trades(kind, region)로 부르세요" } };
       /* 양도차익·양도세·필요경비 정정은 계산 카드(calc_card)가 아니라 transfer_tax 로(5회차 LOCAL qb17-5 '필요경비를 1,600으로 정정, 차익 다시 계산' — calc_card nomatch 로 계산을 못 함) */
       if (name === 'calc_card' && T.TOOLS.transfer_tax && /(양도\s*차익|양도\s*세|양도\s*소득|필요\s*경비)/.test(String((args && args.q) || ''))) {
         return { ok: false, why: 'use_tool', value: { msg: `양도차익·양도세는 계산 카드가 아니라 transfer_tax 로 계산해요. 앞 계산과 같은 산 값·판 값·보유 기간·종류에 사용자가 바꾼 값만 고쳐 transfer_tax 를 다시 부르세요(차익 = 결과 gain 값 그대로)` } }; }
@@ -762,6 +765,12 @@
          '자료를 확인할 수 없다·찾지 못했다·추천하지 않겠다' 문장은 빼고 내보냄(그 문장만 — 숫자·표는 그대로) */
       const hasData = (r.results || used).some(x => x && x.r && x.r.ok && x.r.value && ((Array.isArray(x.r.value.items) && x.r.value.items.length) || (Array.isArray(x.r.value.rows) && x.r.value.rows.length) || x.r.tbl || (Array.isArray(x.r.tradeTables) && x.r.tradeTables.length) || x.r.value.head));
       let body = denyStrip(tidy(r.text), hasData);
+      /* 숫자 답의 한계 한 줄(7회차 — 한계·확인할 점 없는 답 18→28: 전세 대표값·거래량·취득세 답이 숫자만 말하고 끝남): 답에 한계·확인 말이 없으면 쓴 도구에 맞는 한 줄을 붙임(숫자 없는 일반 안내) */
+      { const LIMW = /다만|단,|주의|한계|확인(이|해|하|할|된|되)|다를\s*수|달라질\s*수|아니에요|아닙니다|과거\s*(거래|신고)|호가|은행\s*(심사|감정)|단정|어림|참고|가정|정확한|따라\s*달라|판단할\s*수는|볼\s*수는/;
+        const tl = (r.results || used).filter(x => x && x.r && x.r.ok).map(x => x.tool), LINE = [[/^(recent_trades|area_trades|region_lease|villa_gap|market_lookup|comm_price|nonres_rank|region_rank|budget_search|price_check)$/, '신고된 실거래 기준이라 지금 나와 있는 매물 호가와는 다를 수 있어요.'],
+          [/^trade_volume$/, '거래량 변화만으로 집값이 오르거나 내린다고 단정하긴 어려워요.'], [/^(acq_tax|transfer_tax|closing_costs|comp_tax|prop_tax)$/, '실제 세액은 취득·양도 시점과 주택 수 판정에 따라 달라질 수 있어 신고 전에 확인이 필요해요.'],
+          [/^(loan_limit|afford|comm_loan|jeonse_loan)$/, '실제 한도와 금리는 은행 심사로 정해져요.']], hit = LINE.find(([re]) => tl.some(n => re.test(n)));
+        if (hit && /\d/.test(body) && !LIMW.test(body)) body = `${body}\n\n${hit[1]}`; }
       /* 소득을 모르는 대출 한도면 끝에 한 번 묻기(대표 12/27 — 소득을 가정하지 않고 묻기, v1 과 같은 문장) */
       { const LQ = (r.results || used).map(x => x && x.r && x.r.ok && x.r.value && x.r.value.next_ask && x.tool === 'loan_limit' ? x.r.value.next_ask : '').find(Boolean);
         if (LQ && !/(소득|연봉)[^.\n]{0,40}(알려|말씀)/.test(body)) body = `${body}\n\n${LQ}`; }

@@ -74,6 +74,8 @@
       /* 매물 자체의 3.3㎡당(6회차 s001-1 — 매물 값 묶음이 없어 AI 가 '이 매물은 3.3㎡당 5,324만 원'(가운데값)으로 씀) · 차이도 3.3㎡당이라고 이름에 */
       if (c.mine != null) out.push({ t: `이 매물 ${c.basis || '3.3㎡당'} 값(매물 가격 ÷ 면적)`.replace(/\s+/g, ' '), v: won(c.mine), s: '', kind: S(v.kind), basis: c.basis || '' });
       if (c.diff_amt != null) out.push({ t: `매물과 비교 기준의 ${c.basis || '3.3㎡당'} 차이`.replace(/\s+/g, ' '), v: won(c.diff_amt), s: c.diff_pct != null ? `${Math.abs(c.diff_pct)}% ${c.diff_pct >= 0 ? '높음' : '낮음'}` : '', kind: S(v.kind), basis: c.basis || '' }); }
+    /* 매물 가격(사용자가 말한 값) 묶음(7회차 l101-1 '통건물 60억' → 답이 '매물 6억 원') */
+    if (+v.price > 0) out.unshift({ t: '이 매물 가격(사용자가 말한 값)', v: won(v.price), s: '', kind: S(v.kind), basis: '' });
     /* 지역 대표값(거래가 가운데값) — 기간표 맨 위 줄(기간 공통 규칙). 6회차 s000·s001·s042: 첫 문단에 그 지역 기간 대표값(총액·건수)이 없던 것 */
     if (v.cmp && Array.isArray(v.rows) && v.rows[0]) { const l = S(v.rows[0]).split('\n')[1] || '', m = /^(최근\s*\S+)\s+(\d{4}\.\d{2}\.\d{2}~(?:\d{4}\.)?\d{2}\.\d{2})\s*·\s*([\d,]+)건[^·]*·\s*([\d억만,\s]+원)\s*([\d,]+)건 기준/.exec(l);
       if (m) out.push({ t: `${m[1]} 거래가 가운데값(지역 대표값)`, v: clean(m[4]), s: `${fullSpan(m[2])} · ${m[5]}건`, kind: S(v.kind), basis: '' }); }
@@ -157,9 +159,12 @@
   /* 부대비용(closing_costs): 한 집이면 항목별 + 합계, 후보 여럿이면 후보마다 '지금 집 없음' 기준 취득세·부대비용 합계 */
   BUILD.closing_costs = r => { const v = r && r.value; if (!v) return []; const out = [];
     if (Array.isArray(v.rows)) { v.rows.slice(0, 8).forEach(x => { const o = x && x.by_own && (x.by_own.none || x.by_own.one); if (!o) return; const nm = clean(`${x.dong || ''} ${x.apt || ''}`), sp = `매매가 ${won(x.price)}${x.area ? ' · 전용 ' + x.area + '㎡' : ''} · 지금 집 없음 기준`;
-      out.push({ t: `${nm} 취득세`, v: won(o.acq_total), s: sp, kind: '부대비용(후보별)', basis: '' }, { t: `${nm} 취득세·부대비용 합계`, v: won(o.total), s: sp, kind: '부대비용(후보별)', basis: '' }); }); return out; }
+      out.push({ t: `${nm} 취득세`, v: won(o.acq_total), s: sp, kind: '부대비용(후보별)', basis: '' }, { t: `${nm} 취득세·부대비용 합계`, v: won(o.total), s: sp, kind: '부대비용(후보별)', basis: '' });
+      /* 집값 + 부대비용(필요한 현금) — 집 수별(7회차 qb10-2 — AI 가 1억 + 307만 = 1억 307만을 직접 더함) */
+      const OWN = { none: '지금 집 없음', one: '지금 1채', multi: '지금 2채 이상' }; Object.keys(x.by_own || {}).forEach(k => { const b = x.by_own[k]; if (b && b.cash_with_all != null) out.push({ t: `${nm} 집값+취득세·부대비용(${OWN[k] || k})`, v: won(b.cash_with_all), s: `매매가 ${won(x.price)}`, kind: '부대비용(후보별)', basis: '' }); }); }); return out; }
     const sp = `매매가 ${won(v.price)}${v.area ? ' · 전용 ' + v.area + '㎡' : ''}`;
     if (v.total != null) out.push({ t: '취득세·부대비용 합계', v: won(v.total), s: sp, kind: '부대비용', basis: '' });
+    if (v.cash != null) out.push({ t: '집값+취득세·부대비용(필요한 현금)', v: won(v.cash), s: sp, kind: '부대비용', basis: '' });
     (v.items || []).filter(x => x && x.won != null).forEach(x => out.push({ t: clean(x.name), v: won(Math.round(x.won / 1e4)), s: '', kind: '부대비용', basis: '' }));
     return out; };
   BUILD.trade_volume = r => {
@@ -194,7 +199,7 @@
     }).replace(/\u0003([원건])\u0004(\*\*)?(가|는|를|와|로|라|예요|였)(?=[\s,.!?요어고다]|$)/g, (m, u, b, j) => (b || '') + ({ 가: '이', 는: '은', 를: '을', 와: '과', 로: '으로', 라: '이라', 예요: '이에요', 였: '이었' })[j]).replace(/\u0003(.)\u0004(?:\1(?![수물씩]))?/g, '')
     /* 값을 먼저 쓰고 바로 뒤 괄호에 같은 묶음을 또 쓴 것('2억 6,179만 원이에요(2억 6,179만 원(…))' — P0 qa0408 p0_facts5) → '2억 6,179만 원(…)이에요' */
     let sub2 = sub; for (const f of facts || []) { if (!f || !f.v || !f.s) continue; const e = x => S(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      sub2 = sub2.replace(new RegExp(`${e(f.v)}([가-힣]{0,4})\\(\\s*${e(f.v)}\\(${e(f.s)}\\)\\s*\\)`, 'g'), (m, j) => `${f.v}(${f.s})${j}`); }
+      sub2 = sub2.replace(new RegExp(`${e(f.v)}(\\*\\*)?([가-힣]{0,4})\\(\\s*(?:\\*\\*)?${e(f.v)}(?:\\*\\*)?\\(${e(f.s)}\\)\\s*\\)`, 'g'), (m, b, j) => `${f.v}${b || ''}(${f.s})${j}`); }   // 굵게(**) 표시가 끼어도(7회차 d04-2)
     sub2 = sub2.replace(/(\d\s?(?:만|억)?\s?원)(\([^()]*\))?였/g, (m, w, p) => `${w}${p || ''}이었`).replace(/(\d\s?(?:만|억)?\s?원)(\([^()]*\))?예요/g, (m, w, p) => `${w}${p || ''}이에요`);   // '2억 4,000만 원였어요' → '원이었어요'(받침)
     /* 한 문장에 같은 기간 괄호가 여러 번(P0 s041 '최근 3개월(2026.08.24~2026.11.23 계약) 거래 10건(2026.08.24~…)의 가운데값은 7,500만 원(2026.08.24~… · 10건)'): 처음 한 번만 두고 뒤는 건수만 */
     sub2 = sub2.split('\n').map(l => /^\s*\|/.test(l) ? l : l.split(/(?<=[.!?])(?=\s|$)/).map(sen => { const seen = new Set();
