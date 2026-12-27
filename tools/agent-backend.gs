@@ -15282,7 +15282,7 @@ function omTestReq(b) {
 function omTestStatus(b) {
   if (!omTestIsOps(b)) return { ok: false, err: 'auth' };
   const st = omTestGet(PropertiesService.getScriptProperties());
-  return { ok: true, req: +st.req || 0, taken: +st.taken || 0, done: +st.done || 0, r: st.r || null, ack: +st.ack || 0, ackOk: st.ackOk ? 1 : 0, acksU: Array.isArray(st.acksU) ? st.acksU.length : 0, now: Date.now() };   // v185 ack = 휴대폰 서비스 워커가 시험 알림을 띄웠다고 알린 시각
+  return { ok: true, req: +st.req || 0, taken: +st.taken || 0, done: +st.done || 0, r: st.r || null, ack: +st.ack || 0, ackLate: Math.max(0, Math.floor(+st.ackLate || 0)), ackOk: st.ackOk ? 1 : 0, acksU: Array.isArray(st.acksU) ? st.acksU.length : 0, now: Date.now() };   // v185 ack = 휴대폰 서비스 워커가 시험 알림을 띄웠다고 알린 시각
 }
 function omTestTakePlan(st, now) { return !!(st.req && !st.done && !st.taken && now - st.req < 15 * 60000); }
 function omTestTake() {
@@ -15437,7 +15437,7 @@ function pushAck(b) {
   if (b.t === 'clk') { try { return pushCntSave(P, String(b.k || ''), 'ck', id, rows[i], b, now); } catch (e) { return { ok: true, saved: false }; } }   // 12/27 대표 '누른 수' — 서비스 워커가 알림을 누를 때 종류(om·dy·omt)·기기 번호만
   if (b.t === 'dy') { try { return pushCntSave(P, 'dy', 'sh', id, rows[i], b, now); } catch (e) { return { ok: true, saved: false }; } }   // 12/27 공용 원고(dy)를 휴대폰이 실제로 띄움 — 예전엔 마지막 도착 날짜만 남아 하루 '받은 수'를 셀 수 없었음   // v206 서비스 워커 '도착' 신호(띄우기 전) — 수신 확인(ack)으로 치지 않음
   if (/^[A-Za-z]{1,24}$/.test(String(b.se || ''))) ownerSendNote(P, { mid: b.t === 'om' && OWNER_MID.test(String(b.mid || '')) ? String(b.mid) : 'device', result: 'showerr:' + id.slice(0, 6) + ':' + String(b.se) });   // v206 꾸민 알림 실패 → 기본 알림으로 띄움
-  if (b.t === 'omt') { const st = omTestGet(P), q = omTestAckPlan(st, b, id, at); if (!q) return { ok: true, saved: false }; P.setProperty('OM_TEST', JSON.stringify(q)); return { ok: true, saved: true, bound: !!q.ackOk }; }   // v204 기기마다 시험 알림 수신(앞 6자) · v234 요청·기기 묶음
+  if (b.t === 'omt') { const st = omTestGet(P), q = omTestAckPlan(st, b, id, at); if (!q) return { ok: true, saved: false }; if (q.ackOk && late > 0 && q.ack === at && !st.ack) q.ackLate = late; P.setProperty('OM_TEST', JSON.stringify(q)); return { ok: true, saved: true, bound: !!q.ackOk }; }   // v204 기기마다 시험 알림 수신(앞 6자) · v234 요청·기기 묶음
   const ledger = ownerTestLedger(P) || [], p = pushAckPlan(ledger, b, now);
   if (!p || p.dup) return { ok: true, saved: false };
   p.x.recv = p.x.recv || at; p.x.recvBy = (Array.isArray(p.x.recvBy) ? p.x.recvBy : []).concat([p.id6]).slice(0, 5);
