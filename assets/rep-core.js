@@ -9,6 +9,10 @@
      엔진이 낸 평당가(엔진 scripts 는 3.3058)를 금액으로 되돌리는 곳(mine-core toPrice·지도 아파트 그래프·길잡이 예시 금액) = 엔진과 같은 3.3058 — 왕복 계산이 원래 금액과 같게.
      파일 분류는 tools/py-rule-test.js. 한 건씩 반올림하지 않고, 가운데값을 낸 뒤 마지막에 한 번만 반올림해요.
    · 같은 묶음 숫자: pick 은 건수·가운데값·총액 가운데값·기간(from·to)을 한 묶음으로 돌려줘요. 다른 묶음 숫자를 이어 붙이지 않게 하려는 것이에요.
+   · 거래량(건수 — AI trade_volume·통계·지도 거래량, 12/27 정한 정의): ① 기본 비교값 = 신고가 끝난 최근 3개월(period-core closedMonth — 끝 달은 신고 중이라 빼요) 매매 신고 건수,
+     직거래 포함·해제 신고 제외·분양권/입주권 전매 제외(아파트), 1년 전 같은 3개월과 비교. 표기는 달이 아니라 실제 날짜('2026.08.01~2026.10.31 계약').
+     ② '요즘 몇 건'처럼 최근 값을 말할 때는 기간 SSOT 창(마지막 계약일부터 3개월, 신고 중 포함)의 건수를 '신고 중 포함'이라고 밝혀 함께 — 두 값을 한 기간처럼 잇지 않아요.
+     (4회차 s020: 정답 881건 = ①, AI 734건 = ②, 321건 = 한 달 — 같은 이름으로 다른 기간을 셌던 것)
    행 모양 = trade-list txRow: { date 'YYYYMMDD', dong, area(전용·연면적 ㎡), land(대지 ㎡), amt(만원), dep, mon(만원), renew '신규'|'갱신'|'', share 0|1, direct }
    window.JDJ_REP = { PY, MIN, periodFrom, lastDay, window, inWin, median, pick, commPpy, rentRep, basisText, label, span }
    시험: tools/rep-core-test.js */

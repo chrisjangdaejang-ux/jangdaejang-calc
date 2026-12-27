@@ -168,19 +168,21 @@
     for (const F of files) for (const u of (F && F.units) || []) {
       if (dong && u[0] !== dong) continue;
       if (apt && u[1] !== apt) continue;
-      (Array.isArray(u[10]) ? u[10] : []).forEach(r => { if (r && r[3] > 0 && r[1] > 0 && (deal === 'wolse' ? r[4] > 0 : !(r[4] > 0))) tr.push({ d: r[0], a: r[1], dep: r[3], mo: r[4] || 0, f: r[2], u }); });
+      (Array.isArray(u[10]) ? u[10] : []).forEach(r => { if (r && r[3] > 0 && r[1] > 0 && (deal === 'wolse' ? r[4] > 0 : !(r[4] > 0))) tr.push({ d: r[0], a: r[1], dep: r[3], mo: r[4] || 0, f: r[2], u, rn: r[5] === 1 }); });   // rn = 갱신 계약(r[5] 1 갱신·0 신규·2 표시 없음 — 표시 없음은 신규로, rep-core rentRep 와 같은 규칙)
       const x = u[11] || {}; if (x.jr && x.jr.r > 0 && x.jr.r < 1.5) jrs.push(x.jr.r);
     }
     if (!tr.length) return null;
     let rEnd = 0; if (dong || apt) for (const F of files) for (const u of (F && F.units) || []) (Array.isArray(u[10]) ? u[10] : []).forEach(r => { if (r && r[0]) { const v = d8n(r[0]); if (v > rEnd) rEnd = v; } });   // 끝 날 = 구 자료 마지막 계약일(위 매매와 같게)
     const last = Math.max(...tr.map(x => mIdx(x.d))), toD = Math.max(rEnd, ...tr.map(x => d8n(x.d))), fromD = backM(toD, 3), pfD = backM(fromD, 3);
-    const rec = tr.filter(x => d8n(x.d) >= fromD && d8n(x.d) <= toD), prev = tr.filter(x => d8n(x.d) >= pfD && d8n(x.d) < fromD);
+    /* 전세·월세 대표값은 신규 계약 기준(메인 12/27 기준 — 갱신은 예전 가격이 섞여 지금 시세를 낮게 보이게 함 · 4회차 m00 '전세는?' 갱신 포함 1,909건 값): 갱신 포함 건수·값은 참고(nAll·depAll) */
+    const recAll = tr.filter(x => d8n(x.d) >= fromD && d8n(x.d) <= toD), rec = recAll.filter(x => !x.rn), prev = tr.filter(x => !x.rn && d8n(x.d) >= pfD && d8n(x.d) < fromD);
+    if (!rec.length) return null;
     const key = x => x.u[0] + '|' + x.u[1] + '|' + x.u[2], A = {}, P = {};
     rec.forEach(x => (A[key(x)] = A[key(x)] || []).push(x.dep)); prev.forEach(x => (P[key(x)] = P[key(x)] || []).push(x.dep));
     const ratios = deal === 'wolse' ? [] : Object.keys(A).filter(k => P[k]).map(k => median(A[k]) / median(P[k]) - 1);
     const by = GROUPS.map(g => { const xs = rec.filter(x => grpOf(x.a) === g); return { g, n: xs.length, dep: median(xs.map(x => x.dep)), mo: median(xs.map(x => x.mo)) }; });
     const mon = []; for (let i = last - 5; i <= last; i++) mon.push({ i, n: tr.filter(x => mIdx(x.d) === i).length });
-    return { n: rec.length, dep: median(rec.map(x => x.dep)), mo: median(rec.map(x => x.mo)), by, chg: ratios.length >= 5 ? median(ratios) : null, nCmp: ratios.length, jr: median(jrs), jrN: jrs.length, mon, last, from: last - 2, recent: tr.sort((a, b) => b.d - a.d), fromD, toD };
+    return { n: rec.length, nAll: recAll.length, depAll: median(recAll.map(x => x.dep)), basis: '신규 계약', dep: median(rec.map(x => x.dep)), mo: median(rec.map(x => x.mo)), by, chg: ratios.length >= 5 ? median(ratios) : null, nCmp: ratios.length, jr: median(jrs), jrN: jrs.length, mon, last, from: last - 2, recent: tr.sort((a, b) => b.d - a.d), fromD, toD };
   }
   const pctS = r => (r >= 0 ? '+' : '−') + Math.abs(Math.round(r * 1000) / 10).toFixed(1) + '%';
   const flowS = (chg, n) => chg == null ? '' : `${Math.abs(chg) < 0.005 ? '보합' : chg > 0 ? '오름' : '내림'} ${pctS(chg)}`;
@@ -345,12 +347,12 @@
     let nums, head, ex2;
     if (deal === 'jeonse') {
       const v = hi && hi.dep ? hi.dep : S.dep;
-      head = budget ? `${where}에서 아파트 전세로 들어가려면 ${G0 && hi && hi.dep ? G0.t + ' 기준 ' : ''}중간 ${wonR(v)} 정도예요` : `${where} 아파트 ${G0 && hi && hi.dep ? G0.t + ' ' : ''}전세는 최근 3개월 중간 ${wonR(v)}이에요`;
-      nums = [{ k: G0 && hi && hi.dep ? `${G0.t} 전세 중간값` : '전세 중간값', v: wonR(v), s: `${dSpan(S.fromD, S.toD)} 계약 ${(G0 && hi && hi.dep ? hi.n : S.n).toLocaleString('ko-KR')}건` }];
+      head = budget ? `${where}에서 아파트 전세로 들어가려면 ${G0 && hi && hi.dep ? G0.t + ' 기준 ' : ''}중간 ${wonR(v)} 정도예요` : `${where} 아파트 ${G0 && hi && hi.dep ? G0.t + ' ' : ''}전세는 최근 3개월 신규 계약 중간 ${wonR(v)}이에요`;
+      nums = [{ k: G0 && hi && hi.dep ? `${G0.t} 전세 중간값(신규 계약)` : '전세 중간값(신규 계약)', v: wonR(v), s: `${dSpan(S.fromD, S.toD)} 신규 계약 ${(G0 && hi && hi.dep ? hi.n : S.n).toLocaleString('ko-KR')}건` }];
       /* 전세가율 정의·표본(독립 검증 5차 판정 MX-L1#4: 44.9%의 면적·짝 수·기간이 없어 단순 중간값 비율 55.0%와 구분이 안 되던 것) — 면적 구간 값이 아님 */
       if (jr) nums.push({ k: '전세가율(같은 단지·평형 짝)', v: `${Math.round(jr * 1000) / 10}%`, s: gj && gj[0] > 0 ? '시·군·구 전체 · 같은 단지·같은 평형의 매매·전세 중간값 짝으로 낸 값(면적 구간별 아님) — 지역 매매·전세 중간값끼리 나눈 값과 다른 지표' : `단지·평형 ${(S.jrN || 0).toLocaleString('ko-KR')}곳의 전세가율 중간값(같은 평형 매매·전세 짝, 면적 구간별 아님) — 지역 매매·전세 중간값끼리 나눈 값과 다른 지표` });
       if (S.chg != null) nums.push({ k: '직전 3개월보다', v: flowS(S.chg), s: `같은 단지·평형 ${S.nCmp}곳 비교` });
-      nums.push({ k: '최근 3개월 계약', v: `${S.n.toLocaleString('ko-KR')}건`, s: '신규·갱신 포함' });
+      nums.push({ k: '최근 3개월 신규 계약', v: `${S.n.toLocaleString('ko-KR')}건`, s: `대표값은 신규 계약 기준 · 갱신 포함 ${(S.nAll || S.n).toLocaleString('ko-KR')}건${S.depAll != null && deal === 'jeonse' ? `(갱신 포함 전세 중간값 ${wonR(S.depAll)} — 참고)` : ''}` });
       ex2 = S.by.filter(x => x.n).map(x => [`${x.g.t}(${x.g.s})`, `${wonR(x.dep)} · ${x.n}건${x.n < 5 ? '(표본 적음)' : ''}`]);
     } else {
       const group = hi && hi.n ? hi : null;

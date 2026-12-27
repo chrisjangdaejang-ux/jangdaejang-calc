@@ -218,8 +218,8 @@
       const src = [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }];
       /* calc #411(대표 12/20): 중간값 하나만이 아니라 이 평형 최근 계약 5건·기간별 거래 수·전용 3.3㎡당 + [최근 거래 더 보기](같은 단지·평형 전체 목록) */
       const TLX = root.JDJ_TLIST || req('./trade-list.js'), trows = TLX ? TLX.rowsOf('apt', { units: [u] }) : [];
-      const R3t = recent3Of(u, units, E);   // 표 기간 끝 날도 첫 줄과 같은 공개 자료 마지막 계약일
-      const tradeTables = trows.length ? TLX.groups('apt', trows, { to: R3t ? R3t.to : undefined, g: String(u[0] || a.danji.code || ''), dong: dj.dong, name: dj.apt, amin: Math.min(...trows.map(x => x.area || 999)), amax: Math.max(...trows.map(x => x.area || 0)) }).map(x => Object.assign(x, { cap: x.cap.replace('아파트', `${u[3]} 아파트`) })) : undefined;
+      const R3t = recent3Of(u, units, E);   // 표 기간 끝 날도 첫 줄과 같은 공개 자료 마지막 계약일 · 맨 위 기간도 첫 줄과 같게(3개월 5건↑, 아니면 1년 — 4회차 c0-5 표 첫 칸 '최근 1개월')
+      const tradeTables = trows.length ? TLX.groups('apt', trows, { to: R3t ? R3t.to : undefined, months: R3t && R3t.to ? (+R3t.n >= 5 ? 3 : 12) : undefined, g: String(u[0] || a.danji.code || ''), dong: dj.dong, name: dj.apt, amin: Math.min(...trows.map(x => x.area || 999)), amax: Math.max(...trows.map(x => x.area || 0)) }).map(x => Object.assign(x, { cap: x.cap.replace('아파트', `${u[3]} 아파트`) })) : undefined;
       return { ok: true, value, basis, tradeTables,
         asOf: `${ymKo(sm.at)} 실거래까지${tr.length ? `(가장 최근 계약 ${tr[0].date}, 이번 달 신고 중 계약 포함)` : ''}(자료 ${E.dataAt || ''})${JS && JS.rentTo ? ` · 전월세 ${ymKo(JS.rentTo)}까지` : ''}`, assume: [a.area ? '' : moved || `평형을 말씀하지 않아 ${u[3]} 기준이에요${rows.length > 1 ? `(다른 평형: ${rows.filter(x => x !== u).map(x => x[3]).join('·')})` : ''}`, lastOnly ? `최근 3개월 거래가 없어 마지막 실거래 달(${ymKo(sm.at)}) 값이에요` : sm.stale ? '최근 달 거래가 없어 그 전 달 값이에요' : '', DR.fixed ? `${dj.dong} ${dj.apt} 자료로 찾았어요` : ''].filter(Boolean),
         src };
