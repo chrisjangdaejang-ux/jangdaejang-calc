@@ -1,0 +1,102 @@
+/* 집예보 사실표(숫자 묶기) — 대표 원칙 '대화는 ChatGPT처럼, 숫자는 집예보'를 구조로(메인 12/27 5회차: 결합 오류·근거 없는 숫자가 질문별 수정으로는 줄지 않음).
+   도구 결과 → 사실 묶음 목록. 묶음 하나 = 같은 기간·같은 종류·같은 기준의 값 + 기간(실제 날짜) + 건수.
+     { t: '최근 3개월 거래가 가운데값', v: '3억 2,000만 원', s: '2026.09.24~2026.12.23 계약 · 56건', kind: '빌라(연립·다세대) 매매', basis: '전용 3.3㎡당' }
+   AI 는 핵심 숫자를 {{F3}}(값 + 기간·건수) · {{F3.v}}(값만) · {{F3.s}}(기간·건수만) 로 씀 → 화면(llm-gateway)이 채움.
+   한 자리표시는 한 묶음만 가리켜서 다른 기간·종류 숫자를 이어 붙일 수 없음(14-1-2 숫자 결합을 구조로).
+   단가는 늘 '3.3㎡당'(면적 기준 basis 함께), 기간은 늘 실제 날짜.
+   window.JDJ_FACTS = { factsOf, fill, USE, BUILD } · 시험: tools/asst-facts-test.js */
+(function (root) {
+  'use strict';
+  const S = v => String(v == null ? '' : v);
+  const line1 = v => S(v).split('\n')[0].trim();
+  const clean = v => S(v).replace(/\s+/g, ' ').trim();
+  /** '2026.08.24~11.23' → '2026.08.24~2026.11.23 계약'(끝 날에 연도) */
+  const fullSpan = sp => { const m = /(\d{4})\.(\d{2})\.(\d{2})\s*~\s*(?:(\d{4})\.)?(\d{2})\.(\d{2})/.exec(S(sp)); return m ? `${m[1]}.${m[2]}.${m[3]}~${m[4] || m[1]}.${m[5]}.${m[6]} 계약` : ''; };
+  const dot8 = d => { const s = S(d).replace(/\D/g, ''); return s.length === 8 ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6, 8)}` : ''; };
+  const span8 = (a, b) => (dot8(a) && dot8(b) ? `${dot8(a)}~${dot8(b)} 계약` : '');
+  const won = m => { m = Math.round(+m); if (!Number.isFinite(m)) return ''; const sg = m < 0 ? '-' : '', v = Math.abs(m), e = Math.floor(v / 1e4), r = v % 1e4; return !v ? '0원' : sg + (e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`); };
+  /* 단가 이름은 '3.3㎡당'(평당·㎡당 표기를 쓰지 않음) */
+  const unitName = h => clean(h).replace(/평당/g, '3.3㎡당').replace(/\s*중간값.*$/, '').replace(/\s*가운데\s*값.*$/, '');
+  const BUILD = {};
+  /* 지역 실거래 기간표(area_trades — 검색 화면 trades/ 와 같은 표): 기간 줄마다 거래 수·가운데값·3.3㎡당 칸 */
+  BUILD.area_trades = r => {
+    const out = [], T = (r && r.tradeTables) || [];
+    for (const g of T) {
+      if (!g || !Array.isArray(g.months) || !Array.isArray(g.rows) || !Array.isArray(g.head)) continue;
+      const kind = clean(S(g.cap).replace(/\s*기간별.*$/, ''));
+      for (const row of g.rows) {
+        if (!Array.isArray(row)) continue;
+        const lab = line1(row[0]), sp = fullSpan(S(row[0]).split('\n')[1] || ''), cnt = (/([\d,]+)건/.exec(S(row[1])) || [])[1];
+        if (!sp) continue;
+        for (let j = 2; j < row.length; j++) {
+          const v = line1(row[j]); if (!v || v === '-' || !/\d/.test(v)) continue;
+          const nb = (/([\d,]+)건 기준/.exec(S(row[j])) || [])[1] || cnt, h = S(g.head[j] || '');
+          const isUnit = /3\.3㎡당|평당/.test(h);
+          out.push({ t: `${lab} ${isUnit ? unitName(h) + ' 가운데값' : clean(h).replace(/중간값/, '가운데값')}`, v, s: `${sp}${nb ? ` · ${nb}건` : ''}`, kind, basis: isUnit ? unitName(h) : '' });
+        }
+        if (cnt) out.push({ t: `${lab} 거래 수`, v: `${cnt}건`, s: sp, kind, basis: '' });
+      }
+    }
+    return out;
+  };
+  /* 상가·건물 시세(comm_price — rep-core 대표값): 기간 묶음(m3·y1)마다 3.3㎡당 가운데값·건수·총액 가운데값 */
+  BUILD.comm_price = r => {
+    const v = r && r.value; if (!v || !v.periods) return [];
+    const out = [], kind = clean(`${v.place || ''} ${v.kind_t || ''}`), basis = `${v.unit_basis || ''} 3.3㎡당`.trim();
+    for (const [k, P] of [['최근 3개월', v.periods.m3], ['최근 1년', v.periods.y1]]) {
+      if (!P || !P.from || !P.to) continue; const sp = span8(P.from, P.to);
+      if (P.unit_med != null) out.push({ t: `${k} ${basis} 가운데값`, v: won(P.unit_med), s: `${sp} · ${P.n}건`, kind, basis });
+      if (P.total_med != null) out.push({ t: `${k} 거래가 가운데값`, v: won(P.total_med), s: `${sp} · ${P.total_n}건`, kind, basis: '' });
+    }
+    if (v.unit_med_floor != null) out.push({ t: '같은 기간 연면적 3.3㎡당 가운데값(참고)', v: won(v.unit_med_floor), s: `${v.unit_floor_n || ''}건`.replace(/^건$/, ''), kind, basis: '연면적 3.3㎡당' });
+    return out;
+  };
+  /* 시세 카드(market_lookup 등 규칙 도구 — nums 가 이미 { k, v, s } 묶음) */
+  BUILD.market_lookup = r => {
+    const v = r && r.value; if (!v || !Array.isArray(v.nums)) return [];
+    const head = clean(v.head || '');
+    return v.nums.filter(x => x && /\d/.test(S(x.v))).map(x => ({ t: clean(S(x.k)).replace(/평당/g, '3.3㎡당'), v: clean(x.v), s: clean(x.s || ''), kind: head.slice(0, 40), basis: /3\.3㎡당|평당/.test(S(x.k)) ? '3.3㎡당' : '' }));
+  };
+  /* 지역 매매·전월세 대표값(region_lease — rep-core): 표 줄 '항목 — 값 — 건수 · 기간' */
+  BUILD.region_lease = r => {
+    const T = r && r.tbl; if (!T || !Array.isArray(T.rows)) return [];
+    const kind = clean(S(T.cap).replace(/\s*매매·전월세.*$/, ''));
+    return T.rows.filter(x => Array.isArray(x) && /\d/.test(S(x[1]))).map(x => {
+      const m = /([\d,]+건)\s*·?\s*(.*)$/.exec(S(x[2])), per = m && m[2] ? m[2].replace(/^(최근 \S+)\s+/, '').trim() : '';
+      return { t: `${(m && /^최근/.test(m[2] || '')) ? (/^(최근 \S+)/.exec(m[2]) || [])[1] + ' ' : ''}${clean(x[0])}`, v: clean(x[1]), s: [per, m ? m[1] : clean(x[2])].filter(Boolean).join(' · '), kind, basis: '' };
+    });
+  };
+  /* 매물 가격 판단(price_check — 단지·지역 비교 모두): 비교 기준·차이 */
+  BUILD.price_check = r => {
+    const v = r && r.value; if (!v) return [];
+    const out = [];
+    if (v.cmp) { const c = v.cmp; if (c.med != null) out.push({ t: `비교 기준 ${c.basis || ''} 가운데값`.replace(/\s+/g, ' '), v: won(c.med), s: `${c.period || ''}${c.n ? ` · ${c.n}건` : ''}`, kind: S(v.kind), basis: c.basis || '' });
+      if (c.diff_amt != null) out.push({ t: '매물과 비교 기준의 차이', v: won(c.diff_amt), s: c.diff_pct != null ? `${Math.abs(c.diff_pct)}% ${c.diff_pct >= 0 ? '높음' : '낮음'}` : '', kind: S(v.kind), basis: '' }); }
+    if (v.base != null) out.push({ t: '비교 기준(같은 평형 실거래)', v: won(v.base), s: `${span8(v.from, v.to)}${v.n ? ` · ${v.n}건` : ''}`, kind: S(v.apt || ''), basis: '' });
+    if (v.diff_amt != null) out.push({ t: '매물과 비교 기준의 차이', v: won(v.diff_amt), s: v.diff_pct != null ? `${Math.abs(v.diff_pct)}% ${v.diff_pct >= 0 ? '높음' : '낮음'}` : '', kind: S(v.apt || ''), basis: '' });
+    return out;
+  };
+  /** 도구 결과 → 사실 묶음([] 이면 사실표 없음) */
+  function factsOf(tool, r) {
+    const f = BUILD[tool]; if (!f || !r || !r.ok) return [];
+    let out = []; try { out = f(r) || []; } catch (e) { out = []; }
+    return out.filter(x => x && x.t && x.v).slice(0, 24);
+  }
+  const USE = '핵심 숫자(가운데값·건수·기간·3.3㎡당·차이)는 facts 의 자리표시로 쓰세요: {{F번호}} = 값과 기간·건수를 한 번에(예: "광교 빌라는 {{F3}}이에요"), {{F번호.v}} = 값만, {{F번호.s}} = 기간·건수만. 한 문장에서 서로 다른 묶음의 숫자를 섞어 잇지 말고, facts 에 없는 숫자는 쓰지 마세요';
+  /** 글의 자리표시 채우기 → { text, bad(못 찾은 자리표시), n(채운 수) } — 못 찾은 자리표시가 든 문장은 뺌(지어낸 숫자 없게) */
+  function fill(text, facts) {
+    const M = new Map((facts || []).map(f => [S(f.id), f])), bad = []; let n = 0;
+    const sub = S(text).replace(/\{\{\s*(F\d+)(?:\.(v|s|t))?\s*\}\}/g, (m, id, part) => {
+      const f = M.get(id); if (!f) { bad.push(m); return '\u0000'; }
+      n++;
+      if (part === 'v') return f.v; if (part === 's') return f.s || ''; if (part === 't') return f.t;
+      return f.s ? `${f.v}(${f.s})` : f.v;
+    });
+    if (!bad.length) return { text: sub, bad, n };
+    const out = sub.split('\n').map(l => /^\s*\|/.test(l) ? (l.indexOf('\u0000') >= 0 ? '' : l) : l.replace(/(^|[^\d])([.!?。])\s+/g, '$1$2\u0001').split('\u0001').filter(x => x.indexOf('\u0000') < 0).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    return { text: out, bad, n };
+  }
+  const API = { factsOf, fill, USE, BUILD, fullSpan };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  root.JDJ_FACTS = API;
+})(typeof window !== 'undefined' ? window : globalThis);
