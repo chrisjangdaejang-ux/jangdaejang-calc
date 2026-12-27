@@ -218,8 +218,12 @@
   function summary(kind, rows) {
     const K = KINDS[kind] || {};
     if (K.rent) {
-      const j = rows.filter(r => r.mon === 0 && r.dep > 0), w = rows.filter(r => r.mon > 0);
-      return { n: rows.length, jn: j.length, jmed: med(j.map(r => r.dep)), wn: w.length, wdep: med(w.map(r => r.dep)), wmon: med(w.map(r => r.mon)), from: rows.length ? rows[rows.length - 1].date : '', to: rows.length ? rows[0].date : '', latest: rows.slice(0, LATEST) };
+      /* 전세·월세 대표값 = 신규 계약(갱신 아닌 계약 — 2021.6 이전 구분 칸 없는 계약은 신규로, assets/rep-core.js rentRep 과 같은 규칙, 메인 12/27).
+         갱신 포함 값은 참고 칸(jnA·jmedA·wnA·wdepA·wmonA) — 지도 말풍선·AI region_lease 와 같은 정의 */
+      const ja = rows.filter(r => r.mon === 0 && r.dep > 0), wa = rows.filter(r => r.mon > 0), nw = r => r.renew !== '갱신';
+      const j = ja.filter(nw), w = wa.filter(nw);
+      return { n: rows.length, jn: j.length, jmed: med(j.map(r => r.dep)), wn: w.length, wdep: med(w.map(r => r.dep)), wmon: med(w.map(r => r.mon)), basis: '신규 계약',
+        jnA: ja.length, jmedA: med(ja.map(r => r.dep)), wnA: wa.length, wdepA: med(wa.map(r => r.dep)), wmonA: med(wa.map(r => r.mon)), from: rows.length ? rows[rows.length - 1].date : '', to: rows.length ? rows[0].date : '', latest: rows.slice(0, LATEST) };
     }
     /* 면적당 가운데값에 지분 거래 넣기(대표 12/26 08:18) — 지분 거래 면적이 산 몫인 칸만: 토지 면적·통건물/공장 대지면적(bldmap-core shareInUnit 과 같은 규칙). 총액 가운데값은 늘 지분 뺌 */
     const SU = SHARE_UNIT[kind] || {}, ok = rows.filter(r => r.amt && !r.share);
@@ -389,7 +393,7 @@
   function statsTable(kind, rows, q) {
     q = q || {};
     const K = KINDS[kind] || {}, to = ymd(q.to) || (rows[0] && rows[0].date) || '', scope = [q.gu, q.dong, q.name].filter(Boolean).join(' ');
-    const H = K.rent ? ['기간(계약일)', '계약 수', '전세 보증금 중간값', '월세 중간값(보증금·월세)']
+    const H = K.rent ? ['기간(계약일)', '계약 수', '전세 보증금 중간값(신규 계약)', '월세 중간값(신규 계약 · 보증금·월세)']
       : K.landFirst ? ['기간(계약일)', '거래 수', '거래가 중간값', `${K.land} 3.3㎡당 중간값`, `${K.basis} 3.3㎡당 중간값(참고)`]
       : K.sup ? ['기간(계약일)', '거래 수', '거래가 중간값', '평형(공급) 기준 3.3㎡당 중간값', '전용 기준 3.3㎡당 중간값']
       : ['기간(계약일)', '거래 수', '거래가 중간값', `${K.basis} 3.3㎡당 중간값`].concat(K.land ? [`${K.land} 3.3㎡당 중간값`] : []);
@@ -407,7 +411,7 @@
       if (cut) return [per, `${R.length.toLocaleString('ko-KR')}건 이상\n공개 목록 한도`, '-', '-'].concat(K.landFirst || K.sup || (!K.rent && K.land) ? ['-'] : []);
       const c1 = nCnt(R.length, K.rent ? 0 : s.nd) + (short ? `\n${dateKo(loadedFrom)}부터 센 값` : '');
       if (K.sup) return [per, c1, s.mn ? nMed(s.med, s.mn) : '-', s.smed ? won(s.smed) + (s.sn < s.mn ? `\n평형 확인 ${s.sn.toLocaleString('ko-KR')}건` : '') : '-', s.umed ? won(s.umed) : '-'];
-      if (K.rent) return [per, c1, s.jn ? nMed(s.jmed, s.jn) : '-', s.wn ? `${won(s.wdep)} · 월 ${(s.wmon || 0).toLocaleString('ko-KR')}만 원\n${s.wn.toLocaleString('ko-KR')}건 기준` : '-'];
+      if (K.rent) return [per, c1, s.jn ? nMed(s.jmed, s.jn) + (s.jnA > s.jn ? `\n갱신 포함 ${won(s.jmedA)}(참고)` : '') : s.jnA ? `신규 없음\n갱신 포함 ${won(s.jmedA)}(참고)` : '-', s.wn ? `${won(s.wdep)} · 월 ${(s.wmon || 0).toLocaleString('ko-KR')}만 원\n${s.wn.toLocaleString('ko-KR')}건 기준${s.wnA > s.wn ? `\n갱신 포함 월 ${(s.wmonA || 0).toLocaleString('ko-KR')}만(참고)` : ''}` : s.wnA ? `신규 없음\n갱신 포함 월 ${(s.wmonA || 0).toLocaleString('ko-KR')}만(참고)` : '-'];
       return [per, c1, s.mn ? nMed(s.med, s.mn) : '-'].concat(K.landFirst ? [s.lumed ? won(s.lumed) : '-', s.umed ? won(s.umed) : '-'] : [s.umed ? won(s.umed) : '-'].concat(K.land ? [s.lumed ? won(s.lumed) : '-'] : []));
     });
     /* 펼칠 줄: 맨 위 한 줄(고른 기간 또는 최근 1개월). 기본(고르지 않음)이면 거래가 0건인 짧은 기간 다음, 처음 거래가 있는 기간까지 */
@@ -492,7 +496,7 @@
     const wf = ymd(q.from), wt = ymd(q.to) || s.to;
     const per = wf && wt && s.from ? `${dateKo(wf)}~${dateKo(wt)} 계약` : s.from && s.to ? `${dateKo(s.from)}~${dateKo(s.to)} 계약` : '';
     let medTxt;
-    if (K.rent) medTxt = [s.jn ? `전세 보증금 중간값 ${won(s.jmed)}(${s.jn}건)` : '', s.wn ? `월세 중간값 보증금 ${won(s.wdep)} · 월 ${(s.wmon || 0).toLocaleString('ko-KR')}만 원(${s.wn}건)` : ''].filter(Boolean).join(' · ');
+    if (K.rent) medTxt = [s.jn ? `전세 보증금 신규 계약 중간값 ${won(s.jmed)}(${s.jn}건)` : '', s.jnA > s.jn ? `갱신 포함 ${won(s.jmedA)}(${s.jnA}건, 참고)` : '', s.wn ? `월세 신규 계약 중간값 보증금 ${won(s.wdep)} · 월 ${(s.wmon || 0).toLocaleString('ko-KR')}만 원(${s.wn}건)` : '', s.wnA > s.wn ? `갱신 포함 보증금 ${won(s.wdepA)} · 월 ${(s.wmonA || 0).toLocaleString('ko-KR')}만 원(${s.wnA}건, 참고)` : ''].filter(Boolean).join(' · ');
     else if (K.sup) medTxt = s.mn ? `거래가 중간값 ${won(s.med)}(${s.mn}건${s.ndm ? `, 직거래 ${s.ndm}건 포함` : ''}${s.n > s.mn ? `, 지분 거래 ${s.n - s.mn}건 뺌` : ''})${s.smed ? ` · 평형(공급) 기준 3.3㎡당 중간값 ${won(s.smed)}${s.sn < s.mn ? `(평형 확인된 ${s.sn}건)` : ''}` : ''}${s.umed ? ` · 전용 기준 3.3㎡당 중간값 ${won(s.umed)}` : ''}` : '';
     else medTxt = s.mn ? `거래가 중간값 ${won(s.med)}(${s.mn}건${s.ndm ? `, 직거래 ${s.ndm}건 포함` : ''}${s.n > s.mn ? `, 지분 거래 ${s.n - s.mn}건 뺌` : ''})${K.landFirst ? `${s.lumed ? ` · ${K.land} 3.3㎡당 중간값 ${won(s.lumed)}(${s.lun}건${s.lush ? `, 지분 ${s.lush}건 포함` : ''}${fewSay(s.lun)})` : ` · ${K.land} 미확인`}${s.umed ? ` · ${K.basis} 3.3㎡당 중간값(참고) ${won(s.umed)}` : ''}` : `${s.umed ? ` · ${K.basis} 3.3㎡당 중간값 ${won(s.umed)}(${s.un}건${s.ush ? `, 지분 ${s.ush}건 포함` : ''}${fewSay(s.un)})` : ''}${s.lumed ? ` · ${K.land} 3.3㎡당 중간값 ${won(s.lumed)}(${s.lun}건${s.lush ? `, 지분 ${s.lush}건 포함` : ''}${fewSay(s.lun)})` : ''}`}` : '';
     const capN = K.cap && rows.length >= K.cap ? ` 공개 자료에 담긴 구 전체 최근 ${K.cap}건 안에서 찾은 값이에요.` : '';

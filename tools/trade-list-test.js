@@ -149,7 +149,8 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
     const r = L.rowsOf('rent', rent), c = L.cells('rent', r[0]);
     assert.deepEqual(c.slice(3), ['2억 원', '165만 원', '갱신']);
     assert.equal(L.cells('rent', r.find(x => x.date === '20261003'))[4], '없음(전세)');
-    const s = L.summary('rent', r); assert.equal(s.jn, 2); assert.equal(s.jmed, 50000); assert.equal(s.wn, 1); assert.equal(s.wmon, 165);
+    const s = L.summary('rent', r); assert.equal(s.jn, 1); assert.equal(s.jmed, 40000); assert.equal(s.jmedA, 50000); assert.equal(s.wn, 0); assert.equal(s.wnA, 1); assert.equal(s.wmonA, 165);   // 대표값 = 신규 계약(이 월세 1건은 갱신 → 참고 칸만, 메인 12/27 rep-core rentRep 규칙)
+    assert.equal(s.basis, '신규 계약'); assert.equal(s.jnA, 2);
     assert.equal(L.filter(r, { deal: 'j' }).length, 2); assert.equal(L.filter(r, { deal: 'w' }).length, 1);
     const v = L.rowsOf('vrent', vrent); assert.equal(v.length, 2); assert.equal(L.cells('vrent', v[1])[5], '신규');
     const h = L.rowsOf('hrent', house); assert.equal(L.cells('hrent', h.find(x => x.dong === '삼성동'))[5], '갱신');
