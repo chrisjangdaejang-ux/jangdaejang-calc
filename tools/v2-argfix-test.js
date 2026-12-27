@@ -36,5 +36,17 @@ const E = { T, ADJ, today: '2026-12-26' }, base = { kind: 'land', acqp: 20000, s
   { const gw = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => b.action === 'llmStatus' ? { ok: true, live: true } : { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: '고시 건축비는 ㎡당 232만 8천 원이에요. 기본형건축비는 3.3㎡당 770만 원(㎡당 232만 8천 원)예요.' } });
     const o = await V2.create({ gw, E, TL: AT }).handle('공시지가 어떻게 봐?', null, { turns: [] }), tx = o && o.msgs && o.msgs[0] && o.msgs[0].hy ? o.msgs[0].hy.t : '';
     t(/고시 건축비는 3\.3㎡당 770만 원\(㎡당 232만 8천 원\)이에요/.test(tx) && /3\.3㎡당 770만 원\(㎡당 232만 8천 원\)이에요/.test(tx) && !/3\.3㎡당 770만 원\(3\.3/.test(tx), '㎡당 → 3.3㎡당 먼저(고시값 괄호, 이미 바꾼 괄호는 그대로)', tx); }
+  /* 6회차 qb09-3: 순위 도구 가격 범위는 사용자가 말한 금액만 · qb17-5: 틀린 식 검산 */
+  { let seen = null; const gw = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => { if (b.action === 'llmStatus') return { ok: true, live: true };
+      const fo = (b.items || []).find(i => i.type === 'function_call_output'); if (fo) { seen = fo; return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: '답' }; }
+      return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'tool', items: [{ role: 'user', content: 'u' }], calls: [{ call_id: 'c0', name: 'nonres_rank', arguments: JSON.stringify({ kind: 'building', region: '평택시', price_min: 30000, price_max: 50000, metric: 'pp' }) }] }; } });
+    const H = V2.create({ gw, E, TL: AT }); let argsSeen = null; const run0 = AT.run; AT.run = async (c, e) => { if (c.tool === 'nonres_rank') argsSeen = Object.assign({}, c.args); return { ok: false, why: 'nodata' }; };
+    await H.handle('대지 3.3㎡당도 따로', null, { turns: [{ r: 'u', t: '평택 비전동 통건물 12억 이하' }, { r: 'b', t: '목록' }] }); AT.run = run0;
+    t(argsSeen && argsSeen.price_min == null && +argsSeen.price_max === 120000, '사용자가 말하지 않은 가격 범위(3억~5억)는 빼고 사용자 조건(12억 이하)으로', argsSeen);
+    const EQ = LLM.eqWrong('계산식은 2억 4,000만 원 − 1억 5,000만 원 − 1,600만 원 = 8,400만 원이에요.');
+    t(EQ.length === 1 && EQ[0].right === 7400 && !LLM.eqWrong('2억 4,000만 원 − 1억 5,000만 원 − 1,600만 원 = 7,400만 원').length, '식 검산(틀린 8,400만 → 맞는 값 7,400만)', EQ); }
+  /* 6회차 l001-1: 사용자 금액의 10배로 넣은 매매가(25억 → 250억) */
+  { const G = fakeGw([['acq_tax', { price: 2500000, kind: 'building' }]]); await V2.create({ gw: G.gw, E, TL: AT }).handle('서울 강남구 통건물 25억에 나왔는데 취득세는?', null, { turns: [] });
+    const o = G.out()[0]; t(o && o.ok && o.value.total === 11500, '사용자 금액 10배 매매가는 사용자 말로(25억 4.6% = 1억 1,500만)', o); }
   console.log(`v2-argfix: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();

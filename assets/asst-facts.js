@@ -71,7 +71,12 @@
     const v = r && r.value; if (!v) return [];
     const out = [];
     if (v.cmp) { const c = v.cmp; if (c.med != null) out.push({ t: `비교 기준 ${c.basis || ''} 가운데값`.replace(/\s+/g, ' '), v: won(c.med), s: `${c.period || ''}${c.n ? ` · ${c.n}건` : ''}`, kind: S(v.kind), basis: c.basis || '' });
-      if (c.diff_amt != null) out.push({ t: '매물과 비교 기준의 차이', v: won(c.diff_amt), s: c.diff_pct != null ? `${Math.abs(c.diff_pct)}% ${c.diff_pct >= 0 ? '높음' : '낮음'}` : '', kind: S(v.kind), basis: '' }); }
+      /* 매물 자체의 3.3㎡당(6회차 s001-1 — 매물 값 묶음이 없어 AI 가 '이 매물은 3.3㎡당 5,324만 원'(가운데값)으로 씀) · 차이도 3.3㎡당이라고 이름에 */
+      if (c.mine != null) out.push({ t: `이 매물 ${c.basis || '3.3㎡당'} 값(매물 가격 ÷ 면적)`.replace(/\s+/g, ' '), v: won(c.mine), s: '', kind: S(v.kind), basis: c.basis || '' });
+      if (c.diff_amt != null) out.push({ t: `매물과 비교 기준의 ${c.basis || '3.3㎡당'} 차이`.replace(/\s+/g, ' '), v: won(c.diff_amt), s: c.diff_pct != null ? `${Math.abs(c.diff_pct)}% ${c.diff_pct >= 0 ? '높음' : '낮음'}` : '', kind: S(v.kind), basis: c.basis || '' }); }
+    /* 지역 대표값(거래가 가운데값) — 기간표 맨 위 줄(기간 공통 규칙). 6회차 s000·s001·s042: 첫 문단에 그 지역 기간 대표값(총액·건수)이 없던 것 */
+    if (v.cmp && Array.isArray(v.rows) && v.rows[0]) { const l = S(v.rows[0]).split('\n')[1] || '', m = /^(최근\s*\S+)\s+(\d{4}\.\d{2}\.\d{2}~(?:\d{4}\.)?\d{2}\.\d{2})\s*·\s*([\d,]+)건[^·]*·\s*([\d억만,\s]+원)\s*([\d,]+)건 기준/.exec(l);
+      if (m) out.push({ t: `${m[1]} 거래가 가운데값(지역 대표값)`, v: clean(m[4]), s: `${fullSpan(m[2])} · ${m[5]}건`, kind: S(v.kind), basis: '' }); }
     if (v.base != null) out.push({ t: '비교 기준(같은 평형 실거래)', v: won(v.base), s: `${span8(v.from, v.to)}${v.n ? ` · ${v.n}건` : ''}`, kind: S(v.apt || ''), basis: '' });
     if (v.diff_amt != null) out.push({ t: '매물과 비교 기준의 차이', v: won(v.diff_amt), s: v.diff_pct != null ? `${Math.abs(v.diff_pct)}% ${v.diff_pct >= 0 ? '높음' : '낮음'}` : '', kind: S(v.apt || ''), basis: '' });
     return out;
@@ -135,7 +140,12 @@
     (cv.rows || []).filter(x => x && /\d/.test(S(x.value)) && !/^합계$/.test(clean(x.label)) && !/이면 합계$/.test(clean(x.label))).slice(0, 10).forEach(x => out.push({ t: clean(x.label), v: clean(x.value), s: '', kind: title, basis: '' }));   // 계산 과정 줄은 값만(조건은 결과 줄에 한 번)
     return out; };
   const byPrice = v => (Array.isArray(v && v.by_price) ? v.by_price : []).filter(x => x && x.total != null).map(x => ({ t: `매매가 ${won(x.price)} 취득세 합계`, v: won(x.total), s: `매매가 ${won(x.price)}${x.kind_ko ? ' · ' + x.kind_ko : ''}${x.rate_say ? ' · ' + x.rate_say : ''}`, kind: '취득세(사례별)', basis: '' }));
-  BUILD.acq_tax = r => { const v = r && r.value; return v ? viewFacts(v.calcView, '취득세').concat(byPrice(v)) : []; };
+  /* 집 수를 모를 때 경우별(acq_tax.cases): 경우마다 합계 + 1주택과의 차이(6회차 m08-4 — AI 가 2주택−1주택 1,314만을 직접 뺌) */
+  const caseFacts = v => { const C = Array.isArray(v && v.cases) ? v.cases.filter(x => x && x.total != null) : []; const b = C.find(x => +x.houses === 1), out = [];
+    C.forEach(x => { out.push({ t: `산 뒤 ${x.houses}주택이면 취득세 합계`, v: won(x.total), s: x.rate != null ? `세율 ${Math.round(x.rate * 10000) / 100}%` : '', kind: '취득세(집 수별)', basis: '' });
+      if (b && x !== b) out.push({ t: `${x.houses}주택이면 1주택보다 더 내는 취득세`, v: won(x.total - b.total), s: '', kind: '취득세(집 수별)', basis: '' }); });
+    return out; };
+  BUILD.acq_tax = r => { const v = r && r.value; return v ? viewFacts(v.calcView, '취득세').concat(byPrice(v), caseFacts(v)) : []; };
   BUILD.transfer_tax = r => { const v = r && r.value; if (!v) return []; const out = viewFacts(v.calcView, '양도세');
     if (v.nonbiz_total != null) out.push({ t: '비사업용 토지로 계산한 양도세 합계', v: won(v.nonbiz_total), s: '', kind: '양도세', basis: '' }); return out; };
   BUILD.lease_calc = r => { const v = r && r.value; return v ? viewFacts(v.calcView, '전월세 계산').concat(Array.isArray(v.nums) ? BUILD.market_lookup(r) : []) : []; };
@@ -160,7 +170,7 @@
   };
   /** 도구 결과 → 사실 묶음([] 이면 사실표 없음) */
   function factsOf(tool, r) {
-    const f = BUILD[tool]; if (!f || !r || !r.ok) return [];
+    const f = BUILD[tool]; if (!f || !r || (!r.ok && !(r.value && Array.isArray(r.value.cases)))) return [];   // 되묻기(need)에 붙인 경우별 계산(cases)도 묶음
     let out = []; try { out = f(r) || []; } catch (e) { out = []; }
     /* 기간 끝 날에 해 붙이기(P0 s041 12/27 — region_lease '2026.08.24~11.23 계약'이 그대로 답에 들어가 기준일 2026.11.23 을 못 읽음 · 대표 규칙: 기간은 실제 날짜) */
     const yr = x => S(x).replace(/(\d{4})\.(\d{2})\.(\d{2})\s*~\s*(\d{2})\.(\d{2})(?!\d)/g, (m, y, a1, b1, c1, d1) => `${y}.${a1}.${b1}~${+(c1 + d1) < +(a1 + b1) ? +y + 1 : y}.${c1}.${d1}`);
@@ -178,7 +188,7 @@
       if (part === 's') return f.s || ''; if (part === 't') return f.t;
       /* 값 뒤 단위를 AI 가 한 번 더 붙인 것('{{F1}}건' → '0건(…)건' — P0 qa0408 p0_facts3): 겉 묶음 다음 같은 단위 한 글자는 지움 */
       const u = /([건원%호평개월년])$/.exec(S(f.v)); return (f.s && part !== 'v' ? `${f.v}(${f.s})` : f.v) + (u ? '\u0003' + u[1] + '\u0004' : '');
-    }).replace(/\u0003([원건])\u0004(가|는|를|와|로|라)(?=[\s,.!?]|$)/g, (m, u, j) => ({ 가: '이', 는: '은', 를: '을', 와: '과', 로: '으로', 라: '이라' })[j]).replace(/\u0003(.)\u0004(?:\1(?![수물씩]))?/g, '')
+    }).replace(/\u0003([원건])\u0004(\*\*)?(가|는|를|와|로|라|예요|였)(?=[\s,.!?요어고다]|$)/g, (m, u, b, j) => (b || '') + ({ 가: '이', 는: '은', 를: '을', 와: '과', 로: '으로', 라: '이라', 예요: '이에요', 였: '이었' })[j]).replace(/\u0003(.)\u0004(?:\1(?![수물씩]))?/g, '')
     /* 값을 먼저 쓰고 바로 뒤 괄호에 같은 묶음을 또 쓴 것('2억 6,179만 원이에요(2억 6,179만 원(…))' — P0 qa0408 p0_facts5) → '2억 6,179만 원(…)이에요' */
     let sub2 = sub; for (const f of facts || []) { if (!f || !f.v || !f.s) continue; const e = x => S(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       sub2 = sub2.replace(new RegExp(`${e(f.v)}([가-힣]{0,4})\\(\\s*${e(f.v)}\\(${e(f.s)}\\)\\s*\\)`, 'g'), (m, j) => `${f.v}(${f.s})${j}`); }
