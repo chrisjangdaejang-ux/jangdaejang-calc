@@ -38,18 +38,19 @@
   function span(from, to) { const f = ymd(from), t = ymd(to); if (!f || !t) return ''; return `${dot(f)}~${f.slice(0, 4) === t.slice(0, 4) ? dot(t).slice(5) : dot(t)} 계약`; }
   const label = m => m === 3 ? '최근 3개월' : m === 12 ? '최근 1년' : m === 36 ? '최근 3년' : `최근 ${m}개월`;
   /** 한 기간 묶음: rows(그 기간) · val(행 → 값|null) · amtOk(총액에 넣을 행) → { m, from, to, cnt, n, v, amt, amtN } */
-  function block(rows, m, from, to, val, amtOk) {
+  function block(rows, m, from, to, val, amtOk, minV) {
     const vs = [], am = [];
     for (const r of rows) { const v = val(r); if (v != null && isFinite(v)) vs.push(v); if (amtOk(r)) am.push(+r.amt); }
-    return { m, from, to, cnt: rows.length, n: vs.length, v: vs.length ? median(vs) : null, amt: am.length ? median(am) : null, amtN: am.length };
+    return { m, from, to, cnt: rows.length, n: vs.length, v: vs.length >= (minV || 1) ? median(vs) : null, amt: am.length ? median(am) : null, amtN: am.length };
   }
   /** 대표값 고르기(기간 SSOT) — rows 는 그 종류·지역 행 전체(3년치면 충분), win = window(lastDay(시·군·구 전체 행)).
       opt.val(r) → 대표값(없으면 null, 기본: 총액) · opt.amtOk(r) → 총액 가운데값에 넣을 행(기본: 지분 아닌 매매) · opt.min(기본 5)
+      opt.minV: 값을 내는 최소 건수(기본 1 · 상가·건물·토지 지도·comm_price 는 3 — bldmap-core recent 가 이 함수를 써요)
       → { lead(m3 | y1 | null), m3, y1, m(3|12|0), label, period('2026.09.25~12.24 계약'), why, n, v, amt, amtN, from, to } — lead 의 숫자는 한 묶음 */
   function pick(rows, win, opt) {
     opt = opt || {}; if (!win || !win.to) return null;
-    const val = opt.val || (r => (!r.share && pos(r.amt) ? +r.amt : null)), amtOk = opt.amtOk || (r => !r.share && pos(r.amt)), min = opt.min || MIN;
-    const m3 = block(inWin(rows, win.f3, win.to), 3, win.f3, win.to, val, amtOk), y1 = block(inWin(rows, win.f12, win.to), 12, win.f12, win.to, val, amtOk);
+    const val = opt.val || (r => (!r.share && pos(r.amt) ? +r.amt : null)), amtOk = opt.amtOk || (r => !r.share && pos(r.amt)), min = opt.min || MIN, minV = opt.minV || 1;
+    const m3 = block(inWin(rows, win.f3, win.to), 3, win.f3, win.to, val, amtOk, minV), y1 = block(inWin(rows, win.f12, win.to), 12, win.f12, win.to, val, amtOk, minV);
     const lead = m3.v != null && m3.n >= min ? m3 : y1.v != null ? y1 : null;
     const out = { lead, m3, y1, m: lead ? lead.m : 0, label: lead ? label(lead.m) : '', period: lead ? span(lead.from, lead.to) : '',
       why: lead && lead !== m3 ? `최근 3개월은 거래 ${m3.n}건뿐이라 최근 1년 값이에요` : '' };
