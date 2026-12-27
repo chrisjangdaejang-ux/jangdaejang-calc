@@ -1921,16 +1921,18 @@ html body.gchat-on .jtab{display:flex!important}
     var msg = function (t) { $('omtMsg').textContent = t; };
     var hhmm = function (ms) { var t = new Date(ms); return ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2); };
     /* 12/20 서버 v185: ack = 휴대폰(서비스 워커)이 시험 알림을 실제로 띄웠다고 알린 시각. 푸시 서비스가 받은 것(okN)과 휴대폰이 받은 것을 나눠 보여 줌 */
-    var show = function (r, ack) {
+    /* 12/27 대표 21:36: 17:14 에 실제로 떴는데 화면은 '수신 확인 없음 — 알림이 오지 않았다면 설정 확인'으로 남아 오해 → 순서를 바꿈:
+       기록이 없을 때는 '떴다면 정상(기록은 늦게 올 수 있음) · 안 떴을 때만 설정 확인', 늦게 들어온 기록은 '도착 확인(N분 늦게 기록됨)' */
+    var show = function (r, ack, late) {
       if (!r.n) return msg('보낼 대표 기기가 없어요. 위 [휴대폰 알림 켜기]를 대표 계정으로 로그인한 상태에서 다시 눌러 주세요.' + (r.noKey ? ' (알림은 켜져 있지만 열쇠가 없는 기기 ' + r.noKey + '대 — 이 화면을 한 번 열면 자동으로 채워져요)' : ''));
-      msg(r.okN ? (ack ? '휴대폰이 시험 알림을 받았어요(' + hhmm(ack) + '). 내일 아침 8시 비서톡도 같은 길로 와요.' : '대표 기기 ' + r.n + '대 중 ' + r.okN + '대에 보냈어요. 아직 휴대폰의 수신 확인은 없어요 — 알림이 오지 않았다면 휴대폰 설정 → 애플리케이션 → 이 앱(또는 Chrome) → 알림 허용·배터리 \'제한 없음\'을 확인해 주세요.') + (r.gone ? ' 받을 수 없게 된 기기 ' + r.gone + '대가 있어요.' : '') : '대표 기기 ' + r.n + '대에 보냈지만 받지 못했어요. 위 [휴대폰 알림 켜기]를 다시 누른 뒤 한 번 더 시험해 주세요.');
+      msg(r.okN ? (ack ? '도착 확인: 휴대폰이 시험 알림을 받았어요(' + hhmm(ack) + ')' + (late ? ' — 기록은 ' + late + '분 늦게 들어왔어요' : '') + '. 내일 아침 8시 비서톡도 같은 길로 와요.' : '대표 기기 ' + r.n + '대 중 ' + r.okN + '대에 보냈어요. 휴대폰에 알림이 떴다면 정상이에요(받은 기록은 휴대폰이 다시 연결될 때 늦게 들어올 수 있어요). 알림이 뜨지 않았을 때만 휴대폰 설정 → 애플리케이션 → 이 앱(또는 Chrome) → 알림 허용·배터리 \'제한 없음\'을 확인해 주세요.') + (r.gone ? ' 받을 수 없게 된 기기 ' + r.gone + '대가 있어요.' : '') : '대표 기기 ' + r.n + '대에 보냈지만 받지 못했어요. 위 [휴대폰 알림 켜기]를 다시 누른 뒤 한 번 더 시험해 주세요.');
     };
     var watch = function () {
       clearTimeout(poll);
       poll = setTimeout(function () {
         fbPost({ action: 'omTestStatus', s: tok }).then(function (r) {
           if (!r || !r.ok) return watch();
-          if (r.done && r.r) { show(r.r, r.ack); if (!r.ack && r.r.okN && r.now - r.done < 5 * 60000) watch(); return; }   // 휴대폰 수신 확인을 5분까지 더 기다림
+          if (r.done && r.r) { show(r.r, r.ack, r.ackLate); if (!r.ack && r.r.okN && r.now - r.done < 5 * 60000) watch(); return; }   // 휴대폰 수신 확인을 5분까지 더 기다림
           if (r.req && r.now - r.req > 15 * 60000) return msg('결과를 받지 못했어요. 잠시 뒤 다시 눌러 주세요.');
           watch();
         }).catch(watch);
@@ -1940,7 +1942,7 @@ html body.gchat-on .jtab{display:flex!important}
       if (!r || !r.ok) return;
       $('omtBox').hidden = false;
       if (r.req && !r.done && r.now - r.req < 15 * 60000) { msg('시험 알림을 보내는 중이에요. 10분 안에 와요.'); watch(); }
-      else if (r.done && r.r) { show(r.r, r.ack); var t = new Date(r.done); $('omtMsg').textContent = '[' + (t.getMonth() + 1) + '/' + t.getDate() + ' ' + ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2) + ' 시험 결과] ' + $('omtMsg').textContent; }   // 결과는 시간이 지나도 남김(12/18 20:07 — 1시간 지나 사라져 원인을 볼 수 없었음)
+      else if (r.done && r.r) { show(r.r, r.ack, r.ackLate); var t = new Date(r.done); $('omtMsg').textContent = '[' + (t.getMonth() + 1) + '/' + t.getDate() + ' ' + ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2) + ' 시험 결과] ' + $('omtMsg').textContent; }   // 결과는 시간이 지나도 남김(12/18 20:07 — 1시간 지나 사라져 원인을 볼 수 없었음)
     }).catch(function () {});
     $('omtSend').addEventListener('click', function () {
       msg('이 휴대폰을 대표 기기로 다시 확인하는 중…');
