@@ -1,0 +1,93 @@
+/* 집예보 대표값 공용 계산(rep-core) — 대표 원칙 '입력 검색·지도·AI 가 같은 계산'(12/27 메인 기준안).
+   지도 말풍선·카드·거래 목록·AI 도구(comm_price·area_trades·market_lookup·villa_gap)가 같은 지역·종류에서 같은 숫자를 내도록 정의를 이 파일 하나로 둬요.
+   · 기간(SSOT): 시·군·구 공개 자료의 마지막 계약일(이번 달 신고분 포함)부터 최근 3개월. 값에 쓴 거래가 5건 미만이면 '최근 1년'으로 이름 붙여서.
+     3년 값은 흐름 참고만. 날짜 계산은 trade-list·bldmap-core periodFrom 과 같아요(끝 날 포함, N개월 전 같은 날의 다음 날부터, 말일 보정).
+   · 전세·월세 대표값은 신규 계약만. 갱신까지 넣은 값은 참고(ref)로 따로.
+   · 상가: 구분상가·사무실은 전용 3.3㎡당. 통건물·공장은 대지 3.3㎡당이 기본이고, 연면적 3.3㎡당도 함께 내요. 어느 면적 기준인지 늘 basis 로 돌려줘요.
+   · 지분 거래: 총액 가운데값에서는 늘 빼요. 면적당 값에는 거래 면적이 산 몫일 때만 넣어요(통건물·공장 대지, 토지). 구분상가 전용·통건물 연면적에서는 빼요(trade-list SHARE_UNIT 와 같은 규칙).
+   · 3.3㎡ = 3.305785㎡(400/121). 한 건씩 반올림하지 않고, 가운데값을 낸 뒤 마지막에 한 번만 반올림해요.
+   · 같은 묶음 숫자: pick 은 건수·가운데값·총액 가운데값·기간(from·to)을 한 묶음으로 돌려줘요. 다른 묶음 숫자를 이어 붙이지 않게 하려는 것이에요.
+   행 모양 = trade-list txRow: { date 'YYYYMMDD', dong, area(전용·연면적 ㎡), land(대지 ㎡), amt(만원), dep, mon(만원), renew '신규'|'갱신'|'', share 0|1, direct }
+   window.JDJ_REP = { PY, MIN, periodFrom, lastDay, window, inWin, median, pick, commPpy, rentRep, basisText, label, span }
+   시험: tools/rep-core-test.js */
+(function (root) {
+  'use strict';
+  const PY = 400 / 121;                     // 3.3㎡(1평) = 3.305785㎡
+  const MIN = 5;                            // 3개월 값에 쓴 거래가 이보다 적으면 최근 1년
+  const pos = v => typeof v === 'number' ? v > 0 : +v > 0;
+  const ymd = d => { const s = String(d == null ? '' : d).replace(/\D/g, '').slice(0, 8); return s.length === 8 ? s : ''; };
+  /** 끝 날 포함 최근 N개월의 시작일(YYYYMMDD) — trade-list·bldmap-core periodFrom 과 같은 규칙 */
+  function periodFrom(to, months) {
+    const t = ymd(to); if (!t) return '';
+    const y = +t.slice(0, 4), m = +t.slice(4, 6) - 1, d = +t.slice(6) || 1, eom = new Date(Date.UTC(y, m + 1, 0)).getUTCDate() === d;
+    const st = new Date(Date.UTC(y, m - months, 1)), last = new Date(Date.UTC(st.getUTCFullYear(), st.getUTCMonth() + 1, 0)).getUTCDate();
+    st.setUTCDate((eom ? last : Math.min(d, last)) + 1);
+    return String(st.getUTCFullYear()) + String(st.getUTCMonth() + 1).padStart(2, '0') + String(st.getUTCDate()).padStart(2, '0');
+  }
+  /** 행들 가운데 가장 늦은 계약일(YYYYMMDD) — 시·군·구 자료 전체를 넘겨야 '시·군·구 마지막 계약일'이 돼요 */
+  function lastDay(rows) { let m = ''; for (const r of rows || []) { const d = ymd(r && r.date); if (d > m) m = d; } return m; }
+  /** 기간 창: { to, f3, f12, f36 } */
+  function window_(to) { const t = ymd(to); return t ? { to: t, f3: periodFrom(t, 3), f12: periodFrom(t, 12), f36: periodFrom(t, 36) } : null; }
+  function inWin(rows, from, to) { const f = ymd(from), t = ymd(to); return (rows || []).filter(r => { const d = ymd(r && r.date); return d && (!f || d >= f) && (!t || d <= t); }); }
+  function median(a) {
+    const s = (a || []).filter(v => v != null && isFinite(v)).sort((x, y) => x - y), n = s.length;
+    return n ? (n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2) : null;
+  }
+  const dot = d => { const s = ymd(d); return s ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6, 8)}` : ''; };
+  /** '2026.09.25~12.24 계약'(같은 해면 끝은 월.일만) */
+  function span(from, to) { const f = ymd(from), t = ymd(to); if (!f || !t) return ''; return `${dot(f)}~${f.slice(0, 4) === t.slice(0, 4) ? dot(t).slice(5) : dot(t)} 계약`; }
+  const label = m => m === 3 ? '최근 3개월' : m === 12 ? '최근 1년' : m === 36 ? '최근 3년' : `최근 ${m}개월`;
+  /** 한 기간 묶음: rows(그 기간) · val(행 → 값|null) · amtOk(총액에 넣을 행) → { m, from, to, cnt, n, v, amt, amtN } */
+  function block(rows, m, from, to, val, amtOk) {
+    const vs = [], am = [];
+    for (const r of rows) { const v = val(r); if (v != null && isFinite(v)) vs.push(v); if (amtOk(r)) am.push(+r.amt); }
+    return { m, from, to, cnt: rows.length, n: vs.length, v: vs.length ? median(vs) : null, amt: am.length ? median(am) : null, amtN: am.length };
+  }
+  /** 대표값 고르기(기간 SSOT) — rows 는 그 종류·지역 행 전체(3년치면 충분), win = window(lastDay(시·군·구 전체 행)).
+      opt.val(r) → 대표값(없으면 null, 기본: 총액) · opt.amtOk(r) → 총액 가운데값에 넣을 행(기본: 지분 아닌 매매) · opt.min(기본 5)
+      → { lead(m3 | y1 | null), m3, y1, m(3|12|0), label, period('2026.09.25~12.24 계약'), why, n, v, amt, amtN, from, to } — lead 의 숫자는 한 묶음 */
+  function pick(rows, win, opt) {
+    opt = opt || {}; if (!win || !win.to) return null;
+    const val = opt.val || (r => (!r.share && pos(r.amt) ? +r.amt : null)), amtOk = opt.amtOk || (r => !r.share && pos(r.amt)), min = opt.min || MIN;
+    const m3 = block(inWin(rows, win.f3, win.to), 3, win.f3, win.to, val, amtOk), y1 = block(inWin(rows, win.f12, win.to), 12, win.f12, win.to, val, amtOk);
+    const lead = m3.v != null && m3.n >= min ? m3 : y1.v != null ? y1 : null;
+    const out = { lead, m3, y1, m: lead ? lead.m : 0, label: lead ? label(lead.m) : '', period: lead ? span(lead.from, lead.to) : '',
+      why: lead && lead !== m3 ? `최근 3개월은 거래 ${m3.n}건뿐이라 최근 1년 값이에요` : '' };
+    return Object.assign(out, lead ? { n: lead.n, cnt: lead.cnt, v: lead.v, amt: lead.amt, amtN: lead.amtN, from: lead.from, to: lead.to } : { n: 0, cnt: 0, v: null, amt: null, amtN: 0, from: '', to: '' });
+  }
+  /** 상가·건물 3.3㎡당 — kind 'c' 구분상가·사무실(전용) | 'g' 통건물 · 'f' 공장·창고(대지 기본 + 연면적 함께) | 'l' 토지(거래 면적)
+      → pick 결과 + { basis: '전용'|'대지'|'연면적'|'토지', unit: '만원/3.3㎡', floor: 통건물·공장의 연면적 기준 pick | null } — v 는 만원/3.3㎡(반올림 전) */
+  function commPpy(rows, kind, win, opt) {
+    opt = opt || {};
+    const per = (amt, a) => pos(amt) && pos(a) ? +amt * PY / +a : null;
+    if (kind === 'g' || kind === 'f') {
+      const main = pick(rows, win, Object.assign({}, opt, { val: r => per(r.amt, r.land) }));                     // 대지: 지분 거래도 산 몫 대지라 넣어요
+      const floor = pick(rows, win, Object.assign({}, opt, { val: r => (r.share ? null : per(r.amt, r.area)) }));  // 연면적: 지분은 빼요
+      if (floor) Object.assign(floor, { basis: '연면적', unit: '만원/3.3㎡' });
+      return main && Object.assign(main, { basis: '대지', unit: '만원/3.3㎡', floor });
+    }
+    if (kind === 'l') { const r = pick(rows, win, Object.assign({}, opt, { val: x => per(x.amt, x.area) })); return r && Object.assign(r, { basis: '토지', unit: '만원/3.3㎡', floor: null }); }
+    const r = pick(rows, win, Object.assign({}, opt, { val: x => (x.share ? null : per(x.amt, x.area)) }));          // 구분상가 전용: 지분은 빼요
+    return r && Object.assign(r, { basis: '전용', unit: '만원/3.3㎡', floor: null });
+  }
+  /** 전세·월세 대표값 — 신규 계약만(갱신 포함 값은 ref 로 참고). 전세 = 월세 0, 월세 = 월세 > 0.
+      → { j: pick(전세 보증금, 신규) + { ref: pick(갱신 포함) }, w: pick(월세, 신규) + { dep: 같은 기간·같은 행 보증금 가운데값, ref } }
+      renew 표시가 없는 예전 자료(renew '')는 신규로 봐요(국토교통부 2021.6 이전 계약은 구분 칸이 없음) */
+  function rentRep(rows, win, opt) {
+    opt = opt || {};
+    const isJ = r => +r.mon === 0 && pos(r.dep), isW = r => pos(r.mon), isNew = r => r.renew !== '갱신';
+    const J = (rows || []).filter(isJ), W = (rows || []).filter(isW);
+    const jv = r => +r.dep, wv = r => +r.mon, amt0 = () => false;
+    const j = pick(J.filter(isNew), win, Object.assign({}, opt, { val: jv, amtOk: amt0 })), jr = pick(J, win, Object.assign({}, opt, { val: jv, amtOk: amt0 }));
+    const w = pick(W.filter(isNew), win, Object.assign({}, opt, { val: wv, amtOk: amt0 })), wr = pick(W, win, Object.assign({}, opt, { val: wv, amtOk: amt0 }));
+    const depOf = (p, list) => p && p.lead ? median(inWin(list, p.from, p.to).map(r => +r.dep).filter(v => isFinite(v))) : null;
+    if (j) j.ref = jr;
+    if (w) { w.dep = depOf(w, W.filter(isNew)); w.ref = wr; if (wr) wr.dep = depOf(wr, W); }
+    return { j, w, basis: '신규 계약' };
+  }
+  /** 면적 기준 글자(늘 함께 보이기) — '전용 3.3㎡당'·'대지 3.3㎡당'·'연면적 3.3㎡당'·'토지 3.3㎡당'·'신규 계약' */
+  function basisText(r) { if (!r) return ''; if (r.basis === '신규 계약') return '신규 계약 기준'; return r.basis ? `${r.basis} 3.3㎡당` : ''; }
+  const API = { PY, MIN, periodFrom, lastDay, window: window_, inWin, median, pick, commPpy, rentRep, basisText, label, span };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  else root.JDJ_REP = API;
+})(typeof self !== 'undefined' ? self : this);
