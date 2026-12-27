@@ -77,10 +77,15 @@ const E = { T, ADJ, today: '2026-12-26' }, base = { kind: 'land', acqp: 20000, s
         : { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: '광주광역시 북구 단독·다가구 월세 가운데값은 보증금 300만 원 · 월 38만 원이에요.' }; } });
     const A1 = V2.create({ gw, E: E2, TL: AT }), h0 = [{ r: 'u', t: '광주광역시 용봉동 다가구 매매 4억 7천 이하' }, { r: 'b', t: '목록' }];
     const r1 = await A1.handle('월세 수익 실제 자료 없으면 없다고 해', null, { turns: h0 }), b1 = (r1 && r1.msgs && r1.msgs[0] && r1.msgs[0].hy && r1.msgs[0].hy.t) || '';
-    const n0 = sent.length; await A1.handle('연 수익률 계산식만 설명', null, { turns: h0.concat([{ r: 'u', t: '월세 수익 실제 자료 없으면 없다고 해' }, { r: 'b', t: b1 }]) });
+    const n0 = sent.length; const r2q = await A1.handle('연 수익률 계산식만 설명', null, { turns: h0.concat([{ r: 'u', t: '월세 수익 실제 자료 없으면 없다고 해' }, { r: 'b', t: b1 }]) });
     const S2 = JSON.stringify(sent.slice(n0)), outs = sent.slice(n0).flatMap(b => (b.items || []).filter(i => i.type === 'function_call_output').map(i => JSON.parse(i.output))), fo = outs.find(o => o && o.why === 'nomatch');
     t(fo && fo.value && /직전 답의 집예보 자료/.test(fo.value.fallback || ''), '도구 nomatch 뒤 직전 자료 숫자로 답하라는 안내', outs);
     t(/총수익률 연 8\.3%/.test(S2), '직전 답 자료에 region_lease 구별 줄(총수익률) 포함', S2.slice(0, 300));
+    { const h2 = r2q && r2q.msgs && r2q.msgs[0] && r2q.msgs[0].hy ? r2q.msgs[0].hy.t : ''; t(/예시로 집예보 자료에서 북구 단독·다가구 건물 총수익률 가운데값은 연 8\.3%, 월세 가운데값은 보증금 300만 원 · 월 38만 원이에요/.test(h2), 'qb05-4: 계산식 답에 % 값이 없으면 직전·이번 자료의 총수익률 줄로 예시 한 문장', h2); }
+    { const CT0 = AT.TOOLS.consult_topic && AT.TOOLS.consult_topic.run; if (CT0) { AT.TOOLS.consult_topic.run = async () => ({ ok: true, value: { head: '수익률 안내' } }); SEQ.push([['consult_topic', { q: '다가구 수익률' }]], null); const n2 = sent.length;
+      await A1.handle('상가 수익률과 섞지 말고 결과 다시.', null, { turns: h0.concat([{ r: 'u', t: '연 수익률 계산식만 설명' }, { r: 'b', t: '식' }]) }); AT.TOOLS.consult_topic.run = CT0;
+      const oc = sent.slice(n2).flatMap(b => (b.items || []).filter(i => i.type === 'function_call_output').map(i => JSON.parse(i.output))).find(x => x && x.value && x.value.yield_ref);
+      t(oc && /총수익률 연 8\.3%/.test((oc.value.yield_ref.rows || []).join(' ')), 'qb05-5 LOCAL: 상담 안내(consult_topic) 경로에도 region_lease 줄을 함께 줌', sent.slice(n2).length); } }
     t(fo && fo.value && fo.value.yield_ref && /총수익률 연 8\.3%/.test((fo.value.yield_ref.rows || []).join(' ')) && /수익률 질문/.test(fo.value.yield_ref.use), 'qb05-5: 수익률 질문을 계산 카드로만 부르면 화면이 region_lease(대화 지역·다가구) 줄을 함께 줌', fo && fo.value);
     t(!/인천광역시 연수구/.test(S2), "이어 묻기 조건에 '연수구'가 끼지 않음", S2.slice(0, 900));
     const n1 = sent.length; SEQ.push(null); await A1.handle('상가 수익률과 섞지 말고 결과 다시.', null, { turns: h0 });
