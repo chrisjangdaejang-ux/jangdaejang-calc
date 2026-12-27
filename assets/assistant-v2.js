@@ -695,7 +695,9 @@
           if (!names.length && Array.isArray(v0.rows)) names = v0.rows.map(l => String(l).replace(/^\s*\d+\.\s*/, '').split(/\s+—\s+/)[0].trim()).filter(Boolean);
           names = names.filter((x, i) => names.indexOf(x) === i).slice(0, 3);
           if (names.length >= 2) { const nonhouse = /^(shop|building|land|factory|comm)$/.test(String(args.kind || ''));
-            v0.answer_plan = `답 모양(빠뜨리지 말 것): ① 첫 문단 — 고른 기준(가격대·정렬·범위)을 밝히고 핵심 숫자(후보 수·1위 값, 있으면 region_rep 지역 대표값과 비교) ② 표 ③ 후보별 이유 — ${names.map(x => `'${SAFE(x)}'`).join('·')} 각각 한 줄, 이 결과의 값 2개 이상(가격·면적·준공·역 거리·거래 수·전세가율 중) ④ **1위 자세히** 소제목 — '${SAFE(names[0])}'를 근거 두 가지 이상으로 ⑤ **목적별로 보면** 소제목 — ${nonhouse ? "'임대수익이 목적이라면 …' / '시세차익·개발이 목적이라면 …'" : "'실거주라면 …' / '투자라면 …'"} 두 줄 이상 ⑥ 한계(실거래·매물 아님 등) ⑦ 다른 기준 2~3개 제안(질문 꼴)`; } }
+            /* 기준을 말하지 않은 열린 질문(8회차 g01-1 '서울 중구 꼬마빌딩 순위 알려줘' — '탐색 범위는 …'만 쓰고 기본값이라는 말·다른 기준 제안이 없던 것): 기본으로 잡은 기준임을 첫 문장에 */
+            const critSaid = /(\d\s*(억|천만|만\s*원)|억\s*(이하|이상|미만|대)|기준|순으로|싼\s*순|비싼\s*순|수익|역\s*(근처|가까)|신축|학군|넓은|실거주)/.test(uSents.join(' '));
+            v0.answer_plan = `답 모양(빠뜨리지 말 것): ① 첫 문단 — ${critSaid ? '' : "가격대·순위 기준을 말씀하지 않으셨으니 첫 문장에 '가격대·기준을 따로 말씀하지 않으셔서 기본으로 (이 결과의 범위·정렬) 기준으로 골랐어요'처럼 기본값임을 밝히고, "}고른 기준(가격대·정렬·범위)을 밝히고 핵심 숫자(후보 수·1위 값, 있으면 region_rep 지역 대표값과 비교) ② 표 ③ 후보별 이유 — ${names.map(x => `'${SAFE(x)}'`).join('·')} 각각 한 줄, 이 결과의 값 2개 이상(가격·면적·준공·역 거리·거래 수·전세가율 중) ④ **1위 자세히** 소제목 — '${SAFE(names[0])}'를 근거 두 가지 이상으로 ⑤ **목적별로 보면** 소제목 — ${nonhouse ? "'임대수익이 목적이라면 …' / '시세차익·개발이 목적이라면 …'" : "'실거주라면 …' / '투자라면 …'"} 두 줄 이상 ⑥ 한계(실거래·매물 아님 등) ⑦ 다른 기준 2~3개 제안(질문 꼴)`; } }
         /* 투자·추천 질문의 지역 대표값(4회차 s022·s100·s141·r3-2 — 후보 목록만 보이고 그 지역 매매 가운데값이 없어 '이 값이 싼지·비싼지' 기준이 없던 것 · 열린 질문 대화 품질 DQ1 기준):
            후보를 찾은 같은 지역·같은 종류 실거래 대표값(area_trades 맨 위 기간 줄 — 기간 공통 규칙)을 결과에 붙여 첫 문단 기준으로 쓰게. 화면 자료만(추가 AI 호출 없음) */
         /* '○○구 아파트 시세 어때?'를 흐름(price_trend)으로 답할 때도 그 지역 대표값(기간·건수)을 첫 문단 기준으로(7회차 c0-1 — 기간 가운데값·건수·기준 날짜가 없던 답) */
@@ -704,7 +706,11 @@
           const RK = { apt: 'apt', villa: 'villa', offi: 'offi', house: 'house', shop: 'shop', building: 'building', land: 'land', factory: 'factory' }, kk = trendSise ? 'apt' : name === 'budget_search' ? (String(args.deal || 'sale') === 'sale' ? RK[String(args.kind || 'apt')] : '') : RK[String(args.kind || '')];
           if (kk) { let r3 = null; try { r3 = await T.run({ id: 'v2rep', tool: 'area_trades', args: Object.assign({ kind: kk, deal: 'sale', region: args.region }, typeof args.dong === 'string' && args.dong ? { dong: args.dong } : {}) }, EV); } catch (e) { r3 = null; }
             const st = r3 && r3.ok && Array.isArray(r3.tradeTables) ? r3.tradeTables.find(g => g && Array.isArray(g.months)) : null, row = st && st.rows && st.rows[0];
-            if (row) r.value.region_rep = { line: `${st.cap} — ${row.map(x => String(x).replace(/\n/g, ' ')).join(' · ')}`, head: st.head, asOf: r3.asOf || '', use: '이 지역·종류 대표값(맨 위 기간 줄 — 기간·건수와 함께)을 첫 문단에 기준으로 밝히고, 후보 값이 그보다 높은지·낮은지 비교해 말하세요(숫자는 이 줄 그대로)' }; } }
+            if (row) { r.value.region_rep = { line: `${st.cap} — ${row.map(x => String(x).replace(/\n/g, ' ')).join(' · ')}`, head: st.head, asOf: r3.asOf || '', use: trendSise ? '시세 질문이에요 — 답 첫 문장은 이 지역 대표값(facts 의 \'지역 대표값\' 묶음 — 거래가 가운데값·거래 수·실제 날짜 기간)으로 시작하고, 흐름(오름·내림 %)은 그다음 문장에' : '이 지역·종류 대표값(맨 위 기간 줄 — 기간·건수와 함께)을 첫 문단에 기준으로 밝히고, 후보 값이 그보다 높은지·낮은지 비교해 말하세요(숫자는 이 줄 그대로)' };
+              /* 대표값을 사실 묶음으로도(8회차 c0-1 — '노원구 아파트 시세 어때?'에 region_rep 이 붙었는데 AI 가 흐름 %만 쓰고 기간 가운데값·건수·기준 날짜를 빠뜨림): 맨 위 기간 줄의 묶음만 */
+              const AF0 = root.JDJ_FACTS || (typeof require === 'function' ? (() => { try { return require('./asst-facts.js'); } catch (e) { return null; } })() : null);
+              if (AF0 && AF0.factsOf) { const lab0 = String(row[0] || '').split('\n')[0].trim(), fs0 = AF0.factsOf('area_trades', { ok: true, tradeTables: [Object.assign({}, st, { rows: [row] })] }).filter(f => f.t.indexOf(lab0) === 0).slice(0, 4);
+                if (fs0.length) r.value.region_rep.facts = fs0.map(f => Object.assign({}, f, { t: '지역 대표값 ' + f.t })); } } } }
         if (r && r.ok && r.value && /^(budget_search|region_rank|nonres_rank)$/.test(name)) { const pu = purposeOf(uSents);
           if (pu === 'invest') r.value.purpose_note = '투자 질문이에요 — 답에 ① 주택 수 가정(말하지 않았으면 "지금 집이 없다고 보면"처럼 밝히고, 다주택이면 대출 한도·취득세·양도세 조건이 달라진다고 한 줄) ② 후보별 필요한 현금(매매 − 같은 평형 신규 전세)·전세가율·(있으면) 월세 수익률을 도구 값 그대로 붙이세요';
           else if (pu === 'live') r.value.purpose_note = '실거주 질문이에요 — 대출 한도·월 상환액이 궁금할 수 있으니 소득을 말했으면 loan_limit 로, 말하지 않았으면 다음 질문으로 제안하세요'; }

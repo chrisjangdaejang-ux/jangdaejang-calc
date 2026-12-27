@@ -86,11 +86,23 @@ async function go(q, info, rounds, res, final) { const seen = [], bodies = []; l
     t(!x.outs.some(z => z.value && z.value.recent_n), '기간을 말했으면 붙이지 않음', x.outs); }
   { const x = await go('대구 수성구 아파트 거래량 요즘 어때?', {}, [[['trade_volume', { kind: 'apt', region: '대구 수성구', months: 1 }]]], () => ({ ok: true, value: { now: 881 } }));
     const c0 = x.seen.find(s0 => s0[0] === 'trade_volume'); t(c0 && c0[1].months == null, "거래량: 기간을 말하지 않으면 AI 의 months 를 빼서 기본(신고 끝난 최근 3개월)으로(s020)", x.seen); }
+  /* 8회차 c0-1: '노원구 아파트 시세 어때?'(흐름 도구) — 지역 대표값을 사실 묶음(facts '지역 대표값 …')으로, 첫 문장 지시 */
+  { const AT1 = { ok: true, value: { head: 'h', rows: ['r'] }, asOf: '최근 3개월 2026.09.23~2026.12.22 계약', tradeTables: [{ cap: '노원구 · 아파트 기간별 거래 수·중간값', head: ['기간(계약일)', '거래 수', '거래가 중간값', '평형(공급) 기준 3.3㎡당 중간값'], rows: [['최근 3개월\n2026.09.23~12.22', '1,191건', '6억 9,000만 원\n1,191건 기준', '2,821만 원'], ['최근 1년\n2025.12.23~2026.12.22', '4,000건', '6억 5,000만 원\n4,000건 기준', '2,700만 원']], months: [3, 12] }] };
+    const x = await go('서울 노원구 아파트 시세 어때?', {}, [[['price_trend', { region: '노원구' }]]], c => c.tool === 'area_trades' ? AT1 : { ok: true, value: { head: '노원구 아파트 최근 30일 같은 집 비교 +1.8%' } });
+    const o = x.outs.find(z => z.value && z.value.region_rep), fs = (o && o.facts) || [];
+    t(fs.some(f => /^지역 대표값 최근 3개월 거래가 가운데값/.test(f.t) && f.v === '6억 9,000만 원' && /2026\.09\.23~2026\.12\.22 계약 · 1,191건/.test(f.s)) && fs.some(f => /거래 수/.test(f.t) && f.v === '1,191건') && !fs.some(f => /최근 1년/.test(f.t)), '시세 질문 흐름 결과: 지역 대표값(맨 위 기간 줄만) 사실 묶음', fs);
+    t(/첫 문장은 이 지역 대표값/.test(o.value.region_rep.use), '시세 질문: 첫 문장 = 지역 대표값', o && o.value.region_rep); }
   /* 열린 질문 답 모양 — 이번 후보 이름·후보별 이유·1위 심층·목적별(상가·건물은 임대수익·시세차익) */
   { const x = await go('삼억으로 부산 해운대구 상가 투자하면 괜찮을까?', {}, [[['nonres_rank', { kind: 'shop', region: '부산 해운대구', price_max: 30000 }]]], c => c.tool === 'area_trades' ? { ok: false, why: 'nomatch' } : { ok: true, value: { head: '후보', rows: ['1. 해운대구 우동 — 2억 9,000만 원', '2. 해운대구 중동 — 2억 8,000만 원', '3. 해운대구 좌동 — 2억 5,000만 원'], total: 30 } });
     const o = x.outs.find(z => z.value && z.value.answer_plan); t(o && /'해운대구 우동'·'해운대구 중동'·'해운대구 좌동'/.test(o.value.answer_plan) && /1위 자세히/.test(o.value.answer_plan) && /임대수익이 목적이라면/.test(o.value.answer_plan), '열린 질문: 답 모양(후보 이름·1위 심층·목적별)', o && o.value.answer_plan);
     const y = await go('부산 해운대구 상가 거래가 높은 순 보여줘', {}, [[['nonres_rank', { kind: 'shop', region: '부산 해운대구' }]]], () => ({ ok: true, value: { head: '후보', rows: ['1. 가 — 1억', '2. 나 — 2억'], total: 3 } }));
     t(!y.outs.some(z => z.value && z.value.answer_plan), '닫힌 질문(정렬해 보여줘)에는 붙이지 않음'); }
+  /* 8회차 g01-1: 기준(가격대·정렬)을 말하지 않은 순위 질문 → 기본값임을 첫 문장에 밝히라고 · 금액을 말했으면 붙이지 않음 */
+  { const R0 = c => c.tool === 'area_trades' ? { ok: false, why: 'nomatch' } : { ok: true, value: { head: '후보', rows: ['1. 중구 장충동1가 — 28억 원', '2. 중구 신당동 — 30억 원', '3. 중구 을지로 — 40억 원'], total: 10 } };
+    const x = await go('서울 중구 꼬마빌딩 순위 알려줘', {}, [[['nonres_rank', { kind: 'building', region: '서울 중구', kkoma: 'y', n: 10 }]]], R0), o = x.outs.find(z => z.value && z.value.answer_plan);
+    t(o && /말씀하지 않으셔서 기본으로/.test(o.value.answer_plan), "기준 없는 순위 질문: '기본으로 … 기준으로 골랐어요'", o && o.value.answer_plan);
+    const y = await go('20억~100억원 사이 꼬마빌딩 투자가치 순위 10개 알려줘', {}, [[['nonres_rank', { kind: 'building', region: '서울 중구', kkoma: 'y', n: 10, price_min: 200000, price_max: 1000000 }]]], R0), o2 = y.outs.find(z => z.value && z.value.answer_plan);
+    t(o2 && !/말씀하지 않으셔서 기본으로/.test(o2.value.answer_plan), '금액을 말했으면 기본값 문구 없음', o2 && o2.value.answer_plan); }
   { const AV = require('../assets/asst-view.js'); t(AV.topicOf([{ tool: 'budget_search', args: { deal: 'jeonse' } }], '그럼 삼억 오천 정도면 어디를 볼 수 있어?') === 'rent', '전세 예산 후보 → 전월세 바로가기 주제'); }
   /* 서버 지시문(답 구성 14-1-2·14-6)에도 같은 규칙 */
   { const GS = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8'); t(/한 답에서 같은 기간은 한 표기/.test(GS) && /순위·목록 답의 첫 문단에는 그 결과의 핵심 숫자 2개 이상/.test(GS), '서버 지시문에 기간 하나·순위 첫 문단 규칙'); }
