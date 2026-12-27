@@ -76,6 +76,7 @@ const E = { T, ADJ, today: '2026-12-26' }, base = { kind: 'land', acqp: 20000, s
     const S2 = JSON.stringify(sent.slice(n0)), outs = sent.slice(n0).flatMap(b => (b.items || []).filter(i => i.type === 'function_call_output').map(i => JSON.parse(i.output))), fo = outs.find(o => o && o.why === 'nomatch');
     t(fo && fo.value && /직전 답의 집예보 자료/.test(fo.value.fallback || ''), '도구 nomatch 뒤 직전 자료 숫자로 답하라는 안내', outs);
     t(/총수익률 연 8\.3%/.test(S2), '직전 답 자료에 region_lease 구별 줄(총수익률) 포함', S2.slice(0, 300));
+    t(fo && fo.value && fo.value.yield_ref && /총수익률 연 8\.3%/.test((fo.value.yield_ref.rows || []).join(' ')) && /수익률 질문/.test(fo.value.yield_ref.use), 'qb05-5: 수익률 질문을 계산 카드로만 부르면 화면이 region_lease(대화 지역·다가구) 줄을 함께 줌', fo && fo.value);
     t(!/인천광역시 연수구/.test(S2), "이어 묻기 조건에 '연수구'가 끼지 않음", S2.slice(0, 900));
     const n1 = sent.length; SEQ.push(null); await A1.handle('상가 수익률과 섞지 말고 결과 다시.', null, { turns: h0 });
     const S3 = JSON.stringify(sent.slice(n1)); t(!/종류 상가/.test(S3) && /종류 단독·다가구/.test(S3), "'상가 수익률과 섞지 말고' → 종류는 단독·다가구 그대로", S3.slice(0, 900));
