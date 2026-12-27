@@ -2150,9 +2150,9 @@ function rentDd(r, basis, lastJ, lastW){
   if (!r) return ['', ''];
   lastJ = lastJ || r.lastJ; lastW = lastW || r.lastW;   // 아파트·오피스텔: 평형 줄의 마지막 계약일(엔진 pmap/r·o 8번째 칸, 없으면 예전 표기)
   const j = r.j ? `<b>${esc(wonM(r.j.v))}</b><small>${esc(rentAt(r.j.at, lastJ))} · ${esc(basis)} · 3년 전세 ${r.nj.toLocaleString()}건</small>`
-    : r.jOld ? `최근 3개월 전세 계약이 없어요<small>참고: 마지막 시세 ${esc(ymL(r.jOld.at))} ${esc(wonM(r.jOld.v))} · ${esc(basis)}</small>` : '';
+    : r.jOld ? `최근 3개월 전세 계약이 없어요<small>참고: 마지막 시세 ${esc(ym3Span(r.jOld.at, lastJ) || ymL(r.jOld.at))} ${esc(wonM(r.jOld.v))} · ${esc(basis)}${K.oldD(r.jOld.at, lastJ) ? ` · 가장 최근 계약 ${esc(ymdK(lastJ))}` : ''}</small>` : '';
   const w = r.wr ? `<b>보증금 ${esc(wonM(r.wd.v))} · 월 ${esc(wonM(r.wr.v))}</b><small>${esc(rentAt(r.wr.at, lastW))} · ${esc(basis)} · 3년 월세 ${r.nw.toLocaleString()}건</small>`
-    : r.wOld ? `최근 3개월 월세 계약이 없어요<small>참고: 마지막 시세 ${esc(ymL(r.wOld.at))} 보증금 ${esc(wonM(r.wOld.dep))} · 월 ${esc(wonM(r.wOld.rent))}</small>` : '';
+    : r.wOld ? `최근 3개월 월세 계약이 없어요<small>참고: 마지막 시세 ${esc(ym3Span(r.wOld.at, lastW) || ymL(r.wOld.at))} 보증금 ${esc(wonM(r.wOld.dep))} · 월 ${esc(wonM(r.wOld.rent))}${K.oldD(r.wOld.at, lastW) ? ` · 가장 최근 계약 ${esc(ymdK(lastW))}` : ''}</small>` : '';
   return [j, w];
 }
 function kvRows(rows){ return rows.filter(r => r[1]).map(r => `<dt>${esc(r[0])}</dt><dd>${r[1]}</dd>`).join(''); }
