@@ -338,7 +338,17 @@
       return res(`취득세까지 넣으면 ${wonX(yr)} ÷ ${wonX(inv)} = 수익률 ${pct(yr / inv)}`, nums, basis, '세금·관리비·공실·대출이자를 빼기 전이에요. 중개보수·법무사 비용까지 넣으면 조금 더 낮아져요.'); }
     return res(`연 임대료 ${wonX(yr)} ÷ ${wonX(price.v)} = 단순 수익률 ${pct(yr / price.v)}`, nums, basis, wantAcq ? '취득세는 넣지 않았어요 — 주택 취득세는 집 수·값·지역에 따라 1~12%로 달라, 취득세 금액(취득세 계산 결과)을 알려 주시면 넣어 다시 계산해요. 세금·관리비·공실·대출이자를 빼기 전 수익률이에요.' : '세금·관리비·공실·대출이자를 빼기 전의 단순 수익률이에요. 취득세·중개보수를 매매가에 더하면 조금 낮아져요.');
   }
+  /* 예산 ÷ 3.3㎡당 가격 = 살 수 있는 평수(4회차 m05-3·m11-3 '이 억면 몇 평 살 수 있어?' — '3.3㎡당'의 3.3㎡를 면적으로 읽어 '3.3㎡ = 약 1평'만 돌려주던 것) */
+  function budgetPyCard(q, G) {
+    if (!/(몇\s*평|평수|몇\s*(㎡|제곱)|살\s*수|면적)/.test(q) || !/(3\.3\s*㎡\s*당|평당|1평당)/.test(q) || !G || !G.moneys) return null;
+    const ms = G.moneys(q).filter(m => +m.v > 0); if (ms.length < 2) return null;
+    const pi = q.search(/(3\.3\s*㎡\s*당|평당|1평당)/), price = ms.filter(m => m.i > pi).sort((a, b) => a.i - b.i)[0]; if (!price) return null;
+    const budget = ms.filter(m => m !== price).sort((a, b) => b.v - a.v)[0]; if (!budget || !(budget.v > price.v)) return null;
+    const py = budget.v / price.v, m2 = py * 400 / 121;
+    return res(`${won(budget.v)} ÷ 3.3㎡당 ${won(price.v)} = 약 ${fmtN(py, 1)}평(약 ${fmtN(m2, 1)}㎡)`, [{ k: '살 수 있는 면적', v: `약 ${fmtN(py, 1)}평(약 ${fmtN(m2, 1)}㎡)`, s: `${won(budget.v)} ÷ ${won(price.v)}` }], ['1평 = 400/121㎡(약 3.3058㎡)'], '땅값만 나눈 어림이에요 — 취득세·중개보수는 빼지 않았고, 같은 지역이라도 필지마다 값이 달라요.');
+  }
   function areaCard(q) {
+    q = String(q || '').replace(/(3\.3\s*㎡\s*당|1평당|평당)/g, '');   // '3.3㎡당' 단가 표기는 면적이 아님
     const hasP = /평(?!가|균|형\s*별|일|소|택|창|면도)/.test(q), hasM = /(㎡|m²|m2|제곱\s*미터|제곱미터|헤베)/i.test(q);
     if (!hasP || !hasM || !/(몇|환산|얼마|대략|바꾸|바꿔|이면|이에요|인가요|맞나)/.test(q)) return null;
     const Ps = Array.from(q.matchAll(/(\d+(?:\.\d+)?)\s*평(?!가|균|일)/g)), P = Ps.find(m => +m[1] !== 1) || Ps[0] || null, Mx = /(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2|제곱\s*미터|헤베)/i.exec(q), K = 400 / 121;
@@ -436,7 +446,7 @@
   }
   function mathCard(q, G) {
     G = G || root.JDJ_GUIDE_CORE || req('./guide-core.js');
-    for (const f of [heirCard, progTaxCard, efGapCard, backBudgetCard, ratioBudgetCard, breakEvenCard, loanPayCard, rentConvCard, yieldCard, durationCard, areaCard, exprCard]) { let r = null; try { r = f(q, G); } catch (e) { r = null; } if (r) return r; }
+    for (const f of [heirCard, progTaxCard, efGapCard, backBudgetCard, ratioBudgetCard, breakEvenCard, loanPayCard, rentConvCard, yieldCard, durationCard, budgetPyCard, areaCard, exprCard]) { let r = null; try { r = f(q, G); } catch (e) { r = null; } if (r) return r; }
     return null;
   }
 

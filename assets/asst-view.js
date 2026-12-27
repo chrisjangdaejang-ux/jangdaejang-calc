@@ -249,7 +249,9 @@
     if (!code && t && E.G && E.G.extract) { const e = E.G.extract(String(t), { sgg: sg, sido: E.sidoList || [] }); if (e && e.region && e.region.code) code = String(e.region.code); }
     const kindArg = (R.map(x => (x.args || {}).kind).filter(Boolean).pop()) || (/오피스텔/.test(t) ? 'offi' : /(빌라|다세대|연립)/.test(t) ? 'villa' : /(상가|건물|빌딩)/.test(t) ? 'comm' : /(토지|땅)/.test(t) ? 'land' : 'apt');
     const area = R.map(x => +((x.args || {}).area) || 0).filter(v => v > 0).pop() || 0;
-    const tp = topicOf(R, t), has0 = re => R.some(x => re.test(x.tool));
+    /* 주제가 이번 말·도구로 안 잡히면(기본 '시세') 앞 사용자 말(E.ctxU — 최근 2개)로 다시(4회차 바로가기 47턴: '그럼 5억 정도면 어디를 볼 수 있어?'(앞 말 '전세는?')에 전월세 바로가기 없음) */
+    let tp = topicOf(R, t); if (tp === 'sise' && E.ctxU) { const t2 = topicOf([], E.ctxU); if (t2 !== 'sise' && t2 !== 'check') tp = t2; }
+    const has0 = re => R.some(x => re.test(x.tool));
     const danjiH = dj && AT && AT.danjiHref ? AT.danjiHref(dj, area ? String(area) : '') : '';
     const KD = { offi: 'o', off: 'o', villa: 'v', house: 'd', house_rent: 'd', shop: 'bld', building: 'bld', comm: 'bld', factory: 'bld', land: 'land' }, kd = KD[kindArg] || '';
     const mapH = kd ? 'map/?kd=' + kd : code ? 'map/?hq=' + encodeURIComponent(JSON.stringify({ d: [], g: [code], t: ['apt'], l: [], b: null, r: null, w: null, p: null, a: null, y: null, x: 0, f: { any: [], all: [] } })) : 'map/';   // 지도 종류 kd(assets/map-kinds.js) · 아파트는 지역 조건(hq)
@@ -266,6 +268,8 @@
       case 'rent': if (/(보증\s*보험|반환\s*보증|HUG|깡통|역전세|위험|안전|떼일|돌려\s*받)/i.test(String(t || '')) || has0(/^(hug_check|lease_calc)$/)) put('전세 안전 점검', 'jeonse/safety/'); put('전월세 시세', 'jeonse/?' + ['k=' + (kindArg === 'offi' ? 'o' : kindArg === 'villa' ? 'v' : 'a'), code ? 'g=' + code : ''].filter(Boolean).join('&')); break;
       default: break;
     }
+    /* 부동산 종류 바로가기는 늘(대표 '답 끝 해당 카테고리 바로가기' · 4회차 s073 '세종시 토지 분양'·s151 '통건물 분양'에 분양 화면만): 토지 → 토지 지도, 상가·건물·공장 → 상가·건물 지도 */
+    if (kd === 'land' || /(토지|땅|임야|농지|지목)/.test(String(t || ''))) put('토지 지도', 'map/?kd=land'); else if (kd === 'bld' || /(상가|건물|빌딩|공장|창고|사무실)/.test(String(t || ''))) put('상가·건물 지도', 'map/?kd=bld');
     if (danjiH) put(nm ? `${nm} 내 집 시세` : '내 집 시세', danjiH);
     else if (tp === 'sise' || tp === 'rent' || tp === 'check') put('내 집 시세', kindArg === 'offi' ? 'mine/?t=o' + (code ? '&og=' + code : '') : kindArg === 'villa' ? 'mine/?t=v' + (code ? '&vg=' + code : '') : 'mine/');
     if (/^(sise|rent|check)$/.test(tp)) put('지도에서 보기', mapH);
