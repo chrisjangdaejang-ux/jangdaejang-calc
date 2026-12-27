@@ -66,7 +66,7 @@ const mk = () => ({ ix, loadNR: async (f, c) => (f === 'villa' && c === '11215')
   const r = await T.run({ region: '광진구', dong: '자양동', budget: 10000 }, E);
   check('도구: ok·n·items 5·region', r.ok && r.value.n === ja1.length && r.value.items.length === 5 && /광진구 자양동/.test(r.value.region) && loaded.join() === 'villa/11215', [r.ok, r.value && r.value.n, loaded]);
   check('도구: 갭 순서 = 독립 계산', r.value.items.every((x, i) => x.gap === ja1[i].gap));
-  check('도구: 줄마다 이름·평형·매매·전세·갭·전세가율·기간·기준 달', r.value.items.every(x => x.line.indexOf(x.name) >= 0 && /매매 중간값/.test(x.line) && /전세 중간값/.test(x.line) && /갭 /.test(x.line) && /전세가율 \d+%/.test(x.line) && /\d{4}\.\d{2}/.test(x.line)) && /^\d{4}\.\d{2} 기준$/.test(r.asOf), r.value.items[0].line);
+  check('도구: 줄마다 이름·평형·매매·전세·갭·전세가율·기간 · 기준 줄은 실제 계약 날짜', r.value.items.every(x => x.line.indexOf(x.name) >= 0 && /매매 중간값/.test(x.line) && /전세 중간값/.test(x.line) && /갭 /.test(x.line) && /전세가율 \d+%/.test(x.line) && /\d{4}\.\d{2}/.test(x.line)) && (/^사례 \d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약$/.test(r.asOf) || r.asOf === '') && !/^\d{4}\.\d{2} 기준$/.test(r.asOf), [r.asOf, r.value.items[0].line]);   // 기준 줄은 달이 아니라 실제 계약 날짜(12/27 x06)
   const as = r.assume.join(' ');
   check('도구: assume — 같은 건물·같은 평형, 기간 다를 수 있음, 갱신 제외, 지난 실거래, 취득세·중개보수', /같은 건물·같은 평형/.test(as) && /기간이 서로 다를/.test(as) && /갱신/.test(as) && /매물이 아니/.test(as) && /취득세·중개보수/.test(as), r.assume);
   check('도구: 오른다 같은 전망 말 없음', !/오를|상승 예상|오른다는 말은 금지/.test(JSON.stringify(r.value) + as));

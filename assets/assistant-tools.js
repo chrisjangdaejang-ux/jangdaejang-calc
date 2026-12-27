@@ -928,7 +928,7 @@
         return Object.assign({}, i, { line, warn });
       });
       const basis = `${where} 빌라(연립·다세대) 중 같은 건물·같은 평형의 매매와 전세가 모두 확인되고 갭이 있는 ${R.total}곳 평형${budget ? `에서 갭 ${W(budget)} 이하 ${R.n}곳` : ''}${a.area ? `(전용 ${a.area}㎡ ±8㎡)` : ''}${R.n ? `, ${budget ? '갭 낮은 순' : '계약 수 많은 순'} ${items.length}곳` : ' — 조건에 맞는 사례가 없어요'}`;
-      return { ok: true, value: { region: where, dong, n: R.n, items, total: R.total }, basis: [basis], asOf: R.to ? ymDotG(R.to) + ' 기준' : '', assume, src: [{ t: '국토교통부 연립·다세대 매매·전월세 실거래가', url: 'https://rt.molit.go.kr/' }] };
+      return { ok: true, value: { region: where, dong, n: R.n, items, total: R.total }, basis: [basis], asOf: (() => { const ds = R.items.map(i => [i.lastS && i.lastS.dt, i.lastJ && i.lastJ.dt]).flat().map(x => String(x || '')).filter(x => /^\d{8}$/.test(x)).sort(); return ds.length ? `사례 ${ymdDotG(ds[0])}~${ymdDotG(ds[ds.length - 1])} 계약` : ''; })(), assume, src: [{ t: '국토교통부 연립·다세대 매매·전월세 실거래가', url: 'https://rt.molit.go.kr/' }] };
     } };
   /* 전세보증 사고 시·도 합계(more.json sd[약칭].jacc — 공표 자료 그대로): 12/16 실제 AI 시험 '서울 전세사고'처럼 시·도만 말한 질문(구별 숫자는 region-stats-core query) */
   async function jaccSido(RS, key) {
