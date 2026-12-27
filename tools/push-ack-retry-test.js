@@ -1,0 +1,120 @@
+/* 수신 기록 다시 보내기 — 실행: node tools/push-ack-retry-test.js
+   대표 12/27 17:14: 시험 알림(17:10 보냄)은 휴대폰에 떴는데 서버에는 도착(rx)·수신 확인이 0(12/24 이후 계속).
+   서버 주소·기기 번호·서버 받는 길은 정상(실제 요청 확인) → 휴대폰이 절전에서 깨어난 순간 서비스 워커의 통신이 실패하면 기록을 버리던 것이 원인으로 보임.
+   ① 서비스 워커(실제 sw.js · 가짜 IndexedDB): 보내기 실패면 기기 저장소(ackq)에 남기고, 다음 알림·알림 누름·앱 열기 때 late(분)·fe(이유)를 붙여 다시 보냄. 성공하면 지움
+   ② 서버(실제 doPost — owner-server-sim): late 만큼 실제 시각으로 도착·수신 확인을 남기고 운영 기록에 'late:' 한 줄. 요청·기기와 안 맞는 수신 확인도 상태에 보임 */
+const fs = require('fs'), path = require('path'), crypto = require('crypto'), vm = require('vm');
+const ROOT = path.join(__dirname, '..');
+let pass = 0, fail = 0;
+const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  실패:', n, got === undefined ? '' : JSON.stringify(got).slice(0, 500)); } };
+const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('hex');
+const API = 'https://script.google.com/macros/s/TEST/exec';
+
+function fakeIDB(store) {
+  return { open() { const rq = {}; setTimeout(() => { rq.result = { close() {}, transaction: () => { const tx = { objectStore: () => ({ get(k) { const g = {}; setTimeout(() => { g.result = k in store ? JSON.parse(JSON.stringify(store[k])) : undefined; g.onsuccess && g.onsuccess(); }); return g; }, put(v, k) { store[k] = JSON.parse(JSON.stringify(v)); setTimeout(() => tx.oncomplete && tx.oncomplete()); } }) }; return tx; } }; rq.onsuccess && rq.onsuccess(); }); return rq; } };
+}
+function mkSW(opt) {
+  const ev = {}, posts = [], shows = [], store = opt.store || {}, net = opt.net;   // net.ok: GAS 로 보내기 성공 여부, net.agents: agents.js 받기 성공 여부
+  const endpoint = 'https://fcm.googleapis.com/fcm/send/owner-phone-retry';
+  const ctx = {
+    self: null, console, URL, TextEncoder, crypto: crypto.webcrypto, AbortSignal, setTimeout, clearTimeout,
+    location: new URL('https://chrisjangdaejang-ux.github.io/jangdaejang-calc/sw.js'),
+    importScripts() {}, caches: { open: async () => ({ put() {}, match: async () => null }), keys: async () => [] },
+    indexedDB: fakeIDB(store),
+    fetch: async (u, o) => {
+      if (/agents\.js$/.test(String(u))) { if (!net.agents) throw new TypeError('Failed to fetch'); return { text: async () => "const API = '" + API + "';" }; }
+      if (String(u) === API) { const b = JSON.parse(o.body); if (!net.ok) { posts.push({ fail: true, b }); throw new TypeError('Failed to fetch'); } posts.push({ b }); return { ok: true, json: async () => ({ ok: true }) }; }
+      return { ok: true, clone() { return this; } };
+    }
+  };
+  ctx.self = { location: ctx.location, addEventListener: (n, f) => { ev[n] = f; }, registration: { showNotification: async (t, o) => { shows.push(o); }, getNotifications: async () => [], pushManager: { getSubscription: async () => ({ endpoint }) } },
+    clients: { claim() {}, matchAll: async () => [], openWindow: async () => null }, skipWaiting() {} };
+  vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), ctx);
+  const wait = async (fire) => { const ws = []; fire(x => ws.push(x)); await Promise.all(ws.map(x => Promise.resolve(x).catch(() => null))); };
+  return {
+    store, posts, shows, id: sha(endpoint).slice(0, 32), ctx,
+    push: payload => wait(w => ev.push({ data: { json: () => payload }, waitUntil: w })),
+    click: data => wait(w => ev.notificationclick({ notification: { data, close() {} }, action: '', waitUntil: w })),
+    nav: () => wait(w => ev.fetch({ request: { url: 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assistant/', method: 'GET', mode: 'navigate' }, respondWith() {}, waitUntil: w }))
+  };
+}
+
+(async () => {
+  const omt = { t: 'omt', day: '2026-12-27', ti: '집예보 비서 시험 알림', bd: '내일 아침 8시 비서톡이 이 휴대폰으로 갑니다', req: 1798362240000 };
+  /* ① 12/27 17:14 재현: 통신 실패 → 알림은 뜨지만 서버 기록 0 */
+  const net = { ok: false, agents: false };
+  const w = mkSW({ net });
+  await w.push(omt);
+  check('① 통신이 안 돼도 알림은 뜸', w.shows.length === 1, w.shows);
+  check('① 서버 주소를 못 받으면(api) 도착·수신 확인 두 개를 기기 저장소에 남김(예전: 버림)', Array.isArray(w.store.ackq) && w.store.ackq.length === 2 && w.store.ackq.every(x => x.fe === 'api') && w.store.ackq.map(x => x.b.t).sort().join(',') === 'omt,rx', w.store.ackq);
+  check('① 남긴 기록에 본문·알림 주소 없음', !/내일 아침|fcm\.googleapis/.test(JSON.stringify(w.store.ackq)), w.store.ackq);
+  /* 서버 주소는 받았는데 보내기가 끊김 */
+  net.agents = true;
+  await w.push({ ...omt, req: omt.req + 1 });
+  check('① 주소는 받았지만 보내기 실패(net) → 남김 · 주소는 기기에 기억(api)', w.store.ackq.length === 4 && w.store.ackq.slice(-2).every(x => x.fe === 'net') && w.store.api === API, [w.store.ackq.length, w.store.api]);
+  /* ② 다음 앱 열기: 통신 회복 → late·fe 붙여 다시 보내고 지움 */
+  net.ok = true;
+  for (const x of w.store.ackq) x.at -= 4 * 60000;   // 4분 전에 실패한 것으로
+  const wn = mkSW({ net, store: w.store });   // 나중에 앱을 열 때(서비스 워커가 새로 깨어남)
+  await wn.nav();
+  const re = wn.posts.filter(p => !p.fail);
+  check('② 앱을 열면 남긴 4개를 다시 보냄(오래된 것부터) · 저장소 비움', re.length === 4 && w.store.ackq.length === 0, [re.length, w.store.ackq]);
+  check('② 다시 보낸 것에 late(분)·fe(처음 실패 이유)', re.every(p => p.b.late >= 4 && p.b.late <= 5 && /^(api|net)$/.test(p.b.fe)) && re[0].b.fe === 'api', re.map(p => [p.b.t, p.b.late, p.b.fe]));
+  check('② 다시 보낸 것도 기기 번호·종류·요청 번호만', re.every(p => p.b.id === wn.id && !/내일 아침|fcm/.test(JSON.stringify(p.b))) && re.some(p => p.b.t === 'omt' && p.b.req === omt.req), re);
+  /* 다시 보내는 사이에 새로 실패한 기록이 지워지지 않음 */
+  const n7 = { ok: true, agents: true }, w7 = mkSW({ net: n7, store: { ackq: [{ b: { action: 'pushAck', t: 'omt', id: 'a'.repeat(32), req: 5 }, at: Date.now() - 60000, fe: 'net' }] } });
+  const f7 = w7.nav(); n7.ok = false; await w7.push({ ...omt, req: 77 }); await f7;
+  check('다시 보내는 중에 새로 실패한 기록은 남음(덮어쓰지 않음)', w7.store.ackq.some(x => x.b.req === 77) && !w7.store.ackq.some(x => x.b.req === 5 && w7.posts.some(p => !p.fail && p.b.req === 5)), w7.store.ackq);
+  /* 통신 정상: 바로 보내고 저장소에 남기지 않음 */
+  const w2 = mkSW({ net: { ok: true, agents: true } });
+  await w2.push(omt);
+  check('정상 통신: 도착·수신 확인 바로 보냄 · 남기는 것 없음', w2.posts.filter(p => !p.fail).length === 2 && !(w2.store.ackq && w2.store.ackq.length), [w2.posts.length, w2.store.ackq]);
+  /* 기억해 둔 주소로: agents.js 못 받아도 보냄 */
+  const w3 = mkSW({ net: { ok: true, agents: false }, store: { api: API } });
+  await w3.push(omt);
+  check('agents.js 를 못 받아도 기억한 서버 주소로 보냄', w3.posts.filter(p => !p.fail).length === 2, w3.posts);
+  /* 알림 누름 때도 다시 보냄 · 하루 지난 것은 버림 · 20개까지 */
+  const w4 = mkSW({ net: { ok: true, agents: true }, store: { ackq: [{ b: { action: 'pushAck', t: 'rx', k: 'omt', id: 'a'.repeat(32) }, at: Date.now() - 2 * 864e5, fe: 'net' }, { b: { action: 'pushAck', t: 'omt', id: 'a'.repeat(32) }, at: Date.now() - 60000, fe: 'to' }] } });
+  await w4.click({ u: 'x', id: 'omt' });
+  const r4 = w4.posts.filter(p => !p.fail && p.b.t !== 'clk');
+  check('알림을 누르면 남긴 것을 다시 보냄 · 하루 지난 것은 버림', r4.length === 1 && r4[0].b.t === 'omt' && r4[0].b.fe === 'to' && w4.store.ackq.length === 0, [r4, w4.store.ackq]);
+  const w5 = mkSW({ net: { ok: false, agents: true } });
+  for (let i = 0; i < 12; i++) await w5.push({ ...omt, req: omt.req + i });
+  check('계속 실패해도 저장은 최근 20개까지', w5.store.ackq.length === 20, w5.store.ackq.length);
+  /* 다시 보내다 또 실패하면 남은 것은 그대로 */
+  const w6 = mkSW({ net: { ok: false, agents: true }, store: { ackq: [{ b: { action: 'pushAck', t: 'omt', id: 'a'.repeat(32) }, at: Date.now() - 60000, fe: 'net' }] } });
+  await w6.nav();
+  check('다시 보내기도 실패하면 지우지 않고 남김', w6.store.ackq.length === 1, w6.store.ackq);
+
+  /* ② 서버(실제 doPost) */
+  const SIM = require('./owner-server-sim.js');
+  let now = Date.parse('2026-12-27T08:30:00Z');   // 17:30 KST
+  const s = SIM.make({ now: () => now });
+  const req = now - 26 * 60000, sent = now - 20 * 60000;   // 17:04 요청 · 17:10 보냄
+  s.setProp('OM_TEST', JSON.stringify({ day: '2026-12-27', n: 1, req, taken: sent, toId: s.devId, to: s.devId.slice(0, 6), done: sent, r: { n: 1, okN: 1 } }));
+  const a1 = s.post({ action: 'pushAck', t: 'rx', k: 'omt', id: s.devId, late: 16, fe: 'net' });
+  const a2 = s.post({ action: 'pushAck', t: 'omt', id: s.devId, req, late: 16, fe: 'net' });
+  const st = JSON.parse(s.prop('OM_TEST')), rx = JSON.parse(s.prop('PUSH_RX') || '{}')[s.devId.slice(0, 6)];
+  check('서버: 늦게 온 시험 알림 수신 확인 → 요청·기기에 묶임 · 수신 시각 = 지금 − 16분(17:14)', a2.ok && a2.bound === true && st.ack === now - 16 * 60000, [a2, st.ack, now - 16 * 60000]);
+  check('서버: 늦게 온 도착(rx)도 실제 시각으로', a1.ok && Array.isArray(rx) && rx[0] === now - 16 * 60000, rx);
+  const log = JSON.parse(s.prop('OWNER_SEND_LOG') || '[]').map(e => e.result);
+  check('서버: 운영 기록에 late 한 줄(기기 앞 6자·종류·분·이유)', log.some(x => x === 'late:' + s.devId.slice(0, 6) + ':rx/omt:+16m:net') && log.some(x => x === 'late:' + s.devId.slice(0, 6) + ':omt:+16m:net'), log);
+  const a3 = s.post({ action: 'pushAck', t: 'rx', k: 'omt', id: s.devId, late: 99999, fe: 'evil<script>' });
+  check('서버: late 는 하루(1,440분)까지 · 모르는 이유는 버림', a3.ok && JSON.parse(s.prop('OWNER_SEND_LOG')).pop().result === 'late:' + s.devId.slice(0, 6) + ':rx/omt:+1440m', JSON.parse(s.prop('OWNER_SEND_LOG')).pop());
+  const ps = s.post({ action: 'pushTestStatus', tok: s.token });
+  check('상태: 시험 알림 수신 확인 묶임(ackOk)·안 맞는 것(acksU) 보임', ps && ps.omt && ps.omt.ack === now - 16 * 60000 && ps.omt.ackOk === 1 && Array.isArray(ps.omt.acksU), ps && ps.omt);
+  const s2 = SIM.make({ now: () => now });
+  s2.setProp('OM_TEST', JSON.stringify({ day: '2026-12-27', n: 1, req, taken: sent, toId: s2.devId, done: sent, r: { n: 1, okN: 1 } }));
+  s2.post({ action: 'pushAck', t: 'omt', id: s2.devId, req: req + 1 });
+  const ps2 = s2.post({ action: 'pushTestStatus', tok: s2.token });
+  check('상태: 요청 번호가 안 맞는 수신 확인은 acksU 로(없음과 구분)', ps2.omt.ack === 0 && ps2.omt.acksU.length === 1, ps2.omt);
+  const b0 = s2.post({ action: 'pushAck', t: 'rx', k: 'omt', id: s2.devId });
+  check('서버: 늦지 않은 기록은 late 줄 없음', b0.ok && !JSON.parse(s2.prop('OWNER_SEND_LOG') || '[]').some(e => /^late:/.test(e.result)));
+
+  /* 표시 확인 줄 */
+  const OSC = fs.readFileSync(path.join(ROOT, 'tools', 'owner-shown-check.js'), 'utf8');
+  check('표시 확인: 시험 알림 도착 지연 줄·안 맞는 수신 확인 줄', /시험 알림 도착 지연/.test(OSC) && /요청·기기와 안 맞는 것/.test(OSC));
+
+  console.log('수신 기록 다시 보내기: ' + pass + '개 통과, ' + fail + '개 실패');
+  process.exit(fail ? 1 : 0);
+})();
