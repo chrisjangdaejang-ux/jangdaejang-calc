@@ -734,7 +734,7 @@
         won += +r.won || 0; tier = r.tier || tier; model = r.model || model; st.live = true; st.why = '';
         if (r.step === 'final') {
           if (REF) { const NR = numRefs(r.text, results); r.text = NR.text; if (NR.bad.length) lat.refBad = NR.bad.slice(0, 6); lat.refN = NR.n; }
-          if (AF && /\{\{\s*F\d+/.test(String(r.text || ''))) { const raw0 = String(r.text || ''), FF = AF.fill(raw0, FACTS); lat.factN = FF.n; if (FF.bad.length) lat.factBad = FF.bad.slice(0, 6);
+          if (AF && /\{\{/.test(String(r.text || ''))) { const raw0 = String(r.text || ''), FF = AF.fill(raw0, FACTS); lat.factN = FF.n; if (FF.bad.length) lat.factBad = FF.bad.slice(0, 6);
             /* facts 에 없는 번호를 쓴 답(사실표가 없는 결과에 {{F7}}) → 한 번 다시 쓰게(그 숫자는 도구 값 그대로) — 그래도 남으면 그 문장만 뺌 */
             if (FF.bad.length && !fixed && round <= ROUNDS) { fixed = 1; if (sv) sv.reset(); fix = { prev: raw0.replace(/\{\{\s*(F\d+)[^}]*\}\}/g, (m, id) => (FACTS.some(f => f.id === id) ? m : '[없는 자리표시]')).slice(0, 3000), bad: [] }; continue; }
             r.text = FF.text; }

@@ -54,5 +54,18 @@ const AREA = { ok: true, value: { head: '서구 · 빌라 기간별', rows: ['r'
     t(RL[0].s === '2026.08.24~2026.11.23 계약 · 10건' && /2025\.12\.01~2026\.02\.28/.test(RL[1].s), '기간 끝 날에 해 붙이기(해 넘김 포함)', RL); }
   { const ff = [{ id: 'F1', v: '10건', s: '2026.08.24~2026.11.23 계약' }, { id: 'F2', v: '7,500만 원', s: '2026.08.24~2026.11.23 계약 · 10건' }];
     t(AF.fill('최근 3개월 거래 {{F1}}의 가운데값은 {{F2}}이에요.', ff).text === '최근 3개월 거래 10건(2026.08.24~2026.11.23 계약)의 가운데값은 7,500만 원(10건)이에요.', '한 문장 같은 기간 괄호는 한 번만'); }
+  /* ⑦ 세금·비용 묶음(5회차 qb10-4 — AI 가 사례별 취득세를 직접 곱함): 사례별 값 = 같은 도구 한 건씩 = 세금 화면 함수(kind-tax acqTaxKind) */
+  { const AT = require('../assets/assistant-tools.js'), TX = require('../tax/tax-engine.js'), ADJ = require('../tax/adjusted-areas.js'), E = { T: TX, ADJ, today: '2026-12-27' };
+    const r = await AT.TOOLS.acq_tax.run({ price: 16000, kind: 'offi', prices: '10000, 9000' }, E), fx = AF.factsOf('acq_tax', r);
+    const one = await AT.TOOLS.acq_tax.run({ price: 9000, kind: 'offi' }, E), scr = TX.acqTaxKind({ kind: 'offi', price: 9000e4 });
+    t(r.ok && r.value.by_price.map(x => x.total).join() === '736,460,414' && one.value.total === 414 && Math.round(scr.total / 1e4) === 414 && fx.some(f => f.v === '414만 원' && /9,000만 원/.test(f.t)), '취득세 사례별 = 한 건씩 = 세금 화면(414만)', r.value && r.value.by_price);
+    const tt = AF.factsOf('transfer_tax', await AT.TOOLS.transfer_tax.run({ kind: 'land', acqp: 15000, salep: 24000, hold_months: 96, hh: 1, exp: 800 }, E));
+    t(tt[0].v === '1,119만 원' && /조건 판 값 2억 4,000만 원/.test(tt[0].t) && !tt[0].s && tt.some(f => f.t === '입력 — 필요경비' && f.v === '800만 원') && tt.some(f => f.t === '양도차익' && f.v === '8,200만 원' && !f.s) && tt.some(f => /비사업용/.test(f.t) && f.v === '1,849만 원'), '양도세 묶음(조건은 결과 이름에, 입력은 따로, 과정 줄은 값만)', tt);
+    const cc = AF.factsOf('closing_costs', await AT.TOOLS.closing_costs.run({ side: 'buy', price: 10000, own: 'none', area: 39 }, E));
+    t(cc.some(f => f.t === '취득세·부대비용 합계' && f.v === '195만 원') && cc.some(f => f.t === '중개보수' && f.v === '55만 원'), '부대비용 묶음', cc);
+    const ck = AF.factsOf('calc_card', { ok: true, value: { head: '상가 3억 원 취득세 등 1,380만 원', nums: [{ k: '취득세', v: '1,200만 원', s: '4%' }] } });
+    t(ck[0] && ck[0].v === '1,200만 원' && ck[0].s === '4%', '계산 카드 nums 묶음', ck); }
+  t(AF.fill('취득세 {{F1}}가 들어요. {{F1.v}}는 별도.', [{ id: 'F1', v: '644만 원', s: '' }]).text === '취득세 644만 원이 들어요. 644만 원은 별도.', '받침 단위 뒤 조사');
+  t(AF.fill('수익률은 {{해당 결과에 facts 번호가 없어 직접 표기: 5.3%}}예요.', []).text === '수익률은 5.3%예요.' && !/\{\{/.test(AF.fill('값은 {{모름}}이에요. 끝.', []).text), 'F번호 아닌 중괄호는 값만 남기거나 문장째 뺌(6회차 s063-1)');
   console.log(`asst-facts: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

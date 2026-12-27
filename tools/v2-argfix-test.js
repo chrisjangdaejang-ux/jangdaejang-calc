@@ -33,7 +33,7 @@ const E = { T, ADJ, today: '2026-12-26' }, base = { kind: 'land', acqp: 20000, s
   { const G = fakeGw([['calc_card', { q: '취득가 1억 5,000만 원, 양도가 2억 4,000만 원, 필요경비 1,600만 원일 때 양도차익 다시 계산' }]]); await V2.create({ gw: G.gw, E, TL: AT }).handle('필요경비를 1,600으로 정정, 차익 다시 계산.', null, { turns: [] });
     const o = G.out()[0]; t(o && !o.ok && o.why === 'use_tool' && /transfer_tax/.test(o.value.msg), '양도차익 정정 → calc_card 막고 transfer_tax 로', o); }
   /* 5회차 c2-4·c2-6: ㎡당 금액은 3.3㎡당을 먼저, 고시값은 괄호(대표 규칙) */
-  { const gw = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => b.action === 'llmStatus' ? { ok: true, live: true } : { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: '고시 건축비는 ㎡당 232만 8천 원이에요. 기본형건축비는 3.3㎡당 770만 원(㎡당 232만 8천 원)이에요.' } });
+  { const gw = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => b.action === 'llmStatus' ? { ok: true, live: true } : { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: '고시 건축비는 ㎡당 232만 8천 원이에요. 기본형건축비는 3.3㎡당 770만 원(㎡당 232만 8천 원)예요.' } });
     const o = await V2.create({ gw, E, TL: AT }).handle('공시지가 어떻게 봐?', null, { turns: [] }), tx = o && o.msgs && o.msgs[0] && o.msgs[0].hy ? o.msgs[0].hy.t : '';
     t(/고시 건축비는 3\.3㎡당 770만 원\(㎡당 232만 8천 원\)이에요/.test(tx) && /3\.3㎡당 770만 원\(㎡당 232만 8천 원\)이에요/.test(tx) && !/3\.3㎡당 770만 원\(3\.3/.test(tx), '㎡당 → 3.3㎡당 먼저(고시값 괄호, 이미 바꾼 괄호는 그대로)', tx); }
   console.log(`v2-argfix: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);

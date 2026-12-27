@@ -190,16 +190,24 @@
       const JS = await jeonseOf(dj, u[3], { price: sm.price, at: sm.at, lastOnly }, E, u, units).catch(() => null);
       /* 시세 첫 줄(#654 A): 지도·내 집과 같은 최근 3개월 가운데값·건수·기간 + 가장 최근 계약(이번 달 신고 중 포함) */
       const m3 = (() => { const i = (E.months || []).indexOf(sm.at); return i >= 2 ? E.months[i - 2] : ''; })(), ymD = v => /^\d{6}$/.test(String(v || '')) ? `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}` : String(v || '');
+      let REP = null;
       let head = lastOnly ? `${dj.apt} ${u[3]} 최근 3개월 거래 없음 — 마지막 실거래 달(${ymD(sm.at)}) 가운데값 ${won(sm.price)}` : `${dj.apt} ${u[3]} 최근 3개월(${m3 ? ymD(m3) + '~' : ''}${ymD(sm.at)} 계약) ${sm.recent3}건 가운데값 ${won(sm.price)}`;
       /* 최근 3개월 = 공개 자료 마지막 계약일(이번 달 신고 중 포함)부터 거꾸로 3개월 실제 계약(메인 12/26 결정 — 거래 목록·내 집 화면과 같은 trade-list recent3) */
       { const TLq = root.JDJ_TLIST || req('./trade-list.js'), R3 = recent3Of(u, units, E), dD = v => `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}.${String(v).slice(6, 8)}`;
         if (R3 && R3.n > 0) head = `${dj.apt} ${u[3]} 최근 3개월(${dD(R3.from)}~${dD(R3.to).slice(String(R3.from).slice(0, 4) === String(R3.to).slice(0, 4) ? 5 : 0)} 계약) ${R3.n}건 가운데값 ${won(R3.med)}`;
         else if (R3 && lastOnly) head = head.replace(`${dj.apt} ${u[3]} `, `${dj.apt} ${u[3]}(${dD(R3.from)}~${dD(R3.to)} 계약 기준) `);
-        else if (R3) head = `${dj.apt} ${u[3]}(${dD(R3.from)}~${dD(R3.to)} 계약 기준) 최근 3개월 거래 없음 — 마지막 계약 ${dD(R3.last.date)} ${won(R3.last.amt)}`; }
+        else if (R3) head = `${dj.apt} ${u[3]}(${dD(R3.from)}~${dD(R3.to)} 계약 기준) 최근 3개월 거래 없음 — 마지막 계약 ${dD(R3.last.date)} ${won(R3.last.amt)}`;
+        /* 기간 공통 규칙(SSOT — 최근 3개월 5건 미만이면 최근 1년, 5회차 c0-5 '초안2 3개월 2건 4억 7,500만'인데 표 맨 위는 최근 1년 9건 4억 5,000만): 대표값을 1년으로, 3개월 값은 참고로 */
+        if (R3 && R3.n > 0 && R3.n < 5 && root.JDJ_PRICE && typeof root.JDJ_PRICE.bandRecent === 'function') { let B12 = null; try { B12 = root.JDJ_PRICE.bandRecent(u, 12, units); } catch (e) { B12 = null; }
+          if (B12 && +B12.n > 0 && B12.med > 0) { const f12 = String(B12.from).replace(/\D/g, ''), t12 = String(B12.to).replace(/\D/g, '');
+            REP = { months: 12, from: f12, to: t12, n: +B12.n, med: B12.med, n3: R3.n, med3: R3.med };
+            head = `${dj.apt} ${u[3]} 최근 1년(${dD(f12)}~${dD(t12)} 계약) ${B12.n}건 가운데값 ${won(B12.med)} — 최근 3개월은 ${R3.n}건(가운데값 ${won(R3.med)})이라 기간 공통 규칙대로 1년 값을 대표로`; } }
+        if (!REP && R3 && R3.n > 0) REP = { months: 3, from: R3.from, to: R3.to, n: R3.n, med: R3.med }; }
       const headLast = tr.length ? `가장 최근 계약 ${tr[0].date} ${won(tr[0].amt)}${tr[0].floor != null ? `(${tr[0].floor}층)` : ''}` : '';
       const value = { head: head + (headLast ? ' · ' + headLast : ''), use: '답 첫 문장은 head 그대로(지도·내 집 화면과 같은 값·기간·건수) — 기간별 표 값은 기간을 붙여서만', band: u[3], area: u[4], price: sm.price, at: sm.at, stale: !!sm.stale, lastOnly, recent3: sm.recent3, cnt12: sm.cnt12, range: sm.range, ch1: sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt } : null,
         last: tr.map(x => ({ date: x.date, amt: x.amt, floor: x.floor })), bands: rows.map(x => x[3]), high: hi ? { date: hi.date, amt: hi.amt, floor: hi.floor, since: first ? first.date : '', lastIsHigh: !!(tr[0] && +tr[0].amt >= +hi.amt) } : null };
-      { const TLq = root.JDJ_TLIST || req('./trade-list.js'), R3 = recent3Of(u, units, E); if (R3) value.recent3d = { from: R3.from, to: R3.to, n: R3.n, med: R3.med }; }   // 첫 줄과 같은 값(실제 계약 가운데값) — price(3.3㎡당 시세 어림)는 전세가율 계산과 같은 기준이라 그대로
+      { const TLq = root.JDJ_TLIST || req('./trade-list.js'), R3 = recent3Of(u, units, E); if (R3) value.recent3d = { from: R3.from, to: R3.to, n: R3.n, med: R3.med }; }
+      if (REP) value.rep = REP;   // 답 첫 문장 대표값(기간 공통 규칙) — 사실표 묶음도 이것으로   // 첫 줄과 같은 값(실제 계약 가운데값) — price(3.3㎡당 시세 어림)는 전세가율 계산과 같은 기준이라 그대로
       if (JS && JS.jeonse) { value.jeonse = JS.jeonse; value.jeonseAt = JS.at; }
       if (JS && JS.rent) { const Rn = JS.rent, dD = v => `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}.${String(v).slice(6, 8)}`, per3 = `${dD(Rn.from3)}~${dD(Rn.to).slice(5)} 계약`, cnt = x => `${x.n}건${x.n ? `(신규 ${x.nNew}·갱신 ${x.nRenew})` : ''}`;
         value.rent = Rn;
@@ -1566,6 +1574,17 @@
     return { value: { cases, acq_note: acqNote || undefined, exp_note: expOff ? '필요경비를 빼기 전(0원) 기준 — 중개보수·취득세 등 필요경비만큼 세금이 줄어요' : undefined, msg: '팔 값을 모르니 매도가별 계산(cases — 산 값의 1.2배·1.5배·2배)을 표로 먼저 보여 주고 예상 매도가를 물으세요. 한 값으로 결론 내지 마세요' },
       basis: cases.map(x => `${won(x.salep)}에 팔면 양도세 등 ${won(x.tax)}`).concat(acqNote ? [acqNote] : []) };
   };
+  /* 여러 가격(후보 사례)을 한 번에(5회차 qb10-4 — 1억 6천 상한·1억·9천만 사례별 취득세를 AI 가 직접 곱해 414만을 씀): prices 에 다른 매매가(만 원, 쉼표)를 주면 같은 조건으로 하나씩 계산해 by_price 로 */
+  { const run0 = TOOLS.acq_tax.run; TOOLS.acq_tax.args.prices = { type: 'str', max: 80 };
+    TOOLS.acq_tax.d += ' 가격이 여럿이면 prices(만 원, 쉼표) — 결과 by_price 그대로.';
+    TOOLS.acq_tax.run = function (a, E) { if (!a || !a.prices) return run0.call(this, a, E); const self = this; return (async () => { const r = await run0.call(self, a, E); if (!r || !r.ok) return r;
+      const ps = [...new Set(String(a.prices).split(/[,\s/·]+/).map(x => Math.round(+String(x).replace(/[^\d.]/g, ''))).filter(x => x >= 100 && x < 1e7 && x !== +a.price))].slice(0, 5);
+      const rows = [{ price: +a.price, total: r.value.total }];
+      for (const p of ps) { const r2 = await run0.call(self, Object.assign({}, a, { price: p, prices: undefined }), E); if (r2 && r2.ok && r2.value) rows.push({ price: p, total: r2.value.total }); }
+      const kk = (r.value.calcView && (r.value.calcView.inputs || []).find(x => x.label === '종류')) || null;
+      r.value = Object.assign({}, r.value, { by_price: rows.map(x => Object.assign(x, kk ? { kind_ko: kk.value } : {})), by_price_use: '가격마다 취득세 합계는 by_price 값 그대로(직접 곱하지 않기)' });
+      if (r.value.calcView) r.value.calcView = Object.assign({}, r.value.calcView, { rows: (r.value.calcView.rows || []).concat(rows.length > 1 ? rows.map(x => ({ label: `매매가 ${won(x.price)}이면 합계`, value: won(x.total) })) : []) });
+      return r; })(); }; }
   TOOLS.acq_tax.cases = async (args, ctx, c) => {   // 취득세: 산 뒤 집 수를 모르면 1·2·3주택
     if (!c || c.need.join() !== 'houses' || !args.price) return null;
     const cases = [];
