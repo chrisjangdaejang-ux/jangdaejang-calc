@@ -28,8 +28,8 @@
     return { t: r[0], c: r[1], i: r[2], l: r[3], ym: r[4], area: r[5], big: r[6] || [], nm: r[7] || '', code: String(key).split('|')[0] };
   }
   /* 면적(전용 ㎡)을 넣으면 한 달 어림 — 면적을 모르면 84㎡ 로 */
-  /* 대표 12/26 13:03: 3.3㎡당으로(㎡당 × 3.3058, 원 단위는 백 원 단위 반올림 — assets/unit-py.js wonText 와 같은 규칙), K-apt 공식 ㎡당은 괄호 */
-  const py = w => { const v = Math.round((+w || 0) * 3.3058 / 100) * 100; return v >= 1e4 ? `${Math.floor(v / 1e4).toLocaleString('ko-KR')}만${v % 1e4 ? ' ' + (v % 1e4).toLocaleString('ko-KR') : ''}원` : `${v.toLocaleString('ko-KR')}원`; };
+  /* 대표 12/26 13:03: 3.3㎡당으로(㎡당 × 3.305785, 원 단위는 백 원 단위 반올림 — assets/unit-py.js wonText 와 같은 규칙), K-apt 공식 ㎡당은 괄호 */
+  const py = w => { const v = Math.round((+w || 0) * 3.305785 / 100) * 100; return v >= 1e4 ? `${Math.floor(v / 1e4).toLocaleString('ko-KR')}만${v % 1e4 ? ' ' + (v % 1e4).toLocaleString('ko-KR') : ''}원` : `${v.toLocaleString('ko-KR')}원`; };
   function est(o, area) { const a = +area > 10 && +area < 400 ? +area : 84; return { a: Math.round(a), w: o.t * a, l: o.l ? o.l * a : null }; }
   /* 구 가운데값과 비교 → '○○구 단지 가운데값보다 12% 높아요' | '' (단지 5곳 이상일 때만) */
   function cmp(o, F, gu) {

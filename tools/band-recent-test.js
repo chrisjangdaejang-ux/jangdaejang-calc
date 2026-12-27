@@ -31,7 +31,7 @@ check('지도 카드: 같은 함수(bandRecent · 구 파일 units)로 건수·�
 check('내 집: 단지 화면·내 집 카드 모두 같은 함수', (mine.match(/P\.bandRecent\((u0|u0 \|\| u|x), (3|12), units\)/g) || []).length, 5);
 check('내 집 맨 위 최근 시세 = bandRecent 가운데값(월별 시세는 \'OO 기준 월별 시세\'로 구분)', /const KS = r3 && r3\.n > 0 && r3\.med > 0 \? \[`최근 시세 \(\$\{esc\(BN\(S\.band\)\)\}\)`, M\.won\(r3\.med\)/.test(mine) && /월별 시세\(\$\{ym3\(/.test(mine) && !/기준 월별 시세/.test(mine), true);
 check('내 집 카드 큰 숫자·평형별 표·대출·지도 연결도 같은 값', /const pr = r3ok \? r3\.med/.test(mine) && /q3 && q3\.n > 0 && q3\.med > 0 \? `\$\{M\.won\(q3\.med\)\}/.test(mine) && /loanHref\(\{src:'mine', price: \(r3 && r3\.n > 0/.test(mine), true);
-check('지도 카드 큰 숫자 = bandRecent 가운데값 · 월별 시세는 작은 글씨', /\$\('r3B'\)\.textContent = M\.won\(r3\.med\)/.test(map) && /월별 시세\(\$\{atText\(sb\.dataset\.at, r3\.to\)\}\) \$\{sb\.dataset\.mp\}/.test(map) && !/기준 월별 시세/.test(map), true);
+check('지도 카드 큰 숫자 = bandRecent 가운데값(3개월 5건 미만이면 1년) · 월별 시세는 작은 글씨', /\$\('r3B'\)\.textContent = M\.won\(rr\.med\)/.test(map) && /월별 시세\(\$\{atText\(sb\.dataset\.at, rr\.to\)\}\) \$\{sb\.dataset\.mp\}/.test(map) && /r3\.n >= C\.PERIOD_MIN \? r3 : r12/.test(map) && !/기준 월별 시세/.test(map), true);
 /* 지도 말풍선: 엔진 pmap 평형 칸(engine #541 — [3개월 수, 1년 수, 3개월 평당 가운데, 3개월 금액 가운데])이 있으면 그 금액(카드·내 집·AI 와 같은 숫자), 없으면 월별 시세 */
 { globalThis.JDJ_MINE = require('../assets/mine-core.js'); globalThis.JDJ_MAPK = require('../assets/map-kinds.js');
   const C = require('../assets/map-core.js'), months = ['202609', '202610', '202611'];

@@ -20,7 +20,7 @@ const fonts = { reg: fs.readFileSync(V + 'NanumGothic-Regular.ttf'), bold: fs.re
 const biz = { name: '(주)장대장부동산그룹', ceo: '장용석', bizNo: '114-87-22721', mailOrderNo: '제2026-서울강남-06774호', addr: '서울특별시 강남구', tel: '02-3444-5008', email: 'x@y.z' };
 const NOW = new Date('2026-12-20T01:30:00Z');
 const FX = n => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/danji-report', n + '.json'), 'utf8'));
-const PY = 3.3058, med = a => { const s = a.slice().sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0; };
+const PY = 3.305785, med = a => { const s = a.slice().sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0; };
 
 (async () => {
   /* ---------- ① 숫자 다시 계산 ---------- */

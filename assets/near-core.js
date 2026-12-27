@@ -80,6 +80,13 @@
   const EXIT_NOTE = '역까지 거리는 역 중심 기준이에요(출구 위치 자료가 없어 출구 기준 거리는 미확인)';
 
   /* ---- 미세먼지(한국환경공단 에어코리아 — 측정소의 원래 측정값 그대로, 측정 시각 표시) ---- */
+  /** 측정 시각 'YYYY-MM-DD HH:MM' → 'YYYY.MM.DD HH:MM' — 에어코리아는 자정을 그날 '24:00'으로 적어서 다음 날 '00:00'으로(같은 시각, 읽기 쉬운 표기 — 메인 12/27). 모양이 다르면 그대로 */
+  function airTime(t) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})$/.exec(String(t == null ? '' : t).trim()); if (!m) return String(t == null ? '' : t);
+    let [y, mo, d, h] = [+m[1], +m[2], +m[3], +m[4]];
+    if (h === 24) { const n = new Date(Date.UTC(y, mo - 1, d + 1)); y = n.getUTCFullYear(); mo = n.getUTCMonth() + 1; d = n.getUTCDate(); h = 0; }
+    const p2 = x => String(x).padStart(2, '0'); return `${y}.${p2(mo)}.${p2(d)} ${p2(h)}:${m[5]}`;
+  }
   /** xy → { n, sido, d, prec('e'|'n'), t, p10, p25, g10, g25, f10, f25 } | null(자료 없음) — 가장 가까운 측정소(국가배경·항만 측정소 뺌) */
   async function air(xy, base) {
     if (!xy || !isFinite(xy[0])) return null;
@@ -93,7 +100,7 @@
     const okv = x => x.s[7] != null && !x.s[11];
     const pick = okv(L[0]) ? L[0] : (L.find(x => okv(x) && x.d <= L[0].d + 3000) || L[0]);
     const s = pick.s;
-    return { n: s[0], sido: s[1], d: Math.round(pick.d / 100) * 100, prec: s[4], t: s[6], p10: s[7], p25: s[8], g10: s[9], g25: s[10], f10: s[11], f25: s[12],
+    return { n: s[0], sido: s[1], d: Math.round(pick.d / 100) * 100, prec: s[4], t: airTime(s[6]), t0: s[6], p10: s[7], p25: s[8], g10: s[9], g25: s[10], f10: s[11], f25: s[12],
       alt: pick !== L[0] ? { n: L[0].s[0], why: L[0].s[11] || '값 없음' } : null, usual: null };
   }
   const airV = (x, g, f) => x == null || f ? `미확인${f ? `(${f})` : ''}` : `${Math.round(x)}㎍/㎥${g ? ' ' + g : ''}`;
@@ -164,7 +171,7 @@
       + '.jnr-src{font-size:12.5px;color:#5F6B7A;margin:10px 0 0;line-height:1.6}@media(max-width:420px){.jnr>div{grid-template-columns:1fr;gap:2px}}';
     doc.head.appendChild(s);
   }
-  const API = { R, walkEst, mTxt, hav, tkey, bus, busLine, busSrc, routeLine, routeNos, routeSrc, exits, exitOf, exitLine, EXIT_NOTE, air, airLine, airVal, airWhere, airSrc, AIR_USUAL,
+  const API = { airTime, R, walkEst, mTxt, hav, tkey, bus, busLine, busSrc, routeLine, routeNos, routeSrc, exits, exitOf, exitLine, EXIT_NOTE, air, airLine, airVal, airWhere, airSrc, AIR_USUAL,
     sdOf, dongCenter, around, html, css, setFetch, SRC };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_NEAR = API;

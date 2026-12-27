@@ -128,7 +128,25 @@
     if (!J || !J.rows) return { ok: false, why: 'nodata', value: { msg: '특별공급 유형별 신청·경쟁률 자료는 아직 집예보에 들어오지 않았어요(청약홈 특별공급 신청현황 — 받는 중). 그동안은 청약홈 경쟁률 화면에서 확인해 주세요.', links: [{ t: '청약홈 청약 경쟁률', href: 'https://www.applyhome.co.kr/' }] } };   /* 통계 모음 화면에 그대로 보여서 비서용 지시문('밝히고 … 안내하세요')을 사용자 문장으로(12/25 운영 확인) */
     const nm = String(a.name || '').replace(/\s/g, ''), pbOf = no => String((J.meta[no] || {}).pb || '');
     /* 공고일(pb) 최근 순 — 같은 지역 여러 공고면 최근 것부터(12/26 운영 AI 시험 '이번 달 특별공급 경쟁률': 자료에 12월 공고가 있는데 '찾지 못했어요') */
-    let ids = Object.keys(J.rows).filter(no => (a.no && no === String(a.no)) || (nm && String((J.meta[no] || {}).n || '').replace(/\s/g, '').indexOf(nm) >= 0) || (a.region && String((J.meta[no] || {}).ad || '').indexOf(String(a.region)) >= 0)).sort((x, y) => pbOf(y).localeCompare(pbOf(x)));
+    /* engine #551 1번(ChatGPT 12/26 901공고 전수 반례): 예전엔 no·name·region 을 '또는(OR)'로 묶고 앞 5곳만 → 공고번호 + '서울특별시'를 주면 서울 다른 공고(서초 38.07:1)가 첫째, 지정 공고는 셋째·누락.
+       이제 ① 공고번호가 있으면 그 공고 하나만(없으면 비슷한 공고로 바꾸지 않고 '없음'), 단지 이름·지역이 그 공고와 안 맞으면 확인 질문 ② 번호가 없으면 이름과 지역을 '그리고(AND)' — 지역은 시·도 이름을 맞춰(서울특별시=서울=서울시) 비교 ③ 몇 곳 중 몇 곳인지 함께 */
+    const SIDO = [['서울', '서울특별시|서울시'], ['부산', '부산광역시|부산시'], ['대구', '대구광역시|대구시'], ['인천', '인천광역시|인천시'], ['광주', '광주광역시'], ['대전', '대전광역시|대전시'], ['울산', '울산광역시|울산시'], ['세종', '세종특별자치시|세종시'], ['경기', '경기도'], ['강원', '강원특별자치도|강원도'], ['충북', '충청북도'], ['충남', '충청남도'], ['전북', '전북특별자치도|전라북도'], ['전남', '전라남도'], ['경북', '경상북도'], ['경남', '경상남도'], ['제주', '제주특별자치도|제주도']];
+    const canon = t => SIDO.reduce((x, [k, f]) => x.replace(new RegExp('(^|\\s)(' + f + ')(?=\\s|$)', 'g'), '$1' + k), String(t || '').trim());
+    /* 낱말 앞부분으로만 맞춤('영등포'→영등포구 · '대구'가 해운대구에 걸리지 않게) */
+    const regHit = (no, rg) => { const ad = canon((J.meta[no] || {}).ad).split(/\s+/); return canon(rg).split(/\s+/).filter(Boolean).every(w => ad.some(t => t.indexOf(w) === 0)); };
+    const nameHit = no => String((J.meta[no] || {}).n || '').replace(/\s/g, '').indexOf(nm) >= 0;
+    const noArg = String(a.no || '').replace(/\D/g, '');
+    let ids, conflict = '';
+    if (noArg) {
+      if (!J.rows[noArg]) return { ok: false, why: 'notfound', value: { msg: `공고번호 ${noArg} 는 특별공급 신청 자료에 없어요 — 다른 공고로 바꿔 보여 드리지 않아요. 번호가 맞는지(청약홈 모집공고 번호 10자리) 확인해 주세요`, links: [{ t: '청약홈 청약 경쟁률', href: 'https://www.applyhome.co.kr/' }] } };
+      ids = [noArg];
+      const bad = [nm && !nameHit(noArg) ? `단지 이름 '${a.name}'` : '', a.region && !regHit(noArg, a.region) ? `지역 '${a.region}'` : ''].filter(Boolean);
+      if (bad.length) conflict = `공고번호 ${noArg} 는 ${(J.meta[noArg] || {}).n || '이 공고'}(${String((J.meta[noArg] || {}).ad || '').split(' ').slice(0, 2).join(' ')})예요 — 말씀하신 ${bad.join('·')}과 달라요. 번호 기준으로 보여 드리니 맞는지 확인해 주세요`;
+    } else {
+      ids = Object.keys(J.rows).filter(no => (!nm || nameHit(no)) && (!a.region || regHit(no, a.region)));
+      if (!ids.length && nm && a.region && Object.keys(J.rows).some(nameHit)) conflict = `'${a.name}'은(는) 있지만 '${a.region}'에는 없어요 — 지역을 확인해 주세요`;
+    }
+    ids = ids.sort((x, y) => pbOf(y).localeCompare(pbOf(x)));
     let recent = '';
     if (!a.no && !a.name && !a.region) {
       /* 단지·지역을 말하지 않으면 최근 공고(가장 최근 공고 달 — 오늘이 속한 달에 공고가 있으면 그 달)부터 — 되묻기만 하지 않기 */
@@ -137,13 +155,14 @@
       const tm = String((E && E.today) || new Date().toISOString().slice(0, 10)).replace(/-/g, '').slice(0, 6), lm = pbOf(all[0]).slice(0, 6), m = all.some(no => pbOf(no).slice(0, 6) === tm) ? tm : lm;
       ids = all.filter(no => pbOf(no).slice(0, 6) === m); recent = `${m.slice(0, 4)}년 ${+m.slice(4)}월 모집공고 ${ids.length}곳(공고일 최근 순${ids.length > 8 ? ' · 앞 8곳' : ''})${m !== tm ? ' — 이번 달 공고는 아직 신청 자료에 없어 가장 최근 달' : ''}`;
     }
-    if (!ids.length) return { ok: false, why: 'notfound', value: { msg: '이 조건의 공고가 특별공급 신청 자료에 없어요' } };
-    const items = ids.slice(0, recent ? 8 : 5).map(no => { const T = J.rows[no], tot = {};
+    if (!ids.length) return { ok: false, why: 'notfound', value: { msg: conflict || '이 조건의 공고가 특별공급 신청 자료에 없어요' } };
+    const lim = recent ? 8 : 5, total = ids.length;
+    const items = ids.slice(0, lim).map(no => { const T = J.rows[no], tot = {};
       const tys = Object.keys(T).map(ty => ({ ty, types: Object.keys(T[ty]).map(k => { const c = T[ty][k]; (tot[k] = tot[k] || { sup: 0, req: 0 }).sup += c.sup; tot[k].req += c.req; return { type: SPK[k] || k, sup: c.sup, req: c.req, rate: c.sup > 0 ? Math.round(c.req / c.sup * 100) / 100 : null }; }) }));
       const all2 = Object.keys(tot).reduce((t, k) => ({ sup: t.sup + tot[k].sup, req: t.req + tot[k].req }), { sup: 0, req: 0 });
       return { no, name: (J.meta[no] || {}).n || '', pb: (J.meta[no] || {}).pb || '', ad: recent ? String((J.meta[no] || {}).ad || '').split(' ').slice(0, 2).join(' ') : undefined, all: { sup: all2.sup, req: all2.req, rate: all2.sup > 0 ? Math.round(all2.req / all2.sup * 100) / 100 : null },
-        total: Object.keys(tot).filter(k => tot[k].sup > 0 || tot[k].req > 0).map(k => ({ type: SPK[k] || k, sup: tot[k].sup, req: tot[k].req, rate: tot[k].sup > 0 ? Math.round(tot[k].req / tot[k].sup * 100) / 100 : null })), types: recent ? undefined : tys.slice(0, 8) }; });
-    return { ok: true, value: Object.assign({ items }, recent ? { recent, say: '단지·지역을 말하지 않아 최근 공고 달의 단지들을 보여 줘요 — 단지마다 특별공급 전체(all)와 유형별(total) 신청 ÷ 공급을 그대로 쓰세요' } : {}), basis: items.map(x => `${x.name}${x.pb ? `(${pbKo(x.pb)} 공고)` : ''}: ` + x.total.map(t => `${t.type} 신청 ${t.req.toLocaleString('ko-KR')}·공급 ${t.sup.toLocaleString('ko-KR')}${t.rate != null ? ` (${t.rate}:1)` : ''}`).join(' · ')),
+        total: Object.keys(tot).filter(k => tot[k].sup > 0 || tot[k].req > 0).map(k => ({ type: SPK[k] || k, sup: tot[k].sup, req: tot[k].req, rate: tot[k].sup > 0 ? Math.round(tot[k].req / tot[k].sup * 100) / 100 : null })), types: recent ? undefined : tys.slice(0, 8), typesN: tys.length, typesMore: !recent && tys.length > 8 ? `주택형 ${tys.length}개 중 앞 8개 — 나머지는 단지별 합계(total)에 들어 있어요` : undefined }; });
+    return { ok: true, value: Object.assign({ items, found: total, shown: items.length }, conflict ? { conflict, say: conflict } : {}, total > items.length ? { more: `조건에 맞는 공고 ${total}곳 중 공고일 최근 ${items.length}곳 — 단지 이름이나 공고번호를 주시면 그 공고만 볼 수 있어요` } : {}, recent ? { recent, say: '단지·지역을 말하지 않아 최근 공고 달의 단지들을 보여 줘요 — 단지마다 특별공급 전체(all)와 유형별(total) 신청 ÷ 공급을 그대로 쓰세요' } : {}), basis: items.map(x => `${x.name}${x.pb ? `(${pbKo(x.pb)} 공고)` : ''}: ` + x.total.map(t => `${t.type} 신청 ${t.req.toLocaleString('ko-KR')}·공급 ${t.sup.toLocaleString('ko-KR')}${t.rate != null ? ` (${t.rate}:1)` : ''}`).join(' · ')),
       asOf: (() => { const ps = items.map(x => String(x.pb || '')).filter(x => /^\d{8}$/.test(x)).sort(); return `${ps.length ? `모집공고 ${pbKo(ps[0])}${ps[0] !== ps[ps.length - 1] ? `~${pbKo(ps[ps.length - 1])}` : ''} · ` : ''}청약홈 특별공급 신청현황${J.updated ? `(집예보가 받은 날 ${J.updated})` : ''}`; })(),
       assume: ['경쟁률 = 신청 건수 ÷ 공급 세대(청약홈 공개 값 그대로)'].concat(J.unknown && J.unknown.length ? ['일부 칸은 유형을 나누지 못해 빠졌어요'] : []), src: [{ t: '한국부동산원 청약홈 특별공급 신청현황', url: 'https://www.applyhome.co.kr/' }] };
   }

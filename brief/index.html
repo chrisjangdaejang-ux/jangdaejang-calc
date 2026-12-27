@@ -340,7 +340,7 @@ function marketHtml(M){
       ${(K.drop || []).length ? fold(K.drop.map(mktTopLi), 3, 'md') : `<div class="empty">${dg ? miss : '최근 2년 최고가보다 10% 넘게 낮은 1억 원 이상 거래가 없어요.'}</div>`}</div></div>
     <p class="sub" style="margin-top:6px">큰 하락 = 같은 단지·같은 평형 최근 2년 최고가보다 10% 넘게 낮은 거래(1억 원 이상, 직거래·원룸형·튀는 최고가 제외). 급매 레이더와 같은 기준으로 최근 3개월 같은 평형 중간값보다 30% 넘게 싼 거래(지분·가족 간 거래 등일 수 있음)는 '특수 거래 의심'으로 표시하고 맨 아래로 내렸어요${K.nsus ? `(${K.nsus}건)` : ''}. 신고가도 최근 1년 같은 평형 거래보다 지나치게 비싸면 '특수 거래 의심', 최근 1년 같은 평형 거래가 드물어 오래된 최고가와 비교한 경우는 '비교 거래 적음'으로 표시하고 맨 아래로 내렸어요.</p>`;
   /* 상승 전환 신호(전국) */
-  if ((M.rise || []).length) h += `<div class="sec"><h2>상승 전환 신호 TOP <small>전국 · 300세대 이상</small></h2><p class="sub">최근 6개월 거래량 증가가 그 시·도 상위 20%이고, 같은 평형 실제 거래 중간값(3개월씩, 1~2층·직거래 빼고 구간마다 3건 이상)이 내리다가 최근 3개월 다시 오른 단지예요.</p>
+  if ((M.rise || []).length) h += `<div class="sec"><h2>상승 전환 신호 TOP <small>전국 · 300세대 이상</small></h2><p class="sub">최근 6개월 거래량 증가가 그 시·도 상위 20%이고, 같은 평형 실제 거래 가운데값(시·군·구 마지막 계약일부터 3개월씩, 1~2층·직거래 빼고 구간마다 3건 이상, 최근 3개월은 5건 이상)이 내리다가 최근 3개월 다시 오른 단지예요.</p>
     ${fold(M.rise.map((r, i) => { const x = B.riseText(r); return `<li><div class="nm"><b><span class="rk">${i + 1}</span> ${esc(x.name)}</b><small>${esc([r.sd, r.d].join(' '))}</small><small>${esc(x.line)}</small></div><div class="pr"><b>${esc(x.chg)}</b><small>최근 3개월</small></div></li>`; }), 3, 'mr')}
     ${M.ev && M.evsd && M.ev[M.evsd[M.rise[0].sd]] ? `<p class="sub" style="margin-top:6px">${esc(B.evText(M.ev[M.evsd[M.rise[0].sd]], M.rise[0].sd))}</p>` : ''}</div>`;
   /* 순위 변화(전국) */
@@ -526,7 +526,7 @@ function render(S, M){
     ${gp.length ? fold(gp.map(g => { const x = B.gapText(g); return `<li><div class="nm"><b>${esc(x.name)}</b><small>${esc(g.d)} · 전세 ${g.nj}건·매매 ${g.ns}건</small><small>${esc(x.why)}</small></div><div class="pr"><b>${esc(x.val)}</b><small>${esc(x.dlt)}</small></div></li>`; }), 3, 'lg') : '<div class="empty">크게 바뀐 단지가 없어요.</div>'}</section>`;
   /* 상승 전환 신호 */
   const rs = (S.rise || []).filter(r => !dn || r.d === dn);
-  h += `<section class="sec" aria-labelledby="h-s"><h2 id="h-s">상승 전환 신호</h2><p class="sub">최근 6개월 거래량 증가가 ${esc(S.sd || '')} 상위 20%이고, 같은 평형 실제 거래 중간값(3개월씩, 1~2층·직거래 빼고 구간마다 3건 이상)이 내리다가 최근 3개월 다시 오른 단지예요.</p>
+  h += `<section class="sec" aria-labelledby="h-s"><h2 id="h-s">상승 전환 신호</h2><p class="sub">최근 6개월 거래량 증가가 ${esc(S.sd || '')} 상위 20%이고, 같은 평형 실제 거래 가운데값(시·군·구 마지막 계약일부터 3개월씩, 1~2층·직거래 빼고 구간마다 3건 이상, 최근 3개월은 5건 이상)이 내리다가 최근 3개월 다시 오른 단지예요.</p>
     ${rs.length ? `<ul class="tl">${rs.map(r => { const x = B.riseText(r); return `<li><div class="nm"><b>${esc(x.name)}</b><small>${esc(r.d)}${r.hh ? ' · ' + r.hh.toLocaleString('ko-KR') + '세대' : ''}</small><small>${esc(x.line)}</small>${x.low ? `<small>${esc(x.low)}</small>` : ''}</div><div class="pr"><b>${esc(x.chg)}</b><small>최근 3개월</small></div></li>`; }).join('')}</ul>${S.ev ? `<p class="sub" style="margin-top:6px">${esc(B.evText(S.ev, S.sd))}</p>` : ''}` : '<div class="empty">지금 이 조건에 맞는 단지가 없어요.</div>'}</section>`;
   /* 미래가치 순위 변화 */
   const rk = S.rank, rkl = rk ? [].concat(rk.up || [], rk.down || []).filter(r => !dn || r.d === dn) : [];

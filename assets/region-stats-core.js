@@ -45,7 +45,7 @@
   const p1 = v => v == null ? '-' : `${(Math.round(v * 10) / 10).toFixed(1)}%`;
   const n0 = v => v == null ? '-' : Math.round(v).toLocaleString('ko-KR');
   const ymKo = v => v ? `${String(v).slice(0, 4)}년 ${+String(v).slice(4, 6)}월` : '';
-  const ppy = c => c == null ? '-' : `${n0(c * 3.3058 / 10)}만 원`;      // ㎡당 천원 → 3.3㎡(평)당 만 원
+  const ppy = c => c == null ? '-' : `${n0(c * 3.305785 / 10)}만 원`;      // ㎡당 천원 → 3.3㎡(평)당 만 원
 
   /** 주제별 값 하나(시군구 값 배열 → 비율 %) — 합산 평균에도 씀 */
   const RATE = {
