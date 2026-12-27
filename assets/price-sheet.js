@@ -668,7 +668,7 @@
   function highsHtml(h, cls) {
     if (!h || !h.hi) return '';
     const m = M(), vs = v => v == null ? '' : Math.abs(v) < 0.0005 ? ' · 최근 시세와 같아요' : ` · 최근 시세는 이보다 <b class="${v < 0 ? 'dn' : 'up'}">${(Math.abs(v) * 100).toFixed(1)}% ${v < 0 ? '낮아요' : '높아요'}</b>`;
-    const box = (k, x, extra) => x ? `<div><div class="k">${esc(k)}</div><div class="v">${m.won(x.amt)}</div><div class="d">${m.ymLabel(x.at)} · 전용 ${x.area}㎡${vs(x.vs)}${extra ? '<br>' + esc(extra) : ''}</div></div>` : '';
+    const box = (k, x, extra) => x ? `<div><div class="k">${esc(k)}</div><div class="v">${m.won(x.amt)}</div><div class="d">${x.ymd ? m.ymdLabel(x.ymd) : m.ymLabel(x.at)} · 전용 ${x.area}㎡${vs(x.vs)}${extra ? '<br>' + esc(extra) : ''}</div></div>` : '';
     /* 역대 최고가가 최근 1년 안이면 같은 값이 두 번 나와요 → 한 칸으로(대표 12/6: 같은 내용 반복 금지) */
     const same = h.hi1 && h.hi1.amt === h.hi.amt && String(h.hi1.at) === String(h.hi.at);
     return `<div class="${cls || 'jps-hi'}">${box(same ? `${h.label} · 최근 1년 안` : h.label, h.hi, h.note)}${same ? '' : box('최근 1년 최고가', h.hi1)}</div>`;
@@ -855,8 +855,8 @@
     const m = M(), months = ix.months, sm = m.bandSummary(u, months), last = m.lastDeal(u, months), few = m.isFew(u);
     const pct = c => c ? `<span style="color:${c.pct > 0.0005 ? '#C2410C' : c.pct < -0.0005 ? '#1D63D8' : 'inherit'}">${m.pctTxt(c.pct)}</span>` : '<span style="font-size:13px;font-weight:600;color:#6B7684">비교 거래 없음</span>';
     let k = '최근 시세', v = sm.price ? m.won(sm.price) : '-', d = sm.at ? m.ymLabel(sm.at) + ' 기준 (3개월 중간값)' : '';
-    if (few && last) { k = '최근 거래'; v = m.won(last.price); d = `${m.ymLabel(last.at)} · 최근 3년 ${u[5]}건`; }
-    else if (!sm.price && last) { k = '마지막 실거래'; v = m.won(last.price); d = `${m.ymLabel(last.at)} · 그 뒤 거래 없음`; }
+    if (few && last) { k = '최근 거래'; v = m.won(last.price); d = `${m.monthDays(u, last.at)} 거래${last.n > 1 ? ` ${last.n}건` : ''} · 최근 3년 ${u[5]}건`; }
+    else if (!sm.price && last) { k = '마지막 실거래'; v = m.won(last.price); d = `${m.monthDays(u, last.at)} 거래 · 그 뒤 거래 없음`; }
     const sgg = ix.sgg && ix.sgg[u[0]], link = `${MINE}?sd=${encodeURIComponent(q.sd || '')}&d=${encodeURIComponent([u[0], u[1], u[8], u[2]].join('|'))}&b=${encodeURIComponent(u[3])}`;
     return `<div class="jps-st"><div><div class="k">${k} · ${esc(u[3])}</div><div class="v">${v}</div><div class="d">${esc(d)}</div></div>
       <div><div class="k">1년 변동</div><div class="v">${pct(sm.ch1)}</div><div class="d">3.3㎡당 가격 기준</div></div>

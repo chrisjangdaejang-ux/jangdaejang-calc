@@ -455,6 +455,8 @@ if (DIR && fs.existsSync(path.join(DIR, 'index.json'))) {
   check('deals 없으면 예전 그대로(선)', [sp2.pre === PS2.SPARSE, !!sp2.lines[1].pts], [true, false], '');
 }
 
+{ const u = []; u[11] = [[20251224, 55, 0, 14300], [20251203, 55, 0, 14000]];
+  check('달 대신 실제 계약일(monthDays): 여러 건 범위 · 한 건 날짜 · 개별 거래 없으면 달', [M.monthDays(u, '202512'), M.monthDays(Object.assign([], { 11: [[20251224, 55, 0, 1]] }), '202512'), M.monthDays([], '202512'), M.ymdLabel(20210315)], ['2025.12.03~12.24', '2025.12.24', '2025.12', '2021.03.15'], '대표 기간 실제 날짜'); }
 let bad = 0;
 for (const r of rows) { if (!r.ok) bad++; console.log((r.ok ? 'OK  ' : 'FAIL') + ' ' + r.name + (r.ok ? '' : `\n     got ${JSON.stringify(r.got)}\n    want ${JSON.stringify(r.want)}  (${r.basis})`)); }
 console.log(`\n${rows.length - bad}/${rows.length} 통과`);
