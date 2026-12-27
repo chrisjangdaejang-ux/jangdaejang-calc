@@ -101,6 +101,9 @@ srv.listen(0, '127.0.0.1', async () => {
         rec.hits = hits.slice(0, 5).map(h => h.t.slice(0, 80));
         const key = [x.code, x.dong].join('|'), idx = hits.findIndex(h => h.k.startsWith(key + '|') && h.k.split('|')[3] === x.apt);
         const idx2 = idx >= 0 ? idx : hits.findIndex(h => h.k.startsWith(x.code + '|') && h.k.split('|')[3] === x.apt);
+        /* 흔한 이름('현대')을 시·도만 고르고 찾았는데 12곳이 넘어 '동 이름을 함께' 안내가 나왔으면 화면 잘못이 아님 — 주의로(12/27) */
+        const moreHint = await p.evaluate(() => !!document.querySelector('#sres .more'));
+        if (idx2 < 0 && moreHint && x.q.indexOf(x.dong) < 0) { rec.warns.push('흔한 이름 — 12곳 넘어 동 이름 안내(' + hits.length + '개)'); throw 0; }
         if (idx2 < 0) { rec.fails.push('① 검색 결과에 그 단지 없음(' + hits.length + '개' + (hits[0] ? ', 첫째: ' + hits[0].t.slice(0, 40) : '') + ')'); throw 0; }
         if (idx2 > 2) rec.warns.push('검색 결과 ' + (idx2 + 1) + '번째');
         await p.click(`#sres button[data-k]:nth-of-type(${idx2 + 1})`).catch(async () => { await p.evaluate(i => document.querySelectorAll('#sres button[data-k]')[i].click(), idx2); });
