@@ -211,6 +211,18 @@ has('단독·다가구 전월세는 동 요약 면적대별 월별 값으로 대
   const mp3 = require('fs').readFileSync(require('path').join(__dirname, '../map/index.html'), 'utf8');
   check('카드: 오래된 전월세 참고 = 실제 날짜 범위 + 가장 최근 계약', [/ym3Span\(r\.jOld\.at, lastJ\)/.test(mp3), /ym3Span\(r\.wOld\.at, lastW\)/.test(mp3), /가장 최근 계약 \$\{esc\(ymdK\(lastJ\)\)\}/.test(mp3)], [true, true, true]);
 }
+{ const K4 = require('../assets/map-kinds.js'), pr = { to: '20261223', f3: '20260924', f12: '20251224' };
+  const x = { j: { n: [10, 65000, 52, 62250], a: [29, 56000, 99, 58000] }, w: { n: [3, 20000, 198, 38, 10000, 240], a: [27, 10000, 165, 68, 10000, 190] } };
+  check('신규 계약 전세: 3개월 10건 → 3개월 신규 가운데값 + 갱신 포함 참고', K4.newPick(x, pr, 'j'), { n: 10, v: 65000, m: 3, from: '20260924', to: '20261223', few: false, ref: { n: 29, v: 56000 } });
+  check('신규 계약 월세: 3개월 3건 → 최근 1년', K4.newPick(x, pr, 'w'), { n: 38, dep: 10000, mon: 240, m: 12, from: '20251224', to: '20261223', few: false, ref: { n: 68, dep: 10000, mon: 190 } });
+  check('칸 없거나 pr 없으면 null(예전처럼)', [K4.newPick(null, pr, 'j'), K4.newPick(x, null, 'j')], [null, null]);
+  const r = K4.rentOf(['84㎡대', 84.6, 99, 68, [0, 50000], [0, 1000], [0, 100], [20261220, 20261222], x], { m0: '202401', to: '202612', pr }, '가동', '가단지', '1');
+  check('rentOf: 대표값 = 신규 계약(말풍선·카드 같은 값)', [r.j.v, r.wd.v, r.wr.v, !!r.jn, !!r.wn], [65000, 10000, 240, true, true]);
+  const r0 = K4.rentOf(['84㎡대', 84.6, 99, 68, [0, 50000], [0, 1000], [0, 100], [20261220, 20261222]], { m0: '202401', to: '202612', pr }, '가동', '가단지', '1');
+  check('칸 없는 예전 파일은 예전 값 그대로', [r0.jn, r0.wn], [null, null]);
+  const mp4 = require('fs').readFileSync(require('path').join(__dirname, '../map/index.html'), 'utf8');
+  check('카드: 신규 계약 대표 + 갱신 포함(참고) 글자', [/신규 계약 \$\{p\.n\.toLocaleString\(\)\}건 가운데값/.test(mp4), /갱신 포함 \$\{rf\}건/.test(mp4), /function wNew\(p, basis\)/.test(mp4)], [true, true, true]);
+}
 const bad = rows.filter(r => !r.ok);
 for (const r of rows) console.log((r.ok ? '통과 ' : '실패 ') + r.name + (r.ok ? '' : ` — 받은 값 ${JSON.stringify(r.got)}, 기대 ${JSON.stringify(r.want)}`));
 console.log(`\n${rows.length - bad.length}/${rows.length} 통과`);

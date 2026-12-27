@@ -31,6 +31,16 @@
   /** 평당가(만원/3.3㎡) × 전용㎡ → 금액(만원, 100만 원 단위) */
   const toPrice = (ppy, area) => (ppy > 0 && area > 0) ? r100(ppy * area / PY) : 0;
   const ymLabel = ym => ym ? `${String(ym).slice(0, 4)}.${String(ym).slice(4, 6)}` : '';
+  /** 'YYYYMMDD' → 'YYYY.MM.DD'(8자리가 아니면 ymLabel) */
+  const ymdLabel = d => { const t = String(d || ''); return /^\d{8}$/.test(t) ? `${t.slice(0, 4)}.${t.slice(4, 6)}.${t.slice(6, 8)}` : ymLabel(t); };
+  /** 그 달(at, YYYYMM) 실제 계약일로 — 한 건이면 '2025.12.24', 여러 건이면 '2025.12.03~12.24'(평형 개별 거래 칸 11). 개별 거래가 없으면 '2025.12'
+      (대표 '기간은 달이 아니라 실제 날짜' 12/26 — 내 집 '최근 거래'·'마지막 실거래'·시세 한눈에) */
+  function monthDays(u, at) {
+    const a = String(at || '').slice(0, 6), tr = u && Array.isArray(u[11]) ? u[11].filter(x => Array.isArray(x) && String(Math.floor(+x[0] / 100)) === a).map(x => String(x[0])).sort() : [];
+    if (!tr.length) return ymLabel(a);
+    const f = tr[0], t = tr[tr.length - 1];
+    return f === t ? ymdLabel(f) : `${ymdLabel(f)}~${t.slice(4, 6)}.${t.slice(6, 8)}`;
+  }
   /** x축 날짜 라벨 고르기: 글자가 겹치지 않을 만큼만(처음·끝은 항상), 좁은 화면이면 '23.11 짧은 형식.
       n = 점 개수, plotW = 그림 폭(px), fs = 글씨 크기, pos(i) = i번째 점의 x. 반환 [{i, x, t, a}] (a = text-anchor) */
   function xTicks(n, plotW, fs, pos, months, fmt) {
@@ -825,7 +835,7 @@
   }
   const pctTxt = (v, d) => v == null ? '-' : (v > 0 ? '+' : '') + (v * 100).toFixed(d == null ? 1 : d) + '%';
 
-  const API = { PY, r100, STORE_KEY, MAX_HOMES, FEW, NICK, counts, lastIdx, median, toPrice, ymLabel, xTicks, danjiKey, agentKey, premiumKey, groupDanji, searchDanji, qGrams, qKeys, danjiGrams,
+  const API = { PY, r100, STORE_KEY, MAX_HOMES, FEW, NICK, counts, lastIdx, median, toPrice, ymLabel, ymdLabel, monthDays, xTicks, danjiKey, agentKey, premiumKey, groupDanji, searchDanji, qGrams, qKeys, danjiGrams,
     normName, normLight, splitNum, matchName, matchDanji, matchedAlias, suggestDanji, missRows, MISS_WHY, logMiss, dice, listRow, unitKey, hasScore, scoreOf, monthDeals, trades, lastDeal, isFew,
     bandSummary, changeBack, dongPosition, sggPosition, trend, volume, volumeCounts, cleanHome, homeId, parseStore, dumpStore, addHome, removeHome, findUnit, areaTypes, areaPick, areaUnit, vsBuy, heldMonths, reasons, reasonItems, won, manS, pctTxt, cleanFx,
     ymAdd, ymDiff, ymKo, decodeSeries, histRow, histSeries, jrNow, histJrMap, JR_BASIS, histWindow, histSpans, sggLine, vsSgg, highs, isNewHigh, lineParts, isSparse, valAt, gapOf, monthPoint, defaultBand, dealSeries };

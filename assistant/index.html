@@ -43,6 +43,7 @@
 <script src="../assets/acct-consent.js?v=2"></script>
 <script src="../assets/asst-push.js?v=8"></script>
 <script src="../assets/asst-thread.js?v=4"></script>
+<script src="../assets/asst-tailor.js?v=1"></script>
 <script src="../assets/owner-msg.js?v=2"></script>
 <script src="../assets/asst-fb.js?v=1"></script>
 <script src="../assets/brand.js?v=1"></script>
@@ -693,6 +694,10 @@ html body.gchat-on .jtab{display:flex!important}
   var A = window.JDJ_ASSIST, MEM = window.JDJ_AMEM, PUSH = window.JDJ_APUSH, TH = window.JDJ_ATHREAD, G = window.JDJ_GUIDE, CFG = window.JDJ_SITE || {}, WC = window.JDJ_WATCH_CORE, app = document.getElementById('app');
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   var LSO = null; try { LSO = window.localStorage; } catch (e) { LSO = null; }
+  /* 맞춤형 비서톡(assets/asst-tailor.js — 대표 개발 순서 2·3단계): 스위치 ASST_TAILOR(기본 꺼짐) 또는 이 기기 미리 보기(?preview=tailor · ?preview=off 로 끔) */
+  var TLR = window.JDJ_ATAILOR || null;
+  (function () { try { var q = new URLSearchParams(location.search).get('preview'); if (q === 'tailor') LSO.setItem('jdj_tailor_preview', '1'); else if (q === 'off') LSO.removeItem('jdj_tailor_preview'); } catch (e) {} })();
+  function tailorOn() { return !!(TLR && TLR.on(CFG, LSO)); }
   var st = A.store(LSO);
   if (/[?&]preview=assistant(&|$)/.test(location.search)) st.set(A.KEYS.pv, '1');
   if (/[?&]preview=off(&|$)/.test(location.search)) st.set(A.KEYS.pv, null);
@@ -1092,6 +1097,36 @@ html body.gchat-on .jtab{display:flex!important}
     try { var q = /[?&]v2=([01])/.exec(location.search || ''); if (q) st.set('jdj_v2', q[1]); } catch (e) {}
     return !!HYV2 && (st.get('jdj_v2') === '1' || (CFG && CFG.ASST_V2 === true && st.get('jdj_v2') !== '0'));
   }
+  /* v2 가 켜져 있으면 대화창의 모든 질문 단추('~…' — 소식 카드 추천 질문·이어서 물어보기 줄·빠른 단추·답 아래 칩)를 손으로 친 질문과 같은 경로('^q:')로
+     (대표 12/26 '질문 가로채기 완전히 제거' · 12/27 개발 순서 3단계 연속 상담: 단추 질문도 v2 가 앞 대화·카드 근거와 함께 답). guide.js 클릭 처리보다 먼저(캡처 단계)에 값만 바꿈.
+     일정 보기(#)·할 일 추가(+ !)·이어서 하기(^rs:)처럼 질문이 아닌 단추는 그대로. v2 가 꺼진 기기는 지금 그대로 */
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('#chat [data-qv]') : null; if (!b || !v2On()) return;
+    var v = b.getAttribute('data-qv') || ''; if (v.charAt(0) === '~' && v.length > 1) b.setAttribute('data-qv', '^q:' + v.slice(1));
+  }, true);
+  /* 맞춤형 비서톡 알림 단추(sw.js notificationclick → 주소 끝 #…&ask=^q:질문): 그 질문을 손으로 친 질문처럼 바로 보냄. 주소 끝은 읽자마자 지움(다시 열어도 또 보내지 않게) */
+  /* 연속 상담(3단계): 맞춤형 비서톡 알림 카드는 AI 에 넘기는 카드 줄을 '근거 줄'(bs — 내 집·관심 단지 표시, 숫자, 실제 날짜 범위, 출처)로 바꿔
+     다음 질문에서도 v2 가 그 알림의 숫자·날짜를 그대로 이어 받게(카드 화면 글은 그대로). 근거 줄이 없는 카드는 지금 그대로 */
+  function tlTurns(L, out) {
+    if (!Array.isArray(out)) return out;
+    var rows = (L || []).filter(function (m) { return m && m.am && typeof m.am.bs === 'string' && m.am.bs; });
+    if (!rows.length) return out;
+    return out.map(function (x) {
+      if (!x || x.k !== 'card') return x;
+      /* 카드 줄이 어느 알림 카드인지: 같은 id, 아니면(가리키는 카드로 고른 줄은 id 가 없음) 근거 줄의 단지 이름(동·단지·평형)이 그 줄에 들어 있는 가장 최근 카드 */
+      var row = x.id ? rows.filter(function (m) { return m.id === x.id; })[0] : rows.slice().reverse().filter(function (m) { var sj = /\):\s(.+?)\s(?:—\s|최근 (?:3개월|1년)\()/.exec(m.am.bs); if (!sj) return false; var w = sj[1].split(' '), apt = w.length > 2 ? w.slice(1, -1).join(' ') : sj[1], tx = String(x.t || ''); return tx.indexOf(sj[1]) >= 0 || (apt.length >= 2 && tx.indexOf(apt) >= 0); })[0];   // 동·단지·평형 그대로, 또는 단지 이름(카드 짧은 제목에는 동·평형이 없음)
+      return row ? Object.assign({}, x, { t: String(row.am.bs).slice(0, 200) }) : x;
+    });
+  }
+  function askFromHash() {
+    var m = /[#&]ask=([^&]+)/.exec(location.hash || ''); if (!m) return false;
+    var q = ''; try { q = decodeURIComponent(m[1]); } catch (e) { q = ''; }
+    try { history.replaceState(null, '', location.pathname + location.search + location.hash.replace(/[#&]ask=[^&]+/, '').replace(/^&/, '#')); } catch (e) {}
+    if (!/^\^q:[\s\S]{2,200}$/.test(q) || !CHAT || !tailorOn()) return false;
+    T('asst_open', { v: 'push_ask' });
+    CHAT.send('', q, q.slice(3));
+    return true;
+  }
   function hybrid(t, info) {
     TYP.live = '';
     return Promise.all([hyIx(), futLoad()]).then(function (a) { return a[0]; }).then(function (ix) { if (!ix) return null; return (v2On() ? HYV2 : HY).handle(t, TS.meta.hy || null, info); }).then(function (r) {
@@ -1490,7 +1525,7 @@ html body.gchat-on .jtab{display:flex!important}
     liveReady: function () { return LIVE_P ? Promise.race([LIVE_P.catch(function () {}), new Promise(function (r) { setTimeout(r, 6000); })]) : Promise.resolve(); },
     v2On: function () { return v2On(); },
     llmFirst: HY ? function () { return !!(HY.live && HY.live()) && (HYLIVE || HYPUB) && (HYPUB || !(CONS && !CONS.aiAllowed(LSO, CFG.CONSENT_UI === true, HYLIVE))); } : null,
-    ctxAnswer: ACARD ? ctxAnswer : null, turnsOf: ACARD ? function (L, t) { return ACARD.turnsOf(L, t, 6); } : null, ctxCard: ACARD ? function (L, t) { var P = ACARD.pick(L, t); return P ? P.f : null; } : null,
+    ctxAnswer: ACARD ? ctxAnswer : null, turnsOf: ACARD ? function (L, t) { return tlTurns(L, ACARD.turnsOf(L, t, 6)); } : null, ctxCard: ACARD ? function (L, t) { var P = ACARD.pick(L, t); return P ? P.f : null; } : null,
     force: true, noAI: true, noMiss: true, voiceIn: true, voiceFrom: 'asst', title: '내 비서', who: BOTNM0, noTools: true, days: true, store: store, render: render, ph: '비서에게 물어보세요', scroll: scrollHook,
     keepPre: keepPre,   // v20 먼저 보여 준 카드 아래에 AI 문장이 붙을 때: 카드 윗부분은 화면에 남긴 채 AI 문장 시작이 보이게(맨 아래로 휙 내려가지 않게)
     greet: GREET,
@@ -2037,9 +2072,9 @@ html body.gchat-on .jtab{display:flex!important}
     return !!ch;
   }
   function addInbox(items) {
-    if (omRow()) { var lg = CHAT.log(), it2 = (items || []).filter(function (x) { return x && x.id && !TH.has(lg, x.id); }); if (it2.length) omFold(it2.map(function (x) { return { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, why: x.why || '', short: x.short || '', num: x.num || '', tag: x.tag || '', ty: x.ty || '', apt: x.apt || '', nums: Array.isArray(x.nums) ? x.nums : [], links: Array.isArray(x.links) ? x.links : [], ask: Array.isArray(x.ask) ? x.ask : [] }; }), it2.map(function (x) { return String(x.id); })); return; }
+    if (omRow()) { var lg = CHAT.log(), it2 = (items || []).filter(function (x) { return x && x.id && !TH.has(lg, x.id); }); if (it2.length) omFold(it2.map(function (x) { return { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, why: x.why || '', short: x.short || '', num: x.num || '', tag: x.tag || '', ty: x.ty || '', apt: x.apt || '', nums: Array.isArray(x.nums) ? x.nums : [], links: Array.isArray(x.links) ? x.links : [], ask: Array.isArray(x.ask) ? x.ask : [], bs: x.tl && typeof x.bs === 'string' ? x.bs.slice(0, 200) : '' }; }), it2.map(function (x) { return String(x.id); })); return; }
     var log = CHAT.log(), add = (items || []).filter(function (x) { return x && x.id && !TH.has(log, x.id); }).map(function (x) {
-      return { who: 'bot', push: 1, id: String(x.id), at: +x.t || Date.now(), am: { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, why: x.why || '', short: x.short || '', num: x.num || '', tag: x.tag || '', ty: x.ty || '', apt: x.apt || '', wk: x.wk ? 1 : 0, nums: Array.isArray(x.nums) ? x.nums : [], links: Array.isArray(x.links) ? x.links : [], ask: Array.isArray(x.ask) ? x.ask : [] } };
+      return { who: 'bot', push: 1, id: String(x.id), at: +x.t || Date.now(), am: { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, why: x.why || '', short: x.short || '', num: x.num || '', tag: x.tag || '', ty: x.ty || '', apt: x.apt || '', wk: x.wk ? 1 : 0, nums: Array.isArray(x.nums) ? x.nums : [], links: Array.isArray(x.links) ? x.links : [], ask: Array.isArray(x.ask) ? x.ask : [], bs: x.tl && typeof x.bs === 'string' ? x.bs.slice(0, 200) : '' } };
     });
     if (add.length) { CHAT.push(add); if (CHAT.sortByTime) { CHAT.sortByTime(); CHAT.repaint(true); } }
     tidyToday(); updateTodayTalk(); return add.length;
@@ -2344,7 +2379,7 @@ html body.gchat-on .jtab{display:flex!important}
       }   // 새로 바뀐 소식이 없거나 알림으로 이미 받았으면 '새 소식이 없어요' 빈 인사를 보내지 않음(engine #132 12/7 대표 지적)
       if (TH.seenMirror) TH.seenMirror(TS.meta);
       tidyToday(); updateTodayTalk(); drawMem(); drawTasks(); drawQuick();
-      MEM.mirror(MEM.snap(prefs, sum, plans, on ? watchAll() : wl, preview(), { own: hm.length > 0, buy: plans.some(function (p) { return /^(visit|contract|balance|loan)$/.test(p.k); }), cy: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, tp: prefs.topics || [] }));   // 알림 문장용 한 벌(이 휴대폰 안 IndexedDB)
+      MEM.mirror(MEM.snap(prefs, sum, plans, on ? watchAll() : wl, preview(), { own: hm.length > 0, buy: plans.some(function (p) { return /^(visit|contract|balance|loan)$/.test(p.k); }), cy: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, tp: prefs.topics || [], tl: tailorOn(), homes: tailorOn() ? hm : [], tq: tailorOn() && TLR ? TLR.topicsOf(sum.qs || [], Date.now()) : [] }));   // 알림 문장용 한 벌(맞춤형 비서톡 켠 기기만 내 집 단지·질문 주제 이름 추가 — 이 휴대폰 안에만)(이 휴대폰 안 IndexedDB)
     });
   }
 
@@ -2771,6 +2806,7 @@ html body.gchat-on .jtab{display:flex!important}
     RP_BOOT = true; if (RP_WANT) { RP_WANT = false; try { takeInbox().catch(function () {}); } catch (e) {} }
     if (hid) { goneTo = hid; T('asst_open', { v: 'push' }); }
     firstView(hid);
+    try { askFromHash(); } catch (eA) {}   // 맞춤형 비서톡 알림 단추로 열었을 때(스위치 켠 기기만)
     /* 비서 표정: 아침 첫 접속 눈웃음(하루 한 번) · 이 기기에 처음 들어온 소식이면 새 소식 표시 · 오늘 자료를 못 불러왔으면 확인 필요 */
     if (BOTUI) { try { BOTUI.ready(new Date().getHours() < 12 ? TODAY : ''); if (LOADERR) BOT.serious(6000); } catch (e) {} }
   });

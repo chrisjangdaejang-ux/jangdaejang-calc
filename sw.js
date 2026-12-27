@@ -43,6 +43,8 @@ self.addEventListener('fetch', e => {
    알림을 누르면 '내 비서' 대화창의 그 메시지로(#m=<메시지 id>) — 이미 열린 창이 있으면 그 창을 앞으로 가져와 그 메시지로 옮겨요. */
 try { importScripts('./assets/assistant-core.js?v=28'); } catch (e) {}
 try { importScripts('./assets/owner-msg.js?v=2'); } catch (e) {}   // v97 대표 비서톡 원고 검사·해시(engine #234)
+try { importScripts('./assets/rep-core.js?v=1'); } catch (e) {}   // 공용 대표값 계산(기간 SSOT — 지도·AI 도구와 같은 기간·값)
+try { importScripts('./assets/asst-tailor.js?v=1'); } catch (e) {}   // 맞춤형 비서톡(스위치 켠 기기만 — snap.tl): 왜 한 줄·질문 단추를 기기 안에서 계산(AI·서버 전송 없음)
 const ASST_URL = BASE + 'assistant/';   // 알림을 눌렀을 때만 여는 주소(캐시 목록 SHELL 에는 넣지 않음 — 일반 공개 전에는 미리 보기 주소로)
 const ASST_DATA = (BASE !== '/' ? DATA_PATH : 'https://chrisjangdaejang-ux.github.io' + DATA_PATH) + 'data/brief/';   // 화면과 같은 규칙(예전 주소는 같은 사이트, 새 도메인은 공개 자료 주소)
 function asstSnap() {
@@ -125,8 +127,24 @@ async function asstMsgs(A, sn, qa, J, fresh) {
   const msgs = (msgs0 || []).filter(m => m && m.kind !== 'hot');
   /* 같은 소식은 다시 알리지 않음(engine #168): 화면이 보낸 기록(kv/seen)·알림으로 보낸 기록(kv/sent) */
   const seen = await asstGet('seen'), sent = await asstGet('sent');
-  const p = A.pushPick ? (fresh ? A.pushPick(msgs, [], [], today) : A.pushPick(msgs, seen, sent, today)) : A.pushText(msgs), m = p.m;   // 시험 톡: 처음 받은 것처럼(오늘 첫 소식부터) — 보낸 기록은 지우지 않고 그대로 쌓아요
-  if (m) { p.id = A.msgKey(m, today); await asstPut('sent', [].concat(Array.isArray(sent) ? sent : [], [p.id]).slice(-200)); await asstKeep({ id: p.id, kind: m.kind, head: String(m.head || '').slice(0, 160), body: String(m.body || '').slice(0, 400), at: String(m.at || '').slice(0, 120), tip: String(m.tip || '').slice(0, 300), why: String(m.why || '').slice(0, 300), short: String(m.short || '').slice(0, 40), num: String(m.num || '').slice(0, 20), tag: String(m.tag || '').slice(0, 20), ty: String(m.ty || '').slice(0, 20), apt: String(m.apt || '').slice(0, 60), wk: m.wk ? 1 : 0, nums: (m.nums || []).slice(0, 6), links: (m.links || []).slice(0, 5), ask: (m.ask || []).slice(0, 3), t: Date.now() }); }   // 짧은 제목·숫자·꼬리표도(대화 줄에 새 모양으로 — 대표 12/7 09:10)
+  let p = A.pushPick ? (fresh ? A.pushPick(msgs, [], [], today) : A.pushPick(msgs, seen, sent, today)) : A.pushText(msgs), m = p.m, TL = null;
+  /* 맞춤형 비서톡(대표 개발 순서 2단계 — assets/asst-tailor.js): 스위치 켠 기기(snap.tl)만. 같은 새 소식들 가운데 내 집 > 관심 단지 > 내 동네 > 이전 질문 주제 순으로 고르고
+     '왜 나에게 중요한지' 한 줄 + 질문 단추 2개. 고를 게 없으면 위 기본 알림 그대로 */
+  if (m && sn.tl === 1 && self.JDJ_ATAILOR) {
+    try {
+      const S = new Set(fresh ? [] : [].concat(seen || [], sent || [])), pool = msgs.filter(x => x && !S.has(A.msgKey(x, today)));
+      const tc = { homes: sn.homes || [], watch: sn.danji || [], areas: (sn.areas || []).map(g => ({ g })), topics: sn.tq || [], plans: sn.plans || [] };
+      let T = self.JDJ_ATAILOR.tailor(pool, tc);
+      /* 고른 소식이 단지 실거래 흐름이면 그 구 공개 실거래(price/{구}.json — 구 코드만 담긴 주소, 개인 정보 없음)를 받아 공용 계산(rep-core)으로 기간·값을 다시 — 못 받으면 숫자 없이 */
+      if (T && T.m && T.m.kind === 'insight' && /^\d{5}$/.test(String(T.code || '')) && self.JDJ_REP) {
+        const PJ = await J(ASST_DATA.replace(/brief\/$/, 'price/') + T.code + '.json');
+        if (PJ && Array.isArray(PJ.units)) T = self.JDJ_ATAILOR.tailor(pool, Object.assign({ units: { [T.code]: PJ.units }, REP: self.JDJ_REP }, tc));
+      }
+      const P = T && self.JDJ_ATAILOR.push(T);
+      if (P) { TL = T; m = T.m; p = { title: P.title, body: P.body, actions: P.actions, q: P.asks.map(a => a[0]), m }; }
+    } catch (e) { TL = null; }
+  }   // 시험 톡: 처음 받은 것처럼(오늘 첫 소식부터) — 보낸 기록은 지우지 않고 그대로 쌓아요
+  if (m) { p.id = A.msgKey(m, today); await asstPut('sent', [].concat(Array.isArray(sent) ? sent : [], [p.id]).slice(-200)); await asstKeep({ id: p.id, kind: m.kind, head: String(m.head || '').slice(0, 160), body: String(m.body || '').slice(0, 400), at: String(m.at || '').slice(0, 120), tip: String(m.tip || '').slice(0, 300), why: String(m.why || '').slice(0, 300), short: String(m.short || '').slice(0, 40), num: String(m.num || '').slice(0, 20), tag: String(m.tag || '').slice(0, 20), ty: String(m.ty || '').slice(0, 20), apt: String(m.apt || '').slice(0, 60), wk: m.wk ? 1 : 0, nums: (m.nums || []).slice(0, 6), links: (m.links || []).slice(0, 5), ask: (TL ? TL.asks : (m.ask || [])).slice(0, 3), t: Date.now(), ...(TL ? { why: String(TL.why || m.why || '').slice(0, 300), bs: String(TL.basis || '').slice(0, 200), tl: 1 } : {}), ...(TL && TL.card ? { head: TL.card.head.slice(0, 160), short: TL.card.short, num: TL.card.num.slice(0, 20), body: TL.card.body.slice(0, 400), at: TL.card.at } : {}) }); }   // 짧은 제목·숫자·꼬리표도(대화 줄에 새 모양으로 — 대표 12/7 09:10)
   delete p.m;
   return p;
 }
@@ -212,8 +230,10 @@ async function rpShow(o) {
    ① 알림을 띄우기 전에 '도착(rx)' 신호를 따로 보냄 — 서버 기록으로 '휴대폰까지 안 옴(브라우저·휴대폰 쪽)'과 '와서 띄우다 실패'를 가려냄
    ② 꾸민 알림(아이콘·배지·다시 울림)이 실패하면 글자만 있는 기본 알림으로 한 번 더 띄움(그때도 수신 확인에 오류 이름만) */
 function pushShow(t) {
-  const data = { u: asstUrl(t.pv, t.id), id: t.id || '' };   // 12/25 id = 원고 id(om:·dy:) — 같은 원고가 또 오면 떠 있는 알림으로 중복을 알아봄
-  return self.registration.showNotification(t.title, { body: t.body, tag: 'jdj-asst', renotify: !t.dup, icon: BASE + 'assets/icons/zy-icon-192.png', badge: BASE + 'assets/icons/zy-badge-96.png', data })
+  const data = { u: asstUrl(t.pv, t.id), id: t.id || '' };
+  const acts = Array.isArray(t.actions) && Array.isArray(t.q) ? t.actions.filter((a, i) => a && /^a\d$/.test(a.action) && typeof t.q[i] === 'string').slice(0, 2) : [];   // 맞춤형 비서톡 질문 단추(스위치 켠 기기만)
+  if (acts.length) data.q = t.q.slice(0, acts.length).map(x => String(x).slice(0, 200));   // 12/25 id = 원고 id(om:·dy:) — 같은 원고가 또 오면 떠 있는 알림으로 중복을 알아봄
+  return self.registration.showNotification(t.title, Object.assign({ body: t.body, tag: 'jdj-asst', renotify: !t.dup, icon: BASE + 'assets/icons/zy-icon-192.png', badge: BASE + 'assets/icons/zy-badge-96.png', data }, acts.length ? { actions: acts } : {}))
     .then(() => '', err => self.registration.showNotification(t.title, { body: t.body, tag: 'jdj-asst', renotify: !t.dup, data }).then(() => (err && err.name) || 'Error'));   // 12/25 기본 알림도 같은 자리(tag) — 다시 띄워도 알림이 두 개가 되지 않게
 }
 self.addEventListener('push', e => {
@@ -241,5 +261,8 @@ function asstOpen(u0) {
 }
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  e.waitUntil(asstOpen((e.notification.data && e.notification.data.u) || ASST_URL));
+  const d = e.notification.data || {}, i = /^a(\d)$/.exec(String(e.action || '')), q = i && Array.isArray(d.q) ? d.q[+i[1]] : '';
+  /* 맞춤형 비서톡 질문 단추: 그 질문을 내 비서가 손으로 친 질문처럼 바로 보내도록 주소 끝(#…&ask=)에 — 주소 끝(#)은 서버로 가지 않고, 화면이 읽자마자 지워요 */
+  const u = d.u || ASST_URL, uq = q && /^\^q:/.test(q) ? u + (u.indexOf('#') >= 0 ? '&' : '#') + 'ask=' + encodeURIComponent(q.slice(0, 200)) : u;
+  e.waitUntil(asstOpen(uq));
 });
