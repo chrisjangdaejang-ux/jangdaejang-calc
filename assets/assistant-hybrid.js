@@ -1417,9 +1417,12 @@
         /* 가정 못 하는 선택 인자(지역·동 같은 이름)는 지어내지 않고 빼고 계산(12/16 재시험 — afford region '서울' 을 넣어 ask_user) */
         const opt = k => sp[k] && !sp[k].req && !AS[sp[k].type];
         /* 가정으로 채우면 안 되는 값(engine #440 P0 — 판 값을 몰라 '12억에 팔면 0원'·'10억에 판다고 가정'): 양도세 판 값은 사용자에게 물음 */
-        const NO_ASM = { transfer_tax: { salep: 1 }, chungyak: { nohome_years: 1, deps: 1, acc_years: 1 } };   // 청약 가점 항목도 가정으로 채우지 않음(대표 12/23 22:46 — 물어보거나 '대충'이면 범위)
+        const NO_ASM = { transfer_tax: { salep: 1 }, chungyak: { nohome_years: 1, deps: 1, acc_years: 1 }, loan_limit: { income: 1 }, afford: { income: 1 }, switch_funds: { income: 1 }, jeonse_loan: { income: 1 } };   // 소득도 가정하지 않음(대표 지인 12/27 — '연소득 6,000만 원 가정'이 카드에 붙음) — 소득을 물음   // 청약 가점 항목도 가정으로 채우지 않음(대표 12/23 22:46 — 물어보거나 '대충'이면 범위)
         if (g.miss.every(k => sp[k] && !(NO_ASM[name] && NO_ASM[name][k]) && (AS[sp[k].type] || opt(k)))) { asmK = g.miss.slice(); g.args = Object.assign({}, g.args); g.miss.forEach(k => { if (AS[sp[k].type]) g.args[k] = args[k]; }); g.miss = []; assumed = asm; } }
-      else if (asm) assumed = assumed ? assumed + ' · ' + asm : asm;
+      /* AI 가 적은 가정 한 줄은 실제로 빈 인자를 채웠을 때만 카드에 붙임(대표 지인 12/27 '성북동 10억이야 빌라' 대출 카드 — 도구는 기본값 연 4%·30년으로 계산했는데
+         AI 가정 '연소득 6,000만 원·연 4.5%·40년 만기'가 '계산 가정' 칸에 함께 나와 서로 모순, 본문은 '6,000만 원은 계산에 반영되지 않아'). 채운 것이 없으면 계산에 쓰인 도구 가정만 */
+      else if (asm && name === 'calc_card') { const noInc = asm.split(/\s*[·,;]\s*/).filter(x => x && !(/(소득|연봉|월급)/.test(x) && /\d/.test(x) && !/(소득|연봉|월급)/.test(texts.join(' ')))).join('·');   // 계산기 q 에 붙는 가정은 계산에 실제로 쓰임 — 사용자가 말하지 않은 소득 금액만 뺌
+        if (noInc) assumed = assumed ? assumed + ' · ' + noInc : noInc; }
       { const ua = Object.assign({}, g.args); asmK.forEach(k => { delete ua[k]; }); used.push({ tool: name, args: saidArgs(name, ua, texts) }); }   // '조건 직접 입력해서 찾기' — 가정값 빼고 사용자 값만
       /* calc #385: 막힌 대화(상가 매수·임차 보증금)에서 계산기·상담 카드의 대출 질문이 근거 확인에 걸리면 되묻기 대신 같은 안내 */
       const loanQ = q => /(대출|한도|LTV|DSR|빌릴|융자)/i.test(String(q || '')) && !/(월\s*상환|원리금|상환액|이자\s*(얼마|차이))/.test(String(q || ''));
@@ -1492,6 +1495,12 @@
         if (d) res = await T.run({ id: 'c', tool: name, args: { name: `${d.dong} ${d.apt}` } }, E);
       }
       if (assumed && res && typeof res === 'object') res = Object.assign({}, res, { assumed: '가정: ' + assumed });
+      /* 집값을 빌리는 돈으로 본 상환 카드(대표 지인 12/27 재현 '성북동 10억이야 빌라 대출은?' — calc_card 가 매매가 10억 전체를 30년 빌린다고 보고 월 477만, 같은 답의 대출 한도 카드는 4억):
+         계산기 카드 제목의 빌리는 돈이 사용자가 말한 집값(매매가)과 같고 사용자가 그 금액을 대출로 말하지 않았으면 쓰지 않고, 대출 한도(loan_limit) 결과의 월 상환액을 쓰게 */
+      if (name === 'calc_card' && res && res.ok && res.value && typeof res.value.head === 'string') { const G9 = GC(), hm = /^([\d억만천,\s]+원)을\s*\d+년\s*동안\s*빌리면/.exec(res.value.head);
+        if (hm && G9 && G9.moneys) { const pv = (G9.moneys(hm[1])[0] || {}).v, said = texts.join(' '), ms = G9.moneys(G9.spokenFix ? G9.spokenFix(said).text : said);
+          const asLoan = ms.some(m => Math.abs(+m.v - pv) < 1 && /(대출|빌리|융자)/.test(said.slice(Math.max(0, m.i - 8), m.i + m.s.length + 8)) && !/(매매|집값|매수|사면|살 때)/.test(said.slice(Math.max(0, m.i - 8), m.i)));
+          if (pv > 0 && !asLoan && ms.some(m => Math.abs(+m.v - pv) < 1)) res = { ok: false, why: 'use_tool', value: { msg: `계산기는 ${hm[1]}을 전부 빌린다고 계산했어요 — 그 금액은 집값이에요. 월 상환액은 loan_limit(집값 ${hm[1]})의 대출 한도 기준 값을 쓰세요(이 카드 숫자는 쓰지 않기)` } }; } }
       /* 도구가 값이 모자라다(need·args)고 하면, 가정할 수 있는 칸이면 AI 에게 '흔한 값을 그 인자에 넣어 다시 부르라'고 알려 줌(12/16 재시험 — assume 은 적고 값은 안 넣어 need 로 끝난 afford·chungyak·calc_card) */
       if (res && !res.ok && res.ask && res.ask.key === 'cy_score') res = Object.assign({}, res, { retry: '규칙 50(청약 가점): 사용자 글에 있는 항목(무주택 기간·부양가족 수·통장 기간)은 인자로 넣어 다시 부르고, 글에 없는 항목은 지어내지 말고 ask 의 질문을 그대로 하세요(일부 점수만 말하지 않기)' });
       else if (res && !res.ok && (res.why === 'need' || res.why === 'args')) { const sp2 = (T.TOOLS[name] || {}).args || {}, nd = [].concat(res.need || [], res.miss || [], res.bad || []).filter(k => sp2[k] && { money: 1, int: 1, when: 1, enum: 1 }[sp2[k].type]);

@@ -38,6 +38,18 @@ let ok = 0, bad = 0; const check = (n, c, x) => { if (c) ok++; else { bad++; con
   await run('5년 보유한 아파트 3억 차익 나면 양도세는?', { name: 'calc_card', args: { q: '아파트 5년 보유 양도차익 3억 양도세', assume: '1세대 1주택·실거주 2년' } });
   TL.TOOLS.calc_card.run = T0;
   check('calc_card q 에 가정 덧붙임', /\(1세대 1주택·실거주 2년\)/.test(qSeen), qSeen);
+  /* 대표 지인 12/27 '성북동 10억이야 빌라' 대출 카드: 도구는 연 4%·30년으로 계산했는데 AI 가정(연소득 6,000만·연 4.5%·40년)이 '계산 가정'에 함께 — 빈 인자를 채우지 않은 가정은 붙이지 않음 */
+  const tz5 = await run('성북동 빌라 10억이야 대출 얼마나 나와?', { name: 'loan_limit', args: { price: 100000, own: 'none', assume: '성북구·무주택·연소득 6,000만 원 가정·기존 대출 없음·연 4.5%·40년 만기' } });
+  const rz5 = tz5 && tz5.res && tz5.res[0] && tz5.res[0].r;
+  check('채운 인자 없는 AI 가정은 카드에 붙이지 않음(연소득 6,000만·4.5%·40년)', rz5 && rz5.ok && !rz5.assumed, rz5 && { ok: rz5.ok, assumed: rz5.assumed });
+  let qz2 = ''; TL.TOOLS.calc_card.run = async a => { qz2 = a.q; return { ok: true, value: { head: 'x' } }; };
+  await run('성북동 빌라 10억 원 월 상환액은?', { name: 'calc_card', args: { q: '10억 빌라 대출 월 상환액', assume: '무주택·연소득 6,000만 원·연 4%' } });
+  TL.TOOLS.calc_card.run = T0;
+  check('계산기 가정에서 사용자가 말하지 않은 소득 금액은 뺌', !/6,000만/.test(qz2) && /무주택/.test(qz2), qz2);
+  TL.TOOLS.calc_card.run = async () => ({ ok: true, value: { head: '10억 원을 30년 동안 빌리면 — 연 4% 원리금균등 월 약 477만 원' } });
+  const tz6 = await run('성북동 10억이야 빌라 대출은?', { name: 'calc_card', args: { q: '성북동 빌라 매매가 10억 원 대출 한도와 월 상환액' } });
+  TL.TOOLS.calc_card.run = T0; const rz6 = tz6 && tz6.res && tz6.res[0] && tz6.res[0].r;
+  check('집값을 전부 빌린다고 본 계산기 카드는 쓰지 않음(월 477만)', rz6 && !rz6.ok && rz6.why === 'use_tool', rz6);
   /* v157 */
   const c1 = await TL.run({ id: 'x', tool: 'chungyak', args: { homeown: 'n', deps: 3, nohome_years: 5 } }, E);
   /* 대표 12/23 22:46: 한 항목이라도 빠지면 일부 점수를 내지 않고 빠진 항목만 물음 · '대충'(rough y)이면 범위 · 세 항목 다 있으면 총점 */
