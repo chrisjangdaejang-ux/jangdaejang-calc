@@ -67,6 +67,11 @@
       if (rg0 && r && r.pick && !inRg(r.pick)) { const c2 = (r.cands || []).filter(inRg); r = c2.length === 1 ? Object.assign({}, r, { pick: c2[0], cands: [] }) : c2.length ? Object.assign({}, r, { pick: null, cands: c2 }) : null;
         if (!r) { const r2 = await Promise.resolve(E.findDanji(`${a.region} ${a.name}`)).catch(() => null); r = r2 && ((r2.pick && inRg(r2.pick)) || (r2.cands || []).some(inRg)) ? Object.assign({}, r2, { pick: r2.pick && inRg(r2.pick) ? r2.pick : null, cands: (r2.cands || []).filter(inRg) }) : null; } }
       else if (rg0 && r && !r.pick && (r.cands || []).length && !(r.cands || []).some(inRg)) { const r2 = await Promise.resolve(E.findDanji(`${a.region} ${a.name}`)).catch(() => null); r = r2 && ((r2.pick && inRg(r2.pick)) || (r2.cands || []).some(inRg)) ? Object.assign({}, r2, { pick: r2.pick && inRg(r2.pick) ? r2.pick : null, cands: (r2.cands || []).filter(inRg) }) : null; }
+      /* 이름이 다른 단지를 고른 경우(7회차 d13 '상남동 성원' → 같은 동의 '대동'): 이름이 맞지 않으면 그 결과를 버리고 지역 단지 목록에서 이름으로 다시 찾음 — 그래도 없으면 못 찾았다고 */
+      { const MCn = E.M || root.JDJ_MINE || req('./mine-core.js'), nn = x => (MCn && MCn.normName ? MCn.normName(String(x || '')) : String(x || '').replace(/[\s()·\-]/g, '')).toLowerCase(), q1 = nn(String(a.name || '').replace(/아파트$/, ''));
+        const AKC = root.JDJ_ASK_CORE || (typeof require === 'function' ? (() => { try { return require('./ask-core.js'); } catch (e) { return null; } })() : null), AL = (AKC && AKC.ALIAS) || {}, alq = Object.keys(AL).find(k => nn(k) === q1), q2 = alq ? nn(AL[alq]) : '';   // 줄임말(마래푸 → 마포래미안푸르지오)은 그 이름으로 대조
+        const okName = d => { const n1 = nn(d && d.apt); return !q1 || /\d/.test(q1) || n1.indexOf(q1) >= 0 || q1.indexOf(n1) >= 0 || (q2 && (n1.indexOf(q2) >= 0 || q2.indexOf(n1) >= 0)); };
+        if (rg0 && r && r.pick && !okName(r.pick)) r = (r.cands || []).filter(okName).length ? Object.assign({}, r, { pick: null, cands: (r.cands || []).filter(okName) }) : null; }
       /* 그 지역 단지 목록에서 직접 찾기(평가 2회차 d06 '전민동 엑스포'·d08 '아름동 대우푸르지오(10단지)'·d13 '상남동 성원': 흔한 이름이라 전국 검색 후보 6곳에 그 지역 단지가 없어
          동 통계로 대신 답하던 것) — 지역(구·동)의 단지 시세 목록(price/{구})에서 이름이 맞는 단지, 여럿이면 동이 맞는 곳·거래 많은 곳 */
       if (rg0 && (!r || (!r.pick && !(r.cands || []).some(inRg))) && E.loadUnits && E.G && E.G.extract) {
@@ -108,6 +113,7 @@
 
   /* 같은 평형 전세(공개 전월세 자료 rent/{구}.json — 화면 asst-card.js jeonse 와 같은 칸): 최근 전세 중간값·전세가율.
      전세가율은 자료에 엔진이 낸 값(jr: 같은 평형 최근 매매 중간값 ÷ 전세 중간값)이 있으면 그대로, 없으면 같은 3개월 안의 전세 중간값 ÷ 매매 중간값(매매가 최근 3개월 값일 때만) */
+  const RLAST = new Map();   // 구 코드 → 전월세 계약 행 마지막 날(YYYYMMDD) Promise
   async function jeonseOf(d, band, sale, E, pu, punits) {
     if (!E || !(E.loadRentDj || E.loadRent)) return null;
     let R = null; try { R = await (E.loadRentDj ? E.loadRentDj(d.code, d.dong, d.apt) : E.loadRent(d.code)); } catch (e) { R = null; }
@@ -130,6 +136,9 @@
            (지도 담당 12/27 08:20Z 해운대 더샵센텀파크1차 84㎡대: 지도 신규 10건 6억 5,000만 · AI 는 갱신 포함 29건 5억 6,000만 · 창이 하루 밀림 09.25~12.24) */
         const RC = root.JDJ_REP || req('./rep-core.js');
         if (RC && RC.rentRep && RC.window) { let gEnd = /^\d{8}$/.test(String(R.rlast || '')) ? String(R.rlast) : '';   // rlast = 구 전월세 계약 행의 마지막 계약일(자료에 있으면) — 없으면 받은 행 중 가장 늦은 날(meta last 는 행에 없는 계약까지 셈: 해운대 12.24 · 행 12.23)
+          /* 단지 조각 파일(rent/q)이면 조각 안 행의 마지막 날이 구 전체보다 이를 수 있음(7회차 기준일 10턴 — d04-2 '~2026.12.21'·구 전체 12.23): 구 전체 파일의 계약 행 마지막 날을 한 번 셈(구마다 한 번, 기억) */
+          if (!gEnd && Array.isArray(R.q) && E.loadRent) { const c0 = String(d.code || ''); if (!RLAST.has(c0)) RLAST.set(c0, Promise.resolve(E.loadRent(c0)).then(F => { let m = ''; for (const x of (F && F.units) || []) { const L3 = x && Array.isArray(x[10]) ? x[10] : null; if (L3) for (const rr of L3) { const dd = String(rr && rr[0] || ''); if (/^\d{8}$/.test(dd) && dd > m) m = dd; } } return m; }).catch(() => ''));
+            gEnd = await RLAST.get(c0) || ''; }
           if (!gEnd) for (const x of R.units) { const L2 = x && Array.isArray(x[10]) ? x[10] : null; if (L2) for (const r of L2) { const dd = String(r && r[0] || ''); if (/^\d{8}$/.test(dd) && dd > gEnd) gEnd = dd; } }
           const win = RC.window(gEnd || String(end)), rows = L.map(r => ({ date: String(r[0]), dep: +r[3], mon: +r[4] || 0, renew: r[5] === 1 ? '갱신' : r[5] === 0 ? '신규' : '' }));
           const rr = win ? RC.rentRep(rows, win) : null; if (rr) out.rent.rep = { j: rr.j, w: rr.w, to: win.to }; } } }

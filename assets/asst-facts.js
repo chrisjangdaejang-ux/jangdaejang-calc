@@ -104,7 +104,8 @@
       if (u2) { out.push({ t: `${m[1]}위 ${clean(m[2])} 3.3㎡당 가운데값`, v: clean(u2[2]), s: sS, kind: clean(m[2]), basis: '3.3㎡당' }); return; }
       const nm = clean(m[2]);
       if (amt) out.push({ t: `${m[1]}위 ${nm} 거래가`, v: clean(amt), s: dt ? `${dt} 계약` : '', kind: nm, basis: '' });
-      if (unit) out.push({ t: `${m[1]}위 ${nm} ${clean(unit[1].replace(unit[2], ''))}`.replace(/\s+/g, ' '), v: clean(unit[2]), s: dt ? `${dt} 계약` : '', kind: nm, basis: clean(unit[1].replace(unit[2], '')) }); });
+      if (unit) { const par = unit[1], U = [...par.matchAll(/((?:대지지분|대지|연면적|건물|전용)\s*)?3\.3㎡당\s*([\d,억만\s]+원)/g)];   // 괄호 안 단가 여럿(대지·연면적 — 7회차 qb09-2)
+        (U.length ? U : [[null, '', unit[2]]]).forEach(u => { const b = `${clean(u[1] || '')} 3.3㎡당`.trim(); out.push({ t: `${m[1]}위 ${nm} ${b}`.replace(/\s+/g, ' '), v: clean(u[2]), s: dt ? `${dt} 계약` : '', kind: nm, basis: b }); }); } });
     if (+v.total > 0) out.push({ t: '이 기간·범위 전체 거래 수', v: `${v.total}건`, s: clean(S(r.asOf || '')), kind: clean(S(v.head)).slice(0, 40), basis: '' });
     return out;
   };
