@@ -687,6 +687,13 @@
           if (kk) { let r3 = null; try { r3 = await T.run({ id: 'v2vol', tool: 'area_trades', args: Object.assign({ kind: kk, deal: 'sale', region: args.region }, typeof args.dong === 'string' && args.dong ? { dong: args.dong } : {}) }, EV); } catch (e) { r3 = null; }
             const st = r3 && r3.ok && Array.isArray(r3.tradeTables) ? r3.tradeTables.find(g => g && Array.isArray(g.months)) : null, row = st && st.rows && st.rows[0];
             if (row) r.value.recent_n = { line: `${st.cap} — ${row.map(x => String(x).replace(/\n/g, ' ')).join(' · ')}`, asOf: r3.asOf || '', use: '첫 문장에 이 줄의 기간(실제 날짜)·거래 수를 쓰고, 1년 전 비교(now·yago·pct)는 "신고가 끝난 ○월 기준"이라고 이름을 붙여 따로 말하세요(두 숫자를 한 기간처럼 잇지 않기)' }; } }
+        /* 목록의 '가장 ○○'은 화면이 표 전체로 셈(7회차 qa0402-1 — '(1366-4)가 전용면적이 가장 넓다'고 했지만 표에는 1366-2 공동주택 63.6㎡가 더 넓음: 도구 fit 줄은 계약 적은 후보를 빼고 고른 것):
+           후보 목록(items) 결과에 표 전체 기준 가장 넓은·좁은·싼·비싼·월세 낮은·계약 많은 후보를 값 그대로 붙임(계약 1건 후보면 그렇다고). 모든 목록 도구 공통 */
+        if (r && r.ok && r.value && Array.isArray(r.value.items) && r.value.items.length >= 2) { const its = r.value.items.filter(x => x && (x.apt || x.name)), nm = x => `표 ${its.indexOf(x) + 1}번째 ${SAFE(String(x.apt || x.name || '').trim())}`, thin = x => x.thin || (+x.n12 === 1) ? ' — 계약 1건이라 참고용' : '';
+          const ext = (k, low, lab, f) => { const L = its.filter(x => Number.isFinite(+x[k]) && +x[k] > 0); if (L.length < 2) return null; const b = L.reduce((a, x) => (low ? +x[k] < +a[k] : +x[k] > +a[k]) ? x : a), ties = L.filter(x => +x[k] === +b[k]).length; return `${lab}: ${ties > 1 ? `${ties}곳 같음(${L.filter(x => +x[k] === +b[k]).map(nm).join('·')})` : nm(b)} ${f(+b[k])}${ties > 1 ? '' : thin(b)}`; };
+          const wk = v => won0(v), mo = v => `월 ${v.toLocaleString('ko-KR')}만 원`, ar = v => `전용 ${v}㎡`;
+          const xs = [ext('area', 0, '가장 넓은 곳', ar), ext('area', 1, '가장 좁은 곳', ar), its.some(x => +x.rent > 0) ? ext('rent', 1, '월세가 가장 낮은 곳', mo) : null, its.some(x => +x.rent > 0) ? ext('dep', 1, '보증금이 가장 낮은 곳', wk) : ext('price', 1, '금액이 가장 낮은 곳', wk), its.some(x => +x.rent > 0) ? null : ext('price', 0, '금액이 가장 높은 곳', wk), ext('n12', 0, '계약이 가장 많은 곳', v => `${v}건`)].filter(Boolean);
+          if (xs.length) r.value.extremes = { list: xs, use: "'가장 넓은·싼·많은' 같은 비교는 이 값 그대로 쓰세요(표 전체 기준 — fit 줄의 추천 이유와 다를 수 있음). 직접 비교·정렬하지 마세요" }; }
         /* 열린 질문 답 모양(4회차 열린 질문 24턴 대화 품질 통과 0 — 표만 붙이고 후보별 이유·1위 심층·목적별 정리가 빠짐): 순위·후보 결과에 이번 후보 이름을 넣은 답 모양을 붙임.
            모든 유형 공통(일반 AI 답처럼 이유·심층·목적별 — 숫자는 이 결과 값만) */
         if (r && r.ok && r.value && /^(budget_search|nonres_rank|region_rank)$/.test(name) && OPEN_Q.test(String(t || ''))) {
@@ -718,13 +725,6 @@
             const pct = Math.round(+dep.v / +sale.v * 1000) / 10;
             r.value.user_case = { sale: +sale.v, dep: +dep.v, ratio_pct: pct, say: `말씀하신 매매가 ${sale.s} · 전세보증금 ${dep.s} → 전세가율 ${pct}%${pct >= 90 ? ' — 위험 신호(90% 이상)' : pct >= 80 ? ' — 주의(80% 이상)' : ''}`, use: '그 집 전세가율(user_case.say)을 답 첫 문장에 그대로 쓰고, 지역 통계는 비교 기준으로만', safety: x && x.ok ? x.value : undefined };
             if (x) used.push({ tool: 'lease_calc', args: { calc: 'jeonse_safety', dep: +dep.v, kb: +sale.v }, r: x }); } } }
-        /* 목록의 '가장 ○○'은 화면이 표 전체로 셈(7회차 qa0402-1 — '(1366-4)가 전용면적이 가장 넓다'고 했지만 표에는 1366-2 공동주택 63.6㎡가 더 넓음: 도구 fit 줄은 계약 적은 후보를 빼고 고른 것):
-           후보 목록(items) 결과에 표 전체 기준 가장 넓은·좁은·싼·비싼·월세 낮은·계약 많은 후보를 값 그대로 붙임(계약 1건 후보면 그렇다고). 모든 목록 도구 공통 */
-        if (r && r.ok && r.value && Array.isArray(r.value.items) && r.value.items.length >= 2) { const its = r.value.items.filter(x => x && (x.apt || x.name)), nm = x => `표 ${its.indexOf(x) + 1}번째 ${SAFE(String(x.apt || x.name || '').trim())}`, thin = x => x.thin || (+x.n12 === 1) ? ' — 계약 1건이라 참고용' : '';
-          const ext = (k, low, lab, f) => { const L = its.filter(x => Number.isFinite(+x[k]) && +x[k] > 0); if (L.length < 2) return null; const b = L.reduce((a, x) => (low ? +x[k] < +a[k] : +x[k] > +a[k]) ? x : a), ties = L.filter(x => +x[k] === +b[k]).length; return `${lab}: ${ties > 1 ? `${ties}곳 같음(${L.filter(x => +x[k] === +b[k]).map(nm).join('·')})` : nm(b)} ${f(+b[k])}${ties > 1 ? '' : thin(b)}`; };
-          const wk = v => won0(v), mo = v => `월 ${v.toLocaleString('ko-KR')}만 원`, ar = v => `전용 ${v}㎡`;
-          const xs = [ext('area', 0, '가장 넓은 곳', ar), ext('area', 1, '가장 좁은 곳', ar), its.some(x => +x.rent > 0) ? ext('rent', 1, '월세가 가장 낮은 곳', mo) : null, its.some(x => +x.rent > 0) ? ext('dep', 1, '보증금이 가장 낮은 곳', wk) : ext('price', 1, '금액이 가장 낮은 곳', wk), its.some(x => +x.rent > 0) ? null : ext('price', 0, '금액이 가장 높은 곳', wk), ext('n12', 0, '계약이 가장 많은 곳', v => `${v}건`)].filter(Boolean);
-          if (xs.length) r.value.extremes = { list: xs, use: "'가장 넓은·싼·많은' 같은 비교는 이 값 그대로 쓰세요(표 전체 기준 — fit 줄의 추천 이유와 다를 수 있음). 직접 비교·정렬하지 마세요" }; }
         used.push({ tool: name, args, r }); return r;
       };
       /* 같은 턴 같은 호출은 한 번만(대표 12/27 개발 순서 1 · P0 qa1007·x06 — AI 가 같은 도구를 같은 인자로 2~3번 불러 왕복·비용만 늘던 것): 도구 이름 + 인자(키 순서 무관)가 같으면

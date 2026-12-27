@@ -67,6 +67,11 @@ async function go(q, info, rounds, res, final) { const seen = [], bodies = []; l
     const g1 = LLM.numGuard('국토교통부 실거래 2023.12.24~2026.12.23에 21건이고 2026.07.12 계약은 2억 7,600만 원이에요.', [src], []);
     const g2 = LLM.numGuard('국토교통부 실거래 2026.11.30 계약 21건이에요.', [src], []);
     t(!g1.dropped.length && g2.dropped.length === 1, '숫자 검사: 기간 날짜 짝 근거 인정 · 없는 날짜는 뺌', [g1.dropped, g2.dropped]); }
+  /* 7회차 qa0402-1: '가장 넓은' 비교는 화면이 표 전체로(fit 줄은 계약 적은 후보를 빼고 고른 것 — '(1366-4)가 가장 넓다'는 틀림, 1366-2 공동주택 63.6㎡) */
+  { const IT = [['(1366-4)', 47.9, 500, 43, 2, false], ['(1347-7)', 25.5, 300, 38, 16, false], ['대연빌딩', 25.4, 200, 35, 2, false], ['용봉동 1366-2 공동주택', 63.6, 500, 65, 1, true]].map(([name, area, dep, rent, n12, thin]) => ({ gu: '북구', dong: '용봉동', name, kind: '오피스텔', area, dep, price: dep, rent, n12, thin }));
+    const x = await go('광주광역시 북구 용봉동 오피스텔 보증금 2천 이하 월세 65 이하', {}, [[['budget_search', { kind: 'offi', deal: 'wolse', region: '광주광역시 북구', dong: '용봉동', dep_max: 2000, rent_max: 65 }]]], () => ({ ok: true, value: { head: '용봉동 오피스텔 월세', rows: ['1. (1366-4)'], fit: ['1. (1366-4) — 이런 경우에 적합: 조금이라도 넓은 집이 필요할 때'], items: IT, total: 4 } }));
+    const o = x.outs.find(z => z.value && z.value.extremes), L = o ? o.value.extremes.list : [];
+    t(L.some(l => /^가장 넓은 곳: 표 4번째 용봉동 ○ 공동주택 전용 63\.6㎡ — 계약 1건이라 참고용$/.test(l)) && L.some(l => /^월세가 가장 낮은 곳: 표 3번째 대연빌딩 월 35만 원$/.test(l)) && L.some(l => /^계약이 가장 많은 곳: 표 2번째 \(○\) 16건$/.test(l)), "목록 '가장 ○○' = 표 전체 기준(가장 넓은 63.6㎡·월세 최저 35만·계약 최다 16건)", L); }
   /* 바로가기: 보증보험·깡통 이어 묻기는 전월세 주제 + 전세 안전 점검(x06 2턴) */
   { const AV = require('../assets/asst-view.js'), sc = AV.shortcuts([{ tool: 'lease_calc', args: { calc: 'jeonse_safety', region: '미추홀구' }, r: { ok: true } }], '보증보험 들 수 있어?', { G, sggList, sidoList: IX.sido });
     t(sc.some(l => l.href === 'jeonse/safety/') && sc.some(l => /^jeonse\/\?/.test(l.href)), "'보증보험 들 수 있어?' → 전세 안전 점검·전월세 시세 바로가기", sc); }
@@ -86,11 +91,6 @@ async function go(q, info, rounds, res, final) { const seen = [], bodies = []; l
     t(!x.outs.some(z => z.value && z.value.recent_n), '기간을 말했으면 붙이지 않음', x.outs); }
   { const x = await go('대구 수성구 아파트 거래량 요즘 어때?', {}, [[['trade_volume', { kind: 'apt', region: '대구 수성구', months: 1 }]]], () => ({ ok: true, value: { now: 881 } }));
     const c0 = x.seen.find(s0 => s0[0] === 'trade_volume'); t(c0 && c0[1].months == null, "거래량: 기간을 말하지 않으면 AI 의 months 를 빼서 기본(신고 끝난 최근 3개월)으로(s020)", x.seen); }
-  /* 7회차 qa0402-1: '가장 넓은' 비교는 화면이 표 전체로(fit 줄은 계약 적은 후보를 빼고 고른 것 — '(1366-4)가 가장 넓다'는 틀림, 1366-2 공동주택 63.6㎡) */
-  { const IT = [['(1366-4)', 47.9, 500, 43, 2, false], ['(1347-7)', 25.5, 300, 38, 16, false], ['대연빌딩', 25.4, 200, 35, 2, false], ['용봉동 1366-2 공동주택', 63.6, 500, 65, 1, true]].map(([name, area, dep, rent, n12, thin]) => ({ gu: '북구', dong: '용봉동', name, kind: '오피스텔', area, dep, price: dep, rent, n12, thin }));
-    const x = await go('광주광역시 북구 용봉동 오피스텔 보증금 2천 이하 월세 65 이하', {}, [[['budget_search', { kind: 'offi', deal: 'wolse', region: '광주광역시 북구', dong: '용봉동', dep_max: 2000, rent_max: 65 }]]], () => ({ ok: true, value: { head: '용봉동 오피스텔 월세', rows: ['1. (1366-4)'], fit: ['1. (1366-4) — 이런 경우에 적합: 조금이라도 넓은 집이 필요할 때'], items: IT, total: 4 } }));
-    const o = x.outs.find(z => z.value && z.value.extremes), L = o ? o.value.extremes.list : [];
-    t(L.some(l => /^가장 넓은 곳: 표 4번째 용봉동 ○ 공동주택 전용 63\.6㎡ — 계약 1건이라 참고용$/.test(l)) && L.some(l => /^월세가 가장 낮은 곳: 표 3번째 대연빌딩 월 35만 원$/.test(l)) && L.some(l => /^계약이 가장 많은 곳: 표 2번째 \(○\) 16건$/.test(l)), "목록 '가장 ○○' = 표 전체 기준(가장 넓은 63.6㎡·월세 최저 35만·계약 최다 16건)", L); }
   /* 열린 질문 답 모양 — 이번 후보 이름·후보별 이유·1위 심층·목적별(상가·건물은 임대수익·시세차익) */
   { const x = await go('삼억으로 부산 해운대구 상가 투자하면 괜찮을까?', {}, [[['nonres_rank', { kind: 'shop', region: '부산 해운대구', price_max: 30000 }]]], c => c.tool === 'area_trades' ? { ok: false, why: 'nomatch' } : { ok: true, value: { head: '후보', rows: ['1. 해운대구 우동 — 2억 9,000만 원', '2. 해운대구 중동 — 2억 8,000만 원', '3. 해운대구 좌동 — 2억 5,000만 원'], total: 30 } });
     const o = x.outs.find(z => z.value && z.value.answer_plan); t(o && /'해운대구 우동'·'해운대구 중동'·'해운대구 좌동'/.test(o.value.answer_plan) && /1위 자세히/.test(o.value.answer_plan) && /임대수익이 목적이라면/.test(o.value.answer_plan), '열린 질문: 답 모양(후보 이름·1위 심층·목적별)', o && o.value.answer_plan);
