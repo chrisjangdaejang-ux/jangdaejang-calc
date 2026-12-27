@@ -123,6 +123,7 @@ async function main() {
   const o = args(process.argv.slice(2)), TOKEN = String(process.env.AI_TEST_TOKEN || '').trim();
   const out = path.resolve(o.out || 'out'), site = path.resolve(o.site || '.'), budget = Math.max(0, +o.budget || 3000);
   fs.mkdirSync(out, { recursive: true });
+  require('./pii-mask.js').install({ out, raw: o.raw || path.join(out, '..', 'ai-live-raw') });   // 12/27: out·로그·작업 요약은 지번·전화·이메일 가림, 원문은 out 밖(올리지 않음)
   const today = kst().slice(0, 10), meta = { at: kst().slice(0, 16).replace('T', ' ') + ' KST', run: process.env.GITHUB_RUN_ID ? `Actions ${process.env.GITHUB_RUN_ID}` : 'local', ref: o.ref || process.env.TEST_REF || 'main', set: o.set || 'assistant/llm-sample.json' };
   let regRowsOut = [], reportOut = null;   // 회귀 재생 행 · 이번 실행 보고(report.js build)
   const fin = (sum, rows, extra) => {

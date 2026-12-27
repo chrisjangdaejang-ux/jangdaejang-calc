@@ -42,6 +42,7 @@ async function main() {
   const o = args(process.argv.slice(2)), TOKEN = String(process.env.AI_TEST_TOKEN || '').trim(), n = Math.max(1, Math.min(50, +o.n || 20)), out = path.resolve(o.out || 'out');
   if (TOKEN.length < 24) { console.log('AI_TEST_TOKEN 이 없어요'); process.exitCode = 2; return; }
   fs.mkdirSync(out, { recursive: true });
+  require('./pii-mask.js').install({ out, raw: path.join(out, '..', 'ai-live-raw') });   // 12/27 공개 가지·로그에 실지번 안 남게
   const res = {};
   /* 1) 하나씩(평소 속도) 5개 → 2) n개 동시 — 두 서버 번갈아(같은 시간대 조건) */
   for (const [name, fn, url] of [['gas', gas, gasUrl()], ['worker', wk, o.wk || wkUrl()]]) {
