@@ -983,8 +983,8 @@
   const stepRows = (S, fmt) => (S || []).map(x => ({ label: x.k, value: typeof x.v === 'number' ? (x.op === '−' && x.v ? '−' : x.op === '+' && x.v ? '+' : '') + (fmt || fw)(x.v) : String(x.v), note: [x.f, x.law].filter(Boolean).join(' · ') }));
 
   /** 계산 기준 한 줄(AI 계산표·화면 공용): 현행 법령 확인일 + 공포된 개정 세법(법률 번호·공포일·시행일) + 확인일 */
-  function lawAsOf() {
-    return '세법 기준: ' + koD0(AS_OF) + ' 시행 법령 + ' + (REFORM.promulgated ? koD0(REFORM.promulgatedOn) + ' 공포 개정 세법(' + REFORM.lawNo + ' — 2027년 1월 1일부터 차례로 시행)' : PASSED_PH + ' 개정안') + ' · 국가법령정보센터 ' + koD0(REFORM.checked) + ' 확인';
+  function lawAsOf() {   // '세법 기준일' 표지는 그대로(다른 화면·시험이 이 말로 찾음). 시행 연도는 넣지 않음 — 답에 없는 연도로 보일 수 있어 시행일은 계산 가정 줄이 연도별로 말함
+    return '세법 기준일 ' + koD0(AS_OF) + '(시행 중인 법령)' + (REFORM.promulgated ? ' · ' + koD0(REFORM.promulgatedOn) + ' 공포 개정 세법 반영(' + REFORM.lawNo + ')' : ' · ' + PASSED_PH + ' 개정안 반영') + ' · 국가법령정보센터 ' + koD0(REFORM.checked) + ' 확인';
   }
   const API = { lawAsOf, calcCGT, timeline, lawAdvice, reformLine, rulesAt, CGT_RULES, RULE_STATUS, REFORM, compareOrders, acqTax, buyerAcqTax, basicTax, tempTwoDeadline, fullYears, fullMonths, addMonths, addYears, addDays, todayStr, permutations, combineYear,
     propertyTax, fireTax, compTax, CPT_RULES, acqTaxKind, acqTaxHouseAt, cgtNonHouse, propTaxNonHouse, compTaxLand, HOUSE_KINDS, OTHER_KINDS, kindName, isHouseKind, giftTax, giftDebtGain, giftAcqTax, AS_OF, LAW, SCOPE, cgtSteps, cgtNonHouseSteps, acqSteps, propSteps, cptSteps, giftSteps, stepRows,

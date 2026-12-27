@@ -66,6 +66,6 @@ const run = async (tool, args) => { const c = { id: 'x', tool, args }, ck = AT.c
   check('M: 1채 + 1번 집에 산다 → 실거주(공제 14억)', r.ok && r.value.ded === 140000, r.value && r.value.ded);
   r = await run('comp_tax', { prices: '50000,100000', year: 2027, resid_idx: 2 });
   check('G 회귀: 2,570,254원', r.ok && r.value.total_won === 2570254);
-  check('세법 기준 표시: 12/22 공포 법률 번호·시행일', /2026년 12월 22일 공포/.test(r.asOf) && /제22153호/.test(r.asOf) && /2027년 1월 1일부터 차례로 시행/.test(r.asOf) && /2026년 12월 27일 확인/.test(r.asOf), r.asOf);
+  check('세법 기준 표시: 12/22 공포 법률 번호·확인일(\'세법 기준일\' 표지 유지)', /2026년 12월 22일 공포/.test(r.asOf) && /제22153호/.test(r.asOf) && /^세법 기준일 2026년 11월 21일/.test(r.asOf) && !/2027/.test(r.asOf) && /2026년 12월 27일 확인/.test(r.asOf), r.asOf);
   console.log(`tax-tool-742-test: ${pass} 통과, ${fail} 실패`); process.exitCode = fail ? 1 : 0;
 })();
