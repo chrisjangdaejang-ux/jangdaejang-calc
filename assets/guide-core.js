@@ -712,7 +712,7 @@
     for (const c of Object.keys((IX && IX.sgg) || {})) {
       const g = IX.sgg[c]; if (st.sido && g.sido !== st.sido) continue; if (st.gus && st.gus.length && st.gus.indexOf(g.name) < 0) continue;
       const ppy = Array.isArray(g.s) && g.s.length ? g.s[g.s.length - 1] : 0; if (!(ppy > 0)) continue;
-      out.push({ code: c, name: g.name, price: Math.round(ppy * area / 3.305785 / 100) * 100, ppy });
+      out.push({ code: c, name: g.name, price: Math.round(ppy * area / 3.3058 / 100) * 100, ppy });   // 엔진 평당가 → 금액은 엔진과 같은 3.3058(왕복이 원래 금액과 같게)
     }
     return out.sort((a, b) => b.price - a.price);
   }
@@ -2163,7 +2163,7 @@
      1) 문장·기억 값만으로 정확히 계산되면 그 카드(exact)
      2) 값이 모자라면 공개 자료·법령으로 먼저 보여 줄 수 있는 카드(ex: '예시' 또는 '일부' 표시) + 더 필요한 칸(need)
      예시 값은 공개 실거래(구 아파트 3.3㎡당 가격 중간값)·법령 숫자에서만 만들고, 무엇을 가정했는지 ex 글자에 적어요. */
-  const PY_M2 = 3.305785;
+  const PY_M2 = 3.3058;   // 엔진 구 평당가 → 84㎡ 금액(엔진과 같은 값으로 되돌림)
   /** 구 아파트 전용 84㎡ 예시 가격(만원): index.json 구 평당가(3.3㎡, 최근 실거래 중간값) × 84 ÷ 3.3058 */
   function regionExample(E, rg) {
     const g = rg && E.IX && E.IX.sgg && E.IX.sgg[rg.code]; if (!g || !Array.isArray(g.s) || !g.s.length) return null;

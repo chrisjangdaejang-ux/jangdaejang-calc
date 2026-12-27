@@ -1,0 +1,54 @@
+/* 실제 AI 시험 결과를 공개 가지(ai-live-results)·Actions 산출물·실행 기록(로그)에 남기기 전에 실제 지번·호수·전화·이메일·사업자 정보를 가림
+   (공통 규칙: 실지번·개인정보 커밋 금지 · 12/27 점검: 가지 runs/ 82개 파일에 '○○동 ###-##' 실지번 531곳).
+   규칙은 tools/v2eval/mask.py(전국 평가 보고서용)와 같음 — 금액·날짜·건수·층·㎡·호선은 가리지 않음, 시험 대화 번호(s001-1·qa0408-1)도 그대로.
+   install({ out, raw }) : out 폴더 안에 쓰는 파일과 console.log·GITHUB_STEP_SUMMARY 를 가려서 쓰고, 원문은 raw 폴더(out 밖 — 워크플로가 올리지도 복사하지도 않음)에만 둠. */
+const fs = require('fs'), path = require('path');
+const DATE = /\d{4}-\d{2}-\d{2}/g;
+function mask(t) {
+  if (typeof t !== 'string' || !t) return t;
+  const keep = [];
+  const hold = m => { keep.push(m); return `\u0000${keep.length - 1}\u0000`; };
+  t = t.replace(DATE, hold);
+  t = t.replace(/[^\n|]*(사업자\s*등록|사업자번호|통신판매업|대표자\s*[:：]|대표\s*[:：])[^\n|]*/g, '○');                       // 사업자 정보 줄
+  t = t.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '○@○');                                                                           // 이메일
+  t = t.replace(/(?<!\d)0\d{1,2}\s*-\s*\d{3,4}\s*-\s*\d{4}(?!\d)/g, '○');                                                       // 전화번호
+  t = t.replace(/(?<![\d.,A-Za-z])(산\s*)?\d{1,5}\s*-\s*\d{1,5}(?:,\d{1,3}(?!\d))*(?![\d.,]*\d)(?!\s*(건|곳|층|억|만|천|원|%|년|개|명|세대|위|배|분|평|호선|㎡|m²|세|살|km|m\b))(\s*번지)?/g, '○');   // 1126-45 · 산 12-3 · 434-2,3
+  t = t.replace(/\d{1,5}\s*번지/g, '○번지');
+  t = t.replace(/([가-힣]{1,6}(?:\d가|동|가|리|로|길))\s+\d{1,5}(?![\d,.]*\d)(?=\s*[·,)\]\n|›]|\s*$|\s+[가-힣])(?!\s*(건|곳|층|호|㎡|평|년|개|명|세대|%|원|만|억|분|m|위))/g, '$1 ○');   // 흥인동 156
+  t = t.replace(/\d{1,4}\s*동\s*\d{1,4}\s*호|\d{3,4}\s*호(?!선)/g, '○호');                                                      // 101동 1203호
+  return t.replace(/\u0000(\d+)\u0000/g, (_, i) => keep[+i]);
+}
+/* JSON 글: 한글이 든 문자열 값만 가림(열쇠·코드 값 '11-110' 같은 구조 값은 그대로 — 다음 실행이 이어받는 기록부가 깨지지 않게) */
+function maskValue(v) {
+  if (typeof v === 'string') return /[가-힣]/.test(v) ? mask(v) : v;
+  if (Array.isArray(v)) return v.map(maskValue);
+  if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) o[k] = maskValue(v[k]); return o; }
+  return v;
+}
+function maskFileText(name, s) {
+  if (/\.json$/i.test(name)) { try { const j = JSON.parse(s), ind = /^\{\n( +)/.exec(s); return JSON.stringify(maskValue(j), null, ind ? ind[1].length : (/\n/.test(s) ? 1 : 0)); } catch (e) { /* JSON 아니면 글로 */ } }
+  return mask(s);
+}
+function install(o) {
+  const out = path.resolve(o.out), raw = path.resolve(o.raw || path.join(out, '..', 'ai-live-raw'));
+  if (raw === out || raw.startsWith(out + path.sep)) throw new Error('원문 폴더는 out 밖이어야 해요');
+  if (fs.__piiMask) return { out, raw };
+  const W = fs.writeFileSync, A = fs.appendFileSync, inOut = f => { const p = path.resolve(String(f)); return p === out || p.startsWith(out + path.sep); };
+  const summ = () => process.env.GITHUB_STEP_SUMMARY ? path.resolve(process.env.GITHUB_STEP_SUMMARY) : '';
+  const keepRaw = (f, d, fn) => { try { const p = path.join(raw, path.relative(out, path.resolve(String(f)))); fs.mkdirSync(path.dirname(p), { recursive: true }); fn(p, d); } catch (e) { /* 원문 보관 실패는 시험을 멈추지 않음 */ } };
+  fs.writeFileSync = function (f, d, ...r) {
+    if ((typeof f === 'string' || f instanceof URL) && inOut(f) && (typeof d === 'string' || Buffer.isBuffer(d)) && /\.(json|md|txt|csv|log)$/i.test(String(f))) {
+      const s = String(d); keepRaw(f, s, W); return W.call(fs, f, maskFileText(String(f), s), ...r); }
+    return W.call(fs, f, d, ...r);
+  };
+  fs.appendFileSync = function (f, d, ...r) {
+    if ((typeof f === 'string') && (inOut(f) || (summ() && path.resolve(f) === summ())) && (typeof d === 'string' || Buffer.isBuffer(d))) {
+      if (inOut(f)) keepRaw(f, String(d), A); return A.call(fs, f, mask(String(d)), ...r); }
+    return A.call(fs, f, d, ...r);
+  };
+  const L = console.log.bind(console);
+  console.log = (...a) => L(...a.map(x => typeof x === 'string' ? mask(x) : x));   // 공개 저장소 실행 기록(로그)도 누구나 읽음
+  fs.__piiMask = 1;
+  return { out, raw };
+}
+module.exports = { mask, maskValue, maskFileText, install };

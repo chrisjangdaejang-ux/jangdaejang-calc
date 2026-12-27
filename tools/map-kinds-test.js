@@ -204,6 +204,13 @@ has('단독·다가구 전월세는 동 요약 면적대별 월별 값으로 대
 
 { const K2 = require('../assets/map-kinds.js');
   check('단독 매매 대표값: 3개월 5건이면 3개월, 아니면 1년(3건), 둘 다 없으면 3년(흐름 참고)', (K2.houseSale({ q: [[20, 50000, 0], [6, 52000, 0]], e: { p36: 40000 } }) || {}).m === 3 && (K2.houseSale({ q: [[20, 50000, 0], [4, 52000, 0]], e: { p36: 40000 } }) || {}).v === 50000 && (K2.houseSale({ q: [[2, 50000, 0], [1, 52000, 0]], e: { p36: 40000, n36: 9 } }) || {}).ref === true && K2.houseSale({}) === null, true); }
+{ const K3 = require('../assets/map-kinds.js');
+  check('오래된 전월세 말풍선 날짜: 평형 마지막 계약일이 시세 달 3개월 안이면 실제 날짜, 아니면 빈칸(달 표기로)', [K3.oldD('202606', 20260415), K3.oldD('202606', 20260630), K3.oldD('202606', 20260228), K3.oldD('202606', 0)], ['26.04.15', '26.06.30', '', '']);
+  const it = { kind: 'o', sale: null, rent: [{ band: '40㎡ 이하', area: 30, nj: 3, nw: 0, j: null, jOld: { v: 20000, at: '202606' }, wd: null, wr: null, wOld: null, lastJ: 20260512, lastW: 0 }] };
+  check('오피스텔 오래된 전세 말풍선 = 실제 마지막 계약일', K3.valueOf(it, 'j').at, '26.05.12');
+  const mp3 = require('fs').readFileSync(require('path').join(__dirname, '../map/index.html'), 'utf8');
+  check('카드: 오래된 전월세 참고 = 실제 날짜 범위 + 가장 최근 계약', [/ym3Span\(r\.jOld\.at, lastJ\)/.test(mp3), /ym3Span\(r\.wOld\.at, lastW\)/.test(mp3), /가장 최근 계약 \$\{esc\(ymdK\(lastJ\)\)\}/.test(mp3)], [true, true, true]);
+}
 const bad = rows.filter(r => !r.ok);
 for (const r of rows) console.log((r.ok ? '통과 ' : '실패 ') + r.name + (r.ok ? '' : ` — 받은 값 ${JSON.stringify(r.got)}, 기대 ${JSON.stringify(r.want)}`));
 console.log(`\n${rows.length - bad.length}/${rows.length} 통과`);
