@@ -106,12 +106,15 @@
     const mm = rows.filter(r => r.m30 && r.m30.n > 0 && r.m30.chg != null);
     const mN = sum(mm.map(r => r.m30.n)), mChg = mN ? Math.round(mm.reduce((x, r) => x + r.m30.chg * r.m30.n, 0) / mN * 10) / 10 : null, mUp = sum(mm.map(r => r.m30.up));
     const dir = v => v == null ? '' : v <= -3 ? '뚜렷하게 내림' : v < -0.5 ? '조금 내림' : v <= 0.5 ? '거의 그대로' : v < 3 ? '조금 오름' : '뚜렷하게 오름';
+    /* 기간은 실제 날짜로(7회차 c0-1 '노원구 아파트 시세' — 답에 '최근 30일'·'2026년 9~11월'만 있고 기준 날짜가 없음) */
+    const d10 = v => String(v || '').replace(/-/g, '.'), f30 = mm.map(r => r.m30.from).filter(Boolean).sort()[0], t30 = mm.map(r => r.m30.to).filter(Boolean).sort().pop(), sp30 = f30 && t30 ? `(${d10(f30)}~${d10(t30)} 계약)` : '';
+    const ymEnd = v => { const y = +String(v).slice(0, 4), m = +String(v).slice(4, 6); return /^\d{6}$/.test(String(v)) ? `${y}.${String(m).padStart(2, '0')}.${new Date(Date.UTC(y, m, 0)).getUTCDate()}` : ym(v); }, ymSt = v => /^\d{6}$/.test(String(v)) ? `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}.01` : ym(v);
     const head = mN >= 10
-      ? `${rg.label} 아파트: 최근 30일 같은 단지·같은 평형 거래 ${mN}건이 직전 3개월 중간값보다 ${sgn(mChg)}(중간값) — ${dir(mChg)}. ${mUp}건은 올랐어요.`
-      : `${rg.label} 아파트: 최근 30일 같은 단지·같은 평형 거래가 ${mN}건이라 흐름을 단정하기엔 적어요.`;
+      ? `${rg.label} 아파트: 최근 30일${sp30} 같은 단지·같은 평형 거래 ${mN}건이 직전 3개월 중간값보다 ${sgn(mChg)}(중간값) — ${dir(mChg)}. ${mUp}건은 올랐어요.`
+      : `${rg.label} 아파트: 최근 30일${sp30} 같은 단지·같은 평형 거래가 ${mN}건이라 흐름을 단정하기엔 적어요.`;
     const lines = [head,
-      `3.3㎡당 거래가 중간값(${ym(all.from3)}~${ym(all.to)}): 1년 전 같은 3개월보다 ${sgn(all.yoy)} · ${all.fromPeak != null && all.fromPeak >= -0.5 ? '지금이 3년 안 가장 높은 수준' : `3년 안 가장 높던 3개월(~${ym(all.peakAt)})보다 ${sgn(all.fromPeak)}`} · 지금 ${eok(all.now)}/3.3㎡`,
-      `거래량(같은 3개월): 1년 전보다 ${sgn(all.volChg)}(${all.volY}건 → ${all.vol3}건)`];
+      `3.3㎡당 거래가 중간값(${ymSt(all.from3)}~${ymEnd(all.to)} 계약): 1년 전 같은 3개월보다 ${sgn(all.yoy)} · ${all.fromPeak != null && all.fromPeak >= -0.5 ? '지금이 3년 안 가장 높은 수준' : `3년 안 가장 높던 3개월(~${ym(all.peakAt)})보다 ${sgn(all.fromPeak)}`} · 지금 ${eok(all.now)}/3.3㎡`,
+      `거래량(같은 3개월 ${ymSt(all.from3)}~${ymEnd(all.to)} 계약): 1년 전보다 ${sgn(all.volChg)}(${all.volY}건 → ${all.vol3}건)`];
     const show = rows.length > 6 ? rows.filter(r => r.m30 && r.m30.n >= 10 && r.m30.chg != null).sort((x, y) => x.m30.chg - y.m30.chg).filter((r, i, A) => i < 3 || i >= A.length - 3) : rows;
     if (rows.length > 6) lines.push(`구별(최근 30일 같은 집 비교 — 가장 내린 3곳·가장 오른 3곳, 거래 10건 이상)`);
     if (rows.length > 1) show.forEach(r => lines.push(`- ${r.name}: 최근 30일 같은 집 비교 ${r.m30 ? `${sgn(r.m30.chg)}(${r.m30.n}건)` : '자료 없음'} · 1년 전보다 ${sgn(r.yoy)} · ${r.fromPeak != null && r.fromPeak >= -0.5 ? '3년 최고 수준' : '최고 대비 ' + sgn(r.fromPeak)}`));
