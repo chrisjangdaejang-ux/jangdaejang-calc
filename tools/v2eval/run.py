@@ -48,8 +48,9 @@ async def one(b, c, out, sem):
       async def _loc(route):
         u=route.request.url.split('?')[0]; rel=u.split('/jangdaejang-calc/',1)[-1]; fp=os.path.join(LOCAL,rel)
         if rel.startswith('assets/') and rel.endswith('.js') and os.path.isfile(fp): await route.fulfill(path=fp, content_type='application/javascript; charset=utf-8', headers={'cache-control':'no-store'})
+        elif rel.rstrip('/') in ('assistant','assistant/index.html') and os.path.isfile(os.path.join(LOCAL,'assistant','index.html')): await route.fulfill(path=os.path.join(LOCAL,'assistant','index.html'), content_type='text/html; charset=utf-8', headers={'cache-control':'no-store'})
         else: await route.continue_()
-      await ctx.route('**/jangdaejang-calc/assets/**', _loc)
+      await ctx.route('**/jangdaejang-calc/assets/**', _loc); await ctx.route('**/jangdaejang-calc/assistant/**', _loc)
     pg=await ctx.new_page(); errs=[]; reqs=[]; resps=[]
     pg.on('pageerror', lambda e: errs.append(str(e)[:150]))
     def onreq(r):

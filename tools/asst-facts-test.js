@@ -1,0 +1,54 @@
+/* 사실표(숫자 묶기 — 메인 12/27): 도구 결과 → 사실 묶음 · AI 의 {{F번호}} 를 화면이 묶음 값으로 채움 · 못 찾은 자리표시 문장은 뺌 · 쓰는 중에는 '…' */
+const AF = require('../assets/asst-facts.js'), LLM = require('../assets/llm-gateway.js'), V2 = require('../assets/assistant-v2.js'), AT = require('../assets/assistant-tools.js'), G = require('../assets/guide-core.js');
+let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console.log('FAIL', m, x === undefined ? '' : JSON.stringify(x).slice(0, 600)); } };
+const AREA = { ok: true, value: { head: '서구 · 빌라 기간별', rows: ['r'] }, tradeTables: [{ cap: '서구 · 빌라(연립·다세대) 기간별 거래 수·중간값', months: [3, 12], head: ['기간(계약일)', '거래 수', '거래가 중간값', '전용면적 3.3㎡당 중간값'],
+  rows: [['최근 3개월\n2026.08.24~11.23', '10건\n직거래 3건 포함', '7,500만 원\n10건 기준', '832만 원'], ['최근 1년\n2025.11.24~2026.11.23', '40건', '1억 1,000만 원\n40건 기준', '860만 원']] }] };
+(async () => {
+  /* ① 묶음 모양 */
+  const fs = AF.factsOf('area_trades', AREA);
+  const f0 = fs.find(f => /최근 3개월 거래가 가운데값/.test(f.t));
+  t(f0 && f0.v === '7,500만 원' && f0.s === '2026.08.24~2026.11.23 계약 · 10건', '기간 줄 → 묶음(값·실제 날짜·건수)', fs);
+  const fu = fs.find(f => /최근 3개월 전용면적 3\.3㎡당 가운데값/.test(f.t));
+  t(fu && fu.v === '832만 원' && fu.basis === '전용면적 3.3㎡당', '3.3㎡당 묶음 · 면적 기준(basis)', fs);
+  t(fs.some(f => f.t === '최근 1년 거래 수' && f.v === '40건'), '거래 수 묶음');
+  const C = AF.factsOf('comm_price', { ok: true, value: { place: '세종시', kind_t: '구분상가', unit_basis: '전용', periods: { m3: { from: '20260916', to: '20261215', n: 56, unit_med: 1537, total_med: 32000, total_n: 56 } } } });
+  t(C[0] && C[0].t === '최근 3개월 전용 3.3㎡당 가운데값' && C[0].v === '1,537만 원' && C[0].s === '2026.09.16~2026.12.15 계약 · 56건', 'comm_price 묶음', C);
+  const M = AF.factsOf('market_lookup', { ok: true, value: { head: '강남구 아파트 전세', nums: [{ k: '전세 중간값(신규 계약)', v: '9억 4,500만 원', s: '2026.09.24~12.23 신규 계약 1,200건' }, { k: '안내', v: '없음' }] } });
+  t(M.length === 1 && M[0].v === '9억 4,500만 원', 'market_lookup nums 묶음(숫자 없는 칸 제외)', M);
+  /* ② 채우기 */
+  const F = [{ id: 'F1', t: 'x', v: '7,500만 원', s: '2026.08.24~2026.11.23 계약 · 10건' }];
+  let r = AF.fill('광주 서구 빌라는 {{F1}}이에요. 값만 {{F1.v}}. 없는 {{F9}} 문장이에요. 끝이에요.', F);
+  t(r.text === '광주 서구 빌라는 7,500만 원(2026.08.24~2026.11.23 계약 · 10건)이에요. 값만 7,500만 원. 끝이에요.' && r.n === 2 && r.bad.length === 1, '채우기 · 못 찾은 자리표시 문장은 뺌', r);
+  t(LLM.liveText('강남은 {{F3}}이에요. 다음 {{F4', ['x']) === '강남은 …이에요. 다음 …', "쓰는 중에는 '…'");
+  /* ③ 게이트웨이: 도구 결과에 facts 를 붙여 AI 에 보내고, 최종 답의 자리표시를 채움 */
+  let sent = null; let k = 0;
+  const gw = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => { if (b.action === 'llmStatus') return { ok: true, live: true };
+    if (k++ === 0) return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'tool', items: [{ role: 'user', content: 'u' }], calls: [{ call_id: 'c1', name: 'area_trades', arguments: JSON.stringify({ kind: 'villa', region: '광주 서구' }) }] };
+    sent = (b.items || []).filter(i => i.type === 'function_call_output').map(i => JSON.parse(i.output))[0];
+    return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: '국토교통부 실거래 기준 광주 서구 빌라 매매 가운데값은 {{F1}}이에요.' }; } });
+  const TL = { NAMES: Object.keys(AT.TOOLS), TOOLS: AT.TOOLS, run: async () => AREA };
+  const H = V2.create({ gw, E: { G }, TL }), out = await H.handle('광주 서구 빌라 시세 어때?', null, { turns: [] });
+  t(sent && Array.isArray(sent.facts) && sent.facts[0].id === 'F1' && /자리표시/.test(sent.facts_use || ''), 'AI 에 보내는 도구 결과 맨 앞에 facts·사용법', sent && Object.keys(sent));
+  const body = out && out.msgs && out.msgs[0].hy.t;
+  t(/7,500만 원\(2026\.08\.24~2026\.11\.23 계약 · 10건\)이에요/.test(body || '') && !/\{\{/.test(body || ''), '최종 답: 자리표시가 묶음 값으로 채워지고 숫자 검사도 통과', body);
+  /* ④ facts 에 없는 번호 → 한 번 다시 쓰게(fix) — 다시 쓴 답을 보여 줌 */
+  { let n = 0, fixSeen = null;
+    const gw2 = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => { if (b.action === 'llmStatus') return { ok: true, live: true };
+      n++; if (b.fix) fixSeen = b.fix;
+      if (n === 1) return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'tool', items: [{ role: 'user', content: 'u' }], calls: [{ call_id: 'c1', name: 'area_trades', arguments: JSON.stringify({ kind: 'villa', region: '광주 서구' }) }] };
+      if (n === 2) return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: '국토교통부 실거래 기준 가운데값은 {{F9}}이에요.' };
+      return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: '국토교통부 실거래 기준 가운데값은 {{F1}}이에요.' }; } });
+    const H2 = V2.create({ gw: gw2, E: { G }, TL }), o2 = await H2.handle('광주 서구 빌라 시세 어때?', null, { turns: [] });
+    t(fixSeen && /없는 자리표시/.test(fixSeen.prev) && /7,500만 원\(/.test(o2.msgs[0].hy.t), 'facts 에 없는 번호 → 한 번 다시 쓰게 → 채운 답', [fixSeen, o2.msgs[0].hy.t]); }
+  /* ⑤ 도구별 묶음: 순위 줄 · 거래량 */
+  { const NR = AF.factsOf('nonres_rank', { ok: true, value: { rows: ['1. 사하구 다대동 — 창고 — 대지 4,072.1㎡ — 72억 원 (대지 3.3㎡당 585만 원) — 2024.12.26 계약'], total: 14 }, asOf: '최근 2년 2024.12.01~2026.11.12 계약' });
+    t(NR.some(f => f.v === '72억 원' && f.s === '2024.12.26 계약') && NR.some(f => f.v === '585만 원' && /대지 3\.3㎡당/.test(f.basis)) && NR.some(f => f.v === '14건'), '순위 줄 묶음(거래가·대지 3.3㎡당·전체 건수)', NR);
+    const TV = AF.factsOf('trade_volume', { ok: true, value: { area: '수성구', kindKo: '아파트 매매', now: 881, yago: 1218, pct: -28, from: '202608', to: '202610' } });
+    t(TV[0].v === '881건' && /2026\.08\.01~2026\.10\.31 계약/.test(TV[0].s) && TV.some(f => f.v === '-28%'), '거래량 묶음', TV); }
+  /* ⑥ 값 뒤 같은 단위를 한 번 더 붙인 것(P0 qa0408 '0건(…)건') */
+  { const ff = [{ id: 'F1', v: '0건', s: '2023.12.10~2026.12.09 계약' }, { id: 'F2', v: '3억 원', s: '최근 1년' }];
+    t(AF.fill('계약은 {{F1}}건이라', ff).text === '계약은 0건(2023.12.10~2026.12.09 계약)이라' && AF.fill('{{F2.v}}원', ff).text === '3억 원' && AF.fill('{{F1}}건수', ff).text === '0건(2023.12.10~2026.12.09 계약)건수', '단위 겹침 지움(건수는 그대로)'); }
+  { const ff = [{ id: 'F1', v: '2억 6,179만 원', s: '최근 3년 · 154건' }];
+    t(AF.fill('가운데값 {{F1.v}}이에요({{F1}}).', ff).text === '가운데값 2억 6,179만 원(최근 3년 · 154건)이에요.' && AF.fill('{{F1.v}}였어요', ff).text === '2억 6,179만 원이었어요', '값 겹침·받침 정리'); }
+  console.log(`asst-facts: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

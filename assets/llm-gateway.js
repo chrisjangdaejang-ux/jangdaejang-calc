@@ -486,7 +486,7 @@
   /* ---------- v14 흘려보내기 화면 글(숫자 검증 유지) ----------
      raw(지금까지 받은 글) → 보여 줄 글: 끝난 문장은 numGuard 통과한 것만, 쓰는 중인 마지막 문장은 숫자가 없을 때만 */
   function liveText(raw, sources) {
-    raw = String(raw || ''); let end = 0;
+    raw = String(raw || '').replace(/\{\{[^{}]*(\}\}|$)/g, '…'); let end = 0;   // 사실표 자리표시({{F3}})는 쓰는 중에는 '…'(최종 답에서 값으로 채움)
     const re = /(^|[^\d])[.!?。](?=\s)|\n/g; let m;
     while ((m = re.exec(raw))) end = m.index + m[0].length;
     const G = end ? numGuard(raw.slice(0, end), sources).text : '', tail = raw.slice(end).replace(/^\s+/, '');
@@ -704,7 +704,9 @@
       cands.forEach(c => srcs.push(c.s));
       /* v2(대표 12/24 08:49): 규칙 후처리·인자 바꾸기 없이 — 숫자 출처 검사(numGuard)·청약 총점 검사만. 나머지(금액 역할·분양권 머리말·결론 앞당기기·표 정렬 고치기)는 v1 에서만 */
       const V2 = !!(req && req.mode === 'v2');
-      const REF = V2 && !!(req && req.ref);   // 숫자 참조 구조: 도구 결과마다 ref(r1, r2…) — 답의 {{r2.items.0.price|won}} 를 화면이 실제 값으로 바꿈(numRefs)
+      const REF = V2 && !!(req && req.ref);
+      /* 사실표(숫자 묶기 — 메인 12/27): v2 에서 도구 결과마다 사실 묶음(facts F1…)을 붙이고, 답의 {{F3}} 를 화면이 묶음 값(값 + 기간·건수)으로 채움. req.facts === false 면 끔 */
+      const AF = V2 && req.facts !== false ? (root.JDJ_FACTS || (typeof require === 'function' ? (() => { try { return require('./asst-facts.js'); } catch (e) { return null; } })() : null)) : null, FACTS = []; let fc = 0;   // 숫자 참조 구조: 도구 결과마다 ref(r1, r2…) — 답의 {{r2.items.0.price|won}} 를 화면이 실제 값으로 바꿈(numRefs)
       const kinds = V2 ? null : kindContext(req);
       if (kinds && kinds.fact) start.cand = ('[대화 종류] ' + kinds.fact + '\n' + (start.cand || '')).slice(0, 4500);
       const amounts = V2 ? null : amountContext(req);
@@ -732,6 +734,10 @@
         won += +r.won || 0; tier = r.tier || tier; model = r.model || model; st.live = true; st.why = '';
         if (r.step === 'final') {
           if (REF) { const NR = numRefs(r.text, results); r.text = NR.text; if (NR.bad.length) lat.refBad = NR.bad.slice(0, 6); lat.refN = NR.n; }
+          if (AF && /\{\{\s*F\d+/.test(String(r.text || ''))) { const raw0 = String(r.text || ''), FF = AF.fill(raw0, FACTS); lat.factN = FF.n; if (FF.bad.length) lat.factBad = FF.bad.slice(0, 6);
+            /* facts 에 없는 번호를 쓴 답(사실표가 없는 결과에 {{F7}}) → 한 번 다시 쓰게(그 숫자는 도구 값 그대로) — 그래도 남으면 그 문장만 뺌 */
+            if (FF.bad.length && !fixed && round <= ROUNDS) { fixed = 1; if (sv) sv.reset(); fix = { prev: raw0.replace(/\{\{\s*(F\d+)[^}]*\}\}/g, (m, id) => (FACTS.some(f => f.id === id) ? m : '[없는 자리표시]')).slice(0, 3000), bad: [] }; continue; }
+            r.text = FF.text; }
           const G = numGuard(r.text, srcs.concat(userTexts), userTexts);
           const raw = String(r.text || ''), lead0 = raw.replace(/^[\s*#>-]+/, '').slice(0, 24);
           /* 첫 문장(답의 핵심)이 빠지면 남은 글이 '다만 …'으로 시작해 질문에 답하지 못함 → 한 번 다시 쓰게(실제 AI 대량 시험 12/10 — M0157·M1081·M1681·M2029·M2917) */
@@ -788,7 +794,8 @@
         if (outs.length && outs.every(o => o.out && o.out.dup)) dupStop = true;
         outs.forEach(({ c, args, out }) => {
           results.push({ tool: c.name, args, r: out });
-          const s = slimOf(REF ? Object.assign({ ref: 'r' + results.length }, out) : out); srcs.push(s);
+          let fx = null; if (AF && out && out.ok && !out.dup) { const fs = AF.factsOf(c.name, out); if (fs.length) { fs.forEach(f => { f.id = 'F' + (++fc); FACTS.push(f); }); fx = { facts_use: AF.USE, facts: fs.map(f => ({ id: f.id, t: f.t, v: f.v, s: f.s })) }; } }
+          const s = slimOf(Object.assign({}, fx || {}, REF ? { ref: 'r' + results.length } : {}, out)); srcs.push(s);
           items.push({ type: 'function_call_output', call_id: c.call_id, output: s });
         });
         /* 한 왕복에 7개 이상 부르면 앞 6개만 실행하는데, 나머지 호출에도 결과를 붙여야 함(8차 운영 서버 첫 시도 실패 4건의 원인 — 후보 7~9곳 closing_costs 를 한꺼번에 부르면
@@ -846,12 +853,12 @@
   function slimJSON(out, cap) {
     out = out && typeof out === 'object' ? out : { ok: false, why: 'empty' };
     cap = cap || 6000;
-    const head = { ref: out.ref || undefined, ok: !!out.ok, why: out.why || undefined, need: out.need || undefined, ask: out.ask || undefined, note: out.note || undefined };
+    const head = { ref: out.ref || undefined, ok: !!out.ok, why: out.why || undefined, need: out.need || undefined, ask: out.ask || undefined, note: out.note || undefined, facts_use: out.facts_use || undefined, facts: out.facts || undefined };   // 사실표는 잘리지 않게 맨 앞(머리 칸)
     let o = Object.assign({}, head, { value: out.value, basis: out.basis, asOf: out.asOf, assume: out.assume, assumed: out.assumed || undefined, retry: out.retry || undefined });
     let s = JSON.stringify(o);
     if (s.length <= cap) return s;
     o = JSON.parse(s);
-    const HEAD = { ref: 1, ok: 1, why: 1, need: 1, ask: 1, note: 1 }, cut = {};
+    const HEAD = { ref: 1, ok: 1, why: 1, need: 1, ask: 1, note: 1, facts_use: 1, facts: 1 }, cut = {};
     for (let i = 0; i < 80 && s.length > cap; i++) {
       let best = null, bl = 0;
       const walk = (v, par, key, top) => {

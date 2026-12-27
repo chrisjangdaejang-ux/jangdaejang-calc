@@ -92,7 +92,7 @@ function fakeGw(calls, finalOf) {
     const n1 = F.sent.length;
     await H.handle('전세 끼고 사면 실제로 얼마 필요해?', null, { turns: [{ r: 'u', t: '부산 해운대 좌동 4억 투자용 아파트 추천해줘' }, { r: 'b', t: r1.msgs[0].hy.t }] });
     const st = F.sent.slice(n1).find(b => b.start).start, st1 = F.sent.find(b => b.start).start;
-    check('⑪ 이어 묻기: 직전 답의 도구·조건·후보(아파트 벽산2·갭 어림)를 ctx 로 · 직전 비서 답 f:1 · 첫 턴엔 ctx 없음', /budget_search/.test(st.ctx || '') && /"kind":"apt"/.test(st.ctx) && /벽산2/.test(st.ctx) && /gap_est/.test(st.ctx) && st.turns.filter(x => x.r === 'b').every(x => x.f === 1) && !st1.ctx, [st1.ctx, st]);
+    check('⑪ 이어 묻기: 직전 답의 도구·조건·후보(아파트 벽산2·갭 어림)를 ctx 로 · 직전 비서 답 f:1 · 첫 턴엔 ctx 없음', /budget_search/.test(st.ctx || '') && /"kind":"apt"/.test(st.ctx) && /벽산2/.test(st.ctx) && /gap_est/.test(st.ctx) && st.turns.filter(x => x.r === 'b').every(x => x.f === 1) && (!st1.ctx || /^<숫자 묶기 — 꼭 지킴>[^\n]*$/.test(st1.ctx)), [st1.ctx, st]);   // 첫 턴엔 직전 자료 없음(사실표 규칙 한 줄만 — 12/27)
     seen.length = 0;
     const F3 = fakeGw([['chungyak', { birth: '1990', rough: 'y' }]], () => '무주택 기간을 알려 주세요.');
     await V2.create({ gw: F3.gw, E, TL: TLb }).handle('분당 청약 가점 몇 점이야?', null, {});
