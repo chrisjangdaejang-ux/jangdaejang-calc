@@ -86,14 +86,18 @@ srv.listen(0, '127.0.0.1', async () => {
       const rec = { w, kind: 1, q: '종류 전환', fails: [], warns: [] };
       try {
         await p.goto(base, { waitUntil: 'load' }); await sleep(1500);
+        /* 12/24 뒤로 머리줄 '아파트 | 상가·건물'(#kseg)은 숨고 종류 칩 한 줄(#krow button[data-kd])이 대신함 — 12/27 시험에서 옛 단추를 찾다 '못 누름'으로 잘못 실패 */
         for (const k of ['bld', '']) {
-          await p.click(`#kseg a[data-k="${k}"]`).catch(e => rec.fails.push('⑨ 전환 단추 못 누름: ' + k));
+          const sel = `#krow button[data-kd="${k || 'a'}"]`;
+          await p.locator(sel).first().click({ timeout: 8000 }).catch(e => rec.fails.push('⑨ 전환 단추 못 누름: ' + (k || 'a')));
           await p.waitForLoadState('load').catch(() => {}); await sleep(2000);
           const s = await p.evaluate(OVER);
-          const st = await p.evaluate(() => ({ url: location.search, on: ((document.querySelector('#kseg a[aria-current], #kseg a.on') || {}).textContent || '').trim(), map: !!document.querySelector('#map .leaflet-pane, #map canvas, #map svg, #map .leaflet-marker-pane'), q: (document.getElementById('q') || {}).placeholder || '' }));
+          const st = await p.evaluate(() => ({ url: location.search, on: ((document.querySelector('#krow .kc.on') || {}).textContent || '').trim(), map: !!document.querySelector('#map .leaflet-pane, #map canvas, #map svg, #map .leaflet-marker-pane'), q: (document.getElementById('q') || {}).placeholder || '' }));
           rec['to_' + (k || 'apt')] = st;
           if (!st.map) rec.fails.push(`⑨ ${k ? '상가·건물' : '아파트'}로 바꾼 뒤 지도가 안 그려짐`);
-          if (k === 'bld' && !/k=bld/.test(st.url)) rec.fails.push('⑨ 상가·건물로 안 바뀜(주소 ' + st.url + ')');
+          if (k === 'bld' && !/kd=bld/.test(st.url)) rec.fails.push('⑨ 상가·건물로 안 바뀜(주소 ' + st.url + ')');
+          if (!k && /kd=bld/.test(st.url)) rec.fails.push('⑨ 아파트로 안 돌아옴(주소 ' + st.url + ')');
+          if (!/상가|아파트/.test(st.on)) rec.fails.push('⑨ 고른 종류 칩이 켜져 있지 않음(' + st.on + ')');
           if (s.sw > s.W + 1) rec.fails.push(`⑥ 가로 넘침(${k || '아파트'}) ${s.sw}px — ${s.o}`);
         }
       } catch (e) { rec.fails.push('시험 오류: ' + e.message.slice(0, 100)); }

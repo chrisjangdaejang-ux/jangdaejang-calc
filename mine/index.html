@@ -613,8 +613,10 @@ function runSearch(){
   const g = GROUPS[S.sd], q = $('q').value.trim(), box = $('sres');
   if (!q){ box.innerHTML = ''; return; }
   if (!g){ box.innerHTML = '<div class="none">자료를 불러오는 중이에요…</div>'; return; }
-  const hits = M.searchDanji(g, q, 12);
-  if (hits.length) { box.innerHTML = hits.map(d => sres(d, M.matchedAlias(d, q))).join(''); return; }
+  const hits = M.searchDanji(g, q, 13);
+  /* 같은 이름이 12곳 넘으면(부산 '현대') 내 단지가 목록에 없을 수 있어 동 이름을 함께 쓰라고 한 줄(12/27 화면 시험: '현대' 12곳 중 연산동 현대가 없었음) */
+  const more = hits.length > 12 ? `<div class="none more">'${esc(q)}' 이름의 단지가 많아 거래 많은 12곳만 보여요. 동 이름을 함께 넣으면 좁혀져요(예: ${esc(String(hits[12].dong || '').split(' ').pop() || '○○동')} ${esc(q)}).</div>` : '';
+  if (hits.length) { box.innerHTML = more + hits.slice(0, 12).map(d => sres(d, M.matchedAlias(d, q))).join(''); return; }
   // 결과 없음: 같은 동(검색어에 동 이름이 있으면)·비슷한 이름 후보 + K-apt 에는 있지만 시세 목록에 없는 단지 안내, 검색어만 익명으로 남김
   const sdName = (IX.sido.find(s => s.id === S.sd) || {}).name || '';
   const cand = M.suggestDanji(g, q, 5);
