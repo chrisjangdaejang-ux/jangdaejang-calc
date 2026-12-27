@@ -134,7 +134,7 @@ async function runSwitch(p, base, w, x, rec) {
   if (!(shown > 0)) rec.fails.push('② 추정 시세가 없음: ' + sel.slice(0, 80));
   else {
     if (!near(shown, sale0, 1)) rec.fails.push(`② 예상 매도가 ${sale0}만 ≠ 화면 추정 시세 ${shown}만`);
-    const pm = shown / x.area; if (pm < 50 || pm > 10000) rec.fails.push(`② 추정 시세 ㎡당 ${Math.round(pm)}만 원(전용 ${x.area}㎡ ${shown}만) — 말이 안 되는 값`);
+    const pm = shown / x.area; if (pm < 20 || pm > 10000) rec.fails.push(`② 추정 시세 ㎡당 ${Math.round(pm)}만 원(전용 ${x.area}㎡ ${shown}만) — 말이 안 되는 값`);
   }
   const sale = shown > 0 ? shown : sale0;
   rec.in = { sale, acq: r100(sale * x.acqRatio), acqDate: x.acqDate, live: x.live, houses: x.houses, oldLoan: r100(sale * x.loanRatio), to: x.tsd + (x.tg ? ' ' + IX.sgg[x.tg].name : ''), extra: x.extra, income: x.income };

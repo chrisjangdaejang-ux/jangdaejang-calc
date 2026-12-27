@@ -2976,6 +2976,22 @@ function sidoFromQuery(q){
   const s = IX.sido.find(x => x.short === t[0] || x.name === t[0] || x.name.indexOf(t[0]) === 0 && t[0].length >= 2);
   return s ? { id: s.id, rest: t.slice(1).join(' ') } : null;
 }
+const krows0 = kq => kq && kq.list ? kq.list.length : 0;
+/** 검색어 낱말 중 시·군·구 이름('흥덕구'·'단원구'·'영주시') → 그 시·도(먼저 받아 찾기)와 구 코드(그 구 단지 먼저). 낱말이 하나뿐이면 지역 검색이라 안 함 */
+function regionHint(q){
+  const out = { ids: [], codes: new Set(), rest: '' }, used = new Set(), ts = String(q || '').trim().split(/\s+/); if (ts.length < 2 || !IX || !IX.sgg) return out;
+  for (const t of ts) {
+    if (t.length < 2) continue;
+    const hits = [];
+    for (const code in IX.sgg) { const nm = sggName(code); if (!nm) continue; const parts = nm.split(' '); if (nm.replace(/\s+/g, '') === t || parts[parts.length - 1] === t || (parts.length > 1 && parts[0] === t)) hits.push(code); }
+    if (!hits.length || hits.length > 6) continue;   // '중구'·'서구'처럼 여러 시·도에 있는 이름은 시·도를 정하지 않음(구 코드만 앞으로)
+    for (const code of hits) { out.codes.add(String(code)); const sd = (IX.sido.find(x => x.name === sggOf(code).sido) || {}).id; if (sd && hits.length <= 2) out.ids.push(sd); }
+    used.add(t);
+  }
+  out.rest = ts.filter(t => !used.has(t)).join('');
+  out.ids = [...new Set(out.ids)];
+  return out;
+}
 function centerSido(){
   if (!GEO) return null; const c = MAP.center();
   let best = null, bd = Infinity;
@@ -3161,7 +3177,8 @@ async function runSearch(){
     if (pr.wait) { const wh = '<li class="msg">지역을 찾는 중이에요…</li>'; if (out._wh !== wh) { out.innerHTML = wh; out._wh = wh; } clearTimeout(qt); qt = setTimeout(runSearch, 300); return; } }
   const sx = statRows(q);
   if (sx && sx.only) { out._wh = ''; out.innerHTML = (PLACE_HTML.q === q ? PLACE_HTML.h : '') + sx.html; if (openSearchQuery === q) { openSearchQuery = ''; const b0 = out.querySelector('button'); if (b0) b0.click(); } return; }
-  const sq = sidoFromQuery(q), ids = sq ? [sq.id] : [...new Set([centerSido(), ...Object.keys(SD).filter(id => SD[id].st === 'ok')].filter(Boolean))];
+  const sq = sidoFromQuery(q), hint = sq ? { ids: [], codes: new Set() } : regionHint(q);
+  const ids = sq ? [sq.id] : [...new Set([...hint.ids, centerSido(), ...Object.keys(SD).filter(id => SD[id].st === 'ok')].filter(Boolean))];
   const text = sq ? sq.rest : q;
   { const jq = jibunSearch(q);
     if (jq.on) {
@@ -3202,6 +3219,24 @@ async function runSearch(){
       const m = s && s.st === 'ok' ? s.byKey.get(d.key) : null;          // 지도에 있는(점수 자료가 있는) 단지면 지도 카드로
       res.push({ id, d, m, via: M.matchedAlias(d, text) });
     }
+  }
+  if (hint.codes.size) {   // 검색어에 적은 시·군·구('흥덕구 세원') 단지를 먼저, 그 안에서는 이름이 남은 낱말과 똑같은 단지('세원')를 먼저
+    const inH = x => hint.codes.has(String(x.d.code)) ? 0 : 1, same = x => hint.rest && String(x.d.apt || '').replace(/\s+/g, '') === hint.rest ? 0 : 1;
+    res.sort((a, b) => inH(a) - inH(b) || same(a) - same(b));
+  }
+  /* 지도에 받아 둔 시·도에서 단지가 하나도 안 맞았는데 동·땅·빌라 줄만 있으면, 전국 단지도 찾아 함께(12/27 화면 시험: '학익동 힐스테이트학익'·'가흥동 화성리버빌1'·
+     '교동리 대진그린피아' — 서울 지도에서 찾으면 땅·단독 동 줄만 나오고 그 아파트는 안 나왔음) */
+  const nTok = text.trim().split(/\s+/).length;
+  if (!sq && showAq && !bq.want && !res.length && nTok >= 2 && (regionRows(q).length || krows0(kq) || bq.list.length)) {
+    const match = await nationwideAsk(q);
+    if (!active()) return;
+    for (const group of match && match.segs || []) for (const d of [group.pick].concat(group.cands || []).filter(Boolean)) {
+      if (!d.sd || !d.key || seen.has(d.sd + d.key)) continue;
+      seen.add(d.sd + d.key); const loaded = SD[d.sd];
+      res.push({ id: d.sd, d, m: loaded && loaded.st === 'ok' ? loaded.byKey.get(d.key) : null });
+    }
+    const needSd = [...new Set(res.filter(x => !x.m).map(x => x.id))].filter(id => !SD[id] || SD[id].st === 'wait');
+    if (needSd.length && ensure(needSd)) { ensurePrice(needSd); out.innerHTML = '<li class="msg">단지 목록을 불러오는 중이에요…</li>'; clearTimeout(qt); qt = setTimeout(runSearch, 400); return; }
   }
   const sdn = id => (IX.sido.find(s => s.id === id) || {}).short || '';
   const row = x => {
