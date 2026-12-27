@@ -223,6 +223,13 @@ has('단독·다가구 전월세는 동 요약 면적대별 월별 값으로 대
   const mp4 = require('fs').readFileSync(require('path').join(__dirname, '../map/index.html'), 'utf8');
   check('카드: 신규 계약 대표 + 갱신 포함(참고) 글자', [/신규 계약 \$\{p\.n\.toLocaleString\(\)\}건 가운데값/.test(mp4), /갱신 포함 \$\{rf\}건/.test(mp4), /function wNew\(p, basis\)/.test(mp4)], [true, true, true]);
 }
+{ const K5 = require('../assets/map-kinds.js'), rpr = { to: '20261220', f3: '20260921', f12: '20251221' };
+  const rb = ['40㎡ 이하', 30, 3, 0, [0, 9000], [], [], [20261220, 0], { j: { n: [5, 10000, 9, 9800], a: [8, 9500, 14, 9400] } }];
+  const it = K5.offiItem(['가나동', '1', '가오피', 2010, 30, 127, 37.5, [0, 300], 3, [rb], null], { hm: '201101', to: '202611', m0: '202401', rto: '202612', rpr }, '11111');
+  const r = K5.rentPick(it.rent, 'j');
+  check('오피스텔 전세 대표값 = 신규 계약(engine #569 rpr·9번째 칸) + 갱신 포함 참고', [r.j.v, r.jn && r.jn.n, r.jn && r.jn.ref.v], [10000, 5, 9500]);
+  const it0 = K5.offiItem(['가나동', '1', '가오피', 2010, 30, 127, 37.5, [0, 300], 3, [rb.slice(0, 8)], null], { hm: '201101', to: '202611', m0: '202401', rto: '202612' }, '11111');
+  check('rpr·칸 없는 예전 파일은 예전 값 그대로', K5.rentPick(it0.rent, 'j').jn, null); }
 const bad = rows.filter(r => !r.ok);
 for (const r of rows) console.log((r.ok ? '통과 ' : '실패 ') + r.name + (r.ok ? '' : ` — 받은 값 ${JSON.stringify(r.got)}, 기대 ${JSON.stringify(r.want)}`));
 console.log(`\n${rows.length - bad.length}/${rows.length} 통과`);

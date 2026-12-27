@@ -84,7 +84,7 @@
   function offiItem(r, doc, code) {
     const u = { d: r[0], j: r[1], n: r[2], by: r[3], a: r[4], s: r[7] };
     const ps = O().priceSeries(u, { hm: doc.hm, to: doc.to }), sale = O().latest(ps.s, ps.months), any = sale ? null : O().lastAny(ps.s, ps.months);
-    const rmeta = { m0: doc.m0, to: doc.rto || doc.to };
+    const rmeta = { m0: doc.m0, to: doc.rto || doc.to, pr: prOk(doc.rpr) ? doc.rpr : null };   // rpr = 전월세 구 마지막 계약일 기준 기간(engine #569, 평형 9번째 칸 신규 계약용)
     return { kind: 'o', code, key: 'o|' + code + '|' + O().keyOf(u), okey: O().keyOf(u), name: O().nameOf(u), dong: r[0], jibun: r[1], by: r[3] || null, area: r[4],
       lng: r[5], lat: r[6], n: r[8] || 0, to: doc.to, sale, saleOld: any, lastS: Array.isArray(r[10]) && /^\d{8}$/.test(String(r[10][0])) && +r[10][1] > 0 ? { d: +r[10][0], v: +r[10][1], area: r[10][2] || null } : null, rent: (r[9] || []).map(rb => rentOf(rb, rmeta, r[0], r[2], r[1])) };
   }
