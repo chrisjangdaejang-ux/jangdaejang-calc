@@ -455,6 +455,8 @@ if (DIR && fs.existsSync(path.join(DIR, 'index.json'))) {
   check('deals 없으면 예전 그대로(선)', [sp2.pre === PS2.SPARSE, !!sp2.lines[1].pts], [true, false], '');
 }
 
+{ const u = []; u[11] = [[20251224, 55, 0, 14300], [20251203, 55, 0, 14000]];
+  check('달 대신 실제 계약일(monthDays): 여러 건 범위 · 한 건 날짜 · 개별 거래 없으면 달', [M.monthDays(u, '202512'), M.monthDays(Object.assign([], { 11: [[20251224, 55, 0, 1]] }), '202512'), M.monthDays([], '202512'), M.ymdLabel(20210315)], ['2025.12.03~12.24', '2025.12.24', '2025.12', '2021.03.15'], '대표 기간 실제 날짜'); }
 { const g = new Map(); for (const [apt, n] of [['해오름마을봉담그대가1단지', 300], ['해오름마을1단지중흥S-클래스에듀하이', 50]]) g.set(apt, { apt, dong: 'x동', n, al: [], bands: [] });
   check('같은 순위면 검색어가 이름에 그대로 든 단지 먼저(12/27 해오름마을1단지)', M.searchDanji(g, '해오름마을1단지', 5).map(d => d.apt), ['해오름마을1단지중흥S-클래스에듀하이', '해오름마을봉담그대가1단지'], '지도 검색 실사용'); }
 let bad = 0;
