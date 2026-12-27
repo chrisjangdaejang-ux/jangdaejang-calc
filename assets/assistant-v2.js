@@ -779,6 +779,20 @@
           [/^trade_volume$/, '거래량 변화만으로 집값이 오르거나 내린다고 단정하긴 어려워요.'], [/^(acq_tax|transfer_tax|closing_costs|comp_tax|prop_tax)$/, '실제 세액은 취득·양도 시점과 주택 수 판정에 따라 달라질 수 있어 신고 전에 확인이 필요해요.'],
           [/^(loan_limit|afford|comm_loan|jeonse_loan)$/, '실제 한도와 금리는 은행 심사로 정해져요.']], hit = LINE.find(([re]) => tl.some(n => re.test(n)));
         if (hit && /\d/.test(body) && !LIMW.test(body)) body = `${body}\n\n${hit[1]}`; }
+      /* 핵심 숫자 보장(8회차 숫자 결합 10턴 — s120·s161 '적당한 가격이야?'·c0-1 '시세 어때?': 표에는 지역 대표값이 있는데 AI 글 첫 문단에 기간 가운데값·거래 수가 없음):
+         가격 판단(price_check 지역 비교)·시세 질문 흐름(region_rep) 결과의 맨 위 기간 줄(거래 수·거래가 가운데값·실제 날짜)이 첫 문단에 없으면 그 줄을 한 문장으로 첫 문단 뒤에(값은 도구 표 그대로 — 지어낸 숫자 없음) */
+      { const AF1 = root.JDJ_FACTS || (typeof require === 'function' ? (() => { try { return require('./asst-facts.js'); } catch (e) { return null; } })() : null);
+        let key = null;
+        if (AF1 && AF1.factsOf) for (const x of (r.results || used)) { if (!x || !x.r || !x.r.ok || !x.r.value) continue;
+          if (x.tool === 'price_check' && x.r.value.fallback === 'area' && Array.isArray(x.r.tradeTables)) { const st = x.r.tradeTables.find(g => g && Array.isArray(g.months) && Array.isArray(g.rows) && g.rows.length);
+            if (st) { const lab = String(st.rows[0][0] || '').split('\n')[0].trim(); key = AF1.factsOf('area_trades', { ok: true, tradeTables: [Object.assign({}, st, { rows: [st.rows[0]] })] }).filter(f => f.t.indexOf(lab) === 0); } }
+          else if (x.r.value.region_rep && Array.isArray(x.r.value.region_rep.facts) && /^시세 질문/.test(String(x.r.value.region_rep.use || ''))) key = x.r.value.region_rep.facts.map(f => Object.assign({}, f, { t: String(f.t).replace(/^지역 대표값\s*/, '') }));
+          if (key && key.length) break; }
+        const med = key && key.find(f => /거래가 가운데값$/.test(f.t)), cnt = key && key.find(f => /거래 수$/.test(f.t));
+        if (med) { const nz = z => String(z || '').replace(/[\s,]/g, ''), paras = String(body).split(/\n\s*\n/), i0 = paras.findIndex(p => p.trim() && !/^\s*\|/.test(p)), p0 = i0 >= 0 ? paras[i0] : '';
+          if (nz(p0).indexOf(nz(med.v)) < 0) { const lab = med.t.replace(/\s*거래가 가운데값$/, ''), sp = (/(\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약)/.exec(med.s) || [])[1] || '', nb = (/([\d,]+건)/.exec(med.s) || [])[1] || '', kd = String(med.kind || '').replace(/\s+·\s+/g, ' ').trim();
+            const sen = `${kd ? kd + ' ' : ''}${lab}${sp ? `(${sp})` : ''} 거래는 ${cnt ? cnt.v : nb}이고, 거래가 가운데값은 ${med.v}${nb && cnt && nz(nb) !== nz(cnt.v) ? `(${nb} 기준)` : ''}이에요.`;
+            if (i0 >= 0) paras.splice(i0 + 1, 0, sen); else paras.unshift(sen); body = paras.join('\n\n'); } } }
       /* 소득을 모르는 대출 한도면 끝에 한 번 묻기(대표 12/27 — 소득을 가정하지 않고 묻기, v1 과 같은 문장) */
       { const LQ = (r.results || used).map(x => x && x.r && x.r.ok && x.r.value && x.r.value.next_ask && x.tool === 'loan_limit' ? x.r.value.next_ask : '').find(Boolean);
         if (LQ && !/(소득|연봉)[^.\n]{0,40}(알려|말씀)/.test(body)) body = `${body}\n\n${LQ}`; }
