@@ -83,8 +83,21 @@
     const s = u[6] || [], li = M().lastIdx(s), ppy = li >= 0 ? s[li] : 0, f = (u[9] && typeof u[9] === 'object') ? u[9] : {};
     const ld = !(ppy > 0) && u[7] && months ? M().lastDeal(u.lx || u, months) : null;   // u.lx = 구 파일의 마지막 거래 달 칸(점수 단지 행에 붙임)
     return { u, band: u[3], area: u[4], ppy, price: M().toPrice(ppy, u[4]), at: li >= 0 && months ? months[li] : '',
-      fv: f.fv != null ? f.fv : null, jr: f.jr != null ? f.jr : null, n: u[5] || 0, last: ld && ld.price > 0 ? { at: String(ld.at), price: ld.price } : null };
+      fv: f.fv != null ? f.fv : null, jr: f.jr != null ? f.jr : null, n: u[5] || 0, last: ld && ld.price > 0 ? lastReal(u.lx || u, ld) : null };
   }
+  /** 마지막 거래 = 그 달 실제 계약 가운데 가장 늦은 한 건 {at(연월), price, d(연월일), area, to(자료 마지막 계약일)} — 말풍선·목록·카드가 같은 값·실제 날짜
+      (대표 '기간은 달이 아니라 실제 날짜' 12/26, 오피스텔·빌라·단독 마지막 매매와 같은 방식). 그 달 개별 거래가 없으면 예전처럼 달·그 달 값(d = 0) */
+  function lastReal(src, ld) {
+    const at = String(ld.at), to = src && /^\d{8}$/.test(String(src.pto || '')) ? String(src.pto) : '';
+    const tr = src && Array.isArray(src[11]) ? src[11].filter(x => Array.isArray(x) && String(Math.floor(+x[0] / 100)) === at && +x[3] > 0) : [];
+    if (!tr.length) return { at, price: ld.price, d: 0, to };
+    const t = tr.reduce((a, b) => (+b[0] > +a[0] ? b : a));
+    return { at, price: Math.round(+t[3]), d: +t[0], area: t[1], to };
+  }
+  /** 'YYYYMMDD' → 'YY.MM.DD' (말풍선 작은 글자 — 실제 계약일) */
+  const ymdShort = d => { const t = String(d || ''); return /^\d{8}$/.test(t) ? `${t.slice(2, 4)}.${t.slice(4, 6)}.${t.slice(6, 8)}` : ''; };
+  /** 마지막 거래 날짜 말풍선 글자: 실제 계약일이 있으면 'YY.MM.DD', 없으면 'YY.M월' */
+  const lastAt = l => (l && ymdShort(l.d)) || (l ? ymShort(l.at) : '');
   /** 최근 시세가 없을 때 말풍선 금액(마지막 거래, 참고) — 없으면 '' */
   const oldText = b => b && !(b.price > 0) && b.last ? eokShort(b.last.price) : '';
   /** '202602' → '26.2월' (말풍선 작은 글자) */
@@ -137,6 +150,7 @@
         const u = K.aptU(code, dong, apt, jibun, b, nm), mu = ui.get(uk(u)), q = qm && qm[b[0]];
         const q3 = Array.isArray(q) && +q[0] > 0 && +q[3] > 0 ? { n: +q[0], med: +q[3], ppy: +q[2] || 0, from: j.pr.f3, to: j.pr.to } : null;
         if (q3) { u.q3 = q3; if (mu) mu.q3 = q3; }
+        if (prOk(j.pr)) u.pto = j.pr.to;                                   // 자료 마지막 계약일(카드 '실거래 자료 ○○ 계약분까지')
         if (mu) { mu.lx = u; if (o && o.bands.includes(mu)) continue; }
         const v = mu || u;
         if (o) { if (!o.bands.some(x => x[3] === v[3])) { o.bands.push(v); o.n += v[5] || 0; o.bands.sort((a, b2) => a[4] - b2[4]); } continue; }
@@ -304,7 +318,7 @@
   /** 동그라미 안 구 이름: '수원시 장안구' → '장안구'(같은 시·도 안에서 보므로) */
   const shortGu = n => { const t = String(n || '').split(' '); return t.length > 1 ? t[t.length - 1] : t[0]; };
 
-  const API = { circleBox, shortGu, gather, declutter, settle, textW, boxSize, LV, level, kakaoToZoom, zoomToKakao, SIZES, sizeOf, PRICES, priceOf, priceId, priceOk, AGES, STATION, HHS, JRS, jrOk, danjiOk, MODES, danjiList, bandInfo, pick, mergeGu, gusIn, oldText, ymShort, quietText, groups, cluster, sidosIn, inBox,
+  const API = { circleBox, shortGu, gather, declutter, settle, textW, boxSize, LV, level, kakaoToZoom, zoomToKakao, SIZES, sizeOf, PRICES, priceOf, priceId, priceOk, AGES, STATION, HHS, JRS, jrOk, danjiOk, MODES, danjiList, bandInfo, pick, mergeGu, gusIn, oldText, ymShort, ymdShort, lastAt, lastReal, quietText, groups, cluster, sidosIn, inBox,
     eokShort, ppyText, pct, tone, TONES, mainText, groupText, mineUrl, CMP_KEY, CMP_MAX, cmpId, cmpAdd, askUrl, mean };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPC = API;
