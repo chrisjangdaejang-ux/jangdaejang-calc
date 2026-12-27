@@ -5,12 +5,12 @@
    통건물·공장·토지는 국토교통부가 지번을 가려 여기 들어오지 않아요(동 요약 그대로) — 두 종류를 섞지 않아요.
    건물 위치: 엔진 bldxy(행안부 주소 좌표)가 units[].xy 를 채우면 그 값(약 100m, 소수 셋째 자리) — 그 전에는 같은 지번에 이미 공개된 오피스텔·아파트 건물 점(pmap/o·pmap/{구})만,
    그것도 소수 셋째 자리로 맞춰 씀. 위치가 없는 건물은 지도 점 없이 동 카드 '구분상가 건물별' 목록에만.
-   계산(지도 동 말풍선·내 비서 comm_price 와 같은 규칙): 3.3㎡당 = 금액 ÷ 전용㎡ × 3.3058, 지분 거래 뺀 일반 거래(직거래 포함), 3건 미만이면 값 없음.
+   계산(지도 동 말풍선·내 비서 comm_price 와 같은 규칙): 3.3㎡당 = 금액 ÷ 전용㎡ × 3.305785, 지분 거래 뺀 일반 거래(직거래 포함), 3건 미만이면 값 없음.
    대표 시세(st.rp, 12/26 기간 하나 규칙 — bldmap-core recent 와 같음): 이 구 마지막 계약일부터 최근 3개월(5건부터), 모자라면 최근 1년. 3년 값(st.um)은 흐름·대조용.
    브라우저 window.JDJ_CBLD · node require(시험: node tools/comm-bldg-test.js) */
 (function (root) {
   'use strict';
-  const PY = 3.3058;
+  const PY = 3.305785;
   const r3 = v => Math.round(v * 1000) / 1000;
   const med = a => { const q = a.filter(v => v != null && isFinite(v)).sort((x, y) => x - y), n = q.length; return !n ? null : n % 2 ? q[n >> 1] : (q[n / 2 - 1] + q[n / 2]) / 2; };
   const keyOf = (d, j) => String(d || '').trim() + '|' + String(j || '').trim();

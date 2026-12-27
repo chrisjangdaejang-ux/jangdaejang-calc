@@ -7,7 +7,7 @@
    window.JDJ_BMAPC */
 (function (root) {
   'use strict';
-  const PY = 3.3058;
+  const PY = 3.305785;
   const TYPES = {
     c: { id: 'c', name: '구분상가·사무실', short: '구분상가', color: '#7B3FC4', area: '전용' },
     g: { id: 'g', name: '통건물', short: '통건물', color: '#1F4E8C', area: '연면적' },
@@ -172,7 +172,7 @@
   }
   /* ---------- 토지 시세(기간 하나 규칙 — 12/26) ----------
      자료: 공개 원자료 tx/land/{구}/{연도}.json.gz 거래 한 건씩(trade-list loadTx('land') → {date, dong('읍·면 리'까지), jibun(국토교통부가 가린 그대로 — 쓰지 않음), sub 지목, area 거래 면적(지분이면 산 몫), amt 만원, share, direct}).
-     3.3㎡당 = 금액 ÷ 면적 × 3.3058(만원) — 지분 거래도 산 몫 면적이라 넣어요(엔진 land_feed pjv 2·통건물 대지와 같은 규칙). 지도 땅 카드·말풍선·내 비서 토지 순위가 이 함수만 써요 */
+     3.3㎡당 = 금액 ÷ 면적 × 3.305785(만원) — 지분 거래도 산 몫 면적이라 넣어요(엔진 land_feed pjv 2·통건물 대지와 같은 규칙). 지도 땅 카드·말풍선·내 비서 토지 순위가 이 함수만 써요 */
   const landDeal = r => ({ k: 'g', date: +String(r.date).replace(/\D/g, '').slice(0, 8), dong: String(r.dong || '').split(' ')[0], ri: String(r.dong || '').split(' ').slice(1).join(' '), jimok: r.sub || '', area: +r.area || 0, land: +r.area || 0, amt: +r.amt || 0, flag: (r.direct ? 1 : 0) | (r.share ? 2 : 0) });
   /** 토지 원자료 줄 → 시·군·구 마지막 계약일(YYYYMMDD 숫자) */
   function landLastDay(rows) { let m = 0; for (const r of rows || []) { const d = +String((r && r.date) || '').replace(/\D/g, '').slice(0, 8); if (d > m) m = d; } return m; }
