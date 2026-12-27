@@ -174,7 +174,14 @@
     const f = {}; fl = fl || {};
     if (fl.own) f.own = 1; if (fl.buy) f.buy = 1; if (fl.cy != null && isFinite(+fl.cy)) f.cy = Math.round(+fl.cy);
     if (Array.isArray(fl.tp)) f.tp = fl.tp.filter(x => /^[a-z]{2,8}$/.test(String(x))).slice(0, 8);
-    return { areas: areas.slice(0, 6), danji: dj.slice(0, 20), plans: pl, pv: pv ? 1 : 0, f, t: Date.now() };
+    const out = { areas: areas.slice(0, 6), danji: dj.slice(0, 20), plans: pl, pv: pv ? 1 : 0, f, t: Date.now() };
+    /* 맞춤형 비서톡(assets/asst-tailor.js — 스위치 ASST_TAILOR 켠 기기만): 내 집 단지(지번 없음, 5곳까지)와 이전 질문 '주제 이름'만(tax·loan … — 문장 없음). 이 기기 안에만 */
+    if (fl.tl) {
+      out.tl = 1;
+      out.homes = (Array.isArray(fl.homes) ? fl.homes : []).map(danji).filter(Boolean).slice(0, 5);
+      out.tq = (Array.isArray(fl.tq) ? fl.tq : []).filter(x => /^[a-z]{2,8}$/.test(String(x))).slice(0, 6);
+    }
+    return out;
   }
   function mirror(data) {
     return new Promise(res => {
