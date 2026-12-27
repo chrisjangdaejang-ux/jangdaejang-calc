@@ -2146,10 +2146,12 @@ const ym3Span = (at, lastD) => { const a = String(at || '').slice(0, 6); if (!/^
   const s8 = `${st.getUTCFullYear()}${p2(st.getUTCMonth() + 1)}01`, f = t => `${t.slice(4, 6)}.${t.slice(6, 8)}`;
   return `${s8.slice(0, 4)}.${f(s8)}~${s8.slice(0, 4) === end.slice(0, 4) ? '' : end.slice(0, 4) + '.'}${f(end)} 계약`; };
 const atText = (at, lastD) => { const r = rentAt(at, lastD); return /계약분까지$/.test(r) ? r : (ym3Span(at, lastD) || r); };
+/** 신규 계약 줄에는 평형만('84㎡대 최근 3개월 가운데값' → '84㎡대') — 기간은 앞 글자(최근 3개월 | 최근 1년)가 이미 말해서, 1년 값에 '최근 3개월'이 같이 붙던 것(12/27 운영 확인) */
+const bandOf = b => String(b || '').replace(/\s*최근 3개월 가운데값$/, '');
 /** 월세 신규 계약 줄(engine #567 칸) — '보증금 ○ · 월 ○' + 기간·건수 + 갱신 포함 참고 */
 function wNew(p, basis){
   const rf = p.ref && p.ref.n > 0 && p.ref.mon > 0 ? ` · 갱신 포함 ${p.ref.n.toLocaleString()}건 보증금 ${esc(wonM(p.ref.dep))} · 월 ${esc(wonM(p.ref.mon))}(참고)` : '';
-  return `<b>보증금 ${esc(wonM(p.dep))} · 월 ${esc(wonM(p.mon))}</b><small>${p.m === 3 ? '최근 3개월' : '최근 1년'}(${esc(K.prRange({ to: p.to, f3: p.from }, 'f3'))} 계약) 신규 계약 ${p.n.toLocaleString()}건 가운데값${p.m === 12 ? ' — 최근 3개월 신규 계약이 5건보다 적어 1년 값' : ''}${p.few ? ' · 거래가 적어 참고용' : ''}${rf} · ${esc(basis)}</small>`;
+  return `<b>보증금 ${esc(wonM(p.dep))} · 월 ${esc(wonM(p.mon))}</b><small>${p.m === 3 ? '최근 3개월' : '최근 1년'}(${esc(K.prRange({ to: p.to, f3: p.from }, 'f3'))} 계약) 신규 계약 ${p.n.toLocaleString()}건 가운데값${p.m === 12 ? ' — 최근 3개월 신규 계약이 5건보다 적어 1년 값' : ''}${p.few ? ' · 거래가 적어 참고용' : ''}${rf} · ${esc(bandOf(basis))}</small>`;
 }
 function rentDd(r, basis, lastJ, lastW){
   if (!r) return ['', ''];
@@ -2157,7 +2159,7 @@ function rentDd(r, basis, lastJ, lastW){
   /* 신규 계약 칸(engine #567)이 있으면: 대표값 = 신규 계약 가운데값(최근 3개월, 5건 미만이면 최근 1년) · 갱신 포함 값은 참고 */
   const nTxt = p => `${p.m === 3 ? '최근 3개월' : '최근 1년'}(${esc(K.prRange({ to: p.to, f3: p.from }, 'f3'))} 계약) 신규 계약 ${p.n.toLocaleString()}건 가운데값${p.m === 12 ? ' — 최근 3개월 신규 계약이 5건보다 적어 1년 값' : ''}${p.few ? ' · 거래가 적어 참고용' : ''}`;
   if (r.jn) { const p = r.jn, rf = p.ref && p.ref.n > 0 && p.ref.v > 0 ? `${p.ref.n.toLocaleString()}` : '';
-    const j = `<b>${esc(wonM(p.v))}</b><small>${nTxt(p)}${rf ? ` · 갱신 포함 ${rf}건 ${esc(wonM(p.ref.v))}(참고)` : ''} · ${esc(basis)}</small>`;
+    const j = `<b>${esc(wonM(p.v))}</b><small>${nTxt(p)}${rf ? ` · 갱신 포함 ${rf}건 ${esc(wonM(p.ref.v))}(참고)` : ''} · ${esc(bandOf(basis))}</small>`;
     const w0 = rentDd(Object.assign({}, r, { jn: null }), basis, lastJ, lastW)[1];
     return [j, r.wn ? wNew(r.wn, basis) : w0]; }
   if (r.wn) return [rentDd(Object.assign({}, r, { wn: null }), basis, lastJ, lastW)[0], wNew(r.wn, basis)];
