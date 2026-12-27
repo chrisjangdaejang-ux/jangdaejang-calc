@@ -641,7 +641,7 @@
             const where = `${args.region}${args.dong && args.dong !== args.region ? ' ' + args.dong : ''}`;
             r = { ok: true, tool: 'price_check', value: { fallback: 'area', kind: ak, price: pr, area: ar || undefined, cmp: { basis: basisK, mine, med, n: S0.mn || S0.n, diff_pct: pct, diff_amt: med > 0 ? Math.abs(mine - med) : null, word, period: per },
                 head: `이 매물 ${won0(pr)}${ar ? `(${ar}㎡ → 3.3㎡당 ${won0(mine)})` : ''}은 ${where} 같은 종류 ${per} ${basisK} 가운데값 ${won0(med)}(${S0.mn || S0.n}건)보다 ${pct == null ? '' : `${Math.abs(pct)}% ${pct >= 0 ? '높' : '낮'}아 `}${word === '비슷해요' ? '비슷한 수준이에요' : word === '높아요' ? '높은 편이에요' : '낮은 편이에요'}`,
-                note: '건물·단지를 특정하지 못해 같은 시·군·구(동)·같은 종류 거래의 가운데값과 견준 값이에요(참고 의견) — 면적·층·연식 차이가 커서 건물 이름·지번·면적을 알려 주면 그 건물 거래로 다시 봐요. head 를 첫 문장에 쓰고 기간·건수를 함께 밝히세요',
+                note: '건물·단지를 특정하지 못해 같은 시·군·구(동)·같은 종류 거래의 가운데값과 견준 값이에요(참고 의견) — 면적·층·연식 차이가 커서 건물 이름·지번·면적을 알려 주면 그 건물 거래로 다시 봐요. head 를 첫 문장에 쓰고 기간·건수를 함께 밝히세요. 첫 문단에 그 지역 대표값(기간표 맨 위 줄의 거래가 가운데값·건수·기간)도 함께 쓰고, 매물 값은 "이 매물 3.3㎡당"(매물 가격 ÷ 면적) 묶음, 가운데값은 "비교 기준" 묶음으로 — 둘을 바꿔 쓰지 마세요',
                 rows: r2.value && r2.value.rows }, tradeTables: r2.tradeTables, asOf: r2.asOf, basis: (r2.basis || []).concat(['매물 가격 판단: 같은 지역·같은 종류 실거래 가운데값 비교(건물 특정 못 함)']), src: r2.src };
           } }
         if (r && (name === 'danji_find' || name === 'budget_search')) djPut(r);   // ⑤ 이 대화에서 찾은 단지

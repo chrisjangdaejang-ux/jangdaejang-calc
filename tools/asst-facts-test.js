@@ -69,5 +69,9 @@ const AREA = { ok: true, value: { head: '서구 · 빌라 기간별', rows: ['r'
   t(AF.fill('수익률은 {{해당 결과에 facts 번호가 없어 직접 표기: 5.3%}}예요.', []).text === '수익률은 5.3%예요.' && !/\{\{/.test(AF.fill('값은 {{모름}}이에요. 끝.', []).text), 'F번호 아닌 중괄호는 값만 남기거나 문장째 뺌(6회차 s063-1)');
   { const cf = AF.factsOf('acq_tax', { ok: false, why: 'need', value: { cases: [{ houses: 1, total: 198, rate: 0.01 }, { houses: 2, total: 1512, rate: 0.08 }] } });
     t(cf.some(f => f.v === '1,314만 원' && /1주택보다/.test(f.t)), '집 수별 취득세 차이 묶음(6회차 m08-4)', cf); }
+  { const pf = AF.factsOf('price_check', { ok: true, value: { kind: 'villa', cmp: { basis: '전용면적 3.3㎡당', mine: 1322, med: 5324, n: 191, diff_pct: -75.2, diff_amt: 4002, period: '최근 3개월 2026.09.13~2026.12.12 계약' }, rows: ['강남구 · 빌라 기간별 거래 수·중간값\n최근 3개월 2026.09.13~12.12 · 191건 직거래 13건 포함 · 5억 4,500만 원 191건 기준 · 5,324만 원 · 8,791만 원'] } });
+    t(pf.some(f => /이 매물/.test(f.t) && f.v === '1,322만 원') && pf.some(f => /3\.3㎡당 차이/.test(f.t) && f.v === '4,002만 원') && pf.some(f => /지역 대표값/.test(f.t) && f.v === '5억 4,500만 원' && /2026\.09\.13~2026\.12\.12 계약 · 191건/.test(f.s)), '매물 가격 판단 묶음(매물 3.3㎡당·차이·지역 대표값 — 6회차 s001)', pf); }
+  { const ix = require('./fixtures/owner-seq/index.json'), G = require('../assets/guide-core.js'), sido = (ix.sido || []).map(x => ({ id: x.id, name: x.name, short: x.short }));
+    t(!G.extract('계산동 아파트 전용 84㎡대 전세 신규 2억 8천 이하', { sgg: [], sido }).sido && G.extract('대전 아파트 30평대 전세', { sgg: [], sido }).sido === '대전광역시', "'84㎡대 전세'는 대전이 아님(6회차 qb04)"); }
   console.log(`asst-facts: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
