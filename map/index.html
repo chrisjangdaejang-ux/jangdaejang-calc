@@ -1037,20 +1037,24 @@ function lgRows(k, gus){
     if (k === 'v' && KX.v[g] && KX.v[g].nx) { const X = KX.v[g]; for (const r of X.nx) put(g, r[0], r[1], (r[5] || r[7] || r[8] || [])[0], r, p => { const q = r.slice(); q[3] = p.lng; q[4] = p.lat; X.items.push(Object.assign(K.villaBld(q, X.meta, g), { live: true })); }); }
     if (k === 'o' && KX.o[g] && KX.o[g].nx) { const X = KX.o[g]; for (const r of X.nx) put(g, r[0], r[1], (r[10] || [])[0], r, p => { const q = r.slice(); q[5] = p.lng; q[6] = p.lat; X.items.push(Object.assign(K.offiItem(q, X.meta, g), { live: true })); }); }
     if (k === 'a' && GU[g] && GU[g].done && GU[g].nx) for (const r of GU[g].nx) { const last = ((r[5] || []).map(b => (b[9] || (b[8] || [])[0] || [])[0]).sort().pop()); put(g, r[0], r[2], last, r, p => { const id = sdOfCode(g), q = r.slice(); q[3] = p.lng; q[4] = p.lat; if (SD[id] && SD[id].st === 'ok') C.mergeGu(SD[id], { g, d: [q], pr: GU[g].pr }, id, IX.months.length); }); }
-    if (k === 'c' && CF[g] && CF[g].st === 'ok') for (const it of CF[g].items) if (it.lat == null) put(g, it.dong, it.jibun, it.st && it.st.last, it, p => { it.lat = p.lat; it.lng = p.lng; it.xySrc = 'k'; });
+    if (k === 'c' && CF[g] && CF[g].st === 'ok') for (const it of CF[g].items) if (it.lat == null) put(g, it.dong, it.jibun, it.st && it.st.last, it, p => { it.lat = p.lat; it.lng = p.lng; it.xySrc = 'k'; if (!it.name) it.name = `${it.dong} ${it.jibun}`; });   // 이름 없는 건물은 지번으로(대표 12/25)
   }
   return out;
 }
+const liveOn = () => !!(MLIVE && K && MAP && MAP.kind === 'kakao' && S.mode === 'price' && !HQQ && MAP.zoom() >= 16);
+/** 조건을 벗어나면(확대 15 이하·지역 분석·조건 검색) 예약과 남은 물음을 바로 멈춤 */
+function liveStop(){ clearTimeout(LGTM); LGTM = null; if (LGEO) LGEO.stop(); }
 function liveGeo(bb){
-  if (!MLIVE || !K || !MAP || MAP.kind !== 'kakao' || S.mode !== 'price' || HQQ || MAP.zoom() < 16) return;
+  if (!liveOn()) { liveStop(); return; }
   if (!LGEO) { const ask = MLIVE.kakaoAsk(); if (!ask) return; LGEO = MLIVE.make({ ask, found: () => render() }); }
   const ks = ['v', 'o'].filter(k => K.shows(S.kd, k)); if (K.shows(S.kd, 'a')) ks.push('a'); if (bShow() && K.shows(S.kd, 'bld') && (!BTY || BTY === 'c')) ks.push('c');
   const gus = [...new Set([...Object.keys(KX.v), ...Object.keys(KX.o), ...Object.keys(GU), ...Object.keys(CF)])].filter(g => { const c = GEO && GEO.sgg && GEO.sgg[g]; return !c || (Math.abs(c[1] - bb.n) < 0.4 && Math.abs(c[0] - bb.e) < 0.5); });   // 시·군·구 가운데가 약 40km 안인 곳만
-  const all = []; for (const k of ks) all.push(...lgRows(k, gus)); if (!all.length) return;
+  const all = []; for (const k of ks) all.push(...lgRows(k, gus)); if (!all.length) { liveStop(); return; }
   for (const x of all) { const p = LGEO.get(x.key); if (p === undefined) continue; x.src._lg = 1; if (p) try { x.add(p); } catch (e) {} }
   clearTimeout(LGTM);                                               // 지도를 움직이는 동안은 묻지 않고, 멈춘 뒤 0.5초
   LGTM = setTimeout(() => {
-    const b2 = MAP.bounds(), here = []; if (MAP.zoom() < 16) return;
+    if (!liveOn()) { liveStop(); return; }
+    const b2 = MAP.bounds(), here = [];
     for (const id in SD) for (const d of SD[id].list || []) if (C.inBox(b2, d.lat, d.lng, 0)) here.push(d);
     for (const k of ['o', 'v']) for (const g in KX[k]) for (const it of KX[k][g].items || []) if (!it.zone && C.inBox(b2, it.lat, it.lng, 0)) here.push(it);
     const ds = new Map(); for (const sd of new Set(gus.map(g => g.slice(0, 2)))) { const rows = bDong(sd); if (rows === undefined) continue; for (const [k, c] of MLIVE.dongsIn(b2, gus.filter(g => g.slice(0, 2) === sd), rows, here)) ds.set(k, c); }
@@ -1283,6 +1287,7 @@ $('mlist').addEventListener('click', e => {
 
 function render(){
   if (!MAP || !IX) return;
+  if (!liveOn()) liveStop();                                        // 시·도·구 보기, 지역 분석으로 바뀐 때도(kView 를 거치지 않음)
   fsMeasure();
   const z = MAP.zoom(), lv = C.level(z), bb = MAP.bounds(), next = new Map(), gl = [], djc = [];
   const showA = !K || K.shows(S.kd, 'a'), kindName = (KTAG(S.kd).full || KTAG(S.kd).t || '');
