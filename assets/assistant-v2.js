@@ -923,6 +923,27 @@
                 : '예산을 아끼려면 같은 면적끼리 금액을 비교하고, 같은 건물 최근 거래로 시세를 확인해 보세요.'); }
             if (L2.length) { const hi = paras.findIndex(p => /목적별|상황별/.test(p)); if (hi >= 0) paras[hi] = paras[hi].replace(/\s+$/, '') + '\n' + L2.map(x => '- ' + x).join('\n'); else paras.push('**목적별로 보면**\n' + L2.map(x => '- ' + x).join('\n')); } }
           body = paras.join('\n\n'); } }
+      /* 평수 환산 보장(10회차 c2-3·m05-3·m11-3 — '삼 억이면 몇 평 살 수 있어?'에 계산 카드가 막히거나 못 내 '계산할 수 없어요'로 끝남):
+         예산(사용자 금액) ÷ 3.3㎡당 대표값(이번 결과의 맨 위 기간 줄 → 없으면 순위 줄 범위 → 없으면 직전 답 자료) = 약 N평(약 ㎡). 값은 도구 표 그대로, 나눗셈만 화면이 */
+      { const PYQ = /(몇\s*평|몇\s*(㎡|제곱)|평\s*(정도|쯤)?\s*(살|사|되|돼)|면적은?\s*(얼마|어느))/;
+        const G0p = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null);
+        const fxq = G0p && G0p.spokenFix ? G0p.spokenFix(String(t)).text : String(t), mon = G0p && G0p.moneys ? (G0p.moneys(fxq).find(m => +m.v > 0) || null) : null;
+        if (PYQ.test(String(t || '')) && mon && !/\d[\d,.]*\s*평(?!형|당)/.test(body.replace(/3\.3\s*㎡/g, ''))) {
+          const AFp = root.JDJ_FACTS || (typeof require === 'function' ? (() => { try { return require('./asst-facts.js'); } catch (e) { return null; } })() : null);
+          const man = v => { const x = String(v || '').replace(/,/g, ''), e = /(\d+(?:\.\d+)?)\s*억/.exec(x), w = /(?:억\s*)?(\d+(?:\.\d+)?)\s*만/.exec(x); const n = (e ? +e[1] * 1e4 : 0) + (w ? +w[1] : 0); return n > 0 ? n : null; };
+          let one = null, rng = null;
+          for (const x of (r.results || used)) { if (!x || !x.r || !x.r.ok || !AFp) continue; const fs = AFp.factsOf(x.tool, x.r) || [];
+            const top = fs.find(f => /3\.3㎡당/.test(String(f.basis || f.t)) && /^최근\s/.test(String(f.t)) && /가운데값/.test(String(f.t)) && !/(연면적|대지권)/.test(String(f.t)));
+            if (top && man(top.v)) { one = top; break; }
+            const rk = fs.filter(f => /^\d+위 .*3\.3㎡당 가운데값/.test(String(f.t)) && man(f.v)); if (rk.length >= 2 && !rng) rng = rk; }
+          if (!one && !rng && ctx) { const vs = [...String(ctx).matchAll(/3\.3㎡당\s*([\d,]+만\s*원)/g)].map(m => man(m[1])).filter(Boolean); if (vs.length >= 1) rng = vs.map(v => ({ v: won0(v), t: '직전 답 자료' })); }
+          const pyOf = p => Math.round(+mon.v / p), sqm = p => Math.round(+mon.v / p * 3.305785);
+          let sen = '';
+          if (one) { const p = man(one.v); sen = `${won0(+mon.v)}을 ${String(one.t).replace(/\s*가운데값$/, '')} 가운데값 ${one.v}${one.s ? `(${one.s})` : ''}으로 나누면 약 ${pyOf(p).toLocaleString('ko-KR')}평(약 ${sqm(p).toLocaleString('ko-KR')}㎡)이에요.`; }
+          else if (rng) { const ps = rng.map(f => man(f.v)).filter(Boolean), lo = Math.min(...ps), hi = Math.max(...ps); sen = lo === hi ? `${won0(+mon.v)}을 3.3㎡당 ${won0(lo)}으로 나누면 약 ${pyOf(lo).toLocaleString('ko-KR')}평이에요.` : `${won0(+mon.v)}을 앞서 본 곳들의 3.3㎡당 ${won0(lo)}~${won0(hi)}으로 나누면 약 ${pyOf(hi).toLocaleString('ko-KR')}~${pyOf(lo).toLocaleString('ko-KR')}평(약 ${sqm(hi).toLocaleString('ko-KR')}~${sqm(lo).toLocaleString('ko-KR')}㎡)이에요.`; }
+          if (sen) { const DENY = /(계산할\s*수\s*없|단정해\s*말씀드리기\s*어려|확인할\s*자료가\s*없|수치로\s*적지\s*않|하나로\s*정해)/;
+            body = String(body).split('\n').map(l => /^\s*\|/.test(l) ? l : l.split(/(?<=[.!?])\s+/).filter(x => !DENY.test(x)).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+            body = `${sen} 실제 면적은 위치·용도지역·도로 조건에 따라 달라질 수 있어요.\n\n${body}`; } } }
       /* 깡통전세 위험 신호(메인 12/26 · #612 독립 검증 18:36Z — 위험 낱말이 있는지로 판단하면 '깡통전세가 아니므로 안심하셔도 됩니다'도 통과): 도구 risk 가 있으면
          ① 위험을 부정·안심시키는 문장과 '돈이 남는다·자기자금이 안 든다' 같은 투자 매력 문장은 빼고 ② 도구 경고 문장을 늘 맨 앞에(같은 문장이 이미 있으면 한 번만) */
       { const rk = (r.results || used).map(x => x && x.r && x.r.ok !== undefined && x.r.value && x.r.value.risk).filter(Boolean)[0];
