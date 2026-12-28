@@ -135,6 +135,7 @@
     }
     /* 도구가 돌려준 화면 재료(표 tbl·tbl2·접기 fold·후속 단추 quick·최근 거래 표 tradeTables·그래프 charts·계산표 calcViews)를 v1 과 같은 칸으로 — AI 글 아래에 같은 렌더러가 그림.
        숫자는 도구 결과 그대로라 AI 글(숫자 검사 통과)과 같은 출처. 계산표는 사용자가 계산을 물었을 때만(대표 12/23 22:46) */
+    const ATB = () => root.JDJ_ATABLES || (typeof require === 'function' ? (() => { try { return require('./asst-tables.js'); } catch (e) { return null; } })() : null);
     const TB_TOOLS = { closing_costs: 1, budget_search: 1, cy_rules: 1, cy_scores: 1, redev_pick: 1, cy_notices: 1, cy_nearby: 1, switch_recommend: 1, region_rank: 1, nonres_rank: 1, region_lease: 1, area_trades: 1, market_lookup: 1, cy_special: 1 };
     /* 같은 계산 카드가 3장 이상(후보마다 취득세 등 — 5차 뒤 운영 J1·J4 '취득세까지 포함하면?'에 카드 5~6장이 이어져 4,000자)이면 첫 장(계산 과정)만 카드로 두고
        전부를 한 표로(입력 중 서로 다른 칸 + 결과 — 숫자는 카드 값 그대로, 계산 새로 하지 않음). 표 칸이 이미 차 있으면 그대로 둠 */
@@ -202,7 +203,10 @@
           msg.hy.t = D.text; if (D.quick && D.quick.length && !(msg.hy.quick && msg.hy.quick.length)) msg.hy.quick = D.quick; if (D.added.length) msg.hy.dq = D.added; } }
       const rvr = okR.filter(x => x.tool === 'redev_value' && x.r.value && Array.isArray(x.r.value.rows) && x.r.value.rows.length).pop();
       if (rvr) { const v = rvr.r.value; msg.hy.tbl = { cap: v.cap || '재건축·재개발 투자 어림 — 추정, 가정은 아래', head: ['항목'].concat(v.cols || []), rows: v.rows, note: v.tnote || '' }; }
-      if (!msg.hy.tradeTables && !msg.hy.scope_hidden) { const own = okR.filter(x => Array.isArray(x.r.tradeTables) && x.r.tradeTables.length).pop(); if (own) msg.hy.tradeTables = own.r.tradeTables; }
+      if (!msg.hy.tradeTables && !msg.hy.scope_hidden) { const own = okR.filter(x => Array.isArray(x.r.tradeTables) && x.r.tradeTables.length), TB = ATB(), P = TB ? TB.pick(results, (E2 && E2.body0) || msg.hy.t) : null;
+        /* 실거래 표는 AI 가 부른 종류별로 나란히 · 못 받은 종류를 다른 종류 표로 대신하지 않음(asst-tables — 질문 낱말로 고르지 않음, 12/28 #919). 종류가 하나뿐이면 예전처럼 마지막 표 */
+        const rest = P ? own.filter(x => P.hide.indexOf(x) < 0) : own, o1 = rest[rest.length - 1];
+        if (P && P.multi) msg.hy.tradeTables = [].concat(...P.show.map(x => x.r.tradeTables)); else if (o1) msg.hy.tradeTables = o1.r.tradeTables; else if (own.length) msg.hy.noAutoTrades = 1; }
       /* 물은 거래 종류 지키기(대표 12/26 공통 규칙 · 은마 P0): 전세·월세를 물었는데 도구가 준 표가 매매 거래 표뿐이면 붙이지 않음 */
       { const q = String(t || ''), rq = /(전세|월세|전월세|보증금|임대료)/.test(q), sq = /(매매|매수|매도|집값|실거래가|사려|살\s*때)/.test(q);
         if (rq && !sq && Array.isArray(msg.hy.tradeTables)) { const kept = msg.hy.tradeTables.filter(g => g && /(전세|월세|전월세|보증금)/.test(String(g.cap || '') + ' ' + (g.head || []).join(' '))); msg.hy.tradeTables = kept.length ? kept : null; msg.hy.noAutoTrades = !kept.length; } }
@@ -779,6 +783,7 @@
             if (x) used.push({ tool: 'lease_calc', args: { calc: 'jeonse_safety', dep: +dep.v, kb: +sale.v }, r: x }); } } }
         /* 순위 결과를 다른 기준으로 다시 부른 경우도(8회차 LOCAL qb09-2 — '연면적 3.3㎡당 기준'에 nonres_rank(pp, 대지 기준 정렬)를 다시 불러 '연면적 가장 높은 1,113만 원'(실제 1,377만 원)): 이 결과 줄을 물은 기준으로 정렬해 붙임 */
         if (r && r.ok && r.value && /^(nonres_rank|region_rank)$/.test(name) && Array.isArray(r.value.rows) && uSents.length > 1) { const ro = reorder(t, '줄(도구 값): ' + r.value.rows.map(l => String(l).replace(/\n/g, ' ')).join(' | ')); if (ro) r.value.reorder = ro.reorder; }
+        { const TB = ATB(), nt = TB && r && r.ok ? TB.noteOf(name, args, used) : ''; if (nt) r = Object.assign({}, r, { value: Object.assign({}, r.value || {}, { kinds_note: nt }) }); }   // 다른 종류를 이미 조회했으면 나눠 말하라고 알림(호출은 막지 않음 · 12/28 #919)
         used.push({ tool: name, args, r }); return r;
       };
       /* 같은 턴 같은 호출은 한 번만(대표 12/27 개발 순서 1 · P0 qa1007·x06 — AI 가 같은 도구를 같은 인자로 2~3번 불러 왕복·비용만 늘던 것): 도구 이름 + 인자(키 순서 무관)가 같으면
@@ -819,7 +824,7 @@
          준비 표시 없이 멈춘 것처럼 보여, 사용자·시험 모두 바로가기·단추 없는 반쪽 답을 최종 답으로 봄) */
       let nTry = 0; const again = () => { try { if (typeof root.JDJ_ASTREAM_VIEW === 'function') root.JDJ_ASTREAM_VIEW('', { reset: 1 }); if (typeof root.JDJ_ASTAGE === 'function') root.JDJ_ASTAGE('답을 한 번 더 확인하고 있어요'); } catch (e) {} };
       const once = async tier => { if (nTry++ > 0) again(); used.length = 0; MEMO.clear(); Object.keys(used0).forEach(k => { delete used0[k]; });
-        try { return gw && gw.chat ? await gw.chat({ mode: 'v2', noTools, ctx: noTools ? '' : [FACT_RULE, RECALL, cond, tyH, ctx].filter(Boolean).join('\n'), text: t, turns, pending: null, tools: noTools ? [] : (T ? T.NAMES : []), today: E.today, hq: '', known: '', ctab: '', pre: [], tier: tier || undefined, ref: REFON || undefined }, run) : null; } catch (e) { return { ok: false, why: 'error' }; } };
+        try { return gw && gw.chat ? await gw.chat({ mode: 'v2', noTools, ctx: noTools ? '' : [FACT_RULE, RECALL, cond, tyH, ctx].filter(Boolean).join('\n'), text: t, turns, pending: null, tools: noTools ? [] : (T ? T.NAMES : []), today: E.today, hq: '', known: '', ctab: '', pre: [], tier: tier || undefined, ref: REFON || undefined, verify: (x, rs1) => { const TB = ATB(), M = TB ? TB.mixedSums(x, rs1) : [], W = TB ? TB.misattributed(x, rs1) : []; return [M.length ? TB.sayMix(M) : '', W.length ? TB.sayMis(W) : ''].filter(Boolean).join(' · '); } }, run) : null; } catch (e) { return { ok: false, why: 'error' }; } };
       const bad = x => !x || !x.ok || !String(x.text || '').trim();
       r = await once();
       /* 이어 묻기를 도구 없이 직전 자료만 보고 답해 숫자 확인에서 문장이 빠진 경우(9회차 m08-2·c1-2·qb06-2·qb07-3·qb10-3·c2-3 — '전세는 얼마야?'에 지역·값 문장이 빠지고
@@ -847,11 +852,17 @@
         return { msgs: [failMsg(why, text, t)], hst: hst || null, trace: { v2: 1, v2fail: why, v2try: tries, live: false, tools: [], won: (r && +r.won) || 0 } };
       }
       const results = (r.results || used).filter(x => !(x && x.r && x.r.dup));   // 같은 호출 되풀이(dup)는 결과에서 뺌 — 표·근거·다음 턴 자료는 첫 결과로
-      const rs = results.map(x => x && x.r).filter(Boolean);
+      let rs = results.map(x => x && x.r).filter(Boolean);
       /* 자기모순 검사(대표 12/26 공통 규칙 1 — '오 억 대전 투자': 후보 표를 보여 주고 '실거래 자료를 확인할 수 없어 추천하지 않을게요'): 이번 도구 결과에 자료(후보·표·값)가 있으면
          '자료를 확인할 수 없다·찾지 못했다·추천하지 않겠다' 문장은 빼고 내보냄(그 문장만 — 숫자·표는 그대로) */
       const hasData = (r.results || used).some(x => x && !x.auto && x.r && x.r.ok && x.r.value && ((Array.isArray(x.r.value.items) && x.r.value.items.length) || (Array.isArray(x.r.value.rows) && x.r.value.rows.length) || x.r.tbl || (Array.isArray(x.r.tradeTables) && x.r.tradeTables.length) || x.r.value.head));
-      let body = denyStrip(tidy(r.text), hasData);
+      /* 부른 종류 가운데 자료를 못 받은 것이 있으면 '확인하지 못했어요'는 맞는 말 — 빼지 않음. 서로 다른 자료의 건수를 더한 문장은 다시 쓴 뒤에도 남았으면 뺌(12/28 #919) */
+      const TB0 = ATB(), failK = TB0 ? TB0.failedQueries(results) : [];
+      let body = denyStrip(tidy(r.text), hasData && !failK.length);
+      { const M = TB0 ? TB0.mixedSums(body, results) : []; if (M.length) { const b1 = TB0.dropMix(body, M); body = b1 || '조회한 자료는 지역·기간·종류가 서로 달라 더하지 않고 아래 표에 따로 보여 드려요.'; } }
+      { const W = TB0 ? TB0.misattributed(body, results) : []; if (W.length) body = TB0.fixMis(body, W); }   // 다른 조회의 숫자를 제 것처럼 쓴 문장(분양권 707건)은 다시 쓴 뒤에도 남았으면 뺌
+      const body0 = body, PK = TB0 ? TB0.pick(results, body0) : null, hidden = x => !!(PK && PK.hide.indexOf(x) >= 0);   // 이번 답에 붙이지 않는 실거래 결과 — 표·핵심 숫자·기준일에서 같이 뺌
+      rs = results.filter(x => !hidden(x)).map(x => x && x.r).filter(Boolean);
       /* 숫자 답의 한계 한 줄(7회차 — 한계·확인할 점 없는 답 18→28: 전세 대표값·거래량·취득세 답이 숫자만 말하고 끝남): 답에 한계·확인 말이 없으면 쓴 도구에 맞는 한 줄을 붙임(숫자 없는 일반 안내) */
       /* 한계 말 판정(문서 이름만 나온 것은 한계 아님 — 독립 QA #903 8134930418: '등기 수수료'·'등기부등본을 제출해요'·'건축물대장은 아파트예요'에 한계 줄이 사라지던 것 → 확인·열람 문맥일 때만) · 대화 품질 기준(DQ5)과 같은 낱말로(9회차 DQ5 15턴 — '참고값'·'판단할 수는 없고'를 한계 말로 보고 한 줄을 붙이지 않았는데 품질 기준은 한계로 보지 않음) */
       { const LIMW = /다만|단,|주의|한계|확인(이|해|하|할|된|되)|다를\s*수|달라질\s*수|아니에요|아닙니다|과거\s*(거래|신고)|신고(된|가)\s*(과거|늦)|호가|(현장\s*)?실사[^.\n]{0,10}(필요|해|하)|(등기부?\s*(등본)?|건축물대장|토지이용계획)[^.\n]{0,15}(확인|떼|열람|살펴|보세요|봐야|필요)|은행\s*(심사|감정)|단정|어림|참고(용|로|만|해|하)|가정|반영하지\s*않|빠져|포함하지\s*않|정확한\s*[^.\n]{0,10}(은|는)|될\s*수\s*있|추가될|초과하면|경우로\s*(했|계산)|기준이며|(이면|라면)\s*달라|별도(이|로|예)/;
@@ -872,17 +883,24 @@
          가격 판단(price_check 지역 비교)·시세 질문 흐름(region_rep) 결과의 맨 위 기간 줄(거래 수·거래가 가운데값·실제 날짜)이 첫 문단에 없으면 그 줄을 한 문장으로 첫 문단 뒤에(값은 도구 표 그대로 — 지어낸 숫자 없음) */
       { const AF1 = root.JDJ_FACTS || (typeof require === 'function' ? (() => { try { return require('./asst-facts.js'); } catch (e) { return null; } })() : null);
         let key = null;
-        if (AF1 && AF1.factsOf) for (const x of (r.results || used)) { if (!x || !x.r || !x.r.ok || !x.r.value) continue;
-          if (((x.tool === 'price_check' && x.r.value.fallback === 'area') || (x.tool === 'area_trades' && /(시세|얼마|가격|적당|싼\s*거|비싼|어때|나왔는데)/.test(String(t || '')) && !PERIOD_SAID.test(String(t || '')))) && Array.isArray(x.r.tradeTables)) {   // 지역 실거래 표(area_trades)로 답한 시세·가격 판단도(8회차 LOCAL s161 — 같은 질문이 area_trades 경로로도 감)
+        const presaleOnly = PK && PK.show.length === 1 && PK.show[0].args.kind === 'presale';   // AI 가 분양권 실거래로 답함
+        if (AF1 && AF1.factsOf) for (const x of (r.results || used)) { if (!x || !x.r || !x.r.ok || !x.r.value || hidden(x)) continue;
+          if (((x.tool === 'price_check' && x.r.value.fallback === 'area') || (x.tool === 'area_trades' && /(시세|얼마|가격|적당|싼\s*거|비싼|어때|나왔는데)/.test(String(t || '')) && !PERIOD_SAID.test(String(t || ''))) || (presaleOnly && x === PK.show[0])) && Array.isArray(x.r.tradeTables)) {   // 분양권 실거래 질문도(10회차 qa0110·qa0810 — 첫 문단이 '나눠 봤어요'뿐)   // 지역 실거래 표(area_trades)로 답한 시세·가격 판단도(8회차 LOCAL s161 — 같은 질문이 area_trades 경로로도 감)
             const st = x.r.tradeTables.find(g => g && Array.isArray(g.months) && Array.isArray(g.rows) && g.rows.length);
             if (st) { const lab = String(st.rows[0][0] || '').split('\n')[0].trim(); key = AF1.factsOf('area_trades', { ok: true, tradeTables: [Object.assign({}, st, { rows: [st.rows[0]] })] }).filter(f => f.t.indexOf(lab) === 0); } }
           else if (x.r.value.region_rep && Array.isArray(x.r.value.region_rep.facts) && /^시세 질문/.test(String(x.r.value.region_rep.use || ''))) key = x.r.value.region_rep.facts.map(f => Object.assign({}, f, { t: String(f.t).replace(/^지역 대표값\s*/, '') }));
           if (key && key.length) break; }
-        const med = key && key.find(f => /거래가 가운데값$/.test(f.t)), cnt = key && key.find(f => /거래 수$/.test(f.t));
-        if (med) { const nz = z => String(z || '').replace(/[\s,]/g, ''), paras = String(body).split(/\n\s*\n/), i0 = paras.findIndex(p => p.trim() && !/^\s*\|/.test(p)), p0 = i0 >= 0 ? paras[i0] : '';
-          if (nz(p0).indexOf(nz(med.v)) < 0) { const lab = med.t.replace(/\s*거래가 가운데값$/, ''), sp = (/(\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약)/.exec(med.s) || [])[1] || '', nb = (/([\d,]+건)/.exec(med.s) || [])[1] || '', kd = String(med.kind || '').replace(/\s+·\s+/g, ' ').trim();
-            const sen = `${kd ? kd + ' ' : ''}${lab}${sp ? `(${sp})` : ''} 거래는 ${cnt ? cnt.v : nb}이고, 거래가 가운데값은 ${med.v}${nb && cnt && nz(nb) !== nz(cnt.v) ? `(${nb} 기준)` : ''}이에요.`;
-            if (i0 >= 0) paras.splice(i0 + 1, 0, sen); else paras.unshift(sen); body = paras.join('\n\n'); } } }
+        const nz = z => String(z || '').replace(/[\s,]/g, '');
+        const senOf = ky => { const med = ky && ky.find(f => /거래가 가운데값$/.test(f.t)), cnt = ky && ky.find(f => /거래 수$/.test(f.t)); if (!med) return null;
+          const lab = med.t.replace(/\s*거래가 가운데값$/, ''), sp = (/(\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약)/.exec(med.s) || [])[1] || '', nb = (/([\d,]+건)/.exec(med.s) || [])[1] || '', kd = String(med.kind || '').replace(/\s+·\s+/g, ' ').trim();
+          return { v: med.v, sen: `${kd ? kd + ' ' : ''}${lab}${sp ? `(${sp})` : ''} 거래는 ${cnt ? cnt.v : nb}이고, 거래가 가운데값은 ${med.v}${nb && cnt && nz(nb) !== nz(cnt.v) ? `(${nb} 기준)` : ''}이에요.` }; };
+        const topOf = x => { const st = AF1 && AF1.factsOf && x.r.tradeTables.find(g => g && Array.isArray(g.months) && Array.isArray(g.rows) && g.rows.length); if (!st) return null;
+          const lab = String(st.rows[0][0] || '').split('\n')[0].trim(); return AF1.factsOf('area_trades', { ok: true, tradeTables: [Object.assign({}, st, { rows: [st.rows[0]] })] }).filter(f => f.t.indexOf(lab) === 0); };
+        /* 분양권과 다른 종류 표를 나란히 붙이는 답: 종류마다 이름·지역·기간을 붙인 한 줄씩(본문에 그 가운데값이 없을 때만) — 한쪽 값만 말해 다른 쪽 값처럼 읽히지 않게(#919) */
+        const many = PK && PK.multi && PK.show.some(x => x.args.kind === 'presale') ? PK.show.map(x => senOf(topOf(x))).filter(z => z && nz(body).indexOf(nz(z.v)) < 0).map(z => z.sen) : [];
+        const one = many.length ? null : senOf(key), paras = String(body).split(/\n\s*\n/), i0 = paras.findIndex(p => p.trim() && !/^\s*\|/.test(p)), p0 = i0 >= 0 ? paras[i0] : '';
+        const add = many.length ? many.join('\n') : one && nz(p0).indexOf(nz(one.v)) < 0 ? one.sen : '';
+        if (add) { if (i0 >= 0) paras.splice(i0 + 1, 0, add); else paras.unshift(add); body = paras.join('\n\n'); } }
       /* 계산식 질문의 숫자 예시 보장(8회차 qb05-4 LOCAL — '연 수익률 계산식만 설명'에 식만 말하고 직전 답의 북구 총수익률 연 8.3% 같은 집예보 값이 빠짐):
          수익률 계산식을 묻고 답에 % 값이 없으면, 이번 결과(yield_ref)나 직전 답 자료의 '건물 총수익률' 줄 중 대화 지역 줄을 그대로 한 문장(값·기간 그대로 — 새 계산 없음) */
       if ((/(계산식|공식|식만|식\s*(을|좀)?\s*(알려|설명)|어떻게\s*계산)/.test(String(t || '')) || (r.results || used).some(x => x && x.r && x.r.value && x.r.value.yield_ref)) && YQ.test(uSents.slice(0, 2).join(' ')) && !/\d+(?:\.\d+)?\s*%/.test(body) && !/((이|그|해당|이번)\s*(건물|집|매물|호실)|실제\s*(임대료|수익률|월세))/.test(String(t || ''))) {   // 개별 건물 실제 값을 물으면 지역 값으로 대신하지 않음(독립 QA #902 8135578041)   // 9회차 qb05-5: 수익률 자료(yield_ref)를 받은 답이면 계산식 질문이 아니어도
@@ -963,7 +981,7 @@
           else if ((results || []).some(x => x && x.tool === 'budget_search' && x.r && x.r.ok)) LASTRANK = []; }
         last = { key: keyOf(body).slice(0, 40), ctx: [talkRegion ? `대화 지역(가장 최근 도구 지역): ${talkRegion}` : '', candLine(), c0, last && last.ctx0 ? '[그 전 답] ' + last.ctx0 : ''].filter(Boolean).join('\n').slice(0, 2400), ctx0: c0.slice(0, 700) }; }
       const msg = { who: 'bot', hy: { kind: 'ai', v2: 1, t: body, links, asOf, src: src.slice(0, 4), tools: results.map(x => x && x.tool).filter(Boolean).slice(0, 12) } };
-      await views(msg, results, t, Object.assign({}, EV, { lastU: uAll.length ? uAll[uAll.length - 1] : '', lastB: (turns.filter(x => x.r === 'b').pop() || {}).t || '' })).catch(() => null);
+      await views(msg, results, t, Object.assign({}, EV, { body0, lastU: uAll.length ? uAll[uAll.length - 1] : '', lastB: (turns.filter(x => x.r === 'b').pop() || {}).t || '' })).catch(() => null);
       /* 기간 하나(공통 규칙 14-1-2 · P0 s041 12/27): 화면에서 뺀 표(시세 질문의 순위표 등)의 기준 줄 '최근 1년 2025.12.01~'이 보이는 표의 '최근 3개월 2026.08.24~'와 함께 나와
          한 답에 기간이 둘로 보이던 것 — 뺀 표 도구의 asOf 는 빼고, 남는 기준 줄이 있을 때만(기준 줄이 통째로 사라지지 않게) */
       { const dt = msg.hy._dropT || []; delete msg.hy._dropT;

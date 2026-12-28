@@ -756,6 +756,9 @@
             if (EQ.length && !fixed && round <= ROUNDS) { fixed = 1; if (sv) sv.reset(); lat.eqBad = EQ.slice(0, 3);
               fix = { prev: String(r.text || '').slice(0, 3000) + `\n[식 검산: ${EQ.map(e => `${e.expr} 의 맞는 값은 ${wonFmt(e.right)}`).join(' · ')} — 금액을 직접 더하고 빼지 말고 계산 도구(transfer_tax·acq_tax·calc_card 등)를 다시 불러 그 결과 값으로 쓰세요]`, bad: [] }; continue; }
             if (EQ.length) { lat.eqBad = EQ.slice(0, 3); r.text = String(r.text || '').split('\n').map(l => l.split(/(?<=[.!?])\s+/).filter(sn => !EQ.some(e => sn.indexOf(e.said) >= 0)).join(' ')).join('\n'); } }
+          /* 답 글 검사(부르는 쪽이 준 verify — 내 비서 v2: 지역·기간·종류가 다른 자료의 건수를 더한 문장): 걸리면 이유를 알려 한 번 다시 쓰게. 다시 써도 남으면 부르는 쪽이 그 문장을 뺌 */
+          if (req && typeof req.verify === 'function' && !fixed && round <= ROUNDS) { let vw = ''; try { vw = req.verify(String(r.text || ''), results) || ''; } catch (e) { vw = ''; }
+            if (vw) { fixed = 1; if (sv) sv.reset(); lat.verify = 1; fix = { prev: String(r.text || '').slice(0, 3000) + `\n[자료 검사: ${String(vw).slice(0, 600)}]`, bad: [] }; continue; } }
           const G = numGuard(r.text, srcs.concat(userTexts), userTexts);
           const raw = String(r.text || ''), lead0 = raw.replace(/^[\s*#>-]+/, '').slice(0, 24);
           /* 첫 문장(답의 핵심)이 빠지면 남은 글이 '다만 …'으로 시작해 질문에 답하지 못함 → 한 번 다시 쓰게(실제 AI 대량 시험 12/10 — M0157·M1081·M1681·M2029·M2917) */
