@@ -202,7 +202,11 @@
           msg.hy.t = D.text; if (D.quick && D.quick.length && !(msg.hy.quick && msg.hy.quick.length)) msg.hy.quick = D.quick; if (D.added.length) msg.hy.dq = D.added; } }
       const rvr = okR.filter(x => x.tool === 'redev_value' && x.r.value && Array.isArray(x.r.value.rows) && x.r.value.rows.length).pop();
       if (rvr) { const v = rvr.r.value; msg.hy.tbl = { cap: v.cap || '재건축·재개발 투자 어림 — 추정, 가정은 아래', head: ['항목'].concat(v.cols || []), rows: v.rows, note: v.tnote || '' }; }
-      if (!msg.hy.tradeTables && !msg.hy.scope_hidden) { const own = okR.filter(x => Array.isArray(x.r.tradeTables) && x.r.tradeTables.length), pre = /(분양권|입주권)/.test(String(t || '')) ? own.filter(x => x.args && x.args.kind === 'presale').pop() : null, o1 = pre || own.pop(); if (o1) msg.hy.tradeTables = o1.r.tradeTables; }   // 분양권 질문은 분양권 표(10회차 qa0210 — 마지막 결과인 기존 아파트 표가 붙던 것)
+      if (!msg.hy.tradeTables && !msg.hy.scope_hidden) { const own = okR.filter(x => Array.isArray(x.r.tradeTables) && x.r.tradeTables.length), pi = preIntent(t), isP = x => x.args && x.args.kind === 'presale';
+        const pre = own.filter(isP).pop(), apt = own.filter(x => !isP(x)).pop();
+        /* 분양권만 물으면 분양권 표(10회차 qa0210 — 마지막 결과인 기존 아파트 표가 붙던 것) · 둘 다·각각·비교면 두 표를 나란히(표 제목에 지역·종류가 있어 나뉨 — 12/28 ChatGPT HOLD #919 '표는 분양권 하나만 남음') · 분양권을 뺐으면 기존 아파트 표 */
+        const o1 = pi === 'only' ? (pre || own[own.length - 1]) : pi === 'neg' ? (apt || own[own.length - 1]) : own[own.length - 1];
+        if (pi === 'both' && pre && apt) msg.hy.tradeTables = pre.r.tradeTables.concat(apt.r.tradeTables).slice(0, 4); else if (o1) msg.hy.tradeTables = o1.r.tradeTables; }
       /* 물은 거래 종류 지키기(대표 12/26 공통 규칙 · 은마 P0): 전세·월세를 물었는데 도구가 준 표가 매매 거래 표뿐이면 붙이지 않음 */
       { const q = String(t || ''), rq = /(전세|월세|전월세|보증금|임대료)/.test(q), sq = /(매매|매수|매도|집값|실거래가|사려|살\s*때)/.test(q);
         if (rq && !sq && Array.isArray(msg.hy.tradeTables)) { const kept = msg.hy.tradeTables.filter(g => g && /(전세|월세|전월세|보증금)/.test(String(g.cap || '') + ' ' + (g.head || []).join(' '))); msg.hy.tradeTables = kept.length ? kept : null; msg.hy.noAutoTrades = !kept.length; } }
@@ -217,6 +221,13 @@
       if (HB && HB.calcViewsOf && calcQ) { const LOAN_Q = /(대출|한도|LTV|DSR|빌리|빌릴|담보|융자)/i.test(String(t || '')), cv = HB.calcViewsOf((results || []).filter(x => !(x && x.tool === 'region_lease' && !/(수익|월세|임대\s*수입)/.test(String(t || ''))) && !(x && /^(comm_loan|loan_limit)$/.test(x.tool) && !LOAN_Q)));   /* 대출을 묻지 않았으면 대출 카드 안 붙임(운영 v2 12/26 '오피스텔 5% 수익 월세'에 오피스텔 담보대출 카드) */ /* 수익률 예시 카드는 수익률·월세를 물었을 때만(6차 V-R1 '송파구 전세가율'에 수익률 0.8% 카드가 붙던 것) */ const cvR = cardsRel(cv || [], t, msg.hy.t); if (cvR.length) { msg.hy.calcViews = cvR; if (HB.stripCalcDupMd) msg.hy.t = HB.stripCalcDupMd(msg.hy.t, cvR); calcMany(msg); } }
       if (AS && AS.chartsOf) { const ch = AS.chartsOf(results); if (ch && ch.length) msg.hy.charts = ch; }
     }
+    /* 분양권·입주권 의도(12/28 ChatGPT HOLD #919 — 단어만 보고 기존 아파트 도구 호출을 막아 '분양권은 제외하고'·'분양권이랑 기존 아파트 둘 다'까지 막던 것 → 호출은 막지 않고,
+       답에 쓰는 표·숫자 출처만 의도에 맞춤): 'neg' 분양권을 뺌(제외·말고·빼고·아닌) · 'both' 둘 다·각각·비교·함께·분양권과 기존 아파트 · 'only' 분양권만 · '' 분양권 말 없음 */
+    function preIntent(t) { const q = String(t || ''); if (!/(분양권|입주권)/.test(q)) return '';
+      const q1 = q.replace(/(분양권|입주권)(\s*[·,/]\s*|\s*(이나|나|또는|이랑|랑|과|와|하고)\s*)(분양권|입주권)/g, '$1');
+      if (/(분양권|입주권)\s*(은|는|이|가|을|를|도)?\s*(제외|말고|말구|빼고|빼면|아닌|아니고|아니라|없이|말곤|말고는|안\s*섞|섞지\s*말)/.test(q1)) return 'neg';
+      if (/(둘\s*다|두\s*가지\s*다|각각|비교|차이|대비|vs|견줘|함께|같이|나란히|모두\s*보여|따로따로|양쪽)/i.test(q1) || /(분양권|입주권)\s*(과|와|이랑|랑|하고|및)\s*[^,.?!]{0,12}(아파트|매매|전세|월세)/.test(q1) || /(아파트|매매)\s*(과|와|이랑|랑|하고|및)\s*[^,.?!]{0,6}(분양권|입주권)/.test(q1)) return 'both';
+      return 'only'; }
     let last = null, talkRegion = '';
     /* 이 대화에서 찾은 후보(단지 이름 → 도구 값) — 세금·비용 도구의 가격·면적·전세는 이 값으로(7차 운영 V-G1#3: 엑스포 매매 5억 3,600만 원 대신 예산 6억을 넣어 계산).
        화면 안에만(저장·전송 안 함 — 다음 턴 자료에는 이름·가격·면적·전세 대표값 요약만) */
@@ -389,10 +400,6 @@
         if (args.acqp != null && role.buy.length && role.buy.indexOf(+args.acqp) < 0) args.acqp = role.buy[0];
         if (args.salep != null && !(role.sale.indexOf(+args.salep) >= 0 || (same && args.acqp != null && +args.salep === +args.acqp) || (role.none.indexOf(+args.salep) >= 0 && !(args.acqp != null && +args.salep === +args.acqp)))) delete args.salep;   // 역할을 알 수 없는 금액('팔 때 4억')은 그대로 — 산 값과 같으면 뺌(예전 규칙)
         if (args.salep == null && same && args.acqp != null) args.salep = +args.acqp; }
-      /* 분양권·입주권 질문은 분양권 자료로(10회차 qa0110·qa0210·qa0410·qa0810 — '분양권 최근 1년 실제 거래를 기존 아파트 매매와 분리해서'에 AI 가 기존 아파트 매매(area_trades apt)를
-         함께 불러 화면 표가 기존 아파트 707건 표로 바뀌고, 같은 '최근 1년'에 두 가운데값이 섞임): 이번 말이 분양권·입주권이고 비교를 묻지 않았으면 기존 아파트 매매 조회는 하지 않음 */
-      if (/^(area_trades|trade_volume)$/.test(name) && String(args.kind || '') === 'apt' && /(분양권|입주권)/.test(String(t || '')) && !/(비교|차이|대비|vs|견줘|랑\s*같이|함께\s*보여)/i.test(String(t || '')))
-        return { ok: false, why: 'use_tool', value: { msg: "사용자는 분양권·입주권 거래를 물었어요 — 기존 아파트 매매는 조회하지 않았어요. area_trades(kind 'presale') 결과(분양권·입주권 전매 실거래)만으로 답하고, 첫 문단에 그 결과 맨 위 기간 줄의 거래 수·거래가 가운데값(기간 이름·실제 날짜)을 쓰세요. 기존 아파트 매매는 필요하면 따로 물어보시라고 한 줄로만" } };
       /* 빌라·오피스텔·단독 '시세'(매매)는 market_lookup 이 아니라 region_lease·area_trades(7회차 LOCAL P0 s041 — '광주 서구 빌라 시세'에 market_lookup 을 세 번 불러 매매 시세를 못 내고 전월세만) */
       if (name === 'market_lookup' && /(빌라|다세대|연립|오피스텔|단독|다가구)/.test(t) && /(시세|얼마|가격)/.test(t) && !/(전세|월세|보증금|임대)/.test(t))
         return { ok: false, why: 'use_tool', value: { msg: "빌라·오피스텔·단독 매매 시세는 market_lookup 이 아니라 region_lease(kind villa·offi·house — 매매·전월세 대표값) 또는 area_trades(kind, region)로 부르세요" } };
@@ -677,6 +684,9 @@
           used.push({ tool: name, args, r: c }); return c;
         }
         let r; try { r = await T.run({ id: 'v2', tool: name, args: args || {} }, EV); } catch (e) { r = { ok: false, why: 'fail' }; }
+        /* 분양권만 물었는데 기존 아파트 자료를 부른 경우(호출은 그대로): 결과에 섞지 말라는 안내만(12/28 ChatGPT HOLD #919 — 호출 가로채기 대신) */
+        if (r && r.ok && /^(area_trades|trade_volume)$/.test(name) && String((args || {}).kind || 'apt') === 'apt' && preIntent(t) === 'only')
+          r = Object.assign({}, r, { value: Object.assign({}, r.value || {}, { scope_note: '사용자는 분양권·입주권 거래만 물었어요 — 이 기존 아파트 값은 답의 숫자·표에 섞지 말고, 분양권·입주권(area_trades kind presale) 결과의 기간·거래 수·가운데값으로 답하세요. 기존 아파트가 궁금하면 따로 물어보시라고 한 줄로만' }) });
         /* 도구 실패 뒤 답 피하기(8회차 qb05-4·5 — 계산 카드 nomatch 뒤 '자료가 확인되지 않아 계산하지 않았어요'만): 실패해도 직전 답의 집예보 자료(ctx)에 쓸 숫자가 있으면 그 값(기간·출처와 함께)으로 답하게 — 모든 도구 공통 */
         /* 단독·다가구·빌라·오피스텔 수익률 질문을 계산 카드·순위로만 답하던 것(8회차 qb05-3~5 LOCAL — '월세 수익 실제 자료'·'연 수익률 계산식'·'결과 다시'에 region_lease 를 한 번도 부르지 않아
            '계산할 수 없어요'): 수익률을 물었는데 이번 턴에 region_lease 가 없으면 화면이 대화 지역·종류로 region_lease 를 한 번 불러 그 줄(월세 가운데값·건물 총수익률)을 함께 줌 */
@@ -841,6 +851,9 @@
         const why = (r && r.why) || 'fail';
         return { msgs: [failMsg(why, text, t)], hst: hst || null, trace: { v2: 1, v2fail: why, v2try: tries, live: false, tools: [], won: (r && +r.won) || 0 } };
       }
+      /* 분양권만 물었는데 AI 가 기존 아파트 자료도 불렀으면(호출은 막지 않음) 그 자료는 이번 답의 표·숫자 근거에서 뺌 — 분양권 자료가 있을 때만(수치 출처 일치 · 12/28 #919) */
+      if (Array.isArray(r.results) && preIntent(t) === 'only' && r.results.some(x => x && x.r && x.r.ok && x.args && x.args.kind === 'presale'))
+        r.results = r.results.filter(x => !(x && /^(area_trades|trade_volume)$/.test(String(x.tool || '')) && x.args && String(x.args.kind || 'apt') === 'apt'));
       const results = (r.results || used).filter(x => !(x && x.r && x.r.dup));   // 같은 호출 되풀이(dup)는 결과에서 뺌 — 표·근거·다음 턴 자료는 첫 결과로
       const rs = results.map(x => x && x.r).filter(Boolean);
       /* 자기모순 검사(대표 12/26 공통 규칙 1 — '오 억 대전 투자': 후보 표를 보여 주고 '실거래 자료를 확인할 수 없어 추천하지 않을게요'): 이번 도구 결과에 자료(후보·표·값)가 있으면
