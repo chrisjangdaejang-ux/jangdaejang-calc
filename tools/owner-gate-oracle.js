@@ -81,8 +81,20 @@ function gather(d, S, hist, today) {
   return { tr, rt };
 }
 /** 한 줄의 기대값(구조 + 글자). S 가 null 이면 자료를 못 받은 것 */
-function expectLine(d, S, hist, today) {
-  const label = d.apt + (d.band ? ' ' + d.band : '');
+/** '114㎡대' → '114㎡(34평)대'(화면 assistant-core bandPy 와 따로 만든 같은 규칙) */
+function bandPy(b) { const m = /^(\d+(?:\.\d+)?)\s*(?:(?:㎡|m²|m2)\s*대?)?$/.exec(String(b || '').trim()); return m ? m[1] + '㎡(' + Math.round(+m[1] * 121 / 400) + '평)대' : String(b || ''); }
+/** 12/28 화면: 거래 없는 단지(none)·자료 확인 중(wait)은 줄마다가 아니라 끝에 한 줄로 묶음 → 기대 줄도 같은 차례로(거래 있는 단지 → 새 거래 없음 묶음 → 확인 중 묶음) */
+function groupLines(es) {
+  const rows = es.filter(e => e.state === 'rows'), out = rows.slice();
+  [['none', '이번 주 새 거래 없음'], ['wait', '오늘 자료 확인 중']].forEach(([st, t]) => {
+    const g = es.filter(e => e.state === st); if (!g.length) return;
+    const text = g.map(e => e.label).join(', ') + ' — ' + t;   // 이름+평형(같은 이름 다른 동이면 동까지 — 기대 label 이 이미 구분)
+    out.push({ combo: true, state: st, label: text, text, texts: [text], names: g.map(e => e.d ? e.d.apt : e.label), ds: g.map(e => e.d || null) });
+  });
+  return out;
+}
+function expectLine(d, S, hist, today, twin) {
+  const label = d.apt + (twin && d.dong ? '(' + d.dong + ')' : '') + (d.band ? ' ' + bandPy(d.band) : '');   // 같은 이름이 다른 동·구에도 있으면 동 이름(화면과 같은 규칙)   // 12/28 화면과 같은 평 병기(독립 구현)
   const g = gather(d, S, hist, today), top = (a, f) => { const mx = a.reduce((m, x) => (String(x.dt) > m ? String(x.dt) : m), ''); return a.filter(x => String(x.dt) === mx).map(f); };
   const e = { label, trades: g.tr.length, rents: g.rt.length, state: g.tr.length || g.rt.length ? 'rows' : S ? 'none' : 'wait', tradeTop: [], rentTop: [], parts: [] };
   if (e.state === 'wait') { e.text = `${label} · 오늘 자료 확인 중`; return e; }
@@ -106,6 +118,36 @@ function expectLine(d, S, hist, today) {
   return e;
 }
 
+/** 화면 한 줄 읽기(브라우저 안에서 실행 — 12/28 독립 QA 차단 2): 숨은 data-line 이 아니라 사람이 보는 이름·숫자 칸 글자를 다시 이어 붙임.
+    거래 있는 줄 = '이름 · 숫자칸 / 숫자칸'(보이는 칸만), 묶음 줄 = 보이는 글자 그대로. → { t(화면 글자), dl(data-line), links(단지 정보 링크 수), names(이름 수) } */
+function liRead(x) {
+  const vis = el => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0' && parseFloat(cs.fontSize) > 4; };
+  const nm = x.querySelector(':scope > a.omdj-a, :scope > b'), ns = Array.from(x.querySelectorAll(':scope > .omdj-n'));
+  const t = nm && !x.classList.contains('omdj-none')
+    ? (vis(nm) ? nm.innerText.replace(/\s*›\s*$/, '').replace(/\s+/g, ' ').trim() : '') + (ns.length ? ' · ' + ns.filter(vis).map(n => n.innerText.replace(/\s+/g, ' ').trim()).join(' / ') : '')
+    : x.innerText.replace(/\s+/g, ' ').trim();
+  const links = Array.from(x.querySelectorAll('a[href]')).filter(a => /(^|\/)mine\/\?/.test(a.getAttribute('href') || '') && vis(a)).length;
+  const hrefs = Array.from(x.querySelectorAll('a[href]')).filter(a => /(^|\/)mine\/\?/.test(a.getAttribute('href') || '') && vis(a)).map(a => a.getAttribute('href') || '');
+  return { t, dl: (x.getAttribute('data-line') || '').trim(), links, hrefs, names: x.classList.contains('omdj-none') ? x.querySelectorAll('a.omdj-na, a[href]').length : 1 };
+}
+/** 12/28 독립 QA #900 차단 2: 링크 수가 아니라 링크가 가리키는 단지(d)·평형(b)까지 대조(화면 코드와 따로 만든 규칙).
+    단지 정보 화면(mine/)의 평형 열쇠는 '59㎡대' 모양 — 예전 글자 '59'·'59㎡(18평)대'도 같은 열쇠로 */
+function bandKey(b) { const m = /^(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2)?\s*(?:\(\s*\d+\s*평\s*\))?\s*대?$/.exec(String(b == null ? '' : b).trim()); return m ? m[1] + '㎡대' : String(b == null ? '' : b).trim(); }
+/** 링크가 실제로 여는 주소를 '시험이 연 화면 주소(page)' 기준으로 풀어, 같은 사이트의 단지 정보(mine/)일 때만 인정(12/28 독립 QA: 외부 사이트·다른 프로젝트·assistant/mine/ 이 통과하던 것).
+    page 는 관문이 직접 연 …/assistant/ 주소 — 검사 대상 링크에서 기준을 뽑지 않음. page 가 없거나 이상하면 모두 틀림으로 봄 */
+function mineOf(page) { try { const p = new URL(String(page || '')); if (!/^https?:$/.test(p.protocol) || !/\/assistant\/(index\.html)?$/.test(p.pathname)) return null; return new URL('../mine/', p); } catch (e) { return null; } }
+function hrefOf(h, page) { try { const m = mineOf(page); if (!m || !String(h || '').trim()) return null; const u = new URL(String(h), page); if (u.origin !== m.origin || u.username || u.password || u.pathname !== m.pathname || u.searchParams.getAll('d').length !== 1 || u.searchParams.getAll('b').length > 1) return null; return { d: u.searchParams.get('d') || '', b: u.searchParams.get('b') || '' }; } catch (e) { return null; } }
+function expectHref(d) { return d ? { d: [String(d.code || ''), d.dong || '', d.jibun || '', d.apt || ''].join('|'), b: d.band ? bandKey(d.band) : '' } : null; }
+/** e = 기대 줄(groupLines 결과), hrefs = 화면 줄의 보이는 단지 정보 링크(차례대로), page = 관문이 연 화면 주소 → 실패 글자 목록 */
+function checkLinks(e, hrefs, page) {
+  const want = e.combo ? (e.ds || []).map(expectHref) : [expectHref(e.d)], got = (hrefs || []).map(h => hrefOf(h, page)), fails = [];
+  if (got.length !== want.length) fails.push(`단지 정보 링크 ${got.length}개 / 기대 ${want.length}개`);
+  want.forEach((w, i) => { const g = got[i];
+    if (!w) return; if (!g) { fails.push(`${i + 1}번째 단지 링크 없음·우리 단지 정보 주소가 아님`); return; }
+    if (g.d !== w.d) fails.push(`${i + 1}번째 단지 링크가 다른 단지(${g.d.split('|').pop() || g.d}) — 기대 ${w.d.split('|').pop()}`);
+    else if (g.b !== w.b) fails.push(`${i + 1}번째 단지 링크 평형 '${g.b}' — 기대 '${w.b}'`); });
+  return fails;
+}
 /** 화면 한 줄 글자 → 칸별로 쪼개기(독립 해석). 못 읽으면 {bad:true} */
 function parseLine(txt, label) {
   const out = { raw: txt, label: null };
@@ -131,6 +173,7 @@ function parseLine(txt, label) {
 
 /** 기대값(e)과 화면 줄(txt)을 칸별로 비교 → {ok, fails:[칸 설명], fields} — 글자 그대로(독립 포맷터)와 칸별(가격·날짜·층·변동 방향·금액·매매/전월세 구분) 둘 다 */
 function compareLine(e, txt) {
+  if (e && e.combo) { const nq = x => String(x).replace(/&#39;|&apos;|&#x27;/g, "'").replace(/[\u2018\u2019\u02BC`´]/g, "'").trim(); const ok = nq(txt) === nq(e.text); return { ok, fails: ok ? [] : [`묶음 줄 다름(화면 ${String(txt).slice(0, 60)} / 기대 ${e.text.slice(0, 60)})`], fields: { raw: txt } }; }
   const fails = [], p = parseLine(txt, e.label), F = {};
   if (p.bad) return { ok: false, fails: ['읽기 실패: ' + p.bad], fields: { raw: txt } };
   if (p.state !== e.state) fails.push(`상태 다름(화면 ${p.state} / 기대 ${e.state})`);
@@ -175,4 +218,4 @@ function dataIssues(S) {
   (S.trades || []).forEach(t => { if (t.dr != null && t.m2 > 0 && t.p > 0) { const c = changePct(t.p, t.m2); if (Math.abs(c - t.dr) > 0.06 || (t.dr !== 0 && (t.dr > 0) !== (t.p > t.m2))) out.push(`${S.g} ${t.a}: 최고가 대비 ${t.dr}% ≠ 계산 ${c}%`); } });
   return out;
 }
-module.exports = { fmtWon, fmtPct, parseWon, listOf, gather, expectLine, parseLine, compareLine, dataIssues, inWeek, md8 };
+module.exports = { bandKey, hrefOf, expectHref, checkLinks, liRead, bandPy, groupLines, fmtWon, fmtPct, parseWon, listOf, gather, expectLine, parseLine, compareLine, dataIssues, inWeek, md8 };

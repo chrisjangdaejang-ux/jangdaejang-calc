@@ -62,7 +62,7 @@ check('화면: JDJ_TAXALERT.forHolding 있을 때만 연결', /taxAlert: window\
 
 /* 상식 검사: 이상한 숫자는 쓰지 않음 */
 const junk = A.morningAsks({ list: [L[2]], hist: { [id(L[2])]: { tr: [['x', '20261216', 5, 1, -90, 9], ['x', '20261215', 99999999999, 1, 0, 1]], rt: [['x', '20261214', 99999999999, 0, 100]] } }, plans: [], today: T });
-check('상식 밖 값(5만원·999조·전세 999조)은 숫자 제안 없이 시세 보기', junk.length === 1 && junk[0].k === 'look' && !/\d억|만 원/.test(junk[0].t), junk);
+check('상식 밖 값(5만원·999조·전세 999조)은 카드를 만들지 않음(12/28 — 거래 없는 단지 카드는 위 묶음 줄과 같은 말)', junk.length === 0, junk);
 const big = A.morningAsks({ list: [L[2]], hist: { [id(L[2])]: { tr: [], rt: [['x', '20261214', 300000, 0, 100000]] } }, plans: [], today: T });
 check('전세 갱신 3배 오름(자료 오류 의심)은 위험 제안 안 함', !big.some(x => /갱신 계약이/.test(x.t)), big);
 const hiDr = A.morningAsks({ list: [L[1]], hist: { [id(L[1])]: { tr: [['x', '20261215', 290000, 1, -75, 1200000]], rt: [] } }, plans: [], today: T });
@@ -79,7 +79,7 @@ const st = A.morningAsks({ list: [], hist: {}, plans: [], today: T });
 check('관심 없음: 시작 제안 하나', st.length === 1 && st[0].t === '관심 단지를 알려 주시면 매일 챙겨 드릴게요' && st[0].pan === 'setup' && !st[0].q, st);
 check('빈 입력도 안전', Array.isArray(A.morningAsks()) && A.morningAsks().length === 1);
 const one = A.morningAsks({ list: [L[0]], hist: {}, plans: [], today: T });
-check('자료 없는 단지: 시세 흐름 확인 제안', one.length === 1 && one[0].k === 'look' && /디팰리스 최근 시세 흐름/.test(one[0].t), one);
+check('자료 없는 단지: 카드 없음(12/28 대표 — 내 단지 이번 주 묶음 줄과 되풀이하지 않음)', one.length === 0, one);
 
 /* 화면 연결: 원고 끝 단추·닉네임·기기 안 계산·화면 열기 */
 const pg = fs.readFileSync(path.join(__dirname, '..', 'assistant/index.html'), 'utf8');
@@ -92,7 +92,7 @@ check('화면: 계산 자리에서 서버 호출 없음', !/fetch\(|J\(|sendBeac
 { const AC = require(require('path').join(__dirname, '..', 'assets', 'assistant-core.js')), d0 = AC.todayKST();
   const r0 = AC.morningAsks({ list: [{ code: '11710', dong: '잠실동', apt: '리센츠', band: '84' }], hist: { '11710|잠실동|리센츠|84': { tr: [], rt: [[d0, '2026-12-10', 131000, 0, 125000, '갱신', 4.8]] } }, plans: [], today: d0 });
   const c0 = r0[0] && r0[0].c;
-  check('카드: 전세 갱신 → 단지명·라벨·전/후 숫자(원래 자료 그대로)·다음 행동', c0 && c0.apt === '리센츠' && c0.lab === '전세 갱신' && /같은 계약의 종전 보증금과 비교 · 12월 10일 계약 · 갱신요구권 상한\(5%\) 안 · 사례 1건/.test(c0.m) && c0.from === 125000 && c0.to === 131000 && c0.act === '최근 전세 시세 확인하기', r0);
+  check('카드: 전세 갱신 → 단지명·라벨·전/후 숫자(원래 자료 그대로)·다음 행동', c0 && c0.apt === '리센츠' && c0.lab === '전세 갱신' && /^갱신 계약\(같은 집 재계약\) · 종전 보증금과 비교 · 12월 10일 계약 · 갱신요구권 상한\(5%\) 안 · 사례 1건/.test(c0.m) && c0.from === 125000 && c0.to === 131000 && c0.act === '최근 전세 시세 확인하기', r0);
   check('카드: 모든 제안에 단추 글(t)·질문(q) 그대로 유지(누르면 같은 질문)', r0.every(x => x.t && x.q));
   check('화면: 카드 그리기 fuCard — 증감은 c.to - c.from 계산 · fu-* 클래스만', /function fuCard\(x, k\)/.test(pg) && /var dv = c\.to - c\.from;/.test(pg) && /class="fu-card fu-/.test(pg) && /관심 단지에서 확인된 새 소식이에요/.test(pg));
   check('시안 1(12/20 대표 결정): 단지명·유형 배지·▲ 올랐어요/▼ 내렸어요·직전→최근·근거 줄·다음 행동 줄, 배지 줄바꿈 허용', /'▲ 올랐어요' : '▼ 내렸어요'/.test(pg) && /class="fu-m"/.test(pg) && /\.arow \.fu-top\{display:flex;align-items:center;gap:6px;flex-wrap:wrap/.test(pg) && /직전 ' \+ esc\(fuWon\(c\.from\)\)/.test(pg));
@@ -111,7 +111,7 @@ check('화면: 계산 자리에서 서버 호출 없음', !/fetch\(|J\(|sendBeac
   const real = [['20261218', 130000, 100000], ['20261217', 130000, 110000], ['20261217', 120000, 91500], ['20261217', 115500, 110000], ['20261215', 120000, 115000], ['20261214', 110000, 105000], ['20261212', 112300, 107000], ['20261212', 106000, 101000], ['20261211', 103950, 99000], ['20261210', 115500, 110000]]
     .map(([dt, dep, pre]) => [d0, dt, dep, 0, pre, '갱신', Math.round((dep / pre - 1) * 1000) / 10]);
   let r = ask(real.slice(0, 1)), c = r[0] && r[0].c;
-  check('헬리오시티 12/18: 같은 계약의 종전 10억 → 13억 · 5% 넘어 갱신요구권 안 쓴 재계약으로 표시', c && c.lab === '전세 갱신' && c.from === 100000 && c.to === 130000 && /같은 계약의 종전 보증금과 비교/.test(c.m) && /5% 넘게 올라 계약갱신요구권을 쓰지 않은 재계약으로 보여요/.test(c.m) && /계약갱신요구권을 쓰지 않은 재계약/.test(r[0].t) && !/같은 집 갱신 전후/.test(c.m), r);
+  check('헬리오시티 12/18: 같은 계약의 종전 10억 → 13억 · 5% 넘어 갱신요구권 안 쓴 재계약으로 표시', c && c.lab === '전세 갱신' && c.from === 100000 && c.to === 130000 && /갱신 계약\(같은 집 재계약\) · 종전 보증금과 비교/.test(c.m) && /5% 넘게 올라 계약갱신요구권을 쓰지 않은 재계약으로 보여요/.test(c.m) && /계약갱신요구권을 쓰지 않은 재계약/.test(r[0].t) && !/같은 집 갱신 전후/.test(c.m), r);
   r = ask(real); c = r[0] && r[0].c;
   check('헬리오시티 그 주 갱신 10건: 몇 건이 5%를 넘었는지 함께(사례 1건처럼 보이지 않게)', c && /이번 주 갱신 10건 중 5% 넘은 계약 3건/.test(c.m), c);
   /* 종전이 반전세(실자료 11/24 28층 12억 ← 종전 9억5,900만 + 월 40만: 서버가 up 을 넣지 않음 → '' ) */
