@@ -78,8 +78,8 @@ const E = { T, ADJ, today: '2026-12-26' }, base = { kind: 'land', acqp: 20000, s
     const A1 = V2.create({ gw, E: E2, TL: AT }), h0 = [{ r: 'u', t: '광주광역시 용봉동 다가구 매매 4억 7천 이하' }, { r: 'b', t: '목록' }];
     const r1 = await A1.handle('월세 수익 실제 자료 없으면 없다고 해', null, { turns: h0 }), b1 = (r1 && r1.msgs && r1.msgs[0] && r1.msgs[0].hy && r1.msgs[0].hy.t) || '';
     const n0 = sent.length; const r2q = await A1.handle('연 수익률 계산식만 설명', null, { turns: h0.concat([{ r: 'u', t: '월세 수익 실제 자료 없으면 없다고 해' }, { r: 'b', t: b1 }]) });
-    const S2 = JSON.stringify(sent.slice(n0)), outs = sent.slice(n0).flatMap(b => (b.items || []).filter(i => i.type === 'function_call_output').map(i => JSON.parse(i.output))), fo = outs.find(o => o && o.why === 'nomatch');
-    t(fo && fo.value && /직전 답의 집예보 자료/.test(fo.value.fallback || ''), '도구 nomatch 뒤 직전 자료 숫자로 답하라는 안내', outs);
+    const S2 = JSON.stringify(sent.slice(n0)), outs = sent.slice(n0).flatMap(b => (b.items || []).filter(i => i.type === 'function_call_output').map(i => JSON.parse(i.output))), fo = outs.find(o => o && o.why === 'nomatch') || outs.find(o => o && o.ok && o.value && o.value.yield_ref);
+    t(fo && fo.value && (/직전 답의 집예보 자료/.test(fo.value.fallback || '') || (fo.ok && /calc_card 를 다시 부르지 말고/.test(fo.value.note || ''))), '도구 nomatch 뒤 직전 자료 숫자로 답하라는 안내(수익률 질문이면 실패 대신 수익률 자료를 성공 결과로 — 9회차 qb05-5)', outs);
     t(/총수익률 연 8\.3%/.test(S2), '직전 답 자료에 region_lease 구별 줄(총수익률) 포함', S2.slice(0, 300));
     { const h2 = r2q && r2q.msgs && r2q.msgs[0] && r2q.msgs[0].hy ? r2q.msgs[0].hy.t : ''; t(/예시로 집예보 자료에서 북구 단독·다가구 건물 총수익률 가운데값은 연 8\.3%, 월세 가운데값은 보증금 300만 원 · 월 38만 원이에요/.test(h2), 'qb05-4: 계산식 답에 % 값이 없으면 직전·이번 자료의 총수익률 줄로 예시 한 문장', h2); }
     { const CT0 = AT.TOOLS.consult_topic && AT.TOOLS.consult_topic.run; if (CT0) { AT.TOOLS.consult_topic.run = async () => ({ ok: true, value: { head: '수익률 안내' } }); SEQ.push([['consult_topic', { q: '다가구 수익률' }]], null); const n2 = sent.length;
@@ -108,5 +108,77 @@ const E = { T, ADJ, today: '2026-12-26' }, base = { kind: 'land', acqp: 20000, s
     const o2 = sent.slice(n1).flatMap(b => (b.items || []).filter(i => i.type === 'function_call_output').map(i => JSON.parse(i.output))).find(x => x && x.value && x.value.reorder);
     t(o2 && o2.value.reorder.highest === '1위 1,377만 원' && o2.value.reorder.lowest === '5위 317만 원', '순위 도구를 다시 불러도 물은 기준(연면적)으로 정렬해 붙임', o2);
     AT.TOOLS.nonres_rank.run = NR0; AT.TOOLS.calc_card.run = CC0; }
+  /* 9회차 이어 묻기 6턴(m08-2·c1-2 …): 도구 없이 직전 자료로 답해 숫자 확인에서 문장(지역 포함)이 빠지면 '이번 턴에 도구를 다시 부르라'고 한 번 더 · 첫 문단에 대화 지역 */
+  { const GC = require('../assets/guide-core.js'), SG = [{ code: '28237', name: '부평구', sido: '인천광역시', short: '인천' }], SD = [{ name: '인천광역시', short: '인천', id: 's03' }];
+    const RL0 = AT.TOOLS.region_lease.run; AT.TOOLS.region_lease.run = async () => ({ ok: true, value: { head: '인천 부평구 빌라 매매·전월세 대표값', rows: ['매매 가운데값 — 1억 1,800만 원 — 394건', '전세 가운데값(신규 계약) — 8,370만 원 — 223건'] }, basis: ['b'] });
+    const sent = []; let k = 0, sawRecall = false;
+    const gw = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => { if (b.action === 'llmStatus') return { ok: true, live: true }; sent.push(JSON.parse(JSON.stringify(b))); const st = b.start || {}; k++;
+      const txt = JSON.stringify(b); if (/도구 다시 부르기/.test(txt)) sawRecall = true;
+      if (k === 1) return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'tool', items: [{ role: 'user', content: 'u' }], calls: [{ call_id: 'a1', name: 'region_lease', arguments: JSON.stringify({ kind: 'villa', region: '부평구' }) }] };
+      if (k === 2) return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: '인천 부평구 빌라 매매 가운데값은 1억 1,800만 원(394건)이에요.' };
+      if (k === 3) return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: '인천 부평구 빌라 **신규 전세 실거래 가운데값은 8,370만 원**이에요. 최근 3개월 신고 거래 **223건** 기준이에요.' };
+      if (sawRecall && !b.items) return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'tool', items: [{ role: 'user', content: 'u' }], calls: [{ call_id: 'a2', name: 'region_lease', arguments: JSON.stringify({ kind: 'villa', region: '부평구' }) }] };
+      return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: '신규 전세 실거래 가운데값은 8,370만 원(223건)이에요.' }; } });
+    const E3 = Object.assign({}, E, { G: GC, sggList: SG, sidoList: SD }), A = V2.create({ gw, E: E3, TL: AT });
+    const r1 = await A.handle('인천 부평구 빌라 시세 알려줘', null, { turns: [] }), b1 = (r1 && r1.msgs && r1.msgs[0] && r1.msgs[0].hy && r1.msgs[0].hy.t) || '';
+    const r2 = await A.handle('전세는 얼마야?', null, { turns: [{ r: 'u', t: '인천 부평구 빌라 시세 알려줘' }, { r: 'b', t: b1 }] }), h2 = (r2 && r2.msgs && r2.msgs[0] && r2.msgs[0].hy && r2.msgs[0].hy.t) || '';
+    AT.TOOLS.region_lease.run = RL0;
+    t(sawRecall, '도구 없이 답해 문장이 빠지면 도구를 다시 부르라는 말로 한 번 더 물음', sent.length);
+    t(/8,370만 원/.test(h2) && /^인천 부평구 빌라\(연립·다세대\) 기준이에요\./.test(h2.replace(/^[^가-힣]*/, '')), "이어 묻기 답: 전세 값이 남고 첫 문단에 대화 지역('인천 부평구 빌라 … 기준이에요')", h2); }
+  /* 독립 QA #902 8134929806 반례 ⑤~⑧: 감사·새 주제·일반 비교 답에 앞 지역을 붙이지 않음 · 다시 묻기 뒤에도 전체 호출은 예전 상한(3번) */
+  { const GC = require('../assets/guide-core.js'), SG = [{ code: '28237', name: '부평구', sido: '인천광역시', short: '인천' }], SD = [{ name: '인천광역시', short: '인천', id: 's03' }], E4 = Object.assign({}, E, { G: GC, sggList: SG, sidoList: SD });
+    const RL0 = AT.TOOLS.region_lease.run; AT.TOOLS.region_lease.run = async () => ({ ok: true, value: { head: '인천 부평구 빌라 대표값', rows: ['매매 가운데값 — 1억 1,800만 원 — 394건'] }, basis: ['b'] });
+    const mk = finals => { const S = []; let k = 0; const gw = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => { if (b.action === 'llmStatus') return { ok: true, live: true }; S.push(b); const f = finals[Math.min(k++, finals.length - 1)]; return typeof f === 'function' ? f(b) : f; } }); return { gw, S }; };
+    const toolR = { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'tool', items: [{ role: 'user', content: 'u' }], calls: [{ call_id: 'p1', name: 'region_lease', arguments: JSON.stringify({ kind: 'villa', region: '부평구' }) }] }, fin = x => ({ ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: x });
+    const run2 = async (q2, a2) => { const M = mk([toolR, fin('인천 부평구 빌라 매매 가운데값은 1억 1,800만 원(394건)이에요.'), fin(a2)]), A = V2.create({ gw: M.gw, E: E4, TL: AT });
+      const r1 = await A.handle('인천 부평구 빌라 매매 2억 원', null, { turns: [] }), b1 = (r1 && r1.msgs[0].hy.t) || '';
+      const r2 = await A.handle(q2, null, { turns: [{ r: 'u', t: '인천 부평구 빌라 매매 2억 원' }, { r: 'b', t: b1 }] }); return (r2 && r2.msgs[0].hy.t) || ''; };
+    for (const [q2, a2, nm] of [['고마워', '천만에요!', '⑤ 감사'], ['새 주제야. 전국 기준 금리 설명해줘', '기준금리는 중앙은행이 정하는 정책금리예요.', '⑥ 새 주제'], ['아파트와 오피스텔의 차이 설명해줘', '아파트는 주택이고 오피스텔은 업무시설이에요.', '⑦ 일반 비교']]) {
+      const h = await run2(q2, a2); t(!/부평구/.test(h) && h.indexOf(a2) >= 0, `${nm}: 앞 지역·종류를 붙이지 않음`, h); }
+
+    { let phase = 1, calls = 0; const gwm = { chat: async (req, run) => { calls++; if (phase === 1) { const rr = await run('region_lease', { kind: 'villa', region: '부평구' }); return { ok: true, text: '인천 부평구 빌라 매매 가운데값은 1억 1,800만 원(394건)이에요.', results: [{ tool: 'region_lease', args: { kind: 'villa', region: '부평구' }, r: rr }], won: 0.1 }; } return { ok: false, why: 'num', won: 1 }; } };
+      const A = V2.create({ gw: gwm, E: E4, TL: AT, retryMs: 0 }); const r1 = await A.handle('인천 부평구 빌라 매매 2억 원', null, { turns: [] }), b1 = (r1 && r1.msgs[0].hy.t) || ''; phase = 2; const c0 = calls;
+      await A.handle('전세는 얼마야?', null, { turns: [{ r: 'u', t: '인천 부평구 빌라 매매 2억 원' }, { r: 'b', t: b1 }] });
+      t(calls - c0 <= 3, `⑧ 모든 응답이 숫자 실패(why num)여도 호출은 예전 상한 3번까지(실제 ${calls - c0}번)`, calls - c0); }
+    AT.TOOLS.region_lease.run = RL0; }
+  /* 독립 QA #902 8135578041 확장 반례 10건(같은 부평구 빌라 매매 2억 원 대화 이후) */
+  { const GC = require('../assets/guide-core.js'), SG = [{ code: '28237', name: '부평구', sido: '인천광역시', short: '인천' }, { code: '28245', name: '계양구', sido: '인천광역시', short: '인천' }, { code: '50110', name: '제주시', sido: '제주특별자치도', short: '제주' }, { code: '29170', name: '북구', sido: '광주광역시', short: '광주' }],
+      SD = [{ name: '인천광역시', short: '인천', id: 's03' }, { name: '제주특별자치도', short: '제주', id: 's16' }, { name: '광주광역시', short: '광주', id: 's05' }], E5 = Object.assign({}, E, { G: GC, sggList: SG, sidoList: SD });
+    const RL0 = AT.TOOLS.region_lease.run, CC0 = AT.TOOLS.calc_card.run;
+    AT.TOOLS.region_lease.run = async a => /계양/.test(String(a.region)) ? { ok: true, value: { head: '인천 계양구 빌라 대표값', rows: ['전세 가운데값(신규 계약) — 1억 2,000만 원 — 150건'] }, basis: ['b'] }
+      : /북구|용봉/.test(String(a.region) + String(a.dong || '')) ? { ok: true, value: { head: '북구 용봉동 다가구 수익률 어림 — 총수익률 가운데값 연 8.8%', rows: ['용봉동 다가구 → 총수익률 8.8%'] }, basis: ['b'] }
+      : { ok: true, value: { head: '인천 부평구 빌라 대표값', rows: ['매매 가운데값 — 1억 1,800만 원 — 394건', '전세 가운데값(신규 계약) — 8,370만 원 — 223건', '매매와 전세 차이 — 3,430만 원'] }, basis: ['b'] };
+    AT.TOOLS.calc_card.run = async () => ({ ok: false, why: 'args' });
+    const fin = x => ({ ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: x }), call = (n, a) => ({ ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'tool', items: [{ role: 'user', content: 'u' }], calls: [{ call_id: 'q' + Math.random(), name: n, arguments: JSON.stringify(a) }] });
+    const conv = async (q1, q2, seq, args1) => { const S = []; let k = 0; const gw = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => { if (b.action === 'llmStatus') return { ok: true, live: true }; S.push(JSON.stringify(b)); const f = seq[Math.min(k++, seq.length - 1)]; return f; } });
+      const A = V2.create({ gw, E: E5, TL: AT }); const r1 = await A.handle(q1, null, { turns: [] }), b1 = (r1 && r1.msgs[0].hy.t) || ''; const n0 = S.length;
+      const r2 = await A.handle(q2, null, { turns: [{ r: 'u', t: q1 }, { r: 'b', t: b1 }] }); return { h: (r2 && r2.msgs[0].hy.t) || '', S: S.slice(n0), r2 }; };
+    const P1 = [call('region_lease', { kind: 'villa', region: '부평구' }), fin('인천 부평구 빌라 매매 가운데값은 1억 1,800만 원(394건)이에요.')], Q1 = '인천 부평구 빌라 매매 2억 원';
+    /* ①② 다시 묻기 결과가 예산·꺼짐이면 바로 멈춤(호출 2번, 정상 답으로 덮지 않음) */
+    for (const w of ['budget', 'off']) { let ph = 1, calls = 0; const seq2 = [{ ok: false, why: 'num', won: 1, tier: 'luna' }, { ok: false, why: w, won: 0 }, { ok: true, text: '합성 정상 답 8,370만 원', won: 0.1, results: [] }];
+      const gwm = { chat: async (req, run) => { if (ph === 1) { const rr = await run('region_lease', { kind: 'villa', region: '부평구' }); return { ok: true, text: '인천 부평구 빌라 매매 가운데값은 1억 1,800만 원(394건)이에요.', results: [{ tool: 'region_lease', args: { kind: 'villa', region: '부평구' }, r: rr }], won: 0.1 }; } return seq2[Math.min(calls++, 2)]; } };
+      const A = V2.create({ gw: gwm, E: E5, TL: AT, retryMs: 0 }); const r1 = await A.handle(Q1, null, { turns: [] }); ph = 2;
+      const r2 = await A.handle('전세는 얼마야?', null, { turns: [{ r: 'u', t: Q1 }, { r: 'b', t: r1.msgs[0].hy.t }] }), h2 = r2 && r2.msgs[0].hy.t;
+      t(calls === 2 && !/합성 정상 답/.test(h2), `다시 묻기 결과 ${w} → 바로 멈춤(호출 ${calls}번)`, h2); }
+    /* ③ 개별 건물 실제 수익률: 확인 못 함 문장 유지, 지역 8.8% 로 대신하지 않음 */
+    { const x = await conv('광주 북구 용봉동 단독주택 월세 수익률 궁금해', '이 건물 실제 수익률만 알려줘. 실제 임대료 자료 없으면 없다고 해.', [call('region_lease', { kind: 'house', region: '광주광역시 북구', dong: '용봉동' }), fin('광주 북구 용봉동 단독·다가구 총수익률 가운데값은 연 8.8%예요.'), call('calc_card', { q: '이 건물 수익률' }), fin('이 건물의 실제 임대료 자료를 확인할 수 없어요. 실제 계약서와 매입가를 확인해야 해요.')]);
+      t(/확인할 수 없어요/.test(x.h) && !/8\.8%/.test(x.h), '③ 개별 건물 실제 수익률 → 확인 못 함 유지·지역 값 대체 없음', x.h); }
+    /* ④⑤ 새 주제의 일반 숫자 답 */
+    for (const [q, a] of [['다른 거 물어볼게. 100만원을 5개월로 나누면 한 달 얼마야?', '한 달에 20만 원이에요.'], ['공인중개사 시험 1차는 몇 과목이야?', '1차는 2과목이에요.']]) { const x = await conv(Q1, q, P1.concat([fin(a)]));
+      t(!/부평구/.test(x.h) && x.h.indexOf(a) >= 0, `새 주제 일반 숫자 '${q.slice(0, 12)}' → 앞 지역 안 붙임`, x.h); }
+    /* ⑥ 인접 구(계양구) 결과에 부평구 접두 안 함 */
+    { const x = await conv(Q1, '그 옆 구의 빌라 전세도 알려줘', P1.concat([call('region_lease', { kind: 'villa', region: '계양구' }), fin('인천 계양구 빌라 신규 전세 가운데값은 1억 2,000만 원이에요.')]));
+      t(!/부평구/.test(x.h) && /계양구/.test(x.h), '⑥ 인접 구 결과에 부평구 접두 없음', x.h); }
+    /* ⑦⑧⑨ 진짜 이어 묻기(이번 턴 부평구 도구 성공) → 감사·설명 낱말이 있어도 지역 */
+    for (const [q, a] of [['그럼 매매가와 전세가 차이는 얼마야?', '매매와 전세 차이는 3,430만 원이에요.'], ['그 전세 거래는 몇 건인지 설명해줘', '신규 전세 거래는 223건이에요.'], ['고마워. 그럼 전세는 얼마야?', '신규 전세 가운데값은 8,370만 원이에요.']]) {
+      const x = await conv(Q1, q, P1.concat([call('region_lease', { kind: 'villa', region: '부평구' }), fin(a)])); t(/^인천 부평구 빌라\(연립·다세대\) 기준이에요\./.test(x.h.replace(/^[^가-힣]*/, '')), `진짜 이어 묻기 '${q.slice(0, 14)}' → 첫 문단에 지역`, x.h); }
+    /* ⑩ 지역을 바꾼 질문에는 직전 도구를 다시 부르라는 말을 넣지 않음 */
+    { const x = await conv(Q1, '제주 제주시 오피스텔 전세는 얼마야?', P1.concat([fin('제주시 오피스텔 신규 전세 실거래 가운데값은 9,000만 원이에요.')]));
+      t(!x.S.some(b => /도구 다시 부르기/.test(b)), '⑩ 지역을 바꾼 질문 → 다시 묻기 안내 없음', x.S.length); }
+    /* qb05-4: 계산식 질문에 계산 카드가 식을 내도(ok) 지역 수익률 숫자 예시 보장 */
+    { AT.TOOLS.calc_card.run = async () => ({ ok: true, value: { head: '연 수익률 = 연 임대수입 ÷ 매입가 × 100', calc: 'formula' } });
+      const x = await conv('광주 북구 용봉동 다가구 매매 4억 7천 이하', '연 수익률 계산식만 설명', [call('region_lease', { kind: 'house', region: '광주광역시 북구', dong: '용봉동' }), fin('광주 북구 용봉동 다가구 자료를 봤어요.'), call('calc_card', { q: '연 수익률 계산식' }), fin('연 수익률은 연 임대수입 ÷ 매입가 × 100으로 계산해요.')]);
+      t(/연 8\.8%/.test(x.h), 'qb05-4: 계산식만 물어도 지역 총수익률 숫자 예시', x.h); }
+    AT.TOOLS.region_lease.run = RL0; AT.TOOLS.calc_card.run = CC0; }
   console.log(`v2-argfix: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();
