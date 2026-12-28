@@ -266,7 +266,7 @@
     if (!code && dj && /^\d{5}$/.test(String(dj.code || ''))) code = String(dj.code);
     if (!code && t && E.G && E.G.extract) { const e = E.G.extract(String(t), { sgg: sg, sido: E.sidoList || [] }); if (e && e.region && e.region.code) code = String(e.region.code); }
     /* 종류 근거는 이어 묻기 단추와 같은 한 곳(asst-style activeKind) — 모르면 전월세 바로가기를 만들지 않음(아파트 기본값 금지) */
-    const ASK = root.JDJ_ASTYLE || (typeof require === 'function' ? (() => { try { return require('./asst-style.js'); } catch (e) { return null; } })() : null), KI = ASK && ASK.kindInfo ? ASK.kindInfo(t, R, E.ctxAll) : { k: '', block: '', neg: new Set(), pos: new Set() }, K = KI.k;
+    const ASK = root.JDJ_ASTYLE || (typeof require === 'function' ? (() => { try { return require('./asst-style.js'); } catch (e) { return null; } })() : null), KI = ASK && ASK.kindInfo ? ASK.kindInfo(t, R, E.ctxAll, E.metaNo) : { k: '', block: '', neg: new Set(), pos: new Set() }, K = KI.k;
     /* 사용자가 거절한 종류는 주제·바로가기 근거에서 뺌(도구 인자의 종류·이번 말의 낱말 모두) */
     const NK = x => KI.neg.has(x === 'building' || x === 'comm' ? 'shop' : x === 'off' ? 'offi' : x); R = R.map(x => NK(String((x.args || {}).kind || '')) ? Object.assign({}, x, { args: Object.assign({}, x.args, { kind: '' }) }) : x);
     if (KI.neg.size) { const W = { shop: /(상가|점포|꼬마\s*빌딩|빌딩|통\s*건물|건물)/g, factory: /(공장|창고)/g, land: /(토지|땅|임야|농지|지목)/g }; Object.keys(W).forEach(k => { if (KI.neg.has(k)) t = String(t || '').replace(W[k], ' '); }); }
@@ -533,12 +533,14 @@
   const SV = '(?:올려|올리|올릴|올린|업로드|첨부|보내|보낼|붙여|붙이)', DOCW = /(등기|등본|건축물\s*대장|계약\s*서|특약|서류|문서|파일|사진)/;
   /* 보내는 말에 붙은 거절: '올려 주실 필요 없어요'·'보내 주시지 않아도'·'보내지 마세요'·'첨부하시면 안 돼요'·'굳이 올리지'. '올려 주시면 문제가 없는지'의 '없'은 아님(사이에 '면'이 있으면 끊음) */
   const REFUSE = new RegExp(`${SV}(?:(?!면|주세요|요[\\s,.])[가-힣\\s]){0,14}?(?:지\\s*(?:는\\s*|도\\s*)?(?:마|말|않)|(?:필요|이유|의무)(?:는|가|까지|까지는|도|조차)?\\s*(?:전혀\\s*)?(?:없|않)|수\\s*(?:는|가|도)?\\s*없|불필요|삼가|피하|피해|금물|금지|말고|말아|없이)|${SV}[가-힣\\s]{0,6}?면\\s*(?:절대\\s*)?안\\s*(?:돼|되|됩)|(?:^|\\s)(?:안|못)\\s*(?:올리|올려|보내|첨부|붙이|붙여)|(?:등본|등기부|계약\\s*서|서류|문서|파일|사진)(?:은|는|이|가|을|를|도)?\\s*(?:(?:따로|굳이|여기서는?|이곳에서는?|저희가|직접)\\s*)*(?:필요\\s*(?:는\\s*)?없|필요하지\\s*않|없어도|안\\s*(?:주셔|내셔)|받지\\s*않)`);
+  /* 구조 줄(asst-meta)이 없는 답(v1 등)에서 AI 글이 이 화면 첨부와 어긋나는 두 꼴: '이메일로만 보내 주세요'처럼 이 화면이 아닌 곳을 가리키는 '…로 보내'(사진·파일·글 같은 형식이나 이곳을 가리키는 말은 아님) · 서류를 '…지 않는 편이/게' 낫다는 권유 */
+  const VIA = new RegExp(`([가-힣A-Za-z]+?)(?:으로|로)(?:만)?\\s*${SV}`), HERE = /(사진|파일|PDF|이미지|캡처|스캔(본)?|글|텍스트|단추|버튼|여기|이곳|아래|이리|채팅|대화창?|첨부|추가|따|바|새|그대|별도|한\s*번에|차례)$/i, AWAY = x => { const m = VIA.exec(x); return !!m && !HERE.test(m[1]); }, RATHER = /지\s*않는\s*(?:편|게|것이|쪽)/;
   const sents = x => String(x || '').split(/(?<=[.!?。])\s+|\n+/).filter(l => l && !/^\s*>/.test(l));
   /** AI 답이 서류를 올리지 말라·올릴 필요 없다고 함 → 거절한 서류 이름들(특정하지 않았으면 ['*']) */
   function docRefused(text) {
     const out = []; let last = [];
     sents(unquote(text)).forEach(sn => { const d = docsIn(sn), parts = sn.split(/,\s*|(?<=(?:고|는데|은데|지만|니까|으니|므로|(?<!약|명|기|곳|에)서|면))\s+/); let cur = d.length ? [] : last;
-      parts.forEach(c => { const dc = docsIn(c); if (dc.length) cur = dc; if (!REFUSE.test(c)) return;
+      parts.forEach(c => { const dc = docsIn(c); if (dc.length) cur = dc; if (!REFUSE.test(c) && !(dc.length && (RATHER.test(c) || AWAY(c)))) return;
         if (!dc.length && /(주민\s*(등록)?\s*번호|비밀\s*번호|계좌\s*번호|카드\s*번호|개인\s*정보|신분증|연락처)/.test(sn) && !DOCW.test(sn)) return;   // '주민등록번호는 보내지 마세요'는 서류 거절이 아님
         out.push(...(dc.length ? dc : /(파일|사진|서류|문서)/.test(c) || !cur.length ? ['*'] : cur)); });
       if (d.length) last = d; });
@@ -547,17 +549,20 @@
   function docWanted(text, q) {
     const ASKW = /(올려|올리|첨부|업로드|보내|붙여)[^.!?,\n]{0,12}?(주세요|주시겠어요|주실래요|줄래요?|주시면|주면|보세요)(?!\s*(라|안\s*(돼|되|됩)))/, UR = docRead(q);
     const NOTUS = /(구청|시청|주민\s*센터|은행|홈택스|정부\s*24|등기소|제출|접수|신청|기관|조합)|(집\s*주인|임대인|임차인|세입자|중개사(무소)?|매도인|매수인|상대방|법무사|변호사|세무사)(님)?\s*(이|가|께서|께|에게|한테|에|측)(?=\s)/;
-    for (const x of sents(unquote(text))) { if (!ASKW.test(x) || !DOCW.test(x.replace(/사진|파일/g, '')) || DOC_NOT.test(x) || NOTUS.test(x) || REFUSE.test(x) || /(라는|라고|달라|더라도)/.test(x)) continue;
+    for (const x of sents(unquote(text))) { if (AWAY(x)) return ''; if (!ASKW.test(x) || !DOCW.test(x.replace(/사진|파일/g, '')) || DOC_NOT.test(x) || NOTUS.test(x) || REFUSE.test(x) || /(라는|라고|달라|더라도)/.test(x)) continue;
       const L = docRead(x).live; if (!L || !ASKW.test(L)) continue;
       const n = docName(L); if (n !== '서류' || docsIn(L).length) return UR.drop.some(d => docsIn(L).indexOf(d) >= 0) ? '' : n; return UR.live && DOC_RX.test(UR.live) ? docName(UR.live) : '서류'; }
     return ''; }
   /** ctx: { u 직전 사용자 말, b 직전 비서 답 } — '사진 어떻게 보내?' 같은 이어 묻기 */
+  /* ctx.attach: AI 가 답 끝 줄에 적은 값(asst-meta) — 'n' 이면 단추 없음, 'y' 면 단추(답 글이 거절과 어긋나면 없음). 없으면 아래 규칙 */
   function docAsk(msg, t, ctx) {
     if (!msg || !msg.hy) return false;
     const A = root.JDJ_ATTACH; if (!A || typeof A.on !== 'function' || typeof A.open !== 'function' || !A.on()) return false;   // 첨부 모듈이 없거나 꺼진 화면에서는 단추를 내지 않음
+    if (ctx && ctx.attach === 'n') return false;
     const R = docRead(t); let kind = docIntent(t);
     if (!kind && !(R.no && !R.live)) { kind = docWanted(msg.hy.t, t);
       if (!kind && ctx && DOC_SEND.test(String(t || '')) && !DOC_NEG.test(String(t || '')) && !DOC_OTHER.test(String(t || ''))) kind = docIntent(ctx.u) || docWanted(ctx.b, ctx.u); }
+    if (!kind && ctx && ctx.attach === 'y') { const d = docsIn(t).concat(docsIn(msg.hy.t)); kind = d.length && new Set(d).size === 1 && d[0] !== '건축물대장' ? d[0] : '서류'; }
     if (!kind) return false;
     /* AI 답이 올리지 말라·필요 없다고 했으면 단추를 뺌(다른 서류만 거절한 것이면 그대로) */
     { const X = docRefused(msg.hy.t); if (X.indexOf('*') >= 0 || X.indexOf(kind) >= 0 || (kind === '서류' && X.length)) return false; }
