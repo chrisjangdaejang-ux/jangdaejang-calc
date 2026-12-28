@@ -771,6 +771,9 @@
           { const cyBad = cyTotalBad(raw, results);
             if (cyBad.length && !fixed && round <= ROUNDS) { fixed = 1; if (sv) sv.reset(); fix = { prev: raw.slice(0, 3000), bad: cyBad.map(String).slice(0, 4) }; continue; }
             if (cyBad.length) G.text = cyTotalFix(G.text, results); }
+          /* 화면이 넘긴 답 확인(req.check — 글과 도구 결과가 어긋나면 이유 글을 돌려줌): 한 번만 다시 쓰게 함(다른 다시 쓰기와 합쳐 한 번) */
+          if (req && typeof req.check === 'function' && !fixed && round <= ROUNDS) { let nt = ''; try { nt = String(req.check(G.text, results) || ''); } catch (e) { nt = ''; }
+            if (nt) { fixed = 1; if (sv) sv.reset(); lat.checkBad = nt.slice(0, 120); fix = { prev: raw.slice(0, 3000) + `\n[${nt.slice(0, 600)}]`, bad: [] }; continue; } }
           if (G.dropped.length && !fixed) dropped0 = G.dropped.slice(0, 6);
           st.spent += won;
           if (!V2) G.text = sortFix(leadFirst(G.text));   // 표 정렬 확인(12/23) · 실질 답 먼저 — 첫 문단의 주의 문장은 '주의할 점'으로

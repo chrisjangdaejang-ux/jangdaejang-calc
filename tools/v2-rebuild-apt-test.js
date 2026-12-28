@@ -18,14 +18,15 @@ const months = []; for (let y = 2023; y <= 2026; y++) for (let m = 1; m <= 12; m
 const ENV = { G, sggList, sidoList, M, T, today: '2026-12-28', months, now: new Date('2026-12-28T07:00:00Z'), loadUnits: async c => UN[c] || [],
   loadAux: async p => p === 'redev/zone/index' ? ZI : p === 'redev/zones' ? ZN : /^redev\/zone\//.test(p) ? DT[p.slice(11)] || null : /^price\/\d{5}$/.test(p) ? { units: UN[p.slice(6)] || [] } : null };
 /** 가짜 AI: calls 를 차례로 부르고 마지막에 final 글 */
-async function go(q, calls, final, turns) {
-  let k = 0; const seen = [];
+async function go(q, calls, final, turns, final2) {
+  let k = 0; const seen = [], fixes = [];
   const TL = { NAMES: AT.NAMES, TOOLS: AT.TOOLS, run: async (c, E) => { seen.push([c.tool, JSON.parse(JSON.stringify(c.args))]); return AT.run(c, E); } };
   const gw = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => { if (b.action === 'llmStatus') return { ok: true, live: true };
+    const fx = b.fix || (b.body && b.body.fix); if (fx) fixes.push(fx.prev);
     if (k < calls.length) { const c = calls[k++]; return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'tool', items: [{ role: 'user', content: 'u' }], calls: [{ call_id: 'c' + k, name: c[0], arguments: JSON.stringify(c[1]) }] }; }
-    return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: final || '공개 자료 기준으로 정리했어요.' }; } });
+    return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: (fx && final2) || final || '공개 자료 기준으로 정리했어요.' }; } });
   const r = await V2.create({ gw, E: Object.assign({}, ENV), TL }).handle(q, null, { turns: turns || [] });
-  return { seen, msg: r && r.msgs && r.msgs[0] && r.msgs[0].hy, r };
+  return { seen, fixes, msg: r && r.msgs && r.msgs[0] && r.msgs[0].hy, r };
 }
 const ran = (r, tool) => r.seen.filter(x => x[0] === tool);
 const count = (s, sub) => String(s).split(sub).length - 1;
@@ -126,6 +127,61 @@ const count = (s, sub) => String(s).split(sub).length - 1;
 
   /* ── ⑥ 도구 설명 ── */
   t(AT.TOOLS.redev_pick.d.length <= 600 && /kind rb 아파트 재건축/.test(AT.TOOLS.redev_pick.d) && /결론 단지 = 표 1순위/.test(AT.TOOLS.redev_pick.d), '도구 설명: rb = 아파트 재건축 단지 비교표 · 결론 = 표 1순위 · 600자 안', AT.TOOLS.redev_pick.d.length);
+
+  /* ── ⑦ ChatGPT 12/28 18:04 HOLD(engine #333) — 다른 단지 값 붙이기·결론과 표 불일치·예산 밖 1순위 ── */
+  { /* 합성 단지(실제 자료 아님) */
+    const row = (dong, apt, jb, n) => ['11350', dong, apt, '74㎡대', 74, n || 10, [], '', jb, 1, [], [], null], nm = r => r.map(u => u[1] + ' ' + u[2] + ' ' + u[8]);
+    const m = (U, dong, zn, lots) => nm(P.aptMatch(U, '11350', dong, zn, lots));
+    t(m([row('중계동', '가상한빛', '8')], '상계동', '가상한빛아파트').length === 0 && m([row('중계동', '가상한빛', '8')], '상계동', '가상한빛아파트', ['8']).length === 0, '반례1: 공식 주소 상계동 — 중계동 같은 이름으로 넓히지 않음');
+    t(m([row('상계동', '가상한빛', '3', 10), row('중계동', '가상한빛', '8', 20)], '', '가상한빛아파트').length === 0, '반례2: 동 미상·같은 이름 두 동 → 거래 많은 쪽을 고르지 않음');
+    const H = [row('상계동', '가상한빛(1단지)', '10'), row('상계동', '가상한빛(2단지)', '20')];
+    t(JSON.stringify(m(H, '상계동', '가상한빛(1단지)')) === '["상계동 가상한빛(1단지) 10"]', '반례3: 괄호 속 단지 번호 유지 — 1단지 한 곳', m(H, '상계동', '가상한빛(1단지)'));
+    t(JSON.stringify(m(H, '상계동', '가상한빛2단지', ['20'])) === '["상계동 가상한빛(2단지) 20"]', '변형: 괄호 없는 2단지 ↔ (2단지)');
+    t(m(H, '상계동', '가상한빛(1,2단지)').length === 2, '변형: 통합 구역이 이름에 적은 1·2단지만 둘 다');
+    t(m(H, '상계동', '가상한빛').length === 0, '변형: 번호 없는 구역 이름 + 지번 모름 → 특정 안 함');
+    t(JSON.stringify(m(H, '상계동', '가상한빛', ['20'])) === '["상계동 가상한빛(2단지) 20"]', '변형: 번호 없는 구역 이름이라도 공식 지번이 같으면 그 단지');
+    t(m([row('상계동', '가상한빛', '3'), row('상계동', '가상한빛', '9')], '상계동', '가상한빛').length === 0, '변형: 같은 동 같은 이름 두 지번 → 특정 안 함');
+    t(JSON.stringify(m([row('상계동', '가상한빛', '3'), row('상계동', '가상한빛', '9')], '상계동', '가상한빛', ['9'])) === '["상계동 가상한빛 9"]', '변형: 공식 지번으로 가림');
+    t(m([row('상계동', '가상한빛', '999')], '상계동', '가상한빛', ['3']).length === 0, '변형: 동·이름이 같아도 번호 없는 단지의 지번이 다르면 안 붙임');
+    t(m([row('상계동', '가상한빛', '산3')], '상계동', '가상한빛', ['3']).length === 0 && m([row('상계동', '가상한빛', '3-1')], '상계동', '가상한빛', ['3']).length === 0, '변형: 산 3 ≠ 3 · 3-1 ≠ 3');
+    t(m([row('상계동', '가상한빛14', '329')], '상계동', '가상한빛14단지', ['331']).length === 1, '대조: 단지 번호까지 같으면 대표 지번이 달라도 인정(목동14단지 331 ↔ 329)');
+    t(m([row('상계동', '가상한빛3차', '5')], '상계동', '가상한빛2차', ['5']).length === 0, '변형: 같은 지번이라도 차수가 다르면 안 붙임');
+    t(m([row('중계동', '가상한빛', '8')], '', '가상한빛아파트').length === 1, '대조: 동 자료가 없고 구 안에 같은 이름이 한 곳뿐이면 그대로');
+    t(P.dongOfAddr('부산광역시 해운대구 해운대해변로 141, 관리사무소동 2층') === '' && JSON.stringify(P.addrOf('재송동 1023번지 일원(재송삼익아파트)')) === '{"dong":"재송동","lots":["1023"]}' && JSON.stringify(P.addrOf('신정동 733-31 일대')) === '{"dong":"신정동","lots":["733-31"]}', '공식 주소 읽기: 도로명의 관리사무소동은 법정동 아님·지번 읽기');
+    /* 전체 도구 경로: 월계동신(공식 월계동 436) + 동신 실거래 행을 중계동/월계동신아파트/999 로 바꾼 것만 */
+    const one = Object.assign({}, ZI, { z: ZI.z.filter(z => z.n === '월계동신아파트') }), src = UN['11350'].filter(u => u[1] === '월계동' && u[2] === '동신');
+    const envU = rows => Object.assign({}, ENV, { loadUnits: async () => rows, loadAux: async p => p === 'redev/zone/index' ? one : ENV.loadAux(p) });
+    const mv = src.map(u => { const v = u.slice(); v[1] = '중계동'; v[2] = '월계동신아파트'; v[8] = '999'; return v; });
+    const p1 = await P.run({ region: '서울 노원구', kind: 'rb' }, envU(mv)), it = p1.value.items[0];
+    t(it.apt === null && it.biz_score === null && it.rank === null && p1.value.verdict.top === null && !/1순위/.test(p1.value.head) && !/중계동/.test(JSON.stringify([p1.value.rows, p1.tbl])), '반례4: 도구 전체 — 다른 동 거래로 시세·점수·1순위를 내지 않음', p1.value.head);
+    const p2 = await P.run({ region: '서울 노원구', kind: 'rb' }, envU(src));
+    t(p2.value.items[0].apt && p2.value.verdict.top === '월계동신아파트', '대조: 원래 행(월계동 436)이면 시세·순위', p2.value.head);
+    for (const [n0, f] of [['동만 다름', u => { u[1] = '중계동'; }], ['지번만 다름', u => { u[8] = '999'; }]]) { const rows = src.map(u => { const v = u.slice(); f(v); return v; });
+      const r1 = await AT.run({ id: 't', tool: 'redev_value', args: { zones: '월계동신아파트' } }, Object.assign({}, ENV, { loadUnits: async () => rows, findDanji: async () => ({ pick: { code: '11350', dong: rows[0][1], apt: '동신', jibun: rows[0][8] } }) }));
+      t(!(r1.ok && r1.value.items[0].price > 0), `redev_value 도 같은 규칙(${n0} — 시세 안 냄)`, r1.value && r1.value.items); }
+  }
+  /* 결론 = 표 1순위 = 첫 단추 */
+  { const C = [['redev_pick', { region: '서울 노원구', kind: 'rb' }], ['redev_value', { zones: '상계주공5단지, 월계동신아파트' }]], W = '공개 자료 기준 1순위는 월계동신아파트예요.';
+    r = await go(Q, C, W, null, '공개 자료 기준 1순위는 태릉우성아파트예요. 늘어나는 세대 비율이 커요.');
+    t(r.fixes.length === 1 && /순위 확인/.test(r.fixes[0]) && /태릉우성/.test(r.fixes[0]) && /1순위는 태릉우성/.test(r.msg.t) && !/월계동신/.test(r.msg.t) && /태릉우성/.test(r.msg.tbl.rows[0][0]) && /태릉우성/.test(r.msg.quick[0][1]), '반례5: 결론이 표와 다르면 AI 에 한 번 다시 쓰게 → 결론·표·첫 단추 같은 단지', [r.fixes, r.msg.t]);
+    r = await go(Q, C, W);
+    t(r.fixes.length === 1 && !/1순위는 월계동신|월계동신아파트예요/.test(r.msg.t) && r.msg.t.trim() && /태릉우성/.test(r.msg.tbl.rows[0][0]) && /^참고 — 위 순위와 별개/.test(r.msg.tbl2.cap), '다시 써도 다르면 그 단정은 내보내지 않음 · 다른 단지 어림 표는 참고', [r.msg.t, r.msg.tbl2 && r.msg.tbl2.cap]);
+    r = await go(Q, C.slice(0, 1), '공개 자료 기준 사업성 1순위는 태릉우성아파트예요. 단계가 가장 앞선 곳은 월계동신아파트예요.');
+    t(r.fixes.length === 0 && /월계동신아파트예요/.test(r.msg.t), '대조: 맞는 결론 + 다른 기준(단계)의 가장은 그대로·추가 호출 없음', [r.fixes, r.msg.t]);
+    const V = (await P.run({ region: '서울 노원구', kind: 'rb' }, ENV)).value.verdict;
+    for (const x of ['**1순위: 월계동신아파트**', '월계동신이 사업성에서 1순위입니다.', '사업성이 가장 좋은 곳은 상계주공 5단지예요.', '월계동신아파트를 가장 추천해요.', '1위는 상계보람이에요.', '1순위는 상계주공7단지예요.', '월계동신이 태릉우성보다 사업성이 나아 1순위예요.', '| 순위 | 단지 |\n|---|---|\n| 1 | 월계동신아파트 |\n| 2 | 태릉우성아파트 |', '1. 월계동신아파트 — 31점\n2. 태릉우성아파트 — 76점', '월계동신아파트를 먼저 볼 만해요. 사업성 1순위로 꼽을 수 있어요.', '결론은 월계동신아파트예요.']) {
+      t(P.rankBad(x, V).length > 0 && !P.rankBad(P.rankStrip(x, V), V).length, `단정 불일치 잡기: ${x.slice(0, 40)}`, [P.rankBad(x, V), P.rankStrip(x, V)]); }
+    for (const x of ['1순위는 태릉우성아파트예요.', '1순위 태릉우성, 2순위 월계동신, 3순위 상계주공5단지 순이에요.', '태릉우성(1순위)·월계동신(2순위) 순서예요.', '월계동신은 1순위가 아니에요.', '월계동신이 1순위일까요?', '단계로는 월계동신이 1순위예요.', '월계동신보다 태릉우성이 사업성이 가장 좋아요.', '월계동신은 시세가 가장 높아요.', '1. 태릉우성아파트\n2. 월계동신아파트', '1순위와 순위 기준은 아래 표에 있어요.', '거래가 11위인 월계동신도 있어요.', '태릉우성아파트가 월계동신을 제치고 1순위예요.', '월계동신아파트도 추천해요.'])
+      t(!P.rankBad(x, V).length && P.rankStrip(x, V) === x, `맞는 글은 그대로: ${x.slice(0, 40)}`, P.rankBad(x, V)); }
+  /* 예산: 안에서만 순위 · 문구·표·단추 일치 */
+  { const p6 = await P.run({ region: '서울 노원구', kind: 'rb', budget: 60000, n: 5 }, ENV), V6 = p6.value.verdict;
+    t(V6.top === null && !/1순위/.test(p6.value.head) && /순위를 확정할 수 없어요/.test(p6.value.head) && /상계보람/.test(p6.tbl.rows[0][0]) && p6.tbl.rows.slice(1).every(x => /예산 넘음/.test(x[1])) && !/태릉우성/.test(JSON.stringify(p6.quick)) && p6.value.items.every(x => x.rank === null), '반례6: 6억 — 예산 안 비교 자료 부족 → 순위 확정 안 함·예산 밖은 참고·단추에 예산 밖 단지 없음', [p6.value.head, p6.tbl.rows.map(x => x[0] + ' ' + x[1]), p6.quick]);
+    r = await go('노원구 6억으로 재건축 아파트 추천', [['redev_pick', { region: '서울 노원구', kind: 'rb', budget: 60000 }]], '1순위는 태릉우성아파트예요.', null, '6억 안에서는 비교 자료가 부족해 순위를 정할 수 없어요. 예산을 넘지만 참고로 사업성 점수가 가장 높은 곳은 태릉우성아파트예요.');
+    t(r.fixes.length === 1 && /정할 수 없어요/.test(r.msg.t) && /참고로/.test(r.msg.t), '6억: 예산 밖 1순위 단정 → 다시 쓰기, 참고 문장은 유지', r.msg.t);
+    r = await go('노원구 6억으로 재건축 아파트 추천', [['redev_pick', { region: '서울 노원구', kind: 'rb', budget: 60000 }]], '상계보람을 추천해요.');
+    t(!/추천해요/.test(r.msg.t) && /순위는 정하지 않았어요/.test(r.msg.t), '6억: 자료 부족 단지 추천 단정도 내보내지 않음', r.msg.t);
+    for (const b of [70000, 80000, 90000, 100000, 110000]) { const p = await P.run({ region: '서울 노원구', kind: 'rb', budget: b, n: 5 }, ENV), v = p.value.verdict, top = p.value.items.find(x => x.name === v.top);
+      t(top && top.fit === true && top.comparable && p.value.items[0] === top && p.tbl.rows[0][0].indexOf(v.top) > 0 && p.quick[0][0].indexOf(v.top) > 0 && p.value.head.indexOf('1순위 ' + v.top) > 0 && p.value.items.every(x => x.rank == null || x.fit === true), `예산 ${b / 10000}억: 머리말·표·첫 단추 1순위 같음(예산 안)`, [p.value.head, v]); } }
 
   console.log(`v2-rebuild-apt(재건축 아파트 단지 비교): ${ok} 통과 · ${bad} 실패`); if (bad) process.exit(1);
 })().catch(e => { console.error(e); process.exit(1); });

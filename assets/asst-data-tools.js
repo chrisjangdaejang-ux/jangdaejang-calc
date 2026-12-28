@@ -729,17 +729,16 @@
   }
   /** 구역 → 단지 실거래 행(같은 구 파일에서 이름이 맞는 단지 — '잠실주공5단지' ↔ '주공아파트 5단지', '은마아파트' ↔ '은마') */
   async function danjiOfZone(z, part, units, E) {
-    const k1 = zKey(z.n), dn = String(z.umd || '').replace(/동$/, ''), k2 = dn && k1.indexOf(zKey(dn)) === 0 ? k1.slice(zKey(dn).length) : '', kp = zKey(part);
-    const ok = u => { const k = zKey(u[2]); return k && (k === k1 || (k2 && k === k2) || k === kp); };
-    let rows = (units || []).filter(u => u && u[0] === z.g && ok(u));
-    if (rows.some(u => u[1] === z.umd)) rows = rows.filter(u => u[1] === z.umd);
-    if (!rows.length && E && E.findDanji) {   // 단지 찾기(화면 ask.js) — 같은 구일 때만
+    /* 어느 단지인지는 redev_pick 과 같은 규칙 하나로(asst-redev-pick aptMatch — 공식 주소의 동·지번/단지 번호가 맞는 단지만, 가릴 수 없으면 시세 없음 · engine #333 12/28) */
+    const RP = root.JDJ_REDEVPICK || req('./asst-redev-pick.js'); if (!RP || !RP.aptMatch) return null;
+    let d0 = null; try { d0 = E && E.loadAux ? await E.loadAux('redev/zone/' + z.id) : null; } catch (e) { d0 = null; }
+    const ad = RP.addrOf(d0 && d0.addr && d0.addr.v), dong = ad.dong || z.umd || '', lots = ad.lots;
+    let rows = RP.aptMatch(units, z.g, dong, z.n, lots);
+    if (!rows.length && E && E.findDanji && dong) {   // 단지 찾기(화면 ask.js) — 이름이 많이 달라도 공식 주소의 동·지번과 같은 단지일 때만
       let r = null; try { r = await E.findDanji(part); } catch (e) { r = null; }
       const d = r && (r.pick || ((r.cands || []).length === 1 ? r.cands[0] : null));
-      if (d && d.code === z.g) rows = (units || []).filter(u => u && u[0] === d.code && u[2] === d.apt && (!d.dong || u[1] === d.dong));
+      if (d && d.code === z.g && lots.length) rows = (units || []).filter(u => u && u[0] === d.code && u[2] === d.apt && u[1] === dong && lots.indexOf(RP.lotKey(u[8])) >= 0);
     }
-    if (!rows.length) {   // 구역 이름 ↔ 단지 이름 맞추기(redev_pick 과 같은 규칙 — '상계주공5단지' ↔ '상계주공5(저층)' · '월계시영(미륭,미성,삼호3)' ↔ 미륭·미성·삼호3 · '목동10단지' ↔ '목동신시가지10', 12/28)
-      const RP = root.JDJ_REDEVPICK || req('./asst-redev-pick.js'); if (RP && RP.aptMatch) rows = RP.aptMatch(units, z.g, z.umd || '', z.n); }
     if (!rows.length) return null;
     const g = new Map(); rows.forEach(u => { const k = u[1] + '|' + u[2] + '|' + u[8]; if (!g.has(k)) g.set(k, []); g.get(k).push(u); });
     const best = [...g.values()].sort((x, y) => y.reduce((s, u) => s + (+u[5] || 0), 0) - x.reduce((s, u) => s + (+u[5] || 0), 0))[0];
