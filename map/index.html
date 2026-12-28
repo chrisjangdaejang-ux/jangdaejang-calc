@@ -64,6 +64,7 @@
 <script src="../assets/bldmap.js?v=10"></script>
 <script src="../assets/map-bld.js?v=6"></script>
 <script src="../assets/comm-bldg.js?v=3"></script>
+<script src="../assets/map-live.js?v=1"></script>
 <script src="../assets/trade-list.js?v=11"></script>
 <script src="../assets/map-stats.js?v=3"></script>
 <script src="../assets/stats-catalog.js?v=10"></script>
@@ -965,7 +966,7 @@ function ensureGu(codes){
     if (GU[g]) { if (GU[g].st === 'wait') want++; continue; }
     GU[g] = { st: 'wait' }; want++;
     /* 공개 pmap/{구}.json 은 {v, g, d:[단지 줄]}(엔진 pmap.py · map-core mergeGu 와 같은 모양) — 예전 units 검사로 모두 '자료 없음' 처리돼 점수 단지만 보였음(12/25 운영 확인) */
-    guFile(g).then(j => { GU[g] = j && Array.isArray(j.d) ? { st: 'ok', j } : { st: 'err' }; if (guApply(g)) render(); if (FOC && FOC.want.length) focusResolve(); })
+    guFile(g).then(j => { GU[g] = j && Array.isArray(j.d) ? { st: 'ok', j, nx: j.nx || [], pr: j.pr } : { st: 'err' }; if (guApply(g)) render(); if (FOC && FOC.want.length) focusResolve(); })
       .catch(() => { GU[g] = { st: 'err' }; });
   }
   return want;
@@ -1008,7 +1009,7 @@ function ensureK(k, codes){
   for (const g of codes) {
     if (X[g]) { if (X[g].st === 'wait') want++; continue; }
     X[g] = { st: 'wait' }; want++;
-    kFile(k, g).then(j => { X[g] = j ? { st: 'ok', j, items: k === 'r' ? null : zoneRadius(kItems(k, j, g)) } : { st: 'err' }; if (k === 'r') rentApply(g); else delete X[g].j; render(); }).catch(() => { X[g] = { st: 'err' }; });
+    kFile(k, g).then(j => { X[g] = j ? { st: 'ok', j, items: k === 'r' ? null : zoneRadius(kItems(k, j, g)), nx: j.nx || [], meta: { hm: j.hm, to: j.to, m0: j.m0, rto: j.rto, rpr: j.rpr, pr: j.pr } } : { st: 'err' }; if (k === 'r') rentApply(g); else delete X[g].j; render(); }).catch(() => { X[g] = { st: 'err' }; });
   }
   return want;
 }
@@ -1026,6 +1027,39 @@ function kView(bb){
   if (K.shows(S.kd, 'a') && S.dl !== 's') { const ix = kIndex('r'); if (ix && typeof ix === 'object') w += ensureK('r', C.gusIn(ix, bb, 0.1)); else if (ix === 'wait') w++; }
   if (bShow()) { const ix = bIndex(); if (ix === 'wait') w++; else if (ix && typeof ix === 'object') w += bEnsure(bGusIn(bb, 0.3, 0.09)); }
   return w;
+}
+/* ---------- 위치 자료가 없는 건물 채우기(대표 12/28 21:09) — assets/map-live.js. 확대 16부터, 보고 있는 동네만, 받은 위치는 저장하지 않음 ---------- */
+const MLIVE = window.JDJ_MAPLIVE; let LGEO = null, LGTM = null;
+/** 지금 보기에서 위치가 없는 줄 [{key, code, dong, jibun, d(최근 거래일), add(위치)}] */
+function lgRows(k, gus){
+  const out = [], put = (code, dong, jibun, d, src, add) => { const key = MLIVE.keyOf(code, dong, jibun); if (key && !src._lg) out.push({ key, code, dong, jibun, d: +d || 0, src, add }); };
+  for (const g of gus) {
+    if (k === 'v' && KX.v[g] && KX.v[g].nx) { const X = KX.v[g]; for (const r of X.nx) put(g, r[0], r[1], (r[5] || r[7] || r[8] || [])[0], r, p => { const q = r.slice(); q[3] = p.lng; q[4] = p.lat; X.items.push(Object.assign(K.villaBld(q, X.meta, g), { live: true })); }); }
+    if (k === 'o' && KX.o[g] && KX.o[g].nx) { const X = KX.o[g]; for (const r of X.nx) put(g, r[0], r[1], (r[10] || [])[0], r, p => { const q = r.slice(); q[5] = p.lng; q[6] = p.lat; X.items.push(Object.assign(K.offiItem(q, X.meta, g), { live: true })); }); }
+    if (k === 'a' && GU[g] && GU[g].done && GU[g].nx) for (const r of GU[g].nx) { const last = ((r[5] || []).map(b => (b[9] || (b[8] || [])[0] || [])[0]).sort().pop()); put(g, r[0], r[2], last, r, p => { const id = sdOfCode(g), q = r.slice(); q[3] = p.lng; q[4] = p.lat; if (SD[id] && SD[id].st === 'ok') C.mergeGu(SD[id], { g, d: [q], pr: GU[g].pr }, id, IX.months.length); }); }
+    if (k === 'c' && CF[g] && CF[g].st === 'ok') for (const it of CF[g].items) if (it.lat == null) put(g, it.dong, it.jibun, it.st && it.st.last, it, p => { it.lat = p.lat; it.lng = p.lng; it.xySrc = 'k'; });
+  }
+  return out;
+}
+function liveGeo(bb){
+  if (!MLIVE || !K || !MAP || MAP.kind !== 'kakao' || S.mode !== 'price' || HQQ || MAP.zoom() < 16) return;
+  if (!LGEO) { const ask = MLIVE.kakaoAsk(); if (!ask) return; LGEO = MLIVE.make({ ask, found: () => render() }); }
+  const ks = ['v', 'o'].filter(k => K.shows(S.kd, k)); if (K.shows(S.kd, 'a')) ks.push('a'); if (bShow() && K.shows(S.kd, 'bld') && (!BTY || BTY === 'c')) ks.push('c');
+  const gus = [...new Set([...Object.keys(KX.v), ...Object.keys(KX.o), ...Object.keys(GU), ...Object.keys(CF)])].filter(g => { const c = GEO && GEO.sgg && GEO.sgg[g]; return !c || (Math.abs(c[1] - bb.n) < 0.4 && Math.abs(c[0] - bb.e) < 0.5); });   // 시·군·구 가운데가 약 40km 안인 곳만
+  const all = []; for (const k of ks) all.push(...lgRows(k, gus)); if (!all.length) return;
+  for (const x of all) { const p = LGEO.get(x.key); if (p === undefined) continue; x.src._lg = 1; if (p) try { x.add(p); } catch (e) {} }
+  clearTimeout(LGTM);                                               // 지도를 움직이는 동안은 묻지 않고, 멈춘 뒤 0.5초
+  LGTM = setTimeout(() => {
+    const b2 = MAP.bounds(), here = []; if (MAP.zoom() < 16) return;
+    for (const id in SD) for (const d of SD[id].list || []) if (C.inBox(b2, d.lat, d.lng, 0)) here.push(d);
+    for (const k of ['o', 'v']) for (const g in KX[k]) for (const it of KX[k][g].items || []) if (!it.zone && C.inBox(b2, it.lat, it.lng, 0)) here.push(it);
+    const ds = new Map(); for (const sd of new Set(gus.map(g => g.slice(0, 2)))) { const rows = bDong(sd); if (rows === undefined) continue; for (const [k, c] of MLIVE.dongsIn(b2, gus.filter(g => g.slice(0, 2) === sd), rows, here)) ds.set(k, c); }
+    const mid = { lat: (b2.n + b2.s) / 2, lng: (b2.e + b2.w) / 2 }, far = c => Math.hypot(c.lat - mid.lat, (c.lng - mid.lng) * 0.8);
+    const seen = new Set(), want = all.filter(x => !x.src._lg && LGEO.get(x.key) === undefined && ds.has(x.code + '|' + x.dong) && !seen.has(x.key) && seen.add(x.key))
+      .map(x => ({ key: x.key, code: x.code, dong: x.dong, jibun: x.jibun, d: x.d, center: ds.get(x.code + '|' + x.dong), sido: sggOf(x.code).sido || '', sgg: sggName(x.code) }))
+      .sort((a, b) => far(a.center) - far(b.center) || b.d - a.d);     // 화면 가운데와 가까운 동부터, 같은 동은 최근 거래부터
+    LGEO.want(want);
+  }, 500);
 }
 function kInView(bb){
   const out = []; if (!K || S.mode !== 'price') return out;
@@ -1279,7 +1313,7 @@ function render(){
     }
     msg = wait ? '구별 미래가치 순위 자료를 불러오는 중이에요…' : S.mode === 'price' ? INFO('구 전체 아파트 3.3㎡당 가격(전용, 최근 3개월 실거래 중간값)예요.', '3.3㎡당 가격 기준', '구별 3.3㎡당 가격 · 최근 3개월 실거래') : S.mode === 'jr' ? INFO('구 전체 아파트 전세가율(집값 대비 전셋값)이에요.', '전세가율 기준', '구별 전세가율(집값 대비 전셋값)') : INFO('구별 미래가치 순위(같은 시·도 안 지역 흐름 점수)예요. 구를 누르면 이유가 보여요. 파랑 상위권 · 회색 중위권 · 주황 하위권', '순위 기준', '구별 미래가치 순위 · 누르면 이유');
   } else {
-    const ids = viewIds(bb), wait = showA ? ensure(ids) : 0, guWait = S.mode === 'fv' || !showA ? 0 : guView(bb), kWait = kView(bb);   // 핀 속도(사용자 점검 12/26 PC 12~25초): 빌라·오피스텔·단독만 볼 때도 아파트 시·도 파일(서울 0.9MB·경기 1.7MB)과 아파트 구 파일을 받던 것 → 아파트를 보여 줄 때만(items 도 showA 일 때만 그림)   // 상가·건물·토지만 볼 때는 아파트 시·도·구 파일을 기다리지 않고 바로 그림(12/25 전체 점검: 강남 z14 '불러오는 중'만 계속) · (djc·showName 은 아래 겹침 정리 뒤 말풍선으로) · 미래가치 보기는 점수 단지만이라 구 파일 안 받음
+    const ids = viewIds(bb), wait = showA ? ensure(ids) : 0, guWait = S.mode === 'fv' || !showA ? 0 : guView(bb), kWait = kView(bb); liveGeo(bb);   // 핀 속도(사용자 점검 12/26 PC 12~25초): 빌라·오피스텔·단독만 볼 때도 아파트 시·도 파일(서울 0.9MB·경기 1.7MB)과 아파트 구 파일을 받던 것 → 아파트를 보여 줄 때만(items 도 showA 일 때만 그림)   // 상가·건물·토지만 볼 때는 아파트 시·도·구 파일을 기다리지 않고 바로 그림(12/25 전체 점검: 강남 z14 '불러오는 중'만 계속) · (djc·showName 은 아래 겹침 정리 뒤 말풍선으로) · 미래가치 보기는 점수 단지만이라 구 파일 안 받음
     const items = [], fo = S.mode === 'fv' ? Object.assign({ model: true }, FOPT()) : FOPT(), jgCodes = new Set();   // jgCodes: 전세가율 구간을 골랐는데 아직 구 파일을 안 받은 구
     const rentA = S.mode === 'price' && S.dl !== 's';                 // 아파트 전세·월세 보기(전월세 화면과 같은 rent-core 값)
     if (showA) for (const id of ids) {
