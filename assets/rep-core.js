@@ -59,7 +59,7 @@
     const m3 = block(inWin(rows, win.f3, win.to), 3, win.f3, win.to, val, amtOk, minV), y1 = block(inWin(rows, win.f12, win.to), 12, win.f12, win.to, val, amtOk, minV);
     const lead = m3.v != null && m3.n >= min ? m3 : y1.v != null ? y1 : null;
     const out = { lead, m3, y1, m: lead ? lead.m : 0, label: lead ? label(lead.m) : '', period: lead ? span(lead.from, lead.to) : '',
-      why: lead && lead !== m3 ? `최근 3개월은 거래 ${m3.n}건뿐이라 최근 1년 값이에요` : '' };
+      why: lead && lead !== m3 ? `최근 3개월은 ${m3.n ? '거래 ' + m3.n + '건뿐이라' : '거래가 없어'} 최근 1년 값이에요` : '' };
     return Object.assign(out, lead ? { n: lead.n, cnt: lead.cnt, v: lead.v, amt: lead.amt, amtN: lead.amtN, from: lead.from, to: lead.to } : { n: 0, cnt: 0, v: null, amt: null, amtN: 0, from: '', to: '' });
   }
   /** 상가·건물 3.3㎡당 — kind 'c' 구분상가·사무실(전용) | 'g' 통건물 · 'f' 공장·창고(대지 기본 + 연면적 함께) | 'l' 토지(거래 면적)

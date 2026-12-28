@@ -84,7 +84,7 @@
     r3 = r3 || bandRecent(u, 3, units); if (!r3) return null;
     if (r3.n >= REP_MIN && r3.med > 0) return Object.assign({}, r3, { m: 3, lab: '최근 3개월', why: '', few: false, n3: r3.n });
     const y = bandRecent(u, 12, units);
-    if (y && y.n > 0 && y.med > 0) return Object.assign({}, y, { m: 12, lab: '최근 1년', why: ` — 최근 3개월 거래가 ${r3.n}건뿐이라 1년 값`, few: y.n < REP_MIN, n3: r3.n });
+    if (y && y.n > 0 && y.med > 0) return Object.assign({}, y, { m: 12, lab: '최근 1년', why: ` — 최근 3개월 거래가 ${r3.n ? r3.n + '건뿐이라' : '없어'} 1년 값`, few: y.n < REP_MIN, n3: r3.n });
     return r3.n > 0 && r3.med > 0 ? Object.assign({}, r3, { m: 3, lab: '최근 3개월', why: '', few: true, n3: r3.n }) : null;
   }
   /* 전세가율 하나(대표 원칙 '모든 화면 숫자 같게' 12/26): 매매·전세 모두 같은 기간(시·군·구 공개 자료 마지막 계약일부터 3개월)·같은 평형의 거래 금액 가운데값으로.

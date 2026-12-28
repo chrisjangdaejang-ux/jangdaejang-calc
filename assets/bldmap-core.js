@@ -168,7 +168,7 @@
     }
     const m3 = periodStat(list, end, 3, mode, basis), y1 = periodStat(list, end, 12, mode, basis);
     const lead = m3.v != null && m3.n >= RECENT_MIN ? m3 : y1.v != null ? y1 : null;
-    return { lead, m3, y1, label: lead ? periodName(lead.months) : '', why: lead && lead !== m3 ? `최근 3개월은 거래 ${m3.n}건뿐이라 최근 1년 값이에요` : '' };
+    return { lead, m3, y1, label: lead ? periodName(lead.months) : '', why: lead && lead !== m3 ? `최근 3개월은 ${m3.n ? '거래 ' + m3.n + '건뿐이라' : '거래가 없어'} 최근 1년 값이에요` : '' };
   }
   /** 거르기 지도(map/?k=bld) '최근 3개월(적으면 1년)' 기간: 동마다 recent 로 3개월 | 1년을 골라 그 기간 거래만 → {deals, per: Map(동 → recent 결과), end}
       deals = 이미 금액·면적·용도·종류로 거른 거래(2년 안이면 충분), mode·basis = 말풍선 값 기준(S.lb·S.bs) */

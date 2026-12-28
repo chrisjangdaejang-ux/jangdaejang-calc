@@ -70,7 +70,7 @@ check('lastDay: 이번 달 이어 붙인 toDay 가 더 늦으면 그 날', BC.la
   const L = CB.buildings(cdoc, '11680', new Map()), b1 = L.find(b => b.jibun === '1-1'), b2 = L.find(b => b.jibun === '2'), b3 = L.find(b => b.jibun === '3');
   check('건물 끝 날 = 이 구 구분상가 마지막 계약일(지분 거래 포함 20261220)', CB.lastDay(cdoc) === 20261220);
   check('건물 1-1: 3개월 일반 거래 5건 → 최근 3개월 값(지분 뺌)', b1 && b1.st.rp && b1.st.rp.months === 3 && b1.st.rp.n === 5 && Math.abs(b1.st.rp.um - 36000 / 30 * BC.PY) < 1e-9 && b1.st.rp.label === '최근 3개월', b1 && b1.st.rp);
-  check('건물 2: 3개월 0건 → 최근 1년 3건 값 + 까닭', b2 && b2.st.rp.months === 12 && b2.st.rp.n === 3 && /최근 3개월은 일반 거래 0건뿐/.test(b2.st.rp.why), b2 && b2.st.rp);
+  check('건물 2: 3개월 0건 → 최근 1년 3건 값 + 까닭', b2 && b2.st.rp.months === 12 && b2.st.rp.n === 3 && /최근 3개월은 일반 거래가 없어/.test(b2.st.rp.why), b2 && b2.st.rp);
   check('건물 3: 1년 거래 없음 → 값 없음(최근 거래 금액만)', b3 && b3.st.rp.um == null && b3.st.um == null && MB.valueOf(b3, 's').main === '1건 · 최근 2억', b3 && [b3.st.rp, MB.valueOf(b3, 's')]);
   check('지도 건물 말풍선 = rp 값·그 기간 건수', MB.valueOf(b1, 's').main === `5건 · 전용 3.3㎡당 ${BC.shortWon(b1.st.rp.um)}` && MB.valueOf(b1, 's').per === '최근 3개월', MB.valueOf(b1, 's'));
   check('3년 값(st.um)은 그대로 남김(흐름·예전 값 대조)', b1 && b1.st.um != null && b1.st.np === 6);
