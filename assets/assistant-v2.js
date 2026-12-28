@@ -198,7 +198,7 @@
         if (AS && AS.quickFor && pk) { const q = AS.quickFor(pk, {}); if (q.length) msg.hy.quick = q; } }
       /* 대화 품질 보강(3회차 대화 품질 28% — 기준 밝힘·목적별 정리·이어 묻기, 모든 유형 공통 · asst-style dqFix 한 곳): 빠진 칸만 숫자 없이 */
       { const AS = root.JDJ_ASTYLE || (typeof require === 'function' ? (() => { try { return require('./asst-style.js'); } catch (e) { return null; } })() : null);
-        if (AS && AS.dqFix && msg.hy && typeof msg.hy.t === 'string' && msg.hy.t.trim()) { const D = AS.dqFix(msg.hy.t, t, results, { quick: msg.hy.quick, sortBasis: msg.hy.tbl && msg.hy.tbl.sort_basis });
+        if (AS && AS.dqFix && msg.hy && typeof msg.hy.t === 'string' && msg.hy.t.trim()) { const D = AS.dqFix(msg.hy.t, t, results, { quick: msg.hy.quick, sortBasis: msg.hy.tbl && msg.hy.tbl.sort_basis, ctx: E2 && E2.ctxAll });
           msg.hy.t = D.text; if (D.quick && D.quick.length && !(msg.hy.quick && msg.hy.quick.length)) msg.hy.quick = D.quick; if (D.added.length) msg.hy.dq = D.added; } }
       const rvr = okR.filter(x => x.tool === 'redev_value' && x.r.value && Array.isArray(x.r.value.rows) && x.r.value.rows.length).pop();
       if (rvr) { const v = rvr.r.value; msg.hy.tbl = { cap: v.cap || '재건축·재개발 투자 어림 — 추정, 가정은 아래', head: ['항목'].concat(v.cols || []), rows: v.rows, note: v.tnote || '' }; }
@@ -898,7 +898,19 @@
         if (lr && OPEN_Q.test(String(t || ''))) { const v = lr.r.value, paras = String(body).split(/\n\s*\n/), i0 = paras.findIndex(p => p.trim() && !/^\s*\|/.test(p));
           const CRIT = /기준으로\s*(골랐|정리했|뽑았|비교했|순위|봤|찾았|추렸|정리|비교|골라)|순위\s*기준|기본값|기본으로|조건(으로|에 맞춰)\s*(찾|골라|정리)|탐색\s*기준|(을|를)\s*대상으로|(골라|추려|뽑아)\s*봤|말씀(하지|이)\s*않으셔서/;
           const hd = String(v.head || '').split(/\s+—\s+/)[0].replace(/\s+/g, ' ').trim();
-          if (i0 >= 0 && hd && !CRIT.test(body)) paras[i0] = `${paras[i0].replace(/\s+$/, '')} ${SAFE0(hd)} 조건을 기준으로 골랐어요.`;
+          /* 표 제목 꼴('… 낮은 거래 5건')은 문장에서 '… 낮은 순 기준'으로(10회차 l002·l102·l152·l120·r1-3 — 첫 문단 끝이 표 제목처럼 읽혀 판정이 첫 문단을 표로 보고 핵심 숫자·기준을 놓침) */
+          const hd2 = hd.replace(/\s*(?:거래|동|단지|건물|곳|후보)\s*\d+\s*(?:건|곳)\s*$/, ''), crit = hd2 !== hd && /(낮은|높은|가까운|많은|적은|큰|작은)$/.test(hd2) ? `${SAFE0(hd2)} 순 기준으로 골랐어요.` : `${SAFE0(hd)} 조건을 기준으로 골랐어요.`;
+          if (i0 >= 0 && hd && !CRIT.test(body)) paras[i0] = `${paras[i0].replace(/\s+$/, '')} ${crit}`;
+          /* 1위 심층 한 문장 보장(10회차 DQ3 '상위 후보 심층 설명 없음' l002·l102·l152·l043 — '1위 자세히' 소제목 아래 연식·면적만, 금액·단가가 없음):
+             '1위·첫 번째·가장·특히' 뒤 400자 안에 숫자 2개 이상이 없으면 1위 줄(도구 값 그대로)로 '특히 1위 …' 한 문장을 첫 문단 끝에 */
+          { const DEEP = /눈에\s*띄|1\s*위|첫\s*번째|가장\s*(먼저|눈여겨|추천|유리|싼|저렴|넓|가까)|우선\s*(검토|추천|볼)|눈여겨|상위|대표적으로|특히/g, NU = /\d[\d,.]*\s*(억|만|원|%|㎡|평|년|분|m)/g, B1 = paras.join('\n\n');
+            const deep = [...B1.matchAll(DEEP)].some(m => (B1.slice(m.index, m.index + 400).match(NU) || []).length >= 2);
+            if (!deep && i0 >= 0) { let sen = '';
+              /* 순위 도구(nonres_rank·region_rank — 사용자가 정한·밝힌 정렬 기준의 1위)만 — 후보 추천 목록(budget_search)은 화면이 후보를 골라 말하지 않음(독립 QA #904 8135681693) */
+              if (/^(nonres_rank|region_rank)$/.test(lr.tool) && Array.isArray(v.rows) && v.rows.length) { const ps = String(v.rows[0]).replace(/^\s*\d+\.\s*/, '').replace(/\s*—\s*(현황|확인할 점):[^\n]*$/, '').split(/\s+—\s+/).map(x => x.trim()).filter(Boolean);
+                const nm = SAFE0(ps[0] || ''), rest2 = ps.slice(1).filter(x => (x.match(/\d[\d,.]*\s*(억|만|원|%|㎡|평|년|분|m)/g) || []).length);
+                if (nm && rest2.length && (rest2.join(' ').match(/\d[\d,.]*\s*(억|만|원|%|㎡|평|년|분|m)/g) || []).length >= 2) sen = `특히 1위(${nm})는 ${rest2.slice(0, 3).map(SAFE0).join(' · ')}이에요.`; }
+              if (sen) paras[i0] = `${paras[i0].replace(/\s+$/, '')} ${sen}`; } }
           /* 목적별 정리(독립 QA #904 8135217854 반례 4건 반영):
              · 갈래 수는 문장마다 센 실제 갈래(소제목만 있고 1갈래면 그 소제목 아래에 빠진 갈래만 보탬)
              · 추천 후보는 질문이 묻는 지표와 같은 값일 때만 — 갭·자기자금은 도구 gap_rank 최소, 보증금은 보증금 최저, 월세는 월세 최저, 그 밖은 금액 최저. 맞는 값이 없으면 후보 없이 확인 방법만
@@ -948,7 +960,7 @@
           else if ((results || []).some(x => x && x.tool === 'budget_search' && x.r && x.r.ok)) LASTRANK = []; }
         last = { key: keyOf(body).slice(0, 40), ctx: [talkRegion ? `대화 지역(가장 최근 도구 지역): ${talkRegion}` : '', candLine(), c0, last && last.ctx0 ? '[그 전 답] ' + last.ctx0 : ''].filter(Boolean).join('\n').slice(0, 2400), ctx0: c0.slice(0, 700) }; }
       const msg = { who: 'bot', hy: { kind: 'ai', v2: 1, t: body, links, asOf, src: src.slice(0, 4), tools: results.map(x => x && x.tool).filter(Boolean).slice(0, 12) } };
-      await views(msg, results, t, Object.assign({}, EV, { lastU: uAll.length ? uAll[uAll.length - 1] : '', lastB: (turns.filter(x => x.r === 'b').pop() || {}).t || '' })).catch(() => null);
+      await views(msg, results, t, Object.assign({}, EV, { lastU: uAll.length ? uAll[uAll.length - 1] : '', ctxAll: uAll.slice(-6).join(' '), lastB: (turns.filter(x => x.r === 'b').pop() || {}).t || '' })).catch(() => null);
       /* 기간 하나(공통 규칙 14-1-2 · P0 s041 12/27): 화면에서 뺀 표(시세 질문의 순위표 등)의 기준 줄 '최근 1년 2025.12.01~'이 보이는 표의 '최근 3개월 2026.08.24~'와 함께 나와
          한 답에 기간이 둘로 보이던 것 — 뺀 표 도구의 asOf 는 빼고, 남는 기준 줄이 있을 때만(기준 줄이 통째로 사라지지 않게) */
       { const dt = msg.hy._dropT || []; delete msg.hy._dropT;

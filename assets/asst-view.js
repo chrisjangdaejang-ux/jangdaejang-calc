@@ -273,7 +273,8 @@
     const nm = dj && dj.apt ? String(dj.apt).slice(0, 20) : '';
     switch (tp) {
       case 'cgt': put('양도세 계산기', 'tax/#cgt'); break;
-      case 'acq': put('취득세 계산기', 'tax/#acq'); if (/(부대|중개|복비)/.test(String(t || ''))) put('부대비용 계산기', 'tax/cost/'); break;
+      case 'acq': if (/(전세\s*(끼|안고|를\s*끼)|갭)/.test(String(t || ''))) put('전월세 시세', 'jeonse/?' + ['k=' + (kindArg === 'offi' ? 'o' : kindArg === 'villa' ? 'v' : 'a'), code ? 'g=' + code : ''].filter(Boolean).join('&'));   // '전세 끼고 사면 내 돈'(10회차 r3-3)은 전세 시세도
+        put('취득세 계산기', 'tax/#acq'); if (/(부대|중개|복비)/.test(String(t || ''))) put('부대비용 계산기', 'tax/cost/'); break;
       case 'cpt': put('종부세·재산세 계산기', 'tax/#cpt'); break;
       case 'check': put('매물 가격 확인', checkH); break;
       case 'cy': put('청약 공고·가점', 'chungyak/'); break;
