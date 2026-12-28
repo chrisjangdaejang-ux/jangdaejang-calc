@@ -59,7 +59,7 @@
     const m3 = block(inWin(rows, win.f3, win.to), 3, win.f3, win.to, val, amtOk, minV), y1 = block(inWin(rows, win.f12, win.to), 12, win.f12, win.to, val, amtOk, minV);
     const lead = m3.v != null && m3.n >= min ? m3 : y1.v != null ? y1 : null;
     const out = { lead, m3, y1, m: lead ? lead.m : 0, label: lead ? label(lead.m) : '', period: lead ? span(lead.from, lead.to) : '',
-      why: lead && lead !== m3 ? `최근 3개월은 ${m3.n ? '거래 ' + m3.n + '건뿐이라' : '거래가 없어'} 최근 1년 값이에요` : '' };
+      why: lead && lead !== m3 ? `최근 3개월은 ${m3.n ? '거래 ' + m3.n + '건뿐이라' : m3.cnt ? '값을 낼 거래가 없어(지분 거래 등 ' + m3.cnt + '건 빼고)' : '거래가 없어'} 최근 1년 값이에요` : '' };
     return Object.assign(out, lead ? { n: lead.n, cnt: lead.cnt, v: lead.v, amt: lead.amt, amtN: lead.amtN, from: lead.from, to: lead.to } : { n: 0, cnt: 0, v: null, amt: null, amtN: 0, from: '', to: '' });
   }
   /** 상가·건물 3.3㎡당 — kind 'c' 구분상가·사무실(전용) | 'g' 통건물 · 'f' 공장·창고(대지 기본 + 연면적 함께) | 'l' 토지(거래 면적)
@@ -90,6 +90,8 @@
     const depOf = (p, list) => p && p.lead ? median(inWin(list, p.from, p.to).map(r => +r.dep).filter(v => isFinite(v))) : null;
     if (j) j.ref = jr;
     if (w) { w.dep = depOf(w, W.filter(isNew)); w.ref = wr; if (wr) wr.dep = depOf(wr, W); }
+    /* 신규 계약이 3개월에 없지만 갱신 계약은 있으면 '거래가 없어'가 아니라 그대로 밝힘(#927 독립 QA) */
+    for (const [p, r] of [[j, jr], [w, wr]]) if (p && p.why && p.m3 && !p.m3.n && r && r.m3 && r.m3.n) p.why = `최근 3개월은 신규 계약이 없어(갱신 ${r.m3.n}건) 최근 1년 값이에요`;
     return { j, w, basis: '신규 계약' };
   }
   /** 면적 기준 글자(늘 함께 보이기) — '전용 3.3㎡당'·'대지 3.3㎡당'·'연면적 3.3㎡당'·'토지 3.3㎡당'·'신규 계약' */
