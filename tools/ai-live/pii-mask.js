@@ -8,10 +8,10 @@ const DATE = /\d{4}-\d{2}-\d{2}/g;
    숫자만 기억하면 다른 건물·다른 대화의 연도까지 지워 평가 근거가 순서에 따라 바뀜(12/29 ChatGPT #945) */
 const SEEN = new Set(), nz = v => String(v == null ? '' : v).replace(/[^가-힣A-Za-z0-9]/g, ''), YEAR = n => +n >= 1950 && +n <= 2035, main = v => (String(v).match(/\d{1,4}/) || [''])[0];
 const UNIT = '(?!\\s*(?:건|곳|층|억|만|천|원|%|년|개|월|일|명|세대|가구|위|배|분|평|호선|㎡|m²|m\\b|세|살|km|차|번째|순위)|가(?![가-힣]))';   // '성수동2가'의 2가는 땅 이름
-const PLACE = new RegExp(`([가-힣]{1,8}\\d{0,2}(?:동|리|읍|면|가))(\\s*)(산\\s*)?\\d{1,4}(?:\\s*-\\s*\\d{1,4})?(?:\\s*번지)?(?![\\d.,]*\\d)${UNIT}`, 'g');   // '가상읍 9876 — …'·'가상동 산9876' : 땅 이름 바로 뒤 번지(뒤에 오는 말과 상관없이, 단위가 붙은 수는 빼고)
+const PLACE = new RegExp(`([가-힣]{1,8}(?:동|로)\\s?\\d{1,2}가|[가-힣]{1,8}\\d{0,2}(?:동|리|읍|면|가))(\\s*)(산\\s*)?\\d{1,4}(?:\\s*-\\s*\\d{1,4})?(?:\\s*번지)?(?![\\d.,]*\\d)${UNIT}`, 'g');   // '가상읍 9876 — …'·'가상동 산9876' : 땅 이름 바로 뒤 번지(뒤에 오는 말과 상관없이, 단위가 붙은 수는 빼고)
 const BRK = /([가-힣A-Za-z0-9][가-힣A-Za-z0-9 '’·-]{0,30}?)\s*\((?:산\s*)?(\d{1,4})(?:\s*-\s*\d{1,4})?(?:\s*번지)?\)/g;
 const numIn = (m, a) => (m.slice(a.length).match(/\d{1,4}/) || [''])[0];
-function add(n, names, places) { if (!n) return; names.filter(Boolean).forEach(x => SEEN.add('n|' + nz(x) + '|' + n)); places.filter(Boolean).forEach(x => SEEN.add('p|' + nz(x) + '|' + n)); if (!YEAR(n)) SEEN.add('p|*|' + n); }
+function add(n, names, places) { if (!n) return; const P = places.filter(Boolean).map(nz); names.filter(Boolean).forEach(x => (P.length ? P : ['']).forEach(q => SEEN.add('n|' + q + '~' + nz(x) + '|' + n))); places.filter(Boolean).forEach(x => SEEN.add('p|' + nz(x) + '|' + n)); if (!YEAR(n)) SEEN.add('p|*|' + n); }
 const LOTKEY = /^(jibun\w*|lots?|lot_?no|bunji|bonbun|main_?no|지번|번지|본번|j)$/i;
 function learn(v, key, lot) {
   if (Array.isArray(v)) return v.forEach(x => learn(x, key, lot));
@@ -20,9 +20,11 @@ function learn(v, key, lot) {
   if (typeof v !== 'string') return; const s = v;
   if (/%7C|\|/i.test(s)) for (const m of s.matchAll(/[?&#]d=([^&\s"'<>)]*)/gi)) { let d = m[1]; try { d = decodeURIComponent(d); } catch (e) { /* 그대로 */ } const p = d.split('|'); add(main(p[2]), [p[3]], [p[1]]); }   // 단지 링크: 지역|동|지번|이름
   for (const x of s.matchAll(PLACE)) add(numIn(x[0], x[1]), [], [x[1]]);
-  if (lot) for (const x of s.matchAll(BRK)) { const w = x[1].trim().split(/\s+/); add(x[2], w.map((_, i) => w.slice(i).join(' ')), w.filter(q => /(동|리|읍|면|가)$/.test(q))); }
+  if (lot) for (const x of s.matchAll(BRK)) { const w = x[1].trim().split(/\s+/); add(x[2], w.map((_, i) => w.slice(i).join(' ')), (() => { const j = w.join(' ').match(/[가-힣]{1,8}(?:동|로)\s\d{1,2}가/g) || []; return j.length ? j : w.filter(q => /(동|리|읍|면|가)$/.test(q)); })()); }
 }
-const isLotName = (before, n) => { const b = nz(before); for (const k of SEEN) { if (k[0] !== 'n') continue; const i = k.lastIndexOf('|'); if (k.slice(i + 1) === n && k.length > i - 0 && k.slice(2, i).length >= 2 && b.endsWith(k.slice(2, i))) return true; } return false; };
+/* 같은 이름 건물이 다른 동에도 있으므로, 글에 땅 이름이 붙어 있으면('다른동 같은이름빌라(1998)') 그 동의 번지일 때만 번지로 봄. 글에 땅 이름이 없으면 이름만으로 */
+const isLotName = (before, n) => { const b = nz(before); for (const k of SEEN) { if (k[0] !== 'n') continue; const i = k.lastIndexOf('|'), [pl, nm] = k.slice(2, i).split('~'); if (k.slice(i + 1) !== n || nm.length < 2 || !b.endsWith(nm)) continue;
+  const w = String(before).trim(), rest = nz(w).slice(0, -nm.length), m = /([가-힣]{1,8}(?:동|로)\d{1,2}가|[가-힣]{1,8}\d{0,2}(?:동|리|읍|면|가))$/.exec(rest); if (!m || !pl || m[1].endsWith(pl) || pl.endsWith(m[1]) || nm.length > nz(w).length) return true; } return false; };
 const isLotPlace = (place, n) => { const p = nz(place); if (SEEN.has('p|*|' + n)) return true; for (const k of SEEN) { if (k[0] !== 'p') continue; const i = k.lastIndexOf('|'), q = k.slice(2, i); if (k.slice(i + 1) === n && q !== '*' && (p.endsWith(q) || q.endsWith(p))) return true; } return false; };
 function mask(t) {
   if (typeof t !== 'string' || !t) return t;
