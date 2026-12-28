@@ -848,7 +848,8 @@
           [/^(loan_limit|afford|comm_loan|jeonse_loan)$/, '실제 한도와 금리는 은행 심사로 정해져요.']], hit = LINE.find(([re]) => tl.some(n => re.test(n)));
         /* 도구별 한계 문맥으로 확인(독립 QA #903 8135681434 — '1주택 기준이며'·'보증금은 별도로'·'취득세를 포함하지 않아요'처럼 범위 설명 낱말로 한계를 건너뛰던 것):
            쓴 도구의 종류마다 그 종류의 한계(시세 = 호가·과거 신고 차이, 거래량 = 가격 방향 단정 불가, 세금 = 시점·주택 수·신고 전 확인, 대출 = 은행 심사)가 답에 없으면 그 줄을 붙임(종류가 둘이면 둘 다, 최대 2줄) */
-        const CATL = [/(호가|매물\s*(가격|보증금|시세)|과거\s*(거래|신고)|신고(된|가)\s*(과거|늦)|다를\s*수\s*있|달라질\s*수\s*있)/, /(단정(하긴|하기는|할\s*수는)?\s*어렵|단정할\s*수\s*없|가격\s*방향[^.\n]{0,15}(알\s*수\s*없|어렵))/, /(신고\s*(전|하기\s*전|할\s*때)[^.\n]{0,15}확인|주택\s*수\s*(판정|에\s*따라)|시점[^.\n]{0,15}(따라|달라)|달라질\s*수\s*있)/, /(은행[^.\n]{0,10}(심사|감정)|심사[^.\n]{0,10}(따라|정해|달라)|달라질\s*수\s*있)/];
+        /* 한계는 '대상 + 한계 뜻'이 함께 있을 때만(독립 QA #903 8136286214 — '매물 가격은 5억 5,000만 원'·'관리비는 층에 따라 달라질 수 있어요'를 한계로 보던 것) */
+        const CATL = [/((호가|매물\s*(가격|시세|보증금))[^.\n]{0,20}(다를|달라|차이가\s*(있|날))|(실거래|신고(된|가)?)[^.\n]{0,25}(과거|늦게|늦어|다를\s*수|달라질\s*수))/, /(단정(하긴|하기는|할\s*수는)?\s*어렵|단정할\s*수\s*없|가격\s*방향[^.\n]{0,15}(알\s*수\s*없|어렵))/, /((세액|세금|취득세|양도세|종부세|재산세)[^.\n]{0,25}(달라질|다를|바뀔)|신고\s*(전|하기\s*전|할\s*때)[^.\n]{0,15}확인|주택\s*수\s*(판정|에\s*따라))/, /((한도|금리|대출)[^.\n]{0,25}(심사|달라질|다를|바뀔)|은행[^.\n]{0,10}(심사|감정))/];
         if (/\d/.test(body)) { const adds = []; LINE.forEach(([re, line], ci) => { if (adds.length < 2 && tl.some(n => re.test(n)) && !CATL[ci].test(body)) adds.push(line); }); if (adds.length) body = `${body}\n\n${adds.join(' ')}`; }
         void LIMW; void hit; }
       /* 핵심 숫자 보장(8회차 숫자 결합 10턴 — s120·s161 '적당한 가격이야?'·c0-1 '시세 어때?': 표에는 지역 대표값이 있는데 AI 글 첫 문단에 기간 가운데값·거래 수가 없음):
@@ -881,7 +882,9 @@
         const pl = ((/지역 (.+?)(?:\s·\s|\n|$)/.exec(cond) || [])[1] || '').trim(), kd = ((/종류 (.+?)(?:\s·\s|\n|$)/.exec(cond) || [])[1] || '').trim(), toks = pl.split(/\s+/).filter(w => /(시|군|구|동|읍|면)$/.test(w) && w.length >= 2 && !/(특별시|광역시|특별자치시|도)$/.test(w));
         const own = G0r && G0r.extract ? (() => { try { const e = G0r.extract(String(t), { sgg: E.sggList || [], sido: E.sidoList || [] }); return e && (e.region || e.sido); } catch (e) { return null; } })() : null;
         const paras = String(body).split(/\n\s*\n/), i0 = paras.findIndex(p => p.trim() && !/^\s*\|/.test(p));
-        const sameRg = toks.length && toolRgs.some(g => toks.some(w => g.indexOf(w) >= 0 || (w.length >= 3 && g.indexOf(w.replace(/(시|군|구)$/, '')) >= 0)));   // 이번 도구 지역이 대화 지역과 같을 때만(인접 구 계양구 결과에 부평구 접두 안 함)
+        /* 같은 지역 판정은 시·군·구 코드로(독립 QA #902 8136285962 — '광주 북구' 대화 뒤 '부산 북구' 결과에 광주 접두: 구 이름만 같음). 코드를 못 풀면 동 이름(…동·읍·면)이 같을 때만 */
+        const cxR = { sgg: E.sggList || [], sido: E.sidoList || [] }, codeOf = x => { try { const e = G0r && G0r.extract ? G0r.extract(String(x || ''), cxR) : null; return e && e.region && e.region.code ? String(e.region.code) : ''; } catch (er) { return ''; } }, plCode = codeOf(pl);
+        const sameRg = toks.length && toolRgs.some(g => { const gc = codeOf(g); if (plCode && gc) return gc === plCode; return toks.some(w => /(동|읍|면)$/.test(w) && w.length >= 2 && g.indexOf(w) >= 0); });
         if (pl && toks.length && sameRg && !own && i0 >= 0 && !toks.some(w => paras[i0].indexOf(w) >= 0 || paras[i0].indexOf(w.replace(/(시|군|구)$/, '')) >= 0)) {
           const sdL = (E.sidoList || []).slice().sort((a, b) => String(b.name || '').length - String(a.name || '').length), sd0 = sdL.find(x => x && x.name && pl.indexOf(String(x.name) + ' ') === 0), shortPl = sd0 && sd0.short ? String(sd0.short) + pl.slice(String(sd0.name).length) : pl;   // 시·도는 짧은 이름(인천·전남광주 — 화면 지역 사전)
           paras[i0] = `${shortPl}${kd ? ' ' + kd : ''} 기준이에요. ${paras[i0].replace(/^\s+/, '')}`; body = paras.join('\n\n'); } }

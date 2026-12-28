@@ -180,5 +180,15 @@ const E = { T, ADJ, today: '2026-12-26' }, base = { kind: 'land', acqp: 20000, s
       const x = await conv('광주 북구 용봉동 다가구 매매 4억 7천 이하', '연 수익률 계산식만 설명', [call('region_lease', { kind: 'house', region: '광주광역시 북구', dong: '용봉동' }), fin('광주 북구 용봉동 다가구 자료를 봤어요.'), call('calc_card', { q: '연 수익률 계산식' }), fin('연 수익률은 연 임대수입 ÷ 매입가 × 100으로 계산해요.')]);
       t(/연 8\.8%/.test(x.h), 'qb05-4: 계산식만 물어도 지역 총수익률 숫자 예시', x.h); }
     AT.TOOLS.region_lease.run = RL0; AT.TOOLS.calc_card.run = CC0; }
+  /* 독립 QA #902 8136285962: 다른 시·도의 같은 구 이름(부산 북구) 결과에 앞 대화(광주 북구) 접두 안 함 · 같은 광주 북구는 그대로 */
+  { const GC = require('../assets/guide-core.js'), SG = [{ code: '29170', name: '북구', sido: '광주광역시', short: '광주' }, { code: '26320', name: '북구', sido: '부산광역시', short: '부산' }], SD = [{ name: '광주광역시', short: '광주', id: 's05' }, { name: '부산광역시', short: '부산', id: 's01' }], E6 = Object.assign({}, E, { G: GC, sggList: SG, sidoList: SD });
+    const RL0 = AT.TOOLS.region_lease.run; AT.TOOLS.region_lease.run = async a => ({ ok: true, value: { head: `${a.region} 빌라 대표값`, rows: ['매매 가운데값 — 1억 5,000만 원 — 50건', '전세 가운데값(신규 계약) — 1억 원 — 40건'] }, basis: ['b'] });
+    const fin = x => ({ ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: x }), call = (n, a) => ({ ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'tool', items: [{ role: 'user', content: 'u' }], calls: [{ call_id: 'z' + Math.random(), name: n, arguments: JSON.stringify(a) }] });
+    const go2 = async (q2, rg2) => { const seq = [call('region_lease', { kind: 'villa', region: '광주광역시 북구' }), fin('광주 북구 빌라 매매 가운데값은 1억 5,000만 원(50건)이에요.'), call('region_lease', { kind: 'villa', region: rg2 }), fin('신규 전세 가운데값은 1억 원이에요.')]; let k = 0;
+      const gw = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => b.action === 'llmStatus' ? { ok: true, live: true } : seq[Math.min(k++, seq.length - 1)] });
+      const A = V2.create({ gw, E: E6, TL: AT }), q1 = '광주광역시 북구 빌라 매매 2억원', r1 = await A.handle(q1, null, { turns: [] }), r2 = await A.handle(q2, null, { turns: [{ r: 'u', t: q1 }, { r: 'b', t: r1.msgs[0].hy.t }] }); return r2.msgs[0].hy.t; };
+    const h1 = await go2('다른 도시의 빌라 전세 얼마야?', '부산 북구'); t(!/광주/.test(h1), "부산 북구 결과에 '광주 북구' 접두 없음", h1);
+    const h2 = await go2('전세는 얼마야?', '광주광역시 북구'); t(/^광주 북구 빌라\(연립·다세대\) 기준이에요\./.test(h2.replace(/^[^가-힣]*/, '')), '같은 광주 북구는 접두 유지', h2);
+    AT.TOOLS.region_lease.run = RL0; }
   console.log(`v2-argfix: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();
