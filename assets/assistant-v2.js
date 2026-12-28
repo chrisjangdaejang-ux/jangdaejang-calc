@@ -239,6 +239,7 @@
     const CTX_OK = { price_min: 1, price_max: 1, gfa_max: 1, kkoma: 1, jimok: 1, limit: 1, offset: 1, deal: 1, kind: 1, region: 1, dong: 1, gu: 1, code: 1, max: 1, min: 1, area: 1, sort: 1, n: 1, topic: 1, metric: 1, price: 1, houses: 1, mode: 1, status: 1, jr_min: 1, jr_max: 1, gap_max: 1, deposit_max: 1, rent_max: 1, name: 1, zone: 1, zones: 1, period: 1, budget: 1, station: 1, over85: 1, first: 1, type: 1, own: 1, jeonse: 1, apt: 1 };   // no(번호) 칸은 넘기지 않음(독립 검증 05:33 — 필요 없는 칸 제거)
     /* ctx 글자 값 공통 정리(독립 검증 5차 판정: 후보 no·apt·name·단지 문자열 경로 재점검) — 사용자 글이 섞여 들어와도 다음 턴 요청에 개인정보가 나가지 않게 */
     const SAFE = z => safe0(String(z));
+    const SAFE0 = z => mask(String(z)).replace(/(산\s*)?\d+\s*-\s*\d+|(산\s*)?\d+\s*(번지|호)|\d{3,4}\s*호/g, '○').slice(0, 90);
     const safe0 = z => { const D = []; const t = String(z).replace(/\b((?:19|20)\d\d)([.\-/])(0?[1-9]|1[0-2])\2([0-3]?\d)\b/g, m => { D.push(m); return `\u0002${D.length - 1}\u0002`; });   // 날짜(2026-11-21)는 지키고 그 밖의 번지·동호수만 가림(독립 검증 05:33: 계약일을 ○로 훼손)
       return mask(t).replace(/(산\s*)?\d+\s*-\s*\d+|(산\s*)?\d+\s*(번지|호)|\d+\s*동\s*\d+\s*호?|\d{3,4}\s*호/g, '○').replace(/\u0002(\d+)\u0002/g, (m, i) => D[+i]).slice(0, 40); };
     const ctxOf = results => results.filter(x => x && x.r && x.r.ok && x.tool).slice(0, 8).map(x => {   // 8개까지(6차 재확인 J4#3: 후보 3곳 부대비용 + 검색 + 거래 조회에서 4개로 자르면 세 번째 후보 세액이 빠져 '확인된 자료 없음')
@@ -854,6 +855,21 @@
         const tr = String(talkRegion || ''), pick = src0.map(sx => { const rws = (sx.rows || []).filter(l => /총수익률\s*연\s*\d/.test(String(l))); return { sx, row: rws.find(l => tr && tr.indexOf(String(l).split(' — ')[0].trim()) >= 0) || (rws.length === 1 ? rws[0] : null) }; }).find(z => z.row);
         if (pick) { const gu = String(pick.row).split(' — ')[0].trim(), y0 = (/총수익률\s*(연\s*\d+(?:\.\d+)?%)/.exec(String(pick.row)) || [])[1], sp = (/\((\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약)\)/.exec(String(pick.sx.head || '')) || [])[1] || '', wl = (/월세\s*(보증금[^()·]*·\s*월\s*[\d,]+만\s*원)/.exec(String(pick.row)) || [])[1];
           if (y0) body = `${body}\n\n예시로 집예보 자료에서 ${gu} 단독·다가구 건물 총수익률 가운데값은 ${y0}${sp ? `(${sp})` : ''}${wl ? `, 월세 가운데값은 ${wl}` : ''}이에요. 이 식에 실제 월세와 매입가를 넣으면 그 건물의 수익률이 나와요.`; } }
+      /* 열린 질문(어디·추천·투자 괜찮을까) 답 구성 보장(9회차 대화 품질 DQ1 기준 10턴·DQ4 목적별 9턴 — '그럼 일억 정도면 어디를 볼 수 있어?'에 고른 기준·목적별 정리가 빠짐):
+         후보 목록 결과가 있으면 ① 고른 기준 한 문장(도구 head 의 조건 그대로) ② 목적별 두 줄(화면이 표 전체로 센 extremes 값 그대로 — 새 숫자 없음)이 없을 때만 붙임 */
+      { const lr = (r.results || used).filter(x => x && x.r && x.r.ok && x.r.value && /^(budget_search|nonres_rank|region_rank)$/.test(x.tool) && ((Array.isArray(x.r.value.items) && x.r.value.items.length >= 2) || (Array.isArray(x.r.value.rows) && x.r.value.rows.length >= 2))).pop();
+        if (lr && OPEN_Q.test(String(t || ''))) { const v = lr.r.value, paras = String(body).split(/\n\s*\n/), i0 = paras.findIndex(p => p.trim() && !/^\s*\|/.test(p));
+          const CRIT = /기준으로\s*(골랐|정리했|뽑았|비교했|순위|봤|찾았|추렸|정리|비교|골라)|순위\s*기준|기본값|기본으로|조건(으로|에 맞춰)\s*(찾|골라|정리)|탐색\s*기준|(을|를)\s*대상으로|(골라|추려|뽑아)\s*봤|말씀(하지|이)\s*않으셔서/;
+          const hd = String(v.head || '').split(/\s+—\s+/)[0].replace(/\s+/g, ' ').trim();
+          if (i0 >= 0 && hd && !CRIT.test(body)) paras[i0] = `${paras[i0].replace(/\s+$/, '')} ${SAFE0(hd)} 조건을 기준으로 골랐어요.`;
+          const PURP = /(실거주|직접\s*(살|거주)|투자|임대|수익형|시세\s*차익|신혼|예산|대출|현금|월세\s*수익|신축)[^.\n]{0,40}(라면|이라면|이면|하신다면|려면|경우|목적)/g, np = new Set((body.match(PURP) || []).map(x => x.slice(0, 6))).size;
+          const ex = v.extremes && Array.isArray(v.extremes.list) ? v.extremes.list : [], pick = re => (ex.find(l => re.test(l)) || '').replace(/^[^:]+:\s*/, '');
+          if (np < 2) { const nonh = /^(shop|building|land|factory|comm)$/.test(String((lr.args || {}).kind || '')), L2 = [];
+            const wide = pick(/^가장 넓은/), cheap = pick(/^(월세가 가장 낮은|보증금이 가장 낮은|금액이 가장 낮은)/), many = pick(/^계약이 가장 많은/);
+            if (nonh) { L2.push(`임대수익이 목적이라면 후보마다 임대료·공실을 따로 확인하고, 매입가 대비 수익을 비교해 보세요${cheap ? ` — 매입가가 가장 낮은 곳: ${cheap}` : ''}.`); L2.push('시세차익·개발이 목적이라면 용도지역·도로 조건과 주변 개발 계획을 먼저 보세요.'); }
+            else { L2.push(`실거주라면 ${wide ? `넓은 곳(${wide})이나 ` : ''}통근·학교 거리를 먼저 보세요.`); L2.push(`예산을 아끼려면 ${cheap ? `가장 낮은 곳(${cheap})부터` : '금액이 낮은 후보부터'} 보고${many ? `, 계약이 많은 곳(${many})은 시세 확인이 쉬워요` : ''}.`); }
+            paras.push('**목적별로 보면**\n' + L2.map(x => '- ' + x).join('\n')); }
+          body = paras.join('\n\n'); } }
       /* 소득을 모르는 대출 한도면 끝에 한 번 묻기(대표 12/27 — 소득을 가정하지 않고 묻기, v1 과 같은 문장) */
       { const LQ = (r.results || used).map(x => x && x.r && x.r.ok && x.r.value && x.r.value.next_ask && x.tool === 'loan_limit' ? x.r.value.next_ask : '').find(Boolean);
         if (LQ && !/(소득|연봉)[^.\n]{0,40}(알려|말씀)/.test(body)) body = `${body}\n\n${LQ}`; }
