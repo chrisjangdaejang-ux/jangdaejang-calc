@@ -1564,6 +1564,7 @@
         if (v.watch_note && String(msg.hy.t || '').indexOf('비사업용') < 0) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n' + v.watch_note; } }   // 놓치기 쉬운 조건은 답에 한 줄로   // 시세 질문이면 첫 문장에 대표값(기간·건수·가운데값·가장 최근 계약) 고정
     const pr0 = (r.results || []).filter(x => x && x.tool === 'parcel_info' && x.r && x.r.parcelSt).pop(), pst = pr0 ? pr0.r.parcelSt : null;
     if (pr0 && pr0.r.parcelAsk && !/[?？]/.test(String(msg.hy.t || '').trim().slice(-200))) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n' + pr0.r.parcelAsk;   // 정확도를 높일 질문 하나는 끝에
+    { const V = AVW(); if (V && V.docAsk) { try { const TS = (info.turns || []).filter(x => x && x.k !== 'card'), at = k => String((TS.filter(x => x.r === k).pop() || {}).t || ''); V.docAsk(msg, t, { u: at('u'), b: at('b') }); } catch (e) {} } }   // 등기부·계약서 분석 의도 → [올리기] 단추 + 📎 안내(v1·v2 공용)
     return { msgs: [msg], hst: pst || hst || null, trace: { chat: 1, provider: 'server', live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed || 0, dropped0: r.dropped0 || [], tools: r.results.map(x => x.tool), pick: r.pick, res: r.results.map(x => ({ tool: x.tool, args: x.args, r: x.r })).concat((r.cands || []).filter(c => !r.results.some(x => x.pre && x.tool === c.tool && JSON.stringify(x.args) === JSON.stringify(c.args))).map(c => ({ tool: c.tool, args: c.args, r: c.r, cand: 1 }))), lat: r.lat || null, pre: r.results.filter(x => x.pre).length, cand: (r.cands || []).length } };   // v18 lat(서버 왕복별 ms·도구 ms·미리 계산 ms)·pre(미리 계산으로 붙인 도구 수)   // v101 res: 도구 결과(두 AI 실제 AI 시험 채점 — 숫자 근거 대조용, 화면에는 안 보임)
     } catch (e) { try { if (root.console) console.error('[집예보 비서] 답 다듬기 오류', e); } catch (x) {} return { msgs: [{ who: 'bot', hy: { kind: 'ai', t: card.length ? noSelfDeny(r.text) : r.text, links: [], asOf: [], assume: [], src: [] } }], hst: hst || null, trace: { chat: 1, provider: 'server', live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, postErr: String((e && e.message) || e).slice(0, 160), tools: (r.results || []).map(x => x && x.tool).filter(Boolean) } }; }
   }
@@ -1957,7 +1958,9 @@
   function html(hy, h) {
     const e = h.esc, href = h.href || (x => x);
     const meta = c => (c.asOf && c.asOf.length ? `<p class="hy-m"><b>기준</b> ${c.asOf.map(e).join(' · ')}</p>` : '') + (c.assume && c.assume.length ? `<p class="hy-m"><b>가정</b> ${c.assume.map(e).join(' · ')}</p>` : '') + (c.src && c.src.length ? `<p class="hy-m"><b>근거</b> ${c.src.map(s => s.url ? `<a href="${e(s.url)}" target="_blank" rel="noopener">${e(s.t)}</a>` : e(s.t)).join(' · ')}</p>` : '');
-    const qk = q => q && q.length ? `<div class="ac">${q.map(x => `<button type="button" data-qv="${e(x[0])}">${e(x[1])}</button>`).join('')}</div>` : '';
+    /* '^attach' = 서류 올리기 단추(asst-view docAsk): data-qv 로 그리면 질문으로 보내져 첨부 창이 안 열림(12/28 ChatGPT HOLD #923) → data-attach 로 그려 화면이 JDJ_ATTACH.open() */
+    const qb = x => x && x[0] === '^attach' ? `<button type="button" data-attach="1">📎 ${e(x[1])}</button>` : `<button type="button" data-qv="${e(x[0])}">${e(x[1])}</button>`;
+    const qk = q => q && q.length ? `<div class="ac">${q.map(qb).join('')}</div>` : '';
     const W = h.row ? '' : '<span class="who">내 비서</span>';   // 내 비서 화면은 줄(얼굴·이름)이 이름을 보여 줌 — 말풍선 안 '내 비서' 머리글 없음(대표 12/8)
     if (hy.kind === 'ai') {
       /* 대표 12/20 #440: 모든 AI 답의 핵심·과정·가정·출처를 기본 공개(접기 없음). 12/22: 답 → 구조(assets/answer-schema.js) → 화면(assets/answer-render.js) — 디자인을 바꿔도 숫자는 구조 그대로 */
@@ -1973,7 +1976,7 @@
     if (hy.kind === 'web') return webH(hy, e, href);
     if (hy.kind === 'cmp') return `<div class="gb bot am hy"><span class="k of">${e(hy.tag)}</span><h3>${e(hy.head)}</h3><div class="hy-tw"><table class="hy-t"><tbody>${hy.rows.map((r, i) => `<tr${i === 0 ? ' class="h"' : ''}><th scope="${i === 0 ? 'col' : 'row'}">${e(r[0])}</th><td>${e(r[1])}</td><td>${e(r[2])}</td></tr>`).join('')}</tbody></table></div>${meta(hy)}${hy.cond ? linkRow({ cond: hy.cond }, e, href) : ''}</div>`;
     if (hy.kind === 'vars') return `<div class="gb bot am hy"><span class="k hi">${e(hy.tag)}</span><h3>${e(hy.head)}</h3><ol class="hy-v">${hy.items.map(v => `<li><b>${e(v.t)}</b>${e(v.d)}${v.src ? `<small>근거: ${e(v.src)}</small>` : ''}</li>`).join('')}</ol>${meta(hy)}${hy.cond ? linkRow({ cond: hy.cond }, e, href) : ''}</div>`;
-    if (hy.kind === 'next') return `<div class="gb bot am hy"><h3>${e(hy.head)}</h3>${linkRow(hy, e, href, (hy.quick || []).map(x => `<button type="button" data-qv="${e(x[0])}">${e(x[1])}</button>`).join(''), 1)}</div>`;
+    if (hy.kind === 'next') return `<div class="gb bot am hy"><h3>${e(hy.head)}</h3>${linkRow(hy, e, href, (hy.quick || []).map(qb).join(''), 1)}</div>`;
     return '';
   }
   const cssOf = () => ((AV() || {}).CSS || '');   // 글 모양(CSS)도 assets/answer-render.js 로(12/22)

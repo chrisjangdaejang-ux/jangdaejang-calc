@@ -487,7 +487,87 @@
     return pr0 ? pr0.r.parcelSt : null;
   }
 
-  const API = { v1extras, condOf, saidArgs, COND_T, topicOf, shortcuts, dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
+  /* 서류 올리기 단추(대표 12/28 14:49 실사용 — '등기부등본 분석하려고 해'에 '올리거나 붙여 주시면'만 답하고 올릴 곳을 안내하지 않아 '첨부 공간이 없다'고 느낌):
+     등기부·계약서·서류를 분석·확인하려는 말이면 답 단추 맨 앞에 [등기부등본 올리기 (사진·PDF)](누르면 첨부 창 — assets/doc-attach.js JDJ_ATTACH.open)와 안내 한 줄.
+     문구는 첨부 창 처리방침 문구(이 기기 안에서 읽고 서버로 보내지 않음)와 같은 뜻. v1·v2 공용 */
+  /* 12/28 ChatGPT HOLD #923: '등기부등본 발급 방법'·'주민등록등본 발급 어디서'·'임대차 계약 갱신청구권'·'등기부 분석은 하지 말고 시세만'에도 단추가 붙던 것 →
+     ① 서류 이름: 등기부(등본)·등기사항증명서·건축물대장·계약서(임대차·매매·전세·월세)·특약 — '주민등록/가족관계 등본'·'임대차 계약(서 없이)'은 서류 분석 대상 아님
+     ② 분석·검토·올리기 말이 있어야(‘어떻게·확인’만으로는 아님 — '어디서 확인해'는 발급 질문)
+     ③ 발급·떼는 법·작성 방법·양식·수수료·비용 같은 '방법' 질문, 서류를 빼 달라는 말(하지 말고·말고·빼고·필요 없어)은 단추 없음
+     ④ 첨부 모듈이 없거나 꺼진 화면(JDJ_ATTACH 없음·on() 거짓)은 단추를 내지 않음(닫힌 상태 유지) */
+  /* 12/28 ChatGPT 재검증 HOLD(17시): '위험한 부분 알려주세요'·'문제점'·'사진을 어떻게 보내?'·'이 서류 첨부할게'에 단추가 없고, '검토하지 않아도 돼. 시세 확인해 줘'에는 붙던 것 →
+     말을 절로 나눠 봄: 서류를 안 보겠다는 절은 통째로 빼고(그 절의 서류 이름이 뒤 '시세 확인'에 이어지지 않게), 남은 절에 서류 + 보려는·보내려는 말이 있을 때만.
+     AI 답이 스스로 서류를 올려 달라고 했으면 그 뜻을 따름(이번 말에서 서류를 거절했으면 제외). 단추만 더하고 답 내용은 그대로 */
+  const DOC_RX = /(등기\s*부|등기\s*사항\s*(전부\s*)?증명서|(?<!(주민\s*등록|가족\s*관계|주민)\s*)등본|건축물\s*대장|계약\s*서|특약)/,
+    DOC_ANY = /(?:^|[\s,.])(?:이|그|저|내|제|우리|받은|가진)\s*(서류|문서)|^\s*(서류|문서)/,
+    DOC_NOT = /(주민\s*등록|가족\s*관계|기본\s*증명|초본)/,
+    DOC_SEND = /(올리|올려|올릴|첨부|보낼|보내(?!\s*(줘|주세|주시|달))|보여\s*(줄|드릴)|찍어|찍은|찍었|사진|스캔|파일|PDF)/i,
+    DOC_DO = /(분석|검토|해석|점검|살펴|읽어|풀어|봐|확인\s*(해|부탁|좀|받|하고\s*싶)|괜찮|문제|위험|안전|이상\s*(없|있)|맞는지|맞아\?|떼\s*왔|뗐|받아\s*왔|발급\s*받았)/,
+    DOC_HOW = /((발급|떼|뗄|열람|출력|인쇄)\s*(하는|받는|받으|하려|받을|할\s*수|방법|어떻게|어디|비용|수수료|절차|가능|해야|돼|되)|어디서\s*(발급|떼|뗄|확인|열람|받|볼)|(작성|쓰는|쓸\s*때|써야|쓰는\s*법|써\s*줘)|양식|서식|샘플|예시|수수료|비용\s*(얼마|이|은)|인터넷\s*등기소|정부\s*24|무인\s*발급)/,
+    DOC_NEG = /(하지\s*(말|마)|말고|말구|대신|아니(고|라|며)|아닌(?!\s*(지|가|데))|빼고|빼\s*줘|없이|필요\s*(없|업)|생략|제외|됐고|됐어|그만|싫|관심\s*없|건너|(^|\s)안\s*(할|해|하|볼|봐|보|올|읽)|(하|보|올리|읽)지\s*않(?!\s*(은지|나|을까|은가|는지)))/,
+    DOC_OTHER = /(시세|실거래|가격|세금|취득세|양도세|대출|매물|금리|청약)/;
+  /* 12/28 ChatGPT 재검증 HOLD(22:06): '등기부 대신 계약서'·'등기부가 아닌 매매계약서'·'등기부는 필요 없으니 계약서'에 등기부 단추가 붙거나 없고, AI 가 '올려 주실 필요 없어요'라고 해도 단추가 붙던 것 →
+     ① 거절·전환 말 앞의 서류는 빼고 뒤에 말한 서류만 다시 읽음 ② AI 답은 확실한 긍정 요청일 때만 요청으로 봄(인용·부정·남이 보내는 말 제외) ③ AI 가 올리지 말라·필요 없다고 했으면 사용자 말과 상관없이 단추 없음 */
+  const docsIn = x => { const o = []; if (/(등기|(?<!(주민\s*등록|가족\s*관계|주민)\s*)등본)/.test(x)) o.push('등기부등본'); if (/(계약\s*서|특약)/.test(x)) o.push('계약서'); if (/건축물\s*대장/.test(x)) o.push('건축물대장'); return o; };
+  const QUOTE = /"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’|'[^'\n]*'|「[^」\n]*」|『[^』\n]*』/g, SENDW = /(올려|올리|첨부|보내|붙여)/;
+  const unquote = x => String(x || '').replace(QUOTE, m => (SENDW.test(m) ? ' ' : m));   // 남의 말을 옮긴 '올려 주세요'는 요청이 아님
+  /** 말 → { live 서류를 말한 살아 있는 절들, no 서류를 안 보겠다고 함, send 보내려는 말, drop 거절한 서류 이름들 } */
+  function docRead(t) {
+    const out = { live: '', no: false, send: false, drop: [] }; let carry = '', dead = false;
+    const clause = c0 => { const c = c0.trim(); if (!c) return;
+        const c1 = c.replace(/(주민\s*등록|가족\s*관계|주민)\s*등본/g, ' '), has = DOC_RX.test(c1) || DOC_ANY.test(c1);
+        if (DOC_NEG.test(c)) { const m = DOC_NEG.exec(c), rest = c.slice(m.index + m[0].length); if (has || carry || /(분석|검토|서류)/.test(c)) { out.no = true; out.drop.push(...docsIn(c.slice(0, m.index))); dead = true; carry = ''; } if (/(말고|말구|빼고|없이|제외|대신|아니|아닌)/.test(m[0]) && DOC_RX.test(rest)) clause(rest); return; }
+        if (/(올려|보내|첨부해)\s*(달라|주세요라|주라|라고|라는)/.test(c)) return;   // '계약서 올려 달라는 문자가 왔는데'
+        if (DOC_SEND.test(c) && (has || carry)) out.send = true;
+        if (has) { out.live += ' ' + c; carry = c; dead = false; }
+        else if (carry && !dead && !DOC_OTHER.test(c) && (carry[0] !== '!' || DOC_SEND.test(c))) out.live += ' ' + c; };
+    unquote(t).split(/(?<=[.!?。\n])\s*|,\s*/).forEach((sn, si) => { if (si) carry = carry && carry.replace(/^!/, '') ? '!' + carry.replace(/^!/, '') : '';   // 다음 문장에는 '어떻게 보내?' 같은 보내는 말만 이어짐
+      sn.split(/(?<=(?:고|는데|은데|지만|니까|으니|므로|(?<!약|명|기|곳|에)서))\s+/).forEach(clause); });
+    out.live = out.live.trim(); return out; }
+  const docName = q => { const d = docsIn(q); return d.length === 1 && d[0] !== '건축물대장' ? d[0] : '서류'; };   // 두 서류를 함께 말하면 한 가지로 단정하지 않음
+  function docIntent(t) {
+    const R = docRead(t), q = R.live; if (!q || (DOC_NOT.test(String(t || '')) && !/(등기|계약\s*서|건축물|특약)/.test(q))) return '';
+    if (!R.send && !DOC_DO.test(q)) return '';
+    if (DOC_HOW.test(q) && !/(분석|검토|해석|점검|올리|올려|올릴|첨부|봐\s*(줘|주)|봐줘|괜찮|위험|문제)/.test(q.replace(DOC_HOW, ' '))) return '';
+    return docName(q); }
+  const SV = '(?:올려|올리|올릴|올린|업로드|첨부|보내|보낼|붙여|붙이)', DOCW = /(등기|등본|건축물\s*대장|계약\s*서|특약|서류|문서|파일|사진)/;
+  /* 보내는 말에 붙은 거절: '올려 주실 필요 없어요'·'보내 주시지 않아도'·'보내지 마세요'·'첨부하시면 안 돼요'·'굳이 올리지'. '올려 주시면 문제가 없는지'의 '없'은 아님(사이에 '면'이 있으면 끊음) */
+  const REFUSE = new RegExp(`${SV}(?:(?!면|주세요|요[\\s,.])[가-힣\\s]){0,14}?(?:지\\s*(?:는\\s*|도\\s*)?(?:마|말|않)|(?:필요|이유|의무)(?:는|가|까지|까지는|도|조차)?\\s*(?:전혀\\s*)?(?:없|않)|수\\s*(?:는|가|도)?\\s*없|불필요|삼가|피하|피해|금물|금지|말고|말아|없이)|${SV}[가-힣\\s]{0,6}?면\\s*(?:절대\\s*)?안\\s*(?:돼|되|됩)|(?:^|\\s)(?:안|못)\\s*(?:올리|올려|보내|첨부|붙이|붙여)|(?:등본|등기부|계약\\s*서|서류|문서|파일|사진)(?:은|는|이|가|을|를|도)?\\s*(?:(?:따로|굳이|여기서는?|이곳에서는?|저희가|직접)\\s*)*(?:필요\\s*(?:는\\s*)?없|필요하지\\s*않|없어도|안\\s*(?:주셔|내셔)|받지\\s*않)`);
+  const sents = x => String(x || '').split(/(?<=[.!?。])\s+|\n+/).filter(l => l && !/^\s*>/.test(l));
+  /** AI 답이 서류를 올리지 말라·올릴 필요 없다고 함 → 거절한 서류 이름들(특정하지 않았으면 ['*']) */
+  function docRefused(text) {
+    const out = []; let last = [];
+    sents(unquote(text)).forEach(sn => { const d = docsIn(sn), parts = sn.split(/,\s*|(?<=(?:고|는데|은데|지만|니까|으니|므로|(?<!약|명|기|곳|에)서|면))\s+/); let cur = d.length ? [] : last;
+      parts.forEach(c => { const dc = docsIn(c); if (dc.length) cur = dc; if (!REFUSE.test(c)) return;
+        if (!dc.length && /(주민\s*(등록)?\s*번호|비밀\s*번호|계좌\s*번호|카드\s*번호|개인\s*정보|신분증|연락처)/.test(sn) && !DOCW.test(sn)) return;   // '주민등록번호는 보내지 마세요'는 서류 거절이 아님
+        out.push(...(dc.length ? dc : /(파일|사진|서류|문서)/.test(c) || !cur.length ? ['*'] : cur)); });
+      if (d.length) last = d; });
+    return out; }
+  /** AI 답이 스스로 서류를 올려·붙여 달라고 확실히 부탁한 문장(기관·다른 사람에게 보내라는 안내, 옮긴 말, 부정은 아님) → 서류 이름 */
+  function docWanted(text, q) {
+    const ASKW = /(올려|올리|첨부|업로드|보내|붙여)[^.!?,\n]{0,12}?(주세요|주시겠어요|주실래요|줄래요?|주시면|주면|보세요)(?!\s*(라|안\s*(돼|되|됩)))/, UR = docRead(q);
+    const NOTUS = /(구청|시청|주민\s*센터|은행|홈택스|정부\s*24|등기소|제출|접수|신청|기관|조합)|(집\s*주인|임대인|임차인|세입자|중개사(무소)?|매도인|매수인|상대방|법무사|변호사|세무사)(님)?\s*(이|가|께서|께|에게|한테|에|측)(?=\s)/;
+    for (const x of sents(unquote(text))) { if (!ASKW.test(x) || !DOCW.test(x.replace(/사진|파일/g, '')) || DOC_NOT.test(x) || NOTUS.test(x) || REFUSE.test(x) || /(라는|라고|달라|더라도)/.test(x)) continue;
+      const L = docRead(x).live; if (!L || !ASKW.test(L)) continue;
+      const n = docName(L); if (n !== '서류' || docsIn(L).length) return UR.drop.some(d => docsIn(L).indexOf(d) >= 0) ? '' : n; return UR.live && DOC_RX.test(UR.live) ? docName(UR.live) : '서류'; }
+    return ''; }
+  /** ctx: { u 직전 사용자 말, b 직전 비서 답 } — '사진 어떻게 보내?' 같은 이어 묻기 */
+  function docAsk(msg, t, ctx) {
+    if (!msg || !msg.hy) return false;
+    const A = root.JDJ_ATTACH; if (!A || typeof A.on !== 'function' || typeof A.open !== 'function' || !A.on()) return false;   // 첨부 모듈이 없거나 꺼진 화면에서는 단추를 내지 않음
+    const R = docRead(t); let kind = docIntent(t);
+    if (!kind && !(R.no && !R.live)) { kind = docWanted(msg.hy.t, t);
+      if (!kind && ctx && DOC_SEND.test(String(t || '')) && !DOC_NEG.test(String(t || '')) && !DOC_OTHER.test(String(t || ''))) kind = docIntent(ctx.u) || docWanted(ctx.b, ctx.u); }
+    if (!kind) return false;
+    /* AI 답이 올리지 말라·필요 없다고 했으면 단추를 뺌(다른 서류만 거절한 것이면 그대로) */
+    { const X = docRefused(msg.hy.t); if (X.indexOf('*') >= 0 || X.indexOf(kind) >= 0 || (kind === '서류' && X.length)) return false; }
+    const lab = `${kind} 올리기 (사진·PDF)`;
+    const Q = Array.isArray(msg.hy.quick) ? msg.hy.quick.filter(x => x && x[0] !== '^attach') : [];
+    msg.hy.quick = [['^attach', lab]].concat(Q).slice(0, 7);
+    const line = `아래 [${lab}] 단추나 입력칸 왼쪽 📎 단추로 올려 주세요. 사진·파일은 이 기기 안에서만 읽고, 집예보 서버를 포함해 어디에도 보내거나 저장하지 않아요.`;
+    if (String(msg.hy.t || '').indexOf('📎') < 0) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n' + line;
+    return true; }
+  const API = { docAsk, docIntent, docRead, docWanted, docRefused, DOC_RX, v1extras, condOf, saidArgs, COND_T, topicOf, shortcuts, dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_AVIEW = API;
 })(typeof window !== 'undefined' ? window : globalThis);
