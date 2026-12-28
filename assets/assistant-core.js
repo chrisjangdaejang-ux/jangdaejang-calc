@@ -416,11 +416,14 @@
     if (rr === 0 || rr === '0') return '계약갱신요구권 미사용(합의 재계약)';
     return pct > RR_CAP + 0.05 ? `${RR_CAP}% 넘게 올라 계약갱신요구권을 쓰지 않은 재계약으로 보여요` : `갱신요구권 상한(${RR_CAP}%) 안`;
   }
-  const sameDj = (t, d) => t && aptEq(t.a, d.apt) && (!d.band || t.b === d.band) && (!d.dong || t.d === d.dong) && (!lotOf(d.jibun) || lotOf(t.j) === lotOf(d.jibun));   // 저장된 동·지번이 있으면 거래에도 있고 같아야(동·지번 없는 거래는 어느 단지에도 넣지 않음)
+  /** 평형 비교 열쇠: 예전 저장 글자('84'·'84㎡'·'84㎡(25평)대')와 '84㎡대'는 같은 평형 */
+  const bandEqKey = b => { const s = String(b == null ? '' : b).trim(), m = /^(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2)?\s*(?:\(\s*\d+\s*평\s*\))?\s*대?$/.exec(s); return m ? m[1] : bandKey(s); };
+  const bandEq = (a, b) => bandEqKey(a) === bandEqKey(b);
+  const sameDj = (t, d) => t && aptEq(t.a, d.apt) && (!d.band || bandEq(t.b, d.band)) && (!d.dong || t.d === d.dong) && (!lotOf(d.jibun) || lotOf(t.j) === lotOf(d.jibun));   // 저장된 동·지번이 있으면 거래에도 있고 같아야(동·지번 없는 거래는 어느 단지에도 넣지 않음)
   /** 거래의 자리 = '동|지번'. 저장된 동·지번이 둘 다 있으면 자리가 하나로 정해짐 */
   const placeOf = t => (t.d || '') + '|' + lotOf(t.j), djFull = d => !!d.dong && !!lotOf(d.jibun);
   /** 저장 목록의 두 항목이 같은 단지·평형인지: 동·지번은 둘 다 있을 때만 다르면 다른 단지 */
-  const djSame = (x, y) => String(x.code) === String(y.code) && x.apt === y.apt && (x.band || '') === (y.band || '') && (!x.dong || !y.dong || x.dong === y.dong) && (!lotOf(x.jibun) || !lotOf(y.jibun) || lotOf(x.jibun) === lotOf(y.jibun));
+  const djSame = (x, y) => String(x.code) === String(y.code) && aptEq(x.apt, y.apt) && bandEq(x.band, y.band) && (!x.dong || !y.dong || x.dong === y.dong) && (!lotOf(x.jibun) || !lotOf(y.jibun) || lotOf(x.jibun) === lotOf(y.jibun));
   /** 동·지번을 덜 적은 항목이 저장 목록의 서로 다른 두 단지에 다 맞으면(10-1 과 20-1) 어느 쪽인지 정할 수 없음 — 저장 차례와 상관없이 같은 판단 */
   const half = p => /^\||\|$/.test(p);   // 동이나 지번이 빠진 자리 — 저장 항목도 거래도 덜 적혔으면 이름이 같다고 그 단지로 정하지 않음
   const djPl = x => Object.assign({}, x, { band: '' });
@@ -821,8 +824,8 @@
        큰 숫자(nums)를 만들지 않고, 값은 단지마다 자기 줄(list)에만 */
     const lines = [], nums = [], rows = [], none = [], wait = [];
     /* 같은 이름 단지가 다른 동·구에 있으면 동 이름을 붙여 구분(12/28 독립 QA) */
-    const twin = d => ds.some(x => x !== d && x.apt === d.apt && (x.code !== d.code || (x.dong || '') !== (d.dong || '')));
-    const lots = d => !!lotOf(d.jibun) && ds.some(x => x !== d && x.apt === d.apt && x.code === d.code && (x.dong || '') === (d.dong || '') && lotOf(x.jibun) !== lotOf(d.jibun));   // 동까지 같고 지번만 다르면 지번을 붙여 구분
+    const twin = d => ds.some(x => x !== d && aptEq(x.apt, d.apt) && (x.code !== d.code || (x.dong || '') !== (d.dong || '')));
+    const lots = d => !!lotOf(d.jibun) && ds.some(x => x !== d && aptEq(x.apt, d.apt) && x.code === d.code && (x.dong || '') === (d.dong || '') && lotOf(x.jibun) !== lotOf(d.jibun));   // 동까지 같고 지번만 다르면 지번을 붙여 구분
     /* 동이나 지번을 모르는 단지: 지난 7일 동안 본 자리(h.j = [[마지막으로 본 날, '동|지번']…])와 오늘 자리가 둘 이상이면 어느 단지인지 모르니 기록도 쓰지 않고 '확인 중'
        (12/28 독립 QA #908 — 날마다 다른 자리가 와서 섞이던 것). 다시 본 자리는 날짜를 새로 적음. 자리 기록이 없는 예전 기록은 어느 단지 것인지 모르니 버림 */
     const lotMix = (d, h, S) => { if (d.amb) { h.tr = []; h.rt = []; delete h.j; return true; } if (djFull(d)) { delete h.j; return false; } if (!h.j && (h.tr.length || h.rt.length)) { h.tr = []; h.rt = []; }

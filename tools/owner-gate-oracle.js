@@ -47,7 +47,7 @@ const md8 = dt => /^\d{8}$/.test(String(dt)) ? `${+String(dt).slice(4, 6)}/${+St
 function listOf(store) {
   /* 같은 단지·평형 = 구·이름·평형이 같고, 동과 지번은 둘 다 적힌 때만 비교(화면 djList 와 따로 만든 규칙) */
   const on = store.consent === 'on', out = [], ne = (a, b) => !!a && !!b && a !== b;
-  const eq = (a, b, noBand) => String(a.code) === String(b.code) && a.apt === b.apt && (noBand || (a.band || '') === (b.band || '')) && !ne(a.dong, b.dong) && !ne(lotN(a.jibun), lotN(b.jibun));
+  const eq = (a, b, noBand) => String(a.code) === String(b.code) && aptQ(a.apt) === aptQ(b.apt) && (noBand || bandKey(a.band) === bandKey(b.band)) && !ne(a.dong, b.dong) && !ne(lotN(a.jibun), lotN(b.jibun));
   const src = []; const put = (d, own) => { if (d && d.code && d.apt) src.push({ code: String(d.code), dong: d.dong || '', apt: d.apt, band: d.band || '', own: !!own, ...(d.jibun ? { jibun: String(d.jibun) } : {}) }); };
   if (on) (store.myhome || []).forEach(d => put(d, true));
   (store.watch || []).forEach(d => put(d));
@@ -71,7 +71,7 @@ const whole = d => !!d.dong && !!lotN(d.jibun);
 const seenAt = (S, d, H, today) => { const s = {}; ((H && H.j) || []).forEach(r => { if (inWeek(r[0], today)) s[r[1]] = 1; });   // 7일 지난 자리는 화면처럼 셈하지 않음
   if (S) (S.trades || []).concat(S.rents || []).forEach(t => { if (match(t, { ...d, band: '' })) s[(t.d || '') + '|' + lotN(t.j)] = 1; }); const k = Object.keys(s); return k.some(x => x.split('|').some(y => !y)) ? 9 : k.length; };   // 동·지번이 빠진 거래가 끼면 단지를 정할 수 없음(9 = 여럿과 같이 다룸)
 const mixed = (S, d, H, today) => !!d.amb || !whole(d) && seenAt(S, d, H, today) > 1;
-const match = (t, d) => t && (t.a === d.apt || (!!t.a && !!d.apt && aptQ(t.a) === aptQ(d.apt))) && (!d.band || t.b === d.band) && (!d.dong || t.d === d.dong) && (!lotN(d.jibun) || lotN(d.jibun) === lotN(t.j));
+const match = (t, d) => t && (t.a === d.apt || (!!t.a && !!d.apt && aptQ(t.a) === aptQ(d.apt))) && (!d.band || bandKey(t.b) === bandKey(d.band)) && (!d.dong || t.d === d.dong) && (!lotN(d.jibun) || lotN(d.jibun) === lotN(t.j));
 /** 한 단지의 이번 주 거래 모으기 → {tr: [{dt,p,f,dr,m2}], rt: [{dt,dep,mo,pre}]} (기록 + 그날 공개 자료) */
 function gather(d, S, hist, today) {
   const tr = [], rt = [];
@@ -264,5 +264,5 @@ function dataIssues(S) {
 /** 이 기기 기록 열쇠(화면 djId 와 같은 규칙) */
 const idOf = d => [d.code, d.dong || '', d.apt, d.band || ''].concat(lotN(d.jibun) ? [lotN(d.jibun)] : []).join('|');
 /** 이름 구분: 동까지 같고 지번만 다르면 'lot', 다른 동·구면 true */
-const twinOf = (d, l) => l.some(x => x !== d && x.apt === d.apt && x.code === d.code && (x.dong || '') === (d.dong || '') && lotN(d.jibun) && lotN(x.jibun) !== lotN(d.jibun)) ? 'lot' : l.some(x => x !== d && x.apt === d.apt && (x.code !== d.code || (x.dong || '') !== (d.dong || '')));
+const twinOf = (d, l) => l.some(x => x !== d && aptQ(x.apt) === aptQ(d.apt) && x.code === d.code && (x.dong || '') === (d.dong || '') && lotN(d.jibun) && lotN(x.jibun) !== lotN(d.jibun)) ? 'lot' : l.some(x => x !== d && aptQ(x.apt) === aptQ(d.apt) && (x.code !== d.code || (x.dong || '') !== (d.dong || '')));
 module.exports = { idOf, twinOf, checkAux, auxTexts, bandKey, hrefOf, expectHref, checkLinks, liRead, bandPy, groupLines, fmtWon, fmtPct, parseWon, listOf, gather, expectLine, parseLine, compareLine, dataIssues, inWeek, md8 };
