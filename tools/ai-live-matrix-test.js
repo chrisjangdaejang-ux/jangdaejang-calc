@@ -66,16 +66,19 @@ check('하루 40개면 모든 쌍을 30일 안에 덮음', days > 0 && days <= 3
 check('저장소 기록부 파일 모양', M.loadLedgerFile().v === 1);
 /* 12/26 기록부 이어받기(engine #367 12/25 ⑤): 최근 날짜에 회귀만 돌린 결과가 10개 넘어도 그 전 날 조합 기록부를 찾음 */
 const ledP = (async () => {
-  const L = Object.assign(M.emptyLedger(), { total: 850 }), calls = [];
+  const L = Object.assign(M.emptyLedger(), { total: 850, target: 'v2|gpt-6-luna' }), calls = [];
   const files = { '2026-12-25': Array.from({ length: 12 }, (_, i) => ({ name: (900 + i) + '.json' })), '2026-12-24': [{ name: '800.json' }, { name: '799.json' }] };
   const F = async u => { calls.push(u); const ok = j => ({ ok: true, json: async () => j });
     if (/latest\.json$/.test(u)) return ok({ meta: {} });
     if (/contents\/runs\?ref/.test(u)) return ok([{ type: 'dir', name: '2026-12-25' }, { type: 'dir', name: '2026-12-24' }, { type: 'dir', name: '2026-12-23' }]);
     const m = /contents\/runs\/([\d-]+)\?ref/.exec(u); if (m) return ok((files[m[1]] || []).map(f => Object.assign({ type: 'file' }, f)));
-    if (/runs\/2026-12-24\/800\.json$/.test(u)) return ok({ meta: { matrix: { ledger: L } } });
+    if (/runs\/2026-12-24\/800\.json$/.test(u)) return ok({ meta: { basis: { score: true, target: 'v2|gpt-6-luna' }, matrix: { ledger: L } } });
     return ok({ meta: {} }); };
   const r = await M.loadLedger({ fetch: F, file: '/nonexistent' });
   check('기록부: 회귀만 12개 뒤 전날 조합 결과에서 이어받음(누적 850)', r.ledger.total === 850 && r.src === 'runs/2026-12-24/800.json', r.src);
+  /* 12/29: 고객 성적이 아닌 기록부는 많이 시험했어도 이어받지 않음 */
+  for (const [nm, basis, tg] of [['배포 전 후보', { score: false, target: 'v2|gpt-6-luna' }, 'v2|gpt-6-luna'], ['무엇을 쟀는지 없음(옛 결과)', undefined, undefined], ['옛 답', { score: true, target: 'v1|gpt-6-luna' }, 'v1|gpt-6-luna'], ['다른 모델', { score: true, target: 'v2|gpt-6.2-sol' }, 'v2|gpt-6.2-sol'], ['겉과 속이 다름', { score: true, target: 'v2|gpt-6-luna' }, 'v1|gpt-6-luna']]) {
+    const B = { ok: true, json: async () => ({ meta: { basis, matrix: { ledger: Object.assign(M.emptyLedger(), { total: 999, target: tg }) } } }) }, q = await M.loadLedger({ file: '/nonexistent', fetch: async u => (/latest\.json$/.test(u) ? B : { ok: true, json: async () => [] }) }); check('기록부: ' + nm + ' 결과는 이어받지 않음', q.ledger.total === 0 && q.src === 'repo', q); }
   check('기록부: 찾으면 더 옛 결과는 안 받음', !calls.some(u => /799\.json|2026-12-23\?/.test(u)));
 })();
 
@@ -114,7 +117,7 @@ check('실행기: only=matrix=40;base;luna 해석', o1.matrix === '40' && o1.bas
 const o2 = RUN.args(['--only=matrix=10@2026-12-01']);
 check('실행기: matrix=N@날짜 = 시드 지정', o2.matrix === '10' && o2.mxseed === '2026-12-01', o2);
 const run = fs.readFileSync(path.join(__dirname, 'ai-live/run.js'), 'utf8');
-check('실행기: 조합 채점·기록부 결과 파일·로그 축별 표·8대 동시·sim=1 은 키만', /MX\.check\(x\.mx, ans\.text\)/.test(run) && /matrix-ledger\.json/.test(run) && /MX\.markdown\(S/.test(run) && /SIMN \|\| MXN \? 8/.test(run) && /o\.matrix && \+o\.sim === 1 \? 0/.test(run) && /meta\.matrix = \{[^}]*ledger: L2/.test(run));
+check('실행기: 조합 채점·기록부 결과 파일·로그 축별 표·8대 동시·sim=1 은 키만', /MX\.check\(x\.mx, ans\.text\)/.test(run) && /matrix-ledger\.json/.test(run) && /MX\.markdown\(S/.test(run) && /SIMN \|\| MXN \? 8/.test(run) && /o\.matrix && \+o\.sim === 1 \? 0/.test(run) && /meta\.matrix = \{[^}]*ledger: score \? L2/.test(run));
 
 ledP.catch(e => { fail++; console.log('  실패: 기록부 시험 오류', e && e.message); }).then(() => {
 console.log(`조합 시험(matrix): ${pass} 통과 / ${fail} 실패 · 축 ${T.values.join('×')} · 조합 ${T.bySido.toLocaleString()}(시·군·구 ${T.bySgg.toLocaleString()}) · 쌍 ${T.pairs} · 하루 40개면 ${days}일`);

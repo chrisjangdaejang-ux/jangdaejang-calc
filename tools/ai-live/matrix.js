@@ -116,12 +116,13 @@ function loadLedgerFile(f) { try { const j = JSON.parse(fs.readFileSync(f || LED
 /** 기록부 고르기: 저장소 파일 · 결과 가지(ai-live-results) 최근 결과 파일 안 meta.matrix.ledger 중 더 많이 시험한 것.
     워크플로(보호됨)는 결과 파일(result.json)만 결과 가지에 올리므로 기록부도 그 안에 실어 다음 실행이 이어받음. 못 읽으면 저장소 파일. */
 async function loadLedger(o) {
-  o = o || {}; let best = loadLedgerFile(o.file), src = 'repo';
+  /* 고객 성적만 이어받음(12/29 ChatGPT #945): 지금 시험과 같은 답 방식·모델로 잰 기록부이고, 그 실행이 고객 성적(basis.score)일 때만. 옛 답·배포 전 후보·확인 안 된 결과는 많이 시험했어도 쓰지 않음 */
+  o = o || {}; const target = o.target || 'v2|gpt-6-luna', mine = L => !!L && L.target === target; let best = loadLedgerFile(o.file), src = 'repo'; if (!mine(best)) best = emptyLedger();
   const F = o.fetch || (typeof fetch === 'function' ? fetch : null), repo = o.repo || process.env.GITHUB_REPOSITORY || 'chrisjangdaejang-ux/jangdaejang-calc';
   if (!F || o.remote === false) return { ledger: best, src };
   const raw = p => `https://raw.githubusercontent.com/${repo}/ai-live-results/${p}`;
   const getJ = async u => { try { const r = await F(u, { signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'ai-live-matrix' } }); return r.ok ? await r.json() : null; } catch (e) { return null; } };
-  const consider = (j, s) => { const L = j && j.meta && j.meta.matrix && j.meta.matrix.ledger; if (L && L.v === 1 && (+L.total || 0) > (+best.total || 0)) { best = Object.assign(emptyLedger(), L); src = s; } return !!(L && L.v === 1 && (+L.total || 0) > 0); };
+  const consider = (j, s) => { const L = j && j.meta && j.meta.matrix && j.meta.basis && j.meta.basis.score === true && j.meta.basis.target === target && mine(j.meta.matrix.ledger) && j.meta.matrix.ledger; if (L && L.v === 1 && (+L.total || 0) > (+best.total || 0)) { best = Object.assign(emptyLedger(), L); src = s; } return !!(L && L.v === 1 && (+L.total || 0) > 0); };
   consider(await getJ(raw('latest.json')), 'latest.json');
   /* latest.json 을 다른 시험이 덮었을 수 있어 최근 날짜 폴더 결과도 몇 개 봄(공개 저장소 — 인증 없이) */
   try {

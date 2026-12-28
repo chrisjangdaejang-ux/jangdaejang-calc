@@ -163,7 +163,9 @@ async function main() {
   /* only=base(일반 AI 답과 비교, 대표 12/16 11:54): 워크플로가 sim 이 0 이 아닐 때만 채점 AI 키를 넘기므로, base 일 때 sim 은 '키 열기 + 연속 대화 수' — sim=1 이면 세트 질문만 비교(연속 대화 없음) */
   const RSI = o.resume !== undefined ? RS.parse(o.resume) : null; if ((o.resume !== undefined && !RSI) || (+o.sim > 1 && String(o.only || '').trim()) || (RSI && (o.seed || o.matrix || o.regressonly || o.base))) {   // 모르는 말이 남아도(resum= 같은 오타) 새 유료 시험을 시작하지 않음
      fin(G.summary([], { stop: 'resume' }), [], {}); console.log('이어 하기 번호나 only 칸의 말이 잘못됐어요(예: luna;resume=2026-12-29/52354666153) — AI 를 부르지 않고 끝냄'); process.exitCode = 2; return; }
-  let RSP = null; if (RSI) { try { RSP = RS.planOf(await RS.load(RSI), RSI, { combo: SIM.comboAt, eng: o.v1 ? 'v1' : 'v2', cohort: TG.create(o, {}).cohort }); } catch (e) { fin(G.summary([], { stop: 'resume' }), [], {}); console.log('이어 하기 자료를 못 읽어 AI 를 부르지 않고 끝냄: ' + String(e && e.message || e).slice(0, 80)); process.exitCode = 2; return; }
+  /* 돈을 쓰기 전에(브라우저도 띄우기 전) 시험할 코드가 고객 사이트와 같은지 확인 — tools/ai-live/target.js 한 곳 */
+  const TGT = TG.create(o, meta); if (!o.homecheck && await TGT.before(site)) { const b = TGT.basis({ mode: '시작 안 함', planned: 0, rows: 0 }); fin(G.summary([], { stop: 'target' }), [], {}); console.log(TGT.say(b)); TGT.exit(); return; }
+  let RSP = null; if (RSI) { try { RSP = RS.planOf(await RS.load(RSI), RSI, { combo: SIM.comboAt, eng: o.v1 ? 'v1' : 'v2', cohort: TGT.cohort, model: TGT.luna ? TGT.model : '', sig: TGT.sig }); } catch (e) { fin(G.summary([], { stop: 'resume' }), [], {}); console.log('이어 하기 자료를 못 읽어 AI 를 부르지 않고 끝냄: ' + String(e && e.message || e).slice(0, 80)); process.exitCode = 2; return; }
     if (!RSP.left) { fin(G.summary([], { stop: 'resumedone' }), [], {}); console.log(`이어 할 턴이 없어요(계획 ${RSP.planned}턴 모두 함)`); return; } }
   const SEEDP = ST.parseSeed(o.seed), SIMN = RSP ? RSP.plan.length : SEEDP ? 1 : (o.base && +o.sim === 1 ? 0 : o.matrix && +o.sim === 1 ? 0 : Math.max(0, Math.min(400, +o.sim || 0))), KEY = String(process.env.OPENAI_API_KEY || '').trim();
   if (SIMN && KEY.length < 20) { fin(G.summary([], { stop: 'nokey' }), [], {}); console.log('OPENAI_API_KEY 가 없어요(사용자 역할·채점 AI)'); process.exitCode = 2; return; }
@@ -182,8 +184,6 @@ async function main() {
   const items = (SIMN || o.regressonly || MXN) && !uiSet ? [] : pick(loadSets(o.set, site), o, today);
   const turns = EV.turnsOf({ items });
   const dom = {}; items.forEach(it => { dom[it.id] = it.domain || it.set || '기타'; });
-  /* 돈을 쓰기 전에(브라우저도 띄우기 전) 시험할 코드가 고객 사이트와 같은지 확인 — tools/ai-live/target.js 한 곳 */
-  const TGT = TG.create(o, meta); if (!o.homecheck && await TGT.before(site)) { const b = TGT.basis({ mode: '시작 안 함', planned: 0, rows: 0 }); fin(G.summary([], { stop: 'target' }), [], {}); console.log(TGT.say(b)); TGT.exit(); return; }
   const { srv, port } = await serve(site);
   const { chromium } = require('playwright');
   const browser = await chromium.launch();
@@ -213,7 +213,7 @@ async function main() {
   if (RSP) { convs.sort((a, b) => b.prior.length - a.prior.length); meta.resume = { of: RSI, planned: RSP.planned, prior: RSP.prior, left: RSP.left }; console.log(`이어 하기: 계획 ${RSP.planned}턴 중 이미 한 ${RSP.prior}턴은 다시 묻지 않음 · 남은 ${RSP.left}턴(대화 ${convs.length}개)`); }
   else for (let i = 0; i < SIMN; i++) { const n = st0 + i, C = i < FC.length ? FC[i] : SIM.COMBOS[n % SIM.COMBOS.length], P = SIM.withCombo(SIM.PERSONAS[(n * 5) % SIM.PERSONAS.length], C), sid = `S${String(n + 1).padStart(3, '0')}-${P.id}`, style = ST.styleFor({ date: seedDate, index: n }); convs.push({ sim: 1, P, T: 20 + ((n * 7) % 11), sid, combo: C.key, style }); dom[sid] = P.name; }   // 조합은 차례로(모든 조합을 빠짐없이), 페르소나는 5칸씩 건너 섞음
   let mxL = null, mxPlan = null, mxQueue = null;
-  if (MXN) { const ld = await MX.loadLedger({ file: o.ledger }); mxL = ld.ledger; meta.mxSeed = o.mxseed || today; meta.mxSrc = ld.src;
+  if (MXN) { const ld = await MX.loadLedger({ file: o.ledger, target: TGT.target }); mxL = ld.ledger; meta.mxSeed = o.mxseed || today; meta.mxSrc = ld.src;
     mxPlan = Retry.plan(MXN, meta.mxSeed, mxL);
     console.log('동일 대화 재시험 ' + mxPlan.selected.length + '건 · 조합 의미 채점 ' + (o.mxjudge ? '요청' : '꺼짐(판정 보류)'));
     mxPlan.tests.forEach(c => { convs.push(c); dom[c[0].sid] = '조합 ' + c[0].mxc.ax.intent; });
@@ -230,7 +230,7 @@ async function main() {
   async function mkPage() {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
     const dev = ('ailive' + Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/[^a-z0-9]/g, '').slice(0, 24);
-    await ctx.addInitScript(([tok, dv, ep, wk, lu, v2]) => { try { localStorage.setItem('jdj_assistant_preview', '1'); if (v2) localStorage.setItem('jdj_v2', v2); localStorage.setItem('jdj_llm_code', tok); localStorage.setItem('jdj_llm_dev', dv); localStorage.setItem('jdj_ai_runner', '1'); if (ep) localStorage.setItem('jdj_ai_ep', ep); if (wk) localStorage.setItem('jdj_ai_wk', wk); if (lu) localStorage.setItem('jdj_ai_tier', 'luna'); } catch (e) {} }, [TOKEN, dev, EP, WK, !!o.luna, o.v1 ? '0' : o.v2 ? '1' : '']);   // only 에 v2 — 답변 파이프라인 v2(내 비서 v2On: 기기 jdj_v2=1)로 같은 시험·회귀 재생(12/25 아침 작업: v2 수락 시험을 Actions 에서) · 없으면 건드리지 않음(고객과 같은 경로 — 서버 ASST_V2 를 따름)
+    await ctx.addInitScript(([tok, dv, ep, wk, lu, v2]) => { try { localStorage.setItem('jdj_assistant_preview', '1'); if (v2) localStorage.setItem('jdj_v2', v2); localStorage.setItem('jdj_llm_code', tok); localStorage.setItem('jdj_llm_dev', dv); localStorage.setItem('jdj_ai_runner', '1'); if (ep) localStorage.setItem('jdj_ai_ep', ep); if (wk) localStorage.setItem('jdj_ai_wk', wk); if (lu) localStorage.setItem('jdj_ai_tier', 'luna'); } catch (e) {} }, [TOKEN, dev, EP, WK, !!o.luna, o.v1 ? '0' : '']);   // only 에 v2 — 답변 파이프라인 v2(내 비서 v2On: 기기 jdj_v2=1)로 같은 시험·회귀 재생(12/25 아침 작업: v2 수락 시험을 Actions 에서) · 없으면 건드리지 않음(고객과 같은 경로 — 서버 ASST_V2 를 따름)
     const pg = await ctx.newPage();
     pg.on('pageerror', e => errs.push(String(e && e.message || e).slice(0, 200)));
     await pg.goto(`http://127.0.0.1:${port}/assistant/`, { waitUntil: 'load', timeout: 60000 });
@@ -326,6 +326,7 @@ async function main() {
     if (o.warm !== '0') { const api = await page.evaluate(() => (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || '').catch(() => ''); meta.warm = await warmProbe(browser, port, api, 3).catch(() => null); if (meta.warm) console.log(`서버 깨우기 효과: 차가운 요청 ${meta.warm.coldMed}ms · ping 뒤 ${meta.warm.warmMed}ms · 차이 ${meta.warm.gain}ms`); }
     /* 진단(12/12 실제 AI 전부 chat:fail 일 때 원인을 몰랐던 것): 서버 why·OpenAI 응답 코드만 기록. 약 1원 — 비용 기준(usage0)을 읽은 뒤라 서버 집계에 들어감 */
     try { meta.probe = await page.evaluate(() => window.JDJ_ASST_TEST.probe ? window.JDJ_ASST_TEST.probe() : null); console.log('진단 한 번:', JSON.stringify(meta.probe)); } catch (e) { meta.probe = { why: 'probe-error' }; }
+    if (TGT.probe(meta.probe)) { stop = TGT.fatal; throw new Error(TGT.fatal); }   // 진단에 다른 모델이 답하면 본시험을 시작하지 않음
     if (PAR > 1) console.log(`동시 시험 기기 ${pages.length}대 · 대화 ${convs.length}개 · 발화 ${NT}개${SIMN ? '(사용자 역할 AI)' : ''}`);
     /* 회귀 재생(regress=1): 등록부의 실패 사례를 맨 앞에서 다시 물음 — 비용은 별도 상한(--regbudget, 기본 budget 의 25%) 안에서 */
     if (o.regress) {
@@ -369,7 +370,7 @@ async function main() {
     console.log(`이어 하기 결과: 이번에 물은 ${spent.asked}턴 · 답 받은 ${meta.resume.done}턴 · 아직 남은 ${meta.resume.left}턴${meta.resume.noAnswer.length ? ` · 대화 중간에 답을 못 받아 검증 못 한 ${meta.resume.noAnswer.length}턴(${meta.resume.noAnswer.slice(0, 10).join(', ')})` : ''}`); }
   else meta.dialog = G.dialogEvidence(rows, convs.map(c => c.sim ? { sid:c.sid, n:c.T } : { sid:c[0].sid, n:c.length }));
   console.log(G.dialogNote(meta.dialog));
-  { const mc = {}; rows.forEach(r => { if (r && r.model) mc[r.model] = (mc[r.model] || 0) + 1; }); if (Object.keys(mc).length) { meta.models = mc; console.log(`답 모델: ${Object.entries(mc).map(([k, v]) => k + ' ' + v + '턴').join(' · ')}${o.luna ? ' (only=luna — 기본 모델만 강제)' : ''}${o.v2 ? ' · 답변 파이프라인 v2(only=v2)' : ''}`); } }
+  { const mc = {}; rows.forEach(r => { if (r && r.model) mc[r.model] = (mc[r.model] || 0) + 1; }); if (Object.keys(mc).length) { meta.models = mc; console.log(`답 모델: ${Object.entries(mc).map(([k, v]) => k + ' ' + v + '턴').join(' · ')}${o.luna ? ' (only=luna — 기본 모델만 강제)' : ''}`); } }
   if (simStat.baseN) { meta.base = { n: simStat.baseN, ours: simStat.baseA || 0, tie: simStat.basetie || 0, base: simStat.baseB || 0 };
     console.log(`일반 AI 비교(같은 모델·집예보 자료 없이${o.baseweb ? "·웹 검색 켬" : ""}): ${simStat.baseN}건 중 집예보가 나음 ${meta.base.ours} · 비슷함 ${meta.base.tie} · 일반 AI가 나음 ${meta.base.base}(${Math.round(meta.base.base / simStat.baseN * 1000) / 10}%)`); }
   if (SIMN) {   // 사용자 역할 시험 요약: 채점 AI 평균(0~8)·대화별·페르소나별
@@ -416,13 +417,13 @@ async function main() {
   /* 조합 시험 요약·기록부(결과 파일 out/matrix-ledger.json·matrix.json + result.json meta.matrix.ledger — 다음 실행이 결과 가지에서 이어받음) */
   let mxMd = '';
   if (MXN) { try {
-    const S = MX.summarize(rows), L2 = MX.updateLedger(mxL, S.convs.map(c => ({ ax: c.ax, sgg: c.sgg, ok: c.ok })), { at: meta.at, run: meta.run }), cov = MX.coverage(L2);
+    const score = !!(meta.basis && meta.basis.score), S = MX.summarize(rows), L2 = !score ? mxL : MX.updateLedger(mxL, S.convs.map(c => ({ ax: c.ax, sgg: c.sgg, ok: c.ok })), { at: meta.at, run: meta.run }), cov = MX.coverage(L2);
     let days = null; try { days = MX.coverDays(MXN, { ledger: L2, max: 120 }); } catch (e) {}
     mxMd = MX.markdown(S, { cov, src: meta.mxSrc, seed: meta.mxSeed, n: MXN, days: days == null ? null : days < 0 ? '120+' : days });
-    L2.recheck = mxQueue;
-    mxMd = Retry.note(mxQueue) + '\n' + mxMd.replace('중 통과 ', '중 자동 검사 통과 ');
-    meta.matrix = { seed: meta.mxSeed, src: meta.mxSrc, n: S.n, ok: S.ok, rate: S.rate, turns: S.turns, turnOk: S.turnOk, mxFailConvs: S.mxFailConvs, axis: S.axis, weak: S.weak, cov, daysLeft: days, ledger: L2 };
-    fs.writeFileSync(path.join(out, 'matrix-ledger.json'), JSON.stringify(L2, null, 1));
+    if (score) { L2.recheck = mxQueue; L2.target = TGT.target; } else mxMd = '> 고객 성적이 아니어서 조합 기록부·재시험 목록에 넣지 않았어요(아래 누적은 이전 고객 성적 그대로)\n\n' + mxMd;
+    if (score) mxMd = Retry.note(mxQueue) + '\n' + mxMd.replace('중 통과 ', '중 자동 검사 통과 ');
+    meta.matrix = { seed: meta.mxSeed, src: meta.mxSrc, n: S.n, ok: S.ok, rate: S.rate, turns: S.turns, turnOk: S.turnOk, mxFailConvs: S.mxFailConvs, axis: S.axis, weak: S.weak, cov, daysLeft: days, ledger: score ? L2 : undefined };
+    if (score) fs.writeFileSync(path.join(out, 'matrix-ledger.json'), JSON.stringify(L2, null, 1));
     fs.writeFileSync(path.join(out, 'matrix.md'), mxMd + '\n\n## 실패 대화 원문(앞 20)\n\n' + MX.failText(rows, 20) + '\n');
     meta.reportMd = (meta.reportMd ? meta.reportMd + '\n\n' : '') + mxMd;
   } catch (e) { process.exitCode = 1; console.log('조합 시험 요약 실패: ' + String(e && e.message || e).slice(0, 160)); } }
