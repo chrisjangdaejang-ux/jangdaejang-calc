@@ -961,8 +961,26 @@
         /* 금액 역할(ChatGPT #914 HOLD ① '대출은 2억이고 토지 매입 예산은 3억' — 첫 금액 2억으로 나눔): 대출·보증금·전세·월세·현금 뒤 금액은 빼고, 남은 금액이 하나일 때만(여럿이면 계산하지 않음) */
         const mon = (() => { if (!G0p || !G0p.moneys) return null; const NOTB = /(대출|융자|빚|보증금|전세|월세|현금|가진\s*돈|자기\s*자금|이자|세금)\s*(?:은|는|이|가|을|를|도|만)?\s*(?:약\s*)?$/;
           /* 금액끼리 더하고 빼는 말(ChatGPT #914 HOLD 05:06Z — '예산 3억에서 대출 2억을 빼면'·'대출 2억 추가하면')이면 화면이 한 금액을 고르지 않음(계산 문장 생략 — AI·계산 도구 몫) */
-          const all = G0p.moneys(fxq).filter(m => +m.v > 0); if (all.length >= 2 && /(빼|뺀|제외|차감|더하|더해|더한|추가|합치|합쳐|합한|합해|보태|플러스|마이너스|남는|남은|\+|−|-\s*\d)/.test(fxq)) return null;
-          const ms = all.filter(m => !NOTB.test(fxq.slice(Math.max(0, m.i - 14), m.i))); const vs = [...new Set(ms.map(m => +m.v))]; return vs.length === 1 ? ms[0] : null; })();
+          /* 12/28 ChatGPT HOLD #914(재검증 — '합산하면·얹으면·합하면·포함하면·제하면·공제하면·제한 금액'에도 3억 ÷ 35만 = 857평을 강제): 단어 목록을 늘리지 않고 금액 사이 관계를 봄 —
+             ① 금액이 둘 이상이면, 역할 금액(대출·보증금 등)마다 바로 뒤가 '…이고·…인데·…있고·쉼표' 같은 서술(따로 말한 사실)일 때만, 그리고 남은 예산 금액 하나 바로 뒤가 '…이면·…으로·…로·…가지고' 같은 조건일 때만 계산
+             ② 그 밖에 역할 금액 뒤에 다른 말(…을 합산하면·얹으면·포함하면·제하면·제한 금액 …)이 붙거나, 역할 말(대출 등)과 '…면/…해서' 같은 조건이 금액 없이 이어지면(대출 더 받으면) 관계가 불명확 → 계산 문장 생략(AI·계산 도구 몫) */
+          const all = G0p.moneys(fxq).filter(m => +m.v > 0);
+          const ROLE = /(대출|융자|빚|보증금|전세|월세|현금|가진\s*돈|자기\s*자금|이자|세금|부채|담보|지원금|증여|상속|대출금|잔금|계약금|중도금)\s*(?:은|는|이|가|을|를|도|만|으로|로)?\s*(?:약\s*)?$/;
+          const endOf = m => { const e = m.i + String(m.s || '').length, w = /^\s*원/.exec(fxq.slice(e)); return e + (w ? w[0].length : 0); };
+          const tail = m => fxq.slice(endOf(m), endOf(m) + 24);
+          const DECL = /^\s*(?:정도|가량|쯤|안팎)?\s*(?:이고|이며|인데|이구|이고요|이에요|예요|입니다|이야|야|있고|있어(?:요)?|있는데|있으며|받았고|받았는데|나왔고|나왔는데|이\s*있(?:고|는데|어)|[,.;]|그리고)/;
+          const COND = /^\s*(?:정도|가량|쯤|안팎|이하|이내|선|안)?\s*(?:이면|면|으로|로|으론|으로는|로는|가지고|갖고|있으면|이\s*있으면|짜리|에서\s*몇|이면은|라면|이라면|정도면|으로\s*몇|로\s*몇|\s*몇)/;
+          const LINK = /(대출|융자|보증금|전세|자기\s*자금|현금|담보|잔금)[^.?!]{0,12}?(?:하면|으면|해서|받으면|받아서|받고|끼고|끼면|안고|합|더|빼|제|포함|얹|보태|추가|감안|반영|고려|레버리지|활용)/;
+          const mon0 = (() => { if (!all.length) return null;
+            const role = all.filter(m => ROLE.test(fxq.slice(Math.max(0, m.i - 14), m.i))), bud = all.filter(m => role.indexOf(m) < 0), vs = [...new Set(bud.map(m => +m.v))];
+            if (vs.length !== 1) return null;   // 역할 모를 금액이 둘 이상(‘2억이나 3억’) 또는 예산 금액 없음
+            if (!role.length) return LINK.test(fxq) ? null : bud[0];   // 금액 하나: 대출 등과 조건으로 이어지면(‘3억에 대출 더 받으면’) 계산 안 함
+            if (!role.every(m => DECL.test(tail(m)))) return null;   // 역할 금액 뒤가 서술이 아니면(합산하면·얹으면·포함하면·제하면·제한 금액·빼면·추가하면 …) 관계 불명확
+            if (!bud.every(m => COND.test(tail(m)) || /^\s*(?:인데|이고|이에요|예요|입니다|이야)?\s*[^.?!]{0,10}몇\s*(평|㎡)/.test(tail(m)))) return null;
+            const rest = role.reduce((x, m) => x.slice(0, m.i) + ' '.repeat(endOf(m) - m.i) + x.slice(endOf(m)), fxq);
+            if (LINK.test(rest.replace(/(대출|융자|보증금|전세|자기\s*자금|현금|담보|잔금)\s*(?:은|는|이|가)?\s*(?:이고|이며|인데|있고|있는데|,)/g, ' '))) return null;
+            return bud[0]; })();
+          return mon0; })();
         /* 이번 질문의 지역·종류(ChatGPT #914 HOLD ① '제주 제주시 토지 3억이면' — 제주 자료가 실패했는데 직전 양평 값으로 300~500평): 도구 결과는 같은 지역·종류일 때만, 직전 자료는 이번 말에 지역이 없을 때만 */
         const cxp = { sgg: E.sggList || [], sido: E.sidoList || [] }, codeP = x => { try { const e = G0p && G0p.extract ? G0p.extract(String(x || ''), cxp) : null; return e && e.region && e.region.code ? String(e.region.code) : e && e.sido ? 'S:' + e.sido : ''; } catch (er) { return ''; } };
         const qCode = codeP(fxq), qKind = (typesIn(fxq, '') || [])[0] || '', KMAP = { apt: 'apt', villa: 'villa', offi: 'offi', house: 'house', comm: 'shop', bldg: 'building', land: 'land', factory: 'factory' };
