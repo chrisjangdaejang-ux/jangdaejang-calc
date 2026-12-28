@@ -75,13 +75,14 @@ async function runUi(o, ctx0) {
       const tr = await pg.evaluate(() => window.JDJ_LAST_TRACE || null).catch(() => null), res0 = tr && Array.isArray(tr.res) ? tr.res : [], res = require('./run.js').resBrief(res0, pii), tools = tr && Array.isArray(tr.tools) ? tr.tools : [];
       UASK++; if (ai && TGT.turn(Object.assign({}, tr || {}, { live: !tr || !tr.fb && tr.live !== false }), { sid: it.id, i: k })) break;   // 화면이 낸 답이 고객과 다른 방식·모델이거나 알 수 없으면 채점·기록하지 않고 멈춤
       /* 질문을 보낸 것과 AI 가 답한 것은 다름(12/29 ChatGPT #945): 실제 답이 왔는지는 화면이 넘긴 응답 기록으로만. 장애·한도 문구는 의미 채점을 부르지 않고 실패로 */
-      const got = ai && !!tr && !tr.fb && tr.live === true && !fb; if (ai && !got) fails.push('AI 답을 받지 못함(장애·한도)');
+      const got = ai && !!tr && !tr.fb && tr.live === true && !fb, cardOk = card && !ai && !fb && !(tr && tr.fb), lost = !got && !cardOk;   // lost: 보내기 전 장애(POST 0)·보낸 뒤 장애·빈 답 모두
+      if (lost && (ai || fb || (tr && tr.fb) || !v.text)) fails.push('AI 답을 받지 못함(장애·한도)');
       let jd = null;
-      if (KEY && v.text && (got || !ai)) { jd = await SIM.judgeTurn(KEY, P, hist, q, { text: v.text, res }, it.turns[k].expect || '', undefined, { pii }); judgeWon += jd.won || 0; }
-      if (KEY && (got || !ai)) G.applyJudge(fails, jd);
+      if (KEY && v.text && !lost) { /* 답도 자료 카드도 아니면 돈 드는 채점을 부르지 않음 */ jd = await SIM.judgeTurn(KEY, P, hist, q, { text: v.text, res }, it.turns[k].expect || '', undefined, { pii }); judgeWon += jd.won || 0; }
+      if (KEY && !lost) G.applyJudge(fails, jd);
       hist.push({ r: 'u', t: q }); hist.push({ r: 'b', t: clip(v.text, 900) });
       const first = clip(v.text.split('\n').find(x => x.trim()) || '', 140);
-      rows.push(require('./run.js').maskRow(pii, { sid: it.id, act: it.turns[k].act, i: k, domain: it.domain || '화면', q, ok: !fails.length, fails, cats: fails.length ? ['ui'] : [], live: got, sent: ai, eng: tr && tr.eng || undefined, model: tr && tr.model || undefined, noAnswer: ai && !got ? String(tr && (tr.why || tr.fb) || '응답 기록 없음').slice(0, 40) : undefined, card, kind: 'ui', text: clip(v.text, 2500), first, ms, ack, shot,
+      rows.push(require('./run.js').maskRow(pii, { sid: it.id, act: it.turns[k].act, i: k, domain: it.domain || '화면', q, ok: !fails.length, fails, cats: fails.length ? ['ui'] : [], live: got, sent: ai, eng: tr && tr.eng || undefined, model: tr && tr.model || undefined, noAnswer: lost ? (ai ? '' : '보내기 전: ') + String(tr && (tr.why || tr.fb) || (fb ? '장애 문구' : !v.text ? '빈 답' : '응답 기록 없음')).slice(0, 40) : undefined, card: cardOk, kind: 'ui', text: clip(v.text, 2500), first, ms, ack, shot,
         judge: jd && jd.ok !== null ? { s: jd.score, i: jd.intent, c: jd.context, n: jd.natural, e: jd.expert, w: jd.wrong ? 1 : 0, m: jd.fakemem ? 1 : 0, d: jd.nodata ? 1 : 0, why: jd.why } : undefined, warns: [], tools,
         res: res0.map(x => ({ tool: x.tool, ok: !!(x.r && x.r.ok), why: (x.r && x.r.why) || '', head: clip(x.r && x.r.value && x.r.value.head, 120) })), fb: tr && tr.fb || '' }));
       console.log(`${it.id}#${k + 1} ${got ? 'AI' : ai ? 'AI 답 못 받음' : '규칙'} ${fails.length ? '불합격 ' + fails.join('·') : '발화 자동 검사 무오류'} | ${q} → ${first}`);
@@ -92,13 +93,13 @@ async function runUi(o, ctx0) {
   const basis = TGT.basis({ mode: '휴대폰 화면', planned: items.reduce((a, it) => a + (it.turns || []).length, 0), sent: UASK, rows: rows.length }); console.log(TGT.say(basis)); TGT.exit();
   const n = rows.length, ok = rows.filter(r => r.ok).length, live = rows.filter(r => r.live).length;
   const pq = (a, p) => { a = a.slice().sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.round(p / 100 * (a.length - 1)))] : null; }, acks = rows.map(r => r.ack).filter(x => x >= 0);
-  const sum = { n, ok, live, sent: rows.filter(r => r.sent).length, noAnswer: rows.filter(r => r.noAnswer).length, rate: n ? Math.round(ok / n * 1000) / 10 : 0, liveRate: n ? Math.round(live / n * 1000) / 10 : 0, won: Math.round(judgeWon * 10) / 10, cats: {}, ui: 1, ackP50: pq(acks, 50), ackP95: pq(acks, 95), ackMiss: rows.filter(r => r.ack < 0).length };
+  const sum = { n, ok, live, sent: rows.filter(r => r.sent).length, noAnswer: rows.filter(r => r.noAnswer).length, cards: rows.filter(r => r.card).length, aiOk: rows.filter(r => r.live && r.ok).length, rate: n ? Math.round(ok / n * 1000) / 10 : 0, liveRate: n ? Math.round(live / n * 1000) / 10 : 0, won: Math.round(judgeWon * 10) / 10, cats: {}, ui: 1, ackP50: pq(acks, 50), ackP95: pq(acks, 95), ackMiss: rows.filter(r => r.ack < 0).length };
   rows.forEach(r => r.fails.forEach(f => { sum.cats[f] = (sum.cats[f] || 0) + 1; }));
   const esc = s => String(s).replace(/\|/g, '/');
   meta.dialog = G.dialogEvidence(rows, items.map(it => ({ sid:it.id, n:(it.turns || []).length })));
   const md = [`# 실제 화면 시험 — ${meta.at}`, '', `- 실행: ${meta.run} · 코드 ${meta.ref} · 세트 ${meta.set} · 412×900 미리 보기 기기 · 운영 서버·실제 OpenAI`,
     G.dialogNote(meta.dialog),
-    `- **턴 ${n} · 발화 자동 검사 무오류 ${ok}(${sum.rate}%) · 실제 AI 답 ${live}(${sum.liveRate}%) · 답 못 받음 ${sum.noAnswer}** · 채점 AI 약 ${sum.won}원 · 화면 사진: Actions 산출물 shots/`, '',
+    `- **턴 ${n} · 발화 자동 검사 무오류 ${ok}(${sum.rate}%) · 실제 AI 답 ${live}(${sum.liveRate}%) · AI 답 가운데 무오류 ${sum.aiOk}/${live} · 자료 카드 ${sum.cards}(AI 답 아님) · 답 못 받음 ${sum.noAnswer} · 질문 ${UASK}·보냄 ${sum.sent}** · 채점 AI 약 ${sum.won}원 · 화면 사진: Actions 산출물 shots/`, '',
     '## 불합격 유형', '', ...Object.entries(sum.cats).sort((a, b) => b[1] - a[1]).map(([k, v]) => `- ${k}: ${v}`), '',
     '## 결과표', '', '| 질문 | 실제 답 첫 줄 | AI | 판정 | 이유 |', '|---|---|---|---|---|',
     ...rows.map(r => `| ${esc(r.q)} | ${esc(r.first)} | ${r.live ? 'AI' : r.sent ? 'AI 답 못 받음' : r.card ? '자료 카드' : '규칙'} | ${r.ok ? '발화 자동 검사 무오류' : '불합격'} | ${esc(r.fails.join(' · ') + (r.judge && r.judge.why ? ' — ' + r.judge.why : ''))} |`)].join('\n');
