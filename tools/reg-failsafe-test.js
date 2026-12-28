@@ -112,7 +112,7 @@ ok('스캔(글자 없음) → ok=false', !G.parseText('   \n  ').ok);
 }
 /* ---------- ⑦ 화면 연결: 판독 불가면 자동 입력·안전 표시 금지 ---------- */
 const RU = R('assets/reg-upload.js'), DA = R('assets/doc-attach.js'), JS = R('jeonse/safety/index.html');
-ok('reg-upload: 판독 결과(q)를 넘기고 흐린 쪽 번호 전달', /G\.parseText\(text,\s*ocr \? \{ weak: ocr\.weak \}/.test(RU));
+ok('reg-upload: 판독 결과(q)를 넘기고 흐린 쪽 번호 전달', /G\.parseText\(text,\s*ocr \? \{ weak: ocr\.weak(?:, ocr: true)? \}/.test(RU));
 ok('reg-upload: 요약은 summary(판독 상태 포함)로', /G\.summary \? G\.summary\(reg\)/.test(RU));
 ok('reg-upload: 판독 불가면 onResult(선순위 자동 입력) 호출 안 함', /if \(sum\.unsure\)[\s\S]{0,400}return;[\s\S]{0,200}opt\.onResult/.test(RU));
 ok('reg-upload: 판독 불가면 참고 계산에 "보증금 전액이 남아요" 안 보임', /sum\.unsure\) \{ out\.innerHTML/.test(RU));

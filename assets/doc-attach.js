@@ -307,7 +307,7 @@ body.dat-lock{overflow:hidden}`;
       box.innerHTML = `<section class="dat-sum"><h3>${TXT.regHead}</h3><ul>${parts}</ul>${pgs}</section>${warnWeak}${ocrN ? `<p class="dat-warn">${TXT.regOcr}</p>` : ''}<div data-reg></div>${tail}`;
       try {
         await regLibs(BASE);
-        const reg = root.JDJ_GUARD.parseText(all, { weak: pages.filter(p => p.weak).map(p => p.n) });   // 흐린 쪽도 판독 상태에(engine #279 12/23 P0)
+        const reg = root.JDJ_GUARD.parseText(all, { weak: pages.filter(p => p.weak).map(p => p.n), ocr: ocrN > 0 });   // ocr: 사진에서 읽은 쪽 번호는 자주 틀려 요약과 맞으면 '빠진 쪽'만으로 판독 불가로 두지 않음   // 흐린 쪽도 판독 상태에(engine #279 12/23 P0)
         if (!reg.ok) box.querySelector('[data-reg]').innerHTML = `<p class="dat-warn">${TXT.regFail}</p>`;
         else {
           root.JDJ_REGUP.render(box.querySelector('[data-reg]'), reg, { base: BASE });
