@@ -69,7 +69,7 @@ const aptQ = s => String(s == null ? '' : s).replace(/['"`\u2018\u2019\u02BC\u00
 const lotN = j => { const m = /^\s*(산)?\s*0*(\d+)(?:-0*(\d*))?\s*$/.exec(String(j == null ? '' : j)); return m ? (m[1] || '') + m[2] + (m[3] ? '-' + m[3] : '') : String(j == null ? '' : j).trim(); };
 const whole = d => !!d.dong && !!lotN(d.jibun);
 const seenAt = (S, d, H, today) => { const s = {}; ((H && H.j) || []).forEach(r => { if (inWeek(r[0], today)) s[r[1]] = 1; });   // 7일 지난 자리는 화면처럼 셈하지 않음
-  if (S) (S.trades || []).concat(S.rents || []).forEach(t => { if (match(t, d)) s[(t.d || '') + '|' + lotN(t.j)] = 1; }); return Object.keys(s).length; };
+  if (S) (S.trades || []).concat(S.rents || []).forEach(t => { if (match(t, d)) s[(t.d || '') + '|' + lotN(t.j)] = 1; }); const k = Object.keys(s); return k.some(x => x.split('|').some(y => !y)) ? 9 : k.length; };   // 동·지번이 빠진 거래가 끼면 단지를 정할 수 없음(9 = 여럿과 같이 다룸)
 const mixed = (S, d, H, today) => !!d.amb || !whole(d) && seenAt(S, d, H, today) > 1;
 const match = (t, d) => t && (t.a === d.apt || (!!t.a && !!d.apt && aptQ(t.a) === aptQ(d.apt))) && (!d.band || t.b === d.band) && (!d.dong || t.d === d.dong) && (!lotN(d.jibun) || lotN(d.jibun) === lotN(t.j));
 /** 한 단지의 이번 주 거래 모으기 → {tr: [{dt,p,f,dr,m2}], rt: [{dt,dep,mo,pre}]} (기록 + 그날 공개 자료) */

@@ -93,7 +93,7 @@ let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; con
       check('가상 사용자: 같은 날이면 같은 사람들(재현)', JSON.stringify(U.makeUsers(ix, briefs, today, 50)) === JSON.stringify(us));
       check('가상 사용자: 줄 종류 — 매매·전월세·전세 갱신 전·월세·새 거래 없음·자료 확인 중이 모두 나옴', (() => { const t = us.flatMap(u => exp(u).map(e => e.text)).join('\n'); return /매매 \d+건/.test(t) && /전월세 \d+건/.test(t) && /갱신 전/.test(t) && /월 \d/.test(t) && /이번 주 새 거래 없음/.test(t) && /오늘 자료 확인 중/.test(t); })());
       /* 독립 계산기·비교기 단독 시험 */
-      { const S = { g: 'x', date: today, trades: [{ a: 'A', b: '84㎡대', d: 'd', dt: +d8 - 1, p: 410000, f: 5, dr: -9.9, m2: 455000 }], rents: [{ a: 'A', b: '84㎡대', d: 'd', dt: +d8, dep: 78750, mo: 0, pre: 75000 }, { a: 'A', b: '84㎡대', d: 'd', dt: +d8, dep: 5000, mo: 150, pre: null }] };
+      { const S = { g: 'x', date: today, trades: [{ j: '7-1', a: 'A', b: '84㎡대', d: 'd', dt: +d8 - 1, p: 410000, f: 5, dr: -9.9, m2: 455000 }], rents: [{ j: '7-1', a: 'A', b: '84㎡대', d: 'd', dt: +d8, dep: 78750, mo: 0, pre: 75000 }, { j: '7-1', a: 'A', b: '84㎡대', d: 'd', dt: +d8, dep: 5000, mo: 150, pre: null }] };
         const e = O.expectLine({ code: 'x', apt: 'A', band: '84㎡대', dong: 'd' }, S, null, today);
         check('독립 계산기: 정상 줄은 일치', O.compareLine(e, e.texts[0]).ok && e.texts.length === 2, e.texts);
         check('독립 계산기: 변동 부호가 반대(−9.9→+9.9)면 실패(Math.abs 로 못 넘어감)', !O.compareLine(e, e.texts[0].replace('−9.9', '+9.9')).ok);

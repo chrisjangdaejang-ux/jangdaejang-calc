@@ -108,7 +108,7 @@ r = rel('대출', { plans: [{ id: 'old', d: '2026-11-01', k: 'contract' }] }); c
 r = rel('대출', { qs: [{ t: '대출 한도 얼마?', at: Date.parse('2026-12-01') }], now: NOW }); check('최근 질문(30일)', r.hit === 2 && /물어보셨어요/.test(r.why), r);
 
 /* ---------- 아침 소식 순서 · 알림 제목 · 반복 금지 ---------- */
-const S = { g: '11710', name: '송파구', sd: '서울특별시', date: T, win: { t: { from: '2026-12-06', to: '2026-12-06', fresh: 1 } }, trades: [{ d: '잠실동', a: '시험아파트', b: '', ar: 84.9, dt: '20261204', p: 250000, f: 10 }], rents: [] };
+const S = { g: '11710', name: '송파구', sd: '서울특별시', date: T, win: { t: { from: '2026-12-06', to: '2026-12-06', fresh: 1 } }, trades: [{ j: '7-1', d: '잠실동', a: '시험아파트', b: '', ar: 84.9, dt: '20261204', p: 250000, f: 10 }], rents: [] };
 const ctx = { today: T, now: NOW, qa: { date: T, mode: 'normal' }, M: { date: T, rate: { base: { ym: '2026-11', v: 2.5, chg: 0 } } }, briefs: { 11710: S }, prefs: { areas: [{ g: '11710', n: '송파구', sd: '서울특별시' }] }, plans: [], news: N, f: { own: 1 } };
 const msgs = A.proactive(ctx);
 check('① 핫이슈 3개가 맨 앞', msgs.slice(0, 3).every(m => m.kind === 'hot') && msgs.filter(m => m.kind === 'hot').length === 3, msgs.map(m => m.kind));
@@ -200,7 +200,7 @@ check('공시가격·시세 없으면 세금·비슷한 가격대 카드 없음(
 check('모든 소식 카드 끝에 이어질 질문', mb.filter(m => /^(hot|deal|tax|today)$/.test(m.kind)).every(m => (m.ask || []).length >= 1), mb.map(m => [m.kind, (m.ask || []).length]));
 
 
-const BS = Object.assign({}, BASE, { code: '11710', sim: [{ ty: 'hi', g: '11650', gn: '서초구', a: '시험반포', b: '84㎡대', ar: 84.9, p: 265000, dt: '20261120', pm: 250000, up: 6 }, { ty: 'drop', g: '11440', gn: '마포구', a: '시험마포', b: '84㎡대', ar: 84.9, p: 230000, dt: '20261111', m2: 270000, dr: -14.8 }] });
+const BS = Object.assign({}, BASE, { code: '11710', sim: [{ j: '7-1', ty: 'hi', g: '11650', gn: '서초구', a: '시험반포', b: '84㎡대', ar: 84.9, p: 265000, dt: '20261120', pm: 250000, up: 6 }, { j: '7-1', ty: 'drop', g: '11440', gn: '마포구', a: '시험마포', b: '84㎡대', ar: 84.9, p: 230000, dt: '20261111', m2: 270000, dr: -14.8 }] });
 const sim2 = A.proactive(Object.assign({}, ctxC, { news: Object.assign({}, N, { deals: [] }), base: BS })).find(m => m.ty === 'sim');
 check('7일 거래가 없어도 같은 시·도 최근 신고가·하락(race)으로 비슷한 가격대 카드', sim2 && /서초구 시험반포 26억 5,000만 원\(신고가 11\/20\)/.test(sim2.body) && /마포구 시험마포 23억 원\(최근 3개월 중간값, 2년 최고보다 14\.8% 낮음\)/.test(sim2.body) && /최근 30일 신고가/.test(sim2.at), sim2);
 

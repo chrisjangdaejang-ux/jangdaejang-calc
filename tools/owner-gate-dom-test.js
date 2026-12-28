@@ -17,7 +17,7 @@ const today = '2026-12-28', d8 = '20261228';
 /* 차단 1 반례: 같은 리센츠 84㎡·59㎡ 관심, 84㎡만 거래 2건 + 다른 동 같은 이름 + 예전 평형 글자 '84' */
 const L = [{ code: '11710', dong: '잠실동', apt: '리센츠', band: '84㎡대' }, { code: '11710', dong: '잠실동', apt: '리센츠', band: '59㎡대' }, { code: '11650', dong: '서초동', apt: '디팰리스', band: '114㎡대' },
   { code: '41135', dong: '정자동', apt: '푸른마을', band: '84' }, { code: '11440', dong: '창전동', apt: '푸른마을', band: '84㎡대' }];
-const S = { '11710': { g: '11710', date: today, trades: [], rents: [{ a: '리센츠', b: '84㎡대', d: '잠실동', dt: '20261227', dep: 163000, mo: 0, ty: '신규' }, { a: '리센츠', b: '84㎡대', d: '잠실동', dt: '20261225', dep: 135000, mo: 0, ty: '갱신', pre: 129000, up: 4.7 }] },
+const S = { '11710': { g: '11710', date: today, trades: [], rents: [{ j: '7-1', a: '리센츠', b: '84㎡대', d: '잠실동', dt: '20261227', dep: 163000, mo: 0, ty: '신규' }, { j: '7-1', a: '리센츠', b: '84㎡대', d: '잠실동', dt: '20261225', dep: 135000, mo: 0, ty: '갱신', pre: 129000, up: 4.7 }] },
   '11650': { g: '11650', date: today, trades: [], rents: [] }, '41135': { g: '41135', date: today, trades: [], rents: [] }, '11440': { g: '11440', date: today, trades: [], rents: [] } };
 const W = A.myWeek(L, S, {}, today).card;
 check('84㎡ 거래 줄 + 거래 없는 단지는 이름·평형 그대로 묶음', W.list[0].indexOf('리센츠 84㎡(25평)대 · 전월세 2건') === 0 && W.list[1] === '리센츠 59㎡(18평)대, 디팰리스 114㎡(34평)대, 푸른마을(정자동) 84㎡(25평)대, 푸른마을(창전동) 84㎡(25평)대 — 이번 주 새 거래 없음', W.list);
@@ -27,7 +27,7 @@ const exp = O.groupLines(L.map(d => Object.assign(O.expectLine(d, S[d.code], nul
 check('독립 계산기 기대 줄 = 화면 줄', exp.map(e => e.text).join('|') === W.list.join('|'), { exp: exp.map(e => e.text), got: W.list });
 /* 12/28 독립 QA #908 ① 같은 구·같은 이름·같은 평형, 다른 동의 갱신 계약이 섞이지 않음 */
 const L2 = [{ code: '11710', dong: '잠실동', apt: '푸른마을', band: '84㎡대' }, { code: '11710', dong: '신천동', apt: '푸른마을', band: '84㎡대' }];
-const S2 = { '11710': { g: '11710', date: today, trades: [], rents: [{ a: '푸른마을', b: '84㎡대', d: '잠실동', dt: '20261225', dep: 135000, mo: 0, ty: '갱신', pre: 129000, up: 4.7 }, { a: '푸른마을', b: '84㎡대', d: '신천동', dt: '20261224', dep: 250000, mo: 0, ty: '갱신', pre: 230000, up: 8.7 }] } };
+const S2 = { '11710': { g: '11710', date: today, trades: [], rents: [{ j: '7-1', a: '푸른마을', b: '84㎡대', d: '잠실동', dt: '20261225', dep: 135000, mo: 0, ty: '갱신', pre: 129000, up: 4.7 }, { j: '7-1', a: '푸른마을', b: '84㎡대', d: '신천동', dt: '20261224', dep: 250000, mo: 0, ty: '갱신', pre: 230000, up: 8.7 }] } };
 const W2 = A.myWeek(L2, S2, {}, today), F2 = A.morningAsks({ list: L2, hist: W2.hist, plans: [], today });
 const H2 = R(W2.card, F2), aux2 = (H2.match(/data-from="\d+" data-to="\d+"/g) || []);
 check('반례 — 잠실동 12.9→13.5억 · 신천동 23→25억이 각자 카드에', aux2.join('|') === 'data-from="129000" data-to="135000"|data-from="230000" data-to="250000"', aux2);
@@ -36,7 +36,7 @@ const exp2 = L2.map(d => O.expectLine(d, S2[d.code], null, today, true));
   check('관문 보조 줄 대조: 맞는 단지는 통과 · 다른 동 값이면 실패 · 근거 글이 빠져도 실패', !O.checkAux(exp2[1], ax(w)).length && O.checkAux(exp2[1], ax(o)).length > 0 && O.checkAux(exp2[1], [{ from: 230000, to: 250000, dir: 1, t: o.t }]).length > 0 && O.checkAux(exp2[1], [{ from: 230000, to: 250000, dir: 1, t: '전세 갱신 계약 23억 → 25억 · 2억 (8.7%)' }]).length > 0); }
 /* ② 첫 줄: 자료 확인 중을 '거래 없음'으로 단정하지 않음 — 모두 확인 중 / 섞임 / 거래 없음 / 거래 있음 */
 const lead = (L, S) => { const w = A.myWeek(L, S, {}, today).card; return /<p class="omt-lead">([^<]*)<\/p>/.exec(OMB(w, [])({ t: '인사\n\n**제목**\n본문', at: Date.parse(today + 'T08:00:00+09:00'), om: 1 }) || '')[1]; };
-const dA = { code: '11710', dong: '잠실동', apt: '가', band: '84㎡대' }, dB = { code: '11650', dong: '서초동', apt: '나', band: '84㎡대' }, emp = { g: '11710', date: today, trades: [], rents: [] }, tr1 = { g: '11710', date: today, trades: [{ a: '가', b: '84㎡대', d: '잠실동', dt: '20261226', p: 300000, f: 9 }], rents: [] };
+const dA = { code: '11710', dong: '잠실동', apt: '가', band: '84㎡대' }, dB = { code: '11650', dong: '서초동', apt: '나', band: '84㎡대' }, emp = { g: '11710', date: today, trades: [], rents: [] }, tr1 = { g: '11710', date: today, trades: [{ j: '7-1', a: '가', b: '84㎡대', d: '잠실동', dt: '20261226', p: 300000, f: 9 }], rents: [] };
 check('첫 줄 — 모두 자료 확인 중', lead([dA, dB], {}) === '관심 단지의 오늘 자료를 확인하고 있어요', lead([dA, dB], {}));
 check('첫 줄 — 거래 없음 + 확인 중', lead([dA, dB], { 11710: emp }) === '관심 단지에 이번 주 새 거래 소식은 없어요 · 일부 단지는 오늘 자료를 확인하고 있어요', lead([dA, dB], { 11710: emp }));
 check('첫 줄 — 모두 거래 없음', lead([dA], { 11710: emp }) === '관심 단지에 이번 주 새 거래 소식은 없어요');
@@ -116,6 +116,8 @@ check('원고 출처 변수 OMSRC(표시 기록 pv 판단)를 출처 줄이 덮�
     check('지번 없는 내 집 + 관심 두 곳: 어느 쪽에도 내 집 표시를 안 붙이고 따로 확인 중 · 차례 무관 · 화면 = 관문', outs[0].k === outs[1].k && outs.every(x => x.k === x.ok) && outs[0].k === ',true,true/10-1,false,false/20-1,false,false', outs.map(x => [x.k, x.ok]));
     { const X = S([sale], []), L = outs[0].a, w = A.myWeek(L, X, {}, today), e = O.groupLines(outs[0].o.map(x => Object.assign(O.expectLine(x, X['11710'], null, today, O.twinOf(x, outs[0].o)), { d: x }))).map(x => x.text); check('그 내 집 줄은 거래가 한 곳뿐이어도 확인 중(화면 = 관문)', e.join('|') === w.card.list.join('|') && w.card.list.filter(x => /30억/.test(x)).length === 1 && /확인 중/.test(w.card.list.join()), [e, w.card.list]); }
     check('그 내 집으로는 알림도 0(관심 10-1 은 그대로)', dj({ homes: [d], watch: seq[0], briefs: S([sale], []) }).every(m => !/내 집인/.test(m.body)) && dj({ homes: [d], watch: seq[0], briefs: S([sale], []) }).length === 1);
+    for (const [dn, jb] of [['', ''], ['잠실동', ''], ['', '10-1']]) { const x = { code: '11710', apt: '푸른마을', band: '84㎡대', dong: dn, ...(jb ? { jibun: jb } : {}) }, X = S([], [Object.assign(r(jb, '20261228', 990000, 985000, 0.5), { d: dn })]), w = A.myWeek([x], X, {}, today), e = O.groupLines([Object.assign(O.expectLine(x, X['11710'], null, today, false), { d: x })]);
+      check(`5차 반례: 저장도 거래도 '${dn || '동 없음'}·${jb || '지번 없음'}' → 확인 중 · 알림 0(화면 = 관문)`, e[0].text === w.card.list[0] && /확인 중/.test(w.card.list[0]) && !/99억/.test(JSON.stringify(w)) && dj({ watch: [x], briefs: X }).length === 0, [e[0].text, w.card.list]); }
     check('대조: 내 집과 맞는 관심 단지가 하나뿐이면 한 줄(내 집)', A.djList([own, F('10-1')]).length === 1 && !!A.djList([own, F('10-1')])[0].own && O.listOf({ consent: 'on', myhome: [d], watch: [F('10-1')] }).length === 1);
     check('여러 차례로 섞어도 같은 결과(동·지번 일부만 적은 5개, 120가지)', (() => { const it = [d, F('10-1'), { ...d, dong: '' }, { ...d, dong: '신천동', jibun: '10-1' }, { ...d, dong: '', jibun: '20-1' }], pm = a => a.length < 2 ? [a] : a.flatMap((x, i) => pm(a.slice(0, i).concat(a.slice(i + 1))).map(y => [x].concat(y))), ks = f => new Set(pm(it).map(a => f(a).map(x => [x.dong, x.jibun || '', !!x.amb].join()).sort().join('/'))); const a = ks(x => A.djList(x)), o = ks(x => O.listOf({ watch: x })); return a.size === 1 && o.size === 1 && [...a][0] === [...o][0] || console.log([...a], [...o]); })());
   }
@@ -158,7 +160,7 @@ check('원고 출처 변수 OMSRC(표시 기록 pv 판단)를 출처 줄이 덮�
   check('오류 주입 — 묶음 줄 링크 하나 빠짐: 링크 대조 실패', CL(exp[1], v0[1].hrefs.slice(0, 3)).length > 0);
   check('오류 주입 — 단지 정보가 아닌 주소: 관문 실패', CL(exp[0], ['/map/?d=x']).length > 0);
   /* 12/28 독립 QA #908: 갱신 보조 줄 — 금액 두 개뿐 아니라 차액·비율·방향·갱신요구권·건수까지, 그리고 5곳 모두 */
-  { const mk = (n, o) => ({ a: '가상' + n + '단지', b: '84㎡대', d: '시험동', dt: '2026122' + (n % 7), dep: 100000 + n * 5000, mo: 0, ty: '갱신', pre: 100000, up: n * 5, ...o });
+  { const mk = (n, o) => ({ j: '7-1', a: '가상' + n + '단지', b: '84㎡대', d: '시험동', dt: '2026122' + (n % 7), dep: 100000 + n * 5000, mo: 0, ty: '갱신', pre: 100000, up: n * 5, ...o });
     const run = async (L5, rents, mut) => { const S5 = { '11710': { g: '11710', date: today, trades: [], rents } }, w = A.myWeek(L5, S5, {}, today).card;
       const x = O.groupLines(L5.map(d => Object.assign(O.expectLine(d, S5['11710'], null, today, false), { d }))), r = await read(CSS + '<div class="gb bot om"><div class="omdj"><ul>' + R(w) + '</ul></div></div>', mut);
       return { x, r, f: x.map((e, i) => e.state === 'rows' ? O.checkAux(e, r[i].aux) : []) }; };
