@@ -82,12 +82,73 @@ async function go(q, info, rounds, res, final) { const seen = [], bodies = []; l
     t(o && /높은 편/.test(o.value.price_ref.head), '다른 도구 결과에 price_ref(결론 첫 문장)', x.outs);
     const y = await go('순천시 빌라 시세 알려줘', {}, [[['area_trades', { region: '순천시', kind: 'villa' }]]], () => ({ ok: true, value: { head: 'h' } }));
     t(!y.seen.some(s0 => s0[0] === 'price_check'), '가격 판단이 아닌 시세 질문에는 부르지 않음', y.seen); }
+  /* 9회차 DQ5 한계: '참고값'·'판단할 수는 없고'만 있는 숫자 답에도 한계 한 줄(대화 품질 기준과 같은 낱말) · 주택 수별 경우 계산(cases)도 */
+  { const x = await go('두산위브지웰시티2차 전세는 얼마야?', {}, [[['area_trades', { kind: 'apt', deal: 'rent', region: '창원시' }]]], () => ({ ok: true, value: { head: 'h', rows: ['r'] } }), '전세 신규 계약 가운데값은 5억 5,000만 원이에요. 갱신 포함 참고값은 5억 3,000만 원이에요.');
+    t(x.hy && /매물 호가와는 다를 수 있어요/.test(x.hy.t), "'참고값'만 있는 답에도 한계 한 줄", x.hy && x.hy.t);
+    const y = await go('살 때 취득세는 얼마야?', {}, [[['acq_tax', { price: 39000 }]]], () => ({ ok: true, value: { total: 429, head: '취득세 429만 원' } }), '1주택이면 429만 원이에요.');
+    t(y.hy && /신고 전에 확인이 필요해요/.test(y.hy.t), '주택 수별 경우 계산(need+cases) 답에도 세금 한계 한 줄', y.hy && y.hy.t); }
+  /* 독립 QA #903 8134930418 반례 ①~③: 문서 이름(등기·등기부등본·건축물대장)만 나온 숫자 답에도 도구별 한계 한 줄 · 빈 cases 는 대상 아님 */
+  { const A1 = await go('취득세 얼마?', {}, [[['acq_tax', { price: 39000, own: 'none' }]]], () => ({ ok: true, value: { total: 429, fee: 10, head: '취득세 429만 원 · 등기 수수료 10만 원' } }), '취득세는 429만 원, 등기 수수료는 10만 원이에요.');
+    t(A1.hy && /신고 전에 확인이 필요해요/.test(A1.hy.t), "① '등기 수수료' → 세금 한계 줄 유지", A1.hy && A1.hy.t);
+    const A2 = await go('서울 강남구 5억 아파트 무주택 연봉 6천이면 대출은?', {}, [[['loan_limit', { price: 50000, income: 6000, own: 'none', region: '강남구' }]]], () => ({ ok: true, value: { max: 30000, head: '대출 한도 3억 원' } }), '대출 한도는 3억 원이고 등기부등본을 제출해요.');
+    t(A2.hy && /은행 심사로 정해져요/.test(A2.hy.t), "② '등기부등본을 제출해요' → 대출 한계 줄 유지", A2.hy && A2.hy.t);
+    const A3 = await go('시세는?', {}, [[['area_trades', { kind: 'apt', deal: 'sale', region: '강남구' }]]], () => ({ ok: true, value: { head: '최근 3개월 가운데값 5억 원', med: 50000, rows: ['r'] } }), '실거래 가운데값은 5억 원이고 건축물대장은 아파트예요.');
+    t(A3.hy && /매물 호가와는 다를 수 있어요/.test(A3.hy.t), "③ '건축물대장은 아파트예요' → 시세 한계 줄 유지", A3.hy && A3.hy.t);
+    const A4 = await go('시세는?', {}, [[['area_trades', { kind: 'apt', deal: 'sale', region: '강남구' }]]], () => ({ ok: true, value: { head: '최근 3개월 가운데값 5억 원', med: 50000, rows: ['r'] } }), '실거래 가운데값은 5억 원이에요. 신고된 과거 거래라 지금 매물 가격과 다를 수 있어요.');
+    t(A4.hy && !/매물 호가와는 다를 수 있어요/.test(A4.hy.t), '같은 종류 한계(과거 신고·매물 가격 차이)가 이미 있으면 붙이지 않음', A4.hy && A4.hy.t);
+    /* 독립 QA #903 8135681434 확장 반례 5건: 범위 설명 낱말('기준이며'·'별도로'·'포함하지 않')은 한계가 아님 → 도구별 한계 줄 */
+    const C1 = await go('취득세 얼마?', {}, [[['acq_tax', { price: 39000, own: 'none' }]]], () => ({ ok: true, value: { total: 429, head: '취득세 429만 원' } }), '1주택 기준이며 취득세는 429만 원이에요.');
+    t(C1.hy && /신고 전에 확인이 필요해요/.test(C1.hy.t), "'1주택 기준이며' → 세금 한계 줄", C1.hy && C1.hy.t);
+    const C2 = await go('서울 강남구 5억 아파트 무주택 연봉 6천이면 대출은?', {}, [[['loan_limit', { price: 50000, income: 6000, own: 'none', region: '강남구' }]]], () => ({ ok: true, value: { max: 30000, dep: 1000, head: '대출 한도 3억 원 · 보증금 1,000만 원' } }), '대출 한도는 3억 원이고 보증금은 별도로 1,000만 원이에요.');
+    t(C2.hy && /은행 심사로 정해져요/.test(C2.hy.t), "'보증금은 별도로' → 대출 한계 줄", C2.hy && C2.hy.t);
+    const C3 = await go('시세는?', {}, [[['area_trades', { kind: 'apt', deal: 'sale', region: '강남구' }]]], () => ({ ok: true, value: { head: '최근 3개월 전용 84㎡ 가운데값 5억 원', med: 50000, rows: ['r'] } }), '전용 84㎡ 기준이며 실거래 가운데값은 5억 원이에요.');
+    t(C3.hy && /매물 호가와는 다를 수 있어요/.test(C3.hy.t), "'전용 84㎡ 기준이며' → 시세 한계 줄", C3.hy && C3.hy.t);
+    const C4 = await go('거래량은?', {}, [[['trade_volume', { kind: 'apt', region: '강남구' }]]], () => ({ ok: true, value: { now: 24, yago: 12, head: '거래량 24건 · 1년 전 12건' } }), '거래량은 지난해 12건을 기준으로 비교했으며 올해는 24건, 전월세는 별도로 집계했어요.');
+    t(C4.hy && /단정하긴 어려워요/.test(C4.hy.t), "'기준으로 비교했으며·별도로 집계' → 거래량 한계 줄", C4.hy && C4.hy.t);
+    const C5 = await go('취득세 얼마?', {}, [[['acq_tax', { price: 39000, own: 'none' }]]], () => ({ ok: true, value: { total: 429, head: '취득세 429만 원' } }), '취득세는 429만 원이고 대출금에는 취득세를 포함하지 않아요.');
+    t(C5.hy && /신고 전에 확인이 필요해요/.test(C5.hy.t), "'포함하지 않아요' → 세금 한계 줄", C5.hy && C5.hy.t);
+    const C6 = await go('서울 강남구 5억 아파트 무주택 연봉 6천이면 대출은?', {}, [[['loan_limit', { price: 50000, income: 6000, own: 'none', region: '강남구' }]]], () => ({ ok: true, value: { max: 30000, head: '대출 한도 3억 원' } }), '대출 한도는 3억 원이에요. 실제 한도는 은행 심사에 따라 달라요.');
+    t(C6.hy && !/은행 심사로 정해져요/.test(C6.hy.t), '이미 있는 은행 심사 안내는 그대로(겹쳐 붙이지 않음)', C6.hy && C6.hy.t); }
   /* 매물 가격 판단: 건물을 특정 못 하면(why:args·notfound·need) 같은 지역·같은 종류 실거래 가운데값과 견줌(4회차 s083·s001·s120) */
   { const res = c => c.tool === 'price_check' ? { ok: false, why: 'args' } : c.tool === 'area_trades' ? { ok: true, value: { head: '영통구 · 단독·다가구', rows: ['최근 3개월 2026.09.25~12.24 · 12건'] }, asOf: '최근 3개월 2026.09.25~2026.12.24 계약', tradeTables: [{ cap: '기간별', head: ['기간(계약일)', '거래 수', '거래가 중간값', '대지면적 3.3㎡당 중간값'], rows: [['최근 3개월\n2026.09.25~12.24', '12건']], months: [3, 1, 6, 12] }, { cap: '최근 계약', rows: [], sum: { n: 12, mn: 12, med: 50000, umed: 0 } }] } : { ok: true, value: {} };
     const x = await go('수원시 영통구 단독주택 사 억에 나왔는데 싼 거야?', {}, [[['price_check', { kind: 'house', region: '수원시 영통구', price: 40000 }]]], res, '이 매물 4억 원은 가운데값 5억 원(12건)보다 20% 낮아요.');
     const o = x.outs.find(z => z.value && z.value.fallback === 'area');
     t(o && o.value.cmp.med === 50000 && o.value.cmp.diff_pct === -20 && /최근 3개월 2026\.09\.25~2026\.12\.24 계약/.test(o.value.head) && /12건/.test(o.value.head) && /낮은 편/.test(o.value.head), '단독 4억: 같은 지역 단독 가운데값 5억과 비교(-20%·기간·건수)', x.outs);
     t(x.seen.some(s0 => s0[0] === 'area_trades' && s0[1].kind === 'house' && s0[1].deal === 'sale'), 'area_trades kind house 매매로 조회', x.seen); }
+  /* 9회차 DQ1·DQ4: 열린 질문 후보 답에 고른 기준 한 문장·목적별 두 줄(표 값 그대로)이 없으면 붙임 · 이미 있으면 그대로 */
+  { const IT = [['가빌라', 40.1, 9000, 0, 5], ['나빌라', 59.8, 9800, 0, 2], ['다빌라', 33.2, 7500, 0, 9]].map(([name, area, price, rent, n12]) => ({ gu: '부평구', dong: '부평동', name, kind: '빌라', area, price, dep: price, n12 }));
+    const R0 = () => ({ ok: true, value: { head: '인천 부평구 빌라 전세 1억 원 이하 — 실제 계약된 곳 3곳', rows: ['1. 가빌라'], items: IT, total: 3 } });
+    const x = await go('그럼 일억 정도면 어디를 볼 수 있어?', {}, [[['budget_search', { deal: 'jeonse', region: '인천 부평구', kind: 'villa', max: 10000 }]]], R0, '부평구에서 전세 1억 원 안쪽 빌라는 3곳이 확인돼요.');
+    t(x.hy && /인천 부평구 빌라 전세 1억 원 이하 조건을 기준으로 골랐어요\./.test(x.hy.t) && /\*\*목적별로 보면\*\*/.test(x.hy.t) && /실거주라면 면적·통근·학교 거리와 관리비를 먼저 보세요/.test(x.hy.t) && /예산을 아끼려면 같은 면적끼리 금액을 비교하고/.test(x.hy.t) && !/표 \d번째/.test(x.hy.t), '열린 질문: 고른 기준 한 문장 + 목적별 두 줄(표 값)', x.hy && x.hy.t);
+    const y = await go('그럼 일억 정도면 어디를 볼 수 있어?', {}, [[['budget_search', { deal: 'jeonse', region: '인천 부평구', kind: 'villa', max: 10000 }]]], R0, '전세 1억 원 이하 기준으로 골랐어요. 실거주라면 가빌라가 맞아요. 투자라면 다빌라가 맞아요.');
+    t(y.hy && !/조건을 기준으로 골랐어요/.test(y.hy.t) && !/목적별로 보면/.test(y.hy.t), '이미 기준·목적별이 있으면 붙이지 않음', y.hy && y.hy.t); }
+  /* 독립 QA #904 8135217854 반례 4건: 질문 지표와 다른 후보를 추천하지 않음 · 상업용 임대료(kind rent)는 임대수익 갈래 · 소제목만 있고 1갈래면 빠진 갈래 보탬 */
+  { const B = (items, extra) => () => ({ ok: true, value: Object.assign({ head: '후보 목록 — 2곳', rows: ['1. 가', '2. 나'], items, total: 2 }, extra || {}) });
+    /* ① 갭투자 자기자금: A 4억−3억=1억, B 3억−1억=2억 → 가격 최저(B)가 아니라 자기자금 최소(A) */
+    const IA = [{ gu: '부평구', dong: '부평동', apt: '합성A', name: '합성A', price: 40000, area: 84, n12: 3 }, { gu: '부평구', dong: '산곡동', apt: '합성B', name: '합성B', price: 30000, area: 84, n12: 3 }];
+    let x = await go('인천 부평구 아파트 갭투자 2억 이하 어디가 자기자금 적게 들어?', {}, [[['budget_search', { deal: 'sale', region: '인천 부평구', kind: 'apt', max: 20000 }]]], B(IA, { gap_rank: { ranked_n: 2, min: { apt: '합성A', gap: 10000 }, top: [{ apt: '합성A', gap: 10000 }, { apt: '합성B', gap: 20000 }] } }), '인천 부평구 갭투자 후보 2곳을 봤어요.');
+    t(x.hy && !/합성B/.test(x.hy.t) && !/금액이 가장 낮은 곳/.test(x.hy.t) && /자기자금을 줄이려면 후보마다 매매가와 같은 평형 신규 전세의 차이를 비교/.test(x.hy.t), '① 갭투자 질문 → 가격 최저(합성B) 추천 없이 자기자금 비교 방법', x.hy && x.hy.t);
+    /* ② 상업용 임대료(nonres_rank kind rent) → 실거주 갈래 없이 임대수익 갈래, 낮은 금액 후보 추천 없음 */
+    const IR = [{ name: '합성상권A', kind: '중대형상가', price: 8.26, area: 0 }, { name: '합성상권B', kind: '중대형상가', price: 5.95, area: 0 }];
+    x = await go('대전 유성구에서 임대료 높은 상권 어디야?', {}, [[['nonres_rank', { kind: 'rent', metric: 'pp', region: '대전 유성구' }]]], B(IR), '유성구 상권 임대료를 비교했어요. 임대료가 높은 곳은 공실도 함께 보세요.');
+    t(x.hy && !/실거주라면/.test(x.hy.t) && !/가장 낮은 곳/.test(x.hy.t) && /임대수익이 목적이라면/.test(x.hy.t), '② 상업용 임대료 질문 → 실거주·최저가 추천 없이 임대수익 갈래', x.hy && x.hy.t);
+    /* ③ 보증금을 아끼고 싶은 월세: A 보증금 1000/월 60, B 보증금 100/월 70 → B */
+    const IW = [{ gu: '부평구', dong: '부평동', apt: '합성월세A', name: '합성월세A', price: 1000, dep: 1000, rent: 60, area: 30, n12: 2 }, { gu: '부평구', dong: '부평동', apt: '합성월세B', name: '합성월세B', price: 100, dep: 100, rent: 70, area: 30, n12: 2 }];
+    x = await go('인천 부평구 빌라 월세 80만 원 이하에서 보증금이 제일 적은 곳 어디야? 보증금을 아끼고 싶어.', {}, [[['budget_search', { deal: 'wolse', region: '인천 부평구', kind: 'villa', rent_max: 80 }]]], B(IW), '부평구 월세 빌라 후보 2곳이에요.');
+    t(x.hy && /보증금을 아끼려면 같은 면적끼리 보증금을 비교/.test(x.hy.t) && !/합성월세A/.test(x.hy.t), '③ 보증금 질문 → 보증금 비교 방법(월세 최저 A 추천 안 함)', x.hy && x.hy.t);
+    /* ④ 소제목만 있고 1갈래('실거주라면') → 그 소제목 아래에 빠진 갈래 보탬(소제목 하나) */
+    x = await go('그럼 일억 정도면 어디를 볼 수 있어?', {}, [[['budget_search', { deal: 'jeonse', region: '인천 부평구', kind: 'villa', max: 10000 }]]], B([{ gu: '부평구', dong: '부평동', apt: '가빌라', name: '가빌라', price: 9000, area: 40, n12: 5 }, { gu: '부평구', dong: '부평동', apt: '나빌라', name: '나빌라', price: 7500, area: 33, n12: 2 }]), '전세 1억 원 이하 기준으로 골랐어요.\n\n**목적별로 보면**\n- 실거주라면 역을 확인하세요.');
+    { const y = await go('그럼 일억 정도면 어디를 볼 수 있어?', {}, [[['budget_search', { deal: 'sale', region: '부산 해운대구', kind: 'offi', max: 10000 }]]], B([{ apt: '갑', name: '갑' }, { apt: '을', name: '을' }]), '해운대구 오피스텔 후보예요. 실거주라면 관리비를 보세요.');
+      t(y.hy && /예산을 아끼려면 같은 면적끼리 금액을 비교하고, 같은 건물 최근 거래로 시세를 확인해 보세요\./.test(y.hy.t), '후보 값이 없어도 목적별 문장이 끝까지(LOCAL m01-3)', y.hy && y.hy.t); }
+    t(x.hy && (x.hy.t.match(/목적별로 보면/g) || []).length === 1 && /실거주라면 역을 확인하세요\.\n- 예산을 아끼려면 같은 면적끼리/.test(x.hy.t) && !/실거주라면 넓은 곳/.test(x.hy.t), '④ 소제목+1갈래 → 같은 소제목 아래 빠진 갈래(예산)만 보탬', x.hy && x.hy.t); }
+  /* 독립 QA #904 8135681693 확장 반례 3건: kind jeonse 는 주거 · 위험 낮은 곳 질문은 결론을 뒤집는 추천 없이 위험 점검 · 월세를 줄이려는 질문은 월세 갈래 */
+  { const B = (items, extra) => () => ({ ok: true, value: Object.assign({ head: '후보 목록 — 2곳', rows: ['1. 가', '2. 나'], items, total: 2 }, extra || {}) });
+    let x = await go('인천 부평구 아파트 전세 저렴한 곳 추천해줘', {}, [[['nonres_rank', { kind: 'jeonse', metric: 'lo', region: '인천 부평구' }]]], B([{ name: '합성전세B', area: 59, price: 9000 }, { name: '합성전세A', area: 84, price: 11000 }]), '부평구 아파트 전세 후보 2곳이에요.');
+    t(x.hy && !/임대수익이 목적이라면|시세차익·개발/.test(x.hy.t) && /실거주라면/.test(x.hy.t), "N1 nonres_rank kind 'jeonse'(주거 전세) → 상업용 갈래 아님", x.hy && x.hy.t);
+    x = await go('인천 부평구 아파트 갭투자 2억 이하에서 보증금 반환 위험 낮은 곳 어디야?', {}, [[['budget_search', { deal: 'sale', region: '인천 부평구', kind: 'apt', max: 20000 }]]], B([{ apt: '위험합성A', name: '위험합성A', price: 30000, area: 84 }, { apt: '합성B', name: '합성B', price: 40000, area: 84 }], { gap_rank: { min: { apt: '위험합성A', gap_real: -2000 }, top: [{ apt: '위험합성A', gap_real: -2000 }] } }), '위험합성A는 전세가 매매가보다 높아 제외하고, 합성B를 추가로 점검해 보세요.');
+    t(x.hy && /위험합성A는 전세가 매매가보다 높아 제외/.test(x.hy.t) && !/위험합성A부터/.test(x.hy.t) && !/자기자금을 줄이려면/.test(x.hy.t) && /보증금을 지키는 게 먼저라면/.test(x.hy.t), 'N2 위험 낮은 곳 질문 → AI 결론 유지·위험 점검 갈래', x.hy && x.hy.t);
+    x = await go('보증금 1000만 원 이하에서 월세가 제일 낮은 곳 어디야? 월세를 줄이고 싶어.', {}, [[['budget_search', { deal: 'wolse', region: '인천 부평구', kind: 'villa', max: 1000 }]]], B([{ apt: 'A', name: 'A', price: 1000, dep: 1000, rent: 60, area: 30 }, { apt: 'B', name: 'B', price: 100, dep: 100, rent: 70, area: 30 }]), '월세가 가장 낮은 곳은 A예요.');
+    t(x.hy && /월세 부담을 줄이려면/.test(x.hy.t) && !/보증금을 아끼려면/.test(x.hy.t), 'N3 월세를 줄이려는 질문 → 월세 갈래(보증금 절약 권유 없음)', x.hy && x.hy.t); }
   /* 투자 질문 지역 대표값 · 거래량 질문 최근 3개월 건수 — 같은 지역·종류 area_trades 맨 위 기간 줄 */
   { const AT0 = { ok: true, value: { head: 'h', rows: ['r'] }, asOf: '최근 3개월 2026.09.20~2026.12.19 계약', tradeTables: [{ cap: '수성구 · 빌라 기간별 거래 수·중간값', head: ['기간(계약일)', '거래 수', '거래가 중간값'], rows: [['최근 3개월\n2026.09.20~12.19', '34건', '1억 7,250만 원\n34건 기준']], months: [3] }] };
     let x = await go('2억으로 포항시 남구 빌라 투자하면 괜찮을까?', {}, [[['nonres_rank', { kind: 'villa', region: '포항시 남구', price_max: 20000 }]]], c => c.tool === 'area_trades' ? AT0 : { ok: true, value: { head: '후보', rows: ['1. 가빌라 — 1억 9,000만 원'], total: 30 } });

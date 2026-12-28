@@ -99,7 +99,7 @@
 <script src="../assets/asst-cy-scores.js?v=2"></script>
 <script src="../assets/cy-rate.js?v=1"></script>
 <script src="../assets/asst-cy-notices.js?v=6"></script>
-<script src="../assets/assistant-v2.js?v=37"></script>
+<script src="../assets/assistant-v2.js?v=38"></script>
 <script src="../assets/asst-redev-pick.js?v=3"></script>
 <script src="../assets/trade-list.js?v=11"></script>
 <script src="../assets/closing-core.js?v=1"></script>
@@ -151,7 +151,7 @@
 <script src="../assets/asst-parcel.js?v=8"></script>
 <script src="../assets/answer-schema.js?v=8"></script>
 <script src="../assets/answer-render.js?v=4"></script>
-<script src="../assets/assistant-hybrid.js?v=110"></script>
+<script src="../assets/assistant-hybrid.js?v=111"></script>
 <script src="../assets/asst-consent.js?v=2"></script>
 <script src="../assets/asst-llm-eval.js?v=1"></script>
 <script src="../assets/asst-card.js?v=8"></script>
@@ -1093,10 +1093,16 @@ html body.gchat-on .jtab{display:flex!important}
       setTimeout(put, Date.now() - t0 < 400 ? 400 : 0);
     }).catch(function () {});
   }
-  /* v2 켜기: 주소 ?v2=1(이 기기에 기억) · ?v2=0(끄기) · 설정 ASST_V2 === true(서버 — 대표 승인 뒤) */
+  /* v2 켜기(대표 12/28 11:07 '켜 — 수정된 버젼으로 사용할 수 있게'): 기본 v2.
+     되돌리기 한 곳: V2_DEFAULT = false(코드) 또는 서버 설정 ASST_V2 === false(배포 없이 즉시). 기기만 끄기: 주소 ?v2=0(이 기기에 기억) · 다시 켜기 ?v2=1 */
+  var V2_DEFAULT = true;
   function v2On() {
     try { var q = /[?&]v2=([01])/.exec(location.search || ''); if (q) st.set('jdj_v2', q[1]); } catch (e) {}
-    return !!HYV2 && (st.get('jdj_v2') === '1' || (CFG && CFG.ASST_V2 === true && st.get('jdj_v2') !== '0'));
+    if (!HYV2) return false;
+    if (st.get('jdj_v2') === '1') return true;
+    if (st.get('jdj_v2') === '0') return false;
+    if (CFG && CFG.ASST_V2 === false) return false;
+    return V2_DEFAULT || !!(CFG && CFG.ASST_V2 === true);
   }
   /* v2 가 켜져 있으면 대화창의 모든 질문 단추('~…' — 소식 카드 추천 질문·이어서 물어보기 줄·빠른 단추·답 아래 칩)를 손으로 친 질문과 같은 경로('^q:')로
      (대표 12/26 '질문 가로채기 완전히 제거' · 12/27 개발 순서 3단계 연속 상담: 단추 질문도 v2 가 앞 대화·카드 근거와 함께 답). guide.js 클릭 처리보다 먼저(캡처 단계)에 값만 바꿈.
