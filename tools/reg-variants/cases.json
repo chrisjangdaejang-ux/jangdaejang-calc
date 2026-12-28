@@ -1,0 +1,345 @@
+[
+ {
+  "id": "apt-basic",
+  "desc": "아파트 · 주인 두 번 바뀜 · 가압류 말소 · 근저당 1건 말소·1건 살아 있음(변경으로 1.8억)",
+  "kind": "unit",
+  "expect": {
+   "reg": true,
+   "owner": "박시험",
+   "ownerAt": "2025-09-01",
+   "liens": [
+    18000
+   ],
+   "flags": {}
+  },
+  "forms": [
+   "pdf",
+   "pdf-wide",
+   "scan",
+   "photo-ok",
+   "photo-tilt",
+   "photo-dark",
+   "photo-glare",
+   "photo-crop",
+   "photo-pages",
+   "shot-viewer",
+   "shot-recon",
+   "shot-recon-rev"
+  ]
+ },
+ {
+  "id": "apt-trust-done",
+  "desc": "아파트 · 신탁 → 신탁재산의 귀속(신탁 말소) → 매매로 주인 세 번 바뀜",
+  "kind": "unit",
+  "expect": {
+   "reg": true,
+   "owner": "최예시",
+   "ownerAt": "2020-03-20",
+   "liens": [
+    36000
+   ],
+   "flags": {}
+  },
+  "forms": [
+   "pdf",
+   "pdf-wide",
+   "scan",
+   "photo-ok",
+   "photo-pages",
+   "shot-recon",
+   "shot-recon-rev"
+  ]
+ },
+ {
+  "id": "apt-trust-live",
+  "desc": "아파트 · 신탁 살아 있음(법적 주인은 신탁회사)",
+  "kind": "unit",
+  "expect": {
+   "reg": true,
+   "owner": "가상자산신탁주식회사",
+   "ownerAt": "2023-07-07",
+   "liens": [],
+   "flags": {
+    "trust": true
+   },
+   "eulNone": true
+  },
+  "forms": [
+   "pdf",
+   "pdf-wide",
+   "scan",
+   "photo-ok",
+   "shot-recon"
+  ]
+ },
+ {
+  "id": "villa-co",
+  "desc": "빌라 · 단독 소유 → 두 사람 공유(각 2분의 1) · 전세권 살아 있음",
+  "kind": "unit",
+  "expect": {
+   "reg": true,
+   "co": true,
+   "owners": [
+    [
+     "김가나",
+     1,
+     2
+    ],
+    [
+     "이다라",
+     1,
+     2
+    ]
+   ],
+   "ownerAt": "2013-02-02",
+   "liens": [
+    15000
+   ],
+   "flags": {}
+  },
+  "forms": [
+   "pdf",
+   "pdf-wide",
+   "scan",
+   "photo-ok",
+   "photo-tilt"
+  ]
+ },
+ {
+  "id": "villa-co-to-single",
+  "desc": "빌라 · 공유(각 2분의 1) → 이다라 지분 전부를 김가나가 넘겨받아 단독",
+  "kind": "unit",
+  "expect": {
+   "reg": true,
+   "owner": "김가나",
+   "ownerAt": "2022-06-06",
+   "single_after_share": true,
+   "liens": [],
+   "flags": {},
+   "eulNone": true
+  },
+  "forms": [
+   "pdf",
+   "pdf-wide",
+   "photo-ok"
+  ]
+ },
+ {
+  "id": "house-single-to-co",
+  "desc": "단독주택(일반 건물) · 단독 소유 → 지분 2분의 1을 넘겨 공유 · 근저당 살아 있음",
+  "kind": "bldg",
+  "expect": {
+   "reg": true,
+   "co": true,
+   "owners": [
+    [
+     "오모의",
+     1,
+     2
+    ],
+    [
+     "오예시",
+     1,
+     2
+    ]
+   ],
+   "liens": [
+    13000
+   ],
+   "flags": {}
+  },
+  "forms": [
+   "pdf",
+   "pdf-wide",
+   "scan",
+   "photo-ok"
+  ]
+ },
+ {
+  "id": "officetel-risk",
+  "desc": "오피스텔 · 가압류·압류·가처분·임의경매개시결정 살아 있음 · 근저당 2건",
+  "kind": "unit",
+  "expect": {
+   "reg": true,
+   "owner": "강시험",
+   "ownerAt": "2017-03-03",
+   "liens": [
+    18000,
+    6000
+   ],
+   "flags": {
+    "seize": true,
+    "auction": true
+   }
+  },
+  "forms": [
+   "pdf",
+   "pdf-wide",
+   "scan",
+   "photo-ok",
+   "photo-tilt",
+   "photo-dark",
+   "photo-glare",
+   "photo-crop",
+   "photo-pages",
+   "shot-viewer",
+   "shot-recon"
+  ]
+ },
+ {
+  "id": "apt-lease",
+  "desc": "아파트 · 주택임차권 살아 있음 · 근저당 말소",
+  "kind": "unit",
+  "expect": {
+   "reg": true,
+   "owner": "윤가상",
+   "ownerAt": "2019-10-01",
+   "liens": [
+    25000
+   ],
+   "flags": {
+    "lease": true
+   }
+  },
+  "forms": [
+   "pdf",
+   "pdf-wide",
+   "scan",
+   "photo-ok",
+   "photo-dark",
+   "shot-recon"
+  ]
+ },
+ {
+  "id": "apt-all-cancelled",
+  "desc": "아파트 · 가압류·경매·근저당 모두 말소(지금은 깨끗)",
+  "kind": "unit",
+  "expect": {
+   "reg": true,
+   "owner": "서모의",
+   "ownerAt": "2016-06-06",
+   "liens": [],
+   "flags": {}
+  },
+  "forms": [
+   "pdf",
+   "pdf-wide",
+   "scan",
+   "photo-ok",
+   "photo-glare",
+   "shot-recon"
+  ]
+ },
+ {
+  "id": "house-jeonse",
+  "desc": "단독주택(일반 건물) · 전세권·근저당 살아 있음 · 압류 말소",
+  "kind": "bldg",
+  "expect": {
+   "reg": true,
+   "owner": "오모의",
+   "ownerAt": "2010-08-09",
+   "liens": [
+    13000,
+    20000
+   ],
+   "flags": {}
+  },
+  "forms": [
+   "pdf",
+   "pdf-wide",
+   "scan",
+   "photo-ok",
+   "photo-tilt"
+  ]
+ },
+ {
+  "id": "land",
+  "desc": "토지 · 상속으로 주인 바뀜 · 근저당·지상권 살아 있음",
+  "kind": "land",
+  "expect": {
+   "reg": true,
+   "owner": "남시험",
+   "ownerAt": "2021-07-07",
+   "liens": [
+    5200
+   ],
+   "flags": {},
+   "other": 1
+  },
+  "forms": [
+   "pdf",
+   "pdf-wide",
+   "scan",
+   "photo-ok"
+  ]
+ },
+ {
+  "id": "apt-long",
+  "desc": "아파트 · 3쪽짜리 긴 등기부 · 을구 근저당 줄이 다음 쪽으로 넘어감 · 근저당 4건 중 2건 말소",
+  "kind": "unit",
+  "expect": {
+   "reg": true,
+   "owner": "이예시",
+   "ownerAt": "2022-02-22",
+   "liens": [
+    9600,
+    31200
+   ],
+   "flags": {}
+  },
+  "forms": [
+   "pdf",
+   "pdf-wide",
+   "scan",
+   "photo-pages",
+   "photo-crop",
+   "shot-viewer"
+  ]
+ },
+ {
+  "id": "villa-prov",
+  "desc": "빌라 · 소유권이전청구권가등기·가처분 살아 있음",
+  "kind": "unit",
+  "expect": {
+   "reg": true,
+   "owner": "홍예시",
+   "ownerAt": "2014-04-04",
+   "liens": [],
+   "flags": {
+    "seize": true,
+    "prov": true
+   },
+   "eulNone": true
+  },
+  "forms": [
+   "pdf",
+   "pdf-wide",
+   "scan",
+   "photo-ok"
+  ]
+ },
+ {
+  "id": "not-contract",
+  "desc": "등기부가 아닌 서류 — 전세 계약서",
+  "kind": "contract",
+  "expect": {
+   "reg": false
+  },
+  "forms": [
+   "pdf",
+   "photo-ok"
+  ]
+ },
+ {
+  "id": "not-bldgledger",
+  "desc": "등기부가 아닌 서류 — 건축물대장(소유자 현황에 소유권이전 기록)",
+  "kind": "ledger",
+  "expect": {
+   "reg": false
+  },
+  "forms": [
+   "pdf",
+   "photo-ok"
+  ]
+ }
+]
