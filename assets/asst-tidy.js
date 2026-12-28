@@ -37,7 +37,7 @@
     /* ④ 외부 AI 안내 한 줄 */
     'html.tdy #aiNote .tdy-full[hidden]{display:none}html.tdy #aiNote .tdy-more{font:inherit;font-size:inherit;border:0;background:none;color:var(--brand-strong,#096F55);text-decoration:underline;cursor:pointer;padding:6px 2px;min-height:32px}' +
     /* ⑤ 빠른 단추 줄: 대화가 있으면 접기 */
-    'html.tdy.tdc #chat .gch-in .tb-qb{display:none!important}';
+    '@media(max-width:1023px){html.tdy.tdc #chat .gch-in .tb-qb{display:none!important}}';   /* 12/28 독립 QA: PC 는 빠른 질문 줄 그대로(휴대폰만 접음) */
 
   function css() { if (doc.getElementById('tdyCss')) return; var s = doc.createElement('style'); s.id = 'tdyCss'; s.textContent = CSS; doc.head.appendChild(s); }
 
@@ -98,15 +98,16 @@
   }
 
   /* ① 공유 단추는 설정 칸 맨 위로(머리줄에서는 CSS 로 숨김) */
+  function mobile() { return !root.matchMedia || root.matchMedia('(max-width:1023px)').matches; }
   function moveShare() {
-    var sb = doc.getElementById('sbody'), b = doc.querySelector('header.top .jsh-btn'); if (!sb || !b || doc.getElementById('tdyShare')) return;
-    if (root.matchMedia && !root.matchMedia('(max-width:1023px)').matches) return;   // PC 는 머리줄 공유 단추 그대로(설정 칸에 넣지 않음)
-    var w = doc.createElement('p'); w.id = 'tdyShare'; w.style.margin = '0 0 10px';
+    var sb = doc.getElementById('sbody'), b = doc.querySelector('header.top .jsh-btn'), w = doc.getElementById('tdyShare');
+    if (!mobile()) { if (w) w.remove(); return; }   // PC(또는 회전·창 넓힘으로 PC 폭이 되면): 머리줄 공유 단추 그대로, 설정 칸 사본은 지움
+    if (!sb || !b || w) return;
+    w = doc.createElement('p'); w.id = 'tdyShare'; w.style.margin = '0 0 10px';
     var c = doc.createElement('button'); c.type = 'button'; c.className = 'btn'; c.textContent = '이 화면 공유하기';
-    c.addEventListener('click', function () { b.click(); });
+    c.addEventListener('click', function () { var h = doc.querySelector('header.top .jsh-btn'); if (h) h.click(); });
     w.appendChild(c); sb.insertBefore(w, sb.firstChild);
   }
-
   /* ⑤ 대화가 있는지(내가 보낸 말이 하나라도 있으면) */
   function talkState() {
     var has = !!doc.querySelector('#chat .gch-log .gb.me, #chat .gch-log .me');
@@ -135,7 +136,8 @@
     doc.addEventListener('click', onClick, true);
     try { new root.MutationObserver(later).observe(doc.getElementById('chat') || doc.body, { childList: true, subtree: true }); } catch (e) {}
     try { new root.MutationObserver(later).observe(doc.querySelector('header.top') || doc.body, { childList: true, subtree: true }); } catch (e) {}
-    root.addEventListener('resize', kb);
+    root.addEventListener('resize', function () { kb(); moveShare(); });
+    try { var mq = root.matchMedia && root.matchMedia('(max-width:1023px)'); if (mq) (mq.addEventListener ? mq.addEventListener('change', moveShare) : mq.addListener(moveShare)); } catch (e) {}   // 회전·창 크기 바뀜(휴대폰↔PC 폭) 양방향
     if (root.visualViewport) root.visualViewport.addEventListener('resize', kb);
     doc.addEventListener('focusin', kb); doc.addEventListener('focusout', function () { setTimeout(kb, 80); });
     setTimeout(apply, 1500); setTimeout(apply, 4000);

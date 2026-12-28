@@ -22,7 +22,7 @@ const HTML = `<!doctype html><html><head><meta name="viewport" content="width=de
   <div class="gb bot" data-mid="a3">겉 줄 없는 답${erl('a3')}</div><div class="afb done" data-fbk="k3" role="status">👍 의견 고마워요.</div>
   <div class="gb me" data-mid="q4">질문 넷</div>
   <div class="arow" data-mid="a4"><div class="gb bot">펼친 도움 줄${erl('a4')}</div></div>${afb('k4', 'open')}
-</div><form><input id="gcIn"></form><p id="aiNote" class="ainote">질문·앞 대화·계산 결과는 답을 만들기 위해 외부 AI(OpenAI, 미국)로 전달돼요(사진·PDF 첨부는 이 기기에서만 읽어요) · <a href="/privacy/#asstai">개인정보처리방침</a></p></div>
+</div><div class="gch-in"><div class="tb-qb"><button>오늘 브리핑</button></div><input id="gcIn"></div><p id="aiNote" class="ainote">질문·앞 대화·계산 결과는 답을 만들기 위해 외부 AI(OpenAI, 미국)로 전달돼요(사진·PDF 첨부는 이 기기에서만 읽어요) · <a href="/privacy/#asstai">개인정보처리방침</a></p></div>
 <script>window.__hit = [];</script></body></html>`;
 (async () => {
   let pw = null; try { pw = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) {}
@@ -54,8 +54,22 @@ const HTML = `<!doctype html><html><head><meta name="viewport" content="width=de
       const f = await pg.evaluate(() => document.getElementById('aiNote').innerText);
       check('[자세히]: 원래 문구 전체(사진·PDF·개인정보처리방침)', /사진·PDF 첨부는 이 기기에서만/.test(f) && /개인정보처리방침/.test(f), f);
       check('휴대폰: 공유 단추는 설정 칸으로', await pg.evaluate(() => !!document.querySelector('#tdyShare button')));
+      check('휴대폰: 대화가 있으면 빠른 질문 줄 접힘', await pg.evaluate(() => getComputedStyle(document.querySelector('.tb-qb')).display === 'none'));
+      await pg.setViewportSize({ width: 1440, height: 900 }); await pg.waitForTimeout(300);
+      check('412→1440 창 넓힘: 설정 칸 공유 사본 지움(머리줄과 중복 없음)', await pg.evaluate(() => !document.getElementById('tdyShare')));
+      check('412→1440: 빠른 질문 줄 다시 보임(PC 는 접지 않음)', await pg.evaluate(() => getComputedStyle(document.querySelector('.tb-qb')).display !== 'none'));
+      await pg.setViewportSize({ width: 412, height: 900 }); await pg.waitForTimeout(300);
+      check('1440→412 다시 좁힘: 설정 칸 공유 다시 생김(1개)', await pg.evaluate(() => document.querySelectorAll('#tdyShare button').length === 1));
+      await pg.evaluate(() => document.querySelector('#tdyShare button').click());
     } else {
       check('PC 1440: 공유 단추를 설정 칸에 넣지 않음(머리줄 그대로)', await pg.evaluate(() => !document.getElementById('tdyShare')));
+      await pg.waitForTimeout(4300);   // 처음 다시 그리기 타이머(1.5·4초)가 끝난 뒤에 바꿔도 맞는지
+      check('PC 1440: 대화가 있어도 빠른 질문 줄 그대로', await pg.evaluate(() => getComputedStyle(document.querySelector('.tb-qb')).display !== 'none'));
+      await pg.setViewportSize({ width: 412, height: 900 }); await pg.waitForTimeout(300);
+      check('1440→412 창 좁힘(타이머 끝난 뒤): 설정 칸 공유 1개 생김', await pg.evaluate(() => document.querySelectorAll('#tdyShare button').length === 1));
+      check('1440→412: 빠른 질문 줄 접힘', await pg.evaluate(() => getComputedStyle(document.querySelector('.tb-qb')).display === 'none'));
+      await pg.setViewportSize({ width: 1440, height: 900 }); await pg.waitForTimeout(300);
+      check('412→1440 다시: 공유 사본 없음', await pg.evaluate(() => !document.getElementById('tdyShare')));
       check('PC 1440: 반례(답 2개) 규칙 같음', s.hid.a1 === false && s.hid.a2 === false, s);
     }
     await pg.close();
