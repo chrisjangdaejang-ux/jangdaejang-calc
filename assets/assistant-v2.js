@@ -881,7 +881,7 @@
         const po = PY0(rs0); if (!po || po.money || po.F.pyIn(text0) || !po.moneysOf(po.q).some(m => +m.v > 0) || !po.F.unitFor(Object.assign(po, { money: 0 }))) return '';
         return "사용자가 '몇 평'을 물었는데 답에 평수가 없어요. 사용자가 말한 금액들의 관계(더하기·빼기·따로 말한 돈)를 문장 뜻대로 정해 쓸 돈을 먼저 밝히고, 이번 도구의 3.3㎡당 값으로 나눈 평수를 '약 N평'으로 쓰세요. 관계가 분명하지 않으면 짐작하지 말고 무엇을 쓸 돈인지 되물으세요"; };
       const once = async tier => { if (nTry++ > 0) again(); used.length = 0; MEMO.clear(); Object.keys(used0).forEach(k => { delete used0[k]; });
-        try { return gw && gw.chat ? await gw.chat({ mode: 'v2', noTools, ctx: noTools ? '' : [FACT_RULE, RECALL, cond, tyH, ctx].filter(Boolean).join('\n'), text: t, turns, pending: null, tools: noTools ? [] : (T ? T.NAMES : []), today: E.today, hq: '', known: '', ctab: '', pre: [], tier: tier || undefined, ref: REFON || undefined, check: outCheck, verify: (x, rs9, mt) => { const rs1 = asRun(rs9), PG = AMT ? AMT.periodGap(mt, rs1) : null; const TB = ATB(), M = TB ? TB.mixedSums(x, rs1) : [], W = TB ? TB.misattributed(x, rs1) : []; return [M.length ? TB.sayMix(M) : '', W.length ? TB.sayMis(W) : '', PG ? `사용자가 원한 기간은 ${PG.want.map(APER.label).join('·')}인데 ${PG.got.map(APER.label).join('·')}로 조회했어요 — months 를 고쳐 도구를 다시 부르고 그 결과로 쓰세요` : ''].filter(Boolean).join(' · '); } }, run) : null; } catch (e) { return { ok: false, why: 'error' }; } };
+        try { return gw && gw.chat ? await gw.chat({ mode: 'v2', noTools, ctx: noTools ? '' : [FACT_RULE, RECALL, cond, tyH, ctx].filter(Boolean).join('\n'), text: t, turns, pending: null, tools: noTools ? [] : (T ? T.NAMES : []), today: E.today, hq: '', known: '', ctab: '', pre: [], tier: tier || undefined, ref: REFON || undefined, check: outCheck, verify: (x, rs9, mt) => { const rs1 = asRun(rs9), PG = AMT ? AMT.periodGap(mt, rs1) : null; const TB = ATB(), M = TB ? TB.mixedSums(x, rs1) : [], W = TB ? TB.misattributed(x, rs1) : []; return [M.length ? TB.sayMix(M) : '', W.length ? TB.sayMis(W) : '', PG && PG.retry.length && !AMT.told(x, PG.retry.map(AMT.labelRe)) ? `사용자가 원한 기간은 ${PG.want.map(APER.label).join('·')}인데 ${PG.got.map(APER.label).join('·')}만 조회했어요 — months 를 ${PG.retry.join('·')}(으)로 해서 도구를 다시 부르고 그 결과로 쓰세요` : ''].filter(Boolean).join(' · '); } }, run) : null; } catch (e) { return { ok: false, why: 'error' }; } };
       const bad = x => !x || !x.ok || !String(x.text || '').trim();
       r = await once();
       /* 이어 묻기를 도구 없이 직전 자료만 보고 답해 숫자 확인에서 문장이 빠진 경우(9회차 m08-2·c1-2·qb06-2·qb07-3·qb10-3·c2-3 — '전세는 얼마야?'에 지역·값 문장이 빠지고
@@ -924,9 +924,15 @@
       { const M = TB0 ? TB0.mixedSums(body, results) : []; if (M.length) { const b1 = TB0.dropMix(body, M); body = b1 || '조회한 자료는 지역·기간·종류가 서로 달라 더하지 않고 아래 표에 따로 보여 드려요.'; } }
       { const W = TB0 ? TB0.misattributed(body, results) : []; if (W.length) body = TB0.fixMis(body, W); }   // 다른 조회의 숫자를 제 것처럼 쓴 문장(분양권 707건)은 다시 쓴 뒤에도 남았으면 뺌
       { const V = rankV(results), K = V && RPK(); if (K && K.rankStrip) body = K.rankStrip(body, V); }   // 다시 써도 1순위가 표와 다르면 그 단정 문장은 내보내지 않음
-      const body0 = body, MT = (AMT && r.meta) || null, GAP = MT ? AMT.periodGap(MT, results) : null, SHOWN = GAP ? [] : MT ? AMT.shown(MT, results) : null, PK = TB0 ? TB0.pick(results, body0, SHOWN, MT && MT.drop) : null, hidden = x => !!(PK && PK.hide.indexOf(x) >= 0);   // 이번 답에 붙이지 않는 실거래 결과 — 표·핵심 숫자·기준일에서 같이 뺌
-      /* 다시 쓰게 했는데도 AI 가 적은 '원한 기간'과 조회 기간이 다르면: 그 표는 붙이지 않고 기간이 다르다고 밝힘 */
-      if (GAP) body = `물어보신 ${GAP.want.map(APER.label).join('·')} 자료는 확인하지 못했어요. 아래 내용은 ${GAP.got.map(APER.label).join('·')} 기준이에요.\n\n${body}`;
+      const MT = (AMT && r.meta) || null, GAP = MT ? AMT.periodGap(MT, results) : null;
+      /* 다시 쓰게 했는데도 AI 가 적은 '원한 기간'과 받은 기간이 다르고 본문이 그 사실과 어긋나면, 문장을 골라 지우지 않고 받은 표 값만으로 쓴 짧은 답으로 바꿈(ChatGPT #943) */
+      if (GAP) { const nm = L => L.map(APER.label).join('·'), good = results.filter(x => x && x.tool === 'area_trades' && x.r && x.r.ok && GAP.want.indexOf(+(x.args || {}).months) >= 0), noNo = !(MT.drop && MT.drop.length) ? good : good.filter(x => MT.drop.indexOf(String((x.args || {}).kind)) < 0);
+        const safe = () => { const L = TB0 ? noNo.slice(0, 4).map(TB0.sumLine).filter(Boolean) : []; return L.length ? L.join('\n') : '받은 자료를 아래 표에 정리했어요.'; };
+        const badX = GAP.extra.length && (AMT.says(body, GAP.extra.map(AMT.labelRe)) || !!(TB0 && TB0.hasOnly(body, GAP.items, good)) || /(전자|후자|두\s*기간)/.test(body)), badM = GAP.miss.length && !AMT.told(body, GAP.miss.map(AMT.labelRe));
+        if (GAP.none) body = `물어보신 ${nm(GAP.miss)} 자료는 확인하지 못했어요. 같은 기간으로 한 번 더 물어봐 주시면 다시 찾아볼게요.`;
+        else if (badM) body = `${safe()}\n\n${nm(GAP.miss)} 자료는 이번에 확인하지 못해 비교는 하지 않았어요.`;
+        else if (badX) body = safe(); }
+      const body0 = body, inWant = x => !GAP || GAP.items.indexOf(x) < 0, SHOWN0 = MT ? AMT.shown(MT, results) : null, SHOWN = SHOWN0 && SHOWN0.filter(inWant), PK = TB0 ? TB0.pick(results.filter(inWant), body0, SHOWN && SHOWN.length ? SHOWN : SHOWN0 && !SHOWN0.length ? SHOWN0 : null, MT && MT.drop) : null, hidden = x => !inWant(x) || !!(PK && PK.hide.indexOf(x) >= 0);   // 이번 답에 붙이지 않는 실거래 결과 — 표·핵심 숫자·기준일에서 같이 뺌
       rs = results.filter(x => !hidden(x)).map(x => x && x.r).filter(Boolean);
       /* 숫자 답의 한계 한 줄(7회차 — 한계·확인할 점 없는 답 18→28: 전세 대표값·거래량·취득세 답이 숫자만 말하고 끝남): 답에 한계·확인 말이 없으면 쓴 도구에 맞는 한 줄을 붙임(숫자 없는 일반 안내) */
       /* 한계 말 판정(문서 이름만 나온 것은 한계 아님 — 독립 QA #903 8134930418: '등기 수수료'·'등기부등본을 제출해요'·'건축물대장은 아파트예요'에 한계 줄이 사라지던 것 → 확인·열람 문맥일 때만) · 대화 품질 기준(DQ5)과 같은 낱말로(9회차 DQ5 15턴 — '참고값'·'판단할 수는 없고'를 한계 말로 보고 한 줄을 붙이지 않았는데 품질 기준은 한계로 보지 않음) */
@@ -1095,14 +1101,14 @@
           else if ((results || []).some(x => x && x.tool === 'budget_search' && x.r && x.r.ok)) LASTRANK = []; }
         last = { key: keyOf(body).slice(0, 40), ctx: [talkRegion ? `대화 지역(가장 최근 도구 지역): ${talkRegion}` : '', candLine(), c0, last && last.ctx0 ? '[그 전 답] ' + last.ctx0 : ''].filter(Boolean).join('\n').slice(0, 2400), ctx0: c0.slice(0, 700) }; }
       const msg = { who: 'bot', hy: { kind: 'ai', v2: 1, t: body, links, asOf, src: src.slice(0, 4), tools: results.map(x => x && x.tool).filter(Boolean).slice(0, 12) } };
-      await views(msg, results, t, Object.assign({}, EV, { body0, metaShown: SHOWN, metaNo: MT && MT.drop, lastU: uAll.length ? uAll[uAll.length - 1] : '', ctxAll: uAll.slice(-6).join('\n'), lastB: (turns.filter(x => x.r === 'b').pop() || {}).t || '' })).catch(() => null);
+      await views(msg, results.filter(inWant), t, Object.assign({}, EV, { body0, metaShown: SHOWN && SHOWN.length ? SHOWN : SHOWN0 && !SHOWN0.length ? SHOWN0 : null, metaNo: MT && MT.drop, lastU: uAll.length ? uAll[uAll.length - 1] : '', ctxAll: uAll.slice(-6).join('\n'), lastB: (turns.filter(x => x.r === 'b').pop() || {}).t || '' })).catch(() => null);
       /* 기간 하나(공통 규칙 14-1-2 · P0 s041 12/27): 화면에서 뺀 표(시세 질문의 순위표 등)의 기준 줄 '최근 1년 2025.12.01~'이 보이는 표의 '최근 3개월 2026.08.24~'와 함께 나와
          한 답에 기간이 둘로 보이던 것 — 뺀 표 도구의 asOf 는 빼고, 남는 기준 줄이 있을 때만(기준 줄이 통째로 사라지지 않게) */
       { const dt = msg.hy._dropT || []; delete msg.hy._dropT;
         if (dt.length && Array.isArray(msg.hy.asOf) && msg.hy.asOf.length) { const keep = new Set([].concat(...(results || []).filter(x => x && x.r && x.r.ok && dt.indexOf(x.tool) < 0).map(x => [].concat(x.r.asOf || []))).map(String));
           const k2 = msg.hy.asOf.filter(a => keep.has(String(a))); if (k2.length) msg.hy.asOf = k2; } }
       { const V = AVW(); if (V && V.v1extras) { try { V.v1extras(msg, results, t); } catch (e) {} } }
-      if (AREQ && msg.hy.tradeTables && !(PK && PK.meta)) msg.hy.tradeTables = AREQ.areaTables(results, msg.hy.tradeTables, t);   // 두 면적 비교는 두 표 모두(#934)
+      if (AREQ && msg.hy.tradeTables && !(PK && PK.meta)) msg.hy.tradeTables = AREQ.areaTables(results.filter(inWant), msg.hy.tradeTables, t);   // 두 면적 비교는 두 표 모두(#934)
       /* 비교 문장 = 표(#612 ChatGPT 12/26 g03 '목련마을SK가 면적이 가장 넓다' — 표에는 SK-VIEW 가 더 넓음): 표의 같은 칸으로 확인해 틀린 '가장·제일' 문장만 뺌(숫자·표는 그대로) · %p 의심 문장은 기록 */
       let supBad = [], ppSus = [];
       { const AS = root.JDJ_ASTYLE || (typeof require === 'function' ? (() => { try { return require('./asst-style.js'); } catch (e) { return null; } })() : null);
