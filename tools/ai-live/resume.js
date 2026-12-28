@@ -5,17 +5,28 @@
 'use strict';
 const RE = /^\d{4}-\d{2}-\d{2}\/\d{6,15}$/;
 const RAW = 'https://raw.githubusercontent.com/chrisjangdaejang-ux/jangdaejang-calc/ai-live-results/runs/';
-function parse(s) { const L = String(s || '').split('+').map(x => x.trim()).filter(Boolean); return L.length && L.length <= 12 && L.every(x => RE.test(x)) && new Set(L).size === L.length ? L : null; }
+/** 번호 목록 — 하나라도 비었거나 모양이 틀리거나 겹치면 null(끝에 + 만 남은 것도) */
+function parse(s) { const L = String(s == null ? '' : s).split('+'); return L.length <= 12 && L.every(x => RE.test(x)) && new Set(L).size === L.length ? L : null; }
 async function load(ids, fetchF) {
   const F = fetchF || fetch, out = [];
   for (const id of ids) { const r = await F(RAW + id + '.json'); if (!r || !r.ok) throw new Error('resume:load:' + id); const j = await r.json(); if (!j || !Array.isArray(j.rows)) throw new Error('resume:bad:' + id); out.push(j); }
   return out;
 }
-/** 결과들 → { plan:[{ sid, T, n, rows }], prior, planned, left } · n = 원래 대화 차례(시드 번호). 턴은 0부터 빠짐없이 이어진 데까지만 인정, 같은 턴이 두 번이면 먼저 것 */
-function planOf(results) {
-  const D = (((results[0] || {}).meta || {}).dialog || {}).details || []; if (!D.length) throw new Error('resume:noplan');
-  const by = {}; results.forEach(r => r.rows.forEach(x => { const b = by[x.sid] = by[x.sid] || {}; if (!b[x.i]) b[x.i] = x; }));
-  const plan = D.map(d => { const m = /^S(\d+)-/.exec(String(d.sid)); if (!m || !(+d.planned > 0)) throw new Error('resume:plan:' + d.sid); const rows = []; while (rows.length < +d.planned && (by[d.sid] || {})[rows.length]) rows.push(by[d.sid][rows.length]); return { sid: d.sid, T: +d.planned, n: +m[1] - 1, rows }; });
+/* 답을 아예 못 받은 턴(서버 한도·끊김) — 대화 끝에 있으면 아직 시험하지 못한 것 */
+const blank = r => !r.live && !String(r.text || '').trim();
+/** 결과들 → { plan:[{ sid, T, n, rows }], prior, planned, left } · n = 원래 대화 차례(시드 번호).
+    하나라도 어긋나면 오류(AI 를 부르기 전 — 12/29 ChatGPT #945): ① 뒤 파일은 바로 앞까지의 실행을 이어 한 것이어야 함(meta.resume.of) · 파일의 실행 번호가 주소와 같아야 함
+    ② 모든 줄의 대화 번호·턴 범위·시드·조합이 계획과 같음 ③ 같은 턴이 두 번 없음 ④ 중간에 빠진 턴이 없음. o.combo(n) = 그 차례의 조합 이름들 */
+function planOf(results, ids, o) {
+  const bad = (k, x) => { throw new Error('resume:' + k + (x ? ':' + x : '')); }, D = (((results[0] || {}).meta || {}).dialog || {}).details || []; if (!D.length) bad('noplan');
+  if (!Array.isArray(ids) || ids.length !== results.length) bad('ids');
+  results.forEach((r, k) => { if (String((r.meta || {}).run || '') !== 'Actions ' + ids[k].split('/')[1]) bad('run', ids[k]); const of = ((r.meta || {}).resume || {}).of; if (k ? !Array.isArray(of) || of.join('+') !== ids.slice(0, k).join('+') : of) bad('lineage', ids[k]); });
+  const day = ids[0].slice(0, 10), P = new Map(D.map(d => { const m = /^S(\d+)-P\d+$/.exec(String(d.sid)), T = +d.planned; if (!m || !Number.isInteger(T) || T < 1 || T > 60) bad('plan', d.sid); return [d.sid, { sid: d.sid, T, n: +m[1] - 1, by: new Map() }]; })); if (P.size !== D.length) bad('plan', '겹침');
+  results.forEach(r => r.rows.forEach(x => { const p = P.get(x.sid), at = x.sid + '#' + x.i; if (!p) bad('sid', at); if (!Number.isInteger(x.i) || x.i < 0 || x.i >= p.T) bad('range', at);
+    if (x.seed !== day + '#' + p.n) bad('seed', at); const C = o && o.combo ? o.combo(p.n) : null; if (C && C.indexOf(x.combo) < 0) bad('combo', at);
+    const was = p.by.get(x.i); if (was && !blank(was)) bad('dup', at); p.by.set(x.i, x); }));
+  const plan = [...P.values()].map(p => { const rows = [...p.by.values()].sort((a, b) => a.i - b.i); rows.forEach((x, k) => { if (x.i !== k) bad('gap', p.sid + '#' + k); }); while (rows.length && blank(rows[rows.length - 1])) rows.pop();
+    if (new Set(rows.map(x => x.combo)).size > 1) bad('combo', p.sid); return { sid: p.sid, T: p.T, n: p.n, rows }; });
   const planned = plan.reduce((a, p) => a + p.T, 0), prior = plan.reduce((a, p) => a + p.rows.length, 0);
   return { plan, planned, prior, left: planned - prior };
 }
