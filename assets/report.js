@@ -18,7 +18,6 @@
     ['ux', '사용하기 불편해요', '어떤 고민이 해결되지 않았나요?'],
     ['feature', '이런 기능이 추가되면 좋겠어요', '어떤 기능이 있으면 좋을까요?']
   ];
-  var BAD = /(씨\s*발|시\s*발|ㅅ\s*ㅂ|병\s*신|ㅂ\s*ㅅ|개\s*새|좆|존\s*나|지\s*랄|미\s*친|꺼\s*져|섹\s*스|fuck|shit|bitch|sex|운영자|관리자|admin|\uC9D1\uC608\uBCF4|\uC7A5\uB300\uC7A5|대표)/i;   // 서비스·회사 이름 사칭 막기(글자는 유니코드로 — 화면 문구 검사에 안 걸리게)
   var SUG = ['새싹 집주인', '똑똑한 내집러', '청약 꿈나무', '발품 탐험가', '동네 산책러', '시세 탐정', '이사 준비생', '알뜰 살림꾼', '내집 마련 꿈나무', '부동산 새내기'];
 
   function ls() { try { return root.localStorage || null; } catch (e) { return null; } }
@@ -57,7 +56,7 @@
     if (c.length > 10) return '10자 안으로 적어 주세요.';
     if (!/^[가-힣a-zA-Z0-9 ]+$/.test(c)) return '한글·영문·숫자만 쓸 수 있어요.';
     if (/^[0-9 ]+$/.test(c)) return '글자를 한 자 이상 넣어 주세요.';
-    if (BAD.test(c.replace(/\s/g, '')) || BAD.test(c)) return '다른 닉네임으로 적어 주세요.';
+    /* 대표 12/28 14:38: 닉네임은 이 휴대폰에만 저장되는 사용자 호칭 — 낱말 막기 없음(유명인·회사 이름 등 자유). 길이·글자 종류만 확인 */
     return '';
   }
   function getNick() { var n = clean(lget(NICK) || ''); return check(n) ? '' : n; }

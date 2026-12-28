@@ -816,7 +816,10 @@
       const REFON = !!o.ref || (() => { try { return /[?&]v2ref=1/.test(String(root.location && root.location.search || '')) || (root.localStorage && root.localStorage.getItem('jdj_v2ref') === '1'); } catch (e) { return false; } })();
       const RETRY_WHY = { fail: 1, timeout: 1, rounds: 1, bad: 1, empty: 1, num: 1, error: 1 }, tries = [];
       let RECALL = '', RECALLED = 0;   // 도구 없이 직전 자료로 답했다가 숫자 확인에서 문장이 빠졌을 때 한 번 더(아래)
-      const once = async tier => { used.length = 0; MEMO.clear(); Object.keys(used0).forEach(k => { delete used0[k]; });
+      /* 두 번째 시도부터는 화면의 쓰는 중 글을 지우고 '확인 중'으로(10회차 qb06-2·m05-3·m08-4·m11-3·c2-3 — 첫 시도 글이 말풍선에 남은 채 다시 묻기·재시도가 도구를 부르는 동안
+         준비 표시 없이 멈춘 것처럼 보여, 사용자·시험 모두 바로가기·단추 없는 반쪽 답을 최종 답으로 봄) */
+      let nTry = 0; const again = () => { try { if (typeof root.JDJ_ASTREAM_VIEW === 'function') root.JDJ_ASTREAM_VIEW('', { reset: 1 }); if (typeof root.JDJ_ASTAGE === 'function') root.JDJ_ASTAGE('답을 한 번 더 확인하고 있어요'); } catch (e) {} };
+      const once = async tier => { if (nTry++ > 0) again(); used.length = 0; MEMO.clear(); Object.keys(used0).forEach(k => { delete used0[k]; });
         try { return gw && gw.chat ? await gw.chat({ mode: 'v2', noTools, ctx: noTools ? '' : [FACT_RULE, RECALL, cond, tyH, ctx].filter(Boolean).join('\n'), text: t, turns, pending: null, tools: noTools ? [] : (T ? T.NAMES : []), today: E.today, hq: '', known: '', ctab: '', pre: [], tier: tier || undefined, ref: REFON || undefined }, run) : null; } catch (e) { return { ok: false, why: 'error' }; } };
       const bad = x => !x || !x.ok || !String(x.text || '').trim();
       r = await once();
@@ -862,7 +865,10 @@
            쓴 도구의 종류마다 그 종류의 한계(시세 = 호가·과거 신고 차이, 거래량 = 가격 방향 단정 불가, 세금 = 시점·주택 수·신고 전 확인, 대출 = 은행 심사)가 답에 없으면 그 줄을 붙임(종류가 둘이면 둘 다, 최대 2줄) */
         /* 한계는 '대상 + 한계 뜻'이 함께 있을 때만(독립 QA #903 8136286214 — '매물 가격은 5억 5,000만 원'·'관리비는 층에 따라 달라질 수 있어요'를 한계로 보던 것) */
         const CATL = [/((호가|매물\s*(가격|시세|보증금))[^.\n]{0,20}(다를|달라|차이가\s*(있|날))|(실거래|신고(된|가)?)[^.\n]{0,25}(과거|늦게|늦어|다를\s*수|달라질\s*수))/, /(단정(하긴|하기는|할\s*수는)?\s*어렵|단정할\s*수\s*없|가격\s*방향[^.\n]{0,15}(알\s*수\s*없|어렵))/, /((세액|세금|취득세|양도세|종부세|재산세)[^.\n]{0,25}(달라질|다를|바뀔)|신고\s*(전|하기\s*전|할\s*때)[^.\n]{0,15}확인|주택\s*수\s*(판정|에\s*따라))/, /((한도|금리|대출)[^.\n]{0,25}(심사|달라질|다를|바뀔)|은행[^.\n]{0,10}(심사|감정))/];
-        if (/\d/.test(body)) { const adds = []; LINE.forEach(([re, line], ci) => { if (adds.length < 2 && tl.some(n => re.test(n)) && !CATL[ci].test(body)) adds.push(line); }); if (adds.length) body = `${body}\n\n${adds.join(' ')}`; }
+        /* 절마다 확인(독립 QA #911 8136968543 — '매물 가격은 5억 원이고 관리비는 층에 따라 달라질 수 있어요'처럼 한 문장 안 다른 주어의 '달라질'을 그 도구의 한계로 읽던 것):
+           마침표·쉼표뿐 아니라 '…이고·…이며·…하고·…지만·…는데·그리고' 로 이어진 절을 나눠, 대상과 한계 뜻이 같은 절에 있을 때만 한계로 봄 */
+        const clauses = String(body).split(/[.!?\n]+|,\s*|(?<=(?:이고|이며|하고|지만|는데|이고요|인데))\s+|\s+(?:그리고|하지만|또한|반면)\s+/).filter(x => x && x.trim());
+        if (/\d/.test(body)) { const adds = []; LINE.forEach(([re, line], ci) => { if (adds.length < 2 && tl.some(n => re.test(n)) && !clauses.some(c => CATL[ci].test(c))) adds.push(line); }); if (adds.length) body = `${body}\n\n${adds.join(' ')}`; }
         void LIMW; void hit; }
       /* 핵심 숫자 보장(8회차 숫자 결합 10턴 — s120·s161 '적당한 가격이야?'·c0-1 '시세 어때?': 표에는 지역 대표값이 있는데 AI 글 첫 문단에 기간 가운데값·거래 수가 없음):
          가격 판단(price_check 지역 비교)·시세 질문 흐름(region_rep) 결과의 맨 위 기간 줄(거래 수·거래가 가운데값·실제 날짜)이 첫 문단에 없으면 그 줄을 한 문장으로 첫 문단 뒤에(값은 도구 표 그대로 — 지어낸 숫자 없음) */
