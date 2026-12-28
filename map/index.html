@@ -60,10 +60,10 @@
 <script src="../assets/temp-view.js?v=3"></script>
 <script src="../assets/map-engine.js?v=4"></script>
 <script src="../assets/rep-core.js"></script>
-<script src="../assets/bldmap-core.js?v=5"></script>
+<script src="../assets/bldmap-core.js?v=6"></script>
 <script src="../assets/bldmap.js?v=10"></script>
 <script src="../assets/map-bld.js?v=5"></script>
-<script src="../assets/comm-bldg.js?v=2"></script>
+<script src="../assets/comm-bldg.js?v=3"></script>
 <script src="../assets/trade-list.js?v=11"></script>
 <script src="../assets/map-stats.js?v=3"></script>
 <script src="../assets/stats-catalog.js?v=10"></script>
@@ -72,7 +72,7 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/ads.js?v=7"></script>
 <script src="../assets/devmap-view.js?v=4"></script>
-<script src="../assets/price-sheet.js?v=38"></script>
+<script src="../assets/price-sheet.js?v=39"></script>
 <script src="../assets/redev-note.js?v=1"></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
 <script src="../assets/chiprow.js?v=2"></script>
@@ -1853,7 +1853,7 @@ function regGu(r, sd, R, ind){
     const ch = [1, 3, 12].map(m => [m, (g.ix && g.ix.ms ? RC.change(g.ix.ms, m) : null) || RC.change(g.s, m)]).filter(a => a[1]);
     kv = ch.map(([m, c]) => `<span>${m === 12 ? '1년' : m + '개월'} <b>${esc(RC.sgn(c.pct))}</b></span>`).join('') + (jl ? `<span>전세 3.3㎡당 <b>${esc(RC.ppy(jl.v))}</b></span>` : '');
     const n3 = sumc((x.c || []).slice(-3));
-    if (st.tone === 'few') more = `<p class="rp-gpast">최근 3개월 거래가 ${n3}건뿐이라 중간값이 몇 건에 크게 흔들릴 수 있어요.</p>`;
+    if (st.tone === 'few') more = `<p class="rp-gpast">최근 3개월 거래가 ${n3 ? n3 + '건뿐이라' : '없어'} 중간값이 몇 건에 크게 흔들릴 수 있어요.</p>`;
   } else if (ind.id === 'jr') {
     const sr = (IX.sido.find(s => s.id === sd.id) || {}).r || {};
     h = `${nm} <em>${esc(st.main || '자료 없음')}</em>`;
@@ -2365,7 +2365,7 @@ function openBldCard(it, q){
       return `<b class="wr">${P ? `${esc(BC.periodName(P.months))} ${kb === 'g' ? '대지' : '전용'} 3.3㎡당 가운데 ${esc(BC.won(Math.round(P.v)))}` : `최근 3년 ${l.length.toLocaleString()}건`}</b><small>${P ? `㎡당 ${esc(BC.won(Math.round(um)))} · ${esc(spanT(P))} ${P.n.toLocaleString()}건 기준${k === 'g' ? '(지분 포함)' : ''}${rp.why ? ' · ' + esc(rp.why) : ''}${few ? ' — ' + few : ''}` : `최근 1년 거래가 적어 가운데값은 보여 드리지 않아요(3건부터${k === 'g' ? '' : ', 지분 거래 뺌'})`}${T ? ` · 총액 가운데 ${esc(BC.won(Math.round(T.v)))}(${esc(BC.periodName(T.months))})` : ''}${P ? ` · 최근 3년 ${l.length.toLocaleString()}건` : ''}</small>`; };
     const uses = Object.entries(it.list.reduce((a, x) => { const u = BC.useGroup(x); a[u] = (a[u] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]).map(([u, n]) => `${(BC.USES.find(x => x.id === u) || {}).t || '그 밖'} ${n.toLocaleString()}건`).join(' · ');
     const hit = q && (q.use || q.ty) ? MB.countFor(it, q) : null;
-    const um = it.um, perW = um && um.months === 12 && um.m3n != null ? ` · 최근 3개월은 거래 ${um.m3n.toLocaleString()}건뿐이라 최근 1년 값이에요` : '';
+    const um = it.um, perW = um && um.months === 12 && um.m3n != null ? ` · 최근 3개월은 ${um.m3n ? '거래 ' + um.m3n.toLocaleString() + '건뿐이라' : '거래가 없어'} 최근 1년 값이에요` : '';
     const basis = um ? `<b class="wr">${esc(um.label)} ${um.k === 'g' ? `통건물 거래 ${um.n.toLocaleString()}건 기준${um.sh ? `(지분 ${um.sh.toLocaleString()}건 포함)` : ''}` : `구분상가·사무실 일반 거래 ${um.n.toLocaleString()}건 기준`}</b><small>${esc(spanT(um))}${perW} · 3.3㎡당 값은 ${um.k === 'g' ? '대지면적(지분 거래는 산 몫의 대지면적)' : '전용면적'}으로 나눈 가운데값${BC.fewNote(um.n) ? ' · ' + BC.fewNote(um.n) : ''}</small>`
       : it.med != null ? `<b class="wr">${esc(it.medP ? BC.periodName(it.medP.months) : '')} 총액 가운데값</b><small>3.3㎡당 값을 낼 만큼 거래가 많지 않아 상가·건물 전체 ${it.medP ? `${esc(spanT(it.medP))} ${it.medP.n.toLocaleString()}건` : `${it.n.toLocaleString()}건`}의 총액 가운데값이에요</small>`
       : `<b class="wr">최근 3년 거래 ${it.n.toLocaleString()}건</b><small>최근 1년 거래가 적어 가운데값은 보여 드리지 않아요(3건부터) · 3년 건수는 흐름으로만 봐 주세요</small>`;   // 말풍선 'n건 · 전용 3.3㎡당 …' 의 건수 = 그 값에 쓴 거래 수
@@ -2676,7 +2676,7 @@ function cardTrades(d, b, then){
     /* 기간 공통 규칙(SSOT): 3개월 거래 5건부터 3개월, 아니면 최근 1년(이름 붙여) — 말풍선(map-core periodPick)과 같은 규칙. 1년에도 없으면 3개월 건수만 */
     { const r3 = P.bandRecent && P.bandRecent(u, 3, g.units || []), el = $('r3V'), sb = $('r3S');
       const r12 = r3 && r3.n < C.PERIOD_MIN && P.bandRecent ? P.bandRecent(u, 12, g.units || []) : null, rr = r3 && r3.n >= C.PERIOD_MIN ? r3 : r12 && r12.n > 0 && r12.med > 0 ? r12 : null;
-      const lab = rr === r12 ? '최근 1년' : '최근 3개월', why = rr === r12 ? ` — 최근 3개월 거래가 ${r3.n}건뿐이라 1년 값` : '';
+      const lab = rr === r12 ? '최근 1년' : '최근 3개월', why = rr === r12 ? ` — 최근 3개월 거래가 ${r3.n ? r3.n + '건뿐이라' : '없어'} 1년 값` : '';
       if (rr && rr.med > 0 && sb && $('r3B')) { $('r3B').textContent = M.won(rr.med); if ($('r3Y')) $('r3Y').textContent = rr.ppy ? C.ppyText(rr.ppy) : '';
         sb.textContent = `${lab}(${P.rangeTxt(rr.from, rr.to)} 계약) ${rr.n.toLocaleString()}건 가운데값${why}${rr.n < C.PERIOD_MIN ? ' · 거래가 적어 참고용' : ''} · 월별 시세(${atText(sb.dataset.at, rr.to)}) ${sb.dataset.mp}`; }   // 'YYYY.MM 기준' → 마지막 계약일(시세 달의 3개월 안이면, 12/26)
       else if (el && r3) el.textContent = ` · 최근 3개월(${P.rangeTxt(r3.from, r3.to)} 계약) ${r3.n.toLocaleString()}건`; }
