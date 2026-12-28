@@ -4,6 +4,20 @@
    install({ out, raw }) : out 폴더 안에 쓰는 파일과 console.log·GITHUB_STEP_SUMMARY 를 가려서 쓰고, 원문은 raw 폴더(out 밖 — 워크플로가 올리지도 복사하지도 않음)에만 둠. */
 const fs = require('fs'), path = require('path');
 const DATE = /\d{4}-\d{2}-\d{2}/g;
+/* 이번 실행에서 도구 인자·결과에 나온 번지(learn) — 이름 뒤 괄호의 '(2004)'가 연도인지 번지인지는 글만으로 알 수 없어, 도구가 번지로 준 값이면 번지로 봄 */
+const SEEN = new Set(), UNIT = '(?!\\s*(?:건|곳|층|억|만|천|원|%|년|개|월|일|명|세대|가구|위|배|분|평|호선|㎡|m²|m\\b|세|살|km|차|번째|순위))';
+const PLACE = new RegExp(`([가-힣]{1,8}\\d{0,2}(?:동|리|읍|면|가))(\\s*)(산\\s*)?\\d{1,4}(?:\\s*-\\s*\\d{1,4})?(?:\\s*번지)?(?![\\d.,]*\\d)${UNIT}`, 'g');   // '가상읍 9876 — …'·'가상동 산9876' : 땅 이름 바로 뒤 번지(뒤에 오는 말과 상관없이, 단위가 붙은 수는 빼고)
+const main = v => (String(v).match(/\d{1,4}/) || [''])[0];
+function learn(v, key, lot) {
+  const k = String(key == null ? '' : key);
+  if (Array.isArray(v)) return v.forEach(x => learn(x, k, lot));
+  if (v && typeof v === 'object') return Object.keys(v).forEach(q => learn(v[q], q, lot));
+  if (typeof v !== 'string' && typeof v !== 'number') return; const s = String(v);
+  if (/^(jibun\w*|lots?|lot_?no|bunji|bonbun|main_?no|지번|번지|본번)$/i.test(k) && main(s)) SEEN.add(main(s));
+  let m; if (/%7C|\|/i.test(s) && (m = /[?&#]d=([^&\s"'<>)]*)/i.exec(s))) { let d = m[1]; try { d = decodeURIComponent(d); } catch (e) { /* 그대로 */ } const p = d.split('|')[3]; if (p && main(p)) SEEN.add(main(p)); }
+  for (const x of s.matchAll(PLACE)) { const n = x[0].slice(x[1].length).match(/\d{1,4}/); if (n) SEEN.add(n[0]); }
+  if (lot) for (const x of s.matchAll(/\((?:산\s*)?(\d{1,4})(?:\s*-\s*\d{1,4})?(?:\s*번지)?\)/g)) SEEN.add(x[1]);
+}
 function mask(t) {
   if (typeof t !== 'string' || !t) return t;
   const keep = [];
@@ -14,8 +28,9 @@ function mask(t) {
   t = t.replace(/(?<!\d)0\d{1,2}\s*-\s*\d{3,4}\s*-\s*\d{4}(?!\d)/g, '○');                                                       // 전화번호
   t = t.replace(/(?<![\d.,A-Za-z])(산\s*)?\d{1,5}\s*-\s*\d{1,5}(?:,\d{1,3}(?!\d))*(?![\d.,]*\d)(?!\s*(건|곳|층|억|만|천|원|%|년|개|명|세대|위|배|분|평|호선|㎡|m²|세|살|km|m\b))(\s*번지)?/g, '○');   // 1126-45 · 산 12-3 · 434-2,3
   t = t.replace(/([?&#])[^\s"'<>)]*(?:%7C|\|)[^\s"'<>)]*/gi, '$1○');                                                              // 단지 링크(d=지역|동|이름|지번|평형) — 풀면 지번이 나오므로 물음표 뒤를 통째로
-  t = t.replace(/(?<=[가-힣A-Za-z0-9'’])(\s*)\((산\s*)?(\d{1,4})(\s*-\s*\d{1,4})?(\s*번지)?\)/g, (m, a, san, n, sub, bj) => (!san && !sub && !bj && +n >= 1950 && +n <= 2035 ? m : a + '(○)'));   // 이름 뒤 괄호 속 번지 '가상빌라(98)' — 연도(1950~2035)는 그대로
+  t = t.replace(/(?<=[가-힣A-Za-z0-9'’])(\s*)\((산\s*)?(\d{1,4})(\s*-\s*\d{1,4})?(\s*번지)?\)/g, (m, a, san, n, sub, bj) => (!san && !sub && !bj && +n >= 1950 && +n <= 2035 && !SEEN.has(n) ? m : a + '(○)'));   // 이름 뒤 괄호 속 번지 '가상빌라(98)' — 연도(1950~2035)는 그대로
   t = t.replace(/\d{1,5}\s*번지/g, '○번지');
+  t = t.replace(PLACE, (m, a, sp, san) => { const n = (m.slice(a.length).match(/\d{1,4}/) || [''])[0]; return san || SEEN.has(n) ? a + (sp || ' ') + '○' : m; });   // 도구가 번지로 준 값이거나 '산 N'
   t = t.replace(/([가-힣]{1,6}(?:\d가|동|가|리|로|길))\s+\d{1,5}(?![\d,.]*\d)(?=\s*[·,)\]\n|›]|\s*$|\s+[가-힣])(?!\s*(건|곳|층|호|㎡|평|년|개|명|세대|%|원|만|억|분|m|위))/g, '$1 ○');   // 흥인동 156
   t = t.replace(/\d{1,4}\s*동\s*\d{1,4}\s*호|\d{3,4}\s*호(?!선)/g, '○호');                                                      // 101동 1203호
   return t.replace(/\u0000(\d+)\u0000/g, (_, i) => keep[+i]);
@@ -30,7 +45,8 @@ function maskValue(v, key, tool) {   // tool === 'lot': 지번으로 건물을 �
     if (FIELD.test(k0) && /\d|@/.test(v)) return '○';
     if (t && /^\s*[[{]/.test(v)) { try { return JSON.stringify(maskValue(JSON.parse(v), '', t)); } catch (e) { /* 줄인 글이라 JSON 이 아니면 글로 */ } }   // 결과를 글자로 담은 칸
     if (t && !CODE.test(k0) && LOT.test(v)) return '○';
-    let s = v.replace(PNU, '○'); if (t === 'lot') s = s.replace(/\((산\s*)?\d{1,4}(\s*-\s*\d{1,4})?(\s*번지)?\)/g, '(○)');
+    let s = v.replace(PNU, '○'); if (t && /[가-힣]/.test(s)) s = s.replace(PLACE, (m, a, sp) => a + (sp || ' ') + '○');   // 도구 결과 안에서는 땅 이름 뒤 수는 모두 번지로 봄(번지 목록에 없어도)
+    if (t === 'lot') s = s.replace(/\((산\s*)?\d{1,4}(\s*-\s*\d{1,4})?(\s*번지)?\)/g, '(○)');
     return /[가-힣@]|%7C|\|/i.test(s) || (t && /(?<!\d)0\d{1,2}\s*-\s*\d{3,4}\s*-\s*\d{4}(?!\d)/.test(s)) ? (ADDR.test(k0) ? mask(s).replace(/(?<=[로길])\s*\d+(-\d+)?/g, ' ○') : mask(s)) : s; }
   if (typeof v === 'number') return FIELD.test(k0) || (v >= 1e18 && v < 1e19 * 10) ? '○' : v;
   if (Array.isArray(v)) return v.map(x => maskValue(x, FIELD.test(k0) || ADDR.test(k0) ? k0 : '', t));
@@ -63,4 +79,4 @@ function install(o) {
   fs.__piiMask = 1;
   return { out, raw };
 }
-module.exports = { mask, maskValue, maskFileText, install };
+module.exports = { learn, mask, maskValue, maskFileText, install };

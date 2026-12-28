@@ -106,7 +106,7 @@ const kst = () => new Date(Date.now() + 9 * 3600e3).toISOString();
 const RS = require('./resume.js'), PII = require('./pii-mask.js');
 const SLIM = require('./slim.js');
 /** 결과 파일·채점에 넘기는 도구 결과 — 글자 자르기 대신 JSON 모양을 지키며 줄임(engine #367 12/19: 1500자 자르기로 JSON 이 깨져 채점이 맞는 숫자를 틀렸다고 봄) */
-function resBrief(res) { return (res || []).map(x => ({ tool: x.tool, args: PII.maskValue(x.args, 'args'), r: SLIM.slim(PII.maskValue(x.r || null, 'r', x.tool === 'lot_lookup' ? 'lot' : true), 2600) })); }   // 기록·채점 AI 로 나가는 것은 여기서부터 지번·PNU·호수·연락처를 가림
+function resBrief(res) { (res || []).forEach(x => { PII.learn(x.args, 'args', x.tool === 'lot_lookup'); PII.learn(x.r, 'r', x.tool === 'lot_lookup'); }); return (res || []).map(x => ({ tool: x.tool, args: PII.maskValue(x.args, 'args'), r: SLIM.slim(PII.maskValue(x.r || null, 'r', x.tool === 'lot_lookup' ? 'lot' : true), 2600) })); }   // 기록·채점 AI 로 나가는 것은 여기서부터 지번·PNU·호수·연락처를 가림
 
 /** engine #501 상담형 예약 중복 확인 → { skip, why, of } · o.fetch 로 시험 */
 async function simDupCheck(o) {
