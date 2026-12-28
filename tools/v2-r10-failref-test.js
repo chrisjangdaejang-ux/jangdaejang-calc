@@ -50,5 +50,38 @@ const outsOf = bodies => [].concat(...bodies.map(b => (b.items || []).filter(i =
     const M2 = mk([{ calls: [['calc_card', { q: '그 건물 실제 수익률' }]] }, { final: '그 건물 값은 확인하지 못했어요.' }], c => c.tool === 'calc_card' ? { ok: false, why: 'nomatch' } : RL);
     await M2.ask('그 건물 실제 수익률 알려줘', { turns: [{ r: 'u', t: '광주광역시 북구 다가구 매매 4억 7천 이하' }, { r: 'b', t: '거래예요.' }] });
     const o2 = outsOf(M2.bodies).find(z => z.value && z.value.yield_ref); t(!o2 || /개별 건물 값은 확인하지 못했다고/.test(o2.value.msg), '특정 건물 실제 값을 물으면 지역 값으로 대신하지 않음(#902 그대로)', o2 && o2.value); }
+  /* ===== 12/28 ChatGPT 독립 QA HOLD #922 반례 8건 + 같은 계열 변형: 조건을 바꾸거나 다른 일을 시키면 직전 자료(prev_ref·표)를 다시 불러 붙이지 않음 ===== */
+  { const A = { kind: 'land', deal: 'sale', region: '서귀포시', dong: '동홍동', months: 24, jimok: '대' };
+    const Q1 = '제주 서귀포시 동홍동 토지 매매 최근 2년 실거래';
+    const runCase = async (q2, call2) => { const ids = []; const res = c => { if (runCase.n2) ids.push(c.id); return c.tool === 'area_trades' && JSON.stringify(c.args) === JSON.stringify(A) && (!runCase.n2 || c.id === 'v2prev') ? LAND : { ok: false, why: 'nomatch' }; };
+      runCase.n2 = 0; const M = mk([{ calls: [['area_trades', A]] }, { final: '동홍동 토지 최근 2년 11건, 3.3㎡당 372만 원이에요.' }, { calls: [call2] }, { final: '확인할 수 없어요.' }], res);
+      const x1 = await M.ask(Q1); runCase.n2 = 1; const n0 = M.seen.length;
+      const x2 = await M.ask(q2, { turns: [{ r: 'u', t: Q1 }, { r: 'b', t: x1.hy.t }] });
+      const re = ids.filter(i => i === 'v2prev').length; void n0;
+      return { re, prev: outsOf(M.bodies).some(z => z.value && z.value.prev_ref), tt: !!(x2.hy && Array.isArray(x2.hy.tradeTables) && x2.hy.tradeTables.some(tb => /동홍동/.test(tb.cap || ''))), hy: x2.hy }; };
+    const CASES = [
+      ['서귀포시 말고 광주 북구 용봉동 토지 면적당 가격 알려줘', ['area_trades', { kind: 'land', deal: 'sale', region: '광주광역시 북구', dong: '용봉동' }]],
+      ['동홍동 말고 대정읍 토지 최근 2년 시세', ['area_trades', { kind: 'land', deal: 'sale', region: '서귀포시', dong: '대정읍', months: 24 }]],
+      ['동홍동 토지 최근 1개월만 다시 보여줘', ['area_trades', { kind: 'land', deal: 'sale', region: '서귀포시', dong: '동홍동', months: 1 }]],
+      ['이제 동홍동 아파트 매매 시세만 알려줘', ['area_trades', { kind: 'apt', deal: 'sale', region: '서귀포시', dong: '동홍동' }]],
+      ['동홍동 토지 매매가 말고 임대 거래만 확인해', ['area_trades', { kind: 'land', deal: 'rent', region: '서귀포시', dong: '동홍동' }]],
+      ['제주 말고 대구 달서구 토지 3억이면 몇 평인지 계산해', ['calc_card', { q: '대구 토지 3억 면적' }]],
+      ['기존 지역 말고 서울 강남구 5억으로 살 수 있는 토지 면적', ['budget_search', { region: '서울 강남구', max: 50000, kind: 'land', deal: 'sale' }]],
+      ['동일한 동홍동 거래 자료 다시 조회해줘', ['area_trades', { kind: 'land', deal: 'sale', region: '서귀포시', dong: '동홍동', jimok: '대' }]],
+      /* 같은 계열 변형(계산 카드 실패 + 조건 바뀜 — 바꾸는 말 없이 지역·기간·종류·거래만 바꿈) */
+      ['대구 달서구 토지 3억이면 몇 평이야?', ['calc_card', { q: '대구 달서구 토지 3억 면적' }]],
+      ['최근 1년 기준으로 면적당 가격 계산해 줘', ['calc_card', { q: '면적당 가격 1년' }]],
+      ['아파트라면 3억으로 몇 평 살 수 있어?', ['calc_card', { q: '아파트 3억 면적' }]],
+      ['임대로 하면 면적당 얼마야?', ['calc_card', { q: '임대 면적당' }]],
+      ['다른 동네로 3억이면 몇 평이야?', ['calc_card', { q: '3억 면적' }]],
+      ['광주 북구 기준으로 면적당 가격 계산해 줘', ['calc_card', { q: '광주 북구 면적당' }]],
+      ['서울 강남구 토지 최근 2년 3억이면 몇 평?', ['calc_card', { q: '강남구 3억 면적' }]],
+      ['동홍동 토지 시세 다시', ['area_trades', A]]];
+    for (const [q2, c2] of CASES) { const o = await runCase(q2, c2); t(o.re === 0 && !o.prev && !o.tt, `조건 바뀜·다른 일·같은 도구 실패 → 직전 자료 다시 부르지·붙이지 않음: ${q2}`, { re: o.re, prev: o.prev, tt: o.tt }); }
+    /* 같은 조건 이어 묻기는 그대로 다시 불러 붙임(원래 고친 것 유지) */
+    for (const q2 of ['면적당 가격, 면적 없으면 계산 안 해', '동홍동 토지 3억이면 몇 평이야?', '최근 2년 기준으로 3.3㎡당 가격 계산해 줘', '그 자료로 3억이면 몇 평인지 계산해 줘']) {
+      const o = await runCase(q2, ['calc_card', { q: '3억 면적' }]); t(o.re === 1 && o.prev && o.tt, `같은 조건 이어 묻기 → 직전 자료 다시 불러 붙임: ${q2}`, { re: o.re, prev: o.prev, tt: o.tt }); }
+    /* 상관없는 질문(세금)에는 다시 부르지 않음 */
+    { const o = await runCase('양도소득세는 얼마나 나와?', ['cgt_tax', { price: 30000 }]); t(o.re === 0 && !o.prev, '무관한 세금 질문 → 다시 부르지 않음', o); } }
   console.log(`v2-r10-failref: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();

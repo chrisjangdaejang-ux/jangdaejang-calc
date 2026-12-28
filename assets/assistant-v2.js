@@ -218,6 +218,30 @@
       if (AS && AS.chartsOf) { const ch = AS.chartsOf(results); if (ch && ch.length) msg.hy.charts = ch; }
     }
     let last = null, talkRegion = '', PREV = [];   // PREV: 직전 답(또는 그 전 답)이 쓴 자료 도구 호출(도구·인자 — 화면 안에서만, 도구 실패 때 같은 자료를 다시 불러 붙임)
+    /* 직전 자료 다시 불러 붙이기는 '같은 조건의 이어 묻기'에서만(12/28 ChatGPT HOLD #922 — '서귀포시 말고 광주 북구'·'최근 1개월만'·'아파트만'·'임대만'·
+       '대구 달서구 3억이면 몇 평'·'강남구 5억 토지 면적'·'같은 자료 다시 조회'에도 동홍동 토지 2년 표를 붙이던 것):
+       ① 실패한 도구가 계산 카드(calc_card — 직전 자료로 계산하는 것)일 때만. 자료 도구(찾기·시세·거래)가 실패하면 그 실패가 답(같은 도구 재호출·조건 바꾼 새 찾기는 다시 불러 덮지 않음)
+       ② 이번 말·계산 인자에 조건 바꾸기(말고·빼고·대신·이제·다른 지역·바꿔)가 없고
+       ③ 이번 말·계산 인자에 나온 지역·동·종류·거래(매매/임대)·기간이 직전 자료 조건과 모두 같을 때(말하지 않은 조건은 직전 그대로로 봄) */
+    const PREV_SW = /(말고|말구|빼고|제외|대신|아니고|아니라|아닌\s|바꿔|바꾸|바꿀|이제|다른\s*(지역|동네|동|곳|종류|조건|기간)|기존\s*(지역|조건)|새로|처음부터)/;
+    const PLACE_STOP = /^(다시|도시|표시|무시|수시|혹시|동시|당시|이동|행동|자동|공동|활동|변동|운동|연구|요구|친구|도구|출구|입구|반면|측면|전면|이면|정면|화면|방면|가구|지구|하면|사면|보면|되면|이면|한면|평면|단면|일시|즉시|역시|모시|평시|상시|임시|전시|개시|대면|외면|주면|살면|팔면|있으면|없으면|하구|수구|구구)$/;
+    const placesIn = x => { const out = []; const s0 = String(x || '');
+      (s0.match(/(서울|부산|대구|인천|광주|대전|울산|세종|제주|경기|강원|충북|충남|전북|전남|경북|경남|충청|전라|경상)/g) || []).forEach(w => out.push(w));
+      (s0.match(/[가-힣]{1,6}(?:시|군|구|동|읍|면|리)(?=$|[\s,.?!·]|(?:은|는|이|가|을|를|에|의|도|만|에서|으로|로)(?=$|[\s,.?!]))/g) || []).forEach(w => { if (PLACE_STOP.test(w) || w.length < 2) return; if (/면$/.test(w) && (w.length < 3 || /(이|하|으|라|다|되|보|가|오|주|사|팔|있|없|싶|려|러|억|만|평|원|년|면)면$/.test(w))) return; if (/리$/.test(w) && (w.length < 3 || /(거|관|처|수|요|무|원|논|정|유|불|편|권|머|소|자|우|다|무)리$/.test(w))) return; if (/시$/.test(w) && /(다|혹|역|즉|잠|일|동|당|표|무|수|개|전|임|상|평)시$/.test(w)) return; out.push(w); });
+      return out; };
+    const monthsIn = x => { const m = /(?:최근\s*)?(\d+|한|두|세|네|다섯|여섯|일|이|삼|반)\s*(개월|달|년)/.exec(String(x || '')); if (!m) return 0;
+      const N = { 한: 1, 일: 1, 두: 2, 이: 2, 세: 3, 삼: 3, 네: 4, 다섯: 5, 여섯: 6, 반: 0.5 }, n = /^\d+$/.test(m[1]) ? +m[1] : (N[m[1]] || 0); return Math.round(m[2] === '년' ? n * 12 : n); };
+    function prevSame(p0, name, args, t) {
+      if (!p0 || !p0.args || name !== 'calc_card' || p0.tool === name) return false;
+      const said = `${String(t || '')} ${String((args && (args.q || args.expr || args.text)) || '')}`, pa = p0.args, pj = JSON.stringify(pa);
+      if (PREV_SW.test(said)) return false;
+      const pl = placesIn(said); if (pl.some(w => pj.indexOf(w) < 0 && !(pa.region && String(pa.region).indexOf(w.replace(/(시|군|구)$/, '')) >= 0 && w.length > 2))) return false;
+      const ks = typesIn(said, said), pk = K2T[String(pa.kind || '')] || (p0.tool === 'region_rank' ? 'apt' : '');
+      if (ks.length && (!pk || ks.some(k => k !== pk))) return false;
+      const pd = String(pa.deal || 'sale'), dr = /(임대|전세|월세|전월세|렌트)/.test(said), ds = /(매매|매수|살\s*때|사고)/.test(said);
+      if ((dr && pd === 'sale') || (ds && pd !== 'sale')) return false;
+      const mo = monthsIn(said), pm = +pa.months || (pa.years ? +pa.years * 12 : 0); if (mo && mo !== pm) return false;
+      return true; }
     const PREV_T = /^(area_trades|region_lease|nonres_rank|region_rank|budget_search|recent_trades|market_lookup|comm_price|trade_volume|building_price|price_check)$/;
     /* 이 대화에서 찾은 후보(단지 이름 → 도구 값) — 세금·비용 도구의 가격·면적·전세는 이 값으로(7차 운영 V-G1#3: 엑스포 매매 5억 3,600만 원 대신 예산 6억을 넣어 계산).
        화면 안에만(저장·전송 안 함 — 다음 턴 자료에는 이름·가격·면적·전세 대표값 요약만) */
@@ -691,7 +715,7 @@
         if (r && !r.ok && r.why === 'use_tool' && ctx) { const ro = reorder(t, ctx); if (ro) r = Object.assign({}, r, { value: Object.assign({}, r.value || {}, ro) }); }
         /* 도구 실패 뒤 답 피하기(10회차 qb05-5·qb17-3 — 계산 카드 nomatch 뒤 '계산할 수 없어요'만): 직전 답 자료(ctx)의 숫자는 이번 턴 숫자 확인을 통과하지 못해 문장이 빠지므로,
            직전 답이 쓴 자료 도구(같은 인자)를 화면이 이번 턴에 다시 불러 그 값(prev_ref)을 붙이고 결과에도 남김(표·바로가기·한계 줄) — AI 호출 아님, 한 턴 한 번 */
-        if (r && !r.ok && /^(nomatch|nodata|notfound|fail|error|empty|timeout|args)$/.test(String(r.why || '')) && ctx && PREV.length && !(r.value && r.value.yield_ref) && !reorder(t, ctx) && !used.some(u => u.auto === 'prev') && !PREV.some(p0 => p0.tool === name && stable(p0.args) === stable(args))) {
+        if (r && !r.ok && /^(nomatch|nodata|notfound|fail|error|empty|timeout|args)$/.test(String(r.why || '')) && ctx && PREV.length && !(r.value && r.value.yield_ref) && !reorder(t, ctx) && !used.some(u => u.auto === 'prev') && prevSame(PREV[0], name, args, t)) {
           const p0 = PREV[0]; let y = null; try { y = await T.run({ id: 'v2prev', tool: p0.tool, args: p0.args }, EV); } catch (e) { y = null; }
           if (y && y.ok && y.value) { used.push({ tool: p0.tool, args: p0.args, r: y, auto: 'prev' });
             const v0 = y.value, rows = Array.isArray(v0.rows) ? v0.rows.slice(0, 8) : undefined;
