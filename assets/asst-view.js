@@ -258,7 +258,9 @@
     let code = ''; for (const x of R) { const a = x.args || {}; if (/^\d{5}$/.test(String(a.code || ''))) code = String(a.code); else if (typeof a.region === 'string' && a.region && E.G && E.G.extract) { const e = E.G.extract(a.region, { sgg: sg, sido: E.sidoList || [] }); if (e && e.region && e.region.code) code = String(e.region.code); } }
     if (!code && dj && /^\d{5}$/.test(String(dj.code || ''))) code = String(dj.code);
     if (!code && t && E.G && E.G.extract) { const e = E.G.extract(String(t), { sgg: sg, sido: E.sidoList || [] }); if (e && e.region && e.region.code) code = String(e.region.code); }
-    const kindArg = (R.map(x => (x.args || {}).kind).filter(Boolean).pop()) || (/오피스텔/.test(t) ? 'offi' : /(빌라|다세대|연립)/.test(t) ? 'villa' : /(단독\s*주택|다가구|단독)/.test(t) ? 'house' : /(상가|건물|빌딩|공장|창고)/.test(t) ? 'comm' : /(토지|땅)/.test(t) ? 'land' : 'apt');
+    /* 종류 근거는 이어 묻기 단추와 같은 한 곳(asst-style activeKind) — 모르면 전월세 바로가기를 만들지 않음(아파트 기본값 금지) */
+    const ASK = root.JDJ_ASTYLE || (typeof require === 'function' ? (() => { try { return require('./asst-style.js'); } catch (e) { return null; } })() : null), K = ASK && ASK.activeKind ? ASK.activeKind(t, R, E.ctxAll) : '';
+    const kindArg = K || (R.map(x => (x.args || {}).kind).filter(Boolean).pop()) || (/오피스텔/.test(t) ? 'offi' : /(빌라|다세대|연립)/.test(t) ? 'villa' : /(단독\s*주택|다가구|단독)/.test(t) ? 'house' : /(상가|건물|빌딩|공장|창고)/.test(t) ? 'comm' : /(토지|땅)/.test(t) ? 'land' : 'apt');
     const area = R.map(x => +((x.args || {}).area) || 0).filter(v => v > 0).pop() || 0;
     /* 주제가 이번 말·도구로 안 잡히면(기본 '시세') 앞 사용자 말(E.ctxU — 최근 2개)로 다시(4회차 바로가기 47턴: '그럼 5억 정도면 어디를 볼 수 있어?'(앞 말 '전세는?')에 전월세 바로가기 없음) */
     const has = R0 => (R0 || []).some(x => x && x.r && x.r.ok && /^(recent_trades|area_trades|market_lookup|region_rank|price_trend|danji_compare)$/.test(x.tool));   // 이번 턴이 시세 도구를 썼으면 시세 그대로
@@ -268,7 +270,7 @@
     const has0 = re => R.some(x => re.test(x.tool));
     const danjiH = dj && AT && AT.danjiHref ? AT.danjiHref(dj, area ? String(area) : '') : '';
     /* 전월세 화면(jeonse/)이 받는 종류만: 아파트 a·주택(단독·다가구) d·오피스텔 o·빌라 v — 상가·빌딩·토지·공장은 전월세 화면이 없어 링크를 내지 않음(12/28 ChatGPT HOLD #926 DQ7 — 다가구·오피스텔 별칭·상가가 아파트 k=a 로 가던 것) */
-    const JK = ({ apt: 'a', rent: 'a', jeonse: 'a', arent: 'a', offi: 'o', off: 'o', orent: 'o', villa: 'v', vrent: 'v', house: 'd', house_rent: 'd', hrent: 'd', dagagu: 'd', dandok: 'd' })[kindArg] || '', jeonseH = JK ? 'jeonse/?' + ['k=' + JK, code ? 'g=' + code : ''].filter(Boolean).join('&') : '';
+    const JK = ({ apt: 'a', offi: 'o', villa: 'v', house: 'd' })[K] || '', jeonseH = JK ? 'jeonse/?' + ['k=' + JK, code ? 'g=' + code : ''].filter(Boolean).join('&') : '';
     const KD = { offi: 'o', off: 'o', villa: 'v', house: 'd', house_rent: 'd', shop: 'bld', building: 'bld', comm: 'bld', factory: 'bld', land: 'land' }, kd = KD[kindArg] || '';
     const mapH = kd ? 'map/?kd=' + kd : code ? 'map/?hq=' + encodeURIComponent(JSON.stringify({ d: [], g: [code], t: ['apt'], l: [], b: null, r: null, w: null, p: null, a: null, y: null, x: 0, f: { any: [], all: [] } })) : 'map/';   // 지도 종류 kd(assets/map-kinds.js) · 아파트는 지역 조건(hq)
     const ck = CK_T[kindArg] || 'apt', checkH = 'check/?' + ['t=' + ck, code ? 'g=' + code : '', dj && dj.dong ? 'dn=' + encodeURIComponent(dj.dong) : ''].filter(Boolean).join('&');

@@ -909,28 +909,14 @@
           if (i0 >= 0 && hd && !CRIT.test(body)) paras[i0] = `${paras[i0].replace(/\s+$/, '')} ${crit}`;
           /* 1위 심층 한 문장 보장(10회차 DQ3 '상위 후보 심층 설명 없음' l002·l102·l152·l043 — '1위 자세히' 소제목 아래 연식·면적만, 금액·단가가 없음):
              '1위·첫 번째·가장·특히' 뒤 400자 안에 숫자 2개 이상이 없으면 1위 줄(도구 값 그대로)로 '특히 1위 …' 한 문장을 첫 문단 끝에 */
-          { const DEEP = /눈에\s*띄|1\s*위|첫\s*번째|가장\s*(먼저|눈여겨|추천|유리|싼|저렴|넓|가까)|우선\s*(검토|추천|볼)|눈여겨|상위|대표적으로|특히/g, NUM = /\d[\d,.]*\s*(억|만|원|%|㎡|평|년|분|m)/g, B1 = paras.join('\n\n');
-            /* 12/28 ChatGPT HOLD #926: 연식·면적 숫자 2개만 있어도 '심층'으로 쳐 정렬 기준 값(가격·단가)이 빠진 채 끝나던 것 →
-               순위 기준(표 제목·정렬 이름)에 맞는 1위 줄의 그 값(예: 3.3㎡당 가격 순이면 '3,020만')이 1위 설명 근처에 있어야 심층으로 봄. 다른 숫자는 인정하지 않음 */
-            const ps = Array.isArray(v.rows) && v.rows.length ? String(v.rows[0]).replace(/^\s*\d+\.\s*/, '').replace(/\s*—\s*(현황|확인할 점):[^\n]*$/, '').split(/\s+—\s+/).map(x => x.trim()).filter(Boolean) : [];
-            const basis = `${v.sort_basis || ''} ${v.head || ''} ${(lr.r.tbl && lr.r.tbl.sort_basis) || ''}`;
-            const mk = /(3\.3\s*㎡\s*당|평당|단가|㎡당)/.test(basis) ? 'per' : /(수익률|전세가율|%)/.test(basis) ? 'pct' : /(면적|넓은|좁은|큰\s*순|작은\s*순)/.test(basis) ? 'area' : /(연식|준공|신축|오래된)/.test(basis) ? 'year' : /(거래\s*(수|량|건수)|많은\s*순)/.test(basis) ? 'vol' : /(가격|금액|거래가|낮은|높은|싼|비싼|저렴)/.test(basis) ? 'price' : '';
-            const MRX = { per: /(3\.3\s*㎡\s*당|평당|㎡당)\s*\d[\d,.]*\s*(억|만)[\d,.\s]*(만\s*)?원?/, pct: /\d[\d.]*\s*%/, area: /\d[\d,.]*\s*(㎡|평)(?!\s*당)/, year: /\d{4}\s*년\s*(준공|사용승인|입주)|(준공|사용승인)\s*\d{4}/, vol: /\d[\d,]*\s*건/, price: /\d[\d,]*\s*억(\s*[\d,]+\s*만)?\s*원?|\d[\d,]*\s*만\s*원(?![^()]*당)/ };
-            const pieceOf = k => k ? ps.slice(1).map(x => { const m = MRX[k].exec(x); return m ? m[0] : ''; }).filter(Boolean)[0] || '' : '';
-            const mPiece = pieceOf(mk), keyOf = pc => pc ? (pc.match(/\d[\d,.]*/g) || []).filter(n => n.replace(/[,.]/g, '').length >= 2 || /억/.test(pc)).slice(0, 2) : [];
-            /* 가격 기준(총액·단가)은 그 후보의 실제 가격이나 단가 중 하나면 됨 — 다른 지표는 그 값 */
-            const keys = (mk === 'per' || mk === 'price' ? [keyOf(pieceOf('per')), keyOf(pieceOf('price'))] : [keyOf(mPiece)]).filter(k => k.length);
-            const sq = x => String(x).replace(/\s+/g, '');
-            const deep = [...B1.matchAll(DEEP)].some(m => { const w = sq(B1.slice(m.index, m.index + 400));
-              if (keys.length) return keys.some(k => k.every(n => w.indexOf(sq(n)) >= 0));   // 순위 기준 값(1위 줄 그대로)이 있어야
-              return (B1.slice(m.index, m.index + 400).match(NUM) || []).length >= 2; });
-            if (!deep && i0 >= 0) { let sen = '';
-              /* 순위 도구(nonres_rank·region_rank — 사용자가 정한·밝힌 정렬 기준의 1위)만 — 후보 추천 목록(budget_search)은 화면이 후보를 골라 말하지 않음(독립 QA #904 8135681693) */
-              if (/^(nonres_rank|region_rank)$/.test(lr.tool) && ps.length) {
-                const nm = SAFE0(ps[0] || ''), withN = ps.slice(1).filter(x => (x.match(NUM) || []).length);
-                let rest2 = withN.slice(0, 3); if (mPiece) { const mp = withN.find(x => x.indexOf(mPiece) >= 0); if (mp && rest2.indexOf(mp) < 0) rest2 = [mp].concat(rest2.slice(0, 2)); }
-                if (nm && rest2.length && (rest2.join(' ').match(NUM) || []).length >= 2 && (!mPiece || rest2.some(x => x.indexOf(mPiece) >= 0))) sen = `특히 1위(${nm})는 ${rest2.map(SAFE0).join(' · ')}이에요.`; }
-              if (sen) paras[i0] = `${paras[i0].replace(/\s+$/, '')} ${sen}`; } }
+          { const AS5 = root.JDJ_ASTYLE || (typeof require === 'function' ? (() => { try { return require('./asst-style.js'); } catch (e) { return null; } })() : null), NUM = /\d[\d,.]*\s*(억|만|원|%|㎡|평|년|분|m)/g;
+            /* 판정은 asst-style rankDeep 한 곳: 1위 후보를 말한 같은 문장에 1위 줄의 순위 기준 값(단위 포함 정확한 수치)이 있을 때만 이미 설명한 것 */
+            const D3 = AS5 && AS5.rankDeep && Array.isArray(v.rows) ? AS5.rankDeep(paras.join('\n\n'), v.rows, `${v.sort_basis || ''} ${v.head || ''} ${(lr.r.tbl && lr.r.tbl.sort_basis) || ''}`) : null;
+            /* 순위 도구(nonres_rank·region_rank — 사용자가 정한·밝힌 정렬 기준의 1위)만 — 후보 추천 목록(budget_search)은 화면이 후보를 골라 말하지 않음(독립 QA #904 8135681693) */
+            if (D3 && D3.need && i0 >= 0 && /^(nonres_rank|region_rank)$/.test(lr.tool)) {
+              const ps = String(v.rows[0]).replace(/^\s*\d+\.\s*/, '').replace(/\s*—\s*(현황|확인할 점):[^\n]*$/, '').split(/\s+—\s+/).map(x => x.trim()).filter(Boolean), nm = SAFE0(ps[0] || ''), withN = ps.slice(1).filter(x => (x.match(NUM) || []).length);
+              let rest2 = withN.slice(0, 3); const mp = D3.piece && withN.find(x => x === D3.piece.trim()); if (mp && rest2.indexOf(mp) < 0) rest2 = [mp].concat(rest2.slice(0, 2));
+              if (nm && rest2.length && (rest2.join(' ').match(NUM) || []).length >= 2 && (!D3.piece || mp)) paras[i0] = `${paras[i0].replace(/\s+$/, '')} 특히 1위(${nm})는 ${rest2.map(SAFE0).join(' · ')}이에요.`; } }
           /* 목적별 정리(독립 QA #904 8135217854 반례 4건 반영):
              · 갈래 수는 문장마다 센 실제 갈래(소제목만 있고 1갈래면 그 소제목 아래에 빠진 갈래만 보탬)
              · 추천 후보는 질문이 묻는 지표와 같은 값일 때만 — 갭·자기자금은 도구 gap_rank 최소, 보증금은 보증금 최저, 월세는 월세 최저, 그 밖은 금액 최저. 맞는 값이 없으면 후보 없이 확인 방법만
@@ -994,7 +980,7 @@
           if (supBad.length) { let tx = String(msg.hy.t || ''); supBad.forEach(b => { tx = tx.replace(b.s, ''); }); msg.hy.t = tx.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim(); }
           ppSus = AS.ppCheck ? AS.ppCheck(msg.hy.t) : []; } catch (e) {} } }   // v1 에만 있던 답 다듬기(참고 칸·단지 비교 표·매도가별 양도세 표·필지 질문·근처 단지 링크)
       /* 답 끝 바로가기(대표 12/26 — 모든 답에 주제 맞는 화면 단추, 지역·단지·면적을 주소에): 도구가 준 링크 뒤에 같은 주제 화면 */
-      { const V = AVW(), sc = V && V.shortcuts ? V.shortcuts(results, t, Object.assign({}, E, { ctxU: uAll.slice(-2).join(' '), ctxAll: uAll.join(' ') })) : []; const L0 = Array.isArray(msg.hy.links) ? msg.hy.links : [];
+      { const V = AVW(), sc = V && V.shortcuts ? V.shortcuts(results, t, Object.assign({}, E, { ctxU: uAll.slice(-2).join('\n'), ctxAll: uAll.join('\n') })) : []; const L0 = Array.isArray(msg.hy.links) ? msg.hy.links : [];
         msg.hy.links = L0.concat(sc.filter(l => !L0.some(y => String(y.href).split('#')[0] === String(l.href).split('#')[0]))).slice(0, 6); }
       /* '이렇게 이해했어요' 조건 줄 + [조건 직접 입력해서 찾기](대표 12/16 21:29 · 12/26 09:38 '조건마다 누르면 고칠 수 있게' — v1 에만 있던 것을 공용 asst-view condOf 로): 사용자 말에 있는 값만 */
       { const V = AVW(); if (V && V.condOf && V.saidArgs) { try { const texts = [t].concat(uAll.slice(-6).reverse()), used = (results || []).filter(x => x && x.tool && x.r && x.r.ok).map(x => ({ tool: x.tool, args: V.saidArgs(x.tool, x.args || {}, texts) }));
@@ -1020,7 +1006,7 @@
       /* 이어 묻기·바로가기 단추 합쳐 최대 5개(12/28 새 판정 기준 — 10회차 35턴이 단추 6~7개로 즉시 실패): ① 결론 종류와 안 맞는 단추(예: 오피스텔 답에 '토지 가격')는 뺌
          ② 서류 올리기(^attach) → 이어 묻기 최대 3개 → 바로가기 순으로 5개까지(바로가기가 적으면 이어 묻기를 더) */
       { const L = Array.isArray(msg.hy.links) ? msg.hy.links : [], Q = Array.isArray(msg.hy.quick) ? msg.hy.quick : [];
-        const kr = (results || []).filter(x => x && x.r && x.r.ok && x.args && K2T[String(x.args.kind || '')]).pop(), ak = kr ? K2T[String(kr.args.kind)] : ((typesIn(t, t) || [])[0] || '');
+        const AS6 = root.JDJ_ASTYLE || (typeof require === 'function' ? (() => { try { return require('./asst-style.js'); } catch (e) { return null; } })() : null), ak = AS6 && AS6.activeKind ? K2T[AS6.activeKind(t, results, uAll.join('\n'))] || '' : '';   // 종류 근거는 단추를 만들 때와 같은 한 곳
         const OKT = { bldg: ['bldg', 'comm', 'land'], comm: ['comm', 'bldg'], land: ['land'], apt: ['apt'], offi: ['offi'], villa: ['villa'], house: ['house', 'land'], factory: ['factory', 'land', 'bldg'] }[ak] || null;
         const fit = lab => { if (!OKT) return true; const ks = TYPE_W.filter(([re]) => new RegExp(re.source).test(String(lab || ''))).map(([, k]) => k); return !ks.length || ks.some(k => OKT.indexOf(k) >= 0); };
         const Lf = L.filter(l => fit(l && l.t)), Qf = Q.filter(q => q && (q[0] === '^attach' || fit(q[1])));

@@ -206,26 +206,62 @@
     tax: [['다른 경우(보유 기간·집 수)로도 계산해 줘', '다른 경우'], ['절세 방법도 알려 줘', '절세 방법']],
     loan: [['월 상환액도 계산해 줘', '월 상환액'], ['금리가 오르면 어떻게 돼?', '금리 오르면']],
     cy: [['가점 높여 볼 방법 알려 줘', '가점 올리기'], ['가까운 청약 공고도 보여 줘', '청약 공고']],
+    any: [['이 지역 최근 거래도 보여 줘', '최근 거래'], ['주변 지역과 비교해 줘', '주변 비교'], ['다른 조건으로도 봐 줘', '다른 조건']],   // 종류를 모를 때 — 어느 종류로도 단정하지 않는 중립 문구
     sise: [['최근 거래 흐름도 알려 줘', '가격 흐름'], ['주변 다른 동과 비교해 줘', '주변 비교'], ['전세 시세도 알려 줘', '전세 시세']]
   };
   const KIND_OF = { building: 'building', shop: 'shop', comm: 'shop', factory: 'factory', land: 'land', offi: 'offi', off: 'offi', villa: 'villa', house: 'house', house_rent: 'house', dandok: 'house', dagagu: 'house', apt: 'apt' };
-  /** 이 턴의 부동산 종류 — 도구 kind 먼저, 없으면 질문 말 */
-  function kindOfTurn(q, results) {
-    const r = (results || []).filter(x => x && x.r && x.r.ok && x.args && KIND_OF[String(x.args.kind || '')]).pop(); if (r) return KIND_OF[String(r.args.kind)];
-    if ((results || []).some(x => x && x.r && x.r.ok && /^(region_rank|danji_compare|price_trend|recent_trades)$/.test(x.tool))) return 'apt';
-    const s = String(q || '');
-    return /(꼬마\s*빌딩|빌딩|통\s*건물)/.test(s) ? 'building' : /(공장|창고)/.test(s) ? 'factory' : /(상가|점포)/.test(s) ? 'shop' : /(토지|땅|임야|농지|지목)/.test(s) ? 'land' : /오피스텔/.test(s) ? 'offi' : /(빌라|다세대|연립)/.test(s) ? 'villa' : /(단독|다가구)/.test(s) ? 'house' : /아파트|단지/.test(s) ? 'apt' : '';
-  }
-  /* 앞 사용자 말의 종류(12/28 ChatGPT HOLD #926 DQ6 — 고정 우선순위(빌딩>공장>상가>토지…)로 '제주 토지 → 서울 오피스텔' 대화에 토지 단추가 붙던 것):
-     가장 최근 말부터 거슬러 종류가 나온 첫 말 — 그 말에 종류가 둘 이상이면 '말고·대신·아니고·보다는'처럼 바꾸는 말일 때만 마지막에 말한 종류, 아니면 모호하니 ''(일반 단추) */
-  const KIND_RX = [['building', /(꼬마\s*빌딩|빌딩|통\s*건물)/g], ['factory', /(공장|창고)/g], ['shop', /(상가|점포)/g], ['land', /(토지|땅|임야|농지|지목)/g], ['offi', /오피스텔/g], ['villa', /(빌라|다세대|연립)/g], ['house', /(단독\s*주택|단독|다가구)/g], ['apt', /(아파트|단지)/g]];
+  /* 이 답의 부동산 종류 — 단추·바로가기가 함께 쓰는 근거 한 곳(ChatGPT HOLD #926 12/28 18:29 — 종류를 몰라 아파트로 두거나, '아파트는 관심 없어'·'빌라는 안 볼래'의 종류로 단추를 만들던 것):
+     ① 이번에 성공한 도구가 실제로 본 종류 ② AI 가 도구에 적어 보낸 종류 ③ 둘 다 없으면 가장 최근에 종류를 말한 사용자 말 — 한 종류만 또렷이 말했을 때만.
+     ①·②가 이번 말의 종류와 다르거나 부정·둘 이상이면 '' (단추를 만들지 않거나 중립 문구) */
+  const KIND_RX = [['building', /(꼬마\s*빌딩|빌딩|통\s*건물)/g], ['factory', /(공장|창고)/g], ['shop', /(상가|점포)/g], ['land', /(토지|땅|임야|농지|지목)/g], ['offi', /오피스텔/g], ['villa', /(빌라|다세대|연립)/g], ['house', /(단독\s*주택|단독|다가구)/g], ['apt', /아파트/g]];   // '단지'는 오피스텔 단지·공장 단지에도 쓰여 종류로 보지 않음
   function kindsAt(s) { const out = []; for (const [k, rx] of KIND_RX) { rx.lastIndex = 0; let m; while ((m = rx.exec(s))) out.push([m.index, k]); } return out.sort((a, b) => a[0] - b[0]); }
+  const uniqK = a => [...new Set(a.map(x => x[1]))], NEGW = /(없|않|싫|제외|빼|아니|말고|말구|그만|됐|(^|\s)(안|못)\s)/;
+  /** 말 한 줄 → { any 종류 낱말이 있음, k 또렷한 한 종류(아니면 '') } */
+  function kindSaid(line) {
+    const s = String(line || ''), ks = kindsAt(s); if (!ks.length) return { any: false, k: '' };
+    const c = /(말고|말구|대신|아니고|아니라|보다는|빼고)/.exec(s);
+    if (c) { const A = uniqK(kindsAt(s.slice(0, c.index))), rest = s.slice(c.index + c[0].length), B = uniqK(kindsAt(rest)); return { any: true, k: A.length === 1 && B.length === 1 && !NEGW.test(rest) ? B[0] : '' }; }   // 'A 말고 B' → B
+    if (NEGW.test(s)) return { any: true, k: '' };
+    const u = uniqK(ks); if (u.length === 2 && /(로|으로)\s*(바꿔|바꾸|변경)/.test(s)) return { any: true, k: ks[ks.length - 1][1] };
+    return { any: true, k: u.length === 1 ? u[0] : '' }; }
   function kindOfCtx(ctx) {
     const L = (Array.isArray(ctx) ? ctx : String(ctx || '').split(/\n+/)).map(x => String(x || '').trim()).filter(Boolean);
-    for (let i = L.length - 1; i >= 0; i--) { const ks = kindsAt(L[i]); if (!ks.length) continue; const u = [...new Set(ks.map(x => x[1]))];
-      if (u.length === 1) return u[0];
-      return /(말고|대신|아니고|보다는|보다\s*는|바꿔|로\s*바꾸)/.test(L[i]) ? ks[ks.length - 1][1] : ''; }
+    for (let i = L.length - 1; i >= 0; i--) { const r = kindSaid(L[i]); if (r.any) return r.k; }
     return ''; }
+  const APT_TOOL = /^(region_rank|danji_compare|price_trend|recent_trades)$/;
+  function activeKind(q, results, ctx) {
+    const R = (results || []).filter(x => x && x.tool), ofTool = x => KIND_OF[String((x.args || {}).kind || '')] || (x.r && x.r.ok && !(x.args || {}).kind && (APT_TOOL.test(x.tool) || x.tool === 'budget_search') ? 'apt' : '');
+    const okK = R.filter(x => x.r && x.r.ok).map(ofTool).filter(Boolean).pop(), aiK = okK || R.filter(x => x.r && !x.r.ok && !/conflict/.test(String(x.r.why || ''))).map(ofTool).filter(Boolean).pop();
+    const now = kindSaid(q); if (aiK) return now.any && now.k && now.k !== aiK && !(/^(shop|building)$/.test(now.k) && /^(shop|building)$/.test(aiK)) ? '' : aiK;
+    return now.any ? now.k : kindOfCtx(ctx); }
+  /* ── 1위 줄의 순위 기준 값을 AI 글이 1위에 대해 정확히 말했는지(ChatGPT HOLD #926 — '13,020만' 안의 '3,020', 다른 후보의 같은 숫자를 1위 근거로 보던 것) ── */
+  const manAll = x => [...String(x || '').matchAll(/(?<![\d,.])(\d[\d,]*(?:\.\d+)?)\s*억(?:\s*(\d[\d,]*)\s*(천)?\s*만?)?|(?<![\d,.])(\d[\d,]*(?:\.\d+)?)\s*만/g)].map(m => { const n = v => +String(v || 0).replace(/,/g, ''); return { i: m.index, end: m.index + m[0].length, v: Math.round(m[1] != null ? n(m[1]) * 1e4 + n(m[2]) * (m[3] ? 1000 : 1) : n(m[4])) }; });
+  const PER = /(3\.3\s*㎡\s*당|평당)[^\d]{0,14}$/;
+  function valsOf(k, x) { x = String(x || ''); const g = (re, f) => [...x.matchAll(re)].map(f || (m => m[1].replace(/,/g, '')));
+    if (k === 'per') return manAll(x).filter(m => PER.test(x.slice(0, m.i))).map(m => m.v);
+    if (k === 'price') return manAll(x).filter(m => !PER.test(x.slice(0, m.i))).map(m => m.v);
+    if (k === 'pct') return g(/(?<![\d,.])(\d+(?:\.\d+)?)\s*%/g); if (k === 'area') return g(/(?<![\d,.])(\d[\d,]*(?:\.\d+)?)\s*(㎡|평)(?!\s*당)/g, m => m[1].replace(/,/g, '') + m[2]).filter(v => v !== '3.3㎡');
+    if (k === 'year') return g(/(?<!\d)((?:19|20)\d\d)\s*년?\s*(?:에\s*)?(?:준공|사용승인|입주|지어)/g).concat(g(/(?:준공|사용승인|입주)[^\d]{0,6}((?:19|20)\d\d)(?!\d)/g)); if (k === 'vol') return g(/(?<![\d,.])(\d[\d,]*)\s*건/g); return []; }
+  const SELF = /(가격|단가|금액|거래가|매매가|총액|값|면적|건물|대지|준공|수익률|전세가율|거래|3\.3\s*㎡\s*당)\s*(은|는|이|가)$/;
+  /** 글에서 1위 후보만 말한 조각들(같은 문장 안에서, 다른 순위·다른 후보·다른 대상이 주어인 절은 뺌) */
+  function firstSegs(text, rows) {
+    const nameOf = l => String(l || '').replace(/^\s*\d+\.\s*/, '').split(/\s+—\s+/)[0].replace(/\s*\(.*$/, '').trim(), last = n => n.split(/\s+/).pop(), n1 = last(nameOf(rows[0])), others = rows.slice(1).map(l => last(nameOf(l))).filter(Boolean), uniq = n1 && others.indexOf(n1) < 0;
+    const out = [];
+    String(text || '').split(/\n+/).forEach(l => { if (/^\s*\|/.test(l)) return; l.replace(/(\d)\.(?=\d)/g, '$1\u0002').split(/(?<=[.!?。])\s*/).map(x => x.replace(/\u0002/g, '.')).forEach(sn => {
+      const cuts = [0]; for (const m of sn.matchAll(/(?<!\d)(?:[2-9]|[1-9]\d+)\s*위/g)) cuts.push(m.index); [...new Set(others)].filter(o => o !== n1 && o.length >= 2).forEach(o => { for (let i = sn.indexOf(o); i >= 0; i = sn.indexOf(o, i + 1)) cuts.push(i); });
+      for (const m of sn.matchAll(/(?<!\d)1\s*위|첫\s*번째/g)) cuts.push(m.index);
+      cuts.sort((a, b) => a - b); cuts.forEach((c, ci) => { let seg = sn.slice(c, cuts[ci + 1]); const f = /^(?:1\s*위|첫\s*번째)/.test(seg), nm = uniq && seg.indexOf(n1) >= 0 && !/^\s*(?:[2-9]|\d{2,})\s*위/.test(seg); if (!f && !nm) return;
+        let keep = ''; seg.split(/(?<=(?:이고|이며|하고|지만|는데|인데|이라))\s+|,\s+(?!\d{3})/).every((cl, x) => { const sj = /^\s*((?:\S+\s+){0,3}?\S*(?:은|는|이|가))\s/.exec(cl); if (x > 0 && sj && !SELF.test(sj[1])) return false; keep += (x ? ' / ' : '') + cl; return true; }); out.push(keep); });
+      const m1 = /(?<!\d)1\s*위/.exec(sn), h = m1 && sn.slice(0, m1.index); if (h && !/\d\s*위/.test(h) && !others.some(o => o !== n1 && h.indexOf(o) >= 0) && /(은|는|이|가|로|으로|인)\s*$/.test(h) && (uniq ? h.indexOf(n1) >= 0 || !/(은|는|이|가)\s/.test(h) : !/(은|는)\s/.test(h))) out.push(h); }); });   // '3.3㎡당 3,020만 원으로 1위'
+    return out; }
+  const BASIS_K = b => /(3\.3\s*㎡\s*당|평당|단가|㎡당)/.test(b) ? 'per' : /(수익률|전세가율|%)/.test(b) ? 'pct' : /(면적|넓은|좁은|큰\s*순|작은\s*순)/.test(b) ? 'area' : /(연식|준공|신축|오래된)/.test(b) ? 'year' : /(거래\s*(수|량|건수)|많은\s*순)/.test(b) ? 'vol' : /(가격|금액|거래가|낮은|높은|싼|비싼|저렴)/.test(b) ? 'price' : '';
+  /** 1위 심층 확인 → { need 보충할지, piece(1위 줄에서 기준 값이 든 칸) } · 첫 줄이 1위가 아니거나 기준 값을 모르면 need 는 숫자 유무로만 */
+  function rankDeep(text, rows, basis) {
+    rows = (rows || []).map(String); if (!/^\s*1\.\s/.test(rows[0] || '')) return { need: false, piece: '' };
+    const k = BASIS_K(String(basis || '')), cells = rows[0].replace(/\s*—\s*(현황|확인할 점):[^\n]*$/, '').split(/\s+—\s+/).slice(1), ks = k === 'per' || k === 'price' ? ['per', 'price'] : k ? [k] : [], segs = firstSegs(text, rows);
+    const want = ks.map(x => [x, valsOf(x, cells.join(' — '))[0]]).filter(x => x[1] != null && x[1] !== ''), piece = cells.find(c => (k && valsOf(k, c).length)) || cells.find(c => ks.some(x => valsOf(x, c).length)) || '';
+    const said = want.length ? segs.some(g => want.some(([x, v]) => valsOf(x, g).indexOf(v) >= 0)) : segs.some(g => (g.match(/\d[\d,.]*\s*(억|만|원|%|㎡|평|년|분|m|건)/g) || []).length >= 2);
+    return { need: !said, piece }; }
   function topicOf(q) { const c = classify(q); return c === 'lease' ? 'lease' : c === 'tax' ? 'tax' : c === 'loan' ? 'loan' : c === 'cy' ? 'cy' : ''; }
   /** text 답 글 · q 이번 질문 · results 도구 결과 · o { quick 지금 단추, sortBasis } → { text, quick, added: [] } */
   function dqFix(text, q, results, o) {
@@ -233,16 +269,16 @@
     const asked = /[?？]\s*$/.test(t0.trim()) && t0.length < 400;   // 되묻기 턴은 그대로
     const anyOk = (results || []).some(x => x && x.r && x.r.ok);
     const open = OPEN_RX.test(qq) && !FOLLOW_RX.test(qq.trim()) && !asked && anyOk;
-    const kind = kindOfTurn(qq, results) || (o.ctx ? kindOfCtx(o.ctx) : '');   // 이번 말·도구에 종류가 없으면 앞 사용자 말의 종류(10회차 qb05-4·qb17-3·qb16-2·qb01-5 — 이어 묻기 단추 없음)
+    const kind = activeKind(qq, results, o.ctx);   // 이번 말·도구에 종류가 없으면 앞 사용자 말의 종류(10회차 qb05-4·qb17-3·qb16-2·qb01-5 — 이어 묻기 단추 없음)
     if (open && !CRIT_RX.test(t0)) { const sb = o.sortBasis || ((results || []).map(x => x && x.r && ((x.r.tbl && x.r.tbl.sort_basis) || (x.r.value && x.r.value.sort_basis))).filter(Boolean).pop() || '');
       if (sb) { const line = `이번에는 ${String(sb).replace(/\s*기준$/, '')} 기준으로 골랐어요. 다른 기준을 원하시면 아래 단추로 바꿔 볼 수 있어요.`; const P = t0.split(/\n\s*\n/); P.splice(Math.min(1, P.length), 0, line); t0 = P.join('\n\n'); added.push('기준'); } }
     if (open && kind && PURP[kind] && !(t0.match(PURP_RX) || []).length) { t0 = t0.replace(/\s+$/, '') + '\n\n목적별로 보면\n' + PURP[kind].map(x => '- ' + x + '.').join('\n'); added.push('목적별'); }
     let quick = Array.isArray(o.quick) && o.quick.length ? o.quick : null;
-    if (!quick && !asked) { const k2 = kind || topicOf(qq) || (anyOk ? 'sise' : ''); const P2 = PICK[k2] && open ? quickFor(k2, {}) : null; const N = NEXT_Q[k2] || NEXT_Q[topicOf(qq)] || null;
+    if (!quick && !asked) { const k2 = kind || topicOf(qq) || (anyOk ? 'any' : ''); const P2 = PICK[k2] && open ? quickFor(k2, {}) : null; const N = NEXT_Q[k2] || NEXT_Q[topicOf(qq)] || null;
       quick = P2 && P2.length ? P2 : N ? N.map(([say, lab]) => ['~' + say, lab]) : null; if (quick) added.push('이어묻기'); }
     return { text: t0, quick, added };
   }
-  const API = { supCheck, ppCheck, KKOMA, PICK, quickFor, priceBands, ORDER, TYPES, sysLines, classify, check, numCheck, PART, dqFix, kindOfCtx, PURP, NEXT_Q };
+  const API = { supCheck, ppCheck, KKOMA, PICK, quickFor, priceBands, ORDER, TYPES, sysLines, classify, check, numCheck, PART, dqFix, kindOfCtx, kindSaid, activeKind, rankDeep, firstSegs, PURP, NEXT_Q };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ASTYLE = API;
 })(typeof window !== 'undefined' ? window : globalThis);
