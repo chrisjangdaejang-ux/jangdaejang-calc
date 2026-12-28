@@ -425,8 +425,8 @@
   const half = p => /^\||\|$/.test(p);   // 동이나 지번이 빠진 자리 — 저장 항목도 거래도 덜 적혔으면 이름이 같다고 그 단지로 정하지 않음
   const djPl = x => Object.assign({}, x, { band: '' });
   const djAmb = (d, all) => { if (djFull(d)) return false; const p = djPl(d), c = (all || []).filter(x => x && x !== d && x.code && x.apt).map(djPl).filter(x => djSame(x, p)); return c.some((x, i) => c.slice(i + 1).some(y => !djSame(x, y))); };
-  /** 그 단지라고 말할 수 없는지: 목록에서 애매(amb)하거나, 동·지번을 덜 적었는데 오늘 공개 자료(매매·전월세 함께)와 지난 7일에 본 자리(seen = [[날, '동|지번']…])를 합쳐 자리가 둘 이상 */
-  const djVague = (d, S, seen) => { if (d.amb) return true; if (djFull(d)) return false; const p = new Set((S ? (S.trades || []).concat(S.rents || []) : []).filter(t => sameDj(t, d)).map(placeOf).concat((seen || []).map(r => r[1]))); return p.size > 1 || Array.from(p).some(half); };
+  /** 그 단지라고 말할 수 없는지: 목록에서 애매(amb)하거나, 동·지번을 덜 적었는데 오늘 공개 자료(매매·전월세 함께)와 지난 7일에 본 자리(seen = [[날, '동|지번']…])를 합쳐 자리가 둘 이상(자리 증거는 평형과 상관없이 모음 — 평형은 가격을 셀 때만) */
+  const djVague = (d, S, seen) => { if (d.amb) return true; if (djFull(d)) return false; const p = new Set((S ? (S.trades || []).concat(S.rents || []) : []).filter(t => sameDj(t, djPl(d))).map(placeOf).concat((seen || []).map(r => r[1]))); return p.size > 1 || Array.from(p).some(half); };
   /** 내 단지 목록 만들기(내 집 → 관심 → 대화 → 기억 차례, 앞 5곳): 같은 단지는 한 번만(지번·동을 아는 쪽 정보로 채움), 평형 없는 항목은 같은 단지에 평형 있는 항목이 있으면 뺌.
       두 단지에 다 맞는 덜 적은 항목은 어느 쪽에도 합치지 않음 — 내 집이거나 같은 평형 항목이 따로 없으면 남겨 '확인 중'(amb), 그 밖은 뺌 */
   function djList(items) {
@@ -827,7 +827,7 @@
        (12/28 독립 QA #908 — 날마다 다른 자리가 와서 섞이던 것). 다시 본 자리는 날짜를 새로 적음. 자리 기록이 없는 예전 기록은 어느 단지 것인지 모르니 버림 */
     const lotMix = (d, h, S) => { if (d.amb) { h.tr = []; h.rt = []; delete h.j; return true; } if (djFull(d)) { delete h.j; return false; } if (!h.j && (h.tr.length || h.rt.length)) { h.tr = []; h.rt = []; }
       const m = new Map((h.j || []).map(r => [r[1], r[0]]));
-      if (S && isDate(S.date)) (S.trades || []).concat(S.rents || []).forEach(t => { if (sameDj(t, d) && !(m.get(placeOf(t)) > S.date)) m.set(placeOf(t), S.date); });
+      if (S && isDate(S.date)) (S.trades || []).concat(S.rents || []).forEach(t => { if (sameDj(t, djPl(d)) && !(m.get(placeOf(t)) > S.date)) m.set(placeOf(t), S.date); });
       if (m.size) h.j = Array.from(m, x => [x[1], x[0]]); if (m.size < 2 && !Array.from(m.keys()).some(half)) return false; h.tr = []; h.rt = []; return true; };
     ds.forEach(d => {
       const id = djId(d), h = H[id] || (H[id] = { tr: [], rt: [] }), S = briefs ? briefs[d.code] : null, mix = lotMix(d, h, S), lab = `${d.apt}${lots(d) ? `(${d.dong ? d.dong + ' ' : ''}${lotOf(d.jibun)})` : twin(d) && d.dong ? `(${d.dong})` : ''}${d.band ? ' ' + bandPy(d.band) : ''}`;
