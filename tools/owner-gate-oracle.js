@@ -272,7 +272,13 @@ function histOf(hist, d) {
   if (!L.length) return undefined;
   /* 같은 거래의 줄들: 칸마다 '늦게 본 줄부터 훑어 처음 적힌 값', 같은 날 두 값이면 모름('') */
   const one = R => { const o = R.slice().sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0)), w = Math.max(...R.map(r => r.length)); return Array.from({ length: w }, (_, i) => { if (!i) return o[0][0]; const f = o.find(r => r[i] !== '' && r[i] != null); if (!f) return ''; return o.some(r => r[0] === f[0] && r[i] !== '' && r[i] != null && String(r[i]) !== String(f[i])) ? '' : f[i]; }); };
-  const u = c => { const m = {}; [].concat(...L.map(h => h[c])).forEach(r => { const k = r.slice(1, 5).join('|'); (m[k] = m[k] || []).push(r); }); return Object.values(m).map(R => (R.length > 1 ? one(R) : R[0])); }, j = [].concat(...L.map(h => h.j || []));
+  /* 전월세 줄의 갱신 비교 근거는 한 신고 줄의 묶음이라 쪼개지 않음: 온전한 줄(11칸) 우선, 가장 늦은 날의 묶음이 하나로 모이지 않으면 '비교 모름' */
+  const lease = R => { const o = one(R), nn = v => (v === '' || v == null ? '' : v), pack = r => JSON.stringify([5, 6, 8, 9, 10].map(i => String(nn(r[i])))); const known = R.filter(r => nn(r[5]) !== ''); if (!known.length || o.length < 7) return o;
+    const whole11 = known.filter(r => r.length > 10), pool = whole11.length ? whole11 : known, top = pool.reduce((m, r) => (r[0] > m ? r[0] : m), ''), last = pool.filter(r => r[0] === top), pick = last[0];
+    const later = whole11.length ? known.filter(r => r.length <= 10 && r[0] > top && nn(r[6]) !== '' && String(r[6]) !== String(nn(pick[6]))) : [];
+    const bad = last.some(r => pack(r) !== pack(pick)) || later.length > 0;
+    [6, 8, 9, 10].forEach(i => { if (i < o.length) o[i] = bad ? '' : nn(pick[i]); }); o[5] = last.every(r => r[5] === pick[5]) || !bad ? pick[5] : ''; if (bad && o.length > 7) o[7] = ''; return o; };
+  const u = c => { const m = {}; [].concat(...L.map(h => h[c])).forEach(r => { const k = r.slice(1, 5).join('|'); (m[k] = m[k] || []).push(r); }); return Object.values(m).map(R => (R.length > 1 ? (c === 'rt' ? lease(R) : one(R)) : R[0])); }, j = [].concat(...L.map(h => h.j || []));
   return { tr: u('tr'), rt: u('rt'), ...(j.length ? { j } : {}) };
 }
 module.exports = { histOf, idOf, twinOf, checkAux, auxTexts, bandKey, hrefOf, expectHref, checkLinks, liRead, bandPy, groupLines, fmtWon, fmtPct, parseWon, listOf, gather, expectLine, parseLine, compareLine, dataIssues, inWeek, md8 };
