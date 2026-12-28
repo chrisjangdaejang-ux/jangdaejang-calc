@@ -103,10 +103,10 @@ function speedOf(rows) {
 }
 const kst = () => new Date(Date.now() + 9 * 3600e3).toISOString();
 /** 도구 결과를 결과 파일에 넣을 만큼만(1,500자) */
-const RS = require('./resume.js');
+const RS = require('./resume.js'), PII = require('./pii-mask.js');
 const SLIM = require('./slim.js');
 /** 결과 파일·채점에 넘기는 도구 결과 — 글자 자르기 대신 JSON 모양을 지키며 줄임(engine #367 12/19: 1500자 자르기로 JSON 이 깨져 채점이 맞는 숫자를 틀렸다고 봄) */
-function resBrief(res) { return (res || []).map(x => ({ tool: x.tool, args: x.args, r: SLIM.slim(x.r || null, 2600) })); }
+function resBrief(res) { return (res || []).map(x => ({ tool: x.tool, args: PII.maskValue(x.args, 'args'), r: SLIM.slim(PII.maskValue(x.r || null, 'r'), 2600) })); }   // 기록·채점 AI 로 나가는 것은 여기서부터 지번·PNU·호수·연락처를 가림
 
 /** engine #501 상담형 예약 중복 확인 → { skip, why, of } · o.fetch 로 시험 */
 async function simDupCheck(o) {
@@ -354,7 +354,7 @@ async function main() {
   meta.speed = speedOf(rows); { const e = {}; rows.forEach(r => { if (r.eng) e[r.eng] = (e[r.eng] || 0) + 1; }); meta.eng = e; if (Object.keys(e).length) console.log('답 방식: ' + Object.entries(e).map(([k, v]) => k + ' ' + v + '턴').join(' · ')); }
   if (RSP) { const now = {}; rows.forEach(r => { (now[r.sid] = now[r.sid] || []).push(r); }); const P2 = RSP.plan.map(p => ({ sid: p.sid, T: p.T, rows: p.rows.concat((now[p.sid] || []).sort((a, b) => a.i - b.i)) }));
     meta.resume.attempted = spent.asked; meta.resume.done = rows.filter(r => !RS.blank(r)).length; meta.resume.noAnswer = RS.midBlank(P2); meta.resume.leftTurns = RS.leftOf(P2); meta.resume.left = meta.resume.leftTurns.reduce((a, z) => a + z.to - z.from + 1, 0); meta.dialog = G.dialogEvidence([].concat(...P2.map(p => p.rows)), P2.map(p => ({ sid: p.sid, n: p.T })));
-    console.log(`이어 하기 결과: 이번에 물은 ${rows.length}턴 · 답 받은 ${meta.resume.done}턴 · 아직 남은 ${meta.resume.left}턴${meta.resume.noAnswer.length ? ` · 대화 중간에 답을 못 받아 검증 못 한 ${meta.resume.noAnswer.length}턴(${meta.resume.noAnswer.slice(0, 10).join(', ')})` : ''}`); }
+    console.log(`이어 하기 결과: 이번에 물은 ${spent.asked}턴 · 답 받은 ${meta.resume.done}턴 · 아직 남은 ${meta.resume.left}턴${meta.resume.noAnswer.length ? ` · 대화 중간에 답을 못 받아 검증 못 한 ${meta.resume.noAnswer.length}턴(${meta.resume.noAnswer.slice(0, 10).join(', ')})` : ''}`); }
   else meta.dialog = G.dialogEvidence(rows, convs.map(c => c.sim ? { sid:c.sid, n:c.T } : { sid:c[0].sid, n:c.length }));
   console.log(G.dialogNote(meta.dialog));
   { const mc = {}; rows.forEach(r => { if (r && r.model) mc[r.model] = (mc[r.model] || 0) + 1; }); if (Object.keys(mc).length) { meta.models = mc; console.log(`답 모델: ${Object.entries(mc).map(([k, v]) => k + ' ' + v + '턴').join(' · ')}${o.luna ? ' (only=luna — 기본 모델만 강제)' : ''}${o.v2 ? ' · 답변 파이프라인 v2(only=v2)' : ''}`); } }

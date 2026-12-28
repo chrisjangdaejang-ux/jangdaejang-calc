@@ -19,10 +19,19 @@ function mask(t) {
   return t.replace(/\u0000(\d+)\u0000/g, (_, i) => keep[+i]);
 }
 /* JSON 글: 한글이 든 문자열 값만 가림(열쇠·코드 값 '11-110' 같은 구조 값은 그대로 — 다음 실행이 이어받는 기록부가 깨지지 않게) */
-function maskValue(v) {
-  if (typeof v === 'string') return /[가-힣]/.test(v) ? mask(v) : v;
-  if (Array.isArray(v)) return v.map(maskValue);
-  if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) o[k] = maskValue(v[k]); return o; }
+/* 숫자만 든 지번·PNU·호수·연락처는 글만 봐서는 코드 값과 구별되지 않으므로 칸 이름으로 가림(12/29 ChatGPT #945 — v2 도구 인자의 '10-1'·19자리 PNU 가 그대로 남던 것).
+   tool = 도구 인자·결과 안(res·args·r): 그 안에서는 칸 이름이 달라도 '12-3'·'산 12-3' 꼴 전체 값을 가림(밖의 '11-110' 같은 기록부 열쇠는 그대로). 5자리 지역 코드·금액·날짜는 그대로 */
+const FIELD = /^(jibun\w*|lots?|lot_?no|bunji|bonbun|bubun|main_?no|sub_?no|pnu|ho|hosu|ho_?no|dongho|room|tel|phone|mobile|hp|contact|e_?mail|mail|biz_?no|ssn|rrn|지번|번지|본번|부번|호수|동호수|전화|전화번호|연락처|휴대폰|이메일|주민번호|사업자번호)$/i, ADDR = /^(addr\w*|address|road\w*|full_?addr|주소|도로명|도로명주소|소재지)$/i, PNU = /(?<!\d)\d{19}(?!\d)/g, LOT = /^\s*(산\s*)?\d{1,4}\s*-\s*\d{1,4}(\s*번지)?\s*$/, TOOL = /^(res|args|r)$/, CODE = /^(code|sgg|bjd\w*|lawd\w*|sid|seed|id|key|asOf)$/i;
+function maskValue(v, key, tool) {
+  const k0 = String(key == null ? '' : key), t = !!tool || TOOL.test(k0);
+  if (typeof v === 'string') {
+    if (FIELD.test(k0) && /\d|@/.test(v)) return '○';
+    if (t && /^\s*[[{]/.test(v)) { try { return JSON.stringify(maskValue(JSON.parse(v), '', true)); } catch (e) { /* 줄인 글이라 JSON 이 아니면 글로 */ } }   // 결과를 글자로 담은 칸
+    if (t && !CODE.test(k0) && LOT.test(v)) return '○';
+    const s = v.replace(PNU, '○'); return /[가-힣@]/.test(s) || (t && /(?<!\d)0\d{1,2}\s*-\s*\d{3,4}\s*-\s*\d{4}(?!\d)/.test(s)) ? (ADDR.test(k0) ? mask(s).replace(/(?<=[로길])\s*\d+(-\d+)?/g, ' ○') : mask(s)) : s; }
+  if (typeof v === 'number') return FIELD.test(k0) || (v >= 1e18 && v < 1e19 * 10) ? '○' : v;
+  if (Array.isArray(v)) return v.map(x => maskValue(x, FIELD.test(k0) || ADDR.test(k0) ? k0 : '', t));
+  if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) o[k.replace(PNU, '○')] = maskValue(v[k], k, t); return o; }
   return v;
 }
 function maskFileText(name, s) {

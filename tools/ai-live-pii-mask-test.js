@@ -20,6 +20,15 @@ const j = { key: '11-110', run: 3, rows: [{ q: '가상동 123-45 시세?', text:
 const mj = JSON.parse(PM.maskFileText('result.json', JSON.stringify(j, null, 1)));
 eq(mj.key, '11-110', '구조 값 그대로'); eq(mj.rows[0].args.code, '11-110', '도구 인자 코드 그대로');
 eq(mj.rows[0].text, '가상동 ○ 빌라는 1억 2,000만 원이에요', '답 글 가림 · 금액 그대로');
+// 3-1) 칸 이름으로 가림(12/29 ChatGPT #945): 숫자만 든 지번·PNU·호수·연락처 — 만든 값. 지역 코드·금액·면적·날짜·기록부 열쇠는 그대로
+{ const P19 = '9999900000101230045', v = { sid: 'S14441-P03', i: 3, seed: '2026-12-29#14440', key: '11-110', matrix: { '11-110': 2 }, res: [{ tool: 'lot_lookup', args: { jibun: '123-45', code: '11680', pnu: P19, dong: '가상동', months: 6, price: 98000, area: 84.99 }, r: JSON.stringify({ ok: true, asOf: '2026-12-28', value: { jibun: '산 12-3', lot: 156, ho: 1203, PNU: P19, addr: '가상로 12-3', road_addr: ['예시길 45', '가상동 123-45'], tel: '02-123-4567', email: 'a@example.com', other: '77-8', rows: ['거래 수 12건', '10-15층'], price: '1억 2,000만', code: '11680', [P19]: { n: 1 } } }) }], text: '답' };
+  const m = PM.maskValue(v), s = JSON.stringify(m), r = JSON.parse(m.res[0].r);
+  ok(!/123-45|12-3\b|99999000001|1203|156|02-123|example\.com|77-8|예시길 45/.test(s), '지번·PNU·호수·전화·이메일·이름 모르는 칸의 번지 모두 가림: ' + s);
+  ok(m.res[0].args.code === '11680' && m.res[0].args.months === 6 && m.res[0].args.price === 98000 && m.res[0].args.area === 84.99 && r.asOf === '2026-12-28' && r.value.code === '11680' && r.value.price === '1억 2,000만' && r.value.rows.join() === '거래 수 12건,10-15층', '지역 코드·개월·금액·면적·날짜·층은 그대로');
+  ok(m.sid === v.sid && m.i === 3 && m.seed === v.seed && m.key === '11-110' && m.matrix['11-110'] === 2, '이어 하기 번호·시드·기록부 열쇠는 그대로');
+  ok(!/123-45|99999000001/.test(PM.maskFileText('result.json', JSON.stringify(v, null, 1))), '파일로 쓸 때도 가림');
+  const RL = require('./ai-live/run.js').resBrief([{ tool: 'x', args: v.res[0].args, r: JSON.parse(v.res[0].r) }]); ok(!/123-45|99999000001|1203/.test(JSON.stringify(RL)) && /11680/.test(JSON.stringify(RL)), '기록·채점으로 나가는 도구 결과');
+  const got = []; global.__p = require('./ai-live/sim.js').judgeTurn('k'.repeat(30), { name: 'x', facts: 'y' }, [{ r: 'u', t: '가상동 123-45 얼마예요' }], '가상동 123-45 전화는 010-1234-5678', { text: '가상동 123-45 빌라는 1억 2,000만 원이에요', res: RL }, '', async (u, o) => { got.push(String(o.body)); return { ok: true, json: async () => ({ output: [], usage: {} }) }; }, {}).catch(() => 0).then(() => { ok(got.length > 0 && !/123-45|1234-5678|99999000001/.test(got.join()) && /1억 2,000만 원/.test(got.join()) && /11680/.test(got.join()), '밖으로 보내는 채점 입력도 가림(금액·지역 코드 그대로)'); process.stdout.write(`채점 입력 확인 포함 ${n}개 통과\n`); }).catch(e => { process.stdout.write('FAIL ' + e.message + '\n'); process.exitCode = 1; }); }
 // 4) install: out 안 파일·로그는 가림, 원문은 out 밖 raw 에만(워크플로는 out 만 올림)
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pii-')), out = path.join(tmp, 'out'), raw = path.join(tmp, 'ai-live-raw'); fs.mkdirSync(out);
 const logs = []; const L0 = console.log; console.log = (...a) => logs.push(a.join(' '));
