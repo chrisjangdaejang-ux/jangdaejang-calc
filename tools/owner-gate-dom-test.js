@@ -103,6 +103,22 @@ check('원고 출처 변수 OMSRC(표시 기록 pv 판단)를 출처 줄이 덮�
     check('자리 기록 없는 예전 기록(99억)은 쓰지 않음', g.same && /전월세 1건 · 최근 전세 13억 5,000만/.test(g.l[0]), g.l);
     g = go([E('잠실동')], [rr('잠실동', '10-1', '20261228', 135000)], a1.h && go([E('잠실동')], [rr('잠실동', '10-1', '20261227', 140000)], {}, '2026-12-27').h); check('대조: 자리 기록이 있는 기록은 이어 씀', g.same && /전월세 2건/.test(g.l[0]), g.l);
     g = go([E('', '')], [rr('잠실동', '10-1', '20261228', 135000)]); check('대조: 동·지번을 몰라도 한 곳뿐이면 표시', g.same && /13억 5,000만/.test(g.l[0]), g.l); }
+  /* 4차 반례: 매매·전월세 자리 합쳐 보기(알림 포함) · 관문의 7일 경계 · 지번 없는 내 집 */
+  { const d = { code: '11710', dong: '잠실동', apt: '푸른마을', band: '84㎡대' }, F = j => ({ ...d, jibun: j }), rent = Object.assign(r('20-1', '20261226', 250000, 245000, 2), { d: '잠실동' }), sale = { a: '푸른마을', d: '잠실동', j: '10-1', b: '84㎡대', dt: '20261227', p: 300000, f: 3 };
+    const S = (tr, rt) => ({ '11710': { g: '11710', name: '송파구', date: today, state: 'ok', trades: tr, rents: rt } }), dj = (c) => A.proactive(Object.assign({ today, now: Date.parse(today + 'T09:00:00+09:00') }, c)).filter(m => /푸른마을/.test(m.head));
+    check('대조: 매매 한 곳뿐이면 알림이 뜸', dj({ watch: [d], briefs: S([sale], []) }).length >= 1, dj({ watch: [d], briefs: S([sale], []) }));
+    check('매매 10-1 · 전세 20-1, 지번 모름 → 단지 알림 0', dj({ watch: [d], briefs: S([sale], [rent]) }).length === 0, dj({ watch: [d], briefs: S([sale], [rent]) }));
+    const seen = { [O.idOf(d)]: { tr: [], rt: [], j: [['2026-12-27', '잠실동|20-1']] } }, late = { [O.idOf(d)]: { tr: [], rt: [], j: [['2026-12-21', '잠실동|20-1']] } };
+    check('어제 다른 자리를 봤으면 알림 0 · 8일째 기록은 안 셈', dj({ watch: [d], briefs: S([sale], []), seen }).length === 0 && dj({ watch: [d], briefs: S([sale], []), seen: late }).length >= 1);
+    for (const [h, n] of [[late, 1], [seen, 0]]) { const X = S([sale], []), w = A.myWeek([d], X, JSON.parse(JSON.stringify(h)), today), e = O.groupLines([Object.assign(O.expectLine(d, X['11710'], h[O.idOf(d)], today, false), { d })]); check('관문도 7일 지난 자리는 안 셈(화면 = 관문) ' + n, e[0].text === w.card.list[0] && /매매 1건/.test(w.card.list[0]) === !!n, [e[0].text, w.card.list]); }
+    const own = Object.assign({ own: 1 }, d), seq = [[F('10-1'), F('20-1')], [F('20-1'), F('10-1')]];
+    const outs = seq.map(w => { const a = A.djList([own].concat(w)), o = O.listOf({ consent: 'on', myhome: [d], watch: w }); return { a, o, k: a.map(x => [x.jibun || '', !!x.own, !!x.amb].join()).sort().join('/'), ok: o.map(x => [x.jibun || '', !!x.own, !!x.amb].join()).sort().join('/') }; });
+    check('지번 없는 내 집 + 관심 두 곳: 어느 쪽에도 내 집 표시를 안 붙이고 따로 확인 중 · 차례 무관 · 화면 = 관문', outs[0].k === outs[1].k && outs.every(x => x.k === x.ok) && outs[0].k === ',true,true/10-1,false,false/20-1,false,false', outs.map(x => [x.k, x.ok]));
+    { const X = S([sale], []), L = outs[0].a, w = A.myWeek(L, X, {}, today), e = O.groupLines(outs[0].o.map(x => Object.assign(O.expectLine(x, X['11710'], null, today, O.twinOf(x, outs[0].o)), { d: x }))).map(x => x.text); check('그 내 집 줄은 거래가 한 곳뿐이어도 확인 중(화면 = 관문)', e.join('|') === w.card.list.join('|') && w.card.list.filter(x => /30억/.test(x)).length === 1 && /확인 중/.test(w.card.list.join()), [e, w.card.list]); }
+    check('그 내 집으로는 알림도 0(관심 10-1 은 그대로)', dj({ homes: [d], watch: seq[0], briefs: S([sale], []) }).every(m => !/내 집인/.test(m.body)) && dj({ homes: [d], watch: seq[0], briefs: S([sale], []) }).length === 1);
+    check('대조: 내 집과 맞는 관심 단지가 하나뿐이면 한 줄(내 집)', A.djList([own, F('10-1')]).length === 1 && !!A.djList([own, F('10-1')])[0].own && O.listOf({ consent: 'on', myhome: [d], watch: [F('10-1')] }).length === 1);
+    check('여러 차례로 섞어도 같은 결과(동·지번 일부만 적은 5개, 120가지)', (() => { const it = [d, F('10-1'), { ...d, dong: '' }, { ...d, dong: '신천동', jibun: '10-1' }, { ...d, dong: '', jibun: '20-1' }], pm = a => a.length < 2 ? [a] : a.flatMap((x, i) => pm(a.slice(0, i).concat(a.slice(i + 1))).map(y => [x].concat(y))), ks = f => new Set(pm(it).map(a => f(a).map(x => [x.dong, x.jibun || '', !!x.amb].join()).sort().join('/'))); const a = ks(x => A.djList(x)), o = ks(x => O.listOf({ watch: x })); return a.size === 1 && o.size === 1 && [...a][0] === [...o][0] || console.log([...a], [...o]); })());
+  }
   S3['11710'].rents.pop(); q = run([D('')]); check('지번을 몰라도 그 이름이 한 곳뿐이면 그대로 표시', q.same && /13억 5,000만 원/.test(q.w.card.list[0]), q.w.card.list); }
 (async () => {
   let pw = null; try { pw = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) {}

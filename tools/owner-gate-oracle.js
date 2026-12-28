@@ -48,13 +48,19 @@ function listOf(store) {
   /* 같은 단지·평형 = 구·이름·평형이 같고, 동과 지번은 둘 다 적힌 때만 비교(화면 djList 와 따로 만든 규칙) */
   const on = store.consent === 'on', out = [], ne = (a, b) => !!a && !!b && a !== b;
   const eq = (a, b, noBand) => String(a.code) === String(b.code) && a.apt === b.apt && (noBand || (a.band || '') === (b.band || '')) && !ne(a.dong, b.dong) && !ne(lotN(a.jibun), lotN(b.jibun));
-  const add = (d, own) => { if (!d || !d.code || !d.apt) return; const hit = out.filter(x => eq(x, d)); if (hit.length) { if (hit.length === 1) { if (!hit[0].dong) hit[0].dong = d.dong || ''; if (!lotN(hit[0].jibun) && d.jibun) hit[0].jibun = String(d.jibun); } return; }
-    out.push({ code: String(d.code), dong: d.dong || '', apt: d.apt, band: d.band || '', own: !!own, ...(d.jibun ? { jibun: String(d.jibun) } : {}) }); };
-  if (on) (store.myhome || []).forEach(d => add(d, true));
-  (store.watch || []).forEach(d => add(d));
-  (store.chat || []).slice(0, 3).forEach(d => add(d));
-  if (on) (store.mem || []).forEach(d => add(d));
-  return out.filter(d => d.band || !out.some(x => x.band && eq(x, d, true))).slice(0, 5);
+  const src = []; const put = (d, own) => { if (d && d.code && d.apt) src.push({ code: String(d.code), dong: d.dong || '', apt: d.apt, band: d.band || '', own: !!own, ...(d.jibun ? { jibun: String(d.jibun) } : {}) }); };
+  if (on) (store.myhome || []).forEach(d => put(d, true));
+  (store.watch || []).forEach(d => put(d));
+  (store.chat || []).slice(0, 3).forEach(d => put(d));
+  if (on) (store.mem || []).forEach(d => put(d));
+  /* 덜 적은 항목이 맞는 자리들: 동이 둘 이상이거나 지번이 둘 이상이면 어느 쪽인지 모름(내 집·같은 평형이 없는 항목은 '확인 중'으로 남기고 나머지는 뺌) */
+  const vague = d => { if (d.dong && lotN(d.jibun)) return false; const f = src.filter(x => x !== d && eq(x, d, true)), n = k => new Set(f.map(k).filter(Boolean)).size; return n(x => x.dong) > 1 || n(x => lotN(x.jibun)) > 1; };
+  const v = src.map(vague);
+  src.forEach((d, i) => {
+    if (v[i]) { if ((d.own || !src.some((x, k) => k !== i && !v[k] && eq(x, d))) && !out.some(x => x.amb && eq(x, d))) out.push({ ...d, amb: 1 }); return; }
+    const h = out.find(x => !x.amb && eq(x, d)); if (!h) { out.push({ ...d }); return; }
+    if (!h.dong) h.dong = d.dong; if (!lotN(h.jibun) && d.jibun) h.jibun = d.jibun; if (d.own) h.own = true; });
+  return out.filter(d => d.band || d.amb || !out.some(x => x.band && eq(x, d, true))).slice(0, 5);
 }
 
 /* 단지 이름: 따옴표만 다른 이름은 같은 단지(화면 규칙과 같음 — 12/22, 예전 기기에 홑따옴표가 지워진 채 남은 이름) */
@@ -62,14 +68,15 @@ const aptQ = s => String(s == null ? '' : s).replace(/['"`\u2018\u2019\u02BC\u00
 /* 지번(본번-부번, 앞자리 0·끝 '-0' 떼기) — 둘 다 있으면 같아야 같은 단지(12/28 독립 QA #908) */
 const lotN = j => { const m = /^\s*(산)?\s*0*(\d+)(?:-0*(\d*))?\s*$/.exec(String(j == null ? '' : j)); return m ? (m[1] || '') + m[2] + (m[3] ? '-' + m[3] : '') : String(j == null ? '' : j).trim(); };
 const whole = d => !!d.dong && !!lotN(d.jibun);
-const seenAt = (S, d, H) => { const s = {}; ((H && H.j) || []).forEach(r => { s[r[1]] = 1; }); if (S) (S.trades || []).concat(S.rents || []).forEach(t => { if (match(t, d)) s[(t.d || '') + '|' + lotN(t.j)] = 1; }); return Object.keys(s).length; };
-const mixed = (S, d, H) => !whole(d) && seenAt(S, d, H) > 1;
+const seenAt = (S, d, H, today) => { const s = {}; ((H && H.j) || []).forEach(r => { if (inWeek(r[0], today)) s[r[1]] = 1; });   // 7일 지난 자리는 화면처럼 셈하지 않음
+  if (S) (S.trades || []).concat(S.rents || []).forEach(t => { if (match(t, d)) s[(t.d || '') + '|' + lotN(t.j)] = 1; }); return Object.keys(s).length; };
+const mixed = (S, d, H, today) => !!d.amb || !whole(d) && seenAt(S, d, H, today) > 1;
 const match = (t, d) => t && (t.a === d.apt || (!!t.a && !!d.apt && aptQ(t.a) === aptQ(d.apt))) && (!d.band || t.b === d.band) && (!d.dong || t.d === d.dong) && (!lotN(d.jibun) || lotN(d.jibun) === lotN(t.j));
 /** 한 단지의 이번 주 거래 모으기 → {tr: [{dt,p,f,dr,m2}], rt: [{dt,dep,mo,pre}]} (기록 + 그날 공개 자료) */
 function gather(d, S, hist, today) {
   const tr = [], rt = [];
   const key = (...a) => a.join('|');
-  if (mixed(S, d, hist)) return { tr, rt };
+  if (mixed(S, d, hist, today)) return { tr, rt };
   const H = !whole(d) && hist && !hist.j ? {} : hist || {};   // 자리 기록이 없는 예전 기록은 어느 단지 것인지 몰라 쓰지 않음(화면과 같은 규칙)
   (H.tr || []).forEach(r => { if (inWeek(r[0], today)) tr.push({ dt: String(r[1]), p: +r[2], f: r[3], dr: r[4], m2: +r[5], src: 'hist', k: key(r[1], r[2], r[3], r[4], r[5]) }); });
   /* 갱신 전 금액은 '계약구분 갱신 + 종전 월세 없음'으로 확인된 계약만(12/24 — 기록 6·7번째 칸, 그날 자료 ty·up). 신규·미기재·종전 반전세·예전 기록은 쓰지 않음 */
@@ -104,7 +111,7 @@ function groupLines(es) {
 function expectLine(d, S, hist, today, twin) {
   const label = d.apt + (twin === 'lot' ? '(' + (d.dong ? d.dong + ' ' : '') + lotN(d.jibun) + ')' : twin && d.dong ? '(' + d.dong + ')' : '') + (d.band ? ' ' + bandPy(d.band) : '');   // 같은 이름이 다른 동·구에도 있으면 동 이름(화면과 같은 규칙)   // 12/28 화면과 같은 평 병기(독립 구현)
   const g = gather(d, S, hist, today), top = (a, f) => { const mx = a.reduce((m, x) => (String(x.dt) > m ? String(x.dt) : m), ''); return a.filter(x => String(x.dt) === mx).map(f); };
-  const e = { label, ren: g.rt.filter(r => r.rn && !r.mo).map(r => ({ pre: r.pre, dep: r.dep, prem: r.prem || 0, pe: r.pe || 0, cr: r.cr || 0, rr: r.rr, dt: r.dt })), trades: g.tr.length, rents: g.rt.length, state: g.tr.length || g.rt.length ? 'rows' : S && !mixed(S, d, hist) ? 'none' : 'wait', tradeTop: [], rentTop: [], parts: [] };
+  const e = { label, ren: g.rt.filter(r => r.rn && !r.mo).map(r => ({ pre: r.pre, dep: r.dep, prem: r.prem || 0, pe: r.pe || 0, cr: r.cr || 0, rr: r.rr, dt: r.dt })), trades: g.tr.length, rents: g.rt.length, state: g.tr.length || g.rt.length ? 'rows' : S && !mixed(S, d, hist, today) ? 'none' : 'wait', tradeTop: [], rentTop: [], parts: [] };
   if (e.state === 'wait') { e.text = `${label} · 오늘 자료 확인 중`; return e; }
   if (e.state === 'none') { e.text = `${label} · 이번 주 새 거래 없음`; return e; }
   if (g.tr.length) {

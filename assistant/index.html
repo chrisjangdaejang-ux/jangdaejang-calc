@@ -2422,7 +2422,8 @@ html body.gchat-on .jtab{display:flex!important}
       .concat(prefs.areas.map(function (a) { return J(DATA + 'wk/' + a.g + '.json').then(function (W) { wks[a.g] = W; }); }))
       .concat([baseOf(hm.concat(on ? watchAll() : wl, sum.danji || [])), bunPrep()])).then(function () {
       if (my !== busy) return;
-      MSGS = A.proactive({ today: TODAY, now: Date.now(), cyScore: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, qa: QA, M: M, news: NEWS, base: BASE, bun: BUN, briefs: briefs, wks: wks, prefs: prefs, plans: plans, watch: on ? watchAll() : wl, homes: hm, mem: sum });
+      var djSeen = {}; try { djSeen = JSON.parse(LSO.getItem('jdj_mydj_wk') || '{}') || {}; } catch (eS) {}   // 단지 알림도 지난 7일에 본 자리(동·지번) 기록을 함께 봄
+      MSGS = A.proactive({ today: TODAY, seen: djSeen, now: Date.now(), cyScore: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, qa: QA, M: M, news: NEWS, base: BASE, bun: BUN, briefs: briefs, wks: wks, prefs: prefs, plans: plans, watch: on ? watchAll() : wl, homes: hm, mem: sum });
       MSGS = pinMine(MSGS.map(function (m) { return hotNum(m, briefs); }));
       /* 내 단지 블록(대표 12/13 08:45 1차): 내 집·관심 단지의 이번 주 매매·전월세를 이 기기에서만 계산(서버로 보내지 않음), 기록도 기기 안(키 하나·7일) */
       if (A.myWeek) { try { var MWK = 'jdj_mydj_wk', mh = {}; try { mh = JSON.parse(LSO.getItem(MWK) || '{}') || {}; } catch (e0) { mh = {}; }
