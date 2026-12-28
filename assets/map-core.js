@@ -251,7 +251,7 @@
     return w;
   }
   /** 큰 글씨 배율(12/28 화면 실사용 시험: 휴대폰 글자 크기 130~160%에서 말풍선끼리 겹쳐 값이 가려짐 — 자리 어림이 보통 글자 기준이라).
-      말풍선과 같은 지도 칸(host) 안 숨은 13px 굵은 글자 한 줄의 실제 폭 ÷ 어림 폭. 보통 글씨(1.15배 미만)는 1(지금 화면 그대로), 키웠으면 여유 6% 더함 */
+      말풍선과 같은 지도 칸(host) 안 숨은 13px 굵은 글자 한 줄의 실제 폭 ÷ 어림 폭. 보통 글씨(1.15배 미만)는 1(지금 화면 그대로), 키웠으면 여유 6% 더함(4배까지) */
   const FS_T = '가나다라마바사아자차3,456만';
   function fontScale(host) {
     try {
@@ -260,7 +260,7 @@
       let p = host.querySelector(':scope > .jm-fsprobe');
       if (!p) { p = document.createElement('span'); p.className = 'jm-fsprobe'; p.setAttribute('aria-hidden', 'true'); p.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;font-weight:800;font-size:13px;pointer-events:none'; p.textContent = FS_T; host.appendChild(p); }
       const r = p.offsetWidth / textW(FS_T, 13);
-      return r >= 1.15 && r < 3 ? r * 1.06 : 1;
+      return r >= 1.15 ? Math.min(r, 4) * 1.06 : 1;   // 아주 큰 글씨(300%↑)도 1로 돌아가지 않게 위를 4배로만 묶음(#930 독립 QA)
     } catch (e) { return 1; }
   }
   const hit = (a, b, gap) => a.l - gap < b.r && b.l - gap < a.r && a.t - gap < b.b && b.t - gap < a.b;

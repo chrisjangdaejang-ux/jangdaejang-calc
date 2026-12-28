@@ -14,6 +14,7 @@ t(/const TW = \(s, fs\) => C\.textW\(s, fs\) \* FSK/.test(M), '아파트 지도 
 t(/function gpBox[^\n]*\* FSK/.test(M) && /function djBox[\s\S]{0,400}\* FSK;/.test(M), 'gpBox·djBox 높이도 × 배율');
 t(/function render\(\)\{\s*if \(!MAP \|\| !IX\) return;\s*fsMeasure\(\);/.test(M), '그릴 때마다 배율 다시 잼');
 t(/function declutter[\s\S]{0,400}fontScale\(\$\('map'\)\)/.test(B), '상가·건물 지도 declutter × 배율');
+t(/MC\.textW\(txt, 13\) \+ 26/.test(B), '상가·건물 말풍선 폭 = 고정 값과 실제 글 어림 중 큰 쪽(#930 QA 긴 동 이름·값)');
 let pw = null; try { pw = require('playwright'); } catch (e) {}
 (async () => {
   if (pw) {
@@ -23,12 +24,13 @@ let pw = null; try { pw = require('playwright'); } catch (e) {}
     const r = await p.evaluate(() => {
       const C = window.JDJ_MAPC, host = document.getElementById('map'), a = C.fontScale(host);
       const probe = host.querySelector('.jm-fsprobe'); probe.style.fontSize = (13 * 1.6) + 'px';   // 휴대폰 글자 160% 흉내
-      const b = C.fontScale(host); probe.style.fontSize = (13 * 1.3) + 'px'; const c = C.fontScale(host);
-      return { a, b, c, n: host.querySelectorAll('.jm-fsprobe').length, hidden: getComputedStyle(probe).visibility };
+      const b = C.fontScale(host); probe.style.fontSize = (13 * 1.3) + 'px'; const c = C.fontScale(host); probe.style.fontSize = (13 * 5) + 'px'; const big = C.fontScale(host);
+      return { a, b, c, big, n: host.querySelectorAll('.jm-fsprobe').length, hidden: getComputedStyle(probe).visibility };
     });
     t(r.a === 1, '보통 글씨 → 1', r);
     t(r.b > 1.4 && r.b < 2.2, '글자 160% → 약 1.6배', r);
     t(r.c >= 1.15 && r.c < r.b, '글자 130% → 1.15배 이상', r);
+    t(r.big > 3 && r.big <= 4 * 1.06 + 1e-9, '글자 500% → 1로 돌아가지 않고 4배까지', r);
     t(r.n === 1 && r.hidden === 'hidden', '숨은 재기 글자 하나만', r);
     await br.close();
   } else console.log('playwright 없음 — 브라우저 재기 건너뜀');

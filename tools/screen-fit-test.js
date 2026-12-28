@@ -172,6 +172,9 @@ const sleep = ms => new Promise(ok => setTimeout(ok, ms));
         /* 글자 크기에 맞춰 다시 배치하는 화면 코드(머리줄 맞춤 등)가 다시 재도록 */
         await p.evaluate(() => { window.dispatchEvent(new Event('resize')); }).catch(() => {});
         await sleep(400);
+        /* 다시 그리며 새로 생긴 칸(지도 말풍선 등)도 같은 배율로 — #930 독립 QA: 새 말풍선이 보통 글자로 남아 겹침을 덜 잡음 */
+        await p.evaluate(sc => { document.querySelectorAll('body, body *').forEach(e => { if (e.__fs0 === undefined) { e.__fs0 = parseFloat(getComputedStyle(e).fontSize) || 0; if (e.__fs0) e.style.setProperty('font-size', (e.__fs0 * sc) + 'px'); } }); }, sc).catch(() => {});
+        await sleep(150);
         const m = await p.evaluate(MEASURE, w).catch(e => ({ W: w, warns: [], fails: [{ t: '④ 검사 오류', txt: e.message.slice(0, 80) }] }));
         /* 12/23: 보통 글자(100%) 휴대폰에서 안내 띠 제목·단추 글자가 '…'로 잘리면 실패(대표가 보는 그대로 잘림) — 긴 단지 이름 목록(.nm) 같은 의도된 줄임은 주의로 둠 */
         if (sc === 1 && w < 600) for (let i = m.warns.length - 1; i >= 0; i--) { const f = m.warns[i]; if (/… 표시/.test(f.t) && MUST_FIT.test(f.el)) { m.fails.push(Object.assign({}, f, { t: '② 보통 글자인데 단추·안내 제목이 … 로 잘림' })); m.warns.splice(i, 1); } }

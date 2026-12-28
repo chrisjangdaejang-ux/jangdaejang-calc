@@ -412,10 +412,13 @@ body.bm .mwrap{background:#EEF1F4}
   /** 겹치는 말풍선 덜기: 앞(중요한 것)부터 자리를 잡고, 이미 잡힌 자리와 겹치면 그 단계에선 숨김(목록에는 그대로) */
   function declutter(arr, w, h) {
     const sz = MAP.size(), kept = [], boxes = [];
+    /* 큰 글씨 배율(assets/map-core.js fontScale — 12/28 글자 130%에서 동 말풍선 겹침) */
+    const MC = typeof window !== 'undefined' ? window.JDJ_MAPC : null, k = MC && MC.fontScale ? MC.fontScale($('map')) : 1;
     for (const v of arr) {
       const p = MAP.project(v.lat, v.lng); if (p.x < -40 || p.y < -40 || p.x > sz.w + 40 || p.y > sz.h + 40) continue;
-      /* 큰 글씨 배율(assets/map-core.js fontScale — 12/28 글자 130%에서 동 말풍선 겹침) */
-      const k = typeof window !== 'undefined' && window.JDJ_MAPC && JDJ_MAPC.fontScale ? JDJ_MAPC.fontScale($('map')) : 1, bw = (v.w || w) * k, bh = (v.h || h) * k, bx = { l: p.x - bw / 2, r: p.x + bw / 2, t: p.y - bh / 2, b: p.y + bh / 2 };
+      /* 폭은 고정 값과 실제 글(건수·동 이름·값·지분) 어림 중 큰 쪽 — 긴 동 이름·값이 고정 폭보다 넓어 겹치던 것(#930 독립 QA: 남대문로5가·충무로4가) */
+      const txt = String(v.html || '').replace(/<[^>]*>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim();
+      const bw = Math.max(v.w || w, MC && MC.textW && txt ? MC.textW(txt, 13) + 26 : 0) * k, bh = (v.h || h) * k, bx = { l: p.x - bw / 2, r: p.x + bw / 2, t: p.y - bh / 2, b: p.y + bh / 2 };
       if (!v.force && boxes.some(o => !(bx.r < o.l || bx.l > o.r || bx.b < o.t || bx.t > o.b))) continue;
       boxes.push(bx); kept.push(v);
     }
