@@ -34,7 +34,7 @@ const AV = require('../assets/asst-view.js');
   { const H = fs.readFileSync(path.join(__dirname, '..', 'assistant', 'index.html'), 'utf8'), HY = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-hybrid.js'), 'utf8');
     t(/qv\[0\] === '\^attach' \? '<button type="button" data-attach="1">📎 '/.test(H), '화면: ^attach 단추를 data-attach 로 그림');
     t(/closest\('\[data-attach\]'\)[^\n]*JDJ_ATTACH\.open\(\)/.test(H), '화면: 누르면 JDJ_ATTACH.open()(입력칸 📎 와 같은 창)');
-    t(/V\.docAsk\(msg, t\)/.test(HY), 'v1(assistant-hybrid) 답에도 같은 함수'); }
+    t(/V\.docAsk\(msg, t, /.test(HY), 'v1(assistant-hybrid) 답에도 같은 함수'); }
   delete globalThis.JDJ_ATTACH;
   console.log(`asst-attach-btn: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();

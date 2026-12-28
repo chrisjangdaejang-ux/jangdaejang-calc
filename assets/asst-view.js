@@ -479,32 +479,53 @@
      ② 분석·검토·올리기 말이 있어야(‘어떻게·확인’만으로는 아님 — '어디서 확인해'는 발급 질문)
      ③ 발급·떼는 법·작성 방법·양식·수수료·비용 같은 '방법' 질문, 서류를 빼 달라는 말(하지 말고·말고·빼고·필요 없어)은 단추 없음
      ④ 첨부 모듈이 없거나 꺼진 화면(JDJ_ATTACH 없음·on() 거짓)은 단추를 내지 않음(닫힌 상태 유지) */
+  /* 12/28 ChatGPT 재검증 HOLD(17시): '위험한 부분 알려주세요'·'문제점'·'사진을 어떻게 보내?'·'이 서류 첨부할게'에 단추가 없고, '검토하지 않아도 돼. 시세 확인해 줘'에는 붙던 것 →
+     말을 절로 나눠 봄: 서류를 안 보겠다는 절은 통째로 빼고(그 절의 서류 이름이 뒤 '시세 확인'에 이어지지 않게), 남은 절에 서류 + 보려는·보내려는 말이 있을 때만.
+     AI 답이 스스로 서류를 올려 달라고 했으면 그 뜻을 따름(이번 말에서 서류를 거절했으면 제외). 단추만 더하고 답 내용은 그대로 */
   const DOC_RX = /(등기\s*부|등기\s*사항\s*(전부\s*)?증명서|(?<!(주민\s*등록|가족\s*관계|주민)\s*)등본|건축물\s*대장|계약\s*서|특약)/,
+    DOC_ANY = /(?:^|[\s,.])(?:이|그|저|내|제|우리|받은|가진)\s*(서류|문서)|^\s*(서류|문서)/,
     DOC_NOT = /(주민\s*등록|가족\s*관계|기본\s*증명|초본)/,
-    DOC_DO = /(분석|검토|해석|점검|살펴|읽어|풀어|봐\s*(줘|주|줄|달|봐|라)|봐줘|봐\s*줄래|봐\s*주실|확인\s*(해\s*(줘|주|줄|달|봐)|부탁|좀|받고|받을|하고\s*싶)|괜찮은지|괜찮(아|나|을까)|문제\s*(없|있|될)|위험(한지|해|할까|하지|요소|한\s*거)|안전(한지|해|할까)|이상\s*(없|있)|맞는지|맞아\?|올리|올려|올릴|첨부|보낼게|보내\s*(줄게|드릴게)|드릴게|보여\s*(줄게|드릴게)|찍어|찍은|떼\s*왔|뗐|받아\s*왔|발급\s*받았)/,
+    DOC_SEND = /(올리|올려|올릴|첨부|보낼|보내(?!\s*(줘|주세|주시|달))|보여\s*(줄|드릴)|찍어|찍은|찍었|사진|스캔|파일|PDF)/i,
+    DOC_DO = /(분석|검토|해석|점검|살펴|읽어|풀어|봐|확인\s*(해|부탁|좀|받|하고\s*싶)|괜찮|문제|위험|안전|이상\s*(없|있)|맞는지|맞아\?|떼\s*왔|뗐|받아\s*왔|발급\s*받았)/,
     DOC_HOW = /((발급|떼|뗄|열람|출력|인쇄)\s*(하는|받는|받으|하려|받을|할\s*수|방법|어떻게|어디|비용|수수료|절차|가능|해야|돼|되)|어디서\s*(발급|떼|뗄|확인|열람|받|볼)|(작성|쓰는|쓸\s*때|써야|쓰는\s*법|써\s*줘)|양식|서식|샘플|예시|수수료|비용\s*(얼마|이|은)|인터넷\s*등기소|정부\s*24|무인\s*발급)/,
-    DOC_NO = /(등기\s*부|등기\s*사항|등본|건축물\s*대장|계약\s*서|특약|서류|분석)[^,.?!\n]{0,12}?(하지\s*(말|마)|말고|빼고|없이|필요\s*(없|업)|안\s*해도|안\s*봐도|생략|제외|됐고|건너)/g;
+    DOC_NEG = /(하지\s*(말|마)|말고|말구|빼고|빼\s*줘|없이|필요\s*(없|업)|생략|제외|됐고|됐어|그만|싫|관심\s*없|건너|(^|\s)안\s*(할|해|하|볼|봐|보|올|읽)|(하|보|올리|읽)지\s*않(?!\s*(은지|나|을까|은가|는지)))/,
+    DOC_OTHER = /(시세|실거래|가격|세금|취득세|양도세|대출|매물|금리|청약)/;
+  /** 말 → { live 서류를 말한 살아 있는 절들, no 서류를 안 보겠다고 함, send 보내려는 말 } */
+  function docRead(t) {
+    const out = { live: '', no: false, send: false }; let carry = '', dead = false;
+    String(t || '').split(/(?<=[.!?。\n])\s*|,\s*/).forEach((sn, si) => { if (si) carry = carry && carry.replace(/^!/, '') ? '!' + carry.replace(/^!/, '') : '';   // 다음 문장에는 '어떻게 보내?' 같은 보내는 말만 이어짐
+      sn.split(/(?<=(?:고|는데|은데|지만|니까|서))\s+/).forEach(c0 => { const c = c0.trim(); if (!c) return;
+        const c1 = c.replace(/(주민\s*등록|가족\s*관계|주민)\s*등본/g, ' '), has = DOC_RX.test(c1) || DOC_ANY.test(c1);
+        if (DOC_NEG.test(c)) { const m = DOC_NEG.exec(c), rest = c.slice(m.index + m[0].length); if (has || carry || /(분석|검토|서류)/.test(c)) { out.no = true; dead = true; carry = ''; } if (/(말고|말구|빼고|없이|제외)/.test(m[0]) && DOC_RX.test(rest)) { out.live += ' ' + rest; carry = rest; dead = false; } return; }
+        if (DOC_SEND.test(c) && (has || carry)) out.send = true;
+        if (has) { out.live += ' ' + c; carry = c; dead = false; }
+        else if (carry && !dead && !DOC_OTHER.test(c) && (carry[0] !== '!' || DOC_SEND.test(c))) out.live += ' ' + c; }); });
+    out.live = out.live.trim(); return out; }
+  const docName = q => /(등기|(?<!(주민\s*등록|가족\s*관계|주민)\s*)등본)/.test(q) ? '등기부등본' : /(계약\s*서|특약)/.test(q) ? '계약서' : '서류';
   function docIntent(t) {
-    let q = String(t || '');
-    q = q.replace(DOC_NO, ' ');   // 서류를 빼 달라는 부분은 지우고 남은 말로 다시 봄('등기부 말고 계약서 봐 줘'는 계약서)
-    if (!DOC_RX.test(q)) return '';
-    const noun = q.replace(/(주민\s*등록|가족\s*관계)\s*등본/g, ' ');
-    if (!DOC_RX.test(noun) || (DOC_NOT.test(q) && !/(등기|계약\s*서|건축물|특약)/.test(noun))) return '';
-    if (!DOC_DO.test(noun)) return '';
-    if (DOC_HOW.test(noun) && !/(분석|검토|해석|점검|올리|올려|올릴|첨부|봐\s*(줘|주)|봐줘|괜찮|위험|문제\s*(없|있))/.test(noun.replace(DOC_HOW, ' '))) return '';
-    return /(계약\s*서|특약)/.test(noun) && !/(등기|등본)/.test(noun) ? '계약서' : /등기|등본/.test(noun) ? '등기부등본' : /건축물\s*대장/.test(noun) ? '서류' : '서류';
-  }
-  function docAsk(msg, t) {
+    const R = docRead(t), q = R.live; if (!q || (DOC_NOT.test(String(t || '')) && !/(등기|계약\s*서|건축물|특약)/.test(q))) return '';
+    if (!R.send && !DOC_DO.test(q)) return '';
+    if (DOC_HOW.test(q) && !/(분석|검토|해석|점검|올리|올려|올릴|첨부|봐\s*(줘|주)|봐줘|괜찮|위험|문제)/.test(q.replace(DOC_HOW, ' '))) return '';
+    return docName(q); }
+  /** AI 답이 스스로 서류를 올려·붙여 달라고 한 문장(기관에 내라는 안내는 아님) → 서류 이름 */
+  function docWanted(text, q) {
+    const s = String(text || '').split(/(?<=[.!?。])\s+|\n+/).find(x => /(올려|올리|첨부|보내|붙여)[^.!?\n]{0,12}?(주시|주세요|주면|줄래|주실)/.test(x) && /(등기|등본|건축물\s*대장|계약\s*서|특약|서류|문서)/.test(x) && !DOC_NOT.test(x) && !/(구청|시청|주민\s*센터|은행|홈택스|정부\s*24|등기소|제출|접수|신청|기관|조합)/.test(x));
+    if (!s) return ''; const n = docName(s); return n !== '서류' ? n : DOC_RX.test(String(q || '')) ? docName(q) : '서류'; }
+  /** ctx: { u 직전 사용자 말, b 직전 비서 답 } — '사진 어떻게 보내?' 같은 이어 묻기 */
+  function docAsk(msg, t, ctx) {
     if (!msg || !msg.hy) return false;
     const A = root.JDJ_ATTACH; if (!A || typeof A.on !== 'function' || typeof A.open !== 'function' || !A.on()) return false;   // 첨부 모듈이 없거나 꺼진 화면에서는 단추를 내지 않음
-    const kind = docIntent(t); if (!kind) return false;
+    const R = docRead(t); let kind = docIntent(t);
+    if (!kind && !(R.no && !R.live)) { kind = docWanted(msg.hy.t, t);
+      if (!kind && ctx && DOC_SEND.test(String(t || '')) && !DOC_NEG.test(String(t || '')) && !DOC_OTHER.test(String(t || ''))) kind = docIntent(ctx.u) || docWanted(ctx.b, ctx.u); }
+    if (!kind) return false;
     const lab = `${kind} 올리기 (사진·PDF)`;
     const Q = Array.isArray(msg.hy.quick) ? msg.hy.quick.filter(x => x && x[0] !== '^attach') : [];
     msg.hy.quick = [['^attach', lab]].concat(Q).slice(0, 7);
     const line = `아래 [${lab}] 단추나 입력칸 왼쪽 📎 단추로 올려 주세요. 사진·파일은 이 기기 안에서만 읽고, 집예보 서버를 포함해 어디에도 보내거나 저장하지 않아요.`;
     if (String(msg.hy.t || '').indexOf('📎') < 0) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n' + line;
     return true; }
-  const API = { docAsk, docIntent, DOC_RX, v1extras, condOf, saidArgs, COND_T, topicOf, shortcuts, dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
+  const API = { docAsk, docIntent, docRead, docWanted, DOC_RX, v1extras, condOf, saidArgs, COND_T, topicOf, shortcuts, dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_AVIEW = API;
 })(typeof window !== 'undefined' ? window : globalThis);
