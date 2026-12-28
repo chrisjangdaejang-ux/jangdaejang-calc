@@ -6,7 +6,11 @@ const fs = require('fs'), path = require('path');
 const DATE = /\d{4}-\d{2}-\d{2}/g;
 /* 도구 인자·결과에 나온 번지를 '어느 건물 이름·어느 동의 번지인지'와 함께 기억(learn) — 이름 뒤 괄호 '(2004)'는 그 이름의 번지로 나온 값일 때만 번지, 아니면 준공 연도로 봄.
    숫자만 기억하면 다른 건물·다른 대화의 연도까지 지워 평가 근거가 순서에 따라 바뀜(12/29 ChatGPT #945) */
-const SEEN = new Set(), nz = v => String(v == null ? '' : v).replace(/[^가-힣A-Za-z0-9]/g, ''), YEAR = n => +n >= 1950 && +n <= 2035, main = v => (String(v).match(/\d{1,4}/) || [''])[0];
+/* 기억은 대화마다 따로(use) — 다른 대화·다른 지역의 번지가 이 대화의 준공 연도를 지우지 않게. 따로 주지 않으면 바로 앞 결과(resBrief 한 번)의 것만 */
+let DEF = new Set(), SEEN = DEF;
+const use = (ctx, fn) => { const was = SEEN; SEEN = ctx || DEF; try { return fn(); } finally { SEEN = was; } }, fresh = () => { DEF = new Set(); SEEN = DEF; return DEF; };
+const ROAD = /([가-힣][가-힣0-9]{0,14}(?:로|길))(\s*)(\d{1,4}(?:\s*-\s*\d{1,4})?)(?![\d.,]*\d)/g;   // 도로명 + 건물번호 — 주소 칸에 나온 짝일 때만 가림('기준으로 84'를 건드리지 않게)
+const nz = v => String(v == null ? '' : v).replace(/[^가-힣A-Za-z0-9]/g, ''), YEAR = n => +n >= 1950 && +n <= 2035, main = v => (String(v).match(/\d{1,4}/) || [''])[0];
 const UNIT = '(?!\\s*(?:건|곳|층|억|만|천|원|%|년|개|월|일|명|세대|가구|위|배|분|평|호선|㎡|m²|m\\b|세|살|km|차|번째|순위)|가(?![가-힣]))';   // '성수동2가'의 2가는 땅 이름
 const PLACE = new RegExp(`([가-힣]{1,8}(?:동|로)\\s?\\d{1,2}가|[가-힣]{1,8}\\d{0,2}(?:동|리|읍|면|가))(\\s*)(산\\s*)?\\d{1,4}(?:\\s*-\\s*\\d{1,4})?(?:\\s*번지)?(?![\\d.,]*\\d)${UNIT}`, 'g');   // '가상읍 9876 — …'·'가상동 산9876' : 땅 이름 바로 뒤 번지(뒤에 오는 말과 상관없이, 단위가 붙은 수는 빼고)
 const BRK = /([가-힣A-Za-z0-9][가-힣A-Za-z0-9 '’·-]{0,30}?)\s*\((?:산\s*)?(\d{1,4})(?:\s*-\s*\d{1,4})?(?:\s*번지)?\)/g;
@@ -19,6 +23,7 @@ function learn(v, key, lot) {
     K.forEach(q => { if (LOTKEY.test(q) && (typeof v[q] === 'string' || typeof v[q] === 'number')) add(main(v[q]), nm, pl); learn(v[q], q, lot); }); return; }
   if (typeof v !== 'string') return; const s = v;
   if (/%7C|\|/i.test(s)) for (const m of s.matchAll(/[?&#]d=([^&\s"'<>)]*)/gi)) { let d = m[1]; try { d = decodeURIComponent(d); } catch (e) { /* 그대로 */ } const p = d.split('|'); add(main(p[2]), [p[3]], [p[1]]); }   // 단지 링크: 지역|동|지번|이름
+  if (ADDR.test(String(key)) || /^said$/.test(String(key))) for (const x of s.matchAll(ROAD)) SEEN.add('r|' + nz(x[1]) + '|' + nz(x[3]));
   for (const x of s.matchAll(PLACE)) add(numIn(x[0], x[1]), [], [x[1]]);
   if (lot) for (const x of s.matchAll(BRK)) { const w = x[1].trim().split(/\s+/); add(x[2], w.map((_, i) => w.slice(i).join(' ')), (() => { const j = w.join(' ').match(/[가-힣]{1,8}(?:동|로)\s\d{1,2}가/g) || []; return j.length ? j : w.filter(q => /(동|리|읍|면|가)$/.test(q)); })()); }
 }
@@ -38,6 +43,7 @@ function mask(t) {
   t = t.replace(/([?&#])[^\s"'<>)]*(?:%7C|\|)[^\s"'<>)]*/gi, '$1○');                                                              // 단지 링크(d=지역|동|이름|지번|평형) — 풀면 지번이 나오므로 물음표 뒤를 통째로
   t = t.replace(/(?<=[가-힣A-Za-z0-9'’])(\s*)\((산\s*)?(\d{1,4})(\s*-\s*\d{1,4})?(\s*번지)?\)/g, (m, a, san, n, sub, bj, at, all) => (!san && !sub && !bj && YEAR(n) && !isLotName(all.slice(Math.max(0, at - 40), at), n) ? m : a + '(○)'));   // 이름 뒤 괄호 속 번지 '가상빌라(98)' — 연도 꼴은 그 이름의 번지로 나온 값일 때만
   t = t.replace(/\d{1,5}\s*번지/g, '○번지');
+  t = t.replace(ROAD, (m, a, sp, n) => (SEEN.has('r|' + nz(a) + '|' + nz(n)) ? a + (sp || ' ') + '○' : m));
   t = t.replace(PLACE, (m, a, sp, san) => (san || isLotPlace(a, numIn(m, a)) ? a + (sp || ' ') + '○' : m));   // 도구가 그 동의 번지로 준 값이거나 '산 N'
   t = t.replace(/([가-힣]{1,6}(?:\d가|동|가|리|로|길))\s+\d{1,5}(?![\d,.]*\d)(?=\s*[·,)\]\n|›]|\s*$|\s+[가-힣])(?!\s*(건|곳|층|호|㎡|평|년|개|명|세대|%|원|만|억|분|m|위))/g, '$1 ○');   // 흥인동 156
   t = t.replace(/\d{1,4}\s*동\s*\d{1,4}\s*호|\d{3,4}\s*호(?!선)/g, '○호');                                                      // 101동 1203호
@@ -87,4 +93,4 @@ function install(o) {
   fs.__piiMask = 1;
   return { out, raw };
 }
-module.exports = { learn, mask, maskValue, maskFileText, install };
+module.exports = { learn, use, fresh, mask, maskValue, maskFileText, install };

@@ -106,7 +106,10 @@ const kst = () => new Date(Date.now() + 9 * 3600e3).toISOString();
 const RS = require('./resume.js'), PII = require('./pii-mask.js');
 const SLIM = require('./slim.js');
 /** 결과 파일·채점에 넘기는 도구 결과 — 글자 자르기 대신 JSON 모양을 지키며 줄임(engine #367 12/19: 1500자 자르기로 JSON 이 깨져 채점이 맞는 숫자를 틀렸다고 봄) */
-function resBrief(res) { (res || []).forEach(x => { PII.learn(x.args, 'args', x.tool === 'lot_lookup'); PII.learn(x.r, 'r', x.tool === 'lot_lookup'); }); return (res || []).map(x => ({ tool: x.tool, args: PII.maskValue(x.args, 'args'), r: SLIM.slim(PII.maskValue(x.r || null, 'r', x.tool === 'lot_lookup' ? 'lot' : true), 2600) })); }   // 기록·채점 AI 로 나가는 것은 여기서부터 지번·PNU·호수·연락처를 가림
+/* 기록·채점 AI 로 나가는 도구 결과는 여기서부터 지번·PNU·호수·연락처를 가림. ctx = 이 대화에서 나온 번지 기억(없으면 이 결과만) */
+const maskRow = (ctx, row) => PII.use(ctx, () => PII.maskValue(row));   // 질문·답·판정 글을 이 대화의 번지 기억으로 가려서 담음(파일로 쓸 때는 다른 대화 기억이 섞이지 않음)
+function resBrief(res, ctx) { const L = res || [], c = ctx || PII.fresh(), lot = x => x.tool === 'lot_lookup';
+  return PII.use(c, () => { L.forEach(x => { PII.learn(x.args, 'args', lot(x)); PII.learn(x.r, 'r', lot(x)); }); return L.map(x => ({ tool: x.tool, args: PII.maskValue(x.args, 'args'), r: SLIM.slim(PII.maskValue(x.r || null, 'r', lot(x) ? 'lot' : true), 2600) })); }); }
 
 /** engine #501 상담형 예약 중복 확인 → { skip, why, of } · o.fetch 로 시험 */
 async function simDupCheck(o) {
@@ -243,7 +246,7 @@ async function main() {
       if (Date.now() > T_END) { stop = stop || 'time'; break; }
       const ci = nextConv++; if (ci >= convs.length) break;
       let hist = [], prevUser = [], card = [], prevClean = [], prevRes = [];
-      const C = convs[ci], simP = C.sim ? C : null, simHist = [], k0 = simP && simP.prior ? simP.prior.length : 0;
+      const C = convs[ci], simP = C.sim ? C : null, simHist = [], pii = new Set(), k0 = simP && simP.prior ? simP.prior.length : 0;
       if (k0) { const s0 = RS.stateOf(simP.prior); hist = s0.hist; prevUser = s0.prevUser; prevClean = s0.prevClean; prevRes = s0.prevRes; simHist.push(...s0.simHist); }
       for (let k = k0; simP ? k < simP.T : k < C.length; k++) {
         if (stop) break;
@@ -272,7 +275,7 @@ async function main() {
         if (x.mx && ans.text) { MX.check(x.mx, ans.text).forEach(f => { if (!g.fails.includes(f)) g.fails.push(f); }); g.cats = Array.from(new Set(g.fails.map(G.catOf))); }   // 조합 전용: 지역·종류·거래·가격 유지·정정 반영
         let jd = null;
         if (simP || (x.mx && o.mxjudge && KEY.length >= 20 && ans.text && localWon < budget)) {   // 채점 AI(기준표) — 의도·문맥·자연스러움·전문성·틀린 사실·권유
-          jd = await SIM.judgeTurn(KEY, simP ? simP.P : {name:'전국 조합', facts:'이전 사용자 발화에 나온 조건만 적용'}, simP ? simHist : hist, x.t, Object.assign({}, ans, { res: resBrief(ans.res) }), x.expect, undefined, { flagged: g.fails.filter(f => /^숫자 근거 없음/.test(f)), links: +ans.links || 0, clean: x.clean !== x.t ? x.clean : '' }); localWon += jd.won; simStat.won += jd.won; simStat.judgeWon += jd.won;
+          jd = await SIM.judgeTurn(KEY, simP ? simP.P : {name:'전국 조합', facts:'이전 사용자 발화에 나온 조건만 적용'}, simP ? simHist : hist, x.t, Object.assign({}, ans, { res: resBrief(ans.res, pii) }), x.expect, undefined, { pii, flagged: g.fails.filter(f => /^숫자 근거 없음/.test(f)), links: +ans.links || 0, clean: x.clean !== x.t ? x.clean : '' }); localWon += jd.won; simStat.won += jd.won; simStat.judgeWon += jd.won;
           if (jd.ok === null) simStat.judgeErr++; else spent.judged++;
           G.applyJudge(g.fails, jd);
           g.cats = Array.from(new Set(g.fails.map(G.catOf)));
@@ -291,9 +294,9 @@ async function main() {
           if (o.base && !(vb && vb.win)) g.fails.push('채점: 일반 비교 누락');
           g.cats = Array.from(new Set(g.fails.map(G.catOf)));
         }
-        rows.push({ ci, mxc: x.mxc, fu: x.fu, base: vb && vb.win ? { w: vb.win, miss: vb.miss, plus: vb.plus, why: vb.why, text: String(vb.base || '').slice(0, 900) } : undefined, sid: x.sid, combo: simP ? simP.combo : undefined, seed: simP ? simP.style.seed : x.mxc ? x.mxc.seed : undefined, styleName: simP ? simP.style.register + (simP.style.mods.length ? '+' + simP.style.mods.join('+') : '') : x.mxc ? '말투 ' + x.mxc.ax.tone : undefined, region: simP ? simP.style.region.label : x.mxc ? x.mxc.label : undefined, qc: simP && x.clean !== x.t ? x.clean : undefined, noise: simP && x.noise && x.noise.length ? x.noise : undefined, links: +ans.links || 0, act: x.act || undefined, expect: x.expect || undefined, judge: jd && jd.ok !== null ? { s: jd.score, i: jd.intent, c: jd.context, n: jd.natural, e: jd.expert, w: jd.wrong ? 1 : 0, p: jd.push ? 1 : 0, m: jd.fakemem ? 1 : 0, rb: jd.rb || undefined, why: jd.why } : undefined, i: x.i, domain: dom[x.sid] || '', q: x.t, ok: !g.fails.length, fails: g.fails, warns: g.warns, cats: g.cats, live: !!ans.live, kind: ans.kind || '', text: String(ans.text || '').slice(0, 2500), why: ans.why || '',
-          tools: ans.tools || [], res: resBrief(ans.res), ms: ans.ms, won: Math.round((+ans.won || 0) * 100) / 100, model: ans.model || '', eng: ans.eng || undefined, fixed: +ans.fixed || 0, dropped: +ans.dropped || 0, dropped0: +ans.dropped0 || 0,
-          rounds: +ans.rounds || 0, pre: +ans.pre || 0, first, preCard: String(ans.preCard || '').slice(0, 120), lat: ans.lat && typeof ans.lat === 'object' ? { srv: (ans.lat.srv || []).slice(0, 6), tool: +ans.lat.tool || 0, pre: +ans.lat.pre || 0, preFail: String(ans.lat.preFail || '').slice(0, 12), first: ans.lat.first == null ? null : +ans.lat.first, firstAi: ans.lat.firstAi == null ? null : +ans.lat.firstAi, via: String(ans.lat.via || '').slice(0, 8), vias: (ans.lat.vias || []).slice(0, 6).map(v => String(v).slice(0, 8)), wkWhy: String(ans.lat.wkWhy || '').slice(0, 12) } : null });   // 느린 곳 숫자로(서버 왕복별 ms·도구 ms·미리 계산) — 12/10 속도 개선
+        rows.push(maskRow(pii, { ci, mxc: x.mxc, fu: x.fu, base: vb && vb.win ? { w: vb.win, miss: vb.miss, plus: vb.plus, why: vb.why, text: String(vb.base || '').slice(0, 900) } : undefined, sid: x.sid, combo: simP ? simP.combo : undefined, seed: simP ? simP.style.seed : x.mxc ? x.mxc.seed : undefined, styleName: simP ? simP.style.register + (simP.style.mods.length ? '+' + simP.style.mods.join('+') : '') : x.mxc ? '말투 ' + x.mxc.ax.tone : undefined, region: simP ? simP.style.region.label : x.mxc ? x.mxc.label : undefined, qc: simP && x.clean !== x.t ? x.clean : undefined, noise: simP && x.noise && x.noise.length ? x.noise : undefined, links: +ans.links || 0, act: x.act || undefined, expect: x.expect || undefined, judge: jd && jd.ok !== null ? { s: jd.score, i: jd.intent, c: jd.context, n: jd.natural, e: jd.expert, w: jd.wrong ? 1 : 0, p: jd.push ? 1 : 0, m: jd.fakemem ? 1 : 0, rb: jd.rb || undefined, why: jd.why } : undefined, i: x.i, domain: dom[x.sid] || '', q: x.t, ok: !g.fails.length, fails: g.fails, warns: g.warns, cats: g.cats, live: !!ans.live, kind: ans.kind || '', text: String(ans.text || '').slice(0, 2500), why: ans.why || '',
+          tools: ans.tools || [], res: resBrief(ans.res, pii), ms: ans.ms, won: Math.round((+ans.won || 0) * 100) / 100, model: ans.model || '', eng: ans.eng || undefined, fixed: +ans.fixed || 0, dropped: +ans.dropped || 0, dropped0: +ans.dropped0 || 0,
+          rounds: +ans.rounds || 0, pre: +ans.pre || 0, first, preCard: String(ans.preCard || '').slice(0, 120), lat: ans.lat && typeof ans.lat === 'object' ? { srv: (ans.lat.srv || []).slice(0, 6), tool: +ans.lat.tool || 0, pre: +ans.lat.pre || 0, preFail: String(ans.lat.preFail || '').slice(0, 12), first: ans.lat.first == null ? null : +ans.lat.first, firstAi: ans.lat.firstAi == null ? null : +ans.lat.firstAi, via: String(ans.lat.via || '').slice(0, 8), vias: (ans.lat.vias || []).slice(0, 6).map(v => String(v).slice(0, 8)), wkWhy: String(ans.lat.wkWhy || '').slice(0, 12) } : null }));   // 느린 곳 숫자로(서버 왕복별 ms·도구 ms·미리 계산) — 12/10 속도 개선
         done++;
         console.log(`${done}/${NT} ${x.sid}#${x.i} ${g.fails.length ? '실패 ' + g.cats.join(',') : '발화 자동 검사 무오류'} 첫 내용 ${(first / 1000).toFixed(1)}초 · 완료 ${(ans.ms / 1000).toFixed(1)}초 · 서버 ${(ans.lat && ans.lat.srv || []).length || ans.rounds || '?'}번${ans.pre ? ' · 미리 계산 ' + ans.pre : ''}`);
         (ans.res || []).forEach(z => { if (z && z.r && z.r.ok) prevRes.push(z); }); prevRes = prevRes.slice(-30); hist.push({ r: 'u', t: x.t }); prevUser.push(x.t); prevClean.push(x.clean || x.t); if (ans.text) { const s0 = String(ans.text).replace(/\*\*/g, ''); hist.push({ r: 'b', t: s0.length > 200 ? s0.slice(0, 140) + ' … ' + s0.slice(-57) : s0 }); }   // 화면 asst-card turnsOf 와 같은 모양(앞 140 + 끝 57)
