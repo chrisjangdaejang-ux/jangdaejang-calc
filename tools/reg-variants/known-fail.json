@@ -1,0 +1,1337 @@
+{
+ "note": "고치는 중인 알려진 실패(가상 데이터). 키마다 정확한 실패 서명(sig: 원인 코드+필드별 기대·관측)으로 고정 — 서명에 없는 새 증상이 생기면 시험 실패. 새 실패는 여기에 넣지 말고 고쳐 주세요(known-fail-make.js 는 줄이기만 함). 원인 코드 뜻은 causes.",
+ "causes": {
+  "R1": "줄 번호 오인 — 앞 줄 끝 숫자(주소 번지 '시험로 10'·'(2024카단1234)')가 순위번호로 잡히고 진짜 순위번호는 등기목적 글자에 섞임(guard-core.js ROW·PURP 앞부분 [가-힣0-9()·\\s]{0,30}? · CAND). 'N번…말소'가 안 맞아 말소된 권리가 살아남고, 빈 번호가 '번호 없음'으로 판독 불가",
+  "R2": "사진·스캔 OCR 이 표 세로줄을 | ㅣ _ ! 로 읽어 '순위번호 목적 날짜' 모양이 깨짐 → 갑구 줄 0개 → 등기부 모양 못 찾음/판독 불가",
+  "R3": "지분전부이전으로 단독이 된 뒤에도 공유자 지분 줄을 모두 살아 있는 공유로 봄(regSum co·owners)",
+  "R4": "'소유권일부이전'(단독→공유) 목적 이름이 PURP 에 없어 줄을 못 나눔 → 앞 소유자를 단독 소유로 표시",
+  "R5": "다른 앱 재구성 캡처: 목적과 날짜 사이에 '접수' 글자가 있어 줄로 못 나눔(다른 담당 수정 중 — 고친 뒤 스크롤 겹침으로 같은 줄이 두 번 나와도 두 번 세지 않는지, 최신 줄이 위인 역순에서도 지금 집주인을 맞히는지 이 시험이 확인)",
+  "R6": "판독 불가 상태에서도 '집주인'·'있어요'를 단정 표시 — 읽힌 줄만으로 마지막 소유권 줄·말소 글자를 놓친 압류를 그대로 보여 줌"
+ },
+ "items": {
+  "apt-all-cancelled.pdf-wide.A": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "flag:auction:want=0:got=r",
+    "flag:seize:want=0:got=r",
+    "lien:n:extra=24000"
+   ]
+  },
+  "apt-all-cancelled.pdf-wide.B": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "flag:auction:want=0:got=r",
+    "flag:seize:want=0:got=r",
+    "lien:n:extra=24000"
+   ]
+  },
+  "apt-all-cancelled.pdf.A": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "flag:seize:want=0:got=r",
+    "lien:n:extra=24000"
+   ]
+  },
+  "apt-all-cancelled.pdf.B": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "flag:seize:want=0:got=r",
+    "lien:n:extra=24000"
+   ]
+  },
+  "apt-all-cancelled.photo-ok.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "unsure:을구에 적힌 줄|갑구 1번 줄(소유권)|갑구 첫번 줄(앞부분)|3쪽(전체 3쪽 중)"
+   ]
+  },
+  "apt-all-cancelled.photo-ok.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "unsure:을구에 적힌 줄|갑구 1번 줄(소유권)|갑구 첫번 줄(앞부분)|3쪽(전체 3쪽 중)"
+   ]
+  },
+  "apt-all-cancelled.scan.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "apt-all-cancelled.scan.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "apt-all-cancelled.shot-recon.A": {
+   "st": "miss",
+   "cause": [
+    "R5"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "apt-all-cancelled.shot-recon.B": {
+   "st": "miss",
+   "cause": [
+    "R5"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "apt-basic.pdf-wide.A": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "flag:seize:want=0:got=r",
+    "lien:n:extra=12000"
+   ]
+  },
+  "apt-basic.pdf-wide.B": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "flag:seize:want=0:got=r",
+    "lien:n:extra=12000"
+   ]
+  },
+  "apt-basic.pdf.A": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "flag:seize:want=0:got=r",
+    "lien:n:extra=12000",
+    "lien:n:extra=24000"
+   ]
+  },
+  "apt-basic.pdf.B": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "flag:seize:want=0:got=r",
+    "lien:n:extra=12000",
+    "lien:n:extra=24000"
+   ]
+  },
+  "apt-basic.photo-ok.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "apt-basic.photo-ok.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "apt-basic.photo-pages.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "unsure:을구에 적힌 줄|갑구 첫번 줄(앞부분)|을구 26번 줄(근저당)|을구 20번 줄(근저당)|갑구 1번 줄(번호 없음)|갑구 2번 줄(번호 없음)|갑구 3번 줄(번호 없음)|갑구 4번 줄(번호 없음)"
+   ]
+  },
+  "apt-basic.photo-pages.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "unsure:을구에 적힌 줄|갑구 첫번 줄(앞부분)|을구 26번 줄(근저당)|을구 20번 줄(근저당)|갑구 1번 줄(번호 없음)|갑구 2번 줄(번호 없음)|갑구 3번 줄(번호 없음)|갑구 4번 줄(번호 없음)"
+   ]
+  },
+  "apt-basic.scan.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "apt-basic.scan.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "apt-basic.shot-recon-rev.A": {
+   "st": "miss",
+   "cause": [
+    "R5"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "apt-basic.shot-recon-rev.B": {
+   "st": "miss",
+   "cause": [
+    "R5"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "apt-basic.shot-recon.A": {
+   "st": "miss",
+   "cause": [
+    "R5"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "apt-basic.shot-recon.B": {
+   "st": "miss",
+   "cause": [
+    "R5"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "apt-basic.shot-viewer.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "apt-basic.shot-viewer.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "apt-lease.pdf-wide.A": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "lien:n:extra=30000"
+   ]
+  },
+  "apt-lease.pdf-wide.B": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "lien:n:extra=30000"
+   ]
+  },
+  "apt-lease.pdf.A": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "lien:n:extra=30000"
+   ]
+  },
+  "apt-lease.pdf.B": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "lien:n:extra=30000"
+   ]
+  },
+  "apt-lease.photo-ok.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "apt-lease.photo-ok.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "apt-lease.scan.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "apt-lease.scan.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "apt-lease.shot-recon.A": {
+   "st": "miss",
+   "cause": [
+    "R5"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "apt-lease.shot-recon.B": {
+   "st": "miss",
+   "cause": [
+    "R5"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "apt-long.pdf-wide.A": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "lien:n:extra=12000",
+    "lien:n:extra=42000"
+   ]
+  },
+  "apt-long.pdf-wide.B": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "lien:n:extra=12000",
+    "lien:n:extra=42000"
+   ]
+  },
+  "apt-long.pdf.A": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "lien:n:extra=12000",
+    "lien:n:extra=42000"
+   ]
+  },
+  "apt-long.pdf.B": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "lien:n:extra=12000",
+    "lien:n:extra=42000"
+   ]
+  },
+  "apt-long.photo-pages.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "apt-long.photo-pages.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "apt-long.scan.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "apt-long.scan.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "apt-long.shot-viewer.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "unsure:을구에 적힌 줄|을구 20번 줄(근저당)|갑구 2번 줄(번호 없음)|갑구 3번 줄(번호 없음)"
+   ]
+  },
+  "apt-long.shot-viewer.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "unsure:을구에 적힌 줄|을구 20번 줄(근저당)|갑구 2번 줄(번호 없음)|갑구 3번 줄(번호 없음)"
+   ]
+  },
+  "apt-trust-done.pdf-wide.A": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "owner:want=최*시(2020-03-20):got=가상개발주식회사(2020-02-14)"
+   ]
+  },
+  "apt-trust-done.pdf-wide.B": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "owner:want=최*시(2020-03-20):got=가상개발주식회사(2020-02-14)"
+   ]
+  },
+  "apt-trust-done.pdf.A": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "flag:trust:want=0:got=r",
+    "owner:want=최*시(2020-03-20):got=가상개발주식회사(2020-02-14)"
+   ]
+  },
+  "apt-trust-done.pdf.B": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "flag:trust:want=0:got=r",
+    "owner:want=최*시(2020-03-20):got=가상개발주식회사(2020-02-14)"
+   ]
+  },
+  "apt-trust-done.photo-ok.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "apt-trust-done.photo-ok.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "apt-trust-done.photo-pages.A": {
+   "st": "fatal",
+   "cause": [
+    "R2",
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "owner:want=최*시(2020-03-20):got=가상개발주식회사(2020-02-14)"
+   ]
+  },
+  "apt-trust-done.photo-pages.B": {
+   "st": "fatal",
+   "cause": [
+    "R2",
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "owner:want=최*시(2020-03-20):got=가상개발주식회사(2020-02-14)"
+   ]
+  },
+  "apt-trust-done.scan.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "apt-trust-done.scan.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "apt-trust-done.shot-recon-rev.A": {
+   "st": "miss",
+   "cause": [
+    "R5"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "apt-trust-done.shot-recon-rev.B": {
+   "st": "miss",
+   "cause": [
+    "R5"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "apt-trust-done.shot-recon.A": {
+   "st": "miss",
+   "cause": [
+    "R5"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "apt-trust-done.shot-recon.B": {
+   "st": "miss",
+   "cause": [
+    "R5"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "apt-trust-live.pdf-wide.A": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "unsure:갑구 110번 줄(신탁)|갑구 3번 줄(신탁)|갑구 2번 줄(번호 없음)|갑구 3번 줄(번호 없음)|갑구 4번 줄(번호 없음)|갑구 5번 줄(번호 없음)|갑구 6번 줄(번호 없음)|갑구 7번 줄(번호 없음)|갑구 8번 줄(번호 없음)|갑구 9번 줄(번호 없음)"
+   ]
+  },
+  "apt-trust-live.pdf-wide.B": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "unsure:갑구 110번 줄(신탁)|갑구 3번 줄(신탁)|갑구 2번 줄(번호 없음)|갑구 3번 줄(번호 없음)|갑구 4번 줄(번호 없음)|갑구 5번 줄(번호 없음)|갑구 6번 줄(번호 없음)|갑구 7번 줄(번호 없음)|갑구 8번 줄(번호 없음)|갑구 9번 줄(번호 없음)"
+   ]
+  },
+  "apt-trust-live.pdf.A": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "unsure:갑구 3번 줄(신탁)|갑구 2번 줄(번호 없음)|갑구 3번 줄(번호 없음)|갑구 4번 줄(번호 없음)|갑구 5번 줄(번호 없음)|갑구 6번 줄(번호 없음)|갑구 7번 줄(번호 없음)|갑구 8번 줄(번호 없음)|갑구 9번 줄(번호 없음)"
+   ]
+  },
+  "apt-trust-live.pdf.B": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "unsure:갑구 3번 줄(신탁)|갑구 2번 줄(번호 없음)|갑구 3번 줄(번호 없음)|갑구 4번 줄(번호 없음)|갑구 5번 줄(번호 없음)|갑구 6번 줄(번호 없음)|갑구 7번 줄(번호 없음)|갑구 8번 줄(번호 없음)|갑구 9번 줄(번호 없음)"
+   ]
+  },
+  "apt-trust-live.photo-ok.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "apt-trust-live.photo-ok.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "apt-trust-live.scan.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "apt-trust-live.scan.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "apt-trust-live.shot-recon.A": {
+   "st": "miss",
+   "cause": [
+    "R5"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "apt-trust-live.shot-recon.B": {
+   "st": "miss",
+   "cause": [
+    "R5"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "house-jeonse.pdf-wide.A": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "flag:seize:want=0:got=r"
+   ]
+  },
+  "house-jeonse.pdf-wide.B": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "flag:seize:want=0:got=r"
+   ]
+  },
+  "house-jeonse.pdf.A": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "flag:seize:want=0:got=r"
+   ]
+  },
+  "house-jeonse.pdf.B": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "flag:seize:want=0:got=r"
+   ]
+  },
+  "house-jeonse.photo-ok.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "house-jeonse.photo-ok.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "house-jeonse.photo-tilt.A": {
+   "st": "fatal",
+   "cause": [
+    "R2",
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "flag:seize:want=0:got=r",
+    "owner:want=오*의:got=-"
+   ]
+  },
+  "house-jeonse.photo-tilt.B": {
+   "st": "fatal",
+   "cause": [
+    "R2",
+    "R1",
+    "R6"
+   ],
+   "sig": [
+    "flag:seize:want=0:got=r",
+    "owner:want=오*의:got=-"
+   ]
+  },
+  "house-jeonse.scan.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "house-jeonse.scan.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "house-single-to-co.pdf-wide.A": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R4",
+    "R6"
+   ],
+   "sig": [
+    "owner:want=co:got=오*의(2010-08-09)"
+   ]
+  },
+  "house-single-to-co.pdf-wide.B": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R4",
+    "R6"
+   ],
+   "sig": [
+    "owner:want=co:got=오*의(2010-08-09)"
+   ]
+  },
+  "house-single-to-co.pdf.A": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R4",
+    "R6"
+   ],
+   "sig": [
+    "owner:want=co:got=오*의(2010-08-09)"
+   ]
+  },
+  "house-single-to-co.pdf.B": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R4",
+    "R6"
+   ],
+   "sig": [
+    "owner:want=co:got=오*의(2010-08-09)"
+   ]
+  },
+  "house-single-to-co.photo-ok.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "house-single-to-co.photo-ok.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "house-single-to-co.scan.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "house-single-to-co.scan.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "land.pdf-wide.A": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "unsure:을구 1번 줄(근저당)"
+   ]
+  },
+  "land.pdf-wide.B": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "unsure:을구 1번 줄(근저당)"
+   ]
+  },
+  "land.pdf.A": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "unsure:을구 1번 줄(근저당)"
+   ]
+  },
+  "land.pdf.B": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "unsure:을구 1번 줄(근저당)"
+   ]
+  },
+  "land.photo-ok.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "land.photo-ok.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "land.scan.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "unsure:을구에 적힌 줄|을구 1번 줄(근저당)|을구 2번 줄(지상권)"
+   ]
+  },
+  "land.scan.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "unsure:을구에 적힌 줄|을구 1번 줄(근저당)|을구 2번 줄(지상권)"
+   ]
+  },
+  "officetel-risk.pdf-wide.A": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "unsure:을구 20번 줄(근저당)|갑구 2번 줄(번호 없음)|갑구 5번 줄(번호 없음)|갑구 8번 줄(번호 없음)|갑구 9번 줄(번호 없음)|갑구 10번 줄(번호 없음)|갑구 11번 줄(번호 없음)|갑구 12번 줄(번호 없음)|갑구 13번 줄(번호 없음)|갑구 14번 줄(번호 없음)|갑구 15번 줄(번호 없음)|갑구 16번 줄(번호 없음)|갑구 17번 줄(번호 없음)|갑구 18번 줄(번호 없음)|갑구 19번 줄(번호 없음)|갑구 20번 줄(번호 없음)|갑구 21번 줄(번호 없음)|갑구 22번 줄(번호 없음)|갑구 23번 줄(번호 없음)|갑구 24번 줄(번호 없음)"
+   ]
+  },
+  "officetel-risk.pdf-wide.B": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "unsure:을구 20번 줄(근저당)|갑구 2번 줄(번호 없음)|갑구 5번 줄(번호 없음)|갑구 8번 줄(번호 없음)|갑구 9번 줄(번호 없음)|갑구 10번 줄(번호 없음)|갑구 11번 줄(번호 없음)|갑구 12번 줄(번호 없음)|갑구 13번 줄(번호 없음)|갑구 14번 줄(번호 없음)|갑구 15번 줄(번호 없음)|갑구 16번 줄(번호 없음)|갑구 17번 줄(번호 없음)|갑구 18번 줄(번호 없음)|갑구 19번 줄(번호 없음)|갑구 20번 줄(번호 없음)|갑구 21번 줄(번호 없음)|갑구 22번 줄(번호 없음)|갑구 23번 줄(번호 없음)|갑구 24번 줄(번호 없음)"
+   ]
+  },
+  "officetel-risk.pdf.A": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "unsure:갑구 6번 줄(임의경매)|을구 20번 줄(근저당)|갑구 2번 줄(번호 없음)|갑구 5번 줄(번호 없음)|갑구 6번 줄(번호 없음)|갑구 8번 줄(번호 없음)|갑구 9번 줄(번호 없음)|갑구 10번 줄(번호 없음)|갑구 11번 줄(번호 없음)|갑구 12번 줄(번호 없음)|갑구 13번 줄(번호 없음)|갑구 14번 줄(번호 없음)|갑구 15번 줄(번호 없음)|갑구 16번 줄(번호 없음)|갑구 17번 줄(번호 없음)|갑구 18번 줄(번호 없음)|갑구 19번 줄(번호 없음)|갑구 20번 줄(번호 없음)|갑구 21번 줄(번호 없음)|갑구 22번 줄(번호 없음)|갑구 23번 줄(번호 없음)|갑구 24번 줄(번호 없음)"
+   ]
+  },
+  "officetel-risk.pdf.B": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "unsure:갑구 6번 줄(임의경매)|을구 20번 줄(근저당)|갑구 2번 줄(번호 없음)|갑구 5번 줄(번호 없음)|갑구 6번 줄(번호 없음)|갑구 8번 줄(번호 없음)|갑구 9번 줄(번호 없음)|갑구 10번 줄(번호 없음)|갑구 11번 줄(번호 없음)|갑구 12번 줄(번호 없음)|갑구 13번 줄(번호 없음)|갑구 14번 줄(번호 없음)|갑구 15번 줄(번호 없음)|갑구 16번 줄(번호 없음)|갑구 17번 줄(번호 없음)|갑구 18번 줄(번호 없음)|갑구 19번 줄(번호 없음)|갑구 20번 줄(번호 없음)|갑구 21번 줄(번호 없음)|갑구 22번 줄(번호 없음)|갑구 23번 줄(번호 없음)|갑구 24번 줄(번호 없음)"
+   ]
+  },
+  "officetel-risk.photo-ok.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "owner:want=강*험:got=-",
+    "unsure:을구에 적힌 줄|갑구 1번 줄(소유권)|갑구 첫번 줄(앞부분)|을구 20번 줄(근저당)|갑구 1번 줄(번호 없음)|갑구 2번 줄(번호 없음)|갑구 5번 줄(번호 없음)|갑구 6번 줄(번호 없음)|갑구 7번 줄(번호 없음)|갑구 8번 줄(번호 없음)|갑구 9번 줄(번호 없음)|갑구 10번 줄(번호 없음)|갑구 11번 줄(번호 없음)|갑구 12번 줄(번호 없음)|갑구 13번 줄(번호 없음)|갑구 14번 줄(번호 없음)|갑구 15번 줄(번호 없음)|갑구 16번 줄(번호 없음)|갑구 17번 줄(번호 없음)|갑구 18번 줄(번호 없음)|갑구 19번 줄(번호 없음)|갑구 20번 줄(번호 없음)|갑구 21번 줄(번호 없음)|갑구 22번 줄(번호 없음)|갑구 23번 줄(번호 없음)|갑구 24번 줄(번호 없음)"
+   ]
+  },
+  "officetel-risk.photo-ok.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "owner:want=강*험:got=-",
+    "unsure:을구에 적힌 줄|갑구 1번 줄(소유권)|갑구 첫번 줄(앞부분)|을구 20번 줄(근저당)|갑구 1번 줄(번호 없음)|갑구 2번 줄(번호 없음)|갑구 5번 줄(번호 없음)|갑구 6번 줄(번호 없음)|갑구 7번 줄(번호 없음)|갑구 8번 줄(번호 없음)|갑구 9번 줄(번호 없음)|갑구 10번 줄(번호 없음)|갑구 11번 줄(번호 없음)|갑구 12번 줄(번호 없음)|갑구 13번 줄(번호 없음)|갑구 14번 줄(번호 없음)|갑구 15번 줄(번호 없음)|갑구 16번 줄(번호 없음)|갑구 17번 줄(번호 없음)|갑구 18번 줄(번호 없음)|갑구 19번 줄(번호 없음)|갑구 20번 줄(번호 없음)|갑구 21번 줄(번호 없음)|갑구 22번 줄(번호 없음)|갑구 23번 줄(번호 없음)|갑구 24번 줄(번호 없음)"
+   ]
+  },
+  "officetel-risk.photo-pages.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "owner:want=강*험:got=-",
+    "unsure:을구에 적힌 줄|갑구 1번 줄(소유권)|갑구 2번 줄(소유권)|갑구 첫번 줄(앞부분)|을구 20번 줄(근저당)|갑구 1번 줄(번호 없음)|갑구 2번 줄(번호 없음)"
+   ]
+  },
+  "officetel-risk.photo-pages.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "owner:want=강*험:got=-",
+    "unsure:을구에 적힌 줄|갑구 1번 줄(소유권)|갑구 2번 줄(소유권)|갑구 첫번 줄(앞부분)|을구 20번 줄(근저당)|갑구 1번 줄(번호 없음)|갑구 2번 줄(번호 없음)"
+   ]
+  },
+  "officetel-risk.scan.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "owner:want=강*험:got=-",
+    "unsure:을구에 적힌 줄|갑구 1번 줄(소유권)|갑구 2번 줄(소유권)|갑구 첫번 줄(앞부분)|을구 1번 줄(근저당)|을구 20번 줄(근저당)|갑구 1번 줄(번호 없음)|갑구 2번 줄(번호 없음)|갑구 5번 줄(번호 없음)|갑구 6번 줄(번호 없음)|갑구 7번 줄(번호 없음)|갑구 8번 줄(번호 없음)|갑구 9번 줄(번호 없음)|갑구 10번 줄(번호 없음)|갑구 11번 줄(번호 없음)|갑구 12번 줄(번호 없음)|갑구 13번 줄(번호 없음)|갑구 14번 줄(번호 없음)|갑구 15번 줄(번호 없음)|갑구 16번 줄(번호 없음)|갑구 17번 줄(번호 없음)|갑구 18번 줄(번호 없음)|갑구 19번 줄(번호 없음)|갑구 20번 줄(번호 없음)|갑구 21번 줄(번호 없음)|갑구 22번 줄(번호 없음)|갑구 23번 줄(번호 없음)|갑구 24번 줄(번호 없음)"
+   ]
+  },
+  "officetel-risk.scan.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "owner:want=강*험:got=-",
+    "unsure:을구에 적힌 줄|갑구 1번 줄(소유권)|갑구 2번 줄(소유권)|갑구 첫번 줄(앞부분)|을구 1번 줄(근저당)|을구 20번 줄(근저당)|갑구 1번 줄(번호 없음)|갑구 2번 줄(번호 없음)|갑구 5번 줄(번호 없음)|갑구 6번 줄(번호 없음)|갑구 7번 줄(번호 없음)|갑구 8번 줄(번호 없음)|갑구 9번 줄(번호 없음)|갑구 10번 줄(번호 없음)|갑구 11번 줄(번호 없음)|갑구 12번 줄(번호 없음)|갑구 13번 줄(번호 없음)|갑구 14번 줄(번호 없음)|갑구 15번 줄(번호 없음)|갑구 16번 줄(번호 없음)|갑구 17번 줄(번호 없음)|갑구 18번 줄(번호 없음)|갑구 19번 줄(번호 없음)|갑구 20번 줄(번호 없음)|갑구 21번 줄(번호 없음)|갑구 22번 줄(번호 없음)|갑구 23번 줄(번호 없음)|갑구 24번 줄(번호 없음)"
+   ]
+  },
+  "officetel-risk.shot-recon.A": {
+   "st": "miss",
+   "cause": [
+    "R5"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "officetel-risk.shot-recon.B": {
+   "st": "miss",
+   "cause": [
+    "R5"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "officetel-risk.shot-viewer.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "owner:want=강*험:got=-",
+    "unsure:을구에 적힌 줄|갑구 1번 줄(소유권)|갑구 2번 줄(소유권)|갑구 첫번 줄(앞부분)|을구 1번 줄(근저당)|을구 20번 줄(근저당)|갑구 1번 줄(번호 없음)|갑구 2번 줄(번호 없음)|갑구 5번 줄(번호 없음)|갑구 6번 줄(번호 없음)|갑구 7번 줄(번호 없음)|갑구 8번 줄(번호 없음)|갑구 9번 줄(번호 없음)|갑구 10번 줄(번호 없음)|갑구 11번 줄(번호 없음)|갑구 12번 줄(번호 없음)|갑구 13번 줄(번호 없음)|갑구 14번 줄(번호 없음)|갑구 15번 줄(번호 없음)|갑구 16번 줄(번호 없음)|갑구 17번 줄(번호 없음)|갑구 18번 줄(번호 없음)|갑구 19번 줄(번호 없음)|갑구 20번 줄(번호 없음)|갑구 21번 줄(번호 없음)|갑구 22번 줄(번호 없음)|갑구 23번 줄(번호 없음)|갑구 24번 줄(번호 없음)"
+   ]
+  },
+  "officetel-risk.shot-viewer.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "owner:want=강*험:got=-",
+    "unsure:을구에 적힌 줄|갑구 1번 줄(소유권)|갑구 2번 줄(소유권)|갑구 첫번 줄(앞부분)|을구 1번 줄(근저당)|을구 20번 줄(근저당)|갑구 1번 줄(번호 없음)|갑구 2번 줄(번호 없음)|갑구 5번 줄(번호 없음)|갑구 6번 줄(번호 없음)|갑구 7번 줄(번호 없음)|갑구 8번 줄(번호 없음)|갑구 9번 줄(번호 없음)|갑구 10번 줄(번호 없음)|갑구 11번 줄(번호 없음)|갑구 12번 줄(번호 없음)|갑구 13번 줄(번호 없음)|갑구 14번 줄(번호 없음)|갑구 15번 줄(번호 없음)|갑구 16번 줄(번호 없음)|갑구 17번 줄(번호 없음)|갑구 18번 줄(번호 없음)|갑구 19번 줄(번호 없음)|갑구 20번 줄(번호 없음)|갑구 21번 줄(번호 없음)|갑구 22번 줄(번호 없음)|갑구 23번 줄(번호 없음)|갑구 24번 줄(번호 없음)"
+   ]
+  },
+  "villa-co-to-single.pdf-wide.A": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R3",
+    "R6"
+   ],
+   "sig": [
+    "owner:want=김*나:got=co"
+   ]
+  },
+  "villa-co-to-single.pdf-wide.B": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R3",
+    "R6"
+   ],
+   "sig": [
+    "owner:want=김*나:got=co"
+   ]
+  },
+  "villa-co-to-single.pdf.A": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R3",
+    "R6"
+   ],
+   "sig": [
+    "owner:want=김*나:got=co"
+   ]
+  },
+  "villa-co-to-single.pdf.B": {
+   "st": "fatal",
+   "cause": [
+    "R1",
+    "R3",
+    "R6"
+   ],
+   "sig": [
+    "owner:want=김*나:got=co"
+   ]
+  },
+  "villa-co-to-single.photo-ok.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "villa-co-to-single.photo-ok.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "villa-co.pdf-wide.A": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "unsure:갑구 2번 줄(지분)"
+   ]
+  },
+  "villa-co.pdf-wide.B": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "unsure:갑구 2번 줄(지분)"
+   ]
+  },
+  "villa-co.pdf.A": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "unsure:갑구 2번 줄(지분)"
+   ]
+  },
+  "villa-co.pdf.B": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "unsure:갑구 2번 줄(지분)"
+   ]
+  },
+  "villa-co.photo-ok.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "villa-co.photo-ok.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "villa-co.scan.A": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:notreg"
+   ]
+  },
+  "villa-co.scan.B": {
+   "st": "miss",
+   "cause": [
+    "R2",
+    "R1"
+   ],
+   "sig": [
+    "err:regFail"
+   ]
+  },
+  "villa-prov.pdf-wide.A": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "unsure:갑구 3번 줄(소유권)|갑구 2번 줄(번호 없음)|갑구 3번 줄(번호 없음)|갑구 4번 줄(번호 없음)|갑구 5번 줄(번호 없음)|갑구 6번 줄(번호 없음)|갑구 7번 줄(번호 없음)|갑구 8번 줄(번호 없음)"
+   ]
+  },
+  "villa-prov.pdf-wide.B": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "unsure:갑구 3번 줄(소유권)|갑구 2번 줄(번호 없음)|갑구 3번 줄(번호 없음)|갑구 4번 줄(번호 없음)|갑구 5번 줄(번호 없음)|갑구 6번 줄(번호 없음)|갑구 7번 줄(번호 없음)|갑구 8번 줄(번호 없음)"
+   ]
+  },
+  "villa-prov.pdf.A": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "unsure:갑구 3번 줄(소유권)|갑구 2번 줄(번호 없음)|갑구 3번 줄(번호 없음)|갑구 4번 줄(번호 없음)|갑구 5번 줄(번호 없음)|갑구 6번 줄(번호 없음)|갑구 7번 줄(번호 없음)|갑구 8번 줄(번호 없음)"
+   ]
+  },
+  "villa-prov.pdf.B": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "unsure:갑구 3번 줄(소유권)|갑구 2번 줄(번호 없음)|갑구 3번 줄(번호 없음)|갑구 4번 줄(번호 없음)|갑구 5번 줄(번호 없음)|갑구 6번 줄(번호 없음)|갑구 7번 줄(번호 없음)|갑구 8번 줄(번호 없음)"
+   ]
+  },
+  "villa-prov.photo-ok.A": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "owner:want=홍*시:got=-",
+    "unsure:갑구 1번 줄(소유권)|갑구 8번 줄(소유권)|갑구 첫번 줄(앞부분)|갑구 1번 줄(번호 없음)|갑구 2번 줄(번호 없음)|갑구 3번 줄(번호 없음)|갑구 4번 줄(번호 없음)|갑구 5번 줄(번호 없음)|갑구 6번 줄(번호 없음)|갑구 7번 줄(번호 없음)|갑구 8번 줄(번호 없음)"
+   ]
+  },
+  "villa-prov.photo-ok.B": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "owner:want=홍*시:got=-",
+    "unsure:갑구 1번 줄(소유권)|갑구 8번 줄(소유권)|갑구 첫번 줄(앞부분)|갑구 1번 줄(번호 없음)|갑구 2번 줄(번호 없음)|갑구 3번 줄(번호 없음)|갑구 4번 줄(번호 없음)|갑구 5번 줄(번호 없음)|갑구 6번 줄(번호 없음)|갑구 7번 줄(번호 없음)|갑구 8번 줄(번호 없음)"
+   ]
+  },
+  "villa-prov.scan.A": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "owner:want=홍*시:got=-",
+    "unsure:갑구 2번 줄(소유권)|갑구 3번 줄(소유권)|갑구 첫번 줄(앞부분)|갑구 1번 줄(번호 없음)|갑구 2번 줄(번호 없음)|갑구 3번 줄(번호 없음)|갑구 4번 줄(번호 없음)|갑구 5번 줄(번호 없음)|갑구 6번 줄(번호 없음)|갑구 7번 줄(번호 없음)|갑구 8번 줄(번호 없음)"
+   ]
+  },
+  "villa-prov.scan.B": {
+   "st": "miss",
+   "cause": [
+    "R1"
+   ],
+   "sig": [
+    "owner:want=홍*시:got=-",
+    "unsure:갑구 2번 줄(소유권)|갑구 3번 줄(소유권)|갑구 첫번 줄(앞부분)|갑구 1번 줄(번호 없음)|갑구 2번 줄(번호 없음)|갑구 3번 줄(번호 없음)|갑구 4번 줄(번호 없음)|갑구 5번 줄(번호 없음)|갑구 6번 줄(번호 없음)|갑구 7번 줄(번호 없음)|갑구 8번 줄(번호 없음)"
+   ]
+  }
+ }
+}
