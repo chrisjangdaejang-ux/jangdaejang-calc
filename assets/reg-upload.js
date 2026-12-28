@@ -150,10 +150,24 @@
     return { text: out.join('\n').replace(/[【[(〈]\s*([갑을])\s*구\s*[】\])〉]/g, '【 $1 구 】'), weak };
   }
 
+  /* 결과 보고서(assets/reg-report.js): 결론 → 3영역 신호 → 내 보증금 vs 경매 후 남는 돈 → 할 일 → 최우선변제·가상 심사·매물 요약. 이 기기 안에서만 그려요.
+     처음 화면을 열 때 미리 불러 두면 표제부(주소·전용면적·건물 종류)도 함께 읽어요(guard-core parseText 결과에 보이지 않는 칸으로만) */
+  let RRP = null;
+  function rrLoad(base) {
+    if (root.JDJ_REGRPT) return Promise.resolve(root.JDJ_REGRPT);
+    if (typeof document === 'undefined' || !document.createElement || !document.head) return Promise.resolve(null);
+    return RRP || (RRP = new Promise(ok => { const s = document.createElement('script'); s.src = base + 'assets/reg-report.js?v=1'; s.onload = () => ok(root.JDJ_REGRPT || null); s.onerror = () => { RRP = null; ok(null); }; document.head.appendChild(s); }));
+  }
+  function report(box, reg, sum, rep, opt) {
+    if (typeof document === 'undefined' || !document.createElement || !box || !box.insertBefore) return;
+    rrLoad(opt.base || '').then(R => { if (R && R.mount) try { R.mount(box, reg, sum, rep, opt); } catch (e) { if (root.console) console.warn('reg-report', e); } });
+  }
+
   function mount(el, opt) {
     if (!el || !G) return;
     opt = opt || {}; style();
     const base = opt.base || '';
+    rrLoad(base);
     el.innerHTML = `<section class="ru" aria-labelledby="ruT">
       <h3 id="ruT">내가 뗀 등기부 올리기<span class="ru-free">무료</span></h3>
       <p>인터넷등기소에서 직접 뗀 등기부 PDF나 등기부를 찍은 사진을 고르면 집주인·근저당·압류·경매·신탁 같은 위험 신호를 쉬운 말로 정리하고, <b>선순위 채권</b> 칸도 채워 드려요.</p>
@@ -277,7 +291,8 @@
       out.innerHTML = `예상 매각가 <b>${G.man(r.sale)}</b> − 앞선 권리 <b>${G.man(r.ahead)}</b> → 돌려받을 수 있는 보증금 <b>${G.man(r.back.lo)} ~ ${G.man(r.back.hi)}</b>${r.short > 0 ? `<br><span style="color:#B42318;font-weight:800">최대 ${G.man(r.short)}을(를) 돌려받지 못할 수 있어요.</span>` : '<br><span style="color:#0E7A4F;font-weight:800">이 가정에서는 보증금 전액이 남아요.</span>'}<br><small>범위는 팔릴 비율을 ${Math.round(r.ratio * 100) - 10}%~${Math.round(r.ratio * 100)}%로 놓고 계산했어요.</small>`;
     };
     ['simP', 'simR', 'simD'].forEach(id => box.querySelector('#' + id).addEventListener('input', sim)); sim();
+    report(box, reg, sum, rep, opt);
     return sum;
   }
-  root.JDJ_REGUP = { mount, render, pdfText, isPdf, polyRS, ERR, GET_STEPS, PHONE_STEPS, sniff };
+  root.JDJ_REGUP = { mount, render, rrLoad, pdfText, isPdf, polyRS, ERR, GET_STEPS, PHONE_STEPS, sniff };
 })(typeof window !== 'undefined' ? window : this);
