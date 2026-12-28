@@ -2,7 +2,8 @@
    ① V-G1#3: 3번째 턴에 AI 가 엑스포 매매가 대신 예산 6억(60000)을 넣음 → 이 대화 후보의 도구 값(53600)으로
    ② 부대비용 전세: 후보 대표값(jeonse_med)으로 · 대표값 없고 사례 1건 값이면 뺌 ③ 사용자가 이번 문장에 금액을 말하면 바꾸지 않음
    ④ 다음 턴 자료에 '이 대화의 후보' 요약(이름·가격·면적·전세 대표값)이 두 턴 뒤에도 남음
-   ⑤ V-G2#1: '부산 해운대구 좌동' 인데 AI 가 region 해운대구만 → dong 좌동 채움 · 다른 구의 동이면 안 채움 */
+   ⑤ V-G2#1: '부산 해운대구 좌동' 인데 AI 가 region 해운대구만 → dong 좌동 채움 · 다른 구의 동이면 안 채움
+   ⑥ engine #367 12/27 MX004: 같은 화면에서 새 대화(앞 비서 답 없음)를 시작하면 앞 대화 후보가 '이 대화의 후보'로 넘어가지 않음 */
 'use strict';
 const V2 = require('../assets/assistant-v2.js'), AT = require('../assets/assistant-tools.js');
 let fail = 0, n = 0; const check = (k, ok, x) => { n++; if (!ok) { fail++; console.log('✗ ' + k, x !== undefined ? JSON.stringify(x).slice(0, 600) : ''); } else console.log('✓ ' + k); };
@@ -27,6 +28,12 @@ const ITEMS = [{ apt: '엑스포', dong: '전민동', code: '30200', area: 116.4
   seen.length = 0; await ask('엑스포를 7억에 사면 부대비용은?');
   const c4 = seen.find(x => x.tool === 'closing_costs');
   check('③ 사용자가 이번 문장에 금액(7억)을 말하면 그 값 그대로', c4 && c4.price === 70000, c4);
+
+  /* ⑥ 새 대화: 같은 화면(A)에서 앞 비서 답 없이 새로 물으면 지난 대화 후보(엑스포 5억 3,600만)로 도구 값을 바꾸지 않음 */
+  script.push([['closing_costs', { price: 60000, own: 'none', apt: '엑스포' }]]); k = script.length - 1; seen.length = 0;
+  await A.handle('엑스포 부대비용 알려 줘', null, { turns: [] });
+  const c6 = seen.find(x => x.tool === 'closing_costs');
+  check('⑥ 새 대화에는 앞 대화 후보 값을 묶지 않음(60000 그대로)', c6 && c6.price === 60000, c6);
 
   /* ⑤ 동 채우기 */
   const s2 = []; const TL2 = { NAMES: AT.NAMES, TOOLS: AT.TOOLS, run: async c => { s2.push(Object.assign({}, c.args)); return { ok: true, value: { head: 'x', items: [] } }; } };

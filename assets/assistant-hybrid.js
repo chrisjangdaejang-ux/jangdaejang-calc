@@ -1732,6 +1732,8 @@
     }
     async function handle0(text, hst, info) {
       info = Object.assign({}, info || {});
+      /* 새 대화(앞 비서 답 없음)면 지난 대화에서 찾은 후보를 비움(engine #367 12/27 MX004 — 앞 대화의 아파트 후보가 새 대화의 '이 대화의 후보'로 넘어가던 것) */
+      if (!(Array.isArray(info.turns) ? info.turns : []).some(x => x && x.r === 'b' && x.k !== 'card')) { const C0 = candsOf(E); if (C0) C0.clear(); }
       if (info.live == null) info.live = liveOn();
       let t = ((G0 => G0 && G0.spokenFix ? G0.spokenFix(String(text || '').trim()).text : String(text || '').trim())((E && E.G) || GC()));
       { const rq = ambReply(t, info); if (rq) t = ((G0 => G0 && G0.spokenFix ? G0.spokenFix(rq).text : rq)((E && E.G) || GC())); }   // 지역 고르기에 짧게 답했으면 원래 질문 + 그 이름으로
@@ -1976,7 +1978,7 @@
   }
   const cssOf = () => ((AV() || {}).CSS || '');   // 글 모양(CSS)도 assets/answer-render.js 로(12/22)
 
-  const API = { FRAG, fragMsg, _groundArgs: groundArgs, saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, cyPre, rsCases, CALC_Q, topicSwitch, cyFacts, cyFix, acqPre, needGate, cyRulesPre, guCode, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades, _gwangjuAsk: gwangjuAsk, _siseLead: siseLead, _ambReply: ambReply, _givenFrom: givenFrom };
+  const API = { FRAG, fragMsg, _groundArgs: groundArgs, _candPut: candPutV1, saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, cyPre, rsCases, CALC_Q, topicSwitch, cyFacts, cyFix, acqPre, needGate, cyRulesPre, guCode, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades, _gwangjuAsk: gwangjuAsk, _siseLead: siseLead, _ambReply: ambReply, _givenFrom: givenFrom };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);
