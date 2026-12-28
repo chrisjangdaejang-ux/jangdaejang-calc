@@ -108,6 +108,13 @@ const SLIM = require('./slim.js');
 /** 결과 파일·채점에 넘기는 도구 결과 — 글자 자르기 대신 JSON 모양을 지키며 줄임(engine #367 12/19: 1500자 자르기로 JSON 이 깨져 채점이 맞는 숫자를 틀렸다고 봄) */
 /* 기록·채점 AI 로 나가는 도구 결과는 여기서부터 지번·PNU·호수·연락처를 가림. ctx = 이 대화에서 나온 번지 기억(없으면 이 결과만) */
 /* 가리기 전 원문(질문·답·도구 결과)은 비공개 raw 폴더(out 밖 — 올리지도 복사하지도 않음)의 rows-original.json 에만: 가림이 맞는 정보를 지웠는지 견주어 볼 수 있게(12/29 ChatGPT #945) */
+const siteSha = d => { try { return require('child_process').execFileSync('git', ['-C', d, 'rev-parse', 'HEAD'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch (e) { return ''; } };
+/** 시험한 답 파일이 지금 고객 사이트가 내려 주는 파일과 같은지(버전 꼬리표 ?v= 만 다른 것은 같음) — 못 받으면 '확인 못 함'(같다고 하지 않음) */
+async function customerSame(site, fetchF) {
+  const F = fetchF || fetch, B = 'https://zipyebo.com/', nv = s => String(s).replace(/\?v=[\w.-]+/g, '').replace(/\r/g, ''), out = { diff: [], miss: [] };
+  for (const f of ['assistant/index.html', 'assets/assistant-v2.js', 'assets/llm-gateway.js', 'assets/assistant-tools.js', 'assets/guide-core.js', 'assets/asst-tables.js']) {
+    try { const c = new AbortController(), tm = setTimeout(() => c.abort(), 15000), r = await F(B + f.replace(/index\.html$/, '') + '?t=' + Date.now(), { signal: c.signal }); const t = r && r.ok ? await r.text() : ''; clearTimeout(tm); if (!t) out.miss.push(f); else if (nv(t) !== nv(fs.readFileSync(path.join(site, f), 'utf8'))) out.diff.push(f); } catch (e) { out.miss.push(f); } }
+  out.say = out.miss.length ? '같은지 확인 못 함' : out.diff.length ? '다름(' + out.diff.join(', ') + ')' : '같음'; return out; }
 const ORIG = [];
 const keepOrig = (row, res) => { ORIG.push(Object.assign({}, row, { res: (res || []).map(x => ({ tool: x.tool, args: x.args, r: SLIM.slim(x.r || null, 2600) })) })); return row; };
 const maskRow = (ctx, row) => PII.use(ctx, () => PII.maskValue(row));   // 질문·답·판정 글을 이 대화의 번지 기억으로 가려서 담음(파일로 쓸 때는 다른 대화 기억이 섞이지 않음)
@@ -222,8 +229,9 @@ async function main() {
   const T_END = Date.now() + Math.max(1, +o.mins || 75) * 60e3;
   meta.par = PAR;
   const errs = [], rows = []; let failRun = 0, stop = '', usage0 = null, usageN = null, localWon = 0, done = 0, nextConv = 0, test0 = null, page = null, checking = false;
-  const ENG = o.v1 ? 'v1' : 'v2'; let engFatal = ''; const halted = (at, x, w) => { if (!engFatal) return false; const r2 = v => Math.round((+v || 0) * 100) / 100, z = { user: r2(w.user), answer: r2(w.answer), judge: r2(w.judge) }; (meta.engineLate = meta.engineLate || []).push({ sid: x.sid, i: x.i, at, cost: z, won: r2(z.user + z.answer + z.judge) }); return true; };
-  const spent = { asked: 0, answered: 0, judged: 0, answer: 0 };   // 불일치가 나온 뒤에는 돈 드는 다음 단계(질문·채점·일반 비교)를 새로 시작하지 않음 — 이미 시작돼 있던 호출만 기록하고 그 턴은 결과로 세지 않음(이어 하기 때 다시)
+  const ENG = o.v1 ? 'v1' : 'v2'; let engFatal = ''; const wrongBy = a => (a.eng ? a.eng !== ENG : a.live) ? 'engine:' + (a.eng || 'unknown') : o.luna && /sol/i.test(String(a.model || '')) ? 'engine:model-' + a.model : '';   // 이 답이 고객과 다른 방식·모델이면 그 이유
+   const halted = (at, x, w) => { if (!engFatal) return false; const r2 = v => Math.round((+v || 0) * 100) / 100, z = { user: r2(w.user), answer: r2(w.answer), judge: r2(w.judge) }; (meta.engineLate = meta.engineLate || []).push({ sid: x.sid, i: x.i, at, cost: z, won: r2(z.user + z.answer + z.judge) }); return true; };
+  const spent = { asked: 0, answered: 0, judged: 0, answer: 0, regress: 0 };   // 불일치가 나온 뒤에는 돈 드는 다음 단계(질문·채점·일반 비교)를 새로 시작하지 않음 — 이미 시작돼 있던 호출만 기록하고 그 턴은 결과로 세지 않음(이어 하기 때 다시)
     // 답 방식이 다른 것은 한 번이라도 있으면 끝까지 남김 — 예산·시간으로 먼저 멈췄어도 실패
   async function mkPage() {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
@@ -272,7 +280,7 @@ async function main() {
         finally { clearTimeout(tmo); }
         ans.ms = Date.now() - t0; localWon += +ans.won || 0; spent.answer += +ans.won || 0; if (ans.live) spent.answered++;
         const first = Math.min(ans.ms, ans.first != null && ans.preCard ? +ans.first || 0 : Infinity, ans.lat && ans.lat.first != null ? +ans.lat.first : Infinity);   // 새 AI 상담 서버면 실시간 답(lat.first — 근거 확인된 글이 처음 보인 때)도 첫 내용   // v20 첫 내용 표시 시간: 먼저 보여 주는 숫자 카드가 있으면 그때, 없으면 AI 답이 온 때
-        const other = o.luna && /sol/i.test(String(ans.model || '')); if ((ans.eng ? ans.eng !== ENG : ans.live) || other) { engFatal = engFatal || (other ? 'engine:model-' + ans.model : 'engine:' + (ans.eng || 'unknown')); stop = stop || engFatal; (meta.engineBad = meta.engineBad || []).push({ sid: x.sid, i: x.i, eng: ans.eng || '', won: Math.round((+ans.won || 0) * 100) / 100, stop }); break; }   // 사람이 쓰는 답 방식과 다르면 바로 멈춤(12/29 — 219턴이 옛 답을 잰 것)
+        if (wrongBy(ans)) { engFatal = engFatal || wrongBy(ans); stop = stop || engFatal; (meta.engineBad = meta.engineBad || []).push({ sid: x.sid, i: x.i, eng: ans.eng || '', won: Math.round((+ans.won || 0) * 100) / 100, stop }); break; }   // 사람이 쓰는 답 방식과 다르면 바로 멈춤(12/29 — 219턴이 옛 답을 잰 것)
         if (halted('채점 전', x, { user: uWon, answer: ans.won })) break;
         const g = G.grade(x, ans, { prevUser: prevUser.concat(prevClean), clean: x.clean, card, today, prevRes });   // prevRes: 같은 대화 앞 턴 도구 결과(앞에서 계산한 취득세를 다시 말하면 근거 있음 — engine #367 12/19 ⑤)
         if (x.mx && ans.text) { MX.check(x.mx, ans.text).forEach(f => { if (!g.fails.includes(f)) g.fails.push(f); }); g.cats = Array.from(new Set(g.fails.map(G.catOf))); }   // 조합 전용: 지역·종류·거래·가격 유지·정정 반영
@@ -333,10 +341,13 @@ async function main() {
       const askOn = pg => async (t, h, u) => { const t0 = Date.now(); let ans, tmo = null;
         try { ans = await Promise.race([pg.evaluate(([a, b, c]) => window.JDJ_ASST_TEST.ask(a, b, c), [t, h, u]), new Promise((_, rj) => { tmo = setTimeout(() => rj(new Error('timeout')), 120000); })]); }
         catch (e) { ans = { live: false, why: /timeout/.test(String(e && e.message)) ? 'timeout' : 'error' }; } finally { clearTimeout(tmo); }
-        ans.ms = Date.now() - t0; return ans; };
+        ans.ms = Date.now() - t0; spent.asked++; spent.regress += +ans.won || 0; if (ans.live) spent.answered++;
+        if (wrongBy(ans)) { engFatal = engFatal || wrongBy(ans); stop = stop || engFatal; (meta.engineBad = meta.engineBad || []).push({ sid: '회귀', eng: ans.eng || '', won: Math.round((+ans.won || 0) * 100) / 100, stop }); }
+        return ans; };
       await Promise.all(pages.map(async pg => { const ask = askOn(pg);
         while (!stop) { const c = sel[rn++]; if (!c) break; if (regWon >= regBudget) { stop = stop || ''; break; }
-          const r = await RG.replayCase(c, ask, (x, ans, ctx) => G.grade(x, ans, Object.assign({ today }, ctx)));
+          const r = await RG.replayCase(c, async (...a) => (engFatal ? { live: false, why: 'engine' } : ask(...a)), (x, ans, ctx) => G.grade(x, ans, Object.assign({ today }, ctx)));
+          if (engFatal) break;   // 답 방식이 다르면 이 사례는 판정하지 않고 비교·채점도 시작하지 않음
           /* 일반 AI 비교로 떨어졌던 사례(c.base — 대표 12/18 '고쳐서 다시 시험해 통과할 때까지'): 정규식만으로는 '일반 AI보다 못함'을 못 가리므로 같은 대화를 그대로 넘겨 비교(only 에 base·baseweb 가 있을 때만, 회귀 예산 안에서) */
           if (c.base && o.base && KEY.length >= 20 && !r.inconclusive && r.text && regWon + r.won < regBudget) {
             let vb; try { vb = await SIM.vsBase(KEY, r.histBefore || [], c.user, r.text, undefined, !!o.baseweb); } catch (e) { vb = { won: 0, win: null, why: 'err' }; }
@@ -381,7 +392,7 @@ async function main() {
   }
   /* 비용: 결과로 세지 못한 답(답 방식 불일치·중단)에 쓴 돈도 총액에 넣고 따로 적음. 진단 한 번(약 1원)은 화면이 금액을 모르므로 서버 집계에만 들어감 */
   { const r1 = v => Math.round(v * 100) / 100, counted = rows.reduce((a, r) => a + (+r.won || 0), 0); meta.calls = { asked: spent.asked, answered: spent.answered, judged: spent.judged, rows: rows.length };
-    meta.cost = { total: r1(spent.answer + simStat.won), answer: r1(spent.answer), answerNotCounted: r1(Math.max(0, spent.answer - counted)), user: r1(simStat.userWon), judge: r1(simStat.judgeWon) }; sum.won = Math.round(spent.answer);
+    meta.cost = { total: r1(spent.answer + spent.regress + simStat.won), regress: r1(spent.regress), answer: r1(spent.answer), answerNotCounted: r1(Math.max(0, spent.answer - counted)), user: r1(simStat.userWon), judge: r1(simStat.judgeWon) }; sum.won = Math.round(spent.answer);
     if (SIMN) console.log(`비용(화면 어림): 합계 ${meta.cost.total}원 = 답 ${meta.cost.answer}(결과로 못 센 답 ${meta.cost.answerNotCounted}) + 손님 역할 ${meta.cost.user} + 채점·비교 ${meta.cost.judge} · 질문 ${spent.asked} · 답 ${spent.answered} · 채점 ${spent.judged}`); }
   /* 새 AI 상담 서버 실시간 답: 첫 AI 글자 시간(lat.firstAi — 구글 서버는 다 만든 뒤 한 번에라 값 없음) · 어느 서버가 답했나(wk·gas·gas-fb) */
   { const q = (xs, p) => { const a = xs.filter(x => x != null).sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(a.length * p))] : null; };
@@ -397,7 +408,11 @@ async function main() {
     if (rows.length && page) await page.evaluate(r => window.JDJ_ASST_TEST.report(r), G.serverReport(sum, 'ai-' + String(o.set || 'sample').split('/').pop().replace(/\.json.*$/, ''))).catch(() => null);
   } catch (e) {}
   if (usage && usage.run != null) sum.wonServer = usage.run;
-  if (engFatal) meta.engineFatal = engFatal; meta.stopDetail = stop; meta.pageErrors = errs.slice(0, 10);
+  if (engFatal) meta.engineFatal = engFatal; meta.stopDetail = stop;
+  /* 무엇을 쟀는지(12/29 ChatGPT #945 A): 시험한 코드의 커밋·고객 사이트의 커밋이 같은 답 파일인지·답 방식·모델·서버 경로·시험 종류·분모. 시험 설정이 아니라 실제 답에 적혀 온 값으로 셈 */
+  { const cnt = f => { const m = {}; rows.forEach(r => [].concat(f(r)).filter(Boolean).forEach(k => { m[k] = (m[k] || 0) + 1; })); return m; };
+    meta.basis = { mode: RSI ? '이어 하기' : MXN ? '조합' : SIMN ? '상담형' : o.regressonly ? '회귀' : '고정 질문', code: siteSha(site), customer: await customerSame(site, o.fetch), engine: cnt(r => r.eng), model: cnt(r => r.model), server: cnt(r => (r.lat && r.lat.vias) || []), planned: NT, asked: spent.asked, rows: rows.length, valid: !engFatal && rows.every(r => !r.live || r.eng === ENG) };
+    console.log(`잰 대상: ${meta.basis.mode} · 코드 ${meta.basis.code || '확인 못 함'} · 고객 사이트와 ${meta.basis.customer.say} · 답 방식 ${JSON.stringify(meta.basis.engine)} · 모델 ${JSON.stringify(meta.basis.model)} · 계획 ${NT} 중 물음 ${spent.asked} · 결과 ${rows.length}${meta.basis.valid ? '' : ' · 성적으로 쓰지 않음'}`); } meta.pageErrors = errs.slice(0, 10);
   /* 이번 실행 보고(report.js) — 규칙 vs AI · 분류별 · 오류 유형 · 회귀 · 비용 + summary.json */
   try {
     const verdicts = {}; ((meta.dialog && meta.dialog.details) || []).forEach(d => { if (d.rubric) verdicts[d.sid] = d.rubric; });
@@ -427,5 +442,5 @@ async function main() {
   if (/^notlive|^error/.test(stop) && !rows.length) process.exitCode = 1;
   if (engFatal) { process.exitCode = 2; console.log(`::error title=답 방식이 달라 시험을 멈춤::기대 ${ENG} · 실제 ${engFatal.slice(7)}${meta.engineBad ? ` · 잘못된 답 ${meta.engineBad.length}턴 ${meta.engineBad.reduce((a, z) => a + z.won, 0).toFixed(1)}원` : ' · 유료 호출 0'} · 이 실행은 통과로 세지 않음`); }
 }
-module.exports = { maskRow, setFiles, QUEUE_DIR, args, loadSets, pick, serve, resBrief, warmProbe, speedOf, main, simDupCheck };
+module.exports = { customerSame, maskRow, setFiles, QUEUE_DIR, args, loadSets, pick, serve, resBrief, warmProbe, speedOf, main, simDupCheck };
 if (require.main === module) main().catch(e => { console.log('실제 AI 시험 실행기 오류: ' + String(e && e.message || e).slice(0, 200)); process.exitCode = 1; });
