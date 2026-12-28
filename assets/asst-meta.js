@@ -30,12 +30,25 @@
   const hide = raw => String(raw || '').replace(/(^|\n)[ \t`*]*@(?:@[^\n]*)?(?=\n|$)/g, '$1');
   /** show → 조회 결과들. 번호가 하나라도 없으면 null(지금 규칙) */
   function shown(meta, results) { if (!meta || !meta.show) return null; const L = meta.show.map(q => (results || []).find(x => x && x.qid === q && x.r && x.r.ok)); return L.every(Boolean) ? L : null; }
-  /** 말한 최종 기간과 조회한 기간이 다름 → { want, got } | null. 원한 기간 가운데 하나라도 조회했으면(또는 기간 조회가 없으면) null */
+  /** 말한 최종 기간(months)과 받은 기간을 통째로 대조 → null(같음·견줄 수 없음) | { want, got, miss, extra, none, retry, items }
+      miss = 원했는데 못 받은 기간, extra = 원하지 않은 기간, items = extra 조회(표·본문·기준일에서 뺌), none = 원한 기간을 하나도 못 받음, retry = 아직 불러 보지 않은 기간 */
   function periodGap(meta, results) {
     if (!meta || !meta.months || !meta.months.length) return null;
-    const L = (results || []).filter(x => x && x.r && x.r.ok && !x.r.dup && !x.auto && x.tool === 'area_trades' && +(x.args || {}).months > 0); if (!L.length) return null;
-    const got = [...new Set(L.map(x => +x.args.months))]; return got.some(m => meta.months.indexOf(m) >= 0) ? null : { want: meta.months, got }; }
-  const API = { HINT, RULE, parse, hide, shown, periodGap, KINDS };
+    const A = (results || []).filter(x => x && x.r && !x.r.dup && !x.auto && x.tool === 'area_trades' && +(x.args || {}).months > 0), L = A.filter(x => x.r.ok); if (!L.length) return null;
+    const mo = x => +x.args.months, want = meta.months, got = [...new Set(L.map(mo))], miss = want.filter(m => got.indexOf(m) < 0), items = L.filter(x => want.indexOf(mo(x)) < 0), extra = got.filter(m => want.indexOf(m) < 0);
+    if (!miss.length && !extra.length) return null;
+    return { want, got, miss, extra, items, none: miss.length === want.length, retry: miss.filter(m => !A.some(x => mo(x) === m)) }; }
+  /** 글이 그 기간들을 '확인하지 못했다'고 이미 밝혔는지 */
+  const NOTGOT = /(확인하지\s*못|확인할\s*수\s*없|별도로\s*확인|따로\s*확인|자료가\s*없|받지\s*못|찾지\s*못|불러오지\s*못|확인이\s*필요|확인해야)/;
+  const cut = x => String(x || '').split(/(?<=[.!?。])\s+|\n+/);
+  function told(text, labels) { return labels.every(re => cut(text).some(c => re.test(c) && NOTGOT.test(c))); }
+  /** 그 기간의 숫자를 말한 마디를 뺌(쉼표로 이어진 마디까지). 표 줄(|)은 줄째 */
+  function dropPeriod(text, res) {
+    const hit = c => /\d/.test(c) && res.some(re => re.test(c));
+    return String(text || '').split('\n').map(l => (/^\s*\|/.test(l) ? (hit(l) ? null : l) : l.split(/(?<=[.!?。])\s+/).map(c => (hit(c) ? c.split(/,\s+/).filter(z => !hit(z)).join(', ') : c)).filter(c => c.trim()).join(' '))).filter(l => l !== null).join('\n').replace(/\n{3,}/g, '\n\n').trim(); }
+  /** 기간 이름 찾기: 6 → '6개월·반년', 12 → '12개월·1년' (16개월·11년의 끝자리와 섞이지 않게) */
+  const labelRe = n => new RegExp('(?<![\\d.])(?:' + [n + '\\s*(?:개월|달)'].concat(n % 12 ? [] : [(n / 12) + '\\s*년(?!\\s*\\d+\\s*개월)(?!\\s*반)']).concat(n === 6 ? ['(?:반\\s*년)'] : []).concat(n === 3 ? ['(?:석\\s*달|세\\s*달)'] : []).join('|') + ')');
+  const API = { HINT, RULE, parse, hide, shown, periodGap, told, dropPeriod, labelRe, KINDS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_AMETA = API;
 })(typeof window !== 'undefined' ? window : globalThis);
