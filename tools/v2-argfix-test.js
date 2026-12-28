@@ -190,5 +190,14 @@ const E = { T, ADJ, today: '2026-12-26' }, base = { kind: 'land', acqp: 20000, s
     const h1 = await go2('다른 도시의 빌라 전세 얼마야?', '부산 북구'); t(!/광주/.test(h1), "부산 북구 결과에 '광주 북구' 접두 없음", h1);
     const h2 = await go2('전세는 얼마야?', '광주광역시 북구'); t(/^광주 북구 빌라\(연립·다세대\) 기준이에요\./.test(h2.replace(/^[^가-힣]*/, '')), '같은 광주 북구는 접두 유지', h2);
     AT.TOOLS.region_lease.run = RL0; }
+  /* 10회차 qb07-2: '보증금은 1천 5백까지' — 도구 지역(울산 중구)+동(태화동, 같은 이름 동이 안동에도)이어도 대화 지역 접두 · '중구'의 '중'이 '중간값'에 걸려 접두를 건너뛰지 않음 */
+  { const GC = require('../assets/guide-core.js'), IX = require('./fixtures/owner-seq/index.json'), SGL = Object.keys(IX.sgg).map(c => { const g = IX.sgg[c], sd = IX.sido.find(x => x.name === g.sido) || {}; return { code: c, name: g.name, sido: g.sido, short: sd.short || '' }; });
+    const fin = x => ({ ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: x }), call = (n, a) => ({ ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'tool', items: [{ role: 'user', content: 'u' }], calls: [{ call_id: 'w' + Math.random(), name: n, arguments: JSON.stringify(a) }] });
+    const seq = [call('oneroom_rent', { region: '울산 중구', dong: '태화동', band: '1' }), fin('울산 중구 태화동 빌라 월세 보증금 중간값은 617.5만 원이에요.'), call('oneroom_rent', { region: '울산 중구', dong: '태화동', band: '1' }), fin('최근 원룸 신규 계약의 보증금 중간값은 617.5만 원이에요.')]; let k = 0;
+    const gw = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => b.action === 'llmStatus' ? { ok: true, live: true } : seq[Math.min(k++, 3)] });
+    const TLq = { NAMES: Object.keys(AT.TOOLS), TOOLS: AT.TOOLS, run: async () => ({ ok: true, value: { code: '31110', dong: '태화동', head: '태화동 원룸 월세 보증금 617.5만 원' } }) };
+    const A = V2.create({ gw, E: { G: GC, sggList: SGL, sidoList: IX.sido, today: '2026-12-28' }, TL: TLq }), q1 = '태화동 빌라 월세 보증금 1천, 월세 55 이하', r1 = await A.handle(q1, null, { turns: [] });
+    const r2 = await A.handle('보증금은 1천 5백까지', null, { turns: [{ r: 'u', t: q1 }, { r: 'b', t: r1.msgs[0].hy.t }] }), h2 = r2.msgs[0].hy.t;
+    t(/^울산 중구 빌라\(연립·다세대\) 기준이에요\./.test(h2.replace(/^[^가-힣]*/, '')), "qb07-2 '보증금은 1천 5백까지' → 첫 문단에 울산 중구", h2); }
   console.log(`v2-argfix: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();
