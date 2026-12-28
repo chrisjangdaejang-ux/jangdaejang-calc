@@ -249,7 +249,7 @@
     return 'sise';
   }
   function shortcuts(results, t, E) {
-    E = E || {}; const R = (results || []).filter(x => x && x.tool), L = [], put = (tt, href) => { if (href && !L.some(l => l.href === href) && L.length < 3) L.push({ t: tt, href, sc: 1 }); };
+    E = E || {}; let R = (results || []).filter(x => x && x.tool); const L = [], put = (tt, href) => { if (href && !L.some(l => l.href === href) && L.length < 3) L.push({ t: tt, href, sc: 1 }); };
     const AT = root.JDJ_ATOOLS || (typeof require === 'function' ? (() => { try { return require('./assistant-tools.js'); } catch (e) { return null; } })() : null);
     /* 단지: 이번 도구 결과의 단지(단지 찾기 value) */
     const dj = R.map(x => x.tool === 'danji_find' && x.r && x.r.ok && x.r.value ? x.r.value : (x.args && x.args.danji && typeof x.args.danji === 'object' ? x.args.danji : null)).filter(Boolean).pop();
@@ -259,8 +259,11 @@
     if (!code && dj && /^\d{5}$/.test(String(dj.code || ''))) code = String(dj.code);
     if (!code && t && E.G && E.G.extract) { const e = E.G.extract(String(t), { sgg: sg, sido: E.sidoList || [] }); if (e && e.region && e.region.code) code = String(e.region.code); }
     /* 종류 근거는 이어 묻기 단추와 같은 한 곳(asst-style activeKind) — 모르면 전월세 바로가기를 만들지 않음(아파트 기본값 금지) */
-    const ASK = root.JDJ_ASTYLE || (typeof require === 'function' ? (() => { try { return require('./asst-style.js'); } catch (e) { return null; } })() : null), K = ASK && ASK.activeKind ? ASK.activeKind(t, R, E.ctxAll) : '';
-    const kindArg = K || (R.map(x => (x.args || {}).kind).filter(Boolean).pop()) || (/오피스텔/.test(t) ? 'offi' : /(빌라|다세대|연립)/.test(t) ? 'villa' : /(단독\s*주택|다가구|단독)/.test(t) ? 'house' : /(상가|건물|빌딩|공장|창고)/.test(t) ? 'comm' : /(토지|땅)/.test(t) ? 'land' : 'apt');
+    const ASK = root.JDJ_ASTYLE || (typeof require === 'function' ? (() => { try { return require('./asst-style.js'); } catch (e) { return null; } })() : null), KI = ASK && ASK.kindInfo ? ASK.kindInfo(t, R, E.ctxAll) : { k: '', block: '', neg: new Set(), pos: new Set() }, K = KI.k;
+    /* 사용자가 거절한 종류는 주제·바로가기 근거에서 뺌(도구 인자의 종류·이번 말의 낱말 모두) */
+    const NK = x => KI.neg.has(x === 'building' || x === 'comm' ? 'shop' : x === 'off' ? 'offi' : x); R = R.map(x => NK(String((x.args || {}).kind || '')) ? Object.assign({}, x, { args: Object.assign({}, x.args, { kind: '' }) }) : x);
+    if (KI.neg.size) { const W = { shop: /(상가|점포|꼬마\s*빌딩|빌딩|통\s*건물|건물)/g, factory: /(공장|창고)/g, land: /(토지|땅|임야|농지|지목)/g }; Object.keys(W).forEach(k => { if (KI.neg.has(k)) t = String(t || '').replace(W[k], ' '); }); }
+    const kindArg = K || KI.block ? K : (R.map(x => (x.args || {}).kind).filter(Boolean).pop()) || (/오피스텔/.test(t) ? 'offi' : /(빌라|다세대|연립)/.test(t) ? 'villa' : /(단독\s*주택|다가구|단독)/.test(t) ? 'house' : /(상가|건물|빌딩|공장|창고)/.test(t) ? 'comm' : /(토지|땅)/.test(t) ? 'land' : 'apt');
     const area = R.map(x => +((x.args || {}).area) || 0).filter(v => v > 0).pop() || 0;
     /* 주제가 이번 말·도구로 안 잡히면(기본 '시세') 앞 사용자 말(E.ctxU — 최근 2개)로 다시(4회차 바로가기 47턴: '그럼 5억 정도면 어디를 볼 수 있어?'(앞 말 '전세는?')에 전월세 바로가기 없음) */
     const has = R0 => (R0 || []).some(x => x && x.r && x.r.ok && /^(recent_trades|area_trades|market_lookup|region_rank|price_trend|danji_compare)$/.test(x.tool));   // 이번 턴이 시세 도구를 썼으면 시세 그대로
@@ -272,8 +275,8 @@
     /* 전월세 화면(jeonse/)이 받는 종류만: 아파트 a·주택(단독·다가구) d·오피스텔 o·빌라 v — 상가·빌딩·토지·공장은 전월세 화면이 없어 링크를 내지 않음(12/28 ChatGPT HOLD #926 DQ7 — 다가구·오피스텔 별칭·상가가 아파트 k=a 로 가던 것) */
     const JK = ({ apt: 'a', offi: 'o', villa: 'v', house: 'd' })[K] || '', jeonseH = JK ? 'jeonse/?' + ['k=' + JK, code ? 'g=' + code : ''].filter(Boolean).join('&') : '';
     const KD = { offi: 'o', off: 'o', villa: 'v', house: 'd', house_rent: 'd', shop: 'bld', building: 'bld', comm: 'bld', factory: 'bld', land: 'land' }, kd = KD[kindArg] || '';
-    const mapH = kd ? 'map/?kd=' + kd : code ? 'map/?hq=' + encodeURIComponent(JSON.stringify({ d: [], g: [code], t: ['apt'], l: [], b: null, r: null, w: null, p: null, a: null, y: null, x: 0, f: { any: [], all: [] } })) : 'map/';   // 지도 종류 kd(assets/map-kinds.js) · 아파트는 지역 조건(hq)
-    const ck = CK_T[kindArg] || 'apt', checkH = 'check/?' + ['t=' + ck, code ? 'g=' + code : '', dj && dj.dong ? 'dn=' + encodeURIComponent(dj.dong) : ''].filter(Boolean).join('&');
+    const mapH = kd ? 'map/?kd=' + kd : KI.block ? 'map/' : code ? 'map/?hq=' + encodeURIComponent(JSON.stringify({ d: [], g: [code], t: ['apt'], l: [], b: null, r: null, w: null, p: null, a: null, y: null, x: 0, f: { any: [], all: [] } })) : 'map/';   // 지도 종류 kd(assets/map-kinds.js) · 아파트는 지역 조건(hq)
+    const ck = CK_T[kindArg] || 'apt', checkH = 'check/?' + [KI.block ? '' : 't=' + ck, code ? 'g=' + code : '', dj && dj.dong ? 'dn=' + encodeURIComponent(dj.dong) : ''].filter(Boolean).join('&');
     const nm = dj && dj.apt ? String(dj.apt).slice(0, 20) : '';
     switch (tp) {
       case 'cgt': put('양도세 계산기', 'tax/#cgt'); break;
@@ -282,15 +285,16 @@
       case 'cpt': put('종부세·재산세 계산기', 'tax/#cpt'); break;
       case 'check': put('매물 가격 확인', checkH); break;
       case 'cy': put('청약 공고·가점', 'chungyak/'); break;
-      case 'comm': put(kd === 'land' ? '토지 지도' : '상가·건물 지도', 'map/?kd=' + (kd === 'land' ? 'land' : 'bld')); put('매물 가격 확인', 'check/?t=' + (ck === 'land' ? 'land' : 'comm') + (code ? '&g=' + code : '')); break;
+      case 'comm': if (KI.block) { const P = [...KI.pos]; if (P.length && P.every(k => /^(shop|factory|land)$/.test(k))) { if (P.some(k => k !== 'land')) put('상가·건물 지도', 'map/?kd=bld'); if (KI.pos.has('land')) put('토지 지도', 'map/?kd=land'); } else put('지도에서 보기', 'map/'); break; }   // 여러 종류 비교·거절: 한 종류로 단정하지 않음
+        put(kd === 'land' ? '토지 지도' : '상가·건물 지도', 'map/?kd=' + (kd === 'land' ? 'land' : 'bld')); put('매물 가격 확인', 'check/?t=' + (ck === 'land' ? 'land' : 'comm') + (code ? '&g=' + code : '')); break;
       case 'loan': put('대출 계산기', 'loan/'); break;
       case 'rent': if (/(보증\s*보험|반환\s*보증|HUG|깡통|역전세|위험|안전|떼일|돌려\s*받)/i.test(String(t || '')) || has0(/^(hug_check|lease_calc)$/)) put('전세 안전 점검', 'jeonse/safety/'); if (jeonseH) put('전월세 시세', jeonseH); break;
       default: break;
     }
     /* 부동산 종류 바로가기는 늘(대표 '답 끝 해당 카테고리 바로가기' · 4회차 s073 '세종시 토지 분양'·s151 '통건물 분양'에 분양 화면만): 토지 → 토지 지도, 상가·건물·공장 → 상가·건물 지도 */
-    if (kd === 'land' || /(토지|땅|임야|농지|지목)/.test(String(t || ''))) put('토지 지도', 'map/?kd=land'); else if (kd === 'bld' || /(상가|건물|빌딩|공장|창고|사무실)/.test(String(t || ''))) put('상가·건물 지도', 'map/?kd=bld');
-    if (danjiH) put(nm ? `${nm} 내 집 시세` : '내 집 시세', danjiH);
-    else if (tp === 'sise' || tp === 'rent' || tp === 'check') put('내 집 시세', kindArg === 'offi' ? 'mine/?t=o' + (code ? '&og=' + code : '') : kindArg === 'villa' ? 'mine/?t=v' + (code ? '&vg=' + code : '') : 'mine/');
+    if (KI.block) { /* 종류를 단정하지 않음 */ } else if (kd === 'land' || /(토지|땅|임야|농지|지목)/.test(String(t || ''))) put('토지 지도', 'map/?kd=land'); else if (kd === 'bld' || /(상가|건물|빌딩|공장|창고|사무실)/.test(String(t || ''))) put('상가·건물 지도', 'map/?kd=bld');
+    if (danjiH && !KI.neg.has('apt')) put(nm ? `${nm} 내 집 시세` : '내 집 시세', danjiH);
+    else if (!KI.block && (tp === 'sise' || tp === 'rent' || tp === 'check')) put('내 집 시세', kindArg === 'offi' ? 'mine/?t=o' + (code ? '&og=' + code : '') : kindArg === 'villa' ? 'mine/?t=v' + (code ? '&vg=' + code : '') : 'mine/');
     if (/^(sise|rent|check)$/.test(tp)) put('지도에서 보기', mapH);
     return L;
   }

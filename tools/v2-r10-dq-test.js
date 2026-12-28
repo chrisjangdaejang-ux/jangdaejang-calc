@@ -123,5 +123,34 @@ const AS = require('../assets/asst-style.js'), AV = require('../assets/asst-view
       const x = await M.ask(q), nq = (x.hy.quick || []).length, nl = (x.hy.links || []).length, labs = (x.hy.quick || []).map(z => z[1]).concat((x.hy.links || []).map(z => z.t));
       t(nq + nl <= 5 && nq + nl >= 3, `단추 합쳐 3~5개: ${q}`, { nq, nl, labs });
       t(!labs.some(l => /(토지|아파트)/.test(l)), `오피스텔 결론에 다른 종류 단추(토지·아파트) 없음: ${q}`, labs); } }
+  /* ===== ChatGPT 재검증 HOLD #926 12/28 21:57 — 사용자가 거절한 종류를 도구 종류가 덮어 바로가기·이어 묻기를 만들던 것 ===== */
+  { const E = { G, sggList, sidoList: IX.sido }, Q = '광주 북구 전세 끼고 사면 내 돈은 얼마?', F = '매수하려면 보증금 차액을 확인해야 해요.', RL = (kind, ok) => [{ tool: 'region_lease', args: { kind, region: '광주광역시 북구' }, r: ok === false ? { ok: false, why: 'nodata' } : { ok: true } }];
+    const KO = { apt: ['아파트', 'a', /가격 흐름|전세가율|대출 한도|아파트/], villa: ['빌라', 'v', /재개발|전세가율|빌라/], offi: ['오피스텔', 'o', /월세 수익률|역세권|전세가율|오피스텔/], house: ['다가구', 'd', /월세 수익률|최근 1년|전세 시세|다가구/] };
+    const H = async (q, calls, turns) => { const M = mk([{ calls }, { final: F }], () => ({ ok: true, value: { head: 'h', rows: ['r'] } })), us = (turns || []).filter(x => x.r === 'u').map(x => x.t); return (await M.ask(q, turns ? { turns, users: us } : {})).hy; };
+    const neutral = (hy, k) => { const L = (hy.links || []).map(l => l.href), q = (hy.quick || []).map(x => x[1]).join(' '); return !L.some(h => /^(jeonse\/\?|mine\/|map\/\?|check\/\?t=)/.test(h)) && !KO[k][2].test(q); };
+    for (const k of Object.keys(KO)) { const [ko, jk] = KO[k], q = `${ko}는 관심 없어. ${Q}`.replace('오피스텔는', '오피스텔은');
+      t(AS.activeKind(q, RL(k), '') === '', `HOLD activeKind: '${ko} 관심 없어' + 도구 ${k} → 종류 없음`, AS.activeKind(q, RL(k), ''));
+      const L = AV.shortcuts(RL(k), q, E).map(l => l.href); t(!L.some(h => /^(jeonse\/\?|mine\/|map\/\?)/.test(h)), `HOLD shortcuts: 거절한 ${ko} 링크 없음`, L);
+      let hy = await H(q, [['region_lease', { kind: k, region: '광주광역시 북구' }]]); t(hy && neutral(hy, k), `HOLD handle: 거절한 ${ko} → 바로가기·이어 묻기 중립`, hy && [hy.links, hy.quick]);
+      for (const n of [`${ko} 말고 다른 걸로. ${Q}`, `${ko} 제외하고 ${Q}`, `${ko}? 관심 없어. ${Q}`, `${Q} ${ko} 빼고`, `${ko} 안 볼래. ${Q}`, `관심 없는 건 ${ko}예요. ${Q}`]) t(AS.activeKind(n, RL(k), '') === '' && AS.activeKind(n, RL(k, false), '') === '', `변형(성공·실패 도구): ${n}`, AS.activeKind(n, RL(k), ''));
+      /* 앞 말에서 거절 */
+      t(AS.activeKind(Q, RL(k), `광주 북구 시세\n${ko} 관심 없어`) === '', `앞 말에서 ${ko}를 거절 → 종류 없음`);
+      t(AS.activeKind(Q, RL(k), `${ko} 관심 없어\n다시 ${ko} 보여 줘`) === k, `앞에서 거절했다가 다시 ${ko}를 보자고 함 → ${k}`);
+      hy = await H(Q, [['region_lease', { kind: k, region: '광주광역시 북구' }]], [{ r: 'u', t: `${ko} 관심 없어` }, { r: 'b', t: '네.' }]); t(hy && neutral(hy, k), `handle: 앞 말에서 거절한 ${ko} → 중립`, hy && [hy.links, hy.quick]);
+      /* 대조: 거절하지 않은 종류의 도구 성공은 그대로 */
+      const o = k === 'villa' ? 'apt' : 'villa', oq = `${KO[o][0]}는 관심 없어. ${Q}`;
+      t(AS.activeKind(oq, RL(k), '') === k && AS.activeKind(oq, RL(o).concat(RL(k)), '') === k && AS.activeKind(oq, RL(k).concat(RL(o)), '') === k, `대조: ${KO[o][0]} 거절 + 도구 ${k} 성공 → ${k}`, AS.activeKind(oq, RL(k), ''));
+      hy = await H(`${ko} ${Q}`, [['region_lease', { kind: k, region: '광주광역시 북구' }]]); t(hy && (hy.links || []).some(l => l.href.indexOf(`jeonse/?k=${jk}`) === 0), `대조 handle: ${ko} 전세 끼고 → k=${jk}`, hy && hy.links);
+      hy = await H(oq, [['region_lease', { kind: k, region: '광주광역시 북구' }]]); t(hy && (hy.links || []).some(l => l.href.indexOf(`jeonse/?k=${jk}`) === 0), `대조 handle: ${KO[o][0]} 거절 + 도구 ${ko} → k=${jk}`, hy && hy.links); }
+    /* 여러 종류 비교 → 한 종류로 단정하지 않음 */
+    for (const q of ['아파트랑 빌라 중 전세 끼고 사기 좋은 건?', '광주 북구 아파트와 빌라 전세 비교해 줘']) for (const k of ['apt', 'villa']) { const L = AV.shortcuts(RL(k), q, E).map(l => l.href);
+      t(AS.activeKind(q, RL(k), '') === '' && !L.some(h => /^(jeonse\/\?|mine\/|map\/\?)/.test(h)), `HOLD 비교: 한 종류(${k}) 링크로 단정하지 않음: ${q}`, L); }
+    /* 상가·토지·공장·빌딩 거절 */
+    for (const [ko, k] of [['상가는', 'shop'], ['토지는', 'land'], ['공장은', 'factory'], ['빌딩은', 'building']]) { const R = [{ tool: 'nonres_rank', args: { kind: k, region: '광주 북구' }, r: { ok: true } }], q = `${ko} 관심 없어. 광주 북구 시세 알려 줘`, L = AV.shortcuts(R, q, E).map(l => l.href);
+      t(AS.activeKind(q, R, '') === '' && !L.some(h => /map\/\?|check\/\?t=|mine\//.test(h)), `거절한 종류(${ko}) 지도·매물 링크 없음`, L);
+      const L2 = AV.shortcuts(R, `광주 북구 ${ko.slice(0, -1)} 시세 알려 줘`, E).map(l => l.href); t(L2.some(h => /map\/\?kd=(bld|land)/.test(h)), `대조: ${ko.slice(0, -1)} 시세 → 지도 링크 그대로`, L2); }
+    /* 대조: 바꿔 달라는 말, 종류가 아닌 것을 부정한 말 */
+    t(AS.activeKind(`아파트 말고 빌라 ${Q}`, RL('villa'), '') === 'villa' && AS.activeKind(`아파트 말고 빌라 ${Q}`, RL('apt'), '') === '', "대조: '아파트 말고 빌라' → 빌라 도구만 근거");
+    for (const q of ['주차 안 되는 빌라 전세 시세', '빌라 전세 사기 위험 없는지 봐 줘', '빌라 사면 손해는 아닐까? 하자 없는 곳으로', '빌라 전세 안전하지 않아?', '반지하 빼고 빌라 전세 알려 줘']) t(AS.activeKind(q, RL('villa'), '') === 'villa', `대조: 종류를 거절한 말이 아님 → 빌라 그대로: ${q}`, AS.activeKind(q, RL('villa'), '')); }
   console.log(`v2-r10-dq: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();

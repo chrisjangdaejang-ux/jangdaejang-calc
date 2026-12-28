@@ -308,11 +308,14 @@
        목록 속 '·대지·'는 위 정규식에서 빼고, 같은 사용자 말 전체에 다른 종류(건물·공장·상가·단독·빌라·아파트 등)가 있으면 '대지'만으로는 토지로 보지 않음 */
     const WEAK_LAND = /^(대지)$/;
     const strongIn = x => TYPE_W.filter(([re, k]) => k !== 'land' && new RegExp(re.source).test(String(x || ''))).length > 0;
-    const typesIn = (x, whole) => { const s0 = String(x || ''), out = [];
+    /* '빌라는 관심 없어'처럼 거절한 종류도 뺌(판정은 단추와 같은 asst-style kindRole 한 곳 — 거절한 종류로 다시 부르라고 하던 것, ChatGPT HOLD #926) */
+    const NG = { apt: 'apt', villa: 'villa', offi: 'offi', house: 'house', comm: 'shop', bldg: 'shop', factory: 'factory', land: 'land' };
+    const ASR = root.JDJ_ASTYLE || (typeof require === 'function' ? (() => { try { return require('./asst-style.js'); } catch (e) { return null; } })() : null);
+    const typesIn = (x, whole) => { const s0 = String(x || ''), out = [], RJ = ASR && ASR.kindRole ? ASR.kindRole(s0).neg : new Set();
       TYPE_W.forEach(([re, k]) => { const g = new RegExp(re.source, 'g'); let m, pos = 0, neg = 0;
         while ((m = g.exec(s0))) { pos++; const after = s0.slice(m.index + m[0].length, m.index + m[0].length + 12);
           if (NEG_AFTER.test(after) || (/^\s*에서\s/.test(after) && /(로|으로)\s*(바꿔|바꾸|갈아|변경|전환|보여|찾아|알려)/.test(s0.slice(m.index)))) neg++; }
-        if (pos && neg < pos) { if (k === 'land' && whole != null) { const ms = s0.match(new RegExp(re.source, 'g')) || []; if (ms.every(w => WEAK_LAND.test(w)) && (strongIn(s0) || strongIn(whole))) return; } out.push(k); } });
+        if (pos && neg < pos && !RJ.has(NG[k])) { if (k === 'land' && whole != null) { const ms = s0.match(new RegExp(re.source, 'g')) || []; if (ms.every(w => WEAK_LAND.test(w)) && (strongIn(s0) || strongIn(whole))) return; } out.push(k); } });
       return out; };
     /* 단지(⑤) — 이 대화에서 단지 찾기가 돌려준 단지(value·후보)만. 화면 안에만(전송·저장 안 함) */
     const DJSEEN = new Map(), DJCHK = {};
@@ -1006,9 +1009,9 @@
       /* 이어 묻기·바로가기 단추 합쳐 최대 5개(12/28 새 판정 기준 — 10회차 35턴이 단추 6~7개로 즉시 실패): ① 결론 종류와 안 맞는 단추(예: 오피스텔 답에 '토지 가격')는 뺌
          ② 서류 올리기(^attach) → 이어 묻기 최대 3개 → 바로가기 순으로 5개까지(바로가기가 적으면 이어 묻기를 더) */
       { const L = Array.isArray(msg.hy.links) ? msg.hy.links : [], Q = Array.isArray(msg.hy.quick) ? msg.hy.quick : [];
-        const AS6 = root.JDJ_ASTYLE || (typeof require === 'function' ? (() => { try { return require('./asst-style.js'); } catch (e) { return null; } })() : null), ak = AS6 && AS6.activeKind ? K2T[AS6.activeKind(t, results, uAll.join('\n'))] || '' : '';   // 종류 근거는 단추를 만들 때와 같은 한 곳
+        const AS6 = root.JDJ_ASTYLE || (typeof require === 'function' ? (() => { try { return require('./asst-style.js'); } catch (e) { return null; } })() : null), KI6 = AS6 && AS6.kindInfo ? AS6.kindInfo(t, results, uAll.join('\n')) : { k: '', neg: new Set() }, ak = K2T[KI6.k] || '';   // 종류 근거는 단추를 만들 때와 같은 한 곳
         const OKT = { bldg: ['bldg', 'comm', 'land'], comm: ['comm', 'bldg'], land: ['land'], apt: ['apt'], offi: ['offi'], villa: ['villa'], house: ['house', 'land'], factory: ['factory', 'land', 'bldg'] }[ak] || null;
-        const fit = lab => { if (!OKT) return true; const ks = TYPE_W.filter(([re]) => new RegExp(re.source).test(String(lab || ''))).map(([, k]) => k); return !ks.length || ks.some(k => OKT.indexOf(k) >= 0); };
+        const fit = lab => { if (!OKT && !KI6.neg.size) return true; const ks = TYPE_W.filter(([re]) => new RegExp(re.source).test(String(lab || ''))).map(([, k]) => k); if (ks.some(k => KI6.neg.has(NG[k]))) return false; return !OKT || !ks.length || ks.some(k => OKT.indexOf(k) >= 0); };   // 사용자가 거절한 종류의 단추도 뺌
         const Lf = L.filter(l => fit(l && l.t)), Qf = Q.filter(q => q && (q[0] === '^attach' || fit(q[1])));
         const att = Qf.filter(q => q[0] === '^attach'), qq = Qf.filter(q => q[0] !== '^attach'), MAX = 5;
         const nQ = Math.min(qq.length, Math.max(3, MAX - att.length - Lf.length)), q1 = att.concat(qq.slice(0, Math.max(0, Math.min(nQ, MAX - att.length))));

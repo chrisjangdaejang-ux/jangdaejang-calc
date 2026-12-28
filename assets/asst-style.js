@@ -229,11 +229,33 @@
     for (let i = L.length - 1; i >= 0; i--) { const r = kindSaid(L[i]); if (r.any) return r.k; }
     return ''; }
   const APT_TOOL = /^(region_rank|danji_compare|price_trend|recent_trades)$/;
-  function activeKind(q, results, ctx) {
+  /* 사용자가 원하지 않는다고 한 종류(ChatGPT HOLD #926 12/28 21:57 — '아파트는 관심 없어'인데 도구 종류 apt 로 전월세 k=a·아파트 단추): 말을 절로 나눠 '종류 … 관심 없어·말고·제외'처럼 그 종류에 붙은 거절만 봄.
+     '주차 안 되는 빌라'·'빌라 하자 없는지'처럼 다른 것을 부정한 말은 종류 거절이 아님 */
+  const REJ = /(관심|필요|생각|흥미|의향)\s*(이|도|은|는)?\s*(전혀\s*|별로\s*)?(없|않|안)|싫|제외|빼|말고|말구|대신|보다는|됐|그만|별로|아니(?!면)|아닌|(^|\s)(안|못)\s*(보|볼|봐|사|살|할|해|원|찾|갈)|(보|(?<![가-힣])사|(?<![가-힣])하|원하|찾|고려하|생각하|선호하)지\s*(는\s*|도\s*)?(않|마|말)/g;
+  const grp = k => (k === 'building' ? 'shop' : k);   // 상가·건물은 한 묶음
+  function kindRole(line) {
+    const neg = new Set(), pos = new Set(); let prev = [];
+    String(line || '').split(/(?<=[.!?。,\n])\s*|(?<=(?:고|는데|은데|지만|니까|니|서))\s+/).forEach(c => { if (!c || !c.trim()) return;
+      const ks = kindsAt(c).map(x => [x[0], grp(x[1])]), rj = [...c.matchAll(REJ)].map(m => m.index);
+      if (!ks.length) { if (rj.length) prev.forEach(k => { neg.add(k); pos.delete(k); }); return; }   // '아파트? 관심 없어'
+      const lead = /(관심|필요|생각)\s*없는|싫은|제외할|뺄|(^|\s)안\s*(볼|살)/.exec(c), pre = lead && /^\s*\S*\s*(건|것은|거는|게|종류는|유형은)\s/.test(c.slice(lead.index + lead[0].length));   // '관심 없는 건 아파트'
+      ks.forEach(([i, k]) => { if (rj.some(r => r > i) || (pre && lead.index < i)) { neg.add(k); pos.delete(k); } else { pos.add(k); neg.delete(k); } });
+      prev = ks.map(x => x[1]); });
+    return { neg, pos }; }
+  /** 단추·바로가기의 종류 근거 → { k 종류(모르면 ''), block '' | 'neg' 도구가 본 종류를 사용자가 거절함 | 'multi' 여러 종류를 함께 말함 | 'diff' 도구와 이번 말이 다름, neg 거절한 종류들, pos 이번 말이 원한 종류들 } */
+  function kindInfo(q, results, ctx) {
     const R = (results || []).filter(x => x && x.tool), ofTool = x => KIND_OF[String((x.args || {}).kind || '')] || (x.r && x.r.ok && !(x.args || {}).kind && (APT_TOOL.test(x.tool) || x.tool === 'budget_search') ? 'apt' : '');
-    const okK = R.filter(x => x.r && x.r.ok).map(ofTool).filter(Boolean).pop(), aiK = okK || R.filter(x => x.r && !x.r.ok && !/conflict/.test(String(x.r.why || ''))).map(ofTool).filter(Boolean).pop();
-    const now = kindSaid(q); if (aiK) return now.any && now.k && now.k !== aiK && !(/^(shop|building)$/.test(now.k) && /^(shop|building)$/.test(aiK)) ? '' : aiK;
-    return now.any ? now.k : kindOfCtx(ctx); }
+    const now = kindSaid(q), W = kindRole(q), neg = new Set(W.neg);
+    /* 이번 말에 없는 종류는 가장 최근에 그 종류를 말한 앞 말의 거절을 이어 봄 */
+    const seen = new Set([...W.neg, ...W.pos]); (Array.isArray(ctx) ? ctx : String(ctx || '').split(/\n+/)).slice().reverse().forEach(l => { const r = kindRole(l); r.neg.forEach(k => { if (!seen.has(k)) neg.add(k); }); [...r.neg, ...r.pos].forEach(k => seen.add(k)); });
+    const okA = R.filter(x => x.r && x.r.ok).map(ofTool).filter(Boolean), A = okA.length ? okA : R.filter(x => x.r && !x.r.ok && !/conflict/.test(String(x.r.why || ''))).map(ofTool).filter(Boolean);
+    const out = (k, block) => ({ k, block: block || '', neg, pos: W.pos });
+    if (A.length) { const aiK = A.filter(k => !neg.has(grp(k))).pop(); if (!aiK) return out('', 'neg');
+      if (W.pos.size > 1) return out('', 'multi');
+      return W.pos.size === 1 && !W.pos.has(grp(aiK)) ? out('', 'diff') : out(aiK); }
+    if (W.pos.size > 1 && !now.k) return out('', 'multi');
+    const k0 = now.any ? now.k : kindOfCtx(ctx); return k0 && neg.has(grp(k0)) ? out('', 'neg') : out(k0, !k0 && now.any ? 'neg' : ''); }
+  const activeKind = (q, results, ctx) => kindInfo(q, results, ctx).k;
   /* ── 1위 줄의 순위 기준 값을 AI 글이 1위에 대해 정확히 말했는지(ChatGPT HOLD #926 — '13,020만' 안의 '3,020', 다른 후보의 같은 숫자를 1위 근거로 보던 것) ── */
   const manAll = x => [...String(x || '').matchAll(/(?<![\d,.])(\d[\d,]*(?:\.\d+)?)\s*억(?:\s*(\d[\d,]*)\s*(천)?\s*만?)?|(?<![\d,.])(\d[\d,]*(?:\.\d+)?)\s*만/g)].map(m => { const n = v => +String(v || 0).replace(/,/g, ''); return { i: m.index, end: m.index + m[0].length, v: Math.round(m[1] != null ? n(m[1]) * 1e4 + n(m[2]) * (m[3] ? 1000 : 1) : n(m[4])) }; });
   const PER = /(3\.3\s*㎡\s*당|평당)[^\d]{0,14}$/;
@@ -269,16 +291,16 @@
     const asked = /[?？]\s*$/.test(t0.trim()) && t0.length < 400;   // 되묻기 턴은 그대로
     const anyOk = (results || []).some(x => x && x.r && x.r.ok);
     const open = OPEN_RX.test(qq) && !FOLLOW_RX.test(qq.trim()) && !asked && anyOk;
-    const kind = activeKind(qq, results, o.ctx);   // 이번 말·도구에 종류가 없으면 앞 사용자 말의 종류(10회차 qb05-4·qb17-3·qb16-2·qb01-5 — 이어 묻기 단추 없음)
+    const KI = kindInfo(qq, results, o.ctx), kind = KI.k;   // 이번 말·도구에 종류가 없으면 앞 사용자 말의 종류(10회차 qb05-4·qb17-3·qb16-2·qb01-5 — 이어 묻기 단추 없음)
     if (open && !CRIT_RX.test(t0)) { const sb = o.sortBasis || ((results || []).map(x => x && x.r && ((x.r.tbl && x.r.tbl.sort_basis) || (x.r.value && x.r.value.sort_basis))).filter(Boolean).pop() || '');
       if (sb) { const line = `이번에는 ${String(sb).replace(/\s*기준$/, '')} 기준으로 골랐어요. 다른 기준을 원하시면 아래 단추로 바꿔 볼 수 있어요.`; const P = t0.split(/\n\s*\n/); P.splice(Math.min(1, P.length), 0, line); t0 = P.join('\n\n'); added.push('기준'); } }
     if (open && kind && PURP[kind] && !(t0.match(PURP_RX) || []).length) { t0 = t0.replace(/\s+$/, '') + '\n\n목적별로 보면\n' + PURP[kind].map(x => '- ' + x + '.').join('\n'); added.push('목적별'); }
-    let quick = Array.isArray(o.quick) && o.quick.length ? o.quick : null;
+    let quick = Array.isArray(o.quick) && o.quick.length && KI.block !== 'neg' ? o.quick : null;   // 거절한 종류의 도구가 붙인 단추는 쓰지 않음
     if (!quick && !asked) { const k2 = kind || topicOf(qq) || (anyOk ? 'any' : ''); const P2 = PICK[k2] && open ? quickFor(k2, {}) : null; const N = NEXT_Q[k2] || NEXT_Q[topicOf(qq)] || null;
       quick = P2 && P2.length ? P2 : N ? N.map(([say, lab]) => ['~' + say, lab]) : null; if (quick) added.push('이어묻기'); }
     return { text: t0, quick, added };
   }
-  const API = { supCheck, ppCheck, KKOMA, PICK, quickFor, priceBands, ORDER, TYPES, sysLines, classify, check, numCheck, PART, dqFix, kindOfCtx, kindSaid, activeKind, rankDeep, firstSegs, PURP, NEXT_Q };
+  const API = { supCheck, ppCheck, KKOMA, PICK, quickFor, priceBands, ORDER, TYPES, sysLines, classify, check, numCheck, PART, dqFix, kindOfCtx, kindSaid, activeKind, kindInfo, kindRole, rankDeep, firstSegs, PURP, NEXT_Q };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ASTYLE = API;
 })(typeof window !== 'undefined' ? window : globalThis);
