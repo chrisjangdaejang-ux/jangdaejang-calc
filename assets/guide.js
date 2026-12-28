@@ -284,7 +284,7 @@
   /* 재개발 예산·재건축 몸테크(scenarios.json ext:"redev") — 화면·계산은 assets/guide-redev.js, 여기서는 쓰는 도구만 넘겨요 */
   /* 보유 현금 + 대출로 살 수 있는 서울 아파트(대표 질문, scenarios.json ext:"budget") — 화면·계산은 assets/guide-budget.js */
   const XM = sc => !sc || !sc.ext ? null : sc.ext === 'budget' ? root.JDJ_GBUDGET || null : root.JDJ_GREDEV || null;
-  const XSRC = { budget: 'assets/guide-budget.js?v=4', redev: 'assets/guide-redev.js?v=6', adcheck: 'assets/adcheck-view.js?v=2' };
+  const XSRC = { budget: 'assets/guide-budget.js?v=4', redev: 'assets/guide-redev.js?v=6', adcheck: 'assets/adcheck-view.js?v=1' };
   const GXon = sc => !!XM(sc);
   function unitsOf(sid) {
     const MC = root.JDJ_MINE;
