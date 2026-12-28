@@ -129,8 +129,7 @@
     const run = (qq, dong) => { const out = [];
       for (const d of groups.values()) { if (dong && !dong.has(d.dong)) continue; const r = m.matchName(d.name || d.jibun, qq); if (r >= 0) out.push([r, -d.n, d]); }
       out.sort((a, b) => a[0] - b[0] || a[1] - b[1]); return out.slice(0, limit || 20).map(x => x[2]); };
-    let hit = run(q);
-    if (hit.length) return hit;
+    let hit;
     /* 사람들이 흔히 쓰는 '송죽동 효승빌'·'탑팰리스 오피스텔'(화면 실사용 시험 12/21) — 이름만으로는 못 찾을 때만
        앞뒤의 동 이름(이 시·군·구 안의 동)과 종류 낱말을 떼고 다시 찾는다. 동을 적었으면 그 동 건물만 */
     /* 동·리 이름 → 그 이름의 동(같은 리 이름이 여러 읍·면에 있으면 모두), 읍·면 이름 → 그 읍·면의 동들.
@@ -143,11 +142,13 @@
     const sets = [], keep = [];
     for (const w of String(q).trim().split(/\s+/)) { if (byTok.has(w)) sets.push(byTok.get(w)); else if (byPre.has(w)) sets.push(byPre.get(w)); else if (!KW.test(w)) keep.push(w); }
     let q2 = keep.join(' ').replace(/(오피스텔|다세대|연립)$/, '').trim();
-    if (!q2 || !m.normName(q2) || (q2 === String(q).trim() && !sets.length)) return [];
-    const dong = sets.length ? new Set([...sets[0]].filter(x => sets.every(S => S.has(x)))) : null;
-    if (dong && !dong.size) return [];
-    hit = run(q2, dong);
-    return hit.length || dong ? hit : run(q2);   // 동·리·읍·면을 적었으면 결과가 없어도 다른 곳을 섞지 않음(#932 독립 QA: '교동리 용창원룸'에 덕신리 건물)
+    if (!q2 || !m.normName(q2)) return run(q);
+    if (!sets.length) { hit = run(q); return hit.length || q2 === String(q).trim() ? hit : run(q2); }
+    /* 지역 낱말이 있으면 그 지역 안을 먼저(#936 독립 QA: '청평리 휴먼스빌'이 이름이 '청평리 휴먼스빌'인 가평읍 건물만 내던 것).
+       그 지역에 없을 때만 이름 전체가 글 그대로 맞는 건물 — 다른 리 건물을 이름 조각으로 섞지 않음(#932 QA '교동리 용창원룸') */
+    const dong = new Set([...sets[0]].filter(x => sets.every(S => S.has(x))));
+    hit = dong.size ? run(q2, dong) : [];
+    return hit.length ? hit : run(q);
   }
   /** 사람이 넣은 금액 글 → 만 원 숫자: '50,000'·'3억'·'3억 5,000'·'2억5천'·'2.5억'·'8천만'·'500만원' (못 읽으면 0) */
   function parseMan(s) {
