@@ -867,7 +867,7 @@
         const own = G0r && G0r.extract ? (() => { try { const e = G0r.extract(String(t), { sgg: E.sggList || [], sido: E.sidoList || [] }); return e && (e.region || e.sido); } catch (e) { return null; } })() : null;
         const paras = String(body).split(/\n\s*\n/), i0 = paras.findIndex(p => p.trim() && !/^\s*\|/.test(p));
         if (pl && toks.length && !own && i0 >= 0 && !toks.some(w => paras[i0].indexOf(w) >= 0 || paras[i0].indexOf(w.replace(/(시|군|구)$/, '')) >= 0)) {
-          const shortPl = pl.replace(/^(서울특별시|부산광역시|대구광역시|인천광역시|광주광역시|대전광역시|울산광역시|세종특별자치시|경기도|강원특별자치도|충청북도|충청남도|전북특별자치도|전라남도|경상북도|경상남도|제주특별자치도)\s+/, (m, a) => ({ 서울특별시: '서울', 부산광역시: '부산', 대구광역시: '대구', 인천광역시: '인천', 광주광역시: '광주', 대전광역시: '대전', 울산광역시: '울산', 세종특별자치시: '세종', 경기도: '경기', 강원특별자치도: '강원', 충청북도: '충북', 충청남도: '충남', 전북특별자치도: '전북', 전라남도: '전남', 경상북도: '경북', 경상남도: '경남', 제주특별자치도: '제주' })[a] + ' ');
+          const sdL = (E.sidoList || []).slice().sort((a, b) => String(b.name || '').length - String(a.name || '').length), sd0 = sdL.find(x => x && x.name && pl.indexOf(String(x.name) + ' ') === 0), shortPl = sd0 && sd0.short ? String(sd0.short) + pl.slice(String(sd0.name).length) : pl;   // 시·도는 짧은 이름(인천·전남광주 — 화면 지역 사전)
           paras[i0] = `${shortPl}${kd ? ' ' + kd : ''} 기준이에요. ${paras[i0].replace(/^\s+/, '')}`; body = paras.join('\n\n'); } }
       /* 소득을 모르는 대출 한도면 끝에 한 번 묻기(대표 12/27 — 소득을 가정하지 않고 묻기, v1 과 같은 문장) */
       { const LQ = (r.results || used).map(x => x && x.r && x.r.ok && x.r.value && x.r.value.next_ask && x.tool === 'loan_limit' ? x.r.value.next_ask : '').find(Boolean);
