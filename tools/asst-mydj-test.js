@@ -46,7 +46,7 @@ check('설명: 기기 안 계산·서버로 보내지 않음·매물 아님', /�
   const rents = [{ j: '7-1', d: '명일동', a: '가', ar: 84.9, dt: 20261203, dep: 120000, mo: 0, f: 5, ty: '갱신', pre: 95900, prem: 40, pe: 106567, cr: 4.5, up: 12.6, rr: 1, b: '84㎡대' }];
   const w = A.myWeek([D], { 11740: Object.assign({}, base, { rents }) }, {}, '2026-12-24');
   check('종전 반전세 갱신: 갱신 전 = 종전 보증금·월세(전환율 환산)', /전세 12억 원\(갱신 전 9억 5,900만 원·월 40만 원\(전환율 4\.5%로 환산 10억 6,567만 원\)\)/.test(w.card.list[0]), w.card.list[0]);
-  check('기록 칸: rr·prem·pe·cr', JSON.stringify(w.hist['11740|명일동|가|84㎡대'].rt[0].slice(7)) === '[1,40,106567,4.5]', w.hist);
+  check('기록 칸: rr·prem·pe·cr·마지막 확인일', JSON.stringify(w.hist['11740|명일동|가|84㎡대'].rt[0].slice(7)) === '[1,40,106567,4.5,"2026-12-24"]', w.hist);
   const e = O.expectLine(D, Object.assign({}, base, { rents }), null, '2026-12-24');
   check('독립 검증기와 화면 줄 일치(환산 글자 포함)', e.texts.indexOf(w.card.list[0]) >= 0 && O.compareLine(e, w.card.list[0]).ok, { e: e.texts, got: w.card.list[0] });
   /* 서버가 환산하지 못한 종전 반전세(pe 없음, 기준금리 모름) → 갱신 전 금액 안 씀 */

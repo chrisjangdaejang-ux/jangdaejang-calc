@@ -392,11 +392,14 @@
      두 줄씩 차례로 합치면 앞에서 덮은 날짜가 다음 비교를 흐리므로(12/29 독립 QA #908) 원래 줄만 견줌 */
   /* 갱신 비교 근거(구분·증감률·종전 월세·환산액·환산율 = 5·6·8·9·10번 칸)는 한 줄에서 통째로 — 칸마다 따로 고르면 반전세 갱신이 순수 전세 갱신으로 바뀜(12/29 독립 QA #908).
      가장 늦게 본 온전한 줄(11칸)을 쓰고, 같은 날이거나 더 늦은 줄에 적힌 값(신규/갱신 구분·증감률·권리·종전 월세 — 줄 길이와 무관)이 하나라도 다르면 증감률·종전 월세·권리 여부를 모두 비워 갱신 비교를 하지 않음. 구분은 가장 늦은 날의 값(그날 서로 다르면 모름), 금액·건수는 그대로 */
-  const djRow = L => { const has = v => v !== '' && v != null, n = Math.max(...L.map(r => r.length)), out = [L.map(r => String(r[0])).sort().pop()], TU = [5, 6, 8, 9, 10], tu = r => TU.map(i => (has(r[i]) ? String(r[i]) : '')).join('|');
-    for (let i = 1; i < n; i++) { const V = L.filter(r => has(r[i])), d = V.map(r => String(r[0])).sort().pop(), U = [...new Set(V.filter(r => String(r[0]) === d).map(r => String(r[i])))]; out.push(U.length === 1 ? V.find(r => String(r[0]) === d && String(r[i]) === U[0])[i] : ''); }
+  /* 전월세 줄: [처음 본 날, 계약일, 보증금, 월세, 종전 보증금, 구분, 증감률, 권리, 종전 월세, 환산액, 환산율, 마지막으로 확인한 날]. 처음 본 날은 '이번 주' 셈에만, 값끼리의 앞뒤는 마지막으로 확인한 날(없으면 처음 본 날)로 가림 */
+  const djObs = r => String(r[11] || r[0]);
+  const djRow = L => { const has = v => v !== '' && v != null, n = Math.max(...L.map(r => r.length)), out = [L.map(r => String(r[0])).sort().pop()], TU = [5, 6, 8, 9, 10], tu = r => TU.map(i => (has(r[i]) ? String(r[i]) : '')).join('|'), last = X => X.map(djObs).sort().pop();
+    for (let i = 1; i < Math.min(n, 11); i++) { const V = L.filter(r => has(r[i])), d = V.length ? last(V) : '', U = [...new Set(V.filter(r => djObs(r) === d).map(r => String(r[i])))]; out.push(U.length === 1 ? V.find(r => djObs(r) === d && String(r[i]) === U[0])[i] : ''); }
+    if (n > 11) out[11] = last(L);
     const B = L.filter(r => has(r[5])), F = B.filter(r => r.length >= 11), C = F.length ? F : B; if (!C.length || n < 7) return out;
-    const d = C.map(r => String(r[0])).sort().pop(), T = C.filter(r => String(r[0]) === d), P = T[0], off = r => [5, 6, 7, 8, 9, 10].some(i => has(r[i]) && (has(P[i]) ? String(r[i]) !== String(P[i]) : i !== 7));
-    const clash = new Set(T.map(tu)).size > 1 || L.some(r => String(r[0]) >= d && off(r)), ld = B.map(r => String(r[0])).sort().pop(), U5 = [...new Set(B.filter(r => String(r[0]) === ld).map(r => String(r[5])))];
+    const d = last(C), T = C.filter(r => djObs(r) === d), P = T[0], off = r => [5, 6, 7, 8, 9, 10].some(i => has(r[i]) && (has(P[i]) ? String(r[i]) !== String(P[i]) : i !== 7));
+    const clash = new Set(T.map(tu)).size > 1 || L.some(r => djObs(r) >= d && off(r)) || new Set(T.filter(r => has(r[7])).map(r => String(r[7]))).size > 1, ld = last(B), U5 = [...new Set(B.filter(r => djObs(r) === ld).map(r => String(r[5])))];
     TU.forEach(i => { if (i < n) out[i] = clash ? (i === 5 && U5.length === 1 ? U5[0] : '') : P[i] == null ? '' : P[i]; }); if ((clash || out[5] === '신규') && n > 7) out[7] = '';   // 신규 계약에는 갱신요구권이 없음(앞서 본 줄의 값을 이어받지 않음)
     return out; };
   function djHist(hist) {
@@ -862,13 +865,13 @@
         /* 같은 거래인지: 계약일·금액(앞 4칸)만 비교 — 전월세는 12/24부터 계약구분(ty)·갱신 인상률(up)을 뒤에 붙임, 예전 기록(칸 적음)은 새 칸으로 바꿔 둠 */
         const has = (a, r) => { const k = r.slice(1, 5).join('|'), i = a.findIndex(x => x.slice(1, 5).join('|') === k); if (i < 0) return false; if (a[i].length < r.length) a[i] = r; return true; };
         (S.trades || []).filter(t => sameDj(t, d)).forEach(t => { const r = [S.date, String(t.dt || ''), +t.p || 0, t.f == null ? '' : t.f, t.dr == null ? '' : t.dr, +t.m2 || 0]; if (r[2] > 0 && !has(h.tr, r)) h.tr.push(r); });
-        /* 전월세는 오늘 공개자료도 같은 거래를 본 기록 한 줄로 보고 djRow 로 합침(12/29 독립 QA #908 — 칸 수가 같으면 정정된 구분·권리·종전 월세를 무시하던 것): 더 늦은 자료의 값이 이기고, 같은 날 다르면 비교 보류.
-           값이 그대로면 기록(처음 본 날)도 그대로. 같은 날 구분이 엇갈려 비워 둔 줄은 그날 다시 읽어도 되살리지 않음 */
-        const put = r => { const k = r.slice(1, 5).join('|'), i = h.rt.findIndex(x => x.slice(1, 5).join('|') === k), o = h.rt[i]; if (i < 0) { h.rt.push(r); return; }
-          if (o.length >= 11 && String(o[0]) === String(r[0]) && (o[5] === '' || o[5] == null)) return;
-          const z = djRow([o, r]); if (z.length !== o.length || z.slice(5).some((v, q) => String(v) !== String(o[q + 5] == null ? '' : o[q + 5]))) h.rt[i] = z; };
+        /* 전월세는 오늘 공개자료의 같은 거래 줄 전부와 기기 기록을 한꺼번에 djRow 로 합침(12/29 독립 QA #908 — 한 줄씩 넣으면 자료 차례에 따라 권리·종전 월세가 달라짐): 더 늦게 확인한 값이 이기고, 같은 날 다르면 비교 보류.
+           처음 본 날은 그대로(이번 주 건수가 늘지 않게), 마지막으로 확인한 날만 새로. 같은 날 구분이 엇갈려 비워 둔 줄은 그날 다시 읽어도 되살리지 않음 */
+        const day = new Map(), kOf = r => r.slice(1, 5).join('|'), put = r => { r[11] = S.date; const k = kOf(r); (day.get(k) || day.set(k, []).get(k)).push(r); };
         (S.rents || []).filter(t => sameDj(t, d)).forEach(t => { const u = renUp(t), r = [S.date, String(t.dt || ''), +t.dep || 0, +t.mo || 0, +t.pre || 0, t.ty === '신규' || t.ty === '갱신' ? t.ty : '', u == null ? '' : u,
           t.rr === 1 || t.rr === 0 ? t.rr : '', +t.prem > 0 ? +t.prem : '', +t.pe > 0 ? +t.pe : '', +t.cr > 0 ? +t.cr : '']; if (r[2] > 0) put(r); });
+        day.forEach((R, k) => { const i = h.rt.findIndex(x => kOf(x) === k), o = h.rt[i]; if (i < 0) { h.rt.push(djRow(R)); return; }
+          if (o.length >= 11 && djObs(o) === String(S.date) && (o[5] === '' || o[5] == null)) return; const z = djRow([o].concat(R)); z[0] = o[0]; h.rt[i] = z; });
       }
       const tr = h.tr.slice().sort((a, b) => String(b[1]).localeCompare(String(a[1]))), rt = h.rt.slice().sort((a, b) => String(b[1]).localeCompare(String(a[1])));
       /* 12/28 대표: 거래 없는 단지가 한 줄씩 되풀이되지 않게 — 끝에 한 줄로 묶음 */

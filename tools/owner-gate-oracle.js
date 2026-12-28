@@ -75,11 +75,12 @@ const match = (t, d) => t && (t.a === d.apt || (!!t.a && !!d.apt && aptQ(t.a) ==
 /* 같은 거래의 줄들: 칸마다 '늦게 본 줄부터 훑어 처음 적힌 값', 같은 날 두 값이면 모름('') */
 const one = R => { const o = R.slice().sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0)), w = Math.max(...R.map(r => r.length)); return Array.from({ length: w }, (_, i) => { if (!i) return o[0][0]; const f = o.find(r => r[i] !== '' && r[i] != null); if (!f) return ''; return o.some(r => r[0] === f[0] && r[i] !== '' && r[i] != null && String(r[i]) !== String(f[i])) ? '' : f[i]; }); };
 /* 전월세 줄의 갱신 비교 근거는 한 신고 줄의 묶음이라 쪼개지 않음: 온전한 줄(11칸) 우선, 가장 늦은 날의 묶음이 하나로 모이지 않으면 '비교 모름' */
-const lease = R => { const o = one(R), nn = v => (v === '' || v == null ? '' : v), pack = r => JSON.stringify([5, 6, 8, 9, 10].map(i => String(nn(r[i])))); const known = R.filter(r => nn(r[5]) !== ''); if (!known.length || o.length < 7) return o;
+const lease = R0 => { const chk = r => r[11] || r[0], R = R0.map(r => [chk(r)].concat(r.slice(1, 11))), o = one(R); o[0] = R0.reduce((m, r) => (r[0] > m ? r[0] : m), ''); if (R0.some(r => r.length > 11)) { while (o.length < 11) o.push(''); o[11] = R0.reduce((m, r) => (chk(r) > m ? chk(r) : m), ''); } return leaseOf(R, o); };   // 값의 앞뒤는 마지막으로 확인한 날로(처음 본 날은 이번 주 셈에만)
+const leaseOf = (R, o) => { const nn = v => (v === '' || v == null ? '' : v), pack = r => JSON.stringify([5, 6, 8, 9, 10].map(i => String(nn(r[i])))); const known = R.filter(r => nn(r[5]) !== ''); if (!known.length || o.length < 7) return o;
   const whole11 = known.filter(r => r.length > 10), pool = whole11.length ? whole11 : known, top = pool.reduce((m, r) => (r[0] > m ? r[0] : m), ''), last = pool.filter(r => r[0] === top), pick = last[0];
   const says = (r, i) => String(nn(r[i])) !== '';   // 그 줄에 실제로 적힌 칸만 견줌(짧은 옛 줄이 모르는 칸은 상충 아님)
   const against = R.filter(r => r !== pick && !(r[0] < top)).filter(r => { for (let i = 5; i <= 10; i++) { if (!says(r, i)) continue; if (!says(pick, i)) { if (i !== 7) return true; } else if (String(r[i]) !== String(pick[i])) return true; } return false; });
-  const bad = last.some(r => pack(r) !== pack(pick)) || against.length > 0, newest = known.reduce((m, r) => (r[0] > m ? r[0] : m), ''), kinds = known.filter(r => r[0] === newest).map(r => r[5]);
+  const bad = last.some(r => pack(r) !== pack(pick)) || new Set(last.map(r => String(nn(r[7]))).filter(Boolean)).size > 1 || against.length > 0, newest = known.reduce((m, r) => (r[0] > m ? r[0] : m), ''), kinds = known.filter(r => r[0] === newest).map(r => r[5]);
   [6, 8, 9, 10].forEach(i => { if (i < o.length) o[i] = bad ? '' : nn(pick[i]); }); o[5] = !bad ? pick[5] : kinds.every(k => k === kinds[0]) ? kinds[0] : ''; if ((bad || o[5] === '신규') && o.length > 7) o[7] = ''; return o; };
 /** 한 단지의 이번 주 거래 모으기 → {tr: [{dt,p,f,dr,m2}], rt: [{dt,dep,mo,pre}]} (기록 + 그날 공개 자료) */
 function gather(d, S, hist, today) {
@@ -96,15 +97,14 @@ function gather(d, S, hist, today) {
       const o = { dt: String(t.dt == null ? '' : t.dt), p, f: t.f == null ? '' : t.f, dr: t.dr == null ? '' : t.dr, m2: num(t.m2) || 0, src: 'today' };
       o.k = key(o.dt, o.p, o.f, o.dr, o.m2); if (!tr.some(x => x.k === o.k)) tr.push(o);
     });
-    (S.rents || []).filter(t => match(t, d)).forEach(t => {
-      const dep = num(t.dep); if (!(dep > 0)) return;
-      const o = { dt: String(t.dt == null ? '' : t.dt), dep, mo: num(t.mo) || 0, pre: num(t.pre) || 0, rn: t.ty === '갱신' && t.up != null && t.up !== '' && isFinite(+t.up) && (!(num(t.prem) > 0) || num(t.pe) > 0), prem: num(t.prem) || 0, pe: num(t.pe) || 0, cr: +t.cr || 0, rr: t.rr === 1 || t.rr === 0 ? t.rr : null, src: 'today' };
-      o.k = key(o.dt, o.dep, o.mo, o.pre); const i = rt.findIndex(x => x.k === o.k); if (i < 0) { rt.push(o); return; } const was = rt[i].raw; if (!was) { if (o.rn) Object.assign(rt[i], { rn: true, prem: o.prem, pe: o.pe, cr: o.cr, rr: o.rr }); return; }
-      /* 기기 기록과 오늘 공개자료가 같은 거래면 두 관측을 lease 로 합침: 늦은 쪽이 이기고 같은 날 다르면 비교 모름. 같은 날 이미 모름으로 둔 줄은 그대로 */
-      if (was.length > 10 && was[0] === S.date && !was[5]) return;
-      const pos = v => (v > 0 ? v : ''), m = lease([was, [S.date, o.dt, o.dep, o.mo, o.pre, t.ty === '신규' || t.ty === '갱신' ? t.ty : '', o.rn && !o.mo && (o.pe || o.pre) > 0 ? Math.round((o.dep / (o.prem > 0 ? o.pe : o.pre) - 1) * 1000) / 10 : '', o.rr == null ? '' : o.rr, pos(o.prem), pos(o.pe), pos(o.cr)]]);
-      Object.assign(rt[i], { rn: m[5] === '갱신' && m[6] !== '' && m[6] != null, prem: +m[8] || 0, pe: +m[9] || 0, cr: +m[10] || 0, rr: m[7] === 1 || m[7] === 0 ? m[7] : null });
-    });
+    /* 오늘 공개자료의 줄을 같은 거래끼리 모아 둔 뒤 기기 기록과 한 번에 lease 로 합침(원자료 차례와 상관없음). 같은 날 이미 '모름'으로 둔 기록은 그대로 */
+    const today9 = {}, pos = v => (v > 0 ? v : '');
+    (S.rents || []).forEach(t => { if (!match(t, d)) return; const dep = num(t.dep); if (!(dep > 0)) return;
+      const dt = String(t.dt == null ? '' : t.dt), mo = num(t.mo) || 0, pre = num(t.pre) || 0, prem = num(t.prem) || 0, pe = num(t.pe) || 0, cmp = prem > 0 ? pe : pre, known = t.ty === '갱신' && t.up != null && t.up !== '' && isFinite(+t.up) && cmp > 0 && !mo;
+      const k = key(dt, dep, mo, pre); (today9[k] = today9[k] || []).push([S.date, dt, dep, mo, pre, t.ty === '신규' || t.ty === '갱신' ? t.ty : '', known ? Math.round((dep / cmp - 1) * 1000) / 10 : '', t.rr === 1 || t.rr === 0 ? t.rr : '', pos(prem), pos(pe), pos(+t.cr), S.date]); });
+    Object.entries(today9).forEach(([k, rows]) => { const x = rt.find(z => z.k === k), was = x && x.raw; if (was && was.length > 10 && (was[11] || was[0]) === S.date && !was[5]) return;
+      const m = lease((was ? [was] : []).concat(rows)), v = { dt: String(m[1]), dep: +m[2], mo: +m[3], pre: +m[4], rn: m[5] === '갱신' && m[6] !== '' && m[6] != null, prem: +m[8] || 0, pe: +m[9] || 0, cr: +m[10] || 0, rr: m[7] === 1 || m[7] === 0 ? m[7] : null, src: was ? 'hist' : 'today', k };
+      if (x) Object.assign(x, v); else rt.push(v); });
   }
   return { tr, rt };
 }
