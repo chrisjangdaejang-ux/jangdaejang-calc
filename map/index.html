@@ -1892,8 +1892,12 @@ function regGu(r, sd, R, ind){
     kv = ch.map(([m, c]) => `<span>${m === 12 ? '1년' : m + '개월'} <b>${esc(RC.sgn(c.pct))}</b></span>`).join('') + (jl ? `<span>전세 3.3㎡당 <b>${esc(RC.ppy(jl.v))}</b></span>` : '');
     const n3 = sumc((x.c || []).slice(-3));
     /* 0건·자료 없음·직거래만 있는 경우를 '몇 건에 흔들린다'로 뭉뚱그리지 않음(#927 독립 QA) */
-    const hasC = Array.isArray(x.c) && x.c.length > 0, n3a = Array.isArray(x.ca) ? sumc(x.ca.slice(-3)) : 0;
-    if (st.tone === 'few') more = `<p class="rp-gpast">${!hasC ? '최근 거래 건수 자료가 없어 이 값은 참고로만 보세요.' : n3 ? `최근 3개월 거래가 ${n3}건뿐이라 중간값이 몇 건에 크게 흔들릴 수 있어요.` : n3a ? `최근 3개월 중개 거래는 없고 직거래 포함 ${n3a}건이에요. 거래가 적어 이 값은 참고로만 보세요.` : '최근 3개월 거래가 없어요. 거래가 적은 곳이라 이 값은 참고로만 보세요.'}</p>`;
+    /* 건수 문장(#927·#935·#936 독립 QA): 마지막 세 달 값이 모두 숫자일 때만 건수를 말함. 가격 표본은 '중개 거래'(직거래·해제 제외)라고 밝히고,
+       세 달 전체 건수(ca)가 모두 숫자로 있으면 전체 건수를 따로 붙임. 그 밖에는 '자료가 부족해 참고로만' */
+    const ok3 = a => Array.isArray(a) && a.length >= 3 && a.slice(-3).every(v => typeof v === 'number' && isFinite(v));
+    const hasC = ok3(x.c), hasA = ok3(x.ca), nC = hasC ? sumc(x.c.slice(-3)) : 0, nA = hasA ? sumc(x.ca.slice(-3)) : 0;
+    const allT = hasA && nA !== nC ? `(직거래 포함 전체 ${nA}건)` : '';
+    if (st.tone === 'few') more = `<p class="rp-gpast">${!hasC ? '최근 3개월 거래 건수 자료가 부족해 이 값은 참고로만 보세요.' : nC ? `최근 3개월 중개 거래가 ${nC}건${allT}뿐이라 중간값이 몇 건에 크게 흔들릴 수 있어요.` : !hasA ? '최근 3개월 중개 거래 기준으로는 거래가 없어요(전체 건수 자료 없음). 이 값은 참고로만 보세요.' : nA ? `최근 3개월 중개 거래는 없고 직거래 포함 ${nA}건이에요. 거래가 적어 이 값은 참고로만 보세요.` : '최근 3개월 거래가 없어요. 거래가 적은 곳이라 이 값은 참고로만 보세요.'}</p>`;
   } else if (ind.id === 'jr') {
     const sr = (IX.sido.find(s => s.id === sd.id) || {}).r || {};
     h = `${nm} <em>${esc(st.main || '자료 없음')}</em>`;

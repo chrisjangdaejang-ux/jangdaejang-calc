@@ -127,10 +127,9 @@
   function searchBld(groups, q, limit) {
     const m = M(); if (!m.normName(q)) return [];
     const run = (qq, dong) => { const out = [];
-      for (const d of groups.values()) { if (dong && !dong.has(d.dong)) continue; const r = m.matchName(d.name || d.jibun, qq); if (r >= 0) out.push([r, -d.n, d]); }
+      for (const d of groups.values()) { if (dong && !dong.has(d.dong)) continue; const nm = d.name || d.jibun; let r = m.matchName(nm, qq); if (r < 0 && m.normName(nm) === m.normName(qq)) r = 0; if (r >= 0) out.push([r, -d.n, d]); }   // 괄호 든 이름 '네이처힐2차(1,2동)'은 matchName 이 못 맞춤 → 이름이 똑같으면 맞음(#936 QA 양성 누락)
       out.sort((a, b) => a[0] - b[0] || a[1] - b[1]); return out.slice(0, limit || 20).map(x => x[2]); };
-    let hit = run(q);
-    if (hit.length) return hit;
+    let hit;
     /* 사람들이 흔히 쓰는 '송죽동 효승빌'·'탑팰리스 오피스텔'(화면 실사용 시험 12/21) — 이름만으로는 못 찾을 때만
        앞뒤의 동 이름(이 시·군·구 안의 동)과 종류 낱말을 떼고 다시 찾는다. 동을 적었으면 그 동 건물만 */
     /* 동·리 이름 → 그 이름의 동(같은 리 이름이 여러 읍·면에 있으면 모두), 읍·면 이름 → 그 읍·면의 동들.
@@ -140,14 +139,16 @@
     const byTok = new Map(), byPre = new Map();
     for (const d of groups.values()) { const t = String(d.dong || ''), p = t.split(' '); add(byTok, t, t); add(byTok, p[p.length - 1], t); if (p.length > 1) add(byPre, p[0], t); }
     const KW = /^(오피스텔|빌라|다세대|연립|다세대주택|연립주택|주택|건물|원룸|투룸)$/;
-    const sets = [], keep = []; let strict = false;
-    for (const w of String(q).trim().split(/\s+/)) { if (byTok.has(w)) sets.push(byTok.get(w)); else if (byPre.has(w)) { sets.push(byPre.get(w)); strict = true; } else if (!KW.test(w)) keep.push(w); }
+    const sets = [], keep = [];
+    for (const w of String(q).trim().split(/\s+/)) { if (byTok.has(w)) sets.push(byTok.get(w)); else if (byPre.has(w)) sets.push(byPre.get(w)); else if (!KW.test(w)) keep.push(w); }
     let q2 = keep.join(' ').replace(/(오피스텔|다세대|연립)$/, '').trim();
-    if (!q2 || !m.normName(q2) || (q2 === String(q).trim() && !sets.length)) return [];
-    const dong = sets.length ? new Set([...sets[0]].filter(x => sets.every(S => S.has(x)))) : null;
-    if (dong && !dong.size) return [];
-    hit = run(q2, dong);
-    return hit.length || !dong || strict ? hit : run(q2);
+    if (!q2 || !m.normName(q2)) return run(q);
+    if (!sets.length) { hit = run(q); return hit.length || q2 === String(q).trim() ? hit : run(q2); }
+    /* 지역 낱말이 있으면 그 지역 안을 먼저(#936 독립 QA: '청평리 휴먼스빌'이 이름이 '청평리 휴먼스빌'인 가평읍 건물만 내던 것).
+       그 지역에 없을 때만 이름 전체가 글 그대로 맞는 건물 — 다른 리 건물을 이름 조각으로 섞지 않음(#932 QA '교동리 용창원룸') */
+    const dong = new Set([...sets[0]].filter(x => sets.every(S => S.has(x))));
+    hit = dong.size ? run(q2, dong) : [];
+    return hit.length ? hit : run(q).filter(d => m.normName(d.name || d.jibun) === m.normName(q));   // 그 지역에 없으면 이름 전체가 글과 똑같은 건물만(조각 일치 안 됨 — #936 QA '청평리 휴먼스빌 A동')
   }
   /** 사람이 넣은 금액 글 → 만 원 숫자: '50,000'·'3억'·'3억 5,000'·'2억5천'·'2.5억'·'8천만'·'500만원' (못 읽으면 0) */
   function parseMan(s) {

@@ -29,5 +29,13 @@ t(nm2('설악면 위너스빌') === '설악면 신천리 위너스빌' && nm2('�
 t(nm2('대곡리 그린빌') === '청평면 대곡리 그린빌 | 가평읍 대곡리 그린빌', '③ 같은 리 이름이 두 읍·면에 → 둘 다', nm2('대곡리 그린빌'));
 t(nm2('가평읍 대곡리 그린빌') === '가평읍 대곡리 그린빌', '③ 읍·면 + 리 → 그 한 곳', nm2('가평읍 대곡리 그린빌'));
 t(nm2('북면 휴먼스빌') === '', '③ 적은 읍·면에 없으면 다른 곳을 섞지 않음', nm2('북면 휴먼스빌'));
+t(nm2('청평리 위너스빌') === '', '③ 리만 적었는데 그 리에 없으면 다른 리를 섞지 않음(#932 QA)', nm2('청평리 위너스빌'));
+/* #936 QA: 이름에 다른 리 이름이 든 건물('청평리 휴먼스빌' 이름의 가평읍 건물)보다 적은 리의 건물 먼저 */
+const g3 = new Map([['a', { key: 'a', dong: '청평면 청평리', jibun: '1', name: '휴먼스빌', bands: [], n: 3 }], ['b', { key: 'b', dong: '가평읍 읍내리', jibun: '2', name: '청평리 휴먼스빌', bands: [], n: 3 }]]);
+t(R.searchBld(g3, '청평리 휴먼스빌').map(x => x.dong).join('|') === '청평면 청평리', '③ 적은 리 안을 먼저(이름 조각 충돌)', R.searchBld(g3, '청평리 휴먼스빌').map(x => x.dong));
+const g4 = new Map([['p', { key: 'p', dong: '조종면 현리', jibun: '1', name: '네이처힐2차(1,2동)', bands: [], n: 3 }], ['q', { key: 'q', dong: '조종면 현리', jibun: '2', name: '네이처힐2차(3,4동)', bands: [], n: 3 }]]);
+t(R.searchBld(g4, '현리 네이처힐2차(1,2동)').map(x => x.key).includes('p') && R.searchBld(g4, '조종면 현리 네이처힐2차(3,4동)').map(x => x.key).includes('q'), '③ 괄호 든 이름 그대로 넣으면 찾음(#936 QA 양성 누락)');
+const g5 = new Map([['a', { key: 'a', dong: '청평면 청평리', jibun: '1', name: '다른빌라', bands: [], n: 3 }], ['b', { key: 'b', dong: '가평읍 읍내리', jibun: '2', name: '청평리 휴먼스빌', bands: [], n: 3 }], ['c', { key: 'c', dong: '가평읍 읍내리', jibun: '3', name: '청평리 휴먼스빌 A동', bands: [], n: 3 }]]);
+t(R.searchBld(g5, '청평리 휴먼스빌').map(x => x.key).join('|') === 'b' && R.searchBld(g5, '청평리 휴먼스빌 A').length === 0, '③ 적은 리에 없으면 이름이 똑같은 건물만(조각 일치 섞지 않음)', [R.searchBld(g5, '청평리 휴먼스빌').map(x => x.key), R.searchBld(g5, '청평리 휴먼스빌 A').map(x => x.key)]);
 console.log(`큰 글씨 숫자·전월세 찾기 시험: 통과 ${ok} · 실패 ${bad}`);
 process.exit(bad ? 1 : 0);
