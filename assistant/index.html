@@ -1158,7 +1158,7 @@ html body.gchat-on .jtab{display:flex!important}
     TYP.live = '';
     return Promise.all([hyIx(), futLoad()]).then(function (a) { return a[0]; }).then(function (ix) { if (!ix) return null; return answerBy(t, TS.meta.hy || null, info); }).then(function (r) {
       if (r && r.hst) TS.meta.hy = r.hst;
-      if (st.get('jdj_ai_runner') === '1') window.JDJ_LAST_TRACE = r && r.trace ? { eng: r.trace.v2 ? 'v2' : 'v1', lat: r.trace.lat || null, tools: r.trace.tools || [], res: r.trace.res || [], live: !!r.trace.live, won: r.trace.won || 0, model: r.trace.model || '' } : { fb: (r && r.fallback) || 'none' };   /* 실제 화면 시험 브라우저만(사람 화면 아님): 채점 AI 에 도구 결과 근거 */
+      if (st.get('jdj_ai_runner') === '1') window.JDJ_LAST_TRACE = r && r.trace ? { eng: r.trace.v2 ? 'v2' : 'v1', lat: r.trace.lat || null, tools: r.trace.tools || [], res: r.trace.res || [], live: !!r.trace.live, why: r.trace.v2fail || '', won: r.trace.won || 0, model: r.trace.model || '' } : { fb: (r && r.fallback) || 'none' };   /* 실제 화면 시험 브라우저만(사람 화면 아님): 채점 AI 에 도구 결과 근거 */
       if (r && r.fallback) T('asst_hy', { v: 'fb', why: String(r.fallback).slice(0, 20) }); else if (r && r.msgs) T('asst_hy', { v: 'ok', live: r.trace && r.trace.live ? 1 : 0 });
       if (r && r.msgs && $('llmSt')) { var lv = !!(r.trace && r.trace.live); $('llmSt').textContent = lv ? '실제 AI 연결됨' + (r.trace.model ? ' · ' + r.trace.model : '') : '시험 응답'; $('llmSt').className = 'llmst' + (lv ? ' on' : ''); aiDot(lv); }
       if (r && r.msgs && HYB && HYB.webWant && HYB.webWant(t)) try { webKick(t, r.msgs); } catch (e) {}   /* v162 매물 질문: 답 아래에 웹 매물 광고 칸(대표 12/17 14:23) */

@@ -400,7 +400,7 @@ async function main() {
   try {
     if (page) usageN = await page.evaluate(() => window.JDJ_ASST_TEST && window.JDJ_ASST_TEST.usage()).catch(() => usageN);
     if (usageN && usageN.ok) usage = { today: usageN.test.today.won, left: usageN.main.left, pct: usageN.main.pct, next7: usageN.main.next7, run: usage0 && usage0.ok ? Math.round((usageN.test.total.won - usage0.test.total.won) * 10) / 10 : null };
-    if (rows.length && page && !TGT.fatal && TGT.cohort === '고객') await page.evaluate(r => window.JDJ_ASST_TEST.report(r), G.serverReport(sum, 'ai-' + String(o.set || 'sample').split('/').pop().replace(/\.json.*$/, ''))).catch(() => null);
+    if (rows.length && page && !TGT.fatal && TGT.cohort === '고객' && rows.some(r => r.live)) await page.evaluate(r => window.JDJ_ASST_TEST.report(r), G.serverReport(sum, 'ai-' + String(o.set || 'sample').split('/').pop().replace(/\.json.*$/, ''))).catch(() => null);
   } catch (e) {}
   if (usage && usage.run != null) sum.wonServer = usage.run;
   meta.stopDetail = stop;
