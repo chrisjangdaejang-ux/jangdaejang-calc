@@ -176,8 +176,8 @@ function expectedFor(u, briefs, today) {
   const lst = O.listOf(u.store), hist = u.store.hist || {};
   const all = lst.map(d => {
     const S = (u.fetchFail || []).indexOf(d.code) >= 0 ? null : briefs[d.code] || null;
-    const id = [d.code, d.dong || '', d.apt, d.band || ''].join('|');
-    const twin = lst.some(x => x !== d && x.apt === d.apt && (x.code !== d.code || (x.dong || '') !== (d.dong || '')));
+    const id = O.idOf(d);
+    const twin = O.twinOf(d, lst);
     return Object.assign(O.expectLine(d, S, hist[id], today, twin), { d });
   });
   const g = O.groupLines(all); g.all = all; return g;   // g = 화면 줄 차례(거래 없는 단지는 묶음 한 줄) · g.all = 단지마다(이름·기록 확인용)
@@ -323,7 +323,7 @@ async function usersCheck(c, site, outDir, o) {
       const shownLb = new Set((v.li || []).map(x => String(x.t || '').split(' · ')[0])); /* 줄 이름 전체가 같을 때만(‘석남동경남아너스빌’ 안의 ‘경남아너스빌’ 같은 부분 일치 오판 방지, 12/14) */
       const mix = []; allLabels.forEach(x => { if (x.id !== u.id) x.labels.forEach(lb => { if (!mine.has(lb) && shownLb.has(lb)) mix.push(lb); }); });
       if (mix.length) fails.push('④ 다른 사람 단지가 섞임: ' + mix.slice(0, 2).join(', '));
-      if (v.wk) { try { const ids = Object.keys(JSON.parse(v.wk) || {}); const own = new Set((exp.all || exp).map(e => [e.d.code, e.d.dong || '', e.d.apt, e.d.band || ''].join('|'))); const hid = Object.keys(u.store.hist || {}); const ex = ids.filter(x => !own.has(x) && hid.indexOf(x) < 0); if (ex.length) fails.push('④ 이 기기 기록에 모르는 단지가 있음'); } catch (e3) {} }
+      if (v.wk) { try { const ids = Object.keys(JSON.parse(v.wk) || {}); const own = new Set((exp.all || exp).map(e => O.idOf(e.d))); const hid = Object.keys(u.store.hist || {}); const ex = ids.filter(x => !own.has(x) && hid.indexOf(x) < 0); if (ex.length) fails.push('④ 이 기기 기록에 모르는 단지가 있음'); } catch (e3) {} }
       const bad = BAD.exec(v.chat); if (bad) fails.push('⑤ 어색·금지 문구: ' + bad[0]);
       { const iF = v.chat.indexOf('오늘 이것도 챙겨 볼까요?'), iS = v.chat.lastIndexOf('출처·기준일'); if (iF >= 0 && iS >= 0 && iS < iF) fails.push('⑤ 출처·기준일이 맞춤 제안보다 위에 있음(맨 아래여야 함)'); }   // 12/28 독립 QA #908
       const names = (exp.all || exp).map(e => e.d.apt).concat((u.store.myhome || []).map(h => h.apt), (u.store.watch || []).map(h => h.apt));

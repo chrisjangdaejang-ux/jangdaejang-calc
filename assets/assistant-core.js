@@ -383,7 +383,9 @@
     loan: '만기 1~2달 전에 지금 은행 연장 조건과 다른 은행 조건을 함께 비교해 보세요.',
     tax: '기한을 넘기면 가산세가 붙어요. 계산기로 대략 금액을 확인하고, 헷갈리면 세무사와 확인하세요.'
   };
-  const djId = d => [d.code, d.dong || '', d.apt, d.band || ''].join('|');
+  /* 지번까지 봐야 같은 단지(12/28 독립 QA #908: 같은 동·이름·평형인데 지번이 다른 두 단지의 거래가 섞이던 것 — 실제로도 응암동 명남더블레스처럼 약 0.2%) */
+  const lotOf = j => String(j == null ? '' : j).trim().split('-').map(x => x.replace(/^0+(?=\d)/, '')).join('-').replace(/-0*$/, '');
+  const djId = d => [d.code, d.dong || '', d.apt, d.band || ''].concat(lotOf(d.jibun) ? [lotOf(d.jibun)] : []).join('|');
   /** 평형대 글자에 평 같이: '114㎡대' → '114㎡(34평)대'(대표 12/28 '모든 면적 평 병기'). 이미 평이 있거나 모양이 다르면 그대로 */
   const bandPy = b => { const m = /^(\d+(?:\.\d+)?)\s*(?:(?:㎡|m²|m2)\s*대?)?$/.exec(String(b || '').trim()); return m ? `${m[1]}㎡(${Math.round(+m[1] / 3.305785)}평)대` : String(b || ''); };
   const djRef = d => ({ code: String(d.code || ''), dong: String(d.dong || ''), apt: String(d.apt || ''), band: String(d.band || ''), jibun: String(d.jibun || '') });
@@ -414,7 +416,10 @@
     if (rr === 0 || rr === '0') return '계약갱신요구권 미사용(합의 재계약)';
     return pct > RR_CAP + 0.05 ? `${RR_CAP}% 넘게 올라 계약갱신요구권을 쓰지 않은 재계약으로 보여요` : `갱신요구권 상한(${RR_CAP}%) 안`;
   }
-  const sameDj = (t, d) => t && aptEq(t.a, d.apt) && (!d.band || t.b === d.band) && (!d.dong || !t.d || t.d === d.dong);
+  const sameDj = (t, d) => t && aptEq(t.a, d.apt) && (!d.band || t.b === d.band) && (!d.dong || !t.d || t.d === d.dong) && (!lotOf(d.jibun) || !lotOf(t.j) || lotOf(t.j) === lotOf(d.jibun));
+  /** 그 단지 거래만. 저장된 지번이 없는데 같은 이름 단지가 지번 둘 이상이면 어느 쪽인지 모르니 하나도 쓰지 않음(other = 함께 볼 다른 목록) */
+  const djMix = (a, d) => !lotOf(d.jibun) && new Set((a || []).filter(t => sameDj(t, d) && lotOf(t.j)).map(t => lotOf(t.j))).size > 1;
+  const djRows = (a, d) => djMix(a, d) ? [] : (a || []).filter(t => sameDj(t, d));
   const REL = { own: '내 집', watch: '관심 단지', search: '찾아본 단지', cmp: '비교한 단지' };
   const won0 = m => won(Math.abs(m));
   /** 전국 한 줄(market.json kr·seoul) — 오늘 날짜 자료·정상일 때만. 숫자는 자료 그대로 */
@@ -798,9 +803,10 @@
     const lines = [], nums = [], rows = [], none = [], wait = [];
     /* 같은 이름 단지가 다른 동·구에 있으면 동 이름을 붙여 구분(12/28 독립 QA) */
     const twin = d => ds.some(x => x !== d && x.apt === d.apt && (x.code !== d.code || (x.dong || '') !== (d.dong || '')));
+    const lots = d => !!lotOf(d.jibun) && ds.some(x => x !== d && x.apt === d.apt && x.code === d.code && (x.dong || '') === (d.dong || '') && lotOf(x.jibun) !== lotOf(d.jibun));   // 동까지 같고 지번만 다르면 지번을 붙여 구분
     ds.forEach(d => {
-      const id = djId(d), h = H[id] || (H[id] = { tr: [], rt: [] }), S = briefs ? briefs[d.code] : null, lab = `${d.apt}${twin(d) && d.dong ? `(${d.dong})` : ''}${d.band ? ' ' + bandPy(d.band) : ''}`;
-      if (S && isDate(S.date)) {
+      const id = djId(d), h = H[id] || (H[id] = { tr: [], rt: [] }), S = briefs ? briefs[d.code] : null, mix = !!S && djMix((S.trades || []).concat(S.rents || []), d), lab = `${d.apt}${lots(d) ? `(${d.dong ? d.dong + ' ' : ''}${lotOf(d.jibun)})` : twin(d) && d.dong ? `(${d.dong})` : ''}${d.band ? ' ' + bandPy(d.band) : ''}`;
+      if (S && isDate(S.date) && !mix) {
         /* 같은 거래인지: 계약일·금액(앞 4칸)만 비교 — 전월세는 12/24부터 계약구분(ty)·갱신 인상률(up)을 뒤에 붙임, 예전 기록(칸 적음)은 새 칸으로 바꿔 둠 */
         const has = (a, r) => { const k = r.slice(1, 5).join('|'), i = a.findIndex(x => x.slice(1, 5).join('|') === k); if (i < 0) return false; if (a[i].length < r.length) a[i] = r; return true; };
         (S.trades || []).filter(t => sameDj(t, d)).forEach(t => { const r = [S.date, String(t.dt || ''), +t.p || 0, t.f == null ? '' : t.f, t.dr == null ? '' : t.dr, +t.m2 || 0]; if (r[2] > 0 && !has(h.tr, r)) h.tr.push(r); });
@@ -809,7 +815,7 @@
       }
       const tr = h.tr.slice().sort((a, b) => String(b[1]).localeCompare(String(a[1]))), rt = h.rt.slice().sort((a, b) => String(b[1]).localeCompare(String(a[1])));
       /* 12/28 대표: 거래 없는 단지가 한 줄씩 되풀이되지 않게 — 끝에 한 줄로 묶음 */
-      if (!tr.length && !rt.length) { (S ? none : wait).push({ d: djRef(d), lab }); return; }   // 묶음 줄에도 단지·평형을 남김(이름마다 단지 정보 링크)
+      if (!tr.length && !rt.length) { (S && !mix ? none : wait).push({ d: djRef(d), lab }); return; }   // 묶음 줄에도 단지·평형을 남김(이름마다 단지 정보 링크)
       const parts = [];
       if (tr.length) { const t = tr[0]; parts.push(`매매 ${tr.length}건 · 최근 ${won(t[2])}(${ymd8(t[1])}${t[3] !== '' ? ` ${t[3]}층` : ''})${t[4] !== '' && t[5] > 0 ? ` · 최근 2년 최고 ${won(t[5])}보다 ${pct(t[4])}` : ''}`); }
       if (rt.length) { const r = rt[0]; parts.push(`전월세 ${rt.length}건 · 최근 ${r[3] ? `보증금 ${won(r[2])}·월 ${won(r[3])}` : `전세 ${won(r[2])}`}${!r[3] && r[5] === '갱신' && r[6] !== '' && r[6] != null && r[4] > 0 ? `(갱신 전 ${renPreTxt(r[4], r[8], r[9], r[10])})` : ''}`); }
@@ -908,7 +914,7 @@
       today, now: ctx.now, cyScore: ctx.cyScore, bun: ctx.bun || null, px: ctx.base && ctx.base.apt && ctx.base.p > 0 ? [{ apt: ctx.base.apt, p: ctx.base.p }] : [], f: ctx.f || {}, topics: (ctx.prefs && Array.isArray(ctx.prefs.topics)) ? ctx.prefs.topics : [] }).forEach(m => out.push(m));
     /* ② 전국 눈에 띄는 거래 — 관심 단지 가격(px: 최근 공개 실거래·비교 때 값)으로 '비슷한 가격대' 연결 */
     const px = [];
-    const pxAdd = (d, own) => { if (!d || !d.apt || px.some(q => q.apt === d.apt)) return; const S = d.code ? briefs[d.code] : null; const t = S && (S.trades || []).find(x => sameDj(x, d)); const p = t ? t.p : +d.p || 0; px.push({ apt: d.apt, p, own: own ? 1 : 0 }); };
+    const pxAdd = (d, own) => { if (!d || !d.apt || px.some(q => q.apt === d.apt)) return; const S = d.code ? briefs[d.code] : null; const t = S && djRows(S.trades, d)[0]; const p = t ? t.p : +d.p || 0; px.push({ apt: d.apt, p, own: own ? 1 : 0 }); };
     (ctx.homes || []).forEach(d => pxAdd(d, 1)); (ctx.watch || []).forEach(d => pxAdd(d)); (mem.cmps || []).forEach(c => (c.ds || []).forEach(d => pxAdd(d))); (mem.danji || []).forEach(d => pxAdd(d));
     const hotRc = { areas: hotAreas, px, danji: (mem.danji || []).concat(ctx.watch || []).filter(d => d && d.apt), qs: mem.qs || [], today };
     if (ctx.base && ctx.base.apt && ctx.base.p > 0 && !px.some(q => q.apt === ctx.base.apt && q.p > 0)) { const i0 = px.findIndex(q => q.apt === ctx.base.apt); if (i0 >= 0) px.splice(i0, 1); px.unshift({ apt: ctx.base.apt, p: ctx.base.p, band: ctx.base.band || '', own: (ctx.homes || []).some(d => d && d.apt === ctx.base.apt) ? 1 : 0 }); }
@@ -935,7 +941,7 @@
       const rel = ['own', 'watch', 'cmp', 'search'].find(r => d.rels.indexOf(r) >= 0), lab = `${d.apt}${d.band ? ' ' + d.band : ''}`;
       if (st.st === 'fail' || st.st === 'delay' || st.st === 'missing') { (failed[d.code] = failed[d.code] || []).push(lab); return; }
       const at = `국토교통부 실거래 공개 자료 · ${dateKo(S.date)} 기준`;
-      const trades = (S.trades || []).filter(t => sameDj(t, d));
+      const trades = djRows(S.trades, d);
       const ownish = rel === 'own';
       /* 이 단지 상세 화면으로 바로(engine #176) — 메뉴 첫 화면이 아니라 그 단지 */
       const dh = djHref(d, d.band);
@@ -952,7 +958,7 @@
         /* 열쇠 = 그 거래(계약일·금액·층) — 같은 거래가 다음 날 자료에 다시 실려도 새 알림이 아니에요(engine #168) */
         out.push({ id: 'tr-' + id + '-' + sigId(trades.map(t => [t.dt, t.p, t.f == null ? '' : t.f].join(':')).join(',')), kind: hi ? 'hi' : 'trade', pri, head: hi ? `${lab} 신고가 ${won(hi.p)}` : `${lab}에 새 거래가 있어요`, body, nums, at, tip, links, ask: [['~' + d.apt, `${d.apt} 시세 더 보기`]] });
       }
-      const rents = (S.rents || []).filter(t => sameDj(t, d) && renUp(t) != null);
+      const rents = djRows(S.rents, d).filter(t => renUp(t) != null);
       if (rents.length) {
         const r = rents[0], ch = renUp(r);
         out.push({ id: 'rt-' + id + '-' + sigId([r.dt, r.dep, r.pre].join(':')), kind: 'rent', pri: rel === 'search' || rel === 'cmp' ? 45 : 65, head: `${lab} 전세 ${ch >= 0 ? '갱신 계약이 올랐어요' : '갱신 계약이 내렸어요'}`,
@@ -966,7 +972,7 @@
       const ds = (c.ds || []).filter(d => d.p > 0); if (ds.length < 2) return;
       for (let i = 0; i < ds.length; i++) {
         const a = ds[i], S = briefs[a.code]; if (!S || areaState(S, ctx.qa, ctx.M).st !== 'ok' && areaState(S, ctx.qa, ctx.M).st !== 'part') continue;
-        const t = (S.trades || []).find(x => sameDj(x, a)); if (!t) continue;
+        const t = djRows(S.trades, a)[0]; if (!t) continue;
         const b = ds.find(x => x !== a), before = a.p - b.p, now = t.p - b.p, chg = now - before;
         if (Math.abs(chg) < 500) continue;
         out.push({ id: 'gap-' + sigId(ds.map(djId).sort().join('/')) + '-' + djId(a) + '-' + sigId([t.dt, t.p].join(':')), kind: 'gap', pri: 85, head: `비교했던 두 단지의 가격 차가 ${won0(chg)} ${chg > 0 ? '벌어졌어요' : '좁혀졌어요'}`,

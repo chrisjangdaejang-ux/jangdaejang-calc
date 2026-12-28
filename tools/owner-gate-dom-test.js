@@ -67,6 +67,17 @@ const BN = bandsOf([['59㎡대', 10], ['84㎡대', 20], ['114㎡대', 6]]);
   check('묶음 줄: 정상 통과·둘째만 외부면 실패', CL(c, hs, GH).length === 0 && CL(c, [hs[0], 'https://example.invalid' + hs[1]], GH).length === 1);
   check("평형 '59㎡' 표시도 평 병기", O.bandPy('59㎡') === '59㎡(18평)대' && A.bandPy('59㎡') === '59㎡(18평)대'); }
 check('원고 출처 변수 OMSRC(표시 기록 pv 판단)를 출처 줄이 덮어쓰지 않음', !/OMSRC\s*=/.test(grab('omBody')) && (page.match(/OMSRC = ''/g) || []).length === 1);   // 12/28 관문 ⑦ c·g 에서 잡힌 이름 겹침
+/* 12/28 독립 QA #908 2차: 같은 구·동·이름·평형, 지번만 다른 두 단지 */
+{ const D = j => ({ code: '11710', dong: '잠실동', apt: '푸른마을', band: '84㎡대', ...(j ? { jibun: j } : {}) }), r = (j, dt, dep, pre, up) => ({ a: '푸른마을', d: '잠실동', j, b: '84㎡대', dt, dep, mo: 0, pre, ty: '갱신', rr: 1, up });
+  const S3 = { '11710': { g: '11710', date: today, trades: [], rents: [r('10-1', '20261227', 135000, 129000, 4.7), r('20-1', '20261227', 250000, 230000, 8.7)] } };
+  const run = ds => { const w = A.myWeek(ds, S3, {}, today), e = O.groupLines(ds.map(d => Object.assign(O.expectLine(d, S3['11710'], null, today, O.twinOf(d, ds)), { d }))); return { w, e, same: e.map(x => x.text).join('|') === w.card.list.join('|') }; };
+  let q = run([D('10-1'), D('20-1')]);
+  check('지번만 다른 두 단지: 각 1건·각자 값·이름에 지번', q.same && q.w.card.list.length === 2 && /^푸른마을\(잠실동 10-1\) .*전월세 1건 · 최근 전세 13억 5,000만 원/.test(q.w.card.list[0]) && /^푸른마을\(잠실동 20-1\) .*전월세 1건 · 최근 전세 25억 원/.test(q.w.card.list[1]) && q.w.card.rows[0].ren.from === 129000 && q.w.card.rows[1].ren.from === 230000, q.w.card.list);
+  check('기기 기록 열쇠도 지번별', Object.keys(q.w.hist).length === 2 && Object.values(q.w.hist).every(h => h.rt.length === 1), q.w.hist);
+  q = run([D('0020-0001')]); check('지번 표기 차이(0020-0001 = 20-1)는 같은 단지', q.same && /25억 원/.test(q.w.card.list[0]), q.w.card.list);
+  q = run([D('30-1')]); check('저장된 지번과 다른 거래만 있으면 넣지 않음', q.same && /새 거래 없음/.test(q.w.card.list[0]), q.w.card.list);
+  q = run([D('')]); check('지번을 모르고 같은 이름이 둘이면 섞지 않고 확인 중', q.same && /확인 중/.test(q.w.card.list[0]) && !Object.values(q.w.hist).some(h => h.rt.length), q.w.card.list);
+  S3['11710'].rents.pop(); q = run([D('')]); check('지번을 몰라도 그 이름이 한 곳뿐이면 그대로 표시', q.same && /13억 5,000만 원/.test(q.w.card.list[0]), q.w.card.list); }
 (async () => {
   let pw = null; try { pw = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) {}
   if (!pw) { console.log('playwright 없음 — 화면 부분 건너뜀'); console.log(`owner-gate-dom: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0); }

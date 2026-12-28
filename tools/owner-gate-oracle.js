@@ -46,7 +46,7 @@ const md8 = dt => /^\d{8}$/.test(String(dt)) ? `${+String(dt).slice(4, 6)}/${+St
 /** 한 사람이 기기에 저장한 것(store) → 단지 목록(앞 5곳). store: {myhome:[], consent:'on'|'no'|'', watch:[], chat:[단지], mem:[단지]} */
 function listOf(store) {
   const on = store.consent === 'on', out = [], seen = {};
-  const add = (d, own) => { if (!d || !d.code || !d.apt) return; const k = d.code + '|' + d.apt + '|' + (d.band || ''); if (seen[k]) return; seen[k] = 1; out.push({ code: String(d.code), dong: d.dong || '', apt: d.apt, band: d.band || '', own: !!own }); };
+  const add = (d, own) => { if (!d || !d.code || !d.apt) return; const k = d.code + '|' + d.apt + '|' + (d.band || ''); if (seen[k]) return; seen[k] = 1; out.push({ code: String(d.code), dong: d.dong || '', apt: d.apt, band: d.band || '', own: !!own, ...(d.jibun ? { jibun: String(d.jibun) } : {}) }); };
   if (on) (store.myhome || []).forEach(d => add(d, true));
   (store.watch || []).forEach(d => add(d));
   (store.chat || []).slice(0, 3).forEach(d => add(d));
@@ -57,7 +57,10 @@ function listOf(store) {
 
 /* 단지 이름: 따옴표만 다른 이름은 같은 단지(화면 규칙과 같음 — 12/22, 예전 기기에 홑따옴표가 지워진 채 남은 이름) */
 const aptQ = s => String(s == null ? '' : s).replace(/['"`\u2018\u2019\u02BC\u00B4]/g, '');
-const match = (t, d) => t && (t.a === d.apt || (!!t.a && !!d.apt && aptQ(t.a) === aptQ(d.apt))) && (!d.band || t.b === d.band) && (!d.dong || !t.d || t.d === d.dong);
+/* 지번(본번-부번, 앞자리 0·끝 '-0' 떼기) — 둘 다 있으면 같아야 같은 단지(12/28 독립 QA #908) */
+const lotN = j => { const m = /^\s*(산)?\s*0*(\d+)(?:-0*(\d*))?\s*$/.exec(String(j == null ? '' : j)); return m ? (m[1] || '') + m[2] + (m[3] ? '-' + m[3] : '') : String(j == null ? '' : j).trim(); };
+const mixed = (S, d) => { if (lotN(d.jibun) || !S) return false; const s = {}; (S.trades || []).concat(S.rents || []).forEach(t => { if (match(t, d) && lotN(t.j)) s[lotN(t.j)] = 1; }); return Object.keys(s).length > 1; };
+const match = (t, d) => t && (t.a === d.apt || (!!t.a && !!d.apt && aptQ(t.a) === aptQ(d.apt))) && (!d.band || t.b === d.band) && (!d.dong || !t.d || t.d === d.dong) && (!lotN(d.jibun) || !lotN(t.j) || lotN(d.jibun) === lotN(t.j));
 /** 한 단지의 이번 주 거래 모으기 → {tr: [{dt,p,f,dr,m2}], rt: [{dt,dep,mo,pre}]} (기록 + 그날 공개 자료) */
 function gather(d, S, hist, today) {
   const tr = [], rt = [];
@@ -66,7 +69,7 @@ function gather(d, S, hist, today) {
   (H.tr || []).forEach(r => { if (inWeek(r[0], today)) tr.push({ dt: String(r[1]), p: +r[2], f: r[3], dr: r[4], m2: +r[5], src: 'hist', k: key(r[1], r[2], r[3], r[4], r[5]) }); });
   /* 갱신 전 금액은 '계약구분 갱신 + 종전 월세 없음'으로 확인된 계약만(12/24 — 기록 6·7번째 칸, 그날 자료 ty·up). 신규·미기재·종전 반전세·예전 기록은 쓰지 않음 */
   (H.rt || []).forEach(r => { if (inWeek(r[0], today)) rt.push({ dt: String(r[1]), dep: +r[2], mo: +r[3], pre: +r[4], rn: r[5] === '갱신' && r[6] !== '' && r[6] != null && isFinite(+r[6]), prem: +r[8] || 0, pe: +r[9] || 0, cr: +r[10] || 0, rr: r[7] === 1 || r[7] === 0 ? r[7] : null, src: 'hist', k: key(r[1], r[2], r[3], r[4]) }); });
-  if (S && validDate(S.date)) {
+  if (S && validDate(S.date) && !mixed(S, d)) {
     (S.trades || []).filter(t => match(t, d)).forEach(t => {
       const p = num(t.p); if (!(p > 0)) return;
       const o = { dt: String(t.dt == null ? '' : t.dt), p, f: t.f == null ? '' : t.f, dr: t.dr == null ? '' : t.dr, m2: num(t.m2) || 0, src: 'today' };
@@ -94,9 +97,9 @@ function groupLines(es) {
   return out;
 }
 function expectLine(d, S, hist, today, twin) {
-  const label = d.apt + (twin && d.dong ? '(' + d.dong + ')' : '') + (d.band ? ' ' + bandPy(d.band) : '');   // 같은 이름이 다른 동·구에도 있으면 동 이름(화면과 같은 규칙)   // 12/28 화면과 같은 평 병기(독립 구현)
+  const label = d.apt + (twin === 'lot' ? '(' + (d.dong ? d.dong + ' ' : '') + lotN(d.jibun) + ')' : twin && d.dong ? '(' + d.dong + ')' : '') + (d.band ? ' ' + bandPy(d.band) : '');   // 같은 이름이 다른 동·구에도 있으면 동 이름(화면과 같은 규칙)   // 12/28 화면과 같은 평 병기(독립 구현)
   const g = gather(d, S, hist, today), top = (a, f) => { const mx = a.reduce((m, x) => (String(x.dt) > m ? String(x.dt) : m), ''); return a.filter(x => String(x.dt) === mx).map(f); };
-  const e = { label, ren: g.rt.filter(r => r.rn && !r.mo).map(r => ({ pre: r.pre, dep: r.dep, prem: r.prem || 0, pe: r.pe || 0, cr: r.cr || 0, rr: r.rr, dt: r.dt })), trades: g.tr.length, rents: g.rt.length, state: g.tr.length || g.rt.length ? 'rows' : S ? 'none' : 'wait', tradeTop: [], rentTop: [], parts: [] };
+  const e = { label, ren: g.rt.filter(r => r.rn && !r.mo).map(r => ({ pre: r.pre, dep: r.dep, prem: r.prem || 0, pe: r.pe || 0, cr: r.cr || 0, rr: r.rr, dt: r.dt })), trades: g.tr.length, rents: g.rt.length, state: g.tr.length || g.rt.length ? 'rows' : S && !mixed(S, d) ? 'none' : 'wait', tradeTop: [], rentTop: [], parts: [] };
   if (e.state === 'wait') { e.text = `${label} · 오늘 자료 확인 중`; return e; }
   if (e.state === 'none') { e.text = `${label} · 이번 주 새 거래 없음`; return e; }
   if (g.tr.length) {
@@ -246,4 +249,8 @@ function dataIssues(S) {
   (S.trades || []).forEach(t => { if (t.dr != null && t.m2 > 0 && t.p > 0) { const c = changePct(t.p, t.m2); if (Math.abs(c - t.dr) > 0.06 || (t.dr !== 0 && (t.dr > 0) !== (t.p > t.m2))) out.push(`${S.g} ${t.a}: 최고가 대비 ${t.dr}% ≠ 계산 ${c}%`); } });
   return out;
 }
-module.exports = { checkAux, auxTexts, bandKey, hrefOf, expectHref, checkLinks, liRead, bandPy, groupLines, fmtWon, fmtPct, parseWon, listOf, gather, expectLine, parseLine, compareLine, dataIssues, inWeek, md8 };
+/** 이 기기 기록 열쇠(화면 djId 와 같은 규칙) */
+const idOf = d => [d.code, d.dong || '', d.apt, d.band || ''].concat(lotN(d.jibun) ? [lotN(d.jibun)] : []).join('|');
+/** 이름 구분: 동까지 같고 지번만 다르면 'lot', 다른 동·구면 true */
+const twinOf = (d, l) => l.some(x => x !== d && x.apt === d.apt && x.code === d.code && (x.dong || '') === (d.dong || '') && lotN(d.jibun) && lotN(x.jibun) !== lotN(d.jibun)) ? 'lot' : l.some(x => x !== d && x.apt === d.apt && (x.code !== d.code || (x.dong || '') !== (d.dong || '')));
+module.exports = { idOf, twinOf, checkAux, auxTexts, bandKey, hrefOf, expectHref, checkLinks, liRead, bandPy, groupLines, fmtWon, fmtPct, parseWon, listOf, gather, expectLine, parseLine, compareLine, dataIssues, inWeek, md8 };
