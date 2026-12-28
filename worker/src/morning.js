@@ -273,7 +273,7 @@ export async function dailyMorning(env, now, deps) {
     used += items.length;
     sum.n += items.length - held; sum.held += held; sum.okN += cnt('ok'); sum.rej += cnt('rej'); sum.bad += cnt('bad'); sum.unk += cnt('unk'); sum.gone += cnt('gone');
     more = tg.left > 0 || held > 0;
-    const go = tg.left > 0 && !held && open() && used + 13 <= max;   // 13 = 이번 결과 2 + 다음 5대 5 + 그 결과 2 + 다시 묻기 4
+    const go = tg.left > 0 && !held && open() && used + 17 <= max;   // 17 = 최악 셈: 이번 결과 세 번 6 + 다음 5대 5 + 그 결과 세 번 6 — 답이 계속 유실돼도 한도를 넘지 않음(#939 반례)
     const body = Object.assign({ action: 'pushDailyLedger', request, res }, msg); if (go) body.next = { request: run + '-' + dailyRid(), limit: DAILY_BATCH };
     let led = null;
     for (let i = 0; i < 3 && !(led && led.ok); i++) { led = await call(body, 40000); used += 2; }
@@ -293,7 +293,7 @@ export async function morning(env, now, deps) {
   const r = await ownerMorning(env, now, deps);
   if (!ready(env) || (deps.phase || phaseOf(now)) !== 'send') return r;
   if (deps.om !== undefined && !('dy' in deps)) return r;
-  /* #341 공용 원고는 따로 도는 실행(ledger.js 의 알람)에 맡김 — 한 실행 요청 50번 한도 때문에 한 번에 30대쯤, 1초 안팎 간격으로 이어 보냄. 못 맡기면 여기서 조금만 보내고 나머지는 다음 10분 실행 */
+  /* #341 공용 원고는 따로 도는 실행(ledger.js 의 알람)에 맡김 — 한 실행 요청 50번 한도 때문에 한 번에 25대쯤, 1초 안팎 간격으로 이어 보냄. 못 맡기면 여기서 조금만 보내고 나머지는 다음 10분 실행 */
   let dd = deps;
   if (deps.dailyArm) { try { await deps.dailyArm(); return Object.assign({}, r, { dy: { act: 'queued' } }); } catch (e) { dd = Object.assign({}, deps, { maxReq: 30 }); } }
   let dy; try { const at = deps.dailyNow ? deps.dailyNow() : now; dy = await dailyMorning(env, at, dd); } catch (e) { dy = { act: 'skip', why: 'err' }; }
