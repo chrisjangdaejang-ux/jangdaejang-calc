@@ -174,11 +174,12 @@ function makeUsers(ix, briefs, today, n, useSaved = false) {
 /** 사람의 저장 상태 → 화면에서 기대하는 줄(독립 계산기) */
 function expectedFor(u, briefs, today) {
   const lst = O.listOf(u.store), hist = u.store.hist || {};
-  return lst.map(d => {
+  const all = lst.map(d => {
     const S = (u.fetchFail || []).indexOf(d.code) >= 0 ? null : briefs[d.code] || null;
     const id = [d.code, d.dong || '', d.apt, d.band || ''].join('|');
     return Object.assign(O.expectLine(d, S, hist[id], today), { d });
   });
+  const g = O.groupLines(all); g.all = all; return g;   // g = 화면 줄 차례(거래 없는 단지는 묶음 한 줄) · g.all = 단지마다(이름·기록 확인용)
 }
 
 const pctile = (a, p) => a.length ? a[Math.min(a.length - 1, Math.floor(a.length * p))] : null;
@@ -244,7 +245,7 @@ async function usersCheck(c, site, outDir, o) {
   const exps = {}; users.forEach(u => { exps[u.id] = expectedFor(u, briefs, today); });
   fs.mkdirSync(path.join(outDir, 'shots'), { recursive: true });
   const br = await pw.chromium.launch(require('./owner-gate.js').launchOpt()), rows = [], shot = {};
-  const allLabels = users.map(u => ({ id: u.id, labels: exps[u.id].map(e => e.label), apts: exps[u.id].map(e => e.d.apt) }));
+  const allLabels = users.map(u => ({ id: u.id, labels: exps[u.id].map(e => e.label), apts: (exps[u.id].all || exps[u.id]).map(e => e.d.apt) }));
   const SHOT_AT = { 0: 'edge', 1: 'valid', 2: 'valid', 3: 'valid', 5: 'valid' };
   const one = async u => {
     const exp = exps[u.id], fails = [], rec = { id: u.id, group: u.group, type: u.type, kind: u.kind, edge: u.edge || null, saved: { home: (u.store.myhome || []).length, watch: (u.store.watch || []).length, chat: (u.store.chat || []).length, mem: (u.store.mem || []).length, hist: !!u.hist || !!u.store.hist, consent: u.store.consent || 'none' }, sd: u.sds || [], cls: u.cls || [] };
@@ -286,9 +287,9 @@ async function usersCheck(c, site, outDir, o) {
       v = await pg.evaluate(() => {
         const vw = window.innerWidth, e = document.querySelector('#chat .gb.bot.om'), b = e && e.querySelector('.omdj');
         const li = b ? Array.from(b.querySelectorAll('li')).map(x => { const r = x.getBoundingClientRect(), cs = getComputedStyle(x);
-          return { t: x.innerText.trim(), vis: r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0', inView: r.left >= -1 && r.right <= vw + 1, clip: x.scrollWidth > x.clientWidth + 1, top: Math.round(r.top + window.scrollY) }; }) : [];
+          return { t: (x.getAttribute('data-line') || x.innerText).trim(), vis: r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0', inView: r.left >= -1 && r.right <= vw + 1, clip: x.scrollWidth > x.clientWidth + 1, top: Math.round(r.top + window.scrollY) }; }) : [];
         let wk = ''; try { wk = localStorage.getItem('jdj_mydj_wk') || ''; } catch (e2) {}
-        return { om: !!e, closed: !!(e && e.closest('details:not([open])')), wide: document.documentElement.scrollWidth > window.innerWidth + 1, blocks: document.querySelectorAll('.omdj').length, li, head: b && b.querySelector('b') ? b.querySelector('b').innerText : '', foot: b && b.querySelector('small') ? b.querySelector('small').innerText : '', body: document.body.innerText || '', chat: (document.querySelector('#chat') || {}).innerText || '', wk };
+        return { om: !!e, closed: !!(e && e.closest('details:not([open])')), wide: document.documentElement.scrollWidth > window.innerWidth + 1, blocks: document.querySelectorAll('.omdj').length, li, head: b && b.querySelector('b') ? b.querySelector('b').innerText : '', foot: b && b.querySelector('small') ? b.querySelector('small').textContent : '', body: document.body.innerText || '', chat: (document.querySelector('#chat') || {}).innerText || '', wk };
       });
       if (!seen || !v.om) fails.push('① 원고 안 보임'); else if (v.closed) fails.push('① 접힌 채'); else if (v.wide) fails.push('① 가로 넘침');
       const lines = v.li.map(x => x.t);
@@ -307,7 +308,7 @@ async function usersCheck(c, site, outDir, o) {
           return { i: k, label: e.label, expected: e.text, actual: lines[k] == null ? null : lines[k], visible: !!(dom.vis && dom.inView), clipped: !!dom.clip, verdict: cmp.ok ? '일치' : '다름', fields: cmp.fields, fail: cmp.ok ? '' : cmp.fails }; });
         for (let k = 1; k < v.li.length; k++) if (v.li[k].top < v.li[k - 1].top) fails.push('③ 줄 순서가 거꾸로 그려짐');
         /* 순서: 화면 줄의 단지 이름이 기대 순서와 같은지(줄 비교와 별개로 이름만) */
-        const order = lines.map(t => (exp.find(e => t.startsWith(e.label + ' · ')) || {}).label || '?'), want = exp.map(e => e.label);
+        const order = lines.map(t => (exp.find(e => e.combo ? t.trim() === e.text : t.startsWith(e.label + ' · ')) || {}).label || '?'), want = exp.map(e => e.label);
         if (JSON.stringify(order) !== JSON.stringify(want)) fails.push('② 줄 순서·단지가 기대와 다름: ' + JSON.stringify(order).slice(0, 120));
       }
       /* ④ 다른 사람 단지가 섞였는지 — 다른 사람의 줄 이름('단지 평형 · ')이 이 화면에 있으면 안 됨 */
@@ -315,9 +316,9 @@ async function usersCheck(c, site, outDir, o) {
       const shownLb = new Set((v.li || []).map(x => String(x.t || '').split(' · ')[0])); /* 줄 이름 전체가 같을 때만(‘석남동경남아너스빌’ 안의 ‘경남아너스빌’ 같은 부분 일치 오판 방지, 12/14) */
       const mix = []; allLabels.forEach(x => { if (x.id !== u.id) x.labels.forEach(lb => { if (!mine.has(lb) && shownLb.has(lb)) mix.push(lb); }); });
       if (mix.length) fails.push('④ 다른 사람 단지가 섞임: ' + mix.slice(0, 2).join(', '));
-      if (v.wk) { try { const ids = Object.keys(JSON.parse(v.wk) || {}); const own = new Set(exp.map(e => [e.d.code, e.d.dong || '', e.d.apt, e.d.band || ''].join('|'))); const hid = Object.keys(u.store.hist || {}); const ex = ids.filter(x => !own.has(x) && hid.indexOf(x) < 0); if (ex.length) fails.push('④ 이 기기 기록에 모르는 단지가 있음'); } catch (e3) {} }
+      if (v.wk) { try { const ids = Object.keys(JSON.parse(v.wk) || {}); const own = new Set((exp.all || exp).map(e => [e.d.code, e.d.dong || '', e.d.apt, e.d.band || ''].join('|'))); const hid = Object.keys(u.store.hist || {}); const ex = ids.filter(x => !own.has(x) && hid.indexOf(x) < 0); if (ex.length) fails.push('④ 이 기기 기록에 모르는 단지가 있음'); } catch (e3) {} }
       const bad = BAD.exec(v.chat); if (bad) fails.push('⑤ 어색·금지 문구: ' + bad[0]);
-      const names = exp.map(e => e.d.apt).concat((u.store.myhome || []).map(h => h.apt), (u.store.watch || []).map(h => h.apt));
+      const names = (exp.all || exp).map(e => e.d.apt).concat((u.store.myhome || []).map(h => h.apt), (u.store.watch || []).map(h => h.apt));
       if (names.some(n => n && posts.some(p => p.indexOf(n) >= 0))) fails.push('관심 단지 이름이 서버 요청에 실림');
       if (errs.length) fails.push('화면 오류: ' + errs[0]);
       const nk = exp.length, kindS = u.group === 'edge' ? 'edge' : 'valid';

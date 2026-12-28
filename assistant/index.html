@@ -483,6 +483,12 @@ html,body{overflow-x:clip}
 .arow.flash .gb{animation:gflash 2.4s ease-out}
 .talk-summary{margin:3px 0 27px;font-size:14px;line-height:1.55;color:var(--a-tx);overflow-wrap:anywhere}
 .gb.om .omdj{white-space:normal;margin:10px 0 12px;padding:10px 12px;border-radius:12px;background:var(--surface-muted);font-size:14px;line-height:1.55}.gb.om .omdj ul{margin:6px 0 4px;padding-left:18px}.gb.om .omdj li{margin:2px 0;overflow-wrap:anywhere}.gb.om .omdj small{display:block;color:var(--a-sub);font-size:12px}
+.gb.om .omdj .omdj-h{font-size:15px}.gb.om .omdj li{margin:6px 0}.gb.om .omdj .omdj-a{color:var(--brand-strong);text-decoration:none}.gb.om .omdj .omdj-a:hover b{text-decoration:underline}
+.gb.om .omdj .omdj-n{display:block;color:var(--a-tx);font-variant-numeric:tabular-nums}.gb.om .omdj .omdj-none{color:var(--a-sub)}
+.gb.om details.om-src{display:inline-block;margin:2px 0;font-size:12.5px;color:var(--a-sub)}.gb.om details.om-src summary{cursor:pointer;min-height:28px;display:inline-flex;align-items:center}
+.gb.om .omdj details.omdj-src summary{cursor:pointer;font-size:12px;color:var(--a-sub);min-height:28px;display:inline-flex;align-items:center}
+.arow .fu-card a.fu-apt{color:inherit;text-decoration:none}.arow .fu-card a.fu-apt:hover{text-decoration:underline}.arow .fu-card .fu-band{font-weight:600;color:var(--a-sub)}
+.arow .fu-card .fu-act{width:100%;box-sizing:border-box;border:0;border-top:1px solid var(--brand-line);border-radius:0 0 16px 16px;font-family:inherit;font-size:13.5px;font-weight:800;line-height:inherit;min-height:44px;text-align:left;cursor:pointer;text-decoration:none}
 .nb .imp{margin:6px 0 2px;font-size:13.5px;line-height:1.55;color:var(--a-tx);overflow-wrap:anywhere}.nb .imp b{font-weight:700;margin-right:2px}
 .mr .morebody{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:2px 0 10px}#chat .arow .gb.bot.mr:has(details[open]){padding:2px 8px}#chat .mr .morebody .gb.bot.nb{border-radius:14px}
 #chat .arow .gb.bot.mr{width:auto}#chat .arow .gb.bot.mr:has(details[open]){width:100%}
@@ -1219,14 +1225,23 @@ html body.gchat-on .jtab{display:flex!important}
   /* 아침 원고 끝 '오늘 이것도 챙겨 볼까요?'(대표 12/19 08:14): 관심 단지·내 집·내 일정으로 이 기기에서만 고른 제안 최대 3개(서버로 보내지 않음) */
   var FU = [];
   function omBody(m) {
-    var H = function (t) { return OMX ? OMX.html(t) : esc(t); }, t = String(m.t || '');
+    /* 12/28 대표: 원고 글자는 그대로, 화면 틀만 — '출처:'로 시작하는 줄은 접어 둠(누르면 그대로 보임) */
+    var H = function (t) { return (OMX ? OMX.html(t) : esc(t)).replace(/(^|\n)(출처\s*[:：][^\n]*)/g, '$1<details class="om-src"><summary>출처 보기</summary>$2</details>'); }, t = String(m.t || '');
     if (!MYDJ || !MYDJ.list || !MYDJ.list.length || !m.at || dk(m.at) !== TODAY) return H(t);
     var i = t.indexOf('\n\n'), first = i > 0 ? t.slice(0, i) : t, rest = i > 0 ? t.slice(i + 2) : '';
-    var blk = '<div class="omdj"><b>내 단지 이번 주</b><ul>' + MYDJ.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><small>' + esc(MYDJ.at || '') + ' · 이 기기에서 계산(서버로 보내지 않음)</small></div>';
+    /* 12/28 대표: 단지 이름을 누르면 단지 정보 화면으로 · 숫자는 이름 아래 줄로 · 거래 없는 단지는 한 줄로 묶음 · 출처는 접어 둠 */
+    var li = Array.isArray(MYDJ.rows) && MYDJ.rows.length ? MYDJ.rows.map(function (r) {
+      if (r.none) return '<li class="omdj-none" data-line="' + esc(r.line || '') + '">' + esc(r.none.join('·')) + ' <span>— ' + esc(r.t) + '</span></li>';
+      var hr = djLink(r.d, r.d && r.d.band), nm = '<b>' + esc(r.lab) + '</b>';
+      return '<li data-line="' + esc(r.line || '') + '">' + (hr ? '<a class="omdj-a" href="' + esc(hr) + '">' + nm + ' ›</a>' : nm) + (r.parts || []).map(function (p) { return '<span class="omdj-n">' + esc(p) + '</span>'; }).join('') + '</li>';
+    }).join('') : MYDJ.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
+    var blk = '<div class="omdj"><b class="omdj-h">내 단지 이번 주</b><ul>' + li + '</ul><details class="omdj-src"><summary>출처</summary><small>' + esc(MYDJ.at || '') + ' · 이 기기에서 계산(서버로 보내지 않음)</small></details></div>';
     return H(first) + blk + (rest ? H(rest) : '');
   }
   /* 12/20 맞춤 제안 카드(대표 09:00 '눈에 좀더 띄게' · ChatGPT 시안): 단지명(굵게) · 작은 라벨 · 숫자(전→후 + 증감 배지 — 증감은 여기서 계산) · 다음 행동 링크.
      숫자는 제안(morningAsks)이 공개 실거래에서 가져온 값 그대로. 모양은 fu-* 클래스로만(디자인 시안이 오면 CSS 만 바꾸면 되게) */
+  /** 단지 정보 화면 주소(assistant-tools danjiHref — 지도·검색과 같은 주소) */
+  function djLink(d, band) { try { var h = ATL && ATL.danjiHref ? ATL.danjiHref(d, band) : ''; return h ? SITE + h : ''; } catch (e) { return ''; } }
   function fuWon(v) { return typeof v === 'number' && A && A.won ? String(A.won(v)).replace(/ 원$/, '') : String(v).replace(/ 원$/, ''); }
   /* 12/20 11:09 대표 결정 — 제미나이 시안 1(비서톡 제안 카드) 적용, ChatGPT 평가 조건: 높이 140~180px 목표(긴 이름·큰 글자는 늘어남 허용),
      갱신 전후(같은 집)와 별개 거래 구분은 근거 줄(c.m)로, 1건 사례를 시장 흐름처럼 쓰지 않음, 배지는 카드 안에서 줄바꿈.
@@ -1242,11 +1257,15 @@ html body.gchat-on .jtab{display:flex!important}
       sub = c.pl ? esc(c.pl) : '';
     }
     var badge = dir ? '<em class="fu-d ' + (dir > 0 ? 'up' : 'dn') + '">' + (dir > 0 ? '▲ 올랐어요' : '▼ 내렸어요') + '</em>' : '';
-    var head = c && c.apt ? '<span class="fu-top"><span class="fu-apt">' + esc(c.apt) + '</span>' + (c.lab ? '<span class="fu-lab">' + esc(c.lab) + '</span>' : '') + badge + '</span>' : '';
+    var hr = c && c.dj ? djLink(c.dj, c.dj.band) : '', aptT = esc(c && c.apt || '') + (c && c.band ? ' <small class="fu-band">' + esc(c.band) + '</small>' : '');
+    var head = c && c.apt ? '<span class="fu-top">' + (hr ? '<a class="fu-apt" href="' + esc(hr) + '">' + aptT + ' ›</a>' : '<span class="fu-apt">' + aptT + '</span>') + (c.lab ? '<span class="fu-lab">' + esc(c.lab) + '</span>' : '') + badge + '</span>' : '';
     var num = big ? '<span class="fu-num' + (dir > 0 ? ' up' : dir < 0 ? ' dn' : '') + '"><b>' + big + '</b>' + (sub ? '<span class="fu-sub">' + sub + '</span>' : '') + '</span>' : '';
     var note = c && c.note ? '<span class="fu-note">' + esc(c.note) + '</span>' : !c || !big ? '<span class="fu-note">' + esc(c && c.m && c.apt ? c.m : x.t) + '</span>' : '';
     var meta = c && c.m && (big || c.note) ? '<span class="fu-m">' + esc(c.m) + '</span>' : '';
-    return '<button type="button" class="fu-card fu-' + esc(x.k || 'etc') + '" data-fu="' + k + '" aria-label="' + esc(x.t) + '"><span class="fu-in">' + head + num + note + meta + '</span><span class="fu-act">' + esc(act) + ' <i aria-hidden="true">→</i></span></button>';
+    /* 12/28: 카드 안에 단지 정보 링크가 있어 바깥은 div · 다음 행동은 단추(시세·실거래 보기는 단지 정보 화면으로 바로) */
+    var toDj = hr && /^(최근 시세 흐름 보기|실거래가 자세히 보기)$/.test(act);
+    return '<div class="fu-card fu-' + esc(x.k || 'etc') + '" data-fu="' + k + '"><span class="fu-in">' + head + num + note + meta + '</span>' +
+      (toDj ? '<a class="fu-act" href="' + esc(hr) + '">' + esc(act) + ' <i aria-hidden="true">→</i></a>' : '<button type="button" class="fu-act" data-fu="' + k + '" aria-label="' + esc(x.t) + '">' + esc(act) + ' <i aria-hidden="true">→</i></button>') + '</div>';
   }
   function fuHtml(m) {
     if (!FU.length || !m || !m.at || dk(m.at) !== TODAY) return '';
@@ -1742,6 +1761,7 @@ html body.gchat-on .jtab{display:flex!important}
     /* 시작 단추 '우리 동네 시세': '시세'만으로는 어느 곳인지 몰라 길잡이가 엉뚱한 단지(이름에 '동네'가 든 단지)를 고를 수 있어요 → 단지 이름부터 여쭤봐요 */
     if (e.target.closest('[data-sise]')) { T('asst_start', { v: 'sise' }); CHAT.push([{ who: 'me', t: '우리 동네 시세' }, { who: 'bot', t: '시세가 궁금한 아파트 단지 이름을 적어 주세요. 평형도 함께 적으면 더 정확해요(예: 잠실엘스 84㎡, 헬리오시티). 국토교통부 실거래 자료로 바로 찾아 드릴게요.' }]); setTimeout(function () { try { $('gcIn').focus(); } catch (x) {} }, 50); return; }
     var fub = e.target.closest('[data-fu]');
+    if (fub && e.target.closest('a')) fub = null;   // 카드 안 단지 이름·단지 정보 링크는 그대로 이동(질문 보내지 않음)
     if (fub) { var fx = FU[+fub.getAttribute('data-fu')]; if (fx) { T('asst_fu', { k: fx.k }); if (fx.q) CHAT.send(String(fx.q)); else if (fx.pan) openPan(fx.pan); } return; }
     var omb = e.target.closest('[data-omq]');
     if (omb) { var omm = CHAT.find(omb.getAttribute('data-id')), oc = omm && omm.choices && omm.choices[+omb.getAttribute('data-omq')]; if (oc && oc[1]) { T('asst_owner_choice', { v: +omb.getAttribute('data-omq') }); CHAT.send(String(oc[1])); } return; }

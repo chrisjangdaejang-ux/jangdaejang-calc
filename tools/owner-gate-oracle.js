@@ -81,8 +81,20 @@ function gather(d, S, hist, today) {
   return { tr, rt };
 }
 /** 한 줄의 기대값(구조 + 글자). S 가 null 이면 자료를 못 받은 것 */
+/** '114㎡대' → '114㎡(34평)대'(화면 assistant-core bandPy 와 따로 만든 같은 규칙) */
+function bandPy(b) { const m = /^(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2)\s*대$/.exec(String(b || '').trim()); return m ? m[1] + '㎡(' + Math.round(+m[1] * 121 / 400) + '평)대' : String(b || ''); }
+/** 12/28 화면: 거래 없는 단지(none)·자료 확인 중(wait)은 줄마다가 아니라 끝에 한 줄로 묶음 → 기대 줄도 같은 차례로(거래 있는 단지 → 새 거래 없음 묶음 → 확인 중 묶음) */
+function groupLines(es) {
+  const rows = es.filter(e => e.state === 'rows'), out = rows.slice();
+  [['none', '이번 주 새 거래 없음'], ['wait', '오늘 자료 확인 중']].forEach(([st, t]) => {
+    const g = es.filter(e => e.state === st); if (!g.length) return;
+    const text = g.map(e => e.d ? e.d.apt : e.label.split(' ')[0]).join('·') + ' — ' + t;
+    out.push({ combo: true, state: st, label: text, text, texts: [text], names: g.map(e => e.d ? e.d.apt : e.label) });
+  });
+  return out;
+}
 function expectLine(d, S, hist, today) {
-  const label = d.apt + (d.band ? ' ' + d.band : '');
+  const label = d.apt + (d.band ? ' ' + bandPy(d.band) : '');   // 12/28 화면과 같은 평 병기(독립 구현)
   const g = gather(d, S, hist, today), top = (a, f) => { const mx = a.reduce((m, x) => (String(x.dt) > m ? String(x.dt) : m), ''); return a.filter(x => String(x.dt) === mx).map(f); };
   const e = { label, trades: g.tr.length, rents: g.rt.length, state: g.tr.length || g.rt.length ? 'rows' : S ? 'none' : 'wait', tradeTop: [], rentTop: [], parts: [] };
   if (e.state === 'wait') { e.text = `${label} · 오늘 자료 확인 중`; return e; }
@@ -131,6 +143,7 @@ function parseLine(txt, label) {
 
 /** 기대값(e)과 화면 줄(txt)을 칸별로 비교 → {ok, fails:[칸 설명], fields} — 글자 그대로(독립 포맷터)와 칸별(가격·날짜·층·변동 방향·금액·매매/전월세 구분) 둘 다 */
 function compareLine(e, txt) {
+  if (e && e.combo) { const nq = x => String(x).replace(/&#39;|&apos;|&#x27;/g, "'").replace(/[\u2018\u2019\u02BC`´]/g, "'").trim(); const ok = nq(txt) === nq(e.text); return { ok, fails: ok ? [] : [`묶음 줄 다름(화면 ${String(txt).slice(0, 60)} / 기대 ${e.text.slice(0, 60)})`], fields: { raw: txt } }; }
   const fails = [], p = parseLine(txt, e.label), F = {};
   if (p.bad) return { ok: false, fails: ['읽기 실패: ' + p.bad], fields: { raw: txt } };
   if (p.state !== e.state) fails.push(`상태 다름(화면 ${p.state} / 기대 ${e.state})`);
@@ -175,4 +188,4 @@ function dataIssues(S) {
   (S.trades || []).forEach(t => { if (t.dr != null && t.m2 > 0 && t.p > 0) { const c = changePct(t.p, t.m2); if (Math.abs(c - t.dr) > 0.06 || (t.dr !== 0 && (t.dr > 0) !== (t.p > t.m2))) out.push(`${S.g} ${t.a}: 최고가 대비 ${t.dr}% ≠ 계산 ${c}%`); } });
   return out;
 }
-module.exports = { fmtWon, fmtPct, parseWon, listOf, gather, expectLine, parseLine, compareLine, dataIssues, inWeek, md8 };
+module.exports = { bandPy, groupLines, fmtWon, fmtPct, parseWon, listOf, gather, expectLine, parseLine, compareLine, dataIssues, inWeek, md8 };
