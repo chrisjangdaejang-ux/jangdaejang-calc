@@ -27,7 +27,7 @@ function planOf(results, ids, o) {
   results.forEach((r, k) => { if (String((r.meta || {}).run || '') !== 'Actions ' + ids[k].split('/')[1]) bad('run', ids[k]); const of = ((r.meta || {}).resume || {}).of; if (k ? !Array.isArray(of) || of.join('+') !== ids.slice(0, k).join('+') : of) bad('lineage', ids[k]); });
   const day = ids[0].slice(0, 10), P = new Map(D.map((d, at) => { const m = /^S(\d+)-P\d+$/.exec(String(d.sid)), T = +d.planned; if (!m || !Number.isInteger(T) || T < 1 || T > 60) bad('plan', d.sid); return [d.sid, { sid: d.sid, T, n: +m[1] - 1, at, by: new Map() }]; })); if (P.size !== D.length) bad('plan', '겹침');
   results.forEach(r => r.rows.forEach(x => { const p = P.get(x.sid), at = x.sid + '#' + x.i; if (!p) bad('sid', at); if (!Number.isInteger(x.i) || x.i < 0 || x.i >= p.T) bad('range', at);
-    if (x.seed !== day + '#' + p.n) bad('seed', at); if (o && o.combo && x.combo !== o.combo(p.n, p.at, day)) bad('combo', at); if (o && o.eng && (x.eng || 'v1') !== o.eng) bad('engine', at);
+    if (x.seed !== day + '#' + p.n) bad('seed', at); if (o && o.combo && x.combo !== o.combo(p.n, p.at, day)) bad('combo', at); if (o && o.eng && (x.eng || (blank(x) ? o.eng : 'v1')) !== o.eng) bad('engine', at);   /* 답을 못 받아 방식 표시도 없는 줄(시간 초과·화면 오류)은 옛 답으로 보지 않음 — 답이 있는데 표시가 없으면 옛 결과(v1) */
     const was = p.by.get(x.i); if (was && !blank(was)) bad('dup', at); p.by.set(x.i, x); }));
   const plan = [...P.values()].map(p => { const rows = [...p.by.values()].sort((a, b) => a.i - b.i); rows.forEach((x, k) => { if (x.i !== k) bad('gap', p.sid + '#' + k); });
     return { sid: p.sid, T: p.T, n: p.n, rows: answered(rows) }; });

@@ -1040,6 +1040,7 @@ html body.gchat-on .jtab{display:flex!important}
       /* v101 두 AI 실제 AI 시험(GitHub Actions '실제 AI 시험' — tools/ai-live/run.js): 이 기기에 jdj_ai_runner=1 이 있을 때만(시험 브라우저). 사람 화면에는 없음 */
       if (st.get('jdj_ai_runner') === '1' && st.get('jdj_v2_notools') === '1') V2NT = true;   /* v2 비교 시험(도구 없는 같은 모델) — 시험 기기만 */
       if (st.get('jdj_ai_runner') === '1') window.JDJ_ASST_TEST = {
+        eng: function () { return v2On() ? 'v2' : 'v1'; },   // 지금 이 화면의 답 방식(AI 호출 없음) — 시험이 돈을 쓰기 전에 확인
         status: function () { return llmPost({ action: 'llmStatus', code: st.get(LLM_KEY) || '', dev: llmDev }).then(function (r) { HYGW.state.srvLive = !!(r && r.ok && r.live); HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; return r; }); },
         usage: function () { return llmPost({ action: 'aiUsage', code: st.get(LLM_KEY) || '', dev: llmDev }); },
         /* 진단(12/12 실제 AI 전부 chat:fail — 서버가 돌려준 why·OpenAI 응답 코드만, 글 없음): 아주 짧은 질문 한 번(약 1원) */
