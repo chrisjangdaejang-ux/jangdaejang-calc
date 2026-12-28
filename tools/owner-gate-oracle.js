@@ -175,7 +175,8 @@ function checkAux(e, aux) {
 }
 /** 12/28 독립 QA #900 차단 2: 링크 수가 아니라 링크가 가리키는 단지(d)·평형(b)까지 대조(화면 코드와 따로 만든 규칙).
     단지 정보 화면(mine/)의 평형 열쇠는 '59㎡대' 모양 — 예전 글자 '59'·'59㎡(18평)대'도 같은 열쇠로 */
-function bandKey(b) { const m = /^(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2)?\s*(?:\(\s*\d+\s*평\s*\))?\s*대?$/.exec(String(b == null ? '' : b).trim()); return m ? m[1] + '㎡대' : String(b == null ? '' : b).trim(); }
+function bandKey(b) { if (/^(45㎡ 미만|40㎡ 이하)$/.test(String(b == null ? '' : b).trim())) return '40㎡ 이하';   // 가장 작은 칸의 두 이름(자료 열쇠는 '40㎡ 이하', 화면 글자는 '45㎡ 미만')
+  const m = /^(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2)?\s*(?:\(\s*\d+\s*평\s*\))?\s*대?$/.exec(String(b == null ? '' : b).trim()); return m ? m[1] + '㎡대' : String(b == null ? '' : b).trim(); }
 /** 링크가 실제로 여는 주소를 '시험이 연 화면 주소(page)' 기준으로 풀어, 같은 사이트의 단지 정보(mine/)일 때만 인정(12/28 독립 QA: 외부 사이트·다른 프로젝트·assistant/mine/ 이 통과하던 것).
     page 는 관문이 직접 연 …/assistant/ 주소 — 검사 대상 링크에서 기준을 뽑지 않음. page 가 없거나 이상하면 모두 틀림으로 봄 */
 function mineOf(page) { try { const p = new URL(String(page || '')); if (!/^https?:$/.test(p.protocol) || !/\/assistant\/(index\.html)?$/.test(p.pathname)) return null; return new URL('../mine/', p); } catch (e) { return null; } }
