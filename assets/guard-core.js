@@ -208,7 +208,7 @@ function sumOwners(tail) {
     rows.push({ name: h.name.replace(/[“”"'*]+/g, '**').replace(/^[^가-힣A-Za-z(]+/, ''), role: h.role, no: no ? no[1] : '', sole: /단\s*독\s*소\s*유/.test(body) });
   });
   /* 2. 소유지분을 제외한 소유권에 관한 사항(갑구 압류·가처분 등) · 3. (근)저당권 및 전세권 등(을구) — 쪽이 빠졌는지 본문과 맞춰 보는 데 써요(12/28 ChatGPT QA P0-1).
-     st: 'none' 항목 없음(비었거나 '기록사항 없음') · 'items' 항목을 읽음 · 'unk' 권리 글자는 보이는데 줄을 나누지 못함 · '' 제목을 못 찾음 */
+     st: 'none' '기록사항 없음'이 적혀 있음 · 'items' 항목을 읽음 · 'unk' 글자는 있는데 줄을 나누지 못함(판독 불능) · 'blank' 빈칸(미수신일 수 있음) · '' 제목을 못 찾음 */
   const h2 = /소\s*유\s*지\s*분\s*을\s*제\s*외\s*한\s*소\s*유\s*권\s*에\s*관\s*한\s*사\s*항\s*(?:\(\s*갑\s*구\s*\))?/.exec(t);
   const h3 = /\(\s*근\s*\)\s*저\s*당\s*권\s*및\s*전\s*세\s*권\s*등\s*(?:\(\s*을\s*구\s*\))?/.exec(t);
   const part = (h, end) => {
@@ -223,7 +223,10 @@ function sumOwners(tail) {
     while ((m = IT.exec(x))) its.push({ i: m.index, no: m[1], purpose: m[2] });
     its.forEach((z, k) => { const b = x.slice(z.i, k + 1 < its.length ? its[k + 1].i : undefined), a = /금\s*([\d,]{5,})\s*원/.exec(b); z.amount = a ? jgWon(a[1]) : 0; delete z.i; });
     if (its.length) return { st: 'items', items: its };
-    return { st: new RegExp(KW + '|금\\s*[\\d,]{5,}\\s*원').test(x) ? 'unk' : 'none', items: [] };
+    /* '기록사항 없음'이 적혀 있지 않은데 줄도 못 나눔: 글자가 남아 있으면 판독 불능(unk), 아무것도 없으면 빈칸(blank) — 둘 다 '항목 없음'의 근거로 쓰지 않아요(12/28 ChatGPT QA HOLD ①) */
+    /* 앱 화면 버튼 글자('PDF 다운로드' 등)·한 글자짜리 부스러기(『매)는 빼고 봐요 — 숫자나 두 글자 이상 낱말이 남으면 판독 불능 */
+    const rest = x.replace(/-+\s*이\s*하\s*여\s*백\s*-+|이\s*하\s*여\s*백|\(\s*참\s*고\s*용\s*\)|PDF|다\s*운\s*로\s*드|공\s*유\s*하\s*기|인\s*쇄\s*하\s*기|[\[\]【】『』「」()\-–—:.,·*“”"'~_=+<>]/g, ' ');
+    return { st: rest.split(/\s+/).some(w => /\d/.test(w) || /[가-힣A-Za-z]{2,}/.test(w)) ? 'unk' : 'blank', items: [] };
   };
   return { rows: rows, gapEtc: part(h2, h3 ? h3.index : null), eul: part(h3, null) };
 }
@@ -235,14 +238,18 @@ function nameCmp(a, b) {
   if (!a || !b || !/^[가-힣()*]+$/.test(a) || !/^[가-힣()*]+$/.test(b)) return 'unk';
   const A = Array.from(a), B = Array.from(b);
   if (!A.some(c => c !== '*') || !B.some(c => c !== '*')) return 'unk';
-  /* 한쪽만 가려져 있으면(재구성본은 이름을 모두 가려요) 안 가린 쪽은 사진 글자 인식이 '*'를 글자로 잘못 읽은 것(나** → 나어) — 첫 글자만 맞춰 봐요.
-     한 글자뿐이면(사람 이름은 두 글자 이상) 이름이 깨진 것이라 비교 불능 */
+  /* 가린 쪽은 '*' 앞(앞 글자)·뒤(끝 글자)의 보이는 글자를 모두 맞춰 봐요 — 가*민 ↔ 가상인, 나*인 ↔ 나가민 은 끝 글자가 달라 불일치(12/28 ChatGPT QA HOLD ③).
+     안 가린 쪽이 가린 글자를 글자로 잘못 읽은 경우(나** → 나어)는 '*' 자리를 비교하지 않으니 보이는 앞 글자만으로 맞아요.
+     안 가린 쪽이 한 글자뿐이면(사람 이름은 두 글자 이상) 이름이 깨진 것이라 비교 불능 · 앞 글자(성)가 가려져 있으면 끝 글자만으로 같은 사람이라 하지 않아요(불능) */
   const ma = a.indexOf('*') >= 0, mb = b.indexOf('*') >= 0;
-  if (ma !== mb) { const u = ma ? B : A, m = ma ? A : B; if (u.length < 2 || m[0] === '*') return 'unk'; return u[0] === m[0] ? 'ok' : 'diff'; }
-  if (A.length === B.length) { let n = 0; for (let i = 0; i < A.length; i++) if (A[i] !== '*' && B[i] !== '*') { if (A[i] !== B[i]) return 'diff'; n++; } return n ? 'ok' : 'unk'; }
-  if (!ma) return 'diff';   // 둘 다 가리지 않은 이름인데 글자 수부터 달라요
-  if (A[0] !== '*' && B[0] !== '*') return A[0] === B[0] ? 'ok' : 'diff';
-  return 'unk';
+  if (!ma && !mb) return a === b ? 'ok' : 'diff';
+  if ((!ma && A.length < 2) || (!mb && B.length < 2)) return 'unk';
+  if (ma && mb && A.length === B.length) { for (let i = 0; i < A.length; i++) if (A[i] !== '*' && B[i] !== '*' && A[i] !== B[i]) return 'diff'; }
+  const pre = X => { const i = X.indexOf('*'); return i < 0 ? X : X.slice(0, i); }, suf = X => { const i = X.lastIndexOf('*'); return i < 0 ? X : X.slice(i + 1); };
+  const pa = pre(A), pb = pre(B), sa = suf(A), sb = suf(B), kp = Math.min(pa.length, pb.length), ks = Math.min(sa.length, sb.length);
+  for (let i = 0; i < kp; i++) if (pa[i] !== pb[i]) return 'diff';
+  for (let i = 1; i <= ks; i++) if (sa[sa.length - i] !== sb[sb.length - i]) return 'diff';
+  return kp ? 'ok' : 'unk';
 }
 function parseText(text, o) {
   o = o || {};
@@ -355,7 +362,13 @@ function parseText(text, o) {
   eul.forEach(x => { if (x.cancelled || x.sub) return; const t = jgTypeOf(x.purpose); if ((t === 'mortgage' || t === 'lease') && (!x.amount || x.amtBad)) add('amt', `을구 ${x.no}번 ${t === 'lease' ? '임차보증금' : /전세권/.test(x.purpose) ? '전세금' : '채권최고액'}`); });
   if (!/이\s*하\s*여\s*백/.test(s + ' ' + tail) && !tail) add('end');
   const pm = []; let pq; const PG = /(?:^|\s)(\d{1,2})\s*\/\s*(\d{1,2})(?=\s|$)/g; while ((pq = PG.exec(s + ' ' + tail))) { if (/지분\s*$/.test((s + ' ' + tail).slice(Math.max(0, pq.index - 6), pq.index + 1))) continue; const a = +pq[1], b = +pq[2]; if (a >= 1 && b >= 2 && a <= b) pm.push([a, b]); }
-  if (pm.length >= 2) { const tot = Math.max.apply(null, pm.map(p => p[1])), seen = {}; pm.filter(p => p[1] === tot).forEach(p => { seen[p[0]] = 1; }); const lost = []; for (let i = 1; i <= tot; i++) if (!seen[i]) lost.push(i); if (lost.length && lost.length < tot) add('page', `${lost.join('·')}쪽(전체 ${tot}쪽 중)`); }
+  if (pm.length >= 2) { const tot = Math.max.apply(null, pm.map(p => p[1])), seen = {}; pm.filter(p => p[1] === tot).forEach(p => { seen[p[0]] = 1; }); const lost = []; for (let i = 1; i <= tot; i++) if (!seen[i]) lost.push(i);
+    if (lost.length && lost.length < tot) {
+      /* 사진 판독에서 그 쪽이 실제로 들어왔다는 흔적: 쪽 바닥 '원본발급일시 … 11:15:24 177'(= 1/7 의 '/'를 7·1·0 으로 잘못 읽음).
+         흔적이 있는 쪽만 '오독'으로 볼 수 있고, 흔적이 없는 쪽(1/3·3/3 만 있고 2쪽 표시가 아예 없음)은 진짜로 빠진 쪽이에요(12/28 ChatGPT QA HOLD) */
+      const all = s + ' ' + tail, mis = o.ocr ? lost.filter(i => new RegExp('\\d{1,2}:\\d{2}(?::\\d{2})?\\s+' + i + '[017lI|]' + tot + '(?=\\s|$)').test(all)) : [];
+      miss.push({ k: 'page', t: `${lost.join('·')}쪽(전체 ${tot}쪽 중)`, lost: lost, mis: mis });
+    } }
   if ((o.weak || []).length) add('ocr', `${o.weak.join('·')}쪽 글자가 흐려요`);
   const gapA = gap.slice(), eulA = eul.slice();   // 배열에 붙인 dead 표시는 밖으로 내보내지 않음
   return { ok: gi >= 0 && (gap.length > 0), asof: asofM ? `${asofM[1]}-${pad2(asofM[2])}-${pad2(asofM[3])}` : '', gap: gapA, eul: eulA, rebuilt: rebuilt, sumOwn: sumOwners(tail),
@@ -414,20 +427,32 @@ function regSum(reg) {
   const isMain = x => !x.sub && !x.rec && !/^\d+(?:-\d+)?번/.test(x.purpose);
   const bodyE = liveE.filter(isMain), bodyG = liveG.filter(x => isMain(x) && !FULL.test(x.purpose) && !/(지분|등기명의인표시|경정|변경)/.test(x.purpose));
   const same = (y, z) => y.no === z.no || (z.no.indexOf('-') < 0 && y.no.split('-')[0] === z.no);
+  /* 요약 칸 상태: items(줄을 읽음) · none('기록사항 없음' 명시) · blank(빈칸 — 미수신일 수 있어 '없음'의 근거로 안 씀) · unk(글자는 있는데 못 읽음 → 판독 불가).
+     요약 줄 ↔ 본문 줄은 순번 + 권리 종류 + 금액(근저당·전세권·임차권은 양쪽 모두 읽혀야 함)이 모두 맞아야 일치 — 하나라도 다르거나 못 읽으면 보류(12/28 ChatGPT QA HOLD ②).
+     말소 여부: 요약은 살아 있는 권리만 적으므로, 본문에서 말소된 줄은 살아 있는 줄(B)에 없어 '본문에서 찾지 못함'으로 걸려요 */
+  const needAmt = p => { const t = jgTypeOf(p); return t === 'mortgage' || t === 'lease'; };
   [['eul', SR && SR.eul, bodyE, '을구'], ['gap', SR && SR.gapEtc, bodyG, '갑구']].forEach(([k, P, B, nm]) => {
-    if (!P || (P.st !== 'items' && P.st !== 'none')) return;
+    if (!P || !P.st) return;
+    if (P.st === 'unk') { extra.push({ k: k + 'Rows', t: `맨 뒤 요약의 ${nm} 칸(글자는 보이는데 읽지 못했어요)` }); return; }
     P.items.forEach(z => {
-      const y = B.find(v => same(v, z));
-      if (!y) extra.push({ k: k + 'Rows', t: `${nm} ${z.no}번 줄(맨 뒤 요약에는 있는데 본문에서 찾지 못했어요 — 빠진 쪽이 있을 수 있어요)` });
-      else if (z.amount && y.amount && jgWon(y.amount) !== z.amount) extra.push({ k: 'amt', t: `${nm} ${z.no}번 금액(본문과 맨 뒤 요약이 달라요)` });
+      const ys = B.filter(v => same(v, z));
+      if (!ys.length) { extra.push({ k: k + 'Rows', t: `${nm} ${z.no}번 줄(맨 뒤 요약에는 있는데 본문에서 찾지 못했어요 — 빠진 쪽이 있을 수 있어요)` }); return; }
+      const y = ys[0];
+      if (ys.length > 1 || jgTypeOf(y.purpose) !== jgTypeOf(z.purpose)) { extra.push({ k: k + 'Rows', t: `${nm} ${z.no}번 줄 권리 종류(본문과 맨 뒤 요약이 달라요)` }); return; }
+      if (needAmt(z.purpose) && (!z.amount || !y.amount || y.amtBad)) extra.push({ k: 'amt', t: `${nm} ${z.no}번 금액(본문과 맨 뒤 요약을 맞춰 볼 수 없어요)` });
+      else if ((z.amount || y.amount) && jgWon(y.amount) !== z.amount) extra.push({ k: 'amt', t: `${nm} ${z.no}번 금액(본문과 맨 뒤 요약이 달라요)` });
     });
     B.forEach(y => { if (!P.items.some(z => same(y, z))) extra.push({ k: k + 'Rows', t: `${nm} ${y.no}번 줄(본문에는 있는데 맨 뒤 요약에 없어요)` }); });
   });
   let miss0 = (reg.q && reg.q.miss) || [];
   /* 사진에서 읽은 쪽 번호(4/7 → 477)는 자주 틀려요. 그래도 '빠진 쪽'을 지우는 건 쪽이 다 있다는 근거가 모두 있을 때만이에요 — 집주인 요약 일치만으로는 안 돼요(12/28 ChatGPT QA P0-1).
      조건: 사진 판독 · 순위번호 이어짐 확인(말소 짝 포함) · 요약 소유자 일치 · 요약의 갑구 기타·을구 칸이 모두 '항목 없음' · 본문에도 살아 있는 기타·을구 권리 없음 · 그 밖에 못 읽은 곳 없음 */
-  const pageOk = reg.q && reg.q.ocr && reg.q.seq && sum.ownerCheck === 'ok' && SR && SR.eul && SR.eul.st === 'none' && SR.gapEtc && SR.gapEtc.st === 'none' && !bodyE.length && !bodyG.length && !extra.length;
-  if (pageOk && miss0.length && miss0.every(z => z.k === 'page')) miss0 = [];
+  /* 12/28 ChatGPT QA HOLD ①: 요약 칸이 비었거나('blank') 못 읽었으면('unk') '항목 없음'의 근거가 아니에요. 그리고 쪽을 지우는 핵심 근거는
+     '그 쪽이 실제로 들어온 흔적'(쪽 바닥 쪽 번호 오독 177·477 등)이에요 — 빠진 쪽마다 흔적이 있어야 하고, 하나라도 없으면 진짜 누락으로 남겨요.
+     조건: 사진 판독 · 빠진 쪽 모두 오독 흔적 · 순위번호 이어짐 확인 · 요약 소유자 일치 · 요약 두 칸을 모두 읽음(items 이면 본문과 모두 일치, 아니면 '기록사항 없음'·빈칸이면서 본문에도 살아 있는 권리 없음) · 그 밖에 못 읽은 곳 없음 */
+  const secOk = (P, B) => P && (P.st === 'items' || ((P.st === 'none' || P.st === 'blank') && !B.length));
+  const pageOk = reg.q && reg.q.ocr && reg.q.seq && sum.ownerCheck === 'ok' && SR && secOk(SR.eul, bodyE) && secOk(SR.gapEtc, bodyG) && !extra.length;
+  if (pageOk && miss0.length && miss0.every(z => z.k === 'page' && Array.isArray(z.lost) && Array.isArray(z.mis) && z.lost.length > 0 && z.mis.length === z.lost.length)) miss0 = [];
   sum.q = reg.q ? { ok: !miss0.length && !extra.length, miss: miss0.concat(extra), eulNone: !!reg.q.eulNone, ocr: !!reg.q.ocr } : null;
   sum.rebuilt = !!reg.rebuilt;
   sum.unsure = !!(sum.q && !sum.q.ok);

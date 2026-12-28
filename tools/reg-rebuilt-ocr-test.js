@@ -90,7 +90,7 @@ const P4 = ['등기사항전부증명서(말소사항 포함) - 집합건물', '
   '2. 소유지분을 제외한 소유권에 관한 사항 (갑구)', '기록사항 없음', '3. (근)저당권 및 전세권 등 (을구)', '3 근저당권설정 채권최고액 금300,000,000원'].join('\n');
 const lien = x => x.it('lien'), safe = x => !x.sum.unsure && x.rep.lv === 'g';
 { const x = run(T);   // 1) 대표 fixture
-  ok('⑩-1 대표 fixture: 나** 단독 · 판독 완료 · 요약 이름 일치', x.sum.owner === '나**' && !x.sum.co && x.sum.q.ok && x.sum.nameCheck === 'ok' && x.reg.sumOwn.eul.st === 'none' && x.reg.sumOwn.gapEtc.st === 'none', [x.sum.owner, x.sum.nameCheck, x.sum.q, x.reg.sumOwn]);
+  ok('⑩-1 대표 fixture: 나** 단독 · 판독 완료 · 요약 이름 일치 · 요약 빈 칸은 빈칸(blank, 기록 없음 명시와 구분)', x.sum.owner === '나**' && !x.sum.co && x.sum.q.ok && x.sum.nameCheck === 'ok' && x.reg.sumOwn.eul.st === 'blank' && x.reg.sumOwn.gapEtc.st === 'blank', [x.sum.owner, x.sum.nameCheck, x.sum.q, x.reg.sumOwn]);
 }
 { const x = run(T.replace('나*“* (소유자)', '김** (소유자)'));   // 2) 요약 이름 불일치
   ok('⑩-2 요약 이름 김** ≠ 갑구 나** → 이름 불일치 · 판독 불가 · 집주인 확인 필요', x.sum.nameCheck === 'diff' && x.sum.ownerCheck === 'diff' && x.sum.unsure && x.it('own').lv === 'n' && /확인 필요/.test(x.it('own').v), [x.sum.nameCheck, x.sum.ownerCheck, x.it('own'), x.sum.q.miss]);
@@ -136,6 +136,49 @@ const lien = x => x.it('lien'), safe = x => !x.sum.unsure && x.rep.lv === 'g';
 }
 { const C = G.nameCmp || null;
   ok('⑪-8 이름 비교 단위: 나**=나** · 나**≠김** · 가상인≠김가상 · 가상인=가*인 · 비교 불능(빈칸·기호)', !!C && C('나**', '나**') === 'ok' && C('나**', '김**') === 'diff' && C('가상인', '김가상') === 'diff' && C('가상인', '가*인') === 'ok' && C('', '나**') === 'unk' && C('n2#', '나**') === 'unk');
+}
+/* ⑫ ChatGPT 독립 재검증(12/28 15:40 KST HOLD, #924) 반례 3건 — 가짜 자료.
+   원칙: 실제 쪽이 모두 들어왔다는 독립 근거(쪽 번호 오독 흔적) 없이 '빠진 쪽'을 지우지 않음 · 요약 칸 '기록사항 없음'/판독 불능/빈칸 구분 ·
+   요약↔본문은 순번+권리 종류+금액 모두 대조 · 가린 이름은 보이는 앞·뒤 글자 모두 대조 */
+const P4miss = P4.replace('3/4\n', '').replace(/^3 근저당권설정 2026년1월1일.*\n/m, '');
+{ const t = P4miss.replace('3 근저당권설정 채권최고액 금300,000,000원', '3 끈저닫궈 섣정 채귄최고액 금3OO,OOO,OOO원');   // ①-a 요약 을구 줄 깨짐
+  const x = run(t);
+  ok('⑫-1a 3쪽 누락 + 요약 을구 깨짐: 요약 칸 "판독 불능"(기록 없음으로 보지 않음)', x.reg.sumOwn.eul.st === 'unk', x.reg.sumOwn.eul);
+  ok('⑫-1a 3쪽 누락 + 요약 깨짐: 빠진 쪽 유지 · 판독 불가 · 선순위 확인 못 함 · 안전(g) 아님', x.sum.unsure && x.sum.q.miss.some(z => z.k === 'page') && lien(x).v !== '없어요' && /확인 못 함/.test(lien(x).v) && x.rep.lv !== 'g' && !/큰 위험 신호는 보이지 않아요/.test(x.rep.head), [x.sum.q.miss, lien(x), x.rep.lv]);
+}
+{ const t = P4miss.replace('\n3 근저당권설정 채권최고액 금300,000,000원', '');   // ①-b 요약 을구 칸 빈칸(미수신)
+  const x = run(t);
+  ok('⑫-1b 요약 을구 칸이 빈칸이면 "기록 없음"이 아니라 빈칸(근거로 안 씀)', x.reg.sumOwn.eul.st === 'blank', x.reg.sumOwn.eul);
+  ok('⑫-1b 3쪽 누락 + 요약 빈칸: 빠진 쪽 유지 · 판독 불가 · 선순위 확인 못 함', x.sum.unsure && x.sum.q.miss.some(z => z.k === 'page') && /확인 못 함/.test(lien(x).v) && x.rep.lv !== 'g', [x.sum.q.miss, lien(x), x.rep.lv]);
+}
+{ const t = P4miss.replace('3 근저당권설정 채권최고액 금300,000,000원', '기록사항 없음');   // ①-c 요약이 '기록사항 없음'을 명시해도 쪽 누락은 지우지 않음(쪽 오독 흔적 없음)
+  const x = run(t);
+  ok('⑫-1c 요약 "기록사항 없음" 명시 = none', x.reg.sumOwn.eul.st === 'none', x.reg.sumOwn.eul);
+  ok('⑫-1c 1/4·2/4·4/4만 있고 3쪽 오독 흔적 없음 → 빠진 쪽 유지(판독 불가)', x.sum.unsure && x.sum.q.miss.some(z => z.k === 'page'), x.sum.q.miss);
+}
+{ const t = T.replace(/\n등기사항전부증명서 원본발급일시: 2026\/12\/01 10:00:00 +377\n/, '\n');   // ①-d 대표 모양 fixture 에서 3쪽 표시(377)를 빼면 = 3쪽 흔적 없음
+  const x = run(t);
+  ok('⑫-1d 시험 자료: 3쪽 표시를 정말 뺌', t !== T && !/\s377\s/.test(t));
+  ok('⑫-1d 대표 모양: 3쪽 흔적이 전혀 없으면 빠진 쪽 유지(판독 불가)', x.sum.unsure && x.sum.q.miss.some(z => z.k === 'page' && /3/.test(z.t)), x.sum.q.miss);
+}
+{ const t = P4.replace(/^3 근저당권설정 2026년1월1일.*$/m, '3 지상권설정 2026년1월1일 제4호 2026년1월1일 설정계약 지상권자 가상인');   // ② 요약 근저당 ↔ 본문 지상권
+  const x = run(t);
+  ok('⑫-2 요약 을구 3번 근저당 ↔ 본문 3번 지상권: 권리 종류 불일치 → 판독 불가 · 선순위 확인 못 함', x.sum.unsure && x.sum.q.miss.some(z => /을구 3번/.test(z.t) && /종류/.test(z.t)) && lien(x).v !== '없어요' && /확인 못 함/.test(lien(x).v), [x.sum.q.miss, lien(x)]);
+}
+{ const t = P4.replace('3 근저당권설정 채권최고액 금300,000,000원', '3 근저당권설정 채권최고액');   // ②-b 요약 금액 판독 불능
+  const x = run(t);
+  ok('⑫-2b 요약 근저당 금액을 못 읽으면(대조 불능) 판독 불가', x.sum.unsure && x.sum.q.miss.some(z => z.k === 'amt' && /을구 3번/.test(z.t)), x.sum.q.miss);
+}
+{ const x = run(P4.replace('가상인 (소유자)', '가*민 (소유자)'));   // ③-a 보이는 끝 글자 충돌
+  ok('⑫-3a 갑구 가상인 ↔ 요약 가*민: 끝 글자 다름 → 이름 불일치 · 판독 불가 · 확인 필요', x.sum.nameCheck === 'diff' && x.sum.ownerCheck === 'diff' && x.sum.unsure && x.it('own').lv === 'n' && x.rep.lv !== 'g', [x.sum.nameCheck, x.sum.owner, x.sum.q.miss]);
+}
+{ const x = run(T.replace('소유자 나** ******-*******', '소유자 나가민').replace('나*“* (소유자)', '나*인 (소유자)'));   // ③-b 대표 모양
+  ok('⑫-3b 대표 모양: 갑구 나가민 ↔ 요약 나*인 → 불일치 · 판독 불가(나**인으로 단정 안 함)', x.sum.nameCheck === 'diff' && x.sum.unsure && x.sum.owner !== '나**인' && x.rep.lv !== 'g', [x.sum.nameCheck, x.sum.owner, x.rep.lv]);
+}
+{ const C = G.nameCmp;
+  ok('⑫-3c 이름 비교 단위: 가상인≠가*민 · 나가민≠나*인 · 가상인=가*인 · 나어=나**(가림 오독) · 가*인≠가*민 · *상인 = 비교 불능',
+    C('가상인', '가*민') === 'diff' && C('나가민', '나*인') === 'diff' && C('가상인', '가*인') === 'ok' && C('나어', '나**') === 'ok' && C('가*인', '가**민') === 'diff' && C('가상인', '*상인') === 'unk',
+    [C('가상인', '가*민'), C('나가민', '나*인'), C('가상인', '가*인'), C('나어', '나**'), C('가*인', '가**민'), C('가상인', '*상인')]);
 }
 console.log(`재구성본 캡처 판독(가짜 자료): ${pass} 통과 · ${fail} 실패`);
 process.exit(fail ? 1 : 0);
