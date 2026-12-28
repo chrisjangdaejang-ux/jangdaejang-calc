@@ -954,7 +954,9 @@
         const fxq = G0p && G0p.spokenFix ? G0p.spokenFix(String(t)).text : String(t);
         /* 금액 역할(ChatGPT #914 HOLD ① '대출은 2억이고 토지 매입 예산은 3억' — 첫 금액 2억으로 나눔): 대출·보증금·전세·월세·현금 뒤 금액은 빼고, 남은 금액이 하나일 때만(여럿이면 계산하지 않음) */
         const mon = (() => { if (!G0p || !G0p.moneys) return null; const NOTB = /(대출|융자|빚|보증금|전세|월세|현금|가진\s*돈|자기\s*자금|이자|세금)\s*(?:은|는|이|가|을|를|도|만)?\s*(?:약\s*)?$/;
-          const ms = G0p.moneys(fxq).filter(m => +m.v > 0 && !NOTB.test(fxq.slice(Math.max(0, m.i - 14), m.i))); const vs = [...new Set(ms.map(m => +m.v))]; return vs.length === 1 ? ms[0] : null; })();
+          /* 금액끼리 더하고 빼는 말(ChatGPT #914 HOLD 05:06Z — '예산 3억에서 대출 2억을 빼면'·'대출 2억 추가하면')이면 화면이 한 금액을 고르지 않음(계산 문장 생략 — AI·계산 도구 몫) */
+          const all = G0p.moneys(fxq).filter(m => +m.v > 0); if (all.length >= 2 && /(빼|뺀|제외|차감|더하|더해|더한|추가|합치|합쳐|합한|합해|보태|플러스|마이너스|남는|남은|\+|−|-\s*\d)/.test(fxq)) return null;
+          const ms = all.filter(m => !NOTB.test(fxq.slice(Math.max(0, m.i - 14), m.i))); const vs = [...new Set(ms.map(m => +m.v))]; return vs.length === 1 ? ms[0] : null; })();
         /* 이번 질문의 지역·종류(ChatGPT #914 HOLD ① '제주 제주시 토지 3억이면' — 제주 자료가 실패했는데 직전 양평 값으로 300~500평): 도구 결과는 같은 지역·종류일 때만, 직전 자료는 이번 말에 지역이 없을 때만 */
         const cxp = { sgg: E.sggList || [], sido: E.sidoList || [] }, codeP = x => { try { const e = G0p && G0p.extract ? G0p.extract(String(x || ''), cxp) : null; return e && e.region && e.region.code ? String(e.region.code) : e && e.sido ? 'S:' + e.sido : ''; } catch (er) { return ''; } };
         const qCode = codeP(fxq), qKind = (typesIn(fxq, '') || [])[0] || '', KMAP = { apt: 'apt', villa: 'villa', offi: 'offi', house: 'house', comm: 'shop', bldg: 'building', land: 'land', factory: 'factory' };

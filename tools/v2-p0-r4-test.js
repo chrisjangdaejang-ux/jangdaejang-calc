@@ -197,6 +197,8 @@ async function go(q, info, rounds, res, final) { const seen = [], bodies = []; l
   { const TL3 = [{ cap: '천안시 서북구 · 토지(전) 기간별 거래 수·중간값', head: ['기간(계약일)', '거래 수', '거래가 중간값', '토지면적 3.3㎡당 중간값'], rows: [['최근 3개월\n2026.09.24~12.23', '148건', '5,865만 원\n126건 기준', '35만 원']], months: [3, 12] }], R3 = () => ({ ok: true, value: { head: 'h', rows: ['r'] }, tradeTables: TL3 });
     let x = await go('대출은 2억이고 토지 매입 예산은 3억인데 몇 평 살 수 있어?', {}, [[['area_trades', { kind: 'land', deal: 'sale', region: '천안시 서북구' }]]], R3, '면적은 단가에 따라 달라요.');
     t(x.hy && /약 857평/.test(x.hy.t) && !/약 571평/.test(x.hy.t), "'대출 2억, 예산 3억' → 3억 ÷ 35만 = 약 857평(대출 금액으로 나누지 않음)", x.hy && x.hy.t);
+    for (const q of ['토지 매입 예산 3억에서 대출 2억을 빼면 몇 평 살 수 있어?', '토지 매입 예산은 3억이고 대출 2억 추가하면 몇 평 살 수 있어?']) { x = await go(q, {}, [[['area_trades', { kind: 'land', deal: 'sale', region: '천안시 서북구' }]]], R3, '면적은 단가에 따라 달라요.');
+      t(x.hy && !/나누면 약/.test(x.hy.t), `금액을 더하고 빼는 질문은 한 금액으로 계산 문장을 붙이지 않음: ${q}`, x.hy && x.hy.t); }
     x = await go('2억이나 3억이면 몇 평 살 수 있어?', {}, [[['area_trades', { kind: 'land', deal: 'sale', region: '천안시 서북구' }]]], R3, '면적은 단가에 따라 달라요.');
     t(x.hy && !/나누면 약/.test(x.hy.t), '역할 모를 금액이 둘이면 계산하지 않음', x.hy && x.hy.t);
     x = await go('제주 제주시 토지 3억이면 몇 평 살 수 있어?', {}, [[['area_trades', { kind: 'land', deal: 'sale', region: '천안시 서북구' }]]], R3, '제주시 자료가 없어 계산할 수 없어요.');
