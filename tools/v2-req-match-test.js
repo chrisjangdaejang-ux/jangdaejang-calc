@@ -135,7 +135,8 @@ async function talk(q, calls, prev, runFn) {
       const X = await talk('시험구 시험동 59㎡대와 84㎡대 아파트 매매 최근 6개월 비교', [c({ area: 59 }), c({ area: 84 })], [], run), G = X.hy.tradeTables || [], st = G.filter(g => Array.isArray(g.months)), tb = G.filter(g => g.sum);
       t(st.length === 2 && tb.length === 2 && tb[0].sum.med === 90000 && tb[1].sum.med === 160000 && /59㎡대/.test(st[0].cap) && /84㎡대/.test(st[1].cap), '③ 두 면적 비교 — 두 표 모두(7건·3건)', G.map(g => [g.cap, g.sum && g.sum.med]));
       t(/a=55-65&ae=u/.test(tb[0].href), '③ 두 면적 비교 — 표마다 제 근거 주소', tb.map(g => g.href)); t(/"area_applied":"전용 59㎡대"/.test(X.outs.join()) && /"area_applied":"전용 84㎡대"/.test(X.outs.join()), '③ 결과에 실제 적용한 면적', X.outs);
-      const Y = await talk('시험구 시험동 59㎡대 말고 84㎡대 아파트 매매', [c({ area: 59 }), c({ area: 84 })], [], run); t((Y.hy.tradeTables || []).filter(g => g.sum).length === 1, '③ 부정이면 앞 면적 표를 덧붙이지 않음', (Y.hy.tradeTables || []).map(g => g.cap)); globalThis.JDJ_AVIEW = save; }
+const RS = [59, 84].map(a => ({ tool: 'area_trades', args: Object.assign({}, Z, { area: a }), r: { ok: true, tradeTables: [{ cap: String(a) }] } })), caps = q => AQ.areaTables(RS, RS[1].r.tradeTables, q).map(g => g.cap).join();
+      t(caps('59㎡대 말고 84㎡대 아파트') === '84' && caps('59㎡대와 84㎡대 비교') === '59,84' && caps('84㎡대 아파트') === '84', '③ 부정이면 앞 면적 표를 덧붙이지 않음(붙이는 함수)', caps('59㎡대 말고 84㎡대 아파트')); globalThis.JDJ_AVIEW = save; }
     /* 실자료 2곳(수유동·월성동)과 같은 모양: 소수 둘째~넷째 자리 면적이 경계에 몰린 자료, 수십 건 */
     for (const [nm, mod] of [['수유동 모양', [59.4, 59.98, 84.97, 114.84, 54.99, 64.9999, 65, 49.77, 59.76, 84.9]], ['월성동 모양', [59.9972, 84.9886, 59.91, 101.98, 55.0001, 54.9999, 72.5, 65.0001, 84.71, 134.99]]]) {
       const W = world(Array.from({ length: 112 }, (_, i) => mod[i % 10])); await check(W, nm + ' 59㎡대', '시험구 시험동 전용 59㎡대 아파트 최근 6개월', {}, B(55, 65)); await check(W, nm + ' 전체', '시험구 시험동 아파트 최근 6개월', {}, () => true); await check(W, nm + ' 84.9㎡ 이하', '시험구 시험동 84.9㎡ 이하 아파트 최근 6개월', {}, z => z.ar <= 84.9); }
