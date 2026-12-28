@@ -53,26 +53,31 @@
     return null;
   }
   function mergeRows() {
-    var es = doc.querySelectorAll('#chat .gb.bot .erl');
-    for (var i = 0; i < es.length; i++) {
-      var e = es[i], a = afbFor(e);
-      if (!a || a.classList.contains('open')) { e.classList.remove('tdy-x'); continue; }
-      e.classList.add('tdy-x');
-      if (!a.classList.contains('done')) a.classList.add('tdy-1');
-      if (!a.querySelector('.tdy-er')) {
-        var btn = doc.createElement('button'); btn.type = 'button'; btn.className = 'tdy-er'; btn.textContent = '⚑';
-        btn.setAttribute('aria-label', '이 답의 오류·의견 보내기'); btn.title = '오류·의견';
-        btn.setAttribute('data-track', 'asst_err_open');
-        a.appendChild(btn);
+    /* 12/28 독립 QA P1: 한 질문에 답이 여러 개면 '도움이 됐나요' 줄은 하나, 오류 줄은 답마다 — 그때는 합치지 않고 답마다 [오류·의견]을 그대로 둠(답마다 정확한 답 번호).
+       도움 줄 하나에 오류 줄이 꼭 하나일 때만 ⚑ 로 합침 */
+    var es = doc.querySelectorAll('#chat .gb.bot .erl'), by = [], i;
+    for (i = 0; i < es.length; i++) { var a = afbFor(es[i]), g = null; for (var j = 0; j < by.length; j++) if (by[j].a === a) g = by[j]; if (!g) by.push(g = { a: a, e: [] }); g.e.push(es[i]); }
+    by.forEach(function (g) {
+      var a = g.a, one = !!a && g.e.length === 1 && !a.classList.contains('open');
+      g.e.forEach(function (e) { e.classList.toggle('tdy-x', one); });
+      if (!a) return;
+      var fl = a.querySelector('.tdy-er');
+      if (!one) { if (fl) fl.remove(); a.classList.remove('tdy-1'); return; }
+      if (!a.classList.contains('done')) a.classList.add('tdy-1'); else a.classList.remove('tdy-1');
+      if (!fl) {
+        fl = doc.createElement('button'); fl.type = 'button'; fl.className = 'tdy-er'; fl.textContent = '⚑';
+        fl.setAttribute('aria-label', '이 답의 오류·의견 보내기'); fl.title = '오류·의견'; fl.setAttribute('data-track', 'asst_err_open');
+        a.appendChild(fl);
       }
-      a.querySelector('.tdy-er').__erl = e;
-    }
+      fl.setAttribute('data-erm', g.e[0].getAttribute('data-erm') || '');
+      fl.__erl = g.e[0];
+    });
   }
   /* ⚑ 누름 → 숨겨 둔 [오류·의견 ›] 를 그대로 누름(같은 창·같은 답 번호) */
   function onClick(ev) {
     var b = ev.target && ev.target.closest ? ev.target.closest('.tdy-er') : null; if (!b) return;
     ev.preventDefault();
-    var e = b.__erl, erb = e && e.querySelector('.erb');
+    var m = b.getAttribute('data-erm'), e = b.__erl && b.__erl.isConnected ? b.__erl : m ? doc.querySelector('#chat .erl[data-erm="' + m.replace(/"/g, '') + '"]') : null, erb = e && e.querySelector('.erb');
     if (!erb) { var a = b.closest('.afb'), bub = a && a.previousElementSibling; erb = bub && bub.querySelector ? bub.querySelector('.erl .erb') : null; }
     if (erb) erb.click();
   }
@@ -81,7 +86,9 @@
   function shortNote() {
     var p = doc.getElementById('aiNote'); if (!p || p.getAttribute('data-tdy') === '1') return;
     var full = p.innerHTML; p.setAttribute('data-tdy', '1');
-    p.innerHTML = '<span class="tdy-short">답은 외부 AI(OpenAI, 미국)가 만들어요 · </span><button type="button" class="tdy-more" aria-expanded="false">자세히</button><span class="tdy-full" hidden>' + full + '</span>';
+    /* 12/28 독립 QA: 짧은 줄에도 '외부 AI 로 전달'과 개인정보처리방침 직접 링크는 늘 보이게(접지 않음) — [자세히]는 무엇이 전달되는지 전체 문구 */
+    var lk = p.querySelector('a[href*="privacy"]'), href = lk ? lk.getAttribute('href') : '';
+    p.innerHTML = '<span class="tdy-short">질문은 답을 위해 외부 AI(OpenAI, 미국)로 전달돼요' + (href ? ' · <a href="' + href.replace(/"/g, '&quot;') + '">개인정보처리방침</a>' : '') + ' · </span><button type="button" class="tdy-more" aria-expanded="false">자세히</button><span class="tdy-full" hidden>' + full + '</span>';
     p.querySelector('.tdy-more').addEventListener('click', function () {
       var f = p.querySelector('.tdy-full'), s = p.querySelector('.tdy-short'), open = f.hidden;
       f.hidden = !open; s.hidden = open; this.textContent = open ? '접기' : '자세히'; this.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -93,6 +100,7 @@
   /* ① 공유 단추는 설정 칸 맨 위로(머리줄에서는 CSS 로 숨김) */
   function moveShare() {
     var sb = doc.getElementById('sbody'), b = doc.querySelector('header.top .jsh-btn'); if (!sb || !b || doc.getElementById('tdyShare')) return;
+    if (root.matchMedia && !root.matchMedia('(max-width:1023px)').matches) return;   // PC 는 머리줄 공유 단추 그대로(설정 칸에 넣지 않음)
     var w = doc.createElement('p'); w.id = 'tdyShare'; w.style.margin = '0 0 10px';
     var c = doc.createElement('button'); c.type = 'button'; c.className = 'btn'; c.textContent = '이 화면 공유하기';
     c.addEventListener('click', function () { b.click(); });
