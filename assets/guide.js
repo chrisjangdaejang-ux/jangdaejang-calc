@@ -2117,7 +2117,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     if (el.querySelector('[data-form]')) el.querySelector('[data-form]').addEventListener('click', e => { e.preventDefault(); if (ST && ST.id) { try { sessionStorage.setItem(IN, JSON.stringify({ a: stripA(ST.a), from: ST.from, nf: ST.nf && ST.nf.id ? ST.nf : undefined, t: Date.now() })); } catch (x) {} (root.JDJ_EMBED ? root.top : root).location.href = solveUrl(ST.id, '&from=chat'); } else (root.JDJ_EMBED ? root.top : root).location.href = BASE + 'solve/'; });
     /* 휴대폰 키보드가 열리면 입력창을 키보드 위로 */
     if (root.visualViewport) { const vv = root.visualViewport, bar = el.querySelector('.gch-in'); const fit = () => { if (matchMedia('(max-width:600px)').matches) bar.style.bottom = Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px'; }; vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
-    /* 첫인사(greet:1)는 상담 답이 아님 — 다음 턴 대화 줄(turns)에 넣지 않아 '새 대화'로 읽힘(calc #901 ChatGPT HOLD 8134929289: CHAT.clear() 뒤 첫인사가 비서 답으로 잡혀 지난 대화 후보가 안 비워지던 것) */
+    /* 첫인사(greet:1)는 상담 답이 아님 — 다음 턴 대화 줄(turns)에 넣지 않아 '새 대화'로 읽힘(calc #901 교차 검증 반례 8134929289: CHAT.clear() 뒤 첫인사가 비서 답으로 잡혀 지난 대화 후보가 안 비워지던 것) */
     function start0() {
       let first = null; try { first = sessionStorage.getItem(CIN); sessionStorage.removeItem(CIN); } catch (e) {}
       if (first) { ST = null; LOG = []; TYPED = 1; send(first); return; }
