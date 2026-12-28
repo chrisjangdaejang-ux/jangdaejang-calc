@@ -17,7 +17,7 @@
   const aptPy = p => p <= 18 ? 40 : p <= 27 ? 59 : p <= 37 ? 84 : 114;
   const PYDAE = { 10: [0, 45], 20: [45, 65], 30: [65, 90], 40: [90, 125], 50: [125, 150] };   // 아파트 'N평대'(공급) → 전용 구간(면적대 묶음)
   const r1 = v => Math.round(v * 10) / 10;
-  const near = (a, b) => Math.abs((+a || 0) - (+b || 0)) < 0.02;
+  const near = (a, b) => Math.abs((+a || 0) - (+b || 0)) < 1e-9;
   /* 전용면적으로 거르는 종류. 토지는 토지면적(경계 말이 있을 때만) · 단독·통건물·공장은 대지·연면적이 섞여 질문 글로 채우지 않음(AI 가 넣은 칸은 그대로 씀) */
   const AREA_KINDS = { apt: 1, offi: 1, villa: 1, presale: 1, comm: 1 };
   const labelOf = (R, pre) => { const p = pre == null ? '전용 ' : pre, a = R.lo ? `${R.lo}㎡ ${R.loEx ? '초과' : '이상'}` : '', b = R.hi ? `${R.hi}㎡ ${R.hiEx ? '미만' : '이하'}` : '';
@@ -67,32 +67,50 @@
   const KEYS = ['area', 'area_min', 'area_over', 'area_max', 'area_under'];
   const sayArgs = R => Object.entries(argsOf(R)).map(([k, v]) => `${k} ${v}`).join(' · ');
 
+  /* 위 끝·아래 끝을 따로 말한 것은 순서와 상관없이 한 범위로('85㎡ 이하이고 60㎡ 초과') — 겹치지 않으면('60㎡ 미만 또는 85㎡ 초과') 그대로 둘 */
+  function joinEnds(S, kd) { if (S.length !== 2 || S.some(z => z.approx)) return S; const lo = S.find(z => z.lo && !z.hi), hi = S.find(z => z.hi && !z.lo); if (!lo || !hi || lo.lo >= hi.hi) return S;
+    const o = { lo: lo.lo, hi: hi.hi, loEx: lo.loEx, hiEx: hi.hiEx, sure: 1, approx: 0, nums: lo.nums.concat(hi.nums), said: `${lo.said}·${hi.said}` }; o.label = labelOf(o, AREA_KINDS[kd] ? null : '면적 '); return [o]; }
+  /* 면적 말 바로 뒤에 빼거나 고치는 말이 붙었는지 — 막는 데 쓰지 않고, 화면이 인자를 채우거나 고치지 '않는' 데만 씀(뜻은 AI 가 판단) */
+  const TURNED = (t, S) => S.some(z => { const i = String(t).indexOf(z.said); return i >= 0 && /^[^.?!\n]{0,8}(말고|말구|아니|빼|제외|대신|외에|않)/.test(String(t).slice(i + z.said.length)); });
   /** 부르기 전 면적 대조. t 이번 말 · prev 앞 말들(최신이 앞) · used 이번 턴에 이미 부른 것
-      → null | { stop: 결과(부르지 않음) } | { note: AI 에게 알릴 말(부름) } — 채울 때는 args 를 바꿈 */
+      → null | { stop: 결과(부르지 않음) } | { note: AI 에게 알릴 말(부름) }
+      질문의 면적 조건이 하나로 분명할 때만 AI 인자를 확인·보정. 부정·정정·복수면 AI 가 넣은 칸 그대로 실행하고 결과에 적용한 면적(area_applied)을 적음 */
   function areaCheck(name, args, spec, t, prev, used) {
     if (!args || !spec || !spec.area_under || !spec.area_over) return null;
-    const free = args.area_free === 'y'; delete args.area_free;
-    const kd = kindOf(name, args), full = typeof kd === 'string' && AREA_KINDS[kd]; if (!full && kd !== 'land') return null;
-    if (free) return null;
-    const S = areasOf(t, kd).filter(z => full || (z.sure && !z.band)), has = KEYS.some(k => args[k] != null);
+    const free = args.area_free === 'y'; delete args.area_free; if (free) return null;
+    const kd = kindOf(name, args), full = typeof kd === 'string' && AREA_KINDS[kd], has = KEYS.some(k => args[k] != null), put = z => { KEYS.forEach(k => { delete args[k]; }); Object.assign(args, argsOf(z)); };
+    const read = m => joinEnds(areasOf(m, kd).filter(z => full || (z.sure && !z.band) || (z.approx && !z.band)), kd);
+    const S = read(t), turned = TURNED(t, areasOf(t, kd)), onlyArea = args.area != null && !KEYS.some(k => k !== 'area' && args[k] != null);
     const FREE = "전체 면적이나 다른 면적을 원한 질문이면 area_free='y' 로 다시 부르세요";
+    /* 숫자 하나(area)로 넣은 것을 말한 경계로: 조건이 하나이고 그 숫자가 말한 숫자와 같을 때만(이번 말에 면적이 없으면 가장 최근에 말한 것) */
+    if (onlyArea) { const src = [t].concat((prev || []).slice(0, 6)).find(m => areasOf(m, kd).length), L = src == null ? [] : read(src), z = L.length === 1 && !TURNED(src, areasOf(src, kd)) ? L[0] : null, v = +args.area;
+      if (z && z.sure && z.nums.indexOf(v) >= 0 && (!z.band || name === 'area_trades')) { put(z); return null; }
+      if (z && z.approx && !(z.lo && z.hi)) { const e = z.lo || z.hi; if (Math.abs(v - e) <= e * 0.05) { put(Object.assign({}, z, z.lo ? { lo: v } : { hi: v })); return null; } } }
+    if (!full && kd !== 'land') return null;
     if (!S.length) { if (has) return null;
-      const P = (prev || []).slice(0, 6).map(m => areasOf(m, kd).filter(z => z.sure || z.approx)).find(z => z.length);
+      const P = (prev || []).slice(0, 6).map(read).map(L => L.filter(z => z.sure || z.approx)).find(L => L.length);
       return P && full ? { note: `이번 결과는 전체 면적이에요. 앞에서 말한 면적(${P.map(z => z.label).join(' · ')})이 이번 질문에도 이어지면 ${sayArgs(P[0])} 로 다시 부르고 그 결과로 답하세요. 이번 질문이 전체 면적이면 이 결과로 답하세요` } : null; }
-    const Q = S.filter(z => z.sure || z.approx), names = S.map(z => z.label).join(' · ');
+    const names = S.map(z => z.label).join(' · '), one = S.length === 1 && !turned ? S[0] : null;
     const stop = (why, msg) => ({ stop: { ok: false, why, value: { said: names, want: S.map(argsOf), msg } } });
     if (!has) {
-      if (Q.length === 1 || (S.length === 1 && Q.length)) { Object.assign(args, argsOf(Q[0])); return { note: `질문의 면적(${Q[0].label})만 조회했어요(${sayArgs(Q[0])}). ${FREE}` }; }
-      if (S.length > 1) return stop('area_need', `질문에 면적이 여럿이에요(${names}). 면적마다 따로 부르세요: ${S.map(sayArgs).join(' / ')}. ${FREE}`);
-      return { note: `이번 결과는 전체 면적이에요. 질문의 ${S[0].said} 거래만 원한 것이면 ${sayArgs(S[0])}(${S[0].label})로 다시 부르세요` }; }
-    /* area 숫자 하나로 넣었는데 질문은 범위·경계면 그 범위로(말한 숫자와 같을 때만) */
-    if (args.area != null) { const z = S.find(y => y.nums.indexOf(+args.area) >= 0 && y.sure); if (z) { if (!z.band || name === 'area_trades') { delete args.area; KEYS.forEach(k => { delete args[k]; }); Object.assign(args, argsOf(z)); } return null; } }
-    const only = args.area != null && !KEYS.some(k => k !== 'area' && args[k] != null), R = rangeOf(args, kd);
-    const fits = (r, z, one) => same(r, z) || (z.approx) || (!z.sure && (!one || same(r, z))) || (one && z.lo && z.hi && +args.area >= z.lo && +args.area < z.hi && name === 'budget_search');
-    if (S.some(z => fits(R, z, only))) return null;
+      if (one && (one.sure || one.approx)) { put(one); return { note: `질문의 면적(${one.label})만 조회했어요(${sayArgs(one)}). ${FREE}` }; }
+      if (S.length > 1 && !turned) return stop('area_need', `질문에 면적이 여럿이에요(${names}). 면적마다 따로 부르세요: ${S.map(sayArgs).join(' / ')}. ${FREE}`);
+      return { note: `이번 결과는 전체 면적이에요. 질문에서 말한 면적(${names}) 가운데 원한 것이 있으면 그 면적 칸을 넣어 다시 부르세요` }; }
+    if (!one || one.approx) return null;
+    const R = rangeOf(args, kd);
+    if (same(R, one) || (!one.sure && !onlyArea) || (onlyArea && name === 'budget_search' && one.lo && one.hi && +args.area >= one.lo && +args.area < one.hi)) return null;
     /* 말한 면적을 이번 턴에 이미 조회했으면, 다른 면적은 AI 가 견주려고 더 부른 것 */
-    if ((used || []).some(u => u && u.tool === name && u.r && u.r.ok && S.some(z => { const r = rangeOf(u.args, kd); return r && same(r, z); }))) return null;
-    return stop('area_mismatch', `질문의 면적은 ${names}인데 넣은 면적은 ${R.label}이에요 — 부르지 않았어요. ${S.map(sayArgs).join(' / ')} 로 다시 부르세요(area_min 이상 · area_over 초과 · area_max 이하 · area_under 미만). ${FREE}`);
+    if ((used || []).some(u => u && u.tool === name && u.r && u.r.ok && (r => r && same(r, one))(rangeOf(u.args, kd)))) return null;
+    return stop('area_mismatch', `질문의 면적은 ${names}인데 넣은 면적은 ${R.label}이에요 — 부르지 않았어요. ${sayArgs(one)} 로 다시 부르세요(area_min 이상 · area_over 초과 · area_max 이하 · area_under 미만). ${FREE}`);
+  }
+  /** 이번 턴에 면적만 다르게 나눠 조회한 실거래 표를 모두 — 붙은 표(tables)와 종류·거래·지역·기간이 같고 면적만 다른 성공 조회를 부른 순서대로(각 표에 제 근거 주소). 둘 이상일 때만, 아니면 그대로 */
+  function areaTables(results, tables, t) {
+    if (!Array.isArray(tables) || !tables.length || TURNED(t, areasOf(t, 'apt')) || joinEnds(areasOf(t, 'apt'), 'apt').length < 2) return tables;
+    const L = (results || []).filter(x => x && x.tool === 'area_trades' && x.r && x.r.ok && Array.isArray(x.r.tradeTables) && x.r.tradeTables.length), base = L.find(x => x.r.tradeTables.some(g => tables.indexOf(g) >= 0)); if (!base) return tables;
+    const key = x => ['kind', 'deal', 'region', 'dong', 'months', 'jimok', 'use'].map(k => String((x.args || {})[k] == null ? '' : x.args[k])).join('|'), by = new Map();
+    L.filter(x => key(x) === key(base)).forEach(x => { const R = rangeOf(x.args, 'apt'); if (R) by.set([R.lo, R.loEx, R.hi, R.hiEx].join('/'), x); });
+    if (by.size < 2) return tables;
+    const mine = [].concat(...[...by.values()].slice(0, 4).map(x => x.r.tradeTables)); return mine.concat(tables.filter(g => mine.indexOf(g) < 0 && !L.some(x => key(x) === key(base) && x.r.tradeTables.indexOf(g) >= 0)));
   }
 
   /* 도구 인자 → 자료 종류(배열이면 섞인 자료) */
@@ -121,10 +139,11 @@
     if (!r || typeof r !== 'object') return r; args = args || {};
     const tt = Array.isArray(r.tradeTables) ? r.tradeTables : [], ab = (tt.find(g => g && g.area_band) || {}).area_band || null, kd = kindOf(name, args), R = rangeOf(args, typeof kd === 'string' ? kd : '');
     r.meta = { tool: name, kind: kd, area: ab || (R ? { lo: R.lo || null, hi: R.hi || null, loEx: R.loEx || 0, hiEx: R.hiEx || 0, label: R.label } : null), region: [args.region, args.dong].filter(x => typeof x === 'string' && x).join(' '), asOf: String([].concat(r.asOf || [])[0] || '').slice(0, 80) };
+    if (r.ok && r.value && typeof r.value === 'object' && !Array.isArray(r.value) && (name === 'area_trades' || (name === 'budget_search' && R))) r.value.area_applied = R ? R.label : '전체 면적';   // 실제로 적용한 면적
     const ks = [].concat(kd || []).map(k => KO[k]).filter(Boolean); if (r.ok && ks.length && r.value && typeof r.value === 'object' && !Array.isArray(r.value) && !r.value.data_kind) r.value.data_kind = ks.join('·');
     return r;
   }
-  const API = { areasOf, areaOf, bandOf, rangeOf, bounds, argsOf, labelOf, areaCheck, kindOf, meta, KO, KIND_RULE, EPS };
+  const API = { areasOf, areaOf, bandOf, rangeOf, bounds, argsOf, labelOf, areaCheck, areaTables, kindOf, meta, KO, KIND_RULE, EPS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_AREQ = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -347,9 +347,7 @@
       if (/^(budget_search|region_rank|nonres_rank)$/.test(name) && /(그\s*중|그중에|거기서|이\s*중|위\s*후보|목록에서|후보\s*중)/.test(String(t || '')) && (CANDS.size || LASTRANK.length)) {
         /* 순위 목록 뒤 '그중'(4회차 r1-3 '광주 2억 이하 오피스텔' 목록 뒤 '그중에 제일 싼 곳' — 낮은 순으로 새로 찾아 목록 밖 제일오피스텔): 직전 순위 줄도 후보로 */
         return { ok: false, why: 'use_cands', value: { msg: '사용자는 직전 후보 목록 안에서 묻고 있어요 — 새로 검색하지 말고 아래 후보(도구 값) 안에서 고르거나 정렬해 답하세요', cands: [CANDS.size ? candLine() : '', LASTRANK.length ? '직전 순위 목록(도구 값 — 이 안에서만): ' + LASTRANK.join(' | ') : ''].filter(Boolean).join('\n') } }; }
-      /* 면적 이하·이상(#333 HOLD 구미 '전용 30㎡ 이하'): AI 가 area(±10%)로 넣으면 사용자 말대로 area_max·area_min 으로 */
-      if (args.area != null && T.TOOLS[name] && T.TOOLS[name].args && T.TOOLS[name].args.area_max) { const sa = uSents.find(x => /\d+(?:\.\d+)?\s*(㎡|m2|제곱|평)/.test(x));
-        if (sa) { const m = /(\d+(?:\.\d+)?)\s*(㎡|m2|제곱미터|제곱|평)\s*(이하|이내|미만|까지|아래|안쪽|이상|넘|초과|부터)/.exec(sa); if (m) { const sp0 = T.TOOLS[name].args, v = m[2] === '평' || !sp0.area_max.dec ? Math.round(m[2] === '평' ? +m[1] * 3.3058 : +m[1]) : +m[1]; args[/(이상|부터)/.test(m[3]) ? 'area_min' : /(넘|초과)/.test(m[3]) ? (sp0.area_over ? 'area_over' : 'area_min') : m[3] === '미만' && sp0.area_under ? 'area_under' : 'area_max'] = v; delete args.area; } } }   // 초과·미만은 끝값을 뺌(#934)
+      /* 면적 이하·이상·미만·초과는 asst-req areaCheck 한 곳에서(#934 — 여기서 첫 경계 말로 바꾸면 '60㎡ 미만 말고 84㎡대'의 올바른 84를 덮어씀) */
       /* ① 금액 조건(ChatGPT #612 07:36Z — 1% 허용 오차로 max 50400 이 통과·상한 누락·매매가와 보증금 섞임): 사용자가 말한 조건은 오차 없이 그 값 그대로.
          금액 역할(guide-core extract — 매매가 price·전세 보증금 dep·월세 보증금 wdep)을 나눠, 이 인자에 맞는 역할의 금액만 근거로. 상한을 말했는데 AI 가 빼면 넣음 */
       const CK = CAPK[name];
@@ -966,6 +964,7 @@
         last = { key: keyOf(body).slice(0, 40), ctx: [talkRegion ? `대화 지역(가장 최근 도구 지역): ${talkRegion}` : '', candLine(), c0, last && last.ctx0 ? '[그 전 답] ' + last.ctx0 : ''].filter(Boolean).join('\n').slice(0, 2400), ctx0: c0.slice(0, 700) }; }
       const msg = { who: 'bot', hy: { kind: 'ai', v2: 1, t: body, links, asOf, src: src.slice(0, 4), tools: results.map(x => x && x.tool).filter(Boolean).slice(0, 12) } };
       await views(msg, results, t, Object.assign({}, EV, { lastU: uAll.length ? uAll[uAll.length - 1] : '', lastB: (turns.filter(x => x.r === 'b').pop() || {}).t || '' })).catch(() => null);
+      if (AREQ && msg.hy.tradeTables) msg.hy.tradeTables = AREQ.areaTables(results, msg.hy.tradeTables, t);   // 두 면적 비교는 두 표 모두(#934)
       /* 기간 하나(공통 규칙 14-1-2 · P0 s041 12/27): 화면에서 뺀 표(시세 질문의 순위표 등)의 기준 줄 '최근 1년 2025.12.01~'이 보이는 표의 '최근 3개월 2026.08.24~'와 함께 나와
          한 답에 기간이 둘로 보이던 것 — 뺀 표 도구의 asOf 는 빼고, 남는 기준 줄이 있을 때만(기준 줄이 통째로 사라지지 않게) */
       { const dt = msg.hy._dropT || []; delete msg.hy._dropT;

@@ -56,7 +56,7 @@ async function talk(q, calls, prev, runFn) {
     const X = await talk(AREA_Q[0], [AR(o)]); t(!X.seen.length && /area_mismatch/.test(X.outs[0]) && /area_min 55 · area_under 65/.test(X.outs[0]) && !((X.hy || {}).tradeTables || []).length, `59㎡대 질문에 ${n} → 부르지 않고 다시 부르게`, [X.seen, X.outs]);
     const Y = await talk(AREA_Q[0], [AR(o), AR({ area_min: 55, area_under: 65 })]); t(Y.seen.length === 1 && aa(Y)[0] === '{"area_min":55,"area_under":65}', `${n} → 고쳐 부르면 실행`, aa(Y)); }
   { const X = await talk(AREA_Q[0], [AR({ area: 84 }), AR({ area: 84 })]); t(!X.seen.length, '같은 틀린 면적을 되풀이해도 표를 내지 않음', X.outs); }
-  { const X = await talk('수유동 59㎡대와 84㎡대 아파트 비교', [AR(), AR({ area: 59 }), AR({ area: 84 })]); t(X.seen.length === 2 && aa(X).join() === '{"area_min":55,"area_under":65},{"area_min":80,"area_under":90}' && /면적마다 따로/.test(X.outs[0]), '두 면적 비교 — 한 번에 부르면 나눠 부르게, 각각은 실행', [aa(X), X.outs[0]]); }
+  { const X = await talk('수유동 59㎡대와 84㎡대 아파트 비교', [AR(), AR({ area: 59 }), AR({ area: 84 })]); t(X.seen.length === 2 && aa(X).join() === '{"area":59},{"area":84}' && /면적마다 따로/.test(X.outs[0]), '두 면적 비교 — 한 번에 부르면 나눠 부르게, 각각은 실행', [aa(X), X.outs[0]]); }
   { const X = await talk('수유동 59㎡대 시세 보고 한 단계 큰 평형도 알려줘', [AR({ area: 59 }), AR({ area: 74 })]); t(X.seen.length === 2, '말한 면적을 먼저 본 뒤 AI 가 더 견주는 면적은 허용(옳은 답을 막지 않음)', X.outs); }
   { const X = await talk('우리 집은 59㎡대인데 수유동 전체 면적 거래를 보여줘', [AR(), AR({ area_free: 'y' })]); t(X.seen.length === 2 && aa(X)[1] === '{}', 'AI 가 전체 면적이 맞다고 하면(area_free) 그대로', aa(X)); }
   { const X = await talk('수유동 전용 84㎡ 아파트 실거래', [AR({ area: 84 })]); t(aa(X)[0] === '{"area":84}', '숫자만 말한 면적은 AI 값 그대로', aa(X)); }
@@ -124,6 +124,18 @@ async function talk(q, calls, prev, runFn) {
     await check(W22, '85㎡ 이상 150㎡ 미만', '시험구 시험동 85㎡ 이상 150㎡ 미만 아파트 최근 6개월', {}, z => z.ar >= 85 && z.ar < 150);
     await check(W22, 'AI 가 직접 넣은 미만', '시험구 시험동 60㎡ 미만 아파트 최근 6개월', { area_under: 60 }, z => z.ar < 60);
     for (const [n, o] of [['area 84', { area: 84 }], ['area_min 55 만', { area_min: 55 }]]) { W22.last = null; const X = await flow(W22, '시험구 시험동 전용 59㎡대 아파트 최근 6개월', o); t(!W22.last && /area_mismatch/.test(X.outs[0]), `③ 59㎡대에 ${n} → 다른 면적 표를 내지 않고 다시 부르게`, X.outs); }
+    /* ----- 2차 HOLD 반례 ----- */
+    for (const q of ['시험구 시험동 전용 60㎡ 미만 말고 84㎡대 아파트 매매', '시험구 시험동 59㎡대 대신 84㎡대 아파트 매매', '시험구 시험동 아파트, 60㎡ 이하가 아니라 84㎡대', '시험구 시험동 85㎡ 초과는 빼고 84㎡대 아파트']) await check(W22, `부정·정정 — AI 의 84 그대로: ${q}`, q, { area: 84 }, B(80, 90));
+    await check(W22, '부정 한 조건 — AI 가 고른 60 이상 그대로', '시험구 시험동 60㎡ 미만 말고 아파트 매매', { area_min: 60 }, z => z.ar >= 60);
+    for (const q of ['시험구 시험동 전용 85㎡ 이하이고 60㎡ 초과인 아파트 매매', '시험구 시험동 전용 85㎡ 이하, 60㎡ 초과 아파트 매매', '시험구 시험동 60㎡ 초과 85㎡ 이하 아파트 매매']) { await check(W22, `역순 범위·AI 정확: ${q}`, q, { area_over: 60, area_max: 85 }, z => z.ar > 60 && z.ar <= 85); await check(W22, `역순 범위·AI 비움: ${q}`, q, {}, z => z.ar > 60 && z.ar <= 85); }
+    await check(W22, '겹치지 않는 두 조건은 AI 칸 그대로', '시험구 시험동 60㎡ 미만 또는 85㎡ 초과 아파트', { area_over: 85 }, z => z.ar > 85);
+    for (const [q, o, fix, f] of [['60㎡ 이하', { area_max: 59.99 }, { area_max: 60 }, z => z.ar <= 60], ['60㎡ 미만', { area_under: 60.01 }, { area_under: 60 }, z => z.ar < 60], ['60㎡ 미만', { area_max: 60 }, { area_under: 60 }, z => z.ar < 60], ['60㎡ 이상', { area_over: 60 }, { area_min: 60 }, z => z.ar >= 60]]) {
+      W22.last = null; const X = await flow(W22, `시험구 시험동 ${q} 아파트 매매`, o); t(!W22.last && /area_mismatch/.test(X.outs[0]), `③ 경계 정확 비교: ${q} 에 ${JSON.stringify(o)} → 다시 부르게`, X.outs); await check(W22, `${q} 고친 인자`, `시험구 시험동 ${q} 아파트 매매`, fix, f); }
+    { const save = globalThis.JDJ_AVIEW; globalThis.JDJ_AVIEW = Object.assign({}, AV, { tradesFor: (k, a0) => AV.tradesFor(k, Object.assign({}, a0, { code: '99999' }), W22.E) }); const Z = { kind: 'apt', deal: 'sale', region: '시험구', dong: '시험동', months: 6 }, c = a => ['area_trades', Object.assign({}, Z, a)], run = async x => AT.run(x, W22.E);
+      const X = await talk('시험구 시험동 59㎡대와 84㎡대 아파트 매매 최근 6개월 비교', [c({ area: 59 }), c({ area: 84 })], [], run), G = X.hy.tradeTables || [], st = G.filter(g => Array.isArray(g.months)), tb = G.filter(g => g.sum);
+      t(st.length === 2 && tb.length === 2 && tb[0].sum.med === 90000 && tb[1].sum.med === 160000 && /59㎡대/.test(st[0].cap) && /84㎡대/.test(st[1].cap), '③ 두 면적 비교 — 두 표 모두(7건·3건)', G.map(g => [g.cap, g.sum && g.sum.med]));
+      t(/a=55-65&ae=u/.test(tb[0].href), '③ 두 면적 비교 — 표마다 제 근거 주소', tb.map(g => g.href)); t(/"area_applied":"전용 59㎡대"/.test(X.outs.join()) && /"area_applied":"전용 84㎡대"/.test(X.outs.join()), '③ 결과에 실제 적용한 면적', X.outs);
+      const Y = await talk('시험구 시험동 59㎡대 말고 84㎡대 아파트 매매', [c({ area: 59 }), c({ area: 84 })], [], run); t((Y.hy.tradeTables || []).filter(g => g.sum).length === 1, '③ 부정이면 앞 면적 표를 덧붙이지 않음', (Y.hy.tradeTables || []).map(g => g.cap)); globalThis.JDJ_AVIEW = save; }
     /* 실자료 2곳(수유동·월성동)과 같은 모양: 소수 둘째~넷째 자리 면적이 경계에 몰린 자료, 수십 건 */
     for (const [nm, mod] of [['수유동 모양', [59.4, 59.98, 84.97, 114.84, 54.99, 64.9999, 65, 49.77, 59.76, 84.9]], ['월성동 모양', [59.9972, 84.9886, 59.91, 101.98, 55.0001, 54.9999, 72.5, 65.0001, 84.71, 134.99]]]) {
       const W = world(Array.from({ length: 112 }, (_, i) => mod[i % 10])); await check(W, nm + ' 59㎡대', '시험구 시험동 전용 59㎡대 아파트 최근 6개월', {}, B(55, 65)); await check(W, nm + ' 전체', '시험구 시험동 아파트 최근 6개월', {}, () => true); await check(W, nm + ' 84.9㎡ 이하', '시험구 시험동 84.9㎡ 이하 아파트 최근 6개월', {}, z => z.ar <= 84.9); }
