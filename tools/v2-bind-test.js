@@ -35,6 +35,10 @@ const ITEMS = [{ apt: '엑스포', dong: '전민동', code: '30200', area: 116.4
   const c6 = seen.find(x => x.tool === 'closing_costs');
   check('⑥ 새 대화에는 앞 대화 후보 값을 묶지 않음(60000 그대로)', c6 && c6.price === 60000, c6);
 
+  /* ⑦ 오타 후보 '아파트 세전'(MX035): 글은 그대로 · AI 요청 ctx 에 오타 후보 안내 */
+  { const n1 = sent.length; await A.handle('2억 원으로 제주 제주시 아파트 세전 알아보고 있어요', null, { turns: [] }); const rq = sent[n1] || {};
+    check('⑦ 세전: 글 그대로 + ctx 에 <오타 후보>', /세전/.test(String(rq.text || '')) && /<오타 후보>[^\n]*전세/.test(String(rq.ctx || '')), { text: rq.text, ctx: String(rq.ctx || '').slice(0, 200) }); }
+
   /* ⑤ 동 채우기 */
   const s2 = []; const TL2 = { NAMES: AT.NAMES, TOOLS: AT.TOOLS, run: async c => { s2.push(Object.assign({}, c.args)); return { ok: true, value: { head: 'x', items: [] } }; } };
   const go = async (q, a) => { s2.length = 0; await V2.create({ gw: { chat: async (req, run) => ({ ok: true, text: '네.', results: [{ tool: 'budget_search', args: a, r: await run('budget_search', a) }] }) }, E: {}, TL: TL2 }).handle(q, null, {}); return s2[0] || {}; };

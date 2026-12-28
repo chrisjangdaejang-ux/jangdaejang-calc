@@ -132,19 +132,13 @@
     /* 받아쓰기 '이하' → '이야'(대표 지인 12/27 아이폰 음성 '성북동 10억 이하 빌라'가 '성북동 10억이야 빌라' — 예산 조건이 아니라 '10억'으로 읽혀 대출 계산으로 답함):
        숫자+억(+천·만) 바로 뒤 '이야' 다음에 부동산 종류·거래 말이 올 때만 '이하'로 */
     out = out.replace(/(\d[\d,.]*\s*억(?:\s*\d[\d,]*\s*(?:천|만)(?:\s*만)?)?)\s*이야(?=\s*(?:짜리\s*)?(?:빌라|아파트|오피스텔|단독|다가구|다세대|연립|주택|집|원룸|투룸|쓰리룸|상가|건물|꼬마\s*빌딩|땅|토지|공장|창고|매물|매매|전세|월세|분양권|입주권))/g, (m0, amt) => { fixes.push({ from: m0.trim(), to: amt.trim() + ' 이하' }); return amt.trim() + ' 이하'; });
-    /* 오타 '세전' → '전세'(engine #367 MX035 — '2억 원으로 제주시 아파트 세전 알아보고 있어요'를 매매 2억 이하로 읽어 매매 후보를 답함):
-       ChatGPT #906 반례 두 차례 — 바꾸는 때를 좁힘: 집 종류 말 바로 뒤 '세전'(또는 '세 전')이고, 그 뒤(금액·조사 사이에 두고)에 찾기 말(알아보·구하·찾·매물·시세·가능한 곳)이 바로 올 때만.
-       같은 절(문장 부호까지)에 돈 말(세금·떼·남·벌·이득·순이익·세율·수익·연봉·차익 등)이 있으면 '세전(세금 떼기 전)' 뜻일 수 있어 그대로. 다른 문장의 세금 말은 상관없음 */
-    out = out.replace(/(아파트|빌라|오피스텔|원룸|투룸|쓰리룸|다세대|연립|단독\s*주택|단독|주택|집)\s*세\s?전((?:\s*\d[\d,.]*\s*(?:억|천|만)(?:\s*\d[\d,]*\s*(?:천|만))?(?:\s*원)?(?:\s*(?:짜리|정도|쯤|이하|이내|안쪽|대))?)?\s*(?:으로|로|을|를|좀|짜리)?\s*)(?=알아보|알아봐|구하|구해|구할|구함|찾|매물|시세|가능한\s*곳|있는\s*곳|볼\s*만한|추천|보여|어디)/g, (m0, k, mid, off, all) => {
-      /* 문장 전체에 세금 계산 말(세후·세율·순이익·번 돈·차익·떼기)이 있거나 '전세 말고·전세가 아니'면 그대로(ChatGPT #906 세 번째 반례 — 소수점 '2.5억' 뒤 세후) */
-      if (/(세후|세율|순이익|순수익|순수입|실수령|벌었|벌어|번\s*돈|이득|차익|매각|떼고|떼면|떼서|차감)/.test(all) || /전세\s*(말고|아니|가\s*아니|는\s*아니)/.test(all)) return m0;
-      const a = all.lastIndexOf('\n', off), b0 = Math.max(all.lastIndexOf('.', off), all.lastIndexOf('?', off), all.lastIndexOf('!', off), a), e0 = all.slice(off).search(/[?!\n]|\.(?!\d)/), clause = all.slice(b0 + 1, e0 < 0 ? all.length : off + e0);
-      if (/(세금|세액|세율|떼|차감|공제|남(고|는|아|은|으면)|벌|이득|이익|순수|실수령|손에\s*쥐|받는\s*(돈|금액)|받게|세후|수익|이자|배당|양도|차익|매각|임대료)/.test(clause)) return m0;
-      if (/(소득|연봉|월급|급여|수입)/.test(all.slice(Math.max(0, off - 10), off + m0.length + 10))) return m0;   // 연봉·소득은 '세전' 바로 옆(10자 안)일 때만 '세전 연봉' 뜻으로 봄
-      const to = k + ' 전세' + mid.replace(/^\s*/, ' ').replace(/^ (으로|로)/, '로').replace(/^ $/, ' ');
-      fixes.push({ from: m0.trim(), to: to.trim() }); return to.replace(/전세 로/, '전세로');
-    });
     return { text: out, fixes };
+  }
+  /** 오타 후보 안내(engine #367 MX035 '아파트 세전 알아보고' — 전세 오타): 고객 글은 그대로 두고(ChatGPT #906 교차 검증 — '세전'은 맞는 낱말이라 글을 바꾸면 세금 질문이 전세로 바뀜),
+      AI 에게 '오타일 수 있음'만 알려 AI 가 문맥으로 판단·모호하면 한 번 확인하게. 집 종류 말 바로 뒤 '세전'·'세 전'일 때만 */
+  function typoHint(text) {
+    const m = /(아파트|빌라|오피스텔|원룸|투룸|쓰리룸|다세대|연립|다가구|단독\s*주택|단독|주택|집)\s*세\s?전/.exec(String(text || ''));
+    return m ? `<오타 후보> 사용자 글의 '${m[0]}'은 '${m[1]} 전세'를 잘못 친 것일 수 있어요. 집을 찾거나 고르는 말이면 전세로 보고 답 첫 줄에 '전세로 이해했어요'라고 밝히세요. 세금(세후·세율·순이익·세금 떼기 전 금액)을 묻는 말이거나 전세를 부정하면 원래 뜻(세금 떼기 전)으로 보세요. 어느 쪽인지 모호하면 도구를 부르기 전에 한 번만 물으세요.` : '';
   }
   /** 금액 앞뒤 말로 어떤 금액인지: 연소득·보증금·월세·현금·공시가격·산 값·팔 값·집값 */
   function moneyRole(raw, m) {
@@ -3360,7 +3354,7 @@
   function gsAsk(why) {
     return (GS_WHY[why] || '') + (why ? '부동산 공시가격 알리미에서 우리 집 공시가격을 확인해 적어 주셔도 돼요. 예: 공시가격 16억' : '종부세·재산세는 시세가 아니라 공시가격으로 계산해요. 단지 이름과 평형을 알려 주시면 국토교통부 공시가격을 찾아 바로 계산해요. 예: 은마 34평 · 공시가격을 아시면 ‘공시가격 16억’처럼 적어 주셔도 돼요');
   }
-  const API = { spokenFix, gwangjuOf, placeOf, placeMap, PLACE_ALIAS, rateRiseQ: f => RATE_RISE_Q(String(f || '').replace(/\s/g, '')), houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, setCityChoice, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
+  const API = { spokenFix, typoHint, gwangjuOf, placeOf, placeMap, PLACE_ALIAS, rateRiseQ: f => RATE_RISE_Q(String(f || '').replace(/\s/g, '')), houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, setCityChoice, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_GUIDE_CORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

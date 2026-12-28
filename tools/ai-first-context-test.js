@@ -150,6 +150,9 @@ const annuity = (ratePct, years) => { const i = ratePct / 1200, n = years * 12; 
     const n1 = sc.length; check('새 대화: 앞 대화 후보(외도부영1차·광명샤인빌)가 새 대화 첫 질문 조건표에 안 실림', n1 > 0 && !/외도부영1차|광명샤인빌/.test(JSON.stringify(sc[n1 - 1].start || sc[n1 - 1])), String((sc[n1 - 1] && sc[n1 - 1].start && sc[n1 - 1].start.ctab) || '').slice(0, 200));
     put(); await H4.handle('그중 전세가율 낮은 곳은?', null, { first: 1, live: true, turns: [{ r: 'u', t: '제주 아파트 2억 이하' }, { r: 'b', t: '외도부영1차·광명샤인빌을 찾았어요.' }] });
     const s9 = sc[sc.length - 1]; check('이어 묻기: 같은 대화(앞 비서 답 있음)의 후보는 그대로 조건표에 실림', s9 && /이 대화의 후보[^\n]*외도부영1차/.test(String((s9.start && s9.start.ctab) || '')), String((s9 && s9.start && s9.start.ctab) || '').slice(0, 200)); }
+  { const so = []; const gw5 = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => { if (b.action === 'llmStatus') return { ok: true, live: true }; so.push(b); return { ok: true, live: true, tier: 'luna', model: 'gpt-6-luna', won: 0.4, step: 'final', text: '답이에요.' }; } }); gw5.state.srvLive = true;
+    await HYB.create({ gw: gw5, E }).handle('2억 원으로 제주 제주시 아파트 세전 알아보고 있어요', null, { first: 1, live: true, turns: [] }); const st = so[0] && so[0].start;
+    check('오타 후보: v1 도 글은 그대로(세전) + 조건표 맨 앞에 <오타 후보>', st && /세전/.test(st.text) && /^<오타 후보>/.test(String(st.ctab || '')), st && { t: st.text, c: String(st.ctab || '').slice(0, 120) }); }
   check('화면: 모든 화면이 쓰는 guide.js 가 앞 답(botsOf)을 hybrid 에 넘김 · hy.nums 저장', /bots: botsOf\(prev\)/.test(read('assets/guide.js')) && /gv\.length \? \{ nums: gv \}/.test(read('assets/assistant-hybrid.js')));
 
   /* ---------- ⑤ 서버 지시문·버전 ---------- */
