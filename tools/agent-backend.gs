@@ -15083,10 +15083,13 @@ function pushSub(b) {
   const pi = prev ? rows.findIndex(r => String(r[0]) === uKey(prev)) : -1, pr = pi >= 0 ? rows[pi] : null;
   const keepPrev = !!pr && Number(b.chg) === 1;   // 서비스 워커가 보낸 바뀜(설정을 모름) — 예전 줄의 아침·지역을 이어받음
   const m = keepPrev ? (Number(pr[2]) === 0 ? 0 : 1) : Number(b.m) === 0 ? 0 : 1, g = keepPrev ? String(pr[3] || '') : pushCodes(b.g).join(',');
-  const i = rows.findIndex(r => String(r[0]) === uKey(id)), ky = pushKeyCell(b.k), own0 = pushOwnerOf(b), own = own0 !== null ? own0 : pr && Number(pr[8]) === 1 ? 1 : null;
+  const i = rows.findIndex(r => String(r[0]) === uKey(id)), ky = pushKeyCell(b.k), own = pushOwnerOf(b);   // v2(ChatGPT #881 P0): 대표 표시는 지금처럼 대표 로그인 세션으로만 — 예전 번호(prev)로 이어받지 않음
   pushHeadFix(sh);
   pushDgSave(id, b.dg);   // v206 기기 진단(브라우저 종류·판·화면 방식·서비스 워커 판·알림 허용 — 개인 정보 없음)
-  const dropPrev = () => { if (pi < 0) return; try { const cur = pushRows(sh), j = cur.findIndex(r => String(r[0]) === uKey(prev)); if (j >= 0) sh.deleteRow(j + 2); } catch (x) {} try { ownerSubFollow(prev, id); } catch (x) {} };   // ② 한 기기 한 줄
+  /* v2(ChatGPT #881 P0): 예전 줄 정리는 일반 기기 줄만 — 대표 줄(대표=1)은 지우지 않고 고정 대표 번호도 옮기지 않음(대표 기기는 대표 세션으로 앱을 열 때 heal 이 다시 맞춤). 새 줄을 만든 뒤에만 지움 */
+  /* 대표 줄의 이동은 이 요청이 대표 로그인 세션으로 확인됐을 때(own === 1)만 — 그때는 예전 대표 줄을 지우고 고정 대표 번호도 새 번호로(권한 있는 이동, 대표 기기 1대 유지) */
+  const ownMove = own === 1;
+  const dropPrev = () => { if (pi < 0 || (Number(pr[8]) === 1 && !ownMove)) return; try { const cur = pushRows(sh), j = cur.findIndex(r => String(r[0]) === uKey(prev)); if (j >= 0 && (Number(cur[j][8]) !== 1 || ownMove)) sh.deleteRow(j + 2); } catch (x) {} if (ownMove) { try { ownerSubFollow(prev, id); } catch (x) {} } };   // ② 한 기기 한 줄
   let st = { stale: 0, miss: 0 };
   if (i >= 0) {
     sh.getRange(i + 2, 3, 1, 2).setValues([[m, g]]);
@@ -15097,23 +15100,23 @@ function pushSub(b) {
     try { st = pushStalePlan(rows[i], pushDailyLedgerGet(P), ownerTestLedger(P) || [], id); } catch (x) {}
     return { ok: true, id, k: !!(ky || String(rows[i][7] || '')), o: own === 1 ? 1 : Number(rows[i][8]) === 1 && own !== 0 ? 1 : 0, stale: st.stale, miss: st.miss };
   }
-  const known = !!pr || (!!prev && pushGoneHas(P, prev));   // 예전 줄이 있거나, 만료로 지워진 기기(만료 기억에 예전 번호)
+  const known = !!pr && (Number(pr[8]) !== 1 || own === 1);   // v2(ChatGPT #881 P1): 예전 일반 줄이 있을 때만(만료 기억은 공개 제한을 넘는 근거로 쓰지 않음)
   if (!known && !pushIsOpen() && own !== 1 && (Number(b.pv) !== 1 || rows.length >= PUSH_PV_MAX)) return { ok: false, err: '알림은 아직 준비 중이에요.', code: 'closed' };   // ② 이미 있던 기기의 주소 바뀜은 받음
   sh.appendRow([uKey(id), cellSafe(e), m, g, today, '', today, ky, own === 1 ? 1 : '']);
   if (own === 1) ownerCurBind(id, rows.concat([[uKey(id), '', m, g, today, '', today, ky, 1]]));
   dropPrev();
   return { ok: true, id, k: !!ky, o: own === 1 ? 1 : 0, moved: known ? 1 : 0, stale: 0, miss: 0 };
 }
-function pushGoneList(P) { try { const j = JSON.parse(P.getProperty('PUSH_GONE') || '[]'); return Array.isArray(j) ? j.filter(x => Array.isArray(x) && /^[a-f0-9]{10}$/.test(String(x[0]))) : []; } catch (e) { return []; } }
+function pushGoneList(P) { try { const j = JSON.parse(P.getProperty('PUSH_GONE') || '[]'); return Array.isArray(j) ? j.filter(x => Array.isArray(x) && /^[a-f0-9]{32}$/.test(String(x[0]))) : []; } catch (e) { return []; } }   // v2(ChatGPT #881 8120442805 P1): 번호 전체 32자 — 앞 10자 충돌 없음
 function pushGonePlan(list, ids, today) {
   const cut = new Date(Date.parse(today + 'T00:00:00Z') - 30 * 864e5).toISOString().slice(0, 10);
-  const L = (Array.isArray(list) ? list : []).filter(x => String(x[1] || '') >= cut), have = {};
+  const L = (Array.isArray(list) ? list : []).filter(x => Array.isArray(x) && /^[a-f0-9]{32}$/.test(String(x[0])) && String(x[1] || '') >= cut), have = {};
   L.forEach(x => { have[x[0]] = 1; });
-  (Array.isArray(ids) ? ids : []).map(x => String(x).slice(0, 10)).forEach(x => { if (!/^[a-f0-9]{10}$/.test(x) || have[x]) return; have[x] = 1; L.push([x, today]); });
-  return L.slice(-300);
+  (Array.isArray(ids) ? ids : []).map(String).forEach(x => { if (!/^[a-f0-9]{32}$/.test(x) || have[x]) return; have[x] = 1; L.push([x, today]); });
+  return L.slice(-160);   // 160 × 약 50자 → 9KB 안(8,000자)
 }
 function pushGoneAdd(P, ids) { try { if (!ids || !ids.length) return false; P.setProperty('PUSH_GONE', JSON.stringify(pushGonePlan(pushGoneList(P), ids, ymd(new Date())))); return true; } catch (e) { return false; } }
-function pushGoneHas(P, id) { const k = String(id).slice(0, 10); return pushGoneList(P).some(x => x[0] === k); }
+function pushGoneHas(P, id) { const k = String(id), cut = new Date(Date.now() + 9 * 3600000 - 30 * 864e5).toISOString().slice(0, 10); return /^[a-f0-9]{32}$/.test(k) && pushGoneList(P).some(x => x[0] === k && String(x[1] || '') >= cut); }   // 조회 때도 30일 지난 것은 무시
 /** 끊김: 줄 r(마지막 도착 r[5]·만든날 r[4]·대표 r[8])에 마지막 도착 뒤 보낸 날(공용: daily 접수 · 대표: owner 접수 중 이 기기 to) 수 */
 function pushStalePlan(r, dyL, omL, id) {
   const d = v => v instanceof Date ? ymd(v) : String(v || '').slice(0, 10);
