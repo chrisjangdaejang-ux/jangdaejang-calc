@@ -202,7 +202,7 @@
           msg.hy.t = D.text; if (D.quick && D.quick.length && !(msg.hy.quick && msg.hy.quick.length)) msg.hy.quick = D.quick; if (D.added.length) msg.hy.dq = D.added; } }
       const rvr = okR.filter(x => x.tool === 'redev_value' && x.r.value && Array.isArray(x.r.value.rows) && x.r.value.rows.length).pop();
       if (rvr) { const v = rvr.r.value; msg.hy.tbl = { cap: v.cap || '재건축·재개발 투자 어림 — 추정, 가정은 아래', head: ['항목'].concat(v.cols || []), rows: v.rows, note: v.tnote || '' }; }
-      if (!msg.hy.tradeTables && !msg.hy.scope_hidden) { const own = okR.filter(x => Array.isArray(x.r.tradeTables) && x.r.tradeTables.length).pop(); if (own) msg.hy.tradeTables = own.r.tradeTables; }
+      if (!msg.hy.tradeTables && !msg.hy.scope_hidden) { const own = okR.filter(x => Array.isArray(x.r.tradeTables) && x.r.tradeTables.length), pre = /(분양권|입주권)/.test(String(t || '')) ? own.filter(x => x.args && x.args.kind === 'presale').pop() : null, o1 = pre || own.pop(); if (o1) msg.hy.tradeTables = o1.r.tradeTables; }   // 분양권 질문은 분양권 표(10회차 qa0210 — 마지막 결과인 기존 아파트 표가 붙던 것)
       /* 물은 거래 종류 지키기(대표 12/26 공통 규칙 · 은마 P0): 전세·월세를 물었는데 도구가 준 표가 매매 거래 표뿐이면 붙이지 않음 */
       { const q = String(t || ''), rq = /(전세|월세|전월세|보증금|임대료)/.test(q), sq = /(매매|매수|매도|집값|실거래가|사려|살\s*때)/.test(q);
         if (rq && !sq && Array.isArray(msg.hy.tradeTables)) { const kept = msg.hy.tradeTables.filter(g => g && /(전세|월세|전월세|보증금)/.test(String(g.cap || '') + ' ' + (g.head || []).join(' '))); msg.hy.tradeTables = kept.length ? kept : null; msg.hy.noAutoTrades = !kept.length; } }
@@ -389,6 +389,10 @@
         if (args.acqp != null && role.buy.length && role.buy.indexOf(+args.acqp) < 0) args.acqp = role.buy[0];
         if (args.salep != null && !(role.sale.indexOf(+args.salep) >= 0 || (same && args.acqp != null && +args.salep === +args.acqp) || (role.none.indexOf(+args.salep) >= 0 && !(args.acqp != null && +args.salep === +args.acqp)))) delete args.salep;   // 역할을 알 수 없는 금액('팔 때 4억')은 그대로 — 산 값과 같으면 뺌(예전 규칙)
         if (args.salep == null && same && args.acqp != null) args.salep = +args.acqp; }
+      /* 분양권·입주권 질문은 분양권 자료로(10회차 qa0110·qa0210·qa0410·qa0810 — '분양권 최근 1년 실제 거래를 기존 아파트 매매와 분리해서'에 AI 가 기존 아파트 매매(area_trades apt)를
+         함께 불러 화면 표가 기존 아파트 707건 표로 바뀌고, 같은 '최근 1년'에 두 가운데값이 섞임): 이번 말이 분양권·입주권이고 비교를 묻지 않았으면 기존 아파트 매매 조회는 하지 않음 */
+      if (/^(area_trades|trade_volume)$/.test(name) && String(args.kind || '') === 'apt' && /(분양권|입주권)/.test(String(t || '')) && !/(비교|차이|대비|vs|견줘|랑\s*같이|함께\s*보여)/i.test(String(t || '')))
+        return { ok: false, why: 'use_tool', value: { msg: "사용자는 분양권·입주권 거래를 물었어요 — 기존 아파트 매매는 조회하지 않았어요. area_trades(kind 'presale') 결과(분양권·입주권 전매 실거래)만으로 답하고, 첫 문단에 그 결과 맨 위 기간 줄의 거래 수·거래가 가운데값(기간 이름·실제 날짜)을 쓰세요. 기존 아파트 매매는 필요하면 따로 물어보시라고 한 줄로만" } };
       /* 빌라·오피스텔·단독 '시세'(매매)는 market_lookup 이 아니라 region_lease·area_trades(7회차 LOCAL P0 s041 — '광주 서구 빌라 시세'에 market_lookup 을 세 번 불러 매매 시세를 못 내고 전월세만) */
       if (name === 'market_lookup' && /(빌라|다세대|연립|오피스텔|단독|다가구)/.test(t) && /(시세|얼마|가격)/.test(t) && !/(전세|월세|보증금|임대)/.test(t))
         return { ok: false, why: 'use_tool', value: { msg: "빌라·오피스텔·단독 매매 시세는 market_lookup 이 아니라 region_lease(kind villa·offi·house — 매매·전월세 대표값) 또는 area_trades(kind, region)로 부르세요" } };
@@ -858,7 +862,7 @@
       { const AF1 = root.JDJ_FACTS || (typeof require === 'function' ? (() => { try { return require('./asst-facts.js'); } catch (e) { return null; } })() : null);
         let key = null;
         if (AF1 && AF1.factsOf) for (const x of (r.results || used)) { if (!x || !x.r || !x.r.ok || !x.r.value) continue;
-          if (((x.tool === 'price_check' && x.r.value.fallback === 'area') || (x.tool === 'area_trades' && /(시세|얼마|가격|적당|싼\s*거|비싼|어때|나왔는데)/.test(String(t || '')) && !PERIOD_SAID.test(String(t || '')))) && Array.isArray(x.r.tradeTables)) {   // 지역 실거래 표(area_trades)로 답한 시세·가격 판단도(8회차 LOCAL s161 — 같은 질문이 area_trades 경로로도 감)
+          if (((x.tool === 'price_check' && x.r.value.fallback === 'area') || (x.tool === 'area_trades' && /(시세|얼마|가격|적당|싼\s*거|비싼|어때|나왔는데)/.test(String(t || '')) && !PERIOD_SAID.test(String(t || ''))) || (x.tool === 'area_trades' && x.args && x.args.kind === 'presale' && /(분양권|입주권)/.test(String(t || '')))) && Array.isArray(x.r.tradeTables)) {   // 분양권 실거래 질문도(10회차 qa0110·qa0810 — 첫 문단이 '나눠 봤어요'뿐)   // 지역 실거래 표(area_trades)로 답한 시세·가격 판단도(8회차 LOCAL s161 — 같은 질문이 area_trades 경로로도 감)
             const st = x.r.tradeTables.find(g => g && Array.isArray(g.months) && Array.isArray(g.rows) && g.rows.length);
             if (st) { const lab = String(st.rows[0][0] || '').split('\n')[0].trim(); key = AF1.factsOf('area_trades', { ok: true, tradeTables: [Object.assign({}, st, { rows: [st.rows[0]] })] }).filter(f => f.t.indexOf(lab) === 0); } }
           else if (x.r.value.region_rep && Array.isArray(x.r.value.region_rep.facts) && /^시세 질문/.test(String(x.r.value.region_rep.use || ''))) key = x.r.value.region_rep.facts.map(f => Object.assign({}, f, { t: String(f.t).replace(/^지역 대표값\s*/, '') }));
