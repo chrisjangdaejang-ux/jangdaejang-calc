@@ -471,7 +471,20 @@
     return pr0 ? pr0.r.parcelSt : null;
   }
 
-  const API = { v1extras, condOf, saidArgs, COND_T, topicOf, shortcuts, dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
+  /* 서류 올리기 단추(대표 12/28 14:49 실사용 — '등기부등본 분석하려고 해'에 '올리거나 붙여 주시면'만 답하고 올릴 곳을 안내하지 않아 '첨부 공간이 없다'고 느낌):
+     등기부·계약서·서류를 분석·확인하려는 말이면 답 단추 맨 앞에 [등기부등본 올리기 (사진·PDF)](누르면 첨부 창 — assets/doc-attach.js JDJ_ATTACH.open)와 안내 한 줄.
+     문구는 첨부 창 처리방침 문구(이 기기 안에서 읽고 서버로 보내지 않음)와 같은 뜻. v1·v2 공용 */
+  const DOC_RX = /(등기\s*부|등기\s*사항\s*(전부\s*)?증명서|등본|계약서|임대차\s*계약|서류)/, DOC_DO = /(분석|봐\s*(줘|주|줄)|확인|올리|올려|첨부|읽어|검토|해석|점검|살펴|보여|어떻게|하려고|할\s*거|하고\s*싶|맞는지|문제)/;
+  function docAsk(msg, t) {
+    const q = String(t || ''); if (!msg || !msg.hy || !DOC_RX.test(q) || !DOC_DO.test(q)) return false;
+    const A = root.JDJ_ATTACH; if (A && typeof A.on === 'function' && !A.on()) return false;   // 첨부가 꺼진 화면에서는 단추를 내지 않음
+    const kind = /(계약서|임대차\s*계약)/.test(q) && !/(등기|등본)/.test(q) ? '계약서' : /등기|등본/.test(q) ? '등기부등본' : '서류', lab = `${kind} 올리기 (사진·PDF)`;
+    const Q = Array.isArray(msg.hy.quick) ? msg.hy.quick.filter(x => x && x[0] !== '^attach') : [];
+    msg.hy.quick = [['^attach', lab]].concat(Q).slice(0, 7);
+    const line = `아래 [${lab}] 단추나 입력칸 왼쪽 📎 단추로 올려 주세요. 사진·파일은 이 기기 안에서만 읽고, 집예보 서버를 포함해 어디에도 보내거나 저장하지 않아요.`;
+    if (String(msg.hy.t || '').indexOf('📎') < 0) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n' + line;
+    return true; }
+  const API = { docAsk, DOC_RX, v1extras, condOf, saidArgs, COND_T, topicOf, shortcuts, dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_AVIEW = API;
 })(typeof window !== 'undefined' ? window : globalThis);

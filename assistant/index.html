@@ -896,7 +896,7 @@ html body.gchat-on .jtab{display:flex!important}
       var last = L && i === k;
       return row('<div class="gb bot">' + esc(m.t) + (m.why ? '<small class="gwhy">' + esc(m.why) + '</small>' : '') + (m.t === GREET.t || /^안녕하세요, 저는 AI 비서예요/.test(m.t) ? GREET_NOTE : '') + '</div>'
         + (m.pz ? '<div class="qs2"><button type="button" data-qv="^rs:' + esc(m.id || '') + '">이어서 하기</button></div>' : '')   // 묻던 길잡이 흐름을 잠시 둠(대표 12/8) — 누르면 묻던 질문부터 다시
-        + (m.quick && (last || m.t === GREET.t) ? '<div class="qs2">' + m.quick.map(function (qv) { return qv[0] === '^sise' ? '<button type="button" data-sise="1">' + esc(qv[1]) + '</button>' : '<button type="button" data-qv="' + esc(qv[0]) + '">' + esc(qv[1]) + '</button>'; }).join('') + '</div>' : ''), cont);
+        + (m.quick && (last || m.t === GREET.t) ? '<div class="qs2">' + m.quick.map(function (qv) { return qv[0] === '^attach' ? '<button type="button" data-attach="1">📎 ' + esc(qv[1]) + '</button>' : qv[0] === '^sise' ? '<button type="button" data-sise="1">' + esc(qv[1]) + '</button>' : '<button type="button" data-qv="' + esc(qv[0]) + '">' + esc(qv[1]) + '</button>'; }).join('') + '</div>' : ''), cont);
     }
     return null;
   }
@@ -1747,6 +1747,7 @@ html body.gchat-on .jtab{display:flex!important}
   });
   $('chat').addEventListener('click', function (e) {
     /* 시작 단추 '우리 동네 시세': '시세'만으로는 어느 곳인지 몰라 길잡이가 엉뚱한 단지(이름에 '동네'가 든 단지)를 고를 수 있어요 → 단지 이름부터 여쭤봐요 */
+    if (e.target.closest('[data-attach]')) { T('asst_attach_btn', {}); try { if (window.JDJ_ATTACH && window.JDJ_ATTACH.open) window.JDJ_ATTACH.open(); } catch (er) {} return; }   // 답 안 [등기부등본 올리기] → 첨부 창(입력칸 📎 와 같은 창)
     if (e.target.closest('[data-sise]')) { T('asst_start', { v: 'sise' }); CHAT.push([{ who: 'me', t: '우리 동네 시세' }, { who: 'bot', t: '시세가 궁금한 아파트 단지 이름을 적어 주세요. 평형도 함께 적으면 더 정확해요(예: 잠실엘스 84㎡, 헬리오시티). 국토교통부 실거래 자료로 바로 찾아 드릴게요.' }]); setTimeout(function () { try { $('gcIn').focus(); } catch (x) {} }, 50); return; }
     var fub = e.target.closest('[data-fu]');
     if (fub) { var fx = FU[+fub.getAttribute('data-fu')]; if (fx) { T('asst_fu', { k: fx.k }); if (fx.q) CHAT.send(String(fx.q)); else if (fx.pan) openPan(fx.pan); } return; }
