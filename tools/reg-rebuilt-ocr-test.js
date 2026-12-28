@@ -129,7 +129,8 @@ const lien = x => x.it('lien'), safe = x => !x.sum.unsure && x.rep.lv === 'g';
   ok('⑪-5 갑구 이름이 깨져 비교 불능이면 요약 이름 + "요약 기준" 표시', x.sum.nameCheck === 'unk' && x.sum.owner === '나**' && x.sum.ownerBy === 'sum' && /요약 기준/.test(x.it('own').v), [x.sum.nameCheck, x.sum.owner, x.it('own').v]);
 }
 { const x = run(T.replace('소유자 나** ******-*******', '소유자 나어'));   // '**'를 글자로 읽음, 첫 글자는 맞음
-  ok('⑪-6 가린 글자를 잘못 읽었어도 보이는 첫 글자가 같으면 일치 · 가린 모양으로 표시', x.sum.nameCheck === 'ok' && x.sum.owner === '나**' && x.sum.q.ok, [x.sum.nameCheck, x.sum.owner]);
+  ok('⑪-6 가린 글자를 잘못 읽은 이름(나어 ↔ 나**)은 일치가 아니라 비교 불능 · 요약 이름 + "요약 기준" 표시 · 판독 완료 유지', x.sum.nameCheck === 'unk' && x.sum.owner === '나**' && x.sum.ownerBy === 'sum' && /나\*\* \(요약 기준\)/.test(x.it('own').v) && x.sum.q.ok, [x.sum.nameCheck, x.sum.owner, x.it('own').v]);
+  for (const nm of ['나가어', '나 어']) { const y = run(T.replace('소유자 나** ******-*******', '소유자 ' + nm)); ok(`⑪-6b 재구성본 본문에 가림 표시 없는 이름(${nm}) → 일치로 치지 않고 요약 기준`, y.sum.nameCheck === 'unk' && y.sum.owner === '나**' && /요약 기준/.test(y.it('own').v), [y.sum.nameCheck, y.it('own').v]); }
 }
 { const x = run(T.replace('소유자 나** ******-*******', '소유자 다어'));
   ok('⑪-7 안 가린 쪽 첫 글자가 다르면(다어 ↔ 나**) 불일치 · 판독 불가', x.sum.nameCheck === 'diff' && x.sum.unsure, [x.sum.nameCheck, x.sum.q.miss]);
@@ -185,8 +186,8 @@ const P4miss = P4.replace('3/4\n', '').replace(/^3 근저당권설정 2026년1�
   ok('⑫-3b 대표 모양: 갑구 나가민 ↔ 요약 나*인 → 불일치 · 판독 불가(나**인으로 단정 안 함)', x.sum.nameCheck === 'diff' && x.sum.unsure && x.sum.owner !== '나**인' && x.rep.lv !== 'g', [x.sum.nameCheck, x.sum.owner, x.rep.lv]);
 }
 { const C = G.nameCmp;
-  ok('⑫-3c 이름 비교 단위: 가상인≠가*민 · 나가민≠나*인 · 가상인=가*인 · 나어=나**(가림 오독) · 가*인≠가*민 · *상인 = 비교 불능',
-    C('가상인', '가*민') === 'diff' && C('나가민', '나*인') === 'diff' && C('가상인', '가*인') === 'ok' && C('나어', '나**') === 'ok' && C('가*인', '가**민') === 'diff' && C('가상인', '*상인') === 'unk',
+  ok('⑫-3c 이름 비교 단위: 가상인≠가*민 · 나가민≠나*인 · 가상인=가*인 · 나어·나**=비교 불능(가림 오독) · 가*인≠가*민 · *상인 = 비교 불능',
+    C('가상인', '가*민') === 'diff' && C('나가민', '나*인') === 'diff' && C('가상인', '가*인') === 'ok' && C('나어', '나**') === 'unk' && C('나**', '나어') === 'unk' && C('나인', '나*인') === 'unk' && C('나가민', '나**') === 'ok' && C('나어', '나*') === 'ok' && C('가상인', '가**인') === 'ok' && C('다어', '나**') === 'diff' && C('가*인', '가**민') === 'diff' && C('가상인', '*상인') === 'unk',
     [C('가상인', '가*민'), C('나가민', '나*인'), C('가상인', '가*인'), C('나어', '나**'), C('가*인', '가**민'), C('가상인', '*상인')]);
 }
 console.log(`재구성본 캡처 판독(가짜 자료): ${pass} 통과 · ${fail} 실패`);

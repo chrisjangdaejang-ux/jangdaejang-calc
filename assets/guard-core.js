@@ -288,7 +288,7 @@ function nameCmp(a, b) {
   const A = Array.from(a), B = Array.from(b);
   if (!A.some(c => c !== '*') || !B.some(c => c !== '*')) return 'unk';
   /* 가린 쪽은 '*' 앞(앞 글자)·뒤(끝 글자)의 보이는 글자를 모두 맞춰 봐요 — 가*민 ↔ 가상인, 나*인 ↔ 나가민 은 끝 글자가 달라 불일치(12/28 ChatGPT QA HOLD ③).
-     안 가린 쪽이 가린 글자를 글자로 잘못 읽은 경우(나** → 나어)는 '*' 자리를 비교하지 않으니 보이는 앞 글자만으로 맞아요.
+     안 가린 쪽 글자 수가 가린 자리보다 모자라면(나** ↔ 나어 · 나*인 ↔ 나인) 가림 표시를 글자로 잘못 읽은 모양이라 '일치'로 치지 않고 비교 불능(12/28 #929).
      안 가린 쪽이 한 글자뿐이면(사람 이름은 두 글자 이상) 이름이 깨진 것이라 비교 불능 · 앞 글자(성)가 가려져 있으면 끝 글자만으로 같은 사람이라 하지 않아요(불능) */
   const ma = a.indexOf('*') >= 0, mb = b.indexOf('*') >= 0;
   if (!ma && !mb) return a === b ? 'ok' : 'diff';
@@ -298,7 +298,9 @@ function nameCmp(a, b) {
   const pa = pre(A), pb = pre(B), sa = suf(A), sb = suf(B), kp = Math.min(pa.length, pb.length), ks = Math.min(sa.length, sb.length);
   for (let i = 0; i < kp; i++) if (pa[i] !== pb[i]) return 'diff';
   for (let i = 1; i <= ks; i++) if (sa[sa.length - i] !== sb[sb.length - i]) return 'diff';
-  return kp ? 'ok' : 'unk';
+  if (!kp) return 'unk';
+  if (ma !== mb) { const M = ma ? A : B, U = ma ? B : A, pm = ma ? pa : pb, sm = ma ? sa : sb, stars = M.length - pm.length - sm.length; if (U.length - pm.length - sm.length < (!sm.length && stars >= 2 ? 2 : 1)) return 'unk'; }
+  return 'ok';
 }
 function parseText(text, o) {
   o = o || {};
@@ -320,6 +322,7 @@ function parseText(text, o) {
   if (gi < 0) { const m = /(?:^|\s)\d{1,3}\s+소\s*유\s*권\s*(?:보\s*존|이\s*전)/.exec(ei > 0 ? s.slice(0, ei) : s); if (m) { gi = Math.max(0, m.index - 1); gapNoTitle = true; } }   // 갑구 제목을 통째로 못 읽어도 첫 소유권 줄부터
   const sec = (a, b) => a < 0 ? '' : s.slice(a, b > a ? b : undefined);
   let gapDone = null;
+  const DUP = '같은 번호 두 줄 내용이 달라요', markOf = new Map(), idOf = new Map();   // 줄 → 말소 표시·주민번호 앞자리(중복 줄 비교에만 쓰고 결과에는 넣지 않음)
   const unread = [], RL0 = /^\d{1,3}(?:-\d{1,3})?\s/;
   const rows = (part, name) => {
     const out = [], ms = [];
@@ -377,32 +380,41 @@ function parseText(text, o) {
       while ((em = EMB.exec(body))) cut2.push(em[1]);
       const pur = x.purpose.replace(/^(\d+(?:-\d+)?번)([가-힣]{2,4})(지분)/, (q0, a, b, d) => a + jgMaskName(b) + d);   // '2번홍길동지분전부이전' → 이름 가림
       out.push({ no: x.no, purpose: pur, at: x.okDate ? x.at : '', cause: cause && !/소유권보존/.test(x.purpose) ? cause[1].replace(/\s+/g, ' ') : '', amount: amount, amtBad: amtBad, holder: h ? h[2].trim().replace(/[*“”"]+/g, '**') : '', role: h ? h[1] : '', owners: owners, cut: cut2, mark: /\[말소표시\]/.test(raw),
-        trust: !/귀속/.test(body) && (/신탁원부/.test(body) || /수탁자/.test(body) || (cause && cause[1] === '신탁' && !/소유권보존/.test(x.purpose))), cancelled: false });   // 보존 등기는 신탁 원인이 없어요(사진에서 못 읽은 다음 줄 '신탁' 글자가 붙어도 신탁으로 보지 않음)
+        trust: !/귀속/.test(body) && (/신탁원부/.test(body) || /수탁자/.test(body) || (cause && cause[1] === '신탁' && !/소유권보존/.test(x.purpose))), cancelled: false });
+      const idm = raw.match(/\d{6}(?=\s*-\s*[\d*])/g); if (idm) idOf.set(out[out.length - 1], idm.join());   // 보존 등기는 신탁 원인이 없어요(사진에서 못 읽은 다음 줄 '신탁' 글자가 붙어도 신탁으로 보지 않음)
     });
     /* 순위번호 차례로 놓기(최신 줄이 위인 역순 캡처) · 화면을 스크롤해 겹쳐 찍은 같은 줄은 한 번만 세기(12/28 형태별 시험 R5).
        같은 번호인데 목적·날짜가 다르면 어느 쪽이 맞는지 모르니 판독 불가 */
     const key = y => { const p = y.no.split('-'); return +p[0] * 1000 + (+p[1] || 0); };
-    out.forEach((y, k) => { y.ord = k; });
+    out.forEach((y, k) => { y.ord = k; markOf.set(y, y.mark); });
     out.sort((p1, p2) => key(p1) - key(p2) || p1.ord - p2.ord);
+    const same1 = (p, q) => !p || !q || p === q;
+    const ownSig = y => JSON.stringify((y.owners || []).map(w => [w.name, w.num, w.den]));
+    const cutSig = y => JSON.stringify((y.cut || []).slice().sort());
+    const nOwn = y => (y.owners || []).length, soleRow = y => y.role === '소유자' && !!y.holder && !nOwn(y);   // 한 줄은 단독 소유자, 다른 줄은 지분 → 다른 내용
+    const clash = (y, x) => y.purpose !== x.purpose || !same1(y.at, x.at) || !same1(y.cause, x.cause) || !same1(y.holder, x.holder) || !same1(y.role, x.role) || !same1(idOf.get(y), idOf.get(x))
+      || !same1(y.amount ? String(jgWon(y.amount)) : '', x.amount ? String(jgWon(x.amount)) : '') || (nOwn(y) && nOwn(x) && ownSig(y) !== ownSig(x)) || (soleRow(y) && nOwn(x) > 0) || (soleRow(x) && nOwn(y) > 0)
+      || cutSig(y) !== cutSig(x) || !!markOf.get(y) !== !!markOf.get(x);
     /* 화면 캡처를 겹쳐 찍으면 을구 제목 뒤에 갑구 줄이 다시 나와요 → 갑구에 똑같은 줄이 있으면 빼요 */
     if (name === 'eul' && gapDone) for (let k = out.length - 1; k >= 0; k--) {
       const x = out[k]; if (!/^(?:\d+(?:-\d+)?번)?[가-힣]*?(?:소유권|가압류|압류|가처분|경매|가등기|신탁|공유자|지분|등기명의인)/.test(x.purpose) || /근저당|저당권|전세권|임차권|지상권|지역권|질권/.test(x.purpose)) continue;
-      if (gapDone.some(y => y.no === x.no && y.purpose === x.purpose)) out.splice(k, 1);   // 갑구에 없는 줄은 그대로 둬요(섞여 읽힌 압류도 위험 신호로 남김)
+      const y = gapDone.find(v => v.no === x.no);
+      if (y && y.purpose === x.purpose && !clash(y, x)) { out.splice(k, 1); continue; }   // 갑구에 없는 줄은 그대로 둬요(섞여 읽힌 압류도 위험 신호로 남김)
+      /* 을구 제목 뒤에 다시 나온 갑구 줄이 갑구와 다르거나(같은 번호 · 다른 소유자) 갑구에 없는 소유권 줄이면 버리지 않고 갑구 판독 불가로 알려요(#929) */
+      /* 이미 넘어간 옛 소유자 줄(뒤에 소유권 전부 이전이 또 있음)에서 이름 글자만 다르게 읽힘 → 지금 집주인과 무관하니 어느 이름도 쓰지 않고(빈칸) 넘어가요 */
+      const FO = /^소유권(?:보존|이전)$/, past = y && FO.test(y.purpose) && gapDone.some(v => FO.test(v.purpose) && !v.cancelled && !v.clash && /^\d+$/.test(v.no) && +v.no > +y.no);
+      if (past && y.purpose === x.purpose && !clash(Object.assign({}, y, { holder: '' }), Object.assign({}, x, { holder: '' })) && !!markOf.get(y) === !!markOf.get(x) && !nOwn(y) && !nOwn(x)) { y.holder = ''; out.splice(k, 1); continue; }
+      if (y && (y.purpose === x.purpose || /소유권|지분/.test(x.purpose))) { unread.push({ sec: 'gap', no: x.no, purpose: DUP }); y.clash = 1; if (/소유권|지분|등기명의인/.test(x.purpose)) out.splice(k, 1); }
+      else if (/소유권|지분/.test(x.purpose)) unread.push({ sec: 'gap', no: x.no, purpose: '을구 뒤에서 읽힘' });
     }
     /* 겹쳐 찍은 같은 줄은 읽힌 내용이 모두 같을 때만 한 줄로 합쳐요(목적·날짜·원인·권리자·지분·금액·말소 표시).
        화면 끝에 걸려 한쪽 줄에서 못 읽은 칸(빈칸)은 다른 쪽에서 채우지만, 같은 번호인데 양쪽 모두 읽힌 칸이 하나라도 다르면
        (한가상 ↔ 김가상 · 소유자 ↔ 공유자 · 채권자 · 금액 · 말소 표시) 어느 쪽이 맞는지 모르니 충돌 → 판독 불가, 그 번호 줄은 집주인·권리 근거로 단정하지 않아요(12/28 ChatGPT QA HOLD #929 ①②) */
-    const same1 = (p, q) => !p || !q || p === q;
-    const ownSig = y => JSON.stringify((y.owners || []).map(w => [w.name, w.num, w.den]));
-    const cutSig = y => JSON.stringify((y.cut || []).slice().sort());
-    const clash = (y, x) => y.purpose !== x.purpose || !same1(y.at, x.at) || !same1(y.cause, x.cause) || !same1(y.holder, x.holder) || !same1(y.role, x.role)
-      || !same1(y.amount ? String(jgWon(y.amount)) : '', x.amount ? String(jgWon(x.amount)) : '') || ((y.owners || []).length && (x.owners || []).length && ownSig(y) !== ownSig(x))
-      || ((y.cut || []).length && (x.cut || []).length && cutSig(y) !== cutSig(x)) || !!y.mark !== !!x.mark;
     const seenNo = {};
     for (let k = 0; k < out.length; k++) {
       const x = out[k], y = seenNo[x.no]; delete x.ord;
       if (!y) { seenNo[x.no] = x; continue; }
-      if (y.clash || clash(y, x)) { if (!y.clash) unread.push({ sec: name, no: x.no, purpose: '같은 번호 두 줄 내용이 달라요' }); y.clash = 1; x.clash = 1; continue; }
+      if (y.clash || clash(y, x)) { if (!y.clash) unread.push({ sec: name, no: x.no, purpose: DUP }); y.clash = 1; x.clash = 1; continue; }
       if (!y.at) y.at = x.at;
       if (!y.amount && x.amount) { y.amount = x.amount; y.amtBad = x.amtBad; } else if (y.amtBad && x.amount && !x.amtBad) y.amtBad = false;
       if (!y.holder && x.holder) { y.holder = x.holder; y.role = x.role; }
@@ -456,12 +468,12 @@ function parseText(text, o) {
   const hasRec = a => a.some(x => x.rec && !x.restore);
   const seq = /말\s*소\s*사\s*항\s*포\s*함/.test(s) || hasRec(gap) || hasRec(eul);   // 순위번호 이어짐을 확인했는지(쪽 번호 오독을 너그럽게 볼 때 조건)
   if (seq) [['gap', gap], ['eul', eul]].forEach(([nm, a]) => { const ns0 = a.map(x => +x.no.split('-')[0]).filter(n => n > 0); if (!ns0.length) return; const mx = Math.max.apply(null, ns0); for (let i = 1; i <= mx; i++) if (ns0.indexOf(i) < 0 && !(a.dead || {})[String(i)]) unread.push({ sec: nm, no: String(i), purpose: '번호 없음' }); });
-  unread.forEach(u => add('rows', `${u.sec === 'eul' ? '을구' : '갑구'} ${u.no}번 줄(${u.purpose.replace(/^\d+(?:-\d+)?번/, '').slice(0, 12)})`));
+  unread.forEach(u => add('rows', `${u.sec === 'eul' ? '을구' : '갑구'} ${u.no}번 줄(${u.purpose === DUP ? DUP : u.purpose.replace(/^\d+(?:-\d+)?번/, '').slice(0, 12)})`));
   gap.concat(eul).forEach(x => { if (!x.at && !x.rec) add('rows', `${x.no}번 줄 날짜`); });
   eul.forEach(x => { if (x.cancelled || x.sub) return; const t = jgTypeOf(x.purpose); if ((t === 'mortgage' || t === 'lease') && (!x.amount || x.amtBad)) add('amt', `을구 ${x.no}번 ${t === 'lease' ? '임차보증금' : /전세권/.test(x.purpose) ? '전세금' : '채권최고액'}`); });
   if (!/이\s*하\s*여\s*백/.test(s + ' ' + tail) && !tail && !pgAll) add('end');
   const pm = []; let pq; const PG = /(?:^|\s)(\d{1,2})\s*\/\s*(\d{1,2})(?=\s|$)/g; while ((pq = PG.exec(s + ' ' + tail))) { if (/지분\s*$/.test((s + ' ' + tail).slice(Math.max(0, pq.index - 6), pq.index + 1))) continue; const a = +pq[1], b = +pq[2]; if (a >= 1 && b >= 2 && a <= b) pm.push([a, b]); }
-  if (pm.length >= 2) { const tot = Math.max.apply(null, pm.map(p => p[1])), seen = {}; pm.filter(p => p[1] === tot).forEach(p => { seen[p[0]] = 1; }); const lost = []; for (let i = 1; i <= tot; i++) if (!seen[i]) lost.push(i);
+  if (pm.length >= 1) { const tot = Math.max.apply(null, pm.map(p => p[1])), seen = {}; pm.filter(p => p[1] === tot).forEach(p => { seen[p[0]] = 1; }); const lost = []; for (let i = 1; i <= tot; i++) if (!seen[i]) lost.push(i);
     if (lost.length && lost.length < tot) {
       /* 사진 판독에서 그 쪽이 실제로 들어왔다는 흔적: 쪽 바닥 '원본발급일시 … 11:15:24 177'(= 1/7 의 '/'를 7·1·0 으로 잘못 읽음).
          흔적이 있는 쪽만 '오독'으로 볼 수 있고, 흔적이 없는 쪽(1/3·3/3 만 있고 2쪽 표시가 아예 없음)은 진짜로 빠진 쪽이에요(12/28 ChatGPT QA HOLD) */
@@ -517,9 +529,9 @@ function regSum(reg) {
     book = book.filter(w => !fz(w.f)); bookAt = jgOkDate(x.at) ? String(x.at) : '';
   });
   const red = f => { const g = (a, b) => b ? g(b, a % b) : a, k = g(Math.abs(f.n), Math.abs(f.d)) || 1; return { num: f.n / k, den: f.d / k }; };
-  const owners = [];
-  if (book && bookOk && (book.length >= 2 || shareRows.length)) book.forEach(w => { const r = red(w.f); owners.push({ name: jgMaskName(w.raw), num: r.num, den: r.den }); });
-  else grp.forEach(x => (x.owners || []).forEach(w => owners.push({ name: jgMaskName(w.name), num: w.num, den: w.den })));
+  const owners = [], raws = [];   // raws: 가리기 전 이름(요약과 비교할 때만 쓰고 결과에는 넣지 않음)
+  if (book && bookOk && (book.length >= 2 || shareRows.length)) book.forEach(w => { const r = red(w.f); raws.push(w.raw); owners.push({ name: jgMaskName(w.raw), num: r.num, den: r.den }); });
+  else grp.forEach(x => (x.owners || []).forEach(w => { raws.push(w.name); owners.push({ name: jgMaskName(w.name), num: w.num, den: w.den }); }));
   const soleNow = book && bookOk && shareRows.length && book.length === 1;
   sum.co = !soleNow && (owners.length >= 2 || grp.some(x => x.role === '공유자') || shareRows.length > 0);
   if (soleNow) { sum.owner = jgMaskName(book[0].raw); sum.ownerAt = bookAt || sum.ownerAt; }
@@ -536,13 +548,20 @@ function regSum(reg) {
   if (SO && last) {
     const soleS = SO.length === 1 && (SO[0].sole || SO[0].role === '소유자'), noOk = SO.every(r => !r.no || +r.no.split('-')[0] === lastNo || shareRows.some(x => x.no === r.no));
     /* 이름: 보이는 글자(가린 * 빼고)가 다르면 '불일치' — 모양·순위가 같아도 같은 사람으로 보지 않아요(12/28 ChatGPT QA P0-2: 나** ↔ 김**, 가상인 ↔ 김가상) */
-    const best = r => { const c = soleS ? [nameCmp(soleNow ? book[0].raw : last.holder, r.name)] : owners.map(w => nameCmp(w.name, r.name)).concat(grp.map(x => nameCmp(x.holder, r.name))); return c.indexOf('ok') >= 0 ? 'ok' : c.indexOf('unk') >= 0 || !c.length ? 'unk' : 'diff'; };
-    const nc = SO.map(best); sum.nameCheck = nc.indexOf('diff') >= 0 ? 'diff' : nc.indexOf('unk') >= 0 ? 'unk' : 'ok';
+    /* 재구성본은 이름을 모두 가려서 찍어요 → 본문 이름에 가림 표시가 없으면 글자 인식이 '*'를 글자로 읽은 것이라, 앞 글자가 같아도 '일치'가 아니라 비교 불능(#929) */
+    const cmp = (body, sm) => { const c = nameCmp(body, sm); return c === 'ok' && reg.rebuilt && /\*/.test(sm) && !/\*/.test(body) ? 'unk' : c; };
+    const best = r => { const c = soleS ? [cmp(soleNow ? book[0].raw : last.holder, r.name)] : raws.map(w => cmp(w, r.name)).concat(grp.map(x => cmp(x.holder, r.name))); return c.indexOf('ok') >= 0 ? 'ok' : c.indexOf('unk') >= 0 || !c.length ? 'unk' : 'diff'; };
+    const nc = SO.map(best); sum.nameCheck = nc.indexOf('diff') >= 0 || (sum.co && raws.some(w => w && SO.every(r => nameCmp(w, r.name) === 'diff'))) ? 'diff' : nc.indexOf('unk') >= 0 ? 'unk' : 'ok';
     if (soleS === !sum.co && noOk && sum.nameCheck !== 'diff') {
       sum.ownerCheck = 'ok';
       /* 사진 글자 인식이 이름을 깨뜨려 비교할 수 없을 때만 요약 쪽 이름을 쓰고 '요약 기준'이라고 적어요 */
-      if (soleS && sum.nameCheck === 'unk' && /[가-힣]/.test(SO[0].name)) { sum.owner = jgMaskName(SO[0].name); sum.ownerBy = 'sum'; }
+      if (soleS && sum.nameCheck === 'unk' && /[가-힣]/.test(SO[0].name) && !(/^[가-힣]+\*/.test(last.holder) && !/\*/.test(SO[0].name))) { sum.owner = jgMaskName(SO[0].name); sum.ownerBy = 'sum'; }
       else if (soleS && /\*/.test(SO[0].name) && /^[가-힣*]+$/.test(SO[0].name)) sum.owner = jgMaskName(SO[0].name);   // 같은 사람이면 가린 모양은 요약 쪽 그대로
+      /* 공동 소유: 비교 불능인 사람만 짝이 하나로 정해질 때 요약 쪽 가린 이름으로 바꾸고 '요약 기준'으로 적어요 */
+      if (sum.co && sum.nameCheck === 'unk') {
+        SO.forEach((r, i) => { const c = raws.map((w, k) => cmp(w, r.name) !== 'diff' ? k : -1).filter(k => k >= 0); if (nc[i] === 'unk' && c.length === 1 && /^[가-힣]+\*/.test(r.name)) { owners[c[0]].name = jgMaskName(r.name); sum.ownerBy = 'sum'; } });
+        if (sum.ownerBy === 'sum') sum.owner = owners.map(w => `${w.name || '이름 확인 필요'}(지분 ${w.den}분의 ${w.num})`).join(' · ');
+      }
     } else {
       sum.ownerCheck = 'diff'; extra.push({ k: 'owner', t: QMISS.owner + (sum.nameCheck === 'diff' ? ' — 갑구와 맨 뒤 요약의 이름이 서로 달라요' : ' — 갑구와 맨 뒤 요약이 서로 달라요') });   // 판독 불가로 돌리고, 집주인 칸에도 단정하지 않는다고 적어요
       sum.ownerDiff = true;
@@ -617,9 +636,9 @@ function regReport(sum, o) {
     s: '갑구 마지막 소유권 줄과 같은 순위번호에 소유자 등 내용이 다른 줄이 함께 읽혀, 어느 쪽이 맞는지 알 수 없어 지금 집주인을 단정하지 않았어요. 원본 갑구 맨 아래 소유권 줄을 직접 확인해 주세요.',
     why: ['같은 순위번호에는 한 줄만 있어야 해요. 두 줄이 다르게 읽히면 사진이 겹쳤거나 다른 등기부가 섞였을 수 있어요.', '계약은 반드시 지금 집주인(또는 정식 위임을 받은 사람)과 해야 해요.'] });
   else if (!sum.owner && !sum.co && sum.ownerRead) items.push({ id: 'own', t: '집주인(갑구 소유자)', lv: 'n', v: '확인 필요 — 갑구를 다 읽지 못했어요',
-    s: `읽은 줄로는 ${sum.coRead ? '공동 소유 · ' : ''}${sum.ownerRead}${sum.ownerAtRead ? `(${sum.ownerAtRead.replace(/-/g, '.')})` : ''}로 보이지만, 갑구에 읽지 못한 곳이 있어 지금 집주인으로 단정하지 않았어요. 원본 갑구 맨 아래 소유권 줄을 직접 확인해 주세요.`,
+    s: `읽은 줄로는 ${sum.coRead ? '공동 소유 · ' : ''}${sum.ownerRead}${sum.ownerBy === 'sum' ? ' (요약 기준)' : ''}${sum.ownerAtRead ? `(${sum.ownerAtRead.replace(/-/g, '.')})` : ''}로 보이지만, 갑구에 읽지 못한 곳이 있어 지금 집주인으로 단정하지 않았어요. 원본 갑구 맨 아래 소유권 줄을 직접 확인해 주세요.`,
     why: ['등기부 갑구 맨 아래쪽 소유권 이전 줄의 소유자가 지금 집주인이에요. 그 줄이나 그 뒤 지분 기록을 못 읽으면 앞 주인을 지금 주인으로 잘못 볼 수 있어요.', '계약은 반드시 지금 집주인(또는 정식 위임을 받은 사람)과 해야 해요.'] });
-  else if (sum.co) items.push({ id: 'own', t: '집주인(갑구 소유자)', lv: 'y', v: (sum.owner ? `공동 소유 · ${sum.owner}` : '공동 소유 — 지분 확인 필요') + (sum.ownerDiff ? ' — 맨 뒤 요약과 달라 확인 필요' : ''),
+  else if (sum.co) items.push({ id: 'own', t: '집주인(갑구 소유자)', lv: 'y', v: (sum.owner ? `공동 소유 · ${sum.owner}` : '공동 소유 — 지분 확인 필요') + (sum.ownerBy === 'sum' ? ' (요약 기준)' : '') + (sum.ownerDiff ? ' — 맨 뒤 요약과 달라 확인 필요' : ''),
     s: '여러 사람이 함께 가진 집이에요. 계약은 공유자 모두(또는 정식 위임을 받은 사람)와 해야 하고, 지분은 원본으로 꼭 맞춰 보세요.',
     why: ['공동 소유 집은 한 사람과만 계약하면 나중에 다른 공유자가 문제를 삼을 수 있어요.', '임대는 보통 지분의 과반수 동의가 필요해요. 계약서에 공유자 모두의 이름·도장을 받는 게 안전해요.'] });
   else if (sum.ownerDiff) items.push({ id: 'own', t: '집주인(갑구 소유자)', lv: 'n', v: '확인 필요 — 갑구와 맨 뒤 요약이 달라요',

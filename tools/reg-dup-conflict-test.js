@@ -53,5 +53,29 @@ for (const [nm, b] of [['채권자', L1.replace('가상은행', '가상캐피탈
     ok(`③(${o.ocr ? '사진' : '글자 층'}) 2쪽 누락 → 빠진 쪽 유지 · 판독 불가`, held(x) && x.sum.q.miss.some(z => z.k === 'page' && /2쪽/.test(z.t)), [x.reg.q.miss, x.sum.q.miss]);
   }
 }
+/* ④ 12/28 추가 확인에서 찾은 변형: 충돌이 숨던 다른 길 */
+for (const [bn, b] of [['요약 없음', N.slice(0, N.indexOf('-- 이 하 여 백 --')) + EUL + '\n-- 이 하 여 백 --'], ['요약 있음', body]]) {
+  const SH = ROW2.replace('소유자 한가상', '지분 2분의 1 한가상');
+  for (const [nm, t] of [['지분', b.replace(ROW2, ROW2 + '\n' + SH)], ['지분(순서 반대)', b.replace(ROW2, SH + '\n' + ROW2)], ['주민번호 앞자리(동명이인)', b.replace(ROW2, ROW2 + '\n' + ROW2.replace('700101', '800202'))],
+    ['을구 제목 뒤 다른 소유자', b.replace(EUL, EUL + '\n' + ROW2K)], ['세 줄 중 하나만 다름', b.replace(ROW2, ROW2 + '\n' + ROW2 + '\n' + ROW2K)], ['말소 표시', b.replace(ROW2, ROW2 + '\n' + ROW2 + ' [말소표시]')]]) {
+    const x = run(t); ok(`④(${bn}) ${nm} → 판독 불가 · 집주인 확정 금지`, held(x) && noOwner(x), [x.sum.q.miss, x.it('own').v]);
+  }
+  { const x = run(b.replace(EUL, EUL + '\n' + ROW2K.replace(/^2/, '3').replace('2016년8월', '2020년8월'))); ok(`④(${bn}) 갑구에 없는 새 소유권 줄이 을구 뒤에서 읽힘 → 옛 소유자를 단정하지 않음`, held(x) && x.it('own').lv === 'n' && !x.sum.owner, [x.sum.q.miss, x.it('own').v]); }
+  { const x = run(b.replace(EUL, EUL + '\n' + ROW2)); ok(`④-대조(${bn}) 을구 제목 뒤 똑같은 줄은 한 줄로 · 판독 완료`, x.sum.q.ok && x.sum.owner === '한*상', [x.sum.q.miss, x.sum.owner]); }
+}
+for (const o of [{ weak: [], ocr: true }, { weak: [] }]) for (const [a, z, w] of [['1/3', '', '2·3쪽'], ['', '3/3', '1·2쪽'], ['1/4', '4/4', '2·3쪽'], ['1/3', '2/3', '3쪽']]) {
+  const x = run(N.replace('1/2', a).replace(/^2\/2$/m, z), o);
+  ok(`④-쪽(${o.ocr ? '사진' : '글자 층'}) '${a || '-'}'·'${z || '-'}' 만 보임 → ${w} 누락 유지`, held(x) && x.sum.q.miss.some(q => q.k === 'page' && q.t.indexOf(w) === 0), x.sum.q.miss);
+}
+{ /* 공동 소유: 본문 소유자가 요약에 없으면 불일치 */
+  const co = ROW2.replace('소유자 한가상 700101-*******', '공유자 지분 2분의 1 한가상 700101-******* 지분 2분의 1 박가상 710101-*******');
+  const S = (t, r) => t.replace('한가상 (소유자) 700101-******* 단독소유 2', r);
+  const good = run(S(body.replace(ROW2, co), '한가상 (공유자) 700101-******* 2분의 1 2\n박가상 (공유자) 710101-******* 2분의 1 2'));
+  ok('⑤-대조 공동 소유 둘 다 요약과 맞음 → 판독 완료 · 공동 소유', good.sum.q.ok && good.sum.co && good.sum.owners.length === 2, [good.sum.q.miss, good.it('own').v]);
+  const mis = run(S(body.replace(ROW2, co.replace('지분 2분의 1 박가상', '지분 2분의 1 박어')), '한가상 (공유자) 700101-******* 2분의 1 2\n박** (공유자) 710101-******* 2분의 1 2'));
+  ok('⑤ 공유자 이름이 가림 오독(박어 ↔ 박**) → 비교 불능 · 요약 이름 · "요약 기준" 표시', mis.sum.nameCheck === 'unk' && /박\*\*/.test(mis.it('own').v) && /요약 기준/.test(mis.it('own').v), [mis.sum.nameCheck, mis.it('own').v]);
+  const bad = run(S(body.replace(ROW2, co), '한가상 (공유자) 700101-******* 2분의 1 2\n한가상 (공유자) 700101-******* 2분의 1 2'));
+  ok('⑤ 본문 공유자(박가상)가 요약에 없음 → 불일치 · 판독 불가', held(bad) && bad.sum.nameCheck === 'diff', [bad.sum.q.miss, bad.sum.nameCheck]);
+}
 console.log(`같은 번호 줄 충돌·빠진 쪽(가짜 자료): ${pass} 통과 · ${fail} 실패`);
 process.exit(fail ? 1 : 0);
