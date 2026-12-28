@@ -385,7 +385,7 @@
   };
   const djId = d => [d.code, d.dong || '', d.apt, d.band || ''].join('|');
   /** 평형대 글자에 평 같이: '114㎡대' → '114㎡(34평)대'(대표 12/28 '모든 면적 평 병기'). 이미 평이 있거나 모양이 다르면 그대로 */
-  const bandPy = b => { const m = /^(\d+(?:\.\d+)?)\s*(?:(?:㎡|m²|m2)\s*대)?$/.exec(String(b || '').trim()); return m ? `${m[1]}㎡(${Math.round(+m[1] / 3.305785)}평)대` : String(b || ''); };
+  const bandPy = b => { const m = /^(\d+(?:\.\d+)?)\s*(?:(?:㎡|m²|m2)\s*대?)?$/.exec(String(b || '').trim()); return m ? `${m[1]}㎡(${Math.round(+m[1] / 3.305785)}평)대` : String(b || ''); };
   const djRef = d => ({ code: String(d.code || ''), dong: String(d.dong || ''), apt: String(d.apt || ''), band: String(d.band || ''), jibun: String(d.jibun || '') });
   /** 단지 상세 화면 주소(assets/assistant-tools.js danjiHref 와 같은 규칙 — 그 파일이 없을 때도 같은 모양) */
   const djHref = (d, band) => {
@@ -772,6 +772,19 @@
     }
     return out;
   }
+  /* 단지 한 곳의 이번 주 전세 갱신(종전보다 오른 최근 계약 1건) — '내 단지' 카드 보조 줄과 맞춤 제안이 같은 값을 씀.
+     12/28 독립 QA #908: 보조 줄을 제안(최대 3개)에서 가져와 4·5번째 단지의 갱신 근거가 빠지던 것 → 단지마다 자기 거래에서 계산 */
+  const okDep = v => Number.isFinite(v) && v >= 1000 && v <= 50000000;   // 만원 단위 1천만 원 ~ 5천억 원
+  function renCard(rt) {
+    const rb = r => +r[8] > 0 ? +r[9] || 0 : +r[4];
+    const ren = (rt || []).filter(r => okDep(+r[2]) && !(+r[3]) && r[5] === '갱신' && r[6] !== '' && r[6] != null && Number.isFinite(+r[6]) && rb(r) > 0 && okDep(rb(r)) && +r[2] / rb(r) <= 2)
+      .slice().sort((a, b) => String(b[1]).localeCompare(String(a[1])));
+    const up = ren.find(r => +r[2] > rb(r)); if (!up) return null;
+    const upP = Math.round((+up[2] / rb(up) - 1) * 1000) / 10, rrT = renRrTxt(up[7], upP), conv = +up[8] > 0, md = /(\d{4})-?(\d{2})-?(\d{2})/.exec(String(up[1] || ''));
+    const nOver = ren.filter(r => (+r[2] / rb(r) - 1) * 100 > RR_CAP + 0.05).length;
+    return { up, from: rb(up), to: +up[2], upP, rrT, conv, over: upP > RR_CAP,
+      m: [conv ? `종전 ${renPreTxt(up[4], up[8], up[9], up[10])}과 비교` : '종전 보증금과 비교', md ? `${+md[2]}월 ${+md[3]}일 계약` : '', rrT, ren.length > 1 ? `이번 주 갱신 ${ren.length}건 중 ${RR_CAP}% 넘은 계약 ${nOver}건` : '사례 1건'].filter(Boolean).join(' · ') };
+  }
   /* ---------- 내 단지 블록(대표 12/13 08:45 1차) — 기기 안에서만 계산(관심 단지를 서버에 보내지 않음) ----------
      list = 내 집·관심 단지 [{code, dong, apt, band, own}] (앞 5곳), briefs = {구 코드: 그날 공개 실거래 브리핑}, hist = 이 기기에 남긴 지난 7일 기록(없으면 {}), today
      → { card | null, hist } — 단지마다 이번 주(지난 7일 공개분) 매매·전월세 건수와 최근 값·변동, 없으면 '이번 주 새 거래 없음'. 숫자는 공개 실거래 그대로 */
@@ -800,7 +813,7 @@
       const parts = [];
       if (tr.length) { const t = tr[0]; parts.push(`매매 ${tr.length}건 · 최근 ${won(t[2])}(${ymd8(t[1])}${t[3] !== '' ? ` ${t[3]}층` : ''})${t[4] !== '' && t[5] > 0 ? ` · 최근 2년 최고 ${won(t[5])}보다 ${pct(t[4])}` : ''}`); }
       if (rt.length) { const r = rt[0]; parts.push(`전월세 ${rt.length}건 · 최근 ${r[3] ? `보증금 ${won(r[2])}·월 ${won(r[3])}` : `전세 ${won(r[2])}`}${!r[3] && r[5] === '갱신' && r[6] !== '' && r[6] != null && r[4] > 0 ? `(갱신 전 ${renPreTxt(r[4], r[8], r[9], r[10])})` : ''}`); }
-      lines.push(`${lab} · ${parts.join(' / ')}`); rows.push({ d: djRef(d), lab, parts, line: lines[lines.length - 1] });
+      lines.push(`${lab} · ${parts.join(' / ')}`); const rc = renCard(rt); rows.push(Object.assign({ d: djRef(d), lab, parts, line: lines[lines.length - 1] }, rc ? { ren: { from: rc.from, to: rc.to, m: rc.m } } : {}));
     });
     if (none.length) { lines.push(`${none.map(x => x.lab).join(', ')} — 이번 주 새 거래 없음`); rows.push({ none: none.map(x => x.lab), ds: none.map(x => x.d), t: '이번 주 새 거래 없음', line: lines[lines.length - 1] }); }
     if (wait.length) { lines.push(`${wait.map(x => x.lab).join(', ')} — 오늘 자료 확인 중`); rows.push({ none: wait.map(x => x.lab), ds: wait.map(x => x.d), t: '오늘 자료 확인 중', line: lines[lines.length - 1] }); }
@@ -834,14 +847,10 @@
       /* 위험 먼저: 전세 갱신 금액 오름 · 전세가율 높음 · 오늘 원고의 토지거래허가 소식 */
       /* 갱신 = 이 신고 건의 계약구분이 '갱신'이고 종전 월세 없음(r[5]·r[6], 12/24~) — 예전 기록(계약구분 모름)이나 종전이 반전세면 갱신 카드를 만들지 않음 */
       /* 비교 기준 = 종전 보증금(r[4]), 종전이 반전세면 서버가 환산한 종전 보증금(r[9]) — 12/24 엔진 후속 */
-      const rb = r => +r[8] > 0 ? +r[9] || 0 : +r[4];
-      const ren = jeon.filter(r => r[5] === '갱신' && r[6] !== '' && r[6] != null && Number.isFinite(+r[6]) && rb(r) > 0 && okWon(rb(r)) && +r[2] / rb(r) <= 2);
-      const up = ren.find(r => +r[2] > rb(r));
-      const upP = up ? Math.round((+up[2] / rb(up) - 1) * 1000) / 10 : 0, over = up && upP > RR_CAP, nOver = ren.filter(r => (+r[2] / rb(r) - 1) * 100 > RR_CAP + 0.05).length;
+      const R1 = renCard(rt), up = R1 && R1.up;
       /* 12/20 카드 모양(대표·ChatGPT): 단지명·작은 라벨·숫자(전→후, 증감은 화면 코드가 계산)·다음 행동 — 숫자는 이 공개 실거래 값 그대로 */
-      if (up) { const rrT = renRrTxt(up[7], upP), conv = +up[8] > 0;
-        out.push({ k: 'risk', d: nm, c: { apt: nm, lab: '전세 갱신', from: rb(up), to: +up[2],
-          m: jn(['갱신 계약(같은 집 재계약)', conv ? `종전 ${renPreTxt(up[4], up[8], up[9], up[10])}과 비교` : '종전 보증금과 비교', cd(up[1]), rrT, ren.length > 1 ? `이번 주 갱신 ${ren.length}건 중 ${RR_CAP}% 넘은 계약 ${nOver}건` : '사례 1건']), act: '최근 전세 시세 확인하기' },
+      if (up) { const rrT = R1.rrT, conv = R1.conv, over = R1.over;
+        out.push({ k: 'risk', d: nm, c: { apt: nm, lab: '전세 갱신', from: R1.from, to: R1.to, m: '갱신 계약(같은 집 재계약) · ' + R1.m, act: '최근 전세 시세 확인하기' },
         t: `${nm} 전세 갱신 계약이 ${conv ? `종전 ${renPreTxt(up[4], up[8], up[9], up[10])}` : won(+up[4])}에서 ${won(+up[2])}으로 올랐어요${up[7] === 1 || up[7] === 0 ? `(${rrT})` : over ? `(${rrT.replace('5% 넘게 올라', '5%를 넘어')})` : ''}. 계약 만기 전에 전세 시세를 확인해 보실래요?`, q: `${nm} 전세 시세 알려줘` }); }
       if (tr.length && jeon.length) { const r = +jeon[0][2] / +tr[0][2]; if (r >= 0.7 && r <= 1.2) out.push({ k: 'risk', d: nm, c: { apt: nm, lab: '전세가율', val: Math.round(r * 100) + '%', m: '최근 전세 1건 ÷ 최근 매매 1건 · 면적이 다를 수 있어 참고용이에요', act: '보증금 안전 점검하기' }, t: `${nm} 전세가가 최근 매매가의 약 ${Math.round(r * 100)}%예요. 전세 보증금이 안전한지 점검해 볼까요?`, q: `${nm} 전세가율 높으면 위험한가요? 보증금 안전 점검해줘` }); }
       if (toh && /^(11|41)/.test(String(d.code))) { toh = false; out.push({ k: 'risk', d: nm, c: { apt: nm, lab: '토지거래허가구역', m: '오늘 아침 소식과 관련 있는 지역이에요', act: '해당 여부 확인하기' }, t: `오늘 소식의 토지거래허가구역 연장이 ${nm}에 해당하는지 확인해 드릴까요?`, q: `${nm} 토지거래허가구역에 해당돼? 사고팔 때 조건은?` }); }

@@ -12,6 +12,7 @@ const omSrc = page.slice(page.indexOf('  var NEWS_TAG'), page.indexOf('  functio
 const fuSrc = grab('fuOne') + page.slice(page.indexOf('  var OMFOOT'), page.indexOf('  function fuHtml('));
 const OMB = (MY, F) => new Function('esc', 'ATL', 'SITE', 'A', 'MYDJ', 'FU', 'OMX', 'TODAY', 'dk', grab('mydjItems') + grab('djBand') + grab('djLink') + fuWonSrc + fuSrc + omSrc + '; return omBody;')(esc, TL, '/', A, MY, F, null, '2026-12-28', x => new Date(+x + 9 * 3600e3).toISOString().slice(0, 10));
 const CSS = (page.match(/<style>([\s\S]*?)<\/style>/g) || []).join('');
+const PAGE = 'http://127.0.0.1:8080/assistant/', CL = (e, hs, pg) => O.checkLinks(e, hs, pg === undefined ? PAGE : pg);
 const today = '2026-12-28', d8 = '20261228';
 /* 차단 1 반례: 같은 리센츠 84㎡·59㎡ 관심, 84㎡만 거래 2건 + 다른 동 같은 이름 + 예전 평형 글자 '84' */
 const L = [{ code: '11710', dong: '잠실동', apt: '리센츠', band: '84㎡대' }, { code: '11710', dong: '잠실동', apt: '리센츠', band: '59㎡대' }, { code: '11650', dong: '서초동', apt: '디팰리스', band: '114㎡대' },
@@ -31,7 +32,8 @@ const W2 = A.myWeek(L2, S2, {}, today), F2 = A.morningAsks({ list: L2, hist: W2.
 const H2 = R(W2.card, F2), aux2 = (H2.match(/data-from="\d+" data-to="\d+"/g) || []);
 check('반례 — 잠실동 12.9→13.5억 · 신천동 23→25억이 각자 카드에', aux2.join('|') === 'data-from="129000" data-to="135000"|data-from="230000" data-to="250000"', aux2);
 const exp2 = L2.map(d => O.expectLine(d, S2[d.code], null, today, true));
-check('관문 보조 줄 대조: 맞는 단지는 통과 · 다른 동 값이면 실패', !O.checkAux(exp2[1], [{ from: 230000, to: 250000, t: '전세 갱신 계약 23억 → 25억 · 2억 (8.7%)' }]).length && O.checkAux(exp2[1], [{ from: 129000, to: 135000, t: '전세 갱신 계약 12억 9,000만 → 13억 5,000만 · 6,000만 (4.7%)' }]).length > 0 && O.checkAux(exp2[1], [{ from: 230000, to: 250000, t: '전세 갱신 계약 12억 9,000만 → 13억 5,000만' }]).length > 0);
+{ const w = O.auxTexts(exp2[1])[0], o = O.auxTexts(exp2[0])[0], ax = x => [{ from: x.from, to: x.to, dir: 1, t: x.t }];
+  check('관문 보조 줄 대조: 맞는 단지는 통과 · 다른 동 값이면 실패 · 근거 글이 빠져도 실패', !O.checkAux(exp2[1], ax(w)).length && O.checkAux(exp2[1], ax(o)).length > 0 && O.checkAux(exp2[1], [{ from: 230000, to: 250000, dir: 1, t: o.t }]).length > 0 && O.checkAux(exp2[1], [{ from: 230000, to: 250000, dir: 1, t: '전세 갱신 계약 23억 → 25억 · 2억 (8.7%)' }]).length > 0); }
 /* ② 첫 줄: 자료 확인 중을 '거래 없음'으로 단정하지 않음 — 모두 확인 중 / 섞임 / 거래 없음 / 거래 있음 */
 const lead = (L, S) => { const w = A.myWeek(L, S, {}, today).card; return /<p class="omt-lead">([^<]*)<\/p>/.exec(OMB(w, [])({ t: '인사\n\n**제목**\n본문', at: Date.parse(today + 'T08:00:00+09:00'), om: 1 }) || '')[1]; };
 const dA = { code: '11710', dong: '잠실동', apt: '가', band: '84㎡대' }, dB = { code: '11650', dong: '서초동', apt: '나', band: '84㎡대' }, emp = { g: '11710', date: today, trades: [], rents: [] }, tr1 = { g: '11710', date: today, trades: [{ a: '가', b: '84㎡대', d: '잠실동', dt: '20261226', p: 300000, f: 9 }], rents: [] };
@@ -49,11 +51,21 @@ const BN = bandsOf([['59㎡대', 10], ['84㎡대', 20], ['114㎡대', 6]]);
 ['59', '59㎡', '59㎡대', '59㎡(18평)대', '84', '114', '114㎡(34평)대'].forEach(b => {
   const want = b.match(/^\d+/)[0] + '㎡대', d = { code: '41135', dong: '정자동', jibun: '9-9', apt: '푸른마을', band: b };
   const Wb = A.myWeek([d], { '41135': { g: '41135', date: today, trades: [], rents: [] } }, {}, today).card, hr = (R(Wb).match(/href="([^"]+)"/) || [])[1] || '', o = opens(hr.replace(/&amp;/g, '&'), BN);
-  check(`평형 '${b}' → 링크가 ${want}를 엶(없는 평형 안내 없음)`, o.band === want && !o.miss && O.checkLinks(O.groupLines([Object.assign(O.expectLine(d, { g: '41135', date: today, trades: [], rents: [] }, null, today, false), { d })])[0], [hr.replace(/&amp;/g, '&')]).length === 0, { hr, o });
+  check(`평형 '${b}' → 링크가 ${want}를 엶(없는 평형 안내 없음)`, o.band === want && !o.miss && CL(O.groupLines([Object.assign(O.expectLine(d, { g: '41135', date: today, trades: [], rents: [] }, null, today, false), { d })])[0], [hr.replace(/&amp;/g, '&')]).length === 0, { hr, o });
 });
 { const d = { code: '41135', dong: '정자동', jibun: '9-9', apt: '푸른마을', band: '59' }, e = O.groupLines([Object.assign(O.expectLine(d, null, null, today, false), { d })])[0];
   const hr = ((R(A.myWeek([d], {}, {}, today).card).match(/href="([^"]+)"/) || [])[1] || '').replace(/&amp;/g, '&');
-  check('자료 확인 중 묶음 줄도 링크 단지·평형(지번 포함) 일치', e.state === 'wait' && /오늘 자료 확인 중/.test(e.text) && O.checkLinks(e, [hr]).length === 0 && /9-9/.test(decodeURIComponent(hr)), { hr, e: e.text }); }
+  check('자료 확인 중 묶음 줄도 링크 단지·평형(지번 포함) 일치', e.state === 'wait' && /오늘 자료 확인 중/.test(e.text) && CL(e, [hr]).length === 0 && /9-9/.test(decodeURIComponent(hr)), { hr, e: e.text }); }
+/* 12/28 독립 QA #900 3차: 이름·가격·쿼리는 그대로, 도착 주소만 틀린 링크 — 실제 연 화면 주소 기준으로 대조 */
+{ const GH = 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assistant/';
+  const e = { d: { code: '11710', dong: '잠실동', apt: '리센츠', band: '84㎡대' } }, Q = '?d=' + encodeURIComponent('11710|잠실동||리센츠') + '&b=' + encodeURIComponent('84㎡대') + '&from=asst';
+  [['로컬', PAGE, '/mine/'], ['로컬 상대', PAGE, '../mine/'], ['Pages', GH, '/jangdaejang-calc/mine/'], ['Pages 상대', GH, '../mine/'], ['Pages 전체 주소', GH, 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/mine/'], ['Pages index.html 로 연 화면', GH + 'index.html', '/jangdaejang-calc/mine/']].forEach(([n, pg, base]) => check('정상 링크 통과 — ' + n, CL(e, [base + Q], pg).length === 0, CL(e, [base + Q], pg)));
+  [['외부 사이트', 'https://example.invalid/jangdaejang-calc/mine/'], ['다른 프로젝트', '/wrong-project/mine/'], ['상대 mine/(assistant/mine/ 로 감)', 'mine/'], ['프로젝트 빠짐', '/mine/'], ['프로토콜 생략 외부', '//example.invalid/jangdaejang-calc/mine/'], ['http 로 내려감', 'http://chrisjangdaejang-ux.github.io/jangdaejang-calc/mine/'], ['계정 끼움', 'https://a@chrisjangdaejang-ux.github.io/jangdaejang-calc/mine/'], ['mine/ 아래 다른 화면', '/jangdaejang-calc/mine/calendar/']].forEach(([n, base]) => check('오류 주입 — ' + n + ': 관문 실패', CL(e, [base + Q], GH).length > 0));
+  check('오류 주입 — d 가 두 번', CL(e, ['/jangdaejang-calc/mine/' + Q + '&d=x'], GH).length > 0);
+  check('기준 주소 없으면 통과시키지 않음', CL(e, ['/mine/' + Q], null).length > 0 && CL(e, ['/mine/' + Q], 'https://x.invalid/').length > 0);
+  const c = { combo: true, ds: [e.d, { code: '11710', dong: '잠실동', apt: '리센츠', band: '59㎡대' }] }, hs = ['/jangdaejang-calc/mine/' + Q, '/jangdaejang-calc/mine/' + Q.replace('&b=84', '&b=59')];
+  check('묶음 줄: 정상 통과·둘째만 외부면 실패', CL(c, hs, GH).length === 0 && CL(c, [hs[0], 'https://example.invalid' + hs[1]], GH).length === 1);
+  check("평형 '59㎡' 표시도 평 병기", O.bandPy('59㎡') === '59㎡(18평)대' && A.bandPy('59㎡') === '59㎡(18평)대'); }
 check('원고 출처 변수 OMSRC(표시 기록 pv 판단)를 출처 줄이 덮어쓰지 않음', !/OMSRC\s*=/.test(grab('omBody')) && (page.match(/OMSRC = ''/g) || []).length === 1);   // 12/28 관문 ⑦ c·g 에서 잡힌 이름 겹침
 (async () => {
   let pw = null; try { pw = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) {}
@@ -83,15 +95,32 @@ check('원고 출처 변수 OMSRC(표시 기록 pv 판단)를 출처 줄이 덮�
   v = await read(html.replace('>리센츠 59㎡(18평)대</a>', '>리센츠</a>'));
   check('오류 주입 — 묶음 줄 평형 빠짐: 관문 실패', !O.compareLine(exp[1], v[1].t).ok, v[1]);
   /* 차단 2 반례: 보이는 글자·data-line 은 그대로, 링크 대상만 틀림 → 링크 대조가 잡아야 함 */
-  check('정상: 링크 대상 대조 통과(거래 줄·묶음 줄)', !O.checkLinks(exp[0], v0[0].hrefs).length && !O.checkLinks(exp[1], v0[1].hrefs).length, v0.map(x => x.hrefs));
+  check('정상: 링크 대상 대조 통과(거래 줄·묶음 줄)', !CL(exp[0], v0[0].hrefs).length && !CL(exp[1], v0[1].hrefs).length, v0.map(x => x.hrefs));
   v = await read(html.replace(/(<a class="omdj-a" href=")[^"]*"/, '$1/mine/?d=99999&b=59"'));
-  check('오류 주입 — 거래 줄 링크 d=99999&b=59(글자 그대로): 관문 실패', O.compareLine(exp[0], v[0].t).ok && O.checkLinks(exp[0], v[0].hrefs).length > 0, O.checkLinks(exp[0], v[0].hrefs));
+  check('오류 주입 — 거래 줄 링크 d=99999&b=59(글자 그대로): 관문 실패', O.compareLine(exp[0], v[0].t).ok && CL(exp[0], v[0].hrefs).length > 0, CL(exp[0], v[0].hrefs));
   v = await read(html.replace(/(<a class="omdj-na" href="[^"]*?)59%E3%8E%A1%EB%8C%80/, '$184%E3%8E%A1%EB%8C%80'));
-  check('오류 주입 — 묶음 줄 리센츠 59㎡ 링크가 84㎡대를 엶: 관문 실패', O.checkLinks(exp[1], v[1].hrefs).some(f => /평형/.test(f)), O.checkLinks(exp[1], v[1].hrefs));
+  check('오류 주입 — 묶음 줄 리센츠 59㎡ 링크가 84㎡대를 엶: 관문 실패', CL(exp[1], v[1].hrefs).some(f => /평형/.test(f)), CL(exp[1], v[1].hrefs));
   { const hs = v0[1].hrefs.slice(); [hs[2], hs[3]] = [hs[3], hs[2]];
-    check('오류 주입 — 같은 이름 다른 동(정자동·창전동) 링크 서로 바뀜: 관문 실패', O.checkLinks(exp[1], hs).filter(f => /다른 단지/.test(f)).length === 2, O.checkLinks(exp[1], hs)); }
-  check('오류 주입 — 묶음 줄 링크 하나 빠짐: 링크 대조 실패', O.checkLinks(exp[1], v0[1].hrefs.slice(0, 3)).length > 0);
-  check('오류 주입 — 단지 정보가 아닌 주소: 관문 실패', O.checkLinks(exp[0], ['/map/?d=x']).length > 0);
+    check('오류 주입 — 같은 이름 다른 동(정자동·창전동) 링크 서로 바뀜: 관문 실패', CL(exp[1], hs).filter(f => /다른 단지/.test(f)).length === 2, CL(exp[1], hs)); }
+  check('오류 주입 — 묶음 줄 링크 하나 빠짐: 링크 대조 실패', CL(exp[1], v0[1].hrefs.slice(0, 3)).length > 0);
+  check('오류 주입 — 단지 정보가 아닌 주소: 관문 실패', CL(exp[0], ['/map/?d=x']).length > 0);
+  /* 12/28 독립 QA #908: 갱신 보조 줄 — 금액 두 개뿐 아니라 차액·비율·방향·갱신요구권·건수까지, 그리고 5곳 모두 */
+  { const mk = (n, o) => ({ a: '가상' + n + '단지', b: '84㎡대', d: '시험동', dt: '2026122' + (n % 7), dep: 100000 + n * 5000, mo: 0, ty: '갱신', pre: 100000, up: n * 5, ...o });
+    const run = async (L5, rents, mut) => { const S5 = { '11710': { g: '11710', date: today, trades: [], rents } }, w = A.myWeek(L5, S5, {}, today).card;
+      const x = O.groupLines(L5.map(d => Object.assign(O.expectLine(d, S5['11710'], null, today, false), { d }))), r = await read(CSS + '<div class="gb bot om"><div class="omdj"><ul>' + R(w) + '</ul></div></div>', mut);
+      return { x, r, f: x.map((e, i) => e.state === 'rows' ? O.checkAux(e, r[i].aux) : []) }; };
+    const D = n => ({ code: '11710', dong: '시험동', apt: '가상' + n + '단지', band: '84㎡대' }), one = [D(1)], base = mk(1, { pre: 129000, dep: 135000, up: 4.7, rr: 1 });
+    let q = await run(one, [base]); check('갱신 보조 줄 정상(차액 6,000만·4.7%·갱신요구권 사용)', !q.f[0].length && /6,000만 \(4\.7%\)/.test(q.r[0].aux[0].t) && /계약갱신요구권 사용/.test(q.r[0].aux[0].t), q);
+    q = await run(one, [base], () => { document.querySelector('.mdc-aux em').textContent = '9,000만 (9.9%)'; }); check('오류 주입 — 차액·비율만 9,000만(9.9%): 관문 실패', q.f[0].length > 0);
+    q = await run(one, [base], () => { document.querySelector('.mdc-aux em').textContent = '6,000만 (47%)'; }); check('오류 주입 — 비율만 47%: 관문 실패', q.f[0].length > 0);
+    q = await run(one, [base], () => { const e = document.querySelector('.mdc-aux small'); e.textContent = e.textContent.replace('계약갱신요구권 사용', '계약갱신요구권 미사용(합의 재계약)'); }); check('오류 주입 — 갱신요구권 미사용으로 바뀜: 관문 실패', q.f[0].length > 0);
+    q = await run(one, [base], () => { document.querySelector('.mdc-aux em').className = 'dn'; }); check('오류 주입 — 오름을 내림 표시로: 관문 실패', q.f[0].length > 0);
+    q = await run(one, [base], () => { document.querySelector('.mdc-aux').remove(); }); check('오류 주입 — 갱신 줄이 빠짐: 관문 실패', q.f[0].length > 0);
+    q = await run(one, [base], () => { document.querySelector('.mdc-aux small').style.display = 'none'; }); check('오류 주입 — 근거 글 숨김: 관문 실패', q.f[0].length > 0);
+    for (const [n, o] of [['미사용', { rr: 0 }], ['요구권 미기재 5% 안', { rr: undefined }], ['미기재 5% 초과', { rr: undefined, dep: 150000, up: 16.3 }], ['사용 신고인데 5% 초과', { rr: 1, dep: 150000, up: 16.3 }], ['종전 반전세 환산', { rr: 1, pre: 95900, prem: 40, pe: 106567, cr: 4.5, dep: 110000, up: 3.2 }]]) { q = await run(one, [Object.assign({}, base, o)]); check('정상 — ' + n, q.r[0].aux.length === 1 && !q.f[0].length, q); }
+    q = await run(one, [Object.assign({}, base, { dep: 120000, up: -7 })]); check('내린 갱신은 보조 줄 없음(기본 줄의 갱신 전 값으로 표시)·관문 통과', q.r[0].aux.length === 0 && !q.f[0].length, q);
+    q = await run(one, [base, Object.assign({}, base, { dt: '20261227', dep: 150000, up: 16.3, rr: 0 })]); check('갱신 2건: 최근 계약 + 건수 근거', !q.f[0].length && /이번 주 갱신 2건 중 5% 넘은 계약 1건/.test(q.r[0].aux[0].t), q);
+    q = await run([1, 2, 3, 4, 5].map(D), [1, 2, 3, 4, 5].map(n => mk(n))); check('5단지 모두 갱신 → 보조 줄 5개(제안 3개 제한과 무관)', q.r.length === 5 && q.r.every(x => x.aux.length === 1) && q.f.every(f => !f.length), q.r.map(x => x.aux)); }
   await br.close();
   console.log(`owner-gate-dom: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('시험 오류', e); process.exit(1); });

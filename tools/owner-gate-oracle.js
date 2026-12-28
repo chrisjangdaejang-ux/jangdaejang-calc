@@ -65,7 +65,7 @@ function gather(d, S, hist, today) {
   const H = hist || {};
   (H.tr || []).forEach(r => { if (inWeek(r[0], today)) tr.push({ dt: String(r[1]), p: +r[2], f: r[3], dr: r[4], m2: +r[5], src: 'hist', k: key(r[1], r[2], r[3], r[4], r[5]) }); });
   /* 갱신 전 금액은 '계약구분 갱신 + 종전 월세 없음'으로 확인된 계약만(12/24 — 기록 6·7번째 칸, 그날 자료 ty·up). 신규·미기재·종전 반전세·예전 기록은 쓰지 않음 */
-  (H.rt || []).forEach(r => { if (inWeek(r[0], today)) rt.push({ dt: String(r[1]), dep: +r[2], mo: +r[3], pre: +r[4], rn: r[5] === '갱신' && r[6] !== '' && r[6] != null && isFinite(+r[6]), prem: +r[8] || 0, pe: +r[9] || 0, cr: +r[10] || 0, src: 'hist', k: key(r[1], r[2], r[3], r[4]) }); });
+  (H.rt || []).forEach(r => { if (inWeek(r[0], today)) rt.push({ dt: String(r[1]), dep: +r[2], mo: +r[3], pre: +r[4], rn: r[5] === '갱신' && r[6] !== '' && r[6] != null && isFinite(+r[6]), prem: +r[8] || 0, pe: +r[9] || 0, cr: +r[10] || 0, rr: r[7] === 1 || r[7] === 0 ? r[7] : null, src: 'hist', k: key(r[1], r[2], r[3], r[4]) }); });
   if (S && validDate(S.date)) {
     (S.trades || []).filter(t => match(t, d)).forEach(t => {
       const p = num(t.p); if (!(p > 0)) return;
@@ -74,15 +74,15 @@ function gather(d, S, hist, today) {
     });
     (S.rents || []).filter(t => match(t, d)).forEach(t => {
       const dep = num(t.dep); if (!(dep > 0)) return;
-      const o = { dt: String(t.dt == null ? '' : t.dt), dep, mo: num(t.mo) || 0, pre: num(t.pre) || 0, rn: t.ty === '갱신' && t.up != null && t.up !== '' && isFinite(+t.up) && (!(num(t.prem) > 0) || num(t.pe) > 0), prem: num(t.prem) || 0, pe: num(t.pe) || 0, cr: +t.cr || 0, src: 'today' };
-      o.k = key(o.dt, o.dep, o.mo, o.pre); const i = rt.findIndex(x => x.k === o.k); if (i < 0) rt.push(o); else if (o.rn) Object.assign(rt[i], { rn: true, prem: o.prem, pe: o.pe, cr: o.cr });
+      const o = { dt: String(t.dt == null ? '' : t.dt), dep, mo: num(t.mo) || 0, pre: num(t.pre) || 0, rn: t.ty === '갱신' && t.up != null && t.up !== '' && isFinite(+t.up) && (!(num(t.prem) > 0) || num(t.pe) > 0), prem: num(t.prem) || 0, pe: num(t.pe) || 0, cr: +t.cr || 0, rr: t.rr === 1 || t.rr === 0 ? t.rr : null, src: 'today' };
+      o.k = key(o.dt, o.dep, o.mo, o.pre); const i = rt.findIndex(x => x.k === o.k); if (i < 0) rt.push(o); else if (o.rn) Object.assign(rt[i], { rn: true, prem: o.prem, pe: o.pe, cr: o.cr, rr: o.rr });
     });
   }
   return { tr, rt };
 }
 /** 한 줄의 기대값(구조 + 글자). S 가 null 이면 자료를 못 받은 것 */
 /** '114㎡대' → '114㎡(34평)대'(화면 assistant-core bandPy 와 따로 만든 같은 규칙) */
-function bandPy(b) { const m = /^(\d+(?:\.\d+)?)\s*(?:(?:㎡|m²|m2)\s*대)?$/.exec(String(b || '').trim()); return m ? m[1] + '㎡(' + Math.round(+m[1] * 121 / 400) + '평)대' : String(b || ''); }
+function bandPy(b) { const m = /^(\d+(?:\.\d+)?)\s*(?:(?:㎡|m²|m2)\s*대?)?$/.exec(String(b || '').trim()); return m ? m[1] + '㎡(' + Math.round(+m[1] * 121 / 400) + '평)대' : String(b || ''); }
 /** 12/28 화면: 거래 없는 단지(none)·자료 확인 중(wait)은 줄마다가 아니라 끝에 한 줄로 묶음 → 기대 줄도 같은 차례로(거래 있는 단지 → 새 거래 없음 묶음 → 확인 중 묶음) */
 function groupLines(es) {
   const rows = es.filter(e => e.state === 'rows'), out = rows.slice();
@@ -96,7 +96,7 @@ function groupLines(es) {
 function expectLine(d, S, hist, today, twin) {
   const label = d.apt + (twin && d.dong ? '(' + d.dong + ')' : '') + (d.band ? ' ' + bandPy(d.band) : '');   // 같은 이름이 다른 동·구에도 있으면 동 이름(화면과 같은 규칙)   // 12/28 화면과 같은 평 병기(독립 구현)
   const g = gather(d, S, hist, today), top = (a, f) => { const mx = a.reduce((m, x) => (String(x.dt) > m ? String(x.dt) : m), ''); return a.filter(x => String(x.dt) === mx).map(f); };
-  const e = { label, ren: g.rt.filter(r => r.rn && !r.mo).map(r => ({ pre: r.pre, dep: r.dep, pe: r.pe || 0 })), trades: g.tr.length, rents: g.rt.length, state: g.tr.length || g.rt.length ? 'rows' : S ? 'none' : 'wait', tradeTop: [], rentTop: [], parts: [] };
+  const e = { label, ren: g.rt.filter(r => r.rn && !r.mo).map(r => ({ pre: r.pre, dep: r.dep, prem: r.prem || 0, pe: r.pe || 0, cr: r.cr || 0, rr: r.rr, dt: r.dt })), trades: g.tr.length, rents: g.rt.length, state: g.tr.length || g.rt.length ? 'rows' : S ? 'none' : 'wait', tradeTop: [], rentTop: [], parts: [] };
   if (e.state === 'wait') { e.text = `${label} · 오늘 자료 확인 중`; return e; }
   if (e.state === 'none') { e.text = `${label} · 이번 주 새 거래 없음`; return e; }
   if (g.tr.length) {
@@ -133,31 +133,45 @@ function liRead(x) {
   const t = nm ? seen(nm).replace(/\s*›\s*$/, '') + (ns.length ? ' · ' + ns.filter(vis).map(seen).join(' / ') : '') : seen(x);
   const links = Array.from(x.querySelectorAll('a[href]')).filter(a => /(^|\/)mine\/\?/.test(a.getAttribute('href') || '') && vis(a)).length;
   const hrefs = Array.from(x.querySelectorAll('a[href]')).filter(a => /(^|\/)mine\/\?/.test(a.getAttribute('href') || '') && vis(a)).map(a => a.getAttribute('href') || '');
-  const aux = Array.from(x.querySelectorAll('.mdc-aux')).map(a => ({ from: +a.getAttribute('data-from'), to: +a.getAttribute('data-to'), t: vis(a) ? seen(a) : '' }));
+  const aux = Array.from(x.querySelectorAll('.mdc-aux')).map(a => ({ from: +a.getAttribute('data-from'), to: +a.getAttribute('data-to'), dir: (e => e ? (e.classList.contains('up') ? 1 : e.classList.contains('dn') ? -1 : 0) : null)(a.querySelector('em')), t: vis(a) ? seen(a) : '' }));
   return { t, dl: (x.getAttribute('data-line') || '').trim(), links, names: 1, hrefs, aux };
 }
-/** 카드 보조 줄(같은 단지 전세 갱신 계약 전→후)을 독립 계산기 자료로 확인: 그 단지 이번 주 갱신 계약(종전 보증금 또는 환산 종전 → 새 보증금)에 있어야 하고, 보이는 글자의 두 금액이 같아야 함 */
+/** 카드 보조 줄(그 단지 전세 갱신 계약)을 독립 계산기로: 이번 주 갱신 계약 중 종전보다 오른 가장 최근 계약(같은 날이 여럿이면 모두 후보)에서
+    금액 전→후·차액·비율·방향·계약일·갱신요구권 상태·건수까지 화면 글자 전체를 다시 만들어 똑같아야 통과(12/28 독립 QA: 두 금액만 보던 것). 오른 갱신이 있는데 줄이 없어도 실패 */
+function auxTexts(e) {
+  const base = r => r.prem > 0 ? r.pe : r.pre, okv = v => v >= 1000 && v <= 5e7;
+  const R = (e.ren || []).filter(r => okv(r.dep) && okv(base(r)) && r.dep <= base(r) * 2), up = R.filter(r => r.dep > base(r)); if (!up.length) return [];
+  const last = up.reduce((m, r) => String(r.dt) > m ? String(r.dt) : m, ''), sw = v => fmtWon(v).replace(/ 원$/, ''), p1 = x => String(Math.round(x * 10) / 10);
+  const n5 = R.filter(r => (r.dep / base(r) - 1) * 100 > 5.05).length, tail = R.length > 1 ? `이번 주 갱신 ${R.length}건 중 5% 넘은 계약 ${n5}건` : '사례 1건';
+  return up.filter(r => String(r.dt) === last).map(r => { const f = base(r), pc = (r.dep - f) / f * 100, over = Math.round(pc * 10) / 10 > 5.05, d = md8(r.dt).split('/');
+    const rr = r.rr === 1 ? (over ? '계약갱신요구권 사용 신고인데 5%를 넘어 신고 내용 확인이 필요해요' : '계약갱신요구권 사용') : r.rr === 0 ? '계약갱신요구권 미사용(합의 재계약)' : over ? '5% 넘게 올라 계약갱신요구권을 쓰지 않은 재계약으로 보여요' : '갱신요구권 상한(5%) 안';
+    return { from: f, to: r.dep, t: `전세 갱신 계약 ${sw(f)} → ${sw(r.dep)} · ${sw(r.dep - f)} (${p1(pc)}%)` + [r.prem > 0 ? `종전 ${fmtWon(r.pre)}·월 ${fmtWon(r.prem)}(전환율 ${r.cr}%로 환산 ${fmtWon(r.pe)})과 비교` : '종전 보증금과 비교', d.length === 2 ? `${d[0]}월 ${d[1]}일 계약` : '', rr, tail].filter(Boolean).join(' · ') }; });
+}
 function checkAux(e, aux) {
-  const fails = [];
-  (aux || []).forEach(a => {
-    const hit = (e.ren || []).some(r => r.dep === a.to && (r.pre === a.from || (r.pe > 0 && r.pe === a.from)));
-    if (!hit) fails.push(`보조 줄 갱신 ${a.from}→${a.to}만 원이 이 단지 이번 주 갱신 계약에 없음`);
-    const W = String(a.t || '').match(/(?:\d+억)?\s*(?:[\d,]+만)?(?=\s*(?:→|·|$))/g) || [], v = W.map(x => x.trim()).filter(Boolean).map(x => parseWon(x + ' 원'));
-    if (!(v[0] === a.from && v[1] === a.to)) fails.push(`보조 줄 보이는 금액(${String(a.t).slice(0, 50)})이 자료(${a.from}→${a.to})와 다름`);
+  const want = auxTexts(e), got = aux || [], fails = [], nz = x => String(x || '').replace(/\s+/g, '');
+  if (got.length !== (want.length ? 1 : 0)) fails.push(`갱신 보조 줄 ${got.length}개 / 기대 ${want.length ? 1 : 0}개`);
+  got.forEach(a => {
+    const hit = want.filter(w => w.from === a.from && w.to === a.to);
+    if (!hit.length) { fails.push(`보조 줄 갱신 ${a.from}→${a.to}만 원이 이 단지 이번 주 최근 갱신 계약에 없음`); return; }
+    if (a.dir !== 1) fails.push('보조 줄 오름·내림 표시가 자료와 다름');
+    if (!hit.some(w => nz(w.t) === nz(a.t))) fails.push(`보조 줄 글자(${String(a.t).slice(0, 90)})가 자료와 다름 — 기대 ${hit[0].t.slice(0, 90)}`);
   });
   return fails;
 }
 /** 12/28 독립 QA #900 차단 2: 링크 수가 아니라 링크가 가리키는 단지(d)·평형(b)까지 대조(화면 코드와 따로 만든 규칙).
     단지 정보 화면(mine/)의 평형 열쇠는 '59㎡대' 모양 — 예전 글자 '59'·'59㎡(18평)대'도 같은 열쇠로 */
 function bandKey(b) { const m = /^(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2)?\s*(?:\(\s*\d+\s*평\s*\))?\s*대?$/.exec(String(b == null ? '' : b).trim()); return m ? m[1] + '㎡대' : String(b == null ? '' : b).trim(); }
-function hrefOf(h) { try { const u = new URL(String(h || ''), 'https://x.invalid/'); if (!/(^|\/)mine\/$/.test(u.pathname)) return null; return { d: u.searchParams.get('d') || '', b: u.searchParams.get('b') || '' }; } catch (e) { return null; } }
+/** 링크가 실제로 여는 주소를 '시험이 연 화면 주소(page)' 기준으로 풀어, 같은 사이트의 단지 정보(mine/)일 때만 인정(12/28 독립 QA: 외부 사이트·다른 프로젝트·assistant/mine/ 이 통과하던 것).
+    page 는 관문이 직접 연 …/assistant/ 주소 — 검사 대상 링크에서 기준을 뽑지 않음. page 가 없거나 이상하면 모두 틀림으로 봄 */
+function mineOf(page) { try { const p = new URL(String(page || '')); if (!/^https?:$/.test(p.protocol) || !/\/assistant\/(index\.html)?$/.test(p.pathname)) return null; return new URL('../mine/', p); } catch (e) { return null; } }
+function hrefOf(h, page) { try { const m = mineOf(page); if (!m || !String(h || '').trim()) return null; const u = new URL(String(h), page); if (u.origin !== m.origin || u.username || u.password || u.pathname !== m.pathname || u.searchParams.getAll('d').length !== 1 || u.searchParams.getAll('b').length > 1) return null; return { d: u.searchParams.get('d') || '', b: u.searchParams.get('b') || '' }; } catch (e) { return null; } }
 function expectHref(d) { return d ? { d: [String(d.code || ''), d.dong || '', d.jibun || '', d.apt || ''].join('|'), b: d.band ? bandKey(d.band) : '' } : null; }
-/** e = 기대 줄(groupLines 결과), hrefs = 화면 줄의 보이는 단지 정보 링크(차례대로) → 실패 글자 목록 */
-function checkLinks(e, hrefs) {
-  const want = e.combo ? (e.ds || []).map(expectHref) : [expectHref(e.d)], got = (hrefs || []).map(hrefOf), fails = [];
+/** e = 기대 줄(groupLines 결과), hrefs = 화면 줄의 보이는 단지 정보 링크(차례대로), page = 관문이 연 화면 주소 → 실패 글자 목록 */
+function checkLinks(e, hrefs, page) {
+  const want = e.combo ? (e.ds || []).map(expectHref) : [expectHref(e.d)], got = (hrefs || []).map(h => hrefOf(h, page)), fails = [];
   if (got.length !== want.length) fails.push(`단지 정보 링크 ${got.length}개 / 기대 ${want.length}개`);
   want.forEach((w, i) => { const g = got[i];
-    if (!w) return; if (!g) { fails.push(`${i + 1}번째 단지 링크 없음·주소 모양 틀림`); return; }
+    if (!w) return; if (!g) { fails.push(`${i + 1}번째 단지 링크 없음·우리 단지 정보 주소가 아님`); return; }
     if (g.d !== w.d) fails.push(`${i + 1}번째 단지 링크가 다른 단지(${g.d.split('|').pop() || g.d}) — 기대 ${w.d.split('|').pop()}`);
     else if (g.b !== w.b) fails.push(`${i + 1}번째 단지 링크 평형 '${g.b}' — 기대 '${w.b}'`); });
   return fails;
@@ -232,4 +246,4 @@ function dataIssues(S) {
   (S.trades || []).forEach(t => { if (t.dr != null && t.m2 > 0 && t.p > 0) { const c = changePct(t.p, t.m2); if (Math.abs(c - t.dr) > 0.06 || (t.dr !== 0 && (t.dr > 0) !== (t.p > t.m2))) out.push(`${S.g} ${t.a}: 최고가 대비 ${t.dr}% ≠ 계산 ${c}%`); } });
   return out;
 }
-module.exports = { checkAux, bandKey, hrefOf, expectHref, checkLinks, liRead, bandPy, groupLines, fmtWon, fmtPct, parseWon, listOf, gather, expectLine, parseLine, compareLine, dataIssues, inWeek, md8 };
+module.exports = { checkAux, auxTexts, bandKey, hrefOf, expectHref, checkLinks, liRead, bandPy, groupLines, fmtWon, fmtPct, parseWon, listOf, gather, expectLine, parseLine, compareLine, dataIssues, inWeek, md8 };

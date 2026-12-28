@@ -1274,7 +1274,7 @@ html body.gchat-on .jtab{display:flex!important}
       var wt = dj.rows.some(function (r) { return r.none && /확인 중/.test(r.t); }), nn = dj.rows.some(function (r) { return r.none && !/확인 중/.test(r.t); });
       /* 12/28 독립 QA: 자료를 못 받은 단지(확인 중)를 '거래 없음'으로 단정하지 않음 */
       out += '<p class="omt-lead">' + (has ? '관심 단지에 새 거래 소식이 있어요' + (wt ? ' · 일부 단지는 오늘 자료를 확인하고 있어요' : '') : nn ? '관심 단지에 이번 주 새 거래 소식은 없어요' + (wt ? ' · 일부 단지는 오늘 자료를 확인하고 있어요' : '') : '관심 단지의 오늘 자료를 확인하고 있어요') + '</p>';
-      out += '<div class="omdj"><b class="omdj-h">내 단지 시세 변화</b><ul>' + mydjItems(dj, FU) + '</ul><small class="omdj-at">' + esc(dj.at || '') + ' · 이 기기에서 계산(서버로 보내지 않음)</small></div>';
+      out += '<div class="omdj"><b class="omdj-h">내 단지 시세 변화</b><ul>' + mydjItems(dj) + '</ul><small class="omdj-at">' + esc(dj.at || '') + ' · 이 기기에서 계산(서버로 보내지 않음)</small></div>';
     }
     if (P.pre.length) out += '<div class="omt-pre">' + P.pre.map(H).join('\n\n') + '</div>';
     if (P.news.length) out += '<div class="omn"><b class="omn-h">오늘의 주요 부동산 뉴스</b>' + P.news.map(function (n, k) {
@@ -1292,7 +1292,7 @@ html body.gchat-on .jtab{display:flex!important}
      숫자는 제안(morningAsks)이 공개 실거래에서 가져온 값 그대로. 모양은 fu-* 클래스로만(디자인 시안이 오면 CSS 만 바꾸면 되게) */
   /** 내 단지 목록 줄(원고 안 블록·소식 카드 공용): 거래 있는 단지 = 이름 링크 + 숫자 줄, 거래 없는 단지 묶음 = 이름마다 링크(평형 포함).
       보내기 전 관문은 화면 글자(이름·숫자 칸)를 그대로 다시 이어 붙여 대조함 — data-line 은 보조(어긋나면 관문이 실패로 봄) */
-  function mydjItems(M, F) {
+  function mydjItems(M) {
     if (!(Array.isArray(M.rows) && M.rows.length)) return (M.list || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
     /* 숫자 칸: 글자는 계산된 줄 그대로(관문이 다시 이어 붙여 대조) — 가격만 크게, 비교 기준은 글자로, 오름·내림 화살표는 CSS(글자에 섞지 않음) */
     var part = function (p) {
@@ -1303,12 +1303,11 @@ html body.gchat-on .jtab{display:flex!important}
       if (m) return '<span class="omdj-n mdc-p"><span class="mdc-k">' + esc(m[1] + m[2]) + '</span><b class="mdc-v">' + esc(m[3]) + '</b>' + (m[4] ? '<span class="mdc-s">' + esc(m[4]) + '</span>' : '') + '</span>';
       return '<span class="omdj-n">' + esc(p) + '</span>';
     };
-    /* 같은 단지의 전세 갱신 제안(morningAsks)은 카드 안 작은 보조 줄로(따로 카드 만들지 않음 — fuHtml 이 같은 단지 제안은 뺌) */
-    var aux = function (d) {
-      var x = (F || []).filter(function (y) { return y && y.c && y.c.lab === '전세 갱신' && y.c.dj && y.c.dj.apt === d.apt && y.c.dj.code === d.code && (y.c.dj.dong || '') === (d.dong || '') && (y.c.dj.jibun || '') === (d.jibun || '') && (y.c.dj.band || '') === (d.band || ''); })[0];   // 12/28 독립 QA: 같은 구·같은 이름 다른 동 섞임 방지 — 단지 전체 식별(구·동·지번·이름·평형)
-      if (!x || !(x.c.from > 0 && x.c.to > 0)) return '';
-      var dv = x.c.to - x.c.from, pc = Math.abs(dv / x.c.from * 100).toFixed(1).replace(/\.0$/, '');
-      return '<span class="mdc-aux" data-from="' + (+x.c.from) + '" data-to="' + (+x.c.to) + '">전세 갱신 계약 ' + esc(fuWon(x.c.from)) + ' → ' + esc(fuWon(x.c.to)) + ' · <em class="' + (dv > 0 ? 'up' : dv < 0 ? 'dn' : '') + '">' + (dv ? esc(fuWon(Math.abs(dv))) + ' (' + pc + '%)' : '변동 없음') + '</em>' + (x.c.m ? '<small>' + esc(String(x.c.m).replace(/^갱신 계약\(같은 집 재계약\) · /, '')) + '</small>' : '') + '</span>';
+    /* 이번 주 전세 갱신은 카드 안 작은 보조 줄로 — 단지마다 자기 거래에서 계산한 값(myWeek rows.ren), 맞춤 제안 개수(최대 3)와 상관없이 모든 단지에(12/28 독립 QA) */
+    var aux = function (x) {
+      if (!x || !(x.from > 0 && x.to > 0)) return '';
+      var dv = x.to - x.from, pc = Math.abs(dv / x.from * 100).toFixed(1).replace(/\.0$/, '');
+      return '<span class="mdc-aux" data-from="' + (+x.from) + '" data-to="' + (+x.to) + '">전세 갱신 계약 ' + esc(fuWon(x.from)) + ' → ' + esc(fuWon(x.to)) + ' · <em class="' + (dv > 0 ? 'up' : dv < 0 ? 'dn' : '') + '">' + (dv ? esc(fuWon(Math.abs(dv))) + ' (' + pc + '%)' : '변동 없음') + '</em>' + (x.m ? '<small>' + esc(x.m) + '</small>' : '') + '</span>';
     };
     var none = M.rows.filter(function (r) { return r.none; }), has = M.rows.some(function (r) { return !r.none; });
     return M.rows.map(function (r) {
@@ -1319,7 +1318,7 @@ html body.gchat-on .jtab{display:flex!important}
       }
       var d = r.d || {}, hr = djLink(d, d.band), lab = String(r.lab || ''), bd = d.band && A.bandPy ? A.bandPy(d.band) : '', nm = bd && lab.slice(-bd.length - 1) === ' ' + bd ? lab.slice(0, -bd.length - 1) : lab;
       var head = '<b class="mdc-n">' + esc(nm) + '</b>' + (nm !== lab ? ' <span class="mdc-b">' + esc(bd) + '</span>' : '');
-      return '<li class="mdc" data-line="' + esc(r.line || '') + '">' + (hr ? '<a class="omdj-a" href="' + esc(hr) + '">' + head + ' <span class="mdc-ar" aria-hidden="true">›</span></a>' : '<b>' + head + '</b>') + (r.parts || []).map(part).join('') + aux(d) + '</li>';
+      return '<li class="mdc" data-line="' + esc(r.line || '') + '">' + (hr ? '<a class="omdj-a" href="' + esc(hr) + '">' + head + ' <span class="mdc-ar" aria-hidden="true">›</span></a>' : '<b>' + head + '</b>') + (r.parts || []).map(part).join('') + aux(r.ren) + '</li>';
     }).join('');
   }
   /** 단지 정보 화면 주소(assistant-tools danjiHref — 지도·검색과 같은 주소) */
