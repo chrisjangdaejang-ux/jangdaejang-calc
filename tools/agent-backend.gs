@@ -16839,6 +16839,7 @@ const SH_RPT = '고객제보', RPTH = ['접수번호', '시각', '기기', '유�
 const RPT_CAT = { wrong: '잘못된 정보', broken: '작동 안 함', ux: '사용 불편', feature: '기능 제안' };
 const RPT_ST = { new: 1, issued: 1, working: 1, fixed: 1, correct: 1, hold: 1, dup: 1 };   // 수정함·정보 맞음(설명 회신)·판단 보류·같은 제보
 const RPT_DEV_DAY = 5, RPT_DAY = 300, RPT_MIN = 30, RPT_IMG_MAX = 400000, RPT_KEEP_DAYS = 90;
+const RPT_IMG_N = 10, RPT_IMG_TOTAL = 3200000;   // 12/28 대표 승인: 캡처 10장까지 장마다 따로 저장 — 장당 400KB(base64 글자), 모두 합쳐 3.2MB 아래
 const RPT_ACTIONS = { rptAdd: 1, rptGet: 1, rptList: 1, rptSet: 1, rptReplyTargets: 1, rptReplyDone: 1, rptState: 1 };
 function rptSheet() { return uSheet(SH_RPT, RPTH); }
 function rptRows(sh) { const n = sh.getLastRow(); return n < 2 ? [] : sh.getRange(2, 1, n - 1, RPTH.length).getValues(); }
@@ -16867,9 +16868,11 @@ function rptPlan(b, rows, now, counts) {
   if (!b || typeof b !== 'object') return { err: 'bad' };
   const dev = String(b.dev || ''); if (!/^[a-f0-9]{32}$/.test(dev)) return { err: 'dev' };
   const cat = RPT_CAT[b.cat] ? String(b.cat) : ''; if (!cat) return { err: 'cat' };
-  const t = rptMask(b.t); if (t.replace(/\s/g, '').length < 2 && !b.img) return { err: 'empty' };
-  const img = b.img ? String(b.img) : '';
-  if (img && (img.length > RPT_IMG_MAX || !/^[A-Za-z0-9+/=]+$/.test(img))) return { err: 'img' };
+  /* 캡처: 예전 한 장(img) 또는 여러 장(imgs, 10장까지) — 모두 같은 검사(장당 크기·글자 모양), 합계 상한 */
+  const imgs = (Array.isArray(b.imgs) ? b.imgs : b.img ? [b.img] : []).map(x => String(x || ''));
+  const t = rptMask(b.t); if (t.replace(/\s/g, '').length < 2 && !imgs.length) return { err: 'empty' };
+  if (imgs.length > RPT_IMG_N || imgs.some(x => !x || x.length > RPT_IMG_MAX || !/^[A-Za-z0-9+/=]+$/.test(x)) || imgs.reduce((a, x) => a + x.length, 0) > RPT_IMG_TOTAL) return { err: 'img' };
+  const img = imgs[0] || '';
   const pid = /^[a-f0-9]{32}$/.test(String(b.pid || '')) ? String(b.pid) : '';
   const dk = rptHash(dev + '|' + cat + '|' + t).slice(0, 24);
   const day0 = now - 864e5;
@@ -16878,7 +16881,7 @@ function rptPlan(b, rows, now, counts) {
   if ((counts.dev || 0) >= RPT_DEV_DAY) return { err: 'dev_day' };
   if ((counts.all || 0) >= RPT_DAY) return { err: 'day' };
   const ctx = rptCtx(b.ctx, Number(b.ctx && b.ctx.qc) === 1 ? rptMask : null);
-  return { dev, cat, t, img, pid, dk, ctx };
+  return { dev, cat, t, img, imgs, pid, dk, ctx };
 }
 function rptNewId() { return 'r' + Utilities.getUuid().replace(/-/g, '').slice(0, 14); }
 function rptAdd(b) {
@@ -16891,17 +16894,19 @@ function rptAdd(b) {
     const sh = rptSheet(), rows = rptRows(sh);
     const p = rptPlan(b, rows, now.getTime(), { all: cnt.n, dev: (cnt.dev || {})[String(b.dev || '').slice(0, 12)] || 0 });
     if (p.dup) return { ok: true, id: p.dup, dup: 1 };
-    if (p.err) return { ok: false, err: p.err === 'dev_day' || p.err === 'day' ? '오늘은 더 보낼 수 없어요. 내일 다시 보내 주세요.' : p.err === 'img' ? '캡처가 너무 커요. 다른 사진으로 골라 주세요.' : '내용을 조금 더 적어 주세요.', code: p.err };
+    if (p.err) return { ok: false, err: p.err === 'dev_day' || p.err === 'day' ? '오늘은 더 보낼 수 없어요. 내일 다시 보내 주세요.' : p.err === 'img' ? '캡처가 너무 크거나 너무 많아요(10장까지). 사진 수를 줄여 다시 보내 주세요.' : '내용을 조금 더 적어 주세요.', code: p.err };
     const id = rptNewId(), rk = Utilities.getUuid().replace(/-/g, '');
     let shot = '';
-    if (p.img) { try { shot = rptSaveShot(P, id, p.img); } catch (e) { shot = 'fail'; } }
+    /* 장마다 따로 저장(비공개 폴더, 공유 안 함) — 칸에는 파일 번호를 쉼표로(관리: 시트 '캡처' 칸의 번호마다 Drive 에서 열기 · rptShots 로 장별 주소) */
+    const ims = p.imgs && p.imgs.length ? p.imgs : p.img ? [p.img] : [];
+    if (ims.length) shot = ims.map((x, k) => { try { return rptSaveShot(P, ims.length > 1 ? id + '-' + (k + 1) : id, x); } catch (e) { return 'fail'; } }).map(f => f === 'fail' ? f : 'https://drive.google.com/file/d/' + f + '/view').join('\n');   // 칸에 장마다 한 줄 주소(대표 계정만 열림 — 폴더 공유 안 함)
     const c = p.ctx;
     sh.appendRow([id, now, p.dev.slice(0, 12), p.cat, cellSafe(p.t), cellSafe(c.p), c.q ? cellSafe(c.q) : '', c.v, c.src, shot, 'new', '', '', '', '', '', rptHash(rk).slice(0, 32), p.pid, p.dk, c.w || '']);
     cnt.n = (cnt.n || 0) + 1; cnt.dev = cnt.dev || {}; const dk12 = p.dev.slice(0, 12); cnt.dev[dk12] = (cnt.dev[dk12] || 0) + 1;
     if (Object.keys(cnt.dev).length > 400) cnt.dev = {};   // 속성 크기 보호(하루 기기 수가 아주 많으면 기기별 한도만 초기화)
     P.setProperty('RPT_DAY', JSON.stringify(cnt));
     try { rptPrune(P, sh, now); } catch (e) {}
-    return { ok: true, id, rk };
+    return { ok: true, id, rk, shots: shot ? shot.split('\n').filter(x => x && x !== 'fail').length : 0 };
   });
 }
 /** 캡처: 비공개 폴더(공유 설정 안 함) */
@@ -16916,7 +16921,7 @@ function rptPrune(P, sh, now) {
   const day = Utilities.formatDate(now, 'Asia/Seoul', 'yyyyMMdd'); if (P.getProperty('RPT_PRUNE') === day) return 0;
   P.setProperty('RPT_PRUNE', day);
   const rows = rptRows(sh), from = now.getTime() - RPT_KEEP_DAYS * 864e5; let n = 0;
-  while (n < rows.length && rows[n][1] instanceof Date && rows[n][1].getTime() < from) { const s = String(rows[n][9] || ''); if (s && s !== 'fail') { try { DriveApp.getFileById(s).setTrashed(true); } catch (e) {} } n++; }
+  while (n < rows.length && rows[n][1] instanceof Date && rows[n][1].getTime() < from) { String(rows[n][9] || '').split(/[\n,]/).forEach(s => { s = s.trim(); const m = /\/d\/([-\w]{10,})/.exec(s); s = m ? m[1] : s; if (s && s !== 'fail') { try { DriveApp.getFileById(s).setTrashed(true); } catch (e) {} } }); n++; }   // 여러 장(장마다 한 줄 주소)·예전 한 장(파일 번호) 모두 지움
   if (n) sh.deleteRows(2, n);
   return n;
 }

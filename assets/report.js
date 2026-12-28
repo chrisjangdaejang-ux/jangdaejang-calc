@@ -124,27 +124,29 @@
     });
   }
 
-  /* ---------- 캡처 여러 장(12/27 실사용 '1장만 돼요') — 서버는 지금처럼 사진 한 칸(400KB)만 받으므로, 이 기기에서 고른 사진들을 옆으로 이어 붙인 한 장으로 줄여 보내요.
-     최대 5장. 한 장이면 예전과 똑같이 */
-  var SHOT_MAX = 5;
+  /* ---------- 캡처 여러 장(12/28 대표 승인 — 10장까지, 장마다 따로 저장): 고를 때 장마다 이 기기에서 줄이고(긴 변 1280px·400KB 아래),
+     보낼 때 모두 합쳐 3.1MB 를 넘으면 큰 장부터 더 줄여요(서버 상한: 장당 400KB·합계 3.2MB). 서버에는 사진 칸(imgs)으로 장마다 */
+  var SHOT_MAX = 10, SHOT_TOTAL = 3100000;
   function loadImg(b64) { return new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { res(null); }; im.src = 'data:image/jpeg;base64,' + b64; }); }
-  function combine(list) {
-    list = (list || []).filter(Boolean).slice(0, SHOT_MAX);
-    if (list.length <= 1) return Promise.resolve(list[0] || '');
-    return Promise.all(list.map(loadImg)).then(function (ims) {
-      ims = ims.filter(Boolean); if (!ims.length) return '';
-      var H = 1400, q = 0.7, out = '';
-      for (var i = 0; i < 7; i++) {
-        var gap = 12, W = ims.reduce(function (a, im) { return a + Math.round(im.width * H / im.height) + gap; }, -gap);
-        if (W > 4800) { H = Math.floor(H * 4800 / W); continue; }
-        var c = document.createElement('canvas'); c.width = W; c.height = H; var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
-        var x = 0; ims.forEach(function (im) { var w = Math.round(im.width * H / im.height); g.drawImage(im, x, 0, w, H); x += w + gap; });
-        out = c.toDataURL('image/jpeg', q).split(',')[1] || '';
-        if (out.length <= 390000) return out;
-        if (q > 0.5) q -= 0.1; else H = Math.round(H * 0.82);
+  function reshrink(b64, lim) {
+    if (b64.length <= lim) return Promise.resolve(b64);
+    return loadImg(b64).then(function (im) {
+      if (!im) return '';
+      var m = Math.max(im.width, im.height), q = 0.66, out = b64;
+      for (var i = 0; i < 6 && out.length > lim; i++) {
+        m = Math.round(m * 0.82); var s0 = Math.min(1, m / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(im.width * s0)); c.height = Math.max(1, Math.round(im.height * s0)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        out = c.toDataURL('image/jpeg', q).split(',')[1] || ''; if (q > 0.5) q -= 0.06;
       }
-      return out.length <= 390000 ? out : '';
+      return out.length <= lim ? out : '';
     });
+  }
+  /** 보낼 사진 목록: 합계가 넘치면 장당 몫(합계 ÷ 장 수)보다 큰 장만 줄임 → 배열 | null(못 줄임) */
+  function prepare(list) {
+    list = (list || []).filter(Boolean).slice(0, SHOT_MAX);
+    var sum = list.reduce(function (a, x) { return a + x.length; }, 0); if (sum <= SHOT_TOTAL) return Promise.resolve(list);
+    var per = Math.floor(SHOT_TOTAL / list.length);
+    return Promise.all(list.map(function (x) { return reshrink(x, per); })).then(function (a) { return a.every(Boolean) ? a : null; });
   }
   /* ---------- 키보드가 떠도 [보내기]가 보이게(visualViewport) · 쓰던 글 지키기 ---------- */
   var VV = null;
@@ -170,7 +172,7 @@
     if (ta) ta.addEventListener('input', function () { draftPut(opt, ta.value); });
     function draw() {
       pv.innerHTML = imgs.map(function (b, i) { return '<span class="th"><img alt="첨부할 캡처 ' + (i + 1) + '" src="data:image/jpeg;base64,' + b + '"><button type="button" class="rm" data-i="' + i + '" aria-label="캡처 ' + (i + 1) + ' 빼기">빼기</button></span>'; }).join('');
-      var lb = el.querySelector('.shot .pick b'); if (lb) lb.textContent = imgs.length ? '📷 캡처 더 넣기 (' + imgs.length + '/' + SHOT_MAX + ')' : '📷 화면 캡처 첨부 (선택 · 5장까지)';
+      var lb = el.querySelector('.shot .pick b'); if (lb) lb.textContent = imgs.length ? '📷 캡처 더 넣기 (' + imgs.length + '/' + SHOT_MAX + ')' : '📷 화면 캡처 첨부 (선택 · 10장까지)';
       var lab = el.querySelector('.shot .pick'); if (lab) lab.hidden = imgs.length >= SHOT_MAX;
     }
     pv.addEventListener('click', function (e) { var b = e.target.closest('.rm'); if (!b) return; imgs.splice(+b.getAttribute('data-i'), 1); draw(); });
@@ -188,10 +190,11 @@
     go.addEventListener('click', function () {
       if (sending) return;
       var B = body(imgs.length); if (!B) return;
-      sending = true; go.disabled = true; msg.className = 'msg'; msg.textContent = imgs.length > 1 ? '캡처 ' + imgs.length + '장을 한 장으로 모아 보내는 중이에요…' : '보내는 중이에요…';
-      combine(imgs).then(function (img) {
-        if (imgs.length && !img) return { ok: false, err: '캡처를 줄이지 못했어요. 사진 수를 줄여 다시 보내 주세요.' };
-        if (img) B.img = img; else delete B.img;
+      sending = true; go.disabled = true; msg.className = 'msg'; msg.textContent = imgs.length > 1 ? '캡처 ' + imgs.length + '장과 함께 보내는 중이에요…' : '보내는 중이에요…';
+      prepare(imgs).then(function (L) {
+        if (imgs.length && !L) return { ok: false, err: '캡처를 줄이지 못했어요. 사진 수를 줄여 다시 보내 주세요.' };
+        delete B.img; delete B.imgs;
+        if (L && L.length === 1) B.img = L[0]; else if (L && L.length > 1) B.imgs = L;   // 한 장은 예전 칸 그대로(서버 예전 판과도 맞음), 여러 장은 장마다
         LASTBODY = B;
         return post(B);
       }).then(function (r) {
@@ -322,7 +325,7 @@
       '<div role="radiogroup" aria-label="어떤 내용인가요">' + CAT.map(function (c) { return '<label class="c"><input type="radio" name="jrp-cat" value="' + c[0] + '"' + (c[0] === cat0 ? ' checked' : '') + '> ' + esc(c[1]) + '</label>'; }).join('') + '</div>' +
       '<textarea id="jrp-t" maxlength="680" aria-label="자세한 내용"></textarea>' +
       (cat0 === 'wrong' ? '<div class="att">' + (where() ? '<small>지금 보던 화면: ' + esc(where()) + '</small>' : '') + (ans ? '<label><input type="checkbox" class="atc" checked> <span>이 답도 함께 보내기<q>' + esc(ans.length > 160 ? ans.slice(0, 160) + '…' : ans) + '</q></span></label>' : '') + '</div>' : '') +
-      '<div class="shot"><label class="pick"><b>📷 화면 캡처 첨부 (선택 · 5장까지)</b><input type="file" accept="image/*" multiple hidden></label><span class="pv"></span></div>' +
+      '<div class="shot"><label class="pick"><b>📷 화면 캡처 첨부 (선택 · 10장까지)</b><input type="file" accept="image/*" multiple hidden></label><span class="pv"></span></div>' +
       '<p class="msg" aria-live="polite"></p><button type="button" class="go">의견 보내고 도움받기</button>' +
       '<p class="note">이름·연락처는 받지 않아요. 캡처는 보내기 전에 지금 보이는 사진으로 확인해 주세요(개인정보가 보이면 다른 사진으로). 보낸 글·캡처는 확인과 회신을 위해 90일 보관한 뒤 지워요 · <a href="' + base() + 'privacy/#report">개인정보처리방침</a></p>');
     var ta = el.querySelector('#jrp-t'), msg = el.querySelector('.msg');
@@ -337,7 +340,6 @@
       if (withAns) t = t + '\n\n[보던 답] ' + ans;   // 보이는 미리 보기 그대로 · 서버가 한 번 더 가림(rptMask)
       if (t.replace(/\s/g, '').length < 2) t = '캡처를 확인해 주세요';
       var body = { action: 'rptAdd', dev: dev(), cat: cat, t: t, ctx: ctx() }, p = pid(); if (p) body.pid = p;
-      if (nImg > 1) body.t = (body.t + '\n[캡처 ' + nImg + '장을 한 장으로 이어 붙임]').slice(0, 1000);
       return body;
     }, function (r) {
       el.innerHTML = '<h2 id="jrp-h">' + esc(nk ? nk + '님, 고마워요' : '고마워요') + '<button type="button" class="x" aria-label="닫기">×</button></h2>' +
@@ -351,14 +353,14 @@
       '<p class="lead">' + esc(RS[0] === 'etc' ? '어떤 의견인지 적어 주세요.' : '어디가 틀렸는지 적어 주시면 더 빨리 고칠 수 있어요(적지 않아도 보낼 수 있어요).') + '</p>' +
       '<textarea id="jrp-t" maxlength="680" aria-label="자세한 내용(선택)" placeholder="' + esc(RS[0] === 'num' ? '예: 실제 거래가는 12억이에요' : RS[0] === 'place' ? '예: 물어본 곳은 ○○동이에요' : RS[0] === 'unclear' ? '예: 이 부분이 무슨 뜻인지 모르겠어요' : '자유롭게 적어 주세요') + '"></textarea>' +
       (ans ? '<div class="att"><label><input type="checkbox" class="atc" checked> <span>이 답을 함께 보내기<q>' + esc(ans.length > 160 ? ans.slice(0, 160) + '…' : ans) + '</q></span></label></div>' : '') +
-      '<div class="shot"><label class="pick"><b>📷 화면 캡처 첨부 (선택 · 5장까지)</b><input type="file" accept="image/*" multiple hidden></label><span class="pv"></span></div>' +
+      '<div class="shot"><label class="pick"><b>📷 화면 캡처 첨부 (선택 · 10장까지)</b><input type="file" accept="image/*" multiple hidden></label><span class="pv"></span></div>' +
       '<p class="msg" aria-live="polite"></p><button type="button" class="go">보내기</button>' +
       '<p class="note">이름·연락처는 받지 않아요. 캡처에 개인정보가 보이면 다른 사진으로 골라 주세요. 보낸 글·캡처는 확인과 회신을 위해 90일 보관한 뒤 지워요 · <a href="' + base() + 'privacy/#report">개인정보처리방침</a></p>');
     var ta = el.querySelector('#jrp-t'), msg = el.querySelector('.msg');
     wire(el, opt, function (nImg) {
       var u = ta.value.trim(), atc = el.querySelector('.atc'), withAns = !!(ans && atc && atc.checked);
       if (RS[0] === 'etc' && u.replace(/\s/g, '').length < 2 && !nImg) { msg.className = 'msg err'; msg.textContent = '의견을 조금 적어 주세요.'; ta.focus(); return null; }
-      var t = '[이유] ' + RS[1] + (u ? '\n' + u : '') + (nImg > 1 ? '\n[캡처 ' + nImg + '장을 한 장으로 이어 붙임]' : '') + (withAns ? '\n\n[보던 답] ' + ans : '');
+      var t = '[이유] ' + RS[1] + (u ? '\n' + u : '') + (withAns ? '\n\n[보던 답] ' + ans : '');
       var c = ctx(); c.src = ['rs:' + RS[0]].concat(mid ? ['mid:' + mid] : [], opt.q ? ['q:' + safeId(opt.q)] : [], c.src || []).slice(0, 5);
       var body = { action: 'rptAdd', dev: dev(), cat: RS[2], rs: RS[0], mid: mid, t: t, ctx: c }, p = pid(); if (p) body.pid = p;
       return body;
@@ -519,7 +521,7 @@
   }
 
   var API = { open: open, answer: answer, REASON: REASON, last: function () { return LASTBODY; }, form: form, close: close, nickSheet: nickSheet, nick: { get: getNick, set: setNick, clear: clearNick, check: check, suggest: suggest }, poll: poll, CAT: CAT,
-    _t: { failText: failText, SHOT_MAX: SHOT_MAX, freeTop: freeTop, fabBottom: fabBottom, place: place, lastAns: lastAns, ansCut: ansCut, waiting: waiting, clean: clean, check: check, suggest: suggest, ctx: ctx, replyItem: replyItem, mine: mine, keep: keep, dev: dev, API0: API0, CONSENT_VER: CONSENT_VER } };
+    _t: { failText: failText, SHOT_MAX: SHOT_MAX, SHOT_TOTAL: SHOT_TOTAL, prepare: prepare, freeTop: freeTop, fabBottom: fabBottom, place: place, lastAns: lastAns, ansCut: ansCut, waiting: waiting, clean: clean, check: check, suggest: suggest, ctx: ctx, replyItem: replyItem, mine: mine, keep: keep, dev: dev, API0: API0, CONSENT_VER: CONSENT_VER } };
   root.JDJ_REPORT = API;
   if (typeof document !== 'undefined' && document.addEventListener) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

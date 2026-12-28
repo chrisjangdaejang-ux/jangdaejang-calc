@@ -85,7 +85,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const row = S && S.rows[1];
   check('② 접수: 접수번호·회신 열쇠 · 시트 한 줄', r.ok && /^r[a-f0-9]{14}$/.test(r.id) && /^[a-f0-9]{32}$/.test(r.rk) && S.rows.length === 2, r);
   check('② 글 가림: 전화·메일·주민번호 → [전화]·[메일]·[번호] (단지 이름·평형은 남김)', row && /\[전화\]/.test(row[4]) && /\[메일\]/.test(row[4]) && /\[번호\]/.test(row[4]) && !/010-1234|a@b\.co|900101/.test(row[4]) && /대림4차 48평/.test(row[4]), row && row[4]);
-  check('② 기기 가명 일부만 · 열쇠는 해시만 · 자료 id 형식만 · 캡처는 비공개 폴더', row[2] === D.slice(0, 12) && row[16] !== r.rk && row[16].length === 32 && row[8] === 'apt:11680-1' && /^file/.test(row[9]) && props.RPT_FOLDER === 'F1', row);
+  check('② 기기 가명 일부만 · 열쇠는 해시만 · 자료 id 형식만 · 캡처는 비공개 폴더', row[2] === D.slice(0, 12) && row[16] !== r.rk && row[16].length === 32 && row[8] === 'apt:11680-1' && /^https:\/\/drive\.google\.com\/file\/d\/file\d+\/view$/.test(row[9]) && props.RPT_FOLDER === 'F1', row);
   const r2 = G.rptDispatch({ action: 'rptAdd', dev: D, cat: 'wrong', t: '청담동 대림4차 48평 최근 거래가가 틀려요. 제 번호 010-1234-5678, 메일 a@b.co, 주민 900101-1234567', ctx: {} });
   check('② 같은 기기·같은 글 24시간 안 → 같은 접수번호(새 줄 없음)', r2.ok && r2.dup === 1 && r2.id === r.id && S.rows.length === 2, r2);
   check('② 거절: 기기 가명 형식·유형·빈 글·큰 캡처', ['', 'xx'].every(dv => !G.rptDispatch({ action: 'rptAdd', dev: dv, cat: 'wrong', t: '내용 있음' }).ok)
@@ -118,6 +118,14 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('② v179 상태 읽기(rptState): 토큰 전용 · 접수번호 형식만 · 상태·회신 상태만(글·기기·열쇠 없음)', G.rptDispatch({ action: 'rptState', tok: 'nope', ids: [r.id] }).err === 'auth' && stt.ok && stt.items.length === 1 && stt.items[0].rs === 'sent' && stt.items[0].st === 'fixed' && stt.items[0].issue === 412 && stt.items[0].push === true && stt.items[0].ra > 0
     && !JSON.stringify(stt).includes(RE.slice(5, 20)) && !JSON.stringify(stt).includes(D.slice(0, 12)) && !JSON.stringify(stt).includes(P1), stt);
   check('② 일일 보고 한 줄(유형·수정함·미해결)', /고객 제보\(어제/.test(G.rptStat(new Date(Date.now() + 864e5)).line) && /수정함 1/.test(G.rptStat(new Date()).line) && /미해결 4/.test(G.rptStat(new Date()).line), G.rptStat(new Date()).line);
+  /* 12/28 대표 승인: 캡처 10장까지 장마다 따로 저장 · 장당 400KB · 합계 3.2MB · 11장 이상 거절 */
+  { const DM = 'c'.repeat(32), n0 = Object.keys(files).length;
+    const rm = G.rptDispatch({ action: 'rptAdd', dev: DM, cat: 'broken', t: '여러 장 캡처', imgs: Array.from({ length: 10 }, (x, k) => Buffer.from('jpeg' + k).toString('base64')) });
+    const rowM = S.rows[S.rows.length - 1], lines = String(rowM[9]).split('\n');
+    check('② 캡처 10장: 접수 · 장마다 파일 하나씩 · 시트 칸에 장마다 한 줄 주소', rm.ok && rm.shots === 10 && Object.keys(files).length === n0 + 10 && lines.length === 10 && lines.every(x => /^https:\/\/drive\.google\.com\/file\/d\/file\d+\/view$/.test(x)), { rm, cell: rowM[9] });
+    check('② 캡처 11장·장당 400KB 넘음·합계 3.2MB 넘음·이상한 글자 → 거절(img)', ['11', 'big', 'sum', 'chr'].every(k => G.rptDispatch({ action: 'rptAdd', dev: 'd'.repeat(32), cat: 'ux', t: '거절 ' + k,
+      imgs: k === '11' ? Array(11).fill('QUJD') : k === 'big' ? ['A'.repeat(400001)] : k === 'sum' ? Array(9).fill('A'.repeat(390000)) : ['ab$c'] }).code === 'img'));
+    check('② 사진만 여러 장(글 없음)도 접수', G.rptDispatch({ action: 'rptAdd', dev: 'e'.repeat(32), cat: 'ux', t: '', imgs: ['QUJD', 'REVG'] }).ok); }
 
   /* ---------- ③ Cloudflare 회신 알림 ---------- */
   const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'rpt-'));
