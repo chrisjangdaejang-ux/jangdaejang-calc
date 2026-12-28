@@ -49,11 +49,11 @@ h1{font-size:clamp(26px,5.6vw,40px);margin:6px 0 6px;letter-spacing:-.02em}
 .btn2{font:inherit;font-size:14.5px;font-weight:800;min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--blue-l);color:var(--blue-d);cursor:pointer;white-space:nowrap}
 .btn1{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;border:0;border-radius:14px;background:var(--blue);color:#fff;font:inherit;font-size:18px;font-weight:800;cursor:pointer;margin:18px 0 0}
 h2.sh{font-size:21px;margin:26px 0 10px}
-.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.cd{min-width:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,6em),1fr));gap:10px}.cd{min-width:0}   /* 6em: 휴대폰 글자를 키우면 두 줄로(12/28 화면 실사용 시험 — 글자 160%에서 '2,97 / 5만 원'처럼 숫자가 쪼개짐) */
 .cd{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px}
 .cd.best{background:var(--blue-l);border-color:var(--blue)}
 .cd h3{margin:0;font-size:16px}.cd.best h3{color:var(--blue-d)}
-.cd .v{font-size:clamp(22px,4.4vw,32px);font-weight:900;margin:6px 0 4px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.cd .v small{font-size:14px;font-weight:800;margin-left:2px}
+.cd .v{font-size:clamp(22px,4.4vw,32px);font-weight:900;margin:6px 0 4px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;overflow-wrap:normal;word-break:keep-all}.cd .v .nw,.cd .v small{white-space:nowrap}.cd .v small{font-size:14px;font-weight:800;margin-left:2px}
 .cd.best .v{color:var(--blue-d)}
 .cd .s{font-size:13.5px;color:var(--sub2);margin:0}.cd .alt{font-size:13px;color:#8A5A00;margin:6px 0 0;font-weight:700}
 @media(max-width:560px){.cards{gap:6px}.cd{padding:10px}.cd h3{font-size:14px}.cd .s{font-size:12px}}
@@ -267,7 +267,7 @@ function draw() {
   const r = R = T.calc(inputObj()), v = get();
   $('cTag').textContent = `${S.mode === 'ex' ? '예시 조건' : '내 조건'} · ${r.m ? '만기 ' + r.m + '개월 전' : '만기가 지났거나 이번 달'}`;
   if (v.end) $('mLeft').placeholder = `${r.m}개월(만기일로 계산)`; else $('mLeft').placeholder = '만기일을 넣으면 자동';
-  const card = (k, h3, s, extra) => { const x = r.rows[k]; return `<div class="cd${r.best === k ? ' best' : ''}"><h3>${h3}</h3><div class="v">${n0(x.v)}<small>만 원</small></div><p class="s">${s}</p>${extra || ''}</div>`; };
+  const card = (k, h3, s, extra) => { const x = r.rows[k]; return `<div class="cd${r.best === k ? ' best' : ''}"><h3>${h3}</h3><div class="v"><span class="nw">${n0(x.v)}</span><small>만 원</small></div><p class="s">${s}</p>${extra || ''}</div>`; };
   $('cards').innerHTML = card('renew', '재계약', `만기 후 월 ${n0(r.R.v)}만 원`)
     + card('expiry', '만기 이사', `만기 후 월 ${n0(r.N.v)}만 원`)
     + card('now', '지금 이사', `이사 후 월 ${n0(r.N.v)}만 원`, r.rows.nowHi ? `<p class="alt">조기 종료 비용 미정 — 예상 ${fmt(r.EHi)}을 내면 ${n0(r.rows.nowHi.v)}만 원</p>` : (r.est === 'unknown' ? '<p class="alt">조기 종료 비용 미정 — 부담 없을 때 기준</p>' : ''));
