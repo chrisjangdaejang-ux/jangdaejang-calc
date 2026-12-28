@@ -865,15 +865,22 @@
           if (key && key.length) break; }
         /* 시세·가격 판단 질문인데 이번 결과에 기간표가 없으면(10회차 c4-1·s082-1 market_lookup·public_stats, l083-1 building_price, l101-1 '통건물 60억 싼 거야?' 순위만, s120-1·l083-1 면적대 값만):
            화면이 같은 지역·종류 area_trades(기간 공통 규칙)를 한 번 불러 맨 위 기간 줄로 같은 한 문장(공공 자료 읽기 — AI 호출 아님) */
-        if (!(key && key.length) && AF1 && AF1.factsOf && /(시세|얼마|가격|적당|싼\s*거|비싼|어때|나왔는데)/.test(String(t || '')) && !PERIOD_SAID.test(String(t || '')) && !(r.results || used).some(x => x && /^(danji_find|recent_trades|danji_compare)$/.test(x.tool))) {
-          const KK = { apt: 'apt', villa: 'villa', offi: 'offi', house: 'house', shop: 'shop', building: 'building', land: 'land', factory: 'factory' }, kd1 = KK[(typesIn(String(t), '') || [])[0]];
+        /* 조건 보존(ChatGPT #914 HOLD 04:18Z ②): 일반 AI 비교(noTools)·세금·대출 등 다른 주제는 부르지 않음 · 거래 종류는 질문대로(전세·월세 = rent) · 면적·가격대를 말했으면(지역 전체 값과 맞지 않음) 부르지 않음 · 동을 말했으면 동까지 */
+        const Q4 = String(t || ''), RENTQ = /(전세|월세|전월세|보증금)/.test(Q4), OTHERQ = /(취득세|양도세|종부세|재산세|세금|대출|한도|금리|청약|가점)/.test(Q4), AREAQ = /\d+(?:\.\d+)?\s*(㎡|m2|제곱|평(?!당|형)|평형)|(소형|중형|대형)/.test(Q4), BANDQ = /(이하|이상|미만|초과|까지|사이|억\s*대|천\s*(만\s*)?(원\s*)?대|~)/.test(Q4);
+        if (!(key && key.length) && !noTools && !OTHERQ && !AREAQ && !BANDQ && AF1 && AF1.factsOf && /(시세|얼마|가격|적당|싼\s*거|비싼|어때|나왔는데)/.test(Q4) && !PERIOD_SAID.test(Q4) && !(r.results || used).some(x => x && /^(danji_find|recent_trades|danji_compare)$/.test(x.tool))) {
+          const KK = { apt: 'apt', villa: 'villa', offi: 'offi', house: 'house', shop: 'shop', comm: 'shop', building: 'building', bldg: 'building', land: 'land', factory: 'factory' }, kd0 = KK[(typesIn(Q4, '') || [])[0]], kd1 = RENTQ && !/^(apt|villa|offi|house)$/.test(String(kd0 || '')) ? '' : kd0;   // 상가(comm)·통건물(bldg) 낱말도(원래 반례 — 통건물·상가 시세에 보장이 0번)
           const G1k = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null), ur1 = G1k ? userRegion([t].concat(uSents.slice(1, 4)), G1k, x => (G1k.spokenFix ? G1k.spokenFix(String(x || '')).text : String(x || ''))) : null, rg1 = ur1 && ur1.codes && ur1.codes.length === 1 ? ur1.said : '';
-          if (kd1 && rg1) { let r4 = null; try { r4 = await T.run({ id: 'v2key', tool: 'area_trades', args: { kind: kd1, deal: 'sale', region: rg1 } }, EV); } catch (e) { r4 = null; }
+          const dg1 = (() => { if (!rg1 || !G1k || !G1k.extract) return ''; const cx = { sgg: E.sggList || [], sido: E.sidoList || [] }, e0 = G1k.extract(rg1, cx), rc = e0 && e0.region ? String(e0.region.code) : ''; for (const m of Q4.matchAll(/(?:^|\s)([가-힣]{1,6}\d?가?(?:동|읍|면))(?=\s|$|[,.?!]|에|의|은|는|쪽|근처|에서)/g)) { const e1 = G1k.extract(m[1], cx); if (rc && e1 && e1.region && String(e1.region.code) === rc && rg1.indexOf(m[1]) < 0) return m[1]; } return ''; })();
+          if (kd1 && rg1) { let r4 = null; try { r4 = await T.run({ id: 'v2key', tool: 'area_trades', args: Object.assign({ kind: kd1, deal: RENTQ ? 'rent' : 'sale', region: rg1 }, dg1 ? { dong: dg1 } : {}) }, EV); } catch (e) { r4 = null; }
             const st = r4 && r4.ok && Array.isArray(r4.tradeTables) ? r4.tradeTables.find(g => g && Array.isArray(g.months) && Array.isArray(g.rows) && g.rows.length) : null;
             if (st) { const lab = String(st.rows[0][0] || '').split('\n')[0].trim(); key = AF1.factsOf('area_trades', { ok: true, tradeTables: [Object.assign({}, st, { rows: [st.rows[0]] })] }).filter(f => f.t.indexOf(lab) === 0); } } }
         const med = key && key.find(f => /거래가 가운데값$/.test(f.t)), cnt = key && key.find(f => /거래 수$/.test(f.t));
         if (med) { const nz = z => String(z || '').replace(/[\s,]/g, ''), paras = String(body).split(/\n\s*\n/), i0 = paras.findIndex(p => p.trim() && !/^\s*\|/.test(p)), p0 = i0 >= 0 ? paras[i0] : '';
-          if (nz(p0).indexOf(nz(med.v)) < 0) { const lab = med.t.replace(/\s*거래가 가운데값$/, ''), sp = (/(\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약)/.exec(med.s) || [])[1] || '', nb = (/([\d,]+건)/.exec(med.s) || [])[1] || '', kd = String(med.kind || '').replace(/\s+·\s+/g, ' ').trim();
+          const cv = cnt ? cnt.v : ((/([\d,]+건)/.exec(med.s) || [])[1] || ''), hasCnt = cv && new RegExp('(?<![\\d,])' + nz(cv).replace(/건$/, '') + '\\s*건').test(String(p0).replace(/,/g, ''));
+          if (nz(p0).indexOf(nz(med.v)) >= 0 && !hasCnt && cv) {   // 가운데값만 말하고 건수·기간이 빠짐(ChatGPT #914 HOLD 미해결 — '1억 5천'만 있고 120건·기간 없음): 같은 묶음의 기간·건수를 한 문장
+            const lab = med.t.replace(/\s*거래가 가운데값$/, ''), sp = (/(\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약)/.exec(med.s) || [])[1] || '';
+            const sen = `이 가운데값 ${med.v}은 ${lab}${sp ? `(${sp})` : ''} 거래 ${cv} 기준이에요.`; if (i0 >= 0) paras.splice(i0 + 1, 0, sen); body = paras.join('\n\n'); }
+          else if (nz(p0).indexOf(nz(med.v)) < 0) { const lab = med.t.replace(/\s*거래가 가운데값$/, ''), sp = (/(\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약)/.exec(med.s) || [])[1] || '', nb = (/([\d,]+건)/.exec(med.s) || [])[1] || '', kd = String(med.kind || '').replace(/\s+·\s+/g, ' ').trim();
             const sen = `${kd ? kd + ' ' : ''}${lab}${sp ? `(${sp})` : ''} 거래는 ${cnt ? cnt.v : nb}이고, 거래가 가운데값은 ${med.v}${nb && cnt && nz(nb) !== nz(cnt.v) ? `(${nb} 기준)` : ''}이에요.`;
             if (i0 >= 0) paras.splice(i0 + 1, 0, sen); else paras.unshift(sen); body = paras.join('\n\n'); } } }
       /* 계산식 질문의 숫자 예시 보장(8회차 qb05-4 LOCAL — '연 수익률 계산식만 설명'에 식만 말하고 직전 답의 북구 총수익률 연 8.3% 같은 집예보 값이 빠짐):
@@ -938,25 +945,38 @@
       { const tv = (r.results || used).find(x => x && x.tool === 'trade_volume' && x.r && x.r.ok && x.r.value && x.r.value.recent_n && x.r.value.recent_n.line);
         if (tv && !PERIOD_SAID.test(String(t || ''))) { const ln = String(tv.r.value.recent_n.line), m = /^(.*?)\s+기간별[^—]*—\s*(최근\s*\S+)\s+(\d{4}\.\d{2}\.\d{2})~((?:\d{4}\.)?\d{2}\.\d{2})\s*·\s*([\d,]+건)/.exec(ln);
           if (m) { const to = m[4].length === 5 ? m[3].slice(0, 5) + m[4] : m[4], paras = String(body).split(/\n\s*\n/), i0 = paras.findIndex(p => p.trim() && !/^\s*\|/.test(p));
-            if (i0 >= 0 && paras[i0].replace(/,/g, '').indexOf(m[5].replace(/,/g, '')) < 0) { paras[i0] = `${m[1].replace(/\s+·\s+/g, ' ').trim()} ${m[2]}(${m[3]}~${to} 계약) 거래는 ${m[5]}이에요. ${paras[i0].replace(/^\s+/, '')}`; body = paras.join('\n\n'); } } } }
+            const p0v = i0 >= 0 ? paras[i0].replace(/,/g, '') : '', nV = m[5].replace(/,/g, '').replace(/건$/, '');   // 숫자 경계(ChatGPT #914 HOLD — '122건'에 '22건'이 들어 있다고 보던 것) + 같은 기간 날짜가 함께 있어야 이미 쓴 것('8~10월 22건'은 다른 기간)
+            if (i0 >= 0 && !(new RegExp('(?<!\\d)' + nV + '\\s*건').test(p0v) && p0v.indexOf(m[3]) >= 0)) { paras[i0] = `${m[1].replace(/\s+·\s+/g, ' ').trim()} ${m[2]}(${m[3]}~${to} 계약) 거래는 ${m[5]}이에요. ${paras[i0].replace(/^\s+/, '')}`; body = paras.join('\n\n'); } } } }
       /* 평수 환산 보장(10회차 c2-3·m05-3·m11-3 — '삼 억이면 몇 평 살 수 있어?'에 계산 카드가 막히거나 못 내 '계산할 수 없어요'로 끝남):
          예산(사용자 금액) ÷ 3.3㎡당 대표값(이번 결과의 맨 위 기간 줄 → 없으면 순위 줄 범위 → 없으면 직전 답 자료) = 약 N평(약 ㎡). 값은 도구 표 그대로, 나눗셈만 화면이 */
       { const PYQ = /(몇\s*평|몇\s*(㎡|제곱)|평\s*(정도|쯤)?\s*(살|사|되|돼)|면적은?\s*(얼마|어느))/;
         const G0p = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null);
-        const fxq = G0p && G0p.spokenFix ? G0p.spokenFix(String(t)).text : String(t), mon = G0p && G0p.moneys ? (G0p.moneys(fxq).find(m => +m.v > 0) || null) : null;
-        if (PYQ.test(String(t || '')) && mon && !/\d[\d,.]*\s*평(?!형|당)/.test(body.replace(/3\.3\s*㎡/g, ''))) {
+        const fxq = G0p && G0p.spokenFix ? G0p.spokenFix(String(t)).text : String(t);
+        /* 금액 역할(ChatGPT #914 HOLD ① '대출은 2억이고 토지 매입 예산은 3억' — 첫 금액 2억으로 나눔): 대출·보증금·전세·월세·현금 뒤 금액은 빼고, 남은 금액이 하나일 때만(여럿이면 계산하지 않음) */
+        const mon = (() => { if (!G0p || !G0p.moneys) return null; const NOTB = /(대출|융자|빚|보증금|전세|월세|현금|가진\s*돈|자기\s*자금|이자|세금)\s*(?:은|는|이|가|을|를|도|만)?\s*(?:약\s*)?$/;
+          const ms = G0p.moneys(fxq).filter(m => +m.v > 0 && !NOTB.test(fxq.slice(Math.max(0, m.i - 14), m.i))); const vs = [...new Set(ms.map(m => +m.v))]; return vs.length === 1 ? ms[0] : null; })();
+        /* 이번 질문의 지역·종류(ChatGPT #914 HOLD ① '제주 제주시 토지 3억이면' — 제주 자료가 실패했는데 직전 양평 값으로 300~500평): 도구 결과는 같은 지역·종류일 때만, 직전 자료는 이번 말에 지역이 없을 때만 */
+        const cxp = { sgg: E.sggList || [], sido: E.sidoList || [] }, codeP = x => { try { const e = G0p && G0p.extract ? G0p.extract(String(x || ''), cxp) : null; return e && e.region && e.region.code ? String(e.region.code) : e && e.sido ? 'S:' + e.sido : ''; } catch (er) { return ''; } };
+        const qCode = codeP(fxq), qKind = (typesIn(fxq, '') || [])[0] || '', KMAP = { apt: 'apt', villa: 'villa', offi: 'offi', house: 'house', comm: 'shop', bldg: 'building', land: 'land', factory: 'factory' };
+        const sameP = x => { const a = x.args || {}; if (qCode) { const c = codeP([a.region, a.gu].filter(v => typeof v === 'string').join(' ')); if (!c || (c !== qCode && !(qCode.indexOf('S:') === 0 && c.indexOf('S:') !== 0))) return false; }
+          if (qKind && a.kind && KMAP[qKind] && String(a.kind) !== KMAP[qKind] && !(qKind === 'comm' && /^(comm|shop)$/.test(String(a.kind))) && !(qKind === 'bldg' && /^(bldg|building)$/.test(String(a.kind)))) return false; return true; };
+        const failedNow = (r.results || used).some(x => x && x.r && !x.r.ok && x.args && typeof x.args.region === 'string');
+        const pyNum = p => Math.round(+mon.v / p);
+        if (PYQ.test(String(t || '')) && mon) {
           const AFp = root.JDJ_FACTS || (typeof require === 'function' ? (() => { try { return require('./asst-facts.js'); } catch (e) { return null; } })() : null);
           const man = v => { const x = String(v || '').replace(/,/g, ''), e = /(\d+(?:\.\d+)?)\s*억/.exec(x), w = /(?:억\s*)?(\d+(?:\.\d+)?)\s*만/.exec(x); const n = (e ? +e[1] * 1e4 : 0) + (w ? +w[1] : 0); return n > 0 ? n : null; };
           let one = null, rng = null;
-          for (const x of (r.results || used)) { if (!x || !x.r || !x.r.ok || !AFp) continue; const fs = AFp.factsOf(x.tool, x.r) || [];
+          for (const x of (r.results || used)) { if (!x || !x.r || !x.r.ok || !AFp || !sameP(x)) continue; const fs = AFp.factsOf(x.tool, x.r) || [];
             const top = fs.find(f => /3\.3㎡당/.test(String(f.basis || f.t)) && /^최근\s/.test(String(f.t)) && /가운데값/.test(String(f.t)) && !/(연면적|대지권)/.test(String(f.t)));
             if (top && man(top.v)) { one = top; break; }
             const rk = fs.filter(f => /^\d+위 .*3\.3㎡당 가운데값/.test(String(f.t)) && man(f.v)); if (rk.length >= 2 && !rng) rng = rk; }
-          if (!one && !rng && ctx) { const vs = [...String(ctx).matchAll(/3\.3㎡당\s*([\d,]+만\s*원)/g)].map(m => man(m[1])).filter(Boolean); if (vs.length >= 1) rng = vs.map(v => ({ v: won0(v), t: '직전 답 자료' })); }
+          if (!one && !rng && ctx && !qCode && !failedNow) { const vs = [...String(ctx).matchAll(/3\.3㎡당\s*([\d,]+만\s*원)/g)].map(m => man(m[1])).filter(Boolean); if (vs.length >= 1) rng = vs.map(v => ({ v: won0(v), t: '직전 답 자료' })); }
           const pyOf = p => Math.round(+mon.v / p), sqm = p => Math.round(+mon.v / p * 3.305785);
           let sen = '';
           if (one) { const p = man(one.v); sen = `${won0(+mon.v)}을 ${String(one.t).replace(/\s*가운데값$/, '')} 가운데값 ${one.v}${one.s ? `(${one.s})` : ''}으로 나누면 약 ${pyOf(p).toLocaleString('ko-KR')}평(약 ${sqm(p).toLocaleString('ko-KR')}㎡)이에요.`; }
           else if (rng) { const ps = rng.map(f => man(f.v)).filter(Boolean), lo = Math.min(...ps), hi = Math.max(...ps); sen = lo === hi ? `${won0(+mon.v)}을 3.3㎡당 ${won0(lo)}으로 나누면 약 ${pyOf(lo).toLocaleString('ko-KR')}평이에요.` : `${won0(+mon.v)}을 앞서 본 곳들의 3.3㎡당 ${won0(lo)}~${won0(hi)}으로 나누면 약 ${pyOf(hi).toLocaleString('ko-KR')}~${pyOf(lo).toLocaleString('ko-KR')}평(약 ${sqm(hi).toLocaleString('ko-KR')}~${sqm(lo).toLocaleString('ko-KR')}㎡)이에요.`; }
+          /* 이미 같은 계산(같은 평수)을 답했으면 그대로 — 다른 면적 예시('전용 30평')만 있으면 계산을 붙임(ChatGPT #914 HOLD) */
+          { const pv = one ? pyNum(man(one.v)) : 0, B0 = body.replace(/,/g, ''); if (pv && new RegExp('(?<!\\d)' + pv + '\\s*평').test(B0)) sen = ''; if (!one && rng) { const ps = rng.map(f => man(f.v)).filter(Boolean); if (ps.length && ps.every(p => new RegExp('(?<!\\d)' + pyNum(p) + '\\s*평').test(B0))) sen = ''; } }
           if (sen) { const DENY = /(계산할\s*수\s*없|단정해\s*말씀드리기\s*어려|확인할\s*자료가\s*없|수치로\s*적지\s*않|하나로\s*정해)/;
             body = String(body).split('\n').map(l => /^\s*\|/.test(l) ? l : l.split(/(?<=[.!?])\s+/).filter(x => !DENY.test(x)).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
             body = `${sen} 실제 면적은 위치·용도지역·도로 조건에 따라 달라질 수 있어요.\n\n${body}`; } } }
@@ -971,9 +991,10 @@
       /* 기준일(평가 2회차 12/26 — 답에 '기준 2026-12-26'(오늘)만 적고 자료 마지막 계약일 12.21 을 적지 않던 것): 자료 기준일(계약·실거래·자료 날짜)이 있으면 오늘 날짜뿐인 기준은 뺌 */
       /* 답 글의 '기준일은 (오늘)'(10회차 r2-3 — 자료 마지막 계약일 2026.12.23 대신 오늘 2026.12.28을 기준일로): 이번 결과에 계약일 기준(가장 최근 계약 YYYY.MM.DD)이 있으면 그 날짜로 */
       { const td = String(E.today || ''), m0 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(td);
-        if (m0) { const lastC = (() => { let best = ''; for (const x of rs) { if (!x || !x.ok) continue; const S0 = JSON.stringify([x.asOf, x.value && x.value.head, x.value && x.value.at, x.value && x.value.last]); for (const mm of S0.matchAll(/(?:가장\s*최근\s*계약|계약(?:분)?\s*까지|~)\s*(\d{4})[.\-](\d{2})[.\-](\d{2})/g)) { const v = mm[1] + mm[2] + mm[3]; if (v > best && v <= m0[1] + m0[2] + m0[3]) best = v; } } return best; })();
-          if (lastC && lastC !== m0[1] + m0[2] + m0[3]) { const ko = `${lastC.slice(0, 4)}년 ${+lastC.slice(4, 6)}월 ${+lastC.slice(6, 8)}일`, todayRe = new RegExp(`기준일(은|:)?\\s*(${m0[1]}\\s*년\\s*${+m0[2]}\\s*월\\s*${+m0[3]}\\s*일|${m0[1]}[.\\-]${m0[2]}[.\\-]${m0[3]})(이며|이고|이에요|예요)?`, 'g');
-            body = String(body).replace(todayRe, (mm, p1, p2, p3) => `기준일${p1 || ''} ${ko}(자료에 들어온 가장 최근 계약일)${p3 || ''}`); } } }
+        if (m0) { const dset = new Set(); const lastC = (() => { let best = ''; for (const x of rs) { if (!x || !x.ok) continue; let b1 = ''; const S0 = JSON.stringify([x.asOf, x.value && x.value.head, x.value && x.value.at, x.value && x.value.last]); for (const mm of S0.matchAll(/(?:가장\s*최근\s*계약|계약(?:분)?\s*까지|~)\s*(\d{4})[.\-](\d{2})[.\-](\d{2})/g)) { const v = mm[1] + mm[2] + mm[3]; if (v <= m0[1] + m0[2] + m0[3] && v > b1) b1 = v; if (v > best && v <= m0[1] + m0[2] + m0[3]) best = v; } if (b1) dset.add(b1); } return best; })();
+          /* 대상마다 기준일이 다르면(ChatGPT #914 HOLD ③ 천안 12/23·양평 12/25) 한 날짜로 덮지 않음 · 세금·규정·금리 기준일 문장은 오늘 기준이 맞아 그대로 */
+          if (lastC && dset.size === 1 && lastC !== m0[1] + m0[2] + m0[3]) { const ko = `${lastC.slice(0, 4)}년 ${+lastC.slice(4, 6)}월 ${+lastC.slice(6, 8)}일`, todayRe = new RegExp(`기준일(은|:)?\\s*(${m0[1]}\\s*년\\s*${+m0[2]}\\s*월\\s*${+m0[3]}\\s*일|${m0[1]}[.\\-]${m0[2]}[.\\-]${m0[3]})(이며|이고|이에요|예요)?`, 'g');
+            body = String(body).replace(todayRe, (mm, p1, p2, p3, off, all) => /(세금|세율|세액|취득세|양도세|종부세|재산세|규정|법|금리|대출|공시)/.test(String(all).slice(Math.max(0, off - 40), off)) ? mm : `기준일${p1 || ''} ${ko}(자료에 들어온 가장 최근 계약일)${p3 || ''}`); } } }
       const asOf0 = uniq([].concat(...rs.filter(x => x.ok).map(x => [].concat(x.asOf || [])))).map(String), today0 = String(E.today || ''), isToday = x => { const y = x.replace(/[^\d]/g, ''); return !!today0 && (y === today0.replace(/-/g, '') || /^(기준\s*)?\d{4}-\d{2}-\d{2}(\s*기준)?$/.test(x.trim()) && x.indexOf(today0) >= 0); };
       const asOf = (asOf0.some(x => /(계약|실거래|자료\s|공시|발표|분기)/.test(x)) ? asOf0.filter(x => !isToday(x)) : asOf0).slice(0, 4);
       /* 묻지 않은 주제의 근거는 붙이지 않음(ChatGPT HOLD #333 — '오피스텔 월세 5% 수익'에 임대료 5% 증액 상한 법 조문이 근거로 붙던 것) */
