@@ -52,7 +52,7 @@ const NEG = ['등기부 분석은 하지 말고 시세만 확인해 줘', '등�
   if (!pw) { console.log('playwright 없음 — 화면 시험 건너뜀'); }
   else {
     const page = fs.readFileSync(path.join(__dirname, '..', 'assistant', 'index.html'), 'utf8');
-    const i0 = page.indexOf("  document.addEventListener('click', function (e) {\n    var at = "), i1 = page.indexOf('}, true);', i0);
+    const i0 = page.indexOf("  document.addEventListener('click', function (e) {\n    var at = "), i1 = page.indexOf('}, true);', i0);   // 서류 올리기 캡처 처리(따로 한 덩어리)
     check('화면 코드: 서류 올리기 단추 클릭 처리(캡처 단계)가 있음', i0 > 0 && i1 > i0);
     const capture = i0 > 0 ? page.slice(i0, i1 + 9) : '';
     const rd = fs.readFileSync(path.join(__dirname, '..', 'assets', 'doc-read.js'), 'utf8'), at = fs.readFileSync(path.join(__dirname, '..', 'assets', 'doc-attach.js'), 'utf8');

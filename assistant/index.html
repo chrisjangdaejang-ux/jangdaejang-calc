@@ -1108,9 +1108,12 @@ html body.gchat-on .jtab{display:flex!important}
   /* v2 가 켜져 있으면 대화창의 모든 질문 단추('~…' — 소식 카드 추천 질문·이어서 물어보기 줄·빠른 단추·답 아래 칩)를 손으로 친 질문과 같은 경로('^q:')로
      (대표 12/26 '질문 가로채기 완전히 제거' · 12/27 개발 순서 3단계 연속 상담: 단추 질문도 v2 가 앞 대화·카드 근거와 함께 답). guide.js 클릭 처리보다 먼저(캡처 단계)에 값만 바꿈.
      일정 보기(#)·할 일 추가(+ !)·이어서 하기(^rs:)처럼 질문이 아닌 단추는 그대로. v2 가 꺼진 기기는 지금 그대로 */
+  /* 서류 올리기 단추(답 안 [등기부등본 올리기] — 옛 판이 data-qv 로 그린 것 포함): 질문으로 보내지 않고 입력칸 📎 와 같은 첨부 창(12/28 ChatGPT HOLD #923) — 캡처 단계라 guide.js 질문 처리보다 먼저 */
   document.addEventListener('click', function (e) {
     var at = e.target && e.target.closest ? e.target.closest('#chat [data-attach], #chat [data-qv="^attach"]') : null;   // 서류 올리기 단추(옛 판이 data-qv 로 그린 것 포함) → 질문으로 보내지 않고 첨부 창
     if (at) { e.preventDefault(); e.stopPropagation(); try { T('asst_attach_btn', {}); } catch (er) {} try { if (window.JDJ_ATTACH && window.JDJ_ATTACH.open) window.JDJ_ATTACH.open(); } catch (er) {} return; }
+  }, true);
+  document.addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('#chat [data-qv]') : null; if (!b || !v2On()) return;
     var v = b.getAttribute('data-qv') || ''; if (v.charAt(0) === '~' && v.length > 1) b.setAttribute('data-qv', '^q:' + v.slice(1));
   }, true);
