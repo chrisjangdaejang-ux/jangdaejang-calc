@@ -35,9 +35,6 @@ const ITEMS = [{ apt: '엑스포', dong: '전민동', code: '30200', area: 116.4
   const c6 = seen.find(x => x.tool === 'closing_costs');
   check('⑥ 새 대화에는 앞 대화 후보 값을 묶지 않음(60000 그대로)', c6 && c6.price === 60000, c6);
 
-  /* ⑦ 오타 후보 '아파트 세전'(MX035): 글은 그대로 · AI 요청 ctx 에 오타 후보 안내 */
-  { const n1 = sent.length; await A.handle('2억 원으로 제주 제주시 아파트 세전 알아보고 있어요', null, { turns: [] }); const rq = sent[n1] || {};
-    check('⑦ 세전: 글 그대로 + ctx 에 <오타 후보>', /세전/.test(String(rq.text || '')) && /<오타 후보>[^\n]*전세/.test(String(rq.ctx || '')), { text: rq.text, ctx: String(rq.ctx || '').slice(0, 200) }); }
   /* ⑥-2 실제 화면 새 대화(ChatGPT #901 HOLD 8134929289): CHAT.clear() → start0 첫인사(greet:1)만 있는 대화 줄을 실제 asst-card turnsOf 로 만들어도 새 대화 */
   { const AC = require('../assets/asst-card.js'), q = '엑스포 부대비용 알려 줘';
     const tg = AC.turnsOf([{ who: 'bot', t: '안녕하세요, 저는 AI 비서예요. 내 집 마련·시세·전세·세금처럼 부동산 고민을 편하게 물어보세요.', greet: 1, id: 'g1' }], q, 6);
@@ -50,6 +47,10 @@ const ITEMS = [{ apt: '엑스포', dong: '전민동', code: '30200', area: 116.4
     check('⑥-2 첫인사만 있는 새 대화에도 앞 대화 후보 값을 묶지 않음(60000)', c7 && c7.price === 60000, c7); }
 
   { const gs = require('fs').readFileSync(require('path').join(__dirname, '../assets/guide.js'), 'utf8'), s0 = gs.slice(gs.indexOf('function start0()'), gs.indexOf('function start0()') + 1200); check('⑥-2 guide.js start0 첫인사 두 곳 모두 greet:1', (s0.match(/greet: 1/g) || []).length >= 2); }
+
+  /* ⑦ 오타 후보 '아파트 세전'(MX035): 글은 그대로 · AI 요청 ctx 에 오타 후보 안내 */
+  { const n1 = sent.length; await A.handle('2억 원으로 제주 제주시 아파트 세전 알아보고 있어요', null, { turns: [] }); const rq = sent[n1] || {};
+    check('⑦ 세전: 글 그대로 + ctx 에 <오타 후보>', /세전/.test(String(rq.text || '')) && /<오타 후보>[^\n]*전세/.test(String(rq.ctx || '')), { text: rq.text, ctx: String(rq.ctx || '').slice(0, 200) }); }
 
   /* ⑤ 동 채우기 */
   const s2 = []; const TL2 = { NAMES: AT.NAMES, TOOLS: AT.TOOLS, run: async c => { s2.push(Object.assign({}, c.args)); return { ok: true, value: { head: 'x', items: [] } }; } };
