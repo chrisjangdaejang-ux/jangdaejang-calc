@@ -1284,8 +1284,8 @@ html body.gchat-on .jtab{display:flex!important}
     }).join('') + '</div>';
     var srcs = P.src.slice(); if (dj && dj.at) srcs.push('내 단지: ' + dj.at + ' · 이 기기에서 계산');
     /* 출처·기준일은 맨 아래 — 맞춤 제안이 있으면 제안 카드 뒤(fuHtml 끝)에 그림 */
-    OMSRC = srcs.length ? '<details class="omt-src"><summary>출처·기준일</summary>' + srcs.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</details>' : '';
-    if (!fuWill(m)) out += OMSRC;
+    OMFOOT = srcs.length ? '<details class="omt-src"><summary>출처·기준일</summary>' + srcs.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</details>' : '';
+    if (!fuWill(m)) out += OMFOOT;
     return out;
   }
   /* 12/20 맞춤 제안 카드(대표 09:00 '눈에 좀더 띄게' · ChatGPT 시안): 단지명(굵게) · 작은 라벨 · 숫자(전→후 + 증감 배지 — 증감은 여기서 계산) · 다음 행동 링크.
@@ -1361,7 +1361,7 @@ html body.gchat-on .jtab{display:flex!important}
     var d = shown[k];
     return [{ k: 'look', t: d.apt + ' 매매·전세 흐름을 비교해 드릴까요?', q: d.apt + ' 최근 1년 매매·전세 실거래 흐름 비교해줘', pan: '', c: { apt: d.apt, lab: '흐름 비교', note: d.apt + ' 매매·전세 흐름을 비교해 드릴까요?', act: '최근 1년 실거래 분석', dj: d } }];
   }
-  var OMSRC = '';
+  var OMFOOT = '';   // 출처·기준일 줄(OMSRC 는 원고 출처 표시용 다른 변수 — 이름 겹치지 않게)
   function fuWill(m) { return !!(FU.length && m && m.at && dk(m.at) === TODAY && fuOne().length); }
   function fuHtml(m) {
     if (!FU.length || !m || !m.at || dk(m.at) !== TODAY) return '';
@@ -1370,7 +1370,7 @@ html body.gchat-on .jtab{display:flex!important}
     var dj = FU1.some(function (x) { return x.c && x.k !== 'plan'; }), pl = FU1.some(function (x) { return x.k === 'plan'; });
     var sub = dj && pl ? '관심 단지·내 일정에서 확인된 새 소식이에요' : dj ? '관심 단지에서 확인된 새 소식이에요' : pl ? '내 일정에서 챙길 일이에요' : '';
     return '<div class="fu"><div class="fu-hd"><p>' + (nk ? esc(nk) + '님, ' : '') + '오늘 이것도 챙겨 볼까요?</p>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div><div class="fu-list" role="group" aria-label="맞춤 확인 제안">' +
-      FU1.map(function (x) { var k = FU.indexOf(x); if (k < 0) { k = FU.map(function (y) { return y && y.t; }).indexOf(x.t); if (k < 0) { FU.push(x); k = FU.length - 1; } } return fuCard(x, k); }).join('') + '</div></div>' + (m.om && OMSRC ? '<div class="omt-foot">' + OMSRC + '</div>' : '');
+      FU1.map(function (x) { var k = FU.indexOf(x); if (k < 0) { k = FU.map(function (y) { return y && y.t; }).indexOf(x.t); if (k < 0) { FU.push(x); k = FU.length - 1; } } return fuCard(x, k); }).join('') + '</div></div>' + (m.om && OMFOOT ? '<div class="omt-foot">' + OMFOOT + '</div>' : '');
   }
   function omRow() { if (!CHAT) return null; var L = CHAT.log(); for (var i = 0; i < L.length; i++) { var r = L[i]; if (r && r.om && !r.gone && r.at && dk(r.at) === TODAY) return r; } return null; }
   function omMore() { if (!CHAT) return null; var L = CHAT.log(); for (var i = 0; i < L.length; i++) { var r = L[i]; if (r && r.omm && r.at && dk(r.at) === TODAY) return r; } return null; }

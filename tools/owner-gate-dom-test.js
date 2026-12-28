@@ -9,7 +9,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const fuWonSrc = page.slice(page.indexOf('  function fuWon('), page.indexOf('\n', page.indexOf('  function fuWon(')));
 const R = new Function('esc', 'ATL', 'SITE', 'A', grab('mydjItems') + grab('djBand') + grab('djLink') + fuWonSrc + '; return mydjItems;')(esc, TL, '/', A);
 const omSrc = page.slice(page.indexOf('  var NEWS_TAG'), page.indexOf('  function omBody(')) + grab('omBody');
-const fuSrc = grab('fuOne') + page.slice(page.indexOf('  var OMSRC'), page.indexOf('  function fuHtml('));
+const fuSrc = grab('fuOne') + page.slice(page.indexOf('  var OMFOOT'), page.indexOf('  function fuHtml('));
 const OMB = (MY, F) => new Function('esc', 'ATL', 'SITE', 'A', 'MYDJ', 'FU', 'OMX', 'TODAY', 'dk', grab('mydjItems') + grab('djBand') + grab('djLink') + fuWonSrc + fuSrc + omSrc + '; return omBody;')(esc, TL, '/', A, MY, F, null, '2026-12-28', x => new Date(+x + 9 * 3600e3).toISOString().slice(0, 10));
 const CSS = (page.match(/<style>([\s\S]*?)<\/style>/g) || []).join('');
 const today = '2026-12-28', d8 = '20261228';
@@ -54,6 +54,7 @@ const BN = bandsOf([['59㎡대', 10], ['84㎡대', 20], ['114㎡대', 6]]);
 { const d = { code: '41135', dong: '정자동', jibun: '9-9', apt: '푸른마을', band: '59' }, e = O.groupLines([Object.assign(O.expectLine(d, null, null, today, false), { d })])[0];
   const hr = ((R(A.myWeek([d], {}, {}, today).card).match(/href="([^"]+)"/) || [])[1] || '').replace(/&amp;/g, '&');
   check('자료 확인 중 묶음 줄도 링크 단지·평형(지번 포함) 일치', e.state === 'wait' && /오늘 자료 확인 중/.test(e.text) && O.checkLinks(e, [hr]).length === 0 && /9-9/.test(decodeURIComponent(hr)), { hr, e: e.text }); }
+check('원고 출처 변수 OMSRC(표시 기록 pv 판단)를 출처 줄이 덮어쓰지 않음', !/OMSRC\s*=/.test(grab('omBody')) && (page.match(/OMSRC = ''/g) || []).length === 1);   // 12/28 관문 ⑦ c·g 에서 잡힌 이름 겹침
 (async () => {
   let pw = null; try { pw = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) {}
   if (!pw) { console.log('playwright 없음 — 화면 부분 건너뜀'); console.log(`owner-gate-dom: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0); }
