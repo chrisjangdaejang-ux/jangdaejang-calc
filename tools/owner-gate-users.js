@@ -309,7 +309,7 @@ async function usersCheck(c, site, outDir, o) {
           if (dom.dl && dom.t !== dom.dl) fails.push(`② ${k + 1}번째 줄 화면 글자와 숨은 줄(data-line)이 다름: 화면 ${String(dom.t).slice(0, 60)}`);   // 12/28 보이는 칸이 바뀌거나 빠지면 잡음
           if (dom.t != null && e.state === 'rows' && dom.links < 1) fails.push(`③ ${k + 1}번째 줄 단지 이름에 단지 정보 링크 없음`);
           if (dom.t != null && e.combo && dom.links !== (e.names || []).length) fails.push(`③ ${k + 1}번째 묶음 줄 단지 링크 ${dom.links}/${(e.names || []).length}`);
-          if (dom.t != null && (e.state === 'rows' || e.combo)) O.checkLinks(e, dom.hrefs).forEach(f => fails.push(`③ ${k + 1}번째 줄 ${f}`));   // 12/28 독립 QA: 링크가 그 단지·그 평형인지까지
+          if (dom.t != null && (e.state === 'rows' || e.combo)) O.checkLinks(e, dom.hrefs, site.replace(/\/?$/, '/') + 'assistant/').forEach(f => fails.push(`③ ${k + 1}번째 줄 ${f}`));   // 12/28 독립 QA: 링크가 그 단지·그 평형인지까지
           return { i: k, label: e.label, expected: e.text, actual: lines[k] == null ? null : lines[k], visible: !!(dom.vis && dom.inView), clipped: !!dom.clip, verdict: cmp.ok ? '일치' : '다름', fields: cmp.fields, fail: cmp.ok ? '' : cmp.fails }; });
         for (let k = 1; k < v.li.length; k++) if (v.li[k].top < v.li[k - 1].top) fails.push('③ 줄 순서가 거꾸로 그려짐');
         /* 순서: 화면 줄의 단지 이름이 기대 순서와 같은지(줄 비교와 별개로 이름만) */

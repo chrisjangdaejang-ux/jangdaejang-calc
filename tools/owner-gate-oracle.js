@@ -82,7 +82,7 @@ function gather(d, S, hist, today) {
 }
 /** 한 줄의 기대값(구조 + 글자). S 가 null 이면 자료를 못 받은 것 */
 /** '114㎡대' → '114㎡(34평)대'(화면 assistant-core bandPy 와 따로 만든 같은 규칙) */
-function bandPy(b) { const m = /^(\d+(?:\.\d+)?)\s*(?:(?:㎡|m²|m2)\s*대)?$/.exec(String(b || '').trim()); return m ? m[1] + '㎡(' + Math.round(+m[1] * 121 / 400) + '평)대' : String(b || ''); }
+function bandPy(b) { const m = /^(\d+(?:\.\d+)?)\s*(?:(?:㎡|m²|m2)\s*대?)?$/.exec(String(b || '').trim()); return m ? m[1] + '㎡(' + Math.round(+m[1] * 121 / 400) + '평)대' : String(b || ''); }
 /** 12/28 화면: 거래 없는 단지(none)·자료 확인 중(wait)은 줄마다가 아니라 끝에 한 줄로 묶음 → 기대 줄도 같은 차례로(거래 있는 단지 → 새 거래 없음 묶음 → 확인 중 묶음) */
 function groupLines(es) {
   const rows = es.filter(e => e.state === 'rows'), out = rows.slice();
@@ -133,14 +133,17 @@ function liRead(x) {
 /** 12/28 독립 QA #900 차단 2: 링크 수가 아니라 링크가 가리키는 단지(d)·평형(b)까지 대조(화면 코드와 따로 만든 규칙).
     단지 정보 화면(mine/)의 평형 열쇠는 '59㎡대' 모양 — 예전 글자 '59'·'59㎡(18평)대'도 같은 열쇠로 */
 function bandKey(b) { const m = /^(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2)?\s*(?:\(\s*\d+\s*평\s*\))?\s*대?$/.exec(String(b == null ? '' : b).trim()); return m ? m[1] + '㎡대' : String(b == null ? '' : b).trim(); }
-function hrefOf(h) { try { const u = new URL(String(h || ''), 'https://x.invalid/'); if (!/(^|\/)mine\/$/.test(u.pathname)) return null; return { d: u.searchParams.get('d') || '', b: u.searchParams.get('b') || '' }; } catch (e) { return null; } }
+/** 링크가 실제로 여는 주소를 '시험이 연 화면 주소(page)' 기준으로 풀어, 같은 사이트의 단지 정보(mine/)일 때만 인정(12/28 독립 QA: 외부 사이트·다른 프로젝트·assistant/mine/ 이 통과하던 것).
+    page 는 관문이 직접 연 …/assistant/ 주소 — 검사 대상 링크에서 기준을 뽑지 않음. page 가 없거나 이상하면 모두 틀림으로 봄 */
+function mineOf(page) { try { const p = new URL(String(page || '')); if (!/^https?:$/.test(p.protocol) || !/\/assistant\/(index\.html)?$/.test(p.pathname)) return null; return new URL('../mine/', p); } catch (e) { return null; } }
+function hrefOf(h, page) { try { const m = mineOf(page); if (!m || !String(h || '').trim()) return null; const u = new URL(String(h), page); if (u.origin !== m.origin || u.username || u.password || u.pathname !== m.pathname || u.searchParams.getAll('d').length !== 1 || u.searchParams.getAll('b').length > 1) return null; return { d: u.searchParams.get('d') || '', b: u.searchParams.get('b') || '' }; } catch (e) { return null; } }
 function expectHref(d) { return d ? { d: [String(d.code || ''), d.dong || '', d.jibun || '', d.apt || ''].join('|'), b: d.band ? bandKey(d.band) : '' } : null; }
-/** e = 기대 줄(groupLines 결과), hrefs = 화면 줄의 보이는 단지 정보 링크(차례대로) → 실패 글자 목록 */
-function checkLinks(e, hrefs) {
-  const want = e.combo ? (e.ds || []).map(expectHref) : [expectHref(e.d)], got = (hrefs || []).map(hrefOf), fails = [];
+/** e = 기대 줄(groupLines 결과), hrefs = 화면 줄의 보이는 단지 정보 링크(차례대로), page = 관문이 연 화면 주소 → 실패 글자 목록 */
+function checkLinks(e, hrefs, page) {
+  const want = e.combo ? (e.ds || []).map(expectHref) : [expectHref(e.d)], got = (hrefs || []).map(h => hrefOf(h, page)), fails = [];
   if (got.length !== want.length) fails.push(`단지 정보 링크 ${got.length}개 / 기대 ${want.length}개`);
   want.forEach((w, i) => { const g = got[i];
-    if (!w) return; if (!g) { fails.push(`${i + 1}번째 단지 링크 없음·주소 모양 틀림`); return; }
+    if (!w) return; if (!g) { fails.push(`${i + 1}번째 단지 링크 없음·우리 단지 정보 주소가 아님`); return; }
     if (g.d !== w.d) fails.push(`${i + 1}번째 단지 링크가 다른 단지(${g.d.split('|').pop() || g.d}) — 기대 ${w.d.split('|').pop()}`);
     else if (g.b !== w.b) fails.push(`${i + 1}번째 단지 링크 평형 '${g.b}' — 기대 '${w.b}'`); });
   return fails;

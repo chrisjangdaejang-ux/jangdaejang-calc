@@ -7,6 +7,7 @@ const page = fs.readFileSync(path.join(__dirname, '..', 'assistant', 'index.html
 const grab = name => { const i = page.indexOf('  function ' + name + '('); let j = page.indexOf('\n  }\n', i); return page.slice(i, j + 4); };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const R = new Function('esc', 'ATL', 'SITE', grab('mydjItems') + grab('djBand') + grab('djLink') + '; return mydjItems;')(esc, TL, '/');
+const PAGE = 'http://127.0.0.1:8080/assistant/', CL = (e, hs, pg) => O.checkLinks(e, hs, pg === undefined ? PAGE : pg);
 const today = '2026-12-28', d8 = '20261228';
 /* 차단 1 반례: 같은 리센츠 84㎡·59㎡ 관심, 84㎡만 거래 2건 + 다른 동 같은 이름 + 예전 평형 글자 '84' */
 const L = [{ code: '11710', dong: '잠실동', apt: '리센츠', band: '84㎡대' }, { code: '11710', dong: '잠실동', apt: '리센츠', band: '59㎡대' }, { code: '11650', dong: '서초동', apt: '디팰리스', band: '114㎡대' },
@@ -26,11 +27,21 @@ const BN = bandsOf([['59㎡대', 10], ['84㎡대', 20], ['114㎡대', 6]]);
 ['59', '59㎡', '59㎡대', '59㎡(18평)대', '84', '114', '114㎡(34평)대'].forEach(b => {
   const want = b.match(/^\d+/)[0] + '㎡대', d = { code: '41135', dong: '정자동', jibun: '9-9', apt: '푸른마을', band: b };
   const Wb = A.myWeek([d], { '41135': { g: '41135', date: today, trades: [], rents: [] } }, {}, today).card, hr = (R(Wb).match(/href="([^"]+)"/) || [])[1] || '', o = opens(hr.replace(/&amp;/g, '&'), BN);
-  check(`평형 '${b}' → 링크가 ${want}를 엶(없는 평형 안내 없음)`, o.band === want && !o.miss && O.checkLinks(O.groupLines([Object.assign(O.expectLine(d, { g: '41135', date: today, trades: [], rents: [] }, null, today, false), { d })])[0], [hr.replace(/&amp;/g, '&')]).length === 0, { hr, o });
+  check(`평형 '${b}' → 링크가 ${want}를 엶(없는 평형 안내 없음)`, o.band === want && !o.miss && CL(O.groupLines([Object.assign(O.expectLine(d, { g: '41135', date: today, trades: [], rents: [] }, null, today, false), { d })])[0], [hr.replace(/&amp;/g, '&')]).length === 0, { hr, o });
 });
 { const d = { code: '41135', dong: '정자동', jibun: '9-9', apt: '푸른마을', band: '59' }, e = O.groupLines([Object.assign(O.expectLine(d, null, null, today, false), { d })])[0];
   const hr = ((R(A.myWeek([d], {}, {}, today).card).match(/href="([^"]+)"/) || [])[1] || '').replace(/&amp;/g, '&');
-  check('자료 확인 중 묶음 줄도 링크 단지·평형(지번 포함) 일치', e.state === 'wait' && /오늘 자료 확인 중/.test(e.text) && O.checkLinks(e, [hr]).length === 0 && /9-9/.test(decodeURIComponent(hr)), { hr, e: e.text }); }
+  check('자료 확인 중 묶음 줄도 링크 단지·평형(지번 포함) 일치', e.state === 'wait' && /오늘 자료 확인 중/.test(e.text) && CL(e, [hr]).length === 0 && /9-9/.test(decodeURIComponent(hr)), { hr, e: e.text }); }
+/* 12/28 독립 QA #900 3차: 이름·가격·쿼리는 그대로, 도착 주소만 틀린 링크 — 실제 연 화면 주소 기준으로 대조 */
+{ const GH = 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assistant/';
+  const e = { d: { code: '11710', dong: '잠실동', apt: '리센츠', band: '84㎡대' } }, Q = '?d=' + encodeURIComponent('11710|잠실동||리센츠') + '&b=' + encodeURIComponent('84㎡대') + '&from=asst';
+  [['로컬', PAGE, '/mine/'], ['로컬 상대', PAGE, '../mine/'], ['Pages', GH, '/jangdaejang-calc/mine/'], ['Pages 상대', GH, '../mine/'], ['Pages 전체 주소', GH, 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/mine/'], ['Pages index.html 로 연 화면', GH + 'index.html', '/jangdaejang-calc/mine/']].forEach(([n, pg, base]) => check('정상 링크 통과 — ' + n, CL(e, [base + Q], pg).length === 0, CL(e, [base + Q], pg)));
+  [['외부 사이트', 'https://example.invalid/jangdaejang-calc/mine/'], ['다른 프로젝트', '/wrong-project/mine/'], ['상대 mine/(assistant/mine/ 로 감)', 'mine/'], ['프로젝트 빠짐', '/mine/'], ['프로토콜 생략 외부', '//example.invalid/jangdaejang-calc/mine/'], ['http 로 내려감', 'http://chrisjangdaejang-ux.github.io/jangdaejang-calc/mine/'], ['계정 끼움', 'https://a@chrisjangdaejang-ux.github.io/jangdaejang-calc/mine/'], ['mine/ 아래 다른 화면', '/jangdaejang-calc/mine/calendar/']].forEach(([n, base]) => check('오류 주입 — ' + n + ': 관문 실패', CL(e, [base + Q], GH).length > 0));
+  check('오류 주입 — d 가 두 번', CL(e, ['/jangdaejang-calc/mine/' + Q + '&d=x'], GH).length > 0);
+  check('기준 주소 없으면 통과시키지 않음', CL(e, ['/mine/' + Q], null).length > 0 && CL(e, ['/mine/' + Q], 'https://x.invalid/').length > 0);
+  const c = { combo: true, ds: [e.d, { code: '11710', dong: '잠실동', apt: '리센츠', band: '59㎡대' }] }, hs = ['/jangdaejang-calc/mine/' + Q, '/jangdaejang-calc/mine/' + Q.replace('&b=84', '&b=59')];
+  check('묶음 줄: 정상 통과·둘째만 외부면 실패', CL(c, hs, GH).length === 0 && CL(c, [hs[0], 'https://example.invalid' + hs[1]], GH).length === 1);
+  check("평형 '59㎡' 표시도 평 병기", O.bandPy('59㎡') === '59㎡(18평)대' && A.bandPy('59㎡') === '59㎡(18평)대'); }
 (async () => {
   let pw = null; try { pw = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) {}
   if (!pw) { console.log('playwright 없음 — 화면 부분 건너뜀'); console.log(`owner-gate-dom: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0); }
@@ -53,15 +64,15 @@ const BN = bandsOf([['59㎡대', 10], ['84㎡대', 20], ['114㎡대', 6]]);
   v = await read(html.replace('>리센츠 59㎡(18평)대</a>', '>리센츠</a>'));
   check('오류 주입 — 묶음 줄 평형 빠짐: 관문 실패', !O.compareLine(exp[1], v[1].t).ok, v[1]);
   /* 차단 2 반례: 보이는 글자·data-line 은 그대로, 링크 대상만 틀림 → 링크 대조가 잡아야 함 */
-  check('정상: 링크 대상 대조 통과(거래 줄·묶음 줄)', !O.checkLinks(exp[0], v0[0].hrefs).length && !O.checkLinks(exp[1], v0[1].hrefs).length, v0.map(x => x.hrefs));
+  check('정상: 링크 대상 대조 통과(거래 줄·묶음 줄)', !CL(exp[0], v0[0].hrefs).length && !CL(exp[1], v0[1].hrefs).length, v0.map(x => x.hrefs));
   v = await read(html.replace(/(<a class="omdj-a" href=")[^"]*"/, '$1/mine/?d=99999&b=59"'));
-  check('오류 주입 — 거래 줄 링크 d=99999&b=59(글자 그대로): 관문 실패', O.compareLine(exp[0], v[0].t).ok && O.checkLinks(exp[0], v[0].hrefs).length > 0, O.checkLinks(exp[0], v[0].hrefs));
+  check('오류 주입 — 거래 줄 링크 d=99999&b=59(글자 그대로): 관문 실패', O.compareLine(exp[0], v[0].t).ok && CL(exp[0], v[0].hrefs).length > 0, CL(exp[0], v[0].hrefs));
   v = await read(html.replace(/(<a class="omdj-na" href="[^"]*?)59%E3%8E%A1%EB%8C%80/, '$184%E3%8E%A1%EB%8C%80'));
-  check('오류 주입 — 묶음 줄 리센츠 59㎡ 링크가 84㎡대를 엶: 관문 실패', O.checkLinks(exp[1], v[1].hrefs).some(f => /평형/.test(f)), O.checkLinks(exp[1], v[1].hrefs));
+  check('오류 주입 — 묶음 줄 리센츠 59㎡ 링크가 84㎡대를 엶: 관문 실패', CL(exp[1], v[1].hrefs).some(f => /평형/.test(f)), CL(exp[1], v[1].hrefs));
   { const hs = v0[1].hrefs.slice(); [hs[2], hs[3]] = [hs[3], hs[2]];
-    check('오류 주입 — 같은 이름 다른 동(정자동·창전동) 링크 서로 바뀜: 관문 실패', O.checkLinks(exp[1], hs).filter(f => /다른 단지/.test(f)).length === 2, O.checkLinks(exp[1], hs)); }
-  check('오류 주입 — 묶음 줄 링크 하나 빠짐: 링크 대조 실패', O.checkLinks(exp[1], v0[1].hrefs.slice(0, 3)).length > 0);
-  check('오류 주입 — 단지 정보가 아닌 주소: 관문 실패', O.checkLinks(exp[0], ['/map/?d=x']).length > 0);
+    check('오류 주입 — 같은 이름 다른 동(정자동·창전동) 링크 서로 바뀜: 관문 실패', CL(exp[1], hs).filter(f => /다른 단지/.test(f)).length === 2, CL(exp[1], hs)); }
+  check('오류 주입 — 묶음 줄 링크 하나 빠짐: 링크 대조 실패', CL(exp[1], v0[1].hrefs.slice(0, 3)).length > 0);
+  check('오류 주입 — 단지 정보가 아닌 주소: 관문 실패', CL(exp[0], ['/map/?d=x']).length > 0);
   await br.close();
   console.log(`owner-gate-dom: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('시험 오류', e); process.exit(1); });

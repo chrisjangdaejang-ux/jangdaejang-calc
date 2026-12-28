@@ -385,7 +385,7 @@
   };
   const djId = d => [d.code, d.dong || '', d.apt, d.band || ''].join('|');
   /** 평형대 글자에 평 같이: '114㎡대' → '114㎡(34평)대'(대표 12/28 '모든 면적 평 병기'). 이미 평이 있거나 모양이 다르면 그대로 */
-  const bandPy = b => { const m = /^(\d+(?:\.\d+)?)\s*(?:(?:㎡|m²|m2)\s*대)?$/.exec(String(b || '').trim()); return m ? `${m[1]}㎡(${Math.round(+m[1] / 3.305785)}평)대` : String(b || ''); };
+  const bandPy = b => { const m = /^(\d+(?:\.\d+)?)\s*(?:(?:㎡|m²|m2)\s*대?)?$/.exec(String(b || '').trim()); return m ? `${m[1]}㎡(${Math.round(+m[1] / 3.305785)}평)대` : String(b || ''); };
   const djRef = d => ({ code: String(d.code || ''), dong: String(d.dong || ''), apt: String(d.apt || ''), band: String(d.band || ''), jibun: String(d.jibun || '') });
   /** 단지 상세 화면 주소(assets/assistant-tools.js danjiHref 와 같은 규칙 — 그 파일이 없을 때도 같은 모양) */
   const djHref = (d, band) => {
