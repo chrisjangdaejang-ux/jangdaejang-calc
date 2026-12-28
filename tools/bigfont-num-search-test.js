@@ -33,5 +33,7 @@ t(nm2('청평리 위너스빌') === '', '③ 리만 적었는데 그 리에 없�
 /* #936 QA: 이름에 다른 리 이름이 든 건물('청평리 휴먼스빌' 이름의 가평읍 건물)보다 적은 리의 건물 먼저 */
 const g3 = new Map([['a', { key: 'a', dong: '청평면 청평리', jibun: '1', name: '휴먼스빌', bands: [], n: 3 }], ['b', { key: 'b', dong: '가평읍 읍내리', jibun: '2', name: '청평리 휴먼스빌', bands: [], n: 3 }]]);
 t(R.searchBld(g3, '청평리 휴먼스빌').map(x => x.dong).join('|') === '청평면 청평리', '③ 적은 리 안을 먼저(이름 조각 충돌)', R.searchBld(g3, '청평리 휴먼스빌').map(x => x.dong));
+const g4 = new Map([['p', { key: 'p', dong: '조종면 현리', jibun: '1', name: '네이처힐2차(1,2동)', bands: [], n: 3 }], ['q', { key: 'q', dong: '조종면 현리', jibun: '2', name: '네이처힐2차(3,4동)', bands: [], n: 3 }]]);
+t(R.searchBld(g4, '현리 네이처힐2차(1,2동)').map(x => x.key).includes('p') && R.searchBld(g4, '조종면 현리 네이처힐2차(3,4동)').map(x => x.key).includes('q'), '③ 괄호 든 이름 그대로 넣으면 찾음(#936 QA 양성 누락)');
 console.log(`큰 글씨 숫자·전월세 찾기 시험: 통과 ${ok} · 실패 ${bad}`);
 process.exit(bad ? 1 : 0);

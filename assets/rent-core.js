@@ -127,7 +127,7 @@
   function searchBld(groups, q, limit) {
     const m = M(); if (!m.normName(q)) return [];
     const run = (qq, dong) => { const out = [];
-      for (const d of groups.values()) { if (dong && !dong.has(d.dong)) continue; const r = m.matchName(d.name || d.jibun, qq); if (r >= 0) out.push([r, -d.n, d]); }
+      for (const d of groups.values()) { if (dong && !dong.has(d.dong)) continue; const nm = d.name || d.jibun; let r = m.matchName(nm, qq); if (r < 0 && m.normName(nm) === m.normName(qq)) r = 0; if (r >= 0) out.push([r, -d.n, d]); }   // 괄호 든 이름 '네이처힐2차(1,2동)'은 matchName 이 못 맞춤 → 이름이 똑같으면 맞음(#936 QA 양성 누락)
       out.sort((a, b) => a[0] - b[0] || a[1] - b[1]); return out.slice(0, limit || 20).map(x => x[2]); };
     let hit;
     /* 사람들이 흔히 쓰는 '송죽동 효승빌'·'탑팰리스 오피스텔'(화면 실사용 시험 12/21) — 이름만으로는 못 찾을 때만
