@@ -275,9 +275,10 @@ function histOf(hist, d) {
   /* 전월세 줄의 갱신 비교 근거는 한 신고 줄의 묶음이라 쪼개지 않음: 온전한 줄(11칸) 우선, 가장 늦은 날의 묶음이 하나로 모이지 않으면 '비교 모름' */
   const lease = R => { const o = one(R), nn = v => (v === '' || v == null ? '' : v), pack = r => JSON.stringify([5, 6, 8, 9, 10].map(i => String(nn(r[i])))); const known = R.filter(r => nn(r[5]) !== ''); if (!known.length || o.length < 7) return o;
     const whole11 = known.filter(r => r.length > 10), pool = whole11.length ? whole11 : known, top = pool.reduce((m, r) => (r[0] > m ? r[0] : m), ''), last = pool.filter(r => r[0] === top), pick = last[0];
-    const later = whole11.length ? known.filter(r => r.length <= 10 && r[0] > top && nn(r[6]) !== '' && String(r[6]) !== String(nn(pick[6]))) : [];
-    const bad = last.some(r => pack(r) !== pack(pick)) || later.length > 0;
-    [6, 8, 9, 10].forEach(i => { if (i < o.length) o[i] = bad ? '' : nn(pick[i]); }); o[5] = last.every(r => r[5] === pick[5]) || !bad ? pick[5] : ''; if (bad && o.length > 7) o[7] = ''; return o; };
+    const says = (r, i) => String(nn(r[i])) !== '';   // 그 줄에 실제로 적힌 칸만 견줌(짧은 옛 줄이 모르는 칸은 상충 아님)
+    const against = R.filter(r => r !== pick && !(r[0] < top)).filter(r => { for (let i = 5; i <= 10; i++) { if (!says(r, i)) continue; if (!says(pick, i)) { if (i !== 7) return true; } else if (String(r[i]) !== String(pick[i])) return true; } return false; });
+    const bad = last.some(r => pack(r) !== pack(pick)) || against.length > 0, newest = known.reduce((m, r) => (r[0] > m ? r[0] : m), ''), kinds = known.filter(r => r[0] === newest).map(r => r[5]);
+    [6, 8, 9, 10].forEach(i => { if (i < o.length) o[i] = bad ? '' : nn(pick[i]); }); o[5] = !bad ? pick[5] : kinds.every(k => k === kinds[0]) ? kinds[0] : ''; if (bad && o.length > 7) o[7] = ''; return o; };
   const u = c => { const m = {}; [].concat(...L.map(h => h[c])).forEach(r => { const k = r.slice(1, 5).join('|'); (m[k] = m[k] || []).push(r); }); return Object.values(m).map(R => (R.length > 1 ? (c === 'rt' ? lease(R) : one(R)) : R[0])); }, j = [].concat(...L.map(h => h.j || []));
   return { tr: u('tr'), rt: u('rt'), ...(j.length ? { j } : {}) };
 }

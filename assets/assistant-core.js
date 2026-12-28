@@ -391,12 +391,13 @@
   /* 같은 거래를 적은 모든 옛 줄을 한 번에: 본 날 = 가장 늦은 날, 나머지 칸 = 그 칸이 적힌 줄 가운데 가장 늦게 본 줄의 값(적힌 날이 같은데 값이 다르면 비움 — 권리 사용·미사용을 근거 없이 단정하지 않음).
      두 줄씩 차례로 합치면 앞에서 덮은 날짜가 다음 비교를 흐리므로(12/29 독립 QA #908) 원래 줄만 견줌 */
   /* 갱신 비교 근거(구분·증감률·종전 월세·환산액·환산율 = 5·6·8·9·10번 칸)는 한 줄에서 통째로 — 칸마다 따로 고르면 반전세 갱신이 순수 전세 갱신으로 바뀜(12/29 독립 QA #908).
-     가장 늦게 본 온전한 줄(11칸)을 쓰고, 같은 날 서로 다르거나 더 늦은 옛 모양 줄과 증감률이 다르면 증감률·종전 월세·권리 여부를 모두 비워 갱신 비교를 하지 않음(금액·건수는 그대로) */
+     가장 늦게 본 온전한 줄(11칸)을 쓰고, 같은 날이거나 더 늦은 줄에 적힌 값(신규/갱신 구분·증감률·권리·종전 월세 — 줄 길이와 무관)이 하나라도 다르면 증감률·종전 월세·권리 여부를 모두 비워 갱신 비교를 하지 않음. 구분은 가장 늦은 날의 값(그날 서로 다르면 모름), 금액·건수는 그대로 */
   const djRow = L => { const has = v => v !== '' && v != null, n = Math.max(...L.map(r => r.length)), out = [L.map(r => String(r[0])).sort().pop()], TU = [5, 6, 8, 9, 10], tu = r => TU.map(i => (has(r[i]) ? String(r[i]) : '')).join('|');
     for (let i = 1; i < n; i++) { const V = L.filter(r => has(r[i])), d = V.map(r => String(r[0])).sort().pop(), U = [...new Set(V.filter(r => String(r[0]) === d).map(r => String(r[i])))]; out.push(U.length === 1 ? V.find(r => String(r[0]) === d && String(r[i]) === U[0])[i] : ''); }
     const B = L.filter(r => has(r[5])), F = B.filter(r => r.length >= 11), C = F.length ? F : B; if (!C.length || n < 7) return out;
-    const d = C.map(r => String(r[0])).sort().pop(), T = C.filter(r => String(r[0]) === d), clash = new Set(T.map(tu)).size > 1 || B.some(r => r.length < 11 && F.length && String(r[0]) > d && has(r[6]) && String(r[6]) !== String(T[0][6]));
-    TU.forEach(i => { if (i < n) out[i] = clash ? (i === 5 && new Set(T.map(r => String(r[5]))).size === 1 ? T[0][5] : '') : T[0][i] == null ? '' : T[0][i]; }); if (clash && n > 7) out[7] = '';
+    const d = C.map(r => String(r[0])).sort().pop(), T = C.filter(r => String(r[0]) === d), P = T[0], off = r => [5, 6, 7, 8, 9, 10].some(i => has(r[i]) && (has(P[i]) ? String(r[i]) !== String(P[i]) : i !== 7));
+    const clash = new Set(T.map(tu)).size > 1 || L.some(r => String(r[0]) >= d && off(r)), ld = B.map(r => String(r[0])).sort().pop(), U5 = [...new Set(B.filter(r => String(r[0]) === ld).map(r => String(r[5])))];
+    TU.forEach(i => { if (i < n) out[i] = clash ? (i === 5 && U5.length === 1 ? U5[0] : '') : P[i] == null ? '' : P[i]; }); if (clash && n > 7) out[7] = '';
     return out; };
   function djHist(hist) {
     const G = {}, H = {}, same = r => r.slice(1, 5).join('|');
