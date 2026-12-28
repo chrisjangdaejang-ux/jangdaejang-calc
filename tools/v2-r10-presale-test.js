@@ -96,6 +96,29 @@ const outsOf = bodies => [].concat(...bodies.map(b => (b.items || []).filter(i =
       t(/아파트 기간별/.test(o.caps) && /분양권 자료는 확인하지 못했어요/.test(o.hy.t), '④ 대조: 답이 아파트 값을 그 이름으로 썼으면 아파트 표는 붙음(옳은 답을 막지 않음)', [o.caps, o.hy.t]);
       const o1 = await go('분양권 시세 얼마야', PA, '분양권 자료는 확인하지 못했어요.', rf); t(!/707|4억 1,000/.test(o1.hy.t) && !(o1.hy.tradeTables || []).length, "④ '시세' 질문에도 아파트 핵심 줄을 끼워 넣지 않음", o1.hy.t); }
   }
+  /* ===== 3차 HOLD: 숫자의 주인 = 조회 ID ===== */
+  { const P = { kind: 'presale', deal: 'sale', region: '대구 달서구', dong: '월성동', months: 12 }, A = Object.assign({}, P, { kind: 'apt' }), PA = [['area_trades', P], ['area_trades', A]], Q = '대구 달서구 월성동 분양권 최근 1년 거래만 알려줘', FAILP = c => c.args.kind === 'presale' ? { ok: false, why: 'nodata' } : APT;
+    const go = async (q, calls, finals, rs) => { const M = mk([{ calls }].concat([].concat(finals).map(f => ({ final: f }))), rs || res); const x = await M.ask(q); return { hy: x.hy, t: x.hy.t, caps: (x.hy.tradeTables || []).map(g => g.cap).join(' | '), n: (x.hy.tradeTables || []).length, fix: M.bodies.filter(b => b.fix).map(b => b.fix.prev) }; };
+    for (const f of ['분양권은 최근 1년 707건이에요.', '분양권 가운데값은 4억 1,000만 원이에요.', '월성동 분양권을 봤어요. 최근 1년 707건입니다.']) { const o = await go(Q, PA, f, FAILP);
+      t(!/707|4억 1,000/.test(o.t) && /분양권·입주권 실거래는 확인하지 못했어요/.test(o.t) && !o.n && o.fix.length === 1, `⑤ 분양권 실패 + 아파트 숫자 → 확인 못 함: ${f}`, o); }
+    { const o = await go(Q, PA, '분양권 최근 1년 707건입니다.'); t(!/707/.test(o.t) && /166건/.test(o.t) && /분양권/.test(o.caps) && !/아파트 기간별/.test(o.caps), '⑤ 분양권 성공 166건인데 707건이라 쓰면 바로잡음', o); }
+    { const o = await go(Q, PA, ['분양권 최근 1년 707건입니다.', '분양권 최근 1년 166건이에요.']); t(/최근 1년 166건이에요/.test(o.t) && !/아파트 기간별/.test(o.caps), '⑤ 다시 쓴 답이 맞으면 그대로', o); }
+    for (const f of ['분양권 최근 1년 166건이에요.', '분양권은 166건이고 기존 아파트는 707건이에요.', '기존 아파트 707건, 분양권 166건입니다.', '기존 아파트는 분양권보다 많은 707건이에요.', '**기존 아파트**\n- 최근 1년 707건\n\n**분양권**\n- 최근 1년 166건', '아파트 분양권은 166건이에요.']) { const o = await go(Q, PA, f); t(!o.fix.length && o.t.indexOf(f.split('\n')[0]) >= 0, `⑤ 대조: 옳은 문장은 막지 않음: ${f.replace(/\n/g, ' ')}`, o); }
+    /* 같은 종류 · 다른 기간·지역 */
+    const T = (place, lab, sp, n, med) => ({ ok: true, value: { head: `${place} · 아파트` }, asOf: `${lab} ${sp} 계약`, tradeTables: [{ cap: `${place} · 아파트 기간별 거래 수·중간값`, head: ['기간(계약일)', '거래 수', '거래가 중간값'], rows: [[`${lab}\n${sp}`, `${n}건`, `${med}억 원\n${n}건 기준`]], months: [12] }] });
+    const R = c => /서초/.test(c.args.region) ? (c.args.months === 9 ? { ok: false, why: 'nomatch' } : T('서초구', '최근 1년', '2025.12.25~2026.12.24', 88, 21)) : c.args.months === 3 ? T('강남구', '최근 3개월', '2026.09.25~2026.12.24', 33, 26) : T('강남구', '최근 1년', '2025.12.25~2026.12.24', 101, 25);
+    const C = (region, months) => ['area_trades', { kind: 'apt', deal: 'sale', region, months }], G12 = C('서울 강남구', 12), G3 = C('서울 강남구', 3), S12 = C('서울 서초구', 12), S9 = C('서울 서초구', 9);
+    { const o = await go('서울 강남구 아파트 최근 1년과 3개월 거래 비교', [G12, G3], '강남구 아파트는 최근 1년 101건, 최근 3개월 33건이에요.', R); t(o.n === 2 && /101건/.test(o.t) && /33건/.test(o.t), '⑤ 같은 종류라도 기간이 다르면 표 둘', o); }
+    { const o = await go('서울 강남구 아파트 최근 1년과 3개월 거래 비교', [G12, G3], '강남구 아파트는 최근 3개월 33건이에요.', R); t(o.n === 1 && /3개월/.test(o.hy.tradeTables[0].rows[0][0]), '⑤ 답이 쓴 기간의 표만', o); }
+    const TB = require('../assets/asst-tables.js'), X = c => ({ tool: c[0], args: c[1], r: R({ args: c[1] }) }), TV = { tool: 'trade_volume', args: { kind: 'apt' }, r: { ok: true, value: { head: '3,210건' } } };
+    t(TB.pick([X(G12), X(S12)], '강남구 101건, 서초구 88건이에요.').show.length === 2, '⑤ 지역이 다르면 다른 조회');
+    t(TB.misattributed('서초구 아파트는 최근 1년 101건이에요.', [X(G12), X(S12)]).length === 1 && !TB.misattributed('강남구 101건, 서초구 88건', [X(G12), X(S12)]).length, '⑤ 다른 지역 숫자를 제 것처럼 쓰면 걸림');
+    { const L = [X(G12), X(S9)]; t(TB.failedQueries(L).length === 1 && !TB.pick(L, '서초구 자료는 확인하지 못했어요.').show.length && TB.misattributed('서초구 아파트 101건이에요.', L)[0].none, '⑤ 서초구 실패를 강남구 성공으로 상쇄하지 않음'); }
+    t(!TB.failedQueries([X(S9), X(S9)].map((x, i) => i ? Object.assign({}, x, { r: X(S12).r }) : x)).length, '⑤ 같은 조건을 다시 불러 받으면 실패가 풀림');
+    t(TB.pick([X(G12), X(G12)], '').show.length === 1, '⑤ 같은 조회는 한 번만');
+    { const same = [{ tool: 'area_trades', args: P, r: PRE }, { tool: 'area_trades', args: A, r: JSON.parse(JSON.stringify(APT).replace(/707건/g, '166건')) }]; t(!TB.misattributed('분양권은 166건이에요.', same).length, '⑤ 두 조회의 건수가 우연히 같아도 옳은 문장은 통과'); }
+    t(TB.misattributed('분양권은 3,210건이에요.', [{ tool: 'area_trades', args: P, r: PRE }, TV]).length === 1, '⑤ 거래량 도구의 아파트 건수를 분양권으로 써도 걸림');
+  }
   /* 합산 판정 단위 시험: 더해도 되는 경우는 막지 않음 */
   { const TB = require('../assets/asst-tables.js'), g = (cap, sp, n) => ({ ok: true, value: {}, tradeTables: [{ cap: cap + ' 기간별 거래 수·중간값', head: ['기간', '거래 수', '중간값'], rows: [['최근 1년\n' + sp, n + '건', '1억 원']], months: [12] }] }), S1 = '2025.12.25~2026.12.24', x = (kind, r) => ({ tool: 'area_trades', args: { kind }, r });
     const bad = (a, b, txt) => TB.mixedSums(txt || '합치면 30건이에요', [a, b]).length;
