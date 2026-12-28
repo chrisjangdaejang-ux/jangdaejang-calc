@@ -1041,7 +1041,8 @@ function lgRows(k, gus){
   }
   return out;
 }
-const liveOn = () => !!(MLIVE && K && MAP && MAP.kind === 'kakao' && S.mode === 'price' && !HQQ && MAP.zoom() >= 16);
+let LGMOVE = false;   // 지도를 끌거나 확대하는 중 — 멈출 때(idle)까지 새 물음 없음(12/28 독립 QA #940)
+const liveOn = () => !!(!LGMOVE && MLIVE && K && MAP && MAP.kind === 'kakao' && S.mode === 'price' && !HQQ && MAP.zoom() >= 16);
 /** 조건을 벗어나면(확대 15 이하·지역 분석·조건 검색) 예약과 남은 물음을 바로 멈춤 */
 let LGSIG = '';
 function liveStop(){ clearTimeout(LGTM); LGTM = null; LGSIG = ''; if (LGEO) LGEO.stop(); }
@@ -3515,8 +3516,8 @@ async function init(){
   try { MAP = await E.create($('map'), v); }
   catch (e) { status('지도를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.'); return; }
   document.documentElement.dataset.mapEngine = MAP.kind + (MAP.tiles ? ':' + MAP.tiles : '');
-  MAP.onIdle(() => { MOVED = false; render(); });
-  MAP.onMoveStart(() => { MOVED = true; const lt = $('lotTap'); if (lt) lt.remove(); });
+  MAP.onIdle(() => { MOVED = false; LGMOVE = false; render(); });
+  MAP.onMoveStart(() => { MOVED = true; LGMOVE = true; liveStop(); const lt = $('lotTap'); if (lt) lt.remove(); });
   MAP.onTap(ll => { $('sres').innerHTML = ''; if (!$('sheet').hidden) { closeSheet(); return; } lotTap(ll); });   // 빈 곳을 누르면(카드가 닫혀 있을 때) 그 자리 땅·건물 정보 단추
   addEventListener('pointerdown', () => { MOVED = false; }, true);
   addEventListener('resize', () => { syncTop(); syncPanel(); MAP.relayout(); render(); });

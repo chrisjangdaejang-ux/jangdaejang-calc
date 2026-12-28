@@ -38,12 +38,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   check('지도를 옮기면 남은 줄은 버리고 새 동네부터', calls === 3 && /135-9$/.test(seen[2]), seen);
   /* 반례 #937: 묻는 중에 확대를 풀면 진행 중인 4건만 끝나고 새 물음은 0 — 실제 화면 코드(liveGeo·liveOn·liveStop)를 그대로 실행 */
   { const pg = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8'), a = pg.indexOf('const MLIVE = window.JDJ_MAPLIVE;'), b = pg.indexOf('function kInView(bb){');
+    /* 실제 화면의 이동 시작·멈춤 처리 글을 그대로 꺼내 씀 */
+    const cb = n => { const k = pg.indexOf('MAP.' + n + '(() => {') + ('MAP.' + n + '(').length, e = pg.indexOf('});', k); return pg.slice(k, e + 1); };
     const run = async change => { let n = 0; const asked = []; const st = { z: 16, mode: 'price', kd: 'v' }, win = { JDJ_MAPLIVE: Object.assign({}, L, { kakaoAsk: () => q => { n++; asked.push(q); return wait(40).then(() => ({ st: 'ZERO_RESULT', docs: [] })); } }) };
       const KX = { v: { 11680: { st: 'ok', items: [], meta: {}, nx: ['청담동', '개포동'].flatMap(d => Array.from({ length: d === '청담동' ? 20 : 5 }, (_, i) => [d, String(i + 1), '', null, null, [20260101, 1, 1, 1], 1, null, null])) } }, o: { 11680: { st: 'ok', items: [], meta: {}, nx: Array.from({ length: 3 }, (_, i) => ['청담동', String(i + 101), '', '', 1, null, null, [], 0, [], null]) } } };
       const S = { get mode() { return st.mode; }, get kd() { return st.kd; }, dl: 's' }, MAP = { kind: 'kakao', zoom: () => st.z, bounds: () => st.bb || bb };
-      const f = new Function('window', 'KX', 'GU', 'CF', 'SD', 'S', 'MAP', 'K', 'C', 'GEO', 'IX', 'HQQ', 'bShow', 'BTY', 'render', 'bDong', 'sggOf', 'sggName', 'sdOfCode', pg.slice(a, b) + '; return { liveGeo };');
+      const f = new Function('window', 'KX', 'GU', 'CF', 'SD', 'S', 'MAP', 'K', 'C', 'GEO', 'IX', 'HQQ', 'bShow', 'BTY', 'render', 'bDong', 'sggOf', 'sggName', 'sdOfCode', 'let MOVED = false; const $ = () => null;' + pg.slice(a, b) + '; return { liveGeo, move: ' + cb('onMoveStart') + ', idle: ' + cb('onIdle') + ' };');
       const m = f(win, KX, {}, {}, {}, S, MAP, { shows: (kd, k) => kd === k, villaBld: () => ({}), offiItem: () => ({}) }, { inBox: () => true }, { sgg: { 11680: [127.047, 37.517] } }, { months: [] }, null, () => false, '', () => {}, () => rows, () => ({ sido: '서울특별시' }), () => '강남구', () => 's00');
-      m.liveGeo(bb); await wait(change.at); const n0 = n; Object.assign(st, change.st); m.liveGeo(st.bb || bb); if (change.back) { Object.assign(st, change.back); m.liveGeo(st.bb || bb); } await wait(change.after || 900); return [n0, n, asked.filter(q => /청담동/.test(q)).length, asked.length - new Set(asked).size]; };
+      m.liveGeo(bb); await wait(change.at); const n0 = n; if (change.drag) { m.move(); m.liveGeo(bb); await wait(700); const mid = n; if (change.st) Object.assign(st, change.st); m.idle(); m.liveGeo(st.bb || bb); await wait(900); return [n0, mid, asked.filter(q => /청담동/.test(q)).length, asked.length - new Set(asked).size, n]; } Object.assign(st, change.st); m.liveGeo(st.bb || bb); if (change.back) { Object.assign(st, change.back); m.liveGeo(st.bb || bb); } await wait(change.after || 900); return [n0, n, asked.filter(q => /청담동/.test(q)).length, asked.length - new Set(asked).size]; };
     let r = await run({ at: 515, st: {} }); check('조건 그대로면 20곳 모두 한 번씩', r[1] === 20, r);
     r = await run({ at: 515, st: { z: 15 } }); check('반례 — 진행 중 4건에서 확대 15: 새 물음 0', r[0] === 4 && r[1] === 4, r);
     r = await run({ at: 515, st: { mode: 'reg' } }); check('반례 — 지역 분석으로 바꿈: 새 물음 0', r[0] === 4 && r[1] === 4, r);
@@ -53,6 +55,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     r = await run({ at: 515, st: { bb: bbG } }); check('옮긴 동네 5곳은 이어서 물음', r[1] === 9 && r[2] === 4, r);
     r = await run({ at: 515, st: { kd: 'o' }, after: 300 }); check('반례 #938: 빌라→오피스텔: 빌라 새 물음 0', r[1] === 4, r);
     r = await run({ at: 515, st: { bb: bbG }, back: { bb: null } }); check('빠르게 갔다 돌아오면 남은 곳만 한 번씩(중복 0)', r[2] === 20 && r[3] === 0, r);
+    r = await run({ at: 100, drag: 1, st: { bb: bbG } }); check('반례 #940: 0.5초 전에 끌기 시작 → 끄는 동안 0건, 멈춘 뒤 새 동네 5건만', r[0] === 0 && r[1] === 0 && r[2] === 0 && r[4] === 5, r);
+    r = await run({ at: 515, drag: 1, st: { bb: bbG } }); check('반례 #940: 4건 진행 중 끌기(그사이 다시 그려도) → 끄는 동안 추가 0', r[0] === 4 && r[1] === 4 && r[2] === 4 && r[4] === 9, r);
+    r = await run({ at: 515, drag: 1 }); check('끌었다가 제자리: 남은 16곳만 이어서(중복 0)', r[1] === 4 && r[4] === 20 && r[3] === 0, r);
     r = await run({ at: 100, st: { z: 14 } }); check('0.5초 전에 확대를 풀면 한 건도 안 물음', r[0] === 0 && r[1] === 0, r); }
   const src = fs.readFileSync(path.join(__dirname, '../assets/map-live.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''), page = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8');
   check('찾은 위치를 기기·서버에 저장하지 않음', !/localStorage|sessionStorage|indexedDB|fetch\(|sendBeacon|XMLHttpRequest|caches/.test(src));
