@@ -43,7 +43,7 @@
       const per = mo => { const fr = +C.periodFrom(end, mo) || 0, L = ok.filter(x => +x[0] >= fr && +x[0] <= +end);
         return { months: mo, label: C.periodName(mo), from: fr ? String(fr) : '', to: String(end), n: L.length, um: L.length >= 3 ? med(L.map(x => x[3] / x[1] * PY)) : null, tmed: L.length >= 3 ? med(L.map(x => x[3])) : null }; };
       const m3 = per(3), y1 = per(12), lead = m3.um != null && m3.n >= C.RECENT_MIN ? m3 : y1.um != null ? y1 : null;
-      out.rp = lead ? Object.assign({}, lead, { why: lead === m3 ? '' : `최근 3개월은 일반 거래 ${m3.n}건뿐이라 최근 1년 값이에요` }) : { months: 0, label: '', from: '', to: String(end), n: 0, um: null, tmed: null, why: `최근 1년 일반 거래가 ${y1.n}건뿐이라 가운데값을 내지 않았어요(3건부터)` };
+      out.rp = lead ? Object.assign({}, lead, { why: lead === m3 ? '' : `최근 3개월은 ${m3.n ? '일반 거래 ' + m3.n + '건뿐이라' : '일반 거래가 없어'} 최근 1년 값이에요` }) : { months: 0, label: '', from: '', to: String(end), n: 0, um: null, tmed: null, why: `최근 1년 일반 거래가 ${y1.n}건뿐이라 가운데값을 내지 않았어요(3건부터)` };
       out.m3 = m3; out.y1 = y1;
     }
     return out;
