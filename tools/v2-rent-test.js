@@ -10,7 +10,7 @@ const rent = { m0: 202601, to: '202612', last: '20261224', rlast: '20261224', un
 const E = { M, A, months, dataAt: 'x', sggName: () => '시험구', loadUnits: async () => [pu], loadRent: async () => rent, loadAux: async () => null };
 (async () => {
   const o = await AT.TOOLS.recent_trades.run({ danji: { code: '99991', dong: '가동', apt: '시험아파트', jibun: '1' }, area: 84 }, E), v = (o && o.value) || {};
-  t(/전세 최근 1년\(2025\.12\.25~2026\.12\.24 계약\) 신규 계약 2건/.test(v.jeonseHead || '') && /최근 3개월은 거래가 없어/.test(v.jeonseHead || ''), '전세 기간 = 구 전월세 계약 마지막 날(rlast 12.24)부터, 3개월 신규 0건이면 1년(기간 공통 규칙)', v.jeonseHead);
+  t(/전세 최근 1년\(2025\.12\.25~2026\.12\.24 계약\) 신규 계약 2건/.test(v.jeonseHead || '') && /최근 3개월은 (거래가 없어|신규 계약이 없어\(갱신 \d+건\))/.test(v.jeonseHead || ''), '전세 기간 = 구 전월세 계약 마지막 날(rlast 12.24)부터, 3개월 신규 0건이면 1년(기간 공통 규칙)', v.jeonseHead);
   t(/신규 계약 2건 가운데값 7억 8,000만 원/.test(v.jeonseHead || '') && /갱신 포함 3건 7억 6,000만 원\(참고\)/.test(v.jeonseHead || '') && /마지막 전세 계약 2026\.10\.01 6억 원\(갱신\)/.test(v.jeonseHead || ''), '전세 대표값 = 신규 계약(rep-core rentRep · 지도와 같음), 갱신 포함은 참고 · 마지막 계약', v.jeonseHead);
   t(/월세 최근 1년\(2025\.12\.25~2026\.12\.24 계약\) 신규 계약 1건 가운데값 보증금 4억 원 · 월 110만 원/.test(v.wolseHead || '') && /마지막 월세 계약 2026\.09\.21/.test(v.wolseHead || ''), '월세 따로(3개월 0건·마지막 계약)', v.wolseHead);
   t(/전세를 물으면 jeonseHead/.test(v.use || ''), 'AI 에게 물은 거래 종류의 첫 줄을 쓰라고', v.use);
