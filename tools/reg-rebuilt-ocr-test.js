@@ -5,6 +5,7 @@
    자료는 모두 가짜(tools/fixtures/reg-rebuilt — 지어낸 주소·이름). */
 const fs = require('fs'), path = require('path');
 const G = require('../assets/guard-core.js'), R = require('../assets/doc-read.js');
+const man = v => G.man(v);
 const RD = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const T = RD('tools/fixtures/reg-rebuilt/ocr-capture.txt');
 let pass = 0, fail = 0;
@@ -77,6 +78,64 @@ const run = (t, o) => { const reg = G.parseText(t, o || { weak: [], ocr: true })
   ok('⑨ 결과 화면 맨 위에 재구성본 안내 1줄', /reg && reg\.rebuilt \? `<p class="ru-rebuilt"/.test(RU));
   ok('⑨ 첨부(내 비서)·등기부 올리기 모두 사진이면 ocr 표시 전달', /ocr: ocrN > 0/.test(DA) && /weak: ocr\.weak, ocr: true/.test(RU));
   ok('⑨ 쪽마다 있는 "등기사항전부증명서 원본발급일시"를 여러 등기부로 세지 않음', /발\\s\*급\\s\*일\\s\*시/.test(RU));
+}
+/* ⑩ ChatGPT 독립 QA(12/28 HOLD) 반례 5건 — 가짜 자료. 소유자 요약 일치는 쪽 완전성의 증거가 아니에요(P0-1) · 보이는 이름 글자가 다르면 같은 사람이 아니에요(P0-2) */
+const P4 = ['등기사항전부증명서(말소사항 포함) - 집합건물', '열람일시 : 2026년12월20일 09시00분00초',
+  '1/4', '【 표 제 부 】 ( 1동의 건물의 표시 )', '1 2010년1월1일 가상특별시 가상구 시험동 7',
+  '2/4', '【 갑 구 】 ( 소유권에 관한 사항 )', '1 소유권보존 2010년1월1일 제1호 소유자 가상인 800101-*******',
+  '【 을 구 】 ( 소유권 이외의 권리에 관한 사항 )', '1 근저당권설정 2015년1월1일 제2호 2015년1월1일 설정계약 채권최고액 금100,000,000원 근저당권자 가상은행',
+  '2 1번근저당권설정등기말소 2020년1월1일 제3호 2020년1월1일 해지',
+  '3/4', '3 근저당권설정 2026년1월1일 제4호 2026년1월1일 설정계약 채권최고액 금300,000,000원 근저당권자 가상캐피탈',
+  '4/4', '-- 이 하 여 백 --', '주요 등기사항 요약 (참고용)', '1. 소유지분현황 (갑구)', '가상인 (소유자) 단독소유 가상시 1',
+  '2. 소유지분을 제외한 소유권에 관한 사항 (갑구)', '기록사항 없음', '3. (근)저당권 및 전세권 등 (을구)', '3 근저당권설정 채권최고액 금300,000,000원'].join('\n');
+const lien = x => x.it('lien'), safe = x => !x.sum.unsure && x.rep.lv === 'g';
+{ const x = run(T);   // 1) 대표 fixture
+  ok('⑩-1 대표 fixture: 나** 단독 · 판독 완료 · 요약 이름 일치', x.sum.owner === '나**' && !x.sum.co && x.sum.q.ok && x.sum.nameCheck === 'ok' && x.reg.sumOwn.eul.st === 'none' && x.reg.sumOwn.gapEtc.st === 'none', [x.sum.owner, x.sum.nameCheck, x.sum.q, x.reg.sumOwn]);
+}
+{ const x = run(T.replace('나*“* (소유자)', '김** (소유자)'));   // 2) 요약 이름 불일치
+  ok('⑩-2 요약 이름 김** ≠ 갑구 나** → 이름 불일치 · 판독 불가 · 집주인 확인 필요', x.sum.nameCheck === 'diff' && x.sum.ownerCheck === 'diff' && x.sum.unsure && x.it('own').lv === 'n' && /확인 필요/.test(x.it('own').v), [x.sum.nameCheck, x.sum.ownerCheck, x.it('own'), x.sum.q.miss]);
+  ok('⑩-2 요약 이름(김**)으로 덮지 않음 · 괜찮아요(g) 아님', x.sum.owner !== '김**' && !/김/.test(x.it('own').v) && x.rep.lv !== 'g', [x.sum.owner, x.rep.lv]);
+}
+{ const x = run(P4);   // 3) 정상 4쪽
+  ok('⑩-3 정상 4쪽: 판독 완료 · 가*인 단독 · 요약 을구 3번과 본문 일치', x.sum.q.ok && !x.sum.unsure && x.sum.owner === '가*인' && x.sum.ownerCheck === 'ok' && x.sum.nameCheck === 'ok' && x.reg.sumOwn.eul.st === 'items', [x.sum.q, x.sum.owner, x.reg.sumOwn]);
+  ok('⑩-3 정상 4쪽: 선순위 3억(1번은 2번 말소로 지워짐)', x.sum.senior === 30000 && x.sum.liens.length === 1 && lien(x).v === man(30000), [x.sum.senior, x.sum.liens, lien(x)]);
+}
+{ const t = P4.replace('3/4\n', '').replace(/^3 근저당권설정 2026년1월1일.*\n/m, '');   // 4) 실제 3쪽 누락(살아 있는 3억 근저당)
+  const x = run(t);
+  ok('⑩-4 시험 자료: 3쪽 본문·쪽 번호가 정말 빠짐', !/3\/4/.test(t) && !/2026년1월1일 제4호/.test(t));
+  ok('⑩-4 3쪽 누락: 판독 불가(빠진 쪽 경고를 지우지 않음)', x.sum.unsure && !x.sum.q.ok && x.sum.q.miss.some(z => z.k === 'page'), x.sum.q.miss);
+  ok('⑩-4 3쪽 누락: 요약 을구 3번이 본문에 없음을 알림', x.sum.q.miss.some(z => z.k === 'eulRows' && /을구 3번/.test(z.t)), x.sum.q.miss);
+  ok('⑩-4 3쪽 누락: 선순위 "확인 못 함"(없어요·0원 아님) · 안전(g) 아님 · 큰 위험 신호 없음 문구 아님', lien(x).lv === 'n' && /확인 못 함/.test(lien(x).v) && lien(x).v !== '없어요' && x.rep.lv !== 'g' && !/큰 위험 신호는 보이지 않아요/.test(x.rep.head), [lien(x), x.rep.lv, x.rep.head]);
+  ok('⑩-4 3쪽 누락: 소유자 요약은 맞아도(일치) 그것만으로 판독 완료가 되지 않음', x.sum.ownerCheck === 'ok' && x.sum.unsure);
+}
+{ const x = run(P4.replace('가상인 (소유자)', '김가상 (소유자)'));   // 5) 완전 4쪽 다른 이름
+  ok('⑩-5 완전 4쪽, 갑구 가상인 ↔ 요약 김가상 → 불일치 · 판독 불가 · 확인 필요', x.sum.nameCheck === 'diff' && x.sum.ownerCheck === 'diff' && x.sum.unsure && x.it('own').lv === 'n' && /확인 필요/.test(x.it('own').v) && x.rep.lv !== 'g', [x.sum.nameCheck, x.it('own'), x.rep.lv]);
+  ok('⑩-5 김*상으로 단정하지 않음', x.sum.owner !== '김*상' && !/김/.test(x.it('own').v), [x.sum.owner, x.it('own').v]);
+}
+/* ⑪ 같은 원칙의 추가 반례(가짜 자료) */
+{ const x = run(T.replace('3. (근)저당권 및 전세권 등 (을구 )', '3. (근)저당권 및 전세권 등 (을구 )\n3 근저당권설정 2026년1월1일 채권최고액 금200,000,000원'));
+  ok('⑪-1 재구성본: 요약 을구에 본문에 없는 근저당 → 판독 불가 · 선순위 확인 못 함 · 쪽 번호 오독 용서 안 함', x.sum.unsure && /확인 못 함/.test(lien(x).v) && x.sum.q.miss.some(z => z.k === 'page') && x.sum.q.miss.some(z => z.k === 'eulRows'), [x.sum.q.miss, lien(x)]);
+}
+{ const x = run(T.replace('2. 소유지분을 제외한 소유권에 관한 사항 (갑구 )', '2. 소유지분을 제외한 소유권에 관한 사항 (갑구 )\n5 가압류 2026년11월1일 청구금액 금50,000,000원'));
+  ok('⑪-2 재구성본: 요약 갑구 기타에 본문에 없는 가압류 → 판독 불가 · 압류 칸 확인 못 함', x.sum.unsure && x.it('seize').lv === 'n' && x.sum.q.miss.some(z => z.k === 'gapRows'), [x.sum.q.miss, x.it('seize')]);
+}
+{ const x = run(T.replace('3. (근)저당권 및 전세권 등 (을구 )', '3. (근)저당권 및 전세권 등 (을구 )\n끈저닫궈 섣정 채귄최고액 금2OO,OOO,OOO원 근저당권'));
+  ok('⑪-3 요약 을구 칸에 권리 글자가 보이는데 줄을 못 나누면(비교 불능) 쪽 번호 오독을 용서하지 않음', x.reg.sumOwn.eul.st === 'unk' && x.sum.unsure && x.sum.q.miss.some(z => z.k === 'page'), [x.reg.sumOwn.eul, x.sum.q.miss]);
+}
+{ const x = run(T.replace(/^1\s+끈사관설펑.*\n.*\n11\n/m, '').replace('2        1번전세권설정등       2014년 4월 2일        2014년 4월 2일\n기말소         제10007호       해지\n', '2        근저당권설정       2014년 4월 2일 제10007호       2014년 4월 2일 설정계약 채권최고액 금90,000,000원\n'));
+  ok('⑪-4 재구성본: 본문에 살아 있는 근저당이 있는데 요약 을구가 비면 판독 불가', x.sum.unsure && x.sum.q.miss.some(z => z.k === 'eulRows' && /본문에는 있는데/.test(z.t)), [x.reg.eul, x.sum.q.miss]);
+}
+{ const x = run(T.replace('소유자 나** ******-*******', '소유자 전 56554'));   // 사진 글자 인식이 가린 이름(나**)을 깨뜨림
+  ok('⑪-5 갑구 이름이 깨져 비교 불능이면 요약 이름 + "요약 기준" 표시', x.sum.nameCheck === 'unk' && x.sum.owner === '나**' && x.sum.ownerBy === 'sum' && /요약 기준/.test(x.it('own').v), [x.sum.nameCheck, x.sum.owner, x.it('own').v]);
+}
+{ const x = run(T.replace('소유자 나** ******-*******', '소유자 나어'));   // '**'를 글자로 읽음, 첫 글자는 맞음
+  ok('⑪-6 가린 글자를 잘못 읽었어도 보이는 첫 글자가 같으면 일치 · 가린 모양으로 표시', x.sum.nameCheck === 'ok' && x.sum.owner === '나**' && x.sum.q.ok, [x.sum.nameCheck, x.sum.owner]);
+}
+{ const x = run(T.replace('소유자 나** ******-*******', '소유자 다어'));
+  ok('⑪-7 안 가린 쪽 첫 글자가 다르면(다어 ↔ 나**) 불일치 · 판독 불가', x.sum.nameCheck === 'diff' && x.sum.unsure, [x.sum.nameCheck, x.sum.q.miss]);
+}
+{ const C = G.nameCmp || null;
+  ok('⑪-8 이름 비교 단위: 나**=나** · 나**≠김** · 가상인≠김가상 · 가상인=가*인 · 비교 불능(빈칸·기호)', !!C && C('나**', '나**') === 'ok' && C('나**', '김**') === 'diff' && C('가상인', '김가상') === 'diff' && C('가상인', '가*인') === 'ok' && C('', '나**') === 'unk' && C('n2#', '나**') === 'unk');
 }
 console.log(`재구성본 캡처 판독(가짜 자료): ${pass} 통과 · ${fail} 실패`);
 process.exit(fail ? 1 : 0);

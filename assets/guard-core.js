@@ -207,7 +207,42 @@ function sumOwners(tail) {
     const body = sec.slice(h.end, k + 1 < hits.length ? hits[k + 1].i : undefined), no = /(?:^|\s)(\d{1,3}(?:-\d{1,3})?)\s*$/.exec(body.trim() ? ' ' + body.trim() : '');
     rows.push({ name: h.name.replace(/[“”"'*]+/g, '**').replace(/^[^가-힣A-Za-z(]+/, ''), role: h.role, no: no ? no[1] : '', sole: /단\s*독\s*소\s*유/.test(body) });
   });
-  return { rows: rows };
+  /* 2. 소유지분을 제외한 소유권에 관한 사항(갑구 압류·가처분 등) · 3. (근)저당권 및 전세권 등(을구) — 쪽이 빠졌는지 본문과 맞춰 보는 데 써요(12/28 ChatGPT QA P0-1).
+     st: 'none' 항목 없음(비었거나 '기록사항 없음') · 'items' 항목을 읽음 · 'unk' 권리 글자는 보이는데 줄을 나누지 못함 · '' 제목을 못 찾음 */
+  const h2 = /소\s*유\s*지\s*분\s*을\s*제\s*외\s*한\s*소\s*유\s*권\s*에\s*관\s*한\s*사\s*항\s*(?:\(\s*갑\s*구\s*\))?/.exec(t);
+  const h3 = /\(\s*근\s*\)\s*저\s*당\s*권\s*및\s*전\s*세\s*권\s*등\s*(?:\(\s*을\s*구\s*\))?/.exec(t);
+  const part = (h, end) => {
+    if (!h) return { st: '', items: [] };
+    let x = t.slice(h.index + h[0].length, end != null && end > h.index ? end : undefined);
+    x = x.replace(/등\s*기\s*사\s*항\s*전\s*부\s*증\s*명\s*서\s*원\s*본\s*발\s*급\s*일\s*시\s*:?\s*[\d/.\-\s:]+/g, ' ')
+      .replace(/순\s*위\s*번\s*호|등\s*기\s*목\s*적|접\s*수\s*정\s*보|주\s*요\s*등\s*기\s*사\s*항|대\s*상\s*소\s*유\s*자|[|ㅣ｜]/g, ' ').replace(/(?:^|\s)3\s*\.\s*$/, ' ');
+    if (/기\s*록\s*사\s*항\s*없\s*음/.test(x) && !/금\s*[\d,]{5,}\s*원/.test(x)) return { st: 'none', items: [] };
+    const KW = '근저당권|저당권|전세권|임차권|지상권|지역권|질권|가압류|압류|가처분|경매개시결정|경매|가등기|예고등기|환매|신탁';
+    const IT = new RegExp('(?:^|\\s)(\\d{1,3}(?:-\\d{1,3})?)\\s*((?:\\d+(?:-\\d+)?번)?[가-힣()]{0,12}?(?:' + KW + ')[가-힣]{0,8})', 'g');
+    const its = []; let m;
+    while ((m = IT.exec(x))) its.push({ i: m.index, no: m[1], purpose: m[2] });
+    its.forEach((z, k) => { const b = x.slice(z.i, k + 1 < its.length ? its[k + 1].i : undefined), a = /금\s*([\d,]{5,})\s*원/.exec(b); z.amount = a ? jgWon(a[1]) : 0; delete z.i; });
+    if (its.length) return { st: 'items', items: its };
+    return { st: new RegExp(KW + '|금\\s*[\\d,]{5,}\\s*원').test(x) ? 'unk' : 'none', items: [] };
+  };
+  return { rows: rows, gapEtc: part(h2, h3 ? h3.index : null), eul: part(h3, null) };
+}
+/** 가린 이름 비교: 'ok' 보이는 글자가 맞음 · 'diff' 보이는 글자가 다름 · 'unk' 사진 글자 인식이 이름을 깨뜨려 비교할 수 없음.
+    '*'(가림)는 비교하지 않아요. 모양·순위가 같아도 보이는 글자가 다르면 같은 사람으로 보지 않아요(12/28 ChatGPT QA P0-2). */
+function nameCmp(a, b) {
+  const nz = v => String(v == null ? '' : v).replace(/\s+/g, '').replace(/[“”"'＊]+/g, '*').replace(/주식회사|\(주\)|유한회사/g, '');
+  a = nz(a); b = nz(b);
+  if (!a || !b || !/^[가-힣()*]+$/.test(a) || !/^[가-힣()*]+$/.test(b)) return 'unk';
+  const A = Array.from(a), B = Array.from(b);
+  if (!A.some(c => c !== '*') || !B.some(c => c !== '*')) return 'unk';
+  /* 한쪽만 가려져 있으면(재구성본은 이름을 모두 가려요) 안 가린 쪽은 사진 글자 인식이 '*'를 글자로 잘못 읽은 것(나** → 나어) — 첫 글자만 맞춰 봐요.
+     한 글자뿐이면(사람 이름은 두 글자 이상) 이름이 깨진 것이라 비교 불능 */
+  const ma = a.indexOf('*') >= 0, mb = b.indexOf('*') >= 0;
+  if (ma !== mb) { const u = ma ? B : A, m = ma ? A : B; if (u.length < 2 || m[0] === '*') return 'unk'; return u[0] === m[0] ? 'ok' : 'diff'; }
+  if (A.length === B.length) { let n = 0; for (let i = 0; i < A.length; i++) if (A[i] !== '*' && B[i] !== '*') { if (A[i] !== B[i]) return 'diff'; n++; } return n ? 'ok' : 'unk'; }
+  if (!ma) return 'diff';   // 둘 다 가리지 않은 이름인데 글자 수부터 달라요
+  if (A[0] !== '*' && B[0] !== '*') return A[0] === B[0] ? 'ok' : 'diff';
+  return 'unk';
 }
 function parseText(text, o) {
   o = o || {};
@@ -313,7 +348,8 @@ function parseText(text, o) {
   /* 말소 기록 줄(N번…말소)이 보이면 말소사항 포함본이에요(현재 유효사항만 뗀 등기부에는 말소 줄이 없어요) — 사진에서 '말소사항 포함' 글자를 못 읽어도 번호 이어짐을 봐요.
      못 읽은 번호라도 말소 기록이 가리키는 번호(이미 지워진 권리)는 '못 읽음'으로 치지 않아요 */
   const hasRec = a => a.some(x => x.rec && !x.restore);
-  if (/말\s*소\s*사\s*항\s*포\s*함/.test(s) || hasRec(gap) || hasRec(eul)) [['gap', gap], ['eul', eul]].forEach(([nm, a]) => { const ns0 = a.map(x => +x.no.split('-')[0]).filter(n => n > 0); if (!ns0.length) return; const mx = Math.max.apply(null, ns0); for (let i = 1; i <= mx; i++) if (ns0.indexOf(i) < 0 && !(a.dead || {})[String(i)]) unread.push({ sec: nm, no: String(i), purpose: '번호 없음' }); });
+  const seq = /말\s*소\s*사\s*항\s*포\s*함/.test(s) || hasRec(gap) || hasRec(eul);   // 순위번호 이어짐을 확인했는지(쪽 번호 오독을 너그럽게 볼 때 조건)
+  if (seq) [['gap', gap], ['eul', eul]].forEach(([nm, a]) => { const ns0 = a.map(x => +x.no.split('-')[0]).filter(n => n > 0); if (!ns0.length) return; const mx = Math.max.apply(null, ns0); for (let i = 1; i <= mx; i++) if (ns0.indexOf(i) < 0 && !(a.dead || {})[String(i)]) unread.push({ sec: nm, no: String(i), purpose: '번호 없음' }); });
   unread.forEach(u => add('rows', `${u.sec === 'eul' ? '을구' : '갑구'} ${u.no}번 줄(${u.purpose.replace(/^\d+(?:-\d+)?번/, '').slice(0, 12)})`));
   gap.concat(eul).forEach(x => { if (!x.at && !x.rec) add('rows', `${x.no}번 줄 날짜`); });
   eul.forEach(x => { if (x.cancelled || x.sub) return; const t = jgTypeOf(x.purpose); if ((t === 'mortgage' || t === 'lease') && (!x.amount || x.amtBad)) add('amt', `을구 ${x.no}번 ${t === 'lease' ? '임차보증금' : /전세권/.test(x.purpose) ? '전세금' : '채권최고액'}`); });
@@ -323,7 +359,7 @@ function parseText(text, o) {
   if ((o.weak || []).length) add('ocr', `${o.weak.join('·')}쪽 글자가 흐려요`);
   const gapA = gap.slice(), eulA = eul.slice();   // 배열에 붙인 dead 표시는 밖으로 내보내지 않음
   return { ok: gi >= 0 && (gap.length > 0), asof: asofM ? `${asofM[1]}-${pad2(asofM[2])}-${pad2(asofM[3])}` : '', gap: gapA, eul: eulA, rebuilt: rebuilt, sumOwn: sumOwners(tail),
-    q: { ok: !miss.length, miss: miss, eulNone: eulNone, ocr: !!o.ocr } };
+    q: { ok: !miss.length, miss: miss, eulNone: eulNone, ocr: !!o.ocr, seq: seq } };
 }
 /** 내가 올린 등기부(parseText 결과) → 진단용 요약. jgParseReg(서버와 같은 계산) 위에 화면 전용 판독 결과를 더해요:
     owners 공동 소유자(이름 가림·지분) · co 공동 소유 · other 그 밖의 권리(지상권 등) · amtMiss 금액을 못 읽은 근저당·전세권 수 · q 판독 상태 · unsure(일부를 못 읽음 → 안전·0원·자동 입력 금지).
@@ -354,25 +390,44 @@ function regSum(reg) {
     if (shareRows.length || !owners.length || Math.abs(tot - 1) > 0.001) extra.push({ k: 'share', t: QMISS.share + (shareRows.length ? '(지분이 따로 옮겨진 기록이 있어요)' : '') });
   }
   /* 맨 뒤 '주요 등기사항 요약'(소유지분현황)과 맞춰 보기: 순위번호·단독/공동이 다르면 집주인을 단정하지 않고 '확인 필요' */
-  const SO = reg.sumOwn && reg.sumOwn.rows && reg.sumOwn.rows.length ? reg.sumOwn.rows : null;
-  sum.ownerCheck = '';
+  const SR = reg.sumOwn || null, SO = SR && SR.rows && SR.rows.length ? SR.rows : null;
+  sum.ownerCheck = ''; sum.nameCheck = '';
   if (SO && last) {
     const soleS = SO.length === 1 && (SO[0].sole || SO[0].role === '소유자'), noOk = SO.every(r => !r.no || +r.no.split('-')[0] === lastNo || shareRows.some(x => x.no === r.no));
-    if (soleS === !sum.co && noOk) {
+    /* 이름: 보이는 글자(가린 * 빼고)가 다르면 '불일치' — 모양·순위가 같아도 같은 사람으로 보지 않아요(12/28 ChatGPT QA P0-2: 나** ↔ 김**, 가상인 ↔ 김가상) */
+    const best = r => { const c = soleS ? [nameCmp(last.holder, r.name)] : owners.map(w => nameCmp(w.name, r.name)).concat(grp.map(x => nameCmp(x.holder, r.name))); return c.indexOf('ok') >= 0 ? 'ok' : c.indexOf('unk') >= 0 || !c.length ? 'unk' : 'diff'; };
+    const nc = SO.map(best); sum.nameCheck = nc.indexOf('diff') >= 0 ? 'diff' : nc.indexOf('unk') >= 0 ? 'unk' : 'ok';
+    if (soleS === !sum.co && noOk && sum.nameCheck !== 'diff') {
       sum.ownerCheck = 'ok';
-      const nm = SO[0].name, clean = v => /^[가-힣]\*{1,3}$/.test(v) || /^[가-힣]{2,4}$/.test(v) || /(주식회사|\(주\)|법인|조합)/.test(v);
-      const hd = String(last.holder || '');
-      if (soleS && clean(nm) && (!clean(hd) || hd[0] !== nm[0] || (/\*/.test(nm) && !/\*/.test(hd)))) sum.owner = jgMaskName(nm);   // 사진 글자 인식이 가린 이름을 잘못 읽으면(홍** → 홍어) 요약 쪽 이름을 써요
+      /* 사진 글자 인식이 이름을 깨뜨려 비교할 수 없을 때만 요약 쪽 이름을 쓰고 '요약 기준'이라고 적어요 */
+      if (soleS && sum.nameCheck === 'unk' && /[가-힣]/.test(SO[0].name)) { sum.owner = jgMaskName(SO[0].name); sum.ownerBy = 'sum'; }
+      else if (soleS && /\*/.test(SO[0].name) && /^[가-힣*]+$/.test(SO[0].name)) sum.owner = jgMaskName(SO[0].name);   // 같은 사람이면 가린 모양은 요약 쪽 그대로
     } else {
-      sum.ownerCheck = 'diff'; extra.push({ k: 'owner', t: QMISS.owner + ' — 갑구와 맨 뒤 요약이 서로 달라요' });   // 판독 불가로 돌리고, 집주인 칸에도 단정하지 않는다고 적어요
+      sum.ownerCheck = 'diff'; extra.push({ k: 'owner', t: QMISS.owner + (sum.nameCheck === 'diff' ? ' — 갑구와 맨 뒤 요약의 이름이 서로 달라요' : ' — 갑구와 맨 뒤 요약이 서로 달라요') });   // 판독 불가로 돌리고, 집주인 칸에도 단정하지 않는다고 적어요
       sum.ownerDiff = true;
     }
   }
   sum.other = liveG.concat(liveE).filter(x => jgTypeOf(x.purpose) === 'other' && !/(등기명의인표시|경정|변경|소유권보존|지분)/.test(x.purpose)).map(x => ({ no: x.no, purpose: x.purpose, at: x.at }));
   sum.amtMiss = liveE.filter(x => { const t = jgTypeOf(x.purpose); return (t === 'mortgage' || t === 'lease') && (!x.amount || x.amtBad); }).length;
+  /* 맨 뒤 요약의 갑구 기타 권리(압류·가처분 등)·을구 권리(근저당·전세권 등)를 본문과 맞춰 보기(12/28 ChatGPT QA P0-1).
+     요약에 있는데 본문에 없으면 쪽(줄)이 빠진 것 → 판독 불가 · 금액이 다르면 금액 확인 못 함 · 본문에 살아 있는데 요약에 없어도 판독 불가 */
+  const isMain = x => !x.sub && !x.rec && !/^\d+(?:-\d+)?번/.test(x.purpose);
+  const bodyE = liveE.filter(isMain), bodyG = liveG.filter(x => isMain(x) && !FULL.test(x.purpose) && !/(지분|등기명의인표시|경정|변경)/.test(x.purpose));
+  const same = (y, z) => y.no === z.no || (z.no.indexOf('-') < 0 && y.no.split('-')[0] === z.no);
+  [['eul', SR && SR.eul, bodyE, '을구'], ['gap', SR && SR.gapEtc, bodyG, '갑구']].forEach(([k, P, B, nm]) => {
+    if (!P || (P.st !== 'items' && P.st !== 'none')) return;
+    P.items.forEach(z => {
+      const y = B.find(v => same(v, z));
+      if (!y) extra.push({ k: k + 'Rows', t: `${nm} ${z.no}번 줄(맨 뒤 요약에는 있는데 본문에서 찾지 못했어요 — 빠진 쪽이 있을 수 있어요)` });
+      else if (z.amount && y.amount && jgWon(y.amount) !== z.amount) extra.push({ k: 'amt', t: `${nm} ${z.no}번 금액(본문과 맨 뒤 요약이 달라요)` });
+    });
+    B.forEach(y => { if (!P.items.some(z => same(y, z))) extra.push({ k: k + 'Rows', t: `${nm} ${y.no}번 줄(본문에는 있는데 맨 뒤 요약에 없어요)` }); });
+  });
   let miss0 = (reg.q && reg.q.miss) || [];
-  /* 사진에서 읽은 쪽 번호(4/7 → 477)는 자주 틀려서, 맨 뒤 요약과 집주인이 맞고 다른 칸(갑구·을구·줄)을 다 읽었으면 '빠진 쪽'만으로 판독 불가로 두지 않아요 */
-  if (reg.q && reg.q.ocr && sum.ownerCheck === 'ok' && miss0.every(z => z.k === 'page')) miss0 = [];
+  /* 사진에서 읽은 쪽 번호(4/7 → 477)는 자주 틀려요. 그래도 '빠진 쪽'을 지우는 건 쪽이 다 있다는 근거가 모두 있을 때만이에요 — 집주인 요약 일치만으로는 안 돼요(12/28 ChatGPT QA P0-1).
+     조건: 사진 판독 · 순위번호 이어짐 확인(말소 짝 포함) · 요약 소유자 일치 · 요약의 갑구 기타·을구 칸이 모두 '항목 없음' · 본문에도 살아 있는 기타·을구 권리 없음 · 그 밖에 못 읽은 곳 없음 */
+  const pageOk = reg.q && reg.q.ocr && reg.q.seq && sum.ownerCheck === 'ok' && SR && SR.eul && SR.eul.st === 'none' && SR.gapEtc && SR.gapEtc.st === 'none' && !bodyE.length && !bodyG.length && !extra.length;
+  if (pageOk && miss0.length && miss0.every(z => z.k === 'page')) miss0 = [];
   sum.q = reg.q ? { ok: !miss0.length && !extra.length, miss: miss0.concat(extra), eulNone: !!reg.q.eulNone, ocr: !!reg.q.ocr } : null;
   sum.rebuilt = !!reg.rebuilt;
   sum.unsure = !!(sum.q && !sum.q.ok);
@@ -396,7 +451,7 @@ function regReport(sum, o) {
   else if (sum.ownerDiff) items.push({ id: 'own', t: '집주인(갑구 소유자)', lv: 'n', v: '확인 필요 — 갑구와 맨 뒤 요약이 달라요',
     s: `갑구 마지막 소유권 줄${sum.owner ? `(${sum.owner})` : ''}과 맨 뒤 '주요 등기사항 요약'의 소유자가 서로 달라 지금 집주인을 단정하지 않았어요. 원본 갑구 맨 아래 소유권 줄을 직접 확인해 주세요.`,
     why: ['등기부 갑구 맨 아래쪽 소유권 이전 줄의 소유자가 지금 집주인이에요.', '계약은 반드시 이 사람(또는 정식 위임을 받은 사람)과 해야 해요.'] });
-  else items.push({ id: 'own', t: '집주인(갑구 소유자)', lv: sum.owner ? (recent ? 'y' : 'g') : 'n', v: sum.owner ? `${sum.owner}${sum.ownerAt ? ` · ${sum.ownerAt.slice(0, 7).replace('-', '.')}부터` : ''}` : '읽지 못했어요',
+  else items.push({ id: 'own', t: '집주인(갑구 소유자)', lv: sum.owner ? (recent ? 'y' : 'g') : 'n', v: sum.owner ? `${sum.owner}${sum.ownerBy === 'sum' ? ' (요약 기준)' : ''}${sum.ownerAt ? ` · ${sum.ownerAt.slice(0, 7).replace('-', '.')}부터` : ''}` : '읽지 못했어요',
     s: sum.owner ? (recent ? '최근 3개월 안에 집주인이 바뀌었어요. 계약서의 임대인과 같은 사람인지 꼭 맞춰 보세요.' : '계약서의 임대인 이름과 같은지 맞춰 보세요(이름은 이 화면에서도 가려서 보여 드려요).') : '등기부의 소유자 줄을 찾지 못했어요. 원본에서 직접 확인해 주세요.',
     why: ['등기부 갑구 맨 아래쪽 소유권 이전 줄의 소유자가 지금 집주인이에요.', '계약은 반드시 이 사람(또는 정식 위임을 받은 사람)과 해야 해요.'] });
   const nL = (sum.liens || []).length, lienTx = nL ? sum.liens.map(l => `${l.kind} ${l.amt ? man(l.amt) : '금액 확인 못 함'}${l.at ? ` (${l.at.replace(/-/g, '.')})` : ''}`).join(', ') : '';
@@ -521,7 +576,7 @@ function sess() {
 }
 
 const API = { V: JG_V, REBUILT_TX, DEF: JG_DEF, LV: JG_LV, TYPES: JG_TYPES, ST: JG_ST, ORDER, FREE_STEPS, LINK, typeOf: jgTypeOf, type: jgType, cfgOf: jgCfg, cfg, days: jgDays, monthsTo: jgMonthsTo,
-  price: jgPrice, freeAllow: jgFreeAllow, plan: jgPlan, costOf: jgCostOf, readCostOf: jgReadCostOf, margin: jgMargin, ctaFree: jgCtaFree, sess, uniq: jgUniq, maskName: jgMaskName, wonOf: jgWon, parseReg: jgParseReg, summary: regSum, QMISS, cta: jgCta, what, parseText, regReport, easyView, simulate, clauses, rowPlain, confirmDoc, MAX_RATE, esc, won, man };
+  price: jgPrice, freeAllow: jgFreeAllow, plan: jgPlan, costOf: jgCostOf, readCostOf: jgReadCostOf, margin: jgMargin, ctaFree: jgCtaFree, sess, uniq: jgUniq, maskName: jgMaskName, wonOf: jgWon, parseReg: jgParseReg, summary: regSum, nameCmp, QMISS, cta: jgCta, what, parseText, regReport, easyView, simulate, clauses, rowPlain, confirmDoc, MAX_RATE, esc, won, man };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 else root.JDJ_GUARD = API;
 })(typeof window !== 'undefined' ? window : this);
