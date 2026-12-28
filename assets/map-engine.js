@@ -88,7 +88,7 @@
   async function kakao(el, v) {
     const key = String(CFG.KAKAO_JS_KEY || '').trim();
     if (!(root.kakao && root.kakao.maps && root.kakao.maps.Map)) {
-      await script('https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey=' + encodeURIComponent(key));
+      await script('https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&libraries=services&appkey=' + encodeURIComponent(key));   // services = 주소 찾기(지도 빈 곳 채우기 assets/map-live.js)
       /* 카카오 본체(kakao.js)가 막히거나 늦으면 load() 가 영영 안 불려 '지도를 준비하고 있어요…'에서 멈췄음(2026-12-20 운영 점검에서 발견)
          → 15초 안에 안 되면 실패로 보고 아래 기본 지도(Leaflet)로 바꿔 그림 */
       await new Promise((ok, no) => { if (!(root.kakao && root.kakao.maps)) return no(new Error('kakao')); const t = setTimeout(() => no(new Error('kakao timeout')), 15000); root.kakao.maps.load(() => { clearTimeout(t); ok(); }); });
