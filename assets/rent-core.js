@@ -140,14 +140,14 @@
     const byTok = new Map(), byPre = new Map();
     for (const d of groups.values()) { const t = String(d.dong || ''), p = t.split(' '); add(byTok, t, t); add(byTok, p[p.length - 1], t); if (p.length > 1) add(byPre, p[0], t); }
     const KW = /^(오피스텔|빌라|다세대|연립|다세대주택|연립주택|주택|건물|원룸|투룸)$/;
-    const sets = [], keep = []; let strict = false;
-    for (const w of String(q).trim().split(/\s+/)) { if (byTok.has(w)) sets.push(byTok.get(w)); else if (byPre.has(w)) { sets.push(byPre.get(w)); strict = true; } else if (!KW.test(w)) keep.push(w); }
+    const sets = [], keep = [];
+    for (const w of String(q).trim().split(/\s+/)) { if (byTok.has(w)) sets.push(byTok.get(w)); else if (byPre.has(w)) sets.push(byPre.get(w)); else if (!KW.test(w)) keep.push(w); }
     let q2 = keep.join(' ').replace(/(오피스텔|다세대|연립)$/, '').trim();
     if (!q2 || !m.normName(q2) || (q2 === String(q).trim() && !sets.length)) return [];
     const dong = sets.length ? new Set([...sets[0]].filter(x => sets.every(S => S.has(x)))) : null;
     if (dong && !dong.size) return [];
     hit = run(q2, dong);
-    return hit.length || !dong || strict ? hit : run(q2);
+    return hit.length || dong ? hit : run(q2);   // 동·리·읍·면을 적었으면 결과가 없어도 다른 곳을 섞지 않음(#932 독립 QA: '교동리 용창원룸'에 덕신리 건물)
   }
   /** 사람이 넣은 금액 글 → 만 원 숫자: '50,000'·'3억'·'3억 5,000'·'2억5천'·'2.5억'·'8천만'·'500만원' (못 읽으면 0) */
   function parseMan(s) {

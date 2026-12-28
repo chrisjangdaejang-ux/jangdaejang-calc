@@ -17,7 +17,8 @@ const rr = (date, dep, renew) => ({ date, dep, mon: 0, renew });
 const rp = R.rentRep([rr('20260301', 10000), rr('20260201', 11000), rr('20260101', 12000), rr('20261201', 13000, '갱신')], W);
 t(rp.j && /신규 계약이 없어\(갱신 1건\)/.test(rp.j.why), '전세 신규 0 + 갱신 1 → 신규 계약이 없어(갱신 1건)', rp.j && rp.j.why);
 const mp0 = fs.readFileSync(path.join(__dirname, '..', 'map/index.html'), 'utf8');
-t(/최근 거래 건수 자료가 없어/.test(mp0) && /직거래 포함 \$\{n3a\}건/.test(mp0) && !/\$\{n3 \? n3 \+ '건뿐이라' : '없어'\} 중간값이 몇 건에/.test(mp0), '지도 지역 통계: 자료 없음·0건·직거래만을 따로 말함');
+t(/최근 거래 건수 자료가 부족해/.test(mp0) && /직거래 포함 \$\{n3a\}건/.test(mp0) && !/\$\{n3 \? n3 \+ '건뿐이라' : '없어'\} 중간값이 몇 건에/.test(mp0), '지도 지역 통계: 자료 없음·0건·직거래만을 따로 말함');
+t(/중개 거래 기준으로는 거래가 없어요\(전체 건수 자료 없음\)/.test(mp0) && /hasA = Array\.isArray\(x\.ca\) && x\.ca\.length >= 3/.test(mp0), '전체 건수(ca) 세 달이 없으면 전체 0건이라 하지 않음(#935 QA)');
 /* ③ 소스: '${x}건뿐이라' 다음에 '1년 값'·'흔들릴' 이 오는 틀은 0건 분기와 함께 */
 const ROOT = path.join(__dirname, '..');
 for (const f of ['assets/price-sheet.js', 'assets/bldmap-core.js', 'assets/rep-core.js', 'assets/comm-bldg.js', 'map/index.html']) {
