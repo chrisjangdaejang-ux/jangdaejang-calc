@@ -364,7 +364,7 @@ function parseText(text, o) {
       if (am) { if (/^\d{1,3}(?:,\d{3})*$|^\d{4,}$/.test(am[1]) && /원/.test(body.slice(am.index, am.index + am[0].length + 2))) amount = am[1]; else amtBad = true; }
       else if (/채권최고액|전세금|임차보증금/.test(body)) amtBad = true;
       if ((body.match(/채권최고액|전세금|임차보증금|청구금액/g) || []).length >= 2) unread.push({ sec: name, no: x.no, purpose: '다음 줄과 붙어 읽힘' });   // 두 줄이 한 줄로 붙음(다음 줄 번호를 못 읽음)
-      const h = HOLDER.exec(body);
+      const h = HOLDER.exec(body.replace(/권\s*리\s*자\s*및\s*기\s*타\s*사\s*항/g, ' '));   // 화면을 넘기며 다시 찍힌 표 머리글('권리자 및 기타사항')을 권리자 이름으로 읽지 않음
       const cause = /(임의경매로\s*인한\s*매각|강제경매로\s*인한\s*매각|협의분할에\s*의한\s*상속|신탁재산의\s*귀속|매매|증여|상속|신탁|공매|판결|교환|재산분할|설정계약|해지|해제|가압류결정|압류|임차권등기명령|경매개시결정)/.exec(body);
       /* 공동 소유(지분): '공유자 지분 2분의 1 홍길동 …' 또는 '공유자 홍길동 지분 2분의 1' */
       const owners = []; let sm; SHARE.lastIndex = 0;
@@ -389,19 +389,28 @@ function parseText(text, o) {
       const x = out[k]; if (!/^(?:\d+(?:-\d+)?번)?[가-힣]*?(?:소유권|가압류|압류|가처분|경매|가등기|신탁|공유자|지분|등기명의인)/.test(x.purpose) || /근저당|저당권|전세권|임차권|지상권|지역권|질권/.test(x.purpose)) continue;
       if (gapDone.some(y => y.no === x.no && y.purpose === x.purpose)) out.splice(k, 1);   // 갑구에 없는 줄은 그대로 둬요(섞여 읽힌 압류도 위험 신호로 남김)
     }
+    /* 겹쳐 찍은 같은 줄은 읽힌 내용이 모두 같을 때만 한 줄로 합쳐요(목적·날짜·원인·권리자·지분·금액·말소 표시).
+       화면 끝에 걸려 한쪽 줄에서 못 읽은 칸(빈칸)은 다른 쪽에서 채우지만, 같은 번호인데 양쪽 모두 읽힌 칸이 하나라도 다르면
+       (한가상 ↔ 김가상 · 소유자 ↔ 공유자 · 채권자 · 금액 · 말소 표시) 어느 쪽이 맞는지 모르니 충돌 → 판독 불가, 그 번호 줄은 집주인·권리 근거로 단정하지 않아요(12/28 ChatGPT QA HOLD #929 ①②) */
+    const same1 = (p, q) => !p || !q || p === q;
+    const ownSig = y => JSON.stringify((y.owners || []).map(w => [w.name, w.num, w.den]));
+    const cutSig = y => JSON.stringify((y.cut || []).slice().sort());
+    const clash = (y, x) => y.purpose !== x.purpose || !same1(y.at, x.at) || !same1(y.cause, x.cause) || !same1(y.holder, x.holder) || !same1(y.role, x.role)
+      || !same1(y.amount ? String(jgWon(y.amount)) : '', x.amount ? String(jgWon(x.amount)) : '') || ((y.owners || []).length && (x.owners || []).length && ownSig(y) !== ownSig(x))
+      || ((y.cut || []).length && (x.cut || []).length && cutSig(y) !== cutSig(x)) || !!y.mark !== !!x.mark;
     const seenNo = {};
     for (let k = 0; k < out.length; k++) {
       const x = out[k], y = seenNo[x.no]; delete x.ord;
       if (!y) { seenNo[x.no] = x; continue; }
-      if (y.purpose === x.purpose && (y.at === x.at || !y.at || !x.at)) {
-        if (!y.at) y.at = x.at;
-        if (!y.amount && x.amount) { y.amount = x.amount; y.amtBad = x.amtBad; } else if (y.amount && x.amount && jgWon(y.amount) !== jgWon(x.amount)) y.amtBad = true;
-        if (!y.holder && x.holder) { y.holder = x.holder; y.role = x.role; }
-        if (!(y.owners || []).length && (x.owners || []).length) y.owners = x.owners;
-        if (!y.cause) y.cause = x.cause;
-        y.cut = Array.from(new Set((y.cut || []).concat(x.cut || []))); if (x.trust) y.trust = true;
-        out.splice(k--, 1);
-      } else unread.push({ sec: name, no: x.no, purpose: '같은 번호 두 줄' });
+      if (y.clash || clash(y, x)) { if (!y.clash) unread.push({ sec: name, no: x.no, purpose: '같은 번호 두 줄 내용이 달라요' }); y.clash = 1; x.clash = 1; continue; }
+      if (!y.at) y.at = x.at;
+      if (!y.amount && x.amount) { y.amount = x.amount; y.amtBad = x.amtBad; } else if (y.amtBad && x.amount && !x.amtBad) y.amtBad = false;
+      if (!y.holder && x.holder) { y.holder = x.holder; y.role = x.role; }
+      if (!(y.owners || []).length && (x.owners || []).length) y.owners = x.owners;
+      if (!y.cause) y.cause = x.cause;
+      if (!(y.cut || []).length) y.cut = x.cut || [];
+      if (x.trust) y.trust = true;
+      out.splice(k--, 1);
     }
     /* 순서대로: 'N번…말소' → 그 순위(N, N-1…)를 지움 · 'N번…회복'(말소회복) → 지웠던 N번을 다시 살림 · 줄 안의 'N번…등기말소'(신탁재산의 귀속 등)도 지움 */
     const hit = (y, n) => y.no === n || (n.indexOf('-') < 0 && y.no.split('-')[0] === n);
@@ -585,6 +594,9 @@ function regSum(reg) {
       sum.ownerRead = sum.owner || ''; sum.ownerAtRead = sum.ownerAt || ''; sum.coRead = !!sum.co; sum.ownersRead = sum.owners || [];
       sum.owner = ''; sum.ownerAt = ''; sum.co = false; sum.owners = [];
     }
+    /* 마지막 소유권 줄과 같은 번호에 내용이 다른 줄이 있으면(한가상 ↔ 김가상) 읽은 이름도 보여 주지 않아요 — 어느 쪽인지 모름(12/28 ChatGPT QA HOLD #929 ①②) */
+    if (last && liveG.some(x => x.clash && x.no === last.no)) { sum.ownerClash = true; sum.ownerRead = ''; sum.ownerAtRead = ''; sum.coRead = false; sum.ownersRead = []; sum.owner = ''; sum.ownerAt = ''; sum.co = false; sum.owners = []; }
+    if ((sum.liens || []).length && liveE.some(x => x.clash)) { sum.liensRead = sum.liens; sum.liens = []; }
     if (sum.eulUnk && (sum.liens || []).length) { sum.liensRead = sum.liens; sum.liens = []; }
   }
   return sum;
@@ -601,7 +613,10 @@ function regReport(sum, o) {
   if (unsure) items.push({ id: 'read', t: '판독 상태', lv: 'n', v: '판독 불가 — 원본 확인 필요', s: `읽지 못한 곳: ${missT}. 이 부분은 '없음'이나 0원으로 치지 않았어요.`,
     why: ['사진·스캔이 흐리거나, 쪽이 빠졌거나, 표 모양이 달라 일부를 읽지 못하면 위험 신호를 놓칠 수 있어요.', '그래서 다 읽지 못한 등기부는 안전하다고 보여 드리지 않아요. 인터넷등기소에서 받은 PDF 원본(말소사항 포함, 전체 쪽)을 다시 올리거나 원본을 직접 확인해 주세요.'] });
   const recent = sum.ownerAt && sum.asof ? (jgT(sum.asof) - jgT(sum.ownerAt)) / 864e5 < 92 : false;
-  if (!sum.owner && !sum.co && sum.ownerRead) items.push({ id: 'own', t: '집주인(갑구 소유자)', lv: 'n', v: '확인 필요 — 갑구를 다 읽지 못했어요',
+  if (sum.ownerClash) items.push({ id: 'own', t: '집주인(갑구 소유자)', lv: 'n', v: '확인 필요 — 같은 순위번호 줄이 서로 달라요',
+    s: '갑구 마지막 소유권 줄과 같은 순위번호에 소유자 등 내용이 다른 줄이 함께 읽혀, 어느 쪽이 맞는지 알 수 없어 지금 집주인을 단정하지 않았어요. 원본 갑구 맨 아래 소유권 줄을 직접 확인해 주세요.',
+    why: ['같은 순위번호에는 한 줄만 있어야 해요. 두 줄이 다르게 읽히면 사진이 겹쳤거나 다른 등기부가 섞였을 수 있어요.', '계약은 반드시 지금 집주인(또는 정식 위임을 받은 사람)과 해야 해요.'] });
+  else if (!sum.owner && !sum.co && sum.ownerRead) items.push({ id: 'own', t: '집주인(갑구 소유자)', lv: 'n', v: '확인 필요 — 갑구를 다 읽지 못했어요',
     s: `읽은 줄로는 ${sum.coRead ? '공동 소유 · ' : ''}${sum.ownerRead}${sum.ownerAtRead ? `(${sum.ownerAtRead.replace(/-/g, '.')})` : ''}로 보이지만, 갑구에 읽지 못한 곳이 있어 지금 집주인으로 단정하지 않았어요. 원본 갑구 맨 아래 소유권 줄을 직접 확인해 주세요.`,
     why: ['등기부 갑구 맨 아래쪽 소유권 이전 줄의 소유자가 지금 집주인이에요. 그 줄이나 그 뒤 지분 기록을 못 읽으면 앞 주인을 지금 주인으로 잘못 볼 수 있어요.', '계약은 반드시 지금 집주인(또는 정식 위임을 받은 사람)과 해야 해요.'] });
   else if (sum.co) items.push({ id: 'own', t: '집주인(갑구 소유자)', lv: 'y', v: (sum.owner ? `공동 소유 · ${sum.owner}` : '공동 소유 — 지분 확인 필요') + (sum.ownerDiff ? ' — 맨 뒤 요약과 달라 확인 필요' : ''),
