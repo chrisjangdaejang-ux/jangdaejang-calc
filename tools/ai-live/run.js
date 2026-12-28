@@ -216,7 +216,8 @@ async function main() {
   const T_END = Date.now() + Math.max(1, +o.mins || 75) * 60e3;
   meta.par = PAR;
   const errs = [], rows = []; let failRun = 0, stop = '', usage0 = null, usageN = null, localWon = 0, done = 0, nextConv = 0, test0 = null, page = null, checking = false;
-  const ENG = o.v1 ? 'v1' : 'v2'; let engFatal = '';   // 답 방식이 다른 것은 한 번이라도 있으면 끝까지 남김 — 예산·시간으로 먼저 멈췄어도 실패
+  const ENG = o.v1 ? 'v1' : 'v2'; let engFatal = ''; const halted = (at, x, won) => { if (!engFatal) return false; (meta.engineLate = meta.engineLate || []).push({ sid: x.sid, i: x.i, at, won: Math.round((+won || 0) * 100) / 100 }); return true; };   // 불일치가 나온 뒤에는 돈 드는 다음 단계(질문·채점·일반 비교)를 새로 시작하지 않음 — 이미 시작돼 있던 호출만 기록하고 그 턴은 결과로 세지 않음(이어 하기 때 다시)
+    // 답 방식이 다른 것은 한 번이라도 있으면 끝까지 남김 — 예산·시간으로 먼저 멈췄어도 실패
   async function mkPage() {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
     const dev = ('ailive' + Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/[^a-z0-9]/g, '').slice(0, 24);
@@ -255,6 +256,7 @@ async function main() {
         } else x = C[k];
         if (x.first) { hist = (x.log || []).map(c => ({ r: 'b', k: 'card', t: String(c.head || c.t || '') })); prevUser = []; prevClean = []; prevRes = []; card = hist.map(h => h.t); }
         if (localWon >= budget) { stop = stop || 'budget'; break; }
+        if (halted('질문 전', x, 0)) break;
         const t0 = Date.now();
         let ans;
         let tmo = null;
@@ -264,6 +266,7 @@ async function main() {
         ans.ms = Date.now() - t0; localWon += +ans.won || 0;
         const first = Math.min(ans.ms, ans.first != null && ans.preCard ? +ans.first || 0 : Infinity, ans.lat && ans.lat.first != null ? +ans.lat.first : Infinity);   // 새 AI 상담 서버면 실시간 답(lat.first — 근거 확인된 글이 처음 보인 때)도 첫 내용   // v20 첫 내용 표시 시간: 먼저 보여 주는 숫자 카드가 있으면 그때, 없으면 AI 답이 온 때
         if (SIMN && (ans.eng ? ans.eng !== ENG : ans.live)) { engFatal = engFatal || 'engine:' + (ans.eng || 'unknown'); stop = stop || engFatal; (meta.engineBad = meta.engineBad || []).push({ sid: x.sid, i: x.i, eng: ans.eng || '', won: Math.round((+ans.won || 0) * 100) / 100, stop }); break; }   // 사람이 쓰는 답 방식과 다르면 바로 멈춤(12/29 — 219턴이 옛 답을 잰 것)
+        if (halted('채점 전', x, ans.won)) break;
         const g = G.grade(x, ans, { prevUser: prevUser.concat(prevClean), clean: x.clean, card, today, prevRes });   // prevRes: 같은 대화 앞 턴 도구 결과(앞에서 계산한 취득세를 다시 말하면 근거 있음 — engine #367 12/19 ⑤)
         if (x.mx && ans.text) { MX.check(x.mx, ans.text).forEach(f => { if (!g.fails.includes(f)) g.fails.push(f); }); g.cats = Array.from(new Set(g.fails.map(G.catOf))); }   // 조합 전용: 지역·종류·거래·가격 유지·정정 반영
         let jd = null;
@@ -274,6 +277,7 @@ async function main() {
           g.cats = Array.from(new Set(g.fails.map(G.catOf)));
           simHist.push({ r: 'u', t: x.t }); simHist.push({ r: 'b', t: String(ans.text || '(답 없음: ' + (ans.why || '') + ')').slice(0, 3600) });
         }
+        if (halted('비교 전', x, (+ans.won || 0) + (jd ? +jd.won || 0 : 0))) break;
         let vb = null;
         if (o.base && KEY.length >= 20 && ans.text && localWon < budget) {   // 일반 AI 답과 비교(대표 12/16 11:54)
           const bh = simP ? simHist.slice(0, -2) : hist;
