@@ -134,6 +134,12 @@
     out = out.replace(/(\d[\d,.]*\s*억(?:\s*\d[\d,]*\s*(?:천|만)(?:\s*만)?)?)\s*이야(?=\s*(?:짜리\s*)?(?:빌라|아파트|오피스텔|단독|다가구|다세대|연립|주택|집|원룸|투룸|쓰리룸|상가|건물|꼬마\s*빌딩|땅|토지|공장|창고|매물|매매|전세|월세|분양권|입주권))/g, (m0, amt) => { fixes.push({ from: m0.trim(), to: amt.trim() + ' 이하' }); return amt.trim() + ' 이하'; });
     return { text: out, fixes };
   }
+  /** 오타 후보 안내(engine #367 MX035 '아파트 세전 알아보고' — 전세 오타): 고객 글은 그대로 두고(ChatGPT #906 교차 검증 — '세전'은 맞는 낱말이라 글을 바꾸면 세금 질문이 전세로 바뀜),
+      AI 에게 '오타일 수 있음'만 알려 AI 가 문맥으로 판단·모호하면 한 번 확인하게. 집 종류 말 바로 뒤 '세전'·'세 전'일 때만 */
+  function typoHint(text) {
+    const m = /(아파트|빌라|오피스텔|원룸|투룸|쓰리룸|다세대|연립|다가구|단독\s*주택|단독|주택|집)\s*세\s?전/.exec(String(text || ''));
+    return m ? `<오타 후보> 사용자 글의 '${m[0]}'은 '${m[1]} 전세'를 잘못 친 것일 수 있어요. 집을 찾거나 고르는 말이면 전세로 보고 답 첫 줄에 '전세로 이해했어요'라고 밝히세요. 세금(세후·세율·순이익·세금 떼기 전 금액)을 묻는 말이거나 전세를 부정하면 원래 뜻(세금 떼기 전)으로 보세요. 어느 쪽인지 모호하면 도구를 부르기 전에 한 번만 물으세요.` : '';
+  }
   /** 금액 앞뒤 말로 어떤 금액인지: 연소득·보증금·월세·현금·공시가격·산 값·팔 값·집값 */
   function moneyRole(raw, m) {
     const before = raw.slice(Math.max(0, m.i - 14), m.i).replace(/\s/g, ''), after = raw.slice(m.i + m.s.length, m.i + m.s.length + 8).replace(/\s/g, '');
@@ -3348,7 +3354,7 @@
   function gsAsk(why) {
     return (GS_WHY[why] || '') + (why ? '부동산 공시가격 알리미에서 우리 집 공시가격을 확인해 적어 주셔도 돼요. 예: 공시가격 16억' : '종부세·재산세는 시세가 아니라 공시가격으로 계산해요. 단지 이름과 평형을 알려 주시면 국토교통부 공시가격을 찾아 바로 계산해요. 예: 은마 34평 · 공시가격을 아시면 ‘공시가격 16억’처럼 적어 주셔도 돼요');
   }
-  const API = { spokenFix, gwangjuOf, placeOf, placeMap, PLACE_ALIAS, rateRiseQ: f => RATE_RISE_Q(String(f || '').replace(/\s/g, '')), houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, setCityChoice, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
+  const API = { spokenFix, typoHint, gwangjuOf, placeOf, placeMap, PLACE_ALIAS, rateRiseQ: f => RATE_RISE_Q(String(f || '').replace(/\s/g, '')), houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, setCityChoice, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_GUIDE_CORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);
