@@ -1377,7 +1377,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
          바로 외부 AI 한 경로(assistant-v2 — AI 장애 때만 v1 대체). 끄면(기본) 지금 그대로 */
       if (aiOn && o.hybrid && o.v2On && o.v2On()) {
         const ty = { who: 'bot', t: '…', typing: 1, stage: 'ai' }; LOG.push(ty); paint();
-        let H = null; try { H = await o.hybrid(t, { first: 1, btn: false, hq: '', users: usersOf(prev), bots: botsOf(prev), turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing) }); } catch (e) { H = null; }
+        let H = null; try { H = await o.hybrid(t, { first: 1, btn: false, hq: '', users: usersOf(prev), bots: botsOf(prev), turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing && !m.greet) }); } catch (e) { H = null; }
         { const k = LOG.indexOf(ty); if (k >= 0) LOG.splice(k, 1); }
         stat('guide_v2', { v: H && H.msgs && H.msgs.length ? (H.msgs[0] && H.msgs[0].hy && H.msgs[0].hy.fail ? 'fail:' + String(H.msgs[0].hy.outage || '').slice(0, 12) : 'ok') : 'fb' });   // fail = AI 답 못 만듦 안내(규칙 답 없음)
         if (H && H.msgs && H.msgs.length) { H.msgs.forEach(m => LOG.push(laterOf(Object.assign({ id: uid(), at: Date.now() }, m)))); ST = null; TPEND = null; VPEND = RPEND = SPEND = LPEND = ''; MPEND = null; KPEND = null; save(); paint(); return; }
@@ -1537,7 +1537,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         const onPre = c => { if (!open1 || preHold || !c) return false; preHold = c; return false; };
         try {
           const r0 = C().classify(t, D, ctx);
-          const hp = o.hybrid(t, { first: 1, guideBusy: false, ruleTop: r0.top ? r0.top.id : null, btn: false, hq: '', onPre, users: usersOf(prev), bots: botsOf(prev), turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: String(m.t || (m.card && m.card.head) || '') })) });
+          const hp = o.hybrid(t, { first: 1, guideBusy: false, ruleTop: r0.top ? r0.top.id : null, btn: false, hq: '', onPre, users: usersOf(prev), bots: botsOf(prev), turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing && !m.greet).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: String(m.t || (m.card && m.card.head) || '') })) });
           let tmo = 0; const tw0 = Date.now();
           /* 새 AI 상담 서버 실시간 답(engine 47 문서 24장): 기다리는 시간이 지나도 답 글이 흘러 들어오는 중이면(4초 안에 새 글 — llm-gateway JDJ_ASTREAM_AT) 끝까지 기다림(최대 45초) — 쓰던 답을 지우고 카드로 끝내지 않게 */
           const chk = res => { const lv = +(root.JDJ_ASTREAM_AT || 0); if (lv > tw0 && Date.now() - lv < 6000 && Date.now() - tw0 < 110000) { tmo = setTimeout(() => chk(res), 1000); return; } res({ fallback: 'wait' }); };
@@ -2117,11 +2117,12 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     if (el.querySelector('[data-form]')) el.querySelector('[data-form]').addEventListener('click', e => { e.preventDefault(); if (ST && ST.id) { try { sessionStorage.setItem(IN, JSON.stringify({ a: stripA(ST.a), from: ST.from, nf: ST.nf && ST.nf.id ? ST.nf : undefined, t: Date.now() })); } catch (x) {} (root.JDJ_EMBED ? root.top : root).location.href = solveUrl(ST.id, '&from=chat'); } else (root.JDJ_EMBED ? root.top : root).location.href = BASE + 'solve/'; });
     /* 휴대폰 키보드가 열리면 입력창을 키보드 위로 */
     if (root.visualViewport) { const vv = root.visualViewport, bar = el.querySelector('.gch-in'); const fit = () => { if (matchMedia('(max-width:600px)').matches) bar.style.bottom = Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px'; }; vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+    /* 첫인사(greet:1)는 상담 답이 아님 — 다음 턴 대화 줄(turns)에 넣지 않아 '새 대화'로 읽힘(calc #901 ChatGPT HOLD 8134929289: CHAT.clear() 뒤 첫인사가 비서 답으로 잡혀 지난 대화 후보가 안 비워지던 것) */
     function start0() {
       let first = null; try { first = sessionStorage.getItem(CIN); sessionStorage.removeItem(CIN); } catch (e) {}
       if (first) { ST = null; LOG = []; TYPED = 1; send(first); return; }
-      if (!LOG.length && o.greet) { bot(o.greet.t, { quick: o.greet.quick || null }); save(); }
-      else if (!LOG.length) { bot(`안녕하세요, ${site()} 길잡이예요. 어떤 고민이 있으세요? 문장 그대로 적어 주시면 바로 계산해 드리고, 필요한 것만 하나씩 여쭤볼게요.`, { quick: [['@buy_when', '내 집 마련, 언제 살까'], ['@find_home', '조건에 맞는 아파트 찾기'], ['@jeonse_renew', '전세 만기 재계약'], ['@cy_where', '청약 당첨 가능성']] }); save(); }
+      if (!LOG.length && o.greet) { bot(o.greet.t, { quick: o.greet.quick || null, greet: 1 }); save(); }
+      else if (!LOG.length) { bot(`안녕하세요, ${site()} 길잡이예요. 어떤 고민이 있으세요? 문장 그대로 적어 주시면 바로 계산해 드리고, 필요한 것만 하나씩 여쭤볼게요.`, { quick: [['@buy_when', '내 집 마련, 언제 살까'], ['@find_home', '조건에 맞는 아파트 찾기'], ['@jeonse_renew', '전세 만기 재계약'], ['@cy_where', '청약 당첨 가능성']], greet: 1 }); save(); }
       paint();
     }
     start0();
