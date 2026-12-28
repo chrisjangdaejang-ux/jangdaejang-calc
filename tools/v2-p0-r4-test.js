@@ -82,6 +82,11 @@ async function go(q, info, rounds, res, final) { const seen = [], bodies = []; l
     t(o && /높은 편/.test(o.value.price_ref.head), '다른 도구 결과에 price_ref(결론 첫 문장)', x.outs);
     const y = await go('순천시 빌라 시세 알려줘', {}, [[['area_trades', { region: '순천시', kind: 'villa' }]]], () => ({ ok: true, value: { head: 'h' } }));
     t(!y.seen.some(s0 => s0[0] === 'price_check'), '가격 판단이 아닌 시세 질문에는 부르지 않음', y.seen); }
+  /* 9회차 DQ5 한계: '참고값'·'판단할 수는 없고'만 있는 숫자 답에도 한계 한 줄(대화 품질 기준과 같은 낱말) · 주택 수별 경우 계산(cases)도 */
+  { const x = await go('두산위브지웰시티2차 전세는 얼마야?', {}, [[['area_trades', { kind: 'apt', deal: 'rent', region: '창원시' }]]], () => ({ ok: true, value: { head: 'h', rows: ['r'] } }), '전세 신규 계약 가운데값은 5억 5,000만 원이에요. 갱신 포함 참고값은 5억 3,000만 원이에요.');
+    t(x.hy && /매물 호가와는 다를 수 있어요/.test(x.hy.t), "'참고값'만 있는 답에도 한계 한 줄", x.hy && x.hy.t);
+    const y = await go('살 때 취득세는 얼마야?', {}, [[['acq_tax', { price: 39000 }]]], () => ({ ok: true, value: { total: 429, head: '취득세 429만 원' } }), '1주택이면 429만 원이에요.');
+    t(y.hy && /신고 전에 확인이 필요해요/.test(y.hy.t), '주택 수별 경우 계산(need+cases) 답에도 세금 한계 한 줄', y.hy && y.hy.t); }
   /* 매물 가격 판단: 건물을 특정 못 하면(why:args·notfound·need) 같은 지역·같은 종류 실거래 가운데값과 견줌(4회차 s083·s001·s120) */
   { const res = c => c.tool === 'price_check' ? { ok: false, why: 'args' } : c.tool === 'area_trades' ? { ok: true, value: { head: '영통구 · 단독·다가구', rows: ['최근 3개월 2026.09.25~12.24 · 12건'] }, asOf: '최근 3개월 2026.09.25~2026.12.24 계약', tradeTables: [{ cap: '기간별', head: ['기간(계약일)', '거래 수', '거래가 중간값', '대지면적 3.3㎡당 중간값'], rows: [['최근 3개월\n2026.09.25~12.24', '12건']], months: [3, 1, 6, 12] }, { cap: '최근 계약', rows: [], sum: { n: 12, mn: 12, med: 50000, umed: 0 } }] } : { ok: true, value: {} };
     const x = await go('수원시 영통구 단독주택 사 억에 나왔는데 싼 거야?', {}, [[['price_check', { kind: 'house', region: '수원시 영통구', price: 40000 }]]], res, '이 매물 4억 원은 가운데값 5억 원(12건)보다 20% 낮아요.');
