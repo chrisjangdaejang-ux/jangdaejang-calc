@@ -397,7 +397,7 @@
     const B = L.filter(r => has(r[5])), F = B.filter(r => r.length >= 11), C = F.length ? F : B; if (!C.length || n < 7) return out;
     const d = C.map(r => String(r[0])).sort().pop(), T = C.filter(r => String(r[0]) === d), P = T[0], off = r => [5, 6, 7, 8, 9, 10].some(i => has(r[i]) && (has(P[i]) ? String(r[i]) !== String(P[i]) : i !== 7));
     const clash = new Set(T.map(tu)).size > 1 || L.some(r => String(r[0]) >= d && off(r)), ld = B.map(r => String(r[0])).sort().pop(), U5 = [...new Set(B.filter(r => String(r[0]) === ld).map(r => String(r[5])))];
-    TU.forEach(i => { if (i < n) out[i] = clash ? (i === 5 && U5.length === 1 ? U5[0] : '') : P[i] == null ? '' : P[i]; }); if (clash && n > 7) out[7] = '';
+    TU.forEach(i => { if (i < n) out[i] = clash ? (i === 5 && U5.length === 1 ? U5[0] : '') : P[i] == null ? '' : P[i]; }); if ((clash || out[5] === '신규') && n > 7) out[7] = '';   // 신규 계약에는 갱신요구권이 없음(앞서 본 줄의 값을 이어받지 않음)
     return out; };
   function djHist(hist) {
     const G = {}, H = {}, same = r => r.slice(1, 5).join('|');
@@ -862,8 +862,13 @@
         /* 같은 거래인지: 계약일·금액(앞 4칸)만 비교 — 전월세는 12/24부터 계약구분(ty)·갱신 인상률(up)을 뒤에 붙임, 예전 기록(칸 적음)은 새 칸으로 바꿔 둠 */
         const has = (a, r) => { const k = r.slice(1, 5).join('|'), i = a.findIndex(x => x.slice(1, 5).join('|') === k); if (i < 0) return false; if (a[i].length < r.length) a[i] = r; return true; };
         (S.trades || []).filter(t => sameDj(t, d)).forEach(t => { const r = [S.date, String(t.dt || ''), +t.p || 0, t.f == null ? '' : t.f, t.dr == null ? '' : t.dr, +t.m2 || 0]; if (r[2] > 0 && !has(h.tr, r)) h.tr.push(r); });
+        /* 전월세는 오늘 공개자료도 같은 거래를 본 기록 한 줄로 보고 djRow 로 합침(12/29 독립 QA #908 — 칸 수가 같으면 정정된 구분·권리·종전 월세를 무시하던 것): 더 늦은 자료의 값이 이기고, 같은 날 다르면 비교 보류.
+           값이 그대로면 기록(처음 본 날)도 그대로. 같은 날 구분이 엇갈려 비워 둔 줄은 그날 다시 읽어도 되살리지 않음 */
+        const put = r => { const k = r.slice(1, 5).join('|'), i = h.rt.findIndex(x => x.slice(1, 5).join('|') === k), o = h.rt[i]; if (i < 0) { h.rt.push(r); return; }
+          if (o.length >= 11 && String(o[0]) === String(r[0]) && (o[5] === '' || o[5] == null)) return;
+          const z = djRow([o, r]); if (z.length !== o.length || z.slice(5).some((v, q) => String(v) !== String(o[q + 5] == null ? '' : o[q + 5]))) h.rt[i] = z; };
         (S.rents || []).filter(t => sameDj(t, d)).forEach(t => { const u = renUp(t), r = [S.date, String(t.dt || ''), +t.dep || 0, +t.mo || 0, +t.pre || 0, t.ty === '신규' || t.ty === '갱신' ? t.ty : '', u == null ? '' : u,
-          t.rr === 1 || t.rr === 0 ? t.rr : '', +t.prem > 0 ? +t.prem : '', +t.pe > 0 ? +t.pe : '', +t.cr > 0 ? +t.cr : '']; if (r[2] > 0 && !has(h.rt, r)) h.rt.push(r); });
+          t.rr === 1 || t.rr === 0 ? t.rr : '', +t.prem > 0 ? +t.prem : '', +t.pe > 0 ? +t.pe : '', +t.cr > 0 ? +t.cr : '']; if (r[2] > 0) put(r); });
       }
       const tr = h.tr.slice().sort((a, b) => String(b[1]).localeCompare(String(a[1]))), rt = h.rt.slice().sort((a, b) => String(b[1]).localeCompare(String(a[1])));
       /* 12/28 대표: 거래 없는 단지가 한 줄씩 되풀이되지 않게 — 끝에 한 줄로 묶음 */

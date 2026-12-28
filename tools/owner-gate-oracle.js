@@ -72,6 +72,15 @@ const seenAt = (S, d, H, today) => { const s = {}; ((H && H.j) || []).forEach(r 
   if (S) (S.trades || []).concat(S.rents || []).forEach(t => { if (match(t, { ...d, band: '' })) s[(t.d || '') + '|' + lotN(t.j)] = 1; }); const k = Object.keys(s); return k.some(x => x.split('|').some(y => !y)) ? 9 : k.length; };   // 동·지번이 빠진 거래가 끼면 단지를 정할 수 없음(9 = 여럿과 같이 다룸)
 const mixed = (S, d, H, today) => !!d.amb || !whole(d) && seenAt(S, d, H, today) > 1;
 const match = (t, d) => t && (t.a === d.apt || (!!t.a && !!d.apt && aptQ(t.a) === aptQ(d.apt))) && (!d.band || bandKey(t.b) === bandKey(d.band)) && (!d.dong || t.d === d.dong) && (!lotN(d.jibun) || lotN(d.jibun) === lotN(t.j));
+/* 같은 거래의 줄들: 칸마다 '늦게 본 줄부터 훑어 처음 적힌 값', 같은 날 두 값이면 모름('') */
+const one = R => { const o = R.slice().sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0)), w = Math.max(...R.map(r => r.length)); return Array.from({ length: w }, (_, i) => { if (!i) return o[0][0]; const f = o.find(r => r[i] !== '' && r[i] != null); if (!f) return ''; return o.some(r => r[0] === f[0] && r[i] !== '' && r[i] != null && String(r[i]) !== String(f[i])) ? '' : f[i]; }); };
+/* 전월세 줄의 갱신 비교 근거는 한 신고 줄의 묶음이라 쪼개지 않음: 온전한 줄(11칸) 우선, 가장 늦은 날의 묶음이 하나로 모이지 않으면 '비교 모름' */
+const lease = R => { const o = one(R), nn = v => (v === '' || v == null ? '' : v), pack = r => JSON.stringify([5, 6, 8, 9, 10].map(i => String(nn(r[i])))); const known = R.filter(r => nn(r[5]) !== ''); if (!known.length || o.length < 7) return o;
+  const whole11 = known.filter(r => r.length > 10), pool = whole11.length ? whole11 : known, top = pool.reduce((m, r) => (r[0] > m ? r[0] : m), ''), last = pool.filter(r => r[0] === top), pick = last[0];
+  const says = (r, i) => String(nn(r[i])) !== '';   // 그 줄에 실제로 적힌 칸만 견줌(짧은 옛 줄이 모르는 칸은 상충 아님)
+  const against = R.filter(r => r !== pick && !(r[0] < top)).filter(r => { for (let i = 5; i <= 10; i++) { if (!says(r, i)) continue; if (!says(pick, i)) { if (i !== 7) return true; } else if (String(r[i]) !== String(pick[i])) return true; } return false; });
+  const bad = last.some(r => pack(r) !== pack(pick)) || against.length > 0, newest = known.reduce((m, r) => (r[0] > m ? r[0] : m), ''), kinds = known.filter(r => r[0] === newest).map(r => r[5]);
+  [6, 8, 9, 10].forEach(i => { if (i < o.length) o[i] = bad ? '' : nn(pick[i]); }); o[5] = !bad ? pick[5] : kinds.every(k => k === kinds[0]) ? kinds[0] : ''; if ((bad || o[5] === '신규') && o.length > 7) o[7] = ''; return o; };
 /** 한 단지의 이번 주 거래 모으기 → {tr: [{dt,p,f,dr,m2}], rt: [{dt,dep,mo,pre}]} (기록 + 그날 공개 자료) */
 function gather(d, S, hist, today) {
   const tr = [], rt = [];
@@ -80,7 +89,7 @@ function gather(d, S, hist, today) {
   const H = !whole(d) && hist && !hist.j ? {} : hist || {};   // 자리 기록이 없는 예전 기록은 어느 단지 것인지 몰라 쓰지 않음(화면과 같은 규칙)
   (H.tr || []).forEach(r => { if (inWeek(r[0], today)) tr.push({ dt: String(r[1]), p: +r[2], f: r[3], dr: r[4], m2: +r[5], src: 'hist', k: key(r[1], r[2], r[3], r[4], r[5]) }); });
   /* 갱신 전 금액은 '계약구분 갱신 + 종전 월세 없음'으로 확인된 계약만(12/24 — 기록 6·7번째 칸, 그날 자료 ty·up). 신규·미기재·종전 반전세·예전 기록은 쓰지 않음 */
-  (H.rt || []).forEach(r => { if (inWeek(r[0], today)) rt.push({ dt: String(r[1]), dep: +r[2], mo: +r[3], pre: +r[4], rn: r[5] === '갱신' && r[6] !== '' && r[6] != null && isFinite(+r[6]), prem: +r[8] || 0, pe: +r[9] || 0, cr: +r[10] || 0, rr: r[7] === 1 || r[7] === 0 ? r[7] : null, src: 'hist', k: key(r[1], r[2], r[3], r[4]) }); });
+  (H.rt || []).forEach(r => { if (inWeek(r[0], today)) rt.push({ dt: String(r[1]), dep: +r[2], mo: +r[3], pre: +r[4], rn: r[5] === '갱신' && r[6] !== '' && r[6] != null && isFinite(+r[6]), prem: +r[8] || 0, pe: +r[9] || 0, cr: +r[10] || 0, rr: r[7] === 1 || r[7] === 0 ? r[7] : null, src: 'hist', raw: r, k: key(r[1], r[2], r[3], r[4]) }); });
   if (S && validDate(S.date)) {
     (S.trades || []).filter(t => match(t, d)).forEach(t => {
       const p = num(t.p); if (!(p > 0)) return;
@@ -90,7 +99,11 @@ function gather(d, S, hist, today) {
     (S.rents || []).filter(t => match(t, d)).forEach(t => {
       const dep = num(t.dep); if (!(dep > 0)) return;
       const o = { dt: String(t.dt == null ? '' : t.dt), dep, mo: num(t.mo) || 0, pre: num(t.pre) || 0, rn: t.ty === '갱신' && t.up != null && t.up !== '' && isFinite(+t.up) && (!(num(t.prem) > 0) || num(t.pe) > 0), prem: num(t.prem) || 0, pe: num(t.pe) || 0, cr: +t.cr || 0, rr: t.rr === 1 || t.rr === 0 ? t.rr : null, src: 'today' };
-      o.k = key(o.dt, o.dep, o.mo, o.pre); const i = rt.findIndex(x => x.k === o.k); if (i < 0) rt.push(o); else if (o.rn) Object.assign(rt[i], { rn: true, prem: o.prem, pe: o.pe, cr: o.cr, rr: o.rr });
+      o.k = key(o.dt, o.dep, o.mo, o.pre); const i = rt.findIndex(x => x.k === o.k); if (i < 0) { rt.push(o); return; } const was = rt[i].raw; if (!was) { if (o.rn) Object.assign(rt[i], { rn: true, prem: o.prem, pe: o.pe, cr: o.cr, rr: o.rr }); return; }
+      /* 기기 기록과 오늘 공개자료가 같은 거래면 두 관측을 lease 로 합침: 늦은 쪽이 이기고 같은 날 다르면 비교 모름. 같은 날 이미 모름으로 둔 줄은 그대로 */
+      if (was.length > 10 && was[0] === S.date && !was[5]) return;
+      const pos = v => (v > 0 ? v : ''), m = lease([was, [S.date, o.dt, o.dep, o.mo, o.pre, t.ty === '신규' || t.ty === '갱신' ? t.ty : '', o.rn && !o.mo && (o.pe || o.pre) > 0 ? Math.round((o.dep / (o.prem > 0 ? o.pe : o.pre) - 1) * 1000) / 10 : '', o.rr == null ? '' : o.rr, pos(o.prem), pos(o.pe), pos(o.cr)]]);
+      Object.assign(rt[i], { rn: m[5] === '갱신' && m[6] !== '' && m[6] != null, prem: +m[8] || 0, pe: +m[9] || 0, cr: +m[10] || 0, rr: m[7] === 1 || m[7] === 0 ? m[7] : null });
     });
   }
   return { tr, rt };
@@ -270,15 +283,6 @@ const twinOf = (d, l) => l.some(x => x !== d && aptQ(x.apt) === aptQ(d.apt) && x
 function histOf(hist, d) {
   const id = idOf(d), full = !!(d.dong && lotN(d.jibun)), L = Object.keys(hist || {}).filter(k => { const [code, dong, apt, band, lot] = k.split('|'); return hist[k] && Array.isArray(hist[k].tr) && Array.isArray(hist[k].rt) && idOf({ code, dong, apt, band, jibun: lot || '' }) === id; }).map(k => hist[k]).filter(h => full || (h.j && h.j.length) || !(h.tr.length + h.rt.length));
   if (!L.length) return undefined;
-  /* 같은 거래의 줄들: 칸마다 '늦게 본 줄부터 훑어 처음 적힌 값', 같은 날 두 값이면 모름('') */
-  const one = R => { const o = R.slice().sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0)), w = Math.max(...R.map(r => r.length)); return Array.from({ length: w }, (_, i) => { if (!i) return o[0][0]; const f = o.find(r => r[i] !== '' && r[i] != null); if (!f) return ''; return o.some(r => r[0] === f[0] && r[i] !== '' && r[i] != null && String(r[i]) !== String(f[i])) ? '' : f[i]; }); };
-  /* 전월세 줄의 갱신 비교 근거는 한 신고 줄의 묶음이라 쪼개지 않음: 온전한 줄(11칸) 우선, 가장 늦은 날의 묶음이 하나로 모이지 않으면 '비교 모름' */
-  const lease = R => { const o = one(R), nn = v => (v === '' || v == null ? '' : v), pack = r => JSON.stringify([5, 6, 8, 9, 10].map(i => String(nn(r[i])))); const known = R.filter(r => nn(r[5]) !== ''); if (!known.length || o.length < 7) return o;
-    const whole11 = known.filter(r => r.length > 10), pool = whole11.length ? whole11 : known, top = pool.reduce((m, r) => (r[0] > m ? r[0] : m), ''), last = pool.filter(r => r[0] === top), pick = last[0];
-    const says = (r, i) => String(nn(r[i])) !== '';   // 그 줄에 실제로 적힌 칸만 견줌(짧은 옛 줄이 모르는 칸은 상충 아님)
-    const against = R.filter(r => r !== pick && !(r[0] < top)).filter(r => { for (let i = 5; i <= 10; i++) { if (!says(r, i)) continue; if (!says(pick, i)) { if (i !== 7) return true; } else if (String(r[i]) !== String(pick[i])) return true; } return false; });
-    const bad = last.some(r => pack(r) !== pack(pick)) || against.length > 0, newest = known.reduce((m, r) => (r[0] > m ? r[0] : m), ''), kinds = known.filter(r => r[0] === newest).map(r => r[5]);
-    [6, 8, 9, 10].forEach(i => { if (i < o.length) o[i] = bad ? '' : nn(pick[i]); }); o[5] = !bad ? pick[5] : kinds.every(k => k === kinds[0]) ? kinds[0] : ''; if (bad && o.length > 7) o[7] = ''; return o; };
   const u = c => { const m = {}; [].concat(...L.map(h => h[c])).forEach(r => { const k = r.slice(1, 5).join('|'); (m[k] = m[k] || []).push(r); }); return Object.values(m).map(R => (R.length > 1 ? (c === 'rt' ? lease(R) : one(R)) : R[0])); }, j = [].concat(...L.map(h => h.j || []));
   return { tr: u('tr'), rt: u('rt'), ...(j.length ? { j } : {}) };
 }
