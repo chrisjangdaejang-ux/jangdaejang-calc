@@ -216,7 +216,7 @@ async function main() {
   const T_END = Date.now() + Math.max(1, +o.mins || 75) * 60e3;
   meta.par = PAR;
   const errs = [], rows = []; let failRun = 0, stop = '', usage0 = null, usageN = null, localWon = 0, done = 0, nextConv = 0, test0 = null, page = null, checking = false;
-  const ENG = o.v1 ? 'v1' : 'v2';
+  const ENG = o.v1 ? 'v1' : 'v2'; let engFatal = '';   // 답 방식이 다른 것은 한 번이라도 있으면 끝까지 남김 — 예산·시간으로 먼저 멈췄어도 실패
   async function mkPage() {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
     const dev = ('ailive' + Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/[^a-z0-9]/g, '').slice(0, 24);
@@ -228,8 +228,6 @@ async function main() {
     const st = await pg.evaluate(() => window.JDJ_ASST_TEST.status());
     /* 답 방식 확인(12/29 ChatGPT #945): 첫 AI 호출(진단)보다 먼저. 사람이 쓰는 방식과 다르거나 확인할 수 없으면 비용 0으로 멈추고 실행을 실패로 표시 */
     if (SIMN) { const eng = await pg.evaluate(() => window.JDJ_ASST_TEST.eng ? window.JDJ_ASST_TEST.eng() : '').catch(() => ''); meta.engine = eng || '확인 못 함'; if (eng !== ENG) throw new Error('engine:' + (eng || 'unknown')); }
-    /* 진단(12/12 실제 AI 전부 chat:fail 일 때 원인을 몰랐던 것): 서버 why·OpenAI 응답 코드만 기록 */
-    try { meta.probe = await pg.evaluate(() => window.JDJ_ASST_TEST.probe ? window.JDJ_ASST_TEST.probe() : null); console.log('진단 한 번:', JSON.stringify(meta.probe)); } catch (e) { meta.probe = { why: 'probe-error' }; }
     if (!st || !st.ok || !st.live) throw new Error('notlive:' + String(st && st.why || 'none'));
     return pg;
   }
@@ -265,7 +263,7 @@ async function main() {
         finally { clearTimeout(tmo); }
         ans.ms = Date.now() - t0; localWon += +ans.won || 0;
         const first = Math.min(ans.ms, ans.first != null && ans.preCard ? +ans.first || 0 : Infinity, ans.lat && ans.lat.first != null ? +ans.lat.first : Infinity);   // 새 AI 상담 서버면 실시간 답(lat.first — 근거 확인된 글이 처음 보인 때)도 첫 내용   // v20 첫 내용 표시 시간: 먼저 보여 주는 숫자 카드가 있으면 그때, 없으면 AI 답이 온 때
-        if (SIMN && (ans.eng ? ans.eng !== ENG : ans.live)) { stop = stop || 'engine:' + (ans.eng || 'unknown'); meta.engineBad = { sid: x.sid, i: x.i, eng: ans.eng || '', won: localWon }; break; }   // 사람이 쓰는 답 방식과 다르면 바로 멈춤(12/29 — 219턴이 옛 답을 잰 것)
+        if (SIMN && (ans.eng ? ans.eng !== ENG : ans.live)) { engFatal = engFatal || 'engine:' + (ans.eng || 'unknown'); stop = stop || engFatal; (meta.engineBad = meta.engineBad || []).push({ sid: x.sid, i: x.i, eng: ans.eng || '', won: Math.round((+ans.won || 0) * 100) / 100, stop }); break; }   // 사람이 쓰는 답 방식과 다르면 바로 멈춤(12/29 — 219턴이 옛 답을 잰 것)
         const g = G.grade(x, ans, { prevUser: prevUser.concat(prevClean), clean: x.clean, card, today, prevRes });   // prevRes: 같은 대화 앞 턴 도구 결과(앞에서 계산한 취득세를 다시 말하면 근거 있음 — engine #367 12/19 ⑤)
         if (x.mx && ans.text) { MX.check(x.mx, ans.text).forEach(f => { if (!g.fails.includes(f)) g.fails.push(f); }); g.cats = Array.from(new Set(g.fails.map(G.catOf))); }   // 조합 전용: 지역·종류·거래·가격 유지·정정 반영
         let jd = null;
@@ -305,13 +303,17 @@ async function main() {
   }
   try {
     try { page = await mkPage(); meta.server = '연결됨'; }
-    catch (e) { const m = /^notlive:(.*)$/.exec(String(e && e.message || '')); meta.server = m ? m[1] : '응답 없음'; stop = m ? 'notlive:' + m[1] : /^engine:/.test(String(e && e.message)) ? e.message : 'error:' + String(e && e.message || e).slice(0, 60); throw e; }
+    catch (e) { const m = /^notlive:(.*)$/.exec(String(e && e.message || '')); meta.server = m ? m[1] : '응답 없음'; stop = m ? 'notlive:' + m[1] : /^engine:/.test(String(e && e.message)) ? (engFatal = e.message) : 'error:' + String(e && e.message || e).slice(0, 60); throw e; }
+    const pages = [page];
+    for (let i = 1; i < PAR; i++) { try { pages.push(await mkPage()); } catch (e) { if (/^engine:/.test(String(e && e.message))) { engFatal = e.message; break; } console.log('시험 기기 추가 실패: ' + String(e && e.message || e).slice(0, 80)); } }
+    /* 모든 시험 기기의 연결·답 방식을 다 확인한 뒤에야 비용 기준을 읽고 돈 드는 첫 호출(진단 — 한 번만)을 함(12/29 ChatGPT #945 — 둘째 기기가 옛 답인데 첫 기기가 이미 진단을 부르던 것) */
+    if (engFatal) { stop = engFatal; throw new Error(engFatal); }
     usage0 = await page.evaluate(() => window.JDJ_ASST_TEST.usage()).catch(() => null);
     if (usage0 && usage0.ok) meta.server = usage0.v || meta.server;
     test0 = usage0 && usage0.ok ? Number(usage0.test.total.won) || 0 : null;
     if (o.warm !== '0') { const api = await page.evaluate(() => (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || '').catch(() => ''); meta.warm = await warmProbe(browser, port, api, 3).catch(() => null); if (meta.warm) console.log(`서버 깨우기 효과: 차가운 요청 ${meta.warm.coldMed}ms · ping 뒤 ${meta.warm.warmMed}ms · 차이 ${meta.warm.gain}ms`); }
-    const pages = [page];
-    for (let i = 1; i < PAR; i++) { try { pages.push(await mkPage()); } catch (e) { if (/^engine:/.test(String(e && e.message))) { stop = stop || e.message; break; } console.log('시험 기기 추가 실패: ' + String(e && e.message || e).slice(0, 80)); } }
+    /* 진단(12/12 실제 AI 전부 chat:fail 일 때 원인을 몰랐던 것): 서버 why·OpenAI 응답 코드만 기록. 약 1원 — 비용 기준(usage0)을 읽은 뒤라 서버 집계에 들어감 */
+    try { meta.probe = await page.evaluate(() => window.JDJ_ASST_TEST.probe ? window.JDJ_ASST_TEST.probe() : null); console.log('진단 한 번:', JSON.stringify(meta.probe)); } catch (e) { meta.probe = { why: 'probe-error' }; }
     if (PAR > 1) console.log(`동시 시험 기기 ${pages.length}대 · 대화 ${convs.length}개 · 발화 ${NT}개${SIMN ? '(사용자 역할 AI)' : ''}`);
     /* 회귀 재생(regress=1): 등록부의 실패 사례를 맨 앞에서 다시 물음 — 비용은 별도 상한(--regbudget, 기본 budget 의 25%) 안에서 */
     if (o.regress) {
@@ -380,7 +382,7 @@ async function main() {
     if (rows.length && page) await page.evaluate(r => window.JDJ_ASST_TEST.report(r), G.serverReport(sum, 'ai-' + String(o.set || 'sample').split('/').pop().replace(/\.json.*$/, ''))).catch(() => null);
   } catch (e) {}
   if (usage && usage.run != null) sum.wonServer = usage.run;
-  meta.stopDetail = stop; meta.pageErrors = errs.slice(0, 10);
+  if (engFatal) meta.engineFatal = engFatal; meta.stopDetail = stop; meta.pageErrors = errs.slice(0, 10);
   /* 이번 실행 보고(report.js) — 규칙 vs AI · 분류별 · 오류 유형 · 회귀 · 비용 + summary.json */
   try {
     const verdicts = {}; ((meta.dialog && meta.dialog.details) || []).forEach(d => { if (d.rubric) verdicts[d.sid] = d.rubric; });
@@ -408,7 +410,7 @@ async function main() {
   fs.writeFileSync(path.join(out, 'usage.json'), JSON.stringify(usageN && usageN.ok ? { at: usageN.at, main: usageN.main, test: usageN.test, beta: usageN.beta, who: usageN.who, mon: usageN.mon } : null, null, 1));
   await browser.close(); srv.close();
   if (/^notlive|^error/.test(stop) && !rows.length) process.exitCode = 1;
-  if (/^engine:/.test(stop)) { process.exitCode = 2; console.log(`::error title=답 방식이 달라 시험을 멈춤::기대 ${ENG} · 실제 ${stop.slice(7)} · 이 실행은 통과로 세지 않음`); }
+  if (engFatal) { process.exitCode = 2; console.log(`::error title=답 방식이 달라 시험을 멈춤::기대 ${ENG} · 실제 ${engFatal.slice(7)}${meta.engineBad ? ` · 잘못된 답 ${meta.engineBad.length}턴 ${meta.engineBad.reduce((a, z) => a + z.won, 0).toFixed(1)}원` : ' · 유료 호출 0'} · 이 실행은 통과로 세지 않음`); }
 }
 module.exports = { setFiles, QUEUE_DIR, args, loadSets, pick, serve, resBrief, warmProbe, speedOf, main, simDupCheck };
 if (require.main === module) main().catch(e => { console.log('실제 AI 시험 실행기 오류: ' + String(e && e.message || e).slice(0, 200)); process.exitCode = 1; });
