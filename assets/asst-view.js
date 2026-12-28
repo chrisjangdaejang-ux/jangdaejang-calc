@@ -114,6 +114,10 @@
     /* '효자동'처럼 법정동이 '효자동1가·2가…'로 나뉜 곳은 그 이름으로 시작하는 동을 모두(12/26 연속 대화: '전주 효자동 단독' 0건 → 구 전체로 답하던 것) */
     if (dong && !rows.length) { const st = dong.replace(/동$/, ''), ds = [...new Set(all.map(r => r.dong).filter(d => d && st.length >= 2 && String(d).indexOf(st) === 0))]; if (ds.length && ds.length <= 8) rows = L.filter(all, { dong: ds.join(',') }); }
     if (a.sub) { const sb = String(a.sub), okS = r => String(r.sub || '') === sb || String(r.sub || '').replace(/지$/, '') === sb, kp = rows.capped, kd = rows.pend; rows = rows.filter(okS); if (kp) rows.capped = kp; if (kd) rows.pend = kd; }   // 토지 지목(대·전·답… — 3회차 qa0607 '지목 대인 토지')
+    /* 면적 조건(v2 질문 해결 판정 10회차 — '수유동 전용 59㎡대 아파트 최근 6개월'에 모든 면적 거래를 보여 주던 것): amin·amax(전용·연면적 ㎡, 끝 포함)를 주면 그 면적 거래만으로
+       기간 표·대표값·건수·최근 계약을 같이 냄(기간 끝 날은 그대로 시·군·구 공개 자료 끝 날). 그 면적 거래가 없으면 빈 묶음 + areaNone(다른 면적 거래 수) — 다른 면적으로 대신하지 않음 */
+    const amin = +a.amin > 0 ? +a.amin : 0, amax = +a.amax > 0 ? +a.amax : 0;
+    if ((amin || amax) && rows.length) { const n0 = rows.length; rows = L.filter(rows, { amin: amin || undefined, amax: amax || undefined }); if (!rows.length && !a.raw) { const E0 = []; E0.areaNone = { other: n0 }; return E0; } }
     if (a.raw) return { code, gu: ((ix.sgg || {})[code] || {}).name || '', sd: ((ix.sgg || {})[code] || {}).sido || '', all, rows, dong };
     if (!rows.length) return null;
     /* 셀 수 있는 첫 날: 연도 파일은 받은 첫 해 1월 1일(자료 시작이 더 늦으면 그날), 공개 파일은 가장 오래된 계약 달의 1일 — 고른 기간이 더 길면 표에 'O부터 센 값'으로 밝힘 */
@@ -122,7 +126,10 @@
     /* 기간 끝 날 = 공개 자료 끝 날(검색 화면 trades/ 와 같음 — 연도 파일 색인의 to, 없으면 그 시·군·구 전체에서 가장 최근 계약일). 동 안 마지막 계약일부터 세면
        '최근 1년'이 화면과 달라지던 것(#654 값 일치 점검 C: 개포동 단독 AI 12건 · 검색 화면 11건) */
     const t1 = String((all.tx && all.tx.last) || '').replace(/\D/g, ''), t2 = String((all[0] && all[0].date) || '').replace(/\D/g, ''), to = t1 > t2 ? t1 : t2;   // 색인 끝 날과 실제 가장 최근 계약 중 늦은 날
-    return L.groups(hit.k, rows, { g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong, months: mo || undefined, loadedFrom, to: /^\d{8}$/.test(to) ? to : undefined });
+    const G = L.groups(hit.k, rows, Object.assign({ g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong, months: mo || undefined, loadedFrom, to: /^\d{8}$/.test(to) ? to : undefined }, amin ? { amin } : {}, amax ? { amax } : {}));
+    if ((amin || amax) && Array.isArray(G)) { const lab = String(a.alabel || '') || `${amin ? Math.round(amin * 10) / 10 + '㎡' : ''}~${amax ? Math.round(amax * 10) / 10 + '㎡' : ''}`, Kt = K.t || '';
+      G.forEach(g => { if (g && typeof g.cap === 'string') g.cap = Kt && g.cap.indexOf(Kt) >= 0 ? g.cap.replace(Kt, `${Kt} ${lab}`) : `${g.cap} · ${lab}`; if (g) g.area_band = { lo: amin || null, hi: amax || null, label: lab }; }); }
+    return G;
   }
   /** 지역 매매·전월세 짝 통계(engine #333 12/23 — 오피스텔 수익률·빌라 전세 안전·전세가율 높은 곳): 같은 시·군·구(·동)의 최근 1년 매매 중간값과 전세·월세 중간값 → 전세가율·단순 수익률.
       mode 'rank' 는 동별(아파트는 단지별) 전세가율 높은 순. 면적대(area ±15%)를 주면 그 면적만. 모두 공개 실거래 값 그대로의 중간값 — 추정 없음 */

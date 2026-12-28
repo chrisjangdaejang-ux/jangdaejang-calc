@@ -401,7 +401,10 @@
       /* ④ 부동산 종류와 거래 종류는 따로(ChatGPT #612 07:36Z m02 — '수성구 빌라' 다음 '전세는?'에 아파트 전세 순위(nonres_rank kind=jeonse)로 11~14억):
          사용자가 가장 최근에 말한 부동산 종류(빌라·오피스텔·단독·상가·건물·토지·공장·아파트)와 도구가 볼 종류가 다르면 계산하지 않고 다시 고르게 */
       { const ptOf = TYPE_OF[name], pt = typeof ptOf === 'function' ? ptOf(args) : ptOf;
-        if (pt) { const said = uSents.map(x => typesIn(x, t)).find(a0 => a0.length) || [];
+        /* 뺀 종류는 '말한 종류'가 아님(질문 해결 판정 10회차 qa0101 '…연립·다세대 …, 단독은 빼줘' — '빼줘'를 못 읽어 단독을 말한 종류로 보고 빌라 조회를 막아 단독 표로 답하던 것): asst-req 의 같은 부정 규칙으로 그 문장이 뺀 종류를 지움 */
+        const AQ4 = root.JDJ_AREQ || (typeof require === 'function' ? (() => { try { return require('./asst-req.js'); } catch (e) { return null; } })() : null);
+        const said0 = x => { const a0 = typesIn(x, t); if (!AQ4 || !a0.length) return a0; const ng = AQ4.typesOf(x).neg; return a0.filter(k => !ng.has(k)); };
+        if (pt) { const said = uSents.map(said0).find(a0 => a0.length) || [];
           /* 비교 허용은 가장 최근에 종류를 말한 문장 안에서만(12/26 운영 v2 경주 10턴 — 첫 말 '경주 아파트' 때문에 4턴 '황성동 땅 평당'에 아파트 거래 표가 통과하던 것) */
           if (said.length && said.indexOf(pt) < 0) {
             const ko = TYPE_KO[said[0]] || said[0];
@@ -496,6 +499,9 @@
       /* 천 단위 쉼표(1,200만)는 문장을 나누지 않음(qb17 반례 — '필요경비 1' · '200만 원'으로 쪼개져 필요경비 1만 원) */
       const uSents = [t].concat(uAll.slice(-40).reverse()).map(String).reduce((A, m) => A.concat(m.split(/(?<=[.?!。\n])(?!\d)\s*|(?:(?<!\d),|,(?!\d)|그리고|근데|지금은|이번엔|이번에는)\s*/).filter(Boolean).reverse()), []);
       const cond = uAll.length ? (() => { try { return condOf(t, uAll); } catch (e) { return ''; } })() : '';   // 이어 묻기 조건 한 줄(첫 질문에는 없음)
+      /* 요청 조건 계약(asst-req — 질문 해결 판정 10회차 A·B): 사용자가 말한 종류·뺀 종류(대화 내내)·면적대 → 도구 부르기 전 검사·결과 표시·화면 붙이기 전 검사에 같은 조건 */
+      const AREQ = root.JDJ_AREQ || (typeof require === 'function' ? (() => { try { return require('./asst-req.js'); } catch (e) { return null; } })() : null);
+      const REQ = AREQ ? (() => { try { return AREQ.reqOf([t].concat(uAll.slice().reverse())); } catch (e) { return null; } })() : null;
       const rough = (() => { for (const sn of uSents) { const r = ROUGH.test(sn), x = EXACT.test(sn); if (r || x) return r && !x; } return false; })();
       /* 같은 단지 조회 도구를 한 턴에 너무 많이(6차 M3-10-apt#2: 후보 10곳 recent_trades 를 한꺼번에 → 세 번째 왕복 요청이 커져 서버 실패 → 예전 경로로 대체) — 한 턴에 5번까지, 그 뒤는 직전 자료 값을 쓰라고 돌려줌 */
       const CAP = { recent_trades: 5, danji_find: 6, acq_tax: 6, closing_costs: 6 }, used0 = {};
@@ -599,6 +605,7 @@
           let x = null; try { x = await T.run({ id: 'v2dj', tool: 'danji_find', args: Object.assign({ name: String(d.apt || '') }, ur ? { region: ur.said } : {}) }, EV); } catch (e) { x = null; }
           if (x && x.ok && x.value && djKey(x.value) === djKey(d)) DJCHK[djKey(d)] = { code: String(x.value.code), dong: x.value.dong || '', apt: x.value.apt }; } }
         { const gd = guardArgs(name, args, uSents, t); if (gd) { used.push({ tool: name, args, r: gd }); return gd; } }
+        if (AREQ && REQ) { const gq = AREQ.gate(name, args, T.TOOLS[name].args || {}, REQ, !TYPE_OF[name]); if (gq) { used.push({ tool: name, args, r: gq }); return gq; } }
         /* 앞 후보의 평형 이어 쓰기(12/25 점검 #654-7 '거기 최근 실거래 보여줘' → 후보 59㎡ 가 84㎡ 로 바뀜): 이번 말에 면적·평형을 말하지 않았으면 후보 표의 전용면적으로 */
         if (name === 'recent_trades' && args.danji && typeof args.danji.apt === 'string' && !/(\d+\s*(㎡|m2|제곱|평)|평형|소형|대형|중형)/.test(t)) {
           const c0 = CANDS.get(String(args.danji.apt).trim()); if (c0 && !c0.dup && c0.area > 0) args.area = Math.round(c0.area);
@@ -673,6 +680,7 @@
           used.push({ tool: name, args, r: c }); return c;
         }
         let r; try { r = await T.run({ id: 'v2', tool: name, args: args || {} }, EV); } catch (e) { r = { ok: false, why: 'fail' }; }
+        if (AREQ && r && typeof r === 'object') AREQ.meta(name, args, r);   // 결과 표시(종류·면적대·지역·기준일) — 화면 붙이기 전 검사에 씀
         /* 도구 실패 뒤 답 피하기(8회차 qb05-4·5 — 계산 카드 nomatch 뒤 '자료가 확인되지 않아 계산하지 않았어요'만): 실패해도 직전 답의 집예보 자료(ctx)에 쓸 숫자가 있으면 그 값(기간·출처와 함께)으로 답하게 — 모든 도구 공통 */
         /* 단독·다가구·빌라·오피스텔 수익률 질문을 계산 카드·순위로만 답하던 것(8회차 qb05-3~5 LOCAL — '월세 수익 실제 자료'·'연 수익률 계산식'·'결과 다시'에 region_lease 를 한 번도 부르지 않아
            '계산할 수 없어요'): 수익률을 물었는데 이번 턴에 region_lease 가 없으면 화면이 대화 지역·종류로 region_lease 를 한 번 불러 그 줄(월세 가운데값·건물 총수익률)을 함께 줌 */
@@ -954,7 +962,9 @@
           else if ((results || []).some(x => x && x.tool === 'budget_search' && x.r && x.r.ok)) LASTRANK = []; }
         last = { key: keyOf(body).slice(0, 40), ctx: [talkRegion ? `대화 지역(가장 최근 도구 지역): ${talkRegion}` : '', candLine(), c0, last && last.ctx0 ? '[그 전 답] ' + last.ctx0 : ''].filter(Boolean).join('\n').slice(0, 2400), ctx0: c0.slice(0, 700) }; }
       const msg = { who: 'bot', hy: { kind: 'ai', v2: 1, t: body, links, asOf, src: src.slice(0, 4), tools: results.map(x => x && x.tool).filter(Boolean).slice(0, 12) } };
-      await views(msg, results, t, Object.assign({}, EV, { lastU: uAll.length ? uAll[uAll.length - 1] : '', lastB: (turns.filter(x => x.r === 'b').pop() || {}).t || '' })).catch(() => null);
+      /* 화면에 붙이기 직전 요청 조건 일치 검사(asst-req keep): 뺀 종류·다른 종류·면적대 없는 결과는 표·카드 재료에서 뺌(AI 글은 숫자 검사를 거친 그대로) */
+      const resV = AREQ && REQ ? (() => { try { const K0 = AREQ.keep(results, REQ); if (K0.dropped.length) msg.hy.req_drop = K0.dropped; return K0.results; } catch (e) { return results; } })() : results;
+      await views(msg, resV, t, Object.assign({}, EV, { lastU: uAll.length ? uAll[uAll.length - 1] : '', lastB: (turns.filter(x => x.r === 'b').pop() || {}).t || '' })).catch(() => null);
       /* 기간 하나(공통 규칙 14-1-2 · P0 s041 12/27): 화면에서 뺀 표(시세 질문의 순위표 등)의 기준 줄 '최근 1년 2025.12.01~'이 보이는 표의 '최근 3개월 2026.08.24~'와 함께 나와
          한 답에 기간이 둘로 보이던 것 — 뺀 표 도구의 asOf 는 빼고, 남는 기준 줄이 있을 때만(기준 줄이 통째로 사라지지 않게) */
       { const dt = msg.hy._dropT || []; delete msg.hy._dropT;

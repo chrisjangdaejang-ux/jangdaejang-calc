@@ -1276,9 +1276,17 @@
   const SALE3_K = /^(villa|house|shop)$/;   // 지도 기간 공통 규칙(최근 3개월, 5건 미만이면 1년)을 따르는 종류
   const AREA_K = { apt: ['apt', 'rent'], offi: ['offi', 'orent'], villa: ['villa', 'vrent'], house: ['house', 'hrent'], shop: ['comm', ''], building: ['bldg', ''], presale: ['presale', ''], land: ['land', ''], factory: ['indu', ''] };   // 토지·공장·창고(3회차 qa0607·qa0208 — kind land·factory 가 목록 밖이라 why:args): 원자료 연도 파일(tx/land·tx/indu)
   TOOLS.area_trades = { t: '지역·동 최근 실거래(기간별 거래 수·중간값 + 최근 계약)', d: '"○○동·○○구 아파트 등 최근 실거래·거래 내역·요즘 얼마에 팔렸나·전월세 계약" 질문에. kind apt·offi·villa·house·shop·building·presale·land(jimok)·factory("공장 일반건물"도 factory · 창고 빼면 use 공장), deal sale(매매·기본)·rent(전월세 — 상가·건물·분양권 제외), region 시·군·구(세종은 세종), dong 동·읍·면(선택), months 고객이 말한 기간(개월 — 3년 36, 말하지 않았으면 비움). "○○구 아파트 최근 3년 거래"처럼 기간을 말한 실거래·건수·중간값 질문도 이 도구(months) — 거래량이 늘었나·줄었나 흐름만 물으면 trade_volume. 국토교통부 실거래(직거래 포함). 결과 표를 화면이 그대로 보여 주니 숫자는 head·rows 그대로 쓰세요. 1년 전 비교는 value.yoy. 단지 하나면 danji_find → recent_trades.',
-    args: { kind: { type: 'enum', opts: Object.keys(AREA_K), req: 1 }, deal: { type: 'enum', opts: ['sale', 'rent'] }, region: { type: 'str', req: 1, max: 40 }, dong: { type: 'str', max: 12 }, months: { type: 'int', min: 1, max: 120, clamp: 1 }, jimok: { type: 'enum', opts: ['대', '전', '답', '임야', '잡종지', '공장용지', '창고용지', '과수원'] }, use: { type: 'enum', opts: ['공장', '창고'] } },
+    args: { kind: { type: 'enum', opts: Object.keys(AREA_K), req: 1 }, deal: { type: 'enum', opts: ['sale', 'rent'] }, region: { type: 'str', req: 1, max: 40 }, dong: { type: 'str', max: 12 }, months: { type: 'int', min: 1, max: 120, clamp: 1 }, jimok: { type: 'enum', opts: ['대', '전', '답', '임야', '잡종지', '공장용지', '창고용지', '과수원'] }, use: { type: 'enum', opts: ['공장', '창고'] },
+      area: { type: 'int', min: 10, max: 300, dec: 1 }, area_min: { type: 'int', min: 10, max: 300, dec: 2 }, area_max: { type: 'int', min: 10, max: 300, dec: 2 } },
     async run(a, E) {
-      const H = HYM(), m = AREA_K[a.kind]; if (!H || !H.tradesFor || !m) return { ok: false, why: 'nodata' };
+      const H0 = HYM(), m = AREA_K[a.kind]; if (!H0 || !H0.tradesFor || !m) return { ok: false, why: 'nodata' };
+      /* 면적 조건(질문 해결 판정 10회차 — '전용 59㎡대'를 묻는데 모든 면적 거래): area(전용 ㎡ — 그 면적대 55~65㎡ 등, check-core 와 같은 구간) · area_min·area_max(끝 포함).
+         그 면적 거래만으로 기간 표·대표값·건수·최근 계약(asst-view tradesFor amin·amax) — 없으면 없다고(다른 면적 값을 대신 주지 않음) */
+      const AQ = root.JDJ_AREQ || req('./asst-req.js'), bd = +a.area > 0 && AQ ? AQ.bandOf(+a.area) : null;
+      const amin = bd ? bd.lo : +a.area_min > 0 ? +a.area_min : 0, amax = bd ? bd.hi - 0.01 : +a.area_max > 0 ? +a.area_max : 0;
+      const bAt = amin && amax && AQ ? AQ.bandOf((amin + amax) / 2) : null, alabel = bd ? bd.label : bAt && bAt.lo === amin && Math.abs(bAt.hi - 0.01 - amax) < 0.02 ? bAt.label : amin && amax ? `전용 ${amin}~${amax}㎡` : amin ? `전용 ${amin}㎡ 이상` : amax ? `전용 ${amax}㎡ 이하` : '';
+      const AB = amin || amax ? { amin: amin || undefined, amax: amax || undefined, alabel } : null;
+      const H = AB ? Object.assign({}, H0, { tradesFor: (k0, q0, E0) => H0.tradesFor(k0, Object.assign({}, q0, AB), E0) }) : H0;   // 아래 모든 거래 조회(기간 고르기·동 0건 넓히기 포함)에 같은 면적 조건
       if (a.kind === 'house' && a.deal === 'rent' && !a.dong && !a._fan) { const G = (E && E.G) || root.JDJ_GUIDE_CORE || req('./guide-core.js'), ex = G && G.extract && E ? G.extract(String(a.region || ''), { sgg: E.sggList || [], sido: E.sidoList || [] }) : null;
         if (ex && !ex.region && (ex.sido || ex.cityChoice)) { const fan = await houseSido(a, E); if (fan) return fan; } }   // 시·도만 말한 단독·다가구 월세 → 구·군별 가운데값 먼저(대표 12/26 '울산 다가구 월세 시세')
       const mo = Math.round(+a.months) >= 1 && Math.round(+a.months) <= 120 ? Math.round(+a.months) : 0;   // 고객이 말한 기간(개월) — 그 기간 줄을 맨 위에(대표 12/24 22:17)
@@ -1287,6 +1295,7 @@
       const sub = a.kind === 'land' && a.jimok ? a.jimok : a.kind === 'factory' && a.use ? a.use : undefined;   // 공장·창고 건물 용도(P0 qa0408 '창고는 빼고' → use 공장 — 원자료 줄의 용도 칸)   // 토지 지목(대·전·답…) — 원자료 줄의 지목 칸으로 거름
       let G0 = await H.tradesFor(k, { region: a.region, dong: a.dong, months: mo || undefined, sub }, E).catch(() => null), note = '';
       /* 그 동에 최근 신고된 거래가 없으면 시·군·구 전체로(12/23 매트릭스: '세종 나성동 빌라 최근 거래'가 '목록을 찾지 못했어요') — 동 거래가 없다고 밝힘 */
+      if (G0 && G0.areaNone) return { ok: false, why: 'nomatch', value: { head: `${a.region}${a.dong ? ' ' + a.dong : ''} ${alabel} 공개 실거래가 없어요(같은 곳 다른 면적 거래 ${G0.areaNone.other}건은 있어요)`, area_none: alabel, msg: `사용자가 말한 면적(${alabel}) 거래가 없어요 — 없다고 밝히고, 다른 면적 거래 값을 이 면적 값처럼 말하지 마세요. 면적을 넓혀 볼지 물어보세요` } };
       if ((!G0 || !G0.length) && a.dong) { G0 = await H.tradesFor(k, { region: a.region, months: mo || undefined, sub }, E).catch(() => null); if (G0 && G0.length) note = `${a.dong}에는 공개 자료에 최근 신고된 거래가 없어 ${a.region} 전체로 보여 드려요. `; }
       if (!G0 || !G0.length) return { ok: false, why: 'nomatch', value: { head: `${a.region}${a.dong ? ' ' + a.dong : ''} 공개 실거래 목록을 찾지 못했어요(시·군·구 하나로 알려 주세요)` } };
       let rule3 = '';
