@@ -15123,11 +15123,13 @@ function pushDailyTargets(b) {
   const fx = P.getProperty('PUSH_TEST_ENABLED') === '1' ? String(P.getProperty('PUSH_TEST_DEVICE_ID') || '') : '', fixed = /^[a-f0-9]{32}$/.test(fx) ? fx : '';
   const mine = S.claims.filter(c => c.req === req), lim = Math.max(1, Math.min(200, Math.floor(Number(b.limit) || 0)));
   if (mine.length) {   // 응답 유실 뒤 같은 요청
-    if (mine.some(c => c.st !== 'claimed' || c.ref !== ref)) return { ok: false, err: 'request_done' };
-    const has = {}; mine.forEach(c => { has[c.k] = 1; });
+    if (mine.some(c => c.st !== 'claimed' && c.st !== 'released' || c.ref !== ref)) return { ok: false, err: 'request_done' };
+    const has = {}, ok = {}; mine.forEach(c => { if (c.st === 'claimed') has[c.k] = 1; });
     const p = pushDailyTargetsPlan(rows.filter(r => has[String(r[0])]), fixed, [], '', '', { claims: [], limit: 200 });
     const rest = pushDailyTargetsPlan(rows, fixed, [], '', '', { claims: S.claims, run: req.split('-')[0], limit: 1 });
-    pushDailyCommit(P, S, b, day, now, false, () => {});
+    p.items.forEach(t => { ok['k' + t.id] = 1; });   // 그사이 아침을 끄거나 탈퇴·대표 전환한 기기는 '안 보냄'으로(Worker 는 아직 답을 못 받아 시작 전)
+    const off = mine.filter(c => c.st === 'claimed' && !ok[c.k]); off.forEach(c => { c.st = 'released'; });
+    pushDailyCommit(P, S, b, day, now, false, () => { off.forEach(c => S.sh.getRange(c.i, 4, 1, 2).setValues([[c.st, now]])); });
     return Object.assign(base, { items: p.items, sent: false, total: rest.total, withKey: rest.withKey, owner: rest.owner, left: rest.items.length + rest.left });
   }
   const p = pushDailyTargetsPlan(rows, fixed, [], '', '', { claims: S.claims, run: req.split('-')[0], limit: lim });
@@ -15157,7 +15159,8 @@ function pushDailyLedgerPlan(ledger, b, now) {
   if (ledger.some(x => x && x.p !== 2 && x.mid === b.mid && x.msha === b.msha && x.status === 'accepted')) return { err: 'message_already_sent' };
   return { entry: { at: now, day: day, mid: String(b.mid), msha: String(b.msha), status: okN > 0 ? 'accepted' : 'failed', via: 'cf', n: n, okN: okN } };
 }
-/** 결과 기록 {proto:2, mid, msha, day, request, res:[[기기, 'ok'|'rej'|'bad'|'held'|'unk'|'gone']]} — 잡은 기기만, 한 번 정해진 결과는 안 바꿈, 결과가 빠진 기기는 불명 */
+/** 결과 기록 {proto:2, mid, msha, day, request, res:[[기기, 'ok'|'rej'|'bad'|'held'|'unk'|'gone']]} — 잡은 기기만, 한 번 정해진 결과는 안 바꿈, 결과가 빠진 기기는 불명.
+    next:{request, limit} 가 있으면 같은 잠금 안에서 다음 기기도 잡아 r.next 로 줌(구글 서버 호출을 절반으로) — 명단은 그때 새로 읽으므로 아침 끔·탈퇴·대표 전환·키 변경이 바로 반영 */
 function pushDailyLedger(b) {
   const P = PropertiesService.getScriptProperties(), now = Date.now(), day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
   let gone, status;
@@ -15181,7 +15184,9 @@ function pushDailyLedger(b) {
     gone = (Array.isArray(b.gone) ? b.gone : []).map(String).filter(x => /^[a-f0-9]{32}$/.test(x)).slice(0, 200);
   }
   if (gone.length) { try { const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : []; for (let i = rows.length - 1; i >= 0; i--) if (Number(rows[i][8]) !== 1 && gone.indexOf(String(rows[i][0]).slice(1)) >= 0) sh.deleteRow(i + 2); } catch (e) {} }   // 대표 줄은 여기서 지우지 않음
-  return { ok: true, status: status };
+  const r = { ok: true, status: status };
+  if (b.proto === 2 && b.next) r.next = pushDailyTargets({ proto: 2, mid: b.mid, msha: b.msha, day: b.day, request: b.next.request, limit: b.next.limit });
+  return r;
 }
 /** 신청·바꾸기 {e: 알림 주소, m: 아침 0/1, g: 시·군·구 코드(중요 알림 동의 시), pv} → {ok, id} */
 function pushSub(b) {
