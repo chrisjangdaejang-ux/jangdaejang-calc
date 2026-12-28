@@ -75,13 +75,22 @@ const match = (t, d) => t && (t.a === d.apt || (!!t.a && !!d.apt && aptQ(t.a) ==
 /* 같은 거래의 줄들: 칸마다 '늦게 본 줄부터 훑어 처음 적힌 값', 같은 날 두 값이면 모름('') */
 const one = R => { const o = R.slice().sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0)), w = Math.max(...R.map(r => r.length)); return Array.from({ length: w }, (_, i) => { if (!i) return o[0][0]; const f = o.find(r => r[i] !== '' && r[i] != null); if (!f) return ''; return o.some(r => r[0] === f[0] && r[i] !== '' && r[i] != null && String(r[i]) !== String(f[i])) ? '' : f[i]; }); };
 /* 전월세 줄의 갱신 비교 근거는 한 신고 줄의 묶음이라 쪼개지 않음: 온전한 줄(11칸) 우선, 가장 늦은 날의 묶음이 하나로 모이지 않으면 '비교 모름' */
-const lease = R0 => { const chk = r => r[11] || r[0], R = R0.map(r => Object.assign([chk(r)].concat(r.slice(1, 11)), { hold: !!r[12] })), o = one(R); o[0] = R0.reduce((m, r) => (r[0] > m ? r[0] : m), ''); if (R0.some(r => r.length > 11)) { while (o.length < 11) o.push(''); o[11] = R0.reduce((m, r) => (chk(r) > m ? chk(r) : m), ''); } const out = leaseOf(R, o); if (out.hold) { delete out.hold; while (out.length < 11) out.push(''); out[11] = R0.reduce((m, r) => (chk(r) > m ? chk(r) : m), ''); out[12] = 1; } return out; };   // 값의 앞뒤는 마지막으로 확인한 날로(처음 본 날은 이번 주 셈에만)
-const leaseOf = (R, o) => { const nn = v => (v === '' || v == null ? '' : v), pack = r => JSON.stringify([5, 6, 8, 9, 10].map(i => String(nn(r[i])))); const known = R.filter(r => nn(r[5]) !== ''); if (!known.length || o.length < 7) return o;
-  const whole11 = known.filter(r => r.length > 10), pool = whole11.length ? whole11 : known, top = pool.reduce((m, r) => (r[0] > m ? r[0] : m), ''), last = pool.filter(r => r[0] === top), pick = last[0];
-  const says = (r, i) => String(nn(r[i])) !== '';   // 그 줄에 실제로 적힌 칸만 견줌(짧은 옛 줄이 모르는 칸은 상충 아님)
-  const against = R.filter(r => r !== pick && !(r[0] < top)).filter(r => { for (let i = 5; i <= 10; i++) { if (!says(r, i)) continue; if (!says(pick, i)) { if (i !== 7) return true; } else if (String(r[i]) !== String(pick[i])) return true; } return false; });
-  const bad = last.some(r => pack(r) !== pack(pick)) || new Set(last.map(r => String(nn(r[7]))).filter(Boolean)).size > 1 || against.length > 0 || R.some(r => r.hold && r[0] >= top), newest = known.reduce((m, r) => (r[0] > m ? r[0] : m), ''), kinds = known.filter(r => r[0] === newest).map(r => r[5]);
-  [6, 8, 9, 10].forEach(i => { if (i < o.length) o[i] = bad ? '' : nn(pick[i]); }); o[5] = !bad ? pick[5] : kinds.every(k => k === kinds[0]) ? kinds[0] : ''; if ((bad || o[5] === '신규') && o.length > 7) o[7] = ''; if (bad) o.hold = true; return o; };
+const lease = R0 => {
+  const nn = v => (v === '' || v == null ? '' : v), chk = r => r[11] || r[0], big = a => a.reduce((m, v) => (v > m ? v : m), ''), w = Math.max(...R0.map(r => r.length));
+  const rows = R0.map(r => ({ t: chk(r), kind: nn(r[5]), stop: r[12] || '', long: r.length > 10, v: [chk(r)].concat(r.slice(1, 11)) })), o = one(rows.map(r => r.v)); o[0] = big(R0.map(r => r[0]));
+  if (w > 11) { while (o.length < 11) o.push(''); o[11] = big(rows.map(r => r.t)); } if (w < 7) return o;
+  /* 멈춤: 어느 날 자료가 엇갈렸다는 표시. 그날보다 늦은, 구분이 적힌 자료만 풀 수 있음(구분을 모르는 자료는 영향 없음) */
+  const stopDay = big(rows.map(r => r.stop)), live = rows.filter(r => !r.stop), known = live.filter(r => r.kind !== '');
+  const halt = (day, kinds) => { while (o.length < 11) o.push(''); for (let i = 6; i <= 10; i++) o[i] = ''; o[5] = kinds.length && kinds.every(k => k === kinds[0]) ? kinds[0] : ''; o[11] = big(rows.map(r => r.t)); o[12] = day; return o; };
+  const stopKinds = rows.filter(r => r.stop && r.stop === stopDay).map(r => r.kind);
+  if (!known.length) return stopDay ? halt(stopDay, stopKinds) : o;
+  const pool = known.some(r => r.long) ? known.filter(r => r.long) : known, top = big(pool.map(r => r.t)), last = pool.filter(r => r.t === top), pick = last[0];
+  if (stopDay && !(stopDay < top)) return halt(stopDay, stopKinds.concat(known.filter(r => r.t === stopDay).map(r => r.kind)));
+  const pack = r => JSON.stringify([5, 6, 8, 9, 10].map(i => String(nn(r.v[i])))), says = (r, i) => String(nn(r.v[i])) !== '';   // 실제로 적힌 칸만 견줌(짧은 옛 줄이 모르는 칸은 상충 아님)
+  const recent = live.filter(r => !(r.t < top)), against = recent.some(r => { for (let i = 5; i <= 10; i++) { if (!says(r, i)) continue; if (!says(pick, i)) { if (i !== 7) return true; } else if (String(r.v[i]) !== String(pick.v[i])) return true; } return false; });
+  if (against || last.some(r => pack(r) !== pack(pick)) || new Set(last.map(r => String(nn(r.v[7]))).filter(Boolean)).size > 1) { const nd = big(known.map(r => r.t)); return halt(big(recent.map(r => r.t)), known.filter(r => r.t === nd).map(r => r.kind)); }
+  [5, 6, 8, 9, 10].forEach(i => { if (i < o.length) o[i] = nn(pick.v[i]); }); if (o[5] === '신규' && o.length > 7) o[7] = ''; return o;
+};
 /** 한 단지의 이번 주 거래 모으기 → {tr: [{dt,p,f,dr,m2}], rt: [{dt,dep,mo,pre}]} (기록 + 그날 공개 자료) */
 function gather(d, S, hist, today) {
   const tr = [], rt = [];

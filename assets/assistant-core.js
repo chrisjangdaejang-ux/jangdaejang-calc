@@ -392,17 +392,19 @@
      두 줄씩 차례로 합치면 앞에서 덮은 날짜가 다음 비교를 흐리므로(12/29 독립 QA #908) 원래 줄만 견줌 */
   /* 갱신 비교 근거(구분·증감률·종전 월세·환산액·환산율 = 5·6·8·9·10번 칸)는 한 줄에서 통째로 — 칸마다 따로 고르면 반전세 갱신이 순수 전세 갱신으로 바뀜(12/29 독립 QA #908).
      가장 늦게 본 온전한 줄(11칸)을 쓰고, 같은 날이거나 더 늦은 줄에 적힌 값(신규/갱신 구분·증감률·권리·종전 월세 — 줄 길이와 무관)이 하나라도 다르면 증감률·종전 월세·권리 여부를 모두 비워 갱신 비교를 하지 않음. 구분은 가장 늦은 날의 값(그날 서로 다르면 모름), 금액·건수는 그대로 */
-  /* 전월세 줄: [처음 본 날, 계약일, 보증금, 월세, 종전 보증금, 구분, 증감률, 권리, 종전 월세, 환산액, 환산율, 마지막으로 확인한 날, 보류 표시(1 = 그날 자료가 엇갈려 비교하지 않음)]. 처음 본 날은 '이번 주' 셈에만, 값끼리의 앞뒤는 마지막으로 확인한 날(없으면 처음 본 날)로 가림 */
+  /* 전월세 줄: [처음 본 날, 계약일, 보증금, 월세, 종전 보증금, 구분, 증감률, 권리, 종전 월세, 환산액, 환산율, 마지막으로 확인한 날, 보류한 날(그날 자료가 엇갈려 비교하지 않음)]. 처음 본 날은 '이번 주' 셈에만, 값끼리의 앞뒤는 마지막으로 확인한 날(없으면 처음 본 날)로 가림 */
   const djObs = r => String(r[11] || r[0]);
-  const djRow = L => { const has = v => v !== '' && v != null, n = Math.max(...L.map(r => r.length)), out = [L.map(r => String(r[0])).sort().pop()], TU = [5, 6, 8, 9, 10], tu = r => TU.map(i => (has(r[i]) ? String(r[i]) : '')).join('|'), last = X => X.map(djObs).sort().pop();
+  const djRow = L => { const has = v => v !== '' && v != null, n = Math.max(...L.map(r => r.length)), out = [L.map(r => String(r[0])).sort().pop()], TU = [5, 6, 8, 9, 10], tu = r => TU.map(i => (has(r[i]) ? String(r[i]) : '')).join('|'), max = X => X.map(String).sort().pop(), last = X => max(X.map(djObs));
     for (let i = 1; i < Math.min(n, 11); i++) { const V = L.filter(r => has(r[i])), d = V.length ? last(V) : '', U = [...new Set(V.filter(r => djObs(r) === d).map(r => String(r[i])))]; out.push(U.length === 1 ? V.find(r => djObs(r) === d && String(r[i]) === U[0])[i] : ''); }
-    if (n > 11) out[11] = last(L);
-    const B = L.filter(r => has(r[5])), F = B.filter(r => r.length >= 11), C = F.length ? F : B; if (!C.length || n < 7) return out;
-    const d = last(C), T = C.filter(r => djObs(r) === d), P = T[0], off = r => [5, 6, 7, 8, 9, 10].some(i => has(r[i]) && (has(P[i]) ? String(r[i]) !== String(P[i]) : i !== 7));
-    const clash = new Set(T.map(tu)).size > 1 || L.some(r => djObs(r) >= d && off(r)) || new Set(T.filter(r => has(r[7])).map(r => String(r[7]))).size > 1 || L.some(r => r[12] && djObs(r) >= d), ld = last(B), U5 = [...new Set(B.filter(r => djObs(r) === ld).map(r => String(r[5])))];
-    TU.forEach(i => { if (i < n) out[i] = clash ? (i === 5 && U5.length === 1 ? U5[0] : '') : P[i] == null ? '' : P[i]; }); if ((clash || out[5] === '신규') && n > 7) out[7] = '';
-    if (clash) { while (out.length < 11) out.push(''); out[11] = last(L); out[12] = 1; }   // 보류한 줄은 표시를 남김 — 그날 다시 읽거나 더 오래된 자료가 와도 되살아나지 않고, 더 늦은 자료가 하나로 모이면 풀림
-    // 신규 계약에는 갱신요구권이 없음(앞서 본 줄의 값을 이어받지 않음)
+    if (n > 11) out[11] = last(L); if (n < 7) return out;
+    /* 보류한 줄(12번 칸 = 엇갈린 날)은 근거로 쓰지 않고, 그 엇갈린 날보다 늦은 날의 구분이 적힌 자료가 와야 풀림. 구분이 안 적힌 자료는 보류를 풀지도 지우지도 않음 */
+    const held = L.filter(r => r[12]), hd = held.length ? max(held.map(r => r[12])) : '', X = L.filter(r => !r[12]), B = X.filter(r => has(r[5])), F = B.filter(r => r.length >= 11), C = F.length ? F : B;
+    const hold = (day, kinds) => { while (out.length < 11) out.push(''); const K = [...new Set(kinds.map(v => (has(v) ? String(v) : '')))]; out[5] = K.length === 1 ? K[0] : ''; [6, 7, 8, 9, 10].forEach(i => { out[i] = ''; }); out[11] = last(L); out[12] = day; return out; }, hk = held.filter(r => String(r[12]) === hd).map(r => r[5]);
+    if (!C.length) return hd ? hold(hd, hk) : out;
+    const d = last(C); if (hd && hd >= d) return hold(hd, hk.concat(B.filter(r => djObs(r) === hd).map(r => r[5])));
+    const T = C.filter(r => djObs(r) === d), P = T[0], off = r => [5, 6, 7, 8, 9, 10].some(i => has(r[i]) && (has(P[i]) ? String(r[i]) !== String(P[i]) : i !== 7)), G = X.filter(r => djObs(r) >= d);
+    if (new Set(T.map(tu)).size > 1 || G.some(off) || new Set(T.filter(r => has(r[7])).map(r => String(r[7]))).size > 1) { const ld = last(B); return hold(last(G), B.filter(r => djObs(r) === ld).map(r => r[5])); }
+    TU.forEach(i => { if (i < n) out[i] = P[i] == null ? '' : P[i]; }); if (out[5] === '신규' && n > 7) out[7] = '';   // 신규 계약에는 갱신요구권이 없음(앞서 본 줄의 값을 이어받지 않음)
     return out; };
   function djHist(hist) {
     const G = {}, H = {}, same = r => r.slice(1, 5).join('|');
