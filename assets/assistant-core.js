@@ -388,6 +388,7 @@
   /** 평형의 자료 열쇠: '84'·'84㎡'·'84㎡(25평)대' → '84㎡대', '45㎡ 미만' → '40㎡ 이하'(가장 작은 칸의 두 이름). 기록·알림·링크·거래 비교가 모두 이 열쇠 */
   const djBandKey = b => { const s = String(b == null ? '' : b).trim(), m = /^(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2)?\s*(?:\(\s*\d+\s*평\s*\))?\s*대?$/.exec(s); return m ? m[1] + '㎡대' : bandKey(s); };
   /** 기기에 남은 7일 기록을 지금 열쇠로 옮겨 담음(평형·이름 글자만 다른 옛 칸은 한 칸으로 — 같은 거래는 한 번, 자리는 마지막으로 본 날) */
+  const djRow = (a, b) => { const full = r => r.filter(v => v !== '' && v != null).length, t = full(b) > full(a) || (full(b) === full(a) && String(b) > String(a)) ? b : a; return [a[0] > b[0] ? a[0] : b[0]].concat(t.slice(1)); };
   function djHist(hist) {
     const H = {}, same = r => r.slice(1, 5).join('|');
     Object.keys(hist || {}).forEach(k => { const x = hist[k]; if (!x || !Array.isArray(x.tr) || !Array.isArray(x.rt)) return;
@@ -395,7 +396,8 @@
       const y = { tr: x.tr.slice(), rt: x.rt.slice() }; if (Array.isArray(x.j)) y.j = x.j.slice();
       const h = H[id]; if (!h) { H[id] = y; H[id]._old = old; return; }
       if (old && !h._old) return; if (h._old && !old) { y._old = false; H[id] = y; return; }
-      ['tr', 'rt'].forEach(c => y[c].forEach(r => { if (!Array.isArray(r) || h[c].some(z => same(z) === same(r))) return; h[c].push(r); }));
+      /* 같은 거래가 두 칸에 있으면: 칸이 많은(자세한) 줄 + 더 늦게 본 날 — 칸 차례와 상관없이 같은 결과 */
+      ['tr', 'rt'].forEach(c => y[c].forEach(r => { if (!Array.isArray(r)) return; const i = h[c].findIndex(z => same(z) === same(r)); if (i < 0) { h[c].push(r); return; } h[c][i] = djRow(h[c][i], r); }));
       if (y.j) { const m = new Map((h.j || []).map(r => [r[1], r[0]])); y.j.forEach(r => { if (!(m.get(r[1]) > r[0])) m.set(r[1], r[0]); }); h.j = Array.from(m, z => [z[1], z[0]]); } });
     Object.keys(H).forEach(k => { delete H[k]._old; }); return H;
   }
