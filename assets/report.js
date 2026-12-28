@@ -40,6 +40,7 @@
   function failText(r) {
     var e = String((r && r.err) || '');
     if (/[가-힣]/.test(e)) return e;
+    if (e === 'old') return '접수 창을 새로 바꾸는 중이라 지금은 보낼 수 없어요. 잠시 뒤 [다시 보내기]를 눌러 주세요(쓴 글·사진·고른 유형은 그대로 있어요).';
     if (e === 'offline') return '인터넷이 끊겨 있어 보내지 못했어요. 연결된 뒤 [다시 보내기]를 눌러 주세요.';
     if (e === 'timeout') return '서버 답이 30초 넘게 오지 않아 멈췄어요. [다시 보내기]를 눌러 주세요(같은 내용이 두 번 접수되지는 않아요).';
     if (/^http/.test(e)) return '서버가 잠시 응답하지 않았어요(' + e.replace('http', '오류 ') + '). [다시 보내기]를 눌러 주세요.';
@@ -87,9 +88,11 @@
     return '';
   }
   function base() { var B = root.JDJ_BASE; return B && B.SITE || '/'; }
-  function ctx() {
+  /** o.pair = true: 답 하나에 묶은 접수(오류·의견 보내기) — 마지막 질문(lastQ)을 쓰지 않고 o.q(고른 답의 질문)만, 사용자가 '함께 보내기'를 끄면 o.q = ''(질문 칸 없음).
+      12/28 독립 QA 반례 4·5: 질문 A 답에 접수했는데 마지막 질문 B 가 질문 칸에 들어가던 것 */
+  function ctx(o) {
     var p = ''; try { p = String(root.location.pathname || ''); var b = base(); if (p.indexOf(b) === 0) p = p.slice(b.length); p = p.replace(/[^\w\-\/.%~]/g, '').slice(0, 120); } catch (e) {}
-    var qc = consentQ(), q = qc ? lastQ() : '';
+    var qc = consentQ(), q = o && o.pair ? maskC(String(o.q || '').replace(/\s+/g, ' ').trim()).slice(0, 200) : qc ? lastQ() : '';
     var src = []; try { src = (root.JDJ_SRC || []).map(String).slice(0, 5); } catch (e) {}
     return { p: p, q: q, qc: q ? 1 : 0, v: String(root.JDJ_APPV || '').slice(0, 24), src: src, w: Math.round((root.innerWidth || 0)) };
   }
@@ -148,6 +151,68 @@
     var per = Math.floor(SHOT_TOTAL / list.length);
     return Promise.all(list.map(function (x) { return reshrink(x, per); })).then(function (a) { return a.every(Boolean) ? a : null; });
   }
+  /* ---------- 접수 보내기(두 접수 창 공통 — 12/28 ChatGPT 독립 QA 반례 1~8 반영) ----------
+     ① 서버가 새 접수 방식(질문·답 저장·사진 한 장씩·요청 번호·합계 상한)을 아는지 먼저 확인(rptCaps) — 모르는 서버(예전 배포)면 보내지 않고 글·사진·유형을 그대로 둠
+     ② 접수(rptAdd, 사진 없이): 창을 열 때 만든 요청 번호 rq·회신 열쇠 rk — 다시 보내도 같은 접수(응답만 끊긴 경우 포함), 다른 제보는 글이 같아도 새 접수
+     ③ 사진은 합계 상한에 맞게 줄인 뒤 장 번호를 붙여 한 장씩(rptShot) — 서버가 이미 받은 장은 건너뜀, 실패한 장만 다시
+     ④ 서버 조회(rptGet)로 실제 저장된 장 번호·질문·답 저장 여부를 원래 수와 맞춰 본 뒤에만 '완료' */
+  var CAPS_NEED = ['att', 'shot', 'rq', 'sum'];
+  function capsOk(c) { return Array.isArray(c) && CAPS_NEED.every(function (x) { return c.indexOf(x) >= 0; }); }
+  function caps(S) {   // 제보마다 한 번(서버를 되돌린 경우도 잡게 — 기기에 오래 기억하지 않음)
+    if (S.caps) return Promise.resolve({ ok: true });
+    return post({ action: 'rptCaps' }, 15000).then(function (r) {
+      if (r && r.ok && capsOk(r.caps)) { S.caps = 1; return { ok: true }; }
+      if (r && /^(net|timeout|offline|http\d*)$/.test(String(r.err || ''))) return r;
+      return { ok: false, err: 'old' };
+    });
+  }
+  function Sender() { this.rq = hex(16); this.rk = hex(16); this.sent = null; }
+  /** B = 접수 몸통(사진 없이), pics = [{ b, st, k, why }] — 같은 배열을 계속 씀, say(글) = 진행 안내
+      → { ok(모두 확인됨), stage: 'add'(접수 전 실패) | 'shot'(사진 일부 실패) | 'done', r, okN, bad, cf } */
+  Sender.prototype.go = function (B, pics, say) {
+    var S = this;
+    return caps(S).then(function (c) {
+      if (!c.ok) return { ok: false, stage: 'add', r: c };
+      if (S.sent) return null;
+      return (pics.length ? prepare(pics.map(function (p) { return p.b; })) : Promise.resolve([])).then(function (L) {
+        if (!L) return { ok: false, stage: 'add', r: { ok: false, err: '사진을 줄이지 못했어요. 사진 수를 줄여 다시 보내 주세요.' } };
+        L.forEach(function (b, i) { pics[i].b = b; });
+        delete B.img; delete B.imgs; B.rq = S.rq; B.rk = S.rk; LASTBODY = B; say('보내는 중이에요…');
+        return post(B).then(function (r) {
+          if (!(r && r.ok && /^r[a-f0-9]{14}$/.test(String(r.id || '')))) return { ok: false, stage: 'add', r: r };
+          if (!capsOk(r.caps)) { S.caps = 0; return { ok: false, stage: 'add', r: { ok: false, err: 'old' } }; }   // 확인 뒤 사이에 예전 서버로 바뀐 경우 — 완료로 보이지 않음
+          S.sent = { id: r.id, rk: S.rk, again: !!r.again, qaWant: !!B.att, qa: !!r.qa, n: pics.length }; keep(r.id, S.rk);
+          (r.ks || []).forEach(function (k) { pics.forEach(function (p) { if (p.k === k) p.st = 'ok'; }); });
+          return null;
+        });
+      });
+    }).then(function (res) {
+      if (res) return res;
+      var used = {}; pics.forEach(function (p) { if (p.k) used[p.k] = 1; });
+      pics.forEach(function (p) { if (!p.k) { for (var k = 1; k <= SHOT_MAX; k++) if (!used[k]) { p.k = k; used[k] = 1; break; } } });
+      var todo = pics.filter(function (p) { return p.st !== 'ok'; });
+      return todo.reduce(function (pr, p, j) { return pr.then(function () {
+        say('사진 ' + (j + 1) + '/' + todo.length + ' 보내는 중이에요…');
+        return post({ action: 'rptShot', id: S.sent.id, rk: S.sent.rk, k: p.k, img: p.b }, 30000).then(function (r) { p.st = r && r.ok ? 'ok' : 'fail'; p.why = r && r.ok ? '' : failText(r); });
+      }); }, Promise.resolve()).then(function () { return S.check(pics); });
+    });
+  };
+  /** 서버 조회: 실제 저장된 장 번호·질문·답 저장 여부 → 원래 수와 맞는지(못 찾은 장은 실패로 되돌림) */
+  Sender.prototype.check = function (pics) {
+    var x = this.sent;
+    return post({ action: 'rptGet', items: [{ id: x.id, rk: x.rk }] }, 15000).then(function (g) {
+      var it = g && g.ok && Array.isArray(g.items) ? g.items.filter(function (y) { return y && y.id === x.id; })[0] : null;
+      if (it && Array.isArray(it.ks)) pics.forEach(function (p) { if (it.ks.indexOf(p.k) >= 0) p.st = 'ok'; else if (p.st === 'ok') { p.st = 'fail'; p.why = '서버에서 이 사진을 찾지 못했어요.'; } });
+      x.cf = it ? 1 : g && g.ok ? 2 : 0; if (it) x.qa = !!it.qa;
+      var okN = pics.filter(function (p) { return p.st === 'ok'; }).length, bad = pics.filter(function (p) { return p.st !== 'ok'; });
+      return { ok: !!it && !bad.length && (!x.qaWant || x.qa), stage: bad.length ? 'shot' : 'done', okN: okN, bad: bad, cf: x.cf };
+    });
+  };
+  /** 끝 화면 글(두 접수 창 공통): 접수번호 · 실제 저장된 사진 n/N · 질문·답 저장 여부 · 서버 확인 */
+  function doneNote(x, pics, okN) {
+    return '<p class="note">접수번호 ' + esc(x.id) + (pics.length ? ' · 사진 ' + (okN === pics.length ? okN + '장' : okN + '/' + pics.length + '장') + ' 저장됨' : '') + (x.qaWant ? x.qa ? ' · 질문·답 함께 저장됨' : ' · 질문·답 저장 확인 안 됨' : '') + '</p>' +
+      '<p class="note cf' + (x.cf === 1 ? ' okc' : '') + '" aria-live="polite">' + (x.cf === 1 ? '서버에 접수된 것을 확인했어요.' : x.cf === 2 ? '접수 확인이 아직 안 돼요. 잠시 뒤 다시 확인해 주세요.' : '접수 확인을 하지 못했어요(연결 불안정). [다시 확인]을 눌러 주세요.') + '</p>';
+  }
   /* ---------- 키보드가 떠도 [보내기]가 보이게(visualViewport) · 쓰던 글 지키기 ---------- */
   var VV = null;
   function vvFit() {
@@ -175,8 +240,9 @@
       var lb = el.querySelector('.shot .pick b'); if (lb) lb.textContent = imgs.length ? '📷 캡처 더 넣기 (' + imgs.length + '/' + SHOT_MAX + ')' : '📷 화면 캡처 첨부 (선택 · 10장까지)';
       var lab = el.querySelector('.shot .pick'); if (lab) lab.hidden = imgs.length >= SHOT_MAX;
     }
-    pv.addEventListener('click', function (e) { var b = e.target.closest('.rm'); if (!b) return; imgs.splice(+b.getAttribute('data-i'), 1); draw(); });
+    pv.addEventListener('click', function (e) { var b = e.target.closest('.rm'); if (!b || sending || (SD && SD.sent)) return; imgs.splice(+b.getAttribute('data-i'), 1); draw(); });   // 보내는 중·접수 뒤에는 사진을 빼지 않음
     fin.addEventListener('change', function () {
+      if (sending || (SD && SD.sent)) { fin.value = ''; return; }
       var fs = Array.prototype.slice.call(fin.files || []), room = SHOT_MAX - imgs.length, over = fs.length > room; fs = fs.slice(0, Math.max(0, room));
       msg.className = 'msg'; msg.textContent = fs.length ? '사진을 줄이는 중이에요…' : '';
       Promise.all(fs.map(shrink)).then(function (bs) {
@@ -186,32 +252,22 @@
       });
     });
     draw();
-    var sending = false;
+    /* 12/28 독립 QA 반례 7: 공용 접수 창도 같은 보내기(서버 확인 → 접수 → 사진 한 장씩 → 저장 수 확인). 일부 사진이 실패하면 완료로 보이지 않고 실패한 장만 다시 */
+    var sending = false, SD = new Sender(), pics = null, say = function (t) { msg.className = 'msg'; msg.textContent = t; };
+    function marks() { Array.prototype.forEach.call(pv.querySelectorAll('.th'), function (th, i) { var p = pics && pics[i]; th.className = 'th' + (p && p.st === 'fail' ? ' bad' : p && p.st === 'ok' ? ' ok' : ''); }); }
     go.addEventListener('click', function () {
       if (sending) return;
-      var B = body(imgs.length); if (!B) return;
-      sending = true; go.disabled = true; msg.className = 'msg'; msg.textContent = imgs.length > 1 ? '캡처 ' + imgs.length + '장과 함께 보내는 중이에요…' : '보내는 중이에요…';
-      prepare(imgs).then(function (L) {
-        if (imgs.length && !L) return { ok: false, err: '캡처를 줄이지 못했어요. 사진 수를 줄여 다시 보내 주세요.' };
-        delete B.img; delete B.imgs;
-        if (L && L.length === 1) B.img = L[0]; else if (L && L.length > 1) B.imgs = L;   // 한 장은 예전 칸 그대로(서버 예전 판과도 맞음), 여러 장은 장마다
-        LASTBODY = B;
-        return post(B);
-      }).then(function (r) {
+      var B = null;
+      if (!SD.sent) { B = body(imgs.length); if (!B) return; pics = imgs.map(function (b) { return { b: b, st: '' }; }); }
+      sending = true; go.disabled = true;
+      SD.go(B, pics, say).then(function (res) {
         sending = false;
-        if (r && r.ok && /^r[a-f0-9]{14}$/.test(String(r.id || ''))) {
-          if (r.rk) keep(r.id, r.rk);
-          draftPut(opt, '');
-          ok(r);
-          /* 서버에 실제로 적혔는지 한 번 더 확인(접수번호·회신 열쇠로 조회) — 못 찾으면 그렇다고 알림 */
-          if (r.rk && !r.dup) post({ action: 'rptGet', items: [{ id: r.id, rk: r.rk }] }, 15000).then(function (g) {
-            var hit = g && g.ok && Array.isArray(g.items) && g.items.some(function (x) { return x && x.id === r.id; }), n = el.querySelector('.cf');
-            if (n) { n.textContent = hit ? '서버에 접수된 것을 확인했어요.' : g && g.ok ? '접수 확인이 아직 안 돼요. 잠시 뒤 다시 확인해 주세요.' : ''; n.className = 'note cf' + (hit ? ' okc' : ''); }
-          });
-        } else {
-          go.disabled = false; go.textContent = '다시 보내기'; msg.className = 'msg err'; msg.textContent = failText(r);
-          if (r && r.code === 'img') { imgs = []; draw(); }
-        }
+        if (res.stage === 'add') { go.disabled = false; go.textContent = '다시 보내기'; msg.className = 'msg err'; msg.textContent = failText(res.r); if (res.r && res.r.code === 'img') { imgs = []; draw(); } return; }
+        draftPut(opt, ''); imgs = pics.map(function (p) { return p.b; }); draw(); marks();
+        var x = SD.sent;
+        if (res.stage === 'shot') { go.disabled = false; go.textContent = '실패한 사진만 다시 보내기'; msg.className = 'msg err'; msg.textContent = '접수번호 ' + x.id + ' · 사진 ' + res.okN + '/' + pics.length + '장 저장됨 — ' + res.bad.length + '장을 보내지 못했어요. ' + (res.bad[0].why || ''); return; }
+        ok({ id: x.id, rk: x.rk, again: x.again });
+        var dn = el.querySelector('.dn'); if (dn) dn.innerHTML = doneNote(x, pics, res.okN);
       });
     });
   }
@@ -295,22 +351,28 @@
      처리 결과 회신: 접수 자료에 'rp:talk'(비서톡 회신 대상) 표시만 — 회신 보내기는 비서톡 전담 흐름(rptReplyTargets) */
   var KIND5 = [['num', '정보·수치 오류', 'wrong'], ['place', '지역·단지 오류', 'wrong'], ['odd', '답변이 이상해요', 'wrong'], ['screen', '화면이 불편해요', 'ux'], ['idea', '개선 제안', 'feature']];
   function maskC(t) { return String(t || '').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[메일]').replace(/\d{6}\s*-\s*\d{7}/g, '[번호]').replace(/(01[016789]|0\d{1,2})[-.\s]?\d{3,4}[-.\s]?\d{4}/g, '[전화]').replace(/\d{9,}/g, '[번호]'); }
-  function verOf() {
-    var v2 = false; try { var S = root.JDJ_SITE || {}, l = lget('jdj_v2'); v2 = l === '1' || (S.ASST_V2 === true && l !== '0'); } catch (e) {}
-    return (v2 ? 'v2' : 'v1') + (root.JDJ_APPV ? ' · ' + String(root.JDJ_APPV).slice(0, 24) : '');
+  /** 판: 내 비서 화면이 실제로 쓰는 경로(opt.ver — 화면의 v2On(), 12/28 #910 기본 v2)를 그대로. 다른 화면은 같은 규칙(?v2·기기 jdj_v2 → 서버 설정 ASST_V2 === false → 기본 v2) */
+  function verOf(o) {
+    var v = o && /^v[12]$/.test(String(o.ver || '')) ? String(o.ver) : '';
+    if (!v) { var v2 = true; try { var S = root.JDJ_SITE || root.JDJ_CFG || {}, l = lget('jdj_v2'); v2 = l === '1' ? true : l === '0' ? false : S.ASST_V2 !== false; } catch (e) {} v = v2 ? 'v2' : 'v1'; }
+    return v + (root.JDJ_APPV ? ' · ' + String(root.JDJ_APPV).slice(0, 24) : '');
   }
+  var ATT_Q = 600, ATT_A = 3000;
+  /** 함께 보낼 내용: 고른 답의 질문(600자)·답 전문(3,000자 — 넘으면 앞부분과 끝부분을 남기고 가운데를 줄였다고 적음)·화면 정보·판 */
   function attText(opt) {
-    var c = ctx(), lines = [];
-    if (opt.qt) lines.push('[질문] ' + String(opt.qt).replace(/\s+/g, ' ').trim().slice(0, 600));
+    var c = ctx({ pair: true, q: '' }), lines = [];
+    var q0 = String(opt.qt || '').replace(/\s+/g, ' ').trim();
+    if (q0) lines.push('[질문] ' + (q0.length > ATT_Q ? q0.slice(0, ATT_Q) + ' …(뒤 ' + (q0.length - ATT_Q) + '자 생략)' : q0));
+    else if (opt.om) lines.push('[질문] 없음(아침 비서톡 원고)');
     var a0 = String(opt.full || opt.ans || '').replace(/\*\*/g, '').trim();
-    if (a0) lines.push('[답] ' + a0.slice(0, 3000));
-    lines.push('[화면] ' + (where() || '') + ' · ' + (c.p || '') + ' · 폭 ' + c.w + 'px · 판 ' + verOf() + (opt.mid ? ' · 답 번호 ' + safeId(opt.mid) : ''));
+    if (a0) lines.push('[답] ' + (a0.length > ATT_A ? a0.slice(0, ATT_A - 600) + '\n…(가운데 ' + (a0.length - ATT_A + 20) + '자 생략)…\n' + a0.slice(a0.length - 580) : a0));
+    lines.push('[화면] ' + (where() || '') + ' · ' + (c.p || '') + ' · 폭 ' + c.w + 'px · 판 ' + verOf(opt) + (opt.mid ? ' · 답 번호 ' + safeId(opt.mid) : '') + (opt.q ? ' · 질문 번호 ' + safeId(opt.q) : ''));
     return maskC(lines.join('\n')).slice(0, 4000);
   }
   var BIG = null;
   function answer(opt) {
     opt = opt || {};
-    var nk = getNick(), mid = safeId(opt.mid), hasAns = !!(opt.full || opt.ans || opt.qt), kind = null, pics = [], sent = null, att = hasAns ? attText(opt) : '';
+    var nk = getNick(), mid = safeId(opt.mid), hasAns = !!(opt.full || opt.ans || opt.qt), kind = null, pics = [], sent = null, busy = false, att = hasAns ? attText(opt) : '';
     var el = sheet('<h2 id="jrp-h">오류·의견 보내기<button type="button" class="x" aria-label="닫기">×</button></h2>' +
       '<p class="lead5">어떤 부분이 불편하셨나요?</p>' +
       '<div class="k5" role="radiogroup" aria-label="어떤 부분이 불편하셨나요">' + KIND5.map(function (k) { return '<button type="button" role="radio" aria-checked="false" data-k5="' + k[0] + '">' + esc(k[1]) + '</button>'; }).join('') + '</div>' +
@@ -330,16 +392,17 @@
     el.addEventListener('click', function (e) {
       var k = e.target.closest('[data-k5]');
       if (k && !sent) { kind = k.getAttribute('data-k5'); el.querySelectorAll('[data-k5]').forEach(function (b) { b.setAttribute('aria-checked', b === k ? 'true' : 'false'); }); go.disabled = false; msg.textContent = ''; return; }
-      var rm = e.target.closest('.rm'); if (rm) { pics.splice(+rm.getAttribute('data-i'), 1); draw(); return; }
+      var rm = e.target.closest('.rm'); if (rm) { if (!busy && !sent) { pics.splice(+rm.getAttribute('data-i'), 1); draw(); } return; }   // 보내는 중에는 사진을 빼지 않음(장 번호가 어긋나지 않게)
       var bg = e.target.closest('.big'); if (bg) { var p0 = pics[+bg.getAttribute('data-i')]; if (p0) zoom(p0, +bg.getAttribute('data-i')); }
     });
     function zoom(p0, i) {   /* 장별 크게 보기(삭제 가능) */
       var z = document.createElement('div'); z.id = 'jrp-zoom'; z.setAttribute('role', 'dialog'); z.setAttribute('aria-label', '사진 ' + (i + 1) + ' 크게 보기');
       z.innerHTML = '<img alt="" src="data:image/jpeg;base64,' + p0.b + '"><div class="zb">' + (sent ? '' : '<button type="button" class="zd">이 사진 삭제</button>') + '<button type="button" class="zx">닫기</button></div>';
-      z.addEventListener('click', function (e) { if (e.target.closest('.zd')) { pics.splice(pics.indexOf(p0), 1); draw(); z.remove(); } else if (e.target.closest('.zx') || e.target === z) z.remove(); });
+      z.addEventListener('click', function (e) { if (e.target.closest('.zd')) { if (!busy && !sent) { pics.splice(pics.indexOf(p0), 1); draw(); } z.remove(); } else if (e.target.closest('.zx') || e.target === z) z.remove(); });
       document.body.appendChild(z); BIG = z;
     }
     fin.addEventListener('change', function () {
+      if (busy || sent) { fin.value = ''; return; }
       var fs = Array.prototype.slice.call(fin.files || []), room = SHOT_MAX - pics.length, over = fs.length > room; fs = fs.slice(0, Math.max(0, room));
       msg.className = 'msg'; msg.textContent = fs.length ? '사진을 줄이는 중이에요…' : '';
       Promise.all(fs.map(shrink)).then(function (bs) {
@@ -348,44 +411,35 @@
       });
     });
     draw();
-    /* 사진 한 장씩(앞 장이 끝나야 다음 장) — 실패한 장은 표시해 두고 그 장만 다시 */
-    function upPics() {
-      var todo = pics.map(function (p, i) { return i; }).filter(function (i) { return pics[i].st !== 'ok'; });
-      return todo.reduce(function (pr, i) { return pr.then(function () {
-        msg.className = 'msg'; msg.textContent = '사진 ' + (i + 1) + '/' + pics.length + ' 보내는 중이에요…';
-        return post({ action: 'rptShot', id: sent.id, rk: sent.rk, k: pics[i].k || (pics[i].k = i + 1), img: pics[i].b }, 30000).then(function (r) { pics[i].st = r && r.ok ? 'ok' : 'fail'; if (r && r.ok && r.n) sent.n = r.n; if (r && !r.ok) pics[i].why = failText(r); });
-      }); }, Promise.resolve());
-    }
-    function doneView() {
-      var okN = pics.filter(function (p) { return p.st === 'ok'; }).length, bad = pics.filter(function (p) { return p.st === 'fail'; });
-      var head = '<h2 id="jrp-h">' + esc(nk ? nk + '님, 고마워요' : '고마워요') + '<button type="button" class="x" aria-label="닫기">×</button></h2>' +
-        '<p class="lead">' + (sent.dup ? '같은 내용을 이미 받았어요. ' : '잘 받았어요. ') + '접수 후 처리 결과를 비서톡에서 알려드려요.</p>' +
-        '<p class="note">접수번호 ' + esc(sent.id) + (pics.length ? ' · 사진 ' + (sent.n != null ? sent.n : okN) + '장 저장됨' : '') + '</p><p class="note cf' + (sent.cf === 1 ? ' okc' : '') + '" aria-live="polite">' + (sent.cf === 1 ? '서버에 접수된 것을 확인했어요.' : sent.cf === 2 ? '접수 확인이 아직 안 돼요. 잠시 뒤 다시 확인해 주세요.' : '') + '</p>';
+    var SD = new Sender(), say = function (t) { msg.className = 'msg'; msg.textContent = t; };   // busy 는 위(창 만들 때)에서 선언
+    function doneView(res) {
+      sent = SD.sent;
+      var bad = res.bad || [], h = '<h2 id="jrp-h">' + esc(nk ? nk + '님, 고마워요' : '고마워요') + '<button type="button" class="x" aria-label="닫기">×</button></h2>' +
+        '<p class="lead">' + (bad.length ? '접수는 됐어요. 사진 ' + bad.length + '장은 아직 저장되지 않았어요.' : '잘 받았어요. 접수 후 처리 결과를 비서톡에서 알려드려요.') + '</p>' + doneNote(sent, pics, res.okN);
       if (bad.length) {
-        el.innerHTML = head + '<p class="msg err">사진 ' + bad.length + '장을 보내지 못했어요. ' + esc(bad[0].why || '') + '</p><div class="shot"><span class="pv"></span></div><button type="button" class="go">실패한 사진만 다시 보내기</button><button type="button" class="pick x">사진 없이 마치기</button>';
+        el.innerHTML = h + '<p class="msg err">사진 ' + bad.length + '장을 보내지 못했어요. ' + esc(bad[0].why || '') + '</p><div class="shot"><span class="pv"></span></div><button type="button" class="go">실패한 사진만 다시 보내기</button><button type="button" class="pick x">사진 없이 마치기</button>';
         pv = el.querySelector('.pv'); msg = el.querySelector('.msg'); go = el.querySelector('.go'); draw();
-        go.addEventListener('click', function () { go.disabled = true; upPics().then(doneView); });
-      } else el.innerHTML = head + '<button type="button" class="go x">확인</button>';
-      if (sent.rk && !sent.dup && !sent.checked) { sent.checked = 1; post({ action: 'rptGet', items: [{ id: sent.id, rk: sent.rk }] }, 15000).then(function (g) { var n = el.querySelector('.cf'), hit = g && g.ok && Array.isArray(g.items) && g.items.some(function (x) { return x && x.id === sent.id; }); sent.cf = hit ? 1 : g && g.ok ? 2 : 0; if (n) { n.textContent = hit ? '서버에 접수된 것을 확인했어요.' : g && g.ok ? '접수 확인이 아직 안 돼요. 잠시 뒤 다시 확인해 주세요.' : ''; n.className = 'note cf' + (hit ? ' okc' : ''); } }); }
+        go.addEventListener('click', function () { go.disabled = true; SD.go(null, pics, say).then(doneView); });
+      } else if (sent.cf !== 1) {
+        el.innerHTML = h + '<button type="button" class="go">다시 확인</button><button type="button" class="pick x">닫기</button>';
+        go = el.querySelector('.go'); go.addEventListener('click', function () { go.disabled = true; SD.check(pics).then(doneView); });
+      } else el.innerHTML = h + '<button type="button" class="go x">확인</button>';
     }
-    var busy = false;
     go.addEventListener('click', function () {
       if (busy || sent) return;
       if (!kind) { msg.className = 'msg err'; msg.textContent = '어떤 부분이 불편하셨는지 하나 골라 주세요.'; return; }
       var K = KIND5.filter(function (k) { return k[0] === kind; })[0], u = ta.value.trim(), w = el.querySelector('.atc'), withA = !!(hasAns && w && w.checked);
-      var c = ctx(); c.src = ['rs:' + kind, 'rp:talk'].concat(mid ? ['mid:' + mid] : [], opt.q ? ['q:' + safeId(opt.q)] : [], c.src || []).slice(0, 5);
+      /* 질문 칸·함께 보내는 내용 모두 '고른 답의 질문'만 — 끄면 둘 다 없음(이 기기의 다른 대화·마지막 질문은 보내지 않음) */
+      var c = ctx({ pair: true, q: withA ? opt.qt : '' }); c.src = ['rs:' + kind, 'rp:talk'].concat(mid ? ['mid:' + mid] : [], opt.q ? ['q:' + safeId(opt.q)] : [], c.src || []).slice(0, 5);
       var B = { action: 'rptAdd', dev: dev(), cat: K[2], rs: kind, mid: mid, rp: 1, t: '[유형] ' + K[1] + (u ? '\n' + u : '') + (pics.length ? '\n[사진 ' + pics.length + '장]' : ''), ctx: c }, p = pid(); if (p) B.pid = p;
       if (withA) B.att = attText(opt);
-      busy = true; go.disabled = true; msg.className = 'msg'; msg.textContent = '보내는 중이에요…'; LASTBODY = B;
-      post(B).then(function (r) {
+      busy = true; go.disabled = true;
+      SD.go(B, pics, say).then(function (res) {
         busy = false;
-        if (r && r.ok && /^r[a-f0-9]{14}$/.test(String(r.id || ''))) {
-          if (r.rk) keep(r.id, r.rk); draftPut(opt, '');
-          sent = { id: r.id, rk: r.rk || '', dup: !!r.dup, n: 0 };
-          try { root.dispatchEvent(new root.CustomEvent('jdj-rp-sent', { detail: { id: r.id, mid: mid, rs: kind } })); } catch (e) {}
-          return (pics.length && sent.rk && !sent.dup ? upPics() : Promise.resolve()).then(doneView);
-        }
-        go.disabled = false; go.textContent = '다시 보내기'; msg.className = 'msg err'; msg.textContent = failText(r);   // 글·사진·고른 유형은 그대로
+        if (res.stage === 'add') { go.disabled = false; go.textContent = '다시 보내기'; msg.className = 'msg err'; msg.textContent = failText(res.r); return; }   // 글·사진·고른 유형은 그대로
+        draftPut(opt, '');
+        try { root.dispatchEvent(new root.CustomEvent('jdj-rp-sent', { detail: { id: SD.sent.id, mid: mid, rs: kind } })); } catch (e) {}
+        doneView(res);
       });
     });
     return el;
@@ -441,7 +495,7 @@
       return body;
     }, function (r) {
       el.innerHTML = '<h2 id="jrp-h">' + esc(nk ? nk + '님, 고마워요' : '고마워요') + '<button type="button" class="x" aria-label="닫기">×</button></h2>' +
-        '<p class="lead">' + (r.dup ? '같은 내용을 이미 받았어요. ' : '잘 받았어요. ') + '확인이 끝나면 비서톡으로 알려 드릴게요.</p><p class="note">접수번호 ' + esc(r.id) + '</p><p class="note cf" aria-live="polite"></p>' +
+        '<p class="lead">' + '잘 받았어요. ' + '확인이 끝나면 비서톡으로 알려 드릴게요.</p><div class="dn"></div>' +
         '<button type="button" class="go x">확인</button>';
     });
     return el;
@@ -459,12 +513,12 @@
       var u = ta.value.trim(), atc = el.querySelector('.atc'), withAns = !!(ans && atc && atc.checked);
       if (RS[0] === 'etc' && u.replace(/\s/g, '').length < 2 && !nImg) { msg.className = 'msg err'; msg.textContent = '의견을 조금 적어 주세요.'; ta.focus(); return null; }
       var t = '[이유] ' + RS[1] + (u ? '\n' + u : '') + (withAns ? '\n\n[보던 답] ' + ans : '');
-      var c = ctx(); c.src = ['rs:' + RS[0]].concat(mid ? ['mid:' + mid] : [], opt.q ? ['q:' + safeId(opt.q)] : [], c.src || []).slice(0, 5);
+      var c = ctx({ pair: true, q: withAns ? opt.qt : '' }); c.src = ['rs:' + RS[0]].concat(mid ? ['mid:' + mid] : [], opt.q ? ['q:' + safeId(opt.q)] : [], c.src || []).slice(0, 5);
       var body = { action: 'rptAdd', dev: dev(), cat: RS[2], rs: RS[0], mid: mid, t: t, ctx: c }, p = pid(); if (p) body.pid = p;
       return body;
     }, function (r) {
       el.innerHTML = '<h2 id="jrp-h">' + esc(nk ? nk + '님, 고마워요' : '고마워요') + '<button type="button" class="x" aria-label="닫기">×</button></h2>' +
-        '<p class="lead">' + (r.dup ? '같은 내용을 이미 받았어요. ' : '잘 받았어요. ') + '이 답을 확인해서 바로잡은 내용을 비서톡으로 알려 드릴게요.</p><p class="note">접수번호 ' + esc(r.id) + '</p><p class="note cf" aria-live="polite"></p>' +
+        '<p class="lead">' + '잘 받았어요. ' + '이 답을 확인해서 바로잡은 내용을 비서톡으로 알려 드릴게요.</p><div class="dn"></div>' +
         '<button type="button" class="go x">확인</button>';
       try { root.dispatchEvent(new root.CustomEvent('jdj-rp-sent', { detail: { id: r.id, mid: mid, rs: RS[0] } })); } catch (e) {}
     });

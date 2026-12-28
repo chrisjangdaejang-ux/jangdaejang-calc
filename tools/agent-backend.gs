@@ -16840,7 +16840,10 @@ const RPT_CAT = { wrong: '잘못된 정보', broken: '작동 안 함', ux: '사�
 const RPT_ST = { new: 1, issued: 1, working: 1, fixed: 1, correct: 1, hold: 1, dup: 1 };   // 수정함·정보 맞음(설명 회신)·판단 보류·같은 제보
 const RPT_DEV_DAY = 5, RPT_DAY = 300, RPT_MIN = 30, RPT_IMG_MAX = 400000, RPT_KEEP_DAYS = 90;
 const RPT_IMG_N = 10, RPT_IMG_TOTAL = 3200000;   // 12/28 대표 승인: 캡처 10장까지 장마다 따로 저장 — 장당 400KB(base64 글자), 모두 합쳐 3.2MB 아래
-const RPT_ACTIONS = { rptAdd: 1, rptGet: 1, rptShot: 1, rptList: 1, rptSet: 1, rptReplyTargets: 1, rptReplyDone: 1, rptState: 1 };
+/* 12/28 #410 독립 QA 반영: 화면이 보내기 전에 서버가 새 접수 방식을 아는지 확인(rptCaps) — 모르는 서버(예전 배포)면 화면은 보내지 않고 글·사진을 그대로 둠.
+   att = 질문·답 함께 저장 · shot = 사진 한 장씩(rptShot) · rq = 제보마다 무작위 요청 번호(같은 제보 다시 보내기 = 같은 접수, 다른 제보 = 새 접수) · sum = 사진 합계 상한 */
+const RPT_CAPS = ['att', 'shot', 'rq', 'sum'];
+const RPT_ACTIONS = { rptCaps: 1, rptAdd: 1, rptGet: 1, rptShot: 1, rptList: 1, rptSet: 1, rptReplyTargets: 1, rptReplyDone: 1, rptState: 1 };
 function rptSheet() { return uSheet(SH_RPT, RPTH); }
 function rptRows(sh) { const n = sh.getLastRow(); return n < 2 ? [] : sh.getRange(2, 1, n - 1, RPTH.length).getValues(); }
 function rptHash(s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join(''); }
@@ -16876,15 +16879,26 @@ function rptPlan(b, rows, now, counts) {
   /* 12/28 #410 '지금 질문과 답변 함께 보내기'(사용자가 켠 경우): 그 답의 질문·답 전문·화면 정보 — 4,000자까지, 같은 가리기(메일·주민번호·전화·긴 숫자) */
   const att = b.att ? String(b.att).replace(/\r/g, '').slice(0, 4000).replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[메일]').replace(/\d{6}\s*-\s*\d{7}/g, '[번호]').replace(/(01[016789]|0\d{1,2})[-.\s]?\d{3,4}[-.\s]?\d{4}/g, '[전화]').replace(/\d{9,}/g, '[번호]').trim() : '';
   const pid = /^[a-f0-9]{32}$/.test(String(b.pid || '')) ? String(b.pid) : '';
-  const dk = rptHash(dev + '|' + cat + '|' + t).slice(0, 24);
+  /* 같은 제보 묶기(12/28 독립 QA 반례 1~3): 새 화면은 제보마다 무작위 요청 번호(rq)와 기기가 만든 회신 열쇠(rk)를 보냄.
+     같은 rq 를 다시 보내면(응답만 끊긴 경우 포함) 같은 접수번호 — 열쇠가 같아야 함. 다른 rq 는 글·유형이 같아도 새 접수.
+     rq 가 없는 예전 화면은 기기·유형·글에 함께 보낸 내용·사진까지 넣어 묶음(서로 다른 사진 묶음이 하나로 합쳐지지 않게) */
+  const rq = /^[a-f0-9]{32}$/.test(String(b.rq || '')) ? String(b.rq) : '', ck = /^[a-f0-9]{32}$/.test(String(b.rk || '')) ? String(b.rk) : '';
+  if (b.rq != null && (!rq || !ck)) return { err: 'rq' };
+  const dk = (rq ? rptHash('rq|' + dev + '|' + rq) : rptHash(dev + '|' + cat + '|' + t + (att ? '|' + att : '') + (imgs.length ? '|' + rptHash(imgs.join('|')) : ''))).slice(0, 24);
   const day0 = now - 864e5;
   const dup = (rows || []).find(r => String(r[18]) === dk && r[1] instanceof Date && r[1].getTime() > day0);
+  if (dup && rq) return String(dup[16]) === rptHash(ck).slice(0, 32) ? { dup: String(dup[0]), again: 1, row: dup } : { err: 'rq' };
   if (dup) return { dup: String(dup[0]) };
   if ((counts.dev || 0) >= RPT_DEV_DAY) return { err: 'dev_day' };
   if ((counts.all || 0) >= RPT_DAY) return { err: 'day' };
   const ctx = rptCtx(b.ctx, Number(b.ctx && b.ctx.qc) === 1 ? rptMask : null);
-  return { dev, cat, t, att, img, imgs, pid, dk, ctx };
+  return { dev, cat, t, att, img, imgs, pid, dk, ctx, rq, ck };
 }
+/** 시트 '캡처' 칸 → 저장된 장 [{k, size}] (rptShot 은 '#장번호 주소 (글자 수)' 한 줄, 예전 접수는 주소만 한 줄 — 장 번호는 줄 차례) */
+function rptShotsOf(cell) {
+  return String(cell || '').split('\n').map(x => x.trim()).filter(x => x && x !== 'fail').map((x, i) => { const m = /^#(\d+) /.exec(x), z = / \((\d+)\)$/.exec(x); return { k: m ? +m[1] : i + 1, size: z ? +z[1] : 0 }; });
+}
+const RPT_QA_TAG = '[함께 보낸 질문·답]';
 function rptNewId() { return 'r' + Utilities.getUuid().replace(/-/g, '').slice(0, 14); }
 function rptAdd(b) {
   const now = new Date(), C = CacheService.getScriptCache(), mk = 'rptm' + Utilities.formatDate(now, 'Asia/Seoul', 'yyyyMMddHHmm'), mn = Number(C.get(mk) || 0);
@@ -16895,20 +16909,27 @@ function rptAdd(b) {
     const dc = parseJ(P.getProperty('RPT_DAY'), null) || {}; const cnt = dc.d === day ? dc : { d: day, n: 0, dev: {} };
     const sh = rptSheet(), rows = rptRows(sh);
     const p = rptPlan(b, rows, now.getTime(), { all: cnt.n, dev: (cnt.dev || {})[String(b.dev || '').slice(0, 12)] || 0 });
+    /* 같은 제보 다시 보내기(rq 같음): 새 줄 없이 같은 접수번호 + 지금까지 저장된 사진 장 번호(ks) · 질문·답 저장 여부(qa) → 화면이 빠진 사진만 이어서 보냄 */
+    if (p.dup && p.again) { const S0 = rptShotsOf(p.row[9]); return { ok: true, id: p.dup, again: 1, n: S0.length, ks: S0.map(x => x.k), qa: String(p.row[4] || '').indexOf(RPT_QA_TAG) >= 0 ? 1 : 0, caps: RPT_CAPS }; }
     if (p.dup) return { ok: true, id: p.dup, dup: 1 };
-    if (p.err) return { ok: false, err: p.err === 'dev_day' || p.err === 'day' ? '오늘은 더 보낼 수 없어요. 내일 다시 보내 주세요.' : p.err === 'img' ? '캡처가 너무 크거나 너무 많아요(10장까지). 사진 수를 줄여 다시 보내 주세요.' : '내용을 조금 더 적어 주세요.', code: p.err };
-    const id = rptNewId(), rk = Utilities.getUuid().replace(/-/g, '');
+    if (p.err) return { ok: false, err: p.err === 'dev_day' || p.err === 'day' ? '오늘은 더 보낼 수 없어요. 내일 다시 보내 주세요.' : p.err === 'img' ? '캡처가 너무 크거나 너무 많아요(10장까지). 사진 수를 줄여 다시 보내 주세요.' : p.err === 'rq' ? '접수 정보가 맞지 않아요. 창을 닫고 다시 열어 보내 주세요.' : '내용을 조금 더 적어 주세요.', code: p.err };
+    const id = rptNewId(), rk = p.ck || Utilities.getUuid().replace(/-/g, '');
     let shot = '';
-    /* 장마다 따로 저장(비공개 폴더, 공유 안 함) — 칸에는 파일 번호를 쉼표로(관리: 시트 '캡처' 칸의 번호마다 Drive 에서 열기 · rptShots 로 장별 주소) */
+    /* 예전 화면(imgs 를 접수와 함께 보냄): 장마다 따로 저장(비공개 폴더, 공유 안 함). 12/28 독립 QA: 한 장이라도 저장에 실패하면 저장한 장을 지우고 접수하지 않음
+       (실패를 성공으로 보이지 않게 — 화면은 [다시 보내기], 다시 보내면 새로 접수). 새 화면은 접수 뒤 rptShot 으로 한 장씩 */
     const ims = p.imgs && p.imgs.length ? p.imgs : p.img ? [p.img] : [];
-    if (ims.length) shot = ims.map((x, k) => { try { return rptSaveShot(P, ims.length > 1 ? id + '-' + (k + 1) : id, x); } catch (e) { return 'fail'; } }).map(f => f === 'fail' ? f : 'https://drive.google.com/file/d/' + f + '/view').join('\n');   // 칸에 장마다 한 줄 주소(대표 계정만 열림 — 폴더 공유 안 함)
+    if (ims.length) {
+      const fs = [];
+      for (let k = 0; k < ims.length; k++) { let f = ''; try { f = rptSaveShot(P, ims.length > 1 ? id + '-' + (k + 1) : id, ims[k]); } catch (e) { f = ''; } if (!f) { fs.forEach(x => { try { DriveApp.getFileById(x).setTrashed(true); } catch (e) {} }); return { ok: false, err: '사진 ' + (k + 1) + '번째를 저장하지 못했어요. [다시 보내기]를 눌러 주세요.', code: 'shot' }; } fs.push(f); }
+      shot = fs.map(f => 'https://drive.google.com/file/d/' + f + '/view').join('\n');   // 칸에 장마다 한 줄 주소(대표 계정만 열림 — 폴더 공유 안 함)
+    }
     const c = p.ctx;
-    sh.appendRow([id, now, p.dev.slice(0, 12), p.cat, cellSafe(p.att ? p.t + '\n\n[함께 보낸 질문·답]\n' + p.att : p.t), cellSafe(c.p), c.q ? cellSafe(c.q) : '', c.v, c.src, shot, 'new', '', '', '', '', '', rptHash(rk).slice(0, 32), p.pid, p.dk, c.w || '']);
+    sh.appendRow([id, now, p.dev.slice(0, 12), p.cat, cellSafe(p.att ? p.t + '\n\n' + RPT_QA_TAG + '\n' + p.att : p.t), cellSafe(c.p), c.q ? cellSafe(c.q) : '', c.v, c.src, shot, 'new', '', '', '', '', '', rptHash(rk).slice(0, 32), p.pid, p.dk, c.w || '']);
     cnt.n = (cnt.n || 0) + 1; cnt.dev = cnt.dev || {}; const dk12 = p.dev.slice(0, 12); cnt.dev[dk12] = (cnt.dev[dk12] || 0) + 1;
     if (Object.keys(cnt.dev).length > 400) cnt.dev = {};   // 속성 크기 보호(하루 기기 수가 아주 많으면 기기별 한도만 초기화)
     P.setProperty('RPT_DAY', JSON.stringify(cnt));
     try { rptPrune(P, sh, now); } catch (e) {}
-    return { ok: true, id, rk, shots: shot ? shot.split('\n').filter(x => x && x !== 'fail').length : 0 };
+    return Object.assign({ ok: true, id, shots: ims.length, n: 0, ks: [], qa: p.att ? 1 : 0, caps: RPT_CAPS }, p.ck ? {} : { rk });   // 기기가 만든 열쇠(rk)는 돌려보내지 않음(기기가 이미 앎)
   });
 }
 /** 캡처: 비공개 폴더(공유 설정 안 함) */
@@ -16934,7 +16955,8 @@ function rptGetPlan(rows, items) {
   (rows || []).forEach(r => {
     const id = String(r[0]); if (!want[id] || want[id].indexOf(String(r[16])) < 0) return;
     const ok = /^(queued|sent|shown)$/.test(String(r[14] || '')) && String(r[13] || '');
-    out.push({ id, st: String(r[10] || 'new'), re: ok ? String(r[13]) : '', at: ok && r[15] instanceof Date ? r[15].getTime() : 0 });
+    const S0 = rptShotsOf(r[9]);   // 12/28 #410: 실제 저장된 사진 수·장 번호·질문·답 저장 여부(화면이 원래 수와 맞는지 확인한 뒤에만 '완료')
+    out.push({ id, st: String(r[10] || 'new'), re: ok ? String(r[13]) : '', at: ok && r[15] instanceof Date ? r[15].getTime() : 0, n: S0.length, ks: S0.map(x => x.k), qa: String(r[4] || '').indexOf(RPT_QA_TAG) >= 0 ? 1 : 0 });
   });
   return out;
 }
@@ -17012,17 +17034,20 @@ function rptShot(b) {
     const sh = rptSheet(), rows = rptRows(sh), i = rows.findIndex(r => String(r[0]) === String(b.id));
     if (i < 0 || String(rows[i][16]) !== rptHash(String(b.rk)).slice(0, 32)) return { ok: false, err: 'id' };
     if (!(rows[i][1] instanceof Date) || Date.now() - rows[i][1].getTime() > 3600e3) return { ok: false, err: '접수한 지 1시간이 지나 사진을 더할 수 없어요. 새로 보내 주세요.' };
-    const cur = String(rows[i][9] || '').split('\n').filter(x => x && x !== 'fail'), tag = '#' + k + ' ';
-    const had = cur.filter(x => x.indexOf(tag) === 0)[0]; if (had) return { ok: true, n: cur.length, dup: 1 };   // 같은 장을 다시 보내면 두 번 저장하지 않음
+    const cur = String(rows[i][9] || '').split('\n').filter(x => x && x !== 'fail'), tag = '#' + k + ' ', S0 = rptShotsOf(rows[i][9]);
+    const had = cur.filter(x => x.indexOf(tag) === 0)[0]; if (had) return { ok: true, n: cur.length, ks: S0.map(x => x.k), dup: 1 };   // 같은 장을 다시 보내면 두 번 저장하지 않음
     if (cur.length >= RPT_IMG_N) return { ok: false, err: '사진은 10장까지예요.', code: 'img' };
+    /* 12/28 독립 QA 반례 8: 한 장씩 보내도 합계 상한(3.2MB, 접수와 같은 값) — 화면은 보내기 전에 합계에 맞게 줄임 */
+    if (S0.reduce((a, x) => a + x.size, 0) + img.length > RPT_IMG_TOTAL) return { ok: false, err: '사진이 모두 합쳐 너무 커요. 사진 수를 줄여 다시 보내 주세요.', code: 'sum' };
     const P = PropertiesService.getScriptProperties(), f = rptSaveShot(P, String(b.id) + '-' + k, img);
-    cur.push(tag + 'https://drive.google.com/file/d/' + f + '/view');
+    cur.push(tag + 'https://drive.google.com/file/d/' + f + '/view (' + img.length + ')');   // 끝 괄호 = 글자 수(합계 상한 계산용)
     sh.getRange(i + 2, 10).setValue(cur.join('\n'));
-    return { ok: true, n: cur.length };
+    return { ok: true, n: cur.length, ks: rptShotsOf(cur.join('\n')).map(x => x.k) };
   });
 }
 function rptDispatch(b) {
   try {
+    if (b.action === 'rptCaps') return { ok: true, caps: RPT_CAPS };
     if (b.action === 'rptAdd') return rptAdd(b);
     if (b.action === 'rptGet') return rptGet(b);
     if (b.action === 'rptShot') return rptShot(b);

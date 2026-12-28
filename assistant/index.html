@@ -2749,11 +2749,15 @@ html body.gchat-on .jtab{display:flex!important}
     var c = b.cloneNode(true); Array.prototype.forEach.call(c.querySelectorAll('.erl,button,.qs2,script,style'), function (e) { e.remove(); });
     Array.prototype.forEach.call(c.querySelectorAll('td,th'), function (e) { e.textContent = e.textContent + ' | '; });
     Array.prototype.forEach.call(c.querySelectorAll('p,li,tr,h3,div'), function (e) { e.appendChild(document.createTextNode('\n')); });
-    return String(c.textContent || '').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim().slice(0, 3000);
+    return String(c.textContent || '').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim().slice(0, 20000);   // 길이 줄이기·생략 안내는 report.js attText
   }
-  function erQ(b) {
-    var top = b; while (top && top.parentElement && !top.parentElement.classList.contains('gch-log')) top = top.parentElement;
-    for (var x = top && top.previousElementSibling, i = 0; x && i < 12; x = x.previousElementSibling, i++) { var me = x.classList.contains('me') ? x : x.querySelector('.gb.me'); if (me) return String(me.textContent || '').trim().slice(0, 600); }
+  /* 12/28 독립 QA: 화면에서 가까운 질문을 짐작하지 않고, 이 답 줄에 묶인 질문 번호(data-erq = 그 질문 말풍선 data-mid)로 정확히 찾음.
+     아침 원고(om)·질문 없는 답은 질문 없음('' — 다른 질문을 붙이지 않음). 대화 기록(CHAT) → 화면 말풍선 차례로 */
+  function erQ(qid) {
+    if (!qid) return '';
+    try { var m = CHAT && CHAT.find ? CHAT.find(qid) : null; if (m && m.who === 'me' && typeof m.t === 'string' && m.t.trim()) return m.t.trim(); } catch (e) {}
+    var log = document.querySelector('#chat .gch-log'), els = log ? log.querySelectorAll('.gb.me[data-mid]') : [];
+    for (var i = 0; i < els.length; i++) if (els[i].getAttribute('data-mid') === qid) return String(els[i].textContent || '').trim();
     return '';
   }
   function erText(b) {
@@ -2785,7 +2789,7 @@ html body.gchat-on .jtab{display:flex!important}
       var b = e.target.closest('.erl .erb'); if (!b) return; e.preventDefault();
       var l = b.closest('.erl'), bub = l.parentElement, mid = l.getAttribute('data-erm') || '', qid = l.getAttribute('data-erq') || '';
       T('asst_err_open', { om: bub.classList.contains('om') ? 1 : 0 });
-      var go = function (n) { var R = window.JDJ_REPORT; if (R && R.answer) R.answer({ mid: mid, q: qid, ans: erText(bub), full: erFull(bub), qt: erQ(bub) }); else if ((n || 0) < 40) setTimeout(function () { go((n || 0) + 1); }, 150); };
+      var go = function (n) { var R = window.JDJ_REPORT; if (R && R.answer) R.answer({ mid: mid, q: qid, ans: erText(bub), full: erFull(bub), qt: erQ(qid), om: bub.classList.contains('om') ? 1 : 0, ver: typeof v2On === 'function' ? (v2On() ? 'v2' : 'v1') : '' }); else if ((n || 0) < 40) setTimeout(function () { go((n || 0) + 1); }, 150); };
       go(0);
     });
     erDecorate(); setTimeout(erDecorate, 1500);

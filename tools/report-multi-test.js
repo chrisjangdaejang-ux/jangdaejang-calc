@@ -14,13 +14,13 @@ check('요약: 첫 문단만', T.ansCut(md) === '대출 한도 계산 결과예�
 check('요약: 되풀이 묶음은 한 번', T.ansCut('대출 한도 계산 4억 원 6억 원 4억 원 6억 원 4억 원 6억 원') === '대출 한도 계산 4억 원 6억 원', T.ansCut('대출 한도 계산 4억 원 6억 원 4억 원 6억 원 4억 원 6억 원'));
 check('요약: 표로 시작해도 글이 나옴', /4억/.test(T.ansCut('| 4억 원 | 6억 원 |\n\n한도는 4억 원이에요. 소득 기준이에요.')), T.ansCut('| 4억 원 | 6억 원 |\n\n한도는 4억 원이에요. 소득 기준이에요.'));
 check('캡처 10장까지', T.SHOT_MAX === 10 && (src.match(/accept="image\/\*" multiple hidden/g) || []).length >= 2 && /10장까지/.test(src));
-check('여러 장은 장마다(imgs) · 한 장은 예전 칸(img) · 합계 3.1MB 넘으면 장당 몫으로 줄임', /B\.imgs = L/.test(src) && /B\.img = L\[0\]/.test(src) && T.SHOT_TOTAL === 3100000 && /var per = Math\.floor\(SHOT_TOTAL \/ list\.length\)/.test(src) && !/function combine\(/.test(src));
+check('여러 장은 장마다(접수 뒤 장 번호로 한 장씩 rptShot — 12/28 독립 QA) · 접수 몸통에는 사진 없음 · 합계 3.1MB 넘으면 장당 몫으로 줄임', /action: 'rptShot', id: S\.sent\.id, rk: S\.sent\.rk, k: p\.k, img: p\.b/.test(src) && /delete B\.img; delete B\.imgs;/.test(src) && T.SHOT_TOTAL === 3100000 && /var per = Math\.floor\(SHOT_TOTAL \/ list\.length\)/.test(src) && !/function combine\(/.test(src));
 check('키보드: visualViewport 로 창 높이 맞춤', /visualViewport/.test(src) && /bg\.style\.height = v\.height \+ 'px'/.test(src));
 check('키보드: [보내기]는 창 아래에 붙박이', /#jrp \.go\{[^']*position:sticky;bottom:0/.test(src));
 check('바깥 눌림: 쓴 글·캡처가 있으면 안 닫힘·키보드 직후 0.8초 무시', /if \(busy \|\| Date\.now\(\) - vt < 800\) return;/.test(src));
 check('실패 이유 나눔', /끊겨/.test(T.failText({ err: 'offline' })) && /30초/.test(T.failText({ err: 'timeout' })) && /오류 500/.test(T.failText({ err: 'http500' })) && T.failText({ err: '잠시 뒤 다시 보내 주세요.' }) === '잠시 뒤 다시 보내 주세요.');
 check('실패하면 [다시 보내기]', /go\.textContent = '다시 보내기'/.test(src));
-check('접수 뒤 서버 확인(rptGet)', /action: 'rptGet', items: \[\{ id: r\.id, rk: r\.rk \}\]/.test(src) && /서버에 접수된 것을 확인했어요/.test(src));
+check('접수 뒤 서버 확인(rptGet — 실제 저장된 장 번호·질문·답 저장 여부)', /action: 'rptGet', items: \[\{ id: x\.id, rk: x\.rk \}\]/.test(src) && /it\.ks\.indexOf\(p\.k\)/.test(src) && /서버에 접수된 것을 확인했어요/.test(src));
 check('접수번호 모양이 맞을 때만 성공', /\/\^r\[a-f0-9\]\{14\}\$\/\.test\(String\(r\.id/.test(src));
 check('쓰던 글 지키기(카카오톡 안 브라우저가 사진 고른 뒤 다시 불러와도)', /sessionStorage\.setItem\(DRAFT/.test(src));
 const idx = fs.readFileSync(path.join(ROOT, 'assistant/index.html'), 'utf8');
