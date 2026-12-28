@@ -128,7 +128,7 @@
     const t1 = String((all.tx && all.tx.last) || '').replace(/\D/g, ''), t2 = String((all[0] && all[0].date) || '').replace(/\D/g, ''), to = t1 > t2 ? t1 : t2;   // 색인 끝 날과 실제 가장 최근 계약 중 늦은 날
     const G = L.groups(hit.k, rows, Object.assign({ g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong, months: mo || undefined, loadedFrom, to: /^\d{8}$/.test(to) ? to : undefined }, amin ? { amin } : {}, amax ? { amax } : {}));
     if ((amin || amax) && Array.isArray(G)) { const lab = String(a.alabel || '') || `${amin ? Math.round(amin * 10) / 10 + '㎡' : ''}~${amax ? Math.round(amax * 10) / 10 + '㎡' : ''}`, Kt = K.t || '';
-      G.forEach(g => { if (g && typeof g.cap === 'string') g.cap = Kt && g.cap.indexOf(Kt) >= 0 ? g.cap.replace(Kt, `${Kt} ${lab}`) : `${g.cap} · ${lab}`; if (g) g.area_band = { lo: amin || null, hi: amax || null, label: lab }; }); }
+      G.forEach(g => { if (g && typeof g.cap === 'string') g.cap = Kt && g.cap.indexOf(Kt) >= 0 ? g.cap.replace(Kt, `${Kt} ${lab}`) : `${g.cap} · ${lab}`; if (g) { const R = a.arange || {}; g.area_band = { lo: R.lo || amin || null, hi: R.hi || amax || null, loEx: R.loEx || 0, hiEx: R.hiEx || 0, label: lab }; } }); }
     return G;
   }
   /** 지역 매매·전월세 짝 통계(engine #333 12/23 — 오피스텔 수익률·빌라 전세 안전·전세가율 높은 곳): 같은 시·군·구(·동)의 최근 1년 매매 중간값과 전세·월세 중간값 → 전세가율·단순 수익률.

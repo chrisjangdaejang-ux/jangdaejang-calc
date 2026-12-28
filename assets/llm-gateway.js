@@ -212,7 +212,8 @@
   function toolDefs(TL) {
     TL = TL || root.JDJ_ATOOLS || (typeof require === 'function' ? require('./assistant-tools.js') : null);
     if (!TL) return [];
-    const ty = s => s.type === 'money' ? { type: 'integer', description: '만 원 단위 정수(사용자가 말한 금액, 또는 assume 에 밝힌 가정 금액)' } : s.type === 'int' ? { type: s.dec ? 'number' : 'integer', minimum: s.min, maximum: s.max }
+    const ty = s => (s.desc ? Object.assign(ty0(s), { description: s.desc }) : ty0(s));   // 칸 설명(desc) — 도구 설명은 600자에서 잘려 칸 쪽에 적음
+    const ty0 = s => s.type === 'money' ? { type: 'integer', description: '만 원 단위 정수(사용자가 말한 금액, 또는 assume 에 밝힌 가정 금액)' } : s.type === 'int' ? { type: s.dec ? 'number' : 'integer', minimum: s.min, maximum: s.max }
       : s.type === 'when' ? { type: 'string', description: 'YYYY 또는 YYYY-MM 또는 YYYY-MM-DD' } : s.type === 'enum' ? { type: 'string', enum: s.opts } : s.type === 'code' ? { type: 'string', description: '시·군·구 코드 5자리' }
       : s.type === 'q' ? { type: 'string', description: '짧은 한국어 질문 한 문장(사용자가 말한 값, 또는 assume 에 밝힌 가정 값)' }
       : s.type === 'danji' ? { type: 'object', description: 'danji_find 결과 value 그대로', properties: { code: { type: 'string' }, dong: { type: 'string' }, apt: { type: 'string' }, jibun: { type: 'string' } }, required: ['code', 'dong', 'apt'] } : { type: 'string' };

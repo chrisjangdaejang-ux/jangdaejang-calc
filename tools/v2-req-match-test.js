@@ -1,7 +1,6 @@
-/* 요청 조건 계약 시험(assets/asst-req.js) — v2 질문 해결 판정 10회차 즉시 실패 ①(다른 종류 자료)·④(면적 조건 무시) 턴을 가짜 자료로 고정
-   A. 면적: '전용 59㎡대 아파트 최근 6개월'(qa0000·qa0100·qa0200·qa0300·qa0500·qa0700·qa0900·qa1000·qa1100·qa1300·qa1600 — 11턴) → 도구 인자에 면적대, 그 면적 거래만으로 표·대표값·건수
-   B. 종류: '단독은 빼줘'(qa0101·qa0801·qa1001·qa1101) · '건물 전체 거래 제외'(qa0505·qa0805·qa1105·qa1505) · '건물 전체 가격 아니고 한 호실'(qb06 3~5턴)
-            · 공장 질문에 아파트·상가 자료(s112·l042·l092·s132) · 통건물 후보에 공장·창고(s151·l051·l061·l101·l161·qa0506) · 상가 시세 사례에 공장(c3)
+/* 면적 조건 계약·자료 종류 표시 시험(assets/asst-req.js) — v2 질문 해결 판정 10회차 + ChatGPT HOLD #934(면적 11조건 · 화면 일치 · 포함 요청 6문장 · 실자료 2곳 모양)
+   A. 면적: 질문의 경계(대·미만·초과·이상·이하·범위) = 도구 인자 = 거르기 = 근거 주소 = 검색 화면. AI 가 다른 면적을 넣으면 부르지 않고 다시 부르게
+   B. 종류: 질문의 부정어로 조회를 막거나 결과를 빼지 않음 — 자료 종류(data_kind)와 안내문을 AI 에 주고 AI 가 고름
    가짜 자료(실제 지번·거래 아님). 실행: node tools/v2-req-match-test.js */
 'use strict';
 const AQ = require('../assets/asst-req.js');
@@ -11,72 +10,64 @@ let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console
 
 /* 대화 한 턴: AI 가 calls 를 차례로 부름(한 번에 하나씩) → 도구 실행 기록(seen)과 AI 에 돌아간 결과(outs) */
 async function talk(q, calls, prev, runFn) {
-  const seen = [], outs = []; let k = 0;
+  const seen = [], outs = [], ctxs = []; let k = 0;
   const TL = { NAMES: Object.keys(AT.TOOLS), TOOLS: AT.TOOLS, run: async c => { seen.push({ tool: c.tool, args: c.args }); return runFn ? runFn(c) : { ok: true, value: { head: 'h' } }; } };
   const gw = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => { if (b.action === 'llmStatus') return { ok: true, live: true };
+    if (b.start) ctxs.push(JSON.stringify(b.start));
     (b.items || []).filter(it => it && it.type === 'function_call_output').forEach(it => outs.push(String(it.output || '')));
     if (k < calls.length) { const c = calls[k++]; return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'tool', items: [{ role: 'user', content: 'u' }], calls: [{ call_id: 'c' + k, name: c[0], arguments: JSON.stringify(c[1]) }] }; }
     return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: '답' }; } });
   const turns = []; (prev || []).forEach(p => { turns.push({ r: 'u', t: p }); turns.push({ r: 'b', t: '앞 답 ' + p.slice(0, 6) }); });
   const msg = await V2.create({ gw, E: {}, TL }).handle(q, null, { turns, users: prev || [] });
-  return { seen, outs, msg };
+  return { seen, outs, ctxs, hy: msg && msg.msgs && msg.msgs[0] && msg.msgs[0].hy };
 }
 
 (async () => {
   /* ---------- ① 조건 읽기 ---------- */
   const AREA_Q = ['서울 강북구 수유동', '부산 사하구 다대동', '대구 달서구 월성동', '인천 계양구 계산동', '대전 유성구 관평동', '세종특별자치시 조치원읍', '강원특별자치도 춘천시 온의동', '충청북도 제천시 장락동', '충청남도 아산시 배방읍', '전라남도 목포시 옥암동', '제주특별자치도 서귀포시 동홍동']
     .map(r => `${r} 전용 59㎡대 아파트 매매 최근 6개월 실거래, 중간값하고 가장 최근 계약 보여줘.`);
-  AREA_Q.forEach(q => { const R = AQ.reqOf([q]); t(R.area && R.area.lo === 55 && R.area.hi === 65 && R.types[0] === 'apt', 'A 면적대 읽기 59㎡대 → 전용 55~65㎡: ' + q.slice(0, 14), R); });
-  { const R = AQ.reqOf(['강남구 30평대 아파트 시세']); t(R.area && R.area.lo === 65 && R.area.hi === 90, "'30평대' 아파트 → 전용 65~90㎡(74·84㎡대)", R); }
-  { const R = AQ.reqOf(['송파구 국평 아파트 매매']); t(R.area && R.area.lo === 80 && R.area.hi === 90, "'국평' → 84㎡대", R); }
-  { const R = AQ.reqOf(['34평 아파트 실거래']); t(R.area && R.area.lo === 80, "'34평' 아파트 → 84㎡대(공급 평 어림)", R); }
-  { const R = AQ.reqOf(['최근 1년으로', '수유동 전용 59㎡대 아파트 매매']); t(R.area && R.area.lo === 55, '이어 묻기(기간만 바꿈)에도 앞 면적 유지', R); }
-  { const R = AQ.reqOf(['강북구 빌라는?', '수유동 전용 59㎡대 아파트 매매']); t(!R.area && R.types[0] === 'villa', '다른 종류로 바꾸면 앞 면적을 붙이지 않음', R); }
-  { const R = AQ.reqOf(['이 억이면 몇 평 살 수 있어?']); t(!R.area, "'몇 평 살 수'는 면적 조건이 아님", R); }
-  { const R = AQ.reqOf(['상가 3.3㎡당 얼마야?']); t(!R.area, "'3.3㎡당'은 면적 조건이 아님", R); }
-  ['부산 사하구 다대동', '경기도 평택시 비전동', '충청북도 제천시 장락동', '충청남도 아산시 배방읍'].forEach(r => { const R = AQ.reqOf([`${r} 연립·다세대 매매 2억 7천 이하 최근 1년 거래 중 싼 순으로, 단독은 빼줘.`]);
-    t(R.types[0] === 'villa' && R.excl.indexOf('house') >= 0, "B '단독은 빼줘' → 단독 뺌·빌라 요청: " + r, R); });
-  ['대전 유성구 관평동', '경기도 평택시 비전동', '충청남도 아산시 배방읍', '경상남도 진주시 평거동'].forEach(r => { const R = AQ.reqOf([`${r} 구분상가 3억 5천 이하 매매 실제 계약, 호실 상가만. 건물 전체 거래 제외.`]);
-    t(R.types[0] === 'comm' && R.excl.indexOf('bldg') >= 0, "B '건물 전체 거래 제외' → 통건물 뺌: " + r, R); });
-  { const R = AQ.reqOf(['대전 유성구 관평동 통건물 매매 최근 2년, 가격·연면적·대지·준공일 확인되는 값. 구분상가 제외.']); t(R.types[0] === 'bldg' && R.excl.indexOf('comm') >= 0, "'구분상가 제외' → 통건물 요청·상가 뺌(대지는 토지 아님)", R); }
-  { const R = AQ.reqOf(['거래가 낮은 순 5개', '건물 전체 가격 아니고 한 호실', '관평동 구분상가 전용면적 50㎡ 이상 3억 2천 이하']); t(R.excl.indexOf('bldg') >= 0 && R.types[0] === 'comm', 'qb06 — 뺀 종류는 다시 말하기 전까지 대화 내내', R); }
-  { const R = AQ.reqOf(['다대동 단독 시세는?', '단독은 빼줘', '다대동 빌라']); t(R.excl.indexOf('house') < 0 && R.types[0] === 'house', '뺀 종류를 다시 물으면 다시 넣음', R); }
-  { const R = AQ.reqOf(['김해시 공장 매매 창고는 빼고']); t(R.types[0] === 'factory' && R.excl.indexOf('factory') < 0, "'공장 … 창고는 빼고' → 공장은 그대로", R); }
-  { const R = AQ.reqOf(['수성구 아파트 말고 빌라 매매']); t(R.types[0] === 'villa' && R.excl.indexOf('apt') >= 0, "'아파트 말고 빌라'", R); }
+  const rg = R => R && [R.lo || 0, R.loEx || 0, R.hi || 0, R.hiEx || 0].join('/');
+  AREA_Q.forEach(q => { const L = AQ.areasOf(q, 'apt'); t(L.length === 1 && rg(L[0]) === '55/0/65/1' && L[0].sure, 'A 59㎡대 → 전용 55 이상 65 미만: ' + q.slice(0, 14), L); });
+  [['60㎡ 미만', '0/0/60/1'], ['60㎡ 초과', '60/1/0/0'], ['10㎡ 미만', '0/0/10/1'], ['59~84㎡', '59/0/84/0'], ['59㎡~84㎡', '59/0/84/0'], ['59㎡부터 84㎡까지', '59/0/84/0'], ['60㎡ 초과 85㎡ 이하', '60/1/85/0'], ['60㎡ 이상이고 85㎡ 미만', '60/0/85/1'],
+    ['59㎡대~84㎡대', '55/0/90/1'], ['301㎡ 이상', '301/0/0/0'], ['1,000㎡ 이상', '1000/0/0/0'], ['59.5㎡ 이하', '0/0/59.5/0'], ['85㎡ 넘는 집', '85/1/0/0'], ['국평', '80/0/90/1'], ['30평대', '65/0/90/1'], ['34평', '80/0/90/1']]
+    .forEach(([q, w]) => { const L = AQ.areasOf(q + ' 아파트 매매', 'apt'); t(L.length === 1 && rg(L[0]) === w, `경계 읽기: ${q}`, L); });
+  t(AQ.areasOf('59㎡대와 84㎡대 비교', 'apt').length === 2, '두 면적은 두 조건', AQ.areasOf('59㎡대와 84㎡대 비교', 'apt'));
+  ['이 억이면 몇 평 살 수 있어?', '상가 3.3㎡당 얼마야?', '2억~3억 아파트', '전체면적으로 보여줘', '최근 1~3년 거래'].forEach(q => t(!AQ.areasOf(q, 'apt').length, '면적 조건이 아님: ' + q, AQ.areasOf(q, 'apt')));
 
-  /* ---------- ② 부르기 전 계약(v2 대화 — 가짜 AI 가 틀린 종류를 부름) ---------- */
-  { const q = '부산 사하구 다대동 연립·다세대 매매 2억 7천 이하 최근 1년 거래 중 싼 순으로, 단독은 빼줘.';
-    const X = await talk(q, [['area_trades', { kind: 'house', deal: 'sale', region: '부산 사하구', dong: '다대동', months: 12 }], ['area_trades', { kind: 'villa', deal: 'sale', region: '부산 사하구', dong: '다대동', months: 12 }]]);
-    t(!X.seen.some(s => s.args.kind === 'house'), "qa0101 '단독은 빼줘' — 단독 거래 조회를 실행하지 않음", X.seen);
-    t(X.seen.some(s => s.args.kind === 'villa'), 'qa0101 — 빌라 조회는 실행', X.seen);
-    t(X.outs.some(o => /(excluded_kind|kind_conflict)/.test(o) && /kind='villa'/.test(o)), 'qa0101 — AI 에 빌라로 다시 고르라고 알림', X.outs); }
-  { const q = '대전 유성구 관평동 구분상가 3억 5천 이하 매매 실제 계약, 호실 상가만. 건물 전체 거래 제외.';
-    const X = await talk(q, [['area_trades', { kind: 'building', deal: 'sale', region: '대전 유성구', dong: '관평동', months: 120 }], ['nonres_rank', { kind: 'shop', region: '대전 유성구', dong: '관평동', price_max: 35000, metric: 'hi', n: 10 }]]);
-    t(!X.seen.some(s => s.args.kind === 'building'), "qa0505 '건물 전체 거래 제외' — 통건물 표 조회 안 함", X.seen);
-    t(X.seen.some(s => s.tool === 'nonres_rank' && s.args.kind === 'shop'), 'qa0505 — 구분상가 순위는 실행', X.seen); }
-  { const X = await talk('취득세 질문인데 주택 수가 필요한지?', [['acq_tax', { price: 29000, kind: 'building' }], ['acq_tax', { price: 29000, kind: 'comm' }]], ['관평동 구분상가 전용면적 50㎡ 이상 3억 2천 이하', '건물 전체 가격 아니고 한 호실', '거래가 낮은 순 5개', '2억 9천으로 정정']);
-    t(!X.seen.some(s => s.args.kind === 'building'), "qb06-5 — '건물 전체 아니고 한 호실' 뒤 건물 취득세로 계산하지 않음", X.seen);
-    t(X.seen.some(s => s.args.kind === 'comm'), 'qb06-5 — 상가(comm) 취득세는 계산', X.seen); }
-  { const X = await talk('천안시 서북구 공장 십억에 나왔는데 싼 거야?', [['price_check', { kind: 'apt', region: '천안시 서북구', price: 100000 }], ['area_trades', { kind: 'factory', deal: 'sale', region: '천안시 서북구' }]]);
-    t(!X.seen.some(s => s.tool === 'price_check' && s.args.kind === 'apt'), 's112 공장 질문 — 아파트 가격 비교를 실행하지 않음', X.seen);
-    t(X.outs.some(o => /kind_conflict/.test(o) && /공장·창고/.test(o)), 's112 — AI 에 공장 자료로 다시 부르라고', X.outs);
-    t(X.seen.some(s => s.tool === 'area_trades' && s.args.kind === 'factory'), 's112 — 공장 거래 조회는 실행', X.seen); }
-  { const X = await talk('광주 서구 공장 오 억에 나왔는데 싼 거야?', [['price_check', { kind: 'comm', price: 50000, region: '광주 서구', name: '공장' }]]);
-    t(!X.seen.some(s => s.tool === 'price_check'), 'l042 공장 질문 — 구분상가 가격 비교(price_check comm) 안 함', X.seen); }
-  { const X = await talk('순천시 공장 임대료 얼마 정도 해?', [['comm_market', { region: '순천시', type: '중대형상가' }], ['public_stats', { topic: 'shop', region: '순천시' }]]);
-    t(!X.seen.length, 's132 공장 임대료 — 상가 임대동향으로 대신 답하지 않음', X.seen); }
-  { const X = await talk('25억으로 울산 남구 통건물 투자하면 괜찮을까?', [['comm_market', { region: '울산 남구', type: '중대형상가' }]]);
-    t(X.seen.length === 1, 'l061 통건물 — 상가·건물 임대동향(같은 묶음)은 그대로 허용', X.seen); }
-  /* A: 면적을 말했는데 AI 가 면적 칸을 비움 → 사용자 말 그대로 */
-  { const X = await talk(AREA_Q[0], [['area_trades', { kind: 'apt', deal: 'sale', region: '강북구', dong: '수유동', months: 6 }]]);
-    const a = (X.seen.find(s => s.tool === 'area_trades') || {}).args || {};
-    t(a.area_min === 55 && a.area_max > 64.9 && a.area_max < 65, 'qa0000 — 면적대(전용 55~65㎡)를 area_trades 인자로', a); }
-  { const X = await talk('수유동 전용 84㎡ 아파트 실거래', [['area_trades', { kind: 'apt', deal: 'sale', region: '강북구', dong: '수유동', area: 84 }]]);
-    const a = (X.seen.find(s => s.tool === 'area_trades') || {}).args || {};
-    t(a.area === 84 && a.area_min == null, 'AI 가 넣은 면적은 그대로(덮어쓰지 않음)', a); }
-  { const X = await talk('강북구 수유동 빌라 매매 최근 거래', [['area_trades', { kind: 'villa', deal: 'sale', region: '강북구', dong: '수유동' }]]);
-    const a = (X.seen.find(s => s.tool === 'area_trades') || {}).args || {};
-    t(a.area_min == null && a.area_max == null, '면적을 말하지 않으면 면적 칸을 넣지 않음', a); }
+  /* ---------- ② 종류: 막지 않음(ChatGPT 6문장 + 변형) ---------- */
+  const TR = (k, o) => ['area_trades', Object.assign({ kind: k, deal: 'sale', region: '시험구', months: 6 }, o || {})];
+  for (const [q, ks] of [['빌라 매매에서 단독을 빼지 말고 같이 비교해줘', ['villa', 'house']], ['빌라와 단독 모두 포함해서 매매를 비교해줘. 단독을 제외하지 마.', ['villa', 'house']], ['단독주택 매매와 빌라를 비교해줘. 단독의 오래된 거래만 제외해줘.', ['house', 'villa']],
+    ['아파트 매매와 오피스텔 비교해줘. 아파트 전세는 제외.', ['apt', 'offi']], ['분양권만 최근 거래. 입주권 제외.', ['presale']], ['입주권은 빼지 않고 포함해줘', ['presale']],
+    ['오피스텔이랑 빌라 둘 다. 오피스텔 월세는 빼고 매매로.', ['offi', 'villa']], ['상가도 빼먹지 말고 건물이랑 같이 봐줘', ['shop', 'building']], ['토지와 공장 매매, 창고는 빼고', ['land', 'factory']], ['연립·다세대 매매 최근 1년, 단독은 빼줘', ['villa']]]) {
+    const X = await talk(q, ks.map(k => TR(k)));
+    t(ks.every(k => X.seen.some(s => s.args.kind === k)) && !X.outs.some(o => /excluded_kind|kind_conflict/.test(o)), `AI 가 고른 종류를 그대로 실행(${ks.join('·')}): ${q}`, [X.seen.map(s => s.args.kind), X.outs]);
+    t(X.outs.every(o => /data_kind/.test(o)) && !(X.hy || {}).req_drop, `결과마다 자료 종류 표시·결과를 빼지 않음: ${q}`, X.outs); }
+  { const X = await talk('빌라 볼 때 단독은 제외하지 말고 같이 봐줘', [TR('house'), TR('house')]); t(X.seen.length === 1 && X.seen[0].args.kind === 'house', "'제외하지 말고'(부정의 부정) — 한 번 확인 뒤 같은 호출이면 그대로 실행", [X.seen, X.outs]); }
+  { const X = await talk('수성구 아파트 말고 빌라 매매', [TR('apt'), TR('villa')]); t(!X.seen.some(s => s.args.kind === 'apt') && X.seen.some(s => s.args.kind === 'villa'), "'아파트 말고 빌라' — 아파트는 확인을 거침(예전 동작 유지)", X.seen); }
+  { const X = await talk('경주 황성동 땅 평당 얼마?', [TR('apt'), TR('apt')], ['경주 아파트 시세']); t(!X.seen.length, '이번 말에 없는 종류는 되풀이해도 부르지 않음(예전 동작 유지)', X.seen); }
+  { const X = await talk('다대동 연립·다세대 매매 최근 1년, 단독은 빼줘', [TR('villa')]); t(X.ctxs.some(c => /빼 달라고 한 종류는 부르지도 쓰지도/.test(c) && /함께 보자는 뜻/.test(c)), '제외·포함은 AI 안내문으로', X.ctxs[0] && X.ctxs[0].slice(0, 300)); }
+  { const X = await talk('천안시 서북구 공장 십억에 나왔는데 싼 거야?', [['price_check', { kind: 'comm', region: '천안시 서북구', price: 100000 }], TR('factory')]); t(X.outs.some(o => /상가·사무실/.test(o)) && X.seen.some(s => s.args.kind === 'factory'), '공장 질문에 상가 자료를 부르면 자료 종류를 알려 줌(막지 않음)', X.outs); }
+
+  /* ---------- ②-2 면적: AI 가 넣은 칸과 대조 ---------- */
+  const A0 = { kind: 'apt', deal: 'sale', region: '강북구', dong: '수유동', months: 6 }, AR = o => ['area_trades', Object.assign({}, A0, o || {})], aa = X => X.seen.map(s => { const o = {}; Object.keys(s.args).filter(k => /^area/.test(k)).forEach(k => { o[k] = s.args[k]; }); return JSON.stringify(o); });
+  { const X = await talk(AREA_Q[0], [AR()]); t(aa(X)[0] === '{"area_min":55,"area_under":65}' && /area_free/.test(X.outs[0]), 'AI 가 비우면 말한 면적대로 채우고 알림', [aa(X), X.outs]); }
+  { const X = await talk(AREA_Q[0], [AR({ area: 59 })]); t(aa(X)[0] === '{"area_min":55,"area_under":65}', 'area 59 도 같은 범위', aa(X)); }
+  for (const [n, o] of [['area 84', { area: 84 }], ['area_min 55 만', { area_min: 55 }], ['area_max 65(65 포함)', { area_min: 55, area_max: 65 }], ['area_under 60', { area_min: 55, area_under: 60 }]]) {
+    const X = await talk(AREA_Q[0], [AR(o)]); t(!X.seen.length && /area_mismatch/.test(X.outs[0]) && /area_min 55 · area_under 65/.test(X.outs[0]) && !((X.hy || {}).tradeTables || []).length, `59㎡대 질문에 ${n} → 부르지 않고 다시 부르게`, [X.seen, X.outs]);
+    const Y = await talk(AREA_Q[0], [AR(o), AR({ area_min: 55, area_under: 65 })]); t(Y.seen.length === 1 && aa(Y)[0] === '{"area_min":55,"area_under":65}', `${n} → 고쳐 부르면 실행`, aa(Y)); }
+  { const X = await talk(AREA_Q[0], [AR({ area: 84 }), AR({ area: 84 })]); t(!X.seen.length, '같은 틀린 면적을 되풀이해도 표를 내지 않음', X.outs); }
+  { const X = await talk('수유동 59㎡대와 84㎡대 아파트 비교', [AR(), AR({ area: 59 }), AR({ area: 84 })]); t(X.seen.length === 2 && aa(X).join() === '{"area_min":55,"area_under":65},{"area_min":80,"area_under":90}' && /면적마다 따로/.test(X.outs[0]), '두 면적 비교 — 한 번에 부르면 나눠 부르게, 각각은 실행', [aa(X), X.outs[0]]); }
+  { const X = await talk('수유동 59㎡대 시세 보고 한 단계 큰 평형도 알려줘', [AR({ area: 59 }), AR({ area: 74 })]); t(X.seen.length === 2, '말한 면적을 먼저 본 뒤 AI 가 더 견주는 면적은 허용(옳은 답을 막지 않음)', X.outs); }
+  { const X = await talk('우리 집은 59㎡대인데 수유동 전체 면적 거래를 보여줘', [AR(), AR({ area_free: 'y' })]); t(X.seen.length === 2 && aa(X)[1] === '{}', 'AI 가 전체 면적이 맞다고 하면(area_free) 그대로', aa(X)); }
+  { const X = await talk('수유동 전용 84㎡ 아파트 실거래', [AR({ area: 84 })]); t(aa(X)[0] === '{"area":84}', '숫자만 말한 면적은 AI 값 그대로', aa(X)); }
+  { const X = await talk('수유동 전용 84㎡ 아파트 실거래', [AR({ area_min: 84, area_max: 85 })]); t(X.seen.length === 1, '숫자만 말했으면 AI 가 정한 범위 허용', X.outs); }
+  { const X = await talk('수유동 전용 84㎡ 아파트 실거래', [AR()]); t(aa(X)[0] === '{}' && /전체 면적이에요/.test(X.outs[0]), '숫자만 말하고 AI 가 비우면 짐작해 채우지 않고 알림', X.outs); }
+  { const X = await talk('최근 1년으로', [AR()], [AREA_Q[0]]); t(aa(X)[0] === '{}' && /앞에서 말한 면적\(전용 59㎡대\)/.test(X.outs[0]), '이어 묻기 — 앞 면적은 알려만 줌(AI 가 판단)', X.outs); }
+  { const X = await talk('전체로 다시', [AR()], [AREA_Q[0]]); t(aa(X)[0] === '{}' && X.seen.length === 1, "'전체로 다시' — 앞 면적을 억지로 붙이지 않음", X.seen); }
+  { const X = await talk('강북구 수유동 빌라 매매 최근 거래', [TR('villa')]); t(aa(X)[0] === '{}' && !/area_note/.test(X.outs[0]), '면적을 말하지 않으면 그대로', X.outs); }
+  { const X = await talk('시험구 500㎡ 이상 토지 거래', [TR('land'), TR('land', { area_min: 300 })]); t(aa(X)[0] === '{"area_min":500}', '토지는 경계 말이 있으면 토지면적으로', [aa(X), X.outs]); }
+  { const X = await talk('시험구 대지 100㎡ 이상 건물 매매', [TR('building')]); t(aa(X)[0] === '{}', '통건물은 대지·연면적이 섞여 채우지 않음', aa(X)); }
+  { const X = await talk('구미시 아파트 전세 60㎡ 미만', [['budget_search', { region: '구미시', kind: 'apt', deal: 'jeonse', area: 60 }]]); t(aa(X)[0] === '{"area_under":60}', '후보 찾기도 미만은 끝값을 뺌', aa(X)); }
 
   /* ---------- ③ 도구: 면적대 거래만으로 표·대표값·건수 (가짜 아파트 자료) ---------- */
   { const tr = []; for (let i = 0; i < 40; i++) { const d = new Date(Date.UTC(2026, 11, 18) - i * 864e5 * 4).toISOString().slice(0, 10).replace(/-/g, ''); tr.push([d, [16.8, 59.9, 84.9, 134.4][i % 4], 5, [10500, 71500, 53000, 76000][i % 4], 0, 0]); }
@@ -90,7 +81,7 @@ async function talk(q, calls, prev, runFn) {
     const n = g => +String(g.rows[0][1]).replace(/[^\d].*$/s, '');
     t(st && st0 && n(st) * 4 <= n(st0) + 4 && n(st) > 0, '③ 기간 표 건수도 그 면적 기준(전체의 약 1/4)', [st && st.rows[0], st0 && st0.rows[0]]);
     t(tb && tb.sum && tb.sum.med === 71500, '③ 대표값(가운데값)도 그 면적 거래로', tb && tb.sum);
-    t(tb && /a=55-65/.test(tb.href || ''), '③ [최근 거래 더 보기]도 같은 면적 조건', tb && tb.href);
+    t(tb && /a=55-64\.99/.test(tb.href || ''), '③ [최근 거래 더 보기]도 같은 면적 조건', tb && tb.href);
     const none = await AV.tradesFor('apt', { code: '99999', months: 6, amin: 100, amax: 104.99 }, E);
     t(Array.isArray(none) && !none.length && none.areaNone && none.areaNone.other > 0, '③ 그 면적 거래가 없으면 빈 묶음 + 다른 면적 거래 수(대신 보여 주지 않음)', none && none.areaNone);
     /* area_trades 도구: 없으면 없다고 */
@@ -100,8 +91,43 @@ async function talk(q, calls, prev, runFn) {
     const r2 = await AT.TOOLS.area_trades.run({ kind: 'apt', deal: 'sale', region: '시험구', area: 59, months: 6 }, E);
     t(r2 && r2.ok && (r2.tradeTables || []).some(g => g.area_band && g.area_band.lo === 55), '③ area_trades area 59 → 59㎡대 표 + 면적대 표시', r2 && (r2.tradeTables || []).map(g => g.area_band));
     AQ.meta('area_trades', { kind: 'apt', area: 59 }, r2);
-    t(r2.meta && r2.meta.kind === 'apt' && r2.meta.area && r2.meta.area.lo === 55, '③ 결과 표시(meta): 종류·면적대', r2.meta);
+    t(r2.meta && r2.meta.kind === 'apt' && r2.meta.area && r2.meta.area.lo === 55 && r2.meta.area.hi === 65 && r2.meta.area.hiEx && r2.value.data_kind === '아파트', '③ 결과 표시(meta): 종류·면적대', r2.meta);
     globalThis.JDJ_AVIEW = save; }
+
+  /* ---------- ③-2 ChatGPT 22행 — 질문 → v2 → area_trades → 표 → 근거 주소 → 검색 화면 거르기까지 같은 건수·가운데값 ---------- */
+  { const TL = require('../assets/trade-list.js'), fs = require('fs'), path = require('path');
+    const pageSrc = fs.readFileSync(path.join(__dirname, '..', 'trades', 'index.html'), 'utf8');
+    t(/T\.areaIn\(q\.get\('a'\), q\.get\('ae'\)\)/.test(pageSrc) && /\[am\.amin, am\.amax\]/.test(pageSrc), '③ 검색 화면이 같은 면적 읽기(areaIn)를 씀');
+    const med = v => { const a = v.slice().sort((x, y) => x - y), m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
+    const world = (areas, day) => { const tr = areas.map((ar, i) => [day || '20261218', ar, 5, (i + 1) * 10000, 0, 0]), data = { units: [['99999', '시험동', '가단지', 0, 0, 0, 0, 0, '1', 0, 0, tr]] };
+      return { rows: areas.map((ar, i) => ({ ar, amt: (i + 1) * 10000 })), data, E: { ix: { sgg: { '99999': { name: '시험구', sido: '서울특별시' } } }, loadAux: async p => (p === 'price/99999' ? data : null) } }; };
+    const flow = async (W, q, o, prev) => { const save = globalThis.JDJ_AVIEW; globalThis.JDJ_AVIEW = Object.assign({}, AV, { tradesFor: (k, a0) => AV.tradesFor(k, Object.assign({}, a0, { code: '99999' }), W.E) });
+      try { return await talk(q, [['area_trades', Object.assign({ kind: 'apt', deal: 'sale', region: '시험구', dong: '시험동', months: 6 }, o || {})]], prev, async c => { const r = await AT.run(c, W.E); W.last = r; return r; }); } finally { globalThis.JDJ_AVIEW = save; } };
+    const W22 = world([9, 10, 16, 45, 54.9, 55, 58, 59, 59.5, 59.99, 60, 64.99, 65, 70, 80, 84, 85, 90, 100, 150, 200, 301]);
+    const check = async (W, name, q, o, f, prev) => { W.last = null; const X = await flow(W, q, o, prev), exp = W.rows.filter(f), r = W.last, G = (r && r.tradeTables) || [], st = G.find(g => Array.isArray(g.months)), tb = G.find(g => g.sum), n = st ? +String(st.rows[0][1]).replace(/건[\s\S]*$/, '').replace(/,/g, '') : -1;
+      t(r && r.ok && n === exp.length && tb.sum.med === med(exp.map(z => z.amt)), `③ ${name}: ${exp.length}건·가운데값`, { n, med: tb && tb.sum.med, want: [exp.length, med(exp.map(z => z.amt))], outs: X.outs });
+      /* 근거 주소를 검색 화면이 읽는 그대로 */
+      if (tb && exp.length > TL.LATEST) { const u = new URLSearchParams(String(tb.href).split('?')[1]), am = TL.areaIn(u.get('a'), u.get('ae')), all = TL.rowsOf('apt', W.data), got = TL.filter(all, { dong: u.get('d'), from: u.get('from'), to: u.get('to'), amin: am ? am.amin : '', amax: am ? am.amax : '' });
+        t(TL.HREF_RE.test(tb.href) && got.length === exp.length, `③ ${name}: [최근 거래 더 보기] 화면도 ${exp.length}건`, [tb.href, got.length]); } };
+    const B = (lo, hi) => z => z.ar >= lo && z.ar < hi;
+    await check(W22, '59㎡대', '시험구 시험동 전용 59㎡대 아파트 최근 6개월', {}, B(55, 65));
+    await check(W22, '전체면적', '시험구 시험동 아파트 전체면적 최근 6개월', {}, () => true);
+    await check(W22, '전체로 다시', '전체로 다시', {}, () => true, ['시험구 시험동 전용 59㎡대 아파트 최근 6개월']);
+    await check(W22, '150㎡ 이상', '시험구 시험동 150㎡ 이상 아파트 최근 6개월', {}, z => z.ar >= 150);
+    await check(W22, '60㎡ 미만', '시험구 시험동 60㎡ 미만 아파트 최근 6개월', {}, z => z.ar < 60);
+    await check(W22, '60㎡ 초과', '시험구 시험동 60㎡ 초과 아파트 최근 6개월', {}, z => z.ar > 60);
+    await check(W22, '10㎡ 미만', '시험구 시험동 10㎡ 미만 아파트 최근 6개월', {}, z => z.ar < 10);
+    await check(W22, '59~84㎡', '시험구 시험동 59~84㎡ 아파트 최근 6개월', {}, z => z.ar >= 59 && z.ar <= 84);
+    await check(W22, '301㎡ 이상', '시험구 시험동 301㎡ 이상 아파트 최근 6개월', {}, z => z.ar >= 301);
+    await check(W22, '60㎡ 이하', '시험구 시험동 60㎡ 이하 아파트 최근 6개월', {}, z => z.ar <= 60);
+    await check(W22, '60㎡ 초과 85㎡ 이하', '시험구 시험동 60㎡ 초과 85㎡ 이하 아파트 최근 6개월', {}, z => z.ar > 60 && z.ar <= 85);
+    await check(W22, '85㎡ 이상 150㎡ 미만', '시험구 시험동 85㎡ 이상 150㎡ 미만 아파트 최근 6개월', {}, z => z.ar >= 85 && z.ar < 150);
+    await check(W22, 'AI 가 직접 넣은 미만', '시험구 시험동 60㎡ 미만 아파트 최근 6개월', { area_under: 60 }, z => z.ar < 60);
+    for (const [n, o] of [['area 84', { area: 84 }], ['area_min 55 만', { area_min: 55 }]]) { W22.last = null; const X = await flow(W22, '시험구 시험동 전용 59㎡대 아파트 최근 6개월', o); t(!W22.last && /area_mismatch/.test(X.outs[0]), `③ 59㎡대에 ${n} → 다른 면적 표를 내지 않고 다시 부르게`, X.outs); }
+    /* 실자료 2곳(수유동·월성동)과 같은 모양: 소수 둘째~넷째 자리 면적이 경계에 몰린 자료, 수십 건 */
+    for (const [nm, mod] of [['수유동 모양', [59.4, 59.98, 84.97, 114.84, 54.99, 64.9999, 65, 49.77, 59.76, 84.9]], ['월성동 모양', [59.9972, 84.9886, 59.91, 101.98, 55.0001, 54.9999, 72.5, 65.0001, 84.71, 134.99]]]) {
+      const W = world(Array.from({ length: 112 }, (_, i) => mod[i % 10])); await check(W, nm + ' 59㎡대', '시험구 시험동 전용 59㎡대 아파트 최근 6개월', {}, B(55, 65)); await check(W, nm + ' 전체', '시험구 시험동 아파트 최근 6개월', {}, () => true); await check(W, nm + ' 84.9㎡ 이하', '시험구 시험동 84.9㎡ 이하 아파트 최근 6개월', {}, z => z.ar <= 84.9); }
+  }
 
   /* ---------- ④ 통건물·상가 순위에서 공장·창고 빼기(가짜 상가·건물 자료) ---------- */
   { const g = [['20261110', '하기동', '', '창고시설', '', 99.4, 198, null, 6100, 0], ['20261105', '봉명동', '', '제2종근린생활시설', '', 300, 200, null, 90000, 0], ['20261001', '관평동', '', '공장', '', 500, 600, null, 2950000, 0], ['20261002', '구암동', '', '업무시설', '', 400, 220, null, 80000, 0]];
@@ -115,18 +141,6 @@ async function talk(q, calls, prev, runFn) {
   { const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'asst-tool-comm.js'), 'utf8');
     t(/const recent = P\.filter\(d => !\(C\.isInd && C\.isInd\(d\)\) && !\/\(공장\|창고\)\//.test(src), '④ 상가 시세(comm_price) 근거 사례에서 공장·창고 뺌'); }
 
-  /* ---------- ⑤ 화면 붙이기 직전 검사 ---------- */
-  { const req = AQ.reqOf(['부산 사하구 다대동 연립·다세대 매매 최근 1년, 단독은 빼줘.']);
-    const res = [{ tool: 'area_trades', args: { kind: 'house', region: '사하구' }, r: { ok: true, tradeTables: [{ cap: '단독' }] } }, { tool: 'area_trades', args: { kind: 'villa', region: '사하구' }, r: { ok: true, tradeTables: [{ cap: '빌라' }] } }];
-    const K = AQ.keep(res, req); t(K.results.length === 1 && K.results[0].args.kind === 'villa' && K.dropped[0].why === 'kind', '⑤ 뺀 종류 결과는 화면 재료에서 뺌', K); }
-  { const req = AQ.reqOf([AREA_Q[0]]);
-    const res = [{ tool: 'area_trades', args: { kind: 'apt', region: '강북구' }, r: { ok: true, tradeTables: [{ cap: '전체 면적' }] } }, { tool: 'area_trades', args: { kind: 'apt', region: '강북구', area_min: 55, area_max: 64.99 }, r: { ok: true, tradeTables: [{ cap: '59', area_band: { lo: 55, hi: 64.99 } }] } }];
-    const K = AQ.keep(res, req); t(K.results.length === 1 && K.results[0].r.tradeTables[0].cap === '59' && K.dropped[0].why === 'area', '⑤ 면적대 없는(모든 면적) 거래 표는 화면에서 뺌', K); }
-  { const req = AQ.reqOf(['천안시 서북구 공장 십억에 나왔는데 싼 거야?']);
-    const K = AQ.keep([{ tool: 'price_check', args: { kind: 'apt' }, r: { ok: true } }, { tool: 'area_trades', args: { kind: 'factory' }, r: { ok: true } }, { tool: 'comm_loan', args: { kind: 'factory' }, r: { ok: true } }], req);
-    t(K.results.length === 2 && K.dropped[0].tool === 'price_check', '⑤ 공장 질문에 아파트 자료는 화면에서 뺌', K); }
-  { const req = AQ.reqOf(['해운대구 아파트 시세']); const K = AQ.keep([{ tool: 'calc_card', args: {}, r: { ok: true } }, { tool: 'rule_info', args: {}, r: { ok: true } }], req);
-    t(K.results.length === 2, '⑤ 종류가 없는 도구(계산·규정)는 그대로', K); }
   { const h = require('fs').readFileSync(require('path').join(__dirname, '..', 'assistant', 'index.html'), 'utf8');
     t(/<script src="\.\.\/assets\/asst-req\.js\?v=\w+"><\/script>/.test(h), '내 비서 화면이 asst-req.js 를 불러옴'); }
   console.log(`v2-req-match: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
