@@ -148,9 +148,9 @@
     if (!(dep > 0)) { res.t = `${ZONES[z]}: 보증금 ${man(c[0])} 이하면 ${man(c[1])}까지 먼저 받아요`; res.s = basis + '. 보증금을 넣으면 내가 대상인지 바로 봐 드려요.'; }
     else if (dep > c[0]) { res.lv = 'y'; res.t = `내 보증금 ${man(dep)}은 최우선변제 대상(${man(c[0])} 이하)이 아니에요`; res.s = basis + '. 경매 때 먼저 떼어 주는 돈 없이 확정일자 순서로만 받아요.'; }
     else {
-      const use = String(o.use || ''), notHome = /근린생활|업무시설|판매시설|숙박시설|공장|창고/.test(use) && !/오피스텔/.test(use);
+      const use = String(o.use || ''), H = homeGate(use, o.conflict), notHome = H.ok === false;
       const why = [!Z.sure && (Z.note || '집이 있는 곳이 어느 지역 기준인지 확정하지 못했어요.'), (o.unk || o.unsure) && '등기부 일부를 읽지 못해 기준이 되는 담보 날짜·앞선 권리를 확정하지 못했어요.',
-        !use && '건물 용도(주택인지)를 확인하지 못했어요.', notHome && `건물 용도가 '${use}'예요. 주택이 아니면 실제로 집으로 쓰는지에 따라 보호 여부가 갈려요.`].filter(Boolean);
+        !use && !o.conflict && '건물 용도(주택인지)를 확인하지 못했어요.', notHome && `건물 용도가 '${use}'예요. 주택이 아니면 실제로 집으로 쓰는지에 따라 보호 여부가 갈려요.`, (use || o.conflict) && H.ok == null && H.why + '.'].filter(Boolean);
       if (why.length) { res.t = '최우선변제 대상인지 아직 확정할 수 없어요'; res.s = why.join(' ') + ' 그래서 먼저 받는 돈을 아래 계산에 넣지 않았어요. 원본·건축물대장으로 확인한 뒤 판단해 주세요.'; return res; }
       res.lv = 'g'; res.get = Math.min(dep, c[1], half || c[1]); res.t = `최우선변제 대상이에요 — 경매 때 최대 ${man(res.get)}을 다른 빚보다 먼저 받아요`;
       res.s = basis + `. 단, 경매로 팔린 금액의 절반까지만이고(여러 세입자면 나눠요), 경매 등기 전에 이사·전입신고를 마쳐야 해요.${half && c[1] > half ? ` 예상 경매가의 절반(${man(half)})이 한도라 그만큼만 계산했어요.` : ''}`; }
@@ -171,6 +171,37 @@
     if (/오피스텔/.test(s)) return 'offi';
     if (/다세대|연립/.test(s)) return 'villa';
     return '';
+  }
+  /* ---------- 대상 일치·전제 조건(모든 판정 공통 관문) ----------
+     한 지번에 아파트·오피스텔·상가 등 여러 건물이 있을 수 있어요. 지번·면적만으로 고르면 옆 건물 시세(예: 4억 집에 9.8억)나 다른 건물 용도가 붙어요.
+     그래서 등기부 표제부의 건물 이름·종류와 시세 자료·건축물대장의 이름·용도가 맞을 때만 써요. 후보가 둘 이상이거나 이름이 안 맞으면 자동으로 채우지 않아요. */
+  const useCls = s => { s = String(s || ''); if (/오피스텔/.test(s)) return 'offi'; if (/아파트/.test(s)) return 'apt'; if (/다세대|연립/.test(s)) return 'villa'; if (/단독|다가구|다중주택/.test(s)) return 'house'; if (NONHOME_RE.test(s)) return 'non'; return ''; };
+  const nmN = s => String(s || '').replace(/\s+/g, '').replace(/[()（）·.,\-]/g, '').toLowerCase();
+  const nmCore = s => nmN(s).replace(/(아파트|오피스텔|빌라|맨션|주택)$/, '');
+  /** names(같은 동·지번 건물 이름들)에서 등기부 이름 want 와 같은 건물 하나 → { name } | { why:'multi'|'name'|'none', names } */
+  function pickName(names, want) {
+    const N = names.filter((v, i, a) => a.indexOf(v) === i);
+    if (!N.length) return { why: 'none', names: N };
+    if (!nmN(want)) return N.length === 1 ? { name: N[0], loose: true } : { why: 'multi', names: N };
+    const ex = N.filter(n => nmN(n) === nmN(want));
+    if (ex.length === 1) return { name: ex[0] };
+    const w = nmCore(want), lo = N.filter(n => { const a = nmCore(n); return a && w && (a === w || (a.length >= 2 && w.length >= 2 && (a.indexOf(w) >= 0 || w.indexOf(a) >= 0))); });
+    return lo.length === 1 ? { name: lo[0] } : lo.length ? { why: 'multi', names: N } : { why: 'name', names: N };
+  }
+  /* 주택 관문: 주택(아파트·연립·다세대·단독·다가구)은 진행, 주택이 아닌 건물(공장·창고·근린생활시설·업무시설 등)은 '대상 아님',
+     주거용인지 서류로 알 수 없는 오피스텔·용도 모름·등기부와 건축물대장 용도가 서로 다름은 '확인 필요'(녹색 금지) */
+  const HOME_RE = /(아파트|연립주택|다세대주택|단독주택|다가구주택|다중주택|도시형생활주택)/;
+  const NONHOME_RE = /(근린생활|업무시설|공장|창고|판매시설|숙박시설|위락시설|교육연구|의료시설|운동시설|종교시설|문화및집회|자동차관련|위험물|동[·및]?식물|공공용|방송통신|발전시설|묘지|관광휴게|교정|군사|자원순환|분뇨|노유자|수련시설|장례)/;
+  const HOME_T = '대상 주택 유형: 주택(아파트·연립·다세대·단독·다가구) 또는 주거용 오피스텔';
+  function homeGate(use, conflict) {
+    const u = String(use || '').replace(/\s+/g, '');
+    if (conflict) return { ok: null, why: '등기부 표제부와 건축물대장의 건물 용도가 서로 달라요 — 건축물대장을 떼어 이 호수의 용도를 확인해 주세요' };
+    if (!u) return { ok: null, why: '건물 용도(주택인지)를 확인하지 못했어요 — 건축물대장으로 확인해 주세요' };
+    if (/오피스텔/.test(u)) return { ok: null, why: `건물 용도: ${use} — 주거용으로 쓰고 전입신고가 되는 오피스텔만 대상이에요. 실제 주거용인지 확인해 주세요` };
+    const h = HOME_RE.test(u), n = NONHOME_RE.test(u);
+    if (h && !n) return { ok: true, why: `건물 용도: ${use}` };
+    if (n && !h) return { ok: false, why: `건물 용도: ${use} — 주택이 아니에요` };
+    return { ok: null, why: `건물 용도: ${use} — 주택인지 서류만으로 알 수 없어요. 건축물대장으로 확인해 주세요` };
   }
   const ymdAdd = (d, months) => { const y = +d.slice(0, 4), m = +d.slice(4, 6) - 1 - months, dt = new Date(Date.UTC(y, m, +d.slice(6, 8) + 1)); return dt.toISOString().slice(0, 10).replace(/-/g, ''); };
   /** 개별 거래 [{d:'YYYYMMDD', a 전용㎡, p 만원}] → 공용 시세 시트(price-sheet.js bandRep)와 같은 기간 규칙:
@@ -195,21 +226,30 @@
   const sameArea = (a, area) => area > 0 && a > 0 && Math.abs(a - area) <= Math.max(3, area * 0.1);
   /** E = { get(경로) → Promise<json|null>, ps() → Promise<JDJ_PRICE|null>, DATA } · t = title(...) → { code, kind, bld:{use, by}, price:{…}|null, why } */
   async function lookup(t, E) {
-    const p = addrParts(t && t.addr), out = { p, code: '', kind: '', bld: null, price: null, why: '' };
+    const p = addrParts(t && t.addr), out = { p, code: '', kind: '', bld: null, price: null, why: '', names: [] };
     if (!p.sido || !p.dong) { out.why = 'addr'; return out; }
     const IX = await E.get('index.json').catch(() => null); out.code = codeOf(IX, p); out.dataTo = IX && IX.dataTo || '';
     if (!out.code) { out.why = 'code'; return out; }
-    const jb = String(p.jibun || ''), area = +(t && t.area) || 0;
+    const jb = String(p.jibun || ''), area = +(t && t.area) || 0, regUse = String((t && t.use) || ''), regCls = useCls(regUse);
     const st = await E.get(`struct/${out.code}.json`).catch(() => null);
     if (st && st.u && jb) {
-      const keys = Object.keys(st.u).filter(k => k.indexOf(`${p.dong}|${jb}|`) === 0);
-      const ents = [].concat.apply([], keys.map(k => st.u[k] || [])).filter(x => x && x.purp);
-      if (ents.length) { const e = area > 0 ? near(ents, area, x => +x.a || 0) : ents[0]; out.bld = { use: e.purp, by: '건축물대장', at: e.at || st.at || '', src: st.src && st.src.hub ? st.src.hub : null }; }
+      const keys = Object.keys(st.u).filter(k => k.indexOf(`${p.dong}|${jb}|`) === 0), nameOf = k => k.split('|').slice(2).join('|');
+      const pk = pickName(keys.map(nameOf), p.name);
+      if (pk.name) {
+        const ents = [].concat.apply([], keys.filter(k => nameOf(k) === pk.name).map(k => st.u[k] || [])).filter(x => x && x.purp);
+        /* 등기부 표제부 종류(아파트·오피스텔·다세대 등)와 같은 종류 줄만 — 다르면 '서로 다름'(확인 필요), 등기부 종류를 모르는데 종류가 섞여 있으면 고르지 않아요 */
+        const same = regCls ? ents.filter(x => useCls(x.purp) === regCls) : ents, cls = same.map(x => useCls(x.purp)).filter((v, i, a) => a.indexOf(v) === i);
+        if (ents.length && regCls && !same.length) out.bld = { use: '', conflict: true, reg: regUse, seen: ents.map(x => x.purp).filter((v, i, a) => a.indexOf(v) === i).join('·'), by: '건축물대장', at: st.at || '' };
+        else if (same.length && cls.length === 1) { const e = area > 0 ? near(same, area, x => +x.a || 0) : same[0]; out.bld = { use: e.purp, by: '건축물대장', name: pk.name, at: e.at || st.at || '', src: st.src && st.src.hub ? st.src.hub : null }; }
+        else if (same.length) out.bldWhy = 'multi';
+      } else if (pk.why !== 'none') { out.bldWhy = pk.why; out.names = pk.names; }
     }
-    if (!out.bld && t && t.use) out.bld = { use: t.use, by: '등기부 표제부' };
-    out.kind = kindOf(t, out.bld && out.bld.use);
+    if (!out.bld && regUse) out.bld = { use: regUse, by: '등기부 표제부' };
+    out.kind = kindOf({ use: regUse }, '') || (out.bld && !out.bld.conflict ? kindOf(null, out.bld.use) : '');
     const tries = out.kind ? [out.kind] : ['apt', 'offi', 'villa'];
     if (!(area > 0)) { out.why = 'area'; return out; }   // 전용면적을 못 읽으면 어느 평형 시세인지 맞출 수 없어 자동 추정 안 함
+    const found = [], whys = [];
+    const nameGate = names => { const pk = pickName(names, p.name); if (!pk.name && pk.why !== 'none') { whys.push(pk.why); out.names = pk.names; } return pk.name || ''; };
     for (const k of tries) {
       if (!jb) break;
       let r = null;
@@ -218,8 +258,9 @@
         let units = null;
         if (PS && PS.loadSgg) { const g = await PS.loadSgg(out.code).catch(() => null); units = g && g.units; }
         if (!units) { const j = await E.get(`price/${out.code}.json`).catch(() => null); units = j && j.units; }
-        const us = (units || []).filter(u => u[1] === p.dong && String(u[8] == null ? '' : u[8]) === jb && sameArea(+u[4] || 0, area));   // 같은 면적대 평형만(20㎡ 집에 84㎡ 시세 금지)
-        if (!us.length && (units || []).some(u => u[1] === p.dong && String(u[8] == null ? '' : u[8]) === jb)) out.why = 'area';
+        const atJb = (units || []).filter(u => u[1] === p.dong && String(u[8] == null ? '' : u[8]) === jb), nm = nameGate(atJb.map(u => String(u[2] || '')));
+        const us = nm ? atJb.filter(u => String(u[2] || '') === nm && sameArea(+u[4] || 0, area)) : [];   // 같은 건물 + 같은 면적대 평형만(20㎡ 집에 84㎡ 시세 금지)
+        if (nm && !us.length) whys.push('area');
         if (us.length) {
           const u = near(us, area, x => +x[4] || 0);
           let rep = PS && PS.bandRep ? PS.bandRep(u, units) : null;
@@ -228,24 +269,28 @@
           if (rep) r = Object.assign(rep, { name: u[2], band: u[3], kind: 'apt', bandArea: +u[4] });
         }
       } else if (k === 'offi') {
-        const j = await E.get(`offi/${out.code}.json`).catch(() => null), us = ((j && j.units) || []).filter(u => u.d === p.dong && String(u.j) === jb);
+        const j = await E.get(`offi/${out.code}.json`).catch(() => null), atJb = ((j && j.units) || []).filter(u => u.d === p.dong && String(u.j) === jb), nm = nameGate(atJb.map(u => String(u.n || '')));
+        const us = nm ? atJb.filter(u => String(u.n || '') === nm) : [];
         if (us.length) {
           const to = String(((j.units || []).reduce((m, x) => { const d = x.t && x.t[0] ? String(x.t[0][0]) : ''; return d > m ? d : m; }, '')));
           const rows = [].concat.apply([], us.map(u => (u.t || []).filter(x => !x[4]).map(x => ({ d: String(x[0]), a: +x[1], p: +x[3] }))));
-          const rep = to ? repOf(rows, to, area) : null; if (rep) r = Object.assign(rep, { name: us[0].n, kind: 'offi' });
+          const rep = to ? repOf(rows, to, area) : null; if (rep) r = Object.assign(rep, { name: nm, kind: 'offi' }); else whys.push('area');
         }
       } else if (k === 'villa') {
-        const j = await E.get(`villa/${out.code}.json`).catch(() => null), bs = ((j && j.b) || []).filter(b => b.d === p.dong && String(b.j) === jb);
+        const j = await E.get(`villa/${out.code}.json`).catch(() => null), atJb = ((j && j.b) || []).filter(b => b.d === p.dong && String(b.j) === jb), nm = nameGate(atJb.map(b => String(b.n || '')));
+        const bs = nm ? atJb.filter(b => String(b.n || '') === nm) : [];
         if (bs.length) {
           const to = String(((j.b || []).reduce((m, x) => { const d = String(x.dt || ''); return d > m ? d : m; }, '')));
           const rows = [].concat.apply([], bs.map(b => (b.tr || []).filter(x => !x[5]).map(x => ({ d: String(x[0]), a: +x[2], p: +x[1] }))));
-          const rep = to ? repOf(rows, to, area) : null; if (rep) r = Object.assign(rep, { name: bs[0].n, kind: 'villa' });
+          const rep = to ? repOf(rows, to, area) : null; if (rep) r = Object.assign(rep, { name: nm, kind: 'villa' }); else whys.push('area');
         }
       }
-      if (r) { out.price = r; if (!out.kind) out.kind = k; break; }
+      if (r) { found.push({ k, r }); if (out.kind) break; }
     }
-    if (!out.price) out.why = out.why || 'price';
-    else if (out.why === 'area') out.why = '';
+    /* 건물 종류를 모르는데 같은 이름으로 아파트·오피스텔 등 두 종류 이상 시세가 나오면 어느 쪽인지 알 수 없어 보류 */
+    if (found.length === 1) { out.price = found[0].r; if (!out.kind) out.kind = found[0].k; }
+    else if (found.length > 1) whys.unshift('multi');
+    if (!out.price) out.why = ['multi', 'name', 'area'].find(w => whys.indexOf(w) >= 0) || 'price';
     return out;
   }
 
@@ -307,7 +352,8 @@
   /** o = { price, ratio, dep, senior, sdep(먼저 들어온 다른 세입자 보증금), sdepKnown(false = 다가구 등인데 모름), prio(최우선변제로 먼저 받는 돈 — 확정일 때만), unk(등기부 일부 미확인) } */
   function money(o) {
     const price = +o.price || 0, dep = +o.dep || 0; if (!(price > 0)) return null;
-    const ratio = Math.min(1, Math.max(0.3, +o.ratio || 0.7)), sale = Math.round(price * ratio), senior = +o.senior || 0, sdep = +o.sdep || 0, prio = Math.min(+o.prio || 0, dep);
+    const ratio = +o.ratio || 0.7; if (!(ratio >= 0.3 && ratio <= 1)) return null;   // 낙찰가율 30~100% 밖은 계산하지 않아요(조용히 바꾸지 않음)
+    const sale = Math.round(price * ratio), senior = +o.senior || 0, sdep = +o.sdep || 0, prio = Math.min(+o.prio || 0, dep);
     const ahead = senior + sdep, left = Math.max(0, sale - prio - ahead), back = dep > 0 ? Math.min(dep, prio + left) : 0, short = dep > 0 ? dep - back : 0;
     const noSdep = o.sdepKnown === false && !(sdep > 0);
     const lo = Math.max(0.3, ratio - 0.1), saleLo = Math.round(price * lo), backLo = dep > 0 ? Math.min(dep, prio + Math.max(0, saleLo - prio - ahead)) : 0;
@@ -327,7 +373,7 @@
   /* ---------- ⑥ 보증보험 가상 심사 ---------- */
   const GSRC = {
     hug: [{ n: '주택도시보증공사 전세반환보증 상품개요', u: 'https://www.khug.or.kr/hug/web/ig/dr/igdr000001.jsp', at: '2026-11-25' }, { n: '서울주거포털 전세보증금반환보증 안내', u: 'https://housing.seoul.go.kr/site/main/content/sh01_060400', at: '2026-12-28' }],
-    hf: [{ n: '한국주택금융공사 전세지킴보증(공식 안내에서 최종 확인)', u: 'https://www.hf.go.kr/', at: '' }],
+    hf: [{ n: '한국주택금융공사 전세지킴보증 안내(공식 사이트 — 검색 색인으로 확인, 원문 최종 확인 필요)', u: 'https://corp.hf.go.kr/ko/sub02/sub02_05_01.do', at: '' }],
     sgi: [{ n: 'SGI서울보증 전세금보장신용보험(공식 안내에서 최종 확인)', u: 'https://www.sgic.co.kr/', at: '' }]
   };
   /** c = 등기부·화면에서 알 수 있는 것 { dep, price, senior(채권최고액 합계|null=모름), sdep(먼저 들어온 다른 세입자 보증금|null=모름), metro, jeonse(살아 있는 전세권), bad(권리침해 목록|null=확인 못 함), trust, corp, use, joint, kind } */
@@ -340,35 +386,45 @@
     const right = c.bad == null ? C(null, '갑구에 경매신청·압류·가압류·가처분·가등기 같은 권리침해가 없음', '등기부 일부를 읽지 못했어요') : C(!c.bad.length, '갑구에 경매신청·압류·가압류·가처분·가등기 같은 권리침해가 없음', c.bad.length ? `있어요: ${c.bad.join('·')}` : '');
     const js = c.jeonse == null ? C(null, '전세권이 설정돼 있지 않음(있으면 말소하거나 보증기관으로 옮겨야 해요)') : C(!c.jeonse, '전세권이 설정돼 있지 않음(있으면 말소하거나 보증기관으로 옮겨야 해요)');
     const tr = C(c.trust == null ? null : !c.trust && !c.corp, '임대인이 신탁회사·법인이 아님(신탁·법인 임대인은 기관마다 따로 심사)', c.trust ? '신탁 등기가 있어요' : c.corp ? '집주인이 법인이에요' : '');
-    const use = C(c.use ? !/근린생활|업무시설(?!.*오피스텔)/.test(c.use) || /오피스텔/.test(c.use) : null, '주택(아파트·빌라·단독·주거용 오피스텔)이고 근린생활시설이 아님', c.use ? `건물 용도: ${c.use}` : '건물 용도를 확인하지 못했어요');
+    const H = homeGate(c.use, c.useConflict), use = C(H.ok, HOME_T, H.why);   // 맨 앞 관문 — 주택이 아니면 다른 조건을 다 넘어도 '대상 아님'
     const jt = C(c.joint ? null : true, '공동담보(다른 집과 묶인 근저당)가 아님', c.joint ? '등기부에 공동담보 표시가 있어요 — 살아 있는 근저당에 붙은 것인지 공동담보목록으로 확인해요' : '');
     const debt = (r, t) => C(dep > 0 && price > 0 && sen != null ? dep + sen <= price * r : null, t, price > 0 ? `추정 시세 ${man(price)} 기준${sen == null ? ` · ${senWhy}` : ` · 선순위 채권 ${man(sen)}${+c.sdep > 0 ? `(다른 세입자 보증금 ${man(c.sdep)} 포함)` : ''}`}` : '시세를 찾지 못했어요');
     /* HF·SGI 는 기준을 공식 원문으로 아직 대조하지 못해(2차 자료) 조건을 다 넘어도 녹색(통과)으로 두지 않아요 — '통과(공식 확인 필요)' */
-    const one = (k, n, cs, rest) => { const no = cs.filter(x => x.ok === false), q = cs.filter(x => x.ok == null), sec = !(GSRC[k] || []).some(x => x.at); return { k, n, cs, rest, lv: no.length ? 'r' : q.length || sec ? 'n' : 'g', r: no.length ? '가입 어려움' : q.length ? '확인 필요' : sec ? '통과(공식 확인 필요)' : '등기부 조건은 통과', src: GSRC[k] }; };
+    const one = (k, n, cs, rest) => { cs = [use].concat(cs); const no = cs.filter(x => x.ok === false), q = cs.filter(x => x.ok == null), sec = !(GSRC[k] || []).some(x => x.at); return { k, n, cs, rest, gate: H.ok, lv: no.length ? 'r' : q.length || sec ? 'n' : 'g', r: H.ok === false ? '대상 아님' : no.length ? '가입 어려움' : q.length ? '확인 필요' : sec ? '통과(공식 확인 필요)' : '등기부 조건은 통과', src: GSRC[k] }; };
+    /* HF 공식 안내(검색 색인으로 확인 — 원문 최종 확인 필요): 주택가액 = 시세 × 90%. 단독·다가구가 아니면 선순위 채권 ≤ 주택가액의 60%,
+       단독·다가구는 선순위 채권 총액(먼저 들어온 세입자 보증금 포함) ≤ 주택가액의 80% 이면서 선순위 근저당 ≤ 주택가액의 60% */
+    const hv = price > 0 ? Math.round(price * 0.9) : 0, multi = /단독주택|다가구주택|다중주택/.test(String(c.use || '')), hvT = hv ? `주택가액 ${man(hv)}(추정 시세 × 90%) 기준` : '시세를 찾지 못했어요';
+    const hfSen = multi ? [C(hv && sen != null ? sen <= hv * 0.8 : null, '단독·다가구: 선순위 채권 총액(근저당 + 먼저 들어온 세입자 보증금) ≤ 주택가액(시세 × 90%)의 80%', sen == null ? senWhy : `${hvT} · 선순위 총액 ${man(sen)}`),
+      C(hv && senior != null ? senior <= hv * 0.6 : null, '단독·다가구: 선순위 근저당 ≤ 주택가액(시세 × 90%)의 60%', senior == null ? senWhy : `${hvT} · 근저당 ${man(senior)}`)]
+      : [C(hv && sen != null ? sen <= hv * 0.6 : null, '선순위 채권 ≤ 주택가액(시세 × 90%)의 60%', sen == null ? senWhy : `${hvT} · 선순위 채권 ${man(sen)}`)];
     const COMMON = ['공인중개사를 통한 계약·계약기간 1년 이상', '전입신고·확정일자·실제 거주', '전세계약 기간의 절반이 지나기 전에 신청', '위반건축물이 아님(건축물대장 — 아파트 제외)', '임대인이 보증 금지 대상이 아님(보증기관 조회)'];
     return [
-      one('hug', 'HUG 전세보증금반환보증', [C(dep > 0 && cap ? dep <= cap : null, capT), debt(0.9, '보증금 + 선순위 채권(근저당 채권최고액 + 먼저 들어온 세입자 보증금) ≤ 주택가격의 90%'), C(price > 0 && sen != null ? sen <= price * 0.6 : null, '선순위 채권 ≤ 주택가격의 60%', sen == null ? senWhy : ''), right, js, use, tr, jt].concat(c.daeji === false ? [C(false, '건물과 땅(대지권)이 모두 임대인 것')] : []),
+      one('hug', 'HUG 전세보증금반환보증', [C(dep > 0 && cap ? dep <= cap : null, capT), debt(0.9, '보증금 + 선순위 채권(근저당 채권최고액 + 먼저 들어온 세입자 보증금) ≤ 주택가격의 90%'), C(price > 0 && sen != null ? sen <= price * 0.6 : null, '선순위 채권 ≤ 주택가격의 60%', sen == null ? senWhy : ''), right, js, tr, jt].concat(c.daeji === false ? [C(false, '건물과 땅(대지권)이 모두 임대인 것')] : []),
         COMMON.concat(['HUG는 주택가격을 KB·부동산원 시세(없으면 공시가격 × 140%)로 봐요 — 여기서는 집예보 실거래 시세로 대신 계산했어요'])),
-      one('hf', 'HF 전세지킴보증', [C(dep > 0 && cap ? dep <= cap : null, capT), debt(0.9, '보증금 + 선순위 채권(근저당 채권최고액 + 먼저 들어온 세입자 보증금) ≤ 주택가격의 90%'), right, js, use, tr],
-        COMMON.concat(['HF 전세자금보증으로 전세대출을 받았거나 함께 신청하는 경우에 들 수 있어요', '기준은 2차 자료(금융사 비교 안내, 2026-12-12 확인)로 정리했어요 — HF 공식 안내에서 꼭 확인'])),
-      one('sgi', 'SGI 전세금보장신용보험', [C(dep > 0 ? (c.kind === 'apt' ? true : dep <= 100000) : null, c.kind === 'apt' ? '아파트는 보증금 한도 없음' : '아파트가 아니면 보증금 10억 원 이하'), debt(1, '보증금 + 선순위 채권(근저당 채권최고액 + 먼저 들어온 세입자 보증금) ≤ 주택가격'), right, js, use, tr],
+      one('hf', 'HF 전세지킴보증', [C(dep > 0 && cap ? dep <= cap : null, capT), debt(0.9, '보증금 + 선순위 채권(근저당 채권최고액 + 먼저 들어온 세입자 보증금) ≤ 주택가격의 90%')].concat(hfSen, [right, js, tr]),
+        COMMON.concat(['HF 전세자금보증으로 전세대출을 받았거나 함께 신청하는 경우에 들 수 있어요', '선순위 채권 산식(주택가액 = 시세 × 90%, 60%·단독·다가구 80%)은 HF 공식 사이트 안내를 검색 색인으로 확인했어요(2026-12-28) — 원문은 아직 직접 열어 보지 못해 공식 안내에서 꼭 확인', 'HF는 주택가격을 공사가 정한 방법으로 따로 산정해요 — 여기서는 집예보 실거래 시세로 대신 계산했어요'])),
+      one('sgi', 'SGI 전세금보장신용보험', [C(dep > 0 ? (c.kind === 'apt' ? true : dep <= 100000) : null, c.kind === 'apt' ? '아파트는 보증금 한도 없음' : '아파트가 아니면 보증금 10억 원 이하'), debt(1, '보증금 + 선순위 채권(근저당 채권최고액 + 먼저 들어온 세입자 보증금) ≤ 주택가격'), right, js, tr],
         COMMON.concat(['기준은 2차 자료(금융사 비교 안내, 2026-12-12 확인)로 정리했어요 — SGI 공식 안내에서 꼭 확인']))
     ];
   }
   /* ---------- ⑦ 전세대출 가상 심사(공적 상품) ---------- */
-  const LSRC = [{ n: '주택도시기금 기금e든든 — 버팀목 전세자금(최신 기준 확인)', u: 'https://nhuf.molit.go.kr/', at: '' }, { n: '경기도 주거복지포털 청년 버팀목 안내(순자산 3.37억 원·전용 85㎡·보증금 3억 원)', u: 'https://housing.gg.go.kr/html/24204.do', at: '2026-12-28' }];
+  const LSRC = [{ n: '주택도시기금 기금e든든 — 버팀목 전세자금(2026 순자산 3.45억 원·보증금 70%·비도시 읍·면 100㎡ — 공식 사이트 검색 색인으로 확인, 원문 최종 확인 필요)', u: 'https://nhuf.molit.go.kr/FP/FP05/FP0502/FP05020101.jsp', at: '' }, { n: '경기도 주거복지포털 청년 버팀목 안내(전용 85㎡·보증금 3억 원)', u: 'https://housing.gg.go.kr/html/24204.do', at: '2026-12-28' }];
   function loans(c, hug) {
     const C = (ok, t, why) => ({ ok, t, why: why || '' }), dep = +c.dep || 0, area = +c.area || 0;
     const cap = c.metro == null ? null : c.metro ? 30000 : 20000;
-    const mv = C(c.use ? !/근린생활|업무시설/.test(c.use) || /오피스텔/.test(c.use) : null, '전입신고가 되는 주택(주거용 오피스텔 포함)', c.use ? `건물 용도: ${c.use}` : '건물 용도를 확인하지 못했어요');
-    const ar = C(area > 0 ? area <= 85 : null, '전용면적 85㎡(25.7평) 이하(수도권 밖 읍·면은 100㎡)', area > 0 ? `등기부 전용 ${area}㎡(${py(area)}평)` : '전용면적을 읽지 못했어요');
+    const H = homeGate(c.use, c.useConflict), mv = C(H.ok, HOME_T + ' — 전입신고가 되는 집', H.why);   // 맨 앞 관문
+    /* 전용 85㎡ 이하 — 수도권 밖 '도시지역이 아닌 읍·면'은 100㎡까지. 읍·면인지·도시지역인지 모르면 85~100㎡는 확인 필요 */
+    const aT = area > 0 ? `등기부 전용 ${area}㎡(${py(area)}평)` : '전용면적을 읽지 못했어요';
+    const ar = !(area > 0) ? C(null, '전용면적 85㎡(25.7평) 이하(수도권 밖 도시지역이 아닌 읍·면은 100㎡)', aT) : area <= 85 ? C(true, '전용면적 85㎡(25.7평) 이하', aT)
+      : area > 100 || c.metro === true || (c.metro === false && c.eup === false) ? C(false, '전용면적 85㎡(25.7평) 이하(수도권 밖 도시지역이 아닌 읍·면은 100㎡)', aT + (area <= 100 ? (c.metro ? ' · 수도권은 85㎡까지' : ' · 읍·면이 아닌 동 지역은 85㎡까지') : ''))
+      : C(null, '전용면적 85㎡(25.7평) 이하(수도권 밖 도시지역이 아닌 읍·면은 100㎡)', aT + (c.eup ? ' · 수도권 밖 읍·면이에요. 도시지역(토지이용계획)이 아니면 100㎡까지 돼요 — 토지이음에서 용도지역을 확인해 주세요' : ' · 수도권 밖 읍·면이고 도시지역이 아니면 100㎡까지 돼요 — 주소와 용도지역을 확인해 주세요'));
     const right = C(c.bad == null ? null : !c.bad.length && !c.trust, '압류·가압류·경매·신탁 등 권리 문제가 없음(은행 심사에서 막혀요)', c.bad && c.bad.length ? `있어요: ${c.bad.join('·')}` : c.trust ? '신탁 등기가 있어요' : '');
-    const one = (n, cs, rest, note) => { const no = cs.filter(x => x.ok === false), q = cs.filter(x => x.ok == null); return { n, cs, rest, note, lv: no.length ? 'r' : q.length ? 'n' : 'g', r: no.length ? '어려움' : q.length ? '확인 필요' : '집 조건은 통과' }; };
+    const one = (n, cs, rest, note) => { const no = cs.filter(x => x.ok === false), q = cs.filter(x => x.ok == null); return { n, cs, rest, note, gate: H.ok, lv: no.length ? 'r' : q.length ? 'n' : 'g', r: H.ok === false ? '대상 아님' : no.length ? '어려움' : q.length ? '확인 필요' : '집 조건은 통과' }; };
     return [
-      one('버팀목 전세자금대출(일반)', [C(dep > 0 && cap ? dep <= cap : null, cap ? `보증금 ${man(cap)} 이하(${c.metro ? '수도권' : '수도권 밖'} · 신혼·신생아 가구는 더 높아요)` : '보증금 한도(수도권 3억·그 밖 2억 원)'), ar, mv, right],
-        ['무주택 세대주(세대원 모두 무주택)', '부부 합산 연소득 5천만 원 이하(신혼 7,500만·신생아 1억 3천만 원 등 가구별 다름)', '부부 합산 순자산 3억 3,700만 원 이하', '개인 신용·기존 대출', '대출 한도: 보증금의 80% 이내(가구 유형별 상한)'],
-        '기준은 해마다 바뀌어요. 최종 심사는 기금e든든·취급 은행에서 해요.'),
-      one('안심전세대출(HUG 보증)', [C(hug ? (hug.lv === 'r' ? false : hug.lv === 'g' ? true : null) : null, 'HUG 전세보증금반환보증 조건을 통과(함께 가입하는 상품)', hug ? `위 HUG 가상 심사: ${hug.r}` : ''), mv, right],
+      one('버팀목 전세자금대출(일반)', [mv, C(dep > 0 && cap ? dep <= cap : null, cap ? `보증금 ${man(cap)} 이하(${c.metro ? '수도권' : '수도권 밖'} · 신혼·신생아 가구는 더 높아요)` : '보증금 한도(수도권 3억·그 밖 2억 원)'), ar, right],
+        ['무주택 세대주(세대원 모두 무주택)', '부부 합산 연소득 5천만 원 이하(신혼 7,500만·신생아 1억 3천만 원 등 가구별 다름)', '부부 합산 순자산 3억 4,500만 원 이하(2026년 기준)', '개인 신용·기존 대출', '대출 한도: 보증금의 70% 이내(일반 가구 — 신혼·청년 등 가구 유형별 비율·상한이 달라요)'],
+        '순자산·대출 비율·읍·면 100㎡ 기준은 주택도시기금 공식 사이트 안내를 검색 색인으로 확인했어요(2026-12-28 — 원문 최종 확인 필요). 기준은 해마다 바뀌고 최종 심사는 기금e든든·취급 은행에서 해요.'),
+      one('안심전세대출(HUG 보증)', [mv, C(hug ? (hug.lv === 'r' ? false : hug.lv === 'g' ? true : null) : null, 'HUG 전세보증금반환보증 조건을 통과(함께 가입하는 상품)', hug ? `위 HUG 가상 심사: ${hug.r}` : ''), right],
         ['무주택 세대주', '소득·신용 기준(HUG·취급 은행 심사)', 'HUG 반환보증과 같이 가입'], 'HUG·취급 은행 공식 안내에서 최신 조건을 확인해요.')
     ];
   }
@@ -491,35 +547,45 @@
     const eulUnk = !!(it('lien') && it('lien').lv === 'n'), gapUnk = !!(it('seize') && it('seize').lv === 'n');
     const auto = L.price ? L.price.med : 0, price = +st.price > 0 ? +st.price : auto;
     const kind = L.kind || kindOf(t, L.bld && L.bld.use);
-    const ratio = +st.ratio > 0 ? +st.ratio / 100 : RATIO[kind] || 0.7;
-    const zone = zoneOf(p), at = baseDate(reg), sale = price > 0 ? Math.round(price * ratio) : 0;
-    const use = L.bld ? L.bld.use : (t.use || '');   // 건축물대장 → 없으면 등기부 표제부 글자
+    /* 낙찰가율은 30~100%만 — 밖이면 경고하고 계산 보류(화면 표기와 계산 값이 늘 같게) */
+    const rIn = +st.ratio || 0, ratioBad = rIn > 0 && !(rIn >= 30 && rIn <= 100), ratioUser = rIn > 0 && !ratioBad;
+    const ratio = ratioUser ? rIn / 100 : RATIO[kind] || 0.7;
+    const zone = zoneOf(p), at = baseDate(reg), sale = price > 0 && !ratioBad ? Math.round(price * ratio) : 0;
+    const useConflict = !!(L.bld && L.bld.conflict), use = L.bld ? (useConflict ? '' : L.bld.use) : (t.use || '');   // 건축물대장(같은 건물) → 없으면 등기부 표제부 글자 · 서로 다르면 모름
+    const home = homeGate(use, useConflict);
     /* 먼저 들어온 다른 세입자 보증금: 호수별로 나뉜 집(집합건물)이면 같은 집에 다른 세입자가 없어 0, 그 밖(다가구·단독 등)은 사용자가 칸에 넣어야(0 포함) 알 수 있어요 */
     const sdepKnown = t.kind === '집합건물' || !!st.sdepSet || +st.sdep > 0, sdep = +st.sdep || 0;
-    const SP = smallPrio({ zone, dep: st.dep, sale, at, unk: eulUnk, unsure: !!sum.unsure, use });
-    const M = money({ price, ratio, dep: st.dep, senior: sum.senior, sdep, sdepKnown, prio: SP.lv === 'g' ? SP.get || 0 : 0, unk: eulUnk || !!sum.unsure });   // 최우선변제는 확정(g)일 때만 계산에 넣음
+    const SP = smallPrio({ zone, dep: st.dep, sale, at, unk: eulUnk, unsure: !!sum.unsure, use, conflict: useConflict });
+    const M = ratioBad ? null : money({ price, ratio, dep: st.dep, senior: sum.senior, sdep, sdepKnown, prio: SP.lv === 'g' ? SP.get || 0 : 0, unk: eulUnk || !!sum.unsure });   // 최우선변제는 확정(g)일 때만 계산에 넣음
     const A = areas(rep, sum, { reg, price, left: M ? M.left : null, short: M && M.lv !== 'n' ? M.short : 0 });
     const V = verdict(A, sum);
     const F = sum.flags || {}, bad = gapUnk ? null : [F.auction && '경매개시결정', F.seize && '압류·가압류·가처분', F.prov && '가등기'].filter(Boolean);   // flags.seize = 압류·가압류·가처분(guard-core 분류)
     const sd = sidoFull(p.sido), metro = sd ? METRO_SIDO.indexOf(sd) >= 0 : null;
     const corp = /(주식회사|\(주\)|유한회사|법인)/.test(sum.owner || '');
-    const cx = { dep: st.dep, price, senior: eulUnk || sum.unsure ? null : sum.senior, sdep: sdepKnown ? sdep : null, metro, jeonse: eulUnk ? null : (sum.liens || []).some(l => l.kind === '전세권'), bad, trust: gapUnk ? null : !!F.trust, corp, use, joint: !!t.joint, kind, daeji: t.daeji, area: t.area };
+    const cx = { dep: st.dep, price, senior: eulUnk || sum.unsure ? null : sum.senior, sdep: sdepKnown ? sdep : null, metro, jeonse: eulUnk ? null : (sum.liens || []).some(l => l.kind === '전세권'), bad, trust: gapUnk ? null : !!F.trust, corp, use, joint: !!t.joint, kind, daeji: t.daeji, area: t.area, useConflict, eup: p.dong ? /(읍|면)(\s|$)/.test(p.dong) : undefined };
     const GU = guarantees(cx), LO = loans(cx, GU[0]);
-    return { t, p, kind, price, auto, ratio, sale, zone, SP, M, A, V, GU, LO, eulUnk, gapUnk, use, metro, sdepKnown };
+    return { t, p, kind, price, auto, ratio, ratioBad, ratioUser, rIn, sale, zone, SP, M, A, V, GU, LO, eulUnk, gapUnk, use, useConflict, home, metro, sdepKnown };
   }
-  function moveWarn(use) {
+  function moveWarn(use, conflict) {
+    if (conflict) return `<div class="rr-alert"><b>등기부와 건축물대장의 건물 용도가 서로 달라요.</b> 주택인지 확인되기 전에는 보증보험·전세대출·최우선변제를 '된다'고 보지 않았어요. 정부24·세움터에서 이 호수의 건축물대장을 떼어 용도를 확인해 주세요.</div>`;
     if (!use) return '';
     if (/근린생활/.test(use)) return `<div class="rr-alert"><b>건물 용도가 '${esc(use)}'(상가)예요.</b> 주택이 아니라 전입신고를 해도 주택임대차 보호를 받기 어렵고, 보증보험·공적 전세대출도 막혀요. 계약 전에 꼭 다시 생각해 보세요.</div>`;
     if (/업무시설/.test(use) && !/오피스텔/.test(use)) return `<div class="rr-alert"><b>건물 용도가 '${esc(use)}'예요.</b> 주거용으로 전입신고가 되는지 먼저 확인해요. 전입이 안 되면 아래 보호 장치가 모두 적용되지 않아요.</div>`;
+    if (homeGate(use).ok === false) return `<div class="rr-alert"><b>건물 용도가 '${esc(use)}'예요.</b> 주택이 아니라 보증보험·공적 전세대출 대상이 아니고, 실제로 집으로 쓰는지에 따라 주택임대차 보호도 못 받을 수 있어요. 계약 전에 꼭 다시 생각해 보세요.</div>`;
     return '';
   }
   function bldTxt(L) {
     const b = L && L.bld; if (!b) return '확인 필요 — 정부24·세움터에서 건축물대장을 떼어 봐요';
+    if (b.conflict) return `확인 필요 — 등기부 표제부(${b.reg})와 건축물대장(${b.seen})의 용도가 서로 달라요. 정부24·세움터에서 이 호수의 건축물대장을 떼어 봐요`;
+    if (b.by !== '건축물대장' && L.bldWhy) return `${b.use} (등기부 표제부 — 같은 지번에 ${L.bldWhy === 'multi' ? '건물이 여러 개 있어 어느 건물 건축물대장인지 확정하지 못했어요' : '이름이 같은 건물의 건축물대장을 찾지 못했어요'})`;
     return b.by === '건축물대장' ? `${b.use} (건축물대장${b.at ? ` · ${String(b.at).replace(/-/g, '.')} 확인` : ''})` : `${b.use} (등기부 표제부 — 건축물대장 자료가 아직 없어 등기부 글자로 채웠어요)`;
   }
   function priceHow(m, L) {
     const P = L && L.price;
     if (+((m.st || {}).price) > 0) return '직접 넣은 시세로 계산했어요.';
+    const nms = L && L.names && L.names.length ? `(${L.names.slice(0, 4).map(esc).join('·')})` : '';
+    if (!P && L && L.why === 'multi') return `같은 지번에 건물이 여러 개 있어${nms} 어느 건물 시세인지 확정하지 못했어요. 다른 건물 시세가 섞이지 않게 자동 계산은 하지 않았어요 — '직접 바꿔 보기'에 이 집 시세를 넣어 주세요.`;
+    if (!P && L && L.why === 'name') return `같은 지번 거래 자료의 건물 이름${nms}이 등기부 건물 이름과 맞지 않아 그 시세는 쓰지 않았어요(다른 건물일 수 있어요). '직접 바꿔 보기'에 이 집 시세를 넣어 주세요.`;
     if (!P) return L && L.why === 'wait' ? '집예보 실거래 시세를 찾는 중이에요…' : L && L.why === 'area' ? '등기부 전용면적과 같은 면적대의 거래를 찾지 못해(또는 전용면적을 읽지 못해) 다른 평형 시세는 쓰지 않았어요. \'직접 바꿔 보기\'에 집값을 넣으면 계산해요.' : '이 집의 최근 1년 실거래 시세를 찾지 못했어요(주소·지번을 읽지 못했거나 1년 안에 같은 면적 거래가 없어요). \'직접 바꿔 보기\'에 집값을 넣으면 계산해요.';
     const area = +(m.t && m.t.area) || 0;
     return `${esc(P.name || '')}${P.band ? ` ${esc(P.band)}` : ''} ${esc(P.lab)}(${dot(P.from)}~${dot(P.to)} 계약) 실거래 ${P.n}건의 가운데값 ${esc(man(P.med))}${P.by === 'ppy' ? `(1년 안에 같은 면적 거래가 없어 면적 차이 20% 안 거래 ${P.n}건의 전용 3.3㎡(1평)당 ${esc(man(P.ppy))} × 내 집 전용 ${area}㎡(${py(area)}평)로 환산)` : P.ppy ? ` · 전용 3.3㎡(1평)당 ${esc(man(P.ppy))}` : ''}${P.few ? ' · 거래가 적어 참고용이에요' : ''}.`
@@ -535,7 +601,7 @@
     const moneyS = `<h3>내 보증금 vs 경매 후 남는 돈 <small>추정</small></h3>
       <div class="rr-in"><label>내 보증금(만원)<input data-rr="dep" inputmode="numeric" value="${st.dep ? Math.round(st.dep).toLocaleString() : ''}" placeholder="예: 30,000"></label><label>월세(만원, 없으면 0)<input data-rr="wolse" inputmode="numeric" value="${st.wolse ? Math.round(st.wolse).toLocaleString() : ''}" placeholder="예: 0"></label></div>
       <div data-rr-money>${moneyBody(m, L, st)}</div>`;   // 예전 '내 보증금 순서 — 참고 계산' 칸(reg-upload)은 이 그래프로 합쳤어요(집값·낙찰가율은 '직접 바꿔 보기')
-    const keep = `<h3>보증금 지키는 3가지 조건</h3><ol class="rr-keep">${KEEP.map((k, i) => `<li><label><input type="checkbox" data-rr-keep="${i}"> ${esc(k.t)}</label><p>${esc(k.s)}</p></li>`).join('')}</ol>`;
+    const keep = `<h3>보증금 지키는 3가지 조건</h3><div data-rr-kpre>${keepPre(m)}</div><ol class="rr-keep">${KEEP.map((k, i) => `<li><label><input type="checkbox" data-rr-keep="${i}"> ${esc(k.t)}</label><p>${esc(k.s)}</p></li>`).join('')}</ol>`;
     const sp = `<h3>최우선변제 <small>소액 세입자가 먼저 받는 돈</small></h3><div data-rr-sp>${spBody(m)}</div>`;
     const gu = `<h3>보증보험 가상 심사 <small>등기부로 볼 수 있는 조건만</small></h3><div data-rr-gu>${guBody(m, st.tab || 'hug')}</div>`;
     const lo = `<h3>전세대출 가상 심사 <small>공적 상품</small></h3><div data-rr-lo>${loBody(m)}</div>`;
@@ -549,18 +615,25 @@
       <tr><th>거래 조건</th><td data-rr-deal>${dealTxt(st)}</td></tr></tbody></table>`;
     const doc = docHtml(reg, sum);
     const note = `<p class="rr-note">${esc(asof)}이에요. 계약하기 전과 잔금 보내기 직전에 인터넷등기소에서 최신 등기부를 다시 떼어 확인해 주세요(그사이 새 대출·압류가 생길 수 있어요). <a href="https://www.iros.go.kr/" target="_blank" rel="noopener">인터넷등기소 ↗</a><br>이 화면은 올린 등기부 글자를 이 기기 안에서 읽어 정리한 참고 자료예요. 법적 효력이 없고, 보증 가입·대출 승인이나 법률 판단이 아니에요. 계약 전 공인중개사·법무사·변호사와 함께 확인해 주세요. 시세·경매가는 공개 실거래로 만든 추정이에요.</p>`;
-    return `<section class="rr" aria-label="등기부 진단 결과">${head}${moveWarn(m.use)}${area3}${moneyS}${keep}${sp}${gu}${lo}${sumT}${doc}${note}</section>`;
+    return `<section class="rr" aria-label="등기부 진단 결과">${head}${moveWarn(m.use, m.useConflict)}${area3}${moneyS}${keep}${sp}${gu}${lo}${sumT}${doc}${note}</section>`;
+  }
+  /* 3조건·최우선변제는 주택임대차보호법이 적용되는 '주택(주거용)'일 때 의미가 있어요 — 같은 주택 관문 */
+  function keepPre(m) {
+    const H = m.home || {};
+    if (H.ok === true) return '';
+    return `<p class="rr-keep-pre rr-m lv-${H.ok === false ? 'r' : 'n'}">${H.ok === false ? `건물 용도가 '${esc(m.use)}'라 주택이 아니에요. 아래 3가지는 주택임대차보호법으로 보호받는 집(실제로 사는 주거용)일 때 효과가 있어요 — 실제 주거용으로 쓰는지 먼저 확인해 주세요.` : `${esc(H.why || '건물 용도를 확인하지 못했어요')}. 아래 3가지는 주택(주거용)일 때 효과가 있어요.`}</p>`;
   }
   function dealTxt(st) { return st.dep > 0 ? `보증금 ${esc(man(st.dep))}${st.wolse > 0 ? ` / 월세 ${esc(man(st.wolse))}` : ' (전세)'}` : '위 \'내 보증금\' 칸에 넣으면 채워져요'; }
   function moneyOut(m, st) {
     const M = m.M;
+    if (m.ratioBad) return `<p class="rr-m lv-n">낙찰가율은 30~100% 사이로 넣어 주세요 — 넣은 값(${esc(m.rIn)}%)으로는 계산하지 않았어요</p><p class="rr-src">경매에서 시세보다 비싸게(100% 넘게) 팔리거나 30% 밑으로 팔린다고 놓으면 결과를 믿기 어려워요. 아래 '직접 바꿔 보기'의 낙찰가율 칸을 고치거나 비워 두면(가정값) 바로 계산해요.</p>`;
     if (!M) return `<p class="rr-m lv-n">시세를 찾지 못해 아직 계산하지 못했어요</p><p class="rr-src">아래 '직접 바꿔 보기'에 집값을 넣으면 바로 계산해요.</p>`;
     const lo = M.dep > 0 && M.lv !== 'n' ? `<p class="rr-src">낙찰가율이 ${Math.round(M.lo * 100)}%로 더 낮으면 돌려받을 수 있는 돈은 ${esc(man(M.backLo))}${M.backLo < M.dep ? `(모자랄 수 있는 돈 ${esc(man(M.dep - M.backLo))})` : ''}이에요.</p>` : '';
-    return `<p class="rr-m lv-${M.lv}">${esc(M.t)}</p><p class="rr-src">추정 시세 ${esc(man(m.price))}${+st.price > 0 ? '(직접 넣은 값)' : ' · 집예보 실거래 기준'} · 낙찰가율 ${Math.round(m.ratio * 100)}%(${+st.ratio > 0 ? '직접 넣은 값' : '가정'})</p>${barsHtml(M)}${lo}`;
+    return `<p class="rr-m lv-${M.lv}">${esc(M.t)}</p><p class="rr-src">추정 시세 ${esc(man(m.price))}${+st.price > 0 ? '(직접 넣은 값)' : ' · 집예보 실거래 기준'} · 낙찰가율 ${Math.round(M.ratio * 100)}%(${m.ratioUser ? '직접 넣은 값' : '가정'})</p>${barsHtml(M)}${lo}`;
   }
   function howBody(m, L, st) {
     const M = m.M;
-    return `<p>${priceHow(Object.assign({}, m, { st }), L)}</p><p>예상 경매가 = 시세 × 낙찰가율 ${Math.round(m.ratio * 100)}%${+st.ratio > 0 ? '(직접 넣은 값)' : `(가정 — ${m.kind === 'apt' ? '아파트 80%' : '아파트 외 70%'}로 놓았어요. 실제 낙찰가율 공개 통계로 바꾸기 전까지는 가정값이에요. 지역·시기마다 크게 달라요)`}.${M ? ` = ${esc(man(M.sale))}` : ''}</p><p>여기서 최우선변제(대상이 확정일 때만) → 나보다 먼저 받는 빚(을구 채권최고액 합계) → 먼저 들어온 다른 세입자 보증금 순서로 빼고 남는 돈으로 계산했어요. 경매 비용·밀린 세금(당해세)은 넣지 않은 단순 추정이에요. 내 전입·확정일자가 근저당보다 빠르면 그 근저당은 나보다 뒤예요.</p>`;
+    return `<p>${priceHow(Object.assign({}, m, { st }), L)}</p><p>예상 경매가 = 시세 × 낙찰가율 ${m.ratioBad ? `— 넣은 값 ${esc(m.rIn)}%는 30~100% 밖이라 계산하지 않았어요` : `${Math.round(m.ratio * 100)}%`}${m.ratioBad ? '' : m.ratioUser ? '(직접 넣은 값)' : `(가정 — ${m.kind === 'apt' ? '아파트 80%' : '아파트 외 70%'}로 놓았어요. 실제 낙찰가율 공개 통계로 바꾸기 전까지는 가정값이에요. 지역·시기마다 크게 달라요)`}.${M ? ` = ${esc(man(M.sale))}` : ''}</p><p>여기서 최우선변제(대상이 확정일 때만) → 나보다 먼저 받는 빚(을구 채권최고액 합계) → 먼저 들어온 다른 세입자 보증금 순서로 빼고 남는 돈으로 계산했어요. 경매 비용·밀린 세금(당해세)은 넣지 않은 단순 추정이에요. 내 전입·확정일자가 근저당보다 빠르면 그 근저당은 나보다 뒤예요.</p>`;
   }
   function moneyBody(m, L, st) {
     const M = m.M, open = !M || M.noSdep;
@@ -604,7 +677,7 @@
       const ri = q('[data-rr="ratio"]'); if (ri) ri.placeholder = String(Math.round((RATIO[m.kind] || 0.7) * 100));
       if (!m.M || m.M.noSdep) { const d = q('[data-rr-edit]'); if (d) d.open = true; }
       const hd = q('.rr-hd'); if (hd) { const t = document.createElement('div'); t.innerHTML = html(m, L, st, reg, sum); const nh = t.querySelector('.rr-hd'), na = t.querySelector('.rr-ar'); hd.replaceWith(nh); const oa = q('.rr-ar'); if (oa && na) oa.replaceWith(na); }
-      set('[data-rr-sp]', spBody(m)); set('[data-rr-gu]', guBody(m, st.tab)); set('[data-rr-lo]', loBody(m)); set('[data-rr-deal]', dealTxt(st)); bindTabs(); };
+      set('[data-rr-sp]', spBody(m)); set('[data-rr-gu]', guBody(m, st.tab)); set('[data-rr-lo]', loBody(m)); set('[data-rr-deal]', dealTxt(st)); set('[data-rr-kpre]', keepPre(m)); bindTabs(); };
     const num = v => Number(String(v || '').replace(/[^\d.]/g, '')) || 0;
     function bindTabs() { wrap.querySelectorAll('[data-rr-tab]').forEach(b => { b.onclick = () => { st.tab = b.getAttribute('data-rr-tab'); wrap.querySelectorAll('[data-rr-tab]').forEach(x => x.setAttribute('aria-selected', String(x === b))); wrap.querySelectorAll('[data-rr-panel]').forEach(p => { p.hidden = p.getAttribute('data-rr-panel') !== st.tab; }); }; }); }
     function bind() {
@@ -619,7 +692,7 @@
     const C = {};
     const E = { DATA, get: p => C[p] || (C[p] = fetch(DATA + p, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null)), ps: () => psLoad(base) };
     const t = reg && reg.title;
-    (t && t.addr ? lookup(t, E) : Promise.resolve({ p: L.p, why: 'addr' })).then(r => { L = r; if (!L.price && userPrice > 0) st.price = userPrice; part(); const td = wrap.querySelector('[data-rr-sum] [data-rr-bld]'); if (td) td.textContent = bldTxt(L); const w = wrap.querySelector('.rr-alert'); if (!w && moveWarn(L.bld && L.bld.use)) { const hd = wrap.querySelector('.rr-hd'); if (hd) hd.insertAdjacentHTML('afterend', moveWarn(L.bld.use)); } })
+    (t && t.addr ? lookup(t, E) : Promise.resolve({ p: L.p, why: 'addr' })).then(r => { L = r; if (!L.price && userPrice > 0) st.price = userPrice; part(); const td = wrap.querySelector('[data-rr-sum] [data-rr-bld]'); if (td) td.textContent = bldTxt(L); const w = wrap.querySelector('.rr-alert'), mw = moveWarn(m.use, m.useConflict); if (w) w.outerHTML = mw; else if (mw) { const hd = wrap.querySelector('.rr-hd'); if (hd) hd.insertAdjacentHTML('afterend', mw); } })
       .catch(() => { L = { p: L.p, why: 'price' }; if (userPrice > 0) st.price = userPrice; part(); });
     return { model: () => m };
   }
@@ -632,7 +705,7 @@
     return PSP || (PSP = js(base + 'assets/mine-core.js?v=29', () => !!root.JDJ_MINE).then(() => js(base + 'assets/trade-list.js?v=11', () => !!root.JDJ_TLIST)).then(() => js(base + 'assets/price-sheet.js?v=38', () => !!root.JDJ_PRICE)).then(() => root.JDJ_PRICE || null));
   }
 
-  const API = { title, hook, docHtml, rowExtra, secUnsure, addrParts, zoneOf, ZONES, SMALL, LAW, baseDate, smallPrio, codeOf, kindOf, repOf, lookup, areas, verdict, money, guarantees, loans, model, html, mount, KEEP, CSS, RATIO };
+  const API = { homeGate, pickName, title, hook, docHtml, rowExtra, secUnsure, addrParts, zoneOf, ZONES, SMALL, LAW, baseDate, smallPrio, codeOf, kindOf, repOf, lookup, areas, verdict, money, guarantees, loans, model, html, mount, KEEP, CSS, RATIO };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else { root.JDJ_REGRPT = API; hook(root.JDJ_GUARD); }
 })(typeof window !== 'undefined' ? window : globalThis);
