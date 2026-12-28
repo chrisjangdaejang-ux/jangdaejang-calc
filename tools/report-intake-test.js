@@ -21,10 +21,10 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('① 서버 주소 = assets/agents.js', T.API0 === (/const API = '([^']+)'/.exec(rd('assets/agents.js')) || [])[1]);
   check('① 동의 판 = assets/asst-consent.js', T.CONSENT_VER === (/VER = '([^']+)'/.exec(rd('assets/asst-consent.js')) || [])[1]);
   check('① 닉네임 확인: 좋은 이름 통과 · 님 떼기', R.nick.check('새싹 집주인') === '' && T.clean('발품왕님') === '발품왕' && R.nick.check('Kim 22') === '');
-  check('① 닉네임 막기: 빈칸·11자·기호·숫자만·욕설·사칭', ['', '열한글자닉네임입니다요', 'a#b', '1234', '씨발', '병 신', '운영자', '집예보팀', 'FUCKer'].every(n => R.nick.check(n) !== ''));
+  check('① 닉네임 막기: 빈칸·11자·기호·숫자만 (낱말 막기 없음 — 대표 12/28)', ['', '열한글자닉네임입니다요', 'a#b', '1234'].every(n => R.nick.check(n) !== '') && ['장대장', '집예보팀', '아이유'].every(n => R.nick.check(n) === ''));
   const sg = R.nick.suggest(7), sg2 = R.nick.suggest(12345);
   check('① 추천 3개 · 서로 다름 · 모두 사용 가능', sg.length === 3 && new Set(sg).size === 3 && sg.concat(sg2).every(n => R.nick.check(n) === ''), sg);
-  check('① 저장은 이 기기에만(jdj_nick) · 나쁜 이름은 저장 안 함', R.nick.set('청약 꿈나무님') && store.jdj_nick === '청약 꿈나무' && R.nick.get() === '청약 꿈나무' && !R.nick.set('지랄') && store.jdj_nick === '청약 꿈나무');
+  check('① 저장은 이 기기에만(jdj_nick) · 형식이 틀린 이름은 저장 안 함', R.nick.set('청약 꿈나무님') && store.jdj_nick === '청약 꿈나무' && R.nick.get() === '청약 꿈나무' && !R.nick.set('a#b') && store.jdj_nick === '청약 꿈나무');
   let c = T.ctx();
   check('① 맥락: 화면 경로(사이트 앞부분 뺌)·폭 · 동의 없으면 질문 글 없음', c.p === 'check/' && c.w === 360 && c.q === '' && c.qc === 0, c);
   store.jdj_asst_thread = JSON.stringify({ v: 1, log: [{ who: 'me', t: '청담동 대림4차 48평 시세', at: 1 }, { who: 'bot', t: '답', at: 2 }] });
