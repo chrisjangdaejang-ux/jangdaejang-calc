@@ -35,7 +35,10 @@ check('내 집 카드 큰 숫자·평형별 표·대출·지도 연결도 같은
   const fake = u => (uu, m) => m === 3 ? { n: u.n3, med: u.n3 ? 100 : 0, from: '20260924', to: '20261223' } : { n: u.n12, med: u.n12 ? 200 : 0, from: '20251224', to: '20261223' };
   const g = u => { const br = fake(u); const r = PS.bandRep.call(null, u, [], br(u, 3)) ; return r; };
   check('bandRep 공용(내 집·매물 확인·성적표): 함수 있음 · 내 집·매물 확인·성적표가 씀', [typeof PS.bandRep, /P\.bandRep\(u, units, r3\)/.test(mine), /P\.bandRep\(S\.row \|\| u, S\.units\)/.test(require('fs').readFileSync(require('path').join(__dirname, '../check/index.html'), 'utf8')), /v\.rep \|\|/.test(require('fs').readFileSync(require('path').join(__dirname, '../my/report/index.html'), 'utf8'))], ['function', true, true, true]);
-  check('bandRep 3개월 5건 → 3개월', (r => [r.lab, r.n])(PS.bandRep([], [], { n: 5, med: 100, from: 'a', to: 'b' })), ['최근 3개월', 5]); }
+  { const rp = require('fs').readFileSync(require('path').join(__dirname, '../my/report/index.html'), 'utf8');
+  check('반례 12/28 A: 내 집 계산 근거·계산 방법 글도 대표값 이름(rr.lab — 1년이면 최근 1년), 3개월 고정 문구 없음', [/rr \? `최근 시세 = \$\{rr\.lab\}\(\$\{P\.rangeTxt\(rr\.from, rr\.to\)\} 계약/.test(mine), /r3 && r3\.n > 0 && r3\.med > 0 \? `최근 시세 = 최근 3개월/.test(mine), /3개월 거래가 5건보다 적으면 최근 1년 가운데값/.test(mine)], [true, false, true]);
+  check('반례 12/28 B: 주간 성적표 순자산·기록·옆 칸 = 위 최근 시세(bandRep) 값 — 성적표 지난 주 가격을 그대로 쓰지 않음', [/c\.price = Object\.assign\(\{\}, c\.price \|\| \{\}, \{ v: Math\.round\(q\.med\)/.test(rp), /const same = fillSame\(it\);/.test(rp), /Promise\.resolve\(same\)[^\n]*recordNet\(c\)[^\n]*drawSide\(c, it\)/.test(rp), /it\._c = c; fillSame\(it\);\n  drawActs\(it\.p\);\n  if \(it\.mine && recordNet\(c\)\)/.test(rp)], [true, true, true, false]); }
+check('bandRep 3개월 5건 → 3개월', (r => [r.lab, r.n])(PS.bandRep([], [], { n: 5, med: 100, from: 'a', to: 'b' })), ['최근 3개월', 5]); }
 check('지도 카드 큰 숫자 = bandRecent 가운데값(3개월 5건 미만이면 1년) · 월별 시세는 작은 글씨', /\$\('r3B'\)\.textContent = M\.won\(rr\.med\)/.test(map) && /월별 시세\(\$\{atText\(sb\.dataset\.at, rr\.to\)\}\) \$\{sb\.dataset\.mp\}/.test(map) && /r3\.n >= C\.PERIOD_MIN \? r3 : r12/.test(map) && !/기준 월별 시세/.test(map), true);
 /* 지도 말풍선: 엔진 pmap 평형 칸(engine #541 — [3개월 수, 1년 수, 3개월 평당 가운데, 3개월 금액 가운데])이 있으면 그 금액(카드·내 집·AI 와 같은 숫자), 없으면 월별 시세 */
 { globalThis.JDJ_MINE = require('../assets/mine-core.js'); globalThis.JDJ_MAPK = require('../assets/map-kinds.js');
