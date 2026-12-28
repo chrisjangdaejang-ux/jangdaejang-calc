@@ -224,25 +224,61 @@ export function dailyPayloadOf(dy) {
   const p = payloadOf({ id: dy.id, sha256: dy.sha256, date: dy.day, text: String(dy.text).replace(/\{name\}(,\s*|\s+)?/g, '') });   // 호칭 자리 {name} 은 알림에서 지움(닉네임은 기기 안에만)
   p.t = 'dy'; return p;
 }
+/* #341(12/28) 기기별 선점 발송 — 서버(proto 2)가 잠금 안에서 '보내는 중' 줄을 저장한 기기만 보냄(두 실행이 겹쳐도 한 기기 한 번).
+   35대씩 이어 보내고, 요청 수·시간 한도 전에 멈춰 남은 기기는 다음 실행이 이어 감(more). 선점 응답이 없으면 같은 요청 번호로 한 번 더 물음(같은 기기를 돌려줌).
+   결과 셋: 접수 · 확정 거절(다음 실행에서 다시) · 불명(다시 안 보냄). 결과 저장에 실패하면 서버에 '보내는 중'으로 남아 다시 안 보냄.
+   예전 서버(proto 없음)면 한 대도 보내지 않음. */
+export const DAILY_BATCH = 35, DAILY_REQ = 50, DAILY_MS = 240000;   // Cloudflare 무료 요금제: 한 실행에 외부 요청 50번(넘김 주소도 셈) · 유료로 바꾸면 변수 DAILY_MAX_REQ
+export const dailyRid = () => { const b = crypto.getRandomValues(new Uint8Array(8)); return [...b].map(x => x.toString(16).padStart(2, '0')).join(''); };
+/** 응답 → 'ok'|'gone'|'rej'|'unk'. 게이트웨이 시간 초과류(408·502·504)와 뜻이 정해지지 않은 응답은 갔을 수도 있어 불명 */
+export function dailyClass(r) {
+  if (r && r.ok) return 'ok';
+  if (r && r.gone) return 'gone';
+  const c = r && r.code;
+  return c === 'host' || Number.isInteger(c) && c >= 400 && ![408, 502, 504].includes(c) ? 'rej' : 'unk';
+}
+async function dailyOne(t, text, env, now, deps) {
+  if (deps.sendOne) { try { return dailyClass(await deps.sendOne(t, text, env, now)); } catch (e) { return 'unk'; } }
+  let out = false;   // 요청이 실제로 나갔는지 — 암호화·서명 단계에서 멈춘 것은 확실히 안 간 것
+  try { return dailyClass(await sendOne(t, text, env, now, (u, o) => { out = true; return (deps.fetch || fetch)(u, o); })); }
+  catch (e) { return !out || /too many subrequests/i.test(String(e && e.message)) ? 'rej' : 'unk'; }
+}
 export async function dailyMorning(env, now, deps) {
-  const day = kstDay(now), call = deps.gas || ((b, ms) => gas(env, b, ms));
+  deps = deps || {};
+  const day = kstDay(now), call = deps.gas || ((b, ms) => gas(env, b, ms)), clock = deps.clock || Date.now, t0 = clock();
   let dy = deps.dy;
   if (dy === undefined) { try { const r = await (deps.fetch || fetch)(RAW_DAILY + '?t=' + now, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(15000) }); dy = r.ok ? await r.json() : null; } catch (e) { dy = null; } }
   const bad = await checkDaily(dy, day);
   if (bad) return { act: 'skip', why: 'msg_' + bad };
-  const tg = await call({ action: 'pushDailyTargets', mid: dy.id, msha: dy.sha256 });
-  if (!tg || !tg.ok) return { act: 'skip', why: 'targets' };
-  if (tg.sent) return { act: 'skip', why: 'already_sent' };
-  const items = (tg.items || []).slice(0, 200);
-  if (!items.length) return { act: 'skip', why: 'no_target', total: tg.total || 0, withKey: tg.withKey || 0 };
-  const text = JSON.stringify(dailyPayloadOf(dy)), gone = [];
-  let okN = 0;
-  for (let i = 0; i < items.length; i += 10) {
-    const rs = await Promise.all(items.slice(i, i + 10).map(t => (deps.sendOne || sendOne)(t, text, env, now).catch(() => ({ ok: false }))));
-    rs.forEach((r, j) => { if (r && r.ok) okN++; else if (r && r.gone) gone.push(items[i + j].id); });
+  const msg = { proto: 2, mid: dy.id, msha: dy.sha256, day }, run = deps.run || dailyRid(), text = JSON.stringify(dailyPayloadOf(dy));
+  const max = deps.maxReq || Number(env && env.DAILY_MAX_REQ) || DAILY_REQ, sum = { n: 0, okN: 0, rej: 0, unk: 0, gone: 0 };
+  let used = 1, more = false, recorded = true, why = '', tg = null;
+  for (;;) {
+    const el = clock() - t0, size = Math.min(DAILY_BATCH, max - used - 10);   // 10 = 선점 2번·결과 기록 3번까지(구글 서버는 한 번에 요청 2개)
+    if (size < 1 || el > DAILY_MS || phaseOf(now) === 'send' && phaseOf(now + el) !== 'send') { more = true; why = 'limit'; break; }
+    const request = run + '-' + dailyRid(), ask = Object.assign({ action: 'pushDailyTargets', request, limit: size }, msg);
+    tg = null;
+    for (let i = 0; i < 2 && !tg; i++) { tg = await call(ask, 40000); used += 2; if (tg && tg.err === 'server') tg = null; }
+    if (!tg || !tg.ok) { why = 'targets'; more = sum.n > 0; break; }
+    const items = tg.items;
+    if (tg.proto !== 2 || tg.request !== request) { why = 'server_old'; break; }
+    if (!Array.isArray(items) || items.length > size || new Set(items.map(t => t && t.id)).size !== items.length) { why = 'targets_bad'; break; }
+    if (!items.length) { why = tg.hold || (tg.sent ? 'already_sent' : 'no_target'); break; }
+    const res = [];
+    for (let i = 0; i < items.length; i += 5)   // 동시에 5대(Cloudflare 는 응답 대기 연결 6개까지 — 줄 서다 시간 초과로 잘못 세지 않게)
+      res.push(...await Promise.all(items.slice(i, i + 5).map(async t => [t.id, await dailyOne(t, text, env, now, deps)])));
+    used += items.length;
+    const cnt = k => res.filter(x => x[1] === k).length;
+    sum.n += items.length; sum.okN += cnt('ok'); sum.rej += cnt('rej'); sum.unk += cnt('unk'); sum.gone += cnt('gone');
+    let led = null;
+    for (let i = 0; i < 3 && !(led && led.ok); i++) { led = await call(Object.assign({ action: 'pushDailyLedger', request, res }, msg), 30000); used += 2; }
+    more = tg.left > 0;
+    if (!(led && led.ok)) { recorded = false; why = 'ledger'; break; }   // 서버가 저장을 못 하는 상태 — 더 잡지 않고 다음 실행에
+    if (!more) break;
   }
-  const led = await call({ action: 'pushDailyLedger', mid: dy.id, msha: dy.sha256, day, n: items.length, okN, gone }, 30000);
-  return { act: 'send', n: items.length, okN, gone: gone.length, recorded: !!(led && led.ok), total: tg.total || 0, withKey: tg.withKey || 0 };
+  const tail = { total: tg && tg.total || 0, withKey: tg && tg.withKey || 0 };
+  if (!sum.n) return Object.assign({ act: 'skip', why, more }, tail);
+  return Object.assign({ act: 'send' }, sum, { recorded, more, why }, tail);
 }
 
 /** 08:00 실행: 대표 원고(예전과 똑같이) → 공용 원고. 시험에서 대표 원고만 넣으면(deps.om 만) 공용 원고는 건너뜀 */
@@ -252,7 +288,10 @@ export async function morning(env, now, deps) {
   const r = await ownerMorning(env, now, deps);
   if (!ready(env) || (deps.phase || phaseOf(now)) !== 'send') return r;
   if (deps.om !== undefined && !('dy' in deps)) return r;
-  let dy; try { dy = await dailyMorning(env, now, deps); } catch (e) { dy = { act: 'skip', why: 'err' }; }
+  /* #341 공용 원고는 따로 도는 실행(ledger.js 의 알람)에 맡김 — 한 실행 요청 50번 한도 때문에 35대씩 1초 안팎 간격으로 이어 보냄. 못 맡기면 여기서 조금만 보내고 나머지는 다음 10분 실행 */
+  let dd = deps;
+  if (deps.dailyArm) { try { await deps.dailyArm(); return Object.assign({}, r, { dy: { act: 'queued' } }); } catch (e) { dd = Object.assign({}, deps, { maxReq: 30 }); } }
+  let dy; try { dy = await dailyMorning(env, now, dd); } catch (e) { dy = { act: 'skip', why: 'err' }; }
   return Object.assign({}, r, { dy });
 }
 

@@ -1,0 +1,204 @@
+/* 공용 아침 비서톡 안전 발송(calc #341) — 실제 두 파일의 함수를 결합 실행: worker/src/morning.js(dailyMorning·morning·sendOne) + tools/agent-backend.gs(pushDispatch → pushDailyTargets·pushDailyLedger).
+   시트·속성·잠금·푸시 중계는 가짜 — 실제 발송·네트워크 0.
+   ① 201·1000대 누락 0 ② 부분 접수 뒤 거절 기기만 다시 ③ 동시 실행 한 기기 1회 ④ 응답 유실은 불명(다시 안 보냄) ⑤ 원장 저장 실패 ⑥ 기존 보호 ⑦ 구버전 혼합 ⑧ 이어 보내기 알람 ⑨ 응답 나누기
+   실행: node tools/daily-send-safe-test.js */
+const fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto');
+const ROOT = path.join(__dirname, '..');
+let pass = 0, fail = 0;
+const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  실패:', n, got === undefined ? '' : JSON.stringify(got).slice(0, 500)); } };
+const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('hex'), hex = i => sha('dev' + i).slice(0, 32);
+const T0 = Date.parse('2026-12-28T23:00:00Z'), DAY = '2026-12-29', MIN = 60000;   // 12/29 08:00 KST
+const TOK = 'safe-test-token-000000000000000', KY = JSON.stringify({ p: 'P', a: 'A' });
+const GS = fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8');
+const cut = (a, b) => { const i = GS.indexOf(a), j = GS.indexOf(b, i); if (i < 0 || j < 0) throw Error('원문 없음: ' + a); return GS.slice(i, j); };
+const SRC = [cut('const SH_PUSH = ', 'const PUSH_KEEP_DAYS'), cut('function pushRows(', 'function pushCodes('), cut('function pushDispatch(', '/* v169 원고를 알림에 직접'), cut('function withLock(', 'function uSheet('), cut('const DAILY_MID = ', '/** 신청·바꾸기 {e:')].join('\n');
+
+/** 가짜 시트: 쓰기는 flush 전까지 다른 실행에 안 보임(잠금을 풀 때 남아 있으면 stale 로 셈) */
+function mkSheet(G, head) {
+  const S = { rows: [], max: 3, fail: 0 };
+  Object.assign(S, {
+    getLastRow: () => S.rows.length + 1, getMaxRows: () => Math.max(S.max, S.rows.length + 1), insertRowsAfter: (a, n) => { S.max = Math.max(S.max, a) + n; },
+    getRange: (r, c, nr, nc) => {
+      if (r + nr - 1 > S.getMaxRows()) throw Error('범위를 벗어남');
+      return {
+        getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => { const x = (S.rows[r - 2 + i] || [])[c - 1 + j]; return x === undefined ? '' : x; })),
+        setValues: v => { if (S.fail > 0) { S.fail--; throw Error('시트 저장 실패'); } if (!G.lock) G.unlocked++; G.dirty = true; if (v.length !== nr || v[0].length !== nc) throw Error('크기'); v.forEach((row, i) => { const t = S.rows[r - 2 + i] = S.rows[r - 2 + i] || []; row.forEach((x, j) => { t[c - 1 + j] = x; }); }); }
+      };
+    },
+    deleteRow: i => { S.rows.splice(i - 2, 1); }, deleteRows: (i, n) => { S.rows.splice(i - 2, n); }
+  });
+  return S;
+}
+function mkGas(rows, o) {
+  o = o || {};
+  const G = { now: T0, lock: false, dirty: false, unlocked: 0, stale: 0, propFail: 0, calls: [], props: Object.assign({ PUSH_TOKEN: TOK }, o.props), sheets: {} };
+  G.sheets['알림신청'] = mkSheet(G); G.sheets['알림신청'].rows = rows;
+  class D extends Date { constructor(...a) { if (a.length) super(...a); else super(G.now); } static now() { return G.now; } }
+  const P = { getProperty: k => G.props[k] == null ? null : G.props[k], setProperty: (k, v) => { if (G.propFail > 0) { G.propFail--; throw Error('속성 저장 실패'); } if (String(v).length > 9000) throw Error('9KB'); G.props[k] = String(v); } };
+  const env = {
+    Date: D, PropertiesService: { getScriptProperties: () => P }, book: () => ({ getSheetByName: n => G.sheets[n] || null }), uSheet: n => G.sheets[n] = G.sheets[n] || mkSheet(G), SpreadsheetApp: { flush: () => { G.dirty = false; } },
+    LockService: { getScriptLock: () => ({ waitLock() { if (G.lock) throw Error('잠김'); G.lock = true; }, releaseLock() { if (G.dirty) G.stale++; G.lock = false; } }) }
+  };
+  const disp = new Function(...Object.keys(env), SRC + '\nreturn pushDispatch;')(...Object.values(env));
+  G.post = b => JSON.parse(JSON.stringify(disp(JSON.parse(JSON.stringify(Object.assign({ tok: TOK }, b))))));
+  /* Worker 가 부르는 모양: 비동기 · 오류는 null. o.lose(b, 번호) 가 참이면 서버는 처리했지만 답이 유실 */
+  G.gas = async b => { G.calls.push(b.action); await new Promise(r => setImmediate(r)); if (o.before) await o.before(b, G); const r = G.post(b); return o.lose && o.lose(b, G) ? null : r; };
+  G.led = () => JSON.parse(G.props.PUSH_DAILY_LEDGER || '[]'); G.dyc = () => (G.sheets['공용발송기록'] || { rows: [] }).rows;
+  G.st = s => G.dyc().filter(r => r[3] === s).length;
+  return G;
+}
+const row = (i, o) => Object.assign(['k' + hex(i), "'https://fcm.googleapis.com/fcm/send/" + i, 1, '', '', '', '', KY, ''], o || {});
+const rowsN = n => Array.from({ length: n }, (_, i) => row(i));
+/** 가짜 푸시: 기기별 호출 수. how(i, 몇 번째) → 응답 객체, 또는 'throw' */
+function mkPush(how) {
+  const cnt = {}, F = { cnt, total: 0 };
+  F.send = async t => { const i = +/(\d+)$/.exec(t.e)[1]; cnt[i] = (cnt[i] || 0) + 1; F.total++; await new Promise(r => setImmediate(r)); const r = how ? how(i, cnt[i]) : { ok: true, code: 201 }; if (r === 'throw') throw Error('timeout'); return r; };
+  F.max = () => Math.max(0, ...Object.values(cnt)); F.dev = () => Object.keys(cnt).length;
+  return F;
+}
+const OK = { ok: true, code: 201 }, REJ = { ok: false, code: 429 };
+
+(async () => {
+  const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'dss-'));
+  fs.copyFileSync(path.join(ROOT, 'worker', 'src', 'morning.js'), path.join(TMP, 'morning.mjs'));
+  fs.writeFileSync(path.join(TMP, 'cf.mjs'), 'export class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }');
+  fs.writeFileSync(path.join(TMP, 'gasenv.mjs'), 'export const makeEnv = () => ({});');
+  fs.writeFileSync(path.join(TMP, 'ledger.mjs'), fs.readFileSync(path.join(ROOT, 'worker', 'src', 'ledger.js'), 'utf8').replace("'cloudflare:workers'", "'./cf.mjs'").replace("'./gasenv.js'", "'./gasenv.mjs'").replace("'./morning.js'", "'./morning.mjs'"));
+  const M = await import(path.join(TMP, 'morning.mjs'));
+  const env = { GAS_URL: 'https://x', PUSH_TOKEN: TOK, VAPID_PUBLIC_KEY: 'p', VAPID_PRIVATE_KEY: 'q' };
+  const mk = v => { const d = { id: 'daily-20261229-v' + v, day: DAY, text: '좋은 아침이에요! 12월 29일 화요일 아침 소식 ' + v + '번이에요.\n\n서울 매매 소식이 이어져요. 본문이 충분히 길어요.' }; d.sha256 = sha(d.text); return d; };
+  const dy = mk(1), run = (G, F, at, d) => { G.now = at === undefined ? T0 : at; return M.dailyMorning(env, G.now, Object.assign({ dy, gas: G.gas, sendOne: F.send, clock: () => 0 }, d)); };
+  const until = async (G, F, d, lim) => { const rs = []; for (let i = 0; i < (lim || 60); i++) { const r = await run(G, F, T0 + i * 1000, d); rs.push(r); if (r.act !== 'send' || !r.more) break; } return rs; };
+
+  /* ① 전부 보내기 */
+  for (const n of [1, 2, 50, 200, 201, 1000]) {
+    const G = mkGas(rowsN(n)), F = mkPush(), rs = await until(G, F), L = G.led();
+    check(`① ${n}대: 누락 0 · 중복 0 · 원장 ${n}`, F.dev() === n && F.max() === 1 && G.st('accepted') === n && L.length === 1 && L[0].okN === n && L[0].status === 'accepted' && rs.every(r => r.n <= 35), [F.dev(), F.max(), rs.length, L]);
+    const c = F.total, r2 = await run(G, F, T0 + 10 * MIN);
+    check(`① ${n}대: 정상 재실행 추가 발송 0(already_sent)`, F.total === c && r2.act === 'skip' && r2.why === 'already_sent', r2);
+    check(`① ${n}대: 시트 쓰기는 모두 잠금 안 · 잠금 풀기 전에 저장 끝냄`, G.unlocked === 0 && G.stale === 0, [G.unlocked, G.stale]);
+  }
+  { /* 요청 수: 기본 한도 50 안 */
+    const G = mkGas(rowsN(201)), F = mkPush(), r = await run(G, F);
+    check('① 한 실행의 외부 요청(구글 서버 1번 = 2개) 50 이하 · 남은 기기 알림', 1 + G.calls.length * 2 + F.total <= 50 && r.more === true && r.n === 35, [G.calls.length, F.total, r]);
+    const G2 = mkGas(rowsN(1000)), F2 = mkPush(), r2 = await run(G2, F2, T0, { maxReq: 5000 });
+    check('① 한도가 넉넉하면(유료) 한 실행에서 1000대를 여러 묶음으로', r2.n === 1000 && F2.max() === 1 && !r2.more && G2.calls.length === 58, [r2, G2.calls.length]);
+    let k = 0; const G3 = mkGas(rowsN(201)), F3 = mkPush(), r3 = await run(G3, F3, T0, { maxReq: 5000, clock: () => (k++) * 100000 });
+    check('① 시간 한도: 도중에 멈추고 다음 실행이 이어 감', r3.more && r3.why === 'limit' && r3.n < 201 && (await until(G3, F3)) && F3.dev() === 201 && F3.max() === 1, r3);
+    let q = 0; const G4 = mkGas(rowsN(100)), F4 = mkPush(), r4 = await run(G4, F4, T0 + 59 * MIN, { maxReq: 5000, clock: () => (q++) * 70000 });
+    check('⑥ 08:59 시작이 09시를 넘기면 새 묶음을 잡지 않음', r4.more && r4.act === 'skip' && r4.why === 'limit' && F4.total === 0, r4);
+  }
+
+  /* ② 부분 접수 */
+  for (const n of [2, 50, 201]) {
+    const G = mkGas(rowsN(n)), F = mkPush((i, k) => i === 0 || k > 1 ? OK : REJ);
+    const a = await until(G, F, { run: 'firstrun' }), L1 = G.led()[0];
+    check(`② ${n}대 중 1대만 접수: 원장에 접수 1 · 거절 ${n - 1}`, L1.okN === 1 && L1.rej === n - 1 && F.max() === 1, [L1, a.length]);
+    G.now = T0 + 10 * MIN; for (let i = 0; i < 10; i++) { const r = await run(G, F, G.now + i, { run: 'secondrun' }); if (!r.more) break; }
+    check(`② ${n}대 다음 실행: 거절 ${n - 1}대만 다시 → 전부 접수 · 접수 기기 재발송 0`, F.cnt[0] === 1 && F.total === n + n - 1 && G.led()[0].okN === n && G.led()[0].rej === 0, [F.cnt[0], F.total, G.led()]);
+  }
+  { const G = mkGas(rowsN(3)), F = mkPush(() => REJ); let r; for (let i = 0; i < 8; i++) r = await run(G, F, T0 + i * 7 * MIN);
+    check('② 계속 거절되는 기기는 5번까지만', F.max() === 5 && F.total === 15 && r.act === 'skip' && G.led()[0].status === 'failed', [F.total, r]); }
+
+  { const G = mkGas(rowsN(70)), F = mkPush(i => i < 35 ? REJ : OK); await run(G, F); await run(G, F, T0 + 10 * MIN);
+    check('② 거절 기기가 앞에 많아도 아직 안 보낸 기기가 먼저(뒤 기기 굶김 없음)', F.dev() === 70 && F.max() === 1 && G.led()[0].okN === 35, G.led()); }
+
+  /* ③ 동시 실행 */
+  { let w = 0, open; const gate = new Promise(r => { open = r; });
+    const G = mkGas(rowsN(2), { before: async b => { if (b.action === 'pushDailyTargets' && w < 2) { if (++w === 2) open(); await gate; } } }), F = mkPush();
+    const [a, b] = await Promise.all([run(G, F), run(G, F)]);
+    check('③ 두 Worker 가 함께 명단을 물어도(문턱 맞춤) 2대에 총 2회', F.total === 2 && F.max() === 1 && [a, b].filter(x => x.act === 'send').length === 1, [a, b, F.cnt]);
+    const G2 = mkGas(rowsN(201)), F2 = mkPush(); await Promise.all([1, 2, 3].map(() => until(G2, F2)));
+    check('③ 셋이 겹쳐 201대: 기기마다 정확히 한 번', F2.dev() === 201 && F2.max() === 1 && G2.led()[0].okN === 201, [F2.dev(), F2.max()]); }
+
+  /* ④ 결과 불명 */
+  for (const [nm, how] of [['시간 초과(throw)', i => i === 0 ? 'throw' : OK], ['응답 번호 없음', i => i === 0 ? { ok: false } : OK], ['504', i => i === 0 ? { ok: false, code: 504 } : OK]]) {
+    const G = mkGas(rowsN(3)), F = mkPush(how), r = await run(G, F); for (let i = 1; i < 4; i++) await run(G, F, T0 + i * 10 * MIN);
+    check(`④ ${nm}: 불명으로 기록 · 다시 안 보냄`, r.unk === 1 && r.okN === 2 && F.total === 3 && G.st('unknown') === 1 && G.led()[0].unk === 1, [r, F.total, G.led()]);
+  }
+  { const G = mkGas(rowsN(2)), F = mkPush(() => 'throw'); await run(G, F); await run(G, F, T0 + 10 * MIN);
+    check('④ 전부 불명이면 failed 가 아니라 unknown · 재발송 0', G.led()[0].status === 'unknown' && F.total === 2, G.led()); }
+
+  /* ⑤ 원장 저장 실패·응답 유실 */
+  { const G = mkGas(rowsN(2)), F = mkPush(), g0 = G.gas; const r = await run(G, F, T0, { gas: async b => b.action === 'pushDailyLedger' ? null : g0(b) });
+    const r2 = await run(G, F, T0 + 10 * MIN);
+    check('⑤ 발송 뒤 결과 저장이 아예 안 됨: recorded=false · 다음 실행 재발송 0 · 보내는 중으로 보존', r.recorded === false && F.total === 2 && r2.act === 'skip' && G.st('claimed') === 2 && G.led()[0].status === 'claimed' && G.led()[0].pend === 2, [r, r2, F.total]); }
+  { const G = mkGas(rowsN(2)), F = mkPush(); F.send = (s => async t => { const r = await s(t); G.sheets['공용발송기록'].fail = 9; return r; })(F.send);
+    const r = await run(G, F); G.sheets['공용발송기록'].fail = 0; const r2 = await run(G, F, T0 + 10 * MIN);
+    check('⑤ 서버 시트 저장이 계속 실패: 재발송 0', r.recorded === false && F.total === 2 && r2.why === 'already_sent', [r, r2]); }
+  { const G = mkGas(rowsN(2)), F = mkPush(); F.send = (s => async t => { const r = await s(t); G.propFail = 1; return r; })(F.send); const r = await run(G, F);
+    check('⑤ 합계 저장이 한 번 실패해도 같은 결과를 다시 적어 맞춤', r.recorded === true && G.st('accepted') === 2 && G.led()[0].okN === 2, [r, G.led()]); }
+  { let n = 0; const G = mkGas(rowsN(3), { lose: b => b.action === 'pushDailyLedger' && n++ === 0 }), F = mkPush(i => i === 1 ? REJ : OK), r = await run(G, F);
+    check('⑤ 결과 저장 답만 유실: 다시 적어도 결과가 안 바뀜', r.recorded && G.led()[0].okN === 2 && G.led()[0].rej === 1, [r, G.led()]); }
+  { let n = 0; const G = mkGas(rowsN(40), { lose: b => b.action === 'pushDailyTargets' && n++ === 0 }), F = mkPush(), rs = await until(G, F);
+    check('⑤ 선점 답 유실: 같은 번호로 다시 물어 누락 0 · 중복 0', F.dev() === 40 && F.max() === 1 && G.dyc().length === 40, [rs, F.dev(), G.dyc().length]); }
+  { const G = mkGas(rowsN(2), { lose: b => b.action === 'pushDailyTargets' }), F = mkPush(), r = await run(G, F);
+    check('⑤ 선점 답을 끝내 못 받으면 안 보냄(기록에는 보내는 중)', r.act === 'skip' && F.total === 0 && G.st('claimed') === 2, r); }
+  { const G = mkGas(rowsN(2)), F = mkPush(); G.sheets['공용발송기록'] = mkSheet(G); G.sheets['공용발송기록'].fail = 9; const r = await run(G, F);
+    check('⑤ 선점 저장이 안 되면 한 대도 안 보냄', r.act === 'skip' && F.total === 0, r); }
+  { const G = mkGas(rowsN(2)), F = mkPush(); await run(G, F); G.sheets['공용발송기록'].rows = []; const r = await run(G, F, T0 + 10 * MIN);
+    delete G.sheets['공용발송기록']; const r2 = await run(G, F, T0 + 20 * MIN);
+    check('⑤ 기기별 기록이 지워지면(시트 비움·탭 삭제) 안 보냄', r.act === 'skip' && r2.act === 'skip' && F.total === 2, [r, r2]);
+    const G2 = mkGas(rowsN(2), { props: { PUSH_DAILY_LEDGER: '[{' } }), F2 = mkPush(), G3 = mkGas(rowsN(2), { props: { PUSH_DAILY_LEDGER: '[{}]' } });
+    check('⑤ 합계 원장 손상이면 안 보냄(빈 원장으로 보지 않음)', (await run(G2, F2)).act === 'skip' && (await run(G3, F2)).act === 'skip' && F2.total === 0); }
+
+  /* ⑥ 기존 보호 */
+  { const rows = [row(0), row(1, { 2: 0 }), row(2, { 8: 1 }), row(3, { 7: '' }), row(4), row(0), row(5)], G = mkGas(rows, { props: { PUSH_TEST_ENABLED: '1', PUSH_TEST_DEVICE_ID: hex(4) } }), F = mkPush(), r = await run(G, F);
+    check('⑥ 동의 끔·대표 표시·키 없음·고정 대표·중복 줄 제외 → 0번·5번만 한 번씩', F.dev() === 2 && F.cnt[0] === 1 && F.cnt[5] === 1 && F.total === 2 && r.total === 7, [F.cnt, r]);
+    const G2 = mkGas(rowsN(60)), F2 = mkPush(); await run(G2, F2); G2.sheets['알림신청'].rows.forEach((x, i) => { if (i >= 35 && i < 45) x[2] = 0; }); await until(G2, F2);
+    check('⑥ 묶음 사이에 동의를 끈 기기 10대는 안 보냄', F2.dev() === 50 && F2.max() === 1, F2.dev());
+    const G3 = mkGas(rowsN(3)), F3 = mkPush(i => i === 1 ? { ok: false, gone: true, code: 410 } : OK); await run(G3, F3); await run(G3, F3, T0 + 10 * MIN);
+    check('⑥ 만료 기기: 신청 줄 지움 · 다시 안 보냄', G3.sheets['알림신청'].rows.length === 2 && F3.total === 3 && G3.led()[0].gone === 1, G3.led());
+    const G4 = mkGas(rowsN(2)), F4 = mkPush(), old = Object.assign({}, dy, { day: '2026-12-28', id: 'daily-20261228-v1' });
+    check('⑥ 지난 날짜 원고 거절(Worker) · 서버 호출 0', /^msg_/.test((await run(G4, F4, T0, { dy: old })).why) && G4.calls.length === 0 && F4.total === 0);
+    check('⑥ 지난 날짜·모양 틀린 요청 거절(서버)', G4.post({ action: 'pushDailyTargets', proto: 2, mid: old.id, msha: dy.sha256, day: '2026-12-28', request: 'aaaaaaaa-bbbbbbbb', limit: 5 }).err === 'message_invalid' && G4.post({ action: 'pushDailyTargets', proto: 2, mid: dy.id, msha: dy.sha256, day: DAY, request: 'x', limit: 5 }).err === 'request_invalid' && G4.post({ action: 'pushDailyTargets', tok: 'x', proto: 2 }).err === 'auth' && G4.dyc().length === 0);
+    for (const [hm, t, ex] of [['07:59', T0 - 1000, 0], ['08:00', T0, 2], ['08:59', T0 + 59 * MIN, 2], ['09:00', T0 + 60 * MIN, 0]]) { const G5 = mkGas(rowsN(2)), F5 = mkPush(); G5.now = t; await M.morning(env, t, { dy, om: null, gas: async b => /^pushDaily/.test(b.action) ? G5.gas(b) : null, sendOne: F5.send, clock: () => 0 }); check('⑥ 발송 창 ' + hm, F5.total === ex, F5.total); } }
+  { const G = mkGas(rowsN(40)), F = mkPush(); await run(G, F); const v2 = mk(2); await run(G, F, T0 + 10 * MIN, { dy: v2 });
+    check('⑥ 같은 날 v2 로 고쳐도 한 기기 하루 한 번 — 못 받은 5대만 v2', F.dev() === 40 && F.max() === 1 && G.led().map(x => x.okN).join() === '35,5', G.led());
+    G.now = T0 + 24 * 60 * MIN; const d3 = { id: 'daily-20261230-v1', day: '2026-12-30', text: dy.text }; d3.sha256 = sha(d3.text); const F2 = mkPush(); await M.dailyMorning(env, G.now, { dy: d3, gas: G.gas, sendOne: F2.send, clock: () => 0, maxReq: 500 });
+    check('⑥ 다음 날은 모두 다시 받음', F2.dev() === 40 && F2.max() === 1, F2.dev());
+    G.now = T0 + 9 * 24 * 60 * MIN; const d4 = { id: 'daily-20270107-v1', day: '2027-01-07', text: dy.text }; d4.sha256 = sha(d4.text); await M.dailyMorning(env, G.now, { dy: d4, gas: G.gas, sendOne: mkPush().send, clock: () => 0, maxReq: 500 });
+    check('⑥ 7일 지난 기기별 기록은 지움 · 기록에 주소·키 없음', G.dyc().length === 40 && G.dyc().every(r => /^daily-20270107/.test(r[0])) && !/https?:|"P"/.test(JSON.stringify([G.dyc(), G.led()])), G.dyc().length); }
+
+  /* ⑦ 구버전 혼합 */
+  { const F = mkPush(), r = await run({ gas: async b => b.action === 'pushDailyTargets' ? { ok: true, items: rowsN(2).map((x, i) => ({ id: hex(i), e: x[1].slice(1), p: 'P', a: 'A' })), sent: false, total: 2, withKey: 2, owner: 0 } : { ok: true } }, F);
+    check('⑦ 새 Worker + 예전 서버: 안 보냄', r.act === 'skip' && r.why === 'server_old' && F.total === 0, r);
+    const G = mkGas(rowsN(2)), t = G.post({ action: 'pushDailyTargets', mid: dy.id, msha: dy.sha256 });   // 예전 Worker 의 요청 모양 — !ok 면 skip('targets')
+    check('⑦ 예전 Worker + 새 서버: 명단을 안 줌', t.ok === false && t.err === 'daily_protocol' && !t.items && G.dyc().length === 0, t);
+    for (const okN of [1, 0]) { const G2 = mkGas(rowsN(2)), F2 = mkPush(); G2.post({ action: 'pushDailyLedger', mid: dy.id, msha: dy.sha256, day: DAY, n: 2, okN, gone: [] }); const r2 = await run(G2, F2), r3 = await run(G2, F2, T0 + MIN, { dy: mk(2) });
+      check(`⑦ 예전 Worker 가 이미 보낸 날(접수 ${okN}): 새 Worker 는 같은 원고도 v2 도 안 보냄`, F2.total === 0 && r2.why === 'legacy' && r3.why === 'legacy', [r2, r3]); }
+    const G3 = mkGas(rowsN(40)), F3 = mkPush(); await run(G3, F3); G3.post({ action: 'pushDailyLedger', mid: dy.id, msha: dy.sha256, day: DAY, n: 40, okN: 40, gone: [] }); await run(G3, F3, T0 + MIN);
+    check('⑦ 이어 보내는 도중 예전 Worker 결과가 끼면 거기서 멈춤', F3.total === 35, F3.total); }
+
+  /* ⑧ 이어 보내기 알람(장부 객체 'daily-send') — 1000대를 08시대 안에 */
+  { const { Ledger } = await import(path.join(TMP, 'ledger.mjs'));
+    const G = mkGas(rowsN(1000)), F = mkPush(i => i % 100 === 7 ? { ok: false, code: 503 } : OK), kv = new Map(); let al = null, t = T0, alarms = 0;
+    const D0 = Date.now, F0 = globalThis.fetch, st = { get: async k => Array.isArray(k) ? new Map() : kv.get(k), put: async (k, v) => { kv.set(k, v); }, delete: async k => kv.delete(k), getAlarm: async () => al, setAlarm: async x => { al = x; } };
+    const kp = await crypto.webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']), jw = await crypto.webcrypto.subtle.exportKey('jwk', kp.privateKey), pub = M.b64u(Buffer.concat([Buffer.from([4]), Buffer.from(jw.x, 'base64url'), Buffer.from(jw.y, 'base64url')]));
+    G.sheets['알림신청'].rows.forEach(r => { r[7] = JSON.stringify({ p: pub, a: M.b64u(new Uint8Array(16).fill(7)) }); });
+    let req = 0, maxReq = 0; const log0 = console.log;
+    globalThis.fetch = async (u, o) => { req++; u = String(u); if (/daily-msg\.json/.test(u)) return new Response(JSON.stringify(dy)); if (/owner-msg\.json/.test(u)) return { ok: false }; if (u === env.GAS_URL) { req++; G.now = t; return new Response(JSON.stringify(await G.gas(JSON.parse(o.body)))); } const r = await F.send({ e: u }); return { status: r.code }; };
+    Date.now = () => t;
+    const env2 = Object.assign({}, env, { VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: jw.d }), L = new Ledger({ storage: st, blockConcurrencyWhile: f => f() }, env2);
+    const arm = () => L.dailyArm(), drain = async () => { while (al !== null) { t = Math.max(t, al); al = null; req = 0; alarms++; console.log = () => {}; try { await L.alarm(); } finally { console.log = log0; } maxReq = Math.max(maxReq, req); t += 10000; } };
+    try {
+      const m = await M.morning(env2, t, { om: null, dy: undefined, dailyArm: arm, gas: async () => null });
+      await drain(); const t1 = t;
+      check('⑧ 10분 예약 실행은 맡기기만 하고 · 알람이 1000대를 이어 보냄(알람마다 요청 50 이하 · 한 번에 10초로 쳐도 08시대 안)', m.dy.act === 'queued' && F.dev() === 1000 && F.max() === 1 && maxReq <= 50 && alarms === 29 && t1 < T0 + 59 * MIN, [m, F.dev(), F.max(), maxReq, alarms, (t1 - T0) / MIN]);
+      check('⑧ 이어 보내는 동안에는 거절 기기를 바로 다시 두드리지 않음', G.led()[0].rej === 10 && G.led()[0].okN === 990, G.led());
+      t = T0 + 10 * MIN; await arm(); await drain();
+      check('⑧ 다음 10분 실행: 거절 10대만 다시', F.total === 1010 && F.max() === 2, F.total);
+      const n0 = F.total; t = T0 + 60 * MIN; await arm(); await drain(); check('⑧ 09시 이후 알람은 아무것도 안 함', F.total === n0 && !kv.has('daily'));
+    } finally { Date.now = D0; globalThis.fetch = F0; console.log = log0; }
+    const G5 = mkGas(rowsN(40)), F5 = mkPush(), m5 = await M.morning(env, T0, { om: null, dy, dailyArm: async () => { throw Error('x'); }, gas: async b => /^pushDaily/.test(b.action) ? G5.gas(b) : null, sendOne: F5.send, clock: () => 0 });
+    check('⑧ 맡기기에 실패하면 그 자리에서 조금만(요청 30 안) 보내고 나머지는 다음 실행', m5.dy.act === 'send' && m5.dy.n === 19 && m5.dy.more === true && F5.max() === 1, m5.dy); }
+
+  /* ⑨ 응답 나누기 · 실제 sendOne 으로 나가기 전 실패 */
+  const c = x => M.dailyClass(x);
+  check('⑨ 접수·만료·거절·불명 나누기', c(OK) === 'ok' && c({ ok: false, gone: true, code: 410 }) === 'gone' && [400, 403, 413, 429, 500, 503, 'host'].every(k => c({ ok: false, code: k }) === 'rej') && [408, 502, 504, 204, 302, 'err', undefined].every(k => c({ ok: false, code: k }) === 'unk') && c(null) === 'unk');
+  { const G = mkGas(rowsN(1)); let hit = 0; const r = await M.dailyMorning(env, T0, { dy, gas: G.gas, clock: () => 0, fetch: async () => { hit++; } });
+    check('⑨ 키가 잘못돼 요청이 나가지도 않은 기기는 불명이 아니라 거절', r.rej === 1 && r.unk === 0 && hit === 0, r); }
+  check('⑨ index.js 예약 실행이 알람에 맡김', /dailyArm: \(\) => env\.LEDGER\.get\(env\.LEDGER\.idFromName\('daily-send'\)/.test(fs.readFileSync(path.join(ROOT, 'worker', 'src', 'index.js'), 'utf8')));
+
+  console.log(`공용 아침 비서톡 안전 발송(#341): ${pass}개 통과, ${fail}개 실패`); process.exit(fail ? 1 : 0);
+})().catch(e => { console.log('시험 오류', e && e.stack); process.exit(1); });
