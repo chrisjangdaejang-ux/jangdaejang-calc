@@ -167,10 +167,10 @@ const FREE_STEPS = [
    글자 모양(인터넷등기소 양식): 【 갑 구 】(소유권) · 【 을 구 】(소유권 이외 권리) 표의 한 줄 = 순위번호 · 등기목적 · 접수(2020년3월5일 제12345호) · 등기원인 · 권리자 및 기타사항.
    '3번근저당권설정등기말소' 같은 줄이 있으면 그 순위번호는 지워진 것으로 봐요. 맨 뒤 '주요 등기사항 요약'은 같은 내용이 겹쳐서 읽지 않아요.
    파일·이름·주민번호는 어디에도 보내지 않고, 이 함수는 이름을 가린 결과만 돌려줘요. */
-const PURP = '(?:[0-9]+(?:-[0-9]+)?번)?(?:(?!\\s\\d{1,3}\\s)[가-힣0-9()·\\s]){0,30}?(?:소유권보존|소유권이전청구권가등기|소유권이전|지분전부이전|지분일부이전|지분이전|근저당권설정|근저당권변경|근저당권이전|근저당권일부이전|저당권설정|저당권변경|전세권설정|전세권변경|전세권이전|주택임차권|임차권설정|임차권등기|지상권설정|구분지상권설정|지역권설정|권리질권|근질권|환매특약|예고등기|가압류|압류|가처분|임의경매개시결정|강제경매개시결정|경매개시결정|신탁|말소회복|회복|말소|등기명의인표시변경|경정|변경|가등기)(?:등기)?';
+const PURP = '(?:[0-9]+(?:-[0-9]+)?번)?(?:(?!\\s\\d{1,3}\\s)[가-힣0-9()· ]){0,30}?(?:소유권보존|소유권이전청구권가등기|소유권일부이전|소유권이전|지분전부이전|지분일부이전|지분이전|근저당권설정|근저당권변경|근저당권이전|근저당권일부이전|저당권설정|저당권변경|전세권설정|전세권변경|전세권이전|주택임차권|임차권설정|임차권등기|지상권설정|구분지상권설정|지역권설정|권리질권|근질권|환매특약|예고등기|가압류|압류|가처분|임의경매개시결정|강제경매개시결정|경매개시결정|신탁|말소회복|회복|말소|등기명의인표시변경|경정|변경|가등기)(?:등기)?';
 const ROW = new RegExp('(?:^|\\s)(\\d{1,3}(?:-\\d{1,3})?)(?=(\\s*))\\2(?![번년월일호]|층|동|길|\\d+(?:[^\\d번]|$))(' + PURP + ')\\s+(\\d{4})\\s*년\\s*(\\d{1,2})\\s*월\\s*(\\d{1,2})\\s*일\\s*(?:제\\s*[\\d,]+\\s*호)?', 'g');
 /* 줄 시작처럼 보이는 곳(순위번호 + 권리 이름) — ROW 로 못 나눈 줄(날짜·접수 글자를 못 읽은 줄)을 찾아 '판독 불가'로 돌리는 데 써요 */
-const CAND = /(?:^|\s)(\d{1,3}(?:-\d{1,3})?)\s*(?![번년월일호\d])((?:\d+(?:-\d+)?번)?[가-힣]{0,24}?(?:소유권|근저당|저당권|전세권|임차권|지상권|지역권|질권|환매|압류|가처분|경매|신탁|가등기|예고등기|말소|회복|지분))/g;
+const CAND = /(?:^|\s)(\d{1,3}(?:-\d{1,3})?) *(?![번년월일호\d])((?:\d+(?:-\d+)?번)?[가-힣]{0,24}?(?:소유권|근저당|저당권|전세권|임차권|지상권|지역권|질권|환매|압류|가처분|경매|신탁|가등기|예고등기|말소|회복|지분))(?![가-힣]{0,2}자(?:\s|$))/g;
 const HOLDER = /(소유자|공유자|근저당권자|저당권자|전세권자|임차권자|지상권자|지역권자|질권자|채권자|가처분권자|수탁자|가등기권자|권리자)\s+((?:주식회사|\(주\)|유한회사|재단법인|사단법인)?\s*[가-힣A-Za-z0-9()·*“”"]{1,30}(?:\s*(?:주식회사|은행|캐피탈|금고|조합|저축은행|대부))?)/;
 const SHARE = /지분\s*(\d{1,4})\s*분\s*의\s*(\d{1,4})/g;
 const pad2 = n => String(n).padStart(2, '0');
@@ -188,12 +188,30 @@ const REBUILT_TX = '원본이 아닌 재구성본이에요. 계약 전 대법원
 /** 줄 단위 다듬기(줄을 합치기 전에): 표 칸 줄(|)·안내 띠 줄 빼기, 칸 안에서 줄바꿈된 등기목적 이어 붙이기 */
 function preLines(text) {
   const L = String(text == null ? '' : text).replace(/\r/g, '\n').replace(/[ 　]/g, ' ').split('\n')
-    .map(l => /가\s*공\s*한\s*문\s*서|법\s*적\s*인?\s*효\s*력\s*을?\s*갖\s*지|권\s*리\s*분\s*석/.test(l) && !/\d{4}\s*년/.test(l) ? '' : l.replace(/(^|\s)[|ㅣ｜](?=\s|$)/g, '$1'));
+    .map(l => /가\s*공\s*한\s*문\s*서|법\s*적\s*인?\s*효\s*력\s*을?\s*갖\s*지|권\s*리\s*분\s*석/.test(l) && !/\d{4}\s*년/.test(l) || /^\s*열\s*람\s*용\s*$/.test(l) ? ''
+      /* 사진·스캔 글자 인식이 표 세로줄을 | ㅣ ｜ ¦ _ ! 로 읽어요(12/28 형태별 시험 R2) — 낱자 'ㅣ'·'|' 는 등기부 글자에 없어서 어디서든 지우고, _ ! 는 따로 떨어진 것만 */
+      : l.replace(/[|ㅣ｜¦]/g, ' ').replace(/(^|\s)[_!]+(?=\s|$)/g, '$1'));
+  const RL = /^(\s*\d{1,3}(?:-\d{1,3})?\s+)([가-힣0-9()]+?)(\s+\d{4}\s*년.*)$/;
   for (let i = 0; i + 1 < L.length; i++) {
-    const m = /^(\s*\d{1,3}(?:-\d{1,3})?\s+)([가-힣0-9()]+?)(\s+\d{4}\s*년.*)$/.exec(L[i]);
-    if (!m || PEND.test(m[2])) continue;
-    const n = /^\s*([가-힣]{1,8})(?=\s|$)/.exec(L[i + 1]);
-    if (n && PEND.test(m[2] + n[1])) { L[i] = m[1] + m[2] + n[1] + m[3]; L[i + 1] = L[i + 1].slice(n[0].length); }
+    const m = RL.exec(L[i]);
+    if (!m) continue;
+    /* 등기목적 칸이 여러 줄(인터넷등기소 PDF: '소유권이전 / 신탁', '소유권이전 / 2번신탁등기 / 말소')이면 다음 줄들 맨 앞 조각을 모아요.
+       목적이 덜 끝났으면 목적에 잇고, 이미 끝났으면 그 줄 내용 끝에 붙여 'N번…등기말소'(같은 줄 안 말소)를 알아보게 해요 */
+    let pur = m[2], frag = '';
+    for (let j = i + 1; j < L.length && j <= i + 8 && !RL.test(L[j]); j++) {
+      const n = /^\s*((?:\d{1,3}(?:-\d{1,3})?번)?[가-힣]{1,12})(?=\s|$)/.exec(L[j]);
+      if (!n) continue;
+      const tk = n[1], open = !PEND.test(pur) || (/^\d+(?:-\d+)?번/.test(pur) && !/(?:말소|회복|변경|이전|경정)$/.test(pur)), fr = frag && !PEND.test(frag);
+      const isF = /^\d/.test(tk) ? /번/.test(tk) : (open && PEND.test(pur + tk)) || (fr && PEND.test(frag + tk)) || /^(?:신탁|말소|기말소|등기말소|설정등기말소|부이전|시변경|표시변경)$/.test(tk);
+      if (!isF) continue;
+      if (open && !frag && (PEND.test(pur + tk) || /^(?:말소|기말소|등기말소)$/.test(tk))) pur += tk; else frag += (frag && !fr ? ' ' : '') + tk;
+      L[j] = L[j].slice(n[0].length);
+    }
+    /* 접수 날짜 칸 줄바꿈('2024년10월10' / '일') — 다음 줄 맨 앞(목적 조각 뒤)의 '일'을 붙여요 */
+    let rest = m[3];
+    const dm = /^(\s+\d{4}\s*년\s*\d{1,2}\s*월\s*\d{1,2})(?!\s*일)(?=\s|$)/.exec(rest), dn = i + 1 < L.length ? /^\s*일(?=\s|$)/.exec(L[i + 1]) : null;
+    if (dm && dn) { rest = dm[1] + '일' + rest.slice(dm[1].length); L[i + 1] = L[i + 1].slice(dn[0].length); }
+    L[i] = m[1] + pur + rest + (frag ? ' ' + frag : '');
   }
   return L.join('\n');
 }
@@ -204,7 +222,7 @@ function sumOwners(tail) {
   const rows = [], R = /(\S{1,30})\s*\(\s*(소\s*유\s*자|공\s*유\s*자)\s*\)/g; let m; const hits = [];
   while ((m = R.exec(sec))) hits.push({ i: m.index, end: R.lastIndex, name: m[1], role: m[2].replace(/\s+/g, '') });
   hits.forEach((h, k) => {
-    const body = sec.slice(h.end, k + 1 < hits.length ? hits[k + 1].i : undefined), no = /(?:^|\s)(\d{1,3}(?:-\d{1,3})?)\s*$/.exec(body.trim() ? ' ' + body.trim() : '');
+    const body = sec.slice(h.end, k + 1 < hits.length ? hits[k + 1].i : undefined), bt = body.replace(/지\s*분\s*\d{1,4}\s*분\s*의\s*\d{1,4}/g, ' ').replace(/[/,·]/g, ' ').trim(), no = /(?:^|\s)(\d{1,3}(?:-\d{1,3})?)\s*$/.exec(bt ? ' ' + bt : '');
     rows.push({ name: h.name.replace(/[“”"'*]+/g, '**').replace(/^[^가-힣A-Za-z(]+/, ''), role: h.role, no: no ? no[1] : '', sole: /단\s*독\s*소\s*유/.test(body) });
   });
   /* 2. 소유지분을 제외한 소유권에 관한 사항(갑구 압류·가처분 등) · 3. (근)저당권 및 전세권 등(을구) — 쪽이 빠졌는지 본문과 맞춰 보는 데 써요(12/28 ChatGPT QA P0-1).
@@ -247,8 +265,9 @@ function nameCmp(a, b) {
 function parseText(text, o) {
   o = o || {};
   const rebuilt = REBUILT.test(String(text == null ? '' : text));
-  let s = preLines(text);
-  s = s.replace(/\s+/g, ' ');
+  /* 줄 경계는 '\u2028'(정규식 \s 에 들어감)로 남겨요 — 순위번호는 표의 줄 맨 앞에만 있어서, 앞 줄 끝 숫자(주소 '시험로 10'·'(2024카단1234)')를
+     순위번호로 잡지 않게 해요(12/28 형태별 시험 R1) */
+  let s = preLines(text).split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\u2028');
   let tail = '';
   const cut = s.search(/주\s*요\s*등\s*기\s*사\s*항\s*요\s*약/); if (cut > 0) { tail = s.slice(cut); s = s.slice(0, cut); }
   const asofM = /(?:열람|발급)\s*일시\s*:?\s*(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/.exec(s) || /(?:열람|발급)\s*일시\s*:?\s*(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/.exec(tail)
@@ -270,6 +289,11 @@ function parseText(text, o) {
       const lead = m[0].length - m[0].replace(/^\s+/, '').length;
       ms.push({ i: m.index + lead, end: ROW.lastIndex, no: m[1], purpose: m[3].replace(/\s+/g, ''), at: `${m[4]}-${pad2(m[5])}-${pad2(m[6])}`, okDate: +m[5] >= 1 && +m[5] <= 12 && +m[6] >= 1 && +m[6] <= 31 });
     }
+    /* 줄 단위 글자(PDF·사진)면 순위번호는 줄 맨 앞에만 있어요 → 줄 중간에서 잡힌 '번호+목적+날짜'(앞 줄 끝 주소 번지 등)는 줄 시작으로 보지 않아요.
+       줄 중간 것을 버려 번호가 비면 아래 '번호 없음'·못 나눈 줄 확인이 판독 불가로 돌려요(틀린 단정 대신 멈춤) */
+    const atLine = i => i === 0 || part[i - 1] === '\u2028';
+    const nLine = ms.filter(x => atLine(x.i)).length;
+    if (nLine >= 1 && part.split('\u2028').length >= 3) { for (let k = ms.length - 1; k >= 0; k--) if (!atLine(ms[k].i)) ms.splice(k, 1); }
     /* 사진 글자 인식이 부기 번호의 '-'를 빠뜨림('4-1' → '41'): 번호가 건너뛰고 목적이 'N번…'으로 앞 줄을 가리키면 부기로 되돌림 */
     let topNo = 0;
     ms.forEach(x => {
@@ -301,7 +325,7 @@ function parseText(text, o) {
       /* 공동 소유(지분): '공유자 지분 2분의 1 홍길동 …' 또는 '공유자 홍길동 지분 2분의 1' */
       const owners = []; let sm; SHARE.lastIndex = 0;
       while ((sm = SHARE.exec(body))) {
-        const aft = /^\s*(?:공유자\s*)?((?:주식회사\s*)?[가-힣]{2,12}(?:주식회사)?)/.exec(body.slice(SHARE.lastIndex)), bef = /(?:공유자|소유자)\s+([가-힣]{2,12})\s*$/.exec(body.slice(Math.max(0, sm.index - 24), sm.index));
+        const aft = /^\s*(?:공유자\s*)?(?:제\s*[\d,]+\s*호\s*)?(?:(?:매매|증여|상속|교환|판결|공매|재산분할|협의분할에\s*의한\s*상속)\s+)?((?:주식회사\s*)?[가-힣]{2,12}(?:주식회사)?)/.exec(body.slice(SHARE.lastIndex)), bef = /(?:공유자|소유자)\s+([가-힣]{2,12})\s*$/.exec(body.slice(Math.max(0, sm.index - 24), sm.index));
         const nm = aft && !/^(?:공유자|소유자|지분|주소|서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충청|충북|충남|전라|전북|전남|경상|경북|경남|제주)/.test(aft[1]) ? aft[1] : bef ? bef[1] : '';
         owners.push({ name: nm, num: +sm[2], den: +sm[1] });
       }
@@ -376,26 +400,55 @@ function regSum(reg) {
   const FULL = /소유권보존|소유권이전|공유자전원지분(?:전부)?이전/;
   const own = liveG.filter(x => FULL.test(x.purpose) && !/가등기/.test(x.purpose) && !/^\d+(?:-\d+)?번/.test(x.purpose));
   const last = own[own.length - 1], lastNo = last ? +last.no.split('-')[0] : 0;
-  const shareRows = liveG.filter(x => /지분/.test(x.purpose) && !FULL.test(x.purpose) && +x.no.split('-')[0] > lastNo);
+  const shareRows = liveG.filter(x => /지분|소유권일부이전/.test(x.purpose) && !FULL.test(x.purpose.replace('소유권일부이전', '')) && !x.sub && !x.rec && +x.no.split('-')[0] > lastNo);
   const grp = last ? own.filter(x => x.no === last.no) : [];
   if (last) { sum.owner = jgMaskName(last.holder); sum.ownerAt = jgOkDate(last.at) ? String(last.at) : ''; }
+  /* 지분 장부: 마지막 소유권 전부 줄의 소유자(들)에서 시작해, 그 뒤 지분 이전(소유권일부이전 · N번 OOO 지분전부/일부이전)을 차례로 옮겨요
+     (12/28 형태별 시험 R3: 지분전부이전으로 혼자 남았는데 공동 소유로 표시 · R4: 소유권일부이전으로 공유가 됐는데 단독으로 표시) */
+  const fr = (n, d) => ({ n: n, d: d }), fadd = (a, b) => fr(a.n * b.d + b.n * a.d, a.d * b.d), fsub = (a, b) => fr(a.n * b.d - b.n * a.d, a.d * b.d), fz = a => Math.abs(a.n / a.d) < 1e-9;
+  let book = null, bookOk = true, bookAt = '';
+  if (last) {
+    const ws = []; grp.forEach(x => (x.owners || []).forEach(w => ws.push(w)));
+    if (ws.length) book = ws.map(w => ({ raw: w.name, f: fr(w.num, w.den) }));
+    else if (last.role !== '공유자' && last.holder) book = [{ raw: last.holder, f: fr(1, 1) }];
+  }
+  const findW = nm => (book || []).filter(w => w.raw && nameCmp(w.raw, nm) === 'ok');
+  shareRows.forEach(x => {
+    if (!book) { bookOk = false; return; }
+    const tg = (x.owners || []).filter(w => w.den > 0);
+    const sm = /^(\d+(?:-\d+)?)번(.+?)지분(전부|일부)?이전/.exec(x.purpose);
+    let src = null;
+    if (sm) { const c = findW(sm[2]); if (c.length === 1) src = c[0]; }
+    else if (/소유권일부이전/.test(x.purpose) && book.length === 1) src = book[0];
+    if (!src || !tg.length || tg.some(w => !w.name)) { bookOk = false; return; }
+    const moved = tg.reduce((v, w) => fadd(v, fr(w.num, w.den)), fr(0, 1));
+    if (sm && sm[3] !== '일부' && Math.abs(moved.n / moved.d - src.f.n / src.f.d) > 1e-9) { bookOk = false; return; }
+    src.f = fsub(src.f, moved);
+    if (src.f.n / src.f.d < -1e-9) { bookOk = false; return; }
+    tg.forEach(w => { const c = findW(w.name); if (c.length === 1) c[0].f = fadd(c[0].f, fr(w.num, w.den)); else book.push({ raw: w.name, f: fr(w.num, w.den) }); });
+    book = book.filter(w => !fz(w.f)); bookAt = jgOkDate(x.at) ? String(x.at) : '';
+  });
+  const red = f => { const g = (a, b) => b ? g(b, a % b) : a, k = g(Math.abs(f.n), Math.abs(f.d)) || 1; return { num: f.n / k, den: f.d / k }; };
   const owners = [];
-  grp.forEach(x => (x.owners || []).forEach(w => owners.push({ name: jgMaskName(w.name), num: w.num, den: w.den })));
-  sum.co = owners.length >= 2 || grp.some(x => x.role === '공유자') || shareRows.length > 0;
-  sum.owners = owners;
+  if (book && bookOk && (book.length >= 2 || shareRows.length)) book.forEach(w => { const r = red(w.f); owners.push({ name: jgMaskName(w.raw), num: r.num, den: r.den }); });
+  else grp.forEach(x => (x.owners || []).forEach(w => owners.push({ name: jgMaskName(w.name), num: w.num, den: w.den })));
+  const soleNow = book && bookOk && shareRows.length && book.length === 1;
+  sum.co = !soleNow && (owners.length >= 2 || grp.some(x => x.role === '공유자') || shareRows.length > 0);
+  if (soleNow) { sum.owner = jgMaskName(book[0].raw); sum.ownerAt = bookAt || sum.ownerAt; }
+  sum.owners = sum.co ? owners : [];
   const extra = [];
   if (sum.co) {
     if (owners.length) sum.owner = owners.map(w => `${w.name || '이름 확인 필요'}(지분 ${w.den}분의 ${w.num})`).join(' · ');
     const tot = owners.reduce((v, w) => v + (w.den > 0 ? w.num / w.den : 0), 0);
-    if (shareRows.length || !owners.length || Math.abs(tot - 1) > 0.001) extra.push({ k: 'share', t: QMISS.share + (shareRows.length ? '(지분이 따로 옮겨진 기록이 있어요)' : '') });
-  }
+    if ((shareRows.length && !bookOk) || !owners.length || Math.abs(tot - 1) > 0.001) extra.push({ k: 'share', t: QMISS.share + (shareRows.length ? '(지분이 따로 옮겨진 기록이 있어요)' : '') });
+  } else if (shareRows.length && !soleNow) extra.push({ k: 'share', t: QMISS.share + '(지분이 따로 옮겨진 기록이 있어요)' });
   /* 맨 뒤 '주요 등기사항 요약'(소유지분현황)과 맞춰 보기: 순위번호·단독/공동이 다르면 집주인을 단정하지 않고 '확인 필요' */
   const SR = reg.sumOwn || null, SO = SR && SR.rows && SR.rows.length ? SR.rows : null;
   sum.ownerCheck = ''; sum.nameCheck = '';
   if (SO && last) {
     const soleS = SO.length === 1 && (SO[0].sole || SO[0].role === '소유자'), noOk = SO.every(r => !r.no || +r.no.split('-')[0] === lastNo || shareRows.some(x => x.no === r.no));
     /* 이름: 보이는 글자(가린 * 빼고)가 다르면 '불일치' — 모양·순위가 같아도 같은 사람으로 보지 않아요(12/28 ChatGPT QA P0-2: 나** ↔ 김**, 가상인 ↔ 김가상) */
-    const best = r => { const c = soleS ? [nameCmp(last.holder, r.name)] : owners.map(w => nameCmp(w.name, r.name)).concat(grp.map(x => nameCmp(x.holder, r.name))); return c.indexOf('ok') >= 0 ? 'ok' : c.indexOf('unk') >= 0 || !c.length ? 'unk' : 'diff'; };
+    const best = r => { const c = soleS ? [nameCmp(soleNow ? book[0].raw : last.holder, r.name)] : owners.map(w => nameCmp(w.name, r.name)).concat(grp.map(x => nameCmp(x.holder, r.name))); return c.indexOf('ok') >= 0 ? 'ok' : c.indexOf('unk') >= 0 || !c.length ? 'unk' : 'diff'; };
     const nc = SO.map(best); sum.nameCheck = nc.indexOf('diff') >= 0 ? 'diff' : nc.indexOf('unk') >= 0 ? 'unk' : 'ok';
     if (soleS === !sum.co && noOk && sum.nameCheck !== 'diff') {
       sum.ownerCheck = 'ok';
@@ -412,7 +465,7 @@ function regSum(reg) {
   /* 맨 뒤 요약의 갑구 기타 권리(압류·가처분 등)·을구 권리(근저당·전세권 등)를 본문과 맞춰 보기(12/28 ChatGPT QA P0-1).
      요약에 있는데 본문에 없으면 쪽(줄)이 빠진 것 → 판독 불가 · 금액이 다르면 금액 확인 못 함 · 본문에 살아 있는데 요약에 없어도 판독 불가 */
   const isMain = x => !x.sub && !x.rec && !/^\d+(?:-\d+)?번/.test(x.purpose);
-  const bodyE = liveE.filter(isMain), bodyG = liveG.filter(x => isMain(x) && !FULL.test(x.purpose) && !/(지분|등기명의인표시|경정|변경)/.test(x.purpose));
+  const bodyE = liveE.filter(isMain), bodyG = liveG.filter(x => isMain(x) && !(FULL.test(x.purpose) && !/가등기/.test(x.purpose)) && !/(지분|소유권일부이전|등기명의인표시|경정|변경)/.test(x.purpose));
   const same = (y, z) => y.no === z.no || (z.no.indexOf('-') < 0 && y.no.split('-')[0] === z.no);
   [['eul', SR && SR.eul, bodyE, '을구'], ['gap', SR && SR.gapEtc, bodyG, '갑구']].forEach(([k, P, B, nm]) => {
     if (!P || (P.st !== 'items' && P.st !== 'none')) return;
