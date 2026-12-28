@@ -1287,8 +1287,8 @@ $('mlist').addEventListener('click', e => {
 
 function render(){
   if (!MAP || !IX) return;
-  if (!liveOn()) liveStop();                                        // 시·도·구 보기, 지역 분석으로 바뀐 때도(kView 를 거치지 않음)
   fsMeasure();
+  if (!liveOn()) liveStop();                                        // 시·도·구 보기, 지역 분석으로 바뀐 때도(kView 를 거치지 않음)
   const z = MAP.zoom(), lv = C.level(z), bb = MAP.bounds(), next = new Map(), gl = [], djc = [];
   const showA = !K || K.shows(S.kd, 'a'), kindName = (KTAG(S.kd).full || KTAG(S.kd).t || '');
   let showName = false;
