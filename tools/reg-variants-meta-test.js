@@ -7,6 +7,9 @@ const { grade } = require('./reg-variants/grade.js');
 const G = require('../assets/guard-core.js');
 const RV = path.join(__dirname, 'reg-variants'), FX = path.join(RV, 'fixtures');
 const KF = JSON.parse(fs.readFileSync(path.join(RV, 'known-fail.json'), 'utf8'));
+/* apt-basic.pdf 는 12/28 근본 수정으로 고쳐져 known-fail 에서 빠졌어요. 시험이 '알려진 실패 키여도 새 위험 증상·안전 관문은 잡는지' 보려면
+   예전 알려진 실패(첫 측정 서명)를 시험 사본에만 다시 넣어요(실제 known-fail.json 은 바꾸지 않음) */
+const KFX = () => { const k = JSON.parse(JSON.stringify(KF)); ['A', 'B'].forEach(p => { k.items['apt-basic.pdf.' + p] = k.items['apt-basic.pdf.' + p] || { st: 'fatal', cause: 'R1', sig: ['flag:seize:want=0:got=r', 'lien:n:extra=12000'] }; }); return k; };
 let bad = 0, n = 0;
 const ok = (c, m) => { n++; if (!c) { bad++; console.log('실패:', m); } else console.log('ok:', m); };
 function copy() {
@@ -33,7 +36,7 @@ const CLEAN = ['등기사항전부증명서(말소사항 포함) - 집합건물'
 /* 재현 2) apt-basic.pdf 의 A·B 글자를 깨끗한 단일 소유 등기부로 교체 → 이미 알려진 fatal 키라도 새 위험 증상·안전 관문으로 실패 */
 { const t = copy(), f = path.join(t.fx, 'apt-basic.pdf.json'), d = JSON.parse(fs.readFileSync(f, 'utf8'));
   d.a.text = CLEAN; d.a.real = { err: null, apply: false, shown: true }; d.b.text = CLEAN; d.b.weak = []; fs.writeFileSync(f, JSON.stringify(d));
-  const r = run(t);
+  const r = run(t, KFX());
   ['A', 'B'].forEach(p => {
     ok(has(r, new RegExp(`새 위험 증상: apt-basic\\.pdf\\.${p} .*owner:want=박\\*험`)), `재현 2-${p}: 소유자 다름(가*인 ≠ 박*험) → 새 위험 증상`);
     ok(has(r, new RegExp(`안전 관문: apt-basic\\.pdf\\.${p} .*S:none:lien=18000`)), `재현 2-${p}: 살아 있는 근저당 1.8억 '없어요' → 안전 관문`);
@@ -52,7 +55,8 @@ const CLEAN = ['등기사항전부증명서(말소사항 포함) - 집합건물'
   const fakeCo = { expect: { reg: true, co: true, owners: [['김가나', 1, 2], ['이다라', 1, 2]], liens: [], flags: {} } };
   const regCo = JSON.parse(JSON.stringify(reg)); regCo.gap = regCo.gap.map(x => Object.assign({}, x, { role: '공유자', owners: [] }));
   const g2 = grade(fakeCo, 'pdf', { reg: regCo }, 'A');
-  ok(g2.st !== 'pass' && g2.sig.some(s => /^co-owners:.*got=-$/.test(s)), `공동 소유자 목록 비어 있음 → ${g2.st} (${g2.why.join(' · ')})`); }
+  ok(g2.st !== 'pass' && g2.sig.some(s => /^co-owners:.*got=-$/.test(s) || s === 'held:owner:want=co'),   // 12/28 R6: 판독 불가면 공유 목록을 단정하지 않고 '확인 필요'(held)로 둠 — 둘 다 pass 아님
+     `공동 소유자 목록 비어 있음 → ${g2.st} (${g2.why.join(' · ')})`); }
 
 /* 재현 4) nofixture·알 수 없는 폼은 결과 미획득 실패, 실제 등기부 아님 거절만 pass */
 { const notReg = { expect: { reg: false } }, regCase = JSON.parse(fs.readFileSync(path.join(RV, 'cases.json'), 'utf8'))[0];
@@ -73,11 +77,13 @@ const CLEAN = ['등기사항전부증명서(말소사항 포함) - 집합건물'
 { const t = copy(), cs = JSON.parse(fs.readFileSync(t.cases, 'utf8')); cs[0].forms.push('photo-blur'); fs.writeFileSync(t.cases, JSON.stringify(cs));
   const r = run(t); ok(has(r, /모르는 폼 'photo-blur'/), `cases.json 에 모르는 폼 → 실패(${r.bad})`); }
 /* 덧붙임) 키만 있고 서명 없는 면제·모집단 밖 면제 키는 안 됨 */
-{ const kf = JSON.parse(JSON.stringify(KF)); delete kf.items['apt-basic.pdf.A'].sig; kf.items['ghost.pdf.A'] = { st: 'fatal', sig: [] };
-  const r = run(copy(), kf); ok(has(r, /서명\(sig\)이 없음: apt-basic\.pdf\.A/) && has(r, /모집단 밖 키 ghost\.pdf\.A/), `서명 없는 면제·유령 키 → 실패(${r.bad})`); }
-/* 덧붙임) 알려진 fatal 의 금액만 바뀌어도(1.2억 → 1.3억) 새 위험 증상 */
-{ const kf = JSON.parse(JSON.stringify(KF)); kf.items['apt-basic.pdf.A'].sig = kf.items['apt-basic.pdf.A'].sig.map(s => s.replace('extra=12000', 'extra=13000'));
-  const r = run(copy(), kf); ok(has(r, /새 위험 증상: apt-basic\.pdf\.A .*lien:n:extra=12000/), `금액 서명 바뀜 → 실패(${r.bad})`); }
+{ const kf = KFX(), k0 = Object.keys(KF.items)[0]; delete kf.items[k0].sig; kf.items['ghost.pdf.A'] = { st: 'fatal', sig: [] };   // 아직 실패 중인 키(고쳐진 키는 서명 검사 전에 '고쳐짐'으로 빠짐)
+  const r = run(copy(), kf); ok(has(r, new RegExp('서명\\(sig\\)이 없음: ' + k0.replace(/\./g, '\\.'))) && has(r, /모집단 밖 키 ghost\.pdf\.A/), `서명 없는 면제·유령 키 → 실패(${r.bad})`); }
+/* 덧붙임) 알려진 실패의 금액만 바뀌어도(2억 → 1.9억) 새 위험 증상 — 사본 fixture 의 변경 금액을 1.9억으로 바꿈 */
+{ const t = copy(), f = path.join(t.fx, 'apt-basic.pdf.json'), d = JSON.parse(fs.readFileSync(f, 'utf8'));
+  d.a.text = d.a.text.replace('금180,000,000원', '금190,000,000원'); fs.writeFileSync(f, JSON.stringify(d));
+  const kf = KFX(); kf.items['apt-basic.pdf.A'] = { st: 'fatal', cause: 'R1', sig: ['lien:want=18000:got=20000'] };
+  const r = run(t, kf); ok(has(r, /새 위험 증상: apt-basic\.pdf\.A .*lien:want=18000:got=19000/), `금액 서명 바뀜 → 실패(${r.bad})`); }
 
 console.log(`reg-variants-meta: ${n}개 확인 · 실패 ${bad}개`);
 if (bad) process.exitCode = 1;
