@@ -42,7 +42,7 @@ async function runUi(o, ctx0) {
       FIRST = (om ? '첫 화면 오늘 원고 표시: ' + omTxt.replace(/\s+/g, ' ') : '첫 화면 오늘 원고 안 보임(45초)') + ` · 서버 ownerToday ${otd.ms == null ? '응답 없음' : otd.ms + 'ms ' + otd.body.replace(/[\r\n|]+/g, ' ')}`;
       fs.writeFileSync(path.join(out, 'first-screen.json'), JSON.stringify({ ok: om, text: omTxt, ownerToday: otd, shot: 'shots/first-screen-om.png' }));
     }
-    const hist = [];
+    const hist = [], pii = new Set();   // 이 대화의 번지 기억(run.js 와 같은 가림)
     for (let k = 0; k < (it.turns || []).length; k++) {
       const q = it.turns[k].t, n0 = await pg.evaluate(() => document.querySelectorAll('#chat .gb.bot:not(.om)').length), l0 = llm.length, t0 = Date.now();
       await pg.evaluate(() => { window.JDJ_LAST_TRACE = null; }).catch(() => null);
@@ -72,15 +72,15 @@ async function runUi(o, ctx0) {
       const fails = [].concat(!ai && !card ? ['실제 AI 요청 없음(규칙 답)'] : [], fb ? ['폴백·장애 문구'] : [], scen ? ['엉뚱한 단지 되묻기'] : [], v.over || v.sw > 412 ? ['화면 넘침'] : [], !v.text ? ['빈 답'] : []);
       if (stable < 6) fails.push('답변 표시 완료 미확인');
       (it.turns[k].checks || []).forEach(c => { try { const re = new RegExp(c.re); if (c.k === 'has' && !re.test(v.text)) fails.push(c.cause || '필수 내용 없음'); if (c.k === 'not' && re.test(v.text)) fails.push(c.cause || '금지 내용'); } catch (e) { fails.push('검사식 오류'); } });
-      const tr = await pg.evaluate(() => window.JDJ_LAST_TRACE || null).catch(() => null), res = tr && Array.isArray(tr.res) ? tr.res : [], tools = tr && Array.isArray(tr.tools) ? tr.tools : [];
+      const tr = await pg.evaluate(() => window.JDJ_LAST_TRACE || null).catch(() => null), res0 = tr && Array.isArray(tr.res) ? tr.res : [], res = require('./run.js').resBrief(res0, pii), tools = tr && Array.isArray(tr.tools) ? tr.tools : [];
       let jd = null;
-      if (KEY && v.text) { jd = await SIM.judgeTurn(KEY, P, hist, q, { text: v.text, res }, it.turns[k].expect || ''); judgeWon += jd.won || 0; }
+      if (KEY && v.text) { jd = await SIM.judgeTurn(KEY, P, hist, q, { text: v.text, res }, it.turns[k].expect || '', undefined, { pii }); judgeWon += jd.won || 0; }
       if (KEY) G.applyJudge(fails, jd);
       hist.push({ r: 'u', t: q }); hist.push({ r: 'b', t: clip(v.text, 900) });
       const first = clip(v.text.split('\n').find(x => x.trim()) || '', 140);
-      rows.push({ sid: it.id, act: it.turns[k].act, i: k, domain: it.domain || '화면', q, ok: !fails.length, fails, cats: fails.length ? ['ui'] : [], live: ai, card, kind: 'ui', text: clip(v.text, 2500), first, ms, ack, shot,
+      rows.push(require('./run.js').maskRow(pii, { sid: it.id, act: it.turns[k].act, i: k, domain: it.domain || '화면', q, ok: !fails.length, fails, cats: fails.length ? ['ui'] : [], live: ai, card, kind: 'ui', text: clip(v.text, 2500), first, ms, ack, shot,
         judge: jd && jd.ok !== null ? { s: jd.score, i: jd.intent, c: jd.context, n: jd.natural, e: jd.expert, w: jd.wrong ? 1 : 0, m: jd.fakemem ? 1 : 0, d: jd.nodata ? 1 : 0, why: jd.why } : undefined, warns: [], tools,
-        res: res.map(x => ({ tool: x.tool, ok: !!(x.r && x.r.ok), why: (x.r && x.r.why) || '', head: clip(x.r && x.r.value && x.r.value.head, 120) })), fb: tr && tr.fb || '' });
+        res: res0.map(x => ({ tool: x.tool, ok: !!(x.r && x.r.ok), why: (x.r && x.r.why) || '', head: clip(x.r && x.r.value && x.r.value.head, 120) })), fb: tr && tr.fb || '' }));
       console.log(`${it.id}#${k + 1} ${ai ? 'AI' : '규칙'} ${fails.length ? '불합격 ' + fails.join('·') : '발화 자동 검사 무오류'} | ${q} → ${first}`);
     }
     if (errs.length) meta.pageErrors = (meta.pageErrors || []).concat(errs).slice(0, 10);
