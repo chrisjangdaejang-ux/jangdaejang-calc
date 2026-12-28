@@ -2738,6 +2738,18 @@ html body.gchat-on .jtab{display:flex!important}
     return out.filter(function (g) { return g.b && g.mid; });
   }
   /* 오류 접수에 함께 보낼 답 요약: 답의 첫 문단 글자만(12/27 실사용 — 표 칸(td)·목록·문단을 모두 이어 붙여 '대출 한도 계산 4억 원 6억 원 4억 원 6억 원…'으로 깨지던 것). 표·접수 줄은 빼요 */
+  /* 12/28 #410 '지금 질문과 답변 함께 보내기': 그 답 전문(표는 칸 사이를 ' | '로 — 접수 줄·단추 빼고)과 바로 앞 내 질문 */
+  function erFull(b) {
+    var c = b.cloneNode(true); Array.prototype.forEach.call(c.querySelectorAll('.erl,button,.qs2,script,style'), function (e) { e.remove(); });
+    Array.prototype.forEach.call(c.querySelectorAll('td,th'), function (e) { e.textContent = e.textContent + ' | '; });
+    Array.prototype.forEach.call(c.querySelectorAll('p,li,tr,h3,div'), function (e) { e.appendChild(document.createTextNode('\n')); });
+    return String(c.textContent || '').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim().slice(0, 3000);
+  }
+  function erQ(b) {
+    var top = b; while (top && top.parentElement && !top.parentElement.classList.contains('gch-log')) top = top.parentElement;
+    for (var x = top && top.previousElementSibling, i = 0; x && i < 12; x = x.previousElementSibling, i++) { var me = x.classList.contains('me') ? x : x.querySelector('.gb.me'); if (me) return String(me.textContent || '').trim().slice(0, 600); }
+    return '';
+  }
   function erText(b) {
     var ps = Array.prototype.filter.call(b.querySelectorAll('p,li'), function (x) { return !x.closest('.erl,table,.tbl,.qs2') && !(x.tagName === 'P' && x.closest('li')); });
     for (var i = 0; i < ps.length; i++) { var t0 = String(ps[i].textContent || '').replace(/\s+/g, ' ').trim(); if (t0.replace(/\s/g, '').length >= 10) return t0.slice(0, 600); }
@@ -2767,7 +2779,7 @@ html body.gchat-on .jtab{display:flex!important}
       var b = e.target.closest('.erl .erb'); if (!b) return; e.preventDefault();
       var l = b.closest('.erl'), bub = l.parentElement, mid = l.getAttribute('data-erm') || '', qid = l.getAttribute('data-erq') || '';
       T('asst_err_open', { om: bub.classList.contains('om') ? 1 : 0 });
-      var go = function (n) { var R = window.JDJ_REPORT; if (R && R.answer) R.answer({ mid: mid, q: qid, ans: erText(bub) }); else if ((n || 0) < 40) setTimeout(function () { go((n || 0) + 1); }, 150); };
+      var go = function (n) { var R = window.JDJ_REPORT; if (R && R.answer) R.answer({ mid: mid, q: qid, ans: erText(bub), full: erFull(bub), qt: erQ(bub) }); else if ((n || 0) < 40) setTimeout(function () { go((n || 0) + 1); }, 150); };
       go(0);
     });
     erDecorate(); setTimeout(erDecorate, 1500);

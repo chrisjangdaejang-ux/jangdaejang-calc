@@ -237,12 +237,17 @@
     '#jrp label.c{display:flex;gap:8px;align-items:center;padding:7px 2px;cursor:pointer}#jrp textarea{width:100%;box-sizing:border-box;min-height:96px;border:1px solid #cfd5df;border-radius:10px;padding:10px;font:inherit;resize:vertical;margin-top:6px}' +
     '#jrp .shot{display:flex;gap:10px;align-items:center;margin:10px 0;flex-wrap:wrap}#jrp .shot img{max-width:120px;max-height:120px;border-radius:8px;border:1px solid #ddd}#jrp .shot button,#jrp .pick{border:1px solid #cfd5df;background:#fff;border-radius:10px;padding:8px 12px;font:inherit;cursor:pointer}' +
     '#jrp .go{width:100%;border:0;border-radius:12px;background:#087F60;color:#fff;font:700 16px system-ui,sans-serif;padding:14px;margin-top:8px;cursor:pointer;position:sticky;bottom:0;z-index:2;box-shadow:0 -8px 12px #fff}#jrp .go[disabled]{opacity:.55}' +   /* 12/27 키보드가 떠도 늘 보이게 */
+    '#jrp .lead5{margin:4px 0 8px;font-weight:800}#jrp .k5{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}#jrp .k5 button{min-height:44px;padding:0 14px;border:1.5px solid #B8DDD0;border-radius:999px;background:#fff;color:#1b1d22;font:inherit;font-weight:700;cursor:pointer}#jrp .k5 button[aria-checked=true]{background:#087F60;border-color:#087F60;color:#fff}' +
+    '#jrp label.with{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:#E5F5EF;cursor:pointer;margin:0 0 6px}#jrp label.with input{width:20px;height:20px;margin-top:2px;accent-color:#087F60}#jrp label.with small{display:block;color:#3d6b5c;font-size:13px}' +
+    '#jrp details.attp{margin:0 0 8px;font-size:13px;color:#555}#jrp details.attp summary{cursor:pointer;min-height:32px;display:inline-flex;align-items:center}#jrp details.attp pre{white-space:pre-wrap;max-height:160px;overflow:auto;background:#F4F6FA;border-radius:8px;padding:8px;font:12.5px/1.5 system-ui,sans-serif}' +
+    '#jrp .shot .th .big{padding:0;border:0;background:none;cursor:zoom-in}#jrp .shot .th.bad img{outline:3px solid #c62828}#jrp .shot .th.ok img{outline:2px solid #087F60}' +
+    '#jrp-zoom{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}#jrp-zoom img{max-width:100%;max-height:78vh;border-radius:8px}#jrp-zoom .zb{display:flex;gap:10px}#jrp-zoom button{min-height:44px;padding:0 16px;border:0;border-radius:10px;font:700 15px system-ui,sans-serif;cursor:pointer}#jrp-zoom .zd{background:#c62828;color:#fff}' +
     '#jrp .shot .th{position:relative;display:inline-flex;flex-direction:column;align-items:center;gap:4px}#jrp .shot .th img{max-width:72px;max-height:110px}#jrp .shot .th .rm{padding:4px 10px;min-height:32px;font-size:13px}#jrp .note.okc{color:#087F60}' +
     'html.jrp-open,html.jrp-open body{overflow:hidden!important;overscroll-behavior:none}html.jrp-open #jrp-tab{display:none!important}#jrp{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}' +
     '#jrp .msg{margin:10px 0 0;font-size:14px;color:#087F60}#jrp .msg.err{color:#c62828}#jrp .note{font-size:12px;color:#777;margin:8px 0 0}' +
     '#jrp .chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}#jrp .chips button{border:1px solid #cfd5df;background:#fff;border-radius:999px;padding:8px 12px;font:inherit;cursor:pointer}#jrp input.nk{width:100%;box-sizing:border-box;border:1px solid #cfd5df;border-radius:10px;padding:10px;font:inherit}';
   function style() { if (document.getElementById('jrp-css')) return; var s = document.createElement('style'); s.id = 'jrp-css'; s.textContent = CSS; document.head.appendChild(s); }
-  function close() { var b = document.getElementById('jrp-bg'); if (b) b.remove(); vvOff(); try { document.documentElement.classList.remove('jrp-open'); } catch (e) {} try { if (LAST && LAST.focus) LAST.focus({ preventScroll: true }); } catch (e) {} }
+  function close() { var z0 = document.getElementById('jrp-zoom'); if (z0) z0.remove(); var b = document.getElementById('jrp-bg'); if (b) b.remove(); vvOff(); try { document.documentElement.classList.remove('jrp-open'); } catch (e) {} try { if (LAST && LAST.focus) LAST.focus({ preventScroll: true }); } catch (e) {} }
   var LAST = null;
   function sheet(html) {
     style(); close(); LAST = document.activeElement;
@@ -284,13 +289,106 @@
   var REASON = [['num', '숫자·가격이 틀려요', 'wrong'], ['place', '단지·지역이 달라요', 'wrong'], ['unclear', '설명이 헷갈려요', 'ux'], ['etc', '기타 의견', 'ux']];
   function safeId(x) { return String(x == null ? '' : x).replace(/[^\w\-.:]/g, '').slice(0, 36); }
   /** 답 하나에 대한 오류·의견: opt = { mid: 답 번호, q: 질문 번호, ans: 그 답 글 } */
+  /* 12/28 대표 승인(#410) 오류·의견 보내기 — 두세 번 터치로 끝: 유형 칩 하나 → [의견 보내기].
+     '지금 질문과 답변 함께 보내기'(기본 켬): 그 답의 질문·답 전문·화면 정보·판(v1/v2·앱 판)을 붙여, 따로 캡처하지 않아도 확인 가능(전화·메일·주민번호 등은 이 기기와 서버에서 가림).
+     사진은 선택·10장까지, 장마다 따로 저장(접수 뒤 한 장씩 rptShot — 실패한 사진만 다시 보냄). 접수번호와 실제 저장된 사진 수를 보여 줌.
+     처리 결과 회신: 접수 자료에 'rp:talk'(비서톡 회신 대상) 표시만 — 회신 보내기는 비서톡 전담 흐름(rptReplyTargets) */
+  var KIND5 = [['num', '정보·수치 오류', 'wrong'], ['place', '지역·단지 오류', 'wrong'], ['odd', '답변이 이상해요', 'wrong'], ['screen', '화면이 불편해요', 'ux'], ['idea', '개선 제안', 'feature']];
+  function maskC(t) { return String(t || '').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[메일]').replace(/\d{6}\s*-\s*\d{7}/g, '[번호]').replace(/(01[016789]|0\d{1,2})[-.\s]?\d{3,4}[-.\s]?\d{4}/g, '[전화]').replace(/\d{9,}/g, '[번호]'); }
+  function verOf() {
+    var v2 = false; try { var S = root.JDJ_SITE || {}, l = lget('jdj_v2'); v2 = l === '1' || (S.ASST_V2 === true && l !== '0'); } catch (e) {}
+    return (v2 ? 'v2' : 'v1') + (root.JDJ_APPV ? ' · ' + String(root.JDJ_APPV).slice(0, 24) : '');
+  }
+  function attText(opt) {
+    var c = ctx(), lines = [];
+    if (opt.qt) lines.push('[질문] ' + String(opt.qt).replace(/\s+/g, ' ').trim().slice(0, 600));
+    var a0 = String(opt.full || opt.ans || '').replace(/\*\*/g, '').trim();
+    if (a0) lines.push('[답] ' + a0.slice(0, 3000));
+    lines.push('[화면] ' + (where() || '') + ' · ' + (c.p || '') + ' · 폭 ' + c.w + 'px · 판 ' + verOf() + (opt.mid ? ' · 답 번호 ' + safeId(opt.mid) : ''));
+    return maskC(lines.join('\n')).slice(0, 4000);
+  }
+  var BIG = null;
   function answer(opt) {
     opt = opt || {};
-    var el0 = sheet('<h2 id="jrp-h">이 답에서 무엇이 틀렸나요?<button type="button" class="x" aria-label="닫기">×</button></h2>' +
-      '<p class="lead">고르시면 이 답과 함께 확인해서 바로잡은 내용을 비서톡으로 알려 드려요.</p>' +
-      '<div class="pick2 rsn" role="group" aria-label="어떤 점이 틀렸나요">' + REASON.map(function (r) { return '<button type="button" data-rs="' + r[0] + '"><b>' + esc(r[1]) + '</b></button>'; }).join('') + '</div>');
-    el0.addEventListener('click', function (e) { var b = e.target.closest('[data-rs]'); if (!b) return; var rs = b.getAttribute('data-rs'), R0 = REASON.filter(function (r) { return r[0] === rs; })[0]; form(Object.assign({}, opt, { cat: R0[2], rs: rs, rsl: R0[1] })); });
-    return el0;
+    var nk = getNick(), mid = safeId(opt.mid), hasAns = !!(opt.full || opt.ans || opt.qt), kind = null, pics = [], sent = null, att = hasAns ? attText(opt) : '';
+    var el = sheet('<h2 id="jrp-h">오류·의견 보내기<button type="button" class="x" aria-label="닫기">×</button></h2>' +
+      '<p class="lead5">어떤 부분이 불편하셨나요?</p>' +
+      '<div class="k5" role="radiogroup" aria-label="어떤 부분이 불편하셨나요">' + KIND5.map(function (k) { return '<button type="button" role="radio" aria-checked="false" data-k5="' + k[0] + '">' + esc(k[1]) + '</button>'; }).join('') + '</div>' +
+      (hasAns ? '<label class="with"><input type="checkbox" class="atc" checked><span><b>지금 질문과 답변 함께 보내기</b><small>별도로 캡처하지 않아도 확인할 수 있어요</small></span></label>' +
+        '<details class="attp"><summary>보낼 내용 보기</summary><pre>' + esc(att) + '</pre></details>' : '') +
+      '<textarea id="jrp-t" maxlength="680" aria-label="추가 내용(선택)" placeholder="추가 내용(선택)"></textarea>' +
+      '<div class="shot"><label class="pick"><b>📷 사진 추가 (선택 · 최대 10장)</b><input type="file" accept="image/*" multiple hidden></label><span class="pv"></span></div>' +
+      '<p class="msg" aria-live="polite"></p><button type="button" class="go" disabled>의견 보내기</button>' +
+      '<p class="note">접수 후 처리 결과를 비서톡에서 알려드려요. 이름·연락처는 받지 않아요. 보낸 글·사진은 확인과 회신을 위해 90일 보관한 뒤 지워요 · <a href="' + base() + 'privacy/#report">개인정보처리방침</a></p>');
+    var ta = el.querySelector('#jrp-t'), fin = el.querySelector('input[type=file]'), pv = el.querySelector('.pv'), msg = el.querySelector('.msg'), go = el.querySelector('.go');
+    var d0 = draftGet(opt); if (d0) ta.value = d0; ta.addEventListener('input', function () { draftPut(opt, ta.value); });
+    function draw() {
+      pv.innerHTML = pics.map(function (p, i) { return '<span class="th' + (p.st === 'fail' ? ' bad' : p.st === 'ok' ? ' ok' : '') + '"><button type="button" class="big" data-i="' + i + '" aria-label="사진 ' + (i + 1) + ' 크게 보기"><img alt="" src="data:image/jpeg;base64,' + p.b + '"></button>' + (sent ? '' : '<button type="button" class="rm" data-i="' + i + '" aria-label="사진 ' + (i + 1) + ' 삭제">삭제</button>') + '</span>'; }).join('');
+      var lb = el.querySelector('.shot .pick b'); if (lb) lb.textContent = pics.length ? '📷 사진 더 넣기 (' + pics.length + '/' + SHOT_MAX + ')' : '📷 사진 추가 (선택 · 최대 10장)';
+      var lab = el.querySelector('.shot .pick'); if (lab) lab.hidden = pics.length >= SHOT_MAX || !!sent;
+    }
+    el.addEventListener('click', function (e) {
+      var k = e.target.closest('[data-k5]');
+      if (k && !sent) { kind = k.getAttribute('data-k5'); el.querySelectorAll('[data-k5]').forEach(function (b) { b.setAttribute('aria-checked', b === k ? 'true' : 'false'); }); go.disabled = false; msg.textContent = ''; return; }
+      var rm = e.target.closest('.rm'); if (rm) { pics.splice(+rm.getAttribute('data-i'), 1); draw(); return; }
+      var bg = e.target.closest('.big'); if (bg) { var p0 = pics[+bg.getAttribute('data-i')]; if (p0) zoom(p0, +bg.getAttribute('data-i')); }
+    });
+    function zoom(p0, i) {   /* 장별 크게 보기(삭제 가능) */
+      var z = document.createElement('div'); z.id = 'jrp-zoom'; z.setAttribute('role', 'dialog'); z.setAttribute('aria-label', '사진 ' + (i + 1) + ' 크게 보기');
+      z.innerHTML = '<img alt="" src="data:image/jpeg;base64,' + p0.b + '"><div class="zb">' + (sent ? '' : '<button type="button" class="zd">이 사진 삭제</button>') + '<button type="button" class="zx">닫기</button></div>';
+      z.addEventListener('click', function (e) { if (e.target.closest('.zd')) { pics.splice(pics.indexOf(p0), 1); draw(); z.remove(); } else if (e.target.closest('.zx') || e.target === z) z.remove(); });
+      document.body.appendChild(z); BIG = z;
+    }
+    fin.addEventListener('change', function () {
+      var fs = Array.prototype.slice.call(fin.files || []), room = SHOT_MAX - pics.length, over = fs.length > room; fs = fs.slice(0, Math.max(0, room));
+      msg.className = 'msg'; msg.textContent = fs.length ? '사진을 줄이는 중이에요…' : '';
+      Promise.all(fs.map(shrink)).then(function (bs) {
+        var bad = bs.filter(function (b) { return !b; }).length; bs.forEach(function (b) { if (b) pics.push({ b: b, st: '' }); }); fin.value = ''; draw();
+        msg.textContent = bad ? bad + '장은 넣을 수 없어요. 다른 사진으로 골라 주세요.' : over ? '사진은 ' + SHOT_MAX + '장까지 넣을 수 있어요.' : ''; if (bad) msg.className = 'msg err';
+      });
+    });
+    draw();
+    /* 사진 한 장씩(앞 장이 끝나야 다음 장) — 실패한 장은 표시해 두고 그 장만 다시 */
+    function upPics() {
+      var todo = pics.map(function (p, i) { return i; }).filter(function (i) { return pics[i].st !== 'ok'; });
+      return todo.reduce(function (pr, i) { return pr.then(function () {
+        msg.className = 'msg'; msg.textContent = '사진 ' + (i + 1) + '/' + pics.length + ' 보내는 중이에요…';
+        return post({ action: 'rptShot', id: sent.id, rk: sent.rk, k: pics[i].k || (pics[i].k = i + 1), img: pics[i].b }, 30000).then(function (r) { pics[i].st = r && r.ok ? 'ok' : 'fail'; if (r && r.ok && r.n) sent.n = r.n; if (r && !r.ok) pics[i].why = failText(r); });
+      }); }, Promise.resolve());
+    }
+    function doneView() {
+      var okN = pics.filter(function (p) { return p.st === 'ok'; }).length, bad = pics.filter(function (p) { return p.st === 'fail'; });
+      var head = '<h2 id="jrp-h">' + esc(nk ? nk + '님, 고마워요' : '고마워요') + '<button type="button" class="x" aria-label="닫기">×</button></h2>' +
+        '<p class="lead">' + (sent.dup ? '같은 내용을 이미 받았어요. ' : '잘 받았어요. ') + '접수 후 처리 결과를 비서톡에서 알려드려요.</p>' +
+        '<p class="note">접수번호 ' + esc(sent.id) + (pics.length ? ' · 사진 ' + (sent.n != null ? sent.n : okN) + '장 저장됨' : '') + '</p><p class="note cf' + (sent.cf === 1 ? ' okc' : '') + '" aria-live="polite">' + (sent.cf === 1 ? '서버에 접수된 것을 확인했어요.' : sent.cf === 2 ? '접수 확인이 아직 안 돼요. 잠시 뒤 다시 확인해 주세요.' : '') + '</p>';
+      if (bad.length) {
+        el.innerHTML = head + '<p class="msg err">사진 ' + bad.length + '장을 보내지 못했어요. ' + esc(bad[0].why || '') + '</p><div class="shot"><span class="pv"></span></div><button type="button" class="go">실패한 사진만 다시 보내기</button><button type="button" class="pick x">사진 없이 마치기</button>';
+        pv = el.querySelector('.pv'); msg = el.querySelector('.msg'); go = el.querySelector('.go'); draw();
+        go.addEventListener('click', function () { go.disabled = true; upPics().then(doneView); });
+      } else el.innerHTML = head + '<button type="button" class="go x">확인</button>';
+      if (sent.rk && !sent.dup && !sent.checked) { sent.checked = 1; post({ action: 'rptGet', items: [{ id: sent.id, rk: sent.rk }] }, 15000).then(function (g) { var n = el.querySelector('.cf'), hit = g && g.ok && Array.isArray(g.items) && g.items.some(function (x) { return x && x.id === sent.id; }); sent.cf = hit ? 1 : g && g.ok ? 2 : 0; if (n) { n.textContent = hit ? '서버에 접수된 것을 확인했어요.' : g && g.ok ? '접수 확인이 아직 안 돼요. 잠시 뒤 다시 확인해 주세요.' : ''; n.className = 'note cf' + (hit ? ' okc' : ''); } }); }
+    }
+    var busy = false;
+    go.addEventListener('click', function () {
+      if (busy || sent) return;
+      if (!kind) { msg.className = 'msg err'; msg.textContent = '어떤 부분이 불편하셨는지 하나 골라 주세요.'; return; }
+      var K = KIND5.filter(function (k) { return k[0] === kind; })[0], u = ta.value.trim(), w = el.querySelector('.atc'), withA = !!(hasAns && w && w.checked);
+      var c = ctx(); c.src = ['rs:' + kind, 'rp:talk'].concat(mid ? ['mid:' + mid] : [], opt.q ? ['q:' + safeId(opt.q)] : [], c.src || []).slice(0, 5);
+      var B = { action: 'rptAdd', dev: dev(), cat: K[2], rs: kind, mid: mid, rp: 1, t: '[유형] ' + K[1] + (u ? '\n' + u : '') + (pics.length ? '\n[사진 ' + pics.length + '장]' : ''), ctx: c }, p = pid(); if (p) B.pid = p;
+      if (withA) B.att = attText(opt);
+      busy = true; go.disabled = true; msg.className = 'msg'; msg.textContent = '보내는 중이에요…'; LASTBODY = B;
+      post(B).then(function (r) {
+        busy = false;
+        if (r && r.ok && /^r[a-f0-9]{14}$/.test(String(r.id || ''))) {
+          if (r.rk) keep(r.id, r.rk); draftPut(opt, '');
+          sent = { id: r.id, rk: r.rk || '', dup: !!r.dup, n: 0 };
+          try { root.dispatchEvent(new root.CustomEvent('jdj-rp-sent', { detail: { id: r.id, mid: mid, rs: kind } })); } catch (e) {}
+          return (pics.length && sent.rk && !sent.dup ? upPics() : Promise.resolve()).then(doneView);
+        }
+        go.disabled = false; go.textContent = '다시 보내기'; msg.className = 'msg err'; msg.textContent = failText(r);   // 글·사진·고른 유형은 그대로
+      });
+    });
+    return el;
   }
   /** 지금 보던 답(내 비서 대화의 마지막 비서 답 글 — 이 기기 안). 화면에 미리 보여 주고 보낼지 직접 고름 */
   function lastAns() {

@@ -16840,7 +16840,7 @@ const RPT_CAT = { wrong: '잘못된 정보', broken: '작동 안 함', ux: '사�
 const RPT_ST = { new: 1, issued: 1, working: 1, fixed: 1, correct: 1, hold: 1, dup: 1 };   // 수정함·정보 맞음(설명 회신)·판단 보류·같은 제보
 const RPT_DEV_DAY = 5, RPT_DAY = 300, RPT_MIN = 30, RPT_IMG_MAX = 400000, RPT_KEEP_DAYS = 90;
 const RPT_IMG_N = 10, RPT_IMG_TOTAL = 3200000;   // 12/28 대표 승인: 캡처 10장까지 장마다 따로 저장 — 장당 400KB(base64 글자), 모두 합쳐 3.2MB 아래
-const RPT_ACTIONS = { rptAdd: 1, rptGet: 1, rptList: 1, rptSet: 1, rptReplyTargets: 1, rptReplyDone: 1, rptState: 1 };
+const RPT_ACTIONS = { rptAdd: 1, rptGet: 1, rptShot: 1, rptList: 1, rptSet: 1, rptReplyTargets: 1, rptReplyDone: 1, rptState: 1 };
 function rptSheet() { return uSheet(SH_RPT, RPTH); }
 function rptRows(sh) { const n = sh.getLastRow(); return n < 2 ? [] : sh.getRange(2, 1, n - 1, RPTH.length).getValues(); }
 function rptHash(s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join(''); }
@@ -16873,6 +16873,8 @@ function rptPlan(b, rows, now, counts) {
   const t = rptMask(b.t); if (t.replace(/\s/g, '').length < 2 && !imgs.length) return { err: 'empty' };
   if (imgs.length > RPT_IMG_N || imgs.some(x => !x || x.length > RPT_IMG_MAX || !/^[A-Za-z0-9+/=]+$/.test(x)) || imgs.reduce((a, x) => a + x.length, 0) > RPT_IMG_TOTAL) return { err: 'img' };
   const img = imgs[0] || '';
+  /* 12/28 #410 '지금 질문과 답변 함께 보내기'(사용자가 켠 경우): 그 답의 질문·답 전문·화면 정보 — 4,000자까지, 같은 가리기(메일·주민번호·전화·긴 숫자) */
+  const att = b.att ? String(b.att).replace(/\r/g, '').slice(0, 4000).replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[메일]').replace(/\d{6}\s*-\s*\d{7}/g, '[번호]').replace(/(01[016789]|0\d{1,2})[-.\s]?\d{3,4}[-.\s]?\d{4}/g, '[전화]').replace(/\d{9,}/g, '[번호]').trim() : '';
   const pid = /^[a-f0-9]{32}$/.test(String(b.pid || '')) ? String(b.pid) : '';
   const dk = rptHash(dev + '|' + cat + '|' + t).slice(0, 24);
   const day0 = now - 864e5;
@@ -16881,7 +16883,7 @@ function rptPlan(b, rows, now, counts) {
   if ((counts.dev || 0) >= RPT_DEV_DAY) return { err: 'dev_day' };
   if ((counts.all || 0) >= RPT_DAY) return { err: 'day' };
   const ctx = rptCtx(b.ctx, Number(b.ctx && b.ctx.qc) === 1 ? rptMask : null);
-  return { dev, cat, t, img, imgs, pid, dk, ctx };
+  return { dev, cat, t, att, img, imgs, pid, dk, ctx };
 }
 function rptNewId() { return 'r' + Utilities.getUuid().replace(/-/g, '').slice(0, 14); }
 function rptAdd(b) {
@@ -16901,7 +16903,7 @@ function rptAdd(b) {
     const ims = p.imgs && p.imgs.length ? p.imgs : p.img ? [p.img] : [];
     if (ims.length) shot = ims.map((x, k) => { try { return rptSaveShot(P, ims.length > 1 ? id + '-' + (k + 1) : id, x); } catch (e) { return 'fail'; } }).map(f => f === 'fail' ? f : 'https://drive.google.com/file/d/' + f + '/view').join('\n');   // 칸에 장마다 한 줄 주소(대표 계정만 열림 — 폴더 공유 안 함)
     const c = p.ctx;
-    sh.appendRow([id, now, p.dev.slice(0, 12), p.cat, cellSafe(p.t), cellSafe(c.p), c.q ? cellSafe(c.q) : '', c.v, c.src, shot, 'new', '', '', '', '', '', rptHash(rk).slice(0, 32), p.pid, p.dk, c.w || '']);
+    sh.appendRow([id, now, p.dev.slice(0, 12), p.cat, cellSafe(p.att ? p.t + '\n\n[함께 보낸 질문·답]\n' + p.att : p.t), cellSafe(c.p), c.q ? cellSafe(c.q) : '', c.v, c.src, shot, 'new', '', '', '', '', '', rptHash(rk).slice(0, 32), p.pid, p.dk, c.w || '']);
     cnt.n = (cnt.n || 0) + 1; cnt.dev = cnt.dev || {}; const dk12 = p.dev.slice(0, 12); cnt.dev[dk12] = (cnt.dev[dk12] || 0) + 1;
     if (Object.keys(cnt.dev).length > 400) cnt.dev = {};   // 속성 크기 보호(하루 기기 수가 아주 많으면 기기별 한도만 초기화)
     P.setProperty('RPT_DAY', JSON.stringify(cnt));
@@ -16998,10 +17000,32 @@ function rptStatePlan(rows, ids) {
   const want = {}; (Array.isArray(ids) ? ids : []).slice(0, 30).forEach(x => { if (/^r[a-f0-9]{14}$/.test(String(x || ''))) want[String(x)] = 1; });
   return (rows || []).filter(r => want[String(r[0])]).map(r => ({ id: String(r[0]), st: String(r[10] || 'new'), issue: Number(r[11]) || 0, rs: String(r[14] || ''), ra: r[15] instanceof Date ? r[15].getTime() : 0, push: !!String(r[17] || '') }));
 }
+/** 12/28 #410: 접수 뒤 사진을 한 장씩 붙이기(장마다 다시 보내기 가능) — 접수번호·회신 열쇠가 맞고 접수 1시간 안, 10장까지. 칸에 한 줄 주소 더함 → { ok, n(지금까지 저장된 장 수) } */
+function rptShot(b) {
+  const img = String(b.img || ''), k = Math.floor(Number(b.k));
+  if (!/^r[a-f0-9]{14}$/.test(String(b.id || '')) || !/^[a-f0-9]{32}$/.test(String(b.rk || '')) || !(k >= 1 && k <= RPT_IMG_N)) return { ok: false, err: 'bad' };
+  if (!img || img.length > RPT_IMG_MAX || !/^[A-Za-z0-9+/=]+$/.test(img)) return { ok: false, err: '캡처가 너무 커요. 다른 사진으로 골라 주세요.', code: 'img' };
+  const C = CacheService.getScriptCache(), mk = 'rpts' + String(b.id), mn = Number(C.get(mk) || 0);
+  if (mn >= RPT_IMG_N * 3) return { ok: false, err: '잠시 뒤 다시 보내 주세요.' };
+  C.put(mk, String(mn + 1), 3600);
+  return withLock(() => {
+    const sh = rptSheet(), rows = rptRows(sh), i = rows.findIndex(r => String(r[0]) === String(b.id));
+    if (i < 0 || String(rows[i][16]) !== rptHash(String(b.rk)).slice(0, 32)) return { ok: false, err: 'id' };
+    if (!(rows[i][1] instanceof Date) || Date.now() - rows[i][1].getTime() > 3600e3) return { ok: false, err: '접수한 지 1시간이 지나 사진을 더할 수 없어요. 새로 보내 주세요.' };
+    const cur = String(rows[i][9] || '').split('\n').filter(x => x && x !== 'fail'), tag = '#' + k + ' ';
+    const had = cur.filter(x => x.indexOf(tag) === 0)[0]; if (had) return { ok: true, n: cur.length, dup: 1 };   // 같은 장을 다시 보내면 두 번 저장하지 않음
+    if (cur.length >= RPT_IMG_N) return { ok: false, err: '사진은 10장까지예요.', code: 'img' };
+    const P = PropertiesService.getScriptProperties(), f = rptSaveShot(P, String(b.id) + '-' + k, img);
+    cur.push(tag + 'https://drive.google.com/file/d/' + f + '/view');
+    sh.getRange(i + 2, 10).setValue(cur.join('\n'));
+    return { ok: true, n: cur.length };
+  });
+}
 function rptDispatch(b) {
   try {
     if (b.action === 'rptAdd') return rptAdd(b);
     if (b.action === 'rptGet') return rptGet(b);
+    if (b.action === 'rptShot') return rptShot(b);
     if (!pushTok(b)) return { ok: false, err: 'auth' };
     if (b.action === 'rptList') return rptList(b);
     if (b.action === 'rptSet') return rptSet(b);

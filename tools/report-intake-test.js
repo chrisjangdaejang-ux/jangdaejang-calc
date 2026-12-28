@@ -126,6 +126,15 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
     check('② 캡처 11장·장당 400KB 넘음·합계 3.2MB 넘음·이상한 글자 → 거절(img)', ['11', 'big', 'sum', 'chr'].every(k => G.rptDispatch({ action: 'rptAdd', dev: 'd'.repeat(32), cat: 'ux', t: '거절 ' + k,
       imgs: k === '11' ? Array(11).fill('QUJD') : k === 'big' ? ['A'.repeat(400001)] : k === 'sum' ? Array(9).fill('A'.repeat(390000)) : ['ab$c'] }).code === 'img'));
     check('② 사진만 여러 장(글 없음)도 접수', G.rptDispatch({ action: 'rptAdd', dev: 'e'.repeat(32), cat: 'ux', t: '', imgs: ['QUJD', 'REVG'] }).ok); }
+    /* 12/28 #410: 유형만 골라도 접수 · 질문·답 전문 첨부(가림) · 사진은 접수 뒤 한 장씩(rptShot) — 같은 장 다시 보내도 한 번 · 열쇠 틀리면 거절 · 10장까지 */
+    const ra = G.rptDispatch({ action: 'rptAdd', dev: 'f'.repeat(32), cat: 'wrong', rs: 'num', t: '[유형] 정보·수치 오류', att: '[질문] 잠실엘스 시세\n[답] 30억 원이에요. 연락 010-9999-8888\n[화면] 내 비서 · assistant/ · 폭 412px · 판 v2', ctx: { src: ['rs:num', 'rp:talk', 'mid:m1'] } });
+    const rowA = S.rows[S.rows.length - 1];
+    check('#410 유형만 골라도 접수 · 질문·답 전문이 같은 줄에(전화 가림) · 회신 표시 rp:talk', ra.ok && /\[함께 보낸 질문·답\]/.test(rowA[4]) && /30억 원이에요/.test(rowA[4]) && !/9999-8888/.test(rowA[4]) && /rp:talk/.test(rowA[8]), rowA);
+    const sh1 = G.rptDispatch({ action: 'rptShot', id: ra.id, rk: ra.rk, k: 1, img: 'QUJD' }), sh1b = G.rptDispatch({ action: 'rptShot', id: ra.id, rk: ra.rk, k: 1, img: 'QUJD' }), sh2 = G.rptDispatch({ action: 'rptShot', id: ra.id, rk: ra.rk, k: 2, img: 'REVG' });
+    check('#410 사진 한 장씩: 1장·같은 장 다시(두 번 저장 안 함)·2장 → 칸에 장마다 한 줄', sh1.ok && sh1.n === 1 && sh1b.ok && sh1b.dup === 1 && sh2.ok && sh2.n === 2 && String(S.rows[S.rows.length - 1][9]).split('\n').length === 2, [sh1, sh1b, sh2, S.rows[S.rows.length - 1][9]]);
+    check('#410 사진 거절: 열쇠 틀림·장 번호 11·큰 사진', !G.rptDispatch({ action: 'rptShot', id: ra.id, rk: 'a'.repeat(32), k: 3, img: 'QUJD' }).ok && G.rptDispatch({ action: 'rptShot', id: ra.id, rk: ra.rk, k: 11, img: 'QUJD' }).err === 'bad' && G.rptDispatch({ action: 'rptShot', id: ra.id, rk: ra.rk, k: 3, img: 'A'.repeat(400001) }).code === 'img');
+    for (let k = 3; k <= 10; k++) G.rptDispatch({ action: 'rptShot', id: ra.id, rk: ra.rk, k, img: 'QUJD' });
+    check('#410 사진 10장까지 저장', String(S.rows[S.rows.length - 1][9]).split('\n').length === 10);
 
   /* ---------- ③ Cloudflare 회신 알림 ---------- */
   const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'rpt-'));

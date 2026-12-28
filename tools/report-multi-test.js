@@ -13,7 +13,7 @@ const md = '대출 한도 계산 결과예요. 연소득 6,000만 원이면 4억
 check('요약: 첫 문단만', T.ansCut(md) === '대출 한도 계산 결과예요. 연소득 6,000만 원이면 4억 원까지예요.', T.ansCut(md));
 check('요약: 되풀이 묶음은 한 번', T.ansCut('대출 한도 계산 4억 원 6억 원 4억 원 6억 원 4억 원 6억 원') === '대출 한도 계산 4억 원 6억 원', T.ansCut('대출 한도 계산 4억 원 6억 원 4억 원 6억 원 4억 원 6억 원'));
 check('요약: 표로 시작해도 글이 나옴', /4억/.test(T.ansCut('| 4억 원 | 6억 원 |\n\n한도는 4억 원이에요. 소득 기준이에요.')), T.ansCut('| 4억 원 | 6억 원 |\n\n한도는 4억 원이에요. 소득 기준이에요.'));
-check('캡처 10장까지', T.SHOT_MAX === 10 && (src.match(/accept="image\/\*" multiple hidden/g) || []).length === 2 && /10장까지/.test(src));
+check('캡처 10장까지', T.SHOT_MAX === 10 && (src.match(/accept="image\/\*" multiple hidden/g) || []).length >= 2 && /10장까지/.test(src));
 check('여러 장은 장마다(imgs) · 한 장은 예전 칸(img) · 합계 3.1MB 넘으면 장당 몫으로 줄임', /B\.imgs = L/.test(src) && /B\.img = L\[0\]/.test(src) && T.SHOT_TOTAL === 3100000 && /var per = Math\.floor\(SHOT_TOTAL \/ list\.length\)/.test(src) && !/function combine\(/.test(src));
 check('키보드: visualViewport 로 창 높이 맞춤', /visualViewport/.test(src) && /bg\.style\.height = v\.height \+ 'px'/.test(src));
 check('키보드: [보내기]는 창 아래에 붙박이', /#jrp \.go\{[^']*position:sticky;bottom:0/.test(src));
