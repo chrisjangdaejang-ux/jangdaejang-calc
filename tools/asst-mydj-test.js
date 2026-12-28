@@ -69,7 +69,7 @@ const blk = page.slice(page.indexOf('/* 내 단지 블록(대표 12/13'), page.i
 check('화면: 내 단지 블록 연결·기기 안 키 하나·서버 요청 없음', /A\.myWeek\(/.test(blk) && /jdj_mydj_wk/.test(blk) && !/fetch\(|sendBeacon|XMLHttpRequest/.test(blk), blk.slice(0, 200));
 check('화면: 꼬리표 내 단지 · 줄은 접지 않음', /mydj: \['k-my', '내 단지'\]/.test(page) && /m\.kind === 'mydj' && m\.list && m\.list\.length \? '<ul class="tbl mydj omdj-l">' \+ mydjItems\(m\)/.test(page));
 check('대상: 내 집·관심 등록·최근 대화에서 본 단지(칩과 같은 출처)·기억한 단지, 자료를 먼저 받음', /JDJ_ACTX\.interest\(CHAT\.log\(\)\)\.danji\.forEach\(function \(d\) \{ myAdd\(d\); \}\)/.test(page) && /MYL\.forEach\(function \(d\) \{ add\(d\.code\); \}\)/.test(page) && page.indexOf('MYL.forEach(function (d) { add(d.code); })') < page.indexOf('prefs.areas.forEach(function (a) { add(a.g); })'));
-check('대표 원고 날: 블록을 원고 인사 문단 바로 다음에(그릴 때만 — 원고 글자·omApply 그대로)', /function omBody\(m\)/.test(page) && /return H\(first\) \+ blk \+ \(rest \? H\(rest\) : ''\);/.test(page) && /if \(m\.om\) return row\('<div class="gb bot om" style="white-space:pre-line;max-width:100%">' \+ omBody\(m\)/.test(page));
+check('대표 원고 날: 블록을 원고 인사 문단 바로 다음에(그릴 때만 — 원고 글자·omApply 그대로)', /function omBody\(m\)/.test(page) && /out = '<div class="omt-hi">' \+ H\(first\) \+ '<\/div>'/.test(page) && /<b class="omdj-h">내 단지 시세 변화<\/b>/.test(page) && /if \(m\.om\) return row\('<div class="gb bot om" style="white-space:pre-line;max-width:100%">' \+ omBody\(m\)/.test(page));
 /* 화면(412px·미리 보기·구독 없음·원고 있는 날): 원고 안에 블록이 보이고, 관심 단지 이름이 서버로 가지 않음 */
 (async () => {
   let pw = null; try { pw = require('playwright'); } catch (e) {}
@@ -92,9 +92,9 @@ check('대표 원고 날: 블록을 원고 인사 문단 바로 다음에(그릴
     await ctx.route(/googletagmanager|jsdelivr/, r => r.fulfill({ status: 204, body: '' }));
     const pg = await ctx.newPage(); await pg.goto(`http://127.0.0.1:${srv.address().port}/assistant/`, { waitUntil: 'load' });
     const ok = await pg.waitForSelector('#chat .gb.bot.om .omdj', { timeout: 30000 }).then(() => true).catch(() => false);
-    const v = await pg.evaluate(() => { const e = document.querySelector('#chat .gb.bot.om'); const b = e && e.querySelector('.omdj'); return { t: b ? b.innerText : '', order: e ? e.innerText.indexOf('좋은 아침') < e.innerText.indexOf('내 단지 이번 주') && e.innerText.indexOf('내 단지 이번 주') < e.innerText.indexOf('시장 소식') : false, folded: !!document.querySelector('#chat .mr .mydj, #chat details .omdj') }; });
+    const v = await pg.evaluate(() => { const e = document.querySelector('#chat .gb.bot.om'); const b = e && e.querySelector('.omdj'); return { t: b ? b.innerText : '', order: e ? e.innerText.indexOf('좋은 아침') < e.innerText.indexOf('내 단지 시세 변화') && e.innerText.indexOf('내 단지 시세 변화') < e.innerText.indexOf('시장 소식') : false, folded: !!document.querySelector('#chat .mr .mydj, #chat details .omdj') }; });
     await br.close(); srv.close();
-    check('화면: 원고 인사 다음·소식 앞에 내 단지 블록(접히지 않음)', ok && v.order && !v.folded && /가단지 84㎡\(25평\)대 ›\n매매 1건/.test(v.t) && /나단지 84㎡\(25평\)대 — 이번 주 새 거래 없음/.test(v.t) && /출처/.test(v.t), v);
+    check('화면: 원고 인사 다음·소식 앞에 내 단지 블록(접히지 않음)', ok && v.order && !v.folded && /가단지\n84㎡\(25평\)대/.test(v.t) && /28억 5,000만 원/.test(v.t) && /나머지 관심 단지 1곳 · 새 거래 소식 없음/.test(v.t) && !/나단지 84㎡\(25평\)대 — 이번 주 새 거래 없음/.test(v.t), v);
     check('화면: 관심 단지 이름을 서버로 보내지 않음', !posts.some(b => /가단지|나단지/.test(b)), posts.length);
   } else console.log('(playwright 없음 — 화면 검사 건너뜀)');
 check('평형에 평 같이(114㎡대 → 114㎡(34평)대)', A.bandPy('114㎡대') === '114㎡(34평)대' && A.bandPy('84') === '84㎡(25평)대' && A.bandPy('59㎡(18평)대') === '59㎡(18평)대');

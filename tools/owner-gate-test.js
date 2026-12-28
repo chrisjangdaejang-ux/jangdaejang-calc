@@ -167,11 +167,11 @@ let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; con
         await pg.goto(`http://127.0.0.1:${srv3.address().port}/jangdaejang-calc/assistant/`, { waitUntil: 'load', timeout: 60000 });
         const shown = await pg.waitForSelector('#chat .gb.bot.om', { timeout: o.wait || 25000 }).then(() => true).catch(() => false);
         await pg.waitForTimeout(1500);
-        const v = await pg.evaluate(() => ({ n: document.querySelectorAll('#chat .gb.bot.om').length, t: (document.querySelector('#chat .gb.bot.om') || {}).innerText || '', diag: /알림이 (꺼져|막혀) 있어 오늘 대표 원고/.test(document.body.innerText) }));
+        const v = await pg.evaluate(() => ({ n: document.querySelectorAll('#chat .gb.bot.om').length, t: (document.querySelector('#chat .gb.bot.om') || {}).innerText || '', all: (document.querySelector('#chat .gb.bot.om') || {}).textContent || '', diag: /알림이 (꺼져|막혀) 있어 오늘 대표 원고/.test(document.body.innerText) }));
         await ctx.close();
         return { name, shown, v, calls, ledger, errs, fileN };
       };
-      const first = REAL.text.split('\n')[0].slice(0, 20), okShow = r => r.shown && r.v.n === 1 && r.v.t.replace(/\s+/g, ' ').indexOf(first) >= 0 && /코오롱1차/.test(r.v.t) && !r.v.diag && !r.errs.length;
+      const first = REAL.text.split('\n')[0].slice(0, 20), okShow = r => r.shown && r.v.n === 1 && r.v.t.replace(/\s+/g, ' ').indexOf(first) >= 0 && /코오롱1차/.test(r.v.all) && !r.v.diag && !r.errs.length;
       let r3 = await run3('탭·다른 알림 번호', { sub: OTHER });
       check('⑦-① 브라우저 탭 + 이 화면에서 따로 켠 알림(서버 대표 기기 번호와 다름): 오늘 원고가 펼쳐 보임(예전: pushTestPeek 빈 답 → 안 보임)', okShow(r3), [r3.shown, r3.v, r3.calls, r3.errs]);
       check('⑦-① 표시 기록: 기기 번호 기록은 저장 안 되므로 pv:1 로 같은 원고 해시 기록', r3.ledger[0].shown > 0 && r3.ledger[0].shownSha === REAL.sha256 && r3.ledger[0].shownBy === 'pv' && r3.calls.includes('pushTestShown:id') && r3.calls.includes('pushTestShown:pv'), [r3.ledger[0], r3.calls]);

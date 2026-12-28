@@ -89,7 +89,7 @@ function groupLines(es) {
   [['none', '이번 주 새 거래 없음'], ['wait', '오늘 자료 확인 중']].forEach(([st, t]) => {
     const g = es.filter(e => e.state === st); if (!g.length) return;
     const text = g.map(e => e.label).join(', ') + ' — ' + t;   // 이름+평형(같은 이름 다른 동이면 동까지 — 기대 label 이 이미 구분)
-    out.push({ combo: true, state: st, label: text, text, texts: [text], names: g.map(e => e.d ? e.d.apt : e.label) });
+    out.push({ combo: true, state: st, label: text, text, texts: [text], names: g.map(e => e.d ? e.d.apt : e.label), sum: st === 'wait' ? `자료 확인 중인 관심 단지 ${g.length}곳` : `${rows.length || (es.some(e => e.state === 'none') && es.some(e => e.state === 'wait')) ? '나머지 관심 단지' : '관심 단지'} ${g.length}곳 · 새 거래 소식 없음` });   // 12/28 개인 비서형: 접힌 제목
   });
   return out;
 }
@@ -121,13 +121,18 @@ function expectLine(d, S, hist, today, twin) {
 /** 화면 한 줄 읽기(브라우저 안에서 실행 — 12/28 독립 QA 차단 2): 숨은 data-line 이 아니라 사람이 보는 이름·숫자 칸 글자를 다시 이어 붙임.
     거래 있는 줄 = '이름 · 숫자칸 / 숫자칸'(보이는 칸만), 묶음 줄 = 보이는 글자 그대로. → { t(화면 글자), dl(data-line), links(단지 정보 링크 수), names(이름 수) } */
 function liRead(x) {
-  const vis = el => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0' && parseFloat(cs.fontSize) > 4; };
+  const vis = el => { if (!el) return false; if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false; const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0' && parseFloat(cs.fontSize) > 4; };
+  /* 보이는 글자만(숨긴 칸·0 크기 글자는 빼고) — 카드 모양(큰 숫자·줄바꿈)과 상관없이 글자 차례 그대로 */
+  const seen = el => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let t = '', n; while ((n = w.nextNode())) if (vis(n.parentElement)) t += n.nodeValue; return t.replace(/\s+/g, ' ').trim(); };
+  const none = x.classList.contains('omdj-none');
+  if (none) {   /* 묶음 줄: 접힌 제목(보임) + 펼치면 보이는 이름 목록(접혀 있어 글자는 textContent) */
+    const sm = x.querySelector('summary'), nl = x.querySelector('.omdj-nl') || x;
+    return { t: nl.textContent.replace(/\s+/g, ' ').trim(), sum: sm ? sm.textContent.replace(/\s+/g, ' ').trim() : '', sumVis: sm ? vis(sm) : vis(x), dl: (x.getAttribute('data-line') || '').trim(), links: Array.from(nl.querySelectorAll('a[href]')).filter(a => /(^|\/)mine\/\?/.test(a.getAttribute('href') || '')).length, names: nl.querySelectorAll('a[href]').length };
+  }
   const nm = x.querySelector(':scope > a.omdj-a, :scope > b'), ns = Array.from(x.querySelectorAll(':scope > .omdj-n'));
-  const t = nm && !x.classList.contains('omdj-none')
-    ? (vis(nm) ? nm.innerText.replace(/\s*›\s*$/, '').replace(/\s+/g, ' ').trim() : '') + (ns.length ? ' · ' + ns.filter(vis).map(n => n.innerText.replace(/\s+/g, ' ').trim()).join(' / ') : '')
-    : x.innerText.replace(/\s+/g, ' ').trim();
+  const t = nm ? seen(nm).replace(/\s*›\s*$/, '') + (ns.length ? ' · ' + ns.filter(vis).map(seen).join(' / ') : '') : seen(x);
   const links = Array.from(x.querySelectorAll('a[href]')).filter(a => /(^|\/)mine\/\?/.test(a.getAttribute('href') || '') && vis(a)).length;
-  return { t, dl: (x.getAttribute('data-line') || '').trim(), links, names: x.classList.contains('omdj-none') ? x.querySelectorAll('a.omdj-na, a[href]').length : 1 };
+  return { t, dl: (x.getAttribute('data-line') || '').trim(), links, names: 1 };
 }
 /** 화면 한 줄 글자 → 칸별로 쪼개기(독립 해석). 못 읽으면 {bad:true} */
 function parseLine(txt, label) {
