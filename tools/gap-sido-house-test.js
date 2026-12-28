@@ -32,6 +32,13 @@ let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console
     t(u.ok && /울산광역시 단독·다가구 월세 — 구·군별 최근 1년\(2025\.12\.25~2026\.12\.24 계약\)/.test(u.value.head) && u.value.rows.length === 5 && /남구 — 월세 보증금 500만 원 · 월 45만 원/.test(u.value.rows.join('\n')) && /어느 구·군/.test(u.value.next_ask), '울산 → 구·군 5곳 가운데값 먼저 + 마지막에 묻기', u.value);
     const cj = await AT.run({ tool: 'region_lease', args: { kind: 'house', region: '청주' } }, E);
     t(cj.ok && /^청주시 단독·다가구 월세 — 구·군별/.test(cj.value.head) && cj.value.rows.length === 4, '구가 여럿인 시(청주) → 구별 가운데값 먼저', cj.value || cj);
+    /* 8회차 qb05-3: 기간 공통 규칙(최근 3개월, 5건 미만이면 1년) 값인데 제목이 '최근 1년'으로 고정이던 것 → 실제 기간 이름 · 신규 계약 기준 · 구·군마다 기간이 섞이면 줄마다 */
+    AT.TOOLS.area_trades.run = async a => ({ ok: true, value: {}, tradeTables: [{ months: [3, 1, 6, 12], rows: [['최근 3개월\n2026.09.20~12.24', '90건']], sum: { n: 100, wn: 90, wdep: 300, wmon: 40, jmed: 7000, jn: 10, from: '20260920', to: '20261224' } }] });
+    const g3 = await AT.run({ tool: 'region_lease', args: { kind: 'house', region: '울산' } }, E);
+    t(g3.ok && /구·군별 최근 3개월\(2026\.09\.20~2026\.12\.24 계약\) 신규 계약 가운데값/.test(g3.value.head) && !/최근 1년/.test(g3.value.head + g3.basis.join(' ')) && /신규 계약/.test(g3.basis.join(' ')), "제목·근거 = 실제 기간 이름(최근 3개월)·신규 계약 기준", g3.value && [g3.value.head, g3.basis]);
+    AT.TOOLS.area_trades.run = async a => { const nm = String(a.region).split(' ').pop(), y = nm === '동구'; return { ok: true, value: {}, tradeTables: [{ months: y ? [12] : [3], rows: [[y ? '최근 1년\n2025.12.25~2026.12.24' : '최근 3개월\n2026.09.25~12.24', '9건']], sum: { n: 9, wn: 9, wdep: 300, wmon: 40, jmed: 7000, jn: 3, from: y ? '20251225' : '20260925', to: '20261224' } }] }; };
+    const gm = await AT.run({ tool: 'region_lease', args: { kind: 'house', region: '울산' } }, E);
+    t(gm.ok && /구·군별 최근 3개월\(거래가 적은 곳은 최근 1년\)\(구·군마다 기간은 줄에\)/.test(gm.value.head) && gm.value.rows.some(r => /^동구\(최근 1년 2025\.12\.25~2026\.12\.24\)/.test(r)) && gm.value.rows.some(r => /^남구\(최근 3개월 2026\.09\.25~2026\.12\.24\)/.test(r)), '구·군마다 기간이 섞이면 제목 + 줄마다 기간', gm.value && [gm.value.head, gm.value.rows]);
     const k = await AT.run({ tool: 'region_lease', args: { kind: 'house', region: '경기' } }, E);
     t(!k.ok && k.why === 'need', '구·군이 많은 경기는 그대로 물음', k);
   } finally { AT.TOOLS.area_trades.run = at0; }

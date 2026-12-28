@@ -97,6 +97,12 @@ function mkSW(opt) {
   const st = JSON.parse(s.prop('OM_TEST')), rx = JSON.parse(s.prop('PUSH_RX') || '{}')[s.devId.slice(0, 6)];
   check('서버: 늦게 온 시험 알림 수신 확인 → 요청·기기에 묶임 · 수신 시각 = 지금 − 16분(17:14)', a2.ok && a2.bound === true && st.ack === now - 16 * 60000, [a2, st.ack, now - 16 * 60000]);
   check('서버: 늦게 온 도착(rx)도 실제 시각으로', a1.ok && Array.isArray(rx) && rx[0] === now - 16 * 60000, rx);
+  check('서버: 늦게 온 시험 알림 수신 확인 → ackLate 16분(화면 \'도착 확인(16분 늦게 기록됨)\')', st.ackLate === 16, st);
+  const gsrc = fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8');
+  check('서버: omTestStatus 가 ackLate 를 화면에 줌', /function omTestStatus[\s\S]{0,600}ackLate: Math\.max\(0, Math\.floor\(\+st\.ackLate/.test(gsrc));
+  const H = fs.readFileSync(path.join(ROOT, 'assistant', 'index.html'), 'utf8');
+  check('화면: 기록이 없을 때 \'떴다면 정상 · 안 떴을 때만 설정 확인\' 순서(대표 12/27 21:36)', /휴대폰에 알림이 떴다면 정상이에요/.test(H) && /알림이 뜨지 않았을 때만 휴대폰 설정/.test(H) && !/아직 휴대폰의 수신 확인은 없어요 — 알림이 오지 않았다면/.test(H));
+  check('화면: 늦게 들어온 기록은 \'도착 확인 … N분 늦게 들어왔어요\'', /도착 확인: 휴대폰이 시험 알림을 받았어요/.test(H) && /분 늦게 들어왔어요/.test(H) && (H.match(/show\(r\.r, r\.ack, r\.ackLate\)/g) || []).length === 2);
   const log = JSON.parse(s.prop('OWNER_SEND_LOG') || '[]').map(e => e.result);
   check('서버: 운영 기록에 late 한 줄(기기 앞 6자·종류·분·이유)', log.some(x => x === 'late:' + s.devId.slice(0, 6) + ':rx/omt:+16m:net') && log.some(x => x === 'late:' + s.devId.slice(0, 6) + ':omt:+16m:net'), log);
   const a3 = s.post({ action: 'pushAck', t: 'rx', k: 'omt', id: s.devId, late: 99999, fe: 'evil<script>' });

@@ -249,7 +249,8 @@
       /* 단지 하나 결과(recent_trades 등)의 핵심 값 — 매매 중간값·같은 평형 전세·전세가율·세액 합계(5차 뒤 운영 J2 3번째 턴: 직전 답의 전세 중간값이 자료에 없어 AI 가 단지를 다시 찾다 왕복이 끝나던 것) */
       const kv = {}; if (!its && x.tool !== 'parcel_info') { ['apt', 'band', 'area', 'price', 'at', 'jeonse', 'jeonseAt', 'total', 'acq_total'].forEach(k => { const z = v[k]; if (typeof z === 'number' && Number.isFinite(z)) kv[k] = z; else if (typeof z === 'string' && z && z.length <= 20) kv[k] = SAFE(z); }); if (v.jeonseRatio && Number.isFinite(+v.jeonseRatio.pct)) kv.jr_pct = +v.jeonseRatio.pct; if (v.cash && typeof v.cash === 'object') ['jeonse', 'gap', 'cash_with_acq', 'cash_with_all'].forEach(k => { if (Number.isFinite(+v.cash[k])) kv[k] = +v.cash[k]; }); }   // 전세 끼고 필요한 현금(closing_costs cash — 도구가 더한 값)
       /* 순위 결과(nonres_rank·region_rank)는 items 가 아니라 rows(줄 글) — 다음 턴 '1위·2위 비교'·'그 매입가로 수익률' 에 후보 값이 남도록 앞 10줄(줄마다 140자, 가린 지번 그대로)을 넘김(운영 v2 12/26 화순 10턴 — '후보 상세 숫자가 없어 순위를 다시 제시할 수 없어요') */
-      const rl = !its && /^(nonres_rank|region_rank)$/.test(x.tool) && Array.isArray(v.rows) ? v.rows.slice(0, 10).map(l => mask(String(l)).replace(/(산\s*)?\d+\s*-\s*\d+|(산\s*)?\d+\s*(번지|호)|\d{3,4}\s*호/g, '○').replace(/\s*—\s*(현황|확인할 점):[^\n]*$/, '').slice(0, 140)) : null;
+      /* region_lease 구·군별 줄도(8회차 qb05-4 — '연 수익률 계산식' 이어 묻기에 직전 답의 구별 총수익률이 빠져 '자료가 확인되지 않았어요') */
+      const rl = !its && /^(nonres_rank|region_rank|region_lease)$/.test(x.tool) && Array.isArray(v.rows) ? v.rows.slice(0, 10).map(l => mask(String(l)).replace(/(산\s*)?\d+\s*-\s*\d+|(산\s*)?\d+\s*(번지|호)|\d{3,4}\s*호/g, '○').replace(/\s*—\s*(현황|확인할 점):[^\n]*$/, '').slice(0, 140)) : null;
       if (rl && rl.length) return `${x.tool} ${JSON.stringify(a)} → ${mask(String(v.head || '')).slice(0, 160)} · 줄(도구 값 — 순위·금액은 이대로): ${rl.join(' | ')}`;
       return `${x.tool} ${JSON.stringify(a)} → ${(x.tool === 'parcel_info' ? '' : mask(String(v.head || (x.r.basis || [])[0] || '')).replace(/(산\s*)?\d+\s*-\s*\d+|(산\s*)?\d+\s*(번지|호)|\d+\s*동\s*\d+\s*호?|\d{3,4}\s*호/g, '○')).slice(0, 160)}${Object.keys(kv).length ? ' · 값 ' + JSON.stringify(kv) : ''}${its ? ' · 후보 ' + JSON.stringify(its) : ''}${v.all && Array.isArray(v.rows) ? ' · 후보 전부 계산(도구 값) ' + JSON.stringify(v.rows.slice(0, 20).map(r0 => { const o1 = (v.owns && v.owns[0] && v.owns[0].own) || 'none', b = (r0.by_own || {})[o1] || {}; return { apt: SAFE(r0.apt), price: r0.price, gap: r0.gap, own: o1, cash_with_acq: b.cash_with_acq, cash_with_all: b.cash_with_all, acq_total: b.acq_total }; })) : ''}${v.gap_rank && typeof v.gap_rank === 'object' ? ' · 갭 순위(도구 계산 — 신규 전세 대표값 있는 후보만) ' + JSON.stringify({ ranked_n: v.gap_rank.ranked_n, of: v.gap_rank.of, total_found: v.gap_rank.total_found, one_case_n: v.gap_rank.one_case_n, none_n: v.gap_rank.none_n, top: (v.gap_rank.top || []).map(g => ({ apt: SAFE(g.apt || ''), area: g.area, price: g.price, jeonse_med: g.jeonse_med, jeonse_n: g.jeonse_n, gap_real: g.gap_real })) }) : ''}`;   // 이어 묻기 '그중 제일 적게 드는 곳은?'(독립 검증 08:33 V-G4#2) — 후보 6곳 요약만으로 비교하지 않게
     }).join('\n').slice(0, 2400);
@@ -287,7 +288,7 @@
       const parts = [place ? `지역 ${SAFE(place)}` : '', kind ? `종류 ${TYPE_KO[kind] || kind}` : ''].concat(order.map(k => `${COND_KO[k]} ${wonK(got[k])}`)).filter(Boolean);
       const jr = got.price > 0 && got.dep > 0 && got.dep <= got.price * 2 ? Math.round(got.dep / got.price * 1000) / 10 : null;
       return `사용자가 이 대화에서 말한 조건(가장 최근 값): ${parts.join(' · ')}${jr != null ? ` · 보증금 ÷ 매매가 ${jr}%` : ''}\n` +
-        '이어 묻는 말이면 이 조건(지역·종류·금액)을 그대로 이어 쓰고 첫 문장에 밝힌 뒤, 이 값으로 판단할 수 있는 기준(예: 전세보증 가입은 보증금이 주택가격의 90% 이하 · 깡통전세 신호 전세가율 90% 이상 · 대출 비율 상한)과 비교한 결론부터 말해요. 결론을 바꿀 수 있는 확인 사항(공시가격·선순위 채권 등)은 결론 뒤에. "추가 확인이 필요해요"만으로 끝내지 않아요. 합계·차액·나눗셈(예산 ÷ 3.3㎡당 = 평수, 매매가 + 취득세)은 직접 셈하지 말고 calc_card 식으로, 3.3㎡당 값은 앞 답의 대표값(가운데값 — 기간·건수와 함께)을 쓰고 가장 비싼·싼 개별 값으로 하지 않아요(필요하면 범위로). 새 주제면 이 조건을 끌고 오지 않아요';
+        '이어 묻는 말이면 이 조건(지역·종류·금액)을 그대로 이어 쓰고 첫 문장에 밝힌 뒤, 이 값으로 판단할 수 있는 기준(예: 전세보증 가입은 보증금이 주택가격의 90% 이하 · 깡통전세 신호 전세가율 90% 이상 · 대출 비율 상한)과 비교한 결론부터 말해요. 결론을 바꿀 수 있는 확인 사항(공시가격·선순위 채권 등)은 결론 뒤에. "추가 확인이 필요해요"만으로 끝내지 않아요. 합계·차액·나눗셈(예산 ÷ 3.3㎡당 = 평수, 매매가 + 취득세)은 직접 셈하지 말고 calc_card 식으로, 3.3㎡당 값은 앞 답의 대표값(가운데값 — 기간·건수와 함께)을 쓰고 가장 비싼·싼 개별 값으로 하지 않아요(필요하면 범위로). 계산식·공식만 물어도 직전 답 자료에 쓸 숫자가 있으면 그 숫자(기간·출처와 함께)를 넣은 예시 한 줄을 붙여요(8회차 qb05-4). 새 주제면 이 조건을 끌고 오지 않아요';
     }
     /** 질문 목적(한 곳에서 판정 — 대표 12/26 공통 규칙 4): 'invest' 투자·갭·임대·수익 · 'live' 실거주·직접 살·내 집 · '' 모름(가장 최근 말부터) */
     function purposeOf(uSents) { for (const x of uSents || []) { const s0 = String(x || ''); if (/(투자|갭|임대\s*(놓|줄|수익)|수익률|세\s*놓|월세\s*받)/.test(s0)) return 'invest'; if (/(실거주|직접\s*살|들어가\s*살|내\s*집\s*마련|우리\s*가족|이사\s*갈)/.test(s0)) return 'live'; } return ''; }
@@ -301,14 +302,14 @@
       acq_tax: a => ({ apt: 'apt', villa: 'villa', dandok: 'house', dagagu: 'house', offi: 'offi', comm: 'comm', land: 'land', farmland: 'land' })[String(a.kind || 'apt')] || '' };
     const TYPE_W = [[/(빌라|다세대|연립)/, 'villa'], [/오피스텔/, 'offi'], [/(단독\s*주택|단독|다가구|전원\s*주택)/, 'house'], [/(상가|점포)/, 'comm'], [/(꼬마\s*빌딩|빌딩|통\s*건물|건물)/, 'bldg'], [/(토지|땅|임야|농지|나대지|지목\s*['‘’"]?대(?=인|이|['‘’"]|\s|$)|대지(?!\s*(?:\d|면적|지분|권|평당|단가|대비|가격|값|·|,|\/|와|과|랑|도\s|및)))/, 'land'], [/(공장|창고)/, 'factory'], [/(아파트|단지)/, 'apt']];
     /* 부정·전환(#612 ChatGPT P0 12/26 '대구 수성구 아파트 말고 빌라 매매'): 'X 말고·빼고·제외·대신·아니고·아닌' 의 X 는 뺌 · 'X에서 Y로(바꿔)' 는 Y 만 · 비교('X랑 Y 비교')는 둘 다 */
-    const NEG_AFTER = /^\s*(?:은|는|이|가|을|를)?\s*(?:말고|말구|빼고|빼면|제외|대신|아니고|아니라|아닌|말곤|말고는)/;
+    const NEG_AFTER = /^\s*(?:은|는|이|가|을|를)?\s*(?:말고|말구|빼고|빼면|제외|대신|아니고|아니라|아닌|말곤|말고는)|^\s*(?:수익률?|시세|가격|자료|통계|값|대출|세금)?\s*(?:와|과|랑|이랑|하고|는|은)\s*(?:섞지|섞|헷갈리지|혼동하지|따로|구분)/;   // 8회차 qb05-5 '상가 수익률과 섞지 말고' — 종류가 상가로 바뀌던 것
     /* '대지'는 약한 토지 신호(3회차 qa0106 '통건물 매매 …, 가격·연면적·대지·준공일' — 쉼표로 나뉜 조각의 '대지'(대지면적)를 토지로 읽어 건물 도구를 막던 것):
        목록 속 '·대지·'는 위 정규식에서 빼고, 같은 사용자 말 전체에 다른 종류(건물·공장·상가·단독·빌라·아파트 등)가 있으면 '대지'만으로는 토지로 보지 않음 */
     const WEAK_LAND = /^(대지)$/;
     const strongIn = x => TYPE_W.filter(([re, k]) => k !== 'land' && new RegExp(re.source).test(String(x || ''))).length > 0;
     const typesIn = (x, whole) => { const s0 = String(x || ''), out = [];
       TYPE_W.forEach(([re, k]) => { const g = new RegExp(re.source, 'g'); let m, pos = 0, neg = 0;
-        while ((m = g.exec(s0))) { pos++; const after = s0.slice(m.index + m[0].length, m.index + m[0].length + 8);
+        while ((m = g.exec(s0))) { pos++; const after = s0.slice(m.index + m[0].length, m.index + m[0].length + 12);
           if (NEG_AFTER.test(after) || (/^\s*에서\s/.test(after) && /(로|으로)\s*(바꿔|바꾸|갈아|변경|전환|보여|찾아|알려)/.test(s0.slice(m.index)))) neg++; }
         if (pos && neg < pos) { if (k === 'land' && whole != null) { const ms = s0.match(new RegExp(re.source, 'g')) || []; if (ms.every(w => WEAK_LAND.test(w)) && (strongIn(s0) || strongIn(whole))) return; } out.push(k); } });
       return out; };
@@ -387,6 +388,9 @@
         if (args.acqp != null && role.buy.length && role.buy.indexOf(+args.acqp) < 0) args.acqp = role.buy[0];
         if (args.salep != null && !(role.sale.indexOf(+args.salep) >= 0 || (same && args.acqp != null && +args.salep === +args.acqp) || (role.none.indexOf(+args.salep) >= 0 && !(args.acqp != null && +args.salep === +args.acqp)))) delete args.salep;   // 역할을 알 수 없는 금액('팔 때 4억')은 그대로 — 산 값과 같으면 뺌(예전 규칙)
         if (args.salep == null && same && args.acqp != null) args.salep = +args.acqp; }
+      /* 빌라·오피스텔·단독 '시세'(매매)는 market_lookup 이 아니라 region_lease·area_trades(7회차 LOCAL P0 s041 — '광주 서구 빌라 시세'에 market_lookup 을 세 번 불러 매매 시세를 못 내고 전월세만) */
+      if (name === 'market_lookup' && /(빌라|다세대|연립|오피스텔|단독|다가구)/.test(t) && /(시세|얼마|가격)/.test(t) && !/(전세|월세|보증금|임대)/.test(t))
+        return { ok: false, why: 'use_tool', value: { msg: "빌라·오피스텔·단독 매매 시세는 market_lookup 이 아니라 region_lease(kind villa·offi·house — 매매·전월세 대표값) 또는 area_trades(kind, region)로 부르세요" } };
       /* 양도차익·양도세·필요경비 정정은 계산 카드(calc_card)가 아니라 transfer_tax 로(5회차 LOCAL qb17-5 '필요경비를 1,600으로 정정, 차익 다시 계산' — calc_card nomatch 로 계산을 못 함) */
       if (name === 'calc_card' && T.TOOLS.transfer_tax && /(양도\s*차익|양도\s*세|양도\s*소득|필요\s*경비)/.test(String((args && args.q) || ''))) {
         return { ok: false, why: 'use_tool', value: { msg: `양도차익·양도세는 계산 카드가 아니라 transfer_tax 로 계산해요. 앞 계산과 같은 산 값·판 값·보유 기간·종류에 사용자가 바꾼 값만 고쳐 transfer_tax 를 다시 부르세요(차익 = 결과 gain 값 그대로)` } }; }
@@ -491,8 +495,20 @@
       /* 같은 단지 조회 도구를 한 턴에 너무 많이(6차 M3-10-apt#2: 후보 10곳 recent_trades 를 한꺼번에 → 세 번째 왕복 요청이 커져 서버 실패 → 예전 경로로 대체) — 한 턴에 5번까지, 그 뒤는 직전 자료 값을 쓰라고 돌려줌 */
       const CAP = { recent_trades: 5, danji_find: 6, acq_tax: 6, closing_costs: 6 }, used0 = {};
       const CX = nm => ({ run: (tool, a0) => T.run({ id: 'v2c', tool, args: a0 }, EV), uSents, today: E.today, name: nm });   // 도구 cases 에 넘기는 것(같은 도구 실행·사용자 문장·오늘)
+      /* 가격 판단 질문이면 매물 가격 확인(price_check)을 화면이 보장(8회차 l133 LOCAL — 같은 '빌라 2억 5천에 나왔는데 적당해?'가 building_price·nonres_rank 경로로 가면 지역 대표값 없이 '단정하기 어려워요'):
+         AI 가 다른 도구를 먼저 부르고 이번 턴에 price_check 가 없으면 사용자 말(종류·지역·면적·금액)로 한 번 불러 그 결과를 함께 줌 — 숫자는 도구 값(같은 지역·종류 실거래 비교) */
+      const PJQ = /(나왔는데|나온|매물|호가|부르는데|에\s*샀|사려는데)[^.?!\n]{0,20}(적당|괜찮|싼|비싼|비싸|저렴|높|낮|시세보다|어때|맞아)|(적당한\s*가격|싼\s*거|비싼\s*거|비싼\s*편|싼\s*편)/;
+      const pjArgs = () => { const G0 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null); if (!G0 || !G0.moneys) return null;
+        const fx = G0.spokenFix ? G0.spokenFix(String(t)).text : String(t), m = G0.moneys(fx).find(x => +x.v > 0); if (!m) return null;
+        const kd = (typesIn(fx, '') || [])[0], KM = { apt: ['apt'], villa: ['villa'], offi: ['offi'], shop: ['comm'], building: ['comm', 'bldg'], land: ['land'] }, km = KM[kd]; if (!km) return null;
+        const ur = userRegion([t], G0, x => (G0.spokenFix ? G0.spokenFix(String(x || '')).text : String(x || ''))); const rw = (/(?:^|\s)([가-힣]{1,6}(?:시|군|구))(?=\s)/.exec(fx) || [])[1], rg = rw && (!ur || !ur.said || ur.codes.length === 0) ? rw : ur && ur.said; if (!rg) return null;   // 시·군·구 낱말을 그대로(도구가 지역을 풀어 씀)
+        const ma = /(\d+(?:\.\d+)?)\s*(㎡|m2|제곱)/.exec(fx), mp = /(\d+(?:\.\d+)?)\s*평(?!형|당)/.exec(fx), area = ma ? +ma[1] : mp ? Math.round(+mp[1] * 3.3058 * 10) / 10 : 0;
+        return Object.assign({ kind: km[0], region: rg, price: +m.v }, km[1] ? { ctype: km[1] } : {}, area > 0 ? { area } : {}); };
       const run1 = async (name, args0) => {
         if (!T || !T.TOOLS || !T.TOOLS[name]) return { ok: false, why: 'unknown' };
+        if (name !== 'price_check' && !/^(danji_find|recent_trades|danji_compare)$/.test(name) && PJQ.test(String(t || '')) && !used.some(u => u.tool === 'price_check') && !used0.price_check && T.TOOLS.price_check) { const pa = pjArgs();
+          if (pa) { let pr = null; try { pr = await run('price_check', pa); } catch (e) { pr = null; }
+            if (pr && pr.ok && pr.value) { used0[name] = Math.max(0, (used0[name] || 1) - 1); const o0 = await run1(name, args0); return o0 && o0.value && typeof o0.value === 'object' ? Object.assign({}, o0, { value: Object.assign({}, o0.value, { price_ref: { head: pr.value.head, use: '가격 판단 질문이에요 — 이 매물 비교(price_ref.head, 같은 지역·종류 실거래)를 결론 첫 문장에 쓰고, 지역 대표값(기간·건수)을 함께 밝히세요' } }) }) : o0; } } }
         used0[name] = (used0[name] || 0) + 1;
         if (CAP[name] && used0[name] > CAP[name]) return { ok: false, why: 'limit', value: { msg: `한 번에 ${CAP[name]}곳까지만 조회해요 — 나머지 후보는 <직전 답의 집예보 자료>의 값(jeonse_med·gap_real 등)을 그대로 쓰거나, 대표 후보만 보여 주고 더 볼지 물어보세요` } };
         const args = Object.assign({}, args0 || {}); if (!rough && args.assume != null && !/경우별/.test(String(args.assume))) delete args.assume;
@@ -532,7 +548,14 @@
             else { const opts = ex0.cityChoice.gj || /^광주시?$/.test(String(ex0.cityChoice.name || '')) ? ['광주광역시', '경기 광주시'] : (ex0.cityChoice.lab || []).slice(0, 5); const o = { ok: false, why: 'need', need: ['region'], value: { said: args.region, options: opts }, ask: { key: 'region', t: `‘${ex0.cityChoice.name}’은(는) ${opts.join(' · ')} 여러 곳이 있어요. 어느 곳인가요?`, why: '이걸 여쭤보는 이유: 같은 이름이라도 곳마다 거래 자료와 시세가 완전히 달라서, 한 곳으로 짐작하면 숫자가 틀려져요' } }; used.push({ tool: name, args, r: o }); return o; } } }
         if (T.TOOLS[name].args && T.TOOLS[name].args.region && typeof args.region === 'string') {
           const rf = regionFix(args.region); if (rf) { args.region = rf.region; if (T.TOOLS[name].args.dong && !args.dong) args.dong = rf.dong; else if (!T.TOOLS[name].args.dong) args.region = rf.region + ' ' + rf.dong; }
-        }   // 청약 가점 범위(14~76점 등)도 사용자가 대충을 원할 때만 — 아니면 빠진 항목을 물음(ChatGPT 18:33 반례)   // '경우별 비교'(1·2·3주택 표)는 가정이 아니라 비교 — 통과
+        }
+        /* 사용자가 동까지 말했는데 AI 가 구만 넣은 경우(대표 지인 12/27 '성북동 10억 이하 빌라' → nonres_rank region 성북구, dong 없음 — 성북구 전체 목록):
+           이번 말의 'OO동' 낱말이 혼자서 같은 시·군·구로 풀리면 dong 을 채움(동 단위 유지) */
+        if (T.TOOLS[name].args && T.TOOLS[name].args.dong && T.TOOLS[name].args.region && typeof args.region === 'string' && !args.dong && E.sggList) { const G2 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null);
+          if (G2 && G2.extract) { const cx = { sgg: E.sggList || [], sido: E.sidoList || [] }, eR = G2.extract(String(args.region), cx), rc = eR && eR.region ? String(eR.region.code) : '';
+            const toks = (String(t || '').match(/(?:^|\s)([가-힣]{2,6}\d?가?동)(?=\s|$|[,.?!]|에|의|은|는|쪽|근처|에서)/g) || []).map(x => x.trim());
+            for (const tk of toks) { if (String(args.region).indexOf(tk) >= 0) continue; const e1 = G2.extract(tk, cx); if (rc && e1 && e1.region && String(e1.region.code) === rc) { args.dong = tk; break; } } } }
+        // 청약 가점 범위(14~76점 등)도 사용자가 대충을 원할 때만 — 아니면 빠진 항목을 물음(ChatGPT 18:33 반례)   // '경우별 비교'(1·2·3주택 표)는 가정이 아니라 비교 — 통과
         /* 'N억대'·'N천만 원대' 가격대(engine #333 N-7#1: '전남 순천 아파트 1억대'에 AI 가 상한만 넣어 5,600만~9,100만 원이 나오던 것): 사용자가 가격대를 말했고
            AI 가 하한을 비웠으면 그 가격대의 하한·상한을 채움 — AI 상한이 그 가격대 밖(더 크거나 하한보다 작음)이면 다른 뜻으로 보고 건드리지 않음 */
         const PB = { budget_search: ['min', 'max'], nonres_rank: ['price_min', 'price_max'] }[name];
@@ -560,6 +583,11 @@
            ② 사용자가 말한 필요경비는 가장 최근 말의 값 그대로(AI 가 빼거나 앞 값으로 두면 사용자 말로) */
         argFix(name, args, T.TOOLS[name].args || {}, uSents);
         priceArgsFix(name, args, uSents);
+        /* 월세 상한 단위(7회차 qa0402-1 — '월세 65 이하'를 rent_max 65000 으로 넣어 '월세 65,000만 원 이하'가 도구 글·되묻기에 들어감): 월세는 만 원 단위라 1,000 넘으면
+           사용자 말의 '월세 N(만 원)'으로, 없으면 1,000·10,000 으로 나눠 맞는 값으로(보증금 칸에 같은 값이 들어갔으면 비움) */
+        if ((name === 'budget_search' || name === 'nonres_rank') && +args.rent_max > 1000) { const old = +args.rent_max, us = uSents.join(' ').replace(/(\d),(?=\d{3})/g, '$1');
+          const m = /월세\s*(\d{1,4})(?:\s*만\s*원?|만)?\s*(?:원\s*)?(이하|까지|이내|미만|정도|짜리|$|[^\d억천])/.exec(us); let nv = m && +m[1] > 0 && +m[1] <= 1000 ? +m[1] : old % 10000 === 0 && old / 10000 <= 1000 && old / 10000 >= 5 ? old / 10000 : old % 1000 === 0 && old / 1000 <= 1000 ? old / 1000 : 0;
+          if (nv) { args.rent_max = nv; if (+args.max === old) args.max = +args.deposit_max > 0 ? +args.deposit_max : 0; } }
         /* ⑤ 앞 단계: 이 대화의 단지 찾기 결과에 없는 단지가 오면 같은 이름·사용자 지역으로 한 번 찾아 같은 단지(지역코드·이름)인지 확인 — 같으면 그대로, 다르면 막음 */
         { const sp = (T.TOOLS[name] || {}).args || {}; for (const k of Object.keys(sp)) { const d = args[k]; if (sp[k].type !== 'danji' || !d || typeof d !== 'object' || !E.findDanji || DJSEEN.has(djKey(d)) || DJCHK[djKey(d)]) continue;
           const G1 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null), ur = G1 ? userRegion(uSents, G1, x => (G1.spokenFix ? G1.spokenFix(String(x || '')).text : String(x || ''))) : null;
@@ -640,6 +668,22 @@
           used.push({ tool: name, args, r: c }); return c;
         }
         let r; try { r = await T.run({ id: 'v2', tool: name, args: args || {} }, EV); } catch (e) { r = { ok: false, why: 'fail' }; }
+        /* 도구 실패 뒤 답 피하기(8회차 qb05-4·5 — 계산 카드 nomatch 뒤 '자료가 확인되지 않아 계산하지 않았어요'만): 실패해도 직전 답의 집예보 자료(ctx)에 쓸 숫자가 있으면 그 값(기간·출처와 함께)으로 답하게 — 모든 도구 공통 */
+        /* 단독·다가구·빌라·오피스텔 수익률 질문을 계산 카드·순위로만 답하던 것(8회차 qb05-3~5 LOCAL — '월세 수익 실제 자료'·'연 수익률 계산식'·'결과 다시'에 region_lease 를 한 번도 부르지 않아
+           '계산할 수 없어요'): 수익률을 물었는데 이번 턴에 region_lease 가 없으면 화면이 대화 지역·종류로 region_lease 를 한 번 불러 그 줄(월세 가운데값·건물 총수익률)을 함께 줌 */
+        if (r && name !== 'region_lease' && /^(calc_card|nonres_rank|public_stats|comm_market|area_trades|consult_topic|rule_info|calc_yield|oneroom_rent)$/.test(name) && YQ.test(uSents.slice(0, 3).join(' ')) && !used.some(u => u.tool === 'region_lease') && !(name === 'calc_card' && r.ok)) {   // 상담 안내(consult_topic) 경로도(8회차 LOCAL qb05-5 — consult_topic 두 번으로 숫자 없이 끝남)
+          const kH = (typesIn(uSents.join(' '), '') || []).find(k => /^(house|villa|offi)$/.test(k)), rg2 = typeof args.region === 'string' && args.region ? args.region : talkRegion;
+          if (kH && rg2) { const dg = typeof args.dong === 'string' && args.dong ? args.dong : ((/"dong":"([^"]{2,12})"/.exec(String(ctx || '').replace(/\\"/g, '"')) || [])[1] || '');
+            let y = null; try { y = await T.run({ id: 'v2yld', tool: 'region_lease', args: Object.assign({ kind: kH, region: rg2 }, dg ? { dong: dg } : {}) }, EV); } catch (e) { y = null; }
+            if (y && y.ok && y.value) { used.push({ tool: 'region_lease', args: Object.assign({ kind: kH, region: rg2 }, dg ? { dong: dg } : {}), r: y });
+              const yr = { head: y.value.head, rows: Array.isArray(y.value.rows) ? y.value.rows.slice(0, 8) : undefined, asOf: y.asOf, use: '수익률 질문이에요 — 이 지역·종류 실거래로 낸 월세 가운데값·건물 총수익률(도구 값 그대로)로 답하고, 계산식을 물었으면 식 + 이 값을 넣은 예시 한 줄(매입가는 사용자가 말한 값). 개별 건물 실제 임대료가 아니라 지역 가운데값이라고 밝히기' };
+              r = Object.assign({}, r, { value: Object.assign({}, r.value || {}, { yield_ref: yr }) }); } } }
+        if (r && !r.ok && r.why === 'use_tool' && ctx) { const ro = reorder(t, ctx); if (ro) r = Object.assign({}, r, { value: Object.assign({}, r.value || {}, ro) }); }
+        if (r && !r.ok && /^(nomatch|nodata|notfound|fail|error|empty|timeout)$/.test(String(r.why || '')) && ctx && /\d/.test(String(ctx)))
+          r = Object.assign({}, r, { value: Object.assign({}, r.value || {}, reorder(t, ctx) || {}, { fallback: '이 도구는 답을 못 냈어요. <직전 답의 집예보 자료>에 이 질문에 쓸 숫자(가운데값·수익률·건수 등)가 있으면 그 값을 기간·출처와 함께 그대로 써서 답하세요(계산식 질문이면 식 + 그 숫자를 넣은 예시 한 줄). 같은 도구를 같은 인자로 다시 부르지 말고, "확인되지 않았어요"로만 끝내지 마세요' }) });
+        /* 계산기 나눗셈이 사용자가 말하지 않은 '3.3㎡당 값'으로 나눈 경우(7회차 qb09-2 '연면적 3.3㎡당 기준' — '12억 원 ÷ 3.3㎡당 6억 7,000만 원 = 1.8평'): 쓰지 않고 순위 결과의 연면적 3.3㎡당 값을 쓰게 */
+        if (name === 'calc_card' && r && r.ok && r.value && r.value.calc === 'math' && /÷\s*3\.3㎡당/.test(String(r.value.head || '')) && !/(3\.3\s*㎡\s*당|평당)\s*[\d일이삼사오육칠팔구십백천만억]/.test(uSents.join(' ')))
+          r = { ok: false, why: 'use_tool', value: { msg: '계산기가 3.3㎡당 값을 잘못 잡았어요(사용자가 말한 3.3㎡당 값이 없음). 통건물·상가 3.3㎡당은 nonres_rank 결과 줄의 대지·연면적 3.3㎡당 값을 그대로 쓰고, 직접 나누지 마세요' } };
         /* 매물 가격 판단 공통(4회차 s001·s083·s120 — 단독·통건물 종류는 why:args, 빌라·아파트는 건물·단지를 몰라 notfound·need 로 끝나 '판단할 수 없어요'만): 건물을 특정하지 못하면
            같은 시·군·구(동)·같은 종류 실거래(area_trades — 기간 공통 규칙·검색 화면과 같은 계산)의 가운데값과 견줌. 차이 %는 그 묶음 값과 사용자 금액으로만 */
         if (name === 'price_check' && r && !r.ok && /^(args|notfound|need|nomatch|nodata)$/.test(String(r.why || '')) && typeof args.region === 'string' && +args.price > 0 && !(args.danji && typeof args.danji === 'object')) {
@@ -674,6 +718,13 @@
           if (kk) { let r3 = null; try { r3 = await T.run({ id: 'v2vol', tool: 'area_trades', args: Object.assign({ kind: kk, deal: 'sale', region: args.region }, typeof args.dong === 'string' && args.dong ? { dong: args.dong } : {}) }, EV); } catch (e) { r3 = null; }
             const st = r3 && r3.ok && Array.isArray(r3.tradeTables) ? r3.tradeTables.find(g => g && Array.isArray(g.months)) : null, row = st && st.rows && st.rows[0];
             if (row) r.value.recent_n = { line: `${st.cap} — ${row.map(x => String(x).replace(/\n/g, ' ')).join(' · ')}`, asOf: r3.asOf || '', use: '첫 문장에 이 줄의 기간(실제 날짜)·거래 수를 쓰고, 1년 전 비교(now·yago·pct)는 "신고가 끝난 ○월 기준"이라고 이름을 붙여 따로 말하세요(두 숫자를 한 기간처럼 잇지 않기)' }; } }
+        /* 목록의 '가장 ○○'은 화면이 표 전체로 셈(7회차 qa0402-1 — '(1366-4)가 전용면적이 가장 넓다'고 했지만 표에는 1366-2 공동주택 63.6㎡가 더 넓음: 도구 fit 줄은 계약 적은 후보를 빼고 고른 것):
+           후보 목록(items) 결과에 표 전체 기준 가장 넓은·좁은·싼·비싼·월세 낮은·계약 많은 후보를 값 그대로 붙임(계약 1건 후보면 그렇다고). 모든 목록 도구 공통 */
+        if (r && r.ok && r.value && Array.isArray(r.value.items) && r.value.items.length >= 2) { const its = r.value.items.filter(x => x && (x.apt || x.name)), nm = x => `표 ${its.indexOf(x) + 1}번째 ${SAFE(String(x.apt || x.name || '').trim())}`, thin = x => x.thin || (+x.n12 === 1) ? ' — 계약 1건이라 참고용' : '';
+          const ext = (k, low, lab, f) => { const L = its.filter(x => Number.isFinite(+x[k]) && +x[k] > 0); if (L.length < 2) return null; const b = L.reduce((a, x) => (low ? +x[k] < +a[k] : +x[k] > +a[k]) ? x : a), ties = L.filter(x => +x[k] === +b[k]).length; return `${lab}: ${ties > 1 ? `${ties}곳 같음(${L.filter(x => +x[k] === +b[k]).map(nm).join('·')})` : nm(b)} ${f(+b[k])}${ties > 1 ? '' : thin(b)}`; };
+          const wk = v => won0(v), mo = v => `월 ${v.toLocaleString('ko-KR')}만 원`, ar = v => `전용 ${v}㎡`;
+          const xs = [ext('area', 0, '가장 넓은 곳', ar), ext('area', 1, '가장 좁은 곳', ar), its.some(x => +x.rent > 0) ? ext('rent', 1, '월세가 가장 낮은 곳', mo) : null, its.some(x => +x.rent > 0) ? ext('dep', 1, '보증금이 가장 낮은 곳', wk) : ext('price', 1, '금액이 가장 낮은 곳', wk), its.some(x => +x.rent > 0) ? null : ext('price', 0, '금액이 가장 높은 곳', wk), ext('n12', 0, '계약이 가장 많은 곳', v => `${v}건`)].filter(Boolean);
+          if (xs.length) r.value.extremes = { list: xs, use: "'가장 넓은·싼·많은' 같은 비교는 이 값 그대로 쓰세요(표 전체 기준 — fit 줄의 추천 이유와 다를 수 있음). 직접 비교·정렬하지 마세요" }; }
         /* 열린 질문 답 모양(4회차 열린 질문 24턴 대화 품질 통과 0 — 표만 붙이고 후보별 이유·1위 심층·목적별 정리가 빠짐): 순위·후보 결과에 이번 후보 이름을 넣은 답 모양을 붙임.
            모든 유형 공통(일반 AI 답처럼 이유·심층·목적별 — 숫자는 이 결과 값만) */
         if (r && r.ok && r.value && /^(budget_search|nonres_rank|region_rank)$/.test(name) && OPEN_Q.test(String(t || ''))) {
@@ -682,14 +733,22 @@
           if (!names.length && Array.isArray(v0.rows)) names = v0.rows.map(l => String(l).replace(/^\s*\d+\.\s*/, '').split(/\s+—\s+/)[0].trim()).filter(Boolean);
           names = names.filter((x, i) => names.indexOf(x) === i).slice(0, 3);
           if (names.length >= 2) { const nonhouse = /^(shop|building|land|factory|comm)$/.test(String(args.kind || ''));
-            v0.answer_plan = `답 모양(빠뜨리지 말 것): ① 첫 문단 — 고른 기준(가격대·정렬·범위)을 밝히고 핵심 숫자(후보 수·1위 값, 있으면 region_rep 지역 대표값과 비교) ② 표 ③ 후보별 이유 — ${names.map(x => `'${SAFE(x)}'`).join('·')} 각각 한 줄, 이 결과의 값 2개 이상(가격·면적·준공·역 거리·거래 수·전세가율 중) ④ **1위 자세히** 소제목 — '${SAFE(names[0])}'를 근거 두 가지 이상으로 ⑤ **목적별로 보면** 소제목 — ${nonhouse ? "'임대수익이 목적이라면 …' / '시세차익·개발이 목적이라면 …'" : "'실거주라면 …' / '투자라면 …'"} 두 줄 이상 ⑥ 한계(실거래·매물 아님 등) ⑦ 다른 기준 2~3개 제안(질문 꼴)`; } }
+            /* 기준을 말하지 않은 열린 질문(8회차 g01-1 '서울 중구 꼬마빌딩 순위 알려줘' — '탐색 범위는 …'만 쓰고 기본값이라는 말·다른 기준 제안이 없던 것): 기본으로 잡은 기준임을 첫 문장에 */
+            const critSaid = /(\d\s*(억|천만|만\s*원)|억\s*(이하|이상|미만|대)|기준|순으로|싼\s*순|비싼\s*순|수익|역\s*(근처|가까)|신축|학군|넓은|실거주)/.test(uSents.join(' '));
+            v0.answer_plan = `답 모양(빠뜨리지 말 것): ① 첫 문단 — ${critSaid ? '' : "가격대·순위 기준을 말씀하지 않으셨으니 첫 문장에 '가격대·기준을 따로 말씀하지 않으셔서 기본으로 (이 결과의 범위·정렬) 기준으로 골랐어요'처럼 기본값임을 밝히고, "}고른 기준(가격대·정렬·범위)을 밝히고 핵심 숫자(후보 수·1위 값, 있으면 region_rep 지역 대표값과 비교) ② 표 ③ 후보별 이유 — ${names.map(x => `'${SAFE(x)}'`).join('·')} 각각 한 줄, 이 결과의 값 2개 이상(가격·면적·준공·역 거리·거래 수·전세가율 중) ④ **1위 자세히** 소제목 — '${SAFE(names[0])}'를 근거 두 가지 이상으로 ⑤ **목적별로 보면** 소제목 — ${nonhouse ? "'임대수익이 목적이라면 …' / '시세차익·개발이 목적이라면 …'" : "'실거주라면 …' / '투자라면 …'"} 두 줄 이상 ⑥ 한계(실거래·매물 아님 등) ⑦ 다른 기준 2~3개 제안(질문 꼴)`; } }
         /* 투자·추천 질문의 지역 대표값(4회차 s022·s100·s141·r3-2 — 후보 목록만 보이고 그 지역 매매 가운데값이 없어 '이 값이 싼지·비싼지' 기준이 없던 것 · 열린 질문 대화 품질 DQ1 기준):
            후보를 찾은 같은 지역·같은 종류 실거래 대표값(area_trades 맨 위 기간 줄 — 기간 공통 규칙)을 결과에 붙여 첫 문단 기준으로 쓰게. 화면 자료만(추가 AI 호출 없음) */
-        if (r && r.ok && r.value && /^(budget_search|nonres_rank)$/.test(name) && typeof args.region === 'string' && (purposeOf(uSents) === 'invest' || /(추천|어디|괜찮|좋을까|살\s*만|투자|골라)/.test(String(t || '')))) {
-          const RK = { apt: 'apt', villa: 'villa', offi: 'offi', house: 'house', shop: 'shop', building: 'building', land: 'land', factory: 'factory' }, kk = name === 'budget_search' ? (String(args.deal || 'sale') === 'sale' ? RK[String(args.kind || 'apt')] : '') : RK[String(args.kind || '')];
+        /* '○○구 아파트 시세 어때?'를 흐름(price_trend)으로 답할 때도 그 지역 대표값(기간·건수)을 첫 문단 기준으로(7회차 c0-1 — 기간 가운데값·건수·기준 날짜가 없던 답) */
+        const trendSise = name === 'price_trend' && /(시세|얼마|가격)/.test(String(t || '')) && !/(오르|내리|떨어|흐름|상승|하락|전망)/.test(String(t || ''));
+        if (r && r.ok && r.value && (trendSise || (/^(budget_search|nonres_rank)$/.test(name) && (purposeOf(uSents) === 'invest' || /(추천|어디|괜찮|좋을까|살\s*만|투자|골라)/.test(String(t || ''))))) && typeof args.region === 'string') {
+          const RK = { apt: 'apt', villa: 'villa', offi: 'offi', house: 'house', shop: 'shop', building: 'building', land: 'land', factory: 'factory' }, kk = trendSise ? 'apt' : name === 'budget_search' ? (String(args.deal || 'sale') === 'sale' ? RK[String(args.kind || 'apt')] : '') : RK[String(args.kind || '')];
           if (kk) { let r3 = null; try { r3 = await T.run({ id: 'v2rep', tool: 'area_trades', args: Object.assign({ kind: kk, deal: 'sale', region: args.region }, typeof args.dong === 'string' && args.dong ? { dong: args.dong } : {}) }, EV); } catch (e) { r3 = null; }
             const st = r3 && r3.ok && Array.isArray(r3.tradeTables) ? r3.tradeTables.find(g => g && Array.isArray(g.months)) : null, row = st && st.rows && st.rows[0];
-            if (row) r.value.region_rep = { line: `${st.cap} — ${row.map(x => String(x).replace(/\n/g, ' ')).join(' · ')}`, head: st.head, asOf: r3.asOf || '', use: '이 지역·종류 대표값(맨 위 기간 줄 — 기간·건수와 함께)을 첫 문단에 기준으로 밝히고, 후보 값이 그보다 높은지·낮은지 비교해 말하세요(숫자는 이 줄 그대로)' }; } }
+            if (row) { r.value.region_rep = { line: `${st.cap} — ${row.map(x => String(x).replace(/\n/g, ' ')).join(' · ')}`, head: st.head, asOf: r3.asOf || '', use: trendSise ? '시세 질문이에요 — 답 첫 문장은 이 지역 대표값(facts 의 \'지역 대표값\' 묶음 — 거래가 가운데값·거래 수·실제 날짜 기간)으로 시작하고, 흐름(오름·내림 %)은 그다음 문장에' : '이 지역·종류 대표값(맨 위 기간 줄 — 기간·건수와 함께)을 첫 문단에 기준으로 밝히고, 후보 값이 그보다 높은지·낮은지 비교해 말하세요(숫자는 이 줄 그대로)' };
+              /* 대표값을 사실 묶음으로도(8회차 c0-1 — '노원구 아파트 시세 어때?'에 region_rep 이 붙었는데 AI 가 흐름 %만 쓰고 기간 가운데값·건수·기준 날짜를 빠뜨림): 맨 위 기간 줄의 묶음만 */
+              const AF0 = root.JDJ_FACTS || (typeof require === 'function' ? (() => { try { return require('./asst-facts.js'); } catch (e) { return null; } })() : null);
+              if (AF0 && AF0.factsOf) { const lab0 = String(row[0] || '').split('\n')[0].trim(), fs0 = AF0.factsOf('area_trades', { ok: true, tradeTables: [Object.assign({}, st, { rows: [row] })] }).filter(f => f.t.indexOf(lab0) === 0).slice(0, 4);
+                if (fs0.length) r.value.region_rep.facts = fs0.map(f => Object.assign({}, f, { t: '지역 대표값 ' + f.t })); } } } }
         if (r && r.ok && r.value && /^(budget_search|region_rank|nonres_rank)$/.test(name)) { const pu = purposeOf(uSents);
           if (pu === 'invest') r.value.purpose_note = '투자 질문이에요 — 답에 ① 주택 수 가정(말하지 않았으면 "지금 집이 없다고 보면"처럼 밝히고, 다주택이면 대출 한도·취득세·양도세 조건이 달라진다고 한 줄) ② 후보별 필요한 현금(매매 − 같은 평형 신규 전세)·전세가율·(있으면) 월세 수익률을 도구 값 그대로 붙이세요';
           else if (pu === 'live') r.value.purpose_note = '실거주 질문이에요 — 대출 한도·월 상환액이 궁금할 수 있으니 소득을 말했으면 loan_limit 로, 말하지 않았으면 다음 질문으로 제안하세요'; }
@@ -703,10 +762,24 @@
             const pct = Math.round(+dep.v / +sale.v * 1000) / 10;
             r.value.user_case = { sale: +sale.v, dep: +dep.v, ratio_pct: pct, say: `말씀하신 매매가 ${sale.s} · 전세보증금 ${dep.s} → 전세가율 ${pct}%${pct >= 90 ? ' — 위험 신호(90% 이상)' : pct >= 80 ? ' — 주의(80% 이상)' : ''}`, use: '그 집 전세가율(user_case.say)을 답 첫 문장에 그대로 쓰고, 지역 통계는 비교 기준으로만', safety: x && x.ok ? x.value : undefined };
             if (x) used.push({ tool: 'lease_calc', args: { calc: 'jeonse_safety', dep: +dep.v, kb: +sale.v }, r: x }); } } }
+        /* 순위 결과를 다른 기준으로 다시 부른 경우도(8회차 LOCAL qb09-2 — '연면적 3.3㎡당 기준'에 nonres_rank(pp, 대지 기준 정렬)를 다시 불러 '연면적 가장 높은 1,113만 원'(실제 1,377만 원)): 이 결과 줄을 물은 기준으로 정렬해 붙임 */
+        if (r && r.ok && r.value && /^(nonres_rank|region_rank)$/.test(name) && Array.isArray(r.value.rows) && uSents.length > 1) { const ro = reorder(t, '줄(도구 값): ' + r.value.rows.map(l => String(l).replace(/\n/g, ' ')).join(' | ')); if (ro) r.value.reorder = ro.reorder; }
         used.push({ tool: name, args, r }); return r;
       };
       /* 같은 턴 같은 호출은 한 번만(대표 12/27 개발 순서 1 · P0 qa1007·x06 — AI 가 같은 도구를 같은 인자로 2~3번 불러 왕복·비용만 늘던 것): 도구 이름 + 인자(키 순서 무관)가 같으면
          앞 결과를 다시 계산하지 않고 '이미 불렀어요 — 앞 결과로 바로 답하세요'만 돌려줌(표·숫자는 첫 결과 그대로 — 결과 목록에도 넣지 않음). 실패(fail·error·timeout)만 다시 해 봄 */
+      /* 직전 순위 목록을 다른 기준으로 다시 정렬(8회차 qb09-2 '연면적 3.3㎡당 기준' — 계산 카드 nomatch 뒤 AI 가 직접 정렬하다 575만 원을 '가장 낮은'으로 잘못 말함):
+         질문에 기준(연면적·대지·전용 3.3㎡당·거래가)과 직전 답 자료의 순위 줄에 그 값이 있으면 화면이 값 그대로 정렬해 order 로 줌(새 숫자 없음) */
+      const YQ = /(수익률|월세\s*수익|임대\s*수익|임대수입|월세\s*수입|연\s*수익)/;
+      function reorder(q, cx) { const Q = String(q || ''), m = /(연면적|대지|전용|토지|건물)?\s*3\.3\s*㎡\s*당|평당|거래가|금액|가격/.exec(Q); if (!m || !cx || !/(기준|순|정렬|낮은|높은|싼|비싼|따로)/.test(Q)) return null;
+        const seg = (/줄\(도구 값[^)]*\):\s*([^\n]+)/.exec(String(cx)) || [])[1]; if (!seg) return null;
+        const lab = /3\.3|평당/.test(m[0]) ? `${m[1] || ''} 3.3㎡당`.trim() : '거래가', toMan = x => { const e = /(\d[\d,]*)\s*억/.exec(x), w = /(?:억\s*)?(\d[\d,]*)\s*만/.exec(x); return (e ? +e[1].replace(/,/g, '') * 1e4 : 0) + (w ? +w[1].replace(/,/g, '') : 0) || null; };
+        const rows = seg.split(' | ').map(l => { const no = (/^\s*(\d+)\./.exec(l) || [])[1]; if (!no) return null; let v = null, txt = '';
+          if (lab === '거래가') { const k = /—\s*([\d억,\s]+만?\s*원)\s*\(/.exec(l); if (k) { txt = k[1].trim(); v = toMan(txt); } }
+          else { const re = new RegExp((m[1] ? m[1] : '') + '\\s*3\\.3㎡당\\s*([\\d억,\\s]+만\\s*원)'), k = re.exec(l); if (k) { txt = k[1].trim(); v = toMan(txt); } }
+          return v != null ? { no: +no, v, txt, row: SAFE(l.split(' — ')[0].replace(/^\s*\d+\.\s*/, '')) } : null; }).filter(Boolean);
+        if (rows.length < 2) return null; rows.sort((a, b) => a.v - b.v);
+        return { reorder: { by: lab, low_to_high: rows.map(x => `${x.no}위 ${x.row} ${lab} ${x.txt}`), lowest: `${rows[0].no}위 ${rows[0].txt}`, highest: `${rows[rows.length - 1].no}위 ${rows[rows.length - 1].txt}`, use: `직전 목록을 ${lab} 낮은 순으로 화면이 정렬한 결과예요 — '가장 낮은·높은'과 순서는 이 값 그대로 쓰고 직접 정렬하지 마세요` } }; }
       const MEMO = new Map(), stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}' : JSON.stringify(v);
       const run = async (name, args0) => {
         const dk = name + ' ' + stable(args0 || {});
@@ -752,6 +825,38 @@
          '자료를 확인할 수 없다·찾지 못했다·추천하지 않겠다' 문장은 빼고 내보냄(그 문장만 — 숫자·표는 그대로) */
       const hasData = (r.results || used).some(x => x && x.r && x.r.ok && x.r.value && ((Array.isArray(x.r.value.items) && x.r.value.items.length) || (Array.isArray(x.r.value.rows) && x.r.value.rows.length) || x.r.tbl || (Array.isArray(x.r.tradeTables) && x.r.tradeTables.length) || x.r.value.head));
       let body = denyStrip(tidy(r.text), hasData);
+      /* 숫자 답의 한계 한 줄(7회차 — 한계·확인할 점 없는 답 18→28: 전세 대표값·거래량·취득세 답이 숫자만 말하고 끝남): 답에 한계·확인 말이 없으면 쓴 도구에 맞는 한 줄을 붙임(숫자 없는 일반 안내) */
+      { const LIMW = /다만|단,|주의|한계|확인(이|해|하|할|된|되)|다를\s*수|달라질\s*수|아니에요|아닙니다|과거\s*(거래|신고)|호가|은행\s*(심사|감정)|단정|어림|참고|가정|정확한|따라\s*달라|판단할\s*수는|볼\s*수는/;
+        const tl = (r.results || used).filter(x => x && x.r && x.r.ok).map(x => x.tool), LINE = [[/^(recent_trades|area_trades|region_lease|villa_gap|market_lookup|comm_price|nonres_rank|region_rank|budget_search|price_check)$/, '신고된 실거래 기준이라 지금 나와 있는 매물 호가와는 다를 수 있어요.'],
+          [/^trade_volume$/, '거래량 변화만으로 집값이 오르거나 내린다고 단정하긴 어려워요.'], [/^(acq_tax|transfer_tax|closing_costs|comp_tax|prop_tax)$/, '실제 세액은 취득·양도 시점과 주택 수 판정에 따라 달라질 수 있어 신고 전에 확인이 필요해요.'],
+          [/^(loan_limit|afford|comm_loan|jeonse_loan)$/, '실제 한도와 금리는 은행 심사로 정해져요.']], hit = LINE.find(([re]) => tl.some(n => re.test(n)));
+        if (hit && /\d/.test(body) && !LIMW.test(body)) body = `${body}\n\n${hit[1]}`; }
+      /* 핵심 숫자 보장(8회차 숫자 결합 10턴 — s120·s161 '적당한 가격이야?'·c0-1 '시세 어때?': 표에는 지역 대표값이 있는데 AI 글 첫 문단에 기간 가운데값·거래 수가 없음):
+         가격 판단(price_check 지역 비교)·시세 질문 흐름(region_rep) 결과의 맨 위 기간 줄(거래 수·거래가 가운데값·실제 날짜)이 첫 문단에 없으면 그 줄을 한 문장으로 첫 문단 뒤에(값은 도구 표 그대로 — 지어낸 숫자 없음) */
+      { const AF1 = root.JDJ_FACTS || (typeof require === 'function' ? (() => { try { return require('./asst-facts.js'); } catch (e) { return null; } })() : null);
+        let key = null;
+        if (AF1 && AF1.factsOf) for (const x of (r.results || used)) { if (!x || !x.r || !x.r.ok || !x.r.value) continue;
+          if (((x.tool === 'price_check' && x.r.value.fallback === 'area') || (x.tool === 'area_trades' && /(시세|얼마|가격|적당|싼\s*거|비싼|어때|나왔는데)/.test(String(t || '')) && !PERIOD_SAID.test(String(t || '')))) && Array.isArray(x.r.tradeTables)) {   // 지역 실거래 표(area_trades)로 답한 시세·가격 판단도(8회차 LOCAL s161 — 같은 질문이 area_trades 경로로도 감)
+            const st = x.r.tradeTables.find(g => g && Array.isArray(g.months) && Array.isArray(g.rows) && g.rows.length);
+            if (st) { const lab = String(st.rows[0][0] || '').split('\n')[0].trim(); key = AF1.factsOf('area_trades', { ok: true, tradeTables: [Object.assign({}, st, { rows: [st.rows[0]] })] }).filter(f => f.t.indexOf(lab) === 0); } }
+          else if (x.r.value.region_rep && Array.isArray(x.r.value.region_rep.facts) && /^시세 질문/.test(String(x.r.value.region_rep.use || ''))) key = x.r.value.region_rep.facts.map(f => Object.assign({}, f, { t: String(f.t).replace(/^지역 대표값\s*/, '') }));
+          if (key && key.length) break; }
+        const med = key && key.find(f => /거래가 가운데값$/.test(f.t)), cnt = key && key.find(f => /거래 수$/.test(f.t));
+        if (med) { const nz = z => String(z || '').replace(/[\s,]/g, ''), paras = String(body).split(/\n\s*\n/), i0 = paras.findIndex(p => p.trim() && !/^\s*\|/.test(p)), p0 = i0 >= 0 ? paras[i0] : '';
+          if (nz(p0).indexOf(nz(med.v)) < 0) { const lab = med.t.replace(/\s*거래가 가운데값$/, ''), sp = (/(\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약)/.exec(med.s) || [])[1] || '', nb = (/([\d,]+건)/.exec(med.s) || [])[1] || '', kd = String(med.kind || '').replace(/\s+·\s+/g, ' ').trim();
+            const sen = `${kd ? kd + ' ' : ''}${lab}${sp ? `(${sp})` : ''} 거래는 ${cnt ? cnt.v : nb}이고, 거래가 가운데값은 ${med.v}${nb && cnt && nz(nb) !== nz(cnt.v) ? `(${nb} 기준)` : ''}이에요.`;
+            if (i0 >= 0) paras.splice(i0 + 1, 0, sen); else paras.unshift(sen); body = paras.join('\n\n'); } } }
+      /* 계산식 질문의 숫자 예시 보장(8회차 qb05-4 LOCAL — '연 수익률 계산식만 설명'에 식만 말하고 직전 답의 북구 총수익률 연 8.3% 같은 집예보 값이 빠짐):
+         수익률 계산식을 묻고 답에 % 값이 없으면, 이번 결과(yield_ref)나 직전 답 자료의 '건물 총수익률' 줄 중 대화 지역 줄을 그대로 한 문장(값·기간 그대로 — 새 계산 없음) */
+      if (/(계산식|공식|식만|식\s*(을|좀)?\s*(알려|설명)|어떻게\s*계산)/.test(String(t || '')) && YQ.test(String(t || '')) && !/\d+(?:\.\d+)?\s*%/.test(body)) {
+        const src0 = [].concat(...(r.results || used).map(x => x && x.r && x.r.value && x.r.value.yield_ref ? [{ head: x.r.value.yield_ref.head, rows: x.r.value.yield_ref.rows || [] }] : x && x.tool === 'region_lease' && x.r && x.r.ok && x.r.value && Array.isArray(x.r.value.rows) ? [{ head: x.r.value.head, rows: x.r.value.rows }] : []));
+        if (!src0.length && ctx) { const m0 = /region_lease [^\n]*?→\s*([^\n·]*?(?:\([^)]*\))?[^\n·]*?) · 줄\(도구 값[^)]*\):\s*([^\n]+)/.exec(String(ctx)); if (m0) src0.push({ head: m0[1], rows: m0[2].split(' | ') }); }
+        const tr = String(talkRegion || ''), pick = src0.map(sx => { const rws = (sx.rows || []).filter(l => /총수익률\s*연\s*\d/.test(String(l))); return { sx, row: rws.find(l => tr && tr.indexOf(String(l).split(' — ')[0].trim()) >= 0) || (rws.length === 1 ? rws[0] : null) }; }).find(z => z.row);
+        if (pick) { const gu = String(pick.row).split(' — ')[0].trim(), y0 = (/총수익률\s*(연\s*\d+(?:\.\d+)?%)/.exec(String(pick.row)) || [])[1], sp = (/\((\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약)\)/.exec(String(pick.sx.head || '')) || [])[1] || '', wl = (/월세\s*(보증금[^()·]*·\s*월\s*[\d,]+만\s*원)/.exec(String(pick.row)) || [])[1];
+          if (y0) body = `${body}\n\n예시로 집예보 자료에서 ${gu} 단독·다가구 건물 총수익률 가운데값은 ${y0}${sp ? `(${sp})` : ''}${wl ? `, 월세 가운데값은 ${wl}` : ''}이에요. 이 식에 실제 월세와 매입가를 넣으면 그 건물의 수익률이 나와요.`; } }
+      /* 소득을 모르는 대출 한도면 끝에 한 번 묻기(대표 12/27 — 소득을 가정하지 않고 묻기, v1 과 같은 문장) */
+      { const LQ = (r.results || used).map(x => x && x.r && x.r.ok && x.r.value && x.r.value.next_ask && x.tool === 'loan_limit' ? x.r.value.next_ask : '').find(Boolean);
+        if (LQ && !/(소득|연봉)[^.\n]{0,40}(알려|말씀)/.test(body)) body = `${body}\n\n${LQ}`; }
       /* 깡통전세 위험 신호(메인 12/26 · #612 독립 검증 18:36Z — 위험 낱말이 있는지로 판단하면 '깡통전세가 아니므로 안심하셔도 됩니다'도 통과): 도구 risk 가 있으면
          ① 위험을 부정·안심시키는 문장과 '돈이 남는다·자기자금이 안 든다' 같은 투자 매력 문장은 빼고 ② 도구 경고 문장을 늘 맨 앞에(같은 문장이 이미 있으면 한 번만) */
       { const rk = (r.results || used).map(x => x && x.r && x.r.ok !== undefined && x.r.value && x.r.value.risk).filter(Boolean)[0];
@@ -790,7 +895,7 @@
           if (supBad.length) { let tx = String(msg.hy.t || ''); supBad.forEach(b => { tx = tx.replace(b.s, ''); }); msg.hy.t = tx.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim(); }
           ppSus = AS.ppCheck ? AS.ppCheck(msg.hy.t) : []; } catch (e) {} } }   // v1 에만 있던 답 다듬기(참고 칸·단지 비교 표·매도가별 양도세 표·필지 질문·근처 단지 링크)
       /* 답 끝 바로가기(대표 12/26 — 모든 답에 주제 맞는 화면 단추, 지역·단지·면적을 주소에): 도구가 준 링크 뒤에 같은 주제 화면 */
-      { const V = AVW(), sc = V && V.shortcuts ? V.shortcuts(results, t, Object.assign({}, E, { ctxU: uAll.slice(-2).join(' ') })) : []; const L0 = Array.isArray(msg.hy.links) ? msg.hy.links : [];
+      { const V = AVW(), sc = V && V.shortcuts ? V.shortcuts(results, t, Object.assign({}, E, { ctxU: uAll.slice(-2).join(' '), ctxAll: uAll.join(' ') })) : []; const L0 = Array.isArray(msg.hy.links) ? msg.hy.links : [];
         msg.hy.links = L0.concat(sc.filter(l => !L0.some(y => String(y.href).split('#')[0] === String(l.href).split('#')[0]))).slice(0, 6); }
       /* '이렇게 이해했어요' 조건 줄 + [조건 직접 입력해서 찾기](대표 12/16 21:29 · 12/26 09:38 '조건마다 누르면 고칠 수 있게' — v1 에만 있던 것을 공용 asst-view condOf 로): 사용자 말에 있는 값만 */
       { const V = AVW(); if (V && V.condOf && V.saidArgs) { try { const texts = [t].concat(uAll.slice(-6).reverse()), used = (results || []).filter(x => x && x.tool && x.r && x.r.ok).map(x => ({ tool: x.tool, args: V.saidArgs(x.tool, x.args || {}, texts) }));

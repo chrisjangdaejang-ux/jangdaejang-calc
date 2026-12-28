@@ -8,7 +8,7 @@ function fakeGw(calls) { const sent = []; let k = 0;
     if (b.action === 'llmStatus') return { ok: true, live: true }; sent.push(JSON.parse(JSON.stringify(b)));
     if (!k++) return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'tool', items: [{ role: 'user', content: 'u' }], calls: calls.map((c, i) => ({ call_id: 'c' + i, name: c[0], arguments: JSON.stringify(c[1]) })) };
     return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: '답' }; } });
-  return { gw, out: () => sent.flatMap(b => (b.items || []).filter(i => i.type === 'function_call_output').map(i => JSON.parse(i.output))) }; }
+  return { gw, raw: () => sent, out: () => sent.flatMap(b => (b.items || []).filter(i => i.type === 'function_call_output').map(i => JSON.parse(i.output))) }; }
 const E = { T, ADJ, today: '2026-12-26' }, base = { kind: 'land', acqp: 20000, salep: 30000, hold_months: 60, hh: 1 };
 (async () => {
   { const G = fakeGw([['transfer_tax', Object.assign({ exp: 10000000 }, base)]]); await V2.create({ gw: G.gw, E, TL: AT }).handle('양평 토지 2억에 사서 5년, 3억에 팔면 양도세? 필요경비 1000만', null, { turns: [] });
@@ -48,5 +48,65 @@ const E = { T, ADJ, today: '2026-12-26' }, base = { kind: 'land', acqp: 20000, s
   /* 6회차 l001-1: 사용자 금액의 10배로 넣은 매매가(25억 → 250억) */
   { const G = fakeGw([['acq_tax', { price: 2500000, kind: 'building' }]]); await V2.create({ gw: G.gw, E, TL: AT }).handle('서울 강남구 통건물 25억에 나왔는데 취득세는?', null, { turns: [] });
     const o = G.out()[0]; t(o && o.ok && o.value.total === 11500, '사용자 금액 10배 매매가는 사용자 말로(25억 4.6% = 1억 1,500만)', o); }
+  /* 대표 지인 12/27(아이폰 음성): '성북동 10억 이하 빌라' → 받아쓰기 '10억이야 빌라' · '이렇게 이해했어요'가 구로 넓어짐 */
+  { const G = require('../assets/guide-core.js'), AV = require('../assets/asst-view.js');
+    t(G.spokenFix('성북동 10억이야 빌라').text === '성북동 10억 이하 빌라' && G.spokenFix('이 집 3억이야 맞아?').text === '이 집 3억이야 맞아?' && G.spokenFix('강남 5억 5천이야 아파트').text === '강남 5억 5천 이하 아파트', "받아쓰기 '억이야+종류' → '억 이하'(종류 말이 뒤에 올 때만)");
+    const cd = AV.condOf([{ tool: 'nonres_rank', args: { kind: 'villa', region: '성북구', dong: '성북동', price_max: 100000 } }], { t: '성북동 10억 이하 빌라', E: {} });
+    t(cd && cd.sum.some(x => /성북구 성북동/.test(x)) && cd.sum.some(x => /10억 원 이하/.test(x)), "'이렇게 이해했어요'에 동까지·예산", cd && cd.sum); }
+  /* 7회차 qb09-2: 계산기가 사용자가 말하지 않은 3.3㎡당 값으로 나눈 결과는 쓰지 않음 */
+  { const T0 = AT.TOOLS.calc_card.run; AT.TOOLS.calc_card.run = async () => ({ ok: true, value: { head: '12억 원 ÷ 3.3㎡당 6억 7,000만 원 = 약 1.8평(약 5.9㎡)', calc: 'math' } });
+    const G = fakeGw([['calc_card', { q: '6억 7,000만 원 ÷ 연면적 385.1㎡ 3.3㎡당' }]]); await V2.create({ gw: G.gw, E, TL: AT }).handle('연면적 3.3㎡당 기준', null, { turns: [{ r: 'u', t: '비전동 통건물 매매 12억 이하 최근 2년' }, { r: 'b', t: '목록' }] });
+    AT.TOOLS.calc_card.run = T0; const o = G.out()[0]; t(o && !o.ok && o.why === 'use_tool', '말하지 않은 3.3㎡당 값으로 나눈 계산기 결과는 막음', o); }
+  /* 7회차 qa0402-1: '월세 65 이하'를 rent_max 65000 으로 넣으면 '월세 65,000만 원 이하' — 사용자 말의 월세 65(만 원)로 */
+  { const B0 = AT.TOOLS.budget_search.run; let got = null; AT.TOOLS.budget_search.run = async a => { got = a; return { ok: true, value: { head: 'h', items: [] } }; };
+    const G = fakeGw([['budget_search', { deal: 'wolse', region: '북구', max: 65000, rent_max: 65000, deposit_max: 2000, kind: 'offi' }]]);
+    await V2.create({ gw: G.gw, E, TL: AT }).handle('광주광역시 북구 용봉동 오피스텔 보증금 2천 이하 월세 65 이하 계약, 최근 1년 실거래만', null, { turns: [] });
+    AT.TOOLS.budget_search.run = B0; t(got && +got.rent_max === 65 && +got.max !== 65000, "월세 상한 65000 → 사용자 말 '월세 65'(만 원) · 보증금 칸의 같은 값 비움", got); }
+  /* 8회차 qb05-4·5: ① '연 수익률' → 인천 연수구로 읽지 않음 ② '상가 수익률과 섞지 말고' → 종류 상가로 바꾸지 않음 ③ 직전 답 자료에 구별 줄(총수익률)이 남음 ④ 도구 실패(nomatch) 뒤 직전 자료로 답하라는 안내 */
+  { const GC = require('../assets/guide-core.js'), SG = [{ code: '28185', name: '연수구', sido: '인천광역시', short: '인천' }, { code: '29170', name: '북구', sido: '광주광역시', short: '광주' }], SD = [{ name: '인천광역시', short: '인천', id: 's03' }, { name: '광주광역시', short: '광주', id: 's05' }];
+    const rg = q => { const e = GC.extract(q, { sgg: SG, sido: SD }); return e && e.region ? e.region.name : ''; };
+    t(rg('연 수익률 계산식만 설명') === '' && rg('연수익 얼마야') === '' && rg('연 수입 5천이면') === '', "'연 수익률·연수익·연 수입' → 연수구 아님");
+    t(rg('연수구 아파트 시세') === '연수구' && rg('인천 연수 아파트') === '연수구' && rg('연수동 빌라 시세') === '연수구', '연수구·인천 연수·연수동은 그대로 연수구');
+    const RL0 = AT.TOOLS.region_lease.run, CC0 = AT.TOOLS.calc_card.run;
+    AT.TOOLS.region_lease.run = async () => ({ ok: true, value: { head: '광주광역시 단독·다가구 월세 — 구·군별 가운데값', rows: ['북구 — 월세 보증금 300만 원 · 월 38만 원 (234건) · 건물 총수익률 연 8.3%'] }, basis: ['b'] });
+    AT.TOOLS.calc_card.run = async () => ({ ok: false, why: 'nomatch' });
+    const E2 = Object.assign({}, E, { G: GC, sggList: SG, sidoList: SD });
+    const SEQ = [[['region_lease', { kind: 'house', region: '광주광역시', dong: '용봉동' }]], null, [['calc_card', { q: '다가구 연 임대수익률 계산식만 설명' }]], null], sent = []; let k = 0;
+    const gw = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => { if (b.action === 'llmStatus') return { ok: true, live: true }; sent.push(JSON.parse(JSON.stringify(b))); const c = SEQ[k++];
+      return c ? { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'tool', items: [{ role: 'user', content: 'u' }], calls: c.map((x, i) => ({ call_id: 'c' + k + i, name: x[0], arguments: JSON.stringify(x[1]) })) }
+        : { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: '광주광역시 북구 단독·다가구 월세 가운데값은 보증금 300만 원 · 월 38만 원이에요.' }; } });
+    const A1 = V2.create({ gw, E: E2, TL: AT }), h0 = [{ r: 'u', t: '광주광역시 용봉동 다가구 매매 4억 7천 이하' }, { r: 'b', t: '목록' }];
+    const r1 = await A1.handle('월세 수익 실제 자료 없으면 없다고 해', null, { turns: h0 }), b1 = (r1 && r1.msgs && r1.msgs[0] && r1.msgs[0].hy && r1.msgs[0].hy.t) || '';
+    const n0 = sent.length; const r2q = await A1.handle('연 수익률 계산식만 설명', null, { turns: h0.concat([{ r: 'u', t: '월세 수익 실제 자료 없으면 없다고 해' }, { r: 'b', t: b1 }]) });
+    const S2 = JSON.stringify(sent.slice(n0)), outs = sent.slice(n0).flatMap(b => (b.items || []).filter(i => i.type === 'function_call_output').map(i => JSON.parse(i.output))), fo = outs.find(o => o && o.why === 'nomatch');
+    t(fo && fo.value && /직전 답의 집예보 자료/.test(fo.value.fallback || ''), '도구 nomatch 뒤 직전 자료 숫자로 답하라는 안내', outs);
+    t(/총수익률 연 8\.3%/.test(S2), '직전 답 자료에 region_lease 구별 줄(총수익률) 포함', S2.slice(0, 300));
+    { const h2 = r2q && r2q.msgs && r2q.msgs[0] && r2q.msgs[0].hy ? r2q.msgs[0].hy.t : ''; t(/예시로 집예보 자료에서 북구 단독·다가구 건물 총수익률 가운데값은 연 8\.3%, 월세 가운데값은 보증금 300만 원 · 월 38만 원이에요/.test(h2), 'qb05-4: 계산식 답에 % 값이 없으면 직전·이번 자료의 총수익률 줄로 예시 한 문장', h2); }
+    { const CT0 = AT.TOOLS.consult_topic && AT.TOOLS.consult_topic.run; if (CT0) { AT.TOOLS.consult_topic.run = async () => ({ ok: true, value: { head: '수익률 안내' } }); SEQ.push([['consult_topic', { q: '다가구 수익률' }]], null); const n2 = sent.length;
+      await A1.handle('상가 수익률과 섞지 말고 결과 다시.', null, { turns: h0.concat([{ r: 'u', t: '연 수익률 계산식만 설명' }, { r: 'b', t: '식' }]) }); AT.TOOLS.consult_topic.run = CT0;
+      const oc = sent.slice(n2).flatMap(b => (b.items || []).filter(i => i.type === 'function_call_output').map(i => JSON.parse(i.output))).find(x => x && x.value && x.value.yield_ref);
+      t(oc && /총수익률 연 8\.3%/.test((oc.value.yield_ref.rows || []).join(' ')), 'qb05-5 LOCAL: 상담 안내(consult_topic) 경로에도 region_lease 줄을 함께 줌', sent.slice(n2).length); } }
+    t(fo && fo.value && fo.value.yield_ref && /총수익률 연 8\.3%/.test((fo.value.yield_ref.rows || []).join(' ')) && /수익률 질문/.test(fo.value.yield_ref.use), 'qb05-5: 수익률 질문을 계산 카드로만 부르면 화면이 region_lease(대화 지역·다가구) 줄을 함께 줌', fo && fo.value);
+    t(!/인천광역시 연수구/.test(S2), "이어 묻기 조건에 '연수구'가 끼지 않음", S2.slice(0, 900));
+    const n1 = sent.length; SEQ.push(null); await A1.handle('상가 수익률과 섞지 말고 결과 다시.', null, { turns: h0 });
+    const S3 = JSON.stringify(sent.slice(n1)); t(!/종류 상가/.test(S3) && /종류 단독·다가구/.test(S3), "'상가 수익률과 섞지 말고' → 종류는 단독·다가구 그대로", S3.slice(0, 900));
+    AT.TOOLS.region_lease.run = RL0; AT.TOOLS.calc_card.run = CC0; }
+  /* 8회차 qb09-2: '연면적 3.3㎡당 기준' 이어 묻기 — 계산 카드가 못 내면 직전 순위 줄을 화면이 그 기준으로 정렬(가장 낮은 = 317만 원) */
+  { const NR0 = AT.TOOLS.nonres_rank.run, CC0 = AT.TOOLS.calc_card.run, L = (n, nm, p, d, f) => `${n}. 평택시 비전동 — ${nm} — 대지 1㎡ · 건물(연면적) 1㎡ — ${p} (대지 3.3㎡당 ${d} · 연면적 3.3㎡당 ${f}) — 2025.09.01 계약`;
+    AT.TOOLS.nonres_rank.run = async () => ({ ok: true, value: { head: '비전동 통건물', rows: [L(1, '제1종근린생활', '10억 3,000만 원', '548만 원', '1,377만 원'), L(2, '동물 및 식물', '10억 원', '237만 원', '1,113만 원'), L(3, '제1종근린생활', '6억 7,000만 원', '1,181만 원', '575만 원'), L(4, '제1종근린생활', '6억 6,800만 원', '977만 원', '774만 원'), L(5, '제1종근린생활', '1억 5,278만 원', '451만 원', '317만 원')] }, basis: ['b'] });
+    AT.TOOLS.calc_card.run = async () => ({ ok: false, why: 'nomatch' });
+    const SEQ = [[['nonres_rank', { kind: 'building', region: '평택시', dong: '비전동', price_max: 120000 }]], null, [['calc_card', { q: '연면적 3.3㎡당 기준으로 비교' }]], null], sent = []; let k = 0;
+    const gw = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => { if (b.action === 'llmStatus') return { ok: true, live: true }; sent.push(JSON.parse(JSON.stringify(b))); const c = SEQ[k++];
+      return c ? { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'tool', items: [{ role: 'user', content: 'u' }], calls: c.map((x, i) => ({ call_id: 'q' + k + i, name: x[0], arguments: JSON.stringify(x[1]) })) } : { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: '비전동 통건물 1위는 10억 3,000만 원이에요.' }; } });
+    const A = V2.create({ gw, E, TL: AT }), h0 = [{ r: 'u', t: '비전동 통건물 매매 12억 이하 최근 2년' }];
+    const r1 = await A.handle('비전동 통건물 매매 12억 이하 최근 2년', null, { turns: [] }), b1 = (r1 && r1.msgs && r1.msgs[0] && r1.msgs[0].hy && r1.msgs[0].hy.t) || '';
+    const n0 = sent.length; await A.handle('연면적 3.3㎡당 기준', null, { turns: h0.concat([{ r: 'b', t: b1 }]) });
+    const outs = sent.slice(n0).flatMap(b => (b.items || []).filter(i => i.type === 'function_call_output').map(i => JSON.parse(i.output))), o = outs.find(x => x && x.value && x.value.reorder);
+    t(o && o.value.reorder.by === '연면적 3.3㎡당' && o.value.reorder.lowest === '5위 317만 원' && o.value.reorder.highest === '1위 1,377만 원' && /^5위 평택시 비전동 연면적 3\.3㎡당 317만 원$/.test(o.value.reorder.low_to_high[0]), "'연면적 3.3㎡당 기준' → 화면이 직전 줄을 정렬(가장 낮은 5위 317만 원)", outs);
+    SEQ.push([['nonres_rank', { kind: 'building', region: '평택시', dong: '비전동', metric: 'pp' }]], null); const n1 = sent.length;
+    await A.handle('연면적 3.3㎡당 기준', null, { turns: h0.concat([{ r: 'b', t: b1 }]) });
+    const o2 = sent.slice(n1).flatMap(b => (b.items || []).filter(i => i.type === 'function_call_output').map(i => JSON.parse(i.output))).find(x => x && x.value && x.value.reorder);
+    t(o2 && o2.value.reorder.highest === '1위 1,377만 원' && o2.value.reorder.lowest === '5위 317만 원', '순위 도구를 다시 불러도 물은 기준(연면적)으로 정렬해 붙임', o2);
+    AT.TOOLS.nonres_rank.run = NR0; AT.TOOLS.calc_card.run = CC0; }
   console.log(`v2-argfix: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();

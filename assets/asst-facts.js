@@ -74,6 +74,8 @@
       /* 매물 자체의 3.3㎡당(6회차 s001-1 — 매물 값 묶음이 없어 AI 가 '이 매물은 3.3㎡당 5,324만 원'(가운데값)으로 씀) · 차이도 3.3㎡당이라고 이름에 */
       if (c.mine != null) out.push({ t: `이 매물 ${c.basis || '3.3㎡당'} 값(매물 가격 ÷ 면적)`.replace(/\s+/g, ' '), v: won(c.mine), s: '', kind: S(v.kind), basis: c.basis || '' });
       if (c.diff_amt != null) out.push({ t: `매물과 비교 기준의 ${c.basis || '3.3㎡당'} 차이`.replace(/\s+/g, ' '), v: won(c.diff_amt), s: c.diff_pct != null ? `${Math.abs(c.diff_pct)}% ${c.diff_pct >= 0 ? '높음' : '낮음'}` : '', kind: S(v.kind), basis: c.basis || '' }); }
+    /* 매물 가격(사용자가 말한 값) 묶음(7회차 l101-1 '통건물 60억' → 답이 '매물 6억 원') */
+    if (+v.price > 0) out.unshift({ t: '이 매물 가격(사용자가 말한 값)', v: won(v.price), s: '', kind: S(v.kind), basis: '' });
     /* 지역 대표값(거래가 가운데값) — 기간표 맨 위 줄(기간 공통 규칙). 6회차 s000·s001·s042: 첫 문단에 그 지역 기간 대표값(총액·건수)이 없던 것 */
     if (v.cmp && Array.isArray(v.rows) && v.rows[0]) { const l = S(v.rows[0]).split('\n')[1] || '', m = /^(최근\s*\S+)\s+(\d{4}\.\d{2}\.\d{2}~(?:\d{4}\.)?\d{2}\.\d{2})\s*·\s*([\d,]+)건[^·]*·\s*([\d억만,\s]+원)\s*([\d,]+)건 기준/.exec(l);
       if (m) out.push({ t: `${m[1]} 거래가 가운데값(지역 대표값)`, v: clean(m[4]), s: `${fullSpan(m[2])} · ${m[5]}건`, kind: S(v.kind), basis: '' }); }
@@ -104,7 +106,8 @@
       if (u2) { out.push({ t: `${m[1]}위 ${clean(m[2])} 3.3㎡당 가운데값`, v: clean(u2[2]), s: sS, kind: clean(m[2]), basis: '3.3㎡당' }); return; }
       const nm = clean(m[2]);
       if (amt) out.push({ t: `${m[1]}위 ${nm} 거래가`, v: clean(amt), s: dt ? `${dt} 계약` : '', kind: nm, basis: '' });
-      if (unit) out.push({ t: `${m[1]}위 ${nm} ${clean(unit[1].replace(unit[2], ''))}`.replace(/\s+/g, ' '), v: clean(unit[2]), s: dt ? `${dt} 계약` : '', kind: nm, basis: clean(unit[1].replace(unit[2], '')) }); });
+      if (unit) { const par = unit[1], U = [...par.matchAll(/((?:대지지분|대지|연면적|건물|전용)\s*)?3\.3㎡당\s*([\d,억만\s]+원)/g)];   // 괄호 안 단가 여럿(대지·연면적 — 7회차 qb09-2)
+        (U.length ? U : [[null, '', unit[2]]]).forEach(u => { const b = `${clean(u[1] || '')} 3.3㎡당`.trim(); out.push({ t: `${m[1]}위 ${nm} ${b}`.replace(/\s+/g, ' '), v: clean(u[2]), s: dt ? `${dt} 계약` : '', kind: nm, basis: b }); }); } });
     if (+v.total > 0) out.push({ t: '이 기간·범위 전체 거래 수', v: `${v.total}건`, s: clean(S(r.asOf || '')), kind: clean(S(v.head)).slice(0, 40), basis: '' });
     return out;
   };
@@ -156,9 +159,12 @@
   /* 부대비용(closing_costs): 한 집이면 항목별 + 합계, 후보 여럿이면 후보마다 '지금 집 없음' 기준 취득세·부대비용 합계 */
   BUILD.closing_costs = r => { const v = r && r.value; if (!v) return []; const out = [];
     if (Array.isArray(v.rows)) { v.rows.slice(0, 8).forEach(x => { const o = x && x.by_own && (x.by_own.none || x.by_own.one); if (!o) return; const nm = clean(`${x.dong || ''} ${x.apt || ''}`), sp = `매매가 ${won(x.price)}${x.area ? ' · 전용 ' + x.area + '㎡' : ''} · 지금 집 없음 기준`;
-      out.push({ t: `${nm} 취득세`, v: won(o.acq_total), s: sp, kind: '부대비용(후보별)', basis: '' }, { t: `${nm} 취득세·부대비용 합계`, v: won(o.total), s: sp, kind: '부대비용(후보별)', basis: '' }); }); return out; }
+      out.push({ t: `${nm} 취득세`, v: won(o.acq_total), s: sp, kind: '부대비용(후보별)', basis: '' }, { t: `${nm} 취득세·부대비용 합계`, v: won(o.total), s: sp, kind: '부대비용(후보별)', basis: '' });
+      /* 집값 + 부대비용(필요한 현금) — 집 수별(7회차 qb10-2 — AI 가 1억 + 307만 = 1억 307만을 직접 더함) */
+      const OWN = { none: '지금 집 없음', one: '지금 1채', multi: '지금 2채 이상' }; Object.keys(x.by_own || {}).forEach(k => { const b = x.by_own[k]; if (b && b.cash_with_all != null) out.push({ t: `${nm} 집값+취득세·부대비용(${OWN[k] || k})`, v: won(b.cash_with_all), s: `매매가 ${won(x.price)}`, kind: '부대비용(후보별)', basis: '' }); }); }); return out; }
     const sp = `매매가 ${won(v.price)}${v.area ? ' · 전용 ' + v.area + '㎡' : ''}`;
     if (v.total != null) out.push({ t: '취득세·부대비용 합계', v: won(v.total), s: sp, kind: '부대비용', basis: '' });
+    if (v.cash != null) out.push({ t: '집값+취득세·부대비용(필요한 현금)', v: won(v.cash), s: sp, kind: '부대비용', basis: '' });
     (v.items || []).filter(x => x && x.won != null).forEach(x => out.push({ t: clean(x.name), v: won(Math.round(x.won / 1e4)), s: '', kind: '부대비용', basis: '' }));
     return out; };
   BUILD.trade_volume = r => {
@@ -172,8 +178,10 @@
   };
   /** 도구 결과 → 사실 묶음([] 이면 사실표 없음) */
   function factsOf(tool, r) {
-    const f = BUILD[tool]; if (!f || !r || (!r.ok && !(r.value && Array.isArray(r.value.cases)))) return [];   // 되묻기(need)에 붙인 경우별 계산(cases)도 묶음
-    let out = []; try { out = f(r) || []; } catch (e) { out = []; }
+    const f = BUILD[tool], rp0 = r && r.ok && r.value && r.value.region_rep && Array.isArray(r.value.region_rep.facts); if ((!f && !rp0) || !r || (!r.ok && !(r.value && Array.isArray(r.value.cases)))) return [];   // 되묻기(need)에 붙인 경우별 계산(cases)도 묶음
+    let out = []; try { out = f ? f(r) || [] : []; } catch (e) { out = []; }
+    /* 지역 대표값(assistant-v2 region_rep.facts — 순위·흐름 결과에 붙인 같은 지역·종류 맨 위 기간 줄): 그 결과의 묶음 앞에(8회차 c0-1) */
+    const rp = r && r.value && r.value.region_rep; if (rp && Array.isArray(rp.facts)) out = rp.facts.filter(x => x && x.t && x.v).concat(out);
     /* 기간 끝 날에 해 붙이기(P0 s041 12/27 — region_lease '2026.08.24~11.23 계약'이 그대로 답에 들어가 기준일 2026.11.23 을 못 읽음 · 대표 규칙: 기간은 실제 날짜) */
     const yr = x => S(x).replace(/(\d{4})\.(\d{2})\.(\d{2})\s*~\s*(\d{2})\.(\d{2})(?!\d)/g, (m, y, a1, b1, c1, d1) => `${y}.${a1}.${b1}~${+(c1 + d1) < +(a1 + b1) ? +y + 1 : y}.${c1}.${d1}`);
     return out.filter(x => x && x.t && x.v).slice(0, 24).map(x => Object.assign({}, x, { s: yr(x.s), t: yr(x.t) }));
@@ -184,16 +192,18 @@
     const M = new Map((facts || []).map(f => [S(f.id), f])), bad = []; let n = 0;
     /* F번호가 아닌 중괄호(6회차 s063-1 '{{해당 결과에 facts 번호가 없어 직접 표기: 5.3%}}'가 화면에 그대로): ':' 뒤 값만 남김(그 숫자는 뒤 숫자 확인을 그대로 거침), 값이 없으면 못 찾은 자리표시로 */
     text = S(text).replace(/\{\{(?!\s*F\d+(?:\.(?:v|s|t))?\s*\}\})([^{}]{0,200})\}\}/g, (m, inner) => { const k = inner.lastIndexOf(':'), val = k >= 0 ? inner.slice(k + 1).trim() : ''; return val && /\d/.test(val) ? val : '{{F0}}'; });
-    const sub = S(text).replace(/\{\{\s*(F\d+)(?:\.(v|s|t))?\s*\}\}/g, (m, id, part) => {
+    const sub = S(text).replace(/\{\{\s*(F\d+)(?:\.(v|s|t))?\s*\}\}/g, (m, id, part, at, all) => {
       const f = M.get(id); if (!f) { bad.push(m); return '\u0000'; }
       n++;
       if (part === 's') return f.s || ''; if (part === 't') return f.t;
+      /* 3.3㎡당 묶음은 값 앞에 기준을 붙임(8회차 l133-1 — '같은 기준 가운데값인 1,184만 원(최근 3개월…)'이 거래가 가운데값 1억 9,952만 원과 같은 기간 대표값 두 개로 읽힘): 바로 앞에 3.3㎡당을 이미 썼으면 그대로 */
+      const bs = S(f.basis); if (/3\.3㎡당/.test(bs) && !/(3\.3\s*㎡\s*당|평당|㎡당)[^.!?,\n]{0,14}$/.test(S(all).slice(Math.max(0, at - 24), at)) && !/3\.3㎡당/.test(S(f.v))) return bs + ' ' + ((f.s && part !== 'v' ? `${f.v}(${f.s})` : f.v)) + ((/([건원%호평개월년])$/.exec(S(f.v)) || [])[1] ? '\u0003' + /([건원%호평개월년])$/.exec(S(f.v))[1] + '\u0004' : '');
       /* 값 뒤 단위를 AI 가 한 번 더 붙인 것('{{F1}}건' → '0건(…)건' — P0 qa0408 p0_facts3): 겉 묶음 다음 같은 단위 한 글자는 지움 */
       const u = /([건원%호평개월년])$/.exec(S(f.v)); return (f.s && part !== 'v' ? `${f.v}(${f.s})` : f.v) + (u ? '\u0003' + u[1] + '\u0004' : '');
     }).replace(/\u0003([원건])\u0004(\*\*)?(가|는|를|와|로|라|예요|였)(?=[\s,.!?요어고다]|$)/g, (m, u, b, j) => (b || '') + ({ 가: '이', 는: '은', 를: '을', 와: '과', 로: '으로', 라: '이라', 예요: '이에요', 였: '이었' })[j]).replace(/\u0003(.)\u0004(?:\1(?![수물씩]))?/g, '')
     /* 값을 먼저 쓰고 바로 뒤 괄호에 같은 묶음을 또 쓴 것('2억 6,179만 원이에요(2억 6,179만 원(…))' — P0 qa0408 p0_facts5) → '2억 6,179만 원(…)이에요' */
     let sub2 = sub; for (const f of facts || []) { if (!f || !f.v || !f.s) continue; const e = x => S(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      sub2 = sub2.replace(new RegExp(`${e(f.v)}([가-힣]{0,4})\\(\\s*${e(f.v)}\\(${e(f.s)}\\)\\s*\\)`, 'g'), (m, j) => `${f.v}(${f.s})${j}`); }
+      sub2 = sub2.replace(new RegExp(`${e(f.v)}(\\*\\*)?([가-힣]{0,4})\\(\\s*(?:\\*\\*)?${e(f.v)}(?:\\*\\*)?\\(${e(f.s)}\\)\\s*\\)`, 'g'), (m, b, j) => `${f.v}${b || ''}(${f.s})${j}`); }   // 굵게(**) 표시가 끼어도(7회차 d04-2)
     sub2 = sub2.replace(/(\d\s?(?:만|억)?\s?원)(\([^()]*\))?였/g, (m, w, p) => `${w}${p || ''}이었`).replace(/(\d\s?(?:만|억)?\s?원)(\([^()]*\))?예요/g, (m, w, p) => `${w}${p || ''}이에요`);   // '2억 4,000만 원였어요' → '원이었어요'(받침)
     /* 한 문장에 같은 기간 괄호가 여러 번(P0 s041 '최근 3개월(2026.08.24~2026.11.23 계약) 거래 10건(2026.08.24~…)의 가운데값은 7,500만 원(2026.08.24~… · 10건)'): 처음 한 번만 두고 뒤는 건수만 */
     sub2 = sub2.split('\n').map(l => /^\s*\|/.test(l) ? l : l.split(/(?<=[.!?])(?=\s|$)/).map(sen => { const seen = new Set();

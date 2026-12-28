@@ -165,8 +165,9 @@
     const where = `${r.g} ${r.d}${SHOWJ(kind) && r.j && r.j !== '*' ? ' ' + mj(r.j) : ''}`.trim();
     const sz = kind === 'building' ? [r.la ? `대지 ${sq(r.la)}㎡` : '', r.ba ? `건물(연면적) ${sq(r.ba)}㎡` : '', r.tot && Math.abs(r.tot - r.ba) > 1 ? `건축물대장 연면적 ${num(r.tot)}㎡(추정 위치 건물)` : ''] : [r.ba ? `${kind === 'factory' ? '건물' : '전용'} ${sq(r.ba)}㎡` : '', r.fl != null && r.fl !== '' ? `${r.fl}층` : ''];
     if (r.multi > 1 && kind !== 'building') sz.push(`같은 날 ${r.multi}개 호실 일괄 거래(금액은 신고된 그대로)`);
+    /* 통건물은 연면적 3.3㎡당도 함께(7회차 qb09-2 '연면적 3.3㎡당 기준' — 계산기로 나누다 '12억 ÷ 6억 7천 = 1.8평'으로 잘못 계산) */
     const st = r.st ? `가까운 역 ${r.st.n}역 약 ${num(Math.round(r.st.m / 10) * 10)}m(추정 위치 기준 직선)` : '';
-    return [where, [r.use, r.lu ? `용도지역 ${r.lu}` : ''].filter(Boolean).join(' · '), sz.filter(Boolean).join(' · '), won(r.amt) + (r.ppy ? ` (${KINDS[kind].unit} ${won(r.ppy)})` : ''), `${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}${r.direct ? ' · 직거래' : ''}`, st, r.why || ''].filter(Boolean).join(' — ');
+    return [where, [r.use, r.lu ? `용도지역 ${r.lu}` : ''].filter(Boolean).join(' · '), sz.filter(Boolean).join(' · '), won(r.amt) + (r.ppy ? ` (${KINDS[kind].unit} ${won(r.ppy)}${kind === 'building' && r.ba > 0 && r.amt > 0 ? ` · 연면적 3.3㎡당 ${won(Math.round(r.amt * (400 / 121) / r.ba))}` : ''})` : ''), `${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}${r.direct ? ' · 직거래' : ''}`, st, r.why || ''].filter(Boolean).join(' — ');
   }
 
   /* 오피스텔 순위 한 줄: 실제 가장 최근 계약(날짜·전용·금액·층)을 먼저, 시세 어림(대표 전용 × 최근 3개월 ㎡당 가운데값)은 기준과 함께 뒤에 */

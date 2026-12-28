@@ -687,7 +687,10 @@
         if (Q && Q.card && !(nx && nx.must)) {
           const o = ok(Q.card, {}, sr); o.value.calc = sc.id; o.value.calcName = clip(sc.t || sc.title || sc.id, 60);
           { const cv = cvOf(o.value.calcName || o.value.head, o.value); if (cv) o.value.calcView = cv; }   // 대출·중개보수·전세·갈아타기 등 계산기 카드 → 계산표(#440)
-          if (nx) { o.value.ask = { t: clip(nx.q && nx.q.t, 200), why: G.whyAsk ? clip(G.whyAsk(nx.key, st.a || {}, null, sc.id), 300) : '' }; o.assume = ['아직 모르는 조건은 계산기 기본값으로 계산했어요 — 알려 주시면 다시 계산해요']; }
+          if (nx) { o.value.ask = { t: clip(nx.q && nx.q.t, 200), why: G.whyAsk ? clip(G.whyAsk(nx.key, st.a || {}, null, sc.id), 300) : '' }; o.assume = [(() => {   // 실제로 쓴 기본값을 적음(대표 지인 12/27 — '아직 모르는 조건은 기본값으로'만 있어 무엇으로 계산했는지 알 수 없던 것)
+              const J = JSON.stringify(Q.card || {}), r = /연\s*(\d+(?:\.\d+)?)\s*%/.exec(J), y = /(\d{1,2})\s*년\s*(?:동안|원리금|만기|상환)/.exec(J), parts = [r ? `금리 연 ${r[1]}%` : '', y ? `${y[1]}년` : ''].filter(Boolean);
+              const KO = { income: '연소득을', debt: '기존 대출 월 상환액을', own: '주택 수를', price: '집값을', cash: '가진 현금을', lrate: '금리를', region: '지역을' }, nk = KO[nx.key] || '';
+              return `${parts.length ? parts.join('·') + '으로 계산했어요' : '말씀하지 않은 조건은 계산기 기본값으로 계산했어요'}${nk ? ` — ${nk} 알려 주시면 다시 계산해요` : ' — 알려 주시면 다시 계산해요'}`; })()]; }
           return o;
         }
         if (nx) return need({ key: nx.key, t: nx.q && nx.q.t, why: G.whyAsk ? G.whyAsk(nx.key, st.a || {}, null, sc.id) : '', quick: nx.quick }, {});

@@ -14,7 +14,7 @@
     { t: '금융위원회 「주택시장 안정화 대책」 관련 긴급 가계부채 점검회의(2025.10.15) — 비주택담보대출 LTV 기존 70%, 토지거래허가구역 40%', url: 'https://www.fsc.go.kr/po010101/85432' },
     { t: '금융위원회 개인사업자대출 여신심사 가이드라인(2018.6.4) — 부동산임대업 이자상환비율(RTI) 비주택 1.5배', url: 'https://www.fsc.go.kr/po010102/73190' }
   ];
-  const KIND_T = { comm: '상가', building: '건물', land: '토지', offi: '오피스텔' };
+  const KIND_T = { comm: '상가', building: '건물', land: '토지', offi: '오피스텔', factory: '공장' };   // 공장(8회차 s072-1 — kind factory 가 인자 실패(why args)로 빠지고 건물로 다시 부르던 것)
 
   function commLoan(a) {
     if (!(a.price > 0)) return { ok: false, why: 'need', need: ['price'], ask: { key: 'price', t: '사려는 상가(건물·토지)의 매매가는 얼마인가요?', why: '이걸 여쭤보는 이유: 담보대출은 감정가(또는 매매가 중 낮은 값)를 기준으로 정해져요' } };
@@ -39,9 +39,9 @@
   }
 
   const DEFS = {
-    comm_loan: { t: '상가·건물·토지·오피스텔 담보대출 일반 범위 어림(규정 상한 LTV 70%·RTI 1.5배)',
+    comm_loan: { t: '상가·건물·토지·오피스텔·공장 담보대출 일반 범위 어림(규정 상한 LTV 70%·RTI 1.5배)',
       d: "'상가 5억이면 대출 얼마나 돼?'처럼 주택이 아닌 부동산 대출을 물으면 이 도구(주택 loan_limit 아님). price 매매가(만 원) 필수, appraisal 감정가(말했을 때만), rent_month 월 임대료(임대업이면), rate 금리(말했을 때만), tz y=토지거래허가구역. 답은 '은행들이 보통 … 상한 안에서 정해요'처럼 일반 범위로 — '대출 가능 금액'이라 단정하지 말고, 줄어드는 요인과 '정확한 한도는 은행 심사' 안내, 출처·확인 날짜를 밝히세요.",
-      args: { price: { type: 'money', req: 1 }, appraisal: { type: 'money' }, rent_month: { type: 'money' }, rate: { type: 'int', min: 1, max: 20, dec: 1 }, kind: { type: 'enum', opts: ['comm', 'building', 'land', 'offi'] }, tz: { type: 'enum', opts: ['y', 'n'] } },
+      args: { price: { type: 'money', req: 1 }, appraisal: { type: 'money' }, rent_month: { type: 'money' }, rate: { type: 'int', min: 1, max: 20, dec: 1 }, kind: { type: 'enum', opts: ['comm', 'building', 'land', 'offi', 'factory'] }, tz: { type: 'enum', opts: ['y', 'n'] } },
       run: commLoan }
   };
   const API = { DEFS, commLoan, SRC, CHECKED };

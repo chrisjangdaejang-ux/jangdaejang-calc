@@ -120,6 +120,17 @@ const env = (o) => Object.assign({ M, A, months: FX.months, dataAt: FX.updated, 
   const AC2 = require('../assets/asst-card.js');
   check('화면: 조각 주소 = asst-card.js rentQ 와 같음(조각 수 8)', AC2.RQ_N === 8 && [['대치동', '은마'], ['잠실동', '트리지움']].every(([d, a]) => AC2.rentQ('11680', d, a) === `rent/q/11680/${hJs(d + '|' + a)}.json`));
 
+  /* 8회차 d13-2(운영): '상남동 성원' — 다시 찾기 후보가 지역 낱말로 잡힌 [동성, 대동]이면 이름이 맞지 않으니 버리고 지역 단지 목록에서 '성원'(상남동) */
+  { const C = '48123', SN = { [C]: '창원시 성산구', '11000': '서울 어딘가구' }, mk = (code, dong, apt, n) => ({ code, dong, apt, jibun: '', sd: code === C ? 's14' : 's00', n });
+    const fd = async q => /상남동/.test(q) ? { pick: null, cands: [mk(C, '남양동', '동성', 40), mk(C, '상남동', '대동', 524)] } : { pick: null, cands: [mk('11000', '어딘가동', '성원', 30)] };
+    const units = [[C, '상남동', '성원', '84㎡대', 84.9, 1072, '', 1], [C, '상남동', '대동', '84㎡대', 84.9, 524, '', 1], [C, '신촌동', '성원', '84㎡대', 84.9, 20, '', 1]];
+    const e8 = env({ findDanji: fd, sggName: c => SN[c] || '', loadUnits: async c => units.filter(u => u[0] === c), sggList: [{ code: C, name: '창원시 성산구', sido: '경상남도' }], sidoList: [{ id: 's14', name: '경상남도' }],
+      G: { extract: () => ({ region: { code: C } }) } });
+    const r8 = await T.TOOLS.danji_find.run({ name: '성원', region: '상남동, 창원시 성산구' }, e8);
+    check("8회차 d13-2 '상남동 성원' → 대동이 아니라 상남동 성원", r8.ok && r8.value.apt === '성원' && r8.value.dong === '상남동', r8);
+    const r8b = await T.TOOLS.danji_find.run({ name: '대동', region: '상남동, 창원시 성산구' }, e8);
+    check("같은 경로에서 '상남동 대동'은 대동(이름이 맞는 후보는 그대로)", r8b.ok && r8b.value.apt === '대동', r8b); }
+
   console.log(`asst-danji-routing: ${ok} 통과 · ${bad} 실패`);
   process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
