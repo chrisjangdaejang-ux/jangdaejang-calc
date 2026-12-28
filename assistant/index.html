@@ -1247,7 +1247,10 @@ html body.gchat-on .jtab{display:flex!important}
     }).join('');
   }
   /** 단지 정보 화면 주소(assistant-tools danjiHref — 지도·검색과 같은 주소) */
-  function djLink(d, band) { try { var h = ATL && ATL.danjiHref ? ATL.danjiHref(d, band) : ''; return h ? SITE + h : ''; } catch (e) { return ''; } }
+  /* 12/28 독립 QA #900 차단 1: 단지 정보 화면(mine/)의 평형 열쇠는 '59㎡대' 모양 — 예전 관심 단지 평형 글자('59'·'59㎡'·'59㎡(18평)대')를 그대로 넘기면
+     그 화면이 '없는 평형'으로 보고 다른 평형(84㎡대)을 엶. 링크에만 맞춰 바꾸고, 자료 열쇠·계산은 그대로 둠 */
+  function djBand(b) { var s = String(b == null ? '' : b).trim(), m = /^(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2)?\s*(?:\(\s*\d+\s*평\s*\))?\s*대?$/.exec(s); return m ? m[1] + '㎡대' : s; }
+  function djLink(d, band) { try { var h = ATL && ATL.danjiHref ? ATL.danjiHref(d, band ? djBand(band) : band) : ''; return h ? SITE + h : ''; } catch (e) { return ''; } }
   function fuWon(v) { return typeof v === 'number' && A && A.won ? String(A.won(v)).replace(/ 원$/, '') : String(v).replace(/ 원$/, ''); }
   /* 12/20 11:09 대표 결정 — 제미나이 시안 1(비서톡 제안 카드) 적용, ChatGPT 평가 조건: 높이 140~180px 목표(긴 이름·큰 글자는 늘어남 허용),
      갱신 전후(같은 집)와 별개 거래 구분은 근거 줄(c.m)로, 1건 사례를 시장 흐름처럼 쓰지 않음, 배지는 카드 안에서 줄바꿈.
