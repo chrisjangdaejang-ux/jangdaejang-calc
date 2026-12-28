@@ -85,7 +85,8 @@
     if (v == null && !REPv) return { ok: true, value: { place, kind: k, n: P.length, head: `${place} ${KIND_T[k]} 최근 3년 매매가 ${P.length}건뿐이라 가운데값을 내지 않았어요(3건 이상일 때만)`, rows: [] },
       basis: [`국토교통부 상업업무용 매매 실거래 · 최근 3년 · 지분 거래 제외`], asOf: `자료 ${to.slice(0, 4)}.${to.slice(4, 6)}까지` };
     const tmed = C.median(P.map(d => d.amt));
-    const recent = P.slice().sort((x, y) => y.date - x.date || y.amt - x.amt).slice(0, 5);
+    /* 시세 근거 사례에 공장·창고 용도 거래는 넣지 않음(질문 해결 판정 10회차 c3 — '해운대구 상가 시세' 사례에 '재송동 공장 전용 104㎡') — 공장·창고는 area_trades kind factory 로 */
+    const recent = P.filter(d => !(C.isInd && C.isInd(d)) && !/(공장|창고)/.test(String(d.use || ''))).sort((x, y) => y.date - x.date || y.amt - x.amt).slice(0, 5);
     const line = d => { const u = C.unitPrice(d, 'p', 'l'); return `${d.dong} · ${d.use || (k === 'g' ? '건물' : '상가')} — ${k === 'g' ? `대지 ${sq(d.land)}㎡ · 연면적 ${sq(d.area)}㎡` : `전용 ${sq(d.area)}㎡${d.floor != null ? ` · ${d.floor}층` : ''}`} — ${won(d.amt)}${u ? ` (${basisT} 3.3㎡당 ${won(u)})` : ''} — ${dot(d.date)} 계약${d.flag & 1 ? ' · 직거래' : ''}`; };
     /* 건수 기준을 지도 말풍선과 같게 보여 줌(12/26 운영 대조: 지도 역삼동 '682건 · 전용 3.3㎡당 5,044만' vs 비서 '481건') — 말풍선 건수는 그 동의 상가·건물 전체 거래(통건물·지분 포함),
        3.3㎡당 값은 거래가 많은 쪽(구분상가 일반 거래) 기준. 두 숫자를 같이 밝혀 화면끼리 같은 기준으로 읽히게 */
