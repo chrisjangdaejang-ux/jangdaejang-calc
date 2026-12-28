@@ -385,7 +385,7 @@
   };
   const djId = d => [d.code, d.dong || '', d.apt, d.band || ''].join('|');
   /** 평형대 글자에 평 같이: '114㎡대' → '114㎡(34평)대'(대표 12/28 '모든 면적 평 병기'). 이미 평이 있거나 모양이 다르면 그대로 */
-  const bandPy = b => { const m = /^(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2)\s*대$/.exec(String(b || '').trim()); return m ? `${m[1]}㎡(${Math.round(+m[1] / 3.305785)}평)대` : String(b || ''); };
+  const bandPy = b => { const m = /^(\d+(?:\.\d+)?)\s*(?:(?:㎡|m²|m2)\s*대)?$/.exec(String(b || '').trim()); return m ? `${m[1]}㎡(${Math.round(+m[1] / 3.305785)}평)대` : String(b || ''); };
   const djRef = d => ({ code: String(d.code || ''), dong: String(d.dong || ''), apt: String(d.apt || ''), band: String(d.band || ''), jibun: String(d.jibun || '') });
   /** 단지 상세 화면 주소(assets/assistant-tools.js danjiHref 와 같은 규칙 — 그 파일이 없을 때도 같은 모양) */
   const djHref = (d, band) => {
@@ -783,8 +783,10 @@
     /* 12/22 대표 화면 '내 단지 이번 주 32억 8,000만 원': 여러 단지 카드의 큰 숫자 자리에 한 단지(헬리오시티) 거래값이 올라가 내 단지 전체 값처럼 보였음 →
        큰 숫자(nums)를 만들지 않고, 값은 단지마다 자기 줄(list)에만 */
     const lines = [], nums = [], rows = [], none = [], wait = [];
+    /* 같은 이름 단지가 다른 동·구에 있으면 동 이름을 붙여 구분(12/28 독립 QA) */
+    const twin = d => ds.some(x => x !== d && x.apt === d.apt && (x.code !== d.code || (x.dong || '') !== (d.dong || '')));
     ds.forEach(d => {
-      const id = djId(d), h = H[id] || (H[id] = { tr: [], rt: [] }), S = briefs ? briefs[d.code] : null, lab = `${d.apt}${d.band ? ' ' + bandPy(d.band) : ''}`;
+      const id = djId(d), h = H[id] || (H[id] = { tr: [], rt: [] }), S = briefs ? briefs[d.code] : null, lab = `${d.apt}${twin(d) && d.dong ? `(${d.dong})` : ''}${d.band ? ' ' + bandPy(d.band) : ''}`;
       if (S && isDate(S.date)) {
         /* 같은 거래인지: 계약일·금액(앞 4칸)만 비교 — 전월세는 12/24부터 계약구분(ty)·갱신 인상률(up)을 뒤에 붙임, 예전 기록(칸 적음)은 새 칸으로 바꿔 둠 */
         const has = (a, r) => { const k = r.slice(1, 5).join('|'), i = a.findIndex(x => x.slice(1, 5).join('|') === k); if (i < 0) return false; if (a[i].length < r.length) a[i] = r; return true; };
@@ -794,14 +796,14 @@
       }
       const tr = h.tr.slice().sort((a, b) => String(b[1]).localeCompare(String(a[1]))), rt = h.rt.slice().sort((a, b) => String(b[1]).localeCompare(String(a[1])));
       /* 12/28 대표: 거래 없는 단지가 한 줄씩 되풀이되지 않게 — 끝에 한 줄로 묶음 */
-      if (!tr.length && !rt.length) { (S ? none : wait).push(d.apt); return; }
+      if (!tr.length && !rt.length) { (S ? none : wait).push({ d: djRef(d), lab }); return; }   // 묶음 줄에도 단지·평형을 남김(이름마다 단지 정보 링크)
       const parts = [];
       if (tr.length) { const t = tr[0]; parts.push(`매매 ${tr.length}건 · 최근 ${won(t[2])}(${ymd8(t[1])}${t[3] !== '' ? ` ${t[3]}층` : ''})${t[4] !== '' && t[5] > 0 ? ` · 최근 2년 최고 ${won(t[5])}보다 ${pct(t[4])}` : ''}`); }
       if (rt.length) { const r = rt[0]; parts.push(`전월세 ${rt.length}건 · 최근 ${r[3] ? `보증금 ${won(r[2])}·월 ${won(r[3])}` : `전세 ${won(r[2])}`}${!r[3] && r[5] === '갱신' && r[6] !== '' && r[6] != null && r[4] > 0 ? `(갱신 전 ${renPreTxt(r[4], r[8], r[9], r[10])})` : ''}`); }
       lines.push(`${lab} · ${parts.join(' / ')}`); rows.push({ d: djRef(d), lab, parts, line: lines[lines.length - 1] });
     });
-    if (none.length) { lines.push(`${none.join('·')} — 이번 주 새 거래 없음`); rows.push({ none: none.slice(), t: '이번 주 새 거래 없음', line: lines[lines.length - 1] }); }
-    if (wait.length) { lines.push(`${wait.join('·')} — 오늘 자료 확인 중`); rows.push({ none: wait.slice(), t: '오늘 자료 확인 중', line: lines[lines.length - 1] }); }
+    if (none.length) { lines.push(`${none.map(x => x.lab).join(', ')} — 이번 주 새 거래 없음`); rows.push({ none: none.map(x => x.lab), ds: none.map(x => x.d), t: '이번 주 새 거래 없음', line: lines[lines.length - 1] }); }
+    if (wait.length) { lines.push(`${wait.map(x => x.lab).join(', ')} — 오늘 자료 확인 중`); rows.push({ none: wait.map(x => x.lab), ds: wait.map(x => x.d), t: '오늘 자료 확인 중', line: lines[lines.length - 1] }); }
     const sig = sigId(lines.join('|'));
     return { hist: H, card: { id: 'mydj-' + today + '-' + sig, kind: 'mydj', pri: 133, head: '내 단지 이번 주', short: '내 단지 이번 주', list: lines, rows, nums,
       body: '지난 7일 동안 공개된 국토교통부 실거래를 이 기기에서 모아 계산했어요(관심 단지는 서버로 보내지 않아요). 계약 사례이지 지금 매물 값은 아니에요.',

@@ -483,8 +483,8 @@ html,body{overflow-x:clip}
 .arow.flash .gb{animation:gflash 2.4s ease-out}
 .talk-summary{margin:3px 0 27px;font-size:14px;line-height:1.55;color:var(--a-tx);overflow-wrap:anywhere}
 .gb.om .omdj{white-space:normal;margin:10px 0 12px;padding:10px 12px;border-radius:12px;background:var(--surface-muted);font-size:14px;line-height:1.55}.gb.om .omdj ul{margin:6px 0 4px;padding-left:18px}.gb.om .omdj li{margin:2px 0;overflow-wrap:anywhere}.gb.om .omdj small{display:block;color:var(--a-sub);font-size:12px}
-.gb.om .omdj .omdj-h{font-size:15px}.gb.om .omdj li{margin:6px 0}.gb.om .omdj .omdj-a{color:var(--brand-strong);text-decoration:none}.gb.om .omdj .omdj-a:hover b{text-decoration:underline}
-.gb.om .omdj .omdj-n{display:block;color:var(--a-tx);font-variant-numeric:tabular-nums}.gb.om .omdj .omdj-none{color:var(--a-sub)}
+.gb.om .omdj .omdj-h{font-size:15px}.omdj-l a,.gb.om .omdj a.omdj-na{color:var(--brand-strong)}.gb.om .omdj li{margin:6px 0}.gb.om .omdj .omdj-a{color:var(--brand-strong);text-decoration:none}.gb.om .omdj .omdj-a:hover b{text-decoration:underline}
+.omdj-l .omdj-n,.gb.om .omdj .omdj-n{display:block;color:var(--a-tx);font-variant-numeric:tabular-nums}.gb.om .omdj .omdj-none{color:var(--a-sub)}
 .gb.om details.om-src{display:inline-block;margin:2px 0;font-size:12.5px;color:var(--a-sub)}.gb.om details.om-src summary{cursor:pointer;min-height:28px;display:inline-flex;align-items:center}
 .gb.om .omdj details.omdj-src summary{cursor:pointer;font-size:12px;color:var(--a-sub);min-height:28px;display:inline-flex;align-items:center}
 .arow .fu-card a.fu-apt{color:inherit;text-decoration:none}.arow .fu-card a.fu-apt:hover{text-decoration:underline}.arow .fu-card .fu-band{font-weight:600;color:var(--a-sub)}
@@ -838,7 +838,7 @@ html body.gchat-on .jtab{display:flex!important}
       + '<div class="cn">' + (m.num ? '<strong class="nv' + (String(m.num).length > 8 ? ' sm' : '') + '">' + esc(m.num) + '</strong>' : '') + (m.tag && m.tag !== '자체 분석' ? '<span class="tg">' + esc(m.tag) + '</span>' : '') + (m.rel ? '<span class="tg rel">' + esc(m.rel) + '</span>' : '') + (fewOf(m) ? '<span class="tg few">' + esc(fewOf(m)) + '</span>' : '') + '</div>'
       + (m.tag === '자체 분석' && m.body ? '<p class="talk-summary">' + esc(m.body) + '</p>' : '')
       + (m.imp ? '<p class="imp"><b>왜 중요한지</b> · ' + esc(m.imp) + '</p>' : '')   // 대표 12/13 08:45 — 소식마다 선정 이유 한 줄(접지 않고)
-      + (m.kind === 'mydj' && m.list && m.list.length ? '<ul class="tbl mydj">' + m.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')   // 내 단지 블록은 접지 않고   // 대표 12/13 08:45 — 소식마다 선정 이유 한 줄(접지 않고)
+      + (m.kind === 'mydj' && m.list && m.list.length ? '<ul class="tbl mydj omdj-l">' + mydjItems(m) + '</ul>' : '')   // 내 단지 블록은 접지 않고   // 대표 12/13 08:45 — 소식마다 선정 이유 한 줄(접지 않고)
       + (inner && inner.replace(/<[^>]*>/g, '').replace(/\s|&nbsp;/g, '') ? '<details class="dm"><summary><span class="o">더 보기</span><span class="c">접기</span></summary>' + inner + '</details>' : '') + '</div>');
   }
   /* 첫인사: 사람처럼 짧게 — 이름은 이 기기에 저장된 호칭이 있을 때만(내 비서 호칭 jdj_asst_name, 없으면 카카오 계정 별명), 없으면 생략 */
@@ -1230,16 +1230,22 @@ html body.gchat-on .jtab{display:flex!important}
     if (!MYDJ || !MYDJ.list || !MYDJ.list.length || !m.at || dk(m.at) !== TODAY) return H(t);
     var i = t.indexOf('\n\n'), first = i > 0 ? t.slice(0, i) : t, rest = i > 0 ? t.slice(i + 2) : '';
     /* 12/28 대표: 단지 이름을 누르면 단지 정보 화면으로 · 숫자는 이름 아래 줄로 · 거래 없는 단지는 한 줄로 묶음 · 출처는 접어 둠 */
-    var li = Array.isArray(MYDJ.rows) && MYDJ.rows.length ? MYDJ.rows.map(function (r) {
-      if (r.none) return '<li class="omdj-none" data-line="' + esc(r.line || '') + '">' + esc(r.none.join('·')) + ' <span>— ' + esc(r.t) + '</span></li>';
-      var hr = djLink(r.d, r.d && r.d.band), nm = '<b>' + esc(r.lab) + '</b>';
-      return '<li data-line="' + esc(r.line || '') + '">' + (hr ? '<a class="omdj-a" href="' + esc(hr) + '">' + nm + ' ›</a>' : nm) + (r.parts || []).map(function (p) { return '<span class="omdj-n">' + esc(p) + '</span>'; }).join('') + '</li>';
-    }).join('') : MYDJ.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
+    var li = mydjItems(MYDJ);
     var blk = '<div class="omdj"><b class="omdj-h">내 단지 이번 주</b><ul>' + li + '</ul><details class="omdj-src"><summary>출처</summary><small>' + esc(MYDJ.at || '') + ' · 이 기기에서 계산(서버로 보내지 않음)</small></details></div>';
     return H(first) + blk + (rest ? H(rest) : '');
   }
   /* 12/20 맞춤 제안 카드(대표 09:00 '눈에 좀더 띄게' · ChatGPT 시안): 단지명(굵게) · 작은 라벨 · 숫자(전→후 + 증감 배지 — 증감은 여기서 계산) · 다음 행동 링크.
      숫자는 제안(morningAsks)이 공개 실거래에서 가져온 값 그대로. 모양은 fu-* 클래스로만(디자인 시안이 오면 CSS 만 바꾸면 되게) */
+  /** 내 단지 목록 줄(원고 안 블록·소식 카드 공용): 거래 있는 단지 = 이름 링크 + 숫자 줄, 거래 없는 단지 묶음 = 이름마다 링크(평형 포함).
+      보내기 전 관문은 화면 글자(이름·숫자 칸)를 그대로 다시 이어 붙여 대조함 — data-line 은 보조(어긋나면 관문이 실패로 봄) */
+  function mydjItems(M) {
+    if (!(Array.isArray(M.rows) && M.rows.length)) return (M.list || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
+    var nmA = function (d, lab) { var hr = djLink(d, d && d.band), nm = '<b>' + esc(lab) + '</b>'; return hr ? '<a class="omdj-a" href="' + esc(hr) + '">' + nm + ' ›</a>' : nm; };
+    return M.rows.map(function (r) {
+      if (r.none) return '<li class="omdj-none" data-line="' + esc(r.line || '') + '">' + r.none.map(function (lab, i) { var d = (r.ds || [])[i], hr = d ? djLink(d, d.band) : ''; return hr ? '<a class="omdj-na" href="' + esc(hr) + '">' + esc(lab) + '</a>' : esc(lab); }).join(', ') + ' <span>— ' + esc(r.t) + '</span></li>';
+      return '<li data-line="' + esc(r.line || '') + '">' + nmA(r.d, r.lab) + (r.parts || []).map(function (p) { return '<span class="omdj-n">' + esc(p) + '</span>'; }).join('') + '</li>';
+    }).join('');
+  }
   /** 단지 정보 화면 주소(assistant-tools danjiHref — 지도·검색과 같은 주소) */
   function djLink(d, band) { try { var h = ATL && ATL.danjiHref ? ATL.danjiHref(d, band) : ''; return h ? SITE + h : ''; } catch (e) { return ''; } }
   function fuWon(v) { return typeof v === 'number' && A && A.won ? String(A.won(v)).replace(/ 원$/, '') : String(v).replace(/ 원$/, ''); }

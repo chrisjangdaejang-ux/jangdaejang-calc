@@ -82,19 +82,19 @@ function gather(d, S, hist, today) {
 }
 /** 한 줄의 기대값(구조 + 글자). S 가 null 이면 자료를 못 받은 것 */
 /** '114㎡대' → '114㎡(34평)대'(화면 assistant-core bandPy 와 따로 만든 같은 규칙) */
-function bandPy(b) { const m = /^(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2)\s*대$/.exec(String(b || '').trim()); return m ? m[1] + '㎡(' + Math.round(+m[1] * 121 / 400) + '평)대' : String(b || ''); }
+function bandPy(b) { const m = /^(\d+(?:\.\d+)?)\s*(?:(?:㎡|m²|m2)\s*대)?$/.exec(String(b || '').trim()); return m ? m[1] + '㎡(' + Math.round(+m[1] * 121 / 400) + '평)대' : String(b || ''); }
 /** 12/28 화면: 거래 없는 단지(none)·자료 확인 중(wait)은 줄마다가 아니라 끝에 한 줄로 묶음 → 기대 줄도 같은 차례로(거래 있는 단지 → 새 거래 없음 묶음 → 확인 중 묶음) */
 function groupLines(es) {
   const rows = es.filter(e => e.state === 'rows'), out = rows.slice();
   [['none', '이번 주 새 거래 없음'], ['wait', '오늘 자료 확인 중']].forEach(([st, t]) => {
     const g = es.filter(e => e.state === st); if (!g.length) return;
-    const text = g.map(e => e.d ? e.d.apt : e.label.split(' ')[0]).join('·') + ' — ' + t;
+    const text = g.map(e => e.label).join(', ') + ' — ' + t;   // 이름+평형(같은 이름 다른 동이면 동까지 — 기대 label 이 이미 구분)
     out.push({ combo: true, state: st, label: text, text, texts: [text], names: g.map(e => e.d ? e.d.apt : e.label) });
   });
   return out;
 }
-function expectLine(d, S, hist, today) {
-  const label = d.apt + (d.band ? ' ' + bandPy(d.band) : '');   // 12/28 화면과 같은 평 병기(독립 구현)
+function expectLine(d, S, hist, today, twin) {
+  const label = d.apt + (twin && d.dong ? '(' + d.dong + ')' : '') + (d.band ? ' ' + bandPy(d.band) : '');   // 같은 이름이 다른 동·구에도 있으면 동 이름(화면과 같은 규칙)   // 12/28 화면과 같은 평 병기(독립 구현)
   const g = gather(d, S, hist, today), top = (a, f) => { const mx = a.reduce((m, x) => (String(x.dt) > m ? String(x.dt) : m), ''); return a.filter(x => String(x.dt) === mx).map(f); };
   const e = { label, trades: g.tr.length, rents: g.rt.length, state: g.tr.length || g.rt.length ? 'rows' : S ? 'none' : 'wait', tradeTop: [], rentTop: [], parts: [] };
   if (e.state === 'wait') { e.text = `${label} · 오늘 자료 확인 중`; return e; }
@@ -118,6 +118,17 @@ function expectLine(d, S, hist, today) {
   return e;
 }
 
+/** 화면 한 줄 읽기(브라우저 안에서 실행 — 12/28 독립 QA 차단 2): 숨은 data-line 이 아니라 사람이 보는 이름·숫자 칸 글자를 다시 이어 붙임.
+    거래 있는 줄 = '이름 · 숫자칸 / 숫자칸'(보이는 칸만), 묶음 줄 = 보이는 글자 그대로. → { t(화면 글자), dl(data-line), links(단지 정보 링크 수), names(이름 수) } */
+function liRead(x) {
+  const vis = el => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0' && parseFloat(cs.fontSize) > 4; };
+  const nm = x.querySelector(':scope > a.omdj-a, :scope > b'), ns = Array.from(x.querySelectorAll(':scope > .omdj-n'));
+  const t = nm && !x.classList.contains('omdj-none')
+    ? (vis(nm) ? nm.innerText.replace(/\s*›\s*$/, '').replace(/\s+/g, ' ').trim() : '') + (ns.length ? ' · ' + ns.filter(vis).map(n => n.innerText.replace(/\s+/g, ' ').trim()).join(' / ') : '')
+    : x.innerText.replace(/\s+/g, ' ').trim();
+  const links = Array.from(x.querySelectorAll('a[href]')).filter(a => /(^|\/)mine\/\?/.test(a.getAttribute('href') || '') && vis(a)).length;
+  return { t, dl: (x.getAttribute('data-line') || '').trim(), links, names: x.classList.contains('omdj-none') ? x.querySelectorAll('a.omdj-na, a[href]').length : 1 };
+}
 /** 화면 한 줄 글자 → 칸별로 쪼개기(독립 해석). 못 읽으면 {bad:true} */
 function parseLine(txt, label) {
   const out = { raw: txt, label: null };
@@ -188,4 +199,4 @@ function dataIssues(S) {
   (S.trades || []).forEach(t => { if (t.dr != null && t.m2 > 0 && t.p > 0) { const c = changePct(t.p, t.m2); if (Math.abs(c - t.dr) > 0.06 || (t.dr !== 0 && (t.dr > 0) !== (t.p > t.m2))) out.push(`${S.g} ${t.a}: 최고가 대비 ${t.dr}% ≠ 계산 ${c}%`); } });
   return out;
 }
-module.exports = { bandPy, groupLines, fmtWon, fmtPct, parseWon, listOf, gather, expectLine, parseLine, compareLine, dataIssues, inWeek, md8 };
+module.exports = { liRead, bandPy, groupLines, fmtWon, fmtPct, parseWon, listOf, gather, expectLine, parseLine, compareLine, dataIssues, inWeek, md8 };

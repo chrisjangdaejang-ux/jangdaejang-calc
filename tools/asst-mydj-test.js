@@ -9,20 +9,20 @@ const S1 = { g: '11650', date: '2026-12-13', trades: [{ a: '가단지', b: '84',
 const S2 = { g: '11680', date: '2026-12-13', trades: [], rents: [] };
 let r = A.myWeek([D1, D2], { 11650: S1, 11680: S2 }, {}, '2026-12-13');
 check('블록: 거래 있는 단지 줄 + 없는 단지 묶음 줄', r.card && r.card.list.length === 2 && r.card.kind === 'mydj', r.card);
-check('매매: 건수·최근 값·계약일·층·2년 최고 대비', /^가단지 84 · 매매 1건 · 최근 30억 원\(12\/1 12층\) · 최근 2년 최고 32억 원보다/.test(r.card.list[0]), r.card.list[0]);
+check('매매: 건수·최근 값·계약일·층·2년 최고 대비', /^가단지 84㎡\(25평\)대 · 매매 1건 · 최근 30억 원\(12\/1 12층\) · 최근 2년 최고 32억 원보다/.test(r.card.list[0]), r.card.list[0]);
 check('전월세: 건수·전세·갱신 전', /전월세 1건 · 최근 전세 12억 원\(갱신 전 11억 원\)/.test(r.card.list[0]));
 check('다른 단지 거래는 섞지 않음', !/10억/.test(r.card.list.join(' ')));
 check('거래 없으면 끝에 한 줄로 묶음(12/28 대표 — 단지마다 되풀이하지 않음)', r.card.list[1] === '나단지 — 이번 주 새 거래 없음' && r.card.rows[1].none[0] === '나단지', r.card.list[1]);
-check('여러 단지가 거래 없으면 한 줄(가운뎃점으로)', A.myWeek([D2, Object.assign({}, D2, { apt: '다단지' })], { 11680: S2 }, {}, '2026-12-13').card.list.join('|') === '나단지·다단지 — 이번 주 새 거래 없음');
+check('여러 단지가 거래 없으면 한 줄(가운뎃점으로)', A.myWeek([D2, Object.assign({}, D2, { apt: '다단지' })], { 11680: S2 }, {}, '2026-12-13').card.list.join('|') === '나단지, 다단지 — 이번 주 새 거래 없음');
 check('거래 있는 줄에는 단지 정보(이름을 누르면 단지 상세)', r.card.rows[0].d && r.card.rows[0].d.code === '11650' && r.card.rows[0].d.apt === '가단지' && r.card.rows[0].line === r.card.list[0]);
 const h1 = r.hist; r = A.myWeek([D1], { 11650: S1 }, h1, '2026-12-13');
 check('같은 자료를 다시 받아도 두 번 세지 않음', /매매 1건/.test(r.card.list[0]));
 r = A.myWeek([D1], { 11650: Object.assign({}, S1, { date: '2026-12-15', trades: [{ a: '가단지', b: '84', d: '반포동', dt: '20261210', p: 310000, f: 7 }], rents: [] }) }, r.hist, '2026-12-15');
 check('이틀 뒤 새 거래: 지난 7일 합쳐 2건·최근 값은 새 거래', /매매 2건 · 최근 31억 원\(12\/10 7층\)/.test(r.card.list[0]), r.card.list[0]);
 r = A.myWeek([D1], {}, r.hist, '2026-12-23');
-check('7일 지나면 기록에서 빠짐 + 오늘 자료 없으면 확인 중', r.card.list[0] === '가단지 — 오늘 자료 확인 중', r.card.list[0]);
+check('7일 지나면 기록에서 빠짐 + 오늘 자료 없으면 확인 중', r.card.list[0] === '가단지 84㎡(25평)대 — 오늘 자료 확인 중', r.card.list[0]);
 check('단지가 없으면 블록 없음', A.myWeek([], {}, {}, '2026-12-13').card === null);
-check('5곳까지만', A.myWeek([1, 2, 3, 4, 5, 6, 7].map(i => ({ code: '11650', apt: '단지' + i })), { 11650: S2 }, {}, '2026-12-13').card.list[0] === '단지1·단지2·단지3·단지4·단지5 — 이번 주 새 거래 없음');
+check('5곳까지만', A.myWeek([1, 2, 3, 4, 5, 6, 7].map(i => ({ code: '11650', apt: '단지' + i })), { 11650: S2 }, {}, '2026-12-13').card.list[0] === '단지1, 단지2, 단지3, 단지4, 단지5 — 이번 주 새 거래 없음');
 check('설명: 기기 안 계산·서버로 보내지 않음·매물 아님', /이 기기에서 모아 계산/.test(r.card.body) && /서버로 보내지 않아요/.test(r.card.body) && /매물 값은 아니에요/.test(r.card.body));
 /* 12/24 대표 화면 헬리오시티 '+30% 갱신': 갱신 전 금액은 같은 신고 건의 종전 보증금(preDeposit)만 — 계약구분 '갱신'·종전 월세 없음(up 있음)일 때만 */
 { const D = { code: '11710', dong: '가락동', apt: '헬리오시티', band: '84㎡대' }, base = { g: '11710', date: '2026-12-24', trades: [] };
@@ -67,7 +67,7 @@ check('여러 단지 카드: 큰 숫자(nums) 없음 — 값은 단지마다 자
 const page = fs.readFileSync(path.join(__dirname, '..', 'assistant', 'index.html'), 'utf8');
 const blk = page.slice(page.indexOf('/* 내 단지 블록(대표 12/13'), page.indexOf('/* 내 단지 블록(대표 12/13') + 900);
 check('화면: 내 단지 블록 연결·기기 안 키 하나·서버 요청 없음', /A\.myWeek\(/.test(blk) && /jdj_mydj_wk/.test(blk) && !/fetch\(|sendBeacon|XMLHttpRequest/.test(blk), blk.slice(0, 200));
-check('화면: 꼬리표 내 단지 · 줄은 접지 않음', /mydj: \['k-my', '내 단지'\]/.test(page) && /m\.kind === 'mydj' && m\.list && m\.list\.length \? '<ul class="tbl mydj">/.test(page));
+check('화면: 꼬리표 내 단지 · 줄은 접지 않음', /mydj: \['k-my', '내 단지'\]/.test(page) && /m\.kind === 'mydj' && m\.list && m\.list\.length \? '<ul class="tbl mydj omdj-l">' \+ mydjItems\(m\)/.test(page));
 check('대상: 내 집·관심 등록·최근 대화에서 본 단지(칩과 같은 출처)·기억한 단지, 자료를 먼저 받음', /JDJ_ACTX\.interest\(CHAT\.log\(\)\)\.danji\.forEach\(function \(d\) \{ myAdd\(d\); \}\)/.test(page) && /MYL\.forEach\(function \(d\) \{ add\(d\.code\); \}\)/.test(page) && page.indexOf('MYL.forEach(function (d) { add(d.code); })') < page.indexOf('prefs.areas.forEach(function (a) { add(a.g); })'));
 check('대표 원고 날: 블록을 원고 인사 문단 바로 다음에(그릴 때만 — 원고 글자·omApply 그대로)', /function omBody\(m\)/.test(page) && /return H\(first\) \+ blk \+ \(rest \? H\(rest\) : ''\);/.test(page) && /if \(m\.om\) return row\('<div class="gb bot om" style="white-space:pre-line;max-width:100%">' \+ omBody\(m\)/.test(page));
 /* 화면(412px·미리 보기·구독 없음·원고 있는 날): 원고 안에 블록이 보이고, 관심 단지 이름이 서버로 가지 않음 */
@@ -94,10 +94,10 @@ check('대표 원고 날: 블록을 원고 인사 문단 바로 다음에(그릴
     const ok = await pg.waitForSelector('#chat .gb.bot.om .omdj', { timeout: 30000 }).then(() => true).catch(() => false);
     const v = await pg.evaluate(() => { const e = document.querySelector('#chat .gb.bot.om'); const b = e && e.querySelector('.omdj'); return { t: b ? b.innerText : '', order: e ? e.innerText.indexOf('좋은 아침') < e.innerText.indexOf('내 단지 이번 주') && e.innerText.indexOf('내 단지 이번 주') < e.innerText.indexOf('시장 소식') : false, folded: !!document.querySelector('#chat .mr .mydj, #chat details .omdj') }; });
     await br.close(); srv.close();
-    check('화면: 원고 인사 다음·소식 앞에 내 단지 블록(접히지 않음)', ok && v.order && !v.folded && /가단지 84 ›\n매매 1건/.test(v.t) && /나단지 — 이번 주 새 거래 없음/.test(v.t) && /출처/.test(v.t), v);
+    check('화면: 원고 인사 다음·소식 앞에 내 단지 블록(접히지 않음)', ok && v.order && !v.folded && /가단지 84㎡\(25평\)대 ›\n매매 1건/.test(v.t) && /나단지 84㎡\(25평\)대 — 이번 주 새 거래 없음/.test(v.t) && /출처/.test(v.t), v);
     check('화면: 관심 단지 이름을 서버로 보내지 않음', !posts.some(b => /가단지|나단지/.test(b)), posts.length);
   } else console.log('(playwright 없음 — 화면 검사 건너뜀)');
-check('평형에 평 같이(114㎡대 → 114㎡(34평)대)', A.bandPy('114㎡대') === '114㎡(34평)대' && A.bandPy('84') === '84' && A.bandPy('59㎡(18평)대') === '59㎡(18평)대');
+check('평형에 평 같이(114㎡대 → 114㎡(34평)대)', A.bandPy('114㎡대') === '114㎡(34평)대' && A.bandPy('84') === '84㎡(25평)대' && A.bandPy('59㎡(18평)대') === '59㎡(18평)대');
 console.log(`asst-mydj(내 단지 블록): ${ok} 통과 · ${bad} 실패`);
 if (bad) process.exitCode = 1;
 })();

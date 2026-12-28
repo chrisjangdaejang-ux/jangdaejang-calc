@@ -177,7 +177,8 @@ function expectedFor(u, briefs, today) {
   const all = lst.map(d => {
     const S = (u.fetchFail || []).indexOf(d.code) >= 0 ? null : briefs[d.code] || null;
     const id = [d.code, d.dong || '', d.apt, d.band || ''].join('|');
-    return Object.assign(O.expectLine(d, S, hist[id], today), { d });
+    const twin = lst.some(x => x !== d && x.apt === d.apt && (x.code !== d.code || (x.dong || '') !== (d.dong || '')));
+    return Object.assign(O.expectLine(d, S, hist[id], today, twin), { d });
   });
   const g = O.groupLines(all); g.all = all; return g;   // g = 화면 줄 차례(거래 없는 단지는 묶음 한 줄) · g.all = 단지마다(이름·기록 확인용)
 }
@@ -284,13 +285,13 @@ async function usersCheck(c, site, outDir, o) {
       const seen = await pg.waitForSelector('#chat .gb.bot.om', { timeout: 30000 }).then(() => true).catch(() => false); ms = Date.now() - t0;
       if (exp.length) { const okb = await pg.waitForSelector('#chat .gb.bot.om .omdj li', { timeout: 20000 }).then(() => true).catch(() => false); if (okb) msBlock = Date.now() - t0; } else await pg.waitForTimeout(3000);
       if (exp.length) await pg.waitForTimeout(400);   // 그려진 뒤 다시 그려지는(repaint) 것까지 보고 읽기
-      v = await pg.evaluate(() => {
+      v = await pg.evaluate((LR) => { const liRead = new Function('return ' + LR)();
         const vw = window.innerWidth, e = document.querySelector('#chat .gb.bot.om'), b = e && e.querySelector('.omdj');
         const li = b ? Array.from(b.querySelectorAll('li')).map(x => { const r = x.getBoundingClientRect(), cs = getComputedStyle(x);
-          return { t: (x.getAttribute('data-line') || x.innerText).trim(), vis: r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0', inView: r.left >= -1 && r.right <= vw + 1, clip: x.scrollWidth > x.clientWidth + 1, top: Math.round(r.top + window.scrollY) }; }) : [];
+          const rd = liRead(x); return { t: rd.t, dl: rd.dl, links: rd.links, vis: r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0', inView: r.left >= -1 && r.right <= vw + 1, clip: x.scrollWidth > x.clientWidth + 1, top: Math.round(r.top + window.scrollY) }; }) : [];
         let wk = ''; try { wk = localStorage.getItem('jdj_mydj_wk') || ''; } catch (e2) {}
         return { om: !!e, closed: !!(e && e.closest('details:not([open])')), wide: document.documentElement.scrollWidth > window.innerWidth + 1, blocks: document.querySelectorAll('.omdj').length, li, head: b && b.querySelector('b') ? b.querySelector('b').innerText : '', foot: b && b.querySelector('small') ? b.querySelector('small').textContent : '', body: document.body.innerText || '', chat: (document.querySelector('#chat') || {}).innerText || '', wk };
-      });
+      }, O.liRead.toString());
       if (!seen || !v.om) fails.push('① 원고 안 보임'); else if (v.closed) fails.push('① 접힌 채'); else if (v.wide) fails.push('① 가로 넘침');
       const lines = v.li.map(x => x.t);
       rec.rendered = v.li.map((x, k) => ({ i: k, text: x.t, visible: x.vis && x.inView, clipped: x.clip, top: x.top }));
@@ -305,6 +306,9 @@ async function usersCheck(c, site, outDir, o) {
           if (!cmp.ok) fails.push(`② ${k + 1}번째 줄(${e.label.slice(0, 14)}): ` + cmp.fails.join(' · ').slice(0, 200));
           if (dom.t != null && (!dom.vis || !dom.inView)) fails.push(`③ ${k + 1}번째 줄이 안 보임`);
           if (dom.clip) fails.push(`③ ${k + 1}번째 줄 글자가 잘림`);
+          if (dom.dl && dom.t !== dom.dl) fails.push(`② ${k + 1}번째 줄 화면 글자와 숨은 줄(data-line)이 다름: 화면 ${String(dom.t).slice(0, 60)}`);   // 12/28 보이는 칸이 바뀌거나 빠지면 잡음
+          if (dom.t != null && e.state === 'rows' && dom.links < 1) fails.push(`③ ${k + 1}번째 줄 단지 이름에 단지 정보 링크 없음`);
+          if (dom.t != null && e.combo && dom.links !== (e.names || []).length) fails.push(`③ ${k + 1}번째 묶음 줄 단지 링크 ${dom.links}/${(e.names || []).length}`);
           return { i: k, label: e.label, expected: e.text, actual: lines[k] == null ? null : lines[k], visible: !!(dom.vis && dom.inView), clipped: !!dom.clip, verdict: cmp.ok ? '일치' : '다름', fields: cmp.fields, fail: cmp.ok ? '' : cmp.fails }; });
         for (let k = 1; k < v.li.length; k++) if (v.li[k].top < v.li[k - 1].top) fails.push('③ 줄 순서가 거꾸로 그려짐');
         /* 순서: 화면 줄의 단지 이름이 기대 순서와 같은지(줄 비교와 별개로 이름만) */
