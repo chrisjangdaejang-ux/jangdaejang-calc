@@ -211,7 +211,7 @@ function preLines(text) {
     let rest = m[3];
     const dm = /^(\s+\d{4}\s*년\s*\d{1,2}\s*월\s*\d{1,2})(?!\s*일)(?=\s|$)/.exec(rest), dn = i + 1 < L.length ? /^\s*일(?=\s|$)/.exec(L[i + 1]) : null;
     if (dm && dn) { rest = dm[1] + '일' + rest.slice(dm[1].length); L[i + 1] = L[i + 1].slice(dn[0].length); }
-    L[i] = m[1] + pur + rest + (frag ? ' ' + frag : '');
+    L[i] = m[1] + pur + rest + (frag ? ' ·' + frag : '');   // '·' 를 앞에 둬 앞 글자(주소 번지 '110')와 이어져 줄 시작처럼 보이지 않게
   }
   return L.join('\n');
 }
@@ -335,6 +335,25 @@ function parseText(text, o) {
       out.push({ no: x.no, purpose: pur, at: x.okDate ? x.at : '', cause: cause && !/소유권보존/.test(x.purpose) ? cause[1].replace(/\s+/g, ' ') : '', amount: amount, amtBad: amtBad, holder: h ? h[2].trim().replace(/[*“”"]+/g, '**') : '', role: h ? h[1] : '', owners: owners, cut: cut2,
         trust: !/귀속/.test(body) && (/신탁원부/.test(body) || /수탁자/.test(body) || (cause && cause[1] === '신탁' && !/소유권보존/.test(x.purpose))), cancelled: false });   // 보존 등기는 신탁 원인이 없어요(사진에서 못 읽은 다음 줄 '신탁' 글자가 붙어도 신탁으로 보지 않음)
     });
+    /* 순위번호 차례로 놓기(최신 줄이 위인 역순 캡처) · 화면을 스크롤해 겹쳐 찍은 같은 줄은 한 번만 세기(12/28 형태별 시험 R5).
+       같은 번호인데 목적·날짜가 다르면 어느 쪽이 맞는지 모르니 판독 불가 */
+    const key = y => { const p = y.no.split('-'); return +p[0] * 1000 + (+p[1] || 0); };
+    out.forEach((y, k) => { y.ord = k; });
+    out.sort((p1, p2) => key(p1) - key(p2) || p1.ord - p2.ord);
+    const seenNo = {};
+    for (let k = 0; k < out.length; k++) {
+      const x = out[k], y = seenNo[x.no]; delete x.ord;
+      if (!y) { seenNo[x.no] = x; continue; }
+      if (y.purpose === x.purpose && (y.at === x.at || !y.at || !x.at)) {
+        if (!y.at) y.at = x.at;
+        if (!y.amount && x.amount) { y.amount = x.amount; y.amtBad = x.amtBad; } else if (y.amount && x.amount && jgWon(y.amount) !== jgWon(x.amount)) y.amtBad = true;
+        if (!y.holder && x.holder) { y.holder = x.holder; y.role = x.role; }
+        if (!(y.owners || []).length && (x.owners || []).length) y.owners = x.owners;
+        if (!y.cause) y.cause = x.cause;
+        y.cut = Array.from(new Set((y.cut || []).concat(x.cut || []))); if (x.trust) y.trust = true;
+        out.splice(k--, 1);
+      } else unread.push({ sec: name, no: x.no, purpose: '같은 번호 두 줄' });
+    }
     /* 순서대로: 'N번…말소' → 그 순위(N, N-1…)를 지움 · 'N번…회복'(말소회복) → 지웠던 N번을 다시 살림 · 줄 안의 'N번…등기말소'(신탁재산의 귀속 등)도 지움 */
     const hit = (y, n) => y.no === n || (n.indexOf('-') < 0 && y.no.split('-')[0] === n);
     const isAct = y => /^\d+(?:-\d+)?번/.test(y.purpose) && /(말소|회복)/.test(y.purpose);
@@ -484,6 +503,18 @@ function regSum(reg) {
   sum.q = reg.q ? { ok: !miss0.length && !extra.length, miss: miss0.concat(extra), eulNone: !!reg.q.eulNone, ocr: !!reg.q.ocr } : null;
   sum.rebuilt = !!reg.rebuilt;
   sum.unsure = !!(sum.q && !sum.q.ok);
+  /* 판독 불가면 읽힌 줄만으로 단정하지 않아요(12/28 형태별 시험 R6): 갑구를 다 못 읽었으면 지금 집주인·공동 소유를, 을구를 다 못 읽었으면 '확인된' 금액 목록을 비워 두고
+     읽은 값은 ownerRead·liensRead 로만 남겨 화면에 '확인 필요(읽은 줄 기준)'로 보여 줘요 */
+  if (sum.unsure) {
+    const M = sum.q.miss || [], has = ks => M.some(z => ks.indexOf(z.k) >= 0);
+    sum.gapUnk = has(['gap', 'gapRows', 'page', 'end', 'ocr', 'owner', 'share']) || M.some(z => z.k === 'rows' && !/^을구/.test(z.t));
+    sum.eulUnk = has(['eul', 'eulRows', 'page', 'end', 'ocr']) || M.some(z => z.k === 'rows' && !/^갑구/.test(z.t));   // 금액만 못 읽은 건 줄 자체는 확실해서 목록을 남겨요
+    if (sum.gapUnk) {
+      sum.ownerRead = sum.owner || ''; sum.ownerAtRead = sum.ownerAt || ''; sum.coRead = !!sum.co; sum.ownersRead = sum.owners || [];
+      sum.owner = ''; sum.ownerAt = ''; sum.co = false; sum.owners = [];
+    }
+    if (sum.eulUnk && (sum.liens || []).length) { sum.liensRead = sum.liens; sum.liens = []; }
+  }
   return sum;
 }
 /** 진단 한 장(assets/diag.js 모양). sum = regSum(또는 jgParseReg) 결과, o = { dep 보증금(만원, 기기에만), base 사이트 주소 }.
@@ -498,22 +529,27 @@ function regReport(sum, o) {
   if (unsure) items.push({ id: 'read', t: '판독 상태', lv: 'n', v: '판독 불가 — 원본 확인 필요', s: `읽지 못한 곳: ${missT}. 이 부분은 '없음'이나 0원으로 치지 않았어요.`,
     why: ['사진·스캔이 흐리거나, 쪽이 빠졌거나, 표 모양이 달라 일부를 읽지 못하면 위험 신호를 놓칠 수 있어요.', '그래서 다 읽지 못한 등기부는 안전하다고 보여 드리지 않아요. 인터넷등기소에서 받은 PDF 원본(말소사항 포함, 전체 쪽)을 다시 올리거나 원본을 직접 확인해 주세요.'] });
   const recent = sum.ownerAt && sum.asof ? (jgT(sum.asof) - jgT(sum.ownerAt)) / 864e5 < 92 : false;
-  if (sum.co) items.push({ id: 'own', t: '집주인(갑구 소유자)', lv: 'y', v: (sum.owner ? `공동 소유 · ${sum.owner}` : '공동 소유 — 지분 확인 필요') + (sum.ownerDiff ? ' — 맨 뒤 요약과 달라 확인 필요' : ''),
+  if (!sum.owner && !sum.co && sum.ownerRead) items.push({ id: 'own', t: '집주인(갑구 소유자)', lv: 'n', v: '확인 필요 — 갑구를 다 읽지 못했어요',
+    s: `읽은 줄로는 ${sum.coRead ? '공동 소유 · ' : ''}${sum.ownerRead}${sum.ownerAtRead ? `(${sum.ownerAtRead.replace(/-/g, '.')})` : ''}로 보이지만, 갑구에 읽지 못한 곳이 있어 지금 집주인으로 단정하지 않았어요. 원본 갑구 맨 아래 소유권 줄을 직접 확인해 주세요.`,
+    why: ['등기부 갑구 맨 아래쪽 소유권 이전 줄의 소유자가 지금 집주인이에요. 그 줄이나 그 뒤 지분 기록을 못 읽으면 앞 주인을 지금 주인으로 잘못 볼 수 있어요.', '계약은 반드시 지금 집주인(또는 정식 위임을 받은 사람)과 해야 해요.'] });
+  else if (sum.co) items.push({ id: 'own', t: '집주인(갑구 소유자)', lv: 'y', v: (sum.owner ? `공동 소유 · ${sum.owner}` : '공동 소유 — 지분 확인 필요') + (sum.ownerDiff ? ' — 맨 뒤 요약과 달라 확인 필요' : ''),
     s: '여러 사람이 함께 가진 집이에요. 계약은 공유자 모두(또는 정식 위임을 받은 사람)와 해야 하고, 지분은 원본으로 꼭 맞춰 보세요.',
     why: ['공동 소유 집은 한 사람과만 계약하면 나중에 다른 공유자가 문제를 삼을 수 있어요.', '임대는 보통 지분의 과반수 동의가 필요해요. 계약서에 공유자 모두의 이름·도장을 받는 게 안전해요.'] });
   else if (sum.ownerDiff) items.push({ id: 'own', t: '집주인(갑구 소유자)', lv: 'n', v: '확인 필요 — 갑구와 맨 뒤 요약이 달라요',
-    s: `갑구 마지막 소유권 줄${sum.owner ? `(${sum.owner})` : ''}과 맨 뒤 '주요 등기사항 요약'의 소유자가 서로 달라 지금 집주인을 단정하지 않았어요. 원본 갑구 맨 아래 소유권 줄을 직접 확인해 주세요.`,
+    s: `갑구 마지막 소유권 줄${sum.owner || sum.ownerRead ? `(${sum.owner || sum.ownerRead})` : ''}과 맨 뒤 '주요 등기사항 요약'의 소유자가 서로 달라 지금 집주인을 단정하지 않았어요. 원본 갑구 맨 아래 소유권 줄을 직접 확인해 주세요.`,
     why: ['등기부 갑구 맨 아래쪽 소유권 이전 줄의 소유자가 지금 집주인이에요.', '계약은 반드시 이 사람(또는 정식 위임을 받은 사람)과 해야 해요.'] });
   else items.push({ id: 'own', t: '집주인(갑구 소유자)', lv: sum.owner ? (recent ? 'y' : 'g') : 'n', v: sum.owner ? `${sum.owner}${sum.ownerBy === 'sum' ? ' (요약 기준)' : ''}${sum.ownerAt ? ` · ${sum.ownerAt.slice(0, 7).replace('-', '.')}부터` : ''}` : '읽지 못했어요',
     s: sum.owner ? (recent ? '최근 3개월 안에 집주인이 바뀌었어요. 계약서의 임대인과 같은 사람인지 꼭 맞춰 보세요.' : '계약서의 임대인 이름과 같은지 맞춰 보세요(이름은 이 화면에서도 가려서 보여 드려요).') : '등기부의 소유자 줄을 찾지 못했어요. 원본에서 직접 확인해 주세요.',
     why: ['등기부 갑구 맨 아래쪽 소유권 이전 줄의 소유자가 지금 집주인이에요.', '계약은 반드시 이 사람(또는 정식 위임을 받은 사람)과 해야 해요.'] });
+  const LR = sum.liensRead || [], lrTx = LR.map(l => `${l.kind} ${l.amt ? man(l.amt) : '금액 확인 못 함'}${l.at ? ` (${l.at.replace(/-/g, '.')})` : ''}`).join(', ');
   const nL = (sum.liens || []).length, lienTx = nL ? sum.liens.map(l => `${l.kind} ${l.amt ? man(l.amt) : '금액 확인 못 함'}${l.at ? ` (${l.at.replace(/-/g, '.')})` : ''}`).join(', ') : '';
   const lienWhy = ['근저당의 채권최고액은 은행이 경매 때 나보다 먼저 가져갈 수 있는 최대 금액이에요(실제 빚보다 보통 120~130% 높게 잡아요).', '집값(시세)에서 이 금액을 빼고도 내 보증금이 남는지 봐야 해요. 전세 안전 점검의 선순위 채권 칸에 이 합계를 넣어 계산해요.'];
   if (eulUnk) items.push({ id: 'lien', t: '선순위 채권(을구 근저당·전세권 등)', lv: 'n', v: nL && sum.senior > 0 ? `확인된 것만 ${man(sum.senior)} — 전체는 확인 못 함` : '확인 못 함',
-    s: `${nL ? `읽은 것: ${nL}건 · ${lienTx}. ` : ''}을구를 끝까지 읽지 못해 합계를 확정할 수 없어요. 선순위 채권 칸에 자동으로 넣지 않았어요 — 원본 을구의 지워지지 않은 근저당·전세권 금액을 직접 더해 넣어 주세요.`, why: lienWhy });
+    s: `${nL ? `읽은 것: ${nL}건 · ${lienTx}. ` : LR.length ? `읽은 줄(지워졌는지·금액이 바뀌었는지 확인 필요): ${LR.length}건 · ${lrTx}. ` : ''}을구를 끝까지 읽지 못해 합계를 확정할 수 없어요. 선순위 채권 칸에 자동으로 넣지 않았어요 — 원본 을구의 지워지지 않은 근저당·전세권 금액을 직접 더해 넣어 주세요.`, why: lienWhy });
   else items.push({ id: 'lien', t: '선순위 채권(을구 근저당·전세권 등)', lv: nL ? 'y' : 'g', v: nL ? man(sum.senior) : '없어요',
     s: nL ? `${nL}건 · ${lienTx}${dep > 0 ? ` · 내 보증금과 합치면 ${man(sum.senior + dep)}` : ''}` : (Q && Q.eulNone ? '등기부에 을구 기록사항이 없다고 적혀 있어요.' : '지워지지 않은 근저당·전세권이 보이지 않아요.'), why: lienWhy });
-  const flag = (id, on, t, yes, no, why, unk) => items.push({ id: id, t: t, lv: on ? 'r' : unk ? 'n' : 'g', v: on ? '있어요' : unk ? '확인 못 함' : '없어요', s: on ? yes : unk ? '읽은 부분에는 보이지 않지만, 읽지 못한 곳이 있어 없다고 할 수 없어요. 원본에서 직접 확인해 주세요.' : no, why: why });
+  /* 판독 불가 칸에서 읽힌 권리는 '있어요'로 단정하지 않아요 — 말소 줄을 못 읽었을 수 있어서 '확인 필요(읽은 줄에 있어요)'로 보여요(R6) */
+  const flag = (id, on, t, yes, no, why, unk) => items.push({ id: id, t: t, lv: on && !(unk && unsure) ? 'r' : unk || on ? 'n' : 'g', v: on && !(unk && unsure) ? '있어요' : on ? '확인 필요 — 읽은 줄에 있어요' : unk ? '확인 못 함' : '없어요', s: on && unk && unsure ? `읽은 줄에 이 기록이 보여요. 다만 읽지 못한 곳이 있어 지워졌는지(말소) 확인하지 못했어요. 원본에서 꼭 확인해 주세요 — 살아 있다면: ${yes}` : on ? yes : unk ? '읽은 부분에는 보이지 않지만, 읽지 못한 곳이 있어 없다고 할 수 없어요. 원본에서 직접 확인해 주세요.' : no, why: why });
   flag('seize', F.seize, '압류·가압류·가처분', '집주인의 빚 때문에 집이 묶여 있어요. 계약 전이라면 정리(말소)된 것을 확인하기 전에는 계약하지 않는 게 안전해요.', '보이지 않아요.', ['압류·가압류가 있으면 경매로 넘어갈 수 있고, 세금 압류는 보증금보다 먼저 가져갈 수 있어요.'], gapUnk);
   flag('auction', F.auction, '경매개시결정', '이미 경매가 시작된 집이에요. 계약하면 보증금을 잃을 위험이 매우 커요.', '보이지 않아요.', ['경매가 시작된 뒤 들어온 세입자는 보호받기 어려워요.'], gapUnk);
   flag('trust', F.trust, '신탁', '집의 법적 주인이 신탁회사예요. 신탁 원부로 임대 권한(신탁회사 동의)을 꼭 확인하세요.', '보이지 않아요.', ['신탁된 집은 집주인 이름만 믿고 계약하면 안 돼요. 신탁회사 동의 없는 계약은 보호받기 어려울 수 있어요.'], gapUnk);
