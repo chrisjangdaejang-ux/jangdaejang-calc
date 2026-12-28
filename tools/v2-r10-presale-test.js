@@ -1,4 +1,5 @@
-/* v2 10회차 분양권 반례(qa0110·qa0210·qa0410·qa0810): '분양권 최근 1년 실제 거래, 기존 아파트 매매와 분리해서' → 분양권 자료로만 답하고 화면 표도 분양권 표 */
+/* v2 10회차 분양권 반례(qa0110·qa0210·qa0410·qa0810): '분양권 최근 1년 실제 거래, 기존 아파트 매매와 분리해서' + ChatGPT HOLD #919(1차 7건 · 2차 12건)
+   원칙: 질문 낱말로 조회를 막거나 결과를 빼지 않음. AI 가 실제로 부른 종류마다 이름·지역·기간을 붙여 따로 보여 주고(asst-tables), 못 받은 종류를 다른 종류로 대신하지 않고, 범위가 다른 건수를 더하지 않음 */
 const fs = require('fs'), path = require('path');
 const V2 = require('../assets/assistant-v2.js'), LLM = require('../assets/llm-gateway.js'), AT = require('../assets/assistant-tools.js'), G = require('../assets/guide-core.js');
 const IX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'gwangju-index.json'), 'utf8'));
@@ -17,6 +18,7 @@ function mk(script, res, o) { const seen = [], bodies = [];
   const E = { G, sggList, sidoList: IX.sido, today: '2026-12-28' };
   const A = V2.create(Object.assign({ gw: mkGw(script, bodies), E, TL, retryMs: 0 }, o || {}));
   return { A, seen, bodies, ask: async (q, info) => { const r = await A.handle(q, null, info || {}); return { r, hy: r && r.msgs && r.msgs[0] && r.msgs[0].hy, trace: r && r.trace }; } }; }
+const nzS = v => String(v).replace(/\s+/g, '');
 const outsOf = bodies => [].concat(...bodies.map(b => (b.items || []).filter(i => i.type === 'function_call_output').map(i => { try { return JSON.parse(i.output); } catch (e) { return {}; } })));
 (async () => {
   const PRE = { ok: true, value: { head: '월성동에는 공개 자료에 최근 신고된 거래가 없어 대구 달서구 전체로 보여 드려요. 달서구 · 분양권·입주권 기간별 거래 수·중간값', rows: ['r'] }, asOf: '최근 1년 2025.12.19~2026.12.18 계약',
@@ -27,13 +29,13 @@ const outsOf = bodies => [].concat(...bodies.map(b => (b.items || []).filter(i =
   const Q = '대구 달서구 월성동 아파트 분양권 최근 1년 실제 거래, 면적·날짜·가격을 기존 아파트 매매와 분리해서 보여줘.';
   { const M = mk([{ calls: [['area_trades', { kind: 'presale', deal: 'sale', region: '대구 달서구', dong: '월성동', months: 12 }]] }, { calls: [['area_trades', { kind: 'apt', deal: 'sale', region: '대구 달서구', dong: '월성동', months: 12 }]] }, { final: '월성동 분양권 실거래를 최근 1년 기준으로 확인해 기존 아파트 매매와 나눠 볼게요.\n\n분양권은 달서구 전체 자료예요.' }], res);
     const x = await M.ask(Q);
-    /* 12/28 ChatGPT HOLD #919: 호출은 막지 않음(AI 가 고른 도구 그대로) — 대신 기존 아파트 결과에 '섞지 말라' 안내, 표·숫자 근거는 분양권만 */
-    t(M.seen.some(s => s[0] === 'area_trades' && s[1].kind === 'apt') && !outsOf(M.bodies).some(z => z.why === 'use_tool'), '분양권 질문: AI 가 고른 기존 아파트 조회도 막지 않음(가로채기 없음)', M.seen);
-    const o = outsOf(M.bodies).find(z => z.value && z.value.scope_note); t(o && /분양권·입주권 거래만/.test(o.value.scope_note), "기존 아파트 결과에 '분양권 자료로 답·섞지 말기' 안내", outsOf(M.bodies));
-    t(x.trace && x.trace.tools.indexOf('area_trades') >= 0 && !(x.hy.links || []).some(l => /707/.test(l.t || '')), '이번 답 근거에서 기존 아파트 자료 뺌', x.trace);
-    t(x.hy && Array.isArray(x.hy.tradeTables) && /분양권/.test(x.hy.tradeTables[0].cap) && !x.hy.tradeTables.some(g => /아파트 기간별/.test(g.cap)), '화면 표 = 분양권 표', x.hy && x.hy.tradeTables);
-    const p0 = String(x.hy.t).split(/\n\s*\n/).slice(0, 2).join(' ');
-    t(/166건/.test(p0) && /5억 8,521만 원/.test(p0) && !/707건|4억 1,000만/.test(x.hy.t), '첫 문단에 분양권 맨 위 기간 줄(166건·5억 8,521만 원) — 기존 아파트 값 없음', x.hy.t); }
+    t(M.seen.some(s => s[0] === 'area_trades' && s[1].kind === 'apt') && !outsOf(M.bodies).some(z => z.why === 'use_tool' || (z.value && z.value.scope_note)), 'AI 가 고른 기존 아파트 조회를 막지도, 섞지 말라고 잘못 지시하지도 않음', M.seen);
+    t(outsOf(M.bodies).some(z => z.value && /나눠 말하고/.test(z.value.kinds_note || '')), '두 번째 종류 결과에 나눠 말하라는 안내', outsOf(M.bodies).map(z => z.value && z.value.kinds_note));
+    t(x.hy.tradeTables.length === 2 && /분양권/.test(x.hy.tradeTables[0].cap) && /아파트 기간별/.test(x.hy.tradeTables[1].cap), "'분리해서' — 분양권 표와 기존 아파트 표를 따로", x.hy.tradeTables.map(g => g.cap));
+    t(/달서구 분양권·입주권 최근 1년\(2025\.12\.19~2026\.12\.18 계약\) 거래는 166건이고, 거래가 가운데값은 5억 8,521만 원/.test(x.hy.t) && /달서구 월성동 아파트 최근 1년\(2025\.12\.25~2026\.12\.24 계약\) 거래는 707건/.test(x.hy.t), '핵심 줄도 종류마다 이름·지역·기간을 붙여 따로', x.hy.t); }
+  /* 분양권만 부른 답: 첫 문단에 핵심 숫자(원래 고친 것 유지) */
+  { const M = mk([{ calls: [['area_trades', { kind: 'presale', deal: 'sale', region: '대구 달서구', dong: '월성동', months: 12 }]] }, { final: '분양권 거래를 나눠 볼게요.' }], res); const x = await M.ask('대구 달서구 월성동 분양권 최근 1년 실거래');
+    t(/166건/.test(x.hy.t) && /5억 8,521만 원/.test(x.hy.t) && x.hy.tradeTables.length === 1, '분양권만 부른 답 — 핵심 숫자 보완·표 하나', x.hy.t); }
   { const M = mk([{ calls: [['area_trades', { kind: 'presale', deal: 'sale', region: '대구 달서구', months: 12 }], ['area_trades', { kind: 'apt', deal: 'sale', region: '대구 달서구', months: 12 }]] }, { final: '분양권과 기존 아파트를 비교했어요.' }], res);
     await M.ask('대구 달서구 분양권이랑 기존 아파트 매매 가격 비교해 줘');
     t(M.seen.some(s => s[0] === 'area_trades' && s[1].kind === 'apt'), '비교를 물으면 기존 아파트도 조회', M.seen); }
@@ -66,5 +68,41 @@ const outsOf = bodies => [].concat(...bodies.map(b => (b.items || []).filter(i =
       if (tb) { const caps = (x.hy.tradeTables || []).map(g => g.cap).join(' | ');
         const okT = tb === 'both' ? /분양권/.test(caps) && /아파트 기간별/.test(caps) : tb === 'apt' ? /아파트 기간별/.test(caps) && !/분양권/.test(caps) : /분양권/.test(caps) && !/아파트 기간별/.test(caps);
         t(okT, `표 = ${tb === 'both' ? '분양권·기존 아파트 두 표(제목에 지역·종류)' : tb === 'apt' ? '기존 아파트 표' : '분양권 표'}: ${q}`, caps); } } }
+  /* ===== 2차 HOLD 12건(같은 조회 P·A, 같은 끝 글 — 질문만 다름) ===== */
+  { const P = { kind: 'presale', deal: 'sale', region: '대구 달서구', dong: '월성동', months: 12 }, A = Object.assign({}, P, { kind: 'apt' }), END = '조회한 자료를 알려 드릴게요.', LOC = '대구 달서구 월성동 ';
+    const go = async (q, calls, finals, rs) => { const M = mk([{ calls }].concat([].concat(finals).map(f => ({ final: f }))), rs || res); const x = await M.ask(LOC + q); return { M, hy: x.hy, caps: (x.hy.tradeTables || []).map(g => g.cap).join(' | '), outs: outsOf(M.bodies) }; };
+    const PA = [['area_trades', P], ['area_trades', A]], both = o => /분양권/.test(o.caps) && /아파트 기간별/.test(o.caps), noOrder = o => !o.outs.some(z => z.value && z.value.scope_note);
+    /* ① 두 종류를 함께 원한 5건 — 두 표가 따로 */
+    for (const q of ['분양권 실거래 보여주고 일반 아파트 실거래도 보여줘', '분양권에 더해 기존 아파트 실거래도 알려줘', '아파트 실거래 먼저 보여주고 분양권 실거래도 알려줘', '분양권 최근 1년 실거래와 일반 아파트 실거래를 보고 싶어', '분양권뿐만 아니라 준공 아파트 매매 실제 거래도 알려줘',
+      '분양권 시세가 궁금해. 아 그리고 입주한 아파트도', '아파트랑 분양권 다 궁금해요']) { const o = await go(q, PA, END); t(both(o) && noOrder(o) && /166건/.test(o.hy.t) && /707건/.test(o.hy.t), `① 두 종류 표를 따로: ${q}`, o.caps); }
+    /* ② 한 종류만 원한 3건 — AI 가 분양권만 부르거나, 확인용(show n)으로 부르거나, 답에 분양권 값만 쓰면 기존 매매 표 없음 */
+    for (const q of ['분양권만 최근 1년 실거래, 면적별로 각각 보여줘', '입주권만 최근 1년과 3개월 비교해서 보여줘', '분양권과 입주권 각각 최근 거래만 알려줘']) {
+      const o1 = await go(q, [['area_trades', P]], END), o2 = await go(q, [['area_trades', P], ['area_trades', Object.assign({}, A, { show: 'n' })]], END), o3 = await go(q, PA, '분양권·입주권은 최근 1년 166건이고 가운데값은 5억 8,521만 원이에요.');
+      [['분양권만 부름', o1], ['확인용 표시(show n)', o2], ['답이 분양권 값만 씀', o3]].forEach(([k, o]) => t(/분양권/.test(o.caps) && !/아파트 기간별/.test(o.caps) && !/707건/.test(o.hy.t), `② 기존 매매 표 없음(${k}): ${q}`, [o.caps, o.hy.t]));
+      const o4 = await go(q, PA, END); t(both(o4) && /달서구 분양권·입주권/.test(o4.hy.t) && /월성동 아파트/.test(o4.hy.t), `② AI 가 둘 다 부르고 아무 표시도 없으면 섞지 않고 이름을 붙여 따로(질문 낱말로 지우지 않음): ${q}`, o4.caps); }
+    /* ③ 명시적 제외 2건 — 잘못된 지시 없음, 아파트 결과 그대로 */
+    for (const q of ['분양권을 뺀 기존 아파트 매매 실거래 알려줘', '분양권은 관심 없고 기존 아파트 매매만 알려줘']) { const o = await go(q, [['area_trades', A]], END); t(/아파트 기간별/.test(o.caps) && !/분양권/.test(o.caps) && noOrder(o) && !o.outs.some(z => /섞지 말/.test(JSON.stringify(z.value || {}))), `③ 아파트 결과 그대로·잘못된 지시 없음: ${q}`, [o.caps, o.outs]); }
+    /* ④-1 범위가 다른 건수 합산 — 다시 쓰게 하고, 그래도 남으면 그 문장만 뺌 */
+    { const SUM = '분양권과 기존 아파트를 합해 873건이에요. 기존 아파트 707건, 분양권 166건입니다.';
+      const o = await go('분양권만 알려줘', PA, SUM); const fx = o.M.bodies.filter(b => b.fix);
+      t(fx.length === 1 && /더하면 안 돼요/.test(fx[0].fix.prev), '④ 합산 문장 → 이유를 알려 한 번 다시 쓰게', fx.map(b => b.fix)); t(!/873/.test(o.hy.t) && /707건/.test(o.hy.t) && /166건/.test(o.hy.t), '④ 다시 써도 남으면 합산 문장만 뺌(각각의 값은 유지)', o.hy.t);
+      const o2 = await go('분양권만 알려줘', PA, [SUM, '분양권은 달서구 전체 최근 1년 166건이에요.']); t(!/873/.test(o2.hy.t) && /달서구 전체 최근 1년 166건/.test(o2.hy.t) && !/아파트 기간별/.test(o2.caps), '④ 고쳐 쓴 답은 그대로', o2.hy.t);
+      const o3 = await go('둘 다 알려줘', PA, '모두 873건이에요.'); t(!/873/.test(o3.hy.t) && o3.hy.t.trim() && both(o3), '④ 합산 문장뿐이면 따로 보여 준다는 말로', o3.hy.t); }
+    /* ④-2 분양권 조회 실패 → 기존 아파트 표로 대신하지 않음, 확인 못 했다는 말은 남김 */
+    { const rf = c => c.args.kind === 'presale' ? { ok: false, why: 'nomatch', value: { head: '목록을 찾지 못했어요' } } : APT;
+      for (const f of ['분양권 자료는 확인하지 못했어요.', '분양권 실거래 자료를 확인할 수 없어요.', '분양권 거래는 자료에서 찾지 못했어요.']) for (const calls of [PA, PA.slice().reverse()]) { const o = await go('분양권만 최근 1년 실거래 알려줘', calls, f, rf);
+        t(!(o.hy.tradeTables || []).length && !/707|4억 1,000/.test(o.hy.t) && nzS(o.hy.t).indexOf(nzS(f)) >= 0 && !(o.hy.asOf || []).some(a => /12\.25/.test(a)), `④ 실패한 분양권을 아파트 표로 대신하지 않음: ${f}`, o.hy); }
+      const o = await go('분양권이랑 기존 아파트 둘 다 알려줘', PA, '분양권 자료는 확인하지 못했어요. 기존 아파트는 월성동 최근 1년 707건, 가운데값 4억 1,000만 원이에요.', rf);
+      t(/아파트 기간별/.test(o.caps) && /분양권 자료는 확인하지 못했어요/.test(o.hy.t), '④ 대조: 답이 아파트 값을 그 이름으로 썼으면 아파트 표는 붙음(옳은 답을 막지 않음)', [o.caps, o.hy.t]);
+      const o1 = await go('분양권 시세 얼마야', PA, '분양권 자료는 확인하지 못했어요.', rf); t(!/707|4억 1,000/.test(o1.hy.t) && !(o1.hy.tradeTables || []).length, "④ '시세' 질문에도 아파트 핵심 줄을 끼워 넣지 않음", o1.hy.t); }
+  }
+  /* 합산 판정 단위 시험: 더해도 되는 경우는 막지 않음 */
+  { const TB = require('../assets/asst-tables.js'), g = (cap, sp, n) => ({ ok: true, value: {}, tradeTables: [{ cap: cap + ' 기간별 거래 수·중간값', head: ['기간', '거래 수', '중간값'], rows: [['최근 1년\n' + sp, n + '건', '1억 원']], months: [12] }] }), S1 = '2025.12.25~2026.12.24', x = (kind, r) => ({ tool: 'area_trades', args: { kind }, r });
+    const bad = (a, b, txt) => TB.mixedSums(txt || '합치면 30건이에요', [a, b]).length;
+    t(!bad(x('apt', g('강남구 · 아파트', S1, 10)), x('apt', g('서초구 · 아파트', S1, 20))), '같은 종류·같은 기간·다른 구 합산은 허용');
+    t(!bad(x('apt', g('강남구 · 아파트', S1, 10)), x('presale', g('강남구 · 분양권·입주권', S1, 20))), '같은 지역·같은 기간의 종류 합산은 허용');
+    t(bad(x('apt', g('강남구 역삼동 · 아파트', S1, 10)), x('apt', g('강남구 · 아파트', S1, 20))) === 1, '구와 그 안의 동은 겹쳐서 합산 막음');
+    t(bad(x('apt', g('강남구 · 아파트', S1, 10)), x('apt', g('서초구 · 아파트', '2025.12.19~2026.12.18', 20))) === 1, '계약 기간이 다르면 합산 막음');
+    t(!bad(x('apt', g('강남구 역삼동 · 아파트', S1, 30)), x('apt', g('강남구 · 아파트', S1, 20)), '역삼동은 30건이에요'), '도구에 있는 건수는 걸지 않음'); }
   console.log(`v2-r10-presale: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();
