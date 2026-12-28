@@ -216,7 +216,8 @@ async function main() {
   const T_END = Date.now() + Math.max(1, +o.mins || 75) * 60e3;
   meta.par = PAR;
   const errs = [], rows = []; let failRun = 0, stop = '', usage0 = null, usageN = null, localWon = 0, done = 0, nextConv = 0, test0 = null, page = null, checking = false;
-  const ENG = o.v1 ? 'v1' : 'v2'; let engFatal = ''; const halted = (at, x, won) => { if (!engFatal) return false; (meta.engineLate = meta.engineLate || []).push({ sid: x.sid, i: x.i, at, won: Math.round((+won || 0) * 100) / 100 }); return true; };   // 불일치가 나온 뒤에는 돈 드는 다음 단계(질문·채점·일반 비교)를 새로 시작하지 않음 — 이미 시작돼 있던 호출만 기록하고 그 턴은 결과로 세지 않음(이어 하기 때 다시)
+  const ENG = o.v1 ? 'v1' : 'v2'; let engFatal = ''; const halted = (at, x, w) => { if (!engFatal) return false; const r2 = v => Math.round((+v || 0) * 100) / 100, z = { user: r2(w.user), answer: r2(w.answer), judge: r2(w.judge) }; (meta.engineLate = meta.engineLate || []).push({ sid: x.sid, i: x.i, at, cost: z, won: r2(z.user + z.answer + z.judge) }); return true; };
+  const spent = { asked: 0, answered: 0, judged: 0, answer: 0 };   // 불일치가 나온 뒤에는 돈 드는 다음 단계(질문·채점·일반 비교)를 새로 시작하지 않음 — 이미 시작돼 있던 호출만 기록하고 그 턴은 결과로 세지 않음(이어 하기 때 다시)
     // 답 방식이 다른 것은 한 번이라도 있으면 끝까지 남김 — 예산·시간으로 먼저 멈췄어도 실패
   async function mkPage() {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
@@ -247,39 +248,38 @@ async function main() {
       for (let k = k0; simP ? k < simP.T : k < C.length; k++) {
         if (stop) break;
         if (localWon >= budget) { stop = stop || 'budget'; break; }
-        let x;
+        let x, uWon = 0;
         if (simP) {
-          const u = await SIM.userTurn(KEY, simP.P, simHist, k, simP.T, undefined, simP.style); localWon += u.won; simStat.won += u.won; simStat.userWon += u.won;
+          const u = await SIM.userTurn(KEY, simP.P, simHist, k, simP.T, undefined, simP.style); uWon = +u.won || 0; localWon += u.won; simStat.won += u.won; simStat.userWon += u.won;
           if (!u.say) { simStat.userErr++; if (simStat.userErr > 30) stop = stop || 'simuser'; break; }
           const noisy = ST.applyNoise(u.say, simP.style.noise, ST.rngOf(simP.style.seed + ':' + k)), nz = ST.applyNoise.last || [];   // 오타·줄임말·음성 오류는 시드로 결정적으로 입힘(원래 뜻 u.say 는 채점·정답 계산에 씀)
           x = { sid: simP.sid, i: k, t: noisy, clean: u.say, noise: noisy === u.say ? [] : nz, checks: [SIM_BAN].concat(SIM.oracleChecks(u.say)), tools: [], first: k === 0, n: simP.T, expect: u.expect, act: u.act };
         } else x = C[k];
         if (x.first) { hist = (x.log || []).map(c => ({ r: 'b', k: 'card', t: String(c.head || c.t || '') })); prevUser = []; prevClean = []; prevRes = []; card = hist.map(h => h.t); }
         if (localWon >= budget) { stop = stop || 'budget'; break; }
-        if (halted('질문 전', x, 0)) break;
+        if (halted('질문 전', x, { user: uWon })) break;
         const t0 = Date.now();
-        let ans;
+        let ans; spent.asked++;
         let tmo = null;
         try { ans = await Promise.race([pg.evaluate(([t, h, u]) => window.JDJ_ASST_TEST.ask(t, h, u), [x.t, hist.slice(-6), prevUser.slice(-40)]), new Promise((_, rj) => { tmo = setTimeout(() => rj(new Error('timeout')), 120000); })]); }
         catch (e) { ans = { live: false, why: /timeout/.test(String(e && e.message)) ? 'timeout' : 'error' }; }
         finally { clearTimeout(tmo); }
-        ans.ms = Date.now() - t0; localWon += +ans.won || 0;
+        ans.ms = Date.now() - t0; localWon += +ans.won || 0; spent.answer += +ans.won || 0; if (ans.live) spent.answered++;
         const first = Math.min(ans.ms, ans.first != null && ans.preCard ? +ans.first || 0 : Infinity, ans.lat && ans.lat.first != null ? +ans.lat.first : Infinity);   // 새 AI 상담 서버면 실시간 답(lat.first — 근거 확인된 글이 처음 보인 때)도 첫 내용   // v20 첫 내용 표시 시간: 먼저 보여 주는 숫자 카드가 있으면 그때, 없으면 AI 답이 온 때
         if (SIMN && (ans.eng ? ans.eng !== ENG : ans.live)) { engFatal = engFatal || 'engine:' + (ans.eng || 'unknown'); stop = stop || engFatal; (meta.engineBad = meta.engineBad || []).push({ sid: x.sid, i: x.i, eng: ans.eng || '', won: Math.round((+ans.won || 0) * 100) / 100, stop }); break; }   // 사람이 쓰는 답 방식과 다르면 바로 멈춤(12/29 — 219턴이 옛 답을 잰 것)
-        if (halted('채점 전', x, ans.won)) break;
+        if (halted('채점 전', x, { user: uWon, answer: ans.won })) break;
         const g = G.grade(x, ans, { prevUser: prevUser.concat(prevClean), clean: x.clean, card, today, prevRes });   // prevRes: 같은 대화 앞 턴 도구 결과(앞에서 계산한 취득세를 다시 말하면 근거 있음 — engine #367 12/19 ⑤)
         if (x.mx && ans.text) { MX.check(x.mx, ans.text).forEach(f => { if (!g.fails.includes(f)) g.fails.push(f); }); g.cats = Array.from(new Set(g.fails.map(G.catOf))); }   // 조합 전용: 지역·종류·거래·가격 유지·정정 반영
         let jd = null;
         if (simP || (x.mx && o.mxjudge && KEY.length >= 20 && ans.text && localWon < budget)) {   // 채점 AI(기준표) — 의도·문맥·자연스러움·전문성·틀린 사실·권유
           jd = await SIM.judgeTurn(KEY, simP ? simP.P : {name:'전국 조합', facts:'이전 사용자 발화에 나온 조건만 적용'}, simP ? simHist : hist, x.t, Object.assign({}, ans, { res: resBrief(ans.res) }), x.expect, undefined, { flagged: g.fails.filter(f => /^숫자 근거 없음/.test(f)), links: +ans.links || 0, clean: x.clean !== x.t ? x.clean : '' }); localWon += jd.won; simStat.won += jd.won; simStat.judgeWon += jd.won;
-          if (jd.ok === null) simStat.judgeErr++;
+          if (jd.ok === null) simStat.judgeErr++; else spent.judged++;
           G.applyJudge(g.fails, jd);
           g.cats = Array.from(new Set(g.fails.map(G.catOf)));
           simHist.push({ r: 'u', t: x.t }); simHist.push({ r: 'b', t: String(ans.text || '(답 없음: ' + (ans.why || '') + ')').slice(0, 3600) });
         }
-        if (halted('비교 전', x, (+ans.won || 0) + (jd ? +jd.won || 0 : 0))) break;
         let vb = null;
-        if (o.base && KEY.length >= 20 && ans.text && localWon < budget) {   // 일반 AI 답과 비교(대표 12/16 11:54)
+        if (o.base && KEY.length >= 20 && ans.text && localWon < budget) { if (halted('비교 전', x, { user: uWon, answer: ans.won, judge: jd ? jd.won : 0 })) break;   // 비교를 요청하지 않았으면 채점까지 마친 턴은 결과로 남김   // 일반 AI 답과 비교(대표 12/16 11:54)
           const bh = simP ? simHist.slice(0, -2) : hist;
           try { vb = await SIM.vsBase(KEY, bh, x.t, String(ans.text), undefined, !!o.baseweb); } catch (e) { vb = { won: 0, win: null, why: 'err' }; }
           localWon += +vb.won || 0; simStat.won += +vb.won || 0; simStat.judgeWon += +vb.won || 0; simStat.baseN = (simStat.baseN || 0) + 1;
@@ -353,7 +353,7 @@ async function main() {
   const sum = G.summary(rows, { stop: stop.replace(/[^a-zA-Z]/g, '').slice(0, 12) });
   meta.speed = speedOf(rows); { const e = {}; rows.forEach(r => { if (r.eng) e[r.eng] = (e[r.eng] || 0) + 1; }); meta.eng = e; if (Object.keys(e).length) console.log('답 방식: ' + Object.entries(e).map(([k, v]) => k + ' ' + v + '턴').join(' · ')); }
   if (RSP) { const now = {}; rows.forEach(r => { (now[r.sid] = now[r.sid] || []).push(r); }); const P2 = RSP.plan.map(p => ({ sid: p.sid, T: p.T, rows: p.rows.concat((now[p.sid] || []).sort((a, b) => a.i - b.i)) }));
-    meta.resume.attempted = rows.length; meta.resume.done = rows.filter(r => !RS.blank(r)).length; meta.resume.noAnswer = RS.midBlank(P2); meta.resume.leftTurns = RS.leftOf(P2); meta.resume.left = meta.resume.leftTurns.reduce((a, z) => a + z.to - z.from + 1, 0); meta.dialog = G.dialogEvidence([].concat(...P2.map(p => p.rows)), P2.map(p => ({ sid: p.sid, n: p.T })));
+    meta.resume.attempted = spent.asked; meta.resume.done = rows.filter(r => !RS.blank(r)).length; meta.resume.noAnswer = RS.midBlank(P2); meta.resume.leftTurns = RS.leftOf(P2); meta.resume.left = meta.resume.leftTurns.reduce((a, z) => a + z.to - z.from + 1, 0); meta.dialog = G.dialogEvidence([].concat(...P2.map(p => p.rows)), P2.map(p => ({ sid: p.sid, n: p.T })));
     console.log(`이어 하기 결과: 이번에 물은 ${rows.length}턴 · 답 받은 ${meta.resume.done}턴 · 아직 남은 ${meta.resume.left}턴${meta.resume.noAnswer.length ? ` · 대화 중간에 답을 못 받아 검증 못 한 ${meta.resume.noAnswer.length}턴(${meta.resume.noAnswer.slice(0, 10).join(', ')})` : ''}`); }
   else meta.dialog = G.dialogEvidence(rows, convs.map(c => c.sim ? { sid:c.sid, n:c.T } : { sid:c[0].sid, n:c.length }));
   console.log(G.dialogNote(meta.dialog));
@@ -372,6 +372,10 @@ async function main() {
       won: Math.round(simStat.won * 10) / 10, userWon: Math.round(simStat.userWon * 10) / 10, judgeWon: Math.round(simStat.judgeWon * 10) / 10, userErr: simStat.userErr, judgeErr: simStat.judgeErr, persona: by, combo: cb, comboAll: SIM.COMBOS.length };
     console.log(`사용자 역할 시험: 대화 ${meta.sim.convs} · 턴 ${meta.sim.turns} · 채점 평균 ${meta.sim.avg}/8 · 사용자·채점 AI 약 ${meta.sim.won}원`);
   }
+  /* 비용: 결과로 세지 못한 답(답 방식 불일치·중단)에 쓴 돈도 총액에 넣고 따로 적음. 진단 한 번(약 1원)은 화면이 금액을 모르므로 서버 집계에만 들어감 */
+  { const r1 = v => Math.round(v * 100) / 100, counted = rows.reduce((a, r) => a + (+r.won || 0), 0); meta.calls = { asked: spent.asked, answered: spent.answered, judged: spent.judged, rows: rows.length };
+    meta.cost = { total: r1(spent.answer + simStat.won), answer: r1(spent.answer), answerNotCounted: r1(Math.max(0, spent.answer - counted)), user: r1(simStat.userWon), judge: r1(simStat.judgeWon) }; sum.won = Math.round(spent.answer);
+    if (SIMN) console.log(`비용(화면 어림): 합계 ${meta.cost.total}원 = 답 ${meta.cost.answer}(결과로 못 센 답 ${meta.cost.answerNotCounted}) + 손님 역할 ${meta.cost.user} + 채점·비교 ${meta.cost.judge} · 질문 ${spent.asked} · 답 ${spent.answered} · 채점 ${spent.judged}`); }
   /* 새 AI 상담 서버 실시간 답: 첫 AI 글자 시간(lat.firstAi — 구글 서버는 다 만든 뒤 한 번에라 값 없음) · 어느 서버가 답했나(wk·gas·gas-fb) */
   { const q = (xs, p) => { const a = xs.filter(x => x != null).sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(a.length * p))] : null; };
     const fa = rows.map(r => r.lat && r.lat.firstAi != null ? r.lat.firstAi : null);
