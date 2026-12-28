@@ -154,6 +154,14 @@ async function go(q, info, rounds, res, final) { const seen = [], bodies = []; l
     t(x.hy && /위험합성A는 전세가 매매가보다 높아 제외/.test(x.hy.t) && !/위험합성A부터/.test(x.hy.t) && !/자기자금을 줄이려면/.test(x.hy.t) && /보증금을 지키는 게 먼저라면/.test(x.hy.t), 'N2 위험 낮은 곳 질문 → AI 결론 유지·위험 점검 갈래', x.hy && x.hy.t);
     x = await go('보증금 1000만 원 이하에서 월세가 제일 낮은 곳 어디야? 월세를 줄이고 싶어.', {}, [[['budget_search', { deal: 'wolse', region: '인천 부평구', kind: 'villa', max: 1000 }]]], B([{ apt: 'A', name: 'A', price: 1000, dep: 1000, rent: 60, area: 30 }, { apt: 'B', name: 'B', price: 100, dep: 100, rent: 70, area: 30 }]), '월세가 가장 낮은 곳은 A예요.');
     t(x.hy && /월세 부담을 줄이려면/.test(x.hy.t) && !/보증금을 아끼려면/.test(x.hy.t), 'N3 월세를 줄이려는 질문 → 월세 갈래(보증금 절약 권유 없음)', x.hy && x.hy.t); }
+  /* 10회차 s061 등: 거래량 답 첫 문단에 기간 공통 규칙의 최근 3개월 거래 수(실제 날짜) */
+  { const AT0 = { ok: true, value: { head: 'h', rows: ['r'] }, asOf: '최근 3개월 2026.09.23~2026.12.22 계약', tradeTables: [{ cap: '남구 · 빌라(연립·다세대) 기간별 거래 수·중간값', head: ['기간(계약일)', '거래 수', '거래가 중간값'], rows: [['최근 3개월\n2026.09.23~12.22', '22건', '1억 9,600만 원\n22건 기준']], months: [3] }] };
+    const x = await go('울산 남구 빌라 거래량 요즘 어때?', {}, [[['trade_volume', { kind: 'villa', region: '울산 남구' }]]], c => c.tool === 'area_trades' ? AT0 : { ok: true, value: { now: 33, yago: 46, pct: -28 } }, '울산 남구 빌라 매매 거래량은 신고가 마감된 최근 3개월 기준 33건이고, 1년 전보다 -28%예요.');
+    t(x.hy && /^남구 빌라\(연립·다세대\) 최근 3개월\(2026\.09\.23~2026\.12\.22 계약\) 거래는 22건이에요\. 울산 남구/.test(x.hy.t.replace(/^[^가-힣]*/, '')), '거래량: 첫 문장에 기간 공통 규칙 거래 수(22건·실제 날짜)', x.hy && x.hy.t); }
+  /* 10회차 c4-1·s082-1·l101-1: 시세·가격 판단 질문에 기간표가 없는 도구(market_lookup·순위)로 답하면 화면이 같은 지역·종류 area_trades 맨 위 줄을 한 문장으로 */
+  { const AT5 = { ok: true, value: { head: 'h', rows: ['r'] }, tradeTables: [{ cap: '대전 유성구 · 오피스텔 기간별 거래 수·중간값', head: ['기간(계약일)', '거래 수', '거래가 중간값'], rows: [['최근 3개월\n2026.09.25~12.24', '120건', '1억 5,000만 원\n120건 기준']], months: [3] }] };
+    const x = await go('대전 유성구 오피스텔 시세 알려줘', {}, [[['market_lookup', { q: '대전 유성구 오피스텔 시세' }]]], c => c.tool === 'area_trades' ? AT5 : { ok: true, value: { head: '유성구 오피스텔 시세 흐름' } }, '유성구 오피스텔은 역 가까운 곳이 비싼 편이에요.');
+    t(x.hy && /최근 3개월\(2026\.09\.25~2026\.12\.24 계약\) 거래는 120건이고, 거래가 가운데값은 1억 5,000만 원이에요/.test(x.hy.t) && x.seen.some(s0 => s0[0] === 'area_trades' && s0[1].kind === 'offi'), '시세 질문 market_lookup 답 → area_trades 맨 위 줄(120건·1억 5,000만 원)', x.hy && x.hy.t); }
   /* 10회차 c2-3·m05-3·m11-3: 'N억이면 몇 평?' → 예산 ÷ 3.3㎡당 대표값 = 약 N평(표 값 그대로, 나눗셈만 화면) · 계산 못 한다는 문장은 뺌 */
   { const TL3 = [{ cap: '천안시 서북구 · 토지(전) 기간별 거래 수·중간값', head: ['기간(계약일)', '거래 수', '거래가 중간값', '토지면적 3.3㎡당 중간값'], rows: [['최근 3개월\n2026.09.24~12.23', '148건', '5,865만 원\n126건 기준', '35만 원']], months: [3, 12] }];
     let x = await go('이 억면 몇 평 살 수 있어?', {}, [[['area_trades', { kind: 'land', deal: 'sale', region: '천안시 서북구', jimok: '전' }]]], () => ({ ok: true, value: { head: 'h', rows: ['r'] }, tradeTables: TL3 }), '2억 원으로 살 수 있는 면적은 지금은 계산 결과를 확인할 자료가 없어 평수를 단정해 말씀드리기 어려워요.');

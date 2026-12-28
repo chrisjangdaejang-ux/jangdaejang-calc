@@ -862,6 +862,14 @@
             if (st) { const lab = String(st.rows[0][0] || '').split('\n')[0].trim(); key = AF1.factsOf('area_trades', { ok: true, tradeTables: [Object.assign({}, st, { rows: [st.rows[0]] })] }).filter(f => f.t.indexOf(lab) === 0); } }
           else if (x.r.value.region_rep && Array.isArray(x.r.value.region_rep.facts) && /^시세 질문/.test(String(x.r.value.region_rep.use || ''))) key = x.r.value.region_rep.facts.map(f => Object.assign({}, f, { t: String(f.t).replace(/^지역 대표값\s*/, '') }));
           if (key && key.length) break; }
+        /* 시세·가격 판단 질문인데 이번 결과에 기간표가 없으면(10회차 c4-1·s082-1 market_lookup·public_stats, l083-1 building_price, l101-1 '통건물 60억 싼 거야?' 순위만, s120-1·l083-1 면적대 값만):
+           화면이 같은 지역·종류 area_trades(기간 공통 규칙)를 한 번 불러 맨 위 기간 줄로 같은 한 문장(공공 자료 읽기 — AI 호출 아님) */
+        if (!(key && key.length) && AF1 && AF1.factsOf && /(시세|얼마|가격|적당|싼\s*거|비싼|어때|나왔는데)/.test(String(t || '')) && !PERIOD_SAID.test(String(t || '')) && !(r.results || used).some(x => x && /^(danji_find|recent_trades|danji_compare)$/.test(x.tool))) {
+          const KK = { apt: 'apt', villa: 'villa', offi: 'offi', house: 'house', shop: 'shop', building: 'building', land: 'land', factory: 'factory' }, kd1 = KK[(typesIn(String(t), '') || [])[0]];
+          const G1k = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null), ur1 = G1k ? userRegion([t].concat(uSents.slice(1, 4)), G1k, x => (G1k.spokenFix ? G1k.spokenFix(String(x || '')).text : String(x || ''))) : null, rg1 = ur1 && ur1.codes && ur1.codes.length === 1 ? ur1.said : '';
+          if (kd1 && rg1) { let r4 = null; try { r4 = await T.run({ id: 'v2key', tool: 'area_trades', args: { kind: kd1, deal: 'sale', region: rg1 } }, EV); } catch (e) { r4 = null; }
+            const st = r4 && r4.ok && Array.isArray(r4.tradeTables) ? r4.tradeTables.find(g => g && Array.isArray(g.months) && Array.isArray(g.rows) && g.rows.length) : null;
+            if (st) { const lab = String(st.rows[0][0] || '').split('\n')[0].trim(); key = AF1.factsOf('area_trades', { ok: true, tradeTables: [Object.assign({}, st, { rows: [st.rows[0]] })] }).filter(f => f.t.indexOf(lab) === 0); } } }
         const med = key && key.find(f => /거래가 가운데값$/.test(f.t)), cnt = key && key.find(f => /거래 수$/.test(f.t));
         if (med) { const nz = z => String(z || '').replace(/[\s,]/g, ''), paras = String(body).split(/\n\s*\n/), i0 = paras.findIndex(p => p.trim() && !/^\s*\|/.test(p)), p0 = i0 >= 0 ? paras[i0] : '';
           if (nz(p0).indexOf(nz(med.v)) < 0) { const lab = med.t.replace(/\s*거래가 가운데값$/, ''), sp = (/(\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약)/.exec(med.s) || [])[1] || '', nb = (/([\d,]+건)/.exec(med.s) || [])[1] || '', kd = String(med.kind || '').replace(/\s+·\s+/g, ' ').trim();
@@ -923,6 +931,12 @@
                 : '예산을 아끼려면 같은 면적끼리 금액을 비교하고, 같은 건물 최근 거래로 시세를 확인해 보세요.'); }
             if (L2.length) { const hi = paras.findIndex(p => /목적별|상황별/.test(p)); if (hi >= 0) paras[hi] = paras[hi].replace(/\s+$/, '') + '\n' + L2.map(x => '- ' + x).join('\n'); else paras.push('**목적별로 보면**\n' + L2.map(x => '- ' + x).join('\n')); } }
           body = paras.join('\n\n'); } }
+      /* 거래량 답 첫 문단 = 기간 공통 규칙(10회차 s061·l003·l053·l103 — '신고 끝난 8~10월 33건'만 쓰고 시·군·구 마지막 계약일부터 최근 3개월 거래 수를 빠뜨림):
+         trade_volume 결과의 recent_n 줄(맨 위 기간·실제 날짜·거래 수)이 첫 문단에 없으면 그 줄을 한 문장으로 맨 앞에. 1년 전 비교(신고 끝난 달)는 AI 문장 그대로 뒤에 */
+      { const tv = (r.results || used).find(x => x && x.tool === 'trade_volume' && x.r && x.r.ok && x.r.value && x.r.value.recent_n && x.r.value.recent_n.line);
+        if (tv && !PERIOD_SAID.test(String(t || ''))) { const ln = String(tv.r.value.recent_n.line), m = /^(.*?)\s+기간별[^—]*—\s*(최근\s*\S+)\s+(\d{4}\.\d{2}\.\d{2})~((?:\d{4}\.)?\d{2}\.\d{2})\s*·\s*([\d,]+건)/.exec(ln);
+          if (m) { const to = m[4].length === 5 ? m[3].slice(0, 5) + m[4] : m[4], paras = String(body).split(/\n\s*\n/), i0 = paras.findIndex(p => p.trim() && !/^\s*\|/.test(p));
+            if (i0 >= 0 && paras[i0].replace(/,/g, '').indexOf(m[5].replace(/,/g, '')) < 0) { paras[i0] = `${m[1].replace(/\s+·\s+/g, ' ').trim()} ${m[2]}(${m[3]}~${to} 계약) 거래는 ${m[5]}이에요. ${paras[i0].replace(/^\s+/, '')}`; body = paras.join('\n\n'); } } } }
       /* 평수 환산 보장(10회차 c2-3·m05-3·m11-3 — '삼 억이면 몇 평 살 수 있어?'에 계산 카드가 막히거나 못 내 '계산할 수 없어요'로 끝남):
          예산(사용자 금액) ÷ 3.3㎡당 대표값(이번 결과의 맨 위 기간 줄 → 없으면 순위 줄 범위 → 없으면 직전 답 자료) = 약 N평(약 ㎡). 값은 도구 표 그대로, 나눗셈만 화면이 */
       { const PYQ = /(몇\s*평|몇\s*(㎡|제곱)|평\s*(정도|쯤)?\s*(살|사|되|돼)|면적은?\s*(얼마|어느))/;
