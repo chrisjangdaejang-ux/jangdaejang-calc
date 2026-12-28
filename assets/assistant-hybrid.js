@@ -1287,7 +1287,7 @@
     const DS = DSC(), scope = DS ? scopeOf(t, info, E) : null, blk = DS && scope ? DS.blockOf(scope) : '';
     pre.forEach(p => prior.push({ tool: p.tool, r: p.r }));
     if (typeof info.onPre === 'function') { const pc = preCard(pre); if (pc) try { info.onPre(pc); } catch (e) { /* 화면 쪽 실패는 답에 영향 없음 */ } }   // v20 먼저 보여 주기
-    const r = await gw.chat({ text: t, turns: info0.turns || [], pending: null, tools: T.NAMES, today: E.today, hq: info.hq || '', known: info.parcelQ ? '' : knownOf(t, info), ctab: info.parcelQ ? '' : [ctabOf(t, info, E), candLineV1(E)].filter(Boolean).join('\n').slice(0, 2000), pre, preMs }, async (name, args) => {
+    const r = await gw.chat({ text: t, turns: info0.turns || [], pending: null, tools: T.NAMES, today: E.today, hq: info.hq || '', known: info.parcelQ ? '' : knownOf(t, info), ctab: info.parcelQ ? '' : [((G0 => G0 && G0.typoHint ? G0.typoHint(t) : '')((E && E.G) || GC())), ctabOf(t, info, E), candLineV1(E)].filter(Boolean).join('\n').slice(0, 2000), pre, preMs }, async (name, args) => {
       /* 후보 이름으로 부르는 단지 도구: 동·면적을 후보 값으로(이번 말에 면적·지역을 말하지 않았을 때) */
       { const C = candsOf(E), nm = args && (typeof args.name === 'string' ? args.name : args.danji && typeof args.danji.apt === 'string' ? args.danji.apt : ''), c0 = C && nm ? C.get(String(nm).trim()) : null;
         if (c0 && !c0.dup) { args = Object.assign({}, args); if (name === 'danji_find' && !args.region && c0.dong) args.region = c0.dong; if (name === 'recent_trades' && args.area == null && c0.area > 0 && !/(\d+\s*(㎡|m2|제곱|평)|평형)/.test(t)) args.area = Math.round(c0.area); } }   // parcelQ: 새 주소 질문 — 앞 대화의 금액 조건표는 보내지 않음(대화는 보냄)
