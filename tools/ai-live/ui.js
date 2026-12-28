@@ -12,7 +12,7 @@ const SCEN = /어느 아파트인가요|단지 이름을 알려|이 가격, 신�
 const clip = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
 
 async function runUi(o, ctx0) {
-  const { browser, port, out, meta, items, TOKEN, KEY, budget } = ctx0;
+  const { browser, port, out, meta, items, TOKEN, KEY, budget, TGT } = ctx0; let UASK = 0;
   const shots = path.join(out, 'shots'); fs.mkdirSync(shots, { recursive: true });
   const rows = []; let won = 0, judgeWon = 0, FIRST = '';
   const P = { name: '대표 휴대폰 순서', facts: '일반 사용자. 지역·건물·세금·대출을 섞어 묻는다.' };
@@ -27,7 +27,7 @@ async function runUi(o, ctx0) {
     await pg.waitForSelector('#chat textarea, #chat input[type="text"]', { timeout: 30000 });
     await pg.waitForTimeout(2500);
     /* 답 방식 확인(12/29): 고객 화면과 같은 답(v2)인지 묻기 전에 — 다르거나 모르면 AI 를 부르지 않고 실패 */
-    { const eng = await pg.evaluate(() => window.JDJ_ASST_TEST && window.JDJ_ASST_TEST.eng ? window.JDJ_ASST_TEST.eng() : '').catch(() => ''), want = o.v1 ? 'v1' : 'v2'; meta.engine = eng || '확인 못 함'; if (eng !== want) { meta.engineFatal = 'engine:' + (eng || 'unknown'); process.exitCode = 2; console.log(`::error title=답 방식이 달라 화면 시험을 멈춤::기대 ${want} · 실제 ${eng || '확인 못 함'} · AI 호출 0`); await ctx.close(); break; } }
+    if (await TGT.page(pg)) { await ctx.close(); break; }
     /* 첫 화면 사진(대표 12/13 08:41 '구독 없는 브라우저 탭에서 오늘 비서톡이 펼쳐 보이는지') — 첫 항목만: 오늘 원고(.gb.bot.om)를 기다려 그 위치로 옮겨 찍음. 표시 확인(ACK)은 jdj_ai_runner 라 남기지 않음 */
     if (it === items[0]) {
       const t0 = Date.now(), otd = { ms: null, body: '' };
@@ -73,6 +73,7 @@ async function runUi(o, ctx0) {
       if (stable < 6) fails.push('답변 표시 완료 미확인');
       (it.turns[k].checks || []).forEach(c => { try { const re = new RegExp(c.re); if (c.k === 'has' && !re.test(v.text)) fails.push(c.cause || '필수 내용 없음'); if (c.k === 'not' && re.test(v.text)) fails.push(c.cause || '금지 내용'); } catch (e) { fails.push('검사식 오류'); } });
       const tr = await pg.evaluate(() => window.JDJ_LAST_TRACE || null).catch(() => null), res0 = tr && Array.isArray(tr.res) ? tr.res : [], res = require('./run.js').resBrief(res0, pii), tools = tr && Array.isArray(tr.tools) ? tr.tools : [];
+      UASK++; if (ai && TGT.turn(Object.assign({}, tr || {}, { live: !tr || !tr.fb && tr.live !== false }), { sid: it.id, i: k })) break;   // 화면이 낸 답이 고객과 다른 방식·모델이거나 알 수 없으면 채점·기록하지 않고 멈춤
       let jd = null;
       if (KEY && v.text) { jd = await SIM.judgeTurn(KEY, P, hist, q, { text: v.text, res }, it.turns[k].expect || '', undefined, { pii }); judgeWon += jd.won || 0; }
       if (KEY) G.applyJudge(fails, jd);
@@ -84,8 +85,9 @@ async function runUi(o, ctx0) {
       console.log(`${it.id}#${k + 1} ${ai ? 'AI' : '규칙'} ${fails.length ? '불합격 ' + fails.join('·') : '발화 자동 검사 무오류'} | ${q} → ${first}`);
     }
     if (errs.length) meta.pageErrors = (meta.pageErrors || []).concat(errs).slice(0, 10);
-    await ctx.close();
+    await ctx.close(); if (TGT.fatal) break;
   }
+  const basis = TGT.basis({ mode: '휴대폰 화면', planned: items.reduce((a, it) => a + (it.turns || []).length, 0), sent: UASK, rows: rows.length }); console.log(TGT.say(basis)); TGT.exit();
   const n = rows.length, ok = rows.filter(r => r.ok).length, live = rows.filter(r => r.live).length;
   const pq = (a, p) => { a = a.slice().sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.round(p / 100 * (a.length - 1)))] : null; }, acks = rows.map(r => r.ack).filter(x => x >= 0);
   const sum = { n, ok, live, rate: n ? Math.round(ok / n * 1000) / 10 : 0, liveRate: n ? Math.round(live / n * 1000) / 10 : 0, won: Math.round(judgeWon * 10) / 10, cats: {}, ui: 1, ackP50: pq(acks, 50), ackP95: pq(acks, 95), ackMiss: rows.filter(r => r.ack < 0).length };
@@ -99,7 +101,7 @@ async function runUi(o, ctx0) {
     '## 결과표', '', '| 질문 | 실제 답 첫 줄 | AI | 판정 | 이유 |', '|---|---|---|---|---|',
     ...rows.map(r => `| ${esc(r.q)} | ${esc(r.first)} | ${r.live ? 'AI' : r.card ? '자료 카드' : '규칙'} | ${r.ok ? '발화 자동 검사 무오류' : '불합격'} | ${esc(r.fails.join(' · ') + (r.judge && r.judge.why ? ' — ' + r.judge.why : ''))} |`)].join('\n');
   fs.writeFileSync(path.join(out, 'result.json'), JSON.stringify({ meta, sum, rows }, null, 1));
-  fs.writeFileSync(path.join(out, 'summary.md'), (FIRST ? '- ' + FIRST + '\n\n' : '') + md);
+  fs.writeFileSync(path.join(out, 'summary.md'), (basis.score ? '' : '> **고객 성적으로 쓰지 않는 실행** — ' + (TGT.fatal || basis.cohort) + '\n\n') + (FIRST ? '- ' + FIRST + '\n\n' : '') + md);
   if (process.env.GITHUB_STEP_SUMMARY) try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md); } catch (e) {}
   console.log(`실제 화면 시험: 턴 ${n} · 발화 자동 검사 무오류 ${ok}(${sum.rate}%) · 실제 AI ${live}`);
 }

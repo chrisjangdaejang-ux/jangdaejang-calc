@@ -19,7 +19,7 @@ const G = require('./grade.js'), SIM = require('./sim.js'), MX = require('./matr
 function args(argv) { const o = {}; argv.forEach(a => { const m = /^--([a-z]+)=(.*)$/.exec(a); if (m) o[m[1]] = m[2]; });
   /* 워크플로(.github/workflows — 보호됨)가 새 입력을 못 넘기므로 'only' 칸에 ';' 로 이어 적은 토큰도 받음: only="regress;seed=2026-12-15#17" · regress-only · regress=사례id,… */
   const keep = []; String(o.only || '').split(';').map(x => x.trim()).filter(Boolean).forEach(t => { let m;
-    if (t === 'mxjudge') o.mxjudge = '1'; else if (t === 'home-check') o.homecheck = '1'; else if (t === 'base') o.base = '1'; else if (t === 'baseweb') { o.base = '1'; o.baseweb = '1'; } else if (t === 'luna') o.luna = '1'; else if (t === 'mixed') o.mixed = '1'; else if (t === 'v2') o.v2 = '1'; else if (t === 'v1') o.v1 = '1'; else if (t === 'regress') o.regress = o.regress || '1'; else if (t === 'regress-only') { o.regress = '1'; o.regressonly = '1'; } else if ((m = /^resume(?:=(.*))?$/.exec(t))) o.resume = o.resume === undefined ? m[1] || '' : '겹침'; else if ((m = /^seed=(.+)$/.exec(t))) o.seed = m[1]; else if ((m = /^matrix=(\d+)(?:@(\d{4}-\d{2}-\d{2}))?$/.exec(t))) { o.matrix = String(Math.min(400, +m[1])); if (m[2]) o.mxseed = m[2]; } else if ((m = /^regress=(.+)$/.exec(t))) o.regress = m[1]; else keep.push(t); });
+    if (t === 'mxjudge') o.mxjudge = '1'; else if (t === 'home-check') o.homecheck = '1'; else if (t === 'base') o.base = '1'; else if (t === 'baseweb') { o.base = '1'; o.baseweb = '1'; } else if (t === 'luna') o.luna = '1'; else if (t === 'mixed') o.mixed = '1'; else if (t === 'v2') o.v2 = '1'; else if (t === 'v1') o.v1 = '1'; else if (t === 'cand') o.cand = '1'; else if (t === 'regress') o.regress = o.regress || '1'; else if (t === 'regress-only') { o.regress = '1'; o.regressonly = '1'; } else if ((m = /^resume(?:=(.*))?$/.exec(t))) o.resume = o.resume === undefined ? m[1] || '' : '겹침'; else if ((m = /^seed=(.+)$/.exec(t))) o.seed = m[1]; else if ((m = /^matrix=(\d+)(?:@(\d{4}-\d{2}-\d{2}))?$/.exec(t))) { o.matrix = String(Math.min(400, +m[1])); if (m[2]) o.mxseed = m[2]; } else if ((m = /^regress=(.+)$/.exec(t))) o.regress = m[1]; else keep.push(t); });
   if (o.only !== undefined) o.only = keep.join(';'); if (!o.regress && /^(1|true)$/.test(String(process.env.AI_LIVE_REGRESS || ''))) o.regress = '1'; if (!o.seed && process.env.AI_LIVE_SEED) o.seed = process.env.AI_LIVE_SEED; return o; }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml' };
 /** 사이트 폴더를 그대로 보여 주는 작은 서버(바깥에 열지 않음 — 127.0.0.1) */
@@ -103,18 +103,11 @@ function speedOf(rows) {
 }
 const kst = () => new Date(Date.now() + 9 * 3600e3).toISOString();
 /** 도구 결과를 결과 파일에 넣을 만큼만(1,500자) */
-const RS = require('./resume.js'), PII = require('./pii-mask.js');
+const RS = require('./resume.js'), PII = require('./pii-mask.js'), TG = require('./target.js');
 const SLIM = require('./slim.js');
 /** 결과 파일·채점에 넘기는 도구 결과 — 글자 자르기 대신 JSON 모양을 지키며 줄임(engine #367 12/19: 1500자 자르기로 JSON 이 깨져 채점이 맞는 숫자를 틀렸다고 봄) */
 /* 기록·채점 AI 로 나가는 도구 결과는 여기서부터 지번·PNU·호수·연락처를 가림. ctx = 이 대화에서 나온 번지 기억(없으면 이 결과만) */
 /* 가리기 전 원문(질문·답·도구 결과)은 비공개 raw 폴더(out 밖 — 올리지도 복사하지도 않음)의 rows-original.json 에만: 가림이 맞는 정보를 지웠는지 견주어 볼 수 있게(12/29 ChatGPT #945) */
-const siteSha = d => { try { return require('child_process').execFileSync('git', ['-C', d, 'rev-parse', 'HEAD'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch (e) { return ''; } };
-/** 시험한 답 파일이 지금 고객 사이트가 내려 주는 파일과 같은지(버전 꼬리표 ?v= 만 다른 것은 같음) — 못 받으면 '확인 못 함'(같다고 하지 않음) */
-async function customerSame(site, fetchF) {
-  const F = fetchF || fetch, B = 'https://zipyebo.com/', nv = s => String(s).replace(/\?v=[\w.-]+/g, '').replace(/\r/g, ''), out = { diff: [], miss: [] };
-  for (const f of ['assistant/index.html', 'assets/assistant-v2.js', 'assets/llm-gateway.js', 'assets/assistant-tools.js', 'assets/guide-core.js', 'assets/asst-tables.js']) {
-    try { const c = new AbortController(), tm = setTimeout(() => c.abort(), 15000), r = await F(B + f.replace(/index\.html$/, '') + '?t=' + Date.now(), { signal: c.signal }); const t = r && r.ok ? await r.text() : ''; clearTimeout(tm); if (!t) out.miss.push(f); else if (nv(t) !== nv(fs.readFileSync(path.join(site, f), 'utf8'))) out.diff.push(f); } catch (e) { out.miss.push(f); } }
-  out.say = out.miss.length ? '같은지 확인 못 함' : out.diff.length ? '다름(' + out.diff.join(', ') + ')' : '같음'; return out; }
 const ORIG = [];
 const keepOrig = (row, res) => { ORIG.push(Object.assign({}, row, { res: (res || []).map(x => ({ tool: x.tool, args: x.args, r: SLIM.slim(x.r || null, 2600) })) })); return row; };
 const maskRow = (ctx, row) => PII.use(ctx, () => PII.maskValue(row));   // 질문·답·판정 글을 이 대화의 번지 기억으로 가려서 담음(파일로 쓸 때는 다른 대화 기억이 섞이지 않음)
@@ -141,7 +134,7 @@ async function main() {
   const today = kst().slice(0, 10), meta = { at: kst().slice(0, 16).replace('T', ' ') + ' KST', run: process.env.GITHUB_RUN_ID ? `Actions ${process.env.GITHUB_RUN_ID}` : 'local', ref: o.ref || process.env.TEST_REF || 'main', set: o.set || 'assistant/llm-sample.json' };
   let regRowsOut = [], reportOut = null;   // 회귀 재생 행 · 이번 실행 보고(report.js build)
   const fin = (sum, rows, extra) => {
-    const md = G.markdown(sum, rows, Object.assign(meta, extra || {}));
+    const md = (meta.basis && !meta.basis.score ? '> **고객 성적으로 쓰지 않는 실행** — ' + (meta.engineFatal ? '멈춘 이유: ' + meta.engineFatal : '구분: ' + meta.basis.cohort) + '\n\n' : '') + G.markdown(sum, rows, Object.assign(meta, extra || {}));
     fs.writeFileSync(path.join(out, 'result.json'), JSON.stringify({ meta, sum, rows, regress: regRowsOut }, null, 1));
     if (reportOut) fs.writeFileSync(path.join(out, 'summary.json'), JSON.stringify(reportOut, null, 1));
     fs.writeFileSync(path.join(out, 'summary.md'), md);
@@ -170,7 +163,7 @@ async function main() {
   /* only=base(일반 AI 답과 비교, 대표 12/16 11:54): 워크플로가 sim 이 0 이 아닐 때만 채점 AI 키를 넘기므로, base 일 때 sim 은 '키 열기 + 연속 대화 수' — sim=1 이면 세트 질문만 비교(연속 대화 없음) */
   const RSI = o.resume !== undefined ? RS.parse(o.resume) : null; if ((o.resume !== undefined && !RSI) || (+o.sim > 1 && String(o.only || '').trim()) || (RSI && (o.seed || o.matrix || o.regressonly || o.base))) {   // 모르는 말이 남아도(resum= 같은 오타) 새 유료 시험을 시작하지 않음
      fin(G.summary([], { stop: 'resume' }), [], {}); console.log('이어 하기 번호나 only 칸의 말이 잘못됐어요(예: luna;resume=2026-12-29/52354666153) — AI 를 부르지 않고 끝냄'); process.exitCode = 2; return; }
-  let RSP = null; if (RSI) { try { RSP = RS.planOf(await RS.load(RSI), RSI, { combo: SIM.comboAt, eng: o.v1 ? 'v1' : 'v2' }); } catch (e) { fin(G.summary([], { stop: 'resume' }), [], {}); console.log('이어 하기 자료를 못 읽어 AI 를 부르지 않고 끝냄: ' + String(e && e.message || e).slice(0, 80)); process.exitCode = 2; return; }
+  let RSP = null; if (RSI) { try { RSP = RS.planOf(await RS.load(RSI), RSI, { combo: SIM.comboAt, eng: o.v1 ? 'v1' : 'v2', cohort: TG.create(o, {}).cohort }); } catch (e) { fin(G.summary([], { stop: 'resume' }), [], {}); console.log('이어 하기 자료를 못 읽어 AI 를 부르지 않고 끝냄: ' + String(e && e.message || e).slice(0, 80)); process.exitCode = 2; return; }
     if (!RSP.left) { fin(G.summary([], { stop: 'resumedone' }), [], {}); console.log(`이어 할 턴이 없어요(계획 ${RSP.planned}턴 모두 함)`); return; } }
   const SEEDP = ST.parseSeed(o.seed), SIMN = RSP ? RSP.plan.length : SEEDP ? 1 : (o.base && +o.sim === 1 ? 0 : o.matrix && +o.sim === 1 ? 0 : Math.max(0, Math.min(400, +o.sim || 0))), KEY = String(process.env.OPENAI_API_KEY || '').trim();
   if (SIMN && KEY.length < 20) { fin(G.summary([], { stop: 'nokey' }), [], {}); console.log('OPENAI_API_KEY 가 없어요(사용자 역할·채점 AI)'); process.exitCode = 2; return; }
@@ -189,6 +182,8 @@ async function main() {
   const items = (SIMN || o.regressonly || MXN) && !uiSet ? [] : pick(loadSets(o.set, site), o, today);
   const turns = EV.turnsOf({ items });
   const dom = {}; items.forEach(it => { dom[it.id] = it.domain || it.set || '기타'; });
+  /* 돈을 쓰기 전에(브라우저도 띄우기 전) 시험할 코드가 고객 사이트와 같은지 확인 — tools/ai-live/target.js 한 곳 */
+  const TGT = TG.create(o, meta); if (!o.homecheck && await TGT.before(site)) { const b = TGT.basis({ mode: '시작 안 함', planned: 0, rows: 0 }); fin(G.summary([], { stop: 'target' }), [], {}); console.log(TGT.say(b)); TGT.exit(); return; }
   const { srv, port } = await serve(site);
   const { chromium } = require('playwright');
   const browser = await chromium.launch();
@@ -196,7 +191,7 @@ async function main() {
   if (o.homecheck) { const EPh = /^(gas|worker)$/.test(o.ep || '') ? o.ep : ''; const hc = await require('./home-check.js').runHomeCheck({ browser, port, TOKEN, EP: EPh, WK: '', log: console.log });
     fs.writeFileSync(path.join(out, 'home-check.json'), JSON.stringify(hc, null, 1)); const bad = hc.filter(x => !x.ok).length; console.log(`홈 질문창 확인: ${hc.length - bad}/${hc.length} 환경 통과`); if (bad) console.log('::error title=홈 질문창 확인 실패::' + hc.filter(x => !x.ok).map(x => x.ko + ': ' + x.fails.join(' | ')).join(' / '));
     await browser.close(); srv.close(); return; }
-  if (uiSet) { meta.ui = 1; await require('./ui.js').runUi(o, { browser, port, out, meta, items, TOKEN, KEY, budget }); await browser.close(); srv.close(); return; }
+  if (uiSet) { meta.ui = 1; await require('./ui.js').runUi(o, { browser, port, out, meta, items, TOKEN, KEY, budget, TGT }); await browser.close(); srv.close(); return; }
   /* 서버 고르기(대표 12/10 19:08 ⑧ — 기존 구글 ↔ 새 Workers 를 같은 세트로 비교): --ep=gas|worker(비우면 config AI_ENDPOINT) · --wk=새 서버 주소(비우면 config AI_WORKER_URL) */
   const EP = /^(gas|worker)$/.test(o.ep || '') ? o.ep : '', WK = /^https:\/\/[a-z0-9.-]+\.workers\.dev\/?$/.test(o.wk || '') ? o.wk : '';
   meta.ep = EP || 'config'; if (WK) meta.wk = WK;
@@ -229,9 +224,8 @@ async function main() {
   const T_END = Date.now() + Math.max(1, +o.mins || 75) * 60e3;
   meta.par = PAR;
   const errs = [], rows = []; let failRun = 0, stop = '', usage0 = null, usageN = null, localWon = 0, done = 0, nextConv = 0, test0 = null, page = null, checking = false;
-  const ENG = o.v1 ? 'v1' : 'v2'; let engFatal = ''; const wrongBy = a => (a.eng ? a.eng !== ENG : a.live) ? 'engine:' + (a.eng || 'unknown') : o.luna && /sol/i.test(String(a.model || '')) ? 'engine:model-' + a.model : '';   // 이 답이 고객과 다른 방식·모델이면 그 이유
-   const halted = (at, x, w) => { if (!engFatal) return false; const r2 = v => Math.round((+v || 0) * 100) / 100, z = { user: r2(w.user), answer: r2(w.answer), judge: r2(w.judge) }; (meta.engineLate = meta.engineLate || []).push({ sid: x.sid, i: x.i, at, cost: z, won: r2(z.user + z.answer + z.judge) }); return true; };
-  const spent = { asked: 0, answered: 0, judged: 0, answer: 0, regress: 0 };   // 불일치가 나온 뒤에는 돈 드는 다음 단계(질문·채점·일반 비교)를 새로 시작하지 않음 — 이미 시작돼 있던 호출만 기록하고 그 턴은 결과로 세지 않음(이어 하기 때 다시)
+  const halted = TGT.halted;   // 불일치가 나온 뒤에는 돈 드는 다음 단계(질문·채점·일반 비교)를 새로 시작하지 않음 — 이미 시작돼 있던 호출만 기록하고 그 턴은 결과로 세지 않음(이어 하기 때 다시)
+  const spent = { asked: 0, answered: 0, judged: 0, answer: 0, regress: 0, regCases: 0, regAsked: 0 };   // 불일치가 나온 뒤에는 돈 드는 다음 단계(질문·채점·일반 비교)를 새로 시작하지 않음 — 이미 시작돼 있던 호출만 기록하고 그 턴은 결과로 세지 않음(이어 하기 때 다시)
     // 답 방식이 다른 것은 한 번이라도 있으면 끝까지 남김 — 예산·시간으로 먼저 멈췄어도 실패
   async function mkPage() {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
@@ -243,7 +237,7 @@ async function main() {
     await pg.waitForFunction(() => !!window.JDJ_ASST_TEST, null, { timeout: 30000 });
     const st = await pg.evaluate(() => window.JDJ_ASST_TEST.status());
     /* 답 방식 확인(12/29 ChatGPT #945): 첫 AI 호출(진단)보다 먼저. 사람이 쓰는 방식과 다르거나 확인할 수 없으면 비용 0으로 멈추고 실행을 실패로 표시 */
-    { const eng = await pg.evaluate(() => window.JDJ_ASST_TEST.eng ? window.JDJ_ASST_TEST.eng() : '').catch(() => ''); meta.engine = eng || '확인 못 함'; if (eng !== ENG) throw new Error('engine:' + (eng || 'unknown')); }
+    if (await TGT.page(pg)) throw new Error(TGT.fatal);
     if (!st || !st.ok || !st.live) throw new Error('notlive:' + String(st && st.why || 'none'));
     return pg;
   }
@@ -280,7 +274,7 @@ async function main() {
         finally { clearTimeout(tmo); }
         ans.ms = Date.now() - t0; localWon += +ans.won || 0; spent.answer += +ans.won || 0; if (ans.live) spent.answered++;
         const first = Math.min(ans.ms, ans.first != null && ans.preCard ? +ans.first || 0 : Infinity, ans.lat && ans.lat.first != null ? +ans.lat.first : Infinity);   // 새 AI 상담 서버면 실시간 답(lat.first — 근거 확인된 글이 처음 보인 때)도 첫 내용   // v20 첫 내용 표시 시간: 먼저 보여 주는 숫자 카드가 있으면 그때, 없으면 AI 답이 온 때
-        if (wrongBy(ans)) { engFatal = engFatal || wrongBy(ans); stop = stop || engFatal; (meta.engineBad = meta.engineBad || []).push({ sid: x.sid, i: x.i, eng: ans.eng || '', won: Math.round((+ans.won || 0) * 100) / 100, stop }); break; }   // 사람이 쓰는 답 방식과 다르면 바로 멈춤(12/29 — 219턴이 옛 답을 잰 것)
+        if (TGT.turn(ans, { sid: x.sid, i: x.i, stop })) { stop = stop || TGT.fatal; break; }   // 사람이 쓰는 답 방식·모델과 다르면 바로 멈춤(12/29 — 219턴이 옛 답을 잰 것)
         if (halted('채점 전', x, { user: uWon, answer: ans.won })) break;
         const g = G.grade(x, ans, { prevUser: prevUser.concat(prevClean), clean: x.clean, card, today, prevRes });   // prevRes: 같은 대화 앞 턴 도구 결과(앞에서 계산한 취득세를 다시 말하면 근거 있음 — engine #367 12/19 ⑤)
         if (x.mx && ans.text) { MX.check(x.mx, ans.text).forEach(f => { if (!g.fails.includes(f)) g.fails.push(f); }); g.cats = Array.from(new Set(g.fails.map(G.catOf))); }   // 조합 전용: 지역·종류·거래·가격 유지·정정 반영
@@ -321,11 +315,11 @@ async function main() {
   }
   try {
     try { page = await mkPage(); meta.server = '연결됨'; }
-    catch (e) { const m = /^notlive:(.*)$/.exec(String(e && e.message || '')); meta.server = m ? m[1] : '응답 없음'; stop = m ? 'notlive:' + m[1] : /^engine:/.test(String(e && e.message)) ? (engFatal = e.message) : 'error:' + String(e && e.message || e).slice(0, 60); throw e; }
+    catch (e) { const m = /^notlive:(.*)$/.exec(String(e && e.message || '')); meta.server = m ? m[1] : '응답 없음'; stop = m ? 'notlive:' + m[1] : /^engine:/.test(String(e && e.message)) ? TGT.fatal : 'error:' + String(e && e.message || e).slice(0, 60); throw e; }
     const pages = [page];
-    for (let i = 1; i < PAR; i++) { try { pages.push(await mkPage()); } catch (e) { if (/^engine:/.test(String(e && e.message))) { engFatal = e.message; break; } console.log('시험 기기 추가 실패: ' + String(e && e.message || e).slice(0, 80)); } }
+    for (let i = 1; i < PAR; i++) { try { pages.push(await mkPage()); } catch (e) { if (/^engine:/.test(String(e && e.message))) break; console.log('시험 기기 추가 실패: ' + String(e && e.message || e).slice(0, 80)); } }
     /* 모든 시험 기기의 연결·답 방식을 다 확인한 뒤에야 비용 기준을 읽고 돈 드는 첫 호출(진단 — 한 번만)을 함(12/29 ChatGPT #945 — 둘째 기기가 옛 답인데 첫 기기가 이미 진단을 부르던 것) */
-    if (engFatal) { stop = engFatal; throw new Error(engFatal); }
+    if (TGT.fatal) { stop = TGT.fatal; throw new Error(TGT.fatal); }
     usage0 = await page.evaluate(() => window.JDJ_ASST_TEST.usage()).catch(() => null);
     if (usage0 && usage0.ok) meta.server = usage0.v || meta.server;
     test0 = usage0 && usage0.ok ? Number(usage0.test.total.won) || 0 : null;
@@ -336,18 +330,18 @@ async function main() {
     /* 회귀 재생(regress=1): 등록부의 실패 사례를 맨 앞에서 다시 물음 — 비용은 별도 상한(--regbudget, 기본 budget 의 25%) 안에서 */
     if (o.regress) {
       const all = RG.loadRegistry(), ids = o.regress === '1' ? '' : o.regress, perTurn = +o.regturn || 4, regBudget = Math.max(0, +o.regbudget || Math.round(budget * 0.25));
-      const sel = RG.select(all, { only: ids, max: +o.regmax || 0, budget: regBudget, perTurn }); let rn = 0, regWon = 0;
+      const sel = RG.select(all, { only: ids, max: +o.regmax || 0, budget: regBudget, perTurn }); let rn = 0, regWon = 0; spent.regCases = sel.length;
       console.log(`회귀 재생: 등록 ${all.length}건 중 ${sel.length}건(상한 ${regBudget}원, 턴당 ${perTurn}원 어림)`);
       const askOn = pg => async (t, h, u) => { const t0 = Date.now(); let ans, tmo = null;
         try { ans = await Promise.race([pg.evaluate(([a, b, c]) => window.JDJ_ASST_TEST.ask(a, b, c), [t, h, u]), new Promise((_, rj) => { tmo = setTimeout(() => rj(new Error('timeout')), 120000); })]); }
         catch (e) { ans = { live: false, why: /timeout/.test(String(e && e.message)) ? 'timeout' : 'error' }; } finally { clearTimeout(tmo); }
-        ans.ms = Date.now() - t0; spent.asked++; spent.regress += +ans.won || 0; if (ans.live) spent.answered++;
-        if (wrongBy(ans)) { engFatal = engFatal || wrongBy(ans); stop = stop || engFatal; (meta.engineBad = meta.engineBad || []).push({ sid: '회귀', eng: ans.eng || '', won: Math.round((+ans.won || 0) * 100) / 100, stop }); }
+        ans.ms = Date.now() - t0; spent.asked++; spent.regAsked++; spent.regress += +ans.won || 0; if (ans.live) spent.answered++;
+        if (TGT.turn(ans, { sid: '회귀', stop })) stop = stop || TGT.fatal;
         return ans; };
       await Promise.all(pages.map(async pg => { const ask = askOn(pg);
         while (!stop) { const c = sel[rn++]; if (!c) break; if (regWon >= regBudget) { stop = stop || ''; break; }
-          const r = await RG.replayCase(c, async (...a) => (engFatal ? { live: false, why: 'engine' } : ask(...a)), (x, ans, ctx) => G.grade(x, ans, Object.assign({ today }, ctx)));
-          if (engFatal) break;   // 답 방식이 다르면 이 사례는 판정하지 않고 비교·채점도 시작하지 않음
+          const r = await RG.replayCase(c, async (...a) => (TGT.fatal ? { live: false, why: 'engine' } : ask(...a)), (x, ans, ctx) => G.grade(x, ans, Object.assign({ today }, ctx)));
+          if (TGT.fatal) break;   // 답 방식이 다르면 이 사례는 판정하지 않고 비교·채점도 시작하지 않음
           /* 일반 AI 비교로 떨어졌던 사례(c.base — 대표 12/18 '고쳐서 다시 시험해 통과할 때까지'): 정규식만으로는 '일반 AI보다 못함'을 못 가리므로 같은 대화를 그대로 넘겨 비교(only 에 base·baseweb 가 있을 때만, 회귀 예산 안에서) */
           if (c.base && o.base && KEY.length >= 20 && !r.inconclusive && r.text && regWon + r.won < regBudget) {
             let vb; try { vb = await SIM.vsBase(KEY, r.histBefore || [], c.user, r.text, undefined, !!o.baseweb); } catch (e) { vb = { won: 0, win: null, why: 'err' }; }
@@ -405,14 +399,12 @@ async function main() {
   try {
     if (page) usageN = await page.evaluate(() => window.JDJ_ASST_TEST && window.JDJ_ASST_TEST.usage()).catch(() => usageN);
     if (usageN && usageN.ok) usage = { today: usageN.test.today.won, left: usageN.main.left, pct: usageN.main.pct, next7: usageN.main.next7, run: usage0 && usage0.ok ? Math.round((usageN.test.total.won - usage0.test.total.won) * 10) / 10 : null };
-    if (rows.length && page) await page.evaluate(r => window.JDJ_ASST_TEST.report(r), G.serverReport(sum, 'ai-' + String(o.set || 'sample').split('/').pop().replace(/\.json.*$/, ''))).catch(() => null);
+    if (rows.length && page && !TGT.fatal && TGT.cohort === '고객') await page.evaluate(r => window.JDJ_ASST_TEST.report(r), G.serverReport(sum, 'ai-' + String(o.set || 'sample').split('/').pop().replace(/\.json.*$/, ''))).catch(() => null);
   } catch (e) {}
   if (usage && usage.run != null) sum.wonServer = usage.run;
-  if (engFatal) meta.engineFatal = engFatal; meta.stopDetail = stop;
-  /* 무엇을 쟀는지(12/29 ChatGPT #945 A): 시험한 코드의 커밋·고객 사이트의 커밋이 같은 답 파일인지·답 방식·모델·서버 경로·시험 종류·분모. 시험 설정이 아니라 실제 답에 적혀 온 값으로 셈 */
-  { const cnt = f => { const m = {}; rows.forEach(r => [].concat(f(r)).filter(Boolean).forEach(k => { m[k] = (m[k] || 0) + 1; })); return m; };
-    meta.basis = { mode: RSI ? '이어 하기' : MXN ? '조합' : SIMN ? '상담형' : o.regressonly ? '회귀' : '고정 질문', code: siteSha(site), customer: await customerSame(site, o.fetch), engine: cnt(r => r.eng), model: cnt(r => r.model), server: cnt(r => (r.lat && r.lat.vias) || []), planned: NT, asked: spent.asked, rows: rows.length, valid: !engFatal && rows.every(r => !r.live || r.eng === ENG) };
-    console.log(`잰 대상: ${meta.basis.mode} · 코드 ${meta.basis.code || '확인 못 함'} · 고객 사이트와 ${meta.basis.customer.say} · 답 방식 ${JSON.stringify(meta.basis.engine)} · 모델 ${JSON.stringify(meta.basis.model)} · 계획 ${NT} 중 물음 ${spent.asked} · 결과 ${rows.length}${meta.basis.valid ? '' : ' · 성적으로 쓰지 않음'}`); } meta.pageErrors = errs.slice(0, 10);
+  meta.stopDetail = stop;
+  /* 무엇을 쟀는지: 시험 설정이 아니라 실제 답에 적혀 온 방식·모델·서버로 셈. 회귀는 분모를 따로 */
+  console.log(TGT.say(TGT.basis({ mode: RSI ? '이어 하기' : MXN ? '조합' : SIMN ? '상담형' : o.regressonly ? '회귀' : '고정 질문', planned: NT, rows: rows.length, regress: o.regress ? { cases: spent.regCases, asked: spent.regAsked, judged: regRowsOut.filter(r => !r.inconclusive).length } : undefined })));
   /* 이번 실행 보고(report.js) — 규칙 vs AI · 분류별 · 오류 유형 · 회귀 · 비용 + summary.json */
   try {
     const verdicts = {}; ((meta.dialog && meta.dialog.details) || []).forEach(d => { if (d.rubric) verdicts[d.sid] = d.rubric; });
@@ -440,7 +432,7 @@ async function main() {
   fs.writeFileSync(path.join(out, 'usage.json'), JSON.stringify(usageN && usageN.ok ? { at: usageN.at, main: usageN.main, test: usageN.test, beta: usageN.beta, who: usageN.who, mon: usageN.mon } : null, null, 1));
   await browser.close(); srv.close();
   if (/^notlive|^error/.test(stop) && !rows.length) process.exitCode = 1;
-  if (engFatal) { process.exitCode = 2; console.log(`::error title=답 방식이 달라 시험을 멈춤::기대 ${ENG} · 실제 ${engFatal.slice(7)}${meta.engineBad ? ` · 잘못된 답 ${meta.engineBad.length}턴 ${meta.engineBad.reduce((a, z) => a + z.won, 0).toFixed(1)}원` : ' · 유료 호출 0'} · 이 실행은 통과로 세지 않음`); }
+  TGT.exit();
 }
-module.exports = { customerSame, maskRow, setFiles, QUEUE_DIR, args, loadSets, pick, serve, resBrief, warmProbe, speedOf, main, simDupCheck };
+module.exports = { maskRow, setFiles, QUEUE_DIR, args, loadSets, pick, serve, resBrief, warmProbe, speedOf, main, simDupCheck };
 if (require.main === module) main().catch(e => { console.log('실제 AI 시험 실행기 오류: ' + String(e && e.message || e).slice(0, 200)); process.exitCode = 1; });
