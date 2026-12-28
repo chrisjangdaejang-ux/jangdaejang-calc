@@ -221,7 +221,17 @@
       if (HB && HB.calcViewsOf && calcQ) { const LOAN_Q = /(대출|한도|LTV|DSR|빌리|빌릴|담보|융자)/i.test(String(t || '')), cv = HB.calcViewsOf((results || []).filter(x => !(x && x.tool === 'region_lease' && !/(수익|월세|임대\s*수입)/.test(String(t || ''))) && !(x && /^(comm_loan|loan_limit)$/.test(x.tool) && !LOAN_Q)));   /* 대출을 묻지 않았으면 대출 카드 안 붙임(운영 v2 12/26 '오피스텔 5% 수익 월세'에 오피스텔 담보대출 카드) */ /* 수익률 예시 카드는 수익률·월세를 물었을 때만(6차 V-R1 '송파구 전세가율'에 수익률 0.8% 카드가 붙던 것) */ const cvR = cardsRel(cv || [], t, msg.hy.t); if (cvR.length) { msg.hy.calcViews = cvR; if (HB.stripCalcDupMd) msg.hy.t = HB.stripCalcDupMd(msg.hy.t, cvR); calcMany(msg); } }
       if (AS && AS.chartsOf) { const ch = AS.chartsOf(results); if (ch && ch.length) msg.hy.charts = ch; }
     }
-    let last = null, talkRegion = '';
+    let last = null, talkRegion = '', PREV = [];   // PREV: 가장 최근에 성공한 자료 조회(도구·정규화된 전체 조건 — 화면 안에서만). 그 뒤 자료 조회가 실패했으면 비움
+    /* 직전 자료를 다시 쓸지는 AI 가 판단(12/28 ChatGPT HOLD #922 — 화면이 질문 낱말로 '같은 조건'을 짐작해 직전 조회를 스스로 다시 부르면 지목·면적·가격·기간·지명이 바뀐 질문이나
+       이자 계산에도 앞 표가 붙음): 화면은 다시 부르지도 붙이지도 않고, 직전 조회의 조건만 참고(prev_query)로 알려 줌. AI 가 조건이 모두 같다고 보고 도구를 직접 다시 부르면
+       다른 호출과 똑같은 검사·표시를 거쳐 표가 붙음. 값은 넣지 않음(다시 부르지 않은 숫자가 숫자 확인을 통과하지 않게) */
+    /* 개인정보: 다음 턴 자료(ctxOf)와 같은 허용 목록 — 허용 밖 칸(단지 객체·지번 등)이 하나라도 있으면 전체 조건을 말해 줄 수 없으므로 알려 주지 않음 */
+    const prevQuery = () => { const p = PREV[0], a = {}; if (!p) return null;
+      for (const k of Object.keys(p.args || {})) { const v = p.args[k]; if (v == null || v === '') continue; if (k !== 'no' && (typeof v === 'number' || typeof v === 'boolean')) a[k] = v; else if (typeof v === 'string' && (CTX_OK[k] || k === 'use') && SAFE(v) === v) a[k] = v; else return null; }
+      return { tool: p.tool, args: a, use: '가장 최근 답에서 조회한 조건이에요(값이 아니라 참고). 지금 질문이 이 자료로 답할 질문이고 지역·동·종류·거래·기간·지목·면적·가격 조건이 하나도 바뀌지 않았을 때만, 이 도구를 이 조건 그대로 직접 다시 불러 그 결과로 답하세요. 하나라도 바뀌었으면 바뀐 조건으로 새로 부르고, 이 자료와 상관없는 질문(이자·세금 계산 등)이면 쓰지 마세요. 새 조건의 자료가 없으면 없다고 밝히고 앞 자료로 대신하지 마세요' }; };
+    /** AI 가 직전 조회를 그대로 다시 부른 것인지(기간까지 같은 조건) — 이번 말에 기간 낱말이 없어도 직전 기간을 지우지 않게 */
+    const samePrev = (name, args) => { const c = a => JSON.stringify(Object.keys(a || {}).filter(k => a[k] != null && a[k] !== '').sort().map(k => [k, a[k]])); return PREV.some(p => p.tool === name && c(p.args) === c(args)); };
+    const PREV_T = /^(area_trades|region_lease|nonres_rank|region_rank|budget_search|recent_trades|market_lookup|comm_price|trade_volume|building_price|price_check)$/;
     /* 이 대화에서 찾은 후보(단지 이름 → 도구 값) — 세금·비용 도구의 가격·면적·전세는 이 값으로(7차 운영 V-G1#3: 엑스포 매매 5억 3,600만 원 대신 예산 6억을 넣어 계산).
        화면 안에만(저장·전송 안 함 — 다음 턴 자료에는 이름·가격·면적·전세 대표값 요약만) */
     const CANDS = new Map();
@@ -276,7 +286,8 @@
     /* 이어 묻기 조건(대표 12/27 개발 순서 1 · P0 x06 2턴 '보증보험 들 수 있어?' — 앞 턴의 미추홀구 주안동·빌라·매매 2억·전세 1억 9천을 잃고 '추가 확인이 필요해요'로만 답하던 것):
        사용자가 이 대화에서 말한 지역·종류·금액(역할별 가장 최근 값)을 한 줄로 AI 에 넘김(직전 답의 집예보 자료 맨 앞) — 모든 유형 공통(값의 출처 = 사용자 말, 규칙이 답하지 않음. 조건표·기억한 조건(v1 칸)은 쓰지 않음) */
     const OPEN_Q = /(추천|어디|괜찮|좋을까|좋아\?|살\s*만|투자|골라|볼\s*수\s*있|볼\s*만|어떤\s*곳|어느\s*곳|후보|순위|top|베스트)/i;   // 열린 질문(추천·어디·투자 괜찮을까)
-    const PERIOD_SAID = /(\d+\s*(개월|달|년|주)|올해|작년|재작년|지난\s*(해|달)|이번\s*달|한\s*달|반\s*년|일\s*년|두\s*해|세\s*해|분기|기간|전부|전체\s*기간|\d{4}\s*년)/;   // 사용자가 기간을 말했는지(기간 공통 규칙 — 말하지 않으면 3개월·5건 미만 1년)
+    const APER = root.JDJ_APERIOD || (typeof require === 'function' ? (() => { try { return require('./asst-period.js'); } catch (e) { return null; } })() : null);
+    const PERIOD_SAID = APER ? { test: APER.said } : /(\d+\s*(개월|달|년|주)|올해|작년|기간)/;   // 사용자가 기간을 말했는지(읽기는 asst-period 한 곳 — 말하지 않으면 3개월·5건 미만 1년)
     const COND_KO = { price: '매매가', dep: '전세 보증금', wdep: '월세 보증금', wrent: '월세', cash: '현금', income: '연소득', acqp: '산 값', salep: '팔 값', pub: '공시가격', dbal: '기존 대출' };
     const won0 = v => { const m = Math.round(+v || 0), e = Math.floor(m / 1e4), r0 = m % 1e4; return e && r0 ? `${e}억 ${r0.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r0.toLocaleString('ko-KR')}만 원`; };
     const wonK = v => { const m = Math.round(+v || 0), e = Math.floor(m / 1e4), r0 = m % 1e4; return e && r0 ? `${e}억 ${r0.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r0.toLocaleString('ko-KR')}만 원`; };
@@ -371,7 +382,7 @@
             /* 하한을 말했는데 AI 가 뺀 경우(#612 ChatGPT P0 12/26 '대구 수성구 아파트 5억 이상' — min 없이 통과 · '2억 이상 3억 이하' — 상한만): 말한 그대로 넣음 */
             if (DOWN && args[CK[0]] == null) { if (vs.length === 1 && !UP) args[CK[0]] = vs[0]; else if (vs.length > 1) { args[CK[0]] = lo; if (UP && args[CK[1]] == null) args[CK[1]] = hi; } } } } }
       /* 기간을 말하지 않았는데 AI 가 months 를 넣음(3회차 s041 '광주 서구 빌라 시세 어때?' — months 12 로 1년 값을 대표값으로): 빼서 도구의 기본 기간 규칙(지도와 같은 3개월 5건 이상, 아니면 1년)으로 */
-      if ((name === 'area_trades' || name === 'trade_volume') && args.months != null && !PERIOD_SAID.test(String(t || ''))) delete args.months;   // 거래량도(4회차 s020 '요즘 거래량' — AI 가 months 1 로 한 달 321건만, 기본은 신고 끝난 최근 3개월)
+      if ((name === 'area_trades' || name === 'trade_volume') && APER) { const mo = APER.choose(t, args.months, samePrev(name, args), !!uSents.offered); if (mo == null) delete args.months; else args.months = mo; }   // 거래량도(4회차 s020 '요즘 거래량' — AI 가 months 1 로 한 달 321건만, 기본은 신고 끝난 최근 3개월)
       if (typeof args.assume === 'string' && /(소득|연봉|현금|대출|주택\s*수|무주택|1주택)/.test(args.assume) && !uSents.some(x => /(소득|연봉|월급|현금|가진\s*돈|대출|무주택|주택|채)/.test(x))) delete args.assume;
       /* 단지 찾기에 지역이 비었으면 사용자가 가장 최근 말한 지역을 넣음(평가 2회차 d14 — 제주시 단지를 이름만으로 찾아 서울 목동 단지로) */
       if (name === 'danji_find' && !args.region && E.sggList) { const cx = { sgg: E.sggList || [], sido: E.sidoList || [] }, u0 = uSents.map(x => G0.extract(fx(x), cx)).find(e => e && (e.region || e.sido));
@@ -489,7 +500,7 @@
          + 직전 답의 집예보 자료(도구·조건·후보 — 유형·지역·예산)를 AI 에 그대로 넘겨 AI 가 이어 판단(규칙으로 고치지 않음) */
       /* 새 대화(앞 비서 답 없음)면 이 화면이 들고 있던 지난 대화 상태를 비움(engine #367 12/27 MX004 — 같은 화면의 앞 대화 '제주 아파트 매매' 후보가
          새 대화 '제주 오피스텔 전세'의 '이 대화의 후보'로 넘어가 전세가율·주차를 다른 단지로 답하던 것). 카드 줄(k:'card')만 있는 첫 질문도 새 대화 */
-      if (!turns.some(x => x.r === 'b' && x.k !== 'card')) { CANDS.clear(); LASTC = []; LASTRANK = []; last = null; talkRegion = ''; DJSEEN.clear(); Object.keys(DJCHK).forEach(k => { delete DJCHK[k]; }); }
+      if (!turns.some(x => x.r === 'b' && x.k !== 'card')) { CANDS.clear(); LASTC = []; LASTRANK = []; last = null; talkRegion = ''; PREV = []; DJSEEN.clear(); Object.keys(DJCHK).forEach(k => { delete DJCHK[k]; }); }
       { let k = 2; for (let i = turns.length - 1; i >= 0 && k > 0; i--) if (turns[i].r === 'b') { turns[i].f = 1; k--; } }
       const lastBot = turns.filter(x => x.r === 'b').pop();
       /* 직전 답 확인은 꾸밈(**)·줄바꿈을 지운 글끼리(5차 뒤 운영 J1·J6 — 답에 **굵게**가 있으면 화면 대화 줄(굵게 지움)과 맞지 않아 ctx 가 통째로 빠지고 '후보 전세를 지금 확인할 수 없어요'로 답하던 것) */
@@ -696,10 +707,13 @@
               const yr = { head: y.value.head, rows: Array.isArray(y.value.rows) ? y.value.rows.slice(0, 8) : undefined, asOf: y.asOf, use: '수익률 질문이에요 — 이 지역·종류 실거래로 낸 월세 가운데값·건물 총수익률(도구 값 그대로)로 답하고, 계산식을 물었으면 식 + 이 값을 넣은 예시 한 줄(매입가는 사용자가 말한 값). 개별 건물 실제 임대료가 아니라 지역 가운데값이라고 밝히기' };
               /* 계산 카드가 인자 실패·못 냄이면 실패 결과 대신 수익률 자료를 성공 결과로(9회차 qb05-5 — 실패 결과에 붙인 yield_ref 를 AI 가 보지 않고 calc_card 를 3번 다시 부른 뒤 '확인할 수 없어요') */
               /* 계산 카드 실패는 실패로 두고(개별 건물 값은 확인 못 함 — 독립 QA #902 8135578041), 지역 수익률은 따로(yield_ref) · 다시 부르지 말라는 안내만 */
-              r = Object.assign({}, r, { value: Object.assign({}, r.value || {}, { yield_ref: yr }, name === 'calc_card' ? { msg: '계산 카드는 이 질문을 계산하지 못했어요 — calc_card 를 다시 부르지 마세요. 개별 건물 값은 확인하지 못했다고 그대로 밝히고, 지역 수익률(yield_ref)은 사용자가 지역 값을 원할 때만 "지역 가운데값(개별 건물 아님)"으로 따로 말하세요' } : {}) }); } } }
+              r = Object.assign({}, r, { value: Object.assign({}, r.value || {}, { yield_ref: yr }, name === 'calc_card' ? { msg: '계산 카드는 이 질문을 계산하지 못했어요 — calc_card 를 다시 부르지 마세요. 사용자가 특정 건물의 실제 값을 물었으면 개별 건물 값은 확인하지 못했다고 그대로 밝히고, 지역 수익률(yield_ref)은 "지역 가운데값(개별 건물 아님)"으로 따로만 말하세요. 지역·종류의 수익률을 물었으면 yield_ref(도구 값 그대로, 기간·건수와 함께)를 첫 문단 숫자로 답하고 "지역 가운데값이라 개별 건물 수익률은 아니에요"라고 밝히세요. 사용자가 섞지 말라고 한 종류의 자료는 부르지 마세요' } : {}) }); } } }
         if (r && !r.ok && r.why === 'use_tool' && ctx) { const ro = reorder(t, ctx); if (ro) r = Object.assign({}, r, { value: Object.assign({}, r.value || {}, ro) }); }
+        /* 계산 도구가 답을 못 냈을 때(10회차 qb05-5·qb17-3 — '계산할 수 없어요'만): 직전 조회 조건을 참고로 알려 줌(다시 부를지는 AI 가 판단). 자료 조회(PREV_T)가 실패한 것이면 그 실패가 답이라 알려 주지 않음 */
+        if (r && !r.ok && /^(nomatch|nodata|notfound|fail|error|empty|timeout|args)$/.test(String(r.why || '')) && ctx && PREV.length && !PREV_T.test(name)) {
+          const pq = prevQuery(); if (pq) uSents.offered = 1; if (pq) r = Object.assign({}, r, { value: Object.assign({}, r.value || {}, { prev_query: pq }) }); }
         if (r && !r.ok && /^(nomatch|nodata|notfound|fail|error|empty|timeout)$/.test(String(r.why || '')) && ctx && /\d/.test(String(ctx)))
-          r = Object.assign({}, r, { value: Object.assign({}, r.value || {}, reorder(t, ctx) || {}, { fallback: '이 도구는 답을 못 냈어요. <직전 답의 집예보 자료>에 이 질문에 쓸 숫자(가운데값·수익률·건수 등)가 있으면 그 값을 기간·출처와 함께 그대로 써서 답하세요(계산식 질문이면 식 + 그 숫자를 넣은 예시 한 줄). 같은 도구를 같은 인자로 다시 부르지 말고, "확인되지 않았어요"로만 끝내지 마세요' }) });
+          r = Object.assign({}, r, { value: Object.assign({}, r.value || {}, reorder(t, ctx) || {}, { fallback: '이 도구는 답을 못 냈어요. 조건(지역·종류·거래·기간·면적·금액)이 지금 질문과 모두 같을 때만 — 하나라도 바뀌었거나 다른 계산이면 앞 자료를 쓰지 말고 확인하지 못했다고 밝히세요. 같으면 <직전 답의 집예보 자료>에 이 질문에 쓸 숫자(가운데값·수익률·건수 등)가 있으면 그 값을 기간·출처와 함께 그대로 써서 답하세요(계산식 질문이면 식 + 그 숫자를 넣은 예시 한 줄). 같은 도구를 같은 인자로 다시 부르지 말고, "확인되지 않았어요"로만 끝내지 마세요' }) });
         /* 계산기 나눗셈이 사용자가 말하지 않은 '3.3㎡당 값'으로 나눈 경우(7회차 qb09-2 '연면적 3.3㎡당 기준' — '12억 원 ÷ 3.3㎡당 6억 7,000만 원 = 1.8평'): 쓰지 않고 순위 결과의 연면적 3.3㎡당 값을 쓰게 */
         if (name === 'calc_card' && r && r.ok && r.value && r.value.calc === 'math' && /÷\s*3\.3㎡당/.test(String(r.value.head || '')) && !/(3\.3\s*㎡\s*당|평당)\s*[\d일이삼사오육칠팔구십백천만억]/.test(uSents.join(' ')))
           r = { ok: false, why: 'use_tool', value: { msg: '계산기가 3.3㎡당 값을 잘못 잡았어요(사용자가 말한 3.3㎡당 값이 없음). 통건물·상가 3.3㎡당은 nonres_rank 결과 줄의 대지·연면적 3.3㎡당 값을 그대로 쓰고, 직접 나누지 마세요' } };
@@ -845,6 +859,10 @@
         }
         if (!bad(r)) tries.push({ why: 'ok', tier: r.tier }); else if (tries.length < 3 && RETRY_WHY[tries[tries.length - 1].why]) tries.push({ why: (r && r.why) || 'empty', srv: r && r.srv ? String(r.srv).slice(0, 20) : undefined, tier: r && r.tier });
       }
+      /* 다음 턴에 알려 줄 최근 조회: AI 가 이번 턴에 부른 자료 조회(정규화된 조건 — used)의 마지막 결과. 마지막이 실패면 그 전 성공은 더 이상 '직전'이 아니므로 비움
+         (12/28 #922 — 제주 성공 → 청담동 실패 → 제주 표). 답을 못 만든 턴도 같음 */
+      { const q = used.filter(x => x && !x.auto && x.r && !x.r.dup && PREV_T.test(String(x.tool || '')) && x.args), z = q[q.length - 1];
+        if (z) PREV = z.r.ok ? [{ tool: z.tool, args: JSON.parse(JSON.stringify(z.args)) }] : []; }
       if (bad(r)) {
         /* AI 가 답을 못 만들었을 때(대표 12/26 '질문 가로채기 완전 제거'): 예전 규칙 답(v1 '집예보 기본 계산')을 보여 주지 않음 — 규칙이 만든 숫자 0개.
            'AI 답을 만들지 못했어요' + 이유 한 줄 + [다시 시도](한도·꺼짐이 아닐 때) + 같은 자료를 보는 화면 바로가기(질문 주제·지역으로) */
