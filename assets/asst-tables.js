@@ -129,21 +129,23 @@
   function rowLine(g, r) { if (!g || !r) return ''; const h = (g.head || []).map(S), lab = S(r[0]).split('\n'), place = S(g.cap).replace(/\s*기간별.*$/, '').replace(/\s+·\s+/g, ' ').trim();
     const cellSay = i => { const p = S(r[i]).split('\n').map(z => z.trim()).filter(Boolean); return p.length && p[0] !== '-' ? `${h[i] || ''} ${p[0]}${p.length > 1 ? `(${p.slice(1).join(' · ')})` : ''}`.trim() : ''; };
     const L = [1, 2].concat(/월세/.test(h[3] || '') ? [3] : []).map(cellSay).filter(Boolean); return L.length ? `${place} ${lab[0].trim()}${lab[1] ? `(${lab.slice(1).join(' ').trim()})` : ''} 자료예요: ${L.join(', ')}.` : ''; }
-  const rowOf = (g, mo) => (g ? g.rows.find((r, i) => (Array.isArray(g.months) && g.months.length === g.rows.length ? g.months[i] : moOf(S(r[0]).split('\n')[0])) === mo) : null);
-  /** 조회 하나의 요약 문장 — 부른 기간의 줄(맨 위 줄이 아닐 수도 있음) */
-  function sumLine(x, mo) { const g = statOf(x); return g ? rowLine(g, rowOf(g, mo || +(x.args || {}).months) || g.rows[0]) : ''; }
-  /** 사용자가 원한 기간(want, 개월들)과 답 문장을 '표의 실제 줄'로 대조(12/29 ChatGPT #943 C — 접힌 다른 기간 줄의 값이 물어본 기간 값처럼 나감) → 바꿀 문장들
-      ① 기간 이름 없이 말한 값이 원하지 않은 기간 줄에만 있음 ② 원한 기간의 값은 하나도 말하지 않고 다른 기간 값만 말함. 원한 기간 값을 말하면서 다른 기간을 이름과 함께 덧붙인 것은 맞는 말이라 그대로 */
+  const rowsMo = g => g.rows.map((r, i) => ({ r, mo: Array.isArray(g.months) && g.months.length === g.rows.length ? g.months[i] : moOf(S(r[0]).split('\n')[0]) }));
+  /** 조회 하나의 요약 문장 — mo 를 주면 그 기간 줄만(없으면 빈 글 — 다른 기간 줄로 대신하지 않음), 안 주면 부른 기간의 줄 */
+  function sumLine(x, mo) { const g = statOf(x); if (!g) return ''; const own = m => (rowsMo(g).find(z => z.mo === m) || {}).r; return mo ? rowLine(g, own(mo)) : rowLine(g, own(+(x.args || {}).months) || g.rows[0]); }
+  /** 사용자가 원한 기간(want, 개월들)과 답 문장을 '표의 실제 줄'로 대조(12/29 ChatGPT #943 C·#944) → 바꿀 문장들
+      값이 같은지가 아니라 문장이 말한 기간 이름으로 먼저 가름(두 기간의 건수가 우연히 같아도, 0건이어도 가려냄):
+      · 이름 없음 = 물어본 기간의 말 → 그 줄 값이 아니면 바꿈 · 다른 기간 이름 → 그 기간 줄 값이 맞고, 물어본 기간 값을 말한 문장이 따로 있을 때만 그대로 */
   function wrongRows(text, results, want) {
     const AP = mod('JDJ_APERIOD', './asst-period.js'), Q = queriesOf(results).filter(x => isAT(x) && x.r.ok && statOf(x)); if (!AP || !want || !want.length || !Q.length) return [];
-    const rows = [].concat(...Q.map(x => { const g = statOf(x); return g.rows.map((r, i) => ({ x, mo: Array.isArray(g.months) && g.months.length === g.rows.length ? g.months[i] : moOf(S(r[0]).split('\n')[0]), v: rowVals(r) })); })).filter(r => r.mo);
-    const inW = r => want.indexOf(r.mo) >= 0, wv = new Set([].concat(...rows.filter(inW).map(r => r.v))), ov = [...new Set([].concat(...rows.filter(r => !inW(r)).map(r => r.v)))].filter(v => !wv.has(v)); if (!wv.size) return [];
-    const extra = nz(JSON.stringify((results || []).filter(x => x && x.r && x.r.ok && !isAT(x)).map(x => x.r.value)));
-    const P = S(text).split(/(?<=[.!?。])\s+|\n+/).filter(z => z.trim()), hit = (c, V) => { const B = nz(strip(c)); return V.some(v => inText(v, B) && !inText(v, extra)); }, named = c => AP.read(c).hits.map(h => h.v);
-    const saidWant = P.some(c => hit(c, [...wv])), bad = []; let ctx = [];
-    P.forEach(c => { if (/^\s*\|/.test(c)) return; const n = named(c); if (n.length) ctx = n; if (!hit(c, ov)) return; const other = (n.length ? n : ctx).some(m => want.indexOf(m) < 0);
-      if (!saidWant || !other) bad.push(c); });
-    return bad; }
+    const vals = r => r.slice(1).map(cell).filter(v => /\d/.test(v) && v.length >= 2), rows = [].concat(...Q.map(x => rowsMo(statOf(x)).map(z => ({ mo: z.mo, v: vals(z.r) })))).filter(z => z.mo), of = f => new Set([].concat(...rows.filter(f).map(z => z.v)));
+    const all = [...of(() => true)], wv = of(z => want.indexOf(z.mo) >= 0); if (!wv.size) return [];
+    const extra = nz(JSON.stringify((results || []).filter(x => x && x.r && x.r.ok && !isAT(x)).map(x => x.r.value))), P = S(text).split(/(?<=[.!?。])\s+|\n+/).filter(z => z.trim() && !/^\s*\|/.test(z));
+    let ctx = [], good = false; const bad = [], other = [];
+    P.forEach(c => { const n = [...new Set(AP.read(c).hits.map(h => h.v))]; if (n.length) ctx = n; const B = nz(strip(c)), V = all.filter(v => inText(v, B) && !inText(v, extra)); if (!V.length) return;
+      const lab = n.length ? n : ctx, inW = !lab.length || lab.some(m => want.indexOf(m) >= 0);
+      if (inW) { const okV = lab.length ? of(z => lab.indexOf(z.mo) >= 0) : wv; if (V.every(v => okV.has(v))) good = good || V.some(v => wv.has(v)); else bad.push(c); return; }
+      const mine = of(z => lab.indexOf(z.mo) >= 0); (V.every(v => mine.has(v)) ? other : bad).push(c); });
+    return good ? bad : bad.concat(other); }
   /** 글에 그 조회들에만 있는 값(건수·금액)이 있는지 — keep 에도 있는 값은 빼고 봄 */
   function hasOnly(text, items, keep) { const B = nz(strip(text)), K = new Set([].concat(...keep.map(valuesOf))); return items.some(x => valuesOf(x).some(v => !K.has(v) && inText(v, B))); }
   const API = { sumLine, wrongRows, hasOnly, pick, idOf, failedQueries, misattributed, sayMis, fixMis, mixedSums, sayMix, dropMix, noteOf };
