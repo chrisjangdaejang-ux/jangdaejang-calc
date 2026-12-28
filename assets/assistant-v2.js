@@ -865,15 +865,31 @@
           const CRIT = /기준으로\s*(골랐|정리했|뽑았|비교했|순위|봤|찾았|추렸|정리|비교|골라)|순위\s*기준|기본값|기본으로|조건(으로|에 맞춰)\s*(찾|골라|정리)|탐색\s*기준|(을|를)\s*대상으로|(골라|추려|뽑아)\s*봤|말씀(하지|이)\s*않으셔서/;
           const hd = String(v.head || '').split(/\s+—\s+/)[0].replace(/\s+/g, ' ').trim();
           if (i0 >= 0 && hd && !CRIT.test(body)) paras[i0] = `${paras[i0].replace(/\s+$/, '')} ${SAFE0(hd)} 조건을 기준으로 골랐어요.`;
-          const PURP = /(실거주|직접\s*(살|거주)|투자|임대|수익형|시세\s*차익|신혼|예산|대출|현금|월세\s*수익|신축)[^.\n]{0,40}(라면|이라면|이면|하신다면|려면|경우|목적)/g, np = new Set((body.match(PURP) || []).map(x => x.slice(0, 6))).size;
+          /* 목적별 정리(독립 QA #904 8135217854 반례 4건 반영):
+             · 갈래 수는 문장마다 센 실제 갈래(소제목만 있고 1갈래면 그 소제목 아래에 빠진 갈래만 보탬)
+             · 추천 후보는 질문이 묻는 지표와 같은 값일 때만 — 갭·자기자금은 도구 gap_rank 최소, 보증금은 보증금 최저, 월세는 월세 최저, 그 밖은 금액 최저. 맞는 값이 없으면 후보 없이 확인 방법만
+             · 상업용 임대료(nonres_rank kind rent·jeonse)·상가·건물·토지·공장은 실거주 대신 임대수익·시세차익 갈래 */
+          const Q0 = String(t || ''), sents = String(body).split(/(?<=[.!?。])\s+|\n+/);
+          const CAT = { live: /(실거주|직접\s*(살|거주)|신혼|자녀|통근|통학)[^.\n]{0,30}(라면|이라면|이면|하신다면|려면|경우|목적|분)/, save: /(예산|현금|자기\s*자금|보증금|월세|돈|비용)[^.\n]{0,20}(아끼|줄이|적게|낮추)[^.\n]{0,20}(려면|라면|경우|목적)/, inv: /(투자|임대\s*수익|수익형|시세\s*차익|개발|갭)[^.\n]{0,30}(라면|이라면|이면|하신다면|려면|경우|목적)/, other: /(라면|이라면|하신다면|려면)[^.\n]{0,30}(실거주|투자|임대|수익|개발|예산|대출|현금)/ };
+          const has = { live: sents.some(x => CAT.live.test(x)), save: sents.some(x => CAT.save.test(x)), inv: sents.some(x => CAT.inv.test(x)) }, np = ['live', 'save', 'inv'].filter(k => has[k]).length + (!has.live && !has.save && !has.inv && sents.some(x => CAT.other.test(x)) ? 1 : 0);
           const ex = v.extremes && Array.isArray(v.extremes.list) ? v.extremes.list : [], pick = re => (ex.find(l => re.test(l)) || '').replace(/^[^:]+:\s*/, '');
-          /* 이미 목적별 소제목이 있으면 겹쳐 붙이지 않음(LOCAL m07-3) */
-          if (np < 2 && !/목적별|상황별/.test(body)) {
-            const nonh = /^(shop|building|land|factory|comm)$/.test(String((lr.args || {}).kind || '')), L2 = [];
-            const wide = pick(/^가장 넓은/), cheap = pick(/^(월세가 가장 낮은|보증금이 가장 낮은|금액이 가장 낮은)/), many = pick(/^계약이 가장 많은/);
-            if (nonh) { L2.push(`임대수익이 목적이라면 후보마다 임대료·공실을 따로 확인하고, 매입가 대비 수익을 비교해 보세요${cheap ? ` — 매입가가 가장 낮은 곳: ${cheap}` : ''}.`); L2.push('시세차익·개발이 목적이라면 용도지역·도로 조건과 주변 개발 계획을 먼저 보세요.'); }
-            else { L2.push(`실거주라면 ${wide ? `넓은 곳(${wide})이나 ` : ''}통근·학교 거리를 먼저 보세요.`); L2.push(`예산을 아끼려면 ${cheap ? `가장 낮은 곳(${cheap})부터` : '금액이 낮은 후보부터'} 보고${many ? `, 계약이 많은 곳(${many})은 시세 확인이 쉬워요` : ''}.`); }
-            paras.push('**목적별로 보면**\n' + L2.map(x => '- ' + x).join('\n')); }
+          if (np < 2) {
+            const kd0 = String((lr.args || {}).kind || ''), nonh = /^(shop|building|land|factory|comm|rent|jeonse)$/.test(kd0) && !(lr.tool === 'budget_search' && /^(rent|jeonse)$/.test(kd0)), L2 = [];
+            const qm = /(갭|자기\s*자금|실투자|현금\s*(이|을)?\s*(얼마|적게|덜))/.test(Q0) ? 'gap' : /보증금/.test(Q0) ? 'dep' : /월세/.test(Q0) ? 'rent' : /(임대료|공실|상권|권리금)/.test(Q0) ? 'comm' : 'price';
+            let cand = '';
+            if (qm === 'gap') { const g0 = v.gap_rank && (v.gap_rank.min || (Array.isArray(v.gap_rank.top) ? v.gap_rank.top[0] : null)); if (g0 && (g0.apt || g0.name)) cand = `자기자금(매매 − 신규 전세)이 가장 적은 곳: ${SAFE(g0.apt || g0.name)}${Number.isFinite(+g0.gap) ? ` ${won0(+g0.gap)}` : ''}`; }
+            else if (qm === 'dep') cand = pick(/^보증금이 가장 낮은/) ? `보증금이 가장 낮은 곳(${pick(/^보증금이 가장 낮은/)})` : '';
+            else if (qm === 'rent') cand = pick(/^월세가 가장 낮은/) ? `월세가 가장 낮은 곳(${pick(/^월세가 가장 낮은/)})` : '';
+            else if (qm === 'price' && !nonh) { const c1 = pick(/^금액이 가장 낮은/) || (!ex.some(l => /^월세가 가장 낮은/.test(l)) ? pick(/^보증금이 가장 낮은/) : ''); cand = c1 ? `금액이 가장 낮은 곳(${c1})` : ''; }
+            if (nonh) {
+              if (!has.inv) L2.push(`임대수익이 목적이라면 후보마다 실제 임대료·공실을 따로 확인하고 매입가(또는 보증금) 대비 수익을 비교해 보세요.`);
+              if (!has.save && !has.live) L2.push('시세차익·개발이 목적이라면 용도지역·도로 조건과 주변 개발 계획을 먼저 보세요.'); }
+            else {
+              if (!has.live) { const wide = pick(/^가장 넓은/); L2.push(`실거주라면 ${wide ? `넓은 곳(${wide})이나 ` : ''}통근·학교 거리를 먼저 보세요.`); }
+              if (!has.save && !has.inv) { const many = pick(/^계약이 가장 많은/);
+                L2.push(qm === 'gap' ? `자기자금을 줄이려면 ${cand ? cand + '부터 보고' : '후보마다 같은 평형 신규 전세 대표값을 확인해 매매가와의 차이(자기자금)를 비교하고'}, 전세가율이 너무 높은 곳은 보증금 반환 위험을 함께 보세요.`
+                  : `${qm === 'dep' ? '보증금을 아끼려면' : qm === 'rent' ? '월세 부담을 줄이려면' : '예산을 아끼려면'} ${cand ? cand + '부터 보고' : '조건 안에서 금액을 직접 비교해 보고'}${many ? `, 계약이 많은 곳(${many})은 시세 확인이 쉬워요` : ''}.`); } }
+            if (L2.length) { const hi = paras.findIndex(p => /목적별|상황별/.test(p)); if (hi >= 0) paras[hi] = paras[hi].replace(/\s+$/, '') + '\n' + L2.map(x => '- ' + x).join('\n'); else paras.push('**목적별로 보면**\n' + L2.map(x => '- ' + x).join('\n')); } }
           body = paras.join('\n\n'); } }
       /* 깡통전세 위험 신호(메인 12/26 · #612 독립 검증 18:36Z — 위험 낱말이 있는지로 판단하면 '깡통전세가 아니므로 안심하셔도 됩니다'도 통과): 도구 risk 가 있으면
          ① 위험을 부정·안심시키는 문장과 '돈이 남는다·자기자금이 안 든다' 같은 투자 매력 문장은 빼고 ② 도구 경고 문장을 늘 맨 앞에(같은 문장이 이미 있으면 한 번만) */
