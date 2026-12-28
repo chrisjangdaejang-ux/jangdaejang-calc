@@ -216,17 +216,24 @@ function sumOwners(tail) {
     let x = t.slice(h.index + h[0].length, end != null && end > h.index ? end : undefined);
     x = x.replace(/등\s*기\s*사\s*항\s*전\s*부\s*증\s*명\s*서\s*원\s*본\s*발\s*급\s*일\s*시\s*:?\s*[\d/.\-\s:]+/g, ' ')
       .replace(/순\s*위\s*번\s*호|등\s*기\s*목\s*적|접\s*수\s*정\s*보|주\s*요\s*등\s*기\s*사\s*항|대\s*상\s*소\s*유\s*자|[|ㅣ｜]/g, ' ').replace(/(?:^|\s)3\s*\.\s*$/, ' ');
-    if (/기\s*록\s*사\s*항\s*없\s*음/.test(x) && !/금\s*[\d,]{5,}\s*원/.test(x)) return { st: 'none', items: [] };
+    /* 남은 글자 보기: 앱 화면 버튼 글자('PDF 다운로드' 등)·열람일시·쪽 번호·[참고사항] 이후·한 글자짜리 부스러기(『매)는 빼고, 숫자나 두 글자 이상 낱말이 남으면 '글자가 있음'.
+       소유권·지분 이전 줄(본문 대조에서도 빼는 줄 — 집주인은 1. 소유지분현황으로 맞춰 봐요)은 날짜까지 바르게 읽혔으면 남은 글자로 치지 않아요 */
+    const hasText = v => v.replace(/\[?\s*참\s*고\s*사\s*항\s*\]?[^]*$/, ' ')
+      .replace(/(?:열\s*람|발\s*급)\s*일\s*시\s*:?\s*[\d년월일시분초/.:\s-]*|열\s*람\s*용|(?:^|\s)\d{1,2}\s*\/\s*\d{1,2}(?=\s|$)/g, ' ')
+      .replace(/(?:^|\s)\d{1,3}(?:-\d{1,3})?\s*(?:\d+(?:-\d+)?번)?[가-힣]{0,12}?(?:소유권|지분)[가-힣]{0,10}\s+\d{4}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일(?:\s*제\s*[\d,]+\s*호)?/g, ' ')
+      .replace(/-+\s*이\s*하\s*여\s*백\s*-+|이\s*하\s*여\s*백|\(\s*참\s*고\s*용\s*\)|PDF|다\s*운\s*로\s*드|공\s*유\s*하\s*기|인\s*쇄\s*하\s*기|[\[\]【】『』「」()\-–—:.,·*“”"'~_=+<>]/g, ' ')
+      .split(/\s+/).some(w => /\d/.test(w) || /[가-힣A-Za-z]{2,}/.test(w));
+    const NONE = /기\s*록\s*사\s*항\s*없\s*음/;
+    /* '기록사항 없음'이 적혀 있으면 none — 다만 그 밖에 읽지 못한 글자가 같이 있으면 판독 불능(unk) */
+    if (NONE.test(x) && !/금\s*[\d,]{5,}\s*원/.test(x)) return { st: hasText(x.replace(new RegExp(NONE.source, 'g'), ' ')) ? 'unk' : 'none', items: [] };
     const KW = '근저당권|저당권|전세권|임차권|지상권|지역권|질권|가압류|압류|가처분|경매개시결정|경매|가등기|예고등기|환매|신탁';
     const IT = new RegExp('(?:^|\\s)(\\d{1,3}(?:-\\d{1,3})?)\\s*((?:\\d+(?:-\\d+)?번)?[가-힣()]{0,12}?(?:' + KW + ')[가-힣]{0,8})', 'g');
     const its = []; let m;
     while ((m = IT.exec(x))) its.push({ i: m.index, no: m[1], purpose: m[2] });
-    its.forEach((z, k) => { const b = x.slice(z.i, k + 1 < its.length ? its[k + 1].i : undefined), a = /금\s*([\d,]{5,})\s*원/.exec(b); z.amount = a ? jgWon(a[1]) : 0; delete z.i; });
+    its.forEach((z, k) => { const b = x.slice(z.i, k + 1 < its.length ? its[k + 1].i : undefined), a = /금\s*([\d,]{5,})\s*원/.exec(b); z.amount = a ? jgWon(a[1]) : 0; z.amtBad = !a && /최\s*고\s*액|전\s*세\s*금|보\s*증\s*금|청\s*구\s*금\s*액|금\s*[\dOoIl,]{3,}/.test(b); delete z.i; });
     if (its.length) return { st: 'items', items: its };
     /* '기록사항 없음'이 적혀 있지 않은데 줄도 못 나눔: 글자가 남아 있으면 판독 불능(unk), 아무것도 없으면 빈칸(blank) — 둘 다 '항목 없음'의 근거로 쓰지 않아요(12/28 ChatGPT QA HOLD ①) */
-    /* 앱 화면 버튼 글자('PDF 다운로드' 등)·한 글자짜리 부스러기(『매)는 빼고 봐요 — 숫자나 두 글자 이상 낱말이 남으면 판독 불능 */
-    const rest = x.replace(/-+\s*이\s*하\s*여\s*백\s*-+|이\s*하\s*여\s*백|\(\s*참\s*고\s*용\s*\)|PDF|다\s*운\s*로\s*드|공\s*유\s*하\s*기|인\s*쇄\s*하\s*기|[\[\]【】『』「」()\-–—:.,·*“”"'~_=+<>]/g, ' ');
-    return { st: rest.split(/\s+/).some(w => /\d/.test(w) || /[가-힣A-Za-z]{2,}/.test(w)) ? 'unk' : 'blank', items: [] };
+    return { st: hasText(x) ? 'unk' : 'blank', items: [] };
   };
   return { rows: rows, gapEtc: part(h2, h3 ? h3.index : null), eul: part(h3, null) };
 }
@@ -428,9 +435,8 @@ function regSum(reg) {
   const bodyE = liveE.filter(isMain), bodyG = liveG.filter(x => isMain(x) && !FULL.test(x.purpose) && !/(지분|등기명의인표시|경정|변경)/.test(x.purpose));
   const same = (y, z) => y.no === z.no || (z.no.indexOf('-') < 0 && y.no.split('-')[0] === z.no);
   /* 요약 칸 상태: items(줄을 읽음) · none('기록사항 없음' 명시) · blank(빈칸 — 미수신일 수 있어 '없음'의 근거로 안 씀) · unk(글자는 있는데 못 읽음 → 판독 불가).
-     요약 줄 ↔ 본문 줄은 순번 + 권리 종류 + 금액(근저당·전세권·임차권은 양쪽 모두 읽혀야 함)이 모두 맞아야 일치 — 하나라도 다르거나 못 읽으면 보류(12/28 ChatGPT QA HOLD ②).
+     요약 줄 ↔ 본문 줄은 순번 + 권리 종류 + 금액(요약에 금액이 적혀 있으면 양쪽 모두 읽혀야 함)이 모두 맞아야 일치 — 하나라도 다르거나 못 읽으면 보류(12/28 ChatGPT QA HOLD ②).
      말소 여부: 요약은 살아 있는 권리만 적으므로, 본문에서 말소된 줄은 살아 있는 줄(B)에 없어 '본문에서 찾지 못함'으로 걸려요 */
-  const needAmt = p => { const t = jgTypeOf(p); return t === 'mortgage' || t === 'lease'; };
   [['eul', SR && SR.eul, bodyE, '을구'], ['gap', SR && SR.gapEtc, bodyG, '갑구']].forEach(([k, P, B, nm]) => {
     if (!P || !P.st) return;
     if (P.st === 'unk') { extra.push({ k: k + 'Rows', t: `맨 뒤 요약의 ${nm} 칸(글자는 보이는데 읽지 못했어요)` }); return; }
@@ -439,8 +445,9 @@ function regSum(reg) {
       if (!ys.length) { extra.push({ k: k + 'Rows', t: `${nm} ${z.no}번 줄(맨 뒤 요약에는 있는데 본문에서 찾지 못했어요 — 빠진 쪽이 있을 수 있어요)` }); return; }
       const y = ys[0];
       if (ys.length > 1 || jgTypeOf(y.purpose) !== jgTypeOf(z.purpose)) { extra.push({ k: k + 'Rows', t: `${nm} ${z.no}번 줄 권리 종류(본문과 맨 뒤 요약이 달라요)` }); return; }
-      if (needAmt(z.purpose) && (!z.amount || !y.amount || y.amtBad)) extra.push({ k: 'amt', t: `${nm} ${z.no}번 금액(본문과 맨 뒤 요약을 맞춰 볼 수 없어요)` });
-      else if ((z.amount || y.amount) && jgWon(y.amount) !== z.amount) extra.push({ k: 'amt', t: `${nm} ${z.no}번 금액(본문과 맨 뒤 요약이 달라요)` });
+      /* 금액: 요약에 금액 글자(채권최고액 등)가 있는데 못 읽었거나, 요약 금액이 있는데 본문 금액을 못 읽으면 대조 불능 → 보류. 요약 양식에 금액 칸이 아예 없으면 금액은 본문 판독(금액 확인)으로만 봐요 */
+      if (z.amtBad || (z.amount && (!y.amount || y.amtBad))) extra.push({ k: 'amt', t: `${nm} ${z.no}번 금액(본문과 맨 뒤 요약을 맞춰 볼 수 없어요)` });
+      else if (z.amount && jgWon(y.amount) !== z.amount) extra.push({ k: 'amt', t: `${nm} ${z.no}번 금액(본문과 맨 뒤 요약이 달라요)` });
     });
     B.forEach(y => { if (!P.items.some(z => same(y, z))) extra.push({ k: k + 'Rows', t: `${nm} ${y.no}번 줄(본문에는 있는데 맨 뒤 요약에 없어요)` }); });
   });

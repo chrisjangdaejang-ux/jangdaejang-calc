@@ -169,6 +169,15 @@ const P4miss = P4.replace('3/4\n', '').replace(/^3 근저당권설정 2026년1�
   const x = run(t);
   ok('⑫-2b 요약 근저당 금액을 못 읽으면(대조 불능) 판독 불가', x.sum.unsure && x.sum.q.miss.some(z => z.k === 'amt' && /을구 3번/.test(z.t)), x.sum.q.miss);
 }
+{ const x = run(P4.replace('3 근저당권설정 채권최고액 금300,000,000원', '3 근저당권설정 2026년1월1일 제4호'));   // ②-c 요약 양식에 금액 칸이 아예 없음(인터넷등기소 요약 일부 모양)
+  ok('⑫-2c 요약에 금액 글자가 아예 없으면 금액 불능으로 치지 않음(종류·순번 일치) · 3억 그대로', x.sum.q.ok && x.sum.senior === 30000, [x.sum.q.miss, x.sum.senior]);
+}
+{ const x = run(P4.replace('3. (근)저당권 및 전세권 등 (을구)', '3 2번가상지분전부이전 2022년6월6일 제6060호\n3. (근)저당권 및 전세권 등 (을구)'));   // ②-d 요약 갑구 칸의 지분 이전 줄
+  ok('⑫-2d 요약 갑구 칸의 바르게 읽힌 지분 이전 줄은 판독 불능이 아님', x.reg.sumOwn.gapEtc.st !== 'unk', x.reg.sumOwn.gapEtc);
+}
+{ const x = run(P4.replace('3. (근)저당권 및 전세권 등 (을구)', '끈저닫 섣정 2O22넌\n3. (근)저당권 및 전세권 등 (을구)'));   // ②-e 요약 갑구 칸 깨짐
+  ok('⑫-2e 요약 갑구 칸에 깨진 글자 → 판독 불능 · 판독 불가', x.reg.sumOwn.gapEtc.st === 'unk' && x.sum.unsure, [x.reg.sumOwn.gapEtc, x.sum.q.miss]);
+}
 { const x = run(P4.replace('가상인 (소유자)', '가*민 (소유자)'));   // ③-a 보이는 끝 글자 충돌
   ok('⑫-3a 갑구 가상인 ↔ 요약 가*민: 끝 글자 다름 → 이름 불일치 · 판독 불가 · 확인 필요', x.sum.nameCheck === 'diff' && x.sum.ownerCheck === 'diff' && x.sum.unsure && x.it('own').lv === 'n' && x.rep.lv !== 'g', [x.sum.nameCheck, x.sum.owner, x.sum.q.miss]);
 }
