@@ -968,6 +968,11 @@
           body = String(body).split('\n').map(line => { if (/^\s*\|/.test(line)) return line; const ps = line.replace(/(^|[^\d])([.!?。])[ \t]+/g, '$1$2\u0001').split('\u0001'), kp = ps.filter(p => !(NEG.test(p) || ALLURE.test(p))); return kp.length === ps.length ? line : kp.join(' '); }).join('\n').replace(/\n{3,}/g, '\n\n').trim();   // 줄·표는 그대로, 문장만
           if (String(body).indexOf(rk.say) < 0) body = `**${rk.say}**\n\n` + body; } }
       /* 기준일(평가 2회차 12/26 — 답에 '기준 2026-12-26'(오늘)만 적고 자료 마지막 계약일 12.21 을 적지 않던 것): 자료 기준일(계약·실거래·자료 날짜)이 있으면 오늘 날짜뿐인 기준은 뺌 */
+      /* 답 글의 '기준일은 (오늘)'(10회차 r2-3 — 자료 마지막 계약일 2026.12.23 대신 오늘 2026.12.28을 기준일로): 이번 결과에 계약일 기준(가장 최근 계약 YYYY.MM.DD)이 있으면 그 날짜로 */
+      { const td = String(E.today || ''), m0 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(td);
+        if (m0) { const lastC = (() => { let best = ''; for (const x of rs) { if (!x || !x.ok) continue; const S0 = JSON.stringify([x.asOf, x.value && x.value.head, x.value && x.value.at, x.value && x.value.last]); for (const mm of S0.matchAll(/(?:가장\s*최근\s*계약|계약(?:분)?\s*까지|~)\s*(\d{4})[.\-](\d{2})[.\-](\d{2})/g)) { const v = mm[1] + mm[2] + mm[3]; if (v > best && v <= m0[1] + m0[2] + m0[3]) best = v; } } return best; })();
+          if (lastC && lastC !== m0[1] + m0[2] + m0[3]) { const ko = `${lastC.slice(0, 4)}년 ${+lastC.slice(4, 6)}월 ${+lastC.slice(6, 8)}일`, todayRe = new RegExp(`기준일(은|:)?\\s*(${m0[1]}\\s*년\\s*${+m0[2]}\\s*월\\s*${+m0[3]}\\s*일|${m0[1]}[.\\-]${m0[2]}[.\\-]${m0[3]})(이며|이고|이에요|예요)?`, 'g');
+            body = String(body).replace(todayRe, (mm, p1, p2, p3) => `기준일${p1 || ''} ${ko}(자료에 들어온 가장 최근 계약일)${p3 || ''}`); } } }
       const asOf0 = uniq([].concat(...rs.filter(x => x.ok).map(x => [].concat(x.asOf || [])))).map(String), today0 = String(E.today || ''), isToday = x => { const y = x.replace(/[^\d]/g, ''); return !!today0 && (y === today0.replace(/-/g, '') || /^(기준\s*)?\d{4}-\d{2}-\d{2}(\s*기준)?$/.test(x.trim()) && x.indexOf(today0) >= 0); };
       const asOf = (asOf0.some(x => /(계약|실거래|자료\s|공시|발표|분기)/.test(x)) ? asOf0.filter(x => !isToday(x)) : asOf0).slice(0, 4);
       /* 묻지 않은 주제의 근거는 붙이지 않음(ChatGPT HOLD #333 — '오피스텔 월세 5% 수익'에 임대료 5% 증액 상한 법 조문이 근거로 붙던 것) */
