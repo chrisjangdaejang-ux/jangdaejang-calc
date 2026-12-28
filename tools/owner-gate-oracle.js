@@ -263,7 +263,14 @@ function dataIssues(S) {
   return out;
 }
 /** 이 기기 기록 열쇠(화면 djId 와 같은 규칙) */
-const idOf = d => [d.code, d.dong || '', d.apt, d.band || ''].concat(lotN(d.jibun) ? [lotN(d.jibun)] : []).join('|');
+const idOf = d => [d.code, d.dong || '', aptQ(d.apt), bandKey(d.band)].concat(lotN(d.jibun) ? [lotN(d.jibun)] : []).join('|');
 /** 이름 구분: 동까지 같고 지번만 다르면 'lot', 다른 동·구면 true */
 const twinOf = (d, l) => l.some(x => x !== d && aptQ(x.apt) === aptQ(d.apt) && x.code === d.code && (x.dong || '') === (d.dong || '') && lotN(d.jibun) && lotN(x.jibun) !== lotN(d.jibun)) ? 'lot' : l.some(x => x !== d && aptQ(x.apt) === aptQ(d.apt) && (x.code !== d.code || (x.dong || '') !== (d.dong || '')));
-module.exports = { idOf, twinOf, checkAux, auxTexts, bandKey, hrefOf, expectHref, checkLinks, liRead, bandPy, groupLines, fmtWon, fmtPct, parseWon, listOf, gather, expectLine, parseLine, compareLine, dataIssues, inWeek, md8 };
+/** 기기 기록에서 그 단지 칸 모으기: 평형·이름 글자만 다른 옛 칸도 같은 단지면 합침(화면 djHist 와 따로 만든 규칙) */
+function histOf(hist, d) {
+  const id = idOf(d), full = !!(d.dong && lotN(d.jibun)), L = Object.keys(hist || {}).filter(k => { const [code, dong, apt, band, lot] = k.split('|'); return hist[k] && Array.isArray(hist[k].tr) && Array.isArray(hist[k].rt) && idOf({ code, dong, apt, band, jibun: lot || '' }) === id; }).map(k => hist[k]).filter(h => full || (h.j && h.j.length) || !(h.tr.length + h.rt.length));
+  if (!L.length) return undefined;
+  const u = c => { const m = {}; [].concat(...L.map(h => h[c])).forEach(r => { const k = r.slice(1, 5).join('|'); if (!m[k]) m[k] = r; }); return Object.values(m); }, j = [].concat(...L.map(h => h.j || []));
+  return { tr: u('tr'), rt: u('rt'), ...(j.length ? { j } : {}) };
+}
+module.exports = { histOf, idOf, twinOf, checkAux, auxTexts, bandKey, hrefOf, expectHref, checkLinks, liRead, bandPy, groupLines, fmtWon, fmtPct, parseWon, listOf, gather, expectLine, parseLine, compareLine, dataIssues, inWeek, md8 };

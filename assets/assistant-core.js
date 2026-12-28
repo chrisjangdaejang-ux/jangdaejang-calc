@@ -385,13 +385,28 @@
   };
   /* 지번까지 봐야 같은 단지(12/28 독립 QA #908: 같은 동·이름·평형인데 지번이 다른 두 단지의 거래가 섞이던 것 — 실제로도 응암동 명남더블레스처럼 약 0.2%) */
   const lotOf = j => String(j == null ? '' : j).trim().split('-').map(x => x.replace(/^0+(?=\d)/, '')).join('-').replace(/-0*$/, '');
-  const djId = d => [d.code, d.dong || '', d.apt, d.band || ''].concat(lotOf(d.jibun) ? [lotOf(d.jibun)] : []).join('|');
+  /** 평형의 자료 열쇠: '84'·'84㎡'·'84㎡(25평)대' → '84㎡대', '45㎡ 미만' → '40㎡ 이하'(가장 작은 칸의 두 이름). 기록·알림·링크·거래 비교가 모두 이 열쇠 */
+  const djBandKey = b => { const s = String(b == null ? '' : b).trim(), m = /^(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2)?\s*(?:\(\s*\d+\s*평\s*\))?\s*대?$/.exec(s); return m ? m[1] + '㎡대' : bandKey(s); };
+  /** 기기에 남은 7일 기록을 지금 열쇠로 옮겨 담음(평형·이름 글자만 다른 옛 칸은 한 칸으로 — 같은 거래는 한 번, 자리는 마지막으로 본 날) */
+  function djHist(hist) {
+    const H = {}, same = r => r.slice(1, 5).join('|');
+    Object.keys(hist || {}).forEach(k => { const x = hist[k]; if (!x || !Array.isArray(x.tr) || !Array.isArray(x.rt)) return;
+      const p = String(k).split('|'), id = p.length < 4 ? k : [p[0], p[1], aptQ(p[2]), djBandKey(p[3])].concat(p.slice(4)).join('|'), old = !(Array.isArray(x.j) && x.j.length) && !(p[1] && p[4]);   // 자리 기록이 없는 덜 적힌 칸
+      const y = { tr: x.tr.slice(), rt: x.rt.slice() }; if (Array.isArray(x.j)) y.j = x.j.slice();
+      const h = H[id]; if (!h) { H[id] = y; H[id]._old = old; return; }
+      if (old && !h._old) return; if (h._old && !old) { y._old = false; H[id] = y; return; }
+      ['tr', 'rt'].forEach(c => y[c].forEach(r => { if (!Array.isArray(r) || h[c].some(z => same(z) === same(r))) return; h[c].push(r); }));
+      if (y.j) { const m = new Map((h.j || []).map(r => [r[1], r[0]])); y.j.forEach(r => { if (!(m.get(r[1]) > r[0])) m.set(r[1], r[0]); }); h.j = Array.from(m, z => [z[1], z[0]]); } });
+    Object.keys(H).forEach(k => { delete H[k]._old; }); return H;
+  }
+  const djId = d => [d.code, d.dong || '', aptQ(d.apt), djBandKey(d.band)].concat(lotOf(d.jibun) ? [lotOf(d.jibun)] : []).join('|');
   /** 평형대 글자에 평 같이: '114㎡대' → '114㎡(34평)대'(대표 12/28 '모든 면적 평 병기'). 이미 평이 있거나 모양이 다르면 그대로 */
   const bandPy = b => { const m = /^(\d+(?:\.\d+)?)\s*(?:(?:㎡|m²|m2)\s*대?)?$/.exec(String(b || '').trim()); return m ? `${m[1]}㎡(${Math.round(+m[1] / 3.305785)}평)대` : String(b || ''); };
   const djRef = d => ({ code: String(d.code || ''), dong: String(d.dong || ''), apt: String(d.apt || ''), band: String(d.band || ''), jibun: String(d.jibun || '') });
   /** 단지 상세 화면 주소(assets/assistant-tools.js danjiHref 와 같은 규칙 — 그 파일이 없을 때도 같은 모양) */
   const djHref = (d, band) => {
     const AT = root.JDJ_ATOOLS || (typeof require === 'function' ? (() => { try { return require('./assistant-tools.js'); } catch (e) { return null; } })() : null);
+    band = band ? djBandKey(band) : band;   // 단지 정보 화면은 자료 열쇠와 꼭 같아야 그 평형을 엶
     if (AT && AT.danjiHref) return AT.danjiHref(d, band);
     if (!d || !/^\d{5}$/.test(String(d.code || '')) || !d.apt) return '';
     return 'mine/?d=' + encodeURIComponent([String(d.code), d.dong || '', d.jibun || '', d.apt].join('|')) + (band ? '&b=' + encodeURIComponent(band) : '') + '&from=asst';
@@ -417,8 +432,7 @@
     return pct > RR_CAP + 0.05 ? `${RR_CAP}% 넘게 올라 계약갱신요구권을 쓰지 않은 재계약으로 보여요` : `갱신요구권 상한(${RR_CAP}%) 안`;
   }
   /** 평형 비교 열쇠: 예전 저장 글자('84'·'84㎡'·'84㎡(25평)대')와 '84㎡대'는 같은 평형 */
-  const bandEqKey = b => { const s = String(b == null ? '' : b).trim(), m = /^(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2)?\s*(?:\(\s*\d+\s*평\s*\))?\s*대?$/.exec(s); return m ? m[1] : bandKey(s); };
-  const bandEq = (a, b) => bandEqKey(a) === bandEqKey(b);
+  const bandEq = (a, b) => djBandKey(a) === djBandKey(b);
   const sameDj = (t, d) => t && aptEq(t.a, d.apt) && (!d.band || bandEq(t.b, d.band)) && (!d.dong || t.d === d.dong) && (!lotOf(d.jibun) || lotOf(t.j) === lotOf(d.jibun));   // 저장된 동·지번이 있으면 거래에도 있고 같아야(동·지번 없는 거래는 어느 단지에도 넣지 않음)
   /** 거래의 자리 = '동|지번'. 저장된 동·지번이 둘 다 있으면 자리가 하나로 정해짐 */
   const placeOf = t => (t.d || '') + '|' + lotOf(t.j), djFull = d => !!d.dong && !!lotOf(d.jibun);
@@ -817,7 +831,7 @@
      → { card | null, hist } — 단지마다 이번 주(지난 7일 공개분) 매매·전월세 건수와 최근 값·변동, 없으면 '이번 주 새 거래 없음'. 숫자는 공개 실거래 그대로 */
   function myWeek(list, briefs, hist, today) {
     today = today || todayKST(); const H = {}, keep = d => isDate(d) && dday(d, today) <= 0 && dday(d, today) >= -6;
-    Object.keys(hist || {}).forEach(k => { const x = hist[k]; if (x && Array.isArray(x.tr) && Array.isArray(x.rt)) { H[k] = { tr: x.tr.filter(r => keep(r[0])), rt: x.rt.filter(r => keep(r[0])) }; const j = (Array.isArray(x.j) ? x.j : []).filter(r => keep(r[0])); if (j.length) H[k].j = j; } });
+    hist = djHist(hist); Object.keys(hist).forEach(k => { const x = hist[k]; if (x && Array.isArray(x.tr) && Array.isArray(x.rt)) { H[k] = { tr: x.tr.filter(r => keep(r[0])), rt: x.rt.filter(r => keep(r[0])) }; const j = (Array.isArray(x.j) ? x.j : []).filter(r => keep(r[0])); if (j.length) H[k].j = j; } });
     const ds = (list || []).filter(d => d && d.code && d.apt).slice(0, 5);
     if (!ds.length) return { card: null, hist: H };
     /* 12/22 대표 화면 '내 단지 이번 주 32억 8,000만 원': 여러 단지 카드의 큰 숫자 자리에 한 단지(헬리오시티) 거래값이 올라가 내 단지 전체 값처럼 보였음 →
@@ -861,7 +875,7 @@
      숫자는 기기에 받은 공개 실거래 그대로만(상식 범위 밖이면 버림). 투자 권유·수익 장담 없이 '확인해 볼까요?' 제안만. 최대 3개, 단지마다 하나, 날마다 순서가 바뀜.
      관심 정보가 하나도 없으면 관심 단지 등록 권유 1개. → [{ t: 단추 글, q: 보낼 질문 | '', pan: 열 칸 | '', k: 종류 }] */
   function morningAsks(ctx) {
-    ctx = ctx || {}; const today = ctx.today || todayKST(), H = ctx.hist || {}, out = [];
+    ctx = ctx || {}; const today = ctx.today || todayKST(), H = djHist(ctx.hist), out = [];
     const ds = (ctx.list || []).filter(d => d && d.code && d.apt).slice(0, 5);
     const plans = cleanPlans(ctx.plans).filter(x => { const n = dday(x.d, today); return n >= 0 && n <= 30; });
     const seed = s => { let h = 5381; s = String(s); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h; };
@@ -919,7 +933,7 @@
     const today = ctx.today || todayKST(), out = [], briefs = ctx.briefs || {}, mem = ctx.mem || {}, prefs = cleanPrefs(ctx.prefs);
     /* 단지 알림도 '내 단지 이번 주'와 같은 증거로: 저장 목록 전체·매매와 전월세 함께·지난 7일에 본 자리(seen = 기기 안 기록). 어느 단지인지 모르면 알림을 만들지 않음(12/28 독립 QA #908) */
     const djAll = [].concat(ctx.homes || [], ctx.watch || [], mem.danji || [], ...(mem.cmps || []).map(c => c.ds || []));
-    const seenOf = d => { const h = (ctx.seen || {})[djId(d)]; return (h && Array.isArray(h.j) ? h.j : []).filter(r => isDate(r[0]) && dday(r[0], today) <= 0 && dday(r[0], today) >= -6); };
+    const seenH = djHist(ctx.seen), seenOf = d => { const h = seenH[djId(d)]; return (h && Array.isArray(h.j) ? h.j : []).filter(r => isDate(r[0]) && dday(r[0], today) <= 0 && dday(r[0], today) >= -6); };
     const rowsOf = (S, k, d) => d.amb || djAmb(d, djAll) ? [] : djRows(S, k, d, seenOf(d));
     const nameOf = g => { const a = prefs.areas.find(x => x.g === g); const S = briefs[g]; return (a && a.n) || (S && S.name) || ''; };
     /* ② 내 일정 */

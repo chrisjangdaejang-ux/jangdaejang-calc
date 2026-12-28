@@ -178,7 +178,7 @@ function expectedFor(u, briefs, today) {
     const S = (u.fetchFail || []).indexOf(d.code) >= 0 ? null : briefs[d.code] || null;
     const id = O.idOf(d);
     const twin = O.twinOf(d, lst);
-    return Object.assign(O.expectLine(d, S, hist[id], today, twin), { d });
+    return Object.assign(O.expectLine(d, S, O.histOf(hist, d), today, twin), { d });
   });
   const g = O.groupLines(all); g.all = all; return g;   // g = 화면 줄 차례(거래 없는 단지는 묶음 한 줄) · g.all = 단지마다(이름·기록 확인용)
 }
