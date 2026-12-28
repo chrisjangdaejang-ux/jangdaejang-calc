@@ -73,8 +73,9 @@ async function go(q, info, rounds, res, final) { const seen = [], bodies = []; l
     const o = x.outs.find(z => z.value && z.value.extremes), L = o ? o.value.extremes.list : [];
     t(L.some(l => /^가장 넓은 곳: 표 4번째 용봉동 ○ 공동주택 전용 63\.6㎡ — 계약 1건이라 참고용$/.test(l)) && L.some(l => /^월세가 가장 낮은 곳: 표 3번째 대연빌딩 월 35만 원$/.test(l)) && L.some(l => /^계약이 가장 많은 곳: 표 2번째 \(○\) 16건$/.test(l)), "목록 '가장 ○○' = 표 전체 기준(가장 넓은 63.6㎡·월세 최저 35만·계약 최다 16건)", L); }
   /* 바로가기: 보증보험·깡통 이어 묻기는 전월세 주제 + 전세 안전 점검(x06 2턴) */
-  { const AV = require('../assets/asst-view.js'), sc = AV.shortcuts([{ tool: 'lease_calc', args: { calc: 'jeonse_safety', region: '미추홀구' }, r: { ok: true } }], '보증보험 들 수 있어?', { G, sggList, sidoList: IX.sido });
-    t(sc.some(l => l.href === 'jeonse/safety/') && sc.some(l => /^jeonse\/\?/.test(l.href)), "'보증보험 들 수 있어?' → 전세 안전 점검·전월세 시세 바로가기", sc); }
+  { const AV = require('../assets/asst-view.js'), sc = AV.shortcuts([{ tool: 'lease_calc', args: { calc: 'jeonse_safety', region: '미추홀구' }, r: { ok: true } }], '보증보험 들 수 있어?', { G, sggList, sidoList: IX.sido, ctxAll: '미추홀구 주안동 빌라 매매 2억 전세 1억 9천이면 위험해?' }), sc0 = AV.shortcuts([{ tool: 'lease_calc', args: { calc: 'jeonse_safety', region: '미추홀구' }, r: { ok: true } }], '보증보험 들 수 있어?', { G, sggList, sidoList: IX.sido });
+    t(sc.some(l => l.href === 'jeonse/safety/') && sc.some(l => /^jeonse\/\?k=v/.test(l.href)), "'보증보험 들 수 있어?'(앞 말 빌라) → 전세 안전 점검·빌라 전월세 시세 바로가기", sc);
+    t(sc0.some(l => l.href === 'jeonse/safety/') && !sc0.some(l => /^jeonse\/\?/.test(l.href)), '종류를 모르면 전세 안전 점검만(아파트 전월세로 단정하지 않음 — #926)', sc0); }
   /* 8회차 l133 LOCAL: 가격 판단 질문에 AI 가 다른 도구(building_price)를 먼저 부르면 화면이 price_check 를 사용자 말(종류·지역·면적·금액)로 보장 */
   { const x = await go('순천시 빌라 전용 50㎡ 2억 5천에 나왔는데 적당한 가격이야?', {}, [[['nonres_rank', { region: '순천시', kind: 'villa' }]]], c => c.tool === 'price_check' ? { ok: true, value: { head: '이 매물 2억 5,000만 원은 순천시 같은 종류 최근 3개월 가운데값보다 높은 편이에요' } } : { ok: true, value: { head: '건물 시세' } });
     const pc = x.seen.find(s0 => s0[0] === 'price_check'), o = x.outs.find(z => z.value && z.value.price_ref);
