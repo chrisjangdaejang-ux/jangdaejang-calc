@@ -15032,7 +15032,7 @@ const DAILY_MID = /^daily-(\d{8})-v\d{1,3}$/;
     오늘 이미 잡힌 기기(보내는 중·접수·불명·만료)는 빼고, '확정 거절'만 있는 기기는 다른 실행에서 DYC_TRY 번까지 다시 고름(아직 한 번도 안 보낸 기기가 먼저) */
 function pushDailyTargetsPlan(rows, fixedId, ledger, mid, msha, o) {
   const fresh = [], again = [], seen = {}, held = {}, tries = {}, lim = o && o.limit || 200; let total = 0, withKey = 0, owner = 0;
-  (o && o.claims || []).forEach(c => { if (c.st !== 'rejected' || c.req.split('-')[0] === o.run) held[c.k] = 1; else tries[c.k] = (tries[c.k] || 0) + 1; });
+  (o && o.claims || []).forEach(c => { if (c.st === 'released') return; if (c.st !== 'rejected' || c.req.split('-')[0] === o.run) held[c.k] = 1; else tries[c.k] = (tries[c.k] || 0) + 1; });
   (Array.isArray(rows) ? rows : []).forEach(r => {
     const k = String(r[0] || ''); if (!k) return; total++;
     let ky = null; try { ky = JSON.parse(String(r[7] || '') || 'null'); } catch (e) { ky = null; }
@@ -15049,12 +15049,14 @@ function pushDailyTargetsPlan(rows, fixedId, ledger, mid, msha, o) {
 function pushDailyLedgerGet(P) { try { const j = JSON.parse(P.getProperty('PUSH_DAILY_LEDGER') || '[]'); return Array.isArray(j) ? j : []; } catch (e) { return []; } }
 /* ----- #341(12/28) 공용 원고 기기별 원장 — 시트 '공용발송기록', 보낼 때마다 한 줄씩 덧붙임 -----
    순서: pushDailyTargets(proto 2)가 잠금 안에서 기기를 골라 '보내는 중(claimed)' 줄을 먼저 저장한 뒤 주소를 줌 → Worker 가 보냄 → pushDailyLedger(proto 2)가 결과를 적음.
-   상태: claimed(보내는 중 — 결과가 끝내 안 오면 그대로 남아 다시 안 보냄) · accepted(접수) · rejected(확정 거절 — 이것만 다음 실행에서 다시) · unknown(응답 없음) · gone(만료).
+   상태: claimed(보내는 중 — 결과가 끝내 안 오면 그대로 남아 다시 안 보냄) · accepted(접수) · rejected(429·요청이 안 나감 — 다음 실행에서 다시) · released(마감·시간 한도로 시작도 안 함 — 다시 고름)
+     · failed(그 밖의 4xx 확정 실패 — 다시 안 보냄) · unknown(응답 없음·5xx·408 등 — 다시 안 보냄) · gone(만료).
    한 기기에는 하루에 공용 원고 한 번(같은 날 v2 로 고쳐 올리면 아직 못 받은 기기만 v2). 기기는 '알림신청'과 같은 기기 번호만 적고 주소·키는 적지 않음. 7일 뒤 지움.
-   PUSH_DAILY_LEDGER 에는 원고마다 합계 한 줄(p:2, rows = 기기별 줄 수). 기기별 줄이 합계보다 적으면(시트가 지워짐) 누구에게 갔는지 몰라 보내지 않음.
+   PUSH_DAILY_LEDGER 에는 원고마다 합계 한 줄(p:2, dg = 기기별 줄 전체의 해시 — 기기·선점번호·상태, 줄 순서는 상관없음). 시트 줄이 하나라도 사라지거나 겹치거나 바뀌면 해시가 달라 그날은 보내지 않음.
+   저장 순서: 합계에 [지금 해시, 바뀔 해시] → 시트 저장 → 합계에 [바뀐 해시]만. 중간에 끊겨도 둘 중 하나와 맞고, 끝까지 저장돼야 Worker 에 답함.
    예전 방식(proto 없음) 요청에는 명단을 주지 않고, 예전 방식 결과가 오늘 하나라도 있으면 그날은 더 보내지 않음 — 섞여 배포돼도 중복 대신 멈춤. */
 const SH_DYC = '공용발송기록', DYCH = ['원고', '기기번호', '선점번호', '상태', '시각'], DYC_TRY = 5, DYC_KEEP = 7;
-const DYC_ST = ['claimed', 'accepted', 'rejected', 'unknown', 'gone'], DYC_REQ = /^[a-z0-9]{8,40}-[a-z0-9]{8,40}$/;
+const DYC_ST = ['accepted', 'claimed', 'unknown', 'gone', 'failed', 'rejected', 'released'], DYC_REQ = /^[a-z0-9]{8,40}-[a-z0-9]{8,40}$/;
 function pushDailyMsgOk(b, day) { return !!b && DAILY_MID.test(String(b.mid || '')) && /^[a-f0-9]{64}$/.test(String(b.msha || '')) && b.day === day && String(b.mid).slice(6, 14) === day.replace(/-/g, ''); }
 /** 합계 원장 — 못 읽거나 줄 모양이 틀리면 null(빈 원장으로 보지 않음) */
 function pushDailyLedgerStrict(P) {
@@ -15071,26 +15073,42 @@ function pushDailyClaims(sh, day) {
   });
   return out;
 }
-/** 원고 하나의 합계 줄(기기마다 마지막 상태로 셈) */
-function pushDailySum(claims, b, day, now, prev, okNow) {
-  const ref = b.mid + ':' + b.msha, last = {}, c = { claimed: 0, accepted: 0, rejected: 0, unknown: 0, gone: 0 }; let rows = 0;
-  claims.forEach(x => { if (x.ref === ref) { rows++; last[x.k] = x.st; } });
-  Object.keys(last).forEach(k => { c[last[k]]++; });
-  return { at: okNow || !prev ? now : prev.at, day: day, mid: String(b.mid), msha: String(b.msha), status: c.accepted ? 'accepted' : c.claimed ? 'claimed' : c.unknown ? 'unknown' : 'failed', via: 'cf', p: 2,
-    n: Object.keys(last).length, okN: c.accepted, unk: c.unknown, pend: c.claimed, rej: c.rejected, gone: c.gone, rows: rows };
+/** 원고 하나의 기기별 줄 해시(줄 순서와 상관없음) */
+function pushDailyDg(claims, ref) {
+  const s = claims.filter(c => c.ref === ref).map(c => c.k + '|' + c.req + '|' + c.st).sort().join('\n');
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8).map(x => ('0' + (x & 255).toString(16)).slice(-2)).join('').slice(0, 32);
 }
-function pushDailySumSave(P, ledger, claims, b, day, now, okNow) {
+/** 원고 하나의 합계 줄(기기마다 DYC_ST 앞쪽 상태를 셈 — 줄 순서와 상관없음) */
+function pushDailySum(claims, b, day, now, prev, okNow) {
+  const ref = b.mid + ':' + b.msha, best = {}, c = DYC_ST.map(() => 0); let rows = 0;
+  claims.forEach(x => { if (x.ref === ref) { const r = DYC_ST.indexOf(x.st); rows++; best[x.k] = best[x.k] === undefined ? r : Math.min(best[x.k], r); } });
+  Object.keys(best).forEach(k => { c[best[k]]++; });
+  return { at: okNow || !prev ? now : prev.at, day: day, mid: String(b.mid), msha: String(b.msha), status: c[0] ? 'accepted' : c[1] ? 'claimed' : c[2] ? 'unknown' : 'failed', via: 'cf', p: 2,
+    n: Object.keys(best).length - c[6], okN: c[0], pend: c[1], unk: c[2], gone: c[3], bad: c[4], rej: c[5], held: c[6], rows: rows };
+}
+function pushDailySumSave(P, ledger, claims, b, day, now, okNow, dg) {
   const at = ledger.findIndex(x => x.p === 2 && x.mid === b.mid && x.msha === b.msha), e = pushDailySum(claims, b, day, now, at < 0 ? null : ledger[at], okNow);
-  if (at < 0) ledger.push(e); else ledger[at] = e;
-  P.setProperty('PUSH_DAILY_LEDGER', JSON.stringify(ledger.slice(-20)));   // 속성 한 칸 9KB 안
+  e.dg = dg; if (at < 0) ledger.push(e); else ledger[at] = e;
+  P.setProperty('PUSH_DAILY_LEDGER', JSON.stringify(ledger.slice(-12)));   // 속성 한 칸 9KB 안
   return e;
+}
+/** S.claims 가 바뀐 뒤 저장: 합계(두 해시) → write(시트) → 합계(새 해시만). 하나라도 실패하면 오류로 끝나 Worker 가 같은 번호로 다시 물음 */
+function pushDailyCommit(P, S, b, day, now, okNow, write) {
+  const ref = b.mid + ':' + b.msha, nx = pushDailyDg(S.claims, ref);
+  pushDailySumSave(P, S.ledger, S.claims, b, day, now, okNow, [S.dg[ref] || pushDailyDg([], ref), nx]);
+  write();
+  SpreadsheetApp.flush();   // 잠금을 풀기 전에 저장을 끝냄 — 다음 실행이 반드시 이 줄을 봄
+  return pushDailySumSave(P, S.ledger, S.claims, b, day, now, okNow, [nx]);
 }
 /** 오늘 기록을 읽고 믿을 수 있는지 확인 → {ledger, sh, claims} 또는 {err} */
 function pushDailyState(P, day) {
   const ledger = pushDailyLedgerStrict(P); if (!ledger) return { err: 'ledger_invalid' };
   const sh = book().getSheetByName(SH_DYC), claims = pushDailyClaims(sh, day);
-  if (ledger.some(x => x.p === 2 && x.day === day && !(claims.filter(c => c.ref === x.mid + ':' + x.msha).length >= x.rows))) return { err: 'claims_lost' };
-  return { ledger: ledger, sh: sh, claims: claims };
+  const dg = {}, known = {};
+  claims.forEach(c => { dg[c.ref] = ''; }); Object.keys(dg).forEach(r => { dg[r] = pushDailyDg(claims, r); });
+  const bad = ledger.some(x => { if (x.p !== 2 || x.day !== day) return false; const r = x.mid + ':' + x.msha; known[r] = 1; return !Array.isArray(x.dg) || x.dg.indexOf(dg[r] || pushDailyDg([], r)) < 0; });
+  if (bad || Object.keys(dg).some(r => !known[r])) return { err: 'claims_lost' };   // 줄이 사라짐·겹침·바뀜, 또는 합계가 사라짐
+  return { ledger: ledger, sh: sh, claims: claims, dg: dg };
 }
 /** Worker 가 보낼 기기를 잡음(잠금 안에서) {proto:2, mid, msha, day, request, limit} → {items, left(남은 기기), sent}. 같은 request 로 다시 물으면(응답 유실) 같은 기기를 다시 알려 줌 */
 function pushDailyTargets(b) {
@@ -15109,17 +15127,17 @@ function pushDailyTargets(b) {
     const has = {}; mine.forEach(c => { has[c.k] = 1; });
     const p = pushDailyTargetsPlan(rows.filter(r => has[String(r[0])]), fixed, [], '', '', { claims: [], limit: 200 });
     const rest = pushDailyTargetsPlan(rows, fixed, [], '', '', { claims: S.claims, run: req.split('-')[0], limit: 1 });
-    pushDailySumSave(P, S.ledger, S.claims, b, day, now, false);
+    pushDailyCommit(P, S, b, day, now, false, () => {});
     return Object.assign(base, { items: p.items, sent: false, total: rest.total, withKey: rest.withKey, owner: rest.owner, left: rest.items.length + rest.left });
   }
   const p = pushDailyTargetsPlan(rows, fixed, [], '', '', { claims: S.claims, run: req.split('-')[0], limit: lim });
   if (p.items.length) {
     const sh = S.sh || uSheet(SH_DYC, DYCH), at = sh.getLastRow() + 1, add = p.items.map(t => [ref, 'k' + t.id, req, 'claimed', now]), room = at + add.length - 1 - sh.getMaxRows();
-    if (room > 0) sh.insertRowsAfter(sh.getMaxRows(), room + 200);
-    sh.getRange(at, 1, add.length, DYCH.length).setValues(add);
-    SpreadsheetApp.flush();   // 잠금을 풀기 전에 저장을 끝냄 — 다음 실행이 반드시 이 줄을 봄
     add.forEach((r, i) => S.claims.push({ i: at + i, ref: ref, k: r[1], req: req, st: 'claimed', at: now }));
-    pushDailySumSave(P, S.ledger, S.claims, b, day, now, false);
+    pushDailyCommit(P, S, b, day, now, false, () => {
+      if (room > 0) sh.insertRowsAfter(sh.getMaxRows(), room + 200);
+      sh.getRange(at, 1, add.length, DYCH.length).setValues(add);
+    });
     if (!S.claims.some(c => c.req !== req)) pushDailyTrim(sh, now);   // 그날 첫 선점 때만 오래된 줄 정리
   }
   return Object.assign(base, p, { sent: !p.items.length && S.claims.length > 0 });
@@ -15139,26 +15157,26 @@ function pushDailyLedgerPlan(ledger, b, now) {
   if (ledger.some(x => x && x.p !== 2 && x.mid === b.mid && x.msha === b.msha && x.status === 'accepted')) return { err: 'message_already_sent' };
   return { entry: { at: now, day: day, mid: String(b.mid), msha: String(b.msha), status: okN > 0 ? 'accepted' : 'failed', via: 'cf', n: n, okN: okN } };
 }
-/** 결과 기록 {proto:2, mid, msha, day, request, res:[[기기, 'ok'|'rej'|'unk'|'gone']]} — 잡은 기기만, 한 번 정해진 결과는 안 바꿈, 결과가 빠진 기기는 불명 */
+/** 결과 기록 {proto:2, mid, msha, day, request, res:[[기기, 'ok'|'rej'|'bad'|'held'|'unk'|'gone']]} — 잡은 기기만, 한 번 정해진 결과는 안 바꿈, 결과가 빠진 기기는 불명 */
 function pushDailyLedger(b) {
   const P = PropertiesService.getScriptProperties(), now = Date.now(), day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
   let gone, status;
   if (b.proto === 2) {
     if (!pushDailyMsgOk(b, day)) return { ok: false, err: 'message_invalid' };
     const S = pushDailyState(P, day); if (S.err) return { ok: false, err: S.err };
-    const mine = S.claims.filter(c => c.req === String(b.request || '') && c.ref === b.mid + ':' + b.msha), m = {}, to = { ok: 'accepted', rej: 'rejected', gone: 'gone' };
+    const mine = S.claims.filter(c => c.req === String(b.request || '') && c.ref === b.mid + ':' + b.msha), m = {}, to = { ok: 'accepted', rej: 'rejected', bad: 'failed', held: 'released', gone: 'gone' };
     if (!mine.length) return { ok: false, err: 'request_not_claimed' };
     (Array.isArray(b.res) ? b.res : []).forEach(x => { if (Array.isArray(x)) m['k' + x[0]] = to[x[1]] || 'unknown'; });
     let okNow = false; mine.forEach(c => { if (c.st === 'claimed') { c.st = m[c.k] || 'unknown'; c.at = now; if (c.st === 'accepted') okNow = true; } });
-    if (mine[mine.length - 1].i - mine[0].i === mine.length - 1) S.sh.getRange(mine[0].i, 4, mine.length, 2).setValues(mine.map(c => [c.st, c.at]));
-    else mine.forEach(c => S.sh.getRange(c.i, 4, 1, 2).setValues([[c.st, c.at]]));
-    SpreadsheetApp.flush();
-    status = pushDailySumSave(P, S.ledger, S.claims, b, day, now, okNow).status;
+    status = pushDailyCommit(P, S, b, day, now, okNow, () => {
+      if (mine[mine.length - 1].i - mine[0].i === mine.length - 1) S.sh.getRange(mine[0].i, 4, mine.length, 2).setValues(mine.map(c => [c.st, c.at]));
+      else mine.forEach(c => S.sh.getRange(c.i, 4, 1, 2).setValues([[c.st, c.at]]));
+    }).status;
     gone = mine.filter(c => c.st === 'gone').map(c => c.k.slice(1));
   } else {
     const ledger = pushDailyLedgerStrict(P), p = pushDailyLedgerPlan(ledger, b, now);
     if (p.err) return { ok: false, err: p.err };
-    ledger.push(p.entry); P.setProperty('PUSH_DAILY_LEDGER', JSON.stringify(ledger.slice(-20)));
+    ledger.push(p.entry); P.setProperty('PUSH_DAILY_LEDGER', JSON.stringify(ledger.slice(-12)));
     status = p.entry.status;
     gone = (Array.isArray(b.gone) ? b.gone : []).map(String).filter(x => /^[a-f0-9]{32}$/.test(x)).slice(0, 200);
   }

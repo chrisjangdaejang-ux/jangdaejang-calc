@@ -34,8 +34,9 @@ function mkGas(rows, o) {
   const G = { now: T0, lock: false, dirty: false, unlocked: 0, stale: 0, propFail: 0, calls: [], props: Object.assign({ PUSH_TOKEN: TOK }, o.props), sheets: {} };
   G.sheets['알림신청'] = mkSheet(G); G.sheets['알림신청'].rows = rows;
   class D extends Date { constructor(...a) { if (a.length) super(...a); else super(G.now); } static now() { return G.now; } }
-  const P = { getProperty: k => G.props[k] == null ? null : G.props[k], setProperty: (k, v) => { if (G.propFail > 0) { G.propFail--; throw Error('속성 저장 실패'); } if (String(v).length > 9000) throw Error('9KB'); G.props[k] = String(v); } };
+  const P = { getProperty: k => G.props[k] == null ? null : G.props[k], setProperty: (k, v) => { if (G.propFail > 0) { G.propFail--; throw Error('속성 저장 실패'); } if (G.propSkip && --G.propSkip === 0) throw Error('속성 저장 실패'); if (String(v).length > 9000) throw Error('9KB'); G.props[k] = String(v); } };
   const env = {
+    Utilities: { DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' }, computeDigest: (a, s) => [...crypto.createHash(a).update(String(s), 'utf8').digest()].map(x => x > 127 ? x - 256 : x) },
     Date: D, PropertiesService: { getScriptProperties: () => P }, book: () => ({ getSheetByName: n => G.sheets[n] || null }), uSheet: n => G.sheets[n] = G.sheets[n] || mkSheet(G), SpreadsheetApp: { flush: () => { G.dirty = false; } },
     LockService: { getScriptLock: () => ({ waitLock() { if (G.lock) throw Error('잠김'); G.lock = true; }, releaseLock() { if (G.dirty) G.stale++; G.lock = false; } }) }
   };
@@ -172,7 +173,7 @@ const OK = { ok: true, code: 201 }, REJ = { ok: false, code: 429 };
 
   /* ⑧ 이어 보내기 알람(장부 객체 'daily-send') — 1000대를 08시대 안에 */
   { const { Ledger } = await import(path.join(TMP, 'ledger.mjs'));
-    const G = mkGas(rowsN(1000)), F = mkPush(i => i % 100 === 7 ? { ok: false, code: 503 } : OK), kv = new Map(); let al = null, t = T0, alarms = 0;
+    const G = mkGas(rowsN(1000)), F = mkPush(i => i % 100 === 7 ? REJ : OK), kv = new Map(); let al = null, t = T0, alarms = 0;
     const D0 = Date.now, F0 = globalThis.fetch, st = { get: async k => Array.isArray(k) ? new Map() : kv.get(k), put: async (k, v) => { kv.set(k, v); }, delete: async k => kv.delete(k), getAlarm: async () => al, setAlarm: async x => { al = x; } };
     const kp = await crypto.webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']), jw = await crypto.webcrypto.subtle.exportKey('jwk', kp.privateKey), pub = M.b64u(Buffer.concat([Buffer.from([4]), Buffer.from(jw.x, 'base64url'), Buffer.from(jw.y, 'base64url')]));
     G.sheets['알림신청'].rows.forEach(r => { r[7] = JSON.stringify({ p: pub, a: M.b64u(new Uint8Array(16).fill(7)) }); });
@@ -193,9 +194,77 @@ const OK = { ok: true, code: 201 }, REJ = { ok: false, code: 429 };
     const G5 = mkGas(rowsN(40)), F5 = mkPush(), m5 = await M.morning(env, T0, { om: null, dy, dailyArm: async () => { throw Error('x'); }, gas: async b => /^pushDaily/.test(b.action) ? G5.gas(b) : null, sendOne: F5.send, clock: () => 0 });
     check('⑧ 맡기기에 실패하면 그 자리에서 조금만(요청 30 안) 보내고 나머지는 다음 실행', m5.dy.act === 'send' && m5.dy.n === 19 && m5.dy.more === true && F5.max() === 1, m5.dy); }
 
+  /* ⑩ ChatGPT #939 반례(12/28 22:08) + 변형 */
+  { const at = s => Date.parse('2026-12-29T' + s + '+09:00');
+    const timed = async (n, start, claimMs, sendMs, d) => {   // 선점 답·5대 묶음이 걸리는 시간을 가짜 시계로
+      const G = mkGas(rowsN(n)), F = mkPush(); let t = at(start), k = 0; const starts = [], g0 = G.gas; const now = t;
+      const r = await M.dailyMorning(env, now, Object.assign({ dy, clock: () => t, gas: async b => { G.now = t; const x = await g0(b); if (b.action === 'pushDailyTargets') t += claimMs; return x; },
+        sendOne: async x => { starts.push(t); const y = await F.send(x); if (++k % 5 === 0) t += sendMs; return y; } }, d));
+      return { G, F, r, starts, t: () => t };
+    };
+    let x = await timed(5, '08:59:55', 10000, 0);
+    check('⑩ 08:59:55 시작 · 선점 답 10초 → 09시 이후 시작 0 · 5대 모두 안 보냄으로 정리', x.F.total === 0 && x.r.act === 'skip' && x.r.more && x.G.st('released') === 5 && x.G.led()[0].n === 0, [x.r, x.F.total]);
+    x = await timed(12, '08:59:50', 0, 15000);
+    check('⑩ 08:59:50 시작 12대 · 첫 5대 뒤 09:00:05 → 뒤 7대 시작 0', x.F.total === 5 && x.r.okN === 5 && x.r.held === 7 && x.G.st('accepted') === 5 && x.G.st('released') === 7, x.r);
+    x = await timed(12, '08:10:00', 230000, 15000);
+    check('⑩ 240초 예산: 선점 230초 · 첫 5대 뒤 245초 → 뒤 7대 시작 0', x.F.total === 5 && x.r.held === 7 && x.r.more, x.r);
+    await run(x.G, x.F, at('08:20:00'));
+    check('⑩ 안 보냄으로 정리한 7대는 다음 실행이 보냄 · 접수 5대는 그대로(누락·중복 0)', x.F.dev() === 12 && x.F.max() === 1 && x.G.led()[0].okN === 12 && x.G.led()[0].held === 0, x.G.led());
+    x = await timed(5, '08:59:59', 999, 0); check('⑩ 경계: 08:59:59.999 는 보냄', x.F.total === 5, x.r);
+    x = await timed(5, '08:59:59', 1000, 0); check('⑩ 경계: 09:00:00.000 은 안 보냄', x.F.total === 0, x.r);
+    for (const s of ['07:59:59', '09:00:00', '23:59:59', '00:00:00']) { x = await timed(3, s, 0, 0); check('⑩ 창 밖 직접 호출 ' + s + ' → 선점도 발송도 0', x.F.total === 0 && x.G.dyc().length === 0, x.r); }
+    { /* 이미 나간 것(응답 없음)은 불명 그대로, 시작 안 한 것만 되돌림 */
+      const G = mkGas(rowsN(12)); let t = at('08:59:50'), k = 0; const hit = {};
+      const r = await M.dailyMorning(env, t, { dy, clock: () => t, gas: G.gas, sendOne: async y => { hit[y.id] = 1; if (++k === 5) t += 15000; if (k % 2) throw Error('timeout'); return OK; } });
+      check('⑩ 마감 때 나가 있던 요청은 불명·접수 그대로', r.unk === 3 && r.okN === 2 && r.held === 7 && G.st('unknown') === 3 && Object.keys(hit).length === 5, r); }
+    { /* 한 묶음 안에서도 기기마다 · 실제 sendOne 의 암호화 뒤 네트워크 직전 */
+      const G = mkGas(rowsN(5)), F = mkPush(); let c = 0; const r = await M.dailyMorning(env, T0, { dy, gas: G.gas, sendOne: F.send, clock: () => ++c > 5 ? 999999 : 0 });
+      check('⑩ 5대 묶음 안에서도 기기마다 다시 확인', F.total === 3 && r.held === 2, [r, F.total]);
+      const kp = await crypto.webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']), jw = await crypto.webcrypto.subtle.exportKey('jwk', kp.privateKey), pub = M.b64u(Buffer.concat([Buffer.from([4]), Buffer.from(jw.x, 'base64url'), Buffer.from(jw.y, 'base64url')]));
+      const real = async lim => { const G2 = mkGas([row(0, { 7: JSON.stringify({ p: pub, a: M.b64u(new Uint8Array(16).fill(7)) }) })]); let q = 0, hit = 0; const r2 = await M.dailyMorning(Object.assign({}, env, { VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: jw.d }), T0, { dy, gas: G2.gas, clock: () => ++q > lim ? 999999 : 0, fetch: async () => { hit++; return { status: 201 }; } }); return [r2.held, hit]; };
+      const a = await real(3), b = await real(99);   // 시계 읽기: 시작·선점 전·부르기 직전 다음이 네트워크 직전
+      check('⑩ 암호화하는 사이 마감되면 네트워크로 안 나감(대조: 시간이 남으면 나감)', a.join() === '1,0' && b.join() === '0,1', [a, b]); }
+    { /* 겹친 실행이 마감 정리 중이어도 */
+      const G = mkGas(rowsN(40)), F = mkPush(); let c = 0; await Promise.all([M.dailyMorning(env, T0, { dy, gas: G.gas, sendOne: F.send, clock: () => ++c > 12 ? 999999 : 0 }), run(G, F)]); await until(G, F);
+      check('⑩ 한 실행이 시간 한도로 멈추고 다른 실행이 겹쳐도 40대 정확히 한 번', F.dev() === 40 && F.max() === 1, [F.dev(), F.max()]); }
+
+    /* 원장 무결성 */
+    const dmg = async (nm, f, stop, n) => { const G = mkGas(rowsN(n || 3)), F = mkPush(); await run(G, F); const c = F.total; f(G.dyc(), G); const r = await run(G, F, T0 + 10 * MIN); check('⑩ 원장: ' + nm, stop ? F.total === c && r.act === 'skip' && r.why === 'targets' : F.total === (n || 3) && F.max() === 1, [r, F.cnt]); };
+    await dmg('둘째 줄이 첫 줄 복사로 바뀜(줄 수 3 그대로) → 멈춤', d => { d[1] = d[0].slice(); }, true);
+    await dmg('한 줄 사라짐 → 멈춤', d => { d.splice(1, 1); }, true);
+    await dmg('줄이 하나 더 복사됨 → 멈춤', d => { d.push(d[0].slice()); }, true);
+    await dmg('접수 → 거절로 바뀜 → 멈춤', d => { d[0][3] = 'rejected'; }, true);
+    await dmg('기기 번호만 바뀜 → 멈춤', d => { d[2][1] = 'k' + hex(77); }, true);
+    await dmg('선점 번호 칸이 비워짐 → 멈춤', d => { d[2][2] = ''; }, true);
+    await dmg('합계 원장이 사라짐 → 멈춤', (d, G) => { delete G.props.PUSH_DAILY_LEDGER; }, true);
+    await dmg('합계 원장이 빈 목록으로 → 멈춤', (d, G) => { G.props.PUSH_DAILY_LEDGER = '[]'; }, true);
+    await dmg('줄 순서만 뒤섞임 → 정상(재발송 0)', d => { d.reverse(); }, false);
+    await dmg('70대 보내던 중 줄 순서 뒤섞임 → 나머지 35대 정상 발송', d => { d.sort((a, b) => a[1] < b[1] ? -1 : 1); }, false, 70);
+    { const G = mkGas(rowsN(6)), F = mkPush((i, k) => i < 3 && k === 1 ? REJ : OK); await run(G, F); G.dyc().reverse(); await run(G, F, T0 + 10 * MIN); G.dyc().reverse(); await run(G, F, T0 + 20 * MIN);
+      check('⑩ 거절 뒤 다시 보내 접수된 날 순서가 뒤섞여도 합계·재발송 정확', F.total === 9 && G.led()[0].okN === 6 && G.led()[0].rej === 0, [F.total, G.led()]); }
+    for (const all of [false, true]) { const G = mkGas(rowsN(70)), F = mkPush(); let hurt = false; const s0 = F.send; F.send = async x => { if (!hurt && F.total === 7) { hurt = true; const d = G.dyc(); if (all) d.length = 0; else d[20] = d[0].slice(); } return s0(x); };
+      const r = await run(G, F, T0, { maxReq: 5000 }), c = F.total; await run(G, F, T0 + 10 * MIN);
+      check('⑩ 보내는 도중 ' + (all ? '그 묶음 줄 전부' : '한 줄') + ' 소실 → 결과 저장 거절 · 다음 묶음도 다음 실행도 0', c === 35 && F.total === 35 && r.recorded === false && F.max() === 1, [r, F.total]); }
+    for (const k of [1, 2]) { const G = mkGas(rowsN(5)), F = mkPush(); G.propSkip = k; const r = await run(G, F); check(`⑩ 선점 중 합계 ${k}번째 저장이 실패해도 같은 번호로 다시 물어 5대 한 번씩`, F.dev() === 5 && F.max() === 1 && G.dyc().length === 5 && r.recorded, [r, G.dyc().length]); }
+
+    /* 응답 분류 */
+    for (const [code, total] of [[408, 1], [429, 2], [500, 1], [502, 1], [503, 1], [504, 1], [599, 1], [600, 1], [400, 1], [403, 1], [413, 1], [404, 1], [410, 1]]) {
+      const G = mkGas(rowsN(1)), F = mkPush((i, k) => k > 1 ? OK : { ok: false, code }); await run(G, F); const L = G.led()[0]; await run(G, F, T0 + 10 * MIN);
+      check(`⑩ ${code} → 모두 ${total}번 호출`, F.total === total && (code === 429 ? L.rej : code === 404 || code === 410 ? L.gone : code < 500 && code !== 408 ? L.bad : L.unk) === 1, [F.total, L]); }
+
+    /* 이어 보내기 알람 도중 마감 */
+    { const { Ledger } = await import(path.join(TMP, 'ledger.mjs')), kv = new Map(), G = mkGas(rowsN(200)); let al = null, t = at('08:59:30'), late = 0, hits = 0, n = 0; const D0 = Date.now, F0 = globalThis.fetch, L0 = console.log;
+      const kp = await crypto.webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']), jw = await crypto.webcrypto.subtle.exportKey('jwk', kp.privateKey), pub = M.b64u(Buffer.concat([Buffer.from([4]), Buffer.from(jw.x, 'base64url'), Buffer.from(jw.y, 'base64url')]));
+      G.sheets['알림신청'].rows.forEach(r => { r[7] = JSON.stringify({ p: pub, a: M.b64u(new Uint8Array(16).fill(7)) }); });
+      const L = new Ledger({ storage: { get: async k => Array.isArray(k) ? new Map() : kv.get(k), put: async (k, v) => { kv.set(k, v); }, delete: async k => kv.delete(k), getAlarm: async () => al, setAlarm: async v => { al = v; } }, blockConcurrencyWhile: f => f() }, Object.assign({}, env, { VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: jw.d }));
+      Date.now = () => t; globalThis.fetch = async (u, o) => { u = String(u); if (/daily-msg/.test(u)) return new Response(JSON.stringify(dy)); if (u === env.GAS_URL) { G.now = t; t += 3000; return new Response(JSON.stringify(G.post(JSON.parse(o.body)))); } hits++; if (t >= at('09:00:00')) late++; if (++n % 5 === 0) t += 1000; return { status: 201 }; };
+      try { console.log = () => {}; await L.dailyArm(); while (al !== null) { t = Math.max(t, al); al = null; await L.alarm(); } } finally { Date.now = D0; globalThis.fetch = F0; console.log = L0; }
+      check('⑩ 알람으로 이어 보내다 09시가 되면 새 요청 0 · 남은 선점은 안 보냄으로 정리 · 알람 끝', late === 0 && hits > 35 && hits < 200 && G.st('accepted') === hits && G.st('claimed') === 0 && G.st('released') > 0 && !kv.has('daily'), [late, hits, G.st('released')]); }
+  }
+
   /* ⑨ 응답 나누기 · 실제 sendOne 으로 나가기 전 실패 */
   const c = x => M.dailyClass(x);
-  check('⑨ 접수·만료·거절·불명 나누기', c(OK) === 'ok' && c({ ok: false, gone: true, code: 410 }) === 'gone' && [400, 403, 413, 429, 500, 503, 'host'].every(k => c({ ok: false, code: k }) === 'rej') && [408, 502, 504, 204, 302, 'err', undefined].every(k => c({ ok: false, code: k }) === 'unk') && c(null) === 'unk');
+  check('⑨ 접수·만료·거절·불명 나누기', c(OK) === 'ok' && c({ ok: false, gone: true, code: 410 }) === 'gone' && c({ ok: false, code: 404 }) === 'gone' && c(REJ) === 'rej' && [400, 401, 403, 413, 499, 'host'].every(k => c({ ok: false, code: k }) === 'bad') && [408, 500, 502, 503, 504, 599, 600, 204, 302, 'err', undefined].every(k => c({ ok: false, code: k }) === 'unk') && c(null) === 'unk');
   { const G = mkGas(rowsN(1)); let hit = 0; const r = await M.dailyMorning(env, T0, { dy, gas: G.gas, clock: () => 0, fetch: async () => { hit++; } });
     check('⑨ 키가 잘못돼 요청이 나가지도 않은 기기는 불명이 아니라 거절', r.rej === 1 && r.unk === 0 && hit === 0, r); }
   check('⑨ index.js 예약 실행이 알람에 맡김', /dailyArm: \(\) => env\.LEDGER\.get\(env\.LEDGER\.idFromName\('daily-send'\)/.test(fs.readFileSync(path.join(ROOT, 'worker', 'src', 'index.js'), 'utf8')));
