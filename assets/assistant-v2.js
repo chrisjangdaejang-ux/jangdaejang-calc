@@ -1017,6 +1017,17 @@
             return { t: msg.hy.t.replace(WAIT, note), tbl: r2.ok && r2.tbl && Array.isArray(r2.tbl.rows) && r2.tbl.rows.length ? Object.assign({}, r2.tbl) : undefined, quick: r2.ok && Array.isArray(r2.quick) && r2.quick.length ? r2.quick.slice(0, 7) : undefined };
           };
         } }
+      /* 이어 묻기·바로가기 단추 합쳐 최대 5개(12/28 새 판정 기준 — 10회차 35턴이 단추 6~7개로 즉시 실패): ① 결론 종류와 안 맞는 단추(예: 오피스텔 답에 '토지 가격')는 뺌
+         ② 서류 올리기(^attach) → 이어 묻기 최대 3개 → 바로가기 순으로 5개까지(바로가기가 적으면 이어 묻기를 더) */
+      { const L = Array.isArray(msg.hy.links) ? msg.hy.links : [], Q = Array.isArray(msg.hy.quick) ? msg.hy.quick : [];
+        const kr = (results || []).filter(x => x && x.r && x.r.ok && x.args && K2T[String(x.args.kind || '')]).pop(), ak = kr ? K2T[String(kr.args.kind)] : ((typesIn(t, t) || [])[0] || '');
+        const OKT = { bldg: ['bldg', 'comm', 'land'], comm: ['comm', 'bldg'], land: ['land'], apt: ['apt'], offi: ['offi'], villa: ['villa'], house: ['house', 'land'], factory: ['factory', 'land', 'bldg'] }[ak] || null;
+        const fit = lab => { if (!OKT) return true; const ks = TYPE_W.filter(([re]) => new RegExp(re.source).test(String(lab || ''))).map(([, k]) => k); return !ks.length || ks.some(k => OKT.indexOf(k) >= 0); };
+        const Lf = L.filter(l => fit(l && l.t)), Qf = Q.filter(q => q && (q[0] === '^attach' || fit(q[1])));
+        const att = Qf.filter(q => q[0] === '^attach'), qq = Qf.filter(q => q[0] !== '^attach'), MAX = 5;
+        const nQ = Math.min(qq.length, Math.max(3, MAX - att.length - Lf.length)), q1 = att.concat(qq.slice(0, Math.max(0, Math.min(nQ, MAX - att.length))));
+        const l1 = Lf.slice(0, Math.max(0, MAX - q1.length));
+        if (Array.isArray(msg.hy.links)) msg.hy.links = l1; if (Array.isArray(msg.hy.quick)) msg.hy.quick = q1; }
       return { msgs: [msg], hst: hst || null, trace: { v2: 1, chat: 1, live: true, supBad: supBad.length ? supBad.map(b => `${b.said}≠${b.best}(${b.col})`) : undefined, ppSus: ppSus.length ? ppSus.length : undefined, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed, tools: results.map(x => x.tool), res: results.map(x => ({ tool: x.tool, ok: !!(x.r && x.r.ok), why: x.r && x.r.why })), lat: r.lat, v2try: tries.length ? tries : undefined } };
     }
     return { handle, contract, tidy };

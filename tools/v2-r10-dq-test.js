@@ -79,5 +79,13 @@ const AS = require('../assets/asst-style.js'), AV = require('../assets/asst-view
     for (const [fin, add, nm] of [['면적 넓은 공장 5건이에요. 1위 수서동은 41억 원이에요.', true, '면적 기준인데 가격만 → 보충'], ['면적 넓은 공장 5건이에요. 1위 수서동은 건물 512.4㎡로 가장 넓어요.', false, '면적 기준 값 있음 → 그대로']]) {
       const M = mk([{ calls: [['nonres_rank', { kind: 'factory', region: '강남구', metric: 'area', n: 5 }]] }, { final: fin }], resA);
       const x = await M.ask('강남구 공장 면적 넓은 곳 추천해 줘'); t(add ? /특히 1위\(강남구 수서동\)는 [^\n]*512\.4㎡/.test(x.hy.t) : !/특히 1위\(/.test(x.hy.t), `DQ3 ${nm}`, x.hy.t); } }
+  /* 12/28 새 판정 기준(질문 해결) — 이어 묻기·바로가기 단추 합쳐 최대 5개, 결론 종류와 맞는 것만 */
+  { const QK = [['~a', '역세권 오피스텔'], ['~b', '토지 가격도'], ['~c', '월세 수익률'], ['~d', '전세가율'], ['~e', '아파트 시세도'], ['~f', '관리비']];
+    const resQ = c => c.tool === 'budget_search' ? { ok: true, value: { head: '마포구 오피스텔 매매 후보', items: [{ apt: '가 오피스텔', price: 30000 }], rows: ['1. 가 오피스텔 — 3억 원'] }, quick: QK, links: [{ t: '국토부 실거래', href: 'https://rt.molit.go.kr/' }, { t: '오피스텔 지도', href: 'map/?t=o' }] } : { ok: false, why: 'nomatch' };
+    for (const q of ['마포구 3억 오피스텔 매매 추천해 줘', '마포구 오피스텔 3억 이하 어디가 좋아?']) {
+      const M = mk([{ calls: [['budget_search', { deal: 'sale', region: '마포구', kind: 'offi', max: 30000 }]] }, { final: '마포구 오피스텔 후보예요.' }], resQ);
+      const x = await M.ask(q), nq = (x.hy.quick || []).length, nl = (x.hy.links || []).length, labs = (x.hy.quick || []).map(z => z[1]).concat((x.hy.links || []).map(z => z.t));
+      t(nq + nl <= 5 && nq + nl >= 3, `단추 합쳐 3~5개: ${q}`, { nq, nl, labs });
+      t(!labs.some(l => /(토지|아파트)/.test(l)), `오피스텔 결론에 다른 종류 단추(토지·아파트) 없음: ${q}`, labs); } }
   console.log(`v2-r10-dq: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();
