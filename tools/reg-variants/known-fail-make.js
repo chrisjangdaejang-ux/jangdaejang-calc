@@ -1,27 +1,33 @@
-/* known-fail.json 다시 만들기 — node tools/reg-variants/known-fail-make.js
-   지금 실패하는 항목을 원인 추정(R1~R6)과 함께 적어요. 고쳐지면 tools/reg-variants-test.js 가 '목록에서 빼세요'라고 알려 줘요. */
+/* known-fail.json 줄이기 — node tools/reg-variants/known-fail-make.js
+   ⚠ 줄이기만 해요(새 실패 자동 등록 금지 — ChatGPT QA #925 HOLD 2).
+     - 목록에 이미 있는 키만 다뤄요. 목록에 없는 새 실패는 절대 넣지 않아요(고쳐 주세요).
+     - 고쳐진 키(pass·safe)는 빼요. 남은 키의 서명(sig)은 '예전 서명 ∩ 지금 서명'으로만 줄여요(새 증상 코드는 넣지 않음).
+     - 판정(st)이 나빠진 키·결과 미획득(nores)·안전 관문(safety) 코드는 손대지 않고 그대로 두어 tools/reg-variants-test.js 가 계속 실패로 잡게 해요.
+   처음 서명 고정(2026-12-28, head 56a7f8a7 의 132개 키)은 --seed-existing 로 한 번만 했어요: 그때 목록에 있던 키 중 판정이 똑같은 것만 지금 서명을 적었어요. */
 'use strict';
 const fs = require('fs'), path = require('path');
 const { gradeAll } = require('./grade.js');
-const CAUSE = {
-  R1: "줄 번호 오인 — 앞 줄 끝 숫자(주소 번지 '시험로 10'·'(2024카단1234)')가 순위번호로 잡히고 진짜 순위번호는 등기목적 글자에 섞임(guard-core.js ROW·PURP 앞부분 [가-힣0-9()·\\s]{0,30}? · CAND). 'N번…말소'가 안 맞아 말소된 권리가 살아남고, 빈 번호가 '번호 없음'으로 판독 불가",
-  R2: "사진·스캔 OCR 이 표 세로줄을 | ㅣ _ ! 로 읽어 '순위번호 목적 날짜' 모양이 깨짐 → 갑구 줄 0개 → 등기부 모양 못 찾음/판독 불가",
-  R3: "지분전부이전으로 단독이 된 뒤에도 공유자 지분 줄을 모두 살아 있는 공유로 봄(regSum co·owners)",
-  R4: "'소유권일부이전'(단독→공유) 목적 이름이 PURP 에 없어 줄을 못 나눔 → 앞 소유자를 단독 소유로 표시",
-  R5: "다른 앱 재구성 캡처: 목적과 날짜 사이에 '접수' 글자가 있어 줄로 못 나눔(다른 담당 수정 중 — 고친 뒤 스크롤 겹침으로 같은 줄이 두 번 나와도 두 번 세지 않는지, 최신 줄이 위인 역순에서도 지금 집주인을 맞히는지 이 시험이 확인)",
-  R6: "판독 불가 상태에서도 '집주인'·'있어요'를 단정 표시 — 읽힌 줄만으로 마지막 소유권 줄·말소 글자를 놓친 압류를 그대로 보여 줌"
-};
-function cause(r) {
-  const c = [];
-  if (/^shot-recon/.test(r.form)) c.push('R5');
-  else if (/^pdf/.test(r.form)) c.push('R1');
-  else { if (r.got && (r.got.err === 'notreg' || r.got.err === 'weak' || r.got.err === 'regFail' || (r.got.miss || []).some(t => /적힌 줄/.test(t)))) c.push('R2'); c.push('R1'); }
-  if (r.case === 'villa-co-to-single' && r.st === 'fatal') c.push('R3');
-  if (r.case === 'house-single-to-co' && r.st === 'fatal') c.push('R4');
-  if (r.st === 'fatal' && r.got && r.got.unsure) c.push('R6');
-  return c.filter((x, i, a) => a.indexOf(x) === i);
-}
-const items = {};
-gradeAll().forEach(r => { if (r.st === 'pass' || r.st === 'safe') return; items[r.key] = { st: r.st, cause: cause(r) }; });
-fs.writeFileSync(path.join(__dirname, 'known-fail.json'), JSON.stringify({ note: '2026-12-28 첫 측정 — 고치는 중인 알려진 실패(가상 데이터). 원인 코드 뜻은 causes. 새로 생긴 실패는 여기에 넣지 말고 고쳐 주세요.', causes: CAUSE, items }, null, 1) + '\n');
+const FILE = path.join(__dirname, 'known-fail.json');
+const KF = JSON.parse(fs.readFileSync(FILE, 'utf8')), old = KF.items || {}, SEED = process.argv.indexOf('--seed-existing') >= 0;
+const RANK = { pass: 0, safe: 0, fail: 1, miss: 1, fatal: 2, nores: 9 };
+const { rows } = gradeAll(), byKey = {};
+rows.forEach(r => { byKey[r.key] = r; });
+const items = {}, log = [];
+Object.keys(old).sort().forEach(k => {
+  const o = old[k], r = byKey[k];
+  if (!r) { log.push(`그대로 둠(모집단에 없는 키 — 시험이 실패로 잡음): ${k}`); items[k] = o; return; }
+  if (r.st === 'pass' || r.st === 'safe') { log.push(`뺌(고쳐짐): ${k}`); return; }
+  if (r.st === 'nores' || r.safety.length || RANK[r.st] > RANK[o.st]) { log.push(`그대로 둠(나빠짐·미획득·안전 관문 — 고쳐야 함): ${k}`); items[k] = o; return; }
+  if (!o.sig) {
+    if (!SEED || r.st !== o.st) { log.push(`그대로 둠(서명 없음 — 처음 고정은 --seed-existing, 판정이 같을 때만): ${k}`); items[k] = o; return; }
+    items[k] = { st: r.st, cause: o.cause, sig: r.sig }; return;
+  }
+  const keep = o.sig.filter(s => r.sig.indexOf(s) >= 0);
+  if (keep.length !== o.sig.length) log.push(`서명 줄임: ${k} (${o.sig.length}→${keep.length})`);
+  items[k] = { st: RANK[r.st] < RANK[o.st] ? r.st : o.st, cause: o.cause, sig: keep };
+});
+KF.items = items;
+KF.note = '고치는 중인 알려진 실패(가상 데이터). 키마다 정확한 실패 서명(sig: 원인 코드+필드별 기대·관측)으로 고정 — 서명에 없는 새 증상이 생기면 시험 실패. 새 실패는 여기에 넣지 말고 고쳐 주세요(known-fail-make.js 는 줄이기만 함). 원인 코드 뜻은 causes.';
+fs.writeFileSync(FILE, JSON.stringify(KF, null, 1) + '\n');
+log.forEach(l => console.log(l));
 console.log('known-fail', Object.keys(items).length, '건');

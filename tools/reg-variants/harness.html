@@ -3,7 +3,8 @@
 <body>
 <!-- tools/reg-variants/run.py 가 이 화면을 띄워요. 실제 서비스 화면이 쓰는 파일(guard-core.js·doc-read.js·reg-upload.js)을 그대로 불러
      A = 전세 안전 점검 '내가 뗀 등기부 올리기'(reg-upload.js mount — 실제 파일 고르기 칸에 파일을 넣음)
-     B = AI 비서 '사진·PDF 첨부'(doc-attach.js readAll·result 와 같은 순서: 쪽마다 글자 → 없으면 OCR → 가림 → 문서 종류 → parseText)
+     B = AI 비서 '사진·PDF 첨부' — ⚠ 재구현: doc-attach.js 를 불러 클릭하는 것이 아니라 readAll·result 의 읽기 순서(쪽마다 글자 → 없으면 OCR → 가림 → 문서 종류 → parseText)를
+         여기서 다시 짠 것이고, OCR 은 A 에서 읽은 결과를 다시 씀. doc-attach.js 가 바뀌면 이 순서도 맞춰야 해요(README '실제 함수 / 재구현 경계').
      두 길에서 parseText 에 들어간 글자를 그대로 모아 돌려줘요. 서버·외부로 보내는 코드 없음. -->
 <div id="box"></div>
 <script>

@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path');
 const { gradeAll } = require('./grade.js');
 const OUT = process.argv[2] || '/tmp/reg-variants', ONLY = process.argv[3] ? process.argv[3].split(',') : null;
 const cases = JSON.parse(fs.readFileSync(path.join(__dirname, 'cases.json'), 'utf8')), byId = {}; cases.forEach(c => { byId[c.id] = c; });
-const rows = gradeAll().filter(r => !ONLY || ONLY.indexOf(r.case) >= 0);
+const rows = gradeAll().rows.filter(r => !ONLY || ONLY.indexOf(r.case) >= 0);
 const exp = c => !c.expect.reg ? '등기부 아님 → 멈춤' : [c.expect.co ? '공유 ' + c.expect.owners.map(o => `${o[0]} ${o[2]}분의${o[1]}`).join('·') : '소유 ' + c.expect.owner,
   '권리 ' + ((c.expect.liens || []).map(a => (a / 10000) + '억').join('+') || '없음'), Object.keys(c.expect.flags || {}).filter(k => c.expect.flags[k]).join('·') || '위험 없음'].join(' / ');
 const gotS = r => r.got.err ? '못 읽음(' + r.got.err + ')' : [`판정 ${r.got.lv}${r.got.unsure ? '(판독불가)' : ''}`, r.got.co ? '공유' : '소유 ' + (r.got.owner || '-'), '권리 ' + ((r.got.liens || []).map(a => (a / 10000) + '억').join('+') || '없음'),
