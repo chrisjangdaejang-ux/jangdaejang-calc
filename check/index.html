@@ -865,8 +865,8 @@ function nowRows(u) {
     /* 내 집 맨 위·지도 카드와 같은 함수(price-sheet bandRecent — 구 공개 자료 마지막 계약일부터 거꾸로 3개월, 이번 달 신고분 포함). 12/26 사용자 점검:
        예전 월별 시세(bandSummary)를 써서 은마 84㎡대가 내 집 '34억 3,000만 · 16건'과 달리 '34억 8,400만 · 18건'으로 나오면서 '같은 값'이라고 적혀 있었음 */
     /* 최근 시세 = price-sheet bandRecent(시·군·구 마지막 계약일부터 3개월 거래 가운데값) — 지도 카드·내 집 맨 위·내 비서와 같은 숫자(대표 원칙 12/26). 3개월 거래가 없으면 예전 월별 값 */
-    const b3 = P && P.bandRecent ? P.bandRecent(S.row || u, 3, S.units) : null;
-    if (b3 && b3.n > 0 && b3.med > 0) h += `<dt>최근 시세</dt><dd>${won(b3.med)}<br><small class="basis">최근 3개월(${esc(P.rangeTxt(b3.from, b3.to))} 계약) ${b3.n}건 가운데값 · 지도·내 집 화면과 같은 값</small></dd>`;
+    const b3 = P && P.bandRep ? P.bandRep(S.row || u, S.units) : null;   // 기간 공통 규칙(3개월 5건 미만이면 최근 1년, 12/28)
+    if (b3 && b3.n > 0 && b3.med > 0) h += `<dt>최근 시세</dt><dd>${won(b3.med)}<br><small class="basis">${b3.lab}(${esc(P.rangeTxt(b3.from, b3.to))} 계약) ${b3.n}건 가운데값${b3.why}${b3.few ? ' · 거래가 적어 참고용' : ''} · 지도·내 집 화면과 같은 값</small></dd>`;
     else if (sm && sm.price > 0) h += `<dt>월별 시세</dt><dd>${won(sm.price)}<br><small class="basis">${esc(CK.ymLabel(sm.at))} 기준 월별 시세(그 달까지 3개월 실거래 중간값) · 최근 3개월 거래 없음</small></dd>`;
     const uu = P && P.withRecent ? P.withRecent(u) : u;
     const t = ((uu && uu[11]) || []).filter(x => Array.isArray(x) && +x[3] > 0 && /^\d{8}$/.test(String(x[0])))[0];

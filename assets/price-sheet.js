@@ -76,6 +76,17 @@
     return { n: R.length, from, to, med: R.length ? Math.round(md(amts)) : 0, ppy: R.length ? Math.round(md(R.filter(t => +t[1] > 0).map(t => +t[3] / +t[1] * 3.305785))) : 0,
       lo: R.length ? Math.min.apply(null, amts) : 0, hi: R.length ? Math.max.apply(null, amts) : 0 };   // lo·hi = 그 기간 실제 거래 최저·최고가(직거래 포함)
   }
+  /* 대표값 기간 공통 규칙(SSOT — assets/rep-core.js pick · 지도 map-core periodPick 과 같은 규칙, 12/28 10회차 d16-1):
+     시·군·구 마지막 계약일부터 최근 3개월 거래가 5건부터면 3개월 값, 아니면 최근 1년 값(이름·이유 붙여), 1년에도 없으면 3개월 값(적음), 다 없으면 null.
+     내 집·매물 확인·주간 성적표·지도 카드가 이 함수 하나를 씀 → {n, med, ppy, lo, hi, from, to, m(3|12), lab, why, few, n3} */
+  const REP_MIN = 5;
+  function bandRep(u, units, r3) {
+    r3 = r3 || bandRecent(u, 3, units); if (!r3) return null;
+    if (r3.n >= REP_MIN && r3.med > 0) return Object.assign({}, r3, { m: 3, lab: '최근 3개월', why: '', few: false, n3: r3.n });
+    const y = bandRecent(u, 12, units);
+    if (y && y.n > 0 && y.med > 0) return Object.assign({}, y, { m: 12, lab: '최근 1년', why: ` — 최근 3개월 거래가 ${r3.n}건뿐이라 1년 값`, few: y.n < REP_MIN, n3: r3.n });
+    return r3.n > 0 && r3.med > 0 ? Object.assign({}, r3, { m: 3, lab: '최근 3개월', why: '', few: true, n3: r3.n }) : null;
+  }
   /* 전세가율 하나(대표 원칙 '모든 화면 숫자 같게' 12/26): 매매·전세 모두 같은 기간(시·군·구 공개 자료 마지막 계약일부터 3개월)·같은 평형의 거래 금액 가운데값으로.
      둘 중 하나라도 3건 미만이면 1년으로 넓힘(그래도 둘 다 1건 이상일 때만, few 표시). 지도 카드·내 집·내 비서(recent_trades)가 이 함수 하나를 씀.
      jrows = 공개 전월세 개별 계약(rent/{구}.json 행 칸 10: [계약일, 전용, 층, 보증금, 월세, …]) — 월세 0 = 순수 전세 */
@@ -109,7 +120,7 @@
       /* 최근 계약 = 거래 목록(tx)·지도 카드와 같은 최신 자료(시세 파일 개별 거래 + 이번 달 신고 중 계약, 해제 제외) — 신고가 = 그 전 3년 자료의 최고가를 넘은 거래 */
       const L = ((withRecent(u) || u)[11] || []).filter(t => Array.isArray(t) && +t[3] > 0 && /^\d{8}$/.test(String(t[0])));
       const last = L.slice(0, 8).map((t, i) => ({ dt: String(t[0]), f: t[2] == null ? null : t[2], p: +t[3], x: t[4] === 1, hi: L.slice(i + 1).length >= 3 && +t[3] > Math.max.apply(null, L.slice(i + 1).map(z => +z[3])) }));
-      return jrRecent(u, g.units || []).then(jr => ({ r3: bandRecent(u, 3, g.units || []), jr, last }));
+      return jrRecent(u, g.units || []).then(jr => { const r3 = bandRecent(u, 3, g.units || []); return { r3, rep: bandRep(u, g.units || [], r3), jr, last }; });
     }).catch(() => null);
   }
   /** '2026.09.22~12.21'(같은 해면 뒤 연도 생략) */
@@ -885,7 +896,7 @@
       + `<p>전셋값이 집값에 가까우면 집값이 조금만 내려도 집을 팔아 보증금을 다 돌려받기 어려울 수 있어요(깡통전세). 주택도시보증공사(HUG) 전세보증금반환보증은 보증금과 선순위채권(근저당 등)을 더한 금액이 주택가격의 ${lim}% 이내여야 가입할 수 있어요. 이 값은 실거래 시세로 계산한 것이라, 실제 계약하는 집의 가격·근저당은 따로 확인해야 해요.</p>`
       + `<a href="${esc(href || '../jeonse/checklist/')}" data-track="jr_chip_to_checklist">전세 계약 전 체크리스트 보기 →</a></div>`;
   }
-  const API = { RECX, PTO, recLoad, withRecent, sggLast, bandRecent, rangeTxt, jrCalc, jrRecent, jrSay, JR_MIN, unitStats, SUPX, supAt, supLoad, rentIdentity, rentRows, rentTableHtml, renewTxt, rentHref, rentQPath, jrChip, jrLimit, niceTicks, eokAxis, open, close, btn, loanHref, loadSgg, loadHist, histOf, scoreUnits, findUnit, tradesHtml, pastYearsHtml, wireMore, miniChart, histChart, histNote, linePaths, mountBars, SPARSE, SPARSE_PTS, GAP_MIN, highsHtml, spanBtns, baseName, plot, mount, tipFn, histTip, histSpec, refCut, mountHist, cntMap, eok, guOf, guNote, ppySpec, mountPpy };
+  const API = { RECX, PTO, recLoad, withRecent, sggLast, bandRecent, bandRep, REP_MIN, rangeTxt, jrCalc, jrRecent, jrSay, JR_MIN, unitStats, SUPX, supAt, supLoad, rentIdentity, rentRows, rentTableHtml, renewTxt, rentHref, rentQPath, jrChip, jrLimit, niceTicks, eokAxis, open, close, btn, loanHref, loadSgg, loadHist, histOf, scoreUnits, findUnit, tradesHtml, pastYearsHtml, wireMore, miniChart, histChart, histNote, linePaths, mountBars, SPARSE, SPARSE_PTS, GAP_MIN, highsHtml, spanBtns, baseName, plot, mount, tipFn, histTip, histSpec, refCut, mountHist, cntMap, eok, guOf, guNote, ppySpec, mountPpy };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_PRICE = API;
 })(typeof self !== 'undefined' ? self : this);
