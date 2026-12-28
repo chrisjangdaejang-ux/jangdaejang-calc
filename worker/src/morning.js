@@ -224,25 +224,66 @@ export function dailyPayloadOf(dy) {
   const p = payloadOf({ id: dy.id, sha256: dy.sha256, date: dy.day, text: String(dy.text).replace(/\{name\}(,\s*|\s+)?/g, '') });   // 호칭 자리 {name} 은 알림에서 지움(닉네임은 기기 안에만)
   p.t = 'dy'; return p;
 }
+/* #341(12/28) 기기별 선점 발송 — 서버(proto 2)가 잠금 안에서 '보내는 중' 줄을 저장한 기기만 보냄(두 실행이 겹쳐도 한 기기 한 번).
+   5대 잡기 → 5대 동시에 보내기 → 결과 기록과 함께 다음 5대 잡기. 잡을 때마다 서버가 명단을 새로 읽어 아침 끔·탈퇴·대표 전환·키 변경이 다음 5대부터 바로 반영됨.
+   요청 수·시간 한도 전에 멈춰 남은 기기는 다음 실행이 이어 감(more). 선점 응답이 없으면 같은 요청 번호로 한 번 더 물음(같은 기기를 돌려줌).
+   429 와 시작도 안 한 기기만 다음 실행에서 다시, 불명·확정 실패·만료는 다시 안 보냄. 결과 저장에 실패하면 서버에 '보내는 중'으로 남아 다시 안 보냄.
+   예전 서버(proto 없음)면 한 대도 보내지 않음. */
+export const DAILY_BATCH = 5, DAILY_REQ = 50, DAILY_MS = 240000;   // Cloudflare 무료 요금제: 한 실행에 외부 요청 50번(넘김 주소도 셈) · 유료로 바꾸면 변수 DAILY_MAX_REQ. 5대 = Cloudflare 가 동시에 응답을 기다리는 연결(6개) 안
+export const dailyRid = () => { const b = crypto.getRandomValues(new Uint8Array(8)); return [...b].map(x => x.toString(16).padStart(2, '0')).join(''); };
+/** 응답 → 'ok' 접수 · 'gone' 만료(404·410) · 'rej' 429(다음 실행에서 다시) · 'bad' 그 밖의 4xx·보낼 수 없는 주소(확정 실패, 다시 안 보냄) · 'unk' 불명(408·5xx·정의 안 된 응답 — 갔을 수도 있어 다시 안 보냄) */
+export function dailyClass(r) {
+  if (r && r.ok) return 'ok';
+  const c = r && r.code;
+  if (r && r.gone || c === 404 || c === 410) return 'gone';
+  return c === 429 ? 'rej' : c === 'host' || Number.isInteger(c) && c >= 400 && c < 500 && c !== 408 ? 'bad' : 'unk';
+}
+/** 한 기기. open() 이 거짓이면(09:00 마감·시간 한도) 시작하지 않고 'held' — 부르기 직전과, 암호화가 끝나 네트워크로 나가기 직전에 다시 봄 */
+async function dailyOne(t, text, env, now, deps, open) {
+  if (!open()) return 'held';
+  let out = false, held = false;
+  const net = (u, o) => { if (!open()) { held = true; throw Error('held'); } out = true; return (deps.fetch || fetch)(u, o); };
+  try { const r = await (deps.sendOne || sendOne)(t, text, env, now, net); return held ? 'held' : dailyClass(r); }
+  catch (e) {
+    if (held || /too many subrequests/i.test(String(e && e.message))) return 'held';   // 요청이 나가지 않음
+    return deps.sendOne || out ? 'unk' : 'rej';   // 암호화·서명 단계에서 멈춤 = 확실히 안 나감
+  }
+}
 export async function dailyMorning(env, now, deps) {
-  const day = kstDay(now), call = deps.gas || ((b, ms) => gas(env, b, ms));
+  deps = deps || {};
+  const day = kstDay(now), call = deps.gas || ((b, ms) => gas(env, b, ms)), clock = deps.clock || Date.now, t0 = clock();
   let dy = deps.dy;
   if (dy === undefined) { try { const r = await (deps.fetch || fetch)(RAW_DAILY + '?t=' + now, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(15000) }); dy = r.ok ? await r.json() : null; } catch (e) { dy = null; } }
   const bad = await checkDaily(dy, day);
   if (bad) return { act: 'skip', why: 'msg_' + bad };
-  const tg = await call({ action: 'pushDailyTargets', mid: dy.id, msha: dy.sha256 });
-  if (!tg || !tg.ok) return { act: 'skip', why: 'targets' };
-  if (tg.sent) return { act: 'skip', why: 'already_sent' };
-  const items = (tg.items || []).slice(0, 200);
-  if (!items.length) return { act: 'skip', why: 'no_target', total: tg.total || 0, withKey: tg.withKey || 0 };
-  const text = JSON.stringify(dailyPayloadOf(dy)), gone = [];
-  let okN = 0;
-  for (let i = 0; i < items.length; i += 10) {
-    const rs = await Promise.all(items.slice(i, i + 10).map(t => (deps.sendOne || sendOne)(t, text, env, now).catch(() => ({ ok: false }))));
-    rs.forEach((r, j) => { if (r && r.ok) okN++; else if (r && r.gone) gone.push(items[i + j].id); });
+  const msg = { proto: 2, mid: dy.id, msha: dy.sha256, day }, run = deps.run || dailyRid(), text = JSON.stringify(dailyPayloadOf(dy));
+  const max = deps.maxReq || Number(env && env.DAILY_MAX_REQ) || DAILY_REQ, sum = { n: 0, okN: 0, rej: 0, bad: 0, unk: 0, gone: 0, held: 0 };
+  const open = () => { const el = clock() - t0; return el <= DAILY_MS && phaseOf(now + el) === 'send'; };   // 08:00~08:59 · 한 실행 240초
+  let used = 1, more = false, recorded = true, why = '', tg = null, request = run + '-' + dailyRid();
+  if (max < 16 || !open()) return { act: 'skip', why: 'limit', more: true, held: 0, total: 0, withKey: 0 };
+  for (let i = 0; i < 2 && !tg; i++) { tg = await call(Object.assign({ action: 'pushDailyTargets', request, limit: DAILY_BATCH }, msg), 40000); used += 2; if (tg && tg.err === 'server') tg = null; }
+  for (;;) {
+    if (!tg || !tg.ok) { why = 'targets'; more = sum.n > 0; break; }
+    const items = tg.items;
+    if (tg.proto !== 2 || tg.request !== request) { why = 'server_old'; break; }
+    if (!Array.isArray(items) || items.length > DAILY_BATCH || new Set(items.map(t => t && t.id)).size !== items.length) { why = 'targets_bad'; break; }
+    if (!items.length) { more = false; why = sum.n ? '' : tg.hold || (tg.sent ? 'already_sent' : 'no_target'); break; }
+    const res = await Promise.all(items.map(async t => [t.id, await dailyOne(t, text, env, now, deps, open)]));   // 잡은 5대를 한꺼번에 시작 — 잡아 놓고 기다리는 기기 없음
+    const cnt = k => res.filter(x => x[1] === k).length, held = cnt('held');
+    used += items.length;
+    sum.n += items.length - held; sum.held += held; sum.okN += cnt('ok'); sum.rej += cnt('rej'); sum.bad += cnt('bad'); sum.unk += cnt('unk'); sum.gone += cnt('gone');
+    more = tg.left > 0 || held > 0;
+    const go = tg.left > 0 && !held && open() && used + 17 <= max;   // 17 = 최악 셈: 이번 결과 세 번 6 + 다음 5대 5 + 그 결과 세 번 6 — 답이 계속 유실돼도 한도를 넘지 않음(#939 반례)
+    const body = Object.assign({ action: 'pushDailyLedger', request, res }, msg); if (go) body.next = { request: run + '-' + dailyRid(), limit: DAILY_BATCH };
+    let led = null;
+    for (let i = 0; i < 3 && !(led && led.ok); i++) { led = await call(body, 40000); used += 2; }
+    if (!(led && led.ok)) { recorded = false; why = 'ledger'; break; }   // 서버가 저장을 못 하는 상태 — 더 잡지 않고 다음 실행에
+    if (!go) { if (more) why = 'limit'; break; }
+    request = body.next.request; tg = led.next;
   }
-  const led = await call({ action: 'pushDailyLedger', mid: dy.id, msha: dy.sha256, day, n: items.length, okN, gone }, 30000);
-  return { act: 'send', n: items.length, okN, gone: gone.length, recorded: !!(led && led.ok), total: tg.total || 0, withKey: tg.withKey || 0 };
+  const tail = { total: tg && tg.total || 0, withKey: tg && tg.withKey || 0 };
+  if (!sum.n) return Object.assign({ act: 'skip', why, more, held: sum.held }, tail);
+  return Object.assign({ act: 'send' }, sum, { recorded, more, why }, tail);
 }
 
 /** 08:00 실행: 대표 원고(예전과 똑같이) → 공용 원고. 시험에서 대표 원고만 넣으면(deps.om 만) 공용 원고는 건너뜀 */
@@ -252,7 +293,10 @@ export async function morning(env, now, deps) {
   const r = await ownerMorning(env, now, deps);
   if (!ready(env) || (deps.phase || phaseOf(now)) !== 'send') return r;
   if (deps.om !== undefined && !('dy' in deps)) return r;
-  let dy; try { dy = await dailyMorning(env, now, deps); } catch (e) { dy = { act: 'skip', why: 'err' }; }
+  /* #341 공용 원고는 따로 도는 실행(ledger.js 의 알람)에 맡김 — 한 실행 요청 50번 한도 때문에 한 번에 25대쯤, 1초 안팎 간격으로 이어 보냄. 못 맡기면 여기서 조금만 보내고 나머지는 다음 10분 실행 */
+  let dd = deps;
+  if (deps.dailyArm) { try { await deps.dailyArm(); return Object.assign({}, r, { dy: { act: 'queued' } }); } catch (e) { dd = Object.assign({}, deps, { maxReq: 30 }); } }
+  let dy; try { const at = deps.dailyNow ? deps.dailyNow() : now; dy = await dailyMorning(env, at, dd); } catch (e) { dy = { act: 'skip', why: 'err' }; }
   return Object.assign({}, r, { dy });
 }
 
