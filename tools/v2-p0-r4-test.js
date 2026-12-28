@@ -94,8 +94,21 @@ async function go(q, info, rounds, res, final) { const seen = [], bodies = []; l
     t(A2.hy && /은행 심사로 정해져요/.test(A2.hy.t), "② '등기부등본을 제출해요' → 대출 한계 줄 유지", A2.hy && A2.hy.t);
     const A3 = await go('시세는?', {}, [[['area_trades', { kind: 'apt', deal: 'sale', region: '강남구' }]]], () => ({ ok: true, value: { head: '최근 3개월 가운데값 5억 원', med: 50000, rows: ['r'] } }), '실거래 가운데값은 5억 원이고 건축물대장은 아파트예요.');
     t(A3.hy && /매물 호가와는 다를 수 있어요/.test(A3.hy.t), "③ '건축물대장은 아파트예요' → 시세 한계 줄 유지", A3.hy && A3.hy.t);
-    const A4 = await go('시세는?', {}, [[['area_trades', { kind: 'apt', deal: 'sale', region: '강남구' }]]], () => ({ ok: true, value: { head: '최근 3개월 가운데값 5억 원', med: 50000, rows: ['r'] } }), '실거래 가운데값은 5억 원이에요. 계약 전 등기부등본으로 근저당을 확인하세요.');
-    t(A4.hy && !/매물 호가와는 다를 수 있어요/.test(A4.hy.t), '확인 문맥(등기부등본으로 … 확인)이면 이미 한계 말이 있어 붙이지 않음', A4.hy && A4.hy.t); }
+    const A4 = await go('시세는?', {}, [[['area_trades', { kind: 'apt', deal: 'sale', region: '강남구' }]]], () => ({ ok: true, value: { head: '최근 3개월 가운데값 5억 원', med: 50000, rows: ['r'] } }), '실거래 가운데값은 5억 원이에요. 신고된 과거 거래라 지금 매물 가격과 다를 수 있어요.');
+    t(A4.hy && !/매물 호가와는 다를 수 있어요/.test(A4.hy.t), '같은 종류 한계(과거 신고·매물 가격 차이)가 이미 있으면 붙이지 않음', A4.hy && A4.hy.t);
+    /* 독립 QA #903 8135681434 확장 반례 5건: 범위 설명 낱말('기준이며'·'별도로'·'포함하지 않')은 한계가 아님 → 도구별 한계 줄 */
+    const C1 = await go('취득세 얼마?', {}, [[['acq_tax', { price: 39000, own: 'none' }]]], () => ({ ok: true, value: { total: 429, head: '취득세 429만 원' } }), '1주택 기준이며 취득세는 429만 원이에요.');
+    t(C1.hy && /신고 전에 확인이 필요해요/.test(C1.hy.t), "'1주택 기준이며' → 세금 한계 줄", C1.hy && C1.hy.t);
+    const C2 = await go('서울 강남구 5억 아파트 무주택 연봉 6천이면 대출은?', {}, [[['loan_limit', { price: 50000, income: 6000, own: 'none', region: '강남구' }]]], () => ({ ok: true, value: { max: 30000, dep: 1000, head: '대출 한도 3억 원 · 보증금 1,000만 원' } }), '대출 한도는 3억 원이고 보증금은 별도로 1,000만 원이에요.');
+    t(C2.hy && /은행 심사로 정해져요/.test(C2.hy.t), "'보증금은 별도로' → 대출 한계 줄", C2.hy && C2.hy.t);
+    const C3 = await go('시세는?', {}, [[['area_trades', { kind: 'apt', deal: 'sale', region: '강남구' }]]], () => ({ ok: true, value: { head: '최근 3개월 전용 84㎡ 가운데값 5억 원', med: 50000, rows: ['r'] } }), '전용 84㎡ 기준이며 실거래 가운데값은 5억 원이에요.');
+    t(C3.hy && /매물 호가와는 다를 수 있어요/.test(C3.hy.t), "'전용 84㎡ 기준이며' → 시세 한계 줄", C3.hy && C3.hy.t);
+    const C4 = await go('거래량은?', {}, [[['trade_volume', { kind: 'apt', region: '강남구' }]]], () => ({ ok: true, value: { now: 24, yago: 12, head: '거래량 24건 · 1년 전 12건' } }), '거래량은 지난해 12건을 기준으로 비교했으며 올해는 24건, 전월세는 별도로 집계했어요.');
+    t(C4.hy && /단정하긴 어려워요/.test(C4.hy.t), "'기준으로 비교했으며·별도로 집계' → 거래량 한계 줄", C4.hy && C4.hy.t);
+    const C5 = await go('취득세 얼마?', {}, [[['acq_tax', { price: 39000, own: 'none' }]]], () => ({ ok: true, value: { total: 429, head: '취득세 429만 원' } }), '취득세는 429만 원이고 대출금에는 취득세를 포함하지 않아요.');
+    t(C5.hy && /신고 전에 확인이 필요해요/.test(C5.hy.t), "'포함하지 않아요' → 세금 한계 줄", C5.hy && C5.hy.t);
+    const C6 = await go('서울 강남구 5억 아파트 무주택 연봉 6천이면 대출은?', {}, [[['loan_limit', { price: 50000, income: 6000, own: 'none', region: '강남구' }]]], () => ({ ok: true, value: { max: 30000, head: '대출 한도 3억 원' } }), '대출 한도는 3억 원이에요. 실제 한도는 은행 심사에 따라 달라요.');
+    t(C6.hy && !/은행 심사로 정해져요/.test(C6.hy.t), '이미 있는 은행 심사 안내는 그대로(겹쳐 붙이지 않음)', C6.hy && C6.hy.t); }
   /* 매물 가격 판단: 건물을 특정 못 하면(why:args·notfound·need) 같은 지역·같은 종류 실거래 가운데값과 견줌(4회차 s083·s001·s120) */
   { const res = c => c.tool === 'price_check' ? { ok: false, why: 'args' } : c.tool === 'area_trades' ? { ok: true, value: { head: '영통구 · 단독·다가구', rows: ['최근 3개월 2026.09.25~12.24 · 12건'] }, asOf: '최근 3개월 2026.09.25~2026.12.24 계약', tradeTables: [{ cap: '기간별', head: ['기간(계약일)', '거래 수', '거래가 중간값', '대지면적 3.3㎡당 중간값'], rows: [['최근 3개월\n2026.09.25~12.24', '12건']], months: [3, 1, 6, 12] }, { cap: '최근 계약', rows: [], sum: { n: 12, mn: 12, med: 50000, umed: 0 } }] } : { ok: true, value: {} };
     const x = await go('수원시 영통구 단독주택 사 억에 나왔는데 싼 거야?', {}, [[['price_check', { kind: 'house', region: '수원시 영통구', price: 40000 }]]], res, '이 매물 4억 원은 가운데값 5억 원(12건)보다 20% 낮아요.');
