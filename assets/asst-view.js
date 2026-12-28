@@ -258,7 +258,7 @@
     let code = ''; for (const x of R) { const a = x.args || {}; if (/^\d{5}$/.test(String(a.code || ''))) code = String(a.code); else if (typeof a.region === 'string' && a.region && E.G && E.G.extract) { const e = E.G.extract(a.region, { sgg: sg, sido: E.sidoList || [] }); if (e && e.region && e.region.code) code = String(e.region.code); } }
     if (!code && dj && /^\d{5}$/.test(String(dj.code || ''))) code = String(dj.code);
     if (!code && t && E.G && E.G.extract) { const e = E.G.extract(String(t), { sgg: sg, sido: E.sidoList || [] }); if (e && e.region && e.region.code) code = String(e.region.code); }
-    const kindArg = (R.map(x => (x.args || {}).kind).filter(Boolean).pop()) || (/오피스텔/.test(t) ? 'offi' : /(빌라|다세대|연립)/.test(t) ? 'villa' : /(상가|건물|빌딩)/.test(t) ? 'comm' : /(토지|땅)/.test(t) ? 'land' : 'apt');
+    const kindArg = (R.map(x => (x.args || {}).kind).filter(Boolean).pop()) || (/오피스텔/.test(t) ? 'offi' : /(빌라|다세대|연립)/.test(t) ? 'villa' : /(단독\s*주택|다가구|단독)/.test(t) ? 'house' : /(상가|건물|빌딩|공장|창고)/.test(t) ? 'comm' : /(토지|땅)/.test(t) ? 'land' : 'apt');
     const area = R.map(x => +((x.args || {}).area) || 0).filter(v => v > 0).pop() || 0;
     /* 주제가 이번 말·도구로 안 잡히면(기본 '시세') 앞 사용자 말(E.ctxU — 최근 2개)로 다시(4회차 바로가기 47턴: '그럼 5억 정도면 어디를 볼 수 있어?'(앞 말 '전세는?')에 전월세 바로가기 없음) */
     const has = R0 => (R0 || []).some(x => x && x.r && x.r.ok && /^(recent_trades|area_trades|market_lookup|region_rank|price_trend|danji_compare)$/.test(x.tool));   // 이번 턴이 시세 도구를 썼으면 시세 그대로
@@ -267,20 +267,22 @@
     if (tp === 'sise' && E.ctxAll && !has(R)) { const t3 = topicOf([], E.ctxAll); if (t3 !== 'sise' && t3 !== 'check') tp = t3; }
     const has0 = re => R.some(x => re.test(x.tool));
     const danjiH = dj && AT && AT.danjiHref ? AT.danjiHref(dj, area ? String(area) : '') : '';
+    /* 전월세 화면(jeonse/)이 받는 종류만: 아파트 a·주택(단독·다가구) d·오피스텔 o·빌라 v — 상가·빌딩·토지·공장은 전월세 화면이 없어 링크를 내지 않음(12/28 ChatGPT HOLD #926 DQ7 — 다가구·오피스텔 별칭·상가가 아파트 k=a 로 가던 것) */
+    const JK = ({ apt: 'a', rent: 'a', jeonse: 'a', arent: 'a', offi: 'o', off: 'o', orent: 'o', villa: 'v', vrent: 'v', house: 'd', house_rent: 'd', hrent: 'd', dagagu: 'd', dandok: 'd' })[kindArg] || '', jeonseH = JK ? 'jeonse/?' + ['k=' + JK, code ? 'g=' + code : ''].filter(Boolean).join('&') : '';
     const KD = { offi: 'o', off: 'o', villa: 'v', house: 'd', house_rent: 'd', shop: 'bld', building: 'bld', comm: 'bld', factory: 'bld', land: 'land' }, kd = KD[kindArg] || '';
     const mapH = kd ? 'map/?kd=' + kd : code ? 'map/?hq=' + encodeURIComponent(JSON.stringify({ d: [], g: [code], t: ['apt'], l: [], b: null, r: null, w: null, p: null, a: null, y: null, x: 0, f: { any: [], all: [] } })) : 'map/';   // 지도 종류 kd(assets/map-kinds.js) · 아파트는 지역 조건(hq)
     const ck = CK_T[kindArg] || 'apt', checkH = 'check/?' + ['t=' + ck, code ? 'g=' + code : '', dj && dj.dong ? 'dn=' + encodeURIComponent(dj.dong) : ''].filter(Boolean).join('&');
     const nm = dj && dj.apt ? String(dj.apt).slice(0, 20) : '';
     switch (tp) {
       case 'cgt': put('양도세 계산기', 'tax/#cgt'); break;
-      case 'acq': if (/(전세\s*(끼|안고|를\s*끼)|갭)/.test(String(t || ''))) put('전월세 시세', 'jeonse/?' + ['k=' + (kindArg === 'offi' ? 'o' : kindArg === 'villa' ? 'v' : 'a'), code ? 'g=' + code : ''].filter(Boolean).join('&'));   // '전세 끼고 사면 내 돈'(10회차 r3-3)은 전세 시세도
+      case 'acq': if (/(전세\s*(끼|안고|를\s*끼)|갭)/.test(String(t || '')) && jeonseH) put('전월세 시세', jeonseH);   // '전세 끼고 사면 내 돈'(10회차 r3-3)은 전세 시세도
         put('취득세 계산기', 'tax/#acq'); if (/(부대|중개|복비)/.test(String(t || ''))) put('부대비용 계산기', 'tax/cost/'); break;
       case 'cpt': put('종부세·재산세 계산기', 'tax/#cpt'); break;
       case 'check': put('매물 가격 확인', checkH); break;
       case 'cy': put('청약 공고·가점', 'chungyak/'); break;
       case 'comm': put(kd === 'land' ? '토지 지도' : '상가·건물 지도', 'map/?kd=' + (kd === 'land' ? 'land' : 'bld')); put('매물 가격 확인', 'check/?t=' + (ck === 'land' ? 'land' : 'comm') + (code ? '&g=' + code : '')); break;
       case 'loan': put('대출 계산기', 'loan/'); break;
-      case 'rent': if (/(보증\s*보험|반환\s*보증|HUG|깡통|역전세|위험|안전|떼일|돌려\s*받)/i.test(String(t || '')) || has0(/^(hug_check|lease_calc)$/)) put('전세 안전 점검', 'jeonse/safety/'); put('전월세 시세', 'jeonse/?' + ['k=' + (kindArg === 'offi' ? 'o' : kindArg === 'villa' ? 'v' : 'a'), code ? 'g=' + code : ''].filter(Boolean).join('&')); break;
+      case 'rent': if (/(보증\s*보험|반환\s*보증|HUG|깡통|역전세|위험|안전|떼일|돌려\s*받)/i.test(String(t || '')) || has0(/^(hug_check|lease_calc)$/)) put('전세 안전 점검', 'jeonse/safety/'); if (jeonseH) put('전월세 시세', jeonseH); break;
       default: break;
     }
     /* 부동산 종류 바로가기는 늘(대표 '답 끝 해당 카테고리 바로가기' · 4회차 s073 '세종시 토지 분양'·s151 '통건물 분양'에 분양 화면만): 토지 → 토지 지도, 상가·건물·공장 → 상가·건물 지도 */

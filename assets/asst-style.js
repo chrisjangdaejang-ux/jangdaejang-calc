@@ -216,6 +216,16 @@
     const s = String(q || '');
     return /(꼬마\s*빌딩|빌딩|통\s*건물)/.test(s) ? 'building' : /(공장|창고)/.test(s) ? 'factory' : /(상가|점포)/.test(s) ? 'shop' : /(토지|땅|임야|농지|지목)/.test(s) ? 'land' : /오피스텔/.test(s) ? 'offi' : /(빌라|다세대|연립)/.test(s) ? 'villa' : /(단독|다가구)/.test(s) ? 'house' : /아파트|단지/.test(s) ? 'apt' : '';
   }
+  /* 앞 사용자 말의 종류(12/28 ChatGPT HOLD #926 DQ6 — 고정 우선순위(빌딩>공장>상가>토지…)로 '제주 토지 → 서울 오피스텔' 대화에 토지 단추가 붙던 것):
+     가장 최근 말부터 거슬러 종류가 나온 첫 말 — 그 말에 종류가 둘 이상이면 '말고·대신·아니고·보다는'처럼 바꾸는 말일 때만 마지막에 말한 종류, 아니면 모호하니 ''(일반 단추) */
+  const KIND_RX = [['building', /(꼬마\s*빌딩|빌딩|통\s*건물)/g], ['factory', /(공장|창고)/g], ['shop', /(상가|점포)/g], ['land', /(토지|땅|임야|농지|지목)/g], ['offi', /오피스텔/g], ['villa', /(빌라|다세대|연립)/g], ['house', /(단독\s*주택|단독|다가구)/g], ['apt', /(아파트|단지)/g]];
+  function kindsAt(s) { const out = []; for (const [k, rx] of KIND_RX) { rx.lastIndex = 0; let m; while ((m = rx.exec(s))) out.push([m.index, k]); } return out.sort((a, b) => a[0] - b[0]); }
+  function kindOfCtx(ctx) {
+    const L = (Array.isArray(ctx) ? ctx : String(ctx || '').split(/\n+/)).map(x => String(x || '').trim()).filter(Boolean);
+    for (let i = L.length - 1; i >= 0; i--) { const ks = kindsAt(L[i]); if (!ks.length) continue; const u = [...new Set(ks.map(x => x[1]))];
+      if (u.length === 1) return u[0];
+      return /(말고|대신|아니고|보다는|보다\s*는|바꿔|로\s*바꾸)/.test(L[i]) ? ks[ks.length - 1][1] : ''; }
+    return ''; }
   function topicOf(q) { const c = classify(q); return c === 'lease' ? 'lease' : c === 'tax' ? 'tax' : c === 'loan' ? 'loan' : c === 'cy' ? 'cy' : ''; }
   /** text 답 글 · q 이번 질문 · results 도구 결과 · o { quick 지금 단추, sortBasis } → { text, quick, added: [] } */
   function dqFix(text, q, results, o) {
@@ -223,7 +233,7 @@
     const asked = /[?？]\s*$/.test(t0.trim()) && t0.length < 400;   // 되묻기 턴은 그대로
     const anyOk = (results || []).some(x => x && x.r && x.r.ok);
     const open = OPEN_RX.test(qq) && !FOLLOW_RX.test(qq.trim()) && !asked && anyOk;
-    const kind = kindOfTurn(qq, results) || (o.ctx ? kindOfTurn(String(o.ctx), []) : '');   // 이번 말·도구에 종류가 없으면 앞 사용자 말의 종류(10회차 qb05-4·qb17-3·qb16-2·qb01-5 — 이어 묻기 단추 없음)
+    const kind = kindOfTurn(qq, results) || (o.ctx ? kindOfCtx(o.ctx) : '');   // 이번 말·도구에 종류가 없으면 앞 사용자 말의 종류(10회차 qb05-4·qb17-3·qb16-2·qb01-5 — 이어 묻기 단추 없음)
     if (open && !CRIT_RX.test(t0)) { const sb = o.sortBasis || ((results || []).map(x => x && x.r && ((x.r.tbl && x.r.tbl.sort_basis) || (x.r.value && x.r.value.sort_basis))).filter(Boolean).pop() || '');
       if (sb) { const line = `이번에는 ${String(sb).replace(/\s*기준$/, '')} 기준으로 골랐어요. 다른 기준을 원하시면 아래 단추로 바꿔 볼 수 있어요.`; const P = t0.split(/\n\s*\n/); P.splice(Math.min(1, P.length), 0, line); t0 = P.join('\n\n'); added.push('기준'); } }
     if (open && kind && PURP[kind] && !(t0.match(PURP_RX) || []).length) { t0 = t0.replace(/\s+$/, '') + '\n\n목적별로 보면\n' + PURP[kind].map(x => '- ' + x + '.').join('\n'); added.push('목적별'); }
@@ -232,7 +242,7 @@
       quick = P2 && P2.length ? P2 : N ? N.map(([say, lab]) => ['~' + say, lab]) : null; if (quick) added.push('이어묻기'); }
     return { text: t0, quick, added };
   }
-  const API = { supCheck, ppCheck, KKOMA, PICK, quickFor, priceBands, ORDER, TYPES, sysLines, classify, check, numCheck, PART, dqFix, PURP, NEXT_Q };
+  const API = { supCheck, ppCheck, KKOMA, PICK, quickFor, priceBands, ORDER, TYPES, sysLines, classify, check, numCheck, PART, dqFix, kindOfCtx, PURP, NEXT_Q };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ASTYLE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

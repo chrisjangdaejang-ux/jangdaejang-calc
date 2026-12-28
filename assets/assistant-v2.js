@@ -909,13 +909,27 @@
           if (i0 >= 0 && hd && !CRIT.test(body)) paras[i0] = `${paras[i0].replace(/\s+$/, '')} ${crit}`;
           /* 1위 심층 한 문장 보장(10회차 DQ3 '상위 후보 심층 설명 없음' l002·l102·l152·l043 — '1위 자세히' 소제목 아래 연식·면적만, 금액·단가가 없음):
              '1위·첫 번째·가장·특히' 뒤 400자 안에 숫자 2개 이상이 없으면 1위 줄(도구 값 그대로)로 '특히 1위 …' 한 문장을 첫 문단 끝에 */
-          { const DEEP = /눈에\s*띄|1\s*위|첫\s*번째|가장\s*(먼저|눈여겨|추천|유리|싼|저렴|넓|가까)|우선\s*(검토|추천|볼)|눈여겨|상위|대표적으로|특히/g, NU = /\d[\d,.]*\s*(억|만|원|%|㎡|평|년|분|m)/g, B1 = paras.join('\n\n');
-            const deep = [...B1.matchAll(DEEP)].some(m => (B1.slice(m.index, m.index + 400).match(NU) || []).length >= 2);
+          { const DEEP = /눈에\s*띄|1\s*위|첫\s*번째|가장\s*(먼저|눈여겨|추천|유리|싼|저렴|넓|가까)|우선\s*(검토|추천|볼)|눈여겨|상위|대표적으로|특히/g, NUM = /\d[\d,.]*\s*(억|만|원|%|㎡|평|년|분|m)/g, B1 = paras.join('\n\n');
+            /* 12/28 ChatGPT HOLD #926: 연식·면적 숫자 2개만 있어도 '심층'으로 쳐 정렬 기준 값(가격·단가)이 빠진 채 끝나던 것 →
+               순위 기준(표 제목·정렬 이름)에 맞는 1위 줄의 그 값(예: 3.3㎡당 가격 순이면 '3,020만')이 1위 설명 근처에 있어야 심층으로 봄. 다른 숫자는 인정하지 않음 */
+            const ps = Array.isArray(v.rows) && v.rows.length ? String(v.rows[0]).replace(/^\s*\d+\.\s*/, '').replace(/\s*—\s*(현황|확인할 점):[^\n]*$/, '').split(/\s+—\s+/).map(x => x.trim()).filter(Boolean) : [];
+            const basis = `${v.sort_basis || ''} ${v.head || ''} ${(lr.r.tbl && lr.r.tbl.sort_basis) || ''}`;
+            const mk = /(3\.3\s*㎡\s*당|평당|단가|㎡당)/.test(basis) ? 'per' : /(수익률|전세가율|%)/.test(basis) ? 'pct' : /(면적|넓은|좁은|큰\s*순|작은\s*순)/.test(basis) ? 'area' : /(연식|준공|신축|오래된)/.test(basis) ? 'year' : /(거래\s*(수|량|건수)|많은\s*순)/.test(basis) ? 'vol' : /(가격|금액|거래가|낮은|높은|싼|비싼|저렴)/.test(basis) ? 'price' : '';
+            const MRX = { per: /(3\.3\s*㎡\s*당|평당|㎡당)\s*\d[\d,.]*\s*(억|만)[\d,.\s]*(만\s*)?원?/, pct: /\d[\d.]*\s*%/, area: /\d[\d,.]*\s*(㎡|평)(?!\s*당)/, year: /\d{4}\s*년\s*(준공|사용승인|입주)|(준공|사용승인)\s*\d{4}/, vol: /\d[\d,]*\s*건/, price: /\d[\d,]*\s*억(\s*[\d,]+\s*만)?\s*원?|\d[\d,]*\s*만\s*원(?![^()]*당)/ };
+            const pieceOf = k => k ? ps.slice(1).map(x => { const m = MRX[k].exec(x); return m ? m[0] : ''; }).filter(Boolean)[0] || '' : '';
+            const mPiece = pieceOf(mk), keyOf = pc => pc ? (pc.match(/\d[\d,.]*/g) || []).filter(n => n.replace(/[,.]/g, '').length >= 2 || /억/.test(pc)).slice(0, 2) : [];
+            /* 가격 기준(총액·단가)은 그 후보의 실제 가격이나 단가 중 하나면 됨 — 다른 지표는 그 값 */
+            const keys = (mk === 'per' || mk === 'price' ? [keyOf(pieceOf('per')), keyOf(pieceOf('price'))] : [keyOf(mPiece)]).filter(k => k.length);
+            const sq = x => String(x).replace(/\s+/g, '');
+            const deep = [...B1.matchAll(DEEP)].some(m => { const w = sq(B1.slice(m.index, m.index + 400));
+              if (keys.length) return keys.some(k => k.every(n => w.indexOf(sq(n)) >= 0));   // 순위 기준 값(1위 줄 그대로)이 있어야
+              return (B1.slice(m.index, m.index + 400).match(NUM) || []).length >= 2; });
             if (!deep && i0 >= 0) { let sen = '';
               /* 순위 도구(nonres_rank·region_rank — 사용자가 정한·밝힌 정렬 기준의 1위)만 — 후보 추천 목록(budget_search)은 화면이 후보를 골라 말하지 않음(독립 QA #904 8135681693) */
-              if (/^(nonres_rank|region_rank)$/.test(lr.tool) && Array.isArray(v.rows) && v.rows.length) { const ps = String(v.rows[0]).replace(/^\s*\d+\.\s*/, '').replace(/\s*—\s*(현황|확인할 점):[^\n]*$/, '').split(/\s+—\s+/).map(x => x.trim()).filter(Boolean);
-                const nm = SAFE0(ps[0] || ''), rest2 = ps.slice(1).filter(x => (x.match(/\d[\d,.]*\s*(억|만|원|%|㎡|평|년|분|m)/g) || []).length);
-                if (nm && rest2.length && (rest2.join(' ').match(/\d[\d,.]*\s*(억|만|원|%|㎡|평|년|분|m)/g) || []).length >= 2) sen = `특히 1위(${nm})는 ${rest2.slice(0, 3).map(SAFE0).join(' · ')}이에요.`; }
+              if (/^(nonres_rank|region_rank)$/.test(lr.tool) && ps.length) {
+                const nm = SAFE0(ps[0] || ''), withN = ps.slice(1).filter(x => (x.match(NUM) || []).length);
+                let rest2 = withN.slice(0, 3); if (mPiece) { const mp = withN.find(x => x.indexOf(mPiece) >= 0); if (mp && rest2.indexOf(mp) < 0) rest2 = [mp].concat(rest2.slice(0, 2)); }
+                if (nm && rest2.length && (rest2.join(' ').match(NUM) || []).length >= 2 && (!mPiece || rest2.some(x => x.indexOf(mPiece) >= 0))) sen = `특히 1위(${nm})는 ${rest2.map(SAFE0).join(' · ')}이에요.`; }
               if (sen) paras[i0] = `${paras[i0].replace(/\s+$/, '')} ${sen}`; } }
           /* 목적별 정리(독립 QA #904 8135217854 반례 4건 반영):
              · 갈래 수는 문장마다 센 실제 갈래(소제목만 있고 1갈래면 그 소제목 아래에 빠진 갈래만 보탬)
@@ -966,7 +980,7 @@
           else if ((results || []).some(x => x && x.tool === 'budget_search' && x.r && x.r.ok)) LASTRANK = []; }
         last = { key: keyOf(body).slice(0, 40), ctx: [talkRegion ? `대화 지역(가장 최근 도구 지역): ${talkRegion}` : '', candLine(), c0, last && last.ctx0 ? '[그 전 답] ' + last.ctx0 : ''].filter(Boolean).join('\n').slice(0, 2400), ctx0: c0.slice(0, 700) }; }
       const msg = { who: 'bot', hy: { kind: 'ai', v2: 1, t: body, links, asOf, src: src.slice(0, 4), tools: results.map(x => x && x.tool).filter(Boolean).slice(0, 12) } };
-      await views(msg, results, t, Object.assign({}, EV, { lastU: uAll.length ? uAll[uAll.length - 1] : '', ctxAll: uAll.slice(-6).join(' '), lastB: (turns.filter(x => x.r === 'b').pop() || {}).t || '' })).catch(() => null);
+      await views(msg, results, t, Object.assign({}, EV, { lastU: uAll.length ? uAll[uAll.length - 1] : '', ctxAll: uAll.slice(-6).join('\n'), lastB: (turns.filter(x => x.r === 'b').pop() || {}).t || '' })).catch(() => null);
       /* 기간 하나(공통 규칙 14-1-2 · P0 s041 12/27): 화면에서 뺀 표(시세 질문의 순위표 등)의 기준 줄 '최근 1년 2025.12.01~'이 보이는 표의 '최근 3개월 2026.08.24~'와 함께 나와
          한 답에 기간이 둘로 보이던 것 — 뺀 표 도구의 asOf 는 빼고, 남는 기준 줄이 있을 때만(기준 줄이 통째로 사라지지 않게) */
       { const dt = msg.hy._dropT || []; delete msg.hy._dropT;

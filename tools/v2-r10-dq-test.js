@@ -37,5 +37,47 @@ const AS = require('../assets/asst-style.js'), AV = require('../assets/asst-view
     t(L.some(l => l.t === '전월세 시세' && /^jeonse\//.test(l.href)) && L.some(l => l.t === '취득세 계산기'), "'전세 끼고' 질문 → 전월세 시세 + 취득세 계산기", L);
     const L2 = AV.shortcuts([{ tool: 'acq_tax', args: { price: 50000 }, r: { ok: true } }], '5억 아파트 취득세 얼마야?', { G, sggList, sidoList: IX.sido });
     t(!L2.some(l => l.t === '전월세 시세'), '그냥 취득세 질문에는 전월세 바로가기 없음', L2); }
+  /* ===== 12/28 ChatGPT 독립 QA HOLD #926 반례 + 같은 계열 변형 ===== */
+  /* DQ6: 앞 말이 여러 종류면 가장 최근 말의 종류(고정 우선순위 아님), 한 말에 두 종류면 '말고' 같은 바꾸는 말일 때만 마지막 종류, 아니면 일반 */
+  { const calc = [{ tool: 'calc_card', args: { q: 'x' }, r: { ok: true } }], labs = D => (D.quick || []).map(x => x[1]).join(' ');
+    const K0 = { offi: /월세 수익률|전세가율|역세권/, house: /월세 수익률|전세 시세/, land: /용도지역|개발 계획/, apt: /가격 흐름|전세가율|대출 한도/, villa: /전세가율|재개발/, building: /상가 시세|토지 가격/, shop: /공실률|임대수익률/ };
+    for (const [ctx, want, nm] of [['제주 토지 매매\n서울 오피스텔 매매', 'offi', '토지→오피스텔'], ['서울 빌딩 매매\n광주 단독주택 매매', 'house', '빌딩→단독주택'], ['서울 오피스텔 매매\n제주 토지 매매', 'land', '오피스텔→토지'],
+      ['부산 상가 매매\n대구 아파트 매매', 'apt', '상가→아파트'], ['광주 공장 매매\n세종 빌라 전세', 'villa', '공장→빌라'], ['서울 아파트 시세\n그럼 꼬마빌딩은?', 'building', '아파트→꼬마빌딩'],
+      ['강남 토지 매매\n토지 말고 상가는?', 'shop', '한 말 안 \'말고\' → 마지막 종류'], ['제주 토지 매매\n그럼 수익률은?', 'land', '종류 없는 최근 말은 건너뜀']]) {
+      const D = AS.dqFix('연간 임대수입 ÷ 매입가격 × 100이에요.', '연 수익률 계산식만 설명', calc, { ctx }); const L = labs(D);
+      const others = Object.keys(K0).filter(k => k !== want && !K0[k].test(L)); t(K0[want].test(L) && L === labs(AS.dqFix('연간 임대수입 ÷ 매입가격 × 100이에요.', '연 수익률 계산식만 설명', calc, { ctx: ctx.split('\n').filter(l => AS.kindOfCtx(l)).pop() || '' })), `DQ6 이어 묻기 단추 = 최근 종류(${nm})`, { L, want }); void others; }
+    const Dm = AS.dqFix('연간 임대수입 ÷ 매입가격 × 100이에요.', '연 수익률 계산식만 설명', calc, { ctx: '서울 오피스텔이랑 토지 둘 다 궁금해' });
+    t(!/(용도지역|개발 계획)/.test(labs(Dm)) || /오피스텔/.test(labs(Dm)) === false, 'DQ6 한 말에 두 종류(바꾸는 말 없음)면 어느 한쪽 종류로 단정하지 않음', labs(Dm));
+    t(AS.kindOfCtx ? AS.kindOfCtx('서울 오피스텔이랑 토지 둘 다 궁금해') === '' : true, 'DQ6 모호하면 종류 없음');
+    /* v2 실제 경로: 대화 앞 말 두 개(토지 → 오피스텔) 뒤 종류 없는 이어 묻기 */
+    const M = mk([{ final: '연간 임대수입 ÷ 매입가격 × 100이에요.' }]);
+    const x = await M.ask('연 수익률 계산식만 설명', { turns: [{ r: 'u', t: '제주 토지 매매' }, { r: 'b', t: '제주 토지는…' }, { r: 'u', t: '서울 오피스텔 매매' }, { r: 'b', t: '서울 오피스텔은…' }], users: ['제주 토지 매매', '서울 오피스텔 매매'] });
+    t(!/(용도지역|개발 계획)/.test((x.hy.quick || []).map(q => q[1]).join(' ')), 'DQ6 v2 경로: 토지→오피스텔 뒤 토지 단추 없음', x.hy.quick); }
+  /* DQ7: 전월세 바로가기 종류 = 전월세 화면이 받는 종류(a·d·o·v)만, 상가·빌딩·토지는 링크 없음 */
+  { const E = { G, sggList, sidoList: IX.sido }, jl = L => (L.find(l => l.t === '전월세 시세') || {}).href || '';
+    for (const [kind, q, want] of [['house', '다가구 전세 끼고 사면 내 돈은 얼마?', 'jeonse/?k=d&g=29170'], ['house_rent', '다가구 전세 끼고 사면 내 돈은 얼마?', 'jeonse/?k=d&g=29170'], ['off', '오피스텔 전세 끼고 사면 내 돈은?', 'jeonse/?k=o&g=29170'],
+      ['offi', '오피스텔 전세 끼고 사면 내 돈은?', 'jeonse/?k=o&g=29170'], ['villa', '빌라 갭으로 사면?', 'jeonse/?k=v&g=29170'], ['apt', '아파트 전세 끼고 사면?', 'jeonse/?k=a&g=29170'], ['dandok', '단독주택 전세 안고 사면 얼마 들어?', 'jeonse/?k=d&g=29170'],
+      ['shop', '상가 전세 끼고 사면 내 돈은?', ''], ['building', '꼬마빌딩 전세 끼고 사면?', ''], ['land', '토지 전세 끼고 사면?', ''], ['comm', '상가 갭 투자', '']]) {
+      const L = AV.shortcuts([{ tool: 'closing_costs', args: { price: 50000, kind, code: '29170' }, r: { ok: true } }], q, E);
+      t(jl(L) === want, `DQ7 전세 끼고 ${kind} → ${want || '전월세 링크 없음'}`, L); }
+    const Lt = AV.shortcuts([{ tool: 'closing_costs', args: { price: 50000, code: '29170' }, r: { ok: true } }], '다가구 전세 끼고 사면 내 돈은 얼마?', E);
+    t(jl(Lt) === 'jeonse/?k=d&g=29170', 'DQ7 종류 인자 없으면 말에서(다가구 → d)', Lt);
+    const Lr = AV.shortcuts([{ tool: 'lease_calc', args: { kind: 'shop', code: '29170' }, r: { ok: true } }], '상가 월세 시세', E);
+    t(!Lr.some(l => /^jeonse\/\?k=a/.test(l.href)), 'DQ7 상가 전월세 질문에 아파트 전월세 링크 없음', Lr); }
+  /* DQ3: 1위 설명에 순위 기준 값(가격·단가)이 없으면 심층 문장 — 연식·면적만으론 부족, 다른 숫자 인정 안 함. 기준을 바꿔도(면적·준공·가격) 같은 원칙 */
+  { const cases = [
+      ['강남구 공장 거래는 5건이에요.\n\n**1위 자세히**\n\n자곡동은 2017년 준공, 건물 90.8㎡입니다.', true, '연식+면적만 → 보충'],
+      ['강남구 공장 거래는 5건이에요. 1위 자곡동은 2017년 준공이에요.', true, '연식만 → 보충'],
+      ['강남구 공장 거래는 5건이에요. 1위 자곡동은 8억 3,000만 원, 건물 90.8㎡예요.', false, '그 후보의 실제 총액(가격 기준) 있음 → 그대로'],
+      ['강남구 공장 거래는 5건이에요. 1위 자곡동은 6억 3,500만 원, 건물 62.8㎡예요.', true, '다른 후보 총액 → 인정 안 함'],
+      ['강남구 공장 거래는 5건이에요. 1위 자곡동은 건물 3.3㎡당 3,020만 원으로 가장 낮아요(8억 3,000만 원).', false, '기준 값(3,020만) 있음 → 그대로'],
+      ['강남구 공장 거래는 5건이에요. 특히 1위 자곡동은 3.3㎡당 3,344만 원·6억 3,500만 원이에요.', true, '다른 후보 값(3,344만) → 인정 안 함']];
+    for (const [fin, add, nm] of cases) { const M = mk([{ calls: [['nonres_rank', { kind: 'factory', region: '강남구', price_max: 400000, metric: 'value', n: 5 }]] }, { final: fin }], res);
+      const x = await M.ask('사십 억으로 서울 강남구 공장 투자하면 괜찮을까?'), p0 = String(x.hy.t).split(/\n\s*\n/)[0];
+      t(add ? /특히 1위\(강남구 자곡동\)는 [^\n]*3\.3㎡당 3,020만 원/.test(p0) : !/특히 1위\(/.test(x.hy.t), `DQ3 ${nm}`, x.hy.t); }
+    const resA = () => ({ ok: true, value: { head: '서울 강남구 공장 건물 면적 넓은 거래 5건', rows: ['1. 강남구 수서동 — 공장 — 건물 512.4㎡ · 5층 — 41억 원 (건물 3.3㎡당 2,645만 원) — 2026.10.01 계약 · 1999년 준공', '2. 강남구 자곡동 — 공장 — 건물 300.1㎡ — 30억 원 — 2026.07.01 계약'], total: 5 } });
+    for (const [fin, add, nm] of [['면적 넓은 공장 5건이에요. 1위 수서동은 41억 원이에요.', true, '면적 기준인데 가격만 → 보충'], ['면적 넓은 공장 5건이에요. 1위 수서동은 건물 512.4㎡로 가장 넓어요.', false, '면적 기준 값 있음 → 그대로']]) {
+      const M = mk([{ calls: [['nonres_rank', { kind: 'factory', region: '강남구', metric: 'area', n: 5 }]] }, { final: fin }], resA);
+      const x = await M.ask('강남구 공장 면적 넓은 곳 추천해 줘'); t(add ? /특히 1위\(강남구 수서동\)는 [^\n]*512\.4㎡/.test(x.hy.t) : !/특히 1위\(/.test(x.hy.t), `DQ3 ${nm}`, x.hy.t); } }
   console.log(`v2-r10-dq: ${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
 })();
