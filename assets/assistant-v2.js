@@ -874,21 +874,20 @@
           const has = { live: sents.some(x => CAT.live.test(x)), save: sents.some(x => CAT.save.test(x)), inv: sents.some(x => CAT.inv.test(x)) }, np = ['live', 'save', 'inv'].filter(k => has[k]).length + (!has.live && !has.save && !has.inv && sents.some(x => CAT.other.test(x)) ? 1 : 0);
           const ex = v.extremes && Array.isArray(v.extremes.list) ? v.extremes.list : [], pick = re => (ex.find(l => re.test(l)) || '').replace(/^[^:]+:\s*/, '');
           if (np < 2) {
-            const kd0 = String((lr.args || {}).kind || ''), nonh = /^(shop|building|land|factory|comm|rent|jeonse)$/.test(kd0) && !(lr.tool === 'budget_search' && /^(rent|jeonse)$/.test(kd0)), L2 = [];
-            const qm = /(갭|자기\s*자금|실투자|현금\s*(이|을)?\s*(얼마|적게|덜))/.test(Q0) ? 'gap' : /보증금/.test(Q0) ? 'dep' : /월세/.test(Q0) ? 'rent' : /(임대료|공실|상권|권리금)/.test(Q0) ? 'comm' : 'price';
-            let cand = '';
-            if (qm === 'gap') { const g0 = v.gap_rank && (v.gap_rank.min || (Array.isArray(v.gap_rank.top) ? v.gap_rank.top[0] : null)); if (g0 && (g0.apt || g0.name)) cand = `자기자금(매매 − 신규 전세)이 가장 적은 곳: ${SAFE(g0.apt || g0.name)}${Number.isFinite(+g0.gap) ? ` ${won0(+g0.gap)}` : ''}`; }
-            else if (qm === 'dep') cand = pick(/^보증금이 가장 낮은/) ? `보증금이 가장 낮은 곳(${pick(/^보증금이 가장 낮은/)})` : '';
-            else if (qm === 'rent') cand = pick(/^월세가 가장 낮은/) ? `월세가 가장 낮은 곳(${pick(/^월세가 가장 낮은/)})` : '';
-            else if (qm === 'price' && !nonh) { const c1 = pick(/^금액이 가장 낮은/) || (!ex.some(l => /^월세가 가장 낮은/.test(l)) ? pick(/^보증금이 가장 낮은/) : ''); cand = c1 ? `금액이 가장 낮은 곳(${c1})` : ''; }
+            /* 후보 이름·값은 넣지 않음(독립 QA #904 8135681693 — 질문 지표·안전 조건을 확인하지 않은 자동 추천이 AI 결론을 뒤집던 것): 목적별 '보는 방법'만 · 위험·안전 질문은 위험 점검 갈래 ·
+               nonres_rank kind rent 만 상업용(kind jeonse 는 아파트·빌라·오피스텔 전세 = 주거) · 아끼려는 값은 질문에서 '낮·적·싼·줄이·아끼' 바로 앞 낱말로 */
+            const kd0 = String((lr.args || {}).kind || ''), nonh = /^(shop|building|land|factory|comm)$/.test(kd0) || (lr.tool === 'nonres_rank' && kd0 === 'rent'), L2 = [];
+            const risk = /(위험|안전|떼일|깡통|반환)/.test(Q0), tg = [...Q0.matchAll(/(보증금|월세|자기\s*자금|갭|현금|금액|가격|매매가|전세금|관리비)[^.?!\n]{0,6}?(제일|가장)?\s*(낮|적|싼|저렴|줄이|아끼|덜)/g)].map(m => m[1].replace(/\s+/g, '')).pop() || '';
             if (nonh) {
-              if (!has.inv) L2.push(`임대수익이 목적이라면 후보마다 실제 임대료·공실을 따로 확인하고 매입가(또는 보증금) 대비 수익을 비교해 보세요.`);
+              if (!has.inv) L2.push('임대수익이 목적이라면 후보마다 실제 임대료·공실을 따로 확인하고 매입가 대비 수익을 비교해 보세요.');
               if (!has.save && !has.live) L2.push('시세차익·개발이 목적이라면 용도지역·도로 조건과 주변 개발 계획을 먼저 보세요.'); }
             else {
-              if (!has.live) { const wide = pick(/^가장 넓은/); L2.push(`실거주라면 ${wide ? `넓은 곳(${wide})이나 ` : ''}통근·학교 거리를 먼저 보세요.`); }
-              if (!has.save && !has.inv) { const many = pick(/^계약이 가장 많은/);
-                L2.push(qm === 'gap' ? `자기자금을 줄이려면 ${cand ? cand + '부터 보고' : '후보마다 같은 평형 신규 전세 대표값을 확인해 매매가와의 차이(자기자금)를 비교하고'}, 전세가율이 너무 높은 곳은 보증금 반환 위험을 함께 보세요.`
-                  : `${qm === 'dep' ? '보증금을 아끼려면' : qm === 'rent' ? '월세 부담을 줄이려면' : '예산을 아끼려면'} ${cand ? cand + '부터 보고' : '조건 안의 후보 금액을 표에서 직접 비교해 보고'}${many ? `, 계약이 많은 곳(${many})은 시세 확인이 쉬워요` : ', 같은 건물 최근 거래로 시세를 확인해 보세요'}.`); } }   // 후보·계약 수가 없어도 문장이 끝나게(LOCAL m01-3 '비교해 보고.')
+              if (!has.live) L2.push('실거주라면 면적·통근·학교 거리와 관리비를 먼저 보세요.');
+              if (!has.save && !has.inv) L2.push(risk ? '보증금을 지키는 게 먼저라면 전세가율이 높은(매매가에 가까운) 곳은 피하고, 등기부의 선순위 채권과 보증보험 가입 가능 여부를 확인해 보세요.'
+                : /^(자기자금|갭|현금)$/.test(tg) ? '자기자금을 줄이려면 후보마다 매매가와 같은 평형 신규 전세의 차이를 비교하되, 전세가율이 너무 높은 곳은 보증금 반환 위험도 함께 보세요.'
+                : tg === '보증금' ? '보증금을 아끼려면 같은 면적끼리 보증금을 비교하고, 그만큼 월세가 오르지 않는지도 함께 보세요.'
+                : tg === '월세' ? '월세 부담을 줄이려면 같은 면적끼리 월세를 비교하고, 관리비까지 더한 실제 월 부담을 확인해 보세요.'
+                : '예산을 아끼려면 같은 면적끼리 금액을 비교하고, 같은 건물 최근 거래로 시세를 확인해 보세요.'); }
             if (L2.length) { const hi = paras.findIndex(p => /목적별|상황별/.test(p)); if (hi >= 0) paras[hi] = paras[hi].replace(/\s+$/, '') + '\n' + L2.map(x => '- ' + x).join('\n'); else paras.push('**목적별로 보면**\n' + L2.map(x => '- ' + x).join('\n')); } }
           body = paras.join('\n\n'); } }
       /* 깡통전세 위험 신호(메인 12/26 · #612 독립 검증 18:36Z — 위험 낱말이 있는지로 판단하면 '깡통전세가 아니므로 안심하셔도 됩니다'도 통과): 도구 risk 가 있으면
