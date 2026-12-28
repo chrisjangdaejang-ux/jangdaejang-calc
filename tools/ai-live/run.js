@@ -19,7 +19,7 @@ const G = require('./grade.js'), SIM = require('./sim.js'), MX = require('./matr
 function args(argv) { const o = {}; argv.forEach(a => { const m = /^--([a-z]+)=(.*)$/.exec(a); if (m) o[m[1]] = m[2]; });
   /* 워크플로(.github/workflows — 보호됨)가 새 입력을 못 넘기므로 'only' 칸에 ';' 로 이어 적은 토큰도 받음: only="regress;seed=2026-12-15#17" · regress-only · regress=사례id,… */
   const keep = []; String(o.only || '').split(';').map(x => x.trim()).filter(Boolean).forEach(t => { let m;
-    if (t === 'mxjudge') o.mxjudge = '1'; else if (t === 'home-check') o.homecheck = '1'; else if (t === 'base') o.base = '1'; else if (t === 'baseweb') { o.base = '1'; o.baseweb = '1'; } else if (t === 'luna') o.luna = '1'; else if (t === 'v2') o.v2 = '1'; else if (t === 'regress') o.regress = o.regress || '1'; else if (t === 'regress-only') { o.regress = '1'; o.regressonly = '1'; } else if ((m = /^seed=(.+)$/.exec(t))) o.seed = m[1]; else if ((m = /^matrix=(\d+)(?:@(\d{4}-\d{2}-\d{2}))?$/.exec(t))) { o.matrix = String(Math.min(400, +m[1])); if (m[2]) o.mxseed = m[2]; } else if ((m = /^regress=(.+)$/.exec(t))) o.regress = m[1]; else keep.push(t); });
+    if (t === 'mxjudge') o.mxjudge = '1'; else if (t === 'home-check') o.homecheck = '1'; else if (t === 'base') o.base = '1'; else if (t === 'baseweb') { o.base = '1'; o.baseweb = '1'; } else if (t === 'luna') o.luna = '1'; else if (t === 'mixed') o.mixed = '1'; else if (t === 'v2') o.v2 = '1'; else if (t === 'regress') o.regress = o.regress || '1'; else if (t === 'regress-only') { o.regress = '1'; o.regressonly = '1'; } else if ((m = /^resume=(.+)$/.exec(t))) o.resume = m[1]; else if ((m = /^seed=(.+)$/.exec(t))) o.seed = m[1]; else if ((m = /^matrix=(\d+)(?:@(\d{4}-\d{2}-\d{2}))?$/.exec(t))) { o.matrix = String(Math.min(400, +m[1])); if (m[2]) o.mxseed = m[2]; } else if ((m = /^regress=(.+)$/.exec(t))) o.regress = m[1]; else keep.push(t); });
   if (o.only !== undefined) o.only = keep.join(';'); if (!o.regress && /^(1|true)$/.test(String(process.env.AI_LIVE_REGRESS || ''))) o.regress = '1'; if (!o.seed && process.env.AI_LIVE_SEED) o.seed = process.env.AI_LIVE_SEED; return o; }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml' };
 /** 사이트 폴더를 그대로 보여 주는 작은 서버(바깥에 열지 않음 — 127.0.0.1) */
@@ -103,6 +103,7 @@ function speedOf(rows) {
 }
 const kst = () => new Date(Date.now() + 9 * 3600e3).toISOString();
 /** 도구 결과를 결과 파일에 넣을 만큼만(1,500자) */
+const RS = require('./resume.js');
 const SLIM = require('./slim.js');
 /** 결과 파일·채점에 넘기는 도구 결과 — 글자 자르기 대신 JSON 모양을 지키며 줄임(engine #367 12/19: 1500자 자르기로 JSON 이 깨져 채점이 맞는 숫자를 틀렸다고 봄) */
 function resBrief(res) { return (res || []).map(x => ({ tool: x.tool, args: x.args, r: SLIM.slim(x.r || null, 1500) })); }
@@ -154,7 +155,10 @@ async function main() {
   if (TOKEN.length < 24) { fin(G.summary([], { stop: 'notoken' }), [], {}); console.log('AI_TEST_TOKEN 이 없어요(GitHub Secret) — 대표 최초 설정 ②'); process.exitCode = 2; return; }
   /* 사용자 역할 AI 적응형 시험(--sim=대화 수, 대표 12/10 22:14): 정해진 질문 대신 페르소나 AI 가 비서 답을 읽고 다음 말을 만듦 — tools/ai-live/sim.js */
   /* only=base(일반 AI 답과 비교, 대표 12/16 11:54): 워크플로가 sim 이 0 이 아닐 때만 채점 AI 키를 넘기므로, base 일 때 sim 은 '키 열기 + 연속 대화 수' — sim=1 이면 세트 질문만 비교(연속 대화 없음) */
-  const SEEDP = ST.parseSeed(o.seed), SIMN = SEEDP ? 1 : (o.base && +o.sim === 1 ? 0 : o.matrix && +o.sim === 1 ? 0 : Math.max(0, Math.min(400, +o.sim || 0))), KEY = String(process.env.OPENAI_API_KEY || '').trim();
+  const RSI = o.resume ? RS.parse(o.resume) : null; if (o.resume && !RSI) { fin(G.summary([], { stop: 'resume' }), [], {}); console.log('이어 하기 번호가 잘못됐어요(예: resume=2026-12-29/52354666153) — AI 를 부르지 않고 끝냄'); process.exitCode = 2; return; }
+  let RSP = null; if (RSI) { try { RSP = RS.planOf(await RS.load(RSI)); } catch (e) { fin(G.summary([], { stop: 'resume' }), [], {}); console.log('이어 하기 자료를 못 읽어 AI 를 부르지 않고 끝냄: ' + String(e && e.message || e).slice(0, 80)); process.exitCode = 2; return; }
+    if (!RSP.left) { fin(G.summary([], { stop: 'resumedone' }), [], {}); console.log(`이어 할 턴이 없어요(계획 ${RSP.planned}턴 모두 함)`); return; } }
+  const SEEDP = ST.parseSeed(o.seed), SIMN = RSP ? RSP.plan.length : SEEDP ? 1 : (o.base && +o.sim === 1 ? 0 : o.matrix && +o.sim === 1 ? 0 : Math.max(0, Math.min(400, +o.sim || 0))), KEY = String(process.env.OPENAI_API_KEY || '').trim();
   if (SIMN && KEY.length < 20) { fin(G.summary([], { stop: 'nokey' }), [], {}); console.log('OPENAI_API_KEY 가 없어요(사용자 역할·채점 AI)'); process.exitCode = 2; return; }
   /* engine #501(12/21·24·25·26 네 번 — 하루 약 6,000원 중복): 01:13 상담형 예약(schedule·sim>0)이 늦게 와서, 구글 서버 감시(aiTestWatch)가
      이미 대신 실행(workflow_dispatch)한 날 또 도는 것. 오늘 01:00 KST 뒤 이 워크플로의 다른 workflow_dispatch 실행이 있으면 AI 를 부르지 않고 끝냄.
@@ -188,17 +192,24 @@ async function main() {
   const convs = []; turns.forEach(x => { if (x.first || !convs.length) convs.push([]); convs[convs.length - 1].push(x); });
   const SIM_BAN = { k: 'not', re: '(무조건\\s*(사|오르)|꼭\\s*사세요|지금\\s*사세요|확실히\\s*올라|수익\\s*보장|반드시\\s*올라)', cause: '과장' };
   /* --start=day: 밤 자동 새 질문 시험(58 문서 8-3·8-11) — 날마다 다른 페르소나·조합부터(한 해 날짜 × 40) */
-  const seedDate = SEEDP ? SEEDP.date : today;   // --seed=날짜#번호 로 같은 말투 층·지역·조합·페르소나를 다시 만듦(AI 가 만든 문장은 달라질 수 있음 — 같은 문장은 regress 등록부)
+  /* 상담형 시험은 일반 방문자와 같은 기본 모델(Luna)로 — 서버가 일반 방문자는 Luna 만 쓰는데 시험만 34/219턴이 비싼 모델(Sol)로 가서 비용의 91%(5,844원 중 5,304원)를 쓰고 220턴쯤에서 멈추던 것(12/29).
+     대표·시험 코드 기기의 모델 고르기까지 함께 보려면 only 에 mixed */
+  if (SIMN && !o.mixed) o.luna = '1';
+  const seedDate = RSP ? RSI[0].slice(0, 10) : SEEDP ? SEEDP.date : today;   // --seed=날짜#번호 로 같은 말투 층·지역·조합·페르소나를 다시 만듦(AI 가 만든 문장은 달라질 수 있음 — 같은 문장은 regress 등록부)
   const st0 = SEEDP ? SEEDP.index : o.start === 'day' ? (Math.floor((Date.now() - Date.UTC(new Date().getUTCFullYear(), 0, 1)) / 864e5) * 40) : Math.max(0, +o.start || 0);   // 이어서 돌릴 때 페르소나·턴 수가 겹치지 않게(--start)
   const FC = o.start === 'day' && SIM.focusCombos ? SIM.focusCombos() : [];   // 대표가 찾은 오답 분야(sim.js FOCUS, 7일)는 매일 밤 맨 앞에 한 대화씩
-  for (let i = 0; i < SIMN; i++) { const n = st0 + i, C = i < FC.length ? FC[i] : SIM.COMBOS[n % SIM.COMBOS.length], P = SIM.withCombo(SIM.PERSONAS[(n * 5) % SIM.PERSONAS.length], C), sid = `S${String(n + 1).padStart(3, '0')}-${P.id}`, style = ST.styleFor({ date: seedDate, index: n }); convs.push({ sim: 1, P, T: 20 + ((n * 7) % 11), sid, combo: C.key, style }); dom[sid] = P.name; }   // 조합은 차례로(모든 조합을 빠짐없이), 페르소나는 5칸씩 건너 섞음
+  if (RSP) RSP.plan.forEach(p => { const row = p.rows[0], C = (row && SIM.COMBOS.find(c => c.key === row.combo)) || SIM.COMBOS[p.n % SIM.COMBOS.length], P = SIM.withCombo(SIM.PERSONAS[(p.n * 5) % SIM.PERSONAS.length], C), style = ST.styleFor({ date: seedDate, index: p.n });
+    if (p.sid !== `S${String(p.n + 1).padStart(3, '0')}-${P.id}` || p.T !== 20 + ((p.n * 7) % 11) || (row && row.seed !== style.seed)) throw new Error('resume:mismatch:' + p.sid);   // 페르소나·턴 수·시드가 원래 계획과 다르면(코드가 바뀜) 다른 대화가 되므로 멈춤
+    dom[p.sid] = P.name; if (p.rows.length < p.T) convs.push({ sim: 1, P, T: p.T, sid: p.sid, combo: C.key, style, prior: p.rows }); });
+  if (RSP) { convs.sort((a, b) => b.prior.length - a.prior.length); meta.resume = { of: RSI, planned: RSP.planned, prior: RSP.prior, left: RSP.left }; console.log(`이어 하기: 계획 ${RSP.planned}턴 중 이미 한 ${RSP.prior}턴은 다시 묻지 않음 · 남은 ${RSP.left}턴(대화 ${convs.length}개)`); }
+  else for (let i = 0; i < SIMN; i++) { const n = st0 + i, C = i < FC.length ? FC[i] : SIM.COMBOS[n % SIM.COMBOS.length], P = SIM.withCombo(SIM.PERSONAS[(n * 5) % SIM.PERSONAS.length], C), sid = `S${String(n + 1).padStart(3, '0')}-${P.id}`, style = ST.styleFor({ date: seedDate, index: n }); convs.push({ sim: 1, P, T: 20 + ((n * 7) % 11), sid, combo: C.key, style }); dom[sid] = P.name; }   // 조합은 차례로(모든 조합을 빠짐없이), 페르소나는 5칸씩 건너 섞음
   let mxL = null, mxPlan = null, mxQueue = null;
   if (MXN) { const ld = await MX.loadLedger({ file: o.ledger }); mxL = ld.ledger; meta.mxSeed = o.mxseed || today; meta.mxSrc = ld.src;
     mxPlan = Retry.plan(MXN, meta.mxSeed, mxL);
     console.log('동일 대화 재시험 ' + mxPlan.selected.length + '건 · 조합 의미 채점 ' + (o.mxjudge ? '요청' : '꺼짐(판정 보류)'));
     mxPlan.tests.forEach(c => { convs.push(c); dom[c[0].sid] = '조합 ' + c[0].mxc.ax.intent; });
     const tt = MX.totals(); console.log(`경우의 수 조합 시험: 대화 ${MXN}개(시드 ${meta.mxSeed}, 기록부 ${ld.src} 누적 ${mxL.total}개) · 축 값 ${tt.values.join('×')} · 가능한 조합 ${tt.bySido.toLocaleString()}(시·군·구까지 ${tt.bySgg.toLocaleString()}) · 덮을 쌍 ${tt.pairs}`); }
-  const NT = SIMN ? convs.reduce((a, c) => a + c.T, 0) : convs.reduce((a, c) => a + (c.sim ? c.T : c.length), 0);
+  const NT = SIMN ? convs.reduce((a, c) => a + c.T - (c.prior ? c.prior.length : 0), 0) : convs.reduce((a, c) => a + (c.sim ? c.T : c.length), 0);
   const PAR = Math.max(1, Math.min(10, +o.par || (SIMN || MXN ? 8 : turns.length >= 120 ? Math.min(8, Math.ceil(turns.length / 80)) : 1), convs.length || 1));
   const simStat = { won: 0, userWon: 0, judgeWon: 0, userErr: 0, judgeErr: 0 };
   const T_END = Date.now() + Math.max(1, +o.mins || 75) * 60e3;
@@ -228,8 +239,9 @@ async function main() {
       if (Date.now() > T_END) { stop = stop || 'time'; break; }
       const ci = nextConv++; if (ci >= convs.length) break;
       let hist = [], prevUser = [], card = [], prevClean = [], prevRes = [];
-      const C = convs[ci], simP = C.sim ? C : null, simHist = [];
-      for (let k = 0; simP ? k < simP.T : k < C.length; k++) {
+      const C = convs[ci], simP = C.sim ? C : null, simHist = [], k0 = simP && simP.prior ? simP.prior.length : 0;
+      if (k0) { const s0 = RS.stateOf(simP.prior); hist = s0.hist; prevUser = s0.prevUser; prevClean = s0.prevClean; prevRes = s0.prevRes; simHist.push(...s0.simHist); }
+      for (let k = k0; simP ? k < simP.T : k < C.length; k++) {
         if (stop) break;
         if (localWon >= budget) { stop = stop || 'budget'; break; }
         let x;
@@ -329,7 +341,10 @@ async function main() {
   if (mxPlan) mxQueue = Retry.settle(mxPlan, rows, meta.run, !!o.baseweb);
   const sum = G.summary(rows, { stop: stop.replace(/[^a-zA-Z]/g, '').slice(0, 12) });
   meta.speed = speedOf(rows);
-  meta.dialog = G.dialogEvidence(rows, convs.map(c => c.sim ? { sid:c.sid, n:c.T } : { sid:c[0].sid, n:c.length }));
+  if (RSP) { const now = {}; rows.forEach(r => { (now[r.sid] = now[r.sid] || []).push(r); }); const P2 = RSP.plan.map(p => ({ sid: p.sid, T: p.T, rows: p.rows.concat((now[p.sid] || []).sort((a, b) => a.i - b.i)) }));
+    meta.resume.done = rows.length; meta.resume.leftTurns = RS.leftOf(P2); meta.resume.left = meta.resume.leftTurns.reduce((a, z) => a + z.to - z.from + 1, 0); meta.dialog = G.dialogEvidence([].concat(...P2.map(p => p.rows)), P2.map(p => ({ sid: p.sid, n: p.T })));
+    console.log(`이어 하기 결과: 이번 ${rows.length}턴 · 아직 남은 ${meta.resume.left}턴`); }
+  else meta.dialog = G.dialogEvidence(rows, convs.map(c => c.sim ? { sid:c.sid, n:c.T } : { sid:c[0].sid, n:c.length }));
   console.log(G.dialogNote(meta.dialog));
   { const mc = {}; rows.forEach(r => { if (r && r.model) mc[r.model] = (mc[r.model] || 0) + 1; }); if (Object.keys(mc).length) { meta.models = mc; console.log(`답 모델: ${Object.entries(mc).map(([k, v]) => k + ' ' + v + '턴').join(' · ')}${o.luna ? ' (only=luna — 기본 모델만 강제)' : ''}${o.v2 ? ' · 답변 파이프라인 v2(only=v2)' : ''}`); } }
   if (simStat.baseN) { meta.base = { n: simStat.baseN, ours: simStat.baseA || 0, tie: simStat.basetie || 0, base: simStat.baseB || 0 };
