@@ -826,9 +826,9 @@
       const hasData = (r.results || used).some(x => x && x.r && x.r.ok && x.r.value && ((Array.isArray(x.r.value.items) && x.r.value.items.length) || (Array.isArray(x.r.value.rows) && x.r.value.rows.length) || x.r.tbl || (Array.isArray(x.r.tradeTables) && x.r.tradeTables.length) || x.r.value.head));
       let body = denyStrip(tidy(r.text), hasData);
       /* 숫자 답의 한계 한 줄(7회차 — 한계·확인할 점 없는 답 18→28: 전세 대표값·거래량·취득세 답이 숫자만 말하고 끝남): 답에 한계·확인 말이 없으면 쓴 도구에 맞는 한 줄을 붙임(숫자 없는 일반 안내) */
-      /* 한계 말 판정은 대화 품질 기준(DQ5)과 같은 낱말로(9회차 DQ5 15턴 — '참고값'·'판단할 수는 없고'를 한계 말로 보고 한 줄을 붙이지 않았는데 품질 기준은 한계로 보지 않음) */
-      { const LIMW = /다만|단,|주의|한계|확인(이|해|하|할|된|되)|다를\s*수|달라질\s*수|아니에요|아닙니다|과거\s*(거래|신고)|신고(된|가)\s*(과거|늦)|호가|실사|등기|건축물대장|토지이용계획|은행\s*(심사|감정)|단정|어림|참고(용|로|만|해|하)|가정|반영하지\s*않|빠져|포함하지\s*않|정확한\s*[^.\n]{0,10}(은|는)|될\s*수\s*있|추가될|초과하면|경우로\s*(했|계산)|기준이며|(이면|라면)\s*달라|별도(이|로|예)/;
-        const tl = (r.results || used).filter(x => x && x.r && (x.r.ok || (x.r.value && Array.isArray(x.r.value.cases)))).map(x => x.tool),   // 주택 수별 경우 계산(cases)도(9회차 m03-4 취득세)
+      /* 한계 말 판정(문서 이름만 나온 것은 한계 아님 — 독립 QA #903 8134930418: '등기 수수료'·'등기부등본을 제출해요'·'건축물대장은 아파트예요'에 한계 줄이 사라지던 것 → 확인·열람 문맥일 때만) · 대화 품질 기준(DQ5)과 같은 낱말로(9회차 DQ5 15턴 — '참고값'·'판단할 수는 없고'를 한계 말로 보고 한 줄을 붙이지 않았는데 품질 기준은 한계로 보지 않음) */
+      { const LIMW = /다만|단,|주의|한계|확인(이|해|하|할|된|되)|다를\s*수|달라질\s*수|아니에요|아닙니다|과거\s*(거래|신고)|신고(된|가)\s*(과거|늦)|호가|(현장\s*)?실사[^.\n]{0,10}(필요|해|하)|(등기부?\s*(등본)?|건축물대장|토지이용계획)[^.\n]{0,15}(확인|떼|열람|살펴|보세요|봐야|필요)|은행\s*(심사|감정)|단정|어림|참고(용|로|만|해|하)|가정|반영하지\s*않|빠져|포함하지\s*않|정확한\s*[^.\n]{0,10}(은|는)|될\s*수\s*있|추가될|초과하면|경우로\s*(했|계산)|기준이며|(이면|라면)\s*달라|별도(이|로|예)/;
+        const tl = (r.results || used).filter(x => x && x.r && (x.r.ok || (x.r.value && Array.isArray(x.r.value.cases) && x.r.value.cases.length))).map(x => x.tool),   // 주택 수별 경우 계산(cases)도(9회차 m03-4 취득세)
         LINE = [[/^(recent_trades|area_trades|region_lease|villa_gap|market_lookup|comm_price|nonres_rank|region_rank|budget_search|price_check)$/, '신고된 실거래 기준이라 지금 나와 있는 매물 호가와는 다를 수 있어요.'],
           [/^trade_volume$/, '거래량 변화만으로 집값이 오르거나 내린다고 단정하긴 어려워요.'], [/^(acq_tax|transfer_tax|closing_costs|comp_tax|prop_tax)$/, '실제 세액은 취득·양도 시점과 주택 수 판정에 따라 달라질 수 있어 신고 전에 확인이 필요해요.'],
           [/^(loan_limit|afford|comm_loan|jeonse_loan)$/, '실제 한도와 금리는 은행 심사로 정해져요.']], hit = LINE.find(([re]) => tl.some(n => re.test(n)));

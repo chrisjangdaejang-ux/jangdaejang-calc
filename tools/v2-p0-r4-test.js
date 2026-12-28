@@ -87,6 +87,15 @@ async function go(q, info, rounds, res, final) { const seen = [], bodies = []; l
     t(x.hy && /매물 호가와는 다를 수 있어요/.test(x.hy.t), "'참고값'만 있는 답에도 한계 한 줄", x.hy && x.hy.t);
     const y = await go('살 때 취득세는 얼마야?', {}, [[['acq_tax', { price: 39000 }]]], () => ({ ok: true, value: { total: 429, head: '취득세 429만 원' } }), '1주택이면 429만 원이에요.');
     t(y.hy && /신고 전에 확인이 필요해요/.test(y.hy.t), '주택 수별 경우 계산(need+cases) 답에도 세금 한계 한 줄', y.hy && y.hy.t); }
+  /* 독립 QA #903 8134930418 반례 ①~③: 문서 이름(등기·등기부등본·건축물대장)만 나온 숫자 답에도 도구별 한계 한 줄 · 빈 cases 는 대상 아님 */
+  { const A1 = await go('취득세 얼마?', {}, [[['acq_tax', { price: 39000, own: 'none' }]]], () => ({ ok: true, value: { total: 429, fee: 10, head: '취득세 429만 원 · 등기 수수료 10만 원' } }), '취득세는 429만 원, 등기 수수료는 10만 원이에요.');
+    t(A1.hy && /신고 전에 확인이 필요해요/.test(A1.hy.t), "① '등기 수수료' → 세금 한계 줄 유지", A1.hy && A1.hy.t);
+    const A2 = await go('서울 강남구 5억 아파트 무주택 연봉 6천이면 대출은?', {}, [[['loan_limit', { price: 50000, income: 6000, own: 'none', region: '강남구' }]]], () => ({ ok: true, value: { max: 30000, head: '대출 한도 3억 원' } }), '대출 한도는 3억 원이고 등기부등본을 제출해요.');
+    t(A2.hy && /은행 심사로 정해져요/.test(A2.hy.t), "② '등기부등본을 제출해요' → 대출 한계 줄 유지", A2.hy && A2.hy.t);
+    const A3 = await go('시세는?', {}, [[['area_trades', { kind: 'apt', deal: 'sale', region: '강남구' }]]], () => ({ ok: true, value: { head: '최근 3개월 가운데값 5억 원', med: 50000, rows: ['r'] } }), '실거래 가운데값은 5억 원이고 건축물대장은 아파트예요.');
+    t(A3.hy && /매물 호가와는 다를 수 있어요/.test(A3.hy.t), "③ '건축물대장은 아파트예요' → 시세 한계 줄 유지", A3.hy && A3.hy.t);
+    const A4 = await go('시세는?', {}, [[['area_trades', { kind: 'apt', deal: 'sale', region: '강남구' }]]], () => ({ ok: true, value: { head: '최근 3개월 가운데값 5억 원', med: 50000, rows: ['r'] } }), '실거래 가운데값은 5억 원이에요. 계약 전 등기부등본으로 근저당을 확인하세요.');
+    t(A4.hy && !/매물 호가와는 다를 수 있어요/.test(A4.hy.t), '확인 문맥(등기부등본으로 … 확인)이면 이미 한계 말이 있어 붙이지 않음', A4.hy && A4.hy.t); }
   /* 매물 가격 판단: 건물을 특정 못 하면(why:args·notfound·need) 같은 지역·같은 종류 실거래 가운데값과 견줌(4회차 s083·s001·s120) */
   { const res = c => c.tool === 'price_check' ? { ok: false, why: 'args' } : c.tool === 'area_trades' ? { ok: true, value: { head: '영통구 · 단독·다가구', rows: ['최근 3개월 2026.09.25~12.24 · 12건'] }, asOf: '최근 3개월 2026.09.25~2026.12.24 계약', tradeTables: [{ cap: '기간별', head: ['기간(계약일)', '거래 수', '거래가 중간값', '대지면적 3.3㎡당 중간값'], rows: [['최근 3개월\n2026.09.25~12.24', '12건']], months: [3, 1, 6, 12] }, { cap: '최근 계약', rows: [], sum: { n: 12, mn: 12, med: 50000, umed: 0 } }] } : { ok: true, value: {} };
     const x = await go('수원시 영통구 단독주택 사 억에 나왔는데 싼 거야?', {}, [[['price_check', { kind: 'house', region: '수원시 영통구', price: 40000 }]]], res, '이 매물 4억 원은 가운데값 5억 원(12건)보다 20% 낮아요.');
