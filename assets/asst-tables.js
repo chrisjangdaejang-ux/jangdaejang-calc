@@ -56,12 +56,13 @@
      마디가 말한 기간(하나)·면적(하나)의 줄에는 없고 다른 기간·면적 줄에만 있는 값만 걸음. 뜻을 짐작하지 않고 표의 줄 이름과 맞춰 봄 */
   const mod = (k, f) => root[k] || (typeof require === 'function' ? (() => { try { return require(f); } catch (e) { return null; } })() : null);
   const moOf = lab => { const m = /최근\s*(\d+)\s*(년|개월)/.exec(S(lab)); return m ? +m[1] * (m[2] === '년' ? 12 : 1) : 0; };
+  const AVG = /(월|주|하루)\s*평균|평균\s*(약\s*)?\d+\s*건/;   // '월평균 약 1건' — 계산한 평균이라 다른 기간 줄의 건수와 견주지 않음
   function crossRows(text, results) {
     const AP = mod('JDJ_APERIOD', './asst-period.js'), AQ = mod('JDJ_AREQ', './asst-req.js'), Q = queriesOf(results).filter(isAT), out = []; if (!Q.some(x => x.r.ok)) return out;
     const extra = nz(JSON.stringify((results || []).filter(x => x && x.r && x.r.ok && !isAT(x)).map(x => x.r.value))), put = (o, v, lab, none) => { if (!out.some(z => z.s === o.s)) out.push({ s: o.s, said: v, kinds: o.kinds, lab, none, cross: 1 }); };
     attribute(text, Q).forEach(o => { if (/^\s*\|/.test(o.c)) return; const ok = o.fit.filter(x => x.r.ok && statOf(x)); if (!ok.length) return;
       const rows = [].concat(...ok.map(x => statOf(x).rows.map(r => ({ x, mo: moOf(S(r[0]).split('\n')[0]), v: rowVals(r) }))));
-      const judge = (mine, lab, none) => { const own = [].concat(...rows.filter(mine).map(r => r.v)); rows.filter(r => !mine(r)).forEach(r => r.v.forEach(v => { if (inText(v, o.B) && own.indexOf(v) < 0 && !inText(v, extra)) put(o, v, lab, none); })); };
+      const judge = (mine, lab, none) => { const own = [].concat(...rows.filter(mine).map(r => r.v)); rows.filter(r => !mine(r)).forEach(r => r.v.forEach(v => { if (/건$/.test(v) && AVG.test(o.c)) return; if (inText(v, o.B) && own.indexOf(v) < 0 && !inText(v, extra)) put(o, v, lab, none); })); };
       const hs = AP ? [...new Set(AP.read(o.c).hits.map(h => h.v))] : [];
       if (hs.length === 1 && rows.every(r => r.mo)) judge(r => r.mo === hs[0], AP.label(hs[0]), !rows.some(r => r.mo === hs[0]));
       const as = AQ ? AQ.areasOf(o.c, 'apt').filter(z => !z.approx) : [], rg = x => AQ.rangeOf(x.args, 'apt'), eq = (a, b) => !!a && !!b && Math.abs((a.lo || 0) - (b.lo || 0)) < 0.01 && Math.abs((a.hi || 0) - (b.hi || 0)) < 0.01;
@@ -114,7 +115,8 @@
     const bad = new Map();
     for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) for (const a of C[i]) for (const b of C[j]) if (!canAdd(a, b)) bad.set(a.n + b.n, bad.get(a.n + b.n) || [a, b]);
     for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) for (const a of C[i]) for (const b of C[j]) if (canAdd(a, b)) bad.delete(a.n + b.n);
-    const out = []; for (const m of S(text).matchAll(/(\d[\d,]*)\s*건/g)) { const n = +m[1].replace(/,/g, ''); if (!own.has(n) && bad.has(n) && !out.some(o => o.n === n)) out.push({ n, said: m[0], parts: bad.get(n) }); }
+    const out = []; for (const m of S(text).matchAll(/(\d[\d,]*)\s*건/g)) { const n = +m[1].replace(/,/g, ''); if (/^\s*(더|덜|차이|늘|줄|많|적|가량\s*[많적])/.test(S(text).slice(m.index + m[0].length)) && [...own].some(q => own.has(q + n))) continue;   /* 두 조회 건수의 차이('3건 많아요')는 합계가 아님 */
+      if (!own.has(n) && bad.has(n) && !out.some(o => o.n === n)) out.push({ n, said: m[0], parts: bad.get(n) }); }
     return out;
   }
   const sayMix = M => M.map(o => `'${o.said}'은(는) ${o.parts.map(p => `${p.cap} ${p.lab}${p.span ? `(${p.span})` : ''} ${p.n.toLocaleString('ko-KR')}건`).join('과 ')}을 더한 숫자예요`).join(' · ') + ' — 지역·기간·종류가 다른 자료라 더하면 안 돼요. 합계를 쓰지 말고 각각 이름·지역·기간을 붙여 따로 쓰세요';
@@ -135,20 +137,39 @@
   /** 사용자가 원한 기간(want, 개월들)과 답 문장을 '표의 실제 줄'로 대조(12/29 ChatGPT #943 C·#944) → 바꿀 문장들
       값이 같은지가 아니라 문장이 말한 기간 이름으로 먼저 가름(두 기간의 건수가 우연히 같아도, 0건이어도 가려냄):
       · 이름 없음 = 물어본 기간의 말 → 그 줄 값이 아니면 바꿈 · 다른 기간 이름 → 그 기간 줄 값이 맞고, 물어본 기간 값을 말한 문장이 따로 있을 때만 그대로 */
-  function wrongRows(text, results, want) {
-    const AP = mod('JDJ_APERIOD', './asst-period.js'), Q = queriesOf(results).filter(x => isAT(x) && x.r.ok && statOf(x)); if (!AP || !want || !want.length || !Q.length) return [];
+  /* 한 문장에 기간이 둘 이상이면 '어느 기간의 값인지'를 놓인 차례로 짝지음(12/29 ChatGPT #944 — 3개월 2건·6개월 5건을 '3개월 5건 및 6개월 2건'으로 뒤바꿔 씀. 값이 어느 줄엔가 있는지만 보면 못 가려냄).
+     '기간들 → 값들' 묶음마다 기간이 하나면 그 줄의 값, 여럿이면 같은 단위 값이 기간 수만큼 차례대로(또는 하나가 모든 기간에 맞음). 괄호로 값이 먼저 오면('2건(최근 3개월)') 거꾸로 짝지음. 짝이 정해지지 않으면 틀린 것으로 봄 */
+  function pairOk(c, hits, vals, of) {
+    let B = ''; const at = []; [...S(c)].forEach((ch, i) => { if (!/[\s,*]/.test(ch)) { for (let k = 0; k < ch.length; k++) at.push(i); B += ch; } });
+    const cu = []; { let i = 0; [...S(c)].forEach(ch => { cu.push(i); i += ch.length; }); }
+    const V = [], hit = (i, j) => V.some(z => i < z.e && j > z.b); vals.slice().sort((x, y) => y.length - x.length).forEach(v => { let i = -1; while ((i = B.indexOf(v, i + 1)) >= 0) if (!/[\d.억만]/.test(B[i - 1] || '') && !hit(i, i + v.length)) V.push({ b: i, e: i + v.length, i: cu[at[i]], v }); });
+    const T = hits.map(h => ({ i: h.i, p: h.v })).concat(V).sort((x, y) => x.i - y.i), blk = []; T.forEach(z => { const l = blk[blk.length - 1]; if (z.p) { if (l && !l.v.length) l.p.push(z.p); else blk.push({ p: [z.p], v: [] }); } else if (l) l.v.push(z.v); else blk.push({ p: [], v: [z.v] }); });
+    const one = (P0, L) => { const P = P0.filter((m, i) => P0.indexOf(m) === i); if (P.length === 1) return L.every(v => of(P[0]).has(v)); const U = new Map(); L.forEach(v => { const k = /건$/.test(v) ? '건' : /%/.test(v) ? '%' : '원'; U.set(k, (U.get(k) || []).concat(v)); });
+      return [...U.values()].every(A => (A.length === 1 && P.every(m => of(m).has(A[0]))) || (A.length % P.length === 0 && A.every((v, i) => of(P[i % P.length]).has(v)))); };
+    if (blk[0] && !blk[0].p.length) { const last = blk[blk.length - 1]; if (!last.v.length) return blk.slice(1).every((z, i) => z.p.length === 1 && blk[i].v.every(v => of(z.p[0]).has(v)));   // 값(기간) 값(기간)
+      return blk.slice(1).every(z => one(z.p, z.v)) && blk[0].v.every(v => hits.some(h => of(h.v).has(v))); }
+    return blk.every(z => one(z.p, z.v)); }
+  function wrongRows(text, results, want, said) {
+    const AP = mod('JDJ_APERIOD', './asst-period.js'), Q = queriesOf(results).filter(x => isAT(x) && x.r.ok && statOf(x)); if (!AP || !Q.length) return []; want = want || [];
     const vals = r => r.slice(1).map(cell).filter(v => /\d/.test(v) && v.length >= 2), rows = [].concat(...Q.map(x => rowsMo(statOf(x)).map(z => ({ mo: z.mo, v: vals(z.r) })))).filter(z => z.mo), of = f => new Set([].concat(...rows.filter(f).map(z => z.v)));
-    const all = [...of(() => true)], wv = of(z => want.indexOf(z.mo) >= 0); if (!wv.size) return [];
+    const all = [...of(() => true)], wv = of(z => want.indexOf(z.mo) >= 0), byMo = m => of(z => z.mo === m), on = wv.size > 0;
     const extra = nz(JSON.stringify((results || []).filter(x => x && x.r && x.r.ok && !isAT(x)).map(x => x.r.value))), P = S(text).split(/(?<=[.!?。])\s+|\n+/).filter(z => z.trim() && !/^\s*\|/.test(z));
+    /* 표에 있는 건수와 그 차이·합이 아니고, 다른 자료·앞 대화에도 없는 'N건' — 기간 이름을 달고 쓴 문장만(평균·비율 계산은 제외) */
+    const src = nz(JSON.stringify((results || []).map(x => x && x.r && [x.r.value, x.r.tradeTables]))) + nz(said), cn = [...new Set((src.match(/\d+(?=건)/g) || []).map(Number))].slice(0, 80), known = n => cn.some(q => q === n || cn.some(w => Math.abs(q - w) === n || q + w === n));
+    const made = c => !/평균|꼴|당\s|하루|매달|한\s*달에/.test(c) && [...nz(c).matchAll(/(약|대략|거의)?(?<![\d.])(\d+)(여)?건(?!이상|이하|미만|초과|넘|당)/g)].some(m => !known(+m[2]) && !((m[1] || m[3]) && cn.some(q => Math.abs(q - m[2]) <= q * 0.1)));
     let ctx = [], good = false; const bad = [], other = [];
-    P.forEach(c => { const n = [...new Set(AP.read(c).hits.map(h => h.v))]; if (n.length) ctx = n; const B = nz(strip(c)), V = all.filter(v => inText(v, B) && !inText(v, extra)); if (!V.length) return;
+    P.forEach(c => { const hits = AP.read(c).hits, n = [...new Set(hits.map(h => h.v))]; if (n.length) ctx = n; const B = nz(strip(c)), V = all.filter(v => inText(v, B) && !inText(v, extra) && !(/건$/.test(v) && AVG.test(c) && !wv.has(v)));
+      if (n.length && made(c)) { bad.push(c); return; } if (!V.length) return;
+      if (n.length > 1 && !pairOk(c, hits, V, byMo)) { bad.push(c); return; } if (!on) return;
       const lab = n.length ? n : ctx, inW = !lab.length || lab.some(m => want.indexOf(m) >= 0);
       if (inW) { const okV = lab.length ? of(z => lab.indexOf(z.mo) >= 0) : wv; if (V.every(v => okV.has(v))) good = good || V.some(v => wv.has(v)); else bad.push(c); return; }
       const mine = of(z => lab.indexOf(z.mo) >= 0); (V.every(v => mine.has(v)) ? other : bad).push(c); });
     return good ? bad : bad.concat(other); }
+  /** 문장들이 말한 기간(개월) — 물어본 기간을 모를 때 그 기간들의 줄로 바꾸려고 */
+  const monthsIn = L => { const AP = mod('JDJ_APERIOD', './asst-period.js'); return AP ? [...new Set([].concat(...L.map(c => AP.read(c).hits.map(h => h.v))))] : []; };
   /** 글에 그 조회들에만 있는 값(건수·금액)이 있는지 — keep 에도 있는 값은 빼고 봄 */
   function hasOnly(text, items, keep) { const B = nz(strip(text)), K = new Set([].concat(...keep.map(valuesOf))); return items.some(x => valuesOf(x).some(v => !K.has(v) && inText(v, B))); }
-  const API = { sumLine, wrongRows, hasOnly, pick, idOf, failedQueries, misattributed, sayMis, fixMis, mixedSums, sayMix, dropMix, noteOf };
+  const API = { sumLine, wrongRows, monthsIn, hasOnly, pick, idOf, failedQueries, misattributed, sayMis, fixMis, mixedSums, sayMix, dropMix, noteOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ATABLES = API;
 })(typeof window !== 'undefined' ? window : globalThis);
