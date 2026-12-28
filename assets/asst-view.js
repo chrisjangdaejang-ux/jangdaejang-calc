@@ -114,6 +114,10 @@
     /* '효자동'처럼 법정동이 '효자동1가·2가…'로 나뉜 곳은 그 이름으로 시작하는 동을 모두(12/26 연속 대화: '전주 효자동 단독' 0건 → 구 전체로 답하던 것) */
     if (dong && !rows.length) { const st = dong.replace(/동$/, ''), ds = [...new Set(all.map(r => r.dong).filter(d => d && st.length >= 2 && String(d).indexOf(st) === 0))]; if (ds.length && ds.length <= 8) rows = L.filter(all, { dong: ds.join(',') }); }
     if (a.sub) { const sb = String(a.sub), okS = r => String(r.sub || '') === sb || String(r.sub || '').replace(/지$/, '') === sb, kp = rows.capped, kd = rows.pend; rows = rows.filter(okS); if (kp) rows.capped = kp; if (kd) rows.pend = kd; }   // 토지 지목(대·전·답… — 3회차 qa0607 '지목 대인 토지')
+    /* 면적 조건(v2 질문 해결 판정 10회차 — '수유동 전용 59㎡대 아파트 최근 6개월'에 모든 면적 거래를 보여 주던 것): amin·amax(전용·연면적 ㎡, 끝 포함)를 주면 그 면적 거래만으로
+       기간 표·대표값·건수·최근 계약을 같이 냄(기간 끝 날은 그대로 시·군·구 공개 자료 끝 날). 그 면적 거래가 없으면 빈 묶음 + areaNone(다른 면적 거래 수) — 다른 면적으로 대신하지 않음 */
+    const amin = +a.amin > 0 ? +a.amin : 0, amax = +a.amax > 0 ? +a.amax : 0;
+    if ((amin || amax) && rows.length) { const n0 = rows.length; rows = L.filter(rows, { amin: amin || undefined, amax: amax || undefined }); if (!rows.length && !a.raw) { const E0 = []; E0.areaNone = { other: n0 }; return E0; } }
     if (a.raw) return { code, gu: ((ix.sgg || {})[code] || {}).name || '', sd: ((ix.sgg || {})[code] || {}).sido || '', all, rows, dong };
     if (!rows.length) return null;
     /* 셀 수 있는 첫 날: 연도 파일은 받은 첫 해 1월 1일(자료 시작이 더 늦으면 그날), 공개 파일은 가장 오래된 계약 달의 1일 — 고른 기간이 더 길면 표에 'O부터 센 값'으로 밝힘 */
@@ -122,7 +126,10 @@
     /* 기간 끝 날 = 공개 자료 끝 날(검색 화면 trades/ 와 같음 — 연도 파일 색인의 to, 없으면 그 시·군·구 전체에서 가장 최근 계약일). 동 안 마지막 계약일부터 세면
        '최근 1년'이 화면과 달라지던 것(#654 값 일치 점검 C: 개포동 단독 AI 12건 · 검색 화면 11건) */
     const t1 = String((all.tx && all.tx.last) || '').replace(/\D/g, ''), t2 = String((all[0] && all[0].date) || '').replace(/\D/g, ''), to = t1 > t2 ? t1 : t2;   // 색인 끝 날과 실제 가장 최근 계약 중 늦은 날
-    return L.groups(hit.k, rows, { g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong, months: mo || undefined, loadedFrom, to: /^\d{8}$/.test(to) ? to : undefined });
+    const G = L.groups(hit.k, rows, Object.assign({ g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong, months: mo || undefined, loadedFrom, to: /^\d{8}$/.test(to) ? to : undefined }, amin ? { amin } : {}, amax ? { amax } : {}));
+    if ((amin || amax) && Array.isArray(G)) { const lab = String(a.alabel || '') || `${amin ? Math.round(amin * 10) / 10 + '㎡' : ''}~${amax ? Math.round(amax * 10) / 10 + '㎡' : ''}`, Kt = K.t || '';
+      G.forEach(g => { if (g && typeof g.cap === 'string') g.cap = Kt && g.cap.indexOf(Kt) >= 0 ? g.cap.replace(Kt, `${Kt} ${lab}`) : `${g.cap} · ${lab}`; if (g) { const R = a.arange || {}; g.area_band = { lo: R.lo || amin || null, hi: R.hi || amax || null, loEx: R.loEx || 0, hiEx: R.hiEx || 0, label: lab }; } }); }
+    return G;
   }
   /** 지역 매매·전월세 짝 통계(engine #333 12/23 — 오피스텔 수익률·빌라 전세 안전·전세가율 높은 곳): 같은 시·군·구(·동)의 최근 1년 매매 중간값과 전세·월세 중간값 → 전세가율·단순 수익률.
       mode 'rank' 는 동별(아파트는 단지별) 전세가율 높은 순. 면적대(area ±15%)를 주면 그 면적만. 모두 공개 실거래 값 그대로의 중간값 — 추정 없음 */
@@ -249,7 +256,7 @@
     return 'sise';
   }
   function shortcuts(results, t, E) {
-    E = E || {}; const R = (results || []).filter(x => x && x.tool), L = [], put = (tt, href) => { if (href && !L.some(l => l.href === href) && L.length < 3) L.push({ t: tt, href, sc: 1 }); };
+    E = E || {}; let R = (results || []).filter(x => x && x.tool); const L = [], put = (tt, href) => { if (href && !L.some(l => l.href === href) && L.length < 3) L.push({ t: tt, href, sc: 1 }); };
     const AT = root.JDJ_ATOOLS || (typeof require === 'function' ? (() => { try { return require('./assistant-tools.js'); } catch (e) { return null; } })() : null);
     /* 단지: 이번 도구 결과의 단지(단지 찾기 value) */
     const dj = R.map(x => x.tool === 'danji_find' && x.r && x.r.ok && x.r.value ? x.r.value : (x.args && x.args.danji && typeof x.args.danji === 'object' ? x.args.danji : null)).filter(Boolean).pop();
@@ -258,7 +265,12 @@
     let code = ''; for (const x of R) { const a = x.args || {}; if (/^\d{5}$/.test(String(a.code || ''))) code = String(a.code); else if (typeof a.region === 'string' && a.region && E.G && E.G.extract) { const e = E.G.extract(a.region, { sgg: sg, sido: E.sidoList || [] }); if (e && e.region && e.region.code) code = String(e.region.code); } }
     if (!code && dj && /^\d{5}$/.test(String(dj.code || ''))) code = String(dj.code);
     if (!code && t && E.G && E.G.extract) { const e = E.G.extract(String(t), { sgg: sg, sido: E.sidoList || [] }); if (e && e.region && e.region.code) code = String(e.region.code); }
-    const kindArg = (R.map(x => (x.args || {}).kind).filter(Boolean).pop()) || (/오피스텔/.test(t) ? 'offi' : /(빌라|다세대|연립)/.test(t) ? 'villa' : /(상가|건물|빌딩)/.test(t) ? 'comm' : /(토지|땅)/.test(t) ? 'land' : 'apt');
+    /* 종류 근거는 이어 묻기 단추와 같은 한 곳(asst-style activeKind) — 모르면 전월세 바로가기를 만들지 않음(아파트 기본값 금지) */
+    const ASK = root.JDJ_ASTYLE || (typeof require === 'function' ? (() => { try { return require('./asst-style.js'); } catch (e) { return null; } })() : null), KI = ASK && ASK.kindInfo ? ASK.kindInfo(t, R, E.ctxAll) : { k: '', block: '', neg: new Set(), pos: new Set() }, K = KI.k;
+    /* 사용자가 거절한 종류는 주제·바로가기 근거에서 뺌(도구 인자의 종류·이번 말의 낱말 모두) */
+    const NK = x => KI.neg.has(x === 'building' || x === 'comm' ? 'shop' : x === 'off' ? 'offi' : x); R = R.map(x => NK(String((x.args || {}).kind || '')) ? Object.assign({}, x, { args: Object.assign({}, x.args, { kind: '' }) }) : x);
+    if (KI.neg.size) { const W = { shop: /(상가|점포|꼬마\s*빌딩|빌딩|통\s*건물|건물)/g, factory: /(공장|창고)/g, land: /(토지|땅|임야|농지|지목)/g }; Object.keys(W).forEach(k => { if (KI.neg.has(k)) t = String(t || '').replace(W[k], ' '); }); }
+    const kindArg = K || KI.block ? K : (R.map(x => (x.args || {}).kind).filter(Boolean).pop()) || (/오피스텔/.test(t) ? 'offi' : /(빌라|다세대|연립)/.test(t) ? 'villa' : /(단독\s*주택|다가구|단독)/.test(t) ? 'house' : /(상가|건물|빌딩|공장|창고)/.test(t) ? 'comm' : /(토지|땅)/.test(t) ? 'land' : 'apt');
     const area = R.map(x => +((x.args || {}).area) || 0).filter(v => v > 0).pop() || 0;
     /* 주제가 이번 말·도구로 안 잡히면(기본 '시세') 앞 사용자 말(E.ctxU — 최근 2개)로 다시(4회차 바로가기 47턴: '그럼 5억 정도면 어디를 볼 수 있어?'(앞 말 '전세는?')에 전월세 바로가기 없음) */
     const has = R0 => (R0 || []).some(x => x && x.r && x.r.ok && /^(recent_trades|area_trades|market_lookup|region_rank|price_trend|danji_compare)$/.test(x.tool));   // 이번 턴이 시세 도구를 썼으면 시세 그대로
@@ -267,25 +279,29 @@
     if (tp === 'sise' && E.ctxAll && !has(R)) { const t3 = topicOf([], E.ctxAll); if (t3 !== 'sise' && t3 !== 'check') tp = t3; }
     const has0 = re => R.some(x => re.test(x.tool));
     const danjiH = dj && AT && AT.danjiHref ? AT.danjiHref(dj, area ? String(area) : '') : '';
+    /* 전월세 화면(jeonse/)이 받는 종류만: 아파트 a·주택(단독·다가구) d·오피스텔 o·빌라 v — 상가·빌딩·토지·공장은 전월세 화면이 없어 링크를 내지 않음(12/28 ChatGPT HOLD #926 DQ7 — 다가구·오피스텔 별칭·상가가 아파트 k=a 로 가던 것) */
+    const JK = ({ apt: 'a', offi: 'o', villa: 'v', house: 'd' })[K] || '', jeonseH = JK ? 'jeonse/?' + ['k=' + JK, code ? 'g=' + code : ''].filter(Boolean).join('&') : '';
     const KD = { offi: 'o', off: 'o', villa: 'v', house: 'd', house_rent: 'd', shop: 'bld', building: 'bld', comm: 'bld', factory: 'bld', land: 'land' }, kd = KD[kindArg] || '';
-    const mapH = kd ? 'map/?kd=' + kd : code ? 'map/?hq=' + encodeURIComponent(JSON.stringify({ d: [], g: [code], t: ['apt'], l: [], b: null, r: null, w: null, p: null, a: null, y: null, x: 0, f: { any: [], all: [] } })) : 'map/';   // 지도 종류 kd(assets/map-kinds.js) · 아파트는 지역 조건(hq)
-    const ck = CK_T[kindArg] || 'apt', checkH = 'check/?' + ['t=' + ck, code ? 'g=' + code : '', dj && dj.dong ? 'dn=' + encodeURIComponent(dj.dong) : ''].filter(Boolean).join('&');
+    const mapH = kd ? 'map/?kd=' + kd : KI.block ? 'map/' : code ? 'map/?hq=' + encodeURIComponent(JSON.stringify({ d: [], g: [code], t: ['apt'], l: [], b: null, r: null, w: null, p: null, a: null, y: null, x: 0, f: { any: [], all: [] } })) : 'map/';   // 지도 종류 kd(assets/map-kinds.js) · 아파트는 지역 조건(hq)
+    const ck = CK_T[kindArg] || 'apt', checkH = 'check/?' + [KI.block ? '' : 't=' + ck, code ? 'g=' + code : '', dj && dj.dong ? 'dn=' + encodeURIComponent(dj.dong) : ''].filter(Boolean).join('&');
     const nm = dj && dj.apt ? String(dj.apt).slice(0, 20) : '';
     switch (tp) {
       case 'cgt': put('양도세 계산기', 'tax/#cgt'); break;
-      case 'acq': put('취득세 계산기', 'tax/#acq'); if (/(부대|중개|복비)/.test(String(t || ''))) put('부대비용 계산기', 'tax/cost/'); break;
+      case 'acq': if (/(전세\s*(끼|안고|를\s*끼)|갭)/.test(String(t || '')) && jeonseH) put('전월세 시세', jeonseH);   // '전세 끼고 사면 내 돈'(10회차 r3-3)은 전세 시세도
+        put('취득세 계산기', 'tax/#acq'); if (/(부대|중개|복비)/.test(String(t || ''))) put('부대비용 계산기', 'tax/cost/'); break;
       case 'cpt': put('종부세·재산세 계산기', 'tax/#cpt'); break;
       case 'check': put('매물 가격 확인', checkH); break;
       case 'cy': put('청약 공고·가점', 'chungyak/'); break;
-      case 'comm': put(kd === 'land' ? '토지 지도' : '상가·건물 지도', 'map/?kd=' + (kd === 'land' ? 'land' : 'bld')); put('매물 가격 확인', 'check/?t=' + (ck === 'land' ? 'land' : 'comm') + (code ? '&g=' + code : '')); break;
+      case 'comm': if (KI.block) { const P = [...KI.pos]; if (P.length && P.every(k => /^(shop|factory|land)$/.test(k))) { if (P.some(k => k !== 'land')) put('상가·건물 지도', 'map/?kd=bld'); if (KI.pos.has('land')) put('토지 지도', 'map/?kd=land'); } else put('지도에서 보기', 'map/'); break; }   // 여러 종류 비교·거절: 한 종류로 단정하지 않음
+        put(kd === 'land' ? '토지 지도' : '상가·건물 지도', 'map/?kd=' + (kd === 'land' ? 'land' : 'bld')); put('매물 가격 확인', 'check/?t=' + (ck === 'land' ? 'land' : 'comm') + (code ? '&g=' + code : '')); break;
       case 'loan': put('대출 계산기', 'loan/'); break;
-      case 'rent': if (/(보증\s*보험|반환\s*보증|HUG|깡통|역전세|위험|안전|떼일|돌려\s*받)/i.test(String(t || '')) || has0(/^(hug_check|lease_calc)$/)) put('전세 안전 점검', 'jeonse/safety/'); put('전월세 시세', 'jeonse/?' + ['k=' + (kindArg === 'offi' ? 'o' : kindArg === 'villa' ? 'v' : 'a'), code ? 'g=' + code : ''].filter(Boolean).join('&')); break;
+      case 'rent': if (/(보증\s*보험|반환\s*보증|HUG|깡통|역전세|위험|안전|떼일|돌려\s*받)/i.test(String(t || '')) || has0(/^(hug_check|lease_calc)$/)) put('전세 안전 점검', 'jeonse/safety/'); if (jeonseH) put('전월세 시세', jeonseH); break;
       default: break;
     }
     /* 부동산 종류 바로가기는 늘(대표 '답 끝 해당 카테고리 바로가기' · 4회차 s073 '세종시 토지 분양'·s151 '통건물 분양'에 분양 화면만): 토지 → 토지 지도, 상가·건물·공장 → 상가·건물 지도 */
-    if (kd === 'land' || /(토지|땅|임야|농지|지목)/.test(String(t || ''))) put('토지 지도', 'map/?kd=land'); else if (kd === 'bld' || /(상가|건물|빌딩|공장|창고|사무실)/.test(String(t || ''))) put('상가·건물 지도', 'map/?kd=bld');
-    if (danjiH) put(nm ? `${nm} 내 집 시세` : '내 집 시세', danjiH);
-    else if (tp === 'sise' || tp === 'rent' || tp === 'check') put('내 집 시세', kindArg === 'offi' ? 'mine/?t=o' + (code ? '&og=' + code : '') : kindArg === 'villa' ? 'mine/?t=v' + (code ? '&vg=' + code : '') : 'mine/');
+    if (KI.block) { /* 종류를 단정하지 않음 */ } else if (kd === 'land' || /(토지|땅|임야|농지|지목)/.test(String(t || ''))) put('토지 지도', 'map/?kd=land'); else if (kd === 'bld' || /(상가|건물|빌딩|공장|창고|사무실)/.test(String(t || ''))) put('상가·건물 지도', 'map/?kd=bld');
+    if (danjiH && !KI.neg.has('apt')) put(nm ? `${nm} 내 집 시세` : '내 집 시세', danjiH);
+    else if (!KI.block && (tp === 'sise' || tp === 'rent' || tp === 'check')) put('내 집 시세', kindArg === 'offi' ? 'mine/?t=o' + (code ? '&og=' + code : '') : kindArg === 'villa' ? 'mine/?t=v' + (code ? '&vg=' + code : '') : 'mine/');
     if (/^(sise|rent|check)$/.test(tp)) put('지도에서 보기', mapH);
     return L;
   }
@@ -471,7 +487,87 @@
     return pr0 ? pr0.r.parcelSt : null;
   }
 
-  const API = { v1extras, condOf, saidArgs, COND_T, topicOf, shortcuts, dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
+  /* 서류 올리기 단추(대표 12/28 14:49 실사용 — '등기부등본 분석하려고 해'에 '올리거나 붙여 주시면'만 답하고 올릴 곳을 안내하지 않아 '첨부 공간이 없다'고 느낌):
+     등기부·계약서·서류를 분석·확인하려는 말이면 답 단추 맨 앞에 [등기부등본 올리기 (사진·PDF)](누르면 첨부 창 — assets/doc-attach.js JDJ_ATTACH.open)와 안내 한 줄.
+     문구는 첨부 창 처리방침 문구(이 기기 안에서 읽고 서버로 보내지 않음)와 같은 뜻. v1·v2 공용 */
+  /* 12/28 ChatGPT HOLD #923: '등기부등본 발급 방법'·'주민등록등본 발급 어디서'·'임대차 계약 갱신청구권'·'등기부 분석은 하지 말고 시세만'에도 단추가 붙던 것 →
+     ① 서류 이름: 등기부(등본)·등기사항증명서·건축물대장·계약서(임대차·매매·전세·월세)·특약 — '주민등록/가족관계 등본'·'임대차 계약(서 없이)'은 서류 분석 대상 아님
+     ② 분석·검토·올리기 말이 있어야(‘어떻게·확인’만으로는 아님 — '어디서 확인해'는 발급 질문)
+     ③ 발급·떼는 법·작성 방법·양식·수수료·비용 같은 '방법' 질문, 서류를 빼 달라는 말(하지 말고·말고·빼고·필요 없어)은 단추 없음
+     ④ 첨부 모듈이 없거나 꺼진 화면(JDJ_ATTACH 없음·on() 거짓)은 단추를 내지 않음(닫힌 상태 유지) */
+  /* 12/28 ChatGPT 재검증 HOLD(17시): '위험한 부분 알려주세요'·'문제점'·'사진을 어떻게 보내?'·'이 서류 첨부할게'에 단추가 없고, '검토하지 않아도 돼. 시세 확인해 줘'에는 붙던 것 →
+     말을 절로 나눠 봄: 서류를 안 보겠다는 절은 통째로 빼고(그 절의 서류 이름이 뒤 '시세 확인'에 이어지지 않게), 남은 절에 서류 + 보려는·보내려는 말이 있을 때만.
+     AI 답이 스스로 서류를 올려 달라고 했으면 그 뜻을 따름(이번 말에서 서류를 거절했으면 제외). 단추만 더하고 답 내용은 그대로 */
+  const DOC_RX = /(등기\s*부|등기\s*사항\s*(전부\s*)?증명서|(?<!(주민\s*등록|가족\s*관계|주민)\s*)등본|건축물\s*대장|계약\s*서|특약)/,
+    DOC_ANY = /(?:^|[\s,.])(?:이|그|저|내|제|우리|받은|가진)\s*(서류|문서)|^\s*(서류|문서)/,
+    DOC_NOT = /(주민\s*등록|가족\s*관계|기본\s*증명|초본)/,
+    DOC_SEND = /(올리|올려|올릴|첨부|보낼|보내(?!\s*(줘|주세|주시|달))|보여\s*(줄|드릴)|찍어|찍은|찍었|사진|스캔|파일|PDF)/i,
+    DOC_DO = /(분석|검토|해석|점검|살펴|읽어|풀어|봐|확인\s*(해|부탁|좀|받|하고\s*싶)|괜찮|문제|위험|안전|이상\s*(없|있)|맞는지|맞아\?|떼\s*왔|뗐|받아\s*왔|발급\s*받았)/,
+    DOC_HOW = /((발급|떼|뗄|열람|출력|인쇄)\s*(하는|받는|받으|하려|받을|할\s*수|방법|어떻게|어디|비용|수수료|절차|가능|해야|돼|되)|어디서\s*(발급|떼|뗄|확인|열람|받|볼)|(작성|쓰는|쓸\s*때|써야|쓰는\s*법|써\s*줘)|양식|서식|샘플|예시|수수료|비용\s*(얼마|이|은)|인터넷\s*등기소|정부\s*24|무인\s*발급)/,
+    DOC_NEG = /(하지\s*(말|마)|말고|말구|대신|아니(고|라|며)|아닌(?!\s*(지|가|데))|빼고|빼\s*줘|없이|필요\s*(없|업)|생략|제외|됐고|됐어|그만|싫|관심\s*없|건너|(^|\s)안\s*(할|해|하|볼|봐|보|올|읽)|(하|보|올리|읽)지\s*않(?!\s*(은지|나|을까|은가|는지)))/,
+    DOC_OTHER = /(시세|실거래|가격|세금|취득세|양도세|대출|매물|금리|청약)/;
+  /* 12/28 ChatGPT 재검증 HOLD(22:06): '등기부 대신 계약서'·'등기부가 아닌 매매계약서'·'등기부는 필요 없으니 계약서'에 등기부 단추가 붙거나 없고, AI 가 '올려 주실 필요 없어요'라고 해도 단추가 붙던 것 →
+     ① 거절·전환 말 앞의 서류는 빼고 뒤에 말한 서류만 다시 읽음 ② AI 답은 확실한 긍정 요청일 때만 요청으로 봄(인용·부정·남이 보내는 말 제외) ③ AI 가 올리지 말라·필요 없다고 했으면 사용자 말과 상관없이 단추 없음 */
+  const docsIn = x => { const o = []; if (/(등기|(?<!(주민\s*등록|가족\s*관계|주민)\s*)등본)/.test(x)) o.push('등기부등본'); if (/(계약\s*서|특약)/.test(x)) o.push('계약서'); if (/건축물\s*대장/.test(x)) o.push('건축물대장'); return o; };
+  const QUOTE = /"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’|'[^'\n]*'|「[^」\n]*」|『[^』\n]*』/g, SENDW = /(올려|올리|첨부|보내|붙여)/;
+  const unquote = x => String(x || '').replace(QUOTE, m => (SENDW.test(m) ? ' ' : m));   // 남의 말을 옮긴 '올려 주세요'는 요청이 아님
+  /** 말 → { live 서류를 말한 살아 있는 절들, no 서류를 안 보겠다고 함, send 보내려는 말, drop 거절한 서류 이름들 } */
+  function docRead(t) {
+    const out = { live: '', no: false, send: false, drop: [] }; let carry = '', dead = false;
+    const clause = c0 => { const c = c0.trim(); if (!c) return;
+        const c1 = c.replace(/(주민\s*등록|가족\s*관계|주민)\s*등본/g, ' '), has = DOC_RX.test(c1) || DOC_ANY.test(c1);
+        if (DOC_NEG.test(c)) { const m = DOC_NEG.exec(c), rest = c.slice(m.index + m[0].length); if (has || carry || /(분석|검토|서류)/.test(c)) { out.no = true; out.drop.push(...docsIn(c.slice(0, m.index))); dead = true; carry = ''; } if (/(말고|말구|빼고|없이|제외|대신|아니|아닌)/.test(m[0]) && DOC_RX.test(rest)) clause(rest); return; }
+        if (/(올려|보내|첨부해)\s*(달라|주세요라|주라|라고|라는)/.test(c)) return;   // '계약서 올려 달라는 문자가 왔는데'
+        if (DOC_SEND.test(c) && (has || carry)) out.send = true;
+        if (has) { out.live += ' ' + c; carry = c; dead = false; }
+        else if (carry && !dead && !DOC_OTHER.test(c) && (carry[0] !== '!' || DOC_SEND.test(c))) out.live += ' ' + c; };
+    unquote(t).split(/(?<=[.!?。\n])\s*|,\s*/).forEach((sn, si) => { if (si) carry = carry && carry.replace(/^!/, '') ? '!' + carry.replace(/^!/, '') : '';   // 다음 문장에는 '어떻게 보내?' 같은 보내는 말만 이어짐
+      sn.split(/(?<=(?:고|는데|은데|지만|니까|으니|므로|(?<!약|명|기|곳|에)서))\s+/).forEach(clause); });
+    out.live = out.live.trim(); return out; }
+  const docName = q => { const d = docsIn(q); return d.length === 1 && d[0] !== '건축물대장' ? d[0] : '서류'; };   // 두 서류를 함께 말하면 한 가지로 단정하지 않음
+  function docIntent(t) {
+    const R = docRead(t), q = R.live; if (!q || (DOC_NOT.test(String(t || '')) && !/(등기|계약\s*서|건축물|특약)/.test(q))) return '';
+    if (!R.send && !DOC_DO.test(q)) return '';
+    if (DOC_HOW.test(q) && !/(분석|검토|해석|점검|올리|올려|올릴|첨부|봐\s*(줘|주)|봐줘|괜찮|위험|문제)/.test(q.replace(DOC_HOW, ' '))) return '';
+    return docName(q); }
+  const SV = '(?:올려|올리|올릴|올린|업로드|첨부|보내|보낼|붙여|붙이)', DOCW = /(등기|등본|건축물\s*대장|계약\s*서|특약|서류|문서|파일|사진)/;
+  /* 보내는 말에 붙은 거절: '올려 주실 필요 없어요'·'보내 주시지 않아도'·'보내지 마세요'·'첨부하시면 안 돼요'·'굳이 올리지'. '올려 주시면 문제가 없는지'의 '없'은 아님(사이에 '면'이 있으면 끊음) */
+  const REFUSE = new RegExp(`${SV}(?:(?!면|주세요|요[\\s,.])[가-힣\\s]){0,14}?(?:지\\s*(?:는\\s*|도\\s*)?(?:마|말|않)|(?:필요|이유|의무)(?:는|가|까지|까지는|도|조차)?\\s*(?:전혀\\s*)?(?:없|않)|수\\s*(?:는|가|도)?\\s*없|불필요|삼가|피하|피해|금물|금지|말고|말아|없이)|${SV}[가-힣\\s]{0,6}?면\\s*(?:절대\\s*)?안\\s*(?:돼|되|됩)|(?:^|\\s)(?:안|못)\\s*(?:올리|올려|보내|첨부|붙이|붙여)|(?:등본|등기부|계약\\s*서|서류|문서|파일|사진)(?:은|는|이|가|을|를|도)?\\s*(?:(?:따로|굳이|여기서는?|이곳에서는?|저희가|직접)\\s*)*(?:필요\\s*(?:는\\s*)?없|필요하지\\s*않|없어도|안\\s*(?:주셔|내셔)|받지\\s*않)`);
+  const sents = x => String(x || '').split(/(?<=[.!?。])\s+|\n+/).filter(l => l && !/^\s*>/.test(l));
+  /** AI 답이 서류를 올리지 말라·올릴 필요 없다고 함 → 거절한 서류 이름들(특정하지 않았으면 ['*']) */
+  function docRefused(text) {
+    const out = []; let last = [];
+    sents(unquote(text)).forEach(sn => { const d = docsIn(sn), parts = sn.split(/,\s*|(?<=(?:고|는데|은데|지만|니까|으니|므로|(?<!약|명|기|곳|에)서|면))\s+/); let cur = d.length ? [] : last;
+      parts.forEach(c => { const dc = docsIn(c); if (dc.length) cur = dc; if (!REFUSE.test(c)) return;
+        if (!dc.length && /(주민\s*(등록)?\s*번호|비밀\s*번호|계좌\s*번호|카드\s*번호|개인\s*정보|신분증|연락처)/.test(sn) && !DOCW.test(sn)) return;   // '주민등록번호는 보내지 마세요'는 서류 거절이 아님
+        out.push(...(dc.length ? dc : /(파일|사진|서류|문서)/.test(c) || !cur.length ? ['*'] : cur)); });
+      if (d.length) last = d; });
+    return out; }
+  /** AI 답이 스스로 서류를 올려·붙여 달라고 확실히 부탁한 문장(기관·다른 사람에게 보내라는 안내, 옮긴 말, 부정은 아님) → 서류 이름 */
+  function docWanted(text, q) {
+    const ASKW = /(올려|올리|첨부|업로드|보내|붙여)[^.!?,\n]{0,12}?(주세요|주시겠어요|주실래요|줄래요?|주시면|주면|보세요)(?!\s*(라|안\s*(돼|되|됩)))/, UR = docRead(q);
+    const NOTUS = /(구청|시청|주민\s*센터|은행|홈택스|정부\s*24|등기소|제출|접수|신청|기관|조합)|(집\s*주인|임대인|임차인|세입자|중개사(무소)?|매도인|매수인|상대방|법무사|변호사|세무사)(님)?\s*(이|가|께서|께|에게|한테|에|측)(?=\s)/;
+    for (const x of sents(unquote(text))) { if (!ASKW.test(x) || !DOCW.test(x.replace(/사진|파일/g, '')) || DOC_NOT.test(x) || NOTUS.test(x) || REFUSE.test(x) || /(라는|라고|달라|더라도)/.test(x)) continue;
+      const L = docRead(x).live; if (!L || !ASKW.test(L)) continue;
+      const n = docName(L); if (n !== '서류' || docsIn(L).length) return UR.drop.some(d => docsIn(L).indexOf(d) >= 0) ? '' : n; return UR.live && DOC_RX.test(UR.live) ? docName(UR.live) : '서류'; }
+    return ''; }
+  /** ctx: { u 직전 사용자 말, b 직전 비서 답 } — '사진 어떻게 보내?' 같은 이어 묻기 */
+  function docAsk(msg, t, ctx) {
+    if (!msg || !msg.hy) return false;
+    const A = root.JDJ_ATTACH; if (!A || typeof A.on !== 'function' || typeof A.open !== 'function' || !A.on()) return false;   // 첨부 모듈이 없거나 꺼진 화면에서는 단추를 내지 않음
+    const R = docRead(t); let kind = docIntent(t);
+    if (!kind && !(R.no && !R.live)) { kind = docWanted(msg.hy.t, t);
+      if (!kind && ctx && DOC_SEND.test(String(t || '')) && !DOC_NEG.test(String(t || '')) && !DOC_OTHER.test(String(t || ''))) kind = docIntent(ctx.u) || docWanted(ctx.b, ctx.u); }
+    if (!kind) return false;
+    /* AI 답이 올리지 말라·필요 없다고 했으면 단추를 뺌(다른 서류만 거절한 것이면 그대로) */
+    { const X = docRefused(msg.hy.t); if (X.indexOf('*') >= 0 || X.indexOf(kind) >= 0 || (kind === '서류' && X.length)) return false; }
+    const lab = `${kind} 올리기 (사진·PDF)`;
+    const Q = Array.isArray(msg.hy.quick) ? msg.hy.quick.filter(x => x && x[0] !== '^attach') : [];
+    msg.hy.quick = [['^attach', lab]].concat(Q).slice(0, 7);
+    const line = `아래 [${lab}] 단추나 입력칸 왼쪽 📎 단추로 올려 주세요. 사진·파일은 이 기기 안에서만 읽고, 집예보 서버를 포함해 어디에도 보내거나 저장하지 않아요.`;
+    if (String(msg.hy.t || '').indexOf('📎') < 0) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n' + line;
+    return true; }
+  const API = { docAsk, docIntent, docRead, docWanted, docRefused, DOC_RX, v1extras, condOf, saidArgs, COND_T, topicOf, shortcuts, dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_AVIEW = API;
 })(typeof window !== 'undefined' ? window : globalThis);

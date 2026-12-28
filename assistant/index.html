@@ -137,13 +137,16 @@
 <script src="../assets/bldmap-core.js?v=6"></script>
 <script src="../assets/comm-bldg.js?v=3"></script>
 <script src="../assets/asst-tool-comm.js?v=4"></script>
+<script src="../assets/asst-req.js?v=1"></script>
 <script src="../assets/asst-tool-commloan.js?v=1"></script>
 <script src="../assets/jeonse-guar.js?v=1"></script>
 <script src="../assets/asst-tool-jeonse.js?v=1"></script>
 <script src="../assets/asst-lot.js?v=3"></script>
+<script src="../assets/asst-period.js?v=1"></script>
 <script src="../assets/weekly-core.js?v=7"></script>
 <script src="../assets/house-yield.js?v=2"></script>
 <script src="../assets/asst-view.js?v=1"></script>
+<script src="../assets/asst-tables.js?v=1"></script>
 <script src="../assets/assistant-tools.js?v=98"></script>
 <script src="../assets/redev-note.js?v=1"></script>
 <script src="../assets/assistant-future.js?v=6"></script>
@@ -896,7 +899,7 @@ html body.gchat-on .jtab{display:flex!important}
       var last = L && i === k;
       return row('<div class="gb bot">' + esc(m.t) + (m.why ? '<small class="gwhy">' + esc(m.why) + '</small>' : '') + (m.t === GREET.t || /^안녕하세요, 저는 AI 비서예요/.test(m.t) ? GREET_NOTE : '') + '</div>'
         + (m.pz ? '<div class="qs2"><button type="button" data-qv="^rs:' + esc(m.id || '') + '">이어서 하기</button></div>' : '')   // 묻던 길잡이 흐름을 잠시 둠(대표 12/8) — 누르면 묻던 질문부터 다시
-        + (m.quick && (last || m.t === GREET.t) ? '<div class="qs2">' + m.quick.map(function (qv) { return qv[0] === '^sise' ? '<button type="button" data-sise="1">' + esc(qv[1]) + '</button>' : '<button type="button" data-qv="' + esc(qv[0]) + '">' + esc(qv[1]) + '</button>'; }).join('') + '</div>' : ''), cont);
+        + (m.quick && (last || m.t === GREET.t) ? '<div class="qs2">' + m.quick.map(function (qv) { return qv[0] === '^attach' ? '<button type="button" data-attach="1">📎 ' + esc(qv[1]) + '</button>' : qv[0] === '^sise' ? '<button type="button" data-sise="1">' + esc(qv[1]) + '</button>' : '<button type="button" data-qv="' + esc(qv[0]) + '">' + esc(qv[1]) + '</button>'; }).join('') + '</div>' : ''), cont);
     }
     return null;
   }
@@ -1108,6 +1111,11 @@ html body.gchat-on .jtab{display:flex!important}
   /* v2 가 켜져 있으면 대화창의 모든 질문 단추('~…' — 소식 카드 추천 질문·이어서 물어보기 줄·빠른 단추·답 아래 칩)를 손으로 친 질문과 같은 경로('^q:')로
      (대표 12/26 '질문 가로채기 완전히 제거' · 12/27 개발 순서 3단계 연속 상담: 단추 질문도 v2 가 앞 대화·카드 근거와 함께 답). guide.js 클릭 처리보다 먼저(캡처 단계)에 값만 바꿈.
      일정 보기(#)·할 일 추가(+ !)·이어서 하기(^rs:)처럼 질문이 아닌 단추는 그대로. v2 가 꺼진 기기는 지금 그대로 */
+  /* 서류 올리기 단추(답 안 [등기부등본 올리기] — 옛 판이 data-qv 로 그린 것 포함): 질문으로 보내지 않고 입력칸 📎 와 같은 첨부 창(12/28 ChatGPT HOLD #923) — 캡처 단계라 guide.js 질문 처리보다 먼저 */
+  document.addEventListener('click', function (e) {
+    var at = e.target && e.target.closest ? e.target.closest('#chat [data-attach], #chat [data-qv="^attach"]') : null;   // 서류 올리기 단추(옛 판이 data-qv 로 그린 것 포함) → 질문으로 보내지 않고 첨부 창
+    if (at) { e.preventDefault(); e.stopPropagation(); try { T('asst_attach_btn', {}); } catch (er) {} try { if (window.JDJ_ATTACH && window.JDJ_ATTACH.open) window.JDJ_ATTACH.open(); } catch (er) {} return; }
+  }, true);
   document.addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('#chat [data-qv]') : null; if (!b || !v2On()) return;
     var v = b.getAttribute('data-qv') || ''; if (v.charAt(0) === '~' && v.length > 1) b.setAttribute('data-qv', '^q:' + v.slice(1));
@@ -1747,6 +1755,7 @@ html body.gchat-on .jtab{display:flex!important}
   });
   $('chat').addEventListener('click', function (e) {
     /* 시작 단추 '우리 동네 시세': '시세'만으로는 어느 곳인지 몰라 길잡이가 엉뚱한 단지(이름에 '동네'가 든 단지)를 고를 수 있어요 → 단지 이름부터 여쭤봐요 */
+    if (e.target.closest('[data-attach]')) { T('asst_attach_btn', {}); try { if (window.JDJ_ATTACH && window.JDJ_ATTACH.open) window.JDJ_ATTACH.open(); } catch (er) {} return; }   // 답 안 [등기부등본 올리기] → 첨부 창(입력칸 📎 와 같은 창)
     if (e.target.closest('[data-sise]')) { T('asst_start', { v: 'sise' }); CHAT.push([{ who: 'me', t: '우리 동네 시세' }, { who: 'bot', t: '시세가 궁금한 아파트 단지 이름을 적어 주세요. 평형도 함께 적으면 더 정확해요(예: 잠실엘스 84㎡, 헬리오시티). 국토교통부 실거래 자료로 바로 찾아 드릴게요.' }]); setTimeout(function () { try { $('gcIn').focus(); } catch (x) {} }, 50); return; }
     var fub = e.target.closest('[data-fu]');
     if (fub) { var fx = FU[+fub.getAttribute('data-fu')]; if (fx) { T('asst_fu', { k: fx.k }); if (fx.q) CHAT.send(String(fx.q)); else if (fx.pan) openPan(fx.pan); } return; }
