@@ -55,6 +55,10 @@
       const hits = []; let h; while ((h = R.exec(part[k]))) { hits.push(h); if (hits.length > 1) break; }
       if (hits.length !== 1) return;
       const v = { rno: hits[0][1].replace(/,/g, '') };
+      /* 이 줄에 처음 적힌 금액(부기 변경 전) — 다음 줄 시작(순위번호 + 글자 + 날짜) 전까지에서만 */
+      const rest = part[k].slice(hits[0].index + hits[0][0].length), nx = rest.search(/\s\d{1,3}(?:-\d{1,3})?\s+[가-힣\d]{2,30}?\s+\d{4}\s*년/);
+      const am = /(?:채권최고액|전세금|임차보증금|보증금|청구금액)\s*금?\s*(\d{1,3}(?:,\d{3})+|\d{4,})\s*원/.exec(nx >= 0 ? rest.slice(0, nx) : rest.slice(0, 400));
+      if (am) v.amt0 = am[1];
       if (hits[0][2] && +hits[0][3] >= 1 && +hits[0][3] <= 12 && +hits[0][4] >= 1 && +hits[0][4] <= 31) v.cAt = `${hits[0][2]}-${String(hits[0][3]).padStart(2, '0')}-${String(hits[0][4]).padStart(2, '0')}`;
       try { Object.defineProperty(x, '_x', { value: v, enumerable: false, configurable: true, writable: true }); } catch (e) {}
     }));
@@ -135,6 +139,7 @@
     const basis = at ? `가장 먼저 설정된 근저당 등 담보 ${at.replace(/-/g, '.')} 기준(${row ? row.lab : '2018.9.18. 이전'})` : (o.unk ? '을구를 다 읽지 못해 기준 날짜를 확정하지 못했어요 — 일단 현행 기준' : '살아 있는 근저당 등 담보가 없어 현행 기준');
     const res = { at, row, basis, z, lv: 'n', t: '', s: '' };
     if (!z) { res.t = '지역을 확인하지 못해 최우선변제 기준을 고르지 못했어요'; res.s = Z.note || '등기부 주소를 읽지 못했어요. 아래 표에서 집이 있는 지역 기준을 확인해 주세요.'; return res; }
+    if (o.unk || o.unsure) { res.t = '최우선변제 대상인지 아직 확정할 수 없어요'; res.s = '등기부 일부를 읽지 못해 기준이 되는 담보 날짜·앞선 권리를 확정하지 못했어요. 그래서 먼저 받는 돈을 아래 계산에 넣지 않았어요. 원본을 확인한 뒤 판단해 주세요.'; return res; }
     if (!row) { res.t = `가장 먼저 설정된 담보(${at.replace(/-/g, '.')})가 2018년 9월 18일보다 이전이에요`; res.s = '그 시점 기준 금액은 국가법령정보센터 시행령 부칙에서 확인해 주세요.'; return res; }
     const c = row.v[z];
     if (!c) { res.t = `${ZONES[z]}의 ${row.lab} 기준 금액은 원문 확인이 필요해요`; res.s = '이 기간·지역 금액은 집예보가 아직 법령 원문으로 확인하지 못했어요.'; return res; }
@@ -257,18 +262,26 @@
     other: ['지상권·지역권 같은 그 밖의 권리예요. 무슨 뜻인지 중개사·법률 전문가에게 꼭 물어봐요.']
   };
   const NM = { lien: '근저당·전세권', seize: '압류·가압류', lease: '임차권등기', own: '단독·공동 소유', auction: '경매개시결정', prov: '가등기', trust: '신탁', notice: '예고등기', other: '그 밖의 권리' };
+  /** 갑구·을구 어느 쪽을 다 읽지 못했는지(판독 상태 miss) — 그쪽 항목은 '없어요'로 단정하지 않아요 */
+  function secUnsure(sum) {
+    const M = (sum && sum.q && sum.q.miss) || [], any = ['page', 'ocr', 'end'];
+    return { gap: M.some(z => any.indexOf(z.k) >= 0 || ['gap', 'gapRows', 'owner', 'share'].indexOf(z.k) >= 0 || (z.k === 'rows' && !/^을구/.test(z.t))),
+      eul: M.some(z => any.indexOf(z.k) >= 0 || ['eul', 'eulRows', 'amt'].indexOf(z.k) >= 0 || (z.k === 'rows' && !/^갑구/.test(z.t))) };
+  }
+  const SEC = { lien: 'eul', lease: 'eul', other: 'eul', seize: 'gap', auction: 'gap', prov: 'gap', trust: 'gap', notice: 'gap', disp: 'gap' };
   function areas(rep, sum, o) {
-    o = o || {}; const it = id => (rep.items || []).find(i => i.id === id);
+    o = o || {}; const it = id => (rep.items || []).find(i => i.id === id), SU = secUnsure(sum);
     const G0 = live(o.reg && o.reg.gap), has = re => G0.some(x => re.test(x.purpose || '') && !/말소/.test(x.purpose || ''));
     const row = id => {
       const x = it(id); if (!x) return null; const r = { id, n: NM[id], lv: x.lv, v: x.v, s: x.s, more: MORE[id] || [] };
       /* 압류·가압류(집주인)와 가처분(소유권 다툼)을 나눠 보여 줘요 — 판독 불가(n)면 그대로 '확인 필요' */
-      if (id === 'seize' && x.lv !== 'n') { const a = has(/압류/), d = has(/가처분/); r.n = '압류·가압류'; if (!a) { r.lv = 'g'; r.v = '없어요'; r.s = '지워지지 않은 압류·가압류가 보이지 않아요.'; } else if (d) r.s = x.s; }
+      if (id === 'seize' && x.lv !== 'n') { const a = has(/압류/), d = has(/가처분/); r.n = '압류·가압류'; if (!a) { if (SU.gap) { r.lv = 'n'; r.v = '확인 못 함'; r.s = '읽지 못한 곳이 있어 없다고 할 수 없어요. 원본에서 직접 확인해 주세요.'; } else { r.lv = 'g'; r.v = '없어요'; r.s = '지워지지 않은 압류·가압류가 보이지 않아요.'; } } else if (d) r.s = x.s; }
       if (id === 'seize' && x.lv === 'n') r.n = '압류·가압류';
+      if (r.lv === 'g' && SEC[id] && SU[SEC[id]]) { r.lv = 'n'; r.v = '확인 못 함'; r.s = `${SEC[id] === 'gap' ? '갑구' : '을구'}에 읽지 못한 곳이 있어 없다고 할 수 없어요. 원본에서 직접 확인해 주세요.`; }
       r.sv = r.lv === 'n' ? '확인 필요' : id === 'own' ? (sum.co ? '공동 소유' : sum.owner ? '단독 소유' : '확인 필요') : id === 'lien' ? (r.lv === 'g' ? '없어요' : r.v) : r.lv === 'g' ? '없어요' : '있어요';
       return r;
     };
-    const disp = () => { const gu = (it('seize') || {}).lv === 'n'; const d = !gu && has(/가처분/); return { id: 'disp', n: '가처분', lv: gu ? 'n' : d ? 'r' : 'g', v: gu ? '확인 못 함' : d ? '있어요' : '없어요', sv: gu ? '확인 필요' : d ? '있어요' : '없어요',
+    const disp = () => { const d = has(/가처분/), gu = !d && ((it('seize') || {}).lv === 'n' || SU.gap);  /* 판독 불가면 '없어요' 단정 안 함 */ return { id: 'disp', n: '가처분', lv: gu ? 'n' : d ? 'r' : 'g', v: gu ? '확인 못 함' : d ? '있어요' : '없어요', sv: gu ? '확인 필요' : d ? '있어요' : '없어요',
       s: gu ? '읽지 못한 곳이 있어 없다고 할 수 없어요. 원본에서 직접 확인해 주세요.' : d ? '이 집을 두고 다툼이 있어요. 지워지기 전에는 계약하지 않는 게 안전해요.' : '보이지 않아요.', more: [MORE.seize[1]] }; };
     const pick = ids => ids.map(row).filter(Boolean);
     const lvOf = rows => rows.some(r => r.lv === 'r') ? 'r' : rows.some(r => r.lv === 'n') ? 'n' : rows.some(r => r.lv === 'y') ? 'y' : 'g';
@@ -299,7 +312,7 @@
     const noSdep = o.sdepKnown === false && !(sdep > 0);
     const lo = Math.max(0.3, ratio - 0.1), saleLo = Math.round(price * lo), backLo = dep > 0 ? Math.min(dep, prio + Math.max(0, saleLo - prio - ahead)) : 0;
     const lv = o.unk || noSdep ? 'n' : !(dep > 0) ? 'n' : short <= 0 ? 'g' : short < dep * 0.3 ? 'y' : 'r';
-    const t = o.unk ? '등기부 일부를 읽지 못해 앞선 빚이 더 있을 수 있어요 — 아래 계산을 믿지 말고 원본 금액으로 다시 넣어 주세요'
+    const t = o.unk ? '등기부 일부를 읽지 못해 앞선 빚이 더 있을 수 있어요 — 아래 막대는 읽은 금액만으로 그린 참고예요. 원본 을구 금액을 꼭 확인해 주세요'
       : noSdep && dep > 0 ? '호수별로 나뉘지 않은 건물이라 먼저 들어온 다른 세입자 보증금을 알아야 계산이 맞아요 — 아래 \'직접 바꿔 보기\'에 넣어 주세요'
       : !(dep > 0) ? '내 보증금을 넣으면 경매 때 돌려받을 수 있는 돈을 계산해요'
       : short <= 0 ? '예상 경매가로 계산하면 내 보증금을 모두 돌려받을 수 있는 수준이에요' : `예상 경매가로 계산하면 내 보증금 중 약 ${man(short)}이 모자랄 수 있어요`;
@@ -376,13 +389,15 @@
   const maskNm = v => { if (GG && GG.maskName) return GG.maskName(v); const a = Array.from(String(v || '').trim()); return a.length <= 1 ? '*' : a.length === 2 ? a[0] + '*' : a[0] + '*'.repeat(a.length - 2) + a[a.length - 1]; };
   const amtLab = p => /전세권/.test(p) ? '전세금' : /임차권/.test(p) ? '임차보증금' : /(압류|가압류|경매|가처분)/.test(p) ? '청구금액' : '채권최고액';
   const noKey = n => { const m = /^(\d+)(?:-(\d+))?$/.exec(String(n)); return m ? +m[1] * 1000 + (+m[2] || 0) : -1; };
-  function docRow(x) {
+  function docRow(x, chg) {
     const X = x._x || {}, off = !!(x.cancelled && !x.rec && !x.sub);
-    const td = (h, v) => `<td data-h="${h}"><span>${v}</span></td>`;
+    const td = (h, v) => `<td data-h="${h}"${/^<span class="rr-dash">—<\/span>$/.test(v) ? ' class="e"' : ''}><span>${v}</span></td>`;
     const rc = x.at ? `${esc(dot(x.at))}${X.rno ? `<br>제${esc(X.rno)}호` : ''}` : NR;
     const cause = [X.cAt ? esc(dot(X.cAt)) : '', esc(x.cause || '')].filter(Boolean).join(' ') || '<span class="rr-dash">—</span>';
     const who = [];
-    if (x.amount) who.push(`${amtLab(x.purpose)} 금${esc(x.amount)}원`); else if (x.amtBad) who.push(`${amtLab(x.purpose)} ${NR}`);
+    /* 금액은 그 줄에 원래 적힌 글자 그대로(부기 변경으로 바뀐 금액은 변경 줄에) — 원래 금액을 못 찾았는데 변경 줄이 있으면 '원본 확인' */
+    const changed = !!(chg && chg.has(x.no));
+    if (X.amt0) who.push(`${amtLab(x.purpose)} 금${esc(X.amt0)}원`); else if (x.amount && !changed) who.push(`${amtLab(x.purpose)} 금${esc(x.amount)}원`); else if (x.amount || x.amtBad) who.push(`${amtLab(x.purpose)} ${NR}`);
     if (x.owners && x.owners.length) x.owners.forEach(o => who.push(`공유자 지분 ${o.den > 0 && o.num > 0 ? `${o.den}분의 ${o.num}` : NR} ${o.name ? esc(maskNm(o.name)) : NR}`));
     else if (x.holder) who.push(`${esc(x.role || '권리자')} ${esc(maskNm(x.holder))}`);
     if (x.trust) who.push('신탁원부 있음');
@@ -396,7 +411,8 @@
     let body = '';
     if (miss.some(z => z.k === sec)) body = whole(`<b>${nm}를 읽지 못했어요</b> — ${nm} 전체를 원본에서 직접 확인해 주세요.`);
     else {
-      const R = (rows || []).map(docRow);
+      const chg = new Set((rows || []).filter(y => /-/.test(y.no) && y.sub && y.amount).map(y => y.no.split('-')[0]));   // 부기 변경으로 금액이 바뀐 본 줄
+      const R = (rows || []).map(x => docRow(x, chg));
       miss.filter(z => z.k === 'rows').map(z => /^(갑구|을구)\s+(\S+?)번 줄/.exec(z.t)).filter(x => x && x[1] === nm).forEach(x => {
         R.push({ k: x[2] === '첫' ? -1 : noKey(x[2]), h: `<tr class="nr"><td data-h="순위번호"><span>${esc(x[2] === '첫' ? '(앞부분)' : x[2])}</span></td><td data-h="내용" colspan="4"><span>${NR} — 이 줄은 글자를 제대로 나누지 못했어요. 원본에서 직접 확인해 주세요.</span></td></tr>` });
       });
@@ -414,7 +430,7 @@
     const tMiss = miss.some(z => z.k === 'title');
     const title = `<table class="rr-tb rr-tt"><caption>【 표 제 부 】${T.kind ? ` ( ${esc(T.kind)} )` : ''}</caption><tbody>${tMiss ? `<tr class="nr"><td colspan="2">${NR} — 표제부를 찾지 못했어요. 원본에서 확인해 주세요.</td></tr>` : ''}
       ${kv('소재지번·건물명칭 및 번호', T.addr ? esc(T.addr) : NR)}${kv('건물 종류(표제부 글자)', T.use ? esc(T.use) : NR)}${kv('전유부분 면적', area ? `${area}㎡ (${py(area)}평)` : T.kind && T.kind !== '집합건물' ? '<span class="rr-dash">—</span> (호수별 전유부분이 없는 건물)' : NR)}
-      ${T.kind === '집합건물' ? kv('대지권', T.daeji ? '대지권 표시 있음' : NR) : ''}</tbody></table>`;
+      ${T.kind === '집합건물' ? kv('대지권', T.daeji ? '대지권 표시 있음' : '<span class="rr-nr">찾지 못함</span> (대지권 표시가 원본에 있는지 확인)') : ''}</tbody></table>`;
     const nOff = (reg.gap || []).concat(reg.eul || []).filter(x => x.cancelled && !x.rec && !x.sub).length;
     const n = (reg.gap || []).length + (reg.eul || []).length;
     return `<h3>등기 재구성 문서 보기 <small>원본 표 모양 · 말소 줄은 빨간 줄</small></h3>
@@ -458,13 +474,13 @@
 .rr-docb{padding:0 0 10px}.rr-tt caption,.rr-dt caption{text-align:left;font-weight:800;font-size:14px;color:#191F28;padding:10px 0 4px}
 .rr-dt{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;margin:4px 0 10px;border-top:2px solid #333D4B}
 .rr-dt th,.rr-dt td{border:1px solid #E5E8EB;padding:6px;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:keep-all}.rr-dt th{background:#F7F8FA;font-weight:700;color:#4E5968}
-.rr-dt th.c1{width:4.2em}.rr-dt th.c2{width:22%}.rr-dt th.c3{width:8.5em}.rr-dt th.c4{width:17%}
+.rr-dt th.c1{width:4.8em}.rr-dt th.c2{width:22%}.rr-dt th.c3{width:8.5em}.rr-dt th.c4{width:17%}
 .rr-dt tr.off td>span{color:#B42318;text-decoration:line-through;text-decoration-color:#E5484D;text-decoration-thickness:1.5px}.rr-offtag{font-style:normal;font-size:11.5px;font-weight:800;color:#fff;background:#E5484D;border-radius:6px;padding:0 5px;text-decoration:none;display:inline-block}
 .rr-dt tr.nr td{background:#FFF5F5}.rr-nr{display:inline-block;font-weight:800;color:#B42318;background:#FDECEC;border-radius:6px;padding:0 6px}.rr-dash{color:#8B95A1}
 .rr-hide-off .rr-dt tr.off,.rr-hide-off .rr-dt tr.rec{display:none}
 @media(max-width:640px){.rr-dt{table-layout:auto;border-top:0}.rr-dt thead{display:none}.rr-dt,.rr-dt tbody,.rr-dt tr,.rr-dt td{display:block;width:100%}
 .rr-dt caption{display:block}.rr-dt tr{border:1px solid #E5E8EB;border-radius:12px;margin:8px 0;padding:6px 10px;background:#fff}.rr-dt tr.off{border-color:#F5B5B5}
-.rr-dt td{border:0;padding:3px 0;display:grid;grid-template-columns:6.8em minmax(0,1fr);gap:8px}.rr-dt td::before{content:attr(data-h);color:#6B7684;font-weight:700;font-size:12.5px}.rr-dt tr.nr td{background:none}}
+.rr-dt td{border:0;padding:3px 0;display:grid;grid-template-columns:6.8em minmax(0,1fr);gap:8px}.rr-dt td::before{content:attr(data-h);color:#6B7684;font-weight:700;font-size:12.5px}.rr-dt tr.nr td{background:none}.rr-dt td.e{display:none}}
 @media print{.rr details{display:block}.rr details>*{display:block}.rr-in input{border:0}}`;
   function style() { if (typeof document === 'undefined' || document.getElementById('rrCss')) return; const s = document.createElement('style'); s.id = 'rrCss'; s.textContent = CSS; document.head.appendChild(s); }
 
@@ -616,7 +632,7 @@
     return PSP || (PSP = js(base + 'assets/mine-core.js?v=29', () => !!root.JDJ_MINE).then(() => js(base + 'assets/trade-list.js?v=11', () => !!root.JDJ_TLIST)).then(() => js(base + 'assets/price-sheet.js?v=38', () => !!root.JDJ_PRICE)).then(() => root.JDJ_PRICE || null));
   }
 
-  const API = { title, hook, docHtml, rowExtra, addrParts, zoneOf, ZONES, SMALL, LAW, baseDate, smallPrio, codeOf, kindOf, repOf, lookup, areas, verdict, money, guarantees, loans, model, html, mount, KEEP, CSS, RATIO };
+  const API = { title, hook, docHtml, rowExtra, secUnsure, addrParts, zoneOf, ZONES, SMALL, LAW, baseDate, smallPrio, codeOf, kindOf, repOf, lookup, areas, verdict, money, guarantees, loans, model, html, mount, KEEP, CSS, RATIO };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else { root.JDJ_REGRPT = API; hook(root.JDJ_GUARD); }
 })(typeof window !== 'undefined' ? window : globalThis);

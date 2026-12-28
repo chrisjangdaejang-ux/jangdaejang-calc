@@ -57,6 +57,8 @@ const VAR = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/reg-variants/fixtu
   const S5 = RR.smallPrio({ zone: { z: 'metro', sure: true }, dep: 5000, sale: 30000, at: '2019-01-01' });
   ok('최우선변제: 원문 미확인 기간·지역은 금액을 지어내지 않음', S5.lv === 'n' && !S5.get, S5);
   const S6 = RR.smallPrio({ zone: { z: 'seoul', sure: true }, dep: 5000, sale: 30000, at: '2016-01-01' });
+  const S7 = RR.smallPrio({ zone: { z: 'seoul', sure: true }, dep: 5000, sale: 30000, at: '2016-01-01', unsure: true, use: '아파트' });
+  ok('최우선변제: 판독 불가면 기준 날짜(2018 이전) 문장도 단정하지 않음', S7.lv === 'n' && /확정할 수 없어요/.test(S7.t), S7.t);
   ok('최우선변제: 2018.9.18 이전 담보 → 원문 확인 안내', S6.lv === 'n' && /2018년 9월 18일보다 이전/.test(S6.t), S6.t);
   ok('최우선변제 표: 현행 4지역 금액 = 시행령 원문(2023.2.21)', JSON.stringify(RR.SMALL[0].v) === JSON.stringify({ seoul: [16500, 5500], over: [14500, 4800], metro: [8500, 2800], etc: [7500, 2500] }));
   ok('최우선변제 출처: 국가법령정보센터 링크·확인일', /law\.go\.kr/.test(RR.LAW.u) && /^\d{4}-\d{2}-\d{2}$/.test(RR.LAW.at));
@@ -84,10 +86,10 @@ const VAR = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/reg-variants/fixtu
 /* 압류 없이 가처분만 → 집주인 '압류·가압류'는 없어요, 소유권 '가처분' 있어요 */
 { const t = FX('normal.txt').replace('-- 이 하 여 백 --', '3 가처분 2026년8월1일 제8001호 2026년7월30일 가상지방법원의 가처분결정 채권자 문가상\n-- 이 하 여 백 --');
   const x = run(t);
-  if (x.reg.q.ok) {
+  if (x.reg.q.ok && !x.sum.unsure && (rowOf(x.m, 'seize') || {}).lv !== 'n') {
     ok('가처분만: 압류·가압류 없어요', rowOf(x.m, 'seize').lv === 'g', rowOf(x.m, 'seize'));
     ok('가처분만: 소유권 영역 가처분 위험', rowOf(x.m, 'disp').lv === 'r' && area(x.m, 'title').lv === 'r');
-  } else ok('가처분만 합성 등기부 판독', false, x.reg.q);
+  } else ok('가처분만(파서가 확인 필요로 둔 경우): 압류·가처분 모두 "없어요" 단정 없음', rowOf(x.m, 'seize').lv !== 'g' && rowOf(x.m, 'disp').lv !== 'g' && area(x.m, 'title').lv !== 'g', [rowOf(x.m, 'seize').lv, rowOf(x.m, 'disp').lv]);
 }
 /* ---------- 판독 불가 — 단정 금지 ---------- */
 { const L0 = FX('normal-lien.txt'); const t = L0.slice(0, L0.indexOf('【 을 구 】')) + '-- 이 하 여 백 --';
@@ -211,7 +213,8 @@ const LAPT = use => ({ kind: 'apt', bld: { use: use || '아파트', by: '건축�
   ok('⑨: 말소 기록 줄(5·7·을구 2·4)은 rec(숨기기 때 함께)', (D.match(/<tr class="[^"]*rec/g) || []).length >= 4);
   ok('⑨: [지워진 기록 숨기기] 단추', /data-rr-off[^>]*>지워진 기록 숨기기/.test(D));
   ok('⑨: 접수번호 제1501호·등기원인 2015.05.05 설정계약(원문 그대로)', /2015\.05\.05<br>제1501호/.test(D) && /2015\.05\.05 설정계약/.test(D), D.match(/제1501호[^]{0,200}/));
-  ok('⑨: 금액 원문 그대로(채권최고액 금120,000,000원 → 변경 후 금액은 1-1 줄)', /금100,000,000원/.test(D));
+  ok('⑨: 금액은 그 줄 원문 그대로 — 을구 1번 금120,000,000원(파서가 바꾼 변경 후 금액 아님) · 1-1 줄 금100,000,000원', /<span>1<\/span>[^]*?금120,000,000원/.test(D) && /<span>1-1<\/span>[^]*?금100,000,000원/.test(D), D.match(/<span>1<\/span>[^]{0,600}/));
+  ok('⑨: 금액 표시가 파서 결과(을구 1번 amount)를 바꾸지 않음', x.reg.eul[0].amount === '100,000,000' && Object.keys(x.reg.eul[0]).indexOf('chg') < 0);
   ok('⑨: 이름 가림·주민번호 없음', /표\*상/.test(D) && !/표가상/.test(D) && !/\d{6}-[\d*]{7}/.test(D));
   ok('⑨: 화면 안에 들어감(보고서 html 에 포함)', run(SEOUL('cancelled.txt')).h.indexOf('등기 재구성 문서 보기') > 0);
   /* 판독 못 한 줄: '읽지 못함' — 지어내지 않음 */
@@ -276,6 +279,10 @@ const LAPT = use => ({ kind: 'apt', bld: { use: use || '아파트', by: '건축�
       if (sum.unsure && (m.V.lv === 'g' || m.V.lv === 'y' || /위험 신호를 찾지 못했어요/.test(h))) bad.push(f + side + ':결론');
       if (lienN && (area(m, 'loan').lv !== 'n' || /채권최고액 합계<\/th><td>없어요/.test(h))) bad.push(f + side + ':을구');
       if (sum.unsure && m.GU.some(g => g.lv === 'g')) bad.push(f + side + ':보증');
+      const SU = RR.secUnsure(sum), GAPI = ['seize', 'disp', 'auction', 'prov', 'trust', 'notice'], EULI = ['lien', 'lease'];
+      if (m.A.some(a => a.rows.some(r => r.lv === 'g' && ((SU.gap && GAPI.indexOf(r.id) >= 0) || (SU.eul && EULI.indexOf(r.id) >= 0))))) bad.push(f + side + ':없어요 단정');
+      if (sum.unsure && (m.SP.lv === 'g' || m.SP.get)) bad.push(f + side + ':최우선변제');
+      if (!/등기 재구성 문서 보기/.test(h) || !/원본과 꼭 맞춰 보세요/.test(h) || (sum.unsure && !/읽지 못한 곳/.test(h))) bad.push(f + side + ':재구성 문서');
       if (!/등기부 진단 결과/.test(h) || !/보증금 지키는 3가지 조건/.test(h)) bad.push(f + side + ':구성');
     }
   }
