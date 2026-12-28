@@ -155,7 +155,7 @@ check('상가·건물·토지만 볼 때는 아파트 시·도·구 파일을 �
     b: [[0, 20260501, 0, 0, 500, 200, 2000000, 0]] };
   const yd = MB.bldItems(d2, '11680', null, null, { lat: 37.5, lng: 127.0 })[0];
   check('말풍선 값 기준 건수(um.n) = 그 기간(3개월 2건 → 최근 1년) 거래 많은 종류의 지분 뺀 일반 거래 수, 3년 값(um3)·건수(n)는 따로', yd && yd.um && yd.um.k === 'c' && yd.um.n === 3 && yd.um.months === 12 && yd.um.m3n === 2 && yd.um.from === '20250902' && yd.um3.n === 4 && yd.n === 6, yd && [yd.n, yd.um, yd.um3]);
-  check("카드 첫 줄 '말풍선 값 기준': 기간 이름 ○○ 일반 거래 n건 기준 · 1년이면 까닭(3개월 건수)", /\['말풍선 값 기준', basis\]/.test(map) && /일반 거래 \$\{um\.n\.toLocaleString\(\)\}건 기준/.test(map) && /최근 3개월은 거래 \$\{um\.m3n\.toLocaleString\(\)\}건뿐이라 최근 1년 값이에요/.test(map) && /같은 기간 땅 전체/.test(map));
+  check("카드 첫 줄 '말풍선 값 기준': 기간 이름 ○○ 일반 거래 n건 기준 · 1년이면 까닭(3개월 건수)", /\['말풍선 값 기준', basis\]/.test(map) && /일반 거래 \$\{um\.n\.toLocaleString\(\)\}건 기준/.test(map) && /최근 3개월은 \$\{um\.m3n \? '거래 ' \+ um\.m3n\.toLocaleString\(\) \+ '건뿐이라' : '거래가 없어'\} 최근 1년 값이에요/.test(map) && /같은 기간 땅 전체/.test(map));
   check("'말풍선 숫자 뜻' 칩: 땅은 건수와 값의 기준 건수가 다르다고 밝힘", /기준 건수가 달라요/.test(map));
 }
 {
