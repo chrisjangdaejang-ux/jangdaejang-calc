@@ -272,6 +272,8 @@
     /* 이어 묻기 조건(대표 12/27 개발 순서 1 · P0 x06 2턴 '보증보험 들 수 있어?' — 앞 턴의 미추홀구 주안동·빌라·매매 2억·전세 1억 9천을 잃고 '추가 확인이 필요해요'로만 답하던 것):
        사용자가 이 대화에서 말한 지역·종류·금액(역할별 가장 최근 값)을 한 줄로 AI 에 넘김(직전 답의 집예보 자료 맨 앞) — 모든 유형 공통(값의 출처 = 사용자 말, 규칙이 답하지 않음. 조건표·기억한 조건(v1 칸)은 쓰지 않음) */
     const OPEN_Q = /(추천|어디|괜찮|좋을까|좋아\?|살\s*만|투자|골라|볼\s*수\s*있|볼\s*만|어떤\s*곳|어느\s*곳|후보|순위|top|베스트)/i;   // 열린 질문(추천·어디·투자 괜찮을까)
+    const AFX = () => root.JDJ_FACTS || (typeof require === 'function' ? (() => { try { return require('./asst-facts.js'); } catch (e) { return null; } })() : null);
+    const BJDX = () => root.JDJ_BJD || (typeof require === 'function' ? (() => { try { return require('./bjd.json'); } catch (e) { return null; } })() : null);
     const PERIOD_SAID = /(\d+\s*(개월|달|년|주)|올해|작년|재작년|지난\s*(해|달)|이번\s*달|한\s*달|반\s*년|일\s*년|두\s*해|세\s*해|분기|기간|전부|전체\s*기간|\d{4}\s*년)/;   // 사용자가 기간을 말했는지(기간 공통 규칙 — 말하지 않으면 3개월·5건 미만 1년)
     const COND_KO = { price: '매매가', dep: '전세 보증금', wdep: '월세 보증금', wrent: '월세', cash: '현금', income: '연소득', acqp: '산 값', salep: '팔 값', pub: '공시가격', dbal: '기존 대출' };
     const won0 = v => { const m = Math.round(+v || 0), e = Math.floor(m / 1e4), r0 = m % 1e4; return e && r0 ? `${e}억 ${r0.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r0.toLocaleString('ko-KR')}만 원`; };
@@ -599,6 +601,11 @@
           let x = null; try { x = await T.run({ id: 'v2dj', tool: 'danji_find', args: Object.assign({ name: String(d.apt || '') }, ur ? { region: ur.said } : {}) }, EV); } catch (e) { x = null; }
           if (x && x.ok && x.value && djKey(x.value) === djKey(d)) DJCHK[djKey(d)] = { code: String(x.value.code), dong: x.value.dong || '', apt: x.value.apt }; } }
         { const gd = guardArgs(name, args, uSents, t); if (gd) { used.push({ tool: name, args, r: gd }); return gd; } }
+        /* 이번 질문의 동·지목·기간과 분명히 다른 인자(ChatGPT #914 HOLD — '성성동 지목 답' 질문에 두정동·전 자료로 평수 계산): 그 조건으로 다시 부르게(판정은 asst-facts 한 곳). 맞는 조건으로 이미 받은 뒤 더 부르는 비교 조회는 그대로 */
+        { const F = AFX(), G2 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null);
+          if (F && F.argConflict && G2 && G2.extract && typeof args.region === 'string') { let c0 = ''; try { const e = G2.extract(args.region, { sgg: E.sggList || [], sido: E.sidoList || [] }); c0 = e && e.region ? String(e.region.code) : ''; } catch (e) { c0 = ''; }
+            const ck = a => F.argConflict(name, a, t, BJDX(), c0), m0 = ck(args);
+            if (m0 && !used.some(x => x.tool === name && x.r && x.r.ok && !ck(x.args))) { const cf = { ok: false, why: 'cond_conflict', value: { msg: m0 } }; used.push({ tool: name, args, r: cf }); return cf; } } }
         /* 앞 후보의 평형 이어 쓰기(12/25 점검 #654-7 '거기 최근 실거래 보여줘' → 후보 59㎡ 가 84㎡ 로 바뀜): 이번 말에 면적·평형을 말하지 않았으면 후보 표의 전용면적으로 */
         if (name === 'recent_trades' && args.danji && typeof args.danji.apt === 'string' && !/(\d+\s*(㎡|m2|제곱|평)|평형|소형|대형|중형)/.test(t)) {
           const c0 = CANDS.get(String(args.danji.apt).trim()); if (c0 && !c0.dup && c0.area > 0) args.area = Math.round(c0.area);
@@ -809,8 +816,20 @@
       /* 두 번째 시도부터는 화면의 쓰는 중 글을 지우고 '확인 중'으로(10회차 qb06-2·m05-3·m08-4·m11-3·c2-3 — 첫 시도 글이 말풍선에 남은 채 다시 묻기·재시도가 도구를 부르는 동안
          준비 표시 없이 멈춘 것처럼 보여, 사용자·시험 모두 바로가기·단추 없는 반쪽 답을 최종 답으로 봄) */
       let nTry = 0; const again = () => { try { if (typeof root.JDJ_ASTREAM_VIEW === 'function') root.JDJ_ASTREAM_VIEW('', { reset: 1 }); if (typeof root.JDJ_ASTAGE === 'function') root.JDJ_ASTAGE('답을 한 번 더 확인하고 있어요'); } catch (e) {} };
+      /* '몇 평' 질문 자료(asst-facts 한 곳): 질문 금액(하나로 증명될 때만)·지역·종류·앞 사용자 말 */
+      const results0 = x => (x && x.results) || used;
+      const PY0 = rs0 => { const F = AFX(), G2 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null); if (!F || !F.PYQ || !G2 || !G2.moneys || noTools || !F.PYQ.test(t)) return null;
+        const fx = x => (G2.spokenFix ? G2.spokenFix(String(x || '')).text : String(x || '')), q = fx(t), cx = { sgg: E.sggList || [], sido: E.sidoList || [] }, codeOf = x => { try { const e = G2.extract(String(x || ''), cx); return e && e.region && e.region.code ? String(e.region.code) : e && e.sido ? 'S:' + e.sido : ''; } catch (e) { return ''; } };
+        const qc = codeOf(q), prev = uAll.slice().reverse().map(fx), pc = qc || prev.map(codeOf).find(Boolean) || '', rg = (rs0 || []).map(x => x && x.args && typeof x.args.region === 'string' ? codeOf(x.args.region) : '').find(c => /^\d/.test(c)) || '', code = /^\d/.test(pc) ? pc : rg, bjd = BJDX();
+        const names = [].concat(...cx.sgg.map(g => [g.name, String(g.name || '').replace(/(시|군|구)$/, '')].concat(String(g.name || '').split(/\s+/), String(g.name || '').split(/\s+/).map(w => w.replace(/(시|군|구)$/, '')))), ...cx.sido.map(z => [z.name, z.short, String(z.short || '') + '시', String(z.short || '') + '도']), (bjd && bjd.d && bjd.d[code]) || []).filter(w => w && String(w).length >= 2 && q.indexOf(w) >= 0);
+        const kd = typesIn(q, '') || [], kinds = kd.length ? kd : (prev.map(x => typesIn(x, '') || []).find(k => k.length) || []);
+        return { F, q, prev, kinds, bjd, code, results: rs0, money: F.onlyMoney(q, G2.moneys(q), names), moneysOf: x => G2.moneys(String(x || '')),
+          regionOk: a => { if (!pc) return true; const c = codeOf([a.region, a.gu].filter(v => typeof v === 'string').join(' ')); return !!c && (c === pc || (pc.indexOf('S:') === 0 && /^\d/.test(c) && (cx.sgg.find(g => String(g.code) === c) || {}).sido === pc.slice(2))); } }; };
+      /* 답과 도구 결과가 어긋나면 AI 에 다시 쓰기 요청(llm-gateway check): '몇 평' 질문인데 평수가 없고, 금액 사이 관계를 화면이 증명할 수 없으면 계산은 AI 가 */
+      const outCheck = (text0, rs0) => { const po = PY0(rs0); if (!po || po.money || po.F.pyIn(text0) || !po.moneysOf(po.q).some(m => +m.v > 0) || !po.F.unitFor(Object.assign(po, { money: 0 }))) return '';
+        return "사용자가 '몇 평'을 물었는데 답에 평수가 없어요. 사용자가 말한 금액들의 관계(더하기·빼기·따로 말한 돈)를 문장 뜻대로 정해 쓸 돈을 먼저 밝히고, 이번 도구의 3.3㎡당 값으로 나눈 평수를 '약 N평'으로 쓰세요. 관계가 분명하지 않으면 짐작하지 말고 무엇을 쓸 돈인지 되물으세요"; };
       const once = async tier => { if (nTry++ > 0) again(); used.length = 0; MEMO.clear(); Object.keys(used0).forEach(k => { delete used0[k]; });
-        try { return gw && gw.chat ? await gw.chat({ mode: 'v2', noTools, ctx: noTools ? '' : [FACT_RULE, RECALL, cond, tyH, ctx].filter(Boolean).join('\n'), text: t, turns, pending: null, tools: noTools ? [] : (T ? T.NAMES : []), today: E.today, hq: '', known: '', ctab: '', pre: [], tier: tier || undefined, ref: REFON || undefined }, run) : null; } catch (e) { return { ok: false, why: 'error' }; } };
+        try { return gw && gw.chat ? await gw.chat({ mode: 'v2', noTools, ctx: noTools ? '' : [FACT_RULE, RECALL, cond, tyH, ctx].filter(Boolean).join('\n'), text: t, turns, pending: null, tools: noTools ? [] : (T ? T.NAMES : []), today: E.today, hq: '', known: '', ctab: '', pre: [], tier: tier || undefined, ref: REFON || undefined, check: outCheck }, run) : null; } catch (e) { return { ok: false, why: 'error' }; } };
       const bad = x => !x || !x.ok || !String(x.text || '').trim();
       r = await once();
       /* 이어 묻기를 도구 없이 직전 자료만 보고 답해 숫자 확인에서 문장이 빠진 경우(9회차 m08-2·c1-2·qb06-2·qb07-3·qb10-3·c2-3 — '전세는 얼마야?'에 지역·값 문장이 빠지고
@@ -953,59 +972,11 @@
           if (m) { const to = m[4].length === 5 ? m[3].slice(0, 5) + m[4] : m[4], paras = String(body).split(/\n\s*\n/), i0 = paras.findIndex(p => p.trim() && !/^\s*\|/.test(p));
             const p0v = i0 >= 0 ? paras[i0].replace(/,/g, '') : '', nV = m[5].replace(/,/g, '').replace(/건$/, '');   // 숫자 경계(ChatGPT #914 HOLD — '122건'에 '22건'이 들어 있다고 보던 것) + 같은 기간 날짜가 함께 있어야 이미 쓴 것('8~10월 22건'은 다른 기간)
             if (i0 >= 0 && !(new RegExp('(?<!\\d)' + nV + '\\s*건').test(p0v) && p0v.indexOf(m[3]) >= 0)) { paras[i0] = `${m[1].replace(/\s+·\s+/g, ' ').trim()} ${m[2]}(${m[3]}~${to} 계약) 거래는 ${m[5]}이에요. ${paras[i0].replace(/^\s+/, '')}`; body = paras.join('\n\n'); } } } }
-      /* 평수 환산 보장(10회차 c2-3·m05-3·m11-3 — '삼 억이면 몇 평 살 수 있어?'에 계산 카드가 막히거나 못 내 '계산할 수 없어요'로 끝남):
-         예산(사용자 금액) ÷ 3.3㎡당 대표값(이번 결과의 맨 위 기간 줄 → 없으면 순위 줄 범위 → 없으면 직전 답 자료) = 약 N평(약 ㎡). 값은 도구 표 그대로, 나눗셈만 화면이 */
-      { const PYQ = /(몇\s*평|몇\s*(㎡|제곱)|평\s*(정도|쯤)?\s*(살|사|되|돼)|면적은?\s*(얼마|어느))/;
-        const G0p = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null);
-        const fxq = G0p && G0p.spokenFix ? G0p.spokenFix(String(t)).text : String(t);
-        /* 금액 역할(ChatGPT #914 HOLD ① '대출은 2억이고 토지 매입 예산은 3억' — 첫 금액 2억으로 나눔): 대출·보증금·전세·월세·현금 뒤 금액은 빼고, 남은 금액이 하나일 때만(여럿이면 계산하지 않음) */
-        const mon = (() => { if (!G0p || !G0p.moneys) return null; const NOTB = /(대출|융자|빚|보증금|전세|월세|현금|가진\s*돈|자기\s*자금|이자|세금)\s*(?:은|는|이|가|을|를|도|만)?\s*(?:약\s*)?$/;
-          /* 금액끼리 더하고 빼는 말(ChatGPT #914 HOLD 05:06Z — '예산 3억에서 대출 2억을 빼면'·'대출 2억 추가하면')이면 화면이 한 금액을 고르지 않음(계산 문장 생략 — AI·계산 도구 몫) */
-          /* 12/28 ChatGPT HOLD #914(재검증 — '합산하면·얹으면·합하면·포함하면·제하면·공제하면·제한 금액'에도 3억 ÷ 35만 = 857평을 강제): 단어 목록을 늘리지 않고 금액 사이 관계를 봄 —
-             ① 금액이 둘 이상이면, 역할 금액(대출·보증금 등)마다 바로 뒤가 '…이고·…인데·…있고·쉼표' 같은 서술(따로 말한 사실)일 때만, 그리고 남은 예산 금액 하나 바로 뒤가 '…이면·…으로·…로·…가지고' 같은 조건일 때만 계산
-             ② 그 밖에 역할 금액 뒤에 다른 말(…을 합산하면·얹으면·포함하면·제하면·제한 금액 …)이 붙거나, 역할 말(대출 등)과 '…면/…해서' 같은 조건이 금액 없이 이어지면(대출 더 받으면) 관계가 불명확 → 계산 문장 생략(AI·계산 도구 몫) */
-          const all = G0p.moneys(fxq).filter(m => +m.v > 0);
-          const ROLE = /(대출|융자|빚|보증금|전세|월세|현금|가진\s*돈|자기\s*자금|이자|세금|부채|담보|지원금|증여|상속|대출금|잔금|계약금|중도금)\s*(?:은|는|이|가|을|를|도|만|으로|로)?\s*(?:약\s*)?$/;
-          const endOf = m => { const e = m.i + String(m.s || '').length, w = /^\s*원/.exec(fxq.slice(e)); return e + (w ? w[0].length : 0); };
-          const tail = m => fxq.slice(endOf(m), endOf(m) + 24);
-          const DECL = /^\s*(?:정도|가량|쯤|안팎)?\s*(?:이고|이며|인데|이구|이고요|이에요|예요|입니다|이야|야|있고|있어(?:요)?|있는데|있으며|받았고|받았는데|나왔고|나왔는데|이\s*있(?:고|는데|어)|[,.;]|그리고)/;
-          const COND = /^\s*(?:정도|가량|쯤|안팎|이하|이내|선|안)?\s*(?:이면|면|으로|로|으론|으로는|로는|가지고|갖고|있으면|이\s*있으면|짜리|에서\s*몇|이면은|라면|이라면|정도면|으로\s*몇|로\s*몇|\s*몇)/;
-          const LINK = /(대출|융자|보증금|전세|자기\s*자금|현금|담보|잔금)[^.?!]{0,12}?(?:하면|으면|해서|받으면|받아서|받고|끼고|끼면|안고|합|더|빼|제|포함|얹|보태|추가|감안|반영|고려|레버리지|활용)/;
-          const mon0 = (() => { if (!all.length) return null;
-            const role = all.filter(m => ROLE.test(fxq.slice(Math.max(0, m.i - 14), m.i))), bud = all.filter(m => role.indexOf(m) < 0), vs = [...new Set(bud.map(m => +m.v))];
-            if (vs.length !== 1) return null;   // 역할 모를 금액이 둘 이상(‘2억이나 3억’) 또는 예산 금액 없음
-            if (!role.length) return LINK.test(fxq) ? null : bud[0];   // 금액 하나: 대출 등과 조건으로 이어지면(‘3억에 대출 더 받으면’) 계산 안 함
-            if (!role.every(m => DECL.test(tail(m)))) return null;   // 역할 금액 뒤가 서술이 아니면(합산하면·얹으면·포함하면·제하면·제한 금액·빼면·추가하면 …) 관계 불명확
-            if (!bud.every(m => COND.test(tail(m)) || /^\s*(?:인데|이고|이에요|예요|입니다|이야)?\s*[^.?!]{0,10}몇\s*(평|㎡)/.test(tail(m)))) return null;
-            const rest = role.reduce((x, m) => x.slice(0, m.i) + ' '.repeat(endOf(m) - m.i) + x.slice(endOf(m)), fxq);
-            if (LINK.test(rest.replace(/(대출|융자|보증금|전세|자기\s*자금|현금|담보|잔금)\s*(?:은|는|이|가)?\s*(?:이고|이며|인데|있고|있는데|,)/g, ' '))) return null;
-            return bud[0]; })();
-          return mon0; })();
-        /* 이번 질문의 지역·종류(ChatGPT #914 HOLD ① '제주 제주시 토지 3억이면' — 제주 자료가 실패했는데 직전 양평 값으로 300~500평): 도구 결과는 같은 지역·종류일 때만, 직전 자료는 이번 말에 지역이 없을 때만 */
-        const cxp = { sgg: E.sggList || [], sido: E.sidoList || [] }, codeP = x => { try { const e = G0p && G0p.extract ? G0p.extract(String(x || ''), cxp) : null; return e && e.region && e.region.code ? String(e.region.code) : e && e.sido ? 'S:' + e.sido : ''; } catch (er) { return ''; } };
-        const qCode = codeP(fxq), qKind = (typesIn(fxq, '') || [])[0] || '', KMAP = { apt: 'apt', villa: 'villa', offi: 'offi', house: 'house', comm: 'shop', bldg: 'building', land: 'land', factory: 'factory' };
-        const sameP = x => { const a = x.args || {}; if (qCode) { const c = codeP([a.region, a.gu].filter(v => typeof v === 'string').join(' ')); if (!c || (c !== qCode && !(qCode.indexOf('S:') === 0 && c.indexOf('S:') !== 0))) return false; }
-          if (qKind && a.kind && KMAP[qKind] && String(a.kind) !== KMAP[qKind] && !(qKind === 'comm' && /^(comm|shop)$/.test(String(a.kind))) && !(qKind === 'bldg' && /^(bldg|building)$/.test(String(a.kind)))) return false; return true; };
-        const failedNow = (r.results || used).some(x => x && x.r && !x.r.ok && x.args && typeof x.args.region === 'string');
-        const pyNum = p => Math.round(+mon.v / p);
-        if (PYQ.test(String(t || '')) && mon) {
-          const AFp = root.JDJ_FACTS || (typeof require === 'function' ? (() => { try { return require('./asst-facts.js'); } catch (e) { return null; } })() : null);
-          const man = v => { const x = String(v || '').replace(/,/g, ''), e = /(\d+(?:\.\d+)?)\s*억/.exec(x), w = /(?:억\s*)?(\d+(?:\.\d+)?)\s*만/.exec(x); const n = (e ? +e[1] * 1e4 : 0) + (w ? +w[1] : 0); return n > 0 ? n : null; };
-          let one = null, rng = null;
-          for (const x of (r.results || used)) { if (!x || !x.r || !x.r.ok || !AFp || !sameP(x)) continue; const fs = AFp.factsOf(x.tool, x.r) || [];
-            const top = fs.find(f => /3\.3㎡당/.test(String(f.basis || f.t)) && /^최근\s/.test(String(f.t)) && /가운데값/.test(String(f.t)) && !/(연면적|대지권)/.test(String(f.t)));
-            if (top && man(top.v)) { one = top; break; }
-            const rk = fs.filter(f => /^\d+위 .*3\.3㎡당 가운데값/.test(String(f.t)) && man(f.v)); if (rk.length >= 2 && !rng) rng = rk; }
-          if (!one && !rng && ctx && !qCode && !failedNow) { const vs = [...String(ctx).matchAll(/3\.3㎡당\s*([\d,]+만\s*원)/g)].map(m => man(m[1])).filter(Boolean); if (vs.length >= 1) rng = vs.map(v => ({ v: won0(v), t: '직전 답 자료' })); }
-          const pyOf = p => Math.round(+mon.v / p), sqm = p => Math.round(+mon.v / p * 3.305785);
-          let sen = '';
-          if (one) { const p = man(one.v); sen = `${won0(+mon.v)}을 ${String(one.t).replace(/\s*가운데값$/, '')} 가운데값 ${one.v}${one.s ? `(${one.s})` : ''}으로 나누면 약 ${pyOf(p).toLocaleString('ko-KR')}평(약 ${sqm(p).toLocaleString('ko-KR')}㎡)이에요.`; }
-          else if (rng) { const ps = rng.map(f => man(f.v)).filter(Boolean), lo = Math.min(...ps), hi = Math.max(...ps); sen = lo === hi ? `${won0(+mon.v)}을 3.3㎡당 ${won0(lo)}으로 나누면 약 ${pyOf(lo).toLocaleString('ko-KR')}평이에요.` : `${won0(+mon.v)}을 앞서 본 곳들의 3.3㎡당 ${won0(lo)}~${won0(hi)}으로 나누면 약 ${pyOf(hi).toLocaleString('ko-KR')}~${pyOf(lo).toLocaleString('ko-KR')}평(약 ${sqm(hi).toLocaleString('ko-KR')}~${sqm(lo).toLocaleString('ko-KR')}㎡)이에요.`; }
-          /* 이미 같은 계산(같은 평수)을 답했으면 그대로 — 다른 면적 예시('전용 30평')만 있으면 계산을 붙임(ChatGPT #914 HOLD) */
-          { const pv = one ? pyNum(man(one.v)) : 0, B0 = body.replace(/,/g, ''); if (pv && new RegExp('(?<!\\d)' + pv + '\\s*평').test(B0)) sen = ''; if (!one && rng) { const ps = rng.map(f => man(f.v)).filter(Boolean); if (ps.length && ps.every(p => new RegExp('(?<!\\d)' + pyNum(p) + '\\s*평').test(B0))) sen = ''; } }
-          if (sen) { const DENY = /(계산할\s*수\s*없|단정해\s*말씀드리기\s*어려|확인할\s*자료가\s*없|수치로\s*적지\s*않|하나로\s*정해)/;
-            body = String(body).split('\n').map(l => /^\s*\|/.test(l) ? l : l.split(/(?<=[.!?])\s+/).filter(x => !DENY.test(x)).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
-            body = `${sen} 실제 면적은 위치·용도지역·도로 조건에 따라 달라질 수 있어요.\n\n${body}`; } } }
+      /* 평수 환산(10회차 c2-3·m05-3·m11-3 'N억이면 몇 평' — '계산할 수 없어요'로 끝나던 것 · ChatGPT #914 HOLD): 증명될 때만 화면이 한 문장(asst-facts pySentence — 금액 표현 하나·도구 조건 일치·AI 답에 평수나 다른 계산 없음), 아니면 AI 글 그대로 */
+      { const po = PY0(results0(r)), sen = po ? po.F.pySentence(Object.assign(po, { money: po.money, body })) : '';
+        if (sen) { const DENY = /(계산할\s*수\s*없|단정해\s*말씀드리기\s*어려|확인할\s*자료가\s*없|수치로\s*적지\s*않|하나로\s*정해)/;
+          body = String(body).split('\n').map(l => /^\s*\|/.test(l) ? l : l.split(/(?<=[.!?])\s+/).filter(x => !DENY.test(x)).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+          body = `${sen} 실제 면적은 위치·용도지역·도로 조건에 따라 달라질 수 있어요.\n\n${body}`; } }
       /* 깡통전세 위험 신호(메인 12/26 · #612 독립 검증 18:36Z — 위험 낱말이 있는지로 판단하면 '깡통전세가 아니므로 안심하셔도 됩니다'도 통과): 도구 risk 가 있으면
          ① 위험을 부정·안심시키는 문장과 '돈이 남는다·자기자금이 안 든다' 같은 투자 매력 문장은 빼고 ② 도구 경고 문장을 늘 맨 앞에(같은 문장이 이미 있으면 한 번만) */
       { const rk = (r.results || used).map(x => x && x.r && x.r.ok !== undefined && x.r.value && x.r.value.risk).filter(Boolean)[0];

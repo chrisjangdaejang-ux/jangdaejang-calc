@@ -9,11 +9,11 @@ const sggList = Object.keys(IX.sgg).map(c => { const g = IX.sgg[c], sd = IX.sido
   .concat([{ code: '28177', name: '미추홀구', sido: '인천광역시', short: '인천' }, { code: '26380', name: '사하구', sido: '부산광역시', short: '부산' }]);
 let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console.log('FAIL', m, x === undefined ? '' : JSON.stringify(x).slice(0, 600)); } };
 /** 가짜 서버: calls 를 차례로(한 왕복에 여러 개도) 돌려주고 마지막에 final. 보낸 본문(start)·도구 결과를 기록 */
-async function go(q, info, rounds, res, final) { const seen = [], bodies = []; let k = 0, outs = [];
+async function go(q, info, rounds, res, final, final2) { const seen = [], bodies = []; let k = 0, outs = [];
   const TL = { NAMES: Object.keys(AT.TOOLS), TOOLS: AT.TOOLS, run: async c => { seen.push([c.tool, JSON.parse(JSON.stringify(c.args))]); return res ? res(c) : { ok: true, value: { head: 'ok', rows: ['1. 가'] } }; } };
   const gw = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => { if (b.action === 'llmStatus') return { ok: true, live: true }; bodies.push(b);
     if (k < rounds.length) { const cs = rounds[k++]; return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'tool', items: [{ role: 'user', content: 'u' }], calls: cs.map((c, i) => ({ call_id: `c${k}_${i}`, name: c[0], arguments: JSON.stringify(c[1]) })) }; }
-    outs = (b.items || []).filter(i => i.type === 'function_call_output').map(i => JSON.parse(i.output)); return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: final || '답이에요.' }; } });
+    outs = (b.items || []).filter(i => i.type === 'function_call_output').map(i => JSON.parse(i.output)); return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'final', text: (b.fix && final2) || final || '답이에요.' }; } });
   const E = { G, sggList, sidoList: IX.sido, today: '2026-12-27' };
   const r = await V2.create({ gw, E, TL }).handle(q, null, info || {}); return { seen, outs, bodies, r, hy: r && r.msgs && r.msgs[0] && r.msgs[0].hy, trace: r && r.trace }; }
 (async () => {
@@ -205,7 +205,7 @@ async function go(q, info, rounds, res, final) { const seen = [], bodies = []; l
   /* ChatGPT #914 HOLD 04:18Z ① 금액 역할·지역 일치 */
   { const TL3 = [{ cap: '천안시 서북구 · 토지(전) 기간별 거래 수·중간값', head: ['기간(계약일)', '거래 수', '거래가 중간값', '토지면적 3.3㎡당 중간값'], rows: [['최근 3개월\n2026.09.24~12.23', '148건', '5,865만 원\n126건 기준', '35만 원']], months: [3, 12] }], R3 = () => ({ ok: true, value: { head: 'h', rows: ['r'] }, tradeTables: TL3 });
     let x = await go('대출은 2억이고 토지 매입 예산은 3억인데 몇 평 살 수 있어?', {}, [[['area_trades', { kind: 'land', deal: 'sale', region: '천안시 서북구' }]]], R3, '면적은 단가에 따라 달라요.');
-    t(x.hy && /약 857평/.test(x.hy.t) && !/약 571평/.test(x.hy.t), "'대출 2억, 예산 3억' → 3억 ÷ 35만 = 약 857평(대출 금액으로 나누지 않음)", x.hy && x.hy.t);
+    t(x.hy && !/나누면 약/.test(x.hy.t), "'대출 2억, 예산 3억' → 금액 표현이 둘이면 화면이 고르지 않음(AI 몫)", x.hy && x.hy.t);
     for (const q of ['토지 매입 예산 3억에서 대출 2억을 빼면 몇 평 살 수 있어?', '토지 매입 예산은 3억이고 대출 2억 추가하면 몇 평 살 수 있어?']) { x = await go(q, {}, [[['area_trades', { kind: 'land', deal: 'sale', region: '천안시 서북구' }]]], R3, '면적은 단가에 따라 달라요.');
       t(x.hy && !/나누면 약/.test(x.hy.t), `금액을 더하고 빼는 질문은 한 금액으로 계산 문장을 붙이지 않음: ${q}`, x.hy && x.hy.t); }
     /* 12/28 ChatGPT HOLD #914 재검증 반례 12개 + 같은 계열 변형: 금액끼리 관계(합산·얹기·포함·공제·제한 …)가 있으면 한 금액(3억)으로 강제 계산하지 않음 */
@@ -217,16 +217,19 @@ async function go(q, info, rounds, res, final) { const seen = [], bodies = []; l
       '예산 3억에 대출 2억 끌어오면 몇 평?', '예산 3억 대출 2억 총 몇 평?', '예산 3억에 대출 더 받으면 몇 평 살 수 있어?', '3억에 대출 끼고 몇 평 살 수 있어?', '예산 3억에 보증금 1억 더 얹으면 몇 평?', '3억과 2억을 합치면 몇 평?', '대출 2억을 3억에 더한 금액으로 몇 평?']) {
       x = await go(q, {}, [[['area_trades', { kind: 'land', deal: 'sale', region: '천안시 서북구' }]]], R3, '면적은 단가에 따라 달라요.');
       t(x.hy && !/나누면 약/.test(x.hy.t) && !/약 857평/.test(x.hy.t), `금액 관계가 있으면 3억 한 금액으로 강제 계산 안 함: ${q}`, x.hy && x.hy.t); }
-    /* 따로 말한 역할 금액 + 예산 조건이면 계산(유지) */
-    for (const q of ['대출은 2억이고 토지 매입 예산은 3억인데 몇 평 살 수 있어?', '대출 2억 있고 예산은 3억이면 몇 평 살 수 있어?', '보증금 1억 있는데 토지 예산 3억으로 몇 평 살 수 있어?', '삼 억이면 몇 평 살 수 있어?', '토지 3억으로 몇 평 살 수 있어?', '3억 가지고 몇 평 살 수 있어?']) {
+    /* 금액 표현이 정확히 하나면 계산(유지) · 둘이면 화면은 계산하지 않고 AI 에 한 번 다시 쓰게(ChatGPT HOLD 09:18Z — 관계를 화면이 추정하지 않음) */
+    for (const q of ['삼 억이면 몇 평 살 수 있어?', '토지 3억으로 몇 평 살 수 있어?', '3억 가지고 몇 평 살 수 있어?', '천안시 서북구 땅 3억이면 대략 몇 평 살 수 있을까요?', '그럼 예산 3억 정도면 몇 평이나 살 수 있어?']) {
       x = await go(q, {}, [[['area_trades', { kind: 'land', deal: 'sale', region: '천안시 서북구' }]]], R3, '면적은 단가에 따라 달라요.');
-      t(x.hy && /약 857평/.test(x.hy.t), `역할 금액을 따로 말했거나 금액 하나 → 3억 ÷ 35만 = 약 857평: ${q}`, x.hy && x.hy.t); }
+      t(x.hy && /약 857평/.test(x.hy.t) && /천안시 서북구 자료 기준/.test(x.hy.t), `금액 하나 → 3억 ÷ 35만 = 약 857평(어느 자료인지 밝힘): ${q}`, x.hy && x.hy.t); }
+    for (const [q, a2, n0] of [['대출은 2억이고 토지 매입 예산은 3억인데 몇 평 살 수 있어?', '토지 매입에 쓸 돈은 3억 원이고, 35만 원으로 나누면 약 857평이에요.', '857'], ['대출 2억 있고 예산은 3억이면 몇 평 살 수 있어?', '두 돈을 모두 쓰면 5억 원이라 약 1,429평이에요.', '1,429'], ['보증금 1억 있는데 토지 예산 3억으로 몇 평 살 수 있어?', '예산 3억 원만 쓰면 약 857평이에요.', '857']]) {
+      x = await go(q, {}, [[['area_trades', { kind: 'land', deal: 'sale', region: '천안시 서북구' }]]], R3, '면적은 단가에 따라 달라요.', a2);
+      t(x.hy && x.bodies.filter(b => b.fix).length === 1 && x.hy.t.indexOf('약 ' + n0 + '평') >= 0 && !/나누면 약[^.]*자료 기준/.test(x.hy.t), `금액 둘 → AI 가 관계를 정해 계산(화면 삽입 없음): ${q}`, x.hy && x.hy.t); }
     x = await go('2억이나 3억이면 몇 평 살 수 있어?', {}, [[['area_trades', { kind: 'land', deal: 'sale', region: '천안시 서북구' }]]], R3, '면적은 단가에 따라 달라요.');
     t(x.hy && !/나누면 약/.test(x.hy.t), '역할 모를 금액이 둘이면 계산하지 않음', x.hy && x.hy.t);
     x = await go('제주 제주시 토지 3억이면 몇 평 살 수 있어?', {}, [[['area_trades', { kind: 'land', deal: 'sale', region: '천안시 서북구' }]]], R3, '제주시 자료가 없어 계산할 수 없어요.');
     t(x.hy && !/나누면 약/.test(x.hy.t) && /계산할 수 없어요/.test(x.hy.t), '질문 지역(제주시)과 다른 지역 자료로는 계산하지 않고 보류 문장 유지', x.hy && x.hy.t);
     x = await go('천안시 서북구 토지 3억이면 몇 평 살 수 있어?', {}, [[['area_trades', { kind: 'land', deal: 'sale', region: '천안시 서북구' }]]], R3, '예를 들어 전용 30평 집을 지으려면 땅이 더 필요해요.');
-    t(x.hy && /약 857평/.test(x.hy.t), "다른 면적 예시('30평')가 있어도 계산 문장을 붙임", x.hy && x.hy.t);
+    t(x.hy && !/나누면 약/.test(x.hy.t) && /전용 30평/.test(x.hy.t), "AI 답에 이미 평수가 있으면('30평') 화면이 덧붙이지 않음", x.hy && x.hy.t);
     /* 직전 자료(양평) 뒤 제주 질문 — 이번 제주 자료 실패면 직전 값으로 계산하지 않음 */
     const RS = c => c.tool === 'nonres_rank' ? { ok: true, value: { head: '양평군 땅(전) 3.3㎡당 높은 동', rows: ['1. 양평군 강상면 — 3.3㎡당 100만 원 · 최근 3개월 2026.09.29~2026.12.28 계약 7건', '2. 양평군 양서면 — 3.3㎡당 60만 원 · 최근 3개월 2026.09.29~2026.12.28 계약 4건'] } } : { ok: false, why: 'empty' };
     const seen = []; let k = 0; const SC = [[['nonres_rank', { kind: 'land', region: '양평군', jimok: '전', metric: 'pp' }]], 'F', [['area_trades', { kind: 'land', deal: 'sale', region: '제주 제주시' }]], 'F'], FT = ['양평군 전 3.3㎡당은 강상면 100만 원, 양서면 60만 원이에요.', '제주시 자료가 없어 계산할 수 없어요.'];
@@ -238,6 +241,28 @@ async function go(q, info, rounds, res, final) { const seen = [], bodies = []; l
     const r1 = await A.handle('양평군 전 3.3㎡당 시세 높은 동', null, {}), a1 = r1.msgs[0].hy.t;
     const r2 = await A.handle('제주 제주시 토지 3억이면 몇 평 살 수 있어?', null, { turns: [{ r: 'u', t: '양평군 전 3.3㎡당 시세 높은 동' }, { r: 'b', t: a1 }] }), a2 = r2.msgs[0].hy.t;
     t(!/300~500평|나누면 약/.test(a2) && /계산할 수 없어요/.test(a2), '직전 양평 자료로 제주 질문을 계산하지 않음(보류 유지)', a2); }
+  /* ChatGPT #914 HOLD 12/28 18:18 — 10건 전부 + 변형 */
+  { const mk = (cap, lab, v) => () => ({ ok: true, value: { head: 'h', rows: ['r'] }, tradeTables: [{ cap: cap || '천안시 서북구 · 토지 기간별 거래 수·중간값', head: ['기간(계약일)', '거래 수', '거래가 중간값', '토지면적 3.3㎡당 중간값'], rows: [[(lab || '최근 3개월\n2026.09.24~12.23'), '148건', '5,865만 원\n126건 기준', v || '35만 원']], months: [3, 12] }] });
+    const AR = o => [[['area_trades', Object.assign({ kind: 'land', deal: 'sale', region: '천안시 서북구' }, o || {})]]], F0 = '면적은 단가에 따라 달라요.', none = x => x.hy && !/나누면 약|857평|571평/.test(x.hy.t);
+    let x;
+    for (const [q, good] of [['토지 예산 3억과 3억을 합치면 몇 평 살 수 있어?', '총 6억 원으로 계산하면 약 1,714평이에요.'], ['토지 예산 2억에서 2억을 빼면 몇 평 살 수 있어?', '남은 금액 0원이라 살 수 있는 면적은 0평이에요.'], ['대출 2억 있고 이 돈과 예산 3억으로 몇 평 살 수 있어?', '합계 5억 원 기준 약 1,429평이에요.'], ['대출 2억 있고, 그 돈에 예산 3억을 보태면 몇 평 살 수 있어?', '합계 5억 원 기준 약 1,429평이에요.']]) {
+      x = await go(q, {}, AR(), mk(), F0); t(none(x), `HOLD 다중 금액 → 화면 계산 없음: ${q}`, x.hy && x.hy.t);
+      x = await go(q, {}, AR(), mk(), good); t(none(x) && x.hy.t.indexOf(good) >= 0 && !x.bodies.some(b => b.fix), `HOLD AI 정답 변형 → 오답을 덧붙이지 않고 그대로: ${q}`, x.hy && x.hy.t); }
+    for (const [q, bad, good, sub] of [['천안시 서북구 성성동 지목 답 토지 3억이면 몇 평 살 수 있어?', { dong: '두정동', jimok: '전' }, { dong: '성성동', jimok: '답' }, '천안시 서북구 성성동 · 토지(답) 기간별 거래 수·중간값'], ['천안시 서북구 지목 답 토지 3억이면 몇 평 살 수 있어?', { jimok: '전' }, { jimok: '답' }, '천안시 서북구 · 토지(답) 기간별 거래 수·중간값'], ['천안시 서북구 토지 최근 1년 기준 3억이면 몇 평 살 수 있어?', { months: 3 }, { months: 12 }, '']]) {
+      x = await go(q, {}, AR(bad), mk(), F0); t(none(x) && !x.seen.length && x.outs.some(o => o.why === 'cond_conflict' || /조건과 다른 자료/.test(JSON.stringify(o))), `HOLD 조건 다른 인자 → 조회 안 하고 다시 부르게·계산 없음: ${q}`, [x.hy && x.hy.t, x.seen, x.outs]);
+      x = await go(q, {}, AR(bad).concat(AR(good)), mk(sub, good.months ? '최근 1년\n2025.12.24~2026.12.23' : ''), F0); t(x.hy && /약 857평/.test(x.hy.t) && x.seen.length === 1, `대조: 조건을 고쳐 부르면 계산: ${q}`, [x.hy && x.hy.t, x.seen]);
+      x = await go(q, {}, AR(), mk(), F0); t(none(x), `변형: 조건을 빠뜨린 자료로도 계산하지 않음: ${q}`, x.hy && x.hy.t); }
+    /* 변형 */
+    x = await go('천안시 서북구 성성동 토지 3억이면 몇 평 살 수 있어?', {}, AR({ dong: '성성동' }), mk('천안시 서북구 · 토지 기간별 거래 수·중간값'), F0); t(none(x), '동 거래가 없어 구 전체로 넓힌 표 → 계산 없음', x.hy && x.hy.t);
+    x = await go('천안시 서북구 토지 최근 1년 기준 3억이면 몇 평 살 수 있어?', {}, AR({ months: 12 }), mk(), F0); t(none(x), '표의 맨 위 기간이 물은 기간과 다르면 계산 없음', x.hy && x.hy.t);
+    x = await go('천안시 서북구 토지 3억이면 몇 평 살 수 있어?', {}, AR({ dong: '두정동' }), mk(), F0); t(none(x), '묻지 않은 동으로 좁힌 자료 → 계산 없음', x.hy && x.hy.t);
+    x = await go('3억이면 몇 평 살 수 있어?', { users: ['천안시 서북구 성성동 땅 시세'], turns: [{ r: 'u', t: '천안시 서북구 성성동 땅 시세' }, { r: 'b', t: '성성동 자료예요.' }] }, AR(), mk(), F0); t(none(x), '이어 묻기: 앞에서 말한 동(성성동)과 다른 범위 자료 → 계산 없음', x.hy && x.hy.t);
+    x = await go('3억이면 몇 평 살 수 있어?', { users: ['천안시 서북구 성성동 땅 시세'], turns: [{ r: 'u', t: '천안시 서북구 성성동 땅 시세' }, { r: 'b', t: '성성동 자료예요.' }] }, AR({ dong: '성성동' }), mk('천안시 서북구 성성동 · 토지 기간별 거래 수·중간값'), F0); t(x.hy && /약 857평/.test(x.hy.t), '대조: 이어 묻기 같은 동이면 계산', x.hy && x.hy.t);
+    x = await go('천안시 서북구 아파트 3억이면 몇 평 살 수 있어?', {}, AR(), mk(), F0); t(none(x), '종류(아파트 ↔ 토지)가 다르면 계산 없음', x.hy && x.hy.t);
+    x = await go('천안시 서북구 토지 3억이면 몇 평 살 수 있어?', {}, AR(), mk(), '세금 1,400만 원을 빼고 2억 8,600만 원으로 봐야 해요.'); t(none(x), 'AI 가 다른 금액을 셈했으면 덧붙이지 않음', x.hy && x.hy.t);
+    for (const q of ['3억의 절반이면 몇 평 살 수 있어?', '3억 절반으로 몇 평 살 수 있어?', '둘이 3억씩 모으면 몇 평 살 수 있어?', '세금 내고 남은 3억이면 몇 평 살 수 있어?', '이 돈과 3억이면 몇 평 살 수 있어?', '전세 3억이면 몇 평 살 수 있어?', '3억이면 세금 빼고 몇 평 살 수 있어?', '3억에서 세금 떼면 몇 평?', '집 팔아 3억 더하면 몇 평?', '토지 3억 3억이면 몇 평 살 수 있어?']) { x = await go(q, {}, AR(), mk(), F0); t(none(x), `금액 하나라도 다른 관계 말이 있으면 화면 계산 없음: ${q}`, x.hy && x.hy.t); }
+    const F = require('../assets/asst-facts.js'), BJ = require('../assets/bjd.json');
+    t(!F.argConflict('area_trades', { region: '천안시 서북구', dong: '두정동' }, '가격 변동 알려줘', BJ, '44133') && !F.argConflict('area_trades', { region: '대전 서구', dong: '둔산동' }, '가격 변동 알려줘', BJ, '30170') && !!F.argConflict('area_trades', { region: '대전 서구', dong: '둔산동' }, '대전 서구 변동 땅값', BJ, '30170') && !F.argConflict('area_trades', { region: '천안시 서북구', dong: '두정동' }, '성성동 말고 두정동 땅', BJ, '44133') && !F.argConflict('area_trades', { region: '천안시 서북구', months: 12 }, '5년 보유하면 어때', BJ, '44133') && !F.argConflict('nonres_rank', { region: '천안시 서북구', jimok: '대' }, '대지지분 큰 곳', BJ, '44133') && !F.argConflict('trade_volume', { jimok: 'farm' }, '천안 논 거래량', BJ, '44133'), '대조: 낱말이 비슷할 뿐이거나 조건이 맞으면 조회를 막지 않음'); }
   /* ChatGPT #914 HOLD ③ 기준일: 대상마다 다르면 덮지 않음 · 세금 기준일은 그대로 */
   { const R2 = c => c.args.region === '양평군' ? { ok: true, value: { head: 'h', rows: ['r'] }, asOf: '최근 3개월 2026.09.26~2026.12.25 계약' } : { ok: true, value: { head: 'h', rows: ['r'] }, asOf: '최근 3개월 2026.09.24~2026.12.23 계약' };
     let x = await go('천안시와 양평군 토지 실거래 기준일은?', {}, [[['area_trades', { kind: 'land', deal: 'sale', region: '천안시 서북구' }], ['area_trades', { kind: 'land', deal: 'sale', region: '양평군' }]]], R2, '천안 기준일은 2026년 12월 27일이고, 양평 기준일은 2026년 12월 27일이에요.');

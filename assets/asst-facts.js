@@ -212,7 +212,85 @@
     const out = sub2.split('\n').map(l => /^\s*\|/.test(l) ? (l.indexOf('\u0000') >= 0 ? '' : l) : l.replace(/(^|[^\d])([.!?。])\s+/g, '$1$2\u0001').split('\u0001').filter(x => x.indexOf('\u0000') < 0).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
     return { text: out, bad, n };
   }
-  const API = { factsOf, fill, USE, BUILD, fullSpan };
+  /* ── 질문 조건 ↔ 도구 조건 대조와 '몇 평' 계산(ChatGPT #914 HOLD 12/28 18:18 — 다른 동·지목·기간 단가로 857평, 두 금액 질문에 한 금액으로 나눈 평수를 AI 정답 앞에 붙임) ──
+     화면이 스스로 나누는 것은 '증명될 때'만: 금액 표현이 정확히 하나 · 질문에서 아는 말(지역·종류·조건·몇 평)을 지우면 남는 말이 없음(모르는 말이 있으면 뜻을 추정하지 않음) ·
+     도구 조회 조건과 표 이름이 질문과 같음 · AI 답에 평수나 다른 금액 계산이 없음. 하나라도 아니면 붙이지 않고 계산은 AI 몫 */
+  const JM = [['전', /(^|\s)밭|지목\s*(은|이|:)?\s*['"‘“(]?\s*전(?![가-힣])/], ['답', /(^|\s)논(?=\s|을|이|은|만|도|으로|$)|지목\s*(은|이|:)?\s*['"‘“(]?\s*답(?![가-힣])/], ['대', /(^|\s)대지(?!\s*(지분|면적|권))|지목\s*(은|이|:)?\s*['"‘“(]?\s*대(?![가-힣])/], ['임야', /임야/], ['잡종지', /잡종지/], ['공장용지', /공장\s*용지/], ['창고용지', /창고\s*용지/], ['과수원', /과수원/]];
+  const HN1 = { 한: 1, 일: 1, 두: 2, 이: 2, 세: 3, 삼: 3, 네: 4, 사: 4, 오: 5, 육: 6, 십: 10 };
+  const dongN = d => S(d).replace(/\s+/g, '').replace(/(제?\d+)(동)$/, '$2').replace(/\d+가$/, '');
+  /** 글이 말한 조회 조건 → { dongs, jimok, months } (동은 법정동 사전에 있는 것만 — '변동·이동' 같은 낱말을 동으로 읽지 않음) */
+  let ALLD = null; const allD = b => { if (!ALLD) ALLD = [].concat(...Object.keys(b.d || {}).map(k => b.d[k])); return ALLD; };
+  function saidCond(t, bjd, code, loose) {
+    const T = S(t), out = { dongs: [], jimok: [], months: [] }, L = bjd && bjd.d ? (code && bjd.d[code] ? bjd.d[code] : loose ? allD(bjd) : null) : null;   // loose: 시·군·구를 모르면 전국 사전(계산을 막는 쪽으로만 씀)
+    if (L) { const set = new Set(L.map(dongN)); for (const m of T.matchAll(/(?:^|[\s,(])([가-힣]{1,6}(?:제?\d{1,2})?(?:동|읍|면|로|가)(?:\d가)?)(?=$|[\s,.?!)]|에|의|은|는|을|를|과|와|이|쪽|근처|토지|땅|아파트|빌라)/g)) { const d = dongN(m[1]); if (/^(변동|이동|활동|행동)$/.test(d) && !/(시|군|구)\s*$/.test(T.slice(0, m.index + m[0].indexOf(m[1])))) continue;   // '가격 변동'
+      if (set.has(d) && out.dongs.indexOf(d) < 0) out.dongs.push(d); } }
+    JM.forEach(([k, re]) => { if (re.test(T)) out.jimok.push(k); });
+    const mo = (n, u) => { const v = HN1[n] || +n; return v > 0 ? (/년|해/.test(u) ? v * 12 : v) : 0; };
+    for (const m of T.matchAll(/(최근|지난|직전)\s*(\d{1,3}|[한일두이세삼네사오육십])\s*(개월|달|년|해)/g)) out.months.push(mo(m[2], m[3]));
+    for (const m of T.matchAll(/(\d{1,3}|[한일두이세삼네사오육십])\s*(개월|달|년)\s*(동안|간(?=\s|의|$)|기준|치|이내)/g)) out.months.push(mo(m[1], m[2]));
+    if (/(최근|지난)\s*반\s*년/.test(T)) out.months.push(6);
+    out.months = out.months.filter((x, i, a) => x && a.indexOf(x) === i); return out; }
+  const FARM = ['전', '답', '과수원'];
+  /** 도구 인자가 이번 질문의 동·지목·기간과 분명히 다르면 다시 부르게 할 안내 글(같거나 판단할 수 없으면 '') */
+  function argConflict(name, args, t, bjd, code) {
+    if (!/^(area_trades|nonres_rank|trade_volume|region_lease|region_rank)$/.test(name) || !args) return '';
+    const C = saidCond(t, bjd, code), bad = [];
+    if (C.dongs.length && typeof args.dong === 'string' && args.dong && C.dongs.indexOf(dongN(args.dong)) < 0 && S(t).replace(/\s+/g, '').indexOf(dongN(args.dong)) < 0) bad.push(`동은 '${C.dongs.join('·')}'(보낸 값 '${args.dong}')`);
+    if (C.jimok.length && args.jimok && C.jimok.indexOf(args.jimok) < 0 && !(args.jimok === 'farm' && C.jimok.some(x => FARM.indexOf(x) >= 0))) bad.push(`지목은 '${C.jimok.join('·')}'(보낸 값 '${args.jimok}')`);
+    if (C.months.length && +args.months > 0 && C.months.indexOf(+args.months) < 0) bad.push(`기간은 최근 ${C.months.join('·')}개월(보낸 값 ${args.months}개월)`);
+    return bad.length ? `이번 질문의 조건과 다른 자료라 쓰지 않았어요 — ${bad.join(', ')}. 질문의 조건으로 고쳐 다시 불러 주세요` : ''; }
+  const manV = v => { const x = S(v).replace(/,/g, ''), e = /(\d+(?:\.\d+)?)\s*억/.exec(x), w = /(?:억\s*)?(\d+(?:\.\d+)?)\s*만/.exec(x), n = (e ? +e[1] * 1e4 : 0) + (w ? +w[1] : 0); return n > 0 ? n : 0; };
+  const PYQ = /(몇\s*평|몇\s*(㎡|제곱)|평\s*(정도|쯤)?\s*(살|사|되|돼)|면적은?\s*(얼마|어느))/;
+  const KMAP = { apt: ['apt'], villa: ['villa'], offi: ['offi'], house: ['house'], comm: ['shop', 'comm'], bldg: ['building', 'bldg'], land: ['land'], factory: ['factory'] };
+  /** 금액이 하나뿐이고 질문의 나머지가 모두 아는 말일 때만 그 금액(만 원) */
+  function onlyMoney(q, moneys, places) {
+    const all = (moneys || []).filter(m => m && +m.v > 0); if (all.length !== 1) return 0;   // 같은 값이라도 두 번 말하면 둘
+    const m = all[0], end = m.i + S(m.s).length;
+    if (!/^\s*원?\s*(?:정도|쯤|가량)?\s*(?:이하|이내)?\s*(?:이면|면|이라면|라면|인데|으로|로|가지고|갖고|있으면|이\s*있으면|짜리|몇)/.test(q.slice(end))) return 0;
+    let x = ' ' + q.slice(0, m.i) + ' ' + q.slice(end).replace(/^\s*원?\s*(?:정도|쯤|가량)?\s*(?:이하|이내)?\s*(?:이면|면|이라면|라면|인데|으로는?|로는?|가지고|갖고|이?\s*있으면|짜리)?/, ' ') + ' ';
+    (places || []).slice().sort((a, b) => S(b).length - S(a).length).forEach(p => { if (S(p).length >= 2) x = x.split(p).join(' '); });
+    x = x.replace(/[?？!.,~()'"‘’“”]/g, ' ').replace(/(최근|지난|직전)?\s*(\d{1,3}|[한일두이세삼네사오육십]|반)\s*(개월|달|년)\s*(동안|간|기준|치|이내)?/g, ' ')
+      .replace(/몇\s*(평|㎡|제곱미터|제곱)\s*(정도|쯤)?(이나|을|를|이|까지|짜리)?/g, ' ').replace(/(살|구할|매입할|구입할|가능할?)\s*수\s*(있어요?|있을까요?|있나요?|있니|있지|있는지)?/g, ' ')
+      .replace(/\s(그럼|그러면|혹시|대충|대략|약|총|예산|매입|매수|구입|토지|땅|밭|논|대지|임야|잡종지|과수원|농지|지목|전|답|대|아파트|빌라|다세대|연립|오피스텔|단독주택|단독|다가구|상가|건물|통건물|꼬마빌딩|공장|창고|주택|집|면적|기준|단가|시세|가격|정도|매매|거기|거기서|그곳|이곳|이\s*지역|그\s*지역|여기|여기서|살까요?|돼요?|되나요?|될까요?|되지|사|가능해요?|알려\s*줘요?|알려\s*주세요|계산해\s*줘요?|얼마나|얼마|어느)(은|는|이|가|을|를|의|에|에서|도|로|으로)?(?=\s)/g, ' $1_ ').replace(/[가-힣\s]+?_/g, ' ')
+      .replace(/\s(은|는|이|가|을|를|의|에|에서|도|쪽|살|사)(?=\s)/g, ' ').replace(/\s+/g, '');
+    return x ? 0 : +m.v; }
+  /** 이번 도구 결과 중 질문 조건과 맞는 3.3㎡당 값 → { one 묶음 } | { rng 묶음들 } | null.
+      o: { q, results, prev 앞 사용자 말(최신 먼저), kinds 질문 종류, regionOk(args) 지역 대조, bjd, code } */
+  function unitFor(o) {
+    const cur = saidCond(o.q, o.bjd, o.code, 1), old = k => { for (const p of o.prev || []) { const c = saidCond(p, o.bjd, o.code, 1); if (c[k].length) return c[k]; } return []; };
+    const dongs = cur.dongs.length ? cur.dongs : old('dongs'), jimok = cur.jimok.length ? cur.jimok : old('jimok'), months = cur.months;
+    const PSAID = /(\d+\s*(개월|달|년)|올해|작년|재작년|지난\s*(해|달)|이번\s*달|한\s*달|반\s*년|일\s*년|분기|전체\s*기간)/.test(o.q); if (PSAID && !months.length) return null;   // 기간을 말했는데 몇 개월인지 못 읽음
+    if (dongs.length > 1 || jimok.length > 1 || months.length > 1) return null;
+    const OKA = { area_trades: /^(kind|deal|region|dong|months|jimok)$/, nonres_rank: /^(kind|region|dong|jimok|metric|n|limit|price_max)$/ };
+    let rng = null;
+    for (const x of o.results || []) {
+      if (!x || !x.r || !x.r.ok || !OKA[x.tool]) continue; const a = x.args || {}, full = v => v != null && v !== '' && !(Array.isArray(v) && !v.length);
+      if (Object.keys(a).some(k => full(a[k]) && !OKA[x.tool].test(k))) continue;   // 면적·가격대·용도처럼 질문에 없는 조건으로 좁힌 자료
+      if (a.deal && a.deal !== 'sale' || !o.regionOk(a) || (a.price_max != null && +a.price_max !== o.money)) continue;
+      if ((o.kinds || []).length && a.kind && !(o.kinds || []).some(k => (KMAP[k] || [k]).indexOf(S(a.kind)) >= 0)) continue;
+      if (dongs.length ? dongN(a.dong || '') !== dongs[0] : (full(a.dong) && S((o.prev || []).join(' ') + o.q).indexOf(dongN(a.dong)) < 0)) continue;
+      if (jimok.length && a.jimok !== jimok[0]) continue;
+      if (months.length ? +a.months !== months[0] : full(a.months)) continue;
+      const T = ((x.r.tradeTables || []).find(g => g && Array.isArray(g.months))) || null, cap = S(T && T.cap), capJ = (/\((전|답|대|임야|잡종지|공장용지|창고용지|과수원)\)/.exec(cap) || [])[1], head = S(x.r.value && x.r.value.head) + ' ' + S(x.r.value && x.r.value.note);
+      if (dongs.length && ((cap && dongN(cap).indexOf(dongs[0]) < 0 && cap.indexOf(dongs[0]) < 0) || /전체로\s*(보여|넓)/.test(head))) continue;   // 동 거래가 없어 시·군·구 전체로 넓힌 표
+      if (jimok.length && capJ && capJ !== jimok[0]) continue;
+      const fs = factsOf(x.tool, x.r) || [], per = months.length ? (months[0] % 12 ? months[0] + '개월' : months[0] / 12 + '년') : '';
+      const top = fs.find(f => /3\.3㎡당/.test(S(f.basis || f.t)) && /^최근\s/.test(S(f.t)) && /가운데값/.test(S(f.t)) && !/(연면적|대지권)/.test(S(f.t)));
+      const what = [a.region, a.dong, a.jimok ? `지목 ${a.jimok}` : ''].filter(Boolean).join(' ');
+      if (top && manV(top.v)) { if (per && S(top.t).replace(/\s+/g, '').indexOf('최근' + per) !== 0) continue; return { one: top, what }; }
+      const rk = fs.filter(f => /^\d+위 .*3\.3㎡당 가운데값/.test(S(f.t)) && manV(f.v)); if (rk.length >= 2 && !rng && !(per && !rk.every(f => S(f.s).replace(/\s+/g, '').indexOf('최근' + per) === 0))) rng = { rng: rk, what }; }
+    return rng; }
+  const pyIn = body => /(?<![\d.])\d[\d,]*(?:\.\d+)?\s*평(?!당|형|짜리\s*집)/.test(S(body)) || /(?<![\d.,])(?!3\.3\s*㎡)\d[\d,]*(?:\.\d+)?\s*(?:㎡|제곱미터)/.test(S(body));
+  /** 평수 문장 → 글 또는 ''. o 는 unitFor 와 같고 money·body·moneysOf(글) 가 더 있음 */
+  function pySentence(o) {
+    if (!PYQ.test(S(o.q)) || !o.money || pyIn(o.body)) return '';
+    const U = unitFor(o); if (!U) return ''; const fs = U.one ? [U.one] : U.rng, ps = fs.map(f => manV(f.v)), lo = Math.min(...ps), hi = Math.max(...ps);
+    const known = new Set([o.money]); (o.results || []).forEach(x => { try { (o.moneysOf(JSON.stringify([x.r && x.r.value, x.r && x.r.tradeTables])) || []).forEach(m => known.add(+m.v)); } catch (e) {} });
+    if ((o.moneysOf(S(o.body)) || []).some(m => +m.v > 0 && !known.has(+m.v)) || /(?<![\d.,])0\s*원/.test(S(o.body))) return '';   // AI 가 다른 금액(합계·남은 돈)을 셈한 답
+    const n = v => v.toLocaleString('ko-KR'), py = p => n(Math.round(o.money / p)), sq = p => n(Math.round(o.money / p * 3.305785)), bs = U.what ? ` 단가는 ${U.what} 자료 기준이에요.` : '';
+    return (U.one ? `${won(o.money)}을 ${S(U.one.t).replace(/\s*가운데값$/, '')} 가운데값 ${U.one.v}${U.one.s ? `(${U.one.s})` : ''}으로 나누면 약 ${py(lo)}평(약 ${sq(lo)}㎡)이에요.`
+      : lo === hi ? `${won(o.money)}을 3.3㎡당 ${won(lo)}으로 나누면 약 ${py(lo)}평이에요.` : `${won(o.money)}을 앞서 본 곳들의 3.3㎡당 ${won(lo)}~${won(hi)}으로 나누면 약 ${py(hi)}~${py(lo)}평(약 ${sq(hi)}~${sq(lo)}㎡)이에요.`) + bs; }
+  const API = { factsOf, fill, USE, BUILD, fullSpan, saidCond, argConflict, onlyMoney, unitFor, pyIn, pySentence, PYQ };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_FACTS = API;
 })(typeof window !== 'undefined' ? window : globalThis);
