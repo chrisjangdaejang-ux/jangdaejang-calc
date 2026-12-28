@@ -282,7 +282,8 @@
     /* 이어 묻기 조건(대표 12/27 개발 순서 1 · P0 x06 2턴 '보증보험 들 수 있어?' — 앞 턴의 미추홀구 주안동·빌라·매매 2억·전세 1억 9천을 잃고 '추가 확인이 필요해요'로만 답하던 것):
        사용자가 이 대화에서 말한 지역·종류·금액(역할별 가장 최근 값)을 한 줄로 AI 에 넘김(직전 답의 집예보 자료 맨 앞) — 모든 유형 공통(값의 출처 = 사용자 말, 규칙이 답하지 않음. 조건표·기억한 조건(v1 칸)은 쓰지 않음) */
     const OPEN_Q = /(추천|어디|괜찮|좋을까|좋아\?|살\s*만|투자|골라|볼\s*수\s*있|볼\s*만|어떤\s*곳|어느\s*곳|후보|순위|top|베스트)/i;   // 열린 질문(추천·어디·투자 괜찮을까)
-    const PERIOD_SAID = /(\d+\s*(개월|달|년|주)|올해|작년|재작년|지난\s*(해|달)|이번\s*달|한\s*달|반\s*년|일\s*년|두\s*해|세\s*해|분기|기간|전부|전체\s*기간|\d{4}\s*년)/;   // 사용자가 기간을 말했는지(기간 공통 규칙 — 말하지 않으면 3개월·5건 미만 1년)
+    const APER = root.JDJ_APERIOD || (typeof require === 'function' ? (() => { try { return require('./asst-period.js'); } catch (e) { return null; } })() : null);
+    const PERIOD_SAID = APER ? { test: APER.said } : /(\d+\s*(개월|달|년|주)|올해|작년|기간)/;   // 사용자가 기간을 말했는지(읽기는 asst-period 한 곳 — 말하지 않으면 3개월·5건 미만 1년)
     const COND_KO = { price: '매매가', dep: '전세 보증금', wdep: '월세 보증금', wrent: '월세', cash: '현금', income: '연소득', acqp: '산 값', salep: '팔 값', pub: '공시가격', dbal: '기존 대출' };
     const won0 = v => { const m = Math.round(+v || 0), e = Math.floor(m / 1e4), r0 = m % 1e4; return e && r0 ? `${e}억 ${r0.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r0.toLocaleString('ko-KR')}만 원`; };
     const wonK = v => { const m = Math.round(+v || 0), e = Math.floor(m / 1e4), r0 = m % 1e4; return e && r0 ? `${e}억 ${r0.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r0.toLocaleString('ko-KR')}만 원`; };
@@ -379,7 +380,7 @@
             /* 하한을 말했는데 AI 가 뺀 경우(#612 ChatGPT P0 12/26 '대구 수성구 아파트 5억 이상' — min 없이 통과 · '2억 이상 3억 이하' — 상한만): 말한 그대로 넣음 */
             if (DOWN && args[CK[0]] == null) { if (vs.length === 1 && !UP) args[CK[0]] = vs[0]; else if (vs.length > 1) { args[CK[0]] = lo; if (UP && args[CK[1]] == null) args[CK[1]] = hi; } } } } }
       /* 기간을 말하지 않았는데 AI 가 months 를 넣음(3회차 s041 '광주 서구 빌라 시세 어때?' — months 12 로 1년 값을 대표값으로): 빼서 도구의 기본 기간 규칙(지도와 같은 3개월 5건 이상, 아니면 1년)으로 */
-      if ((name === 'area_trades' || name === 'trade_volume') && args.months != null && !PERIOD_SAID.test(String(t || '')) && !samePrev(name, args)) delete args.months;   // 거래량도(4회차 s020 '요즘 거래량' — AI 가 months 1 로 한 달 321건만, 기본은 신고 끝난 최근 3개월)
+      if ((name === 'area_trades' || name === 'trade_volume') && APER) { const mo = APER.choose(t, args.months, samePrev(name, args), !!uSents.offered); if (mo == null) delete args.months; else args.months = mo; }   // 거래량도(4회차 s020 '요즘 거래량' — AI 가 months 1 로 한 달 321건만, 기본은 신고 끝난 최근 3개월)
       if (typeof args.assume === 'string' && /(소득|연봉|현금|대출|주택\s*수|무주택|1주택)/.test(args.assume) && !uSents.some(x => /(소득|연봉|월급|현금|가진\s*돈|대출|무주택|주택|채)/.test(x))) delete args.assume;
       /* 단지 찾기에 지역이 비었으면 사용자가 가장 최근 말한 지역을 넣음(평가 2회차 d14 — 제주시 단지를 이름만으로 찾아 서울 목동 단지로) */
       if (name === 'danji_find' && !args.region && E.sggList) { const cx = { sgg: E.sggList || [], sido: E.sidoList || [] }, u0 = uSents.map(x => G0.extract(fx(x), cx)).find(e => e && (e.region || e.sido));
@@ -698,7 +699,7 @@
         if (r && !r.ok && r.why === 'use_tool' && ctx) { const ro = reorder(t, ctx); if (ro) r = Object.assign({}, r, { value: Object.assign({}, r.value || {}, ro) }); }
         /* 계산 도구가 답을 못 냈을 때(10회차 qb05-5·qb17-3 — '계산할 수 없어요'만): 직전 조회 조건을 참고로 알려 줌(다시 부를지는 AI 가 판단). 자료 조회(PREV_T)가 실패한 것이면 그 실패가 답이라 알려 주지 않음 */
         if (r && !r.ok && /^(nomatch|nodata|notfound|fail|error|empty|timeout|args)$/.test(String(r.why || '')) && ctx && PREV.length && !PREV_T.test(name)) {
-          const pq = prevQuery(); if (pq) r = Object.assign({}, r, { value: Object.assign({}, r.value || {}, { prev_query: pq }) }); }
+          const pq = prevQuery(); if (pq) uSents.offered = 1; if (pq) r = Object.assign({}, r, { value: Object.assign({}, r.value || {}, { prev_query: pq }) }); }
         if (r && !r.ok && /^(nomatch|nodata|notfound|fail|error|empty|timeout)$/.test(String(r.why || '')) && ctx && /\d/.test(String(ctx)))
           r = Object.assign({}, r, { value: Object.assign({}, r.value || {}, reorder(t, ctx) || {}, { fallback: '이 도구는 답을 못 냈어요. 조건(지역·종류·거래·기간·면적·금액)이 지금 질문과 모두 같을 때만 — 하나라도 바뀌었거나 다른 계산이면 앞 자료를 쓰지 말고 확인하지 못했다고 밝히세요. 같으면 <직전 답의 집예보 자료>에 이 질문에 쓸 숫자(가운데값·수익률·건수 등)가 있으면 그 값을 기간·출처와 함께 그대로 써서 답하세요(계산식 질문이면 식 + 그 숫자를 넣은 예시 한 줄). 같은 도구를 같은 인자로 다시 부르지 말고, "확인되지 않았어요"로만 끝내지 마세요' }) });
         /* 계산기 나눗셈이 사용자가 말하지 않은 '3.3㎡당 값'으로 나눈 경우(7회차 qb09-2 '연면적 3.3㎡당 기준' — '12억 원 ÷ 3.3㎡당 6억 7,000만 원 = 1.8평'): 쓰지 않고 순위 결과의 연면적 3.3㎡당 값을 쓰게 */
