@@ -4,7 +4,7 @@
    휴대폰 360·390·412px 과 PC 1280px, 글자 크기 100%·130%·160%(모든 요소 글자를 배율로 키움 — 삼성 휴대폰 큰 글씨 대비)로 열고,
    숨은 칸(hidden)·접힌 칸(details)을 모두 펼친 뒤 예시 자료(관심 단지 6개·긴 단지 이름·기억 메모·맡긴 일·내 일정)를 넣고 봐요.
    잡는 것: ① 화면 오른쪽(왼쪽) 밖으로 나간 칸·단추·글자 ② 칸 안에서 글자가 잘림(overflow hidden 인데 내용이 더 넓음)
-            ③ 단추 글자가 단추 밖으로 넘침(겹침) ④ 페이지 오류.  의도된 가로 스크롤 줄(overflow-x auto/scroll 안)은 빼요.
+            ③ 단추 글자가 단추 밖으로 넘침(겹침) ④ 페이지 오류 ⑥ 숫자 하나가 두 줄로 쪼개짐.  의도된 가로 스크롤 줄(overflow-x auto/scroll 안)은 빼요.
    CI(시간 300초 안)에서는 360·412·1280px × 100%·160% 만, FULL=1 이면 360·390·412·1280 × 100·130·160% 전부.
    결과 원문: SCREEN_FIT_OUT(기본 /tmp/page-sweep/screen-fit.json) */
 const fs = require('fs'), path = require('path'), http = require('http'), { execFileSync } = require('child_process');
@@ -110,6 +110,8 @@ const MEASURE = W => {
       add(ell ? warns : fails, ell ? '② 글자 잘림(… 표시)' : '② 칸 안 글자 잘림', e, { right: Math.round(right), box: Math.round(cb.right), W });
       continue;
     }
+    /* ⑥ 숫자 하나(2,975 · 1억 2,000 의 앞 숫자)가 두 줄로 쪼개짐 — 12/28 갈아타기 타이밍 카드 글자 160%에서 '2,97 / 5만 원' */
+    if (/^\s*[\d][\d,.]{2,}\s*$/.test(n.textContent) && new Set(rr.map(r => Math.round(r.top))).size > 1) add(fails, '⑥ 숫자가 두 줄로 쪼개짐', e, { right: Math.round(right), W });
     if (fixedFull(e) && window.innerWidth > W + 1 && right <= window.innerWidth + 1) continue;   // 위와 같은 증상
     if (right > W + 1 && left < W) add(fails, '① 글자가 화면 밖', e, { right: Math.round(right), W });
   }

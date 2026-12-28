@@ -133,10 +133,11 @@
     if (hit.length) return hit;
     /* 사람들이 흔히 쓰는 '송죽동 효승빌'·'탑팰리스 오피스텔'(화면 실사용 시험 12/21) — 이름만으로는 못 찾을 때만
        앞뒤의 동 이름(이 시·군·구 안의 동)과 종류 낱말을 떼고 다시 찾는다. 동을 적었으면 그 동 건물만 */
-    const dn = new Map(); for (const d of groups.values()) { const t = String(d.dong || ''); dn.set(t, t); dn.set(t.split(' ').pop(), t); }
+    const dn = new Map(), pre = new Set(); for (const d of groups.values()) { const t = String(d.dong || ''), p = t.split(' '); dn.set(t, t); dn.set(p[p.length - 1], t); if (p.length > 1) pre.add(p[0]); }
     const KW = /^(오피스텔|빌라|다세대|연립|다세대주택|연립주택|주택|건물|원룸|투룸)$/;
     const dong = new Set(), keep = [];
-    for (const w of String(q).trim().split(/\s+/)) { if (dn.has(w)) dong.add(dn.get(w)); else if (!KW.test(w)) keep.push(w); }
+    /* 읍·면 이름('범서읍 굴화리 세영빌라'의 범서읍)은 떼기만 — 12/28 화면 실사용 시험(전월세): 읍·면을 이름 낱말로 남겨 못 찾음 */
+    for (const w of String(q).trim().split(/\s+/)) { if (dn.has(w)) dong.add(dn.get(w)); else if (pre.has(w)) continue; else if (!KW.test(w)) keep.push(w); }
     let q2 = keep.join(' ').replace(/(오피스텔|다세대|연립)$/, '').trim();
     if (!q2 || !m.normName(q2) || (q2 === String(q).trim() && !dong.size)) return [];
     hit = run(q2, dong.size ? dong : null);

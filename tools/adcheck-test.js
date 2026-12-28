@@ -220,14 +220,14 @@ check('⑦ 결과 아래 정보 제공 문구(권하거나 말리지 않아요)'
 
 /* ⑧ 들어오는 길·같은 화면 조각·개인정보 */
 const pg = read('bunyang/check/index.html'), vw = read('assets/adcheck-view.js'), gj = read('assets/guide.js'), gc = read('assets/guide-core.js'), scj = JSON.parse(read('assets/guide/scenarios.json'));
-check('⑧ 화면: 같은 조각 mount · 진단 틀 · 계산 파일', /JDJ_ADCHKV\.mount/.test(pg) && /adcheck-core\.js\?v=1/.test(pg) && /adcheck-view\.js\?v=1/.test(pg) && /diag\.js\?v=1/.test(pg) && /cy-plan\.js\?v=4/.test(pg) && /loan-rules\.js\?v=4/.test(pg));
-check('⑧ 길잡이: ad_check 시나리오 → 같은 조각(adcheck-view) mount', scj.sc.some(s => s.id === 'ad_check' && s.solve === 'adCheck' && s.cat === 'cy' && (s.ask || []).length === 0) && /r\.mount === 'adcheck'/.test(gj) && /adcheck: 'assets\/adcheck-view\.js\?v=1'/.test(gj) && /JDJ_ADCHKV\.mount\(el\.querySelector\('#gAdc'\)/.test(gj) && /S\.adCheck = /.test(gc));
+check('⑧ 화면: 같은 조각 mount · 진단 틀 · 계산 파일', /JDJ_ADCHKV\.mount/.test(pg) && /adcheck-core\.js\?v=1/.test(pg) && /adcheck-view\.js\?v=2/.test(pg) && /diag\.js\?v=1/.test(pg) && /cy-plan\.js\?v=4/.test(pg) && /loan-rules\.js\?v=4/.test(pg));
+check('⑧ 길잡이: ad_check 시나리오 → 같은 조각(adcheck-view) mount', scj.sc.some(s => s.id === 'ad_check' && s.solve === 'adCheck' && s.cat === 'cy' && (s.ask || []).length === 0) && /r\.mount === 'adcheck'/.test(gj) && /adcheck: 'assets\/adcheck-view\.js\?v=2'/.test(gj) && /JDJ_ADCHKV\.mount\(el\.querySelector\('#gAdc'\)/.test(gj) && /S\.adCheck = /.test(gc));
 check('⑧ 길잡이 질문 「분양 문자 받았는데 괜찮은 조건이야?」', (() => { const G = require('../assets/guide-core.js'); const r = G.classify('분양 문자 받았는데 괜찮은 조건이야?', scj, { sgg: [], sido: [] }); return r.top && r.top.id === 'ad_check'; })());
 check('⑧ 첫 화면 분양·청약 묶음 · 분양 화면 · 청약 공고 목록 · 전체 기능 · 찾기 칸 · 기능 색인 · 사이트맵', /href="bunyang\/check\/" data-track="home_svc_adcheck"/.test(read('index.html')) && /href="check\/" data-track="bunyang_to_adcheck"/.test(read('bunyang/index.html'))
   && /bunyang\/check\/" data-track="cy_to_adcheck"/.test(read('assets/cy-list.js')) && /href="\.\.\/bunyang\/check\/" data-track="all_adcheck"/.test(read('all/index.html')) && /path: 'bunyang\/check\/'/.test(read('assets/ask-core.js'))
   && JSON.parse(read('assets/guide/features.json')).items.some(i => i.url === 'bunyang/check/') && /bunyang\/check\/<\/loc>/.test(read('sitemaps/pages.xml')));
 check('⑧ 찾기 칸: 「분양 문자 받았어요」 → 받은 분양 광고 확인하기', (() => { const K = require('../assets/ask-core.js'); const t = K.topic ? K.topic('분양 문자 받았어요 괜찮나', { sgg: {}, sido: [] }) : null; return !K.topic || (t && t.url && /bunyang\/check\//.test(t.url)) || (t && t.id === 'adchk'); })());
-check('⑧ 서비스 워커에 화면·파일', /'\.\/bunyang\/check\/'/.test(read('sw.js')) && /adcheck-core\.js\?v=1/.test(read('sw.js')) && /adcheck-view\.js\?v=1/.test(read('sw.js')));
+check('⑧ 서비스 워커에 화면·파일', /'\.\/bunyang\/check\/'/.test(read('sw.js')) && /adcheck-core\.js\?v=1/.test(read('sw.js')) && /adcheck-view\.js\?v=2/.test(read('sw.js')));
 check('⑧ 개인정보: 광고 글을 기기에 남기지 않음(localStorage·sessionStorage 없음)·서버로 보내지 않음(POST 없음)', !/localStorage|sessionStorage/.test(vw) && !/method:\s*'POST'|sendBeacon|XMLHttpRequest/.test(vw) && !/localStorage|sessionStorage|fetch\(/.test(read('assets/adcheck-core.js')));
 check('⑧ 개인정보: 진단 체크 상태도 남기지 않음(key 빈 값)', /key: ''/.test(vw));
 check('⑧ 집계는 단추 이름만(data-track) — 글 내용 없음', !/jdjStat\(|gtag\(/.test(vw) && /data-track="\$\{tr\}_run"/.test(vw));
