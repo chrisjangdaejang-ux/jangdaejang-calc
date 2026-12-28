@@ -125,7 +125,12 @@
     const o = (used || []).filter(x => isAT(x) && x.r.ok && condOf(x) + '|' + S((x.args || {}).months) !== me).pop(); if (!o) return '';
     return `이번 답에서 조건이 다른 실거래를 따로 조회했어요(앞 조회: ${S((o.r.value || {}).head).slice(0, 80)}). 지역·기간이 서로 다를 수 있으니 각각 이름·지역·기간을 붙여 나눠 말하고, 건수·금액을 합치거나 한쪽 값을 다른 쪽 값처럼 쓰지 마세요. 사용자가 한 종류만 원했으면 그 종류로만 답하세요`;
   }
-  const API = { pick, idOf, failedQueries, misattributed, sayMis, fixMis, mixedSums, sayMix, dropMix, noteOf };
+  /** 조회 하나를 표 맨 위 줄 그대로 한 문장으로(값·기간·지역·종류 모두 도구 표 — 지어낸 글 없음) */
+  function sumLine(x) { const g = statOf(x); if (!g || !g.rows[0]) return ''; const r = g.rows[0], h = (g.head || []).map(S), lab = S(r[0]).split('\n'), place = S(g.cap).replace(/\s*기간별.*$/, '').replace(/\s+·\s+/g, ' ').trim();
+    return `${place} ${lab[0].trim()}${lab[1] ? `(${lab.slice(1).join(' ').trim()})` : ''} 거래는 ${S(r[1]).split('\n')[0].trim()}${r[2] && /중간값|가운데값/.test(h[2] || '') ? `, 거래가 가운데값은 ${S(r[2]).split('\n')[0].trim()}` : ''}이에요.`; }
+  /** 글에 그 조회들에만 있는 값(건수·금액)이 있는지 — keep 에도 있는 값은 빼고 봄 */
+  function hasOnly(text, items, keep) { const B = nz(strip(text)), K = new Set([].concat(...keep.map(valuesOf))); return items.some(x => valuesOf(x).some(v => !K.has(v) && inText(v, B))); }
+  const API = { sumLine, hasOnly, pick, idOf, failedQueries, misattributed, sayMis, fixMis, mixedSums, sayMix, dropMix, noteOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ATABLES = API;
 })(typeof window !== 'undefined' ? window : globalThis);

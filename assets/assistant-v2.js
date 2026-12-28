@@ -925,11 +925,13 @@
       { const W = TB0 ? TB0.misattributed(body, results) : []; if (W.length) body = TB0.fixMis(body, W); }   // 다른 조회의 숫자를 제 것처럼 쓴 문장(분양권 707건)은 다시 쓴 뒤에도 남았으면 뺌
       { const V = rankV(results), K = V && RPK(); if (K && K.rankStrip) body = K.rankStrip(body, V); }   // 다시 써도 1순위가 표와 다르면 그 단정 문장은 내보내지 않음
       const MT = (AMT && r.meta) || null, GAP = MT ? AMT.periodGap(MT, results) : null;
-      /* 다시 쓰게 했는데도 AI 가 적은 '원한 기간'과 받은 기간이 다르면: 원하지 않은 기간은 숫자·표·기준일에서 모두 빼고, 못 받은 기간은 못 받았다고 밝힘 */
-      if (GAP) { const nm = L => L.map(APER.label).join('·'); if (GAP.extra.length) body = AMT.dropPeriod(body, GAP.extra.map(AMT.labelRe));
+      /* 다시 쓰게 했는데도 AI 가 적은 '원한 기간'과 받은 기간이 다르고 본문이 그 사실과 어긋나면, 문장을 골라 지우지 않고 받은 표 값만으로 쓴 짧은 답으로 바꿈(ChatGPT #943) */
+      if (GAP) { const nm = L => L.map(APER.label).join('·'), good = results.filter(x => x && x.tool === 'area_trades' && x.r && x.r.ok && GAP.want.indexOf(+(x.args || {}).months) >= 0), noNo = !(MT.drop && MT.drop.length) ? good : good.filter(x => MT.drop.indexOf(String((x.args || {}).kind)) < 0);
+        const safe = () => { const L = TB0 ? noNo.slice(0, 4).map(TB0.sumLine).filter(Boolean) : []; return L.length ? L.join('\n') : '받은 자료를 아래 표에 정리했어요.'; };
+        const badX = GAP.extra.length && (AMT.says(body, GAP.extra.map(AMT.labelRe)) || !!(TB0 && TB0.hasOnly(body, GAP.items, good)) || /(전자|후자|두\s*기간)/.test(body)), badM = GAP.miss.length && !AMT.told(body, GAP.miss.map(AMT.labelRe));
         if (GAP.none) body = `물어보신 ${nm(GAP.miss)} 자료는 확인하지 못했어요. 같은 기간으로 한 번 더 물어봐 주시면 다시 찾아볼게요.`;
-        else if (GAP.miss.length && !AMT.told(body, GAP.miss.map(AMT.labelRe))) body = `${body}\n\n${nm(GAP.miss)} 자료는 이번에 확인하지 못해, 두 기간을 견준 답은 아니에요.`.trim();
-        if (!body) body = `${nm(GAP.want.filter(m => GAP.miss.indexOf(m) < 0))} 자료를 아래 표에 정리했어요.`; }
+        else if (badM) body = `${safe()}\n\n${nm(GAP.miss)} 자료는 이번에 확인하지 못해 비교는 하지 않았어요.`;
+        else if (badX) body = safe(); }
       const body0 = body, inWant = x => !GAP || GAP.items.indexOf(x) < 0, SHOWN0 = MT ? AMT.shown(MT, results) : null, SHOWN = SHOWN0 && SHOWN0.filter(inWant), PK = TB0 ? TB0.pick(results.filter(inWant), body0, SHOWN && SHOWN.length ? SHOWN : SHOWN0 && !SHOWN0.length ? SHOWN0 : null, MT && MT.drop) : null, hidden = x => !inWant(x) || !!(PK && PK.hide.indexOf(x) >= 0);   // 이번 답에 붙이지 않는 실거래 결과 — 표·핵심 숫자·기준일에서 같이 뺌
       rs = results.filter(x => !hidden(x)).map(x => x && x.r).filter(Boolean);
       /* 숫자 답의 한계 한 줄(7회차 — 한계·확인할 점 없는 답 18→28: 전세 대표값·거래량·취득세 답이 숫자만 말하고 끝남): 답에 한계·확인 말이 없으면 쓴 도구에 맞는 한 줄을 붙임(숫자 없는 일반 안내) */

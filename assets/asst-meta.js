@@ -38,17 +38,14 @@
     const mo = x => +x.args.months, want = meta.months, got = [...new Set(L.map(mo))], miss = want.filter(m => got.indexOf(m) < 0), items = L.filter(x => want.indexOf(mo(x)) < 0), extra = got.filter(m => want.indexOf(m) < 0);
     if (!miss.length && !extra.length) return null;
     return { want, got, miss, extra, items, none: miss.length === want.length, retry: miss.filter(m => !A.some(x => mo(x) === m)) }; }
-  /** 글이 그 기간들을 '확인하지 못했다'고 이미 밝혔는지 */
-  const NOTGOT = /(확인하지\s*못|확인할\s*수\s*없|별도로\s*확인|따로\s*확인|자료가\s*없|받지\s*못|찾지\s*못|불러오지\s*못|확인이\s*필요|확인해야)/;
-  const cut = x => String(x || '').split(/(?<=[.!?。])\s+|\n+/);
-  function told(text, labels) { return labels.every(re => cut(text).some(c => re.test(c) && NOTGOT.test(c))); }
-  /** 그 기간의 숫자를 말한 마디를 뺌(쉼표로 이어진 마디까지). 표 줄(|)은 줄째 */
-  function dropPeriod(text, res) {
-    const hit = c => /\d/.test(c) && res.some(re => re.test(c));
-    return String(text || '').split('\n').map(l => (/^\s*\|/.test(l) ? (hit(l) ? null : l) : l.split(/(?<=[.!?。])\s+/).map(c => (hit(c) ? c.split(/,\s+/).filter(z => !hit(z)).join(', ') : c)).filter(c => c.trim()).join(' '))).filter(l => l !== null).join('\n').replace(/\n{3,}/g, '\n\n').trim(); }
+  /** 글이 못 받은 기간을 빠짐없이 '확인하지 못했다'고 밝혔는지: 그 기간을 말한 마디마다 바로 뒤에 못 받았다는 말이 있고, 비교를 끝낸 것처럼 말하지 않을 때만 */
+  const NOTGOT = /^[^.!?\n]{0,25}(확인하지\s*못|확인할\s*수\s*없|별도로\s*확인|따로\s*확인|자료가\s*없|받지\s*못|찾지\s*못|불러오지\s*못|확인이\s*필요|확인해야)/, DONE = /(비교했|비교해\s*보면|견주|두\s*기간|차이|대비|보다\s|늘었|줄었|증가|감소|전자|후자)/;
+  const cut = x => String(x || '').split(/(?<=[.!?。])\s+|\n+|,\s+|(?<=[가-힣](?:고|며|지만|는데))\s+/).filter(c => c.trim());
+  function told(text, labels) { if (DONE.test(String(text || ''))) return false; const C = cut(text); return labels.every(re => { const H = C.filter(c => re.test(c)); return H.length > 0 && H.every(c => { const m = re.exec(c); return NOTGOT.test(c.slice(m.index + m[0].length)); }); }); }
+  const says = (text, labels) => labels.some(re => re.test(String(text || '')));
   /** 기간 이름 찾기: 6 → '6개월·반년', 12 → '12개월·1년' (16개월·11년의 끝자리와 섞이지 않게) */
   const labelRe = n => new RegExp('(?<![\\d.])(?:' + [n + '\\s*(?:개월|달)'].concat(n % 12 ? [] : [(n / 12) + '\\s*년(?!\\s*\\d+\\s*개월)(?!\\s*반)']).concat(n === 6 ? ['(?:반\\s*년)'] : []).concat(n === 3 ? ['(?:석\\s*달|세\\s*달)'] : []).join('|') + ')');
-  const API = { HINT, RULE, parse, hide, shown, periodGap, told, dropPeriod, labelRe, KINDS };
+  const API = { HINT, RULE, parse, hide, shown, periodGap, told, says, labelRe, KINDS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_AMETA = API;
 })(typeof window !== 'undefined' ? window : globalThis);
