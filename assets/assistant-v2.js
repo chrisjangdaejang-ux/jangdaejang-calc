@@ -867,7 +867,7 @@
           if (i0 >= 0 && hd && !CRIT.test(body)) paras[i0] = `${paras[i0].replace(/\s+$/, '')} ${SAFE0(hd)} 조건을 기준으로 골랐어요.`;
           const PURP = /(실거주|직접\s*(살|거주)|투자|임대|수익형|시세\s*차익|신혼|예산|대출|현금|월세\s*수익|신축)[^.\n]{0,40}(라면|이라면|이면|하신다면|려면|경우|목적)/g, np = new Set((body.match(PURP) || []).map(x => x.slice(0, 6))).size;
           const ex = v.extremes && Array.isArray(v.extremes.list) ? v.extremes.list : [], pick = re => (ex.find(l => re.test(l)) || '').replace(/^[^:]+:\s*/, '');
-          if (np < 2) { const nonh = /^(shop|building|land|factory|comm)$/.test(String((lr.args || {}).kind || '')), L2 = [];
+          if (np < 2 && !/목적별|상황별/.test(body)) {   // 이미 목적별 소제목이 있으면 겹쳐 붙이지 않음(LOCAL m07-3) const nonh = /^(shop|building|land|factory|comm)$/.test(String((lr.args || {}).kind || '')), L2 = [];
             const wide = pick(/^가장 넓은/), cheap = pick(/^(월세가 가장 낮은|보증금이 가장 낮은|금액이 가장 낮은)/), many = pick(/^계약이 가장 많은/);
             if (nonh) { L2.push(`임대수익이 목적이라면 후보마다 임대료·공실을 따로 확인하고, 매입가 대비 수익을 비교해 보세요${cheap ? ` — 매입가가 가장 낮은 곳: ${cheap}` : ''}.`); L2.push('시세차익·개발이 목적이라면 용도지역·도로 조건과 주변 개발 계획을 먼저 보세요.'); }
             else { L2.push(`실거주라면 ${wide ? `넓은 곳(${wide})이나 ` : ''}통근·학교 거리를 먼저 보세요.`); L2.push(`예산을 아끼려면 ${cheap ? `가장 낮은 곳(${cheap})부터` : '금액이 낮은 후보부터'} 보고${many ? `, 계약이 많은 곳(${many})은 시세 확인이 쉬워요` : ''}.`); }
