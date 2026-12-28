@@ -307,6 +307,60 @@ const LAPT = use => ({ kind: 'apt', bld: { use: use || '아파트', by: '건축�
     const x6 = run(SEOUL('normal.txt'), { dep: 3000, price: 50000 }, M6);
     ok('대상 일치: 용도가 서로 다르면 보증·대출 녹색 없음', x6.m.GU.every(g => g.lv !== 'g') && x6.m.LO.every(l => l.lv !== 'g'), x6.m.GU.map(g => g.lv));
   }
+  /* ---------- 12/28 17:58 HOLD 3건: 이름 완전 일치 · 비주택 시세 대입 금지 · 낮은 값도 절반 한도 ---------- */
+  { const T5 = (p, a) => ['20261120', '20261110', '20261020', '20261001', '20260915'].map((d, i) => [+d, a, 5 + i, p, 0, 0]);
+    const mkE = (k, names, o) => { o = o || {}; const f = { 'index.json': IX }, a = o.a || 84.97, purp = { apt: '아파트', offi: '오피스텔', villa: '다세대주택' }[k];
+      const st = o.st === undefined ? ['가상' + { apt: '아파트', offi: '오피스텔', villa: '빌라' }[k]] : o.st;
+      if (st) { f['struct/99999.json'] = { u: {} }; st.forEach(n => { f['struct/99999.json'].u['시험동|123|' + n] = [{ a, purp: o.purp || purp }]; }); }
+      f[`${k === 'apt' ? 'price' : k}/99999.json`] = k === 'apt' ? { units: names.map(n => ['99999', '시험동', n, '84㎡대', a, 500, [], '', '123', 1, [], T5(98000, a)]) }
+        : k === 'offi' ? { units: names.map(n => ({ d: '시험동', j: '123', n, t: T5(98000, a) })) } : { b: names.map(n => ({ d: '시험동', j: '123', n, dt: '20261120', tr: T5(98000, a).map(x => [x[0], x[3], x[1], x[2], 0, 0]) })) };
+      return { get: async p => f[p] || null }; };
+    const USE = { apt: '아파트', offi: '오피스텔', villa: '다세대주택' };
+    const q = (nm, k, o) => Object.assign({ addr: `서울특별시 가상구 시험동 123 ${nm} 제101동 제10층 제1001호`, area: 84.97, use: USE[k], kind: '집합건물' }, o || {});
+    /* ① 원문 4건 + 변형: 다른 차수·단지·별관·동 → 시세 없음 */
+    for (const [k, w, n] of [['apt', '가상아파트', '가상2차아파트'], ['apt', '가상1차아파트', '가상1차별관아파트'], ['offi', '가상오피스텔', '가상2차오피스텔'], ['villa', '가상빌라', '가상2차빌라'],
+      ['apt', '가상2차아파트', '가상아파트'], ['apt', '가상1단지아파트', '가상2단지아파트'], ['apt', '가상1차아파트', '가상11차아파트'], ['apt', '가상 1-2차아파트', '가상12차아파트'], ['apt', '가상아파트', '가상아파트별관'], ['apt', '가상아파트', '가상아파트(2단지)'], ['apt', '가상아파트', '가상아파트 102동'], ['apt', '가상아파트', '신가상아파트'], ['apt', '가상아파트', '가상오피스텔'], ['villa', '가상빌라', '가상빌라 나동'], ['villa', '가상빌라 가동', '가상빌라 나동'], ['villa', '가상빌라', '가상맨션'], ['apt', '', '가상2차아파트']]) {
+      const z = await RR.lookup(q(w, k), mkE(k, [n], { st: w ? [w] : [] }));
+      ok(`①이름: 등기부 '${w || '(이름 없음)'}' ↔ 시세 '${n}' → 시세 없음 · 이름 안내`, !z.price && z.why === 'name', [z.price && z.price.name, z.why]);
+      const b = await RR.lookup(q(w, k), mkE(k, [n], { st: [n] }));
+      ok(`①이름: 건축물대장도 '${n}' 것을 쓰지 않음`, !b.price && (!b.bld || b.bld.by !== '건축물대장'), b.bld);
+    }
+    { const z = await RR.lookup(q('가상아파트', 'apt'), mkE('apt', ['가상 아파트', '가상아파트 ', '가상2차아파트'])); ok('①이름: 같은 이름 후보가 둘이면 보류(multi)', !z.price && z.why === 'multi', z); }
+    /* 실제 파서 길: apt-basic(표제부) → 조회 → 계산 → 화면 */
+    { const txt = SEOUL('normal.txt'), t1 = Object.assign({}, RR.title(VAR)), nm2 = RR.addrParts(t1.addr).name.replace('아파트', '2차아파트');
+      const z = await RR.lookup(t1, mkE('apt', [nm2], { st: [RR.addrParts(t1.addr).name] })), x = run(txt, { dep: 50000 }, z);
+      ok('①화면: 다른 차수 9.8억이 화면·계산에 없음', !z.price && !x.m.M && !/9억 8,000/.test(x.h) && /건물 이름과 맞지 않아/.test(x.h), [z.price, x.m.M]); }
+    /* 대조: 적는 법만 다른 같은 건물은 계속 맞음 */
+    for (const [k, w, n] of [['apt', '가상아파트', '가상아파트'], ['apt', '가상아파트', '가상'], ['apt', '가상', '가상아파트'], ['apt', '가상 2차 아파트', '가상2차'], ['apt', '가상아파트 제2차', '가상2차아파트'], ['apt', '가상아파트 1단지', '가상아파트(1단지)'], ['apt', '가상아파트', '가상아파트 101동'], ['apt', 'ＳＫ가상아파트', 'sk가상'], ['apt', '외 2필지 가상아파트', '가상아파트'], ['offi', '가상오피스텔', '가상'], ['villa', '가상빌라', '가상빌라'], ['villa', '가상 빌라', '가상']]) {
+      const z = await RR.lookup(q(w, k), mkE(k, [n], { st: [n] }));
+      ok(`①대조: '${w}' = '${n}' → 시세·건축물대장 그대로 씀`, z.price && z.price.med === 98000 && z.bld && z.bld.by === '건축물대장', [z.price, z.why, z.bld]);
+    }
+    for (const sd of ['서울', '서울시', '서울특별시']) { const z = await RR.lookup(q('가상아파트', 'apt', { addr: `${sd} 가상구 시험동 123 가상아파트 제101동 제1001호` }), mkE('apt', ['가상아파트', '가상2차아파트'])); ok(`①대조: '${sd}' 표기 → 같은 시세(2차 아님)`, z.price && z.price.name === '가상아파트', z); }
+    { const z = await RR.lookup(q('가상빌라 가동', 'villa', { addr: '서울특별시 가상구 시험동 123 가상빌라 가동 제2층 제201호' }), mkE('villa', ['가상빌라(가동)', '가상빌라(나동)'], { st: ['가상빌라(가동)', '가상빌라(나동)'] })); ok('①대조: 가동 ↔ (가동)·(나동) → 가동', z.price && z.price.name === '가상빌라(가동)', z); }
+    /* ② 비주택·용도 충돌 → 집 시세 대체 금지 */
+    for (const k of ['apt', 'offi', 'villa']) for (const u of ['공장', '창고시설', '제2종근린생활시설', '판매시설', '숙박시설', '기숙사']) {
+      const nm = { apt: '가상아파트', offi: '가상오피스텔', villa: '가상빌라' }[k];
+      for (const [lab, use, purp] of [['등기부·대장 모두', u, u], ['등기부 모름·대장', '', u], ['등기부만', u, null], ['등기부 집 ↔ 대장', USE[k], u]]) {
+        const z = await RR.lookup(q(nm, k, { use }), mkE(k, [nm], { purp: purp || undefined, st: purp ? [nm] : null })), x = run(SEOUL('normal.txt'), { dep: 5000 }, z);
+        ok(`②(${k}·${lab} ${u}): 집 시세 대입 안 함 · 경매 계산 없음`, !z.price && z.why === 'use' && !x.m.M && /집 시세를 대신 넣지 않았어요/.test(x.h), [z.price, z.why, z.kind]);
+      }
+    }
+    { const L = { kind: 'apt', bld: { use: '공장' }, price: { med: 98000, n: 5, name: '가상아파트', lab: '최근 1년', from: '20251201', to: '20261130' } }, x = run(SEOUL('normal.txt'), { dep: 5000 }, L); ok('②model: 시세가 함께 들어와도 공장이면 안 씀(화면에도 없음)', !x.m.M && !/9억 8,000/.test(x.h), x.m.price); }
+    { const z = await RR.lookup(q('가상오피스텔', 'offi'), mkE('offi', ['가상오피스텔'], { purp: '업무시설' })); ok('②대조: 오피스텔 ↔ 건축물대장 업무시설은 정상 → 오피스텔 시세 씀', z.price && z.kind === 'offi', z); }
+    { const z = await RR.lookup(q('가상아파트', 'apt', { use: '공동주택' }), mkE('apt', ['가상아파트'])); ok('②대조: 공동주택(아파트) → 시세 씀', z.price && z.kind === 'apt', z); }
+    { const z = await RR.lookup(q('가상아파트', 'apt', { use: '제1종근린생활시설', mixed: true }), mkE('apt', ['가상아파트'])); ok('②대조: 주상복합 1동 표시(상가가 먼저 적힘) + 이 호수 대장 아파트 → 시세 씀', z.price && !z.bld.conflict, z); }
+    { const t2 = RR.title('[집합건물] 서울특별시 가상구 시험동 123 가상공장 제101호 고유번호 1\n【 표 제 부 】 ( 1동의 건물의 표시 )\n철근콘크리트구조 3층 공장\n【 갑 구 】'); ok('②표제부: 공장 글자를 용도로 읽음', t2.use === '공장', t2); }
+    /* ③ 10%p 낮은 값도 절반 한도로 최우선변제 재계산 */
+    { const x = run(SEOUL('normal-lien.txt'), { price: 10000, dep: 5000, ratio: 80 }, { kind: 'apt', bld: { use: '아파트' } }), M = x.m.M;
+      ok('③원문: 80% prio 3,700 → 70%(7,000)는 3,500까지만', M && M.sale === 8000 && M.prio === 3700 && M.saleLo === 7000 && M.prioLo === 3500 && M.backLo === 3500, M); }
+    for (const price of [4000, 6000, 9000, 10000, 15000, 40000]) for (const ratio of [30, 35, 60, 80, 100]) for (const dep of [2000, 5000, 9000]) {
+      const M = run(SEOUL('normal-lien.txt'), { price, dep, ratio }, { kind: 'apt', bld: { use: '아파트' } }).m.M;
+      const left = Math.max(0, M.saleLo - M.prioLo - M.ahead);
+      if (!(M.prioLo <= Math.round(M.saleLo / 2) && M.prio <= Math.round(M.sale / 2) && M.backLo === Math.min(dep, M.prioLo + left) && M.backLo <= M.back && M.backLo <= M.saleLo)) ok(`③조합 ${price}/${ratio}/${dep}`, false, M);
+    }
+    ok('③조합 90가지: 낮은 값 최우선변제 ≤ 그 값의 절반 · 회수액 ≤ 기본 값 회수액', true);
+    { const M = RR.money({ price: 50000, ratio: 0.8, dep: 5000, senior: 0, prio: 5000 }); ok('③대조: 한도에 안 걸리면 두 값 모두 그대로 5,000', M.prio === 5000 && M.prioLo === 5000 && M.backLo === 5000, M); }
+  }
   /* 주택이 아닌 건물: 공장·창고·근생·업무·판매·숙박 → 보증·대출 '대상 아님', 최우선변제 확정 안 함 */
   for (const u of ['공장', '창고시설', '제2종근린생활시설', '업무시설', '판매시설', '숙박시설']) {
     const x = run(SEOUL('normal.txt'), { dep: 3000, price: 50000 }, { kind: 'apt', bld: { use: u } });

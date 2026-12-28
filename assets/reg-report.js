@@ -36,7 +36,9 @@
     const ti = one.search(/표\s*제\s*부/), gi = one.search(/【\s*갑\s*구\s*】|소\s*유\s*권\s*에\s*관\s*한\s*사\s*항/);
     const head = ti >= 0 ? one.slice(ti, gi > ti ? gi : ti + 3000) : '';
     const u = USE_RE.exec(head.replace(/\s+/g, ''));
-    if (u) out.use = u[1];
+    const flat = head.replace(/\s+/g, ''), n2 = !u && /(공장|창고시설|창고|판매시설|숙박시설|위락시설|교육연구시설|의료시설|운동시설|종교시설|문화및집회시설|수련시설)/.exec(flat);
+    if (u) out.use = u[1]; else if (n2) out.use = n2[1];
+    out.mixed = /아파트|연립주택|다세대주택|오피스텔/.test(flat) && /근린생활시설|업무시설|판매시설/.test(flat);   // 1동에 집과 상가가 함께 있는 건물(주상복합) — 첫 낱말만으로 상가라고 하지 않아요
     if (out.kind === '집합건물') out.daeji = /대\s*지\s*권\s*의\s*(?:목\s*적|표\s*시)|소\s*유\s*권\s*대\s*지\s*권/.test(head) ? true : null;
     out.joint = /공\s*동\s*담\s*보\s*목\s*록|공\s*동\s*담\s*보/.test(one);
     return out;
@@ -75,15 +77,23 @@
   }
 
   /* ---------- 주소 → 시·도/시·군·구/동/지번 ---------- */
+  const bdN = v => { v = String(v || '').toLowerCase(); return { 에이: 'a', 비: 'b', 씨: 'c', 디: 'd' }[v] || v.replace(/^0+(?=\d)/, ''); };
   function addrParts(addr) {
-    const t = String(addr || '').replace(/[,()]/g, ' ').split(/\s+/).filter(Boolean), o = { sido: '', sgg: '', dong: '', jibun: '', name: '' };
+    const t = String(addr || '').replace(/[,()]/g, ' ').split(/\s+/).filter(Boolean), o = { sido: '', sgg: '', dong: '', jibun: '', name: '', bdong: '' };
     if (!t.length) return o;
     o.sido = t[0]; let i = 1;
     if (/(시|군|구)$/.test(t[i] || '') && !/(동|읍|면|리|가)$/.test(t[i])) { o.sgg = t[i]; i++; if (/구$/.test(t[i] || '') && /시$/.test(o.sgg)) { o.sgg += ' ' + t[i]; i++; } }
     if (/(읍|면)$/.test(t[i] || '') && /리$/.test(t[i + 1] || '')) { o.dong = t[i] + ' ' + t[i + 1]; i += 2; }
     else if (/(동|가|읍|면|리|로)$/.test(t[i] || '') || /\d+가$/.test(t[i] || '')) { o.dong = t[i]; i++; }
     if (/^산?\d+(?:-\d+)?(?:번지)?$/.test(t[i] || '')) { o.jibun = t[i].replace(/번지$/, ''); i++; }
-    const nm = []; for (; i < t.length; i++) { if (/^제?[\dA-Za-z가-힣]*\d+동$|^제?\d+층$|^제?[\dA-Za-z-]+호$/.test(t[i])) break; nm.push(t[i]); }
+    /* '123 외 2필지' · '123, 124' 는 건물 이름이 아니에요 */
+    for (;;) { if (/^산?\d+(?:-\d+)?(?:번지)?$/.test(t[i] || '')) i++; else if (t[i] === '외' && /^\d+필지$/.test(t[i + 1] || '')) i += 2; else if (/^외\d+필지$/.test(t[i] || '')) i++; else break; }
+    const nm = []; for (; i < t.length; i++) {
+      if (/^제?(?:지하|지)?\d*층$|^제?(?:지하|지층|에이|[가-힣])?[\dA-Za-z-]+호$/.test(t[i])) break;
+      const d = /^(.*?)제?(\d+|[A-Za-z]|[가나다라마바사아자차카타파하]|에이|비|씨|디)동$/.exec(t[i]);
+      if (d && (!d[1] || /(아파트|빌라|맨션|주택|오피스텔|단지|차)$/.test(d[1]))) { if (d[1]) nm.push(d[1]); o.bdong = bdN(d[2]); break; }
+      nm.push(t[i]);
+    }
     o.name = nm.join(' ');
     return o;
   }
@@ -176,17 +186,33 @@
      한 지번에 아파트·오피스텔·상가 등 여러 건물이 있을 수 있어요. 지번·면적만으로 고르면 옆 건물 시세(예: 4억 집에 9.8억)나 다른 건물 용도가 붙어요.
      그래서 등기부 표제부의 건물 이름·종류와 시세 자료·건축물대장의 이름·용도가 맞을 때만 써요. 후보가 둘 이상이거나 이름이 안 맞으면 자동으로 채우지 않아요. */
   const useCls = s => { s = String(s || ''); if (/오피스텔/.test(s)) return 'offi'; if (/아파트/.test(s)) return 'apt'; if (/다세대|연립/.test(s)) return 'villa'; if (/단독|다가구|다중주택/.test(s)) return 'house'; if (NONHOME_RE.test(s)) return 'non'; return ''; };
-  const nmN = s => String(s || '').replace(/\s+/g, '').replace(/[()（）·.,\-]/g, '').toLowerCase();
-  const nmCore = s => nmN(s).replace(/(아파트|오피스텔|빌라|맨션|주택)$/, '');
-  /** names(같은 동·지번 건물 이름들)에서 등기부 이름 want 와 같은 건물 하나 → { name } | { why:'multi'|'name'|'none', names } */
-  function pickName(names, want) {
+  /* 건물 이름 → { base, type, dong }. 띄어쓰기·괄호·'아파트' 글자·'제2차 = 2차' 같은 적는 법 차이만 같게 보고,
+     차수·단지 번호·별관·동 표시는 다른 건물을 가르는 글자라 그대로 남겨 비교해요(12/28 QA: 가상아파트 ↔ 가상2차아파트 를 같은 건물로 봄) */
+  const NMT = '아파트|오피스텔|빌라|맨션|연립|다세대|주택';
+  function nmParts(v) {
+    let x = String(v == null ? '' : v).normalize('NFKC').toLowerCase().replace(/[()\[\]{}·.,'"`~_\/\-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    let dong = '', type = '';
+    const d = /^(.*?)(?:^|\s|(아파트|빌라|맨션|주택|오피스텔|단지|차))제?\s?(\d+|[a-z]|[가나다라마바사아자차카타파하]|에이|비|씨|디)동$/.exec(x);
+    if (d && (d[1] || d[2])) { dong = bdN(d[3]); x = (d[1] + (d[2] || '')).trim(); }
+    x = x.replace(/(^|\s|아파트)제\s?(?=\d)/g, '$1 ');
+    if (/아파트/.test(x)) { type = '아파트'; x = x.replace(/아파트/g, ' '); }
+    else { const m = new RegExp('(' + NMT + ')$').exec(x.replace(/\s+$/, '')); if (m) { type = m[1]; x = x.slice(0, m.index); } }
+    return { base: x.trim().replace(/(\d)\s+(?=\d)/g, '$1-').replace(/\s+/g, ''), type, dong };
+  }
+  /** 같은 건물 이름인지: 이름 본체가 완전히 같고, 종류 글자는 같거나 한쪽에만 있고, 자료에 동이 적혀 있으면 등기부 동과 같아야 */
+  const nmSame = (a, w) => (a.base ? a.base === w.base : !w.base && !!a.type && a.type === w.type) && (!a.type || !w.type || a.type === w.type) && (!a.dong || a.dong === w.dong);
+  /** names(같은 동·지번 건물 이름들)에서 등기부 이름 want(동 표시 bdong)와 같은 건물 하나 → { name } | { why:'multi'|'name'|'none', names }.
+      부분 일치는 쓰지 않아요. 등기부에 이름이 없으면 자료에도 이름이 없을 때(지번만)만 같은 건물로 봐요 */
+  function pickName(names, want, bdong, jibun) {
     const N = names.filter((v, i, a) => a.indexOf(v) === i);
     if (!N.length) return { why: 'none', names: N };
-    if (!nmN(want)) return N.length === 1 ? { name: N[0], loose: true } : { why: 'multi', names: N };
-    const ex = N.filter(n => nmN(n) === nmN(want));
-    if (ex.length === 1) return { name: ex[0] };
-    const w = nmCore(want), lo = N.filter(n => { const a = nmCore(n); return a && w && (a === w || (a.length >= 2 && w.length >= 2 && (a.indexOf(w) >= 0 || w.indexOf(a) >= 0))); });
-    return lo.length === 1 ? { name: lo[0] } : lo.length ? { why: 'multi', names: N } : { why: 'name', names: N };
+    const w = nmParts(want); if (!w.dong) w.dong = String(bdong || '');
+    const noName = v => { const c = String(v || '').replace(/[()\s]/g, ''); return !c || c === String(jibun || ''); };
+    if (!w.base && !w.type) { const e = N.filter(noName); return N.length === 1 && e.length === 1 ? { name: e[0], ok: true } : { why: N.length > 1 ? 'multi' : 'name', names: N }; }
+    const P = N.map(n => ({ n, p: nmParts(n) })).filter(x => !noName(x.n) && nmSame(x.p, w));
+    const best = [x => x.p.dong === w.dong && x.p.type === w.type, x => x.p.dong === w.dong, x => x.p.type === w.type, () => true];   // 적힌 그대로 더 정확히 맞는 쪽부터 — 같은 단계에 둘이면 보류
+    for (const f of best) { const h = P.filter(f); if (h.length === 1) return { name: h[0].n, ok: true }; if (h.length > 1) return { why: 'multi', names: N }; }
+    return { why: 'name', names: N };
   }
   /* 주택 관문: 주택(아파트·연립·다세대·단독·다가구)은 진행, 주택이 아닌 건물(공장·창고·근린생활시설·업무시설 등)은 '대상 아님',
      주거용인지 서류로 알 수 없는 오피스텔·용도 모름·등기부와 건축물대장 용도가 서로 다름은 '확인 필요'(녹색 금지) */
@@ -222,6 +248,14 @@
     if (nb.length >= 3) { const ppy = ppyOf(nb); return { n: nb.length, med: Math.round(ppy * area / PY), ppy, from: w12.from, to, lab: '최근 1년', few: true, by: 'ppy' }; }
     return null;
   }
+  /** 집 시세(아파트·오피스텔·빌라)를 붙여도 되는 용도인지. 오피스텔은 건축물대장에 '업무시설'로 적히는 게 정상이라 충돌로 보지 않아요 */
+  function priceable(regUse, bld, regCls) {
+    const offi = regCls === 'offi' && bld && bld.conflict && /^업무시설(·업무시설)*$/.test(String(bld.seen || '').replace(/\s+/g, ''));
+    if (bld && bld.conflict) return !!offi;
+    if (regCls === 'non') return false;
+    const u = String((bld && bld.use) || regUse || '');
+    return !u || /공동주택|도시형생활주택/.test(u) || ['apt', 'offi', 'villa'].indexOf(useCls(u)) >= 0;
+  }
   /** 시세 파일의 평형(전용 a㎡)이 등기부 전용면적과 같은 집인지 — 아니면 그 평형 시세를 쓰지 않아요 */
   const sameArea = (a, area) => area > 0 && a > 0 && Math.abs(a - area) <= Math.max(3, area * 0.1);
   /** E = { get(경로) → Promise<json|null>, ps() → Promise<JDJ_PRICE|null>, DATA } · t = title(...) → { code, kind, bld:{use, by}, price:{…}|null, why } */
@@ -230,26 +264,30 @@
     if (!p.sido || !p.dong) { out.why = 'addr'; return out; }
     const IX = await E.get('index.json').catch(() => null); out.code = codeOf(IX, p); out.dataTo = IX && IX.dataTo || '';
     if (!out.code) { out.why = 'code'; return out; }
-    const jb = String(p.jibun || ''), area = +(t && t.area) || 0, regUse = String((t && t.use) || ''), regCls = useCls(regUse);
+    const jb = String(p.jibun || ''), area = +(t && t.area) || 0, regUse = String((t && t.use) || ''), regCls0 = useCls(regUse), regCls = regCls0 === 'non' && t.mixed ? '' : regCls0;   // 주상복합: 표제부 첫 낱말이 상가여도 이 호수 용도는 건축물대장으로
     const st = await E.get(`struct/${out.code}.json`).catch(() => null);
     if (st && st.u && jb) {
       const keys = Object.keys(st.u).filter(k => k.indexOf(`${p.dong}|${jb}|`) === 0), nameOf = k => k.split('|').slice(2).join('|');
-      const pk = pickName(keys.map(nameOf), p.name);
-      if (pk.name) {
+      const pk = pickName(keys.map(nameOf), p.name, p.bdong, jb);
+      if (pk.ok) {
         const ents = [].concat.apply([], keys.filter(k => nameOf(k) === pk.name).map(k => st.u[k] || [])).filter(x => x && x.purp);
         /* 등기부 표제부 종류(아파트·오피스텔·다세대 등)와 같은 종류 줄만 — 다르면 '서로 다름'(확인 필요), 등기부 종류를 모르는데 종류가 섞여 있으면 고르지 않아요 */
         const same = regCls ? ents.filter(x => useCls(x.purp) === regCls) : ents, cls = same.map(x => useCls(x.purp)).filter((v, i, a) => a.indexOf(v) === i);
-        if (ents.length && regCls && !same.length) out.bld = { use: '', conflict: true, reg: regUse, seen: ents.map(x => x.purp).filter((v, i, a) => a.indexOf(v) === i).join('·'), by: '건축물대장', at: st.at || '' };
+        const unit = area > 0 ? ents.filter(x => Math.abs((+x.a || 0) - area) < 0.5) : [];   // 내 전용면적과 같은 줄이 모두 상가 등이면 집이 아닐 수 있어요
+        if (regCls && regCls !== 'non' && regCls !== 'offi' && same.length && unit.length && unit.every(x => useCls(x.purp) === 'non')) out.bld = { use: '', conflict: true, reg: regUse, seen: unit.map(x => x.purp).filter((v, i, a) => a.indexOf(v) === i).join('·'), by: '건축물대장', at: st.at || '' };
+        else if (ents.length && regCls && !same.length) out.bld = { use: '', conflict: true, reg: regUse, seen: ents.map(x => x.purp).filter((v, i, a) => a.indexOf(v) === i).join('·'), by: '건축물대장', at: st.at || '' };
         else if (same.length && cls.length === 1) { const e = area > 0 ? near(same, area, x => +x.a || 0) : same[0]; out.bld = { use: e.purp, by: '건축물대장', name: pk.name, at: e.at || st.at || '', src: st.src && st.src.hub ? st.src.hub : null }; }
         else if (same.length) out.bldWhy = 'multi';
       } else if (pk.why !== 'none') { out.bldWhy = pk.why; out.names = pk.names; }
     }
     if (!out.bld && regUse) out.bld = { use: regUse, by: '등기부 표제부' };
     out.kind = kindOf({ use: regUse }, '') || (out.bld && !out.bld.conflict ? kindOf(null, out.bld.use) : '');
+    /* 주택이 아닌 건물(공장·상가 등)·아파트/오피스텔/빌라가 아닌 용도·용도 충돌이면 집 시세를 대신 넣지 않아요(12/28 QA) */
+    if (!priceable(regUse, out.bld, regCls)) { out.why = 'use'; if (!(out.bld && out.bld.conflict)) out.kind = ''; return out; }
     const tries = out.kind ? [out.kind] : ['apt', 'offi', 'villa'];
     if (!(area > 0)) { out.why = 'area'; return out; }   // 전용면적을 못 읽으면 어느 평형 시세인지 맞출 수 없어 자동 추정 안 함
     const found = [], whys = [];
-    const nameGate = names => { const pk = pickName(names, p.name); if (!pk.name && pk.why !== 'none') { whys.push(pk.why); out.names = pk.names; } return pk.name || ''; };
+    const nameGate = names => { const pk = pickName(names, p.name, p.bdong, jb); if (!pk.ok && pk.why !== 'none') { whys.push(pk.why); out.names = pk.names; } return pk.ok ? pk.name : null; };
     for (const k of tries) {
       if (!jb) break;
       let r = null;
@@ -259,8 +297,8 @@
         if (PS && PS.loadSgg) { const g = await PS.loadSgg(out.code).catch(() => null); units = g && g.units; }
         if (!units) { const j = await E.get(`price/${out.code}.json`).catch(() => null); units = j && j.units; }
         const atJb = (units || []).filter(u => u[1] === p.dong && String(u[8] == null ? '' : u[8]) === jb), nm = nameGate(atJb.map(u => String(u[2] || '')));
-        const us = nm ? atJb.filter(u => String(u[2] || '') === nm && sameArea(+u[4] || 0, area)) : [];   // 같은 건물 + 같은 면적대 평형만(20㎡ 집에 84㎡ 시세 금지)
-        if (nm && !us.length) whys.push('area');
+        const us = nm != null ? atJb.filter(u => String(u[2] || '') === nm && sameArea(+u[4] || 0, area)) : [];   // 같은 건물 + 같은 면적대 평형만(20㎡ 집에 84㎡ 시세 금지)
+        if (nm != null && !us.length) whys.push('area');
         if (us.length) {
           const u = near(us, area, x => +x[4] || 0);
           let rep = PS && PS.bandRep ? PS.bandRep(u, units) : null;
@@ -270,7 +308,7 @@
         }
       } else if (k === 'offi') {
         const j = await E.get(`offi/${out.code}.json`).catch(() => null), atJb = ((j && j.units) || []).filter(u => u.d === p.dong && String(u.j) === jb), nm = nameGate(atJb.map(u => String(u.n || '')));
-        const us = nm ? atJb.filter(u => String(u.n || '') === nm) : [];
+        const us = nm != null ? atJb.filter(u => String(u.n || '') === nm) : [];
         if (us.length) {
           const to = String(((j.units || []).reduce((m, x) => { const d = x.t && x.t[0] ? String(x.t[0][0]) : ''; return d > m ? d : m; }, '')));
           const rows = [].concat.apply([], us.map(u => (u.t || []).filter(x => !x[4]).map(x => ({ d: String(x[0]), a: +x[1], p: +x[3] }))));
@@ -353,16 +391,16 @@
   function money(o) {
     const price = +o.price || 0, dep = +o.dep || 0; if (!(price > 0)) return null;
     const ratio = +o.ratio || 0.7; if (!(ratio >= 0.3 && ratio <= 1)) return null;   // 낙찰가율 30~100% 밖은 계산하지 않아요(조용히 바꾸지 않음)
-    const sale = Math.round(price * ratio), senior = +o.senior || 0, sdep = +o.sdep || 0, prio = Math.min(+o.prio || 0, dep);
+    const sale = Math.round(price * ratio), senior = +o.senior || 0, sdep = +o.sdep || 0, half = v => Math.round(v / 2), prio = Math.min(+o.prio || 0, dep, half(sale));   // 최우선변제는 어느 값에서든 팔린 금액의 절반까지
     const ahead = senior + sdep, left = Math.max(0, sale - prio - ahead), back = dep > 0 ? Math.min(dep, prio + left) : 0, short = dep > 0 ? dep - back : 0;
     const noSdep = o.sdepKnown === false && !(sdep > 0);
-    const lo = Math.max(0.3, ratio - 0.1), saleLo = Math.round(price * lo), backLo = dep > 0 ? Math.min(dep, prio + Math.max(0, saleLo - prio - ahead)) : 0;
+    const lo = Math.max(0.3, ratio - 0.1), saleLo = Math.round(price * lo), prioLo = Math.min(prio, half(saleLo)), backLo = dep > 0 ? Math.min(dep, prioLo + Math.max(0, saleLo - prioLo - ahead)) : 0;   // 더 낮은 값도 같은 절반 한도로 다시 계산
     const lv = o.unk || noSdep ? 'n' : !(dep > 0) ? 'n' : short <= 0 ? 'g' : short < dep * 0.3 ? 'y' : 'r';
     const t = o.unk ? '등기부 일부를 읽지 못해 앞선 빚이 더 있을 수 있어요 — 아래 막대는 읽은 금액만으로 그린 참고예요. 원본 을구 금액을 꼭 확인해 주세요'
       : noSdep && dep > 0 ? '호수별로 나뉘지 않은 건물이라 먼저 들어온 다른 세입자 보증금을 알아야 계산이 맞아요 — 아래 \'직접 바꿔 보기\'에 넣어 주세요'
       : !(dep > 0) ? '내 보증금을 넣으면 경매 때 돌려받을 수 있는 돈을 계산해요'
       : short <= 0 ? '예상 경매가로 계산하면 내 보증금을 모두 돌려받을 수 있는 수준이에요' : `예상 경매가로 계산하면 내 보증금 중 약 ${man(short)}이 모자랄 수 있어요`;
-    return { price, ratio, sale, senior, sdep, prio, ahead, left, dep, back, short, lv, t, lo, saleLo, backLo, noSdep };
+    return { price, ratio, sale, senior, sdep, prio, ahead, left, dep, back, short, lv, t, lo, saleLo, prioLo, backLo, noSdep };
   }
   function barsHtml(M) {
     const top = Math.max(M.sale, M.ahead + M.dep, 1), W = v => Math.max(v > 0 ? 1.5 : 0, Math.min(100, v / top * 100)).toFixed(1);
@@ -545,6 +583,7 @@
     st = st || {}; L = L || {};
     const t = (reg && reg.title) || {}, p = L.p || addrParts(t.addr), it = id => (rep.items || []).find(i => i.id === id);
     const eulUnk = !!(it('lien') && it('lien').lv === 'n'), gapUnk = !!(it('seize') && it('seize').lv === 'n');
+    if (L.price && !priceable(L.bld ? '' : t.use, L.bld, L.bld && L.bld.conflict ? useCls(L.bld.reg) : L.bld ? useCls(L.bld.use) : t.mixed ? '' : useCls(t.use))) L = Object.assign({}, L, { price: null, why: 'use' });
     const auto = L.price ? L.price.med : 0, price = +st.price > 0 ? +st.price : auto;
     const kind = L.kind || kindOf(t, L.bld && L.bld.use);
     /* 낙찰가율은 30~100%만 — 밖이면 경고하고 계산 보류(화면 표기와 계산 값이 늘 같게) */
@@ -564,7 +603,7 @@
     const corp = /(주식회사|\(주\)|유한회사|법인)/.test(sum.owner || '');
     const cx = { dep: st.dep, price, senior: eulUnk || sum.unsure ? null : sum.senior, sdep: sdepKnown ? sdep : null, metro, jeonse: eulUnk ? null : (sum.liens || []).some(l => l.kind === '전세권'), bad, trust: gapUnk ? null : !!F.trust, corp, use, joint: !!t.joint, kind, daeji: t.daeji, area: t.area, useConflict, eup: p.dong ? /(읍|면)(\s|$)/.test(p.dong) : undefined };
     const GU = guarantees(cx), LO = loans(cx, GU[0]);
-    return { t, p, kind, price, auto, ratio, ratioBad, ratioUser, rIn, sale, zone, SP, M, A, V, GU, LO, eulUnk, gapUnk, use, useConflict, home, metro, sdepKnown };
+    return { t, p, kind, price, auto, ratio, ratioBad, ratioUser, rIn, sale, zone, src: L, SP, M, A, V, GU, LO, eulUnk, gapUnk, use, useConflict, home, metro, sdepKnown };
   }
   function moveWarn(use, conflict) {
     if (conflict) return `<div class="rr-alert"><b>등기부와 건축물대장의 건물 용도가 서로 달라요.</b> 주택인지 확인되기 전에는 보증보험·전세대출·최우선변제를 '된다'고 보지 않았어요. 정부24·세움터에서 이 호수의 건축물대장을 떼어 용도를 확인해 주세요.</div>`;
@@ -581,11 +620,13 @@
     return b.by === '건축물대장' ? `${b.use} (건축물대장${b.at ? ` · ${String(b.at).replace(/-/g, '.')} 확인` : ''})` : `${b.use} (등기부 표제부 — 건축물대장 자료가 아직 없어 등기부 글자로 채웠어요)`;
   }
   function priceHow(m, L) {
+    L = m.src || L;   // 용도 관문에서 뺀 시세를 화면이 다시 쓰지 않게
     const P = L && L.price;
     if (+((m.st || {}).price) > 0) return '직접 넣은 시세로 계산했어요.';
     const nms = L && L.names && L.names.length ? `(${L.names.slice(0, 4).map(esc).join('·')})` : '';
     if (!P && L && L.why === 'multi') return `같은 지번에 건물이 여러 개 있어${nms} 어느 건물 시세인지 확정하지 못했어요. 다른 건물 시세가 섞이지 않게 자동 계산은 하지 않았어요 — '직접 바꿔 보기'에 이 집 시세를 넣어 주세요.`;
     if (!P && L && L.why === 'name') return `같은 지번 거래 자료의 건물 이름${nms}이 등기부 건물 이름과 맞지 않아 그 시세는 쓰지 않았어요(다른 건물일 수 있어요). '직접 바꿔 보기'에 이 집 시세를 넣어 주세요.`;
+    if (!P && L && L.why === 'use') return `이 건물 용도가 아파트·오피스텔·빌라로 확인되지 않아 집 시세를 대신 넣지 않았어요. '직접 바꿔 보기'에 이 건물의 시세를 넣어 주세요.`;
     if (!P) return L && L.why === 'wait' ? '집예보 실거래 시세를 찾는 중이에요…' : L && L.why === 'area' ? '등기부 전용면적과 같은 면적대의 거래를 찾지 못해(또는 전용면적을 읽지 못해) 다른 평형 시세는 쓰지 않았어요. \'직접 바꿔 보기\'에 집값을 넣으면 계산해요.' : '이 집의 최근 1년 실거래 시세를 찾지 못했어요(주소·지번을 읽지 못했거나 1년 안에 같은 면적 거래가 없어요). \'직접 바꿔 보기\'에 집값을 넣으면 계산해요.';
     const area = +(m.t && m.t.area) || 0;
     return `${esc(P.name || '')}${P.band ? ` ${esc(P.band)}` : ''} ${esc(P.lab)}(${dot(P.from)}~${dot(P.to)} 계약) 실거래 ${P.n}건의 가운데값 ${esc(man(P.med))}${P.by === 'ppy' ? `(1년 안에 같은 면적 거래가 없어 면적 차이 20% 안 거래 ${P.n}건의 전용 3.3㎡(1평)당 ${esc(man(P.ppy))} × 내 집 전용 ${area}㎡(${py(area)}평)로 환산)` : P.ppy ? ` · 전용 3.3㎡(1평)당 ${esc(man(P.ppy))}` : ''}${P.few ? ' · 거래가 적어 참고용이에요' : ''}.`

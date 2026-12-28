@@ -14,6 +14,7 @@
 .ru .ru-pick{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border-radius:14px;background:var(--blue,#4338CA);color:#fff;font:inherit;font-size:16.5px;font-weight:800;cursor:pointer;border:0;box-sizing:border-box}
 .ru .ru-pick input{position:absolute;width:1px;height:1px;opacity:0}.ru .ru-msg{font-size:14.5px;margin:8px 0 0;min-height:1em}.ru .ru-msg.err{color:#B42318}.ru .ru-msg.ok{color:#0E7A4F}
 .ru .ru-res{margin-top:12px}.ru .ru-drop{border:2px dashed #C7D2FE;border-radius:16px;padding:12px;background:#F8FAFF}.ru .ru-drop p{margin:0 0 10px;font-size:14px}.ru.drag .ru-drop{outline:3px solid #4338CA;background:#EEF2FF}@media(pointer:coarse){.ru .ru-pc{display:none}}.ru .ru-review{white-space:pre-wrap;overflow-wrap:anywhere;max-height:16em;overflow:auto;font-size:14px;line-height:1.6;padding:0 0 10px}.ru .ru-pick input:disabled+span{opacity:.5}.ru .ru-src{font-size:13px;color:#6B7684}
+.ru-rebuilt{background:#FFF8EC;border:1px solid #F5C77E;border-radius:12px;padding:10px 12px;font-size:14.5px;line-height:1.6;color:#7A4A00;margin:10px 0;font-weight:700;word-break:keep-all}
 .ez{border:1px solid var(--line,#E5E8EB);border-radius:16px;padding:14px;margin:14px 0;background:#fff}.ez h3{margin:0 0 8px;font-size:18px}.ez h3 small,.ez h4 small{font-weight:600;color:#6B7684;font-size:13px;margin-left:4px}
 .ez h4{margin:12px 0 6px;font-size:16px}.ez-part p{margin:4px 0;font-size:14.5px;line-height:1.6}.ez-rows{list-style:none;margin:0;padding:0}.ez-rows li{display:flex;gap:10px;padding:10px 0;border-top:1px solid #F0F1F3}
 .ez-rows li.ez-off{opacity:.62}.ez-rows li.ez-off b{text-decoration:line-through}.ez-no{flex:none;min-width:34px;height:26px;border-radius:8px;background:#F2F4F6;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center}
@@ -240,14 +241,15 @@
         text = ocr.text;
       }
       await rrReady(base);                                         // 표제부(주소·전용면적)도 함께 읽히게(첫 업로드 경합 방지)
-      const reg = G.parseText(text, ocr ? { weak: ocr.weak } : null);   // 흐린 쪽 번호도 판독 상태(q)에 — 다 읽지 못하면 '안전'·0원·자동 입력 없음(engine #279 12/23 P0)
+      const reg = G.parseText(text, ocr ? { weak: ocr.weak, ocr: true } : null);   // 흐린 쪽 번호도 판독 상태(q)에 — 다 읽지 못하면 '안전'·0원·자동 입력 없음(engine #279 12/23 P0)
       if (!ocr) {
         if (!reg.ok) return bad('notreg', diag(text, null));
         text = '';                                                 // 원문 글자는 바로 버림(나눈 줄은 이 화면을 그리는 동안만 기기 메모리에)
         return show(reg);
       }
       text = '';
-      if ((ocr.text.match(/등기사항(?:전부|일부)증명서/g) || []).length > 1) return bad('multi');
+      /* 여러 등기부 섞임: 제목 줄만 셈 — 재구성본(당근 등)은 쪽마다 아래에 '등기사항전부증명서 원본발급일시'·안내 띠 문구가 있어 그 줄은 빼요(12/28) */
+      if ((ocr.text.split('\n').filter(l => !/발\s*급\s*일\s*시|가\s*공\s*한\s*문\s*서|법\s*적\s*인?\s*효\s*력/.test(l)).join('\n').match(/등기사항(?:전부|일부)증명서/g) || []).length > 1) return bad('multi');
       if (!reg.ok) return bad(ocr.weak.length ? 'weak' : 'notreg', diag(ocr.text, ocr));
       /* 사진에서 읽은 값은 틀릴 수 있어서: 읽은 권리 줄만(이름·주소·주민번호 없이) 먼저 보여 주고, 원본과 맞춘 뒤 반영 */
       const row = (k, x) => [k, (x.no || '') + '번', x.purpose || '', x.at || '', x.amount ? x.amount + '원' : '', x.cancelled ? '(지워진 기록)' : ''].filter(Boolean).join(' ');
@@ -278,7 +280,7 @@
     opt = opt || {}; style();
     const base = opt.base || '', sum = G.summary ? G.summary(reg) : G.parseReg(reg), dep0 = opt.dep ? opt.dep() : 0, price0 = opt.price ? opt.price() : 0;
     const rep = G.regReport(sum, { dep: dep0 });
-    box.innerHTML = '<div data-ru-dg></div>' + G.easyView(reg, { brand: typeof opt.brand === 'function' ? opt.brand() : opt.brand }) + `<section class="sim" aria-labelledby="simT"><h3 id="simT">내 보증금 순서 — 참고 계산</h3>
+    box.innerHTML = (reg && reg.rebuilt ? `<p class="ru-rebuilt" role="note">⚠️ ${esc(G.REBUILT_TX || '원본이 아닌 재구성본이에요. 계약 전 대법원 인터넷등기소 원본으로 맞춰 보세요.')}</p>` : '') + '<div data-ru-dg></div>' + G.easyView(reg, { brand: typeof opt.brand === 'function' ? opt.brand() : opt.brand }) + `<section class="sim" aria-labelledby="simT"><h3 id="simT">내 보증금 순서 — 참고 계산</h3>
       <small>집이 경매로 팔린다고 가정하고, 나보다 앞선 권리(을구 근저당·전세권 등 합계)를 먼저 빼면 내 보증금이 얼마나 남는지 단순하게 계산해요. 법률 판단이 아니라 참고 계산이에요.</small>
       <div class="g"><div><label for="simP">집값(시세, 만원)</label><input id="simP" inputmode="numeric" value="${price0 ? Math.round(price0).toLocaleString() : ''}" placeholder="예: 50,000"></div>
         <div><label for="simR">경매에서 팔릴 비율(%)</label><input id="simR" inputmode="numeric" value="80"></div>

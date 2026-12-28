@@ -161,18 +161,44 @@
     })).then(async w => { await w.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' }); return w; })
       .catch(e => { W = null; throw Object.assign(new Error('ocr'), { code: 'ocr' }); }));
   }
+  /* ---------- 화면 캡처 키워 읽기(이 기기 안에서만 — 12/28 대표 당근 앱 '등기사항 재구성' 캡처 6장 '판독 불가') ----------
+     휴대폰 화면 캡처(폭 1080px 안팎)는 표 글자가 작아(약 14~16px) 기기 안 글자 인식이 쪽 번호(4/7 → 477)·가린 이름(홍** → 홍어)·
+     줄 번호를 잘못 읽어요. 배경이 고른 캡처·PDF 쪽 그림만 2배까지 키워 읽어요(실제 캡처로 확인: 쪽 번호·이름·날짜가 바르게 읽힘).
+     색 띠·워터마크를 지우는 전처리는 오히려 글자를 깨뜨려서 쓰지 않아요. 종이를 찍은 사진은 그대로 읽어요. */
+  /** RGBA 픽셀 → 캡처처럼 배경이 고른지(밝고 색 없는 픽셀이 45% 이상) */
+  function screenLike(d) {
+    const n = d.length >> 2; if (!n) return false;
+    let bg = 0, seen = 0;
+    for (let i = 0; i < n; i += 7) { const o = i << 2, r = d[o], g = d[o + 1], b = d[o + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); seen++; if (mn >= 236 && mx - mn <= 12) bg++; }
+    return bg / seen >= 0.45;
+  }
+  /** 키울 배율(1~2): 짧은 변이 1400px 아래인 캡처만, 키운 그림이 1200만 화소를 넘지 않게 */
+  function upScale(w, h, screen) {
+    if (!screen || Math.min(w, h) >= 1400) return 1;
+    return Math.max(1, Math.min(2, 1800 / Math.min(w, h), Math.sqrt(12e6 / (w * h))));
+  }
+  function prepCanvas(c) {
+    try {
+      const im = c.getContext('2d').getImageData(0, 0, c.width, c.height), k = upScale(c.width, c.height, screenLike(im.data));
+      if (k <= 1.05) return c;
+      const t = document.createElement('canvas'); t.width = Math.round(c.width * k); t.height = Math.round(c.height * k);
+      const x = t.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, t.width, t.height);
+      return t;
+    } catch (e) { return c; }
+  }
   /** canvas → { text, conf(0~100) }. prog(0~1, 단계) 로 진행 알림. 처음 한 번은 엔진·한국어 자료(약 5MB)를 이 사이트에서 받아요 */
   async function ocr(canvas, base, prog) {
     onLog = m => { if (prog && m && typeof m.progress === 'number') prog(m.progress, m.status === 'recognizing text' ? 'read' : 'load'); };
     const w = await worker(base);
-    const r = await w.recognize(canvas);
+    const big = prepCanvas(canvas), r = await w.recognize(big);
+    if (big !== canvas) big.width = big.height = 0;
     onLog = null;
     return { text: (r && r.data && r.data.text) || '', conf: Math.round((r && r.data && r.data.confidence) || 0) };
   }
   /** 읽기 멈춤·화면 닫음 → 엔진 끄기(메모리 돌려줌) */
   async function ocrStop() { const p = W; W = null; onLog = null; if (p) try { (await p).terminate(); } catch (e) {} }
 
-  const API = { LIM, kindOf, check, mask, detect, hasText, pdfOpen, pdfPageText, pdfRender, imageCanvas, thumb, ocr, ocrStop };
+  const API = { LIM, kindOf, check, mask, detect, hasText, screenLike, upScale, pdfOpen, pdfPageText, pdfRender, imageCanvas, thumb, ocr, ocrStop };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_DOCREAD = API;
 })(typeof window !== 'undefined' ? window : this);
