@@ -68,7 +68,7 @@ Object.entries(T).forEach(([id, [bad, good]]) => { const c = by(id); if (!c) ret
   { /* 12/25 아침 작업: only 에 v2 → 답변 파이프라인 v2 로 회귀 재생(기기 jdj_v2=1), 없으면 jdj_v2 를 건드리지 않음 */
     const RS = require('fs').readFileSync(require('path').join(__dirname, 'ai-live', 'run.js'), 'utf8');
     check('run.js only=v2 토큰', /t === 'v2'\) o\.v2 = '1'/.test(RS));
-    check('run.js v2 면 jdj_v2=1, 아니면 그대로', /if \(v2\) localStorage\.setItem\('jdj_v2', '1'\)/.test(RS) && !/setItem\('jdj_v2', v2 \? '1' : '0'\)/.test(RS));
+    check('run.js v2 면 jdj_v2=1 · v1 이면 0 · 아니면 그대로', /if \(v2\) localStorage\.setItem\('jdj_v2', v2\)/.test(RS) && /o\.v1 \? '0' : o\.v2 \? '1' : ''\]/.test(RS) && !/setItem\('jdj_v2', v2 \? '1' : '0'\)/.test(RS));
     const R = require('./ai-live/regress.js'), all = R.loadRegistry ? R.loadRegistry() : [];
     ['MX011-1224-gwangju-rate', 'MX026-1224-jeonju-mgmt'].forEach(id => check(`12/24 실패 등록: ${id}`, all.some(c => c.id === id && c.status === 'open')));
     ['MX009-1224-asan-yield', 'MX010-1224-hwaseong-oft-hold', 'MX035-1224-jeju-sejeon'].forEach(id => check(`12/24 실패 등록 → 12/26 이틀 연속 통과 fixed: ${id}`, all.some(c => c.id === id && c.status === 'fixed' && c.fixedAt === '2026-12-26')));
