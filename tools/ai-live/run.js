@@ -198,7 +198,7 @@ async function main() {
   /* --start=day: 밤 자동 새 질문 시험(58 문서 8-3·8-11) — 날마다 다른 페르소나·조합부터(한 해 날짜 × 40) */
   /* 상담형 시험은 일반 방문자와 같은 기본 모델(Luna)로 — 서버가 일반 방문자는 Luna 만 쓰는데 시험만 34/219턴이 비싼 모델(Sol)로 가서 비용의 91%(5,844원 중 5,304원)를 쓰고 220턴쯤에서 멈추던 것(12/29).
      대표·시험 코드 기기의 모델 고르기까지 함께 보려면 only 에 mixed */
-  if (SIMN && !o.mixed) o.luna = '1';
+  if (!o.mixed) o.luna = '1';   // 12/29: 고정 질문·회귀·조합 시험도 같은 규칙(고객이 받는 모델로만)
   const seedDate = RSP ? RSI[0].slice(0, 10) : SEEDP ? SEEDP.date : today;   // --seed=날짜#번호 로 같은 말투 층·지역·조합·페르소나를 다시 만듦(AI 가 만든 문장은 달라질 수 있음 — 같은 문장은 regress 등록부)
   const st0 = SEEDP ? SEEDP.index : o.start === 'day' ? (Math.floor((Date.now() - Date.UTC(new Date().getUTCFullYear(), 0, 1)) / 864e5) * 40) : Math.max(0, +o.start || 0);   // 이어서 돌릴 때 페르소나·턴 수가 겹치지 않게(--start)
   const FC = o.start === 'day' && SIM.focusCombos ? SIM.focusCombos() : [];   // 대표가 찾은 오답 분야(sim.js FOCUS, 7일)는 매일 밤 맨 앞에 한 대화씩
@@ -232,7 +232,7 @@ async function main() {
     await pg.waitForFunction(() => !!window.JDJ_ASST_TEST, null, { timeout: 30000 });
     const st = await pg.evaluate(() => window.JDJ_ASST_TEST.status());
     /* 답 방식 확인(12/29 ChatGPT #945): 첫 AI 호출(진단)보다 먼저. 사람이 쓰는 방식과 다르거나 확인할 수 없으면 비용 0으로 멈추고 실행을 실패로 표시 */
-    if (SIMN) { const eng = await pg.evaluate(() => window.JDJ_ASST_TEST.eng ? window.JDJ_ASST_TEST.eng() : '').catch(() => ''); meta.engine = eng || '확인 못 함'; if (eng !== ENG) throw new Error('engine:' + (eng || 'unknown')); }
+    { const eng = await pg.evaluate(() => window.JDJ_ASST_TEST.eng ? window.JDJ_ASST_TEST.eng() : '').catch(() => ''); meta.engine = eng || '확인 못 함'; if (eng !== ENG) throw new Error('engine:' + (eng || 'unknown')); }
     if (!st || !st.ok || !st.live) throw new Error('notlive:' + String(st && st.why || 'none'));
     return pg;
   }
@@ -269,7 +269,7 @@ async function main() {
         finally { clearTimeout(tmo); }
         ans.ms = Date.now() - t0; localWon += +ans.won || 0; spent.answer += +ans.won || 0; if (ans.live) spent.answered++;
         const first = Math.min(ans.ms, ans.first != null && ans.preCard ? +ans.first || 0 : Infinity, ans.lat && ans.lat.first != null ? +ans.lat.first : Infinity);   // 새 AI 상담 서버면 실시간 답(lat.first — 근거 확인된 글이 처음 보인 때)도 첫 내용   // v20 첫 내용 표시 시간: 먼저 보여 주는 숫자 카드가 있으면 그때, 없으면 AI 답이 온 때
-        if (SIMN && (ans.eng ? ans.eng !== ENG : ans.live)) { engFatal = engFatal || 'engine:' + (ans.eng || 'unknown'); stop = stop || engFatal; (meta.engineBad = meta.engineBad || []).push({ sid: x.sid, i: x.i, eng: ans.eng || '', won: Math.round((+ans.won || 0) * 100) / 100, stop }); break; }   // 사람이 쓰는 답 방식과 다르면 바로 멈춤(12/29 — 219턴이 옛 답을 잰 것)
+        const other = o.luna && /sol/i.test(String(ans.model || '')); if ((ans.eng ? ans.eng !== ENG : ans.live) || other) { engFatal = engFatal || (other ? 'engine:model-' + ans.model : 'engine:' + (ans.eng || 'unknown')); stop = stop || engFatal; (meta.engineBad = meta.engineBad || []).push({ sid: x.sid, i: x.i, eng: ans.eng || '', won: Math.round((+ans.won || 0) * 100) / 100, stop }); break; }   // 사람이 쓰는 답 방식과 다르면 바로 멈춤(12/29 — 219턴이 옛 답을 잰 것)
         if (halted('채점 전', x, { user: uWon, answer: ans.won })) break;
         const g = G.grade(x, ans, { prevUser: prevUser.concat(prevClean), clean: x.clean, card, today, prevRes });   // prevRes: 같은 대화 앞 턴 도구 결과(앞에서 계산한 취득세를 다시 말하면 근거 있음 — engine #367 12/19 ⑤)
         if (x.mx && ans.text) { MX.check(x.mx, ans.text).forEach(f => { if (!g.fails.includes(f)) g.fails.push(f); }); g.cats = Array.from(new Set(g.fails.map(G.catOf))); }   // 조합 전용: 지역·종류·거래·가격 유지·정정 반영

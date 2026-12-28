@@ -19,13 +19,15 @@ async function runUi(o, ctx0) {
   for (const it of items) {
     const ctx = await browser.newContext({ viewport: { width: 412, height: 900 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
     const dev = ('aiui' + Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/[^a-z0-9]/g, '').slice(0, 24);
-    await ctx.addInitScript(([tok, dv]) => { try { localStorage.setItem('jdj_assistant_preview', '1'); localStorage.setItem('jdj_llm_code', tok); localStorage.setItem('jdj_llm_dev', dv); localStorage.setItem('jdj_ai_runner', '1'); } catch (e) {} }, [TOKEN, dev]);   // jdj_ai_runner: 화면이 마지막 AI 도구 결과를 window.JDJ_LAST_TRACE 에(채점 AI 근거 — 12/12 도구 결과 없이 채점해 '근거 없는 숫자'로 오판)
+    await ctx.addInitScript(([tok, dv, lu]) => { try { localStorage.setItem('jdj_assistant_preview', '1'); localStorage.setItem('jdj_llm_code', tok); localStorage.setItem('jdj_llm_dev', dv); localStorage.setItem('jdj_ai_runner', '1'); if (lu) localStorage.setItem('jdj_ai_tier', 'luna'); } catch (e) {} }, [TOKEN, dev, !o.mixed]);   // jdj_ai_runner: 화면이 마지막 AI 도구 결과를 window.JDJ_LAST_TRACE 에(채점 AI 근거 — 12/12 도구 결과 없이 채점해 '근거 없는 숫자'로 오판)
     const pg = await ctx.newPage(); const llm = []; const errs = [];
     pg.on('request', r => { try { if (r.method() === 'POST' && /script\.google|workers\.dev/.test(r.url()) && /"action":"llm"/.test(r.postData() || '')) llm.push(Date.now()); } catch (e) {} });
     pg.on('pageerror', e => errs.push(clip(e && e.message, 160)));
     await pg.goto(`http://127.0.0.1:${port}/assistant/`, { waitUntil: 'load', timeout: 60000 });
     await pg.waitForSelector('#chat textarea, #chat input[type="text"]', { timeout: 30000 });
     await pg.waitForTimeout(2500);
+    /* 답 방식 확인(12/29): 고객 화면과 같은 답(v2)인지 묻기 전에 — 다르거나 모르면 AI 를 부르지 않고 실패 */
+    { const eng = await pg.evaluate(() => window.JDJ_ASST_TEST && window.JDJ_ASST_TEST.eng ? window.JDJ_ASST_TEST.eng() : '').catch(() => ''), want = o.v1 ? 'v1' : 'v2'; meta.engine = eng || '확인 못 함'; if (eng !== want) { meta.engineFatal = 'engine:' + (eng || 'unknown'); process.exitCode = 2; console.log(`::error title=답 방식이 달라 화면 시험을 멈춤::기대 ${want} · 실제 ${eng || '확인 못 함'} · AI 호출 0`); await ctx.close(); break; } }
     /* 첫 화면 사진(대표 12/13 08:41 '구독 없는 브라우저 탭에서 오늘 비서톡이 펼쳐 보이는지') — 첫 항목만: 오늘 원고(.gb.bot.om)를 기다려 그 위치로 옮겨 찍음. 표시 확인(ACK)은 jdj_ai_runner 라 남기지 않음 */
     if (it === items[0]) {
       const t0 = Date.now(), otd = { ms: null, body: '' };
