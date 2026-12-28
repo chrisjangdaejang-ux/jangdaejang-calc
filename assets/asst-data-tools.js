@@ -738,6 +738,8 @@
       const d = r && (r.pick || ((r.cands || []).length === 1 ? r.cands[0] : null));
       if (d && d.code === z.g) rows = (units || []).filter(u => u && u[0] === d.code && u[2] === d.apt && (!d.dong || u[1] === d.dong));
     }
+    if (!rows.length) {   // 구역 이름 ↔ 단지 이름 맞추기(redev_pick 과 같은 규칙 — '상계주공5단지' ↔ '상계주공5(저층)' · '월계시영(미륭,미성,삼호3)' ↔ 미륭·미성·삼호3 · '목동10단지' ↔ '목동신시가지10', 12/28)
+      const RP = root.JDJ_REDEVPICK || req('./asst-redev-pick.js'); if (RP && RP.aptMatch) rows = RP.aptMatch(units, z.g, z.umd || '', z.n); }
     if (!rows.length) return null;
     const g = new Map(); rows.forEach(u => { const k = u[1] + '|' + u[2] + '|' + u[8]; if (!g.has(k)) g.set(k, []); g.get(k).push(u); });
     const best = [...g.values()].sort((x, y) => y.reduce((s, u) => s + (+u[5] || 0), 0) - x.reduce((s, u) => s + (+u[5] || 0), 0))[0];
@@ -761,7 +763,7 @@
       let us = []; try { us = await E.loadUnits(n.g); } catch (e) { us = []; }
       const rows = (us || []).filter(u => u && u[0] === n.g && u[2] === n.n && (!n.j || String(u[8]) === String(n.j)));
       const u = rows.find(x => x[3] === (n.b || PICK)) || rows.find(x => x[3] === PICK);
-      if (u) take(u, { by: n.by, km: n.km, how: 'nb' });
+      if (u && +u[4] >= 45) take(u, { by: n.by, km: n.km, how: 'nb' });   // 40㎡ 이하 소형(도시형 생활주택 등)은 같은 급 비교가 아님(12/28 월계 '장위지웰에스테이트 4.2억')
     }
     if (out.length >= 2) return out;
     let us = []; try { us = await E.loadUnits(z.g); } catch (e) { us = []; }
@@ -896,6 +898,14 @@
         if (it.contrib.hi == null) it.contribNote = '가정대로면 일반분양 수익이 공사비보다 커서 분담금이 0 이하로 나와 의미 있는 값이 아니에요 — 계산 불가로 둬요';
         it.notes.push(`기존·계획 가구 수 자료가 없어 계획 ÷ 기존 가구 비율을 서울 ${z.t === 'rb' ? '재건축' : '재개발'} 구역 하위 20%~상위 20%인 ${ra[2]}~${ra[0]}배로 두고 공사비·일반분양가 가정까지 모두 조합한 넓은 범위예요 — 조합 공지가 나오면 그 값으로 다시 계산하세요`);
       }
+      /* 이상값 점검(대표 12/28 16:36 · engine #333 ChatGPT 07:39Z 정정 — '분담금 > 시세'만으로는 숨기거나 상한을 두지 않음, 공식값과 모델 추정을 구분):
+         모델 추정이 기준 산식과 어긋날 때만 '이상값'으로 숫자를 쓰지 않음 — 일반분양가를 정하는 비교 신축이 같은 급이 아니면(noVal: 가까운 신축 없음·이 단지보다 3.3㎡당 값이 낮음) 그 신축 값으로 낸 분담금도 근거가 맞지 않음.
+         모델 추정이 시세 이상이면 숫자는 그대로 두고 왜 클 수 있는지·공식 추정 확인을 함께(늘어나는 세대가 적으면 실제로도 큼) */
+      if (it.contrib && !it.contrib.said && !it.contrib.known && (it.contrib.lo != null || it.contrib.mid != null || it.contrib.hi != null)) {
+        const c0 = it.contrib.mid != null ? it.contrib.mid : it.contrib.lo != null ? it.contrib.lo : it.contrib.hi;
+        if (it.noVal) { it.contrib = { lo: null, mid: null, hi: null, held: 1 }; it.heldWhy = `이상값 — 일반분양가 기준으로 쓸 같은 급 비교 신축이 없어(${it.noVal === 'far' ? '1.5km 안 신축 없음' : '가까운 신축의 3.3㎡당 값이 이 단지보다 낮음'}) 분담금 모델 추정의 근거가 맞지 않아요`; it.contribNote = `${it.heldWhy}. 조합 추정 분담금(관리처분계획·조합 공지)이나 비교할 신축을 알려 주시면 그 기준으로 다시 계산해요`; }
+        else if (c0 >= it.price) { it.bigC = 1; it.notes.push(`분담금 모델 추정(가운데 ${eok(c0)})이 지금 시세(${eok(it.price)})보다 커요 — 계획 세대가 기존보다 ${it.new > 0 && it.old > 0 ? Math.round((it.new / it.old - 1) * 100) + '%' : '조금'}만 늘어 일반분양 몫이 작으면 실제로도 이렇게 클 수 있어요. 공식 조합 추정이 아니니 관리처분계획·조합 공지의 추정 분담금으로 꼭 확인하세요`); }
+      }
       /* 4) 취득세(무주택 → 1주택 일반 세율) */
       if (T && T.acqTax) { try { const r = T.acqTax({ price: it.price * 1e4, houses: 1, adj: false, over85: (it.area || 0) > 85 }); it.tax = Math.round(r.total / 1e4); it.taxRate = r.rate; } catch (e) { it.tax = null; } }
       const tax = it.tax || 0, C = it.contrib;
@@ -913,24 +923,26 @@
     const kLabOf = y => { const R_ = RCD(), e = R_ && R_.find(y.zid, y.name); return e ? R_.label(e, today) : ''; };
     const good = items.filter(x => x.ok), cols = items.map(x => x.ok ? x.name.replace(/아파트$/, '') : x.said);
     if (!good.length) return { ok: false, why: 'nodata', value: { cols, items: items.map(x => ({ said: x.said, name: x.name || '', why: x.why, note: x.note })), noEst: items.some(x => x.why === 'type') ? 1 : 0, note: items.map(x => x.note).filter(Boolean).join(' / ') }, src: [{ t: '서울시 정비사업 추진현황(서울 열린데이터광장 OA-22856)', url: 'https://data.seoul.go.kr/dataList/OA-22856/F/1/datasetView.do' }].concat(items.reduce((o, x) => o.concat((x.knownSrc || []).map(k => ({ t: `${k.t}${k.date ? ` (${k.date})` : ''}`, url: k.url })), x.extSrc || []), [])) };
+    const totS = y => y.contrib && y.contrib.held ? '계산 안 함(분담금 이상값)' : rng(y.total.lo, y.total.hi, y.total.mid);
     const cell = (x, f) => x.ok ? f(x) : x.why === 'type' ? '어림 미제공(조합 공지 확인)' : (x.note ? '자료 없음' : '');
     const compS = x => x.comps.map(c => `${c.name} ${eok(c.price)}(3.3㎡당 ${eok2(c.ppy)} · ${c.byApprox ? `첫 거래 ${c.by}년` : `${c.by}년 입주`}${c.km != null ? ` · ${c.km}km` : ''})`).join(' / ');
     const rows = [
       ['현재 시세'].concat(items.map(x => cell(x, y => `${eok(y.price)}${y.priceHow === '말씀하신 매수가' ? '(말씀하신 값)' : y.band ? `(${y.band} 실거래)` : ''}`))),
-      ['분담금 어림(추정·참고용)'].concat(items.map(x => cell(x, y => y.contrib.said ? `${eok(y.contrib.mid)}(말씀하신 값)` : y.contrib.known ? `${y.contrib.refund ? '환급 ' + eok(-y.contrib.mid) : eok(y.contrib.mid)}(${y.contrib.label})` : rng(y.contrib.lo, y.contrib.hi, y.contrib.mid) + (y.contrib.wide ? '(집예보 어림 — 가구 수 자료가 없어 넓은 범위)' : y.contrib.cal ? `(구조 어림 — 과거 공개값 ${RV.rb.n}곳 대비 오차 ±${RV.rb.err}%)` : y.contrib.sc ? '(구조 어림 — 공개값과 견줘 보정하지 않은 값)' : '')))),
+      ['분담금 어림(추정·참고용)'].concat(items.map(x => cell(x, y => y.contrib.held ? '이상값 — 숫자 안 씀(아래 이유)' : y.contrib.said ? `${eok(y.contrib.mid)}(말씀하신 값)` : y.contrib.known ? `${y.contrib.refund ? '환급 ' + eok(-y.contrib.mid) : eok(y.contrib.mid)}(${y.contrib.label})` : '모델 추정 ' + rng(y.contrib.lo, y.contrib.hi, y.contrib.mid) + (y.bigC ? '(시세보다 큼 — 공식 조합 추정 확인)' : '') + (y.contrib.wide ? '(집예보 어림 — 가구 수 자료가 없어 넓은 범위)' : y.contrib.cal ? `(구조 어림 — 과거 공개값 ${RV.rb.n}곳 대비 오차 ±${RV.rb.err}%)` : y.contrib.sc ? '(구조 어림 — 공개값과 견줘 보정하지 않은 값)' : '')))),
       ...(items.some(x => x.ok && x.mp) ? [['조합원 분양가(공개값)'].concat(items.map(x => cell(x, y => y.mp ? `전용 ${y.mp.area}㎡ ${y.mp.lo === y.mp.hi ? eok(y.mp.lo) : eok(y.mp.lo) + '~' + eok(y.mp.hi)}(${kLabOf(y)})` : '자료 없음')))] : []),
       ...(items.some(x => x.ok && x.rcp) ? [['재건축부담금 예정액(평균·감경 전)'].concat(items.map(x => cell(x, y => y.rcp ? `${eok(y.rcp.avg)}(${ymKo(String(y.rcp.asOf || '').replace(/-/g, '').slice(0, 6))} 예정액 — 확정 아님)` : '자료 없음')))] : []),
       ['취득세 어림'].concat(items.map(x => cell(x, y => y.tax != null ? eok(y.tax) : '생략'))),
-      ['총투자금'].concat(items.map(x => cell(x, y => rng(y.total.lo, y.total.hi, y.total.mid)))),
+      ['총투자금'].concat(items.map(x => cell(x, y => totS(y)))),
       ['비교 신축(84㎡대)'].concat(items.map(x => cell(x, compS))),
       [`완공 뒤 예상 가치(전용 ${newA}㎡, 지금 가격 기준)`].concat(items.map(x => cell(x, y => y.noVal ? '보류(같은 급 신축 없음)' : rng(y.value.lo, y.value.hi, y.value.mid)))),
-      ['예상 차익(추정)'].concat(items.map(x => cell(x, y => y.noVal ? '보류' : rng(y.gain.lo, y.gain.hi, y.gain.mid, eokS)))),
+      ['예상 차익(추정)'].concat(items.map(x => cell(x, y => y.noVal || y.contrib.held ? '보류' : rng(y.gain.lo, y.gain.hi, y.gain.mid, eokS)))),
       ['완공 예상'].concat(items.map(x => cell(x, y => !y.done ? '알 수 없음' : y.done.hi ? `${y.done.lo}~${y.done.hi}년 무렵(참고)` : `이르면 ${y.done.lo}년 이후`))),
       ['연 환산(참고)'].concat(items.map(x => cell(x, y => y.annual != null ? `연 ${y.annual > 0 ? '+' : y.annual < 0 ? '−' : ''}${Math.abs(y.annual)}%(약 ${y.years}년)` : '기간 몰라 생략')))
     ];
     let head;
     const cmp = good.filter(x => x.gain.mid != null);
-    if (good.length === 1 && good[0].noVal) { const x = good[0]; head = `${cols[items.indexOf(x)]} 어림(추정): 총투자금 ${rng(x.total.lo, x.total.hi, x.total.mid)} — 같은 급 비교 신축이 없어 완공 뒤 가치·차익은 보류했어요(비교할 단지를 말씀해 주시면 계산해요)`; }
+    if (good.length && good.every(x => x.contrib.held)) head = good.map(x => `${cols[items.indexOf(x)]}: 지금 시세 ${eok(x.price)}(${x.priceHow})`).join(' · ') + ` — 분담금·총투자금은 계산하지 않았어요(${good[0].heldWhy}). 조합 추정 분담금을 알려 주시면 그 값으로 계산해요`;
+    else if (good.length === 1 && good[0].noVal) { const x = good[0]; head = `${cols[items.indexOf(x)]} 어림(추정): 총투자금 ${rng(x.total.lo, x.total.hi, x.total.mid)} — 같은 급 비교 신축이 없어 완공 뒤 가치·차익은 보류했어요(비교할 단지를 말씀해 주시면 계산해요)`; }
     else if (good.length === 1) {
       const x = good[0];
       head = `${cols[items.indexOf(x)]} 어림(추정): 총투자금 ${rng(x.total.lo, x.total.hi, x.total.mid)} → 완공 뒤 지금 가격 기준 ${rng(x.value.lo, x.value.hi, x.value.mid)}, 예상 차익 ${rng(x.gain.lo, x.gain.hi, x.gain.mid, eokS)} — 가정이 바뀌면 달라져요`;
@@ -939,20 +951,20 @@
       const dy = A.done && B.done && A.done.hi && B.done.hi ? (A.done.lo + A.done.hi) / 2 - (B.done.lo + B.done.hi) / 2 : null;
       head = `어림으로는 ${nm(A)}가 차익 여지가 더 커 보여요(중간 가정 차익 ${s.map(x => `${nm(x)} ${eokS(x.gain.mid)}`).join(' · ')}${dy != null && Math.abs(dy) >= 1 ? ` · 완공은 ${dy < 0 ? nm(A) : nm(B)}가 ${Math.round(Math.abs(dy))}년쯤 빠를 전망` : ''}) — 공사비·일반분양가 같은 가정이 바뀌면 달라져요`;
       if (s.every(x => x.gain.mid < 0)) head = `어림으로는 두 곳 모두 지금 가격 기준 차익이 마이너스예요 — 그중 ${nm(A)}가 덜 불리해 보여요(중간 가정 ${s.map(x => `${nm(x)} ${eokS(x.gain.mid)}`).join(' · ')}). 앞으로 신축 값이 오르는 만큼은 넣지 않은 값이에요`;
-    } else if (good.some(x => x.noVal)) head = `같은 급 비교 신축이 없는 곳(${good.filter(x => x.noVal).map(x => cols[items.indexOf(x)]).join('·')})이 있어 차익을 나란히 견주지 않았어요 — 총투자금: ${good.map(x => `${cols[items.indexOf(x)]} ${rng(x.total.lo, x.total.hi, x.total.mid)}`).join(' · ')}. 비교할 신축을 말씀해 주시면 그 기준으로 계산해요`;
-    else head = `분담금을 어림할 수 없는 곳이 있어 차익을 나란히 견주지 못했어요 — ${good.map(x => `${cols[items.indexOf(x)]} 총투자금 ${rng(x.total.lo, x.total.hi, x.total.mid)}`).join(' · ')}`;
+    } else if (good.some(x => x.noVal)) head = `같은 급 비교 신축이 없는 곳(${good.filter(x => x.noVal).map(x => cols[items.indexOf(x)]).join('·')})이 있어 차익을 나란히 견주지 않았어요 — 총투자금: ${good.map(x => `${cols[items.indexOf(x)]} ${totS(x)}`).join(' · ')}. 비교할 신축을 말씀해 주시면 그 기준으로 계산해요`;
+    else head = `분담금을 어림할 수 없는 곳이 있어 차익을 나란히 견주지 못했어요 — ${good.map(x => `${cols[items.indexOf(x)]} 총투자금 ${totS(x)}`).join(' · ')}`;
     /* 공개값(조합·보도)도 말씀하신 값도 아닌 어림이 하나라도 있으면 첫 문단·표 머리말에 크게(대표 12/17 03:19 ②) */
     const estAny = good.some(x => x.contrib && !x.contrib.said && !x.contrib.known && (x.contrib.lo != null || x.contrib.mid != null || x.contrib.hi != null));
     if (estAny) head = `⚠ ${EST_BANNER}. ${head}`;
     const basis = [];
     good.forEach(x => {
       const nm = cols[items.indexOf(x)], c = x.contrib;
-      basis.push(`${nm}: 현재 시세 ${eok(x.price)}(${x.priceHow}) + 분담금 ${c.said ? eok(c.mid) + '(말씀하신 값)' : c.known ? `${c.refund ? '환급 ' + eok(-c.mid) : eok(c.mid)}(${c.label})` : rng(c.lo, c.hi, c.mid) + '(추정)'} + 취득세 ${x.tax != null ? eok(x.tax) : '생략'} = 총투자금 ${rng(x.total.lo, x.total.hi, x.total.mid)}`);
+      if (c.held) basis.push(`${nm}: 현재 시세 ${eok(x.price)}(${x.priceHow}) · 분담금 ${x.heldWhy}`); else basis.push(`${nm}: 현재 시세 ${eok(x.price)}(${x.priceHow}) + 분담금 ${c.said ? eok(c.mid) + '(말씀하신 값)' : c.known ? `${c.refund ? '환급 ' + eok(-c.mid) : eok(c.mid)}(${c.label})` : rng(c.lo, c.hi, c.mid) + '(추정)'} + 취득세 ${x.tax != null ? eok(x.tax) : '생략'} = 총투자금 ${rng(x.total.lo, x.total.hi, x.total.mid)}`);
       basis.push(`${nm} 비교 신축(${x.comps[0].how === 'nb' ? '구역 가까운 신축' : `같은 구 ${RV.newYear}년 이후 첫 실거래 단지${x.comps.some(cc => cc.km != null) ? '·가까운 순' : ''}`}): ${x.comps.map(cc => `${cc.name} ${cc.band} ${eok(cc.price)}(3.3㎡당 ${eok2(cc.ppy)}, ${ymKo(cc.at)}${cc.last ? ' 마지막 거래' : ''})`).join(' · ')} → 전용 ${newA}㎡ 환산 ${rng(x.value.lo, x.value.hi, x.value.mid)}`);
       if (!c.said && c.sc && c.cal) basis.push(`${nm} 분담금 보정: 과거 공개 분담금 ${RV.rb.n}곳(은마·개포주공6,7·압구정2·4구역)과 견주면 중간 가정이 크게 낮고 높음 가정이 가장 가까워, 높음 가정 × ${RV.rb.c}를 가운데로 위아래 ±${RV.rb.err}%(중앙 오차)로 잡았어요`);
       if (!c.said && c.sc && !c.wide) basis.push(`${nm} 분담금 구조(평균 조합원·모두 전용 ${newA}㎡ 받는다고 볼 때): [계획 ${n0(x.new)}세대 × 세대당 공사·사업비 ${c.sc.map(s => eok(s.unitCost)).join('/')} − 일반분양 ${n0(Math.max(0, x.new - x.old))}세대 × 일반분양가 ${c.sc.map(s => eok(s.genP)).join('/')}] ÷ 기존 ${n0(x.old)}가구${x.land ? ` + 대지지분 보정 ${eokS(x.land.adj)}(말씀하신 ${x.land.said}평 · 구역 평균 약 ${x.land.avg}평)` : ''} (낮음/중간/높음)`);
       if (!c.said && c.sc && c.wide) basis.push(`${nm} 분담금 넓은 범위(평균 조합원·전용 ${newA}㎡ 기준): 기존 1가구당 [계획÷기존 비율 r × 세대당 공사·사업비 ${c.sc.map(s => eok(s.unitCost)).join('/')} − (r − 1) × 일반분양가 ${c.sc.map(s => eok(s.genP)).join('/')}], r = ${RV.ratio[x.type === '재건축' ? 'rb' : 'rd'].join('/')}배 — 모든 조합의 최저~최고`);
-      if (x.contribNote) basis.push(`${nm}: ${x.contribNote}`);
+      if (x.contribNote && !c.held) basis.push(`${nm}: ${x.contribNote}`);
       if (x.mpS) basis.push(`${nm}: ${x.mpS}`);
       if (x.done) basis.push(`${nm} 완공 예상: ${x.done.how}`);
     });
@@ -973,7 +985,7 @@
     const asOfM = good.map(x => x.comps.map(c => c.at)).reduce((p, q) => p.concat(q), []).concat(good.map(x => x.danji ? '' : '')).filter(Boolean).sort().pop();
     const tnote = `가정(추정): 공사비 3.3㎡당 ${userCost ? n0(userCost) + '만 원' : RV.cost.map(n0).join('/') + '만 원'} · 기타 사업비 ${RV.etc.map(r => Math.round(r * 100)).join('/')}% · 일반분양가 신축 시세의 ${RV.sale.map(r => Math.round(r * 100)).join('/')}%(낮음/중간/높음) · 평균 조합원 기준 · 신축 가격은 지금 수준 그대로 — 자세히는 '기준·출처 보기'`;
     return { ok: true, value: { head, cols, rows, tnote, cap: estAny ? `재건축·재개발 투자 어림 — ⚠ ${EST_BANNER}` : '재건축·재개발 투자 어림 — 추정, 가정은 아래', estAny: estAny ? 1 : 0, newArea: newA,
-      items: items.map(x => x.ok ? { name: x.name, gu: x.gu, stage: x.stage, price: x.price, priceHow: x.priceHow, contrib: { lo: x.contrib.lo, mid: x.contrib.mid, hi: x.contrib.hi, said: !!x.contrib.said, known: !!x.contrib.known, refund: !!x.contrib.refund, label: x.contrib.label || '', err: x.contrib.err || null, cal: !!x.contrib.cal, wide: !!x.contrib.wide }, mp: x.mp || null, tax: x.tax, total: x.total, value: x.value, gain: x.gain, comps: x.comps.map(c => ({ name: c.name, band: c.band, price: c.price, ppy: c.ppy, at: c.at, by: c.by, km: c.km })), done: x.done ? { lo: x.done.lo, hi: x.done.hi } : null, annual: x.annual, years: x.years, notes: x.notes } : { said: x.said, name: x.name || '', why: x.why || 'nodata', note: x.note }),
+      items: items.map(x => x.ok ? { name: x.name, gu: x.gu, stage: x.stage, price: x.price, priceHow: x.priceHow, contrib: { lo: x.contrib.lo, mid: x.contrib.mid, hi: x.contrib.hi, held: x.contrib.held ? x.heldWhy : undefined, said: !!x.contrib.said, known: !!x.contrib.known, refund: !!x.contrib.refund, label: x.contrib.label || '', err: x.contrib.err || null, cal: !!x.contrib.cal, wide: !!x.contrib.wide }, mp: x.mp || null, tax: x.tax, total: x.total, value: x.value, gain: x.gain, comps: x.comps.map(c => ({ name: c.name, band: c.band, price: c.price, ppy: c.ppy, at: c.at, by: c.by, km: c.km })), done: x.done ? { lo: x.done.lo, hi: x.done.hi } : null, annual: x.annual, years: x.years, notes: x.notes } : { said: x.said, name: x.name || '', why: x.why || 'nodata', note: x.note }),
       note: (estAny ? `⚠ ${EST_BANNER}. ` : '') + '분담금·차익은 사업 구조로 낸 어림(추정)이라 확정 수익이 아니에요. 조합 공식 추정 분담금·감정평가가 나오면 그 값으로 다시 계산하세요.', links },
       basis: basis.slice(0, 12), asOf: [asOfM ? `실거래 ${ymKo(asOfM)}까지` : '', D.asof ? `서울시 정비사업 추진현황 ${ymKo(D.asof)} 자료` : '', T && T.AS_OF ? `세법 기준일 ${T.AS_OF}` : ''].filter(Boolean).join(' · '),
       assume, src, links };

@@ -201,7 +201,9 @@
         if (AS && AS.dqFix && msg.hy && typeof msg.hy.t === 'string' && msg.hy.t.trim()) { const D = AS.dqFix(msg.hy.t, t, results, { quick: msg.hy.quick, sortBasis: msg.hy.tbl && msg.hy.tbl.sort_basis });
           msg.hy.t = D.text; if (D.quick && D.quick.length && !(msg.hy.quick && msg.hy.quick.length)) msg.hy.quick = D.quick; if (D.added.length) msg.hy.dq = D.added; } }
       const rvr = okR.filter(x => x.tool === 'redev_value' && x.r.value && Array.isArray(x.r.value.rows) && x.r.value.rows.length).pop();
-      if (rvr) { const v = rvr.r.value; msg.hy.tbl = { cap: v.cap || '재건축·재개발 투자 어림 — 추정, 가정은 아래', head: ['항목'].concat(v.cols || []), rows: v.rows, note: v.tnote || '' }; }
+      if (rvr) { const v = rvr.r.value, T2 = { cap: v.cap || '재건축·재개발 투자 어림 — 추정, 가정은 아래', head: ['항목'].concat(v.cols || []), rows: v.rows, note: v.tnote || '' };
+        /* 구역 순위표(redev_pick)가 이미 있으면 그 표를 그대로 두고 어림 표는 둘째 칸(대표 12/28 16:36 — 결론은 1순위 단지인데 표는 다른 단지 어림이라 어긋나던 것) */
+        if (msg.hy.tbl && bsr && bsr.tool === 'redev_pick') msg.hy.tbl2 = T2; else msg.hy.tbl = T2; }
       if (!msg.hy.tradeTables && !msg.hy.scope_hidden) { const own = okR.filter(x => Array.isArray(x.r.tradeTables) && x.r.tradeTables.length).pop(); if (own) msg.hy.tradeTables = own.r.tradeTables; }
       /* 물은 거래 종류 지키기(대표 12/26 공통 규칙 · 은마 P0): 전세·월세를 물었는데 도구가 준 표가 매매 거래 표뿐이면 붙이지 않음 */
       { const q = String(t || ''), rq = /(전세|월세|전월세|보증금|임대료)/.test(q), sq = /(매매|매수|매도|집값|실거래가|사려|살\s*때)/.test(q);
@@ -969,7 +971,9 @@
           ppSus = AS.ppCheck ? AS.ppCheck(msg.hy.t) : []; } catch (e) {} } }   // v1 에만 있던 답 다듬기(참고 칸·단지 비교 표·매도가별 양도세 표·필지 질문·근처 단지 링크)
       /* 답 끝 바로가기(대표 12/26 — 모든 답에 주제 맞는 화면 단추, 지역·단지·면적을 주소에): 도구가 준 링크 뒤에 같은 주제 화면 */
       { const V = AVW(), sc = V && V.shortcuts ? V.shortcuts(results, t, Object.assign({}, E, { ctxU: uAll.slice(-2).join(' '), ctxAll: uAll.join(' ') })) : []; const L0 = Array.isArray(msg.hy.links) ? msg.hy.links : [];
-        msg.hy.links = L0.concat(sc.filter(l => !L0.some(y => String(y.href).split('#')[0] === String(l.href).split('#')[0]))).slice(0, 6); }
+        msg.hy.links = L0.concat(sc.filter(l => !L0.some(y => String(y.href).split('#')[0] === String(l.href).split('#')[0]))).slice(0, 6);
+        /* 재건축·재개발 답은 핵심 단추만(대표 12/28 16:36 — 단추 11개): 바로가기 2개 + 이어 묻기 3개 */
+        if ((results || []).some(x => x && x.r && x.r.ok && /^(redev_pick|redev_value|redev_zone)$/.test(x.tool))) { msg.hy.links = msg.hy.links.slice(0, 2); if (Array.isArray(msg.hy.quick)) msg.hy.quick = msg.hy.quick.slice(0, 3); } }
       /* '이렇게 이해했어요' 조건 줄 + [조건 직접 입력해서 찾기](대표 12/16 21:29 · 12/26 09:38 '조건마다 누르면 고칠 수 있게' — v1 에만 있던 것을 공용 asst-view condOf 로): 사용자 말에 있는 값만 */
       { const V = AVW(); if (V && V.condOf && V.saidArgs) { try { const texts = [t].concat(uAll.slice(-6).reverse()), used = (results || []).filter(x => x && x.tool && x.r && x.r.ok).map(x => ({ tool: x.tool, args: V.saidArgs(x.tool, x.args || {}, texts) }));
         const cd = V.condOf(used, { t, E, links: msg.hy.links || [] }); if (cd && cd.href) msg.hy.cond = cd; } catch (e) {} } }   // 도구 표·기간 접기·단추·최근 거래 표·그래프(v1 과 같은 렌더러 — 기간표 #606)
