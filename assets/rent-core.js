@@ -148,7 +148,7 @@
        그 지역에 없을 때만 이름 전체가 글 그대로 맞는 건물 — 다른 리 건물을 이름 조각으로 섞지 않음(#932 QA '교동리 용창원룸') */
     const dong = new Set([...sets[0]].filter(x => sets.every(S => S.has(x))));
     hit = dong.size ? run(q2, dong) : [];
-    return hit.length ? hit : run(q);
+    return hit.length ? hit : run(q).filter(d => m.normName(d.name || d.jibun) === m.normName(q));   // 그 지역에 없으면 이름 전체가 글과 똑같은 건물만(조각 일치 안 됨 — #936 QA '청평리 휴먼스빌 A동')
   }
   /** 사람이 넣은 금액 글 → 만 원 숫자: '50,000'·'3억'·'3억 5,000'·'2억5천'·'2.5억'·'8천만'·'500만원' (못 읽으면 0) */
   function parseMan(s) {
