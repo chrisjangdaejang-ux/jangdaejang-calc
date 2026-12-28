@@ -257,6 +257,8 @@
     if (r >= 0) return r;
     for (const a of al) { const x = matchName(a, q); if (x >= 0 && (r < 0 || x + 0.5 < r)) r = x + 0.5; }
     if (r >= 0) return r;
+    /* 이름을 쓰는 중인 글('계림아이파크에' → 계림아이파크에스케이뷰): 꼴 바꾸기('에스케이'→SK) 전 이름에 글자 그대로 들어 있으면 — 12/28 화면 실사용 시험(전월세) */
+    { const raw = String(d.apt || '').replace(/\s+/g, ''), rq = String(q || '').replace(/\s+/g, ''); if (rq.length >= 4 && raw.indexOf(rq) >= 0) return 1.5; }
     {                                              // 앞에 시·도·시·군·구 이름을 붙인 검색('송파구 헬리오시티', '서귀포시 더그라벨아파트')도 찾기 — 12/20 화면 실사용 시험(mine-sweep)
       const tk = String(q || '').trim().split(/\s+/), al0 = normLight(d.apt);
       let i = 0;
