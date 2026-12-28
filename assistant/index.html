@@ -503,7 +503,7 @@ html,body{overflow-x:clip}
 .gb.om .omn-tag{display:inline-block;font-size:12px;font-weight:800;color:var(--brand-strong);background:var(--brand-soft);border-radius:999px;padding:2px 9px;margin:0 0 6px}
 .gb.om .omn-t{display:block;font-size:16px;font-weight:800;line-height:1.4}.gb.om .omn-num{display:block;margin-top:4px;font-size:18px;font-weight:900;color:var(--a-tx)}
 .gb.om .omn-d summary{cursor:pointer;margin-top:6px;font-size:13.5px;font-weight:700;color:var(--brand-strong);min-height:32px;display:inline-flex;align-items:center}.gb.om .omn-b{white-space:pre-line;font-size:14.5px;margin-top:4px}
-.gb.om .omt-src{margin:6px 0 0;font-size:12px;color:var(--a-sub);white-space:normal}.gb.om .omt-src summary{cursor:pointer;min-height:28px;display:inline-flex;align-items:center}.gb.om .omt-src span{display:block}
+.omt-foot{margin:4px 0 8px;padding:0 4px}.omt-foot .omt-src,.gb.om .omt-src{margin:6px 0 0;font-size:12px;color:var(--a-sub);white-space:normal}.omt-foot .omt-src summary,.gb.om .omt-src summary{cursor:pointer;min-height:28px;display:inline-flex;align-items:center}.omt-foot .omt-src span,.gb.om .omt-src span{display:block}
 .gb.om details.om-src{display:inline-block;margin:2px 0;font-size:12.5px;color:var(--a-sub)}.gb.om details.om-src summary{cursor:pointer;min-height:28px;display:inline-flex;align-items:center}
 .gb.om .omdj details.omdj-src summary{cursor:pointer;font-size:12px;color:var(--a-sub);min-height:28px;display:inline-flex;align-items:center}
 .arow .fu-card a.fu-apt{color:inherit;text-decoration:none}.arow .fu-card a.fu-apt:hover{text-decoration:underline}.arow .fu-card .fu-band{font-weight:600;color:var(--a-sub)}
@@ -1271,7 +1271,9 @@ html body.gchat-on .jtab{display:flex!important}
     var i = t.indexOf('\n\n'), first = i > 0 ? t.slice(0, i) : t, rest = i > 0 ? t.slice(i + 2) : '', P = omSplit(rest), out = '<div class="omt-hi">' + H(first) + '</div>';
     var dj = MYDJ && Array.isArray(MYDJ.rows) && MYDJ.rows.length ? MYDJ : null, has = dj && dj.rows.some(function (r) { return !r.none; });
     if (dj) {
-      out += '<p class="omt-lead">' + (has ? '관심 단지에 새 거래 소식이 있어요' : '관심 단지에 이번 주 새 거래 소식은 없어요') + '</p>';
+      var wt = dj.rows.some(function (r) { return r.none && /확인 중/.test(r.t); }), nn = dj.rows.some(function (r) { return r.none && !/확인 중/.test(r.t); });
+      /* 12/28 독립 QA: 자료를 못 받은 단지(확인 중)를 '거래 없음'으로 단정하지 않음 */
+      out += '<p class="omt-lead">' + (has ? '관심 단지에 새 거래 소식이 있어요' + (wt ? ' · 일부 단지는 오늘 자료를 확인하고 있어요' : '') : nn ? '관심 단지에 이번 주 새 거래 소식은 없어요' + (wt ? ' · 일부 단지는 오늘 자료를 확인하고 있어요' : '') : '관심 단지의 오늘 자료를 확인하고 있어요') + '</p>';
       out += '<div class="omdj"><b class="omdj-h">내 단지 시세 변화</b><ul>' + mydjItems(dj, FU) + '</ul><small class="omdj-at">' + esc(dj.at || '') + ' · 이 기기에서 계산(서버로 보내지 않음)</small></div>';
     }
     if (P.pre.length) out += '<div class="omt-pre">' + P.pre.map(H).join('\n\n') + '</div>';
@@ -1281,7 +1283,9 @@ html body.gchat-on .jtab{display:flex!important}
         (n.body ? '<details class="omn-d"><summary>자세히</summary><div class="omn-b">' + H(n.body) + '</div></details>' : '') + '</div>';
     }).join('') + '</div>';
     var srcs = P.src.slice(); if (dj && dj.at) srcs.push('내 단지: ' + dj.at + ' · 이 기기에서 계산');
-    if (srcs.length) out += '<details class="omt-src"><summary>출처·기준일</summary>' + srcs.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</details>';
+    /* 출처·기준일은 맨 아래 — 맞춤 제안이 있으면 제안 카드 뒤(fuHtml 끝)에 그림 */
+    OMSRC = srcs.length ? '<details class="omt-src"><summary>출처·기준일</summary>' + srcs.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</details>' : '';
+    if (!fuWill(m)) out += OMSRC;
     return out;
   }
   /* 12/20 맞춤 제안 카드(대표 09:00 '눈에 좀더 띄게' · ChatGPT 시안): 단지명(굵게) · 작은 라벨 · 숫자(전→후 + 증감 배지 — 증감은 여기서 계산) · 다음 행동 링크.
@@ -1301,10 +1305,10 @@ html body.gchat-on .jtab{display:flex!important}
     };
     /* 같은 단지의 전세 갱신 제안(morningAsks)은 카드 안 작은 보조 줄로(따로 카드 만들지 않음 — fuHtml 이 같은 단지 제안은 뺌) */
     var aux = function (d) {
-      var x = (F || []).filter(function (y) { return y && y.c && y.c.lab === '전세 갱신' && y.c.dj && y.c.dj.apt === d.apt && y.c.dj.code === d.code && (y.c.dj.band || '') === (d.band || ''); })[0];
+      var x = (F || []).filter(function (y) { return y && y.c && y.c.lab === '전세 갱신' && y.c.dj && y.c.dj.apt === d.apt && y.c.dj.code === d.code && (y.c.dj.dong || '') === (d.dong || '') && (y.c.dj.jibun || '') === (d.jibun || '') && (y.c.dj.band || '') === (d.band || ''); })[0];   // 12/28 독립 QA: 같은 구·같은 이름 다른 동 섞임 방지 — 단지 전체 식별(구·동·지번·이름·평형)
       if (!x || !(x.c.from > 0 && x.c.to > 0)) return '';
       var dv = x.c.to - x.c.from, pc = Math.abs(dv / x.c.from * 100).toFixed(1).replace(/\.0$/, '');
-      return '<span class="mdc-aux">전세 갱신 계약 ' + esc(fuWon(x.c.from)) + ' → ' + esc(fuWon(x.c.to)) + ' · <em class="' + (dv > 0 ? 'up' : dv < 0 ? 'dn' : '') + '">' + (dv ? esc(fuWon(Math.abs(dv))) + ' (' + pc + '%)' : '변동 없음') + '</em>' + (x.c.m ? '<small>' + esc(String(x.c.m).replace(/^갱신 계약\(같은 집 재계약\) · /, '')) + '</small>' : '') + '</span>';
+      return '<span class="mdc-aux" data-from="' + (+x.c.from) + '" data-to="' + (+x.c.to) + '">전세 갱신 계약 ' + esc(fuWon(x.c.from)) + ' → ' + esc(fuWon(x.c.to)) + ' · <em class="' + (dv > 0 ? 'up' : dv < 0 ? 'dn' : '') + '">' + (dv ? esc(fuWon(Math.abs(dv))) + ' (' + pc + '%)' : '변동 없음') + '</em>' + (x.c.m ? '<small>' + esc(String(x.c.m).replace(/^갱신 계약\(같은 집 재계약\) · /, '')) + '</small>' : '') + '</span>';
     };
     var none = M.rows.filter(function (r) { return r.none; }), has = M.rows.some(function (r) { return !r.none; });
     return M.rows.map(function (r) {
@@ -1354,6 +1358,8 @@ html body.gchat-on .jtab{display:flex!important}
     var d = shown[k];
     return [{ k: 'look', t: d.apt + ' 매매·전세 흐름을 비교해 드릴까요?', q: d.apt + ' 최근 1년 매매·전세 실거래 흐름 비교해줘', pan: '', c: { apt: d.apt, lab: '흐름 비교', note: d.apt + ' 매매·전세 흐름을 비교해 드릴까요?', act: '최근 1년 실거래 분석', dj: d } }];
   }
+  var OMSRC = '';
+  function fuWill(m) { return !!(FU.length && m && m.at && dk(m.at) === TODAY && fuOne().length); }
   function fuHtml(m) {
     if (!FU.length || !m || !m.at || dk(m.at) !== TODAY) return '';
     var FU1 = fuOne(); if (!FU1.length) return '';
@@ -1361,7 +1367,7 @@ html body.gchat-on .jtab{display:flex!important}
     var dj = FU1.some(function (x) { return x.c && x.k !== 'plan'; }), pl = FU1.some(function (x) { return x.k === 'plan'; });
     var sub = dj && pl ? '관심 단지·내 일정에서 확인된 새 소식이에요' : dj ? '관심 단지에서 확인된 새 소식이에요' : pl ? '내 일정에서 챙길 일이에요' : '';
     return '<div class="fu"><div class="fu-hd"><p>' + (nk ? esc(nk) + '님, ' : '') + '오늘 이것도 챙겨 볼까요?</p>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div><div class="fu-list" role="group" aria-label="맞춤 확인 제안">' +
-      FU1.map(function (x) { var k = FU.indexOf(x); if (k < 0) { k = FU.map(function (y) { return y && y.t; }).indexOf(x.t); if (k < 0) { FU.push(x); k = FU.length - 1; } } return fuCard(x, k); }).join('') + '</div></div>';
+      FU1.map(function (x) { var k = FU.indexOf(x); if (k < 0) { k = FU.map(function (y) { return y && y.t; }).indexOf(x.t); if (k < 0) { FU.push(x); k = FU.length - 1; } } return fuCard(x, k); }).join('') + '</div></div>' + (m.om && OMSRC ? '<div class="omt-foot">' + OMSRC + '</div>' : '');
   }
   function omRow() { if (!CHAT) return null; var L = CHAT.log(); for (var i = 0; i < L.length; i++) { var r = L[i]; if (r && r.om && !r.gone && r.at && dk(r.at) === TODAY) return r; } return null; }
   function omMore() { if (!CHAT) return null; var L = CHAT.log(); for (var i = 0; i < L.length; i++) { var r = L[i]; if (r && r.omm && r.at && dk(r.at) === TODAY) return r; } return null; }

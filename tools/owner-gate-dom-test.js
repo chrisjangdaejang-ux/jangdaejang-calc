@@ -8,6 +8,9 @@ const grab = name => { const i = page.indexOf('  function ' + name + '('); let j
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fuWonSrc = page.slice(page.indexOf('  function fuWon('), page.indexOf('\n', page.indexOf('  function fuWon(')));
 const R = new Function('esc', 'ATL', 'SITE', 'A', grab('mydjItems') + grab('djLink') + fuWonSrc + '; return mydjItems;')(esc, TL, '/', A);
+const omSrc = page.slice(page.indexOf('  var NEWS_TAG'), page.indexOf('  function omBody(')) + grab('omBody');
+const fuSrc = grab('fuOne') + page.slice(page.indexOf('  var OMSRC'), page.indexOf('  function fuHtml('));
+const OMB = (MY, F) => new Function('esc', 'ATL', 'SITE', 'A', 'MYDJ', 'FU', 'OMX', 'TODAY', 'dk', grab('mydjItems') + grab('djLink') + fuWonSrc + fuSrc + omSrc + '; return omBody;')(esc, TL, '/', A, MY, F, null, '2026-12-28', x => new Date(+x + 9 * 3600e3).toISOString().slice(0, 10));
 const CSS = (page.match(/<style>([\s\S]*?)<\/style>/g) || []).join('');
 const today = '2026-12-28', d8 = '20261228';
 /* 차단 1 반례: 같은 리센츠 84㎡·59㎡ 관심, 84㎡만 거래 2건 + 다른 동 같은 이름 + 예전 평형 글자 '84' */
@@ -21,6 +24,24 @@ check('묶음 줄에도 단지마다 단지 정보(평형 포함)', W.rows[1].ds
 const twin = d => L.some(x => x !== d && x.apt === d.apt && (x.code !== d.code || x.dong !== d.dong));
 const exp = O.groupLines(L.map(d => Object.assign(O.expectLine(d, S[d.code], null, today, twin(d)), { d })));
 check('독립 계산기 기대 줄 = 화면 줄', exp.map(e => e.text).join('|') === W.list.join('|'), { exp: exp.map(e => e.text), got: W.list });
+/* 12/28 독립 QA #908 ① 같은 구·같은 이름·같은 평형, 다른 동의 갱신 계약이 섞이지 않음 */
+const L2 = [{ code: '11710', dong: '잠실동', apt: '푸른마을', band: '84㎡대' }, { code: '11710', dong: '신천동', apt: '푸른마을', band: '84㎡대' }];
+const S2 = { '11710': { g: '11710', date: today, trades: [], rents: [{ a: '푸른마을', b: '84㎡대', d: '잠실동', dt: '20261225', dep: 135000, mo: 0, ty: '갱신', pre: 129000, up: 4.7 }, { a: '푸른마을', b: '84㎡대', d: '신천동', dt: '20261224', dep: 250000, mo: 0, ty: '갱신', pre: 230000, up: 8.7 }] } };
+const W2 = A.myWeek(L2, S2, {}, today), F2 = A.morningAsks({ list: L2, hist: W2.hist, plans: [], today });
+const H2 = R(W2.card, F2), aux2 = (H2.match(/data-from="\d+" data-to="\d+"/g) || []);
+check('반례 — 잠실동 12.9→13.5억 · 신천동 23→25억이 각자 카드에', aux2.join('|') === 'data-from="129000" data-to="135000"|data-from="230000" data-to="250000"', aux2);
+const exp2 = L2.map(d => O.expectLine(d, S2[d.code], null, today, true));
+check('관문 보조 줄 대조: 맞는 단지는 통과 · 다른 동 값이면 실패', !O.checkAux(exp2[1], [{ from: 230000, to: 250000, t: '전세 갱신 계약 23억 → 25억 · 2억 (8.7%)' }]).length && O.checkAux(exp2[1], [{ from: 129000, to: 135000, t: '전세 갱신 계약 12억 9,000만 → 13억 5,000만 · 6,000만 (4.7%)' }]).length > 0 && O.checkAux(exp2[1], [{ from: 230000, to: 250000, t: '전세 갱신 계약 12억 9,000만 → 13억 5,000만' }]).length > 0);
+/* ② 첫 줄: 자료 확인 중을 '거래 없음'으로 단정하지 않음 — 모두 확인 중 / 섞임 / 거래 없음 / 거래 있음 */
+const lead = (L, S) => { const w = A.myWeek(L, S, {}, today).card; return /<p class="omt-lead">([^<]*)<\/p>/.exec(OMB(w, [])({ t: '인사\n\n**제목**\n본문', at: Date.parse(today + 'T08:00:00+09:00'), om: 1 }) || '')[1]; };
+const dA = { code: '11710', dong: '잠실동', apt: '가', band: '84㎡대' }, dB = { code: '11650', dong: '서초동', apt: '나', band: '84㎡대' }, emp = { g: '11710', date: today, trades: [], rents: [] }, tr1 = { g: '11710', date: today, trades: [{ a: '가', b: '84㎡대', d: '잠실동', dt: '20261226', p: 300000, f: 9 }], rents: [] };
+check('첫 줄 — 모두 자료 확인 중', lead([dA, dB], {}) === '관심 단지의 오늘 자료를 확인하고 있어요', lead([dA, dB], {}));
+check('첫 줄 — 거래 없음 + 확인 중', lead([dA, dB], { 11710: emp }) === '관심 단지에 이번 주 새 거래 소식은 없어요 · 일부 단지는 오늘 자료를 확인하고 있어요', lead([dA, dB], { 11710: emp }));
+check('첫 줄 — 모두 거래 없음', lead([dA], { 11710: emp }) === '관심 단지에 이번 주 새 거래 소식은 없어요');
+check('첫 줄 — 거래 있음 + 확인 중', lead([dA, dB], { 11710: tr1 }) === '관심 단지에 새 거래 소식이 있어요 · 일부 단지는 오늘 자료를 확인하고 있어요', lead([dA, dB], { 11710: tr1 }));
+/* 출처·기준일은 맨 아래: 맞춤 제안이 있으면 말풍선에서 빼고(제안 뒤에 그림) */
+{ const w = A.myWeek([dA], { 11710: tr1 }, {}, today).card, ob = OMB(w, [{ k: 'plan', t: '일정', q: 'q', c: null }])({ t: '인사\n\n**제목**\n본문\n\n출처: 어디', at: Date.parse(today + 'T08:00:00+09:00'), om: 1 });
+  check('맞춤 제안이 있으면 출처는 말풍선 안에 없음(제안 뒤로)', !/omt-src/.test(ob)); }
 (async () => {
   let pw = null; try { pw = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) {}
   if (!pw) { console.log('playwright 없음 — 화면 부분 건너뜀'); console.log(`owner-gate-dom: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0); }

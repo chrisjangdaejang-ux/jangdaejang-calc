@@ -96,7 +96,7 @@ function groupLines(es) {
 function expectLine(d, S, hist, today, twin) {
   const label = d.apt + (twin && d.dong ? '(' + d.dong + ')' : '') + (d.band ? ' ' + bandPy(d.band) : '');   // 같은 이름이 다른 동·구에도 있으면 동 이름(화면과 같은 규칙)   // 12/28 화면과 같은 평 병기(독립 구현)
   const g = gather(d, S, hist, today), top = (a, f) => { const mx = a.reduce((m, x) => (String(x.dt) > m ? String(x.dt) : m), ''); return a.filter(x => String(x.dt) === mx).map(f); };
-  const e = { label, trades: g.tr.length, rents: g.rt.length, state: g.tr.length || g.rt.length ? 'rows' : S ? 'none' : 'wait', tradeTop: [], rentTop: [], parts: [] };
+  const e = { label, ren: g.rt.filter(r => r.rn && !r.mo).map(r => ({ pre: r.pre, dep: r.dep, pe: r.pe || 0 })), trades: g.tr.length, rents: g.rt.length, state: g.tr.length || g.rt.length ? 'rows' : S ? 'none' : 'wait', tradeTop: [], rentTop: [], parts: [] };
   if (e.state === 'wait') { e.text = `${label} · 오늘 자료 확인 중`; return e; }
   if (e.state === 'none') { e.text = `${label} · 이번 주 새 거래 없음`; return e; }
   if (g.tr.length) {
@@ -132,7 +132,20 @@ function liRead(x) {
   const nm = x.querySelector(':scope > a.omdj-a, :scope > b'), ns = Array.from(x.querySelectorAll(':scope > .omdj-n'));
   const t = nm ? seen(nm).replace(/\s*›\s*$/, '') + (ns.length ? ' · ' + ns.filter(vis).map(seen).join(' / ') : '') : seen(x);
   const links = Array.from(x.querySelectorAll('a[href]')).filter(a => /(^|\/)mine\/\?/.test(a.getAttribute('href') || '') && vis(a)).length;
-  return { t, dl: (x.getAttribute('data-line') || '').trim(), links, names: 1 };
+  const hrefs = Array.from(x.querySelectorAll('a[href]')).map(a => a.getAttribute('href') || '');
+  const aux = Array.from(x.querySelectorAll('.mdc-aux')).map(a => ({ from: +a.getAttribute('data-from'), to: +a.getAttribute('data-to'), t: vis(a) ? seen(a) : '' }));
+  return { t, dl: (x.getAttribute('data-line') || '').trim(), links, names: 1, hrefs, aux };
+}
+/** 카드 보조 줄(같은 단지 전세 갱신 계약 전→후)을 독립 계산기 자료로 확인: 그 단지 이번 주 갱신 계약(종전 보증금 또는 환산 종전 → 새 보증금)에 있어야 하고, 보이는 글자의 두 금액이 같아야 함 */
+function checkAux(e, aux) {
+  const fails = [];
+  (aux || []).forEach(a => {
+    const hit = (e.ren || []).some(r => r.dep === a.to && (r.pre === a.from || (r.pe > 0 && r.pe === a.from)));
+    if (!hit) fails.push(`보조 줄 갱신 ${a.from}→${a.to}만 원이 이 단지 이번 주 갱신 계약에 없음`);
+    const W = String(a.t || '').match(/(?:\d+억)?\s*(?:[\d,]+만)?(?=\s*(?:→|·|$))/g) || [], v = W.map(x => x.trim()).filter(Boolean).map(x => parseWon(x + ' 원'));
+    if (!(v[0] === a.from && v[1] === a.to)) fails.push(`보조 줄 보이는 금액(${String(a.t).slice(0, 50)})이 자료(${a.from}→${a.to})와 다름`);
+  });
+  return fails;
 }
 /** 화면 한 줄 글자 → 칸별로 쪼개기(독립 해석). 못 읽으면 {bad:true} */
 function parseLine(txt, label) {
@@ -204,4 +217,4 @@ function dataIssues(S) {
   (S.trades || []).forEach(t => { if (t.dr != null && t.m2 > 0 && t.p > 0) { const c = changePct(t.p, t.m2); if (Math.abs(c - t.dr) > 0.06 || (t.dr !== 0 && (t.dr > 0) !== (t.p > t.m2))) out.push(`${S.g} ${t.a}: 최고가 대비 ${t.dr}% ≠ 계산 ${c}%`); } });
   return out;
 }
-module.exports = { liRead, bandPy, groupLines, fmtWon, fmtPct, parseWon, listOf, gather, expectLine, parseLine, compareLine, dataIssues, inWeek, md8 };
+module.exports = { checkAux, liRead, bandPy, groupLines, fmtWon, fmtPct, parseWon, listOf, gather, expectLine, parseLine, compareLine, dataIssues, inWeek, md8 };
