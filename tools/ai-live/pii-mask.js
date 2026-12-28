@@ -13,6 +13,8 @@ function mask(t) {
   t = t.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '○@○');                                                                           // 이메일
   t = t.replace(/(?<!\d)0\d{1,2}\s*-\s*\d{3,4}\s*-\s*\d{4}(?!\d)/g, '○');                                                       // 전화번호
   t = t.replace(/(?<![\d.,A-Za-z])(산\s*)?\d{1,5}\s*-\s*\d{1,5}(?:,\d{1,3}(?!\d))*(?![\d.,]*\d)(?!\s*(건|곳|층|억|만|천|원|%|년|개|명|세대|위|배|분|평|호선|㎡|m²|세|살|km|m\b))(\s*번지)?/g, '○');   // 1126-45 · 산 12-3 · 434-2,3
+  t = t.replace(/([?&#])[^\s"'<>)]*(?:%7C|\|)[^\s"'<>)]*/gi, '$1○');                                                              // 단지 링크(d=지역|동|이름|지번|평형) — 풀면 지번이 나오므로 물음표 뒤를 통째로
+  t = t.replace(/(?<=[가-힣A-Za-z0-9'’])(\s*)\((산\s*)?(\d{1,4})(\s*-\s*\d{1,4})?(\s*번지)?\)/g, (m, a, san, n, sub, bj) => (!san && !sub && !bj && +n >= 1950 && +n <= 2035 ? m : a + '(○)'));   // 이름 뒤 괄호 속 번지 '가상빌라(98)' — 연도(1950~2035)는 그대로
   t = t.replace(/\d{1,5}\s*번지/g, '○번지');
   t = t.replace(/([가-힣]{1,6}(?:\d가|동|가|리|로|길))\s+\d{1,5}(?![\d,.]*\d)(?=\s*[·,)\]\n|›]|\s*$|\s+[가-힣])(?!\s*(건|곳|층|호|㎡|평|년|개|명|세대|%|원|만|억|분|m|위))/g, '$1 ○');   // 흥인동 156
   t = t.replace(/\d{1,4}\s*동\s*\d{1,4}\s*호|\d{3,4}\s*호(?!선)/g, '○호');                                                      // 101동 1203호
@@ -22,13 +24,14 @@ function mask(t) {
 /* 숫자만 든 지번·PNU·호수·연락처는 글만 봐서는 코드 값과 구별되지 않으므로 칸 이름으로 가림(12/29 ChatGPT #945 — v2 도구 인자의 '10-1'·19자리 PNU 가 그대로 남던 것).
    tool = 도구 인자·결과 안(res·args·r): 그 안에서는 칸 이름이 달라도 '12-3'·'산 12-3' 꼴 전체 값을 가림(밖의 '11-110' 같은 기록부 열쇠는 그대로). 5자리 지역 코드·금액·날짜는 그대로 */
 const FIELD = /^(jibun\w*|lots?|lot_?no|bunji|bonbun|bubun|main_?no|sub_?no|pnu|ho|hosu|ho_?no|dongho|room|tel|phone|mobile|hp|contact|e_?mail|mail|biz_?no|ssn|rrn|지번|번지|본번|부번|호수|동호수|전화|전화번호|연락처|휴대폰|이메일|주민번호|사업자번호)$/i, ADDR = /^(addr\w*|address|road\w*|full_?addr|주소|도로명|도로명주소|소재지)$/i, PNU = /(?<!\d)\d{19}(?!\d)/g, LOT = /^\s*(산\s*)?\d{1,4}\s*-\s*\d{1,4}(\s*번지)?\s*$/, TOOL = /^(res|args|r)$/, CODE = /^(code|sgg|bjd\w*|lawd\w*|sid|seed|id|key|asOf)$/i;
-function maskValue(v, key, tool) {
-  const k0 = String(key == null ? '' : key), t = !!tool || TOOL.test(k0);
+function maskValue(v, key, tool) {   // tool === 'lot': 지번으로 건물을 찾는 도구의 결과 — 괄호 속 숫자는 연도처럼 보여도 번지
+  const k0 = String(key == null ? '' : key), t = tool || TOOL.test(k0);
   if (typeof v === 'string') {
     if (FIELD.test(k0) && /\d|@/.test(v)) return '○';
-    if (t && /^\s*[[{]/.test(v)) { try { return JSON.stringify(maskValue(JSON.parse(v), '', true)); } catch (e) { /* 줄인 글이라 JSON 이 아니면 글로 */ } }   // 결과를 글자로 담은 칸
+    if (t && /^\s*[[{]/.test(v)) { try { return JSON.stringify(maskValue(JSON.parse(v), '', t)); } catch (e) { /* 줄인 글이라 JSON 이 아니면 글로 */ } }   // 결과를 글자로 담은 칸
     if (t && !CODE.test(k0) && LOT.test(v)) return '○';
-    const s = v.replace(PNU, '○'); return /[가-힣@]/.test(s) || (t && /(?<!\d)0\d{1,2}\s*-\s*\d{3,4}\s*-\s*\d{4}(?!\d)/.test(s)) ? (ADDR.test(k0) ? mask(s).replace(/(?<=[로길])\s*\d+(-\d+)?/g, ' ○') : mask(s)) : s; }
+    let s = v.replace(PNU, '○'); if (t === 'lot') s = s.replace(/\((산\s*)?\d{1,4}(\s*-\s*\d{1,4})?(\s*번지)?\)/g, '(○)');
+    return /[가-힣@]|%7C|\|/i.test(s) || (t && /(?<!\d)0\d{1,2}\s*-\s*\d{3,4}\s*-\s*\d{4}(?!\d)/.test(s)) ? (ADDR.test(k0) ? mask(s).replace(/(?<=[로길])\s*\d+(-\d+)?/g, ' ○') : mask(s)) : s; }
   if (typeof v === 'number') return FIELD.test(k0) || (v >= 1e18 && v < 1e19 * 10) ? '○' : v;
   if (Array.isArray(v)) return v.map(x => maskValue(x, FIELD.test(k0) || ADDR.test(k0) ? k0 : '', t));
   if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) o[k.replace(PNU, '○')] = maskValue(v[k], k, t); return o; }

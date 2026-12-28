@@ -20,6 +20,16 @@ const j = { key: '11-110', run: 3, rows: [{ q: '가상동 123-45 시세?', text:
 const mj = JSON.parse(PM.maskFileText('result.json', JSON.stringify(j, null, 1)));
 eq(mj.key, '11-110', '구조 값 그대로'); eq(mj.rows[0].args.code, '11-110', '도구 인자 코드 그대로');
 eq(mj.rows[0].text, '가상동 ○ 빌라는 1억 2,000만 원이에요', '답 글 가림 · 금액 그대로');
+// 3-2) 이름표 속 번지·단지 링크(12/29 ChatGPT #945 2차): 만든 값. 연도·면적·금액·호선은 그대로
+{ const L = require('./ai-live/run.js').resBrief, AL = require('../assets/asst-lot.js'), AT = require('../assets/assistant-tools.js');
+  eq(PM.mask('가상빌라(98) · 가상빌라(산 12-3) · 가상빌라(12-3번지)'), '가상빌라(○) · 가상빌라(○) · 가상빌라(○)', '이름 뒤 괄호 속 번지');
+  ['가상아파트(2004) 84㎡(25평)', '2호선(강남역)', '전세 3억(중간값)', '거래 12건(3개월)'].forEach(x => eq(PM.mask(x), x, '그대로: ' + x));
+  for (const jb of ['9876', '9876-4321', '산 12-3']) { const h = AT.danjiHref({ code: '99999', dong: '가상동', apt: '가상아파트', jibun: jb, band: '84㎡대' }, '84㎡대'), r = L([{ tool: 'budget', args: {}, r: { ok: true, value: { price: 30000, code: '99999', alts: [{ href: h, station: '가상역' }] } } }]), z = JSON.stringify(r) + PM.maskFileText('result.json', JSON.stringify({ rows: [{ res: r, links: [h] }] })); const d = decodeURIComponent(z.replace(/%(?![0-9A-F]{2})/gi, ''));
+    ok(!/9876|4321|12-3/.test(z + d) && /30000/.test(z) && /99999/.test(z), '단지 링크의 번지: ' + jb + ' ' + z); }
+  const E = { loadNR: async f => (f === 'villa' ? { b: [{ d: '가상동', j: '9876', n: '가상빌라', tr: [[20261214, 30000, 84, 0, 4]] }, { d: '가상동', j: '2004', n: '가상빌라', tr: [[20261214, 31000, 59, 0, 3]] }] } : null) }, run = AL.DEFS && AL.DEFS.lot_lookup;
+  global.__q = Promise.resolve(run.run({ code: '99999', dong: '가상동', name: '가상빌라' }, E)).then(async x => { const raw = JSON.stringify(x), r = L([{ tool: 'lot_lookup', args: { name: '가상빌라' }, r: x }]), got = []; ok(/9876/.test(raw), '실제 도구 결과에는 번지가 있음(시험이 헛돌지 않음)');
+    await require('./ai-live/sim.js').judgeTurn('k'.repeat(30), { name: 'x', facts: 'y' }, [], '가상 건물 시세?', { text: '가상빌라(9876)는 3억이에요', res: r }, '', async (u, o) => { got.push(String(o.body)); return { ok: true, json: async () => ({ output: [], usage: {} }) }; }, {}).catch(() => 0);
+    const all = [JSON.stringify(r), PM.maskFileText('result.json', JSON.stringify({ rows: [{ res: r, text: '가상빌라(9876)는 3억이에요' }] })), got.join()]; ok(all.every(z => z && !/9876|\(2004\)/.test(z)) && /3억/.test(all[0]) && /84/.test(all[0]), '건물 찾기 결과: 기록·공개 파일·채점 입력 모두 번지 없음: ' + all[0].slice(0, 300)); process.stdout.write('건물 찾기 확인 통과\n'); }).catch(e => { process.stdout.write('FAIL ' + e.message + '\n'); process.exitCode = 1; }); }
 // 3-1) 칸 이름으로 가림(12/29 ChatGPT #945): 숫자만 든 지번·PNU·호수·연락처 — 만든 값. 지역 코드·금액·면적·날짜·기록부 열쇠는 그대로
 { const P19 = '9999900000101230045', v = { sid: 'S14441-P03', i: 3, seed: '2026-12-29#14440', key: '11-110', matrix: { '11-110': 2 }, res: [{ tool: 'lot_lookup', args: { jibun: '123-45', code: '11680', pnu: P19, dong: '가상동', months: 6, price: 98000, area: 84.99 }, r: JSON.stringify({ ok: true, asOf: '2026-12-28', value: { jibun: '산 12-3', lot: 156, ho: 1203, PNU: P19, addr: '가상로 12-3', road_addr: ['예시길 45', '가상동 123-45'], tel: '02-123-4567', email: 'a@example.com', other: '77-8', rows: ['거래 수 12건', '10-15층'], price: '1억 2,000만', code: '11680', [P19]: { n: 1 } } }) }], text: '답' };
   const m = PM.maskValue(v), s = JSON.stringify(m), r = JSON.parse(m.res[0].r);
