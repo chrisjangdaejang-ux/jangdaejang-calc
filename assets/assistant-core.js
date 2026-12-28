@@ -388,18 +388,20 @@
   /** 평형의 자료 열쇠: '84'·'84㎡'·'84㎡(25평)대' → '84㎡대', '45㎡ 미만' → '40㎡ 이하'(가장 작은 칸의 두 이름). 기록·알림·링크·거래 비교가 모두 이 열쇠 */
   const djBandKey = b => { const s = String(b == null ? '' : b).trim(), m = /^(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2)?\s*(?:\(\s*\d+\s*평\s*\))?\s*대?$/.exec(s); return m ? m[1] + '㎡대' : bandKey(s); };
   /** 기기에 남은 7일 기록을 지금 열쇠로 옮겨 담음(평형·이름 글자만 다른 옛 칸은 한 칸으로 — 같은 거래는 한 번, 자리는 마지막으로 본 날) */
-  const djRow = (a, b) => { const full = r => r.filter(v => v !== '' && v != null).length, t = full(b) > full(a) || (full(b) === full(a) && String(b) > String(a)) ? b : a; return [a[0] > b[0] ? a[0] : b[0]].concat(t.slice(1)); };
+  /* 같은 거래를 적은 모든 옛 줄을 한 번에: 본 날 = 가장 늦은 날, 나머지 칸 = 그 칸이 적힌 줄 가운데 가장 늦게 본 줄의 값(적힌 날이 같은데 값이 다르면 비움 — 권리 사용·미사용을 근거 없이 단정하지 않음).
+     두 줄씩 차례로 합치면 앞에서 덮은 날짜가 다음 비교를 흐리므로(12/29 독립 QA #908) 원래 줄만 견줌 */
+  const djRow = L => { const has = v => v !== '' && v != null, n = Math.max(...L.map(r => r.length)), out = [L.map(r => String(r[0])).sort().pop()];
+    for (let i = 1; i < n; i++) { const V = L.filter(r => has(r[i])), d = V.map(r => String(r[0])).sort().pop(), U = [...new Set(V.filter(r => String(r[0]) === d).map(r => String(r[i])))]; out.push(U.length === 1 ? V.find(r => String(r[0]) === d && String(r[i]) === U[0])[i] : ''); }
+    return out; };
   function djHist(hist) {
-    const H = {}, same = r => r.slice(1, 5).join('|');
+    const G = {}, H = {}, same = r => r.slice(1, 5).join('|');
     Object.keys(hist || {}).forEach(k => { const x = hist[k]; if (!x || !Array.isArray(x.tr) || !Array.isArray(x.rt)) return;
-      const p = String(k).split('|'), id = p.length < 4 ? k : [p[0], p[1], aptQ(p[2]), djBandKey(p[3])].concat(p.slice(4)).join('|'), old = !(Array.isArray(x.j) && x.j.length) && !(p[1] && p[4]);   // 자리 기록이 없는 덜 적힌 칸
-      const y = { tr: x.tr.slice(), rt: x.rt.slice() }; if (Array.isArray(x.j)) y.j = x.j.slice();
-      const h = H[id]; if (!h) { H[id] = y; H[id]._old = old; return; }
-      if (old && !h._old) return; if (h._old && !old) { y._old = false; H[id] = y; return; }
-      /* 같은 거래가 두 칸에 있으면: 칸이 많은(자세한) 줄 + 더 늦게 본 날 — 칸 차례와 상관없이 같은 결과 */
-      ['tr', 'rt'].forEach(c => y[c].forEach(r => { if (!Array.isArray(r)) return; const i = h[c].findIndex(z => same(z) === same(r)); if (i < 0) { h[c].push(r); return; } h[c][i] = djRow(h[c][i], r); }));
-      if (y.j) { const m = new Map((h.j || []).map(r => [r[1], r[0]])); y.j.forEach(r => { if (!(m.get(r[1]) > r[0])) m.set(r[1], r[0]); }); h.j = Array.from(m, z => [z[1], z[0]]); } });
-    Object.keys(H).forEach(k => { delete H[k]._old; }); return H;
+      const p = String(k).split('|'), id = p.length < 4 ? k : [p[0], p[1], aptQ(p[2]), djBandKey(p[3])].concat(p.slice(4)).join('|');
+      (G[id] = G[id] || []).push({ x, old: !(Array.isArray(x.j) && x.j.length) && !(p[1] && p[4]) }); });   // old = 자리 기록이 없는 덜 적힌 칸
+    Object.keys(G).forEach(id => { const L = G[id].some(z => !z.old) ? G[id].filter(z => !z.old) : G[id], h = H[id] = {};
+      ['tr', 'rt'].forEach(c => { const m = new Map(); L.forEach(z => z.x[c].forEach(r => { if (Array.isArray(r)) (m.get(same(r)) || m.set(same(r), []).get(same(r))).push(r); })); h[c] = Array.from(m.values(), R => (R.length > 1 ? djRow(R) : R[0].slice())); if (L.length > 1) h[c].sort((a, b) => (String(a) < String(b) ? -1 : 1)); });
+      const J = [].concat(...L.map(z => (Array.isArray(z.x.j) ? z.x.j : []))); if (J.length) { const m = new Map(); J.forEach(r => { if (!(m.get(r[1]) >= r[0])) m.set(r[1], r[0]); }); h.j = Array.from(m, z => [z[1], z[0]]); if (L.length > 1) h.j.sort((a, b) => (a.join() < b.join() ? -1 : 1)); } });
+    return H;
   }
   const djId = d => [d.code, d.dong || '', aptQ(d.apt), djBandKey(d.band)].concat(lotOf(d.jibun) ? [lotOf(d.jibun)] : []).join('|');
   /** 평형대 글자에 평 같이: '114㎡대' → '114㎡(34평)대'(대표 12/28 '모든 면적 평 병기'). 이미 평이 있거나 모양이 다르면 그대로 */

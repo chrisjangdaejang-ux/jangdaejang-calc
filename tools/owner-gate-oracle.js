@@ -270,7 +270,9 @@ const twinOf = (d, l) => l.some(x => x !== d && aptQ(x.apt) === aptQ(d.apt) && x
 function histOf(hist, d) {
   const id = idOf(d), full = !!(d.dong && lotN(d.jibun)), L = Object.keys(hist || {}).filter(k => { const [code, dong, apt, band, lot] = k.split('|'); return hist[k] && Array.isArray(hist[k].tr) && Array.isArray(hist[k].rt) && idOf({ code, dong, apt, band, jibun: lot || '' }) === id; }).map(k => hist[k]).filter(h => full || (h.j && h.j.length) || !(h.tr.length + h.rt.length));
   if (!L.length) return undefined;
-  const u = c => { const m = {}; [].concat(...L.map(h => h[c])).forEach(r => { const k = r.slice(1, 5).join('|'); (m[k] = m[k] || []).push(r); }); Object.keys(m).forEach(k => { const n = r => r.filter(v => v !== '' && v != null).length, L2 = m[k].slice().sort((x, y) => n(y) - n(x) || (String(y) > String(x) ? 1 : -1)), day = m[k].map(r => r[0]).sort().pop(); m[k] = [day, ...L2[0].slice(1)]; }); return Object.values(m); }, j = [].concat(...L.map(h => h.j || []));
+  /* 같은 거래의 줄들: 칸마다 '늦게 본 줄부터 훑어 처음 적힌 값', 같은 날 두 값이면 모름('') */
+  const one = R => { const o = R.slice().sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0)), w = Math.max(...R.map(r => r.length)); return Array.from({ length: w }, (_, i) => { if (!i) return o[0][0]; const f = o.find(r => r[i] !== '' && r[i] != null); if (!f) return ''; return o.some(r => r[0] === f[0] && r[i] !== '' && r[i] != null && String(r[i]) !== String(f[i])) ? '' : f[i]; }); };
+  const u = c => { const m = {}; [].concat(...L.map(h => h[c])).forEach(r => { const k = r.slice(1, 5).join('|'); (m[k] = m[k] || []).push(r); }); return Object.values(m).map(R => (R.length > 1 ? one(R) : R[0])); }, j = [].concat(...L.map(h => h.j || []));
   return { tr: u('tr'), rt: u('rt'), ...(j.length ? { j } : {}) };
 }
 module.exports = { histOf, idOf, twinOf, checkAux, auxTexts, bandKey, hrefOf, expectHref, checkLinks, liRead, bandPy, groupLines, fmtWon, fmtPct, parseWon, listOf, gather, expectLine, parseLine, compareLine, dataIssues, inWeek, md8 };
