@@ -474,17 +474,37 @@
   /* 서류 올리기 단추(대표 12/28 14:49 실사용 — '등기부등본 분석하려고 해'에 '올리거나 붙여 주시면'만 답하고 올릴 곳을 안내하지 않아 '첨부 공간이 없다'고 느낌):
      등기부·계약서·서류를 분석·확인하려는 말이면 답 단추 맨 앞에 [등기부등본 올리기 (사진·PDF)](누르면 첨부 창 — assets/doc-attach.js JDJ_ATTACH.open)와 안내 한 줄.
      문구는 첨부 창 처리방침 문구(이 기기 안에서 읽고 서버로 보내지 않음)와 같은 뜻. v1·v2 공용 */
-  const DOC_RX = /(등기\s*부|등기\s*사항\s*(전부\s*)?증명서|등본|계약서|임대차\s*계약|서류)/, DOC_DO = /(분석|봐\s*(줘|주|줄)|확인|올리|올려|첨부|읽어|검토|해석|점검|살펴|보여|어떻게|하려고|할\s*거|하고\s*싶|맞는지|문제)/;
+  /* 12/28 ChatGPT HOLD #923: '등기부등본 발급 방법'·'주민등록등본 발급 어디서'·'임대차 계약 갱신청구권'·'등기부 분석은 하지 말고 시세만'에도 단추가 붙던 것 →
+     ① 서류 이름: 등기부(등본)·등기사항증명서·건축물대장·계약서(임대차·매매·전세·월세)·특약 — '주민등록/가족관계 등본'·'임대차 계약(서 없이)'은 서류 분석 대상 아님
+     ② 분석·검토·올리기 말이 있어야(‘어떻게·확인’만으로는 아님 — '어디서 확인해'는 발급 질문)
+     ③ 발급·떼는 법·작성 방법·양식·수수료·비용 같은 '방법' 질문, 서류를 빼 달라는 말(하지 말고·말고·빼고·필요 없어)은 단추 없음
+     ④ 첨부 모듈이 없거나 꺼진 화면(JDJ_ATTACH 없음·on() 거짓)은 단추를 내지 않음(닫힌 상태 유지) */
+  const DOC_RX = /(등기\s*부|등기\s*사항\s*(전부\s*)?증명서|(?<!(주민\s*등록|가족\s*관계|주민)\s*)등본|건축물\s*대장|계약\s*서|특약)/,
+    DOC_NOT = /(주민\s*등록|가족\s*관계|기본\s*증명|초본)/,
+    DOC_DO = /(분석|검토|해석|점검|살펴|읽어|풀어|봐\s*(줘|주|줄|달|봐|라)|봐줘|봐\s*줄래|봐\s*주실|확인\s*(해\s*(줘|주|줄|달|봐)|부탁|좀|받고|받을|하고\s*싶)|괜찮은지|괜찮(아|나|을까)|문제\s*(없|있|될)|위험(한지|해|할까|하지|요소|한\s*거)|안전(한지|해|할까)|이상\s*(없|있)|맞는지|맞아\?|올리|올려|올릴|첨부|보낼게|보내\s*(줄게|드릴게)|드릴게|보여\s*(줄게|드릴게)|찍어|찍은|떼\s*왔|뗐|받아\s*왔|발급\s*받았)/,
+    DOC_HOW = /((발급|떼|뗄|열람|출력|인쇄)\s*(하는|받는|받으|하려|받을|할\s*수|방법|어떻게|어디|비용|수수료|절차|가능|해야|돼|되)|어디서\s*(발급|떼|뗄|확인|열람|받|볼)|(작성|쓰는|쓸\s*때|써야|쓰는\s*법|써\s*줘)|양식|서식|샘플|예시|수수료|비용\s*(얼마|이|은)|인터넷\s*등기소|정부\s*24|무인\s*발급)/,
+    DOC_NO = /(등기\s*부|등기\s*사항|등본|건축물\s*대장|계약\s*서|특약|서류|분석)[^,.?!\n]{0,12}?(하지\s*(말|마)|말고|빼고|없이|필요\s*(없|업)|안\s*해도|안\s*봐도|생략|제외|됐고|건너)/g;
+  function docIntent(t) {
+    let q = String(t || '');
+    q = q.replace(DOC_NO, ' ');   // 서류를 빼 달라는 부분은 지우고 남은 말로 다시 봄('등기부 말고 계약서 봐 줘'는 계약서)
+    if (!DOC_RX.test(q)) return '';
+    const noun = q.replace(/(주민\s*등록|가족\s*관계)\s*등본/g, ' ');
+    if (!DOC_RX.test(noun) || (DOC_NOT.test(q) && !/(등기|계약\s*서|건축물|특약)/.test(noun))) return '';
+    if (!DOC_DO.test(noun)) return '';
+    if (DOC_HOW.test(noun) && !/(분석|검토|해석|점검|올리|올려|올릴|첨부|봐\s*(줘|주)|봐줘|괜찮|위험|문제\s*(없|있))/.test(noun.replace(DOC_HOW, ' '))) return '';
+    return /(계약\s*서|특약)/.test(noun) && !/(등기|등본)/.test(noun) ? '계약서' : /등기|등본/.test(noun) ? '등기부등본' : /건축물\s*대장/.test(noun) ? '서류' : '서류';
+  }
   function docAsk(msg, t) {
-    const q = String(t || ''); if (!msg || !msg.hy || !DOC_RX.test(q) || !DOC_DO.test(q)) return false;
-    const A = root.JDJ_ATTACH; if (A && typeof A.on === 'function' && !A.on()) return false;   // 첨부가 꺼진 화면에서는 단추를 내지 않음
-    const kind = /(계약서|임대차\s*계약)/.test(q) && !/(등기|등본)/.test(q) ? '계약서' : /등기|등본/.test(q) ? '등기부등본' : '서류', lab = `${kind} 올리기 (사진·PDF)`;
+    if (!msg || !msg.hy) return false;
+    const A = root.JDJ_ATTACH; if (!A || typeof A.on !== 'function' || typeof A.open !== 'function' || !A.on()) return false;   // 첨부 모듈이 없거나 꺼진 화면에서는 단추를 내지 않음
+    const kind = docIntent(t); if (!kind) return false;
+    const lab = `${kind} 올리기 (사진·PDF)`;
     const Q = Array.isArray(msg.hy.quick) ? msg.hy.quick.filter(x => x && x[0] !== '^attach') : [];
     msg.hy.quick = [['^attach', lab]].concat(Q).slice(0, 7);
     const line = `아래 [${lab}] 단추나 입력칸 왼쪽 📎 단추로 올려 주세요. 사진·파일은 이 기기 안에서만 읽고, 집예보 서버를 포함해 어디에도 보내거나 저장하지 않아요.`;
     if (String(msg.hy.t || '').indexOf('📎') < 0) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n' + line;
     return true; }
-  const API = { docAsk, DOC_RX, v1extras, condOf, saidArgs, COND_T, topicOf, shortcuts, dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
+  const API = { docAsk, docIntent, DOC_RX, v1extras, condOf, saidArgs, COND_T, topicOf, shortcuts, dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_AVIEW = API;
 })(typeof window !== 'undefined' ? window : globalThis);
