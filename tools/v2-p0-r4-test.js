@@ -82,6 +82,12 @@ async function go(q, info, rounds, res, final) { const seen = [], bodies = []; l
     t(o && /높은 편/.test(o.value.price_ref.head), '다른 도구 결과에 price_ref(결론 첫 문장)', x.outs);
     const y = await go('순천시 빌라 시세 알려줘', {}, [[['area_trades', { region: '순천시', kind: 'villa' }]]], () => ({ ok: true, value: { head: 'h' } }));
     t(!y.seen.some(s0 => s0[0] === 'price_check'), '가격 판단이 아닌 시세 질문에는 부르지 않음', y.seen); }
+  /* 매물 가격 판단: 건물을 특정 못 하면(why:args·notfound·need) 같은 지역·같은 종류 실거래 가운데값과 견줌(4회차 s083·s001·s120) */
+  { const res = c => c.tool === 'price_check' ? { ok: false, why: 'args' } : c.tool === 'area_trades' ? { ok: true, value: { head: '영통구 · 단독·다가구', rows: ['최근 3개월 2026.09.25~12.24 · 12건'] }, asOf: '최근 3개월 2026.09.25~2026.12.24 계약', tradeTables: [{ cap: '기간별', head: ['기간(계약일)', '거래 수', '거래가 중간값', '대지면적 3.3㎡당 중간값'], rows: [['최근 3개월\n2026.09.25~12.24', '12건']], months: [3, 1, 6, 12] }, { cap: '최근 계약', rows: [], sum: { n: 12, mn: 12, med: 50000, umed: 0 } }] } : { ok: true, value: {} };
+    const x = await go('수원시 영통구 단독주택 사 억에 나왔는데 싼 거야?', {}, [[['price_check', { kind: 'house', region: '수원시 영통구', price: 40000 }]]], res, '이 매물 4억 원은 가운데값 5억 원(12건)보다 20% 낮아요.');
+    const o = x.outs.find(z => z.value && z.value.fallback === 'area');
+    t(o && o.value.cmp.med === 50000 && o.value.cmp.diff_pct === -20 && /최근 3개월 2026\.09\.25~2026\.12\.24 계약/.test(o.value.head) && /12건/.test(o.value.head) && /낮은 편/.test(o.value.head), '단독 4억: 같은 지역 단독 가운데값 5억과 비교(-20%·기간·건수)', x.outs);
+    t(x.seen.some(s0 => s0[0] === 'area_trades' && s0[1].kind === 'house' && s0[1].deal === 'sale'), 'area_trades kind house 매매로 조회', x.seen); }
   /* 9회차 DQ1·DQ4: 열린 질문 후보 답에 고른 기준 한 문장·목적별 두 줄(표 값 그대로)이 없으면 붙임 · 이미 있으면 그대로 */
   { const IT = [['가빌라', 40.1, 9000, 0, 5], ['나빌라', 59.8, 9800, 0, 2], ['다빌라', 33.2, 7500, 0, 9]].map(([name, area, price, rent, n12]) => ({ gu: '부평구', dong: '부평동', name, kind: '빌라', area, price, dep: price, n12 }));
     const R0 = () => ({ ok: true, value: { head: '인천 부평구 빌라 전세 1억 원 이하 — 실제 계약된 곳 3곳', rows: ['1. 가빌라'], items: IT, total: 3 } });
@@ -89,12 +95,6 @@ async function go(q, info, rounds, res, final) { const seen = [], bodies = []; l
     t(x.hy && /인천 부평구 빌라 전세 1억 원 이하 조건을 기준으로 골랐어요\./.test(x.hy.t) && /\*\*목적별로 보면\*\*/.test(x.hy.t) && /실거주라면 넓은 곳\(표 2번째 나빌라 전용 59\.8㎡/.test(x.hy.t) && /예산을 아끼려면 가장 낮은 곳\(표 3번째 다빌라/.test(x.hy.t), '열린 질문: 고른 기준 한 문장 + 목적별 두 줄(표 값)', x.hy && x.hy.t);
     const y = await go('그럼 일억 정도면 어디를 볼 수 있어?', {}, [[['budget_search', { deal: 'jeonse', region: '인천 부평구', kind: 'villa', max: 10000 }]]], R0, '전세 1억 원 이하 기준으로 골랐어요. 실거주라면 가빌라가 맞아요. 투자라면 다빌라가 맞아요.');
     t(y.hy && !/조건을 기준으로 골랐어요/.test(y.hy.t) && !/목적별로 보면/.test(y.hy.t), '이미 기준·목적별이 있으면 붙이지 않음', y.hy && y.hy.t); }
-  /* 매물 가격 판단: 건물을 특정 못 하면(why:args·notfound·need) 같은 지역·같은 종류 실거래 가운데값과 견줌(4회차 s083·s001·s120) */
-  { const res = c => c.tool === 'price_check' ? { ok: false, why: 'args' } : c.tool === 'area_trades' ? { ok: true, value: { head: '영통구 · 단독·다가구', rows: ['최근 3개월 2026.09.25~12.24 · 12건'] }, asOf: '최근 3개월 2026.09.25~2026.12.24 계약', tradeTables: [{ cap: '기간별', head: ['기간(계약일)', '거래 수', '거래가 중간값', '대지면적 3.3㎡당 중간값'], rows: [['최근 3개월\n2026.09.25~12.24', '12건']], months: [3, 1, 6, 12] }, { cap: '최근 계약', rows: [], sum: { n: 12, mn: 12, med: 50000, umed: 0 } }] } : { ok: true, value: {} };
-    const x = await go('수원시 영통구 단독주택 사 억에 나왔는데 싼 거야?', {}, [[['price_check', { kind: 'house', region: '수원시 영통구', price: 40000 }]]], res, '이 매물 4억 원은 가운데값 5억 원(12건)보다 20% 낮아요.');
-    const o = x.outs.find(z => z.value && z.value.fallback === 'area');
-    t(o && o.value.cmp.med === 50000 && o.value.cmp.diff_pct === -20 && /최근 3개월 2026\.09\.25~2026\.12\.24 계약/.test(o.value.head) && /12건/.test(o.value.head) && /낮은 편/.test(o.value.head), '단독 4억: 같은 지역 단독 가운데값 5억과 비교(-20%·기간·건수)', x.outs);
-    t(x.seen.some(s0 => s0[0] === 'area_trades' && s0[1].kind === 'house' && s0[1].deal === 'sale'), 'area_trades kind house 매매로 조회', x.seen); }
   /* 투자 질문 지역 대표값 · 거래량 질문 최근 3개월 건수 — 같은 지역·종류 area_trades 맨 위 기간 줄 */
   { const AT0 = { ok: true, value: { head: 'h', rows: ['r'] }, asOf: '최근 3개월 2026.09.20~2026.12.19 계약', tradeTables: [{ cap: '수성구 · 빌라 기간별 거래 수·중간값', head: ['기간(계약일)', '거래 수', '거래가 중간값'], rows: [['최근 3개월\n2026.09.20~12.19', '34건', '1억 7,250만 원\n34건 기준']], months: [3] }] };
     let x = await go('2억으로 포항시 남구 빌라 투자하면 괜찮을까?', {}, [[['nonres_rank', { kind: 'villa', region: '포항시 남구', price_max: 20000 }]]], c => c.tool === 'area_trades' ? AT0 : { ok: true, value: { head: '후보', rows: ['1. 가빌라 — 1억 9,000만 원'], total: 30 } });

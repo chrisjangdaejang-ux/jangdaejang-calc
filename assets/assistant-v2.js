@@ -855,6 +855,9 @@
         const tr = String(talkRegion || ''), pick = src0.map(sx => { const rws = (sx.rows || []).filter(l => /총수익률\s*연\s*\d/.test(String(l))); return { sx, row: rws.find(l => tr && tr.indexOf(String(l).split(' — ')[0].trim()) >= 0) || (rws.length === 1 ? rws[0] : null) }; }).find(z => z.row);
         if (pick) { const gu = String(pick.row).split(' — ')[0].trim(), y0 = (/총수익률\s*(연\s*\d+(?:\.\d+)?%)/.exec(String(pick.row)) || [])[1], sp = (/\((\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약)\)/.exec(String(pick.sx.head || '')) || [])[1] || '', wl = (/월세\s*(보증금[^()·]*·\s*월\s*[\d,]+만\s*원)/.exec(String(pick.row)) || [])[1];
           if (y0) body = `${body}\n\n예시로 집예보 자료에서 ${gu} 단독·다가구 건물 총수익률 가운데값은 ${y0}${sp ? `(${sp})` : ''}${wl ? `, 월세 가운데값은 ${wl}` : ''}이에요. 이 식에 실제 월세와 매입가를 넣으면 그 건물의 수익률이 나와요.`; } }
+      /* 소득을 모르는 대출 한도면 끝에 한 번 묻기(대표 12/27 — 소득을 가정하지 않고 묻기, v1 과 같은 문장) */
+      { const LQ = (r.results || used).map(x => x && x.r && x.r.ok && x.r.value && x.r.value.next_ask && x.tool === 'loan_limit' ? x.r.value.next_ask : '').find(Boolean);
+        if (LQ && !/(소득|연봉)[^.\n]{0,40}(알려|말씀)/.test(body)) body = `${body}\n\n${LQ}`; }
       /* 열린 질문(어디·추천·투자 괜찮을까) 답 구성 보장(9회차 대화 품질 DQ1 기준 10턴·DQ4 목적별 9턴 — '그럼 일억 정도면 어디를 볼 수 있어?'에 고른 기준·목적별 정리가 빠짐):
          후보 목록 결과가 있으면 ① 고른 기준 한 문장(도구 head 의 조건 그대로) ② 목적별 두 줄(화면이 표 전체로 센 extremes 값 그대로 — 새 숫자 없음)이 없을 때만 붙임 */
       { const lr = (r.results || used).filter(x => x && x.r && x.r.ok && x.r.value && /^(budget_search|nonres_rank|region_rank)$/.test(x.tool) && ((Array.isArray(x.r.value.items) && x.r.value.items.length >= 2) || (Array.isArray(x.r.value.rows) && x.r.value.rows.length >= 2))).pop();
@@ -870,9 +873,6 @@
             else { L2.push(`실거주라면 ${wide ? `넓은 곳(${wide})이나 ` : ''}통근·학교 거리를 먼저 보세요.`); L2.push(`예산을 아끼려면 ${cheap ? `가장 낮은 곳(${cheap})부터` : '금액이 낮은 후보부터'} 보고${many ? `, 계약이 많은 곳(${many})은 시세 확인이 쉬워요` : ''}.`); }
             paras.push('**목적별로 보면**\n' + L2.map(x => '- ' + x).join('\n')); }
           body = paras.join('\n\n'); } }
-      /* 소득을 모르는 대출 한도면 끝에 한 번 묻기(대표 12/27 — 소득을 가정하지 않고 묻기, v1 과 같은 문장) */
-      { const LQ = (r.results || used).map(x => x && x.r && x.r.ok && x.r.value && x.r.value.next_ask && x.tool === 'loan_limit' ? x.r.value.next_ask : '').find(Boolean);
-        if (LQ && !/(소득|연봉)[^.\n]{0,40}(알려|말씀)/.test(body)) body = `${body}\n\n${LQ}`; }
       /* 깡통전세 위험 신호(메인 12/26 · #612 독립 검증 18:36Z — 위험 낱말이 있는지로 판단하면 '깡통전세가 아니므로 안심하셔도 됩니다'도 통과): 도구 risk 가 있으면
          ① 위험을 부정·안심시키는 문장과 '돈이 남는다·자기자금이 안 든다' 같은 투자 매력 문장은 빼고 ② 도구 경고 문장을 늘 맨 앞에(같은 문장이 이미 있으면 한 번만) */
       { const rk = (r.results || used).map(x => x && x.r && x.r.ok !== undefined && x.r.value && x.r.value.risk).filter(Boolean)[0];
