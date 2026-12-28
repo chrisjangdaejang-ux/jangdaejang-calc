@@ -304,6 +304,45 @@
     return { text: out, dropped };
   }
 
+  /* ---------- 종류·항목 대조(12/29 실제 AI 시험) ----------
+     numGuard 는 숫자가 자료 어딘가에 있으면 통과라, '소규모상가 공실률 12.1%'(12.1%는 집합상가 값)처럼 종류를 바꿔 붙이거나 출처 말 없이 지어낸 값은 못 잡음.
+     종류·항목 이름은 낱말 목록이 아니라 이번 도구 결과의 칸(상권 rone·compare 의 type·metric, 조례 표의 용도지역·건폐율/용적률)에서만 가져옴 */
+  const PCT = /(\d+(?:\.\d+)?)\s*%(?!\s*p)/g, WON33 = /((?:\d+\s*만\s*)?(?:\d{1,3}(?:,\d{3})+|\d+)?)\s*원/g;
+  const manWon = x => { const m = /^(?:(\d+)\s*만\s*)?((?:\d{1,3}(?:,\d{3})+|\d+)?)$/.exec(String(x).trim()); return m && (m[1] || m[2]) ? (+(m[1] || 0)) * 1e4 + +String(m[2] || 0).replace(/,/g, '') : null; };
+  const valsOf = s => { const o = [], t = String(s == null ? '' : s); let m; PCT.lastIndex = 0; while ((m = PCT.exec(t.replace(/(\d),(?=\d{3})/g, '$1')))) o.push(+m[1] + '%'); WON33.lastIndex = 0; while ((m = WON33.exec(t))) { const v = manWon(m[1]); if (v) o.push(v + '원'); } return o; };
+  function statFacts(results) {
+    const F = [], add = (type, metric, v) => { type = String(type || '').trim(); metric = String(metric || '').trim(); if (type && metric) valsOf(v).forEach(x => F.push({ type, metric, v: x })); };
+    (results || []).forEach(x => { const v = x && x.r && x.r.ok && x.r.value; if (!v) return;
+      if (x.tool === 'comm_market') { (v.rone || []).forEach(g => (g.items || []).forEach(i => add(i.type, i.metric, i.value))); (v.compare || []).forEach(c => { add(c.type, c.metric, c.local); add(c.type, c.metric, c.sido); }); }
+      if (x.tool === 'rule_info' && (v.zord || x.r.zord)) (v.rows || []).forEach(w => { if (!Array.isArray(w)) return; const nat = /국가\s*상한\s*(\d[\d,]*%)\s*·\s*(\d[\d,]*%)/.exec(String(w[1])); ['건폐율', '용적률'].forEach((k, i) => { const m = new RegExp(k + '\\s*(\\d[\\d,]*%)').exec(String(w[1])); if (m) add(w[0], k, m[1]); if (nat) add(w[0], k, nat[i + 1]); }); }); });
+    return F;
+  }
+  /** 답에서 이번 도구 결과의 종류·항목과 어긋난 값 → [{ s 문장, say 이유 }]. allow: 도구 결과·사용자 말·앞 대화(여기 있는 숫자는 지어낸 것으로 보지 않음) */
+  function statMis(text, results, allow) {
+    const F = statFacts(results), out = []; if (!F.length) return out;
+    const uq = k => [...new Set(F.map(f => f[k]))].sort((a, b) => b.length - a.length), T = uq('type'), M = uq('metric'), A = allowSet(allow || []);
+    const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), has = (t, m, v) => F.some(f => f.type === t && (!m || f.metric === m) && f.v === v), known = (t, m) => F.some(f => f.type === t && f.metric === m);
+    const label = v => /원$/.test(v) ? wonTxt(+v.slice(0, -1)) : v, wonTxt = n => { const e = Math.floor(n / 1e4), r = n % 1e4; return `${e ? e + '만 ' : ''}${r || !e ? r.toLocaleString('ko-KR') : ''}`.trim() + '원'; };
+    const judge = (t, m, v, s) => { if (!known(t, m) || has(t, m, v)) return;
+      const own = [...new Set(F.filter(f => f.type === t && f.metric === m).map(f => label(f.v)))].slice(0, 4).join('·'), other = F.find(f => f.metric === m && f.v === v);
+      if (other) out.push({ s, say: `${t} ${m}은 ${own}인데 ${label(v)}(${other.type} 값)로 썼어요` });
+      else if (!A.has(nrm(v.replace(/[%원]/g, ''))) && !(/원$/.test(v) && A.has(nrm(+v.slice(0, -1) % 1e4))) && !/(가정|예를\s*들|예시|만약|라면|이면|잡으면|시나리오)/.test(s)) out.push({ s, say: `${t} ${m} ${label(v)}은 도구 결과에 없는 값이에요(자료는 ${own})` }); };
+    let head = null;
+    String(text || '').split('\n').forEach(line => {
+      if (/^\s*\|/.test(line)) { const c = line.split('|').slice(1, -1).map(x => x.replace(/\*/g, '').trim()); if (c.every(x => /^:?-*:?$/.test(x))) return;
+        const one = (x, L) => { const h = L.filter(w => x.indexOf(w) >= 0).filter((w, i, a) => !a.some(z => z !== w && z.indexOf(w) >= 0)); return h.length === 1 ? h[0] : ''; };
+        if (!head) { head = c; return; }
+        c.forEach((x, i) => { if (!i) return; const t = one(c[0], T) || one(head[i] || '', T), m = one(head[i] || '', M) || one(c[0], M); if (!t || !m) return; const pv = valsOf(x); if (pv.length === 1 && /^[\s약월]*(3\.3㎡당\s*)?[\d만,.\s]+(%|원)(\s*(이하|이내))?$/.test(x)) judge(t, m, pv[0], line); });
+        return; }
+      head = null;
+      line.replace(/(^|[^\d])([.!?。])\s+/g, '$1$2\u0001').split('\u0001').forEach(s => { const p = s.replace(/\*/g, '');
+        /* '종류 (항목)은 값'으로 바로 붙은 것만 판정 — 떨어져 있으면 무엇의 값인지 확실하지 않아 그대로 둠 */
+        const re = new RegExp(`(${T.map(esc).join('|')})(?:의|은|는|이|가)?\\s*(?:(${M.map(esc).join('|')})(?:은|는|이|가|도)?)?\\s*(?:월|약|평균|3\\.3㎡당|\\s)*((?:\\d[\\d,.]*\\s*%(?!\\s*p))|(?:\\d+\\s*만\\s*)?(?:\\d{1,3}(?:,\\d{3})+|\\d+)?\\s*원)`, 'g'); let k;
+        while ((k = re.exec(p))) { const v = valsOf(k[3])[0]; if (!v) continue; let m = k[2]; if (!m) { const b = M.map(w => [w, p.lastIndexOf(w, k.index)]).filter(z => z[1] >= 0).sort((a, z) => z[1] - a[1])[0]; if (!b) continue; m = b[0]; }
+          judge(k[1], m, v, s); } });
+    });
+    return out;
+  }
   /* ---------- 숫자 참조 구조(대표 12/25 검토 — 다른 AI 조언 ①) ----------
      AI 가 숫자를 손으로 옮기거나 다시 계산하지 않고 {{r2.items.0.price|won}} 처럼 도구 결과의 칸을 가리키면, 여기서 실제 값으로 바꿈.
      r 번호 = 이번 턴 도구 결과 순서(1부터). 경로는 결과 안(value 먼저 → 결과 전체). 표기: won(만 원 → 억·만 원) · pct(%) · n(쉼표) · 없으면 칸 이름으로(금액 칸은 won).
@@ -763,6 +802,11 @@
           /* 답 글 검사(부르는 쪽이 준 verify — 내 비서 v2: 지역·기간·종류가 다른 자료의 건수를 더한 문장): 걸리면 이유를 알려 한 번 다시 쓰게. 다시 써도 남으면 부르는 쪽이 그 문장을 뺌 */
           if (req && typeof req.verify === 'function' && !fixed && round <= ROUNDS) { let vw = ''; try { vw = req.verify(String(r.text || ''), results, meta) || ''; } catch (e) { vw = ''; }
             if (vw) { fixed = 1; if (sv) sv.reset(); lat.verify = 1; fix = { prev: String(r.text || '').slice(0, 3000) + `\n[자료 검사: ${String(vw).slice(0, 600)}]`, bad: [] }; continue; } }
+          /* 종류·항목 대조(statMis): 어긋나면 맞는 값을 알려 한 번 다시 쓰게, 그래도 남으면 그 문장(표는 그 줄)만 뺌 */
+          if (V2) { const past = [String((req && req.ctx) || '')].concat(((req && req.turns) || []).map(x => String((x && x.t) || ''))), SM = statMis(r.text, results, srcs.concat(userTexts, past));
+            if (SM.length) lat.statBad = SM.slice(0, 3).map(x => x.say);
+            if (SM.length && !fixed && round <= ROUNDS) { fixed = 1; if (sv) sv.reset(); fix = { prev: String(r.text || '').slice(0, 3000) + `\n[자료 대조: ${SM.slice(0, 4).map(x => x.say).join(' · ')} — 종류와 항목을 도구 결과 그대로 맞춰 쓰세요]`, bad: [] }; continue; }
+            if (SM.length) r.text = String(r.text || '').split('\n').map(l => { if (SM.some(x => x.s === l)) return null; return l.replace(/(^|[^\d])([.!?。])\s+/g, '$1$2\u0001').split('\u0001').filter(z => !SM.some(x => x.s === z)).join(' '); }).filter(l => l !== null).join('\n'); }
           const G = numGuard(r.text, srcs.concat(userTexts), userTexts);
           const raw = String(r.text || ''), lead0 = raw.replace(/^[\s*#>-]+/, '').slice(0, 24);
           /* 첫 문장(답의 핵심)이 빠지면 남은 글이 '다만 …'으로 시작해 질문에 답하지 못함 → 한 번 다시 쓰게(실제 AI 대량 시험 12/10 — M0157·M1081·M1681·M2029·M2917) */
@@ -915,7 +959,7 @@
     if (s.length > cap) s = JSON.stringify(Object.assign({}, head, { trimmed: 1 }));
     return s;
   }
-  const API = { eqWrong, pruneItems, numRefs, OURS, fitItems, slimJSON, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView, leadFirst, sortFix, cyTotalBad, cyTotalFix, sortCellNum, fundSlots, dropEmptyTables };
+  const API = { statMis, statFacts, eqWrong, pruneItems, numRefs, OURS, fitItems, slimJSON, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView, leadFirst, sortFix, cyTotalBad, cyTotalFix, sortCellNum, fundSlots, dropEmptyTables };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_LLM = API;
 })(typeof window !== 'undefined' ? window : globalThis);
