@@ -191,6 +191,30 @@ function preLines(text) {
     .map(l => /가\s*공\s*한\s*문\s*서|법\s*적\s*인?\s*효\s*력\s*을?\s*갖\s*지|권\s*리\s*분\s*석/.test(l) && !/\d{4}\s*년/.test(l) || /^\s*열\s*람\s*용\s*$/.test(l) ? ''
       /* 사진·스캔 글자 인식이 표 세로줄을 | ㅣ ｜ ¦ _ ! 로 읽어요(12/28 형태별 시험 R2) — 낱자 'ㅣ'·'|' 는 등기부 글자에 없어서 어디서든 지우고, _ ! 는 따로 떨어진 것만 */
       : l.replace(/[|ㅣ｜¦]/g, ' ').replace(/(^|\s)[_!]+(?=\s|$)/g, '$1'));
+  /* 앱 재구성 화면 모양('3 가압류 [말소]' / '접수 2024년2월1일 제3333호ㆍ원인 …'): 목적 줄과 접수 줄을 한 줄로 합쳐요(12/28 형태별 시험 R5).
+     '[말소]' 표시는 그 줄 내용 끝에 남겨 지워진 권리로 봐요 */
+  for (let i = 0; i < L.length; i++) {
+    const m = /^\s*(\d{1,3}(?:-\d{1,3})?)\s+((?:\d+(?:-\d+)?번)?[가-힣]{2,24})\s*(\[\s*말\s*소\s*\])?\s*$/.exec(L[i]);
+    if (!m) continue;
+    let j = i + 1; while (j < L.length && !L[j].trim()) j++;
+    const n = j < L.length ? /^\s*접\s*수\s*:?\s*(\d{4}\s*년.*)$/.exec(L[j]) : null;
+    if (!n) continue;
+    L[i] = `${m[1]} ${m[2]} ${n[1].replace(/ㆍ\s*원\s*인/, ' ')}${m[3] ? ' ·[말소표시]' : ''}`; L[j] = '';
+  }
+  /* 줄 맨 앞 순위번호를 못 읽은 줄('!! 소유권보존 2015년…' · '일 소유권이전 …'): 앞뒤 번호가 딱 하나 비면(1 다음 3) 그 번호로 채워요.
+     더 비거나 'N번…'(부기) 줄이면 채우지 않고 못 읽은 줄로 둬요 */
+  const MIS = /^\s*(?:(?:[^\s\d]{1,3}|\d{1,3}[^\d\s-]\S{0,2})\s+)?((?:소유권보존|소유권이전|소유권일부이전|공유자전원지분|근저당권설정|전세권설정|가압류|압류|가처분|임의경매|강제경매|주택임차권|임차권설정|지상권설정)[가-힣]*)[.,·]?(\s+\d{4}\s*년.*)$/;
+  let prevNo = 0;
+  for (let i = 0; i < L.length; i++) {
+    if (/【|\(\s*소\s*유\s*권\s*(?:에|이)/.test(L[i])) { prevNo = 0; continue; }
+    const r0 = /^\s*(\d{1,3})(?:-\d{1,3})?\s+\S/.exec(L[i]);
+    if (r0 && /\d{4}\s*년/.test(L[i])) { prevNo = +r0[1]; continue; }
+    const q = MIS.exec(L[i]); if (!q) continue;
+    let nx = 0, end = false;
+    for (let j = i + 1; j < L.length && j <= i + 14; j++) { if (/【|\(\s*소\s*유\s*권\s*(?:에|이)|주\s*요\s*등\s*기\s*사\s*항|이\s*하\s*여\s*백/.test(L[j])) { end = true; break; } const r1 = /^\s*(\d{1,3})(?:-\d{1,3})?\s+\S.*\d{4}\s*년/.exec(L[j]); if (r1) { nx = +r1[1]; break; } }
+    /* 다음 번호가 딱 하나 건너뛰었거나(1 다음 3), 구 끝의 마지막 줄이면(앞 줄 번호 다음) 그 번호 */
+    if ((nx && nx === prevNo + 2) || (!nx && end && prevNo > 0)) { L[i] = `${prevNo + 1} ${q[1]}${q[2]}`; prevNo++; }
+  }
   const RL = /^(\s*\d{1,3}(?:-\d{1,3})?\s+)([가-힣0-9()]+?)(\s+\d{4}\s*년.*)$/;
   for (let i = 0; i + 1 < L.length; i++) {
     const m = RL.exec(L[i]);
@@ -281,7 +305,8 @@ function parseText(text, o) {
   let gapNoTitle = false;
   if (gi < 0) { const m = /(?:^|\s)\d{1,3}\s+소\s*유\s*권\s*(?:보\s*존|이\s*전)/.exec(ei > 0 ? s.slice(0, ei) : s); if (m) { gi = Math.max(0, m.index - 1); gapNoTitle = true; } }   // 갑구 제목을 통째로 못 읽어도 첫 소유권 줄부터
   const sec = (a, b) => a < 0 ? '' : s.slice(a, b > a ? b : undefined);
-  const unread = [];
+  let gapDone = null;
+  const unread = [], RL0 = /^\d{1,3}(?:-\d{1,3})?\s/;
   const rows = (part, name) => {
     const out = [], ms = [];
     let m; ROW.lastIndex = 0;
@@ -294,6 +319,11 @@ function parseText(text, o) {
     const atLine = i => i === 0 || part[i - 1] === '\u2028';
     const nLine = ms.filter(x => atLine(x.i)).length;
     if (nLine >= 1 && part.split('\u2028').length >= 3) { for (let k = ms.length - 1; k >= 0; k--) if (!atLine(ms[k].i)) ms.splice(k, 1); }
+    /* 줄 맨 앞 순위번호를 글자로 잘못 읽은 줄('2 소유권이전' → '일 소유권이전 2013년…'): 목적+날짜 모양인데 번호가 없으면 못 읽은 줄 */
+    if (part.indexOf('\u2028') >= 0) part.split('\u2028').forEach(l => {
+      const q = /^(?:([^\s\d]{1,3}|\d{1,3}[^\d\s-][^\s]{0,2})\s+)?((?:\d+(?:-\d+)?번)?(?:소유권보존|소유권이전|소유권일부이전|공유자전원지분|근저당권설정|근저당권변경|근저당권이전|전세권설정|가압류|압류|가처분|임의경매|강제경매|주택임차권|임차권설정|지상권설정|가등기)[가-힣]*)\s+\d{4}\s*년/.exec(l);
+      if (q && !RL0.test(l)) unread.push({ sec: name, no: '?', purpose: q[2] + '(줄 번호 못 읽음)' });
+    });
     /* 사진 글자 인식이 부기 번호의 '-'를 빠뜨림('4-1' → '41'): 번호가 건너뛰고 목적이 'N번…'으로 앞 줄을 가리키면 부기로 되돌림 */
     let topNo = 0;
     ms.forEach(x => {
@@ -332,7 +362,7 @@ function parseText(text, o) {
       const cut2 = []; let em; const EMB = /(\d+(?:-\d+)?)번\s*[가-힣]{0,20}?등기\s*말소(?!\s*회복)/g;
       while ((em = EMB.exec(body))) cut2.push(em[1]);
       const pur = x.purpose.replace(/^(\d+(?:-\d+)?번)([가-힣]{2,4})(지분)/, (q0, a, b, d) => a + jgMaskName(b) + d);   // '2번홍길동지분전부이전' → 이름 가림
-      out.push({ no: x.no, purpose: pur, at: x.okDate ? x.at : '', cause: cause && !/소유권보존/.test(x.purpose) ? cause[1].replace(/\s+/g, ' ') : '', amount: amount, amtBad: amtBad, holder: h ? h[2].trim().replace(/[*“”"]+/g, '**') : '', role: h ? h[1] : '', owners: owners, cut: cut2,
+      out.push({ no: x.no, purpose: pur, at: x.okDate ? x.at : '', cause: cause && !/소유권보존/.test(x.purpose) ? cause[1].replace(/\s+/g, ' ') : '', amount: amount, amtBad: amtBad, holder: h ? h[2].trim().replace(/[*“”"]+/g, '**') : '', role: h ? h[1] : '', owners: owners, cut: cut2, mark: /\[말소표시\]/.test(raw),
         trust: !/귀속/.test(body) && (/신탁원부/.test(body) || /수탁자/.test(body) || (cause && cause[1] === '신탁' && !/소유권보존/.test(x.purpose))), cancelled: false });   // 보존 등기는 신탁 원인이 없어요(사진에서 못 읽은 다음 줄 '신탁' 글자가 붙어도 신탁으로 보지 않음)
     });
     /* 순위번호 차례로 놓기(최신 줄이 위인 역순 캡처) · 화면을 스크롤해 겹쳐 찍은 같은 줄은 한 번만 세기(12/28 형태별 시험 R5).
@@ -340,6 +370,11 @@ function parseText(text, o) {
     const key = y => { const p = y.no.split('-'); return +p[0] * 1000 + (+p[1] || 0); };
     out.forEach((y, k) => { y.ord = k; });
     out.sort((p1, p2) => key(p1) - key(p2) || p1.ord - p2.ord);
+    /* 화면 캡처를 겹쳐 찍으면 을구 제목 뒤에 갑구 줄이 다시 나와요 → 갑구에 똑같은 줄이 있으면 빼요 */
+    if (name === 'eul' && gapDone) for (let k = out.length - 1; k >= 0; k--) {
+      const x = out[k]; if (!/^(?:\d+(?:-\d+)?번)?[가-힣]*?(?:소유권|가압류|압류|가처분|경매|가등기|신탁|공유자|지분|등기명의인)/.test(x.purpose) || /근저당|저당권|전세권|임차권|지상권|지역권|질권/.test(x.purpose)) continue;
+      if (gapDone.some(y => y.no === x.no && y.purpose === x.purpose)) out.splice(k, 1);   // 갑구에 없는 줄은 그대로 둬요(섞여 읽힌 압류도 위험 신호로 남김)
+    }
     const seenNo = {};
     for (let k = 0; k < out.length; k++) {
       const x = out[k], y = seenNo[x.no]; delete x.ord;
@@ -366,6 +401,7 @@ function parseText(text, o) {
       else if (c1) { out.forEach(y => { if (y !== x && hit(y, c1[1]) && !isAct(y)) y.cancelled = false; }); x.cancelled = true; x.rec = 1; x.restore = c1[1]; }
       (x.cut || []).forEach(n => out.forEach(y => { if (y !== x && hit(y, n) && !isAct(y)) y.cancelled = true; }));
     });
+    out.forEach(x => { if (x.mark) { x.cancelled = true; dead[x.no] = 1; } delete x.mark; });   // 앱 재구성 화면의 '[말소]' 표시
     /* 부기(N-1) 변경·이전·경정: 원래 줄을 바꾸는 기록 — 채권최고액이 바뀌면 원래 줄 금액을 바꾸고, 새 권리로 세지 않음 */
     out.forEach(x => {
       if (!/-/.test(x.no) || !/(변경|이전|경정)/.test(x.purpose) || /소유권이전/.test(x.purpose) && !/^\d+(?:-\d+)?번/.test(x.purpose)) return;
@@ -377,12 +413,16 @@ function parseText(text, o) {
     return out;
   };
   const gapPart = sec(gi, ei > gi ? ei : -1), eulPart = sec(ei, -1);
-  const gap = rows(gapPart, 'gap'), eul = rows(eulPart, 'eul');
+  const gap = rows(gapPart, 'gap'); gapDone = gap; const eul = rows(eulPart, 'eul');
   /* ---------- 판독 상태(빠진 칸이 있으면 '안전'으로 보이지 않게) ---------- */
   const miss = [], add = (k, t) => { if (!miss.some(z => z.k === k && z.t === t)) miss.push({ k: k, t: t || QMISS[k] }); };
   const ns = (tail + ' ' + s).replace(/\s+/g, '');
   const eulNone = /을구\)?[^가-힣0-9]{0,6}기록사항없음/.test(ns) || /소유권이외의권리에관한사항\)?[^가-힣0-9]{0,6}기록사항없음/.test(ns);
-  if (ti < 0) add('title');
+  /* 쪽 번호(1/2 · 2/2)가 처음부터 끝까지 다 보이면 마지막 쪽까지 읽은 것으로 봐요 */
+  const pgAll = (() => { const P = /(?:^|\s)(\d{1,2})\s*\/\s*(\d{1,2})(?=\s|$)/g, got = {}; let q, tot = 0; while ((q = P.exec(s))) { const a = +q[1], b = +q[2]; if (a >= 1 && b >= 2 && a <= b) { got[b] = got[b] || {}; got[b][a] = 1; tot = Math.max(tot, b); } } if (!tot) return false; for (let i = 1; i <= tot; i++) if (!got[tot][i]) return false; return true; })();
+  /* 표제부 제목이 없는 앱 화면(사진 판독 + 쪽 번호가 처음부터 끝까지 다 보임 = 빠진 쪽 없음): 증명서 머리글 + 갑구 앞 주소(시·구·동)가 있으면 어떤 집인지는 읽은 것으로 봐요 */
+  const titleAlt = ti < 0 && !!o.ocr && pgAll && /등\s*기\s*사\s*항\s*(?:전\s*부|일\s*부)\s*증\s*명\s*서/.test(s) && /[가-힣]+(?:특별시|광역시|특별자치시|도)\s*[가-힣]+(?:구|군|시)\s*[가-힣0-9]+(?:동|읍|면|리|로|길)/.test(gi > 0 ? s.slice(0, gi) : '');
+  if (ti < 0 && !titleAlt) add('title');
   if (gi < 0) add('gap');
   else if (!gap.length) add('gapRows');
   if (ei < 0) { if (!eulNone) add('eul'); }
@@ -396,7 +436,7 @@ function parseText(text, o) {
   unread.forEach(u => add('rows', `${u.sec === 'eul' ? '을구' : '갑구'} ${u.no}번 줄(${u.purpose.replace(/^\d+(?:-\d+)?번/, '').slice(0, 12)})`));
   gap.concat(eul).forEach(x => { if (!x.at && !x.rec) add('rows', `${x.no}번 줄 날짜`); });
   eul.forEach(x => { if (x.cancelled || x.sub) return; const t = jgTypeOf(x.purpose); if ((t === 'mortgage' || t === 'lease') && (!x.amount || x.amtBad)) add('amt', `을구 ${x.no}번 ${t === 'lease' ? '임차보증금' : /전세권/.test(x.purpose) ? '전세금' : '채권최고액'}`); });
-  if (!/이\s*하\s*여\s*백/.test(s + ' ' + tail) && !tail) add('end');
+  if (!/이\s*하\s*여\s*백/.test(s + ' ' + tail) && !tail && !pgAll) add('end');
   const pm = []; let pq; const PG = /(?:^|\s)(\d{1,2})\s*\/\s*(\d{1,2})(?=\s|$)/g; while ((pq = PG.exec(s + ' ' + tail))) { if (/지분\s*$/.test((s + ' ' + tail).slice(Math.max(0, pq.index - 6), pq.index + 1))) continue; const a = +pq[1], b = +pq[2]; if (a >= 1 && b >= 2 && a <= b) pm.push([a, b]); }
   if (pm.length >= 2) { const tot = Math.max.apply(null, pm.map(p => p[1])), seen = {}; pm.filter(p => p[1] === tot).forEach(p => { seen[p[0]] = 1; }); const lost = []; for (let i = 1; i <= tot; i++) if (!seen[i]) lost.push(i); if (lost.length && lost.length < tot) add('page', `${lost.join('·')}쪽(전체 ${tot}쪽 중)`); }
   if ((o.weak || []).length) add('ocr', `${o.weak.join('·')}쪽 글자가 흐려요`);
