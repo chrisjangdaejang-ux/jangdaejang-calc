@@ -23,8 +23,9 @@
       if ((String(a.mountain_yn) === 'Y') !== l.san || +a.main_address_no !== l.m || +(a.sub_address_no || 0) !== l.s) continue;
       const dn = nz(a.region_3depth_name), want = nz(w.dong); if (!dn || dn !== want) continue;
       const lat = +(a.y || d.y), lng = +(a.x || d.x); if (!(lat > 32 && lat < 39.5 && lng > 123 && lng < 132.5)) continue;
-      const sameGu = String(a.b_code || '').slice(0, 5) === String(w.code), ri = /[읍면]/.test(want), nr = near(w.center, lat, lng, ri ? NEAR_RI : NEAR);
-      if (w.center ? !nr : !sameGu) continue;                        // 동 가운데를 알면 거리로, 모르면 시·군·구 코드로(코드가 바뀐 지역이 있어 둘 다 요구하지 않음)
+      /* 시·군·구가 같아야 함: 법정동 코드 앞 다섯 자리, 또는 (코드가 바뀐 지역) 시·군·구 이름. 동 가운데를 알면 거리까지(12/28 독립 QA #937 — 좌표만 가까우면 다른 구도 받던 것) */
+      const gu = nz(w.sgg), sameGu = String(a.b_code || '').slice(0, 5) === String(w.code) || (!!gu && nz(a.region_2depth_name) === gu), ri = /[읍면]/.test(want);
+      if (!sameGu || (w.center && !near(w.center, lat, lng, ri ? NEAR_RI : NEAR))) continue;
       hit.push({ lat, lng });
     }
     if (!hit.length) return null;
@@ -59,6 +60,8 @@
       get: key => { const v = XY.get(key); return v === 'wait' ? undefined : v; },
       /** 보고 있는 곳이 바뀌면 아직 안 물어본 줄은 버리고 새 목록으로 */
       want(list) { for (const w of Q) XY.delete(w.key); Q.length = 0; for (const w of list) { if (!w.key || XY.has(w.key)) continue; XY.set(w.key, 'wait'); Q.push(w); } pump(); return Q.length + run; },
+      /** 아직 안 물어본 줄을 모두 버림(확대를 풀거나 다른 보기로 바꾼 때) — 이미 나간 물음만 끝까지 */
+      stop() { for (const w of Q) XY.delete(w.key); Q.length = 0; },
       stat: () => ({ used, wait: Q.length + run, off: off || used >= cap, n: [...XY.values()].filter(v => v && v !== 'wait').length })
     };
   }

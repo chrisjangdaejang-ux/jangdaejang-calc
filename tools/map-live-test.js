@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), L = require('../assets/map-live.js');
 let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('  실패: ' + n, d !== undefined ? JSON.stringify(d).slice(0, 400) : ''); } };
 const C = { lat: 37.52436, lng: 127.04873 };
-const doc = (o) => ({ address: Object.assign({ region_3depth_name: '청담동', b_code: '1168010400', mountain_yn: 'N', main_address_no: '135', sub_address_no: '9', x: '127.0486', y: '37.5236' }, o) });
+const doc = (o) => ({ address: Object.assign({ region_1depth_name: '서울', region_2depth_name: '강남구', region_3depth_name: '청담동', b_code: '1168010400', mountain_yn: 'N', main_address_no: '135', sub_address_no: '9', x: '127.0486', y: '37.5236' }, o) });
 const w = { code: '11680', dong: '청담동', jibun: '135-9', sido: '서울특별시', sgg: '강남구', center: C };
 check('지번 읽기', JSON.stringify([L.lot('135-9'), L.lot('산10-2'), L.lot(' 7 ')]) === JSON.stringify([{ san: false, m: 135, s: 9 }, { san: true, m: 10, s: 2 }, { san: false, m: 7, s: 0 }]));
 check('가린 지번·블록·빈칸은 대상 아님', ['1**', '1*', 'B-3', '', null, '0', '12-3 외'].every(x => L.lot(x) === null && L.keyOf('11680', '청담동', x) === ''));
@@ -14,8 +14,9 @@ check('같은 이름 동이라도 다른 지역(멀리)이면 찍지 않음', L.
 check('지번 없는 결과(도로명만)·빈 결과', L.pick([{ road_address: {} }], w) === null && L.pick([], w) === null && L.pick(null, w) === null);
 check('서로 떨어진 두 곳이 나오면 단정하지 않음', L.pick([doc(), doc({ x: '127.0586' })], w) === null);
 check('맞는 것 하나 + 틀린 것 섞임 → 맞는 것', !!L.pick([doc({ sub_address_no: '1' }), doc()], w));
-check('시·군·구 코드가 바뀐 지역: 동 가운데와 가까우면 찍음', !!L.pick([doc({ b_code: '2920010100' })], w));
-check('동 가운데를 모르면 코드가 같아야 함', !!L.pick([doc()], { ...w, center: null }) && L.pick([doc({ b_code: '1165010400' })], { ...w, center: null }) === null);
+check('시·군·구 코드가 바뀐 지역: 구 이름이 같고 동 가운데와 가까우면 찍음', !!L.pick([doc({ b_code: '2920010100' })], w));
+check('반례 #937: 좌표만 가깝고 구 코드·이름이 다르면 찍지 않음', L.pick([doc({ b_code: '2611010100', region_1depth_name: '부산', region_2depth_name: '중구' })], w) === null && L.pick([doc({ b_code: '', region_2depth_name: '' })], w) === null);
+check('동 가운데를 모르면 코드가 같아야 함', !!L.pick([doc()], { ...w, center: null }) && L.pick([doc({ b_code: '1165010400', region_2depth_name: '서초구' })], { ...w, center: null }) === null);
 check('읍·면·리', !!L.pick([doc({ region_3depth_name: '배방읍 공수리', x: '127.10', y: '36.77' })], { ...w, dong: '배방읍 공수리', center: { lat: 36.70, lng: 127.07 } }));
 const bb = { s: 37.517, n: 37.522, w: 127.044, e: 127.053 }, rows = { '11680|청담동': [127.04873, 37.52436, 88], '11680|개포동': [127.057, 37.481, 9], '11680|삼성동': [127.0565, 37.5145, 9], '41111|청담동': [127.0487, 37.52, 1] };
 let D = L.dongsIn(bb, ['11680'], rows, [{ code: '11680', dong: '논현동', lat: 37.518, lng: 127.045 }]);
@@ -34,8 +35,21 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   check('오류가 5번 이어지면 멈춤', calls === 5 && W.stat().off, calls);
   calls = 0; const seen = []; W = L.make({ ask: q => { calls++; seen.push(q); return wait(5).then(() => ({ st: 'ZERO_RESULT' })); }, conc: 2 }); W.want(mk(20)); await wait(1); W.want([{ ...w, key: L.keyOf('11680', '청담동', '135-9') }]); await wait(80);
   check('지도를 옮기면 남은 줄은 버리고 새 동네부터', calls === 3 && /135-9$/.test(seen[2]), seen);
+  /* 반례 #937: 묻는 중에 확대를 풀면 진행 중인 4건만 끝나고 새 물음은 0 — 실제 화면 코드(liveGeo·liveOn·liveStop)를 그대로 실행 */
+  { const pg = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8'), a = pg.indexOf('const MLIVE = window.JDJ_MAPLIVE;'), b = pg.indexOf('function kInView(bb){');
+    const run = async change => { let n = 0; const st = { z: 16, mode: 'price', kd: 'v' }, win = { JDJ_MAPLIVE: Object.assign({}, L, { kakaoAsk: () => () => { n++; return wait(40).then(() => ({ st: 'ZERO_RESULT', docs: [] })); } }) };
+      const KX = { v: { 11680: { st: 'ok', items: [], meta: {}, nx: Array.from({ length: 20 }, (_, i) => ['청담동', String(i + 1), '', null, null, [20260101, 1, 1, 1], 1, null, null]) } }, o: {} };
+      const S = { get mode() { return st.mode; }, get kd() { return st.kd; }, dl: 's' }, MAP = { kind: 'kakao', zoom: () => st.z, bounds: () => bb };
+      const f = new Function('window', 'KX', 'GU', 'CF', 'SD', 'S', 'MAP', 'K', 'C', 'GEO', 'IX', 'HQQ', 'bShow', 'BTY', 'render', 'bDong', 'sggOf', 'sggName', 'sdOfCode', pg.slice(a, b) + '; return { liveGeo };');
+      const m = f(win, KX, {}, {}, {}, S, MAP, { shows: (kd, k) => kd === k, villaBld: () => ({}) }, { inBox: () => true }, { sgg: { 11680: [127.047, 37.517] } }, { months: [] }, null, () => false, '', () => {}, () => rows, () => ({ sido: '서울특별시' }), () => '강남구', () => 's00');
+      m.liveGeo(bb); await wait(change.at); const n0 = n; Object.assign(st, change.st); m.liveGeo(bb); await wait(900); return [n0, n]; };
+    let r = await run({ at: 515, st: {} }); check('조건 그대로면 20곳 모두 한 번씩', r[1] === 20, r);
+    r = await run({ at: 515, st: { z: 15 } }); check('반례 — 진행 중 4건에서 확대 15: 새 물음 0', r[0] === 4 && r[1] === 4, r);
+    r = await run({ at: 515, st: { mode: 'reg' } }); check('반례 — 지역 분석으로 바꿈: 새 물음 0', r[0] === 4 && r[1] === 4, r);
+    r = await run({ at: 515, st: { kd: 'land' } }); check('반례 — 대상 없는 종류로 바꿈: 새 물음 0', r[0] === 4 && r[1] === 4, r);
+    r = await run({ at: 100, st: { z: 14 } }); check('0.5초 전에 확대를 풀면 한 건도 안 물음', r[0] === 0 && r[1] === 0, r); }
   const src = fs.readFileSync(path.join(__dirname, '../assets/map-live.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''), page = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8');
   check('찾은 위치를 기기·서버에 저장하지 않음', !/localStorage|sessionStorage|indexedDB|fetch\(|sendBeacon|XMLHttpRequest|caches/.test(src));
-  check('지도 화면 연결: 스크립트·services·확대 16부터', /assets\/map-live\.js/.test(page) && /liveGeo\(bb\);/.test(page) && /MAP\.zoom\(\) < 16/.test(page) && /libraries=services/.test(fs.readFileSync(path.join(__dirname, '../assets/map-engine.js'), 'utf8')));
+  check('지도 화면 연결: 스크립트·services·확대 16부터', /assets\/map-live\.js/.test(page) && /liveGeo\(bb\);/.test(page) && /MAP\.zoom\(\) >= 16/.test(page) && /it\.name = `\$\{it\.dong\} \$\{it\.jibun\}`/.test(page) && /libraries=services/.test(fs.readFileSync(path.join(__dirname, '../assets/map-engine.js'), 'utf8')));
   console.log(`map-live(지도 빈 곳 채우기): ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);
 })();
