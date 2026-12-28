@@ -1353,11 +1353,10 @@ html body.gchat-on .jtab{display:flex!important}
   }
   /** 맞춤 제안 1개(12/28 대표 '추천 버튼 중복 제거'): 위 시세 카드에 이미 나온 단지 소식은 빼고 하나만. 남는 게 없고 거래 있는 단지가 있으면 그 단지 흐름 비교 제안 */
   function fuOne() {
-    var shown = {}; ((MYDJ && MYDJ.rows) || []).forEach(function (r) { if (!r.none && r.d) shown[r.d.code + '|' + r.d.apt] = r.d; });
-    var rest = FU.filter(function (x) { return !(x && x.c && x.c.dj && shown[x.c.dj.code + '|' + x.c.dj.apt]); });
+    var shown = []; ((MYDJ && MYDJ.rows) || []).forEach(function (r) { if (!r.none && r.d) shown.push(r.d); });
+    var rest = FU.filter(function (x) { return !(x && x.c && x.c.dj && shown.some(function (d) { return A.djSame(Object.assign({}, d, { band: '' }), Object.assign({}, x.c.dj, { band: '' })); })); });
     if (rest.length) return [rest[0]];
-    var k = Object.keys(shown)[0]; if (!k) return FU.slice(0, 1);
-    var d = shown[k];
+    var d = shown[0]; if (!d) return FU.slice(0, 1);
     return [{ k: 'look', t: d.apt + ' 매매·전세 흐름을 비교해 드릴까요?', q: d.apt + ' 최근 1년 매매·전세 실거래 흐름 비교해줘', pan: '', c: { apt: d.apt, lab: '흐름 비교', note: d.apt + ' 매매·전세 흐름을 비교해 드릴까요?', act: '최근 1년 실거래 분석', dj: d } }];
   }
   var OMFOOT = '';   // 출처·기준일 줄(OMSRC 는 원고 출처 표시용 다른 변수 — 이름 겹치지 않게)
@@ -2405,13 +2404,13 @@ html body.gchat-on .jtab{display:flex!important}
     (IX.areas || []).forEach(function (a) { have[a.g] = 1; });
     var add = function (g) { g = String(g || ''); if (have[g] && codes.indexOf(g) < 0 && codes.length < 8) codes.push(g); };
     /* 내 단지 블록 대상(대표 12/13 14:17 '잠실엘스 다시 보기 칩이 있는데 블록에 없음'): 내 집 → 관심 등록 → 최근 대화에서 본 단지(칩과 같은 기기 안 대화 줄) → 기억한 단지. 자료를 먼저 받게 맨 앞에 */
-    var MYL = [], myk = {}, myAdd = function (d, own) { if (!d || !d.code || !d.apt) return; var k = d.code + '|' + d.apt + '|' + (d.band || ''); if (myk[k]) return; myk[k] = 1; MYL.push(Object.assign({}, d, own ? { own: 1 } : {})); };
+    var MYL = [], myAdd = function (d, own) { if (d && d.code && d.apt) MYL.push(Object.assign({}, d, own ? { own: 1 } : {})); };
     hm.forEach(function (d) { myAdd(d, 1); }); (on ? watchAll() : wl).forEach(function (d) { myAdd(d); });
     try { if (window.JDJ_ACTX && CHAT) window.JDJ_ACTX.interest(CHAT.log()).danji.forEach(function (d) { myAdd(d); }); } catch (eI) {}
     (sum.danji || []).forEach(function (d) { myAdd(d); });
     /* 같은 단지의 다른 평형은 각각 한 줄(예전엔 단지 이름만 보고 둘째 평형을 빼 버렸음 — 12/13 가상 사용자 시험에서 발견), 평형이 비어 있는 항목(대화·기억)은 같은 단지에 평형 있는 항목이 있으면 뺌 */
-    var myBand = {}; MYL.forEach(function (d) { if (d.band) myBand[d.code + '|' + d.apt] = 1; });
-    MYL = MYL.filter(function (d) { return d.band || !myBand[d.code + '|' + d.apt]; }).slice(0, 5); MYL.forEach(function (d) { add(d.code); });
+    /* 같은 단지인지는 동·지번까지 봄(같은 이름 다른 지번 두 곳을 등록하면 둘째가 빠지던 것 — 12/28 독립 QA #908) */
+    MYL = A.djList(MYL); MYL.forEach(function (d) { add(d.code); });
     prefs.areas.forEach(function (a) { add(a.g); });
     plans.forEach(function (p) { add(p.g); });
     hm.forEach(function (d) { add(d.code); }); wl.forEach(function (d) { add(d.code); });

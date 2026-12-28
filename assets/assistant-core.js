@@ -416,9 +416,20 @@
     if (rr === 0 || rr === '0') return '계약갱신요구권 미사용(합의 재계약)';
     return pct > RR_CAP + 0.05 ? `${RR_CAP}% 넘게 올라 계약갱신요구권을 쓰지 않은 재계약으로 보여요` : `갱신요구권 상한(${RR_CAP}%) 안`;
   }
-  const sameDj = (t, d) => t && aptEq(t.a, d.apt) && (!d.band || t.b === d.band) && (!d.dong || !t.d || t.d === d.dong) && (!lotOf(d.jibun) || !lotOf(t.j) || lotOf(t.j) === lotOf(d.jibun));
+  const sameDj = (t, d) => t && aptEq(t.a, d.apt) && (!d.band || t.b === d.band) && (!d.dong || !t.d || t.d === d.dong) && (!lotOf(d.jibun) || lotOf(t.j) === lotOf(d.jibun));   // 저장된 지번이 있으면 거래 지번도 있고 같아야(지번 없는 거래는 어느 단지에도 넣지 않음)
   /** 그 단지 거래만. 저장된 지번이 없는데 같은 이름 단지가 지번 둘 이상이면 어느 쪽인지 모르니 하나도 쓰지 않음(other = 함께 볼 다른 목록) */
   const djMix = (a, d) => !lotOf(d.jibun) && new Set((a || []).filter(t => sameDj(t, d) && lotOf(t.j)).map(t => lotOf(t.j))).size > 1;
+  /** 저장 목록의 두 항목이 같은 단지·평형인지: 동·지번은 둘 다 있을 때만 다르면 다른 단지 */
+  const djSame = (x, y) => String(x.code) === String(y.code) && x.apt === y.apt && (x.band || '') === (y.band || '') && (!x.dong || !y.dong || x.dong === y.dong) && (!lotOf(x.jibun) || !lotOf(y.jibun) || lotOf(x.jibun) === lotOf(y.jibun));
+  /** 내 단지 목록 만들기(내 집 → 관심 → 대화 → 기억 차례, 앞 5곳): 같은 단지는 한 번만(지번·동을 아는 쪽 정보로 채움), 평형 없는 항목은 같은 단지에 평형 있는 항목이 있으면 뺌 */
+  function djList(items) {
+    const out = [];
+    (items || []).forEach(d => { if (!d || !d.code || !d.apt) return; const same = out.filter(x => djSame(x, d));
+      if (same.length > 1) return;                                   // 지번 없는 항목인데 지번이 다른 두 단지가 이미 있음 — 둘 중 하나일 뿐
+      if (same.length) { const o = same[0]; if (!o.dong && d.dong) o.dong = d.dong; if (!lotOf(o.jibun) && lotOf(d.jibun)) o.jibun = d.jibun; return; }
+      out.push(Object.assign({}, d)); });
+    return out.filter(d => d.band || !out.some(x => x.band && djSame(Object.assign({}, x, { band: '' }), d))).slice(0, 5);
+  }
   const djRows = (a, d) => djMix(a, d) ? [] : (a || []).filter(t => sameDj(t, d));
   const REL = { own: '내 집', watch: '관심 단지', search: '찾아본 단지', cmp: '비교한 단지' };
   const won0 = m => won(Math.abs(m));
@@ -795,7 +806,7 @@
      → { card | null, hist } — 단지마다 이번 주(지난 7일 공개분) 매매·전월세 건수와 최근 값·변동, 없으면 '이번 주 새 거래 없음'. 숫자는 공개 실거래 그대로 */
   function myWeek(list, briefs, hist, today) {
     today = today || todayKST(); const H = {}, keep = d => isDate(d) && dday(d, today) <= 0 && dday(d, today) >= -6;
-    Object.keys(hist || {}).forEach(k => { const x = hist[k]; if (x && Array.isArray(x.tr) && Array.isArray(x.rt)) H[k] = { tr: x.tr.filter(r => keep(r[0])), rt: x.rt.filter(r => keep(r[0])) }; });
+    Object.keys(hist || {}).forEach(k => { const x = hist[k]; if (x && Array.isArray(x.tr) && Array.isArray(x.rt)) { H[k] = { tr: x.tr.filter(r => keep(r[0])), rt: x.rt.filter(r => keep(r[0])) }; const j = (Array.isArray(x.j) ? x.j : []).filter(r => keep(r[0])); if (j.length) H[k].j = j; } });
     const ds = (list || []).filter(d => d && d.code && d.apt).slice(0, 5);
     if (!ds.length) return { card: null, hist: H };
     /* 12/22 대표 화면 '내 단지 이번 주 32억 8,000만 원': 여러 단지 카드의 큰 숫자 자리에 한 단지(헬리오시티) 거래값이 올라가 내 단지 전체 값처럼 보였음 →
@@ -804,8 +815,12 @@
     /* 같은 이름 단지가 다른 동·구에 있으면 동 이름을 붙여 구분(12/28 독립 QA) */
     const twin = d => ds.some(x => x !== d && x.apt === d.apt && (x.code !== d.code || (x.dong || '') !== (d.dong || '')));
     const lots = d => !!lotOf(d.jibun) && ds.some(x => x !== d && x.apt === d.apt && x.code === d.code && (x.dong || '') === (d.dong || '') && lotOf(x.jibun) !== lotOf(d.jibun));   // 동까지 같고 지번만 다르면 지번을 붙여 구분
+    /* 지번을 모르는 단지: 지난 7일 동안 본 지번(h.j = [[날짜, 지번]…])과 오늘 지번이 둘 이상이면 어느 단지인지 모르니 기록도 쓰지 않고 '확인 중'(12/28 독립 QA #908 — 날마다 다른 지번이 와서 섞이던 것) */
+    const lotMix = (d, h, S) => { if (lotOf(d.jibun)) return false; const j = (h.j || []).slice();
+      if (S && isDate(S.date)) (S.trades || []).concat(S.rents || []).forEach(t => { const l = lotOf(t.j); if (l && sameDj(t, d) && !j.some(r => r[1] === l)) j.push([S.date, l]); });
+      if (j.length) h.j = j; if (new Set(j.map(r => r[1])).size < 2) return false; h.tr = []; h.rt = []; return true; };
     ds.forEach(d => {
-      const id = djId(d), h = H[id] || (H[id] = { tr: [], rt: [] }), S = briefs ? briefs[d.code] : null, mix = !!S && djMix((S.trades || []).concat(S.rents || []), d), lab = `${d.apt}${lots(d) ? `(${d.dong ? d.dong + ' ' : ''}${lotOf(d.jibun)})` : twin(d) && d.dong ? `(${d.dong})` : ''}${d.band ? ' ' + bandPy(d.band) : ''}`;
+      const id = djId(d), h = H[id] || (H[id] = { tr: [], rt: [] }), S = briefs ? briefs[d.code] : null, mix = lotMix(d, h, S), lab = `${d.apt}${lots(d) ? `(${d.dong ? d.dong + ' ' : ''}${lotOf(d.jibun)})` : twin(d) && d.dong ? `(${d.dong})` : ''}${d.band ? ' ' + bandPy(d.band) : ''}`;
       if (S && isDate(S.date) && !mix) {
         /* 같은 거래인지: 계약일·금액(앞 4칸)만 비교 — 전월세는 12/24부터 계약구분(ty)·갱신 인상률(up)을 뒤에 붙임, 예전 기록(칸 적음)은 새 칸으로 바꿔 둠 */
         const has = (a, r) => { const k = r.slice(1, 5).join('|'), i = a.findIndex(x => x.slice(1, 5).join('|') === k); if (i < 0) return false; if (a[i].length < r.length) a[i] = r; return true; };
@@ -1232,7 +1247,7 @@
 
   const A = { KEYS, MAX_AREAS, MAX_APTS, MAX_PLANS, TOPICS, TOPIC_KEYS, KINDS, HOLD_TEXT, esc, store, cleanPrefs, hasPrefs, loadPrefs, savePrefs, addArea,
     cleanPlans, loadPlans, savePlans, addPlan, toggleTodo, delPlan, todayKST, dday, ddayLabel, dateKo, md, won, pct, qaMode, areaState, failText, windowText,
-    todayLine, nationLine, watchNews, myWeek, bandPy, morningAsks, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, bandName, bandKey, followUps, brief, digest, asksOf, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey, sdTag, hotShort, numDedup, offTopic, RE_OFF, titleShort, bunInfo, bunCompare, bigOf };
+    todayLine, nationLine, watchNews, myWeek, djList, djSame, bandPy, morningAsks, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, bandName, bandKey, followUps, brief, digest, asksOf, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey, sdTag, hotShort, numDedup, offTopic, RE_OFF, titleShort, bunInfo, bunCompare, bigOf };
   root.JDJ_ASSIST = A;
   if (typeof module !== 'undefined') module.exports = A;
 })(typeof window !== 'undefined' ? window : globalThis);

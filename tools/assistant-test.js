@@ -143,6 +143,7 @@ check('한 줄: 여러 날 확인이면 날짜', A.todayLine(Object.assign({}, S
 const WL = WC.parse(JSON.stringify(F.watch));
 check('관심 단지: 기존 관심 목록(watch-core) 모양 그대로 읽힘', WL.length === 4);
 const briefs = { '99110': S1, '99130': S3 };
+Object.values(briefs).forEach(S => (S && S.trades || []).concat(S && S.rents || []).forEach(t => { if (t.a === '시험숲마을' && !t.j) t.j = '12'; }));   // 실제 브리핑 자료처럼 지번을 넣음(저장된 지번이 있으면 거래 지번도 같아야 — #908)
 const W = A.watchNews(WL, briefs, {});
 const w0 = W.find(r => r.p.apt === '시험숲마을'), w1 = W.find(r => r.p.apt === '보기아파트'), w2 = W.find(r => r.p.apt === '예시타운'), w3 = W.find(r => r.p.apt === '가상힐스');
 check('관심 단지: 같은 단지·평형만(59㎡대 거래는 84㎡대에 안 섞임)', w0.state === 'new' && w0.trades.length === 1 && w0.trades[0].price === '9억 8,000만 원' && w0.trades[0].hi === true && /이전 최고 9억 1,000만 원보다 높아요/.test(w0.trades[0].sub), w0);

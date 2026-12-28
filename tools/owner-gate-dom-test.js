@@ -77,6 +77,20 @@ check('원고 출처 변수 OMSRC(표시 기록 pv 판단)를 출처 줄이 덮�
   q = run([D('0020-0001')]); check('지번 표기 차이(0020-0001 = 20-1)는 같은 단지', q.same && /25억 원/.test(q.w.card.list[0]), q.w.card.list);
   q = run([D('30-1')]); check('저장된 지번과 다른 거래만 있으면 넣지 않음', q.same && /새 거래 없음/.test(q.w.card.list[0]), q.w.card.list);
   q = run([D('')]); check('지번을 모르고 같은 이름이 둘이면 섞지 않고 확인 중', q.same && /확인 중/.test(q.w.card.list[0]) && !Object.values(q.w.hist).some(h => h.rt.length), q.w.card.list);
+  /* 2차 반례: 화면 입구(목록 만들기)·지번 없는 거래·날마다 다른 지번 */
+  const two = [D('10-1'), D('20-1')], L9 = A.djList(two), O9 = O.listOf({ watch: two });
+  check('목록 입구: 지번만 다른 두 단지가 둘 다 남음(화면·관문)', L9.length === 2 && O9.length === 2 && L9.map(d => d.jibun).join() === '10-1,20-1', { L9, O9 });
+  check('목록 입구: 같은 단지는 한 번(지번 표기 차이·지번 빈 항목은 지번을 채움)', A.djList([D(''), D('0010-01'), D('10-1')]).length === 1 && A.djList([D(''), D('10-1')])[0].jibun === '10-1' && O.listOf({ watch: [D(''), D('10-1')] })[0].jibun === '10-1');
+  check('목록 입구: 두 단지가 있을 때 지번 없는 항목은 따로 만들지 않음 · 평형 없는 항목 정리 · 5곳', A.djList(two.concat([D('')])).length === 2 && A.djList([D('10-1'), { ...D('10-1'), band: '' }]).length === 1 && A.djList([1, 2, 3, 4, 5, 6].map(n => ({ code: '11710', apt: 'a' + n, band: '84㎡대' }))).length === 5);
+  check('화면이 이 목록 함수를 씀', /MYL = A\.djList\(MYL\)/.test(page) && !/myk\[/.test(page));
+  S3['11710'].rents.unshift(r('', '20261228', 990000, 985000, 0.5));
+  q = run(two); check('지번 없는 거래(99억)는 어느 단지에도 넣지 않음', q.same && q.w.card.list.length === 2 && !/99억/.test(q.w.card.list.join()) && q.w.card.list.every(x => /전월세 1건/.test(x)), q.w.card.list);
+  S3['11710'].rents.shift();
+  { const day = (dt, j, dep) => ({ '11710': { g: '11710', date: dt, trades: [], rents: [r(j, dt.replace(/-/g, ''), dep, dep - 5000, 3)] } });
+    const w1 = A.myWeek([D('')], day('2026-12-27', '10-1', 135000), {}, '2026-12-27'), S22 = day('2026-12-28', '20-1', 250000), w2 = A.myWeek([D('')], S22, JSON.parse(JSON.stringify(w1.hist)), today);
+    const e2 = O.groupLines([Object.assign(O.expectLine(D(''), S22['11710'], JSON.parse(JSON.stringify(w1.hist))[O.idOf(D(''))], today, false), { d: D('') })]);
+    check('지번 모르는 단지: 어제 10-1, 오늘 20-1 → 섞지 않고 확인 중(기록도 비움)', /전월세 1건/.test(w1.card.list[0]) && /확인 중/.test(w2.card.list[0]) && e2[0].text === w2.card.list[0] && !Object.values(w2.hist).some(h => h.rt.length), { a: w1.card.list, b: w2.card.list, e: e2[0].text });
+    const w3 = A.myWeek([D('')], day('2026-12-28', '10-1', 140000), JSON.parse(JSON.stringify(w1.hist)), today); check('대조: 같은 지번이 이어지면 7일 기록이 쌓임', /전월세 2건/.test(w3.card.list[0]), w3.card.list); }
   S3['11710'].rents.pop(); q = run([D('')]); check('지번을 몰라도 그 이름이 한 곳뿐이면 그대로 표시', q.same && /13억 5,000만 원/.test(q.w.card.list[0]), q.w.card.list); }
 (async () => {
   let pw = null; try { pw = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) {}
