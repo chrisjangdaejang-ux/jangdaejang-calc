@@ -7,10 +7,10 @@ const page = fs.readFileSync(path.join(__dirname, '..', 'assistant', 'index.html
 const grab = name => { const i = page.indexOf('  function ' + name + '('); let j = page.indexOf('\n  }\n', i); return page.slice(i, j + 4); };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fuWonSrc = page.slice(page.indexOf('  function fuWon('), page.indexOf('\n', page.indexOf('  function fuWon(')));
-const R = new Function('esc', 'ATL', 'SITE', 'A', grab('mydjItems') + grab('djLink') + fuWonSrc + '; return mydjItems;')(esc, TL, '/', A);
+const R = new Function('esc', 'ATL', 'SITE', 'A', grab('mydjItems') + grab('djBand') + grab('djLink') + fuWonSrc + '; return mydjItems;')(esc, TL, '/', A);
 const omSrc = page.slice(page.indexOf('  var NEWS_TAG'), page.indexOf('  function omBody(')) + grab('omBody');
 const fuSrc = grab('fuOne') + page.slice(page.indexOf('  var OMSRC'), page.indexOf('  function fuHtml('));
-const OMB = (MY, F) => new Function('esc', 'ATL', 'SITE', 'A', 'MYDJ', 'FU', 'OMX', 'TODAY', 'dk', grab('mydjItems') + grab('djLink') + fuWonSrc + fuSrc + omSrc + '; return omBody;')(esc, TL, '/', A, MY, F, null, '2026-12-28', x => new Date(+x + 9 * 3600e3).toISOString().slice(0, 10));
+const OMB = (MY, F) => new Function('esc', 'ATL', 'SITE', 'A', 'MYDJ', 'FU', 'OMX', 'TODAY', 'dk', grab('mydjItems') + grab('djBand') + grab('djLink') + fuWonSrc + fuSrc + omSrc + '; return omBody;')(esc, TL, '/', A, MY, F, null, '2026-12-28', x => new Date(+x + 9 * 3600e3).toISOString().slice(0, 10));
 const CSS = (page.match(/<style>([\s\S]*?)<\/style>/g) || []).join('');
 const today = '2026-12-28', d8 = '20261228';
 /* 차단 1 반례: 같은 리센츠 84㎡·59㎡ 관심, 84㎡만 거래 2건 + 다른 동 같은 이름 + 예전 평형 글자 '84' */
@@ -42,13 +42,25 @@ check('첫 줄 — 거래 있음 + 확인 중', lead([dA, dB], { 11710: tr1 }) =
 /* 출처·기준일은 맨 아래: 맞춤 제안이 있으면 말풍선에서 빼고(제안 뒤에 그림) */
 { const w = A.myWeek([dA], { 11710: tr1 }, {}, today).card, ob = OMB(w, [{ k: 'plan', t: '일정', q: 'q', c: null }])({ t: '인사\n\n**제목**\n본문\n\n출처: 어디', at: Date.parse(today + 'T08:00:00+09:00'), om: 1 });
   check('맞춤 제안이 있으면 출처는 말풍선 안에 없음(제안 뒤로)', !/omt-src/.test(ob)); }
+/* 12/28 독립 QA #900 재검증 차단 1: 화면 글자 평형 = 링크가 여는 평형. 단지 정보 화면(mine/index.html showDanji)과 같은 규칙으로 실제 고르는 평형을 확인 */
+const MC = require('../assets/mine-core.js'), bandsOf = ks => ks.map(([k, n]) => ['', '', '', k, 0, n]);
+const opens = (href, bands) => { const b = new URL(href, 'https://x.invalid/').searchParams.get('b'); const hit = b && bands.some(u => u[3] === b); return { miss: b && !hit ? b : '', band: hit ? b : MC.defaultBand(bands) }; };
+const BN = bandsOf([['59㎡대', 10], ['84㎡대', 20], ['114㎡대', 6]]);
+['59', '59㎡', '59㎡대', '59㎡(18평)대', '84', '114', '114㎡(34평)대'].forEach(b => {
+  const want = b.match(/^\d+/)[0] + '㎡대', d = { code: '41135', dong: '정자동', jibun: '9-9', apt: '푸른마을', band: b };
+  const Wb = A.myWeek([d], { '41135': { g: '41135', date: today, trades: [], rents: [] } }, {}, today).card, hr = (R(Wb).match(/href="([^"]+)"/) || [])[1] || '', o = opens(hr.replace(/&amp;/g, '&'), BN);
+  check(`평형 '${b}' → 링크가 ${want}를 엶(없는 평형 안내 없음)`, o.band === want && !o.miss && O.checkLinks(O.groupLines([Object.assign(O.expectLine(d, { g: '41135', date: today, trades: [], rents: [] }, null, today, false), { d })])[0], [hr.replace(/&amp;/g, '&')]).length === 0, { hr, o });
+});
+{ const d = { code: '41135', dong: '정자동', jibun: '9-9', apt: '푸른마을', band: '59' }, e = O.groupLines([Object.assign(O.expectLine(d, null, null, today, false), { d })])[0];
+  const hr = ((R(A.myWeek([d], {}, {}, today).card).match(/href="([^"]+)"/) || [])[1] || '').replace(/&amp;/g, '&');
+  check('자료 확인 중 묶음 줄도 링크 단지·평형(지번 포함) 일치', e.state === 'wait' && /오늘 자료 확인 중/.test(e.text) && O.checkLinks(e, [hr]).length === 0 && /9-9/.test(decodeURIComponent(hr)), { hr, e: e.text }); }
 (async () => {
   let pw = null; try { pw = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) {}
   if (!pw) { console.log('playwright 없음 — 화면 부분 건너뜀'); console.log(`owner-gate-dom: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0); }
   const br = await pw.chromium.launch(), pg = await br.newPage({ viewport: { width: 412, height: 900 } });
   const html = CSS + '<div id="chat"><div class="gb bot om" style="white-space:pre-line;max-width:100%"><div class="omdj"><b class="omdj-h">내 단지 시세 변화</b><ul>' + R(W, []) + '</ul></div></div></div>';
   const read = async (h, mut) => { await pg.setContent(h); if (mut) await pg.evaluate(mut); return pg.evaluate(LR => { const f = new Function('return ' + LR)(); return Array.from(document.querySelectorAll('.omdj li')).map(f); }, O.liRead.toString()); };
-  let v = await read(html);
+  let v = await read(html); const v0 = v;
   check('정상: 보이는 글자로 읽은 줄 = 기대 줄(2/2)', v.length === 2 && v.every((x, k) => O.compareLine(exp[k], x.t).ok), v);
   check('정상: data-line = 보이는 글자', v.every(x => x.dl === x.t), v);
   check('정상: 거래 줄 링크 1 · 묶음 줄 링크 4(이름마다)', v[0].links === 1 && v[1].links === 4, v.map(x => x.links));
@@ -69,6 +81,16 @@ check('첫 줄 — 거래 있음 + 확인 중', lead([dA, dB], { 11710: tr1 }) =
   check('오류 주입 — 묶음 줄 단지 링크 하나 빠짐: 링크 수로 잡힘', v[1].links === 3, v[1]);
   v = await read(html.replace('>리센츠 59㎡(18평)대</a>', '>리센츠</a>'));
   check('오류 주입 — 묶음 줄 평형 빠짐: 관문 실패', !O.compareLine(exp[1], v[1].t).ok, v[1]);
+  /* 차단 2 반례: 보이는 글자·data-line 은 그대로, 링크 대상만 틀림 → 링크 대조가 잡아야 함 */
+  check('정상: 링크 대상 대조 통과(거래 줄·묶음 줄)', !O.checkLinks(exp[0], v0[0].hrefs).length && !O.checkLinks(exp[1], v0[1].hrefs).length, v0.map(x => x.hrefs));
+  v = await read(html.replace(/(<a class="omdj-a" href=")[^"]*"/, '$1/mine/?d=99999&b=59"'));
+  check('오류 주입 — 거래 줄 링크 d=99999&b=59(글자 그대로): 관문 실패', O.compareLine(exp[0], v[0].t).ok && O.checkLinks(exp[0], v[0].hrefs).length > 0, O.checkLinks(exp[0], v[0].hrefs));
+  v = await read(html.replace(/(<a class="omdj-na" href="[^"]*?)59%E3%8E%A1%EB%8C%80/, '$184%E3%8E%A1%EB%8C%80'));
+  check('오류 주입 — 묶음 줄 리센츠 59㎡ 링크가 84㎡대를 엶: 관문 실패', O.checkLinks(exp[1], v[1].hrefs).some(f => /평형/.test(f)), O.checkLinks(exp[1], v[1].hrefs));
+  { const hs = v0[1].hrefs.slice(); [hs[2], hs[3]] = [hs[3], hs[2]];
+    check('오류 주입 — 같은 이름 다른 동(정자동·창전동) 링크 서로 바뀜: 관문 실패', O.checkLinks(exp[1], hs).filter(f => /다른 단지/.test(f)).length === 2, O.checkLinks(exp[1], hs)); }
+  check('오류 주입 — 묶음 줄 링크 하나 빠짐: 링크 대조 실패', O.checkLinks(exp[1], v0[1].hrefs.slice(0, 3)).length > 0);
+  check('오류 주입 — 단지 정보가 아닌 주소: 관문 실패', O.checkLinks(exp[0], ['/map/?d=x']).length > 0);
   await br.close();
   console.log(`owner-gate-dom: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('시험 오류', e); process.exit(1); });

@@ -89,7 +89,7 @@ function groupLines(es) {
   [['none', '이번 주 새 거래 없음'], ['wait', '오늘 자료 확인 중']].forEach(([st, t]) => {
     const g = es.filter(e => e.state === st); if (!g.length) return;
     const text = g.map(e => e.label).join(', ') + ' — ' + t;   // 이름+평형(같은 이름 다른 동이면 동까지 — 기대 label 이 이미 구분)
-    out.push({ combo: true, state: st, label: text, text, texts: [text], names: g.map(e => e.d ? e.d.apt : e.label), sum: st === 'wait' ? `자료 확인 중인 관심 단지 ${g.length}곳` : `${rows.length || (es.some(e => e.state === 'none') && es.some(e => e.state === 'wait')) ? '나머지 관심 단지' : '관심 단지'} ${g.length}곳 · 새 거래 소식 없음` });   // 12/28 개인 비서형: 접힌 제목
+    out.push({ combo: true, state: st, label: text, text, texts: [text], names: g.map(e => e.d ? e.d.apt : e.label), ds: g.map(e => e.d || null), sum: st === 'wait' ? `자료 확인 중인 관심 단지 ${g.length}곳` : `${rows.length || (es.some(e => e.state === 'none') && es.some(e => e.state === 'wait')) ? '나머지 관심 단지' : '관심 단지'} ${g.length}곳 · 새 거래 소식 없음` });   // 12/28 개인 비서형: 접힌 제목
   });
   return out;
 }
@@ -127,12 +127,12 @@ function liRead(x) {
   const none = x.classList.contains('omdj-none');
   if (none) {   /* 묶음 줄: 접힌 제목(보임) + 펼치면 보이는 이름 목록(접혀 있어 글자는 textContent) */
     const sm = x.querySelector('summary'), nl = x.querySelector('.omdj-nl') || x;
-    return { t: nl.textContent.replace(/\s+/g, ' ').trim(), sum: sm ? sm.textContent.replace(/\s+/g, ' ').trim() : '', sumVis: sm ? vis(sm) : vis(x), dl: (x.getAttribute('data-line') || '').trim(), links: Array.from(nl.querySelectorAll('a[href]')).filter(a => /(^|\/)mine\/\?/.test(a.getAttribute('href') || '')).length, names: nl.querySelectorAll('a[href]').length };
+    return { t: nl.textContent.replace(/\s+/g, ' ').trim(), sum: sm ? sm.textContent.replace(/\s+/g, ' ').trim() : '', sumVis: sm ? vis(sm) : vis(x), dl: (x.getAttribute('data-line') || '').trim(), links: Array.from(nl.querySelectorAll('a[href]')).filter(a => /(^|\/)mine\/\?/.test(a.getAttribute('href') || '')).length, names: nl.querySelectorAll('a[href]').length, hrefs: Array.from(nl.querySelectorAll('a[href]')).filter(a => /(^|\/)mine\/\?/.test(a.getAttribute('href') || '')).map(a => a.getAttribute('href') || '') };   // 접힌 목록 링크도 차례대로(대상 대조)
   }
   const nm = x.querySelector(':scope > a.omdj-a, :scope > b'), ns = Array.from(x.querySelectorAll(':scope > .omdj-n'));
   const t = nm ? seen(nm).replace(/\s*›\s*$/, '') + (ns.length ? ' · ' + ns.filter(vis).map(seen).join(' / ') : '') : seen(x);
   const links = Array.from(x.querySelectorAll('a[href]')).filter(a => /(^|\/)mine\/\?/.test(a.getAttribute('href') || '') && vis(a)).length;
-  const hrefs = Array.from(x.querySelectorAll('a[href]')).map(a => a.getAttribute('href') || '');
+  const hrefs = Array.from(x.querySelectorAll('a[href]')).filter(a => /(^|\/)mine\/\?/.test(a.getAttribute('href') || '') && vis(a)).map(a => a.getAttribute('href') || '');
   const aux = Array.from(x.querySelectorAll('.mdc-aux')).map(a => ({ from: +a.getAttribute('data-from'), to: +a.getAttribute('data-to'), t: vis(a) ? seen(a) : '' }));
   return { t, dl: (x.getAttribute('data-line') || '').trim(), links, names: 1, hrefs, aux };
 }
@@ -145,6 +145,21 @@ function checkAux(e, aux) {
     const W = String(a.t || '').match(/(?:\d+억)?\s*(?:[\d,]+만)?(?=\s*(?:→|·|$))/g) || [], v = W.map(x => x.trim()).filter(Boolean).map(x => parseWon(x + ' 원'));
     if (!(v[0] === a.from && v[1] === a.to)) fails.push(`보조 줄 보이는 금액(${String(a.t).slice(0, 50)})이 자료(${a.from}→${a.to})와 다름`);
   });
+  return fails;
+}
+/** 12/28 독립 QA #900 차단 2: 링크 수가 아니라 링크가 가리키는 단지(d)·평형(b)까지 대조(화면 코드와 따로 만든 규칙).
+    단지 정보 화면(mine/)의 평형 열쇠는 '59㎡대' 모양 — 예전 글자 '59'·'59㎡(18평)대'도 같은 열쇠로 */
+function bandKey(b) { const m = /^(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2)?\s*(?:\(\s*\d+\s*평\s*\))?\s*대?$/.exec(String(b == null ? '' : b).trim()); return m ? m[1] + '㎡대' : String(b == null ? '' : b).trim(); }
+function hrefOf(h) { try { const u = new URL(String(h || ''), 'https://x.invalid/'); if (!/(^|\/)mine\/$/.test(u.pathname)) return null; return { d: u.searchParams.get('d') || '', b: u.searchParams.get('b') || '' }; } catch (e) { return null; } }
+function expectHref(d) { return d ? { d: [String(d.code || ''), d.dong || '', d.jibun || '', d.apt || ''].join('|'), b: d.band ? bandKey(d.band) : '' } : null; }
+/** e = 기대 줄(groupLines 결과), hrefs = 화면 줄의 보이는 단지 정보 링크(차례대로) → 실패 글자 목록 */
+function checkLinks(e, hrefs) {
+  const want = e.combo ? (e.ds || []).map(expectHref) : [expectHref(e.d)], got = (hrefs || []).map(hrefOf), fails = [];
+  if (got.length !== want.length) fails.push(`단지 정보 링크 ${got.length}개 / 기대 ${want.length}개`);
+  want.forEach((w, i) => { const g = got[i];
+    if (!w) return; if (!g) { fails.push(`${i + 1}번째 단지 링크 없음·주소 모양 틀림`); return; }
+    if (g.d !== w.d) fails.push(`${i + 1}번째 단지 링크가 다른 단지(${g.d.split('|').pop() || g.d}) — 기대 ${w.d.split('|').pop()}`);
+    else if (g.b !== w.b) fails.push(`${i + 1}번째 단지 링크 평형 '${g.b}' — 기대 '${w.b}'`); });
   return fails;
 }
 /** 화면 한 줄 글자 → 칸별로 쪼개기(독립 해석). 못 읽으면 {bad:true} */
@@ -217,4 +232,4 @@ function dataIssues(S) {
   (S.trades || []).forEach(t => { if (t.dr != null && t.m2 > 0 && t.p > 0) { const c = changePct(t.p, t.m2); if (Math.abs(c - t.dr) > 0.06 || (t.dr !== 0 && (t.dr > 0) !== (t.p > t.m2))) out.push(`${S.g} ${t.a}: 최고가 대비 ${t.dr}% ≠ 계산 ${c}%`); } });
   return out;
 }
-module.exports = { checkAux, liRead, bandPy, groupLines, fmtWon, fmtPct, parseWon, listOf, gather, expectLine, parseLine, compareLine, dataIssues, inWeek, md8 };
+module.exports = { checkAux, bandKey, hrefOf, expectHref, checkLinks, liRead, bandPy, groupLines, fmtWon, fmtPct, parseWon, listOf, gather, expectLine, parseLine, compareLine, dataIssues, inWeek, md8 };

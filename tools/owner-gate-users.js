@@ -307,11 +307,11 @@ async function usersCheck(c, site, outDir, o) {
           if (dom.t != null && (!dom.vis || !dom.inView)) fails.push(`③ ${k + 1}번째 줄이 안 보임`);
           if (dom.clip) fails.push(`③ ${k + 1}번째 줄 글자가 잘림`);
           if (dom.dl && dom.t !== dom.dl) fails.push(`② ${k + 1}번째 줄 화면 글자와 숨은 줄(data-line)이 다름: 화면 ${String(dom.t).slice(0, 60)}`);   // 12/28 보이는 칸이 바뀌거나 빠지면 잡음
-          if (dom.t != null && e.state === 'rows') { O.checkAux(e, dom.aux).forEach(f => fails.push(`② ${k + 1}번째 줄 ${f}`));
-            const d0 = e.d || {}; if (!(dom.hrefs || []).some(h => h.indexOf('d=' + encodeURIComponent([d0.code, d0.dong || '', d0.jibun || '', d0.apt].join('|'))) >= 0)) fails.push(`③ ${k + 1}번째 줄 단지 정보 링크가 이 단지(${d0.apt})가 아님`); }   // 12/28 독립 QA: 링크 단지 번호까지 대조
+          if (dom.t != null && e.state === 'rows') O.checkAux(e, dom.aux).forEach(f => fails.push(`② ${k + 1}번째 줄 ${f}`));   // 갱신 보조 줄도 독립 계산기 자료로
           if (dom.t != null && e.state === 'rows' && dom.links < 1) fails.push(`③ ${k + 1}번째 줄 단지 이름에 단지 정보 링크 없음`);
           if (dom.t != null && e.combo && (dom.sum !== e.sum || !dom.sumVis)) fails.push(`② ${k + 1}번째 묶음 줄 제목 '${dom.sum || ''}' / 기대 '${e.sum}'${dom.sumVis ? '' : '(안 보임)'}`);
           if (dom.t != null && e.combo && dom.links !== (e.names || []).length) fails.push(`③ ${k + 1}번째 묶음 줄 단지 링크 ${dom.links}/${(e.names || []).length}`);
+          if (dom.t != null && (e.state === 'rows' || e.combo)) O.checkLinks(e, dom.hrefs).forEach(f => fails.push(`③ ${k + 1}번째 줄 ${f}`));   // 12/28 독립 QA: 링크가 그 단지·그 평형인지까지
           return { i: k, label: e.label, expected: e.text, actual: lines[k] == null ? null : lines[k], visible: !!(dom.vis && dom.inView), clipped: !!dom.clip, verdict: cmp.ok ? '일치' : '다름', fields: cmp.fields, fail: cmp.ok ? '' : cmp.fails }; });
         for (let k = 1; k < v.li.length; k++) if (v.li[k].top < v.li[k - 1].top) fails.push('③ 줄 순서가 거꾸로 그려짐');
         /* 순서: 화면 줄의 단지 이름이 기대 순서와 같은지(줄 비교와 별개로 이름만) */
@@ -325,6 +325,7 @@ async function usersCheck(c, site, outDir, o) {
       if (mix.length) fails.push('④ 다른 사람 단지가 섞임: ' + mix.slice(0, 2).join(', '));
       if (v.wk) { try { const ids = Object.keys(JSON.parse(v.wk) || {}); const own = new Set((exp.all || exp).map(e => [e.d.code, e.d.dong || '', e.d.apt, e.d.band || ''].join('|'))); const hid = Object.keys(u.store.hist || {}); const ex = ids.filter(x => !own.has(x) && hid.indexOf(x) < 0); if (ex.length) fails.push('④ 이 기기 기록에 모르는 단지가 있음'); } catch (e3) {} }
       const bad = BAD.exec(v.chat); if (bad) fails.push('⑤ 어색·금지 문구: ' + bad[0]);
+      { const iF = v.chat.indexOf('오늘 이것도 챙겨 볼까요?'), iS = v.chat.lastIndexOf('출처·기준일'); if (iF >= 0 && iS >= 0 && iS < iF) fails.push('⑤ 출처·기준일이 맞춤 제안보다 위에 있음(맨 아래여야 함)'); }   // 12/28 독립 QA #908
       const names = (exp.all || exp).map(e => e.d.apt).concat((u.store.myhome || []).map(h => h.apt), (u.store.watch || []).map(h => h.apt));
       if (names.some(n => n && posts.some(p => p.indexOf(n) >= 0))) fails.push('관심 단지 이름이 서버 요청에 실림');
       if (errs.length) fails.push('화면 오류: ' + errs[0]);
