@@ -930,8 +930,11 @@
         const safe = () => { const L = TB0 ? noNo.slice(0, 4).map(TB0.sumLine).filter(Boolean) : []; return L.length ? L.join('\n') : '받은 자료를 아래 표에 정리했어요.'; };
         const badX = GAP.extra.length && (AMT.says(body, GAP.extra.map(AMT.labelRe)) || !!(TB0 && TB0.hasOnly(body, GAP.items, good)) || /(전자|후자|두\s*기간)/.test(body)), badM = GAP.miss.length && !AMT.told(body, GAP.miss.map(AMT.labelRe));
         if (GAP.none) body = `물어보신 ${nm(GAP.miss)} 자료는 확인하지 못했어요. 같은 기간으로 한 번 더 물어봐 주시면 다시 찾아볼게요.`;
-        else if (badM) body = `${safe()}\n\n${nm(GAP.miss)} 자료는 이번에 확인하지 못해 비교는 하지 않았어요.`;
-        else if (badX) body = safe(); }
+        else { if (badM || badX) body = safe(); if (GAP.miss.length && !AMT.told(body, GAP.miss.map(AMT.labelRe))) body = `${body}\n\n${nm(GAP.miss)} 자료는 이번에 확인하지 못해 비교는 하지 않았어요.`; } }   // 본문을 바꿔도 못 받은 기간 안내는 언제나 남김(#943 A)
+      /* 기간이 맞게 조회됐어도 답 문장이 접힌 다른 기간 줄의 값을 물어본 기간 값처럼 썼으면 그 문장을 표의 그 기간 줄로 바꿈(#943 C) */
+      { const wantM = MT && MT.months && MT.months.length ? MT.months : APER && APER.sure(t, {}) ? [APER.sure(t, {})] : null, WR = TB0 && TB0.wrongRows && wantM ? TB0.wrongRows(body, results, wantM) : [];
+        if (WR.length) { const G2 = results.filter(x => x && x.tool === 'area_trades' && x.r && x.r.ok && !(MT && MT.drop && MT.drop.indexOf(String((x.args || {}).kind)) >= 0)), L = [...new Set([].concat(...G2.map(x => wantM.map(m => TB0.sumLine(x, m)))).filter(Boolean))].slice(0, 4); let put = false;
+          WR.forEach(c => { body = body.replace(c, () => { if (put) return ''; put = true; return L.join('\n'); }); }); body = body.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim(); } }
       const body0 = body, inWant = x => !GAP || GAP.items.indexOf(x) < 0, SHOWN0 = MT ? AMT.shown(MT, results) : null, SHOWN = SHOWN0 && SHOWN0.filter(inWant), PK = TB0 ? TB0.pick(results.filter(inWant), body0, SHOWN && SHOWN.length ? SHOWN : SHOWN0 && !SHOWN0.length ? SHOWN0 : null, MT && MT.drop) : null, hidden = x => !inWant(x) || !!(PK && PK.hide.indexOf(x) >= 0);   // 이번 답에 붙이지 않는 실거래 결과 — 표·핵심 숫자·기준일에서 같이 뺌
       rs = results.filter(x => !hidden(x)).map(x => x && x.r).filter(Boolean);
       /* 숫자 답의 한계 한 줄(7회차 — 한계·확인할 점 없는 답 18→28: 전세 대표값·거래량·취득세 답이 숫자만 말하고 끝남): 답에 한계·확인 말이 없으면 쓴 도구에 맞는 한 줄을 붙임(숫자 없는 일반 안내) */

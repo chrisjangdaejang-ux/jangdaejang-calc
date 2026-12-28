@@ -125,12 +125,28 @@
     const o = (used || []).filter(x => isAT(x) && x.r.ok && condOf(x) + '|' + S((x.args || {}).months) !== me).pop(); if (!o) return '';
     return `이번 답에서 조건이 다른 실거래를 따로 조회했어요(앞 조회: ${S((o.r.value || {}).head).slice(0, 80)}). 지역·기간이 서로 다를 수 있으니 각각 이름·지역·기간을 붙여 나눠 말하고, 건수·금액을 합치거나 한쪽 값을 다른 쪽 값처럼 쓰지 마세요. 사용자가 한 종류만 원했으면 그 종류로만 답하세요`;
   }
-  /** 조회 하나를 표 맨 위 줄 그대로 한 문장으로(값·기간·지역·종류 모두 도구 표 — 지어낸 글 없음) */
-  function sumLine(x) { const g = statOf(x); if (!g || !g.rows[0]) return ''; const r = g.rows[0], h = (g.head || []).map(S), lab = S(r[0]).split('\n'), place = S(g.cap).replace(/\s*기간별.*$/, '').replace(/\s+·\s+/g, ' ').trim();
-    return `${place} ${lab[0].trim()}${lab[1] ? `(${lab.slice(1).join(' ').trim()})` : ''} 거래는 ${S(r[1]).split('\n')[0].trim()}${r[2] && /중간값|가운데값/.test(h[2] || '') ? `, 거래가 가운데값은 ${S(r[2]).split('\n')[0].trim()}` : ''}이에요.`; }
+  /** 표의 한 줄을 그대로 한 문장으로: 열 이름(전세 보증금 중간값(신규 계약) 등)과 칸의 작은 줄(1건 기준·갱신 포함 참고·○월 ○일부터 센 값·공개 목록 한도)을 하나도 버리지 않음 — 정의와 범위가 바뀌지 않게(12/29 ChatGPT #943 B) */
+  function rowLine(g, r) { if (!g || !r) return ''; const h = (g.head || []).map(S), lab = S(r[0]).split('\n'), place = S(g.cap).replace(/\s*기간별.*$/, '').replace(/\s+·\s+/g, ' ').trim();
+    const cellSay = i => { const p = S(r[i]).split('\n').map(z => z.trim()).filter(Boolean); return p.length && p[0] !== '-' ? `${h[i] || ''} ${p[0]}${p.length > 1 ? `(${p.slice(1).join(' · ')})` : ''}`.trim() : ''; };
+    const L = [1, 2].concat(/월세/.test(h[3] || '') ? [3] : []).map(cellSay).filter(Boolean); return L.length ? `${place} ${lab[0].trim()}${lab[1] ? `(${lab.slice(1).join(' ').trim()})` : ''} 자료예요: ${L.join(', ')}.` : ''; }
+  const rowOf = (g, mo) => (g ? g.rows.find((r, i) => (Array.isArray(g.months) && g.months.length === g.rows.length ? g.months[i] : moOf(S(r[0]).split('\n')[0])) === mo) : null);
+  /** 조회 하나의 요약 문장 — 부른 기간의 줄(맨 위 줄이 아닐 수도 있음) */
+  function sumLine(x, mo) { const g = statOf(x); return g ? rowLine(g, rowOf(g, mo || +(x.args || {}).months) || g.rows[0]) : ''; }
+  /** 사용자가 원한 기간(want, 개월들)과 답 문장을 '표의 실제 줄'로 대조(12/29 ChatGPT #943 C — 접힌 다른 기간 줄의 값이 물어본 기간 값처럼 나감) → 바꿀 문장들
+      ① 기간 이름 없이 말한 값이 원하지 않은 기간 줄에만 있음 ② 원한 기간의 값은 하나도 말하지 않고 다른 기간 값만 말함. 원한 기간 값을 말하면서 다른 기간을 이름과 함께 덧붙인 것은 맞는 말이라 그대로 */
+  function wrongRows(text, results, want) {
+    const AP = mod('JDJ_APERIOD', './asst-period.js'), Q = queriesOf(results).filter(x => isAT(x) && x.r.ok && statOf(x)); if (!AP || !want || !want.length || !Q.length) return [];
+    const rows = [].concat(...Q.map(x => { const g = statOf(x); return g.rows.map((r, i) => ({ x, mo: Array.isArray(g.months) && g.months.length === g.rows.length ? g.months[i] : moOf(S(r[0]).split('\n')[0]), v: rowVals(r) })); })).filter(r => r.mo);
+    const inW = r => want.indexOf(r.mo) >= 0, wv = new Set([].concat(...rows.filter(inW).map(r => r.v))), ov = [...new Set([].concat(...rows.filter(r => !inW(r)).map(r => r.v)))].filter(v => !wv.has(v)); if (!wv.size) return [];
+    const extra = nz(JSON.stringify((results || []).filter(x => x && x.r && x.r.ok && !isAT(x)).map(x => x.r.value)));
+    const P = S(text).split(/(?<=[.!?。])\s+|\n+/).filter(z => z.trim()), hit = (c, V) => { const B = nz(strip(c)); return V.some(v => inText(v, B) && !inText(v, extra)); }, named = c => AP.read(c).hits.map(h => h.v);
+    const saidWant = P.some(c => hit(c, [...wv])), bad = []; let ctx = [];
+    P.forEach(c => { if (/^\s*\|/.test(c)) return; const n = named(c); if (n.length) ctx = n; if (!hit(c, ov)) return; const other = (n.length ? n : ctx).some(m => want.indexOf(m) < 0);
+      if (!saidWant || !other) bad.push(c); });
+    return bad; }
   /** 글에 그 조회들에만 있는 값(건수·금액)이 있는지 — keep 에도 있는 값은 빼고 봄 */
   function hasOnly(text, items, keep) { const B = nz(strip(text)), K = new Set([].concat(...keep.map(valuesOf))); return items.some(x => valuesOf(x).some(v => !K.has(v) && inText(v, B))); }
-  const API = { sumLine, hasOnly, pick, idOf, failedQueries, misattributed, sayMis, fixMis, mixedSums, sayMix, dropMix, noteOf };
+  const API = { sumLine, wrongRows, hasOnly, pick, idOf, failedQueries, misattributed, sayMis, fixMis, mixedSums, sayMix, dropMix, noteOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ATABLES = API;
 })(typeof window !== 'undefined' ? window : globalThis);
