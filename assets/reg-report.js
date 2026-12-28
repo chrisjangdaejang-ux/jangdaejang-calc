@@ -41,11 +41,32 @@
     out.joint = /공\s*동\s*담\s*보\s*목\s*록|공\s*동\s*담\s*보/.test(one);
     return out;
   }
+  /* ⑨ 재구성 문서용: 파서가 나눈 줄(순위번호·접수 날짜)마다 원문에서 '접수번호(제N호)'와 '등기원인 날짜'를 찾아요.
+     같은 순위번호·같은 접수 날짜가 원문에 딱 한 번 나올 때만 붙이고, 아니면 비워 둬요(지어내지 않음) */
+  const reEsc = v => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function rowExtra(text, reg) {
+    const one = String(text == null ? '' : text).replace(/\s+/g, ' ');
+    const gi = one.search(/【\s*갑\s*구\s*】|소\s*유\s*권\s*에\s*관\s*한/), ei = one.search(/【\s*을\s*구\s*】|소\s*유\s*권\s*이\s*외/);
+    const part = { gap: gi >= 0 ? one.slice(gi, ei > gi ? ei : undefined) : one, eul: ei >= 0 ? one.slice(ei) : '' };
+    ['gap', 'eul'].forEach(k => (reg[k] || []).forEach(x => {
+      if (!x || !/^\d{4}-\d{2}-\d{2}$/.test(x.at || '') || !part[k]) return;
+      const [y, m, d] = x.at.split('-').map(Number);
+      const R = new RegExp('(?:^|\\s)' + reEsc(x.no) + '\\s*(?![\\d번년월일호-])[^년]{0,60}?' + y + '\\s*년\\s*' + m + '\\s*월\\s*' + d + '\\s*일\\s*제\\s*([\\d,-]{1,12})\\s*호(?:\\s*(\\d{4})\\s*년\\s*(\\d{1,2})\\s*월\\s*(\\d{1,2})\\s*일)?', 'g');
+      const hits = []; let h; while ((h = R.exec(part[k]))) { hits.push(h); if (hits.length > 1) break; }
+      if (hits.length !== 1) return;
+      const v = { rno: hits[0][1].replace(/,/g, '') };
+      if (hits[0][2] && +hits[0][3] >= 1 && +hits[0][3] <= 12 && +hits[0][4] >= 1 && +hits[0][4] <= 31) v.cAt = `${hits[0][2]}-${String(hits[0][3]).padStart(2, '0')}-${String(hits[0][4]).padStart(2, '0')}`;
+      try { Object.defineProperty(x, '_x', { value: v, enumerable: false, configurable: true, writable: true }); } catch (e) {}
+    }));
+  }
+  let GG = null;
   /** guard-core parseText 결과에 표제부 정보를 붙여요(눈에 안 보이는 칸 — JSON·서버로 나가지 않음). 파서 파일은 그대로 */
   function hook(G) {
-    if (!G || !G.parseText || G.parseText.__rr) return;
+    if (!G || !G.parseText) return;
+    GG = G;
+    if (G.parseText.__rr) return;
     const orig = G.parseText;
-    const w = function (text, o) { const r = orig.apply(this, arguments); try { if (r && typeof r === 'object') Object.defineProperty(r, 'title', { value: title(text), enumerable: false, configurable: true, writable: true }); } catch (e) {} return r; };
+    const w = function (text, o) { const r = orig.apply(this, arguments); try { if (r && typeof r === 'object') { Object.defineProperty(r, 'title', { value: title(text), enumerable: false, configurable: true, writable: true }); rowExtra(text, r); } } catch (e) {} return r; };
     w.__rr = 1; G.parseText = w;
   }
 
@@ -106,7 +127,8 @@
       .concat(live(reg && reg.gap).filter(x => /담보가등기/.test(x.purpose || '') && /^\d{4}-\d{2}-\d{2}$/.test(x.at || '')).map(x => x.at)).sort()[0];
     return d || '';
   }
-  /** o = { zone:{z,sure,alt,note}, dep, sale(예상 경매가), at(기준 담보 날짜), unk(을구를 다 못 읽음) } */
+  /** o = { zone:{z,sure,alt,note}, dep, sale(예상 경매가), at(기준 담보 날짜), unk(을구를 다 못 읽음), unsure(등기부 어딘가 판독 불가), use(건물 용도 — '' = 모름) }
+     전제(지역 확정·등기부 전부 판독·주택 용도) 가운데 하나라도 불확실하면 lv 'n' + 금액 없는 문장 — 회수액 계산에도 넣지 않아요(get 없음) */
   function smallPrio(o) {
     const Z = o.zone || {}, z = Z.z, dep = +o.dep || 0, at = o.at || '';
     const row = at ? SMALL.find(r => at >= r.from) : SMALL[0];
@@ -120,9 +142,14 @@
     const half = o.sale > 0 ? Math.round(o.sale / 2) : 0;
     if (!(dep > 0)) { res.t = `${ZONES[z]}: 보증금 ${man(c[0])} 이하면 ${man(c[1])}까지 먼저 받아요`; res.s = basis + '. 보증금을 넣으면 내가 대상인지 바로 봐 드려요.'; }
     else if (dep > c[0]) { res.lv = 'y'; res.t = `내 보증금 ${man(dep)}은 최우선변제 대상(${man(c[0])} 이하)이 아니에요`; res.s = basis + '. 경매 때 먼저 떼어 주는 돈 없이 확정일자 순서로만 받아요.'; }
-    else { res.lv = Z.sure && !o.unk ? 'g' : 'n'; res.get = Math.min(dep, c[1], half || c[1]); res.t = `최우선변제 대상이에요 — 경매 때 최대 ${man(res.get)}을 다른 빚보다 먼저 받아요`;
+    else {
+      const use = String(o.use || ''), notHome = /근린생활|업무시설|판매시설|숙박시설|공장|창고/.test(use) && !/오피스텔/.test(use);
+      const why = [!Z.sure && (Z.note || '집이 있는 곳이 어느 지역 기준인지 확정하지 못했어요.'), (o.unk || o.unsure) && '등기부 일부를 읽지 못해 기준이 되는 담보 날짜·앞선 권리를 확정하지 못했어요.',
+        !use && '건물 용도(주택인지)를 확인하지 못했어요.', notHome && `건물 용도가 '${use}'예요. 주택이 아니면 실제로 집으로 쓰는지에 따라 보호 여부가 갈려요.`].filter(Boolean);
+      if (why.length) { res.t = '최우선변제 대상인지 아직 확정할 수 없어요'; res.s = why.join(' ') + ' 그래서 먼저 받는 돈을 아래 계산에 넣지 않았어요. 원본·건축물대장으로 확인한 뒤 판단해 주세요.'; return res; }
+      res.lv = 'g'; res.get = Math.min(dep, c[1], half || c[1]); res.t = `최우선변제 대상이에요 — 경매 때 최대 ${man(res.get)}을 다른 빚보다 먼저 받아요`;
       res.s = basis + `. 단, 경매로 팔린 금액의 절반까지만이고(여러 세입자면 나눠요), 경매 등기 전에 이사·전입신고를 마쳐야 해요.${half && c[1] > half ? ` 예상 경매가의 절반(${man(half)})이 한도라 그만큼만 계산했어요.` : ''}`; }
-    if (!Z.sure && Z.note) res.s += ' ' + Z.note;
+    if (!Z.sure && Z.note && res.lv !== 'n') res.s += ' ' + Z.note;
     return res;
   }
 
@@ -141,19 +168,26 @@
     return '';
   }
   const ymdAdd = (d, months) => { const y = +d.slice(0, 4), m = +d.slice(4, 6) - 1 - months, dt = new Date(Date.UTC(y, m, +d.slice(6, 8) + 1)); return dt.toISOString().slice(0, 10).replace(/-/g, ''); };
-  /** 개별 거래 [{d:'YYYYMMDD', a 전용㎡, p 만원}] → 기간 규칙(시·군·구 마지막 계약일 to 기준 3개월 5건 이상 → 아니면 1년 → 아니면 3년) 가운데값 */
+  /** 개별 거래 [{d:'YYYYMMDD', a 전용㎡, p 만원}] → 공용 시세 시트(price-sheet.js bandRep)와 같은 기간 규칙:
+     시·군·구 마지막 계약일(to) 기준 '같은 면적' 거래가 최근 3개월 5건 이상이면 3개월, 아니면 최근 1년(1건 이상, 5건 미만은 참고용).
+     1년 안에 같은 면적 거래가 없으면: 면적 차이 20% 안의 거래가 1년 안에 3건 이상일 때만 3.3㎡(1평)당 값으로 환산(환산이라고 밝힘), 그것도 없으면 null(자동 추정 안 함 — 직접 입력 안내).
+     area 를 모르면(0) 같은 집인지 맞출 수 없어 null */
+  const REP_MIN = 5, SAME = area => Math.max(2, area * 0.05);
   function repOf(rows, to, area) {
+    if (!(area > 0) || !/^\d{8}$/.test(String(to || ''))) return null;
     const md = a => { const b = a.slice().sort((x, y) => x - y), k = b.length; return k ? (k % 2 ? b[(k - 1) / 2] : (b[k / 2 - 1] + b[k / 2]) / 2) : 0; };
-    for (const [mo, lab, min] of [[3, '최근 3개월', 5], [12, '최근 1년', 1], [36, '최근 3년', 1]]) {
-      const from = ymdAdd(to, mo), R = rows.filter(r => r.d >= from && r.d <= to && r.p > 0);
-      if (R.length < min) continue;
-      const same = area > 0 ? R.filter(r => Math.abs(r.a - area) <= Math.max(2, area * 0.05)) : R;
-      const ppy = Math.round(md(R.filter(r => r.a > 0).map(r => r.p / r.a * PY)));
-      if (same.length) return { n: same.length, med: Math.round(md(same.map(r => r.p))), ppy, from, to, lab, few: same.length < 5, by: 'same' };
-      if (area > 0 && ppy > 0) return { n: R.length, med: Math.round(ppy * area / PY), ppy, from, to, lab, few: R.length < 5, by: 'ppy' };
-    }
+    const win = mo => { const from = ymdAdd(to, mo); return { from, R: rows.filter(r => r.d >= from && r.d <= to && r.p > 0 && r.a > 0) }; };
+    const sameOf = R => R.filter(r => Math.abs(r.a - area) <= SAME(area));
+    const w3 = win(3), s3 = sameOf(w3.R), w12 = win(12), s12 = sameOf(w12.R);
+    const ppyOf = R => Math.round(md(R.map(r => r.p / r.a * PY)));
+    if (s3.length >= REP_MIN) return { n: s3.length, med: Math.round(md(s3.map(r => r.p))), ppy: ppyOf(s3), from: w3.from, to, lab: '최근 3개월', few: false, by: 'same' };
+    if (s12.length) return { n: s12.length, med: Math.round(md(s12.map(r => r.p))), ppy: ppyOf(s12), from: w12.from, to, lab: '최근 1년', few: s12.length < REP_MIN, by: 'same', n3: s3.length };
+    const nb = w12.R.filter(r => Math.abs(r.a - area) <= area * 0.2);
+    if (nb.length >= 3) { const ppy = ppyOf(nb); return { n: nb.length, med: Math.round(ppy * area / PY), ppy, from: w12.from, to, lab: '최근 1년', few: true, by: 'ppy' }; }
     return null;
   }
+  /** 시세 파일의 평형(전용 a㎡)이 등기부 전용면적과 같은 집인지 — 아니면 그 평형 시세를 쓰지 않아요 */
+  const sameArea = (a, area) => area > 0 && a > 0 && Math.abs(a - area) <= Math.max(3, area * 0.1);
   /** E = { get(경로) → Promise<json|null>, ps() → Promise<JDJ_PRICE|null>, DATA } · t = title(...) → { code, kind, bld:{use, by}, price:{…}|null, why } */
   async function lookup(t, E) {
     const p = addrParts(t && t.addr), out = { p, code: '', kind: '', bld: null, price: null, why: '' };
@@ -170,6 +204,7 @@
     if (!out.bld && t && t.use) out.bld = { use: t.use, by: '등기부 표제부' };
     out.kind = kindOf(t, out.bld && out.bld.use);
     const tries = out.kind ? [out.kind] : ['apt', 'offi', 'villa'];
+    if (!(area > 0)) { out.why = 'area'; return out; }   // 전용면적을 못 읽으면 어느 평형 시세인지 맞출 수 없어 자동 추정 안 함
     for (const k of tries) {
       if (!jb) break;
       let r = null;
@@ -178,11 +213,12 @@
         let units = null;
         if (PS && PS.loadSgg) { const g = await PS.loadSgg(out.code).catch(() => null); units = g && g.units; }
         if (!units) { const j = await E.get(`price/${out.code}.json`).catch(() => null); units = j && j.units; }
-        const us = (units || []).filter(u => u[1] === p.dong && String(u[8] == null ? '' : u[8]) === jb);
+        const us = (units || []).filter(u => u[1] === p.dong && String(u[8] == null ? '' : u[8]) === jb && sameArea(+u[4] || 0, area));   // 같은 면적대 평형만(20㎡ 집에 84㎡ 시세 금지)
+        if (!us.length && (units || []).some(u => u[1] === p.dong && String(u[8] == null ? '' : u[8]) === jb)) out.why = 'area';
         if (us.length) {
-          const u = area > 0 ? near(us, area, x => +x[4] || 0) : us[0];
+          const u = near(us, area, x => +x[4] || 0);
           let rep = PS && PS.bandRep ? PS.bandRep(u, units) : null;
-          if (rep) rep = { n: rep.n, med: rep.med, ppy: rep.ppy, from: rep.from, to: rep.to, lab: rep.lab, few: rep.few, by: 'band' };
+          if (rep) rep = rep.med > 0 && (rep.m === 12 || rep.n >= REP_MIN) && rep.lab !== '최근 3년' ? { n: rep.n, med: rep.med, ppy: rep.ppy, from: rep.from, to: rep.to, lab: rep.lab, few: rep.few, by: 'band' } : null;   // 공용 규칙: 3개월 5건 미만이면 1년 — 3개월 몇 건만으로는 쓰지 않음
           else { const to = String((units || []).reduce((m, x) => { const L = x[11] || []; const d = L.length ? String(L[0][0]) : ''; return d > m ? d : m; }, '')); rep = to ? repOf((u[11] || []).filter(x => !x[4]).map(x => ({ d: String(x[0]), a: +x[1], p: +x[3] })), to, +u[4]) : null; }
           if (rep) r = Object.assign(rep, { name: u[2], band: u[3], kind: 'apt', bandArea: +u[4] });
         }
@@ -204,6 +240,7 @@
       if (r) { out.price = r; if (!out.kind) out.kind = k; break; }
     }
     if (!out.price) out.why = out.why || 'price';
+    else if (out.why === 'area') out.why = '';
     return out;
   }
 
@@ -254,21 +291,24 @@
 
   /* ---------- ③ 내 보증금 vs 경매 후 남는 돈 ---------- */
   const RATIO = { apt: 0.8, offi: 0.7, villa: 0.7, '': 0.7 };
-  /** o = { price, ratio, dep, senior, sdep(먼저 들어온 다른 세입자 보증금), prio(최우선변제로 먼저 받는 돈), unk(을구 미확인) } */
+  /** o = { price, ratio, dep, senior, sdep(먼저 들어온 다른 세입자 보증금), sdepKnown(false = 다가구 등인데 모름), prio(최우선변제로 먼저 받는 돈 — 확정일 때만), unk(등기부 일부 미확인) } */
   function money(o) {
     const price = +o.price || 0, dep = +o.dep || 0; if (!(price > 0)) return null;
     const ratio = Math.min(1, Math.max(0.3, +o.ratio || 0.7)), sale = Math.round(price * ratio), senior = +o.senior || 0, sdep = +o.sdep || 0, prio = Math.min(+o.prio || 0, dep);
     const ahead = senior + sdep, left = Math.max(0, sale - prio - ahead), back = dep > 0 ? Math.min(dep, prio + left) : 0, short = dep > 0 ? dep - back : 0;
-    const lv = o.unk ? 'n' : !(dep > 0) ? 'n' : short <= 0 ? 'g' : short < dep * 0.3 ? 'y' : 'r';
-    const t = o.unk ? '을구를 다 읽지 못해 앞선 빚이 더 있을 수 있어요 — 아래 계산을 믿지 말고 원본 금액으로 다시 넣어 주세요'
+    const noSdep = o.sdepKnown === false && !(sdep > 0);
+    const lo = Math.max(0.3, ratio - 0.1), saleLo = Math.round(price * lo), backLo = dep > 0 ? Math.min(dep, prio + Math.max(0, saleLo - prio - ahead)) : 0;
+    const lv = o.unk || noSdep ? 'n' : !(dep > 0) ? 'n' : short <= 0 ? 'g' : short < dep * 0.3 ? 'y' : 'r';
+    const t = o.unk ? '등기부 일부를 읽지 못해 앞선 빚이 더 있을 수 있어요 — 아래 계산을 믿지 말고 원본 금액으로 다시 넣어 주세요'
+      : noSdep && dep > 0 ? '호수별로 나뉘지 않은 건물이라 먼저 들어온 다른 세입자 보증금을 알아야 계산이 맞아요 — 아래 \'직접 바꿔 보기\'에 넣어 주세요'
       : !(dep > 0) ? '내 보증금을 넣으면 경매 때 돌려받을 수 있는 돈을 계산해요'
       : short <= 0 ? '예상 경매가로 계산하면 내 보증금을 모두 돌려받을 수 있는 수준이에요' : `예상 경매가로 계산하면 내 보증금 중 약 ${man(short)}이 모자랄 수 있어요`;
-    return { price, ratio, sale, senior, sdep, prio, ahead, left, dep, back, short, lv, t };
+    return { price, ratio, sale, senior, sdep, prio, ahead, left, dep, back, short, lv, t, lo, saleLo, backLo, noSdep };
   }
   function barsHtml(M) {
     const top = Math.max(M.sale, M.ahead + M.dep, 1), W = v => Math.max(v > 0 ? 1.5 : 0, Math.min(100, v / top * 100)).toFixed(1);
     const bar = (k, v, c, note) => `<div class="rr-bar"><div class="rr-bl"><span>${esc(k)}</span><b>${esc(man(v))}</b></div><div class="rr-bt"><i style="width:${W(v)}%;background:${c}"></i></div>${note ? `<small>${esc(note)}</small>` : ''}</div>`;
-    return `<div class="rr-bars">${bar('예상 경매가', M.sale, '#8B95A1')}${M.prio > 0 ? bar('최우선변제로 내가 먼저 받는 돈', M.prio, '#0E7A4F') : ''}${bar('나보다 먼저 받는 빚(채권최고액)', M.senior, '#E5484D')}${M.sdep > 0 ? bar('먼저 들어온 다른 세입자 보증금', M.sdep, '#F5A524') : ''}${M.dep > 0 ? bar('내 보증금', M.dep, '#191F28') : ''}${M.dep > 0 ? bar('돌려받을 수 있는 돈(추정)', M.back, '#3182F6', M.short > 0 ? `모자랄 수 있는 돈 ${man(M.short)}` : '') : ''}</div>`;
+    return `<div class="rr-bars">${bar(`예상 경매가(시세 × ${Math.round(M.ratio * 100)}% 가정)`, M.sale, '#8B95A1')}${M.prio > 0 ? bar('최우선변제로 내가 먼저 받는 돈', M.prio, '#0E7A4F') : ''}${bar('나보다 먼저 받는 빚(채권최고액)', M.senior, '#E5484D')}${M.sdep > 0 ? bar('먼저 들어온 다른 세입자 보증금', M.sdep, '#F5A524') : ''}${M.dep > 0 ? bar('내 보증금', M.dep, '#191F28') : ''}${M.dep > 0 ? bar('돌려받을 수 있는 돈(추정)', M.back, '#3182F6', M.short > 0 ? `모자랄 수 있는 돈 ${man(M.short)}` : '') : ''}</div>`;
   }
 
   /* ---------- ⑥ 보증보험 가상 심사 ---------- */
@@ -277,25 +317,28 @@
     hf: [{ n: '한국주택금융공사 전세지킴보증(공식 안내에서 최종 확인)', u: 'https://www.hf.go.kr/', at: '' }],
     sgi: [{ n: 'SGI서울보증 전세금보장신용보험(공식 안내에서 최종 확인)', u: 'https://www.sgic.co.kr/', at: '' }]
   };
-  /** c = 등기부·화면에서 알 수 있는 것 { dep, price, senior, metro, jeonse(살아 있는 전세권), bad(권리침해 목록|null=확인 못 함), trust, corp, use, joint, kind } */
+  /** c = 등기부·화면에서 알 수 있는 것 { dep, price, senior(채권최고액 합계|null=모름), sdep(먼저 들어온 다른 세입자 보증금|null=모름), metro, jeonse(살아 있는 전세권), bad(권리침해 목록|null=확인 못 함), trust, corp, use, joint, kind } */
   function guarantees(c) {
     const C = (ok, t, why) => ({ ok, t, why: why || '' }), dep = +c.dep || 0, price = +c.price || 0, senior = c.senior;
     const cap = c.metro == null ? null : c.metro ? 70000 : 50000, capT = c.metro == null ? '보증금 한도(수도권 7억·그 밖 5억 원)' : `보증금 ${man(cap)} 이하(${c.metro ? '수도권' : '수도권 밖'})`;
-    const sen = senior == null ? null : senior;
+    /* 선순위 채권 = 나보다 앞선 근저당 등 채권최고액 + 먼저 들어온 다른 세입자 보증금(보증기관 안내의 '선순위 채권'). 둘 중 하나라도 모르면 통과로 치지 않아요 */
+    const sen = senior == null || c.sdep == null ? null : senior + (+c.sdep || 0);
+    const senWhy = senior == null ? '을구 금액을 다 읽지 못했어요' : c.sdep == null ? '먼저 들어온 다른 세입자 보증금을 모르면 판단할 수 없어요(다가구·단독은 위 \'직접 바꿔 보기\' 칸에 넣어 주세요)' : '';
     const right = c.bad == null ? C(null, '갑구에 경매신청·압류·가압류·가처분·가등기 같은 권리침해가 없음', '등기부 일부를 읽지 못했어요') : C(!c.bad.length, '갑구에 경매신청·압류·가압류·가처분·가등기 같은 권리침해가 없음', c.bad.length ? `있어요: ${c.bad.join('·')}` : '');
     const js = c.jeonse == null ? C(null, '전세권이 설정돼 있지 않음(있으면 말소하거나 보증기관으로 옮겨야 해요)') : C(!c.jeonse, '전세권이 설정돼 있지 않음(있으면 말소하거나 보증기관으로 옮겨야 해요)');
     const tr = C(c.trust == null ? null : !c.trust && !c.corp, '임대인이 신탁회사·법인이 아님(신탁·법인 임대인은 기관마다 따로 심사)', c.trust ? '신탁 등기가 있어요' : c.corp ? '집주인이 법인이에요' : '');
     const use = C(c.use ? !/근린생활|업무시설(?!.*오피스텔)/.test(c.use) || /오피스텔/.test(c.use) : null, '주택(아파트·빌라·단독·주거용 오피스텔)이고 근린생활시설이 아님', c.use ? `건물 용도: ${c.use}` : '건물 용도를 확인하지 못했어요');
     const jt = C(c.joint ? null : true, '공동담보(다른 집과 묶인 근저당)가 아님', c.joint ? '등기부에 공동담보 표시가 있어요 — 살아 있는 근저당에 붙은 것인지 공동담보목록으로 확인해요' : '');
-    const debt = (r, t) => C(dep > 0 && price > 0 && sen != null ? dep + sen <= price * r : null, t, price > 0 ? `추정 시세 ${man(price)} 기준${sen == null ? ' · 선순위 채권 확인 필요' : ''}` : '시세를 찾지 못했어요');
-    const one = (k, n, cs, rest) => { const no = cs.filter(x => x.ok === false), q = cs.filter(x => x.ok == null); return { k, n, cs, rest, lv: no.length ? 'r' : q.length ? 'n' : 'g', r: no.length ? '가입 어려움' : q.length ? '확인 필요' : '등기부 조건은 통과', src: GSRC[k] }; };
+    const debt = (r, t) => C(dep > 0 && price > 0 && sen != null ? dep + sen <= price * r : null, t, price > 0 ? `추정 시세 ${man(price)} 기준${sen == null ? ` · ${senWhy}` : ` · 선순위 채권 ${man(sen)}${+c.sdep > 0 ? `(다른 세입자 보증금 ${man(c.sdep)} 포함)` : ''}`}` : '시세를 찾지 못했어요');
+    /* HF·SGI 는 기준을 공식 원문으로 아직 대조하지 못해(2차 자료) 조건을 다 넘어도 녹색(통과)으로 두지 않아요 — '통과(공식 확인 필요)' */
+    const one = (k, n, cs, rest) => { const no = cs.filter(x => x.ok === false), q = cs.filter(x => x.ok == null), sec = !(GSRC[k] || []).some(x => x.at); return { k, n, cs, rest, lv: no.length ? 'r' : q.length || sec ? 'n' : 'g', r: no.length ? '가입 어려움' : q.length ? '확인 필요' : sec ? '통과(공식 확인 필요)' : '등기부 조건은 통과', src: GSRC[k] }; };
     const COMMON = ['공인중개사를 통한 계약·계약기간 1년 이상', '전입신고·확정일자·실제 거주', '전세계약 기간의 절반이 지나기 전에 신청', '위반건축물이 아님(건축물대장 — 아파트 제외)', '임대인이 보증 금지 대상이 아님(보증기관 조회)'];
     return [
-      one('hug', 'HUG 전세보증금반환보증', [C(dep > 0 && cap ? dep <= cap : null, capT), debt(0.9, '보증금 + 선순위 채권 ≤ 주택가격의 90%'), C(price > 0 && sen != null ? sen <= price * 0.6 : null, '선순위 채권 ≤ 주택가격의 60%'), right, js, use, tr, jt].concat(c.daeji === false ? [C(false, '건물과 땅(대지권)이 모두 임대인 것')] : []),
+      one('hug', 'HUG 전세보증금반환보증', [C(dep > 0 && cap ? dep <= cap : null, capT), debt(0.9, '보증금 + 선순위 채권(근저당 채권최고액 + 먼저 들어온 세입자 보증금) ≤ 주택가격의 90%'), C(price > 0 && sen != null ? sen <= price * 0.6 : null, '선순위 채권 ≤ 주택가격의 60%', sen == null ? senWhy : ''), right, js, use, tr, jt].concat(c.daeji === false ? [C(false, '건물과 땅(대지권)이 모두 임대인 것')] : []),
         COMMON.concat(['HUG는 주택가격을 KB·부동산원 시세(없으면 공시가격 × 140%)로 봐요 — 여기서는 집예보 실거래 시세로 대신 계산했어요'])),
-      one('hf', 'HF 전세지킴보증', [C(dep > 0 && cap ? dep <= cap : null, capT), debt(0.9, '보증금 + 선순위 채권 ≤ 주택가격의 90%'), right, js, use, tr],
+      one('hf', 'HF 전세지킴보증', [C(dep > 0 && cap ? dep <= cap : null, capT), debt(0.9, '보증금 + 선순위 채권(근저당 채권최고액 + 먼저 들어온 세입자 보증금) ≤ 주택가격의 90%'), right, js, use, tr],
         COMMON.concat(['HF 전세자금보증으로 전세대출을 받았거나 함께 신청하는 경우에 들 수 있어요', '기준은 2차 자료(금융사 비교 안내, 2026-12-12 확인)로 정리했어요 — HF 공식 안내에서 꼭 확인'])),
-      one('sgi', 'SGI 전세금보장신용보험', [C(dep > 0 ? (c.kind === 'apt' ? true : dep <= 100000) : null, c.kind === 'apt' ? '아파트는 보증금 한도 없음' : '아파트가 아니면 보증금 10억 원 이하'), debt(1, '보증금 + 선순위 채권 ≤ 주택가격'), right, js, use, tr],
+      one('sgi', 'SGI 전세금보장신용보험', [C(dep > 0 ? (c.kind === 'apt' ? true : dep <= 100000) : null, c.kind === 'apt' ? '아파트는 보증금 한도 없음' : '아파트가 아니면 보증금 10억 원 이하'), debt(1, '보증금 + 선순위 채권(근저당 채권최고액 + 먼저 들어온 세입자 보증금) ≤ 주택가격'), right, js, use, tr],
         COMMON.concat(['기준은 2차 자료(금융사 비교 안내, 2026-12-12 확인)로 정리했어요 — SGI 공식 안내에서 꼭 확인']))
     ];
   }
@@ -325,6 +368,61 @@
     { t: '이사하는 날 바로 전입신고 + 확정일자', s: '잔금을 보내는 날 주민센터나 정부24에서 전입신고를 하고 계약서에 확정일자를 받아요. 보호는 전입신고 다음 날 0시부터 시작돼요. 잔금 직전 등기부를 한 번 더 떼어 그사이 새 근저당이 없는지도 봐요.' },
     { t: '보증금을 다 돌려받기 전엔 주소를 옮기지 않기 · 실제로 살기', s: '만기에 보증금을 못 받았는데 다른 곳으로 전입하면 보호를 잃어요. 꼭 옮겨야 하면 임차권등기명령을 먼저 신청해 등기된 것을 확인한 뒤 옮겨요. 관리비·공과금 영수증처럼 실제로 산 증거를 모아 둬요.' },
     { t: '경매가 시작되면 배당요구 마감일까지 배당요구', s: '집이 경매에 넘어가면 법원이 정한 배당요구 종기(마감일)까지 배당요구를 해야 보증금을 나눠 받아요. 법원 우편·대법원 경매정보를 확인하고 마감일을 놓치지 않게 전문가와 상의해요.' }];
+
+  /* ---------- ⑨ 등기 재구성 문서 — 파서 결과로 표제부·갑구·을구를 인터넷등기소 원본 표 모양으로 다시 그려요 ----------
+     칸: 순위번호 · 등기목적 · 접수 · 등기원인 · 권리자 및 기타사항. 말소된 줄은 빨간 줄긋기, 말소 기록 줄은 [지워진 기록 숨기기]로 함께 숨겨요.
+     판독 못 한 줄·칸은 '읽지 못함'(지어내지 않음). 이름은 가리고 주민번호·주소는 보여 주지 않아요. 좁은 화면(640px 이하)은 한 줄 = 카드 */
+  const NR = '<span class="rr-nr">읽지 못함</span>';
+  const maskNm = v => { if (GG && GG.maskName) return GG.maskName(v); const a = Array.from(String(v || '').trim()); return a.length <= 1 ? '*' : a.length === 2 ? a[0] + '*' : a[0] + '*'.repeat(a.length - 2) + a[a.length - 1]; };
+  const amtLab = p => /전세권/.test(p) ? '전세금' : /임차권/.test(p) ? '임차보증금' : /(압류|가압류|경매|가처분)/.test(p) ? '청구금액' : '채권최고액';
+  const noKey = n => { const m = /^(\d+)(?:-(\d+))?$/.exec(String(n)); return m ? +m[1] * 1000 + (+m[2] || 0) : -1; };
+  function docRow(x) {
+    const X = x._x || {}, off = !!(x.cancelled && !x.rec && !x.sub);
+    const td = (h, v) => `<td data-h="${h}"><span>${v}</span></td>`;
+    const rc = x.at ? `${esc(dot(x.at))}${X.rno ? `<br>제${esc(X.rno)}호` : ''}` : NR;
+    const cause = [X.cAt ? esc(dot(X.cAt)) : '', esc(x.cause || '')].filter(Boolean).join(' ') || '<span class="rr-dash">—</span>';
+    const who = [];
+    if (x.amount) who.push(`${amtLab(x.purpose)} 금${esc(x.amount)}원`); else if (x.amtBad) who.push(`${amtLab(x.purpose)} ${NR}`);
+    if (x.owners && x.owners.length) x.owners.forEach(o => who.push(`공유자 지분 ${o.den > 0 && o.num > 0 ? `${o.den}분의 ${o.num}` : NR} ${o.name ? esc(maskNm(o.name)) : NR}`));
+    else if (x.holder) who.push(`${esc(x.role || '권리자')} ${esc(maskNm(x.holder))}`);
+    if (x.trust) who.push('신탁원부 있음');
+    if (x.cut && x.cut.length) who.push(esc(x.cut.map(n => n + '번 등기 말소').join(', ')));
+    return { k: noKey(x.no), h: `<tr class="${off ? 'off' : ''}${x.rec ? ' rec' : ''}">${td('순위번호', esc(x.no))}${td('등기목적', esc(x.purpose) + (off ? ' <em class="rr-offtag">말소됨</em>' : ''))}${td('접수', rc)}${td('등기원인', cause)}${td('권리자 및 기타사항', who.join('<br>') || '<span class="rr-dash">—</span>')}</tr>` };
+  }
+  const HEAD = '<thead><tr><th class="c1">순위번호</th><th class="c2">등기목적</th><th class="c3">접수</th><th class="c4">등기원인</th><th>권리자 및 기타사항</th></tr></thead>';
+  function docSec(sec, rows, miss, q) {
+    const nm = sec === 'gap' ? '갑구' : '을구', cap = sec === 'gap' ? '【 갑 구 】 ( 소유권에 관한 사항 )' : '【 을 구 】 ( 소유권 이외의 권리에 관한 사항 )';
+    const whole = (t) => `<tr class="nr"><td data-h="${nm}" colspan="5"><span>${t}</span></td></tr>`;
+    let body = '';
+    if (miss.some(z => z.k === sec)) body = whole(`<b>${nm}를 읽지 못했어요</b> — ${nm} 전체를 원본에서 직접 확인해 주세요.`);
+    else {
+      const R = (rows || []).map(docRow);
+      miss.filter(z => z.k === 'rows').map(z => /^(갑구|을구)\s+(\S+?)번 줄/.exec(z.t)).filter(x => x && x[1] === nm).forEach(x => {
+        R.push({ k: x[2] === '첫' ? -1 : noKey(x[2]), h: `<tr class="nr"><td data-h="순위번호"><span>${esc(x[2] === '첫' ? '(앞부분)' : x[2])}</span></td><td data-h="내용" colspan="4"><span>${NR} — 이 줄은 글자를 제대로 나누지 못했어요. 원본에서 직접 확인해 주세요.</span></td></tr>` });
+      });
+      R.sort((a, b) => a.k - b.k);
+      body = R.map(r => r.h).join('');
+      if (miss.some(z => z.k === sec + 'Rows')) body += whole(`${NR} — ${nm}에 적힌 줄을 읽지 못했어요.`);
+      if (!R.length && sec === 'eul' && q.eulNone) body = whole('기록사항 없음(등기부에 그렇게 적혀 있어요)');
+      else if (!body) body = whole('읽은 줄이 없어요 — 원본에서 확인해 주세요.');
+    }
+    return `<table class="rr-dt"><caption>${cap}</caption>${HEAD}<tbody>${body}</tbody></table>`;
+  }
+  function docHtml(reg, sum) {
+    reg = reg || {}; const T = reg.title || {}, q = reg.q || {}, miss = q.miss || [];
+    const area = +T.area || 0, kv = (h, v) => `<tr><th>${h}</th><td>${v}</td></tr>`;
+    const tMiss = miss.some(z => z.k === 'title');
+    const title = `<table class="rr-tb rr-tt"><caption>【 표 제 부 】${T.kind ? ` ( ${esc(T.kind)} )` : ''}</caption><tbody>${tMiss ? `<tr class="nr"><td colspan="2">${NR} — 표제부를 찾지 못했어요. 원본에서 확인해 주세요.</td></tr>` : ''}
+      ${kv('소재지번·건물명칭 및 번호', T.addr ? esc(T.addr) : NR)}${kv('건물 종류(표제부 글자)', T.use ? esc(T.use) : NR)}${kv('전유부분 면적', area ? `${area}㎡ (${py(area)}평)` : T.kind && T.kind !== '집합건물' ? '<span class="rr-dash">—</span> (호수별 전유부분이 없는 건물)' : NR)}
+      ${T.kind === '집합건물' ? kv('대지권', T.daeji ? '대지권 표시 있음' : NR) : ''}</tbody></table>`;
+    const nOff = (reg.gap || []).concat(reg.eul || []).filter(x => x.cancelled && !x.rec && !x.sub).length;
+    const n = (reg.gap || []).length + (reg.eul || []).length;
+    return `<h3>등기 재구성 문서 보기 <small>원본 표 모양 · 말소 줄은 빨간 줄</small></h3>
+      <p class="rr-doc-top"><b>원본과 꼭 맞춰 보세요.</b> 올린 파일에서 집예보가 읽은 내용으로 원본(인터넷등기소 발급 등기부) 표 모양을 다시 그린 것이라 원본이 아니에요. 순위번호·접수 날짜·금액이 원본과 같은지 한 줄씩 대조해 주세요. 이름은 가리고, 주민번호·주소는 넣지 않았어요.${miss.length ? `<br><b class="rr-nrb">읽지 못한 곳: ${esc(miss.map(z => z.t).join(' · '))}</b> — '읽지 못함' 칸은 원본으로만 확인할 수 있어요.` : ''}</p>
+      <div class="rr-doc-tools"><button type="button" data-rr-off data-n="${nOff ? ` (${nOff}줄)` : ''}" aria-pressed="false">지워진 기록 숨기기${nOff ? ` (${nOff}줄)` : ''}</button><button type="button" data-rr-go="ez">쉽게 읽는 등기부로 가기 ↓</button></div>
+      <details class="rr-x rr-docv" data-rr-doc><summary>표제부·갑구·을구 표 펼치기 (${n}줄)</summary><div class="rr-docb">${title}${docSec('gap', reg.gap, miss, q)}${docSec('eul', reg.eul, miss, q)}
+      <p class="rr-src">'—'는 원본에 없거나 집예보가 따로 읽지 않는 칸이에요. 접수번호(제○호)·등기원인 날짜는 원문에서 같은 순위번호·날짜가 한 번만 보일 때만 적었어요.</p></div></details>`;
+  }
 
   /* ---------- 화면 ---------- */
   const CSS = `.rr{border:1.5px solid #E5E8EB;border-radius:18px;background:#fff;padding:16px;margin:0 0 14px;font-size:15px;line-height:1.6;color:#191F28;word-break:keep-all;overflow-wrap:anywhere}
@@ -356,6 +454,17 @@
 .rr-note{font-size:12.5px;color:#6B7684;border-top:1px solid #F0F1F3;margin-top:18px;padding-top:10px;line-height:1.65}
 .rr-doc-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}.rr-doc-tools button{min-height:40px;border:1px solid #D1D6DB;background:#fff;border-radius:999px;font:inherit;font-size:13.5px;font-weight:700;padding:0 12px;cursor:pointer}
 .rr-hide-off .ez-rows li.ez-off{display:none}
+.rr-doc-top{background:#FFF8E6;border:1px solid #F5D48A;border-radius:12px;padding:10px 12px;font-size:13.5px;color:#4E3B00}.rr-nrb{color:#B42318}
+.rr-docb{padding:0 0 10px}.rr-tt caption,.rr-dt caption{text-align:left;font-weight:800;font-size:14px;color:#191F28;padding:10px 0 4px}
+.rr-dt{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;margin:4px 0 10px;border-top:2px solid #333D4B}
+.rr-dt th,.rr-dt td{border:1px solid #E5E8EB;padding:6px;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:keep-all}.rr-dt th{background:#F7F8FA;font-weight:700;color:#4E5968}
+.rr-dt th.c1{width:4.2em}.rr-dt th.c2{width:22%}.rr-dt th.c3{width:8.5em}.rr-dt th.c4{width:17%}
+.rr-dt tr.off td>span{color:#B42318;text-decoration:line-through;text-decoration-color:#E5484D;text-decoration-thickness:1.5px}.rr-offtag{font-style:normal;font-size:11.5px;font-weight:800;color:#fff;background:#E5484D;border-radius:6px;padding:0 5px;text-decoration:none;display:inline-block}
+.rr-dt tr.nr td{background:#FFF5F5}.rr-nr{display:inline-block;font-weight:800;color:#B42318;background:#FDECEC;border-radius:6px;padding:0 6px}.rr-dash{color:#8B95A1}
+.rr-hide-off .rr-dt tr.off,.rr-hide-off .rr-dt tr.rec{display:none}
+@media(max-width:640px){.rr-dt{table-layout:auto;border-top:0}.rr-dt thead{display:none}.rr-dt,.rr-dt tbody,.rr-dt tr,.rr-dt td{display:block;width:100%}
+.rr-dt caption{display:block}.rr-dt tr{border:1px solid #E5E8EB;border-radius:12px;margin:8px 0;padding:6px 10px;background:#fff}.rr-dt tr.off{border-color:#F5B5B5}
+.rr-dt td{border:0;padding:3px 0;display:grid;grid-template-columns:6.8em minmax(0,1fr);gap:8px}.rr-dt td::before{content:attr(data-h);color:#6B7684;font-weight:700;font-size:12.5px}.rr-dt tr.nr td{background:none}}
 @media print{.rr details{display:block}.rr details>*{display:block}.rr-in input{border:0}}`;
   function style() { if (typeof document === 'undefined' || document.getElementById('rrCss')) return; const s = document.createElement('style'); s.id = 'rrCss'; s.textContent = CSS; document.head.appendChild(s); }
 
@@ -368,16 +477,19 @@
     const kind = L.kind || kindOf(t, L.bld && L.bld.use);
     const ratio = +st.ratio > 0 ? +st.ratio / 100 : RATIO[kind] || 0.7;
     const zone = zoneOf(p), at = baseDate(reg), sale = price > 0 ? Math.round(price * ratio) : 0;
-    const SP = smallPrio({ zone, dep: st.dep, sale, at, unk: eulUnk });
-    const M = money({ price, ratio, dep: st.dep, senior: sum.senior, sdep: st.sdep, prio: SP.lv === 'g' || (SP.lv === 'n' && SP.get) ? SP.get || 0 : 0, unk: eulUnk });
-    const A = areas(rep, sum, { reg, price, left: M ? M.left : null, short: M && !M.unk ? M.short : 0 });
+    const use = L.bld ? L.bld.use : (t.use || '');   // 건축물대장 → 없으면 등기부 표제부 글자
+    /* 먼저 들어온 다른 세입자 보증금: 호수별로 나뉜 집(집합건물)이면 같은 집에 다른 세입자가 없어 0, 그 밖(다가구·단독 등)은 사용자가 칸에 넣어야(0 포함) 알 수 있어요 */
+    const sdepKnown = t.kind === '집합건물' || !!st.sdepSet || +st.sdep > 0, sdep = +st.sdep || 0;
+    const SP = smallPrio({ zone, dep: st.dep, sale, at, unk: eulUnk, unsure: !!sum.unsure, use });
+    const M = money({ price, ratio, dep: st.dep, senior: sum.senior, sdep, sdepKnown, prio: SP.lv === 'g' ? SP.get || 0 : 0, unk: eulUnk || !!sum.unsure });   // 최우선변제는 확정(g)일 때만 계산에 넣음
+    const A = areas(rep, sum, { reg, price, left: M ? M.left : null, short: M && M.lv !== 'n' ? M.short : 0 });
     const V = verdict(A, sum);
     const F = sum.flags || {}, bad = gapUnk ? null : [F.auction && '경매개시결정', F.seize && '압류·가압류·가처분', F.prov && '가등기'].filter(Boolean);   // flags.seize = 압류·가압류·가처분(guard-core 분류)
     const sd = sidoFull(p.sido), metro = sd ? METRO_SIDO.indexOf(sd) >= 0 : null;
-    const use = L.bld ? L.bld.use : '', corp = /(주식회사|\(주\)|유한회사|법인)/.test(sum.owner || '');
-    const cx = { dep: st.dep, price, senior: eulUnk ? null : sum.senior, metro, jeonse: eulUnk ? null : (sum.liens || []).some(l => l.kind === '전세권'), bad, trust: gapUnk ? null : !!F.trust, corp, use, joint: !!t.joint, kind, daeji: t.daeji, area: t.area };
+    const corp = /(주식회사|\(주\)|유한회사|법인)/.test(sum.owner || '');
+    const cx = { dep: st.dep, price, senior: eulUnk || sum.unsure ? null : sum.senior, sdep: sdepKnown ? sdep : null, metro, jeonse: eulUnk ? null : (sum.liens || []).some(l => l.kind === '전세권'), bad, trust: gapUnk ? null : !!F.trust, corp, use, joint: !!t.joint, kind, daeji: t.daeji, area: t.area };
     const GU = guarantees(cx), LO = loans(cx, GU[0]);
-    return { t, p, kind, price, auto, ratio, sale, zone, SP, M, A, V, GU, LO, eulUnk, gapUnk, use, metro };
+    return { t, p, kind, price, auto, ratio, sale, zone, SP, M, A, V, GU, LO, eulUnk, gapUnk, use, metro, sdepKnown };
   }
   function moveWarn(use) {
     if (!use) return '';
@@ -392,9 +504,9 @@
   function priceHow(m, L) {
     const P = L && L.price;
     if (+((m.st || {}).price) > 0) return '직접 넣은 시세로 계산했어요.';
-    if (!P) return L && L.why === 'wait' ? '집예보 실거래 시세를 찾는 중이에요…' : '이 집의 실거래 시세를 찾지 못했어요(주소·지번을 읽지 못했거나 최근 거래가 없어요). 위 칸에 시세를 직접 넣으면 계산해요.';
+    if (!P) return L && L.why === 'wait' ? '집예보 실거래 시세를 찾는 중이에요…' : L && L.why === 'area' ? '등기부 전용면적과 같은 면적대의 거래를 찾지 못해(또는 전용면적을 읽지 못해) 다른 평형 시세는 쓰지 않았어요. \'직접 바꿔 보기\'에 집값을 넣으면 계산해요.' : '이 집의 최근 1년 실거래 시세를 찾지 못했어요(주소·지번을 읽지 못했거나 1년 안에 같은 면적 거래가 없어요). \'직접 바꿔 보기\'에 집값을 넣으면 계산해요.';
     const area = +(m.t && m.t.area) || 0;
-    return `${esc(P.name || '')}${P.band ? ` ${esc(P.band)}` : ''} ${esc(P.lab)}(${dot(P.from)}~${dot(P.to)} 계약) 실거래 ${P.n}건의 가운데값 ${esc(man(P.med))}${P.by === 'ppy' ? `(같은 면적 거래가 없어 전용 3.3㎡(1평)당 ${esc(man(P.ppy))} × 내 집 전용 ${area}㎡로 환산)` : P.ppy ? ` · 전용 3.3㎡(1평)당 ${esc(man(P.ppy))}` : ''}${P.few ? ' · 거래가 적어 참고용이에요' : ''}.`
+    return `${esc(P.name || '')}${P.band ? ` ${esc(P.band)}` : ''} ${esc(P.lab)}(${dot(P.from)}~${dot(P.to)} 계약) 실거래 ${P.n}건의 가운데값 ${esc(man(P.med))}${P.by === 'ppy' ? `(1년 안에 같은 면적 거래가 없어 면적 차이 20% 안 거래 ${P.n}건의 전용 3.3㎡(1평)당 ${esc(man(P.ppy))} × 내 집 전용 ${area}㎡(${py(area)}평)로 환산)` : P.ppy ? ` · 전용 3.3㎡(1평)당 ${esc(man(P.ppy))}` : ''}${P.few ? ' · 거래가 적어 참고용이에요' : ''}.`
       + ` 자료: 국토교통부 실거래가 신고(집예보 공개 자료${L.dataTo ? `, ${String(L.dataTo).slice(0, 4)}년 ${+String(L.dataTo).slice(4, 6)}월 신고분까지` : ''}).`;
   }
   function html(m, L, st, reg, sum) {
@@ -406,7 +518,7 @@
     const M = m.M;
     const moneyS = `<h3>내 보증금 vs 경매 후 남는 돈 <small>추정</small></h3>
       <div class="rr-in"><label>내 보증금(만원)<input data-rr="dep" inputmode="numeric" value="${st.dep ? Math.round(st.dep).toLocaleString() : ''}" placeholder="예: 30,000"></label><label>월세(만원, 없으면 0)<input data-rr="wolse" inputmode="numeric" value="${st.wolse ? Math.round(st.wolse).toLocaleString() : ''}" placeholder="예: 0"></label></div>
-      <div data-rr-money>${moneyBody(m, L, st)}</div>`;
+      <div data-rr-money>${moneyBody(m, L, st)}</div>`;   // 예전 '내 보증금 순서 — 참고 계산' 칸(reg-upload)은 이 그래프로 합쳤어요(집값·낙찰가율은 '직접 바꿔 보기')
     const keep = `<h3>보증금 지키는 3가지 조건</h3><ol class="rr-keep">${KEEP.map((k, i) => `<li><label><input type="checkbox" data-rr-keep="${i}"> ${esc(k.t)}</label><p>${esc(k.s)}</p></li>`).join('')}</ol>`;
     const sp = `<h3>최우선변제 <small>소액 세입자가 먼저 받는 돈</small></h3><div data-rr-sp>${spBody(m)}</div>`;
     const gu = `<h3>보증보험 가상 심사 <small>등기부로 볼 수 있는 조건만</small></h3><div data-rr-gu>${guBody(m, st.tab || 'hug')}</div>`;
@@ -419,18 +531,27 @@
       <tr><th>전용면적</th><td>${area ? `${area}㎡ (${py(area)}평)` : '읽지 못했어요'}</td></tr>
       <tr><th>채권최고액 합계</th><td>${m.eulUnk ? `확인 필요${sum.senior > 0 ? `(읽은 것만 ${esc(man(sum.senior))})` : ''}` : sum.senior > 0 ? `${esc(man(sum.senior))} (${(sum.liens || []).length}건)` : '없어요'}</td></tr>
       <tr><th>거래 조건</th><td data-rr-deal>${dealTxt(st)}</td></tr></tbody></table>`;
-    const doc = `<h3>등기부 원본과 맞춰 보기 <small>말소 줄은 줄을 그어 보여 드려요</small></h3><p class="rr-src">아래 '쉽게 읽는 등기부'는 올린 파일을 다시 정리한 것이에요. 순위번호·접수 날짜·금액이 원본과 같은지 한 줄씩 맞춰 보세요. 원본이 우선이에요.</p>
-      <div class="rr-doc-tools"><button type="button" data-rr-off aria-pressed="false">지워진(말소) 기록 숨기기</button><button type="button" data-rr-go="ez">쉽게 읽는 등기부로 가기 ↓</button></div>`;
+    const doc = docHtml(reg, sum);
     const note = `<p class="rr-note">${esc(asof)}이에요. 계약하기 전과 잔금 보내기 직전에 인터넷등기소에서 최신 등기부를 다시 떼어 확인해 주세요(그사이 새 대출·압류가 생길 수 있어요). <a href="https://www.iros.go.kr/" target="_blank" rel="noopener">인터넷등기소 ↗</a><br>이 화면은 올린 등기부 글자를 이 기기 안에서 읽어 정리한 참고 자료예요. 법적 효력이 없고, 보증 가입·대출 승인이나 법률 판단이 아니에요. 계약 전 공인중개사·법무사·변호사와 함께 확인해 주세요. 시세·경매가는 공개 실거래로 만든 추정이에요.</p>`;
     return `<section class="rr" aria-label="등기부 진단 결과">${head}${moveWarn(m.use)}${area3}${moneyS}${keep}${sp}${gu}${lo}${sumT}${doc}${note}</section>`;
   }
   function dealTxt(st) { return st.dep > 0 ? `보증금 ${esc(man(st.dep))}${st.wolse > 0 ? ` / 월세 ${esc(man(st.wolse))}` : ' (전세)'}` : '위 \'내 보증금\' 칸에 넣으면 채워져요'; }
-  function moneyBody(m, L, st) {
+  function moneyOut(m, st) {
     const M = m.M;
-    const how = `<details class="rr-how"><summary>예상 경매가는 어떻게 쟀나요?</summary><div><p>${priceHow(Object.assign({}, m, { st }), L)}</p><p>예상 경매가 = 시세 × ${Math.round(m.ratio * 100)}%(${m.kind === 'apt' ? '아파트' : '아파트 외'} 보수적 가정 — 실제 낙찰가율은 지역·시기마다 달라요).${M ? ` = ${esc(man(M.sale))}` : ''}</p><p>여기서 최우선변제(대상일 때) → 나보다 먼저 받는 빚(을구 채권최고액 합계) → 먼저 들어온 다른 세입자 보증금 순서로 빼고 남는 돈으로 계산했어요. 경매 비용·밀린 세금(당해세)은 넣지 않은 단순 추정이에요. 내 전입·확정일자가 근저당보다 빠르면 그 근저당은 나보다 뒤예요.</p>
-      <div class="rr-in"><label>시세 직접 고치기(만원)<input data-rr="price" inputmode="numeric" value="${+st.price > 0 ? Math.round(st.price).toLocaleString() : ''}" placeholder="${m.auto ? Math.round(m.auto).toLocaleString() : '예: 50,000'}"></label><label>경매 팔림 비율(%)<input data-rr="ratio" inputmode="numeric" value="${+st.ratio > 0 ? st.ratio : ''}" placeholder="${Math.round(m.ratio * 100)}"></label><label class="rr-w">먼저 들어온 다른 세입자 보증금 합계(만원, 다가구 등)<input data-rr="sdep" inputmode="numeric" value="${st.sdep ? Math.round(st.sdep).toLocaleString() : ''}" placeholder="모르면 비워 두세요"></label></div></div></details>`;
-    if (!M) return `<p class="rr-m lv-n">시세를 찾지 못해 아직 계산하지 못했어요</p>${how}`;
-    return `<p class="rr-m lv-${M.lv}">${esc(M.t)}</p><p class="rr-src">추정 시세 ${esc(man(m.price))}${+st.price > 0 ? '(직접 넣은 값)' : ' · 집예보 실거래 기준'}</p>${barsHtml(M)}${how}`;
+    if (!M) return `<p class="rr-m lv-n">시세를 찾지 못해 아직 계산하지 못했어요</p><p class="rr-src">아래 '직접 바꿔 보기'에 집값을 넣으면 바로 계산해요.</p>`;
+    const lo = M.dep > 0 && M.lv !== 'n' ? `<p class="rr-src">낙찰가율이 ${Math.round(M.lo * 100)}%로 더 낮으면 돌려받을 수 있는 돈은 ${esc(man(M.backLo))}${M.backLo < M.dep ? `(모자랄 수 있는 돈 ${esc(man(M.dep - M.backLo))})` : ''}이에요.</p>` : '';
+    return `<p class="rr-m lv-${M.lv}">${esc(M.t)}</p><p class="rr-src">추정 시세 ${esc(man(m.price))}${+st.price > 0 ? '(직접 넣은 값)' : ' · 집예보 실거래 기준'} · 낙찰가율 ${Math.round(m.ratio * 100)}%(${+st.ratio > 0 ? '직접 넣은 값' : '가정'})</p>${barsHtml(M)}${lo}`;
+  }
+  function howBody(m, L, st) {
+    const M = m.M;
+    return `<p>${priceHow(Object.assign({}, m, { st }), L)}</p><p>예상 경매가 = 시세 × 낙찰가율 ${Math.round(m.ratio * 100)}%${+st.ratio > 0 ? '(직접 넣은 값)' : `(가정 — ${m.kind === 'apt' ? '아파트 80%' : '아파트 외 70%'}로 놓았어요. 실제 낙찰가율 공개 통계로 바꾸기 전까지는 가정값이에요. 지역·시기마다 크게 달라요)`}.${M ? ` = ${esc(man(M.sale))}` : ''}</p><p>여기서 최우선변제(대상이 확정일 때만) → 나보다 먼저 받는 빚(을구 채권최고액 합계) → 먼저 들어온 다른 세입자 보증금 순서로 빼고 남는 돈으로 계산했어요. 경매 비용·밀린 세금(당해세)은 넣지 않은 단순 추정이에요. 내 전입·확정일자가 근저당보다 빠르면 그 근저당은 나보다 뒤예요.</p>`;
+  }
+  function moneyBody(m, L, st) {
+    const M = m.M, open = !M || M.noSdep;
+    const edit = `<details class="rr-how rr-edit" data-rr-edit${open ? ' open' : ''}><summary>직접 바꿔 보기 — 집값·낙찰가율·다른 세입자 보증금</summary><div>
+      <div class="rr-in"><label>집값(시세, 만원)<input data-rr="price" inputmode="numeric" value="${+st.price > 0 ? Math.round(st.price).toLocaleString() : ''}" placeholder="${m.auto ? Math.round(m.auto).toLocaleString() : '예: 50,000'}"></label><label>낙찰가율(%, 가정)<input data-rr="ratio" inputmode="numeric" value="${+st.ratio > 0 ? st.ratio : ''}" placeholder="${Math.round(m.ratio * 100)}"></label><label class="rr-w">먼저 들어온 다른 세입자 보증금 합계(만원, 다가구·단독 — 없으면 0)<input data-rr="sdep" inputmode="numeric" value="${st.sdepSet || st.sdep ? Math.round(st.sdep || 0).toLocaleString() : ''}" placeholder="${m.t && m.t.kind === '집합건물' ? '호수별 등기 집이면 비워 두세요' : '전입세대확인서·확정일자 부여현황으로 확인'}"></label></div>
+      <p class="rr-src">낙찰가율은 경매에서 시세의 몇 %에 팔릴지예요. 비워 두면 가정값(아파트 80%·그 외 70%)으로 계산해요. 실제 값은 법원경매정보 '매각통계'에서 지역·용도별로 볼 수 있어요.</p></div></details>`;
+    return `<div data-rr-mout>${moneyOut(m, st)}</div><details class="rr-how"><summary>예상 경매가는 어떻게 쟀나요?</summary><div data-rr-mhow>${howBody(m, L, st)}</div></details>${edit}`;
   }
   function spBody(m) {
     const S = m.SP, cur = S.row || SMALL[0];
@@ -456,22 +577,24 @@
     const dg = box.querySelector('[data-ru-dg]');
     if (dg) { const d = document.createElement('details'); d.className = 'rr-x'; d.innerHTML = '<summary>항목별 진단 자세히 보기</summary>'; dg.parentNode.insertBefore(d, dg); d.appendChild(dg); }
     const ez = box.querySelector('.ez'); if (ez) ez.id = ez.id || 'rrEz';
+    const sim = box.querySelector('section.sim'); if (sim && sim.parentNode) sim.parentNode.removeChild(sim);   // 예전 '내 보증금 순서 — 참고 계산' 칸 → 아래 돈 그래프 하나로(보고서를 못 불러오면 예전 칸이 그대로 남아요)
     let m;
     const calc = () => { m = model(reg, sum, rep, st, L); return m; };
     const draw = () => { calc(); wrap.innerHTML = html(m, L, st, reg, sum); bind(); };
     const part = () => { calc(); const q = s => wrap.querySelector(s); const set = (s, h) => { const e = q(s); if (e) e.innerHTML = h; };
       /* 입력 칸은 그대로 두고 결과만 다시(쓰는 중 글자가 지워지지 않게) */
-      const keepIn = q('.rr-how[open]') ? 1 : 0; const act = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-rr');
-      if (!act || ['dep', 'wolse'].indexOf(act) >= 0) { set('[data-rr-money]', moneyBody(m, L, st)); if (keepIn) { const d = q('[data-rr-money] .rr-how'); if (d) d.open = true; } }
-      else { const mm = q('[data-rr-money] .rr-m'), bars = q('[data-rr-money] .rr-bars'); if (mm && m.M) { mm.className = 'rr-m lv-' + m.M.lv; mm.textContent = m.M.t; } if (bars && m.M) bars.outerHTML = barsHtml(m.M); }
+      set('[data-rr-mout]', moneyOut(m, st)); set('[data-rr-mhow]', howBody(m, L, st));
+      const pi = q('[data-rr="price"]'); if (pi) pi.placeholder = m.auto ? Math.round(m.auto).toLocaleString() : '예: 50,000';
+      const ri = q('[data-rr="ratio"]'); if (ri) ri.placeholder = String(Math.round((RATIO[m.kind] || 0.7) * 100));
+      if (!m.M || m.M.noSdep) { const d = q('[data-rr-edit]'); if (d) d.open = true; }
       const hd = q('.rr-hd'); if (hd) { const t = document.createElement('div'); t.innerHTML = html(m, L, st, reg, sum); const nh = t.querySelector('.rr-hd'), na = t.querySelector('.rr-ar'); hd.replaceWith(nh); const oa = q('.rr-ar'); if (oa && na) oa.replaceWith(na); }
       set('[data-rr-sp]', spBody(m)); set('[data-rr-gu]', guBody(m, st.tab)); set('[data-rr-lo]', loBody(m)); set('[data-rr-deal]', dealTxt(st)); bindTabs(); };
     const num = v => Number(String(v || '').replace(/[^\d.]/g, '')) || 0;
     function bindTabs() { wrap.querySelectorAll('[data-rr-tab]').forEach(b => { b.onclick = () => { st.tab = b.getAttribute('data-rr-tab'); wrap.querySelectorAll('[data-rr-tab]').forEach(x => x.setAttribute('aria-selected', String(x === b))); wrap.querySelectorAll('[data-rr-panel]').forEach(p => { p.hidden = p.getAttribute('data-rr-panel') !== st.tab; }); }; }); }
     function bind() {
-      wrap.addEventListener('input', e => { const k = e.target && e.target.getAttribute && e.target.getAttribute('data-rr'); if (!k) return; st[k] = num(e.target.value); part(); });
+      wrap.addEventListener('input', e => { const k = e.target && e.target.getAttribute && e.target.getAttribute('data-rr'); if (!k) return; st[k] = num(e.target.value); if (k === 'sdep') st.sdepSet = String(e.target.value).trim() !== ''; part(); });
       bindTabs();
-      const off = wrap.querySelector('[data-rr-off]'); if (off) off.onclick = () => { const on = !box.classList.contains('rr-hide-off'); box.classList.toggle('rr-hide-off', on); off.setAttribute('aria-pressed', String(on)); off.textContent = on ? '지워진(말소) 기록 보이기' : '지워진(말소) 기록 숨기기'; };
+      const off = wrap.querySelector('[data-rr-off]'); if (off) off.onclick = () => { const on = !box.classList.contains('rr-hide-off'); box.classList.toggle('rr-hide-off', on); off.setAttribute('aria-pressed', String(on)); off.textContent = (on ? '지워진 기록 보이기' : '지워진 기록 숨기기') + (off.getAttribute('data-n') || ''); };
       const go = wrap.querySelector('[data-rr-go]'); if (go) go.onclick = () => { const e = box.querySelector('.ez'); if (e && e.scrollIntoView) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     }
     if (userPrice > 0) st.price = 0;   // 화면 시세 칸 값은 '시세를 못 찾을 때'만 씀(아래)
@@ -493,7 +616,7 @@
     return PSP || (PSP = js(base + 'assets/mine-core.js?v=29', () => !!root.JDJ_MINE).then(() => js(base + 'assets/trade-list.js?v=11', () => !!root.JDJ_TLIST)).then(() => js(base + 'assets/price-sheet.js?v=38', () => !!root.JDJ_PRICE)).then(() => root.JDJ_PRICE || null));
   }
 
-  const API = { title, hook, addrParts, zoneOf, ZONES, SMALL, LAW, baseDate, smallPrio, codeOf, kindOf, repOf, lookup, areas, verdict, money, guarantees, loans, model, html, mount, KEEP, CSS, RATIO };
+  const API = { title, hook, docHtml, rowExtra, addrParts, zoneOf, ZONES, SMALL, LAW, baseDate, smallPrio, codeOf, kindOf, repOf, lookup, areas, verdict, money, guarantees, loans, model, html, mount, KEEP, CSS, RATIO };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else { root.JDJ_REGRPT = API; hook(root.JDJ_GUARD); }
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -153,11 +153,15 @@
   /* 결과 보고서(assets/reg-report.js): 결론 → 3영역 신호 → 내 보증금 vs 경매 후 남는 돈 → 할 일 → 최우선변제·가상 심사·매물 요약. 이 기기 안에서만 그려요.
      처음 화면을 열 때 미리 불러 두면 표제부(주소·전용면적·건물 종류)도 함께 읽어요(guard-core parseText 결과에 보이지 않는 칸으로만) */
   let RRP = null;
+  /* 12/28 QA: 첫 업로드에서 보고서 파일이 늦게 오면 parseText 가 먼저 돌아 표제부(주소·면적)가 빠졌어요 → 읽기 전에 rrReady 로 기다리고(최대 4초), 불러오면 바로 hook */
+  const rrHook = R => { try { if (R && R.hook && G) R.hook(G); } catch (e) {} return R; };
   function rrLoad(base) {
-    if (root.JDJ_REGRPT) return Promise.resolve(root.JDJ_REGRPT);
+    if (root.JDJ_REGRPT) return Promise.resolve(rrHook(root.JDJ_REGRPT));
     if (typeof document === 'undefined' || !document.createElement || !document.head) return Promise.resolve(null);
-    return RRP || (RRP = new Promise(ok => { const s = document.createElement('script'); s.src = base + 'assets/reg-report.js?v=1'; s.onload = () => ok(root.JDJ_REGRPT || null); s.onerror = () => { RRP = null; ok(null); }; document.head.appendChild(s); }));
+    return RRP || (RRP = new Promise(ok => { const s = document.createElement('script'); s.src = base + 'assets/reg-report.js?v=1'; s.onload = () => ok(rrHook(root.JDJ_REGRPT || null)); s.onerror = () => { RRP = null; ok(null); }; document.head.appendChild(s); }));
   }
+  /** parseText 전에 부름 — 보고서 파일(표제부 읽기 hook)이 준비될 때까지 기다려요. 못 불러와도 4초 뒤에는 그대로 진행(분석은 막지 않음) */
+  function rrReady(base, ms) { return Promise.race([rrLoad(base), new Promise(ok => setTimeout(() => ok(null), ms == null ? 4000 : ms))]); }
   function report(box, reg, sum, rep, opt) {
     if (typeof document === 'undefined' || !document.createElement || !box || !box.insertBefore) return;
     rrLoad(opt.base || '').then(R => { if (R && R.mount) try { R.mount(box, reg, sum, rep, opt); } catch (e) { if (root.console) console.warn('reg-report', e); } });
@@ -235,6 +239,7 @@
         ocr = await ocrPages(D, pages, base, msg);
         text = ocr.text;
       }
+      await rrReady(base);                                         // 표제부(주소·전용면적)도 함께 읽히게(첫 업로드 경합 방지)
       const reg = G.parseText(text, ocr ? { weak: ocr.weak } : null);   // 흐린 쪽 번호도 판독 상태(q)에 — 다 읽지 못하면 '안전'·0원·자동 입력 없음(engine #279 12/23 P0)
       if (!ocr) {
         if (!reg.ok) return bad('notreg', diag(text, null));
@@ -294,5 +299,5 @@
     report(box, reg, sum, rep, opt);
     return sum;
   }
-  root.JDJ_REGUP = { mount, render, rrLoad, pdfText, isPdf, polyRS, ERR, GET_STEPS, PHONE_STEPS, sniff };
+  root.JDJ_REGUP = { mount, render, rrLoad, rrReady, pdfText, isPdf, polyRS, ERR, GET_STEPS, PHONE_STEPS, sniff };
 })(typeof window !== 'undefined' ? window : this);

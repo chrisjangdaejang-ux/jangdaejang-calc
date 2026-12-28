@@ -46,13 +46,13 @@ const VAR = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/reg-variants/fixtu
 { const L0 = FX('normal-lien.txt').replace('가상특별시', '서울특별시').replace('가상특별시', '서울특별시');
   const reg = G.parseText(L0);
   ok('최우선변제 기준 날짜 = 살아 있는 근저당 2021-05-03', RR.baseDate(reg) === '2021-05-03', RR.baseDate(reg));
-  const S1 = RR.smallPrio({ zone: { z: 'seoul', sure: true }, dep: 10000, sale: 40000, at: '2021-05-03' });
+  const S1 = RR.smallPrio({ zone: { z: 'seoul', sure: true }, dep: 10000, sale: 40000, at: '2021-05-03', use: '아파트' });
   ok('최우선변제: 2021.5.11 이전 담보 → 2018.9.18 기준(서울 1억 1천만·3,700만)', S1.cap === 11000 && S1.amt === 3700 && S1.lv === 'g' && S1.get === 3700, S1);
-  const S2 = RR.smallPrio({ zone: { z: 'seoul', sure: true }, dep: 16000, sale: 60000, at: '' });
+  const S2 = RR.smallPrio({ zone: { z: 'seoul', sure: true }, dep: 16000, sale: 60000, at: '', use: '아파트' });
   ok('최우선변제: 담보 없음 → 현행(서울 1억 6,500만 이하 → 5,500만)', S2.cap === 16500 && S2.get === 5500 && S2.lv === 'g', S2);
   const S3 = RR.smallPrio({ zone: { z: 'seoul', sure: true }, dep: 20000, sale: 60000, at: '2024-01-01' });
   ok('최우선변제: 보증금이 기준 초과 → 대상 아님(주의)', S3.lv === 'y' && /대상\(1억 6,500만 원 이하\)이 아니에요/.test(S3.t), S3.t);
-  const S4 = RR.smallPrio({ zone: { z: 'over', sure: true }, dep: 5000, sale: 6000, at: '2023-03-01' });
+  const S4 = RR.smallPrio({ zone: { z: 'over', sure: true }, dep: 5000, sale: 6000, at: '2023-03-01', use: '다세대주택' });
   ok('최우선변제: 경매가 절반 한도(6,000만 → 3,000만)', S4.get === 3000, S4);
   const S5 = RR.smallPrio({ zone: { z: 'metro', sure: true }, dep: 5000, sale: 30000, at: '2019-01-01' });
   ok('최우선변제: 원문 미확인 기간·지역은 금액을 지어내지 않음', S5.lv === 'n' && !S5.get, S5);
@@ -118,15 +118,116 @@ const VAR = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/reg-variants/fixtu
   ok('보증보험 근거 링크(HUG 공식)', /khug\.or\.kr/.test(x.h));
   ok('전세대출: 버팀목·안심전세 + 전용 85㎡ 조건', /버팀목 전세자금대출/.test(x.h) && /안심전세대출/.test(x.h) && /85㎡/.test(x.h));
   ok('3조건: 전입신고+확정일자 · 주소 유지 · 배당요구', /전입신고 \+ 확정일자/.test(x.h) && /주소를 옮기지 않기/.test(x.h) && /배당요구/.test(x.h));
-  ok('원본 대조: 말소 숨기기 단추·안내', /data-rr-off/.test(x.h) && /원본과 맞춰/.test(x.h));
+  ok('원본 대조: 말소 숨기기 단추·안내', /data-rr-off/.test(x.h) && /원본과 꼭 맞춰 보세요/.test(x.h));
   ok('고지: 계약 전·잔금 직전 재확인 + 법적 효력 없음', /잔금 보내기 직전/.test(x.h) && /법적 효력이 없고/.test(x.h));
   const hug = x.m.GU[0];
   ok('HUG: 보증금 3억 + 빚 2.4억 ≤ 5억×90%? → 아님(✕)', hug.cs.some(c => c.ok === false && /90%/.test(c.t)), hug.cs);
 }
 { const R = RR.repOf([{ d: '20261120', a: 59.9, p: 80000 }, { d: '20261001', a: 59.9, p: 78000 }, { d: '20260301', a: 84.9, p: 100000 }], '20261130', 59.9);
   ok('기간 규칙: 3개월 5건 미만 → 최근 1년, 같은 면적 가운데값', R && R.lab === '최근 1년' && R.n === 2 && R.med === 79000 && R.few, R);
+  /* 반례 4: 3개월에 59.9㎡ 1건 + 84.9㎡ 4건, 그 전 59.9㎡ 1건 → 같은 면적 1년 2건(3개월 1건으로 대표값 금지) */
+  const R4 = RR.repOf([{ d: '20261120', a: 59.9, p: 80000 }, { d: '20261115', a: 84.9, p: 100000 }, { d: '20261110', a: 84.9, p: 101000 }, { d: '20261020', a: 84.9, p: 99000 }, { d: '20261001', a: 84.9, p: 98000 }, { d: '20260501', a: 59.9, p: 60000 }], '20261130', 59.9);
+  ok('반례4: 같은 면적 3개월 1건 → 최근 1년 2건 가운데값 7억', R4 && R4.lab === '최근 1년' && R4.n === 2 && R4.med === 70000, R4);
+  const R5 = RR.repOf([{ d: '20240301', a: 59.9, p: 90000 }], '20261130', 59.9);
+  ok('반례4: 1년 안 거래 없음(2024.3 한 건) → 자동 추정 안 함(최근 3년 값 금지)', R5 === null, R5);
   const R2 = RR.repOf([{ d: '20261120', a: 84.9, p: 100000 }], '20261130', 59.9);
-  ok('같은 면적 없으면 3.3㎡당 값 × 내 면적', R2 && R2.by === 'ppy' && Math.abs(R2.med - 100000 / 84.9 * 59.9) / R2.med < 0.002, R2);
+  ok('같은 면적 없고 면적 차이도 크면(84.9 vs 59.9㎡) 자동 추정 안 함(null)', R2 === null, R2);
+  const R2b = RR.repOf([{ d: '20261120', a: 66, p: 66000 }, { d: '20261010', a: 68, p: 68000 }, { d: '20260601', a: 54, p: 54000 }], '20261130', 59.9);
+  ok('같은 면적 없으면 면적 차이 20% 안 1년 3건 이상일 때만 3.3㎡당 환산(환산 표시)', R2b && R2b.by === 'ppy' && R2b.few && Math.abs(R2b.med - 59900) < 200, R2b);
+}
+/* ---------- 12/28 ChatGPT 독립 QA 반례(#928 HOLD) — 가짜 데이터로 고정 ---------- */
+const SEOUL = n => FX(n).replace(/가상특별시/g, '서울특별시');
+const LAPT = use => ({ kind: 'apt', bld: { use: use || '아파트', by: '건축물대장' } });
+/* 반례 1: 먼저 들어온 세입자 보증금 2억 — 보증보험 90%·60% 계산에 넣어야 해요 */
+{ const x = run(SEOUL('normal.txt'), { price: 50000, dep: 30000, sdep: 20000, sdepSet: true }, LAPT());
+  ok('반례1: 돈 그래프는 다른 세입자 2억 반영(1억 모자람)', x.m.M.back === 20000 && x.m.M.short === 10000, x.m.M);
+  ok('반례1: HUG·HF·SGI 어느 것도 녹색(통과) 아님', x.m.GU.every(g => g.lv !== 'g'), x.m.GU.map(g => g.k + g.lv));
+  ok('반례1: HUG 90% 조건 ✕(3억 + 2억 > 4.5억)', x.m.GU[0].cs.some(c => /90%/.test(c.t) && c.ok === false), x.m.GU[0].cs);
+  ok('반례1: HF 90% ✕', x.m.GU[1].cs.some(c => /90%/.test(c.t) && c.ok === false));
+  ok('HF·SGI: 공식 원문 미확인 기준이라 조건을 다 넘어도 녹색 아님(통과(공식 확인 필요))', x.m.GU[2].lv === 'n' && /공식 확인 필요/.test(x.m.GU[2].r), x.m.GU[2]);
+  ok('반례1: 선순위 채권 근거에 다른 세입자 보증금 표시', /다른 세입자 보증금 2억 원 포함/.test(x.h));
+  const x2 = run(SEOUL('normal.txt'), { price: 50000, dep: 30000, sdep: 25000, sdepSet: true }, LAPT());
+  ok('반례1-b: 3억+2.5억 > 5억 → SGI 도 ✕', x2.m.GU[2].cs.some(c => /≤ 주택가격$/.test(c.t) && c.ok === false), x2.m.GU[2].cs);
+  /* 호수별로 나뉘지 않은 건물(다가구 등)인데 다른 세입자 보증금을 모름 → 통과 금지 · 돈 그래프 확인 필요 */
+  const tb = SEOUL('normal.txt').replace(/집합건물/g, '건물');
+  const x3 = run(tb, { price: 50000, dep: 10000 }, LAPT('다가구주택'));
+  ok('다가구·모름: 표제부 종류 = 건물', x3.reg.title.kind === '건물', x3.reg.title);
+  ok('다가구·모름: 보증보험 녹색 없음 · 90% 조건 "?"', x3.m.GU.every(g => g.lv !== 'g') && x3.m.GU[0].cs.some(c => /90%/.test(c.t) && c.ok == null), x3.m.GU.map(g => g.lv));
+  ok('다가구·모름: 돈 그래프 확인 필요(전액 단정 없음) + 직접 바꿔 보기 펼침', x3.m.M.lv === 'n' && !/모두 돌려받을 수/.test(x3.m.M.t) && /data-rr-edit open/.test(x3.h), x3.m.M);
+  const x4 = run(tb, { price: 50000, dep: 10000, sdep: 0, sdepSet: true }, LAPT('다가구주택'));
+  ok('다가구·0 이라고 직접 넣으면 계산', x4.m.M.lv === 'g' && x4.m.GU[0].cs.some(c => /90%/.test(c.t) && c.ok === true), x4.m.M);
+}
+/* 반례 2: 전제가 불확실하면 최우선변제 확정 문장·금액·회수액 반영 금지 */
+{ const noAmt = S => !S.get && !/대상이에요/.test(S.t) && !/\d억|\d,?\d{3}만 원/.test(S.t);
+  const a = run(SEOUL('normal-lien.txt'), { price: 50000, dep: 5000 }, LAPT('제2종근린생활시설'));
+  ok('반례2-근생: 최우선변제 확인 필요 · 금액 문장 없음', a.m.SP.lv === 'n' && noAmt(a.m.SP) && /근린생활/.test(a.m.SP.s), a.m.SP);
+  ok('반례2-근생: 회수액에 최우선변제 넣지 않음(prio 0)', a.m.M.prio === 0, a.m.M);
+  ok('반례2-근생: 화면에 "최우선변제 대상이에요" 없음', !/최우선변제 대상이에요/.test(a.h));
+  ok('반례2-근생: HUG 위험(용도 ✕) 유지', a.m.GU[0].lv === 'r');
+  const ic = FX('normal-lien.txt').replace(/가상특별시 가상구/g, '인천광역시 연수구');
+  const b = run(ic, { price: 50000, dep: 13000 }, LAPT());
+  ok('반례2-인천 연수구: 지역 미확정 → 확인 필요 · 4,800만 문장 없음 · prio 0', b.m.zone.sure === false && b.m.SP.lv === 'n' && noAmt(b.m.SP) && b.m.M.prio === 0 && !/4,800만 원을 다른 빚보다/.test(b.h), [b.m.zone, b.m.SP.t, b.m.M.prio]);
+  const L0 = SEOUL('normal-lien.txt'), cut = L0.slice(0, L0.indexOf('【 을 구 】')) + '-- 이 하 여 백 --';
+  const c = run(cut, { price: 50000, dep: 5000 }, LAPT());
+  ok('반례2-을구 잘림: 결론 판독 불가 · 최우선변제 확인 필요 · 금액 없음 · prio 0', c.m.V.lv === 'n' && c.m.SP.lv === 'n' && noAmt(c.m.SP) && c.m.M.prio === 0, [c.m.V.lv, c.m.SP, c.m.M.prio]);
+  const d = run(SEOUL('normal-lien.txt'), { price: 50000, dep: 5000 }, LAPT());
+  ok('대조군: 서울·아파트·다 읽음 → 최우선변제 확정(g)·회수액 반영', d.m.SP.lv === 'g' && d.m.SP.get > 0 && d.m.M.prio === d.m.SP.get, d.m.SP);
+  const e = run(SEOUL('normal-lien.txt'), { price: 50000, dep: 5000 }, { kind: 'apt' });
+  const tl = d.reg.title.use;
+  ok('건물 용도: 건축물대장 없으면 표제부 글자로(없으면 확인 필요)', tl ? e.m.use === tl : e.m.SP.lv === 'n', [tl, e.m.use, e.m.SP.lv]);
+}
+/* 반례 3: AI 첨부 첫 업로드 — hook 전에 parseText 가 돌면 표제부가 빠짐 → 읽기 전에 rrReady 를 기다리는 구조 */
+{ const up = fs.readFileSync(path.join(ROOT, 'assets/reg-upload.js'), 'utf8'), da = fs.readFileSync(path.join(ROOT, 'assets/doc-attach.js'), 'utf8');
+  const i1 = up.indexOf('await rrReady(base)'), i2 = up.indexOf('const reg = G.parseText(text');
+  ok('반례3: 직접 올리기 — parseText 바로 앞에서 rrReady 기다림', i1 > 0 && i2 > i1 && i2 - i1 < 200);
+  const j1 = da.indexOf('JDJ_REGUP.rrReady(BASE)'), j2 = da.indexOf('root.JDJ_GUARD.parseText(all');
+  ok('반례3: AI 첨부 — parseText 바로 앞에서 rrReady 기다림', j1 > 0 && j2 > j1 && j2 - j1 < 300);
+  ok('반례3: rrLoad 가 불러오면 바로 hook(onload 순서와 무관)', /const rrHook = R =>/.test(up) && /ok\(rrHook\(root\.JDJ_REGRPT/.test(up));
+  /* 같은 글자: hook 전/후 — 후에는 주소·84.97㎡ */
+  delete require.cache[require.resolve('../assets/guard-core.js')];
+  const G2 = require('../assets/guard-core.js');
+  const before = G2.parseText(VAR); RR.hook(G2); const after = G2.parseText(VAR);
+  ok('반례3: hook 전에는 표제부 없음 → hook 후 주소·84.97㎡', !before.title && after.title && after.title.area === 84.97 && /가상아파트/.test(after.title.addr), [!!before.title, after.title]);
+  RR.hook(G);
+}
+/* ---------- ① 순서 칸 합침: 돈 그래프 하나 + '직접 바꿔 보기'(집값·낙찰가율 가정) ---------- */
+{ const x = run(SEOUL('normal-lien.txt'), { dep: 30000 }, { kind: 'apt', bld: { use: '아파트' }, price: { med: 50000, n: 6, from: '20260901', to: '20261130', lab: '최근 3개월', ppy: 1945, by: 'band', name: '가상아파트', band: '84㎡대' } });
+  ok('합침: 직접 바꿔 보기(집값·낙찰가율·다른 세입자)', /직접 바꿔 보기/.test(x.h) && /data-rr="price"/.test(x.h) && /data-rr="ratio"/.test(x.h) && /data-rr="sdep"/.test(x.h));
+  ok('합침: 낙찰가율 80%는 "가정"으로 표시', /낙찰가율 80%\(가정\)/.test(x.h) && /시세 × 80% 가정/.test(x.h));
+  ok('합침: 낮은 낙찰가율(70%) 범위 한 줄', /낙찰가율이 70%로 더 낮으면/.test(x.h), x.h.match(/낙찰가율이[^<]{0,80}/));
+  ok('합침: 예전 칸 id(simP) 없음', !/simP|내 보증금 순서 — 참고 계산/.test(x.h));
+  const src = fs.readFileSync(path.join(ROOT, 'assets/reg-report.js'), 'utf8');
+  ok('합침: 보고서가 붙으면 예전 section.sim 을 지움', /querySelector\('section\.sim'\)/.test(src));
+  const y = run(SEOUL('normal-lien.txt'), { dep: 30000, price: 60000, ratio: 70 }, { kind: 'apt', bld: { use: '아파트' } });
+  ok('합침: 직접 넣은 집값·낙찰가율로 계산', y.m.sale === 42000 && /직접 넣은 값/.test(y.h), y.m.sale);
+}
+/* ---------- ⑨ 등기 재구성 문서(원본 표 모양) ---------- */
+{ const x = run(SEOUL('cancelled.txt'));
+  const D = RR.docHtml(x.reg, x.sum);
+  ok('⑨: 맨 위 "원본과 꼭 맞춰 보세요"', D.indexOf('원본과 꼭 맞춰 보세요') >= 0 && D.indexOf('원본과 꼭 맞춰 보세요') < D.indexOf('<table'));
+  ok('⑨: 표제부·갑구·을구 + 5칸 머리(순위번호·등기목적·접수·등기원인·권리자 및 기타사항)', /표 제 부/.test(D) && /갑 구/.test(D) && /을 구/.test(D) && ['순위번호', '등기목적', '접수', '등기원인', '권리자 및 기타사항'].every(h => D.indexOf(`>${h}</th>`) >= 0));
+  const offNo = [...D.matchAll(/<tr class="off[^"]*"><td data-h="순위번호"><span>([\d-]+)<\/span>/g)].map(m => m[1]).join(',');
+  ok('⑨: 말소 줄 = 갑구 2(신탁 귀속)·4·6 + 을구 1·3 — 빨간 줄(class off)', offNo === '2,4,6,1,3', offNo);
+  ok('⑨: 말소 기록 줄(5·7·을구 2·4)은 rec(숨기기 때 함께)', (D.match(/<tr class="[^"]*rec/g) || []).length >= 4);
+  ok('⑨: [지워진 기록 숨기기] 단추', /data-rr-off[^>]*>지워진 기록 숨기기/.test(D));
+  ok('⑨: 접수번호 제1501호·등기원인 2015.05.05 설정계약(원문 그대로)', /2015\.05\.05<br>제1501호/.test(D) && /2015\.05\.05 설정계약/.test(D), D.match(/제1501호[^]{0,200}/));
+  ok('⑨: 금액 원문 그대로(채권최고액 금120,000,000원 → 변경 후 금액은 1-1 줄)', /금100,000,000원/.test(D));
+  ok('⑨: 이름 가림·주민번호 없음', /표\*상/.test(D) && !/표가상/.test(D) && !/\d{6}-[\d*]{7}/.test(D));
+  ok('⑨: 화면 안에 들어감(보고서 html 에 포함)', run(SEOUL('cancelled.txt')).h.indexOf('등기 재구성 문서 보기') > 0);
+  /* 판독 못 한 줄: '읽지 못함' — 지어내지 않음 */
+  const t2 = SEOUL('normal-lien.txt').replace('2 소유권이전 2021년5월3일 제5100호', '2 소유권이전 2021년5윌3일 제5100호');
+  const y = run(t2), D2 = RR.docHtml(y.reg, y.sum);
+  ok('⑨: 날짜·줄을 못 읽으면 "읽지 못함" 표시', /rr-nr">읽지 못함/.test(D2) && /읽지 못한 곳/.test(D2), y.reg.q);
+  const cutE = SEOUL('normal-lien.txt').replace(/【 을 구 】[^]*$/, '-- 이 하 여 백 --'), z = run(cutE), D3 = RR.docHtml(z.reg, z.sum);
+  ok('⑨: 을구를 못 찾으면 "을구를 읽지 못했어요"(빈 표로 안전해 보이지 않게)', /을구를 읽지 못했어요/.test(D3), z.reg.q);
+  const none = SEOUL('normal.txt'), w = run(none), D4 = RR.docHtml(w.reg, w.sum);
+  ok('⑨: 을구 기록사항 없음 문구(원문에 적혀 있을 때만)', w.reg.q.eulNone ? /기록사항 없음/.test(D4) : !/기록사항 없음/.test(D4), w.reg.q);
+  /* 접수번호: 같은 순위·날짜가 두 번이면 붙이지 않음 */
+  const dup = { gap: [{ no: '1', purpose: '소유권보존', at: '2018-03-02' }], eul: [] };
+  RR.rowExtra('【 갑 구 】 1 소유권보존 2018년3월2일 제300호 1 소유권보존 2018년3월2일 제301호 【 을 구 】', dup);
+  ok('⑨: 같은 순위·날짜 두 번 → 접수번호 비움(지어내지 않음)', !dup.gap[0]._x);
+  ok('⑨: 접수번호는 JSON 에 안 나감(보이지 않는 칸)', !/1501/.test(JSON.stringify(x.reg)) || !/"_x"/.test(JSON.stringify(x.reg)));
+  ok('⑨: 좁은 화면 카드형 CSS(640px 이하 thead 숨김·td 제목)', /@media\(max-width:640px\)\{\.rr-dt\{table-layout:auto/.test(RR.CSS) && /td::before\{content:attr\(data-h\)/.test(RR.CSS));
 }
 /* ---------- 자료 조회 — 시·군·구 파일만(동·지번·이름이 주소에 안 들어감) ---------- */
 (async () => {
@@ -146,9 +247,21 @@ const VAR = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/reg-variants/fixtu
   ok('조회: 못 찾으면 건물 용도 = 등기부 표제부, 시세 없음(지어내지 않음)', L2.bld && L2.bld.by === '등기부 표제부' && !L2.price && L2.why === 'price', L2);
   const L3 = await RR.lookup({ addr: '', area: 0 }, E);
   ok('조회: 주소 없으면 바로 멈춤', L3.why === 'addr' && !L3.price);
+  /* 반례 4: 같은 지번에 84.97㎡ 9.8억만 있는데 등기부 전용 20㎡ → 그 시세를 쓰지 않음 */
+  const L4 = await RR.lookup({ addr: '서울특별시 가상구 시험동 123 가상아파트 제1동 제101호', area: 20, use: '아파트', kind: '집합건물' }, { get: async p => p === 'price/99999.json' ? { units: [FILES['price/99999.json'].units[0]] } : FILES[p] || null });
+  ok('반례4: 20㎡ 집에 84㎡대 시세 안 씀 · why=area', !L4.price && L4.why === 'area', L4.price);
+  const L5 = await RR.lookup({ addr: '서울특별시 가상구 시험동 123 가상아파트', area: 0, use: '아파트', kind: '집합건물' }, E);
+  ok('반례4: 전용면적 모르면 자동 시세 없음', !L5.price && L5.why === 'area');
+  /* 공용 시세 시트(bandRep)가 3개월 1건만 주면 쓰지 않음(3개월 5건 미만이면 1년 규칙) */
+  const PSx = { loadSgg: async () => ({ units: FILES['price/99999.json'].units }), bandRep: () => ({ n: 1, med: 80000, ppy: 3000, from: '20260901', to: '20261130', lab: '최근 3개월', m: 3, few: true }) };
+  const L6 = await RR.lookup(t, Object.assign({}, E, { ps: async () => PSx }));
+  ok('반례4: bandRep 3개월 1건 값은 대표값으로 안 씀', !L6.price || L6.price.med !== 80000, L6.price);
+  const PSy = { loadSgg: PSx.loadSgg, bandRep: () => ({ n: 2, med: 70000, ppy: 2900, from: '20251201', to: '20261130', lab: '최근 1년', m: 12, few: true }) };
+  const L7 = await RR.lookup(t, Object.assign({}, E, { ps: async () => PSy }));
+  ok('반례4: bandRep 최근 1년 값은 그대로(참고용 표시)', L7.price && L7.price.med === 70000 && L7.price.lab === '최근 1년' && L7.price.few, L7.price);
   /* 시세를 못 찾은 화면: 계산하지 않고 직접 넣기 안내 */
   const x = run(FX('normal.txt'), { dep: 20000 }, { p: {}, why: 'price' });
-  ok('시세 없음: 돈 그래프 "아직 계산하지 못했어요" + 직접 넣기', /시세를 찾지 못해 아직 계산하지 못했어요/.test(x.h) && /시세 직접 고치기/.test(x.h));
+  ok('시세 없음: 돈 그래프 "아직 계산하지 못했어요" + 직접 넣기', /시세를 찾지 못해 아직 계산하지 못했어요/.test(x.h) && /직접 바꿔 보기/.test(x.h) && /data-rr="price"/.test(x.h));
   ok('건물 용도 없음: "확인 필요 — 건축물대장"', /확인 필요 — 정부24·세움터/.test(x.h));
 
   /* 형태별 시험 문서(tools/reg-variants, 가상 데이터) 전부: 판독 불가에서 단정 0건 */
