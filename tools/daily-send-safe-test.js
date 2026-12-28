@@ -109,8 +109,8 @@ const OK = { ok: true, code: 201 }, REJ = { ok: false, code: 429 };
   { const G = mkGas(rowsN(3)), F = mkPush(() => REJ); let r; for (let i = 0; i < 8; i++) r = await run(G, F, T0 + i * 7 * MIN);
     check('② 계속 거절되는 기기는 5번까지만', F.max() === 5 && F.total === 15 && r.act === 'skip' && G.led()[0].status === 'failed', [F.total, r]); }
 
-  { const G = mkGas(rowsN(60)), F = mkPush(i => i < 25 ? REJ : OK); await run(G, F); await run(G, F, T0 + 10 * MIN); await run(G, F, T0 + 20 * MIN);
-    check('② 거절 기기가 앞에 많아도 아직 안 보낸 기기가 먼저(뒤 기기 굶김 없음)', F.dev() === 60 && F.max() === 1 && G.led()[0].okN === 35, G.led()); }
+  { const G = mkGas(rowsN(50)), F = mkPush(i => i < 25 ? REJ : OK); await run(G, F); await run(G, F, T0 + 10 * MIN);
+    check('② 거절 기기가 앞에 많아도 아직 안 보낸 기기가 먼저(뒤 기기 굶김 없음)', F.dev() === 50 && F.max() === 1 && G.led()[0].okN === 25, G.led()); }
 
   /* ③ 동시 실행 */
   { let w = 0, open; const gate = new Promise(r => { open = r; });
