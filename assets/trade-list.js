@@ -455,6 +455,20 @@
     + '.tl-fold thead th{white-space:normal;word-break:keep-all;vertical-align:bottom}'
     + '.tl-pick{margin:10px 0 0}.tl-pick p{margin:0 0 6px;font-size:14px;font-weight:700;color:var(--text,#192D32)}.tl-pick .ac{display:flex;flex-wrap:wrap;gap:6px}.tl-pick button{font:inherit;font-size:14px;font-weight:700;min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--brand-line,#B8DDD0);color:var(--brand-strong,#096F55);background:var(--surface,#fff);cursor:pointer}';
 
+  /* 면적 조건 ↔ 주소(12/28 #934 — 내 비서 '59㎡대' 7건인데 주소 a=55-65 화면은 65㎡ 까지 8건이던 것): 소수 그대로 a=55-64.5, 끝값을 빼는 조건(미만·초과)은 ae=u(위)·l(아래)·lu.
+     거르기(filter)는 끝 포함 하나로 두고, 끝값 빼기는 AEPS 만큼 안쪽 값으로 나타냄(asst-req EPS 와 같은 크기) */
+  const AEPS = 1e-6, a4 = v => Math.round(v * 1e4) / 1e4;
+  function areaQ(amin, amax) {
+    const L = pos(amin) ? a4(+amin) : 0, H = pos(amax) ? a4(+amax) : 0; if (!L && !H) return '';
+    const e = (L && +amin - L > AEPS / 2 && +amin - L < AEPS * 2 ? 'l' : '') + (H && H - +amax > AEPS / 2 && H - +amax < AEPS * 2 ? 'u' : '');
+    return `a=${L || ''}-${H || ''}${e ? '&ae=' + e : ''}`;
+  }
+  /** 주소의 a·ae → { amin, amax(끝 포함 거르기 값), lo, hi, label } | null */
+  function areaIn(a, ae) {
+    const m = /^(\d{0,6}(?:\.\d{1,4})?)-(\d{0,6}(?:\.\d{1,4})?)$/.exec(String(a || '')), lo = m ? +m[1] || 0 : 0, hi = m ? +m[2] || 0 : 0; if (!lo && !hi) return null;
+    const l = /l/.test(ae || '') && lo > 0, u = /u/.test(ae || '') && hi > 0;
+    return { amin: lo ? (l ? lo + AEPS : lo) : '', amax: hi ? (u ? hi - AEPS : hi) : '', lo, hi, label: lo && hi && !l && !u ? `${lo}~${hi}㎡` : [lo ? `${lo}㎡ ${l ? '초과' : '이상'}` : '', hi ? `${hi}㎡ ${u ? '미만' : '이하'}` : ''].filter(Boolean).join(' ') };
+  }
   /** 전체 목록 화면 주소(공용 trades/) — 같은 구·동·종류·기간(+단지 이름) */
   function href(kind, q) {
     q = q || {};
@@ -463,12 +477,12 @@
     if (q.gu && /^[가-힣]{1,10}$/.test(q.gu)) p.push('gu=' + encodeURIComponent(q.gu));
     if (q.dong) p.push('d=' + encodeURIComponent(q.dong));
     if (q.name) p.push('n=' + encodeURIComponent(String(q.name).slice(0, 40)));
-    if (pos(q.amin) || pos(q.amax)) p.push('a=' + (pos(q.amin) ? Math.floor(q.amin) : '') + '-' + (pos(q.amax) ? Math.ceil(q.amax) : ''));
+    { const aq = areaQ(q.amin, q.amax); if (aq) p.push(aq); }
     if (ymd(q.from)) p.push('from=' + ymd(q.from));
     if (ymd(q.to)) p.push('to=' + ymd(q.to));
     return 'trades/?' + p.join('&');
   }
-  const HREF_RE = /^trades\/\?k=[a-z]{3,8}&g=\d{5}(&gu=[^"<>&\s]+)?(&d=[^"<>&\s]+)?(&n=[^"<>&\s]+)?(&a=\d{0,3}-\d{0,3})?(&from=\d{8})?(&to=\d{8})?$/;
+  const HREF_RE = /^trades\/\?k=[a-z]{3,8}&g=\d{5}(&gu=[^"<>&\s]+)?(&d=[^"<>&\s]+)?(&n=[^"<>&\s]+)?(&a=\d{0,6}(\.\d{1,4})?-\d{0,6}(\.\d{1,4})?(&ae=(l|u|lu))?)?(&from=\d{8})?(&to=\d{8})?$/;
 
   /** 내 비서 답 표 한 묶음(assistant-hybrid tradeTablesH 가 그대로 그림): 최근 3건 + 중간값·건수·실제 계약일 + [최근 거래 더 보기] */
   /** 거래 한 줄 → 그 부동산 상세 화면(대표 12/26 09:38 '표의 이름·거래를 누르면 그 매물 페이지로'):
@@ -511,7 +525,7 @@
   }
 
   const shareIn = (kind, field) => !!(SHARE_UNIT[kind] || {})[field];   // 이 칸의 면적당 값에 지분 거래를 넣는지
-  const API = { recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);

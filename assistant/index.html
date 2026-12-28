@@ -68,7 +68,7 @@
 <script src="../assets/map-core.js?v=10"></script>
 <script src="../assets/ask-core.js?v=18"></script>
 <script src="../assets/ask.js?v=26"></script>
-<script src="../assets/price-sheet.js?v=38"></script>
+<script src="../assets/price-sheet.js?v=39"></script>
 <script src="../assets/rank-core.js?v=11"></script>
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
@@ -99,7 +99,7 @@
 <script src="../assets/asst-cy-scores.js?v=2"></script>
 <script src="../assets/cy-rate.js?v=1"></script>
 <script src="../assets/asst-cy-notices.js?v=6"></script>
-<script src="../assets/assistant-v2.js?v=37"></script>
+<script src="../assets/assistant-v2.js?v=38"></script>
 <script src="../assets/asst-redev-pick.js?v=3"></script>
 <script src="../assets/trade-list.js?v=11"></script>
 <script src="../assets/closing-core.js?v=1"></script>
@@ -133,17 +133,20 @@
 <script src="../assets/check-core.js?v=18"></script>
 <script src="../assets/asst-tool-check.js?v=1"></script>
 <script src="../assets/asst-tool-build.js?v=2"></script>
-<script src="../assets/rep-core.js?v=1"></script>
-<script src="../assets/bldmap-core.js?v=5"></script>
-<script src="../assets/comm-bldg.js?v=2"></script>
+<script src="../assets/rep-core.js?v=2"></script>
+<script src="../assets/bldmap-core.js?v=6"></script>
+<script src="../assets/comm-bldg.js?v=3"></script>
 <script src="../assets/asst-tool-comm.js?v=4"></script>
+<script src="../assets/asst-req.js?v=1"></script>
 <script src="../assets/asst-tool-commloan.js?v=1"></script>
 <script src="../assets/jeonse-guar.js?v=1"></script>
 <script src="../assets/asst-tool-jeonse.js?v=1"></script>
 <script src="../assets/asst-lot.js?v=3"></script>
+<script src="../assets/asst-period.js?v=1"></script>
 <script src="../assets/weekly-core.js?v=7"></script>
 <script src="../assets/house-yield.js?v=2"></script>
 <script src="../assets/asst-view.js?v=1"></script>
+<script src="../assets/asst-tables.js?v=1"></script>
 <script src="../assets/assistant-tools.js?v=98"></script>
 <script src="../assets/redev-note.js?v=1"></script>
 <script src="../assets/assistant-future.js?v=6"></script>
@@ -151,7 +154,7 @@
 <script src="../assets/asst-parcel.js?v=8"></script>
 <script src="../assets/answer-schema.js?v=8"></script>
 <script src="../assets/answer-render.js?v=4"></script>
-<script src="../assets/assistant-hybrid.js?v=110"></script>
+<script src="../assets/assistant-hybrid.js?v=111"></script>
 <script src="../assets/asst-consent.js?v=2"></script>
 <script src="../assets/asst-llm-eval.js?v=1"></script>
 <script src="../assets/asst-card.js?v=8"></script>
@@ -160,6 +163,7 @@
 <script src="../assets/doc-attach.js?v=6" defer data-auto></script>
 <script>window.JDJ_REPORT_NOTAB = true;   /* 12/22 대표(삼성 휴대폰) '아래가 5겹이라 난잡' → 09:05 '의견은 답마다': 이 화면은 떠 있는 '의견' 단추 대신 비서 답마다 아래 '틀린 내용이 있나요? [오류·의견 ›]' 줄(.erl) */</script>
 <script id="jrp-js" src="../assets/report.js?v=10" defer></script>
+<script src="../assets/asst-tidy.js?v=1" defer></script>   <!-- 12/28 대표 승인: 화면 정리 7가지(assets/asst-tidy.js — 끄기 ?tidy=0) -->
 <script src="../assets/tabbar.js?v=11" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -920,7 +924,7 @@ html body.gchat-on .jtab{display:flex!important}
       var last = L && i === k;
       return row('<div class="gb bot">' + esc(m.t) + (m.why ? '<small class="gwhy">' + esc(m.why) + '</small>' : '') + (m.t === GREET.t || /^안녕하세요, 저는 AI 비서예요/.test(m.t) ? GREET_NOTE : '') + '</div>'
         + (m.pz ? '<div class="qs2"><button type="button" data-qv="^rs:' + esc(m.id || '') + '">이어서 하기</button></div>' : '')   // 묻던 길잡이 흐름을 잠시 둠(대표 12/8) — 누르면 묻던 질문부터 다시
-        + (m.quick && (last || m.t === GREET.t) ? '<div class="qs2">' + m.quick.map(function (qv) { return qv[0] === '^sise' ? '<button type="button" data-sise="1">' + esc(qv[1]) + '</button>' : '<button type="button" data-qv="' + esc(qv[0]) + '">' + esc(qv[1]) + '</button>'; }).join('') + '</div>' : ''), cont);
+        + (m.quick && (last || m.t === GREET.t) ? '<div class="qs2">' + m.quick.map(function (qv) { return qv[0] === '^attach' ? '<button type="button" data-attach="1">📎 ' + esc(qv[1]) + '</button>' : qv[0] === '^sise' ? '<button type="button" data-sise="1">' + esc(qv[1]) + '</button>' : '<button type="button" data-qv="' + esc(qv[0]) + '">' + esc(qv[1]) + '</button>'; }).join('') + '</div>' : ''), cont);
     }
     return null;
   }
@@ -1118,14 +1122,25 @@ html body.gchat-on .jtab{display:flex!important}
       setTimeout(put, Date.now() - t0 < 400 ? 400 : 0);
     }).catch(function () {});
   }
-  /* v2 켜기: 주소 ?v2=1(이 기기에 기억) · ?v2=0(끄기) · 설정 ASST_V2 === true(서버 — 대표 승인 뒤) */
+  /* v2 켜기(대표 12/28 11:07 '켜 — 수정된 버젼으로 사용할 수 있게'): 기본 v2.
+     되돌리기 한 곳: V2_DEFAULT = false(코드) 또는 서버 설정 ASST_V2 === false(배포 없이 즉시). 기기만 끄기: 주소 ?v2=0(이 기기에 기억) · 다시 켜기 ?v2=1 */
+  var V2_DEFAULT = true;
   function v2On() {
     try { var q = /[?&]v2=([01])/.exec(location.search || ''); if (q) st.set('jdj_v2', q[1]); } catch (e) {}
-    return !!HYV2 && (st.get('jdj_v2') === '1' || (CFG && CFG.ASST_V2 === true && st.get('jdj_v2') !== '0'));
+    if (!HYV2) return false;
+    if (st.get('jdj_v2') === '1') return true;
+    if (st.get('jdj_v2') === '0') return false;
+    if (CFG && CFG.ASST_V2 === false) return false;
+    return V2_DEFAULT || !!(CFG && CFG.ASST_V2 === true);
   }
   /* v2 가 켜져 있으면 대화창의 모든 질문 단추('~…' — 소식 카드 추천 질문·이어서 물어보기 줄·빠른 단추·답 아래 칩)를 손으로 친 질문과 같은 경로('^q:')로
      (대표 12/26 '질문 가로채기 완전히 제거' · 12/27 개발 순서 3단계 연속 상담: 단추 질문도 v2 가 앞 대화·카드 근거와 함께 답). guide.js 클릭 처리보다 먼저(캡처 단계)에 값만 바꿈.
      일정 보기(#)·할 일 추가(+ !)·이어서 하기(^rs:)처럼 질문이 아닌 단추는 그대로. v2 가 꺼진 기기는 지금 그대로 */
+  /* 서류 올리기 단추(답 안 [등기부등본 올리기] — 옛 판이 data-qv 로 그린 것 포함): 질문으로 보내지 않고 입력칸 📎 와 같은 첨부 창(12/28 ChatGPT HOLD #923) — 캡처 단계라 guide.js 질문 처리보다 먼저 */
+  document.addEventListener('click', function (e) {
+    var at = e.target && e.target.closest ? e.target.closest('#chat [data-attach], #chat [data-qv="^attach"]') : null;   // 서류 올리기 단추(옛 판이 data-qv 로 그린 것 포함) → 질문으로 보내지 않고 첨부 창
+    if (at) { e.preventDefault(); e.stopPropagation(); try { T('asst_attach_btn', {}); } catch (er) {} try { if (window.JDJ_ATTACH && window.JDJ_ATTACH.open) window.JDJ_ATTACH.open(); } catch (er) {} return; }
+  }, true);
   document.addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('#chat [data-qv]') : null; if (!b || !v2On()) return;
     var v = b.getAttribute('data-qv') || ''; if (v.charAt(0) === '~' && v.length > 1) b.setAttribute('data-qv', '^q:' + v.slice(1));
@@ -1855,6 +1870,7 @@ html body.gchat-on .jtab{display:flex!important}
   });
   $('chat').addEventListener('click', function (e) {
     /* 시작 단추 '우리 동네 시세': '시세'만으로는 어느 곳인지 몰라 길잡이가 엉뚱한 단지(이름에 '동네'가 든 단지)를 고를 수 있어요 → 단지 이름부터 여쭤봐요 */
+    if (e.target.closest('[data-attach]')) { T('asst_attach_btn', {}); try { if (window.JDJ_ATTACH && window.JDJ_ATTACH.open) window.JDJ_ATTACH.open(); } catch (er) {} return; }   // 답 안 [등기부등본 올리기] → 첨부 창(입력칸 📎 와 같은 창)
     if (e.target.closest('[data-sise]')) { T('asst_start', { v: 'sise' }); CHAT.push([{ who: 'me', t: '우리 동네 시세' }, { who: 'bot', t: '시세가 궁금한 아파트 단지 이름을 적어 주세요. 평형도 함께 적으면 더 정확해요(예: 잠실엘스 84㎡, 헬리오시티). 국토교통부 실거래 자료로 바로 찾아 드릴게요.' }]); setTimeout(function () { try { $('gcIn').focus(); } catch (x) {} }, 50); return; }
     var fub = e.target.closest('[data-fu]');
     if (fub && e.target.closest('a')) fub = null;   // 카드 안 단지 이름·단지 정보 링크는 그대로 이동(질문 보내지 않음)

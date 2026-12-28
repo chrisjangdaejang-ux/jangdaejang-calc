@@ -212,7 +212,8 @@
   function toolDefs(TL) {
     TL = TL || root.JDJ_ATOOLS || (typeof require === 'function' ? require('./assistant-tools.js') : null);
     if (!TL) return [];
-    const ty = s => s.type === 'money' ? { type: 'integer', description: '만 원 단위 정수(사용자가 말한 금액, 또는 assume 에 밝힌 가정 금액)' } : s.type === 'int' ? { type: s.dec ? 'number' : 'integer', minimum: s.min, maximum: s.max }
+    const ty = s => (s.desc ? Object.assign(ty0(s), { description: s.desc }) : ty0(s));   // 칸 설명(desc) — 도구 설명은 600자에서 잘려 칸 쪽에 적음
+    const ty0 = s => s.type === 'money' ? { type: 'integer', description: '만 원 단위 정수(사용자가 말한 금액, 또는 assume 에 밝힌 가정 금액)' } : s.type === 'int' ? { type: s.dec ? 'number' : 'integer', minimum: s.min, maximum: s.max }
       : s.type === 'when' ? { type: 'string', description: 'YYYY 또는 YYYY-MM 또는 YYYY-MM-DD' } : s.type === 'enum' ? { type: 'string', enum: s.opts } : s.type === 'code' ? { type: 'string', description: '시·군·구 코드 5자리' }
       : s.type === 'q' ? { type: 'string', description: '짧은 한국어 질문 한 문장(사용자가 말한 값, 또는 assume 에 밝힌 가정 값)' }
       : s.type === 'danji' ? { type: 'object', description: 'danji_find 결과 value 그대로', properties: { code: { type: 'string' }, dong: { type: 'string' }, apt: { type: 'string' }, jibun: { type: 'string' } }, required: ['code', 'dong', 'apt'] } : { type: 'string' };
@@ -755,6 +756,9 @@
             if (EQ.length && !fixed && round <= ROUNDS) { fixed = 1; if (sv) sv.reset(); lat.eqBad = EQ.slice(0, 3);
               fix = { prev: String(r.text || '').slice(0, 3000) + `\n[식 검산: ${EQ.map(e => `${e.expr} 의 맞는 값은 ${wonFmt(e.right)}`).join(' · ')} — 금액을 직접 더하고 빼지 말고 계산 도구(transfer_tax·acq_tax·calc_card 등)를 다시 불러 그 결과 값으로 쓰세요]`, bad: [] }; continue; }
             if (EQ.length) { lat.eqBad = EQ.slice(0, 3); r.text = String(r.text || '').split('\n').map(l => l.split(/(?<=[.!?])\s+/).filter(sn => !EQ.some(e => sn.indexOf(e.said) >= 0)).join(' ')).join('\n'); } }
+          /* 답 글 검사(부르는 쪽이 준 verify — 내 비서 v2: 지역·기간·종류가 다른 자료의 건수를 더한 문장): 걸리면 이유를 알려 한 번 다시 쓰게. 다시 써도 남으면 부르는 쪽이 그 문장을 뺌 */
+          if (req && typeof req.verify === 'function' && !fixed && round <= ROUNDS) { let vw = ''; try { vw = req.verify(String(r.text || ''), results) || ''; } catch (e) { vw = ''; }
+            if (vw) { fixed = 1; if (sv) sv.reset(); lat.verify = 1; fix = { prev: String(r.text || '').slice(0, 3000) + `\n[자료 검사: ${String(vw).slice(0, 600)}]`, bad: [] }; continue; } }
           const G = numGuard(r.text, srcs.concat(userTexts), userTexts);
           const raw = String(r.text || ''), lead0 = raw.replace(/^[\s*#>-]+/, '').slice(0, 24);
           /* 첫 문장(답의 핵심)이 빠지면 남은 글이 '다만 …'으로 시작해 질문에 답하지 못함 → 한 번 다시 쓰게(실제 AI 대량 시험 12/10 — M0157·M1081·M1681·M2029·M2917) */
@@ -771,6 +775,9 @@
           { const cyBad = cyTotalBad(raw, results);
             if (cyBad.length && !fixed && round <= ROUNDS) { fixed = 1; if (sv) sv.reset(); fix = { prev: raw.slice(0, 3000), bad: cyBad.map(String).slice(0, 4) }; continue; }
             if (cyBad.length) G.text = cyTotalFix(G.text, results); }
+          /* 화면이 넘긴 답 확인(req.check — 글과 도구 결과가 어긋나면 이유 글을 돌려줌): 한 번만 다시 쓰게 함(다른 다시 쓰기와 합쳐 한 번) */
+          if (req && typeof req.check === 'function' && !fixed && round <= ROUNDS) { let nt = ''; try { nt = String(req.check(G.text, results) || ''); } catch (e) { nt = ''; }
+            if (nt) { fixed = 1; if (sv) sv.reset(); lat.checkBad = nt.slice(0, 120); fix = { prev: raw.slice(0, 3000) + `\n[${nt.slice(0, 600)}]`, bad: [] }; continue; } }
           if (G.dropped.length && !fixed) dropped0 = G.dropped.slice(0, 6);
           st.spent += won;
           if (!V2) G.text = sortFix(leadFirst(G.text));   // 표 정렬 확인(12/23) · 실질 답 먼저 — 첫 문단의 주의 문장은 '주의할 점'으로
