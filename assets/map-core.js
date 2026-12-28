@@ -250,6 +250,19 @@
     for (const ch of String(s == null ? '' : s)) w += /[ᄀ-ᇿ㄰-㆏가-힯㎡]/.test(ch) ? fs : /[\s.,·:]/.test(ch) ? fs * 0.32 : /[%~+\-]/.test(ch) ? fs * 0.7 : fs * 0.56;
     return w;
   }
+  /** 큰 글씨 배율(12/28 화면 실사용 시험: 휴대폰 글자 크기 130~160%에서 말풍선끼리 겹쳐 값이 가려짐 — 자리 어림이 보통 글자 기준이라).
+      말풍선과 같은 지도 칸(host) 안 숨은 13px 굵은 글자 한 줄의 실제 폭 ÷ 어림 폭. 보통 글씨(1.15배 미만)는 1(지금 화면 그대로), 키웠으면 여유 6% 더함 */
+  const FS_T = '가나다라마바사아자차3,456만';
+  function fontScale(host) {
+    try {
+      if (typeof document === 'undefined') return 1;
+      host = host || document.body;
+      let p = host.querySelector(':scope > .jm-fsprobe');
+      if (!p) { p = document.createElement('span'); p.className = 'jm-fsprobe'; p.setAttribute('aria-hidden', 'true'); p.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;font-weight:800;font-size:13px;pointer-events:none'; p.textContent = FS_T; host.appendChild(p); }
+      const r = p.offsetWidth / textW(FS_T, 13);
+      return r >= 1.15 && r < 3 ? r * 1.06 : 1;
+    } catch (e) { return 1; }
+  }
   const hit = (a, b, gap) => a.l - gap < b.r && b.l - gap < a.r && a.t - gap < b.b && b.t - gap < a.b;
   /** 말풍선 겹침 정리: items = [{box:{l,t,r,b}(화면 px), p(높을수록 먼저), list?}], walls = 말풍선을 두면 안 되는 칸(조작 버튼·안내·지도 로고 등).
       우선순위 순서로 자리를 잡고, 벽에 걸리면 숨김, 이미 자리 잡은 말풍선과 겹치면 숨기고 그 list 를 자리 잡은 쪽 list 뒤에 붙인다(+N 으로 보이게). → 남길 것만 */
@@ -330,7 +343,7 @@
   /** 동그라미 안 구 이름: '수원시 장안구' → '장안구'(같은 시·도 안에서 보므로) */
   const shortGu = n => { const t = String(n || '').split(' '); return t.length > 1 ? t[t.length - 1] : t[0]; };
 
-  const API = { circleBox, shortGu, gather, declutter, settle, textW, boxSize, LV, level, kakaoToZoom, zoomToKakao, SIZES, sizeOf, PRICES, priceOf, priceId, priceOk, AGES, STATION, HHS, JRS, jrOk, danjiOk, MODES, danjiList, bandInfo, pick, mergeGu, periodPick, PERIOD_MIN, gusIn, oldText, ymShort, ymdShort, lastAt, lastReal, quietText, groups, cluster, sidosIn, inBox,
+  const API = { circleBox, shortGu, gather, declutter, settle, textW, fontScale, boxSize, LV, level, kakaoToZoom, zoomToKakao, SIZES, sizeOf, PRICES, priceOf, priceId, priceOk, AGES, STATION, HHS, JRS, jrOk, danjiOk, MODES, danjiList, bandInfo, pick, mergeGu, periodPick, PERIOD_MIN, gusIn, oldText, ymShort, ymdShort, lastAt, lastReal, quietText, groups, cluster, sidosIn, inBox,
     eokShort, ppyText, pct, tone, TONES, mainText, groupText, mineUrl, CMP_KEY, CMP_MAX, cmpId, cmpAdd, askUrl, mean };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPC = API;

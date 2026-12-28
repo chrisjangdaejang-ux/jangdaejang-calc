@@ -414,7 +414,8 @@ body.bm .mwrap{background:#EEF1F4}
     const sz = MAP.size(), kept = [], boxes = [];
     for (const v of arr) {
       const p = MAP.project(v.lat, v.lng); if (p.x < -40 || p.y < -40 || p.x > sz.w + 40 || p.y > sz.h + 40) continue;
-      const bw = v.w || w, bh = v.h || h, bx = { l: p.x - bw / 2, r: p.x + bw / 2, t: p.y - bh / 2, b: p.y + bh / 2 };
+      /* 큰 글씨 배율(assets/map-core.js fontScale — 12/28 글자 130%에서 동 말풍선 겹침) */
+      const k = typeof window !== 'undefined' && window.JDJ_MAPC && JDJ_MAPC.fontScale ? JDJ_MAPC.fontScale($('map')) : 1, bw = (v.w || w) * k, bh = (v.h || h) * k, bx = { l: p.x - bw / 2, r: p.x + bw / 2, t: p.y - bh / 2, b: p.y + bh / 2 };
       if (!v.force && boxes.some(o => !(bx.r < o.l || bx.l > o.r || bx.b < o.t || bx.t > o.b))) continue;
       boxes.push(bx); kept.push(v);
     }
@@ -636,7 +637,7 @@ body.bm .mwrap{background:#EEF1F4}
       if (e.target.closest('#bmShare')) { doShare(); }
     });
     let LW = innerWidth <= 768;
-    addEventListener('resize', () => { const w = innerWidth <= 768; if (w !== LW) { LW = w; LGM = false; legend(); } layout(); });
+    addEventListener('resize', () => { const w = innerWidth <= 768; if (w !== LW) { LW = w; LGM = false; legend(); } layout(); render(); });   // 크기·글자 배율이 바뀌면 말풍선 자리도 다시
     if (window.ResizeObserver) new ResizeObserver(layout).observe(document.querySelector('.bm-top'));
   }
 

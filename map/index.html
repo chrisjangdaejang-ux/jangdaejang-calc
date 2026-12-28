@@ -44,7 +44,7 @@
 <script src="../assets/villa-core.js?v=3"></script>
 <script src="../assets/asst-lot.js?v=3"></script>
 <script src="../assets/map-kinds.js?v=4"></script>
-<script src="../assets/map-core.js?v=10"></script>
+<script src="../assets/map-core.js?v=11"></script>
 <script src="../assets/asst-deal-scope.js?v=11"></script>
 <script src="../assets/guide-core.js?v=82"></script>
 <script src="../assets/home-query.js?v=8"></script>
@@ -61,7 +61,7 @@
 <script src="../assets/map-engine.js?v=4"></script>
 <script src="../assets/rep-core.js"></script>
 <script src="../assets/bldmap-core.js?v=6"></script>
-<script src="../assets/bldmap.js?v=10"></script>
+<script src="../assets/bldmap.js?v=11"></script>
 <script src="../assets/map-bld.js?v=5"></script>
 <script src="../assets/comm-bldg.js?v=3"></script>
 <script src="../assets/trade-list.js?v=11"></script>
@@ -1200,14 +1200,17 @@ function walls(){
   else add($('map').querySelector('.leaflet-control-attribution'));
   return W;
 }
-const TW = C.textW;
+/* 큰 글씨 배율(12/28 화면 실사용 시험 — assets/map-core.js fontScale): 휴대폰 글자를 키우면 말풍선 자리 어림도 같은 배율로(겹쳐서 값이 가려지던 것). 보통 글씨는 1 */
+let FSK = 1;
+function fsMeasure(){ FSK = C.fontScale ? C.fontScale($('map')) : 1; return FSK; }
+const TW = (s, fs) => C.textW(s, fs) * FSK;
 /* 말풍선 자리(지도 좌표 px) 어림 — CSS .jm-b.* 크기와 맞춤 */
-function gpBox(o){ const w = Math.max(56, TW(o.name, 13), TW(o.v, 12.5), TW(o.sub, 11)) + 20, h = 9 + 17 + (o.v ? 16 : 0) + (o.sub ? 14 : 0); return { l: o.x - w / 2, t: o.y - h / 2, r: o.x + w / 2, b: o.y + h / 2 }; }
+function gpBox(o){ const w = Math.max(56, TW(o.name, 13), TW(o.v, 12.5), TW(o.sub, 11)) + 20, h = (9 + 17 + (o.v ? 16 : 0) + (o.sub ? 14 : 0)) * FSK; return { l: o.x - w / 2, t: o.y - h / 2, r: o.x + w / 2, b: o.y + h / 2 }; }
 /* 겹칠 때 대표로 먼저 보일 단지: 거래 수, 시세 보기에서는 최근 3개월 시세가 있는 단지를 3배로(마지막 거래만 있는 단지가 최근 시세 단지를 가리지 않게) */
 const djW = it => (it.d.n || 0) * (S.mode === 'price' && it.b && it.b.price > 0 ? 3 : 1);
 const NARROW = () => !!(MAP && MAP.size().w < 600);   // 휴대폰 지도 폭
 function djBox(x, y, main, badge, name, more){
-  const w = Math.max(TW(main, 14) + (badge ? TW(badge, 11.5) + 12 : 0), name ? Math.min(NARROW() ? 66 : 110, TW(name, 11.5)) : 0) + 18, h = 9 + 18 + (name ? 15 : 0);
+  const w = Math.max(TW(main, 14) + (badge ? TW(badge, 11.5) + 12 : 0), name ? Math.min((NARROW() ? 66 : 110) * FSK, TW(name, 11.5)) : 0) + 18, h = (9 + 18 + (name ? 15 : 0)) * FSK;
   return { l: x - w / 2, t: y - 7 - h - (more ? 12 : 0), r: x + w / 2 + (more ? 12 : 0), b: y };
 }
 
@@ -1246,6 +1249,7 @@ $('mlist').addEventListener('click', e => {
 
 function render(){
   if (!MAP || !IX) return;
+  fsMeasure();
   const z = MAP.zoom(), lv = C.level(z), bb = MAP.bounds(), next = new Map(), gl = [], djc = [];
   const showA = !K || K.shows(S.kd, 'a'), kindName = (KTAG(S.kd).full || KTAG(S.kd).t || '');
   let showName = false;
