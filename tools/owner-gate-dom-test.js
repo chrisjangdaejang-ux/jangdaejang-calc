@@ -91,6 +91,18 @@ check('원고 출처 변수 OMSRC(표시 기록 pv 판단)를 출처 줄이 덮�
     const e2 = O.groupLines([Object.assign(O.expectLine(D(''), S22['11710'], JSON.parse(JSON.stringify(w1.hist))[O.idOf(D(''))], today, false), { d: D('') })]);
     check('지번 모르는 단지: 어제 10-1, 오늘 20-1 → 섞지 않고 확인 중(기록도 비움)', /전월세 1건/.test(w1.card.list[0]) && /확인 중/.test(w2.card.list[0]) && e2[0].text === w2.card.list[0] && !Object.values(w2.hist).some(h => h.rt.length), { a: w1.card.list, b: w2.card.list, e: e2[0].text });
     const w3 = A.myWeek([D('')], day('2026-12-28', '10-1', 140000), JSON.parse(JSON.stringify(w1.hist)), today); check('대조: 같은 지번이 이어지면 7일 기록이 쌓임', /전월세 2건/.test(w3.card.list[0]), w3.card.list); }
+  /* 3차 반례: 동 누락·동명 다른 동·7일 경계·예전 기록 */
+  { const rr = (d, j, dt, dep) => Object.assign(r(j, dt, dep, dep - 5000, 1), { d }), E = (dong, j) => ({ code: '11710', dong, apt: '푸른마을', band: '84㎡대', ...(j ? { jibun: j } : {}) });
+    const go = (ds, rents, hist, day) => { day = day || today; const S = { '11710': { g: '11710', date: day, trades: [], rents } }, h0 = JSON.parse(JSON.stringify(hist || {})), w = A.myWeek(ds, S, h0, day), e = O.groupLines(ds.map(d => Object.assign(O.expectLine(d, S['11710'], (hist || {})[O.idOf(d)], day, O.twinOf(d, ds)), { d }))); return { l: w.card.list, h: w.hist, same: e.map(x => x.text).join('|') === w.card.list.join('|') }; };
+    const R3 = [rr('잠실동', '10-1', '20261227', 135000), rr('신천동', '10-1', '20261226', 250000), rr('', '10-1', '20261228', 990000)];
+    let g = go([E('잠실동', '10-1'), E('신천동', '10-1')], R3); check('동 빈 거래(99억)는 같은 지번 두 동 어디에도 안 들어감', g.same && !/99억/.test(g.l.join()) && g.l.length === 2 && g.l.every(x => /전월세 1건/.test(x)), g.l);
+    g = go([E('', '10-1')], R3.slice(0, 2)); check('동을 모르고 지번이 같은 두 동 → 확인 중', g.same && /확인 중/.test(g.l[0]), g.l);
+    const a1 = go([E('잠실동')], [rr('잠실동', '10-1', '20261221', 135000)], {}, '2026-12-21'), a2 = go([E('잠실동')], [rr('잠실동', '10-1', '20261227', 140000)], a1.h, '2026-12-27'), a3 = go([E('잠실동')], [rr('잠실동', '20-1', '20261228', 250000)], a2.h);
+    check('7일 경계: 12/21·27 같은 지번, 12/28 다른 지번 → 확인 중(다시 본 날짜를 새로 적음)', a2.same && a3.same && /전월세 2건/.test(a2.l[0]) && /확인 중/.test(a3.l[0]), [a2.l, a3.l]);
+    const old = { [O.idOf(E('잠실동'))]: { tr: [], rt: [['2026-12-27', '20261227', 990000, 0, 985000, '갱신', 1]] } }; g = go([E('잠실동')], [rr('잠실동', '10-1', '20261228', 135000)], old);
+    check('자리 기록 없는 예전 기록(99억)은 쓰지 않음', g.same && /전월세 1건 · 최근 전세 13억 5,000만/.test(g.l[0]), g.l);
+    g = go([E('잠실동')], [rr('잠실동', '10-1', '20261228', 135000)], a1.h && go([E('잠실동')], [rr('잠실동', '10-1', '20261227', 140000)], {}, '2026-12-27').h); check('대조: 자리 기록이 있는 기록은 이어 씀', g.same && /전월세 2건/.test(g.l[0]), g.l);
+    g = go([E('', '')], [rr('잠실동', '10-1', '20261228', 135000)]); check('대조: 동·지번을 몰라도 한 곳뿐이면 표시', g.same && /13억 5,000만/.test(g.l[0]), g.l); }
   S3['11710'].rents.pop(); q = run([D('')]); check('지번을 몰라도 그 이름이 한 곳뿐이면 그대로 표시', q.same && /13억 5,000만 원/.test(q.w.card.list[0]), q.w.card.list); }
 (async () => {
   let pw = null; try { pw = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) {}

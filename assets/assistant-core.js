@@ -416,9 +416,11 @@
     if (rr === 0 || rr === '0') return '계약갱신요구권 미사용(합의 재계약)';
     return pct > RR_CAP + 0.05 ? `${RR_CAP}% 넘게 올라 계약갱신요구권을 쓰지 않은 재계약으로 보여요` : `갱신요구권 상한(${RR_CAP}%) 안`;
   }
-  const sameDj = (t, d) => t && aptEq(t.a, d.apt) && (!d.band || t.b === d.band) && (!d.dong || !t.d || t.d === d.dong) && (!lotOf(d.jibun) || lotOf(t.j) === lotOf(d.jibun));   // 저장된 지번이 있으면 거래 지번도 있고 같아야(지번 없는 거래는 어느 단지에도 넣지 않음)
-  /** 그 단지 거래만. 저장된 지번이 없는데 같은 이름 단지가 지번 둘 이상이면 어느 쪽인지 모르니 하나도 쓰지 않음(other = 함께 볼 다른 목록) */
-  const djMix = (a, d) => !lotOf(d.jibun) && new Set((a || []).filter(t => sameDj(t, d) && lotOf(t.j)).map(t => lotOf(t.j))).size > 1;
+  const sameDj = (t, d) => t && aptEq(t.a, d.apt) && (!d.band || t.b === d.band) && (!d.dong || t.d === d.dong) && (!lotOf(d.jibun) || lotOf(t.j) === lotOf(d.jibun));   // 저장된 동·지번이 있으면 거래에도 있고 같아야(동·지번 없는 거래는 어느 단지에도 넣지 않음)
+  /** 거래의 자리 = '동|지번'. 저장된 동·지번이 둘 다 있으면 자리가 하나로 정해짐 */
+  const placeOf = t => (t.d || '') + '|' + lotOf(t.j), djFull = d => !!d.dong && !!lotOf(d.jibun);
+  /** 그 단지 거래만. 저장된 동이나 지번이 없는데 같은 이름 단지의 자리(동·지번)가 둘 이상이면 어느 쪽인지 모르니 하나도 쓰지 않음(other = 함께 볼 다른 목록) */
+  const djMix = (a, d) => !djFull(d) && new Set((a || []).filter(t => sameDj(t, d)).map(placeOf)).size > 1;
   /** 저장 목록의 두 항목이 같은 단지·평형인지: 동·지번은 둘 다 있을 때만 다르면 다른 단지 */
   const djSame = (x, y) => String(x.code) === String(y.code) && x.apt === y.apt && (x.band || '') === (y.band || '') && (!x.dong || !y.dong || x.dong === y.dong) && (!lotOf(x.jibun) || !lotOf(y.jibun) || lotOf(x.jibun) === lotOf(y.jibun));
   /** 내 단지 목록 만들기(내 집 → 관심 → 대화 → 기억 차례, 앞 5곳): 같은 단지는 한 번만(지번·동을 아는 쪽 정보로 채움), 평형 없는 항목은 같은 단지에 평형 있는 항목이 있으면 뺌 */
@@ -815,10 +817,12 @@
     /* 같은 이름 단지가 다른 동·구에 있으면 동 이름을 붙여 구분(12/28 독립 QA) */
     const twin = d => ds.some(x => x !== d && x.apt === d.apt && (x.code !== d.code || (x.dong || '') !== (d.dong || '')));
     const lots = d => !!lotOf(d.jibun) && ds.some(x => x !== d && x.apt === d.apt && x.code === d.code && (x.dong || '') === (d.dong || '') && lotOf(x.jibun) !== lotOf(d.jibun));   // 동까지 같고 지번만 다르면 지번을 붙여 구분
-    /* 지번을 모르는 단지: 지난 7일 동안 본 지번(h.j = [[날짜, 지번]…])과 오늘 지번이 둘 이상이면 어느 단지인지 모르니 기록도 쓰지 않고 '확인 중'(12/28 독립 QA #908 — 날마다 다른 지번이 와서 섞이던 것) */
-    const lotMix = (d, h, S) => { if (lotOf(d.jibun)) return false; const j = (h.j || []).slice();
-      if (S && isDate(S.date)) (S.trades || []).concat(S.rents || []).forEach(t => { const l = lotOf(t.j); if (l && sameDj(t, d) && !j.some(r => r[1] === l)) j.push([S.date, l]); });
-      if (j.length) h.j = j; if (new Set(j.map(r => r[1])).size < 2) return false; h.tr = []; h.rt = []; return true; };
+    /* 동이나 지번을 모르는 단지: 지난 7일 동안 본 자리(h.j = [[마지막으로 본 날, '동|지번']…])와 오늘 자리가 둘 이상이면 어느 단지인지 모르니 기록도 쓰지 않고 '확인 중'
+       (12/28 독립 QA #908 — 날마다 다른 자리가 와서 섞이던 것). 다시 본 자리는 날짜를 새로 적음. 자리 기록이 없는 예전 기록은 어느 단지 것인지 모르니 버림 */
+    const lotMix = (d, h, S) => { if (djFull(d)) { delete h.j; return false; } if (!h.j && (h.tr.length || h.rt.length)) { h.tr = []; h.rt = []; }
+      const m = new Map((h.j || []).map(r => [r[1], r[0]]));
+      if (S && isDate(S.date)) (S.trades || []).concat(S.rents || []).forEach(t => { if (sameDj(t, d) && !(m.get(placeOf(t)) > S.date)) m.set(placeOf(t), S.date); });
+      if (m.size) h.j = Array.from(m, x => [x[1], x[0]]); if (m.size < 2) return false; h.tr = []; h.rt = []; return true; };
     ds.forEach(d => {
       const id = djId(d), h = H[id] || (H[id] = { tr: [], rt: [] }), S = briefs ? briefs[d.code] : null, mix = lotMix(d, h, S), lab = `${d.apt}${lots(d) ? `(${d.dong ? d.dong + ' ' : ''}${lotOf(d.jibun)})` : twin(d) && d.dong ? `(${d.dong})` : ''}${d.band ? ' ' + bandPy(d.band) : ''}`;
       if (S && isDate(S.date) && !mix) {

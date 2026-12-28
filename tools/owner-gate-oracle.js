@@ -61,14 +61,16 @@ function listOf(store) {
 const aptQ = s => String(s == null ? '' : s).replace(/['"`\u2018\u2019\u02BC\u00B4]/g, '');
 /* 지번(본번-부번, 앞자리 0·끝 '-0' 떼기) — 둘 다 있으면 같아야 같은 단지(12/28 독립 QA #908) */
 const lotN = j => { const m = /^\s*(산)?\s*0*(\d+)(?:-0*(\d*))?\s*$/.exec(String(j == null ? '' : j)); return m ? (m[1] || '') + m[2] + (m[3] ? '-' + m[3] : '') : String(j == null ? '' : j).trim(); };
-const mixed = (S, d, H) => { if (lotN(d.jibun)) return false; const s = {}; ((H && H.j) || []).forEach(r => { s[r[1]] = 1; }); if (S) (S.trades || []).concat(S.rents || []).forEach(t => { if (match(t, d) && lotN(t.j)) s[lotN(t.j)] = 1; }); return Object.keys(s).length > 1; };
-const match = (t, d) => t && (t.a === d.apt || (!!t.a && !!d.apt && aptQ(t.a) === aptQ(d.apt))) && (!d.band || t.b === d.band) && (!d.dong || !t.d || t.d === d.dong) && (!lotN(d.jibun) || lotN(d.jibun) === lotN(t.j));
+const whole = d => !!d.dong && !!lotN(d.jibun);
+const seenAt = (S, d, H) => { const s = {}; ((H && H.j) || []).forEach(r => { s[r[1]] = 1; }); if (S) (S.trades || []).concat(S.rents || []).forEach(t => { if (match(t, d)) s[(t.d || '') + '|' + lotN(t.j)] = 1; }); return Object.keys(s).length; };
+const mixed = (S, d, H) => !whole(d) && seenAt(S, d, H) > 1;
+const match = (t, d) => t && (t.a === d.apt || (!!t.a && !!d.apt && aptQ(t.a) === aptQ(d.apt))) && (!d.band || t.b === d.band) && (!d.dong || t.d === d.dong) && (!lotN(d.jibun) || lotN(d.jibun) === lotN(t.j));
 /** 한 단지의 이번 주 거래 모으기 → {tr: [{dt,p,f,dr,m2}], rt: [{dt,dep,mo,pre}]} (기록 + 그날 공개 자료) */
 function gather(d, S, hist, today) {
   const tr = [], rt = [];
   const key = (...a) => a.join('|');
   if (mixed(S, d, hist)) return { tr, rt };
-  const H = hist || {};
+  const H = !whole(d) && hist && !hist.j ? {} : hist || {};   // 자리 기록이 없는 예전 기록은 어느 단지 것인지 몰라 쓰지 않음(화면과 같은 규칙)
   (H.tr || []).forEach(r => { if (inWeek(r[0], today)) tr.push({ dt: String(r[1]), p: +r[2], f: r[3], dr: r[4], m2: +r[5], src: 'hist', k: key(r[1], r[2], r[3], r[4], r[5]) }); });
   /* 갱신 전 금액은 '계약구분 갱신 + 종전 월세 없음'으로 확인된 계약만(12/24 — 기록 6·7번째 칸, 그날 자료 ty·up). 신규·미기재·종전 반전세·예전 기록은 쓰지 않음 */
   (H.rt || []).forEach(r => { if (inWeek(r[0], today)) rt.push({ dt: String(r[1]), dep: +r[2], mo: +r[3], pre: +r[4], rn: r[5] === '갱신' && r[6] !== '' && r[6] != null && isFinite(+r[6]), prem: +r[8] || 0, pe: +r[9] || 0, cr: +r[10] || 0, rr: r[7] === 1 || r[7] === 0 ? r[7] : null, src: 'hist', k: key(r[1], r[2], r[3], r[4]) }); });
