@@ -170,8 +170,8 @@ async function go(q, info, rounds, res, final, final2) { const seen = [], bodies
     t(x.hy && /^남구 빌라\(연립·다세대\) 최근 3개월\(2026\.09\.23~2026\.12\.22 계약\) 거래는 22건이에요\. 울산 남구/.test(x.hy.t.replace(/^[^가-힣]*/, '')), '거래량: 첫 문장에 기간 공통 규칙 거래 수(22건·실제 날짜)', x.hy && x.hy.t); }
   /* 10회차 c4-1·s082-1·l101-1: 시세·가격 판단 질문에 기간표가 없는 도구(market_lookup·순위)로 답하면 화면이 같은 지역·종류 area_trades 맨 위 줄을 한 문장으로 */
   { const AT5 = { ok: true, value: { head: 'h', rows: ['r'] }, tradeTables: [{ cap: '대전 유성구 · 오피스텔 기간별 거래 수·중간값', head: ['기간(계약일)', '거래 수', '거래가 중간값'], rows: [['최근 3개월\n2026.09.25~12.24', '120건', '1억 5,000만 원\n120건 기준']], months: [3] }] };
-    const x = await go('대전 유성구 오피스텔 시세 알려줘', {}, [[['market_lookup', { q: '대전 유성구 오피스텔 시세' }]]], c => c.tool === 'area_trades' ? AT5 : { ok: true, value: { head: '유성구 오피스텔 시세 흐름' } }, '유성구 오피스텔은 역 가까운 곳이 비싼 편이에요.');
-    t(x.hy && /최근 3개월\(2026\.09\.25~2026\.12\.24 계약\) 거래는 120건이고, 거래가 가운데값은 1억 5,000만 원이에요/.test(x.hy.t) && x.seen.some(s0 => s0[0] === 'area_trades' && s0[1].kind === 'offi'), '시세 질문 market_lookup 답 → area_trades 맨 위 줄(120건·1억 5,000만 원)', x.hy && x.hy.t); }
+    const x = await go('대전 유성구 오피스텔 시세 알려줘', {}, [[['public_stats', { topic: 'price', region: '대전 유성구' }]]], c => c.tool === 'area_trades' ? AT5 : { ok: true, value: { head: '유성구 오피스텔 시세 흐름' } }, '유성구 오피스텔은 역 가까운 곳이 비싼 편이에요.');
+    t(x.hy && /최근 3개월\(2026\.09\.25~2026\.12\.24 계약\) 거래는 120건이고, 거래가 가운데값은 1억 5,000만 원이에요/.test(x.hy.t) && x.seen.some(s0 => s0[0] === 'area_trades' && s0[1].kind === 'offi'), '시세 질문에 기간표 없는 자료(public_stats)를 받아 답함 → area_trades 맨 위 줄(120건·1억 5,000만 원)', x.hy && x.hy.t); }
   /* ChatGPT #914 HOLD 04:18Z ② 조건 보존 · 원래 반례(상가·통건물·가운데값만) */
   { const AT5 = { ok: true, value: { head: 'h', rows: ['r'] }, tradeTables: [{ cap: '대전 유성구 · 오피스텔 기간별 거래 수·중간값', head: ['기간(계약일)', '거래 수', '거래가 중간값'], rows: [['최근 3개월\n2026.09.25~12.24', '120건', '1억 5,000만 원\n120건 기준']], months: [3] }] };
     const R5 = c => c.tool === 'area_trades' ? AT5 : { ok: true, value: { head: '시세 흐름' } };
@@ -250,7 +250,10 @@ async function go(q, info, rounds, res, final, final2) { const seen = [], bodies
       x = await go(q, {}, AR(), mk(), F0); t(none(x), `HOLD 다중 금액 → 화면 계산 없음: ${q}`, x.hy && x.hy.t);
       x = await go(q, {}, AR(), mk(), good); t(none(x) && x.hy.t.indexOf(good) >= 0 && !x.bodies.some(b => b.fix), `HOLD AI 정답 변형 → 오답을 덧붙이지 않고 그대로: ${q}`, x.hy && x.hy.t); }
     for (const [q, bad, good, sub] of [['천안시 서북구 성성동 지목 답 토지 3억이면 몇 평 살 수 있어?', { dong: '두정동', jimok: '전' }, { dong: '성성동', jimok: '답' }, '천안시 서북구 성성동 · 토지(답) 기간별 거래 수·중간값'], ['천안시 서북구 지목 답 토지 3억이면 몇 평 살 수 있어?', { jimok: '전' }, { jimok: '답' }, '천안시 서북구 · 토지(답) 기간별 거래 수·중간값'], ['천안시 서북구 토지 최근 1년 기준 3억이면 몇 평 살 수 있어?', { months: 3 }, { months: 12 }, '']]) {
-      x = await go(q, {}, AR(bad), mk(), F0); t(none(x) && !x.seen.length && x.outs.some(o => o.why === 'cond_conflict' || /조건과 다른 자료/.test(JSON.stringify(o))), `HOLD 조건 다른 인자 → 조회 안 하고 다시 부르게·계산 없음: ${q}`, [x.hy && x.hy.t, x.seen, x.outs]);
+      x = await go(q, {}, AR(bad), mk(), F0);
+      /* 기간은 다시 부르게 막지 않고 말한 값으로 고쳐 실행(두 PR 원칙 통일 — 사용자에게 틀린 기간의 숫자가 나가지 않는다는 뜻은 그대로) · 동·지목은 지금처럼 막음 */
+      if (bad.months) t(none(x) && x.seen.length === 1 && x.seen[0][1].months === good.months && x.outs.some(o => o.value && o.value.period_applied === '최근 1년' && /최근 1년/.test(o.value.period_note || '')), `HOLD 조건 다른 기간 → 말한 기간으로 고쳐 조회·적용 기간 알림·표 기간이 다르면 계산 없음: ${q}`, [x.hy && x.hy.t, x.seen, x.outs]);
+      else t(none(x) && !x.seen.length && x.outs.some(o => o.why === 'cond_conflict' || /조건과 다른 자료/.test(JSON.stringify(o))), `HOLD 조건 다른 인자 → 조회 안 하고 다시 부르게·계산 없음: ${q}`, [x.hy && x.hy.t, x.seen, x.outs]);
       x = await go(q, {}, AR(bad).concat(AR(good)), mk(sub, good.months ? '최근 1년\n2025.12.24~2026.12.23' : ''), F0); t(x.hy && /약 857평/.test(x.hy.t) && x.seen.length === 1, `대조: 조건을 고쳐 부르면 계산: ${q}`, [x.hy && x.hy.t, x.seen]);
       x = await go(q, {}, AR(), mk(), F0); t(none(x), `변형: 조건을 빠뜨린 자료로도 계산하지 않음: ${q}`, x.hy && x.hy.t); }
     /* 변형 */
@@ -269,12 +272,27 @@ async function go(q, info, rounds, res, final, final2) { const seen = [], bodies
     const seenA = [], go1 = async (q, a) => { seenA.length = 0; const x = await go(q, {}, [[['area_trades', Object.assign({ kind: 'land', deal: 'sale', region: '천안시 서북구' }, a)]]], c => { seenA.push(c.args); return mk(); }, '거래 자료예요.'); return x; }, P = '천안시 서북구 토지 ';
     for (const [q, a] of [['최근 3개월 말고 최근 열두 달 거래 알려줘', { months: 12 }], ['최근 3개월이 아니라 최근 일곱 달 거래 알려줘', { months: 7 }], ['최근 1년 말고 최근 석 달 거래 알려줘', { months: 3 }], ['최근 1년 거래 알려줘', { months: 12 }],
       /* 변형: 전환·범위·다른 뜻의 기간·조건이 둘 */
-      ['최근 3개월 대신 1년 거래 알려줘', { months: 12 }], ['최근 3개월에서 1년으로 늘려줘', { months: 12 }], ['최근 3개월은 너무 짧아 길게 보여줘', { months: 12 }], ['최근 3개월 거래가 적으면 넓혀줘', { months: 12 }], ['최근 1년 반 거래 알려줘', { months: 18 }], ['최근 1년 6개월 거래 알려줘', { months: 18 }], ['최근 2~3년 거래 알려줘', { months: 36 }], ['최근 서너 달 거래 알려줘', { months: 4 }], ['최근 3개월 전 거래 알려줘', { months: 12 }], ['최근 이 달 거래 알려줘', { months: 1 }], ['3년 동안 보유하면 어때?', { months: 12 }], ['최근 세 달과 작년 거래 알려줘', { months: 12 }], ['최근 스물네 달 거래 알려줘', { months: 24 }], ['최근 이십사 개월 거래 알려줘', { months: 24 }],
+      ['최근 3개월 대신 1년 거래 알려줘', { months: 12 }], ['최근 3개월에서 1년으로 늘려줘', { months: 12 }], ['최근 3개월은 너무 짧아 길게 보여줘', { months: 12 }], ['최근 3개월 거래가 적으면 넓혀줘', { months: 12 }], ['최근 1년 반 거래 알려줘', { months: 18 }], ['최근 1년 6개월 거래 알려줘', { months: 18 }], ['최근 2년 3개월 거래 알려줘', { months: 27 }], ['최근 1년 6개월 거래 내역을 표로 보여줘', { months: 18 }], ['최근 2~3년 거래 알려줘', { months: 36 }], ['최근 서너 달 거래 알려줘', { months: 4 }], ['최근 3개월 전 거래 알려줘', { months: 12 }], ['최근 이 달 거래 알려줘', { months: 1 }], ['3년 동안 보유하면 어때?', { months: 12 }], ['최근 세 달과 작년 거래 알려줘', { months: 12 }], ['최근 스물네 달 거래 알려줘', { months: 24 }], ['최근 이십사 개월 거래 알려줘', { months: 24 }],
       ['지목 답 말고 전 시세 알려줘', { jimok: '전' }], ['지목 전과 답 시세 알려줘', { jimok: '답' }], ['논이랑 밭 시세 알려줘', { jimok: '전' }], ['성성동 말고 두정동 시세 알려줘', { dong: '두정동' }], ['성성동 근처 시세 알려줘', { dong: '두정동' }], ['성성동이 아닌 옆 동네 시세 알려줘', { dong: '두정동' }]]) {
       const x = await go1(P + q, a), k = Object.keys(a)[0]; t(seenA.length === 1 && seenA[0][k] === a[k] && !x.outs.some(o => o.why === 'cond_conflict'), `HOLD·변형: AI 인자(${k}=${a[k]}) 그대로 조회: ${q}`, [seenA, x.outs]); }
-    /* 대조: 조건이 하나로 확실하면 계속 막음(반대 오류) */
+    /* 대조: 조건이 하나로 확실하면 틀린 조건의 자료가 나가지 않음 — 동·지목은 막고 다시 부르게, 기간은 말한 값으로 고쳐 한 번만 실행하고 적용 기간을 알림 */
+    const SAID = { '최근 3개월 거래 알려줘': 3, '최근 3개월': 3, '최근 1년 거래 알려줘': 12, '최근 석 달 시세 보여줘': 3, '최근 열두 달 거래 알려줘': 12, '최근 일곱 달 거래 알려줘': 7, '최근 반년 시세 어때?': 6, '최근 1년간 실거래가 알려주세요': 12, '최근 육 개월 동안 거래 좀 보여줘': 6 };
     for (const [q, a] of [['최근 3개월 거래 알려줘', { months: 12 }], ['최근 3개월', { months: 12 }], ['최근 1년 거래 알려줘', { months: 3 }], ['최근 석 달 시세 보여줘', { months: 12 }], ['최근 열두 달 거래 알려줘', { months: 3 }], ['최근 일곱 달 거래 알려줘', { months: 12 }], ['최근 반년 시세 어때?', { months: 12 }], ['최근 1년간 실거래가 알려주세요', { months: 3 }], ['최근 육 개월 동안 거래 좀 보여줘', { months: 12 }], ['지목 답 시세 알려줘', { jimok: '전' }], ['임야 시세 알려줘', { jimok: '대' }], ['용봉동 시세 알려줘', { region: '광주 북구', dong: '두암동' }]]) {
-      const x = await go1((a.region ? '광주 북구 토지 ' : P) + q, a); t(!seenA.some(z => Object.keys(a).some(k => k !== 'region' && z[k] === a[k])) && x.outs.some(o => o.why === 'cond_conflict' || /조건과 다른 자료/.test(JSON.stringify(o))), `대조: 확실히 다른 조건은 막음: ${q} ↔ ${JSON.stringify(a)}`, [seenA, x.outs]); } }
+      const x = await go1((a.region ? '광주 북구 토지 ' : P) + q, a);
+      if (a.months) t(seenA.length === 1 && seenA[0].months === SAID[q] && x.outs.some(o => o.value && /^최근 /.test(o.value.period_applied || '') && /쓰지 않았어요/.test(o.value.period_note || '')), `대조: 확실히 다른 기간은 말한 기간으로 고쳐 실행: ${q} ↔ ${JSON.stringify(a)}`, [seenA, x.outs]);
+      else t(!seenA.some(z => Object.keys(a).some(k => k !== 'region' && z[k] === a[k])) && x.outs.some(o => o.why === 'cond_conflict' || /조건과 다른 자료/.test(JSON.stringify(o))), `대조: 확실히 다른 조건은 막음: ${q} ↔ ${JSON.stringify(a)}`, [seenA, x.outs]); } }
+  /* ChatGPT #914 4차 HOLD — 끝말이 달라도(표로·정리해서) 하나뿐인 기간은 지킴 · 맞는 인자·정정·비교는 그대로 · 이미 받은 뒤 다른 기간 비교는 허용 */
+  { const TB = n => ({ ok: true, value: { head: 'h', rows: ['r'] }, tradeTables: [{ cap: '천안시 서북구 · 토지 기간별 거래 수·중간값', head: ['기간(계약일)', '거래 수', '거래가 중간값'], rows: [[n === 12 ? '최근 1년\n2025.12.24~2026.12.23' : '최근 3개월\n2026.09.24~2026.12.23', n === 12 ? '120건' : '30건', '5,865만 원']], months: [n || 3] }] });
+    const P = '천안시 서북구 토지 ', C = m => ['area_trades', { kind: 'land', deal: 'sale', region: '천안시 서북구', months: m }], go2 = (q, sc) => go(P + q, {}, sc, c => TB(c.args.months), '거래 자료예요.');
+    for (const [q, w] of [['최근 3개월 거래 내역을 표로 보여줘', 3], ['최근 3개월만 거래 내역을 정리해서 보여줘', 3], ['최근 석 달 거래 내역을 표로 보여줘', 3], ['최근 3개월 거래 내역을 자세하게 알려줘', 3], ['최근 3개월 실거래를 그래프로 보여줘', 3], ['최근 1년 거래를 한눈에 정리해줘', 12]]) for (const m of [3, 12]) {
+      const x = await go2(q, [[C(m)]]), T0 = JSON.stringify((x.hy || {}).tradeTables || []);
+      t(x.seen.length === 1 && x.seen[0][1].months === w && T0.indexOf(w === 3 ? '120건' : '30건') < 0, `HOLD 4차: 말한 기간 자료만(${w}개월 ← ${m}): ${q}`, [x.seen, T0]); }
+    let x = await go2('최근 3개월 거래 알려줘', [[C(3)], [C(12)]]); t(x.seen.map(z => z[1].months).join() === '3,12', '말한 기간을 받은 뒤 AI 가 견주려고 더 부른 기간은 그대로', x.seen);
+    x = await go2('최근 3개월과 1년 비교해줘', [[C(3), C(12)]]); t(x.seen.map(z => z[1].months).join() === '3,12', '두 기간 비교는 둘 다 그대로', x.seen);
+    x = await go2('최근 1년 거래 알려줘', [[C(3)], [C(12)]]); t(x.seen.length === 1 && x.seen[0][1].months === 12, '고친 조회와 같은 조회는 다시 하지 않음', x.seen);
+    /* 핵심 숫자 보장: AI 가 자료를 못 받았거나 확인 못 했다고 답하면 화면이 대신 조회하지 않음 */
+    for (const [res, say] of [[{ ok: false, why: 'nodata' }, '확인할 수 없어요.'], [{ ok: false, why: 'timeout' }, '지금은 자료를 못 받았어요.']]) { const y = await go('대전 유성구 오피스텔 시세 어때?', {}, [[['market_lookup', { q: '유성구 오피스텔' }]]], c => c.tool === 'market_lookup' ? res : TB(3), say);
+      t(!y.seen.some(z => z[0] === 'area_trades'), `AI 조회 실패(${res.why})면 화면이 대신 조회하지 않음`, y.seen); } }
   /* ChatGPT #914 HOLD ③ 기준일: 대상마다 다르면 덮지 않음 · 세금 기준일은 그대로 */
   { const R2 = c => c.args.region === '양평군' ? { ok: true, value: { head: 'h', rows: ['r'] }, asOf: '최근 3개월 2026.09.26~2026.12.25 계약' } : { ok: true, value: { head: 'h', rows: ['r'] }, asOf: '최근 3개월 2026.09.24~2026.12.23 계약' };
     let x = await go('천안시와 양평군 토지 실거래 기준일은?', {}, [[['area_trades', { kind: 'land', deal: 'sale', region: '천안시 서북구' }], ['area_trades', { kind: 'land', deal: 'sale', region: '양평군' }]]], R2, '천안 기준일은 2026년 12월 27일이고, 양평 기준일은 2026년 12월 27일이에요.');

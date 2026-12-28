@@ -36,7 +36,7 @@ async function talk(q, calls, prev, runFn) {
 
   /* ---------- ② 종류: 막지 않음(ChatGPT 6문장 + 변형) ---------- */
   const TR = (k, o) => ['area_trades', Object.assign({ kind: k, deal: 'sale', region: '시험구', months: 6 }, o || {})];
-  for (const [q, ks] of [['빌라 매매에서 단독을 빼지 말고 같이 비교해줘', ['villa', 'house']], ['빌라와 단독 모두 포함해서 매매를 비교해줘. 단독을 제외하지 마.', ['villa', 'house']], ['단독주택 매매와 빌라를 비교해줘. 단독의 오래된 거래만 제외해줘.', ['house', 'villa']],
+  for (const [q, ks] of [['빌라 매매에서 단독을 빼지 말고 같이 비교해줘', ['villa', 'house']], ['빌라와 단독 모두 포함해서 매매를 비교해줘. 단독을 제외하지 마.', ['villa', 'house']], ['빌라랑 단독 비교해줘. 단독을 제외하지 말고 보여줘', ['villa', 'house']], ['빌라 매매에 단독도 빼지 않고 같이 보여줘', ['villa', 'house']], ['단독주택 매매와 빌라를 비교해줘. 단독의 오래된 거래만 제외해줘.', ['house', 'villa']],
     ['아파트 매매와 오피스텔 비교해줘. 아파트 전세는 제외.', ['apt', 'offi']], ['분양권만 최근 거래. 입주권 제외.', ['presale']], ['입주권은 빼지 않고 포함해줘', ['presale']],
     ['오피스텔이랑 빌라 둘 다. 오피스텔 월세는 빼고 매매로.', ['offi', 'villa']], ['상가도 빼먹지 말고 건물이랑 같이 봐줘', ['shop', 'building']], ['토지와 공장 매매, 창고는 빼고', ['land', 'factory']], ['연립·다세대 매매 최근 1년, 단독은 빼줘', ['villa']]]) {
     const X = await talk(q, ks.map(k => TR(k)));
@@ -128,6 +128,8 @@ async function talk(q, calls, prev, runFn) {
     for (const q of ['시험구 시험동 전용 60㎡ 미만 말고 84㎡대 아파트 매매', '시험구 시험동 59㎡대 대신 84㎡대 아파트 매매', '시험구 시험동 아파트, 60㎡ 이하가 아니라 84㎡대', '시험구 시험동 85㎡ 초과는 빼고 84㎡대 아파트']) await check(W22, `부정·정정 — AI 의 84 그대로: ${q}`, q, { area: 84 }, B(80, 90));
     await check(W22, '부정 한 조건 — AI 가 고른 60 이상 그대로', '시험구 시험동 60㎡ 미만 말고 아파트 매매', { area_min: 60 }, z => z.ar >= 60);
     for (const q of ['시험구 시험동 전용 85㎡ 이하이고 60㎡ 초과인 아파트 매매', '시험구 시험동 전용 85㎡ 이하, 60㎡ 초과 아파트 매매', '시험구 시험동 60㎡ 초과 85㎡ 이하 아파트 매매']) { await check(W22, `역순 범위·AI 정확: ${q}`, q, { area_over: 60, area_max: 85 }, z => z.ar > 60 && z.ar <= 85); await check(W22, `역순 범위·AI 비움: ${q}`, q, {}, z => z.ar > 60 && z.ar <= 85); }
+    /* 통합본 #941·#934 3차 HOLD: '또는'·'각각'은 한 범위가 아님 — 두 조회 모두 실행 */
+    for (const q of ['시험구 시험동 전용 85㎡ 이하 또는 60㎡ 초과인 아파트 매매를 각각 보여줘 최근 6개월', '시험구 시험동 전용 60㎡ 초과 혹은 85㎡ 이하 아파트 매매 최근 6개월', '시험구 시험동 85㎡ 이하, 60㎡ 초과 아파트를 각각 보여줘']) { await check(W22, `합집합·각각(85 이하): ${q}`, q, { area_max: 85 }, z => z.ar <= 85); await check(W22, `합집합·각각(60 초과): ${q}`, q, { area_over: 60 }, z => z.ar > 60); }
     await check(W22, '겹치지 않는 두 조건은 AI 칸 그대로', '시험구 시험동 60㎡ 미만 또는 85㎡ 초과 아파트', { area_over: 85 }, z => z.ar > 85);
     for (const [q, o, fix, f] of [['60㎡ 이하', { area_max: 59.99 }, { area_max: 60 }, z => z.ar <= 60], ['60㎡ 미만', { area_under: 60.01 }, { area_under: 60 }, z => z.ar < 60], ['60㎡ 미만', { area_max: 60 }, { area_under: 60 }, z => z.ar < 60], ['60㎡ 이상', { area_over: 60 }, { area_min: 60 }, z => z.ar >= 60]]) {
       W22.last = null; const X = await flow(W22, `시험구 시험동 ${q} 아파트 매매`, o); t(!W22.last && /area_mismatch/.test(X.outs[0]), `③ 경계 정확 비교: ${q} 에 ${JSON.stringify(o)} → 다시 부르게`, X.outs); await check(W22, `${q} 고친 인자`, `시험구 시험동 ${q} 아파트 매매`, fix, f); }

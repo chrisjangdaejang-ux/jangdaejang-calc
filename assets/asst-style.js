@@ -214,11 +214,13 @@
      ① 이번에 성공한 도구가 실제로 본 종류 ② AI 가 도구에 적어 보낸 종류 ③ 둘 다 없으면 가장 최근에 종류를 말한 사용자 말 — 한 종류만 또렷이 말했을 때만.
      ①·②가 이번 말의 종류와 다르거나 부정·둘 이상이면 '' (단추를 만들지 않거나 중립 문구) */
   const KIND_RX = [['building', /(꼬마\s*빌딩|빌딩|통\s*건물)/g], ['factory', /(공장|창고)/g], ['shop', /(상가|점포)/g], ['land', /(토지|땅|임야|농지|지목)/g], ['offi', /오피스텔/g], ['villa', /(빌라|다세대|연립)/g], ['house', /(단독\s*주택|단독|다가구)/g], ['apt', /아파트/g]];   // '단지'는 오피스텔 단지·공장 단지에도 쓰여 종류로 보지 않음
+  /* '빼지 말고·제외하지 않고'는 함께 보자는 말(이중부정) — 거절·전환 판정 전에 지움(자리는 그대로) */
+  const unneg = s => String(s || '').replace(/(?:빼(?:놓)?|제외(?:하|시키)|빠뜨리)지\s*(?:는|도|를)?\s*(?:말고|말구|말아|마(?:요|세요)?|않고|않은|않게|않)/g, m => ' '.repeat(m.length));
   function kindsAt(s) { const out = []; for (const [k, rx] of KIND_RX) { rx.lastIndex = 0; let m; while ((m = rx.exec(s))) out.push([m.index, k]); } return out.sort((a, b) => a[0] - b[0]); }
   const uniqK = a => [...new Set(a.map(x => x[1]))], NEGW = /(없|않|싫|제외|빼|아니|말고|말구|그만|됐|(^|\s)(안|못)\s)/;
   /** 말 한 줄 → { any 종류 낱말이 있음, k 또렷한 한 종류(아니면 '') } */
   function kindSaid(line) {
-    const s = String(line || ''), ks = kindsAt(s); if (!ks.length) return { any: false, k: '' };
+    const s = unneg(line), ks = kindsAt(s); if (!ks.length) return { any: false, k: '' };
     const c = /(말고|말구|대신|아니고|아니라|보다는|빼고)/.exec(s);
     if (c) { const A = uniqK(kindsAt(s.slice(0, c.index))), rest = s.slice(c.index + c[0].length), B = uniqK(kindsAt(rest)); return { any: true, k: A.length === 1 && B.length === 1 && !NEGW.test(rest) ? B[0] : '' }; }   // 'A 말고 B' → B
     if (NEGW.test(s)) return { any: true, k: '' };
@@ -235,7 +237,7 @@
   const grp = k => (k === 'building' ? 'shop' : k);   // 상가·건물은 한 묶음
   function kindRole(line) {
     const neg = new Set(), pos = new Set(); let prev = [];
-    String(line || '').split(/(?<=[.!?。,\n])\s*|(?<=(?:고|는데|은데|지만|니까|니|서))\s+/).forEach(c => { if (!c || !c.trim()) return;
+    unneg(line).split(/(?<=[.!?。,\n])\s*|(?<=(?:고|는데|은데|지만|니까|니|서))\s+/).forEach(c => { if (!c || !c.trim()) return;
       const ks = kindsAt(c).map(x => [x[0], grp(x[1])]), rj = [...c.matchAll(REJ)].map(m => m.index);
       if (!ks.length) { if (rj.length) prev.forEach(k => { neg.add(k); pos.delete(k); }); return; }   // '아파트? 관심 없어'
       const lead = /(관심|필요|생각)\s*없는|싫은|제외할|뺄|(^|\s)안\s*(볼|살)/.exec(c), pre = lead && /^\s*\S*\s*(건|것은|거는|게|종류는|유형은)\s/.test(c.slice(lead.index + lead[0].length));   // '관심 없는 건 아파트'
@@ -300,7 +302,7 @@
       quick = P2 && P2.length ? P2 : N ? N.map(([say, lab]) => ['~' + say, lab]) : null; if (quick) added.push('이어묻기'); }
     return { text: t0, quick, added };
   }
-  const API = { supCheck, ppCheck, KKOMA, PICK, quickFor, priceBands, ORDER, TYPES, sysLines, classify, check, numCheck, PART, dqFix, kindOfCtx, kindSaid, activeKind, kindInfo, kindRole, rankDeep, firstSegs, PURP, NEXT_Q };
+  const API = { supCheck, ppCheck, KKOMA, PICK, quickFor, priceBands, ORDER, TYPES, sysLines, classify, check, numCheck, PART, dqFix, kindOfCtx, kindSaid, activeKind, kindInfo, kindRole, unneg, rankDeep, firstSegs, PURP, NEXT_Q };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ASTYLE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

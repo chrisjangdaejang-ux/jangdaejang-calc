@@ -68,7 +68,9 @@
   const sayArgs = R => Object.entries(argsOf(R)).map(([k, v]) => `${k} ${v}`).join(' · ');
 
   /* 위 끝·아래 끝을 따로 말한 것은 순서와 상관없이 한 범위로('85㎡ 이하이고 60㎡ 초과') — 겹치지 않으면('60㎡ 미만 또는 85㎡ 초과') 그대로 둘 */
-  function joinEnds(S, kd) { if (S.length !== 2 || S.some(z => z.approx)) return S; const lo = S.find(z => z.lo && !z.hi), hi = S.find(z => z.hi && !z.lo); if (!lo || !hi || lo.lo >= hi.hi) return S;
+  /* 두 끝을 잇는 말이 '이고·이면서·그리고'나 쉼표뿐일 때만 한 범위 — '또는'·'각각'처럼 다른 말로 이어졌으면 따로 본 두 조건(뜻은 AI 가 판단) */
+  const AND = (t, a, b) => { const x = String(t), i = x.indexOf(a.said), j = x.indexOf(b.said), p = i < j ? x.slice(i + a.said.length, j) : x.slice(j + b.said.length, i); return i >= 0 && j >= 0 && /^\s*(?:이고|이며|이면서|면서|이자|인데)?\s*(?:그리고|,|·)?\s*(?:전용(?:면적)?\s*)?$/.test(p) && !/(각각|따로)/.test(x); };
+  function joinEnds(S, kd, t) { if (S.length !== 2 || S.some(z => z.approx)) return S; const lo = S.find(z => z.lo && !z.hi), hi = S.find(z => z.hi && !z.lo); if (!lo || !hi || lo.lo >= hi.hi || !AND(t, lo, hi)) return S;
     const o = { lo: lo.lo, hi: hi.hi, loEx: lo.loEx, hiEx: hi.hiEx, sure: 1, approx: 0, nums: lo.nums.concat(hi.nums), said: `${lo.said}·${hi.said}` }; o.label = labelOf(o, AREA_KINDS[kd] ? null : '면적 '); return [o]; }
   /* 면적 말 바로 뒤에 빼거나 고치는 말이 붙었는지 — 막는 데 쓰지 않고, 화면이 인자를 채우거나 고치지 '않는' 데만 씀(뜻은 AI 가 판단) */
   const TURNED = (t, S) => S.some(z => { const i = String(t).indexOf(z.said); return i >= 0 && /^[^.?!\n]{0,8}(말고|말구|아니|빼|제외|대신|외에|않)/.test(String(t).slice(i + z.said.length)); });
@@ -79,7 +81,7 @@
     if (!args || !spec || !spec.area_under || !spec.area_over) return null;
     const free = args.area_free === 'y'; delete args.area_free; if (free) return null;
     const kd = kindOf(name, args), full = typeof kd === 'string' && AREA_KINDS[kd], has = KEYS.some(k => args[k] != null), put = z => { KEYS.forEach(k => { delete args[k]; }); Object.assign(args, argsOf(z)); };
-    const read = m => joinEnds(areasOf(m, kd).filter(z => full || (z.sure && !z.band) || (z.approx && !z.band)), kd);
+    const read = m => joinEnds(areasOf(m, kd).filter(z => full || (z.sure && !z.band) || (z.approx && !z.band)), kd, m);
     const S = read(t), turned = TURNED(t, areasOf(t, kd)), onlyArea = args.area != null && !KEYS.some(k => k !== 'area' && args[k] != null);
     const FREE = "전체 면적이나 다른 면적을 원한 질문이면 area_free='y' 로 다시 부르세요";
     /* 숫자 하나(area)로 넣은 것을 말한 경계로: 조건이 하나이고 그 숫자가 말한 숫자와 같을 때만(이번 말에 면적이 없으면 가장 최근에 말한 것) */
@@ -105,7 +107,7 @@
   }
   /** 이번 턴에 면적만 다르게 나눠 조회한 실거래 표를 모두 — 붙은 표(tables)와 종류·거래·지역·기간이 같고 면적만 다른 성공 조회를 부른 순서대로(각 표에 제 근거 주소). 둘 이상일 때만, 아니면 그대로 */
   function areaTables(results, tables, t) {
-    if (!Array.isArray(tables) || !tables.length || TURNED(t, areasOf(t, 'apt')) || joinEnds(areasOf(t, 'apt'), 'apt').length < 2) return tables;
+    if (!Array.isArray(tables) || !tables.length || TURNED(t, areasOf(t, 'apt')) || joinEnds(areasOf(t, 'apt'), 'apt', t).length < 2) return tables;
     const L = (results || []).filter(x => x && x.tool === 'area_trades' && x.r && x.r.ok && Array.isArray(x.r.tradeTables) && x.r.tradeTables.length), base = L.find(x => x.r.tradeTables.some(g => tables.indexOf(g) >= 0)); if (!base) return tables;
     const key = x => ['kind', 'deal', 'region', 'dong', 'months', 'jimok', 'use'].map(k => String((x.args || {})[k] == null ? '' : x.args[k])).join('|'), by = new Map();
     L.filter(x => key(x) === key(base)).forEach(x => { const R = rangeOf(x.args, 'apt'); if (R) by.set([R.lo, R.loEx, R.hi, R.hiEx].join('/'), x); });
