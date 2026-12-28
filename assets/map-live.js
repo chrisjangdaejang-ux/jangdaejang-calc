@@ -23,8 +23,8 @@
       if ((String(a.mountain_yn) === 'Y') !== l.san || +a.main_address_no !== l.m || +(a.sub_address_no || 0) !== l.s) continue;
       const dn = nz(a.region_3depth_name), want = nz(w.dong); if (!dn || dn !== want) continue;
       const lat = +(a.y || d.y), lng = +(a.x || d.x); if (!(lat > 32 && lat < 39.5 && lng > 123 && lng < 132.5)) continue;
-      /* 시·군·구가 같아야 함: 법정동 코드 앞 다섯 자리, 또는 (코드가 바뀐 지역) 시·군·구 이름. 동 가운데를 알면 거리까지(12/28 독립 QA #937 — 좌표만 가까우면 다른 구도 받던 것) */
-      const gu = nz(w.sgg), sameGu = String(a.b_code || '').slice(0, 5) === String(w.code) || (!!gu && nz(a.region_2depth_name) === gu), ri = /[읍면]/.test(want);
+      /* 시·군·구가 같아야 함: 법정동 코드 앞 다섯 자리, 또는 (코드가 바뀐 지역) 시·군·구 이름(중구·동구처럼 여러 도시에 있어 동 가운데를 알 때만). 동 가운데를 알면 거리까지(12/28 독립 QA #937 — 좌표만 가까우면 다른 구도 받던 것) */
+      const gu = nz(w.sgg), sameGu = String(a.b_code || '').slice(0, 5) === String(w.code) || (!!gu && !!w.center && nz(a.region_2depth_name) === gu), ri = /[읍면]/.test(want);
       if (!sameGu || (w.center && !near(w.center, lat, lng, ri ? NEAR_RI : NEAR))) continue;
       hit.push({ lat, lng });
     }
