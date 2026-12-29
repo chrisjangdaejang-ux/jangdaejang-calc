@@ -9,6 +9,7 @@
   const PLACE = { type: 'string', enum: ['now', 'before', 'here', 'none'], description: '이 지역이 어디서 왔나: now=이번 질문에 적힘 · before=앞 대화에서 사용자가 말함 · here=사용자가 지금 있는 곳 근처를 물음(앞 대화의 지역을 넣지 말 것) · none=사용자가 지역을 말한 적 없음' };
   const SAID = { type: 'string', description: '그 지역·역·단지 이름이 적힌 사용자 말 조각을 글자 그대로(예: "청담동"). here·none 이면 빈 글자' };
   const BASIS = { type: 'string', enum: ['supply', 'exclusive'], description: "아파트 면적 기준 — supply: 'N평·N평대'(공급 평형, pyeong 칸) · exclusive: '전용 N㎡·N㎡대'(전용면적 칸). 한 질문에 둘 다 있으면 각각 따로 부르기" };
+  const ASAID = { type: 'string', description: "이 조회에서 다룰 면적·평형을 말한 사용자 글 그대로(예: '40평대', 이어 묻는 말이면 앞에서 말한 것). 사용자가 면적을 말하지 않았으면 빈 글자" };
   const AREA = ['area', 'area_min', 'area_over', 'area_max', 'area_under'];
   const textOf = a => (typeof a.region === 'string' && a.region ? [a.region, typeof a.dong === 'string' ? a.dong : ''].join(' ') : typeof a.q === 'string' ? a.q : '').trim();
   const hasPlace = p => !!(p && (p.region || p.q));
@@ -17,32 +18,38 @@
   function extend(defs) {
     return (defs || []).map(d => { const P = d.parameters && d.parameters.properties; if (!P) return d; const add = {};
       if (hasPlace(P)) { add.place_src = PLACE; add.place_said = SAID; }
-      if (d.name === 'area_trades') add.area_basis = BASIS;
+      if (d.name === 'area_trades') { add.area_basis = BASIS; add.area_said = ASAID; }
       if (!Object.keys(add).length) return d;
-      return Object.assign({}, d, { parameters: Object.assign({}, d.parameters, { properties: Object.assign({}, P, add), required: (d.parameters.required || []).concat(hasPlace(P) ? ['place_src'] : []) }) }); });
+      return Object.assign({}, d, { parameters: Object.assign({}, d.parameters, { properties: Object.assign({}, P, add), required: (d.parameters.required || []).concat(hasPlace(P) ? ['place_src'] : [], d.name === 'area_trades' ? ['area_said'] : []) }) }); });
   }
   /** 부르기 전 대조. o = { now: 이번 말, before: [앞 사용자 말], here: 현재 위치 글자(없으면 ''), place: 글자 → { codes:[…], sido, name } | null(사전으로 읽음) }
       → { args(덧붙인 칸 뺀 것) } | { stop: 결과 } */
   function check(name, args0, o) {
-    const a = Object.assign({}, args0 || {}), src = a.place_src, said = String(a.place_said || '').trim(), basis = a.area_basis; delete a.place_src; delete a.place_said; delete a.area_basis;
+    const a = Object.assign({}, args0 || {}), src = a.place_src, said = String(a.place_said || '').trim(), basis = a.area_basis, asaid = String(a.area_said || '').trim(); delete a.place_src; delete a.place_said; delete a.area_basis; delete a.area_said;
     const stop = (why, msg, x) => ({ stop: { ok: false, why, value: Object.assign({ msg }, x || {}) } });
     const rt = textOf(a), P = rt ? o.place(rt) : null;
     if (src === 'here') { if (!o.here) return stop('need_place', "사용자가 지금 있는 곳을 물었는데 집예보는 그 위치를 받지 못했어요. 앞 대화나 관심 지역으로 짐작하지 말고, 지금 어느 동네인지 한 문장으로 자연스럽게 물어보세요");
       const h = o.place(o.here); if (P && h && !overlap(P, h)) return stop('place_conflict', `사용자가 지금 있는 곳은 '${o.here}'이에요 — 그곳으로 다시 부르세요`); }
-    else if (rt && P) {   // 지역이 정해진 조회
+    else if (rt && (P || a.region)) {   // 지역이 정해진 조회(사전에 없는 이름이어도 근거는 있어야 함)
       if (src === 'none') return stop('need_place', '사용자가 말하지 않은 지역으로 조회하려 했어요. 지역이 필요하면 어느 지역인지 물어보고, 필요 없으면 지역 없이 부르세요');
       if (src !== 'now' && src !== 'before') return stop('place_src', "place_src(now·before·here·none)와 place_said(지역을 말한 사용자 글 그대로)를 넣어 다시 부르세요");
       const T = src === 'now' ? [o.now] : [].concat(o.before || []);
       if (!said || !T.some(x => flat(x).indexOf(flat(said)) >= 0)) return stop('place_said', `place_said '${said}'이(가) ${src === 'now' ? '이번 질문' : '앞 대화의 사용자 말'}에 없어요 — 사용자가 쓴 글자를 그대로 옮기거나, 말한 적이 없으면 물어보세요`);
-      const q = o.place(said); if (q && !overlap(P, q)) return stop('place_conflict', `사용자가 말한 '${said}'은(는) ${q.name}인데 ${P.name}(으)로 조회하려 했어요 — 사용자가 말한 곳으로 다시 부르세요`, { said, got: rt }); }
+      if (src === 'before') { const n = o.place(o.now); if (n && P && !overlap(P, n)) return stop('place_conflict', `이번 질문에 '${n.name}'이(가) 있어요 — 앞 대화의 지역이 아니라 이번 질문의 지역으로 부르세요`); }
+      const q = o.place(said); if (!q && flat(rt).indexOf(flat(said)) < 0) return stop('place_said', `place_said '${said}'은(는) 지역·역·단지 이름이 아니에요 — 지역을 말한 글자를 옮기고, 말한 적이 없으면 물어보세요`);
+      if (q && P && q.dong && !P.dong && overlap(P, q) && o.hasDong && !a.near && !(a.dongs && a.dongs.length)) return stop('place_dong', `사용자는 '${q.dong}'까지 말했어요 — dong 을 넣어 다시 부르세요`);
+      if (q && P && !overlap(P, q)) return stop('place_conflict', `사용자가 말한 '${said}'은(는) ${q.name}인데 ${P.name}(으)로 조회하려 했어요 — 사용자가 말한 곳으로 다시 부르세요`, { said, got: rt }); }
     if (name === 'area_trades' && a.kind === 'apt') { const ar = AREA.some(k => a[k] != null), py = a.pyeong != null;
+      if (asaid && !ar && !py && a.area_free !== 'y') return stop('area_need', `사용자가 말한 면적('${asaid}')이 조회에 빠졌어요 — area_basis 와 면적 칸을 넣어 다시 부르세요`);
+      if (ar && py) return stop('area_basis', '공급 평형(pyeong)과 전용면적 칸을 한 번에 넣었어요 — 사용자가 말한 기준 하나만, 둘 다 물었으면 따로 두 번 부르세요');
       if ((ar || py) && !basis) return stop('area_basis', "면적 조건이 있으면 area_basis 를 넣으세요 — 'N평·N평대'면 supply + pyeong, '전용 N㎡'면 exclusive + 면적 칸. 한 질문에 둘 다 있으면 따로 두 번");
-      if (basis === 'supply') { if (!py) return stop('area_basis', "공급 평형 기준이면 pyeong(10·20·30·40·50)을 넣으세요"); AREA.forEach(k => { delete a[k]; }); }
-      if (basis === 'exclusive') { if (py && !ar) return stop('area_basis', '전용면적 기준이면 pyeong 이 아니라 area_min·area_max 등 전용 ㎡ 칸을 넣으세요'); delete a.pyeong; } }
+      if (basis === 'supply') { if (!py) return stop('area_basis', "공급 평형 기준이면 pyeong(10·20·30·40·50)을 넣으세요"); }
+      if (basis === 'exclusive') { if (py) return stop('area_basis', '전용면적 기준이면 pyeong 이 아니라 area_min·area_max 등 전용 ㎡ 칸을 넣으세요'); } }
     return { args: a };
   }
   /** 두 곳이 같거나 한쪽이 다른 쪽 안에 있나(시·도 ⊃ 시·군·구). 같은 이름이 여러 곳이면(광주·중구) 그중 하나와 맞으면 됨 */
-  function overlap(p, q) { const A = p.codes || [], B = q.codes || []; if (A.length && B.length) return A.some(x => B.some(y => x === y || (x.slice(0, 4) === y.slice(0, 4) && (x[4] === '0' || y[4] === '0')))); if (p.sido && q.sido) return p.sido === q.sido; return true; }
+  const dn = d => String(d || '').replace(/\d+(?=[동가])/g, '').replace(/제(?=\d)/g, '').replace(/[동읍면]$/, '');
+  function overlap(p, q) { const A = p.codes || [], B = q.codes || []; if (p.dong && q.dong && dn(p.dong) !== dn(q.dong) && dn(p.dong).indexOf(dn(q.dong)) !== 0 && dn(q.dong).indexOf(dn(p.dong)) !== 0) return false; if (A.length && B.length) return A.some(x => B.some(y => x === y || (x.slice(0, 4) === y.slice(0, 4) && (x[4] === '0' || y[4] === '0')))); if (p.sido && q.sido) return p.sido === q.sido; return true; }
   /* AI 에게 주는 규칙 한 장(표현 예를 늘어놓지 않음) */
   const RULE = '<조건 출처> 지역이 필요한 도구에는 place_src 와 place_said 를 늘 함께 넣으세요. 사용자가 지금 있는 곳을 물으면(여기·근처·내 주변 등 뜻으로 판단) place_src=here — 앞 대화나 관심 지역을 대신 넣지 마세요. 이번 질문에 새 지역이 있으면 앞 지역은 버리세요. 아파트 시세·실거래를 면적과 함께 물으면 area_trades 에 area_basis 를 밝혀 부르고, 결과에 단지별 값이 있으면 대표값과 함께 단지 2~4곳을 짚어 설명하세요. 도구가 조건이 맞지 않는다고 돌려주면 그 자료 없이 답하지 말고 조건을 고쳐 다시 부르거나 사용자에게 물어보세요.';
   const API = { extend, check, overlap, RULE };

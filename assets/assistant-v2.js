@@ -523,7 +523,7 @@
       const ACON = root.JDJ_ACON || (typeof require === 'function' ? (() => { try { return require('./asst-contract.js'); } catch (e) { return null; } })() : null), LEAN = !!ACON && (o.lean === true || (() => { try { return root.localStorage && root.localStorage.getItem('jdj_v2lean') === '1' || root.JDJ_LEAN === 1; } catch (e) { return false; } })());
       /* 글자 → 곳(법정동·시·군·구 사전만 — 표현 규칙 아님) */
       const placeCodes = x => { const G0 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null); const rf = regionFix(x); let e = null; try { e = G0 && G0.extract ? G0.extract(rf ? rf.region : String(x || ''), { sgg: E.sggList || [], sido: E.sidoList || [] }) : null; } catch (er) { e = null; } if (!e) return null;
-        if (e.region) return { codes: [String(e.region.code)], sido: e.region.sido, name: rf ? `${rf.region} ${rf.dong}` : `${e.region.sido || ''} ${e.region.name}`.trim() };
+        if (e.region) return { codes: [String(e.region.code)], sido: e.region.sido, dong: rf ? rf.dong : '', name: rf ? `${rf.region} ${rf.dong}` : `${e.region.sido || ''} ${e.region.name}`.trim() };
         if (e.cityChoice) return { codes: (e.cityChoice.districts || []).map(d => String(d.code)), sido: e.cityChoice.sido || e.sido, name: String(e.cityChoice.name || x) }; return e.sido ? { codes: [], sido: e.sido, name: String(e.sido) } : null; };
       const used = [];   // 시도마다 비움(재시도 때 앞 시도의 도구 결과가 섞이지 않게)
       /* 가정(assume)은 사용자가 '대충·대략'을 원했을 때만(대표 원칙 · 12/24 상계동: 소득을 말하지 않았는데 'AI 가 연소득 6,500만 원 가정' 대출 한도·집값 상한이 붙어
@@ -552,7 +552,7 @@
       const run1 = async (name, args0) => {
         if (!T || !T.TOOLS || !T.TOOLS[name]) return { ok: false, why: 'unknown' };
         /* 새 구조(조건 계약 — asst-contract.js, 켰을 때만): 문장을 읽어 AI 의 조건을 고치지 않고, AI 가 밝힌 조건 출처를 사실로 대조. 아래에서 LEAN 이면 건너뛰는 묶음이 '표현마다 더한 규칙' */
-        if (LEAN) { const q = ACON.check(name, args0, { now: t, before: uAll, here: String((info && info.here) || ''), place: placeCodes }); if (q.stop) { const r0 = Object.assign({ again: 1 }, q.stop); used.push({ tool: name, args: Object.assign({}, args0), r: r0 }); return r0; } args0 = q.args; }
+        if (LEAN) { const q = ACON.check(name, args0, { now: t, before: uAll, here: String((info && info.here) || ''), place: placeCodes, hasDong: !!((T.TOOLS[name].args || {}).dong) }); if (q.stop) { const r0 = Object.assign({ again: 1 }, q.stop); used.push({ tool: name, args: Object.assign({}, args0), r: r0 }); return r0; } args0 = q.args; }
         if (!LEAN && name !== 'price_check' && !/^(danji_find|recent_trades|danji_compare)$/.test(name) && PJQ.test(String(t || '')) && !used.some(u => u.tool === 'price_check') && !used0.price_check && T.TOOLS.price_check) { const pa = pjArgs();
           if (pa) { let pr = null; try { pr = await run('price_check', pa); } catch (e) { pr = null; }
             if (pr && pr.ok && pr.value) { used0[name] = Math.max(0, (used0[name] || 1) - 1); const o0 = await run1(name, args0); return o0 && o0.value && typeof o0.value === 'object' ? Object.assign({}, o0, { value: Object.assign({}, o0.value, { price_ref: { head: pr.value.head, use: '가격 판단 질문이에요 — 이 매물 비교(price_ref.head, 같은 지역·종류 실거래)를 결론 첫 문장에 쓰고, 지역 대표값(기간·건수)을 함께 밝히세요' } }) }) : o0; } } }
