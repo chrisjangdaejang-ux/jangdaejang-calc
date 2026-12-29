@@ -11,7 +11,7 @@ const T0 = Date.parse('2026-12-28T23:00:00Z'), DAY = '2026-12-29', MIN = 60000; 
 const TOK = 'safe-test-token-000000000000000', KY = JSON.stringify({ p: 'P', a: 'A' });
 const GS = fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8');
 const cut = (a, b) => { const i = GS.indexOf(a), j = GS.indexOf(b, i); if (i < 0 || j < 0) throw Error('원문 없음: ' + a); return GS.slice(i, j); };
-const SRC = ['const pushKeyUsable = () => true;' /* 이 시험의 키는 글자 표시용 — 키 모양 판정은 push-badkey-1229-test.js */, cut('const SH_PUSH = ', 'const PUSH_KEEP_DAYS'), cut('function pushRows(', 'function pushCodes('), cut('function pushDispatch(', '/* v169 원고를 알림에 직접'), cut('function withLock(', 'function uSheet('), cut('const DAILY_MID = ', '/** 신청·바꾸기 {e:'), cut('function pushTraceHas(', '/** 앱을 열었다는 표시')].concat(/function parseJ\(/.test(cut('const SH_PUSH = ', '/** 신청·바꾸기 {e:')) ? [] : ['function parseJ(t, d) { try { const j = JSON.parse(t); return j == null ? d : j; } catch (e) { return d; } }']).join('\n');
+const SRC = ["const pushKeyUsable = p => p !== 'BAD';" /* 이 시험의 키는 글자 표시용 — 키 모양 판정은 push-badkey-1229-test.js */, cut('const SH_PUSH = ', 'const PUSH_KEEP_DAYS'), cut('function pushRows(', 'function pushCodes('), cut('function pushDispatch(', '/* v169 원고를 알림에 직접'), cut('function withLock(', 'function uSheet('), cut('const DAILY_MID = ', '/** 신청·바꾸기 {e:'), cut('function pushTraceHas(', '/** 앱을 열었다는 표시')].concat(/function parseJ\(/.test(cut('const SH_PUSH = ', '/** 신청·바꾸기 {e:')) ? [] : ['function parseJ(t, d) { try { const j = JSON.parse(t); return j == null ? d : j; } catch (e) { return d; } }']).join('\n');
 
 /** 가짜 시트: 쓰기는 flush 전까지 다른 실행에 안 보임(잠금을 풀 때 남아 있으면 stale 로 셈) */
 function mkSheet(G, head) {
@@ -168,6 +168,13 @@ const OK = { ok: true, code: 201 }, REJ = { ok: false, code: 429 };
     check('⑥ 다음 날은 모두 다시 받음', F2.dev() === 40 && F2.max() === 1, F2.dev());
     G.now = T0 + 9 * 24 * 60 * MIN; const d4 = { id: 'daily-20270107-v1', day: '2027-01-07', text: dy.text }; d4.sha256 = sha(d4.text); await M.dailyMorning(env, G.now, { dy: d4, gas: G.gas, sendOne: mkPush().send, clock: () => 0, maxReq: 500 });
     check('⑥ 7일 지난 기기별 기록은 지움 · 기록에 주소·키 없음', G.dyc().length === 40 && G.dyc().every(r => /^daily-20270107/.test(r[0])) && !/https?:|"P"/.test(JSON.stringify([G.dyc(), G.led()])), G.dyc().length); }
+
+  /* ⑥-2 암호화할 수 없는 키(#977): 보내지 않은 대수가 결과·기록에 남음 — '1/1 성공'처럼 보이지 않게 */
+  const badRow = i => { const r = rowsN(i + 1)[i]; r[7] = JSON.stringify({ p: 'BAD', a: 'A' }); return r; };
+  { const G = mkGas([0, 1, 2].map(badRow)), F = mkPush(), r = await run(G, F); check('⑥-2 모두 깨진 키: 안 보내고 badKey 3', F.total === 0 && r.act === 'skip' && r.why === 'no_target' && r.badKey === 3, r);
+    check('⑥-2 대수만 기록(기기 번호·키·주소 없음)', /"2026-12-29":3/.test((G.props.PUSH_BADKEY || '')) && (G.props.PUSH_BADKEY || '').length < 40, (G.props.PUSH_BADKEY || '')); }
+  { const G = mkGas([rowsN(1)[0], badRow(1), badRow(2), badRow(3)]), F = mkPush(), r = await run(G, F); check('⑥-2 정상 1 + 깨진 3: 1대 접수, badKey 3', F.total === 1 && r.okN === 1 && r.badKey === 3 && r.total === 4, r); }
+  { const G = mkGas([rowsN(1)[0], badRow(1)]), q = { action: 'pushDailyTargets', proto: 2, request: 'aaaaaaaa-bbbbbbbb', limit: 5, mid: dy.id, msha: dy.sha256, day: DAY }; G.now = T0; const a = await G.gas(q), b = await G.gas(q); check('⑥-2 답이 유실돼 같은 요청을 다시 해도 badKey 를 알려 줌', a.badKey === 1 && b.badKey === 1 && b.items.length === 1, [a, b]); }
 
   /* ⑦ 구버전 혼합 */
   { const F = mkPush(), r = await run({ gas: async b => b.action === 'pushDailyTargets' ? { ok: true, items: rowsN(2).map((x, i) => ({ id: hex(i), e: x[1].slice(1), p: 'P', a: 'A' })), sent: false, total: 2, withKey: 2, owner: 0 } : { ok: true } }, F);

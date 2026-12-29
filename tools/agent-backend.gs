@@ -15132,9 +15132,10 @@ function pushDailyTargets(b) {
     p.items.forEach(t => { ok['k' + t.id] = 1; });   // 그사이 아침을 끄거나 탈퇴·대표 전환한 기기는 '안 보냄'으로(Worker 는 아직 답을 못 받아 시작 전)
     const off = mine.filter(c => c.st === 'claimed' && !ok[c.k]); off.forEach(c => { c.st = 'released'; });
     pushDailyCommit(P, S, b, day, now, false, () => { off.forEach(c => S.sh.getRange(c.i, 4, 1, 2).setValues([[c.st, now]])); });
-    return Object.assign(base, { items: p.items, sent: false, total: rest.total, withKey: rest.withKey, owner: rest.owner, left: rest.items.length + rest.left });
+    return Object.assign(base, { items: p.items, sent: false, total: rest.total, withKey: rest.withKey, owner: rest.owner, badKey: rest.badKey, left: rest.items.length + rest.left });
   }
   const p = pushDailyTargetsPlan(rows, fixed, [], '', '', { claims: S.claims, run: req.split('-')[0], limit: lim });
+  pushBadKeyNote(P, day, p.badKey);
   if (p.items.length) {
     const sh = S.sh || uSheet(SH_DYC, DYCH), at = sh.getLastRow() + 1, add = p.items.map(t => [ref, 'k' + t.id, req, 'claimed', now]), room = at + add.length - 1 - sh.getMaxRows();
     add.forEach((r, i) => S.claims.push({ i: at + i, ref: ref, k: r[1], req: req, st: 'claimed', at: now }));
@@ -15145,6 +15146,18 @@ function pushDailyTargets(b) {
     if (!S.claims.some(c => c.req !== req)) pushDailyTrim(sh, now);   // 그날 첫 선점 때만 오래된 줄 정리
   }
   return Object.assign(base, p, { sent: !p.items.length && S.claims.length > 0 });
+}
+/** 깨진 키라 보내지 못한 기기 수를 날마다 남기고(대수만 — 번호·키·주소는 적지 않음) 하루 한 번 운영 메일. 이 기록이 실패해도 발송은 그대로(#977) */
+function pushBadKeyNote(P, day, n) {
+  if (!(n > 0)) return false;
+  try {
+    let j = {}; try { j = JSON.parse(P.getProperty('PUSH_BADKEY') || '{}') || {}; } catch (e) { j = {}; }
+    if (j[day] === n) return false;
+    const first = j[day] == null, o = {}; j[day] = n; Object.keys(j).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().slice(-14).forEach(d => { o[d] = j[d]; });
+    P.setProperty('PUSH_BADKEY', JSON.stringify(o));
+    if (first) bOps('push-badkey-' + day, day, '비서톡 ' + n + '대는 알림 연결이 깨져 보내지 못함', ['휴대폰에 저장된 알림 키로 암호화할 수 없어 아침 비서톡 대상에서 뺐어요.', '그 휴대폰에서 내 비서를 한 번 열면 새로 연결돼요.']);
+    return true;
+  } catch (e) { return false; }
 }
 function pushDailyTrim(sh, now) {
   try {
