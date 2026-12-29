@@ -2411,7 +2411,9 @@ html body.gchat-on .jtab{display:flex!important}
     var briefs = {}, wks = {};
     return Promise.all(codes.map(function (g) { return J(DATA + g + '.json').then(function (S) { briefs[g] = S && S.g === g ? S : null; }); })
       .concat(prefs.areas.map(function (a) { return J(DATA + 'wk/' + a.g + '.json').then(function (W) { wks[a.g] = W; }); }))
-      .concat([baseOf(hm.concat(on ? watchAll() : wl, sum.danji || [])), bunPrep()])).then(function () {
+      .concat([baseOf(hm.concat(on ? watchAll() : wl, sum.danji || [])), bunPrep()])
+      /* 내 단지 평형(건축물대장 공급면적 — 대표 12/29 '리센츠 84㎡가 25평대'): 3초 안에 못 받으면 '전용 84㎡대'만 적음 */
+      .concat(window.JDJ_TLIST && JDJ_TLIST.loadSupply ? [Promise.race([Promise.all(MYL.map(function (d) { return JDJ_TLIST.loadSupply(d.code); })), new Promise(function (r) { setTimeout(r, 3000); })]).catch(function () {})] : [])).then(function () {
       if (my !== busy) return;
       MSGS = A.proactive({ today: TODAY, now: Date.now(), cyScore: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, qa: QA, M: M, news: NEWS, base: BASE, bun: BUN, briefs: briefs, wks: wks, prefs: prefs, plans: plans, watch: on ? watchAll() : wl, homes: hm, mem: sum });
       MSGS = pinMine(MSGS.map(function (m) { return hotNum(m, briefs); }));

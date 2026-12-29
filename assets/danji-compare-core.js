@@ -40,7 +40,7 @@
 
   /** 평형 표시 */
   const bandText = d => d.pyeong ? `${d.pyeong}평형` : d.band;
-  const bandSub = d => d.pyeong ? `공급 ${Math.round(d.sup * 10) / 10}㎡ · 전용 ${d.area}㎡` : `전용 ${d.area}㎡(${d.py}평) · 평형 확인 중`;
+  const bandSub = d => d.pyeong ? `공급 ${Math.round(d.sup * 10) / 10}㎡ · 전용 ${d.area}㎡` : `전용 ${d.area}㎡ · 평형 확인 중`;
 
   /** list = [R(단지 리포트 결과)…] 2~3개 · opt = { now } → C | { err, msg } */
   function build(list, opt) {

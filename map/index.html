@@ -2234,7 +2234,7 @@ function openKindCard(it){
   let rows = [], note = '', meta = [`${sggName(it.code)} ${it.dong}`, t.full || t.t, it.by ? `${it.by}년 준공` : ''].filter(Boolean).join(' · ');
   if (it.kind === 'o') {
     const sale = it.sale ? `<b>${esc(wonM(it.sale.v))}</b><small><span id="oSaleAt">${esc(ym3Span(it.sale.at) || ymL(it.sale.at) + ' 기준')}</span> · 최근 3개월 실거래 전용 면적당 가운데값 × 대표 전용 ${esc(String(it.area))}㎡ · 3년 거래 ${it.n.toLocaleString()}건</small>`
-      : it.lastS ? `최근 3개월 매매가 없어요<small>참고: 마지막 매매 ${esc(ymdK(it.lastS.d))} 계약 ${esc(wonM(it.lastS.v))}${it.lastS.area > 0 ? ` · 전용 ${esc(String(it.lastS.area))}㎡(${Math.round(it.lastS.area / 3.305785)}평)` : ''}</small>`
+      : it.lastS ? `최근 3개월 매매가 없어요<small>참고: 마지막 매매 ${esc(ymdK(it.lastS.d))} 계약 ${esc(wonM(it.lastS.v))}${it.lastS.area > 0 ? ` · 전용 ${esc(String(it.lastS.area))}㎡` : ''}</small>`
       : it.saleOld ? `최근 3개월 매매가 없어요<small>참고: 마지막 시세 ${esc(ym3Span(it.saleOld.at) || ymL(it.saleOld.at))} ${esc(wonM(it.saleOld.v))}</small>` : '최근 매매 자료가 없어요';
     const rj = K.rentPick(it.rent, 'j'), rw = K.rentPick(it.rent, 'w'), [j] = rentDd(rj, rj ? `${rj.band} 최근 3개월 가운데값` : ''), [, w] = rentDd(rw, rw ? `${rw.band} 최근 3개월 가운데값` : '');
     rows = [['매매', sale], ['전세', j], ['월세', w]];
@@ -2606,6 +2606,7 @@ function openRentCard(d){
   };
   $('sheet').querySelectorAll('[data-rb]').forEach(b => b.onclick = () => { rb = +b.dataset.rb; $('sheet').querySelectorAll('[data-rb]').forEach(x => x.classList.toggle('on', x === b)); draw(); });
   $('sheet').querySelectorAll('[data-rk]').forEach(b => b.onclick = () => { rk = b.dataset.rk; $('sheet').querySelectorAll('[data-rk]').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+  if (window.JDJ_TLIST && JDJ_TLIST.tagBands) JDJ_TLIST.tagBands($('sheet'), d, (d.rent || []).map(r => r.band));
   draw();
 }
 function openCard(d, band, keep){
@@ -2621,11 +2622,11 @@ function openCard(d, band, keep){
   const inCmp = loadCmp().some(x => C.cmpId(x) === C.cmpId(d));
   /* 순서(핵심 먼저, 대표 12/6 화면 배열 원칙 engine #49): 이름 → 평형 → 최근 시세·전세가율(·미래가치 점수가 있을 때만) → 최근 실거래 → 시세 흐름 → 학군·생활·단지 시설(뒤늦게 불러와도 실거래를 밀어내지 않음) → 매물 평가 */
   $('sheet').innerHTML = `<div class="grab"></div><div class="hd"><h2>${esc(d.apt)}</h2>${window.JDJ_WATCH ? JDJ_WATCH.star({ sd: d.sd, code: d.code, dong: d.dong, jibun: d.jibun || '', apt: d.apt, band: b.band }, { small: true }) : ''}<button type="button" class="x" aria-label="닫기">×</button></div>
-    <p class="pk">${esc(b.band)} · ${b.price > 0 ? `<b>${esc(M.won(b.price))}</b>` : esc(C.quietText(b, IX.months))}</p>
+    <p class="pk"><span data-pyb="${esc(b.band)}">전용 ${esc(b.band)}</span> · ${b.price > 0 ? `<b>${esc(M.won(b.price))}</b>` : esc(C.quietText(b, IX.months))}</p>
     <p class="meta">${esc(meta)}</p>
     ${d.bands.length > 1 ? `<div class="bands" role="group" aria-label="평형">${d.bands.map(u => `<button type="button" data-b="${esc(u[3])}" class="${u[3] === b.band ? 'on' : ''}" aria-pressed="${u[3] === b.band}">${esc(u[3])}</button>`).join('')}</div>` : ''}
     <dl class="kv">
-      <dt>최근 시세</dt><dd>${b.price > 0 ? `<b id="r3B">${esc(M.won(b.price))}</b><span class="ppy" id="r3Y">${esc(C.ppyText(b.ppy))}</span><small id="r3S" data-at="${esc(String(b.at || ''))}" data-mon="${esc(M.ymLabel(b.at))}" data-mp="${esc(M.won(b.mprice || b.price))}">${b.q3 ? `${b.q3.m === 12 ? '최근 1년' : '최근 3개월'}(${esc(P0().rangeTxt(b.q3.from, b.q3.to))} 계약) ${b.q3.n.toLocaleString()}건 가운데값${b.q3.m === 12 ? ' — 최근 3개월 거래가 5건보다 적어 1년 값' : b.q3.few ? ' · 거래가 적어 참고용' : ''} · 월별 시세(${esc(ym3Span(b.at) || M.ymLabel(b.at) + ' 기준')}) ${esc(M.won(b.mprice))}` : `월별 시세(${esc(ym3Span(b.at) || M.ymLabel(b.at) + ' 기준')} 실거래 가운데값)<span id="r3V"></span>`}</small>` : (b.last ? `${esc(C.quietText(b, IX.months))}이에요<small>참고: 마지막 거래 ${esc(b.last.d ? ymdK(b.last.d) + ' 계약' : M.ymLabel(b.last.at))} ${esc(M.won(b.last.price))}${b.last.d && b.last.area > 0 ? ` · 전용 ${esc(String(b.last.area))}㎡(${Math.round(b.last.area / 3.3058)}평)` : ''} · 실거래 자료 ${esc(b.last.to ? ymdK(b.last.to) + ' 계약분' : M.ymLabel(IX.months[IX.months.length - 1]))}까지 · 아래 최근 실거래에서 거래를 볼 수 있어요</small>` : (b.u && b.u.old ? `최근 3년 실거래가 없어요<small>참고: 마지막 거래 ${esc(ymdK(b.u.old.d))} ${esc(M.won(b.u.old.amt))} · 전용 ${esc(String(b.u.old.area))}㎡ (국토교통부 실거래, 2006년부터 모은 자료)</small>` : '최근 3년 실거래가 없어요<small>아래 최근 실거래에서 지난 거래를 볼 수 있어요</small>'))}</dd>
+      <dt>최근 시세</dt><dd>${b.price > 0 ? `<b id="r3B">${esc(M.won(b.price))}</b><span class="ppy" id="r3Y">${esc(C.ppyText(b.ppy))}</span><small id="r3S" data-at="${esc(String(b.at || ''))}" data-mon="${esc(M.ymLabel(b.at))}" data-mp="${esc(M.won(b.mprice || b.price))}">${b.q3 ? `${b.q3.m === 12 ? '최근 1년' : '최근 3개월'}(${esc(P0().rangeTxt(b.q3.from, b.q3.to))} 계약) ${b.q3.n.toLocaleString()}건 가운데값${b.q3.m === 12 ? ' — 최근 3개월 거래가 5건보다 적어 1년 값' : b.q3.few ? ' · 거래가 적어 참고용' : ''} · 월별 시세(${esc(ym3Span(b.at) || M.ymLabel(b.at) + ' 기준')}) ${esc(M.won(b.mprice))}` : `월별 시세(${esc(ym3Span(b.at) || M.ymLabel(b.at) + ' 기준')} 실거래 가운데값)<span id="r3V"></span>`}</small>` : (b.last ? `${esc(C.quietText(b, IX.months))}이에요<small>참고: 마지막 거래 ${esc(b.last.d ? ymdK(b.last.d) + ' 계약' : M.ymLabel(b.last.at))} ${esc(M.won(b.last.price))}${b.last.d && b.last.area > 0 ? ` · 전용 ${esc(String(b.last.area))}㎡` : ''} · 실거래 자료 ${esc(b.last.to ? ymdK(b.last.to) + ' 계약분' : M.ymLabel(IX.months[IX.months.length - 1]))}까지 · 아래 최근 실거래에서 거래를 볼 수 있어요</small>` : (b.u && b.u.old ? `최근 3년 실거래가 없어요<small>참고: 마지막 거래 ${esc(ymdK(b.u.old.d))} ${esc(M.won(b.u.old.amt))} · 전용 ${esc(String(b.u.old.area))}㎡ (국토교통부 실거래, 2006년부터 모은 자료)</small>` : '최근 3년 실거래가 없어요<small>아래 최근 실거래에서 지난 거래를 볼 수 있어요</small>'))}</dd>
       <dt class="jrr">전세가율</dt><dd class="jrr" id="jrV"><small>불러오는 중이에요…</small></dd>
       ${d.rent ? (() => { const r = d.rent.find(x => x.band === b.band) || K.rentPick(d.rent, 'j'), [j, w] = rentDd(r, r ? `${r.band} 최근 3개월 가운데값` : ''); return kvRows([['전세', j], ['월세', w]]); })() : ''}
       ${b.fv != null ? `<dt>미래가치</dt><dd><div class="fvrow"><span class="fvb ${C.tone(b.fv)}">${b.fv}점</span><span class="head">${esc(head || '100점 만점, 앞으로 2년 같은 시·도 아파트와 비교한 점수예요.')}</span></div>${cfo ? `<small class="cfl cf-${cfo.lv}">${esc(window.JDJ_CONF.line(cfo))}</small>` : ''}</dd>` : ''}
@@ -2689,6 +2690,7 @@ function openCard(d, band, keep){
     v.innerHTML = `${esc(JDJ_NEAR.airVal(A))}<small>${esc(JDJ_NEAR.airWhere(A))} · ${esc(JDJ_NEAR.AIR_USUAL)} · ${esc(JDJ_NEAR.airSrc(A))}</small>`;
     $('sheet').querySelectorAll('.air').forEach(x => x.hidden = false);
   }).catch(() => {});
+  if (window.JDJ_TLIST && JDJ_TLIST.tagBands) JDJ_TLIST.tagBands($('sheet'), d);   // 평형(건축물대장 공급면적 — 대표 12/29)
   if (window.JDJ_KCOST) JDJ_KCOST.load(DATA, d.sd).then(F => {        // 관리비 한 줄 + 더 보기(K-apt 공개 관리비가 있을 때만 — engine 44 문서 78번)
     const o = JDJ_KCOST.unit(F, [d.code, d.dong, d.jibun].join('|'), d.apt), L = JDJ_KCOST.line(o, b.area), v = $('kcrV');
     if (!L || !v || !SEL || SEL.d !== d) return;
