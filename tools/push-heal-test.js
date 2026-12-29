@@ -133,7 +133,7 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   /* 새 주소로 바꿨는데 서버에 못 알림(ChatGPT #881) */
   for (const [n, o2] of [['끊김 자동 재연결 중 통신 실패', {}], ['구독이 사라져 새로 만들었는데 통신 실패', { noSub: true }]]) { let down = false; pg = mkPage(Object.assign({ server: (b, k) => { if (o2.noSub ? !down && k === 1 : !down && k === 2) { throw Error('net'); } return { ok: true, id: sha(b.e), stale: !o2.noSub && k === 1 ? 1 : 0 }; } }, o2)); await pg.P.tend(); check(n + ' → 받는 중으로 두지 않음', pg.P.state().bad === true, pg.P.state()); down = true; r = await pg.P.tend(); check(n + ' → 다음에 열면 저절로 회복', r.ok && pg.P.state().bad === false, [r, pg.P.state()]); }
   { let down = false; pg = mkPage({ saved: { id: sha('https://fcm.googleapis.com/fcm/send/before'), m: 1, kv: 1, h: '2026-01-01', ep: 'before', a: 'z'.repeat(22) }, server: b => { if (!down) throw Error('net'); return { ok: true, id: sha(b.e) }; } }); await pg.P.tend(); check('휴대폰이 스스로 주소를 바꾼 뒤 통신 실패 → 받는 중으로 두지 않음', pg.P.state().bad === true, pg.P.state()); down = true; r = await pg.P.tend(); check('그 뒤 다시 열면 저절로 회복', r.ok && !pg.P.state().bad, [r, pg.P.state()]); }
-  pg = mkPage({ server: () => { throw Error('net'); } }); await pg.P.tend(); check('주소 그대로 + 통신만 끊김 → 그대로 받는 중', pg.P.state().on && !pg.P.state().bad, pg.P.state());
+  pg = mkPage({ saved: { id: sha('https://fcm.googleapis.com/fcm/send/old'), m: 1, kv: 1, h: '2026-01-01', ep: 'https://fcm.googleapis.com/fcm/send/old'.slice(-24) }, server: () => { throw Error('net'); } }); await pg.P.tend(); check('주소 그대로 + 통신만 끊김 → 그대로 받는 중', pg.P.state().on && !pg.P.state().bad, pg.P.state());
   /* 허용이 꺼졌거나 알림을 켠 적 없으면 아무것도 안 함 */
   pg = mkPage({ perm: 'denied', server: () => ({ ok: true }) });
   r = await pg.P.heal();
