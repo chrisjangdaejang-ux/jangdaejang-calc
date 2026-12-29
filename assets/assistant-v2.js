@@ -1026,7 +1026,7 @@
       { const M = TB0 ? TB0.mixedSums(body, results) : []; if (M.length) { const b1 = TB0.dropMix(body, M); body = b1 || '조회한 자료는 지역·기간·종류가 서로 달라 더하지 않고 아래 표에 따로 보여 드려요.'; } }
       { const W = TB0 ? TB0.misattributed(body, results) : []; if (W.length) body = TB0.fixMis(body, W); }   // 다른 조회의 숫자를 제 것처럼 쓴 문장(분양권 707건)은 다시 쓴 뒤에도 남았으면 뺌
       { const V = rankV(results), K = V && RPK(); if (K && K.rankStrip) body = K.rankStrip(body, V); }   // 다시 써도 1순위가 표와 다르면 그 단정 문장은 내보내지 않음
-      const MT = (AMT && r.meta) || null, GAP = MT ? AMT.periodGap(MT, results) : null;
+      const MT0 = (AMT && r.meta) || null, MT = MT0 && LEAN ? Object.assign({}, MT0, { months: ACON.periodTok(t) }) : MT0, GAP = MT ? AMT.periodGap(MT, results) : null;
       /* 다시 쓰게 했는데도 AI 가 적은 '원한 기간'과 받은 기간이 다르고 본문이 그 사실과 어긋나면, 문장을 골라 지우지 않고 받은 표 값만으로 쓴 짧은 답으로 바꿈(ChatGPT #943) */
       if (GAP) { const nm = L => L.map(APER.label).join('·'), good = results.filter(x => x && x.tool === 'area_trades' && x.r && x.r.ok && GAP.want.indexOf(+(x.args || {}).months) >= 0), noNo = !(MT.drop && MT.drop.length) ? good : good.filter(x => MT.drop.indexOf(String((x.args || {}).kind)) < 0);
         const safe = () => { const L = TB0 ? noNo.slice(0, 4).map(TB0.sumLine).filter(Boolean) : []; return L.length ? L.join('\n') : '받은 자료를 아래 표에 정리했어요.'; };

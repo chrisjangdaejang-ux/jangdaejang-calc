@@ -190,7 +190,7 @@
     if (!r || typeof r !== 'object') return r; args = args || {};
     const tt = Array.isArray(r.tradeTables) ? r.tradeTables : [], ab = (tt.find(g => g && g.area_band) || {}).area_band || null, kd = kindOf(name, args), R = rangeOf(args, typeof kd === 'string' ? kd : '');
     r.meta = { tool: name, kind: kd, area: ab || (R ? { lo: R.lo || null, hi: R.hi || null, loEx: R.loEx || 0, hiEx: R.hiEx || 0, label: R.label } : null), region: [args.region, args.dong].filter(x => typeof x === 'string' && x).join(' '), asOf: String([].concat(r.asOf || [])[0] || '').slice(0, 80) };
-    if (r.ok && r.value && typeof r.value === 'object' && !Array.isArray(r.value) && (name === 'area_trades' || (name === 'budget_search' && R))) r.value.area_applied = R ? R.label : '전체 면적';   // 실제로 적용한 면적
+    if (r.ok && r.value && typeof r.value === 'object' && !Array.isArray(r.value) && (name === 'area_trades' || (name === 'budget_search' && R))) r.value.area_applied = R ? R.label : ab && ab.label ? ab.label : '전체 면적';   // 실제로 적용한 면적
     const ks = [].concat(kd || []).map(k => KO[k]).filter(Boolean); if (r.ok && ks.length && r.value && typeof r.value === 'object' && !Array.isArray(r.value) && !r.value.data_kind) r.value.data_kind = ks.join('·');
     return r;
   }

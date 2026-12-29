@@ -30,14 +30,19 @@
   /* 면적 조건을 푼다는 말(면적·평수를 가리키는 낱말과 함께일 때만) */
   const AREA_OFF = /(?:평수|평형|면적|크기|사이즈)[^.?!,]{0,6}(?:상관\s*없|관계\s*없|무관|구분\s*없|안\s*가리|전체|모두|전부|다\s)|(?:전체|모든|모두|전)\s*(?:면적|평형|평수)|(?:평대?|㎡대?)\s*(?:말고|빼고|아니고)\s*(?:전체|모두|다)/;
   const RENTABLE = { apt: 1, villa: 1, offi: 1, house: 1 }, KIND = { comm: 'shop', bldg: 'building' }, UNK = { shop: 'comm', building: 'bldg' };
+  /* 평형은 정수로 거르고 양 끝을 넣으므로(도구 py_min·py_max) '초과·미만'은 그 끝값을 뺀 정수로 */
+  const lowP = (v, ex) => (ex ? Math.floor(v) + 1 : Math.ceil(v)), highP = (v, ex) => (ex ? Math.ceil(v) - 1 : Math.floor(v));
   /** 한 말의 면적 조건들 → [{ said, args }] — args 는 area_trades 칸(아파트 평은 공급 평형 칸, 이상·이하 그대로) */
   function areas(x, kind, Q) {
     if (!Q) return []; const t = String(x || '').replace(/전용\s*(\d{2,3})(?![\d.,]|\s*(?:㎡|m2|m²|제곱|평|타입|억|만|년|개|명|%))/g, '전용 $1㎡');
-    return Q.areasOf(t, UNK[kind] || kind || 'apt').map(z => { const py = /평/.test(z.said) && !/국평|국민/.test(z.said), n = z.nums || [], op = /(이상|초과|부터|에서|넘|이하|이내|미만|까지|아래|안쪽|사이|[~∼〜-])/.test(z.said), ap = !kind || kind === 'apt';
-      if (ap && py && !/^전용/.test(z.label)) { if (z.py) return { said: z.said, args: { pyeong: z.py } }; if (n.length === 2) return { said: z.said, args: { py_min: n[0], py_max: n[1] } };
-        if (op && z.lo && !z.hi) return { said: z.said, args: { py_min: n[0] + (z.loEx ? 1 : 0) } }; if (op && z.hi && !z.lo) return { said: z.said, args: { py_max: n[0] - (z.hiEx ? 1 : 0) } }; return { said: z.said, args: { py: n[0] } }; }
+    const R = Q.areasOf(t, UNK[kind] || kind || 'apt').map(z => { const py = /평/.test(z.said) && !/국평|국민/.test(z.said), n = z.nums || [], op = /(이상|초과|부터|에서|넘|이하|이내|미만|까지|아래|안쪽|사이|[~∼〜-])/.test(z.said), ap = !kind || kind === 'apt';
+      if (ap && py && !/^전용/.test(z.label)) { if (z.py) return { said: z.said, args: { pyeong: z.py } }; if (n.length === 2) { const N2 = n.slice().sort((a, b) => a - b); return { said: z.said, args: { py_min: lowP(N2[0], z.loEx), py_max: highP(N2[1], z.hiEx) } }; }
+        if (op && z.lo && !z.hi) return { said: z.said, args: { py_min: lowP(n[0], z.loEx) } }; if (op && z.hi && !z.lo) return { said: z.said, args: { py_max: highP(n[0], z.hiEx) } }; return { said: z.said, args: { py: Math.round(n[0]) } }; }
       if (!py && n.length === 1 && !op) return { said: z.said, args: { area: n[0] } };
-      return { said: z.said, args: Q.argsOf(z) }; }); }
+      return { said: z.said, args: Q.argsOf(z) }; });
+    /* '40평 미만 30평 초과'처럼 위·아래 끝을 따로 붙여 말한 것은 한 범위 */
+    if (R.length === 2) { const ks = x => Object.keys(x.args), lo = R.find(x => ks(x).join() === 'py_min'), hi = R.find(x => ks(x).join() === 'py_max'); if (lo && hi && lo.args.py_min <= hi.args.py_max) { const i = t.indexOf(lo.said), j = t.indexOf(hi.said), m = i < j ? t.slice(i + lo.said.length, j) : t.slice(j + hi.said.length, i); if (i >= 0 && j >= 0 && /^\s*(?:이고|이며|이면서|면서|이자|인데)?\s*(?:그리고|,|·)?\s*$/.test(m) && !/(각각|따로)/.test(t)) return [{ said: `${lo.said} ${hi.said}`, args: { py_min: lo.args.py_min, py_max: hi.args.py_max } }]; } }
+    return R; }
   /** 지금 유효한 조건표. o = { now, before: [앞 말], pend: [각 말이 되물은 답인지], places: 글 → 곳 목록, kinds: 글 → 종류 목록, area: asst-req } · kind 조회하려는 종류 */
   function state(o, kind) {
     const seq = (o.before || []).concat([o.now]), N = seq.length - 1, kindsOf = x => (o.kinds ? o.kinds(x) : []).map(k => KIND[k] || k), pend = i => (o.pend || [])[i] || (i === N && o.pending), full = i => !pend(i) && kindsOf(seq[i]).length > 0 && (o.places ? o.places(seq[i]) : []).length > 0;
