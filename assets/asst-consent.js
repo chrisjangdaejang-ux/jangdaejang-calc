@@ -49,7 +49,7 @@
     put(ls, o);
     const done = [];
     if (!on && fx) {
-      if (k === 'push' && typeof fx.pushUnsub === 'function') { try { fx.pushUnsub(); done.push('알림 신청 지움'); } catch (e) {} }
+      if (k === 'push' && typeof fx.pushUnsub === 'function') { try { fx.pushUnsub(); done.push('알림 신청 삭제 요청'); } catch (e) {} }
       if (k === 'fbtext' && typeof fx.fbClearText === 'function') { try { fx.fbClearText(); done.push('피드백 대기열의 질문 글 지움'); } catch (e) {} }
       if (k === 'ai') done.push('이제부터 문장을 AI 로 보내지 않아요');
     }
@@ -84,7 +84,7 @@
     [['thread', '대화 기록'], ['amem', '내 비서 기억'], ['fbq', '보내기 전 피드백']].forEach(([k, t]) => { try { if (ls.getItem(keys[k]) != null) { ls.removeItem(keys[k]); gone.push(t); } } catch (e) {} });
     (keys.extra || []).forEach(k => { try { if (ls.getItem(k) != null) { ls.removeItem(k); gone.push(k); } } catch (e) {} });
     const o = read(ls);
-    if (o.it.push.on && fx && typeof fx.pushUnsub === 'function') { try { fx.pushUnsub(); gone.push('휴대폰 알림 신청(서버)'); } catch (e) {} }
+    if (o.it.push.on && fx && typeof fx.pushUnsub === 'function') { try { fx.pushUnsub(); gone.push('휴대폰 알림 신청(서버에 삭제 요청)'); } catch (e) {} }
     try { ls.removeItem(KEY); gone.push('동의 기록'); } catch (e) {}
     return gone;
   }
