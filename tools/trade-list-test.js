@@ -164,7 +164,9 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
   await check('전체 목록 주소: 허용 모양만(이상한 값·스크립트 주입 없음)', () => {
     assert.equal(L.href('apt', { g: '1168' }), ''); assert.equal(L.href('nope', { g: '11680' }), ''); assert.equal(L.href('land', { g: '11680' }), 'trades/?k=land&g=11680');   // 토지 개별 목록 공개(calc #454)
     const h = L.href('rent', { g: '11680', gu: '강남구', dong: '역삼동', amin: 84.5, amax: 84.97, from: '20251121' });
-    assert.equal(h, 'trades/?k=rent&g=11680&gu=' + encodeURIComponent('강남구') + '&d=' + encodeURIComponent('역삼동') + '&a=84-85&from=20251121'); assert(L.HREF_RE.test(h));
+    assert.equal(h, 'trades/?k=rent&g=11680&gu=' + encodeURIComponent('강남구') + '&d=' + encodeURIComponent('역삼동') + '&a=84.5-84.97&from=20251121'); assert(L.HREF_RE.test(h));   // 면적 소수 그대로(12/28 #934 — 올림하면 화면 건수가 비서와 달라짐)
+    { const EP = 1e-6, q1 = L.areaQ(55, 65 - EP); assert.equal(q1, 'a=55-65&ae=u'); const b = L.areaIn('55-65', 'u'); assert(b.amin === 55 && b.amax < 65 && b.amax > 64.9999); assert.equal(L.areaQ(60 + EP, 0), 'a=60-&ae=l'); assert.equal(L.areaIn('55-65', null).amax, 65); assert.equal(L.areaIn('301-', '').amin, 301); assert.equal(L.areaIn('x-1', ''), null);
+      assert(L.HREF_RE.test(L.href('apt', { g: '11680', amin: 60 + EP, amax: 85 }))); assert(!L.HREF_RE.test('trades/?k=apt&g=11680&a=55-65&ae=x')); }
     assert(!L.HREF_RE.test('trades/?k=apt&g=11680&d="><script>'));
     assert(AD.AUX_RE.test('price/11680') && AD.AUX_RE.test('rent/o/11680') && AD.AUX_RE.test('presale/11680') && !AD.AUX_RE.test('rent/q/11680') && !AD.AUX_RE.test('price/../x'));
   });
@@ -198,7 +200,7 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
     const r = await AT.TOOLS.recent_trades.run({ danji: { code: '11680', dong: '역삼동', apt: '테스트아파트', jibun: '700' } }, { loadUnits: async () => [u], M, A, months, dataAt: '2026-12-19' }).catch(e => ({ err: e.message }));
     assert(r && r.ok, JSON.stringify(r).slice(0, 200)); assert(Array.isArray(r.tradeTables) && r.tradeTables.length === 2);
     assert.equal(r.tradeTables[1].rows.length, 5); assert(r.tradeTables[1].cap.includes('84㎡대 아파트'));
-    assert(/^trades\/\?k=apt&g=11680&d=.+&n=.+&a=84-85&from=\d{8}(&to=\d{8})?$/.test(r.tradeTables[1].href), r.tradeTables[1].href);
+    assert(/^trades\/\?k=apt&g=11680&d=.+&n=.+&a=84\.5-84\.97&from=\d{8}(&to=\d{8})?$/.test(r.tradeTables[1].href), r.tradeTables[1].href);
   });
   await check('공용 전체 목록 화면: 같은 모듈·거르기 칸·50건씩·휴대폰 카드형·비서 주소 직접 링크 없음', () => {
     const f = fs.readFileSync(path.join(__dirname, '../trades/index.html'), 'utf8');
@@ -222,6 +224,20 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
     els.more.onclick(); assert.equal(els.rows.children.length, 100);
     els.fDeal.value = 'j'; els.fDeal.onchange(); const jn = 130 - Math.ceil(130 / 3); assert.equal(els.count.textContent, `50 / ${jn}건 표시`);
     assert(els.sum.innerHTML.includes('전세 보증금 중간값'));
+  });
+  /* 12/28 #934 — 내 비서가 준 면적 주소를 실제 화면 코드로 열었을 때 건수가 같음(59㎡대 55 이상 65 미만 7건 · 예전 a=55-65 주소는 끝 포함 8건) */
+  await check('공용 전체 목록 화면: 면적 주소(a·ae) — 비서와 같은 경계로 거름', async () => {
+    const f = fs.readFileSync(path.join(__dirname, '../trades/index.html'), 'utf8'), script = f.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
+    const areas = [9, 10, 16, 45, 54.9, 55, 58, 59, 59.5, 59.99, 60, 64.99, 65, 70, 80, 84, 85, 90, 100, 150, 200, 301];
+    const run = async (extra) => { const els = {}, node = tag => ({ tag, children: [], hidden: false, textContent: '', innerHTML: '', value: '', checked: false, className: '', options: [{}, {}, {}, { hidden: false }], firstChild: null, attrs: {},
+        appendChild(x) { if (x.tag === 'fragment') this.children.push(...x.children); else this.children.push(x); return x; }, insertBefore(x) { this.children.unshift(x); return x; }, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener(k, fn) { this['on' + k] = fn; } });
+      const doc = { getElementById: id => els[id] || (els[id] = node(id)), createElement: t => node(t), createDocumentFragment: () => node('fragment') };
+      const data = { units: [['역삼동', '큰단지', '84㎡대', '1', 84, 0, 0, [], [], [], areas.map((a, i) => [20261118, a, 3, 50000 + i, 0, 0, '', null, null]), {}]] };
+      await vm.runInNewContext(script, { window: { JDJ_TLIST: L }, document: doc, location: { search: '?k=rent&g=11680&gu=강남구&d=역삼동' + extra + '&from=20251201', pathname: '/jangdaejang-calc/trades/' }, URLSearchParams, history: { length: 1 }, fetch: async u => ({ ok: true, json: async () => (u.endsWith('rent/11680.json') ? data : null) }), setTimeout, clearTimeout, console });
+      await new Promise(r => setTimeout(r, 20)); return { n: els.rows.children.length, opt: els.fArea.children[0] && els.fArea.children[0].textContent }; };
+    const Q = (lo, hi) => '&' + L.areaQ(lo, hi), E = 1e-6;
+    assert.deepEqual(await run(Q(55, 65 - E)), { n: 7, opt: '55㎡ 이상 65㎡ 미만(말씀하신 면적)' });
+    assert.equal((await run('&a=55-65')).n, 8); assert.equal((await run(Q(0, 60 - E))).n, 10); assert.equal((await run(Q(60 + E, 0))).n, 11); assert.equal((await run(Q(59, 84))).n, 9); assert.equal((await run(Q(301, 0))).n, 1); assert.equal((await run('')).n, 22);
   });
   await check('길잡이(규칙) 단지 카드: 최근 5건 표·기간별 표·[최근 거래 더 보기] 같은 모양(AI 꺼짐에도)', () => {
     const win = { JDJ_TLIST: L, JDJ_BASE: { SITE: '/jangdaejang-calc/', DATA: '/jangdaejang-data/' } };

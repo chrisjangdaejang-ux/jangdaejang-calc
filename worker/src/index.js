@@ -340,7 +340,7 @@ export default {
   },
   async scheduled(ev, env, ctx) {
     ctx.waitUntil(syncOnce(env).catch(() => null));
-    if (omReady(env)) ctx.waitUntil(morning(env, ev && ev.scheduledTime || Date.now()).then(r => { if (r && (r.act !== 'skip' || r.dy && r.dy.act !== 'skip')) console.log('om', JSON.stringify(r)); }).catch(e => console.log('om-err', String(e && e.message || e).slice(0, 80))));   // 대표 아침 비서톡 08:00 직접 발송·07:00 점검(대표 12/18)
+    if (omReady(env)) ctx.waitUntil(morning(env, ev && ev.scheduledTime || Date.now(), { dailyNow: Date.now, dailyArm: () => env.LEDGER.get(env.LEDGER.idFromName('daily-send'), { locationHint: env.LEDGER_HINT || 'apac' }).dailyArm() }).then(r => { if (r && (r.act !== 'skip' || r.dy && r.dy.act !== 'skip')) console.log('om', JSON.stringify(r)); }).catch(e => console.log('om-err', String(e && e.message || e).slice(0, 80))));   // 대표 아침 비서톡 08:00 직접 발송·07:00 점검(대표 12/18)
     if (omReady(env)) ctx.waitUntil(omTest(env, ev && ev.scheduledTime || Date.now()).then(r => { if (r && r.act !== 'skip') console.log('omt', JSON.stringify(r)); }).catch(e => console.log('omt-err', String(e && e.message || e).slice(0, 80))));   // wk7 대표 휴대폰 시험 알림(요청이 있을 때만)
     if (omReady(env)) ctx.waitUntil(omAckCheck(env, ev && ev.scheduledTime || Date.now()).then(r => { if (r && r.act !== 'skip') console.log('oma', JSON.stringify(r)); }).catch(e => console.log('oma-err', String(e && e.message || e).slice(0, 80))));   // wk9 기기 수신 확인 점검(08:00~10:59)
     if (omReady(env)) ctx.waitUntil(replies(env, ev && ev.scheduledTime || Date.now()).then(r => { if (r && r.act === 'send') console.log('rp', JSON.stringify(r)); }).catch(e => console.log('rp-err', String(e && e.message || e).slice(0, 80))));   // 고객 제보 회신(engine #410)

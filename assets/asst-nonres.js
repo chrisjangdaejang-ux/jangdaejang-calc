@@ -42,6 +42,7 @@
       out.gSaid = G.length >= KKOMA.minN ? `연면적 ${num(out.gMax)}㎡ 미만(이 금액대 거래 연면적의 ${KKOMA.gq * 100}% 지점을 ${num(GF[0])}~${num(GF[1])}㎡ 안으로)` : `연면적 ${num(out.gMax)}㎡ 미만(기본 — 거래가 적어 분포로 정하지 않음)`; }
     return out;
   }
+  const IND_USE = /(공장|창고)/;   // 상업업무용 자료 안 공장·창고 용도(지도 공장·창고 묶음과 같은 낱말)
   const KINDS = {
     building: { f: 'comm', t: '건물(통건물·꼬마빌딩)', unit: '대지 3.3㎡당', src: '국토교통부 상업업무용 부동산 매매 실거래가' },
     shop: { f: 'comm', t: '상가·사무실(구분 호실)', unit: '전용 3.3㎡당', src: '국토교통부 상업업무용 부동산 매매 실거래가' },
@@ -145,9 +146,11 @@
     const all = tr.slice(); if (Array.isArray(hi1) && !(kind === 'building' && unitLike(hi1)) && !all.some(t => t[0] === hi1[0] && t[2] === hi1[2] && t[8] === hi1[8])) all.push(hi1);
     let oldest = '';
     tr.forEach(t => { const d = String(t[0]); if (!oldest || d < oldest) oldest = d; });
-    const rows = [], shares = [], seen = new Set();
+    const rows = [], shares = [], seen = new Set(); let indOut = 0;
     all.forEach(t => {
       if (!Array.isArray(t) || !(+t[8] > 0)) return;
+      /* 통건물·구분상가 순위에서 공장·창고 용도 거래는 뺌(질문 해결 판정 10회차 — '통건물 투자 후보' 1위가 공장·창고, '통건물 10억 싼 거야?'에 창고시설 사례): 공장·창고는 kind factory 로 따로 */
+      if (kind !== 'factory' && IND_USE.test(String(t[3] || ''))) { if (String(t[0]).slice(0, 6) >= from) indOut++; return; }
       /* 같은 날·같은 지번·같은 금액 줄은 한 거래로(같은 줄이 두 번 실렸거나, 한 건물 여러 호실을 한꺼번에 사고 호실마다 전체 금액이 적힌 일괄 거래) */
       const k = kind === 'building' ? [t[0], t[1], t[8], Math.round(+t[6] || 0)].join('|') : [t[0], t[1], t[2], t[8]].join('|'); if (seen.has(k)) { const r0 = rows.concat(shares).filter(r => r.k === k)[0];
         if (r0 && kind === 'building') { if (!r0.by && +t[10]) r0.by = +t[10]; if (!r0.j && t[2]) r0.j = String(t[2]); const e1 = Array.isArray(t[11]) ? t[11] : null; if (e1) { if (!r0.tot && +e1[4] > 0) r0.tot = Math.round(+e1[4]); if (!r0.xy && +e1[0] && +e1[1]) { r0.xy = [+e1[0], +e1[1]]; r0.xyg = e1[2]; } } return; }   // 같은 거래 두 줄(지도 자료 + 1년 최고가 줄 — 운영 v2 '중구 꼬마빌딩' 1·2위 중복 12/26): 한 줄로, 빠진 준공·연면적·위치만 채움
@@ -159,7 +162,7 @@
       (share ? shares : rows).push({ raw: t, k, multi: 1, share, ba0: t[5], g: gname, d: t[1], j: String(t[2] || ''), use: t[3] || '', lu: t[4] || '', ba, la, fl: t[7], amt: +t[8], dt: String(t[0]), by: +t[10] || 0, direct: !!(+t[9] & 1), hi: !!(+t[9] & 4),
         tot: est && +est[4] > 0 ? Math.round(+est[4]) : 0, xy: Array.isArray(t[11]) && +t[11][0] && +t[11][1] ? [+t[11][0], +t[11][1]] : null, xyg: Array.isArray(t[11]) ? t[11][2] : null, ppy: area >= (g ? 33 : 10) ? +t[8] / area * PY : 0 });   // 면적이 아주 작게 신고된 줄(대지 3㎡ 등)은 3.3㎡당 비교에서 뺌
     });
-    return { rows, shares, oldest, n: tr.length };
+    return { rows, shares, oldest, n: tr.length, indOut };
   }
   function commLine(r, kind) {
     const where = `${r.g} ${r.d}${SHOWJ(kind) && r.j && r.j !== '*' ? ' ' + mj(r.j) : ''}`.trim();
@@ -297,12 +300,13 @@
     const to = docs.map(x => String((x.doc || {}).to || '')).filter(Boolean).sort().pop() || docs.map(x => ((x.doc || {}).b || []).map(b => String(b.dt || '').slice(0, 6)).sort().pop() || '').filter(Boolean).sort().pop() || '';
     const P = o.period ? periodRange(o.period, to) : null;   // 물어본 기간(없으면 최근 1년)
     const from = P ? P.from : to ? ymAdd(to, -11) : '000000', till = P ? P.till : '999999';
-    let rows = [], oldest = '', notes = [], shares = [];
+    let rows = [], oldest = '', notes = [], shares = [], indOut = 0;
     const jimok = o.jimok || '대';
     docs.forEach(x => {
       const doc = x.doc || {};
       const R = kind === 'jeonse' ? jeonseRows(doc, x.name, x.sub || '') : kind === 'rent' ? rentRows(doc, x.name, to) : K.f === 'comm' ? commRows(doc, kind, x.name, from) : kind === 'offi' ? offiRows(doc, x.name, from) : kind === 'villa' ? villaRows(doc, x.name, from) : kind === 'house' ? houseRows(doc, x.name, from) : landRows(doc, x.name, jimok);
       rows = rows.concat(P && kind !== 'land' && kind !== 'rent' && kind !== 'jeonse' ? R.rows.filter(r => !r.dt || String(r.dt).slice(0, 6) <= till) : R.rows);
+      if (R.indOut) indOut += R.indOut;
       if (R.oldest && (!oldest || R.oldest > oldest)) oldest = R.oldest;   // 가장 늦게 시작하는 구 기준(모든 구가 덮는 기간)
       if (R.shares) shares = shares.concat(P ? R.shares.filter(r => !r.dt || String(r.dt).slice(0, 6) <= till) : R.shares);
     });
@@ -386,6 +390,7 @@
     const NT = noteRows(odd.concat(shares).filter(inDong).filter(r => metric === 'lo' ? r.amt < a0 : metric === 'hi' ? r.amt > aN : true), allRows, kind, metric);
     if (kind === 'building') basis += ' 거래된 건물은 지금 나와 있는 매물이 아니에요.';
     if (gOut) basis += ` 연면적 ${num(o.gMax)}㎡ 이상 건물 거래 ${gOut}건은 꼬마빌딩 기준 밖이라 뺐어요.`;
+    if (indOut && (kind === 'building' || kind === 'shop')) basis += ` 공장·창고 용도 거래 ${indOut}건은 ${kind === 'building' ? '통건물' : '상가'}이 아니라 뺐어요(공장·창고는 따로 물어보시면 보여 드려요).`;
     if (metric === 'value') basis += ' ' + VALUE_BASIS;
     if (kind === 'building' && pick.some(r => r.st)) basis += ' 가까운 역 거리는 국토교통부가 지번을 가린 거래의 추정 위치(공개 자료 면적·연도·용도로 찾은 위치)에서 잰 직선거리예요.';
     if (odd.length || NT.length) basis += ` 같은 구·같은 용도의 보통 3.3㎡당 값보다 10배 넘게 싸거나 비싸게 신고된 거래${shares.length ? '와 지분만 판 거래' : ''}는 일반 거래로 보기 어려워 순위에서는 빼고${NT.length ? ", 아래 '참고'에 이유와 함께 따로 적었어요" : ' 셈하지 않았어요'}.`;

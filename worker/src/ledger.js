@@ -3,6 +3,7 @@
    한 번에 한 요청씩 처리(Durable Object) → 구글 서버의 잠금(withLock)과 같은 효과. 응답 경로에서 구글 서버를 기다리지 않음. */
 import { DurableObject } from 'cloudflare:workers';
 import { makeEnv } from './gasenv.js';
+import { dailyMorning, dailyRid, phaseOf } from './morning.js';
 
 /* 구글 서버 스크립트 속성 중 새 서버가 따라 쓰는 값(10분마다 동기화 — 대표가 Apps Script 에서 바꾸면 새 서버도 따라감) */
 export const SYNC_PROPS = ['LLM_BUDGET_KRW', 'BETA_HARD_CAP_KRW', 'BETA_OPEN', 'AI_TEST_DAY_KRW', 'BETA_DEV_WARN', 'BETA_DAY_WARN_KRW', 'BETA_EXPECT_DAY_KRW', 'BETA_DEVICES_WARN', 'BETA_DEV_MAX', 'LLM_PUBLIC', 'LLM_PUB_DEV_DAY', 'LLM_PUB_DAY_N'];
@@ -18,6 +19,21 @@ export class Ledger extends DurableObject {
       this.props = all.get('props') || {}; this.alerts = all.get('alerts') || []; this.auth = all.get('auth') || {};
       this._propsJ = JSON.stringify(this.props); this._alertsN = this.alerts.length; this._alertsTop = this.alerts[0] && this.alerts[0].at;
     });
+  }
+  /* ---------- #341 공용 아침 원고 이어 보내기 — 'daily-send' 이름의 객체만(예산 장부 'main' 과 따로) ----------
+     알람 한 번 = 새 실행 = 외부 요청 한도도 새로. 기기 정보는 여기 저장하지 않음(실행 번호만). 중복은 구글 서버의 기기별 선점이 막음 */
+  async dailyArm() {
+    await this.ctx.storage.put('daily', { run: dailyRid(), n: 0 });
+    if (await this.ctx.storage.getAlarm() == null) await this.ctx.storage.setAlarm(Date.now() + 100);
+    return true;
+  }
+  async alarm() {
+    const st = this.ctx.storage, d = await st.get('daily'); if (!d) return;
+    let r = null;
+    if (phaseOf(Date.now()) === 'send' && d.n < 400) { try { r = await dailyMorning(this.env, Date.now(), { run: d.run }); } catch (e) { r = { act: 'skip', why: 'err' }; } console.log('dy', JSON.stringify(r)); }
+    const cur = await st.get('daily'); if (!cur || cur.run !== d.run) return;   // 그사이 10분 예약 실행이 새로 맡김 — 알람은 이미 잡혀 있음
+    if (r && r.act === 'send' && r.more && r.recorded) { await st.put('daily', { run: d.run, n: d.n + 1 }); await st.setAlarm(Date.now() + 500); }
+    else await st.delete('daily');
   }
   S() {
     if (!this._S) this._S = makeEnv({ props: this.props, dirty: this.dirty, cache: this.cache, alerts: this.alerts, salt: this.env.LEDGER_SALT || 'jdj-wk',

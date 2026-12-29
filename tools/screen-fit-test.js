@@ -4,7 +4,7 @@
    휴대폰 360·390·412px 과 PC 1280px, 글자 크기 100%·130%·160%(모든 요소 글자를 배율로 키움 — 삼성 휴대폰 큰 글씨 대비)로 열고,
    숨은 칸(hidden)·접힌 칸(details)을 모두 펼친 뒤 예시 자료(관심 단지 6개·긴 단지 이름·기억 메모·맡긴 일·내 일정)를 넣고 봐요.
    잡는 것: ① 화면 오른쪽(왼쪽) 밖으로 나간 칸·단추·글자 ② 칸 안에서 글자가 잘림(overflow hidden 인데 내용이 더 넓음)
-            ③ 단추 글자가 단추 밖으로 넘침(겹침) ④ 페이지 오류.  의도된 가로 스크롤 줄(overflow-x auto/scroll 안)은 빼요.
+            ③ 단추 글자가 단추 밖으로 넘침(겹침) ④ 페이지 오류 ⑤ 지도 말풍선끼리 겹침(자료가 있을 때 — JD_GIT) ⑥ 숫자 하나가 두 줄로 쪼개짐.  의도된 가로 스크롤 줄(overflow-x auto/scroll 안)은 빼요.
    CI(시간 300초 안)에서는 360·412·1280px × 100%·160% 만, FULL=1 이면 360·390·412·1280 × 100·130·160% 전부.
    결과 원문: SCREEN_FIT_OUT(기본 /tmp/page-sweep/screen-fit.json) */
 const fs = require('fs'), path = require('path'), http = require('http'), { execFileSync } = require('child_process');
@@ -110,6 +110,8 @@ const MEASURE = W => {
       add(ell ? warns : fails, ell ? '② 글자 잘림(… 표시)' : '② 칸 안 글자 잘림', e, { right: Math.round(right), box: Math.round(cb.right), W });
       continue;
     }
+    /* ⑥ 숫자 하나(2,975 · 1억 2,000 의 앞 숫자)가 두 줄로 쪼개짐 — 12/28 갈아타기 타이밍 카드 글자 160%에서 '2,97 / 5만 원' */
+    if (/^\s*[\d][\d,.]{2,}\s*$/.test(n.textContent) && new Set(rr.map(r => Math.round(r.top))).size > 1) add(fails, '⑥ 숫자가 두 줄로 쪼개짐', e, { right: Math.round(right), W });
     if (fixedFull(e) && window.innerWidth > W + 1 && right <= window.innerWidth + 1) continue;   // 위와 같은 증상
     if (right > W + 1 && left < W) add(fails, '① 글자가 화면 밖', e, { right: Math.round(right), W });
   }
@@ -136,6 +138,13 @@ const MEASURE = W => {
     const tr = [...rg3.getClientRects()].filter(r => r.width > 0 && r.height > 0);
     if (tr.length && Math.max(...tr.map(r => r.bottom)) <= br.bottom + 3 && Math.min(...tr.map(r => r.top)) >= br.top - 3) continue;
     add(/^[+\-−×✕☆★⋯…]$/.test((e.innerText || '').trim()) ? warns : fails, '③ 단추 글자 넘침', e, { sh: e.scrollHeight, ch: e.clientHeight });
+  }
+  /* ⑤ 지도 말풍선끼리 겹침(12/28 — 글자 160%에서 구별 말풍선이 서로 덮여 값이 가려짐). 글자가 있는 말풍선만, 4px 넘게 겹치면 */
+  const pins = [...document.querySelectorAll('#map .jm-b')].filter(e => vis(e) && (e.innerText || '').trim() && !e.closest('.leaflet-marker-pane .me')).map(e => ({ e, r: e.getBoundingClientRect() }))
+    .filter(o => o.r.right > 0 && o.r.left < W && o.r.bottom > 0 && o.r.top < window.innerHeight);
+  for (let i = 0; i < pins.length; i++) for (let j = i + 1; j < pins.length; j++) {
+    const a = pins[i].r, b = pins[j].r, ox = Math.min(a.right, b.right) - Math.max(a.left, b.left), oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    if (ox > 4 && oy > 4) add(fails, '⑤ 지도 말풍선 겹침', pins[i].e, { txt: txt(pins[i].e) + ' ↔ ' + txt(pins[j].e), ox: Math.round(ox), oy: Math.round(oy) });
   }
   const docW = Math.max(document.documentElement.scrollWidth, window.innerWidth);
   if (docW > W + 1 && !fails.length) fails.push({ t: '① 화면이 옆으로 넓어짐(원인 못 찾음)', el: 'html', txt: '', right: docW, W });
@@ -165,6 +174,9 @@ const sleep = ms => new Promise(ok => setTimeout(ok, ms));
         /* 글자 크기에 맞춰 다시 배치하는 화면 코드(머리줄 맞춤 등)가 다시 재도록 */
         await p.evaluate(() => { window.dispatchEvent(new Event('resize')); }).catch(() => {});
         await sleep(400);
+        /* 다시 그리며 새로 생긴 칸(지도 말풍선 등)도 같은 배율로 — #930 독립 QA: 새 말풍선이 보통 글자로 남아 겹침을 덜 잡음 */
+        await p.evaluate(sc => { document.querySelectorAll('body, body *').forEach(e => { if (e.__fs0 === undefined) { e.__fs0 = parseFloat(getComputedStyle(e).fontSize) || 0; if (e.__fs0) e.style.setProperty('font-size', (e.__fs0 * sc) + 'px'); } }); }, sc).catch(() => {});
+        await sleep(150);
         const m = await p.evaluate(MEASURE, w).catch(e => ({ W: w, warns: [], fails: [{ t: '④ 검사 오류', txt: e.message.slice(0, 80) }] }));
         /* 12/23: 보통 글자(100%) 휴대폰에서 안내 띠 제목·단추 글자가 '…'로 잘리면 실패(대표가 보는 그대로 잘림) — 긴 단지 이름 목록(.nm) 같은 의도된 줄임은 주의로 둠 */
         if (sc === 1 && w < 600) for (let i = m.warns.length - 1; i >= 0; i--) { const f = m.warns[i]; if (/… 표시/.test(f.t) && MUST_FIT.test(f.el)) { m.fails.push(Object.assign({}, f, { t: '② 보통 글자인데 단추·안내 제목이 … 로 잘림' })); m.warns.splice(i, 1); } }
@@ -184,7 +196,7 @@ const sleep = ms => new Promise(ok => setTimeout(ok, ms));
   console.log(`\n화면 잘림 검사: ${PAGES.length}화면 × 폭 ${WIDTHS.join('·')} × 글자 ${SCALES.map(s => Math.round(s * 100) + '%').join('·')} = ${out.length}가지 중 문제 ${hard.length}가지 (${Math.round((Date.now() - T0) / 1000)}초)`);
   const seen = new Set();
   for (const r of hard) for (const f of r.fails) { if (/④/.test(f.t)) continue; const k = r.page + '|' + f.t + '|' + f.el; if (seen.has(k)) continue; seen.add(k);
-    console.log(`  실패: [${r.page} ${r.w}px 글자 ${Math.round(r.scale * 100)}%] ${f.t} ${f.el} "${f.txt}" ${f.box != null ? '글 끝 ' + f.right + ' / 칸 끝 ' + f.box + 'px' : f.right != null ? '오른쪽 끝 ' + f.right + ' / 화면 ' + f.W + 'px' : '글 ' + f.sh + '/단추 ' + f.ch + 'px'}`); }
+    console.log(`  실패: [${r.page} ${r.w}px 글자 ${Math.round(r.scale * 100)}%] ${f.t} ${f.el} "${f.txt}" ${f.box != null ? '글 끝 ' + f.right + ' / 칸 끝 ' + f.box + 'px' : f.right != null ? '오른쪽 끝 ' + f.right + ' / 화면 ' + f.W + 'px' : f.ox != null ? '겹친 폭 ' + f.ox + '×' + f.oy + 'px' : '글 ' + f.sh + '/단추 ' + f.ch + 'px'}`); }
   const wc = {}; out.forEach(r => (r.warns || []).forEach(f => { const k = r.page + ' ' + f.el + ' "' + f.txt + '"'; wc[k] = (wc[k] || 0) + 1; }));
   const wk = Object.keys(wc); if (wk.length) console.log(`  (주의 — 실패로 세지 않음) 글자 잘림(…)·기호 단추 ${wk.length}곳:`, wk.slice(0, 8).join(' / '));
   const pe = out.filter(r => r.errs.length); if (pe.length) console.log('  (참고) 페이지 오류:', [...new Set(pe.map(r => r.page + ': ' + r.errs[0].slice(0, 80)))].slice(0, 6).join(' / '));

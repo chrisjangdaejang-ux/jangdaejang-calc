@@ -34,13 +34,13 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const om = { v: '2', id: 'owner-20261219-v1', date: day, from: day, to: day, send: true, text: '좋은 아침이에요, 대표님! 12월 19일 토요일입니다. 오늘 챙길 소식이에요.\n\n**서울 매매 3주 연속 하락**\n본문.' };
   om.sha256 = await M.sha256hexBytes(om.text);
   const ids = n => Array.from({ length: n }, (_, i) => ({ id: (i.toString(16) + 'f'.repeat(32)).slice(0, 32), e: 'https://fcm.googleapis.com/fcm/send/' + i, p: 'x', a: 'y' }));
-  const fake = o => { const calls = []; return { calls, gas: async b => { calls.push(b); if (b.action === 'pushTestStatus') return { ok: true, ledger: [], log: [] }; if (b.action === 'pushOmLedger' && b.claim) return { ok: true, request: 'cf-1' }; if (b.action === 'pushOmTargets') return { ok: true, single: 1, items: o.own || [], own: (o.own || []).length, noKey: 0 }; if (b.action === 'pushDailyTargets') return { ok: true, items: o.sent ? [] : (o.fr || []), sent: !!o.sent, total: 5, withKey: 4, owner: 1 }; return { ok: true }; } }; };
+  const fake = o => { const calls = []; let at = 0; const page = req => { const it = o.sent ? [] : (o.fr || []).slice(at, at + 5); at += it.length; return { ok: true, proto: 2, request: req, items: it, sent: !!o.sent, left: o.sent ? 0 : (o.fr || []).length - at, total: 5, withKey: 4, owner: 1 }; }; return { calls, gas: async b => { calls.push(b); if (b.action === 'pushTestStatus') return { ok: true, ledger: [], log: [] }; if (b.action === 'pushOmLedger' && b.claim) return { ok: true, request: 'cf-1' }; if (b.action === 'pushOmTargets') return { ok: true, single: 1, items: o.own || [], own: (o.own || []).length, noKey: 0 }; if (b.action === 'pushDailyTargets') return page(b.request); if (b.action === 'pushDailyLedger' && b.next) return { ok: true, next: page(b.next.request) }; return { ok: true }; } }; };
   const OWN = [{ id: 'a'.repeat(32), e: 'https://fcm.googleapis.com/fcm/send/o', p: 'x', a: 'y' }], FR = ids(23);
   let f = fake({ own: OWN, fr: FR }), sent = [];
   let r = await M.morning(env, T0, { om, dy, gas: f.gas, sendOne: async (t, txt) => { const j = JSON.parse(txt); sent.push([t.id, j.t, j.mid]); return t.id === FR[1].id ? { ok: false, gone: true } : { ok: true }; } });
-  const led = f.calls.find(x => x.action === 'pushDailyLedger');
+  const leds = f.calls.filter(x => x.action === 'pushDailyLedger'), led = leds.length && Object.assign({}, leds[0], { res: [].concat(...leds.map(x => x.res)) });
   check('② 대표 원고는 대표 기기에만 t:om, 그 뒤 공용 원고는 지인 기기 23대에 t:dy', r.act === 'send' && r.okN === 1 && sent.filter(s => s[1] === 'om').map(s => s[0]).join() === OWN[0].id && sent.filter(s => s[1] === 'dy').length === 23 && !sent.some(s => s[1] === 'dy' && s[0] === OWN[0].id), [r, sent.length]);
-  check('② 공용 원고 기록: 23대 중 22대 · 만료 1대 지우라고', r.dy && r.dy.act === 'send' && r.dy.okN === 22 && led && led.mid === dy.id && led.msha === dy.sha256 && led.n === 23 && led.okN === 22 && led.gone.join() === FR[1].id && led.day === day, [r.dy, led]);
+  check('② 공용 원고 기록: 23대 중 22대 · 만료 1대 지우라고', r.dy && r.dy.act === 'send' && r.dy.okN === 22 && led && led.mid === dy.id && led.msha === dy.sha256 && led.proto === 2 && led.res.length === 23 && led.res.filter(x => x[1] === 'ok').length === 22 && led.res.filter(x => x[1] === 'gone').map(x => x[0]).join() === FR[1].id && led.day === day, [r.dy, led]);
   f = fake({ own: OWN, fr: FR, sent: true }); sent = [];
   r = await M.morning(env, T0 + 10 * 6e4, { om, dy, gas: f.gas, sendOne: async (t, txt) => { sent.push(JSON.parse(txt).t); return { ok: true }; } });
   check('② 이미 보낸 공용 원고는 다시 안 보냄', r.dy && r.dy.why === 'already_sent' && !sent.includes('dy'), r.dy);
@@ -74,14 +74,14 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('③ 대상: 대표(대표=1·고정 번호) 빼고, 아침 켬·공개 키 있는 기기만 · 주소 앞 따옴표 없앰', p.items.length === 1 && p.items[0].id === 'b'.repeat(32) && p.items[0].e === 'https://fcm.googleapis.com/2' && !p.sent, p);
   check('③ 기기 수: 전체 5 · 키 있음 4 · 대표 2', p.total === 5 && p.withKey === 4 && p.owner === 2, p);
   const big = Array.from({ length: 250 }, (_, i) => ['k' + (i.toString(16) + '0'.repeat(32)).slice(0, 32), 'https://fcm.googleapis.com/' + i, 1, '', '', '', '', ky, '']);
-  check('③ 한 번에 최대 200대', plan(big, '', [], dy.id, dy.sha256).items.length === 200);
+  check('③ 한 번에 최대 200대(나머지는 left 로 알림 — #341)', plan(big, '', [], dy.id, dy.sha256).items.length === 200 && plan(big, '', [], dy.id, dy.sha256).left === new Set(big.map(r => r[0])).size - 200);
   const ps = plan(rows, '', [{ mid: dy.id, msha: dy.sha256, status: 'accepted' }], dy.id, dy.sha256);
   check('③ 이미 보낸 원고면 대상 없음(sent)', ps.sent && !ps.items.length);
-  const ledP = new Function('const DAILY_MID = /^daily-(\\d{8})-v\\d{1,3}$/;\n' + cut('function pushDailyLedgerPlan', 'function pushDailyLedger(') + '\nreturn pushDailyLedgerPlan;')();
+  const ledP = new Function('const DAILY_MID = /^daily-(\\d{8})-v\\d{1,3}$/;\n' + cut('function pushDailyMsgOk', '/** 합계 원장') + cut('function pushDailyLedgerPlan', '/** 결과 기록 {proto:2') + '\nreturn pushDailyLedgerPlan;')();
   const b = { mid: dy.id, msha: dy.sha256, day, n: 3, okN: 2 };
   const e1 = ledP([], b, T0);
-  check('③ 기록: 받은 기기 있으면 accepted', e1.entry && e1.entry.status === 'accepted' && e1.entry.okN === 2 && e1.entry.n === 3, e1);
-  check('③ 기록: 같은 원고 두 번 안 감 · 날짜·모양 틀리면 거절 · 0대면 failed(다음 실행이 다시)', ledP([e1.entry], b, T0).err === 'message_already_sent' && ledP([], Object.assign({}, b, { day: '2026-12-20' }), T0).err === 'message_invalid' && ledP([], Object.assign({}, b, { mid: 'owner-20261219-v1' }), T0).err === 'message_invalid' && ledP([], Object.assign({}, b, { okN: 0 }), T0).entry.status === 'failed');
+  check('③ 예전 방식 기록: 받은 기기 있으면 accepted', e1.entry && e1.entry.status === 'accepted' && e1.entry.okN === 2 && e1.entry.n === 3, e1);
+  check('③ 기록: 같은 원고 두 번 안 감 · 날짜·모양 틀리면 거절 · 0대면 failed', ledP([e1.entry], b, T0).err === 'message_already_sent' && ledP([], Object.assign({}, b, { day: '2026-12-20' }), T0).err === 'message_invalid' && ledP([], Object.assign({}, b, { mid: 'owner-20261219-v1' }), T0).err === 'message_invalid' && ledP([], Object.assign({}, b, { okN: 0 }), T0).entry.status === 'failed');
   check('③ 서버 판 v170 · 두 요청 모두 PUSH_TOKEN 인증 · 따로 보관(PUSH_DAILY_LEDGER) · 대표 줄은 안 지움', /const SERVER_VERSION = 'v(?:1(?:7[0-9]|[89][0-9])|[2-9]\d\d)';/.test(gs) && /pushDailyTargets'\) return pushTok\(b\) \?/.test(gs) && /pushDailyLedger'\) return pushTok\(b\) \?/.test(gs) && /PUSH_ACTIONS = \{[^}]*pushDailyTargets: 1, pushDailyLedger: 1,/.test(gs) && /setProperty\('PUSH_DAILY_LEDGER'/.test(gs) && /Number\(rows\[i\]\[8\]\) !== 1 && gone\.indexOf/.test(gs));
 
   /* ④ 서비스 워커 */

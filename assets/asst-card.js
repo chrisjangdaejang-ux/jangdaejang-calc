@@ -139,7 +139,7 @@
         conv.push({ r: 'b', t: `${m.card.head}: ${rows}`.slice(0, 200), k: 'card' });
       }
       else if (m.who === 'bot' && m.card && m.card.head) conv.push({ r: 'b', t: String(m.card.head) });
-      else if (m.who === 'bot' && m.t && !m.hello) conv.push({ r: 'b', t: String(m.t), full: String(m.t) });
+      else if (m.who === 'bot' && m.t && !m.hello && !m.greet) conv.push({ r: 'b', t: String(m.t), full: String(m.t) });
     });
     const P = pick(L, text, now);
     /* 가리키는 카드가 없으면 가장 최근 소식 카드를 앞에 고정(비서톡 연속 상담 채점 #239 — 카드 뒤 세 번째 말부터 카드가 6줄 밖으로 밀려 '그거'가 무엇인지 잃던 것) */

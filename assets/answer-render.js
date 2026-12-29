@@ -92,7 +92,7 @@
     if (!Array.isArray(groups)) return '';
     return groups.map(g => {
       const u = String(g.href || '');
-      const more = /^villa\/trades\/\?g=\d{5}&d=[^"<>&\s]+&from=\d{8}&to=\d{8}$/.test(u) || /^trades\/\?k=[a-z]{3,8}&g=\d{5}(&gu=[^"<>&\s]+)?(&d=[^"<>&\s]+)?(&n=[^"<>&\s]+)?(&a=\d{0,3}-\d{0,3})?(&from=\d{8})?(&to=\d{8})?$/.test(u) ?
+      const more = /^villa\/trades\/\?g=\d{5}&d=[^"<>&\s]+&from=\d{8}&to=\d{8}$/.test(u) || /^trades\/\?k=[a-z]{3,8}&g=\d{5}(&gu=[^"<>&\s]+)?(&d=[^"<>&\s]+)?(&n=[^"<>&\s]+)?(&a=\d{0,6}(\.\d{1,4})?-\d{0,6}(\.\d{1,4})?(&ae=(l|u|lu))?)?(&from=\d{8})?(&to=\d{8})?$/.test(u) ?
         `<div class="ac"><a class="p" href="${e(href(u))}" data-track="asst_trade_all">${e(g.label)} ›</a></div>` : '';
       /* 알고 싶은 기간 고르기 단추(기간별 거래 표 아래 — 대표 12/24 22:17). 누르면 그 기간으로 다시 물음(기존 후속 단추와 같은 data-qv) */
       const pk = g.pick && Array.isArray(g.pick.opts) && g.pick.opts.length ? `<div class="tl-pick"><p>${e(g.pick.t || '알고 싶은 기간을 골라 주세요.')}</p><div class="ac">${g.pick.opts.filter(x => Array.isArray(x) && x[0] && x[1]).slice(0, 4).map(x => `<button type="button" data-qv="${e(x[0])}" data-track="asst_period_pick">${e(x[1])}</button>`).join('')}</div></div>` : '';
@@ -184,7 +184,7 @@
         const sub = series.length > 1 && s.name ? `<p class="hy-chart-s">${e(s.name)}</p>` : '';
         return `${sub}<ol class="hy-bars${si > 0 ? ' hy-bars-alt' : ''}">${bars}</ol>`;
       }).join('');
-      return `<figure class="hy-chart" role="group" aria-label="${e(c.cap)}"><figcaption>${e(c.cap)}</figcaption>${blocks}${c.asOf ? `<p class="hy-m">${e(c.asOf)}</p>` : ''}</figure>`;
+      return `<figure class="hy-chart" role="group" aria-label="${e(c.cap)}"><figcaption>${e(c.cap)}</figcaption>${blocks}${c.open ? `<p class="hy-m">${e(c.open)}</p>` : ''}${c.asOf ? `<p class="hy-m">${e(c.asOf)}</p>` : ''}</figure>`;
     }).join('');
   }
 

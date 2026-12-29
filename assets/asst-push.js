@@ -133,10 +133,7 @@
   function idOf(ep) {
     try { if (!root.crypto || !root.crypto.subtle || typeof TextEncoder === 'undefined') return Promise.resolve(''); return root.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(ep))).then(function (h) { return Array.prototype.map.call(new Uint8Array(h), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('').slice(0, 32); }).catch(function () { return ''; }); } catch (e) { return Promise.resolve(''); }
   }
-  /* 12/27 대표 20:36 '한 번 설정하면 알림이 계속 와야 한다' — 스스로 고치는 알림(화면 쪽):
-     heal(force, renew): 앱을 열 때마다(하루 한 번 서버 확인) 허용(granted)이면 조용히 구독을 확인·갱신. renew = 지금 구독을 끊고 새 알림 주소로 다시(만료·끊김일 때).
-     서버가 gone(만료된 주소)이라 하면 사용자 조작 없이 한 번 새로 구독 · stale(며칠째 도착 없음)이면 결과에 stale:1(화면이 '다시 켜기' 한 번 안내) */
-  function heal(force, renew, again) {
+  function heal(force) {
     var s = load();
     if (!support() || typeof Notification === 'undefined' || Notification.permission !== 'granted') return Promise.resolve({ ok: true, act: 'none' });
     if (!s.id && !sessMark()) return Promise.resolve({ ok: true, act: 'none' });   // 알림을 켠 적 없고 로그인도 안 한 기기는 건드리지 않음
@@ -144,9 +141,8 @@
       if (!k) return { ok: false, act: 'none', why: 'nokey' };
       return reg().then(function (r) {
         if (!r) return { ok: false, act: 'none', why: 'support' };
-        return r.pushManager.getSubscription().then(function (old0) {
-          if (!old0 && !s.id) return { ok: true, act: 'none' };   // 기록도 구독도 없음 = 알림을 켠 적 없음(로그인만으로 새로 구독하지 않음)
-          return (renew && old0 ? old0.unsubscribe().catch(function () { return false; }).then(function () { return null; }) : Promise.resolve(old0)).then(function (old) {
+        return r.pushManager.getSubscription().then(function (old) {
+          if (!old && !s.id) return { ok: true, act: 'none' };   // 기록도 구독도 없음 = 알림을 켠 적 없음(로그인만으로 새로 구독하지 않음)
           var made = !old;
           return (old ? Promise.resolve(old) : r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k) })).then(function (sub) {
             return idOf(sub.endpoint).then(function (cur) {
@@ -157,13 +153,11 @@
               if (!force && s.u && !(s.g && s.g.length) && !made && !moved && !needKeys && !needOwn) { s.h = today(); ls.set(STORE, JSON.stringify(s)); return { ok: true, act: 'none', why: 'keep-urgent' }; }   // 예전 판 기기: 관심 지역을 몰라 '중요 알림' 지역이 지워지지 않게 주소가 그대로면 건너뜀
               if (sm) s.hs = Date.now();
               return dgOf(r).then(function (dg) { return post(subBody(sub.endpoint, { morning: s.m !== 0, urgent: !!s.u, codes: s.g || [] }, !!s.pv, s.id, keysOf(sub), dg)); }).then(function (res) {
-                if (res && res.gone && !again) return heal(true, true, true);   // 12/27 서버가 '만료된 주소'라 함 → 조용히 한 번 새로 구독(두 번은 안 함)
-                if (!res || !res.ok || !res.id) { if (sm) ls.set(STORE, JSON.stringify(s)); return { ok: false, act: made ? 'resub' : 'sync', why: res && res.gone ? 'gone' : 'server' }; }
+                if (!res || !res.ok || !res.id) { if (sm) ls.set(STORE, JSON.stringify(s)); return { ok: false, act: made ? 'resub' : 'sync', why: 'server' }; }
                 s.id = res.id; s.ep = ep; s.h = today(); if (keysOf(sub)) s.kv = 1; if (sm) s.os = sm; s.o = res.o ? 1 : 0; if (s.m == null) s.m = 1; if (!s.t) s.t = today(); ls.set(STORE, JSON.stringify(s));
-                return { ok: true, act: renew ? 'renew' : made ? 'resub' : 'sync', o: res.o ? 1 : 0, k: res.k ? 1 : 0, stale: res.stale ? 1 : 0 };
+                return { ok: true, act: made ? 'resub' : 'sync', o: res.o ? 1 : 0, k: res.k ? 1 : 0 };
               });
             });
-          });
           });
         });
       });
@@ -181,9 +175,7 @@
     }).catch(function () { return { ok: false, why: 'support' }; });
   }
 
-  /** 12/27 '알림이 끊겼어요 [다시 켜기]' — 지금 구독을 끊고 새 알림 주소로 다시(설정은 그대로) */
-  function repair() { return heal(true, true); }
-  var API = { dgOf: dgOf, idOf: idOf, STORE: STORE, support: support, ios: ios, standalone: standalone, state: state, subscribe: subscribe, keysOf: keysOf, unsubscribe: unsubscribe, touch: touch, heal: heal, repair: repair, test: test, subBody: subBody, unsubBody: unsubBody, openBody: openBody };
+  var API = { dgOf: dgOf, idOf: idOf, STORE: STORE, support: support, ios: ios, standalone: standalone, state: state, subscribe: subscribe, keysOf: keysOf, unsubscribe: unsubscribe, touch: touch, heal: heal, test: test, subBody: subBody, unsubBody: unsubBody, openBody: openBody };
   root.JDJ_APUSH = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

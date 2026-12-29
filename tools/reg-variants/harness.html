@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>등기부 형태별 시험 받침(가상 데이터 전용)</title></head>
+<body>
+<!-- tools/reg-variants/run.py 가 이 화면을 띄워요. 실제 서비스 화면이 쓰는 파일(guard-core.js·doc-read.js·reg-upload.js)을 그대로 불러
+     A = 전세 안전 점검 '내가 뗀 등기부 올리기'(reg-upload.js mount — 실제 파일 고르기 칸에 파일을 넣음)
+     B = AI 비서 '사진·PDF 첨부' — ⚠ 재구현: doc-attach.js 를 불러 클릭하는 것이 아니라 readAll·result 의 읽기 순서(쪽마다 글자 → 없으면 OCR → 가림 → 문서 종류 → parseText)를
+         여기서 다시 짠 것이고, OCR 은 A 에서 읽은 결과를 다시 씀. doc-attach.js 가 바뀌면 이 순서도 맞춰야 해요(README '실제 함수 / 재구현 경계').
+     두 길에서 parseText 에 들어간 글자를 그대로 모아 돌려줘요. 서버·외부로 보내는 코드 없음. -->
+<div id="box"></div>
+<script>
+  window.LOG = { ocr: [], parse: [], stat: [], reg: null };
+  window.jdjStat = (e, o) => LOG.stat.push(o && o.feature);
+</script>
+<script src="../../assets/guard-core.js"></script>
+<script src="../../assets/doc-read.js"></script>
+<script src="../../assets/reg-upload.js"></script>
+<script>
+  const BASE = new URL('../../', location.href).pathname;
+  const G = window.JDJ_GUARD, D = window.JDJ_DOCREAD;
+  const pt = G.parseText; G.parseText = (t, o) => { const r = pt(t, o); LOG.parse.push({ text: t, o: o || null, ok: r.ok }); return r; };
+  const oc = D.ocr; D.ocr = async (c, b, p) => { const r = await oc(c, b, p); LOG.ocr.push(r); return r; };
+  window.mountA = () => { LOG.ocr = []; LOG.parse = []; LOG.stat = []; LOG.reg = null; window.JDJ_REGUP.mount(document.getElementById('box'), { base: BASE, onReg: r => { LOG.reg = r; } }); };
+  window.stateA = () => { const m = document.querySelector('[data-ru-msg]'); return { msg: m ? m.textContent : '', err: m ? /err/.test(m.className) : false, apply: !!document.querySelector('[data-ru-apply]'), busy: !!(document.querySelector('[data-ru-file]') || {}).disabled }; };
+  /* B: doc-attach.js readAll()·result() 순서를 그대로(OCR 결과는 A 에서 읽은 것을 차례로 다시 씀 — 같은 그림·같은 엔진이라 같은 결과, 시간 절약) */
+  window.runB = async (urls) => {
+    let k = 0; const used = LOG.ocr.slice();
+    const ocrC = async mk => { if (k < used.length) return used[k++]; const c = await mk(); const r = await oc(c, BASE); c.width = c.height = 0; return r; };
+    const pages = [];
+    for (const u of urls) {
+      const bl = await (await fetch(u)).blob(), nm = u.split('/').pop(), f = new File([bl], nm, { type: /\.pdf$/.test(nm) ? 'application/pdf' : /\.png$/.test(nm) ? 'image/png' : 'image/jpeg' });
+      if (D.kindOf(f) === 'pdf') {
+        const doc = await D.pdfOpen(new Uint8Array(await f.arrayBuffer()), BASE);
+        for (let p = 1; p <= Math.min(doc.numPages, D.LIM.pages); p++) {
+          const lines = await D.pdfPageText(doc, p), pg = { n: pages.length + 1, how: 'pdf', text: '', conf: 100 };
+          if (D.hasText(lines.join(''))) pg.text = lines.join('\n'); else { const r = await ocrC(() => D.pdfRender(doc, p, D.LIM.side)); pg.how = 'ocr'; pg.text = r.text; pg.conf = r.conf; }
+          pages.push(pg);
+        }
+        try { doc.destroy(); } catch (e) {}
+      } else { const r = await ocrC(() => D.imageCanvas(f, D.LIM.side)); pages.push({ n: pages.length + 1, how: 'ocr', text: r.text, conf: r.conf }); }
+    }
+    pages.forEach(pg => { pg.text = D.mask(pg.text); pg.weak = !D.hasText(pg.text) || (pg.how === 'ocr' && pg.conf < 55); });
+    const all = pages.map(p => p.text).join('\n');
+    try { await D.ocrStop(); } catch (e) {}
+    return { text: all, weak: pages.filter(p => p.weak).map(p => p.n), type: D.detect(all).type, conf: pages.map(p => p.conf), how: pages.map(p => p.how) };
+  };
+</script>
+</body></html>
