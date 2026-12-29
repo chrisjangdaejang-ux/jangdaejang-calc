@@ -228,10 +228,11 @@
   const PERSONAL = /^(chungyak|loan_payment|loan_limit|jeonse_loan|comm_loan|refi_calc|afford|switch_funds|switch_recommend|calc_card|lease_calc|deal_calc|hug_check|kkang_prob|closing_costs|sell_settle|sell_order|house_count|family_transfer|taxrule_calc|cy_rules|cy_special)$|_tax$/;
   /* 글 속 '수 + 단위'(면적·기간)만 읽음 — 표현이 아니라 숫자와 단위 */
   const areaTok = x => [...String(x || '').matchAll(/(\d+(?:\.\d+)?)\s*(평(?!당|균|가|생|일|택|창|촌|점|내|리|면|동)|㎡|m2|m²|제곱)/gi)].map(m => ({ v: +m[1], u: m[2][0] === '평' ? 'p' : 'm' }));
+  const areaSay = x => { const m = /(?:전용\s*)?\d+(?:\.\d+)?\s*(?:평(?:형)?(?:\s*대)?|㎡(?:\s*대)?|m2|m²|제곱(?:미터)?)/i.exec(String(x || '')); return m ? m[0].trim() : ''; };
   const KN = { 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10 };
   const monthTok = x => { const s = String(x || ''), L = [...s.matchAll(/(\d+|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(년|해|개월|달)(\s*반)?/g)].map(m => { const n = +m[1] || KN[m[1]]; return /년|해/.test(m[2]) ? n * 12 + (m[3] ? 6 : 0) : n; }); if (/반\s*년/.test(s)) L.push(6); return L; };
   /* 글 속 거래 종류·기간(명사와 수+단위만). '전세가율'은 거래 종류가 아님 */
-  const dealTok = x => { const s = String(x || '').replace(/전세가?율/g, ''), L = []; if (/매매/.test(s)) L.push('sale'); if (/(전세|월세|전월세)/.test(s)) L.push('rent'); return L; };
+  const dealTok = x => { const s = String(x || ''), L = []; if (/전세가?율/.test(s)) return ['sale', 'rent']; if (/매매/.test(s)) L.push('sale'); if (/(전세|월세|전월세)/.test(s)) L.push('rent'); return L; };
   const periodTok = x => { const s = String(x || ''); return [...s.matchAll(/(\d+|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(년|해|개월|달)(\s*반)?(?!\s*(?:차|된|생|식|전|뒤|후|거주|보유|거치|상환|만기|넘|이상|이하|미만|대출|납부|가입))/g)].filter(m => !/(준공|입주|건축|연식|지은\s*지|결혼|무주택|통장|대출|보유|거주)[^.?!]{0,8}$/.test(s.slice(0, m.index))).map(m => monthTok(m[0])[0]).concat(/반\s*년/.test(s) ? [6] : []).filter(v => v >= 1 && v <= 120); };
   const RENTABLE = { apt: 1, villa: 1, offi: 1, house: 1 }, KIND = { comm: 'shop', bldg: 'building' };
   /** 지금 살아 있는 조건: 사용자가 가장 최근에 말한 면적·거래 종류·기간과 그 말이 이번 턴인지. pending = 비서가 되물었고 이번 말은 그 답(앞 질문이 아직 끝나지 않음) */
@@ -250,7 +251,7 @@
   /** 부르기 전 대조. o = { now: 이번 말, before: [앞 사용자 말], here: 현재 위치 글자(없으면 ''), place: 글자 → { codes:[…], sido, name } | null(사전으로 읽음) }
       → { args(덧붙인 칸 뺀 것) } | { stop: 결과 } */
   function check(name, args0, o) {
-    const a = Object.assign({}, args0 || {}), src = a.place_src, said = String(a.place_said || '').trim(), basis = a.area_basis, asaid = String(a.area_said || '').trim(), drop = String(a.cond_drop || '').trim(); let msaid = String(a.months_said || '').trim(); delete a.cond_drop; delete a.months_said; delete a.place_src; delete a.place_said; delete a.area_basis; delete a.area_said;
+    const a = Object.assign({}, args0 || {}), src = a.place_src, said = String(a.place_said || '').trim(), drop = String(a.cond_drop || '').trim(); let msaid = String(a.months_said || '').trim(), asaid = String(a.area_said || '').trim(), basis = a.area_basis; const notes = []; delete a.cond_drop; delete a.months_said; delete a.place_src; delete a.place_said; delete a.area_basis; delete a.area_said;
     const stop = (why, msg, x) => ({ stop: { ok: false, why, value: Object.assign({ msg }, x || {}) } });
     const rt = textOf(a), P = rt ? o.place(rt) : null; let scope = '';
     const words = [o.now].concat(o.before || []), quoted = (x, L) => !!x && L.some(w => flat(w).indexOf(flat(x)) >= 0), n = o.place(o.now), nOne = n && !n.amb ? n : null, sq = said ? o.place(said) : null;
@@ -277,16 +278,31 @@
         if (q && P && q.dong && !P.dong && overlap(P, q) && o.hasDong && !a.near && !(a.dongs && a.dongs.length)) return stop('place_dong', `사용자는 '${q.dong}'까지 말했어요 — dong 을 넣어 다시 부르세요`);
         if (q && P && q.dong && !P.dong && !o.hasDong && a.region) scope = `이 자료는 ${P.name} 전체 값이에요 — '${q.dong}' 값이라고 쓰지 말고, ${q.dong}만의 값은 없다고 밝히세요`;
         if (q && P && !overlap(P, q)) return stop('place_conflict', `사용자가 말한 '${said}'은(는) ${q.name}인데 ${P.name}(으)로 조회하려 했어요 — 사용자가 말한 곳으로 다시 부르세요`, { said, got: rt }); } }
-    /* 살아 있는 조건이 조회에 남아 있는지 — AI 가 칸을 비우거나 '전체로'라고 적는 것만으로는 풀리지 않고, 이번 질문 글자로 바뀐 근거를 대야 함(#982 지적) */
-    if (name === 'area_trades' || name === 'market_lookup') { const V = live(o), ml = name === 'market_lookup', kindA = ml ? ((o.kinds ? o.kinds(a.q) : []).map(k => KIND[k] || k)[0] || '') : a.kind;
+    /* 살아 있는 조건을 조회에 맞춤. 이번 질문에 적혔거나 되물은 답(앞 질문이 끝나지 않음)이면 말한 그대로 칸을 채우거나 바로잡음 — 되돌려 보내지 않음.
+       그냥 이어 묻는 말이면: 새 지역·종류가 있으면 AI 의 판단대로 부르되 빠진 조건을 결과에 알리고, 없으면(순수한 이어 묻기) 바뀐 근거를 대게 함 */
+    if (name === 'area_trades' || name === 'market_lookup') { AREA.forEach(k => { if (a[k] != null && !Number.isFinite(+a[k])) delete a[k]; });
+      const V = live(o), ml = name === 'market_lookup', kindA = ml ? ((o.kinds ? o.kinds(a.q) : []).map(k => KIND[k] || k)[0] || '') : a.kind, must = x => x.now || o.pending, fresh = !!n || V.kindNow.length > 0;
       const rest = flat(drop.split(/\s+/).filter(w => w && !o.place(w)).join('')), dropOk = quoted(drop, [o.now]) && rest.length >= 2 && !o.pending, off = /(말고|전체|상관\s*없|모든|모두|빼고|제외|아니라)/.test(drop) && quoted(drop, [o.now]);
-      const cand = V.area && (V.area.now || !(V.kindNow.length && V.kindNow.indexOf(V.areaKind) < 0)) && !(kindA && V.areaKind !== kindA && V.kindNow.indexOf(kindA) >= 0);
-      const hasA = ml ? false : !!asaid; if (cand && !hasA && !(V.area.now ? off : dropOk || off)) { const w = V.area.v.map(z => z.v + (z.u === 'p' ? '평' : '㎡')).join('·');
-        return stop('area_need', V.area.now || o.pending ? `사용자가 말한 면적(${w})이 이 조회에 없어요 — ${ml ? 'area_trades 로 ' : ''}area_said 와 면적 칸을 넣어 다시 부르세요` : `사용자는 앞에서 면적(${w})을 말했어요. 이어지는 질문이면 ${ml ? 'area_trades 로 ' : ''}그 면적을 area_said 와 면적 칸에 넣고, 이번에 조건이 바뀌었으면 cond_drop 에 그렇게 본 이번 질문의 글자를 그대로 적어 다시 부르세요`); }
-      if (a.area_free === 'y' && !dropOk && !off) return stop('area_need', 'area_free 는 사용자가 면적 조건을 풀었을 때만 — cond_drop 에 그 글자를 그대로 적으세요');
-      const deal = ml ? (dealTok(a.q)[0] || 'sale') : a.deal || 'sale', can = !kindA || RENTABLE[kindA]; if (V.deal && can && V.deal.v.indexOf(deal) < 0 && !(V.deal.now ? false : dropOk) && !(!V.deal.now && V.kindNow.length && !V.kindNow.some(k => RENTABLE[k]))) return stop('deal', `사용자가 말한 거래는 ${V.deal.v.map(d => (d === 'rent' ? '전세·월세' : '매매')).join('·')}인데 ${deal === 'rent' ? '전월세' : '매매'}로 조회하려 했어요 — ${ml ? 'q 에 그 거래를 쓰거나 area_trades 로' : 'deal 을 바꿔'} 다시 부르세요${V.deal.now ? '' : '. 이번에 바뀌었으면 cond_drop 에 이번 질문의 글자를 그대로 적으세요'}`);
-      const pm = V.months && (V.months.now || o.pending) ? [...new Set(V.months.v)] : []; if (pm.length && ml && !(pm.length === 1 && pm[0] === 3)) return stop('months', `사용자가 말한 기간(${pm.join('·')}개월)을 이 도구는 고르지 못해요 — area_trades 의 months 로 조회하세요`);
-      if (pm.length && !ml && (a.months == null || (!quoted(msaid, words) && pm.indexOf(+a.months) < 0))) { if (pm.length === 1) { a.months = pm[0]; msaid = V.months.text; } else return stop('months', `사용자가 말한 기간은 ${pm.join('개월·')}개월이에요 — 기간마다 months 와 months_said 를 넣어 따로 부르세요`); } }
+      const cand = V.area && (V.area.now || !(V.kindNow.length && V.kindNow.indexOf(V.areaKind) < 0)) && !(kindA && V.areaKind !== kindA && V.kindNow.indexOf(kindA) >= 0), w = V.area ? V.area.v.map(z => z.v + (z.u === 'p' ? '평' : '㎡')).join('·') : '';
+      if (cand && !asaid && !(must(V.area) && V.area.now ? off : dropOk || off)) {
+        if (ml && must(V.area)) return stop('area_need', `이 도구는 면적을 가려 찾지 못해요 — 사용자가 말한 면적(${w})은 area_trades 로 조회하세요`);
+        if (must(V.area) && V.area.v.length === 1) asaid = areaSay(V.area.text); else if (must(V.area)) return stop('area_need', `사용자가 말한 면적이 여럿이에요(${w}) — 면적마다 area_said 와 면적 칸을 넣어 따로 부르세요`);
+        else if (fresh) notes.push(`앞에서 말한 면적(${w}) 조건 없이 전체 면적으로 찾은 값이에요 — 그 조건이 이어지는 질문이면 면적을 넣어 다시 부르고, 아니면 전체 면적 값이라고 밝히세요`);
+        else return stop('area_need', `사용자는 앞에서 면적(${w})을 말했어요. 이어지는 질문이면 ${ml ? 'area_trades 로 ' : ''}그 면적을 area_said 와 면적 칸에 넣고, 이번에 조건이 바뀌었으면 cond_drop 에 그렇게 본 이번 질문의 글자를 그대로 적어 다시 부르세요`); }
+      if (a.area_free === 'y' && (asaid || (!dropOk && !off))) delete a.area_free;
+      const deal = ml ? (dealTok(a.q)[0] || 'sale') : a.deal || 'sale', can = !kindA || RENTABLE[kindA]; if (V.deal && can && V.deal.v.indexOf(deal) < 0 && !(!V.deal.now && dropOk) && !(!V.deal.now && V.kindNow.length && !V.kindNow.some(k => RENTABLE[k]))) { const dk = d => (d === 'rent' ? '전세·월세' : '매매');
+        if (must(V.deal)) { if (ml) return stop('deal', `사용자가 말한 거래는 ${dk(V.deal.v[0])}예요 — q 에 그 거래를 쓰거나 area_trades 로 다시 부르세요`); a.deal = V.deal.v[0]; }
+        else if (fresh) notes.push(`${dk(deal)} 값이에요(앞에서는 ${dk(V.deal.v[0])}를 물었어요) — 답에 ${dk(deal)}임을 밝히세요`);
+        else return stop('deal', `사용자는 앞에서 ${dk(V.deal.v[0])}를 물었어요 — 이어지는 질문이면 그 거래로, 이번에 바뀌었으면 cond_drop 에 이번 질문의 글자를 그대로 적어 다시 부르세요`); }
+      const pm = V.months && must(V.months) ? [...new Set(V.months.v)] : []; if (pm.length && ml && !(pm.length === 1 && pm[0] === 3)) return stop('months', `사용자가 말한 기간(${pm.join('·')}개월)을 이 도구는 고르지 못해요 — area_trades 의 months 로 조회하세요`);
+      if (pm.length && !ml && (a.months == null || (!quoted(msaid, words) && pm.indexOf(+a.months) < 0))) { if (pm.length === 1) { a.months = pm[0]; msaid = V.months.text; } else return stop('months', `사용자가 말한 기간은 ${pm.join('개월·')}개월이에요 — 기간마다 months 와 months_said 를 넣어 따로 부르세요`); }
+      /* 면적 글이 사용자 말과 같고 수가 하나면 칸은 그 글로 다시 적음(단위·칸을 바꿔 적은 것) */
+      if (!ml && asaid) { const T1 = areaTok(asaid), okW = words.some(x => areaTok(x).some(y => T1.length === 1 && y.u === T1[0].u && y.v === T1[0].v)), ends = /(이상|이하|초과|미만|부터|까지|넘|~|안쪽)/.test(asaid);
+        const nw = areaTok(o.now), same1 = !nw.length || nw.some(y => T1.length && y.u === T1[0].u && y.v === T1[0].v), bigOk = !/평\s*대/.test(asaid) || words.some(x => /평\s*대/.test(x));
+        if (T1.length === 1 && okW && same1 && bigOk && !ends) { const z = T1[0], F = AREA.concat(['pyeong', 'py']), cl = () => F.forEach(k => { delete a[k]; });
+          if (a.kind === 'apt' && z.u === 'p') { cl(); if (/평\s*대/.test(asaid)) a.pyeong = z.v; else a.py = z.v; basis = 'supply'; }
+          else if (z.u === 'm') { const ex = AREA.filter(k => a[k] != null).map(k => +a[k]), lo = a.area_min != null ? +a.area_min : +a.area_over, hi = a.area_max != null ? +a.area_max : +a.area_under; if (a.py != null || a.pyeong != null || !ex.length || !(ex.length === 1 && Math.abs(ex[0] - z.v) <= 1 || ex.length === 2 && lo <= z.v && hi >= z.v && hi - lo <= Math.max(15, lo * 0.2))) { cl(); a.area = z.v; } basis = 'exclusive'; }
+          else if (z.u === 'p') { const m = z.v * 3.305785, ex = AREA.filter(k => a[k] != null).map(k => +a[k]); if (!ex.length || !ex.every(v => Math.abs(v - m) <= m * 0.12)) { cl(); a.area = Math.round(m); } } } } }
     if (name === 'market_lookup' && areaTok(a.q).length) return stop('area_need', '이 도구는 면적을 가려 찾지 못해요 — 사용자가 말한 면적은 area_trades 로 조회하세요');
     if (name === 'area_trades' && a.months != null) { const ML = quoted(msaid, words) ? monthTok(msaid) : null; if (!ML) delete a.months; else if (ML.length && ML.indexOf(+a.months) < 0) { if (ML.length === 1) a.months = ML[0]; else return stop('months', `사용자가 말한 기간('${msaid}')과 조회 기간이 달라요 — 말한 기간마다 따로 부르세요`); } }   // 말하지 않은 기간은 정하지 않음 → 자료의 기본 기간(지도와 같은 기준)
     /* 면적: 옮겨 적은 글이 정말 사용자 글인지 → 말한 수·단위와 조회 칸이 같은지(모든 종류) */
@@ -310,10 +326,12 @@
       if (py0 && saidPy && nums.length) { const big = /평\s*대/.test(asaid), N = nums.length === 1 ? nums[0] : [a.py, a.pyeong].map(Number).find(x => nums.indexOf(x) >= 0);   // 말한 수 하나면 그 수가 답(칸을 바꿔 적은 것은 바로 옮겨 적음)
         if (N == null || (nums.length === 1 && [a.py, a.pyeong].filter(x => x != null).map(Number).every(x => x !== N && x !== Math.floor(N / 10) * 10))) return stop('area_basis', `사용자가 말한 평수('${asaid}')와 조회한 평수가 달라요 — 말한 수 그대로 넣으세요`);
         if (nums.length === 1) { delete a.py; delete a.pyeong; if (big) a.pyeong = N; else a.py = N; } } }
-    /* 지역 칸에 동 이름만 온 것('불당동')은 사전으로 시·도 시·군·구 + 동으로 옮겨 적음 — 뜻은 그대로(거래 목록은 시·군·구로 찾음) */
-    if (typeof a.region === 'string' && P && !P.amb && P.dong && (P.codes || []).length === 1 && P.gu) { a.region = P.gu; if (o.hasDong) { if (!a.dong) a.dong = P.dong; } else a.region += ' ' + P.dong; }
+    /* 지역 칸을 사전 이름으로: 동만('불당동')·생활권만('동탄')·넓은 시만('화성시' — 사용자는 동탄이라 말함) 온 것을 사용자가 말한 가장 좁은 곳의 '시·도 시·군·구'로. 뜻은 그대로 */
+    if (typeof a.region === 'string' && a.region && P) { const one = x => x && !x.amb && (x.codes || []).length === 1, C = P.codes || [], nm = c => (o.guName ? o.guName(c) : '');
+      const R = one(P) ? P : C.length > 1 ? [sq].concat(words.slice().reverse().map(x => o.place(x))).find(x => one(x) && C.indexOf(x.codes[0]) >= 0) : null, g = R ? nm(R.codes[0]) : '';
+      if (R && g && flat(a.region) !== flat(g)) { const dg = P.dong || (P.amb ? P.dong : ''); a.region = g; if (dg) { if (o.hasDong) { if (!a.dong) a.dong = dg; } else a.region += ' ' + dg; } } }
     if (a.area_free === 'n') delete a.area_free;
-    return { args: a, scope };
+    return { args: a, scope: [scope].concat(notes).filter(Boolean).join(' / ') };
   }
   /** 두 곳이 같거나 한쪽이 다른 쪽 안에 있나(시·도 ⊃ 시·군·구). 같은 이름이 여러 곳이면(광주·중구) 그중 하나와 맞으면 됨 */
   const dn = d => String(d || '').replace(/\d+(?=[동가])/g, '').replace(/제(?=\d)/g, '').replace(/[동읍면]$/, '');
