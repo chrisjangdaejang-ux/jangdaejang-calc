@@ -138,19 +138,22 @@
     const S = areasOf(t, 'apt'), R = rangeOf(args, 'apt'), b = S.find(x => x.py && (R ? same(R, x) : +args.pyeong === x.py)), e = b && S.find(x => !x.py && same(b, x)); if (!b || !e) return null;
     P = P || []; const s = String(t).replace(/(\d),(?=\d{3}(?!\d))/g, '$1'), own = new Map(S.map(z => [z, new Set()])), py = +args.pyeong || 0, last = x => String(x || '').trim().split(/\s+/).pop();
     const inn = (x, p) => (p.dong ? x.indexOf(p.dong) >= 0 : x.replace(/\s/g, '').indexOf(last(p.region)) >= 0), src = `${args.region || ''} ${args.dong || ''}`, cand = P.filter(p => inn(src, p)), c = cand.length === 1 ? cand[0] : P.length === 1 ? P[0] : null;
-    let how = null;
-    if (P.length > 1) {
-      const O = []; S.forEach(z => { for (let i = s.indexOf(z.said); i >= 0; i = s.indexOf(z.said, i + 1)) O.push({ z, i, j: i + z.said.length }); }); O.sort((x, y) => x.i - y.i);
-      const inSeg = (a1, b1) => P.filter(p => inn(s.slice(a1, b1), p)), lead = O.map((o, k) => inSeg(k ? O[k - 1].j : 0, o.i)), tail = O.map((o, k) => inSeg(o.j, k + 1 < O.length ? O[k + 1].i : s.length)), L = lead[0] && lead[0].length ? lead : tail;   // '청담동 40평대' · '40평대는 청담동'
-      let pv = []; O.forEach((o, k) => { const w = L[k].length ? L[k] : pv; pv = w; w.forEach(p => own.get(o.z).add(p)); });
-      if (c) { const ib = own.get(b).has(c), ie = own.get(e).has(c); how = ib && ie ? 'both' : ib ? 'py' : ie ? 'ex' : null; }
-    } else how = 'both';
+    /* 곳·기간마다 어느 기준을 말했는지: 그 면적 말 바로 앞(없으면 바로 뒤)에 적힌 것끼리 묶음 — '청담동 40평대' · '40평대는 청담동' · '40평대 최근 3개월과 전용 … 최근 1년' */
+    const O = []; S.forEach(z => { for (let i = s.indexOf(z.said); i >= 0; i = s.indexOf(z.said, i + 1)) O.push({ z, i, j: i + z.said.length }); }); O.sort((x, y) => x.i - y.i);
+    const link = f => { const lead = O.map((o, k) => f(k ? O[k - 1].j : 0, o.i)), tail = O.map((o, k) => f(o.j, k + 1 < O.length ? O[k + 1].i : s.length)), L = lead[0] && lead[0].length ? lead : tail, m = new Map(S.map(z => [z, new Set()]));
+      let pv = []; (L === lead ? O.map((o, k) => k) : O.map((o, k) => k).reverse()).forEach(k => { const w = L[k].length ? L[k] : pv; pv = w; w.forEach(p => m.get(O[k].z).add(p)); }); return m; };   // 적히지 않은 쪽은 앞(뒤) 것을 이어 씀
+    const side = (m, x) => { const ib = m.get(b).has(x), ie = m.get(e).has(x); return ib && ie ? 'both' : ib ? 'py' : ie ? 'ex' : null; };
+    const KN = { 한: 1, 두: 2, 세: 3, 석: 3, 네: 4, 넉: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열두: 12, 열: 10 }, KY = { 일: 1, 이: 2, 삼: 3, 오: 5, 십: 10 };
+    const PR = []; s.replace(/(\d{1,2})\s*년(\s*반)?(?!\s*(?:\d+\s*월|식|차|된|넘))|(\d{1,3})\s*개월|(\d{1,2})\s*달(?!러)|(열두|다섯|여섯|일곱|여덟|아홉|한|두|세|석|네|넉|열)\s*(?:달|개월)|(일|이|삼|오|십)\s*년(?!\s*\d)|반\s*년/g, (w, y, hf, mo, d, kn, ky, i) => { PR.push({ v: y ? +y * 12 + (hf ? 6 : 0) : +(mo || d) || (kn ? KN[kn] : ky ? KY[ky] * 12 : 6), i }); return w; });
+    const PV = [...new Set(PR.map(x => x.v))], mo = +args.months || 0;
+    let how = P.length > 1 ? (c ? side(link((x, y) => P.filter(p => inn(s.slice(x, y), p))), c) : null) : 'both';
+    if (how === 'both' && PV.length > 1) { const m = link((x, y) => [...new Set(PR.filter(p => p.i >= x && p.i < y).map(p => p.v))]), split = PV.some(v => side(m, v) !== 'both'); if (split) how = PV.indexOf(mo) >= 0 ? side(m, mo) : null; }   // 기간마다 기준이 다르면 이 호출의 기간으로 정함
     if (how === 'py') return { py: b.py };
     if (how === 'ex') return { py: 0 };
     if (how === 'both') { if (py === b.py) return { py };
-      const per = new Set((s.match(/\d+\s*(?:개월|년)(?!\s*\d+\s*월)/g) || []).map(x => x.replace(/\s/g, ''))), k = ['tw', args.deal || 'sale', c ? P.indexOf(c) : '', per.size > 1 ? args.months || '' : ''].join('|'), n = (seen.get(k) || 0) + 1; seen.set(k, n); return { py: n % 2 ? 0 : b.py }; }
+      const k = ['tw', args.deal || 'sale', c ? P.indexOf(c) : '', PV.length > 1 ? mo || '' : ''].join('|'), n = (seen.get(k) || 0) + 1; seen.set(k, n); return { py: n % 2 ? 0 : b.py }; }
     if (seen.get('ask')) return null; seen.set('ask', 1);
-    return { ask: `질문에 '${b.said}'(공급 평형)와 '${e.said}'(전용면적)이 함께 있는데 이 호출이 어느 쪽인지 알 수 없어 부르지 않았어요. 지역(region·dong)을 하나로 적고, ${b.said}면 pyeong ${b.py} 을 넣고 전용면적이면 pyeong 없이 다시 부르세요` };
+    return { ask: `질문에 '${b.said}'(공급 평형)와 '${e.said}'(전용면적)이 함께 있는데 이 호출이 어느 쪽인지 알 수 없어 부르지 않았어요. 지역(region·dong) 하나와 질문의 기간(months)을 적고, ${b.said}면 pyeong ${b.py} 을 넣고 전용면적이면 pyeong 없이 다시 부르세요` };
   }
   /** 이번 턴에 면적만 다르게 나눠 조회한 실거래 표를 모두 — 붙은 표(tables)와 종류·거래·지역·기간이 같고 면적만 다른 성공 조회를 부른 순서대로(각 표에 제 근거 주소). 둘 이상일 때만, 아니면 그대로 */
   function areaTables(results, tables, t) {
