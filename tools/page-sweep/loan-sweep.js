@@ -166,7 +166,7 @@ srv.listen(0, '127.0.0.1', async () => {
         if (await p.evaluate(() => document.getElementById('djBox').hidden)) rec.fails.push('④ 시·군·구를 골랐는데 단지 찾기 칸이 안 보임');
         else {
           await p.fill('#djq', x.apt); await p.waitForFunction(() => { const t = document.getElementById('djres').innerText.trim(); return t && !/불러오는 중/.test(t); }, null, { timeout: 20000 }).catch(() => {}); await sleep(150);
-          const items = await p.evaluate(() => [...document.querySelectorAll('#djres button[data-i]')].map(b => ({ i: b.dataset.i, t: b.innerText.replace(/\s+/g, ' ') })));
+          const items = await p.evaluate(() => [...document.querySelectorAll('#djres button[data-i]')].map(b => ({ i: b.dataset.i, t: b.innerText.replace(/\u2060/g, '').replace(/\s+/g, ' ') })));   // 12/29: '전용 102.9\u2060㎡'(줄바꿈 막는 글자) 때문에 면적 맞는 후보를 못 찾고 첫 후보(84㎡대)를 눌렀음
           rec.got = { 후보: items.map(o => o.t.slice(0, 60)).slice(0, 4), 안내: (await p.innerText('#djres')).slice(0, 80) };
           const hit = items.find(o => o.t.indexOf(x.apt) === 0 && o.t.includes('전용 ' + x.area + '㎡')) || items.find(o => o.t.indexOf(x.apt) === 0);
           if (!hit) rec.fails.push(`④ '${x.apt}'(${x.dong})가 후보에 없음 — ${items.length ? items.map(o => o.t.slice(0, 20)).join(' / ') : rec.got.안내}`);
