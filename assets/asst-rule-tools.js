@@ -133,9 +133,14 @@
         if (/^(?:두|세|모든|위|이)?(?:비용|금액|숫자|값)(?:은|는|이|가)?(?:모두|전부)?(?:확정|확정됨|확정된값|그대로)$/.test(c)) return true;
         const a = won0(z); return a.length === 1 && W0.indexOf(a[0]) >= 0 && /^(?:비상금|현금|예비자금|보증금|생활비)[\d억천백만,.]+원?(?:은|는|을|를)?(?:남김|남기고|남겨둠|그대로|따로둠)$/.test(c); };
       /* '취득세 제외'인데 식에 취득세가 들어 있으면 서로 어긋남 → 계산하지 않음 */
-      const clash = z => { const m = /(취득세|취득비|중개보수|중개비|이사비|수리비|세금|대출|이자|부대비용)/.exec(z), B = base.replace(/\s/g, ''); return !!m && /(없음|없고|없다|제외|불포함|미포함|미반영)\s*$/.test(z) && (B.indexOf(m[1]) >= 0 || (/^중개/.test(m[1]) && /중개/.test(B)) || (/^취득/.test(m[1]) && /취득/.test(B)) || (m[1] === '세금' && /세(?!대)/.test(B.replace(/전세|월세/g, ''))) || (m[1] === '부대비용' && /취득|중개|등기|법무|부대/.test(B))); };
+      const COSTW = /취득|중개|등기|법무|부대|초기|이사|수리|수선|관리|공사|인테리어|비용|세금|취득세|재산세|경비|보수/;
+      const clash = z => { if (/^\s*(?:비용|부대비용|세금)?\s*(?:비용)\s*(?:은|는|이|가)?\s*(?:모두)?\s*(?:없음|없고|없다|제외|불포함|미포함|미반영)\s*$/.test(z) && COSTW.test(base)) return true; const m = /(취득세|취득비|중개보수|중개비|이사비|수리비|세금|대출|이자|부대비용)/.exec(z), B = base.replace(/\s/g, ''); return !!m && /(없음|없고|없다|제외|불포함|미포함|미반영)\s*$/.test(z) && (B.indexOf(m[1]) >= 0 || (/^중개/.test(m[1]) && /중개/.test(B)) || (/^취득/.test(m[1]) && /취득/.test(B)) || (m[1] === '세금' && /세(?!대)/.test(B.replace(/전세|월세/g, ''))) || (m[1] === '부대비용' && /취득|중개|등기|법무|부대/.test(B))); };
       /* '비상금 5천만 원은 남김'은 식에서 그 금액을 빼고 있을 때만(이름이 적혀 있으면 이름도 같아야 함) */
-      const kept = z => { const m = /(비상금|현금|예비\s*자금|보증금|생활비)\s*(?=\d)/.exec(z); if (!m || !won0(z).length) return true; const v = won0(z)[0], re = new RegExp('[-−–]\\s*\\(?\\s*(?:' + m[1].replace(/\s/g, '\\s*') + ')?\\s*([\\d억천백만,.\\s]+원?)', 'g'); let k; while ((k = re.exec(base))) if (won0(k[1])[0] === v) return true; return false; };
+const kept = z => { const m = /(비상금|현금|예비\s*자금|보증금|생활비)\s*(?=\d)/.exec(z); if (!m || !won0(z).length) return true; const v = won0(z)[0], B = base.replace(/\s+/g, ' ');
+        /* 그 돈이 실제로 그만큼 남는 식인지: 곱하기·나누기가 없고, 그 이름(또는 이름 없는 그 금액)이 딱 한 번 나와 통째로 빠질 때만(#966 8차 — '비상금 300만 ÷ 2'·다시 더해 상쇄) */
+        if (/[×*÷\/✕]/.test(B)) return false; const nm = m[1].replace(/\s/g, ''), G1 = G && G.moneys ? G.moneys(B) : [], same = G1.filter(x => +x.v === v), named = nm === '현금' ? 0 : B.replace(/\s/g, '').split(nm).length - 1; if (same.length !== 1 || named > 1) return false;
+        const x = same[0], pre = B.slice(0, x.i), post = B.slice(x.i + x.s.length); if (named === 1 && !new RegExp(nm.split('').join('\\s*') + '\\s*$').test(pre)) return false;
+        return /[-−–]\s*(?:비상금|현금|예비\s*자금|보증금|생활비)?\s*$/.test(pre) && !/\([^()]*$/.test(pre.replace(/\([^()]*[-−–][^()]*$/, '')) && /^\s*원?\s*\)?\s*(?:계산\S*|[-−–+].*)?\s*$/.test(post); };
       const SG = am[1].split(/[,·;]/); if (!SG.every(okSeg) || SG.some(clash) || !SG.every(kept)) return null; q = base; } }
     /* 식만 있는 질문(12/12 2회차 S001 — 실제 AI 가 '50000만 원 + 350만 원 + … − 30061만 원'·'5억 + 350만 − 3억 61만'처럼 식만 넣으면 계산 말이 없어 null → '부족액을 확인하지 못했어요' 7턴 반복)도 계산 */
     const pureExpr = /[-+×*÷/−–]/.test(q) && q.replace(/[\d,.\s%()+\-×*÷/−–=?xX]|억|천|백|만|원|㎡|평당|㎡당|월/g, '').length <= 2;
