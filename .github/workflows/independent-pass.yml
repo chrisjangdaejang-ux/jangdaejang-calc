@@ -1,0 +1,35 @@
+name: 독립 검증 합격 확인
+# 대표 12/30 01:01 — ChatGPT 독립 검증 합격이 없는 코드는 main 에 합쳐지지 않게(저장소 보호 설정의 필수 검사 이름: independent-pass).
+# 항상 main 에 있는 판정 코드만 실행 — PR 이 고친 코드는 받지도 실행하지도 않음. 비밀값을 쓰지 않음.
+on:
+  issue_comment:
+    types: [created, edited, deleted]
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+  statuses: write
+concurrency:
+  group: independent-pass-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  judge:
+    if: github.event_name != 'issue_comment' || github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: tools/independent-pass.js
+          sparse-checkout-cone-mode: false
+      - name: 이 PR 의 마지막 코드에 합격이 있는지
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.issue.number || github.event.pull_request.number }}
+        run: node tools/independent-pass.js
