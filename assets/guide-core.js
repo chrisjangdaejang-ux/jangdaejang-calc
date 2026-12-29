@@ -143,12 +143,21 @@
   /** 금액 앞뒤 말로 어떤 금액인지: 연소득·보증금·월세·현금·공시가격·산 값·팔 값·집값.
       아무 말에도 걸리지 않은 금액(moneyRole0 이 '')은 짐작일 뿐 — 1,000만 원부터만 집값으로 어림하고, 그보다 작거나 3.3㎡당 값이면 역할을 정하지 않음('etc').
       (12/29 실제 AI 시험: '월 순수익 80만 원'·'월세랑 관리비 합쳐 80만원'·'월 20만 원 저축'이 '매매가 80만 원'으로 기억돼 답에 나감) */
-  function moneyRole(raw, m) {
-    const r = moneyRole0(raw, m); if (r) return r;
-    return m.v < 1000 || /(평|㎡|m2|제곱미터)당\S{0,8}$/i.test(raw.slice(Math.max(0, m.i - 16), m.i).replace(/\s/g, '')) ? 'etc' : 'price';
-  }
+  /* 금액 크기만으로 정하지 않고 앞뒤 말을 먼저 봄(12/29 ChatGPT #946 — '제주 토지 500만원에 사려는데'는 집값·땅값, '공사비 3,000만 원'·'권리금 2,000만 원'·'월 순수익 1,500만 원'은 아님) */
+  const COST_NEAR = /(순?수익|순이익|이익|남는돈|생활비|공사비|건축비|시공비|철거비|수리비|수선비|인테리어비?|리모델링비?|관리비|유지비|보유비|운영비|초기비|부대비|이사비|명도비|권리금|시설비|비용|이자|할부|보험료)(은|는|이|가|도|만|용|으로|로)?(대략|약|총|한|연|월|매달|매년)?$/;
+  const TAX_NEAR = /(재산세|종부세|종합부동산세|취득세|양도세|양도소득세|세금|중개비|중개보수|중개수수료|복비)(은|는|이|가|도|만)?(대략|약|총)?$/;   // '취득세 10억 아파트'처럼 물건 값이 뒤에 오는 말도 있어 1억 미만일 때만 세금·보수로 봄
+  const PER_NEAR = /(^|[^\d세])(월|매달|매월|한달에?|달마다|연간?|매년|1년에?)(에|은|는|로)?(약|총|한)?$/, FLOW_AFTER = /^(원)?(정도|쯤|가량|씩)?(이|가|은|는|을|를)?(남|벌|나오|나가|들어|저축|모으|받|내|쓰)/;
+  const BUY_AFTER = /^(원)?(이하|이내|미만|안팎|정도|쯤|선)?(에|에서|로|으로|까지)?(사려|사고싶|사는|살까|살만|살수|살려|매수|매입|구입|나온|나와있)/;
   /** 매매가라는 근거가 금액 바로 앞에 있나('매매 2억'·'시세 13억'·'매입가 상한 1억') */
   const PRICE_NEAR = /(매매|매입|매수|시세|호가|가격)(가|값|가격|금액|대금)?(은|는|이|가|도)?(상한)?(이|은|는)?(약|총)?$/;
+  function moneyRole(raw, m) {
+    const r = moneyRole0(raw, m), b = raw.slice(Math.max(0, m.i - 16), m.i).replace(/\s/g, ''), a = raw.slice(m.i + m.s.length, m.i + m.s.length + 14).replace(/\s/g, '');
+    if (r) return r;
+    if (/(평|㎡|m2|제곱미터)당\S{0,8}$/i.test(b)) return 'etc';
+    if (COST_NEAR.test(b) || (m.v < 10000 && TAX_NEAR.test(b)) || (PER_NEAR.test(b) && FLOW_AFTER.test(a))) return 'etc';
+    if (PRICE_NEAR.test(b) || BUY_AFTER.test(a)) return 'price';
+    return m.v < 1000 ? 'etc' : 'price';
+  }
   function moneyRole0(raw, m) {
     const before = raw.slice(Math.max(0, m.i - 14), m.i).replace(/\s/g, ''), after = raw.slice(m.i + m.s.length, m.i + m.s.length + 8).replace(/\s/g, '');
     if (/월세보증금\S{0,2}$/.test(before) || /(반전세|월세)\S{0,3}보증금\S{0,2}$/.test(before)) return 'wdep';
@@ -3363,7 +3372,7 @@
   function gsAsk(why) {
     return (GS_WHY[why] || '') + (why ? '부동산 공시가격 알리미에서 우리 집 공시가격을 확인해 적어 주셔도 돼요. 예: 공시가격 16억' : '종부세·재산세는 시세가 아니라 공시가격으로 계산해요. 단지 이름과 평형을 알려 주시면 국토교통부 공시가격을 찾아 바로 계산해요. 예: 은마 34평 · 공시가격을 아시면 ‘공시가격 16억’처럼 적어 주셔도 돼요');
   }
-  const API = { spokenFix, typoHint, gwangjuOf, placeOf, placeMap, PLACE_ALIAS, rateRiseQ: f => RATE_RISE_Q(String(f || '').replace(/\s/g, '')), houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, setCityChoice, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
+  const API = { moneyRole, spokenFix, typoHint, gwangjuOf, placeOf, placeMap, PLACE_ALIAS, rateRiseQ: f => RATE_RISE_Q(String(f || '').replace(/\s/g, '')), houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, setCityChoice, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_GUIDE_CORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

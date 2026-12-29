@@ -309,10 +309,10 @@
      종류·항목 이름은 낱말 목록이 아니라 이번 도구 결과의 칸(상권 rone·compare 의 type·metric, 조례 표의 용도지역·건폐율/용적률)에서만 가져옴 */
   const PCT = /(\d+(?:\.\d+)?)\s*%(?!\s*p)/g, WON33 = /((?:\d+\s*만\s*)?(?:\d{1,3}(?:,\d{3})+|\d+)?)\s*원/g;
   const manWon = x => { const m = /^(?:(\d+)\s*만\s*)?((?:\d{1,3}(?:,\d{3})+|\d+)?)$/.exec(String(x).trim()); return m && (m[1] || m[2]) ? (+(m[1] || 0)) * 1e4 + +String(m[2] || 0).replace(/,/g, '') : null; };
-  const valsOf = s => { const o = [], t = String(s == null ? '' : s); let m; PCT.lastIndex = 0; while ((m = PCT.exec(t.replace(/(\d),(?=\d{3})/g, '$1')))) o.push(+m[1] + '%'); WON33.lastIndex = 0; while ((m = WON33.exec(t))) { const v = manWon(m[1]); if (v) o.push(v + '원'); } return o; };
+  const valsOf = s => { const o = [], t = String(s == null ? '' : s), t1 = t.replace(/(\d),(?=\d{3})/g, '$1'); let m; PCT.lastIndex = 0; while ((m = PCT.exec(t1))) o.push((/(^|\s)[-−–]$/.test(t1.slice(0, m.index)) ? '-' : '') + +m[1] + '%'); WON33.lastIndex = 0; while ((m = WON33.exec(t))) { const v = manWon(m[1]); if (v) o.push(v + '원'); } return o; };
   function statFacts(results) {
-    const F = [], add = (type, metric, v) => { type = String(type || '').trim(); metric = String(metric || '').trim(); if (type && metric) valsOf(v).forEach(x => F.push({ type, metric, v: x })); };
-    (results || []).forEach(x => { const v = x && x.r && x.r.ok && x.r.value; if (!v) return;
+    const F = [], add = (type, metric, v) => { type = String(type || '').trim(); metric = String(metric || '').trim(); if (type && metric) valsOf(v).forEach(x => F.push({ type, metric, v: x, reg })); }; let reg = '';
+    (results || []).forEach(x => { const v = x && x.r && x.r.ok && x.r.value; if (!v) return; reg = String((x.args && x.args.region) || '').trim().split(/\s+/).pop() || '';
       if (x.tool === 'comm_market') { (v.rone || []).forEach(g => (g.items || []).forEach(i => add(i.type, i.metric, i.value))); (v.compare || []).forEach(c => { add(c.type, c.metric, c.local); add(c.type, c.metric, c.sido); }); }
       if (x.tool === 'rule_info' && (v.zord || x.r.zord)) (v.rows || []).forEach(w => { if (!Array.isArray(w)) return; const nat = /국가\s*상한\s*(\d[\d,]*%)\s*·\s*(\d[\d,]*%)/.exec(String(w[1])); ['건폐율', '용적률'].forEach((k, i) => { const m = new RegExp(k + '\\s*(\\d[\\d,]*%)').exec(String(w[1])); if (m) add(w[0], k, m[1]); if (nat) add(w[0], k, nat[i + 1]); }); }); });
     return F;
@@ -321,25 +321,35 @@
   function statMis(text, results, allow) {
     const F = statFacts(results), out = []; if (!F.length) return out;
     const uq = k => [...new Set(F.map(f => f[k]))].sort((a, b) => b.length - a.length), T = uq('type'), M = uq('metric'), A = allowSet(allow || []);
-    const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), has = (t, m, v) => F.some(f => f.type === t && (!m || f.metric === m) && f.v === v), known = (t, m) => F.some(f => f.type === t && f.metric === m);
+    const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), /* 두 지역을 함께 조회했고 문장이 그중 한 곳만 말하면 그 지역 자료하고만 대조 */
+      regs = uq('reg').filter(Boolean), inR = (f, s) => { if (regs.length < 2) return true; const pre = s.split('\u0002')[0], near = regs.map(r => [r, pre.lastIndexOf(r)]).filter(z => z[1] >= 0).sort((a, b) => b[1] - a[1])[0], h = near ? [near[0]] : regs.filter(r => s.indexOf(r) >= 0); return h.length !== 1 || f.reg === h[0]; },   // 값 바로 앞에 나온 지역 → 없으면 문장에 하나뿐인 지역
+      has = (t, m, v, s) => F.some(f => f.type === t && (!m || f.metric === m) && f.v === v && inR(f, s)), known = (t, m, s) => F.some(f => f.type === t && f.metric === m && inR(f, s));
+    const josa = w => ((w.charCodeAt(w.length - 1) - 0xAC00) % 28 ? '은' : '는');
     const label = v => /원$/.test(v) ? wonTxt(+v.slice(0, -1)) : v, wonTxt = n => { const e = Math.floor(n / 1e4), r = n % 1e4; return `${e ? e + '만 ' : ''}${r || !e ? r.toLocaleString('ko-KR') : ''}`.trim() + '원'; };
-    const judge = (t, m, v, s) => { if (!known(t, m) || has(t, m, v)) return;
-      const own = [...new Set(F.filter(f => f.type === t && f.metric === m).map(f => label(f.v)))].slice(0, 4).join('·'), other = F.find(f => f.metric === m && f.v === v);
-      if (other) out.push({ s, say: `${t} ${m}은 ${own}인데 ${label(v)}(${other.type} 값)로 썼어요` });
-      else if (!A.has(nrm(v.replace(/[%원]/g, ''))) && !(/원$/.test(v) && A.has(nrm(+v.slice(0, -1) % 1e4))) && !/(가정|예를\s*들|예시|만약|라면|이면|잡으면|시나리오)/.test(s)) out.push({ s, say: `${t} ${m} ${label(v)}은 도구 결과에 없는 값이에요(자료는 ${own})` }); };
+    const judge = (t, m, v, s, tbl, pre) => { const w = pre == null ? s : pre + '\u0002' + s; if (!known(t, m, w) || has(t, m, v, w)) return;
+      const own = [...new Set(F.filter(f => f.type === t && f.metric === m && inR(f, w)).map(f => label(f.v)))], ownT = own.slice(0, 4).join('·'), other = F.find(f => f.metric === m && f.v === v);
+      const right = !tbl && own.length === 1 ? `${t} ${m}${josa(m)} 자료에서 ${own[0]}예요.`.replace('원예요', '원이에요') : '';   // 틀린 문장을 뺀 자리에 넣을 맞는 값(값이 하나로 정해질 때만)
+      if (other) out.push({ s, right, say: `${t} ${m}은 ${ownT}인데 ${label(v)}(${other.type}${other.reg && regs.length > 1 ? ' ' + other.reg : ''} 값)로 썼어요` });
+      else if (v[0] === '-' && has(t, m, v.slice(1), w)) out.push({ s, right, say: `${t} ${m}은 ${ownT}인데 음수(${v})로 썼어요` });
+      else if (!A.has(nrm(v.replace(/[%원]/g, ''))) && !(/원$/.test(v) && A.has(nrm(+v.slice(0, -1) % 1e4))) && !/(가정|예를\s*들|예시|만약|라면|이면|잡으면|시나리오)/.test(s)) out.push({ s, right, say: `${t} ${m} ${label(v)}은 도구 결과에 없는 값이에요(자료는 ${ownT})` }); };
     let head = null;
     String(text || '').split('\n').forEach(line => {
       if (/^\s*\|/.test(line)) { const c = line.split('|').slice(1, -1).map(x => x.replace(/\*/g, '').trim()); if (c.every(x => /^:?-*:?$/.test(x))) return;
         const one = (x, L) => { const h = L.filter(w => x.indexOf(w) >= 0).filter((w, i, a) => !a.some(z => z !== w && z.indexOf(w) >= 0)); return h.length === 1 ? h[0] : ''; };
         if (!head) { head = c; return; }
-        c.forEach((x, i) => { if (!i) return; const t = one(c[0], T) || one(head[i] || '', T), m = one(head[i] || '', M) || one(c[0], M); if (!t || !m) return; const pv = valsOf(x); if (pv.length === 1 && /^[\s약월]*(3\.3㎡당\s*)?[\d만,.\s]+(%|원)(\s*(이하|이내))?$/.test(x)) judge(t, m, pv[0], line); });
+        c.forEach((x, i) => { if (!i) return; const t = one(c[0], T) || one(head[i] || '', T), m = one(head[i] || '', M) || one(c[0], M); if (!t || !m) return; const pv = valsOf(x); if (pv.length === 1 && /^[\s약월]*(3\.3㎡당\s*)?[\d만,.\s]+(%|원)(\s*(이하|이내))?$/.test(x)) judge(t, m, pv[0], line, 1); });
         return; }
       head = null;
       line.replace(/(^|[^\d])([.!?。])\s+/g, '$1$2\u0001').split('\u0001').forEach(s => { const p = s.replace(/\*/g, '');
         /* '종류 (항목)은 값'으로 바로 붙은 것만 판정 — 떨어져 있으면 무엇의 값인지 확실하지 않아 그대로 둠 */
-        const re = new RegExp(`(${T.map(esc).join('|')})(?:의|은|는|이|가)?\\s*(?:(${M.map(esc).join('|')})(?:은|는|이|가|도)?)?\\s*(?:월|약|평균|3\\.3㎡당|\\s)*((?:\\d[\\d,.]*\\s*%(?!\\s*p))|(?:\\d+\\s*만\\s*)?(?:\\d{1,3}(?:,\\d{3})+|\\d+)?\\s*원)`, 'g'); let k;
-        while ((k = re.exec(p))) { const v = valsOf(k[3])[0]; if (!v) continue; let m = k[2]; if (!m) { const b = M.map(w => [w, p.lastIndexOf(w, k.index)]).filter(z => z[1] >= 0).sort((a, z) => z[1] - a[1])[0]; if (!b) continue; m = b[0]; }
-          judge(k[1], m, v, s); } });
+        /* '소규모 상가'처럼 띄어 써도 같은 종류 · 값 앞의 '현재·2026년 3분기 기준' 같은 때 말은 건너뜀 · 음수 부호는 값에 넣음 */
+        const sp = w => [...w].map(esc).join('\\s*'), pick = (L, w) => L.find(z => z.replace(/\s/g, '') === w.replace(/\s/g, '')) || w;
+        const WHEN = '(?:현재|지금|최근|이번|올해|기준일?|조사|자료상?|에서|한국부동산원|\\d{4}\\s*년(?:\\s*\\d+\\s*(?:분기|월))?|\\d\\s*분기|에는?|으로|로|은|는|월|약|평균|3\\.3㎡당|[-−–:](?=\\s)|[-−–](?=\\d)|[\\s,:])*?', VAL = '((?:(?<=\\s)[-−–])?(?:\\d[\\d,.]*\\s*%(?!\\s*p))|(?:\\d+\\s*만\\s*)?(?:\\d{1,3}(?:,\\d{3})+|\\d+)?\\s*원)';
+        const re = new RegExp(`(${T.map(sp).join('|')})(?:의|은|는|이|가)?${WHEN}(?:(${M.map(sp).join('|')})(?:은|는|이|가|도)?)?${WHEN}${VAL}`, 'g'), NOT = /^\s*(?:이|가|은|는)?\s*(?:아니|아닌|아닙|잘못|틀)/; let k;
+        while ((k = re.exec(p))) { let v = valsOf(k[3])[0]; if (!v) continue; let m = k[2] ? pick(M, k[2]) : ''; if (!m) { const b = M.map(w => [w, p.lastIndexOf(w, k.index)]).filter(z => z[1] >= 0).sort((a, z) => z[1] - a[1])[0]; if (!b) continue; m = b[0]; }
+          /* '12.1%가 아니라 10.6%' — 아니라고 한 값은 주장이 아님. 바로 뒤의 값이 주장 */
+          const rest = p.slice(k.index + k[0].length); if (NOT.test(rest)) { const n2 = new RegExp('^\\s*(?:이|가|은|는)?\\s*(?:아니라|아니고|아닌)[\\s,]*(?:실제로?는?)?' + WHEN + VAL).exec(rest); v = n2 && valsOf(n2[1])[0]; if (!v) continue; }
+          judge(pick(T, k[1]), m, v, s, 0, p.slice(0, k.index)); } });
     });
     return out;
   }
@@ -806,7 +816,7 @@
           if (V2) { const past = [String((req && req.ctx) || '')].concat(((req && req.turns) || []).map(x => String((x && x.t) || ''))), SM = statMis(r.text, results, srcs.concat(userTexts, past));
             if (SM.length) lat.statBad = SM.slice(0, 3).map(x => x.say);
             if (SM.length && !fixed && round <= ROUNDS) { fixed = 1; if (sv) sv.reset(); fix = { prev: String(r.text || '').slice(0, 3000) + `\n[자료 대조: ${SM.slice(0, 4).map(x => x.say).join(' · ')} — 종류와 항목을 도구 결과 그대로 맞춰 쓰세요]`, bad: [] }; continue; }
-            if (SM.length) r.text = String(r.text || '').split('\n').map(l => { if (SM.some(x => x.s === l)) return null; return l.replace(/(^|[^\d])([.!?。])\s+/g, '$1$2\u0001').split('\u0001').filter(z => !SM.some(x => x.s === z)).join(' '); }).filter(l => l !== null).join('\n'); }
+            if (SM.length) r.text = String(r.text || '').split('\n').map(l => { if (SM.some(x => x.s === l)) return null; const put = SM.done || (SM.done = new Set()); return l.replace(/(^|[^\d])([.!?。])\s+/g, '$1$2\u0001').split('\u0001').map(z => { const B = SM.filter(x => x.s === z); if (!B.length) return z; return B.map(x => x.right).filter(r1 => r1 && !put.has(r1) && put.add(r1)).join(' '); }).filter(Boolean).join(' '); }).filter(l => l !== null).join('\n'); }
           const G = numGuard(r.text, srcs.concat(userTexts), userTexts);
           const raw = String(r.text || ''), lead0 = raw.replace(/^[\s*#>-]+/, '').slice(0, 24);
           /* 첫 문장(답의 핵심)이 빠지면 남은 글이 '다만 …'으로 시작해 질문에 답하지 못함 → 한 번 다시 쓰게(실제 AI 대량 시험 12/10 — M0157·M1081·M1681·M2029·M2917) */
