@@ -451,24 +451,38 @@
     return { ok: true, value: { head, nums, ex: '증여세는 받는 분이 증여일이 속한 달 말일부터 3개월 안에 세무서에, 증여 취득세는 증여일이 속한 달 말일부터 3개월 안에 시·군·구청에 신고·납부해요. 증여 취득세의 과세표준은 시가인정액(2023년부터)이에요.', lines: ['계산 가정: ' + assume.join(' · '), '실제 신고 전에는 세무사와 확인해 주세요.'], assume, calc: 'gift_acq' },
       basis: [head].concat(nums.map(n => `${n.k}: ${n.v} (${n.s})`)).slice(0, 8), assume, asOf: `세법 기준일 ${TX.AS_OF || '2026-11-21'} · 증여 취득세율 2026년 12월 16일 행정안전부 2026년 지방세법 개정 안내로 확인`, src: GIFT_ACQ_SRC };
   }
-  /** 총투입 금액 안에서 살 수 있는 매입가 상한(대출 없음): (총투입 − 정해진 비용) ÷ (1 + 비용 비율). 비율을 말하지 않으면 지어내지 않고 null */
+  /** 총투입 금액 안에서 살 수 있는 매입가 상한(대출 없음): (총투입 − 정해진 비용) ÷ (1 + 비용 비율의 합).
+      문장의 금액·비율·비용 이름을 하나도 남김없이 읽었을 때만 계산 — 빠뜨리면 상한이 실제보다 커져 예산을 넘김(ChatGPT #966: 취득비 4%·중개비 1%에서 4%만 넣던 것) */
   function totalBudgetCard(q, G) {
     if (!/(매입|매수|살\s*수\s*있는|최대)\s*(?:가|가격)?\s*(?:상한|한도|최대|얼마)|최대\s*매입가|역산/.test(q)) return null;
-    if (!/총\s*(?:투입|예산)/.test(q) || (/대출/.test(q) && !/무\s*대출|대출\s*(?:은|을|이)?\s*(?:없|안\s*받|0)/.test(q))) return null;
-    if (/총\s*(?:투입|예산)\s*(?:액|금|금액)?\s*의\s*[\d.]+\s*%/.test(q)) return null;   // '총투입의 5%'는 매입가의 5%와 식이 다름
-    if (/보증금|승계|전세/.test(q)) return null;   // 보증금을 안고 사는 계산은 다른 식 — 여기서 어림하지 않음
-    const ms = G && G.moneys ? G.moneys(q) : [], near = x => q.slice(Math.max(0, (x.i || 0) - 16), x.i || 0), after = x => q.slice((x.i || 0) + x.s.length, (x.i || 0) + x.s.length + 10);
-    const tot = ms.find(x => /총\s*(?:투입|예산)\s*(?:액|금|금액)?\s*(?:은|는|이|가|을|를)?\s*(?:약\s*)?$/.test(near(x)) || /^\s*원?\s*(?:을|를|의)?\s*총\s*(?:투입|예산)/.test(after(x))); if (!tot) return null;
-    const rm = /(?:취득|중개|부대|매입)[가-힣·\s]{0,14}(?:비용|비|률|세)[^%,.]{0,16}?((?:\d+(?:\.\d+)?\s*%\s*[,·와과및]?\s*)+)/.exec(q); if (!rm) return null;
-    const rates = [...new Set((rm[1].match(/\d+(?:\.\d+)?(?=\s*%)/g) || []).map(Number))].filter(r => r >= 0 && r <= 20).slice(0, 4); if (!rates.length) return null;
-    const FX = /(초기|기타|예비|수선|수리|인테리어|운영|등기|법무|재산세|비상금|고정)[가-힣·\s]{0,10}\s*(?:약\s*)?$/, other = ms.filter(x => x !== tot), fix = other.filter(x => FX.test(near(x)));
-    if (fix.length !== other.length) return null;   // 무슨 돈인지 모르는 금액이 있으면 빼먹고 계산하지 않음
-    const F = fix.reduce((a, x) => a + x.v, 0), left = tot.v - F; if (!(left > 0)) return null;
-    const rows = rates.map(r => ({ r, p: left / (1 + r / 100) }));
-    const f = `(${wonX(tot.v)}${fix.map(x => ' − ' + wonX(x.v)).join('')}) ÷ (1 + 비용 비율)`;
-    return res(`총투입 ${wonX(tot.v)}·대출 없음이면 매입가 상한은 ${rows.map(x => `${rows.length > 1 ? `비용 ${fmtN(x.r, 2)}%일 때 ` : ''}약 ${wonX(x.p)}`).join(', ')}`,
-      rows.map(x => ({ k: `매입가 상한(비용 ${fmtN(x.r, 2)}%)`, v: `약 ${wonX(x.p)}`, s: `비율 비용 약 ${wonX(x.p * x.r / 100)}${F ? ` + 정해진 비용 ${wonX(F)}` : ''} 포함해 합계 ${wonX(tot.v)}` })),
-      [`식: ${f}`], `식: ${f}. 비용 비율과 정해진 비용은 말씀하신 값이에요. 실제 취득세·중개보수는 물건마다 달라요.`);
+    let t = ' ' + q.replace(/무\s*대출|대출\s*(?:은|을|이|도)?\s*(?:없이|없음|없고|없는|없다|안\s*받[가-힣]*|0\s*원)/g, ' ') + ' ';
+    if (!/총\s*(?:투입|예산)/.test(t) || /대출|보증금|승계|전세|월세|공실/.test(t)) return null;   // 보증금을 안고 사는 계산 등은 다른 식
+    if (/미정|모르|모름|미확인|아직|별도|제외|빼고|말고|이상|이하|넘|미만|안팎|정도|[~∼〜]|부터|까지|\d\s*[-−–]\s*\d|[-−–]\s*\d[\d.]*\s*%/.test(t)) return null;   // 안 정해진 비용·범위·음수는 어림하지 않음
+    if (/(?:총\s*(?:투입|예산)|예산|투입|현금|자금)\s*(?:액|금|금액)?\s*(?:의|중|에서|대비|기준)/.test(t)) return null;   // 매입가가 아닌 다른 값의 비율은 식이 다름
+    const ms = (G && G.moneys ? G.moneys(t) : []).slice().sort((a, b) => b.i - a.i), M = []; ms.forEach(m => { if (t.slice(m.i, m.i + m.s.length) !== m.s) { M.bad = 1; return; } t = t.slice(0, m.i) + `#${M.length}#` + t.slice(m.i + m.s.length); M.push(m.v); }); if (M.bad) return null;
+    t = t.replace(/(#\d+#)\s*원/g, '$1');
+    let tot = null; const take = (re, f) => { t = t.replace(re, (...a) => f(...a) === false ? a[0] : ' ; '); };
+    take(/총\s*(?:투입|예산)\s*(?:액|금액|금)?\s*(?:은|는|이|가|을|를)?\s*#(\d+)#|#(\d+)#\s*(?:을|를)?\s*총\s*(?:투입|예산)(?:액|금액|금)?/g, (z, a, b) => { if (tot != null) { tot = NaN; return; } tot = M[+(a || b)]; });
+    if (!(tot > 0)) return null;
+    const LAB = '(?<![가-힣])((?:취득|중개|부대|매입|매수|등기|법무|초기|기타|예비|수선|수리|인테리어|운영|세금|비용|보수|수수료|취득세|비|금|세|률|율|충당|별|[·\\s])+?)\\s*(?:은|는|이|가|을|를)?\\s*(?:(?:매입|매매|매수)\\s*(?:가|가격|대금)\\s*의)?\\s*';
+    const parts = [], fix = [], P1 = '\\d+(?:\\.\\d+)?\\s*%';
+    /* 한 이름 뒤의 비율: '4% + 1%'는 더함 · '0%, 5.56%, 7%'·'4% 또는 5%'는 따로 계산할 경우 · '4%와 5%'는 뜻이 갈려 계산하지 않음 */
+    take(new RegExp(LAB + `(${P1}(?:\\s*(?:\\+|,|\\/|또는|이나|와|과|및|·)\\s*${P1})*)`, 'g'), (z, l, r) => {
+      const v = r.match(/\d+(?:\.\d+)?(?=\s*%)/g).map(Number), sep = r.replace(/\d+(?:\.\d+)?\s*%/g, '').replace(/\s/g, '');
+      if (!/(비|세|수|율|률|용|료)\s*$/.test(l.trim())) return false;
+      if (v.length === 1 || /^\++$/.test(sep)) parts.push([v.reduce((a, b) => a + b, 0)]); else if (/^(?:,|\/|또는|이나)+$/.test(sep)) parts.push(v); else return false; });
+    take(new RegExp(LAB + '#(\\d+)#', 'g'), (z, l, k) => { if (!/(비|세|수|금|용|료)\s*$/.test(l.trim())) return false; fix.push(M[+k]); });
+    if (!parts.length || parts.filter(p => p.length > 1).length > 1) return null;
+    /* 남은 글에 숫자·금액·비용 이름이 있으면 못 읽은 비용이 있는 것 */
+    if (/[\d%#+]|비용|취득|중개|부대|등기|법무|초기|기타|예비|수선|수리|인테리어|세금|보수|수수료|권리금|관리비/.test(t)) return null;
+    const list = parts.find(p => p.length > 1) || [0], base = parts.filter(p => p.length === 1).reduce((a, p) => a + p[0], 0), rates = [...new Set(list.map(x => Math.round((x + base) * 1e4) / 1e4))].slice(0, 6);
+    if (rates.some(r => r > 20)) return null;
+    const F = fix.reduce((a, x) => a + x, 0), left = tot - F; if (!(left > 0)) return null;
+    const rows = rates.map(r => ({ r, p: left / (1 + r / 100) })), add = parts.filter(p => p.length === 1);
+    const f = `(${wonX(tot)}${fix.map(x => ' − ' + wonX(x)).join('')}) ÷ (1 + 비용 비율${add.length > 1 ? ` ${add.map(p => fmtN(p[0], 2) + '%').join(' + ')}` : ''})`;
+    return res(`총투입 ${wonX(tot)}·대출 없음이면 매입가 상한은 ${rows.map(x => `${rows.length > 1 ? `비용 ${fmtN(x.r, 2)}%일 때 ` : ''}약 ${wonX(x.p)}`).join(', ')}`,
+      rows.map(x => ({ k: `매입가 상한(비용 ${fmtN(x.r, 2)}%)`, v: `약 ${wonX(x.p)}`, s: `매입가에 비례하는 비용 약 ${wonX(x.p * x.r / 100)}${F ? ` + 정해진 비용 ${wonX(F)}` : ''} 포함해 합계 ${wonX(tot)}` })),
+      [`식: ${f}`], `식: ${f}. 비용 비율과 정해진 비용은 말씀하신 값이고, ${F ? '' : '금액으로 정해진 다른 비용은 말씀하지 않아 넣지 않았어요. '}실제 취득세·중개보수는 물건마다 달라요.`);
   }
   function mathCard(q, G) {
     G = G || root.JDJ_GUIDE_CORE || req('./guide-core.js');
