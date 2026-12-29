@@ -220,9 +220,10 @@ export async function checkDaily(dy, day) {
   if (await sha256hexBytes(dy.text) !== dy.sha256) return 'sha_mismatch';
   return '';
 }
-export function dailyPayloadOf(dy) {
+export function dailyPayloadOf(dy, now) {
   const p = payloadOf({ id: dy.id, sha256: dy.sha256, date: dy.day, text: String(dy.text).replace(/\{name\}(,\s*|\s+)?/g, '') });   // 호칭 자리 {name} 은 알림에서 지움(닉네임은 기기 안에만)
-  p.t = 'dy'; return p;
+  p.t = 'dy'; if (now) p.st = Math.floor(now / 60000);   // 12/29 보낸 시각(분) — 휴대폰이 스스로 '몇 분 늦었는지' 알고 설정 방법을 안내
+  return p;
 }
 /* #341(12/28) 기기별 선점 발송 — 서버(proto 2)가 잠금 안에서 '보내는 중' 줄을 저장한 기기만 보냄(두 실행이 겹쳐도 한 기기 한 번).
    5대 잡기 → 5대 동시에 보내기 → 결과 기록과 함께 다음 5대 잡기. 잡을 때마다 서버가 명단을 새로 읽어 아침 끔·탈퇴·대표 전환·키 변경이 다음 5대부터 바로 반영됨.
@@ -239,11 +240,12 @@ export function dailyClass(r) {
   return c === 429 ? 'rej' : c === 'host' || Number.isInteger(c) && c >= 400 && c < 500 && c !== 408 ? 'bad' : 'unk';
 }
 /** 한 기기. open() 이 거짓이면(09:00 마감·시간 한도) 시작하지 않고 'held' — 부르기 직전과, 암호화가 끝나 네트워크로 나가기 직전에 다시 봄 */
+/* 12/29 공용 원고도 4시간 보관·바꿔치기 없음(OM_TTL·OM_TOPIC) — 예전엔 12/24 에 대표 원고만 고쳐, 고객 휴대폰이 1시간 넘게 끊겨 있으면 그날 알림이 버려졌음 */
 async function dailyOne(t, text, env, now, deps, open) {
   if (!open()) return 'held';
   let out = false, held = false;
   const net = (u, o) => { if (!open()) { held = true; throw Error('held'); } out = true; return (deps.fetch || fetch)(u, o); };
-  try { const r = await (deps.sendOne || sendOne)(t, text, env, now, net); return held ? 'held' : dailyClass(r); }
+  try { const r = await (deps.sendOne || sendOne)(t, text, env, now, net, OM_TOPIC, OM_TTL); return held ? 'held' : dailyClass(r); }
   catch (e) {
     if (held || /too many subrequests/i.test(String(e && e.message))) return 'held';   // 요청이 나가지 않음
     return deps.sendOne || out ? 'unk' : 'rej';   // 암호화·서명 단계에서 멈춤 = 확실히 안 나감
@@ -256,7 +258,7 @@ export async function dailyMorning(env, now, deps) {
   if (dy === undefined) { try { const r = await (deps.fetch || fetch)(RAW_DAILY + '?t=' + now, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(15000) }); dy = r.ok ? await r.json() : null; } catch (e) { dy = null; } }
   const bad = await checkDaily(dy, day);
   if (bad) return { act: 'skip', why: 'msg_' + bad };
-  const msg = { proto: 2, mid: dy.id, msha: dy.sha256, day }, run = deps.run || dailyRid(), text = JSON.stringify(dailyPayloadOf(dy));
+  const msg = { proto: 2, mid: dy.id, msha: dy.sha256, day }, run = deps.run || dailyRid(), text = JSON.stringify(dailyPayloadOf(dy, now));
   const max = deps.maxReq || Number(env && env.DAILY_MAX_REQ) || DAILY_REQ, sum = { n: 0, okN: 0, rej: 0, bad: 0, unk: 0, gone: 0, held: 0 };
   const open = () => { const el = clock() - t0; return el <= DAILY_MS && phaseOf(now + el) === 'send'; };   // 08:00~08:59 · 한 실행 240초
   let used = 1, more = false, recorded = true, why = '', tg = null, request = run + '-' + dailyRid();
