@@ -16,9 +16,23 @@ const ask = async (t, turns, areas) => { calls = 0; const r = await h.handle(t, 
 (async () => {
   const Q = '여기 근처에 아파트 40평대 시세 알려 줘', NW = [U('노원구 아파트 시세 어때?'), B('노원구 답')];
   await T1('예전 대화의 노원구로 짐작하지 않음', async () => { const r = await ask(Q, NW, ['강남구']); assert(r.here && r.calls === 0); assert(/위치를 받지 않아서/.test(r.m.t) && !/노원구/.test(r.m.t)); assert.deepStrictEqual(r.m.quick.map(x => x[1]), ['방금 이야기한 서울 노원구', '관심 지역 강남구']); assert.strictEqual(r.m.quick[1][0], '^ai:강남구 근처에 아파트 40평대 시세 알려 줘'); });
-  for (const q of [Q, '내 주변 빌라 전세 있어?', '지금 있는 곳 근처 오피스텔 월세', '현재 위치에서 가까운 아파트', '이곳 주변 시세 알려줘', '여기서 가까운 재건축 단지']) await T1('되물음: ' + q, async () => assert((await ask(q)).here));
+  for (const q of [Q, '내 주변 빌라 전세 있어?', '지금 있는 곳 근처 오피스텔 월세', '현재 위치에서 가까운 아파트', '이곳 주변 시세 알려줘', '여기서 가까운 재건축 단지', '내가 있는 곳 근처 아파트 40평대 시세', '이 주변 아파트 시세', '여기 근처에 노원구랑 비슷한 아파트 시세 알려줘']) await T1('되물음: ' + q, async () => assert((await ask(q)).here));
   for (const q of ['여기 청담동인데 근처 아파트 40평대 시세', '강남구 청담동 근처 아파트 40평대 시세', '강남역 근처 아파트 시세', '은마아파트 주변 시세', '여기 압구정역 근처 아파트 시세', '이 동네 전세는?', '여기 전세는 얼마야?', '노원구 40평대 시세']) await T1('그대로 답: ' + q, async () => assert(!(await ask(q)).here));
   await T1("'나 지금 청담동에 있어' 뒤에는 묻지 않음", async () => assert(!(await ask('여기 근처 빌라 시세', [U('나 지금 청담동에 있어'), B('네')])).here));
+  await T1('가진 집 이야기는 지금 있는 곳이 아님', async () => assert((await ask(Q, [U('나는 노원구에 아파트가 있어'), B('네')])).here));
+  await T1("이어 묻는 '이 주변'은 그대로", async () => assert(!(await ask('이 주변 전세는?', [U('은마 시세'), B('답')])).here));
+  /* 실제 V2 실행: AI 가 흐름 도구를 불러도 면적대 거래로 — const 재할당 예외가 나던 것(ChatGPT #976) */
+  const LLM = A('llm-gateway.js');
+  const run = async (q, region) => { const seen = [], outs = []; let k = 0;
+    const T2 = { NAMES: Object.keys(T.TOOLS), TOOLS: T.TOOLS, run: async c => { seen.push({ tool: c.tool, args: c.args }); return { ok: true, tool: c.tool, value: { head: 'h' } }; } };
+    const g2 = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => { if (b.action === 'llmStatus') return { ok: true, live: true };
+      (b.items || []).filter(it => it && it.type === 'function_call_output').forEach(it => outs.push(String(it.output || '')));
+      return k++ ? { ok: true, live: true, tier: 'luna', model: 'x', won: 0, step: 'final', text: '답' } : { ok: true, live: true, tier: 'luna', model: 'x', won: 0, step: 'tool', items: [{ role: 'user', content: 'u' }], calls: [{ call_id: 'c1', name: 'price_trend', arguments: JSON.stringify({ region: region || '강남구 청담동' }) }] }; } });
+    const r = await V2.create({ gw: g2, E: { G, sggList: S, sidoList: SD, today: '2026-12-29' }, TL: T2 }).handle(q, null, { turns: [], users: [] }); return { calls: seen, outs, ok: !!(r && r.msgs && r.trace && !r.trace.v2fail) }; };
+  await T1('40평대 매매 시세 → 면적대 거래(매매)', async () => { const r = await run('강남구 청담동 아파트 40평대 매매 시세'); assert(r.ok && r.calls.length, JSON.stringify(r)); const c = r.calls.find(x => x.tool === 'area_trades'); assert(c && c.args.deal === 'sale' && c.args.area_min === 90 && c.args.area_under === 125 && c.args.pyeong === 40 && c.args.dong === '청담동', JSON.stringify(r.calls)); });
+  await T1('40평대 전세 시세 → 면적대 거래(전월세)', async () => { const r = await run('강남구 청담동 아파트 40평대 전세 시세'); assert(r.ok); assert.strictEqual(r.calls.find(x => x.tool === 'area_trades').args.deal, 'rent'); });
+  for (const q of ['강남구 아파트 40평대 가격 오르고 있어?', '강남구 아파트 시세']) await T1('흐름·면적 없는 질문은 그대로: ' + q, async () => { const r = await run(q, '강남구'); assert.strictEqual(r.calls[0].tool, 'price_trend', JSON.stringify(r)); });
+  await T1('시·도 전체는 바꾸지 않음', async () => assert.strictEqual((await run('서울 아파트 40평대 시세', '서울')).calls[0].tool, 'price_trend'));
   await T1('소식 카드를 두고 한 말', async () => assert(!(await ask('여기 근처 다른 단지도 알려줘', [B('은마 소식', 'card')])).here));
   /* 단지별 표 */
   const R = (name, dong, area, sup, amt, date, x) => Object.assign({ name, dong, jibun: '1', area, sup, amt, date, floor: 5, direct: 0 }, x || {});
@@ -28,5 +42,7 @@ const ask = async (t, turns, areas) => { calls = 0; const r = await h.handle(t, 
   await T1('35평형(다)은 40평대 표에서 빠지고, 1년 지난 거래(라)도 빠짐', async () => assert(!/다\(|라\(/.test(b.say.join())));
   await T1('평대를 안 말했으면 뺌 없이', async () => assert(T.bandDanji({ gu: '', rows, all: rows }, '', true).rows.length === 3));
   await T1('한 곳뿐이면 표를 만들지 않음', async () => assert.strictEqual(T.bandDanji({ rows: rows.slice(0, 2), all: rows }, '', true), null));
+  await T1('자료가 비어도 예외 없음', async () => { for (const x of [null, {}, { rows: [], all: [] }, { rows: rows.slice(0, 1) }]) assert.strictEqual(T.bandDanji(x, '', true, 40), null); });
+  await T1('화면에 적는 평형과 같은 기준(공급 131㎡=40평형 포함, 164㎡=50평형 제외)', async () => { const z = [131, 138, 150, 164].map((sup, i) => R('단지' + sup, '청담동', 114, sup, 1000 * (i + 1), '20261215')); assert.deepStrictEqual(T.bandDanji({ rows: z, all: z }, '', true, 40).rows.map(r => r[0]).sort(), ['단지131\n40평형', '단지138\n42평형', '단지150\n45평형']); });
   console.log(`여기 근처·평형대 시세: 통과 ${ok}`);
 })();

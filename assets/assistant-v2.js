@@ -285,15 +285,18 @@
     /** '여기 근처·내 주변·지금 있는 곳'(대표 12/29 21:56 — 청담동에서 '여기 근처 아파트 40평대 시세'를 묻자 예전 대화의 노원구로 답함):
         집예보는 휴대폰 위치를 받지 않으므로 어디인지 알 수 없음 → 예전 대화의 지역으로 짐작하지 않고 되물음(AI 를 부르지 않음, 비용 0원). 방금 말한 지역·관심 지역은 단추로.
         질문에 장소가 있거나('여기 청담동인데') 사용자가 가장 최근에 '지금 ○○에 있어'라고 말했거나 방금 받은 소식 카드를 두고 한 말이면 그대로 AI 로 */
-    const HERE = /(?:여기|요기|이\s*곳)\s*(?:에서|서)?\s*(?:제일\s*|가장\s*)?(?:근처|주변|인근|부근|가까운|가까이|일대)|(?:내|제|나|우리)\s*(?:근처|주변|인근|위치)|(?:지금|현재)\s*(?:내\s*|제\s*)?(?:위치|있는\s*(?:곳|데|동네)|계신\s*(?:곳|데))/;
-    const HERE_AT = /(?:지금|현재|여기|나|난|저|저는|나는)[^.?!\n]{0,12}(?:이야|야|이에요|예요|입니다|인데|있어|있는데|있습니다|왔어|왔는데|살아|사는데)/;
+    const HERE = /(?:내가|제가|나|저)\s*(?:지금\s*)?있는\s*(?:곳|데|동네)|(?:여기|요기|이\s*곳)\s*(?:에서|서)?\s*(?:제일\s*|가장\s*)?(?:근처|주변|인근|부근|가까운|가까이|일대)|(?:내|제|나|우리)\s*(?:근처|주변|인근|위치)|(?:지금|현재)\s*(?:내\s*|제\s*)?(?:위치|있는\s*(?:곳|데|동네)|계신\s*(?:곳|데))/;
+    const HERE0 = /(?:^|\s)이\s*(?:근처|주변|인근|부근)/;   // '이 주변'은 앞 이야기를 잇는 말일 수 있어 대화의 첫 질문일 때만 되물음
+    /* 지금 그곳에 있다는 말만('나는 노원구에 아파트가 있어'는 가진 집 이야기 — ChatGPT #976) */
+    const HERE_AT = { test: u => /(?:지금|현재|여기)[^.?!\n]{0,14}(?:이야|야|이에요|예요|입니다|인데|있어|있는데|있습니다|왔어|왔는데)/.test(u) && !/(?:아파트|집|주택|빌라|오피스텔|상가|건물|땅|토지|매물|회사|부모님?|친구|아이)(?:이|가|은|는|도|을|를)?\s*(?:[가-힣\d]{1,3}\s*(?:채|개|곳)\s*)?(?:있|나와|인데|이야)/.test(u) };
+    const CMP = /[가-힣0-9]+(?:\s+[가-힣0-9]+)?\s*(?:이?랑|와|과|하고|보다|처럼|만큼|말고|대비)\s*(?=비슷|같|비교|싼|비싼|저렴|견주|다른|더|$)/g;   // '노원구랑 비슷한'의 노원구는 견줄 곳이지 있는 곳이 아님
     function hereAsk(t, info, text, hst) {
-      const m0 = HERE.exec(t); if (!m0) return null;
+      const m0 = HERE.exec(t) || (((info && info.turns) || []).some(x => x && x.t && x.r === 'u' && x.t !== t && x.t !== text) ? null : HERE0.exec(t)); if (!m0) return null;
       const G0 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null); if (!G0 || !G0.extract) return null;
       const cx = { sgg: E.sggList || [], sido: E.sidoList || [] };
       const placeOf = x => { const s = String(x || ''), rf = regionFix(s.replace(/(동|읍|면)(?=(?:인데|이야|이에요|예요|에|은|는|이|쪽|근처|주변|살))/g, '$1 ')); if (rf) return `${rf.region} ${rf.dong}`; let e = null; try { e = G0.extract(s, cx); } catch (er) { e = null; }
         return e && e.region ? `${e.region.sido || ''} ${e.region.name || ''}`.trim() : e && e.cityChoice && e.cityChoice.name ? String(e.cityChoice.name) : e && e.sido ? String(e.sido) : ''; };
-      if (placeOf(t) || /[가-힣A-Za-z0-9]{2,}(?:역|동|읍|면|리|구|아파트\s*(?:근처|주변))(?=\s|$|[,.]|인데|이야|에|근처|주변)/.test(t.replace(m0[0], ' '))) return null;
+      const t1 = t.replace(CMP, ' '); if (placeOf(t1) || /[가-힣A-Za-z0-9]{2,}(?:역|동|읍|면|리|구|아파트\s*(?:근처|주변))(?=\s|$|[,.]|인데|이야|에|근처|주변)/.test(t1.replace(m0[0], ' '))) return null;
       const T0 = (info && info.turns || []).filter(x => x && x.t), lb = T0.filter(x => x.r !== 'u').pop(); if (lb && lb.k === 'card') return null;
       const us = (Array.isArray(info && info.users) && info.users.length ? info.users : T0.filter(x => x.r === 'u').map(x => x.t)).map(String).filter(x => x && x !== t && x !== text).slice(-40).reverse();
       let said = ''; for (const u of us) { const p = placeOf(u); if (!p) continue; if (HERE_AT.test(u)) return null; said = p; break; }
@@ -574,7 +577,7 @@
             if (pr && pr.ok && pr.value) { used0[name] = Math.max(0, (used0[name] || 1) - 1); const o0 = await run1(name, args0); return o0 && o0.value && typeof o0.value === 'object' ? Object.assign({}, o0, { value: Object.assign({}, o0.value, { price_ref: { head: pr.value.head, use: '가격 판단 질문이에요 — 이 매물 비교(price_ref.head, 같은 지역·종류 실거래)를 결론 첫 문장에 쓰고, 지역 대표값(기간·건수)을 함께 밝히세요' } }) }) : o0; } } }
         used0[name] = (used0[name] || 0) + 1;
         if (CAP[name] && used0[name] > CAP[name]) return { ok: false, why: 'limit', value: { msg: `한 번에 ${CAP[name]}곳까지만 조회해요 — 나머지 후보는 <직전 답의 집예보 자료>의 값(jeonse_med·gap_real 등)을 그대로 쓰거나, 대표 후보만 보여 주고 더 볼지 물어보세요` } };
-        const args = Object.assign({}, args0 || {}); if (!rough && args.assume != null && !/경우별/.test(String(args.assume))) delete args.assume;
+        let args = Object.assign({}, args0 || {}); if (!rough && args.assume != null && !/경우별/.test(String(args.assume))) delete args.assume;
         if (!rough && args.rough === 'y') delete args.rough;
         /* 꼬마빌딩(대표 12/26 잠정 기준 — 운영 v2 '중구 꼬마빌딩 순위'에 6,974억 대형 건물이 1위): 사용자가 꼬마빌딩이라고 말했으면 기준을 켬(금액·면적은 AI 가 사용자 말로 넣은 값이 우선 — 도구가 빈 값만 기준으로 채움) */
         /* '비슷한 가격' 은 사용자가 말했을 때만 가운데에 가까운 순(near) — 말한 범위는 단순 필터 */
@@ -740,12 +743,12 @@
         const moNote = uSents.fixedMo && uSents.fixedMo.get(args), perTool = name === 'area_trades' || name === 'trade_volume';
         if (perTool && used.some(u => u.tool === name && u.r && u.r.ok && stable(u.args) === stable(args))) return { ok: true, dup: 1, value: { msg: `${moNote ? moNote + '. ' : ''}이번 질문에서 이 도구를 같은 조건으로 이미 불렀어요 — 다시 부르지 말고 앞 결과(같은 값)로 바로 답하세요` } };
         /* '○○ 아파트 40평대 시세'처럼 면적대를 말한 시세 질문은 흐름(price_trend — 면적을 못 가림)이 아니라 그 면적대 거래(대표값 + 단지별 최근 거래)로(대표 12/29 21:56). 오름·내림을 물은 질문은 그대로 */
-        let bandTrend = null;
         if (name === 'price_trend' && AREQ && T.TOOLS.area_trades && /(시세|얼마|가격)/.test(t) && !/(오르|내리|떨어|흐름|상승|하락|전망|추이|추세)/.test(t) && typeof args.region === 'string') {
           const A1 = AREQ.areasOf ? AREQ.areasOf(t, 'apt') : [];
-          if (A1.length === 1) { bandTrend = args; const rf = regionFix(args.region); name = 'area_trades'; args = Object.assign({ kind: 'apt', deal: 'sale', region: rf ? rf.region : args.region }, rf ? { dong: rf.dong } : typeof args.dong === 'string' && args.dong ? { dong: args.dong } : {}, AREQ.argsOf(A1[0]), (m => (m ? { pyeong: +m[1] } : {}))(/([1-5]0)\s*평\s*(?:형)?\s*대/.exec(t))); } }
+          const rf = regionFix(args.region), Gb = E.G || root.JDJ_GUIDE_CORE || null, eb = !rf && Gb && Gb.extract ? Gb.extract(args.region, { sgg: E.sggList || [], sido: E.sidoList || [] }) : null;
+          /* 시·군·구 하나로 정해질 때만(시·도 전체는 거래 목록이 없음). 거래가 없으면 없다고 — 면적을 안 가린 흐름 값으로 대신하지 않음 */
+          if (A1.length === 1 && (rf || (eb && eb.region))) { name = 'area_trades'; args = Object.assign({ kind: 'apt', deal: /(전세|월세|전월세|반전세|임대)/.test(t) && !/매매/.test(t) ? 'rent' : 'sale', region: rf ? rf.region : args.region }, rf ? { dong: rf.dong } : typeof args.dong === 'string' && args.dong ? { dong: args.dong } : {}, AREQ.argsOf(A1[0]), (m => (m ? { pyeong: +m[1] } : {}))(/([1-5]0)\s*평\s*(?:형)?\s*대/.exec(t))); } }
         let r; try { r = await T.run({ id: 'v2', tool: name, args: args || {} }, EV); } catch (e) { r = { ok: false, why: 'fail' }; }
-        if (bandTrend && !(r && r.ok)) { name = 'price_trend'; args = bandTrend; try { r = await T.run({ id: 'v2', tool: name, args }, EV); } catch (e) { r = { ok: false, why: 'fail' }; } }
         /* 적용한 기간(고쳐 불렀으면 그 사실도) */
         if (perTool && APER && r && r.ok && r.value && typeof r.value === 'object' && !Array.isArray(r.value) && args.months != null) r = Object.assign({}, r, { value: Object.assign({}, r.value, { period_applied: APER.label(+args.months) }, moNote ? { period_note: moNote } : {}) });
         if (AREQ && r && typeof r === 'object') { r = Object.assign({}, r, r.value && typeof r.value === 'object' && !Array.isArray(r.value) ? { value: Object.assign({}, r.value, areaNote ? { area_note: areaNote } : {}) } : {}); AREQ.meta(name, args, r); }   // 결과의 자료 종류·면적 표시

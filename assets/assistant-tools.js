@@ -1283,7 +1283,9 @@
   /** 한 지역·면적대 원자료 줄 → 단지별 표(최근 1년, 거래 많은 순 8곳 · 같은 단지 = 동·지번·이름). 값은 신고된 거래 그대로, 평형은 건축물대장 공급면적이 확인된 것만 */
   function bandDanji(RW, label, one, py10) {
     const rows = RW && Array.isArray(RW.rows) ? RW.rows.filter(r => r && r.name && r.amt > 0 && /^\d{8}$/.test(String(r.date))
-      && !(py10 && r.sup > 0 && (Math.round(r.sup / 3.305785) < py10 || Math.round(r.sup / 3.305785) >= py10 + 10))) : [];   // '40평대'를 물었으면 공급면적이 확인된 35평형 거래는 뺌 if (rows.length < 2) return null;
+      && !(py10 && r.sup > 0 && (Math.round(r.sup / 3.305785) < py10 || Math.round(r.sup / 3.305785) >= py10 + 10))) : [];
+    /* 위: '40평대'를 물었으면 공급면적이 확인된 다른 평형 거래는 뺌 — 화면에 적는 평형(공급 131㎡ = 40평형, 164㎡ = 50평형)과 같은 반올림 기준 */
+    if (rows.length < 2) return null;
     const last = [...(RW.all || rows)].reduce((m, r) => (String(r.date) > m ? String(r.date) : m), ''), fr = (d => { const x = new Date(Date.UTC(+d.slice(0, 4) - 1, +d.slice(4, 6) - 1, +d.slice(6, 8) + 1)); return x.toISOString().slice(0, 10).replace(/-/g, ''); })(last);
     const M = new Map(); rows.filter(r => r.date >= fr && r.date <= last).forEach(r => { const k = [r.dong, r.jibun || '', r.name].join('|'); if (!M.has(k)) M.set(k, []); M.get(k).push(r); });
     if (M.size < 2) return null;
