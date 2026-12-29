@@ -104,7 +104,25 @@
       src: [{ t: 'HUG 전세보증금반환보증 상품 안내', url: (H.SRC && H.SRC.url) || 'https://www.khug.or.kr/' }], screen: 'jeonse/safety/' };
   }
 
+  /* 이미 정해진 대출 원금의 월 상환액 — 원금·기간·금리를 칸으로 받음. 전에는 이 계산을 하는 도구가 없어 AI 가 calc_card 에 문장으로 물었고,
+     '대출 4억 원 30년'을 '4억 원짜리 집'으로 읽어 상한 2억 8,000만 원의 상환액 134만 원을 4억의 상환액이라고 답함(12/30 실제 AI 시험 — 바른 값 191만 원) */
+  function loanPayment(a) {
+    const P = +a.principal, y = +a.years, gr = Math.round(+a.grace || 0), n = Math.round(y * 12); if (!(P > 0)) return need('principal', '대출 원금이 얼마인가요?', '원금에 따라 월 상환액이 정해져요'); if (!(y > 0)) return need('years', '몇 년 동안 갚는 조건인가요?', '기간이 길수록 월 상환액은 줄고 총이자는 늘어요');
+    if (gr >= n) return { ok: false, why: 'args', value: { msg: '거치 기간이 전체 기간보다 짧아야 해요' } };
+    const said = a.rate != null, R = said ? +a.rate : 4, m = n - gr, W = v => `${Math.round(v).toLocaleString('ko-KR')}만 원`;
+    const calc = rt => { const i = rt / 1200, eq = i ? P * i / (1 - Math.pow(1 + i, -m)) : P / m, io = P * i, gi = io * gr;
+      return { rate_pct: rt, eq: eq, eq_interest: eq * m - P + gi, pr_first: P / m + io, pr_last: P / m + P / m * i, pr_interest: P * i * (m + 1) / 2 + gi, io: io, io_interest: io * n }; };
+    const c = calc(R), t = a.type || 'eq', r1 = o => Math.round(o * 10) / 10, NM = { eq: '원리금균등', pr: '원금균등', bl: '만기일시(이자만)' };
+    const rows = [[`원리금균등(매달 같은 금액)`, `월 ${W(c.eq)}`, `총이자 ${won(c.eq_interest)}`], ['원금균등(첫 달 → 마지막 달)', `월 ${W(c.pr_first)} → ${W(c.pr_last)}`, `총이자 ${won(c.pr_interest)}`], ['만기일시(이자만 내다가 만기에 원금)', `월 이자 ${W(c.io)}`, `총이자 ${won(c.io_interest)}`]];
+    const alt = said ? [] : [3.5, 4.5, 5].map(x => { const z = calc(x); return { rate_pct: x, eq_month: r1(z.eq) }; });
+    return { ok: true, value: { principal: P, years: y, grace_months: gr || undefined, rate_pct: R, type: t, month: r1(t === 'pr' ? c.pr_first : t === 'bl' ? c.io : c.eq), month_say: t === 'pr' ? `첫 달 ${W(c.pr_first)}, 마지막 달 ${W(c.pr_last)}` : `월 ${W(t === 'bl' ? c.io : c.eq)}`, total_interest: Math.round(t === 'pr' ? c.pr_interest : t === 'bl' ? c.io_interest : c.eq_interest), grace_say: gr ? `처음 ${gr}개월은 이자만 월 ${W(c.io)}` : undefined, rows, other_rates: alt.length ? alt : undefined },
+      basis: [`원금 ${won(P)} · ${y}년(${n}개월)${gr ? ` · 거치 ${gr}개월` : ''} · 연 ${R}% · ${NM[t]}`, '월 상환액 = 원금 × 월금리 ÷ (1 − (1 + 월금리)^−개월수)'], asOf: '계산식 — 입력한 조건 그대로', assume: said ? [] : ['금리를 말하지 않아 연 4%로 계산했어요(3.5·4.5·5%일 때 값도 함께)'], src: [], screen: 'loan/' };
+  }
+
   const DEFS = {
+    loan_payment: { t: '정해진 대출 원금의 월 상환액·총이자(원리금균등·원금균등·이자만)', d: '빌리는 금액(원금)이 정해진 질문 — "4억 대출 30년이면 한 달에 얼마", "3억 빌리면 매달", 이자 총액·거치. principal(만 원)·years 필수, rate(연 %)는 말했을 때만, type eq 원리금균등·pr 원금균등·bl 이자만. 집값으로 얼마까지 빌릴 수 있나(한도)는 loan_limit.',
+      args: { principal: { type: 'money', req: 1 }, years: { type: 'int', min: 1, max: 50, dec: 1, req: 1 }, rate: { type: 'int', min: 0, max: 30, dec: 2 }, type: { type: 'enum', opts: ['eq', 'pr', 'bl'] }, grace: { type: 'int', min: 0, max: 240, desc: '거치(이자만 내는) 개월' } },
+      run: loanPayment },
     closing_costs: { t: '집 살 때·팔 때 드는 돈(부대비용: 취득세·중개보수·인지세·국민주택채권·등기 수수료·법무사)', d: '부대비용(취득세·중개보수·인지세·채권·등기·법무사). price 필수, 사는 쪽은 own(지금 가진 집: none 없음·first 생애 첫 집·one 1채(일시적 2주택으로 계산 — 기존 집을 계속 가지면 결과 keep 값)·multi 2채 이상) 필수, code(시·군·구 코드)로 규제지역 판단, side sell 이면 팔 때. 단지 후보를 계산할 때는 area(전용㎡ — 85㎡ 초과 여부를 이 값으로)·apt(단지 이름)를 넣고, 전세 끼고 사는 경우 jeonse(승계 전세 — 후보의 jeonse_med)를 넣으면 결과 cash(매매가−전세 gap, + 취득세 cash_with_acq, + 부대비용 전체 cash_with_all)를 그대로 쓰세요. 후보 여러 곳(전부·모두·각각)을 물으면 후보마다 부르지 말고 all=y 한 번(price 는 아무 후보 값 — 화면이 최근 후보 전부를 후보 값으로 계산해 rows 로 돌려줌).',
       args: { side: { type: 'enum', opts: ['buy', 'sell'] }, price: { type: 'money', req: 1 }, own: { type: 'enum', opts: ['none', 'first', 'one', 'multi'] }, code: { type: 'code' }, gu: { type: 'str' }, metro: { type: 'enum', opts: ['y', 'n'] }, regulated: { type: 'enum', opts: ['y', 'n'] }, over85: { type: 'enum', opts: ['y', 'n'] }, area: { type: 'int', min: 1, max: 2000, dec: 1 }, jeonse: { type: 'money' }, apt: { type: 'str' }, all: { type: 'enum', opts: ['y', 'n'] }, pub: { type: 'money' }, discount: { type: 'int', min: 0, max: 30, dec: 1 }, method: { type: 'enum', opts: ['e', 'paper'] }, self: { type: 'enum', opts: ['y', 'n'] } },
       run: closingCosts },
@@ -125,7 +143,7 @@
       : `전세가율이 ${ratio}%(전세 ${won(j)} · 매매 ${won(p)})로 높아 집값이 조금만 내려도 보증금을 돌려주기 어려울 수 있어요 — 깡통전세 위험 신호예요`;
     return { level: j >= p ? 'over' : 'high', ratio, say, use: '이 말을 답 첫머리에 그대로 쓰고, 갭이 작거나 마이너스인 것을 돈이 남는다·소액 투자 기회처럼 말하지 마세요. 전세 안전 점검 화면을 함께 안내하세요', link: RISK_LINK };
   }
-  const API = { DEFS, closingCosts, refiCalc, hugCheck, jeonseRisk, RISK_LINK };
+  const API = { DEFS, loanPayment, closingCosts, refiCalc, hugCheck, jeonseRisk, RISK_LINK };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_XCOST = API;
 })(typeof window !== 'undefined' ? window : globalThis);
