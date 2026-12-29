@@ -161,7 +161,9 @@
   function expand(w) {
     const out = [{ w, syn: false }];
     for (const [keys, to] of SYN) {
-      if (keys.some(k => w === k || (k.length >= 2 && w.indexOf(k) >= 0) || (w.length >= 2 && k.indexOf(w) === 0 && w.length >= k.length - 1))) { const c = clean(to); if (!out.some(x => x.w === c)) out.push({ w: c, syn: true }); }
+      /* 12/29 화면 실사용 시험: 지도에서 '장야리 옥천장야주공단지' → '주공단지' 안의 '공단'을 산업단지로 읽어 통계만 나오고 단지가 안 나옴.
+         '…공단지'·'…산단지'(주공 단지·○○산 단지)는 산업단지 줄임말이 아님 */
+      if (keys.some(k => w === k || (k.length >= 2 && w.indexOf(k) >= 0 && !((k === '공단' || k === '산단') && w !== k && w.indexOf(k + '지') >= 0)) || (w.length >= 2 && k.indexOf(w) === 0 && w.length >= k.length - 1))) { const c = clean(to); if (!out.some(x => x.w === c)) out.push({ w: c, syn: true }); }
     }
     return out;
   }
