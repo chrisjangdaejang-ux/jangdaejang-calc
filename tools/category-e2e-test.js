@@ -957,7 +957,7 @@ async function homeEntry(p, base, C) {
   if (!process.env.CAT_BASE && !process.env.CAT_NO_SCREEN) {
     const { execFile } = require('child_process'), L = ['setjump-visible-test.js', 'toend-cover-test.js', 'visible-controls-test.js'];
     const R = await Promise.all(L.map(t => new Promise(r => execFile(process.execPath, [path.join(__dirname, t)], { timeout: 120000 }, (e, o, x) => r({ t, ok: !e && !/건너뜀/.test(o), o: String(o || '') + String(x || '') })))));
-    R.forEach(r => console.log(`${r.ok ? '통과' : '실패'} 화면 시험 ${r.t}: ${r.o.trim().split('\n').slice(-3).join(' | ').slice(0, 400)}`)); scr = R.filter(r => !r.ok).length;
+    R.forEach(r => console.log(`${r.ok ? '통과' : '실패'} 화면 시험 ${r.t}: ${r.ok ? r.o.trim().split('\n').slice(-1)[0] : '\n' + r.o.trim()}`)); scr = R.filter(r => !r.ok).length;
   }
   process.exit(nOk === all.length - nNa && !scr ? 0 : 1);
 })();
