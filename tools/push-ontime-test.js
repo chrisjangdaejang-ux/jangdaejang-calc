@@ -68,11 +68,9 @@ let pass = 0, fail = 0; const check = (n, ok, got) => { if (ok) pass++; else { f
   delete kv.lat; o = ctx.p(ev({})); await ctx.s(o); check('시각 없는 예전 알림은 기록 없이 정상', !!o && !kv.lat);
   o = ctx.p(ev({ st: Math.floor(Date.now() / 60000) + 9 })); check('휴대폰 시계가 느려도 음수 없음', o.lat === 0);
 
-  const h = rd('assistant/index.html'), a = h.indexOf("    if (TH.kvGet && /Android/"), code = h.slice(a, h.indexOf('  } catch (e) {}', a));
-  const show = async (v, ua, x) => { const b = { hidden: true, innerHTML: '' }, store = { jdj_late_x: x }, on = {}; new Function('TH', 'navigator', 'TODAY', 'st', '$', code)({ kvGet: async () => v }, { userAgent: ua }, '2026-12-29', { get: k => store[k], set: (k, z) => { store[k] = z; } }, id => id === 'lateBox' ? b : { addEventListener: (_, f) => { on.f = f; } }); await new Promise(r => setTimeout(r, 5)); return { b, store, on }; };
-  const CRU = 'Mozilla/5.0 (Linux; Android 16) Chrome/159', SBU = CRU + ' SamsungBrowser/31', d = '2026-12-29';
-  let r = await show([d, 21], CRU); check('크롬 21분 늦음 → 안내', !r.b.hidden && /21분 늦게/.test(r.b.innerHTML) && /Chrome → 배터리/.test(r.b.innerHTML)); r.on.f(); check('닫으면 오늘은 다시 안 뜸', r.b.hidden && r.store.jdj_late_x === d);
-  r = await show([d, 125], SBU); check('삼성 인터넷은 그 이름으로 · 2시간 5분', /삼성 인터넷 → 배터리/.test(r.b.innerHTML) && /2시간 5분 늦게/.test(r.b.innerHTML), r.b.innerHTML);
-  for (const [nm, v, ua, x] of [['9분', [d, 9], CRU], ['어제 기록', ['2026-12-28', 40], CRU], ['기록 없음', null, CRU], ['아이폰', [d, 40], 'iPhone'], ['이미 닫음', [d, 40], CRU, d]]) check('안내 안 뜸: ' + nm, (await show(v, ua, x)).b.hidden);
+  /* 대표 12/29 11:43 '고객에게 크롬 배터리 제한 해제나 절전 모드 해제를 요구하는 방식으로 해결하지 말 것' — 고객 화면 어디에도 그 안내가 없어야 함 */
+  const walk = d => fs.readdirSync(path.join(__dirname, '..', d), { withFileTypes: true }).flatMap(e => { const p = d ? d + '/' + e.name : e.name; return e.isDirectory() ? /^(\.git|node_modules|tools|docs|comm|vendor|worker)$/.test(e.name) ? [] : walk(p) : /\.(html|js)$/.test(e.name) ? [p] : []; });
+  const bad = walk('').filter(p => rd(p).split('\n').some(l => /(배터리|절전)[^\n]{0,60}(제한 없음|꺼 주세요|끄세요|해제|바꿔 주세요)/.test(l) && !/^\s*(\/\*|\/\/|\*)/.test(l) && !/하라고 하지 않음|바꾸라고 하지 않음/.test(l)));
+  check('고객 화면에 배터리·절전 설정을 바꾸라는 안내 없음', !bad.length, bad);
   console.log(`push-ontime: ${pass} 통과 · ${fail} 실패`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

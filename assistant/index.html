@@ -379,6 +379,7 @@ html,body{overflow-x:clip}
 /* 버튼 줄이 오른쪽에서 잘려 보일 때 끝을 부드럽게 흐리게(넘겨 보는 줄임을 알게) — 끝까지 넘기면 흐림 없음 */
 #chat .gch-in .tb-qb:not(.qb-end){-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
 #chat .gch-in.te-on .tb-qb:not(.qb-end){-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 78px),transparent calc(100% - 42px));mask-image:linear-gradient(90deg,#000 calc(100% - 78px),transparent calc(100% - 42px))}
+#chat .gch-in.te-top{padding-top:44px!important}
 #toEnd[hidden]{display:none}#toEnd:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 #chat .gchat{background:transparent;border:0;box-shadow:none}
 #chat .gch-log{gap:6px;min-width:0;max-width:100%}
@@ -544,7 +545,7 @@ html body.gchat-on .jtab{display:flex!important}
   <p class="warnbox" id="stwarn" hidden>이 휴대폰에 저장할 수 없어요(사생활 보호 모드 등). 대화와 고른 내용은 이 화면을 닫으면 사라져요.</p>
 
   <div class="lay">
-    <div class="main"><p class="warnbox lderr" id="lderr" hidden>오늘 자료를 불러오지 못했어요 — 인터넷 연결이 끊겼거나 자료 서버가 잠시 멈췄어요. 거래가 없다는 뜻이 아니에요. 질문은 그대로 하실 수 있어요.</p><div id="betaGate" hidden></div><div data-pwa-slot></div><div id="chat"></div><div class="warnbox" id="lateBox" hidden></div></div>
+    <div class="main"><p class="warnbox lderr" id="lderr" hidden>오늘 자료를 불러오지 못했어요 — 인터넷 연결이 끊겼거나 자료 서버가 잠시 멈췄어요. 거래가 없다는 뜻이 아니에요. 질문은 그대로 하실 수 있어요.</p><div id="betaGate" hidden></div><div data-pwa-slot></div><div id="chat"></div></div>
     <aside class="side" id="side" aria-label="맞춤 소식과 설정">
       <button type="button" class="setbar" id="setbar" aria-expanded="false" aria-controls="sbody"><span class="dot" id="sbDot"></span><span class="t" id="sbT">맞춤 소식: 꺼져 있어요</span><em>설정 ▾</em></button>
       <div class="sbody" id="sbody">
@@ -2030,7 +2031,7 @@ html body.gchat-on .jtab{display:flex!important}
        기록이 없을 때는 '떴다면 정상(기록은 늦게 올 수 있음) · 안 떴을 때만 설정 확인', 늦게 들어온 기록은 '도착 확인(N분 늦게 기록됨)' */
     var show = function (r, ack, late) {
       if (!r.n) return msg('보낼 대표 기기가 없어요. 위 [휴대폰 알림 켜기]를 대표 계정으로 로그인한 상태에서 다시 눌러 주세요.' + (r.noKey ? ' (알림은 켜져 있지만 열쇠가 없는 기기 ' + r.noKey + '대 — 이 화면을 한 번 열면 자동으로 채워져요)' : ''));
-      msg(r.okN ? (ack ? '도착 확인: 휴대폰이 시험 알림을 받았어요(' + hhmm(ack) + ')' + (late ? ' — 기록은 ' + late + '분 늦게 들어왔어요' : '') + '. 내일 아침 8시 비서톡도 같은 길로 와요.' : '대표 기기 ' + r.n + '대 중 ' + r.okN + '대에 보냈어요. 휴대폰에 알림이 떴다면 정상이에요(받은 기록은 휴대폰이 다시 연결될 때 늦게 들어올 수 있어요). 알림이 뜨지 않았을 때만 휴대폰 설정 → 애플리케이션 → 이 앱(또는 Chrome) → 알림 허용·배터리 \'제한 없음\'을 확인해 주세요.') + (r.gone ? ' 받을 수 없게 된 기기 ' + r.gone + '대가 있어요.' : '') : '대표 기기 ' + r.n + '대에 보냈지만 받지 못했어요. 위 [휴대폰 알림 켜기]를 다시 누른 뒤 한 번 더 시험해 주세요.');
+      msg(r.okN ? (ack ? '도착 확인: 휴대폰이 시험 알림을 받았어요(' + hhmm(ack) + ')' + (late ? ' — 기록은 ' + late + '분 늦게 들어왔어요' : '') + '. 내일 아침 8시 비서톡도 같은 길로 와요.' : '대표 기기 ' + r.n + '대 중 ' + r.okN + '대에 보냈어요. 휴대폰에 알림이 떴다면 정상이에요(받은 기록은 휴대폰이 다시 연결될 때 늦게 들어올 수 있어요). 알림이 뜨지 않았을 때만 휴대폰 설정 → 애플리케이션 → 이 앱(또는 Chrome) → 알림이 허용돼 있는지만 봐 주세요.') + (r.gone ? ' 받을 수 없게 된 기기 ' + r.gone + '대가 있어요.' : '') : '대표 기기 ' + r.n + '대에 보냈지만 받지 못했어요. 위 [휴대폰 알림 켜기]를 다시 누른 뒤 한 번 더 시험해 주세요.');
     };
     var watch = function () {
       clearTimeout(poll);
@@ -2880,20 +2881,7 @@ html body.gchat-on .jtab{display:flex!important}
   try { PUSH.touch(); } catch (e) {}
   try { if (PUSH.tend) PUSH.tend().then(function (r) { drawPush(); if (r && r.ask) { $('pushMsg').textContent = '며칠째 이 휴대폰에 아침 알림이 도착한 기록이 없어요. [휴대폰 알림 끄기]를 누른 뒤 다시 켜 주세요.'; } }).catch(function () {}); } catch (e) {}   // 알림 주소가 바뀌거나 서버에서 지워져도 앱을 열면 조용히 다시 연결(대표 12/18)
   try { ownerTestSync(); } catch (e) {}
-  /* 12/29(대표 09:19 '원인을 찾아 재발하지 않게'): 서비스 워커가 남긴 '오늘 아침 알림이 몇 분 만에 왔는지'(kv/lat, 이 기기 안에만)가 10분 이상이면
-     늦었다는 사실과 이 브라우저 이름 그대로의 설정 방법을 하루 한 번 보여 줌. 안드로이드만(아이폰은 절전 설정이 달라 안내하지 않음) */
-  try {
-    if (TH.kvGet && /Android/.test(navigator.userAgent || '')) TH.kvGet('lat').then(function (v) {
-      if (!Array.isArray(v) || v[0] !== TODAY || !(+v[1] >= 10) || st.get('jdj_late_x') === TODAY) return;
-      var ap = /SamsungBrowser\//.test(navigator.userAgent) ? '삼성 인터넷' : /Chrome\//.test(navigator.userAgent) ? 'Chrome' : '지금 쓰는 브라우저', mi = Math.floor(+v[1]);
-      var b = $('lateBox');
-      b.innerHTML = '<b>오늘 아침 알림이 ' + (mi >= 60 ? Math.floor(mi / 60) + '시간 ' + (mi % 60 ? mi % 60 + '분 ' : '') : mi + '분 ') + '늦게 도착했어요.</b> 휴대폰의 절전 기능이 알림을 늦췄을 수 있어요.'
-        + '<details><summary>제시간에 받는 방법</summary>① 휴대폰 <b>설정 → 애플리케이션 → ' + ap + ' → 배터리</b>에서 <b>제한 없음</b>을 골라 주세요.<br>② 화면 위에서 아래로 쓸어내려 <b>절전 모드</b>가 켜져 있으면 꺼 주세요.<br><small>휴대폰 기종에 따라 메뉴 이름이 조금 다를 수 있어요.</small></details>'
-        + '<button type="button" class="btn ghost" id="lateX">닫기</button>';
-      b.hidden = false;
-      $('lateX').addEventListener('click', function () { b.hidden = true; st.set('jdj_late_x', TODAY); });
-    }).catch(function () {});
-  } catch (e) {}
+  /* 12/29 대표 11:43: 알림이 늦어도 고객에게 휴대폰 배터리·절전 설정을 바꾸라고 하지 않음 — 지연은 서버 기록(PUSH_LAT)으로 우리가 관리 */
   /* engine #234 대표 전용 시험 톡(대표 12/8 10:38 '처음 보낸다 생각하고 다시'): 서비스 워커가 시험 신호를 받았으면(kv/fresh = 오늘)
      오늘 대화(아침 묶음·오늘 질문·답)와 오늘 보낸 기록만 지우고 — 지우기 전 대화 전체를 이 기기 안에 1개 백업(jdj_asst_thread_bak) —
      한 번 다시 열어 처음 받은 것처럼 오늘 아침 묶음을 새로 만들어요. 이전 날짜 대화·관심 단지·일정은 그대로 */
@@ -3041,20 +3029,22 @@ html body.gchat-on .jtab{display:flex!important}
       var bar = document.querySelector('#chat .gch-in'), ae = document.activeElement, typing = !!(ae && ae.id === 'gcIn');
       var on = far > innerHeight * 0.8 && !typing && !!document.querySelector('#chat .gch-log .gb'); if (b.hidden === on) b.hidden = !on;
       if (bar && bar.classList.contains('te-on') !== on) bar.classList.toggle('te-on', on);
-      if (!on) return;
+      if (!on) { if (bar) bar.classList.remove('te-top'); return; }
       var qb = bar && bar.querySelector('.tb-qb'), qr = qb && qb.offsetHeight > 20 && getComputedStyle(qb).display !== 'none' ? qb.getBoundingClientRect() : null;
+      if (bar && bar.classList.contains('te-top') !== !qr) bar.classList.toggle('te-top', !qr);
       var br = bar && bar.offsetHeight ? bar.getBoundingClientRect() : null;
       var z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;   // PC 는 화면 전체 1.125배(aplus.css html zoom) — 잰 값(화면 px)을 CSS px 로
       var rt = br ? Math.max(8, Math.round((innerWidth - br.right) / z + 8)) : 14;
       if (qr && br && qr.bottom > 0 && qr.top < innerHeight) b.style.top = Math.round((qr.top + (qr.height - 6 * z - 36 * z) / 2) / z) + 'px';   // 버튼 줄 안 오른쪽 끝(아래 여백 6px 빼고 가운데)
-      else { var top = br ? br.top : innerHeight - 90; b.style.top = Math.round(Math.max(80, Math.min(top, innerHeight) - 44 * z) / z) + 'px'; }
+      else if (br) b.style.top = Math.round((br.top + 3 * z) / z) + 'px';   // 버튼 줄이 없으면 입력줄 위쪽에 자리(te-top)를 따로 만들어 그 안에 — 대화 글 위에 뜨지 않음(대표 12/29)
+      else b.hidden = true;
       b.style.right = rt + 'px';
     }
     function soon2() { if (!q) q = requestAnimationFrame(place); }
     addEventListener('scroll', soon2, { passive: true }); addEventListener('resize', soon2); if (window.visualViewport) visualViewport.addEventListener('resize', soon2); setTimeout(place, 1500);
     if (window.ResizeObserver) { var rz = new ResizeObserver(soon2); rz.observe(document.body); var wl = function () { var l = document.querySelector('#chat .gch-log'), f = document.querySelector('#chat .gch-in'); if (l && !l.__ter) { l.__ter = 1; rz.observe(l); } if (f && !f.__ter) { f.__ter = 1; rz.observe(f); } }; wl(); addEventListener('load', wl); setTimeout(wl, 1500); }   // 답이 늦게 그려져 길이·입력줄 자리가 바뀌어도 다시 맞춤
     document.addEventListener('focusin', soon2); document.addEventListener('focusout', function () { setTimeout(soon2, 150); });
-    b.addEventListener('click', function () { PIN.bottom(); b.hidden = true; var bar = document.querySelector('#chat .gch-in'); if (bar) bar.classList.remove('te-on'); });
+    b.addEventListener('click', function () { PIN.bottom(); b.hidden = true; var bar = document.querySelector('#chat .gch-in'); if (bar) bar.classList.remove('te-on', 'te-top'); });
     /* 버튼 줄 끝까지 넘기면 오른쪽 흐림 없앰 */
     function qbEnd() { var qb = document.querySelector('#chat .gch-in .tb-qb'); if (!qb) return; if (!qb.__te) { qb.__te = 1; qb.addEventListener('scroll', qbEnd, { passive: true }); } var e = qb.scrollLeft + qb.clientWidth >= qb.scrollWidth - 2; if (qb.classList.contains('qb-end') !== e) qb.classList.toggle('qb-end', e); }
     addEventListener('resize', qbEnd); setTimeout(qbEnd, 800); setTimeout(qbEnd, 2500);
