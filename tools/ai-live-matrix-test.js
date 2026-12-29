@@ -87,6 +87,9 @@ const mk = (sido, sgg, o) => Object.assign({ region: { sido, sgg, names: M.regio
 const S1 = mk('전남', '순천시');
 check('채점: 순천 아파트 2억 질문에 순천 2억대 답 = 통과', !M.check(S1, '순천시 연향동 아파트 매매는 최근 실거래 1억 8천~2억 3천이라 2억이면 적당해요.').length);
 check('채점: 서울 답 = 실패(지역)', M.check(S1, '서울 강남구 아파트는 30억 안팎이에요.').some(f => /지역/.test(f)));
+{ const U1 = mk('충북', '음성군', { type: '빌라', deal: '전세', intent: '대출', regionMust: false, price: null });
+  check('채점: 기관 이름 속 지역(SGI서울보증·부산은행)은 다른 지역 답 아님(#367 12/28 RE-MX013 음성 #2 오판)', !M.check(U1, '보증금 3,000만 원 기준 HUG 상한은 2,400만 원이에요. | SGI서울보증 | 공식 기준 확인 중이에요 | 서울보증보험·부산은행에도 문의해 보세요. 빌라 전세 보증금 기준이에요.').some(f => /지역/.test(f)));
+  check('채점: 기관 이름 말고 진짜 서울 답은 그대로 실패', M.check(U1, '서울 강남구 빌라 전세는 보증금 3억이에요. SGI서울보증 기준이에요.').some(f => /다른 지역/.test(f))); }
 check('채점: 다른 가격대 답 = 실패', M.check(S1, '순천 아파트는 요즘 12억 수준이에요.').some(f => /다른 가격대/.test(f)));
 check('채점: 다른 종류 답 = 실패', M.check(S1, '순천시 빌라는 1억 정도예요.').some(f => /다른 종류/.test(f)));
 check('채점: 전세 물었는데 매매로 답 = 실패', M.check(mk('대구', '수성구', { deal: '전세', price: null }), '수성구 아파트 매매가는 7억이에요.').some(f => /다른 거래/.test(f)));

@@ -336,7 +336,10 @@ const near = (a, v, f) => a >= v / f && a <= v * f;
 function check(mx, text) {
   const t = String(text || '').replace(/\*\*/g, ''), fails = [];
   if (!mx || !t.trim()) return fails;
-  const R = mx.region, has = mention(t, R.names), other = otherNames(R.allowed).filter(n => placeIn(t, n));
+  /* 기관·은행 이름 속 지역 낱말은 '다른 지역 답'이 아님(engine #367 12/28 RE-MX013 충북 음성 #2 'SGI서울보증' → '답은 서울' 오판 · 12/27 MX012 울산 같은 원인).
+     물은 지역이 답에 있는지(has)는 원문 그대로 보고, 다른 지역 찾기(other)만 기관 이름을 지운 글로 봄 */
+  const tOrg = t.replace(/(SGI\s*)?서울\s*보증(보험|공사)?|(BNK\s*)?(부산|대구|광주|전북|경남|제주)\s*은행|서울\s*신용\s*보증\s*재단|서울\s*주택\s*도시\s*공사|SH\s*공사|부산\s*도시\s*공사|경기\s*주택\s*도시\s*공사|GH\s*공사/g, ' 기관 ');
+  const R = mx.region, has = mention(t, R.names), other = otherNames(R.allowed).filter(n => placeIn(tOrg, n));
   if (mx.regionMust && !has) fails.push(`조합: 지역 빠짐(물은 곳 ${R.sido} ${R.sgg}${other.length ? ' · 답은 ' + other.slice(0, 3).join('·') : ''})`);
   else if (!has && other.length) fails.push(`조합: 다른 지역 답(물은 곳 ${R.sido} ${R.sgg} · 답은 ${other.slice(0, 3).join('·')})`);
   /* 종류: 물은 종류 말이 없고 다른 종류 말만 있으면 */
