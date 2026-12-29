@@ -11,7 +11,7 @@ const T0 = Date.parse('2026-12-28T23:00:00Z'), DAY = '2026-12-29', MIN = 60000; 
 const TOK = 'safe-test-token-000000000000000', KY = JSON.stringify({ p: 'P', a: 'A' });
 const GS = fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8');
 const cut = (a, b) => { const i = GS.indexOf(a), j = GS.indexOf(b, i); if (i < 0 || j < 0) throw Error('원문 없음: ' + a); return GS.slice(i, j); };
-const SRC = [cut('const SH_PUSH = ', 'const PUSH_KEEP_DAYS'), cut('function pushRows(', 'function pushCodes('), cut('function pushDispatch(', '/* v169 원고를 알림에 직접'), cut('function withLock(', 'function uSheet('), cut('const DAILY_MID = ', '/** 신청·바꾸기 {e:'), cut('function pushTraceHas(', '/** 앱을 열었다는 표시')].concat(/function parseJ\(/.test(cut('const SH_PUSH = ', '/** 신청·바꾸기 {e:')) ? [] : ['function parseJ(t, d) { try { const j = JSON.parse(t); return j == null ? d : j; } catch (e) { return d; } }']).join('\n');
+const SRC = ['const pushKeyUsable = () => true;' /* 이 시험의 키는 글자 표시용 — 키 모양 판정은 push-badkey-1229-test.js */, cut('const SH_PUSH = ', 'const PUSH_KEEP_DAYS'), cut('function pushRows(', 'function pushCodes('), cut('function pushDispatch(', '/* v169 원고를 알림에 직접'), cut('function withLock(', 'function uSheet('), cut('const DAILY_MID = ', '/** 신청·바꾸기 {e:'), cut('function pushTraceHas(', '/** 앱을 열었다는 표시')].concat(/function parseJ\(/.test(cut('const SH_PUSH = ', '/** 신청·바꾸기 {e:')) ? [] : ['function parseJ(t, d) { try { const j = JSON.parse(t); return j == null ? d : j; } catch (e) { return d; } }']).join('\n');
 
 /** 가짜 시트: 쓰기는 flush 전까지 다른 실행에 안 보임(잠금을 풀 때 남아 있으면 stale 로 셈) */
 function mkSheet(G, head) {
