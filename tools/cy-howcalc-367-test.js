@@ -13,12 +13,20 @@ let pass = 0, fail = 0; const check = (n, ok, d) => { if (ok) pass++; else { fai
     check(nm + ': 총점·항목 점수 없음', !/16점|→\s*\d+점/.test(JSON.stringify(r.ask || {})) && r.value === undefined, r);
   }
   { const tb = (r1.rule.table || []).join(' ');
-    check('예외 줄(엔진 기준): 유주택 0점·만 30세 전 미혼·통장 없음·배우자 3점·실제 동거', /0점/.test(tb) && /만 30세 전 미혼/.test(tb) && /통장이 없으면/.test(tb) && /최대 3점/.test(tb) && /실제로 함께 사는/.test(tb) && /2026\. 11\. 24\./.test(tb), tb);
+    check('예외 줄(엔진 기준): 유주택 0점·만 30세 전 미혼·통장 없음·배우자 3점·실제 동거', /0점/.test(tb) && /만 30세 미만 미혼이면 0점/.test(tb) && /마지막으로 판 날부터/.test(tb) && /통장이 없으면/.test(tb) && /최대 3점/.test(tb) && /실제로 함께 사는/.test(tb) && /2026\. 11\. 24\./.test(tb), tb);
     check('쓰는 법: 개인 총점 먼저 안 냄', /먼저 내지 않음/.test(r1.rule.use), r1.rule.use); }
   /* 날짜 경로(생년월일·가입일)·부양가족만 입력의 need 에도 산정표(ChatGPT HOLD #954 8170284096) — 실제 guide-core·시나리오로 */
   { const G = require('../assets/guide-core.js'), SCJ = require('../assets/guide/scenarios.json'), E = { G, SC: SCJ.sc, today: '2026-12-29' };
     for (const a of [{ deps: 2 }, { birth: '1990-01-01' }, { accd: '2020-01-01' }, { birth: '1990-01-01', deps: 1 }]) { const r = await T.TOOLS.chungyak.run(a, E);
       check('날짜·부양가족만 need 에 산정표 — ' + JSON.stringify(a), r && r.ok === false && r.why === 'need' && r.rule && r.rule.table.length === 5, r && r.why); } }
+  /* 고객 v2 도구→AI 전달(ChatGPT HOLD #954 8170390654 — llm-gateway slimJSON 허용 칸에 rule 이 없어 산정표가 AI 에 0/12 전달): 실제 slimJSON 으로, 크게 넘쳐도 남는지 */
+  { const L = require('../assets/llm-gateway.js'), G = require('../assets/guide-core.js'), SCJ = require('../assets/guide/scenarios.json'), E2 = { G, SC: SCJ.sc, today: '2026-12-29' };
+    const conds = [{}, { nohome_years: 7 }, { acc_years: 5 }, { deps: 2 }, { birth: '1990-01-01' }, { accd: '2020-01-01' }, { nohome_years: 7, deps: 1 }, { birth: '1990-01-01', deps: 1 }, { homeown: 'y', deps: 1 }, { no_acc: 'y', nohome_years: 3 }];
+    let got = 0, tot = 0; for (const a of conds) { const r = await T.TOOLS.chungyak.run(a, E2); if (!r || r.ok !== false || !r.rule) continue; tot++;
+      const j = JSON.parse(L.slimJSON(r)), big = JSON.parse(L.slimJSON(Object.assign({}, r, { value: { rows: Array(400).fill('긴 줄 '.repeat(20)) }, basis: Array(50).fill('근거 '.repeat(40)) })));
+      if (j.rule && j.rule.table.length === 5 && /먼저 내지 않음/.test(j.rule.use) && big.rule && big.rule.table.length === 5) got++; else console.log('  전달 안 됨:', JSON.stringify(a)); }
+    check(`need 결과의 산정표가 AI 로 가는 JSON(slimJSON)에 남음 ${got}/${tot}`, tot >= 8 && got === tot);
+    check('gateway: function_call_output 은 slimOf → slimJSON 머리 칸(rule 포함)', /rule: out\.rule \|\| undefined/.test(require('fs').readFileSync(require('path').join(__dirname, '../assets/llm-gateway.js'), 'utf8'))); }
   const ok = await run({ nohome_years: 7, deps: 2, acc_years: 5 });
   check('세 항목 다 있으면 그대로 계산(산정표 추가 없음)', ok && ok.ok === true && !ok.rule, ok && ok.why);
   console.log(`청약 가점 산정표(#367): ${pass} 통과 / ${fail} 실패`); process.exit(fail ? 1 : 0);
