@@ -285,9 +285,16 @@
     /** 글 속 동 이름 → { region, dong } ('청담동에서'·'청담동 근처에'처럼 조사가 붙은 것도) */
     const placeIn = x => regionFix(String(x || '').replace(/(동|읍|면)(?=(?:인데|이야|이에요|예요|에|은|는|이|쪽|근처|주변|살))/g, '$1 '));
     const dongEq = (a, b) => { const n = x => String(x || '').replace(/\d+(?=동|가)/g, '').replace(/제(?=\d)/g, ''), p = n(a), q = n(b); return !!p && !!q && (p === q || p.indexOf(q.replace(/동$/, '')) === 0 || q.indexOf(p.replace(/동$/, '')) === 0); };
-    /** 글에 적힌 곳 모두(비교 질문 '청담동과 상계동') → [{ region, dong }] — 이어 붙인 말마다 따로 읽음 */
-    const placesOf = (x, gx) => { const out = []; let pre = '';
-      String(x || '').split(/\s*(?:,|·|\/|\bvs\b|대비|보다|(?<=[동읍면구시군])(?:이랑|랑|하고|와|과))\s*/i).forEach(w => { if (!w) return; const p = placeIn(w) || (pre && placeIn(pre + ' ' + w)) || null, g = p ? null : gx(w), z = p || (g ? { region: g, dong: '' } : null); if (!z) return; pre = z.region; if (!out.some(o => o.region === z.region && o.dong === z.dong)) out.push(z); });
+    /** 글에 적힌 곳 모두(비교 질문 '청담동과 상계동'·'청담동 및 상계동'·'청담동 상계동') → [{ region, dong }].
+        잇는 말을 하나씩 정하지 않고 낱말마다 읽음: 시·군·구가 나오면 그다음 동은 그 안에서, 동이 없이 다음 시·군·구가 나오면 구 전체 */
+    const placesOf = (x, gx) => { const out = [], add = z => { if (z && z.region && !out.some(o => o.region === z.region && o.dong === z.dong)) out.push(z); };
+      const W = String(x || '').replace(/([동읍면구시군가])(?=(?:이랑|랑|하고|와|과|및|보다|대비|에서|에|은|는|이|의|쪽|근처|주변|,|·|\/)(?:\s|$|[가-힣]))/g, '$1 ').split(/[\s,·/()?!.~]+/).filter(Boolean); let cur = '', open = false, prev = '';
+      W.forEach(w => { const isG = /(?:시|군|구)$/.test(w) || /^(?:세종)$/.test(w), isD = /(?:동|읍|면|\d가)$/.test(w);
+        if (isG) { const g = gx(w) || (prev ? gx(prev + ' ' + w) : ''); if (g && g !== cur) { if (open) add({ region: cur, dong: '' }); cur = g; open = true; } }
+        else if (isD) { const p = (cur && placeIn(cur + ' ' + w)) || placeIn(w); if (p) { if (open && cur !== p.region) add({ region: cur, dong: '' }); add(p); cur = p.region; open = false; } }
+        prev = w; });
+      if (open) add({ region: cur, dong: '' });
+      if (!out.length) { const p = placeIn(x), g = p ? '' : gx(x); add(p || (g ? { region: g, dong: '' } : null)); }
       return out; };
     /** 질문에 '…아파트 말고 이름이 있는 단지'가 적혔는지(지역·면적·시세 말을 빼고 남는 이름) */
     const danjiSaid = x => String(x || '').replace(/[가-힣]{1,6}(?:특별시|광역시|특별자치시|특별자치도|시|군|구|읍|면|동|리|역)(?=\s|$|에|의|은|는|쪽|근처|주변)/g, ' ').replace(/서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주/g, ' ').split(/[\s,.?!~]+/)
@@ -512,6 +519,8 @@
           if (ae.region && uCodes.length && uCodes.indexOf(String(ae.region.code)) < 0 && !(U.region && String(ae.region.code).slice(0, 4) === String(U.region.code).slice(0, 4) && /구$/.test(String(U.region.name || '')) === false)) bad = !inSent(aStem);
           else if (ae.region && !uCodes.length && uSido && aSido && uSido !== aSido) bad = !inSent(aStem);
           else if (!ae.region && U.region && aSido && U.region.sido === aSido) bad = true;   // 좁힌 구를 두고 시·도 전체로 넓힘(r3 '유성구로 좁혀 줘' 뒤 대전 전체)
+          /* 한 질문에 두 곳을 적은 비교('청담동, 상계동')는 쉼표·'그리고'로 문장이 나뉘어 뒤의 곳만 '가장 최근 지역'이 되던 것 — 이번 질문에 적힌 곳이면 맞음(뺀 곳은 아님) */
+          if (bad && ae.region && !/(말고|말구|빼고|제외|대신|아니고|아닌)/.test(String(t || ''))) { const TP2 = placesOf(t, x => { const e = G0.extract(String(x || ''), cx); return e && e.region ? `${e.region.sido || ''} ${e.region.name}`.trim() : ''; }); if (TP2.length > 1 && TP2.some(p => { const e = G0.extract(p.region, cx); return e && e.region && String(e.region.code) === String(ae.region.code); })) bad = false; }
           if (bad) { const said = U.region ? `${U.region.sido || ''} ${U.region.name || ''}`.trim() : String(U.sido || (U.cityChoice && U.cityChoice.name) || '');
             return { ok: false, why: 'region_conflict', value: { said, got: rgA, msg: `사용자가 가장 최근에 말한 지역은 '${said}'예요 — 그 지역(그 안의 구·동은 괜찮아요)으로 ${name === 'market_lookup' ? 'q' : 'region'} 을 다시 넣어 불러 주세요. 다른 곳을 뜻하는지 애매하면 사용자에게 물어보세요` } }; } } }
       return null;

@@ -1308,9 +1308,13 @@
       const H0 = HYM(), m = AREA_K[a.kind]; if (!H0 || !H0.tradesFor || !m) return { ok: false, why: 'nodata' };
       /* 면적 조건: area(전용 ㎡ — 그 면적대 55 이상 65 미만 등) 또는 area_min 이상 · area_over 초과 · area_max 이하 · area_under 미만(asst-req rangeOf 한 곳).
          그 면적 거래만으로 기간 표·대표값·건수·최근 계약 — 없으면 없다고(다른 면적 값을 대신 주지 않음) */
-      const AQ = root.JDJ_AREQ || req('./asst-req.js'), AR0 = AQ && AQ.rangeOf ? AQ.rangeOf(a, AQ.kindOf('area_trades', a)) : null, alabel = AR0 ? AR0.label : '';
+      const AQ = root.JDJ_AREQ || req('./asst-req.js'), AR1 = AQ && AQ.rangeOf ? AQ.rangeOf(a, AQ.kindOf('area_trades', a)) : null;
+      /* 아파트 'N평대'(공급): 공급면적이 확인된 거래는 그 평형으로(전용 84㎡라도 공급 132㎡면 40평형), 확인 안 된 거래만 전용면적 어림으로 — 대표값·건수·표가 모두 같은 거래(#976) */
+      const py10 = a.kind === 'apt' && [10, 20, 30, 40, 50].indexOf(+a.pyeong) >= 0 ? +a.pyeong : 0, AR0 = py10 && !AR1 && AQ && AQ.areaOf ? AQ.areaOf(`${py10}평대`, 'apt') : AR1, PB = py10 && AR0 ? AQ.bounds(AR0) : null;
+      const inPy = r => (r.sup > 0 ? Math.floor(Math.round(r.sup / 3.305785) / 10) * 10 === py10 : (!PB.amin || +r.area >= PB.amin) && (!PB.amax || +r.area <= PB.amax));
+      const alabel = PB ? `${py10}평대(공급면적 기준)` : AR0 ? AR0.label : '';
       if (AR0 && AR0.lo && AR0.hi && AR0.lo > AR0.hi) return { ok: false, why: 'args', value: { msg: '면적 아래 끝이 위 끝보다 커요 — area_min·area_max 를 확인해 다시 부르세요' } };
-      const AB = AR0 ? Object.assign({ alabel, arange: AR0 }, (b => ({ amin: b.amin || undefined, amax: b.amax || undefined }))(AQ.bounds(AR0))) : null;
+      const AB = PB ? { alabel, arange: AR0, pick: inPy } : AR0 ? Object.assign({ alabel, arange: AR0 }, (b => ({ amin: b.amin || undefined, amax: b.amax || undefined }))(AQ.bounds(AR0))) : null;
       const H = AB ? Object.assign({}, H0, { tradesFor: (k0, q0, E0) => H0.tradesFor(k0, Object.assign({}, q0, AB), E0) }) : H0;   // 아래 모든 거래 조회(기간 고르기·동 0건 넓히기 포함)에 같은 면적 조건
       if (a.kind === 'house' && a.deal === 'rent' && !a.dong && !a._fan) { const G = (E && E.G) || root.JDJ_GUIDE_CORE || req('./guide-core.js'), ex = G && G.extract && E ? G.extract(String(a.region || ''), { sgg: E.sggList || [], sido: E.sidoList || [] }) : null;
         if (ex && !ex.region && (ex.sido || ex.cityChoice)) { const fan = await houseSido(a, E); if (fan) return fan; } }   // 시·도만 말한 단독·다가구 월세 → 구·군별 가운데값 먼저(대표 12/26 '울산 다가구 월세 시세')
@@ -1335,7 +1339,9 @@
           if (nw > 0) { const c0 = String(s1.rows[0][0] || '').replace(/\n/g, ' '); G0 = Gw; note = `${a.dong}에는 ${c0} 신고된 거래가 0건이라 같은 기간 ${a.region} 전체로 보여 드려요(동 0건을 먼저 밝히고, 아래 값은 ${a.region} 전체 값이라고 쓰세요). `; } } }
       /* 'N평대·면적대 아파트 시세'(대표 12/29 21:56 '여기 근처에 아파트 40평대 시세' — 지역 중간값 한 줄뿐이라 성의 없던 답): 그 면적대로 최근 1년 거래된 단지마다 가장 최근 거래·건수·가운데값 표 */
       let djT = null;
-      if (a.kind === 'apt' && a.deal !== 'rent' && AR0) { const RW = await H0.tradesFor(k, { region: a.region, dong: note ? undefined : a.dong, months: 12, raw: 1 }, E).catch(() => null); djT = bandDanji(RW, a.pyeong ? `${a.pyeong}평대(${alabel} 가운데)` : alabel, !!(a.dong && !note), a.pyeong, AQ.bounds(AR0)); if (djT) G0 = [G0[0], djT].concat(G0.slice(1)); }
+      if (a.kind === 'apt' && a.deal !== 'rent' && AR0) { const RW = await (PB ? H : H0).tradesFor(k, { region: a.region, dong: note ? undefined : a.dong, months: 12, raw: 1 }, E).catch(() => null); djT = bandDanji(RW, alabel, !!(a.dong && !note), py10, AQ.bounds(AR0));
+        if (PB && RW && Array.isArray(RW.rows)) { const un = RW.rows.filter(r => !(r.sup > 0)).length; if (un) note += `${py10}평대는 건축물대장 공급면적으로 골랐어요. 공급면적이 확인되지 않은 거래 ${un}건은 ${AR0.label.replace(/^.*\((전용 [^)]*)\)$/, '$1')}로 어림해 넣었어요(${py10}평대가 아닐 수 있음 — 답에 밝히세요). `; }
+        if (djT) G0 = [G0[0], djT].concat(G0.slice(1)); }
       if (a.kind === 'factory' && sub) note += `건물 용도 '${sub}'만 센 값이에요(${sub === '공장' ? '창고' : '공장'} 뺌 — 표 이름의 '공장·창고'는 자료 묶음 이름). 일반 건물과 구분(집합 한 칸) 공장은 자료에 따로 표시가 없어 나누지 못했어요 — 구분을 빼 달라고 했으면 빼지 못했다고 밝히세요. `;
       const txt = g => [g.cap || g.label || ''].concat((g.rows || []).slice(0, 6).map(r => (Array.isArray(r) ? r : [r]).map(x => String(x).replace(/\n/g, ' ')).join(' · ')), g.note ? [g.note] : []).filter(Boolean).join('\n');
       const st0 = G0.find(g => g && g.fold != null && Array.isArray(g.months)), per = st0 && st0.months.length ? st0.months.map(x => x % 12 ? x + '개월' : x / 12 + '년').join('·') : '';
