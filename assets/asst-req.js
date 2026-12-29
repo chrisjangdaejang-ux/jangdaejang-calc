@@ -225,7 +225,7 @@
   const hasPlace = p => !!(p && (p.region || p.q));
   const flat = s => String(s || '').replace(/[\s·,."'‘’“”()\[\]]/g, '');
   /* 개인 조건으로 계산하는 도구(이 계약의 대상이 아님 — 기존 확인을 그대로 받음) */
-  const PERSONAL = /^(chungyak|loan_limit|jeonse_loan|comm_loan|refi_calc|afford|switch_funds|switch_recommend|calc_card|lease_calc|deal_calc|hug_check|kkang_prob|closing_costs|sell_settle|sell_order|house_count|family_transfer|taxrule_calc|cy_rules|cy_special)$|_tax$/;
+  const PERSONAL = /^(chungyak|loan_payment|loan_limit|jeonse_loan|comm_loan|refi_calc|afford|switch_funds|switch_recommend|calc_card|lease_calc|deal_calc|hug_check|kkang_prob|closing_costs|sell_settle|sell_order|house_count|family_transfer|taxrule_calc|cy_rules|cy_special)$|_tax$/;
   /* 글 속 '수 + 단위'(면적·기간)만 읽음 — 표현이 아니라 숫자와 단위 */
   const areaTok = x => [...String(x || '').matchAll(/(\d+(?:\.\d+)?)\s*(평(?!당|균|가|생|일|택|창|촌|점|내|리|면|동)|㎡|m2|m²|제곱)/gi)].map(m => ({ v: +m[1], u: m[2][0] === '평' ? 'p' : 'm' }));
   const KN = { 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10 };
@@ -260,13 +260,17 @@
       const h = o.place(o.here); if (P && h && !overlap(P, h)) return stop('place_conflict', `사용자가 지금 있는 곳은 '${o.here}'이에요 — 그곳으로 다시 부르세요`); }
     else if (rt && (P || a.region)) {   // 지역이 정해진 조회(사전에 없는 이름이어도 근거는 있어야 함)
       let q = nOne;
-      if (!inNow) {
+      /* 조회한 곳이 정말 사용자가 말한 곳이면 근거 칸을 다른 말로 적었어도 맞는 조회: 동 이름이 그 글에 있고, 그 시·군·구를 사용자가 말한 적 있거나 이름이 하나뿐('수성구 범어동' 뒤 '만촌동은?') */
+      const gu = b => b && !b.amb && (b.codes || []).some(c => (P.codes || []).indexOf(c) >= 0), named = L => !!P && L.some(w => (P.dong ? flat(w).indexOf(flat(P.dong)) >= 0 && (gu(o.place(w)) || words.some(z => gu(o.place(z)))) : (b => gu(b) && !b.dong)(o.place(w))));
+      const nmNow = !inNow && named([o.now]), nmBf = !inNow && !nmNow && src === 'before' && named(o.before || []);
+      if (nmNow) q = P;
+      else if (!inNow) {
         if (src === 'none') return stop('need_place', '사용자가 말하지 않은 지역으로 조회하려 했어요. 지역이 필요하면 어느 지역인지 물어보고, 필요 없으면 지역 없이 부르세요');
         if (src !== 'now' && src !== 'before') return stop('place_src', "place_src(now·before·here·none)와 place_said(지역을 말한 사용자 글 그대로)를 넣어 다시 부르세요");
-        if (!quoted(said, src === 'now' ? [o.now] : o.before || [])) return stop('place_said', `place_said '${said}'이(가) ${src === 'now' ? '이번 질문' : '앞 대화의 사용자 말'}에 없어요 — 사용자가 쓴 글자를 그대로 옮기거나, 말한 적이 없으면 물어보세요`);
+        if (!nmBf && !quoted(said, src === 'now' ? [o.now] : o.before || [])) return stop('place_said', `place_said '${said}'이(가) ${src === 'now' ? '이번 질문' : '앞 대화의 사용자 말'}에 없어요 — 사용자가 쓴 글자를 그대로 옮기거나, 말한 적이 없으면 물어보세요`);
         /* 이번 질문에 새 지역이 있으면 그 지역부터. 그 지역을 이미 조회했으면 앞 지역은 견주려고 부른 것 */
         if (src === 'before' && nOne && P && !overlap(P, nOne) && !(o.did || []).some(x => { const d = o.place(x); return d && overlap(d, nOne); })) return stop('place_conflict', `이번 질문에 '${nOne.name}'이(가) 있어요 — 그곳부터 부르세요(앞 지역과 견주는 질문이면 그다음에 앞 지역도 부르세요)`);
-        q = sq; if (!q && flat(rt).indexOf(flat(said)) < 0) return stop('place_said', `place_said '${said}'은(는) 지역·역·단지 이름이 아니에요 — 지역을 말한 글자를 옮기고, 말한 적이 없으면 물어보세요`); }
+        q = nmBf ? P : sq; if (!q && flat(rt).indexOf(flat(said)) < 0) return stop('place_said', `place_said '${said}'은(는) 지역·역·단지 이름이 아니에요 — 지역을 말한 글자를 옮기고, 말한 적이 없으면 물어보세요`); }
       if (q && q.amb) { const ok = P && words.some(w => { const b = o.place(w); return b && !b.amb && overlap(P, b); });   // 같은 이름이 여러 시·도에 있음(중구·신사동): 사용자가 시·도나 구를 말한 적 있어야 함
         if (!ok) return stop('place_many', `'${said}'은(는) 여러 곳에 있어요(${q.amb.slice(0, 5).join(', ')} 등) — 하나를 골라 조회하지 말고 어느 곳인지 짧게 물어보세요`); }
       else {
