@@ -134,7 +134,7 @@
     const L = [1, 2].concat(/월세/.test(h[3] || '') ? [3] : []).map(cellSay).filter(Boolean); return L.length ? `${place} ${lab[0].trim()}${lab[1] ? `(${lab.slice(1).join(' ').trim()})` : ''} 자료예요: ${L.join(', ')}.` : ''; }
   const rowsMo = g => g.rows.map((r, i) => ({ r, mo: Array.isArray(g.months) && g.months.length === g.rows.length ? g.months[i] : moOf(S(r[0]).split('\n')[0]) }));
   /** 조회 하나의 요약 문장 — mo 를 주면 그 기간 줄만(없으면 빈 글 — 다른 기간 줄로 대신하지 않음), 안 주면 부른 기간의 줄 */
-  function sumLine(x, mo) { const g = statOf(x); if (!g) return ''; const own = m => (rowsMo(g).find(z => z.mo === m) || {}).r; return mo ? rowLine(g, own(mo)) : rowLine(g, own(+(x.args || {}).months) || g.rows[0]); }
+  function sumLine(x, mo) { const g = statOf(x); if (!g) return ''; const own = m => (rowsMo(g).find(z => z.mo === m) || {}).r; const a = x.args || {}, ex = [a.jimok && `지목 ${a.jimok}`, a.use && `용도 ${a.use}`].filter(Boolean).join(' · '), l = mo ? rowLine(g, own(mo)) : rowLine(g, own(+a.months) || g.rows[0]); return l && ex && S(g.cap).indexOf(S(a.jimok || a.use)) < 0 ? `[${ex}] ${l}` : l; }
   /** 사용자가 원한 기간(want, 개월들)과 답 문장을 '표의 실제 줄'로 대조(12/29 ChatGPT #943 C·#944) → 바꿀 문장들
       값이 같은지가 아니라 문장이 말한 기간 이름으로 먼저 가름(두 기간의 건수가 우연히 같아도, 0건이어도 가려냄):
       · 이름 없음 = 물어본 기간의 말 → 그 줄 값이 아니면 바꿈 · 다른 기간 이름 → 그 기간 줄 값이 맞고, 물어본 기간 값을 말한 문장이 따로 있을 때만 그대로 */
@@ -152,10 +152,11 @@
     return blk.every(z => one(z.p, z.v)); }
   function wrongRows(text, results, want, said) {
     const AP = mod('JDJ_APERIOD', './asst-period.js'), Q = queriesOf(results).filter(x => isAT(x) && x.r.ok && statOf(x)); if (!AP || !Q.length) return []; want = want || [];
-    const vals = r => r.slice(1).map(cell).filter(v => /\d/.test(v) && v.length >= 2), rows0 = [].concat(...Q.map((x, qi) => rowsMo(statOf(x)).map(z => ({ mo: z.mo, v: vals(z.r), q: qi })))).filter(z => z.mo);
+    const vals = r => r.slice(1).map(cell).filter(v => /\d/.test(v) && v.length >= 2), daysOf = r => { const m = /(\d{4})\.(\d{1,2})\.(\d{1,2})\s*~\s*(?:(\d{4})\.)?(\d{1,2})\.(\d{1,2})/.exec(S(r[0])); if (!m) return 0; const y2 = m[4] || (+m[5] < +m[2] ? +m[1] + 1 : m[1]), n = (Date.UTC(+y2, m[5] - 1, +m[6]) - Date.UTC(+m[1], m[2] - 1, +m[3])) / 864e5 + 1; return n > 0 && n < 4000 ? n : 0; },   // 표 첫 칸의 실제 기간(양 끝 포함)
+    rows0 = [].concat(...Q.map((x, qi) => rowsMo(statOf(x)).map(z => ({ mo: z.mo, v: vals(z.r), q: qi, days: daysOf(z.r) })))).filter(z => z.mo);
     /* 지역·동·종류가 다른 조회를 함께 받았으면, 문장이 말한 조회의 줄하고만 대조(12/29 ChatGPT #944 7차 — '북구 6개월 8건'이 서구 줄에 있다고 통과). 조회끼리 다른 낱말만 이름표로 씀(공통인 '광주'는 뺌) */
-    const KW = { apt: ['아파트'], offi: ['오피스텔'], villa: ['빌라', '연립', '다세대'], house: ['단독', '다가구', '주택'], land: ['토지', '땅'], shop: ['상가', '점포'], comm: ['상가', '점포'], factory: ['공장', '창고'] }, DW = { sale: ['매매'], rent: ['전월세', '전세', '월세'], jeonse: ['전세'], wolse: ['월세'] };
-    const tagOf = x => { const a = x.args || {}; return new Set(S(a.region).split(/\s+/).concat(S(a.dong).split(/\s+/), KW[a.kind] || [], DW[a.deal] || []).map(nz).filter(w => w.length >= 2)); }, TG = Q.map(tagOf), DT = TG.map(g => [...g].filter(w => !TG.every(h => h.has(w))));
+    const KW = { apt: ['아파트'], offi: ['오피스텔'], villa: ['빌라', '연립', '다세대'], house: ['단독', '다가구', '주택'], land: ['토지', '땅'], shop: ['상가', '점포'], comm: ['상가', '점포'], factory: ['공장', '창고'] }, JM = { 대: ['대지'], 전: ['밭'], 답: ['논'] }, DW = { sale: ['매매'], rent: ['전월세', '전세', '월세'], jeonse: ['전세'], wolse: ['월세'] };
+    const tagOf = x => { const a = x.args || {}; return new Set(S(a.region).split(/\s+/).concat(S(a.dong).split(/\s+/), a.use ? [] : KW[a.kind] || [], DW[a.deal] || [], JM[S(a.jimok)] || S(a.jimok).split(/[\s,·]+/), S(a.use).split(/[\s,·]+/)).map(nz).filter(w => w.length >= 2)); }, TG = Q.map(tagOf), DT = TG.map(g => [...g].filter(w => !TG.every(h => h.has(w))));
     const tagsIn = B => { const o = []; [...new Set([].concat(...DT))].forEach(w => { let i = -1; while ((i = B.indexOf(w, i + 1)) >= 0) o.push({ i, e: i + w.length, w }); }); return o.sort((x, y) => x.i - y.i); };
     /** 낱말들이 가리키는 조회 번호들(가장 많이 맞는 조회) — 없으면 null */
     const pickQ = W => { if (!W.length) return null; const n = DT.map(g => W.filter(w => g.indexOf(w) >= 0).length), mx = Math.max(...n); return mx ? new Set(n.map((k, i) => (k === mx ? i : -1)).filter(i => i >= 0)) : null; };
@@ -189,7 +190,7 @@ const T0 = tagsIn(pre), last = T0.length ? T0[T0.length - 1] : null, W1 = last ?
         /* '5건 미만이에요': 부등식을 계산. '20건 이상이면 활발한 편'처럼 기준을 말하는 문장은 뺌 */
         { const q = /^(이상|이하|미만|초과|넘[게는어었습]|을넘|이넘)(.{0,6})/.exec(post); if (q) { if (/^(?:이?면|일때|인곳|인지역|인달|인경우|이어야|은되어야|이?라면)/.test(q[2])) return false; if (!cur.length) return false; const f = q[1] === '이상' ? x => x >= n : q[1] === '이하' ? x => x <= n : q[1] === '미만' ? x => x < n : x => x > n; return !cur.some(f); } }
         const av = AVB.exec(pre), per = /^(?:씩|꼴)/.test(post) && /(한달|매달|월|하루|매일)/.exec(pre); if (av || per) { const day = /하루|매일|^일/.test((av && (av[1] || av[2])) || (per && per[1]) || ''), wk = av && av[1] === '주', P0 = (H.filter(h => h.b < m.index).map(h => h.v).slice(-1).concat(lab)).filter((x, i, A) => i === 0 || !H.length), P1 = P0.length ? P0 : MO;
-          return !P1.some(mo => cntOf(mo).some(x => { const r = x / (day ? mo * 30.4 : wk ? mo * 4.345 : mo); const dg = (m[2].split('.')[1] || '').length; return Math.abs(r - n) <= 0.5 * Math.pow(10, -dg) + (ap ? r * 0.05 : 0) + 1e-9; })) && !(cn.length && extra.indexOf(m[0]) >= 0); }
+          return !P1.some(mo => rows.filter(z => z.mo === mo).some(z => { const x = +((z.v.find(v => /^\d+건$/.test(v)) || '').slice(0, -1) || NaN), dn = z.days; if (!(x >= 0) || ((day || wk) && !dn)) return false; const r = x / (day ? dn : wk ? dn / 7 : mo); const dg = (m[2].split('.')[1] || '').length; return Math.abs(r - n) <= 0.5 * Math.pow(10, -dg) + (ap ? r * 0.05 : 0) + 1e-9; })) && !(cn.length && extra.indexOf(m[0]) >= 0); }
         const up = UP.test(post), dn = DN.test(post), df = DF.test(post) || DB.test(pre);
         if (up || dn || df) { const two = named.length === 2 ? named : named.length === 1 && lab.length + want.length > 0 ? [...new Set(named.concat(want, lab))].slice(0, 2) : !named.length && want.length === 2 ? want : [];
           if (two.length === 2 && two.every(x => cntOf(x).length)) { const R = refH && refH.b < m.index + 1 ? refH.v : null; if (df && !up && !dn) return !cntOf(two[0]).some(x => cntOf(two[1]).some(y => near(Math.abs(x - y), n, ap)));
