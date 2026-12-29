@@ -48,9 +48,11 @@
   }
   /** 부르기 전 대조. o = { now: 이번 말, before: [앞 사용자 말], here: 현재 위치 글자(없으면 ''), place: 글자 → { codes:[…], sido, name } | null(사전으로 읽음) }
       → { args(덧붙인 칸 뺀 것) } | { stop: 결과 } */
+  const quoted0 = (x, L) => !!x && L.some(w => flat(w).indexOf(flat(x)) >= 0);
   function check(name, args0, o) {
-    const a = Object.assign({}, args0 || {}), src = a.place_src, said = String(a.place_said || '').trim(), drop = String(a.cond_drop || '').trim(); let msaid = String(a.months_said || '').trim(), asaid = String(a.area_said || '').trim(), basis = a.area_basis; const notes = []; delete a.cond_drop; delete a.months_said; delete a.place_src; delete a.place_said; delete a.area_basis; delete a.area_said;
+    const a = Object.assign({}, args0 || {}), src = a.place_src, said = String(a.place_said || '').trim(), drop0 = String(a.cond_drop || '').trim(); let drop = drop0, msaid = String(a.months_said || '').trim(), asaid = String(a.area_said || '').trim(), basis = a.area_basis; const notes = []; delete a.cond_drop; delete a.months_said; delete a.place_src; delete a.place_said; delete a.area_basis; delete a.area_said;
     const stop = (why, msg, x) => ({ stop: { ok: false, why, value: Object.assign({ msg }, x || {}) } });
+    if (a.area_free === 'y' && asaid && !areaTok(asaid).length && !AREA.some(k => a[k] != null) && a.py == null && a.pyeong == null) { if (!drop || !quoted0(drop, [o.now])) drop = asaid; asaid = ''; }   // '평수 상관없이 전체'를 면적 글 칸에 적은 것 = 조건을 푼 근거
     const rt = textOf(a), P = rt ? o.place(rt) : null; let scope = '';
     const words = [o.now].concat(o.before || []), quoted = (x, L) => !!x && L.some(w => flat(w).indexOf(flat(x)) >= 0), n = o.place(o.now), nOne = n && !n.amb ? n : null, sq = said ? o.place(said) : null;
     const inNow = !!(P && nOne && (nOne.codes || []).length && overlap(P, nOne));   // 이번 질문에 정말 있는 지역이면 근거 칸을 잘못 적었어도 맞는 조회
