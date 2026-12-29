@@ -18,7 +18,7 @@ check('스위치 켬 + 동의함 → 보냄', C.aiAllowed(ls, true, false) === t
 const calls = [];
 const fx = { pushUnsub: () => calls.push('unsub'), fbClearText: () => calls.push('fbclear') };
 C.set(ls, 'push', true, fx); r = C.set(ls, 'push', false, fx);
-check('알림 동의 철회 → 알림 신청 지우기(pushUnsub) 바로', calls.indexOf('unsub') >= 0 && r.done.some(x => /알림 신청 지움/.test(x)), r);
+check('알림 동의 철회 → 알림 신청 지우기(pushUnsub) 바로', calls.indexOf('unsub') >= 0 && r.done.some(x => /알림 신청 삭제 요청/.test(x)), r);
 C.set(ls, 'fbtext', true, fx); r = C.set(ls, 'fbtext', false, fx);
 check('피드백 질문 글 동의 철회 → 대기열 질문 글 지우기', calls.indexOf('fbclear') >= 0, calls);
 r = C.set(ls, 'ai', false, fx);

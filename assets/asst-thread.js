@@ -127,8 +127,12 @@
       } catch (e) { res(take ? [] : false); }
     });
   }
-  const kvPut = (k, v) => kvOp(k, v, false), freshTake = () => kvOp('fresh', null, true), kvGet = k => kvOp(k, null, 'peek');   // kvGet: 읽기만(지우지 않음) — v97 대표 비서톡 kv/omsend
-  const API = { KEY, MAX, KEEP, parse, trim, load, save, clear, has, mergeMsgs, hashId, inboxTake, seenAdd, isSeen, seenMirror, SEEN_DAYS, SEEN_MAX, freshReset, kvPut, freshTake, kvGet };
+  const kvPut = (k, v) => kvOp(k, v, false), freshTake = () => kvOp('fresh', null, true), kvGet = k => kvOp(k, null, 'peek'),
+    /* 12/29 값 그대로 쓰기(kvPut 은 배열만 저장하고 다른 값은 지움) — null 이면 지움 */
+    kvSet = (k, v) => new Promise(res => { try { const rq = root.indexedDB.open('jdj_asst', 1); rq.onupgradeneeded = () => { try { rq.result.createObjectStore('kv'); } catch (e) {} }; rq.onerror = () => res(false); rq.onsuccess = () => { try { const db = rq.result, tx = db.transaction('kv', 'readwrite'), kv = tx.objectStore('kv'); if (v == null) kv.delete(k); else kv.put(v, k); tx.oncomplete = () => { db.close(); res(true); }; tx.onerror = () => { db.close(); res(false); }; } catch (e) { res(false); } }; } catch (e) { res(false); } }),
+    /* 12/29 값 그대로 읽기(배열이 아닌 것도) — 없으면 null, 읽기 실패면 undefined(없는 것과 구분) */
+    kvPeek = k => new Promise(res => { try { if (!root.indexedDB) return res(null); const rq = root.indexedDB.open('jdj_asst', 1); rq.onupgradeneeded = () => { try { rq.result.createObjectStore('kv'); } catch (e) {} }; rq.onerror = () => res(undefined); rq.onsuccess = () => { try { const db = rq.result, g = db.transaction('kv', 'readonly').objectStore('kv').get(k); g.onsuccess = () => { db.close(); res(g.result == null ? null : g.result); }; g.onerror = () => { db.close(); res(undefined); }; } catch (e) { res(undefined); } }; } catch (e) { res(undefined); } });   // kvGet: 읽기만(지우지 않음) — v97 대표 비서톡 kv/omsend
+  const API = { KEY, MAX, KEEP, parse, trim, load, save, clear, has, mergeMsgs, hashId, inboxTake, seenAdd, isSeen, seenMirror, SEEN_DAYS, SEEN_MAX, freshReset, kvPut, freshTake, kvGet, kvSet, kvPeek };
   root.JDJ_ATHREAD = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

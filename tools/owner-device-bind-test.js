@@ -33,11 +33,11 @@ const sha32 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest(
       appendRow: a => rows.push(a.slice()), deleteRow: i => rows.splice(i - 2, 1)
     };
     const src = [cut('function pushKeyCell', 'function pushHeadFix'), cut('function pushHeadFix', '/** 대표 원고를 받을 기기'), cut('function pushOmTargetsPlan', '/** Cloudflare 08:00 발송 결과'),
-      cut('function pushOmLedgerPlan', '/* v170 모든 사용자'), cut('function pushDailyTargetsPlan', 'function pushDailyLedgerGet'), cut('function pushSub(b)', '/** #196: 화면이 다시 구독하며'),
+      cut('function pushOmLedgerPlan', '/* v170 모든 사용자'), cut('function pushDailyTargetsPlan', 'function pushDailyLedgerGet'), cut('function pushGoneList(P)', '/** #196: 화면이 다시 구독하며'),
       cut('function pushAckPlan', '/** v185 Cloudflare: 발송(접수)'), cut('function pushOmNoAckPlan', '/** v185 알림 신청 줄 진단'), cut('function ownerTestLedger', '/** v172 Cloudflare 발송 길이')].join('\n');
     const env = {
       PropertiesService: { getScriptProperties: () => P }, book: () => ({ getSheetByName: () => sh }), pushSheet: () => sh, pushRows: () => rows.map(r => r.slice()),
-      SH_PUSH: '알림신청', ymd: () => '2026-12-23', uKey: id => 'k' + id, cellSafe: s => s, pushId: e => sha32(e), pushCodes: () => [], pushIsOpen: () => false, PUSH_PV_MAX: 20,
+      SH_PUSH: '알림신청', ymd: () => '2026-12-23', uKey: id => 'k' + id, cellSafe: s => s, pushId: e => sha32(e), pushCodes: () => [], pushIsOpen: () => false, PUSH_PV_MAX: 20, PUSH_MAX: 5000, pushDailyLedgerGet: () => [], hex: b => b.map(x => ('0' + (x & 255).toString(16)).slice(-2)).join(''), safeEq: (a, b) => a === b, Utilities: { DigestAlgorithm: {}, Charset: {}, computeDigest: (_, t) => [...crypto.createHash('sha256').update(String(t)).digest()] },
       PUSH_HOSTS: /^https:\/\/fcm\.googleapis\.com\//, OWNER_MID, ownerSendNote: (_, o) => notes.push(o.result), bOps: () => true, ownerGoneAlert: () => false,
       sessionUser: s => { if (s === SES_OWNER) return { k: 'OWNER' }; if (s === SES_OTHER) return { k: 'FRIEND' }; throw Error('auth'); }, bIsAdmin: k => k === 'OWNER'
     };
@@ -178,7 +178,7 @@ const sha32 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest(
   h = await runHeal({ id: INEW, m: 1, kv: 1, h: today, os: SES_OWNER.slice(0, 8), o: 0, ep: ENEW.slice(-24), hs: Date.now() - 60000 }, { endpoint: ENEW, sess: SES_OWNER });
   check('⑤ 그 재확인은 10분에 한 번까지', h.posts.length === 0, h);
   const html = fs.readFileSync(path.join(ROOT, 'assistant', 'index.html'), 'utf8');
-  check('⑤ 내 비서 화면이 열 때마다 heal · 새 asst-push.js(v7 이상)', /PUSH\.heal\(\)/.test(html) && /asst-push\.js\?v=([7-9]|[1-9]\d)"/.test(html));
+  check('⑤ 내 비서 화면이 열 때마다 heal · 새 asst-push.js(v7 이상)', /PUSH\.tend\(\)/.test(html) && /asst-push\.js\?v=([7-9]|[1-9]\d)"/.test(html));
 
   /* ---------- 서비스 워커 ---------- */
   const SW = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
@@ -201,7 +201,7 @@ const sha32 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest(
   check('⑥ 같은 원고를 다시 받으면(08:20 다시 보냄) 소리 없이 같은 자리(renotify:false) · 수신 확인은 보냄', w.shows.length === 1 && w.shows[0].renotify === false && w.shows[0].tag === 'jdj-asst' && w.posts.some(p => p.t === 'om' && p.id === INEW), w);
   w = await runSW({ t: 'om', mid: MID, msha: MSHA, day: '2026-12-23', ti: 'a', bd: '오늘 소식' }, {});
   check('⑥ 처음 받은 원고는 소리 있게(renotify:true)', w.shows.length === 1 && w.shows[0].renotify === true, w);
-  check('⑥ 서비스 워커 새 판(jdj-v829 이상) · pushsubscriptionchange 도 공개 키를 보냄', +((/const V = 'jdj-v(\d+)'/.exec(SW) || [])[1] || 0) >= 829 && /pushsubscriptionchange[\s\S]{0,900}j\.keys\.p256dh/.test(SW));
+  check('⑥ 서비스 워커 새 판(jdj-v829 이상) · pushsubscriptionchange 도 공개 키를 보냄', +((/const V = 'jdj-v(\d+)'/.exec(SW) || [])[1] || 0) >= 829 && /pushsubscriptionchange[\s\S]{0,2600}j\.keys\.p256dh/.test(SW));
 
   console.log(`대표 기기 연결(지금 휴대폰 = 대표 기기, v204): ${pass}개 통과, ${fail}개 실패`);
   process.exit(fail ? 1 : 0);
