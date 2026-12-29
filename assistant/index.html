@@ -1701,11 +1701,11 @@ html body.gchat-on .jtab{display:flex!important}
     if (!PUSH_OK) return 'soon';
     if (s.ios && !s.standalone) return 'home';
     if (!s.support) return 'no';
-    if (s.on && s.perm === 'granted') return 'on';
+    if (s.on && s.perm === 'granted') return s.bad ? 'bad' : s.m ? 'on' : 'noam';
     return s.on || s.perm === 'denied' ? 'deny' : 'off';
   }
   function drawTop() {
-    var on = consent() === 'on', add = { on: '', off: ' · 휴대폰 알림 꺼짐', deny: ' · 휴대폰 알림 꺼짐', home: ' · 휴대폰 알림은 홈 화면에 추가 뒤', no: ' · 이 화면은 휴대폰 알림 안 됨', soon: ' · 휴대폰 알림은 준비 중' };
+    var on = consent() === 'on', add = { on: '', bad: ' · 휴대폰 알림 다시 연결 필요', noam: ' · 아침 알림 꺼짐', off: ' · 휴대폰 알림 꺼짐', deny: ' · 휴대폰 알림 꺼짐', home: ' · 휴대폰 알림은 홈 화면에 추가 뒤', no: ' · 이 화면은 휴대폰 알림 안 됨', soon: ' · 휴대폰 알림은 준비 중' };
     var lb = on ? '맞춤 소식: 받는 중' + add[phoneSt()] : '맞춤 소식: 꺼져 있어요';
     $('memLb').textContent = lb; $('sbT').textContent = lb;
   }
@@ -1931,13 +1931,13 @@ html body.gchat-on .jtab{display:flex!important}
     $('kakaoTip').hidden = !kk;
     drawTop();   // 켜기·끄기·초대 확인 바로 뒤에도 맨 위 줄이 같은 상태를 보여 주게
     $('iosTip').hidden = !(s.ios && !s.standalone) || !$('invCarry').hidden;
-    $('pushSt').textContent = ph === 'no' ? (s.ios ? '이 아이폰은 휴대폰 알림을 받을 수 없어요(iOS 16.4 이상 필요). 새 소식은 이 대화창에 먼저 쌓아 둬요.' : WHY.support) : ph === 'home' ? '휴대폰 알림: 아직 켜지 않았어요. 아이폰은 홈 화면에 추가한 아이콘으로 열어야 켤 수 있어요.' : ph === 'deny' && !s.on ? WHY.denied : s.on ? '휴대폰 알림: 받는 중' + (s.u ? ' · 중요한 소식은 바로 알려 드려요' : '') + '.' : on ? '휴대폰 알림: 꺼져 있어요. 새 소식은 이 대화창에 먼저 쌓아 둬요.' : '맞춤 소식이 꺼져 있어요. 위 [맞춤 소식 받기]를 누르면 휴대폰 알림 허용도 함께 물어봐요.';
-    $('pushOn').hidden = s.on || !on || ph === 'home' || ph === 'no'; $('pushOff').hidden = !s.on; $('pushU').checked = s.u;
+    $('pushSt').textContent = ph === 'no' ? (s.ios ? '이 아이폰은 휴대폰 알림을 받을 수 없어요(iOS 16.4 이상 필요). 새 소식은 이 대화창에 먼저 쌓아 둬요.' : WHY.support) : ph === 'home' ? '휴대폰 알림: 아직 켜지 않았어요. 아이폰은 홈 화면에 추가한 아이콘으로 열어야 켤 수 있어요.' : ph === 'deny' && !s.on ? WHY.denied : ph === 'bad' ? '휴대폰 알림 연결을 확인하지 못했어요. 아래 [휴대폰 알림 다시 연결]을 눌러 주세요.' : ph === 'noam' ? '휴대폰 알림: 아침 소식은 꺼져 있어요' + (s.u ? ' · 중요한 소식만 바로 알려 드려요' : '') + '.' : s.on ? '휴대폰 알림: 받는 중' + (s.u ? ' · 중요한 소식은 바로 알려 드려요' : '') + '.' : on ? '휴대폰 알림: 꺼져 있어요. 새 소식은 이 대화창에 먼저 쌓아 둬요.' : '맞춤 소식이 꺼져 있어요. 위 [맞춤 소식 받기]를 누르면 휴대폰 알림 허용도 함께 물어봐요.';
+    $('pushOn').hidden = s.on && ph !== 'bad' && ph !== 'noam' || !on || ph === 'home' || ph === 'no'; $('pushOff').hidden = !s.on; $('pushU').checked = s.u;
     /* 12/18 21:13 대표 휴대폰: 화면은 '받는 중'인데 크롬 알림 허용이 꺼져 있었음(2주 오류의 원인) → 허용이 꺼졌으면 그대로 알리고 다시 켜기 단추 */
     var permOff = s.on && s.support && s.perm !== 'granted';
     if (permOff) { $('pushSt').textContent = '휴대폰 알림 허용이 꺼져 있어서 알림이 오지 않아요. 아래 [휴대폰 알림 다시 켜기]를 누르고 [허용]을 눌러 주세요.' + (s.perm === 'denied' ? ' 허용 창이 안 뜨면 크롬 주소창 왼쪽 아이콘 → 권한 → 알림을 [허용]으로 바꿔 주세요.' : ''); $('pushOn').hidden = false; $('pushOn').textContent = '휴대폰 알림 다시 켜기'; }
     /* 일반 방문자: 알림 켜기 단추는 '준비 중'(누를 수 없음) · 시험 알림·중요 소식 선택·시험 발송 기기 정보는 없음 */
-    $('pushOn').disabled = !PUSH_OK; $('pushOn').textContent = PUSH_OK ? (permOff ? '휴대폰 알림 다시 켜기' : '휴대폰 알림 켜기') : '휴대폰 알림 켜기 · 준비 중';
+    $('pushOn').disabled = !PUSH_OK; $('pushOn').textContent = PUSH_OK ? (permOff ? '휴대폰 알림 다시 켜기' : ph === 'bad' ? '휴대폰 알림 다시 연결' : ph === 'noam' ? '아침 알림도 켜기' : '휴대폰 알림 켜기') : '휴대폰 알림 켜기 · 준비 중';
     $('pushTest').hidden = !PUSH_OK; $('pushU').closest('label').hidden = !PUSH_OK;
     if (!PUSH_OK) { $('pushOn').hidden = s.on; $('pushSt').textContent = '휴대폰 알림은 준비 중이에요. 새 소식은 이 대화창에 먼저 쌓아 둬요' + (on ? '.' : ' — [맞춤 소식 받기]를 누르면 이 기기 안에 챙겨 둘게요.'); }
     var id = PUSH_OK ? ownerTestSync() : '';

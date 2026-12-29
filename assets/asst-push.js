@@ -79,10 +79,10 @@
     return a;
   }
 
-  /** 지금 상태: {support, perm, on, m, u} */
+  /** 지금 상태: {support, perm, on, m, u, bad} — bad = 서버가 이 기기 등록을 받아 주지 않았거나 열쇠가 없어 보낼 수 없음(통신이 끊긴 것만으로는 bad 아님) */
   function state() {
     var s = load();
-    return { support: support(), perm: typeof Notification !== 'undefined' ? Notification.permission : 'default', on: !!s.id, m: !!s.m, u: !!s.u, ios: ios(), standalone: standalone() };
+    return { support: support(), perm: typeof Notification !== 'undefined' ? Notification.permission : 'default', on: !!s.id, m: !!s.m, u: !!s.u, bad: !!s.id && (!!s.bad || !s.kv), ios: ios(), standalone: standalone() };
   }
   /* 한 번 켜면 계속(대표 12/27·12/29): 이 기기 브라우저가 만든 구독의 auth 를 이 기기에만 기억해 두고, 알림 주소가 바뀌면 SHA-256(예전 auth | 새 주소)로 '같은 기기'임을 서버에 증명.
      서비스 워커(kv/pset)도 같은 값을 써서 앱을 열지 않아도 주소 바뀜을 스스로 알림. auth 자체는 다시 보내지 않음 */
@@ -178,7 +178,11 @@
             if (sm) s.hs = Date.now();
             return send(r, k, { morning: s.m !== 0, urgent: !!s.u, codes: s.g || [] }, !!s.pv, s.id, s.a, renew).then(function (z) {
               var res = z.res, ks = keysOf(z.sub);
-              if (!res || !res.ok || !res.id) { if (sm) ls.set(STORE, JSON.stringify(s)); return { ok: false, act: z.made ? 'resub' : 'sync', why: 'server' }; }
+              /* 서버가 거절했거나 열쇠를 못 받았으면 '받는 중'으로 두지 않음(ChatGPT #953) · 통신이 끊긴 것(net·noapi)이면 그대로 두고 다음에 다시 */
+              var no = res && !/^(net|noapi)$/.test(String(res.err || '')) && (!res.ok || !res.id), nk = res && res.ok && (!ks || res.k === false || res.k === 0);
+              if (no || nk) { s.bad = 1; if (nk) s.kv = 0; s.h = ''; ls.set(STORE, JSON.stringify(s)); return { ok: false, act: z.made ? 'resub' : 'sync', why: 'server', bad: 1 }; }
+              if (!res || !res.ok || !res.id) { if (sm) ls.set(STORE, JSON.stringify(s)); return { ok: false, act: z.made ? 'resub' : 'sync', why: 'net' }; }
+              s.bad = 0;
               s.id = res.id; s.ep = String(z.sub.endpoint || '').slice(-24); s.h = today(); if (ks) { s.kv = 1; s.a = ks.a; keep(res.id, ks.a, k); } if (sm) s.os = sm; s.o = res.o ? 1 : 0; if (s.m == null) s.m = 1; if (!s.t) s.t = today(); ls.set(STORE, JSON.stringify(s));
               return { ok: true, act: renew ? 'renew' : z.made ? 'resub' : 'sync', o: res.o ? 1 : 0, k: res.k ? 1 : 0, stale: res.stale ? 1 : 0 };
             });

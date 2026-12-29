@@ -11,11 +11,11 @@ const srv = http.createServer((q, s) => { let p = decodeURIComponent(q.url.split
   const b = await PW.chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1', AND = 'Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 Chrome/159.0 Mobile Safari/537.36';
   const open = async o => {
-    const c = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: o.ua || IOS, serviceWorkers: 'block' }), posts = [];
+    const c = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: o.ua || IOS, serviceWorkers: 'block' }), posts = [], p0 = { mode: '', n: 0 };
     await c.route(u => !/^http:\/\/localhost/.test(u.href), async r => { const u = r.request().url(); if (!/script\.google\.com/.test(u)) return r.abort(); let d = {}; try { d = JSON.parse(r.request().postData() || '{}'); } catch (e) {} posts.push(d);
       let j = { ok: false, why: 'x' }; if (/action=pushKey/.test(u)) j = { ok: true, key: 'BAAA' }; else if (d.action === 'betaJoin') j = o.beta === 'off' ? { ok: false, why: 'off' } : d.code === TOK ? { ok: true, live: true } : { ok: false, why: 'gone' };
-      else if (d.action === 'pushSub') j = o.srv === 'fail' ? { ok: false, err: 'x' } : { ok: true, id: 'a'.repeat(32), k: o.srv === 'nokey' ? false : true, o: 0 }; else if (d.action === 'pushUnsub') j = { ok: true };
-      await r.fulfill({ json: j }); });
+      else if (d.action === 'pushSub') j = p0.mode === 'gone1' && !p0.n++ ? { ok: false, gone: 1 } : p0.mode === 'net' ? null : (p0.mode || o.srv) === 'fail' ? { ok: false, err: 'x' } : { ok: true, id: 'a'.repeat(32), k: (p0.mode || o.srv) === 'nokey' ? false : true, o: 0 }; else if (d.action === 'pushUnsub') j = { ok: true };
+      if (!j) return r.abort(); await r.fulfill({ json: j }); });
     await c.addInitScript(o => {
       const G = k => localStorage.getItem(k), sub = () => ({ endpoint: 'https://web.push.apple.com/' + 'x'.repeat(30), toJSON: () => o.nokeys ? {} : { keys: { p256dh: 'P'.repeat(87), auth: 'A'.repeat(22) } }, unsubscribe: async () => { localStorage.removeItem('_sub'); return true; } });
       if (o.sa) Object.defineProperty(navigator, 'standalone', { get: () => true });
@@ -28,7 +28,7 @@ const srv = http.createServer((q, s) => { let p = decodeURIComponent(q.url.split
       }
       if (!G('_i')) { localStorage.setItem('_i', '1'); if (o.tok) localStorage.setItem('jdj_beta_tok', o.tok); }
     }, { sa: o.sa, none: o.none, perm: o.perm, tok: o.tok, nokeys: o.nokeys });
-    const p = await c.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.posts = posts;
+    const p = await c.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.posts = posts; p.p0 = p0;
     await p.goto(U + (o.q || ''), { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => document.getElementById('sbT') && !/불러오는/.test(document.getElementById('pushSt').textContent + '') || document.getElementById('memLb').textContent.length > 3); await p.waitForTimeout(900);
     p.st = () => p.evaluate(() => { const v = i => !document.getElementById(i).hidden, t = i => document.getElementById(i).textContent; return { top: t('sbT'), top2: t('memLb'), det: t('pushSt'), on: v('pushOn'), off: v('pushOff'), carry: v('invCarry'), paste: v('invPaste'), msg: t('invCarryMsg'), mem: t('memMsg'), pm: t('pushMsg'), tok: localStorage.getItem('jdj_beta_tok'), asked: window._asked || 0, w: document.documentElement.scrollWidth }; });
     p.hit = async id => { await p.evaluate(i => document.getElementById(i).click(), id); await p.waitForTimeout(700); return p.st(); };
@@ -53,5 +53,11 @@ const srv = http.createServer((q, s) => { let p = decodeURIComponent(q.url.split
   p = await open({ sa: 1, beta: 'off' }); s = await p.put(TOK); check('초대가 닫혀 있으면 저장 안 함', /닫혀/.test(s.msg) && !s.tok, s);
   p = await open({ ua: AND, tok: TOK }); s = await p.hit('subOn'); check('안드로이드 초대: 그대로 받는 중 · 아이폰 안내 없음', ON(s) && !s.carry && !s.paste, s); check('가로 넘침 없음', s.w === 390, s.w);
   p = await open({ ua: AND, tok: TOK, none: 1 }); s = await p.hit('subOn'); check('알림이 안 되는 앱 속 브라우저: 안 된다고 보임', NOT(s) && /안 됨/.test(s.top), s);
+  /* 다시 열었을 때 서버와 맞지 않는 경우(ChatGPT #953) */
+  const again = async (mode, edit) => { const p = await open({ sa: 1, tok: TOK }); await p.hit('subOn'); await p.evaluate(e => { const s = Object.assign(JSON.parse(localStorage.jdj_apush), { h: '2026-01-01' }, e); localStorage.jdj_apush = JSON.stringify(s); }, edit || {}); p.p0.mode = mode; await p.reload({ waitUntil: 'domcontentloaded' }); await p.waitForTimeout(1800); return p; };
+  for (const [n, m] of [['서버가 등록 거절', 'fail'], ['서버에 열쇠 없음', 'nokey']]) { p = await again(m); s = await p.st(); check('다시 열기 · ' + n + ': 다시 연결 필요로 보임', /다시 연결 필요/.test(s.top) && s.top2 === s.top && /다시 연결/.test(s.det) && s.on, s); p.p0.mode = 'ok'; s = await p.hit('pushOn'); check('단추 한 번으로 회복 · ' + n, ON(s), s); }
+  p = await again('gone1'); s = await p.st(); check('만료된 주소: 묻지 않고 새로 연결해 받는 중', ON(s), s);
+  p = await again('net'); s = await p.st(); check('통신만 끊김: 등록을 끊긴 것으로 바꾸지 않음', ON(s), s);
+  p = await again('ok', { m: 0, u: 1, g: ['11680'] }); s = await p.st(); check('아침은 끄고 중요한 소식만: 구분해 보임', /아침 알림 꺼짐/.test(s.top) && /중요한 소식만/.test(s.det) && s.off && s.on, s);
   await b.close(); srv.close(); console.log(`iphone-invite: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
