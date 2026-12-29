@@ -37,12 +37,6 @@
         if (cnt) out.push({ t: `${lab} 거래 수`, v: `${cnt}건`, s: sp, kind, basis: '' });
       }
     }
-    /* 단지별 표(면적대 시세): 단지마다 자기 번호 — 없으면 AI 가 단지 이름 뒤에 지역 가운데값 번호를 씀('래미안청담로이뷰 28억 5,000만 원' = 청담동 전체 값, 12/30 실제 AI) */
-    for (const g of T) { if (!g || !Array.isArray(g.rows) || !Array.isArray(g.head) || g.head[0] !== '단지' || !/가운데값/.test(S(g.head[2]))) continue;
-      const per = (/(\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약)/.exec(S(g.cap)) || [])[1] || '';
-      g.rows.slice(0, 5).forEach(x => { const nm = line1(x[0]), l1 = S(x[1]).split('\n'), l2 = S(x[2]).split('\n'); if (!nm) return;
-        if (/\d/.test(S(l2[1]))) out.push({ t: `${nm} 최근 1년 거래가 가운데값`, v: clean(l2[1]), s: [per, clean(l2[0])].filter(Boolean).join(' · '), kind: nm, basis: '', ent: nm });
-        if (/\d/.test(S(l1[0]))) out.push({ t: `${nm} 가장 최근 거래`, v: clean(l1[0]), s: clean(l1[1]), kind: nm, basis: '', ent: nm }); }); }
     return out;
   };
   /* 상가·건물 시세(comm_price — rep-core 대표값): 기간 묶음(m3·y1)마다 3.3㎡당 가운데값·건수·총액 가운데값 */
@@ -195,13 +189,11 @@
   const USE = '이 결과의 핵심 숫자(가운데값·건수·기간·3.3㎡당·차이)는 아래 facts 의 자리표시로 쓰세요(facts 가 없는 결과의 숫자는 도구 값 그대로 직접): {{F번호}} = 값과 기간·건수를 한 번에(예: "광교 빌라는 {{F3}}이에요"), {{F번호.v}} = 값만, {{F번호.s}} = 기간·건수만. 한 문장에서 서로 다른 묶음의 숫자를 섞어 잇지 말고, facts 에 없는 숫자는 쓰지 마세요';
   /** 글의 자리표시 채우기 → { text, bad(못 찾은 자리표시), n(채운 수) } — 못 찾은 자리표시가 든 문장은 뺌(지어낸 숫자 없게) */
   function fill(text, facts) {
-    const M = new Map((facts || []).map(f => [S(f.id), f])), bad = [], ENT = [...new Set((facts || []).map(f => f && f.ent).filter(Boolean))]; let n = 0;
+    const M = new Map((facts || []).map(f => [S(f.id), f])), bad = []; let n = 0;
     /* F번호가 아닌 중괄호(6회차 s063-1 '{{해당 결과에 facts 번호가 없어 직접 표기: 5.3%}}'가 화면에 그대로): ':' 뒤 값만 남김(그 숫자는 뒤 숫자 확인을 그대로 거침), 값이 없으면 못 찾은 자리표시로 */
     text = S(text).replace(/\{\{(?!\s*F\d+(?:\.(?:v|s|t))?\s*\}\})([^{}]{0,200})\}\}/g, (m, inner) => { const k = inner.lastIndexOf(':'), val = k >= 0 ? inner.slice(k + 1).trim() : ''; return val && /\d/.test(val) ? val : '{{F0}}'; });
     const sub = S(text).replace(/\{\{\s*(F\d+)(?:\.(v|s|t))?\s*\}\}/g, (m, id, part, at, all) => {
       const f = M.get(id); if (!f) { bad.push(m); return '\u0000'; }
-      /* 단지 이름 바로 뒤에 다른 것(지역 전체·다른 단지)의 번호를 쓴 것 → 그 문장을 뺌(남의 값을 그 단지 값처럼 말하지 않게) */
-      if (part !== 't' && ENT.length) { const pre = S(all).slice(Math.max(0, at - 40), at).replace(/\*/g, ''), e = ENT.find(n0 => { const k = pre.lastIndexOf(n0); return k >= 0 && /^\s*(?:은|는|이|가|의|:|\(|최근|가장|1년|거래|거래가|가운데값|시세|매매|\s)*$/.test(pre.slice(k + n0.length)); }); if (e && f.ent !== e) { bad.push(m); return '\u0000'; } }
       n++;
       if (part === 's') return f.s || ''; if (part === 't') return f.t;
       /* 3.3㎡당 묶음은 값 앞에 기준을 붙임(8회차 l133-1 — '같은 기준 가운데값인 1,184만 원(최근 3개월…)'이 거래가 가운데값 1억 9,952만 원과 같은 기간 대표값 두 개로 읽힘): 바로 앞에 3.3㎡당을 이미 썼으면 그대로 */
