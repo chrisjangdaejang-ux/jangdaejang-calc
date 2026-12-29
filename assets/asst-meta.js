@@ -19,6 +19,8 @@
   /** 글 → { text 줄을 뺀 글, meta 또는 null } — 줄은 모양이 틀려도 언제나 뺌 */
   function parse(raw) {
     const keep = [], got = []; String(raw == null ? '' : raw).split('\n').forEach(l => { const m = /^\s*(?:[`*]*\s*)@@\s*(.*?)[`*\s]*$/.exec(l); if (m) got.push(m[1]); else keep.push(l); });
+    /* 줄을 바꾸지 않고 문장 끝에 이어 쓴 것('…볼까요? @@{"show":[]}' — 12/30 실제 AI 답 78개 중 3개가 화면에 그대로): 어디에 있든 뺌 */
+    keep.forEach((l, i) => { keep[i] = l.replace(/[ \t`*]*@@\s*(\{[^{}\n]*\})[`*]*/g, (m, j) => { got.push(j); return ''; }).replace(/[ \t`*]*@@\s*\{[^{}\n]*$/, m => { got.push(m); return ''; }); });
     if (!got.length) return { text: String(raw == null ? '' : raw), meta: null };
     const text = keep.join('\n').replace(/\n*```[a-z]*\s*```\s*$/, '').replace(/\s+$/, ''); let o = null;
     try { o = got.length === 1 ? JSON.parse(got[0]) : null; } catch (e) { o = null; }
@@ -27,7 +29,7 @@
     return { text, meta };
   }
   /** 쓰는 중인 글에서 이 줄(쓰다 만 것도)을 숨김 */
-  const hide = raw => String(raw || '').replace(/(^|\n)[ \t`*]*@(?:@[^\n]*)?(?=\n|$)/g, '$1');
+  const hide = raw => String(raw || '').replace(/(^|\n)[ \t`*]*@(?:@[^\n]*)?(?=\n|$)/g, '$1').replace(/[ \t`*]*@@\s*(?:\{[^{}\n]*\}?)?[`*]*/g, '').replace(/[ \t]@$/, '');
   /** show → 조회 결과들. 번호가 하나라도 없으면 null(지금 규칙) */
   function shown(meta, results) { if (!meta || !meta.show) return null; const L = meta.show.map(q => (results || []).find(x => x && x.qid === q && x.r && x.r.ok)); return L.every(Boolean) ? L : null; }
   /** 말한 최종 기간(months)과 받은 기간을 통째로 대조 → null(같음·견줄 수 없음) | { want, got, miss, extra, none, retry, items }
