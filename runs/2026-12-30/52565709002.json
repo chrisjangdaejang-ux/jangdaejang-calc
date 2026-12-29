@@ -1,0 +1,65 @@
+{
+ "meta": {
+  "at": "2026-12-30 01:39 KST",
+  "run": "Actions 52565709002",
+  "ref": "claude/lean-ai-on",
+  "set": "../site/tools/ai-live/sets/lean-1230.json",
+  "customer": {
+   "url": "https://chrisjangdaejang-ux.github.io/jangdaejang-calc/",
+   "files": 141,
+   "diff": [
+    "assistant/index.html",
+    "assets/llm-gateway.js",
+    "assets/assistant-v2.js",
+    "assets/asst-req.js",
+    "assets/assistant-tools.js",
+    "assets/asst-view.js"
+   ],
+   "miss": [],
+   "say": "다름(assistant/index.html, assets/llm-gateway.js, assets/assistant-v2.js, assets/asst-req.js, assets/assistant-tools.js)",
+   "sig": "3efb538c3a0a671b"
+  },
+  "engineFatal": "engine:customer-diff",
+  "basis": {
+   "cohort": "고객",
+   "valid": false,
+   "code": "d6de5e7860e6bb0873aca35298f3b8c14afd013f",
+   "customer": "다름(assistant/index.html, assets/llm-gateway.js, assets/assistant-v2.js, assets/asst-req.js, assets/assistant-tools.js)",
+   "site": "https://chrisjangdaejang-ux.github.io/jangdaejang-calc/",
+   "files": 141,
+   "sig": "3efb538c3a0a671b",
+   "target": "v2|gpt-6-luna",
+   "engine": {},
+   "model": {},
+   "server": {},
+   "asked": 0,
+   "live": 0,
+   "mode": "시작 안 함",
+   "planned": 0,
+   "rows": 0,
+   "score": false
+  }
+ },
+ "sum": {
+  "n": 0,
+  "ok": 0,
+  "live": 0,
+  "rate": 0,
+  "liveRate": 0,
+  "won": 0,
+  "p50": 0,
+  "p95": 0,
+  "cats": {},
+  "dom": {},
+  "tools": {},
+  "stop": "target",
+  "fixed": 0,
+  "numCaught": 0,
+  "roundsAvg": 0,
+  "srvP50": 0,
+  "preN": 0,
+  "in5s": 0
+ },
+ "rows": [],
+ "regress": []
+}

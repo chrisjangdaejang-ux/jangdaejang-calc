@@ -1,8 +1,8 @@
-> **고객 성적으로 쓰지 않는 실행** — 멈춘 이유: engine:customer-unknown
+> **고객 성적으로 쓰지 않는 실행** — 멈춘 이유: engine:customer-diff
 
-# 실제 AI 시험 결과 — 2026-12-30 01:35 KST
+# 실제 AI 시험 결과 — 2026-12-30 01:39 KST
 
-- 실행: Actions 52563238582 · 시험한 코드: claude/lean-ai-on · 질문 세트: ../site/tools/ai-live/sets/lean-1230.json · 서버 ?
+- 실행: Actions 52565709002 · 시험한 코드: claude/lean-ai-on · 질문 세트: ../site/tools/ai-live/sets/lean-1230.json · 서버 ?
 - 실제 상담 통과 여부는 미확인입니다.
 - **발화 0개 · 발화 자동 검사 무오류 0개(0%)** · 실제 AI 답 0개(0%) · 숫자 검증 재시도 0 · 걸린 시간 p50 0.0초·p95 0.0초
 - 이번 실행 비용(화면 어림) 약 0원 · **멈춘 이유: target**
