@@ -21,7 +21,7 @@
     '@media(max-width:1023px){html.tdy header.top{min-height:48px;padding-top:4px;padding-bottom:4px}' +
     'html.tdy header.top button,html.tdy header.top>a:not(.brand),html.tdy header.top .jsrch{min-height:40px;height:40px}' +
     'html.tdy header.top #setJump{width:40px;min-width:40px}' +
-    'html.tdy header.top .jsh-btn,html.tdy header.top .jsh-grp{display:none!important}' +
+    'html.tdy header.top .jsh-btn{display:none!important}' +
     /* ② 맞춤 소식 줄 접기(설정 칸이 펼쳐지면 다시 보임) */
     'html.tdy #side:not(.open) #setbar{display:none}' +
     /* ⑥ 입력칸 왼쪽 비서 얼굴 */
