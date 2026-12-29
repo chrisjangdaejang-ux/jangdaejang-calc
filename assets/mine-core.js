@@ -302,7 +302,9 @@
   const BIX = new WeakMap();
   function bigrams(x, out) { for (let i = 0; i < x.length - 1; i++) out.add(x.slice(i, i + 2)); return out; }
   function danjiForms(d) {
-    const f = [], add = x => { if (!x) return; x = String(x); f.push(normLight(x), normName(x)); if (/대림/.test(x)) f.push(normName(x, true), normLight(x).replace(/대림/g, '')); };
+    const f = [], add1 = x => { f.push(normLight(x), normName(x)); if (/대림/.test(x)) f.push(normName(x, true), normLight(x).replace(/대림/g, '')); };
+    /* 이름 가운데 지번 괄호를 뺀 꼴('한(70)빛' → '한빛')도 색인 — matchName 은 그 꼴로도 견주는데 색인에 없어 단지 3,000곳이 넘으면 후보에서 빠졌음(12/29 ChatGPT 검증 #968). 엔진 aliases.py js_forms 도 같음 */
+    const add = x => { if (!x) return; x = String(x); add1(x); const m = midParen(x); if (m !== x) add1(m); };
     add(d.apt); add(String(d.apt || '').replace(DONG_TAIL, ''));
     for (const a of (Array.isArray(d.al) ? d.al : [])) add(a);
     const dn = String(d.dong || '').split(/\s+/).pop(); f.push(normLight(dn), normLight(dongStem(d.dong)), String(d.jibun || ''));

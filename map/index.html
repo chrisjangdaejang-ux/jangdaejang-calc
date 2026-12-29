@@ -3284,7 +3284,10 @@ async function runSearch(){
   /* 12/29 화면 실사용 시험: 대전 자료도 받아 둔 지도에서 '방주아파트'(대전 판암동 — 이름 똑같은 단지는 전국에 하나) → 서울 '방주기픈샘'·'방주샤인'·'대방주공2단지'가 앞이고 9번째.
      시·도별로 찾은 결과를 그냥 이어 붙여서 — 이름이 검색어와 똑같은 단지('아파트'·괄호·띄어쓰기 빼고)를 어느 시·도든 먼저(같은 것끼리는 원래 순서) */
   if (!hint.codes.size && res.length > 1) {
-    const exNm = t => String(t || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, '').replace(/아파트$/, ''), exQ = exNm(text);
+    /* 괄호 속 차수·단지·블록('한빛(1단지)')은 이름의 일부라 남기고, 지번·동 목록 같은 덧붙임만 뺌. 검색어에 괄호를 직접 썼으면 그 안의 글자도 견줌(12/29 ChatGPT 검증 #967 — '한빛(1단지)'가 '한빛' 12곳 뒤로 밀렸음) */
+    const exQp = /\([^)]*\)/.test(text.replace(/\(\s*아파트\s*\)/g, ''));
+    const exNm = t => String(t || '').replace(/\(\s*아파트\s*\)/g, '').replace(/\(([^)]*)\)/g, (m, a) => exQp || /^\s*제?\s*[\dA-Za-z가-힣]{1,3}\s*(?:차|단지|블록|블럭|bl)\s*$/i.test(a) ? a : '')
+      .replace(/\s+/g, '').replace(/제(\d+)(차|단지)/g, '$1$2').replace(/아파트$/, '').toLowerCase(), exQ = exNm(text);
     const ex = x => exQ.length >= 2 && exNm(x.d.apt) === exQ ? 0 : 1;
     if (res.some(x => !ex(x))) res.sort((a, b) => ex(a) - ex(b));
   }
