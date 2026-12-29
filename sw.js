@@ -248,6 +248,7 @@ function omPayload(e) {
     if (String(j.mid).slice(6, 14) !== String(j.day).replace(/-/g, '')) return null;   // owner-·daily- 둘 다 6글자
     const o = { t: String(j.t), mid: String(j.mid), msha: String(j.msha), day: String(j.day), ti: String(j.ti || '').slice(0, 60), bd: String(j.bd || '').slice(0, 160) };
     if (j.t === 'om' && (j.sq === 'a' || j.sq === 'r') && Number.isFinite(+j.st)) { o.sq = j.sq; o.st = Math.floor(+j.st); }   // 12/24 wk14 몇 번째 발송(a=08:00 첫 발송·r=다시 보냄)·보낸 시각(분)
+    if (Number.isFinite(+j.st) && +j.st > 0) o.lat = Math.max(0, Math.min(1440, Math.floor(Date.now() / 60000) - Math.floor(+j.st)));   // 12/29 보낸 뒤 몇 분 만에 휴대폰에 왔는지(이 기기 안에만)
     return o;
   } catch (err) { return null; }
 }
@@ -260,6 +261,7 @@ async function omShow(o) {
   /* 12/25 중복 표시 막기 2(engine #132 안전 조건): 기기 저장소가 늦어 위 확인이 시간 초과여도, 지금 떠 있는 알림 중 같은 원고 id 가 있으면 같은 원고 */
   if (!dup) { try { const ns = await Promise.race([self.registration.getNotifications({ tag: 'jdj-asst' }), new Promise(r => setTimeout(() => r([]), 800))]); dup = (ns || []).some(n => n && n.data && n.data.id === (dy ? 'dy:' : 'om:') + o.mid); } catch (err) {} }
   try { await Promise.race([asstPut(dy ? 'dysend' : 'omsend', [o.day, o.mid, o.msha]), new Promise(r => setTimeout(r, 1500))]); } catch (err) {}
+  if (o.lat != null) { try { await Promise.race([asstPut('lat', [o.day, o.lat]), new Promise(r => setTimeout(r, 800))]); } catch (err) {} }   // 12/29 화면이 '알림이 N분 늦었어요 + 고치는 방법'을 보여 줌
   return { title: '집예보 비서', body: o.bd || o.ti || '오늘 아침 소식이 왔어요. 눌러서 확인해 보세요.', pv: !dy, id: (dy ? 'dy:' : 'om:') + o.mid, dup };
 }
 /* 12/18 engine #410 고객 제보 회신 {t:'rp', rid, ti, bd, re} — 내 비서 대화 줄(inbox)에 넣고, 닉네임(jdj_asst/kv/nick)이 있으면 '○○님' */

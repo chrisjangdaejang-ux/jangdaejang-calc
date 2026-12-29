@@ -541,6 +541,7 @@ html body.gchat-on .jtab{display:flex!important}
 </header>
 
 <main class="wrap" id="app">
+  <div class="warnbox" id="lateBox" hidden></div>
   <p class="warnbox" id="stwarn" hidden>이 휴대폰에 저장할 수 없어요(사생활 보호 모드 등). 대화와 고른 내용은 이 화면을 닫으면 사라져요.</p>
 
   <div class="lay">
@@ -2825,6 +2826,20 @@ html body.gchat-on .jtab{display:flex!important}
   try { PUSH.touch(); } catch (e) {}
   try { if (PUSH.heal) PUSH.heal(); } catch (e) {}   // 알림 주소가 바뀌거나 서버에서 지워져도 앱을 열면 조용히 다시 연결(대표 12/18)
   try { ownerTestSync(); } catch (e) {}
+  /* 12/29(대표 09:19 '원인을 찾아 재발하지 않게'): 서비스 워커가 남긴 '오늘 아침 알림이 몇 분 만에 왔는지'(kv/lat, 이 기기 안에만)가 10분 이상이면
+     늦었다는 사실과 이 브라우저 이름 그대로의 설정 방법을 하루 한 번 보여 줌. 안드로이드만(아이폰은 절전 설정이 달라 안내하지 않음) */
+  try {
+    if (TH.kvGet && /Android/.test(navigator.userAgent || '')) TH.kvGet('lat').then(function (v) {
+      if (!Array.isArray(v) || v[0] !== TODAY || !(+v[1] >= 10) || st.get('jdj_late_x') === TODAY) return;
+      var ap = /SamsungBrowser\//.test(navigator.userAgent) ? '삼성 인터넷' : /Chrome\//.test(navigator.userAgent) ? 'Chrome' : '지금 쓰는 브라우저', mi = Math.floor(+v[1]);
+      var b = $('lateBox');
+      b.innerHTML = '<b>오늘 아침 알림이 ' + (mi >= 60 ? Math.floor(mi / 60) + '시간 ' + (mi % 60 ? mi % 60 + '분 ' : '') : mi + '분 ') + '늦게 도착했어요.</b> 휴대폰의 절전 기능이 알림을 늦췄을 수 있어요.'
+        + '<details><summary>제시간에 받는 방법</summary>① 휴대폰 <b>설정 → 애플리케이션 → ' + ap + ' → 배터리</b>에서 <b>제한 없음</b>을 골라 주세요.<br>② 화면 위에서 아래로 쓸어내려 <b>절전 모드</b>가 켜져 있으면 꺼 주세요.<br><small>휴대폰 기종에 따라 메뉴 이름이 조금 다를 수 있어요.</small></details>'
+        + '<button type="button" class="btn ghost" id="lateX">닫기</button>';
+      b.hidden = false;
+      $('lateX').addEventListener('click', function () { b.hidden = true; st.set('jdj_late_x', TODAY); });
+    }).catch(function () {});
+  } catch (e) {}
   /* engine #234 대표 전용 시험 톡(대표 12/8 10:38 '처음 보낸다 생각하고 다시'): 서비스 워커가 시험 신호를 받았으면(kv/fresh = 오늘)
      오늘 대화(아침 묶음·오늘 질문·답)와 오늘 보낸 기록만 지우고 — 지우기 전 대화 전체를 이 기기 안에 1개 백업(jdj_asst_thread_bak) —
      한 번 다시 열어 처음 받은 것처럼 오늘 아침 묶음을 새로 만들어요. 이전 날짜 대화·관심 단지·일정은 그대로 */

@@ -15235,9 +15235,41 @@ function pushDgGet(P) { try { const m = JSON.parse(P.getProperty('PUSH_DG') || '
    ② 08:00 원고는 대표=1 인 모든 기기로(pushOmTargets — 기기마다 접수·수신 확인 기록 to·recvBy)
    ③ ownerStalePlan: 대표 기기 중 2번 연속 '접수됐지만 수신 확인 없음'이고 그 두 번 모두 다른 대표 기기는 받았으면 그 줄의 대표 표시를 뗌(마지막 대표 기기는 절대 안 뗌)
    ④ 08:20 미수신 경보(pushOmNoAck)가 수신 확인 없는 대표 기기에 같은 원고를 한 번 다시 보냄(Cloudflare — pushOmResent) */
+/* v237(대표 12/29 09:19 '원인을 꼼꼼히 찾아서 재발하지 않게'): 대표 표시가 '마지막에 연 브라우저'를 무조건 따라가, 알림을 바로 받던 브라우저(삼성 인터넷)에서
+   늘 20분쯤 늦게 받는 브라우저(크롬 — 12/28 +22분·12/29 +21분)로 옮겨 갔음. 이제 지금 대표 기기가 최근 3일 안에 5분 안으로 받았고, 새로 연 기기가 최근 7일 안에
+   10분 이상 늦게 받은 기록이 있으면 옮기지 않음. 기록이 없는 새 기기(휴대폰 교체)는 예전처럼 옮김. 대표 카카오 확인 조건은 그대로 */
+const LAT_KEEP_DAYS = 7, LAT_OK_DAYS = 3, LAT_OK_MIN = 5, LAT_LATE_MIN = 10;
+/** 대표 원고 첫 발송(q:'a')이 몇 분 만에 도착했는지 — 번호 앞 6자 → [[시각, 분]…] 기기마다 최근 5개·최근 10대 */
+function pushLatPlan(m, id6, min, now) {
+  const o = m && typeof m === 'object' && !Array.isArray(m) ? m : {}, out = {};
+  if (/^[a-f0-9]{6}$/.test(id6) && Number.isInteger(min) && min >= 0 && min <= 1440) o[id6] = (Array.isArray(o[id6]) ? o[id6] : []).concat([[now, min]]).slice(-5);
+  const last = x => { const a = o[x]; return +(a[a.length - 1] || [])[0] || 0; };
+  Object.keys(o).filter(x => /^[a-f0-9]{6}$/.test(x) && Array.isArray(o[x]) && o[x].length).sort((a, b) => last(b) - last(a)).slice(0, 10).forEach(x => { out[x] = o[x]; });
+  return out;
+}
+/** 저장된 기록 + 발송 로그의 'rx:번호:a:+N분'(이 판을 올리기 전 기록) */
+function pushLatGet(P) {
+  let m = null; try { m = JSON.parse(P.getProperty('PUSH_LAT') || 'null'); } catch (e) { m = null; }
+  m = m && typeof m === 'object' && !Array.isArray(m) ? m : {};
+  let L = null; try { L = JSON.parse(P.getProperty('OWNER_SEND_LOG') || 'null'); } catch (e) { L = null; }
+  const seed = {};
+  (Array.isArray(L) ? L : []).forEach(e => { const k = /^rx:([a-f0-9]{6}):a:\+(\d{1,4})m$/.exec(String(e && e.result || '')); if (k && !Array.isArray(m[k[1]])) (seed[k[1]] = seed[k[1]] || []).push([+e.at || 0, +k[2]]); });
+  return Object.assign(seed, m);
+}
+/** 옮기지 않고 지금 대표 기기를 지킬까? — 지금 기기가 살아 있고(대표=1·아침 켬·키) 제때 받고 있으며, 새 기기는 늦게 받은 기록이 있을 때만 */
+function ownerBindKeep(rows, cur, id, lat, now) {
+  if (!/^[a-f0-9]{32}$/.test(String(cur || '')) || cur === id) return false;
+  const r = (Array.isArray(rows) ? rows : []).find(x => String(x && x[0]) === 'k' + cur);
+  if (!r || Number(r[8]) !== 1 || Number(r[2]) !== 1 || !String(r[7] || '')) return false;
+  const last = k => { const a = lat && Array.isArray(lat[k]) ? lat[k] : [], z = a[a.length - 1]; return Array.isArray(z) && Number.isFinite(+z[0]) && Number.isFinite(+z[1]) ? { age: (now - +z[0]) / 864e5, min: +z[1] } : null; };
+  const c = last(String(cur).slice(0, 6)), n = last(String(id).slice(0, 6));
+  return !!(c && n && c.age >= 0 && c.age <= LAT_OK_DAYS && c.min <= LAT_OK_MIN && n.age >= 0 && n.age <= LAT_KEEP_DAYS && n.min >= LAT_LATE_MIN);
+}
 function ownerCurBind(id, rows) {
   try {
     const P = PropertiesService.getScriptProperties();
+    const cur = String(P.getProperty('PUSH_TEST_DEVICE_ID') || '');
+    if (P.getProperty('PUSH_TEST_ENABLED') === '1' && ownerBindKeep(rows, cur, id, pushLatGet(P), Date.now())) return true;
     if (P.getProperty('PUSH_TEST_ENABLED') === '1' && P.getProperty('PUSH_TEST_DEVICE_ID') !== id) { P.setProperty('PUSH_TEST_DEVICE_ID', id); ownerSendNote(P, { mid: 'device', result: 'device:bind ' + id.slice(0, 6) }); }
     return true;
   } catch (e) { return false; }
@@ -15594,6 +15626,8 @@ function pushRxSave(P, id, k, now, b) {
   let m = null; try { m = JSON.parse(P.getProperty('PUSH_RX') || 'null'); } catch (e) { m = null; }
   P.setProperty('PUSH_RX', JSON.stringify(pushRxPlan(m, id.slice(0, 6), k, now)));
   const nt = pushRxNote(b, id.slice(0, 6)); if (nt) ownerSendNote(P, nt);
+  const kl = nt && /:a:\+(\d+)m$/.exec(nt.result);   // v237 도착 지연 기록(대표 기기 고르기에 씀)
+  if (kl) { try { P.setProperty('PUSH_LAT', JSON.stringify(pushLatPlan(pushLatGet(P), id.slice(0, 6), +kl[1], now))); } catch (e) {} }
   return { ok: true, saved: true, rx: true };
 }
 /** v206 진단(pushDiag)·시험 알림 상태에 붙이는 도착 기록 {번호 앞 6자: [시각, 종류]} */
