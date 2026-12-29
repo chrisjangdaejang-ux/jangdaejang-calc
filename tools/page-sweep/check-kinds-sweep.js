@@ -143,7 +143,8 @@ async function runOne(ctx, base, x, W) {
       await sleep(300);
     }
     const fm = await p.evaluate(() => { const f = document.getElementById('formBox'), v = id => (document.getElementById(id) || {}).value;
-      return { head: f && f.querySelector('b') ? f.querySelector('b').textContent.trim() : '', where: f && f.querySelector('b + small') ? f.querySelector('b + small').textContent.trim() : '',
+      const pd = document.getElementById('picked'), pb = pd && pd.querySelector('b'), pw = pd && pd.querySelector('small,.xchk');   // 연 물건의 제목(#picked) — 양식의 첫 <b>는 글에서 읽은 이름이라 물건 확인에 못 씀
+      return { head: f && !f.hidden && pb ? pb.textContent.trim() : '', where: pw ? pw.textContent.trim() : '',
         kind: (document.querySelector('#fKind button.on') || { dataset: {} }).dataset.k || '', price: v('fPrice'), dep: v('fDep'), rent: v('fRent'), area: v('fArea'), band: v('fBand') }; });
     Object.assign(rec, { pick: fm.head, where: fm.where, fKind: fm.kind, fPrice: fm.price, fDep: fm.dep, fRent: fm.rent, fArea: fm.area });
     if (!fm.head) { rec.fails.push('⑤ 양식이 안 열림'); throw 0; }
@@ -154,7 +155,7 @@ async function runOne(ctx, base, x, W) {
     if (CK.nameScore(x.apt, fm.head, x.dong) < 0.4 && cleanNm(fm.head) !== x.nm) rec.fails.push(`④ 다른 건물·단지(${fm.head} ← ${x.nm})`);
     if (wantT === 'apt' && fm.where && fm.where.indexOf(x.dong.split(' ').pop()) < 0) rec.fails.push(`④ 다른 동(${fm.where} ← ${x.dong})`);
     /* 화면이 스스로 고른 물건도 바로 그 물건인지: 동이 다르면 실패, 이름이 똑같지 않거나 같은 동에 같은 이름이 여럿이면 값 비교는 미판정 */
-    if (wantT !== 'apt' && fm.where && ID.sq(fm.where).indexOf(ID.sq(x.dong)) < 0) rec.fails.push(`④ 다른 동(${fm.where} ← ${x.dong})`);
+    if (wantT !== 'apt' && fm.where && !ID.hasTok(fm.where, x.dong)) rec.fails.push(`④ 다른 동(${fm.where} ← ${x.dong})`);
     if (!rec.fails.length) { const pk = ID.pickOne([{ nm: fm.head, sub: fm.where }], x.want, x.rows); if (pk.i !== 0) { rec.skip = pk.skip || `연 물건 '${fm.head}'(${fm.where})이 글의 '${x.want.nm}'(${x.dong})인지 확인 못 함`; throw 0; } }
     /* 평형을 짐작만 했을 때 화면이 받는 '선택한 평형이 맞아요' 확인 → 사람처럼 눌러 주고 주의로 셈(12/19) */
     if (await p.evaluate(() => { const c = document.getElementById('fBandConfirm'); if (c && !c.checked) { c.click(); return true; } return false; })) rec.warns.push('평형 확인 눌러야 함');

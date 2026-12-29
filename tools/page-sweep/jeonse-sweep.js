@@ -129,6 +129,7 @@ srv.listen(0, '127.0.0.1', async () => {
           /* 카드 제목·동·지번이 그 집과 똑같은지(12/29 ChatGPT 검증 #968 — 앞 네 글자만 맞아도 통과했음) */
           if (x.kind === 'd') { if (ID.sq(res.head.title).indexOf(ID.sq(x.dong)) < 0) rec.fails.push('② 카드에 동 이름이 없음'); }
           else { const c = ID.cardIs(res.head, x); if (c.bad) rec.fails.push('② ' + c.bad); else if (c.skip) { rec.skip = c.skip; throw 0; } }
+          if (x.kind !== 'd' && x.band && res.band.trim() !== x.band) rec.skip = `고른 평형이 '${res.band.trim() || '빈칸'}'이라 '${x.band}' 시세를 확인 못 함`;   // 확인 못 한 것을 통과로 세지 않음(#975)
           if (x.kind !== 'd' && x.band && res.band.trim() === x.band) {
             const v = won2man(res.big);
             if (v == null) { if (!/계약 없음/.test(res.big)) rec.fails.push(`③ 최근 전세 시세 칸을 못 읽음 '${res.big}'`); else rec.warns.push('최근 1년 전세 계약이 있는데 카드는 \'계약 없음\'(3개월 기준)'); }
