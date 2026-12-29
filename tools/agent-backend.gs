@@ -15256,6 +15256,20 @@ function pushLatGet(P) {
   (Array.isArray(L) ? L : []).forEach(e => { const k = /^rx:([a-f0-9]{6}):a:\+(\d{1,4})m$/.exec(String(e && e.result || '')); if (k && !Array.isArray(m[k[1]])) (seed[k[1]] = seed[k[1]] || []).push([+e.at || 0, +k[2]]); });
   return Object.assign(seed, m);
 }
+/** Worker encryptPayload 가 받아들이는 키인지: 공개 키 = 65바이트·04 로 시작·P-256 곡선 위의 점, auth = 16바이트 이상(ChatGPT #951 반례 2 — 글자 수만 맞는 키) */
+function pushB64Bytes(x) {
+  const T = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', out = []; let v = 0, n = 0;
+  for (const c of String(x || '')) { const i = T.indexOf(c); if (i < 0) return null; v = (v << 6 | i) & 0xffffff; n += 6; if (n >= 8) { n -= 8; out.push(v >> n & 255); } }
+  return n === 6 ? null : out;   // 마지막 한 글자만 남는 길이는 base64 가 아님
+}
+function pushKeyUsable(p, a) {
+  try {
+    const P = pushB64Bytes(p), A = pushB64Bytes(a); if (!P || !A || P.length !== 65 || P[0] !== 4 || A.length < 16) return false;
+    const num = z => BigInt('0x' + z.map(b => ('0' + b.toString(16)).slice(-2)).join('')), x = num(P.slice(1, 33)), y = num(P.slice(33));
+    const q = BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff'), b = BigInt('0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b');
+    return x < q && y < q && (y * y - (x * x * x - BigInt(3) * x + b)) % q === BigInt(0);
+  } catch (e) { return false; }
+}
 /** 옮기지 않고 지금 대표 기기를 지킬까? — 지금 기기가 살아 있고(대표=1·아침 켬·키) 제때 받고 있으며, 새 기기는 늦게 받은 기록이 있을 때만 */
 function ownerBindKeep(rows, cur, id, lat, now, ledger) {
   if (!/^[a-f0-9]{32}$/.test(String(cur || '')) || cur === id) return false;
@@ -15264,7 +15278,7 @@ function ownerBindKeep(rows, cur, id, lat, now, ledger) {
   const r = all.find(x => String(x[0]) === 'k' + cur);
   if (!r || Number(r[8]) !== 1) return false;
   const pk = pushOmPick(all, cur).items, t = pk.length === 1 ? pk[0] : null;
-  if (!t || t.id !== cur || !PUSH_HOSTS.test(t.e) || !pushKeyCell({ p: t.p, a: t.a })) return false;
+  if (!t || t.id !== cur || !PUSH_HOSTS.test(t.e) || !pushKeyCell({ p: t.p, a: t.a }) || !pushKeyUsable(t.p, t.a)) return false;
   const last = k => { const a = lat && Array.isArray(lat[k]) ? lat[k] : [], z = a[a.length - 1]; return Array.isArray(z) && Number.isFinite(+z[0]) && Number.isFinite(+z[1]) ? { age: (now - +z[0]) / 864e5, min: +z[1] } : null; };
   const c = last(String(cur).slice(0, 6)), n = last(String(id).slice(0, 6));
   /* 가장 최근 발송을 못 받은 기기는 예전에 빨랐어도 붙잡지 않음(발송 10분 뒤부터 셈) */
