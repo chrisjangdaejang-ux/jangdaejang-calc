@@ -15154,7 +15154,7 @@ function pushDailyTargets(b) {
   const fx = P.getProperty('PUSH_TEST_ENABLED') === '1' ? String(P.getProperty('PUSH_TEST_DEVICE_ID') || '') : '', fixed = /^[a-f0-9]{32}$/.test(fx) ? fx : '';
   const lat = parseJ(P.getProperty('PUSH_LAT'), {});
   /* 새 원고로 이어 갈 때(#978): Worker 가 '답을 못 받아 한 대도 시작하지 않은 번호'(free)라고 알린 것 가운데 아직 '보내는 중'인 줄만 놓아줌 — 접수·불명·실패·다른 번호의 줄은 그대로 */
-  const fr = (Array.isArray(b.free) ? b.free : []).map(String).filter(x => DYC_REQ.test(x) && x !== req).slice(0, 4), ho = fr.length ? S.claims.filter(c => c.st === 'claimed' && fr.indexOf(c.req) >= 0) : [];
+  const fr = DYC_REQ.test(String(b.free || '')) ? String(b.free) : '', ho = fr ? S.claims.filter(c => c.st === 'claimed' && c.req !== req && (c.req === fr || c.req.indexOf(fr + 'v') === 0)) : [];
   Object.keys(ho.reduce((o, c) => { o[c.ref] = 1; return o; }, {})).forEach(rf => { const L = ho.filter(c => c.ref === rf), i = rf.indexOf(':'); L.forEach(c => { c.st = 'released'; });
     pushDailyCommit(P, S, { mid: rf.slice(0, i), msha: rf.slice(i + 1) }, day, now, false, () => { L.forEach(c => S.sh.getRange(c.i, 4, 1, 2).setValues([[c.st, now]])); }); S.dg[rf] = pushDailyDg(S.claims, rf); });
   const mine = S.claims.filter(c => c.req === req), lim = Math.max(1, Math.min(200, Math.floor(Number(b.limit) || 0)));

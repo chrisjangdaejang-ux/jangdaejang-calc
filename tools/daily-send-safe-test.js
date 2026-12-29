@@ -355,6 +355,9 @@ const OK = { ok: true, code: 201 }, REJ = { ok: false, code: 429 };
     for (const n of [1, 6, 11]) for (const m of [2, 4, 5, 6, 7]) for (const ch of [0, 1]) {   // ChatGPT 12/30 00:13 — 답을 못 받은 사이 원고가 새 판으로(두 번까지)
       const v = [dy, mk(2), mk(3)], r = await doRun(n, { ac: A, dy: k => v[k >= 5 ? 2 : k >= 2 ? 1 : 0], lose: (b, k, G) => k <= m && (k === 1 && ch && chg(G, [0, 1], i => (i < n ? A(100 + i) : '')), true) });
       check(`⑪ 답 ${m}번 유실 사이 원고 교체 · ${n}대 · 계정 ${ch ? '바뀜' : '그대로'} — 새 원고로 모두 한 번씩`, good(r, n), show(r)); }
+    for (const n of [1, 6, 11]) for (const [nm, seq, st] of [['v1→v5(번마다 2회)', [1, 2, 3, 4, 5], 2], ['v1→v9(번마다 2회)', [1, 2, 3, 4, 5, 6, 7, 8, 9], 2], ['v1→v7(번마다 1회)', [1, 2, 3, 4, 5, 6, 7], 1], ['v1→v2→v1 되돌림', [1, 2, 1], 2], ['v1→v2→v1→v2', [1, 2, 1, 2], 2], ['v1→v2→v1→v3', [1, 2, 1, 3], 4]]) {   // ChatGPT 12/30 00:26 — 원고가 여러 번 바뀜(판 수 제한 없음)
+      const v = seq.map(mk), r = await doRun(n, { ac: A, dy: k => v[Math.min(v.length - 1, Math.floor(k / st))], lose: (b, k) => k <= st * (v.length - 1) });
+      check(`⑪ 답 유실 사이 원고 ${nm} · ${n}대 — 모두 한 번씩`, good(r, n), show(r)); }
     { const v = [dy, mk(2)]; const r = await doRun(11, { ac: A, dy: k => v[k >= 4 ? 1 : 0], lose: (b, k) => k >= 2 && k <= 4 }); check('⑪ 보낸 5대의 결과 저장이 유실되고 원고가 바뀜 — 11대 모두 한 번씩(이미 보낸 기기에는 새 원고도 안 보냄)', r.dev === 11 && r.max === 1 && r.end, show(r)); }
     { const v = [dy, mk(2)]; const r = await doRun(11, { ac: A, down: t => t >= at('08:50:00') + 1900 && t < at('08:53:00'), dy: k => v[k >= 3 ? 1 : 0], lose: () => false }); check('⑪ 보낸 결과가 끝내 저장되지 않고 원고가 바뀌어도 이미 보낸 기기에는 다시 안 보냄', r.max === 1 && r.dev === 11 && r.end, show(r)); }
     { const G = mkGas([row(0, { 9: A(0) })]), P = (x) => G.post(Object.assign({ proto: 2, mid: dy.id, msha: dy.sha256, day: DAY }, x)), rq = 'aaaaaaaa-bbbbbbbb'; P({ action: 'pushDailyTargets', request: rq, limit: 5 }); G.sheets['알림신청'].rows[0][9] = A(9); P({ action: 'pushDailyTargets', request: rq, limit: 5 });
