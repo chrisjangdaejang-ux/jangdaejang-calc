@@ -206,6 +206,13 @@ check('원고 출처 변수 OMSRC(표시 기록 pv 판단)를 출처 줄이 덮�
   check('정상: 거래 줄 링크 1 · 묶음 줄 링크 4(이름마다)', v[0].links === 1 && v[1].links === 4, v.map(x => x.links));
   check('묶음 줄: 접힌 제목 "나머지 관심 단지 4곳 · 새 거래 소식 없음"이 보이고 기대와 같음', v[1].sum === exp[1].sum && v[1].sum === '나머지 관심 단지 4곳 · 새 거래 소식 없음' && v[1].sumVis, v[1]);
   check('카드: 큰 가격·비교 기준 글자를 써도 관문이 읽는 줄은 계산된 줄 그대로', v[0].t === W.list[0], v[0]);
+  /* 12/29 ChatGPT #908: 평형 앞에 CSS 로 '전용 '이 한 번 더 붙던 것 — 실제 CSS 로 그려 눈에 보이는 글자 전체를 기대 줄과 대조(공급면적 확인 3 · 미확인 2) */
+  { const T = require('../assets/trade-list.js'), sup = { u: { '잠실동|22|QA아파트': [[84.99, 109.34], [59.96, 82.64], [114.5, 158.68]] } }, day = today.replace(/-/g, ''); T.setSupply('11711', sup); O.setSupply('11711', sup);
+    for (const [apt, j, b, w] of [['QA아파트', '22', '84㎡대', '33평형(전용 84㎡대)'], ['QA아파트', '22', '59㎡대', '25평형(전용 59㎡대)'], ['QA아파트', '22', '114㎡대', '48평형(전용 114㎡대)'], ['미확인단지', '23', '84㎡대', '전용 84㎡대'], ['QA아파트', '', '84㎡대', '전용 84㎡대']]) {
+      const d = { code: '11711', dong: '잠실동', apt, band: b, jibun: j }, S9 = { '11711': { g: '11711', date: today, trades: [{ j: j || '22', a: apt, b, d: '잠실동', dt: '20261227', p: 300000, f: 7 }], rents: [] } }, c = A.myWeek([d], S9, {}, today).card, e = O.groupLines([Object.assign(O.expectLine(d, S9['11711'], null, today, false), { d })]);
+      const h9 = CSS + '<div id="chat"><div class="gb bot om"><div class="omdj"><ul>' + R(c, []) + '</ul></div></div></div>'; let x = await read(h9);
+      check(`화면 평형 글자: ${apt} ${j || '지번 모름'} ${b} → ${w}`, O.compareLine(e[0], x[0].t).ok && x[0].t.indexOf(apt + ' ' + w + ' ·') === 0, x[0]);
+      x = await read(h9 + '<style>.gb.om .omdj .mdc-b::before{content:"전용 "}</style>'); check(`오류 주입 — CSS 로 '전용 '을 더 붙임(${b}·${w}): 관문 실패`, !O.compareLine(e[0], x[0].t).ok, x[0]); } }
   /* 차단 2 반례: 보이는 가격만 바꿈 / 가격 칸 삭제(data-line 은 그대로) / 숨김 */
   v = await read(html, () => { document.querySelector('li.mdc .mdc-v').textContent = '9억 3,000만 원'; });
   check('오류 주입 — 보이는 가격만 9억 3,000만: 관문 실패', !O.compareLine(exp[0], v[0].t).ok && v[0].t !== v[0].dl, v[0]);

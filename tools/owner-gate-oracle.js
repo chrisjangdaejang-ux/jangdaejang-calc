@@ -184,7 +184,9 @@ function expectLine(d, S, hist, today, twin) {
 function liRead(x) {
   const vis = el => { if (!el) return false; if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false; const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0' && parseFloat(cs.fontSize) > 4; };
   /* 보이는 글자만(숨긴 칸·0 크기 글자는 빼고) — 카드 모양(큰 숫자·줄바꿈)과 상관없이 글자 차례 그대로 */
-  const seen = el => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let t = '', n; while ((n = w.nextNode())) if (vis(n.parentElement)) t += n.nodeValue; return t.replace(/\s+/g, ' ').trim(); };
+  /* CSS 로 붙인 글자(::before·::after)도 고객 눈에는 글자 — 함께 읽음(12/29 ChatGPT #908: '전용 '이 CSS 로 한 번 더 붙어 '전용 33평형(전용 84㎡대)'로 보였는데 관문은 통과). 그림용(공백·기호만)은 뺌 */
+  const gen = (e, p) => { const s0 = getComputedStyle(e, p), c = s0.content; if (!c || c === 'none' || c === 'normal' || s0.display === 'none' || s0.visibility !== 'visible' || +s0.opacity < .1) return ''; const t0 = (c.match(/"((?:[^"\\]|\\.)*)"/g) || []).map(x => x.slice(1, -1)).join(''); return /[가-힣A-Za-z0-9]/.test(t0) ? t0 : ''; };
+  const seen = el => { let t = ''; const go = e => { if (!vis(e)) return; t += gen(e, '::before'); e.childNodes.forEach(n => { if (n.nodeType === 3) t += n.nodeValue; else if (n.nodeType === 1) go(n); }); t += gen(e, '::after'); }; go(el); return t.replace(/\s+/g, ' ').trim(); };
   const none = x.classList.contains('omdj-none');
   if (none) {   /* 묶음 줄: 접힌 제목(보임) + 펼치면 보이는 이름 목록(접혀 있어 글자는 textContent) */
     const sm = x.querySelector('summary'), nl = x.querySelector('.omdj-nl') || x;

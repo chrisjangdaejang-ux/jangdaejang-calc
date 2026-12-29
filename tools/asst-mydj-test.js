@@ -72,7 +72,7 @@ check('대상: 내 집·관심 등록·최근 대화에서 본 단지(칩과 같
 check('대표 원고 날: 블록을 원고 인사 문단 바로 다음에(그릴 때만 — 원고 글자·omApply 그대로)', /function omBody\(m\)/.test(page) && /out = '<div class="omt-hi">' \+ H\(first\) \+ '<\/div>'/.test(page) && /<b class="omdj-h">내 단지 시세 변화<\/b>/.test(page) && /if \(m\.om\) return row\('<div class="gb bot om" style="white-space:pre-line;max-width:100%">' \+ omBody\(m\)/.test(page));
 /* 화면(412px·미리 보기·구독 없음·원고 있는 날): 원고 안에 블록이 보이고, 관심 단지 이름이 서버로 가지 않음 */
 (async () => {
-  let pw = null; try { pw = require('playwright'); } catch (e) {}
+  let pw = null; try { pw = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) {}
   if (pw) {
     const http = require('http'), OM = require('../assets/owner-msg.js'), ROOT = path.join(__dirname, '..'), MT = { '.html': 'text/html', '.js': 'application/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
     const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), d8 = today.replace(/-/g, '');
