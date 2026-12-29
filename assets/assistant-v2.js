@@ -119,12 +119,15 @@
       if (x.tool === 'area_trades') { const st = (r.tradeTables || []).find(g => g && Array.isArray(g.months) && Array.isArray(g.rows)); if (st) st.rows.forEach((w, i) => { const m = /(\d{4}\.\d{2}\.\d{2})~((?:\d{4}\.)?\d{2}\.\d{2})/.exec(String(w[0] || '')); if (m) put(key(+st.months[i]), String(w[1] || '').split('건')[0], `${dot(m[1], m[2])} 계약`); }); } });
     let out = String(body || '');
     const at = n => new RegExp('(?<![\\d,.])' + n.toLocaleString('ko-KR').replace(/,/g, ',?') + '\\s*건(\\*\\*)?');
-    Object.keys(G).forEach(k => { const L = G[k]; if (new Set(L.map(x => x.n)).size < 2 || L.some((x, i) => L.some((y, j) => j !== i && y.n === x.n))) return;
+    /* 지역이 둘 이상이면 문장이 그 지역을 말할 때만(12/29 ChatGPT #946 — 두 지역이 똑같이 46건·41건일 때 다른 지역 날짜가 붙음) */
+    const RG = [...new Set(Object.keys(G).map(k => k.split('|')[1]))], inReg = (sn, rg) => { if (RG.length < 2) return true; const B = sn.replace(/\s/g, ''), tk = x => (x.match(/[가-힣]+?(?:특별시|광역시|특별자치시|특별자치도|도|시|군|구)/g) || [x]).pop(), me = tk(rg); return B.indexOf(me) >= 0 && !RG.some(x => x !== rg && tk(x) !== me && B.indexOf(tk(x)) >= 0) && !RG.some(x => x !== rg && tk(x) === me && B.indexOf(rg) < 0); };
+    Object.keys(G).forEach(k => { const L = G[k], rg0 = k.split('|')[1]; if (new Set(L.map(x => x.n)).size < 2 || L.some((x, i) => L.some((y, j) => j !== i && y.n === x.n))) return;
       const hit = L.filter(x => at(x.n).test(out)); if (hit.length < 2) return;
       hit.forEach(({ n, d }) => { const y = d.slice(0, 4); let done = false;
         out = out.split('\n').map(line => { if (done || /^\s*\|/.test(line)) return line;
-          return line.split(/(?<=[.!?]\**)(?=\s)/).map(sn => { if (done || !at(n).test(sn)) return sn; done = true;
-            return new RegExp(y + '\\s*[년.]\\s*\\d').test(sn) ? sn : sn.replace(at(n), z => `${z}(${d})`); }).join(''); }).join('\n'); }); });
+          return line.split(/(?<=[.!?]\**)(?=\s)/).map(sn => { if (done || !at(n).test(sn) || !inReg(sn, rg0)) return sn; done = true;
+            const m0 = at(n).exec(sn), b0 = sn.slice(0, m0.index), seg = b0.slice(b0.lastIndexOf('건') + 1).replace(/^\*{0,2}\([^)]*\)/, '') + sn.slice(m0.index + m0[0].length).replace(/^(\([^)]*\))?.*$/, '$1');   /* 그 건수 앞뒤에 이미 날짜가 있는지만(같은 문장의 다른 건수 날짜는 보지 않음) */
+            return new RegExp(y + '\\s*[년.]\\s*\\d').test(seg) ? sn : sn.replace(at(n), z => `${z}(${d})`); }).join(''); }).join('\n'); }); });
     return out;
   }
   function create(o) {
