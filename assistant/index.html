@@ -1040,17 +1040,19 @@ html body.gchat-on .jtab{display:flex!important}
       /* v101 두 AI 실제 AI 시험(GitHub Actions '실제 AI 시험' — tools/ai-live/run.js): 이 기기에 jdj_ai_runner=1 이 있을 때만(시험 브라우저). 사람 화면에는 없음 */
       if (st.get('jdj_ai_runner') === '1' && st.get('jdj_v2_notools') === '1') V2NT = true;   /* v2 비교 시험(도구 없는 같은 모델) — 시험 기기만 */
       if (st.get('jdj_ai_runner') === '1') window.JDJ_ASST_TEST = {
+        eng: function () { return v2On() ? 'v2' : 'v1'; },   // 지금 이 화면의 답 방식(AI 호출 없음) — 시험이 돈을 쓰기 전에 확인
         status: function () { return llmPost({ action: 'llmStatus', code: st.get(LLM_KEY) || '', dev: llmDev }).then(function (r) { HYGW.state.srvLive = !!(r && r.ok && r.live); HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; return r; }); },
         usage: function () { return llmPost({ action: 'aiUsage', code: st.get(LLM_KEY) || '', dev: llmDev }); },
         /* 진단(12/12 실제 AI 전부 chat:fail — 서버가 돌려준 why·OpenAI 응답 코드만, 글 없음): 아주 짧은 질문 한 번(약 1원) */
         probe: function () { return llmPost({ action: 'llm', kind: 'chat', code: st.get(LLM_KEY) || '', dev: llmDev, tier: 'luna', round: 1, tools: [], start: { text: '전세가율이 뭐예요? 한 문장으로', turns: [], today: TODAY } }).then(function (r) { return { ok: !!(r && r.ok), why: r && r.why || '', code: r && r.code || 0, srv: r && r.srv || '', model: r && r.model || '', et: r && r.et || '', ec: r && r.ec || '', em: r && r.em || '', org: r && r.org || '', proj: r && r.proj || '' }; }).catch(function (e) { return { ok: false, why: 'net:' + String(e && e.message || '').slice(0, 40) }; }); },
         wk: function () { return AST ? { ep: AST.wkOn({ action: 'llm' }) ? 'worker' : 'gas', n: AST.state.n, last: AST.state.last, fails: AST.state.fails, until: AST.state.until ? AST.state.until - Date.now() : 0 } : null; },   // 새 AI 상담 서버 전환 상태(시험 기록용 — 몇 번 새 서버·구글·자동 전환, 마지막 실패 이유)
         report: function (rep) { return llmPost({ action: 'llmEval', code: st.get(LLM_KEY) || '', dev: llmDev, rep: rep }); },
-        ask: function (t, turns, users) { var t0 = Date.now(), tf = 0, pc = ''; return Promise.all([hyIx(), futLoad()]).then(function () { return HY.handle(t, null, { first: 1, live: true, turns: turns || [], users: Array.isArray(users) ? users.slice(-40) : null, onPre: function (c) { if (!tf) { tf = Date.now(); pc = String(c && c.head || '').slice(0, 120); } return true; } }); }).then(function (r) {
+        ask: function (t, turns, users) { var t0 = Date.now(), tf = 0, pc = ''; return Promise.all([hyIx(), futLoad()]).then(function () { return answerBy(t, null, { first: 1, live: true, turns: turns || [], users: Array.isArray(users) ? users.slice(-40) : null, onPre: function (c) { if (!tf) { tf = Date.now(); pc = String(c && c.head || '').slice(0, 120); } return true; } }); }).then(function (r) {
           var tr = (r && r.trace) || {}, m = r && r.msgs && r.msgs[0], done = Date.now() - t0;
           return { first: tf ? tf - t0 : done, done: done, preCard: pc,   // v20 첫 내용 표시 시간(먼저 보여 주는 카드 — 없으면 AI 답이 온 때)·완료 시간
-            live: !!(r && r.msgs && tr.live), text: m && m.hy ? String(m.hy.t || '') : '', kind: m ? (m.hy ? 'hy' : m.card ? 'card' : 'text') : '', links: m && m.hy ? (m.hy.links || []).length : 0, asOf: m && m.hy ? m.hy.asOf || '' : '',
-            tools: tr.tools || [], res: tr.res || [], won: tr.won || 0, fixed: tr.fixed || 0, dropped: (tr.dropped || []).length, dropped0: (tr.dropped0 || []).length, model: tr.model || '', rounds: tr.rounds || 0, lat: tr.lat || (r && r.lat) || null, pre: tr.pre || 0, why: (r && r.fallback) || '' }; }); } };
+            eng: tr.v2 ? 'v2' : 'v1',   // 사람 화면(hybrid)과 같은 답 — 12/29 시험이 옛 답(v1)을 재던 것
+            live: !!(r && r.msgs && tr.live), text: m && m.hy && !m.hy.fail ? String(m.hy.t || '') : '', kind: m ? (m.hy ? 'hy' : m.card ? 'card' : 'text') : '', links: m && m.hy ? (m.hy.links || []).length : 0, asOf: m && m.hy ? m.hy.asOf || '' : '',
+            tools: tr.tools || [], res: tr.res || [], won: tr.won || 0, fixed: tr.fixed || 0, dropped: (tr.dropped || []).length, dropped0: (tr.dropped0 || []).length, model: tr.model || '', rounds: tr.rounds || 0, lat: tr.lat || (r && r.lat) || null, pre: tr.pre || 0, why: (r && r.fallback) || (tr.v2fail ? 'chat:' + tr.v2fail : '') }; }); } };
       /* 실제 AI 표본 시험(assets/asst-llm-eval.js — 대표 12/10 10:41 ③·⑤): 이 기기(시험 코드)에서만. 시작 전 예상 비용, 한 번 상한 3,000원, 결과는 숫자만 서버(llmEval)에 */
       var EV = window.JDJ_LLMEVAL, evSet = null;
       if (EV && $('evRow')) {
@@ -1063,7 +1065,7 @@ html body.gchat-on .jtab{display:flex!important}
           if (!window.confirm('실제 AI 로 표본 ' + e.n + '개를 차례로 물어봐요. 예상 비용 약 ' + e.won.toLocaleString('ko-KR') + '원(한 번 상한 3,000원, 서버 시험 예산 안). 시작할까요?')) return;
           $('evGo').disabled = true; $('evMsg').textContent = '시작했어요. 이 화면을 열어 둔 채로 기다려 주세요.';
           EV.run(evSet, { maxWon: 3000,
-            ask: function (t, turns) { return HY.handle(t, null, { first: 1, live: true, turns: turns }).then(function (r) { var tr = (r && r.trace) || {}, m = r && r.msgs && r.msgs[0]; return { live: !!(r && r.msgs && tr.live), text: m && m.hy ? String(m.hy.t || '') : '', tools: tr.tools || [], won: tr.won || 0, fixed: tr.fixed || 0, dropped: (tr.dropped || []).length, dropped0: (tr.dropped0 || []).length, model: tr.model || '', why: (r && r.fallback) || '' }; }); },
+            ask: function (t, turns) { return answerBy(t, null, { first: 1, live: true, turns: turns }).then(function (r) { var tr = (r && r.trace) || {}, m = r && r.msgs && r.msgs[0]; return { live: !!(r && r.msgs && tr.live), text: m && m.hy ? String(m.hy.t || '') : '', tools: tr.tools || [], won: tr.won || 0, fixed: tr.fixed || 0, dropped: (tr.dropped || []).length, dropped0: (tr.dropped0 || []).length, model: tr.model || '', why: (r && r.fallback) || '' }; }); },
             onStep: function (i, n, row) { $('evMsg').textContent = i + '/' + n + ' 진행 중 · 방금 ' + (row.ok ? '통과' : '실패') + ' · ' + (row.ms / 1000).toFixed(1) + '초'; } })
           .then(function (R) {
             var m = R.sum;
@@ -1107,6 +1109,8 @@ html body.gchat-on .jtab{display:flex!important}
   /* v2 켜기(대표 12/28 11:07 '켜 — 수정된 버젼으로 사용할 수 있게'): 기본 v2.
      되돌리기 한 곳: V2_DEFAULT = false(코드) 또는 서버 설정 ASST_V2 === false(배포 없이 즉시). 기기만 끄기: 주소 ?v2=0(이 기기에 기억) · 다시 켜기 ?v2=1 */
   var V2_DEFAULT = true;
+  /* AI 에게 묻는 길은 여기 하나 — 고객 화면·새벽 자동 시험·표본 시험이 모두 이 함수로(대표 12/29 '다시는 나와서는 안 돼': 12/28 새 답을 켤 때 고객 화면만 바뀌고 시험은 옛 답을 재던 것). 다른 곳에서 HY·HYV2 의 handle 을 직접 부르지 않음(시험 tools/ai-live-samepath-test.js 가 막음) */
+  function answerBy(t, hst, info) { return (v2On() ? HYV2 : HY).handle(t, hst, info); }
   function v2On() {
     try { var q = /[?&]v2=([01])/.exec(location.search || ''); if (q) st.set('jdj_v2', q[1]); } catch (e) {}
     if (!HYV2) return false;
@@ -1152,9 +1156,9 @@ html body.gchat-on .jtab{display:flex!important}
   }
   function hybrid(t, info) {
     TYP.live = '';
-    return Promise.all([hyIx(), futLoad()]).then(function (a) { return a[0]; }).then(function (ix) { if (!ix) return null; return (v2On() ? HYV2 : HY).handle(t, TS.meta.hy || null, info); }).then(function (r) {
+    return Promise.all([hyIx(), futLoad()]).then(function (a) { return a[0]; }).then(function (ix) { if (!ix) return null; return answerBy(t, TS.meta.hy || null, info); }).then(function (r) {
       if (r && r.hst) TS.meta.hy = r.hst;
-      if (st.get('jdj_ai_runner') === '1') window.JDJ_LAST_TRACE = r && r.trace ? { tools: r.trace.tools || [], res: r.trace.res || [], live: !!r.trace.live, won: r.trace.won || 0, model: r.trace.model || '' } : { fb: (r && r.fallback) || 'none' };   /* 실제 화면 시험 브라우저만(사람 화면 아님): 채점 AI 에 도구 결과 근거 */
+      if (st.get('jdj_ai_runner') === '1') window.JDJ_LAST_TRACE = r && r.trace ? { eng: r.trace.v2 ? 'v2' : 'v1', lat: r.trace.lat || null, tools: r.trace.tools || [], res: r.trace.res || [], live: !!r.trace.live, why: r.trace.v2fail || '', won: r.trace.won || 0, model: r.trace.model || '' } : { fb: (r && r.fallback) || 'none' };   /* 실제 화면 시험 브라우저만(사람 화면 아님): 채점 AI 에 도구 결과 근거 */
       if (r && r.fallback) T('asst_hy', { v: 'fb', why: String(r.fallback).slice(0, 20) }); else if (r && r.msgs) T('asst_hy', { v: 'ok', live: r.trace && r.trace.live ? 1 : 0 });
       if (r && r.msgs && $('llmSt')) { var lv = !!(r.trace && r.trace.live); $('llmSt').textContent = lv ? '실제 AI 연결됨' + (r.trace.model ? ' · ' + r.trace.model : '') : '시험 응답'; $('llmSt').className = 'llmst' + (lv ? ' on' : ''); aiDot(lv); }
       if (r && r.msgs && HYB && HYB.webWant && HYB.webWant(t)) try { webKick(t, r.msgs); } catch (e) {}   /* v162 매물 질문: 답 아래에 웹 매물 광고 칸(대표 12/17 14:23) */

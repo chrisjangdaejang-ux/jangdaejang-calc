@@ -1153,7 +1153,7 @@
         const nQ = Math.min(qq.length, Math.max(3, MAX - att.length - Lf.length)), q1 = att.concat(qq.slice(0, Math.max(0, Math.min(nQ, MAX - att.length))));
         const l1 = Lf.slice(0, Math.max(0, MAX - q1.length));
         if (Array.isArray(msg.hy.links)) msg.hy.links = l1; if (Array.isArray(msg.hy.quick)) msg.hy.quick = q1; }
-      return { msgs: [msg], hst: hst || null, trace: { v2: 1, chat: 1, live: true, supBad: supBad.length ? supBad.map(b => `${b.said}≠${b.best}(${b.col})`) : undefined, ppSus: ppSus.length ? ppSus.length : undefined, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed, tools: results.map(x => x.tool), res: results.map(x => ({ tool: x.tool, ok: !!(x.r && x.r.ok), why: x.r && x.r.why })), lat: r.lat, v2try: tries.length ? tries : undefined } };
+      return { msgs: [msg], hst: hst || null, trace: { v2: 1, chat: 1, live: true, supBad: supBad.length ? supBad.map(b => `${b.said}≠${b.best}(${b.col})`) : undefined, ppSus: ppSus.length ? ppSus.length : undefined, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed, tools: results.map(x => x.tool), res: results.map(x => ({ tool: x.tool, args: x.args, r: x.r, ok: !!(x.r && x.r.ok), why: x.r && x.r.why })), lat: r.lat, v2try: tries.length ? tries : undefined } };
     }
     return { handle, contract, tidy };
   }
