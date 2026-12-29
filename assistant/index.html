@@ -1305,7 +1305,7 @@ html body.gchat-on .jtab{display:flex!important}
     if (dj) {
       var wt = dj.rows.some(function (r) { return r.none && /확인 중/.test(r.t); }), nn = dj.rows.some(function (r) { return r.none && !/확인 중/.test(r.t); });
       /* 12/28 독립 QA: 자료를 못 받은 단지(확인 중)를 '거래 없음'으로 단정하지 않음 */
-      out += '<p class="omt-lead">' + (has ? '관심 단지에 새 거래 소식이 있어요' + (wt ? ' · 일부 단지는 오늘 자료를 확인하고 있어요' : '') : nn ? '관심 단지에 이번 주 새 거래 소식은 없어요' + (wt ? ' · 일부 단지는 오늘 자료를 확인하고 있어요' : '') : '관심 단지의 오늘 자료를 확인하고 있어요') + '</p>';
+      out += '<p class="omt-lead">' + (has ? '관심 단지에 새 거래 소식이 있어요' + (wt ? ' · 일부 단지는 오늘 자료를 확인하고 있어요' : '') : nn ? (dj.rows.some(function (r) { return r.none && /까지 확인/.test(r.t); }) ? '확인한 자료까지는 관심 단지의 새 거래 소식이 없어요' : '관심 단지에 이번 주 새 거래 소식은 없어요') + (wt ? ' · 일부 단지는 오늘 자료를 확인하고 있어요' : '') : '관심 단지의 오늘 자료를 확인하고 있어요') + '</p>';
       out += '<div class="omdj"><b class="omdj-h">내 단지 시세 변화</b><ul>' + mydjItems(dj) + '</ul><small class="omdj-at">' + esc(dj.at || '') + ' · 이 기기에서 계산(서버로 보내지 않음)</small></div>';
     }
     if (P.pre.length) out += '<div class="omt-pre">' + P.pre.map(H).join('\n\n') + '</div>';
@@ -1345,7 +1345,7 @@ html body.gchat-on .jtab{display:flex!important}
     return M.rows.map(function (r) {
       if (r.none) {
         var n = r.none.length, wait = /확인 중/.test(r.t);
-        var sum = wait ? '자료 확인 중인 관심 단지 ' + n + '곳' : (has || none.length > 1 ? '나머지 관심 단지 ' : '관심 단지 ') + n + '곳 · 새 거래 소식 없음';
+        var sum = wait ? '자료 확인 중인 관심 단지 ' + n + '곳' : (has || none.length > 1 ? '나머지 관심 단지 ' : '관심 단지 ') + n + '곳 · 새 거래 소식 없음' + ((/\([^)]*까지 확인\)/.exec(r.t) || [''])[0]);
         return '<li class="omdj-none" data-line="' + esc(r.line || '') + '"><details><summary>' + esc(sum) + '</summary><div class="omdj-nl">' + r.none.map(function (lab, i) { var d = (r.ds || [])[i], hr = d ? djLink(d, d.band) : ''; return hr ? '<a class="omdj-na" href="' + esc(hr) + '">' + esc(lab) + '</a>' : esc(lab); }).join(', ') + ' <span>— ' + esc(r.t) + '</span></div></details></li>';
       }
       var d = r.d || {}, hr = djLink(d, d.band), lab = String(r.lab || ''), bd = d.band && A.bandPy ? A.bandPy(d.band, d) : '', nm = bd && lab.slice(-bd.length - 1) === ' ' + bd ? lab.slice(0, -bd.length - 1) : lab;
