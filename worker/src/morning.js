@@ -254,20 +254,25 @@ async function dailyOne(t, text, env, now, deps, open) {
 export async function dailyMorning(env, now, deps) {
   deps = deps || {};
   const day = kstDay(now), call = deps.gas || ((b, ms) => gas(env, b, ms)), clock = deps.clock || Date.now, t0 = clock();
-  let dy = deps.dy;
-  if (dy === undefined) { try { const r = await (deps.fetch || fetch)(RAW_DAILY + '?t=' + now, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(15000) }); dy = r.ok ? await r.json() : null; } catch (e) { dy = null; } }
+  let dy = deps.dy, net = false;
+  if (dy === undefined) { try { const r = await (deps.fetch || fetch)(RAW_DAILY + '?t=' + now, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(15000) }); dy = r.ok ? await r.json() : null; net = !r.ok; } catch (e) { dy = null; net = true; } }
+  if (net) return { act: 'skip', why: 'msg_net', more: true, retry: 1, pend: deps.pend };   // 원고를 받지 못함(연결 문제) — 원고가 없는 것과 구분해 조금 뒤 다시
   const bad = await checkDaily(dy, day);
   if (bad) return { act: 'skip', why: 'msg_' + bad };
   const msg = { proto: 2, mid: dy.id, msha: dy.sha256, day }, run = deps.run || dailyRid(), text = JSON.stringify(dailyPayloadOf(dy, now));
   const max = deps.maxReq || Number(env && env.DAILY_MAX_REQ) || DAILY_REQ, sum = { n: 0, okN: 0, rej: 0, bad: 0, unk: 0, gone: 0, held: 0 };
   const open = () => { const el = clock() - t0; return el <= DAILY_MS && phaseOf(now + el) === 'send'; };   // 08:00~08:59 · 한 실행 240초
-  let used = 1, more = false, recorded = true, why = '', tg = null, request = run + '-' + dailyRid();
+  let used = 1, more = false, recorded = true, why = '', tg = null, request = deps.pend || run + '-' + dailyRid(), retry = 0, pend;
   if (max < 16 || !open()) return { act: 'skip', why: 'limit', more: true, held: 0, total: 0, withKey: 0 };
   const ask = async () => { tg = null; for (let i = 0; i < 2 && !tg; i++) { tg = await call(Object.assign({ action: 'pushDailyTargets', request, limit: DAILY_BATCH }, msg), 40000); used += 2; if (tg && tg.err === 'server') tg = null; } };
   let moved = 0;
   await ask();
+  if (deps.pend && tg && !tg.ok) { request = run + '-' + dailyRid(); await ask(); }   // 기억해 둔 번호를 더 쓸 수 없음(원고가 새 판으로 바뀜 등) → 새 번호로
   for (;;) {
-    if (!tg || !tg.ok) { why = 'targets'; more = sum.n > 0; break; }
+    /* 명단 답을 끝내 못 받음(연결 문제): 서버는 이 번호로 기기를 잡아 뒀을 수 있지만 여기서는 한 대도 시작하지 않았으니, 번호를 기억했다가 다음 알람이 '같은 번호'로 물음
+       → 잡아 둔 기기를 그대로(그사이 계정이 바뀐 기기는 놓아주고) 돌려받아 빠짐도 중복도 없음(#978 — 답이 두 번 유실) */
+    if (!tg) { why = 'targets'; more = true; retry = 1; pend = request; break; }
+    if (!tg.ok) { why = 'targets'; more = sum.n > 0; break; }
     const items = tg.items;
     if (tg.proto !== 2 || tg.request !== request) { why = 'server_old'; break; }
     if (!Array.isArray(items) || items.length > DAILY_BATCH || new Set(items.map(t => t && t.id)).size !== items.length) { why = 'targets_bad'; break; }
@@ -287,13 +292,14 @@ export async function dailyMorning(env, now, deps) {
     const body = Object.assign({ action: 'pushDailyLedger', request, res }, msg); if (go) body.next = { request: run + '-' + dailyRid(), limit: DAILY_BATCH };
     let led = null;
     for (let i = 0; i < 3 && !(led && led.ok); i++) { led = await call(body, 40000); used += 2; }
-    if (!(led && led.ok)) { recorded = false; why = 'ledger'; break; }   // 서버가 저장을 못 하는 상태 — 더 잡지 않고 다음 실행에
+    if (!(led && led.ok)) { recorded = false; why = 'ledger'; if (more && (!led || led.err === 'server')) { retry = 1; if (go) pend = body.next.request; } break; }   // 서버가 저장을 못 하는 상태 — 더 잡지 않고 다음 실행에
     if (!go) { if (more) why = 'limit'; break; }
     request = body.next.request; tg = led.next;
   }
   const tail = { total: tg && tg.total || 0, withKey: tg && tg.withKey || 0, badKey: tg && tg.badKey || 0, dup: tg && tg.dup || 0 };   // badKey = 암호화할 수 없는 키라 보내지 못한 기기 수(1/1 성공처럼 보이지 않게 — #977)
-  if (!sum.n) return Object.assign({ act: 'skip', why, more, held: sum.held }, tail);
-  return Object.assign({ act: 'send' }, sum, { recorded, more, why }, tail);
+  const rt = retry ? { retry, pend } : {};   // 연결 문제로 멈춤 — ledger.js 알람이 조금 뒤 이어 감(pend = 답을 못 받은 번호)
+  if (!sum.n) return Object.assign({ act: 'skip', why, more, held: sum.held }, rt, tail);
+  return Object.assign({ act: 'send' }, sum, { recorded, more, why }, rt, tail);
 }
 
 /** 08:00 실행: 대표 원고(예전과 똑같이) → 공용 원고. 시험에서 대표 원고만 넣으면(deps.om 만) 공용 원고는 건너뜀 */

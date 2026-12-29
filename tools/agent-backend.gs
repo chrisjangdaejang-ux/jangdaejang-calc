@@ -15230,7 +15230,8 @@ function pushDailyLedger(b) {
     const mine = S.claims.filter(c => c.req === String(b.request || '') && c.ref === b.mid + ':' + b.msha), m = {}, to = { ok: 'accepted', rej: 'rejected', bad: 'failed', held: 'released', gone: 'gone' };
     if (!mine.length) return { ok: false, err: 'request_not_claimed' };
     (Array.isArray(b.res) ? b.res : []).forEach(x => { if (Array.isArray(x)) m['k' + x[0]] = to[x[1]] || 'unknown'; });
-    let okNow = false; mine.forEach(c => { if (c.st === 'claimed') { c.st = m[c.k] || 'unknown'; c.at = now; if (c.st === 'accepted') okNow = true; } });
+    let okNow = false; mine.forEach(c => { if (c.st === 'claimed' || c.st === 'released' && m[c.k] && m[c.k] !== 'released') {   // 늦게 처리된 앞 요청이 놓아줬더라도 실제로 보낸 결과가 있으면 그 결과로(다른 요청이 다시 보내지 않게)
+      c.st = m[c.k] || 'unknown'; c.at = now; if (c.st === 'accepted') okNow = true; } });
     status = pushDailyCommit(P, S, b, day, now, okNow, () => {
       if (mine[mine.length - 1].i - mine[0].i === mine.length - 1) S.sh.getRange(mine[0].i, 4, mine.length, 2).setValues(mine.map(c => [c.st, c.at]));
       else mine.forEach(c => S.sh.getRange(c.i, 4, 1, 2).setValues([[c.st, c.at]]));
