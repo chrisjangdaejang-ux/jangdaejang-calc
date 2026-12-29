@@ -16,8 +16,8 @@ const DAY = '2026-12-29', OT = '시험용 아침 소식이에요.\n\n단추가 �
 const OM = { v: '2', id: 'owner-20261229-v1', date: DAY, from: DAY, to: DAY, send: true, text: OT, choices: [['시험 단추', '시험 질문']], src: 'test', sha256: require('crypto').createHash('sha256').update(OT).digest('hex') };
 const collect = async () => {
   const frame = () => new Promise(r => { let d = 0; const f = () => { if (!d) { d = 1; r(); } }; requestAnimationFrame(f); setTimeout(f, 60); });
-  /* 스크롤 위치에 따라 비켜 숨는 떠 있는 단추(각각 전용 시험)는 재는 동안 빼 둠 · 첫 방문 때 잠깐 뜨는 안내 풍선(#jrp-hint, 느린 CI 에서 아래쪽 링크를 덮던 원인)도 뺌 */
-  const fx = document.createElement('style'); fx.textContent = '#jrp-tab,#jrp-hint,#toEnd{display:none!important}'; document.head.appendChild(fx);
+  /* 스크롤 위치에 따라 비켜 숨는 떠 있는 단추(각각 전용 시험)는 재는 동안 빼 둠 */
+  const fx = document.createElement('style'); fx.textContent = '#jrp-tab,#toEnd{display:none!important}'; document.head.appendChild(fx);
   /* 이름: id → data-pan → 글자(+링크 목적지). 같은 이름이 여럿이면 #2, #3 으로 개수까지 셈. 못 누르는(disabled) 것은 '(꺼짐)' */
   const out = {}, seen = {}, dest = e => { if (e.tagName !== 'A') return ''; try { return ' → ' + new URL(e.href).pathname.replace(/\d+/g, '0'); } catch (x) { return ''; } };
   const name = e => { const k = e.id ? '#' + e.id : e.getAttribute('data-pan') ? 'pan:' + e.getAttribute('data-pan') : e.tagName.toLowerCase() + ':' + String(e.getAttribute('aria-label') || e.textContent || e.placeholder || '').replace(/\s+/g, ' ').replace(/\d+/g, '0').trim().slice(0, 28) + dest(e); return k; };

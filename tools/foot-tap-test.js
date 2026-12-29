@@ -18,17 +18,23 @@ const probe = () => {
 };
 S.listen(0, async () => {
   const b = await pw.chromium.launch(); let n = 0, bad = 0, caught = 0; const q = [];
-  for (const w of [320, 360, 412, 1280]) for (const pg of ['', 'check/', 'chungyak/', 'mine/', 'jeonse/', 'loan/', 'about/']) q.push([pg, w]);
-  for (const w of [320, 360, 390, 412]) q.push(['check/', w, 1]);   // 고장 넣기: 글자를 위로 올린 것을 되돌리면 잡아야 함(글꼴이 달라도 겹치도록 누름 칸을 더 키움)
+  for (const w of [320, 360, 390, 412, 1280]) for (const pg of ['', 'check/', 'chungyak/', 'mine/', 'jeonse/', 'loan/', 'about/']) q.push([pg, w]);
+  /* 고장 넣기 — 목표가 정확히 잡혀야만 인정: 네 폭 모두에서 전화번호를 눌렀는데 카카오톡이 눌림(인위적으로 겹치게 한 44px 칸 — 글꼴과 무관) · 신혼부부 체크칸만 9px(넓은 화면은 1.12배로 보여 10) */
+  for (const w of [320, 360, 390, 412]) q.push(['check/', w, 'tap']); q.push(['jeonse/', 1280, 'box']);
   const work = async () => { while (q.length) {
     const [pg, w, mut] = q.shift(), c = await b.newContext({ viewport: { width: w, height: 800 }, serviceWorkers: 'block' }), p = await c.newPage();
     await p.route(/^https:/, r => r.fulfill({ status: 404, body: '' })); await p.goto(`http://127.0.0.1:${S.address().port}/${pg}`); await p.waitForSelector('.bizinfo', { state: 'attached', timeout: 20000 }); await p.waitForTimeout(700);
-    if (mut) await p.evaluate(() => document.querySelectorAll('.tapt').forEach(t => { t.style.cssText = 'white-space:nowrap'; }) || document.head.insertAdjacentHTML('beforeend', '<style>.bizinfo a::after{height:120px!important}</style>'));
+    if (mut === 'box') await p.evaluate(() => { const e = document.getElementById('jgNew'); e.style.transition = 'none'; e.style.width = e.style.height = '9px'; e.style.padding = '0'; });
+    if (mut === 'tap') await p.evaluate(() => {   // 카카오톡 링크의 44px 누름 칸을 전화번호 위로 옮기고, 글자를 위로 올린 수정을 되돌림
+      const a = [...document.querySelectorAll('.bizinfo a')], tel = a.find(x => /^tel:/.test(x.getAttribute('href'))), k = a[a.length - 1], t = tel.getBoundingClientRect(), r = k.getClientRects()[0]; k.id = 'tapx';
+      document.querySelectorAll('.tapt').forEach(x => { x.style.cssText = ''; });
+      document.head.insertAdjacentHTML('beforeend', '<style>#tapx::after{left:' + (t.x + t.width / 2 - r.x) + 'px!important;top:' + (t.y + t.height / 2 - r.y) + 'px!important}</style>');
+    });
     const v = await p.evaluate(probe); await c.close();
-    if (mut) { if (v.bad.length) caught++; continue; }
+    if (mut) { const hit = mut === 'tap' ? v.bad.some(x => x === '02-3444-5008 ← 카카오톡 상담') : v.bad.length === 1 && /^체크칸 찌그러짐 #jgNew (9|10)×/.test(v.bad[0]);
+      if (hit) caught++; else { bad++; console.log('  실패: 넣은 고장을 정확히 잡지 못함 [' + pg + ' ' + w + ' ' + mut + '] ' + (v.bad.join(' | ') || '없음')); } continue; }
     n += v.n; if (v.bad.length || v.n < 20) { bad++; console.log('  실패 [' + (pg || '홈') + ' ' + w + '] ' + (v.bad.join(' | ') || '잰 곳 ' + v.n)); }
   } };
   await Promise.all([work(), work(), work(), work()]);
-  if (!caught) { bad++; console.log('  실패: 일부러 넣은 고장을 네 폭 모두에서 잡지 못함'); }
-  console.log(`foot-tap: ${n}곳 확인 · ${bad} 실패 · 넣은 고장 ${caught}폭에서 잡음`); await b.close(); process.exit(bad ? 1 : 0);
+  console.log(`foot-tap: ${n}곳 확인 · ${bad} 실패 · 넣은 고장 ${caught}/5 잡음`); await b.close(); process.exit(bad || caught !== 5 ? 1 : 0);
 });
