@@ -157,13 +157,26 @@
     LAYER_ALT.forEach(a => { if (a.cat === it.id) L.push(a.id); });
     return L;
   }
+  /** '장야주공단지'·'한산단지역세권'처럼 단지 이름 속 '공단·산단'인가. '공단지역·산단지구·구미산단지원·전주공단지도'(산업단지 이야기)는 아님(12/29 ChatGPT 검증 #965·#973)
+      · '…주공단지…'는 전주·청주처럼 '주'로 끝나는 도시 이름이 아니면 늘 주공 단지
+      · 그 밖에는 '지' 뒤가 산업단지에 붙는 말(지역·지구·지정·지도·지대·지원)로 끝나거나 통계·현황 같은 말·조사로 이어질 때만 산업단지. '한산단지도'(한산 단지 + 조사 '도')처럼 앞이 한 글자면 지도로 보지 않음 */
+  const CITYJU = /(전|광|청|원|양|충|진|경|파|여|영|상|나|제|공|성)주$/, INDTAIL = /^지(?:역|구|정|도|대|원)(?=$|별|내|안|통계|현황|가동|생산|고용|수출|분양|미분양|고시|해제|변경|면적|입주|사업|정책|금|취소|조건|절차|에서|에|으로|로|은|는|이|가|을|를|의|과|와|도)/;
+  function aptDanji(w, k) {
+    let at = w.indexOf(k), any = false;
+    while (at >= 0) {
+      const next = w.slice(at + k.length), pre = w.slice(0, at), jugong = k === '공단' && /주$/.test(pre) && !CITYJU.test(pre);
+      if (next[0] !== '지' || !(jugong || (at > 0 && (!INDTAIL.test(next) || (pre.length < 2 && /^지[도대원]/.test(next)))))) return false;   // 산업단지로 읽을 자리가 하나라도 있으면 산업단지
+      any = true; at = w.indexOf(k, at + 1);
+    }
+    return any;
+  }
   /** 낱말 하나 → 같이 찾을 말 [{w, syn}] */
   function expand(w) {
     const out = [{ w, syn: false }];
     for (const [keys, to] of SYN) {
       /* 12/29 화면 실사용 시험: 지도에서 '장야리 옥천장야주공단지' → '주공단지' 안의 '공단'을 산업단지로 읽어 통계만 나오고 단지가 안 나옴.
          '…공단지'·'…산단지'(주공 단지·○○산 단지)는 산업단지 줄임말이 아님 */
-      if (keys.some(k => w === k || (k.length >= 2 && w.indexOf(k) >= 0 && !((k === '공단' || k === '산단') && w !== k && w.indexOf(k + '지') >= 0)) || (w.length >= 2 && k.indexOf(w) === 0 && w.length >= k.length - 1))) { const c = clean(to); if (!out.some(x => x.w === c)) out.push({ w: c, syn: true }); }
+      if (keys.some(k => w === k || (k.length >= 2 && w.indexOf(k) >= 0 && !((k === '공단' || k === '산단') && aptDanji(w, k))) || (w.length >= 2 && k.indexOf(w) === 0 && w.length >= k.length - 1))) { const c = clean(to); if (!out.some(x => x.w === c)) out.push({ w: c, syn: true }); }
     }
     return out;
   }

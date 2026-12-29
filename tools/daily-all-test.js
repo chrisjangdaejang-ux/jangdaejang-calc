@@ -67,7 +67,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   /* ③ 서버 */
   const gs = fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8');
   const cut = (a, b) => gs.slice(gs.indexOf(a), gs.indexOf(b, gs.indexOf(a)));
-  const plan = new Function(cut('function pushDailyTargetsPlan', 'function pushDailyLedgerGet') + '\nreturn pushDailyTargetsPlan;')();
+  const plan = new Function('const pushKeyUsable = () => true;\n' /* 키 모양 판정은 push-badkey-1229-test.js */ + cut('function pushDailyTargetsPlan', 'function pushDailyLedgerGet') + '\nreturn pushDailyTargetsPlan;')();
   const ky = JSON.stringify({ p: 'P', a: 'A' });
   const rows = [['k' + 'a'.repeat(32), 'https://fcm.googleapis.com/1', 1, '', '', '', '', ky, 1], ['k' + 'b'.repeat(32), "'https://fcm.googleapis.com/2", 1, '', '', '', '', ky, ''], ['k' + 'c'.repeat(32), 'https://fcm.googleapis.com/3', 1, '', '', '', '', '', ''], ['k' + 'd'.repeat(32), 'https://fcm.googleapis.com/4', 0, '', '', '', '', ky, ''], ['k' + 'e'.repeat(32), 'https://fcm.googleapis.com/5', 1, '', '', '', '', ky, '']];
   const p = plan(rows, 'e'.repeat(32), [], dy.id, dy.sha256);

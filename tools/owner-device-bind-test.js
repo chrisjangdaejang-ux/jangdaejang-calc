@@ -12,6 +12,7 @@ const fs = require('fs'), path = require('path'), os = require('os'), crypto = r
 const ROOT = path.join(__dirname, '..');
 let pass = 0, fail = 0;
 const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  실패:', n, got === undefined ? '' : JSON.stringify(got).slice(0, 400)); } };
+const RK = (() => { const e = crypto.createECDH('prime256v1'); e.generateKeys(); return { p: e.getPublicKey().toString('base64url'), a: crypto.randomBytes(16).toString('base64url') }; })();   // 실제로 암호화할 수 있는 키(#341)
 const sha32 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('hex').slice(0, 32);
 
 (async () => {
@@ -19,7 +20,7 @@ const sha32 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest(
   const cut = (a, b) => gs.slice(gs.indexOf(a), gs.indexOf(b, gs.indexOf(a)));
   const OWNER_MID = /^owner-(\d{8})-v\d{1,3}$/;
   const EOLD = 'https://fcm.googleapis.com/fcm/send/old-row-20f4e1', ENEW = 'https://fcm.googleapis.com/fcm/send/phone-now-3934f8';
-  const IOLD = sha32(EOLD), INEW = sha32(ENEW), KEY = JSON.stringify({ p: 'P'.repeat(87), a: 'A'.repeat(22) });
+  const IOLD = sha32(EOLD), INEW = sha32(ENEW), KEY = JSON.stringify({ p: RK.p, a: RK.a });
   const SES_OWNER = 'a'.repeat(64), SES_OTHER = 'b'.repeat(64);
 
   /* ---------- 서버(가짜 시트·속성) ---------- */
@@ -147,7 +148,7 @@ const sha32 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest(
   const runHeal = async (store, opt) => {
     const mem = {}, posts = [];
     if (store) mem.jdj_apush = JSON.stringify(store);
-    const sub = { endpoint: opt.endpoint, toJSON: () => ({ keys: { p256dh: 'P'.repeat(87), auth: 'A'.repeat(22) } }) };
+    const sub = { endpoint: opt.endpoint, toJSON: () => ({ keys: { p256dh: RK.p, auth: RK.a } }) };
     const win = {
       localStorage: { getItem: k => mem[k] == null ? null : mem[k], setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } },
       PushManager: function () {}, Notification: { permission: opt.perm || 'granted' }, crypto: crypto.webcrypto,
