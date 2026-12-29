@@ -181,7 +181,7 @@
               /* 서버가 거절했거나 열쇠를 못 받았으면 '받는 중'으로 두지 않음(ChatGPT #953) · 통신이 끊긴 것(net·noapi)이면 그대로 두고 다음에 다시 */
               var no = res && !/^(net|noapi)$/.test(String(res.err || '')) && (!res.ok || !res.id), nk = res && res.ok && (!ks || res.k === false || res.k === 0);
               if (no || nk) { s.bad = 1; if (nk) s.kv = 0; s.h = ''; ls.set(STORE, JSON.stringify(s)); return { ok: false, act: z.made ? 'resub' : 'sync', why: 'server', bad: 1 }; }
-              if (!res || !res.ok || !res.id) { if (z.made) { s.bad = 1; s.h = ''; } if (sm || z.made) ls.set(STORE, JSON.stringify(s)); return { ok: false, act: z.made ? 'resub' : 'sync', why: 'net' }; }   // 새 주소로 바꿨는데 서버에 아직 못 알림 = 받는 중이 아님(다음에 열 때 다시)
+              if (!res || !res.ok || !res.id) { var nu = z.made || moved; if (nu) { s.bad = 1; s.h = ''; } if (sm || nu) ls.set(STORE, JSON.stringify(s)); return { ok: false, act: z.made ? 'resub' : 'sync', why: 'net' }; }   // 새 주소로 바꿨는데 서버에 아직 못 알림 = 받는 중이 아님(다음에 열 때 다시)
               s.bad = 0;
               s.id = res.id; s.ep = String(z.sub.endpoint || '').slice(-24); s.h = today(); if (ks) { s.kv = 1; s.a = ks.a; keep(res.id, ks.a, k); } if (sm) s.os = sm; s.o = res.o ? 1 : 0; if (s.m == null) s.m = 1; if (!s.t) s.t = today(); ls.set(STORE, JSON.stringify(s));
               return { ok: true, act: renew ? 'renew' : z.made ? 'resub' : 'sync', o: res.o ? 1 : 0, k: res.k ? 1 : 0, stale: res.stale ? 1 : 0 };
