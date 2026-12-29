@@ -165,7 +165,15 @@ self.addEventListener('pushsubscriptionchange', e => {
       const prev = old && old.endpoint ? (await hx(String(old.endpoint))).slice(0, 32) : /^[a-f0-9]{32}$/.test(String(P.id || '')) ? P.id : '', a = String((prev === P.id && P.a) || okeys.auth || P.a || '');
       if (!k || !prev || !a) return;
       const api = await ackApi(); if (!api) return;
+      const offd = async () => (await kvWait(kvGet('poff'), 1500).catch(() => null)) === 1;   // 사용자가 껐으면 자동으로 잇지 않음(끄기가 먼저)
+      if (await offd()) return;
       const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushSub', e: sub.endpoint, m: 1, g: [], pv: 0, chg: 1, k, prev, pf: await hx(a + '|' + sub.endpoint) }), signal: AbortSignal.timeout(20000) }).then(x => x.json()).catch(() => null);
+      if (await offd()) {   // 옮기는 사이에 껐음 → 방금 만든 줄도 지움(실패하면 화면이 다음에 pset 으로 마저 지움)
+        const u = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushUnsub', e: sub.endpoint }), signal: AbortSignal.timeout(20000) }).then(x => x.json()).catch(() => null);
+        if (!(u && u.ok) && r && r.ok && r.id) await asstPut('pset', { id: r.id, a: k.a, vk: P.vk || '' });
+        try { await sub.unsubscribe(); } catch (x) {}
+        return;
+      }
       if (r && r.ok && r.id) await asstPut('pset', { id: r.id, a: k.a, vk: P.vk || '' });
     } catch (err) {}
   })());

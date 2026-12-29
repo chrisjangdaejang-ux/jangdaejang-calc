@@ -100,18 +100,18 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   const mkPage = (o) => {
     const store = { jdj_apush: JSON.stringify(o.saved || { id: sha('https://fcm.googleapis.com/fcm/send/old'), m: 1, kv: 1, h: '2026-01-01', ep: 'old' }) };
     let subN = 0, cur = o.noSub ? null : { endpoint: 'https://fcm.googleapis.com/fcm/send/old', toJSON: () => ({ keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) } }), unsubscribe: async () => { calls.unsub++; cur = null; return true; } };
-    const calls = { unsub: 0, sub: 0, posts: [] };
+    const calls = { unsub: 0, sub: 0, posts: [] }, kv = { pset: o.pset || null, bad: !!o.psetBad };
     const regn = { active: {}, pushManager: { getSubscription: async () => cur, subscribe: async () => { calls.sub++; subN++; cur = { endpoint: 'https://fcm.googleapis.com/fcm/send/new' + subN, toJSON: () => ({ keys: { p256dh: 'C'.repeat(87), auth: 'b'.repeat(22) } }), unsubscribe: async () => { calls.unsub++; cur = null; return true; } }; return cur; }, permissionState: async () => 'granted' } };
     const win = {
       localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { if (o.quota) throw Error('QuotaExceededError'); store[k] = String(v); }, removeItem: k => { delete store[k]; } },
-      JDJ_ATHREAD: { kvSet: async () => true, kvPeek: async () => o.psetBad ? undefined : o.pset || null }, JDJ_AGENTS: { api: 'https://script.google.com/macros/s/TEST/exec' }, JDJ_SITE: { PUSH_PUBLIC_KEY: 'BAAA' }, JDJ_BASE: { SITE: '/jangdaejang-calc/' },
+      JDJ_ATHREAD: { kvSet: async (k, v) => { kv[k] = v; return true; }, kvPeek: async k => kv.bad ? undefined : kv[k] || null }, JDJ_AGENTS: { api: 'https://script.google.com/macros/s/TEST/exec' }, JDJ_SITE: { PUSH_PUBLIC_KEY: 'BAAA' }, JDJ_BASE: { SITE: '/jangdaejang-calc/' },
       PushManager: function () {}, Notification: { permission: o.perm || 'granted' }, caches: { keys: async () => ['jdj-v1040'] }, matchMedia: () => ({ matches: false }),
       crypto: crypto.webcrypto, atob: x => Buffer.from(x, 'base64').toString('binary')
     };
     const ctx = { atob: win.atob, Notification: win.Notification, PushManager: win.PushManager, window: win, navigator: { userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/159', serviceWorker: { getRegistration: async () => regn, register: async () => regn, ready: Promise.resolve(regn) } }, fetch: async (u, op) => { const b = JSON.parse(op.body); calls.posts.push(b); const r = o.server(b, calls.posts.length); return { json: async () => r }; }, TextEncoder, Uint8Array, Promise, JSON, Date, Math, String, Number, Array, Object, Buffer, console, setTimeout, module: { exports: {} } };
     ctx.globalThis = win; Object.assign(win, { navigator: ctx.navigator, fetch: ctx.fetch, TextEncoder });
     vm.createContext(ctx); vm.runInContext(SRC.replace(/\}\)\(typeof window !== 'undefined' \? window : globalThis\);\s*$/, '})(window);'), ctx);
-    return { P: win.JDJ_APUSH, calls, store };
+    return { P: win.JDJ_APUSH, calls, store, kv };
   };
   /* (1) 매일 첫 열기: 조용히 서버와 맞춤 */
   let pg = mkPage({ server: (b) => ({ ok: true, id: sha(b.e), o: 0, k: 1 }) });
@@ -163,7 +163,10 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
     const E3 = EP('sw-new'), pset = { id: sha(E3), a: K2.a, vk: '' };
     X = mk([R(E3, K2, 1)], { open: true }); full3(X, [sha(E3)]); pg = mkPage({ noSub: true, saved: sd(EB, K1.a), pset, server: sv(X) }); r = await pg.P.unsubscribe(); check('서비스 워커가 바꿔 둔 새 줄까지 지움', r.srv === true && clean(X) && pg.calls.sub === 0, [r, X.rows, X.props]);
     X = mk([R(E3, K2, 1)], { open: true }); pg = mkPage({ noSub: true, saved: sd(EB, K1.a), pset: { id: sha(E3), a: K1.a }, server: sv(X) }); r = await pg.P.unsubscribe(); check('새 줄 증명이 틀리면 지웠다고 하지 않음', r.srv === false && X.rows.length === 1, r);
-    X = mk([], { open: true }); pg = mkPage({ noSub: true, saved: sd(EB, K1.a), pset: undefined, psetBad: true, server: sv(X) }); r = await pg.P.unsubscribe(); check('기기 저장소를 못 읽으면 모른다고 함', r.srv === false && !r.later, r);
+    X = mk([R(E3, K2, 1)], { open: true }); full3(X, [sha(E3)]); pg = mkPage({ noSub: true, saved: sd(EB, K1.a), pset, psetBad: true, server: sv(X) }); r = await pg.P.unsubscribe(); check('기기 저장소를 못 읽으면 완료라 하지 않고 그 값도 지우지 않음', r.srv === false && r.later === true && pg.kv.pset === pset && X.rows.length === 1, [r, pg.kv]);
+    r = await pg.P.unsubscribe(); check('계속 못 읽으면 다시 눌러도 완료 아님', r.srv === false && X.rows.length === 1, r); pg.kv.bad = false; await pg.P.tend(); check('읽히면 앱을 열 때 마저 지움 · 새로 구독 안 함', clean(X) && pg.kv.pset === null && pg.calls.sub === 0 && !pg.store.jdj_apush_offp, [X.rows, X.props, pg.store]);
+    /* 서비스 워커의 O→N 옮기기와 화면 끄기가 겹침: 옮기기 요청이 끄기의 어느 틈에 끼어도 서버에 줄이 남지 않음 */
+    for (let slot = 0; slot <= 3; slot++) { X = mk([R(EB, K1, 1)], { open: true }); full3(X, [sha(EB)]); let n0 = 0; const move = () => X.api.pushSub({ e: EO2, m: 1, g: [], pv: 0, chg: 1, prev: sha(EB), k: { p: 'B'.repeat(87), a: 'a'.repeat(22) }, pf: pf(K1, EO2) }), base = sv(X); if (slot === 0) move(); pg = mkPage({ saved: sd(EB, K1.a), pset: { id: sha(EB), a: K1.a }, server: b => { const z = base(b); if (++n0 === slot) move(); return z; } }); r = await pg.P.unsubscribe(); check('겹침 ' + slot + ': 끄기 뒤 서버 줄·기록 0', !X.rows.length && (slot > 2 || r.srv === true), [slot, r, X.rows, n0]); if (slot === 3) X.rows.length = 0; }
     X = mk([R(EB, K1, 1)], { open: true }); full3(X, [sha(EB)]); X.propFail = 1; pg = mkPage({ noSub: true, saved: sd(EB, K1.a), server: sv(X) }); r = await pg.P.unsubscribe(); check('잃은 뒤 끄기 + 서버 실패 → 다음에 저절로', r.srv === false && r.later === true, r); X.propFail = 0; await pg.P.tend(); check('다시 열면 증명으로 마저 지움', clean(X) && pg.P.offLeft() === 0 && pg.calls.sub === 0, [X.rows, X.props]); }
   pg = mkPage({ server: () => ({ ok: true }) }); r = await pg.P.unsubscribe(); check('끄기 정상 → 서버까지 지움', r.srv === true && pg.P.offLeft() === 0 && !pg.P.state().on, r);
   /* 허용이 꺼졌거나 알림을 켠 적 없으면 아무것도 안 함 */
@@ -188,6 +191,10 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   await fire({ oldSubscription: { endpoint: oldEp, options: {}, toJSON: () => ({ keys: { auth: OA } }) }, newSubscription: NS }, null); check('(2) 서비스 워커: 새 주소 + 예전 번호 + 같은 기기 증명', okPost(), posts);
   await fire({ oldSubscription: null, newSubscription: NS }, { id: sha(oldEp), a: OA, vk: '' }); check('(2) 브라우저가 예전 구독을 안 알려 줘도 기기에 남긴 값으로 증명', okPost(), posts);
   check('auth 값은 보내지 않음(예전 것)', !JSON.stringify(posts).includes(OA));
+  { const base = { oldSubscription: null, newSubscription: Object.assign({ unsubscribe: async () => { offN++; return true; } }, NS) }; let offN = 0;
+    const run = async (when, uok) => { posts.length = 0; offN = 0; const kv = { pset: { id: sha(oldEp), a: OA, vk: '' }, poff: when === 'before' ? 1 : null }; ctx.__g = async k => kv[k]; ctx.__p = async (k, v) => { kv[k] = v; return true; }; vm.runInContext('kvGet=globalThis.__g;asstPut=globalThis.__p;', ctx); const f0 = ctx.fetch; ctx.fetch = async (u, o) => { if (/agents\.js$/.test(String(u))) return f0(u, o); const b = JSON.parse(o.body); posts.push(b); if (b.action === 'pushSub' && when === 'during') kv.poff = 1; return { ok: true, json: async () => b.action === 'pushUnsub' ? { ok: uok } : { ok: true, id: sha(b.e) } }; }; ev.pushsubscriptionchange(Object.assign({ waitUntil: p => { w = p; } }, base)); await w; ctx.fetch = f0; return kv; };
+    let kv = await run('before', true); check('끈 뒤에는 서비스 워커가 자동으로 잇지 않음', posts.length === 0, posts); kv = await run('during', true); check('옮기는 사이 끔 → 서비스 워커가 방금 줄을 지우고 구독도 끊음', posts.length === 2 && posts[1].action === 'pushUnsub' && posts[1].e === newEp && offN === 1 && kv.pset.id === sha(oldEp), [posts, kv]);
+    kv = await run('during', false); check('그 삭제가 실패하면 새 번호를 남겨 화면이 마저 지우게', kv.pset.id === sha(newEp) && kv.pset.a === NA, kv); kv = await run('no', true); check('끄지 않았으면 그대로 이어받음', posts.length === 1 && kv.pset.id === sha(newEp), [posts, kv]); }
   await fire({ oldSubscription: null, newSubscription: NS }, null); check('(2) 증명할 값이 없으면 아무것도 안 보냄(앱 열 때 맞춤)', posts.length === 0, posts);
   check('(5) 서비스 워커 설치·새 판 켜기(install·activate)에서 구독을 끊지 않음', !/unsubscribe\(/.test(SW.slice(SW.indexOf("addEventListener('install'"), SW.indexOf("addEventListener('fetch'"))) && !/pushManager\.subscribe|unsubscribe/.test(SW.slice(0, SW.indexOf("addEventListener('fetch'"))));
   check('(5) 서비스 워커 등록 주소·범위가 판마다 같음(구독은 등록에 붙어 있어 판이 바뀌어도 유지)', /register\(JB\.SITE \+ 'sw\.js', \{ scope: JB\.SITE \}\)/.test(SRC));

@@ -117,7 +117,7 @@
         if (!k) return { ok: false, why: 'nokey' };
         return reg().then(function (r) {
           if (!r) return { ok: false, why: 'support' };
-          return send(r, k, opt, pv, prevId(), load().a).then(function (z) {
+          return offMark(0).then(function () { ls.del(OFFP); return send(r, k, opt, pv, prevId(), load().a); }).then(function (z) {
               var sub = z.sub;
               return Promise.resolve(z.res).then(function (res) {
                 if (!res || !res.ok || !res.id || !keysOf(sub) || res.k === false) return { ok: false, why: 'server' };   // 12/29 열쇠가 없으면 서버가 아침 원고를 보낼 수 없음 → 켜졌다고 하지 않음
@@ -133,7 +133,9 @@
   }
   /* 끈 알림 가운데 서버가 '지웠다'고 답하지 않은 것(최근 5개) — 앱을 열 때마다 다시 지워 달라고 함. 한 줄 = {e: 주소} 또는 {id, pd: 증명}(주소를 잃었을 때).
      '목록이 비었다'가 아니라 '서버가 하나하나 지웠다고 답했다'만 완료로 봄(ChatGPT #881) */
-  var OFFQ = 'jdj_apush_off';
+  var OFFQ = 'jdj_apush_off', OFFP = 'jdj_apush_offp';   // OFFP: 끄는 순간 기기 저장소(pset)를 못 읽어 서비스 워커가 바꿔 둔 주소가 있는지 아직 모름
+  /** kv/poff = 1: 사용자가 껐음 — 서비스 워커의 자동 이어받기보다 끄기가 먼저(sw.js) */
+  function offMark(v) { try { var T = root.JDJ_ATHREAD; return T && T.kvSet ? Promise.race([T.kvSet('poff', v || null), new Promise(function (y) { setTimeout(y, 1500); })]).catch(function () {}) : Promise.resolve(); } catch (e) { return Promise.resolve(); } }
   function offOk(x) { return !!x && typeof x === 'object' && (typeof x.e === 'string' && /^https:\/\//.test(x.e) && x.e.length <= 800 || /^[a-f0-9]{32}$/.test(String(x.id || '')) && /^[a-f0-9]{64}$/.test(String(x.pd || ''))); }
   function offList() { try { var a = JSON.parse(ls.get(OFFQ) || '[]'); return Array.isArray(a) ? a.filter(offOk) : []; } catch (e) { return []; } }
   /** 저장 → 정말 저장됐는지(저장 공간이 꽉 차면 false) */
@@ -157,7 +159,7 @@
   /** 알림 끄기: 이 기기에서 바로 끊고 서버에서도 지움 → {ok, srv, later} — srv: 서버가 모두 지웠다고 답함 · later: 아직이지만 다음에 앱을 열 때 저절로 다시 함 */
   function unsubscribe() {
     var s = load(), id = /^[a-f0-9]{32}$/.test(String(s.id || '')) ? String(s.id) : '';
-    return offRun.then(function () { return reg(); }).then(function (r) { return r ? r.pushManager.getSubscription() : null; }).catch(function () { return null; }).then(function (sub) {
+    return offRun.then(function () { return offMark(1); }).then(function () { return reg(); }).then(function (r) { return r ? r.pushManager.getSubscription() : null; }).catch(function () { return null; }).then(function (sub) {
       var e = sub ? String(sub.endpoint || '') : '';
       return Promise.all([e ? idOf(e) : '', id ? proofOff(s.a, id) : '', psetOf()]).then(function (v) {
         var P = v[2], pid = P && /^[a-f0-9]{32}$/.test(String(P.id || '')) && P.id !== id && P.id !== v[0] ? String(P.id) : '';
@@ -165,13 +167,14 @@
       }).then(function (v) {
         var q = offList(), lost = v[2] === undefined; offRest = false;   // pset 을 읽지 못했으면 다른 주소가 있는지 모름 → 지웠다고 하지 않음
         if (v[3]) { if (v[4]) q.push({ id: v[3], pd: v[4] }); else lost = true; }
-        if (e) q.push({ e: e });
         if (id && v[0] !== id) { if (v[1]) q.push({ id: id, pd: v[1] }); else lost = true; }   // 서버에 올린 번호가 지금 주소와 다르거나 주소를 잃음 → 예전 줄도 증명으로 지움. 증명값이 없는 옛 기기면 지웠다고 하지 않음
+        /* 지금 주소는 맨 나중에: 서비스 워커가 '예전→지금'으로 옮기는 요청과 겹쳐도, 예전 줄을 먼저 지우면 옮기기가 거절되고 이미 옮겨졌으면 마지막에 지금 줄이 지워짐 */
+        if (e) q.push({ e: e });
         var seen = {}; q = q.filter(function (x) { var k = offKey(x); if (seen[k]) return false; seen[k] = 1; return true; });
         if (id) ls.set(PREV, id);
-        ls.del(STORE); keep('', '');
+        ls.del(STORE); if (v[2] === undefined) ls.set(OFFP, '1'); else { ls.del(OFFP); keep('', ''); }   // 못 읽은 값은 지우지 않고 남겨 다음에 다시 확인
         offSave(q);   // 먼저 적어 두고 끊음(중간에 앱이 닫혀도 남게). 못 적어도 아래에서 바로 서버에 요청
-        return (sub ? sub.unsubscribe().catch(function () {}) : Promise.resolve()).then(function () { return offSend(q); }).then(function (left) { var kept = offSave(left); return { ok: true, srv: !left.length && !lost && !offRest, later: !!left.length && kept && !lost && !offRest }; });
+        return (sub ? sub.unsubscribe().catch(function () {}) : Promise.resolve()).then(function () { return offSend(q); }).then(function (left) { var kept = offSave(left); return { ok: true, srv: !left.length && !lost && !offRest, later: (!!left.length && kept || ls.get(OFFP) === '1') && !offRest && !(lost && v[2] !== undefined) }; });
       });
     }).catch(function () { ls.del(STORE); return { ok: true, srv: false, later: offList().length > 0 }; });
   }
@@ -229,6 +232,7 @@
   }
   /** 앱을 열 때: 조용히 확인하고, 며칠째 도착 기록이 없으면 묻지 않고 새 주소로 다시 연결(7일에 한 번까지). 아이폰은 새 구독이 막힐 수 있어 스스로 끊지 않고 결과만 알림 */
   function tend() {
+    if (!load().id && ls.get(OFFP) === '1') return unsubscribe().then(function () { return { ok: true, act: 'none' }; });   // 껐는데 확인이 덜 된 것 마저 확인(새로 구독하지 않음)
     return reg().then(function (r) { return r ? r.pushManager.getSubscription() : null; }).catch(function () { return null; }).then(function (sub) { var id = load().id; return id ? { e: sub ? String(sub.endpoint || '') : '-', id: id } : null; }).then(offFlush).then(function () { return heal(); }).then(function (r) {
       if (!r || !r.stale) return r;
       var s = load(); if (ios()) return { ok: true, act: r.act, stale: 1, ask: 1 };
