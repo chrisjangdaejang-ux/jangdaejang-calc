@@ -93,7 +93,7 @@ let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; con
       check('가상 사용자: 같은 날이면 같은 사람들(재현)', JSON.stringify(U.makeUsers(ix, briefs, today, 50)) === JSON.stringify(us));
       check('가상 사용자: 줄 종류 — 매매·전월세·전세 갱신 전·월세·새 거래 없음·자료 확인 중이 모두 나옴', (() => { const t = us.flatMap(u => exp(u).map(e => e.text)).join('\n'); return /매매 \d+건/.test(t) && /전월세 \d+건/.test(t) && /갱신 전/.test(t) && /월 \d/.test(t) && /이번 주 새 거래 없음/.test(t) && /오늘 자료 확인 중/.test(t); })());
       /* 독립 계산기·비교기 단독 시험 */
-      { const S = { g: 'x', date: today, trades: [{ a: 'A', b: '84㎡대', d: 'd', dt: +d8 - 1, p: 410000, f: 5, dr: -9.9, m2: 455000 }], rents: [{ a: 'A', b: '84㎡대', d: 'd', dt: +d8, dep: 78750, mo: 0, pre: 75000 }, { a: 'A', b: '84㎡대', d: 'd', dt: +d8, dep: 5000, mo: 150, pre: null }] };
+      { const S = { g: 'x', date: today, trades: [{ j: '7-1', a: 'A', b: '84㎡대', d: 'd', dt: +d8 - 1, p: 410000, f: 5, dr: -9.9, m2: 455000 }], rents: [{ j: '7-1', a: 'A', b: '84㎡대', d: 'd', dt: +d8, dep: 78750, mo: 0, pre: 75000 }, { j: '7-1', a: 'A', b: '84㎡대', d: 'd', dt: +d8, dep: 5000, mo: 150, pre: null }] };
         const e = O.expectLine({ code: 'x', apt: 'A', band: '84㎡대', dong: 'd' }, S, null, today);
         check('독립 계산기: 정상 줄은 일치', O.compareLine(e, e.texts[0]).ok && e.texts.length === 2, e.texts);
         check('독립 계산기: 변동 부호가 반대(−9.9→+9.9)면 실패(Math.abs 로 못 넘어감)', !O.compareLine(e, e.texts[0].replace('−9.9', '+9.9')).ok);
@@ -167,11 +167,11 @@ let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; con
         await pg.goto(`http://127.0.0.1:${srv3.address().port}/jangdaejang-calc/assistant/`, { waitUntil: 'load', timeout: 60000 });
         const shown = await pg.waitForSelector('#chat .gb.bot.om', { timeout: o.wait || 25000 }).then(() => true).catch(() => false);
         await pg.waitForTimeout(1500);
-        const v = await pg.evaluate(() => ({ n: document.querySelectorAll('#chat .gb.bot.om').length, t: (document.querySelector('#chat .gb.bot.om') || {}).innerText || '', diag: /알림이 (꺼져|막혀) 있어 오늘 대표 원고/.test(document.body.innerText) }));
+        const v = await pg.evaluate(() => ({ n: document.querySelectorAll('#chat .gb.bot.om').length, t: (document.querySelector('#chat .gb.bot.om') || {}).innerText || '', all: (document.querySelector('#chat .gb.bot.om') || {}).textContent || '', diag: /알림이 (꺼져|막혀) 있어 오늘 대표 원고/.test(document.body.innerText) }));
         await ctx.close();
         return { name, shown, v, calls, ledger, errs, fileN };
       };
-      const first = REAL.text.split('\n')[0].slice(0, 20), okShow = r => r.shown && r.v.n === 1 && r.v.t.replace(/\s+/g, ' ').indexOf(first) >= 0 && /코오롱1차/.test(r.v.t) && !r.v.diag && !r.errs.length;
+      const first = REAL.text.split('\n')[0].slice(0, 20), okShow = r => r.shown && r.v.n === 1 && r.v.t.replace(/\s+/g, ' ').indexOf(first) >= 0 && /코오롱1차/.test(r.v.all) && !r.v.diag && !r.errs.length;
       let r3 = await run3('탭·다른 알림 번호', { sub: OTHER });
       check('⑦-① 브라우저 탭 + 이 화면에서 따로 켠 알림(서버 대표 기기 번호와 다름): 오늘 원고가 펼쳐 보임(예전: pushTestPeek 빈 답 → 안 보임)', okShow(r3), [r3.shown, r3.v, r3.calls, r3.errs]);
       check('⑦-① 표시 기록: 기기 번호 기록은 저장 안 되므로 pv:1 로 같은 원고 해시 기록', r3.ledger[0].shown > 0 && r3.ledger[0].shownSha === REAL.sha256 && r3.ledger[0].shownBy === 'pv' && r3.calls.includes('pushTestShown:id') && r3.calls.includes('pushTestShown:pv'), [r3.ledger[0], r3.calls]);

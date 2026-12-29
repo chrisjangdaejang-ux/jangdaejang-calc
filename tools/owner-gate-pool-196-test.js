@@ -28,7 +28,7 @@ test().catch(e=>{console.error(e);process.exitCode=1;});
 // 새 신고가 없는 날에도 저장할 이름만 선택한다. 과거 가격·건수는 화면과 정답에 주입하지 않는다.
 const index = { ...ix, date:today };
 const gap = Array.from({length:9}, (_,i) => ({a:'실험단지'+i, d:'예시동', b:'84㎡대', ns:3, nj:4, to:'2026-12-11'}));
-const current = {g:'11110',date:today,win:{t:{st:'ok'},r:{st:'none'}},gap,trades:[],rents:[]};
+const current = {g:'11110',date:today,win:{t:{st:'ok'},r:{st:'none',to:today}},gap,trades:[],rents:[]};
 const set = {'11110':current};
 const snapshot = JSON.stringify(set);
 assert.equal(U.pool(index,set).length,0);

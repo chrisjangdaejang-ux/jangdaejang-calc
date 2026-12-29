@@ -15,7 +15,7 @@ eq("예전에 저장된 '84㎡(25평)대'도 바로잡음", A.bandPy('84㎡(25�
 let n = 0, diff = 0; Object.keys(S.u).forEach(k => { const [dong, jibun, apt] = k.split('|'); S.u[k].forEach(r => { const b = Math.floor(r[0]) + '㎡대', d = D(apt, dong, b, jibun); n++; if (A.bandPy(b, d) !== O.bandPy(b, d)) diff++; }); });
 eq(`자료 전체 ${n}줄 화면·독립 계산기 차이 0`, diff, 0);
 /* 관문: 자료가 늦어 전용만 적은 줄은 맞음, 틀린 평형 숫자는 실패 */
-{ const today = '2026-12-29', d = D('리센츠', '잠실동', '84㎡대'), B = { g: '11710', date: today, trades: [], rents: [{ a: '리센츠', b: '84㎡대', d: '잠실동', dt: '20261228', dep: 100000, mo: 0, ty: '신규' }] }, e = O.expectLine(d, B, null, today, false), W = A.myWeek([d], { '11710': B }, {}, today).card.list[0];
+{ const today = '2026-12-29', d = D('리센츠', '잠실동', '84㎡대'), B = { g: '11710', date: today, trades: [], rents: [{ j: d.jibun, a: '리센츠', b: '84㎡대', d: '잠실동', dt: '20261228', dep: 100000, mo: 0, ty: '신규' }] }, e = O.expectLine(d, B, null, today, false), W = A.myWeek([d], { '11710': B }, {}, today).card.list[0];
   eq('내 단지 줄', W, '리센츠 33평형(전용 84㎡대) · 전월세 1건 · 최근 전세 10억 원'); eq('관문: 화면 줄 통과', O.compareLine(e, W).ok, true);
   eq('관문: 평형 자료 늦은 줄 통과', O.compareLine(e, W.replace('33평형(전용 84㎡대)', '전용 84㎡대')).ok, true); eq('관문: 25평 표기 실패', O.compareLine(e, W.replace('33평형(전용 84㎡대)', '84㎡(25평)대')).ok, false); eq('관문: 틀린 34평형 실패', O.compareLine(e, W.replace('33평형', '34평형')).ok, false);
   const c = O.groupLines([Object.assign(O.expectLine(d, { g: '11710', date: today, trades: [], rents: [] }, null, today, false), { d }), Object.assign(O.expectLine(D('잠실엘스', '잠실동', '59㎡대'), { g: '11710', date: today, trades: [], rents: [] }, null, today, false), { d })])[0];

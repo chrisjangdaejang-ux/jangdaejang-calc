@@ -128,7 +128,8 @@ check('공시 짝: 이름이 여럿에 걸리면 고르지 않음(지어내지 �
   check('③ 청약 공고: 확인 날짜(M.date)가 바뀌어도 같은 열쇠', (() => { const k = L => L.filter(m => m.kind === 'cy').map(m => m.id).join(); return k(day1) === k(day2) && k(day1); })());
   const rate2 = mk(IT, { M: Object.assign({}, F.market, { pnews: { items: IT }, rate: { base: { ym: '202612', v: 3.25, prev: 3.25, pym: '202611', chg: 0 }, mort: { ym: '202611', v: 4.9, prev: 4.98, pym: '202610', chg: -0.08 } } }) });
   check('③ 금리: 새 달 자료면 새 소식 · 대출 금리는 이전 달 대비', (day1.find(m => m.kind === 'rate') || {}).id !== (rate2.find(m => m.kind === 'rate') || {}).id && /10월보다 −0\.08%p/.test((rate2.find(m => m.kind === 'rate') || {}).body), (rate2.find(m => m.kind === 'rate') || {}).body);
-  const S1 = F.areas['99110'], BRd = { '99110': Object.assign({}, S1, { date: '2026-12-05' }) };
+  Object.values(BR).forEach(S => (S && S.trades || []).concat(S && S.rents || []).forEach(t => { if (!t.j) t.j = '12'; }));   // 실제 공개 자료처럼 지번을 넣음
+  const S1 = Object.assign({}, BR['99110']), BRd = { '99110': Object.assign({}, S1, { date: '2026-12-05' }) };
   const w = [{ code: '99110', dong: '가동', apt: '시험숲마을', band: '84㎡대' }];
   const trK = L => L.filter(m => /^(hi|trade)$/.test(m.kind)).map(m => m.id).join();
   check('③ 같은 거래가 다음 날 자료에 다시 실려도 같은 열쇠', trK(mk(IT, { watch: w })) === trK(mk(IT, { watch: w, briefs: BRd, today: '2026-12-05' })) && trK(mk(IT, { watch: w })));
