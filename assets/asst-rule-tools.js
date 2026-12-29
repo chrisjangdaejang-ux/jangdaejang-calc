@@ -155,6 +155,9 @@
     /* 식의 한쪽 항을 못 읽으면 남은 조각만 계산하지 않음(12/29 실제 시험 — '매입가 1억 890만 원 + 취득·중개 비용 … + 300만 원'에서 첫 항이 빠진 905만 원을 전체 결과로 줘 AI 가 틀린 매입가 상한을 말함) */
     const at = S.indexOf(ex), pre = S.slice(0, at), post = S.slice(at + ex.length);
     if (/#\d+#[^#,=]{0,20}[-+*/][^#,=]{0,60}$/.test(pre) || /^[^#,=]{0,20}[-+*/][^#,=]{0,60}#\d+#/.test(post)) return null;
+    /* 숫자가 없는 항('… + 미정 비용')이 이어져도 전체 식이 아님 */
+    if (/^\s*[+*/]\s*[가-힣(]/.test(post) || /[가-힣)]\s*[+*/]\s*$/.test(pre)) return null;
+    if (/^\s*-\s+[가-힣]/.test(post) && /[−–]/.test(q)) return null;
     const toks = ex.match(/#\d+#|[-+*/()]/g) || [];
     if (!toks.some(t => /[*/+]/.test(t)) && !/[−–]|빼|뺀/.test(q) && !/=/.test(q) && !(pureExpr && /^\s*\d[\d,.억천백만원\s]*?\s+-\s+\(?[\d,.]+/.test(q))) return null;   // 식만 넣고 띄어 쓴 'A - B'(12/16 시험 '7억 - 7억'·'18000 - 15000' nomatch)는 빼기 · 붙여 쓴 '2억-3억'은 범위일 수 있어 그대로   // 붙임표 하나뿐이면 범위('2억-3억')일 수 있음
     let r; try { r = evalExpr(toks, T); } catch (e) { return null; }
@@ -473,8 +476,11 @@
       if (v.length === 1 || /^\++$/.test(sep)) parts.push([v.reduce((a, b) => a + b, 0)]); else if (/^(?:,|\/|또는|이나)+$/.test(sep)) parts.push(v); else return false; });
     take(new RegExp(LAB + '#(\\d+)#', 'g'), (z, l, k) => { if (!/(비|세|수|금|용|료)\s*$/.test(l.trim())) return false; fix.push(M[+k]); });
     if (!parts.length || parts.filter(p => p.length > 1).length > 1) return null;
-    /* 남은 글에 숫자·금액·비용 이름이 있으면 못 읽은 비용이 있는 것 */
-    if (/[\d%#+]|비용|취득|중개|부대|등기|법무|초기|기타|예비|수선|수리|인테리어|세금|보수|수수료|권리금|관리비/.test(t)) return null;
+    /* 항목 사이를 '또는·각각·비교'로 이은 것은 더할지 나눌지 갈림 → 계산하지 않음(같은 이름 안의 '4% 또는 5%'는 위에서 이미 읽음) */
+    /* 남은 글은 아는 낱말(묻는 말·물건·지역 이름)뿐이어야 함. 모르는 낱말이 하나라도 있으면 못 읽은 비용('이사비 필요'·'인지대도'·'농특세 추가')일 수 있어 계산하지 않음 */
+    const left0 = t.replace(/[가-힣]{1,6}(?:특별시|광역시|특별자치시|특별자치도|[시군구읍면동])(?![가-힣])/g, ' ').replace(/[;,.·?!()\s]+/g, ' ').trim();
+    const OKW = /^(?:그리고|및|와|과|이고|이며|일|때|이면|라면|으로|로|기준|조건|에서|최대|매입가|매수가|매입|매수|매매가|가격|금액|상한|상한선|한도|얼마|얼마야|얼마예요|얼마인가요|얼마까지|까지|역산|계산|계산해|계산해줘|해줘|줘|알려줘|구해줘|은|는|이|가|을|를|살|수|있는|있어|있나요|내년|올해|소형|상가|구분상가|집합상가|아파트|빌라|오피스텔|토지|땅|꼬마빌딩|건물|주택|공장|창고|투자|은퇴|용)$/;
+    if (left0 && !left0.split(' ').every(w => OKW.test(w) || OKW.test(w.replace(/(?:은|는|이|가|을|를|로|으로|에서|의)$/, '')))) return null;
     const list = parts.find(p => p.length > 1) || [0], base = parts.filter(p => p.length === 1).reduce((a, p) => a + p[0], 0), rates = [...new Set(list.map(x => Math.round((x + base) * 1e4) / 1e4))].slice(0, 6);
     if (rates.some(r => r > 20)) return null;
     const F = fix.reduce((a, x) => a + x, 0), left = tot - F; if (!(left > 0)) return null;
