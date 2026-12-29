@@ -105,9 +105,9 @@
     let all = (K.tx || K.silv) && L.loadTx ? await L.loadTx(hit.k, code, { getJ: p => Promise.resolve(E.loadAux(p)).catch(() => null), from: from0 }).catch(() => null) : null;
     if (!all || !all.length) {
       if (K.txOnly) return null;
-      const [d1, d2] = await Promise.all([E.loadAux(K.file(code)), K.file2 ? E.loadAux(K.file2(code)) : null, K.sup && L.preSupply ? L.preSupply(code, p => Promise.resolve(E.loadAux(p))) : null]);
+      const [d1, d2] = await Promise.all([E.loadAux(K.file(code)), K.file2 ? E.loadAux(K.file2(code)) : null, (K.sup || K.supA) && L.preSupply ? L.preSupply(code, p => Promise.resolve(E.loadAux(p))) : null]);
       if (!d1) return null;
-      all = L.rowsOf(hit.k, d1, d2);
+      all = L.rowsOf(hit.k, d1, d2, code);
     }
     const dong = /^[가-힣0-9]{1,10}[동리가로읍면](,[가-힣0-9]{1,10}[동리가로읍면]){0,7}$/.test(String(a.dong || '').trim()) ? String(a.dong).trim() : '';   // 여러 법정동(행정동을 푼 'a동,b동')도
     let rows = L.filter(all, { dong });
