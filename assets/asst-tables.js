@@ -156,8 +156,10 @@
     rows0 = [].concat(...Q.map((x, qi) => rowsMo(statOf(x)).map(z => ({ mo: z.mo, v: vals(z.r), q: qi, days: daysOf(z.r) })))).filter(z => z.mo);
     /* 지역·동·종류가 다른 조회를 함께 받았으면, 문장이 말한 조회의 줄하고만 대조(12/29 ChatGPT #944 7차 — '북구 6개월 8건'이 서구 줄에 있다고 통과). 조회끼리 다른 낱말만 이름표로 씀(공통인 '광주'는 뺌) */
     const KW = { apt: ['아파트'], offi: ['오피스텔'], villa: ['빌라', '연립', '다세대'], house: ['단독', '다가구', '주택'], land: ['토지', '땅'], shop: ['상가', '점포'], comm: ['상가', '점포'], factory: ['공장', '창고'] }, JM = { 대: ['대지'], 전: ['밭'], 답: ['논'] }, DW = { sale: ['매매'], rent: ['전월세', '전세', '월세'], jeonse: ['전세'], wolse: ['월세'] };
-    const tagOf = x => { const a = x.args || {}; return new Set(S(a.region).split(/\s+/).concat(S(a.dong).split(/\s+/), a.use ? [] : KW[a.kind] || [], DW[a.deal] || [], JM[S(a.jimok)] || S(a.jimok).split(/[\s,·]+/), S(a.use).split(/[\s,·]+/)).map(nz).filter(w => w.length >= 2)); }, TG = Q.map(tagOf), DT = TG.map(g => [...g].filter(w => !TG.every(h => h.has(w))));
-    const tagsIn = B => { const o = []; [...new Set([].concat(...DT))].forEach(w => { let i = -1; while ((i = B.indexOf(w, i + 1)) >= 0) o.push({ i, e: i + w.length, w }); }); return o.sort((x, y) => x.i - y.i); };
+    /* 면적만 다른 조회도 이름표로(#944 10차 — '전용 59㎡와 84㎡ … 각각'): 59 → '59㎡'·'59㎡대', 범위 → '60~85㎡', 평형대 → '30평대' */
+    const arTag = a => { const o = [], lo = +a.area_min || +a.area_over || 0, hi = +a.area_max || +a.area_under || 0; if (+a.area > 0) o.push(`${+a.area}㎡`); if (lo && hi) o.push(`${lo}~${hi}㎡`, `${lo}㎡~${hi}㎡`); else if (lo) o.push(`${lo}㎡이상`, `${lo}㎡초과`); else if (hi) o.push(`${hi}㎡이하`, `${hi}㎡미만`); if (+a.pyeong > 0) o.push(`${+a.pyeong}평대`); return o; };
+    const tagOf = x => { const a = x.args || {}; return new Set(S(a.region).split(/\s+/).concat(S(a.dong).split(/\s+/), a.use ? [] : KW[a.kind] || [], DW[a.deal] || [], JM[S(a.jimok)] || S(a.jimok).split(/[\s,·]+/), S(a.use).split(/[\s,·]+/), arTag(a)).map(nz).filter(w => w.length >= 2)); }, TG = Q.map(tagOf), DT = TG.map(g => [...g].filter(w => !TG.every(h => h.has(w))));
+    const tagsIn = B => { const o = []; [...new Set([].concat(...DT))].forEach(w => { let i = -1; while ((i = B.indexOf(w, i + 1)) >= 0) if (!(/^\d/.test(w) && /[\d.]/.test(B[i - 1] || ''))) o.push({ i, e: i + w.length, w }); }); return o.sort((x, y) => x.i - y.i); };
     /** 낱말들이 가리키는 조회 번호들(가장 많이 맞는 조회) — 없으면 null */
     const pickQ = W => { if (!W.length) return null; const n = DT.map(g => W.filter(w => g.indexOf(w) >= 0).length), mx = Math.max(...n); return mx ? new Set(n.map((k, i) => (k === mx ? i : -1)).filter(i => i >= 0)) : null; };
     let SEL = null; const rows = { filter: f => rows0.filter(z => (!SEL || SEL.has(z.q)) && f(z)), map: f => rows0.filter(z => !SEL || SEL.has(z.q)).map(f) }, of = f => new Set([].concat(...rows.filter(f).map(z => z.v)));
@@ -202,12 +204,13 @@ const T0 = tagsIn(pre), last = T0.length ? T0[T0.length - 1] : null, W1 = last ?
         return cn.indexOf(n) < 0 && !(ap && cn.some(q => near(q, n, 1))); }); };
     let ctx = [], good = false; const bad = [], other = [];
     /* 'A와 B … 각각 X, Y' · 'A와 B … 모두 N'(12/29 ChatGPT #944 9차): 대상 차례대로 그 조회의 줄 값과 맞춤. 대상 수와 숫자 수가 다르거나 기간이 둘이라 짝이 하나로 정해지지 않으면 틀린 것으로 봄(표의 줄로 바꿈) */
-    const eachBad = (c, lab) => { const B = nz(strip(c)), kw = /각각|모두|둘다|똑같이|동일하게|같은/.exec(B); if (!kw) return false; const TS = []; tagsIn(B).forEach(z => { const g = pickQ([z.w]); if (!g || g.size >= Q.length) return; const k = [...g].join(); if (!TS.some(x => x.k === k)) TS.push({ k, g, i: z.i, e: z.e }); });
+    const eachBad = (c, lab) => { const B = nz(strip(c)), KW0 = /각각|순서대로|차례대로|차례로|순으로|모두|둘다|똑같이|동일하게|같은/.exec(B), ea = !KW0 || /각각|순서|차례|순으로/.test(KW0[0]); const TS = []; tagsIn(B).forEach(z => { const g = pickQ([z.w]); if (!g || g.size >= Q.length) return; const k = [...g].join(); if (!TS.some(x => x.k === k)) TS.push({ k, g, i: z.i, e: z.e }); });
       if (TS.length < 2 || TS.some((t, i) => i && /\d+건/.test(B.slice(TS[i - 1].e, t.i)))) return false;   // 대상마다 숫자를 붙여 쓴 문장은 아래 claimBad 가 봄
       const tail = B.slice(TS[TS.length - 1].e), U = [(tail.match(/(?<![\d.])\d+건(?!당|기준)/g) || []), (tail.match(/(?<![\d.])(?:\d+억)?(?:\d+만)?\d*원/g) || []).filter(v => /\d/.test(v))], keep = SEL;
       const has = (t, v) => { SEL = t.g; const ok = rows.filter(z => lab.indexOf(z.mo) >= 0).some(z => z.v.some(y => y === v || y.indexOf(v) === 0)); SEL = keep; return ok; };
-      if (/차이|더|보다|평균/.test(tail)) return false; const ps = [...new Set(AP.read(c).hits.map(h => h.v))]; if (ps.length > 1) return U.some(L => L.length > 0);
-      return U.some(L => L.length > 0 && (/각각/.test(kw[0]) ? !(L.length === TS.length ? L.every((v, i) => has(TS[i], v)) : L.length === 1 && TS.every(t => has(t, L[0]))) : !L.every(v => TS.every(t => has(t, v))))); };
+      if (/차이|더|보다|평균/.test(tail)) return false; if (!KW0 && !U.some(L => L.length === TS.length)) return false;   // 'A와 B는 5건, 8건' — 말이 없어도 수가 맞으면 차례대로 읽음
+      const ps = [...new Set(AP.read(c).hits.map(h => h.v))]; if (ps.length > 1) return U.some(L => L.length > 0);
+      return U.some(L => L.length > 0 && (ea ? !(L.length === TS.length ? L.every((v, i) => has(TS[i], v)) : L.length === 1 && TS.every(t => has(t, L[0]))) : !L.every(v => TS.every(t => has(t, v))))); };
     let selCtx = null;
     P.forEach(c => { SEL = null; { const tg = tagsIn(nz(strip(c))).map(z => z.w), g = pickQ(tg); if (g) selCtx = g; SEL = SEL0 = g || selCtx; }
       const hits = AP.read(c).hits, n = [...new Set(hits.map(h => h.v))]; if (n.length) ctx = n; const B = nz(strip(c)), V = all.filter(v => inText(v, B) && !inText(v, extra) && !(/건$/.test(v) && AVG.test(c) && !wv.has(v)));
