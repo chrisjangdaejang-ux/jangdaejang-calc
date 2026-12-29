@@ -16,6 +16,7 @@
    결과 원문: /tmp/page-sweep/loan-<씨앗>.json */
 const fs = require('fs'), path = require('path'), http = require('http'), { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..', '..'), JD = process.env.JD_GIT || '';
+const ID = require('./identity.js');
 const N = +(process.argv[2] || 40), SEED = process.argv[3] || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 if (!JD) { console.log('JD_GIT 이 없어 건너뜀(jangdaejang-data 저장소 경로)'); process.exit(0); }
 const MEMO = new Map();
@@ -54,6 +55,9 @@ const from12 = ymAdd(to, -11);
 const bySido = {}; for (const c of Object.keys(IX.sgg)) (bySido[IX.sgg[c].sido] = bySido[IX.sgg[c].sido] || []).push(c);
 const sidos = Object.keys(bySido).sort();
 /* 서울·경기 규제지역이 충분히 나오게: 셋 중 하나는 서울·경기·인천 */
+const MC = require('../../assets/mine-core.js');
+/** 화면과 따로, 자료의 그 평형에서 바로 구한 최근 시세(만원) */
+const M_LAST = x => { if (!x.unit) return null; const b = MC.bandSummary(x.unit, IX.months); if (b && b.price) return b.price; const l = MC.lastDeal(x.unit, IX.months); return l ? l.price : null; };
 const order = []; for (let i = 0; order.length < N * 2; i++) { order.push(sidos[i % sidos.length]); if (i % 3 === 0) order.push(pickOne(sidos.filter(s => /^(서울|경기|인천)/.test(s)))); }
 const real = []; let guard = 0;
 while (real.length < N && guard++ < N * 30) {
@@ -62,7 +66,7 @@ while (real.length < N && guard++ < N * 30) {
   const us = P.units.filter(u => Array.isArray(u[11]) && u[11].filter(t => String(t[0]).slice(0, 6) >= from12 && t[4] !== 1).length >= 1 && +u[4] >= 20 && +u[4] <= 250 && u[2] && String(u[2]).length >= 2);
   if (!us.length) continue;
   const u = pickOne(us), tr = u[11].filter(t => String(t[0]).slice(0, 6) >= from12).map(t => t[3]).sort((a, b) => a - b);
-  real.push({ code, sido: sd, gu: IX.sgg[code].name, dong: u[1], apt: u[2], area: +u[4], price: tr[Math.floor(tr.length / 2)] });
+  real.push({ unit: u, code, sido: sd, gu: IX.sgg[code].name, dong: u[1], apt: u[2], jibun: String(u[8] || ''), area: +u[4], price: tr[Math.floor(tr.length / 2)] });
 }
 
 /* ---------- 시험 입력 ---------- */
@@ -121,7 +125,7 @@ srv.listen(0, '127.0.0.1', async () => {
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
     await ctx.addInitScript(() => { try { localStorage.clear(); sessionStorage.clear(); } catch (e) {} });
     const open = async (q) => { const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); await p.goto(base + (q || ''), { waitUntil: 'load' }); await p.waitForFunction(() => document.querySelectorAll('#sido option').length > 3, null, { timeout: 8000 }).catch(() => {}); await sleep(150); return { p, errs }; };
-    const done = async (rec, p, errs) => { if (errs.length) rec.fails.push('⑦ 페이지 오류: ' + errs[0].slice(0, 120)); out.push(rec); await p.close(); process.stdout.write(rec.fails.length ? '✗' : rec.warns.length ? '·' : '✓'); };
+    const done = async (rec, p, errs) => { if (errs.length) rec.fails.push('⑦ 페이지 오류: ' + errs[0].slice(0, 120)); out.push(rec); await p.close(); process.stdout.write(rec.fails.length ? '✗' : rec.skip ? '?' : rec.warns.length ? '·' : '✓'); };
     const region = async (p, code) => { await p.selectOption('#sido', { label: IX.sgg[code].sido }); await sleep(80); await p.selectOption('#sgg', code); await sleep(120); };
     const readRes = p => p.evaluate(() => { const r = document.getElementById('res'), q = s => (r.querySelector(s) || {}).innerText || '';
       const stat = k => { const s = [...r.querySelectorAll('.stat')].find(x => (x.querySelector('.k') || {}).innerText === k); return s ? (s.querySelector('.v') || {}).innerText || '' : ''; };
@@ -168,7 +172,9 @@ srv.listen(0, '127.0.0.1', async () => {
           await p.fill('#djq', x.apt); await p.waitForFunction(() => { const t = document.getElementById('djres').innerText.trim(); return t && !/불러오는 중/.test(t); }, null, { timeout: 20000 }).catch(() => {}); await sleep(150);
           const items = await p.evaluate(() => [...document.querySelectorAll('#djres button[data-i]')].map(b => ({ i: b.dataset.i, t: b.innerText.replace(/\u2060/g, '').replace(/\s+/g, ' ') })));   // 12/29: '전용 102.9\u2060㎡'(줄바꿈 막는 글자) 때문에 면적 맞는 후보를 못 찾고 첫 후보(84㎡대)를 눌렀음
           rec.got = { 후보: items.map(o => o.t.slice(0, 60)).slice(0, 4), 안내: (await p.innerText('#djres')).slice(0, 80) };
-          const hit = items.find(o => o.t.indexOf(x.apt) === 0 && o.t.includes('전용 ' + x.area + '㎡')) || items.find(o => o.t.indexOf(x.apt) === 0);
+          /* 동·지번·단지명·전용면적이 모두 같은 그 평형만 누름 — 없으면 미판정(다른 동 '덕산아내1차'를 누르고 통과로 세던 것, 12/29 ChatGPT 검증 #969) */
+          const pk = ID.pickLoan(items, x, (J('data/price/' + x.code + '.json') || {}).units || []), hit = pk.hit;
+          if (pk.skip) { rec.skip = pk.skip; throw 0; }
           if (!hit) rec.fails.push(`④ '${x.apt}'(${x.dong})가 후보에 없음 — ${items.length ? items.map(o => o.t.slice(0, 20)).join(' / ') : rec.got.안내}`);
           else {
             if (items[0] !== hit && items[0].t.indexOf(x.apt) !== 0) rec.warns.push('맨 위 후보가 다른 단지: ' + items[0].t.slice(0, 30));
@@ -179,13 +185,15 @@ srv.listen(0, '127.0.0.1', async () => {
             if (!pv) { if (!/최근 거래 없음/.test(hit.t)) rec.fails.push('④ 단지를 눌렀는데 집값이 안 채워짐'); }
             else {
               if (sv != null && Math.abs(pv - sv) > 100) rec.fails.push(`④ 채운 집값 ${fmt(pv)} ≠ 후보에 보인 시세 ${shown[1]}`);
+              const raw = M_LAST(x);
+              if (raw && Math.abs(pv - raw) > 100) rec.fails.push(`④ 채운 집값 ${fmt(pv)} ≠ 자료에서 따로 구한 그 평형 시세 ${fmt(raw)}`);
               if (pv < x.price * 0.4 || pv > x.price * 2.5) rec.warns.push(`채운 집값 ${fmt(pv)} — 최근 12개월 중간값 ${fmt(x.price)}과 차이 큼`);
               if (!pf.includes(x.apt)) rec.fails.push('④ 채웠다는 안내에 단지 이름이 없음: ' + pf.slice(0, 60));
             }
           }
         }
         common(rec, await p.innerText('#form'), await p.evaluate(W0));
-      } catch (err) { rec.fails.push('시험 오류: ' + err.message.slice(0, 120)); }
+      } catch (err) { if (err !== 0) rec.fails.push('시험 오류: ' + err.message.slice(0, 120)); }
       await done(rec, p, errs);
     }
     /* 3) 단지 화면에서 '이 집 대출 한도 계산하기'로 넘어오기 */
@@ -250,9 +258,10 @@ srv.listen(0, '127.0.0.1', async () => {
     await ctx.close();
   }
   await br.close(); srv.close();
-  const bad = out.filter(r => r.fails.length), warn = out.filter(r => !r.fails.length && r.warns.length);
-  console.log(`\n대출 화면 실사용 시험(${SEED}): ${out.length}건 중 통과 ${out.length - bad.length - warn.length} · 주의 ${warn.length} · 실패 ${bad.length}`);
-  const by = {}; out.forEach(r => { const k = r.kind + ' ' + r.w; const s = by[k] = by[k] || [0, 0]; s[0]++; if (!r.fails.length) s[1]++; }); console.log('종류별 통과:', Object.entries(by).map(([k, v]) => k + ' ' + v[1] + '/' + v[0]).join(' · '));
+  const bad = out.filter(r => r.fails.length), skip = out.filter(r => !r.fails.length && r.skip), warn = out.filter(r => !r.fails.length && !r.skip && r.warns.length);
+  console.log(`\n대출 화면 실사용 시험(${SEED}): ${out.length}건 중 통과 ${out.length - bad.length - warn.length - skip.length} · 주의 ${warn.length} · 실패 ${bad.length} · 미판정 ${skip.length}`);
+  skip.slice(0, 12).forEach(r => console.log(`  ? [${r.w}px ${r.kind} ${r.id}] ${JSON.stringify(r.inp)} → 미판정: ${r.skip}`));
+  const by = {}; out.forEach(r => { const k = r.kind + ' ' + r.w; const s = by[k] = by[k] || [0, 0]; s[0]++; if (!r.fails.length && !r.skip) s[1]++; }); console.log('종류별 통과:', Object.entries(by).map(([k, v]) => k + ' ' + v[1] + '/' + v[0]).join(' · '));
   const cnt = {}; bad.forEach(r => r.fails.forEach(f => { const k = f.slice(0, 1); cnt[k] = (cnt[k] || 0) + 1; })); console.log('실패 종류:', JSON.stringify(cnt));
   bad.slice(0, 30).forEach(r => console.log(`  ✗ [${r.w}px ${r.kind} ${r.id}] ${JSON.stringify(r.inp)}${r.src ? ' (' + r.src + ')' : ''}\n     → ${r.fails.join(' / ')}`));
   warn.slice(0, 12).forEach(r => console.log(`  · [${r.w}px ${r.kind} ${r.id}] ${JSON.stringify(r.inp)} → ${r.warns.join(' / ')}`));

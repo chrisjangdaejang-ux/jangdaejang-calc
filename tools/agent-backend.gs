@@ -15161,7 +15161,8 @@ function pushDailyTargets(b) {
     const others = S.claims.filter(c => c.req !== req), mac = {}, oac = {}; mine.forEach(c => { mac[c.k] = c.ac; });
     others.forEach(c => { if (c.ac && ['released', 'gone', 'failed', 'rejected'].indexOf(c.st) < 0) oac[c.ac] = 1; });
     const p = pushDailyTargetsPlan(rows, fixed, [], '', '', { claims: others, run: req.split('-')[0], limit: 1e6, lat: lat, now: now, mine: has });
-    p.items = p.items.filter(t => has['k' + t.id] && !(mac['k' + t.id] && oac[mac['k' + t.id]]));   // 잡을 때 계정으로 다른 기기가 이미 받았어도 안 보냄
+    /* 잡을 때 계정으로 다른 기기가 이미 받았거나, 그사이 그 기기의 로그인 계정이 바뀌었으면 놓아줌(다음 요청에서 지금 계정 기준으로 다시 고름 — 기록의 계정과 실제 받은 사람이 달라지지 않게) */
+    p.items = p.items.filter(t => { const m = mac['k' + t.id] || ''; return has['k' + t.id] && m === (t.ac || '') && !(m && oac[m]); });
     const rest = pushDailyTargetsPlan(rows, fixed, [], '', '', { claims: S.claims, run: req.split('-')[0], limit: 1, lat: lat, now: now });
     p.items.forEach(t => { ok['k' + t.id] = 1; });   // 그사이 아침을 끄거나 탈퇴·대표 전환한 기기는 '안 보냄'으로(Worker 는 아직 답을 못 받아 시작 전)
     const off = mine.filter(c => c.st === 'claimed' && !ok[c.k]); off.forEach(c => { c.st = 'released'; });
@@ -15196,17 +15197,18 @@ function pushBadKeyNote(P, day, n) {
 function pushNoAcct(L) { return L.map(t => ({ id: t.id, e: t.e, p: t.p, a: t.a })); }
 function pushDailyTrim(sh, now) {
   try {
-    if (!sh || sh.getLastRow() < 2) return;
+    if (!sh || sh.getLastRow() < 2) return true;
     const cut = 'daily-' + new Date(now + 9 * 3600000 - DYC_KEEP * 864e5).toISOString().slice(0, 10).replace(/-/g, ''), v = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
     let n = 0; while (n < v.length && String(v[n][0]).slice(0, 14) < cut) n++;
     if (n && sh.getMaxRows() <= n + 1) sh.insertRowsAfter(sh.getMaxRows(), 10);   // 시트는 제목 아래 모든 줄을 지울 수 없어 빈 줄을 먼저 둠
     if (n) sh.deleteRows(2, n);
     if (n) SpreadsheetApp.flush();
-  } catch (e) {}
+    return true;
+  } catch (e) { return false; }
 }
-/** 보낼 곳이 없는 날에도 7일 지난 기록(계정 표식 포함)을 하루 한 번 지움 — 기록을 읽기 전에 */
+/** 보낼 곳이 없는 날에도 7일 지난 기록(계정 표식 포함)을 하루 한 번 지움 — 기록을 읽기 전에. 지우지 못했으면 다음 요청에서 다시 */
 function pushDailyTrimDay(P, day, now) {
-  try { if (P.getProperty('PUSH_DYC_TRIM') === day) return; pushDailyTrim(book().getSheetByName(SH_DYC), now); P.setProperty('PUSH_DYC_TRIM', day); } catch (e) {}
+  try { if (P.getProperty('PUSH_DYC_TRIM') === day) return; if (pushDailyTrim(book().getSheetByName(SH_DYC), now)) P.setProperty('PUSH_DYC_TRIM', day); } catch (e) {}
 }
 /** 예전 방식(proto 없음) 결과 — 이미 보내 버린 예전 Worker 의 기록만 남김(그날은 더 안 보냄) */
 function pushDailyLedgerPlan(ledger, b, now) {
