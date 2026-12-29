@@ -20,6 +20,25 @@ eq(`자료 전체 ${n}줄 화면·독립 계산기 차이 0`, diff, 0);
   eq('관문: 평형 자료 늦은 줄 통과', O.compareLine(e, W.replace('33평형(전용 84㎡대)', '전용 84㎡대')).ok, true); eq('관문: 25평 표기 실패', O.compareLine(e, W.replace('33평형(전용 84㎡대)', '84㎡(25평)대')).ok, false); eq('관문: 틀린 34평형 실패', O.compareLine(e, W.replace('33평형', '34평형')).ok, false);
   const c = O.groupLines([Object.assign(O.expectLine(d, { g: '11710', date: today, trades: [], rents: [] }, null, today, false), { d }), Object.assign(O.expectLine(D('잠실엘스', '잠실동', '59㎡대'), { g: '11710', date: today, trades: [], rents: [] }, null, today, false), { d })])[0];
   eq('관문: 묶음 줄 한 곳만 늦어도 통과', O.compareLine(c, c.text.replace('26평형(전용 59㎡대)', '전용 59㎡대')).ok, true); eq('관문: 묶음 줄 틀린 숫자 실패', O.compareLine(c, c.text.replace('26평형', '18평형')).ok, false); }
+/* 후보(e, engine #589): '약'을 붙이고, 확정(u)이 있으면 확정만. 거래 목록에는 후보를 공급면적으로 쓰지 않음 */
+{ const X = { u: { '가동|1|확정': [[84.99, 109.34, 84.99, 500]] }, e: { '가동|2|후보': [[84.99, 109.34, 84.99]], '가동|1|확정': [[84.99, 119.34, 84.99]] } }; T.setSupply('99999', X); O.setSupply('99999', X); const q = apt => ({ code: '99999', dong: '가동', apt, band: '84㎡대' });
+  [['후보', '약 33평형(전용 84㎡대)'], ['확정', '33평형(전용 84㎡대)']].forEach(([a, w]) => { eq('후보·확정 화면 ' + a, A.bandPy('84㎡대', q(a)), w); eq('후보·확정 독립 ' + a, O.bandPy('84㎡대', q(a)), w); });
+  eq('거래 목록은 후보를 쓰지 않음', T.supOf('99999', '가동', '2', '후보', 84.99), null); }
+/* 지도에서 단지를 빠르게 바꿀 때(ChatGPT #959 반례): 앞 단지 응답이 먼저·나중에 와도 새 단지에 앞 평형이 붙지 않음 */
+const race = (async () => {
+  const mk = () => { const kids = []; return { dataset: { b: '84㎡대' }, querySelector: () => kids[0] || null, appendChild: k => { k.remove = () => kids.splice(0); kids.push(k); }, kids }; };
+  const box = { cur: [], querySelectorAll: s => (/data-b/.test(s) ? box.cur : []), contains: e => box.cur.includes(e) }, W = {};
+  global.document = { createElement: () => ({ style: {} }) }; const f0 = global.fetch;
+  global.fetch = u => { const m = /supply\/(\d{5})\.json/.exec(u); return m ? new Promise(r => { W[m[1]] = sup => r({ ok: true, json: async () => ({ u: { ['동|1|' + m[1]]: [[84.99, sup, 84.99, 9]] } }) }); }) : Promise.resolve({ ok: true, json: async () => ({ sgg: {} }) }); };
+  const tick = () => new Promise(r => setTimeout(r, 5)), D2 = c => ({ code: c, dong: '동', jibun: '1', apt: c });
+  for (const [a, b, first] of [['90001', '90002', 0], ['90003', '90004', 1]]) {
+    const A1 = mk(), B1 = mk(); box.cur = [A1]; const pa = T.tagBands(box, D2(a)); await tick(); box.cur = [B1]; const pb = T.tagBands(box, D2(b)); await tick();
+    const go = [() => W[a](109.34), () => W[b](119.34)]; if (first) go.reverse(); go[0](); await tick(); eq('다른 단지 평형이 붙지 않음 ' + a, B1.kids.every(k => k.textContent === '36평형'), true); go[1](); await Promise.all([pa, pb]);
+    eq('새 단지 평형 ' + b, B1.kids.map(k => k.textContent), ['36평형']); eq('앞 단지 단추 그대로 ' + a, A1.kids.length, 0);
+  }
+  box.cur = [mk()]; const c0 = box.cur[0], pc = T.tagBands(box, D2('90005')); await tick(); box.cur = []; W['90005'](109.34); await pc; eq('닫은 뒤에는 붙이지 않음', c0.kids.length, 0);
+  global.fetch = f0;
+})();
 /* 거래 목록: 매매·전월세 모두 평형 먼저, 전용에 평을 붙이지 않음 */
 { const F = { units: [['잠실동', '리센츠', '84㎡대', '22', 84.99, 0, 0, [[20261220, 84.99, 10, 100000, 0, 0]]]] }, r = T.rowsOf('rent', F, null, '11710'); eq('전월세 줄 평형', r.length && T.cells('rent', r[0])[2], '33평형 · 공급 109.3㎡ · 전용 84.99㎡');
   const r2 = T.rowsOf('rent', F); eq('구 코드가 없으면 전용만', T.cells('rent', r2[0])[2], '전용 84.99㎡'); }
@@ -29,4 +48,4 @@ const BADP = [/전용 ?\$\{[^}]*\}㎡ ?\(\$\{[^}]*\}평\)/, /㎡\(\$\{Math\.roun
 const files = []; (function walk(d) { fs.readdirSync(path.join(R, d), { withFileTypes: true }).forEach(e => { const p = d ? d + '/' + e.name : e.name; if (e.isDirectory()) { if (!/^(\.git|node_modules|tools|comm|docs|vendor)$/.test(e.name)) walk(p); } else if (/\.(js|html)$/.test(e.name)) files.push(p); }); })('');
 const hits = []; files.forEach(f => { if (ALLOW[f]) return; fs.readFileSync(path.join(R, f), 'utf8').split('\n').forEach((l, i) => { BADP.forEach(re => { if (re.test(l) && !/전용평허용/.test(l)) hits.push(`${f}:${i + 1}`); }); }); });
 eq(`화면 코드 ${files.length}개에 전용면적을 평으로 적는 곳 없음`, hits, []);
-console.log(`apt-pyeong: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);
+race.then(() => { console.log(`apt-pyeong: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0); }).catch(e => { console.log('  실패: 순서 시험', e); process.exit(1); });

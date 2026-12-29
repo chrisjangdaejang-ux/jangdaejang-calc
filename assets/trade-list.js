@@ -123,21 +123,26 @@
   const PBE = [0, 45, 55, 65, 80, 90, 105, 125, 150, 1e4];
   const nmKey = s => String(s || '').replace(/["'“”‘’\s]/g, '');
   function pyBand(d) {
-    const S = d && SUP[String(d.code || '')], m = /(\d+(?:\.\d+)?)/.exec(String(d && d.band || '')); if (!S || !S.u || !m || !d.apt) return '';
+    const S = d && SUP[String(d.code || '')], m = /(\d+(?:\.\d+)?)/.exec(String(d && d.band || '')); if (!S || !m || !d.apt) return '';
     const v = /이하|미만/.test(d.band) ? 1 : +m[1], i = PBE.findIndex((e, k) => k > 0 && v < e); if (i < 1) return '';
-    const ks = Object.keys(S.u).filter(k => { const [dg, jb, ...n] = k.split('|'); return (!d.dong || dg === d.dong) && nmKey(n.join('|')) === nmKey(d.apt) && (!d.jibun || jb === String(d.jibun)); });
-    if (ks.length !== 1) return '';   // 같은 이름이 여럿이면 어느 단지인지 모르므로 적지 않음
-    const ps = (Array.isArray(S.u[ks[0]]) ? S.u[ks[0]] : []).filter(x => Array.isArray(x) && +x[0] >= PBE[i - 1] && +x[0] < PBE[i] && pos(x[1])).map(x => Math.round(+x[1] / PY));
-    if (!ps.length) return '';
-    const lo = Math.min(...ps), hi = Math.max(...ps); return lo === hi ? `${lo}평형` : `${lo}~${hi}평형`;
+    const from = T => { const ks = Object.keys(T || {}).filter(k => { const [dg, jb, ...n] = k.split('|'); return (!d.dong || dg === d.dong) && nmKey(n.join('|')) === nmKey(d.apt) && (!d.jibun || jb === String(d.jibun)); });
+      if (ks.length !== 1) return '';   // 같은 이름이 여럿이면 어느 단지인지 모르므로 적지 않음
+      const ps = (Array.isArray(T[ks[0]]) ? T[ks[0]] : []).filter(x => Array.isArray(x) && +x[0] >= PBE[i - 1] && +x[0] < PBE[i] && pos(x[1])).map(x => Math.round(+x[1] / PY));
+      if (!ps.length) return '';
+      const lo = Math.min(...ps), hi = Math.max(...ps); return lo === hi ? `${lo}평형` : `${lo}~${hi}평형`; };
+    const u = from(S.u); if (u) return u;
+    const e = from(S.e); return e ? '약 ' + e : '';   // e = 모든 동을 일부 호만 확인한 후보(engine #589) — 확정(u)과 섞지 않고 '약'을 붙임
   }
   /** 평형 고르기 단추([data-b]·[data-rb])·제목에 공급면적 평형을 덧붙임 — 구 평형 파일을 받은 뒤(없으면 아무것도 안 함). names: 단추 순서대로 평형대 이름(없으면 data-b) */
   function tagBands(box, d, names) {
-    return loadSupply(d && d.code).then(() => {
-      if (!box) return 0; let n = 0;
-      const put = (el, band) => { const p = pyBand({ code: d.code, dong: d.dong, jibun: d.jibun, apt: d.apt, band }); if (!p || el.querySelector('.pyb')) return; const s = document.createElement('small'); s.className = 'pyb'; s.style.cssText = 'margin-left:4px;font-weight:700'; s.textContent = p; el.appendChild(s); n++; };
-      box.querySelectorAll('.bands [data-b],.bands [data-rb]').forEach((el, i) => put(el, el.dataset.b || (names || [])[i]));
-      box.querySelectorAll('[data-pyb]').forEach(el => put(el, el.dataset.pyb));
+    if (!box || !d) return Promise.resolve(0);
+    /* 부른 순간의 단추만 잡아 둠: 자료를 기다리는 사이 다른 단지로 바뀌면 그 단추들은 화면에서 떨어져 나가므로 새 단지에 앞 단지 평형이 붙지 않음(ChatGPT #959 반례) */
+    const L = Array.from(box.querySelectorAll('.bands [data-b],.bands [data-rb]')).map((el, i) => [el, el.dataset.b || (names || [])[i]]).concat(Array.from(box.querySelectorAll('[data-pyb]')).map(el => [el, el.dataset.pyb]));
+    const who = { code: d.code, dong: d.dong, jibun: d.jibun, apt: d.apt };
+    return loadSupply(who.code).then(() => {
+      let n = 0;
+      L.forEach(([el, band]) => { if (!box.contains(el)) return; const p = pyBand(Object.assign({ band }, who)); let s = el.querySelector('.pyb'); if (!p) { if (s) s.remove(); return; }
+        if (!s) { s = document.createElement('small'); s.className = 'pyb'; s.style.cssText = 'margin-left:4px;font-weight:700'; el.appendChild(s); } s.textContent = p; n++; });
       return n;
     }).catch(() => 0);
   }
