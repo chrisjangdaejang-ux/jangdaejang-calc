@@ -904,7 +904,10 @@
         if (rows.length < 2) return null; rows.sort((a, b) => a.v - b.v);
         return { reorder: { by: lab, low_to_high: rows.map(x => `${x.no}위 ${x.row} ${lab} ${x.txt}`), lowest: `${rows[0].no}위 ${rows[0].txt}`, highest: `${rows[rows.length - 1].no}위 ${rows[rows.length - 1].txt}`, use: `직전 목록을 ${lab} 낮은 순으로 화면이 정렬한 결과예요 — '가장 낮은·높은'과 순서는 이 값 그대로 쓰고 직접 정렬하지 마세요` } }; }
       const MEMO = new Map(), stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}' : JSON.stringify(v);
+      const TWIN = new Map();
       const run = async (name, args0) => {
+        /* '40평대와 전용 90~125㎡ 비교'를 AI 가 똑같은 칸으로 두 번 부른 것(차례로든 한꺼번에든): 첫 번째는 전용, 두 번째는 공급 평형 — 중복으로 버리면 한쪽이 빠짐(#976). 기다림 없이 여기서 정해 동시에 와도 순서가 정해짐 */
+        { const n = AREQ && AREQ.pyTwin ? AREQ.pyTwin(name, args0, t) : 0; if (n) { const k = stable(args0), c = (TWIN.get(k) || 0) + 1; TWIN.set(k, c); if (c % 2 === 0) args0 = Object.assign({}, args0, { pyeong: n }); } }
         const dk = name + ' ' + stable(args0 || {});
         if (MEMO.has(dk)) { let p0 = null; try { p0 = await MEMO.get(dk); } catch (e) { p0 = null; }
           if (p0 && p0.again) { const P2 = run1(name, args0); MEMO.set(dk, P2); return P2; }   // 종류를 한 번 확인시킨 호출 — 같은 호출을 다시 하면 그대로 실행(#934)

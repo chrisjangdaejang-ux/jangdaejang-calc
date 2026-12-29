@@ -129,6 +129,11 @@
     delete args.pyeong; if (S.some(z => !z.py && R && z.lo <= R.lo && z.hi >= R.hi) || TURNED(t, S)) return null;
     return { stop: { ok: false, why: 'area_need', value: { said: S.map(z => z.label).join(' · '), want: S.map(z => Object.assign(argsOf(z), z.py ? { pyeong: z.py } : {})), msg: `질문에 면적이 여럿이에요. 면적마다 따로 부르세요: ${S.map(z => sayArgs(z) + (z.py ? ` · pyeong ${z.py}` : '')).join(' / ')}` } } };
   }
+  /** 한 질문에 'N평대'(공급)와 숫자가 같은 전용 범위가 함께 있고, 이 호출이 어느 쪽인지 적지 않았으면(pyeong 없음) 그 N — 화면이 같은 칸으로 온 두 호출을 중복으로 버리기 전에 둘로 나누는 데 씀(#976) */
+  function pyTwin(name, args, t) {
+    if (!args || name !== 'area_trades' || args.kind !== 'apt' || args.pyeong) return 0;
+    const S = areasOf(t, 'apt'), R = rangeOf(args, 'apt'), z = R && S.find(x => x.py && same(R, x)); return z && S.some(x => !x.py && same(R, x)) ? z.py : 0;
+  }
   /** 이번 턴에 면적만 다르게 나눠 조회한 실거래 표를 모두 — 붙은 표(tables)와 종류·거래·지역·기간이 같고 면적만 다른 성공 조회를 부른 순서대로(각 표에 제 근거 주소). 둘 이상일 때만, 아니면 그대로 */
   function areaTables(results, tables, t) {
     if (!Array.isArray(tables) || !tables.length || TURNED(t, areasOf(t, 'apt')) || joinEnds(areasOf(t, 'apt'), 'apt', t).length < 2) return tables;
@@ -169,7 +174,7 @@
     const ks = [].concat(kd || []).map(k => KO[k]).filter(Boolean); if (r.ok && ks.length && r.value && typeof r.value === 'object' && !Array.isArray(r.value) && !r.value.data_kind) r.value.data_kind = ks.join('·');
     return r;
   }
-  const API = { areasOf, areaOf, bandOf, rangeOf, bounds, argsOf, labelOf, areaCheck, pyCheck, areaTables, kindOf, meta, KO, KIND_RULE, EPS };
+  const API = { areasOf, areaOf, bandOf, rangeOf, bounds, argsOf, labelOf, areaCheck, pyCheck, pyTwin, areaTables, kindOf, meta, KO, KIND_RULE, EPS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_AREQ = API;
 })(typeof window !== 'undefined' ? window : globalThis);
