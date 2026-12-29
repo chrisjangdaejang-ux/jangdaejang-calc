@@ -140,13 +140,30 @@
     return { args: a };
   }
 
-  /** 상환 도구를 부른 답의 '월 N만 원'이 그 도구가 낸 값인지. 다르면 그 문장들 — 계산이 막혔는데 AI 가 남은 숫자로 답한 것 포함 */
+  /** 상환 도구를 부른 답의 금액이 '그 금액에 붙은 조건'의 값인지: 문장(표는 칸 이름까지)에서 방식·금리·기간·원금을 읽고, 적지 않은 조건은 조회한 조건으로 보아 같은 계산기로 다시 셈.
+      숫자가 도구 결과 어딘가에 있다는 것만으로 맞다고 보지 않음(이자만 133만·원금균등 첫 달 244만을 '원리금균등 월'이라고 쓴 것 — #984). 틀린 문장 목록을 돌려줌 */
+  const LTYPE = [['pr', /원금\s*균등/g], ['eq', /원리금\s*균등|매달\s*같은\s*금액/g], ['bl', /이자만|만기\s*일시|거치/g]];
   function loanWrong(text, results) {
-    const L = (results || []).filter(x => x && x.tool === 'loan_payment'); if (!L.length) return []; const A = new Set();
-    const addN = o => { (JSON.stringify(o).replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(?:\.\d+)?/g) || []).forEach(x => { A.add(Math.round(+x)); A.add(Math.floor(+x)); A.add(Math.ceil(+x)); }); };
-    L.filter(x => x.r && x.r.ok).forEach(x => addN([x.r.value.month, x.r.value.rows, x.r.value.other_rates, x.r.value.grace_say, x.r.value.month_say])); (results || []).filter(x => x && x.tool !== 'loan_payment' && x.r && x.r.ok).forEach(x => addN(x.r.value || {}));
-    return String(text || '').split(/\n|(?<=[.!?])\s+/).filter(s => [...s.replace(/(\d),(?=\d{3})/g, '$1').matchAll(/(?:월|매달|매월|한\s*달(?:에)?|상환액[은는이가]?|첫\s*달)[^\d\n.]{0,14}(\d+(?:\.\d+)?)\s*만\s*원/g)].some(m => !A.has(Math.round(+m[1]))));
-  }
+    const L = (results || []).filter(x => x && x.tool === 'loan_payment'); if (!L.length) return []; const OK = L.filter(x => x.r && x.r.ok && x.r.value).map(x => x.r.value);
+    const others = (results || []).filter(x => x && x.tool !== 'loan_payment' && x.r && x.r.ok).map(x => JSON.stringify(x.r.value || {}).replace(/(\d),(?=\d{3})/g, '$1'));
+    const man = m => { const e = /([\d.]+)\s*억/.exec(m), k = /(?:억\s*)?([\d.]+)\s*만/.exec(m), c = /([\d.]+)\s*천/.exec(m); return (e ? +e[1] * 1e4 : 0) + (k ? +k[1] : 0) + (c && !k ? +c[1] * 1000 : 0); };
+    /** 한 토막(문장 또는 '칸 이름 + 줄 이름 + 칸')에서 틀린 금액이 있는지 */
+    const wrong = (s0, col) => { const s = s0.replace(/(\d),(?=\d{3})/g, '$1').replace(/\*/g, ''), near = (re, at) => { let b = null; for (const m of s.matchAll(re)) if (m.index <= at) b = m; return b || [...s.matchAll(re)][0] || null; };
+      const MON = /(?:\d+(?:\.\d+)?\s*억\s*)?\d+(?:\.\d+)?\s*만\s*원?|\d+(?:\.\d+)?\s*억\s*원?/g, toks = [...s.matchAll(MON)].map(m => ({ at: m.index, v: man(m[0]), end: m.index + m[0].length }));
+      return toks.some(k => { const pre = s.slice(Math.max(0, k.at - 22), k.at), post = s.slice(k.end, k.end + 14), all = pre + '|' + post, tot = /(총\s*이자|이자\s*(?:총액|합계))[^|]{0,14}$/.test(pre) || (col && /총\s*이자/.test(col)), mon = !tot && k.v < 5000 && (/(?:월|매달|매월|한\s*달|상환액|납입액|첫\s*달|마지막\s*달|→|~)[^\d]{0,16}$/.test(pre) || (col && /(월|매달|상환|납입)/.test(col))); if (!tot && !mon) return false;
+        if (!OK.length) return !others.some(x => new RegExp('(^|[^\\d.])' + Math.round(k.v) + '(?![\\d])').test(x));
+        const ty = (() => { let b = null; LTYPE.forEach(([t, re]) => { for (const m of s.matchAll(re)) { const d = m.index <= k.at ? k.at - m.index : (m.index - k.at) + 200; if (!b || d < b.d) b = { t, d }; } }); return b ? b.t : null; })();
+        const rt = near(/(\d+(?:\.\d+)?)\s*(?:%|퍼센트)/g, k.at), yr = near(/(\d+)\s*년(?!\s*(?:월|\d))/g, k.at), pr = toks.filter(z => z !== k && z.v >= 1000 && /(대출|원금|빌)/.test(s.slice(Math.max(0, z.at - 8), z.end + 10))).filter(z => !/총\s*이자[^|]{0,14}$/.test(s.slice(Math.max(0, z.at - 14), z.at))).map(z => z.v)[0];
+        const fits = OK.some(v => { const q = { principal: pr || v.principal, years: yr ? +yr[1] : v.years, rate: rt ? +rt[1] : v.rate_pct, grace: v.grace_months || 0 }, type = ty || v.type || 'eq', one = tp => { const r = loanPayment(Object.assign({}, q, { type: tp })); return r.ok ? r.value : null; }, eqv = (x, y) => x != null && Math.abs(x - y) <= Math.max(0.6, y * 0.01);
+          const r = one(type); if (!r) return false; if (tot) return eqv(k.v, r.total_interest);
+          if (type === 'pr') { const F = one('pr'), last = +String(F.rows[1][1]).replace(/,/g, '').split('→')[1].replace(/[^\d.]/g, ''); return /마지막/.test(pre) ? eqv(k.v, last) : eqv(k.v, F.month) || eqv(k.v, last); }
+          return eqv(k.v, r.month); });
+        if (fits) return false; return !(pr && others.some(x => new RegExp('(^|[^\\d.])' + Math.round(k.v) + '(?![\\d])').test(x) && x.indexOf(String(pr)) >= 0)); }); };
+    const out = []; let head = null; String(text || '').split('\n').forEach(l => { if (/^\s*\|/.test(l)) { const c = l.trim().replace(/^\||\|$/g, '').split('|').map(x => x.trim()); if (c.every(x => /^:?-+:?$/.test(x))) return; if (!head) { head = c; return; } if (c.some((x, i) => i && wrong([head[i] || '', c[0], x].join(' '), head[i] || ''))) out.push(l); return; } head = null;
+      l.split(/(?<=[.!?])\s+/).forEach(x => { if (wrong(x)) out.push(x); }); });
+    return out; }
+  /** 틀린 문장을 뺀 뒤 넣을 한 문장(도구 값 그대로) */
+  function loanSay(results) { const x = (results || []).filter(z => z && z.tool === 'loan_payment' && z.r && z.r.ok && z.r.value).pop(); if (!x) return ''; const v = x.r.value, N = { eq: '원리금균등', pr: '원금균등', bl: '만기일시(이자만)' }; return `대출 ${won(v.principal)}을 ${v.years}년 동안 연 ${v.rate_pct}% ${N[v.type]}으로 갚으면 ${v.month_say}이에요${x.r.assume && x.r.assume.length ? `(${x.r.assume[0].replace(/했어요.*$/, '')} 했어요)` : ''}.`; }
 
   const DEFS = {
     loan_payment: { t: '정해진 대출 원금의 월 상환액·총이자(원리금균등·원금균등·이자만)', d: '빌리는 금액(원금)이 정해진 질문 — "4억 대출 30년이면 한 달에 얼마", "3억 빌리면 매달", 이자 총액·거치. principal(만 원)·years 필수, rate(연 %)는 말했을 때만, type eq 원리금균등·pr 원금균등·bl 이자만. 집값으로 얼마까지 빌릴 수 있나(한도)는 loan_limit.',
@@ -172,7 +189,7 @@
       : `전세가율이 ${ratio}%(전세 ${won(j)} · 매매 ${won(p)})로 높아 집값이 조금만 내려도 보증금을 돌려주기 어려울 수 있어요 — 깡통전세 위험 신호예요`;
     return { level: j >= p ? 'over' : 'high', ratio, say, use: '이 말을 답 첫머리에 그대로 쓰고, 갭이 작거나 마이너스인 것을 돈이 남는다·소액 투자 기회처럼 말하지 마세요. 전세 안전 점검 화면을 함께 안내하세요', link: RISK_LINK };
   }
-  const API = { DEFS, loanPayment, loanArgs, loanWrong, closingCosts, refiCalc, hugCheck, jeonseRisk, RISK_LINK };
+  const API = { DEFS, loanPayment, loanArgs, loanWrong, loanSay, closingCosts, refiCalc, hugCheck, jeonseRisk, RISK_LINK };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_XCOST = API;
 })(typeof window !== 'undefined' ? window : globalThis);

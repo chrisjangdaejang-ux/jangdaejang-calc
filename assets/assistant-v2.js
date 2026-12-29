@@ -999,7 +999,7 @@
       const TB0 = ATB(), failK = TB0 ? TB0.failedQueries(results) : [];
       let body = denyStrip(tidy(r.text), hasData && !failK.length);
       { const M = TB0 ? TB0.mixedSums(body, results) : []; if (M.length) { const b1 = TB0.dropMix(body, M); body = b1 || '조회한 자료는 지역·기간·종류가 서로 달라 더하지 않고 아래 표에 따로 보여 드려요.'; } }
-      { const LW = loanBad(body, used); if (LW.length) { LW.forEach(x => { body = String(body).split(x).join(''); }); body = body.replace(/\n{3,}/g, '\n\n').trim(); if (!/\d\s*만\s*원/.test(body)) body = [body, '월 상환액을 정확히 계산하려면 빌릴 금액과 갚을 기간을 한 번만 더 알려 주세요.'].filter(Boolean).join('\n\n'); } }   // 상환 도구 값과 다른 월 상환액은 다시 쓴 뒤에도 남았으면 뺌
+      { const LW = loanBad(body, used); if (LW.length) { LW.forEach(x => { body = String(body).split(x).join(''); }); body = body.replace(/\n{3,}/g, '\n\n').trim(); const XC = root.JDJ_XCOST || (typeof require === 'function' ? (() => { try { return require('./asst-tool-costs.js'); } catch (e) { return null; } })() : null), one = XC && XC.loanSay ? XC.loanSay(used) : ''; body = [one || '월 상환액을 정확히 계산하려면 빌릴 금액과 갚을 기간을 한 번만 더 알려 주세요.', body].filter(Boolean).join('\n\n'); } }   // 상환 도구 값과 다른 금액은 다시 쓴 뒤에도 남았으면 빼고 도구 값 한 문장으로
       { const W = TB0 ? TB0.misattributed(body, results) : []; if (W.length) body = TB0.fixMis(body, W); }   // 다른 조회의 숫자를 제 것처럼 쓴 문장(분양권 707건)은 다시 쓴 뒤에도 남았으면 뺌
       { const V = rankV(results), K = V && RPK(); if (K && K.rankStrip) body = K.rankStrip(body, V); }   // 다시 써도 1순위가 표와 다르면 그 단정 문장은 내보내지 않음
       const MT = (AMT && r.meta) || null, GAP = MT ? AMT.periodGap(MT, results) : null;
