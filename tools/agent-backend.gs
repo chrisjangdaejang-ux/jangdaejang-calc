@@ -15108,6 +15108,12 @@ function pushDailyDg(claims, ref) {
   const s = claims.filter(c => c.ref === ref).map(c => c.k + '|' + c.req + '|' + c.st).sort().join('\n');
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8).map(x => ('0' + (x & 255).toString(16)).slice(-2)).join('').slice(0, 32);
 }
+/** 합계 줄에서 뺀 오늘 원고들의 기기별 줄을 모두 묶은 해시(없으면 '') */
+function pushDailyOld(claims, ledger, day) {
+  const k = {}; ledger.forEach(x => { if (x.p === 2 && x.day === day) k[x.mid + ':' + x.msha] = 1; });
+  const L = claims.filter(c => !k[c.ref]); if (!L.length) return '';
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, L.map(c => c.ref + '|' + c.k + '|' + c.req + '|' + c.st).sort().join('\n'), Utilities.Charset.UTF_8).map(x => ('0' + (x & 255).toString(16)).slice(-2)).join('').slice(0, 32);
+}
 /** 원고 하나의 합계 줄(기기마다 DYC_ST 앞쪽 상태를 셈 — 줄 순서와 상관없음) */
 function pushDailySum(claims, b, day, now, prev, okNow) {
   const ref = b.mid + ':' + b.msha, best = {}, c = DYC_ST.map(() => 0); let rows = 0;
@@ -15119,7 +15125,15 @@ function pushDailySum(claims, b, day, now, prev, okNow) {
 function pushDailySumSave(P, ledger, claims, b, day, now, okNow, dg) {
   const at = ledger.findIndex(x => x.p === 2 && x.mid === b.mid && x.msha === b.msha), e = pushDailySum(claims, b, day, now, at < 0 ? null : ledger[at], okNow);
   e.dg = dg; if (at < 0) ledger.push(e); else ledger[at] = e;
-  P.setProperty('PUSH_DAILY_LEDGER', JSON.stringify(ledger.slice(-12)));   // 속성 한 칸 9KB 안
+  /* 12줄을 넘으면(#978 — 서버 답이 끊긴 사이 원고가 하루에 12번 넘게 바뀐 경우): ① 오늘 원고 가운데 '한 대도 시작 안 함(released)'만 남은 옛 판부터 ② 그다음 지난 날 줄을 뺌.
+     보냈거나 보냈을 수 있는 기기가 있는 오늘 줄은 절대 빼지 않음. 뺀 판의 기기별 줄은 모두 묶은 해시 하나(old)로 지금 줄에 남겨, 줄이 사라지거나 바뀌면 여전히 멈춤 */
+  const refOf = x => x.mid + ':' + x.msha, live = {}; claims.forEach(c => { if (c.st !== 'released') live[c.ref] = 1; });
+  const drop = f => { for (let i = 0; i < ledger.length && ledger.length > 12;) { if (ledger[i] !== e && f(ledger[i])) ledger.splice(i, 1); else i++; } };
+  drop(x => x.p === 2 && x.day === day && !live[refOf(x)]); drop(x => x.day !== day);
+  ledger.forEach(x => { delete x.old; });
+  const o = pushDailyOld(claims, ledger, day); if (o) e.old = o;
+  const s = JSON.stringify(ledger); if (s.length > 8800) throw new Error('daily_ledger_full');   // 속성 한 칸 9KB 안 — 넘치면 조용히 자르지 않고 멈춤(Worker 는 연결 문제처럼 다시 묻고, 아래 운영 메일)
+  P.setProperty('PUSH_DAILY_LEDGER', s);
   return e;
 }
 /** S.claims 가 바뀐 뒤 저장: 합계(두 해시) → write(시트) → 합계(새 해시만). 하나라도 실패하면 오류로 끝나 Worker 가 같은 번호로 다시 물음 */
@@ -15137,7 +15151,8 @@ function pushDailyState(P, day) {
   const dg = {}, known = {};
   claims.forEach(c => { dg[c.ref] = ''; }); Object.keys(dg).forEach(r => { dg[r] = pushDailyDg(claims, r); });
   const bad = ledger.some(x => { if (x.p !== 2 || x.day !== day) return false; const r = x.mid + ':' + x.msha; known[r] = 1; return !Array.isArray(x.dg) || x.dg.indexOf(dg[r] || pushDailyDg([], r)) < 0; });
-  if (bad || Object.keys(dg).some(r => !known[r])) return { err: 'claims_lost' };   // 줄이 사라짐·겹침·바뀜, 또는 합계가 사라짐
+  const olds = ledger.filter(x => x.p === 2 && x.day === day && x.old).map(x => x.old), old = pushDailyOld(claims, ledger, day);
+  if (bad || olds.length > 1 || (olds[0] || '') !== old) return { err: 'claims_lost' };   // 줄이 사라짐·겹침·바뀜, 또는 합계가 사라짐
   return { ledger: ledger, sh: sh, claims: claims, dg: dg };
 }
 /** Worker 가 보낼 기기를 잡음(잠금 안에서) {proto:2, mid, msha, day, request, limit} → {items, left(남은 기기), sent}. 같은 request 로 다시 물으면(응답 유실) 같은 기기를 다시 알려 줌 */
@@ -15147,7 +15162,7 @@ function pushDailyTargets(b) {
   if (!pushDailyMsgOk(b, day)) return { ok: false, err: 'message_invalid' };
   if (!DYC_REQ.test(req)) return { ok: false, err: 'request_invalid' };
   pushDailyTrimDay(P, day, now);
-  const S = pushDailyState(P, day); if (S.err) return { ok: false, err: S.err };
+  const S = pushDailyState(P, day); if (S.err) { pushDailyErrNote(day, S.err); return { ok: false, err: S.err }; }
   const base = { ok: true, proto: 2, request: req };
   if (S.ledger.some(x => x.day === day && x.p !== 2)) return Object.assign(base, { items: [], sent: true, left: 0, hold: 'legacy' });
   const psh = book().getSheetByName(SH_PUSH), rows = psh ? pushRows(psh) : [], ref = b.mid + ':' + b.msha;
@@ -15185,6 +15200,11 @@ function pushDailyTargets(b) {
     });
   }
   return Object.assign(base, p, { items: pushNoAcct(p.items), sent: !p.items.length && S.claims.length > 0 });
+}
+/** 발송 기록이 맞지 않아 멈춘 날 — 조용히 끝내지 않고 하루 한 번 운영 메일(대수만) */
+function pushDailyErrNote(day, err) {
+  try { const sh = book().getSheetByName(SH_PUSH), sd = book().getSheetByName(SH_DYC), on = sh ? pushRows(sh).filter(r => r[0] && Number(r[2]) === 1).length : 0, ok = pushDailyClaims(sd, day).filter(c => c.st === 'accepted').length;
+    bOps('push-daily-stop-' + day, day, '아침 비서톡 발송이 멈춤 — 발송 기록이 맞지 않음', ['이유: ' + err + ' · 아침 알림을 켠 기기 ' + on + '대 가운데 접수 확인 ' + ok + '대.', '중복 발송을 막으려고 오늘은 더 보내지 않아요. 공용발송기록 시트와 PUSH_DAILY_LEDGER 를 확인해 주세요.']); } catch (e) {}
 }
 /** 깨진 키라 보내지 못한 기기 수를 날마다 남기고(대수만 — 번호·키·주소는 적지 않음) 하루 한 번 운영 메일. 이 기록이 실패해도 발송은 그대로(#977) */
 function pushBadKeyNote(P, day, n) {

@@ -36,10 +36,12 @@ export class Ledger extends DurableObject {
     const pd = r && r.retry && r.pend ? { pend: r.pend, pd: dayOf(Date.now()) } : {}, cur = await st.get('daily');
     if (cur && cur.run !== d.run) { const c = Object.assign({}, cur, pd); if (!pd.pend) { delete c.pend; delete c.pd; } await st.put('daily', c); }
     if (!cur || cur.run !== d.run) return;   // 그사이 10분 예약 실행이 새로 맡김 — 알람은 이미 잡혀 있음
-    if (r && r.retry) { const e = (d.e || 0) + 1; await st.put('daily', Object.assign({ run: d.run, n: d.n + 1, e }, pd)); if (e <= DAILY_RETRY) await st.setAlarm(Date.now() + DAILY_WAIT); }   // 스무 번 넘게 안 되면 다음 10분 예약 실행이 같은 번호로 이어 감
+    if (r && r.retry) { const e = (d.e || 0) + 1; await st.put('daily', Object.assign({ run: d.run, n: d.n + 1, e }, pd)); if (e <= DAILY_RETRY) await st.setAlarm(Date.now() + DAILY_WAIT); else await this.dailyFail('retry_limit', r); }   // 스무 번 넘게 안 되면 다음 10분 예약 실행이 같은 번호로 이어 감
     else if (r && r.more && (r.act === 'send' && r.recorded || r.act === 'skip' && r.why === 'moved')) { await st.put('daily', { run: d.run, n: d.n + 1 }); await st.setAlarm(Date.now() + 500); }
-    else await st.delete('daily');
+    else { if (r && (r.why === 'targets' || r.why === 'ledger' || r.why === 'err' || /^server_old|^targets_bad/.test(r.why || ''))) await this.dailyFail(r.why, r); await st.delete('daily'); }
   }
+  /** 다 보내지 못하고 멈춘 까닭을 남김(정상 종료와 구분 — 개수만, 기기 정보 없음). 로그에서도 'dy-fail' 로 찾음 */
+  async dailyFail(why, r) { const x = { day: dayOf(Date.now()), at: Date.now(), why, total: r.total || 0, okN: r.okN || 0, recorded: r.recorded !== false }; console.log('dy-fail', JSON.stringify(x)); await this.ctx.storage.put('dailyFail', x); }
   S() {
     if (!this._S) this._S = makeEnv({ props: this.props, dirty: this.dirty, cache: this.cache, alerts: this.alerts, salt: this.env.LEDGER_SALT || 'jdj-wk',
       secretProps: { OPENAI_API_KEY: this.env.OPENAI_API_KEY ? '1' : '' } });
