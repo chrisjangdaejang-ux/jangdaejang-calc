@@ -220,9 +220,16 @@
   /* 도구 역할(값을 내는 도구와 순위·분위기 도구를 구분) — 낱말 규칙으로 도구를 바꾸거나 화면이 다른 자료를 덧붙이는 대신, AI 가 고를 때 알 수 있게 한 줄씩 */
   const ROLE = { area_trades: '【역할】 지역의 가격 수준(시세·얼마)을 답하는 기본 도구 — 모든 부동산 종류. 대표값(가운데값)·건수·기간이 여기에만 함께 있음.',
     nonres_rank: '【역할】 어디가 높고 낮은지 비교·순위만. 지역 대표값(시세)은 없음 — 가격 수준을 물으면 area_trades 도 부르세요.',
+    market_lookup: '【역할】 지역 전체 시세 요약. 평형·면적을 가려 찾지 못함 — 면적 조건이 있으면 area_trades.',
     market_temp: '【역할】 거래 분위기 지표만. 가격 금액이 없음 — 가격 수준을 물으면 area_trades 도 부르세요.' };
   const hasPlace = p => !!(p && (p.region || p.q));
   const flat = s => String(s || '').replace(/[\s·,."'‘’“”()\[\]]/g, '');
+  /* 개인 조건으로 계산하는 도구(이 계약의 대상이 아님 — 기존 확인을 그대로 받음) */
+  const PERSONAL = /^(chungyak|loan_limit|jeonse_loan|comm_loan|refi_calc|afford|switch_funds|switch_recommend|calc_card|lease_calc|deal_calc|hug_check|kkang_prob|closing_costs|sell_settle|sell_order|house_count|family_transfer|taxrule_calc|cy_rules|cy_special)$|_tax$/;
+  /* 글 속 '수 + 단위'(면적·기간)만 읽음 — 표현이 아니라 숫자와 단위 */
+  const areaTok = x => [...String(x || '').matchAll(/(\d+(?:\.\d+)?)\s*(평(?!당|균|가|생|일|택|창|촌|점|내|리|면|동)|㎡|m2|m²|제곱)/gi)].map(m => ({ v: +m[1], u: m[2][0] === '평' ? 'p' : 'm' }));
+  const KN = { 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10 };
+  const monthTok = x => { const s = String(x || ''), L = [...s.matchAll(/(\d+|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(년|해|개월|달)(\s*반)?/g)].map(m => { const n = +m[1] || KN[m[1]]; return /년|해/.test(m[2]) ? n * 12 + (m[3] ? 6 : 0) : n; }); if (/반\s*년/.test(s)) L.push(6); return L; };
   /** 도구 설명에 칸 더하기(원래 정의는 바꾸지 않음) */
   function extend(defs) {
     return (defs || []).map(d => { const P = d.parameters && d.parameters.properties; if (!P) return d; const add = {};
@@ -257,7 +264,18 @@
         if (q && P && q.dong && !P.dong && overlap(P, q) && o.hasDong && !a.near && !(a.dongs && a.dongs.length)) return stop('place_dong', `사용자는 '${q.dong}'까지 말했어요 — dong 을 넣어 다시 부르세요`);
         if (q && P && q.dong && !P.dong && !o.hasDong && a.region) scope = `이 자료는 ${P.name} 전체 값이에요 — '${q.dong}' 값이라고 쓰지 말고, ${q.dong}만의 값은 없다고 밝히세요`;
         if (q && P && !overlap(P, q)) return stop('place_conflict', `사용자가 말한 '${said}'은(는) ${q.name}인데 ${P.name}(으)로 조회하려 했어요 — 사용자가 말한 곳으로 다시 부르세요`, { said, got: rt }); } }
-    if (name === 'area_trades' && a.months != null && !quoted(msaid, words)) delete a.months;   // 말하지 않은 기간은 정하지 않음 → 자료의 기본 기간(지도와 같은 기준)
+    if (name === 'market_lookup' && areaTok(a.q).length) return stop('area_need', '이 도구는 면적을 가려 찾지 못해요 — 사용자가 말한 면적은 area_trades 로 조회하세요');
+    if (name === 'area_trades' && a.months != null) { const ML = quoted(msaid, words) ? monthTok(msaid) : null; if (!ML) delete a.months; else if (ML.length && ML.indexOf(+a.months) < 0) { if (ML.length === 1) a.months = ML[0]; else return stop('months', `사용자가 말한 기간('${msaid}')과 조회 기간이 달라요 — 말한 기간마다 따로 부르세요`); } }   // 말하지 않은 기간은 정하지 않음 → 자료의 기본 기간(지도와 같은 기준)
+    /* 면적: 옮겨 적은 글이 정말 사용자 글인지 → 말한 수·단위와 조회 칸이 같은지(모든 종류) */
+    if (name === 'area_trades') { const has = AREA.some(k => a[k] != null) || a.pyeong != null || a.py != null, nowT = areaTok(o.now), sT = areaTok(asaid);
+      if (asaid && !quoted(asaid, words)) return stop('area_said', `area_said '${asaid}'은(는) 사용자가 쓴 글이 아니에요 — 사용자가 쓴 면적 글자를 그대로 옮기고, 면적을 말하지 않았으면 비우세요`);
+      if (!asaid && has) return stop('area_said', '면적 칸을 넣었는데 area_said 가 비었어요 — 사용자가 말한 면적 글자를 그대로 옮기고, 말하지 않았으면 면적 칸을 빼세요');
+      if (!asaid && nowT.length && a.area_free !== 'y') return stop('area_need', '사용자가 이번 질문에 면적을 말했어요 — area_said 와 면적 칸을 넣어 다시 부르세요');
+      if (asaid && nowT.length && !quoted(asaid, [o.now]) && a.area_free !== 'y') return stop('area_said', '이번 질문에 새 면적이 있어요 — 앞에서 말한 면적이 아니라 이번 질문의 면적으로 부르세요');
+      const ex = AREA.filter(k => a[k] != null).map(k => +a[k]); if (ex.length && sT.length) { const M = a.kind === 'apt' ? sT.filter(z => z.u === 'm').map(z => z.v) : sT.map(z => (z.u === 'm' ? z.v : z.v * 3.305785)), near = (v, m) => Math.abs(v - m) <= Math.max(1, m * 0.01), lo = a.area_min != null ? +a.area_min : +a.area_over, hi = a.area_max != null ? +a.area_max : +a.area_under;
+        const okA = M.length && (ex.every(v => M.some(m => near(v, m))) || (ex.length === 2 && hi - lo <= Math.max(15, lo * 0.2) && M.some(m => m >= lo && m <= hi)));
+        if (!okA) return stop('area_basis', `사용자가 말한 면적('${asaid}')과 조회한 면적이 달라요 — 말한 수와 단위 그대로 넣으세요('N평'은 아파트에서 py, 'N평대'는 pyeong, 'N㎡'는 전용면적 칸)`); }
+      if ((a.py != null || a.pyeong != null) && sT.length && !sT.some(z => z.u === 'p')) return stop('area_basis', `사용자는 '${asaid}'(㎡)이라고 했어요 — 평형 칸이 아니라 전용면적 칸에 넣으세요`); }
     if (name === 'area_trades' && a.kind === 'apt') { const ar = AREA.some(k => a[k] != null), nums = (asaid.match(/\d+(?:\.\d+)?/g) || []).map(Number), py0 = a.pyeong != null || a.py != null;
       if (asaid && !ar && !py0 && a.area_free !== 'y') return stop('area_need', `사용자가 말한 면적('${asaid}')이 조회에 빠졌어요 — 면적 칸을 넣어 다시 부르세요`);
       if (ar && py0) return stop('area_basis', '공급 평형(pyeong·py)과 전용면적 칸을 한 번에 넣었어요 — 사용자가 말한 기준 하나만, 둘 다 물었으면 따로 두 번 부르세요');
@@ -276,6 +294,6 @@
   function overlap(p, q) { const A = p.codes || [], B = q.codes || []; if (p.dong && q.dong && dn(p.dong) !== dn(q.dong) && dn(p.dong).indexOf(dn(q.dong)) !== 0 && dn(q.dong).indexOf(dn(p.dong)) !== 0) return false; if (A.length && B.length) return A.some(x => B.some(y => x === y || (x.slice(0, 4) === y.slice(0, 4) && (x[4] === '0' || y[4] === '0')))); if (p.sido && q.sido) return p.sido === q.sido; return true; }
   /* AI 에게 주는 규칙 한 장(표현 예를 늘어놓지 않음) */
   const RULE = '<조건 출처> 지역이 필요한 도구에는 place_src 와 place_said 를 늘 함께 넣으세요. 사용자가 지금 있는 곳을 물으면(여기·근처·내 주변 등 뜻으로 판단) place_src=here — 앞 대화나 관심 지역을 대신 넣지 마세요. 이번 질문에 새 지역이 있으면 앞 지역은 버리세요. 아파트 시세·실거래를 면적과 함께 물으면 area_trades 에 area_basis 를 밝혀 부르고, 결과에 단지별 값이 있으면 대표값과 함께 단지 2~4곳을 짚어 설명하세요. 도구가 조건이 맞지 않는다고 돌려주면 그 자료 없이 답하지 말고 조건을 고쳐 다시 부르거나 사용자에게 물어보세요.';
-  const API = { extend, check, overlap, RULE };
+  const API = { extend, check, overlap, RULE, PERSONAL, areaTok, monthTok };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; root.JDJ_ACON = API;
 })(typeof window !== 'undefined' ? window : globalThis);
