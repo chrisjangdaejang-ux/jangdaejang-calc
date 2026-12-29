@@ -122,6 +122,8 @@
   /** 한 말 속 금액마다 이름 붙이기 → [{ v 만 원, k: loan|price|own|income|deposit|pay|'' }] */
   function loanRoles(x) { const FM = root.JDJ_FACTS || req('./asst-facts.js'); if (!FM || !FM.moneyAt) return []; const s = FM.flatMoney(x), T = FM.moneyAt(s).filter(m => m.v > 0);
     return T.map((m, i) => { const pre = s.slice(Math.max(i ? T[i - 1].end : 0, m.at - 16), m.at), post = s.slice(m.end, Math.min(T[i + 1] ? T[i + 1].at : 1e9, m.end + 16)), J = '\\s*(?:원금|금액|금|액|돈)?\\s*(?:이|가|은|는|을|를|만|으로|로|:)?\\s*(?:약|한|총)?\\s*$', p = w => new RegExp('(?:' + w + ')' + J).test(pre), q = w => new RegExp('^\\s*(?:원)?\\s*(?:정도|쯤|가량|만)?\\s*(?:을|를|의)?\\s*(?:' + w + ')').test(post);
+      /* 지금 유효한 원금인지: '4억 아니고 3억'·'남은 3억'·'4억 중 1억을 갚았'·'3억으로 바꿔' */
+      const R1 = '^\\s*(?:원)?\\s*', st = new RegExp(R1 + '(?:이|가|은|는|을|를)?\\s*(?:아니|말고|대신|취소|이었|였)').test(post) || /(기존|원래|처음|애초|당초)\s*(?:에|엔)?\s*(?:대출|원금|빌린)?\s*(?:금액|돈|원금|금)?\s*(?:은|는|이|을)?\s*$/.test(pre) ? 'off' : /(남은|잔액|잔여|현재|지금)\s*(?:대출|원금|갚을)?\s*(?:원금|잔액|금액|금|돈|건|게)?\s*(?:은|는|이|가|을)?\s*$/.test(pre) || new RegExp(R1 + '(?:이|가)?\\s*(?:남았|남아|남은)').test(post) || new RegExp(R1 + '(?:만)?\\s*(?:으로|로)\\s*(?:정정|바꿔|바꾸|변경|수정|줄|늘|낮|올|할게|하면|해|다시|계산|봐)').test(post) ? 'now' : new RegExp(R1 + '(?:은|는|을|를|만)?\\s*(?:이미|먼저|벌써)?\\s*(?:갚았|갚은|상환했|상환한|상환하고|갚고)').test(post) ? 'paid' : ''; if (st) return { v: m.v, k: st };
       const k = p('대출|원금|융자|주담대|빌린|빌리는|빌릴') || q('대출|빌리|빌려|빌린|빌릴|융자|주담대|원금') ? 'loan' : p('연봉|소득|월급|수입|벌이') || q('벌|버는|소득|연봉') ? 'income' : p('보증금|전세금|전세|전세가') || q('보증금|전세') ? 'deposit' : p('내\\s*돈|제\\s*돈|자기\\s*자금|자기\\s*자본|자본금|자본|현금|모은|가진|보유|보유\\s*자금|종잣돈|저축|예금') || q('있|모았|모은|들고|보유|현금|내\\s*돈|자기') ? 'own' : p('집값|매매가|매매|분양가|가격|시세|집|아파트|주택|빌라|오피스텔') || q('짜리|집|아파트|주택|빌라|오피스텔|상가|토지|에\\s*(?:사|산|매수|매매)') ? 'price' : p('월세|매달|매월|한\\s*달') ? 'pay' : ''; return { v: m.v, k }; }); }
   /** 대출 상환 도구에 들어온 값을 사용자 말의 숫자·단위와 대조(질문을 가로채지 않음 — AI 가 이 도구를 골랐을 때만).
       o = { now, before(최근 것부터), money: 글 → 금액(만 원) 목록, known: 이 대화에서 도구가 낸 자료 글 } → { args } | { stop } */
@@ -135,9 +137,12 @@
     const P = +a.principal, known = new RegExp('(^|[^\\d.])' + P + '(?![\\d.])').test(String(o.known || '')), eqP = v => Math.abs(v - P) < 0.5;
     const said = (() => { for (const x of [o.now].concat((o.before || []).filter(loanish))) { const R = loanRoles(x), all0 = R.map(z => z.v).concat(R.length ? [] : o.money(x)); if (all0.length) return { R, all0, x }; } return null; })();
     if (P > 0 && said) { const by = k => [...new Set(said.R.filter(z => z.k === k).map(z => z.v))], L = by('loan'), pr = by('price'), own = by('own'), un = said.R.length ? by('') : said.all0, pct = pr.length ? [...String(said.x).matchAll(/(\d+(?:\.\d+)?)\s*(?:%|퍼센트|프로)\s*(?:를|을|만|정도|까지)?\s*(?:대출|빌리|빌려)/g)].map(m => Math.round(pr[0] * m[1] / 100)) : [], limit = /한도|최대|상한/.test(String(said.x)) && known;
-      const pick = L.length ? L : pct.length ? pct : pr.length === 1 && own.length === 1 && pr[0] > own[0] ? [pr[0] - own[0]] : un;
-      if (pick.length === 1) { if (!eqP(pick[0]) && !(limit && !L.length)) a.principal = pick[0]; }
-      else if (pick.length) { if (!pick.some(eqP)) return stop(`사용자가 말한 금액은 ${pick.map(W).join('·')}이에요 — 금액마다 따로 부르거나, 대출 원금이 얼마인지 물어보세요`); }
+      /* 뜻은 AI 가 읽음 — 여기서는 원금일 수 있는 금액인지만 확인. AI 가 고른 값이 원금일 수 있으면 그대로 두고(정정·남은 원금·비교), 집값·소득·취소한 금액·합계면 바로잡거나 되묻게 함 */
+      const nowL = by('now'), paid = by('paid'), cue = said.R.some(z => /^(off|now|paid)$/.test(z.k)) || /(정정|바꿔|바꾸|변경|수정|아니|말고|비교|이랑|랑|각각|또는|차이|\d\s*(?:억|만|천)\s*(?:원)?\s*(?:와|과|,|·|이나))/.test(String(said.x));
+      const pick = nowL.length ? nowL : L.length && paid.length ? L.map(v => v - paid.reduce((x, y) => x + y, 0)).filter(v => v > 0) : L.length ? (cue ? [...new Set(L.concat(un))] : L) : pct.length ? pct : pr.length === 1 && own.length === 1 && pr[0] > own[0] ? [pr[0] - own[0]] : un;
+      if (pick.some(eqP)) { /* AI 가 고른 값 그대로 */ } else if (pick.length === 1 && !(limit && !L.length)) a.principal = pick[0];
+      else if (pick.length > 1) return stop(`사용자가 말한 금액은 ${pick.map(W).join('·')}이에요 — 금액마다 따로 부르거나, 지금 대출 원금이 얼마인지 물어보세요`);
+      else if (pick.length) { /* 한도 도구가 낸 금액 */ }
       else if (!known) return stop(`사용자는 대출 원금을 말하지 않았어요(말한 금액 ${said.all0.map(W).join('·')}은 집값·소득 같은 다른 금액) — 얼마를 빌리는지 물어보세요`); }
     else if (P > 0 && !known) return stop(`원금 ${W(P)}은 사용자가 말한 금액이 아니에요 — 말한 금액으로 부르거나 얼마를 빌리는지 물어보세요`);
     const fix = (k, L, name) => { if (!L.length) return null; if (a[k] != null && L.some(v => Math.abs(v - a[k]) < 1e-6)) return null; if (L.length === 1) { a[k] = L[0]; return null; } return stop(`사용자가 말한 ${name}은 ${L.join('·')}이에요 — ${name}마다 따로 부르세요`); };
