@@ -122,6 +122,7 @@
                 if (!res || !res.ok || !res.id || !keysOf(sub) || res.k === false) return { ok: false, why: 'server' };   // 12/29 열쇠가 없으면 서버가 아침 원고를 보낼 수 없음 → 켜졌다고 하지 않음
                 keep(res.id, keysOf(sub).a, k);
                 ls.set(STORE, JSON.stringify({ a: keysOf(sub).a, kv: keysOf(sub) ? 1 : 0, id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, g: (opt && opt.urgent ? (opt.codes || []) : []).map(String).filter(function (c) { return CODE.test(c); }).slice(0, 3), pv: pv ? 1 : 0, t: today(), h: today(), ep: String(sub.endpoint || '').slice(-24), os: sessMark(), o: res.o ? 1 : 0 })); ls.del(PREV);
+                offFlush(String(sub.endpoint || ''));
                 return { ok: true, o: res.o ? 1 : 0, k: res.k ? 1 : 0 };
               });
             });
@@ -129,15 +130,27 @@
       });
     }).catch(function () { return { ok: false, why: 'server' }; });
   }
-  /** 알림 끄기: 서버에서 이 기기 알림 주소를 지우고 브라우저 구독도 끊어요 */
+  /* 끈 알림 주소 가운데 서버가 '지웠다'고 답하지 않은 것(이 기기 안에만, 최근 5개) — 앱을 열 때마다 다시 지워 달라고 하고, 지워지면 여기서도 없앰 */
+  var OFFQ = 'jdj_apush_off';
+  function offList() { try { var a = JSON.parse(ls.get(OFFQ) || '[]'); return Array.isArray(a) ? a.filter(function (e) { return typeof e === 'string' && /^https:\/\//.test(e) && e.length <= 800; }) : []; } catch (e) { return []; } }
+  function offSave(a) { if (a.length) ls.set(OFFQ, JSON.stringify(a.slice(-5))); else ls.del(OFFQ); }
+  var offRun = null;
+  /** 밀린 삭제를 서버에 다시 요청 → 모두 지워졌으면 true. live = 지금 받고 있는 주소(지우지 않음) */
+  function offFlush(live) {
+    if (offRun) return offRun;
+    var a = offList().filter(function (e) { return e !== live; }); offSave(a);
+    if (!a.length) return Promise.resolve(true);
+    offRun = a.reduce(function (p, e) { return p.then(function () { return post(unsubBody(e)).then(function (r) { if (r && r.ok) offSave(offList().filter(function (x) { return x !== e; })); }); }); }, Promise.resolve()).then(function () { return !offList().length; }).catch(function () { return false; }).then(function (v) { offRun = null; return v; });
+    return offRun;
+  }
+  /** 알림 끄기: 이 기기에서 바로 끊고 서버에서도 지움 → {ok, srv} — srv:false 면 서버 기록은 아직(다음에 앱을 열 때 저절로 다시) */
   function unsubscribe() {
-    return reg().then(function (r) { return r ? r.pushManager.getSubscription() : null; }).then(function (sub) {
+    return reg().then(function (r) { return r ? r.pushManager.getSubscription() : null; }).catch(function () { return null; }).then(function (sub) {
       var was = load().id; if (/^[a-f0-9]{32}$/.test(String(was || ''))) ls.set(PREV, String(was));
+      var e = sub ? String(sub.endpoint || '') : ''; if (e) offSave(offList().filter(function (x) { return x !== e; }).concat([e]));   // 먼저 적어 두고 끊음(중간에 앱이 닫혀도 남게)
       ls.del(STORE); keep('', '');
-      if (!sub) return { ok: true };
-      var e = sub.endpoint;
-      return sub.unsubscribe().catch(function () {}).then(function () { return post(unsubBody(e)); }).then(function () { return { ok: true }; });
-    }).catch(function () { ls.del(STORE); return { ok: true }; });
+      return (sub ? sub.unsubscribe().catch(function () {}) : Promise.resolve()).then(function () { return offRun; }).then(function () { return offFlush(''); }).then(function (v) { return { ok: true, srv: !!v }; });
+    }).catch(function () { ls.del(STORE); return { ok: true, srv: !offList().length }; });
   }
   /** 앱을 열었다는 표시(하루 한 번, 기기 번호만) */
   function touch() {
@@ -193,7 +206,7 @@
   }
   /** 앱을 열 때: 조용히 확인하고, 며칠째 도착 기록이 없으면 묻지 않고 새 주소로 다시 연결(7일에 한 번까지). 아이폰은 새 구독이 막힐 수 있어 스스로 끊지 않고 결과만 알림 */
   function tend() {
-    return heal().then(function (r) {
+    return reg().then(function (r) { return r ? r.pushManager.getSubscription() : null; }).catch(function () { return null; }).then(function (sub) { return load().id && sub ? String(sub.endpoint || '') : ''; }).then(offFlush).then(function () { return heal(); }).then(function (r) {
       if (!r || !r.stale) return r;
       var s = load(); if (ios()) return { ok: true, act: r.act, stale: 1, ask: 1 };
       if (Date.now() - (+s.rn || 0) < 7 * 864e5) return r;
@@ -213,7 +226,7 @@
     }).catch(function () { return { ok: false, why: 'support' }; });
   }
 
-  var API = { dgOf: dgOf, idOf: idOf, STORE: STORE, support: support, ios: ios, standalone: standalone, state: state, subscribe: subscribe, keysOf: keysOf, unsubscribe: unsubscribe, touch: touch, heal: heal, tend: tend, proof: proof, test: test, subBody: subBody, unsubBody: unsubBody, openBody: openBody };
+  var API = { dgOf: dgOf, idOf: idOf, STORE: STORE, support: support, ios: ios, standalone: standalone, state: state, subscribe: subscribe, keysOf: keysOf, unsubscribe: unsubscribe, touch: touch, heal: heal, tend: tend, offLeft: function () { return offList().length; }, proof: proof, test: test, subBody: subBody, unsubBody: unsubBody, openBody: openBody };
   root.JDJ_APUSH = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

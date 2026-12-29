@@ -1689,9 +1689,10 @@ html body.gchat-on .jtab{display:flex!important}
       T('asst_push', { v: r.ok ? 'on' : r.why }); drawPush(); return r;
     });
   }
+  var OFFW = '휴대폰 알림은 껐어요. 알림 서버의 기록은 아직 지우지 못해서, 다음에 이 화면을 열 때 자동으로 다시 지울게요.';
   function subOff() {
     MEM.off(LSO, TODAY); T('asst_sub', { v: 'off' });
-    return within(PUSH.unsubscribe(), 8000).then(function () { $('memMsg').textContent = '맞춤 소식을 그만 받아요. 챙겨 둔 단지·지역도 지웠어요. 대화·내 일정·관심 단지 목록은 그대로예요.'; drawMem(); drawPush(); bump(); refresh(); });
+    return within(PUSH.unsubscribe(), 8000).then(function (r) { $('memMsg').textContent = '맞춤 소식을 그만 받아요. 챙겨 둔 단지·지역도 지웠어요. 대화·내 일정·관심 단지 목록은 그대로예요.' + (r && r.srv ? '' : ' ' + OFFW); drawMem(); drawPush(); bump(); refresh(); });
   }
   $('subOn').addEventListener('click', subOn);
   $('subOff').addEventListener('click', subOff);
@@ -2064,7 +2065,7 @@ html body.gchat-on .jtab{display:flex!important}
       }).catch(function () { msg('요청하지 못했어요. 잠시 뒤 다시 눌러 주세요.'); });
     });
   })();
-  $('pushOff').addEventListener('click', function () { within(PUSH.unsubscribe(), 8000).then(function () { $('pushMsg').textContent = '휴대폰 알림을 껐어요. 알림 서버에 남은 이 휴대폰 알림 주소도 지웠어요.'; T('asst_push', { v: 'off' }); drawPush(); }); });
+  $('pushOff').addEventListener('click', function () { within(PUSH.unsubscribe(), 8000).then(function (r) { $('pushMsg').textContent = r && r.srv ? '휴대폰 알림을 껐어요. 알림 서버에 남은 이 휴대폰 알림 주소도 지웠어요.' : OFFW; T('asst_push', { v: 'off' }); drawPush(); }); });
   $('ownerTestCopy').addEventListener('click',function(){var x=$('ownerTestId');if(!x.value)return;x.select();if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(x.value).then(function(){$('ownerTestCopyMsg').textContent='복사했어요.';},function(){$('ownerTestCopyMsg').textContent='선택된 번호를 복사해 주세요.';});else $('ownerTestCopyMsg').textContent='선택된 번호를 복사해 주세요.';});
   $('pushTest').addEventListener('click', function () {
     if (!PUSH_OK) return;

@@ -15235,7 +15235,7 @@ function pushSub(b) {
   if (chg && !same) return { ok: false, code: 'unproven', err: '같은 기기인지 확인하지 못했어요.' };   // 사람이 누르지 않은 바뀜은 증명이 있을 때만(동의하지 않은 아침 알림이 켜지지 않게)
   const m = chg ? (Number(rows[pi][2]) === 0 ? 0 : 1) : Number(b.m) === 0 ? 0 : 1, g = chg ? String(rows[pi][3] || '') : pushCodes(b.g).join(',');
   /* 예전 줄 지우기: 성공 true. 실패하면 false(부른 쪽이 새 줄을 되돌림) */
-  const dropPrev = () => { if (!same) return true; try { const c = pushRows(sh), j = c.findIndex(r => String(r[0]) === uKey(prev)); if (j >= 0) sh.deleteRow(j + 2); return pushRows(sh).findIndex(r => String(r[0]) === uKey(prev)) < 0; } catch (x) { return false; } };
+  const dropPrev = () => { if (!same) return true; if (!pushTraceDrop(prev)) return false; try { const c = pushRows(sh), j = c.findIndex(r => String(r[0]) === uKey(prev)); if (j >= 0) sh.deleteRow(j + 2); return pushRows(sh).findIndex(r => String(r[0]) === uKey(prev)) < 0; } catch (x) { return false; } };
   pushHeadFix(sh);
   if (i >= 0) pushDgSave(id, b.dg);   // 12/29 신청이 받아들여진 기기만 진단을 남김(거절된 기기는 아무것도 저장하지 않음) · v206 기기 진단(브라우저 종류·판·화면 방식·서비스 워커 판·알림 허용 — 개인 정보 없음)
   if (i >= 0) {
@@ -15250,9 +15250,9 @@ function pushSub(b) {
   if (!same && !pushIsOpen() && own !== 1 && (Number(b.pv) !== 1 || rows.length >= PUSH_PV_MAX)) return { ok: false, err: '알림은 아직 준비 중이에요.', code: 'closed' };
   if (!same && own !== 1 && rows.length >= PUSH_MAX) { try { bOps('push-full', today, '휴대폰 알림 신청이 ' + PUSH_MAX + '대에 닿음', ['새 신청을 잠시 받지 않아요. 명단을 나눠 담는 작업이 필요해요.']); } catch (x) {} return { ok: false, err: '알림 신청이 잠시 몰렸어요. 조금 뒤 다시 해 주세요.', code: 'full' }; }
   const line = [uKey(id), cellSafe(e), m, g, today, '', today, ky, own === 1 ? 1 : ''];
+  if (same && !pushTraceDrop(prev)) return { ok: false, code: 'move', err: '알림 주소를 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.' };   // 예전 번호 기록을 먼저 지움 — 못 지우면 옮기지 않아 다음에 다시 할 수 있음
   if (same) { try { sh.getRange(pi + 2, 1, 1, line.length).setValues([line]); } catch (x) { return { ok: false, code: 'move', err: '알림 주소를 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.' }; } }
   else sh.appendRow(line);
-  if (same) pushTraceDrop(prev);   // 옮긴 뒤 예전 번호의 진단·도착 기록은 남기지 않음
   pushDgSave(id, b.dg);
   if (own === 1) ownerCurBind(id, rows.concat([[uKey(id), '', m, g, today, '', today, ky, 1]]));
   return { ok: true, id, k: !!ky, o: own === 1 ? 1 : 0, moved: same ? 1 : 0, stale: 0 };
