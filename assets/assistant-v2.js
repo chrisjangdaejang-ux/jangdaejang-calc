@@ -113,7 +113,7 @@
     const G = {}, put = (key, n, d) => { n = +String(n).replace(/[^\d]/g, ''); if (!(n > 0) || !d) return; const L = G[key] || (G[key] = []); if (!L.some(x => x.n === n && x.d === d)) L.push({ n, d }); };
     const K = k => ({ shop: 'comm', off: 'offi', building: 'bldg' })[k] || String(k || ''), dot = (a, b) => `${a}~${b.length === 5 ? a.slice(0, 5) + b : b}`;
     (results || []).forEach(x => { const a = (x && x.args) || {}, r = x && x.r, v = r && r.value; if (!r || !r.ok || typeof a.region !== 'string' || (a.deal && a.deal !== 'sale')) return;
-      const key = m => [K(a.kind), a.region.replace(/\s/g, ''), String(a.dong || ''), String(a.jimok || ''), String(a.area || a.area_min || ''), m].join('|');
+      const key = m => [K(a.kind), a.region.replace(/\s/g, ''), String(a.dong || ''), String(a.jimok || '') + '/' + String(a.use || ''), String(a.area || a.area_min || ''), m].join('|');
       if (x.tool === 'trade_volume' && v && +v.months && /^\d{6}$/.test(String(v.from)) && /^\d{6}$/.test(String(v.to))) put(key(+v.months), v.now, `${String(v.from).slice(0, 4)}년 ${+String(v.from).slice(4)}월~${String(v.to).slice(0, 4)}년 ${+String(v.to).slice(4)}월 계약`);
       if (x.tool === 'nonres_rank' && v && !+a.price_max && !+a.price_min) { const m = /^최근 1년 (\d{4}\.\d{2}\.\d{2})~(\d{4}\.\d{2}\.\d{2}) 계약$/.exec(String(r.asOf || '')); if (m) put(key(12), v.total, `${m[1]}~${m[2]} 계약`); }
       if (x.tool === 'area_trades') { const st = (r.tradeTables || []).find(g => g && Array.isArray(g.months) && Array.isArray(g.rows)); if (st) st.rows.forEach((w, i) => { const m = /(\d{4}\.\d{2}\.\d{2})~((?:\d{4}\.)?\d{2}\.\d{2})/.exec(String(w[0] || '')); if (m) put(key(+st.months[i]), String(w[1] || '').split('건')[0], `${dot(m[1], m[2])} 계약`); }); } });
@@ -126,7 +126,8 @@
       hit.forEach(({ n, d }) => { const y = d.slice(0, 4); let done = false;
         out = out.split('\n').map(line => { if (done || /^\s*\|/.test(line)) return line;
           return line.split(/(?<=[.!?]\**)(?=\s)/).map(sn => { if (done || !at(n).test(sn) || !inReg(sn, rg0)) return sn; done = true;
-            const m0 = at(n).exec(sn), b0 = sn.slice(0, m0.index), seg = b0.slice(b0.lastIndexOf('건') + 1).replace(/^\*{0,2}\([^)]*\)/, '') + sn.slice(m0.index + m0[0].length).replace(/^(\([^)]*\))?.*$/, '$1');   /* 그 건수 앞뒤에 이미 날짜가 있는지만(같은 문장의 다른 건수 날짜는 보지 않음) */
+            const m0 = at(n).exec(sn); if (/^\s*\([^)]*계약\)/.test(sn.slice(m0.index + m0[0].length))) return sn;   // 이미 날짜를 붙인 건수
+            const b0 = sn.slice(0, m0.index), seg = b0.slice(b0.lastIndexOf('건') + 1).replace(/^\*{0,2}\([^)]*\)/, '') + sn.slice(m0.index + m0[0].length).replace(/^(\([^)]*\))?.*$/, '$1');   /* 그 건수 앞뒤에 이미 날짜가 있는지만(같은 문장의 다른 건수 날짜는 보지 않음) */
             return new RegExp(y + '\\s*[년.]\\s*\\d').test(seg) ? sn : sn.replace(at(n), z => `${z}(${d})`); }).join(''); }).join('\n'); }); });
     return out;
   }
