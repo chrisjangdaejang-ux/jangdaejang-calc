@@ -158,6 +158,11 @@
     /* 식의 앞뒤에 연산 기호가 남아 있으면('… + 미정 비용'·'… - 이사비'·'… ÷ X'·'A + …') 읽지 못한 항이 있는 것 — 기호 종류나 뒤에 오는 글과 상관없이 계산하지 않음. 맨 앞 음수 부호('-1억 + …')만 식에 넣음 */
     if (/^[\s)]*[-+*/]/.test(post)) return null;
     let neg = false; if (/[-+*/][\s(]*$/.test(pre)) { if (/^\s*-\s*$/.test(pre) && /^\s*[-−–]\S/.test(q)) neg = true; else return null; }
+    /* 식 말고 남은 글이 묻는 말뿐이어야 전체 식(12/29 ChatGPT #966 4차 — '1억 + 300만 원(취득비) - 이사비', '… 및 이사비 포함 총액'이 앞 조각만 계산됨). 뒤는 아는 묻는 말만, 앞은 더하거나 빼거나 미정이라는 말이 없을 때만 인정 */
+    const ASK = /^(?:은|는|이|가|을|를|의|면|하면|이면|라면|하고|기|값|값은|값이|결과|결과는|결과값|답|답은|총|합계|합계는|총액|총액은|차액|차액은|부족액|부족액은|얼마|얼마야|얼마예요|얼마에요|얼마죠|얼마지|얼마인가요|얼마인지|얼마나|되나요|돼요|되나|몇|퍼센트|비율|비율은|계산|계산해|계산해줘|계산해주세요|계산해봐|계산하면|계산하기|해|해줘|해주세요|줘|주세요|좀|알려줘|알려주세요|구해줘|맞아|맞아요|맞나|맞나요|맞죠|맞는지|맞지|인가요|인가|이야|예요|이에요|입니까|요|일까요|정확히|다시|한번|원|만원|월|개월|달|년|남는|남은|금액|금액은|남는금액|돈|필요한|필요해요|식|식으로|검산|확인|#\d+#|=)$/;
+    const tail = post.replace(/[?!.,·:~]+/g, ' ').replace(/=/g, ' = ').replace(/(#\d+#)(?=[가-힣])/g, '$1 ').replace(/[()\s]+/g, ' ').trim(), headBad = /포함|더하|더한|합치|합친|합쳐|빼고|뺀|제외|미정|미확정|모르|모름|아직|별도|추가|그리고|또한|및|외에|말고|[\[\]?+]/;
+    if (tail && !tail.split(' ').every(w => ASK.test(w)) || /[\[\]]/.test(post) || headBad.test(pre)) return null;
+    if (/#\d+#/.test(tail) && !/=/.test(tail)) return null;   // '=' 뒤가 아닌 다른 숫자가 남음
     const toks = (neg ? ['-'] : []).concat(ex.match(/#\d+#|[-+*/()]/g) || []);
     if (!toks.some(t => /[*/+]/.test(t)) && !/[−–]|빼|뺀/.test(q) && !/=/.test(q) && !(pureExpr && /^\s*\d[\d,.억천백만원\s]*?\s+-\s+\(?[\d,.]+/.test(q))) return null;   // 식만 넣고 띄어 쓴 'A - B'(12/16 시험 '7억 - 7억'·'18000 - 15000' nomatch)는 빼기 · 붙여 쓴 '2억-3억'은 범위일 수 있어 그대로   // 붙임표 하나뿐이면 범위('2억-3억')일 수 있음
     let r; try { r = evalExpr(toks, T); } catch (e) { return null; }
@@ -480,10 +485,10 @@
     if (!parts.length || parts.filter(p => p.length > 1).length > 1) return null;
     /* 항목 사이를 '또는·각각·비교'로 이은 것은 더할지 나눌지 갈림 → 계산하지 않음(같은 이름 안의 '4% 또는 5%'는 위에서 이미 읽음) */
     /* 남은 글은 아는 낱말(묻는 말·물건·지역 이름)뿐이어야 함. 모르는 낱말이 하나라도 있으면 못 읽은 비용('이사비 필요'·'인지대도'·'농특세 추가')일 수 있어 계산하지 않음 */
-    const left0 = t.replace(/(^|[\s;,(])([가-힣]+)((?:\s+[가-힣]{2,5}[동읍면리](?=[\s;,)]|$))?)/g, (z, p0, w, dg) => !SGG.has(w) ? z : p0 + (dg && /(비|세|금|료|부담|발생|필요|이자)/.test(dg) ? dg : ' ')).replace(/[;,.·?!()\s]+/g, ' ').trim();
+    const left0 = t.replace(/(^|[\s;,(])([가-힣]+)(?=[\s;,)]|$)/g, (z, p0, w) => SGG.has(w) ? p0 + ' ' : z).replace(/[;,.·?!()\s]+/g, ' ').trim();   // 읍·면·동은 확인할 자료가 없어 지우지 않음('강남구 누수수리') → 계산 안 함
     const OKW = /^(?:그리고|및|와|과|이고|이며|일|때|이면|라면|으로|로|기준|조건|에서|최대|매입가|매수가|매입|매수|매매가|가격|금액|상한|상한선|한도|얼마|얼마야|얼마예요|얼마인가요|얼마까지|까지|역산|계산|계산해|계산해줘|해줘|줘|알려줘|구해줘|은|는|이|가|을|를|살|수|있는|있어|있나요|내년|올해|소형|상가|구분상가|집합상가|아파트|빌라|오피스텔|토지|땅|꼬마빌딩|건물|주택|공장|창고|투자|은퇴|용)$/;
     if (left0 && !left0.split(' ').every(w => OKW.test(w) || OKW.test(w.replace(/(?:은|는|이|가|을|를|로|으로|에서|의)$/, '')))) return null;
-    const list = parts.find(p => p.length > 1) || [0], base = parts.filter(p => p.length === 1).reduce((a, p) => a + p[0], 0), rates = [...new Set(list.map(x => Math.round((x + base) * 1e4) / 1e4))].slice(0, 6);
+    const list = parts.find(p => p.length > 1) || [0], base = parts.filter(p => p.length === 1).reduce((a, p) => a + p[0], 0), rates = [...new Set(list.map(x => Math.round((x + base) * 1e4) / 1e4))]; if (rates.length > 8) return null;
     if (rates.some(r => r > 20)) return null;
     const F = fix.reduce((a, x) => a + x, 0), left = tot - F; if (!(left > 0)) return null;
     const rows = rates.map(r => ({ r, p: left / (1 + r / 100) })), add = parts.filter(p => p.length === 1);
