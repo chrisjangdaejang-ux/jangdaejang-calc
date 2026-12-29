@@ -132,7 +132,7 @@
   /** 한 질문에 'N평대'(공급)와 숫자가 같은 전용 범위가 함께 있을 때 이 호출이 어느 쪽인지 — 화면이 중복 호출을 버리기 전에, 기다림 없이 정함(#976).
       P 질문에 적힌 곳 [{region, dong}](v2 placesOf) · seen 이번 턴의 기억(Map)
       곳마다 기준을 달리 말했으면('청담동 40평대와 상계동 전용 90~125㎡') 그곳에 붙은 기준으로, 한곳에서 둘을 견주면 첫 호출 전용·다음 공급(기간 칸이 빠졌거나 기본값인 차이는 같은 호출로 봄).
-      → null(해당 없음) | { py: N | 0 } | { ask: 말 }(어느 쪽인지 알 수 없음 — 한 번만 되물음) */
+      → null(해당 없음) | { py: N | 0 } | { ask: 말 }(어느 쪽인지 알 수 없음 — 분명해질 때까지 자료를 조회하지 않음) */
   function pyTwin(name, args, t, P, seen) {
     if (!args || name !== 'area_trades' || args.kind !== 'apt') return null;
     const S = areasOf(t, 'apt'), R = rangeOf(args, 'apt'), b = S.find(x => x.py && (R ? same(R, x) : +args.pyeong === x.py)), e = b && S.find(x => !x.py && same(b, x)); if (!b || !e) return null;
@@ -152,7 +152,6 @@
     if (how === 'ex') return { py: 0 };
     if (how === 'both') { if (py === b.py) return { py };
       const k = ['tw', args.deal || 'sale', c ? P.indexOf(c) : '', PV.length > 1 ? mo || '' : ''].join('|'), n = (seen.get(k) || 0) + 1; seen.set(k, n); return { py: n % 2 ? 0 : b.py }; }
-    if (seen.get('ask')) return null; seen.set('ask', 1);
     return { ask: `질문에 '${b.said}'(공급 평형)와 '${e.said}'(전용면적)이 함께 있는데 이 호출이 어느 쪽인지 알 수 없어 부르지 않았어요. 지역(region·dong) 하나와 질문의 기간(months)을 적고, ${b.said}면 pyeong ${b.py} 을 넣고 전용면적이면 pyeong 없이 다시 부르세요` };
   }
   /** 이번 턴에 면적만 다르게 나눠 조회한 실거래 표를 모두 — 붙은 표(tables)와 종류·거래·지역·기간이 같고 면적만 다른 성공 조회를 부른 순서대로(각 표에 제 근거 주소). 둘 이상일 때만, 아니면 그대로 */
