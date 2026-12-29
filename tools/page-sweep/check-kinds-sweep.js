@@ -132,7 +132,8 @@ async function runOne(ctx, base, x, W) {
       if (!st.cands.length) { rec.fails.push('⑤ 후보 없음: ' + st.msg.slice(0, 80)); throw 0; }
       /* 사람처럼 이름이 맞는 후보를 누름(없으면 실패) */
       const norm = s => String(s || '').replace(/\s|아파트|오피스텔|빌라|\(.*?\)/g, '').toLowerCase();
-      let i = st.cands.findIndex(c => norm(c) === norm(x.nm)); if (i < 0) i = st.cands.findIndex(c => norm(c).includes(norm(x.nm)) || norm(x.nm).includes(norm(c)));
+      /* 12/29: '영광빌라(7동)·(3동)…' 처럼 같은 이름 건물이 동마다 따로면 글을 만든 바로 그 건물(x.apt)을 먼저 — 첫 '영광빌라'를 눌러 거래 1건짜리와 비교해 +54% 오판 */
+      const sp = s => String(s || "").replace(/\s/g, ""); let i = st.cands.findIndex(c => sp(c) === sp(x.apt)); if (i < 0) i = st.cands.findIndex(c => norm(c) === norm(x.nm)); if (i < 0) i = st.cands.findIndex(c => norm(c).includes(norm(x.nm)) || norm(x.nm).includes(norm(c)));
       if (i < 0) { rec.fails.push(`⑤ 후보 ${st.cands.length}개 중 '${x.nm}' 없음(${st.cands.slice(0, 3).join(', ')})`); throw 0; }
       rec.warns.push('직접 골라야 함(후보 ' + st.cands.length + '개)');
       await p.click(`#dres button[data-i="${i}"]`);
