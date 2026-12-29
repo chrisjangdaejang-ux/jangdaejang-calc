@@ -46,7 +46,7 @@ const md8 = dt => /^\d{8}$/.test(String(dt)) ? `${+String(dt).slice(4, 6)}/${+St
 /** 한 사람이 기기에 저장한 것(store) → 단지 목록(앞 5곳). store: {myhome:[], consent:'on'|'no'|'', watch:[], chat:[단지], mem:[단지]} */
 function listOf(store) {
   const on = store.consent === 'on', out = [], seen = {};
-  const add = (d, own) => { if (!d || !d.code || !d.apt) return; const k = d.code + '|' + d.apt + '|' + (d.band || ''); if (seen[k]) return; seen[k] = 1; out.push({ code: String(d.code), dong: d.dong || '', apt: d.apt, band: d.band || '', own: !!own }); };
+  const add = (d, own) => { if (!d || !d.code || !d.apt) return; const k = d.code + '|' + d.apt + '|' + (d.band || ''); if (seen[k]) return; seen[k] = 1; out.push({ code: String(d.code), dong: d.dong || '', apt: d.apt, band: d.band || '', jibun: String(d.jibun || ''), own: !!own }); };
   if (on) (store.myhome || []).forEach(d => add(d, true));
   (store.watch || []).forEach(d => add(d));
   (store.chat || []).slice(0, 3).forEach(d => add(d));
@@ -95,10 +95,7 @@ function supplyPy(d, n, low) {
     const py = mine[0][1].filter(r => +r[1] > 0 && cls(+r[0]) === want).map(r => Math.round(+r[1] * 121 / 400)).sort((a, b) => a - b);
     return !py.length ? '' : py[0] === py[py.length - 1] ? py[0] + '평형' : py[0] + '~' + py[py.length - 1] + '평형';
   };
-  if (!d.jibun) {   // 지번을 모르는 단지: 구 전체에서 하나뿐인 이름이라는 목록(dup)이 있어야만
-    if (!d.dong || !Array.isArray(S.dup)) return '';
-    const me = d.dong + '|' + plain(d.apt); if (S.dup.some(k => { const c = String(k).indexOf('|'); return k.slice(0, c) + '|' + plain(k.slice(c + 1)) === me; })) return '';
-  }
+  if (!d.jibun) return '';   // 지번을 모르는 단지는 평형 숫자 없음
   return read(S.u);
 }
 function bandPy(b, d) {

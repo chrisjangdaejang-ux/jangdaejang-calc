@@ -130,8 +130,7 @@
       const ps = (Array.isArray(T[ks[0]]) ? T[ks[0]] : []).filter(x => Array.isArray(x) && +x[0] >= PBE[i - 1] && +x[0] < PBE[i] && pos(x[1])).map(x => Math.round(+x[1] / PY));
       if (!ps.length) return '';
       const lo = Math.min(...ps), hi = Math.max(...ps); return lo === hi ? `${lo}평형` : `${lo}~${hi}평형`; };
-    /* 지번을 모르면(내 비서 기억은 지번을 저장하지 않음) 이 구 전체에서 같은 동·같은 이름이 한 곳뿐이라고 확인될 때만. S.dup = 매매·전월세 전체에서 두 지번 이상인 이름(engine supply_dup), 없으면 '모름'이라 적지 않음(ChatGPT #959) */
-    if (!d.jibun && (!d.dong || !Array.isArray(S.dup) || S.dup.some(k => { const [dg, ...n] = String(k).split('|'); return dg === d.dong && nmKey(n.join('|')) === nmKey(d.apt); }))) return '';
+    if (!d.jibun) return '';   // 지번을 모르면(내 비서 기억은 지번을 저장하지 않음) 같은 동 같은 이름의 다른 단지일 수 있어 숫자를 적지 않음 — 최근 거래 목록에 하나뿐인 것은 '한 곳뿐'이라는 증거가 아님(ChatGPT #959)
     return from(S.u);   // 전부 확인한 공급면적(u)만 — 일부 호로 어림한 값은 어디에도 쓰지 않음(ChatGPT #959)
   }
   /** 평형 고르기 단추([data-b]·[data-rb])·제목에 공급면적 평형을 덧붙임 — 구 평형 파일을 받은 뒤(없으면 아무것도 안 함). names: 단추 순서대로 평형대 이름(없으면 data-b) */
