@@ -1095,7 +1095,7 @@
       /* 이어 묻기 답 첫 문단에 대화 지역(9회차 조건 유지 6턴 — 이어 묻는 답에 지역을 말하지 않음): 이번 말에 새 지역이 없고 첫 문단에 대화 지역 낱말이 없으면 '○○ ○○ 기준이에요.'를 앞에 */
       /* 이어 묻기 근거 = 이번 턴 도구가 대화 지역으로 값을 냈을 때만(독립 QA #902 8134929806 ⑤~⑦·8135578041 — 감사·새 주제·일반 계산·인접 구에 앞 지역을 붙이던 것, 낱말로 막으면 '고마워. 그럼 전세는?' 같은 진짜 이어 묻기가 빠짐) */
       const toolRgs = (r.results || used).filter(x => x && x.r && x.r.ok && !x.auto && x.args).map(x => [x.args.region, x.args.dong, x.r.value && x.r.value.dong, x.args.danji && x.args.danji.dong].filter(v => typeof v === 'string' && v).join(' ')).filter(Boolean);
-      if (cond && toolRgs.length && turns.some(x => x.r === 'b')) { const G0r = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null);
+      if (!LEAN && cond && toolRgs.length && turns.some(x => x.r === 'b')) { const G0r = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null);
         const pl = ((/지역 (.+?)(?:\s·\s|\n|$)/.exec(cond) || [])[1] || '').trim(), kd = ((/종류 (.+?)(?:\s·\s|\n|$)/.exec(cond) || [])[1] || '').trim(), toks = pl.split(/\s+/).filter(w => /(시|군|구|동|읍|면)$/.test(w) && w.length >= 2 && !/(특별시|광역시|특별자치시|도)$/.test(w));
         const own = G0r && G0r.extract ? (() => { try { const e = G0r.extract(String(t), { sgg: E.sggList || [], sido: E.sidoList || [] }); return e && (e.region || e.sido); } catch (e) { return null; } })() : null;
         const paras = String(body).split(/\n\s*\n/), i0 = paras.findIndex(p => p.trim() && !/^\s*\|/.test(p));
