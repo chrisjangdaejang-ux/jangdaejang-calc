@@ -111,6 +111,8 @@ const dongs = [['역삼동', '11680'], ['상계동', '11350'], ['서교동', '11
 for (const [d, code] of dongs) { const r = F(d + ' 전세가율'); check(`동 이름 '${d}' → 그 동이 있는 구${code ? ' ' + code : ''}`, r.region && r.region.dong === d && (!code || r.region.code === code), r.region); }
 
 /* 단지 이름·넓은 말은 통계로 가로채지 않음(지도·첫 화면은 단지 찾기를 그대로) */
+for (const q of ['장야리 옥천장야주공단지', '옥천장야주공단지', '장야주공단지', '부천중동주공단지', '한산단지']) check(`'${q}'(주공 단지)는 산업단지 통계로 가로채지 않음(12/29)`, !F(q).only && !F(q).strong, { strong: F(q).strong, hits: ids(F(q)) });
+for (const q of ['산업단지', '공단', '산단', '옥천군 산업단지', '산단 미분양']) check(`'${q}'는 산업단지 통계`, ids(F(q))[0] === 'kicox', ids(F(q)));
 for (const q of ['헬리오시티', '은마', '래미안 대치팰리스', '잠실엘스 84', '강남구 전세', '송파구 아파트', '헬리오시티 전세']) check(`'${q}'는 통계로 가로채지 않음`, !F(q).only, { strong: F(q).strong, hits: ids(F(q)) });
 
 /* ⑤ 결과 없음 → 비슷한 통계 */
