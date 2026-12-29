@@ -88,6 +88,7 @@
      서비스 워커(kv/pset)도 같은 값을 써서 앱을 열지 않아도 주소 바뀜을 스스로 알림. auth 자체는 다시 보내지 않음 */
   function hexOf(t) { try { return root.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(t))).then(function (h) { return Array.prototype.map.call(new Uint8Array(h), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }).catch(function () { return ''; }); } catch (e) { return Promise.resolve(''); } }
   function proof(a, ep) { return /^[A-Za-z0-9_-]{16,32}$/.test(String(a || '')) ? hexOf(a + '|' + ep) : Promise.resolve(''); }
+  function proofOff(a, id) { return proof(a, 'off|' + id); }
   function keep(id, a, k) { try { var T = root.JDJ_ATHREAD; if (T && T.kvPut) T.kvPut('pset', id && a ? { id: id, a: a, vk: String(k || '') } : null); } catch (e) {} }
   /** 구독 얻기: 있으면 그대로, 다른 열쇠로 만든 옛 구독이거나 renew 면 끊고 새로 */
   function take(r, k, renew) {
@@ -122,7 +123,7 @@
                 if (!res || !res.ok || !res.id || !keysOf(sub) || res.k === false) return { ok: false, why: 'server' };   // 12/29 열쇠가 없으면 서버가 아침 원고를 보낼 수 없음 → 켜졌다고 하지 않음
                 keep(res.id, keysOf(sub).a, k);
                 ls.set(STORE, JSON.stringify({ a: keysOf(sub).a, kv: keysOf(sub) ? 1 : 0, id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, g: (opt && opt.urgent ? (opt.codes || []) : []).map(String).filter(function (c) { return CODE.test(c); }).slice(0, 3), pv: pv ? 1 : 0, t: today(), h: today(), ep: String(sub.endpoint || '').slice(-24), os: sessMark(), o: res.o ? 1 : 0 })); ls.del(PREV);
-                offFlush(String(sub.endpoint || ''));
+                offFlush({ e: String(sub.endpoint || ''), id: res.id });
                 return { ok: true, o: res.o ? 1 : 0, k: res.k ? 1 : 0 };
               });
             });
@@ -130,27 +131,43 @@
       });
     }).catch(function () { return { ok: false, why: 'server' }; });
   }
-  /* 끈 알림 주소 가운데 서버가 '지웠다'고 답하지 않은 것(이 기기 안에만, 최근 5개) — 앱을 열 때마다 다시 지워 달라고 하고, 지워지면 여기서도 없앰 */
+  /* 끈 알림 가운데 서버가 '지웠다'고 답하지 않은 것(최근 5개) — 앱을 열 때마다 다시 지워 달라고 함. 한 줄 = {e: 주소} 또는 {id, pd: 증명}(주소를 잃었을 때).
+     '목록이 비었다'가 아니라 '서버가 하나하나 지웠다고 답했다'만 완료로 봄(ChatGPT #881) */
   var OFFQ = 'jdj_apush_off';
-  function offList() { try { var a = JSON.parse(ls.get(OFFQ) || '[]'); return Array.isArray(a) ? a.filter(function (e) { return typeof e === 'string' && /^https:\/\//.test(e) && e.length <= 800; }) : []; } catch (e) { return []; } }
-  function offSave(a) { if (a.length) ls.set(OFFQ, JSON.stringify(a.slice(-5))); else ls.del(OFFQ); }
-  var offRun = null;
-  /** 밀린 삭제를 서버에 다시 요청 → 모두 지워졌으면 true. live = 지금 받고 있는 주소(지우지 않음) */
+  function offOk(x) { return !!x && typeof x === 'object' && (typeof x.e === 'string' && /^https:\/\//.test(x.e) && x.e.length <= 800 || /^[a-f0-9]{32}$/.test(String(x.id || '')) && /^[a-f0-9]{64}$/.test(String(x.pd || ''))); }
+  function offList() { try { var a = JSON.parse(ls.get(OFFQ) || '[]'); return Array.isArray(a) ? a.filter(offOk) : []; } catch (e) { return []; } }
+  /** 저장 → 정말 저장됐는지(저장 공간이 꽉 차면 false) */
+  function offSave(a) { if (a.length) ls.set(OFFQ, JSON.stringify(a.slice(-5))); else ls.del(OFFQ); return offList().length === Math.min(5, a.length); }
+  var offRun = Promise.resolve();
+  function offKey(x) { return x.e || x.id; }
+  /** 목록의 것을 하나씩 서버에 요청 → 서버가 지웠다고 답하지 않은 것들 */
+  function offSend(a) {
+    return a.reduce(function (p, x) { return p.then(function (left) { return post(x.e ? unsubBody(x.e) : { action: 'pushUnsub', id: x.id, pd: x.pd }).then(function (r) { return r && r.ok ? left : left.concat([x]); }); }); }, Promise.resolve([]));
+  }
+  /** 밀린 삭제 다시 요청. live = 지금 받고 있는 주소·번호(지우지 않음) → 남은 수 */
   function offFlush(live) {
-    if (offRun) return offRun;
-    var a = offList().filter(function (e) { return e !== live; }); offSave(a);
-    if (!a.length) return Promise.resolve(true);
-    offRun = a.reduce(function (p, e) { return p.then(function () { return post(unsubBody(e)).then(function (r) { if (r && r.ok) offSave(offList().filter(function (x) { return x !== e; })); }); }); }, Promise.resolve()).then(function () { return !offList().length; }).catch(function () { return false; }).then(function (v) { offRun = null; return v; });
+    offRun = offRun.then(function () {
+      var a = offList().filter(function (x) { return !live || x.e !== live.e && x.id !== live.id; }); offSave(a);
+      return a.length ? offSend(a).then(function (left) { offSave(left); return left.length; }) : 0;
+    }).catch(function () { return offList().length; });
     return offRun;
   }
-  /** 알림 끄기: 이 기기에서 바로 끊고 서버에서도 지움 → {ok, srv} — srv:false 면 서버 기록은 아직(다음에 앱을 열 때 저절로 다시) */
+  /** 알림 끄기: 이 기기에서 바로 끊고 서버에서도 지움 → {ok, srv, later} — srv: 서버가 모두 지웠다고 답함 · later: 아직이지만 다음에 앱을 열 때 저절로 다시 함 */
   function unsubscribe() {
-    return reg().then(function (r) { return r ? r.pushManager.getSubscription() : null; }).catch(function () { return null; }).then(function (sub) {
-      var was = load().id; if (/^[a-f0-9]{32}$/.test(String(was || ''))) ls.set(PREV, String(was));
-      var e = sub ? String(sub.endpoint || '') : ''; if (e) offSave(offList().filter(function (x) { return x !== e; }).concat([e]));   // 먼저 적어 두고 끊음(중간에 앱이 닫혀도 남게)
-      ls.del(STORE); keep('', '');
-      return (sub ? sub.unsubscribe().catch(function () {}) : Promise.resolve()).then(function () { return offRun; }).then(function () { return offFlush(''); }).then(function (v) { return { ok: true, srv: !!v }; });
-    }).catch(function () { ls.del(STORE); return { ok: true, srv: !offList().length }; });
+    var s = load(), id = /^[a-f0-9]{32}$/.test(String(s.id || '')) ? String(s.id) : '';
+    return offRun.then(function () { return reg(); }).then(function (r) { return r ? r.pushManager.getSubscription() : null; }).catch(function () { return null; }).then(function (sub) {
+      var e = sub ? String(sub.endpoint || '') : '';
+      return Promise.all([e ? idOf(e) : '', id ? proofOff(s.a, id) : '']).then(function (v) {
+        var q = offList(), lost = false;
+        if (e) q.push({ e: e });
+        if (id && v[0] !== id) { if (v[1]) q.push({ id: id, pd: v[1] }); else lost = true; }   // 서버에 올린 번호가 지금 주소와 다르거나 주소를 잃음 → 예전 줄도 증명으로 지움. 증명값이 없는 옛 기기면 지웠다고 하지 않음
+        var seen = {}; q = q.filter(function (x) { var k = offKey(x); if (seen[k]) return false; seen[k] = 1; return true; });
+        if (id) ls.set(PREV, id);
+        ls.del(STORE); keep('', '');
+        offSave(q);   // 먼저 적어 두고 끊음(중간에 앱이 닫혀도 남게). 못 적어도 아래에서 바로 서버에 요청
+        return (sub ? sub.unsubscribe().catch(function () {}) : Promise.resolve()).then(function () { return offSend(q); }).then(function (left) { var kept = offSave(left); return { ok: true, srv: !left.length && !lost, later: !!left.length && kept && !lost }; });
+      });
+    }).catch(function () { ls.del(STORE); return { ok: true, srv: false, later: offList().length > 0 }; });
   }
   /** 앱을 열었다는 표시(하루 한 번, 기기 번호만) */
   function touch() {
@@ -206,7 +223,7 @@
   }
   /** 앱을 열 때: 조용히 확인하고, 며칠째 도착 기록이 없으면 묻지 않고 새 주소로 다시 연결(7일에 한 번까지). 아이폰은 새 구독이 막힐 수 있어 스스로 끊지 않고 결과만 알림 */
   function tend() {
-    return reg().then(function (r) { return r ? r.pushManager.getSubscription() : null; }).catch(function () { return null; }).then(function (sub) { return load().id && sub ? String(sub.endpoint || '') : ''; }).then(offFlush).then(function () { return heal(); }).then(function (r) {
+    return reg().then(function (r) { return r ? r.pushManager.getSubscription() : null; }).catch(function () { return null; }).then(function (sub) { var id = load().id; return id ? { e: sub ? String(sub.endpoint || '') : '-', id: id } : null; }).then(offFlush).then(function () { return heal(); }).then(function (r) {
       if (!r || !r.stale) return r;
       var s = load(); if (ios()) return { ok: true, act: r.act, stale: 1, ask: 1 };
       if (Date.now() - (+s.rn || 0) < 7 * 864e5) return r;

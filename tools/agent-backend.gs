@@ -15391,10 +15391,14 @@ function ownerGoneAlert(k, why) {
   } catch (e) { return false; }
 }
 function pushUnsub(b) {
-  const e = String(b.e || '').slice(0, 800); if (!e) return { ok: true, n: 0 };
-  const sh = pushSheet(), rows = pushRows(sh), k = uKey(pushId(e));
+  /* 두 가지: {e: 알림 주소} 또는 {id, pd} — 휴대폰이 주소를 바꾸거나 잃어 예전 주소를 모를 때, pd = SHA-256(그 줄의 auth | 'off|' + id) 로 자기 줄임을 증명(번호만으로는 지우지 않음) */
+  const e = String(b.e || '').slice(0, 800), byId = !e && /^[a-f0-9]{32}$/.test(String(b.id || '')), id = e ? pushId(e) : byId ? String(b.id) : '';
+  if (!id) return { ok: true, n: 0 };
+  const sh = pushSheet(), rows = pushRows(sh), k = uKey(id), mine = rows.filter(r => String(r[0]) === k);
+  if (byId && mine.length && !mine.some(r => pushProofOk(r, 'off|' + id, b.pd))) return { ok: false, code: 'unproven', err: '같은 기기인지 확인하지 못했어요.' };
+  if (byId && !mine.length) return { ok: true, n: 0 };   // 이미 없음(다른 번호의 기록은 건드리지 않음)
+  if (!pushTraceDrop(id)) return { ok: false, code: 'trace', err: '기록을 다 지우지 못했어요. 잠시 뒤 다시 해 주세요.' };   // 기록 먼저 — 못 지우면 줄이 남아 다시 할 수 있음
   for (let i = rows.length - 1; i >= 0; i--) if (String(rows[i][0]) === k) { ownerGoneAlert(k, '화면에서 [휴대폰 알림 끄기]·[전부 지우기]·동의 철회'); sh.deleteRow(i + 2); }
-  if (!pushTraceDrop(pushId(e))) return { ok: false, code: 'trace', err: '기록을 다 지우지 못했어요. 잠시 뒤 다시 해 주세요.' };
   return { ok: true };
 }
 /** 12/29 알림을 끄면 그 기기의 진단·도착·지연 기록도 함께 지움 */

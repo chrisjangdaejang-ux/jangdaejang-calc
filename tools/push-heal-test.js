@@ -103,7 +103,7 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
     const calls = { unsub: 0, sub: 0, posts: [] };
     const regn = { active: {}, pushManager: { getSubscription: async () => cur, subscribe: async () => { calls.sub++; subN++; cur = { endpoint: 'https://fcm.googleapis.com/fcm/send/new' + subN, toJSON: () => ({ keys: { p256dh: 'C'.repeat(87), auth: 'b'.repeat(22) } }), unsubscribe: async () => { calls.unsub++; cur = null; return true; } }; return cur; }, permissionState: async () => 'granted' } };
     const win = {
-      localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
+      localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { if (o.quota) throw Error('QuotaExceededError'); store[k] = String(v); }, removeItem: k => { delete store[k]; } },
       JDJ_AGENTS: { api: 'https://script.google.com/macros/s/TEST/exec' }, JDJ_SITE: { PUSH_PUBLIC_KEY: 'BAAA' }, JDJ_BASE: { SITE: '/jangdaejang-calc/' },
       PushManager: function () {}, Notification: { permission: o.perm || 'granted' }, caches: { keys: async () => ['jdj-v1040'] }, matchMedia: () => ({ matches: false }),
       crypto: crypto.webcrypto, atob: x => Buffer.from(x, 'base64').toString('binary')
@@ -144,8 +144,19 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   /* 끄기: 화면 → 서버 전체 길(ChatGPT #881). 서버가 지웠다고 답해야만 끝난 것으로 */
   for (const [n, f1] of [['서버가 기록 삭제 실패', () => ({ ok: false, code: 'trace' })], ['통신 끊김', () => { throw Error('net'); }]]) {
     let bad = true; const EO2 = 'https://fcm.googleapis.com/fcm/send/old'; pg = mkPage({ saved: { id: sha(EO2), m: 1, kv: 1, h: '2026-01-01', ep: EO2.slice(-24) }, server: b => b.action !== 'pushUnsub' ? { ok: true, id: sha(b.e) } : bad ? f1() : { ok: true } });
-    r = await pg.P.unsubscribe(); check('끄기 · ' + n + ' → 기기는 바로 끊고, 서버는 아직이라고 답', r.ok && r.srv === false && !pg.P.state().on && pg.calls.unsub === 1 && pg.P.offLeft() === 1, [r, pg.calls]);
+    r = await pg.P.unsubscribe(); check('끄기 · ' + n + ' → 기기는 바로 끊고, 서버는 아직이라고 답', r.ok && r.srv === false && r.later && !pg.P.state().on && pg.calls.unsub === 1 && pg.P.offLeft() === 1, [r, pg.calls]);
     r = await pg.P.unsubscribe(); check('끄기 다시 눌러도 끝났다고 하지 않음 · ' + n, r.srv === false && pg.P.offLeft() === 1, r); bad = false; await pg.P.tend(); check('앱을 다시 열면 저절로 지움 · 새로 구독하지 않음 · ' + n, pg.P.offLeft() === 0 && pg.calls.sub === 0 && pg.calls.posts.slice(-1)[0].action === 'pushUnsub' && pg.calls.posts.slice(-1)[0].e === EO2, pg.calls.posts); }
+  /* 화면(실제 asst-push.js) ↔ 서버(실제 pushUnsub)를 이어서: 주소를 잃거나 바뀐 뒤 끄기 · 저장 공간 꽉 참 */
+  { const EO2 = 'https://fcm.googleapis.com/fcm/send/old', EB = EP('before-rotate'), full3 = (x, ids) => ['PUSH_DG', 'PUSH_RX', 'PUSH_LAT'].forEach(n => { x.props[n] = JSON.stringify(Object.fromEntries(ids.map(i => [i.slice(0, 6), [1, 'a']]))); }), clean = x => !x.rows.length && ['PUSH_DG', 'PUSH_RX', 'PUSH_LAT'].every(n => x.props[n] === '{}');
+    const sv = x => b => b.action === 'pushUnsub' ? x.api.pushUnsub(b) : x.api.pushSub(b), sd = (e, a) => ({ id: sha(e), m: 1, kv: 1, h: '2026-01-01', ep: e.slice(-24), a });
+    let X = mk([R(EB, K1, 1)], { open: true }); full3(X, [sha(EB)]); pg = mkPage({ noSub: true, saved: sd(EB, K1.a), server: sv(X) }); r = await pg.P.unsubscribe(); check('구독을 잃은 뒤 끄기 → 증명으로 서버 줄·기록까지 지움 · 새로 구독 안 함', r.srv === true && clean(X) && pg.calls.sub === 0, [r, X.rows, X.props]);
+    X = mk([R(EB, K1, 1)], { open: true }); full3(X, [sha(EB)]); pg = mkPage({ saved: sd(EB, K1.a), server: sv(X) }); r = await pg.P.unsubscribe(); check('주소가 바뀐 뒤 끄기 → 예전 줄까지 지움', r.srv === true && clean(X) && pg.calls.posts.length === 2, [r, X.rows, X.props]);
+    X = mk([R(EB, K1, 1)], { open: true }); full3(X, [sha(EB)]); pg = mkPage({ noSub: true, saved: sd(EB, K2.a), server: sv(X) }); r = await pg.P.unsubscribe(); check('증명이 틀리면 남의 줄을 지우지 않고 지웠다고도 하지 않음', r.srv === false && X.rows.length === 1, [r, X.rows]);
+    X = mk([R(EB, K1, 1)], { open: true }); pg = mkPage({ noSub: true, saved: sd(EB, undefined), server: sv(X) }); r = await pg.P.unsubscribe(); check('증명값이 없는 옛 기기 → 지웠다고 하지 않음 · 자동으로 된다고도 하지 않음', r.srv === false && !r.later && X.rows.length === 1, r);
+    check('번호만으로는 못 지움', X.api.pushUnsub({ id: sha(EB) }).ok === false && X.rows.length === 1 && X.api.pushUnsub({ id: sha(EB), pd: full(K1.a + '|' + 'off|' + sha(O)) }).ok === false);
+    X = mk([R(EO2, K1, 1)], { open: true }); full3(X, [sha(EO2)]); X.propFail = 1; pg = mkPage({ saved: sd(EO2, K1.a), quota: true, server: sv(X) }); r = await pg.P.unsubscribe(); check('저장 공간 꽉 참 + 서버 실패 → 지웠다고도, 자동으로 된다고도 하지 않음', r.srv === false && r.later === false && pg.calls.posts.length === 1, r);
+    X = mk([R(EO2, K1, 1)], { open: true }); full3(X, [sha(EO2)]); pg = mkPage({ saved: sd(EO2, K1.a), quota: true, server: sv(X) }); r = await pg.P.unsubscribe(); check('저장 공간 꽉 참 + 서버 정상 → 바로 요청해 지움', r.srv === true && clean(X) && pg.calls.posts.length === 1, [r, X.rows]);
+    X = mk([R(EB, K1, 1)], { open: true }); full3(X, [sha(EB)]); X.propFail = 1; pg = mkPage({ noSub: true, saved: sd(EB, K1.a), server: sv(X) }); r = await pg.P.unsubscribe(); check('잃은 뒤 끄기 + 서버 실패 → 다음에 저절로', r.srv === false && r.later === true, r); X.propFail = 0; await pg.P.tend(); check('다시 열면 증명으로 마저 지움', clean(X) && pg.P.offLeft() === 0 && pg.calls.sub === 0, [X.rows, X.props]); }
   pg = mkPage({ server: () => ({ ok: true }) }); r = await pg.P.unsubscribe(); check('끄기 정상 → 서버까지 지움', r.srv === true && pg.P.offLeft() === 0 && !pg.P.state().on, r);
   /* 허용이 꺼졌거나 알림을 켠 적 없으면 아무것도 안 함 */
   pg = mkPage({ perm: 'denied', server: () => ({ ok: true }) });
