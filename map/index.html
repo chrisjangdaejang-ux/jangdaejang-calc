@@ -3281,6 +3281,13 @@ async function runSearch(){
       res.push({ id, d, m, via: M.matchedAlias(d, text) });
     }
   }
+  /* 12/29 화면 실사용 시험: 대전 자료도 받아 둔 지도에서 '방주아파트'(대전 판암동 — 이름 똑같은 단지는 전국에 하나) → 서울 '방주기픈샘'·'방주샤인'·'대방주공2단지'가 앞이고 9번째.
+     시·도별로 찾은 결과를 그냥 이어 붙여서 — 이름이 검색어와 똑같은 단지('아파트'·괄호·띄어쓰기 빼고)를 어느 시·도든 먼저(같은 것끼리는 원래 순서) */
+  if (!hint.codes.size && res.length > 1) {
+    const exNm = t => String(t || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, '').replace(/아파트$/, ''), exQ = exNm(text);
+    const ex = x => exQ.length >= 2 && exNm(x.d.apt) === exQ ? 0 : 1;
+    if (res.some(x => !ex(x))) res.sort((a, b) => ex(a) - ex(b));
+  }
   if (hint.codes.size) {   // 검색어에 적은 시·군·구('흥덕구 세원') 단지를 먼저, 그 안에서는 이름이 남은 낱말과 똑같은 단지('세원')를 먼저
     const inH = x => hint.codes.has(String(x.d.code)) ? 0 : 1, same = x => hint.rest && String(x.d.apt || '').replace(/\s+/g, '') === hint.rest ? 0 : 1;
     res.sort((a, b) => inH(a) - inH(b) || same(a) - same(b));
