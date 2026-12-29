@@ -263,12 +263,20 @@ export async function dailyMorning(env, now, deps) {
   const open = () => { const el = clock() - t0; return el <= DAILY_MS && phaseOf(now + el) === 'send'; };   // 08:00~08:59 · 한 실행 240초
   let used = 1, more = false, recorded = true, why = '', tg = null, request = run + '-' + dailyRid();
   if (max < 16 || !open()) return { act: 'skip', why: 'limit', more: true, held: 0, total: 0, withKey: 0 };
-  for (let i = 0; i < 2 && !tg; i++) { tg = await call(Object.assign({ action: 'pushDailyTargets', request, limit: DAILY_BATCH }, msg), 40000); used += 2; if (tg && tg.err === 'server') tg = null; }
+  const ask = async () => { tg = null; for (let i = 0; i < 2 && !tg; i++) { tg = await call(Object.assign({ action: 'pushDailyTargets', request, limit: DAILY_BATCH }, msg), 40000); used += 2; if (tg && tg.err === 'server') tg = null; } };
+  let moved = 0;
+  await ask();
   for (;;) {
     if (!tg || !tg.ok) { why = 'targets'; more = sum.n > 0; break; }
     const items = tg.items;
     if (tg.proto !== 2 || tg.request !== request) { why = 'server_old'; break; }
     if (!Array.isArray(items) || items.length > DAILY_BATCH || new Set(items.map(t => t && t.id)).size !== items.length) { why = 'targets_bad'; break; }
+    /* 답이 유실된 사이 잡은 기기를 모두 놓아줬는데(계정이 바뀜 등) 보낼 기기가 남아 있음 → 새 번호로 다시 잡음(#978). 예전 번호로는 다시 보내지 않아 중복이 없음.
+       한 실행에 두 번까지, 09:00·요청 한도 안에서만 — 못 하면 more 로 남겨 다음 실행이 이어 감 */
+    if (!items.length && tg.left > 0 && !tg.hold && !tg.sent) {
+      if (moved < 2 && open() && used + 15 <= max) { moved++; request = run + '-' + dailyRid(); await ask(); continue; }   // 15 = 최악 셈: 다시 묻기 두 번 4 + 5대 5 + 결과 세 번 6
+      more = true; why = 'moved'; break;
+    }
     if (!items.length) { more = false; why = sum.n ? '' : tg.hold || (tg.sent ? 'already_sent' : 'no_target'); break; }
     const res = await Promise.all(items.map(async t => [t.id, await dailyOne(t, text, env, now, deps, open)]));   // 잡은 5대를 한꺼번에 시작 — 잡아 놓고 기다리는 기기 없음
     const cnt = k => res.filter(x => x[1] === k).length, held = cnt('held');

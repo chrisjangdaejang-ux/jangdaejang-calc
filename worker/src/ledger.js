@@ -32,7 +32,7 @@ export class Ledger extends DurableObject {
     let r = null;
     if (phaseOf(Date.now()) === 'send' && d.n < 400) { try { r = await dailyMorning(this.env, Date.now(), { run: d.run }); } catch (e) { r = { act: 'skip', why: 'err' }; } console.log('dy', JSON.stringify(r)); }
     const cur = await st.get('daily'); if (!cur || cur.run !== d.run) return;   // 그사이 10분 예약 실행이 새로 맡김 — 알람은 이미 잡혀 있음
-    if (r && r.act === 'send' && r.more && r.recorded) { await st.put('daily', { run: d.run, n: d.n + 1 }); await st.setAlarm(Date.now() + 500); }
+    if (r && r.more && (r.act === 'send' && r.recorded || r.act === 'skip' && r.why === 'moved')) { await st.put('daily', { run: d.run, n: d.n + 1 }); await st.setAlarm(Date.now() + 500); }
     else await st.delete('daily');
   }
   S() {
