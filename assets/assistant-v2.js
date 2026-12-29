@@ -552,7 +552,7 @@
       const run1 = async (name, args0) => {
         if (!T || !T.TOOLS || !T.TOOLS[name]) return { ok: false, why: 'unknown' };
         /* 새 구조(조건 계약 — asst-contract.js, 켰을 때만): 문장을 읽어 AI 의 조건을 고치지 않고, AI 가 밝힌 조건 출처를 사실로 대조. 아래에서 LEAN 이면 건너뛰는 묶음이 '표현마다 더한 규칙' */
-        if (LEAN) { const q = ACON.check(name, args0, { now: t, before: uAll, here: String((info && info.here) || ''), place: placeCodes, hasDong: !!((T.TOOLS[name].args || {}).dong) }); if (q.stop) { const r0 = Object.assign({ again: 1 }, q.stop); used.push({ tool: name, args: Object.assign({}, args0), r: r0 }); return r0; } args0 = q.args; }
+        let scopeNote = ''; if (LEAN) { const q = ACON.check(name, args0, { now: t, before: uAll, here: String((info && info.here) || ''), place: placeCodes, hasDong: !!((T.TOOLS[name].args || {}).dong) }); if (q.stop) { const r0 = Object.assign({ again: 1 }, q.stop); used.push({ tool: name, args: Object.assign({}, args0), r: r0 }); return r0; } args0 = q.args; scopeNote = q.scope || ''; }
         if (!LEAN && name !== 'price_check' && !/^(danji_find|recent_trades|danji_compare)$/.test(name) && PJQ.test(String(t || '')) && !used.some(u => u.tool === 'price_check') && !used0.price_check && T.TOOLS.price_check) { const pa = pjArgs();
           if (pa) { let pr = null; try { pr = await run('price_check', pa); } catch (e) { pr = null; }
             if (pr && pr.ok && pr.value) { used0[name] = Math.max(0, (used0[name] || 1) - 1); const o0 = await run1(name, args0); return o0 && o0.value && typeof o0.value === 'object' ? Object.assign({}, o0, { value: Object.assign({}, o0.value, { price_ref: { head: pr.value.head, use: '가격 판단 질문이에요 — 이 매물 비교(price_ref.head, 같은 지역·종류 실거래)를 결론 첫 문장에 쓰고, 지역 대표값(기간·건수)을 함께 밝히세요' } }) }) : o0; } } }
@@ -732,6 +732,7 @@
         const moNote = uSents.fixedMo && uSents.fixedMo.get(args), perTool = name === 'area_trades' || name === 'trade_volume';
         if (perTool && used.some(u => u.tool === name && u.r && u.r.ok && stable(u.args) === stable(args))) return { ok: true, dup: 1, value: { msg: `${moNote ? moNote + '. ' : ''}이번 질문에서 이 도구를 같은 조건으로 이미 불렀어요 — 다시 부르지 말고 앞 결과(같은 값)로 바로 답하세요` } };
         let r; try { r = await T.run({ id: 'v2', tool: name, args: args || {} }, EV); } catch (e) { r = { ok: false, why: 'fail' }; }
+        if (scopeNote && r && r.ok && r.value && typeof r.value === 'object' && !Array.isArray(r.value)) r = Object.assign({}, r, { value: Object.assign({ scope_note: scopeNote }, r.value) });
         /* 적용한 기간(고쳐 불렀으면 그 사실도) */
         if (perTool && APER && r && r.ok && r.value && typeof r.value === 'object' && !Array.isArray(r.value) && args.months != null) r = Object.assign({}, r, { value: Object.assign({}, r.value, { period_applied: APER.label(+args.months) }, moNote ? { period_note: moNote } : {}) });
         if (AREQ && r && typeof r === 'object') { r = Object.assign({}, r, r.value && typeof r.value === 'object' && !Array.isArray(r.value) ? { value: Object.assign({}, r.value, areaNote ? { area_note: areaNote } : {}) } : {}); AREQ.meta(name, args, r); }   // 결과의 자료 종류·면적 표시

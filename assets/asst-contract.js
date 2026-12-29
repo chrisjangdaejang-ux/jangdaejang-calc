@@ -27,7 +27,7 @@
   function check(name, args0, o) {
     const a = Object.assign({}, args0 || {}), src = a.place_src, said = String(a.place_said || '').trim(), basis = a.area_basis, asaid = String(a.area_said || '').trim(); delete a.place_src; delete a.place_said; delete a.area_basis; delete a.area_said;
     const stop = (why, msg, x) => ({ stop: { ok: false, why, value: Object.assign({ msg }, x || {}) } });
-    const rt = textOf(a), P = rt ? o.place(rt) : null;
+    const rt = textOf(a), P = rt ? o.place(rt) : null; let scope = '';
     if (src === 'here') { if (!o.here) return stop('need_place', "사용자가 지금 있는 곳을 물었는데 집예보는 그 위치를 받지 못했어요. 앞 대화나 관심 지역으로 짐작하지 말고, 지금 어느 동네인지 한 문장으로 자연스럽게 물어보세요");
       const h = o.place(o.here); if (P && h && !overlap(P, h)) return stop('place_conflict', `사용자가 지금 있는 곳은 '${o.here}'이에요 — 그곳으로 다시 부르세요`); }
     else if (rt && (P || a.region)) {   // 지역이 정해진 조회(사전에 없는 이름이어도 근거는 있어야 함)
@@ -38,6 +38,7 @@
       if (src === 'before') { const n = o.place(o.now); if (n && P && !overlap(P, n)) return stop('place_conflict', `이번 질문에 '${n.name}'이(가) 있어요 — 앞 대화의 지역이 아니라 이번 질문의 지역으로 부르세요`); }
       const q = o.place(said); if (!q && flat(rt).indexOf(flat(said)) < 0) return stop('place_said', `place_said '${said}'은(는) 지역·역·단지 이름이 아니에요 — 지역을 말한 글자를 옮기고, 말한 적이 없으면 물어보세요`);
       if (q && P && q.dong && !P.dong && overlap(P, q) && o.hasDong && !a.near && !(a.dongs && a.dongs.length)) return stop('place_dong', `사용자는 '${q.dong}'까지 말했어요 — dong 을 넣어 다시 부르세요`);
+      if (q && P && q.dong && !P.dong && !o.hasDong && a.region) scope = `이 자료는 ${P.name} 전체 값이에요 — '${q.dong}' 값이라고 쓰지 말고, ${q.dong}만의 값은 없다고 밝히세요`;
       if (q && P && !overlap(P, q)) return stop('place_conflict', `사용자가 말한 '${said}'은(는) ${q.name}인데 ${P.name}(으)로 조회하려 했어요 — 사용자가 말한 곳으로 다시 부르세요`, { said, got: rt }); }
     if (name === 'area_trades' && a.kind === 'apt') { const ar = AREA.some(k => a[k] != null), py = a.pyeong != null;
       if (asaid && !ar && !py && a.area_free !== 'y') return stop('area_need', `사용자가 말한 면적('${asaid}')이 조회에 빠졌어요 — area_basis 와 면적 칸을 넣어 다시 부르세요`);
@@ -45,7 +46,7 @@
       if ((ar || py) && !basis) return stop('area_basis', "면적 조건이 있으면 area_basis 를 넣으세요 — 'N평·N평대'면 supply + pyeong, '전용 N㎡'면 exclusive + 면적 칸. 한 질문에 둘 다 있으면 따로 두 번");
       if (basis === 'supply') { if (!py) return stop('area_basis', "공급 평형 기준이면 pyeong(10·20·30·40·50)을 넣으세요"); }
       if (basis === 'exclusive') { if (py) return stop('area_basis', '전용면적 기준이면 pyeong 이 아니라 area_min·area_max 등 전용 ㎡ 칸을 넣으세요'); } }
-    return { args: a };
+    return { args: a, scope };
   }
   /** 두 곳이 같거나 한쪽이 다른 쪽 안에 있나(시·도 ⊃ 시·군·구). 같은 이름이 여러 곳이면(광주·중구) 그중 하나와 맞으면 됨 */
   const dn = d => String(d || '').replace(/\d+(?=[동가])/g, '').replace(/제(?=\d)/g, '').replace(/[동읍면]$/, '');
