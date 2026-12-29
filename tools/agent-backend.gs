@@ -15252,6 +15252,7 @@ function pushSub(b) {
   const line = [uKey(id), cellSafe(e), m, g, today, '', today, ky, own === 1 ? 1 : ''];
   if (same) { try { sh.getRange(pi + 2, 1, 1, line.length).setValues([line]); } catch (x) { return { ok: false, code: 'move', err: '알림 주소를 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.' }; } }
   else sh.appendRow(line);
+  if (same) pushTraceDrop(prev);   // 옮긴 뒤 예전 번호의 진단·도착 기록은 남기지 않음
   pushDgSave(id, b.dg);
   if (own === 1) ownerCurBind(id, rows.concat([[uKey(id), '', m, g, today, '', today, ky, 1]]));
   return { ok: true, id, k: !!ky, o: own === 1 ? 1 : 0, moved: same ? 1 : 0, stale: 0 };
@@ -15295,12 +15296,14 @@ function pushLatPlan(m, id6, min, now) {
   return out;
 }
 /** 저장된 기록 + 발송 로그의 'rx:번호:a:+N분'(이 판을 올리기 전 기록) */
-function pushLatGet(P) {
+function pushLatGet(P, rows) {
   let m = null; try { m = JSON.parse(P.getProperty('PUSH_LAT') || 'null'); } catch (e) { m = null; }
   m = m && typeof m === 'object' && !Array.isArray(m) ? m : {};
   let L = null; try { L = JSON.parse(P.getProperty('OWNER_SEND_LOG') || 'null'); } catch (e) { L = null; }
   const seed = {};
   (Array.isArray(L) ? L : []).forEach(e => { const k = /^rx:([a-f0-9]{6}):a:\+(\d{1,4})m$/.exec(String(e && e.result || '')); if (k && !Array.isArray(m[k[1]])) (seed[k[1]] = seed[k[1]] || []).push([+e.at || 0, +k[2]]); });
+  /* 발송 로그(운영 기록)는 그대로 두되, 알림을 끈 기기의 지연 기록이 거기서 되살아나지 않게 지금 명단에 있는 기기 것만 씀 */
+  if (Array.isArray(rows)) { const live = {}; rows.forEach(r => { live[String(r && r[0]).slice(1, 7)] = 1; }); Object.keys(seed).forEach(x => { if (!live[x]) delete seed[x]; }); }
   return Object.assign(seed, m);
 }
 /** Worker encryptPayload 가 받아들이는 키인지: 공개 키 = 65바이트·04 로 시작·P-256 곡선 위의 점, auth = 16바이트 이상(ChatGPT #951 반례 2 — 글자 수만 맞는 키) */
@@ -15337,7 +15340,7 @@ function ownerCurBind(id, rows) {
   try {
     const P = PropertiesService.getScriptProperties();
     const cur = String(P.getProperty('PUSH_TEST_DEVICE_ID') || '');
-    if (P.getProperty('PUSH_TEST_ENABLED') === '1' && ownerBindKeep(rows, cur, id, pushLatGet(P), Date.now(), ownerTestLedger(P))) return true;
+    if (P.getProperty('PUSH_TEST_ENABLED') === '1' && ownerBindKeep(rows, cur, id, pushLatGet(P, rows), Date.now(), ownerTestLedger(P))) return true;
     if (P.getProperty('PUSH_TEST_ENABLED') === '1' && P.getProperty('PUSH_TEST_DEVICE_ID') !== id) { P.setProperty('PUSH_TEST_DEVICE_ID', id); ownerSendNote(P, { mid: 'device', result: 'device:bind ' + id.slice(0, 6) }); }
     return true;
   } catch (e) { return false; }
@@ -15391,13 +15394,14 @@ function pushUnsub(b) {
   const e = String(b.e || '').slice(0, 800); if (!e) return { ok: true, n: 0 };
   const sh = pushSheet(), rows = pushRows(sh), k = uKey(pushId(e));
   for (let i = rows.length - 1; i >= 0; i--) if (String(rows[i][0]) === k) { ownerGoneAlert(k, '화면에서 [휴대폰 알림 끄기]·[전부 지우기]·동의 철회'); sh.deleteRow(i + 2); }
-  pushTraceDrop(pushId(e));
+  if (!pushTraceDrop(pushId(e))) return { ok: false, code: 'trace', err: '기록을 다 지우지 못했어요. 잠시 뒤 다시 해 주세요.' };
   return { ok: true };
 }
 /** 12/29 알림을 끄면 그 기기의 진단·도착·지연 기록도 함께 지움 */
 function pushTraceDrop(id) {
-  const P = PropertiesService.getScriptProperties(), k = String(id).slice(0, 6);
-  ['PUSH_DG', 'PUSH_RX', 'PUSH_LAT'].forEach(n => { try { const m = JSON.parse(P.getProperty(n) || 'null'); if (m && typeof m === 'object' && !Array.isArray(m) && m[k]) { delete m[k]; P.setProperty(n, JSON.stringify(m)); } } catch (x) {} });
+  const P = PropertiesService.getScriptProperties(), k = String(id).slice(0, 6); let ok = true;
+  ['PUSH_DG', 'PUSH_RX', 'PUSH_LAT'].forEach(n => { try { const m = parseJ(P.getProperty(n), null); if (m && typeof m === 'object' && !Array.isArray(m) && m[k]) { delete m[k]; P.setProperty(n, JSON.stringify(m)); } } catch (x) { ok = false; } });
+  return ok;
 }
 /** 앱을 열었다는 표시(하루 한 번) — 기기 번호만 */
 function pushOpen(b) {
@@ -15701,7 +15705,7 @@ function pushRxSave(P, id, k, now, b) {
   P.setProperty('PUSH_RX', JSON.stringify(pushRxPlan(m, id.slice(0, 6), k, now)));
   const nt = pushRxNote(b, id.slice(0, 6)); if (nt) ownerSendNote(P, nt);
   const kl = nt && /:a:\+(\d+)m$/.exec(nt.result);   // v237 도착 지연 기록(대표 기기 고르기에 씀)
-  if (kl) { try { P.setProperty('PUSH_LAT', JSON.stringify(pushLatPlan(pushLatGet(P), id.slice(0, 6), +kl[1], now))); } catch (e) {} }
+  if (kl) { try { P.setProperty('PUSH_LAT', JSON.stringify(pushLatPlan(pushLatGet(P, [['k' + id]]), id.slice(0, 6), +kl[1], now))); } catch (e) {} }
   return { ok: true, saved: true, rx: true };
 }
 /** v206 진단(pushDiag)·시험 알림 상태에 붙이는 도착 기록 {번호 앞 6자: [시각, 종류]} */
