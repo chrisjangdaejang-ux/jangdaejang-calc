@@ -218,7 +218,7 @@
       : s.type === 'q' ? { type: 'string', description: '짧은 한국어 질문 한 문장(사용자가 말한 값, 또는 assume 에 밝힌 가정 값)' }
       : s.type === 'danji' ? { type: 'object', description: 'danji_find 결과 value 그대로', properties: { code: { type: 'string' }, dong: { type: 'string' }, apt: { type: 'string' }, jibun: { type: 'string' } }, required: ['code', 'dong', 'apt'] } : { type: 'string' };
     return TL.NAMES.map(n => { const T = TL.TOOLS[n], props = {}, req = [];
-      Object.keys(T.args).forEach(k => { props[k] = ty(T.args[k]); if (T.args[k].req) req.push(k); });
+      Object.keys(T.args).forEach(k => { if (T.args[k].lean) return; props[k] = ty(T.args[k]); if (T.args[k].req) req.push(k); });
       /* 가정하고 먼저 답하기(12/16 일반 AI 비교 시험 36/105 — 조건이 모자라면 되묻기·'확인하지 못했어요'로 미뤄 일반 AI 보다 못했던 것): 계산 인자가 있는 도구는 assume(가정 한 줄)을 받아요 */
       if (Object.keys(T.args).some(k => ASSUMABLE[T.args[k].type])) props.assume = { type: 'string', description: '사용자가 말하지 않은 값을 가장 흔한 경우로 가정해 넣을 때만 — 가정 한 줄(예 "무주택·수도권" — 금리·기간은 도구 기본값을 따르고 소득은 가정하지 말고 물어보기). 넣으면 답 첫 문단에 "가정: …"을 밝혀요' };
       return { name: n, description: `${T.t} — 집예보 계산 도구(공개 자료·법령 규칙). 결과의 value·basis·asOf·assume 만 근거로 써요.${T.d ? ' ' + T.d : ''}`, parameters: { type: 'object', properties: props, required: req } }; });
