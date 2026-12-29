@@ -755,7 +755,7 @@
             if (FF.bad.length && !fixed && round <= ROUNDS) { fixed = 1; if (sv) sv.reset(); fix = { prev: raw0.replace(/\{\{\s*(F\d+)[^}]*\}\}/g, (m, id) => (FACTS.some(f => f.id === id) ? m : '[없는 자리표시]')).slice(0, 3000), bad: [] }; continue; }
             r.text = FF.text; }
           /* 단지 이름 뒤에 지역 전체 값·다른 단지 값을 쓴 문장(12/30 실제 AI '래미안청담로이뷰 28억 5,000만' = 청담동 전체 값) → 한 번 다시 쓰게, 그래도 남으면 그 문장을 뺌 */
-          if (AF && AF.owner) { const OW = AF.owner(r.text, FACTS); if (OW.bad.length) { lat.ownBad = OW.bad.slice(0, 4);
+          let okDiff = []; if (AF && AF.owner) { const OW = AF.owner(r.text, FACTS); okDiff = OW.diffs || []; if (OW.bad.length) { lat.ownBad = OW.bad.slice(0, 4);
             if (!fixed && round <= ROUNDS) { fixed = 1; if (sv) sv.reset(); fix = { prev: String(r.text || '').slice(0, 3000) + `\n[값의 주인 검사: ${OW.bad.slice(0, 4).map(b => `${b.v}은(는) '${b.ent}'의 그 값이 아니에요${b.right ? `(맞는 값 ${b.right})` : ''}`).join(' · ')} — 단지 값은 그 단지 이름이 붙은 facts 로만 쓰세요]`, bad: [] }; continue; }
             r.text = OW.text; } }
           /* 식 검산(6회차 qb17-5 '2억 4,000만 원 − 1억 5,000만 원 − 1,600만 원 = 8,400만 원' — 맞는 값 7,400만): 답 안 '금액 ± 금액 … = 금액' 식을 셈해 보고
@@ -767,7 +767,7 @@
           /* 답 글 검사(부르는 쪽이 준 verify — 내 비서 v2: 지역·기간·종류가 다른 자료의 건수를 더한 문장): 걸리면 이유를 알려 한 번 다시 쓰게. 다시 써도 남으면 부르는 쪽이 그 문장을 뺌 */
           if (req && typeof req.verify === 'function' && !fixed && round <= ROUNDS) { let vw = ''; try { vw = req.verify(String(r.text || ''), results, meta) || ''; } catch (e) { vw = ''; }
             if (vw) { fixed = 1; if (sv) sv.reset(); lat.verify = 1; fix = { prev: String(r.text || '').slice(0, 3000) + `\n[자료 검사: ${String(vw).slice(0, 600)}]`, bad: [] }; continue; } }
-          const G = numGuard(r.text, srcs.concat(userTexts), userTexts);
+          const G = numGuard(r.text, srcs.concat(userTexts, okDiff), userTexts);
           const raw = String(r.text || ''), lead0 = raw.replace(/^[\s*#>-]+/, '').slice(0, 24);
           /* 첫 문장(답의 핵심)이 빠지면 남은 글이 '다만 …'으로 시작해 질문에 답하지 못함 → 한 번 다시 쓰게(실제 AI 대량 시험 12/10 — M0157·M1081·M1681·M2029·M2917) */
           const leadLost = G.dropped.some(d => lead0 && String(d.s || '').replace(/^[\s*#>-]+/, '').slice(0, 24) === lead0);

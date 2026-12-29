@@ -119,6 +119,10 @@
       basis: [`원금 ${won(P)} · ${y}년(${n}개월)${gr ? ` · 거치 ${gr}개월` : ''} · 연 ${R}% · ${NM[t]}`, '월 상환액 = 원금 × 월금리 ÷ (1 − (1 + 월금리)^−개월수)'], asOf: '계산식 — 입력한 조건 그대로', assume: (said ? [] : ['금리를 말하지 않아 연 4%로 계산했어요(3.5·4.5·5%일 때 값도 함께)']).concat(a.years_free === 'y' ? [`기간을 말하지 않아 ${y}년으로 계산했어요`] : []), src: [], screen: 'loan/' };
   }
 
+  /** 한 말 속 금액마다 이름 붙이기 → [{ v 만 원, k: loan|price|own|income|deposit|pay|'' }] */
+  function loanRoles(x) { const FM = root.JDJ_FACTS || req('./asst-facts.js'); if (!FM || !FM.moneyAt) return []; const s = FM.flatMoney(x), T = FM.moneyAt(s).filter(m => m.v > 0);
+    return T.map((m, i) => { const pre = s.slice(Math.max(i ? T[i - 1].end : 0, m.at - 16), m.at), post = s.slice(m.end, Math.min(T[i + 1] ? T[i + 1].at : 1e9, m.end + 16)), J = '\\s*(?:원금|금액|금|액|돈)?\\s*(?:이|가|은|는|을|를|만|으로|로|:)?\\s*(?:약|한|총)?\\s*$', p = w => new RegExp('(?:' + w + ')' + J).test(pre), q = w => new RegExp('^\\s*(?:원)?\\s*(?:정도|쯤|가량|만)?\\s*(?:을|를|의)?\\s*(?:' + w + ')').test(post);
+      const k = p('대출|원금|융자|주담대|빌린|빌리는|빌릴') || q('대출|빌리|빌려|빌린|빌릴|융자|주담대|원금') ? 'loan' : p('연봉|소득|월급|수입|벌이') || q('벌|버는|소득|연봉') ? 'income' : p('보증금|전세금|전세|전세가') || q('보증금|전세') ? 'deposit' : p('내\\s*돈|제\\s*돈|자기\\s*자금|자기\\s*자본|자본금|자본|현금|모은|가진|보유|보유\\s*자금|종잣돈|저축|예금') || q('있|모았|모은|들고|보유|현금|내\\s*돈|자기') ? 'own' : p('집값|매매가|매매|분양가|가격|시세|집|아파트|주택|빌라|오피스텔') || q('짜리|집|아파트|주택|빌라|오피스텔|상가|토지|에\\s*(?:사|산|매수|매매)') ? 'price' : p('월세|매달|매월|한\\s*달') ? 'pay' : ''; return { v: m.v, k }; }); }
   /** 대출 상환 도구에 들어온 값을 사용자 말의 숫자·단위와 대조(질문을 가로채지 않음 — AI 가 이 도구를 골랐을 때만).
       o = { now, before(최근 것부터), money: 글 → 금액(만 원) 목록, known: 이 대화에서 도구가 낸 자료 글 } → { args } | { stop } */
   function loanArgs(a0, o) {
@@ -127,10 +131,15 @@
     const years = x => [...String(x || '').matchAll(/(\d+)\s*년(?!\s*(?:차|전|뒤|후|된|생|식|거치|보유|거주|\d))/g)].map(m => +m[1]).filter(v => v >= 1 && v <= 50).concat([...String(x || '').matchAll(/(\d+)\s*개월(?!\s*(?:전|뒤|후|거치))/g)].map(m => +m[1] / 12));
     const types = x => { const s = String(x || ''), L = []; if (/원리금\s*균등/.test(s)) L.push('eq'); if (/원금\s*균등/.test(s)) L.push('pr'); if (/이자만|만기\s*일시/.test(s) && !/거치/.test(s)) L.push('bl'); return L; };
     const loanish = x => /(대출|빌리|빌려|상환|갚|이자|금리|원금)/.test(String(x || '')), last = f => { if (f(o.now).length) return f(o.now); for (const x of o.before || []) if (loanish(x) && f(x).length) return f(x); return []; };
-    /* 원금: 이번 말에 금액이 있으면 그 금액(또는 그 금액들의 차·합 — '6억 집에 내 돈 2억'), 없으면 앞에서 말한 금액이나 도구가 낸 금액 */
-    const P = +a.principal, M0 = o.money(o.now), comb = L => L.flatMap((x, i) => L.flatMap((y, j) => (i === j ? [x] : [x + y, x - y]))), near = L => L.some(v => Math.abs(v - P) < 0.5), known = new RegExp('(^|[^\\d.])' + P + '(?![\\d.])').test(String(o.known || ''));
-    if (P > 0 && M0.length && !near(comb(M0)) && !(/한도|최대|상한/.test(String(o.now)) && known)) return stop(`사용자가 이번에 말한 금액은 ${M0.map(W).join('·')}인데 원금 ${W(P)}으로 부르려 했어요 — 사용자가 말한 대출 원금 그대로 다시 부르세요`);
-    if (P > 0 && !M0.length && !near(comb(all.slice(1).flatMap(o.money))) && !known) return stop(`원금 ${W(P)}은 사용자가 말한 금액이 아니에요 — 말한 금액으로 부르거나 얼마를 빌리는지 물어보세요`);
+    /* 원금: 금액마다 붙은 이름(대출·집값·내 돈·소득·보증금)을 읽어 정함 — 대출 원금을 말했으면 언제나 그 금액, 아니면 집값 − 내 돈, 아니면 이름 없는 금액. 집값·연봉이나 금액을 더한 값을 원금으로 쓰지 않음(#984) */
+    const P = +a.principal, known = new RegExp('(^|[^\\d.])' + P + '(?![\\d.])').test(String(o.known || '')), eqP = v => Math.abs(v - P) < 0.5;
+    const said = (() => { for (const x of [o.now].concat((o.before || []).filter(loanish))) { const R = loanRoles(x), all0 = R.map(z => z.v).concat(R.length ? [] : o.money(x)); if (all0.length) return { R, all0, x }; } return null; })();
+    if (P > 0 && said) { const by = k => [...new Set(said.R.filter(z => z.k === k).map(z => z.v))], L = by('loan'), pr = by('price'), own = by('own'), un = said.R.length ? by('') : said.all0, pct = pr.length ? [...String(said.x).matchAll(/(\d+(?:\.\d+)?)\s*(?:%|퍼센트|프로)\s*(?:를|을|만|정도|까지)?\s*(?:대출|빌리|빌려)/g)].map(m => Math.round(pr[0] * m[1] / 100)) : [], limit = /한도|최대|상한/.test(String(said.x)) && known;
+      const pick = L.length ? L : pct.length ? pct : pr.length === 1 && own.length === 1 && pr[0] > own[0] ? [pr[0] - own[0]] : un;
+      if (pick.length === 1) { if (!eqP(pick[0]) && !(limit && !L.length)) a.principal = pick[0]; }
+      else if (pick.length) { if (!pick.some(eqP)) return stop(`사용자가 말한 금액은 ${pick.map(W).join('·')}이에요 — 금액마다 따로 부르거나, 대출 원금이 얼마인지 물어보세요`); }
+      else if (!known) return stop(`사용자는 대출 원금을 말하지 않았어요(말한 금액 ${said.all0.map(W).join('·')}은 집값·소득 같은 다른 금액) — 얼마를 빌리는지 물어보세요`); }
+    else if (P > 0 && !known) return stop(`원금 ${W(P)}은 사용자가 말한 금액이 아니에요 — 말한 금액으로 부르거나 얼마를 빌리는지 물어보세요`);
     const fix = (k, L, name) => { if (!L.length) return null; if (a[k] != null && L.some(v => Math.abs(v - a[k]) < 1e-6)) return null; if (L.length === 1) { a[k] = L[0]; return null; } return stop(`사용자가 말한 ${name}은 ${L.join('·')}이에요 — ${name}마다 따로 부르세요`); };
     const yr = last(years), rt = last(rates), ty = last(types); const s1 = fix('years', yr, '기간(년)') || fix('rate', rt, '금리(%)'); if (s1) return s1;
     if (ty.length === 1) a.type = ty[0]; else if (ty.length && ty.indexOf(a.type) < 0) a.type = ty[0]; else if (!ty.length) delete a.type;
@@ -162,18 +171,29 @@
         const rt = near(/(\d+(?:\.\d+)?)\s*(?:%|퍼센트|프로)/g, k.at, m => +m[1] > 20 || /(LTV|DSR|DTI|전세가율|비율|한도|의)\s*(?:은|는|이|가)?\s*$/i.test(s.slice(0, m.index))), yr = near(/(\d+)\s*년(?!\s*\d+\s*월)/g, k.at, m => +m[1] > 50), pr = toks.filter(z => z !== k && z.v >= 100 && isPr(z)).map(z => z.v)[0];
         const near2 = pre + ' ' + (col || ''), iF = Math.max(near2.lastIndexOf('첫'), near2.lastIndexOf('처음')), iL = Math.max(near2.lastIndexOf('마지막'), near2.lastIndexOf('끝')), end = range ? 'last' : iL > iF ? 'last' : iF >= 0 ? 'first' : '';
         const val = (q, type) => { const r = loanPayment(Object.assign({}, q, { type })); if (!r.ok) return []; const M = type === 'pr' && end === 'last' ? +String(r.value.rows[1][1]).replace(/,/g, '').split('→')[1].replace(/[^\d.]/g, '') : r.value.month, I = r.value.total_interest; return tot ? [['int', I]] : pay ? [['pay', M]] : [['pay', M], ['int', I]]; };
-        let got = 'bad', role = tot ? 'int' : 'pay'; for (const v of OK) { const q0 = { principal: v.principal, years: v.years, rate: v.rate_pct, grace: v.grace_months || 0 }, t0 = v.type || 'eq', q = Object.assign({}, q0, pr ? { principal: pr } : {}, yr ? { years: +yr[1] } : {}, rt ? { rate: +rt[1] } : {}), type = ty || t0, same = eqv(q.principal, q0.principal) && q.years === q0.years && Math.abs(q.rate - q0.rate) < 1e-9 && type === t0, h = val(q, type).find(x => eqv(k.v, x[1])); if (h) { role = h[0]; if (same) { got = 'main'; break; } got = 'alt'; } }
-        res.push({ ki, r: role, k: got }); }); return res; };
+        let got = 'bad', cond = null, role = tot ? 'int' : 'pay'; for (const v of OK) { const q0 = { principal: v.principal, years: v.years, rate: v.rate_pct, grace: v.grace_months || 0 }, t0 = v.type || 'eq', q = Object.assign({}, q0, pr ? { principal: pr } : {}, yr ? { years: +yr[1] } : {}, rt ? { rate: +rt[1] } : {}), type = ty || t0, same = eqv(q.principal, q0.principal) && q.years === q0.years && Math.abs(q.rate - q0.rate) < 1e-9 && type === t0, h = val(q, type).find(x => eqv(k.v, x[1])); if (h) { role = h[0]; if (same) { got = 'main'; break; } got = 'alt'; cond = Object.assign({}, q, { type }); } }
+        res.push({ ki, r: role, k: got, q: cond }); }); return res; };
     const all = []; let head = null; String(text || '').split('\n').forEach(l => { if (/^\s*\|/.test(l)) { const c = l.trim().replace(/^\||\|$/g, '').split('|').map(x => x.trim()); if (c.every(x => /^:?-+:?$/.test(x))) return; if (!head) { head = c; return; } all.push({ l, J: c.flatMap((x, i) => (i ? judge([c[0], head[i] || '', x].join(' '), `${c[0]} ${head[i] || ''}`) : [])) }); return; } head = null;
       l.split(/(?<=[.!?])\s+/).forEach(x => all.push({ l: x, J: judge(x) })); });
     return all; }
   /** 물은 것: 이자 총액만 물었으면 총이자, 아니면 월 납입 */
   const loanAsk = said => { const q = String((said || [])[0] || ''); return /이자/.test(q) && /(총|모두|전부|합|다\s*해서|얼마나\s*내)/.test(q) && !/(월|매달|한\s*달|다달이)/.test(q) ? 'int' : 'pay'; };
   function loanWrong(text, results, said) { const all = loanJudge(text, results, said), ask = loanAsk(said), main = all.some(z => z.J.some(y => y.k === 'main' && y.r === ask)); return all.filter(z => z.J.some(y => y.k === 'bad' || (y.k === 'alt' && !main))).map(z => z.l); }
-  /** 물은 값이 답 안에 있나 */
-  function loanHas(text, results, said) { const ask = loanAsk(said); return loanJudge(text, results, said).some(z => z.J.some(y => y.k === 'main' && y.r === ask)); }
-  /** 틀린 문장을 뺀 뒤 넣을 한 문장(도구 값 그대로) */
-  function loanSay(results, said) { const x = (results || []).filter(z => z && z.tool === 'loan_payment' && z.r && z.r.ok && z.r.value).pop(); if (!x) return ''; const v = x.r.value, N = { eq: '원리금균등', pr: '원금균등', bl: '만기일시(이자만)' }; return `대출 ${won(v.principal)}을 ${v.years}년 동안 연 ${v.rate_pct}% ${N[v.type]}으로 갚으면 ${v.month_say}이에요${loanAsk(said) === 'int' ? `(총이자 ${won(v.total_interest)})` : ''}${x.r.assume && x.r.assume.length ? `(${x.r.assume[0].replace(/했어요.*$/, '')} 했어요)` : ''}.`; }
+  /** 상환 답의 마무리: 상환에 관한 금액은 AI 문장을 고르지 않고 모두 프로그램이 씀(계산은 집예보, 설명은 AI). AI 글에서는 상환·이자·원금을 말하며 금액을 적은 문장과 표를 빼고 설명만 남김.
+      AI 가 다른 조건을 바르게 셈해 견줬으면 그 조건도 프로그램이 다시 씀 */
+  const NMT = { eq: '원리금균등', pr: '원금균등', bl: '만기일시(이자만 내는 방식)' }, LOANW = /(이자|원금|원리금|상환|납입|갚|부담|월(?!세|급|소득|\s*소득)|매달|매월|한\s*달|다달이|격월|분기|매주|내야|내면|내는)/, KNUM = /[일이삼사오육칠팔구십백천영공]{1,}\s*(?:만|억)\s*[일이삼사오육칠팔구십백천]*\s*원/;
+  function loanBlock(results, said, alts, table) {
+    const W = v => `${Math.round(v).toLocaleString('ko-KR')}만 원`, seen = new Set(), OK = (results || []).filter(z => z && z.tool === 'loan_payment' && z.r && z.r.ok && z.r.value).filter(z => { const v = z.r.value, k = [v.principal, v.years, v.rate_pct, v.type, v.grace_months || 0].join('/'); if (seen.has(k)) return false; seen.add(k); return true; }); if (!OK.length) return '';
+    const one = v => { const io = v.principal * v.rate_pct / 1200, sub = v.type === 'pr' ? `첫 달 **${W(v.month)}**에서 시작해 마지막 달 ${String(v.month_say).split('마지막 달 ')[1]}까지 줄어요` : v.type === 'bl' ? `매달 이자 **${W(v.month)}**을 내고 원금은 만기에 갚아요` : `매달 약 **${W(v.month)}**이에요`; return `대출 ${won(v.principal)}을 ${v.years}년 동안 연 ${v.rate_pct}% ${NMT[v.type]}으로 갚으면${v.grace_months ? ` ${v.grace_say}을 내고, 그 뒤` : ''} ${sub}.${v.type === 'eq' && !v.grace_months ? ` 첫 달은 이자 ${W(io)}, 원금 ${W(v.month - io)}이에요.` : ''} ${v.years}년 동안 총이자는 ${won(v.total_interest)}이에요.`; };
+    const L = OK.slice(-3).map(z => one(z.r.value)), v0 = OK[OK.length - 1].r, extra = []; if (v0.assume && v0.assume.length) { const o = v0.value.other_rates || []; extra.push(`${v0.assume.map(x => x.replace(/\(.*$/, '').replace(/했어요$/, '한 값이에요')).join('. ')}.${o.length && v0.value.type === 'eq' && !v0.value.grace_months ? ` 금리가 ${o.map(x => `연 ${x.rate_pct}%면 월 ${W(x.eq_month)}`).join(', ')}이에요.` : ''}`); }
+    const done = new Set(seen); (alts || []).slice(0, 4).forEach(q => { const k = [q.principal, q.years, q.rate, q.type, q.grace || 0].join('/'); if (done.has(k)) return; done.add(k); const r = loanPayment(q); if (r.ok) L.push(one(r.value)); });
+    const tb = table ? '| 상환 방식 | 납입액 | 총이자 |\n|---|---|---|\n' + v0.value.rows.map(x => `| ${x.map(y => String(y).replace(/^총이자 /, '')).join(' | ')} |`).join('\n') : ''; return [L.join('\n\n'), extra.join(' '), tb].filter(Boolean).join('\n\n'); }
+  function loanFinish(text, results, said) {
+    const FM = root.JDJ_FACTS || req('./asst-facts.js'), J = loanJudge(text, results, said), bad = new Set(J.filter(z => z.J.length).map(z => z.l)), alts = J.filter(z => z.J.length && z.J.every(y => y.k !== 'bad')).flatMap(z => z.J.filter(y => y.k === 'alt' && y.q).map(y => y.q)), hit = x => { const s = FM.flatMoney(x); return bad.has(x) || (FM.moneyAt(s).length > 0 && LOANW.test(s)) || /[-−–]\s*\d[\d.]*\s*(?:억|만|천|원)/.test(s.replace(/\d[^\s]*\s*[-−–]\s*\d/g, '')) || (KNUM.test(s) && LOANW.test(s)); };
+    let table = false; const out = []; let tb = []; const flush = () => { if (tb.length) { if (tb.some(l => FM.moneyAt(FM.flatMoney(l)).length) && tb.some(l => LOANW.test(l))) table = true; else out.push(...tb); tb = []; } };
+    String(text || '').split('\n').forEach(l => { if (/^\s*\|/.test(l)) { tb.push(l); return; } flush(); const S0 = l.split(/(?<=[.!?])\s+/), K = S0.filter(x => !hit(x)); if (K.length === S0.length) out.push(l); else if (K.join(' ').replace(/^[\s\-*•\d.]+/, '').trim()) out.push(K.join(' ')); }); flush();
+    const types = new Set(LTYPE.filter(([, re]) => new RegExp(re.source).test(String(text || ''))).map(z => z[0])); if (types.size > 1) table = true;
+    const rest = out.join('\n').replace(/^[^\n]*[:：]\s*$(?=\n*(?:\n[^\-*|\s]|$))/gm, '').replace(/\n{3,}/g, '\n\n').trim(); return [loanBlock(results, said, alts, table), rest].filter(Boolean).join('\n\n'); }
 
   const DEFS = {
     loan_payment: { t: '정해진 대출 원금의 월 상환액·총이자(원리금균등·원금균등·이자만)', d: '빌리는 금액(원금)이 정해진 질문 — "4억 대출 30년이면 한 달에 얼마", "3억 빌리면 매달", 이자 총액·거치. principal(만 원)·years 필수, rate(연 %)는 말했을 때만, type eq 원리금균등·pr 원금균등·bl 이자만. 집값으로 얼마까지 빌릴 수 있나(한도)는 loan_limit.',
@@ -199,7 +219,7 @@
       : `전세가율이 ${ratio}%(전세 ${won(j)} · 매매 ${won(p)})로 높아 집값이 조금만 내려도 보증금을 돌려주기 어려울 수 있어요 — 깡통전세 위험 신호예요`;
     return { level: j >= p ? 'over' : 'high', ratio, say, use: '이 말을 답 첫머리에 그대로 쓰고, 갭이 작거나 마이너스인 것을 돈이 남는다·소액 투자 기회처럼 말하지 마세요. 전세 안전 점검 화면을 함께 안내하세요', link: RISK_LINK };
   }
-  const API = { DEFS, loanPayment, loanArgs, loanWrong, loanHas, loanSay, closingCosts, refiCalc, hugCheck, jeonseRisk, RISK_LINK };
+  const API = { DEFS, loanPayment, loanArgs, loanWrong, loanRoles, loanFinish, closingCosts, refiCalc, hugCheck, jeonseRisk, RISK_LINK };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_XCOST = API;
 })(typeof window !== 'undefined' ? window : globalThis);

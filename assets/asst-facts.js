@@ -230,7 +230,7 @@
     const vals = new Map(), others = new Set(), rd = v => Math.round(v);
     for (const f of facts) { if (!f || !f.v) continue; moneyAt(flatMoney(f.v)).forEach(m => { if (f.ent) { if (!vals.has(f.ent)) vals.set(f.ent, []); vals.get(f.ent).push({ v: rd(m.v), st: f.st || '' }); } else others.add(rd(m.v)); }); }
     const regs = [...new Set((facts || []).filter(f => f && !f.ent && f.kind).flatMap(f => S(f.kind).split(/[\s·]+/)).filter(w => /^[가-힣0-9]{2,}(동|구|시|군|읍|면)$/.test(w)))].concat(['지역', '동네', '전체 단지', '단지 전체']);
-    const CMPW = /(보다|대비|비교|높|낮|차이|반면|비싸|비싼|저렴|웃돌|밑돌)/, OTHER = /(대출|세금|취득세|양도세|보증금|전세|월세|갭|현금|예산|자금|관리비|수수료|한도|소득|㎡당|평당)/, DIFF = /^\s*(?:원)?\s*(?:정도|가량|쯤)?\s*(?:더\s*)?(?:높|낮|비싸|비싼|싸|저렴|차이|위|아래|많|적|오른|내린|상승|하락)/;
+    const diffs = [], CMPW = /(보다|대비|비교|높|낮|차이|반면|비싸|비싼|저렴|웃돌|밑돌)/, OTHER = /(대출|세금|취득세|양도세|보증금|전세|월세|갭|현금|예산|자금|관리비|수수료|한도|소득|㎡당|평당)/, DIFF = /^\s*(?:원)?\s*(?:정도|가량|쯤)?\s*(?:더\s*)?(?:높|낮|비싸|비싼|싸|저렴|차이|위|아래|많|적|오른|내린|상승|하락)/;
     /* 금액마다 주인을 정함: 바로 앞의 단지·지역, 앞에 없으면 뒤에 나오는 첫 단지('28.5억 원 — 래미안…의 가운데값'). 단지가 주어인 문장 안의 지역 낱말은 견주는 말이거나 스스로 주어일 때만 주인 */
     const check = sen0 => { const sen = flatMoney(sen0), P = []; let left = sen; E.forEach(n => { let k; while ((k = left.indexOf(n)) >= 0) { P.push({ at: k, ent: n, end: k + n.length }); left = left.slice(0, k) + '\u0002'.repeat(n.length) + left.slice(k + n.length); } }); if (!P.length) return true; const first = Math.min(...P.map(p => p.at)), T = moneyAt(sen);
       regs.forEach(w => { let k = -1; while ((k = left.indexOf(w, k + 1)) >= 0) { const af = left.slice(k + w.length); if (k < first || CMPW.test(sen) || /^\s*(?:아파트|전체|평균|가운데값)?\s*(?:은|는|이|가|의|도)(?=[\s\d])/.test(af)) P.push({ at: k, ent: '', end: k + w.length }); } }); P.sort((a, b) => a.at - b.at); let ok = true; const mineOf = n => vals.get(n) || [];
@@ -239,14 +239,14 @@
         if (M.length && (!need || M.some(z => z.st === need))) continue;
         const known = others.has(k) || [...vals.values()].some(a => a.some(z => Math.abs(z.v - k) <= 1));
         if (!known) { if (OTHER.test(mid) || OTHER.test(sen.slice(m.end, m.end + 14))) continue;   // 그 단지의 매매 값이 아닌 다른 금액
-          if (DIFF.test(sen.slice(m.end))) { const all = [...others, ...[...vals.values()].flat().map(z => z.v)], mv = mineOf(p.ent).map(z => z.v).concat(...P.filter(z => z.ent).map(z => mineOf(z.ent).map(y => y.v))); if (mv.some(a => all.some(b => Math.abs(Math.abs(a - b) - k) <= 1))) continue; } }   // 두 값의 차이를 바르게 셈한 것
+          if (DIFF.test(sen.slice(m.end))) { const all = [...others, ...[...vals.values()].flat().map(z => z.v)], mv = mineOf(p.ent).map(z => z.v).concat(...P.filter(z => z.ent).map(z => mineOf(z.ent).map(y => y.v))); if (mv.some(a => all.some(b => Math.abs(Math.abs(a - b) - k) <= 1))) { diffs.push(sen.slice(m.at, m.end).trim()); continue; } } }   // 두 값의 차이를 바르게 셈한 것
         ok = false; bad.push({ ent: p.ent, v: sen.slice(m.at, m.end).trim(), right: (facts.find(f => f.ent === p.ent && (!need || f.st === need)) || {}).v || '' }); }
       return ok; };
     const out = S(text).split('\n').map(l => /^\s*\|/.test(l) ? (check(l) ? l : null) : l.split(/(?<=[.!?])\s+/).filter(check).join(' ')).filter(l => l != null).join('\n').replace(/\n{3,}/g, '\n\n').trim();
-    if (!bad.length) return { text: S(text), bad };
+    if (!bad.length) return { text: S(text), bad, diffs };
     /* 틀린 문장을 뺀 자리에는 그 단지의 맞는 값을 자료 그대로(빼기만 하면 답이 비어 원래 글이 되살아나거나 핵심이 빠짐 — #984) */
     const fix = [...new Set(bad.map(b => b.ent))].map(n => { const g = st => facts.find(f => f.ent === n && f.st === st && f.v), m = g('med'), l = g('last'), one = (f, nm) => (f ? `${nm} ${S(f.v)}${f.s ? `(${S(f.s)})` : ''}` : ''), x = [one(m, '최근 1년 가운데값'), one(l, '가장 최근 거래')].filter(Boolean).join(', '); return x ? `${n} — ${x}` : ''; }).filter(Boolean);
-    return { text: [fix.join('\n'), out].filter(Boolean).join('\n\n') || '단지별 값은 아래 표에서 확인해 주세요.', bad };
+    return { text: [fix.join('\n'), out].filter(Boolean).join('\n\n') || '단지별 값은 아래 표에서 확인해 주세요.', bad, diffs };
   }
   /* ── 질문 조건 ↔ 도구 조건 대조와 '몇 평' 계산(ChatGPT #914 HOLD 12/28 18:18 — 다른 동·지목·기간 단가로 857평, 두 금액 질문에 한 금액으로 나눈 평수를 AI 정답 앞에 붙임) ──
      화면이 스스로 나누는 것은 '증명될 때'만: 금액 표현이 정확히 하나 · 질문에서 아는 말(지역·종류·조건·몇 평)을 지우면 남는 말이 없음(모르는 말이 있으면 뜻을 추정하지 않음) ·
