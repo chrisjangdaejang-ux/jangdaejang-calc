@@ -15022,7 +15022,7 @@ function pushOmLedger(b) {
   ownerSendNote(P, { mid: e.mid, result: 'sent:cf ' + e.okN + '/' + e.n + (e.status === 'unknown' ? ' unknown' : '') });
   const gone = (Array.isArray(b.gone) ? b.gone : []).map(String).filter(x => /^[a-f0-9]{32}$/.test(x)).slice(0, 20);
   pushGoneAdd(P, gone);
-  if (gone.length) { try { const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : []; for (let i = rows.length - 1; i >= 0; i--) if (gone.indexOf(String(rows[i][0]).slice(1)) >= 0) { try { ownerGoneAlert(rows[i][0], 'cf-410'); } catch (x) {} sh.deleteRow(i + 2); } } catch (x) {} }
+  if (gone.length) { try { const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : []; for (let i = rows.length - 1; i >= 0; i--) if (gone.indexOf(String(rows[i][0]).slice(1)) >= 0) { if (!pushTraceDrop(String(rows[i][0]).slice(1))) continue; try { ownerGoneAlert(rows[i][0], 'cf-410'); } catch (x) {} sh.deleteRow(i + 2); } } catch (x) {} }
   if (e.status === 'unknown') bOps('owner-cf-unknown-' + e.mid, ymd(new Date()), '대표 비서톡 08:00 발송 결과 불명 — 다시 보내지 않음', ['원고 ' + e.mid + ' 를 대표 기기 ' + e.n + '대에 보냈지만 푸시 서비스 응답을 받지 못했어요(시간 초과·연결 끊김).', '휴대폰에 갔을 수도 있어서 같은 원고를 자동으로 다시 보내지 않아요(v220 중복 방지). 휴대폰 수신 확인(rx·표시)은 내 비서 표시 확인 기록에 남아요.']);
   else if (!e.okN) bOps('owner-cf-fail-' + e.mid, ymd(new Date()), '대표 비서톡 08:00 발송 실패', ['원고 ' + e.mid + ' 를 대표 기기 ' + e.n + '대에 보냈지만 한 대도 받지 못했어요.', '집예보에 로그인한 휴대폰에서 내 비서 → ⚙ → 알림 설정 → 휴대폰 알림 켜기를 눌러 주세요.']);
   return { ok: true, status: e.status };
@@ -15185,7 +15185,7 @@ function pushDailyLedger(b) {
     status = p.entry.status;
     gone = (Array.isArray(b.gone) ? b.gone : []).map(String).filter(x => /^[a-f0-9]{32}$/.test(x)).slice(0, 200);
   }
-  if (gone.length) { try { const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : []; for (let i = rows.length - 1; i >= 0; i--) if (Number(rows[i][8]) !== 1 && gone.indexOf(String(rows[i][0]).slice(1)) >= 0) sh.deleteRow(i + 2); } catch (e) {} }   // 대표 줄은 여기서 지우지 않음
+  if (gone.length) { try { const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : []; for (let i = rows.length - 1; i >= 0; i--) if (Number(rows[i][8]) !== 1 && gone.indexOf(String(rows[i][0]).slice(1)) >= 0 && pushTraceDrop(String(rows[i][0]).slice(1))) sh.deleteRow(i + 2); } catch (e) {} }   // 대표 줄은 여기서 지우지 않음
   const r = { ok: true, status: status };
   if (b.proto === 2 && b.next) r.next = pushDailyTargets({ proto: 2, mid: b.mid, msha: b.msha, day: b.day, request: b.next.request, limit: b.next.limit });
   return r;
@@ -15396,12 +15396,13 @@ function pushUnsub(b) {
   if (!id) return { ok: true, n: 0 };
   const sh = pushSheet(), rows = pushRows(sh), k = uKey(id), mine = rows.filter(r => String(r[0]) === k);
   if (byId && mine.length && !mine.some(r => pushProofOk(r, 'off|' + id, b.pd))) return { ok: false, code: 'unproven', err: '같은 기기인지 확인하지 못했어요.' };
-  if (byId && !mine.length) return { ok: true, n: 0 };   // 이미 없음(다른 번호의 기록은 건드리지 않음)
+  if (byId && !mine.length) return pushTraceHas(id) ? { ok: true, n: 0, left: 1 } : { ok: true, n: 0 };   // 줄이 이미 없음 — 증명할 수 없으니 기록은 건드리지 않고, 남아 있으면 남았다고 답함
   if (!pushTraceDrop(id)) return { ok: false, code: 'trace', err: '기록을 다 지우지 못했어요. 잠시 뒤 다시 해 주세요.' };   // 기록 먼저 — 못 지우면 줄이 남아 다시 할 수 있음
   for (let i = rows.length - 1; i >= 0; i--) if (String(rows[i][0]) === k) { ownerGoneAlert(k, '화면에서 [휴대폰 알림 끄기]·[전부 지우기]·동의 철회'); sh.deleteRow(i + 2); }
   return { ok: true };
 }
-/** 12/29 알림을 끄면 그 기기의 진단·도착·지연 기록도 함께 지움 */
+function pushTraceHas(id) { const P = PropertiesService.getScriptProperties(), k = String(id).slice(0, 6); return ['PUSH_DG', 'PUSH_RX', 'PUSH_LAT'].some(n => { let m = null; try { m = parseJ(P.getProperty(n), null); } catch (x) { return true; } return !!(m && typeof m === 'object' && m[k]); }); }
+/** 줄을 지우는 모든 길(끄기·만료 410·180일 정리·주소 이동)은 이 기록을 먼저 지움 — 못 지우면 줄을 남겨 다음에 다시. 12/29 알림을 끄면 그 기기의 진단·도착·지연 기록도 함께 지움 */
 function pushTraceDrop(id) {
   const P = PropertiesService.getScriptProperties(), k = String(id).slice(0, 6); let ok = true;
   ['PUSH_DG', 'PUSH_RX', 'PUSH_LAT'].forEach(n => { try { const m = parseJ(P.getProperty(n), null); if (m && typeof m === 'object' && !Array.isArray(m) && m[k]) { delete m[k]; P.setProperty(n, JSON.stringify(m)); } } catch (x) { ok = false; } });
@@ -16016,6 +16017,7 @@ function pushDone(b) {
   let del = 0;
   for (let i = rows.length - 1; i >= 0; i--) {
     const k = String(rows[i][0]);
+    if (gone[k] && !pushTraceDrop(k.slice(1))) continue;   // 기록을 못 지우면 줄을 남겨 다음에 다시
     if (gone[k]) { ownerGoneAlert(k, '푸시 중계가 만료(404·410)라고 알려 와 자동 삭제'); sh.deleteRow(i + 2); del++; }
     else if (ok[k]) sh.getRange(i + 2, 6).setValue(today);
   }
@@ -16036,7 +16038,7 @@ function pushPrune(now) {
   const rows = pushRows(sh), cut = ymd(new Date(now.getTime() - PUSH_KEEP_DAYS * 864e5));
   const last = r => [r[4], r[5], r[6]].map(v => v instanceof Date ? ymd(v) : String(v || '')).filter(v => /^\d{4}-\d{2}-\d{2}$/.test(v)).sort().pop() || '';
   let del = 0;
-  for (let i = rows.length - 1; i >= 0; i--) if (last(rows[i]) < cut) { ownerGoneAlert(String(rows[i][0]), '180일 정리'); sh.deleteRow(i + 2); del++; }
+  for (let i = rows.length - 1; i >= 0; i--) if (last(rows[i]) < cut && pushTraceDrop(String(rows[i][0]).slice(1))) { ownerGoneAlert(String(rows[i][0]), '180일 정리'); sh.deleteRow(i + 2); del++; }
   return del;
 }
 
