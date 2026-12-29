@@ -1287,8 +1287,9 @@
     /* 위: '40평대'를 물었으면 공급면적이 확인된 다른 평형 거래는 뺌 — 화면에 적는 평형(공급 131㎡ = 40평형, 164㎡ = 50평형)과 같은 반올림 기준 */
     if (rows.length < 2) return null;
     const last = [...(RW.all || rows)].reduce((m, r) => (String(r.date) > m ? String(r.date) : m), ''), fr = (d => { const x = new Date(Date.UTC(+d.slice(0, 4) - 1, +d.slice(4, 6) - 1, +d.slice(6, 8) + 1)); return x.toISOString().slice(0, 10).replace(/-/g, ''); })(last);
-    const M = new Map(); rows.filter(r => r.date >= fr && r.date <= last).forEach(r => { const k = [r.dong, r.jibun || '', r.name].join('|'); if (!M.has(k)) M.set(k, []); M.get(k).push(r); });
-    if (M.size < 2) return null;
+    const M = new Map(); rows.filter(r => r.date >= fr && r.date <= last).forEach(r => { const k = [r.dong, r.jibun || '', r.name, r.sup > 0 ? 1 : 0].join('|');   // 평형이 확인된 거래와 확인 안 된 거래는 따로(섞으면 '42평형' 줄에 다른 면적 값이 들어감 — #976)
+      if (!M.has(k)) M.set(k, []); M.get(k).push(r); });
+    if (new Set([...M.values()].map(v => v[0].name + v[0].dong + (v[0].jibun || ''))).size < 2) return null;
     const won = v => { const m = Math.round(v), e = Math.floor(m / 1e4), q = m % 1e4; return e && q ? `${e}억 ${q.toLocaleString('ko-KR')}만` : e ? `${e}억` : `${q.toLocaleString('ko-KR')}만`; }, dt = d => `${d.slice(0, 4)}.${d.slice(4, 6)}.${d.slice(6, 8)}`;
     const mid = a => { const s = a.slice().sort((x, y) => x - y), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
     const rng = (a, u) => { const lo = Math.min(...a), hi = Math.max(...a); return lo === hi ? `${lo}${u}` : `${lo}~${hi}${u}`; };
@@ -1296,9 +1297,9 @@
       return { name: z.name, dong: z.dong, py: py.length ? rng(py, '평형') : '', ar: rng(s.map(r => Math.round(r.area)), '㎡'), z, n: s.length, med: mid(s.map(r => r.amt)) }; }).sort((x, y) => y.n - x.n || y.z.amt - x.z.amt);
     const top = L.slice(0, 8), per = `${dt(fr)}~${dt(last)}`;
     return { kind: 'apt', cap: `${RW.gu || ''}${one && RW.dong ? ' ' + RW.dong : ''} · 아파트 ${label} 단지별 최근 거래(${per} 계약)`.trim(), head: ['단지', '가장 최근 거래', '1년 거래 · 가운데값'],
-      rows: top.map(x => [`${x.name}\n${one ? '' : x.dong + ' · '}${x.py || '전용 ' + x.ar}`, `${won(x.z.amt)} 원\n${dt(x.z.date)}${x.z.floor ? ` · ${x.z.floor}층` : ''}${x.z.direct === 1 ? ' · 직거래' : ''}`, `${x.n}건\n${won(x.med)} 원`]),
-      note: `${L.length > top.length ? `이 면적대가 거래된 단지 ${L.length}곳 가운데 거래가 많은 ${top.length}곳이에요. ` : `이 면적대가 거래된 단지 ${L.length}곳이에요. `}평형은 건축물대장 공급면적이 확인된 곳만 적고, 아니면 전용면적을 적었어요.`,
-      say: top.map(x => `${x.name}(${x.dong}, ${x.py || '전용 ' + x.ar}): 가장 최근 ${won(x.z.amt)} 원(${dt(x.z.date)}${x.z.direct === 1 ? ', 직거래' : ''}) · ${per} ${x.n}건 가운데값 ${won(x.med)} 원`) };
+      rows: top.map(x => [`${x.name}\n${one ? '' : x.dong + ' · '}${x.py || '전용 ' + x.ar + ' · 평형 확인 중'}`, `${won(x.z.amt)} 원\n${dt(x.z.date)}${x.z.floor ? ` · ${x.z.floor}층` : ''}${x.z.direct === 1 ? ' · 직거래' : ''}`, `${x.n}건\n${won(x.med)} 원`]),
+      note: `${L.length > top.length ? `이 면적대가 거래된 단지·평형 ${L.length}줄 가운데 거래가 많은 ${top.length}줄이에요. ` : `이 면적대가 거래된 단지·평형 ${L.length}줄이에요. `}평형은 건축물대장 공급면적이 확인된 거래만 적었어요. '평형 확인 중'은 ${py10 ? `전용면적으로 어림해 넣은 거래라 ${py10}평대가 아닐 수도 있어요` : '전용면적만 적은 거래예요'}.`,
+      say: top.map(x => `${x.name}(${x.dong}, ${x.py || '전용 ' + x.ar + ' — 평형 확인 안 됨'}): 가장 최근 ${won(x.z.amt)} 원(${dt(x.z.date)}${x.z.direct === 1 ? ', 직거래' : ''}) · ${per} ${x.n}건 가운데값 ${won(x.med)} 원`) };
   }
   TOOLS.area_trades = { t: '지역·동 최근 실거래(기간별 거래 수·중간값 + 최근 계약)', d: '"○○동·○○구 아파트 등 최근 실거래·거래 내역·요즘 얼마에 팔렸나·전월세 계약" 질문에. kind apt·offi·villa·house·shop·building·presale·land(jimok)·factory("공장 일반건물"도 factory · 창고 빼면 use 공장), deal sale(매매·기본)·rent(전월세 — 상가·건물·분양권 제외), region 시·군·구(세종은 세종), dong 동·읍·면(선택), months 고객이 말한 기간(개월 — 3년 36, 말하지 않았으면 비움). "○○구 아파트 최근 3년 거래"처럼 기간을 말한 실거래·건수·중간값 질문도 이 도구(months) — 거래량이 늘었나·줄었나 흐름만 물으면 trade_volume. 국토교통부 실거래(직거래 포함). 결과 표를 화면이 그대로 보여 주니 숫자는 head·rows 그대로 쓰세요. 1년 전 비교는 value.yoy. 단지 하나면 danji_find → recent_trades.',
     args: { kind: { type: 'enum', opts: Object.keys(AREA_K), req: 1 }, deal: { type: 'enum', opts: ['sale', 'rent'] }, region: { type: 'str', req: 1, max: 40 }, dong: { type: 'str', max: 12 }, months: { type: 'int', min: 1, max: 120, clamp: 1 }, jimok: { type: 'enum', opts: ['대', '전', '답', '임야', '잡종지', '공장용지', '창고용지', '과수원'] }, use: { type: 'enum', opts: ['공장', '창고'] },
