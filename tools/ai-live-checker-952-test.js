@@ -27,6 +27,7 @@ for (const t of ['월급은 2,860,000원이며 상환 부담을 따져야 해요
 /* run.js: 확정 실패 행은 비교가 없어도 실패 그대로 · 정규식 통과 + base 사례 + 비교 없음 = 판정 보류 · 의심 + 비교 없음 = 판정 보류 */
 { const RUN = require('fs').readFileSync(require('path').join(__dirname, 'ai-live/run.js'), 'utf8');
   check('run.js: 비교 없음 판정 보류는 r.ok 인 행만', /\} else if \(c\.base && r\.ok\) \{ r\.fails\.push\(o\.base \?/.test(RUN));
+  check('run.js: 비교가 누락·오류(win:null)여도 확정 실패 행은 실패 유지', /else if \(!vb\.win\) \{ if \(r\.ok\) \{ r\.fails\.push\('채점: 일반 비교 누락\(판정 보류\)'\); r\.ok = false; r\.inconclusive = true; \} else r\.baseNote/.test(RUN));
   check('run.js: 의심 + 비교 없음 = 판정 보류', /if \(r\.ok && \(r\.suspect \|\| \[\]\)\.length && !\(c\.base && o\.base && KEY\.length >= 20\)\)/.test(RUN));
   const rows = [{ id: 'A', status: 'fixed', ok: false, fails: ['x'] }, { id: 'B', status: 'open', ok: false, inconclusive: true, fails: ['y'] }], sm = RG.summarize(rows);
   check('요약: 확정 실패(fixed)는 다시 깨짐으로 셈', sm.fail === 1 && sm.inconclusive === 1 && sm.regressed.join() === 'A', sm); }
