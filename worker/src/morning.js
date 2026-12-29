@@ -269,8 +269,9 @@ export async function dailyMorning(env, now, deps) {
   let moved = 0;
   await ask();
   /* 기억해 둔 번호(한 대도 시작하지 않은 것이 확실)를 원고가 새 판으로 바뀌어 더 쓸 수 없으면(request_done): 그 번호와 거기서 갈라진 번호가 잡아 둔 기기를 같은 잠금 안에서 놓아주고 새 원고로 다시 잡음(free — #978).
-     새 번호 = 기억한 번호 + v + 원고 지문 앞 8자 → 같은 원고면 늘 같은 번호라, 이 답까지 유실되거나 원고가 몇 번을 바뀌어도(되돌아가도) 다음 알람이 그대로 이어 감 */
-  if (root && tg && tg.err === 'request_done') { request = root + 'v' + String(dy.sha256).slice(0, 8); await ask(); }
+     새 번호 = 기억한 번호 + v + (원고 번호:본문 지문)의 지문 16자(서버가 원고를 구분하는 기준과 같음 — 본문이 같은 새 판도 다른 번호) → 같은 원고면 늘 같은 번호라, 이 답까지 유실되거나 원고가 몇 번을 바뀌어도(되돌아가도) 다음 알람이 그대로 이어 감 */
+  if (root && tg && tg.err === 'request_done') { request = root + 'v' + (await sha256hexBytes(dy.id + ':' + dy.sha256)).slice(0, 16); await ask();
+    if (tg && tg.err === 'request_done') { request = run + '-' + dailyRid(); await ask(); } }   // 그래도 쓸 수 없는 번호면 완전히 새 번호로(앞 번호가 잡아 둔 기기는 free 로 놓아줌) — '보낼 곳 없음'으로 끝내지 않음
   if (tg) root = '';   // 답을 받았으면 앞 번호는 정리됨 — 이 뒤로 답을 못 받으면 그때의 번호를 기억
   for (;;) {
     /* 명단 답을 끝내 못 받음(연결 문제): 서버는 이 번호로 기기를 잡아 뒀을 수 있지만 여기서는 한 대도 시작하지 않았으니, 번호를 기억했다가 다음 알람이 '같은 번호'로 물음
