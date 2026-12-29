@@ -1,0 +1,32 @@
+/* '여기 근처' 되묻기 + 'N평대 시세' 단지별 표 — node tools/asst-here-1229-test.js
+   대표 12/29 21:56: 청담동에서 '여기 근처에 아파트 40평대 시세 알려 줘' → 예전 대화의 노원구로, 지역 중간값 한 줄만 답함.
+   집예보는 휴대폰 위치를 받지 않으므로 짐작하지 않고 되묻고(AI 호출 0), 면적대 시세는 단지별 최근 거래를 함께 줌. */
+'use strict';
+const assert = require('assert'), path = require('path');
+const A = f => require(path.join(__dirname, '..', 'assets', f));
+const V2 = A('assistant-v2.js'), T = A('assistant-tools.js'), G = A('guide-core.js'), TL = A('trade-list.js');
+global.JDJ_BJD = global.JDJ_BJD || A('bjd.json');
+const S = [['11680', '강남구', '서울특별시'], ['11350', '노원구', '서울특별시'], ['26350', '해운대구', '부산광역시']].map(x => ({ code: x[0], name: x[1], sido: x[2] }));
+const SD = [{ name: '서울특별시', short: '서울' }, { name: '부산광역시', short: '부산' }];
+const U = t => ({ r: 'u', t }), B = (t, k) => ({ r: 'b', t, k });
+let ok = 0, calls = 0; const T1 = async (n, f) => { try { await f(); ok++; } catch (e) { console.log('실패', n, e.message); process.exitCode = 1; } };
+const gw = new Proxy({ state: { srvLive: true }, cfg: {} }, { get: (o, k) => (k in o ? o[k] : async () => { calls++; return { ok: false, why: 'budget' }; }) });
+const h = V2.create({ gw, E: { G, sggList: S, sidoList: SD, today: '2026-12-29' }, TL: T });
+const ask = async (t, turns, areas) => { calls = 0; const r = await h.handle(t, null, { turns: turns || [], users: (turns || []).filter(x => x.r === 'u').map(x => x.t), areas: areas || [] }).catch(() => null); const m = r && r.msgs && r.msgs[0] && r.msgs[0].hy; return { here: !!(m && m.here), m, calls }; };
+(async () => {
+  const Q = '여기 근처에 아파트 40평대 시세 알려 줘', NW = [U('노원구 아파트 시세 어때?'), B('노원구 답')];
+  await T1('예전 대화의 노원구로 짐작하지 않음', async () => { const r = await ask(Q, NW, ['강남구']); assert(r.here && r.calls === 0); assert(/위치를 받지 않아서/.test(r.m.t) && !/노원구/.test(r.m.t)); assert.deepStrictEqual(r.m.quick.map(x => x[1]), ['방금 이야기한 서울 노원구', '관심 지역 강남구']); assert.strictEqual(r.m.quick[1][0], '^ai:강남구 근처에 아파트 40평대 시세 알려 줘'); });
+  for (const q of [Q, '내 주변 빌라 전세 있어?', '지금 있는 곳 근처 오피스텔 월세', '현재 위치에서 가까운 아파트', '이곳 주변 시세 알려줘', '여기서 가까운 재건축 단지']) await T1('되물음: ' + q, async () => assert((await ask(q)).here));
+  for (const q of ['여기 청담동인데 근처 아파트 40평대 시세', '강남구 청담동 근처 아파트 40평대 시세', '강남역 근처 아파트 시세', '은마아파트 주변 시세', '여기 압구정역 근처 아파트 시세', '이 동네 전세는?', '여기 전세는 얼마야?', '노원구 40평대 시세']) await T1('그대로 답: ' + q, async () => assert(!(await ask(q)).here));
+  await T1("'나 지금 청담동에 있어' 뒤에는 묻지 않음", async () => assert(!(await ask('여기 근처 빌라 시세', [U('나 지금 청담동에 있어'), B('네')])).here));
+  await T1('소식 카드를 두고 한 말', async () => assert(!(await ask('여기 근처 다른 단지도 알려줘', [B('은마 소식', 'card')])).here));
+  /* 단지별 표 */
+  const R = (name, dong, area, sup, amt, date, x) => Object.assign({ name, dong, jibun: '1', area, sup, amt, date, floor: 5, direct: 0 }, x || {});
+  const rows = [R('가', '청담동', 114, 138, 300000, '20261029'), R('가', '청담동', 114, 138, 280000, '20260301'), R('나', '청담동', 110, 0, 350000, '20260703', { direct: 1 }), R('다', '청담동', 95, 117, 200000, '20261001'), R('라', '청담동', 114, 138, 1, '20250101')];
+  const b = T.bandDanji({ gu: '강남구', dong: '청담동', rows, all: rows }, '40평대', true, 40);
+  await T1('단지별 최근 거래·건수·가운데값', async () => { assert.deepStrictEqual(b.rows, [['가\n42평형', '30억 원\n2026.10.29 · 5층', '2건\n29억 원'], ['나\n전용 110㎡', '35억 원\n2026.07.03 · 5층 · 직거래', '1건\n35억 원']]); assert(/2025\.10\.30~2026\.10\.29/.test(b.cap), b.cap); });
+  await T1('35평형(다)은 40평대 표에서 빠지고, 1년 지난 거래(라)도 빠짐', async () => assert(!/다\(|라\(/.test(b.say.join())));
+  await T1('평대를 안 말했으면 뺌 없이', async () => assert(T.bandDanji({ gu: '', rows, all: rows }, '', true).rows.length === 3));
+  await T1('한 곳뿐이면 표를 만들지 않음', async () => assert.strictEqual(T.bandDanji({ rows: rows.slice(0, 2), all: rows }, '', true), null));
+  console.log(`여기 근처·평형대 시세: 통과 ${ok}`);
+})();

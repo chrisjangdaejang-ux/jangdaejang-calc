@@ -1280,9 +1280,27 @@
   const HYM = () => root.JDJ_AVIEW || (typeof require === 'function' ? (() => { try { return require('./asst-view.js'); } catch (e) { return null; } })() : null);
   const SALE3_K = /^(villa|house|shop)$/;   // 지도 기간 공통 규칙(최근 3개월, 5건 미만이면 1년)을 따르는 종류
   const AREA_K = { apt: ['apt', 'rent'], offi: ['offi', 'orent'], villa: ['villa', 'vrent'], house: ['house', 'hrent'], shop: ['comm', ''], building: ['bldg', ''], presale: ['presale', ''], land: ['land', ''], factory: ['indu', ''] };   // 토지·공장·창고(3회차 qa0607·qa0208 — kind land·factory 가 목록 밖이라 why:args): 원자료 연도 파일(tx/land·tx/indu)
+  /** 한 지역·면적대 원자료 줄 → 단지별 표(최근 1년, 거래 많은 순 8곳 · 같은 단지 = 동·지번·이름). 값은 신고된 거래 그대로, 평형은 건축물대장 공급면적이 확인된 것만 */
+  function bandDanji(RW, label, one, py10) {
+    const rows = RW && Array.isArray(RW.rows) ? RW.rows.filter(r => r && r.name && r.amt > 0 && /^\d{8}$/.test(String(r.date))
+      && !(py10 && r.sup > 0 && (Math.round(r.sup / 3.305785) < py10 || Math.round(r.sup / 3.305785) >= py10 + 10))) : [];   // '40평대'를 물었으면 공급면적이 확인된 35평형 거래는 뺌 if (rows.length < 2) return null;
+    const last = [...(RW.all || rows)].reduce((m, r) => (String(r.date) > m ? String(r.date) : m), ''), fr = (d => { const x = new Date(Date.UTC(+d.slice(0, 4) - 1, +d.slice(4, 6) - 1, +d.slice(6, 8) + 1)); return x.toISOString().slice(0, 10).replace(/-/g, ''); })(last);
+    const M = new Map(); rows.filter(r => r.date >= fr && r.date <= last).forEach(r => { const k = [r.dong, r.jibun || '', r.name].join('|'); if (!M.has(k)) M.set(k, []); M.get(k).push(r); });
+    if (M.size < 2) return null;
+    const won = v => { const m = Math.round(v), e = Math.floor(m / 1e4), q = m % 1e4; return e && q ? `${e}억 ${q.toLocaleString('ko-KR')}만` : e ? `${e}억` : `${q.toLocaleString('ko-KR')}만`; }, dt = d => `${d.slice(0, 4)}.${d.slice(4, 6)}.${d.slice(6, 8)}`;
+    const mid = a => { const s = a.slice().sort((x, y) => x - y), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+    const rng = (a, u) => { const lo = Math.min(...a), hi = Math.max(...a); return lo === hi ? `${lo}${u}` : `${lo}~${hi}${u}`; };
+    const L = [...M.values()].map(v => { const s = v.slice().sort((x, y) => (y.date > x.date ? 1 : y.date < x.date ? -1 : 0)), z = s[0], py = s.map(r => (r.sup > 0 ? Math.round(r.sup / 3.305785) : 0)).filter(Boolean);
+      return { name: z.name, dong: z.dong, py: py.length ? rng(py, '평형') : '', ar: rng(s.map(r => Math.round(r.area)), '㎡'), z, n: s.length, med: mid(s.map(r => r.amt)) }; }).sort((x, y) => y.n - x.n || y.z.amt - x.z.amt);
+    const top = L.slice(0, 8), per = `${dt(fr)}~${dt(last)}`;
+    return { kind: 'apt', cap: `${RW.gu || ''}${one && RW.dong ? ' ' + RW.dong : ''} · 아파트 ${label} 단지별 최근 거래(${per} 계약)`.trim(), head: ['단지', '가장 최근 거래', '1년 거래 · 가운데값'],
+      rows: top.map(x => [`${x.name}\n${one ? '' : x.dong + ' · '}${x.py || '전용 ' + x.ar}`, `${won(x.z.amt)} 원\n${dt(x.z.date)}${x.z.floor ? ` · ${x.z.floor}층` : ''}${x.z.direct === 1 ? ' · 직거래' : ''}`, `${x.n}건\n${won(x.med)} 원`]),
+      note: `${L.length > top.length ? `이 면적대가 거래된 단지 ${L.length}곳 가운데 거래가 많은 ${top.length}곳이에요. ` : `이 면적대가 거래된 단지 ${L.length}곳이에요. `}평형은 건축물대장 공급면적이 확인된 곳만 적고, 아니면 전용면적을 적었어요.`,
+      say: top.map(x => `${x.name}(${x.dong}, ${x.py || '전용 ' + x.ar}): 가장 최근 ${won(x.z.amt)} 원(${dt(x.z.date)}${x.z.direct === 1 ? ', 직거래' : ''}) · ${per} ${x.n}건 가운데값 ${won(x.med)} 원`) };
+  }
   TOOLS.area_trades = { t: '지역·동 최근 실거래(기간별 거래 수·중간값 + 최근 계약)', d: '"○○동·○○구 아파트 등 최근 실거래·거래 내역·요즘 얼마에 팔렸나·전월세 계약" 질문에. kind apt·offi·villa·house·shop·building·presale·land(jimok)·factory("공장 일반건물"도 factory · 창고 빼면 use 공장), deal sale(매매·기본)·rent(전월세 — 상가·건물·분양권 제외), region 시·군·구(세종은 세종), dong 동·읍·면(선택), months 고객이 말한 기간(개월 — 3년 36, 말하지 않았으면 비움). "○○구 아파트 최근 3년 거래"처럼 기간을 말한 실거래·건수·중간값 질문도 이 도구(months) — 거래량이 늘었나·줄었나 흐름만 물으면 trade_volume. 국토교통부 실거래(직거래 포함). 결과 표를 화면이 그대로 보여 주니 숫자는 head·rows 그대로 쓰세요. 1년 전 비교는 value.yoy. 단지 하나면 danji_find → recent_trades.',
     args: { kind: { type: 'enum', opts: Object.keys(AREA_K), req: 1 }, deal: { type: 'enum', opts: ['sale', 'rent'] }, region: { type: 'str', req: 1, max: 40 }, dong: { type: 'str', max: 12 }, months: { type: 'int', min: 1, max: 120, clamp: 1 }, jimok: { type: 'enum', opts: ['대', '전', '답', '임야', '잡종지', '공장용지', '창고용지', '과수원'] }, use: { type: 'enum', opts: ['공장', '창고'] },
-      area: { type: 'int', min: 5, max: 100000, dec: 2, desc: '전용 ㎡ — 말한 면적대(59㎡대는 59). 두 면적을 견주면 면적마다 따로 부르기' }, area_min: { type: 'int', min: 1, max: 100000, dec: 2, desc: '전용 ㎡ N 이상(N 포함). 59~84㎡는 area_min 59 · area_max 84' }, area_over: { type: 'int', min: 1, max: 100000, dec: 2, desc: '전용 ㎡ N 초과(N 빼기)' }, area_max: { type: 'int', min: 1, max: 100000, dec: 2, desc: '전용 ㎡ N 이하(N 포함)' }, area_under: { type: 'int', min: 1, max: 100000, dec: 2, desc: '전용 ㎡ N 미만(N 빼기)' }, area_free: { type: 'enum', opts: ['y'], desc: '사용자가 말한 면적과 일부러 다르게(전체 면적·다른 면적) 찾을 때만 y' } },
+      area: { type: 'int', min: 5, max: 100000, dec: 2, desc: '전용 ㎡ — 말한 면적대(59㎡대는 59). 두 면적을 견주면 면적마다 따로 부르기' }, area_min: { type: 'int', min: 1, max: 100000, dec: 2, desc: '전용 ㎡ N 이상(N 포함). 59~84㎡는 area_min 59 · area_max 84' }, area_over: { type: 'int', min: 1, max: 100000, dec: 2, desc: '전용 ㎡ N 초과(N 빼기)' }, area_max: { type: 'int', min: 1, max: 100000, dec: 2, desc: '전용 ㎡ N 이하(N 포함)' }, area_under: { type: 'int', min: 1, max: 100000, dec: 2, desc: '전용 ㎡ N 미만(N 빼기)' }, area_free: { type: 'enum', opts: ['y'], desc: '사용자가 말한 면적과 일부러 다르게(전체 면적·다른 면적) 찾을 때만 y' }, pyeong: { type: 'enum', opts: [10, 20, 30, 40, 50], desc: "아파트 'N평대'(공급 평형)를 말했을 때 그 N — 단지별 표에서 다른 평형 빼기(면적 칸도 함께)" } },
     async run(a, E) {
       const H0 = HYM(), m = AREA_K[a.kind]; if (!H0 || !H0.tradesFor || !m) return { ok: false, why: 'nodata' };
       /* 면적 조건: area(전용 ㎡ — 그 면적대 55 이상 65 미만 등) 또는 area_min 이상 · area_over 초과 · area_max 이하 · area_under 미만(asst-req rangeOf 한 곳).
@@ -1312,13 +1330,16 @@
       if (a.dong && !note) { const s1 = G0.find(g => g && Array.isArray(g.months)), n1 = s1 && s1.rows && s1.rows[0] ? +String(s1.rows[0][1] || '').replace(/,/g, '').replace(/건[\s\S]*$/, '') : NaN;
         if (n1 === 0) { const Gw = await H.tradesFor(k, { region: a.region, months: a.months || undefined, sub }, E).catch(() => null), sw = Gw && Gw.find(g => g && Array.isArray(g.months)), nw = sw && sw.rows && sw.rows[0] ? +String(sw.rows[0][1] || '').replace(/,/g, '').replace(/건[\s\S]*$/, '') : NaN;
           if (nw > 0) { const c0 = String(s1.rows[0][0] || '').replace(/\n/g, ' '); G0 = Gw; note = `${a.dong}에는 ${c0} 신고된 거래가 0건이라 같은 기간 ${a.region} 전체로 보여 드려요(동 0건을 먼저 밝히고, 아래 값은 ${a.region} 전체 값이라고 쓰세요). `; } } }
+      /* 'N평대·면적대 아파트 시세'(대표 12/29 21:56 '여기 근처에 아파트 40평대 시세' — 지역 중간값 한 줄뿐이라 성의 없던 답): 그 면적대로 최근 1년 거래된 단지마다 가장 최근 거래·건수·가운데값 표 */
+      let djT = null;
+      if (a.kind === 'apt' && a.deal !== 'rent' && AR0) { const RW = await H.tradesFor(k, { region: a.region, dong: note ? undefined : a.dong, months: 12, raw: 1 }, E).catch(() => null); djT = bandDanji(RW, a.pyeong ? `${a.pyeong}평대(${alabel} 가운데)` : alabel, !!(a.dong && !note), a.pyeong); if (djT) G0 = [G0[0], djT].concat(G0.slice(1)); }
       if (a.kind === 'factory' && sub) note += `건물 용도 '${sub}'만 센 값이에요(${sub === '공장' ? '창고' : '공장'} 뺌 — 표 이름의 '공장·창고'는 자료 묶음 이름). 일반 건물과 구분(집합 한 칸) 공장은 자료에 따로 표시가 없어 나누지 못했어요 — 구분을 빼 달라고 했으면 빼지 못했다고 밝히세요. `;
       const txt = g => [g.cap || g.label || ''].concat((g.rows || []).slice(0, 6).map(r => (Array.isArray(r) ? r : [r]).map(x => String(x).replace(/\n/g, ' ')).join(' · ')), g.note ? [g.note] : []).filter(Boolean).join('\n');
       const st0 = G0.find(g => g && g.fold != null && Array.isArray(g.months)), per = st0 && st0.months.length ? st0.months.map(x => x % 12 ? x + '개월' : x / 12 + '년').join('·') : '';
       const yy = st0 && st0.yoy && st0.yoy.say ? st0.yoy.say : '';   // '1년 전과 비교' 질문에 쓸 값(표에는 없음)
       /* 기준 줄 = 맨 위 기간 줄과 같은 이름·날짜(공통 규칙 14-1-2 · P0 s041 12/27 — 표는 '최근 3개월 2026.08.24~11.23'인데 기준 줄은 다른 도구의 '최근 1년 2025.12.01~'로 한 답에 기간이 둘): '최근 3개월 2026.08.24~2026.11.23 계약' */
       const asOf1 = (() => { const c = st0 && st0.rows && st0.rows[0] ? String(st0.rows[0][0] || '') : '', m = /^(.+?)\n(\d{4}\.\d{2}\.\d{2})~((?:\d{4}\.)?\d{2}\.\d{2})/.exec(c); return m ? `${m[1].trim()} ${m[2]}~${m[3].length === 5 ? m[2].slice(0, 5) + m[3] : m[3]} 계약` : ''; })();
-      return { ok: true, value: Object.assign({ head: note + (G0[0].cap || '최근 실거래'), rows: G0.map(txt) }, a.deal === 'rent' ? { rent_note: '전세·월세 대표값은 신규 계약 기준이에요 — 답에 "신규 계약 기준"을 밝히고, 갱신 포함 값(표의 참고 칸)은 "갱신 포함 ○○(참고)"로 따로 말하세요(두 값을 한 값처럼 잇지 않기)' } : {}, rule3 ? { period_rule: rule3 } : {}, yy ? { yoy: yy } : {}, per ? { periodOrder: `기간 표는 ${per} 순(화면은 첫 기간만 펼치고 나머지는 [다른 기간 보기]에 접어 둠, 아래에 기간 고르기 단추). 답 글에서도 이 순서로, 첫 기간 숫자를 먼저 말하고 다른 기간을 모두 늘어놓지 마세요. 기간을 고르는 질문은 화면 단추가 하니 글로 다시 묻지 마세요.` } : {}), tradeTables: G0, basis: ['국토교통부 실거래 신고(해제 거래 제외) — 집예보 검색 화면(trades/)과 같은 자료'], ...(asOf1 ? { asOf: asOf1 } : {}), src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
+      return { ok: true, value: Object.assign({ head: note + (G0[0].cap || '최근 실거래'), rows: G0.map(txt) }, djT ? { by_danji: djT.say, by_danji_use: '시세 질문이면 첫 문단에 이 지역 대표값(기간·건수), 그다음 단지별로 가장 최근 거래가 높은 곳·낮은 곳·거래가 많은 곳을 이 값 그대로 2~4곳 짚고, 같은 면적대인데 값이 다른 이유로 볼 수 있는 것(평형·3.3㎡당 값 차이)을 이 자료 안에서만 말하세요. 단지 표는 화면이 붙이니 표를 다시 쓰지 마세요. 끝에 관심 단지를 고르면 층별 최근 거래를 볼 수 있다고 제안하세요' } : {}, a.deal === 'rent' ? { rent_note: '전세·월세 대표값은 신규 계약 기준이에요 — 답에 "신규 계약 기준"을 밝히고, 갱신 포함 값(표의 참고 칸)은 "갱신 포함 ○○(참고)"로 따로 말하세요(두 값을 한 값처럼 잇지 않기)' } : {}, rule3 ? { period_rule: rule3 } : {}, yy ? { yoy: yy } : {}, per ? { periodOrder: `기간 표는 ${per} 순(화면은 첫 기간만 펼치고 나머지는 [다른 기간 보기]에 접어 둠, 아래에 기간 고르기 단추). 답 글에서도 이 순서로, 첫 기간 숫자를 먼저 말하고 다른 기간을 모두 늘어놓지 마세요. 기간을 고르는 질문은 화면 단추가 하니 글로 다시 묻지 마세요.` } : {}), tradeTables: G0, basis: ['국토교통부 실거래 신고(해제 거래 제외) — 집예보 검색 화면(trades/)과 같은 자료'], ...(asOf1 ? { asOf: asOf1 } : {}), src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
     } };
   TOOLS.area_trades.args.show = { type: 'enum', opts: ['y', 'n'], desc: '사용자가 원한 자료면 비움. 사용자가 원하지 않은 종류를 확인용으로만 부르면 n(표를 붙이지 않음)' };   // 어느 표를 붙일지 AI 가 고름(asst-tables · 12/28 #919)
   /* 단독·다가구 수익률 어림(대표 12/24 22:05) — assets/house-yield.js(화면과 같은 함수)
@@ -1555,10 +1576,11 @@
       const key = [dn, dn + '동', dn.replace(/동$/, '') + '동'].find(k => Array.isArray(H[k]) && H[k].length);
       if (!key) continue;
       const L = H[key].filter(x => !bj.length || bj.indexOf(x) >= 0).slice(0, 8); if (!L.length) continue;
+      if (L.length === 1 && L[0] === String(a.dong).trim()) return null;   // 행정동·법정동 이름이 같음('청담동'을 '법정동 청담동으로 봤어요'라고 하지 않음)
       const A = Object.assign({}, a);
       if (sp.dongs) { A.dongs = L.join(','); delete A.dong; } else A.dong = L.length === 1 ? L[0] : L.join(',');
       const gname = (sl.find(x => x.code === c) || {}).name || '';
-      return { args: A, note: `'${a.dong}'은 행정동(${key})이라 법정동 ${L.join('·')}${L.length > 1 ? '을 합쳐' : '으로'} 봤어요${HMAP.full === false ? '(행정동 표가 아직 일부라 빠진 동이 있을 수 있어요)' : ''} — 근거: ${HMAP.src || '행정안전부 건물DB 행정동·법정동'}${HMAP.at ? ` ${HMAP.at} 기준` : ''}${gname ? ` · ${gname}` : ''}` };
+      return { args: A, note: `'${a.dong}'은 행정동(${key})이라 법정동 ${L.join('·')}${L.length > 1 ? '을 합쳐' : '으로'} 봤어요${HMAP.full === false ? '(행정동 표가 아직 일부라 빠진 동이 있을 수 있어요)' : ''} — 근거: ${typeof HMAP.src === 'string' && HMAP.src ? HMAP.src : '행정안전부 건물DB 행정동·법정동'}${HMAP.at ? ` ${HMAP.at} 기준` : ''}${gname ? ` · ${gname}` : ''}` };
     }
     return null;
   }
@@ -1657,7 +1679,7 @@
     return { hold: hold > 0 ? hold : null, rs };
   }
 
-  const API = { TOOLS, NAMES, HOLD_RS, RULE_KINDS, placeFix, checkCall, argOk, normArg, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiTry, gongsiLine, ZONE_LIM, zoneLim, buildable };
+  const API = { TOOLS, NAMES, bandDanji, HOLD_RS, RULE_KINDS, placeFix, checkCall, argOk, normArg, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiTry, gongsiLine, ZONE_LIM, zoneLim, buildable };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ATOOLS = API;
 })(typeof window !== 'undefined' ? window : globalThis);
