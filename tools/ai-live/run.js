@@ -349,7 +349,8 @@ async function main() {
             r.won += +vb.won || 0; r.base = vb.win ? { w: vb.win, miss: vb.miss, plus: vb.plus, why: vb.why, text: String(vb.base || '').slice(0, 900) } : { w: null, why: String(vb.why || 'none').slice(0, 40) };
             if (vb.win === 'B') { r.fails.push('채점: 일반 AI보다 못함' + (vb.miss && vb.miss.length ? ' — 빠진 것: ' + vb.miss.join(' / ') : '')); r.ok = false; r.regression = c.status === 'fixed'; }
             else if (!vb.win) { r.fails.push('채점: 일반 비교 누락(판정 보류)'); r.ok = false; r.inconclusive = true; }
-          } else if (c.base) { r.fails.push(o.base ? '채점: 일반 비교 못 함(키·예산·답 없음 — 판정 보류)' : '채점: 일반 비교를 켜지 않음(only 에 base·baseweb 없음 — 판정 보류)'); r.ok = false; r.inconclusive = true; }   // 의미 비교가 필요한 사례(base:true)는 비교 없이 통과로 적지 않음(ChatGPT HOLD #955 8170237359)
+          } else if (c.base && r.ok) { r.fails.push(o.base ? '채점: 일반 비교 못 함(키·예산·답 없음 — 판정 보류)' : '채점: 일반 비교를 켜지 않음(only 에 base·baseweb 없음 — 판정 보류)'); r.ok = false; r.inconclusive = true; }   // 의미 비교가 필요한 사례(base:true)는 비교 없이 통과로 적지 않음 — 이미 정규식·채점으로 확정 실패한 행은 그대로 실패(ChatGPT HOLD #955 8170237359·8170316838)
+          if (r.ok && (r.suspect || []).length && !(c.base && o.base && KEY.length >= 20)) { r.fails.push('의심 신호 있음 — 의미 비교 없이 판정 못 함: ' + r.suspect.join(' / ').slice(0, 160)); r.ok = false; r.inconclusive = true; }   // soft 의심 + 비교 없음 = 미판정(정상으로 치지 않음)
           delete r.histBefore;
           regWon += r.won; localWon += r.won; r.regressId = c.id; regRowsOut.push(r);
           console.log(`회귀 ${r.id}(${r.status}): ${r.inconclusive ? '판정 불가(' + (r.why || r.fails.join(' | ').slice(0, 80)) + ')' : r.ok ? '통과' + (r.base ? ' · 일반 AI 비교 ' + ({ A: '집예보가 나음', tie: '비슷함' }[r.base.w] || r.base.w) : '') : r.regression ? '기존 기능 오류 발생 — ' + r.fails.join(' | ').slice(0, 200) : '실패(아직 못 고친 사례)'}`);

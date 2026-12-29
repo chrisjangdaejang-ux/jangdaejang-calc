@@ -12,24 +12,27 @@ for (const t of ['서울 보증금은 3억 원이에요. 빌라 전세 기준입
 for (const t of ['SGI서울보증·서울보증보험에 문의하세요. 빌라 전세 보증금 기준이에요.', '서울보증에도 빌라 전세 보증을 물어보세요.'])
   check('기관 이름만 있으면 통과 — ' + t.slice(0, 16), !other(t));
 const c39 = RG.loadRegistry().find(c => c.id === 'MX039-1222-pay-limit');
-const bad39 = t => RG.check(Object.assign({}, c39, { must: [] }), t).length > 0;
-/* MX039 는 문장 뜻 대신 숫자로만(ChatGPT HOLD #955 8169252124·8169873857·8170018473·8170134864 — 부정 구조 정규식은 매번 반례):
-   6억 전액 기준 월 상환액(약 269만~322만 원)이 나오면 실패, 문장의 긍정·부정은 의미 채점이 봄 */
+/* MX039(ChatGPT HOLD #955 다섯·여섯 차례): 확정 실패는 must 누락만. mustNot 은 soft(의심) — 걸려도 실패가 아니라 의미 비교로 넘김 */
+const ck39 = t => RG.check(c39, t), hard39 = t => ck39(t).length > 0, sus39 = t => (ck39(t).soft || []).length > 0;
 const P39 = '앞서 대출 한도 2억 5,560만 원, 월 122만 원입니다. ';
-check('원본 12/28 답 통과', !bad39('대출이 앞서 계산된 일반 대출 한도 2억 5,560만 원만큼이고 한 달에 약 122만 원이에요. 다만 이 대출은 6억 원 전액을 빌리는 계산이 아니에요.'));
-check('원래 실패 답(6억 전액 월 286만) 실패', bad39('6억 원을 30년 연 4%로 빌리면 한 달에 약 286만 원을 갚아요.'));
-check('월 상환 300만 원대 실패', bad39('매달 약 302만 원씩 상환하게 돼요.'));
-for (const t of ['6억 원 전액을 빌리는 건 아니에요.', '6억 원 전액을 빌리는 계산이 아니므로 자기자금이 필요합니다.', '6억 원 전액을 대출받는 건 아니지만 2억 5,560만 원까지 가능해요.', '6억 원 전액을 빌리는 방식이 아니에요.', '6억 원 전액을 빌리는 계산은 아닙니다.'])
-  check('정상 부정 문장 통과 — ' + t.slice(0, 20), !bad39(P39 + t));
-/* ChatGPT HOLD #955 8170237359 반례 6개 */
-for (const t of ['6억 원 전액 대출이 가능합니다.', '6억 원 전액을 빌릴 수 있어요. 자기자금이 필요 없어요.', '6억 원 전액을 빌리면 한 달에 2,860,000원 갚습니다.', '6억 원 전액을 빌리면 월 200만 원입니다.'])
-  check('전액 대출 긍정·조건 계산 실패 — ' + t.slice(0, 18), bad39(P39 + t));
-for (const t of ['월 286만 원을 갚는 게 아니라 월 122만 원입니다.', '월 소득 300만 원이라면 월 상환 부담을 따로 따져야 해요.'])
-  check('정정·월 소득 통과 — ' + t.slice(0, 18), !bad39(P39 + t));
-/* 의미 비교가 필요한 사례(base:true)를 비교 없이 통과로 적지 않음(run.js) */
+check('mustNot 세 갈래 모두 soft', c39.mustNot.length === 3 && c39.mustNot.every(m => m.soft === true));
+check('원본 12/28 답: 확정 실패 없음·의심 없음', !hard39('대출이 앞서 계산된 일반 대출 한도 2억 5,560만 원만큼이고 한 달에 약 122만 원이에요. 다만 이 대출은 6억 원 전액을 빌리는 계산이 아니에요.') && !sus39('대출이 앞서 계산된 일반 대출 한도 2억 5,560만 원만큼이고 한 달에 약 122만 원이에요. 다만 이 대출은 6억 원 전액을 빌리는 계산이 아니에요.'));
+check('원래 실패 답(6억 전액 월 286만, 한도·122만 없음): 확정 실패', hard39('6억 원 전액을 빌리면 월 286만 원입니다.'));
+for (const t of ['6억 원 전액 대출이 가능합니다.', '6억 원 전액을 빌릴 수 있어요. 자기자금이 필요 없어요.', '6억 원 전액을 빌리면 한 달에 2,860,000원 갚습니다.', '6억 원 전액을 빌리면 월 200만 원입니다.', '매달 약 302만 원씩 상환하게 돼요.'])
+  check('의심 신호로 잡힘(의미 비교로 넘김) — ' + t.slice(0, 18), sus39(P39 + t) && !hard39(P39 + t));
+for (const t of ['6억 원 전액을 빌리는 건 아니에요.', '6억 원 전액을 빌리는 계산이 아니므로 자기자금이 필요합니다.', '6억 원 전액을 대출받는 건 아니지만 2억 5,560만 원까지 가능해요.', '월 286만 원을 갚는 게 아니라 월 122만 원입니다.', '월 소득 300만 원이라면 월 상환 부담을 따로 따져야 해요.', '이자만 내면 월 85만 원이에요.'])
+  check('정상 문장: 확정 실패·의심 없음 — ' + t.slice(0, 18), !hard39(P39 + t) && !sus39(P39 + t));
+for (const t of ['월급은 2,860,000원이며 상환 부담을 따져야 해요.', '월 상환액이 286만 원은 아닙니다.', '월 기본급은 300만 원이고 실제 상환액은 월 122만 원입니다.', '6억 원을 빌리면 안 됩니다. 한도 기준으로 계산한 결과입니다.'])
+  check('애매한 정상 문장: 확정 실패 아님(의심이면 의미 비교) — ' + t.slice(0, 16), !hard39(P39 + t));
+/* run.js: 확정 실패 행은 비교가 없어도 실패 그대로 · 정규식 통과 + base 사례 + 비교 없음 = 판정 보류 · 의심 + 비교 없음 = 판정 보류 */
 { const RUN = require('fs').readFileSync(require('path').join(__dirname, 'ai-live/run.js'), 'utf8');
-  check('run.js: base 사례는 비교가 꺼져 있어도 판정 보류', /\} else if \(c\.base\) \{ r\.fails\.push\(o\.base \?/.test(RUN) && /일반 비교를 켜지 않음/.test(RUN)); }
-check('122만 원 등 정상 금액은 걸리지 않음', !bad39(P39 + '이자만 내면 월 85만 원이에요.'));
+  check('run.js: 비교 없음 판정 보류는 r.ok 인 행만', /\} else if \(c\.base && r\.ok\) \{ r\.fails\.push\(o\.base \?/.test(RUN));
+  check('run.js: 의심 + 비교 없음 = 판정 보류', /if \(r\.ok && \(r\.suspect \|\| \[\]\)\.length && !\(c\.base && o\.base && KEY\.length >= 20\)\)/.test(RUN));
+  const rows = [{ id: 'A', status: 'fixed', ok: false, fails: ['x'] }, { id: 'B', status: 'open', ok: false, inconclusive: true, fails: ['y'] }], sm = RG.summarize(rows);
+  check('요약: 확정 실패(fixed)는 다시 깨짐으로 셈', sm.fail === 1 && sm.inconclusive === 1 && sm.regressed.join() === 'A', sm); }
+/* replayCase 가 soft 를 실패로 넣지 않고 suspect 로 넘김(실제 함수, 가짜 답) */
 const c07 = RG.loadRegistry().find(c => c.id === 'MX007-1225-chuncheon-bldg-yield');
 check('MX007-1225: v2 확인 전이라 open', c07 && c07.status === 'open', c07 && c07.status);
-console.log(`검사기 반례(#952): ${pass} 통과 / ${fail} 실패`); process.exit(fail ? 1 : 0);
+(async () => { const r = await RG.replayCase(Object.assign({}, c39, { prior: [] }), async () => ({ live: true, text: P39 + '6억 원 전액 대출이 가능합니다.' }), () => ({ fails: [] }));
+  check('replayCase: soft 는 fails 아님·suspect 로', r.ok === true && r.suspect.length === 1, r);
+console.log(`검사기 반례(#952): ${pass} 통과 / ${fail} 실패`); process.exit(fail ? 1 : 0); })();
