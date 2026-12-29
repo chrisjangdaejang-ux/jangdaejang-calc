@@ -964,7 +964,7 @@
       { const LIMW = /다만|단,|주의|한계|확인(이|해|하|할|된|되)|다를\s*수|달라질\s*수|아니에요|아닙니다|과거\s*(거래|신고)|신고(된|가)\s*(과거|늦)|호가|(현장\s*)?실사[^.\n]{0,10}(필요|해|하)|(등기부?\s*(등본)?|건축물대장|토지이용계획)[^.\n]{0,15}(확인|떼|열람|살펴|보세요|봐야|필요)|은행\s*(심사|감정)|단정|어림|참고(용|로|만|해|하)|가정|반영하지\s*않|빠져|포함하지\s*않|정확한\s*[^.\n]{0,10}(은|는)|될\s*수\s*있|추가될|초과하면|경우로\s*(했|계산)|기준이며|(이면|라면)\s*달라|별도(이|로|예)/;
         const tl = (r.results || used).filter(x => x && x.r && (x.r.ok || (x.r.value && Array.isArray(x.r.value.cases) && x.r.value.cases.length))).map(x => x.tool),   // 주택 수별 경우 계산(cases)도(9회차 m03-4 취득세)
         LINE = [[/^(recent_trades|area_trades|region_lease|villa_gap|market_lookup|comm_price|nonres_rank|region_rank|budget_search|price_check)$/, '신고된 실거래 기준이라 지금 나와 있는 매물 호가와는 다를 수 있어요.'],
-          [/^trade_volume$/, '거래량 변화만으로 집값이 오르거나 내린다고 단정하긴 어려워요.'], [/^(acq_tax|transfer_tax|closing_costs|comp_tax|prop_tax)$/, '실제 세액은 취득·양도 시점과 주택 수 판정에 따라 달라질 수 있어 신고 전에 확인이 필요해요.'],
+          [/^trade_volume$/, '거래량 변화만으로 가격이 오르거나 내린다고 단정하긴 어려워요.'], [/^(acq_tax|transfer_tax|closing_costs|comp_tax|prop_tax)$/, '실제 세액은 취득·양도 시점과 주택 수 판정에 따라 달라질 수 있어 신고 전에 확인이 필요해요.'],
           [/^(loan_limit|afford|comm_loan|jeonse_loan)$/, '실제 한도와 금리는 은행 심사로 정해져요.']], hit = LINE.find(([re]) => tl.some(n => re.test(n)));
         /* 도구별 한계 문맥으로 확인(독립 QA #903 8135681434 — '1주택 기준이며'·'보증금은 별도로'·'취득세를 포함하지 않아요'처럼 범위 설명 낱말로 한계를 건너뛰던 것):
            쓴 도구의 종류마다 그 종류의 한계(시세 = 호가·과거 신고 차이, 거래량 = 가격 방향 단정 불가, 세금 = 시점·주택 수·신고 전 확인, 대출 = 은행 심사)가 답에 없으면 그 줄을 붙임(종류가 둘이면 둘 다, 최대 2줄) */
@@ -1179,7 +1179,7 @@
         const nQ = Math.min(qq.length, Math.max(3, MAX - att.length - Lf.length)), q1 = att.concat(qq.slice(0, Math.max(0, Math.min(nQ, MAX - att.length))));
         const l1 = Lf.slice(0, Math.max(0, MAX - q1.length));
         if (Array.isArray(msg.hy.links)) msg.hy.links = l1; if (Array.isArray(msg.hy.quick)) msg.hy.quick = q1; }
-      return { msgs: [msg], hst: hst || null, trace: { v2: 1, chat: 1, live: true, supBad: supBad.length ? supBad.map(b => `${b.said}≠${b.best}(${b.col})`) : undefined, ppSus: ppSus.length ? ppSus.length : undefined, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed, tools: results.map(x => x.tool), res: results.map(x => ({ tool: x.tool, ok: !!(x.r && x.r.ok), why: x.r && x.r.why })), lat: r.lat, v2try: tries.length ? tries : undefined } };
+      return { msgs: [msg], hst: hst || null, trace: { v2: 1, chat: 1, live: true, supBad: supBad.length ? supBad.map(b => `${b.said}≠${b.best}(${b.col})`) : undefined, ppSus: ppSus.length ? ppSus.length : undefined, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed, tools: results.map(x => x.tool), res: results.map(x => ({ tool: x.tool, args: x.args, r: x.r, ok: !!(x.r && x.r.ok), why: x.r && x.r.why })), lat: r.lat, v2try: tries.length ? tries : undefined } };
     }
     return { handle, contract, tidy };
   }

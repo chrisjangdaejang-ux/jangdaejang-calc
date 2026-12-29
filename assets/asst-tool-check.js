@@ -71,7 +71,7 @@
         floor_adj: r && r.ff && r.ff.ok ? r.ff.factor : null, latest: X.latest ? { date: X.latest.d, amt: X.latest.amt, area: X.latest.area, floor: X.latest.floor } : null, direct_n: X.directDeals.length,
         band: X.row ? X.row[3] : b0, band_miss: X.bandMiss || null,
         use: X.bandMiss ? `이 단지에는 말씀하신 ${X.bandMiss.want} 거래가 없어 ${X.bandMiss.got} 거래로 어림한 값이에요 — 답에 그대로 밝히고 '단지·면적을 확인해 주세요'를 붙이세요. ${X.bandMiss.got} 숫자를 ${X.bandMiss.want} 값처럼 말하지 마세요` : undefined },
-      basis: r ? [`${CK.ymLabel(r.from)}~${CK.ymLabel(r.to)} 계약 ${r.n}건 전용 3.3㎡당 중간값 ${won(Math.round(r.ppm * UPY))} × 전용 ${X.area}㎡(${pyOf(X.area)}평) = 비교 기준 ${won(r.base)}${r.ff && r.ff.ok ? `(층 보정 ${r.ff.factor.toFixed(3)}배)` : ''}`, X.scope === 'similar' ? '이 평형 거래가 적어 비슷한 평형(전용 ±15%)까지 합쳤어요' : X.scope === 'near' ? '이 단지 거래가 적어 같은 동 같은 평형대 다른 단지 거래로 비교했어요' : ''].filter(Boolean) : ['최근 12개월 이 평형 매매가 없어요'],
+      basis: r ? [`${CK.ymLabel(r.from)}~${CK.ymLabel(r.to)} 계약 ${r.n}건 전용 3.3㎡당 중간값 ${won(Math.round(r.ppm * UPY))} × 전용 ${X.area}㎡ = 비교 기준 ${won(r.base)}${r.ff && r.ff.ok ? `(층 보정 ${r.ff.factor.toFixed(3)}배)` : ''}`, X.scope === 'similar' ? '이 평형 거래가 적어 비슷한 평형(전용 ±15%)까지 합쳤어요' : X.scope === 'near' ? '이 단지 거래가 적어 같은 동 같은 평형대 다른 단지 거래로 비교했어요' : ''].filter(Boolean) : ['최근 12개월 이 평형 매매가 없어요'],
       asOf: r ? `${CK.ymLabel(r.from)}~${CK.ymLabel(r.to)} 실거래` : '', assume: ['직거래는 비교에서 빼요', '호가가 아닌 실거래와 비교해요'], src: [{ t: '국토교통부 아파트 매매 실거래가', url: 'https://rt.molit.go.kr/' }], screen: 'check/' };
   }
   /* ───────── 빌라·오피스텔·상가·토지(12/26 대표 '화면은 있는데 AI 가 못 부르는 통계' — 매물 가격 확인 화면 evalBld·evalComm·evalLand 와 같은 함수) ───────── */
@@ -142,7 +142,7 @@
     return out(kind, `${R.name || ''} ${u.d} ${u.n} · 전용 ${B.area}㎡${a.floor ? ' · ' + a.floor + '층' : ''}`, a.price, r, { CK,
       v: { bldg: { dong: u.d, name: u.n, jibun: u.j || '' }, area: B.area, area_guess: B.ag ? `전용면적을 말하지 않아 가격이 가장 가까운 전용 ${B.ag.area}㎡로 봤어요(이 건물 면적 ${B.ag.all.join('·')}㎡)` : '', from: r ? r.from : '', to: r ? r.to : '', scope: B.scope === 'dong' ? `이 건물 거래가 적어 ${u.d} 비슷한 면적(±20%) ${KO[kind]} 거래로 견줌` : '',
         jeonse: B.jeon || null, jeonse_ratio_pct: B.jeon && a.price ? Math.round(B.jeon / a.price * 100) : null },
-      basis: r ? [`${ymL(r.from)}~${ymL(r.to)} 계약 ${r.n}건 전용 3.3㎡당 중간값 ${won(Math.round(r.ppm * UPY))} × 전용 ${B.area}㎡(${pyOf(B.area)}평) = 비교 기준 ${won(r.base)}`].concat(r.months > 6 && B.scope !== 'dong' ? [`최근 6개월 거래가 ${CK.MIN_DEALS}건이 안 돼 ${r.months}개월로 넓혔어요`] : []) : [`이 건물·같은 동 비슷한 면적 매매 실거래가 최근 ${isO ? 12 : 36}개월 동안 없어요`],
+      basis: r ? [`${ymL(r.from)}~${ymL(r.to)} 계약 ${r.n}건 전용 3.3㎡당 중간값 ${won(Math.round(r.ppm * UPY))} × 전용 ${B.area}㎡ = 비교 기준 ${won(r.base)}`].concat(r.months > 6 && B.scope !== 'dong' ? [`최근 6개월 거래가 ${CK.MIN_DEALS}건이 안 돼 ${r.months}개월로 넓혔어요`] : []) : [`이 건물·같은 동 비슷한 면적 매매 실거래가 최근 ${isO ? 12 : 36}개월 동안 없어요`],
       asOf: r ? `${ymL(r.from)}~${ymL(r.to)} 실거래` : '', assume: ['직거래는 비교에서 빼요', '호가가 아닌 실거래와 비교해요'], src: `국토교통부 ${isO ? '오피스텔' : '연립·다세대'} 매매 실거래가` });
   }
   const DEFS = { price_check: { t: '매물 가격 확인(최근 실거래 대비 높은지·낮은지 — 매물 가격 확인 화면과 같은 계산)', d: '\'○○ 매물 N억 적당해·싼 거야\'는 종류와 상관없이 이 도구 먼저(화면 매물 가격 확인과 같은 숫자). kind apt(기본)·villa·offi·comm 상가·land 토지. apt: danji(danji_find 결과)·price — 단지 이름이 없으면 region·dong·area(전용㎡)·price 로 같은 동·같은 평형대와 견줘요(후보 단지도 함께). villa·offi: region 시·군·구·dong·name 건물 이름 또는 지번·price. comm: region·dong·name 지번이나 건물 이름(구분상가)·area 전용㎡·price, ctype bldg 면 건물 한 채(대지㎡). land: region·dong 읍·면·동·jimok(대·전·답·임야…)·area ㎡·price — 번지 없어도 돼요. floor 층 선택.',

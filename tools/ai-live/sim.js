@@ -4,6 +4,7 @@
    쓰는 곳: tools/ai-live/run.js --sim=N(대화 수). 사용자 역할·채점 AI 는 OpenAI 직접(GPT-6 Luna — 가장 싼 모델, 키는 환경 변수 OPENAI_API_KEY, 로그·결과에 안 씀)
    — 비서 답은 지금처럼 화면 → 서버(새 AI 상담 서버/구글) 경로. 사용자 역할·채점 비용은 이 파일이 토큰으로 직접 셈(won) → 실행 상한(--budget)에 합산. */
 'use strict';
+const PII = require('./pii-mask.js');
 const path = require('path');
 const T = require(path.join(__dirname, '..', '..', 'tax', 'tax-engine.js')), L = require(path.join(__dirname, '..', '..', 'assets', 'loan-core.js'));
 const GC = require(path.join(__dirname, '..', '..', 'assets', 'guide-core.js'));
@@ -54,6 +55,8 @@ TOPICS.forEach(tp => TYPES.forEach(ty => { if (!(NOPE[ty] || []).includes(tp)) C
 const FOCUS = [{ key: '토지×거래량·거래 동향', until: '2026-12-21', why: '대표 12/14 09:57 실기기 — 세종시 토지 거래를 단독·다가구로 답함' }];
 /** 오늘(KST) 아직 유효한 집중 조합 목록 */
 function focusCombos(now) { const d = new Date((now || Date.now()) + 9 * 3600e3).toISOString().slice(0, 10); return FOCUS.filter(f => d <= f.until).map(f => COMBOS.find(c => c.key === f.key)).filter(Boolean); }
+/** 그날(YYYY-MM-DD) 밤 시험의 자리 at(0부터)·차례 n 의 조합 — run.js 가 처음 계획을 만들 때와 같은 규칙(집중 조합은 그날 유효한 것만 맨 앞 자리에) */
+function comboAt(n, at, day) { const F = FOCUS.filter(f => day <= f.until).map(f => COMBOS.find(c => c.key === f.key)).filter(Boolean); return (F[at] || COMBOS[n % COMBOS.length]).key; }
 /** 페르소나 + 조합 → 이번 대화 페르소나 */
 /* 종류·주제별 말하기 힌트(고정 질문이 아니라 표현 범위만 — 사용자 역할 AI 가 스스로 문장을 만듦) */
 const HINT = { 토지: '토지를 부를 때 토지·땅·임야·농지·논밭·대지·맹지 같은 말을 대화마다 바꿔 쓰고, 지역은 시·도(세종·제주)나 시·군(수원시·양평군)·읍면으로 섞어 말함. 짧은 구어·오타도 씀(예: 요즘 많이 거래되?)',
@@ -101,7 +104,7 @@ function styleStage(st, k, total) {
 }
 /** 다음 사용자 말. hist = [{r:'u'|'b', t}] (style = style.js styleFor 결과, 없으면 예전 방식) */
 async function userTurn(key, P, hist, k, total, fetchF, style) {
-  const tr = hist.slice(-10).map(h => (h.r === 'u' ? '사용자: ' : '비서: ') + clip(h.t, h.r === 'u' ? 200 : 700)).join('\n');
+  const L10 = hist.slice(-10), tr = L10.map((h, i) => (h.r === 'u' ? '사용자: ' : '비서: ') + clip(h.t, h.r === 'u' ? 200 : i === L10.length - 1 ? 3600 : 700)).join('\n');   // 방금 받은 답은 다 보여 줌(잘린 글을 보고 '답이 잘렸어요'라고 묻던 것 — 12/29)
   const stage = k === 1 || k === 2 ? '바로 전 답변의 설명이나 수치에 관해 구체적으로 이어 물어봐. act는 clarify.'
     : k === Math.floor(total / 2) ? '지금까지와 다른 부동산 고민으로 주제를 바꿔 새 질문을 해. act는 switch.'
     : k === Math.floor(total / 2) + 1 ? '새 주제에서 방금 받은 답에 관해 이어 물어봐. act는 clarify.'
@@ -146,9 +149,9 @@ async function judgeTurn(key, P, hist, q, ans, expect, fetchF, extra) {
   const ref = refsOf(hist.filter(h => h.r === 'u').map(h => h.t).join(' ') + ' ' + q);
   /* 도구 결과는 기준일·근거 줄을 앞에(500자 자름 때문에 뒤쪽 asOf 가 잘려 '도구에 없는 기준일'로 감점되던 것 — 12/11 sim 48696173647 사실 틀림 82건 중 23건이 기준일·날짜) */
   const head = r0 => { let o = null; try { o = JSON.parse(r0); } catch (e) { return clip(r0, 600); } if (!o || typeof o !== 'object') return clip(r0, 600);
-    return clip([o.cut ? '(이 결과는 길이 상한으로 일부 생략됨 — 생략된 부분에 없다는 이유로 사실 틀림 감점 금지)' : '', o.asOf ? '기준일: ' + o.asOf : '', Array.isArray(o.basis) && o.basis.length ? '근거: ' + o.basis.join(' / ') : '', Array.isArray(o.assume) && o.assume.length ? '가정: ' + o.assume.join(' / ') : '', JSON.stringify(Object.assign({}, o, { asOf: undefined, basis: undefined, assume: undefined, src: undefined, cut: undefined }))].filter(Boolean).join(' · '), 1100); };   // 12/19 #367: 근거 줄(지목별 연도 건수 등)이 700자에서 잘리던 것 → 1100
-  const facts = (ans.res || []).map(x => `${x.tool}: ${head(x.r)}`).join('\n').slice(0, 4400);
-  const r = await oai(key, JUDGE_SYS, `오늘(한국 시각): ${TODAY()} — 오늘 날짜나 그보다 앞선 날짜(예: 세법 기준일 2026-11-21)를 '기준일'로 쓰는 것은 정상(미래 아님) · 원 단위 금액(예: 300,006,000원 = 3억 6천 원)은 그대로 맞음\n페르소나: ${P.name} — ${P.facts}\n사용자가 이 대화에서 앞서 말한 것(전부):\n${saidAll || '(없음 — 첫 턴)'}\n${ref ? '\n참고(법령 기준):\n' + ref + '\n' : ''}\n최근 대화:\n${tr || '(첫 턴)'}\n${botNums ? '\n앞서 비서가 말한 숫자:\n' + botNums + '\n' : ''}\n이번 사용자 말: ${q}${extra.clean ? '\n(오타·음성 인식 오류를 바로잡은 원래 뜻: ' + extra.clean + ')' : ''}\n사용자가 기대한 것: ${expect || '-'}\n\n도구(집예보 계산기·자료) 결과:\n${facts || '(도구 안 씀)'}\n${(extra.flagged || []).length ? '\n자동 검사가 찾은 근거 없는 숫자(도구·사용자 말에 없음): ' + clip(extra.flagged.join(' ; '), 260) + '\n' : ''}화면 링크 수(상세·그래프 연결): ${+extra.links || 0}\n\n이번 답:\n${clip(ans.text || ans.why || '', 1500)}`, 300, fetchF);
+    return clip([o.cut ? '(이 결과는 길이 상한으로 일부 생략됨 — 생략된 부분에 없다는 이유로 사실 틀림 감점 금지)' : '', o.asOf ? '기준일: ' + o.asOf : '', Array.isArray(o.basis) && o.basis.length ? '근거: ' + o.basis.join(' / ') : '', Array.isArray(o.assume) && o.assume.length ? '가정: ' + o.assume.join(' / ') : '', JSON.stringify(Object.assign({}, o, { asOf: undefined, basis: undefined, assume: undefined, src: undefined, cut: undefined }))].filter(Boolean).join(' · '), 2400); };   // 12/19 #367: 근거 줄(지목별 연도 건수 등)이 700자에서 잘리던 것 → 1100
+  const facts = (ans.res || []).map(x => `${x.tool}: ${head(x.r)}`).join('\n').slice(0, 9000);   // 12/29: 답 1,500자·도구 결과 1,100자에서 잘려 219턴 중 50턴의 답이 '중간에 끊김', 맞는 숫자가 '자료에 없음'으로 감점되던 것
+  const r = await oai(key, JUDGE_SYS, '(지번·호수·연락처는 ○로 가렸음 — ○라는 이유로 감점하지 않음)\n' + PII.use(extra.pii, () => PII.mask(`오늘(한국 시각): ${TODAY()} — 오늘 날짜나 그보다 앞선 날짜(예: 세법 기준일 2026-11-21)를 '기준일'로 쓰는 것은 정상(미래 아님) · 원 단위 금액(예: 300,006,000원 = 3억 6천 원)은 그대로 맞음\n페르소나: ${P.name} — ${P.facts}\n사용자가 이 대화에서 앞서 말한 것(전부):\n${saidAll || '(없음 — 첫 턴)'}\n${ref ? '\n참고(법령 기준):\n' + ref + '\n' : ''}\n최근 대화:\n${tr || '(첫 턴)'}\n${botNums ? '\n앞서 비서가 말한 숫자:\n' + botNums + '\n' : ''}\n이번 사용자 말: ${q}${extra.clean ? '\n(오타·음성 인식 오류를 바로잡은 원래 뜻: ' + extra.clean + ')' : ''}\n사용자가 기대한 것: ${expect || '-'}\n\n도구(집예보 계산기·자료) 결과:\n${facts || '(도구 안 씀)'}\n${(extra.flagged || []).length ? '\n자동 검사가 찾은 근거 없는 숫자(도구·사용자 말에 없음): ' + clip(extra.flagged.join(' ; '), 260) + '\n' : ''}화면 링크 수(상세·그래프 연결): ${+extra.links || 0}\n\n이번 답:\n${clip(ans.text || ans.why || '', 3600)}`)), 300, fetchF);
   const j = jsonOf(r.text);
   if (!j) return { won: r.won, ok: null, why: 'judge:' + (r.why || 'parse') };
   const sc = k => Math.max(0, Math.min(2, Math.round(+j[k] || 0)));
@@ -203,4 +206,4 @@ function oracleChecks(q) {
   }
   return [];
 }
-module.exports = { baseAnswer, vsBase, BASE_SYS, VS_SYS, styleStage, COMBOS, TOPICS, HINT, FOCUS, focusCombos, withCombo, PERSONAS, oai, userTurn, judgeTurn, oracleChecks, manRe, refsOf, MODEL, PRICE, JUDGE_SYS };
+module.exports = { baseAnswer, vsBase, BASE_SYS, VS_SYS, styleStage, COMBOS, TOPICS, HINT, FOCUS, focusCombos, comboAt, withCombo, PERSONAS, oai, userTurn, judgeTurn, oracleChecks, manRe, refsOf, MODEL, PRICE, JUDGE_SYS };

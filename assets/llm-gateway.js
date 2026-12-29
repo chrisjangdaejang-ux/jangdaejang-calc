@@ -950,12 +950,12 @@
   function slimJSON(out, cap) {
     out = out && typeof out === 'object' ? out : { ok: false, why: 'empty' };
     cap = cap || 6000;
-    const head = { qid: out.qid || undefined, last_line: out.last_line || undefined, ref: out.ref || undefined, ok: !!out.ok, why: out.why || undefined, need: out.need || undefined, ask: out.ask || undefined, note: out.note || undefined, facts_use: out.facts_use || undefined, facts: out.facts || undefined };   // 사실표는 잘리지 않게 맨 앞(머리 칸)
+    const head = { qid: out.qid || undefined, last_line: out.last_line || undefined, ref: out.ref || undefined, ok: !!out.ok, why: out.why || undefined, need: out.need || undefined, ask: out.ask || undefined, note: out.note || undefined, rule: out.rule || undefined, facts_use: out.facts_use || undefined, facts: out.facts || undefined };   // 사실표는 잘리지 않게 맨 앞(머리 칸) · rule = 도구가 함께 준 산정 기준표(청약 가점 — need 일 때도 AI 에 전달, ChatGPT HOLD calc #954 8170390654)
     let o = Object.assign({}, head, { value: out.value, basis: out.basis, asOf: out.asOf, assume: out.assume, assumed: out.assumed || undefined, retry: out.retry || undefined });
     let s = JSON.stringify(o);
     if (s.length <= cap) return s;
     o = JSON.parse(s);
-    const HEAD = { qid: 1, last_line: 1, ref: 1, ok: 1, why: 1, need: 1, ask: 1, note: 1, facts_use: 1, facts: 1 }, cut = {};
+    const HEAD = { qid: 1, last_line: 1, ref: 1, ok: 1, why: 1, need: 1, ask: 1, note: 1, rule: 1, facts_use: 1, facts: 1 }, cut = {};
     for (let i = 0; i < 80 && s.length > cap; i++) {
       let best = null, bl = 0;
       const walk = (v, par, key, top) => {

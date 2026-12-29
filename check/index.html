@@ -847,8 +847,7 @@ function headHtml(o, r, who, basis, scopeTag, xBadge) {
     <div class="big">${big}</div><p class="who">${who}</p>${scopeTag ? `<span class="wide">${esc(scopeTag)}</span>` : ''}
     <dl class="kv">${basis}</dl></div>`;
 }
-const ffLine = ff => !ff ? '' : ff.ok ? `${esc(ff.groupKo)} 보정 ${ff.factor.toFixed(3).replace(/0+$/, '').replace(/\.$/, '')}배 — 이 평형 최근 3년 거래 ${ff.nAll}건 중 같은 층대 ${ff.n}건으로 구했어요`
-  : ff.reason === 'thin' ? `층 보정 안 함 — 같은 층대 거래가 적어(${ff.n}건, 전체 ${ff.nAll}건) 차이를 믿기 어려워요` : '층을 넣지 않아 층 보정 없이 계산했어요';
+const ffLine = ff => CK.floorNote(ff);   // 문구는 check-core.js floorNote (12/29 '0건, 전체 0건' 고침)
 
 /* 비교 기준 계산 설명(12/26 값 일치): 같은 전용 거래뿐이면 금액 가운데값 그대로, 면적이 다른 거래가 섞이면 3.3㎡당 가운데값 × 매물 전용 */
 const baseHow = (r, area) => r.same ? `같은 전용 ${UA(area)} 거래 금액 가운데값(3.3㎡당 ${py(r.ppm)})` : `전용 3.3㎡당 중간값 ${py(r.ppm)} × ${UA(area)}`;

@@ -181,14 +181,14 @@ body{background:var(--page)}
 .aicap{font-size:12px;font-weight:700;color:#4E5968;background:#F2F4F6;border-radius:999px;padding:2px 8px;margin-right:auto;white-space:nowrap}
 .soon{text-align:center;padding:60px 10px}.soon p{color:var(--sub2)}
 .lay{display:grid;gap:14px;align-items:start}
-@media(min-width:1000px){.lay{grid-template-columns:minmax(0,1fr) 340px}.side{position:sticky;top:12px}}
+@media(min-width:1000px){.lay{grid-template-columns:minmax(0,1fr) 340px}.side{position:sticky;top:80px;max-height:calc(88vh - 90px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}}   /* 12/29: 머리줄 뒤로 숨던 [맞춤 소식 받기]가 늘 보이게 — 길면 칸 안에서 넘김 */
 /* 휴대폰: 대화가 먼저 — 맞춤 소식·설정은 맨 위 한 줄(누르면 펼침), 입력칸은 아래 고정 */
 .setbar{display:none}
 .memlist:empty,.smsg:empty{display:none}
 @media(max-width:999px){.side{order:-1}.wrap{padding-bottom:96px}
   .setbar{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;font:inherit;font-size:14px;font-weight:800;min-height:46px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:#fff;color:var(--text);cursor:pointer;text-align:left}
   .setbar .dot{width:9px;height:9px;border-radius:50%;background:var(--sub3);flex:none}.setbar .dot.on{background:#14A06B}
-  .setbar span.t{margin-right:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.setbar em{font-style:normal;color:var(--blue);flex:none}
+  .setbar span.t{margin-right:auto;min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:keep-all;line-height:1.35;padding:6px 0}/* 12/29 잘림 검사: 휴대폰 360px·큰 글씨에서 '… 휴대폰 알림 꺼짐'이 … 로 잘려 꼭 봐야 할 상태가 안 보였음 → 두 줄로 */.setbar em{font-style:normal;color:var(--blue);flex:none}
   .side>.sbody{display:none}.side.open>.sbody{display:grid;gap:12px}
   .side .mem{display:flex;flex-direction:column;gap:8px}.side .mem #memTx{order:-1;margin:0;font-size:14px;color:var(--text)}.side .mem .lb{display:none}.side .mem .row,.side .mem .row2{justify-content:flex-start;margin:0}.side .mem .memlist{margin:0}}
 @media(min-width:1000px){.side>.sbody{display:grid;gap:12px}}
@@ -366,7 +366,7 @@ html,body{overflow-x:clip}
 .memlist li{white-space:normal;overflow:visible}
 .side input,.side select,.side textarea{max-width:100%;box-sizing:border-box}
 /* 12/22 대표 '아래가 5겹(의견·맨 아래로·버튼 줄·입력줄·하단 탭)이라 난잡': '맨 아래로'는 작은 둥근 ↓ 아이콘만 — 버튼 줄이 보이면 그 줄 오른쪽 끝(줄이 그만큼 비켜 줌), 없으면 입력줄 바로 위 오른쪽. 말풍선 글을 가리지 않게 */
-#toEnd{position:fixed;right:14px;z-index:60;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;min-height:0;padding:0;border-radius:50%;border:1px solid var(--brand-line);background:rgba(255,255,255,.94);color:var(--brand-strong);font:inherit;font-size:18px;font-weight:800;line-height:1;box-shadow:0 2px 8px rgba(25,45,50,.14);cursor:pointer;touch-action:manipulation}
+#toEnd{position:fixed;right:14px;z-index:60;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;min-height:0;padding:0;border-radius:50%;border:1px solid var(--brand-line);background:#fff;color:var(--brand-strong);font:inherit;font-size:18px;font-weight:800;line-height:1;box-shadow:0 2px 8px rgba(25,45,50,.14);cursor:pointer;touch-action:manipulation}
 #chat .gch-in .tb-qb{box-sizing:border-box}#chat .gch-in.te-on .tb-qb{border-right:42px solid transparent}   /* 줄 폭(100%)은 그대로 두고 오른쪽 42px 만 비움 — 폭을 줄이면 입력줄의 비서 얼굴이 윗줄로 올라감 */
 /* 12/22 대표 09:05 '의견은 답 오류를 받아 자동으로 고치는 통로 — 고객이 놓치면 안 됨': 떠 있는 단추 대신 비서 답 말풍선마다 맨 아래 따로 한 줄(얇은 구분선 아래)
    왼쪽 '틀린 내용이 있나요?' · 오른쪽 작은 테두리 단추 '오류·의견 ›' — 다른 단추와 합치지 않음. 줄 높이 약 40px, 누르는 자리 44px. 강조 테두리는 이 단추에만 */
@@ -379,6 +379,7 @@ html,body{overflow-x:clip}
 /* 버튼 줄이 오른쪽에서 잘려 보일 때 끝을 부드럽게 흐리게(넘겨 보는 줄임을 알게) — 끝까지 넘기면 흐림 없음 */
 #chat .gch-in .tb-qb:not(.qb-end){-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
 #chat .gch-in.te-on .tb-qb:not(.qb-end){-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 78px),transparent calc(100% - 42px));mask-image:linear-gradient(90deg,#000 calc(100% - 78px),transparent calc(100% - 42px))}
+#chat .gch-in.te-top{padding-top:44px!important}
 #toEnd[hidden]{display:none}#toEnd:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 #chat .gchat{background:transparent;border:0;box-shadow:none}
 #chat .gch-log{gap:6px;min-width:0;max-width:100%}
@@ -555,6 +556,7 @@ html body.gchat-on .jtab{display:flex!important}
           <button type="button" class="mbtn p" id="subOn">맞춤 소식 받기</button>
           <button type="button" class="mbtn" id="subOff" hidden>그만 받기</button></div>
         <p id="memTx">내가 찾아본 단지·지역에 새 소식이 생기면 먼저 알려 드려요. 지금 쓰는 기기 안에만 저장돼서 휴대폰과 PC에 따로 남아요 — 카카오 간편 로그인을 한 분은 아래에서 '내 계정에 비서 기록 저장'을 켜면 휴대폰을 바꿔도 이어서 쓸 수 있고, 로그인하지 않은 분은 [다른 기기에서 이어 보기]로 옮길 수 있어요.</p>
+        <p class="hint pcons" id="pcons1">[맞춤 소식 받기]를 누르고 휴대폰 알림을 허용하면, 알림을 보내는 데 필요한 <b>알림 주소·암호 키·브라우저 종류·알림 도착 기록</b>을 서비스 서버가 받아 보관하는 데 동의하는 것으로 처리돼요. 원하지 않으면 켜지 않으셔도 되고, 끄면 지워요. <a href="../privacy/#asstpush">자세히</a></p>
         <ul class="memlist" id="memList"></ul>
         <div id="noteBox" hidden>
           <p class="lb2" id="noteH"><b>비서가 기억하는 것</b> <small>대화에서 직접 말씀하신 상황만 짧게 적어 둬요. 마음대로 고치고 지울 수 있어요.</small></p>
@@ -659,7 +661,17 @@ html body.gchat-on .jtab{display:flex!important}
       <section class="pan" id="push" hidden aria-labelledby="puT">
         <h2 id="puT">알림 설정 <button type="button" class="x" data-close>닫기</button></h2>
         <p class="pushst" id="pushSt">불러오는 중…</p>
-        <p class="warnbox" id="iosTip" hidden>아이폰은 사파리 아래 <b>공유</b> 버튼 → <b>홈 화면에 추가</b>를 누른 뒤, 홈 화면에 생긴 아이콘으로 열어야 알림을 받을 수 있어요(iOS 16.4 이상).</p>
+        <p class="warnbox" id="kakaoTip" hidden>카카오톡 안에서 연 화면은 휴대폰 알림을 받을 수 없어요. 카카오톡 화면의 메뉴에서 <b>다른 브라우저로 열기</b>(아이폰은 <b>Safari로 열기</b>)를 누른 뒤 그 화면에서 알림을 켜 주세요.</p>
+        <p class="warnbox" id="iosTip" hidden>아이폰은 사파리 아래 <b>공유</b> 버튼 → <b>홈 화면에 추가</b>를 누른 뒤, 홈 화면에 생긴 아이콘으로 열고, <b>내 비서 → 설정(⚙) → [맞춤 소식 받기]</b>를 누른 뒤 <b>허용</b>을 눌러 주세요(iOS 16.4 이상).</p>
+        <!-- 12/29 아이폰은 사파리와 홈 화면 앱의 저장 공간이 나뉘어, 사파리에서 연 지인 초대가 홈 화면 앱에서 사라짐(지인 아이폰이 알림을 켤 수 없던 원인) → 초대 번호를 복사해 홈 화면 앱에 붙여 넣기 -->
+        <div class="warnbox" id="invCarry" hidden><b>아이폰에서 알림 받는 순서</b><br>① 아래 [초대 번호 복사]를 눌러요.<br>② 사파리 아래 <b>공유</b> 버튼 → <b>홈 화면에 추가</b>를 눌러요.<br>③ 홈 화면에 생긴 아이콘으로 열고 <b>내 비서 → 설정(⚙) → 알림 설정</b>으로 가요.<br>④ [초대 번호 넣기] 칸에 붙여 넣고 [확인]을 누른 뒤, 안내대로 알림을 켜고 <b>허용</b>을 눌러요.<br><button type="button" class="btn ghost" id="invNo">초대 번호 복사</button></div>
+        <div id="invPaste" hidden>
+          <label class="hint" for="invIn"><b>초대 번호 넣기</b> · 지인 초대를 받으셨다면 초대 번호나 초대 링크를 붙여 넣어 주세요.</label>
+          <input id="invIn" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="width:100%;font:inherit;box-sizing:border-box;padding:10px" placeholder="초대 번호 또는 초대 링크">
+          <button type="button" class="btn primary" id="invOk">확인</button>
+        </div>
+        <p class="smsg" id="invCarryMsg" role="status"></p>
+        <p class="hint pcons" id="pcons2">[휴대폰 알림 켜기]를 누르고 휴대폰 알림을 허용하면, 알림을 보내는 데 필요한 <b>알림 주소·암호 키·브라우저 종류·알림 도착 기록</b>을 서비스 서버가 받아 보관하는 데 동의하는 것으로 처리돼요. 원하지 않으면 켜지 않으셔도 되고, 끄면 지워요. <a href="../privacy/#asstpush">자세히</a></p>
         <div class="pushbtns">
           <label><input type="checkbox" id="pushU"><span>중요한 소식(관심 지역 신고가·청약 공고 등)은 바로 알려 주세요 — 이때만 관심 지역(구 단위)을 알림 서버에 알려 줘요. 단지 이름은 알려 주지 않아요.</span></label>
           <button type="button" class="btn primary" id="pushOn" hidden>휴대폰 알림 켜기</button>
@@ -1040,17 +1052,19 @@ html body.gchat-on .jtab{display:flex!important}
       /* v101 두 AI 실제 AI 시험(GitHub Actions '실제 AI 시험' — tools/ai-live/run.js): 이 기기에 jdj_ai_runner=1 이 있을 때만(시험 브라우저). 사람 화면에는 없음 */
       if (st.get('jdj_ai_runner') === '1' && st.get('jdj_v2_notools') === '1') V2NT = true;   /* v2 비교 시험(도구 없는 같은 모델) — 시험 기기만 */
       if (st.get('jdj_ai_runner') === '1') window.JDJ_ASST_TEST = {
+        eng: function () { return v2On() ? 'v2' : 'v1'; },   // 지금 이 화면의 답 방식(AI 호출 없음) — 시험이 돈을 쓰기 전에 확인
         status: function () { return llmPost({ action: 'llmStatus', code: st.get(LLM_KEY) || '', dev: llmDev }).then(function (r) { HYGW.state.srvLive = !!(r && r.ok && r.live); HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; return r; }); },
         usage: function () { return llmPost({ action: 'aiUsage', code: st.get(LLM_KEY) || '', dev: llmDev }); },
         /* 진단(12/12 실제 AI 전부 chat:fail — 서버가 돌려준 why·OpenAI 응답 코드만, 글 없음): 아주 짧은 질문 한 번(약 1원) */
         probe: function () { return llmPost({ action: 'llm', kind: 'chat', code: st.get(LLM_KEY) || '', dev: llmDev, tier: 'luna', round: 1, tools: [], start: { text: '전세가율이 뭐예요? 한 문장으로', turns: [], today: TODAY } }).then(function (r) { return { ok: !!(r && r.ok), why: r && r.why || '', code: r && r.code || 0, srv: r && r.srv || '', model: r && r.model || '', et: r && r.et || '', ec: r && r.ec || '', em: r && r.em || '', org: r && r.org || '', proj: r && r.proj || '' }; }).catch(function (e) { return { ok: false, why: 'net:' + String(e && e.message || '').slice(0, 40) }; }); },
         wk: function () { return AST ? { ep: AST.wkOn({ action: 'llm' }) ? 'worker' : 'gas', n: AST.state.n, last: AST.state.last, fails: AST.state.fails, until: AST.state.until ? AST.state.until - Date.now() : 0 } : null; },   // 새 AI 상담 서버 전환 상태(시험 기록용 — 몇 번 새 서버·구글·자동 전환, 마지막 실패 이유)
         report: function (rep) { return llmPost({ action: 'llmEval', code: st.get(LLM_KEY) || '', dev: llmDev, rep: rep }); },
-        ask: function (t, turns, users) { var t0 = Date.now(), tf = 0, pc = ''; return Promise.all([hyIx(), futLoad()]).then(function () { return HY.handle(t, null, { first: 1, live: true, turns: turns || [], users: Array.isArray(users) ? users.slice(-40) : null, onPre: function (c) { if (!tf) { tf = Date.now(); pc = String(c && c.head || '').slice(0, 120); } return true; } }); }).then(function (r) {
+        ask: function (t, turns, users) { var t0 = Date.now(), tf = 0, pc = ''; return Promise.all([hyIx(), futLoad()]).then(function () { return answerBy(t, null, { first: 1, live: true, turns: turns || [], users: Array.isArray(users) ? users.slice(-40) : null, onPre: function (c) { if (!tf) { tf = Date.now(); pc = String(c && c.head || '').slice(0, 120); } return true; } }); }).then(function (r) {
           var tr = (r && r.trace) || {}, m = r && r.msgs && r.msgs[0], done = Date.now() - t0;
           return { first: tf ? tf - t0 : done, done: done, preCard: pc,   // v20 첫 내용 표시 시간(먼저 보여 주는 카드 — 없으면 AI 답이 온 때)·완료 시간
-            live: !!(r && r.msgs && tr.live), text: m && m.hy ? String(m.hy.t || '') : '', kind: m ? (m.hy ? 'hy' : m.card ? 'card' : 'text') : '', links: m && m.hy ? (m.hy.links || []).length : 0, asOf: m && m.hy ? m.hy.asOf || '' : '',
-            tools: tr.tools || [], res: tr.res || [], won: tr.won || 0, fixed: tr.fixed || 0, dropped: (tr.dropped || []).length, dropped0: (tr.dropped0 || []).length, model: tr.model || '', rounds: tr.rounds || 0, lat: tr.lat || (r && r.lat) || null, pre: tr.pre || 0, why: (r && r.fallback) || '' }; }); } };
+            eng: tr.v2 ? 'v2' : 'v1',   // 사람 화면(hybrid)과 같은 답 — 12/29 시험이 옛 답(v1)을 재던 것
+            live: !!(r && r.msgs && tr.live), text: m && m.hy && !m.hy.fail ? String(m.hy.t || '') : '', kind: m ? (m.hy ? 'hy' : m.card ? 'card' : 'text') : '', links: m && m.hy ? (m.hy.links || []).length : 0, asOf: m && m.hy ? m.hy.asOf || '' : '',
+            tools: tr.tools || [], res: tr.res || [], won: tr.won || 0, fixed: tr.fixed || 0, dropped: (tr.dropped || []).length, dropped0: (tr.dropped0 || []).length, model: tr.model || '', rounds: tr.rounds || 0, lat: tr.lat || (r && r.lat) || null, pre: tr.pre || 0, why: (r && r.fallback) || (tr.v2fail ? 'chat:' + tr.v2fail : '') }; }); } };
       /* 실제 AI 표본 시험(assets/asst-llm-eval.js — 대표 12/10 10:41 ③·⑤): 이 기기(시험 코드)에서만. 시작 전 예상 비용, 한 번 상한 3,000원, 결과는 숫자만 서버(llmEval)에 */
       var EV = window.JDJ_LLMEVAL, evSet = null;
       if (EV && $('evRow')) {
@@ -1063,7 +1077,7 @@ html body.gchat-on .jtab{display:flex!important}
           if (!window.confirm('실제 AI 로 표본 ' + e.n + '개를 차례로 물어봐요. 예상 비용 약 ' + e.won.toLocaleString('ko-KR') + '원(한 번 상한 3,000원, 서버 시험 예산 안). 시작할까요?')) return;
           $('evGo').disabled = true; $('evMsg').textContent = '시작했어요. 이 화면을 열어 둔 채로 기다려 주세요.';
           EV.run(evSet, { maxWon: 3000,
-            ask: function (t, turns) { return HY.handle(t, null, { first: 1, live: true, turns: turns }).then(function (r) { var tr = (r && r.trace) || {}, m = r && r.msgs && r.msgs[0]; return { live: !!(r && r.msgs && tr.live), text: m && m.hy ? String(m.hy.t || '') : '', tools: tr.tools || [], won: tr.won || 0, fixed: tr.fixed || 0, dropped: (tr.dropped || []).length, dropped0: (tr.dropped0 || []).length, model: tr.model || '', why: (r && r.fallback) || '' }; }); },
+            ask: function (t, turns) { return answerBy(t, null, { first: 1, live: true, turns: turns }).then(function (r) { var tr = (r && r.trace) || {}, m = r && r.msgs && r.msgs[0]; return { live: !!(r && r.msgs && tr.live), text: m && m.hy ? String(m.hy.t || '') : '', tools: tr.tools || [], won: tr.won || 0, fixed: tr.fixed || 0, dropped: (tr.dropped || []).length, dropped0: (tr.dropped0 || []).length, model: tr.model || '', why: (r && r.fallback) || '' }; }); },
             onStep: function (i, n, row) { $('evMsg').textContent = i + '/' + n + ' 진행 중 · 방금 ' + (row.ok ? '통과' : '실패') + ' · ' + (row.ms / 1000).toFixed(1) + '초'; } })
           .then(function (R) {
             var m = R.sum;
@@ -1107,6 +1121,8 @@ html body.gchat-on .jtab{display:flex!important}
   /* v2 켜기(대표 12/28 11:07 '켜 — 수정된 버젼으로 사용할 수 있게'): 기본 v2.
      되돌리기 한 곳: V2_DEFAULT = false(코드) 또는 서버 설정 ASST_V2 === false(배포 없이 즉시). 기기만 끄기: 주소 ?v2=0(이 기기에 기억) · 다시 켜기 ?v2=1 */
   var V2_DEFAULT = true;
+  /* AI 에게 묻는 길은 여기 하나 — 고객 화면·새벽 자동 시험·표본 시험이 모두 이 함수로(대표 12/29 '다시는 나와서는 안 돼': 12/28 새 답을 켤 때 고객 화면만 바뀌고 시험은 옛 답을 재던 것). 다른 곳에서 HY·HYV2 의 handle 을 직접 부르지 않음(시험 tools/ai-live-samepath-test.js 가 막음) */
+  function answerBy(t, hst, info) { return (v2On() ? HYV2 : HY).handle(t, hst, info); }
   function v2On() {
     try { var q = /[?&]v2=([01])/.exec(location.search || ''); if (q) st.set('jdj_v2', q[1]); } catch (e) {}
     if (!HYV2) return false;
@@ -1152,9 +1168,9 @@ html body.gchat-on .jtab{display:flex!important}
   }
   function hybrid(t, info) {
     TYP.live = '';
-    return Promise.all([hyIx(), futLoad()]).then(function (a) { return a[0]; }).then(function (ix) { if (!ix) return null; return (v2On() ? HYV2 : HY).handle(t, TS.meta.hy || null, info); }).then(function (r) {
+    return Promise.all([hyIx(), futLoad()]).then(function (a) { return a[0]; }).then(function (ix) { if (!ix) return null; return answerBy(t, TS.meta.hy || null, info); }).then(function (r) {
       if (r && r.hst) TS.meta.hy = r.hst;
-      if (st.get('jdj_ai_runner') === '1') window.JDJ_LAST_TRACE = r && r.trace ? { tools: r.trace.tools || [], res: r.trace.res || [], live: !!r.trace.live, won: r.trace.won || 0, model: r.trace.model || '' } : { fb: (r && r.fallback) || 'none' };   /* 실제 화면 시험 브라우저만(사람 화면 아님): 채점 AI 에 도구 결과 근거 */
+      if (st.get('jdj_ai_runner') === '1') window.JDJ_LAST_TRACE = r && r.trace ? { eng: r.trace.v2 ? 'v2' : 'v1', lat: r.trace.lat || null, tools: r.trace.tools || [], res: r.trace.res || [], live: !!r.trace.live, why: r.trace.v2fail || '', won: r.trace.won || 0, model: r.trace.model || '' } : { fb: (r && r.fallback) || 'none' };   /* 실제 화면 시험 브라우저만(사람 화면 아님): 채점 AI 에 도구 결과 근거 */
       if (r && r.fallback) T('asst_hy', { v: 'fb', why: String(r.fallback).slice(0, 20) }); else if (r && r.msgs) T('asst_hy', { v: 'ok', live: r.trace && r.trace.live ? 1 : 0 });
       if (r && r.msgs && $('llmSt')) { var lv = !!(r.trace && r.trace.live); $('llmSt').textContent = lv ? '실제 AI 연결됨' + (r.trace.model ? ' · ' + r.trace.model : '') : '시험 응답'; $('llmSt').className = 'llmst' + (lv ? ' on' : ''); aiDot(lv); }
       if (r && r.msgs && HYB && HYB.webWant && HYB.webWant(t)) try { webKick(t, r.msgs); } catch (e) {}   /* v162 매물 질문: 답 아래에 웹 매물 광고 칸(대표 12/17 14:23) */
@@ -1674,18 +1690,33 @@ html body.gchat-on .jtab{display:flex!important}
       T('asst_push', { v: r.ok ? 'on' : r.why }); drawPush(); return r;
     });
   }
+  function offWord(r) { return r && r.srv ? '' : r && r.later ? '휴대폰 알림은 껐어요. 알림 서버의 기록은 아직 지우지 못해서, 다음에 이 화면을 열 때 자동으로 다시 지울게요.' : '휴대폰 알림은 껐어요. 알림 서버의 기록을 지웠는지는 확인하지 못했어요. [의견 보내기]로 알려 주시면 지워 드릴게요.'; }
   function subOff() {
     MEM.off(LSO, TODAY); T('asst_sub', { v: 'off' });
-    return within(PUSH.unsubscribe(), 8000).then(function () { $('memMsg').textContent = '맞춤 소식을 그만 받아요. 챙겨 둔 단지·지역도 지웠어요. 대화·내 일정·관심 단지 목록은 그대로예요.'; drawMem(); drawPush(); bump(); refresh(); });
+    return within(PUSH.unsubscribe(), 8000).then(function (r) { $('memMsg').textContent = '맞춤 소식을 그만 받아요. 챙겨 둔 단지·지역도 지웠어요. 대화·내 일정·관심 단지 목록은 그대로예요.' + (offWord(r) ? ' ' + offWord(r) : ''); drawMem(); drawPush(); bump(); refresh(); });
   }
   $('subOn').addEventListener('click', subOn);
   $('subOff').addEventListener('click', subOff);
   $('memClear').addEventListener('click', function () { MEM.clear(LSO); $('memMsg').textContent = '저장한 단지·지역·질문을 지웠어요. 대화·내 일정·관심 단지 목록은 그대로예요.'; T('asst_sub', { v: 'clear' }); drawMem(); refresh(); });
-  function drawMem() {
-    var c = consent(), on = c === 'on', S = MEM.summary(LSO), lb = on ? '맞춤 소식: 받는 중' : '맞춤 소식: 꺼져 있어요';
-    try { var ps = PUSH.state(); if (on && ps.on && ps.support && ps.perm !== 'granted') lb += ' · 휴대폰 알림 꺼짐'; } catch (e) {}   // 12/18 21:13 허용이 꺼진 걸 맨 위에서 바로 보이게
-    $('memDot').className = 'dot' + (on ? ' on' : ''); $('sbDot').className = 'dot' + (on ? ' on' : '');
+  /* 12/29 휴대폰 알림 상태는 한 곳에서만 정하고(phoneSt) 맨 위 줄·알림 설정이 같이 씀 — 지인 아이폰: 알림이 신청되지 않았는데 '받는 중'만 보여 켜진 줄 알았음.
+     on=켜짐 · off=꺼짐 · deny=허용 꺼짐 · home=아이폰 홈 화면에 추가해야 함 · no=이 브라우저는 못 받음 · soon=일반 공개 전 */
+  function phoneSt() {
+    var s; try { s = PUSH.state(); } catch (e) { return 'no'; }
+    if (!PUSH_OK) return 'soon';
+    if (s.ios && !s.standalone) return 'home';
+    if (!s.support) return 'no';
+    if (s.on && s.perm === 'granted') return s.bad ? 'bad' : s.m ? 'on' : 'noam';
+    return s.on || s.perm === 'denied' ? 'deny' : 'off';
+  }
+  function drawTop() {
+    var on = consent() === 'on', add = { on: '', bad: ' · 휴대폰 알림 다시 연결 필요', noam: ' · 아침 알림 꺼짐', off: ' · 휴대폰 알림 꺼짐', deny: ' · 휴대폰 알림 꺼짐', home: ' · 휴대폰 알림은 홈 화면에 추가 뒤', no: ' · 이 화면은 휴대폰 알림 안 됨', soon: ' · 휴대폰 알림은 준비 중' };
+    var lb = on ? '맞춤 소식: 받는 중' + add[phoneSt()] : '맞춤 소식: 꺼져 있어요';
     $('memLb').textContent = lb; $('sbT').textContent = lb;
+  }
+  function drawMem() {
+    var c = consent(), on = c === 'on', S = MEM.summary(LSO);
+    $('memDot').className = 'dot' + (on ? ' on' : ''); $('sbDot').className = 'dot' + (on ? ' on' : '');
+    drawTop();
     $('subOn').hidden = on; $('subOff').hidden = !on;
     var items = [];
     S.danji.slice(0, 6).forEach(function (d) { items.push(d.apt + (d.band ? ' ' + d.band : '')); });
@@ -1900,15 +1931,18 @@ html body.gchat-on .jtab{display:flex!important}
 
   /* 알림 설정 */
   function drawPush() {
-    var s = PUSH.state(), on = consent() === 'on';
-    $('iosTip').hidden = !(s.ios && !s.standalone);
-    $('pushSt').textContent = !s.support && !s.ios ? WHY.support : s.on ? '휴대폰 알림: 받는 중' + (s.u ? ' · 중요한 소식은 바로 알려 드려요' : '') + '.' : on ? '휴대폰 알림: 꺼져 있어요. 새 소식은 이 대화창에 먼저 쌓아 둬요.' : '맞춤 소식이 꺼져 있어요. 위 [맞춤 소식 받기]를 누르면 휴대폰 알림 허용도 함께 물어봐요.';
-    $('pushOn').hidden = s.on || !on; $('pushOff').hidden = !s.on; $('pushU').checked = s.u;
+    var s = PUSH.state(), on = consent() === 'on', ph = phoneSt(), kk = /KAKAOTALK/i.test(navigator.userAgent || '');
+    $('kakaoTip').hidden = !kk; $('pcons1').hidden = on || !PUSH_OK; 
+    drawTop();   // 켜기·끄기·초대 확인 바로 뒤에도 맨 위 줄이 같은 상태를 보여 주게
+    $('iosTip').hidden = !(s.ios && !s.standalone) || !$('invCarry').hidden;
+    $('pushSt').textContent = ph === 'no' ? (s.ios ? '이 아이폰은 휴대폰 알림을 받을 수 없어요(iOS 16.4 이상 필요). 새 소식은 이 대화창에 먼저 쌓아 둬요.' : WHY.support) : ph === 'home' ? '휴대폰 알림: 아직 켜지 않았어요. 아이폰은 홈 화면에 추가한 아이콘으로 열어야 켤 수 있어요.' : ph === 'deny' && !s.on ? WHY.denied : ph === 'bad' ? '휴대폰 알림 연결을 확인하지 못했어요. 아래 [휴대폰 알림 다시 연결]을 눌러 주세요.' : ph === 'noam' ? '휴대폰 알림: 아침 소식은 꺼져 있어요' + (s.u ? ' · 중요한 소식만 바로 알려 드려요' : '') + '.' : s.on ? '휴대폰 알림: 받는 중' + (s.u ? ' · 중요한 소식은 바로 알려 드려요' : '') + '.' : on ? '휴대폰 알림: 꺼져 있어요. 새 소식은 이 대화창에 먼저 쌓아 둬요.' : '맞춤 소식이 꺼져 있어요. 위 [맞춤 소식 받기]를 누르면 휴대폰 알림 허용도 함께 물어봐요.';
+    $('pushOn').hidden = s.on && ph !== 'bad' && ph !== 'noam' || !on || ph === 'home' || ph === 'no'; $('pushOff').hidden = !s.on; $('pushU').checked = s.u;
+    $('pcons2').hidden = $('pushOn').hidden || !PUSH_OK;
     /* 12/18 21:13 대표 휴대폰: 화면은 '받는 중'인데 크롬 알림 허용이 꺼져 있었음(2주 오류의 원인) → 허용이 꺼졌으면 그대로 알리고 다시 켜기 단추 */
     var permOff = s.on && s.support && s.perm !== 'granted';
     if (permOff) { $('pushSt').textContent = '휴대폰 알림 허용이 꺼져 있어서 알림이 오지 않아요. 아래 [휴대폰 알림 다시 켜기]를 누르고 [허용]을 눌러 주세요.' + (s.perm === 'denied' ? ' 허용 창이 안 뜨면 크롬 주소창 왼쪽 아이콘 → 권한 → 알림을 [허용]으로 바꿔 주세요.' : ''); $('pushOn').hidden = false; $('pushOn').textContent = '휴대폰 알림 다시 켜기'; }
     /* 일반 방문자: 알림 켜기 단추는 '준비 중'(누를 수 없음) · 시험 알림·중요 소식 선택·시험 발송 기기 정보는 없음 */
-    $('pushOn').disabled = !PUSH_OK; $('pushOn').textContent = PUSH_OK ? (permOff ? '휴대폰 알림 다시 켜기' : '휴대폰 알림 켜기') : '휴대폰 알림 켜기 · 준비 중';
+    $('pushOn').disabled = !PUSH_OK; $('pushOn').textContent = PUSH_OK ? (permOff ? '휴대폰 알림 다시 켜기' : ph === 'bad' ? '휴대폰 알림 다시 연결' : ph === 'noam' ? '아침 알림도 켜기' : '휴대폰 알림 켜기') : '휴대폰 알림 켜기 · 준비 중';
     $('pushTest').hidden = !PUSH_OK; $('pushU').closest('label').hidden = !PUSH_OK;
     if (!PUSH_OK) { $('pushOn').hidden = s.on; $('pushSt').textContent = '휴대폰 알림은 준비 중이에요. 새 소식은 이 대화창에 먼저 쌓아 둬요' + (on ? '.' : ' — [맞춤 소식 받기]를 누르면 이 기기 안에 챙겨 둘게요.'); }
     var id = PUSH_OK ? ownerTestSync() : '';
@@ -1926,6 +1960,32 @@ html body.gchat-on .jtab{display:flex!important}
     }
     return preview() ? id : '';
   }
+  /* 12/29 아이폰 지인 초대 이어 주기 — 초대 번호는 이 기기에서 복사·붙여 넣기로만 옮기고, 넣은 번호는 서버(betaJoin)가 맞다고 한 뒤에만 저장 */
+  (function () {
+    var s0 = PUSH.state(), sayI = function (t) { $('invCarryMsg').textContent = t; };
+    $('invCarry').hidden = !(s0.ios && !s0.standalone && betaTok()) || CFG.PUSH_OPEN === true;   // 전체 공개 뒤에는 초대 번호가 필요 없음
+    $('invPaste').hidden = !(!PUSH_OK && s0.ios && s0.standalone);
+    if (!$('invCarry').hidden) $('iosTip').hidden = true;
+    $('invNo').addEventListener('click', function () {
+      var t = betaTok(), man = function () { window.prompt('아래 번호를 길게 눌러 복사해 주세요', t); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { sayI('초대 번호를 복사했어요. 이제 ②번부터 하시면 돼요.'); }, man); else man();
+    });
+    var busy = false;
+    $('invOk').addEventListener('click', function () {
+      if (busy) return;
+      var v = String($('invIn').value || '').trim(), m = /[?&]beta=([a-z0-9]{16,40})(?:[&#]|$)/i.exec(v) || /^([a-z0-9]{16,40})$/i.exec(v);
+      if (!m) return sayI('초대 번호 모양이 맞지 않아요. 복사한 번호나 링크를 그대로 붙여 넣어 주세요.');
+      var tok = m[1].toLowerCase(), dev = String(st.get('jdj_llm_dev') || ''); if (!/^[a-z0-9]{12,40}$/.test(dev)) { dev = (Math.random().toString(36).slice(2) + Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/g, '').slice(0, 32); st.set('jdj_llm_dev', dev); }
+      busy = true; sayI('확인하고 있어요…');
+      fbPost({ action: 'betaJoin', code: tok, dev: dev }).then(function (r) {
+        busy = false;
+        if (!r || !r.ok) return sayI(r && r.why === 'gone' ? '지금은 쓸 수 없는 초대 번호예요. 초대한 분께 새 링크를 받아 주세요.' : r && r.why === 'off' ? '지인 초대가 잠시 닫혀 있어요. 초대한 분께 알려 주세요.' : '지금 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+        st.set('jdj_beta_tok', tok);
+        if (betaTok() !== tok) return sayI('이 휴대폰에 저장하지 못했어요. 개인정보 보호 브라우징을 끄고 다시 해 주세요.');
+        PUSH_OK = true; $('invPaste').hidden = true; $('invIn').value = ''; drawMem(); drawPush(); sayI(consent() === 'on' ? '초대를 확인했어요. 이제 아래 [휴대폰 알림 켜기]를 누르고 [허용]을 눌러 주세요.' : '초대를 확인했어요. 이제 위쪽 [맞춤 소식 받기]를 누르고 [허용]을 눌러 주세요.');
+      }).catch(function () { busy = false; sayI('지금 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.'); });
+    });
+  })();
   $('pushOn').addEventListener('click', function () { if (!PUSH_OK) return; $('pushMsg').textContent = ''; pushSub().then(function (r) { $('pushMsg').textContent = r.ok ? '휴대폰 알림을 켰어요.' : WHY[r.why] || WHY.server; T('asst_push', { v: r.ok ? 'on' : r.why }); drawPush(); }); });
   /* 12/18 지인 초대 링크: 대표 카카오 운영자 계정으로 로그인한 기기만(서버가 세션 + 운영자 확인). 링크를 읽기만 — 지인 베타 켜기/끄기는 하지 않음 */
   (function () {
@@ -1971,7 +2031,7 @@ html body.gchat-on .jtab{display:flex!important}
        기록이 없을 때는 '떴다면 정상(기록은 늦게 올 수 있음) · 안 떴을 때만 설정 확인', 늦게 들어온 기록은 '도착 확인(N분 늦게 기록됨)' */
     var show = function (r, ack, late) {
       if (!r.n) return msg('보낼 대표 기기가 없어요. 위 [휴대폰 알림 켜기]를 대표 계정으로 로그인한 상태에서 다시 눌러 주세요.' + (r.noKey ? ' (알림은 켜져 있지만 열쇠가 없는 기기 ' + r.noKey + '대 — 이 화면을 한 번 열면 자동으로 채워져요)' : ''));
-      msg(r.okN ? (ack ? '도착 확인: 휴대폰이 시험 알림을 받았어요(' + hhmm(ack) + ')' + (late ? ' — 기록은 ' + late + '분 늦게 들어왔어요' : '') + '. 내일 아침 8시 비서톡도 같은 길로 와요.' : '대표 기기 ' + r.n + '대 중 ' + r.okN + '대에 보냈어요. 휴대폰에 알림이 떴다면 정상이에요(받은 기록은 휴대폰이 다시 연결될 때 늦게 들어올 수 있어요). 알림이 뜨지 않았을 때만 휴대폰 설정 → 애플리케이션 → 이 앱(또는 Chrome) → 알림 허용·배터리 \'제한 없음\'을 확인해 주세요.') + (r.gone ? ' 받을 수 없게 된 기기 ' + r.gone + '대가 있어요.' : '') : '대표 기기 ' + r.n + '대에 보냈지만 받지 못했어요. 위 [휴대폰 알림 켜기]를 다시 누른 뒤 한 번 더 시험해 주세요.');
+      msg(r.okN ? (ack ? '도착 확인: 휴대폰이 시험 알림을 받았어요(' + hhmm(ack) + ')' + (late ? ' — 기록은 ' + late + '분 늦게 들어왔어요' : '') + '. 내일 아침 8시 비서톡도 같은 길로 와요.' : '대표 기기 ' + r.n + '대 중 ' + r.okN + '대에 보냈어요. 휴대폰에 알림이 떴다면 정상이에요(받은 기록은 휴대폰이 다시 연결될 때 늦게 들어올 수 있어요). 알림이 뜨지 않았을 때만 휴대폰 설정 → 애플리케이션 → 이 앱(또는 Chrome) → 알림이 허용돼 있는지만 봐 주세요.') + (r.gone ? ' 받을 수 없게 된 기기 ' + r.gone + '대가 있어요.' : '') : '대표 기기 ' + r.n + '대에 보냈지만 받지 못했어요. 위 [휴대폰 알림 켜기]를 다시 누른 뒤 한 번 더 시험해 주세요.');
     };
     var watch = function () {
       clearTimeout(poll);
@@ -2006,7 +2066,7 @@ html body.gchat-on .jtab{display:flex!important}
       }).catch(function () { msg('요청하지 못했어요. 잠시 뒤 다시 눌러 주세요.'); });
     });
   })();
-  $('pushOff').addEventListener('click', function () { within(PUSH.unsubscribe(), 8000).then(function () { $('pushMsg').textContent = '휴대폰 알림을 껐어요. 알림 서버에 남은 이 휴대폰 알림 주소도 지웠어요.'; T('asst_push', { v: 'off' }); drawPush(); }); });
+  $('pushOff').addEventListener('click', function () { within(PUSH.unsubscribe(), 8000).then(function (r) { $('pushMsg').textContent = r && r.srv ? '휴대폰 알림을 껐어요. 알림 서버에 남은 이 휴대폰 알림 주소도 지웠어요.' : offWord(r); T('asst_push', { v: 'off' }); drawPush(); }); });
   $('ownerTestCopy').addEventListener('click',function(){var x=$('ownerTestId');if(!x.value)return;x.select();if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(x.value).then(function(){$('ownerTestCopyMsg').textContent='복사했어요.';},function(){$('ownerTestCopyMsg').textContent='선택된 번호를 복사해 주세요.';});else $('ownerTestCopyMsg').textContent='선택된 번호를 복사해 주세요.';});
   $('pushTest').addEventListener('click', function () {
     if (!PUSH_OK) return;
@@ -2351,7 +2411,9 @@ html body.gchat-on .jtab{display:flex!important}
     var briefs = {}, wks = {};
     return Promise.all(codes.map(function (g) { return J(DATA + g + '.json').then(function (S) { briefs[g] = S && S.g === g ? S : null; }); })
       .concat(prefs.areas.map(function (a) { return J(DATA + 'wk/' + a.g + '.json').then(function (W) { wks[a.g] = W; }); }))
-      .concat([baseOf(hm.concat(on ? watchAll() : wl, sum.danji || [])), bunPrep()])).then(function () {
+      .concat([baseOf(hm.concat(on ? watchAll() : wl, sum.danji || [])), bunPrep()])
+      /* 내 단지 평형(건축물대장 공급면적 — 대표 12/29 '리센츠 84㎡가 25평대'): 3초 안에 못 받으면 '전용 84㎡대'만 적음 */
+      .concat(window.JDJ_TLIST && JDJ_TLIST.loadSupply ? [Promise.race([Promise.all(MYL.map(function (d) { return JDJ_TLIST.loadSupply(d.code); })), new Promise(function (r) { setTimeout(r, 3000); })]).catch(function () {})] : [])).then(function () {
       if (my !== busy) return;
       MSGS = A.proactive({ today: TODAY, now: Date.now(), cyScore: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, qa: QA, M: M, news: NEWS, base: BASE, bun: BUN, briefs: briefs, wks: wks, prefs: prefs, plans: plans, watch: on ? watchAll() : wl, homes: hm, mem: sum });
       MSGS = pinMine(MSGS.map(function (m) { return hotNum(m, briefs); }));
@@ -2819,8 +2881,9 @@ html body.gchat-on .jtab{display:flex!important}
     erDecorate(); setTimeout(erDecorate, 1500);
   })();
   try { PUSH.touch(); } catch (e) {}
-  try { if (PUSH.heal) PUSH.heal(); } catch (e) {}   // 알림 주소가 바뀌거나 서버에서 지워져도 앱을 열면 조용히 다시 연결(대표 12/18)
+  try { if (PUSH.tend) PUSH.tend().then(function (r) { drawPush(); if (r && r.ask) { $('pushMsg').textContent = '며칠째 이 휴대폰에 아침 알림이 도착한 기록이 없어요. [휴대폰 알림 끄기]를 누른 뒤 다시 켜 주세요.'; } }).catch(function () {}); } catch (e) {}   // 알림 주소가 바뀌거나 서버에서 지워져도 앱을 열면 조용히 다시 연결(대표 12/18)
   try { ownerTestSync(); } catch (e) {}
+  /* 12/29 대표 11:43: 알림이 늦어도 고객에게 휴대폰 배터리·절전 설정을 바꾸라고 하지 않음 — 지연은 서버 기록(PUSH_LAT)으로 우리가 관리 */
   /* engine #234 대표 전용 시험 톡(대표 12/8 10:38 '처음 보낸다 생각하고 다시'): 서비스 워커가 시험 신호를 받았으면(kv/fresh = 오늘)
      오늘 대화(아침 묶음·오늘 질문·답)와 오늘 보낸 기록만 지우고 — 지우기 전 대화 전체를 이 기기 안에 1개 백업(jdj_asst_thread_bak) —
      한 번 다시 열어 처음 받은 것처럼 오늘 아침 묶음을 새로 만들어요. 이전 날짜 대화·관심 단지·일정은 그대로 */
@@ -2968,20 +3031,22 @@ html body.gchat-on .jtab{display:flex!important}
       var bar = document.querySelector('#chat .gch-in'), ae = document.activeElement, typing = !!(ae && ae.id === 'gcIn');
       var on = far > innerHeight * 0.8 && !typing && !!document.querySelector('#chat .gch-log .gb'); if (b.hidden === on) b.hidden = !on;
       if (bar && bar.classList.contains('te-on') !== on) bar.classList.toggle('te-on', on);
-      if (!on) return;
+      if (!on) { if (bar) bar.classList.remove('te-top'); return; }
       var qb = bar && bar.querySelector('.tb-qb'), qr = qb && qb.offsetHeight > 20 && getComputedStyle(qb).display !== 'none' ? qb.getBoundingClientRect() : null;
+      if (bar && bar.classList.contains('te-top') !== !qr) bar.classList.toggle('te-top', !qr);
       var br = bar && bar.offsetHeight ? bar.getBoundingClientRect() : null;
       var z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;   // PC 는 화면 전체 1.125배(aplus.css html zoom) — 잰 값(화면 px)을 CSS px 로
       var rt = br ? Math.max(8, Math.round((innerWidth - br.right) / z + 8)) : 14;
       if (qr && br && qr.bottom > 0 && qr.top < innerHeight) b.style.top = Math.round((qr.top + (qr.height - 6 * z - 36 * z) / 2) / z) + 'px';   // 버튼 줄 안 오른쪽 끝(아래 여백 6px 빼고 가운데)
-      else { var top = br ? br.top : innerHeight - 90; b.style.top = Math.round(Math.max(80, Math.min(top, innerHeight) - 44 * z) / z) + 'px'; }
+      else if (br) b.style.top = Math.round((br.top + 3 * z) / z) + 'px';   // 버튼 줄이 없으면 입력줄 위쪽에 자리(te-top)를 따로 만들어 그 안에 — 대화 글 위에 뜨지 않음(대표 12/29)
+      else b.hidden = true;
       b.style.right = rt + 'px';
     }
     function soon2() { if (!q) q = requestAnimationFrame(place); }
     addEventListener('scroll', soon2, { passive: true }); addEventListener('resize', soon2); if (window.visualViewport) visualViewport.addEventListener('resize', soon2); setTimeout(place, 1500);
     if (window.ResizeObserver) { var rz = new ResizeObserver(soon2); rz.observe(document.body); var wl = function () { var l = document.querySelector('#chat .gch-log'), f = document.querySelector('#chat .gch-in'); if (l && !l.__ter) { l.__ter = 1; rz.observe(l); } if (f && !f.__ter) { f.__ter = 1; rz.observe(f); } }; wl(); addEventListener('load', wl); setTimeout(wl, 1500); }   // 답이 늦게 그려져 길이·입력줄 자리가 바뀌어도 다시 맞춤
     document.addEventListener('focusin', soon2); document.addEventListener('focusout', function () { setTimeout(soon2, 150); });
-    b.addEventListener('click', function () { PIN.bottom(); b.hidden = true; var bar = document.querySelector('#chat .gch-in'); if (bar) bar.classList.remove('te-on'); });
+    b.addEventListener('click', function () { PIN.bottom(); b.hidden = true; var bar = document.querySelector('#chat .gch-in'); if (bar) bar.classList.remove('te-on', 'te-top'); });
     /* 버튼 줄 끝까지 넘기면 오른쪽 흐림 없앰 */
     function qbEnd() { var qb = document.querySelector('#chat .gch-in .tb-qb'); if (!qb) return; if (!qb.__te) { qb.__te = 1; qb.addEventListener('scroll', qbEnd, { passive: true }); } var e = qb.scrollLeft + qb.clientWidth >= qb.scrollWidth - 2; if (qb.classList.contains('qb-end') !== e) qb.classList.toggle('qb-end', e); }
     addEventListener('resize', qbEnd); setTimeout(qbEnd, 800); setTimeout(qbEnd, 2500);

@@ -281,7 +281,7 @@
     w.line('단지 리포트(검증 자료)', ML + 22, cy + 22, 11, { bold: true, color: '#D7F2E8' });
     let ty = cy + 44; w.wrap(d.apt, 28, CW - 44, true).slice(0, 3).forEach(ln => { w.line(ln, ML + 22, ty, 28, { bold: true, color: C.white }); ty += 36; });
     w.line(d.addr + (d.jibun ? '' : ''), ML + 22, ty + 4, 12.5, { color: '#E5F5EF' }); ty += 26;
-    const chips = (d.pyeong ? [`${d.pyeong}평형`, `공급 ${m2(Math.round(d.sup * 10) / 10)} · 전용 ${m2(d.area)}`] : [`${d.band}`, `전용 ${m2(d.area)}(${d.py}평) · 평형 확인 중`]).concat(d.built ? [`${d.built}년 준공`] : []);
+    const chips = (d.pyeong ? [`${d.pyeong}평형`, `공급 ${m2(Math.round(d.sup * 10) / 10)} · 전용 ${m2(d.area)}`] : [`${d.band}`, `전용 ${m2(d.area)} · 평형 확인 중`]).concat(d.built ? [`${d.built}년 준공`] : []);
     let cx = ML + 22; chips.forEach(t => { const tw = w.width(t, 10, true) + 16; w.rect(cx, ty, tw, 20, { fill: '#096F55' }); w.line(t, cx + 8, ty + 5, 10, { bold: true, color: C.white }); cx += tw + 6; });
     ty += 34; w.line(`발행 ${R.issued.ko}(한국 시간)`, ML + 22, ty, 10, { color: '#E5F5EF' });
     w.line(`실거래 자료: ${R.period.gotKo}까지 신고된 거래`, ML + 22, ty + 15, 10, { color: '#E5F5EF' });
@@ -309,7 +309,7 @@
     if (R.allTime) w.para(`자료에 있는 가장 높은 거래(${R.allTime.fromKo}부터 집계): ${won(R.allTime.amt)} · ${R.allTime.date} 계약 · 전용 ${m2(R.allTime.area)} · 전용 3.3m²당 ${man(R.allTime.ppa)}` + (s.n && R.allTime.amt > 0 ? ` · 최근 1년 중간값은 이 값의 ${Math.round(s.med / R.allTime.amt * 1000) / 10}%` : ''), { size: 8.6, color: C.muted });
     w.y += 2; w.h3(`최신 매매 실거래 ${R.recent.length}건${R.recent.length < 10 ? '(최근 3년 자료에 있는 전부)' : ''}`, 90);
     const TCOLS = [{ h: '계약일', w: 1.05 }, { h: '층', w: 0.5, al: 'r' }, { h: '평형(공급·전용)', w: 1.5, al: 'r' }, { h: '거래 금액', w: 1.4, al: 'r' }, { h: '3.3㎡당 가격(평형 / 전용)', w: 1.45, al: 'r' }];
-    const trow = t => [{ t: t.date, sub: t.direct ? '직거래' : (t.hi ? '그때까지 최고가' : '') }, fl(t.floor), t.pyeong ? { t: `${t.pyeong}평형`, bold: true, sub: `공급 ${m2(Math.round(t.sup * 10) / 10)} · 전용 ${m2(t.area)}` } : { t: '평형 확인 중', sub: `전용 ${m2(t.area)}(${t.py}평)` }, { t: won(t.amt), bold: true }, t.ppaSup ? { t: man(t.ppaSup), sub: `전용 기준 ${man(t.ppa)}` } : { t: man(t.ppa), sub: '전용 기준' }];
+    const trow = t => [{ t: t.date, sub: t.direct ? '직거래' : (t.hi ? '그때까지 최고가' : '') }, fl(t.floor), t.pyeong ? { t: `${t.pyeong}평형`, bold: true, sub: `공급 ${m2(Math.round(t.sup * 10) / 10)} · 전용 ${m2(t.area)}` } : { t: '평형 확인 중', sub: `전용 ${m2(t.area)}` }, { t: won(t.amt), bold: true }, t.ppaSup ? { t: man(t.ppaSup), sub: `전용 기준 ${man(t.ppa)}` } : { t: man(t.ppa), sub: '전용 기준' }];
     if (R.recent.length) w.table(TCOLS, R.recent.map(trow), { cont: '최신 매매 실거래' }); else w.para('최근 3년 개별 거래가 없어요.', { size: 9.5, color: C.muted });
     w.para(`해제(취소) 신고 거래는 뺐어요. ${d.supSay} 3.3㎡당 가격 = 거래 금액 × 3.305785 ÷ 면적(평형 기준은 공급면적, 전용 기준은 전용면적). ${d.supSrc}${d.sup ? '' : ' 이 단지는 공급면적 자료를 아직 확인하지 못해 전용 기준만 적었어요.'} 모든 거래는 집예보 무료 화면에서도 볼 수 있어요.`, { size: 8.4, color: C.muted });
 

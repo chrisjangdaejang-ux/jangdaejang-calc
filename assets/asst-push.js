@@ -79,10 +79,34 @@
     return a;
   }
 
-  /** 지금 상태: {support, perm, on, m, u} */
+  /** 지금 상태: {support, perm, on, m, u, bad} — bad = 서버가 이 기기 등록을 받아 주지 않았거나 열쇠가 없어 보낼 수 없음(통신이 끊긴 것만으로는 bad 아님) */
   function state() {
     var s = load();
-    return { support: support(), perm: typeof Notification !== 'undefined' ? Notification.permission : 'default', on: !!s.id, m: !!s.m, u: !!s.u, ios: ios(), standalone: standalone() };
+    return { support: support(), perm: typeof Notification !== 'undefined' ? Notification.permission : 'default', on: !!s.id, m: !!s.m, u: !!s.u, bad: !!s.id && (!!s.bad || !s.kv), ios: ios(), standalone: standalone() };
+  }
+  /* 한 번 켜면 계속(대표 12/27·12/29): 이 기기 브라우저가 만든 구독의 auth 를 이 기기에만 기억해 두고, 알림 주소가 바뀌면 SHA-256(예전 auth | 새 주소)로 '같은 기기'임을 서버에 증명.
+     서비스 워커(kv/pset)도 같은 값을 써서 앱을 열지 않아도 주소 바뀜을 스스로 알림. auth 자체는 다시 보내지 않음 */
+  function hexOf(t) { try { return root.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(t))).then(function (h) { return Array.prototype.map.call(new Uint8Array(h), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }).catch(function () { return ''; }); } catch (e) { return Promise.resolve(''); } }
+  function proof(a, ep) { return /^[A-Za-z0-9_-]{16,32}$/.test(String(a || '')) ? hexOf(a + '|' + ep) : Promise.resolve(''); }
+  function proofOff(a, id) { return proof(a, 'off|' + id); }
+  function keep(id, a, k) { try { var T = root.JDJ_ATHREAD; if (T && T.kvSet) T.kvSet('pset', id && a ? { id: id, a: a, vk: String(k || '') } : null); } catch (e) {} }
+  /** 구독 얻기: 있으면 그대로, 다른 열쇠로 만든 옛 구독이거나 renew 면 끊고 새로 */
+  function take(r, k, renew) {
+    return r.pushManager.getSubscription().then(function (old) {
+      var bad = !!renew;
+      try { var ok = old && old.options && old.options.applicationServerKey; if (ok) { var x = new Uint8Array(ok), y = b64u(k); if (x.length !== y.length || Array.prototype.some.call(x, function (v, i) { return v !== y[i]; })) bad = true; } } catch (e) {}
+      if (old && !bad) return { sub: old, made: false };
+      return (old ? old.unsubscribe().catch(function () { return false; }) : Promise.resolve(true)).then(function () { return r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k) }); }).then(function (n) { return { sub: n, made: true }; });
+    });
+  }
+  /** 서버에 신청. 서버가 '만료된 주소(gone)'라 하면 딱 한 번 새로 구독해 다시 */
+  function send(r, k, opt, pv, prev, a, renew, again) {
+    return take(r, k, renew).then(function (t) {
+      return Promise.all([dgOf(r), proof(a, t.sub.endpoint)]).then(function (v) {
+        var b = subBody(t.sub.endpoint, opt, pv, prev, keysOf(t.sub), v[0]); if (b.prev && v[1]) b.pf = v[1];
+        return post(b);
+      }).then(function (res) { return res && res.gone && !again ? send(r, k, opt, pv, prev, a, true, true) : { res: res, sub: t.sub, made: t.made || !!renew }; });
+    });
   }
   /** 알림 받기 → {ok, why:'support'|'ios'|'denied'|'nokey'|'server'} */
   function subscribe(opt, pv) {
@@ -93,11 +117,13 @@
         if (!k) return { ok: false, why: 'nokey' };
         return reg().then(function (r) {
           if (!r) return { ok: false, why: 'support' };
-          return r.pushManager.getSubscription().then(function (old) { return old || r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k) }); })
-            .then(function (sub) {
-              return dgOf(r).then(function (dg) { return post(subBody(sub.endpoint, opt, pv, prevId(), keysOf(sub), dg)); }).then(function (res) {
-                if (!res || !res.ok || !res.id) return { ok: false, why: 'server' };
-                ls.set(STORE, JSON.stringify({ kv: keysOf(sub) ? 1 : 0, id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, g: (opt && opt.urgent ? (opt.codes || []) : []).map(String).filter(function (c) { return CODE.test(c); }).slice(0, 3), pv: pv ? 1 : 0, t: today(), h: today(), ep: String(sub.endpoint || '').slice(-24), os: sessMark(), o: res.o ? 1 : 0 })); ls.del(PREV);
+          return offMark(0).then(function () { ls.del(OFFP); ls.del(OFFR); return send(r, k, opt, pv, prevId(), load().a); }).then(function (z) {
+              var sub = z.sub;
+              return Promise.resolve(z.res).then(function (res) {
+                if (!res || !res.ok || !res.id || !keysOf(sub) || res.k === false) return { ok: false, why: 'server' };   // 12/29 열쇠가 없으면 서버가 아침 원고를 보낼 수 없음 → 켜졌다고 하지 않음
+                keep(res.id, keysOf(sub).a, k);
+                ls.set(STORE, JSON.stringify({ a: keysOf(sub).a, kv: keysOf(sub) ? 1 : 0, id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, g: (opt && opt.urgent ? (opt.codes || []) : []).map(String).filter(function (c) { return CODE.test(c); }).slice(0, 3), pv: pv ? 1 : 0, t: today(), h: today(), ep: String(sub.endpoint || '').slice(-24), os: sessMark(), o: res.o ? 1 : 0 })); ls.del(PREV);
+                offFlush({ e: String(sub.endpoint || ''), id: res.id });
                 return { ok: true, o: res.o ? 1 : 0, k: res.k ? 1 : 0 };
               });
             });
@@ -105,15 +131,54 @@
       });
     }).catch(function () { return { ok: false, why: 'server' }; });
   }
-  /** 알림 끄기: 서버에서 이 기기 알림 주소를 지우고 브라우저 구독도 끊어요 */
+  /* 끈 알림 가운데 서버가 '지웠다'고 답하지 않은 것(최근 5개) — 앱을 열 때마다 다시 지워 달라고 함. 한 줄 = {e: 주소} 또는 {id, pd: 증명}(주소를 잃었을 때).
+     '목록이 비었다'가 아니라 '서버가 하나하나 지웠다고 답했다'만 완료로 봄(ChatGPT #881) */
+  var OFFQ = 'jdj_apush_off', OFFP = 'jdj_apush_offp', OFFR = 'jdj_apush_offr';   // OFFR: 서버가 '줄은 없는데 옛 기록이 남았다'고 답함 — 다시 켜기 전까지 지웠다고 하지 않음
+  //   // OFFP: 끄는 순간 기기 저장소(pset)를 못 읽어 서비스 워커가 바꿔 둔 주소가 있는지 아직 모름
+  /** kv/poff = 1: 사용자가 껐음 — 서비스 워커의 자동 이어받기보다 끄기가 먼저(sw.js) */
+  function offMark(v) { try { var T = root.JDJ_ATHREAD; return T && T.kvSet ? Promise.race([T.kvSet('poff', v || null), new Promise(function (y) { setTimeout(y, 1500); })]).catch(function () {}) : Promise.resolve(); } catch (e) { return Promise.resolve(); } }
+  function offOk(x) { return !!x && typeof x === 'object' && (typeof x.e === 'string' && /^https:\/\//.test(x.e) && x.e.length <= 800 || /^[a-f0-9]{32}$/.test(String(x.id || '')) && /^[a-f0-9]{64}$/.test(String(x.pd || ''))); }
+  function offList() { try { var a = JSON.parse(ls.get(OFFQ) || '[]'); return Array.isArray(a) ? a.filter(offOk) : []; } catch (e) { return []; } }
+  /** 저장 → 정말 저장됐는지(저장 공간이 꽉 차면 false) */
+  function offSave(a) { if (a.length) ls.set(OFFQ, JSON.stringify(a.slice(-5))); else ls.del(OFFQ); return offList().length === Math.min(5, a.length); }
+  var offRun = Promise.resolve(), offRest = false;   // offRest: 서버가 '줄은 없는데 기록이 남았다'고 답함
+  /** 서비스 워커가 앱을 열지 않은 사이 새 주소로 바꿔 두었을 수 있음(kv/pset) → {id, a} */
+  function psetOf() { return peekOf('pset').then(function (P) { return P === undefined ? undefined : peekOf('pmv').then(function (t) { return t === undefined || Date.now() - (+t || 0) < 120000 ? undefined : P; }); }); }   // pmv: 서비스 워커가 지금 주소를 옮기는 중(2분) — 끝날 때까지 모름
+  function peekOf(k) { try { var T = root.JDJ_ATHREAD; if (!T || !T.kvPeek) return Promise.resolve(null); return Promise.race([T.kvPeek(k), new Promise(function (y) { setTimeout(function () { y(undefined); }, 1500); })]).catch(function () { return undefined; }); } catch (e) { return Promise.resolve(null); } }
+  function offKey(x) { return x.e || x.id; }
+  /** 목록의 것을 하나씩 서버에 요청 → 서버가 지웠다고 답하지 않은 것들 */
+  function offSend(a) {
+    return a.reduce(function (p, x) { return p.then(function (left) { return post(x.e ? unsubBody(x.e) : { action: 'pushUnsub', id: x.id, pd: x.pd }).then(function (r) { if (r && r.ok && r.left) { offRest = true; ls.set(OFFR, '1'); } return r && r.ok ? left : left.concat([x]); }); }); }, Promise.resolve([]));
+  }
+  /** 밀린 삭제 다시 요청. live = 지금 받고 있는 주소·번호(지우지 않음) → 남은 수 */
+  function offFlush(live) {
+    offRun = offRun.then(function () {
+      var a = offList().filter(function (x) { return !live || x.e !== live.e && x.id !== live.id; }); offSave(a);
+      return a.length ? offSend(a).then(function (left) { offSave(left); return left.length; }) : 0;
+    }).catch(function () { return offList().length; });
+    return offRun;
+  }
+  /** 알림 끄기: 이 기기에서 바로 끊고 서버에서도 지움 → {ok, srv, later} — srv: 서버가 모두 지웠다고 답함 · later: 아직이지만 다음에 앱을 열 때 저절로 다시 함 */
   function unsubscribe() {
-    return reg().then(function (r) { return r ? r.pushManager.getSubscription() : null; }).then(function (sub) {
-      var was = load().id; if (/^[a-f0-9]{32}$/.test(String(was || ''))) ls.set(PREV, String(was));
-      ls.del(STORE);
-      if (!sub) return { ok: true };
-      var e = sub.endpoint;
-      return sub.unsubscribe().catch(function () {}).then(function () { return post(unsubBody(e)); }).then(function () { return { ok: true }; });
-    }).catch(function () { ls.del(STORE); return { ok: true }; });
+    var s = load(), id = /^[a-f0-9]{32}$/.test(String(s.id || '')) ? String(s.id) : '';
+    return offRun.then(function () { return offMark(1); }).then(function () { return reg(); }).then(function (r) { return r ? r.pushManager.getSubscription() : null; }).catch(function () { return null; }).then(function (sub) {
+      var e = sub ? String(sub.endpoint || '') : '';
+      return Promise.all([e ? idOf(e) : '', id ? proofOff(s.a, id) : '', psetOf()]).then(function (v) {
+        var P = v[2], pid = P && /^[a-f0-9]{32}$/.test(String(P.id || '')) && P.id !== id && P.id !== v[0] ? String(P.id) : '';
+        return (pid ? proofOff(P.a, pid) : Promise.resolve('')).then(function (pp) { v.push(pid, pp); return v; });
+      }).then(function (v) {
+        var q = offList(), lost = v[2] === undefined; offRest = ls.get(OFFR) === '1';   // pset 을 읽지 못했으면 다른 주소가 있는지 모름 → 지웠다고 하지 않음
+        if (v[3]) { if (v[4]) q.push({ id: v[3], pd: v[4] }); else lost = true; }
+        if (id && v[0] !== id) { if (v[1]) q.push({ id: id, pd: v[1] }); else lost = true; }   // 서버에 올린 번호가 지금 주소와 다르거나 주소를 잃음 → 예전 줄도 증명으로 지움. 증명값이 없는 옛 기기면 지웠다고 하지 않음
+        /* 지금 주소는 맨 나중에: 서비스 워커가 '예전→지금'으로 옮기는 요청과 겹쳐도, 예전 줄을 먼저 지우면 옮기기가 거절되고 이미 옮겨졌으면 마지막에 지금 줄이 지워짐 */
+        if (e) q.push({ e: e });
+        var seen = {}; q = q.filter(function (x) { var k = offKey(x); if (seen[k]) return false; seen[k] = 1; return true; });
+        if (id) ls.set(PREV, id);
+        ls.del(STORE); if (v[2] === undefined) ls.set(OFFP, '1'); else { ls.del(OFFP); keep('', ''); }   // 못 읽은 값은 지우지 않고 남겨 다음에 다시 확인
+        offSave(q);   // 먼저 적어 두고 끊음(중간에 앱이 닫혀도 남게). 못 적어도 아래에서 바로 서버에 요청
+        return (sub ? sub.unsubscribe().catch(function () {}) : Promise.resolve()).then(function () { return offSend(q); }).then(function (left) { var kept = offSave(left); return { ok: true, srv: !left.length && !lost && !offRest, later: (!!left.length && kept || ls.get(OFFP) === '1') && !offRest && !(lost && v[2] !== undefined) }; });
+      });
+    }).catch(function () { ls.del(STORE); return { ok: true, srv: false, later: offList().length > 0 }; });
   }
   /** 앱을 열었다는 표시(하루 한 번, 기기 번호만) */
   function touch() {
@@ -133,7 +198,8 @@
   function idOf(ep) {
     try { if (!root.crypto || !root.crypto.subtle || typeof TextEncoder === 'undefined') return Promise.resolve(''); return root.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(ep))).then(function (h) { return Array.prototype.map.call(new Uint8Array(h), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('').slice(0, 32); }).catch(function () { return ''; }); } catch (e) { return Promise.resolve(''); }
   }
-  function heal(force) {
+  /* renew: 지금 구독을 끊고 새 주소로(며칠째 도착 기록이 없을 때). 결과 stale: 서버가 '보낸 날 3일 이상 도착 기록 없음'이라 함 */
+  function heal(force, renew) {
     var s = load();
     if (!support() || typeof Notification === 'undefined' || Notification.permission !== 'granted') return Promise.resolve({ ok: true, act: 'none' });
     if (!s.id && !sessMark()) return Promise.resolve({ ok: true, act: 'none' });   // 알림을 켠 적 없고 로그인도 안 한 기기는 건드리지 않음
@@ -143,25 +209,43 @@
         if (!r) return { ok: false, act: 'none', why: 'support' };
         return r.pushManager.getSubscription().then(function (old) {
           if (!old && !s.id) return { ok: true, act: 'none' };   // 기록도 구독도 없음 = 알림을 켠 적 없음(로그인만으로 새로 구독하지 않음)
-          var made = !old;
-          return (old ? Promise.resolve(old) : r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k) })).then(function (sub) {
-            return idOf(sub.endpoint).then(function (cur) {
-              var ep = String(sub.endpoint || '').slice(-24), moved = !s.id || !!(s.ep && s.ep !== ep) || !!(cur && cur !== s.id);
-              var needKeys = !s.kv && !!keysOf(sub);   // 예전에 켠 기기: 공개 키를 아직 안 보냈으면 한 번 보냄(12/18 원고 직접 싣기)
-              var sm = sessMark(), needOwn = !!sm && (s.os !== sm || (s.o !== 1 && Date.now() - (+s.hs || 0) > 10 * 60e3));   // 로그인 세션이 새로 생겼거나 바뀌었거나, 아직 대표 기기 확인 전이면 다시 알림
-              if (!force && !made && !moved && !needKeys && !needOwn && s.h === today()) return { ok: true, act: 'none' };
-              if (!force && s.u && !(s.g && s.g.length) && !made && !moved && !needKeys && !needOwn) { s.h = today(); ls.set(STORE, JSON.stringify(s)); return { ok: true, act: 'none', why: 'keep-urgent' }; }   // 예전 판 기기: 관심 지역을 몰라 '중요 알림' 지역이 지워지지 않게 주소가 그대로면 건너뜀
-              if (sm) s.hs = Date.now();
-              return dgOf(r).then(function (dg) { return post(subBody(sub.endpoint, { morning: s.m !== 0, urgent: !!s.u, codes: s.g || [] }, !!s.pv, s.id, keysOf(sub), dg)); }).then(function (res) {
-                if (!res || !res.ok || !res.id) { if (sm) ls.set(STORE, JSON.stringify(s)); return { ok: false, act: made ? 'resub' : 'sync', why: 'server' }; }
-                s.id = res.id; s.ep = ep; s.h = today(); if (keysOf(sub)) s.kv = 1; if (sm) s.os = sm; s.o = res.o ? 1 : 0; if (s.m == null) s.m = 1; if (!s.t) s.t = today(); ls.set(STORE, JSON.stringify(s));
-                return { ok: true, act: made ? 'resub' : 'sync', o: res.o ? 1 : 0, k: res.k ? 1 : 0 };
-              });
+          return idOf(old ? old.endpoint : '').then(function (cur) {
+            var ep = old ? String(old.endpoint || '').slice(-24) : '', moved = !old || !s.id || !!(s.ep && s.ep !== ep) || !!(cur && cur !== s.id);
+            var kk = old ? keysOf(old) : null, needKeys = !!kk && !s.kv;   // 예전에 켠 기기: 공개 키를 아직 안 보냈으면 한 번 보냄(12/18)
+            if (kk && !moved && s.a !== kk.a) { s.a = kk.a; ls.set(STORE, JSON.stringify(s)); keep(s.id, kk.a, k); }   // 증명값을 아직 안 남긴 예전 기기: 이 기기 안에만 남김(서버는 부르지 않음)
+            var sm = sessMark(), needOwn = !!sm && (s.os !== sm || (s.o !== 1 && Date.now() - (+s.hs || 0) > 10 * 60e3));   // 로그인 세션이 새로 생겼거나 바뀌었거나, 아직 대표 기기 확인 전이면 다시 알림
+            if (!force && !moved && !needKeys && !needOwn && s.h === today()) return { ok: true, act: 'none' };
+            if (!force && s.u && !(s.g && s.g.length) && !moved && !needKeys && !needOwn) { s.h = today(); ls.set(STORE, JSON.stringify(s)); return { ok: true, act: 'none', why: 'keep-urgent' }; }   // 예전 판 기기: 관심 지역을 몰라 '중요 알림' 지역이 지워지지 않게 주소가 그대로면 건너뜀
+            if (sm) s.hs = Date.now();
+            return send(r, k, { morning: s.m !== 0, urgent: !!s.u, codes: s.g || [] }, !!s.pv, s.id, s.a, renew).then(function (z) {
+              var res = z.res, ks = keysOf(z.sub);
+              /* 서버가 거절했거나 열쇠를 못 받았으면 '받는 중'으로 두지 않음(ChatGPT #953) · 통신이 끊긴 것(net·noapi)이면 그대로 두고 다음에 다시 */
+              var no = res && !/^(net|noapi)$/.test(String(res.err || '')) && (!res.ok || !res.id), nk = res && res.ok && (!ks || res.k === false || res.k === 0);
+              if (no || nk) { s.bad = 1; if (nk) s.kv = 0; s.h = ''; ls.set(STORE, JSON.stringify(s)); return { ok: false, act: z.made ? 'resub' : 'sync', why: 'server', bad: 1 }; }
+              if (!res || !res.ok || !res.id) { var nu = z.made || moved; if (nu) { s.bad = 1; s.h = ''; } if (sm || nu) ls.set(STORE, JSON.stringify(s)); return { ok: false, act: z.made ? 'resub' : 'sync', why: 'net' }; }   // 새 주소로 바꿨는데 서버에 아직 못 알림 = 받는 중이 아님(다음에 열 때 다시)
+              s.bad = 0;
+              s.id = res.id; s.ep = String(z.sub.endpoint || '').slice(-24); s.h = today(); if (ks) { s.kv = 1; s.a = ks.a; keep(res.id, ks.a, k); } if (sm) s.os = sm; s.o = res.o ? 1 : 0; if (s.m == null) s.m = 1; if (!s.t) s.t = today(); ls.set(STORE, JSON.stringify(s));
+              return { ok: true, act: renew ? 'renew' : z.made ? 'resub' : 'sync', o: res.o ? 1 : 0, k: res.k ? 1 : 0, stale: res.stale ? 1 : 0 };
             });
           });
         });
       });
     }).catch(function () { return { ok: false, act: 'none', why: 'error' }; });
+  }
+  /** 앱을 열 때: 조용히 확인하고, 며칠째 도착 기록이 없으면 묻지 않고 새 주소로 다시 연결(7일에 한 번까지). 아이폰은 새 구독이 막힐 수 있어 스스로 끊지 않고 결과만 알림 */
+  function tend() {
+    /* 껐는데 확인이 덜 됐거나, 끈 뒤 서비스 워커가 늦게 옮긴 주소(pset)가 남았으면 마저 지움(새로 구독하지 않음) */
+    if (!load().id) return (ls.get(OFFP) === '1' ? Promise.resolve(1) : peekOf('poff').then(function (o) { return o === 1 ? peekOf('pset') : null; })).then(function (z) { return z ? unsubscribe().then(function () { return { ok: true, act: 'none' }; }) : tend2(); });
+    return tend2();
+  }
+  function tend2() {
+    return reg().then(function (r) { return r ? r.pushManager.getSubscription() : null; }).catch(function () { return null; }).then(function (sub) { var id = load().id; return id ? { e: sub ? String(sub.endpoint || '') : '-', id: id } : null; }).then(offFlush).then(function () { return heal(); }).then(function (r) {
+      if (!r || !r.stale) return r;
+      var s = load(); if (ios()) return { ok: true, act: r.act, stale: 1, ask: 1 };
+      if (Date.now() - (+s.rn || 0) < 7 * 864e5) return r;
+      s.rn = Date.now(); ls.set(STORE, JSON.stringify(s));
+      return heal(true, true);
+    });
   }
   /** 시험 알림: 서버 없이 이 기기에서만 */
   function test(title, body, url) {
@@ -175,7 +259,7 @@
     }).catch(function () { return { ok: false, why: 'support' }; });
   }
 
-  var API = { dgOf: dgOf, idOf: idOf, STORE: STORE, support: support, ios: ios, standalone: standalone, state: state, subscribe: subscribe, keysOf: keysOf, unsubscribe: unsubscribe, touch: touch, heal: heal, test: test, subBody: subBody, unsubBody: unsubBody, openBody: openBody };
+  var API = { dgOf: dgOf, idOf: idOf, STORE: STORE, support: support, ios: ios, standalone: standalone, state: state, subscribe: subscribe, keysOf: keysOf, unsubscribe: unsubscribe, touch: touch, heal: heal, tend: tend, offLeft: function () { return offList().length; }, proof: proof, test: test, subBody: subBody, unsubBody: unsubBody, openBody: openBody };
   root.JDJ_APUSH = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

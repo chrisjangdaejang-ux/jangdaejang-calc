@@ -952,5 +952,12 @@ async function homeEntry(p, base, C) {
   const slow = all.filter(r => r.mapMs > 20000);
   if (slow.length) console.log(`지도 표시 20초 넘은 곳 ${slow.length}건(합격이지만 느림): ` + slow.map(r => `${r.cat} ${r.region} ${r.view} ${(r.mapMs / 1000).toFixed(0)}초`).join(' · '));
   fs.writeFileSync(path.join(OUT, 'result.json'), JSON.stringify({ at: new Date().toISOString(), base, table, pass: nOk, total: all.length - nNa, na: nNa, rows: all }, null, 1));
-  process.exit(nOk === all.length - nNa ? 0 : 1);
+  /* 실제 화면 시험(대표 12/29 '제대로 된 걸 숨겨 버린다'): shard 칸에는 크로미움이 없어 '건너뜀'이 통과로 세어졌음 → 크로미움이 있는 이 칸(PR·main, 저장소 파일 시험)에서 꼭 함께 실행. 건너뛰면 실패 */
+  let scr = 0;
+  if (!process.env.CAT_BASE && !process.env.CAT_NO_SCREEN) {
+    const { execFile } = require('child_process'), L = ['setjump-visible-test.js', 'toend-cover-test.js', 'foot-tap-test.js', 'visible-controls-test.js'];
+    const R = await Promise.all(L.map(t => new Promise(r => execFile(process.execPath, [path.join(__dirname, t)], { timeout: 120000 }, (e, o, x) => r({ t, ok: !e && !/건너뜀/.test(o), o: String(o || '') + String(x || '') })))));
+    R.forEach(r => console.log(`${r.ok ? '통과' : '실패'} 화면 시험 ${r.t}: ${r.ok ? r.o.trim().split('\n').slice(-1)[0] : '\n' + r.o.trim()}`)); scr = R.filter(r => !r.ok).length;
+  }
+  process.exit(nOk === all.length - nNa && !scr ? 0 : 1);
 })();
