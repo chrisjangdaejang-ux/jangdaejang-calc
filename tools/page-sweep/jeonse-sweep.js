@@ -127,8 +127,8 @@ srv.listen(0, '127.0.0.1', async () => {
         if (!res.shown || res.all.length < 200) rec.fails.push('② 시세 카드가 안 뜸');
         else {
           /* 카드 제목·동·지번이 그 집과 똑같은지(12/29 ChatGPT 검증 #968 — 앞 네 글자만 맞아도 통과했음) */
-          if (x.kind === 'd') { if (ID.sq(res.head.title).indexOf(ID.sq(x.dong)) < 0) rec.fails.push('② 카드에 동 이름이 없음'); }
-          else { const c = ID.cardIs(res.head, x); if (c.bad) rec.fails.push('② ' + c.bad); else if (c.skip) { rec.skip = c.skip; throw 0; } }
+          if (x.kind === 'd') { if (ID.sq(res.head.title) !== ID.sq(x.dong + ' 단독·다가구')) rec.fails.push(`② 카드 제목 '${res.head.title}' ≠ ${x.dong} 단독·다가구`); else { const c = ID.cardIs({ title: x.dong, loc: res.head.loc }, { apt: x.dong, dong: x.dong, sido: x.sido, sidoShort: (IX.sido.find(s => s.name === IX.sgg[x.code].sido) || {}).short, gu: x.gu }); if (c.bad) rec.fails.push('② ' + c.bad); else if (c.skip) { rec.skip = c.skip; throw 0; } } }
+          else { const c = ID.cardIs(res.head, Object.assign({ sidoShort: (IX.sido.find(s => s.name === IX.sgg[x.code].sido) || {}).short }, x)); if (c.bad) rec.fails.push('② ' + c.bad); else if (c.skip) { rec.skip = c.skip; throw 0; } }
           if (x.kind !== 'd' && x.band && res.band.trim() !== x.band) rec.skip = `고른 평형이 '${res.band.trim() || '빈칸'}'이라 '${x.band}' 시세를 확인 못 함`;   // 확인 못 한 것을 통과로 세지 않음(#975)
           if (x.kind !== 'd' && x.band && res.band.trim() === x.band) {
             const v = won2man(res.big);

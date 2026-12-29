@@ -156,6 +156,12 @@ async function runOne(ctx, base, x, W) {
     if (wantT === 'apt' && fm.where && fm.where.indexOf(x.dong.split(' ').pop()) < 0) rec.fails.push(`④ 다른 동(${fm.where} ← ${x.dong})`);
     /* 화면이 스스로 고른 물건도 바로 그 물건인지: 동이 다르면 실패, 이름이 똑같지 않거나 같은 동에 같은 이름이 여럿이면 값 비교는 미판정 */
     if (wantT !== 'apt' && fm.where && !ID.hasTok(fm.where, x.dong)) rec.fails.push(`④ 다른 동(${fm.where} ← ${x.dong})`);
+    /* 시·군·구: 오피스텔·빌라는 고른 지역 코드가 같아야, 아파트는 화면에 구 이름만 보여 같은 이름 구에 같은 동·단지가 있으면 못 가림(#975) */
+    if (wantT !== 'apt') { const g = await p.evaluate(() => (document.getElementById('rSgg') || {}).value || ''); if (!g) { rec.skip = '고른 시·군·구를 못 읽음'; throw 0; } if (g !== x.code) rec.fails.push(`④ 다른 시·군·구(${g} ← ${x.code})`); }
+    else { if (!ID.hasTok(fm.where, x.gu + ' ' + x.dong)) rec.fails.push(`④ 다른 시·군·구·동(${fm.where} ← ${x.gu} ${x.dong})`);
+      const twin = Object.keys(IX.sgg).filter(c => c !== x.code && IX.sgg[c].name === x.gu && ((J('data/rent/' + c + '.json') || {}).units || []).some(u => ID.sq(u[0]) === ID.sq(x.dong) && ID.sq(u[1]) === ID.sq(x.apt)));
+      if (!rec.fails.length && twin.length) { rec.skip = `이름이 같은 다른 시·도의 ${x.gu} ${x.dong}에도 같은 단지가 있어 화면만으로 못 가림`; throw 0; }
+      if (!rec.fails.length && fm.band && x.band && fm.band !== x.band) { rec.skip = `화면이 고른 평형 '${fm.band}'이 글을 만든 '${x.band}'과 달라 값 비교를 못 함`; throw 0; } }
     if (!rec.fails.length) { const pk = ID.pickOne([{ nm: fm.head, sub: fm.where }], x.want, x.rows); if (pk.i !== 0) { rec.skip = pk.skip || `연 물건 '${fm.head}'(${fm.where})이 글의 '${x.want.nm}'(${x.dong})인지 확인 못 함`; throw 0; } }
     /* 평형을 짐작만 했을 때 화면이 받는 '선택한 평형이 맞아요' 확인 → 사람처럼 눌러 주고 주의로 셈(12/19) */
     if (await p.evaluate(() => { const c = document.getElementById('fBandConfirm'); if (c && !c.checked) { c.click(); return true; } return false; })) rec.warns.push('평형 확인 눌러야 함');

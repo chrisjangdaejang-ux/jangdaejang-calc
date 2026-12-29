@@ -13,7 +13,7 @@ const bldLabel = u => { const n = String(u.n || '').replace(/\([\d\-]+\)$/, '').
 /** cands: 화면 후보 [{ nm, sub }], want: { nm(화면에 보일 이름), dong, year }, rows: 같은 자료의 모든 물건 [{ nm, dong, year }] (want 포함) */
 function pickOne(cands, want, rows) {
   const hit = (c, y) => sq(c.nm) === sq(want.nm) && hasTok(c.sub, want.dong) && (!y || !want.year || new RegExp('(?:^|\\D)' + want.year + '년').test(norm(c.sub)));
-  const twins = (rows || []).filter(r => sq(r.nm) === sq(want.nm) && sq(r.dong) === sq(want.dong) && String(r.year || '') === String(want.year || '')).length;
+  const twins = (rows || []).filter(r => sq(r.nm) === sq(want.nm) && sq(r.dong) === sq(want.dong) && (!r.year || !want.year || String(r.year) === String(want.year))).length;   // 한쪽이라도 연도를 모르면 가릴 수 없음(#975)
   const at = cands.map((c, i) => hit(c, true) ? i : -1).filter(i => i >= 0);
   if (twins > 1) return { skip: `같은 동에 같은 이름·연도 건물이 ${twins}곳이라 화면 후보만으로 가릴 수 없음` };
   if (at.length === 1) return { i: at[0] };
@@ -43,6 +43,9 @@ function pickKey(cands, want) {
 function cardIs(head, want) {
   if (!head || !head.title || !head.loc) return { skip: '카드 제목·주소를 못 읽음' };
   if (sq(head.title) !== sq(want.apt)) return { bad: `카드 제목 '${head.title}' ≠ '${want.apt}'` };
+  /* 같은 이름·동·지번이 다른 시·군·구에도 있을 수 있음: 시·도 + 시·군·구까지(#975) */
+  if (!want.sido || !want.gu) return { skip: '견줄 시·군·구를 모름' };
+  if (!hasTok(head.loc, want.sido + ' ' + want.gu) && !(want.sidoShort && hasTok(head.loc, want.sidoShort + ' ' + want.gu)) && sq(want.sido) !== sq(want.gu)) return { bad: `카드 지역 '${head.loc}' ≠ ${want.sido} ${want.gu}` };
   if (!hasTok(head.loc, want.dong)) return { bad: `카드 주소 '${head.loc}'에 ${want.dong} 없음` };
   if (want.jibun && !hasTok(head.loc, want.dong + ' ' + want.jibun)) return { bad: `카드 지번이 다름('${head.loc}' ← ${want.jibun})` };
   return { ok: true };
