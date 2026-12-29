@@ -3285,8 +3285,9 @@ async function runSearch(){
      시·도별로 찾은 결과를 그냥 이어 붙여서 — 이름이 검색어와 똑같은 단지('아파트'·괄호·띄어쓰기 빼고)를 어느 시·도든 먼저(같은 것끼리는 원래 순서) */
   if (!hint.codes.size && res.length > 1) {
     /* 괄호 속 차수·단지·블록('한빛(1단지)')은 이름의 일부라 남기고, 지번·동 목록 같은 덧붙임만 뺌. 검색어에 괄호를 직접 썼으면 그 안의 글자도 견줌(12/29 ChatGPT 검증 #967 — '한빛(1단지)'가 '한빛' 12곳 뒤로 밀렸음) */
-    const exQp = /\([^)]*\)/.test(text.replace(/\(\s*아파트\s*\)/g, ''));
-    const exNm = t => String(t || '').replace(/\(\s*아파트\s*\)/g, '').replace(/\(([^)]*)\)/g, (m, a) => exQp || /^\s*제?\s*[\dA-Za-z가-힣]{1,3}\s*(?:차|단지|블록|블럭|bl)\s*$/i.test(a) ? a : '')
+    const exNo = /^\s*제?\s*[\dA-Za-z가-힣]{1,3}\s*(?:차|단지|블록|블럭|bl)\s*$/i, exPs = (text.match(/\(([^)]*)\)/g) || []).map(p => p.slice(1, -1)).filter(p => !/^\s*아파트\s*$/.test(p));
+    const exQp = exPs.some(p => !exNo.test(p));   // 지번·동을 직접 쓴 검색만 후보의 지번·동 괄호도 견줌('한빛(1단지)'는 '한빛1단지(101~105동)'과 같은 이름 — #974)
+    const exNm = t => String(t || '').replace(/\(\s*아파트\s*\)/g, '').replace(/\(([^)]*)\)/g, (m, a) => exQp || exNo.test(a) ? a : '')
       .replace(/\s+/g, '').replace(/제(\d+)(차|단지)/g, '$1$2').replace(/아파트$/, '').toLowerCase(), exQ = exNm(text);
     const ex = x => exQ.length >= 2 && exNm(x.d.apt) === exQ ? 0 : 1;
     if (res.some(x => !ex(x))) res.sort((a, b) => ex(a) - ex(b));
