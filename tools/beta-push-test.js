@@ -40,7 +40,7 @@ check('아이폰 초대: 서버가 맞다고 한 뒤에만 저장', inv.indexOf(
 check('아이폰 초대: 홈 화면 앱에서만 넣는 칸 · 사파리에서만 복사 안내', /\$\('invPaste'\)\.hidden = !\(!PUSH_OK && s0\.ios && s0\.standalone\)/.test(inv) && /\$\('invCarry'\)\.hidden = !\(s0\.ios && !s0\.standalone && betaTok\(\)\)/.test(inv));
 const rx = v => { const m = /[?&]beta=([a-z0-9]{16,40})(?:[&#]|$)/i.exec(v) || /^([a-z0-9]{16,40})$/i.exec(v); return m ? m[1] : ''; };
 check('초대 번호 모양: 번호·링크만', inv.includes('/[?&]beta=([a-z0-9]{16,40})(?:[&#]|$)/i') && rx('a'.repeat(22)) && rx('https://x/assistant/?beta=' + 'b'.repeat(22)) && !rx('https://x/') && !rx('<b>') && !rx('a b'.repeat(9)));
-check("맞춤 소식: 휴대폰 알림이 실제로 켜졌을 때만 '받는 중'만 보임", /if \(on && !PUSH_OK\) lb \+= ' · 휴대폰 알림은 준비 중'; else if \(on && ps\.support && !\(ps\.on && ps\.perm === 'granted'\)\) lb \+= ' · 휴대폰 알림 꺼짐';/.test(page));
+check('상태 판정은 한 곳(phoneSt)', (page.match(/function phoneSt\(\)/g) || []).length === 1 && /drawTop\(\);   \/\/ 켜기·끄기/.test(page));
 
 console.log('지인 베타 알림 확인: ' + ok + '개 통과, ' + bad + '개 실패');
 process.exit(bad ? 1 : 0);

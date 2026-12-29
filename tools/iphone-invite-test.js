@@ -1,0 +1,57 @@
+/* 지인 아이폰 알림(대표 12/29 09:49 '알림 설정 했는데 아예 안 왔다') — 실제 화면을 띄우고 눌러서 확인 · 실행: node tools/iphone-invite-test.js
+   브라우저 알림 기능·서버 답만 모의(실제 아이폰·Apple 서버 아님). 맨 위 줄·알림 설정 글·단추가 누른 직후 같은 상태인지 봄 */
+'use strict';
+const http = require('http'), fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), TOK = 'abcdefghij0123456789zz';
+let PW; try { PW = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) { try { PW = require('playwright-core'); } catch (e2) { console.log('playwright 없음 — 건너뜀'); process.exit(0); } }
+let ok = 0, bad = 0; const check = (n, c, g) => { if (c) ok++; else { bad++; console.log('  실패:', n, JSON.stringify(g)); } };
+const MT = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', webmanifest: 'application/manifest+json', png: 'image/png', svg: 'image/svg+xml' };
+const srv = http.createServer((q, s) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p); if (!f.startsWith(ROOT) || !fs.existsSync(f)) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'Content-Type': (MT[f.split('.').pop()] || 'application/octet-stream') + ';charset=utf-8' }); fs.createReadStream(f).pipe(s); });
+(async () => {
+  await new Promise(r => srv.listen(0, r)); const U = 'http://localhost:' + srv.address().port + '/assistant/';
+  const b = await PW.chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+  const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1', AND = 'Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 Chrome/159.0 Mobile Safari/537.36';
+  const open = async o => {
+    const c = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: o.ua || IOS, serviceWorkers: 'block' }), posts = [];
+    await c.route(u => !/^http:\/\/localhost/.test(u.href), async r => { const u = r.request().url(); if (!/script\.google\.com/.test(u)) return r.abort(); let d = {}; try { d = JSON.parse(r.request().postData() || '{}'); } catch (e) {} posts.push(d);
+      let j = { ok: false, why: 'x' }; if (/action=pushKey/.test(u)) j = { ok: true, key: 'BAAA' }; else if (d.action === 'betaJoin') j = o.beta === 'off' ? { ok: false, why: 'off' } : d.code === TOK ? { ok: true, live: true } : { ok: false, why: 'gone' };
+      else if (d.action === 'pushSub') j = o.srv === 'fail' ? { ok: false, err: 'x' } : { ok: true, id: 'a'.repeat(32), k: o.srv === 'nokey' ? false : true, o: 0 }; else if (d.action === 'pushUnsub') j = { ok: true };
+      await r.fulfill({ json: j }); });
+    await c.addInitScript(o => {
+      const G = k => localStorage.getItem(k), sub = () => ({ endpoint: 'https://web.push.apple.com/' + 'x'.repeat(30), toJSON: () => o.nokeys ? {} : { keys: { p256dh: 'P'.repeat(87), auth: 'A'.repeat(22) } }, unsubscribe: async () => { localStorage.removeItem('_sub'); return true; } });
+      if (o.sa) Object.defineProperty(navigator, 'standalone', { get: () => true });
+      if (o.none) { delete window.PushManager; delete window.Notification; }
+      else {
+        window.PushManager = function () {}; window.Notification = function () {}; Object.defineProperty(window.Notification, 'permission', { get: () => G('_perm') || 'default' });
+        window.Notification.requestPermission = async () => { window._asked = (window._asked || 0) + 1; localStorage.setItem('_perm', o.perm || 'granted'); return o.perm || 'granted'; };
+        const reg = { active: {}, pushManager: { getSubscription: async () => G('_sub') ? sub() : null, subscribe: async () => { localStorage.setItem('_sub', '1'); return sub(); }, permissionState: async () => 'granted' }, showNotification: async () => {}, update: async () => {}, addEventListener: () => {} };
+        Object.defineProperty(navigator, 'serviceWorker', { get: () => ({ getRegistration: async () => reg, register: async () => reg, ready: Promise.resolve(reg), addEventListener: () => {}, controller: null }) });
+      }
+      if (!G('_i')) { localStorage.setItem('_i', '1'); if (o.tok) localStorage.setItem('jdj_beta_tok', o.tok); }
+    }, { sa: o.sa, none: o.none, perm: o.perm, tok: o.tok, nokeys: o.nokeys });
+    const p = await c.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.posts = posts;
+    await p.goto(U + (o.q || ''), { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => document.getElementById('sbT') && !/불러오는/.test(document.getElementById('pushSt').textContent + '') || document.getElementById('memLb').textContent.length > 3); await p.waitForTimeout(900);
+    p.st = () => p.evaluate(() => { const v = i => !document.getElementById(i).hidden, t = i => document.getElementById(i).textContent; return { top: t('sbT'), top2: t('memLb'), det: t('pushSt'), on: v('pushOn'), off: v('pushOff'), carry: v('invCarry'), paste: v('invPaste'), msg: t('invCarryMsg'), mem: t('memMsg'), pm: t('pushMsg'), tok: localStorage.getItem('jdj_beta_tok'), asked: window._asked || 0, w: document.documentElement.scrollWidth }; });
+    p.hit = async id => { await p.evaluate(i => document.getElementById(i).click(), id); await p.waitForTimeout(700); return p.st(); };
+    p.put = async v => { await p.evaluate(x => { document.getElementById('invIn').value = x; }, v); return p.hit('invOk'); };
+    return p;
+  };
+  const ON = s => s.top === '맞춤 소식: 받는 중' && s.top2 === s.top && /^휴대폰 알림: 받는 중/.test(s.det) && s.off && !s.on, NOT = s => s.top !== '맞춤 소식: 받는 중' && s.top2 === s.top && !/^휴대폰 알림: 받는 중/.test(s.det) && !s.off;
+  let p, s;
+  p = await open({}); s = await p.hit('subOn'); check('초대 없는 사파리: 준비 중이라고 보임', NOT(s) && /준비 중/.test(s.top) && !p.posts.some(x => x.action === 'pushSub'), s);
+  p = await open({ q: '?beta=' + TOK, none: 1 }); s = await p.hit('subOn'); check('초대 사파리(알림 기능 없음): 홈 화면에 추가하라고 보임', NOT(s) && /홈 화면/.test(s.top) && /홈 화면/.test(s.det) && s.carry && !s.on, s); check('초대 번호는 주소에서 지워짐', !/beta=/.test(p.url()));
+  p = await open({ sa: 1, tok: TOK, none: 1 }); s = await p.hit('subOn'); check('오래된 아이폰 홈 화면 앱: 받을 수 없다고 보임', NOT(s) && /안 됨/.test(s.top) && /16\.4/.test(s.det) && !s.on, s);
+  p = await open({ sa: 1 }); s = await p.st(); check('홈 화면 앱(초대 없음): 넣는 칸 보임', s.paste && !s.carry, s);
+  s = await p.put('hello'); check('틀린 모양 거절', /모양/.test(s.msg) && !s.tok, s); s = await p.put('z'.repeat(22)); check('없는 번호 거절·저장 안 함', /쓸 수 없는/.test(s.msg) && !s.tok, s);
+  s = await p.put('https://x/assistant/?beta=' + TOK); check('맞는 링크: 저장·다음 안내·허용 창은 아직 안 물음', s.tok === TOK && /맞춤 소식 받기/.test(s.msg) && s.asked === 0 && !s.paste && NOT(s), s);
+  s = await p.hit('subOn'); const sent = p.posts.filter(x => x.action === 'pushSub').pop(); check('누르고 허용한 바로 뒤: 위·아래 모두 받는 중', ON(s) && s.asked >= 1, s); check('서버에 Apple 주소·열쇠·아침 켬으로 신청', sent && /^https:\/\/web\.push\.apple\.com\//.test(sent.e) && sent.m === 1 && sent.pv === 1 && !!sent.k, sent);
+  s = await p.hit('pushOff'); check('끈 바로 뒤: 위·아래 모두 꺼짐', NOT(s) && /꺼짐/.test(s.top), s); s = await p.hit('pushOn'); check('다시 켠 바로 뒤: 모두 받는 중', ON(s), s);
+  await p.reload({ waitUntil: 'domcontentloaded' }); await p.waitForTimeout(1500); s = await p.st(); check('다시 열어도 받는 중', ON(s), s); s = await p.hit('subOff'); check('맞춤 소식 끄면 꺼져 있어요', /꺼져 있어요/.test(s.top) && NOT(s), s); check('화면 오류 없음', !p.errs.length, p.errs);
+  p = await open({ sa: 1, tok: TOK, perm: 'denied' }); s = await p.hit('subOn'); check('허용 거부: 꺼짐·막힘 안내', NOT(s) && /꺼짐/.test(s.top) && /막혀/.test(s.det), s);
+  p = await open({ sa: 1, tok: TOK, srv: 'fail' }); s = await p.hit('subOn'); check('서버 신청 실패: 받는 중이라고 하지 않음', NOT(s) && /꺼짐/.test(s.top) && /잠시 안 됐어요/.test(s.mem) && s.on, s);
+  p = await open({ sa: 1, tok: TOK, srv: 'nokey' }); s = await p.hit('subOn'); check('서버가 열쇠를 못 받음: 받는 중이라고 하지 않음', NOT(s), s);
+  p = await open({ sa: 1, tok: TOK, nokeys: 1 }); s = await p.hit('subOn'); check('기기 열쇠 없음: 받는 중이라고 하지 않음', NOT(s), s);
+  p = await open({ sa: 1, beta: 'off' }); s = await p.put(TOK); check('초대가 닫혀 있으면 저장 안 함', /닫혀/.test(s.msg) && !s.tok, s);
+  p = await open({ ua: AND, tok: TOK }); s = await p.hit('subOn'); check('안드로이드 초대: 그대로 받는 중 · 아이폰 안내 없음', ON(s) && !s.carry && !s.paste, s); check('가로 넘침 없음', s.w === 390, s.w);
+  p = await open({ ua: AND, tok: TOK, none: 1 }); s = await p.hit('subOn'); check('알림이 안 되는 앱 속 브라우저: 안 된다고 보임', NOT(s) && /안 됨/.test(s.top), s);
+  await b.close(); srv.close(); console.log(`iphone-invite: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

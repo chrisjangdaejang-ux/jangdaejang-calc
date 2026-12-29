@@ -96,7 +96,7 @@
           return r.pushManager.getSubscription().then(function (old) { return old || r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k) }); })
             .then(function (sub) {
               return dgOf(r).then(function (dg) { return post(subBody(sub.endpoint, opt, pv, prevId(), keysOf(sub), dg)); }).then(function (res) {
-                if (!res || !res.ok || !res.id) return { ok: false, why: 'server' };
+                if (!res || !res.ok || !res.id || !keysOf(sub) || res.k === false) return { ok: false, why: 'server' };   // 12/29 열쇠가 없으면 서버가 아침 원고를 보낼 수 없음 → 켜졌다고 하지 않음
                 ls.set(STORE, JSON.stringify({ kv: keysOf(sub) ? 1 : 0, id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, g: (opt && opt.urgent ? (opt.codes || []) : []).map(String).filter(function (c) { return CODE.test(c); }).slice(0, 3), pv: pv ? 1 : 0, t: today(), h: today(), ep: String(sub.endpoint || '').slice(-24), os: sessMark(), o: res.o ? 1 : 0 })); ls.del(PREV);
                 return { ok: true, o: res.o ? 1 : 0, k: res.k ? 1 : 0 };
               });
