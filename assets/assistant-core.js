@@ -870,6 +870,10 @@
       const m = new Map((h.j || []).map(r => [r[1], r[0]]));
       if (S && isDate(S.date)) (S.trades || []).concat(S.rents || []).forEach(t => { if (sameDj(t, djPl(d)) && !(m.get(placeOf(t)) > S.date)) m.set(placeOf(t), S.date); });
       if (m.size) h.j = Array.from(m, x => [x[1], x[0]]); if (m.size < 2 && !Array.from(m.keys()).some(half)) return false; h.tr = []; h.rt = []; return true; };
+    /* 그 동네 자료를 오늘 확인했는지(12/29 ChatGPT #908): 엔진 win.t(매매)·win.r(전월세)의 st — ok 확인함 · none 이번에 다시 확인하지 않음(거래 없음 아님) · part/fail 받기 실패.
+       bad = 오늘 자료로 말할 수 없음(실패·일부 실패·지연·오래된 파일) → '확인 중' · day = 다시 확인하지 않은 때의 마지막 확인 날 → '○/○까지 확인'을 함께 적음 · 그 날이 일주일 넘게 지났으면 bad */
+    const kindSt = (S, k) => { const w = S && S.win && S.win[k]; if (!w) return {}; if (w.st === 'fail' || w.st === 'part' || (w.none && w.st !== 'none')) return { bad: 1 }; if (w.st !== 'none') return {}; const n = isDate(w.to) ? -dday(w.to, today) : NaN; return n >= 0 && n <= 7 ? { day: w.to } : { bad: 1 }; };
+    const srcSt = S => { if (!S) return { miss: 1 }; if (!isDate(S.date) || S.date !== today) return { miss: 1 }; const t = kindSt(S, 't'), r = kindSt(S, 'r'); return { t, r, miss: t.bad || r.bad ? 1 : 0 }; };
     ds.forEach(d => {
       const id = djId(d), h = H[id] || (H[id] = { tr: [], rt: [] }), S = briefs ? briefs[d.code] : null, mix = lotMix(d, h, S), lab = `${d.apt}${lots(d) ? `(${d.dong ? d.dong + ' ' : ''}${lotOf(d.jibun)})` : twin(d) && d.dong ? `(${d.dong})` : ''}${d.band ? ' ' + bandPy(d.band, d) : ''}`;
       if (S && isDate(S.date) && !mix) {
@@ -887,13 +891,16 @@
       }
       const tr = h.tr.slice().sort((a, b) => String(b[1]).localeCompare(String(a[1]))), rt = h.rt.slice().sort((a, b) => String(b[1]).localeCompare(String(a[1])));
       /* 12/28 대표: 거래 없는 단지가 한 줄씩 되풀이되지 않게 — 끝에 한 줄로 묶음 */
-      if (!tr.length && !rt.length) { (S && !mix ? none : wait).push({ d: djRef(d), lab }); return; }   // 묶음 줄에도 단지·평형을 남김(이름마다 단지 정보 링크)
+      if (!tr.length && !rt.length) { const q = srcSt(S); (!q.miss && !mix ? none : wait).push({ d: djRef(d), lab, q }); return; }   // 묶음 줄에도 단지·평형을 남김(이름마다 단지 정보 링크)
       const parts = [];
       if (tr.length) { const t = tr[0]; parts.push(`매매 ${tr.length}건 · 최근 ${won(t[2])}(${ymd8(t[1])}${t[3] !== '' ? ` ${t[3]}층` : ''})${t[4] !== '' && t[5] > 0 ? ` · 최근 2년 최고 ${won(t[5])}보다 ${pct(t[4])}` : ''}`); }
       if (rt.length) { const r = rt[0]; parts.push(`전월세 ${rt.length}건 · 최근 ${r[3] ? `보증금 ${won(r[2])}·월 ${won(r[3])}` : `전세 ${won(r[2])}`}${!r[3] && r[5] === '갱신' && r[6] !== '' && r[6] != null && r[4] > 0 ? `(갱신 전 ${renPreTxt(r[4], r[8], r[9], r[10])})` : ''}`); }
+      { const q = srcSt(S); if (!tr.length && (q.t || {}).bad) parts.push('매매 자료 확인 중'); if (!rt.length && (q.r || {}).bad) parts.push('전월세 자료 확인 중'); }   // 한쪽만 받았으면 못 받은 쪽도 밝힘
       lines.push(`${lab} · ${parts.join(' / ')}`); const rc = renCard(rt); rows.push(Object.assign({ d: djRef(d), lab, parts, line: lines[lines.length - 1] }, rc ? { ren: { from: rc.from, to: rc.to, m: rc.m } } : {}));
     });
-    if (none.length) { lines.push(`${none.map(x => x.lab).join(', ')} — 이번 주 새 거래 없음`); rows.push({ none: none.map(x => x.lab), ds: none.map(x => x.d), t: '이번 주 새 거래 없음', line: lines[lines.length - 1] }); }
+    const lateOf = k => none.map(x => x.q[k].day).filter(Boolean).sort()[0], md2 = v => `${+v.slice(5, 7)}/${+v.slice(8, 10)}`, late = [['매매', lateOf('t')], ['전월세', lateOf('r')]].filter(x => x[1]).map(x => `${x[0]} ${md2(x[1])}`).join('·');   // 여러 단지면 가장 이른 날
+    const noneT = '이번 주 새 거래 없음' + (late ? `(${late}까지 확인)` : '');
+    if (none.length) { lines.push(`${none.map(x => x.lab).join(', ')} — ${noneT}`); rows.push({ none: none.map(x => x.lab), ds: none.map(x => x.d), t: noneT, line: lines[lines.length - 1] }); }
     if (wait.length) { lines.push(`${wait.map(x => x.lab).join(', ')} — 오늘 자료 확인 중`); rows.push({ none: wait.map(x => x.lab), ds: wait.map(x => x.d), t: '오늘 자료 확인 중', line: lines[lines.length - 1] }); }
     const sig = sigId(lines.join('|'));
     return { hist: H, card: { id: 'mydj-' + today + '-' + sig, kind: 'mydj', pri: 133, head: '내 단지 이번 주', short: '내 단지 이번 주', list: lines, rows, nums,

@@ -147,19 +147,27 @@ function relax(want, shown) {
 /** 12/28 화면: 거래 없는 단지(none)·자료 확인 중(wait)은 줄마다가 아니라 끝에 한 줄로 묶음 → 기대 줄도 같은 차례로(거래 있는 단지 → 새 거래 없음 묶음 → 확인 중 묶음) */
 function groupLines(es) {
   const rows = es.filter(e => e.state === 'rows'), out = rows.slice();
-  [['none', '이번 주 새 거래 없음'], ['wait', '오늘 자료 확인 중']].forEach(([st, t]) => {
+  const first = k => es.filter(e => e.state === 'none' && e.asOf && e.asOf[k]).map(e => e.asOf[k]).reduce((a, b) => (!a || b < a ? b : a), ''), S8 = v => Number(v.split('-')[1]) + '/' + Number(v.split('-')[2]), L8 = [first('t') && '매매 ' + S8(first('t')), first('r') && '전월세 ' + S8(first('r'))].filter(Boolean).join('·');
+  [['none', '이번 주 새 거래 없음' + (L8 && '(' + L8 + '까지 확인)')], ['wait', '오늘 자료 확인 중']].forEach(([st, t]) => {
     const g = es.filter(e => e.state === st); if (!g.length) return;
     const text = g.map(e => e.label).join(', ') + ' — ' + t;   // 이름+평형(같은 이름 다른 동이면 동까지 — 기대 label 이 이미 구분)
     out.push({ combo: true, state: st, label: text, text, texts: [text], names: g.map(e => e.d ? e.d.apt : e.label), ds: g.map(e => e.d || null), sum: st === 'wait' ? `자료 확인 중인 관심 단지 ${g.length}곳` : `${rows.length || (es.some(e => e.state === 'none') && es.some(e => e.state === 'wait')) ? '나머지 관심 단지' : '관심 단지'} ${g.length}곳 · 새 거래 소식 없음` });   // 12/28 개인 비서형: 접힌 제목
   });
   return out;
 }
+/** 그 동네 자료 상태(화면 srcSt 와 따로 만든 규칙): 'ok' 오늘 확인 · {t|r: 날짜} 다시 확인하지 않아 그날까지만 확인 · bad 오늘 자료로 말할 수 없음 */
+function fresh(S, today) {
+  const o = { bad: { t: false, r: false }, asOf: {} }; if (!S || S.date !== today) return Object.assign(o, { none: false });
+  for (const k of ['t', 'r']) { const w = (S.win || {})[k]; if (!w) continue; const days = (Date.parse(today) - Date.parse(w.to)) / 864e5;
+    if (['fail', 'part'].includes(w.st)) o.bad[k] = true; else if (w.st === 'none') { if (days >= 0 && days <= 7) o.asOf[k] = w.to; else o.bad[k] = true; } else if (w.none) o.bad[k] = true; }
+  return Object.assign(o, { none: !o.bad.t && !o.bad.r });
+}
 function expectLine(d, S, hist, today, twin) {
   const label = d.apt + (twin === 'lot' ? '(' + (d.dong ? d.dong + ' ' : '') + lotN(d.jibun) + ')' : twin && d.dong ? '(' + d.dong + ')' : '') + (d.band ? ' ' + bandPy(d.band, d) : '');   // 같은 이름이 다른 동·구에도 있으면 동 이름(화면과 같은 규칙)
   const g = gather(d, S, hist, today), top = (a, f) => { const mx = a.reduce((m, x) => (String(x.dt) > m ? String(x.dt) : m), ''); return a.filter(x => String(x.dt) === mx).map(f); };
-  const e = { label, ren: g.rt.filter(r => r.rn && !r.mo).map(r => ({ pre: r.pre, dep: r.dep, prem: r.prem || 0, pe: r.pe || 0, cr: r.cr || 0, rr: r.rr, dt: r.dt })), trades: g.tr.length, rents: g.rt.length, state: g.tr.length || g.rt.length ? 'rows' : S && !mixed(S, d, hist, today) ? 'none' : 'wait', tradeTop: [], rentTop: [], parts: [] };
+  const e = { label, ren: g.rt.filter(r => r.rn && !r.mo).map(r => ({ pre: r.pre, dep: r.dep, prem: r.prem || 0, pe: r.pe || 0, cr: r.cr || 0, rr: r.rr, dt: r.dt })), trades: g.tr.length, rents: g.rt.length, state: g.tr.length || g.rt.length ? 'rows' : fresh(S, today).none && !mixed(S, d, hist, today) ? 'none' : 'wait', asOf: fresh(S, today).asOf, tradeTop: [], rentTop: [], parts: [] };
   if (e.state === 'wait') { e.text = `${label} · 오늘 자료 확인 중`; return e; }
-  if (e.state === 'none') { e.text = `${label} · 이번 주 새 거래 없음`; return e; }
+  if (e.state === 'none') { const A8 = Object.entries({ 매매: e.asOf.t, 전월세: e.asOf.r }).filter(x => x[1]).map(([n, v]) => `${n} ${Number(v.slice(5, 7))}/${Number(v.slice(8))}`).join('·'); e.text = `${label} · 이번 주 새 거래 없음${A8 ? `(${A8}까지 확인)` : ''}`; return e; }
   if (g.tr.length) {
     /* 가장 최근 날짜가 같은 거래가 여럿이면 그중 아무 거래나 화면에 보여도 맞음(후보를 모두 만든다) */
     e.tradeTop = top(g.tr, t => {
@@ -174,7 +182,7 @@ function expectLine(d, S, hist, today, twin) {
   }
   /* 후보 글자: 매매 후보 × 전월세 후보 */
   const T = e.tradeTop.length ? e.tradeTop : [null], R = e.rentTop.length ? e.rentTop : [null];
-  e.texts = []; T.forEach(t => R.forEach(r => e.texts.push(`${label} · ${[t && t.text, r && r.text].filter(Boolean).join(' / ')}`)));
+  e.texts = []; T.forEach(t => R.forEach(r => e.texts.push(`${label} · ${[t && t.text, r && r.text, !g.tr.length && fresh(S, today).bad.t && '매매 자료 확인 중', !g.rt.length && fresh(S, today).bad.r && '전월세 자료 확인 중'].filter(Boolean).join(' / ')}`)));
   e.text = e.texts[0];
   return e;
 }
@@ -249,11 +257,12 @@ function parseLine(txt, label) {
   const pre = label + ' · ';
   if (!String(txt).startsWith(pre)) { out.bad = '줄이 단지 이름으로 시작하지 않음'; return out; }
   out.label = label; const rest = txt.slice(pre.length);
-  if (rest === '이번 주 새 거래 없음') { out.state = 'none'; return out; }
+  if (/^이번 주 새 거래 없음(\([^)]*까지 확인\))?$/.test(rest)) { out.state = 'none'; return out; }
   if (rest === '오늘 자료 확인 중') { out.state = 'wait'; return out; }
   out.state = 'rows';
   const W = '((?:\\d+억)?\\s*(?:[\\d,]+만)?\\s*원)';
   for (const part of rest.split(' / ')) {
+    if (/^(매매|전월세) 자료 확인 중$/.test(part)) continue;
     let m = new RegExp(`^매매 (\\d+)건 · 최근 ${W}\\((\\d+/\\d+)(?: (\\d+)층)?\\)(?: · 최근 2년 최고 ${W}보다 ([+−])?([\\d.]+)%)?$`).exec(part);
     if (m) { out.trade = { n: +m[1], p: parseWon(m[2]), md: m[3], f: m[4] == null ? '' : +m[4], hi: m[5] ? parseWon(m[5]) : null, dr: m[7] != null ? (m[6] === '−' ? -1 : 1) * parseFloat(m[7]) : null, sign: m[7] != null ? (m[6] || '') : null }; continue; }
     m = new RegExp(`^전월세 (\\d+)건 · 최근 (?:전세 ${W}(?:\\(갱신 전 ${W}(?:·월 ${W}\\(전환율 ([\\d.]+)%로 환산 ${W}\\))?\\))?|보증금 ${W}·월 ${W})$`).exec(part);
