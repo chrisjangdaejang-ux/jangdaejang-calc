@@ -157,12 +157,15 @@
     LAYER_ALT.forEach(a => { if (a.cat === it.id) L.push(a.id); });
     return L;
   }
-  /** '장야주공단지'·'한산단지'처럼 단지 이름 속 '공단·산단'인가. '공단지역·산단지구·반월공단지정'(산업단지 이야기)은 아님(12/29 ChatGPT 검증 #965) */
+  /** '장야주공단지'·'한산단지역세권'처럼 단지 이름 속 '공단·산단'인가. '공단지역·산단지구·구미산단지원·전주공단지도'(산업단지 이야기)는 아님(12/29 ChatGPT 검증 #965·#973)
+      · '…주공단지…'는 전주·청주처럼 '주'로 끝나는 도시 이름이 아니면 늘 주공 단지
+      · 그 밖에는 '지' 뒤가 산업단지에 붙는 말(지역·지구·지정·지도·지대·지원)로 끝나거나 통계·현황 같은 말로 이어질 때만 산업단지 */
+  const CITYJU = /(전|광|청|원|양|충|진|경|파|여|영|상|나|제|공|성)주$/, INDTAIL = /^지(?:역|구|정|도|대|원)(?=$|별|내|안|통계|현황|가동|생산|고용|수출|분양|미분양|고시|해제|변경|면적|입주|사업|정책|금)/;
   function aptDanji(w, k) {
     let at = w.indexOf(k), any = false;
     while (at >= 0) {
-      const next = w.slice(at + k.length);
-      if (!(at > 0 && next[0] === '지' && !/^지(?:역|구|정(?!보))/.test(next))) return false;   // 산업단지로 읽을 자리가 하나라도 있으면 산업단지
+      const next = w.slice(at + k.length), pre = w.slice(0, at), jugong = k === '공단' && /주$/.test(pre) && !CITYJU.test(pre);
+      if (next[0] !== '지' || !(jugong || (at > 0 && !INDTAIL.test(next)))) return false;   // 산업단지로 읽을 자리가 하나라도 있으면 산업단지
       any = true; at = w.indexOf(k, at + 1);
     }
     return any;
