@@ -620,6 +620,10 @@
   }
   /* married: 혼인신고일(YYYY-MM-DD 등) 또는 'n'(미혼) — 길잡이 칸(married y/n + marDate)으로 바꿔 넘겨요. 만 30세 전 혼인이면 혼인신고일부터 무주택기간을 세요(주택공급에 관한 규칙 별표1).
      300문항 채점 12/5: 날짜를 그대로 넘겨 기혼도 미혼으로 계산되던 것 · 미혼을 넣을 방법이 없던 것 */
+  /* 청약 가점 산정표(engine #367 12/28 RE-MX023 광주 '가점은 어떻게 계산해요?' — 빠진 항목만 되묻고 점수 매기는 법을 말하지 않아 '일반 AI보다 못함'):
+     빠진 항목이 있어 총점을 못 낼 때도 산정표는 함께 돌려줌. 대표 12/23 22:46 '일부 점수를 내지 말고 빠진 항목을 한 번에 물음'은 그대로(총점·항목 합계는 내지 않음) */
+  const CY_RULE = { table: ['무주택 기간(최대 32점): 1년 미만 2점, 1년마다 2점씩, 15년 이상 32점(만 30세부터 — 그 전에 혼인했으면 혼인신고일부터)', '부양가족 수(최대 35점): 0명 5점, 1명마다 5점씩, 6명 이상 35점(본인 제외, 같은 주민등록표)', '청약통장 가입 기간(최대 17점): 6개월 미만 1점, 6개월~1년 2점, 이후 1년마다 1점, 15년 이상 17점', '세 항목을 더해 84점 만점'],
+    use: '가점 계산 방법을 물으면 이 산정표(항목별 점수 매기는 법)를 그대로 설명하고, 총점은 빠진 항목을 받은 뒤 계산한다고 하세요. 빠진 항목을 물을 때도 이 표를 함께 보여 주면 사용자가 스스로 가늠할 수 있어요' };
   TOOLS.chungyak = { t: '청약', d: 'married 는 혼인신고일(예: 2018-05-20) 또는 미혼이면 n. 기간으로만 말하면("무주택 5년"·"통장 10년") nohome_years·deps·acc_years 로 — 생년월일·가입일은 되묻지 않아요. 세 항목 중 말하지 않은 것은 비워 두면 도구가 빠진 항목만 한 번에 물을 말(ask)을 줘요 — 일부 점수만 내지 말고 그 질문을 하세요. 사용자가 대충·대략·어림을 원하면 rough y(빠진 항목은 최저~최고 범위로). 통장이 "7년 2개월"처럼 달까지면 acc_months(86), 배우자 통장은 spouse_acc_months, 집이 있으면 homeown y(무주택 점수 0).', args: { birth: { type: 'when' }, married: { type: 'str' }, homeown: { type: 'enum', opts: ['y', 'n'] }, deps: { type: 'int', min: 0, max: 20 }, accd: { type: 'when' }, csido: { type: 'str' }, nohome_years: { type: 'int', min: 0, max: 60 }, acc_years: { type: 'int', min: 0, max: 60 }, rough: { type: 'enum', opts: ['y', 'n'] }, acc_months: { type: 'int', min: 0, max: 720 }, spouse_acc_months: { type: 'int', min: 0, max: 720 }, no_acc: { type: 'enum', opts: ['y', 'n'] }, spouse_none: { type: 'enum', opts: ['y', 'n'] } },
     run(a, E) {
       /* 기간으로 말한 가점(12/16 일반 AI 비교 — '무주택 5년 부양가족 3명이면 몇 점?'에 생년월일·혼인일·통장 가입일을 되물어 미룸):
@@ -627,13 +631,13 @@
       const accM = a.acc_months != null ? +a.acc_months : a.acc_years != null ? Math.round(+a.acc_years * 12) : null;   // 통장 기간은 달 단위로(7년 2개월 = 86개월 — 독립 검증 12/23: 정수 년만 받아 달을 버림)
       /* 가점 항목을 하나도 말하지 않았으면(운영 시험 12/24 '이번에는 청약 가점 계산해줘' → 생년월일·통장 가입일을 물음) 생년월일 대신 세 항목을 한 번에 물음 */
       if (!a.birth && !a.accd && a.nohome_years == null && accM == null && a.no_acc !== 'y' && a.deps == null && a.rough !== 'y')
-        return { ok: false, why: 'need', need: ['nohome_years', 'deps', 'acc_years'], ask: { key: 'cy_score', t: '청약 가점을 내려면 무주택 기간(몇 년)·부양가족 수(본인 빼고)·청약통장 가입 기간(몇 년)을 알려 주세요', why: '이걸 여쭤보는 이유: 가점은 무주택 기간(최대 32점)·부양가족(35점)·통장 기간(17점)을 더한 84점 만점이에요 — 생년월일·가입일 대신 기간만 말해도 계산해요', opts: ['대충 범위로 알려 줘'] } };
+        return { ok: false, why: 'need', need: ['nohome_years', 'deps', 'acc_years'], rule: CY_RULE, ask: { key: 'cy_score', t: '청약 가점을 내려면 무주택 기간(몇 년)·부양가족 수(본인 빼고)·청약통장 가입 기간(몇 년)을 알려 주세요', why: '이걸 여쭤보는 이유: 가점은 무주택 기간(최대 32점)·부양가족(35점)·통장 기간(17점)을 더한 84점 만점이에요 — 생년월일·가입일 대신 기간만 말해도 계산해요', opts: ['대충 범위로 알려 줘'] } };
       if ((a.nohome_years != null || accM != null || a.no_acc === 'y') && !a.birth && !a.accd) {
         /* 대표 12/23 22:46: 정보가 부족하면 일부 점수('통장 7년 → 9점')를 내지 말고 빠진 항목을 한 번에 물음(왜 묻는지 한 줄·고를 말). '대충'이면 rough y — 빠진 항목은 최저~최고 범위로 */
         const KO = { nohome_years: '무주택 기간(몇 년)', deps: '부양가족 수(본인 빼고 같은 주민등록표 가족)', acc_years: '청약통장 가입 기간(몇 년)' };
         const own = a.homeown === 'y', lack = ['nohome_years', 'deps', 'acc_years'].filter(k => k === 'acc_years' ? (accM == null && a.no_acc !== 'y') : k === 'nohome_years' ? (!own && a.nohome_years == null) : a[k] == null);   // 집이 있으면 무주택 점수는 0점(물을 필요 없음 — 공용 청약 엔진 CY.homeless 와 같음)
         const jo = (w, x, y) => { const c = String(w).replace(/\([^()]*\)$/, '').trim().slice(-1).charCodeAt(0) - 0xAC00; return w + (c >= 0 && c % 28 ? x : y); }, nm = ks => ks.map(k => KO[k].replace(/\(.*\)$/, '')).join('·');
-        if (lack.length && a.rough !== 'y') return { ok: false, why: 'need', need: lack, ask: { key: 'cy_score', t: `청약 가점을 정확히 내려면 ${jo(lack.map(k => KO[k]).join('·'), '을', '를')}${lack.length > 1 ? ' 함께' : ''} 알려 주세요`,
+        if (lack.length && a.rough !== 'y') return { ok: false, why: 'need', need: lack, rule: CY_RULE, ask: { key: 'cy_score', t: `청약 가점을 정확히 내려면 ${jo(lack.map(k => KO[k]).join('·'), '을', '를')}${lack.length > 1 ? ' 함께' : ''} 알려 주세요`,
           why: '이걸 여쭤보는 이유: 가점은 무주택 기간(최대 32점)·부양가족(35점)·통장 기간(17점)을 더한 84점 만점이라, 한 항목만 빠져도 총점이 수십 점 달라져요', opts: ['대충 범위로 알려 줘'] } };
         const rough = lack.length > 0, lo0 = { nohome_years: 0, deps: 5, acc_years: 1 }, hi0 = { nohome_years: 32, deps: 35, acc_years: 17 };
         const rows = [], basis = []; let sum = 0, max = 0;
