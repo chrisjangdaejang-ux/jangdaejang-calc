@@ -220,21 +220,27 @@
   }
   /** 값의 주인 확인: 글에서 금액마다 '바로 앞에 나온 대상'(단지 이름 또는 지역)을 찾아, 단지의 값이라고 쓴 금액이 다른 대상의 값이면 그 문장을 짚음.
       말투(가격은·중간값은…)를 보지 않고 이름과 값의 짝만 봄 — 자리표시로 썼든 숫자로 바로 썼든 같음 → { text(그 문장을 뺀 글), bad: [{ ent, v, right }] } */
+  /** 글 속 금액 → [{ v 만 원, at, end }] — '28억 5,000만 원'·'28.5억'·'28억5천'·'2,850,000,000원'·'133만 3천 원'·'0원'까지 같은 단위로(글에서 쉼표·별표를 뺀 자리) */
+  const flatMoney = s => S(s).replace(/(\d),(?=\d{3})/g, '$1').replace(/\*/g, '');
+  function moneyAt(s) { const N = '\\d+(?:\\.\\d+)?', re = new RegExp(`(?:(${N})\\s*억)?\\s*(?:(${N})\\s*천\\s*(?=만|\\s*원|\\s|$|[^\\d]))?\\s*(?:(${N})\\s*백\\s*(?=만))?\\s*(?:(${N})?\\s*만)?\\s*(?:(${N})\\s*천\\s*(?=원))?\\s*(?:(\\d+)\\s*(?=원))?\\s*(원)?`, 'g'), out = [];
+    for (const m of s.matchAll(re)) { if (!m[0].trim() || !(m[1] || m[2] || m[3] || m[4] || m[5] || m[6])) continue; const man = /만/.test(m[0]), eok = !!m[1]; let v = (m[1] ? +m[1] * 1e4 : 0) + (m[3] ? +m[3] * 100 : 0) + (m[4] ? +m[4] : 0) + (m[5] ? +m[5] / 10 : 0) + (m[6] ? +m[6] / 1e4 : 0);
+      if (m[2]) v += man || eok ? +m[2] * 1000 : m[7] ? +m[2] / 10 : 0; if (!(eok || man || m[7])) continue; const lead = /^\s*/.exec(m[0])[0].length; out.push({ v, at: m.index + lead, end: m.index + m[0].trimEnd().length }); } return out; }
   function owner(text, facts) {
     const E = [...new Set((facts || []).map(f => f && f.ent).filter(Boolean))].sort((a, b) => b.length - a.length), bad = []; if (!E.length) return { text: S(text), bad };
-    /* 금액을 만 원으로('28.5억'·'28억 5,000만 원'·'28억5천' 같은 값) */
-    const nv = v => { const x = S(v).replace(/[\s,*]/g, ''), e = /([\d.]+)억/.exec(x), r0 = e ? x.slice(e.index + e[0].length) : x, k = /^([\d.]+)만/.exec(r0) || (!e && /([\d.]+)만/.exec(x)), c = /^([\d.]+)천/.exec(r0); return String(Math.round((e ? +e[1] * 1e4 : 0) + (k ? +k[1] : c ? +c[1] * 1000 : 0))); };
-    const MON = /\d[\d,]*(?:\.\d+)?\s*억(?:\s*[\d,]+\s*(?:만|천만?))?(?:\s*원)?|[\d,]+\s*만\s*원/g, val = new Map(), other = new Map();
-    for (const f of facts) { if (!f || !f.v) continue; (S(f.v).match(MON) || []).forEach(m => { const k = nv(m), M = f.ent ? val : other; if (!M.has(k)) M.set(k, new Set()); M.get(k).add(f.ent ? f.ent + '\u0001' + (f.st || '') : ''); }); }
-    const regs = [...new Set((facts || []).filter(f => f && !f.ent && f.kind).flatMap(f => S(f.kind).split(/[\s·]+/)).filter(w => /^[가-힣0-9]{2,}(동|구|시|군|읍|면)$/.test(w)))].concat(['이 지역', '지역 전체', '동네 전체', '지역', '동네', '단지 전체', '전체 단지']);
-    const CMPW = /(보다|대비|비교|높|낮|차이|반면|비싸|비싼|저렴)/;
-    const check = sen => { const P = []; let left = sen; E.forEach(n => { let k; while ((k = left.indexOf(n)) >= 0) { P.push({ at: k, ent: n, end: k + n.length }); left = left.slice(0, k) + '\u0002'.repeat(n.length) + left.slice(k + n.length); } }); if (!P.length) return true;
-      /* 지역 이름이 주인이 되는 것은 '청담동은·청담동의·청담동 전체'처럼 그 자체가 주어이거나 견주는 문장일 때 — '래미안은 청담동 평균인 28억에 거래'의 주인은 래미안 */
-      regs.forEach(w => { let k = -1; while ((k = left.indexOf(w, k + 1)) >= 0) if (CMPW.test(sen) || /^\s*\**\s*(?:은|는|이|가|의|도|전체|지역|아파트\s*전체|아파트는|아파트의)/.test(left.slice(k + w.length)) || /(지역|동네|전체)/.test(w)) P.push({ at: k, ent: '', end: k + w.length }); }); P.sort((a, b) => a.at - b.at); let ok = true;
-      for (const m of sen.matchAll(MON)) { const p = P.filter(x => x.at < m.index).pop(); if (!p || !p.ent) continue; const k = nv(m[0]), V = val.get(k), mine = V ? [...V].filter(z => z.split('\u0001')[0] === p.ent).map(z => z.split('\u0001')[1]) : [], mid = sen.slice(p.end, m.index);
-        /* 같은 단지라도 가운데값과 최근 거래는 다른 값: 바로 앞에 적은 통계 이름과 맞는지 */
-        const lb = [...mid.matchAll(/(가운데값|중간값|대표값|평균)|(가장\s*최근|최근\s*거래|최근\s*계약|마지막\s*거래)/g)].pop(), need = lb ? (lb[1] ? 'med' : 'last') : '';
-        if (mine.length ? !need || mine.indexOf(need) >= 0 : !(V || other.has(k))) continue; ok = false; bad.push({ ent: p.ent, v: m[0].trim(), right: (facts.find(f => f.ent === p.ent && (!need || f.st === need)) || {}).v || '' }); }
+    const vals = new Map(), others = new Set(), rd = v => Math.round(v);
+    for (const f of facts) { if (!f || !f.v) continue; moneyAt(flatMoney(f.v)).forEach(m => { if (f.ent) { if (!vals.has(f.ent)) vals.set(f.ent, []); vals.get(f.ent).push({ v: rd(m.v), st: f.st || '' }); } else others.add(rd(m.v)); }); }
+    const regs = [...new Set((facts || []).filter(f => f && !f.ent && f.kind).flatMap(f => S(f.kind).split(/[\s·]+/)).filter(w => /^[가-힣0-9]{2,}(동|구|시|군|읍|면)$/.test(w)))].concat(['지역', '동네', '전체 단지', '단지 전체']);
+    const CMPW = /(보다|대비|비교|높|낮|차이|반면|비싸|비싼|저렴|웃돌|밑돌)/, OTHER = /(대출|세금|취득세|양도세|보증금|전세|월세|갭|현금|예산|자금|관리비|수수료|한도|소득|㎡당|평당)/, DIFF = /^\s*(?:원)?\s*(?:정도|가량|쯤)?\s*(?:더\s*)?(?:높|낮|비싸|비싼|싸|저렴|차이|위|아래|많|적|오른|내린|상승|하락)/;
+    /* 금액마다 주인을 정함: 바로 앞의 단지·지역, 앞에 없으면 뒤에 나오는 첫 단지('28.5억 원 — 래미안…의 가운데값'). 단지가 주어인 문장 안의 지역 낱말은 견주는 말이거나 스스로 주어일 때만 주인 */
+    const check = sen0 => { const sen = flatMoney(sen0), P = []; let left = sen; E.forEach(n => { let k; while ((k = left.indexOf(n)) >= 0) { P.push({ at: k, ent: n, end: k + n.length }); left = left.slice(0, k) + '\u0002'.repeat(n.length) + left.slice(k + n.length); } }); if (!P.length) return true; const first = Math.min(...P.map(p => p.at)), T = moneyAt(sen);
+      regs.forEach(w => { let k = -1; while ((k = left.indexOf(w, k + 1)) >= 0) { const af = left.slice(k + w.length); if (k < first || CMPW.test(sen) || /^\s*(?:아파트|전체|평균|가운데값)?\s*(?:은|는|이|가|의|도)(?=[\s\d])/.test(af)) P.push({ at: k, ent: '', end: k + w.length }); } }); P.sort((a, b) => a.at - b.at); let ok = true; const mineOf = n => vals.get(n) || [];
+      for (const m of T) { const p = P.filter(x => x.at < m.at).pop() || P.find(x => x.ent && x.at >= m.end); if (!p || !p.ent) continue; const k = rd(m.v), mid = p.at < m.at ? sen.slice(p.end, m.at) : sen.slice(p.end, p.end + 24);
+        const lb = [...mid.matchAll(/(가운데값|중간값|대표값|평균)|(가장\s*최근|최근\s*거래|최근\s*계약|마지막\s*거래)/g)], L0 = p.at < m.at ? lb.pop() : lb[0], need = L0 ? (L0[1] ? 'med' : 'last') : '', M = mineOf(p.ent).filter(z => Math.abs(z.v - k) <= 1);
+        if (M.length && (!need || M.some(z => z.st === need))) continue;
+        const known = others.has(k) || [...vals.values()].some(a => a.some(z => Math.abs(z.v - k) <= 1));
+        if (!known) { if (OTHER.test(mid) || OTHER.test(sen.slice(m.end, m.end + 14))) continue;   // 그 단지의 매매 값이 아닌 다른 금액
+          if (DIFF.test(sen.slice(m.end))) { const all = [...others, ...[...vals.values()].flat().map(z => z.v)], mv = mineOf(p.ent).map(z => z.v).concat(...P.filter(z => z.ent).map(z => mineOf(z.ent).map(y => y.v))); if (mv.some(a => all.some(b => Math.abs(Math.abs(a - b) - k) <= 1))) continue; } }   // 두 값의 차이를 바르게 셈한 것
+        ok = false; bad.push({ ent: p.ent, v: sen.slice(m.at, m.end).trim(), right: (facts.find(f => f.ent === p.ent && (!need || f.st === need)) || {}).v || '' }); }
       return ok; };
     const out = S(text).split('\n').map(l => /^\s*\|/.test(l) ? (check(l) ? l : null) : l.split(/(?<=[.!?])\s+/).filter(check).join(' ')).filter(l => l != null).join('\n').replace(/\n{3,}/g, '\n\n').trim();
     if (!bad.length) return { text: S(text), bad };
@@ -330,7 +336,7 @@
     const n = v => v.toLocaleString('ko-KR'), py = p => n(Math.round(o.money / p)), sq = p => n(Math.round(o.money / p * 3.305785)), bs = U.what ? ` 단가는 ${U.what} 자료 기준이에요.` : '';
     return (U.one ? `${won(o.money)}을 ${S(U.one.t).replace(/\s*가운데값$/, '')} 가운데값 ${U.one.v}${U.one.s ? `(${U.one.s})` : ''}으로 나누면 약 ${py(lo)}평(약 ${sq(lo)}㎡)이에요.`
       : lo === hi ? `${won(o.money)}을 3.3㎡당 ${won(lo)}으로 나누면 약 ${py(lo)}평이에요.` : `${won(o.money)}을 앞서 본 곳들의 3.3㎡당 ${won(lo)}~${won(hi)}으로 나누면 약 ${py(hi)}~${py(lo)}평(약 ${sq(hi)}~${sq(lo)}㎡)이에요.`) + bs; }
-  const API = { factsOf, fill, owner, USE, BUILD, fullSpan, saidCond, sureCond, argConflict, onlyMoney, unitFor, pyIn, pySentence, PYQ };
+  const API = { factsOf, fill, owner, moneyAt, flatMoney, USE, BUILD, fullSpan, saidCond, sureCond, argConflict, onlyMoney, unitFor, pyIn, pySentence, PYQ };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_FACTS = API;
 })(typeof window !== 'undefined' ? window : globalThis);
