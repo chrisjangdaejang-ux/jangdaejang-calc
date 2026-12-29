@@ -665,10 +665,10 @@
         if (/^(n|no|미혼|아니요|아니오)$/i.test(m)) { b.married = 'n'; b.marDate = ''; }
         else if (ISO.test(m) || YM.test(m) || YY.test(m)) { b.married = 'y'; b.marDate = dateOf(m).d; }
         else if (/^(y|yes|기혼|네|예)$/i.test(m)) b.married = 'y';
-        else return { ok: false, why: 'args', need: ['married'] };
+        else return { ok: false, why: 'args', need: ['married'], rule: CY_RULE };
       }
       ['birth', 'accd'].forEach(k => { if (b[k] && !ISO.test(b[k])) b[k] = dateOf(b[k]).d; });
-      return viaSolve('cy_where', b, E);
+      return Promise.resolve(viaSolve('cy_where', b, E)).then(vs => vs && vs.ok === false && /^(need|args)$/.test(String(vs.why || '')) ? Object.assign({}, vs, { rule: CY_RULE }) : vs);   // 날짜 경로(생년월일·가입일)·부양가족만 입력도 빠진 항목을 물을 때 산정표를 함께(ChatGPT HOLD #954 8170284096)
     } };
   TOOLS.redev_stage = { t: '재개발 단계', args: { stage: { type: 'enum', opts: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'], req: 1 } },
     run: (a, E) => viaSolve('redev_stage', a, E) };
