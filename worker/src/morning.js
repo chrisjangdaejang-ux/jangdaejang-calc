@@ -264,14 +264,18 @@ export async function dailyMorning(env, now, deps) {
   const open = () => { const el = clock() - t0; return el <= DAILY_MS && phaseOf(now + el) === 'send'; };   // 08:00~08:59 · 한 실행 240초
   let used = 1, more = false, recorded = true, why = '', tg = null, request = deps.pend || run + '-' + dailyRid(), retry = 0, pend;
   if (max < 16 || !open()) return { act: 'skip', why: 'limit', more: true, held: 0, total: 0, withKey: 0 };
-  const ask = async () => { tg = null; for (let i = 0; i < 2 && !tg; i++) { tg = await call(Object.assign({ action: 'pushDailyTargets', request, limit: DAILY_BATCH }, msg), 40000); used += 2; if (tg && tg.err === 'server') tg = null; } };
+  const ask = async free => { tg = null; for (let i = 0; i < 2 && !tg; i++) { tg = await call(Object.assign({ action: 'pushDailyTargets', request, limit: DAILY_BATCH }, msg, free ? { free } : {}), 40000); used += 2; if (tg && tg.err === 'server') tg = null; } };
   let moved = 0;
   await ask();
-  if (deps.pend && tg && !tg.ok) { request = run + '-' + dailyRid(); await ask(); }   // 기억해 둔 번호를 더 쓸 수 없음(원고가 새 판으로 바뀜 등) → 새 번호로
+  /* 기억해 둔 번호(한 대도 시작하지 않은 것이 확실)를 원고가 새 판으로 바뀌어 더 쓸 수 없으면(request_done): 그 번호가 잡아 둔 기기를 같은 잠금 안에서 놓아주고 새 원고로 다시 잡음(free — #978).
+     새 번호는 기억한 번호에서 정해진 모양(끝에 b)으로 만들어, 이 답까지 유실돼도 다음 알람이 같은 순서로 이어 감. 원고가 잇달아 바뀌는 것까지 세 번 */
+  const free = []; let root0 = deps.pend;
+  while (root0 && tg && tg.err === 'request_done' && free.length < 3) { free.push(request); request += 'b'; await ask(free); }
+  if (tg) root0 = '';   // 답을 받았으면 앞 번호는 정리됨 — 이 뒤로 답을 못 받으면 그때의 번호를 기억
   for (;;) {
     /* 명단 답을 끝내 못 받음(연결 문제): 서버는 이 번호로 기기를 잡아 뒀을 수 있지만 여기서는 한 대도 시작하지 않았으니, 번호를 기억했다가 다음 알람이 '같은 번호'로 물음
        → 잡아 둔 기기를 그대로(그사이 계정이 바뀐 기기는 놓아주고) 돌려받아 빠짐도 중복도 없음(#978 — 답이 두 번 유실) */
-    if (!tg) { why = 'targets'; more = true; retry = 1; pend = request; break; }
+    if (!tg) { why = 'targets'; more = true; retry = 1; pend = root0 || request; break; }
     if (!tg.ok) { why = 'targets'; more = sum.n > 0; break; }
     const items = tg.items;
     if (tg.proto !== 2 || tg.request !== request) { why = 'server_old'; break; }
