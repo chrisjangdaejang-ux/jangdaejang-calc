@@ -181,7 +181,7 @@ body{background:var(--page)}
 .aicap{font-size:12px;font-weight:700;color:#4E5968;background:#F2F4F6;border-radius:999px;padding:2px 8px;margin-right:auto;white-space:nowrap}
 .soon{text-align:center;padding:60px 10px}.soon p{color:var(--sub2)}
 .lay{display:grid;gap:14px;align-items:start}
-@media(min-width:1000px){.lay{grid-template-columns:minmax(0,1fr) 340px}.side{position:sticky;top:12px}}
+@media(min-width:1000px){.lay{grid-template-columns:minmax(0,1fr) 340px}.side{position:sticky;top:80px;max-height:calc(88vh - 90px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}}   /* 12/29: 머리줄 뒤로 숨던 [맞춤 소식 받기]가 늘 보이게 — 길면 칸 안에서 넘김 */
 /* 휴대폰: 대화가 먼저 — 맞춤 소식·설정은 맨 위 한 줄(누르면 펼침), 입력칸은 아래 고정 */
 .setbar{display:none}
 .memlist:empty,.smsg:empty{display:none}
