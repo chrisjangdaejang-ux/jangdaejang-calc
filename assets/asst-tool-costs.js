@@ -140,13 +140,34 @@
     return { args: a };
   }
 
-  /** 상환 도구를 부른 답의 '월 N만 원'이 그 도구가 낸 값인지. 다르면 그 문장들 — 계산이 막혔는데 AI 가 남은 숫자로 답한 것 포함 */
+  /** 상환 도구를 부른 답의 금액이 '그 금액에 붙은 조건'의 값인지. ① 금액은 억·천만·만·천·원 어떤 표기든 만 원으로 ② 문장(표는 칸 이름까지)에서 방식·금리·기간·원금·첫/마지막 달을 읽고, 적지 않은 것은 조회한 조건
+      ③ 조회한 조건의 값이면 맞음 ④ 다른 조건을 분명히 적은 값은 그 조건으로 다시 계산해 맞고, 답 안에 조회한 조건의 값도 함께 있을 때만(견줌) 맞음 — 묻지 않은 조건의 값만 말한 답은 틀림(#984).
+      틀린 문장 목록을 돌려줌 */
+  const LTYPE = [['pr', /원금\s*균등/g], ['eq', /원리금\s*균등|매달\s*같은\s*금액/g], ['bl', /이자만|만기\s*일시|거치/g]];
+  /** 글 속 금액 → [{ v 만 원, at, end }] */
+  function moneyAt(s) { const N = '\\d+(?:\\.\\d+)?', re = new RegExp(`(?:(${N})\\s*억)?\\s*(?:(${N})\\s*천\\s*(?=만|\\s*원|\\s|$|[^\\d]))?\\s*(?:(${N})\\s*백\\s*(?=만))?\\s*(?:(${N})?\\s*만)?\\s*(?:(${N})\\s*천\\s*(?=원))?\\s*(?:(\\d+)\\s*(?=원))?\\s*(원)?`, 'g'), out = [];
+    for (const m of s.matchAll(re)) { if (!m[0].trim() || !(m[1] || m[2] || m[3] || m[4] || m[5] || m[6])) continue; const man = /만/.test(m[0]), eok = !!m[1]; let v = (m[1] ? +m[1] * 1e4 : 0) + (m[3] ? +m[3] * 100 : 0) + (m[4] ? +m[4] : 0) + (m[5] ? +m[5] / 10 : 0) + (m[6] ? +m[6] / 1e4 : 0);
+      if (m[2]) v += man || eok ? +m[2] * 1000 : m[7] ? +m[2] / 10 : 0; if (!(v > 0) || !(eok || man || m[7])) continue; const lead = /^\s*/.exec(m[0])[0].length; out.push({ v, at: m.index + lead, end: m.index + m[0].trimEnd().length }); } return out; }
   function loanWrong(text, results) {
-    const L = (results || []).filter(x => x && x.tool === 'loan_payment'); if (!L.length) return []; const A = new Set();
-    const addN = o => { (JSON.stringify(o).replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(?:\.\d+)?/g) || []).forEach(x => { A.add(Math.round(+x)); A.add(Math.floor(+x)); A.add(Math.ceil(+x)); }); };
-    L.filter(x => x.r && x.r.ok).forEach(x => addN([x.r.value.month, x.r.value.rows, x.r.value.other_rates, x.r.value.grace_say, x.r.value.month_say])); (results || []).filter(x => x && x.tool !== 'loan_payment' && x.r && x.r.ok).forEach(x => addN(x.r.value || {}));
-    return String(text || '').split(/\n|(?<=[.!?])\s+/).filter(s => [...s.replace(/(\d),(?=\d{3})/g, '$1').matchAll(/(?:월|매달|매월|한\s*달(?:에)?|상환액[은는이가]?|첫\s*달)[^\d\n.]{0,14}(\d+(?:\.\d+)?)\s*만\s*원/g)].some(m => !A.has(Math.round(+m[1]))));
-  }
+    const L = (results || []).filter(x => x && x.tool === 'loan_payment'); if (!L.length) return []; const OK = L.filter(x => x.r && x.r.ok && x.r.value).map(x => x.r.value);
+    const oth = new Set(); (results || []).filter(x => x && x.tool !== 'loan_payment' && x.r && x.r.ok).forEach(x => (JSON.stringify(x.r.value || {}).replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(?:\.\d+)?/g) || []).forEach(n => oth.add(Math.round(+n))));
+    const eqv = (x, y) => y > 0 && Math.abs(x - y) <= Math.max(0.6, y * 0.01), NOTPAY = /(소득|연봉|월급|월세|보증금|집값|매매|시세|가격|관리비|생활비|취득세|수수료|한도|빌리|빌려|대출(?:금|액|원금)?|원금|잔금)\s*(?:이|가|은|는|을|를|만)?\s*(?:약|대략)?\s*\**\s*$/;
+    /** 한 토막의 금액 판정 → [{ k: 'main'|'alt'|'bad' }] */
+    const judge = (s0, col) => { const s = s0.replace(/(\d),(?=\d{3})/g, '$1').replace(/\*/g, ''), toks = moneyAt(s), near = (re, at, skip) => { const M = [...s.matchAll(re)].filter(m => !(skip && skip(m))); return M.filter(m => m.index <= at).pop() || M[0] || null; }, res = [];
+      toks.forEach((k, ki) => { const from = ki ? toks[ki - 1].end : 0, pre = s.slice(Math.max(from, k.at - 40), k.at), post = s.slice(k.end, k.end + 14); if (NOTPAY.test(pre) || /^\s*(?:원\s*)?(?:을|를)?\s*(?:대출|빌리|빌려|빌린)/.test(post)) return;
+        const tot = /(총\s*이자|이자\s*(?:총액|합계|총합)|이자(?:는|만)?\s*(?:모두|전부|총))/.test(pre) || (col && /총\s*이자/.test(col)), range = ki && /^\s*(?:원)?\s*(?:~|→|에서|부터|-)\s*(?:점점|차츰)?\s*(?:줄어)?\s*(?:마지막\s*달)?\s*$/.test(pre) && res.some(z => z.ki === ki - 1), mon = !tot && (range || /(월(?!세|급|소득)|매달|매월|한\s*달|다달이|상환액|상환금|납입액|갚(?:는|을|아)|첫\s*달|첫\s*회|마지막\s*(?:달|회)|부담)/.test(pre) || (col && /(월(?!세)|매달|매월|상환|납입|첫\s*달|마지막)/.test(col)) || /^\s*(?:원)?\s*(?:씩|을|를)?\s*(?:매달|매월|다달이|씩)/.test(post)); if (!tot && !mon) return;
+        if (!OK.length) { res.push({ ki, k: oth.has(Math.round(k.v)) ? 'main' : 'bad' }); return; }
+        let ty = null; { let b = null; LTYPE.forEach(([t, re]) => { for (const m of s.matchAll(re)) { const d = m.index <= k.at ? k.at - m.index : (m.index - k.at) + 200; if (!b || d < b.d) b = { t, d }; } }); ty = b && b.t; }
+        const rt = near(/(\d+(?:\.\d+)?)\s*(?:%|퍼센트|프로)/g, k.at, m => +m[1] > 20 || /(LTV|DSR|DTI|전세가율|비율|한도|의)\s*(?:은|는|이|가)?\s*$/i.test(s.slice(0, m.index))), yr = near(/(\d+)\s*년(?!\s*\d+\s*월)/g, k.at, m => +m[1] > 50), pr = toks.filter((z, zi) => z !== k && z.v >= 100 && (/(대출(?:금|액|원금)?|원금)\s*(?:이|가|은|는|을|를)?\s*$/.test(s.slice(Math.max(0, z.at - 9), z.at)) || /^\s*(?:원\s*)?(?:을|를)?\s*(?:대출|빌리|빌려|빌린|원금)/.test(s.slice(z.end, z.end + 10)))).map(z => z.v)[0];
+        const near2 = pre + ' ' + (col || ''), iF = Math.max(near2.lastIndexOf('첫'), near2.lastIndexOf('처음')), iL = Math.max(near2.lastIndexOf('마지막'), near2.lastIndexOf('끝')), end = range ? 'last' : iL > iF ? 'last' : iF >= 0 ? 'first' : '';
+        const val = (v, q, type) => { const r = loanPayment(Object.assign({}, q, { type })); if (!r.ok) return null; if (tot) return r.value.total_interest; if (type === 'pr') return end === 'last' ? +String(r.value.rows[1][1]).replace(/,/g, '').split('→')[1].replace(/[^\d.]/g, '') : r.value.month; return r.value.month; };
+        let got = 'bad'; for (const v of OK) { const q0 = { principal: v.principal, years: v.years, rate: v.rate_pct, grace: v.grace_months || 0 }, t0 = v.type || 'eq', q = Object.assign({}, q0, pr ? { principal: pr } : {}, yr ? { years: +yr[1] } : {}, rt ? { rate: +rt[1] } : {}), type = ty || t0, same = eqv(q.principal, q0.principal) && q.years === q0.years && Math.abs(q.rate - q0.rate) < 1e-9 && type === t0, x = val(v, q, type); if (x != null && eqv(k.v, x)) { if (same) { got = 'main'; break; } got = 'alt'; } }
+        res.push({ ki, k: got }); }); return res; };
+    const all = []; let head = null; String(text || '').split('\n').forEach(l => { if (/^\s*\|/.test(l)) { const c = l.trim().replace(/^\||\|$/g, '').split('|').map(x => x.trim()); if (c.every(x => /^:?-+:?$/.test(x))) return; if (!head) { head = c; return; } all.push({ l, J: c.flatMap((x, i) => (i ? judge([c[0], head[i] || '', x].join(' '), `${c[0]} ${head[i] || ''}`) : [])) }); return; } head = null;
+      l.split(/(?<=[.!?])\s+/).forEach(x => all.push({ l: x, J: judge(x) })); });
+    const main = all.some(z => z.J.some(y => y.k === 'main')); return all.filter(z => z.J.some(y => y.k === 'bad' || (y.k === 'alt' && !main))).map(z => z.l); }
+  /** 틀린 문장을 뺀 뒤 넣을 한 문장(도구 값 그대로) */
+  function loanSay(results) { const x = (results || []).filter(z => z && z.tool === 'loan_payment' && z.r && z.r.ok && z.r.value).pop(); if (!x) return ''; const v = x.r.value, N = { eq: '원리금균등', pr: '원금균등', bl: '만기일시(이자만)' }; return `대출 ${won(v.principal)}을 ${v.years}년 동안 연 ${v.rate_pct}% ${N[v.type]}으로 갚으면 ${v.month_say}이에요${x.r.assume && x.r.assume.length ? `(${x.r.assume[0].replace(/했어요.*$/, '')} 했어요)` : ''}.`; }
 
   const DEFS = {
     loan_payment: { t: '정해진 대출 원금의 월 상환액·총이자(원리금균등·원금균등·이자만)', d: '빌리는 금액(원금)이 정해진 질문 — "4억 대출 30년이면 한 달에 얼마", "3억 빌리면 매달", 이자 총액·거치. principal(만 원)·years 필수, rate(연 %)는 말했을 때만, type eq 원리금균등·pr 원금균등·bl 이자만. 집값으로 얼마까지 빌릴 수 있나(한도)는 loan_limit.',
@@ -172,7 +193,7 @@
       : `전세가율이 ${ratio}%(전세 ${won(j)} · 매매 ${won(p)})로 높아 집값이 조금만 내려도 보증금을 돌려주기 어려울 수 있어요 — 깡통전세 위험 신호예요`;
     return { level: j >= p ? 'over' : 'high', ratio, say, use: '이 말을 답 첫머리에 그대로 쓰고, 갭이 작거나 마이너스인 것을 돈이 남는다·소액 투자 기회처럼 말하지 마세요. 전세 안전 점검 화면을 함께 안내하세요', link: RISK_LINK };
   }
-  const API = { DEFS, loanPayment, loanArgs, loanWrong, closingCosts, refiCalc, hugCheck, jeonseRisk, RISK_LINK };
+  const API = { DEFS, loanPayment, loanArgs, loanWrong, loanSay, closingCosts, refiCalc, hugCheck, jeonseRisk, RISK_LINK };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_XCOST = API;
 })(typeof window !== 'undefined' ? window : globalThis);
