@@ -10,16 +10,20 @@ const PAGES = ['', 'assistant/', 'map/', 'mine/', 'all/', 'value/', 'buy/', 'che
 const MT = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml', png: 'image/png' };
 const srv = http.createServer((q, s) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'Content-Type': (MT[f.split('.').pop()] || 'application/octet-stream') + ';charset=utf-8' }); fs.createReadStream(f).pipe(s); });
 /** 화면에서: 보이고(크기·투명도) 스크롤해 가운데로 옮겼을 때 다른 것에 가려지지 않는 단추·링크·입력칸 */
-const collect = () => {
+const collect = async () => {
+  const frame = () => new Promise(r => { let d = 0; const f = () => { if (!d) { d = 1; r(); } }; requestAnimationFrame(f); setTimeout(f, 60); });
   const out = {}, name = e => e.id ? '#' + e.id : (e.getAttribute('data-pan') ? 'pan:' + e.getAttribute('data-pan') : e.tagName.toLowerCase() + ':' + String(e.getAttribute('aria-label') || e.textContent || e.placeholder || e.getAttribute('href') || '').replace(/\s+/g, ' ').replace(/\d+/g, '0').trim().slice(0, 28));
-  document.querySelectorAll('button,a[href],input,select,textarea,summary,[role=button]').forEach(e => {
-    if (e.id === 'toEnd' || e.closest('#chat .gch-log')) return;   // 대화 내용(아침 원고·소식 단추)은 날마다 바뀜 — 고정된 단추·메뉴만
-    let r = e.getBoundingClientRect(); const st = getComputedStyle(e);
-    if (r.width < 8 || r.height < 8 || st.visibility !== 'visible' || +st.opacity < .1 || e.type === 'hidden') return;
-    e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); r = e.getBoundingClientRect();
-    const x = r.x + r.width / 2, y = r.y + r.height / 2, t = document.elementFromPoint(x, y);
-    if (t && (t === e || e.contains(t) || t.contains(e) || (e.labels && [...e.labels].some(l => l.contains(t))))) out[name(e)] = 1;
-  });
+  for (const e of document.querySelectorAll('button,a[href],input,select,textarea,summary,[role=button]')) {
+    if (e.id === 'toEnd' || e.id === 'jrp-tab' || e.closest('#chat .gch-log')) continue;   // 대화 내용(아침 원고·소식 단추)은 날마다 바뀜 · 화살표·의견 단추는 스크롤 위치에 따라 비켜 숨음(각각 전용 시험) — 고정된 단추·메뉴만
+    const st = getComputedStyle(e), r0 = e.getBoundingClientRect();
+    if (r0.width < 8 || r0.height < 8 || st.visibility !== 'visible' || +st.opacity < .1 || e.type === 'hidden') continue;
+    /* 화면 이동·늦게 그려지는 칸 때문에 아직 제자리가 아니면 한 장면씩 기다려 최대 6번 다시 봄(CI 가 느릴 때 멀쩡한 링크를 '사라짐'으로 세지 않게). 계속 가려져 있으면 못 누르는 단추 */
+    for (let k = 0; k < 6; k++) {
+      e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); if (k) await frame();
+      const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      if (t && (t === e || e.contains(t) || t.contains(e) || (e.labels && [...e.labels].some(l => l.contains(t))))) { out[name(e)] = 1; break; }
+    }
+  }
   return Object.keys(out).filter(k => !/:$/.test(k)).sort();
 };
 (async () => {
