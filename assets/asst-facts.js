@@ -237,7 +237,10 @@
         if (mine.length ? !need || mine.indexOf(need) >= 0 : !(V || other.has(k))) continue; ok = false; bad.push({ ent: p.ent, v: m[0].trim(), right: (facts.find(f => f.ent === p.ent && (!need || f.st === need)) || {}).v || '' }); }
       return ok; };
     const out = S(text).split('\n').map(l => /^\s*\|/.test(l) ? (check(l) ? l : null) : l.split(/(?<=[.!?])\s+/).filter(check).join(' ')).filter(l => l != null).join('\n').replace(/\n{3,}/g, '\n\n').trim();
-    return { text: bad.length ? out : S(text), bad };
+    if (!bad.length) return { text: S(text), bad };
+    /* 틀린 문장을 뺀 자리에는 그 단지의 맞는 값을 자료 그대로(빼기만 하면 답이 비어 원래 글이 되살아나거나 핵심이 빠짐 — #984) */
+    const fix = [...new Set(bad.map(b => b.ent))].map(n => { const g = st => facts.find(f => f.ent === n && f.st === st && f.v), m = g('med'), l = g('last'), one = (f, nm) => (f ? `${nm} ${S(f.v)}${f.s ? `(${S(f.s)})` : ''}` : ''), x = [one(m, '최근 1년 가운데값'), one(l, '가장 최근 거래')].filter(Boolean).join(', '); return x ? `${n} — ${x}` : ''; }).filter(Boolean);
+    return { text: [fix.join('\n'), out].filter(Boolean).join('\n\n') || '단지별 값은 아래 표에서 확인해 주세요.', bad };
   }
   /* ── 질문 조건 ↔ 도구 조건 대조와 '몇 평' 계산(ChatGPT #914 HOLD 12/28 18:18 — 다른 동·지목·기간 단가로 857평, 두 금액 질문에 한 금액으로 나눈 평수를 AI 정답 앞에 붙임) ──
      화면이 스스로 나누는 것은 '증명될 때'만: 금액 표현이 정확히 하나 · 질문에서 아는 말(지역·종류·조건·몇 평)을 지우면 남는 말이 없음(모르는 말이 있으면 뜻을 추정하지 않음) ·
