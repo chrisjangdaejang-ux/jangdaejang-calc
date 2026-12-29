@@ -107,6 +107,30 @@
   const mask = s => String(s || '').replace(/\b01[016789][-\s]?\d{3,4}[-\s]?\d{4}\b/g, '010-****-****').replace(/\b\d{6}[-\s]?[1-4]\d{6}\b/g, '******-*******').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '(이메일)');
   const keyOf = s => mask(s).replace(/\*\*|__|`/g, '').replace(/\s+/g, ' ').trim();   // 직전 답 대조용(꾸밈·줄바꿈 없이)
 
+  /** 같은 지역·종류·기간 이름인데 도구마다 세는 날짜가 달라 건수가 다르면(거래량 2025년 11월~2026년 10월 46건 · 실거래 표 2025.12.12~2026.12.11 41건),
+      답에 두 건수가 함께 나올 때 날짜가 없는 문장의 건수 뒤에 그 도구의 실제 날짜를 붙임 — 값·문장은 그대로, 날짜는 도구 결과 그대로 */
+  function datedCounts(body, results) {
+    const G = {}, put = (key, n, d) => { n = +String(n).replace(/[^\d]/g, ''); if (!(n > 0) || !d) return; const L = G[key] || (G[key] = []); if (!L.some(x => x.n === n && x.d === d)) L.push({ n, d }); };
+    const K = k => ({ shop: 'comm', off: 'offi', building: 'bldg' })[k] || String(k || ''), dot = (a, b) => `${a}~${b.length === 5 ? a.slice(0, 5) + b : b}`;
+    (results || []).forEach(x => { const a = (x && x.args) || {}, r = x && x.r, v = r && r.value; if (!r || !r.ok || typeof a.region !== 'string' || (a.deal && a.deal !== 'sale')) return;
+      const key = m => [K(a.kind), a.region.replace(/\s/g, ''), String(a.dong || ''), String(a.jimok || '') + '/' + String(a.use || ''), String(a.area || a.area_min || ''), m].join('|');
+      if (x.tool === 'trade_volume' && v && +v.months && /^\d{6}$/.test(String(v.from)) && /^\d{6}$/.test(String(v.to))) put(key(+v.months), v.now, `${String(v.from).slice(0, 4)}년 ${+String(v.from).slice(4)}월~${String(v.to).slice(0, 4)}년 ${+String(v.to).slice(4)}월 계약`);
+      if (x.tool === 'nonres_rank' && v && !+a.price_max && !+a.price_min) { const m = /^최근 1년 (\d{4}\.\d{2}\.\d{2})~(\d{4}\.\d{2}\.\d{2}) 계약$/.exec(String(r.asOf || '')); if (m) put(key(12), v.total, `${m[1]}~${m[2]} 계약`); }
+      if (x.tool === 'area_trades') { const st = (r.tradeTables || []).find(g => g && Array.isArray(g.months) && Array.isArray(g.rows)); if (st) st.rows.forEach((w, i) => { const m = /(\d{4}\.\d{2}\.\d{2})~((?:\d{4}\.)?\d{2}\.\d{2})/.exec(String(w[0] || '')); if (m) put(key(+st.months[i]), String(w[1] || '').split('건')[0], `${dot(m[1], m[2])} 계약`); }); } });
+    let out = String(body || '');
+    const at = n => new RegExp('(?<![\\d,.])' + n.toLocaleString('ko-KR').replace(/,/g, ',?') + '\\s*건(\\*\\*)?');
+    /* 지역이 둘 이상이면 문장이 그 지역을 말할 때만(12/29 ChatGPT #946 — 두 지역이 똑같이 46건·41건일 때 다른 지역 날짜가 붙음) */
+    const RG = [...new Set(Object.keys(G).map(k => k.split('|')[1]))], inReg = (sn, rg) => { if (RG.length < 2) return true; const B = sn.replace(/\s/g, ''), tk = x => (x.match(/[가-힣]+?(?:특별시|광역시|특별자치시|특별자치도|도|시|군|구)/g) || [x]).pop(), me = tk(rg); return B.indexOf(me) >= 0 && !RG.some(x => x !== rg && tk(x) !== me && B.indexOf(tk(x)) >= 0) && !RG.some(x => x !== rg && tk(x) === me && B.indexOf(rg) < 0); };
+    Object.keys(G).forEach(k => { const L = G[k], rg0 = k.split('|')[1]; if (new Set(L.map(x => x.n)).size < 2 || L.some((x, i) => L.some((y, j) => j !== i && y.n === x.n))) return;
+      const hit = L.filter(x => at(x.n).test(out)); if (hit.length < 2) return;
+      hit.forEach(({ n, d }) => { const y = d.slice(0, 4); let done = false;
+        out = out.split('\n').map(line => { if (done || /^\s*\|/.test(line)) return line;
+          return line.split(/(?<=[.!?]\**)(?=\s)/).map(sn => { if (done || !at(n).test(sn) || !inReg(sn, rg0)) return sn; done = true;
+            const m0 = at(n).exec(sn); if (/^\s*\([^)]*계약\)/.test(sn.slice(m0.index + m0[0].length))) return sn;   // 이미 날짜를 붙인 건수
+            const b0 = sn.slice(0, m0.index), seg = b0.slice(b0.lastIndexOf('건') + 1).replace(/^\*{0,2}\([^)]*\)/, '') + sn.slice(m0.index + m0[0].length).replace(/^(\([^)]*\))?.*$/, '$1');   /* 그 건수 앞뒤에 이미 날짜가 있는지만(같은 문장의 다른 건수 날짜는 보지 않음) */
+            return new RegExp(y + '\\s*[년.]\\s*\\d').test(seg) ? sn : sn.replace(at(n), z => `${z}(${d})`); }).join(''); }).join('\n'); }); });
+    return out;
+  }
   function create(o) {
     o = o || {};
     const gw = o.gw, E = o.E || {}, T = TL_(o);   // o.legacy(v1)는 받아도 쓰지 않음(12/26)
@@ -302,16 +326,18 @@
     function condOf(t, uAll) {
       const G0 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null); if (!G0 || !G0.extract) return '';
       const cx = { sgg: E.sggList || [], sido: E.sidoList || [] }, fx = x => (G0.spokenFix ? G0.spokenFix(String(x || '')).text : String(x || ''));
-      const sents = [t].concat((uAll || []).slice(-8).reverse()).map(String), got = {}, order = []; let kind = '', place = '';
+      const sents = [t].concat((uAll || []).slice(-8).reverse()).map(String), got = {}, order = [], etc = []; let kind = '', place = '';
       for (const sn of sents) { let e = null; try { e = G0.extract(fx(sn), cx); } catch (er) { e = null; }
-        ((e && e.moneys) || []).forEach(m => { const k = m.role === 'dep' && e.deal === 'wolse' ? 'wdep' : m.role; if (COND_KO[k] && got[k] == null && +m.v > 0) { got[k] = +m.v; order.push(k); } });
+        ((e && e.moneys) || []).forEach(m => { if (m.guess && /^(price|etc)$/.test(m.role)) { if (etc.length < 4 && !etc.some(x => x.v === +m.v)) etc.push({ v: +m.v, q: m.guess }); return; }   // 무엇인지 말하지 않은 금액은 이름을 붙이지 않고 그 말 그대로
+          const k = m.role === 'dep' && e.deal === 'wolse' ? 'wdep' : m.role; if (COND_KO[k] && got[k] == null && +m.v > 0) { got[k] = +m.v; order.push(k); } });
         if (!kind) { const ks = typesIn(sn, ''); if (ks.length) kind = ks[0]; }
         if (!place) { const rf = regionFix(sn); if (rf) place = `${rf.region} ${rf.dong}`; else if (e && e.region && e.region.name) place = `${e.region.sido || ''} ${e.region.name}`.trim(); } }
       if (!place && talkRegion) place = talkRegion;
-      if (!order.length && !kind) return '';
+      if (!order.length && !kind && !etc.length) return '';
       const parts = [place ? `지역 ${SAFE(place)}` : '', kind ? `종류 ${TYPE_KO[kind] || kind}` : ''].concat(order.map(k => `${COND_KO[k]} ${wonK(got[k])}`)).filter(Boolean);
       const jr = got.price > 0 && got.dep > 0 && got.dep <= got.price * 2 ? Math.round(got.dep / got.price * 1000) / 10 : null;
-      return `사용자가 이 대화에서 말한 조건(가장 최근 값): ${parts.join(' · ')}${jr != null ? ` · 보증금 ÷ 매매가 ${jr}%` : ''}\n` +
+      return `사용자가 이 대화에서 말한 조건(가장 최근 값): ${parts.join(' · ') || '없음'}${jr != null ? ` · 보증금 ÷ 매매가 ${jr}%` : ''}\n` +
+        (etc.length ? `무엇인지 이름 붙이지 않은 금액(사용자 말 그대로, 최근 순 — 뜻은 앞뒤 말로 읽고, 사용자가 하지 않은 '매매가'·'예산' 이름을 붙이지 않아요): ${etc.map(x => `'${SAFE(x.q)}'`).join(' · ')}\n` : '') +
         '이어 묻는 말이면 이 조건(지역·종류·금액)을 그대로 이어 쓰고 첫 문장에 밝힌 뒤, 이 값으로 판단할 수 있는 기준(예: 전세보증 가입은 보증금이 주택가격의 90% 이하 · 깡통전세 신호 전세가율 90% 이상 · 대출 비율 상한)과 비교한 결론부터 말해요. 결론을 바꿀 수 있는 확인 사항(공시가격·선순위 채권 등)은 결론 뒤에. "추가 확인이 필요해요"만으로 끝내지 않아요. 합계·차액·나눗셈(예산 ÷ 3.3㎡당 = 평수, 매매가 + 취득세)은 직접 셈하지 말고 calc_card 식으로, 3.3㎡당 값은 앞 답의 대표값(가운데값 — 기간·건수와 함께)을 쓰고 가장 비싼·싼 개별 값으로 하지 않아요(필요하면 범위로). 계산식·공식만 물어도 직전 답 자료에 쓸 숫자가 있으면 그 숫자(기간·출처와 함께)를 넣은 예시 한 줄을 붙여요(8회차 qb05-4). 새 주제면 이 조건을 끌고 오지 않아요';
     }
     /** 질문 목적(한 곳에서 판정 — 대표 12/26 공통 규칙 4): 'invest' 투자·갭·임대·수익 · 'live' 실거주·직접 살·내 집 · '' 모름(가장 최근 말부터) */
@@ -378,7 +404,7 @@
          금액 역할(guide-core extract — 매매가 price·전세 보증금 dep·월세 보증금 wdep)을 나눠, 이 인자에 맞는 역할의 금액만 근거로. 상한을 말했는데 AI 가 빼면 넣음 */
       const CK = CAPK[name];
       if (CK && G0.extract) { const cxm = { sgg: E.sggList || [], sido: E.sidoList || [] };
-        const ms0 = uSents.map(x => ({ x, m: ((G0.extract(fx(x), cxm) || {}).moneys || []).filter(m => +m.v > 0) })).find(o => o.m.length);
+        const ms0 = uSents.map(x => ({ x, m: ((G0.extract(fx(x), cxm) || {}).moneys || []).filter(m => +m.v > 0 && m.role !== 'etc') })).find(o => o.m.length);
         if (ms0 && !/(현금|가진\s*돈|자기\s*자본|자기\s*자금|모은\s*돈|자금이|자금은)/.test(ms0.x) && !/억\s*(원\s*)?대|천\s*(만\s*)?(원\s*)?대/.test(ms0.x)) {
           const kd = String(args.kind || ''), dl = String(args.deal || '');
           const roles = name === 'budget_search' ? (dl === 'jeonse' ? ['dep'] : dl === 'wolse' ? ['wdep', 'dep'] : ['price']) : (/^(jeonse|rent)$/.test(kd) ? ['dep', 'price'] : ['price']);
@@ -990,6 +1016,7 @@
           const lab = med1.t.replace(/\s*거래가 가운데값$/, ''), sp = (/(\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약)/.exec(med1.s) || [])[1] || '';
           paras.splice(i0 + 1, 0, `이 가운데값 ${med1.v}은 ${lab}${sp ? `(${sp})` : ''} 거래 ${cv1} 기준이에요.`); body = paras.join('\n\n'); }
         if (add) { if (i0 >= 0) paras.splice(i0 + 1, 0, add); else paras.unshift(add); body = paras.join('\n\n'); } }
+      body = datedCounts(body, results);   // 같은 '최근 1년'인데 세는 날짜가 달라 건수가 둘이면 건수마다 실제 날짜(12/29 '빌라 46건·41건')
       /* 계산식 질문의 숫자 예시 보장(8회차 qb05-4 LOCAL — '연 수익률 계산식만 설명'에 식만 말하고 직전 답의 북구 총수익률 연 8.3% 같은 집예보 값이 빠짐):
          수익률 계산식을 묻고 답에 % 값이 없으면, 이번 결과(yield_ref)나 직전 답 자료의 '건물 총수익률' 줄 중 대화 지역 줄을 그대로 한 문장(값·기간 그대로 — 새 계산 없음) */
       if ((/(계산식|공식|식만|식\s*(을|좀)?\s*(알려|설명)|어떻게\s*계산)/.test(String(t || '')) || (r.results || used).some(x => x && x.r && x.r.value && x.r.value.yield_ref)) && YQ.test(uSents.slice(0, 2).join(' ')) && !/\d+(?:\.\d+)?\s*%/.test(body) && !/((이|그|해당|이번)\s*(건물|집|매물|호실)|실제\s*(임대료|수익률|월세))/.test(String(t || ''))) {   // 개별 건물 실제 값을 물으면 지역 값으로 대신하지 않음(독립 QA #902 8135578041)   // 9회차 qb05-5: 수익률 자료(yield_ref)를 받은 답이면 계산식 질문이 아니어도
@@ -1157,7 +1184,7 @@
     }
     return { handle, contract, tidy };
   }
-  const API = { create, contract, tidy, denyStrip, mask, NEED, ROUGH };
+  const API = { create, contract, tidy, denyStrip, datedCounts, mask, NEED, ROUGH };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ASST_V2 = API;
 })(typeof window !== 'undefined' ? window : globalThis);
