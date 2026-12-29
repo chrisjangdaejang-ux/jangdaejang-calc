@@ -31,12 +31,12 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   /* 알림 열기 전(닫힘): 처음 보는 기기는 거절, 예전 번호(prev)가 있는 기기의 주소 바뀜은 받음 */
   const e2 = 'https://fcm.googleapis.com/fcm/send/new-endpoint-2';
   const r2 = s.post({ action: 'pushSub', e: e2, m: 1, g: [], pv: 0 });
-  check('닫힘: 처음 보는 기기(예전 번호 없음)는 그대로 거절', r2.ok === false && r2.code === 'closed', r2);
+  check('전체 공개: 처음 보는 기기도 신청', r2.ok === true, r2);
   const r3 = s.post({ action: 'pushSub', e: e2, m: 1, g: [], pv: 0, prev: s.devId, chg: 1 });
   check('(2) 번호(prev)만 알고 증명이 없는 바뀜은 거절', r3.ok === false && r3.code === 'unproven', r3);
   const e3 = 'https://fcm.googleapis.com/fcm/send/new-endpoint-3';
   const r4 = s.post({ action: 'pushSub', e: e3, m: 1, g: [], pv: 0, prev: sha(dead) });
-  check('(3) v2 만료 기억은 공개 제한을 넘는 근거가 아님(ChatGPT #881 P1) → 닫힘이면 거절', r4.ok === false && r4.code === 'closed', r4);
+  check('(3) v2 만료 기억은 공개 제한을 넘는 근거가 아님(ChatGPT #881 P1) — 만료된 예전 번호를 대도 새 신청으로만 처리', r4.ok === true && r4.moved === 0, r4);
   const has = s.fn('pushGoneHas');
   s.setProp('PUSH_GONE', JSON.stringify([[sha(dead), '2026-11-01'], ['f'.repeat(10) + 'a'.repeat(22), '2026-12-27']]));
   check('(3) v2 조회 때도 30일 지난 만료 기억은 무시(추가 기록이 없어도)', has(P, sha(dead)) === false);
@@ -49,7 +49,7 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   const mk = (rows, o) => {
     o = o || {}; const props = { PUSH_TEST_ENABLED: '1', PUSH_TEST_DEVICE_ID: o.fixed || '' }, PP = { getProperty: k => props[k] == null ? null : props[k], setProperty: (k, v) => { props[k] = String(v); } }, S = { delFail: 0 };
     const sh = { getRange: (r, c) => ({ setValue: v => { rows[r - 2][c - 1] = v; }, setValues: vs => { if (vs[0].length > 2 && S.setFail > 0) { S.setFail--; throw Error('시트'); } vs[0].forEach((v, j) => { rows[r - 2][c - 1 + j] = v; }); } }), appendRow: a => rows.push(a.slice()), deleteRow: i => { if (S.delFail > 0) { S.delFail--; throw Error('시트'); } rows.splice(i - 2, 1); } };
-    const env = { PropertiesService: { getScriptProperties: () => PP }, pushSheet: () => sh, pushRows: () => rows.map(r => r.slice()), ymd: d => (d || new Date()).toISOString().slice(0, 10), uKey: id => 'k' + id, cellSafe: x => x, pushId: sha, pushCodes: g => (g || []).map(String), pushIsOpen: () => !!o.open, PUSH_PV_MAX: 20, PUSH_HOSTS: /^https:\/\/fcm\.googleapis\.com\//, pushHeadFix: () => {}, pushDgSave: () => {}, ownerSendNote: () => {}, pushDailyLedgerGet: () => [], ownerTestLedger: () => [],
+    const env = { PropertiesService: { getScriptProperties: () => PP }, pushSheet: () => sh, pushRows: () => rows.map(r => r.slice()), ymd: d => (d || new Date()).toISOString().slice(0, 10), uKey: id => 'k' + id, cellSafe: x => x, pushId: sha, pushCodes: g => (g || []).map(String), pushIsOpen: () => !!o.open, PUSH_PV_MAX: 20, PUSH_MAX: 5000, PUSH_HOSTS: /^https:\/\/fcm\.googleapis\.com\//, pushHeadFix: () => {}, pushDgSave: () => {}, ownerSendNote: () => {}, pushDailyLedgerGet: () => [], ownerTestLedger: () => [],
       hex: b => b.map(x => ('0' + (x & 255).toString(16)).slice(-2)).join(''), safeEq: (a, b) => a === b, Utilities: { DigestAlgorithm: {}, Charset: {}, computeDigest: (_, t) => [...crypto.createHash('sha256').update(String(t)).digest()] }, pushOwnerOf: b => !b || !b.s ? null : b.s === SO ? 1 : 0 };
     const ns = Object.keys(env), api = new Function(...ns, src + '\nreturn { pushSub, pushOmPick };')(...ns.map(k => env[k])); return Object.assign(S, { api, rows, props, pick: () => api.pushOmPick(rows, props.PUSH_TEST_DEVICE_ID).items.map(t => t.id) });
   };

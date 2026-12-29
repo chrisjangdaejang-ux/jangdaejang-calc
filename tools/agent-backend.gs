@@ -14882,10 +14882,10 @@ function landSelfTest() {
    지우기: ① 사용자가 [알림 끄기](pushUnsub) ② 푸시 중계가 만료(404·410)라고 알려 주면 바로 ③ 180일 동안 알림 도착·앱 열림이 모두 없으면(pushPrune — briefWatch 안에서 하루 한 번).
      ③은 '알림 신청' 줄만 지워요. 관심 단지·내 집·계정 자료(다른 시트·이용자 기기)는 절대 함께 지우지 않아요.
    켜기: PUSH_OPEN=false 동안은 운영자 미리 보기(pv=1)에서 온 신청만 최대 PUSH_PV_MAX 개 받아요(개인정보처리방침 공개 + 7일 공지 뒤 대표 승인으로 true). */
-const PUSH_OPEN = false;
+const PUSH_OPEN = true;   // 대표 12/29 10:28 전체 공개(처리방침 같은 날 공지·시행, 알림을 켤 때 화면에서 안내·동의)
 /** v98 알림 일반 공개 스위치 — 코드 PUSH_OPEN 또는 스크립트 속성 PUSH_PUBLIC=1(개인정보처리방침 '웹 알림 구독 정보' 공개·대표 승인 뒤에만 넣어요) */
 function pushIsOpen() { if (PUSH_OPEN) return true; try { return PropertiesService.getScriptProperties().getProperty('PUSH_PUBLIC') === '1'; } catch (e) { return false; } }
-const PUSH_PV_MAX = 20;
+const PUSH_PV_MAX = 20, PUSH_MAX = 5000;   // PUSH_MAX: 전체 공개 뒤 명단 상한(장난 신청으로 시트가 멈추지 않게 — 닿으면 운영 메일)
 const SH_PUSH = '알림신청', PUSHH = ['기기번호', '알림주소', '아침', '지역', '만든날', '마지막도착', '마지막열림', '키', '대표'];   // v169 키 = 기기 공개 키 JSON {p,a}(원고를 알림에 직접 실을 때), 대표 = 대표 카카오 운영자 계정으로 켠 기기 1
 const PUSH_KEEP_DAYS = 180;
 const PUSH_ACTIONS = { omTestReq: 1, omTestStatus: 1, omTestTake: 1, omTestDone: 1, pushDailyTargets: 1, pushDailyLedger: 1, pushOmTargets: 1, pushOmLedger: 1, pushSub: 1, pushUnsub: 1, pushOpen: 1, pushList: 1, pushDone: 1, pushTestClaim: 1, pushTestDone: 1, pushTestPeek: 1, pushTestShown: 1, pushTestNote: 1, pushTestStatus: 1, ownerToday: 1, pushAck: 1, pushOmNoAck: 1, pushOmResent: 1, pushDiag: 1 };   // v185 기기 수신 확인·미수신 경보·알림 신청 줄 진단
@@ -15248,6 +15248,7 @@ function pushSub(b) {
     return { ok: true, id, k: !!(ky || String(rows[i][7] || '')), o: own === 1 ? 1 : Number(rows[i][8]) === 1 && own !== 0 ? 1 : 0, stale: st.stale };
   }
   if (!same && !pushIsOpen() && own !== 1 && (Number(b.pv) !== 1 || rows.length >= PUSH_PV_MAX)) return { ok: false, err: '알림은 아직 준비 중이에요.', code: 'closed' };
+  if (!same && own !== 1 && rows.length >= PUSH_MAX) { try { bOps('push-full', today, '휴대폰 알림 신청이 ' + PUSH_MAX + '대에 닿음', ['새 신청을 잠시 받지 않아요. 명단을 나눠 담는 작업이 필요해요.']); } catch (x) {} return { ok: false, err: '알림 신청이 잠시 몰렸어요. 조금 뒤 다시 해 주세요.', code: 'full' }; }
   const line = [uKey(id), cellSafe(e), m, g, today, '', today, ky, own === 1 ? 1 : ''];
   if (same) { try { sh.getRange(pi + 2, 1, 1, line.length).setValues([line]); } catch (x) { return { ok: false, code: 'move', err: '알림 주소를 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.' }; } }
   else sh.appendRow(line);

@@ -37,7 +37,7 @@ const sha32 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest(
       cut('function pushAckPlan', '/** v185 Cloudflare: 발송(접수)'), cut('function pushOmNoAckPlan', '/** v185 알림 신청 줄 진단'), cut('function ownerTestLedger', '/** v172 Cloudflare 발송 길이')].join('\n');
     const env = {
       PropertiesService: { getScriptProperties: () => P }, book: () => ({ getSheetByName: () => sh }), pushSheet: () => sh, pushRows: () => rows.map(r => r.slice()),
-      SH_PUSH: '알림신청', ymd: () => '2026-12-23', uKey: id => 'k' + id, cellSafe: s => s, pushId: e => sha32(e), pushCodes: () => [], pushIsOpen: () => false, PUSH_PV_MAX: 20, pushDailyLedgerGet: () => [], hex: b => b.map(x => ('0' + (x & 255).toString(16)).slice(-2)).join(''), safeEq: (a, b) => a === b, Utilities: { DigestAlgorithm: {}, Charset: {}, computeDigest: (_, t) => [...crypto.createHash('sha256').update(String(t)).digest()] },
+      SH_PUSH: '알림신청', ymd: () => '2026-12-23', uKey: id => 'k' + id, cellSafe: s => s, pushId: e => sha32(e), pushCodes: () => [], pushIsOpen: () => false, PUSH_PV_MAX: 20, PUSH_MAX: 5000, pushDailyLedgerGet: () => [], hex: b => b.map(x => ('0' + (x & 255).toString(16)).slice(-2)).join(''), safeEq: (a, b) => a === b, Utilities: { DigestAlgorithm: {}, Charset: {}, computeDigest: (_, t) => [...crypto.createHash('sha256').update(String(t)).digest()] },
       PUSH_HOSTS: /^https:\/\/fcm\.googleapis\.com\//, OWNER_MID, ownerSendNote: (_, o) => notes.push(o.result), bOps: () => true, ownerGoneAlert: () => false,
       sessionUser: s => { if (s === SES_OWNER) return { k: 'OWNER' }; if (s === SES_OTHER) return { k: 'FRIEND' }; throw Error('auth'); }, bIsAdmin: k => k === 'OWNER'
     };
