@@ -130,8 +130,7 @@
       const ps = (Array.isArray(T[ks[0]]) ? T[ks[0]] : []).filter(x => Array.isArray(x) && +x[0] >= PBE[i - 1] && +x[0] < PBE[i] && pos(x[1])).map(x => Math.round(+x[1] / PY));
       if (!ps.length) return '';
       const lo = Math.min(...ps), hi = Math.max(...ps); return lo === hi ? `${lo}평형` : `${lo}~${hi}평형`; };
-    const u = from(S.u); if (u) return u;
-    const e = from(S.e); return e ? '약 ' + e : '';   // e = 모든 동을 일부 호만 확인한 후보(engine #589) — 확정(u)과 섞지 않고 '약'을 붙임
+    return from(S.u);   // 전부 확인한 공급면적(u)만 — 일부 호로 어림한 값은 어디에도 쓰지 않음(ChatGPT #959)
   }
   /** 평형 고르기 단추([data-b]·[data-rb])·제목에 공급면적 평형을 덧붙임 — 구 평형 파일을 받은 뒤(없으면 아무것도 안 함). names: 단추 순서대로 평형대 이름(없으면 data-b) */
   function tagBands(box, d, names) {

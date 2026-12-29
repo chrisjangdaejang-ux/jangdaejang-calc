@@ -20,10 +20,11 @@ eq(`자료 전체 ${n}줄 화면·독립 계산기 차이 0`, diff, 0);
   eq('관문: 평형 자료 늦은 줄 통과', O.compareLine(e, W.replace('33평형(전용 84㎡대)', '전용 84㎡대')).ok, true); eq('관문: 25평 표기 실패', O.compareLine(e, W.replace('33평형(전용 84㎡대)', '84㎡(25평)대')).ok, false); eq('관문: 틀린 34평형 실패', O.compareLine(e, W.replace('33평형', '34평형')).ok, false);
   const c = O.groupLines([Object.assign(O.expectLine(d, { g: '11710', date: today, trades: [], rents: [] }, null, today, false), { d }), Object.assign(O.expectLine(D('잠실엘스', '잠실동', '59㎡대'), { g: '11710', date: today, trades: [], rents: [] }, null, today, false), { d })])[0];
   eq('관문: 묶음 줄 한 곳만 늦어도 통과', O.compareLine(c, c.text.replace('26평형(전용 59㎡대)', '전용 59㎡대')).ok, true); eq('관문: 묶음 줄 틀린 숫자 실패', O.compareLine(c, c.text.replace('26평형', '18평형')).ok, false); }
-/* 후보(e, engine #589): '약'을 붙이고, 확정(u)이 있으면 확정만. 거래 목록에는 후보를 공급면적으로 쓰지 않음 */
-{ const X = { u: { '가동|1|확정': [[84.99, 109.34, 84.99, 500]] }, e: { '가동|2|후보': [[84.99, 109.34, 84.99]], '가동|1|확정': [[84.99, 119.34, 84.99]] } }; T.setSupply('99999', X); O.setSupply('99999', X); const q = apt => ({ code: '99999', dong: '가동', apt, band: '84㎡대' });
-  [['후보', '약 33평형(전용 84㎡대)'], ['확정', '33평형(전용 84㎡대)']].forEach(([a, w]) => { eq('후보·확정 화면 ' + a, A.bandPy('84㎡대', q(a)), w); eq('후보·확정 독립 ' + a, O.bandPy('84㎡대', q(a)), w); });
-  eq('거래 목록은 후보를 쓰지 않음', T.supOf('99999', '가동', '2', '후보', 84.99), null); }
+/* 확인된 값(u)만: 일부 호로 어림한 값(e)이 파일에 섞여 와도 화면·독립 계산기·내 단지 줄·거래 목록 어디에도 숫자로 나오지 않음(ChatGPT #589·#959 100쪽 반례: 표본 109.34, 실제 90%는 119.34) */
+{ const X = { u: { '가동|1|확정': [[84.99, 119.34, 84.99, 2500]] }, e: { '가동|2|후보': [[84.99, 109.34, 84.99]], '가동|1|확정': [[84.99, 109.34, 84.99]] } }; T.setSupply('99999', X); O.setSupply('99999', X); const q = apt => ({ code: '99999', dong: '가동', apt, band: '84㎡대' });
+  [['후보', '전용 84㎡대'], ['확정', '36평형(전용 84㎡대)']].forEach(([a, w]) => { eq('화면 ' + a, A.bandPy('84㎡대', q(a)), w); eq('독립 ' + a, O.bandPy('84㎡대', q(a)), w); });
+  eq('내 단지 줄', A.myWeek([q('후보')], { '99999': { g: '99999', date: '2026-12-29', trades: [], rents: [] } }, {}, '2026-12-29').card.list[0], '후보 전용 84㎡대 — 이번 주 새 거래 없음');
+  eq('거래 목록', T.supOf('99999', '가동', '2', '후보', 84.99), null); }
 /* 지도에서 단지를 빠르게 바꿀 때(ChatGPT #959 반례): 앞 단지 응답이 먼저·나중에 와도 새 단지에 앞 평형이 붙지 않음 */
 const race = (async () => {
   const mk = () => { const kids = []; return { dataset: { b: '84㎡대' }, querySelector: () => kids[0] || null, appendChild: k => { k.remove = () => kids.splice(0); kids.push(k); }, kids }; };

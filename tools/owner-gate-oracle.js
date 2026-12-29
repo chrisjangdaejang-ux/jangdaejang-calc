@@ -95,7 +95,7 @@ function supplyPy(d, n, low) {
     const py = mine[0][1].filter(r => +r[1] > 0 && cls(+r[0]) === want).map(r => Math.round(+r[1] * 121 / 400)).sort((a, b) => a - b);
     return !py.length ? '' : py[0] === py[py.length - 1] ? py[0] + '평형' : py[0] + '~' + py[py.length - 1] + '평형';
   };
-  const sure = read(S.u), maybe = sure ? '' : read(S.e); return sure || (maybe && '약 ' + maybe);
+  return read(S.u);
 }
 function bandPy(b, d) {
   const raw = String(b || '').trim(), m = /^(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2)?\s*(?:\([\d.]+평\))?\s*(대|이하|이상|미만)?$/.exec(raw); if (!m) return raw;
@@ -104,7 +104,7 @@ function bandPy(b, d) {
 }
 /** 화면이 평형 자료를 3초 안에 못 받아 '전용 84㎡대'만 적은 줄도 맞는 줄로 봄(값·단지·면적은 그대로 대조). 틀린 평형 숫자는 통과 못 함 */
 function relax(want, shown) {
-  return String(want).replace(/((?:약 )?\d+(?:~\d+)?평형)\((전용 [^)]*)\)/g, (all, p, z, at, whole) => { const pre = whole.slice(Math.max(0, at - 12), at).split(', ').pop(); return String(shown).indexOf(pre + all) < 0 && String(shown).indexOf(pre + z) >= 0 ? z : all; });
+  return String(want).replace(/(\d+(?:~\d+)?평형)\((전용 [^)]*)\)/g, (all, p, z, at, whole) => { const pre = whole.slice(Math.max(0, at - 12), at).split(', ').pop(); return String(shown).indexOf(pre + all) < 0 && String(shown).indexOf(pre + z) >= 0 ? z : all; });
 }
 /** 12/28 화면: 거래 없는 단지(none)·자료 확인 중(wait)은 줄마다가 아니라 끝에 한 줄로 묶음 → 기대 줄도 같은 차례로(거래 있는 단지 → 새 거래 없음 묶음 → 확인 중 묶음) */
 function groupLines(es) {
