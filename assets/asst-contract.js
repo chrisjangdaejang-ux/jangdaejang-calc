@@ -8,19 +8,24 @@
   'use strict';
   const PLACE = { type: 'string', enum: ['now', 'before', 'here', 'none'], description: '이 지역이 어디서 왔나: now=이번 질문에 적힘 · before=앞 대화에서 사용자가 말함 · here=사용자가 지금 있는 곳 근처를 물음(앞 대화의 지역을 넣지 말 것) · none=사용자가 지역을 말한 적 없음' };
   const SAID = { type: 'string', description: '그 지역·역·단지 이름이 적힌 사용자 말 조각을 글자 그대로(예: "청담동"). here·none 이면 빈 글자' };
-  const BASIS = { type: 'string', enum: ['supply', 'exclusive'], description: "아파트 면적 기준 — supply: 'N평·N평대'(공급 평형, pyeong 칸) · exclusive: '전용 N㎡·N㎡대'(전용면적 칸). 한 질문에 둘 다 있으면 각각 따로 부르기" };
+  const BASIS = { type: 'string', enum: ['supply', 'exclusive'], description: "아파트 면적 기준 — supply: 'N평·N평대'(공급 평형 — 'N평대'는 pyeong, 'N평·N평형'은 py) · exclusive: '전용 N㎡·N㎡대'(전용면적 칸). 한 질문에 둘 다 있으면 각각 따로 부르기" };
   const ASAID = { type: 'string', description: "이 조회에서 다룰 면적·평형을 말한 사용자 글 그대로(예: '40평대', 이어 묻는 말이면 앞에서 말한 것). 사용자가 면적을 말하지 않았으면 빈 글자" };
+  const PYN = { type: 'integer', minimum: 5, maximum: 150, description: "아파트 'N평·N평형'처럼 평수를 하나로 말했을 때 그 N(34평 → 34). 'N평대'는 pyeong" };
   const AREA = ['area', 'area_min', 'area_over', 'area_max', 'area_under'];
   const textOf = a => (typeof a.region === 'string' && a.region ? [a.region, typeof a.dong === 'string' ? a.dong : ''].join(' ') : typeof a.q === 'string' ? a.q : '').trim();
+  /* 도구 역할(값을 내는 도구와 순위·분위기 도구를 구분) — 낱말 규칙으로 도구를 바꾸거나 화면이 다른 자료를 덧붙이는 대신, AI 가 고를 때 알 수 있게 한 줄씩 */
+  const ROLE = { area_trades: '【역할】 지역의 가격 수준(시세·얼마)을 답하는 기본 도구 — 모든 부동산 종류. 대표값(가운데값)·건수·기간이 여기에만 함께 있음.',
+    nonres_rank: '【역할】 어디가 높고 낮은지 비교·순위만. 지역 대표값(시세)은 없음 — 가격 수준을 물으면 area_trades 도 부르세요.',
+    market_temp: '【역할】 거래 분위기 지표만. 가격 금액이 없음 — 가격 수준을 물으면 area_trades 도 부르세요.' };
   const hasPlace = p => !!(p && (p.region || p.q));
   const flat = s => String(s || '').replace(/[\s·,."'‘’“”()\[\]]/g, '');
   /** 도구 설명에 칸 더하기(원래 정의는 바꾸지 않음) */
   function extend(defs) {
     return (defs || []).map(d => { const P = d.parameters && d.parameters.properties; if (!P) return d; const add = {};
       if (hasPlace(P)) { add.place_src = PLACE; add.place_said = SAID; }
-      if (d.name === 'area_trades') { add.area_basis = BASIS; add.area_said = ASAID; }
-      if (!Object.keys(add).length) return d;
-      return Object.assign({}, d, { parameters: Object.assign({}, d.parameters, { properties: Object.assign({}, P, add), required: (d.parameters.required || []).concat(hasPlace(P) ? ['place_src'] : [], d.name === 'area_trades' ? ['area_said'] : []) }) }); });
+      if (d.name === 'area_trades') { add.area_basis = BASIS; add.area_said = ASAID; add.py = PYN; }
+      if (!Object.keys(add).length && !ROLE[d.name]) return d;
+      return Object.assign({}, d, ROLE[d.name] ? { description: ROLE[d.name] + ' ' + String(d.description || '') } : {}, { parameters: Object.assign({}, d.parameters, { properties: Object.assign({}, P, add), required: (d.parameters.required || []).concat(hasPlace(P) ? ['place_src'] : [], d.name === 'area_trades' ? ['area_said'] : []) }) }); });
   }
   /** 부르기 전 대조. o = { now: 이번 말, before: [앞 사용자 말], here: 현재 위치 글자(없으면 ''), place: 글자 → { codes:[…], sido, name } | null(사전으로 읽음) }
       → { args(덧붙인 칸 뺀 것) } | { stop: 결과 } */
@@ -40,12 +45,15 @@
       if (q && P && q.dong && !P.dong && overlap(P, q) && o.hasDong && !a.near && !(a.dongs && a.dongs.length)) return stop('place_dong', `사용자는 '${q.dong}'까지 말했어요 — dong 을 넣어 다시 부르세요`);
       if (q && P && q.dong && !P.dong && !o.hasDong && a.region) scope = `이 자료는 ${P.name} 전체 값이에요 — '${q.dong}' 값이라고 쓰지 말고, ${q.dong}만의 값은 없다고 밝히세요`;
       if (q && P && !overlap(P, q)) return stop('place_conflict', `사용자가 말한 '${said}'은(는) ${q.name}인데 ${P.name}(으)로 조회하려 했어요 — 사용자가 말한 곳으로 다시 부르세요`, { said, got: rt }); }
-    if (name === 'area_trades' && a.kind === 'apt') { const ar = AREA.some(k => a[k] != null), py = a.pyeong != null;
+    if (name === 'area_trades' && a.kind === 'apt') { const ar = AREA.some(k => a[k] != null), py = a.pyeong != null || a.py != null;
+      if (a.pyeong != null && a.py != null) return stop('area_basis', "'N평대'면 pyeong 만, 'N평'처럼 하나로 말했으면 py 만 넣으세요");
+      if (a.pyeong != null && !/대/.test(asaid) && /\d\s*평/.test(asaid)) return stop('area_basis', `사용자는 '${asaid}'이라고 평수를 하나로 말했어요 — pyeong(평대) 말고 py 에 그 수를 넣으세요`);
+      const sn = (asaid.match(/\d+/g) || []).map(Number); if (py && sn.length && sn.indexOf(+(a.py != null ? a.py : a.pyeong)) < 0) return stop('area_basis', `사용자가 말한 평수('${asaid}')와 조회한 평수가 달라요 — 말한 수 그대로 넣으세요`);
       if (asaid && !ar && !py && a.area_free !== 'y') return stop('area_need', `사용자가 말한 면적('${asaid}')이 조회에 빠졌어요 — area_basis 와 면적 칸을 넣어 다시 부르세요`);
       if (ar && py) return stop('area_basis', '공급 평형(pyeong)과 전용면적 칸을 한 번에 넣었어요 — 사용자가 말한 기준 하나만, 둘 다 물었으면 따로 두 번 부르세요');
-      if ((ar || py) && !basis) return stop('area_basis', "면적 조건이 있으면 area_basis 를 넣으세요 — 'N평·N평대'면 supply + pyeong, '전용 N㎡'면 exclusive + 면적 칸. 한 질문에 둘 다 있으면 따로 두 번");
-      if (basis === 'supply') { if (!py) return stop('area_basis', "공급 평형 기준이면 pyeong(10·20·30·40·50)을 넣으세요"); }
-      if (basis === 'exclusive') { if (py) return stop('area_basis', '전용면적 기준이면 pyeong 이 아니라 area_min·area_max 등 전용 ㎡ 칸을 넣으세요'); } }
+      if ((ar || py) && !basis) return stop('area_basis', "면적 조건이 있으면 area_basis 를 넣으세요 — 'N평대'면 supply + pyeong, 'N평'이면 supply + py, '전용 N㎡'면 exclusive + 면적 칸. 한 질문에 둘 다 있으면 따로 두 번");
+      if (basis === 'supply') { if (!py) return stop('area_basis', "공급 평형 기준이면 pyeong(N평대) 또는 py(N평)를 넣으세요"); }
+      if (basis === 'exclusive') { if (py) return stop('area_basis', '전용면적 기준이면 pyeong·py 가 아니라 area_min·area_max 등 전용 ㎡ 칸을 넣으세요'); } }
     return { args: a, scope };
   }
   /** 두 곳이 같거나 한쪽이 다른 쪽 안에 있나(시·도 ⊃ 시·군·구). 같은 이름이 여러 곳이면(광주·중구) 그중 하나와 맞으면 됨 */
