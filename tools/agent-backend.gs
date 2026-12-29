@@ -15257,19 +15257,26 @@ function pushLatGet(P) {
   return Object.assign(seed, m);
 }
 /** 옮기지 않고 지금 대표 기기를 지킬까? — 지금 기기가 살아 있고(대표=1·아침 켬·키) 제때 받고 있으며, 새 기기는 늦게 받은 기록이 있을 때만 */
-function ownerBindKeep(rows, cur, id, lat, now) {
+function ownerBindKeep(rows, cur, id, lat, now, ledger) {
   if (!/^[a-f0-9]{32}$/.test(String(cur || '')) || cur === id) return false;
-  const r = (Array.isArray(rows) ? rows : []).find(x => String(x && x[0]) === 'k' + cur);
-  if (!r || Number(r[8]) !== 1 || Number(r[2]) !== 1 || !String(r[7] || '')) return false;
+  /* ChatGPT #951 반례: 키가 깨진 기기를 붙잡으면 08:00 대상이 0대가 됨 → 붙잡았을 때 '실제 고르기 함수'가 바로 그 기기 1대를 고르고, 키·주소도 보낼 수 있는 모양일 때만 */
+  const all = (Array.isArray(rows) ? rows : []).filter(Array.isArray).map(x => { const y = x.slice(); if (String(y[0]) === 'k' + id) y[8] = 1; return y; });
+  const r = all.find(x => String(x[0]) === 'k' + cur);
+  if (!r || Number(r[8]) !== 1) return false;
+  const pk = pushOmPick(all, cur).items, t = pk.length === 1 ? pk[0] : null;
+  if (!t || t.id !== cur || !PUSH_HOSTS.test(t.e) || !pushKeyCell({ p: t.p, a: t.a })) return false;
   const last = k => { const a = lat && Array.isArray(lat[k]) ? lat[k] : [], z = a[a.length - 1]; return Array.isArray(z) && Number.isFinite(+z[0]) && Number.isFinite(+z[1]) ? { age: (now - +z[0]) / 864e5, min: +z[1] } : null; };
   const c = last(String(cur).slice(0, 6)), n = last(String(id).slice(0, 6));
+  /* 가장 최근 발송을 못 받은 기기는 예전에 빨랐어도 붙잡지 않음(발송 10분 뒤부터 셈) */
+  const c6 = String(cur).slice(0, 6), sent = (Array.isArray(ledger) ? ledger : []).filter(x => x && x.status === 'accepted' && Array.isArray(x.to) && x.to.map(z => String(z).slice(0, 6)).indexOf(c6) >= 0 && now - (+x.done || +x.at || 0) >= 10 * 60000).sort((a, b) => (+b.at || 0) - (+a.at || 0))[0];
+  if (sent && (Array.isArray(sent.recvBy) ? sent.recvBy : []).indexOf(c6) < 0) return false;
   return !!(c && n && c.age >= 0 && c.age <= LAT_OK_DAYS && c.min <= LAT_OK_MIN && n.age >= 0 && n.age <= LAT_KEEP_DAYS && n.min >= LAT_LATE_MIN);
 }
 function ownerCurBind(id, rows) {
   try {
     const P = PropertiesService.getScriptProperties();
     const cur = String(P.getProperty('PUSH_TEST_DEVICE_ID') || '');
-    if (P.getProperty('PUSH_TEST_ENABLED') === '1' && ownerBindKeep(rows, cur, id, pushLatGet(P), Date.now())) return true;
+    if (P.getProperty('PUSH_TEST_ENABLED') === '1' && ownerBindKeep(rows, cur, id, pushLatGet(P), Date.now(), ownerTestLedger(P))) return true;
     if (P.getProperty('PUSH_TEST_ENABLED') === '1' && P.getProperty('PUSH_TEST_DEVICE_ID') !== id) { P.setProperty('PUSH_TEST_DEVICE_ID', id); ownerSendNote(P, { mid: 'device', result: 'device:bind ' + id.slice(0, 6) }); }
     return true;
   } catch (e) { return false; }

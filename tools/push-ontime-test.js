@@ -11,11 +11,11 @@ let pass = 0, fail = 0; const check = (n, ok, got) => { if (ok) pass++; else { f
   const mk = (cur, lat, log, rows) => {
     const props = { PUSH_TEST_ENABLED: '1', PUSH_TEST_DEVICE_ID: cur }; if (lat !== undefined) props.PUSH_LAT = typeof lat === 'string' ? lat : JSON.stringify(lat); if (log) props.OWNER_SEND_LOG = JSON.stringify(log);
     const P = { getProperty: k => props[k] == null ? null : props[k], setProperty: (k, v) => { props[k] = v; } }, notes = [];
-    const src = cut('const LAT_KEEP_DAYS', 'function ownerStalePlan') + cut('function pushRxPlan', '/** v206 진단(pushDiag)') + cut('function pushOmTargetsPlan', 'function pushOmTargets()');
+    const src = gs.match(/^const PUSH_HOSTS = .*$/m)[0] + '\nconst ownerTestLedger = P => JSON.parse(P.getProperty("PUSH_TEST_LEDGER") || "[]");\n' + cut('function pushKeyCell', '/** 대표 표시:') + cut('const LAT_KEEP_DAYS', 'function ownerStalePlan') + cut('function pushRxPlan', '/** v206 진단(pushDiag)') + cut('function pushOmTargetsPlan', 'function pushOmTargets()');
     const api = new Function('PropertiesService', 'ownerSendNote', 'OWNER_MID', src + '\nreturn { ownerCurBind, pushRxSave, pushLatPlan, pushLatGet, ownerBindKeep, pushOmPick };')({ getScriptProperties: () => P }, (_, o) => notes.push(o.result), /^owner-(\d{8})-v\d{1,3}$/);
     return Object.assign(api, { props, notes, P, rows: rows || [row(SB, 1), row(CR, 1)] });
   };
-  const row = (id, own, m) => ['k' + id, 'https://fcm.googleapis.com/x', m === undefined ? 1 : m, '', '', '', '', '{"p":"P","a":"A"}', own];
+  const row = (id, own, m, key, ep) => ['k' + id, ep || 'https://fcm.googleapis.com/x', m === undefined ? 1 : m, '', '', '', '', key === undefined ? JSON.stringify({ p: 'P'.repeat(87), a: 'A'.repeat(22) }) : key, own];
   const L = (sb, cr, a1, a2) => ({ '3934f8': [[now - (a1 || 0.1) * D, sb]], '1b00f6': [[now - (a2 || 0.1) * D, cr]] });
   let S = mk(SB, L(1, 21)); S.ownerCurBind(CR, S.rows);
   check('제때 받는 삼성 인터넷이 대표일 때 늦는 크롬을 열어도 그대로', S.props.PUSH_TEST_DEVICE_ID === SB, S.props);
@@ -26,6 +26,19 @@ let pass = 0, fail = 0; const check = (n, ok, got) => { if (ok) pass++; else { f
   S = mk(SB, L(30, 21)); S.ownerCurBind(CR, S.rows); check('지금 기기도 늦으면 붙잡지 않음', S.props.PUSH_TEST_DEVICE_ID === CR);
   S = mk(SB, L(1, 21, 4)); S.ownerCurBind(CR, S.rows); check('지금 기기의 제때 기록이 3일 넘으면 붙잡지 않음', S.props.PUSH_TEST_DEVICE_ID === CR);
   for (const [n, rows] of [['대표 표시 없음', [row(SB, 0), row(CR, 1)]], ['아침 끔', [row(SB, 1, 0), row(CR, 1)]], ['지워진 줄', [row(CR, 1)]]]) { S = mk(SB, L(1, 21), null, rows); S.ownerCurBind(CR, rows); check('지금 기기를 못 쓰면 옮김: ' + n, S.props.PUSH_TEST_DEVICE_ID === CR); }
+  /* ChatGPT #951 반례: 대표 인증 3대 · 지금 기기 A 의 키·주소가 못 쓰는 모양 → 새로 연 B 로 옮겨 1대 발송(0대 금지) */
+  const K = { p: 'P'.repeat(87), a: 'A'.repeat(22) }, one = x => x.pushOmPick(x.rows, x.props.PUSH_TEST_DEVICE_ID).items.map(t => t.id).join();
+  for (const [n, a] of [['{}', row(SB, 1, 1, '{}')], ['{', row(SB, 1, 1, '{')], ['a 없음', row(SB, 1, 1, '{"p":"P"}')], ['짧은 키', row(SB, 1, 1, '{"p":"P","a":"A"}')], ['빈 키', row(SB, 1, 1, '')], ['다른 주소', row(SB, 1, 1, undefined, 'https://evil.example/x')], ['아침 끔', row(SB, 1, 0)]]) {
+    S = mk(SB, L(1, 21, 1, 1), null, [a, row(CR, 1), row(NEW, 1)]); S.ownerCurBind(CR, S.rows); check('A 못 씀(' + n + ') → B 1대로 발송', S.props.PUSH_TEST_DEVICE_ID === CR && one(S) === CR, one(S)); }
+  S = mk(SB, L(1, 21), null, [row(SB, 1), row(CR, 1), row(NEW, 1)]); S.ownerCurBind(CR, S.rows); check('3대 모두 정상: A 지킴 · 정확히 1대', one(S) === SB);
+  S = mk(SB, L(1, 21), null, [row(SB, 1), row(CR, ''), row(NEW, 1)]); S.ownerCurBind(CR, S.rows); check('방금 확인된 B(표시 반영 전 줄)여도 1대', one(S) === SB);
+  const led = (recvBy, ago) => [{ status: 'accepted', at: now - ago * 60000, done: now - ago * 60000, to: ['3934f8'], recvBy }];
+  for (const [n, l, want] of [['최근 발송 못 받음 → 옮김', led([], 60), CR], ['최근 발송 받음 → 지킴', led(['3934f8'], 60), SB], ['보낸 지 10분 안 → 아직 판단 안 함', led([], 5), SB]]) { S = mk(SB, L(1, 21)); S.props.PUSH_TEST_LEDGER = JSON.stringify(l); S.ownerCurBind(CR, S.rows); check(n, one(S) === want, one(S)); }
+  /* 무작위 3대 4,000가지: 대표 확인된 새 기기를 쓸 수 있으면 어떤 상태에서도 발송 대상은 정확히 1대 */
+  let zero = 0; const pickR = a => a[Math.floor(Math.random() * a.length)], keys = [undefined, undefined, '{}', '{', '', '{"p":"P"}', '{"p":"P","a":"A"}'];
+  for (let i = 0; i < 4000; i++) { const lat = {}; [SB, CR, NEW].forEach(x => { if (Math.random() < .7) lat[x.slice(0, 6)] = [[now - Math.random() * 9 * D, pickR([0, 1, 5, 6, 10, 21, 90])]]; });
+    S = mk(pickR([SB, NEW, 'zz', '']), lat, null, [row(SB, pickR([0, 1]), pickR([0, 1]), pickR(keys)), row(CR, 1), row(NEW, pickR([0, 1]), pickR([0, 1]), pickR(keys))]); S.props.PUSH_TEST_LEDGER = JSON.stringify(pickR([[], led([], 60), led(['3934f8'], 60)])); S.ownerCurBind(CR, S.rows); if (S.pushOmPick(S.rows, S.props.PUSH_TEST_DEVICE_ID).items.length !== 1) zero++; }
+  check('무작위 4,000가지에서 0대 발송 0번', zero === 0, zero);
   for (const bad of ['{', '[]', 'null', '{"3934f8":"x","1b00f6":[[]]}', '{"3934f8":[[1,"a"]],"1b00f6":[null]}']) { S = mk(SB, bad); S.ownerCurBind(CR, S.rows); check('기록이 깨져도 멈추지 않고 예전처럼 ' + bad, S.props.PUSH_TEST_DEVICE_ID === CR); }
   S = mk(SB, { '3934f8': [[now, 1]] }, [{ at: now, mid: 'x', result: 'rx:1b00f6:a:+21m' }]); S.ownerCurBind(CR, S.rows); check('이 판 이전의 크롬 지연(+21분)도 발송 로그에서 읽음', S.props.PUSH_TEST_DEVICE_ID === SB);
   S = mk(SB); for (let i = 0; i < 7; i++) S.pushRxSave(S.P, SB, 'om', now, { t: 'rx', k: 'om', q: 'a', dl: i, mid: 'owner-20261229-v1' });
