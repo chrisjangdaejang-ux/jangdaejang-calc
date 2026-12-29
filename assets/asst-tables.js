@@ -158,18 +158,35 @@
     /* 실거래 조회는 표의 칸만 읽음 — AI 에게 주는 안내글(lead)의 '0건이면 …'이나 날짜와 건수가 붙은 '12.28 2건'(282건)을 표의 값으로 세던 것 */
     const cellsOf = x => [].concat(...((x.r.tradeTables || []).concat(statOf(x) || [])).map(g => (g.rows || []).map(r => (Array.isArray(r) ? r : [r]).map(z => nz(z)).join('|')))).join('|');
     const src = (results || []).map(x => !x || !x.r ? '' : isAT(x) && x.r.ok ? cellsOf(x) + '|' + nz(JSON.stringify(Object.assign({}, x.r.value, { lead: '', rows: '' }))) : nz(JSON.stringify([x.r.value, x.r.tradeTables]))).join('|') + '|' + nz(said), cn = [...new Set((src.match(/\d+(?=건)/g) || []).map(Number))].slice(0, 80);
-    /* 두 건수의 차·합은 '차이·더 많아요'·'합쳐서'처럼 그 관계를 말한 숫자에만 허용(12/29 ChatGPT #944 — 3개월 2건·6개월 5건의 차 3건을 '최근 6개월은 3건'으로 씀). 같은 조회의 두 기간은 서로 겹쳐 합은 뜻이 없음 */
-    const ov = new Set(); Q.forEach(x => { const k = rowsMo(statOf(x)).filter(z => z.mo).map(z => +((vals(z.r).find(v => /^\d+건$/.test(v)) || '').slice(0, -1) || NaN)).filter(n => n >= 0); k.forEach((p, i) => k.forEach((w, j) => { if (i < j) ov.add(p + w); })); });
-    const DIF_A = /^(?:이|가|만큼|정도|쯤)?(?:의)?(?:차이|차가|더|덜|많|적|늘|줄|증가|감소|모자|부족)/, DIF_B = /(?:차이|격차|증가폭|감소폭|차)(?:는|은|가|이)?(?:약)?$/, SUM_B = /(?:합쳐|합쳐서|합하면|합치면|합계|합|더하면|모두합해)(?:는|은|가|이)?(?:약|총|모두)?$/;
-    const known = (n, pre, post) => cn.indexOf(n) >= 0 || ((DIF_A.test(post) || DIF_B.test(pre)) && cn.some((q, i) => cn.some((w, j) => Math.abs(q - w) === n && (i !== j || n === 0)))) || (SUM_B.test(pre) && !ov.has(n) && cn.some((q, i) => cn.some((w, j) => i !== j && q + w === n)));
-    const made = c => { const B = nz(c); return !/평균|꼴|당\s|하루|매달|한\s*달에/.test(c) && [...B.matchAll(/(약|대략|거의)?(?<![\d.])(\d+)(여)?건(?!이상|이하|미만|초과|넘|당)/g)].some(m => !known(+m[2], B.slice(0, m.index), B.slice(m.index + m[0].length)) && !((m[1] || m[3]) && cn.some(q => Math.abs(q - m[2]) <= q * 0.1))); };
-    /* 'A가 B보다 N건 많아요' — 차의 크기와 방향을 두 기간의 표 값으로 대조 */
-    const cntOf = m => rows.filter(z => z.mo === m).map(z => +((z.v.find(v => /^\d+건$/.test(v)) || '').slice(0, -1) || NaN)).filter(n => n >= 0);
-    const relBad = (c, hits) => { const u = [...new Set(hits.map(h => h.v))], at = c.indexOf('보다'); if (u.length !== 2 || at < 0) return false; const b0 = hits.filter(h => h.i < at).pop(); if (!b0) return false; const A = u.find(m => m !== b0.v), g = /(\d+)건(?:이|가|만큼|정도|쯤)?(?:더)?(많|늘|증가|적|덜|줄|감소|모자|부족)/.exec(nz(c).slice(nz(c.slice(0, at)).length)); if (!g) return false;
-      const X = cntOf(A), Y = cntOf(b0.v), sg = /많|늘|증가/.test(g[2]) ? 1 : -1; return !!(X.length && Y.length) && !X.some(p => Y.some(w => (p - w) * sg === +g[1])); };
+    /* 문장의 'N건'마다 무엇을 주장하는지 먼저 가른 뒤 표의 줄로 계산해 맞을 때만 통과(12/29 ChatGPT #944 6차 — 문구를 하나씩 막지 않고 주장 종류별로):
+       평균(월·하루) → 그 기간 건수 ÷ 개월 · 차이(더 많아요·적어요·차이) → 말한 두 기간 건수의 차, 어느 쪽이 기준인지(보다·대비·비해·비교하면·기준으로)와 방향까지 · 합계 → 겹치는 기간끼리는 불가 · 부정('3건이 아니라') → 주장 아님 · 나머지 → 표나 다른 자료에 있는 건수.
+       사용자가 말한 숫자('99건인가요?')는 확인된 값이 아니라 근거로 쓰지 않음(said 에는 앞에서 비서가 답한 글만 옴) */
+    const cntOf = m => rows.filter(z => z.mo === m).map(z => +((z.v.find(v => /^\d+건$/.test(v)) || '').slice(0, -1) || NaN)).filter(n => n >= 0), MO = [...new Set(rows.map(z => z.mo))];
+    const ov = new Set(); MO.forEach((p, i) => MO.forEach((q, j) => { if (i < j) cntOf(p).forEach(x => cntOf(q).forEach(y => ov.add(x + y))); }));
+    const UP = /^(?:이|가|만큼|정도|쯤)?(?:더)?(?:많|늘|증가|높|웃도)/, DN = /^(?:이|가|만큼|정도|쯤)?(?:더)?(?:적|덜|줄|감소|낮|모자|부족|밑도)/, DF = /^(?:이|가|만큼|정도|쯤)?(?:의)?(?:차이|차가|차예|격차)/, DB = /(?:차이|격차|증가폭|감소폭|차)(?:는|은|가|이)?(?:약)?$/;
+    const SUMB = /(?:합쳐|합쳐서|합하면|합치면|합계|합|더하면|모두합해)(?:는|은|가|이)?(?:약|총|모두)?$/, AVB = /(?:(월|하루|일|주)평균|(한달|매달|매월|하루|매일)(?:에|평균)?|평균)(?:은|는|으로|이|로)?(?:거래|계약)?(?:량|수|건수)?(?:은|는|이)?(?:약|대략|거의)?$/, REF = /^(?:의|거래|계약|건수|량|수|\d+건|\([^)]*\))*(?:보다|대비|에비해|에비하면|에비교해|에비교하면|과비교하면|와비교하면|과비교해|와비교해|과견주면|와견주면|을기준으로|기준으로|기준)/;
+    const near = (x, n, ap) => Math.abs(x - n) < 1e-9 || (ap && Math.abs(x - n) <= Math.max(x, n) * 0.1);
+    /** 문장 c 의 'N건'이 틀렸는지 — lab: 이 문장이 말하는 기간(없으면 앞 문장·물어본 기간) */
+    const claimBad = (c, hits, lab) => { if (!hits.length && !/(거래|계약|신고|건수|총|모두|차이|평균)/.test(c)) return false;
+      const pos = []; { let k = 0; [...S(c)].forEach((ch, i0) => { if (nz(ch)) { for (let q = 0; q < nz(ch).length; q++) pos.push(k); } k += ch.length; }); }
+      const B = nz(c), H = hits.map(h => { let b = pos.findIndex(p => p >= h.i); return { v: h.v, b: b < 0 ? B.length : b, e: 0 }; }).sort((x, y) => x.b - y.b);
+      H.forEach((h, i) => { const w = /^(?:최근|지난)?(?:\d+|[일한두세석네넉다섯여섯육십이반]+)(?:개월|년|달|해|분기)(?:간|동안|치)?/.exec(B.slice(h.b)); h.e = h.b + (w ? w[0].length : 0); });
+      const named = [...new Set(H.map(h => h.v))], refH = H.filter(h => REF.test(B.slice(h.e))).pop();
+      return [...B.matchAll(/(약|대략|거의)?(?<![\d.])(\d+(?:\.\d+)?)(여)?건(?!이상|이하|미만|초과|넘|당|기준)/g)].some(m => { const n = +m[2], ap = !!(m[1] || m[3]), pre = B.slice(0, m.index), post = B.slice(m.index + m[0].length);
+        if (/^(?:이|가|은|는)?(?:아니|아닌|아닙|이라는말|이라는얘기|으로알려)/.test(post)) return false;
+        const av = AVB.exec(pre), per = /^(?:씩|꼴)/.test(post) && /(한달|매달|월|하루|매일)/.exec(pre); if (av || per) { const day = /하루|일|매일/.test((av && (av[1] || av[2])) || (per && per[1]) || ''), wk = av && av[1] === '주', P0 = (H.filter(h => h.b < m.index).map(h => h.v).slice(-1).concat(lab)).filter((x, i, A) => i === 0 || !H.length), P1 = P0.length ? P0 : MO;
+          return !P1.some(mo => cntOf(mo).some(x => { const r = x / (day ? mo * 30.4 : wk ? mo * 4.345 : mo); return Math.abs(r - n) <= Math.max(0.5, r * 0.1) + 1e-9 && !(n === 0 && r > 0.5); })) && !(cn.length && extra.indexOf(m[0]) >= 0); }
+        const up = UP.test(post), dn = DN.test(post), df = DF.test(post) || DB.test(pre);
+        if (up || dn || df) { const two = named.length === 2 ? named : named.length === 1 && lab.length + want.length > 0 ? [...new Set(named.concat(want, lab))].slice(0, 2) : !named.length && want.length === 2 ? want : [];
+          if (two.length === 2 && two.every(x => cntOf(x).length)) { const R = refH && refH.b < m.index + 1 ? refH.v : null; if (df && !up && !dn) return !cntOf(two[0]).some(x => cntOf(two[1]).some(y => near(Math.abs(x - y), n, ap)));
+            if (R == null || two.indexOf(R) < 0) return true;   // 어느 쪽이 기준인지 모르면 방향을 확인할 수 없음 → 표의 줄로
+            const Q1 = two.find(x => x !== R); return !cntOf(Q1).some(x => cntOf(R).some(y => near((x - y) * (up ? 1 : -1), n, ap))); }
+          return !cn.some((q, i) => cn.some((w, j) => i !== j && near(Math.abs(q - w), n, ap))); }   // 기간이 아닌 비교(지역·종류) — 두 건수의 차이인지만
+        if (SUMB.test(pre)) return cn.indexOf(n) < 0 && (ov.has(n) || !cn.some((q, i) => cn.some((w, j) => i < j && near(q + w, n, ap))));
+        return cn.indexOf(n) < 0 && !(ap && cn.some(q => near(q, n, 1))); }); };
     let ctx = [], good = false; const bad = [], other = [];
     P.forEach(c => { const hits = AP.read(c).hits, n = [...new Set(hits.map(h => h.v))]; if (n.length) ctx = n; const B = nz(strip(c)), V = all.filter(v => inText(v, B) && !inText(v, extra) && !(/건$/.test(v) && AVG.test(c) && !wv.has(v)));
-      if (n.length && (made(c) || relBad(c, hits))) { bad.push(c); return; } if (!V.length) return;
+      if (claimBad(c, hits, n.length ? n : ctx.length ? ctx : want)) { bad.push(c); return; } if (!V.length) return;
       if (n.length > 1 && !pairOk(c, hits, V, byMo)) { bad.push(c); return; } if (!on) return;
       const lab = n.length ? n : ctx, inW = !lab.length || lab.some(m => want.indexOf(m) >= 0);
       if (inW) { const okV = lab.length ? of(z => lab.indexOf(z.mo) >= 0) : wv; if (V.every(v => okV.has(v))) good = good || V.some(v => wv.has(v)); else bad.push(c); return; }
