@@ -66,10 +66,11 @@
     if (name === 'area_trades' && a.months != null) { const ML = quoted(msaid, words) ? monthTok(msaid) : null; if (!ML) delete a.months; else if (ML.length && ML.indexOf(+a.months) < 0) { if (ML.length === 1) a.months = ML[0]; else return stop('months', `사용자가 말한 기간('${msaid}')과 조회 기간이 달라요 — 말한 기간마다 따로 부르세요`); } }   // 말하지 않은 기간은 정하지 않음 → 자료의 기본 기간(지도와 같은 기준)
     /* 면적: 옮겨 적은 글이 정말 사용자 글인지 → 말한 수·단위와 조회 칸이 같은지(모든 종류) */
     if (name === 'area_trades') { const has = AREA.some(k => a[k] != null) || a.pyeong != null || a.py != null, nowT = areaTok(o.now), sT = areaTok(asaid);
-      if (asaid && !quoted(asaid, words)) return stop('area_said', `area_said '${asaid}'은(는) 사용자가 쓴 글이 아니에요 — 사용자가 쓴 면적 글자를 그대로 옮기고, 면적을 말하지 않았으면 비우세요`);
+      const uT = words.flatMap(areaTok), okT = sT.length && sT.every(z => uT.some(y => y.u === z.u && y.v === z.v)) && !(/평\s*대/.test(asaid) && !words.some(w => /평\s*대/.test(w)));   // '34평'을 '34평형·34평 안팎'으로 옮겨도 수와 단위가 사용자 말과 같으면 같은 근거
+      if (asaid && !quoted(asaid, words) && !okT) return stop('area_said', `area_said '${asaid}'은(는) 사용자가 쓴 글이 아니에요 — 사용자가 쓴 면적 글자를 그대로 옮기고, 면적을 말하지 않았으면 비우세요`);
       if (!asaid && has) return stop('area_said', '면적 칸을 넣었는데 area_said 가 비었어요 — 사용자가 말한 면적 글자를 그대로 옮기고, 말하지 않았으면 면적 칸을 빼세요');
       if (!asaid && nowT.length && a.area_free !== 'y') return stop('area_need', '사용자가 이번 질문에 면적을 말했어요 — area_said 와 면적 칸을 넣어 다시 부르세요');
-      if (asaid && nowT.length && !quoted(asaid, [o.now]) && a.area_free !== 'y') return stop('area_said', '이번 질문에 새 면적이 있어요 — 앞에서 말한 면적이 아니라 이번 질문의 면적으로 부르세요');
+      if (asaid && nowT.length && !quoted(asaid, [o.now]) && !(sT.length && sT.every(z => nowT.some(y => y.u === z.u && y.v === z.v))) && a.area_free !== 'y') return stop('area_said', '이번 질문에 새 면적이 있어요 — 앞에서 말한 면적이 아니라 이번 질문의 면적으로 부르세요');
       const ex = AREA.filter(k => a[k] != null).map(k => +a[k]); if (ex.length && sT.length) { const M = a.kind === 'apt' ? sT.filter(z => z.u === 'm').map(z => z.v) : sT.map(z => (z.u === 'm' ? z.v : z.v * 3.305785)), near = (v, m) => Math.abs(v - m) <= Math.max(1, m * 0.01), lo = a.area_min != null ? +a.area_min : +a.area_over, hi = a.area_max != null ? +a.area_max : +a.area_under;
         const okA = M.length && (ex.every(v => M.some(m => near(v, m))) || (ex.length === 2 && hi - lo <= Math.max(15, lo * 0.2) && M.some(m => m >= lo && m <= hi)));
         if (!okA) return stop('area_basis', `사용자가 말한 면적('${asaid}')과 조회한 면적이 달라요 — 말한 수와 단위 그대로 넣으세요('N평'은 아파트에서 py, 'N평대'는 pyeong, 'N㎡'는 전용면적 칸)`); }
@@ -78,13 +79,16 @@
       if (asaid && !ar && !py0 && a.area_free !== 'y') return stop('area_need', `사용자가 말한 면적('${asaid}')이 조회에 빠졌어요 — 면적 칸을 넣어 다시 부르세요`);
       if (ar && py0) return stop('area_basis', '공급 평형(pyeong·py)과 전용면적 칸을 한 번에 넣었어요 — 사용자가 말한 기준 하나만, 둘 다 물었으면 따로 두 번 부르세요');
       /* 칸이 스스로 기준을 말하면 area_basis 가 빠져도 같은 뜻으로 봄. AI 가 옮긴 사용자 글과 칸이 어긋날 때만 멈춤 */
-      const saidPy = /평/.test(asaid), saidM2 = /(㎡|m2|제곱|전용)/i.test(asaid), B = basis || (py0 && saidPy && !saidM2 ? 'supply' : ar && saidM2 && !saidPy ? 'exclusive' : '');
+      const saidPy = /평/.test(asaid), saidM2 = /(㎡|m2|제곱|전용)/i.test(asaid), B = !ar && !py0 ? '' : basis || (py0 && saidPy && !saidM2 ? 'supply' : ar && saidM2 && !saidPy ? 'exclusive' : '');
       if ((ar || py0) && !B) return stop('area_basis', "면적 조건이 있으면 area_said(사용자 글 그대로)와 area_basis 를 넣으세요 — 'N평대'면 supply + pyeong, 'N평'이면 supply + py, '전용 N㎡'면 exclusive + 면적 칸. 한 질문에 둘 다 있으면 따로 두 번");
       if (B === 'supply' && !py0) return stop('area_basis', '공급 평형 기준이면 pyeong(N평대) 또는 py(N평)를 넣으세요');
       if (B === 'exclusive' && py0) return stop('area_basis', '전용면적 기준이면 pyeong·py 가 아니라 area_min·area_max 등 전용 ㎡ 칸을 넣으세요');
       if (py0 && saidPy && nums.length) { const big = /평\s*대/.test(asaid), N = nums.length === 1 ? nums[0] : [a.py, a.pyeong].map(Number).find(x => nums.indexOf(x) >= 0);   // 말한 수 하나면 그 수가 답(칸을 바꿔 적은 것은 바로 옮겨 적음)
         if (N == null || (nums.length === 1 && [a.py, a.pyeong].filter(x => x != null).map(Number).every(x => x !== N && x !== Math.floor(N / 10) * 10))) return stop('area_basis', `사용자가 말한 평수('${asaid}')와 조회한 평수가 달라요 — 말한 수 그대로 넣으세요`);
         if (nums.length === 1) { delete a.py; delete a.pyeong; if (big) a.pyeong = N; else a.py = N; } } }
+    /* 지역 칸에 동 이름만 온 것('불당동')은 사전으로 시·도 시·군·구 + 동으로 옮겨 적음 — 뜻은 그대로(거래 목록은 시·군·구로 찾음) */
+    if (typeof a.region === 'string' && P && !P.amb && P.dong && (P.codes || []).length === 1 && P.gu) { a.region = P.gu; if (o.hasDong) { if (!a.dong) a.dong = P.dong; } else a.region += ' ' + P.dong; }
+    if (a.area_free === 'n') delete a.area_free;
     return { args: a, scope };
   }
   /** 두 곳이 같거나 한쪽이 다른 쪽 안에 있나(시·도 ⊃ 시·군·구). 같은 이름이 여러 곳이면(광주·중구) 그중 하나와 맞으면 됨 */
