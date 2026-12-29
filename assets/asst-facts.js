@@ -37,6 +37,12 @@
         if (cnt) out.push({ t: `${lab} 거래 수`, v: `${cnt}건`, s: sp, kind, basis: '' });
       }
     }
+    /* 단지별 표(면적대 시세): 단지마다 자기 번호 — 없으면 AI 가 단지 이름 뒤에 지역 가운데값 번호를 씀('래미안청담로이뷰 28억 5,000만 원' = 청담동 전체 값, 12/30 실제 AI) */
+    for (const g of T) { if (!g || !Array.isArray(g.rows) || !Array.isArray(g.head) || g.head[0] !== '단지' || !/가운데값/.test(S(g.head[2]))) continue;
+      const per = (/(\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약)/.exec(S(g.cap)) || [])[1] || '';
+      g.rows.slice(0, 8).forEach(x => { const nm = line1(x[0]), l1 = S(x[1]).split('\n'), l2 = S(x[2]).split('\n'); if (!nm) return;
+        if (/\d/.test(S(l2[1]))) out.push({ t: `${nm} 최근 1년 거래가 가운데값`, v: clean(l2[1]), s: [per, clean(l2[0])].filter(Boolean).join(' · '), kind: nm, basis: '', ent: nm });
+        if (/\d/.test(S(l1[0]))) out.push({ t: `${nm} 가장 최근 거래`, v: clean(l1[0]), s: clean(l1[1]), kind: nm, basis: '', ent: nm }); }); }
     return out;
   };
   /* 상가·건물 시세(comm_price — rep-core 대표값): 기간 묶음(m3·y1)마다 3.3㎡당 가운데값·건수·총액 가운데값 */
@@ -184,7 +190,7 @@
     const rp = r && r.value && r.value.region_rep; if (rp && Array.isArray(rp.facts)) out = rp.facts.filter(x => x && x.t && x.v).concat(out);
     /* 기간 끝 날에 해 붙이기(P0 s041 12/27 — region_lease '2026.08.24~11.23 계약'이 그대로 답에 들어가 기준일 2026.11.23 을 못 읽음 · 대표 규칙: 기간은 실제 날짜) */
     const yr = x => S(x).replace(/(\d{4})\.(\d{2})\.(\d{2})\s*~\s*(\d{2})\.(\d{2})(?!\d)/g, (m, y, a1, b1, c1, d1) => `${y}.${a1}.${b1}~${+(c1 + d1) < +(a1 + b1) ? +y + 1 : y}.${c1}.${d1}`);
-    return out.filter(x => x && x.t && x.v).slice(0, 24).map(x => Object.assign({}, x, { s: yr(x.s), t: yr(x.t) }));
+    return out.filter(x => x && x.t && x.v).slice(0, out.some(x => x && x.ent) ? 40 : 24).map(x => Object.assign({}, x, { s: yr(x.s), t: yr(x.t) }));
   }
   const USE = '이 결과의 핵심 숫자(가운데값·건수·기간·3.3㎡당·차이)는 아래 facts 의 자리표시로 쓰세요(facts 가 없는 결과의 숫자는 도구 값 그대로 직접): {{F번호}} = 값과 기간·건수를 한 번에(예: "광교 빌라는 {{F3}}이에요"), {{F번호.v}} = 값만, {{F번호.s}} = 기간·건수만. 한 문장에서 서로 다른 묶음의 숫자를 섞어 잇지 말고, facts 에 없는 숫자는 쓰지 마세요';
   /** 글의 자리표시 채우기 → { text, bad(못 찾은 자리표시), n(채운 수) } — 못 찾은 자리표시가 든 문장은 뺌(지어낸 숫자 없게) */
@@ -211,6 +217,20 @@
     if (!bad.length) return { text: sub2, bad, n };
     const out = sub2.split('\n').map(l => /^\s*\|/.test(l) ? (l.indexOf('\u0000') >= 0 ? '' : l) : l.replace(/(^|[^\d])([.!?。])\s+/g, '$1$2\u0001').split('\u0001').filter(x => x.indexOf('\u0000') < 0).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
     return { text: out, bad, n };
+  }
+  /** 값의 주인 확인: 글에서 금액마다 '바로 앞에 나온 대상'(단지 이름 또는 지역)을 찾아, 단지의 값이라고 쓴 금액이 다른 대상의 값이면 그 문장을 짚음.
+      말투(가격은·중간값은…)를 보지 않고 이름과 값의 짝만 봄 — 자리표시로 썼든 숫자로 바로 썼든 같음 → { text(그 문장을 뺀 글), bad: [{ ent, v, right }] } */
+  function owner(text, facts) {
+    const E = [...new Set((facts || []).map(f => f && f.ent).filter(Boolean))].sort((a, b) => b.length - a.length), bad = []; if (!E.length) return { text: S(text), bad };
+    const nv = v => S(v).replace(/[\s,*]|원$/g, ''), MON = /\d[\d,]*\s*억(?:\s*[\d,]+\s*만)?(?:\s*원)?|[\d,]+\s*만\s*원/g, val = new Map(), other = new Map();
+    for (const f of facts) { if (!f || !f.v) continue; (S(f.v).match(MON) || []).forEach(m => { const k = nv(m), M = f.ent ? val : other; if (!M.has(k)) M.set(k, new Set()); M.get(k).add(f.ent || ''); }); }
+    const regs = [...new Set((facts || []).filter(f => f && !f.ent && f.kind).flatMap(f => S(f.kind).split(/[\s·]+/)).filter(w => /^[가-힣0-9]{2,}(동|구|시|군|읍|면)$/.test(w)))].concat(['지역', '동네', '단지 전체', '전체 단지', '평균']);
+    const check = sen => { const P = []; let left = sen; E.forEach(n => { let k; while ((k = left.indexOf(n)) >= 0) { P.push({ at: k, ent: n }); left = left.slice(0, k) + '\u0002'.repeat(n.length) + left.slice(k + n.length); } }); if (!P.length) return true;
+      regs.forEach(w => { let k = -1; while ((k = left.indexOf(w, k + 1)) >= 0) P.push({ at: k, ent: '' }); }); P.sort((a, b) => a.at - b.at); let ok = true;
+      for (const m of sen.matchAll(MON)) { const p = P.filter(x => x.at < m.index).pop(); if (!p || !p.ent) continue; const k = nv(m[0]), mine = val.get(k) && val.get(k).has(p.ent); if (mine || !(val.has(k) || other.has(k))) continue; ok = false; bad.push({ ent: p.ent, v: m[0].trim(), right: (facts.find(f => f.ent === p.ent) || {}).v || '' }); }
+      return ok; };
+    const out = S(text).split('\n').map(l => /^\s*\|/.test(l) ? (check(l) ? l : null) : l.split(/(?<=[.!?])\s+/).filter(check).join(' ')).filter(l => l != null).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    return { text: bad.length ? out : S(text), bad };
   }
   /* ── 질문 조건 ↔ 도구 조건 대조와 '몇 평' 계산(ChatGPT #914 HOLD 12/28 18:18 — 다른 동·지목·기간 단가로 857평, 두 금액 질문에 한 금액으로 나눈 평수를 AI 정답 앞에 붙임) ──
      화면이 스스로 나누는 것은 '증명될 때'만: 금액 표현이 정확히 하나 · 질문에서 아는 말(지역·종류·조건·몇 평)을 지우면 남는 말이 없음(모르는 말이 있으면 뜻을 추정하지 않음) ·
@@ -300,7 +320,7 @@
     const n = v => v.toLocaleString('ko-KR'), py = p => n(Math.round(o.money / p)), sq = p => n(Math.round(o.money / p * 3.305785)), bs = U.what ? ` 단가는 ${U.what} 자료 기준이에요.` : '';
     return (U.one ? `${won(o.money)}을 ${S(U.one.t).replace(/\s*가운데값$/, '')} 가운데값 ${U.one.v}${U.one.s ? `(${U.one.s})` : ''}으로 나누면 약 ${py(lo)}평(약 ${sq(lo)}㎡)이에요.`
       : lo === hi ? `${won(o.money)}을 3.3㎡당 ${won(lo)}으로 나누면 약 ${py(lo)}평이에요.` : `${won(o.money)}을 앞서 본 곳들의 3.3㎡당 ${won(lo)}~${won(hi)}으로 나누면 약 ${py(hi)}~${py(lo)}평(약 ${sq(hi)}~${sq(lo)}㎡)이에요.`) + bs; }
-  const API = { factsOf, fill, USE, BUILD, fullSpan, saidCond, sureCond, argConflict, onlyMoney, unitFor, pyIn, pySentence, PYQ };
+  const API = { factsOf, fill, owner, USE, BUILD, fullSpan, saidCond, sureCond, argConflict, onlyMoney, unitFor, pyIn, pySentence, PYQ };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_FACTS = API;
 })(typeof window !== 'undefined' ? window : globalThis);

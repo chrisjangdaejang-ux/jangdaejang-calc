@@ -115,7 +115,11 @@
     const EV = Object.create(E); EV.expAskFirst = 1;
     const uniq = a => a.filter((x, i) => x && a.indexOf(x) === i);
     /** '송도동'·'연수구 송도동'·'인천 송도동' → { region: '인천광역시 연수구', dong: '송도동' } — 동이 한 시·군·구에만 있을 때만(여럿이면 그대로 — 도구가 되물음) */
+<<<<<<< /tmp/l.f
     const leanOn = () => o.lean === true || (() => { try { return root.localStorage && root.localStorage.getItem('jdj_v2lean') === '1' || root.JDJ_LEAN === 1; } catch (e) { return false; } })();   // 새 구조 켬(기본 꺼짐)
+=======
+    const loanBad = (x, rs) => { const XC = root.JDJ_XCOST || (typeof require === 'function' ? (() => { try { return require('./asst-tool-costs.js'); } catch (e) { return null; } })() : null); return XC && XC.loanWrong ? XC.loanWrong(x, rs) : []; };
+>>>>>>> /tmp/x.f
     function regionFix(text) {
       const t = String(text || '').trim(); if (!/[가-힣0-9](동|\d가|읍|면)(?=$|\s)/.test(t)) return null;
       const B = root.JDJ_BJD || (typeof require === 'function' ? (() => { try { return require('./bjd.json'); } catch (e) { return null; } })() : null);
@@ -618,6 +622,11 @@
         used0[name] = (used0[name] || 0) + 1;
         if (CAP[name] && used0[name] > CAP[name]) return { ok: false, why: 'limit', value: { msg: `한 번에 ${CAP[name]}곳까지만 조회해요 — 나머지 후보는 <직전 답의 집예보 자료>의 값(jeonse_med·gap_real 등)을 그대로 쓰거나, 대표 후보만 보여 주고 더 볼지 물어보세요` } };
         let args = Object.assign({}, args0 || {}); if (!rough && args.assume != null && !/경우별/.test(String(args.assume))) delete args.assume;
+        /* 대출 상환: 원금·기간·금리·방식이 사용자가 말한 숫자·단위와 같은지(#984 지적 — '4억'인데 2억 8,000만으로 부른 값을 4억의 상환액이라 말함) */
+        if (name === 'loan_payment') { const XC = root.JDJ_XCOST || (typeof require === 'function' ? (() => { try { return require('./asst-tool-costs.js'); } catch (e) { return null; } })() : null), G0 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null);
+          if (XC && XC.loanArgs && G0) { const cxm = { sgg: E.sggList || [], sido: E.sidoList || [] }, money = x => ((G0.extract(String(x || ''), cxm) || {}).moneys || []).map(m => +m.v).filter(v => v > 0);
+            const q = XC.loanArgs(args, { now: t, before: uAll.slice(-40).reverse(), money, known: JSON.stringify(used.filter(u => u.r && u.r.ok).map(u => u.r.value)) + ' ' + turns.filter(x => x.r === 'b').slice(-4).map(x => money(x.t).join(' ')).join(' ') });
+            if (q.stop) { const r0 = Object.assign({ again: 1 }, q.stop); used.push({ tool: name, args, r: r0 }); return r0; } args = q.args; } }
         if (!rough && args.rough === 'y') delete args.rough;
         if (!LEAN) {
         /* 꼬마빌딩(대표 12/26 잠정 기준 — 운영 v2 '중구 꼬마빌딩 순위'에 6,974억 대형 건물이 1위): 사용자가 꼬마빌딩이라고 말했으면 기준을 켬(금액·면적은 AI 가 사용자 말로 넣은 값이 우선 — 도구가 빈 값만 기준으로 채움) */
@@ -975,7 +984,11 @@
         const po = PY0(rs0); if (!po || po.money || po.F.pyIn(text0) || !po.moneysOf(po.q).some(m => +m.v > 0) || !po.F.unitFor(Object.assign(po, { money: 0 }))) return '';
         return "사용자가 '몇 평'을 물었는데 답에 평수가 없어요. 사용자가 말한 금액들의 관계(더하기·빼기·따로 말한 돈)를 문장 뜻대로 정해 쓸 돈을 먼저 밝히고, 이번 도구의 3.3㎡당 값으로 나눈 평수를 '약 N평'으로 쓰세요. 관계가 분명하지 않으면 짐작하지 말고 무엇을 쓸 돈인지 되물으세요"; };
       const once = async tier => { if (nTry++ > 0) again(); used.length = 0; MEMO.clear(); Object.keys(used0).forEach(k => { delete used0[k]; });
+<<<<<<< /tmp/l.f
         try { return gw && gw.chat ? await gw.chat({ mode: 'v2', lean: LEAN && !noTools ? 1 : undefined, noTools, ctx: noTools ? '' : [LEAN ? ACON.RULE : '', FACT_RULE, RECALL, cond, tyH, ctx].filter(Boolean).join('\n'), text: t, turns, pending: null, tools: noTools ? [] : (T ? T.NAMES : []), today: E.today, hq: '', known: '', ctab: '', pre: [], tier: tier || undefined, ref: REFON || undefined, check: outCheck, verify: (x, rs9, mt) => { const rs1 = asRun(rs9), PG = AMT ? AMT.periodGap(mt, rs1) : null; const TB = ATB(), M = TB ? TB.mixedSums(x, rs1) : [], W = TB ? TB.misattributed(x, rs1) : []; return [M.length ? TB.sayMix(M) : '', W.length ? TB.sayMis(W) : '', PG && PG.retry.length && !AMT.told(x, PG.retry.map(AMT.labelRe)) ? `사용자가 원한 기간은 ${PG.want.map(APER.label).join('·')}인데 ${PG.got.map(APER.label).join('·')}만 조회했어요 — months 를 ${PG.retry.join('·')}(으)로 해서 도구를 다시 부르고 그 결과로 쓰세요` : ''].filter(Boolean).join(' · '); } }, run) : null; } catch (e) { return { ok: false, why: 'error' }; } };
+=======
+        try { return gw && gw.chat ? await gw.chat({ mode: 'v2', noTools, ctx: noTools ? '' : [FACT_RULE, RECALL, cond, tyH, ctx].filter(Boolean).join('\n'), text: t, turns, pending: null, tools: noTools ? [] : (T ? T.NAMES : []), today: E.today, hq: '', known: '', ctab: '', pre: [], tier: tier || undefined, ref: REFON || undefined, check: outCheck, verify: (x, rs9, mt) => { const rs1 = asRun(rs9), PG = AMT ? AMT.periodGap(mt, rs1) : null; const TB = ATB(), M = TB ? TB.mixedSums(x, rs1) : [], W = TB ? TB.misattributed(x, rs1) : [], LW = loanBad(x, rs1); return [LW.length ? '월 상환액이 상환 도구(loan_payment)가 낸 값과 달라요 — 사용자가 말한 원금·기간·금리 그대로 도구를 다시 불러 그 값으로 쓰세요' : '', M.length ? TB.sayMix(M) : '', W.length ? TB.sayMis(W) : '', PG && PG.retry.length && !AMT.told(x, PG.retry.map(AMT.labelRe)) ? `사용자가 원한 기간은 ${PG.want.map(APER.label).join('·')}인데 ${PG.got.map(APER.label).join('·')}만 조회했어요 — months 를 ${PG.retry.join('·')}(으)로 해서 도구를 다시 부르고 그 결과로 쓰세요` : ''].filter(Boolean).join(' · '); } }, run) : null; } catch (e) { return { ok: false, why: 'error' }; } };
+>>>>>>> /tmp/x.f
       const bad = x => !x || !x.ok || !String(x.text || '').trim();
       r = await once();
       /* 이어 묻기를 도구 없이 직전 자료만 보고 답해 숫자 확인에서 문장이 빠진 경우(9회차 m08-2·c1-2·qb06-2·qb07-3·qb10-3·c2-3 — '전세는 얼마야?'에 지역·값 문장이 빠지고
@@ -1016,6 +1029,7 @@
       const TB0 = ATB(), failK = TB0 ? TB0.failedQueries(results) : [];
       let body = denyStrip(tidy(r.text), hasData && !failK.length);
       { const M = TB0 ? TB0.mixedSums(body, results) : []; if (M.length) { const b1 = TB0.dropMix(body, M); body = b1 || '조회한 자료는 지역·기간·종류가 서로 달라 더하지 않고 아래 표에 따로 보여 드려요.'; } }
+      { const LW = loanBad(body, used); if (LW.length) { LW.forEach(x => { body = String(body).split(x).join(''); }); body = body.replace(/\n{3,}/g, '\n\n').trim(); if (!/\d\s*만\s*원/.test(body)) body = [body, '월 상환액을 정확히 계산하려면 빌릴 금액과 갚을 기간을 한 번만 더 알려 주세요.'].filter(Boolean).join('\n\n'); } }   // 상환 도구 값과 다른 월 상환액은 다시 쓴 뒤에도 남았으면 뺌
       { const W = TB0 ? TB0.misattributed(body, results) : []; if (W.length) body = TB0.fixMis(body, W); }   // 다른 조회의 숫자를 제 것처럼 쓴 문장(분양권 707건)은 다시 쓴 뒤에도 남았으면 뺌
       { const V = rankV(results), K = V && RPK(); if (K && K.rankStrip) body = K.rankStrip(body, V); }   // 다시 써도 1순위가 표와 다르면 그 단정 문장은 내보내지 않음
       const MT = (AMT && r.meta) || null, GAP = MT ? AMT.periodGap(MT, results) : null;
