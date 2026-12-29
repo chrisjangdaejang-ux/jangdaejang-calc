@@ -1200,7 +1200,7 @@
           nums.push({ k: `${gnm} ${nm} ${l.length === 1 ? ymKo(l[0]) : `${ymKo(l[0])}~${ymKo(l[l.length - 1])}(${l.length}개월)`}`, v: Object.keys(c).length ? `개업 ${so}곳 · 폐업 ${sc}곳` : `개업 ${so}곳 · 폐업은 자료 없음`, s: '' });
         }
         const miss = [['rest', '음식점'], ['cafe', '카페·휴게음식점']].filter(([k]) => !((F[k] || {}).o || {})[code]).map(x => x[1]);
-        if (!nums.length) return { ok: false, why: 'nodata', value: { note: `${name || code} 음식점·카페 인허가 자료가 집예보에 없어요` } };
+        if (!nums.length) return { ok: false, why: 'nodata', value: { note: `${name || (E && E.sggName && E.sggName(String(code))) || "이 지역"} 음식점·카페 인허가 자료가 집예보에 없어요` } };
         /* 기준 줄은 실제 자료 달(12/26 운영 AI 시험: 자료는 2025년 11~12월인데 기준 줄이 '2026-12-25'(받은 날)이라 최신 자료처럼 보였음) */
         const fm = [].concat(...['rest', 'cafe'].map(k => Object.keys(((F[k] || {}).o || {})[code] || {}).concat(Object.keys(((F[k] || {}).c || {})[code] || {})))).filter(x => /^\d{6}$/.test(x)).sort();
         const fAs = fm.length ? `${ymKo(fm[0])}${fm[0] !== fm[fm.length - 1] ? `~${ymKo(fm[fm.length - 1])}` : ''} 인허가 기준${src.got ? ` · 집예보가 받은 날 ${src.got}` : ''}` : asOf;
@@ -1602,7 +1602,7 @@
   /* 빠진 입력이 하나뿐일 때 경우별 결과(도구 안 — 12/26 구조 정리: v2 코드가 같은 도구를 여러 번 돌려 표 재료를 만들던 것을 각 도구의 cases 로).
      ctx = { run(tool, args) — 같은 도구 실행(검사 포함), uSents — 사용자 문장(최근부터), today } · c = 계약 결과(need) — 돌려준 칸을 c 에 합침 */
   const KINDS_NH = /^(offi|comm|building|land|farmland)$/;
-  TOOLS.closing_costs.cases = async (args, ctx) => {   // 부대비용: 집 수(own)를 모르면 없음·1채·2채 이상 모두
+  if (TOOLS.closing_costs) TOOLS.closing_costs.cases = async (args, ctx) => {   // 부대비용: 집 수(own)를 모르면 없음·1채·2채 이상 모두
     const cases = [];
     for (const ow of ['none', 'one', 'multi']) { let x = null; try { x = await ctx.run('closing_costs', Object.assign({}, args, { own: ow })); } catch (e) { x = null; }
       if (x && x.ok && x.value) cases.push({ own: ow, own_ko: { none: '지금 집 없음', one: '지금 1채(일시적 2주택)', multi: '지금 2채 이상' }[ow], acq_total: x.value.acq_total, total: x.value.total, cash_with_acq: x.value.cash ? x.value.cash.cash_with_acq : undefined, cash_with_all: x.value.cash ? x.value.cash.cash_with_all : undefined, gap: x.value.cash ? x.value.cash.gap : undefined, over_gap: x.value.cash_over ? x.value.cash_over.gap : undefined, over_note: x.value.cash_over ? x.value.cash_over.note : undefined, risk: x.value.risk || undefined }); }
@@ -1610,7 +1610,7 @@
       value: cases.length ? Object.assign({ apt: args.apt, cases, msg: '집 수를 모르니 경우별 계산(cases)을 표로 먼저 보여 주고 어느 경우인지 물으세요 — 한 경우를 골라 결론 내지 마세요' }, cases[0].risk ? { risk: cases[0].risk } : {}) : undefined, links: cases.length && cases[0].risk ? [cases[0].risk.link] : undefined,
       basis: cases.map(x => `${args.apt ? args.apt + ' ' : ''}${x.own_ko}: 취득세 ${won(x.acq_total)}${x.cash_with_acq != null ? ` · 전세 끼고 취득세까지 ${won(x.cash_with_acq)}` : ''} · 부대비용 합계 ${won(x.total)}`) };
   };
-  TOOLS.transfer_tax.cases = async (args, ctx, c) => {   // 양도세: 판 값을 모르면 산 값의 1.2·1.5·2배(산 날이 없으면 'N년 보유'로 오늘에서 N년 전)
+  if (TOOLS.transfer_tax) TOOLS.transfer_tax.cases = async (args, ctx, c) => {   // 양도세: 판 값을 모르면 산 값의 1.2·1.5·2배(산 날이 없으면 'N년 보유'로 오늘에서 N년 전)
     if (!c || c.need.indexOf('salep') < 0 || !(+args.acqp > 0) || !c.need.every(k => k === 'salep' || k === 'acq' || (k === 'hh' && KINDS_NH.test(String(args.kind || ''))))) return null;
     const a2 = Object.assign({}, args); let acqNote = ''; if (a2.hh == null && KINDS_NH.test(String(a2.kind || ''))) a2.hh = 1; const expOff = a2.exp == null && a2.exp_unknown == null; if (expOff) a2.exp = 0;   // 필요경비를 빼기 전(0)으로 — 결과에 밝힘
     if (a2.acq == null) { const yN = (ctx.uSents || []).map(x => /(\d{1,2})\s*년\s*(?:동안\s*)?(?:보유|가지고|갖고|들고)/.exec(x)).find(Boolean); const td = String(ctx.today || '').slice(0, 7);
@@ -1634,7 +1634,7 @@
       r.value = Object.assign({}, r.value, { by_price: rows.map(x => Object.assign(x, kk ? { kind_ko: kk.value } : {})), by_price_use: '가격마다 취득세 합계는 by_price 값 그대로(직접 곱하지 않기)' });
       if (r.value.calcView) r.value.calcView = Object.assign({}, r.value.calcView, { rows: (r.value.calcView.rows || []).concat(rows.length > 1 ? rows.map(x => ({ label: `매매가 ${won(x.price)}이면 합계`, value: won(x.total) })) : []) });
       return r; })(); }; }
-  TOOLS.acq_tax.cases = async (args, ctx, c) => {   // 취득세: 산 뒤 집 수를 모르면 1·2·3주택
+  if (TOOLS.acq_tax) TOOLS.acq_tax.cases = async (args, ctx, c) => {   // 취득세: 산 뒤 집 수를 모르면 1·2·3주택
     if (!c || c.need.join() !== 'houses' || !args.price) return null;
     const cases = [];
     for (const h of [1, 2, 3]) { let x = null; try { x = await ctx.run('acq_tax', Object.assign({}, args, { houses: h })); } catch (e) { x = null; }
