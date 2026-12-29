@@ -121,7 +121,7 @@
   /** 단지의 평형대(전용 구간) → 공급면적 평형 글자 '33평형' · 타입마다 다르면 '33~34평형'(대표 12/29: 전용 84㎡를 25평으로 적던 것 — 전용면적을 평으로 바꿔 평형처럼 쓰지 않음).
      d = { code, dong, apt, jibun?, band('84㎡대') }. 구 평형 파일(SUP)이 없거나 건축물대장에서 확인 못 한 단지는 '' — 비율로 짐작하지 않음 */
   const PBE = [0, 45, 55, 65, 80, 90, 105, 125, 150, 1e4];
-  const nmKey = s => String(s || '').replace(/["'“”‘’\s]/g, '');
+  const nmKey = s => String(s || '').replace(/["'“”‘’`´ʼ\s]/g, '');
   function pyBand(d) {
     const S = d && SUP[String(d.code || '')], m = /(\d+(?:\.\d+)?)/.exec(String(d && d.band || '')); if (!S || !m || !d.apt) return '';
     const v = /이하|미만/.test(d.band) ? 1 : +m[1], i = PBE.findIndex((e, k) => k > 0 && v < e); if (i < 1) return '';
@@ -130,6 +130,8 @@
       const ps = (Array.isArray(T[ks[0]]) ? T[ks[0]] : []).filter(x => Array.isArray(x) && +x[0] >= PBE[i - 1] && +x[0] < PBE[i] && pos(x[1])).map(x => Math.round(+x[1] / PY));
       if (!ps.length) return '';
       const lo = Math.min(...ps), hi = Math.max(...ps); return lo === hi ? `${lo}평형` : `${lo}~${hi}평형`; };
+    /* 지번을 모르면(내 비서 기억은 지번을 저장하지 않음) 이 구 전체에서 같은 동·같은 이름이 한 곳뿐이라고 확인될 때만. S.dup = 매매·전월세 전체에서 두 지번 이상인 이름(engine supply_dup), 없으면 '모름'이라 적지 않음(ChatGPT #959) */
+    if (!d.jibun && (!d.dong || !Array.isArray(S.dup) || S.dup.some(k => { const [dg, ...n] = String(k).split('|'); return dg === d.dong && nmKey(n.join('|')) === nmKey(d.apt); }))) return '';
     return from(S.u);   // 전부 확인한 공급면적(u)만 — 일부 호로 어림한 값은 어디에도 쓰지 않음(ChatGPT #959)
   }
   /** 평형 고르기 단추([data-b]·[data-rb])·제목에 공급면적 평형을 덧붙임 — 구 평형 파일을 받은 뒤(없으면 아무것도 안 함). names: 단추 순서대로 평형대 이름(없으면 data-b) */

@@ -95,6 +95,10 @@ function supplyPy(d, n, low) {
     const py = mine[0][1].filter(r => +r[1] > 0 && cls(+r[0]) === want).map(r => Math.round(+r[1] * 121 / 400)).sort((a, b) => a - b);
     return !py.length ? '' : py[0] === py[py.length - 1] ? py[0] + '평형' : py[0] + '~' + py[py.length - 1] + '평형';
   };
+  if (!d.jibun) {   // 지번을 모르는 단지: 구 전체에서 하나뿐인 이름이라는 목록(dup)이 있어야만
+    if (!d.dong || !Array.isArray(S.dup)) return '';
+    const me = d.dong + '|' + plain(d.apt); if (S.dup.some(k => { const c = String(k).indexOf('|'); return k.slice(0, c) + '|' + plain(k.slice(c + 1)) === me; })) return '';
+  }
   return read(S.u);
 }
 function bandPy(b, d) {
