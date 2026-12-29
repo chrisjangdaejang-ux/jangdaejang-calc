@@ -15049,9 +15049,10 @@ function pushDailyTargetsPlan(rows, fixedId, ledger, mid, msha, o) {
   const skip = {}, grp = {}, acOf = {}, done = {}, isO = r => Number(r[8]) === 1 || (!!fixedId && String(r[0]) === 'k' + fixedId);
   const live = r => { try { const y = JSON.parse(String(r[7] || '') || 'null'); return Number(r[2]) === 1 && !!y && !!y.p && !!y.a && pushKeyUsable(y.p, y.a); } catch (e) { return false; } };
   (Array.isArray(rows) ? rows : []).forEach((r, i) => { const a = String(r[9] || ''); if (!r[0] || !PUSH_ACCT.test(a)) return; acOf[String(r[0])] = a; if (live(r)) (grp[a] = grp[a] || []).push({ r: r, i: i, n: tries[String(r[0])] || 0 }); });
-  (o && o.claims || []).forEach(c => { if (['released', 'gone', 'failed', 'rejected'].indexOf(c.st) >= 0) return; [c.ac, acOf[c.k]].forEach(a => { if (a) done[a] = 1; }); });
+  (o && o.claims || []).forEach(c => { if (['released', 'gone', 'failed', 'rejected'].indexOf(c.st) >= 0) return; const a = c.ac || acOf[c.k]; if (a) done[a] = 1; });
   Object.keys(grp).forEach(a => { const L = grp[a], can = L.filter(x => !held[String(x.r[0])] && x.n < DYC_TRY), lo = Math.min.apply(null, can.map(x => x.n));
-    const b = done[a] || L.some(x => isO(x.r)) || !can.length ? null : pushAcctBest(can.filter(x => x.n === lo), o && o.lat, o && o.now || Date.now());
+    const me = can.filter(x => o && o.mine && o.mine[String(x.r[0])]);   // 응답이 유실돼 같은 요청으로 다시 물은 것이면 이미 잡은 기기를 그대로
+    const b = done[a] || L.some(x => isO(x.r)) || !can.length ? null : me[0] || pushAcctBest(can.filter(x => x.n === lo), o && o.lat, o && o.now || Date.now());
     L.forEach(x => { if (!isO(x.r) && x !== b) skip[String(x.r[0])] = 1; }); });
   (Array.isArray(rows) ? rows : []).forEach(r => {
     const k = String(r[0] || ''); if (!k) return; total++;
@@ -15145,6 +15146,7 @@ function pushDailyTargets(b) {
   const P = PropertiesService.getScriptProperties(), now = Date.now(), day = new Date(now + 9 * 3600000).toISOString().slice(0, 10), req = String(b.request || '');
   if (!pushDailyMsgOk(b, day)) return { ok: false, err: 'message_invalid' };
   if (!DYC_REQ.test(req)) return { ok: false, err: 'request_invalid' };
+  pushDailyTrimDay(P, day, now);
   const S = pushDailyState(P, day); if (S.err) return { ok: false, err: S.err };
   const base = { ok: true, proto: 2, request: req };
   if (S.ledger.some(x => x.day === day && x.p !== 2)) return Object.assign(base, { items: [], sent: true, left: 0, hold: 'legacy' });
@@ -15155,7 +15157,11 @@ function pushDailyTargets(b) {
   if (mine.length) {   // 응답 유실 뒤 같은 요청
     if (mine.some(c => c.st !== 'claimed' && c.st !== 'released' || c.ref !== ref)) return { ok: false, err: 'request_done' };
     const has = {}, ok = {}; mine.forEach(c => { if (c.st === 'claimed') has[c.k] = 1; });
-    const p = pushDailyTargetsPlan(rows.filter(r => has[String(r[0])]), fixed, [], '', '', { claims: [], limit: 200 });
+    /* 새 요청과 똑같이 전체 명단·다른 요청의 기록으로 다시 확인(그사이 계정이 바뀌거나 대표 기기가 생겼을 수 있음 — #978). 이 요청이 잡은 기기만 돌려줌 */
+    const others = S.claims.filter(c => c.req !== req), mac = {}, oac = {}; mine.forEach(c => { mac[c.k] = c.ac; });
+    others.forEach(c => { if (c.ac && ['released', 'gone', 'failed', 'rejected'].indexOf(c.st) < 0) oac[c.ac] = 1; });
+    const p = pushDailyTargetsPlan(rows, fixed, [], '', '', { claims: others, run: req.split('-')[0], limit: 1e6, lat: lat, now: now, mine: has });
+    p.items = p.items.filter(t => has['k' + t.id] && !(mac['k' + t.id] && oac[mac['k' + t.id]]));   // 잡을 때 계정으로 다른 기기가 이미 받았어도 안 보냄
     const rest = pushDailyTargetsPlan(rows, fixed, [], '', '', { claims: S.claims, run: req.split('-')[0], limit: 1, lat: lat, now: now });
     p.items.forEach(t => { ok['k' + t.id] = 1; });   // 그사이 아침을 끄거나 탈퇴·대표 전환한 기기는 '안 보냄'으로(Worker 는 아직 답을 못 받아 시작 전)
     const off = mine.filter(c => c.st === 'claimed' && !ok[c.k]); off.forEach(c => { c.st = 'released'; });
@@ -15171,7 +15177,6 @@ function pushDailyTargets(b) {
       if (room > 0) sh.insertRowsAfter(sh.getMaxRows(), room + 200);
       sh.getRange(at, 1, add.length, DYCH.length).setValues(add);
     });
-    if (!S.claims.some(c => c.req !== req)) pushDailyTrim(sh, now);   // 그날 첫 선점 때만 오래된 줄 정리
   }
   return Object.assign(base, p, { items: pushNoAcct(p.items), sent: !p.items.length && S.claims.length > 0 });
 }
@@ -15191,10 +15196,17 @@ function pushBadKeyNote(P, day, n) {
 function pushNoAcct(L) { return L.map(t => ({ id: t.id, e: t.e, p: t.p, a: t.a })); }
 function pushDailyTrim(sh, now) {
   try {
+    if (!sh || sh.getLastRow() < 2) return;
     const cut = 'daily-' + new Date(now + 9 * 3600000 - DYC_KEEP * 864e5).toISOString().slice(0, 10).replace(/-/g, ''), v = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
     let n = 0; while (n < v.length && String(v[n][0]).slice(0, 14) < cut) n++;
-    if (n && n < v.length) { sh.deleteRows(2, n); SpreadsheetApp.flush(); }
+    if (n && sh.getMaxRows() <= n + 1) sh.insertRowsAfter(sh.getMaxRows(), 10);   // 시트는 제목 아래 모든 줄을 지울 수 없어 빈 줄을 먼저 둠
+    if (n) sh.deleteRows(2, n);
+    if (n) SpreadsheetApp.flush();
   } catch (e) {}
+}
+/** 보낼 곳이 없는 날에도 7일 지난 기록(계정 표식 포함)을 하루 한 번 지움 — 기록을 읽기 전에 */
+function pushDailyTrimDay(P, day, now) {
+  try { if (P.getProperty('PUSH_DYC_TRIM') === day) return; pushDailyTrim(book().getSheetByName(SH_DYC), now); P.setProperty('PUSH_DYC_TRIM', day); } catch (e) {}
 }
 /** 예전 방식(proto 없음) 결과 — 이미 보내 버린 예전 Worker 의 기록만 남김(그날은 더 안 보냄) */
 function pushDailyLedgerPlan(ledger, b, now) {
