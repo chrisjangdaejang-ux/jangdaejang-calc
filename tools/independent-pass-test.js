@@ -14,6 +14,7 @@ T('합격 뒤 불합격', J({ comments: [cm(G, P, '2026-12-30T01:00:00Z'), cm(G,
 const ms = [{ filename: 'assistant/daily-msg.json' }, { filename: 'assistant/owner-msg.json' }], pg = [{ filename: 'apt/11680/a/index.html' }, { filename: 'sitemaps/region.xml' }];
 T('ChatGPT 원고', J({ opener: G, files: ms }), 'success'); T('Claude 가 올린 원고', J({ files: ms }), 'pending'); T('원고 + 코드', J({ opener: G, files: ms.concat(code) }), 'pending'); T('원고에 불합격', J({ opener: G, files: ms, comments: [cm(G, X)] }), 'failure');
 T('자동 검색용 페이지', J({ opener: {}, files: pg }), 'success'); T('Claude 가 올린 검색용 페이지', J({ files: pg }), 'pending'); T('검색용 페이지 + 코드', J({ opener: {}, files: pg.concat(code) }), 'pending'); T('페이지 자리의 다른 파일', J({ opener: {}, files: [{ filename: 'apt/a.js' }] }), 'pending'); T('첫 화면은 예외 아님', J({ opener: {}, files: [{ filename: 'comm/index.html' }] }), 'pending');
+T('매일 만드는 목록 파일', J({ opener: {}, files: [{ filename: 'apt/index.html' }, { filename: 'cy/index.html' }, { filename: 'cy/notices.json' }] }), 'success');
 T('이름을 바꿔 옮긴 코드', J({ opener: {}, files: [{ filename: 'sitemap.xml', previous_filename: 'assets/a.js' }] }), 'pending'); T('파일 목록을 다 못 받음', J({ opener: {}, files: pg, filesTotal: 9 }), 'pending'); T('코드 번호 이상', J({ head: 'x' }), 'failure');
 const y = fs.readFileSync(path.join(__dirname, '..', '.github/workflows/independent-pass.yml'), 'utf8'); T('main 의 판정 코드만 실행', /ref: main/.test(y) && !/head\.(sha|ref)|secrets\./.test(y), true);
 console.log(`독립 검증 합격 판정: 통과 ${ok}`);
