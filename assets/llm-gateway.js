@@ -754,6 +754,10 @@
             /* facts 에 없는 번호를 쓴 답(사실표가 없는 결과에 {{F7}}) → 한 번 다시 쓰게(그 숫자는 도구 값 그대로) — 그래도 남으면 그 문장만 뺌 */
             if (FF.bad.length && !fixed && round <= ROUNDS) { fixed = 1; if (sv) sv.reset(); fix = { prev: raw0.replace(/\{\{\s*(F\d+)[^}]*\}\}/g, (m, id) => (FACTS.some(f => f.id === id) ? m : '[없는 자리표시]')).slice(0, 3000), bad: [] }; continue; }
             r.text = FF.text; }
+          /* 단지 이름 뒤에 지역 전체 값·다른 단지 값을 쓴 문장(12/30 실제 AI '래미안청담로이뷰 28억 5,000만' = 청담동 전체 값) → 한 번 다시 쓰게, 그래도 남으면 그 문장을 뺌 */
+          if (AF && AF.owner) { const OW = AF.owner(r.text, FACTS); if (OW.bad.length) { lat.ownBad = OW.bad.slice(0, 4);
+            if (!fixed && round <= ROUNDS) { fixed = 1; if (sv) sv.reset(); fix = { prev: String(r.text || '').slice(0, 3000) + `\n[값의 주인 검사: ${OW.bad.slice(0, 4).map(b => `${b.v}은(는) '${b.ent}'의 값이 아니에요`).join(' · ')} — 단지 값은 그 단지 이름이 붙은 facts 로만 쓰세요]`, bad: [] }; continue; }
+            r.text = OW.text; } }
           /* 식 검산(6회차 qb17-5 '2억 4,000만 원 − 1억 5,000만 원 − 1,600만 원 = 8,400만 원' — 맞는 값 7,400만): 답 안 '금액 ± 금액 … = 금액' 식을 셈해 보고
              틀리면 한 번 다시 쓰게(맞는 값과 '계산 도구를 다시 부르라'는 말을 함께), 그래도 틀리면 그 식과 틀린 값이 든 문장을 뺌 */
           { const EQ = eqWrong(String(r.text || ''));
