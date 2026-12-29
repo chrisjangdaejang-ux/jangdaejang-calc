@@ -117,7 +117,8 @@
     /* 면적 조건(v2 질문 해결 판정 10회차 — '수유동 전용 59㎡대 아파트 최근 6개월'에 모든 면적 거래를 보여 주던 것): amin·amax(전용·연면적 ㎡, 끝 포함)를 주면 그 면적 거래만으로
        기간 표·대표값·건수·최근 계약을 같이 냄(기간 끝 날은 그대로 시·군·구 공개 자료 끝 날). 그 면적 거래가 없으면 빈 묶음 + areaNone(다른 면적 거래 수) — 다른 면적으로 대신하지 않음 */
     const amin = +a.amin > 0 ? +a.amin : 0, amax = +a.amax > 0 ? +a.amax : 0;
-    if ((amin || amax) && rows.length) { const n0 = rows.length; rows = L.filter(rows, { amin: amin || undefined, amax: amax || undefined }); if (!rows.length && !a.raw) { const E0 = []; E0.areaNone = { other: n0 }; return E0; } }
+    const pk = typeof a.pick === 'function' ? a.pick : null;   // 아파트 평형대(공급면적 기준)처럼 전용 범위로 못 고르는 조건
+    if ((amin || amax || pk) && rows.length) { const n0 = rows.length, cp = rows.capped, pd = rows.pend; if (pk) { rows = rows.filter(pk); if (cp) rows.capped = cp; if (pd) rows.pend = pd; } else rows = L.filter(rows, { amin: amin || undefined, amax: amax || undefined }); if (!rows.length && !a.raw) { const E0 = []; E0.areaNone = { other: n0 }; return E0; } }
     if (a.raw) return { code, gu: ((ix.sgg || {})[code] || {}).name || '', sd: ((ix.sgg || {})[code] || {}).sido || '', all, rows, dong };
     if (!rows.length) return null;
     /* 셀 수 있는 첫 날: 연도 파일은 받은 첫 해 1월 1일(자료 시작이 더 늦으면 그날), 공개 파일은 가장 오래된 계약 달의 1일 — 고른 기간이 더 길면 표에 'O부터 센 값'으로 밝힘 */
@@ -127,7 +128,7 @@
        '최근 1년'이 화면과 달라지던 것(#654 값 일치 점검 C: 개포동 단독 AI 12건 · 검색 화면 11건) */
     const t1 = String((all.tx && all.tx.last) || '').replace(/\D/g, ''), t2 = String((all[0] && all[0].date) || '').replace(/\D/g, ''), to = t1 > t2 ? t1 : t2;   // 색인 끝 날과 실제 가장 최근 계약 중 늦은 날
     const G = L.groups(hit.k, rows, Object.assign({ g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong, months: mo || undefined, loadedFrom, to: /^\d{8}$/.test(to) ? to : undefined }, amin ? { amin } : {}, amax ? { amax } : {}));
-    if ((amin || amax) && Array.isArray(G)) { const lab = String(a.alabel || '') || `${amin ? Math.round(amin * 10) / 10 + '㎡' : ''}~${amax ? Math.round(amax * 10) / 10 + '㎡' : ''}`, Kt = K.t || '';
+    if ((amin || amax || pk) && Array.isArray(G)) { const lab = String(a.alabel || '') || `${amin ? Math.round(amin * 10) / 10 + '㎡' : ''}~${amax ? Math.round(amax * 10) / 10 + '㎡' : ''}`, Kt = K.t || '';
       G.forEach(g => { if (g && typeof g.cap === 'string') g.cap = Kt && g.cap.indexOf(Kt) >= 0 ? g.cap.replace(Kt, `${Kt} ${lab}`) : `${g.cap} · ${lab}`; if (g) { const R = a.arange || {}; g.area_band = { lo: R.lo || amin || null, hi: R.hi || amax || null, loEx: R.loEx || 0, hiEx: R.hiEx || 0, label: lab }; } }); }
     return G;
   }

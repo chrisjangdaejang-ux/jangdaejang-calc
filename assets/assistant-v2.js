@@ -282,6 +282,48 @@
       const V = AVW(), links = V && V.shortcuts ? V.shortcuts([], String(t || text || ''), E) : [];
       const say = again ? `AI 답을 만들지 못했어요. ${FAIL_WHY[w] || 'AI 연결이 잠시 원활하지 않았어요.'} 아래 [다시 시도]를 누르면 같은 질문을 AI에 다시 보내요.` : '지금은 오늘 AI 사용 한도에 닿아 AI 답을 만들지 못했어요. 잠시 뒤 다시 물어 주세요.';
       return { who: 'bot', hy: { kind: 'ai', v2: 1, fail: 1, t: say + (links.length ? ' 같은 자료는 아래 화면에서 바로 볼 수 있어요.' : ''), links, asOf: [], src: [], quick: again ? [['^ai:' + String(text || '').slice(0, 300), '다시 시도']] : undefined, outage: w } }; };
+    /** 글 속 동 이름 → { region, dong } ('청담동에서'·'청담동 근처에'처럼 조사가 붙은 것도) */
+    const placeIn = x => regionFix(String(x || '').replace(/(동|읍|면)(?=(?:인데|이야|이에요|예요|에|은|는|이|쪽|근처|주변|살))/g, '$1 '));
+    const dongEq = (a, b) => { const n = x => String(x || '').replace(/\d+(?=동|가)/g, '').replace(/제(?=\d)/g, ''), p = n(a), q = n(b); return !!p && !!q && (p === q || p.indexOf(q.replace(/동$/, '')) === 0 || q.indexOf(p.replace(/동$/, '')) === 0); };
+    /** 글에 적힌 곳 모두(비교 질문 '청담동과 상계동'·'청담동 및 상계동'·'청담동 상계동') → [{ region, dong }].
+        잇는 말을 하나씩 정하지 않고 낱말마다 읽음: 시·군·구가 나오면 그다음 동은 그 안에서, 동이 없이 다음 시·군·구가 나오면 구 전체 */
+    const placesOf = (x, gx) => { const out = [], add = z => { if (z && z.region && !out.some(o => o.region === z.region && o.dong === z.dong)) out.push(z); };
+      const W = String(x || '').replace(/([동읍면구시군가])(?=(?:이랑|랑|하고|와|과|및|보다|대비|에서|에|은|는|이|의|쪽|근처|주변|,|·|\/)(?:\s|$|[가-힣]))/g, '$1 ').split(/[\s,·/()?!.~]+/).filter(Boolean); let cur = '', open = false, prev = '';
+      W.forEach(w => { const isG = /(?:시|군|구)$/.test(w) || /^(?:세종)$/.test(w), isD = /(?:동|읍|면|\d가)$/.test(w);
+        if (isG) { const g = gx(w) || (prev ? gx(prev + ' ' + w) : ''); if (g && g !== cur) { if (open) add({ region: cur, dong: '' }); cur = g; open = true; } }
+        else if (isD) { const p = (cur && placeIn(cur + ' ' + w)) || placeIn(w); if (p) { if (open && cur !== p.region) add({ region: cur, dong: '' }); add(p); cur = p.region; open = false; } }
+        prev = w; });
+      if (open) add({ region: cur, dong: '' });
+      if (!out.length) { const p = placeIn(x), g = p ? '' : gx(x); add(p || (g ? { region: g, dong: '' } : null)); }
+      return out; };
+    /** 질문에 '…아파트 말고 이름이 있는 단지'가 적혔는지(지역·면적·시세 말을 빼고 남는 이름) */
+    const danjiSaid = x => String(x || '').replace(/[가-힣]{1,6}(?:특별시|광역시|특별자치시|특별자치도|시|군|구|읍|면|동|리|역)(?=\s|$|에|의|은|는|쪽|근처|주변)/g, ' ').replace(/서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주/g, ' ').split(/[\s,.?!~]+/)
+      .some(w => /(?:아파트|단지|차|자이|래미안|푸르지오|힐스테이트|캐슬|아이파크|더샵|이편한세상|e편한세상)$/.test(w.replace(/(?:이|가|은|는|의|을|를)$/, '')) && !/^(?:아파트|단지|이\s*단지|주상복합아파트|신축아파트|구축아파트|재건축아파트|대단지|소단지)$/.test(w.replace(/(?:이|가|은|는|의|을|를)$/, '')));
+    /** '여기 근처·내 주변·지금 있는 곳'(대표 12/29 21:56 — 청담동에서 '여기 근처 아파트 40평대 시세'를 묻자 예전 대화의 노원구로 답함):
+        집예보는 휴대폰 위치를 받지 않으므로 어디인지 알 수 없음 → 예전 대화의 지역으로 짐작하지 않고 되물음(AI 를 부르지 않음, 비용 0원). 방금 말한 지역·관심 지역은 단추로.
+        질문에 장소가 있거나('여기 청담동인데') 사용자가 가장 최근에 '지금 ○○에 있어'라고 말했거나 방금 받은 소식 카드를 두고 한 말이면 그대로 AI 로 */
+    const HERE = /(?:내가|제가|나|저)\s*(?:지금\s*)?있는\s*(?:곳|데|동네)|(?:여기|요기|이\s*곳)\s*(?:에서|서)?\s*(?:제일\s*|가장\s*)?(?:근처|주변|인근|부근|가까운|가까이|일대)|(?:내|제|나|우리)\s*(?:근처|주변|인근|위치)|(?:지금|현재)\s*(?:내\s*|제\s*)?(?:위치|있는\s*(?:곳|데|동네)|계신\s*(?:곳|데))/;
+    const HERE0 = /(?:^|\s)이\s*(?:근처|주변|인근|부근)/;   // '이 주변'은 앞 이야기를 잇는 말일 수 있어 대화의 첫 질문일 때만 되물음
+    /* 지금 그곳에 있다는 말만('나는 노원구에 아파트가 있어'는 가진 집 이야기 — ChatGPT #976) */
+    const HERE_AT = { test: u => /(?:지금|현재|여기)[^.?!\n]{0,14}(?:에\s*(?:있|와\s*있|왔|도착)|(?:동|구|시|군|읍|면|역)\s*(?:이야|야|이에요|예요|입니다|인데))/.test(u) && !/(?:있지\s*않|있지는\s*않|안\s*있|없|아니|아닌|떠났|나왔|나와\s*있)/.test(u) && !/(?:가고|가는|갈|이동|찾고|보고)\s*(?:있|중|거|게|려)/.test(u) && !/(?:아파트|집|주택|빌라|오피스텔|상가|건물|땅|토지|매물|회사|부모님?|친구|아이)(?:이|가|은|는|도|을|를)?\s*(?:[가-힣\d]{1,3}\s*(?:채|개|곳)\s*)?(?:있|나와|인데|이야)/.test(u) };
+    const CMP = /[가-힣0-9]+(?:\s+[가-힣0-9]+)?\s*(?:이?랑|와|과|하고|보다|처럼|만큼|말고|대비)\s*(?=비슷|같|비교|싼|비싼|저렴|견주|다른|더|$)/g;   // '노원구랑 비슷한'의 노원구는 견줄 곳이지 있는 곳이 아님
+    function hereAsk(t, info, text, hst) {
+      const m0 = HERE.exec(t) || (((info && info.turns) || []).some(x => x && x.t && x.r === 'u' && x.t !== t && x.t !== text) ? null : HERE0.exec(t)); if (!m0) return null;
+      const G0 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null); if (!G0 || !G0.extract) return null;
+      const cx = { sgg: E.sggList || [], sido: E.sidoList || [] };
+      const placeOf = x => { const s = String(x || ''), rf = placeIn(s); if (rf) return `${rf.region} ${rf.dong}`; let e = null; try { e = G0.extract(s, cx); } catch (er) { e = null; }
+        return e && e.region ? `${e.region.sido || ''} ${e.region.name || ''}`.trim() : e && e.cityChoice && e.cityChoice.name ? String(e.cityChoice.name) : e && e.sido ? String(e.sido) : ''; };
+      const t1 = t.replace(CMP, ' '); if (placeOf(t1) || /[가-힣A-Za-z0-9]{2,}(?:역|동|읍|면|리|구|아파트\s*(?:근처|주변))(?=\s|$|[,.]|인데|이야|에|근처|주변)/.test(t1.replace(m0[0], ' '))) return null;
+      const T0 = (info && info.turns || []).filter(x => x && x.t), lb = T0.filter(x => x.r !== 'u').pop(); if (lb && lb.k === 'card') return null;
+      const us = (Array.isArray(info && info.users) && info.users.length ? info.users : T0.filter(x => x.r === 'u').map(x => x.t)).map(String).filter(x => x && x !== t && x !== text).slice(-40).reverse();
+      let said = ''; for (const u of us) { const p = placeOf(u); if (!p) continue; if (HERE_AT.test(u)) return null; said = p; break; }
+      const short = p => String(p).replace(/^(서울)특별시|^(부산|대구|인천|광주|대전|울산)광역시/, (m, a, b) => a || b), put = p => t.replace(m0[0], `${short(p)} 근처`).replace(/근처\s*에\s*있는/, '근처');
+      const L = [], add = (p, lab) => { const s = short(p); if (s && !L.some(x => x[2] === s)) L.push(['^ai:' + put(p).slice(0, 280), lab(s), s]); };
+      if (said) add(said, s => `방금 이야기한 ${s}`);
+      (Array.isArray(info && info.areas) ? info.areas : []).slice(0, 3).forEach(p => add(String(p), s => `관심 지역 ${s}`));
+      const say = `지금 계신 곳이 어디인지 알려 주세요. 집예보는 휴대폰 위치를 받지 않아서 '${m0[0].trim()}'가 어느 동네인지 알 수 없어요.\n\n'강남구 청담동'처럼 동네 이름만 적어 주시면 바로 이어서 답해 드릴게요.`;
+      return { msgs: [{ who: 'bot', hy: { kind: 'ai', v2: 1, here: 1, t: say, links: [], asOf: [], src: [], quick: L.length ? L.map(x => [x[0], x[1]]) : undefined } }], hst: hst || null, trace: { v2: 1, here: 1, live: false, tools: [], won: 0 } };
+    }
     const MAN_KEYS = { exp: 1, deposit: 1, dep: 1, rent: 1, jeonse: 1, price: 1, price_min: 1, price_max: 1, min: 1, max: 1, salep: 1, acqp: 1, cash: 1, income: 1, debt: 1, loan: 1, sale: 1, buy: 1 };
     /* 사용자 조건 대조(ChatGPT P0 12/26 #612 8086818928·8086703422 — 모든 도구 공통):
        ① 금액 상한: 사용자가 가장 최근에 말한 금액이 상한('N억으로·이하·짜리')이면 AI 가 다른 상한(84,500 등 — 지어낸 소득·assume '경우별'로 넓힘)을 넣어도 사용자 값으로. '현금·가진 돈 N억'이면 자기 돈이라 그대로.
@@ -352,7 +394,8 @@
       if (!E.sggList || !G0 || !G0.extract) return null; const cx = { sgg: E.sggList || [], sido: E.sidoList || [] };
       /* 'A 말고 B'·'A 아니고 B'(6회차 qb05 '경기도 광주 말고 전남 쪽 광주광역시야' — 부정한 A 를 사용자 지역으로 잡아 광주광역시 호출을 막음): 부정한 앞부분은 빼고 읽음 */
       const NEG = v => String(v || '');   // 부정한 앞부분 빼기는 guide-core extract 안에서(공용)
-      for (const x of uSents || []) { const e = G0.extract(NEG(fx(x)), cx); if (!e) continue;
+      for (const x of uSents || []) { const e = G0.extract(NEG(fx(x)), cx) || {};
+        if (!e.region && !e.cityChoice) { const p = placeIn(x), z = p && G0.extract(p.region, cx); if (z && z.region) return { codes: [String(z.region.code)], sido: z.region.sido, said: `${p.region} ${p.dong}` }; }   // 동만 말함('청담동에서') — 앞 대화의 다른 구로 넘어가지 않게
         if (e.region) return { codes: [String(e.region.code)], sido: e.region.sido, said: `${e.region.sido || ''} ${e.region.name || ''}`.trim() };
         if (e.cityChoice && Array.isArray(e.cityChoice.districts) && !e.cityChoice.amb) return { codes: e.cityChoice.districts.map(d => String(d.code)), sido: '', said: String(e.cityChoice.name || '') };
         if (e.sido) return { codes: [], sido: String(e.sido), said: String(e.sido) }; }
@@ -455,10 +498,16 @@
       if (/^(region_rank|nonres_rank|budget_search)$/.test(name) && NEAR_RX.test(String(t || '')) && !narrowed(args)) {
         return { ok: false, why: 'near_scope', value: { msg: '사용자는 특정 장소 근처를 물었어요 — 지역 전체 순위·후보로 답하지 마세요. 역·대학·종합병원이면 near(그 이름 — 실제 좌표 반경), 못 찾았거나 공원·관공서·학교 같은 장소면 그 장소가 있는 동과 바로 옆 동을 dongs 로 넣어 다시 부르세요(동 목록은 실제 거리를 잰 것이 아니라고 답에 밝혀요). 어느 동인지 모르면 사용자에게 물으세요' } }; }
       /* ② */
-      if (T.TOOLS[name] && T.TOOLS[name].args && T.TOOLS[name].args.region && typeof args.region === 'string' && E.sggList) {
+      /* 동까지 말한 시세 질문에 같은 구 다른 동을 부름(#976 — 청담동을 물었는데 압구정동): '근처'가 아니면 막음 */
+      /* dong 칸으로 부른 것은 아래 argConflict 가 봄 — 여기는 동이 글(q·region) 속에 있는 호출만. '성성동 말고 두정동·옆 동네'처럼 뺀 동·이웃을 말한 질문은 AI 해석 그대로 */
+      if (/^(market_lookup|price_trend|area_trades)$/.test(name) && !args.dong && !NEAR_RX.test(String(t || '')) && !/(말고|말구|아닌|아니고|아니라|빼고|제외|대신|옆\s*동네|이웃|옆\s*동)/.test(String(t || ''))) {
+        const gx = x => { const e = G0.extract(String(x || ''), { sgg: E.sggList || [], sido: E.sidoList || [] }); return e && e.region ? `${e.region.sido || ''} ${e.region.name}`.trim() : ''; }, TD = placesOf(t, gx).filter(p => p.dong), ap = placeIn([args.region, args.dong].filter(Boolean).join(' ') || String(args.q || ''));
+        if (TD.length && ap && ap.dong && !TD.some(p => p.region === ap.region && dongEq(p.dong, ap.dong))) return { ok: false, why: 'region_conflict', value: { said: TD.map(p => `${p.region} ${p.dong}`).join(' · '), got: `${ap.region} ${ap.dong}`, msg: `사용자가 말한 곳은 '${TD.map(p => p.dong).join('·')}'이에요 — 그 동으로 다시 부르세요. 다른 동 값을 이 동 값처럼 말하지 마세요` } }; }
+      const rgA = typeof args.region === 'string' ? args.region : name === 'market_lookup' && typeof args.q === 'string' ? args.q : '';   // 지역을 질문 글(q)로 받는 시세 조회도 같은 대조(#976 — 청담동을 물었는데 q 에 노원구가 와도 답하던 것)
+      if (T.TOOLS[name] && T.TOOLS[name].args && (T.TOOLS[name].args.region || name === 'market_lookup') && rgA && E.sggList) {
         const cx = { sgg: E.sggList || [], sido: E.sidoList || [] }, flat = x => String(x || '').replace(/\s+/g, '');
-        const us = uSents.map(x => ({ x, e: G0.extract(fx(x), cx) })).find(o => o.e && (o.e.region || o.e.sido || (o.e.cityChoice && !o.e.cityChoice.amb)));
-        const ae = G0.extract(args.region + (args.dong ? ' ' + args.dong : ''), cx);
+        const us = uSents.map(x => { const e = G0.extract(fx(x), cx) || {}; if (!e.region && !e.cityChoice) { const p = placeIn(x), z = p && G0.extract(p.region, cx); if (z && z.region) return { x: x + ' ' + p.region, e: z }; } return { x, e }; }).find(o => o.e && (o.e.region || o.e.sido || (o.e.cityChoice && !o.e.cityChoice.amb)));
+        const ae = G0.extract(rgA + (args.dong ? ' ' + args.dong : ''), cx);
         if (us && ae && (ae.region || ae.sido)) {
           const U = us.e, inSent0 = stem => stem && flat(us.x).indexOf(stem) >= 0, aName = ae.region ? String(ae.region.name || '') : '', aStem = flat(aName).replace(/(특별자치시|특별시|광역시|시|군|구)$/, '');
           /* AI 지역 이름이 사용자 문장에 그대로 있으면(비교 질문 '강남 vs 서초') 충돌 아님 — 단 같은 이름이 여러 곳이면(광주·남구) 시·도까지 맞아야 */
@@ -470,8 +519,10 @@
           if (ae.region && uCodes.length && uCodes.indexOf(String(ae.region.code)) < 0 && !(U.region && String(ae.region.code).slice(0, 4) === String(U.region.code).slice(0, 4) && /구$/.test(String(U.region.name || '')) === false)) bad = !inSent(aStem);
           else if (ae.region && !uCodes.length && uSido && aSido && uSido !== aSido) bad = !inSent(aStem);
           else if (!ae.region && U.region && aSido && U.region.sido === aSido) bad = true;   // 좁힌 구를 두고 시·도 전체로 넓힘(r3 '유성구로 좁혀 줘' 뒤 대전 전체)
+          /* 한 질문에 두 곳을 적은 비교('청담동, 상계동')는 쉼표·'그리고'로 문장이 나뉘어 뒤의 곳만 '가장 최근 지역'이 되던 것 — 이번 질문에 적힌 곳이면 맞음(뺀 곳은 아님) */
+          if (bad && ae.region && !/(말고|말구|빼고|제외|대신|아니고|아닌)/.test(String(t || ''))) { const TP2 = placesOf(t, x => { const e = G0.extract(String(x || ''), cx); return e && e.region ? `${e.region.sido || ''} ${e.region.name}`.trim() : ''; }); if (TP2.length > 1 && TP2.some(p => { const e = G0.extract(p.region, cx); return e && e.region && String(e.region.code) === String(ae.region.code); })) bad = false; }
           if (bad) { const said = U.region ? `${U.region.sido || ''} ${U.region.name || ''}`.trim() : String(U.sido || (U.cityChoice && U.cityChoice.name) || '');
-            return { ok: false, why: 'region_conflict', value: { said, got: args.region, msg: `사용자가 가장 최근에 말한 지역은 '${said}'예요 — 그 지역(그 안의 구·동은 괜찮아요)으로 region 을 다시 넣어 불러 주세요. 다른 곳을 뜻하는지 애매하면 사용자에게 물어보세요` } }; } } }
+            return { ok: false, why: 'region_conflict', value: { said, got: rgA, msg: `사용자가 가장 최근에 말한 지역은 '${said}'예요 — 그 지역(그 안의 구·동은 괜찮아요)으로 ${name === 'market_lookup' ? 'q' : 'region'} 을 다시 넣어 불러 주세요. 다른 곳을 뜻하는지 애매하면 사용자에게 물어보세요` } }; } } }
       return null;
     }
     /* 순위 도구의 가격 범위는 사용자가 말한 금액만(6회차 qb09-3 '대지 3.3㎡당도 따로' — 앞 조건은 12억 이하인데 AI 가 price_min 3억·price_max 5억을 지어 넣음):
@@ -508,6 +559,7 @@
       const t = mask(String(text || '').trim()); if (!t) return null;
       /* 법정동 사전을 미리(도구들이 동 이름 '둔산동'을 시·군·구로 — 화면 캐시라 두 번째부터는 바로) */
       if (E.bjd && !root.JDJ_BJD) { try { const B = await E.bjd(); if (B) root.JDJ_BJD = B; } catch (e) { /* 없으면 구 이름만 */ } }
+      { const hq = hereAsk(t, info, text, hst); if (hq) return hq; }
       const turns = (info.turns || []).filter(x => x && x.t).map(x => ({ r: x.r === 'u' ? 'u' : 'b', t: mask(String(x.t)), f: x.f, k: x.k }));
       /* 조각 입력('가평에.') 되묻기 규칙(FRAG)은 v2 정상 경로에서 쓰지 않음 — 대표 12/26 '질문 가로채기 완전히 제거': 짧은 말도 AI 가 앞 대화와 함께 이해하고 필요하면 AI 가 되물음(FRAG 는 AI 장애 때 v1 에서만) */
       /* 대화 상태(ChatGPT 12/24 18:33 반례 — '좌동 4억 아파트' 뒤 '전세 끼고 사면 얼마 필요해?'가 빌라로 바뀜): 최근 비서 답 2개는 길게(f:1)
@@ -551,7 +603,7 @@
             if (pr && pr.ok && pr.value) { used0[name] = Math.max(0, (used0[name] || 1) - 1); const o0 = await run1(name, args0); return o0 && o0.value && typeof o0.value === 'object' ? Object.assign({}, o0, { value: Object.assign({}, o0.value, { price_ref: { head: pr.value.head, use: '가격 판단 질문이에요 — 이 매물 비교(price_ref.head, 같은 지역·종류 실거래)를 결론 첫 문장에 쓰고, 지역 대표값(기간·건수)을 함께 밝히세요' } }) }) : o0; } } }
         used0[name] = (used0[name] || 0) + 1;
         if (CAP[name] && used0[name] > CAP[name]) return { ok: false, why: 'limit', value: { msg: `한 번에 ${CAP[name]}곳까지만 조회해요 — 나머지 후보는 <직전 답의 집예보 자료>의 값(jeonse_med·gap_real 등)을 그대로 쓰거나, 대표 후보만 보여 주고 더 볼지 물어보세요` } };
-        const args = Object.assign({}, args0 || {}); if (!rough && args.assume != null && !/경우별/.test(String(args.assume))) delete args.assume;
+        let args = Object.assign({}, args0 || {}); if (!rough && args.assume != null && !/경우별/.test(String(args.assume))) delete args.assume;
         if (!rough && args.rough === 'y') delete args.rough;
         /* 꼬마빌딩(대표 12/26 잠정 기준 — 운영 v2 '중구 꼬마빌딩 순위'에 6,974억 대형 건물이 1위): 사용자가 꼬마빌딩이라고 말했으면 기준을 켬(금액·면적은 AI 가 사용자 말로 넣은 값이 우선 — 도구가 빈 값만 기준으로 채움) */
         /* '비슷한 가격' 은 사용자가 말했을 때만 가운데에 가까운 순(near) — 말한 범위는 단순 필터 */
@@ -633,7 +685,20 @@
           const G1 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null), ur = G1 ? userRegion(uSents, G1, x => (G1.spokenFix ? G1.spokenFix(String(x || '')).text : String(x || ''))) : null;
           let x = null; try { x = await T.run({ id: 'v2dj', tool: 'danji_find', args: Object.assign({ name: String(d.apt || '') }, ur ? { region: ur.said } : {}) }, EV); } catch (e) { x = null; }
           if (x && x.ok && x.value && djKey(x.value) === djKey(d)) DJCHK[djKey(d)] = { code: String(x.value.code), dong: x.value.dong || '', apt: x.value.apt }; } }
+        /* '○○ 아파트 40평대 시세'처럼 면적대를 말한 시세 질문은 흐름(price_trend)·지역 시세(market_lookup) — 둘 다 평형대를 못 가림 — 이 아니라 그 면적대 거래(대표값 + 단지별 최근 거래)로(대표 12/29 21:56).
+           지역은 이번 질문에 적힌 곳 먼저. 지역·기간·면적 대조(아래 guardArgs·areaCheck)보다 앞에서 바꿔 같은 규칙을 그대로 받게(기간이 빠지던 것 — ChatGPT #976). 오름·내림을 물은 질문·단지 하나를 물은 질문은 그대로 */
+        if ((name === 'price_trend' || name === 'market_lookup') && AREQ && T.TOOLS.area_trades && /(시세|얼마|가격)/.test(t) && !/(오르|내리|떨어|흐름|상승|하락|전망|추이|추세)/.test(t)) {
+          const A1 = AREQ.areasOf ? AREQ.areasOf(t, 'apt') : [], kd0 = typesIn(t, '');
+          const Gb = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null), gx = x => { let e = null; try { e = Gb && Gb.extract ? Gb.extract(String(x || ''), { sgg: E.sggList || [], sido: E.sidoList || [] }) : null; } catch (er) { e = null; } return e && e.region ? `${e.region.sido || ''} ${e.region.name}`.trim() : ''; };
+          /* 이번 질문에 적힌 곳이 하나면 그곳, 둘 이상이면(비교) AI 가 부른 곳이 그중 하나일 때 그대로 — 두 곳을 한 곳 값으로 덮지 않게(#976) */
+          const src = [args.region, args.dong].filter(Boolean).join(' ') || String(args.q || ''), TP = placesOf(t, gx), sp = placeIn(src), sr = sp ? sp.region : gx(src), nz = z => String(z || '').replace(/\s+/g, ''), hitP = TP.filter(p => nz(p.region) === nz(sr) && (!sp || !p.dong || dongEq(p.dong, sp.dong)));
+          const P1 = TP.length === 1 ? TP[0] : TP.length > 1 ? (hitP.length === 1 ? hitP[0] : sp && hitP.length ? { region: sr, dong: sp.dong } : null) : sr ? { region: sr, dong: sp ? sp.dong : '' } : null;
+          const rf = P1 && P1.dong ? P1 : null, rg = P1 ? P1.region : '';
+          /* 시·군·구 하나로 정해질 때만(시·도 전체는 거래 목록이 없음). market_lookup 은 지역 시세일 때만(단지 이름이 적힌 질문은 그 도구 몫) */
+          if (A1.length === 1 && rg && (!kd0.length || (kd0.length === 1 && kd0[0] === 'apt')) && (name === 'price_trend' || !danjiSaid(t))) {
+            name = 'area_trades'; args = Object.assign({ kind: 'apt', deal: /(전세|월세|전월세|반전세|임대)/.test(t) && !/매매/.test(t) ? 'rent' : 'sale', region: rg }, rf ? { dong: rf.dong } : typeof args.dong === 'string' && args.dong ? { dong: args.dong } : {}, args.months != null ? { months: args.months } : {}, AREQ.argsOf(A1[0])); } }
         { const gd = guardArgs(name, args, uSents, t, used); if (gd) { used.push({ tool: name, args, r: gd }); return gd; } }
+        if (AREQ && AREQ.pyCheck) { const pc = AREQ.pyCheck(name, args, t, uAll.slice().reverse(), used); if (pc && pc.stop) { used.push({ tool: name, args, r: pc.stop }); return pc.stop; } }   // 평형대(공급)·전용면적 기준을 질문 말로 확정
         let areaNote = ''; if (AREQ) { const ac = AREQ.areaCheck(name, args, T.TOOLS[name].args || {}, t, uAll.slice().reverse(), used); if (ac && ac.stop) { used.push({ tool: name, args, r: ac.stop }); return ac.stop; } areaNote = (ac && ac.note) || ''; }
         /* 이번 질문의 동·지목과 분명히 다른 인자(기간은 위 guardArgs 가 말한 값으로 고침 · ChatGPT #914 HOLD — '성성동 지목 답' 질문에 두정동·전 자료로 평수 계산): 그 조건으로 다시 부르게(판정은 asst-facts 한 곳). 맞는 조건으로 이미 받은 뒤 더 부르는 비교 조회는 그대로 */
         { const F = AFX(), G2 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null);
@@ -839,7 +904,13 @@
         if (rows.length < 2) return null; rows.sort((a, b) => a.v - b.v);
         return { reorder: { by: lab, low_to_high: rows.map(x => `${x.no}위 ${x.row} ${lab} ${x.txt}`), lowest: `${rows[0].no}위 ${rows[0].txt}`, highest: `${rows[rows.length - 1].no}위 ${rows[rows.length - 1].txt}`, use: `직전 목록을 ${lab} 낮은 순으로 화면이 정렬한 결과예요 — '가장 낮은·높은'과 순서는 이 값 그대로 쓰고 직접 정렬하지 마세요` } }; }
       const MEMO = new Map(), stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}' : JSON.stringify(v);
+      const TWIN = new Map();
       const run = async (name, args0) => {
+        /* '40평대와 전용 90~125㎡ 비교'를 AI 가 어느 쪽인지 안 적고 부른 것(차례로든 한꺼번에든): 여기서 기준을 정함 — 중복으로 버리거나 양쪽이 같은 전용 결과가 되지 않게(#976) */
+        { const Gb = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null), gx = x => { let e = null; try { e = Gb && Gb.extract ? Gb.extract(String(x || ''), { sgg: E.sggList || [], sido: E.sidoList || [] }) : null; } catch (er) { e = null; } return e && e.region ? `${e.region.sido || ''} ${e.region.name}`.trim() : ''; };
+          const tw = AREQ && AREQ.pyTwin ? AREQ.pyTwin(name, args0, t, name === 'area_trades' ? placesOf(t, gx) : [], TWIN) : null;
+          if (tw && tw.ask) { const ar = { ok: false, why: 'area_need', value: { msg: tw.ask } }; used.push({ tool: name, args: args0, r: ar }); return ar; }
+          if (tw) { args0 = Object.assign({}, args0); if (tw.py) args0.pyeong = tw.py; else delete args0.pyeong; } }
         const dk = name + ' ' + stable(args0 || {});
         if (MEMO.has(dk)) { let p0 = null; try { p0 = await MEMO.get(dk); } catch (e) { p0 = null; }
           if (p0 && p0.again) { const P2 = run1(name, args0); MEMO.set(dk, P2); return P2; }   // 종류를 한 번 확인시킨 호출 — 같은 호출을 다시 하면 그대로 실행(#934)

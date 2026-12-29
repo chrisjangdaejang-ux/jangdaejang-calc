@@ -1187,6 +1187,7 @@ html body.gchat-on .jtab{display:flex!important}
   }
   function hybrid(t, info) {
     TYP.live = '';
+    try { info = Object.assign({ areas: (prefs.areas || []).map(function (a) { return a.n; }) }, info || {}); } catch (e) {}   /* '여기 근처'를 되물을 때 관심 지역 단추로만 씀(기기 안 — AI 로 보내지 않음) */
     return Promise.all([hyIx(), futLoad()]).then(function (a) { return a[0]; }).then(function (ix) { if (!ix) return null; return answerBy(t, TS.meta.hy || null, info); }).then(function (r) {
       if (r && r.hst) TS.meta.hy = r.hst;
       if (st.get('jdj_ai_runner') === '1') window.JDJ_LAST_TRACE = r && r.trace ? { eng: r.trace.v2 ? 'v2' : 'v1', lat: r.trace.lat || null, tools: r.trace.tools || [], res: r.trace.res || [], live: !!r.trace.live, why: r.trace.v2fail || '', won: r.trace.won || 0, model: r.trace.model || '' } : { fb: (r && r.fallback) || 'none' };   /* 실제 화면 시험 브라우저만(사람 화면 아님): 채점 AI 에 도구 결과 근거 */
