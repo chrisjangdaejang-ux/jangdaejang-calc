@@ -6,7 +6,7 @@
    예외 둘(제품 코드가 아닌 것만): ① ChatGPT 앱이 연 PR 이 아침 원고 파일만 바꿈 ② 앱이 아닌 자동 작업이 연 PR 이 매일 만드는 검색용 페이지만 바꿈 */
 'use strict';
 const REVIEWER = 'chatgpt-codex-connector', LINE = /^독립검증 (합격|불합격) ([0-9a-f]{40})$/;
-const SCRIPT = /^assistant\/(?:daily|owner)-msg\.json$/, PAGES = /^(?:(?:apt|cy|comm|villa\/z)\/(?:[^/]+\/)+index\.html|(?:apt|cy)\/index\.html|cy\/notices\.json|sitemaps\/[\w-]+\.xml|sitemap\.xml)$/;
+const SCRIPT = /^assistant\/(?:daily|owner)-msg\.json$/, PAGES = /^(?:(?:apt|cy|comm|villa\/z)\/(?:[^/]+\/)+index\.html|(?:apt|cy|comm|villa\/z)\/index\.html|cy\/notices\.json|sitemaps\/[\w-]+\.xml|sitemap\.xml)$/;
 const app = x => (x && x.performed_via_github_app && x.performed_via_github_app.slug) || '';
 /** p = { head, opener(issue 객체), files:[{filename, previous_filename}], filesTotal, comments } → { state: success|failure|pending, why } */
 function judge(p) {
