@@ -115,7 +115,7 @@
     const bad = new Map();
     for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) for (const a of C[i]) for (const b of C[j]) if (!canAdd(a, b)) bad.set(a.n + b.n, bad.get(a.n + b.n) || [a, b]);
     for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) for (const a of C[i]) for (const b of C[j]) if (canAdd(a, b)) bad.delete(a.n + b.n);
-    const out = []; for (const m of S(text).matchAll(/(\d[\d,]*)\s*건/g)) { const n = +m[1].replace(/,/g, ''); if (/^\s*(더|덜|차이|늘|줄|많|적|가량\s*[많적])/.test(S(text).slice(m.index + m[0].length)) && [...own].some(q => own.has(q + n))) continue;   /* 두 조회 건수의 차이('3건 많아요')는 합계가 아님 */
+    const out = []; for (const m of S(text).matchAll(/(\d[\d,]*)\s*건/g)) { const n = +m[1].replace(/,/g, ''); if ((/^\s*(더|덜|차이|늘|줄|많|적|가량\s*[많적])/.test(S(text).slice(m.index + m[0].length)) || /(차이|격차|차)\s*(는|은|가|이)?\s*(약\s*)?$/.test(S(text).slice(0, m.index))) && [...own].some(q => own.has(q + n))) continue;   /* 두 조회 건수의 차이('3건 많아요')는 합계가 아님 */
       if (!own.has(n) && bad.has(n) && !out.some(o => o.n === n)) out.push({ n, said: m[0], parts: bad.get(n) }); }
     return out;
   }
@@ -155,11 +155,21 @@
     const all = [...of(() => true)], wv = of(z => want.indexOf(z.mo) >= 0), byMo = m => of(z => z.mo === m), on = wv.size > 0;
     const extra = nz(JSON.stringify((results || []).filter(x => x && x.r && x.r.ok && !isAT(x)).map(x => x.r.value))), P = S(text).split(/(?<=[.!?。])\s+|\n+/).filter(z => z.trim() && !/^\s*\|/.test(z));
     /* 표에 있는 건수와 그 차이·합이 아니고, 다른 자료·앞 대화에도 없는 'N건' — 기간 이름을 달고 쓴 문장만(평균·비율 계산은 제외) */
-    const src = nz(JSON.stringify((results || []).map(x => x && x.r && [x.r.value, x.r.tradeTables]))) + nz(said), cn = [...new Set((src.match(/\d+(?=건)/g) || []).map(Number))].slice(0, 80), known = n => cn.some(q => q === n || cn.some(w => Math.abs(q - w) === n || q + w === n));
-    const made = c => !/평균|꼴|당\s|하루|매달|한\s*달에/.test(c) && [...nz(c).matchAll(/(약|대략|거의)?(?<![\d.])(\d+)(여)?건(?!이상|이하|미만|초과|넘|당)/g)].some(m => !known(+m[2]) && !((m[1] || m[3]) && cn.some(q => Math.abs(q - m[2]) <= q * 0.1)));
+    /* 실거래 조회는 표의 칸만 읽음 — AI 에게 주는 안내글(lead)의 '0건이면 …'이나 날짜와 건수가 붙은 '12.28 2건'(282건)을 표의 값으로 세던 것 */
+    const cellsOf = x => [].concat(...((x.r.tradeTables || []).concat(statOf(x) || [])).map(g => (g.rows || []).map(r => (Array.isArray(r) ? r : [r]).map(z => nz(z)).join('|')))).join('|');
+    const src = (results || []).map(x => !x || !x.r ? '' : isAT(x) && x.r.ok ? cellsOf(x) + '|' + nz(JSON.stringify(Object.assign({}, x.r.value, { lead: '', rows: '' }))) : nz(JSON.stringify([x.r.value, x.r.tradeTables]))).join('|') + '|' + nz(said), cn = [...new Set((src.match(/\d+(?=건)/g) || []).map(Number))].slice(0, 80);
+    /* 두 건수의 차·합은 '차이·더 많아요'·'합쳐서'처럼 그 관계를 말한 숫자에만 허용(12/29 ChatGPT #944 — 3개월 2건·6개월 5건의 차 3건을 '최근 6개월은 3건'으로 씀). 같은 조회의 두 기간은 서로 겹쳐 합은 뜻이 없음 */
+    const ov = new Set(); Q.forEach(x => { const k = rowsMo(statOf(x)).filter(z => z.mo).map(z => +((vals(z.r).find(v => /^\d+건$/.test(v)) || '').slice(0, -1) || NaN)).filter(n => n >= 0); k.forEach((p, i) => k.forEach((w, j) => { if (i < j) ov.add(p + w); })); });
+    const DIF_A = /^(?:이|가|만큼|정도|쯤)?(?:의)?(?:차이|차가|더|덜|많|적|늘|줄|증가|감소|모자|부족)/, DIF_B = /(?:차이|격차|증가폭|감소폭|차)(?:는|은|가|이)?(?:약)?$/, SUM_B = /(?:합쳐|합쳐서|합하면|합치면|합계|합|더하면|모두합해)(?:는|은|가|이)?(?:약|총|모두)?$/;
+    const known = (n, pre, post) => cn.indexOf(n) >= 0 || ((DIF_A.test(post) || DIF_B.test(pre)) && cn.some((q, i) => cn.some((w, j) => Math.abs(q - w) === n && (i !== j || n === 0)))) || (SUM_B.test(pre) && !ov.has(n) && cn.some((q, i) => cn.some((w, j) => i !== j && q + w === n)));
+    const made = c => { const B = nz(c); return !/평균|꼴|당\s|하루|매달|한\s*달에/.test(c) && [...B.matchAll(/(약|대략|거의)?(?<![\d.])(\d+)(여)?건(?!이상|이하|미만|초과|넘|당)/g)].some(m => !known(+m[2], B.slice(0, m.index), B.slice(m.index + m[0].length)) && !((m[1] || m[3]) && cn.some(q => Math.abs(q - m[2]) <= q * 0.1))); };
+    /* 'A가 B보다 N건 많아요' — 차의 크기와 방향을 두 기간의 표 값으로 대조 */
+    const cntOf = m => rows.filter(z => z.mo === m).map(z => +((z.v.find(v => /^\d+건$/.test(v)) || '').slice(0, -1) || NaN)).filter(n => n >= 0);
+    const relBad = (c, hits) => { const u = [...new Set(hits.map(h => h.v))], at = c.indexOf('보다'); if (u.length !== 2 || at < 0) return false; const b0 = hits.filter(h => h.i < at).pop(); if (!b0) return false; const A = u.find(m => m !== b0.v), g = /(\d+)건(?:이|가|만큼|정도|쯤)?(?:더)?(많|늘|증가|적|덜|줄|감소|모자|부족)/.exec(nz(c).slice(nz(c.slice(0, at)).length)); if (!g) return false;
+      const X = cntOf(A), Y = cntOf(b0.v), sg = /많|늘|증가/.test(g[2]) ? 1 : -1; return !!(X.length && Y.length) && !X.some(p => Y.some(w => (p - w) * sg === +g[1])); };
     let ctx = [], good = false; const bad = [], other = [];
     P.forEach(c => { const hits = AP.read(c).hits, n = [...new Set(hits.map(h => h.v))]; if (n.length) ctx = n; const B = nz(strip(c)), V = all.filter(v => inText(v, B) && !inText(v, extra) && !(/건$/.test(v) && AVG.test(c) && !wv.has(v)));
-      if (n.length && made(c)) { bad.push(c); return; } if (!V.length) return;
+      if (n.length && (made(c) || relBad(c, hits))) { bad.push(c); return; } if (!V.length) return;
       if (n.length > 1 && !pairOk(c, hits, V, byMo)) { bad.push(c); return; } if (!on) return;
       const lab = n.length ? n : ctx, inW = !lab.length || lab.some(m => want.indexOf(m) >= 0);
       if (inW) { const okV = lab.length ? of(z => lab.indexOf(z.mo) >= 0) : wv; if (V.every(v => okV.has(v))) good = good || V.some(v => wv.has(v)); else bad.push(c); return; }

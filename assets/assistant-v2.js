@@ -921,7 +921,7 @@
       /* 부른 종류 가운데 자료를 못 받은 것이 있으면 '확인하지 못했어요'는 맞는 말 — 빼지 않음. 서로 다른 자료의 건수를 더한 문장은 다시 쓴 뒤에도 남았으면 뺌(12/28 #919) */
       const TB0 = ATB(), failK = TB0 ? TB0.failedQueries(results) : [];
       let body = denyStrip(tidy(r.text), hasData && !failK.length);
-      { const M = TB0 ? TB0.mixedSums(body, results) : []; if (M.length) { const b1 = TB0.dropMix(body, M); body = b1 || '조회한 자료는 지역·기간·종류가 서로 달라 더하지 않고 아래 표에 따로 보여 드려요.'; } }
+      { const M = TB0 ? TB0.mixedSums(body, results) : []; if (M.length) { const b1 = TB0.dropMix(body, M); body = b1 || [...new Set(results.map(x => TB0.sumLine(x)).filter(Boolean))].slice(0, 4).join('\n') || '조회한 자료는 지역·기간·종류가 서로 달라 더하지 않고 아래 표에 따로 보여 드려요.'; } }
       { const W = TB0 ? TB0.misattributed(body, results) : []; if (W.length) body = TB0.fixMis(body, W); }   // 다른 조회의 숫자를 제 것처럼 쓴 문장(분양권 707건)은 다시 쓴 뒤에도 남았으면 뺌
       { const V = rankV(results), K = V && RPK(); if (K && K.rankStrip) body = K.rankStrip(body, V); }   // 다시 써도 1순위가 표와 다르면 그 단정 문장은 내보내지 않음
       const MT = (AMT && r.meta) || null, GAP = MT ? AMT.periodGap(MT, results) : null;
