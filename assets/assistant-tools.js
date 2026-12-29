@@ -1281,10 +1281,10 @@
   const SALE3_K = /^(villa|house|shop)$/;   // 지도 기간 공통 규칙(최근 3개월, 5건 미만이면 1년)을 따르는 종류
   const AREA_K = { apt: ['apt', 'rent'], offi: ['offi', 'orent'], villa: ['villa', 'vrent'], house: ['house', 'hrent'], shop: ['comm', ''], building: ['bldg', ''], presale: ['presale', ''], land: ['land', ''], factory: ['indu', ''] };   // 토지·공장·창고(3회차 qa0607·qa0208 — kind land·factory 가 목록 밖이라 why:args): 원자료 연도 파일(tx/land·tx/indu)
   /** 한 지역·면적대 원자료 줄 → 단지별 표(최근 1년, 거래 많은 순 8곳 · 같은 단지 = 동·지번·이름). 값은 신고된 거래 그대로, 평형은 건축물대장 공급면적이 확인된 것만 */
-  function bandDanji(RW, label, one, py10) {
+  function bandDanji(RW, label, one, py10, B) {
     const rows = RW && Array.isArray(RW.rows) ? RW.rows.filter(r => r && r.name && r.amt > 0 && /^\d{8}$/.test(String(r.date))
-      && !(py10 && r.sup > 0 && (Math.round(r.sup / 3.305785) < py10 || Math.round(r.sup / 3.305785) >= py10 + 10))) : [];
-    /* 위: '40평대'를 물었으면 공급면적이 확인된 다른 평형 거래는 뺌 — 화면에 적는 평형(공급 131㎡ = 40평형, 164㎡ = 50평형)과 같은 반올림 기준 */
+      && (py10 && r.sup > 0 ? Math.round(r.sup / 3.305785) >= py10 && Math.round(r.sup / 3.305785) < py10 + 10 : !B || ((!B.amin || +r.area >= B.amin) && (!B.amax || +r.area <= B.amax)))) : [];
+    /* 위: '40평대'를 물었으면 공급면적이 확인된 거래는 그 평형으로 고르고(전용 84㎡라도 공급 132㎡면 40평형), 확인 안 된 거래만 전용면적 어림으로 고름 — 화면에 적는 평형(공급 131㎡ = 40평형, 164㎡ = 50평형)과 같은 반올림 기준 */
     if (rows.length < 2) return null;
     const last = [...(RW.all || rows)].reduce((m, r) => (String(r.date) > m ? String(r.date) : m), ''), fr = (d => { const x = new Date(Date.UTC(+d.slice(0, 4) - 1, +d.slice(4, 6) - 1, +d.slice(6, 8) + 1)); return x.toISOString().slice(0, 10).replace(/-/g, ''); })(last);
     const M = new Map(); rows.filter(r => r.date >= fr && r.date <= last).forEach(r => { const k = [r.dong, r.jibun || '', r.name, r.sup > 0 ? 1 : 0].join('|');   // 평형이 확인된 거래와 확인 안 된 거래는 따로(섞으면 '42평형' 줄에 다른 면적 값이 들어감 — #976)
@@ -1335,7 +1335,7 @@
           if (nw > 0) { const c0 = String(s1.rows[0][0] || '').replace(/\n/g, ' '); G0 = Gw; note = `${a.dong}에는 ${c0} 신고된 거래가 0건이라 같은 기간 ${a.region} 전체로 보여 드려요(동 0건을 먼저 밝히고, 아래 값은 ${a.region} 전체 값이라고 쓰세요). `; } } }
       /* 'N평대·면적대 아파트 시세'(대표 12/29 21:56 '여기 근처에 아파트 40평대 시세' — 지역 중간값 한 줄뿐이라 성의 없던 답): 그 면적대로 최근 1년 거래된 단지마다 가장 최근 거래·건수·가운데값 표 */
       let djT = null;
-      if (a.kind === 'apt' && a.deal !== 'rent' && AR0) { const RW = await H.tradesFor(k, { region: a.region, dong: note ? undefined : a.dong, months: 12, raw: 1 }, E).catch(() => null); djT = bandDanji(RW, a.pyeong ? `${a.pyeong}평대(${alabel} 가운데)` : alabel, !!(a.dong && !note), a.pyeong); if (djT) G0 = [G0[0], djT].concat(G0.slice(1)); }
+      if (a.kind === 'apt' && a.deal !== 'rent' && AR0) { const RW = await H0.tradesFor(k, { region: a.region, dong: note ? undefined : a.dong, months: 12, raw: 1 }, E).catch(() => null); djT = bandDanji(RW, a.pyeong ? `${a.pyeong}평대(${alabel} 가운데)` : alabel, !!(a.dong && !note), a.pyeong, AQ.bounds(AR0)); if (djT) G0 = [G0[0], djT].concat(G0.slice(1)); }
       if (a.kind === 'factory' && sub) note += `건물 용도 '${sub}'만 센 값이에요(${sub === '공장' ? '창고' : '공장'} 뺌 — 표 이름의 '공장·창고'는 자료 묶음 이름). 일반 건물과 구분(집합 한 칸) 공장은 자료에 따로 표시가 없어 나누지 못했어요 — 구분을 빼 달라고 했으면 빼지 못했다고 밝히세요. `;
       const txt = g => [g.cap || g.label || ''].concat((g.rows || []).slice(0, 6).map(r => (Array.isArray(r) ? r : [r]).map(x => String(x).replace(/\n/g, ' ')).join(' · ')), g.note ? [g.note] : []).filter(Boolean).join('\n');
       const st0 = G0.find(g => g && g.fold != null && Array.isArray(g.months)), per = st0 && st0.months.length ? st0.months.map(x => x % 12 ? x + '개월' : x / 12 + '년').join('·') : '';

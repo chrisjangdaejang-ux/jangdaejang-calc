@@ -284,6 +284,11 @@
       return { who: 'bot', hy: { kind: 'ai', v2: 1, fail: 1, t: say + (links.length ? ' 같은 자료는 아래 화면에서 바로 볼 수 있어요.' : ''), links, asOf: [], src: [], quick: again ? [['^ai:' + String(text || '').slice(0, 300), '다시 시도']] : undefined, outage: w } }; };
     /** 글 속 동 이름 → { region, dong } ('청담동에서'·'청담동 근처에'처럼 조사가 붙은 것도) */
     const placeIn = x => regionFix(String(x || '').replace(/(동|읍|면)(?=(?:인데|이야|이에요|예요|에|은|는|이|쪽|근처|주변|살))/g, '$1 '));
+    const dongEq = (a, b) => { const n = x => String(x || '').replace(/\d+(?=동|가)/g, '').replace(/제(?=\d)/g, ''), p = n(a), q = n(b); return !!p && !!q && (p === q || p.indexOf(q.replace(/동$/, '')) === 0 || q.indexOf(p.replace(/동$/, '')) === 0); };
+    /** 글에 적힌 곳 모두(비교 질문 '청담동과 상계동') → [{ region, dong }] — 이어 붙인 말마다 따로 읽음 */
+    const placesOf = (x, gx) => { const out = []; let pre = '';
+      String(x || '').split(/\s*(?:,|·|\/|\bvs\b|대비|보다|(?<=[동읍면구시군])(?:이랑|랑|하고|와|과))\s*/i).forEach(w => { if (!w) return; const p = placeIn(w) || (pre && placeIn(pre + ' ' + w)) || null, g = p ? null : gx(w), z = p || (g ? { region: g, dong: '' } : null); if (!z) return; pre = z.region; if (!out.some(o => o.region === z.region && o.dong === z.dong)) out.push(z); });
+      return out; };
     /** 질문에 '…아파트 말고 이름이 있는 단지'가 적혔는지(지역·면적·시세 말을 빼고 남는 이름) */
     const danjiSaid = x => String(x || '').replace(/[가-힣]{1,6}(?:특별시|광역시|특별자치시|특별자치도|시|군|구|읍|면|동|리|역)(?=\s|$|에|의|은|는|쪽|근처|주변)/g, ' ').replace(/서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주/g, ' ').split(/[\s,.?!~]+/)
       .some(w => /(?:아파트|단지|차|자이|래미안|푸르지오|힐스테이트|캐슬|아이파크|더샵|이편한세상|e편한세상)$/.test(w.replace(/(?:이|가|은|는|의|을|를)$/, '')) && !/^(?:아파트|단지|이\s*단지|주상복합아파트|신축아파트|구축아파트|재건축아파트|대단지|소단지)$/.test(w.replace(/(?:이|가|은|는|의|을|를)$/, '')));
@@ -293,7 +298,7 @@
     const HERE = /(?:내가|제가|나|저)\s*(?:지금\s*)?있는\s*(?:곳|데|동네)|(?:여기|요기|이\s*곳)\s*(?:에서|서)?\s*(?:제일\s*|가장\s*)?(?:근처|주변|인근|부근|가까운|가까이|일대)|(?:내|제|나|우리)\s*(?:근처|주변|인근|위치)|(?:지금|현재)\s*(?:내\s*|제\s*)?(?:위치|있는\s*(?:곳|데|동네)|계신\s*(?:곳|데))/;
     const HERE0 = /(?:^|\s)이\s*(?:근처|주변|인근|부근)/;   // '이 주변'은 앞 이야기를 잇는 말일 수 있어 대화의 첫 질문일 때만 되물음
     /* 지금 그곳에 있다는 말만('나는 노원구에 아파트가 있어'는 가진 집 이야기 — ChatGPT #976) */
-    const HERE_AT = { test: u => /(?:지금|현재|여기)[^.?!\n]{0,14}(?:에\s*(?:있|와\s*있|왔|도착)|(?:동|구|시|군|읍|면|역)\s*(?:이야|야|이에요|예요|입니다|인데))/.test(u) && !/(?:가고|가는|갈|이동|찾고|보고)\s*(?:있|중|거|게|려)/.test(u) && !/(?:아파트|집|주택|빌라|오피스텔|상가|건물|땅|토지|매물|회사|부모님?|친구|아이)(?:이|가|은|는|도|을|를)?\s*(?:[가-힣\d]{1,3}\s*(?:채|개|곳)\s*)?(?:있|나와|인데|이야)/.test(u) };
+    const HERE_AT = { test: u => /(?:지금|현재|여기)[^.?!\n]{0,14}(?:에\s*(?:있|와\s*있|왔|도착)|(?:동|구|시|군|읍|면|역)\s*(?:이야|야|이에요|예요|입니다|인데))/.test(u) && !/(?:있지\s*않|있지는\s*않|안\s*있|없|아니|아닌|떠났|나왔|나와\s*있)/.test(u) && !/(?:가고|가는|갈|이동|찾고|보고)\s*(?:있|중|거|게|려)/.test(u) && !/(?:아파트|집|주택|빌라|오피스텔|상가|건물|땅|토지|매물|회사|부모님?|친구|아이)(?:이|가|은|는|도|을|를)?\s*(?:[가-힣\d]{1,3}\s*(?:채|개|곳)\s*)?(?:있|나와|인데|이야)/.test(u) };
     const CMP = /[가-힣0-9]+(?:\s+[가-힣0-9]+)?\s*(?:이?랑|와|과|하고|보다|처럼|만큼|말고|대비)\s*(?=비슷|같|비교|싼|비싼|저렴|견주|다른|더|$)/g;   // '노원구랑 비슷한'의 노원구는 견줄 곳이지 있는 곳이 아님
     function hereAsk(t, info, text, hst) {
       const m0 = HERE.exec(t) || (((info && info.turns) || []).some(x => x && x.t && x.r === 'u' && x.t !== t && x.t !== text) ? null : HERE0.exec(t)); if (!m0) return null;
@@ -486,6 +491,10 @@
       if (/^(region_rank|nonres_rank|budget_search)$/.test(name) && NEAR_RX.test(String(t || '')) && !narrowed(args)) {
         return { ok: false, why: 'near_scope', value: { msg: '사용자는 특정 장소 근처를 물었어요 — 지역 전체 순위·후보로 답하지 마세요. 역·대학·종합병원이면 near(그 이름 — 실제 좌표 반경), 못 찾았거나 공원·관공서·학교 같은 장소면 그 장소가 있는 동과 바로 옆 동을 dongs 로 넣어 다시 부르세요(동 목록은 실제 거리를 잰 것이 아니라고 답에 밝혀요). 어느 동인지 모르면 사용자에게 물으세요' } }; }
       /* ② */
+      /* 동까지 말한 시세 질문에 같은 구 다른 동을 부름(#976 — 청담동을 물었는데 압구정동): '근처'가 아니면 막음 */
+      if (/^(market_lookup|price_trend|area_trades)$/.test(name) && !NEAR_RX.test(String(t || ''))) {
+        const gx = x => { const e = G0.extract(String(x || ''), { sgg: E.sggList || [], sido: E.sidoList || [] }); return e && e.region ? `${e.region.sido || ''} ${e.region.name}`.trim() : ''; }, TD = placesOf(t, gx).filter(p => p.dong), ap = placeIn([args.region, args.dong].filter(Boolean).join(' ') || String(args.q || ''));
+        if (TD.length && ap && ap.dong && !TD.some(p => p.region === ap.region && dongEq(p.dong, ap.dong))) return { ok: false, why: 'region_conflict', value: { said: TD.map(p => `${p.region} ${p.dong}`).join(' · '), got: `${ap.region} ${ap.dong}`, msg: `사용자가 말한 곳은 '${TD.map(p => p.dong).join('·')}'이에요 — 그 동으로 다시 부르세요. 다른 동 값을 이 동 값처럼 말하지 마세요` } }; }
       const rgA = typeof args.region === 'string' ? args.region : name === 'market_lookup' && typeof args.q === 'string' ? args.q : '';   // 지역을 질문 글(q)로 받는 시세 조회도 같은 대조(#976 — 청담동을 물었는데 q 에 노원구가 와도 답하던 것)
       if (T.TOOLS[name] && T.TOOLS[name].args && (T.TOOLS[name].args.region || name === 'market_lookup') && rgA && E.sggList) {
         const cx = { sgg: E.sggList || [], sido: E.sidoList || [] }, flat = x => String(x || '').replace(/\s+/g, '');
@@ -671,7 +680,10 @@
         if ((name === 'price_trend' || name === 'market_lookup') && AREQ && T.TOOLS.area_trades && /(시세|얼마|가격)/.test(t) && !/(오르|내리|떨어|흐름|상승|하락|전망|추이|추세)/.test(t)) {
           const A1 = AREQ.areasOf ? AREQ.areasOf(t, 'apt') : [], kd0 = typesIn(t, '');
           const Gb = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null), gx = x => { let e = null; try { e = Gb && Gb.extract ? Gb.extract(String(x || ''), { sgg: E.sggList || [], sido: E.sidoList || [] }) : null; } catch (er) { e = null; } return e && e.region ? `${e.region.sido || ''} ${e.region.name}`.trim() : ''; };
-          const src = String(args.region || args.q || ''), rf = placeIn(t) || (gx(t) ? null : placeIn(src)), rg = rf ? rf.region : gx(t) || gx(src);
+          /* 이번 질문에 적힌 곳이 하나면 그곳, 둘 이상이면(비교) AI 가 부른 곳이 그중 하나일 때 그대로 — 두 곳을 한 곳 값으로 덮지 않게(#976) */
+          const src = [args.region, args.dong].filter(Boolean).join(' ') || String(args.q || ''), TP = placesOf(t, gx), sp = placeIn(src), sr = sp ? sp.region : gx(src), nz = z => String(z || '').replace(/\s+/g, ''), hitP = TP.filter(p => nz(p.region) === nz(sr) && (!sp || !p.dong || dongEq(p.dong, sp.dong)));
+          const P1 = TP.length === 1 ? TP[0] : TP.length > 1 ? (hitP.length === 1 ? hitP[0] : sp && hitP.length ? { region: sr, dong: sp.dong } : null) : sr ? { region: sr, dong: sp ? sp.dong : '' } : null;
+          const rf = P1 && P1.dong ? P1 : null, rg = P1 ? P1.region : '';
           /* 시·군·구 하나로 정해질 때만(시·도 전체는 거래 목록이 없음). market_lookup 은 지역 시세일 때만(단지 이름이 적힌 질문은 그 도구 몫) */
           if (A1.length === 1 && rg && (!kd0.length || (kd0.length === 1 && kd0[0] === 'apt')) && (name === 'price_trend' || !danjiSaid(t))) {
             name = 'area_trades'; args = Object.assign({ kind: 'apt', deal: /(전세|월세|전월세|반전세|임대)/.test(t) && !/매매/.test(t) ? 'rent' : 'sale', region: rg }, rf ? { dong: rf.dong } : typeof args.dong === 'string' && args.dong ? { dong: args.dong } : {}, args.months != null ? { months: args.months } : {}, AREQ.argsOf(A1[0]), (m => (m ? { pyeong: +m[1] } : {}))(/([1-5]0)\s*평\s*(?:형)?\s*대/.exec(t))); } }
