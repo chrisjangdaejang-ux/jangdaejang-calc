@@ -188,7 +188,7 @@ body{background:var(--page)}
 @media(max-width:999px){.side{order:-1}.wrap{padding-bottom:96px}
   .setbar{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;font:inherit;font-size:14px;font-weight:800;min-height:46px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:#fff;color:var(--text);cursor:pointer;text-align:left}
   .setbar .dot{width:9px;height:9px;border-radius:50%;background:var(--sub3);flex:none}.setbar .dot.on{background:#14A06B}
-  .setbar span.t{margin-right:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.setbar em{font-style:normal;color:var(--blue);flex:none}
+  .setbar span.t{margin-right:auto;min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:keep-all;line-height:1.35;padding:6px 0}/* 12/29 잘림 검사: 휴대폰 360px·큰 글씨에서 '… 휴대폰 알림 꺼짐'이 … 로 잘려 꼭 봐야 할 상태가 안 보였음 → 두 줄로 */.setbar em{font-style:normal;color:var(--blue);flex:none}
   .side>.sbody{display:none}.side.open>.sbody{display:grid;gap:12px}
   .side .mem{display:flex;flex-direction:column;gap:8px}.side .mem #memTx{order:-1;margin:0;font-size:14px;color:var(--text)}.side .mem .lb{display:none}.side .mem .row,.side .mem .row2{justify-content:flex-start;margin:0}.side .mem .memlist{margin:0}}
 @media(min-width:1000px){.side>.sbody{display:grid;gap:12px}}
