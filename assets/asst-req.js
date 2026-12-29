@@ -129,10 +129,28 @@
     delete args.pyeong; if (S.some(z => !z.py && R && z.lo <= R.lo && z.hi >= R.hi) || TURNED(t, S)) return null;
     return { stop: { ok: false, why: 'area_need', value: { said: S.map(z => z.label).join(' · '), want: S.map(z => Object.assign(argsOf(z), z.py ? { pyeong: z.py } : {})), msg: `질문에 면적이 여럿이에요. 면적마다 따로 부르세요: ${S.map(z => sayArgs(z) + (z.py ? ` · pyeong ${z.py}` : '')).join(' / ')}` } } };
   }
-  /** 한 질문에 'N평대'(공급)와 숫자가 같은 전용 범위가 함께 있고, 이 호출이 어느 쪽인지 적지 않았으면(pyeong 없음) 그 N — 화면이 같은 칸으로 온 두 호출을 중복으로 버리기 전에 둘로 나누는 데 씀(#976) */
-  function pyTwin(name, args, t) {
-    if (!args || name !== 'area_trades' || args.kind !== 'apt' || args.pyeong) return 0;
-    const S = areasOf(t, 'apt'), R = rangeOf(args, 'apt'), z = R && S.find(x => x.py && same(R, x)); return z && S.some(x => !x.py && same(R, x)) ? z.py : 0;
+  /** 한 질문에 'N평대'(공급)와 숫자가 같은 전용 범위가 함께 있을 때 이 호출이 어느 쪽인지 — 화면이 중복 호출을 버리기 전에, 기다림 없이 정함(#976).
+      P 질문에 적힌 곳 [{region, dong}](v2 placesOf) · seen 이번 턴의 기억(Map)
+      곳마다 기준을 달리 말했으면('청담동 40평대와 상계동 전용 90~125㎡') 그곳에 붙은 기준으로, 한곳에서 둘을 견주면 첫 호출 전용·다음 공급(기간 칸이 빠졌거나 기본값인 차이는 같은 호출로 봄).
+      → null(해당 없음) | { py: N | 0 } | { ask: 말 }(어느 쪽인지 알 수 없음 — 한 번만 되물음) */
+  function pyTwin(name, args, t, P, seen) {
+    if (!args || name !== 'area_trades' || args.kind !== 'apt') return null;
+    const S = areasOf(t, 'apt'), R = rangeOf(args, 'apt'), b = S.find(x => x.py && (R ? same(R, x) : +args.pyeong === x.py)), e = b && S.find(x => !x.py && same(b, x)); if (!b || !e) return null;
+    P = P || []; const s = String(t).replace(/(\d),(?=\d{3}(?!\d))/g, '$1'), own = new Map(S.map(z => [z, new Set()])), py = +args.pyeong || 0, last = x => String(x || '').trim().split(/\s+/).pop();
+    const inn = (x, p) => (p.dong ? x.indexOf(p.dong) >= 0 : x.replace(/\s/g, '').indexOf(last(p.region)) >= 0), src = `${args.region || ''} ${args.dong || ''}`, cand = P.filter(p => inn(src, p)), c = cand.length === 1 ? cand[0] : P.length === 1 ? P[0] : null;
+    let how = null;
+    if (P.length > 1) {
+      const O = []; S.forEach(z => { for (let i = s.indexOf(z.said); i >= 0; i = s.indexOf(z.said, i + 1)) O.push({ z, i, j: i + z.said.length }); }); O.sort((x, y) => x.i - y.i);
+      const inSeg = (a1, b1) => P.filter(p => inn(s.slice(a1, b1), p)), lead = O.map((o, k) => inSeg(k ? O[k - 1].j : 0, o.i)), tail = O.map((o, k) => inSeg(o.j, k + 1 < O.length ? O[k + 1].i : s.length)), L = lead[0] && lead[0].length ? lead : tail;   // '청담동 40평대' · '40평대는 청담동'
+      let pv = []; O.forEach((o, k) => { const w = L[k].length ? L[k] : pv; pv = w; w.forEach(p => own.get(o.z).add(p)); });
+      if (c) { const ib = own.get(b).has(c), ie = own.get(e).has(c); how = ib && ie ? 'both' : ib ? 'py' : ie ? 'ex' : null; }
+    } else how = 'both';
+    if (how === 'py') return { py: b.py };
+    if (how === 'ex') return { py: 0 };
+    if (how === 'both') { if (py === b.py) return { py };
+      const per = new Set((s.match(/\d+\s*(?:개월|년)(?!\s*\d+\s*월)/g) || []).map(x => x.replace(/\s/g, ''))), k = ['tw', args.deal || 'sale', c ? P.indexOf(c) : '', per.size > 1 ? args.months || '' : ''].join('|'), n = (seen.get(k) || 0) + 1; seen.set(k, n); return { py: n % 2 ? 0 : b.py }; }
+    if (seen.get('ask')) return null; seen.set('ask', 1);
+    return { ask: `질문에 '${b.said}'(공급 평형)와 '${e.said}'(전용면적)이 함께 있는데 이 호출이 어느 쪽인지 알 수 없어 부르지 않았어요. 지역(region·dong)을 하나로 적고, ${b.said}면 pyeong ${b.py} 을 넣고 전용면적이면 pyeong 없이 다시 부르세요` };
   }
   /** 이번 턴에 면적만 다르게 나눠 조회한 실거래 표를 모두 — 붙은 표(tables)와 종류·거래·지역·기간이 같고 면적만 다른 성공 조회를 부른 순서대로(각 표에 제 근거 주소). 둘 이상일 때만, 아니면 그대로 */
   function areaTables(results, tables, t) {

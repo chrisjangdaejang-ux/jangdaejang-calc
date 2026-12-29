@@ -906,8 +906,11 @@
       const MEMO = new Map(), stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}' : JSON.stringify(v);
       const TWIN = new Map();
       const run = async (name, args0) => {
-        /* '40평대와 전용 90~125㎡ 비교'를 AI 가 똑같은 칸으로 두 번 부른 것(차례로든 한꺼번에든): 첫 번째는 전용, 두 번째는 공급 평형 — 중복으로 버리면 한쪽이 빠짐(#976). 기다림 없이 여기서 정해 동시에 와도 순서가 정해짐 */
-        { const n = AREQ && AREQ.pyTwin ? AREQ.pyTwin(name, args0, t) : 0; if (n) { const k = stable(args0), c = (TWIN.get(k) || 0) + 1; TWIN.set(k, c); if (c % 2 === 0) args0 = Object.assign({}, args0, { pyeong: n }); } }
+        /* '40평대와 전용 90~125㎡ 비교'를 AI 가 어느 쪽인지 안 적고 부른 것(차례로든 한꺼번에든): 여기서 기준을 정함 — 중복으로 버리거나 양쪽이 같은 전용 결과가 되지 않게(#976) */
+        { const Gb = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null), gx = x => { let e = null; try { e = Gb && Gb.extract ? Gb.extract(String(x || ''), { sgg: E.sggList || [], sido: E.sidoList || [] }) : null; } catch (er) { e = null; } return e && e.region ? `${e.region.sido || ''} ${e.region.name}`.trim() : ''; };
+          const tw = AREQ && AREQ.pyTwin ? AREQ.pyTwin(name, args0, t, name === 'area_trades' ? placesOf(t, gx) : [], TWIN) : null;
+          if (tw && tw.ask) { const ar = { ok: false, why: 'area_need', value: { msg: tw.ask } }; used.push({ tool: name, args: args0, r: ar }); return ar; }
+          if (tw) { args0 = Object.assign({}, args0); if (tw.py) args0.pyeong = tw.py; else delete args0.pyeong; } }
         const dk = name + ' ' + stable(args0 || {});
         if (MEMO.has(dk)) { let p0 = null; try { p0 = await MEMO.get(dk); } catch (e) { p0 = null; }
           if (p0 && p0.again) { const P2 = run1(name, args0); MEMO.set(dk, P2); return P2; }   // 종류를 한 번 확인시킨 호출 — 같은 호출을 다시 하면 그대로 실행(#934)
