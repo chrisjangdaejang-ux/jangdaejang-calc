@@ -134,7 +134,7 @@
     const L = [1, 2].concat(/월세/.test(h[3] || '') ? [3] : []).map(cellSay).filter(Boolean); return L.length ? `${place} ${lab[0].trim()}${lab[1] ? `(${lab.slice(1).join(' ').trim()})` : ''} 자료예요: ${L.join(', ')}.` : ''; }
   const rowsMo = g => g.rows.map((r, i) => ({ r, mo: Array.isArray(g.months) && g.months.length === g.rows.length ? g.months[i] : moOf(S(r[0]).split('\n')[0]) }));
   /** 조회 하나의 요약 문장 — mo 를 주면 그 기간 줄만(없으면 빈 글 — 다른 기간 줄로 대신하지 않음), 안 주면 부른 기간의 줄 */
-  function sumLine(x, mo) { const g = statOf(x); if (!g) return ''; const own = m => (rowsMo(g).find(z => z.mo === m) || {}).r; const a = x.args || {}, ex = [a.jimok && `지목 ${a.jimok}`, a.use && `용도 ${a.use}`].filter(Boolean).join(' · '), l = mo ? rowLine(g, own(mo)) : rowLine(g, own(+a.months) || g.rows[0]); return l && ex && S(g.cap).indexOf(S(a.jimok || a.use)) < 0 ? `[${ex}] ${l}` : l; }
+  function sumLine(x, mo) { const g = statOf(x); if (!g) return ''; const own = m => (rowsMo(g).find(z => z.mo === m) || {}).r; const a = x.args || {}, ex = [a.jimok && `지목 ${a.jimok}`, a.use && `용도 ${a.use}`].filter(Boolean).join(' · '), l = mo ? rowLine(g, own(mo)) : rowLine(g, own(+a.months) || g.rows[0]); return l && ex ? `[${ex}] ${l}` : l; }   // '공장·창고'처럼 제목에 두 용도가 다 있어도 어느 쪽인지 언제나 밝힘
   /** 사용자가 원한 기간(want, 개월들)과 답 문장을 '표의 실제 줄'로 대조(12/29 ChatGPT #943 C·#944) → 바꿀 문장들
       값이 같은지가 아니라 문장이 말한 기간 이름으로 먼저 가름(두 기간의 건수가 우연히 같아도, 0건이어도 가려냄):
       · 이름 없음 = 물어본 기간의 말 → 그 줄 값이 아니면 바꿈 · 다른 기간 이름 → 그 기간 줄 값이 맞고, 물어본 기간 값을 말한 문장이 따로 있을 때만 그대로 */
@@ -201,9 +201,17 @@ const T0 = tagsIn(pre), last = T0.length ? T0[T0.length - 1] : null, W1 = last ?
         if (T0.length && SEL && SEL.size < Q.length) { const mine = [].concat(...(named.length ? named : lab).map(cntOf)); if (mine.length) return !mine.some(q => near(q, n, ap)); }   // 숫자 바로 앞에 말한 지역의 줄에 있어야 함
         return cn.indexOf(n) < 0 && !(ap && cn.some(q => near(q, n, 1))); }); };
     let ctx = [], good = false; const bad = [], other = [];
+    /* 'A와 B … 각각 X, Y' · 'A와 B … 모두 N'(12/29 ChatGPT #944 9차): 대상 차례대로 그 조회의 줄 값과 맞춤. 대상 수와 숫자 수가 다르거나 기간이 둘이라 짝이 하나로 정해지지 않으면 틀린 것으로 봄(표의 줄로 바꿈) */
+    const eachBad = (c, lab) => { const B = nz(strip(c)), kw = /각각|모두|둘다|똑같이|동일하게|같은/.exec(B); if (!kw) return false; const TS = []; tagsIn(B).forEach(z => { const g = pickQ([z.w]); if (!g || g.size >= Q.length) return; const k = [...g].join(); if (!TS.some(x => x.k === k)) TS.push({ k, g, i: z.i, e: z.e }); });
+      if (TS.length < 2 || TS.some((t, i) => i && /\d+건/.test(B.slice(TS[i - 1].e, t.i)))) return false;   // 대상마다 숫자를 붙여 쓴 문장은 아래 claimBad 가 봄
+      const tail = B.slice(TS[TS.length - 1].e), U = [(tail.match(/(?<![\d.])\d+건(?!당|기준)/g) || []), (tail.match(/(?<![\d.])(?:\d+억)?(?:\d+만)?\d*원/g) || []).filter(v => /\d/.test(v))], keep = SEL;
+      const has = (t, v) => { SEL = t.g; const ok = rows.filter(z => lab.indexOf(z.mo) >= 0).some(z => z.v.some(y => y === v || y.indexOf(v) === 0)); SEL = keep; return ok; };
+      if (/차이|더|보다|평균/.test(tail)) return false; const ps = [...new Set(AP.read(c).hits.map(h => h.v))]; if (ps.length > 1) return U.some(L => L.length > 0);
+      return U.some(L => L.length > 0 && (/각각/.test(kw[0]) ? !(L.length === TS.length ? L.every((v, i) => has(TS[i], v)) : L.length === 1 && TS.every(t => has(t, L[0]))) : !L.every(v => TS.every(t => has(t, v))))); };
     let selCtx = null;
     P.forEach(c => { SEL = null; { const tg = tagsIn(nz(strip(c))).map(z => z.w), g = pickQ(tg); if (g) selCtx = g; SEL = SEL0 = g || selCtx; }
       const hits = AP.read(c).hits, n = [...new Set(hits.map(h => h.v))]; if (n.length) ctx = n; const B = nz(strip(c)), V = all.filter(v => inText(v, B) && !inText(v, extra) && !(/건$/.test(v) && AVG.test(c) && !wv.has(v)));
+      if (eachBad(c, n.length ? n : ctx.length ? ctx : want)) { bad.push(c); return; }
       const cb = claimBad(c, hits, n.length ? n : ctx.length ? ctx : want); SEL = SEL0; if (cb) { bad.push(c); return; } if (!V.length) return;
       if (n.length > 1 && !pairOk(c, hits, V, byMo)) { bad.push(c); return; } if (!on) return;
       const lab = n.length ? n : ctx, inW = !lab.length || lab.some(m => want.indexOf(m) >= 0);
