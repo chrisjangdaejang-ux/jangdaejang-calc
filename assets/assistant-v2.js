@@ -492,7 +492,8 @@
         return { ok: false, why: 'near_scope', value: { msg: '사용자는 특정 장소 근처를 물었어요 — 지역 전체 순위·후보로 답하지 마세요. 역·대학·종합병원이면 near(그 이름 — 실제 좌표 반경), 못 찾았거나 공원·관공서·학교 같은 장소면 그 장소가 있는 동과 바로 옆 동을 dongs 로 넣어 다시 부르세요(동 목록은 실제 거리를 잰 것이 아니라고 답에 밝혀요). 어느 동인지 모르면 사용자에게 물으세요' } }; }
       /* ② */
       /* 동까지 말한 시세 질문에 같은 구 다른 동을 부름(#976 — 청담동을 물었는데 압구정동): '근처'가 아니면 막음 */
-      if (/^(market_lookup|price_trend|area_trades)$/.test(name) && !NEAR_RX.test(String(t || ''))) {
+      /* dong 칸으로 부른 것은 아래 argConflict 가 봄 — 여기는 동이 글(q·region) 속에 있는 호출만. '성성동 말고 두정동·옆 동네'처럼 뺀 동·이웃을 말한 질문은 AI 해석 그대로 */
+      if (/^(market_lookup|price_trend|area_trades)$/.test(name) && !args.dong && !NEAR_RX.test(String(t || '')) && !/(말고|말구|아닌|아니고|아니라|빼고|제외|대신|옆\s*동네|이웃|옆\s*동)/.test(String(t || ''))) {
         const gx = x => { const e = G0.extract(String(x || ''), { sgg: E.sggList || [], sido: E.sidoList || [] }); return e && e.region ? `${e.region.sido || ''} ${e.region.name}`.trim() : ''; }, TD = placesOf(t, gx).filter(p => p.dong), ap = placeIn([args.region, args.dong].filter(Boolean).join(' ') || String(args.q || ''));
         if (TD.length && ap && ap.dong && !TD.some(p => p.region === ap.region && dongEq(p.dong, ap.dong))) return { ok: false, why: 'region_conflict', value: { said: TD.map(p => `${p.region} ${p.dong}`).join(' · '), got: `${ap.region} ${ap.dong}`, msg: `사용자가 말한 곳은 '${TD.map(p => p.dong).join('·')}'이에요 — 그 동으로 다시 부르세요. 다른 동 값을 이 동 값처럼 말하지 마세요` } }; }
       const rgA = typeof args.region === 'string' ? args.region : name === 'market_lookup' && typeof args.q === 'string' ? args.q : '';   // 지역을 질문 글(q)로 받는 시세 조회도 같은 대조(#976 — 청담동을 물었는데 q 에 노원구가 와도 답하던 것)
