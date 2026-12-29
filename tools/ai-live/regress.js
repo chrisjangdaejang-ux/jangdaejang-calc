@@ -37,7 +37,10 @@ const amt = s => String(s == null ? '' : s).replace(/[\s,원약]/g, '');
 function check(c, text, prevAnswers) {
   const fails = [], t = String(text || '');
   (c.must || []).forEach(m => { try { if (!new RegExp(m.re).test(t)) fails.push(`등록 사례: 있어야 할 말 없음(${m.why || m.re})`); } catch (e) {} });
-  (c.mustNot || []).forEach(m => { try { if (new RegExp(m.re).test(t)) fails.push(`등록 사례: 있으면 안 되는 말(${m.why || m.re})`); } catch (e) {} });
+  /* soft:true 인 mustNot 은 '의심'만(ChatGPT HOLD #955 8170316838 — 낱말·금액 일치만으로 확정 실패하지 않음): fails.soft 에 모아 의미 비교로 넘김 */
+  const soft = [];
+  (c.mustNot || []).forEach(m => { try { if (new RegExp(m.re).test(t)) (m.soft ? soft : fails).push(`등록 사례: ${m.soft ? '의심 — ' : ''}있으면 안 되는 말(${m.why || m.re})`); } catch (e) {} });
+  fails.soft = soft;
   (c.stable || []).forEach(s => {
     try { const re = new RegExp(s.re), cur = re.exec(t); if (!cur) return;
       const before = (prevAnswers || []).map(a => re.exec(String(a || ''))).filter(Boolean).map(m => amt(m[1] || m[0]));
@@ -60,7 +63,8 @@ async function replayCase(c, askFn, gradeFn, opt) {
     res: ((ans && ans.res) || []).slice(0, 8).map(x => ({ tool: x && x.tool, ok: !!(x && x.r && x.r.ok), why: x && x.r && x.r.why || '', args: JSON.stringify(x && x.args || {}).slice(0, 160) })), fixed: ans && ans.fixed || 0, dropped: ans && ans.dropped || 0, rounds: ans && ans.rounds || 0 };   // 12/15: 실패 원인을 로그에서 바로 보게(산출물은 내려받기 막힘)
   if (!ans || !ans.live) return Object.assign(row, { inconclusive: true, why: String(ans && ans.why || 'notlive'), fails: [], ok: false });
   const g = gradeFn ? gradeFn({ t: c.user, checks: [], tools: [], first: false }, ans, { prevUser, card: [], prevRes: prevRes.slice(-30) }) : { fails: [] };   // prevRes: 앞 턴 도구 결과도 숫자 근거(12/19 ⑤ MX007·MX023 거짓 '다시 깨짐')
-  row.fails = Array.from(new Set(priorFails.concat(g.fails || [], check(c, ans.text, answers)))); row.ok = !row.fails.length;
+  const ck = check(c, ans.text, answers);
+  row.fails = Array.from(new Set(priorFails.concat(g.fails || [], ck))); row.ok = !row.fails.length; row.suspect = ck.soft || [];   // 의심(soft)은 실패가 아님 — 의미 비교 필요(아래 run.js)
   row.regression = !row.ok && c.status === 'fixed';
   if (c.base) row.histBefore = histBefore;
   return row;
