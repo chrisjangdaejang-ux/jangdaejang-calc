@@ -181,6 +181,9 @@
       const usedTbl = x => !/^(nonres_rank|region_rank)$/.test(x.tool) || x.r.tbl.rows.some(r0 => { const nm = rowName(r0); return nm.length >= 2 && String(msg.hy.t || '').indexOf(nm.split(/\s+/).pop()) >= 0; });
       const dropT = msg.hy._dropT = [];   // 화면에서 뺀 표의 도구 — 그 도구의 기준 줄(asOf)도 빼서 한 답의 기간이 하나로(handle 에서 정리)
       for (let i = tbls.length - 1; i >= 0; i--) if (!usedTbl(tbls[i])) dropT.push(tbls.splice(i, 1)[0].tool);
+      /* AI 가 답 끝 줄에 붙일 표를 적었고 그 가운데 목록 표가 있으면 그것만 · 사용자가 뺀 종류의 목록 표는 붙이지 않음(asst-meta) */
+      { const sh = (E2 && E2.metaShown) || [], no = (E2 && E2.metaNo) || [], g = k => (k === 'building' ? 'shop' : k), pickd = tbls.some(x => sh.indexOf(x) >= 0);
+        for (let i = tbls.length - 1; i >= 0; i--) if ((pickd && sh.indexOf(tbls[i]) < 0) || no.some(k => g(k) === g(String((tbls[i].args || {}).kind || '')))) dropT.push(tbls.splice(i, 1)[0].tool); }
       /* 시세를 물었는데 순위표(3회차 s041 '광주 서구 빌라 시세 어때?' — 기간별 거래 표 위에 '거래가 높은 거래 5건' 순위표가 붙어 대표값처럼 읽힘): 순위·높은·싼 낱말이 없고 기간별 거래 표가 있으면 순위표는 붙이지 않음 */
       { const q0 = String(t || ''); if (/(시세|얼마|가격|어때|요즘)/.test(q0) && !/(순위|높은|비싼|싼|낮은|저렴|추천|TOP|베스트|제일|가장|어디|골라)/i.test(q0) && okR.some(x => x.tool === 'area_trades' && Array.isArray(x.r.tradeTables) && x.r.tradeTables.length))
         for (let i = tbls.length - 1; i >= 0; i--) if (/^(nonres_rank|region_rank)$/.test(tbls[i].tool)) dropT.push(tbls.splice(i, 1)[0].tool); }
@@ -199,13 +202,13 @@
         if (AS && AS.quickFor && pk) { const q = AS.quickFor(pk, {}); if (q.length) msg.hy.quick = q; } }
       /* 대화 품질 보강(3회차 대화 품질 28% — 기준 밝힘·목적별 정리·이어 묻기, 모든 유형 공통 · asst-style dqFix 한 곳): 빠진 칸만 숫자 없이 */
       { const AS = root.JDJ_ASTYLE || (typeof require === 'function' ? (() => { try { return require('./asst-style.js'); } catch (e) { return null; } })() : null);
-        if (AS && AS.dqFix && msg.hy && typeof msg.hy.t === 'string' && msg.hy.t.trim()) { const D = AS.dqFix(msg.hy.t, t, results, { quick: msg.hy.quick, sortBasis: msg.hy.tbl && msg.hy.tbl.sort_basis, ctx: E2 && E2.ctxAll });
+        if (AS && AS.dqFix && msg.hy && typeof msg.hy.t === 'string' && msg.hy.t.trim()) { const D = AS.dqFix(msg.hy.t, t, results, { quick: msg.hy.quick, sortBasis: msg.hy.tbl && msg.hy.tbl.sort_basis, ctx: E2 && E2.ctxAll, no: E2 && E2.metaNo });
           msg.hy.t = D.text; if (D.quick && D.quick.length && !(msg.hy.quick && msg.hy.quick.length)) msg.hy.quick = D.quick; if (D.added.length) msg.hy.dq = D.added; } }
       const rvr = okR.filter(x => x.tool === 'redev_value' && x.r.value && Array.isArray(x.r.value.rows) && x.r.value.rows.length).pop();
       if (rvr) { const v = rvr.r.value, T2 = { cap: v.cap || '재건축·재개발 투자 어림 — 추정, 가정은 아래', head: ['항목'].concat(v.cols || []), rows: v.rows, note: v.tnote || '' };
         /* 구역 순위표(redev_pick)가 이미 있으면 그 표를 그대로 두고 어림 표는 둘째 칸(대표 12/28 16:36 — 결론은 1순위 단지인데 표는 다른 단지 어림이라 어긋나던 것) */
         if (msg.hy.tbl && bsr && bsr.tool === 'redev_pick') { const vd = bsr.r.value && bsr.r.value.verdict, base = z => String(z || '').replace(/아파트$/, ''); if (!vd || !vd.top || !(v.items || []).some(it => it && base(it.name) === base(vd.top))) T2.cap = `참고 — 위 순위와 별개로 계산한 ${(v.cols || []).join('·')} · ${T2.cap}`; msg.hy.tbl2 = T2; } else msg.hy.tbl = T2; }
-      if (!msg.hy.tradeTables && !msg.hy.scope_hidden) { const own = okR.filter(x => Array.isArray(x.r.tradeTables) && x.r.tradeTables.length), TB = ATB(), P = TB ? TB.pick(results, (E2 && E2.body0) || msg.hy.t) : null;
+      if (!msg.hy.tradeTables && !msg.hy.scope_hidden) { const own = okR.filter(x => Array.isArray(x.r.tradeTables) && x.r.tradeTables.length), TB = ATB(), P = TB ? TB.pick(results, (E2 && E2.body0) || msg.hy.t, E2 && E2.metaShown, E2 && E2.metaNo) : null;
         /* 실거래 표는 AI 가 부른 종류별로 나란히 · 못 받은 종류를 다른 종류 표로 대신하지 않음(asst-tables — 질문 낱말로 고르지 않음, 12/28 #919). 종류가 하나뿐이면 예전처럼 마지막 표 */
         const rest = P ? own.filter(x => P.hide.indexOf(x) < 0) : own, o1 = rest[rest.length - 1];
         if (P && P.multi) msg.hy.tradeTables = [].concat(...P.show.map(x => x.r.tradeTables)); else if (o1) msg.hy.tradeTables = o1.r.tradeTables; else if (own.length) msg.hy.noAutoTrades = 1; }
@@ -851,7 +854,8 @@
       /* 숫자 참조 구조 시험 켜기(기본 꺼짐): 주소 ?v2ref=1 · 기기 jdj_v2ref=1 · 만들 때 o.ref */
       /* 사실표 숫자 묶기(메인 12/27): 도구 결과의 facts(F1…)를 자리표시로 쓰게 — 서버 지시문 길이와 배포에 기대지 않도록 요청 자료 맨 앞 한 줄로(끄기 ?v2fact=0 · 기기 jdj_v2fact=0) */
       const FACTON = (() => { try { return !(/[?&]v2fact=0/.test(String(root.location && root.location.search || '')) || (root.localStorage && root.localStorage.getItem('jdj_v2fact') === '0')); } catch (e) { return true; } })() && o.facts !== false;
-      const FACT_RULE = (FACTON && !noTools ? '<숫자 묶기 — 꼭 지킴> 도구 결과의 facts 는 집예보 사실 묶음이에요(F1, F2… — 값·실제 날짜 기간·건수가 한 묶음). facts 가 붙은 도구 결과의 핵심 숫자(가운데값·거래 수·기간·3.3㎡당·차이)는 직접 쓰지 말고 {{F번호}}(값과 기간·건수를 함께 채움)나 {{F번호.v}}(값만)로 쓰세요 — 그 결과의 facts 에 있는 번호만(facts 가 없는 결과의 숫자는 도구 값 그대로 직접 써요). 예: "광주 서구 빌라 매매 가운데값은 {{F1}}이에요." 한 문장에 서로 다른 묶음 숫자를 섞어 잇지 말고, facts 에 없는 집예보 숫자는 만들지 마세요(일반 지식 숫자·사용자 금액은 그대로).' : '') + (AREQ ? '\n' + AREQ.KIND_RULE : '');
+      const AMT = root.JDJ_AMETA || (typeof require === 'function' ? (() => { try { return require('./asst-meta.js'); } catch (e) { return null; } })() : null);   // 답 끝 기계용 줄
+      const FACT_RULE = (FACTON && !noTools ? '<숫자 묶기 — 꼭 지킴> 도구 결과의 facts 는 집예보 사실 묶음이에요(F1, F2… — 값·실제 날짜 기간·건수가 한 묶음). facts 가 붙은 도구 결과의 핵심 숫자(가운데값·거래 수·기간·3.3㎡당·차이)는 직접 쓰지 말고 {{F번호}}(값과 기간·건수를 함께 채움)나 {{F번호.v}}(값만)로 쓰세요 — 그 결과의 facts 에 있는 번호만(facts 가 없는 결과의 숫자는 도구 값 그대로 직접 써요). 예: "광주 서구 빌라 매매 가운데값은 {{F1}}이에요." 한 문장에 서로 다른 묶음 숫자를 섞어 잇지 말고, facts 에 없는 집예보 숫자는 만들지 마세요(일반 지식 숫자·사용자 금액은 그대로).' : '') + (AREQ ? '\n' + AREQ.KIND_RULE : '') + (AMT && !noTools ? '\n' + AMT.HINT : '');
       const REFON = !!o.ref || (() => { try { return /[?&]v2ref=1/.test(String(root.location && root.location.search || '')) || (root.localStorage && root.localStorage.getItem('jdj_v2ref') === '1'); } catch (e) { return false; } })();
       const RETRY_WHY = { fail: 1, timeout: 1, rounds: 1, bad: 1, empty: 1, num: 1, error: 1 }, tries = [];
       let RECALL = '', RECALLED = 0;   // 도구 없이 직전 자료로 답했다가 숫자 확인에서 문장이 빠졌을 때 한 번 더(아래)
@@ -877,7 +881,7 @@
         const po = PY0(rs0); if (!po || po.money || po.F.pyIn(text0) || !po.moneysOf(po.q).some(m => +m.v > 0) || !po.F.unitFor(Object.assign(po, { money: 0 }))) return '';
         return "사용자가 '몇 평'을 물었는데 답에 평수가 없어요. 사용자가 말한 금액들의 관계(더하기·빼기·따로 말한 돈)를 문장 뜻대로 정해 쓸 돈을 먼저 밝히고, 이번 도구의 3.3㎡당 값으로 나눈 평수를 '약 N평'으로 쓰세요. 관계가 분명하지 않으면 짐작하지 말고 무엇을 쓸 돈인지 되물으세요"; };
       const once = async tier => { if (nTry++ > 0) again(); used.length = 0; MEMO.clear(); Object.keys(used0).forEach(k => { delete used0[k]; });
-        try { return gw && gw.chat ? await gw.chat({ mode: 'v2', noTools, ctx: noTools ? '' : [FACT_RULE, RECALL, cond, tyH, ctx].filter(Boolean).join('\n'), text: t, turns, pending: null, tools: noTools ? [] : (T ? T.NAMES : []), today: E.today, hq: '', known: '', ctab: '', pre: [], tier: tier || undefined, ref: REFON || undefined, check: outCheck, verify: (x, rs9) => { const rs1 = asRun(rs9); const TB = ATB(), M = TB ? TB.mixedSums(x, rs1) : [], W = TB ? TB.misattributed(x, rs1) : []; return [M.length ? TB.sayMix(M) : '', W.length ? TB.sayMis(W) : ''].filter(Boolean).join(' · '); } }, run) : null; } catch (e) { return { ok: false, why: 'error' }; } };
+        try { return gw && gw.chat ? await gw.chat({ mode: 'v2', noTools, ctx: noTools ? '' : [FACT_RULE, RECALL, cond, tyH, ctx].filter(Boolean).join('\n'), text: t, turns, pending: null, tools: noTools ? [] : (T ? T.NAMES : []), today: E.today, hq: '', known: '', ctab: '', pre: [], tier: tier || undefined, ref: REFON || undefined, check: outCheck, verify: (x, rs9, mt) => { const rs1 = asRun(rs9), PG = AMT ? AMT.periodGap(mt, rs1) : null; const TB = ATB(), M = TB ? TB.mixedSums(x, rs1) : [], W = TB ? TB.misattributed(x, rs1) : []; return [M.length ? TB.sayMix(M) : '', W.length ? TB.sayMis(W) : '', PG && PG.retry.length && !AMT.told(x, PG.retry.map(AMT.labelRe)) ? `사용자가 원한 기간은 ${PG.want.map(APER.label).join('·')}인데 ${PG.got.map(APER.label).join('·')}만 조회했어요 — months 를 ${PG.retry.join('·')}(으)로 해서 도구를 다시 부르고 그 결과로 쓰세요` : ''].filter(Boolean).join(' · '); } }, run) : null; } catch (e) { return { ok: false, why: 'error' }; } };
       const bad = x => !x || !x.ok || !String(x.text || '').trim();
       r = await once();
       /* 이어 묻기를 도구 없이 직전 자료만 보고 답해 숫자 확인에서 문장이 빠진 경우(9회차 m08-2·c1-2·qb06-2·qb07-3·qb10-3·c2-3 — '전세는 얼마야?'에 지역·값 문장이 빠지고
@@ -920,14 +924,22 @@
       { const M = TB0 ? TB0.mixedSums(body, results) : []; if (M.length) { const b1 = TB0.dropMix(body, M); body = b1 || '조회한 자료는 지역·기간·종류가 서로 달라 더하지 않고 아래 표에 따로 보여 드려요.'; } }
       { const W = TB0 ? TB0.misattributed(body, results) : []; if (W.length) body = TB0.fixMis(body, W); }   // 다른 조회의 숫자를 제 것처럼 쓴 문장(분양권 707건)은 다시 쓴 뒤에도 남았으면 뺌
       { const V = rankV(results), K = V && RPK(); if (K && K.rankStrip) body = K.rankStrip(body, V); }   // 다시 써도 1순위가 표와 다르면 그 단정 문장은 내보내지 않음
-      const body0 = body, PK = TB0 ? TB0.pick(results, body0) : null, hidden = x => !!(PK && PK.hide.indexOf(x) >= 0);   // 이번 답에 붙이지 않는 실거래 결과 — 표·핵심 숫자·기준일에서 같이 뺌
+      const MT = (AMT && r.meta) || null, GAP = MT ? AMT.periodGap(MT, results) : null;
+      /* 다시 쓰게 했는데도 AI 가 적은 '원한 기간'과 받은 기간이 다르고 본문이 그 사실과 어긋나면, 문장을 골라 지우지 않고 받은 표 값만으로 쓴 짧은 답으로 바꿈(ChatGPT #943) */
+      if (GAP) { const nm = L => L.map(APER.label).join('·'), good = results.filter(x => x && x.tool === 'area_trades' && x.r && x.r.ok && GAP.want.indexOf(+(x.args || {}).months) >= 0), noNo = !(MT.drop && MT.drop.length) ? good : good.filter(x => MT.drop.indexOf(String((x.args || {}).kind)) < 0);
+        const safe = () => { const L = TB0 ? noNo.slice(0, 4).map(TB0.sumLine).filter(Boolean) : []; return L.length ? L.join('\n') : '받은 자료를 아래 표에 정리했어요.'; };
+        const badX = GAP.extra.length && (AMT.says(body, GAP.extra.map(AMT.labelRe)) || !!(TB0 && TB0.hasOnly(body, GAP.items, good)) || /(전자|후자|두\s*기간)/.test(body)), badM = GAP.miss.length && !AMT.told(body, GAP.miss.map(AMT.labelRe));
+        if (GAP.none) body = `물어보신 ${nm(GAP.miss)} 자료는 확인하지 못했어요. 같은 기간으로 한 번 더 물어봐 주시면 다시 찾아볼게요.`;
+        else if (badM) body = `${safe()}\n\n${nm(GAP.miss)} 자료는 이번에 확인하지 못해 비교는 하지 않았어요.`;
+        else if (badX) body = safe(); }
+      const body0 = body, inWant = x => !GAP || GAP.items.indexOf(x) < 0, SHOWN0 = MT ? AMT.shown(MT, results) : null, SHOWN = SHOWN0 && SHOWN0.filter(inWant), PK = TB0 ? TB0.pick(results.filter(inWant), body0, SHOWN && SHOWN.length ? SHOWN : SHOWN0 && !SHOWN0.length ? SHOWN0 : null, MT && MT.drop) : null, hidden = x => !inWant(x) || !!(PK && PK.hide.indexOf(x) >= 0);   // 이번 답에 붙이지 않는 실거래 결과 — 표·핵심 숫자·기준일에서 같이 뺌
       rs = results.filter(x => !hidden(x)).map(x => x && x.r).filter(Boolean);
       /* 숫자 답의 한계 한 줄(7회차 — 한계·확인할 점 없는 답 18→28: 전세 대표값·거래량·취득세 답이 숫자만 말하고 끝남): 답에 한계·확인 말이 없으면 쓴 도구에 맞는 한 줄을 붙임(숫자 없는 일반 안내) */
       /* 한계 말 판정(문서 이름만 나온 것은 한계 아님 — 독립 QA #903 8134930418: '등기 수수료'·'등기부등본을 제출해요'·'건축물대장은 아파트예요'에 한계 줄이 사라지던 것 → 확인·열람 문맥일 때만) · 대화 품질 기준(DQ5)과 같은 낱말로(9회차 DQ5 15턴 — '참고값'·'판단할 수는 없고'를 한계 말로 보고 한 줄을 붙이지 않았는데 품질 기준은 한계로 보지 않음) */
       { const LIMW = /다만|단,|주의|한계|확인(이|해|하|할|된|되)|다를\s*수|달라질\s*수|아니에요|아닙니다|과거\s*(거래|신고)|신고(된|가)\s*(과거|늦)|호가|(현장\s*)?실사[^.\n]{0,10}(필요|해|하)|(등기부?\s*(등본)?|건축물대장|토지이용계획)[^.\n]{0,15}(확인|떼|열람|살펴|보세요|봐야|필요)|은행\s*(심사|감정)|단정|어림|참고(용|로|만|해|하)|가정|반영하지\s*않|빠져|포함하지\s*않|정확한\s*[^.\n]{0,10}(은|는)|될\s*수\s*있|추가될|초과하면|경우로\s*(했|계산)|기준이며|(이면|라면)\s*달라|별도(이|로|예)/;
         const tl = (r.results || used).filter(x => x && x.r && (x.r.ok || (x.r.value && Array.isArray(x.r.value.cases) && x.r.value.cases.length))).map(x => x.tool),   // 주택 수별 경우 계산(cases)도(9회차 m03-4 취득세)
         LINE = [[/^(recent_trades|area_trades|region_lease|villa_gap|market_lookup|comm_price|nonres_rank|region_rank|budget_search|price_check)$/, '신고된 실거래 기준이라 지금 나와 있는 매물 호가와는 다를 수 있어요.'],
-          [/^trade_volume$/, '거래량 변화만으로 집값이 오르거나 내린다고 단정하긴 어려워요.'], [/^(acq_tax|transfer_tax|closing_costs|comp_tax|prop_tax)$/, '실제 세액은 취득·양도 시점과 주택 수 판정에 따라 달라질 수 있어 신고 전에 확인이 필요해요.'],
+          [/^trade_volume$/, '거래량 변화만으로 가격이 오르거나 내린다고 단정하긴 어려워요.'], [/^(acq_tax|transfer_tax|closing_costs|comp_tax|prop_tax)$/, '실제 세액은 취득·양도 시점과 주택 수 판정에 따라 달라질 수 있어 신고 전에 확인이 필요해요.'],
           [/^(loan_limit|afford|comm_loan|jeonse_loan)$/, '실제 한도와 금리는 은행 심사로 정해져요.']], hit = LINE.find(([re]) => tl.some(n => re.test(n)));
         /* 도구별 한계 문맥으로 확인(독립 QA #903 8135681434 — '1주택 기준이며'·'보증금은 별도로'·'취득세를 포함하지 않아요'처럼 범위 설명 낱말로 한계를 건너뛰던 것):
            쓴 도구의 종류마다 그 종류의 한계(시세 = 호가·과거 신고 차이, 거래량 = 가격 방향 단정 불가, 세금 = 시점·주택 수·신고 전 확인, 대출 = 은행 심사)가 답에 없으면 그 줄을 붙임(종류가 둘이면 둘 다, 최대 2줄) */
@@ -1089,14 +1101,14 @@
           else if ((results || []).some(x => x && x.tool === 'budget_search' && x.r && x.r.ok)) LASTRANK = []; }
         last = { key: keyOf(body).slice(0, 40), ctx: [talkRegion ? `대화 지역(가장 최근 도구 지역): ${talkRegion}` : '', candLine(), c0, last && last.ctx0 ? '[그 전 답] ' + last.ctx0 : ''].filter(Boolean).join('\n').slice(0, 2400), ctx0: c0.slice(0, 700) }; }
       const msg = { who: 'bot', hy: { kind: 'ai', v2: 1, t: body, links, asOf, src: src.slice(0, 4), tools: results.map(x => x && x.tool).filter(Boolean).slice(0, 12) } };
-      await views(msg, results, t, Object.assign({}, EV, { body0, lastU: uAll.length ? uAll[uAll.length - 1] : '', ctxAll: uAll.slice(-6).join('\n'), lastB: (turns.filter(x => x.r === 'b').pop() || {}).t || '' })).catch(() => null);
+      await views(msg, results.filter(inWant), t, Object.assign({}, EV, { body0, metaShown: SHOWN && SHOWN.length ? SHOWN : SHOWN0 && !SHOWN0.length ? SHOWN0 : null, metaNo: MT && MT.drop, lastU: uAll.length ? uAll[uAll.length - 1] : '', ctxAll: uAll.slice(-6).join('\n'), lastB: (turns.filter(x => x.r === 'b').pop() || {}).t || '' })).catch(() => null);
       /* 기간 하나(공통 규칙 14-1-2 · P0 s041 12/27): 화면에서 뺀 표(시세 질문의 순위표 등)의 기준 줄 '최근 1년 2025.12.01~'이 보이는 표의 '최근 3개월 2026.08.24~'와 함께 나와
          한 답에 기간이 둘로 보이던 것 — 뺀 표 도구의 asOf 는 빼고, 남는 기준 줄이 있을 때만(기준 줄이 통째로 사라지지 않게) */
       { const dt = msg.hy._dropT || []; delete msg.hy._dropT;
         if (dt.length && Array.isArray(msg.hy.asOf) && msg.hy.asOf.length) { const keep = new Set([].concat(...(results || []).filter(x => x && x.r && x.r.ok && dt.indexOf(x.tool) < 0).map(x => [].concat(x.r.asOf || []))).map(String));
           const k2 = msg.hy.asOf.filter(a => keep.has(String(a))); if (k2.length) msg.hy.asOf = k2; } }
       { const V = AVW(); if (V && V.v1extras) { try { V.v1extras(msg, results, t); } catch (e) {} } }
-      if (AREQ && msg.hy.tradeTables) msg.hy.tradeTables = AREQ.areaTables(results, msg.hy.tradeTables, t);   // 두 면적 비교는 두 표 모두(#934)
+      if (AREQ && msg.hy.tradeTables && !(PK && PK.meta)) msg.hy.tradeTables = AREQ.areaTables(results.filter(inWant), msg.hy.tradeTables, t);   // 두 면적 비교는 두 표 모두(#934)
       /* 비교 문장 = 표(#612 ChatGPT 12/26 g03 '목련마을SK가 면적이 가장 넓다' — 표에는 SK-VIEW 가 더 넓음): 표의 같은 칸으로 확인해 틀린 '가장·제일' 문장만 뺌(숫자·표는 그대로) · %p 의심 문장은 기록 */
       let supBad = [], ppSus = [];
       { const AS = root.JDJ_ASTYLE || (typeof require === 'function' ? (() => { try { return require('./asst-style.js'); } catch (e) { return null; } })() : null);
@@ -1104,11 +1116,11 @@
           if (supBad.length) { let tx = String(msg.hy.t || ''); supBad.forEach(b => { tx = tx.replace(b.s, ''); }); msg.hy.t = tx.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim(); }
           ppSus = AS.ppCheck ? AS.ppCheck(msg.hy.t) : []; } catch (e) {} } }   // v1 에만 있던 답 다듬기(참고 칸·단지 비교 표·매도가별 양도세 표·필지 질문·근처 단지 링크)
       /* 답 끝 바로가기(대표 12/26 — 모든 답에 주제 맞는 화면 단추, 지역·단지·면적을 주소에): 도구가 준 링크 뒤에 같은 주제 화면 */
-      { const V = AVW(), sc = V && V.shortcuts ? V.shortcuts(results, t, Object.assign({}, E, { ctxU: uAll.slice(-2).join('\n'), ctxAll: uAll.join('\n') })) : []; const L0 = Array.isArray(msg.hy.links) ? msg.hy.links : [];
+      { const V = AVW(), sc = V && V.shortcuts ? V.shortcuts(results, t, Object.assign({}, E, { ctxU: uAll.slice(-2).join('\n'), ctxAll: uAll.join('\n'), metaNo: MT && MT.drop })) : []; const L0 = Array.isArray(msg.hy.links) ? msg.hy.links : [];
         msg.hy.links = L0.concat(sc.filter(l => !L0.some(y => String(y.href).split('#')[0] === String(l.href).split('#')[0]))).slice(0, 6);
         /* 재건축·재개발 답은 핵심 단추만(대표 12/28 16:36 — 단추 11개): 바로가기 2개 + 이어 묻기 3개 */
         if ((results || []).some(x => x && x.r && x.r.ok && /^(redev_pick|redev_value|redev_zone)$/.test(x.tool))) { msg.hy.links = msg.hy.links.slice(0, 2); if (Array.isArray(msg.hy.quick)) msg.hy.quick = msg.hy.quick.slice(0, 3); } }
-      { const V = AVW(); if (V && V.docAsk) { try { V.docAsk(msg, t, { u: uAll.length ? uAll[uAll.length - 1] : '', b: (lastBot || {}).t || '' }); } catch (e) {} } }   // 등기부·계약서 분석 의도 → [올리기] 단추 + 📎 안내(v1·v2 공용 asst-view)
+      { const V = AVW(); if (V && V.docAsk) { try { V.docAsk(msg, t, { u: uAll.length ? uAll[uAll.length - 1] : '', b: (lastBot || {}).t || '', attach: MT ? MT.attach : undefined }); } catch (e) {} } }   // 등기부·계약서 분석 의도 → [올리기] 단추 + 📎 안내(v1·v2 공용 asst-view)
       /* '이렇게 이해했어요' 조건 줄 + [조건 직접 입력해서 찾기](대표 12/16 21:29 · 12/26 09:38 '조건마다 누르면 고칠 수 있게' — v1 에만 있던 것을 공용 asst-view condOf 로): 사용자 말에 있는 값만 */
       { const V = AVW(); if (V && V.condOf && V.saidArgs) { try { const texts = [t].concat(uAll.slice(-6).reverse()), used = (results || []).filter(x => x && x.tool && x.r && x.r.ok).map(x => ({ tool: x.tool, args: V.saidArgs(x.tool, x.args || {}, texts) }));
         const cd = V.condOf(used, { t, E, links: msg.hy.links || [] }); if (cd && cd.href) msg.hy.cond = cd; } catch (e) {} } }   // 도구 표·기간 접기·단추·최근 거래 표·그래프(v1 과 같은 렌더러 — 기간표 #606)
@@ -1133,7 +1145,7 @@
       /* 이어 묻기·바로가기 단추 합쳐 최대 5개(12/28 새 판정 기준 — 10회차 35턴이 단추 6~7개로 즉시 실패): ① 결론 종류와 안 맞는 단추(예: 오피스텔 답에 '토지 가격')는 뺌
          ② 서류 올리기(^attach) → 이어 묻기 최대 3개 → 바로가기 순으로 5개까지(바로가기가 적으면 이어 묻기를 더) */
       { const L = Array.isArray(msg.hy.links) ? msg.hy.links : [], Q = Array.isArray(msg.hy.quick) ? msg.hy.quick : [];
-        const AS6 = root.JDJ_ASTYLE || (typeof require === 'function' ? (() => { try { return require('./asst-style.js'); } catch (e) { return null; } })() : null), KI6 = AS6 && AS6.kindInfo ? AS6.kindInfo(t, results, uAll.join('\n')) : { k: '', neg: new Set() }, ak = K2T[KI6.k] || '';   // 종류 근거는 단추를 만들 때와 같은 한 곳
+        const AS6 = root.JDJ_ASTYLE || (typeof require === 'function' ? (() => { try { return require('./asst-style.js'); } catch (e) { return null; } })() : null), KI6 = AS6 && AS6.kindInfo ? AS6.kindInfo(t, results, uAll.join('\n'), MT && MT.drop) : { k: '', neg: new Set() }, ak = K2T[KI6.k] || '';   // 종류 근거는 단추를 만들 때와 같은 한 곳
         const OKT = { bldg: ['bldg', 'comm', 'land'], comm: ['comm', 'bldg'], land: ['land'], apt: ['apt'], offi: ['offi'], villa: ['villa'], house: ['house', 'land'], factory: ['factory', 'land', 'bldg'] }[ak] || null;
         const fit = lab => { if (!OKT && !KI6.neg.size) return true; const ks = TYPE_W.filter(([re]) => new RegExp(re.source).test(String(lab || ''))).map(([, k]) => k); if (ks.some(k => KI6.neg.has(NG[k]))) return false; return !OKT || !ks.length || ks.some(k => OKT.indexOf(k) >= 0); };   // 사용자가 거절한 종류의 단추도 뺌
         const Lf = L.filter(l => fit(l && l.t)), Qf = Q.filter(q => q && (q[0] === '^attach' || fit(q[1])));
@@ -1141,7 +1153,7 @@
         const nQ = Math.min(qq.length, Math.max(3, MAX - att.length - Lf.length)), q1 = att.concat(qq.slice(0, Math.max(0, Math.min(nQ, MAX - att.length))));
         const l1 = Lf.slice(0, Math.max(0, MAX - q1.length));
         if (Array.isArray(msg.hy.links)) msg.hy.links = l1; if (Array.isArray(msg.hy.quick)) msg.hy.quick = q1; }
-      return { msgs: [msg], hst: hst || null, trace: { v2: 1, chat: 1, live: true, supBad: supBad.length ? supBad.map(b => `${b.said}≠${b.best}(${b.col})`) : undefined, ppSus: ppSus.length ? ppSus.length : undefined, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed, tools: results.map(x => x.tool), res: results.map(x => ({ tool: x.tool, ok: !!(x.r && x.r.ok), why: x.r && x.r.why })), lat: r.lat, v2try: tries.length ? tries : undefined } };
+      return { msgs: [msg], hst: hst || null, trace: { v2: 1, chat: 1, live: true, supBad: supBad.length ? supBad.map(b => `${b.said}≠${b.best}(${b.col})`) : undefined, ppSus: ppSus.length ? ppSus.length : undefined, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed, tools: results.map(x => x.tool), res: results.map(x => ({ tool: x.tool, args: x.args, r: x.r, ok: !!(x.r && x.r.ok), why: x.r && x.r.why })), lat: r.lat, v2try: tries.length ? tries : undefined } };
     }
     return { handle, contract, tidy };
   }

@@ -116,12 +116,13 @@ function loadLedgerFile(f) { try { const j = JSON.parse(fs.readFileSync(f || LED
 /** 기록부 고르기: 저장소 파일 · 결과 가지(ai-live-results) 최근 결과 파일 안 meta.matrix.ledger 중 더 많이 시험한 것.
     워크플로(보호됨)는 결과 파일(result.json)만 결과 가지에 올리므로 기록부도 그 안에 실어 다음 실행이 이어받음. 못 읽으면 저장소 파일. */
 async function loadLedger(o) {
-  o = o || {}; let best = loadLedgerFile(o.file), src = 'repo';
+  /* 고객 성적만 이어받음(12/29 ChatGPT #945): 지금 시험과 같은 답 방식·모델로 잰 기록부이고, 그 실행이 고객 성적(basis.score)일 때만. 옛 답·배포 전 후보·확인 안 된 결과는 많이 시험했어도 쓰지 않음 */
+  o = o || {}; const target = o.target || 'v2|gpt-6-luna', mine = L => !!L && L.target === target; let best = loadLedgerFile(o.file), src = 'repo'; if (!mine(best)) best = emptyLedger();
   const F = o.fetch || (typeof fetch === 'function' ? fetch : null), repo = o.repo || process.env.GITHUB_REPOSITORY || 'chrisjangdaejang-ux/jangdaejang-calc';
   if (!F || o.remote === false) return { ledger: best, src };
   const raw = p => `https://raw.githubusercontent.com/${repo}/ai-live-results/${p}`;
   const getJ = async u => { try { const r = await F(u, { signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'ai-live-matrix' } }); return r.ok ? await r.json() : null; } catch (e) { return null; } };
-  const consider = (j, s) => { const L = j && j.meta && j.meta.matrix && j.meta.matrix.ledger; if (L && L.v === 1 && (+L.total || 0) > (+best.total || 0)) { best = Object.assign(emptyLedger(), L); src = s; } return !!(L && L.v === 1 && (+L.total || 0) > 0); };
+  const consider = (j, s) => { const L = j && j.meta && j.meta.matrix && j.meta.basis && j.meta.basis.score === true && j.meta.basis.target === target && mine(j.meta.matrix.ledger) && j.meta.matrix.ledger; if (L && L.v === 1 && (+L.total || 0) > (+best.total || 0)) { best = Object.assign(emptyLedger(), L); src = s; } return !!(L && L.v === 1 && (+L.total || 0) > 0); };
   consider(await getJ(raw('latest.json')), 'latest.json');
   /* latest.json 을 다른 시험이 덮었을 수 있어 최근 날짜 폴더 결과도 몇 개 봄(공개 저장소 — 인증 없이) */
   try {
@@ -335,7 +336,11 @@ const near = (a, v, f) => a >= v / f && a <= v * f;
 function check(mx, text) {
   const t = String(text || '').replace(/\*\*/g, ''), fails = [];
   if (!mx || !t.trim()) return fails;
-  const R = mx.region, has = mention(t, R.names), other = otherNames(R.allowed).filter(n => placeIn(t, n));
+  /* 기관·은행 이름 속 지역 낱말은 '다른 지역 답'이 아님(engine #367 12/28 RE-MX013 충북 음성 #2 'SGI서울보증' → '답은 서울' 오판 · 12/27 MX012 울산 같은 원인).
+     물은 지역이 답에 있는지(has)는 원문 그대로 보고, 다른 지역 찾기(other)만 기관 이름을 지운 글로 봄.
+     ChatGPT HOLD #952 8169252124: '서울 보증금은 3억'의 '서울 보증'까지 지우던 것 → 정확한 기관 이름(SGI서울보증·서울보증보험·붙여 쓴 서울보증)만, 뒤에 '금'이 오면 지우지 않음 */
+  const tOrg = t.replace(/SGI\s*서울\s*보증(?:보험)?(?!금)|서울\s*보증\s*보험|서울보증(?!금)|(BNK\s*)?(부산|대구|광주|전북|경남|제주)\s*은행|서울\s*신용\s*보증\s*재단|서울\s*주택\s*도시\s*공사|SH\s*공사|부산\s*도시\s*공사|경기\s*주택\s*도시\s*공사|GH\s*공사/g, ' 기관 ');
+  const R = mx.region, has = mention(t, R.names), other = otherNames(R.allowed).filter(n => placeIn(tOrg, n));
   if (mx.regionMust && !has) fails.push(`조합: 지역 빠짐(물은 곳 ${R.sido} ${R.sgg}${other.length ? ' · 답은 ' + other.slice(0, 3).join('·') : ''})`);
   else if (!has && other.length) fails.push(`조합: 다른 지역 답(물은 곳 ${R.sido} ${R.sgg} · 답은 ${other.slice(0, 3).join('·')})`);
   /* 종류: 물은 종류 말이 없고 다른 종류 말만 있으면 */

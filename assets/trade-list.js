@@ -23,7 +23,7 @@
     indu: { t: '공장·창고', basis: '연면적', land: '대지면적', landFirst: 1, file: g => 'tx/indu/' + g, tx: 'indu', txOnly: 1 },
     land: { t: '토지', basis: '토지면적', file: g => 'tx/land/' + g, tx: 'land', txOnly: 1 },
     presale: { t: '분양권·입주권', basis: '전용면적', file: g => 'presale/' + g, cap: 30, silv: 1 },   // 2007-06~ 전체: engine presale.py silv/{구}/ (calc #455 presale-core 와 같은 파일)
-    rent: { t: '아파트 전월세', basis: '전용면적', rent: 1, file: g => 'rent/' + g },
+    rent: { t: '아파트 전월세', basis: '전용면적', rent: 1, supA: 1, file: g => 'rent/' + g },
     vrent: { t: '빌라 전월세', basis: '전용면적', rent: 1, file: g => 'rent/v/' + g },
     orent: { t: '오피스텔 전월세', basis: '전용면적', rent: 1, file: g => 'rent/o/' + g },
     hrent: { t: '단독·다가구 전월세', basis: '연면적', rent: 1, file: g => 'house/' + g, cap: 30, tx: 'hrent' }
@@ -118,6 +118,34 @@
   /** 평형 글자(소수 첫째) — '33.7평형' */
   /** 평형 글자 — 공급㎡ ÷ 3.305785 정수 반올림 '34평형'(대표 12/20 결정). 평당가 계산은 공급㎡ 그대로(이 글자로 나누지 않음) */
   const pyeong = sup => pos(sup) ? `${Math.round(+sup / PY)}평형` : '';
+  /** 단지의 평형대(전용 구간) → 공급면적 평형 글자 '33평형' · 타입마다 다르면 '33~34평형'(대표 12/29: 전용 84㎡를 25평으로 적던 것 — 전용면적을 평으로 바꿔 평형처럼 쓰지 않음).
+     d = { code, dong, apt, jibun?, band('84㎡대') }. 구 평형 파일(SUP)이 없거나 건축물대장에서 확인 못 한 단지는 '' — 비율로 짐작하지 않음 */
+  const PBE = [0, 45, 55, 65, 80, 90, 105, 125, 150, 1e4];
+  const nmKey = s => String(s || '').replace(/["'“”‘’`´ʼ\s]/g, '');
+  function pyBand(d) {
+    const S = d && SUP[String(d.code || '')], m = /(\d+(?:\.\d+)?)/.exec(String(d && d.band || '')); if (!S || !m || !d.apt) return '';
+    const v = /이하|미만/.test(d.band) ? 1 : +m[1], i = PBE.findIndex((e, k) => k > 0 && v < e); if (i < 1) return '';
+    const from = T => { const ks = Object.keys(T || {}).filter(k => { const [dg, jb, ...n] = k.split('|'); return (!d.dong || dg === d.dong) && nmKey(n.join('|')) === nmKey(d.apt) && (!d.jibun || jb === String(d.jibun)); });
+      if (ks.length !== 1) return '';   // 같은 이름이 여럿이면 어느 단지인지 모르므로 적지 않음
+      const ps = (Array.isArray(T[ks[0]]) ? T[ks[0]] : []).filter(x => Array.isArray(x) && +x[0] >= PBE[i - 1] && +x[0] < PBE[i] && pos(x[1])).map(x => Math.round(+x[1] / PY));
+      if (!ps.length) return '';
+      const lo = Math.min(...ps), hi = Math.max(...ps); return lo === hi ? `${lo}평형` : `${lo}~${hi}평형`; };
+    if (!d.jibun) return '';   // 지번을 모르면(내 비서 기억은 지번을 저장하지 않음) 같은 동 같은 이름의 다른 단지일 수 있어 숫자를 적지 않음 — 최근 거래 목록에 하나뿐인 것은 '한 곳뿐'이라는 증거가 아님(ChatGPT #959)
+    return from(S.u);   // 전부 확인한 공급면적(u)만 — 일부 호로 어림한 값은 어디에도 쓰지 않음(ChatGPT #959)
+  }
+  /** 평형 고르기 단추([data-b]·[data-rb])·제목에 공급면적 평형을 덧붙임 — 구 평형 파일을 받은 뒤(없으면 아무것도 안 함). names: 단추 순서대로 평형대 이름(없으면 data-b) */
+  function tagBands(box, d, names) {
+    if (!box || !d) return Promise.resolve(0);
+    /* 부른 순간의 단추만 잡아 둠: 자료를 기다리는 사이 다른 단지로 바뀌면 그 단추들은 화면에서 떨어져 나가므로 새 단지에 앞 단지 평형이 붙지 않음(ChatGPT #959 반례) */
+    const L = Array.from(box.querySelectorAll('.bands [data-b],.bands [data-rb]')).map((el, i) => [el, el.dataset.b || (names || [])[i]]).concat(Array.from(box.querySelectorAll('[data-pyb]')).map(el => [el, el.dataset.pyb]));
+    const who = { code: d.code, dong: d.dong, jibun: d.jibun, apt: d.apt };
+    return loadSupply(who.code).then(() => {
+      let n = 0;
+      L.forEach(([el, band]) => { if (!box.contains(el)) return; const p = pyBand(Object.assign({ band }, who)); let s = el.querySelector('.pyb'); if (!p) { if (s) s.remove(); return; }
+        if (!s) { s = document.createElement('small'); s.className = 'pyb'; s.style.cssText = 'margin-left:4px;font-weight:700'; el.appendChild(s); } s.textContent = p; n++; });
+      return n;
+    }).catch(() => 0);
+  }
   /** 공급㎡ 소수 첫째 */
   const supTxt = sup => pos(sup) ? `공급 ${(Math.round(+sup * 10) / 10).toLocaleString('ko-KR')}㎡` : '';
   const BASIS_SAY = { '전용면적': '전용면적(집 안 실제 사용 면적)', '연면적': '연면적(건물 모든 층 바닥 면적 합)', '대지면적': '대지면적(건물이 선 땅 면적)', '대지권': '대지권(내 몫의 땅 면적)', '토지면적': '토지면적(거래한 땅 면적)' };
@@ -135,12 +163,15 @@
   const dateKo = d => { d = ymd(d); return d ? d.slice(0, 4) + '.' + d.slice(4, 6) + (d.slice(6) === '00' ? '' : '.' + d.slice(6)) : ''; };
   const dateLong = d => { d = ymd(d); return d ? `${+d.slice(0, 4)}년 ${+d.slice(4, 6)}월` + (d.slice(6) === '00' ? '' : ` ${+d.slice(6)}일`) : ''; };
   const areaTxt = a => pos(a) ? `${Math.round(+a * 100) / 100}㎡(${py(a)}평)` : '미확인';
+  /** 아파트 면적 글자 — 전용면적은 ㎡만(평으로 바꾸면 평형으로 오해, 대표 12/29), 평형은 확인된 공급면적으로만 */
+  const m2Txt = a => pos(a) ? `${Math.round(+a * 100) / 100}㎡` : '미확인';
+  const aptArea = r => r.sup ? `${pyeong(r.sup)} · ${supTxt(r.sup)} · 전용 ${m2Txt(r.area)}` : `전용 ${m2Txt(r.area)}`;
   const fl = f => f == null || f === '' || !Number.isFinite(+f) ? null : +f;
   function med(a) { const s = a.slice().sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : Math.round((s[n / 2 - 1] + s[n / 2]) / 2)) : null; }
 
   /* ---------- 종류별 공개 파일 → 같은 모양의 거래 줄 ----------
      줄 = { date, dong, name, jibun, floor, area, land, amt, dep, mon, renew('신규'|'갱신'|''), direct(1 직거래·0 중개·null 모름), share(지분), sub(유형) } */
-  function rowsOf(kind, data, data2) {
+  function rowsOf(kind, data, data2, g) {   // g: 구 코드(전월세 파일에는 구 코드가 없어 평형을 붙일 때 필요)
     const out = [], K = KINDS[kind];
     if (!K || !data || typeof data !== 'object') return out;
     const push = r => { r.date = ymd(r.date); if (r.date && (pos(r.amt) || r.dep != null)) out.push(r); };
@@ -191,7 +222,7 @@
       for (const u of Array.isArray(data.units) ? data.units : []) {
         if (!Array.isArray(u)) continue;
         const L = u.find((x, i) => i >= 7 && Array.isArray(x) && x.length && Array.isArray(x[0]) && x[0].length >= 6);   // 계약 목록 칸(아파트 u[10], 빌라·오피스텔도 같은 모양 — 첫 줄이 계약 배열인 칸)
-        for (const t of L || []) if (Array.isArray(t)) push({ date: t[0], dong: u[0], name: u[1], jibun: String(u[3] || ''), floor: fl(t[2]), area: pos(t[1]), dep: Number.isFinite(+t[3]) ? +t[3] : null, mon: Number.isFinite(+t[4]) ? +t[4] : null, renew: t[5] === 1 ? '갱신' : t[5] === 0 ? '신규' : '', direct: null, amt: null });
+        for (const t of L || []) if (Array.isArray(t)) push({ date: t[0], dong: u[0], name: u[1], jibun: String(u[3] || ''), floor: fl(t[2]), area: pos(t[1]), dep: Number.isFinite(+t[3]) ? +t[3] : null, mon: Number.isFinite(+t[4]) ? +t[4] : null, renew: t[5] === 1 ? '갱신' : t[5] === 0 ? '신규' : '', direct: null, amt: null, sup: kind === 'rent' && g ? supOf(g, u[0], String(u[3] || ''), u[1], t[1]) : null });
       }
     } else if (kind === 'hrent') {
       for (const t of Array.isArray(data.rr) ? data.rr : []) if (Array.isArray(t)) push({ date: t[0], dong: t[1], sub: t[2], name: '', area: pos(t[3]), dep: Number.isFinite(+t[4]) ? +t[4] : null, mon: Number.isFinite(+t[5]) ? +t[5] : null, renew: t[6] === '갱신' ? '갱신' : t[6] === '신규' ? '신규' : '', direct: null, amt: null });
@@ -329,7 +360,7 @@
     if (tx && (tx.length || (tx.tx && tx.tx.years.length))) return tx;
     const K = KINDS[kind]; if (!K || K.txOnly) return tx || [];
     const d1 = o.d1 !== undefined ? o.d1 : o.getJ ? await o.getJ(K.file(g)) : null, d2 = o.d2 !== undefined ? o.d2 : K.file2 && o.getJ ? await o.getJ(K.file2(g)) : null;
-    return rowsOf(kind, d1, d2);
+    return rowsOf(kind, d1, d2, g);
   }
   /** 이 종류 공개 연도 안내(쉬운 말) — 공개 시작 연도 전 거래가 원자료에 있으면 알려 줌(숨기지 않음) */
   function txSay(kind, rows) {
@@ -341,23 +372,23 @@
   /* ---------- 표 ---------- */
   function head(kind) {
     const K = KINDS[kind] || {};
-    if (K.rent) return ['계약일', kind === 'hrent' ? '동·유형' : '단지·건물·층', `${K.basis}㎡(평)`, '보증금', '월세', '신규·갱신'];
+    if (K.rent) return ['계약일', kind === 'hrent' ? '동·유형' : '단지·건물·층', K.supA ? '평형 · 전용㎡' : `${K.basis}㎡(평)`, '보증금', '월세', '신규·갱신'];
     if (kind === 'house' || kind === 'bldg' || kind === 'indu') return ['계약일', '동·유형', '대지면적㎡(평)', '연면적㎡(평)', '거래가', '대지 3.3㎡당', '연면적 3.3㎡당(참고)', '거래 구분'];
     if (kind === 'land') return ['계약일', '읍·면·동·지번·지목', '토지면적㎡(평)', '거래가', '3.3㎡당', '용도지역', '거래 구분'];   // 대표 12/20 10:34: 단독·다가구·건물은 땅(대지면적) 기준이 먼저, 연면적은 참고
     if (kind === 'villa') return ['계약일', '건물·동·층', '전용㎡(평)', '거래가', '전용 3.3㎡당', '대지권 3.3㎡당', '거래 구분'];
-    if (K.sup) return ['계약일', '단지·동·층', '평형 · 전용㎡(평)', '거래가', '평형(공급) 기준 3.3㎡당', '전용 기준 3.3㎡당', '거래 구분'];   // 대표 12/20 13:12: 평형 먼저, 3.3㎡당 가격 두 기준
+    if (K.sup) return ['계약일', '단지·동·층', '평형 · 전용㎡', '거래가', '평형(공급) 기준 3.3㎡당', '전용 기준 3.3㎡당', '거래 구분'];   // 대표 12/20 13:12: 평형 먼저, 3.3㎡당 가격 두 기준
     return ['계약일', kind === 'comm' ? '동·용도·층' : '단지·건물·동·층', '전용㎡(평)', '거래가', '전용 3.3㎡당', '거래 구분'];
   }
   const gubun = r => [r.direct === 1 ? '직거래' : r.direct === 0 ? '중개거래' : '', r.share ? '지분' : '', r.sub && /입주권|분양권/.test(r.sub) ? r.sub : ''].filter(Boolean).join(' · ') || '미확인';
   function cells(kind, r) {
     /* 지번: 국토교통부가 가리거나 일부만 공개하는 단독·다가구·상가·건물·공장·토지는 보여 주지 않음(12/25 점검 #654-8 — 지도 카드 '지번은 보여 드리지 않아요'와 같게). 빌라·오피스텔 등 공개 지번은 그대로 */
     const K = KINDS[kind] || {}, place = [r.name, r.dong, r.jibun && !r.name && !HIDEJ[kind] && !/\*/.test(r.jibun) ? r.jibun : '', r.sub && !/입주권|분양권/.test(r.sub) ? r.sub : '', r.floor != null ? r.floor + '층' : ''].filter(Boolean).join(' · ');
-    if (K.rent) return [dateKo(r.date), place || '-', areaTxt(r.area), r.dep != null ? won(r.dep) : '미확인', r.mon > 0 ? `${r.mon.toLocaleString('ko-KR')}만 원` : r.mon === 0 ? '없음(전세)' : '미확인', r.renew || '미기재'];
+    if (K.rent) return [dateKo(r.date), place || '-', K.supA ? aptArea(r) : areaTxt(r.area), r.dep != null ? won(r.dep) : '미확인', r.mon > 0 ? `${r.mon.toLocaleString('ko-KR')}만 원` : r.mon === 0 ? '없음(전세)' : '미확인', r.renew || '미기재'];
     const u = unit(r.amt, r.area), lu = unit(r.amt, r.land);
     if (kind === 'house' || kind === 'bldg' || kind === 'indu') return [dateKo(r.date), place, areaTxt(r.land), areaTxt(r.area), won(r.amt), lu ? won(lu) : '미확인', u ? won(u) : '미확인', gubun(r)];
     if (kind === 'land') return [dateKo(r.date), [r.dong, r.jibun, r.sub].filter(Boolean).join(' · '), areaTxt(r.area), won(r.amt), u ? won(u) : '미확인', r.zone || '미기재', gubun(r)];
     if (kind === 'villa') return [dateKo(r.date), place, areaTxt(r.area), won(r.amt), u ? won(u) : '미확인', lu ? won(lu) : '미확인', gubun(r)];
-    if (K.sup) { const su = unit(r.amt, r.sup); return [dateKo(r.date), place, r.sup ? `${pyeong(r.sup)} · ${supTxt(r.sup)} · 전용 ${areaTxt(r.area)}` : `전용 ${areaTxt(r.area)}`, won(r.amt), su ? won(su) : '-', u ? won(u) : '미확인', gubun(r)]; }
+    if (K.sup) { const su = unit(r.amt, r.sup); return [dateKo(r.date), place, aptArea(r), won(r.amt), su ? won(su) : '-', u ? won(u) : '미확인', gubun(r)]; }
     return [dateKo(r.date), place, areaTxt(r.area), won(r.amt), u ? won(u) : '미확인', gubun(r)];
   }
 
@@ -525,7 +556,7 @@
   }
 
   const shareIn = (kind, field) => !!(SHARE_UNIT[kind] || {})[field];   // 이 칸의 면적당 값에 지분 거래를 넣는지
-  const API = { areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);

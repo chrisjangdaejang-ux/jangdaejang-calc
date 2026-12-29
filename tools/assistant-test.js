@@ -291,7 +291,7 @@ check('#196 다시 구독: 예전 기기 번호(32자 해시)만 prev 로 더 �
 check('알림 신청: 시·군·구 코드는 중요 알림에 따로 동의했을 때만, 5자리 최대 3개', (() => { const b = AP.subBody('https://fcm.googleapis.com/x', { urgent: true, codes: ['99110', '99110', '1', '99120', '99130', '99140', '가나구'] }); return JSON.stringify(b.g) === '["99110","99120","99130"]'; })());
 check('알림 끄기·열림 표시: 칸이 정해진 것뿐(열림은 기기 번호만)', Object.keys(AP.unsubBody('e')).sort().join() === 'action,e' && JSON.stringify(AP.openBody('ab<x>12')) === '{"action":"pushOpen","id":"ab12"}');
 const apSrc = read('assets/asst-push.js');
-check('알림 화면 코드: 관심 단지·이름·문장을 보내는 칸 없음(POST 몸통은 subBody·unsubBody·openBody 만 — 신청은 처음 켤 때·앱 열 때 되살리기 두 곳)', (apSrc.match(/post\(/g) || []).length === 5 && /post\(subBody\(/.test(apSrc) && /post\(unsubBody\(/.test(apSrc) && /post\(openBody\(/.test(apSrc) && !/apt|danji|msg|title:/.test(apSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/showNotification\(title, \{[^}]*\}/, '')));
+check('알림 화면 코드: 관심 단지·이름·문장을 보내는 칸 없음(POST 몸통은 subBody·unsubBody·openBody 만 — 신청은 처음 켤 때·앱 열 때 되살리기 두 곳)', (apSrc.match(/post\(/g) || []).length === 4 && /var b = subBody\([\s\S]{0,120}post\(b\)/.test(apSrc) && /post\(x\.e \? unsubBody\(x\.e\) : \{ action: 'pushUnsub', id: x\.id, pd: x\.pd \}\)/.test(apSrc) && /post\(openBody\(/.test(apSrc) && !/apt|danji|msg|title:/.test(apSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/showNotification\(title, \{[^}]*\}/, '')));
 check('알림: 비밀 열쇠는 화면·설정에 없음(공개 열쇠 칸만)', /PUSH_PUBLIC_KEY: '',/.test(cfg) && !/PRIVATE/.test(cfg.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*(\/\/|[A-Z_]+:.*비밀).*$/gm, '')) && !/VAPID_PRIVATE_KEY/.test(apSrc + page));
 const pwSrc = read('tools/push-wake.js');
 check('깨우기 신호: 내용(payload) 없음 — sendNotification(구독, null, …) · 로그에 기기 주소 없음', PW.sendArgs({ e: 'https://fcm.googleapis.com/x', id: 'a' }, 'm', { pub: 'p', priv: 'k' })[1] === null && Object.keys(PW.sendArgs({ e: 'https://x/y' }, 'm', { pub: 'p', priv: 'k' })[0]).join() === 'endpoint' && !/console\.log\([^)]*(\.e\b|endpoint|items\[)/.test(pwSrc));
@@ -305,13 +305,13 @@ check('열쇠 만들기 화면: 브라우저 안에서만(서버로 보내지 �
 /* ---------- ⑥ 서버 v85(알림 신청 보관·180일 정리) ---------- */
 const gsSrc = read('tools/agent-backend.gs');
 check('서버: 파일 맨 위 v85 변경 요약', gsSrc.indexOf('v85 변경 요약') > 0 && gsSrc.indexOf('v85 변경 요약') < gsSrc.indexOf('v84 변경 요약'));
-check('서버: 알림신청 칸은 정해진 것뿐(기기번호·알림주소·아침·지역·만든날·마지막도착·마지막열림 + v169 키(기기 공개 키)·대표(운영자 계정 표시))', /PUSHH = \['기기번호', '알림주소', '아침', '지역', '만든날', '마지막도착', '마지막열림', '키', '대표'\]/.test(gsSrc) && /const PUSH_OPEN = false;/.test(gsSrc) && /PUSH_KEEP_DAYS = 180/.test(gsSrc));
+check('서버: 알림신청 칸은 정해진 것뿐(기기번호·알림주소·아침·지역·만든날·마지막도착·마지막열림 + v169 키(기기 공개 키)·대표(운영자 계정 표시))', /PUSHH = \['기기번호', '알림주소', '아침', '지역', '만든날', '마지막도착', '마지막열림', '키', '대표'\]/.test(gsSrc) && /const PUSH_OPEN = true;/.test(gsSrc) && /PUSH_KEEP_DAYS = 180/.test(gsSrc));
 check('서버: 180일 정리는 알림신청 시트만(다른 시트를 지우지 않음)', (() => { const b = gsSrc.slice(gsSrc.indexOf('function pushPrune'), gsSrc.indexOf('function pushPrune') + 1200); return /getSheetByName\(SH_PUSH\)/.test(b) && !/getSheetByName\((?!SH_PUSH)/.test(b) && !/deleteSheet|clear\(/.test(b); })());
 const GS = require('./gs-harness')({ now: '2026-12-04T09:00:00+09:00' });
 GS.props.PUSH_TOKEN = 'T'.repeat(32);
 const EP = 'https://fcm.googleapis.com/fcm/send/abc123';
 const r1 = GS.post({ action: 'pushSub', e: EP, m: 1, g: [], pv: 0 });
-check('서버: 공개 전(PUSH_OPEN=false)에는 일반 신청을 받지 않음', r1.ok === false && r1.code === 'closed' && !GS.sheets['알림신청'].rows.slice(1).length);
+check('서버: 전체 공개(대표 12/29 10:28) — 초대 없이 신청 받음', r1.ok === true && GS.sheets['알림신청'].rows.length === 2);
 const r2 = GS.post({ action: 'pushSub', e: EP, m: 1, g: ['99110', 'x', '11680', '11650', '11710'], pv: 1, apt: '시험숲마을', name: '홍길동' });
 const prow = GS.sheets['알림신청'].rows[1];
 check('서버: 미리 보기 신청 → 기기 번호만 돌려줌 · 저장 칸 9개(키·대표는 비어 있음) · 이름·단지 등 다른 값 저장 안 함 · 코드 최대 3개', r2.ok && /^[0-9a-f]{32}$/.test(r2.id) && prow.length === 9 && prow[7] === '' && prow[8] === '' && !/시험숲마을|홍길동/.test(JSON.stringify(GS.sheets)) && prow[3] === '99110,11680,11650', prow);

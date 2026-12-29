@@ -44,30 +44,57 @@
   }
   const queriesOf = results => (results || []).filter(x => x && x.r && !x.r.dup && (x.tool === 'area_trades' || x.tool === 'trade_volume') && (x.r.ok || NODATA.test(S(x.r.why))));
   /** 주인이 뒤바뀐 숫자 → [{ s 문장, said, kinds, owner, none }] : 문장이 말한 조회들에는 없고 다른 조회에만 있는 건수·금액 */
-  function misattributed(text, results) {
+  function misattributed(text, results) { return misKind(text, results).concat(crossRows(text, results)).filter((m, i, a) => a.findIndex(z => z.s === m.s) === i); }
+  function misKind(text, results) {
     const Q = queriesOf(results); if (Q.length < 2) return []; const out = [];
     attribute(text, Q).forEach(o => { const mine = o.fit.filter(x => x.r.ok), rest = Q.filter(x => o.fit.indexOf(x) < 0 && x.r.ok); if (!rest.length || (!o.fit.length && !o.kinds.length)) return;
       const own = nz(JSON.stringify(mine.map(x => [x.r.value, x.r.tradeTables])));
       for (const x of rest) for (const v of valuesOf(x)) if (inText(v, o.B) && !inText(v, own) && !out.some(z => z.s === o.s)) out.push({ s: o.s, said: v, kinds: o.kinds, owner: x, none: !mine.length }); });
     return out;
   }
+  /* ---------- 기간·면적이 다른 줄의 숫자를 바꿔 쓴 문장(ChatGPT HOLD #919 4차 — '최근 1년은 33건, 최근 3개월은 101건') ----------
+     마디가 말한 기간(하나)·면적(하나)의 줄에는 없고 다른 기간·면적 줄에만 있는 값만 걸음. 뜻을 짐작하지 않고 표의 줄 이름과 맞춰 봄 */
+  const mod = (k, f) => root[k] || (typeof require === 'function' ? (() => { try { return require(f); } catch (e) { return null; } })() : null);
+  const moOf = lab => { const m = /최근\s*(\d+)\s*(년|개월)/.exec(S(lab)); return m ? +m[1] * (m[2] === '년' ? 12 : 1) : 0; };
+  function crossRows(text, results) {
+    const AP = mod('JDJ_APERIOD', './asst-period.js'), AQ = mod('JDJ_AREQ', './asst-req.js'), Q = queriesOf(results).filter(isAT), out = []; if (!Q.some(x => x.r.ok)) return out;
+    const extra = nz(JSON.stringify((results || []).filter(x => x && x.r && x.r.ok && !isAT(x)).map(x => x.r.value))), put = (o, v, lab, none) => { if (!out.some(z => z.s === o.s)) out.push({ s: o.s, said: v, kinds: o.kinds, lab, none, cross: 1 }); };
+    attribute(text, Q).forEach(o => { if (/^\s*\|/.test(o.c)) return; const ok = o.fit.filter(x => x.r.ok && statOf(x)); if (!ok.length) return;
+      const rows = [].concat(...ok.map(x => statOf(x).rows.map(r => ({ x, mo: moOf(S(r[0]).split('\n')[0]), v: rowVals(r) }))));
+      const judge = (mine, lab, none) => { const own = [].concat(...rows.filter(mine).map(r => r.v)); rows.filter(r => !mine(r)).forEach(r => r.v.forEach(v => { if (inText(v, o.B) && own.indexOf(v) < 0 && !inText(v, extra)) put(o, v, lab, none); })); };
+      const hs = AP ? [...new Set(AP.read(o.c).hits.map(h => h.v))] : [];
+      if (hs.length === 1 && rows.every(r => r.mo)) judge(r => r.mo === hs[0], AP.label(hs[0]), !rows.some(r => r.mo === hs[0]));
+      const as = AQ ? AQ.areasOf(o.c, 'apt').filter(z => !z.approx) : [], rg = x => AQ.rangeOf(x.args, 'apt'), eq = (a, b) => !!a && !!b && Math.abs((a.lo || 0) - (b.lo || 0)) < 0.01 && Math.abs((a.hi || 0) - (b.hi || 0)) < 0.01;
+      if (as.length === 1 && o.fit.some(x => eq(rg(x), as[0])) && ok.every(x => rg(x))) judge(r => eq(rg(r.x), as[0]), as[0].label, !ok.some(x => eq(rg(x), as[0]))); });
+    return out;
+  }
   const capOf = x => { const g = x.r.ok ? statOf(x) : null; return g ? `${S(g.cap).replace(/\s*기간별.*$/, '')} ${S((g.rows[0] || [])[0]).replace(/\n/g, ' ')}` : [last((x.args || {}).region), last((x.args || {}).dong), KO[kindOf(x)]].filter(Boolean).join(' '); };
   const kindKo = M => M.kinds.map(k => KO[k]).filter(Boolean).join('·') || '물어보신 조건의';
-  const sayMis = L => L.map(m => `'${m.said}'은(는) ${capOf(m.owner)} 조회의 값인데 ${kindKo(m)} 값처럼 썼어요`).join(' · ') + ' — 숫자는 그 조회의 종류·지역·기간 이름과 함께만 쓰고, 자료를 못 받은 조건은 확인하지 못했다고 쓰세요';
+  const sayMis = L => L.map(m => m.cross ? `'${m.said}'은(는) ${m.lab} 조회의 값이 아닌데 ${m.lab} 값처럼 썼어요${m.none ? `(${m.lab} 자료는 받지 못했어요)` : ''}` : `'${m.said}'은(는) ${capOf(m.owner)} 조회의 값인데 ${kindKo(m)} 값처럼 썼어요`).join(' · ') + ' — 숫자는 그 조회의 종류·지역·기간 이름과 함께만 쓰고, 자료를 못 받은 조건은 확인하지 못했다고 쓰세요';
   /** 다시 써도 남으면 그 문장만 바꿈: 받은 자료가 없으면 '확인하지 못했어요' */
   function fixMis(text, L) { let t = S(text); const done = new Set();
-    L.forEach(m => { const k = kindKo(m), say = m.none ? `${k} 실거래는 확인하지 못했어요.` : `${k} 실거래는 아래에 조회한 자료 그대로 보여 드려요.`; t = t.replace(m.s, () => (done.has(say) || /^\s*\|/.test(m.s) ? '' : (done.add(say), say))); });
+    L.forEach(m => { const k = m.cross ? [m.kinds.map(z => KO[z]).filter(Boolean).join('·'), m.lab].filter(Boolean).join(' ') : kindKo(m), say = m.none ? `${k} 실거래는 확인하지 못했어요.` : `${k} 실거래는 아래에 조회한 자료 그대로 보여 드려요.`; t = t.replace(m.s, () => (done.has(say) || /^\s*\|/.test(m.s) ? '' : (done.add(say), say))); });
     return t.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim(); }
   /** 붙일 조회 고르기 → { show:[결과…], hide:[결과…], multi, failed }
       · 조회 ID 마다 따로(같은 조회는 마지막 하나). 답이 값을 쓴 조회만 — 맨 위 기간 줄 값을 쓴 조회 먼저, 종류 이름만 말한 조회도 붙임
       · 자료를 못 받은 조회가 있으면 답이 제 이름으로 값을 쓴 조회만(다른 종류·지역 표로 대신하지 않음) · 확인용(show 'n')은 붙이지 않음 */
-  function pick(results, body) {
+  function pick(results, body, shown, no) {
+    /* AI 가 답 끝 줄에 붙일 표를 적었으면(asst-meta — 번호가 모두 실제 조회일 때만) 그대로. 적지 않은 조회의 값을 답이 제 이름으로 썼으면 어긋난 것이라 아래 규칙으로 */
+    if (Array.isArray(no) && no.length) { const G = z => (z === 'building' ? 'shop' : z); results = (results || []).map(x => isAT(x) && no.some(k => G(k) === G(kindOf(x))) ? Object.assign({}, x, { args: Object.assign({}, x.args, { show: 'n' }), _of: x }) : x); }
+    const back = P => ({ show: P.show, hide: P.hide.map(x => x._of || x), multi: P.multi, failed: P.failed, meta: P.meta });
+    if (Array.isArray(shown)) { const all = (results || []).filter(x => isAT(x) && hasTbl(x)), un = z => z._of || z, show = all.filter(x => shown.indexOf(un(x)) >= 0 && S((x.args || {}).show) !== 'n').slice(0, 4), rest = all.filter(x => show.indexOf(x) < 0);
+      const A = attribute(body, queriesOf(results)), own = nz(JSON.stringify(show.map(x => x.r.tradeTables)));
+      if (!rest.some(x => S((x.args || {}).show) !== 'n' && A.some(o => o.fit.indexOf(x) >= 0 && topVals(x).some(v => inText(v, o.B) && !inText(v, own))))) return back({ show, hide: rest, multi: show.length > 1, failed: failedQueries(results), meta: 1 }); }
+    return back(pickRule(results, body)); }
+  function pickRule(results, body) {
     const all = (results || []).filter(x => isAT(x) && hasTbl(x)), F = failedQueries(results), by = new Map();
     all.filter(x => S((x.args || {}).show) !== 'n').forEach(x => { const k = idOf(x); by.delete(k); by.set(k, x); });
     let show = all.filter(x => [...by.values()].indexOf(x) >= 0);
     if (F.length || show.length > 1) { const A = attribute(body, queriesOf(results)), cite = (x, vs) => A.some(o => o.fit.indexOf(x) >= 0 && vs.some(v => inText(v, o.B)));
       const top = show.filter(x => cite(x, topVals(x))), any = show.filter(x => cite(x, valuesOf(x)) && !top.some(y => keyOf(y) === keyOf(x) && placesOf(y).join() === placesOf(x).join())), u = top.concat(any);
-      if (F.length) show = show.filter(x => u.indexOf(x) >= 0);
+      /* 못 받은 조회와 면적·기간만 다른 자료를 둘 이상 받았으면(59·84·114㎡ 비교에서 114만 없음) 받은 표는 그대로 — 표마다 제 면적·기간 이름이 있어 못 받은 것을 대신하지 않음 */
+      const base = x => [keyOf(x), last((x.args || {}).region), last((x.args || {}).dong), S((x.args || {}).jimok), S((x.args || {}).use)].join('|'), sib = x => F.some(f => base(f) === base(x)) && show.filter(y => base(y) === base(x)).length >= 2;
+      if (F.length) show = show.filter(x => u.indexOf(x) >= 0 || sib(x));
       else { const T = strip(body), v = show.filter(x => u.indexOf(x) >= 0 || (!u.some(y => kindOf(y) === kindOf(x)) && NAME[kindOf(x)] && NAME[kindOf(x)].test(T))); if (v.length) show = v; } }
     show = show.slice(0, 4);
     return { show, hide: all.filter(x => show.indexOf(x) < 0), multi: show.length > 1, failed: F };
@@ -98,7 +125,12 @@
     const o = (used || []).filter(x => isAT(x) && x.r.ok && condOf(x) + '|' + S((x.args || {}).months) !== me).pop(); if (!o) return '';
     return `이번 답에서 조건이 다른 실거래를 따로 조회했어요(앞 조회: ${S((o.r.value || {}).head).slice(0, 80)}). 지역·기간이 서로 다를 수 있으니 각각 이름·지역·기간을 붙여 나눠 말하고, 건수·금액을 합치거나 한쪽 값을 다른 쪽 값처럼 쓰지 마세요. 사용자가 한 종류만 원했으면 그 종류로만 답하세요`;
   }
-  const API = { pick, idOf, failedQueries, misattributed, sayMis, fixMis, mixedSums, sayMix, dropMix, noteOf };
+  /** 조회 하나를 표 맨 위 줄 그대로 한 문장으로(값·기간·지역·종류 모두 도구 표 — 지어낸 글 없음) */
+  function sumLine(x) { const g = statOf(x); if (!g || !g.rows[0]) return ''; const r = g.rows[0], h = (g.head || []).map(S), lab = S(r[0]).split('\n'), place = S(g.cap).replace(/\s*기간별.*$/, '').replace(/\s+·\s+/g, ' ').trim();
+    return `${place} ${lab[0].trim()}${lab[1] ? `(${lab.slice(1).join(' ').trim()})` : ''} 거래는 ${S(r[1]).split('\n')[0].trim()}${r[2] && /중간값|가운데값/.test(h[2] || '') ? `, 거래가 가운데값은 ${S(r[2]).split('\n')[0].trim()}` : ''}이에요.`; }
+  /** 글에 그 조회들에만 있는 값(건수·금액)이 있는지 — keep 에도 있는 값은 빼고 봄 */
+  function hasOnly(text, items, keep) { const B = nz(strip(text)), K = new Set([].concat(...keep.map(valuesOf))); return items.some(x => valuesOf(x).some(v => !K.has(v) && inText(v, B))); }
+  const API = { sumLine, hasOnly, pick, idOf, failedQueries, misattributed, sayMis, fixMis, mixedSums, sayMix, dropMix, noteOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ATABLES = API;
 })(typeof window !== 'undefined' ? window : globalThis);

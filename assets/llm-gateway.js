@@ -497,7 +497,9 @@
 
   /* ---------- v14 흘려보내기 화면 글(숫자 검증 유지) ----------
      raw(지금까지 받은 글) → 보여 줄 글: 끝난 문장은 numGuard 통과한 것만, 쓰는 중인 마지막 문장은 숫자가 없을 때만 */
+  const AMETA = () => root.JDJ_AMETA || (typeof require === 'function' ? (() => { try { return require('./asst-meta.js'); } catch (e) { return null; } })() : null);
   function liveText(raw, sources) {
+    { const MT = AMETA(); if (MT) raw = MT.hide(raw); }   // 답 끝 기계용 줄은 쓰는 중에도 숨김
     raw = String(raw || '').replace(/\{\{[^{}]*(\}\}|$)/g, '…'); let end = 0;   // 사실표 자리표시({{F3}})는 쓰는 중에는 '…'(최종 답에서 값으로 채움)
     const re = /(^|[^\d])[.!?。](?=\s)|\n/g; let m;
     while ((m = re.exec(raw))) end = m.index + m[0].length;
@@ -700,7 +702,7 @@
       const userTexts = [String((req && req.text) || '')].concat((req && req.turns || []).filter(x => x && (x.r === 'u' || x.k === 'card')).map(x => String(x.t || ''))).concat([String((req && req.today) || ''), String((req && req.known) || ''), String((req && req.ctab) || '')]);   // 조건표(사용자 말·비서가 앞서 말한 숫자)도 숫자 근거   // 기억한 조건(최근 대화 밖에서 사용자가 말한 현금·연봉)도 숫자 근거
       const results = [], srcs = [], lat = { srv: [], tool: 0, pre: +(req && req.preMs) || 0, preN: 0, preFail: '' };
       const slimOf = (out, cap) => slimJSON(out, cap || 6000);   // 글자 수로 자르지 않고 구조로 줄임(JSON 이 깨지지 않게 · need·ask 는 늘 전달)
-      let items = null, won = 0, tier = pick.tier, model = '', fix = null, fixed = 0, dropped0 = [], round0 = 1, dupStop = false;   // v144 미리 계산은 후보(start.cand)라 더는 round 2 로 건너뛰지 않음
+      let items = null, won = 0, tier = pick.tier, model = '', fix = null, fixed = 0, qn = 0, meta = null, metaN = 0, dropped0 = [], round0 = 1, dupStop = false;   // v144 미리 계산은 후보(start.cand)라 더는 round 2 로 건너뛰지 않음
       /* v14 실시간 답(새 AI 상담 서버 흘려보내기 — 대표 12/10 19:08 ③): 글 조각을 받는 대로 화면 준비 말풍선에 보여 줌.
          숫자 검증층 유지: 끝난 문장은 numGuard 로 대조해 근거 있는 문장만, 아직 쓰는 중인 문장은 숫자가 없을 때만 보여 줌(근거 없는 숫자는 한 번도 화면에 안 나옴).
          최종 답은 지금처럼 전체를 numGuard(+필요하면 재작성) — 화면은 그 답으로 바꿈. 구글 서버 경로면 이 부분은 쓰이지 않음 */
@@ -745,6 +747,8 @@
         }
         won += +r.won || 0; tier = r.tier || tier; model = r.model || model; st.live = true; st.why = '';
         if (r.step === 'final') {
+          /* 답 끝 기계용 줄(asst-meta): 다른 검사보다 먼저 떼어 냄. 다시 쓴 답에 그 줄이 없으면 앞 줄을 씀 — 그 사이 조회를 더 했으면 붙일 표(show)만 빼고 */
+          if (V2 && AMETA()) { const P = AMETA().parse(r.text); r.text = P.text; if (P.meta) { meta = P.meta; metaN = results.length; } else if (meta && results.length !== metaN) { meta = Object.assign({}, meta); delete meta.show; } }
           if (REF) { const NR = numRefs(r.text, results); r.text = NR.text; if (NR.bad.length) lat.refBad = NR.bad.slice(0, 6); lat.refN = NR.n; }
           if (AF && /\{\{/.test(String(r.text || ''))) { const raw0 = String(r.text || ''), FF = AF.fill(raw0, FACTS); lat.factN = FF.n; if (FF.bad.length) lat.factBad = FF.bad.slice(0, 6);
             /* facts 에 없는 번호를 쓴 답(사실표가 없는 결과에 {{F7}}) → 한 번 다시 쓰게(그 숫자는 도구 값 그대로) — 그래도 남으면 그 문장만 뺌 */
@@ -757,7 +761,7 @@
               fix = { prev: String(r.text || '').slice(0, 3000) + `\n[식 검산: ${EQ.map(e => `${e.expr} 의 맞는 값은 ${wonFmt(e.right)}`).join(' · ')} — 금액을 직접 더하고 빼지 말고 계산 도구(transfer_tax·acq_tax·calc_card 등)를 다시 불러 그 결과 값으로 쓰세요]`, bad: [] }; continue; }
             if (EQ.length) { lat.eqBad = EQ.slice(0, 3); r.text = String(r.text || '').split('\n').map(l => l.split(/(?<=[.!?])\s+/).filter(sn => !EQ.some(e => sn.indexOf(e.said) >= 0)).join(' ')).join('\n'); } }
           /* 답 글 검사(부르는 쪽이 준 verify — 내 비서 v2: 지역·기간·종류가 다른 자료의 건수를 더한 문장): 걸리면 이유를 알려 한 번 다시 쓰게. 다시 써도 남으면 부르는 쪽이 그 문장을 뺌 */
-          if (req && typeof req.verify === 'function' && !fixed && round <= ROUNDS) { let vw = ''; try { vw = req.verify(String(r.text || ''), results) || ''; } catch (e) { vw = ''; }
+          if (req && typeof req.verify === 'function' && !fixed && round <= ROUNDS) { let vw = ''; try { vw = req.verify(String(r.text || ''), results, meta) || ''; } catch (e) { vw = ''; }
             if (vw) { fixed = 1; if (sv) sv.reset(); lat.verify = 1; fix = { prev: String(r.text || '').slice(0, 3000) + `\n[자료 검사: ${String(vw).slice(0, 600)}]`, bad: [] }; continue; } }
           const G = numGuard(r.text, srcs.concat(userTexts), userTexts);
           const raw = String(r.text || ''), lead0 = raw.replace(/^[\s*#>-]+/, '').slice(0, 24);
@@ -791,7 +795,7 @@
           /* 분양권 대화인데 집 찾기(아파트) 결과로 답하고 분양권이라는 말이 없으면 바꿔 보여 준다는 사실을 먼저 밝힘(12/19 MX004) */
           if (G.text && kinds && kinds.last === '분양권' && !/분양권|입주권/.test(G.text) && results.some(x => x.tool === 'budget_search' && x.r && x.r.ok)) G.text = '분양권은 후보 목록 자료가 없어서, 같은 지역 아파트 실거래 후보로 대신 보여 드려요.\n\n' + G.text;
           if (!G.text) return note({ ok: false, why: 'num', won, fixed, dropped0, lat });
-          return note({ ok: true, text: G.text, dropped: G.dropped, dropped0, fixed, results: results.concat(candUsed(G.text).map(c => ({ tool: c.tool, args: c.args, r: c.r, pre: 1 })), derived), cands: cands.map(c => ({ tool: c.tool, args: c.args, r: c.r })), won, tier, model, rounds: lat.srv.length, pick: pick.why, live: true, lat });
+          return note({ ok: true, text: G.text, meta: meta || undefined, dropped: G.dropped, dropped0, fixed, results: results.concat(candUsed(G.text).map(c => ({ tool: c.tool, args: c.args, r: c.r, pre: 1 })), derived), cands: cands.map(c => ({ tool: c.tool, args: c.args, r: c.r })), won, tier, model, rounds: lat.srv.length, pick: pick.why, live: true, lat });
         }
         items = (Array.isArray(r.items) ? r.items : []).slice();
         /* ② 여러 도구를 동시에(각 결과는 부른 순서대로 붙임) */
@@ -817,9 +821,10 @@
         /* 같은 턴 같은 호출 되풀이(v2 화면이 dup 로 돌려줌 — 대표 12/27 P0 qa0106: '이미 불렀어요'를 받고도 같은 호출을 4번) → 다음 차례는 도구 없이 답만 */
         if (outs.length && outs.every(o => o.out && o.out.dup)) dupStop = true;
         outs.forEach(({ c, args, out }) => {
-          results.push({ tool: c.name, args, r: out });
+          const qid = V2 && out && !out.dup ? 'q' + (++qn) : undefined;   // 조회 번호 — AI 가 답 끝 줄(asst-meta)에서 어느 조회인지 가리킴
+          results.push({ tool: c.name, args, r: out, qid });
           let fx = null; if (AF && out && out.ok && !out.dup) { const fs = AF.factsOf(c.name, out); if (fs.length) { fs.forEach(f => { f.id = 'F' + (++fc); FACTS.push(f); }); fx = { facts_use: AF.USE, facts: fs.map(f => ({ id: f.id, t: f.t, v: f.v, s: f.s })) }; } }
-          const s = slimOf(Object.assign({}, fx || {}, REF ? { ref: 'r' + results.length } : {}, out)); srcs.push(s);
+          const s = slimOf(Object.assign({}, fx || {}, qid ? { qid } : {}, qid === 'q1' && AMETA() ? { last_line: AMETA().RULE } : {}, REF ? { ref: 'r' + results.length } : {}, out)); srcs.push(s);
           items.push({ type: 'function_call_output', call_id: c.call_id, output: s });
         });
         /* 한 왕복에 7개 이상 부르면 앞 6개만 실행하는데, 나머지 호출에도 결과를 붙여야 함(8차 운영 서버 첫 시도 실패 4건의 원인 — 후보 7~9곳 closing_costs 를 한꺼번에 부르면
@@ -877,12 +882,12 @@
   function slimJSON(out, cap) {
     out = out && typeof out === 'object' ? out : { ok: false, why: 'empty' };
     cap = cap || 6000;
-    const head = { ref: out.ref || undefined, ok: !!out.ok, why: out.why || undefined, need: out.need || undefined, ask: out.ask || undefined, note: out.note || undefined, facts_use: out.facts_use || undefined, facts: out.facts || undefined };   // 사실표는 잘리지 않게 맨 앞(머리 칸)
+    const head = { qid: out.qid || undefined, last_line: out.last_line || undefined, ref: out.ref || undefined, ok: !!out.ok, why: out.why || undefined, need: out.need || undefined, ask: out.ask || undefined, note: out.note || undefined, rule: out.rule || undefined, facts_use: out.facts_use || undefined, facts: out.facts || undefined };   // 사실표는 잘리지 않게 맨 앞(머리 칸) · rule = 도구가 함께 준 산정 기준표(청약 가점 — need 일 때도 AI 에 전달, ChatGPT HOLD calc #954 8170390654)
     let o = Object.assign({}, head, { value: out.value, basis: out.basis, asOf: out.asOf, assume: out.assume, assumed: out.assumed || undefined, retry: out.retry || undefined });
     let s = JSON.stringify(o);
     if (s.length <= cap) return s;
     o = JSON.parse(s);
-    const HEAD = { ref: 1, ok: 1, why: 1, need: 1, ask: 1, note: 1, facts_use: 1, facts: 1 }, cut = {};
+    const HEAD = { qid: 1, last_line: 1, ref: 1, ok: 1, why: 1, need: 1, ask: 1, note: 1, rule: 1, facts_use: 1, facts: 1 }, cut = {};
     for (let i = 0; i < 80 && s.length > cap; i++) {
       let best = null, bl = 0;
       const walk = (v, par, key, top) => {

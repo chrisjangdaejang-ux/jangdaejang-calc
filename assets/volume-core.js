@@ -35,6 +35,8 @@
   };
   const SRC = { t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' };
   /* 시·도 id(sNN) — 엔진 common.SIDO 순서(공개 index.json sid 와 같음) */
+  /** 시군구들이 모두 한 시·도면 그 이름 — '중구'·'북구'처럼 같은 이름의 구를 그래프에서 구별(12/29) */
+  const sdOf = (codes, I) => { const h = {}; ((I && I.sido) || []).forEach(sd => (sd.g || []).forEach(g => { if ((codes || []).indexOf(g.c) >= 0) h[sd.n] = 1; })); const k = Object.keys(h); return k.length === 1 ? k[0] : ''; };
   const SIDO = ['서울특별시', '부산광역시', '대구광역시', '인천광역시', '전남광주통합특별시', '대전광역시', '울산광역시', '세종특별자치시', '경기도', '강원특별자치도', '충청북도', '충청남도', '전북특별자치도', '경상북도', '경상남도', '제주특별자치도'];
   const SIDO_SHORT = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '경북', '경남', '제주'];
   /** 시·도 이름(긴·짧은) → 'sNN' | '' */
@@ -267,7 +269,7 @@
     const monthly = [];
     for (let k = Math.min(12, arr.length) - 1; k >= 0; k--) monthly.push([ymAdd(to, -k), arr[arr.length - 1 - k]]);
     const KO = KINDS.land.nm;
-    const value = { kind: 'land', kindKo: KO, area, code: /^L:/.test(code) ? '' : code, dong: dsum ? dong : '', months: n, now: c.now, yago: c.yago, prev: c.prev, pct: c.pct, from: c.from, to: c.to, few: c.few,
+    const value = { kind: 'land', kindKo: KO, area, sd: sdOf(codes, I), code: /^L:/.test(code) ? '' : code, dong: dsum ? dong : '', months: n, now: c.now, yago: c.yago, prev: c.prev, pct: c.pct, from: c.from, to: c.to, few: c.few,
       say: dirKo(c), monthly, med: null, recent: [], top: [], dongSum: dsum,
       share: hs ? { now: hs.now, yago: hs.yago } : null, rural: ru ? { now: ru.now, yago: ru.yago, pct: ru.pct, say: dirKo(ru) } : null,
       jimok: jm, jimokKo: JIMOK_KO[jm] || jm, years, dongYears, prices, nFiles: Fs.length, sgg: F1 ? String(F1.c || codes[0]) : '', dongMiss };
@@ -451,7 +453,7 @@
     let nDir = null;
     if (kd === 'apt' && aptDir) { const i1 = M0.indexOf(c.from), i2 = M0.indexOf(c.to); if (i1 >= 0 && i2 >= i1) nDir = aptDir.slice(i1, i2 + 1).reduce((x, y) => x + y, 0); }
     const kindKo = kd === 'apt' && aptMode === 'c' ? '아파트 매매(직거래 제외)' : K.nm;
-    const value = { kind: kd, kindKo, area, code: R.code, dong: '', months: n, now: c.now, yago: c.yago, prev: c.prev, pct: c.pct, from: c.from, to: c.to, few: c.few, nDir, direct: kd === 'apt' ? aptMode !== 'c' : undefined,
+    const value = { kind: kd, kindKo, area, sd: sdOf(R.codes, LI), code: R.code, dong: '', months: n, now: c.now, yago: c.yago, prev: c.prev, pct: c.pct, from: c.from, to: c.to, few: c.few, nDir, direct: kd === 'apt' ? aptMode !== 'c' : undefined,
       say, monthly, med: null, recent: [], top: [], dongSum: null, nFiles: have.length, sgg: F1 ? have[0] : '' };
     const names = absent.map(x => (all.find(a => a.c === x) || {}).n).filter(Boolean);
     const basis = [`${area} ${kindKo} ${span(c.from, c.to)} 계약 ${n0(c.now)}건${nDir ? `(직거래 ${n0(nDir)}건 포함)` : ''}` + (c.yago == null ? '' : ` — 1년 전 같은 때(${span(c.yfrom, c.yto)}) ${n0(c.yago)}건`)];
@@ -511,7 +513,7 @@
     const rrent = F && o.kind === 'house_rent' ? (F.rr || []).filter(r => !dong || r[1] === dong).slice(0, 3).map(r => ({ date: r[0], dong: r[1], type: r[2], area: r[3], dep: r[4], rent: r[5] })) : [];
     const tk = o.kind === 'ipju' ? x => x.i12 : o.kind === 'bunyang' ? x => x.b12 : x => x.b12 + x.i12;   // 물어본 종류 거래가 많은 단지 순
     const top = F && K.f === 'presale' ? (F.cx || []).filter(x => (!dong || x.e === dong) && tk(x) > 0).sort((a, b) => tk(b) - tk(a)).slice(0, 3).map(x => ({ apt: x.a, dong: x.e, b12: x.b12, i12: x.i12 })) : [];
-    const value = { kind: o.kind, kindKo: K.nm, area, code, dong: dsum ? dong : '', months: n, now: c.now, yago: c.yago, prev: c.prev, pct: c.pct, from: c.from, to: c.to, few: c.few,
+    const value = { kind: o.kind, kindKo: K.nm, area, sd: ((I.sid || {})[((I.g || {})[code] || {}).sid] || {}).nm || '', code, dong: dsum ? dong : '', months: n, now: c.now, yago: c.yago, prev: c.prev, pct: c.pct, from: c.from, to: c.to, few: c.few,
       say: dirKo(c), monthly, med, recent: recent.concat(rrent), top, dongSum: dsum };
     const basis = [`${area} ${K.nm} ${span(c.from, c.to)} 계약 ${n0(c.now)}건 — 1년 전 같은 때(${span(c.yfrom, c.yto)}) ${n0(c.yago)}건`];
     if (dsum) basis.push(`${dong} 최근 12개월(${span(dsum.from, dsum.to)}) ${n0(dsum.now)}건 — 그 전 12개월 ${n0(dsum.yago)}건`);

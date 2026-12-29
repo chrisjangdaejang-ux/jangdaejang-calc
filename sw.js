@@ -154,11 +154,30 @@ async function asstMsgs(A, sn, qa, J, fresh) {
 self.addEventListener('pushsubscriptionchange', e => {
   e.waitUntil((async () => {
     try {
-      const old = e.oldSubscription, opts = (old && old.options) || null;
-      const sub = e.newSubscription || (opts && opts.applicationServerKey ? await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: opts.applicationServerKey }) : null);
-      const api = self.JDJ_PUSH_API || (await fetch(BASE + 'assets/agents.js').then(r => r.text()).then(t => (/const API = '([^']+)'/.exec(t) || [])[1]).catch(() => ''));
-      let k = null; try { const j = sub && sub.toJSON ? sub.toJSON() : null; if (j && j.keys && j.keys.p256dh && j.keys.auth) k = { p: String(j.keys.p256dh), a: String(j.keys.auth) }; } catch (x) {}   // 12/23 새 알림 줄에도 공개 키(원고를 알림에 실으려면 필요)
-      if (sub && api) await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action: 'pushSub', e: sub.endpoint, m: 1, g: [], pv: 0 }, k ? { k } : {})) }).catch(() => null);
+      /* 12/29 앱을 열지 않아도 계속 오게: 화면이 남긴 kv/pset {id, a, vk}(이 기기 안에만)로 새로 구독하고, SHA-256(예전 auth | 새 주소)로 같은 기기임을 증명.
+         서버가 확인하면 예전 설정(아침 켬·끔, 지역) 그대로 새 줄로 바꿈. 증명할 값이 없으면 보내지 않고, 앱을 다음에 열 때 화면(heal)이 맞춤 */
+      const hx = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))).map(b => ('0' + b.toString(16)).slice(-2)).join('');
+      const old = e.oldSubscription, P = await kvWait(kvGet('pset'), 1500).catch(() => null) || {}, okeys = old && old.toJSON ? (old.toJSON() || {}).keys || {} : {};
+      let vk = (old && old.options && old.options.applicationServerKey) || null;
+      if (!vk && /^[A-Za-z0-9_-]{80,100}$/.test(String(P.vk || ''))) { const b = atob(P.vk.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((P.vk.length + 3) % 4)); vk = Uint8Array.from(b, c => c.charCodeAt(0)); }
+      const sub = e.newSubscription || await self.registration.pushManager.getSubscription() || (vk ? await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vk }) : null);
+      const j = sub && sub.toJSON ? sub.toJSON() : null, k = j && j.keys && j.keys.p256dh && j.keys.auth ? { p: String(j.keys.p256dh), a: String(j.keys.auth) } : null;
+      const prev = old && old.endpoint ? (await hx(String(old.endpoint))).slice(0, 32) : /^[a-f0-9]{32}$/.test(String(P.id || '')) ? P.id : '', a = String((prev === P.id && P.a) || okeys.auth || P.a || '');
+      if (!k || !prev || !a) return;
+      const api = await ackApi(); if (!api) return;
+      const offd = async () => (await kvWait(kvGet('poff'), 1500).catch(() => null)) === 1;   // 사용자가 껐으면 자동으로 잇지 않음(끄기가 먼저)
+      if (await offd()) return;
+      await asstPut('pmv', Date.now());   // 옮기는 중 — 화면의 끄기가 '다 지웠다'고 하지 않게
+      const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushSub', e: sub.endpoint, m: 1, g: [], pv: 0, chg: 1, k, prev, pf: await hx(a + '|' + sub.endpoint) }), signal: AbortSignal.timeout(20000) }).then(x => x.json()).catch(() => null);
+      if (await offd()) {   // 옮기는 사이에 껐음 → 방금 만든 줄도 지움(실패하면 화면이 다음에 pset 으로 마저 지움)
+        const u = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushUnsub', e: sub.endpoint }), signal: AbortSignal.timeout(20000) }).then(x => x.json()).catch(() => null);
+        /* 옮기기 응답을 못 받았어도 서버는 옮겼을 수 있음 — 새 번호는 주소로 스스로 계산해 남김 */
+        if (!(u && u.ok)) await asstPut('pset', { id: (await hx(String(sub.endpoint))).slice(0, 32), a: k.a, vk: P.vk || '' });
+        await asstPut('pmv', 0); try { await sub.unsubscribe(); } catch (x) {}
+        return;
+      }
+      if (r && r.ok && r.id) await asstPut('pset', { id: r.id, a: k.a, vk: P.vk || '' });
+      await asstPut('pmv', 0);
     } catch (err) {}
   })());
 });
@@ -248,6 +267,7 @@ function omPayload(e) {
     if (String(j.mid).slice(6, 14) !== String(j.day).replace(/-/g, '')) return null;   // owner-·daily- 둘 다 6글자
     const o = { t: String(j.t), mid: String(j.mid), msha: String(j.msha), day: String(j.day), ti: String(j.ti || '').slice(0, 60), bd: String(j.bd || '').slice(0, 160) };
     if (j.t === 'om' && (j.sq === 'a' || j.sq === 'r') && Number.isFinite(+j.st)) { o.sq = j.sq; o.st = Math.floor(+j.st); }   // 12/24 wk14 몇 번째 발송(a=08:00 첫 발송·r=다시 보냄)·보낸 시각(분)
+    if (Number.isFinite(+j.st) && +j.st > 0) o.lat = Math.max(0, Math.min(1440, Math.floor(Date.now() / 60000) - Math.floor(+j.st)));   // 12/29 보낸 뒤 몇 분 만에 휴대폰에 왔는지(이 기기 안에만)
     return o;
   } catch (err) { return null; }
 }
@@ -260,6 +280,7 @@ async function omShow(o) {
   /* 12/25 중복 표시 막기 2(engine #132 안전 조건): 기기 저장소가 늦어 위 확인이 시간 초과여도, 지금 떠 있는 알림 중 같은 원고 id 가 있으면 같은 원고 */
   if (!dup) { try { const ns = await Promise.race([self.registration.getNotifications({ tag: 'jdj-asst' }), new Promise(r => setTimeout(() => r([]), 800))]); dup = (ns || []).some(n => n && n.data && n.data.id === (dy ? 'dy:' : 'om:') + o.mid); } catch (err) {} }
   try { await Promise.race([asstPut(dy ? 'dysend' : 'omsend', [o.day, o.mid, o.msha]), new Promise(r => setTimeout(r, 1500))]); } catch (err) {}
+  if (o.lat != null) { try { await Promise.race([asstPut('lat', [o.day, o.lat]), new Promise(r => setTimeout(r, 800))]); } catch (err) {} }   // 12/29 화면이 '알림이 N분 늦었어요 + 고치는 방법'을 보여 줌
   return { title: '집예보 비서', body: o.bd || o.ti || '오늘 아침 소식이 왔어요. 눌러서 확인해 보세요.', pv: !dy, id: (dy ? 'dy:' : 'om:') + o.mid, dup };
 }
 /* 12/18 engine #410 고객 제보 회신 {t:'rp', rid, ti, bd, re} — 내 비서 대화 줄(inbox)에 넣고, 닉네임(jdj_asst/kv/nick)이 있으면 '○○님' */

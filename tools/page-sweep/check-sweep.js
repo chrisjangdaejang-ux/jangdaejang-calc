@@ -117,6 +117,7 @@ srv.listen(0, '127.0.0.1', async () => {
         const m = /약 (\d+)% (낮은|높은)/.exec(res.big); rec.pct = m ? (m[2] === '높은' ? +m[1] : -m[1]) : (/비슷한/.test(res.big) ? 0 : null);
         if (res.sw > res.W + 1) rec.fails.push('⑥ 화면 가로 넘침 ' + res.sw + 'px — ' + res.over);
         const dup = /(매매|전세|월세|원|억|평형|전용)\s+\1(?=\s|$|[^가-힣])/.exec(res.all); if (dup) rec.fails.push("⑦ 같은 낱말 두 번 '" + dup[0] + "'");
+        { const z = /\(0건, 전체 0건\)/.exec(res.all); if (z) rec.fails.push("⑨ 앞뒤 안 맞는 0건 표시 '" + z[0] + "'(12/29 원창주택)"); }
         if (rec.pct == null) rec.warns.push('⑤ 비교 결과 없음: ' + res.big.slice(0, 60));
         else if (Math.abs(rec.pct) > 40) rec.fails.push(`④ 최근 거래 근처(${eok(x.med)} 근처 ±8%)로 만든 가격인데 ${rec.pct}%`);
       } else rec.fails.push('⑤ 단지를 못 고름: ' + (pick.msg || '').slice(0, 80));

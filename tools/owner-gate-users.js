@@ -243,6 +243,13 @@ async function usersCheck(c, site, outDir, o) {
   }
   let pw; try { pw = require('playwright'); } catch (e) { return [{ id: '⑥ 가상 사용자', ok: false, why: 'playwright 없음' }]; }
   const issues = []; Object.keys(briefs).forEach(g => O.dataIssues(briefs[g]).forEach(x => issues.push(x)));
+  /* 평형(공급면적) 자료 — 화면과 같은 공개 supply/{구}.json 을 따로 받아 기대 줄 계산(대표 12/29). 없는 구는 '전용 ○㎡대' */
+  { const gs = [...new Set([].concat(...users.map(u => O.listOf(u.store).map(d => String(d.code)))))], q = gs.slice(), root0 = DATA.replace(/data\/brief\/$/, 'data/supply/');
+    const sx = o.dataDir ? null : await get(root0 + 'index.json');
+    await Promise.all(Array.from({ length: 6 }, async () => { while (q.length) { const g = q.shift(); let S = null;
+      if (o.dataDir) { try { S = JSON.parse(fs.readFileSync(path.join(path.resolve(o.dataDir), 'data/supply', g + '.json'), 'utf8')); } catch (e) {} }
+      else if (!(sx && sx.sgg && sx.sgg[g] && sx.sgg[g].files === false)) S = await get(root0 + g + '.json');
+      O.setSupply(g, S); } })); }
   const exps = {}; users.forEach(u => { exps[u.id] = expectedFor(u, briefs, today); });
   fs.mkdirSync(path.join(outDir, 'shots'), { recursive: true });
   const br = await pw.chromium.launch(require('./owner-gate.js').launchOpt()), rows = [], shot = {};

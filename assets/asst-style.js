@@ -245,11 +245,13 @@
       prev = ks.map(x => x[1]); });
     return { neg, pos }; }
   /** 단추·바로가기의 종류 근거 → { k 종류(모르면 ''), block '' | 'neg' 도구가 본 종류를 사용자가 거절함 | 'multi' 여러 종류를 함께 말함 | 'diff' 도구와 이번 말이 다름, neg 거절한 종류들, pos 이번 말이 원한 종류들 } */
-  function kindInfo(q, results, ctx) {
+  /* no: AI 가 답 끝 줄에 적은 '사용자가 뺀 종류'(asst-meta) — 있으면 낱말 판정 대신 이것을 씀 */
+  function kindInfo(q, results, ctx, no) {
     const R = (results || []).filter(x => x && x.tool), ofTool = x => KIND_OF[String((x.args || {}).kind || '')] || (x.r && x.r.ok && !(x.args || {}).kind && (APT_TOOL.test(x.tool) || x.tool === 'budget_search') ? 'apt' : '');
     const now = kindSaid(q), W = kindRole(q), neg = new Set(W.neg);
     /* 이번 말에 없는 종류는 가장 최근에 그 종류를 말한 앞 말의 거절을 이어 봄 */
     const seen = new Set([...W.neg, ...W.pos]); (Array.isArray(ctx) ? ctx : String(ctx || '').split(/\n+/)).slice().reverse().forEach(l => { const r = kindRole(l); r.neg.forEach(k => { if (!seen.has(k)) neg.add(k); }); [...r.neg, ...r.pos].forEach(k => seen.add(k)); });
+    if (Array.isArray(no)) { neg.clear(); no.forEach(k => { if (KIND_OF[k]) neg.add(grp(KIND_OF[k])); }); W.neg.forEach(k => { if (!neg.has(k)) W.pos.add(k); }); neg.forEach(k => W.pos.delete(k)); }
     const okA = R.filter(x => x.r && x.r.ok).map(ofTool).filter(Boolean), A = okA.length ? okA : R.filter(x => x.r && !x.r.ok && !/conflict/.test(String(x.r.why || ''))).map(ofTool).filter(Boolean);
     const out = (k, block) => ({ k, block: block || '', neg, pos: W.pos });
     if (A.length) { const aiK = A.filter(k => !neg.has(grp(k))).pop(); if (!aiK) return out('', 'neg');
@@ -293,7 +295,7 @@
     const asked = /[?？]\s*$/.test(t0.trim()) && t0.length < 400;   // 되묻기 턴은 그대로
     const anyOk = (results || []).some(x => x && x.r && x.r.ok);
     const open = OPEN_RX.test(qq) && !FOLLOW_RX.test(qq.trim()) && !asked && anyOk;
-    const KI = kindInfo(qq, results, o.ctx), kind = KI.k;   // 이번 말·도구에 종류가 없으면 앞 사용자 말의 종류(10회차 qb05-4·qb17-3·qb16-2·qb01-5 — 이어 묻기 단추 없음)
+    const KI = kindInfo(qq, results, o.ctx, o.no), kind = KI.k;   // 이번 말·도구에 종류가 없으면 앞 사용자 말의 종류(10회차 qb05-4·qb17-3·qb16-2·qb01-5 — 이어 묻기 단추 없음)
     if (open && !CRIT_RX.test(t0)) { const sb = o.sortBasis || ((results || []).map(x => x && x.r && ((x.r.tbl && x.r.tbl.sort_basis) || (x.r.value && x.r.value.sort_basis))).filter(Boolean).pop() || '');
       if (sb) { const line = `이번에는 ${String(sb).replace(/\s*기준$/, '')} 기준으로 골랐어요. 다른 기준을 원하시면 아래 단추로 바꿔 볼 수 있어요.`; const P = t0.split(/\n\s*\n/); P.splice(Math.min(1, P.length), 0, line); t0 = P.join('\n\n'); added.push('기준'); } }
     if (open && kind && PURP[kind] && !(t0.match(PURP_RX) || []).length) { t0 = t0.replace(/\s+$/, '') + '\n\n목적별로 보면\n' + PURP[kind].map(x => '- ' + x + '.').join('\n'); added.push('목적별'); }

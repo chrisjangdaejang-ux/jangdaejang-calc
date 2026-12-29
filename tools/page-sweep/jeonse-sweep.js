@@ -125,7 +125,7 @@ srv.listen(0, '127.0.0.1', async () => {
         rec.head = res.all.replace(/\s+/g, ' ').slice(0, 300); rec.big = res.big;
         if (!res.shown || res.all.length < 200) rec.fails.push('② 시세 카드가 안 뜸');
         else {
-          if (res.all.indexOf((x.kind === 'd' ? x.dong : x.apt.replace(/\(.*?\)/g, '').trim()).slice(0, 4)) < 0) rec.fails.push('② 카드에 집 이름이 없음');
+          if (x.kind !== 'd' && res.all.indexOf(x.apt) >= 0) {} else if (res.all.indexOf((x.kind === 'd' ? x.dong : x.apt.replace(/\(.*?\)/g, '').trim()).slice(0, 4)) < 0) rec.fails.push('② 카드에 집 이름이 없음');
           if (x.kind !== 'd' && x.band && res.band.trim() === x.band) {
             const v = won2man(res.big);
             if (v == null) { if (!/계약 없음/.test(res.big)) rec.fails.push(`③ 최근 전세 시세 칸을 못 읽음 '${res.big}'`); else rec.warns.push('최근 1년 전세 계약이 있는데 카드는 \'계약 없음\'(3개월 기준)'); }

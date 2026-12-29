@@ -184,7 +184,7 @@
         const sub = series.length > 1 && s.name ? `<p class="hy-chart-s">${e(s.name)}</p>` : '';
         return `${sub}<ol class="hy-bars${si > 0 ? ' hy-bars-alt' : ''}">${bars}</ol>`;
       }).join('');
-      return `<figure class="hy-chart" role="group" aria-label="${e(c.cap)}"><figcaption>${e(c.cap)}</figcaption>${blocks}${c.asOf ? `<p class="hy-m">${e(c.asOf)}</p>` : ''}</figure>`;
+      return `<figure class="hy-chart" role="group" aria-label="${e(c.cap)}"><figcaption>${e(c.cap)}</figcaption>${blocks}${c.open ? `<p class="hy-m">${e(c.open)}</p>` : ''}${c.asOf ? `<p class="hy-m">${e(c.asOf)}</p>` : ''}</figure>`;
     }).join('');
   }
 

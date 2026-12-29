@@ -350,6 +350,16 @@
     var f = median(mine.map(function (x) { return x.r; })) / median(rels.map(function (x) { return x.r; }));
     return Object.assign(base, { ok: true, factor: Math.round(f * 1000) / 1000, reason: '' });
   }
+  /* 층 보정 한 줄(화면 '층' 칸). 12/29 화면 실사용 시험: 거래 2건뿐인 단지에서 '같은 층대 거래가 적어(0건, 전체 0건)' — 위 거래 2건과 어긋나 보였음.
+     전체가 모자라면 전체 건수만, 층 무리만 모자라면 그 층 무리 건수로 말해요 */
+  function floorNote(ff) {
+    if (!ff) return '';
+    if (ff.ok) return ff.groupKo + ' 보정 ' + ff.factor.toFixed(3).replace(/0+$/, '').replace(/\.$/, '') + '배 — 이 평형 최근 3년 거래 ' + ff.nAll + '건 중 같은 층대 ' + ff.n + '건으로 구했어요';
+    if (ff.reason !== 'thin') return '층을 넣지 않아 층 보정 없이 계산했어요';
+    if (!(ff.nAll > 0)) return '층 보정 안 함 — 이 평형은 층끼리 견줄 만큼 거래가 모이지 않았어요';
+    if (ff.nAll < FLOOR_MIN_ALL) return '층 보정 안 함 — 이 평형 최근 3년 거래 중 층끼리 견줄 수 있는 것이 ' + ff.nAll + '건뿐이라(' + FLOOR_MIN_ALL + '건 필요) 차이를 믿기 어려워요';
+    return '층 보정 안 함 — 같은 층대(' + ff.groupKo + ') 거래가 ' + ff.n + '건뿐이라(전체 ' + ff.nAll + '건 중) 차이를 믿기 어려워요';
+  }
 
   /** 매물 가격을 최근 실거래와 비교.
       o = { trades(normTrades 결과), to(자료 마지막 달 YYYYMM), area(매물 전용㎡), price(매물 만원), floor:{floor,word}, floorTrades(층 보정용 3년 거래, 없으면 trades) }
@@ -752,7 +762,7 @@
   var API = { aptEval: aptEval, periodFromD: periodFromD, PY: PY, bldAreaGuess: bldAreaGuess, MIN_DEALS: MIN_DEALS, SEEN_KEY: SEEN_KEY, SEEN_MAX: SEEN_MAX, HAND_KEY: HAND_KEY, FLOOR_MIN_ALL: FLOOR_MIN_ALL, FLOOR_MIN_GROUP: FLOOR_MIN_GROUP, GROUP_KO: GROUP_KO, URL_KEYS: URL_KEYS,
     median: median, ymAdd: ymAdd, ymLabel: ymLabel, won: won, eok: eok, esc: esc, pctText: pctText,
     toMan: toMan, parsePrice: parsePrice, parseArea: parseArea, pickAptBand: pickAptBand, bandLabelOf: bandLabelOf, commonPyeongRange: commonPyeongRange, parseFloor: parseFloor, guessType: guessType, nameHint: nameHint, parseListing: parseListing, looksLikeListing: looksLikeListing,
-    normTrades: normTrades, floorGroup: floorGroup, floorFactor: floorFactor, evaluate: evaluate, diffWord: diffWord, rankText: rankText, similarBands: similarBands, peers: peers,
+    normTrades: normTrades, floorGroup: floorGroup, floorFactor: floorFactor, floorNote: floorNote, evaluate: evaluate, diffWord: diffWord, rankText: rankText, similarBands: similarBands, peers: peers,
     gapCash: gapCash, loanHint: loanHint, yieldOf: yieldOf, commStat: commStat, bldEval: bldEval, bldgStat: bldgStat, commEval: commEval,
     nameCover: nameCover, betterNamed: betterNamed, prefillUrl: prefillUrl, hasAmount: hasAmount, readShare: readShare, stash: stash, take: take,
     cleanSeen: cleanSeen, seenParse: seenParse, seenId: seenId, seenSig: seenSig, seenAdd: seenAdd, seenSet: seenSet, seenDel: seenDel, seenHtml: seenHtml, SEEN_CSS: SEEN_CSS, seenWire: seenWire, takeOpen: takeOpen, OPEN_KEY: OPEN_KEY, TYPE_KO: TYPE_KO, seenLoad: seenLoad, seenSave: seenSave, nearWant: nearWant, priceLine: priceLine, inDong: inDong, nameFirst: nameFirst, tailNumOk: tailNumOk, tailNumClash: tailNumClash, inRegion: inRegion, dongHit: dongHit, nameScore: nameScore, sggNear: sggNear, RADII: RADII, pyToExcl: pyToExcl };

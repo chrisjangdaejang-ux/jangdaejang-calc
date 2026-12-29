@@ -9,7 +9,7 @@ const S1 = { g: '11650', date: '2026-12-13', trades: [{ j: '7-1', a: '가단지'
 const S2 = { g: '11680', date: '2026-12-13', trades: [], rents: [] };
 let r = A.myWeek([D1, D2], { 11650: S1, 11680: S2 }, {}, '2026-12-13');
 check('블록: 거래 있는 단지 줄 + 없는 단지 묶음 줄', r.card && r.card.list.length === 2 && r.card.kind === 'mydj', r.card);
-check('매매: 건수·최근 값·계약일·층·2년 최고 대비', /^가단지 84㎡\(25평\)대 · 매매 1건 · 최근 30억 원\(12\/1 12층\) · 최근 2년 최고 32억 원보다/.test(r.card.list[0]), r.card.list[0]);
+check('매매: 건수·최근 값·계약일·층·2년 최고 대비', /^가단지 전용 84㎡대 · 매매 1건 · 최근 30억 원\(12\/1 12층\) · 최근 2년 최고 32억 원보다/.test(r.card.list[0]), r.card.list[0]);
 check('전월세: 건수·전세·갱신 전', /전월세 1건 · 최근 전세 12억 원\(갱신 전 11억 원\)/.test(r.card.list[0]));
 check('다른 단지 거래는 섞지 않음', !/10억/.test(r.card.list.join(' ')));
 check('거래 없으면 끝에 한 줄로 묶음(12/28 대표 — 단지마다 되풀이하지 않음)', r.card.list[1] === '나단지 — 이번 주 새 거래 없음' && r.card.rows[1].none[0] === '나단지', r.card.list[1]);
@@ -20,7 +20,7 @@ check('같은 자료를 다시 받아도 두 번 세지 않음', /매매 1건/.t
 r = A.myWeek([D1], { 11650: Object.assign({}, S1, { date: '2026-12-15', trades: [{ j: '7-1', a: '가단지', b: '84', d: '반포동', dt: '20261210', p: 310000, f: 7 }], rents: [] }) }, r.hist, '2026-12-15');
 check('이틀 뒤 새 거래: 지난 7일 합쳐 2건·최근 값은 새 거래', /매매 2건 · 최근 31억 원\(12\/10 7층\)/.test(r.card.list[0]), r.card.list[0]);
 r = A.myWeek([D1], {}, r.hist, '2026-12-23');
-check('7일 지나면 기록에서 빠짐 + 오늘 자료 없으면 확인 중', r.card.list[0] === '가단지 84㎡(25평)대 — 오늘 자료 확인 중', r.card.list[0]);
+check('7일 지나면 기록에서 빠짐 + 오늘 자료 없으면 확인 중', r.card.list[0] === '가단지 전용 84㎡대 — 오늘 자료 확인 중', r.card.list[0]);
 check('단지가 없으면 블록 없음', A.myWeek([], {}, {}, '2026-12-13').card === null);
 check('5곳까지만', A.myWeek([1, 2, 3, 4, 5, 6, 7].map(i => ({ code: '11650', apt: '단지' + i })), { 11650: S2 }, {}, '2026-12-13').card.list[0] === '단지1, 단지2, 단지3, 단지4, 단지5 — 이번 주 새 거래 없음');
 check('설명: 기기 안 계산·서버로 보내지 않음·매물 아님', /이 기기에서 모아 계산/.test(r.card.body) && /서버로 보내지 않아요/.test(r.card.body) && /매물 값은 아니에요/.test(r.card.body));
@@ -57,8 +57,8 @@ check('여러 단지 카드: 큰 숫자(nums) 없음 — 값은 단지마다 자
 /* 12/22 U36: 단지 이름에 홑따옴표(루원시티SKLeaders') — 기억 저장(amem)이 따옴표를 지우면 자기 거래와 안 맞던 것 */
 { const SQ = { g: '28260', date: '2026-12-22', trades: [{ j: '7-1', a: "루원시티SKLeaders'", b: '84㎡대', d: '가정동', dt: '20261218', p: 60000, f: 10 }], rents: [] };
   const line = apt => A.myWeek([{ code: '28260', dong: '가정동', apt, band: '84㎡대' }], { 28260: SQ }, {}, '2026-12-22').card.list[0];
-  check('따옴표 든 단지 이름: 자기 거래와 맞음', line("루원시티SKLeaders'") === "루원시티SKLeaders' 84㎡(25평)대 · 매매 1건 · 최근 6억 원(12/18 10층)", line("루원시티SKLeaders'"));
-  check('예전에 따옴표가 지워진 채 저장된 이름도 자기 거래와 맞음', /^루원시티SKLeaders 84㎡\(25평\)대 · 매매 1건/.test(line('루원시티SKLeaders')), line('루원시티SKLeaders'));
+  check('따옴표 든 단지 이름: 자기 거래와 맞음', line("루원시티SKLeaders'") === "루원시티SKLeaders' 전용 84㎡대 · 매매 1건 · 최근 6억 원(12/18 10층)", line("루원시티SKLeaders'"));
+  check('예전에 따옴표가 지워진 채 저장된 이름도 자기 거래와 맞음', /^루원시티SKLeaders 전용 84㎡대 · 매매 1건/.test(line('루원시티SKLeaders')), line('루원시티SKLeaders'));
   check('다른 이름은 여전히 안 맞음', / — 이번 주 새 거래 없음$/.test(line('루원시티SK')), line('루원시티SK'));
   const M = require('../assets/amem.js'), mem = {}, ls = { getItem: k => mem[k] == null ? null : mem[k], setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
   try { M.allow(ls); M.note(ls, 'search', { code: '28260', dong: '가정동', apt: "루원시티SKLeaders'<b>", band: '84㎡대' }); } catch (e) {}
@@ -94,10 +94,10 @@ check('대표 원고 날: 블록을 원고 인사 문단 바로 다음에(그릴
     const ok = await pg.waitForSelector('#chat .gb.bot.om .omdj', { timeout: 30000 }).then(() => true).catch(() => false);
     const v = await pg.evaluate(() => { const e = document.querySelector('#chat .gb.bot.om'); const b = e && e.querySelector('.omdj'); return { t: b ? b.innerText : '', order: e ? e.innerText.indexOf('좋은 아침') < e.innerText.indexOf('내 단지 시세 변화') && e.innerText.indexOf('내 단지 시세 변화') < e.innerText.indexOf('시장 소식') : false, folded: !!document.querySelector('#chat .mr .mydj, #chat details .omdj') }; });
     await br.close(); srv.close();
-    check('화면: 원고 인사 다음·소식 앞에 내 단지 블록(접히지 않음)', ok && v.order && !v.folded && /가단지\n84㎡\(25평\)대/.test(v.t) && /28억 5,000만 원/.test(v.t) && /나머지 관심 단지 1곳 · 새 거래 소식 없음/.test(v.t) && !/나단지 84㎡\(25평\)대 — 이번 주 새 거래 없음/.test(v.t), v);
+    check('화면: 원고 인사 다음·소식 앞에 내 단지 블록(접히지 않음)', ok && v.order && !v.folded && /가단지\n전용 84㎡대/.test(v.t) && /28억 5,000만 원/.test(v.t) && /나머지 관심 단지 1곳 · 새 거래 소식 없음/.test(v.t) && !/나단지 전용 84㎡대 — 이번 주 새 거래 없음/.test(v.t), v);
     check('화면: 관심 단지 이름을 서버로 보내지 않음', !posts.some(b => /가단지|나단지/.test(b)), posts.length);
   } else console.log('(playwright 없음 — 화면 검사 건너뜀)');
-check('평형에 평 같이(114㎡대 → 114㎡(34평)대)', A.bandPy('114㎡대') === '114㎡(34평)대' && A.bandPy('84') === '84㎡(25평)대' && A.bandPy('59㎡(18평)대') === '59㎡(18평)대');
+check('평형: 전용면적을 평으로 바꾸지 않음(예전 저장 글자도 바로잡음)', A.bandPy('114㎡대') === '전용 114㎡대' && A.bandPy('84') === '전용 84㎡대' && A.bandPy('59㎡(18평)대') === '전용 59㎡대');
 console.log(`asst-mydj(내 단지 블록): ${ok} 통과 · ${bad} 실패`);
 if (bad) process.exitCode = 1;
 })();

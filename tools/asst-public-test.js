@@ -18,7 +18,7 @@ const cfg = read('assets/config.js'), page = read('assistant/index.html'), home 
 check('① ASSISTANT_ENABLED=true', /\n  ASSISTANT_ENABLED: true,/.test(cfg));
 check('① 하단 탭 ASSIST_LIVE=true(설정과 같음)', /var ASSIST_LIVE = true;/.test(tb));
 check('① 다른 공개 스위치 그대로(PAID·LEADS·COUNSEL·PROACTIVE false — HOME2 는 대표 승인 12/15 13:16 로 true)', /\n  HOME2_ENABLED: true,/.test(cfg) && ['PAID_OPEN', 'LEADS_ENABLED', 'COUNSEL_ENABLED', 'PROACTIVE_ENABLED', 'AI_ENABLED'].every(k => new RegExp('\\n  ' + k + ': false,').test(cfg)));
-check('① LLM_PUBLIC=true(대표 12/12 08:14~08:22 모든 방문자 외부 AI) · PUSH_OPEN·ASSISTANT_FB_TEXT=false(대표 별도 승인 전)', /\n  LLM_PUBLIC: true,/.test(cfg) && /\n  PUSH_OPEN: false,/.test(cfg) && /\n  ASSISTANT_FB_TEXT: false,/.test(cfg));
+check('① LLM_PUBLIC=true(대표 12/12 08:14~08:22 모든 방문자 외부 AI) · PUSH_OPEN=true(대표 12/29 10:28) · ASSISTANT_FB_TEXT=false(대표 별도 승인 전)', /\n  LLM_PUBLIC: true,/.test(cfg) && /\n  PUSH_OPEN: true,/.test(cfg) && /\n  ASSISTANT_FB_TEXT: false,/.test(cfg));
 
 /* ② */
 check('② 원고 조회: 미리 보기 또는 기존 아침 알림 동의 기기의 확인된 발송 기록만', !page.includes("if (!preview() && !fromPush && !pushEntry()) return Promise.resolve([]);") && page.includes("^[a-f0-9]{32}$") && page.includes("j.day === TODAY") && page.includes("var sub = !!(p && p.m && PUSH.state().on && /^[a-f0-9]{32}$/.test(String(p.id || ''))), asks = [];") && page.includes("receiptOnly: true") && page.includes("preview() || receipt.length") && page.includes("if (!receipt.length) { if (receipt.fail || preview()) omRetry(); return false; }") /* 12/14: 대표 기기는 접수 전이어도 다시 확인 */);
@@ -49,7 +49,7 @@ check('③ 시작 단추 고민 이름이 길잡이에 있음', ['buy_when', 'de
 /* ④ */
 check('④ PUSH_OK = preview() || 지인 베타 링크 기기 || PUSH_OPEN (12/18 — 일반 방문자는 그대로 꺼짐)', /var PUSH_OK = preview\(\) \|\| !!betaTok\(\) \|\| CFG\.PUSH_OPEN === true;/.test(page));
 check('④ 맞춤 소식 켜기: 일반 방문자는 알림 허용 창 없이 기기 안만', /if \(!PUSH_OK\) \{ \$\('memMsg'\)\.textContent = '맞춤 소식을 켰어요\. 새 소식은 이 대화창에 먼저 쌓아 둘게요\. 휴대폰 알림은 준비 중이에요\.'/.test(page));
-check('④ 알림 켜기 단추 준비 중·누를 수 없음, 시험 알림 숨김', /\$\('pushOn'\)\.disabled = !PUSH_OK; \$\('pushOn'\)\.textContent = PUSH_OK \? \(permOff \? '휴대폰 알림 다시 켜기' : '휴대폰 알림 켜기'\) : '휴대폰 알림 켜기 · 준비 중';/.test(page) && /\$\('pushTest'\)\.hidden = !PUSH_OK;/.test(page)
+check('④ 알림 켜기 단추 준비 중·누를 수 없음, 시험 알림 숨김', /\$\('pushOn'\)\.disabled = !PUSH_OK; \$\('pushOn'\)\.textContent = PUSH_OK \? \(permOff \? '휴대폰 알림 다시 켜기' : [^)]*'휴대폰 알림 켜기'\) : '휴대폰 알림 켜기 · 준비 중';/.test(page) && /\$\('pushTest'\)\.hidden = !PUSH_OK;/.test(page)
   && /\$\('pushOn'\)\.addEventListener\('click', function \(\) \{ if \(!PUSH_OK\) return;/.test(page) && /\$\('pushTest'\)\.addEventListener\('click', function \(\) \{\n    if \(!PUSH_OK\) return;/.test(page));
 
 /* ⑤ 피드백 모듈 */
@@ -123,8 +123,8 @@ check('⑤ 답 묶음 나누기: 준비 중인 답은 빼요', (() => {
 
   /* ⑥-2 알림 공개 스위치 */
   const E3 = require('./gs-harness')({ now: '2026-12-10T08:00:00+09:00' });
-  check('⑥ 알림: PUSH_PUBLIC 없으면 일반 신청 거절', E3.post({ action: 'pushSub', e: 'https://fcm.googleapis.com/fcm/send/x', m: 1, g: [], pv: 0 }).code === 'closed');
-  check('⑥ 알림 공개 스위치 함수(pushIsOpen) — 기본 꺼짐', E3.ctx.pushIsOpen() === false && (E3.props.PUSH_PUBLIC = '1', E3.ctx.pushIsOpen() === true));
+  check('⑥ 알림: 전체 공개 — 일반 신청 받음', E3.post({ action: 'pushSub', e: 'https://fcm.googleapis.com/fcm/send/x', m: 1, g: [], pv: 0 }).ok === true);
+  check('⑥ 알림 공개 스위치 함수(pushIsOpen) — 켜짐', E3.ctx.pushIsOpen() === true);
 
   /* ⑦ 홈 */
   check('⑦ 홈 [내 비서에게 물어보기] — 질문 제목 바로 아래, 켜졌거나 미리 보기일 때만', /<h1 class="qh-t" id="qhT">무엇이 고민이세요\?<\/h1>\n[^\n]*\n    <a class="asst-go" id="asstGo" hidden href="assistant\/"/.test(home) && /on=S\.ASSISTANT_ENABLED===true;try\{on=on\|\|localStorage\.getItem\('jdj_assistant_preview'\)==='1';\}catch\(e\)\{\}var a=document\.getElementById\('asstGo'\);if\(a&&on\)a\.hidden=false;/.test(home));

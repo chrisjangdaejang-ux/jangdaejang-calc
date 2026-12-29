@@ -52,9 +52,18 @@
     if (document.getElementById('bizTap')) return;
     const st = document.createElement('style'); st.id = 'bizTap'; st.textContent = TAP_CSS; (document.head || document.documentElement).appendChild(st);
   }
+  /* 줄 간격(약 21px)보다 누름 칸(44px)이 커서 아래위 링크끼리 겹침 — 전화번호를 눌렀는데 카카오톡이 열리던 문제(12/29).
+     글자를 누름 칸보다 위에 올려, 글자 위에서는 언제나 그 링크가 눌리게 함. 모양은 그대로 */
+  function textFirst() {
+    document.querySelectorAll('body>footer a,body>.foot a,.bizinfo a').forEach(a => {
+      if (a.querySelector('.tapt') || (a.children.length && /flex|grid/.test(getComputedStyle(a).display))) return;
+      const t = document.createElement('span'); t.className = 'tapt'; t.style.cssText = 'position:relative;z-index:1';
+      while (a.firstChild) t.appendChild(a.firstChild); a.appendChild(t);
+    });
+  }
   function mount() {
     tapCss();
-    if (document.getElementById('bizinfo')) return;
+    if (document.getElementById('bizinfo')) { textFirst(); return; }
     const feet = document.querySelectorAll('body > footer, body > .foot');
     let host = feet[feet.length - 1];
     if (!host) {
@@ -64,6 +73,7 @@
       toast ? document.body.insertBefore(host, toast) : document.body.appendChild(host);
     }
     host.insertAdjacentHTML('beforeend', html());
+    textFirst();
     /* 본문의 <span data-biz="contact">기본 문구</span> 자리에 고객문의 연락처를 채움(값이 없으면 기본 문구 유지) */
     const c = [BIZ.tel, BIZ.email].filter(Boolean).join(' · ');
     if (c) document.querySelectorAll('[data-biz="contact"]').forEach(el => { el.textContent = c; });
