@@ -9,6 +9,7 @@
    결과 원문: /tmp/page-sweep/check-kinds-<씨앗>.json */
 const fs = require('fs'), path = require('path'), http = require('http'), { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..', '..'), JD = process.env.JD_GIT || '';
+const ID = require('./identity.js');
 const N = +(process.argv[2] || 32), SEED = process.argv[3] || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const WIDTHS = (process.env.WIDTHS || '360,1280').split(',').map(Number);
 if (!JD) { console.log('JD_GIT 이 없어 건너뜀(jangdaejang-data 저장소 경로)'); process.exit(0); }
@@ -60,7 +61,8 @@ function makeApt(code, kind) {
   if (!ok.length) return null;
   const { u, recent } = pickOne(ok), jeon = median(recent.map(t => t[3] / t[1])) * +u[4];
   const P = J('data/price/' + code + '.json'), sale = !!(P && P.units && P.units.some(v => v[1] === u[0] && v[2] === u[1]));
-  const x = { kind, code, noSale: !sale, apt: u[1], nm: u[1].replace(/\(.*?\)/g, '').trim(), dong: u[0], band: u[2], area: Math.round(+u[4]), py: Math.round(+u[4] / 0.755 / PY), floor: 2 + Math.floor(rnd() * 14), ref: Math.round(jeon) };
+  const seen = new Set(), names = []; for (const v of R.units) { const k = [v[0], v[3], v[1]].join('|'); if (!seen.has(k)) { seen.add(k); names.push({ nm: v[1], dong: v[0], year: '' }); } }
+  const x = { kind, code, want: { nm: u[1], dong: u[0], year: '' }, rows: names, noSale: !sale, apt: u[1], nm: u[1].replace(/\(.*?\)/g, '').trim(), dong: u[0], band: u[2], area: Math.round(+u[4]), py: Math.round(+u[4] / 0.755 / PY), floor: 2 + Math.floor(rnd() * 14), ref: Math.round(jeon) };
   if (kind === 'apt-jeonse') x.price = r100(jeon * (0.92 + rnd() * 0.16)); else Object.assign(x, wolseOf(jeon));
   return x;
 }
@@ -77,7 +79,8 @@ function makeBld(code, kind) {
   }).filter(c => kind.endsWith('sale') ? c.s.length >= 2 : c.jl.length >= 2);
   if (!cand.length) return null;
   const c = pickOne(cand), base = kind.endsWith('sale') ? c.s : c.jl, a = +(median(base.map(t => t.a))).toFixed(2), ppm = median(base.map(t => t.p / t.a));
-  const x = { kind, code, apt: c.u.n, nm: cleanNm(c.u.n), dong: c.u.d, area: Math.round(a), areaExact: a, py: Math.round(a / PY), floor: (base[0].fl > 0 ? base[0].fl : 2 + Math.floor(rnd() * 5)), ref: Math.round(ppm * a), nRows: rows.filter(r => cleanNm(r.n) === cleanNm(c.u.n)).length };
+  const lab = u => ({ nm: ID.bldLabel(u), dong: u.d, year: (isO ? u.by : u.y) || '' });
+  const x = { kind, code, want: lab(c.u), rows: rows.map(lab), apt: c.u.n, nm: cleanNm(c.u.n), dong: c.u.d, area: Math.round(a), areaExact: a, py: Math.round(a / PY), floor: (base[0].fl > 0 ? base[0].fl : 2 + Math.floor(rnd() * 5)), ref: Math.round(ppm * a), nRows: rows.filter(r => cleanNm(r.n) === cleanNm(c.u.n)).length };
   if (kind.endsWith('wolse')) Object.assign(x, wolseOf(x.ref)); else x.price = r100(x.ref * (0.92 + rnd() * 0.16));
   return x;
 }
@@ -122,7 +125,7 @@ async function runOne(ctx, base, x, W) {
       return (f && !f.hidden) || c || /찾지 못했|골라 주세요|못 읽었|불러오지 못/.test(m); }, null, { timeout: 20000 }).catch(() => {});
     await sleep(500);
     const st = await p.evaluate(() => ({ t: (document.querySelector('#tps button.on') || {}).dataset ? document.querySelector('#tps button.on').dataset.t : '', sgg: (document.getElementById('rSgg') || {}).value || '',
-      cands: [...document.querySelectorAll('#dres button[data-i]')].map(b => (b.querySelector('b') || b).textContent.trim()), form: !(document.getElementById('formBox') || {}).hidden, msg: (document.getElementById('msg') || {}).innerText || '' }));
+      cands: [...document.querySelectorAll('#dres button[data-i]')].map(b => (b.querySelector('b') || b).textContent.trim()), subs: [...document.querySelectorAll('#dres button[data-i]')].map(b => [...b.querySelectorAll('small,.ambig-dong')].map(e => e.textContent).join(' ')), form: !(document.getElementById('formBox') || {}).hidden, msg: (document.getElementById('msg') || {}).innerText || '' }));
     rec.type = st.t; rec.cands = st.cands.slice(0, 6); rec.msg = st.msg.slice(0, 120);
     if (st.t !== wantT) rec.fails.push(`① 종류가 '${wantT}'이어야 하는데 '${st.t}' 칸으로 감`);
     if (wantT !== 'apt' && !st.sgg) rec.warns.push('지역 직접 골라야 함');
@@ -130,11 +133,10 @@ async function runOne(ctx, base, x, W) {
       /* 같은 이름 동이 여러 시·군·구에 있어 화면이 어디인지 되묻는 것('반곡동은 세종시, 강원 원주시에 있어요')은 맞는 행동 → 주의 */
       if (!st.cands.length && /에 있어요\. 시·군·구를 고른/.test(st.msg)) { rec.warns.push('동이 여러 곳이라 시·군·구 물음'); throw 0; }
       if (!st.cands.length) { rec.fails.push('⑤ 후보 없음: ' + st.msg.slice(0, 80)); throw 0; }
-      /* 사람처럼 이름이 맞는 후보를 누름(없으면 실패) */
-      const norm = s => String(s || '').replace(/\s|아파트|오피스텔|빌라|\(.*?\)/g, '').toLowerCase();
-      /* 12/29: '영광빌라(7동)·(3동)…' 처럼 같은 이름 건물이 동마다 따로면 글을 만든 바로 그 건물(x.apt)을 먼저 — 첫 '영광빌라'를 눌러 거래 1건짜리와 비교해 +54% 오판 */
-      const sp = s => String(s || "").replace(/\s/g, ""); let i = st.cands.findIndex(c => sp(c) === sp(x.apt)); if (i < 0) i = st.cands.findIndex(c => norm(c) === norm(x.nm)); if (i < 0) i = st.cands.findIndex(c => norm(c).includes(norm(x.nm)) || norm(x.nm).includes(norm(c)));
-      if (i < 0) { rec.fails.push(`⑤ 후보 ${st.cands.length}개 중 '${x.nm}' 없음(${st.cands.slice(0, 3).join(', ')})`); throw 0; }
+      /* 글을 만든 바로 그 건물(이름·동·연도)만 누름. 화면만으로 못 가리면 미판정(통과로 세지 않음) — 12/29 ChatGPT 검증 #964 */
+      const pk = ID.pickOne(st.cands.map((nm, k) => ({ nm, sub: st.subs[k] || '' })), x.want, x.rows), i = pk.i;
+      if (pk.skip) { rec.skip = pk.skip; throw 0; }
+      if (pk.none) { rec.fails.push(`⑤ 후보 ${st.cands.length}개 중 '${x.nm}' 없음(${st.cands.slice(0, 3).join(', ')})`); throw 0; }
       rec.warns.push('직접 골라야 함(후보 ' + st.cands.length + '개)');
       await p.click(`#dres button[data-i="${i}"]`);
       await p.waitForFunction(() => { const f = document.getElementById('formBox'); return f && !f.hidden; }, null, { timeout: 15000 }).catch(() => {});
@@ -151,6 +153,9 @@ async function runOne(ctx, base, x, W) {
     else if (num(fm.price) !== x.price) rec.fails.push(`③ 가격 칸 ${fm.price || '빈칸'} ← 글 ${x.price}`);
     if (CK.nameScore(x.apt, fm.head, x.dong) < 0.4 && cleanNm(fm.head) !== x.nm) rec.fails.push(`④ 다른 건물·단지(${fm.head} ← ${x.nm})`);
     if (wantT === 'apt' && fm.where && fm.where.indexOf(x.dong.split(' ').pop()) < 0) rec.fails.push(`④ 다른 동(${fm.where} ← ${x.dong})`);
+    /* 화면이 스스로 고른 물건도 바로 그 물건인지: 동이 다르면 실패, 이름이 똑같지 않거나 같은 동에 같은 이름이 여럿이면 값 비교는 미판정 */
+    if (wantT !== 'apt' && fm.where && ID.sq(fm.where).indexOf(ID.sq(x.dong)) < 0) rec.fails.push(`④ 다른 동(${fm.where} ← ${x.dong})`);
+    if (!rec.fails.length) { const pk = ID.pickOne([{ nm: fm.head, sub: fm.where }], x.want, x.rows); if (pk.i !== 0) { rec.skip = pk.skip || `연 물건 '${fm.head}'(${fm.where})이 글의 '${x.want.nm}'(${x.dong})인지 확인 못 함`; throw 0; } }
     /* 평형을 짐작만 했을 때 화면이 받는 '선택한 평형이 맞아요' 확인 → 사람처럼 눌러 주고 주의로 셈(12/19) */
     if (await p.evaluate(() => { const c = document.getElementById('fBandConfirm'); if (c && !c.checked) { c.click(); return true; } return false; })) rec.warns.push('평형 확인 눌러야 함');
     await p.click('#evalBtn'); await sleep(1500);
@@ -184,15 +189,16 @@ srv.listen(0, '127.0.0.1', async () => {
     const ctx = await br.newContext(W < 500 ? { viewport: { width: W, height: 800 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, locale: 'ko-KR', serviceWorkers: 'block' } : { viewport: { width: W, height: 900 }, locale: 'ko-KR', serviceWorkers: 'block' });
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
     for (const x of cases) {
-      const rec = Object.assign({}, x, await runOne(ctx, base, x, W));
-      out.push(rec); process.stdout.write(rec.fails.length ? '✗' : rec.warns.filter(w => !/^직접 골라야/.test(w)).length ? '·' : '✓');
+      const rec = Object.assign({}, x, await runOne(ctx, base, x, W)); delete rec.rows;
+      out.push(rec); process.stdout.write(rec.fails.length ? '✗' : rec.skip ? '?' : rec.warns.filter(w => !/^직접 골라야/.test(w)).length ? '·' : '✓');
     }
     await ctx.close();
   }
   await br.close(); srv.close();
-  const bad = out.filter(r => r.fails.length), warn = out.filter(r => !r.fails.length && r.warns.length);
-  console.log(`\n매물 가격 확인(오피스텔·빌라·전세·월세) 실사용 시험(${SEED}): 글 ${cases.length}개 × 화면 ${WIDTHS.join('·')}px = ${out.length}번 중 통과 ${out.length - bad.length} · 실패 ${bad.length} (통과 중 주의 ${warn.length})`);
-  const byK = {}; out.forEach(r => { const s = byK[r.kind] = byK[r.kind] || [0, 0, 0]; s[0]++; if (!r.fails.length) s[1]++; if (r.warns.some(w => /^직접 골라야/.test(w))) s[2]++; });
+  const bad = out.filter(r => r.fails.length), skip = out.filter(r => !r.fails.length && r.skip), warn = out.filter(r => !r.fails.length && !r.skip && r.warns.length);
+  console.log(`\n매물 가격 확인(오피스텔·빌라·전세·월세) 실사용 시험(${SEED}): 글 ${cases.length}개 × 화면 ${WIDTHS.join('·')}px = ${out.length}번 중 통과 ${out.length - bad.length - skip.length} · 실패 ${bad.length} · 미판정 ${skip.length} (통과 중 주의 ${warn.length})`);
+  skip.slice(0, 20).forEach(r => console.log(`  ? ${r.w}px [${r.kind}] "${r.text}" → 미판정: ${r.skip}`));
+  const byK = {}; out.forEach(r => { const s = byK[r.kind] = byK[r.kind] || [0, 0, 0]; s[0]++; if (!r.fails.length && !r.skip) s[1]++; if (r.warns.some(w => /^직접 골라야/.test(w))) s[2]++; });
   console.log('종류별 통과(직접 고름):', Object.entries(byK).map(([k, v]) => `${k} ${v[1]}/${v[0]}(${v[2]})`).join(' · '));
   const tags = {}; bad.forEach(r => { if (r.tag) tags[r.tag] = (tags[r.tag] || 0) + 1; }); if (Object.keys(tags).length) console.log('알려진 원인:', JSON.stringify(tags));
   const cnt = {}; bad.forEach(r => r.fails.forEach(f => { const k = f.slice(0, 1); cnt[k] = (cnt[k] || 0) + 1; })); console.log('실패 종류:', JSON.stringify(cnt));

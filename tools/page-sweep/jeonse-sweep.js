@@ -27,6 +27,7 @@ const to = String(RX.to), ymAdd = (ym, k) => { let y = +ym.slice(0, 4), m = +ym.
 const from12 = ymAdd(to, -11);
 const bySido = {}; for (const c of Object.keys(IX.sgg)) (bySido[IX.sgg[c].sido] = bySido[IX.sgg[c].sido] || []).push(c);
 const sidos = Object.keys(bySido).sort();
+const ID = require('./identity.js');
 const KIND = ['a', 'v', 'o', 'a', 'd', 'a', 'o', 'v'];
 const SUB = { a: '', v: 'v/', o: 'o/', d: 'd/' }, KN = { a: '아파트', v: '빌라', o: '오피스텔', d: '단독·다가구' };
 const TIER = [[0, 15000], [15000, 40000], [40000, 1e9]];   // 전세 보증금 낮음·중간·높음(만 원)
@@ -109,9 +110,9 @@ srv.listen(0, '127.0.0.1', async () => {
           const hits = await p.evaluate(() => [...document.querySelectorAll('#sres button[data-k]')].map(b => ({ k: b.dataset.k, t: b.innerText.replace(/\s+/g, ' ') })));
           rec.hits = hits.slice(0, 5).map(t => t.t.slice(0, 80));
           const want = x.kind === 'a' ? [x.code, x.dong, x.jibun, x.apt].join('|') : [x.dong, x.jibun, x.apt].join('|');
-          let idx = hits.findIndex(t => t.k === want);
-          if (idx < 0) idx = hits.findIndex(t => t.k.split('|').pop() === x.apt && t.k.indexOf(x.dong) >= 0);
-          if (idx < 0) { rec.fails.push('① 검색 결과에 그 집 없음(' + hits.length + '개' + (hits[0] ? ', 첫째: ' + hits[0].t.slice(0, 40) : '') + ')'); throw 0; }
+          const pk = ID.pickKey(hits, { key: want, apt: x.apt }), idx = pk.i;
+          if (pk.skip) { rec.skip = pk.skip; throw 0; }
+          if (pk.none) { rec.fails.push('① 검색 결과에 그 집 없음(' + hits.length + '개' + (hits[0] ? ', 첫째: ' + hits[0].t.slice(0, 40) : '') + ')'); throw 0; }
           if (idx > 2) rec.warns.push('검색 결과 ' + (idx + 1) + '번째');
           await p.evaluate(i => document.querySelectorAll('#sres button[data-k]')[i].click(), idx);
         }
@@ -120,12 +121,14 @@ srv.listen(0, '127.0.0.1', async () => {
         if (x.kind !== 'd' && x.band) {   // 고른 평형으로(화면은 84㎡대·계약 많은 평형을 먼저 보여 줌)
           const bb = await p.$(`#res .bands button[data-b="${x.band}"]`); if (bb) { await bb.click(); await sleep(500); }
         }
-        const res = await p.evaluate(() => { const r = document.getElementById('res'); const big = r.querySelector('.rf-big b, .st.key .v'); return { shown: r && !r.hidden, all: r ? r.innerText : '', big: big ? big.innerText : '', band: ((r.querySelector('.bands button.on') || {}).textContent || '').replace(/\u2060/g, '') }; });
+        const res = await p.evaluate(() => { const r = document.getElementById('res'); const big = r.querySelector('.rf-big b, .st.key .v'), hh = r.querySelector('.dhead h2'), hl = r.querySelector('.dhead .loc'); return { head: { title: hh ? hh.textContent.trim() : '', loc: hl ? hl.textContent.trim() : '' }, shown: r && !r.hidden, all: r ? r.innerText : '', big: big ? big.innerText : '', band: ((r.querySelector('.bands button.on') || {}).textContent || '').replace(/\u2060/g, '') }; });
         Object.assign(res, await p.evaluate(OVER));
         rec.head = res.all.replace(/\s+/g, ' ').slice(0, 300); rec.big = res.big;
         if (!res.shown || res.all.length < 200) rec.fails.push('② 시세 카드가 안 뜸');
         else {
-          if (x.kind !== 'd' && res.all.indexOf(x.apt) >= 0) {} else if (res.all.indexOf((x.kind === 'd' ? x.dong : x.apt.replace(/\(.*?\)/g, '').trim()).slice(0, 4)) < 0) rec.fails.push('② 카드에 집 이름이 없음');
+          /* 카드 제목·동·지번이 그 집과 똑같은지(12/29 ChatGPT 검증 #968 — 앞 네 글자만 맞아도 통과했음) */
+          if (x.kind === 'd') { if (ID.sq(res.head.title).indexOf(ID.sq(x.dong)) < 0) rec.fails.push('② 카드에 동 이름이 없음'); }
+          else { const c = ID.cardIs(res.head, x); if (c.bad) rec.fails.push('② ' + c.bad); else if (c.skip) { rec.skip = c.skip; throw 0; } }
           if (x.kind !== 'd' && x.band && res.band.trim() === x.band) {
             const v = won2man(res.big);
             if (v == null) { if (!/계약 없음/.test(res.big)) rec.fails.push(`③ 최근 전세 시세 칸을 못 읽음 '${res.big}'`); else rec.warns.push('최근 1년 전세 계약이 있는데 카드는 \'계약 없음\'(3개월 기준)'); }
@@ -160,17 +163,18 @@ srv.listen(0, '127.0.0.1', async () => {
       } catch (e) { if (e !== 0) rec.fails.push('시험 오류: ' + String(e && e.message || e).slice(0, 120)); }
       if (errs.length) rec.fails.push('⑦ 페이지 오류: ' + errs[0].slice(0, 120));
       out.push(rec); await p.close();
-      process.stdout.write(rec.fails.length ? '✗' : rec.warns.length ? '·' : '✓');
+      process.stdout.write(rec.fails.length ? '✗' : rec.skip ? '?' : rec.warns.length ? '·' : '✓');
     }
     await ctx.close();
   }
   await br.close(); srv.close();
   fs.mkdirSync('/tmp/page-sweep', { recursive: true });
   fs.writeFileSync('/tmp/page-sweep/jeonse-' + SEED + '.json', JSON.stringify(out, null, 1));
-  const ok = out.filter(r => !r.fails.length).length, kinds = {};
+  const skip = out.filter(r => !r.fails.length && r.skip), nf = out.filter(r => r.fails.length).length, ok = out.length - nf - skip.length, kinds = {};
   out.forEach(r => r.fails.forEach(f => { const k = f.slice(0, 1); kinds[k] = (kinds[k] || 0) + 1; }));
-  console.log(`\n전월세 실사용 시험(${SEED}): ${out.length}건(${W.join('·')}px, ${[...new Set(cases.map(c => KN[c.kind]))].join('·')}) 중 통과 ${ok} · 주의 ${out.filter(r => !r.fails.length && r.warns.length).length} · 실패 ${out.length - ok}`);
+  console.log(`\n전월세 실사용 시험(${SEED}): ${out.length}건(${W.join('·')}px, ${[...new Set(cases.map(c => KN[c.kind]))].join('·')}) 중 통과 ${ok} · 주의 ${out.filter(r => !r.fails.length && !r.skip && r.warns.length).length} · 실패 ${nf} · 미판정 ${skip.length}`);
+  skip.slice(0, 20).forEach(r => console.log(`  ? [${r.w}px ${r.kind} ${r.sido} ${r.gu}] '${r.q}' → 미판정: ${r.skip}`));
   console.log('실패 종류: ' + JSON.stringify(kinds));
   out.filter(r => r.fails.length || r.warns.length).slice(0, 50).forEach(r => console.log(`  ${r.fails.length ? '✗' : '·'} [${r.w}px ${r.kind} ${r.sido} ${r.gu}] '${r.q || r.dong}' → ${r.fails.concat(r.warns).join(' / ')}`));
-  process.exitCode = ok === out.length ? 0 : 1;
+  process.exitCode = nf ? 1 : skip.length ? 2 : 0;   // 2 = 실패는 없지만 못 가린 것이 있음(통과 아님)
 });
