@@ -351,14 +351,16 @@
     return Object.assign(base, { ok: true, factor: Math.round(f * 1000) / 1000, reason: '' });
   }
   /* 층 보정 한 줄(화면 '층' 칸). 12/29 화면 실사용 시험: 거래 2건뿐인 단지에서 '같은 층대 거래가 적어(0건, 전체 0건)' — 위 거래 2건과 어긋나 보였음.
-     전체가 모자라면 전체 건수만, 층 무리만 모자라면 그 층 무리 건수로 말해요 */
+     전체가 모자라면 전체 건수만, 층 무리만 모자라면 그 층 무리 건수로 말해요.
+     12/29 ChatGPT 검증(#962): nAll 은 단지의 모든 거래가 아니라 앞뒤 2개월에 견줄 거래가 있는 것만이고, 빌라·오피스텔은 다른 평형 거래로 넓혀 구할 때가 있어요
+     → '이 평형 거래 N건'이라고 하지 않고 '층 보정에 쓸 수 있는 거래 N건'이라고 말해요(계산은 그대로) */
   function floorNote(ff) {
     if (!ff) return '';
-    if (ff.ok) return ff.groupKo + ' 보정 ' + ff.factor.toFixed(3).replace(/0+$/, '').replace(/\.$/, '') + '배 — 이 평형 최근 3년 거래 ' + ff.nAll + '건 중 같은 층대 ' + ff.n + '건으로 구했어요';
+    if (ff.ok) return ff.groupKo + ' 보정 ' + ff.factor.toFixed(3).replace(/0+$/, '').replace(/\.$/, '') + '배 — 층 보정에 쓸 수 있는 거래 ' + ff.nAll + '건 중 같은 층대 ' + ff.n + '건으로 구했어요';
     if (ff.reason !== 'thin') return '층을 넣지 않아 층 보정 없이 계산했어요';
-    if (!(ff.nAll > 0)) return '층 보정 안 함 — 이 평형은 층끼리 견줄 만큼 거래가 모이지 않았어요';
-    if (ff.nAll < FLOOR_MIN_ALL) return '층 보정 안 함 — 이 평형 최근 3년 거래 중 층끼리 견줄 수 있는 것이 ' + ff.nAll + '건뿐이라(' + FLOOR_MIN_ALL + '건 필요) 차이를 믿기 어려워요';
-    return '층 보정 안 함 — 같은 층대(' + ff.groupKo + ') 거래가 ' + ff.n + '건뿐이라(전체 ' + ff.nAll + '건 중) 차이를 믿기 어려워요';
+    if (!(ff.nAll > 0)) return '층 보정 안 함 — 층끼리 견줄 만큼 거래가 모이지 않았어요';
+    if (ff.nAll < FLOOR_MIN_ALL) return '층 보정 안 함 — 층 보정에 쓸 수 있는 거래가 ' + ff.nAll + '건뿐이라(' + FLOOR_MIN_ALL + '건 필요) 차이를 믿기 어려워요';
+    return '층 보정 안 함 — 층 보정에 쓸 수 있는 거래 ' + ff.nAll + '건 중 같은 층대(' + ff.groupKo + ')가 ' + ff.n + '건뿐이라(' + FLOOR_MIN_GROUP + '건 필요) 차이를 믿기 어려워요';
   }
 
   /** 매물 가격을 최근 실거래와 비교.
