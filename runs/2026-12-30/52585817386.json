@@ -1,0 +1,210 @@
+{
+ "meta": {
+  "at": "2026-12-30 03:28 KST",
+  "run": "Actions 52585817386",
+  "ref": "claude/lean-ai-on",
+  "set": "../site/tools/ai-live/sets/lean-1230d.json",
+  "customer": {
+   "url": "https://chrisjangdaejang-ux.github.io/jangdaejang-calc/",
+   "files": 141,
+   "diff": [
+    "assets/asst-meta.js",
+    "assets/asst-facts.js",
+    "assets/asst-style.js",
+    "assets/llm-gateway.js",
+    "assets/asst-tool-costs.js",
+    "assets/assistant-v2.js",
+    "assets/asst-req.js",
+    "assets/assistant-tools.js"
+   ],
+   "miss": [],
+   "say": "다름(assets/asst-meta.js, assets/asst-facts.js, assets/asst-style.js, assets/llm-gateway.js, assets/asst-tool-costs.js)",
+   "sig": "6f8b89bf9a34bdb4"
+  },
+  "ep": "config",
+  "par": 1,
+  "engine": "v1",
+  "engineFatal": "engine:v1",
+  "server": "응답 없음",
+  "speed": {
+   "n": 0,
+   "firstP50": 0,
+   "firstP90": 0,
+   "doneP50": 0,
+   "doneP90": 0,
+   "preCardN": 0,
+   "over12": 0,
+   "in1s": 0
+  },
+  "eng": {},
+  "dialog": {
+   "planned": 9,
+   "candidates": 0,
+   "unjudged": 0,
+   "details": [
+    {
+     "sid": "P1",
+     "planned": 2,
+     "seen": 0,
+     "reasons": [
+      "중단·순서 누락",
+      "20턴 미만",
+      "후속 질문·주제 전환·전환 후 질문 미확인"
+     ],
+     "rubric": null
+    },
+    {
+     "sid": "P2",
+     "planned": 2,
+     "seen": 0,
+     "reasons": [
+      "중단·순서 누락",
+      "20턴 미만",
+      "후속 질문·주제 전환·전환 후 질문 미확인"
+     ],
+     "rubric": null
+    },
+    {
+     "sid": "P3",
+     "planned": 2,
+     "seen": 0,
+     "reasons": [
+      "중단·순서 누락",
+      "20턴 미만",
+      "후속 질문·주제 전환·전환 후 질문 미확인"
+     ],
+     "rubric": null
+    },
+    {
+     "sid": "P4",
+     "planned": 2,
+     "seen": 0,
+     "reasons": [
+      "중단·순서 누락",
+      "20턴 미만",
+      "후속 질문·주제 전환·전환 후 질문 미확인"
+     ],
+     "rubric": null
+    },
+    {
+     "sid": "P5",
+     "planned": 2,
+     "seen": 0,
+     "reasons": [
+      "중단·순서 누락",
+      "20턴 미만",
+      "후속 질문·주제 전환·전환 후 질문 미확인"
+     ],
+     "rubric": null
+    },
+    {
+     "sid": "P6",
+     "planned": 2,
+     "seen": 0,
+     "reasons": [
+      "중단·순서 누락",
+      "20턴 미만",
+      "후속 질문·주제 전환·전환 후 질문 미확인"
+     ],
+     "rubric": null
+    },
+    {
+     "sid": "P7",
+     "planned": 2,
+     "seen": 0,
+     "reasons": [
+      "중단·순서 누락",
+      "20턴 미만",
+      "후속 질문·주제 전환·전환 후 질문 미확인"
+     ],
+     "rubric": null
+    },
+    {
+     "sid": "P8",
+     "planned": 2,
+     "seen": 0,
+     "reasons": [
+      "중단·순서 누락",
+      "20턴 미만",
+      "후속 질문·주제 전환·전환 후 질문 미확인"
+     ],
+     "rubric": null
+    },
+    {
+     "sid": "P9",
+     "planned": 7,
+     "seen": 0,
+     "reasons": [
+      "중단·순서 누락",
+      "20턴 미만",
+      "후속 질문·주제 전환·전환 후 질문 미확인"
+     ],
+     "rubric": null
+    }
+   ]
+  },
+  "calls": {
+   "asked": 0,
+   "answered": 0,
+   "judged": 0,
+   "rows": 0
+  },
+  "cost": {
+   "total": 0,
+   "regress": 0,
+   "answer": 0,
+   "answerNotCounted": 0,
+   "user": 0,
+   "judge": 0
+  },
+  "stopDetail": "engine:v1",
+  "basis": {
+   "cohort": "배포 전 후보",
+   "valid": false,
+   "code": "a8375da1c8a008fa8e1c490150dc21f62a007dda",
+   "customer": "다름(assets/asst-meta.js, assets/asst-facts.js, assets/asst-style.js, assets/llm-gateway.js, assets/asst-tool-costs.js)",
+   "site": "https://chrisjangdaejang-ux.github.io/jangdaejang-calc/",
+   "files": 141,
+   "sig": "6f8b89bf9a34bdb4",
+   "target": "v2|gpt-6-luna",
+   "engine": {},
+   "model": {},
+   "server": {},
+   "asked": 0,
+   "live": 0,
+   "mode": "고정 질문",
+   "planned": 23,
+   "rows": 0,
+   "score": false
+  },
+  "reportMd": "## 이번 실행 보고(기준표·회귀·유형)\n\n### ① 답 경로: 규칙 경로 vs 실제 AI\n- 실제 AI 답 0개(자동 검사 무오류 0 · -) · 규칙 경로·카드·메뉴·오류 0개(무오류 0)\n\n### ② 분류별 정확도\n\n| 기준표 항목 | 해당 턴 | 평균(0~2) | 만점(2점) 비율 | 0점 턴 |\n|---|---|---|---|---|\n| 질문 이해 | 0 | - | - | 0 |\n| 내부 데이터 조회 | 0 | - | - | 0 |\n| 수치·계산 정확 | 0 | - | - | 0 |\n| 전문성·실용성 | 0 | - | - | 0 |\n| 이전 대화 기억·연결 | 0 | - | - | 0 |\n| 다음 제안 | 0 | - | - | 0 |\n| 상세 화면·그래프 연결 | 0 | - | - | 0 |\n| 자료 부족 시 정직한 안내 | 0 | - | - | 0 |\n\n- 대화 합격(이해·정확·기억에 0점 없음 + 항목 평균 ≥ 1.5): 0/0개 · 항목 평균 -\n\n### ③ 오류 유형(채점 의견·실패 문구 묶음)\n\n- 없음\n\n### ④ 회귀 재생(영구 등록부)\n\n- 이번 실행은 회귀 재생을 하지 않았어요(regress=1 이 아니거나 예산 부족).\n\n### ⑤ 비용\n- 이번 실행 약 0원(비서 답 0 · 사용자 역할 0 · 채점 0) · 대화당 약 0원 · 턴당 약 -원 · 회귀 재생 0원(별도)\n",
+  "usage": null
+ },
+ "sum": {
+  "n": 0,
+  "ok": 0,
+  "live": 0,
+  "rate": 0,
+  "liveRate": 0,
+  "won": 0,
+  "p50": 0,
+  "p95": 0,
+  "cats": {},
+  "dom": {},
+  "tools": {},
+  "stop": "enginev",
+  "fixed": 0,
+  "numCaught": 0,
+  "roundsAvg": 0,
+  "srvP50": 0,
+  "preN": 0,
+  "in5s": 0,
+  "first50": null,
+  "first95": null,
+  "via": {},
+  "viaRounds": {},
+  "wkWhy": {}
+ },
+ "rows": [],
+ "regress": []
+}
