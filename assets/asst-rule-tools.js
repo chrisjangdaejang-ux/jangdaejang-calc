@@ -130,6 +130,8 @@
     /* 식만 있는 질문(12/12 2회차 S001 — 실제 AI 가 '50000만 원 + 350만 원 + … − 30061만 원'·'5억 + 350만 − 3억 61만'처럼 식만 넣으면 계산 말이 없어 null → '부족액을 확인하지 못했어요' 7턴 반복)도 계산 */
     const pureExpr = /[-+×*÷/−–]/.test(q) && q.replace(/[\d,.\s%()+\-×*÷/−–=?xX]|억|천|백|만|원|㎡|평당|㎡당|월/g, '').length <= 2;
     if (!pureExpr && !/[−–×÷]/.test(q) && !/(계산|얼마|값|결과|나누|나눈|나눠|곱하|곱한|더하|더한|빼|뺀|=|맞나|맞죠|맞는지|답|몇|합계|합치|총액|모두\s*합|부족액|차액)/.test(q)) return null;
+    /* '80평 × 3.3㎡당 1,548만 원' — 3.3㎡당은 평당과 같은 말이라 평으로 읽음(12/29 실제 시험 nomatch) */
+    if (/평/.test(q)) q = q.replace(/3\.3\s*(?:㎡|m²|m2)\s*당/g, '평당');
     /* 면적 단위가 섞이면('30평 × ㎡당 1만 2,600원') 단위를 지우면 틀린 값 — 계산하지 않음(Codex calc #285 P2) */
     if (/㎡|m²|m2/.test(q) && /평/.test(q)) return null;
     const { T, P } = operands(q, G); if (T.length < 2) return null;
@@ -145,11 +147,16 @@
     S = S.replace(/(#\d+#)\s*(?:만\s*)?원/g, '$1');
     /* 이름표·개월 단위(위 #367 12/21): 연산자·괄호 바로 뒤의 짧은 이름표('현금'·'비상금'·'공실'·'월세')와 수 뒤 '개월·달'은 식에서 뺌 */
     S = S.replace(/(^|[-+*/(]\s*)[가-힣]{1,6}\s*(?=#\d+#)/g, '$1').replace(/(#\d+#)\s*(?:개월|달)(?![가-힣])/g, '$1');
+    /* 가운뎃점·띄어쓰기가 든 긴 이름표('+ 취득·중개 비용 1억 890만 원')도 뺌 — 붙임표 뒤는 목록 줄일 수 있어 그대로 */
+    S = S.replace(/([+*/(]\s*)[가-힣][가-힣·\s]{0,17}(?=#\d+#)/g, '$1');
     /* '-'(붙임표)는 날짜·범위일 수 있어 양옆이 수이고 문장에 계산 말이 있을 때만(위 조건) — 가장 긴 식 하나 */
     const cand = S.match(/[(\s]*#\d+#[)\s]*(?:[-+*/][(\s]*#\d+#[)\s]*)+/g); if (!cand) return null;
     const ex = cand.map(s => s.trim()).sort((a, b) => b.length - a.length)[0];
+    /* 식의 한쪽 항을 못 읽으면 남은 조각만 계산하지 않음(12/29 실제 시험 — '매입가 1억 890만 원 + 취득·중개 비용 … + 300만 원'에서 첫 항이 빠진 905만 원을 전체 결과로 줘 AI 가 틀린 매입가 상한을 말함) */
+    const at = S.indexOf(ex), pre = S.slice(0, at), post = S.slice(at + ex.length);
+    if (/#\d+#[^#,=]{0,20}[-+*/][^#,=]{0,60}$/.test(pre) || /^[^#,=]{0,20}[-+*/][^#,=]{0,60}#\d+#/.test(post)) return null;
     const toks = ex.match(/#\d+#|[-+*/()]/g) || [];
-    if (!toks.some(t => /[*/+]/.test(t)) && !/[−–]|빼|뺀/.test(q) && !/=/.test(q) && !(pureExpr && /^\s*[\d,.]+\s*(?:억|천|백|만|원|\s)*?\s+-\s+\(?[\d,.]+/.test(q))) return null;   // 식만 넣고 띄어 쓴 'A - B'(12/16 시험 '7억 - 7억'·'18000 - 15000' nomatch)는 빼기 · 붙여 쓴 '2억-3억'은 범위일 수 있어 그대로   // 붙임표 하나뿐이면 범위('2억-3억')일 수 있음
+    if (!toks.some(t => /[*/+]/.test(t)) && !/[−–]|빼|뺀/.test(q) && !/=/.test(q) && !(pureExpr && /^\s*\d[\d,.억천백만원\s]*?\s+-\s+\(?[\d,.]+/.test(q))) return null;   // 식만 넣고 띄어 쓴 'A - B'(12/16 시험 '7억 - 7억'·'18000 - 15000' nomatch)는 빼기 · 붙여 쓴 '2억-3억'은 범위일 수 있어 그대로   // 붙임표 하나뿐이면 범위('2억-3억')일 수 있음
     let r; try { r = evalExpr(toks, T); } catch (e) { return null; }
     if (!isFinite(r.v)) return null;
     const shown = toks.map(t => /^#\d+#$/.test(t) ? (o => o.money ? wonP(o.v) : o.pct ? `${fmtN(o.v * 100)}%` : fmtN(o.v))(T[+t.slice(1, -1)]) : t === '*' ? '×' : t === '/' ? '÷' : t === '-' ? '−' : t).join(' ').replace(/\( /g, '(').replace(/ \)/g, ')');
@@ -444,9 +451,28 @@
     return { ok: true, value: { head, nums, ex: '증여세는 받는 분이 증여일이 속한 달 말일부터 3개월 안에 세무서에, 증여 취득세는 증여일이 속한 달 말일부터 3개월 안에 시·군·구청에 신고·납부해요. 증여 취득세의 과세표준은 시가인정액(2023년부터)이에요.', lines: ['계산 가정: ' + assume.join(' · '), '실제 신고 전에는 세무사와 확인해 주세요.'], assume, calc: 'gift_acq' },
       basis: [head].concat(nums.map(n => `${n.k}: ${n.v} (${n.s})`)).slice(0, 8), assume, asOf: `세법 기준일 ${TX.AS_OF || '2026-11-21'} · 증여 취득세율 2026년 12월 16일 행정안전부 2026년 지방세법 개정 안내로 확인`, src: GIFT_ACQ_SRC };
   }
+  /** 총투입 금액 안에서 살 수 있는 매입가 상한(대출 없음): (총투입 − 정해진 비용) ÷ (1 + 비용 비율). 비율을 말하지 않으면 지어내지 않고 null */
+  function totalBudgetCard(q, G) {
+    if (!/(매입|매수|살\s*수\s*있는|최대)\s*(?:가|가격)?\s*(?:상한|한도|최대|얼마)|최대\s*매입가|역산/.test(q)) return null;
+    if (!/총\s*(?:투입|예산)/.test(q) || (/대출/.test(q) && !/무\s*대출|대출\s*(?:은|을|이)?\s*(?:없|안\s*받|0)/.test(q))) return null;
+    if (/총\s*(?:투입|예산)\s*(?:액|금|금액)?\s*의\s*[\d.]+\s*%/.test(q)) return null;   // '총투입의 5%'는 매입가의 5%와 식이 다름
+    if (/보증금|승계|전세/.test(q)) return null;   // 보증금을 안고 사는 계산은 다른 식 — 여기서 어림하지 않음
+    const ms = G && G.moneys ? G.moneys(q) : [], near = x => q.slice(Math.max(0, (x.i || 0) - 16), x.i || 0), after = x => q.slice((x.i || 0) + x.s.length, (x.i || 0) + x.s.length + 10);
+    const tot = ms.find(x => /총\s*(?:투입|예산)\s*(?:액|금|금액)?\s*(?:은|는|이|가|을|를)?\s*(?:약\s*)?$/.test(near(x)) || /^\s*원?\s*(?:을|를|의)?\s*총\s*(?:투입|예산)/.test(after(x))); if (!tot) return null;
+    const rm = /(?:취득|중개|부대|매입)[가-힣·\s]{0,14}(?:비용|비|률|세)[^%,.]{0,16}?((?:\d+(?:\.\d+)?\s*%\s*[,·와과및]?\s*)+)/.exec(q); if (!rm) return null;
+    const rates = [...new Set((rm[1].match(/\d+(?:\.\d+)?(?=\s*%)/g) || []).map(Number))].filter(r => r >= 0 && r <= 20).slice(0, 4); if (!rates.length) return null;
+    const FX = /(초기|기타|예비|수선|수리|인테리어|운영|등기|법무|재산세|비상금|고정)[가-힣·\s]{0,10}\s*(?:약\s*)?$/, other = ms.filter(x => x !== tot), fix = other.filter(x => FX.test(near(x)));
+    if (fix.length !== other.length) return null;   // 무슨 돈인지 모르는 금액이 있으면 빼먹고 계산하지 않음
+    const F = fix.reduce((a, x) => a + x.v, 0), left = tot.v - F; if (!(left > 0)) return null;
+    const rows = rates.map(r => ({ r, p: left / (1 + r / 100) }));
+    const f = `(${wonX(tot.v)}${fix.map(x => ' − ' + wonX(x.v)).join('')}) ÷ (1 + 비용 비율)`;
+    return res(`총투입 ${wonX(tot.v)}·대출 없음이면 매입가 상한은 ${rows.map(x => `${rows.length > 1 ? `비용 ${fmtN(x.r, 2)}%일 때 ` : ''}약 ${wonX(x.p)}`).join(', ')}`,
+      rows.map(x => ({ k: `매입가 상한(비용 ${fmtN(x.r, 2)}%)`, v: `약 ${wonX(x.p)}`, s: `비율 비용 약 ${wonX(x.p * x.r / 100)}${F ? ` + 정해진 비용 ${wonX(F)}` : ''} 포함해 합계 ${wonX(tot.v)}` })),
+      [`식: ${f}`], `식: ${f}. 비용 비율과 정해진 비용은 말씀하신 값이에요. 실제 취득세·중개보수는 물건마다 달라요.`);
+  }
   function mathCard(q, G) {
     G = G || root.JDJ_GUIDE_CORE || req('./guide-core.js');
-    for (const f of [heirCard, progTaxCard, efGapCard, backBudgetCard, ratioBudgetCard, breakEvenCard, loanPayCard, rentConvCard, yieldCard, durationCard, budgetPyCard, areaCard, exprCard]) { let r = null; try { r = f(q, G); } catch (e) { r = null; } if (r) return r; }
+    for (const f of [heirCard, progTaxCard, efGapCard, backBudgetCard, totalBudgetCard, ratioBudgetCard, breakEvenCard, loanPayCard, rentConvCard, yieldCard, durationCard, budgetPyCard, areaCard, exprCard]) { let r = null; try { r = f(q, G); } catch (e) { r = null; } if (r) return r; }
     return null;
   }
 
