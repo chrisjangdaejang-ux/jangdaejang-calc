@@ -198,10 +198,14 @@
       · 이름에 '차' 번호가 없으면 '1차'로 본다 (예: 청담대림이-편한세상 = 청담 e편한세상 1차)
       · 검색어에 '편'이 있으면(이편한세상을 쓰다 만 경우 포함) 검색어의 '대림'도 빼고 비교 — e편한세상은 대림(DL) 브랜드 */
   const DONG_TAIL = /\s*\([^()]*\d+\s*동[^()]*\)\s*$/;
+  /** 이름 가운데 끼인 지번 괄호('수선화(70)1차' → '수선화1차'). 끝 괄호('수선화(81-7)')는 그대로 */
+  function midParen(s) { return String(s || '').replace(/\(\d{1,4}(?:-\d{1,4})?\)(?=\S)/g, ''); }
   function matchName(name, q) {
     const ql = normLight(q); if (!ql) return -1;
     const nm = String(name || '').replace(DONG_TAIL, '') || String(name || '');    // '(201동,202동)' 같은 동 표기는 비교에서 뺌
     const rs = [matchOne(normLight(nm), q, normLight, 'L'), matchOne(normName(nm), q, normName, 'N')];
+    /* 12/29 화면 실사용 시험(전월세): 제주 '수선화(70)1차'를 '도남동 수선화1차'로 찾으면 안 나옴 — 이름 가운데 괄호 숫자(지번)를 빼고도 비교 */
+    const nm2 = midParen(nm); if (nm2 !== nm) rs.push(matchOne(normLight(nm2), q, normLight, 'L'), matchOne(normName(nm2), q, normName, 'N'));
     if (/편/.test(ql)) {
       const qd = String(q || '').replace(/대림/g, ''), dl = s => normLight(s).replace(/대림/g, '');
       rs.push(matchOne(normName(nm, true), qd, s => normName(s, true), 'ND'), matchOne(dl(nm), qd, dl, 'LD'));
@@ -251,6 +255,7 @@
     const qn = normName(q), ql = normLight(q);
     if (!ql) return null;
     if (normName(d.apt) === qn || normLight(d.apt) === ql) return -2;
+    { const m2 = midParen(d.apt); if (m2 !== d.apt && (normName(m2) === qn || normLight(m2) === ql)) return -2; }
     const al = Array.isArray(d.al) ? d.al : [];
     if (al.some(a => normName(a) === qn || normLight(a) === ql)) return -1;
     let r = matchName(d.apt, q);
