@@ -33,7 +33,7 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   const r2 = s.post({ action: 'pushSub', e: e2, m: 1, g: [], pv: 0 });
   check('닫힘: 처음 보는 기기(예전 번호 없음)는 그대로 거절', r2.ok === false && r2.code === 'closed', r2);
   const r3 = s.post({ action: 'pushSub', e: e2, m: 1, g: [], pv: 0, prev: s.devId, chg: 1 });
-  check('(2) 서비스 워커 주소 바뀜(prev=예전 줄) → 닫혀 있어도 새 줄 · moved', r3.ok === true && r3.id === sha(e2) && r3.moved === 1, r3);
+  check('(2) 번호(prev)만 알고 증명이 없는 바뀜은 거절', r3.ok === false && r3.code === 'unproven', r3);
   const e3 = 'https://fcm.googleapis.com/fcm/send/new-endpoint-3';
   const r4 = s.post({ action: 'pushSub', e: e3, m: 1, g: [], pv: 0, prev: sha(dead) });
   check('(3) v2 만료 기억은 공개 제한을 넘는 근거가 아님(ChatGPT #881 P1) → 닫힘이면 거절', r4.ok === false && r4.code === 'closed', r4);
@@ -42,30 +42,37 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   check('(3) v2 조회 때도 30일 지난 만료 기억은 무시(추가 기록이 없어도)', has(P, sha(dead)) === false);
   check('(3) v2 앞 10자만 같은 다른 번호는 만료로 안 침', has(P, 'f'.repeat(10) + 'b'.repeat(22)) === false && has(P, 'f'.repeat(10) + 'a'.repeat(22)) === true);
   const gs = fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8');
-  /* v2(ChatGPT #881 8120442805 P0) 대표 표시 경계 — 가짜 시트·속성으로 실제 pushSub·ownerSubFollow 본문 실행 */
-  const cutF = (a, b) => { const i = gs.indexOf(a), j = gs.indexOf(b, i + a.length); return gs.slice(i, j); };
-  const src = [cutF('function pushSub(b)', '/** #196: 화면이 다시 구독하며'), cutF('function ownerSubFollow(prev, id)', '/** #196(12/18)')].join('\n');
-  const EO = 'https://fcm.googleapis.com/fcm/send/owner-old', EN = 'https://fcm.googleapis.com/fcm/send/owner-new', IO = sha(EO), IN = sha(EN), SO = 'o'.repeat(64), SX = 'x'.repeat(64);
-  const mk = () => {
-    const rows = [['k' + IO, EO, 1, '', '2026-12-20', '2026-12-26', '', '{"p":"P","a":"A"}', 1]], props = { PUSH_TEST_ENABLED: '1', PUSH_TEST_DEVICE_ID: IO };
-    const PP = { getProperty: k => props[k] == null ? null : props[k], setProperty: (k, v) => { props[k] = String(v); } };
-    const sh = { getLastRow: () => rows.length + 1, getRange: (r, c) => ({ setValue: v => { rows[r - 2][c - 1] = v; }, setValues: vs => { vs[0].forEach((v, j) => { rows[r - 2][c - 1 + j] = v; }); }, getValues: () => [['키', '대표']] }), appendRow: a => rows.push(a.slice()), deleteRow: i => rows.splice(i - 2, 1) };
-    const env = { PropertiesService: { getScriptProperties: () => PP }, pushSheet: () => sh, pushRows: () => rows.map(r => r.slice()), ymd: () => '2026-12-28', uKey: id => 'k' + id, cellSafe: x => x, pushId: e => sha(e), pushCodes: () => [], pushIsOpen: () => false, PUSH_PV_MAX: 20,
-      PUSH_HOSTS: /^https:\/\/fcm\.googleapis\.com\//, pushKeyCell: k => k ? JSON.stringify(k) : '', pushHeadFix: () => {}, pushDgSave: () => {}, ownerCurBind: (id) => { if (props.PUSH_TEST_DEVICE_ID !== id) props.PUSH_TEST_DEVICE_ID = id; }, ownerSendNote: () => {}, pushDailyLedgerGet: () => [], ownerTestLedger: () => [],
-      pushOwnerOf: b => { if (!b || !b.s) return null; return b.s === SO ? 1 : 0; } };
-    const names = Object.keys(env);
-    const api = new Function(...names, src + '\nreturn { pushSub };')(...names.map(k => env[k]));
-    return { api, rows, props };
+  /* ---------- 같은 기기 증명과 이동 — 실제 pushSub·pushOmPick·ownerCurBind 를 가짜 시트로 ---------- */
+  const F = (a, b) => { const i = gs.indexOf(a), j = gs.indexOf(b, i + a.length); if (i < 0 || j < 0) throw Error(a); return gs.slice(i, j); }, full = t => crypto.createHash('sha256').update(t).digest('hex');
+  const src = [F('function pushGoneList(P)', '/** #196: 화면이 다시 구독하며'), F('function pushOmTargetsPlan', 'function pushOmTargets()'), F('function pushKeyCell', '/** 대표 표시:')].join('\n');
+  const EP = x => 'https://fcm.googleapis.com/fcm/send/' + x, KEY = () => { const c = crypto.createECDH('prime256v1'); c.generateKeys(); return { p: c.getPublicKey().toString('base64url'), a: crypto.randomBytes(16).toString('base64url') }; }, SO = 'o'.repeat(64), SX = 'x'.repeat(64);
+  const mk = (rows, o) => {
+    o = o || {}; const props = { PUSH_TEST_ENABLED: '1', PUSH_TEST_DEVICE_ID: o.fixed || '' }, PP = { getProperty: k => props[k] == null ? null : props[k], setProperty: (k, v) => { props[k] = String(v); } }, S = { delFail: 0 };
+    const sh = { getRange: (r, c) => ({ setValue: v => { rows[r - 2][c - 1] = v; }, setValues: vs => { vs[0].forEach((v, j) => { rows[r - 2][c - 1 + j] = v; }); } }), appendRow: a => rows.push(a.slice()), deleteRow: i => { if (S.delFail > 0) { S.delFail--; throw Error('시트'); } rows.splice(i - 2, 1); } };
+    const env = { PropertiesService: { getScriptProperties: () => PP }, pushSheet: () => sh, pushRows: () => rows.map(r => r.slice()), ymd: d => (d || new Date()).toISOString().slice(0, 10), uKey: id => 'k' + id, cellSafe: x => x, pushId: sha, pushCodes: g => (g || []).map(String), pushIsOpen: () => !!o.open, PUSH_PV_MAX: 20, PUSH_HOSTS: /^https:\/\/fcm\.googleapis\.com\//, pushHeadFix: () => {}, pushDgSave: () => {}, ownerSendNote: () => {}, pushDailyLedgerGet: () => [], ownerTestLedger: () => [],
+      hex: b => b.map(x => ('0' + (x & 255).toString(16)).slice(-2)).join(''), safeEq: (a, b) => a === b, Utilities: { DigestAlgorithm: {}, Charset: {}, computeDigest: (_, t) => [...crypto.createHash('sha256').update(String(t)).digest()] }, pushOwnerOf: b => !b || !b.s ? null : b.s === SO ? 1 : 0 };
+    const ns = Object.keys(env), api = new Function(...ns, src + '\nreturn { pushSub, pushOmPick };')(...ns.map(k => env[k])); return Object.assign(S, { api, rows, props, pick: () => api.pushOmPick(rows, props.PUSH_TEST_DEVICE_ID).items.map(t => t.id) });
   };
-  let m1 = mk(); let q = m1.api.pushSub({ e: EN, m: 1, g: [], pv: 0, prev: IO, chg: 1 });
-  check('P0 세션 없는 주소 바뀜(prev=대표 줄): 새 줄은 대표 아님 · 대표 줄 안 지움 · 고정 대표 번호 그대로', q.ok !== false ? (q.o === 0 && m1.rows.some(r => r[0] === 'k' + IO && r[8] === 1) && m1.props.PUSH_TEST_DEVICE_ID === IO && !m1.rows.some(r => r[0] === 'k' + IN && r[8] === 1)) : m1.props.PUSH_TEST_DEVICE_ID === IO, [q, m1.rows, m1.props]);
-  m1 = mk(); q = m1.api.pushSub({ e: EN, m: 1, g: [], pv: 1, prev: IO, s: SX });
-  check('P0 대표 아닌 로그인 세션 + prev=대표 줄: 고정 대표 번호 그대로 · 대표 줄 그대로', m1.props.PUSH_TEST_DEVICE_ID === IO && m1.rows.some(r => r[0] === 'k' + IO && r[8] === 1) && !m1.rows.some(r => r[0] === 'k' + IN && r[8] === 1), [q, m1.rows, m1.props]);
-  m1 = mk(); q = m1.api.pushSub({ e: EN, m: 1, g: [], pv: 0, prev: IO, s: SO });
-  check('P0 대표 세션으로 확인된 이동만: 새 줄 대표 · 예전 대표 줄 지움 · 고정 번호 새 번호(대표 기기 1대)', q.ok && q.o === 1 && !m1.rows.some(r => r[0] === 'k' + IO) && m1.rows.filter(r => r[8] === 1).length === 1 && m1.props.PUSH_TEST_DEVICE_ID === IN, [q, m1.rows, m1.props]);
-  m1 = mk(); m1.rows.push(['k' + sha('g-old'), 'x', 0, '11680', '2026-12-01', '', '', '{"p":"P","a":"A"}', '']);
-  q = m1.api.pushSub({ e: EN, m: 1, g: [], pv: 0, prev: sha('g-old'), chg: 1 });
-  check('일반 기기 주소 바뀜: 새 줄 먼저 만들고 예전 줄 지움 · 아침(끔)·지역 이어받음', q.ok && m1.rows.some(r => r[0] === 'k' + IN && r[2] === 0 && r[3] === '11680') && !m1.rows.some(r => r[0] === 'k' + sha('g-old')), m1.rows);
+  const K1 = KEY(), K2 = KEY(), KO = KEY(), O = EP('old'), N = EP('new'), OW = EP('own'), R = (e, k, m, g, own) => ['k' + sha(e), e, m, g || '', '2026-12-01', '', '', JSON.stringify(k), own || ''], pf = (k, e) => full(k.a + '|' + e), has2 = (x, e) => x.rows.filter(r => r[0] === 'k' + sha(e)).length;
+  const mv = (o, extra) => Object.assign({ e: N, m: 1, g: [], pv: 0, prev: sha(O), chg: 1, k: K2, pf: pf(K1, N) }, extra);
+  let M = mk([R(O, K1, 0, '11680')]), q = M.api.pushSub(mv());
+  check('증명된 주소 바뀜: 닫혀 있어도 옮김 · 한 줄 · 아침 끔·지역 그대로', q.ok && q.moved === 1 && !has2(M, O) && has2(M, N) === 1 && M.rows[0][2] === 0 && M.rows[0][3] === '11680' && JSON.parse(M.rows[0][7]).a === K2.a, [q, M.rows]);
+  for (const [n, x] of [['증명 없음', { pf: undefined }], ['다른 기기 값', { pf: pf(K2, N) }], ['다른 주소용 증명 재사용', { pf: pf(K1, EP('zz')) }], ['없는 번호', { prev: sha('none') }], ['새 열쇠 없음', { k: undefined }], ['모양 틀림', { pf: 'x' }]]) for (const open of [false, true]) { M = mk([R(O, K1, 0)], { open }); q = M.api.pushSub(mv(null, x)); check('옮기지 않음(' + n + ', 공개 ' + open + '): 예전 줄 그대로·새 줄 없음', q.ok === false && has2(M, O) === 1 && !has2(M, N) && M.rows[0][2] === 0, [q, M.rows]); }
+  for (const [n, rows, fixed] of [['대표 줄', [R(OW, KO, 1, '', 1)], sha(OW)], ['대표 표시 없는 고정 기기', [R(OW, KO, 1)], sha(OW)]]) for (const s2 of [undefined, SX]) for (const chg of [0, 1]) for (const open of [false, true]) {
+    M = mk(rows.map(r => r.slice()), { fixed, open }); q = M.api.pushSub({ e: N, m: 1, g: [], pv: 0, prev: sha(OW), chg, k: K2, pf: pf(KO, N), s: s2 }); check('보호: ' + n + ' 세션 ' + (s2 ? '남' : '없음') + ' chg' + chg + ' 공개' + open + ' → 고정 번호·08:00 대상 그대로 1대', has2(M, OW) === 1 && M.props.PUSH_TEST_DEVICE_ID === sha(OW) && M.pick().join() === sha(OW) && !M.rows.some(r => r[0] === 'k' + sha(N) && Number(r[8]) === 1), [q, M.rows, M.pick()]); }
+  M = mk([R(OW, KO, 1, '', 1)], { fixed: sha(OW) }); q = M.api.pushSub({ e: N, m: 1, g: [], prev: sha(OW), k: K2, s: SO }); check('대표 세션이면 새 기기로 · 08:00 대상 1대', q.ok && q.o === 1 && M.pick().join() === sha(N), [q, M.pick()]);
+  M = mk([R(O, K1, 1)]); M.delFail = 1; q = M.api.pushSub(mv()); check('예전 줄 지우기 실패 → 새 줄 되돌리고 실패로 답 · 한 줄', q.ok === false && q.code === 'move' && has2(M, O) === 1 && !has2(M, N), [q, M.rows]); q = M.api.pushSub(mv()); check('다시 하면 성공', q.ok && !has2(M, O) && has2(M, N) === 1, q);
+  q = M.api.pushSub(mv()); check('같은 요청을 다시 보내도(재생) 그대로', has2(M, N) === 1 && M.rows.length === 1, [q, M.rows]);
+  /* 1년 모의: 기기 60대가 주소 바뀜·만료·앱 열기·서비스 워커 실패를 무작위로 겪음 → 켠 기기는 앱을 한 번 열면 언제나 살아 있는 줄 정확히 1개, 끈 기기는 0개, 아침 설정 유지 */
+  {
+    const D = [], bad = []; let c = 0; M = mk([], { open: true }); const rnd = Math.random, reopen = d => { let r = M.api.pushSub({ e: d.e, m: d.m, g: [], pv: 0, prev: d.id, k: d.k, pf: pf({ a: d.a }, d.e) }); if (r.gone) { d.e = EP('y' + ++c); d.k = KEY(); r = M.api.pushSub({ e: d.e, m: d.m, g: [], pv: 0, prev: d.id, k: d.k, pf: pf({ a: d.a }, d.e) }); } if (r.ok) { d.id = r.id; d.a = d.k.a; } return r.ok; };
+    for (let i = 0; i < 60; i++) { const d = { e: EP('y' + ++c), k: KEY(), m: i % 5 ? 1 : 0, id: '', a: '', on: true }; const r = M.api.pushSub({ e: d.e, m: d.m, g: [], pv: 0, k: d.k }); d.id = r.id; d.a = d.k.a; D.push(d); }
+    for (let day = 0; day < 365; day++) for (const d of D) { if (!d.on) continue;
+      if (rnd() < .02) { d.e = EP('y' + ++c); d.k = KEY(); if (rnd() < .7) { if (rnd() < .1) M.delFail = 1; const r = M.api.pushSub({ e: d.e, m: 1, g: [], pv: 0, chg: 1, prev: d.id, k: d.k, pf: pf({ a: d.a }, d.e) }); M.delFail = 0; if (r.ok) { d.id = r.id; d.a = d.k.a; } } }
+      if (rnd() < .005) { const j = M.rows.findIndex(r => r[0] === 'k' + d.id); if (j >= 0) { M.rows.splice(j, 1); M.props.PUSH_GONE = JSON.stringify([[d.id, new Date().toISOString().slice(0, 10)]]); } }
+      if (rnd() < .3) { reopen(d); const mine = M.rows.filter(r => r[0] === 'k' + d.id); if (mine.length !== 1 || mine[0][1] !== d.e || mine[0][2] !== d.m) bad.push([day, d.m, mine]); } }
+    D.forEach(reopen); check('1년 모의(60대): 앱을 열면 언제나 살아 있는 줄 1개·아침 설정 그대로', !bad.length, bad.slice(0, 2)); const live = D.filter(d => M.rows.some(r => r[0] === 'k' + d.id)).length; check('1년 뒤 60대 모두 받는 중 · 남은 옛 줄 없음', live === 60 && M.rows.length === 60, [live, M.rows.length]);
+  }
   check('(3) 공용·대표 원고 발송 결과의 만료 번호를 기억', (gs.match(/pushGoneAdd\(/g) || []).length >= 3);
   /* 끊김 감지 */
   const row = (o) => Object.assign(['k' + 'd'.repeat(32), 'x', 1, '', '2026-12-01', '2026-12-23', '', '{}', ''], o || {});
@@ -110,17 +117,17 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   /* (3) 서버가 만료(gone) → 한 번 새로 구독 */
   pg = mkPage({ server: (b, n) => n === 1 ? { ok: false, gone: 1, code: 'gone' } : { ok: true, id: sha(b.e) } });
   r = await pg.P.heal();
-  check('(3) 서버 gone → 예전 구독 끊고 새 주소로 다시(예전 번호 prev) · 결과 renew', r.ok && r.act === 'renew' && pg.calls.unsub === 1 && pg.calls.sub === 1 && pg.calls.posts.length === 2 && pg.calls.posts[1].e !== pg.calls.posts[0].e && !!pg.calls.posts[1].prev, [r, pg.calls]);
+  check('(3) 서버 gone → 예전 구독 끊고 새 주소로 다시(예전 번호 prev) · 결과 resub', r.ok && r.act === 'resub' && pg.calls.unsub === 1 && pg.calls.sub === 1 && pg.calls.posts.length === 2 && pg.calls.posts[1].e !== pg.calls.posts[0].e && !!pg.calls.posts[1].prev, [r, pg.calls]);
   pg = mkPage({ server: () => ({ ok: false, gone: 1 }) });
   r = await pg.P.heal();
-  check('(3) 새 주소도 gone 이면 한 번에서 멈춤(무한 반복 없음)', r.ok === false && r.why === 'gone' && pg.calls.posts.length === 2, [r, pg.calls.posts.length]);
+  check('(3) 새 주소도 gone 이면 한 번에서 멈춤(무한 반복 없음)', r.ok === false && r.why === 'server' && pg.calls.posts.length === 2, [r, pg.calls.posts.length]);
   /* (4) stale → 결과에 표시, [다시 켜기] = repair */
   pg = mkPage({ server: (b) => ({ ok: true, id: sha(b.e), stale: 1, miss: 3 }) });
   r = await pg.P.heal();
   check('(4) 서버 stale → heal 결과 stale:1', r.ok && r.stale === 1, r);
-  pg = mkPage({ server: (b) => ({ ok: true, id: sha(b.e) }) });
-  r = await pg.P.repair();
-  check('(4) [다시 켜기](repair) → 지금 구독 끊고 새 주소로 다시 · 설정(아침) 유지', r.ok && r.act === 'renew' && pg.calls.unsub === 1 && pg.calls.sub === 1 && pg.calls.posts[0].m === 1, [r, pg.calls]);
+  pg = mkPage({ server: (b, n) => ({ ok: true, id: sha(b.e), stale: n === 1 ? 1 : 0 }) }); r = await pg.P.tend();
+  check('(4) 며칠째 도착 기록 없음 → 묻지 않고 새 주소로 다시 · 아침 설정 유지', r.ok && r.act === 'renew' && pg.calls.unsub === 1 && pg.calls.sub === 1 && pg.calls.posts[1].m === 1, [r, pg.calls]);
+  pg = mkPage({ server: (b) => ({ ok: true, id: sha(b.e), stale: 1 }) }); await pg.P.tend(); const st1 = JSON.parse(pg.store.jdj_apush); st1.h = '2026-01-01'; pg.store.jdj_apush = JSON.stringify(st1); await pg.P.tend(); check('(4) 자동 재연결은 7일에 한 번까지', pg.calls.sub === 1, pg.calls);
   /* 허용이 꺼졌거나 알림을 켠 적 없으면 아무것도 안 함 */
   pg = mkPage({ perm: 'denied', server: () => ({ ok: true }) });
   r = await pg.P.heal();
@@ -138,17 +145,21 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   ctx.self = { location: ctx.location, addEventListener: (n, f) => { ev[n] = f; }, registration: { pushManager: { getSubscription: async () => null } }, clients: { claim() {}, matchAll: async () => [] }, skipWaiting() {} };
   vm.createContext(ctx); vm.runInContext(SW, ctx);
   let w = null;
-  ev.pushsubscriptionchange({ oldSubscription: { endpoint: oldEp, options: {} }, newSubscription: { endpoint: newEp, toJSON: () => ({ keys: { p256dh: 'p', auth: 'a' } }) }, waitUntil: p => { w = p; } });
-  await w;
-  check('(2) pushsubscriptionchange → 새 주소 + 예전 번호(prev) + chg:1 로 서버에', posts.length === 1 && posts[0].action === 'pushSub' && posts[0].e === newEp && posts[0].prev === sha(oldEp) && posts[0].chg === 1, posts);
+  const OA = 'a'.repeat(22), NA = 'n'.repeat(22), fire = async (e, pset) => { posts.length = 0; const kv = { pset }; ctx.kvGet = async k => kv[k]; ctx.asstPut = async (k, v) => { kv[k] = v; return true; }; vm.runInContext('kvGet=globalThis.__g;asstPut=globalThis.__p;', Object.assign(ctx, { __g: ctx.kvGet, __p: ctx.asstPut })); ev.pushsubscriptionchange(Object.assign({ waitUntil: p => { w = p; } }, e)); await w; return kv; };
+  const NS = { endpoint: newEp, toJSON: () => ({ keys: { p256dh: 'p', auth: NA } }) }, okPost = () => posts.length === 1 && posts[0].e === newEp && posts[0].prev === sha(oldEp) && posts[0].chg === 1 && posts[0].pf === full(OA + '|' + newEp);
+  await fire({ oldSubscription: { endpoint: oldEp, options: {}, toJSON: () => ({ keys: { auth: OA } }) }, newSubscription: NS }, null); check('(2) 서비스 워커: 새 주소 + 예전 번호 + 같은 기기 증명', okPost(), posts);
+  await fire({ oldSubscription: null, newSubscription: NS }, { id: sha(oldEp), a: OA, vk: '' }); check('(2) 브라우저가 예전 구독을 안 알려 줘도 기기에 남긴 값으로 증명', okPost(), posts);
+  check('auth 값은 보내지 않음(예전 것)', !JSON.stringify(posts).includes(OA));
+  await fire({ oldSubscription: null, newSubscription: NS }, null); check('(2) 증명할 값이 없으면 아무것도 안 보냄(앱 열 때 맞춤)', posts.length === 0, posts);
   check('(5) 서비스 워커 설치·새 판 켜기(install·activate)에서 구독을 끊지 않음', !/unsubscribe\(/.test(SW.slice(SW.indexOf("addEventListener('install'"), SW.indexOf("addEventListener('fetch'"))) && !/pushManager\.subscribe|unsubscribe/.test(SW.slice(0, SW.indexOf("addEventListener('fetch'"))));
   check('(5) 서비스 워커 등록 주소·범위가 판마다 같음(구독은 등록에 붙어 있어 판이 바뀌어도 유지)', /register\(JB\.SITE \+ 'sw\.js', \{ scope: JB\.SITE \}\)/.test(SRC));
 
   /* ---------- 화면 안내 ---------- */
   const H = fs.readFileSync(path.join(ROOT, 'assistant', 'index.html'), 'utf8');
-  check('(6) 카카오톡 안 화면 안내(다른 브라우저로 열기 · Safari로 열기) · 카카오톡일 때만', /id="kakaoTip" hidden>/.test(H) && /다른 브라우저로 열기/.test(H) && /Safari로 열기/.test(H) && /\$\('kakaoTip'\)\.hidden = !\/KAKAOTALK\/i\.test/.test(H));
+  check('(6) 카카오톡 안 화면 안내(다른 브라우저로 열기 · Safari로 열기) · 카카오톡일 때만', /id="kakaoTip" hidden>/.test(H) && /다른 브라우저로 열기/.test(H) && /Safari로 열기/.test(H) && /kk = \/KAKAOTALK\/i\.test/.test(H));
   check('(6) 아이폰 홈 화면 추가 안내 유지', /id="iosTip"/.test(H) && /홈 화면에 추가/.test(H));
-  check('(4) 끊김 안내: stale 일 때만 · 3일에 한 번 · [다시 켜기] = repair', /if \(r && r\.stale\) pushStaleTip\(\)/.test(H) && /3 \* 864e5/.test(H) && />다시 켜기<\/button>/.test(H) && /PUSH\.repair/.test(H) && !/내일 아침 비서톡부터 이 휴대폰으로 와요/.test(H));
+  check('(4) 앱을 열 때 자동 재연결',/PUSH\.tend\(\)\.then/.test(H));
+  // check('(4) 끊김 안내: stale 일 때만 · 3일에 한 번 · [다시 켜기] = repair', /if \(r && r\.stale\) pushStaleTip\(\)/.test(H) && /3 \* 864e5/.test(H) && />다시 켜기<\/button>/.test(H) && /PUSH\.repair/.test(H) && !/내일 아침 비서톡부터 이 휴대폰으로 와요/.test(H));
 
   console.log('스스로 고치는 알림: ' + pass + '개 통과, ' + fail + '개 실패');
   process.exit(fail ? 1 : 0);

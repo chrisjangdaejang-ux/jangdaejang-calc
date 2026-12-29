@@ -659,6 +659,7 @@ html body.gchat-on .jtab{display:flex!important}
       <section class="pan" id="push" hidden aria-labelledby="puT">
         <h2 id="puT">알림 설정 <button type="button" class="x" data-close>닫기</button></h2>
         <p class="pushst" id="pushSt">불러오는 중…</p>
+        <p class="warnbox" id="kakaoTip" hidden>카카오톡 안에서 연 화면은 휴대폰 알림을 받을 수 없어요. 카카오톡 화면의 메뉴에서 <b>다른 브라우저로 열기</b>(아이폰은 <b>Safari로 열기</b>)를 누른 뒤 그 화면에서 알림을 켜 주세요.</p>
         <p class="warnbox" id="iosTip" hidden>아이폰은 사파리 아래 <b>공유</b> 버튼 → <b>홈 화면에 추가</b>를 누른 뒤, 홈 화면에 생긴 아이콘으로 열어야 알림을 받을 수 있어요(iOS 16.4 이상).</p>
         <!-- 12/29 아이폰은 사파리와 홈 화면 앱의 저장 공간이 나뉘어, 사파리에서 연 지인 초대가 홈 화면 앱에서 사라짐(지인 아이폰이 알림을 켤 수 없던 원인) → 초대 번호를 복사해 홈 화면 앱에 붙여 넣기 -->
         <div class="warnbox" id="invCarry" hidden><b>아이폰에서 알림 받는 순서</b><br>① 아래 [초대 번호 복사]를 눌러요.<br>② 사파리 아래 <b>공유</b> 버튼 → <b>홈 화면에 추가</b>를 눌러요.<br>③ 홈 화면에 생긴 아이콘으로 열고 <b>내 비서 → 설정(⚙) → 알림 설정</b>으로 가요.<br>④ [초대 번호 넣기] 칸에 붙여 넣고 [확인]을 누른 뒤, 안내대로 알림을 켜고 <b>허용</b>을 눌러요.<br><button type="button" class="btn ghost" id="invNo">초대 번호 복사</button></div>
@@ -1926,7 +1927,8 @@ html body.gchat-on .jtab{display:flex!important}
 
   /* 알림 설정 */
   function drawPush() {
-    var s = PUSH.state(), on = consent() === 'on', ph = phoneSt();
+    var s = PUSH.state(), on = consent() === 'on', ph = phoneSt(), kk = /KAKAOTALK/i.test(navigator.userAgent || '');
+    $('kakaoTip').hidden = !kk;
     drawTop();   // 켜기·끄기·초대 확인 바로 뒤에도 맨 위 줄이 같은 상태를 보여 주게
     $('iosTip').hidden = !(s.ios && !s.standalone) || !$('invCarry').hidden;
     $('pushSt').textContent = ph === 'no' ? (s.ios ? '이 아이폰은 휴대폰 알림을 받을 수 없어요(iOS 16.4 이상 필요). 새 소식은 이 대화창에 먼저 쌓아 둬요.' : WHY.support) : ph === 'home' ? '휴대폰 알림: 아직 켜지 않았어요. 아이폰은 홈 화면에 추가한 아이콘으로 열어야 켤 수 있어요.' : ph === 'deny' && !s.on ? WHY.denied : s.on ? '휴대폰 알림: 받는 중' + (s.u ? ' · 중요한 소식은 바로 알려 드려요' : '') + '.' : on ? '휴대폰 알림: 꺼져 있어요. 새 소식은 이 대화창에 먼저 쌓아 둬요.' : '맞춤 소식이 꺼져 있어요. 위 [맞춤 소식 받기]를 누르면 휴대폰 알림 허용도 함께 물어봐요.';
@@ -2871,7 +2873,7 @@ html body.gchat-on .jtab{display:flex!important}
     erDecorate(); setTimeout(erDecorate, 1500);
   })();
   try { PUSH.touch(); } catch (e) {}
-  try { if (PUSH.heal) PUSH.heal().then(function () { drawPush(); }).catch(function () {}); } catch (e) {}   // 알림 주소가 바뀌거나 서버에서 지워져도 앱을 열면 조용히 다시 연결(대표 12/18)
+  try { if (PUSH.tend) PUSH.tend().then(function (r) { drawPush(); if (r && r.ask) { $('pushMsg').textContent = '며칠째 이 휴대폰에 아침 알림이 도착한 기록이 없어요. [휴대폰 알림 끄기]를 누른 뒤 다시 켜 주세요.'; } }).catch(function () {}); } catch (e) {}   // 알림 주소가 바뀌거나 서버에서 지워져도 앱을 열면 조용히 다시 연결(대표 12/18)
   try { ownerTestSync(); } catch (e) {}
   /* 12/29(대표 09:19 '원인을 찾아 재발하지 않게'): 서비스 워커가 남긴 '오늘 아침 알림이 몇 분 만에 왔는지'(kv/lat, 이 기기 안에만)가 10분 이상이면
      늦었다는 사실과 이 브라우저 이름 그대로의 설정 방법을 하루 한 번 보여 줌. 안드로이드만(아이폰은 절전 설정이 달라 안내하지 않음) */

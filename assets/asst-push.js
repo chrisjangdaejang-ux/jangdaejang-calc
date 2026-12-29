@@ -84,6 +84,29 @@
     var s = load();
     return { support: support(), perm: typeof Notification !== 'undefined' ? Notification.permission : 'default', on: !!s.id, m: !!s.m, u: !!s.u, ios: ios(), standalone: standalone() };
   }
+  /* 한 번 켜면 계속(대표 12/27·12/29): 이 기기 브라우저가 만든 구독의 auth 를 이 기기에만 기억해 두고, 알림 주소가 바뀌면 SHA-256(예전 auth | 새 주소)로 '같은 기기'임을 서버에 증명.
+     서비스 워커(kv/pset)도 같은 값을 써서 앱을 열지 않아도 주소 바뀜을 스스로 알림. auth 자체는 다시 보내지 않음 */
+  function hexOf(t) { try { return root.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(t))).then(function (h) { return Array.prototype.map.call(new Uint8Array(h), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }).catch(function () { return ''; }); } catch (e) { return Promise.resolve(''); } }
+  function proof(a, ep) { return /^[A-Za-z0-9_-]{16,32}$/.test(String(a || '')) ? hexOf(a + '|' + ep) : Promise.resolve(''); }
+  function keep(id, a, k) { try { var T = root.JDJ_ATHREAD; if (T && T.kvPut) T.kvPut('pset', id && a ? { id: id, a: a, vk: String(k || '') } : null); } catch (e) {} }
+  /** 구독 얻기: 있으면 그대로, 다른 열쇠로 만든 옛 구독이거나 renew 면 끊고 새로 */
+  function take(r, k, renew) {
+    return r.pushManager.getSubscription().then(function (old) {
+      var bad = !!renew;
+      try { var ok = old && old.options && old.options.applicationServerKey; if (ok) { var x = new Uint8Array(ok), y = b64u(k); if (x.length !== y.length || Array.prototype.some.call(x, function (v, i) { return v !== y[i]; })) bad = true; } } catch (e) {}
+      if (old && !bad) return { sub: old, made: false };
+      return (old ? old.unsubscribe().catch(function () { return false; }) : Promise.resolve(true)).then(function () { return r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k) }); }).then(function (n) { return { sub: n, made: true }; });
+    });
+  }
+  /** 서버에 신청. 서버가 '만료된 주소(gone)'라 하면 딱 한 번 새로 구독해 다시 */
+  function send(r, k, opt, pv, prev, a, renew, again) {
+    return take(r, k, renew).then(function (t) {
+      return Promise.all([dgOf(r), proof(a, t.sub.endpoint)]).then(function (v) {
+        var b = subBody(t.sub.endpoint, opt, pv, prev, keysOf(t.sub), v[0]); if (b.prev && v[1]) b.pf = v[1];
+        return post(b);
+      }).then(function (res) { return res && res.gone && !again ? send(r, k, opt, pv, prev, a, true, true) : { res: res, sub: t.sub, made: t.made || !!renew }; });
+    });
+  }
   /** 알림 받기 → {ok, why:'support'|'ios'|'denied'|'nokey'|'server'} */
   function subscribe(opt, pv) {
     if (!support()) return Promise.resolve({ ok: false, why: ios() && !standalone() ? 'ios' : 'support' });
@@ -93,11 +116,12 @@
         if (!k) return { ok: false, why: 'nokey' };
         return reg().then(function (r) {
           if (!r) return { ok: false, why: 'support' };
-          return r.pushManager.getSubscription().then(function (old) { return old || r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k) }); })
-            .then(function (sub) {
-              return dgOf(r).then(function (dg) { return post(subBody(sub.endpoint, opt, pv, prevId(), keysOf(sub), dg)); }).then(function (res) {
+          return send(r, k, opt, pv, prevId(), load().a).then(function (z) {
+              var sub = z.sub;
+              return Promise.resolve(z.res).then(function (res) {
                 if (!res || !res.ok || !res.id || !keysOf(sub) || res.k === false) return { ok: false, why: 'server' };   // 12/29 열쇠가 없으면 서버가 아침 원고를 보낼 수 없음 → 켜졌다고 하지 않음
-                ls.set(STORE, JSON.stringify({ kv: keysOf(sub) ? 1 : 0, id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, g: (opt && opt.urgent ? (opt.codes || []) : []).map(String).filter(function (c) { return CODE.test(c); }).slice(0, 3), pv: pv ? 1 : 0, t: today(), h: today(), ep: String(sub.endpoint || '').slice(-24), os: sessMark(), o: res.o ? 1 : 0 })); ls.del(PREV);
+                keep(res.id, keysOf(sub).a, k);
+                ls.set(STORE, JSON.stringify({ a: keysOf(sub).a, kv: keysOf(sub) ? 1 : 0, id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, g: (opt && opt.urgent ? (opt.codes || []) : []).map(String).filter(function (c) { return CODE.test(c); }).slice(0, 3), pv: pv ? 1 : 0, t: today(), h: today(), ep: String(sub.endpoint || '').slice(-24), os: sessMark(), o: res.o ? 1 : 0 })); ls.del(PREV);
                 return { ok: true, o: res.o ? 1 : 0, k: res.k ? 1 : 0 };
               });
             });
@@ -109,7 +133,7 @@
   function unsubscribe() {
     return reg().then(function (r) { return r ? r.pushManager.getSubscription() : null; }).then(function (sub) {
       var was = load().id; if (/^[a-f0-9]{32}$/.test(String(was || ''))) ls.set(PREV, String(was));
-      ls.del(STORE);
+      ls.del(STORE); keep('', '');
       if (!sub) return { ok: true };
       var e = sub.endpoint;
       return sub.unsubscribe().catch(function () {}).then(function () { return post(unsubBody(e)); }).then(function () { return { ok: true }; });
@@ -133,7 +157,8 @@
   function idOf(ep) {
     try { if (!root.crypto || !root.crypto.subtle || typeof TextEncoder === 'undefined') return Promise.resolve(''); return root.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(ep))).then(function (h) { return Array.prototype.map.call(new Uint8Array(h), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('').slice(0, 32); }).catch(function () { return ''; }); } catch (e) { return Promise.resolve(''); }
   }
-  function heal(force) {
+  /* renew: 지금 구독을 끊고 새 주소로(며칠째 도착 기록이 없을 때). 결과 stale: 서버가 '보낸 날 3일 이상 도착 기록 없음'이라 함 */
+  function heal(force, renew) {
     var s = load();
     if (!support() || typeof Notification === 'undefined' || Notification.permission !== 'granted') return Promise.resolve({ ok: true, act: 'none' });
     if (!s.id && !sessMark()) return Promise.resolve({ ok: true, act: 'none' });   // 알림을 켠 적 없고 로그인도 안 한 기기는 건드리지 않음
@@ -143,25 +168,34 @@
         if (!r) return { ok: false, act: 'none', why: 'support' };
         return r.pushManager.getSubscription().then(function (old) {
           if (!old && !s.id) return { ok: true, act: 'none' };   // 기록도 구독도 없음 = 알림을 켠 적 없음(로그인만으로 새로 구독하지 않음)
-          var made = !old;
-          return (old ? Promise.resolve(old) : r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k) })).then(function (sub) {
-            return idOf(sub.endpoint).then(function (cur) {
-              var ep = String(sub.endpoint || '').slice(-24), moved = !s.id || !!(s.ep && s.ep !== ep) || !!(cur && cur !== s.id);
-              var needKeys = !s.kv && !!keysOf(sub);   // 예전에 켠 기기: 공개 키를 아직 안 보냈으면 한 번 보냄(12/18 원고 직접 싣기)
-              var sm = sessMark(), needOwn = !!sm && (s.os !== sm || (s.o !== 1 && Date.now() - (+s.hs || 0) > 10 * 60e3));   // 로그인 세션이 새로 생겼거나 바뀌었거나, 아직 대표 기기 확인 전이면 다시 알림
-              if (!force && !made && !moved && !needKeys && !needOwn && s.h === today()) return { ok: true, act: 'none' };
-              if (!force && s.u && !(s.g && s.g.length) && !made && !moved && !needKeys && !needOwn) { s.h = today(); ls.set(STORE, JSON.stringify(s)); return { ok: true, act: 'none', why: 'keep-urgent' }; }   // 예전 판 기기: 관심 지역을 몰라 '중요 알림' 지역이 지워지지 않게 주소가 그대로면 건너뜀
-              if (sm) s.hs = Date.now();
-              return dgOf(r).then(function (dg) { return post(subBody(sub.endpoint, { morning: s.m !== 0, urgent: !!s.u, codes: s.g || [] }, !!s.pv, s.id, keysOf(sub), dg)); }).then(function (res) {
-                if (!res || !res.ok || !res.id) { if (sm) ls.set(STORE, JSON.stringify(s)); return { ok: false, act: made ? 'resub' : 'sync', why: 'server' }; }
-                s.id = res.id; s.ep = ep; s.h = today(); if (keysOf(sub)) s.kv = 1; if (sm) s.os = sm; s.o = res.o ? 1 : 0; if (s.m == null) s.m = 1; if (!s.t) s.t = today(); ls.set(STORE, JSON.stringify(s));
-                return { ok: true, act: made ? 'resub' : 'sync', o: res.o ? 1 : 0, k: res.k ? 1 : 0 };
-              });
+          return idOf(old ? old.endpoint : '').then(function (cur) {
+            var ep = old ? String(old.endpoint || '').slice(-24) : '', moved = !old || !s.id || !!(s.ep && s.ep !== ep) || !!(cur && cur !== s.id);
+            var kk = old ? keysOf(old) : null, needKeys = !!kk && !s.kv;   // 예전에 켠 기기: 공개 키를 아직 안 보냈으면 한 번 보냄(12/18)
+            if (kk && !moved && s.a !== kk.a) { s.a = kk.a; ls.set(STORE, JSON.stringify(s)); keep(s.id, kk.a, k); }   // 증명값을 아직 안 남긴 예전 기기: 이 기기 안에만 남김(서버는 부르지 않음)
+            var sm = sessMark(), needOwn = !!sm && (s.os !== sm || (s.o !== 1 && Date.now() - (+s.hs || 0) > 10 * 60e3));   // 로그인 세션이 새로 생겼거나 바뀌었거나, 아직 대표 기기 확인 전이면 다시 알림
+            if (!force && !moved && !needKeys && !needOwn && s.h === today()) return { ok: true, act: 'none' };
+            if (!force && s.u && !(s.g && s.g.length) && !moved && !needKeys && !needOwn) { s.h = today(); ls.set(STORE, JSON.stringify(s)); return { ok: true, act: 'none', why: 'keep-urgent' }; }   // 예전 판 기기: 관심 지역을 몰라 '중요 알림' 지역이 지워지지 않게 주소가 그대로면 건너뜀
+            if (sm) s.hs = Date.now();
+            return send(r, k, { morning: s.m !== 0, urgent: !!s.u, codes: s.g || [] }, !!s.pv, s.id, s.a, renew).then(function (z) {
+              var res = z.res, ks = keysOf(z.sub);
+              if (!res || !res.ok || !res.id) { if (sm) ls.set(STORE, JSON.stringify(s)); return { ok: false, act: z.made ? 'resub' : 'sync', why: 'server' }; }
+              s.id = res.id; s.ep = String(z.sub.endpoint || '').slice(-24); s.h = today(); if (ks) { s.kv = 1; s.a = ks.a; keep(res.id, ks.a, k); } if (sm) s.os = sm; s.o = res.o ? 1 : 0; if (s.m == null) s.m = 1; if (!s.t) s.t = today(); ls.set(STORE, JSON.stringify(s));
+              return { ok: true, act: renew ? 'renew' : z.made ? 'resub' : 'sync', o: res.o ? 1 : 0, k: res.k ? 1 : 0, stale: res.stale ? 1 : 0 };
             });
           });
         });
       });
     }).catch(function () { return { ok: false, act: 'none', why: 'error' }; });
+  }
+  /** 앱을 열 때: 조용히 확인하고, 며칠째 도착 기록이 없으면 묻지 않고 새 주소로 다시 연결(7일에 한 번까지). 아이폰은 새 구독이 막힐 수 있어 스스로 끊지 않고 결과만 알림 */
+  function tend() {
+    return heal().then(function (r) {
+      if (!r || !r.stale) return r;
+      var s = load(); if (ios()) return { ok: true, act: r.act, stale: 1, ask: 1 };
+      if (Date.now() - (+s.rn || 0) < 7 * 864e5) return r;
+      s.rn = Date.now(); ls.set(STORE, JSON.stringify(s));
+      return heal(true, true);
+    });
   }
   /** 시험 알림: 서버 없이 이 기기에서만 */
   function test(title, body, url) {
@@ -175,7 +209,7 @@
     }).catch(function () { return { ok: false, why: 'support' }; });
   }
 
-  var API = { dgOf: dgOf, idOf: idOf, STORE: STORE, support: support, ios: ios, standalone: standalone, state: state, subscribe: subscribe, keysOf: keysOf, unsubscribe: unsubscribe, touch: touch, heal: heal, test: test, subBody: subBody, unsubBody: unsubBody, openBody: openBody };
+  var API = { dgOf: dgOf, idOf: idOf, STORE: STORE, support: support, ios: ios, standalone: standalone, state: state, subscribe: subscribe, keysOf: keysOf, unsubscribe: unsubscribe, touch: touch, heal: heal, tend: tend, proof: proof, test: test, subBody: subBody, unsubBody: unsubBody, openBody: openBody };
   root.JDJ_APUSH = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

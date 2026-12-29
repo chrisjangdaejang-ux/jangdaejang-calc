@@ -154,11 +154,19 @@ async function asstMsgs(A, sn, qa, J, fresh) {
 self.addEventListener('pushsubscriptionchange', e => {
   e.waitUntil((async () => {
     try {
-      const old = e.oldSubscription, opts = (old && old.options) || null;
-      const sub = e.newSubscription || (opts && opts.applicationServerKey ? await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: opts.applicationServerKey }) : null);
-      const api = self.JDJ_PUSH_API || (await fetch(BASE + 'assets/agents.js').then(r => r.text()).then(t => (/const API = '([^']+)'/.exec(t) || [])[1]).catch(() => ''));
-      let k = null; try { const j = sub && sub.toJSON ? sub.toJSON() : null; if (j && j.keys && j.keys.p256dh && j.keys.auth) k = { p: String(j.keys.p256dh), a: String(j.keys.auth) }; } catch (x) {}   // 12/23 새 알림 줄에도 공개 키(원고를 알림에 실으려면 필요)
-      if (sub && api) await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action: 'pushSub', e: sub.endpoint, m: 1, g: [], pv: 0 }, k ? { k } : {})) }).catch(() => null);
+      /* 12/29 앱을 열지 않아도 계속 오게: 화면이 남긴 kv/pset {id, a, vk}(이 기기 안에만)로 새로 구독하고, SHA-256(예전 auth | 새 주소)로 같은 기기임을 증명.
+         서버가 확인하면 예전 설정(아침 켬·끔, 지역) 그대로 새 줄로 바꿈. 증명할 값이 없으면 보내지 않고, 앱을 다음에 열 때 화면(heal)이 맞춤 */
+      const hx = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))).map(b => ('0' + b.toString(16)).slice(-2)).join('');
+      const old = e.oldSubscription, P = await kvWait(kvGet('pset'), 1500).catch(() => null) || {}, okeys = old && old.toJSON ? (old.toJSON() || {}).keys || {} : {};
+      let vk = (old && old.options && old.options.applicationServerKey) || null;
+      if (!vk && /^[A-Za-z0-9_-]{80,100}$/.test(String(P.vk || ''))) { const b = atob(P.vk.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((P.vk.length + 3) % 4)); vk = Uint8Array.from(b, c => c.charCodeAt(0)); }
+      const sub = e.newSubscription || await self.registration.pushManager.getSubscription() || (vk ? await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vk }) : null);
+      const j = sub && sub.toJSON ? sub.toJSON() : null, k = j && j.keys && j.keys.p256dh && j.keys.auth ? { p: String(j.keys.p256dh), a: String(j.keys.auth) } : null;
+      const prev = old && old.endpoint ? (await hx(String(old.endpoint))).slice(0, 32) : /^[a-f0-9]{32}$/.test(String(P.id || '')) ? P.id : '', a = String((prev === P.id && P.a) || okeys.auth || P.a || '');
+      if (!k || !prev || !a) return;
+      const api = await ackApi(); if (!api) return;
+      const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushSub', e: sub.endpoint, m: 1, g: [], pv: 0, chg: 1, k, prev, pf: await hx(a + '|' + sub.endpoint) }), signal: AbortSignal.timeout(20000) }).then(x => x.json()).catch(() => null);
+      if (r && r.ok && r.id) await asstPut('pset', { id: r.id, a: k.a, vk: P.vk || '' });
     } catch (err) {}
   })());
 });
