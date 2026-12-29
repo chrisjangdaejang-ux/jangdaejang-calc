@@ -117,7 +117,7 @@
         if (!k) return { ok: false, why: 'nokey' };
         return reg().then(function (r) {
           if (!r) return { ok: false, why: 'support' };
-          return offMark(0).then(function () { ls.del(OFFP); return send(r, k, opt, pv, prevId(), load().a); }).then(function (z) {
+          return offMark(0).then(function () { ls.del(OFFP); ls.del(OFFR); return send(r, k, opt, pv, prevId(), load().a); }).then(function (z) {
               var sub = z.sub;
               return Promise.resolve(z.res).then(function (res) {
                 if (!res || !res.ok || !res.id || !keysOf(sub) || res.k === false) return { ok: false, why: 'server' };   // 12/29 열쇠가 없으면 서버가 아침 원고를 보낼 수 없음 → 켜졌다고 하지 않음
@@ -133,7 +133,8 @@
   }
   /* 끈 알림 가운데 서버가 '지웠다'고 답하지 않은 것(최근 5개) — 앱을 열 때마다 다시 지워 달라고 함. 한 줄 = {e: 주소} 또는 {id, pd: 증명}(주소를 잃었을 때).
      '목록이 비었다'가 아니라 '서버가 하나하나 지웠다고 답했다'만 완료로 봄(ChatGPT #881) */
-  var OFFQ = 'jdj_apush_off', OFFP = 'jdj_apush_offp';   // OFFP: 끄는 순간 기기 저장소(pset)를 못 읽어 서비스 워커가 바꿔 둔 주소가 있는지 아직 모름
+  var OFFQ = 'jdj_apush_off', OFFP = 'jdj_apush_offp', OFFR = 'jdj_apush_offr';   // OFFR: 서버가 '줄은 없는데 옛 기록이 남았다'고 답함 — 다시 켜기 전까지 지웠다고 하지 않음
+  //   // OFFP: 끄는 순간 기기 저장소(pset)를 못 읽어 서비스 워커가 바꿔 둔 주소가 있는지 아직 모름
   /** kv/poff = 1: 사용자가 껐음 — 서비스 워커의 자동 이어받기보다 끄기가 먼저(sw.js) */
   function offMark(v) { try { var T = root.JDJ_ATHREAD; return T && T.kvSet ? Promise.race([T.kvSet('poff', v || null), new Promise(function (y) { setTimeout(y, 1500); })]).catch(function () {}) : Promise.resolve(); } catch (e) { return Promise.resolve(); } }
   function offOk(x) { return !!x && typeof x === 'object' && (typeof x.e === 'string' && /^https:\/\//.test(x.e) && x.e.length <= 800 || /^[a-f0-9]{32}$/.test(String(x.id || '')) && /^[a-f0-9]{64}$/.test(String(x.pd || ''))); }
@@ -142,11 +143,12 @@
   function offSave(a) { if (a.length) ls.set(OFFQ, JSON.stringify(a.slice(-5))); else ls.del(OFFQ); return offList().length === Math.min(5, a.length); }
   var offRun = Promise.resolve(), offRest = false;   // offRest: 서버가 '줄은 없는데 기록이 남았다'고 답함
   /** 서비스 워커가 앱을 열지 않은 사이 새 주소로 바꿔 두었을 수 있음(kv/pset) → {id, a} */
-  function psetOf() { try { var T = root.JDJ_ATHREAD; if (!T || !T.kvPeek) return Promise.resolve(null); return Promise.race([T.kvPeek('pset'), new Promise(function (y) { setTimeout(function () { y(undefined); }, 1500); })]).catch(function () { return undefined; }); } catch (e) { return Promise.resolve(null); } }
+  function psetOf() { return peekOf('pset').then(function (P) { return P === undefined ? undefined : peekOf('pmv').then(function (t) { return t === undefined || Date.now() - (+t || 0) < 120000 ? undefined : P; }); }); }   // pmv: 서비스 워커가 지금 주소를 옮기는 중(2분) — 끝날 때까지 모름
+  function peekOf(k) { try { var T = root.JDJ_ATHREAD; if (!T || !T.kvPeek) return Promise.resolve(null); return Promise.race([T.kvPeek(k), new Promise(function (y) { setTimeout(function () { y(undefined); }, 1500); })]).catch(function () { return undefined; }); } catch (e) { return Promise.resolve(null); } }
   function offKey(x) { return x.e || x.id; }
   /** 목록의 것을 하나씩 서버에 요청 → 서버가 지웠다고 답하지 않은 것들 */
   function offSend(a) {
-    return a.reduce(function (p, x) { return p.then(function (left) { return post(x.e ? unsubBody(x.e) : { action: 'pushUnsub', id: x.id, pd: x.pd }).then(function (r) { if (r && r.ok && r.left) offRest = true; return r && r.ok ? left : left.concat([x]); }); }); }, Promise.resolve([]));
+    return a.reduce(function (p, x) { return p.then(function (left) { return post(x.e ? unsubBody(x.e) : { action: 'pushUnsub', id: x.id, pd: x.pd }).then(function (r) { if (r && r.ok && r.left) { offRest = true; ls.set(OFFR, '1'); } return r && r.ok ? left : left.concat([x]); }); }); }, Promise.resolve([]));
   }
   /** 밀린 삭제 다시 요청. live = 지금 받고 있는 주소·번호(지우지 않음) → 남은 수 */
   function offFlush(live) {
@@ -165,7 +167,7 @@
         var P = v[2], pid = P && /^[a-f0-9]{32}$/.test(String(P.id || '')) && P.id !== id && P.id !== v[0] ? String(P.id) : '';
         return (pid ? proofOff(P.a, pid) : Promise.resolve('')).then(function (pp) { v.push(pid, pp); return v; });
       }).then(function (v) {
-        var q = offList(), lost = v[2] === undefined; offRest = false;   // pset 을 읽지 못했으면 다른 주소가 있는지 모름 → 지웠다고 하지 않음
+        var q = offList(), lost = v[2] === undefined; offRest = ls.get(OFFR) === '1';   // pset 을 읽지 못했으면 다른 주소가 있는지 모름 → 지웠다고 하지 않음
         if (v[3]) { if (v[4]) q.push({ id: v[3], pd: v[4] }); else lost = true; }
         if (id && v[0] !== id) { if (v[1]) q.push({ id: id, pd: v[1] }); else lost = true; }   // 서버에 올린 번호가 지금 주소와 다르거나 주소를 잃음 → 예전 줄도 증명으로 지움. 증명값이 없는 옛 기기면 지웠다고 하지 않음
         /* 지금 주소는 맨 나중에: 서비스 워커가 '예전→지금'으로 옮기는 요청과 겹쳐도, 예전 줄을 먼저 지우면 옮기기가 거절되고 이미 옮겨졌으면 마지막에 지금 줄이 지워짐 */
@@ -232,7 +234,11 @@
   }
   /** 앱을 열 때: 조용히 확인하고, 며칠째 도착 기록이 없으면 묻지 않고 새 주소로 다시 연결(7일에 한 번까지). 아이폰은 새 구독이 막힐 수 있어 스스로 끊지 않고 결과만 알림 */
   function tend() {
-    if (!load().id && ls.get(OFFP) === '1') return unsubscribe().then(function () { return { ok: true, act: 'none' }; });   // 껐는데 확인이 덜 된 것 마저 확인(새로 구독하지 않음)
+    /* 껐는데 확인이 덜 됐거나, 끈 뒤 서비스 워커가 늦게 옮긴 주소(pset)가 남았으면 마저 지움(새로 구독하지 않음) */
+    if (!load().id) return (ls.get(OFFP) === '1' ? Promise.resolve(1) : peekOf('poff').then(function (o) { return o === 1 ? peekOf('pset') : null; })).then(function (z) { return z ? unsubscribe().then(function () { return { ok: true, act: 'none' }; }) : tend2(); });
+    return tend2();
+  }
+  function tend2() {
     return reg().then(function (r) { return r ? r.pushManager.getSubscription() : null; }).catch(function () { return null; }).then(function (sub) { var id = load().id; return id ? { e: sub ? String(sub.endpoint || '') : '-', id: id } : null; }).then(offFlush).then(function () { return heal(); }).then(function (r) {
       if (!r || !r.stale) return r;
       var s = load(); if (ios()) return { ok: true, act: r.act, stale: 1, ask: 1 };
