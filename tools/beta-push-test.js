@@ -34,5 +34,13 @@ check('계획: 운영자 아니면 거절', ctx.f(false, 'x'.repeat(22), '1').er
 check('계획: 토큰 없으면 만듦·켜짐 상태 그대로', ctx.f(true, '', '0').make === true && ctx.f(true, '', '0').open === false);
 check('계획: 토큰 있으면 그대로', ctx.f(true, 'a'.repeat(22), '1').make === false && ctx.f(true, 'a'.repeat(22), '1').open === true);
 
+/* 12/29 지인 아이폰: 초대가 홈 화면 앱으로 이어지지 않음 · 신청되지 않았는데 '받는 중'만 보임 */
+const inv = page.slice(page.indexOf('12/29 아이폰 지인 초대 이어 주기'), page.indexOf("$('pushOn').addEventListener('click', function () { if (!PUSH_OK) return;"));
+check('아이폰 초대: 서버가 맞다고 한 뒤에만 저장', inv.indexOf("st.set('jdj_beta_tok', tok)") > inv.indexOf('if (!r || !r.ok) return') && inv.indexOf("action: 'betaJoin'") > 0 && (inv.match(/st\.set\('jdj_beta_tok'/g) || []).length === 1);
+check('아이폰 초대: 홈 화면 앱에서만 넣는 칸 · 사파리에서만 복사 안내', /\$\('invPaste'\)\.hidden = !\(!PUSH_OK && s0\.ios && s0\.standalone\)/.test(inv) && /\$\('invCarry'\)\.hidden = !\(s0\.ios && !s0\.standalone && betaTok\(\)\)/.test(inv));
+const rx = v => { const m = /[?&]beta=([a-z0-9]{16,40})(?:[&#]|$)/i.exec(v) || /^([a-z0-9]{16,40})$/i.exec(v); return m ? m[1] : ''; };
+check('초대 번호 모양: 번호·링크만', inv.includes('/[?&]beta=([a-z0-9]{16,40})(?:[&#]|$)/i') && rx('a'.repeat(22)) && rx('https://x/assistant/?beta=' + 'b'.repeat(22)) && !rx('https://x/') && !rx('<b>') && !rx('a b'.repeat(9)));
+check("맞춤 소식: 휴대폰 알림이 실제로 켜졌을 때만 '받는 중'만 보임", /if \(on && !PUSH_OK\) lb \+= ' · 휴대폰 알림은 준비 중'; else if \(on && ps\.support && !\(ps\.on && ps\.perm === 'granted'\)\) lb \+= ' · 휴대폰 알림 꺼짐';/.test(page));
+
 console.log('지인 베타 알림 확인: ' + ok + '개 통과, ' + bad + '개 실패');
 process.exit(bad ? 1 : 0);
