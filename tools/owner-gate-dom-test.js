@@ -15,7 +15,7 @@ const L = [{ code: '11710', dong: '잠실동', apt: '리센츠', band: '84㎡대
 const S = { '11710': { g: '11710', date: today, trades: [], rents: [{ a: '리센츠', b: '84㎡대', d: '잠실동', dt: '20261227', dep: 163000, mo: 0, ty: '신규' }, { a: '리센츠', b: '84㎡대', d: '잠실동', dt: '20261225', dep: 135000, mo: 0, ty: '갱신', pre: 129000, up: 4.7 }] },
   '11650': { g: '11650', date: today, trades: [], rents: [] }, '41135': { g: '41135', date: today, trades: [], rents: [] }, '11440': { g: '11440', date: today, trades: [], rents: [] } };
 const W = A.myWeek(L, S, {}, today).card;
-check('84㎡ 거래 줄 + 거래 없는 단지는 이름·평형 그대로 묶음', W.list[0].indexOf('리센츠 84㎡(25평)대 · 전월세 2건') === 0 && W.list[1] === '리센츠 59㎡(18평)대, 디팰리스 114㎡(34평)대, 푸른마을(정자동) 84㎡(25평)대, 푸른마을(창전동) 84㎡(25평)대 — 이번 주 새 거래 없음', W.list);
+check('84㎡ 거래 줄 + 거래 없는 단지는 이름·평형 그대로 묶음', W.list[0].indexOf('리센츠 전용 84㎡대 · 전월세 2건') === 0 && W.list[1] === '리센츠 전용 59㎡대, 디팰리스 전용 114㎡대, 푸른마을(정자동) 전용 84㎡대, 푸른마을(창전동) 전용 84㎡대 — 이번 주 새 거래 없음', W.list);
 check('묶음 줄에도 단지마다 단지 정보(평형 포함)', W.rows[1].ds.length === 4 && W.rows[1].ds[0].band === '59㎡대' && W.rows[1].ds[2].code === '41135');
 const twin = d => L.some(x => x !== d && x.apt === d.apt && (x.code !== d.code || x.dong !== d.dong));
 const exp = O.groupLines(L.map(d => Object.assign(O.expectLine(d, S[d.code], null, today, twin(d)), { d })));
@@ -41,7 +41,7 @@ const BN = bandsOf([['59㎡대', 10], ['84㎡대', 20], ['114㎡대', 6]]);
   check('기준 주소 없으면 통과시키지 않음', CL(e, ['/mine/' + Q], null).length > 0 && CL(e, ['/mine/' + Q], 'https://x.invalid/').length > 0);
   const c = { combo: true, ds: [e.d, { code: '11710', dong: '잠실동', apt: '리센츠', band: '59㎡대' }] }, hs = ['/jangdaejang-calc/mine/' + Q, '/jangdaejang-calc/mine/' + Q.replace('&b=84', '&b=59')];
   check('묶음 줄: 정상 통과·둘째만 외부면 실패', CL(c, hs, GH).length === 0 && CL(c, [hs[0], 'https://example.invalid' + hs[1]], GH).length === 1);
-  check("평형 '59㎡' 표시도 평 병기", O.bandPy('59㎡') === '59㎡(18평)대' && A.bandPy('59㎡') === '59㎡(18평)대'); }
+  check("평형 '59㎡' 표시 — 화면·독립 계산기 같은 글자", O.bandPy('59㎡') === '전용 59㎡대' && A.bandPy('59㎡') === '전용 59㎡대'); }
 (async () => {
   let pw = null; try { pw = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) {}
   if (!pw) { console.log('playwright 없음 — 화면 부분 건너뜀'); console.log(`owner-gate-dom: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0); }
@@ -59,9 +59,9 @@ const BN = bandsOf([['59㎡대', 10], ['84㎡대', 20], ['114㎡대', 6]]);
   check('오류 주입 — 가격 칸 삭제: 관문 실패', !O.compareLine(exp[0], v[0].t).ok && v[0].t !== v[0].dl, v[0]);
   v = await read(html.replace('<span class="omdj-n">', '<span class="omdj-n" style="display:none">'));
   check('오류 주입 — 가격 칸 숨김: 관문 실패', !O.compareLine(exp[0], v[0].t).ok, v[0]);
-  v = await read(html.replace(/<a class="omdj-na"[^>]*>(리센츠 59㎡\(18평\)대)<\/a>/, '$1'));
+  v = await read(html.replace(/<a class="omdj-na"[^>]*>(리센츠 전용 59㎡대)<\/a>/, '$1'));
   check('오류 주입 — 묶음 줄 단지 링크 하나 빠짐: 링크 수로 잡힘', v[1].links === 3, v[1]);
-  v = await read(html.replace('>리센츠 59㎡(18평)대</a>', '>리센츠</a>'));
+  v = await read(html.replace('>리센츠 전용 59㎡대</a>', '>리센츠</a>'));
   check('오류 주입 — 묶음 줄 평형 빠짐: 관문 실패', !O.compareLine(exp[1], v[1].t).ok, v[1]);
   /* 차단 2 반례: 보이는 글자·data-line 은 그대로, 링크 대상만 틀림 → 링크 대조가 잡아야 함 */
   check('정상: 링크 대상 대조 통과(거래 줄·묶음 줄)', !CL(exp[0], v0[0].hrefs).length && !CL(exp[1], v0[1].hrefs).length, v0.map(x => x.hrefs));

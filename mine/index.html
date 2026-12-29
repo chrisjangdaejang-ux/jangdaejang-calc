@@ -954,6 +954,7 @@ let DNC = {};
 function dnChips(){ const el = $('djChips'); if (el && window.JDJ_DNAV) el.innerHTML = JDJ_DNAV.chipsHtml(DNC); }
 /* 관리비(assets/kcost-view.js, 공개 data/kcost/{시·도}.json — K-apt 공개 관리비, engine 44 문서 78번): 핵심 숫자 한 줄 + 더 보기, 없으면 칸 전체를 숨김 */
 function fillKc(d, area){
+  if (CUR && CUR.d && window.JDJ_TLIST && JDJ_TLIST.tagBands) JDJ_TLIST.tagBands($('res'), CUR.d);   // 평형 단추에 공급면적 평형(대표 12/29)
   const el = $('kcSec'); if (!el || !window.JDJ_KCOST) return;
   el.hidden = true; el.innerHTML = '';
   const sd = S.sd, key = S.dkey;

@@ -118,9 +118,9 @@ button.more[hidden]{display:none}
     ALL = await T.loadTx(k, g, { idx: TXI, from: loadedFrom });
   } else if (K.txOnly) { $('status').innerHTML = '<div class="st-empty"><b>자료 없음</b><br>이 지역의 ' + K.t + ' 공개 거래 자료가 아직 없어요.</div>'; return; }
   else {
-    var D = await Promise.all([get(K.file(g)), K.file2 ? get(K.file2(g)) : null, K.sup && T.preSupply ? T.preSupply(g, get) : null]);   // 평형(공급면적, 대표 12/20 13:12)
+    var D = await Promise.all([get(K.file(g)), K.file2 ? get(K.file2(g)) : null, (K.sup || K.supA) && T.preSupply ? T.preSupply(g, get) : null]);   // 평형(공급면적, 대표 12/20 13:12)
     if (!D[0]) { $('status').innerHTML = '<div class="st-err"><b>자료를 불러오지 못했어요</b><br>일시적인 연결 지연으로 공개 거래 자료를 받아오지 못했어요. 잠시 뒤 다시 시도해 주세요.<br><button type="button" onclick="location.reload()">다시 불러오기</button></div>'; return; }
-    ALL = T.rowsOf(k, D[0], D[1]);
+    ALL = T.rowsOf(k, D[0], D[1], g);
   }
   if (!ALL || (!ALL.length && !TXI)) { $('status').innerHTML = '<div class="st-empty"><b>자료 없음</b><br>이 지역의 ' + K.t + ' 공개 거래 자료가 없어요.</div>'; return; }
   latest = latest || (ALL[0] && ALL[0].date) || '';

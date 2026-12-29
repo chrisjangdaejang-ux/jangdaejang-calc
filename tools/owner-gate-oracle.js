@@ -81,8 +81,27 @@ function gather(d, S, hist, today) {
   return { tr, rt };
 }
 /** 한 줄의 기대값(구조 + 글자). S 가 null 이면 자료를 못 받은 것 */
-/** '114㎡대' → '114㎡(34평)대'(화면 assistant-core bandPy 와 따로 만든 같은 규칙) */
-function bandPy(b) { const m = /^(\d+(?:\.\d+)?)\s*(?:(?:㎡|m²|m2)\s*대?)?$/.exec(String(b || '').trim()); return m ? m[1] + '㎡(' + Math.round(+m[1] * 121 / 400) + '평)대' : String(b || ''); }
+/** 평형 글자(대표 12/29 — 화면 assistant-core bandPy·trade-list pyBand 와 따로 만든 같은 규칙): 전용면적을 평으로 바꾸지 않고,
+    공개 supply/{구}.json(건축물대장 공급면적)에서 이 단지·이 구간의 공급면적만 평(400/121㎡)으로 → '33평형(전용 84㎡대)', 확인 못 하면 '전용 84㎡대' */
+const SUPD = {};
+function setSupply(g, doc) { SUPD[String(g)] = doc && doc.u ? doc : null; }
+function supplyPy(d, n, low) {
+  const S = d && SUPD[String(d.code || '')]; if (!S) return '';
+  const cut = [45, 55, 65, 80, 90, 105, 125, 150], cls = a => cut.filter(c => a >= c).length, want = low ? 0 : cls(n);
+  const plain = x => aptQ(x).replace(/[\s“”]/g, ''), mine = Object.entries(S.u).filter(([k]) => { const p = k.split('|'); return plain(p.slice(2).join('|')) === plain(d.apt) && (!d.dong || p[0] === d.dong) && (!d.jibun || p[1] === String(d.jibun)); });
+  if (mine.length !== 1) return '';
+  const py = mine[0][1].filter(r => +r[1] > 0 && cls(+r[0]) === want).map(r => Math.round(+r[1] * 121 / 400)).sort((a, b) => a - b);
+  return !py.length ? '' : py[0] === py[py.length - 1] ? py[0] + '평형' : py[0] + '~' + py[py.length - 1] + '평형';
+}
+function bandPy(b, d) {
+  const raw = String(b || '').trim(), m = /^(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2)?\s*(?:\([\d.]+평\))?\s*(대|이하|이상|미만)?$/.exec(raw); if (!m) return raw;
+  const low = m[1] === '40' && m[2] === '이하', name = low ? '45㎡ 미만' : m[1] + '㎡' + (m[2] && m[2] !== '대' ? ' ' + m[2] : '대'), p = supplyPy(d, +m[1], low || m[2] === '이하' || m[2] === '미만');
+  return p ? `${p}(전용 ${name})` : `전용 ${name}`;
+}
+/** 화면이 평형 자료를 3초 안에 못 받아 '전용 84㎡대'만 적은 줄도 맞는 줄로 봄(값·단지·면적은 그대로 대조). 틀린 평형 숫자는 통과 못 함 */
+function relax(want, shown) {
+  return String(want).replace(/(\d+(?:~\d+)?평형)\((전용 [^)]*)\)/g, (all, p, z, at, whole) => { const pre = whole.slice(Math.max(0, at - 12), at).split(', ').pop(); return String(shown).indexOf(pre + all) < 0 && String(shown).indexOf(pre + z) >= 0 ? z : all; });
+}
 /** 12/28 화면: 거래 없는 단지(none)·자료 확인 중(wait)은 줄마다가 아니라 끝에 한 줄로 묶음 → 기대 줄도 같은 차례로(거래 있는 단지 → 새 거래 없음 묶음 → 확인 중 묶음) */
 function groupLines(es) {
   const rows = es.filter(e => e.state === 'rows'), out = rows.slice();
@@ -94,7 +113,7 @@ function groupLines(es) {
   return out;
 }
 function expectLine(d, S, hist, today, twin) {
-  const label = d.apt + (twin && d.dong ? '(' + d.dong + ')' : '') + (d.band ? ' ' + bandPy(d.band) : '');   // 같은 이름이 다른 동·구에도 있으면 동 이름(화면과 같은 규칙)   // 12/28 화면과 같은 평 병기(독립 구현)
+  const label = d.apt + (twin && d.dong ? '(' + d.dong + ')' : '') + (d.band ? ' ' + bandPy(d.band, d) : '');   // 같은 이름이 다른 동·구에도 있으면 동 이름(화면과 같은 규칙)
   const g = gather(d, S, hist, today), top = (a, f) => { const mx = a.reduce((m, x) => (String(x.dt) > m ? String(x.dt) : m), ''); return a.filter(x => String(x.dt) === mx).map(f); };
   const e = { label, trades: g.tr.length, rents: g.rt.length, state: g.tr.length || g.rt.length ? 'rows' : S ? 'none' : 'wait', tradeTop: [], rentTop: [], parts: [] };
   if (e.state === 'wait') { e.text = `${label} · 오늘 자료 확인 중`; return e; }
@@ -173,6 +192,7 @@ function parseLine(txt, label) {
 
 /** 기대값(e)과 화면 줄(txt)을 칸별로 비교 → {ok, fails:[칸 설명], fields} — 글자 그대로(독립 포맷터)와 칸별(가격·날짜·층·변동 방향·금액·매매/전월세 구분) 둘 다 */
 function compareLine(e, txt) {
+  if (e) e = Object.assign({}, e, { label: relax(e.label, txt), text: relax(e.text, txt) }, e.texts ? { texts: e.texts.map(x => relax(x, txt)) } : {});
   if (e && e.combo) { const nq = x => String(x).replace(/&#39;|&apos;|&#x27;/g, "'").replace(/[\u2018\u2019\u02BC`´]/g, "'").trim(); const ok = nq(txt) === nq(e.text); return { ok, fails: ok ? [] : [`묶음 줄 다름(화면 ${String(txt).slice(0, 60)} / 기대 ${e.text.slice(0, 60)})`], fields: { raw: txt } }; }
   const fails = [], p = parseLine(txt, e.label), F = {};
   if (p.bad) return { ok: false, fails: ['읽기 실패: ' + p.bad], fields: { raw: txt } };
@@ -218,4 +238,4 @@ function dataIssues(S) {
   (S.trades || []).forEach(t => { if (t.dr != null && t.m2 > 0 && t.p > 0) { const c = changePct(t.p, t.m2); if (Math.abs(c - t.dr) > 0.06 || (t.dr !== 0 && (t.dr > 0) !== (t.p > t.m2))) out.push(`${S.g} ${t.a}: 최고가 대비 ${t.dr}% ≠ 계산 ${c}%`); } });
   return out;
 }
-module.exports = { bandKey, hrefOf, expectHref, checkLinks, liRead, bandPy, groupLines, fmtWon, fmtPct, parseWon, listOf, gather, expectLine, parseLine, compareLine, dataIssues, inWeek, md8 };
+module.exports = { setSupply, supplyPy, relax, bandKey, hrefOf, expectHref, checkLinks, liRead, bandPy, groupLines, fmtWon, fmtPct, parseWon, listOf, gather, expectLine, parseLine, compareLine, dataIssues, inWeek, md8 };

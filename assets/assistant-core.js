@@ -384,8 +384,15 @@
     tax: '기한을 넘기면 가산세가 붙어요. 계산기로 대략 금액을 확인하고, 헷갈리면 세무사와 확인하세요.'
   };
   const djId = d => [d.code, d.dong || '', d.apt, d.band || ''].join('|');
-  /** 평형대 글자에 평 같이: '114㎡대' → '114㎡(34평)대'(대표 12/28 '모든 면적 평 병기'). 이미 평이 있거나 모양이 다르면 그대로 */
-  const bandPy = b => { const m = /^(\d+(?:\.\d+)?)\s*(?:(?:㎡|m²|m2)\s*대?)?$/.exec(String(b || '').trim()); return m ? `${m[1]}㎡(${Math.round(+m[1] / 3.305785)}평)대` : String(b || ''); };
+  /** 단지 평형 글자(대표 12/29 '리센츠 전용 84㎡가 25평대로 표기'): 공급면적이 확인된 단지는 '33평형(전용 84㎡대)', 아니면 '전용 84㎡대'만.
+      전용면적을 평으로 바꿔 적지 않음 — 평형은 건축물대장 공급면적(supply/{구}.json, trade-list.js pyBand)으로만. 예전에 저장된 '84㎡(25평)대'도 여기서 바로잡음 */
+  const TLP = () => root.JDJ_TLIST || (typeof require === 'function' ? (() => { try { return require('./trade-list.js'); } catch (e) { return null; } })() : null);
+  const bandPy = (b, d) => {
+    const raw = String(b || '').trim(), m = /^(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2)?\s*(?:\([\d.]+평\))?\s*(대|이하|이상|미만)?$/.exec(raw); if (!m) return raw;
+    const key = `${m[1]}㎡${m[2] && m[2] !== '대' ? ' ' + m[2] : '대'}`, T = d ? TLP() : null; let p = '';
+    try { p = T && T.pyBand ? T.pyBand(Object.assign({}, d, { band: key })) : ''; } catch (e) { p = ''; }
+    const t = '전용 ' + (typeof bandName === 'function' ? bandName(key) : key); return p ? `${p}(${t})` : t;
+  };
   const djRef = d => ({ code: String(d.code || ''), dong: String(d.dong || ''), apt: String(d.apt || ''), band: String(d.band || ''), jibun: String(d.jibun || '') });
   /** 단지 상세 화면 주소(assets/assistant-tools.js danjiHref 와 같은 규칙 — 그 파일이 없을 때도 같은 모양) */
   const djHref = (d, band) => {
@@ -786,7 +793,7 @@
     /* 같은 이름 단지가 다른 동·구에 있으면 동 이름을 붙여 구분(12/28 독립 QA) */
     const twin = d => ds.some(x => x !== d && x.apt === d.apt && (x.code !== d.code || (x.dong || '') !== (d.dong || '')));
     ds.forEach(d => {
-      const id = djId(d), h = H[id] || (H[id] = { tr: [], rt: [] }), S = briefs ? briefs[d.code] : null, lab = `${d.apt}${twin(d) && d.dong ? `(${d.dong})` : ''}${d.band ? ' ' + bandPy(d.band) : ''}`;
+      const id = djId(d), h = H[id] || (H[id] = { tr: [], rt: [] }), S = briefs ? briefs[d.code] : null, lab = `${d.apt}${twin(d) && d.dong ? `(${d.dong})` : ''}${d.band ? ' ' + bandPy(d.band, d) : ''}`;
       if (S && isDate(S.date)) {
         /* 같은 거래인지: 계약일·금액(앞 4칸)만 비교 — 전월세는 12/24부터 계약구분(ty)·갱신 인상률(up)을 뒤에 붙임, 예전 기록(칸 적음)은 새 칸으로 바꿔 둠 */
         const has = (a, r) => { const k = r.slice(1, 5).join('|'), i = a.findIndex(x => x.slice(1, 5).join('|') === k); if (i < 0) return false; if (a[i].length < r.length) a[i] = r; return true; };
@@ -861,7 +868,7 @@
       if (!tr.length && jeon.length && !up) out.push({ k: 'move', d: nm, c: { apt: nm, lab: '전세', val: won(+jeon[0][2]), pl: '이번 주 전월세 ' + rt.length + '건 중 최근', m: jn([jeon[0][5] === '갱신' ? '갱신 계약' : jeon[0][5] === '신규' ? '신규 계약' : '', cd(jeon[0][1])]), act: '전세 시세 확인하기' }, t: `${nm} 이번 주 전월세 ${rt.length}건, 최근 전세 ${won(+jeon[0][2])}이에요. 전세 시세를 자세히 확인해 보실래요?`, q: `${nm} 전세 시세 알려줘` });
       /* 12/28 대표: '이번 주 새로 신고된 거래는 없어요' 카드는 위 '내 단지 이번 주'의 묶음 줄과 같은 말이라 만들지 않음(거래 있는 단지만 카드로) */
       /* 카드마다 단지 정보(이름을 누르면 단지 상세로) · 평형(평 같이) — 같은 단지라도 평형·신규/갱신이 다르면 숫자가 다를 수 있어 카드에 밝힘 */
-      for (let i = n0; i < out.length; i++) if (out[i].c && out[i].c.apt === nm) { out[i].c.dj = djRef(d); if (d.band) out[i].c.band = bandPy(d.band); }
+      for (let i = n0; i < out.length; i++) if (out[i].c && out[i].c.apt === nm) { out[i].c.dj = djRef(d); if (d.band) out[i].c.band = bandPy(d.band, d); }
     });
     plans.forEach(x => { const n = dday(x.d, today), k = KINDS[x.k]; out.push({ k: 'plan', d: 'plan:' + x.id, c: { apt: (x.n ? x.n + ' ' : '') + k.t, lab: '내 일정', val: n === 0 ? '오늘' : 'D-' + n, m: cd(x.d).replace(' 계약', ''), act: '준비할 것 정리하기' }, t: `${x.n ? x.n + ' ' : ''}${k.t} 일정이 ${n === 0 ? '오늘이에요' : n + '일 남았어요'}. 준비할 것을 정리해 드릴까요?`, q: `${x.n ? x.n + ' ' : ''}${k.t} 준비할 것 정리해줘` }); });
     if (!ds.length && !plans.length) return [{ k: 'start', t: '관심 단지를 알려 주시면 매일 챙겨 드릴게요', q: '', pan: 'setup' }];

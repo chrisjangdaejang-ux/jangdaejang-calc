@@ -465,7 +465,7 @@ async function run(scroll){
 const kmT = v => v == null ? '' : v.toFixed(1) + 'km';
 function factsHtml(r, cur){
   const li = [];
-  const ar = r.area ? `전용 ${r.area}㎡(${T.pyeong(r.area)}평)` : '';
+  const ar = r.area ? `전용 ${r.area}㎡` : '';
   if (r.commute != null) li.push(`<li>출퇴근지까지 직선 <b>${kmT(r.commute)}</b>${cur && cur.commute != null ? ` (지금 ${kmT(cur.commute)})` : ''}${r.loc === 'dong' ? ' · 동 가운데 점 기준' : ''}</li>`);
   if (r.commute2 != null) li.push(`<li>두 번째 출퇴근지까지 직선 <b>${kmT(r.commute2)}</b>${cur && cur.commute2 != null ? ` (지금 ${kmT(cur.commute2)})` : ''}</li>`);
   if (r.st) li.push(`<li>${esc(r.st.nm)}역까지 직선 <b>${r.st.m.toLocaleString()}m</b> · 걸어서 약 ${r.st.min}분(어림)${cur && cur.st ? ` (지금 ${esc(cur.st.nm)}역 ${cur.st.m.toLocaleString()}m)` : ''}</li>`);
