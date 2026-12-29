@@ -50,4 +50,9 @@ function cardIs(head, want) {
   if (want.jibun && !hasTok(head.loc, want.dong + ' ' + want.jibun)) return { bad: `카드 지번이 다름('${head.loc}' ← ${want.jibun})` };
   return { ok: true };
 }
-module.exports = { sq, hasTok, bare, bldLabel, pickOne, pickLoan, pickKey, cardIs };
+/** 주소 글에 적힌 시·도가 want 와 다르면 그 이름(안 적혔으면 '') */
+function otherSido(txt, want, list) {
+  const L = (list || []).filter(s => hasTok(txt, s.name) || (s.short && hasTok(txt, s.short)));
+  return L.length && !L.some(s => s.name === want) ? L[0].name : '';
+}
+module.exports = { otherSido, sq, hasTok, bare, bldLabel, pickOne, pickLoan, pickKey, cardIs };
