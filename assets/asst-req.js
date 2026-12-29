@@ -114,7 +114,10 @@
     const B = !cur.length && /전용/.test(t) ? [] : S.filter(z => z.py), py = +args.pyeong || 0, R = rangeOf(args, 'apt'), set = z => { KEYS.forEach(k => { delete args[k]; }); Object.assign(args, argsOf(z), { pyeong: z.py }); return null; };
     if (!B.length) { delete args.pyeong; return null; }   // 평형대를 말하지 않았거나 전용면적으로 말함 → 전용면적 그대로
     const hit = z => R && (same(R, z) || (!R.lo === !z.lo && Math.abs((R.lo || 0) - z.py * PY) <= 3 && R.hi && Math.abs(R.hi - (z.py + 10) * PY) <= 3)), z0 = B.find(z => z.py === py), zr = B.find(hit), ex = S.some(z => !z.py && R && same(R, z));
-    if (ex) { delete args.pyeong; return null; }   // 같은 질문에서 전용면적으로 따로 말한 면적
+    /* 같은 질문에서 전용면적으로도 따로 말한 면적: 'N평대'와 숫자 범위가 같을 수 있음('40평대와 전용 90㎡ 이상 125㎡ 미만') — pyeong 을 넣어 부른 쪽은 공급, 뺀 쪽은 전용.
+       둘 다 빼고 불렀으면 이미 전용으로 조회한 뒤의 두 번째 호출이 공급(양쪽이 같은 결과가 되지 않게 — #976) */
+    if (ex) { const zs = B.find(z => same(R, z)), did = zs && !py && (used || []).some(u => u && u.tool === name && u.r && u.r.ok && u.args && !u.args.pyeong && ['deal', 'region', 'dong', 'months'].every(k => String(u.args[k] || '') === String(args[k] || '')) && (q => q && same(q, zs))(rangeOf(u.args, 'apt')));
+      if (zs && (zs.py === py || did)) return set(zs); delete args.pyeong; return null; }
     if (zr) return set(zr);
     if (z0 && (!R || S.length > 1)) return set(z0);
     if (!cur.length) { if (z0) return set(z0); delete args.pyeong; return null; }   // 이어 묻는 말: 앞에서 말한 평형대와 맞을 때만
@@ -131,7 +134,7 @@
     if (!Array.isArray(tables) || !tables.length || TURNED(t, areasOf(t, 'apt')) || joinEnds(areasOf(t, 'apt'), 'apt', t).length < 2) return tables;
     const L = (results || []).filter(x => x && x.tool === 'area_trades' && x.r && x.r.ok && Array.isArray(x.r.tradeTables) && x.r.tradeTables.length), base = L.find(x => x.r.tradeTables.some(g => tables.indexOf(g) >= 0)); if (!base) return tables;
     const key = x => ['kind', 'deal', 'region', 'dong', 'months', 'jimok', 'use'].map(k => String((x.args || {})[k] == null ? '' : x.args[k])).join('|'), by = new Map();
-    L.filter(x => key(x) === key(base)).forEach(x => { const R = rangeOf(x.args, 'apt'); if (R) by.set([R.lo, R.loEx, R.hi, R.hiEx].join('/'), x); });
+    L.filter(x => key(x) === key(base)).forEach(x => { const R = rangeOf(x.args, 'apt'); if (R) by.set([R.lo, R.loEx, R.hi, R.hiEx, (x.args || {}).pyeong || ''].join('/'), x); });
     if (by.size < 2) return tables;
     const mine = [].concat(...[...by.values()].slice(0, 4).map(x => x.r.tradeTables)); return mine.concat(tables.filter(g => mine.indexOf(g) < 0 && !L.some(x => key(x) === key(base) && x.r.tradeTables.indexOf(g) >= 0)));
   }
