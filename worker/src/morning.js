@@ -283,7 +283,7 @@ export async function dailyMorning(env, now, deps) {
     if (!go) { if (more) why = 'limit'; break; }
     request = body.next.request; tg = led.next;
   }
-  const tail = { total: tg && tg.total || 0, withKey: tg && tg.withKey || 0, badKey: tg && tg.badKey || 0 };   // badKey = 암호화할 수 없는 키라 보내지 못한 기기 수(1/1 성공처럼 보이지 않게 — #977)
+  const tail = { total: tg && tg.total || 0, withKey: tg && tg.withKey || 0, badKey: tg && tg.badKey || 0, dup: tg && tg.dup || 0 };   // badKey = 암호화할 수 없는 키라 보내지 못한 기기 수(1/1 성공처럼 보이지 않게 — #977)
   if (!sum.n) return Object.assign({ act: 'skip', why, more, held: sum.held }, tail);
   return Object.assign({ act: 'send' }, sum, { recorded, more, why }, tail);
 }
