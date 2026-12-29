@@ -176,6 +176,13 @@ const OK = { ok: true, code: 201 }, REJ = { ok: false, code: 429 };
   { const G = mkGas([rowsN(1)[0], badRow(1), badRow(2), badRow(3)]), F = mkPush(), r = await run(G, F); check('⑥-2 정상 1 + 깨진 3: 1대 접수, badKey 3', F.total === 1 && r.okN === 1 && r.badKey === 3 && r.total === 4, r); }
   { const G = mkGas([rowsN(1)[0], badRow(1)]), q = { action: 'pushDailyTargets', proto: 2, request: 'aaaaaaaa-bbbbbbbb', limit: 5, mid: dy.id, msha: dy.sha256, day: DAY }; G.now = T0; const a = await G.gas(q), b = await G.gas(q); check('⑥-2 답이 유실돼 같은 요청을 다시 해도 badKey 를 알려 줌', a.badKey === 1 && b.badKey === 1 && b.items.length === 1, [a, b]); }
 
+  /* ⑥-3 같은 계정은 하루 한 대(#978) — 실제 원장·Worker 흐름 */
+  const AC = 'h' + 'a'.repeat(24), acR = i => { const x = rowsN(i + 1)[i]; x[9] = AC; return x; };
+  { const G = mkGas([acR(0), acR(1), rowsN(3)[2]]), F = mkPush(), r = await run(G, F); check('⑥-3 같은 계정 2대 + 다른 1대: 2대만', F.total === 2 && F.max() === 1 && r.okN === 2 && r.dup === 1, r);
+    const d1 = +Object.keys(F.cnt).find(i => i < 2), sh = G.sheets['알림신청']; sh.rows = sh.rows.filter(x => x[0] !== 'k' + hex(d1)); await run(G, F, T0 + 10 * MIN); await run(G, F, T0 + 20 * MIN, { dy: mk(2) });
+    check('⑥-3 받은 기기가 신청을 지워도 다른 기기에 또 안 보냄(다시 실행·v2)', F.total === 2, F.cnt); check('⑥-3 Worker 에 주는 명단에 계정 표식 없음', !JSON.stringify(await (async () => { const G4 = mkGas([acR(0)]); return G4.gas({ action: 'pushDailyTargets', proto: 2, request: 'aaaaaaaa-cccccccc', limit: 5, mid: dy.id, msha: dy.sha256, day: DAY }); })()).includes(AC)); }
+  { let first = null; const G = mkGas([acR(0), acR(1)]), F = mkPush(i => { if (first == null) first = i; return i === first ? REJ : OK; }), r = await run(G, F); if (F.total < 2) await run(G, F, T0 + 10 * MIN); check('⑥-3 고른 기기가 거절되면 다른 기기가 받음', F.dev() === 2 && G.st('accepted') === 1, [r, F.cnt]); await run(G, F, T0 + 20 * MIN); check('⑥-3 받은 뒤 거절됐던 기기에 다시 안 보냄', F.total === 2, F.cnt); }
+
   /* ⑦ 구버전 혼합 */
   { const F = mkPush(), r = await run({ gas: async b => b.action === 'pushDailyTargets' ? { ok: true, items: rowsN(2).map((x, i) => ({ id: hex(i), e: x[1].slice(1), p: 'P', a: 'A' })), sent: false, total: 2, withKey: 2, owner: 0 } : { ok: true } }, F);
     check('⑦ 새 Worker + 예전 서버: 안 보냄', r.act === 'skip' && r.why === 'server_old' && F.total === 0, r);
