@@ -15194,7 +15194,7 @@ function pushDailyLedger(b) {
    ① 만료 기억(PUSH_GONE): 푸시 서비스가 404·410 을 준 주소 번호(전체 32자) 30일. 같은 죽은 주소가 다시 올라오면 gone:1 → 기기가 조용히 새로 구독
    ② 주소 바뀜(prev + pf): pf = SHA-256(예전 구독의 auth 비밀값 | 새 주소). auth 는 그 기기 브라우저와 서버만 아는 값이라, 맞으면 '같은 기기'로 보고 예전 줄을 새 줄로 바꿈.
       번호(prev)만으로는 아무것도 바꾸지 않음(ChatGPT #881 반례). 대표 줄·고정 대표 번호는 여기서 절대 지우거나 옮기지 않음(대표 카카오 세션의 ownerCurBind 만)
-   ③ 새 줄을 넣은 뒤 예전 줄을 못 지우면 새 줄을 되돌리고 실패로 답함(한 기기 두 줄 방지 — 기기는 다음에 다시)
+   ③ 옮길 때는 예전 줄 한 줄을 그 자리에서 한 번에 고쳐 씀(넣고 지우기가 아니라 — 중간에 실패해도 두 줄이 생기지 않음). 이미 두 줄이면 예전 줄이 정말 지워졌을 때만 성공으로 답함
    ④ 끊김(stale): 마지막 도착 뒤 보낸 날이 3일 이상인데 도착이 없음 → 기기가 스스로 새로 구독 */
 function pushGoneList(P) { try { const j = JSON.parse(P.getProperty('PUSH_GONE') || '[]'); return Array.isArray(j) ? j.filter(x => Array.isArray(x) && /^[a-f0-9]{32}$/.test(String(x[0]))) : []; } catch (e) { return []; } }
 function pushGonePlan(list, ids, today) {
@@ -15237,19 +15237,21 @@ function pushSub(b) {
   /* 예전 줄 지우기: 성공 true. 실패하면 false(부른 쪽이 새 줄을 되돌림) */
   const dropPrev = () => { if (!same) return true; try { const c = pushRows(sh), j = c.findIndex(r => String(r[0]) === uKey(prev)); if (j >= 0) sh.deleteRow(j + 2); return pushRows(sh).findIndex(r => String(r[0]) === uKey(prev)) < 0; } catch (x) { return false; } };
   pushHeadFix(sh);
-  pushDgSave(id, b.dg);   // v206 기기 진단(브라우저 종류·판·화면 방식·서비스 워커 판·알림 허용 — 개인 정보 없음)
+  if (i >= 0) pushDgSave(id, b.dg);   // 12/29 신청이 받아들여진 기기만 진단을 남김(거절된 기기는 아무것도 저장하지 않음) · v206 기기 진단(브라우저 종류·판·화면 방식·서비스 워커 판·알림 허용 — 개인 정보 없음)
   if (i >= 0) {
     sh.getRange(i + 2, 3, 1, 2).setValues([[m, g]]);
     if (ky) sh.getRange(i + 2, 8).setValue(ky);
     if (own !== null) sh.getRange(i + 2, 9).setValue(own);
     if (own === 1) { try { sh.getRange(i + 2, 7).setValue(today); } catch (x) {} ownerCurBind(id, rows); }   // v204 대표 본인 카카오 확인된 '지금 이 기기' = 대표 기기
-    dropPrev();
+    if (!dropPrev()) return { ok: false, code: 'move', err: '알림 주소를 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.' };
     let st = { stale: 0, miss: 0 }; try { st = pushStalePlan(rows[i], pushDailyLedgerGet(P0), ownerTestLedger(P0) || [], id); } catch (x) {}
     return { ok: true, id, k: !!(ky || String(rows[i][7] || '')), o: own === 1 ? 1 : Number(rows[i][8]) === 1 && own !== 0 ? 1 : 0, stale: st.stale };
   }
   if (!same && !pushIsOpen() && own !== 1 && (Number(b.pv) !== 1 || rows.length >= PUSH_PV_MAX)) return { ok: false, err: '알림은 아직 준비 중이에요.', code: 'closed' };
-  sh.appendRow([uKey(id), cellSafe(e), m, g, today, '', today, ky, own === 1 ? 1 : '']);
-  if (!dropPrev()) { try { const j = pushRows(sh).findIndex(r => String(r[0]) === uKey(id)); if (j >= 0) sh.deleteRow(j + 2); } catch (x) {} return { ok: false, code: 'move', err: '알림 주소를 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.' }; }
+  const line = [uKey(id), cellSafe(e), m, g, today, '', today, ky, own === 1 ? 1 : ''];
+  if (same) { try { sh.getRange(pi + 2, 1, 1, line.length).setValues([line]); } catch (x) { return { ok: false, code: 'move', err: '알림 주소를 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.' }; } }
+  else sh.appendRow(line);
+  pushDgSave(id, b.dg);
   if (own === 1) ownerCurBind(id, rows.concat([[uKey(id), '', m, g, today, '', today, ky, 1]]));
   return { ok: true, id, k: !!ky, o: own === 1 ? 1 : 0, moved: same ? 1 : 0, stale: 0 };
 }
@@ -15388,7 +15390,13 @@ function pushUnsub(b) {
   const e = String(b.e || '').slice(0, 800); if (!e) return { ok: true, n: 0 };
   const sh = pushSheet(), rows = pushRows(sh), k = uKey(pushId(e));
   for (let i = rows.length - 1; i >= 0; i--) if (String(rows[i][0]) === k) { ownerGoneAlert(k, '화면에서 [휴대폰 알림 끄기]·[전부 지우기]·동의 철회'); sh.deleteRow(i + 2); }
+  pushTraceDrop(pushId(e));
   return { ok: true };
+}
+/** 12/29 알림을 끄면 그 기기의 진단·도착·지연 기록도 함께 지움 */
+function pushTraceDrop(id) {
+  const P = PropertiesService.getScriptProperties(), k = String(id).slice(0, 6);
+  ['PUSH_DG', 'PUSH_RX', 'PUSH_LAT'].forEach(n => { try { const m = JSON.parse(P.getProperty(n) || 'null'); if (m && typeof m === 'object' && !Array.isArray(m) && m[k]) { delete m[k]; P.setProperty(n, JSON.stringify(m)); } } catch (x) {} });
 }
 /** 앱을 열었다는 표시(하루 한 번) — 기기 번호만 */
 function pushOpen(b) {
