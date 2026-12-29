@@ -1,19 +1,19 @@
 /* 매일 운영 화면 점검(대표 12/30 01:20 '실제 운영 환경 전체를 자동으로 검증') — 배포된 사이트를 휴대폰·PC 크기 실제 브라우저로 염. AI 호출·로그인·글쓰기 없음(비용 0).
    보는 것: 주소가 열리는지 · 화면 오류(JS 예외) · 사이트 안 파일을 못 받은 것 · 본문이 비었는지 · '불러오지 못했어요' 류 실패 문구 · 가로로 넘치는지 · 통계 바로 보기 전부(지역 셋) · 화면 안 링크가 모두 열리는지
    '자료가 없어요'(정상)와 '못 불러옴·도구 고장'(장애)은 글이 아니라 도구가 돌려준 상태로 나눔(ChatGPT #983). 확인하지 못한 것은 정상으로 세지 않음
-   장애를 일부러 내서 잡는지 확인: --fault=js(파일 끊김)|data(자료 503)|regions(지역 목록 없음)|throw(도구 고장)|missing(도구 없음) — 끝 값 1 이어야 함
+   장애를 일부러 내서 잡는지 확인: --fault=js(파일 끊김)|data(자료 503)|regions(지역 목록 없음)|throw(도구 고장)|missing(도구 없음)|core401·core403·core404·coreempty(전국 공용 색인) — 끝 값 1 이어야 함
    실행: node tools/live-daily.js [--site=https://…/] [--out=결과.json] [--only=map,stats]   끝 값 1 = 고칠 것 있음 */
 'use strict';
 const fs = require('fs'), path = require('path'), { chromium } = require('playwright');
 const A = Object.fromEntries(process.argv.slice(2).map(a => /^--([a-z]+)=(.*)$/.exec(a)).filter(Boolean).map(m => [m[1], m[2]])), SITE = A.site || 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/', only = (A.only || '').split(',').filter(Boolean);
 const SKIP = /^(home-draft|404)$/, FAIL = /(불러오지 못했|열지 못했|문제가 생겼|오류가 발생|undefined|NaN|\[object Object\])/;
 const pages = [''].concat(fs.readdirSync(path.join(__dirname, '..'), { withFileTypes: true }).filter(d => d.isDirectory() && !SKIP.test(d.name) && fs.existsSync(path.join(__dirname, '..', d.name, 'index.html'))).map(d => d.name + '/')).concat(['mine/?t=v', 'mine/?t=o', 'mine/?t=c', 'map/?kd=bld', 'map/?kd=land', 'map/?m=reg&ri=price', 'jeonse/?k=d', 'jeonse/safety/', 'tax/cost/']).filter(p => !only.length || only.some(o => p.split('/')[0] === o));
-const HOST = new URL(SITE).origin, NODATA = /^(nodata|none|notfound|nomatch|need)$/, tally = { value: 0, nodata: 0, fail: 0 };
+const HOST = new URL(SITE).origin, NODATA = /^(nodata|none|notfound|nomatch)$/, CORE = ['data/index.json', 'data/land/index.json'], tally = { value: 0, nodata: 0, fail: 0 };
 const bad = [], add = (where, what, x) => bad.push({ where, what, x: String(x || '').slice(0, 240) }), links = new Map();
 /** 우리 주소(사이트·공개 자료)에서 못 받은 것. 자료 404 는 '그 지역 파일 없음'일 수 있어 장애로 세지 않고(화면 결과로 판단), 끊김·5xx 는 장애. 화면을 옮겨 취소된 요청은 제외 */
-const netBad = (url, status, err) => { if (!url.startsWith(HOST)) return ''; const own = url.startsWith(SITE); if (err) return /ERR_ABORTED/.test(err) ? '' : '연결 끊김 ' + err; return status >= 500 || (status >= 400 && own) ? '파일을 못 받음 ' + status : ''; };
+const netBad = (url, status, err) => { if (!url.startsWith(HOST)) return ''; const own = url.startsWith(SITE); if (err) return /ERR_ABORTED/.test(err) ? '' : '연결 끊김 ' + err; return status >= 500 || status === 401 || status === 403 || (status >= 400 && (own || CORE.some(c => url.split('?')[0] === HOST + '/jangdaejang-data/' + c))) ? '파일을 못 받음 ' + status : ''; };
 const watch = (g, w) => { g.on('response', r => { const m = netBad(r.url(), r.status()); if (m) add(w, m, r.url().slice(HOST.length)); }); g.on('requestfailed', q => { const m = netBad(q.url(), 0, (q.failure() || {}).errorText || '알 수 없음'); if (m) add(w, m, q.url().slice(HOST.length)); }); };
-const fault = async g => { if (A.fault === 'js') await g.route(/assets\/(config|stats-catalog)\.js/, x => x.abort('connectionreset')); if (A.fault === 'data') await g.route(/jangdaejang-data\/data\//, x => x.fulfill({ status: 503, body: '' })); if (A.fault === 'regions') await g.route(/data\/land\/index\.json/, x => x.fulfill({ status: 200, contentType: 'application/json', body: '{}' })); };
+const fault = async g => { if (A.fault === 'js') await g.route(/assets\/(config|stats-catalog)\.js/, x => x.abort('connectionreset')); if (A.fault === 'data') await g.route(/jangdaejang-data\/data\//, x => x.fulfill({ status: 503, body: '' })); for (const [n, st] of [['core401', 401], ['core403', 403], ['core404', 404]]) if (A.fault === n) await g.route(/jangdaejang-data\/data\/index\.json/, x => x.fulfill({ status: st, body: '' })); if (A.fault === 'coreempty') await g.route(/jangdaejang-data\/data\/index\.json/, x => x.fulfill({ status: 200, contentType: 'application/json', body: '{"sgg":{},"sido":[],"months":[]}' })); if (A.fault === 'regions') await g.route(/data\/land\/index\.json/, x => x.fulfill({ status: 200, contentType: 'application/json', body: '{}' })); };
 /** 바로 보기 한 칸의 상태: s 화면 상태({v 값 글, q 안내 글}), run 도구가 돌려준 것({called, threw, ok, why}) → value | nodata | fail */
 const viewState = (s, run) => !run || !run.called || run.threw ? 'fail' : s.v && run.ok && !FAIL.test(s.v) ? 'value' : !run.ok && NODATA.test(run.why || '') && s.q && !FAIL.test(s.q) ? 'nodata' : 'fail';
 (async () => {
@@ -30,6 +30,9 @@ const viewState = (s, run) => !run || !run.called || run.threw ? 'fail' : s.v &&
     const Q = pages.slice(); await Promise.all(Array.from({ length: 4 }, async () => { while (Q.length) await one(Q.shift()); }));
     /* 통계 '바로 보기' 전부 — 자료가 없는 항목은 까닭이 나오면 정상(지역마다 달라 따로 셈) */
     if (!only.length || only.includes('stats')) { const w = `${vn} /stats/ 바로 보기`, g = await c.newPage(); g.on('pageerror', e => add(w, '화면 오류', e.message)); watch(g, w); await fault(g); await g.goto(SITE + 'stats/', { waitUntil: 'domcontentloaded' }); await g.waitForTimeout(3500);
+      /* 전국 공용 색인은 모든 통계·검색의 바탕 — 받았는지에 더해 내용이 쓸 수 있는 모양인지도 봄(빈 색인이면 모든 지역이 '자료 없음'으로 보임) */
+      const core = await g.evaluate(async L => { const out = []; for (const p of L) { try { const r = await fetch('/jangdaejang-data/' + p, { cache: 'no-store' }); if (!r.ok) { out.push([p, '응답 ' + r.status]); continue; } const j = await r.json(), sd = Array.isArray(j.sido) ? j.sido.length : 0; if (sd < 15) out.push([p, '시·도 ' + sd + '곳']); if (/data\/index/.test(p) && (!Array.isArray(j.months) || j.months.length < 12)) out.push([p, '달 ' + (j.months || []).length + '개']); if (/data\/index/.test(p) && Object.keys(j.sgg || {}).length < 200) out.push([p, '시·군·구 ' + Object.keys(j.sgg || {}).length + '곳']); } catch (e) { out.push([p, String(e.message)]); } } return out; }, CORE);
+      core.forEach(([p, m]) => add(w, '전국 공용 자료를 쓸 수 없음', p + ' — ' + m));
       for (const [code, nm] of [['11680', '강남구'], ['26350', '해운대구'], ['48720', '의령군']]) { const T = { value: 0, nodata: 0, fail: 0 }, no = [];
         const ids = await g.evaluate(c0 => { const H = window.JDJ_STATS_HUB, C = window.JDJ_STATS_CAT; if (!H || !C) return []; H.state.code = c0; H.state.st = '강남'; return C.ITEMS.filter(x => x.v).map(x => [x.id, x.t]); }, code); if (!ids.length) add(w, '통계 목록 없음', nm);
         for (const [id, t] of ids) { let s = {}, run = null; for (let k = 0; k < 60; k++) {
