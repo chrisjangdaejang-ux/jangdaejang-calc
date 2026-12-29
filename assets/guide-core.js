@@ -140,8 +140,27 @@
     const m = /(아파트|빌라|오피스텔|원룸|투룸|쓰리룸|다세대|연립|다가구|단독\s*주택|단독|주택|집)\s*세\s?전/.exec(String(text || ''));
     return m ? `<오타 후보> 사용자 글의 '${m[0]}'은 '${m[1]} 전세'를 잘못 친 것일 수 있어요. 집을 찾거나 고르는 말이면 전세로 보고 답 첫 줄에 '전세로 이해했어요'라고 밝히세요. 세금(세후·세율·순이익·세금 떼기 전 금액)을 묻는 말이거나 전세를 부정하면 원래 뜻(세금 떼기 전)으로 보세요. 어느 쪽인지 모호하면 도구를 부르기 전에 한 번만 물으세요.` : '';
   }
-  /** 금액 앞뒤 말로 어떤 금액인지: 연소득·보증금·월세·현금·공시가격·산 값·팔 값·집값 */
+  /** 금액 앞뒤 말로 어떤 금액인지: 연소득·보증금·월세·현금·공시가격·산 값·팔 값·집값.
+      아무 말에도 걸리지 않은 금액(moneyRole0 이 '')은 짐작일 뿐 — 1,000만 원부터만 집값으로 어림하고, 그보다 작거나 3.3㎡당 값이면 역할을 정하지 않음('etc').
+      (12/29 실제 AI 시험: '월 순수익 80만 원'·'월세랑 관리비 합쳐 80만원'·'월 20만 원 저축'이 '매매가 80만 원'으로 기억돼 답에 나감) */
+  /* 금액 크기만으로 정하지 않고 앞뒤 말을 먼저 봄(12/29 ChatGPT #946 — '제주 토지 500만원에 사려는데'는 집값·땅값, '공사비 3,000만 원'·'권리금 2,000만 원'·'월 순수익 1,500만 원'은 아님) */
+  const COST_NEAR = /(임대료|임대수입|임대수익|월수입|순?수익|순이익|이익|남는돈|생활비|공사비|건축비|시공비|철거비|수리비|수선비|인테리어비?|리모델링비?|관리비|유지비|보유비|운영비|초기비|부대비|이사비|명도비|권리금|시설비|비용|이자|할부|보험료)(은|는|이|가|도|만|용|으로|로)?(대략|약|총|한|연|월|매달|매년)?$/;
+  const TAX_NEAR = /(재산세|종부세|종합부동산세|취득세|양도세|양도소득세|세금|중개비|중개보수|중개수수료|복비)(은|는|이|가|도|만|로|으로)?(대략|약|총)?$/;   // '취득세 10억 아파트'처럼 물건 값이 뒤에 오는 말도 있어 1억 미만일 때만 세금·보수로 봄
+  const PER_NEAR = /(^|[^\d세])(월|매달|매월|한달에?|달마다|연간?|매년|1년에?)(에|은|는|로)?(약|총|한)?$/, FLOW_AFTER = /^(원)?(정도|쯤|가량|씩)?(이|가|은|는|을|를)?(남|벌|나오|나가|들어|저축|모으|받|내|쓰)/;
+  const BUY_AFTER = /^(원)?(이하|이내|미만|안팎|정도|쯤|선)?(에|에서|로|으로|까지)?(사려|사고싶|사는|살까|살만|살수|살려|매수|매입|구입|나온|나와있)/;
+  /** 매매가라는 근거가 금액 바로 앞에 있나('매매 2억'·'시세 13억'·'매입가 상한 1억') */
+  const PRICE_NEAR = /(매매|매입|매수|시세|호가|가격)(가|값|가격|금액|대금)?(은|는|이|가|도)?(상한)?(이|은|는)?(약|총)?$/;
   function moneyRole(raw, m) {
+    const r = moneyRole0(raw, m), b = raw.slice(Math.max(0, m.i - 16), m.i).replace(/\s/g, ''), a = raw.slice(m.i + m.s.length, m.i + m.s.length + 14).replace(/\s/g, '');
+    if ((!r || r === 'price') && /(평|㎡|m2|제곱미터)당[^\d]{0,8}$/i.test(b)) return 'etc';   // '평당 매매가 800만원'은 단가
+    if ((!r || r === 'price') && TAX_NEAR.test(b) && /^(원)?(정도|쯤|가량)?(을|를|이|가)?(납부|냈|내야|내고|나왔|나와|나온|부과|들)/.test(a)) return 'etc';
+    if (r === 'price' && COST_NEAR.test(b)) return 'etc';   // '공사비 5000만원짜리 인테리어'
+    if (r) return r;
+    if (COST_NEAR.test(b) || (m.v < 10000 && TAX_NEAR.test(b)) || (PER_NEAR.test(b) && FLOW_AFTER.test(a))) return 'etc';
+    if (PRICE_NEAR.test(b) || BUY_AFTER.test(a)) return 'price';
+    return m.v < 1000 ? 'etc' : 'price';
+  }
+  function moneyRole0(raw, m) {
     const before = raw.slice(Math.max(0, m.i - 14), m.i).replace(/\s/g, ''), after = raw.slice(m.i + m.s.length, m.i + m.s.length + 8).replace(/\s/g, '');
     if (/월세보증금\S{0,2}$/.test(before) || /(반전세|월세)\S{0,3}보증금\S{0,2}$/.test(before)) return 'wdep';
     /* '기존 신용대출이 5천만 원 있어'의 5천만 원은 갚아야 할 대출 잔액(dbal) — 현금으로 읽어 버리던 것(engine #174 B9, PR #243) */
@@ -198,7 +217,7 @@
     if (/(보증금|전세금|전세|보증)/.test(before)) return 'dep';
     if (/^정도로/.test(after) && /(아파트|집|빌라|주택|오피스텔|단지|매물)\S{0,4}$/.test(before)) return 'price';   // '아파트 8억 정도로 알아보는데' 는 집값(Codex P2)
     if (/(현금|모은|가진|예산|자금|모아|저축|예금)/.test(before) || /^(있|모았|가지|정도있|정도로|모아|으로|로집|로아파트|가지고)/.test(after)) return 'cash';
-    return 'price';
+    return '';
   }
   /* 널리 쓰는 동네·생활권 이름 → 시·군·구(개체 사전 1차, engine #141). 한 시·군·구에 거의 다 들어가는 이름만(여러 구에 걸친 '강남권'·'마용성' 같은 묶음은 길잡이 좁히기가 따로 맡아요) */
   const REGION_ALIAS = [['목동', '양천구'], ['잠실', '송파구'], ['문정', '송파구'], ['대치', '강남구'], ['압구정', '강남구'], ['개포', '강남구'], ['도곡', '강남구'], ['반포', '서초구'], ['잠원', '서초구'], ['방배', '서초구'],
@@ -364,12 +383,13 @@
     text = String(text || '').replace(/(^|[,.!?]\s*)([^,.!?\d]*?)\s*(?:말고(?!도)|아니고|아니라)\s+/g, (m, p, seg) => /(집값|돈|비용|금액|가격|세금)\s*$/.test(seg) ? m : p);   // 숫자가 든 앞부분('10억 집값 말고 드는 돈')은 그대로
     const raw = spokenFix(String(text || '').replace(/\s+/g, ' ').trim()).text, flat = raw.replace(/\s/g, '').replace(/(\d|㎡|평|억|천|만)대(?=[전구])/g, '$1대·'), out = { money: {}, moneys: [] };   // '84㎡대 전세'·'30평대 구축'을 붙여 읽으면 '대전'·'대구'(6회차 qb04 — 계산동 질문이 대전광역시로)   // 말로 한 금액 오인식('이옥')도 바로잡아 읽음
     const ms0 = moneys(raw);
-    for (const m of ms0) { let r = moneyRole(raw, m); if (r === 'dep' && out.money.dep != null && out.money.wdep == null) r = 'wdep'; out.moneys.push({ v: m.v, role: r }); if (out.money[r] == null) out.money[r] = m.v; else if (r === 'price' && out.money.salep == null && out.money.acqp != null) out.money.salep = m.v; }
+    for (const m of ms0) { let r = moneyRole(raw, m); if (r === 'dep' && out.money.dep != null && out.money.wdep == null) r = 'wdep'; const g0 = (r === 'price' || r === 'etc') && !moneyRole0(raw, m) && !(r === 'price' && PRICE_NEAR.test(raw.slice(Math.max(0, m.i - 14), m.i).replace(/\s/g, '')));
+      out.moneys.push(g0 ? { v: m.v, role: r, guess: raw.slice(Math.max(0, m.i - 14), m.i + m.s.length + 8).trim() } : { v: m.v, role: r }); if (r === 'etc') continue; if (out.money[r] == null) out.money[r] = m.v; else if (r === 'price' && out.money.salep == null && out.money.acqp != null) out.money.salep = m.v; }
     if (out.money.debtMon != null && out.money.debt == null) out.money.debt = out.money.debtMon * 12;   // 기존 대출 매달 납입액 × 12 = 1년 원리금(DSR 입력, calc #385 H1)
     const wr = /월세\s*(\d{2,4})(?!\s*(억|천|만|%|평|㎡|\d))/.exec(raw); if (wr && out.money.wrent == null) out.money.wrent = +wr[1];   // '월세 100' = 100만 원
     /* '월세 1억에 150'·'월세 5천/100' = 보증금 1억(5천)에 월 150(100)만 원(engine #239 J07 — 1억을 한 달 월세로 읽어 전환율 1200%가 나오던 것) */
     { const wm = /월세\s*(?:보증금\s*)?(\d+(?:\.\d+)?\s*억(?:\s*\d+\s*천?\s*만?)?|\d[\d,]*\s*천\s*만?)\s*(?:원\s*)?(?:에|\/|,|이고|짜리)\s*(?:월\s*)?(\d{2,4})\s*(?:만\s*원?)?(?!\s*(억|천|%|평|㎡|\d))/.exec(raw);
-      if (wm) { const dv = (moneys(wm[1])[0] || {}).v; if (dv > 0) { out.money.wdep = dv; out.money.wrent = +wm[2]; out.moneys.forEach(x => { if (x.v === dv && (x.role === 'wrent' || x.role === 'price' || x.role === 'dep')) x.role = 'wdep'; }); if (out.money.dep === dv && !/(전세|보증금)\s*\S{0,3}$/.test(raw.slice(0, raw.indexOf(wm[0])))) delete out.money.dep; } } }
+      if (wm) { const dv = (moneys(wm[1])[0] || {}).v; if (dv > 0) { out.money.wdep = dv; out.money.wrent = +wm[2]; out.moneys.forEach(x => { if (x.v === dv && (x.role === 'wrent' || x.role === 'price' || x.role === 'etc' || x.role === 'dep')) x.role = 'wdep'; }); if (out.money.dep === dv && !/(전세|보증금)\s*\S{0,3}$/.test(raw.slice(0, raw.indexOf(wm[0])))) delete out.money.dep; } } }
     /* '월세가 90만 원에서 120만 원으로 오를 것 같아' — 앞은 지금 월세(wrent), 뒤는 오를 것으로 보는 월세(wrentNew, 확정 아님).
        뒤 금액을 현금으로 읽어 '현금 120만 원 기준'이라 하던 것(engine #174 PR #281 ChatGPT 독립 시험) */
     { const rc = /(월세|차임|임대료|렌트비)[^0-9]{0,8}(\d[\d,.]*\s*(?:억|천|만)?\s*(?:\d+\s*천?\s*만?)?\s*원?)\s*에서\s*(\d[\d,.]*\s*(?:억|천|만)?\s*(?:\d+\s*천?\s*만?)?\s*원?)\s*(?:으로|로)?\s*(오를|오른|올라|올릴|올린|올려|인상|바뀔|바꾼|바꾸|변경|내릴|내린|내려|낮춘|낮출|조정)/.exec(raw);
@@ -383,7 +403,7 @@
         if (/^(원)?(은|는|만|정도는?|쯤은?)?(남겨|남길|비상금|예비|안쓸|쓰지않|빼놓|빼둘|떼어|떼놓)/.test(af)) k = i;
         /* 금액이 뒤에 오는 말: '남겨 둘 돈은 3억이야'·'비상금은 5천' (engine #174 PR #245 — 앞말을 못 읽어 3억을 현금으로 받던 것) */
         else if (k < 0 && /(남겨둘돈|남길돈|남겨놓을돈|남겨둘금액|비상금|예비비|예비자금|안쓸돈|빼둘돈|떼어둘돈)(은|는|이|가|도|으로|로)?(전부|모두|다)?$/.test(raw.slice(Math.max(0, m.i - 14), m.i).replace(/\s/g, ''))) k = i; });
-      if (k >= 0 && (out.moneys[k].role === 'cash' || out.moneys[k].role === 'price')) {
+      if (k >= 0 && /^(cash|price|etc)$/.test(out.moneys[k].role)) {
         const kv = out.moneys[k].v; out.moneys[k].role = 'keep'; out.money.keep = kv;
         const rest = out.moneys.filter((x, i) => i !== k && x.role === 'cash');
         if (rest.length) out.money.cash = rest[0].v; else if (out.money.cash === kv) delete out.money.cash;
@@ -513,7 +533,7 @@
       const spouse = /(?:배우자|남편|아내|와이프|부인|신랑)\s*(?:의|은|는)?\s*(?:(?:연\s*)?(?:소득|연봉)(?:은|는|이|가)?)?\s*$/;
       const own = /(?:^|[\s,])(?:제|본인|저의|내|저는|나는|본인은)\s*(?:(?:연\s*)?(?:소득|연봉)(?:은|는|이|가)?)?\s*$/;
       const person = spouse.test(label) ? 'spouse' : own.test(label) ? 'own' : '';
-      const omitted = ms0.length === 2 && /^(?:cash|price)$/.test(out.moneys[i].role);
+      const omitted = ms0.length === 2 && /^(?:cash|price|etc)$/.test(out.moneys[i].role);
       /* '아내는 4천' 처럼 소득·연봉을 생략한 말은 뒤에 현금·대출·저축·물건 값 말이 붙으면 소득이 아니다('4천 모았어요'·'4천 대출'·'4천짜리 차') — #174 PR #291 교차 검증 */
       const tail = raw.slice(m.i + m.s.length, i + 1 < ms0.length ? ms0[i + 1].i : raw.length);
       const notIncome = !/(?:소득|연봉)/.test(label) && /(?:모았|모은|모아|저축|예금|적금|대출|빚|잔액|짜리|현금|자산|보유|있어|있고|있습|있다|있음|가지고|갖고|보증금|전세|월세|매매|집값|투자)/.test(tail);
@@ -3354,7 +3374,7 @@
   function gsAsk(why) {
     return (GS_WHY[why] || '') + (why ? '부동산 공시가격 알리미에서 우리 집 공시가격을 확인해 적어 주셔도 돼요. 예: 공시가격 16억' : '종부세·재산세는 시세가 아니라 공시가격으로 계산해요. 단지 이름과 평형을 알려 주시면 국토교통부 공시가격을 찾아 바로 계산해요. 예: 은마 34평 · 공시가격을 아시면 ‘공시가격 16억’처럼 적어 주셔도 돼요');
   }
-  const API = { spokenFix, typoHint, gwangjuOf, placeOf, placeMap, PLACE_ALIAS, rateRiseQ: f => RATE_RISE_Q(String(f || '').replace(/\s/g, '')), houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, setCityChoice, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
+  const API = { moneyRole, spokenFix, typoHint, gwangjuOf, placeOf, placeMap, PLACE_ALIAS, rateRiseQ: f => RATE_RISE_Q(String(f || '').replace(/\s/g, '')), houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, setCityChoice, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_GUIDE_CORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);
