@@ -1001,6 +1001,7 @@
         RECALLED = 1; const r2 = await once(); if (r2 && r2.ok && String(r2.text || '').trim()) { r2.won = (+r2.won || 0) + (+r.won || 0); r = r2; } else if (r2 && !r2.ok) { r2.won = (+r2.won || 0) + (+r.won || 0); r = r2; } else if (r) r.won = (+r.won || 0) + ((r2 && +r2.won) || 0); RECALL = ''; }   // 다시 묻기 결과가 멈춤(예산·꺼짐)이면 그 원인으로 — 아래 재시도는 원인별 규칙(RETRY_WHY)대로 멈춤
       /* 상환 계산은 됐는데 AI 글의 숫자만 틀려 답 전체가 빠진 때: 다시 묻지 않고(비용 0) 프로그램이 쓴 계산 결과로 답함 */
       if (bad(r) && r && /^(num|empty)$/.test(String(r.why || 'empty')) && used.some(x => x && x.tool === 'loan_payment' && x.r && x.r.ok)) r = Object.assign({}, r, { ok: true, live: true, why: undefined, text: '실제 금리와 상환액은 은행 심사와 상품에 따라 달라질 수 있어요.', results: r.results || used.slice() });
+      if (bad(r) && r && /^(num|empty|rounds)$/.test(String(r.why || 'empty')) && used.some(x => x && x.r && x.r.why === 'loan_multi')) r = Object.assign({}, r, { ok: true, live: true, why: undefined, text: '확인이 필요해요.', results: r.results || used.slice() });
       if (bad(r) && gw && gw.chat) {
         let won0 = (r && +r.won) || 0;
         for (const step of (RECALLED ? ['other'] : ['same', 'other'])) {   // 다시 묻기를 이미 했으면 같은 모델 재시도는 건너뜀 — 전체 호출 수는 예전 상한(3번) 그대로(독립 QA #902 ⑧)
@@ -1034,7 +1035,9 @@
       { const M = TB0 ? TB0.mixedSums(body, results) : []; if (M.length) { const b1 = TB0.dropMix(body, M); body = b1 || '조회한 자료는 지역·기간·종류가 서로 달라 더하지 않고 아래 표에 따로 보여 드려요.'; } }
       /* 상환 도구를 쓴 답: 상환 금액은 프로그램이 쓰고 AI 글에서는 설명만(asst-tool-costs loanFinish). 도구가 계산하지 못했으면 근거 없는 상환액 문장을 빼고 되물음 */
       if (used.some(x => x && x.tool === 'loan_payment')) { const XC = root.JDJ_XCOST || (typeof require === 'function' ? (() => { try { return require('./asst-tool-costs.js'); } catch (e) { return null; } })() : null), said = [t].concat(uAll.slice().reverse());
-        if (XC && XC.loanFinish && used.some(x => x && x.tool === 'loan_payment' && x.r && x.r.ok)) body = XC.loanFinish(body, used, said);
+        const MU = used.filter(x => x && x.tool === 'loan_payment' && x.r && x.r.why === 'loan_multi').pop();
+        if (MU && !used.some(x => x && x.tool === 'loan_payment' && x.r && x.r.ok)) body = MU.r.value.ask;   // 대출이 여럿인 질문: AI 글의 금액 대신 확인 질문 한 줄
+        else if (XC && XC.loanFinish && used.some(x => x && x.tool === 'loan_payment' && x.r && x.r.ok)) body = XC.loanFinish(body, used, said);
         else { const LW = loanBad(body, used, said); LW.forEach(x => { body = String(body).split(x).join(''); }); body = String(body).replace(/\n{3,}/g, '\n\n').trim(); if (LW.length) body = ['월 상환액을 정확히 계산하려면 빌릴 금액과 갚을 기간을 한 번만 더 알려 주세요.', body].filter(Boolean).join('\n\n'); } }
       { const W = TB0 ? TB0.misattributed(body, results) : []; if (W.length) body = TB0.fixMis(body, W); }   // 다른 조회의 숫자를 제 것처럼 쓴 문장(분양권 707건)은 다시 쓴 뒤에도 남았으면 뺌
       { const V = rankV(results), K = V && RPK(); if (K && K.rankStrip) body = K.rankStrip(body, V); }   // 다시 써도 1순위가 표와 다르면 그 단정 문장은 내보내지 않음

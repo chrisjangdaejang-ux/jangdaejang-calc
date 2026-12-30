@@ -41,10 +41,16 @@
     let R = Q.areasOf(t, UNK[kind] || kind || 'apt').map(z => { const n = (z.nums || []).slice(), py = /평/.test(z.said) && !/국평|국민/.test(z.said), op = /(이상|초과|부터|에서|넘|이하|이내|미만|까지|아래|안쪽|사이|[~∼〜-])/.test(z.said), p0 = t.indexOf(z.said, at), i = p0 >= 0 ? p0 : t.indexOf(z.said), end = i + z.said.length; if (i >= 0) at = end;
       const pre = i >= 0 ? t.slice(Math.max(0, i - 14), i) : '', post = i >= 0 ? t.slice(end, end + 14) : '', b = /전용/.test(z.said) || /전용\s*(?:면적)?\s*(?:기준)?\s*(?:으로|이|은|는)?\s*$/.test(pre) || /^\s*(?:아파트\s*)?\(?\s*전용\s*(?:면적)?\s*(?:기준|으로|\))/.test(post) ? 'ex' : /공급|분양\s*면적/.test(z.said) || /(공급|분양)\s*(?:면적)?\s*(?:기준)?\s*(?:으로|이|은|는)?\s*$/.test(pre) || /^\s*\(?\s*공급/.test(post) ? 'sup' : '';
       return { z, said: z.said, n, py, op, b, i, end, one: op && n.length === 1 ? (z.lo && !z.hi ? 'lo' : z.hi && !z.lo ? 'hi' : '') : '' }; });
+    /* 한 덩어리로 읽힌 범위 안에 평과 ㎡, 또는 뒤쪽에만 붙은 전용·공급이 섞임('30평 이상 전용 85㎡ 이하') */
+    const eb = y => y.b || (y.py ? 'sup' : 'ex');   // 아무 말 없는 평은 공급, ㎡ 는 전용
+    for (const y of R) if (y.n.length === 2) { const k = y.said.search(/전용|공급/), d = y.said.search(/\d/); if ((/평/.test(y.said) && /(㎡|m2|m²|제곱)/i.test(y.said)) || (k > d && (/전용[^\d]*$/.test(t.slice(Math.max(0, y.i - 14), y.i)) ? 'ex' : 'sup') !== (y.said[k] === '전' ? 'ex' : 'sup'))) return [{ said: y.said, mix: 1 }]; }
     /* 아래 끝과 위 끝을 나눠 말하면(이고·및·그리고·쉼표·순서 바꿈) 한 범위. 따로·또는·비교라고 하면 각각 */
-    if (R.length === 2 && R[0].one && R[1].one && R[0].one !== R[1].one && R[0].py === R[1].py && !SEP.test(t)) { const lo = R.find(y => y.one === 'lo'), hi = R.find(y => y.one === 'hi'), said = R[0].i >= 0 && R[1].end > R[0].i ? t.slice(R[0].i, R[1].end) : `${R[0].said} ${R[1].said}`;
+    if (R.length === 2 && R[0].one && R[1].one && R[0].one !== R[1].one && R[0].i >= 0 && R[1].i >= R[0].end) { const lo = R.find(y => y.one === 'lo'), hi = R.find(y => y.one === 'hi'), said = R[0].i >= 0 && R[1].end > R[0].i ? t.slice(R[0].i, R[1].end) : `${R[0].said} ${R[1].said}`;
+      /* '비교'·'각각'이 매매와 전세를 두고 한 말인지, 두 면적을 두고 한 말인지: 두 끝이 겹치면(30 이상·40 이하) 한 범위 — 둘 사이에 '또는·각각'이 있을 때만 따로. 겹치지 않으면(30 이하·40 이상) 나누는 말이 있으면 두 대상, 없으면 모순 */
+      const m2 = y => (y.one === 'lo' ? y.z.lo : y.z.hi) || 0, apart = R[0].py === R[1].py && lo.b === hi.b ? lo.n[0] > hi.n[0] : m2(lo) > m2(hi), mid = t.slice(R[0].end, R[1].i), split = apart ? SEP.test(t) : SEP.test(mid);
+      if (split) { /* 두 대상 */ } else if (R[0].py !== R[1].py || (R[1].b && eb(R[0]) !== R[1].b)) return [{ said, mix: 1 }]; else {
       if (lo.n[0] > hi.n[0] || (lo.n[0] === hi.n[0] && (lo.z.loEx || hi.z.hiEx))) return [{ said, clash: 1 }];
-      R = [{ z: { lo: lo.z.lo, hi: hi.z.hi, loEx: lo.z.loEx, hiEx: hi.z.hiEx, label: '' }, said, n: [lo.n[0], hi.n[0]], py: lo.py, op: true, b: lo.b || hi.b, one: '' }]; }
+      R = [{ z: { lo: lo.z.lo, hi: hi.z.hi, loEx: lo.z.loEx, hiEx: hi.z.hiEx, label: '' }, said, n: [lo.n[0], hi.n[0]], py: lo.py, op: true, b: lo.b || hi.b, one: '' }]; } }
     return R.map(y => { const z = y.z, n = y.n, ex = z.loEx, hx = z.hiEx, two = y.op && n.length === 2, N2 = two ? n.slice().sort((a, b) => a - b) : n, out = args => ({ said: y.said, args });
       if (y.py && ap && y.b !== 'ex' && !/^전용/.test(z.label || '')) { if (z.py) return out({ pyeong: z.py }); if (two) return out({ py_min: lowP(N2[0], ex), py_max: highP(N2[1], hx) }); if (y.one === 'lo') return out({ py_min: lowP(n[0], ex) }); if (y.one === 'hi') return out({ py_max: highP(n[0], hx) }); return out({ py: Math.round(n[0]) }); }
       if (y.py && y.b === 'ex' && ap && !/평\s*(?:형)?\s*대/.test(y.said)) { const m = v => r1(v * PYM); return out(two ? { [ex ? 'area_over' : 'area_min']: m(N2[0]), [hx ? 'area_under' : 'area_max']: m(N2[1]) } : y.one === 'lo' ? { [ex ? 'area_over' : 'area_min']: m(n[0]) } : y.one === 'hi' ? { [hx ? 'area_under' : 'area_max']: m(n[0]) } : { area_min: m(n[0] - 0.5), area_under: m(n[0] + 0.5) }); }
@@ -101,6 +107,7 @@
     if (name === 'area_trades' || name === 'market_lookup') { const ml = name === 'market_lookup', kindQ = ml ? ((o.kinds ? o.kinds(a.q) : []).map(k => KIND[k] || k)[0] || '') : a.kind, S0 = state(o, kindQ);
       if (!ml && S0.kind && !S0.kind.now && S0.kind.v.length === 1 && AREA_KINDS[S0.kind.v[0]] && a.kind !== S0.kind.v[0] && a.kind !== 'presale') a.kind = S0.kind.v[0];   // 종류를 바꾼다는 말이 없었음
       const S = ml ? S0 : state(o, a.kind), F = AREA.concat(['pyeong', 'py', 'py_min', 'py_max']), L = S.area && !S.area.off ? S.area.v : [], M = S.months ? S.months.v : [], D = S.deal ? S.deal.v : [], names = L.map(z => z.said.trim()).join(' · ');
+      if (L.some(z => z.mix)) return stop('area_mix', `사용자가 공급면적과 전용면적(또는 평과 ㎡)을 섞어 범위를 말했어요(${names}) — 한쪽 기준으로 바꿔 조회하지 말고, 공급면적과 전용면적 가운데 어느 기준으로 볼지 물어보세요`);
       if (L.some(z => z.clash)) return stop('area_clash', `사용자가 말한 면적(${names})은 아래 끝이 위 끝보다 커서 맞는 집이 없어요 — 조회하지 말고 범위를 어떻게 볼지 사용자에게 물어보세요`);
       if (ml) { if (L.length) return stop('area_need', `이 도구는 면적을 가려 찾지 못해요 — ${/전세가?율/.test(String(o.now || '')) ? '전세가율은 region_lease 로 지역마다 따로 부르세요(면적을 가리지 않은 지역 통계라고 답에 밝히기)' : `사용자가 말한 면적(${names})은 area_trades 로 조회하세요`}`);
         if (M.length && !(M.length === 1 && M[0] === 3)) return stop('months', `사용자가 말한 기간(${M.join('·')}개월)을 이 도구는 고르지 못해요 — area_trades 로 조회하세요`);
