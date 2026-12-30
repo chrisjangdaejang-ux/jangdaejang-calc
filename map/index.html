@@ -3244,7 +3244,8 @@ async function runSearch(){
     out.insertAdjacentHTML('afterbegin', sx.html);
   }
   /* Enter 였고 통계 말고 고를 것(단지·지역·건물)이 없으면 예전처럼 첫 통계를 바로 엶(#994 QA 5차: '부동산거래량변화율' Enter 가 목록만 띄우던 것) */
-  if (enter && ![...out.querySelectorAll('button')].some(b => !b.matches('[data-sth],[data-stl]'))) { openSearchQuery = ''; const b0 = out.querySelector('[data-sth],[data-stl]'); if (b0) b0.click(); }
+  /* sx.st(이름일 수도 있는 말·역 이름)일 때만 — 그 밖의 통계 말은 runSearch0 이 이미 첫 통계를 눌렀음(두 번 누르지 않게, #994 QA 6차 권고) */
+  if (enter && sx.st && ![...out.querySelectorAll('button')].some(b => !b.matches('[data-sth],[data-stl]'))) { openSearchQuery = ''; const b0 = out.querySelector('[data-sth],[data-stl]'); if (b0) b0.click(); }
 }
 async function runSearch0(){
   const request = ++runSearchId, q = $('q').value.trim(), out = $('sres');

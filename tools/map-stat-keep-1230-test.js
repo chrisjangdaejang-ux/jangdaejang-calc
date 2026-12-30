@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), http = require('http'), { exec
 const ROOT = path.join(__dirname, '..'), JD = process.env.JD_GIT || '';
 let pass = 0, fail = 0; const check = (n, ok, info) => { ok ? pass++ : fail++; if (!ok) console.log('  ✗ ' + n + (info === undefined ? '' : ' ' + JSON.stringify(info).slice(0, 300))); };
 const src = fs.readFileSync(path.join(ROOT, 'map', 'index.html'), 'utf8');
-check('지도: 고른 뒤 비운 목록은 다시 띄우지 않고, Enter 면 통계만 있을 때 바로 엶', /if \(!out\.innerHTML\.trim\(\)\) return;/.test(src) && /if \(enter && !\[\.\.\.out\.querySelectorAll\('button'\)\]/.test(src));
+check('지도: 고른 뒤 비운 목록은 다시 띄우지 않고, Enter 면 통계만 있을 때 바로 엶', /if \(!out\.innerHTML\.trim\(\)\) return;/.test(src) && /if \(enter && sx\.st && !\[\.\.\.out\.querySelectorAll\('button'\)\]/.test(src));
 check('지도: runSearch 가 끝난 뒤 통계 줄을 지키는 한곳(runSearch0 감쌈)', /async function runSearch\(\)\{[\s\S]{0,900}runSearch0\(\)[\s\S]{0,900}sx\.only[\s\S]{0,400}insertAdjacentHTML\('afterbegin', sx\.html\)/.test(src));
 const done = () => { console.log(`map-stat-keep-1230: ${pass} 통과 · ${fail} 실패`); process.exit(fail ? 1 : 0); };
 let pw = null; try { pw = require('playwright'); } catch (e) {}
