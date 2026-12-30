@@ -115,7 +115,7 @@ function resBrief(res, ctx) { const L = res || [], c = ctx || PII.fresh(), lot =
   return PII.use(c, () => { L.forEach(x => { PII.learn(x.args, 'args', lot(x)); PII.learn(x.r, 'r', lot(x)); }); return L.map(x => ({ tool: x.tool, args: PII.maskValue(x.args, 'args'), r: SLIM.slim(PII.maskValue(x.r || null, 'r', lot(x) ? 'lot' : true), 2600) })); }); }
 
 /** engine #501 상담형 예약 중복 확인 → { skip, why, of } · o.fetch 로 시험 */
-/* 12/30: main 가지 실행만 '대신 실행'으로 셈 — 12/30 01:24 다른 가지(claude/lean-base) 시험 40발화(95원)를 대신 실행으로 보고 07:10 에 늦게 온 01:13 상담형 시험(약 6,000원 몫)을 건너뜀 */
+/* 12/30: 12/30 01:24 다른 가지(claude/lean-base) 고정 질문 시험 40발화(95원)를 대신 실행으로 보고 07:10 에 늦게 온 01:13 상담형 시험을 건너뜀 → 결과 파일의 시험 대상·상담형 여부로 판정 */
 async function simDupCheck(o) {
   const now = o.now || Date.now(), k = new Date(now + 9 * 3600000), mins = k.getUTCHours() * 60 + k.getUTCMinutes(), day = k.toISOString().slice(0, 10);
   if (mins < 160) return { skip: false, why: '' };   // 02:40 KST 전(대신 실행 창 전) — 제때 온 예약
@@ -123,7 +123,15 @@ async function simDupCheck(o) {
   const F = o.fetch || (typeof fetch === 'function' ? fetch : null);
   let j = null; try { const r = await F(`https://api.github.com/repos/${repo}/actions/workflows/ai-live-test.yml/runs?event=workflow_dispatch&created=>=${since}&per_page=30`, { headers: Object.assign({ Accept: 'application/vnd.github+json', 'User-Agent': 'ai-live' }, process.env.GITHUB_TOKEN ? { Authorization: 'Bearer ' + process.env.GITHUB_TOKEN } : {}), signal: AbortSignal.timeout(15000) }); j = r.ok ? await r.json() : null; } catch (e) { j = null; }
   if (!j || !Array.isArray(j.workflow_runs)) return { skip: true, why: '늦게 온 예약인데 오늘 실행 목록을 못 읽어 새 비용을 막으려고 건너뜀' };
-  const prev = j.workflow_runs.filter(r => r && String(r.id) !== String(o.runId || '') && String(r.head_branch || 'main') === 'main' && String(r.created_at || '') >= since && String(r.created_at) < new Date(Date.parse(day + 'T05:00:00+09:00')).toISOString());
+  const cand = j.workflow_runs.filter(r => r && String(r.id) !== String(o.runId || '') && String(r.created_at || '') >= since && String(r.created_at) < new Date(Date.parse(day + 'T05:00:00+09:00')).toISOString());
+  /* 대신 실행인지는 그 실행의 결과 파일(ai-live-results runs/날짜/번호.json)로 판정: 시험 대상 main + 상담형(meta.sim) 이어야 대신 실행.
+     워크플로 실행의 head_branch 는 늘 main 이라(시험 대상 가지는 입력 ref) 가지로는 못 가림 — ChatGPT #987 HOLD 8205047352.
+     결과 파일이 없거나 못 읽으면(진행 중·실패·조회 실패) 판정 못 함 → 비용 보호로 대신 실행으로 봄(why 에 밝힘) */
+  const H0 = Object.assign({ Accept: 'application/vnd.github.raw', 'User-Agent': 'ai-live' }, process.env.GITHUB_TOKEN ? { Authorization: 'Bearer ' + process.env.GITHUB_TOKEN } : {});
+  const kindOf = async r => { let m = null; try { const x = await F(`https://api.github.com/repos/${repo}/contents/runs/${day}/${r.id}.json?ref=ai-live-results`, { headers: H0, signal: AbortSignal.timeout(15000) }); m = x && x.ok ? ((await x.json()) || {}).meta || null : null; } catch (e) { m = null; }
+    if (!m) return 'unknown'; return String(m.ref || 'main') === 'main' && m.sim && +m.sim.convs > 0 ? 'sub' : 'other'; };
+  const prev = [], unk = []; for (const r of cand) { const k = await kindOf(r); if (k === 'sub') prev.push(r); else if (k === 'unknown') unk.push(r); }
+  if (!prev.length && unk.length) return { skip: true, why: `오늘 01:00~05:00 다른 실행(Actions ${unk[unk.length - 1].id})이 상담형 대신 실행인지 결과 파일로 판정 못 해 비용 보호로 건너뜀(대신 실행 확인 아님)`, of: String(unk[unk.length - 1].id), unsure: 1 };
   if (prev.length) return { skip: true, why: `오늘 이미 대신 실행됨(Actions ${prev[prev.length - 1].id}, ${prev[prev.length - 1].created_at}) — 늦게 온 01:13 예약은 건너뜀`, of: String(prev[prev.length - 1].id) };
   return { skip: false, why: '늦게 왔지만 오늘 대신 실행이 없어 그대로 실행' };
 }
