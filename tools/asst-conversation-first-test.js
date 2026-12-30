@@ -26,7 +26,7 @@ function run(assistant, guide) {
   ok(assistant.includes('CHAT.push(rows, true)'), 'morning push does not auto-scroll');
   ok(!assistant.includes('A.opener([])') && !assistant.includes('helloText([])'), 'no empty hello (#132)');
   ok(assistant.includes('extra.more = fresh.slice(TOPN)') && /x\.kind \? nbBubble\(x, false\)/.test(assistant), 'collapsed items retain original detail');
-  ok(/var TOPN = Math\.min\(3,/.test(assistant) && assistant.includes('A.asksOf(shown, 2)'), 'compact count');
+  ok(/var TOPN = Math\.max\(1, fresh\.length\)/.test(assistant) && assistant.includes('A.asksOf(shown, 2)'), 'compact count');
   /* 열 때 기준점: 오늘 첫인사 — 읽던 중이면 그대로. 소식 뒤 예전에 나눈 대화가 있어도 다시 열면 오늘 첫인사(대표 12/8 10:34),
      이번에 열고 나서 질문을 보냈을 때만 마지막 대화(tools/asst-first-screen-test.js 가 경로별로 자세히) */
   const sp = assistant.slice(assistant.indexOf('  function anchorEl() {'), assistant.indexOf('  function jump(el)'));

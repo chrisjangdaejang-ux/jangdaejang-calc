@@ -874,6 +874,7 @@
        bad = 오늘 자료로 말할 수 없음(실패·일부 실패·지연·오래된 파일) → '확인 중' · day = 다시 확인하지 않은 때의 마지막 확인 날 → '○/○까지 확인'을 함께 적음 · 그 날이 일주일 넘게 지났으면 bad */
     const kindSt = (S, k) => { const w = S && S.win && S.win[k]; if (!w) return {}; if (w.st === 'fail' || w.st === 'part' || (w.none && w.st !== 'none')) return { bad: 1 }; if (w.st !== 'none') return {}; const n = isDate(w.to) ? -dday(w.to, today) : NaN; return n >= 0 && n <= 7 ? { day: w.to } : { bad: 1 }; };
     const md2 = v => `${+v.slice(5, 7)}/${+v.slice(8, 10)}`;
+    const tx = [];
     const srcSt = S => { if (!S) return { miss: 1 }; if (!isDate(S.date) || S.date !== today) return { miss: 1 }; const t = kindSt(S, 't'), r = kindSt(S, 'r'); return { t, r, miss: t.bad || r.bad ? 1 : 0 }; };
     ds.forEach(d => {
       const id = djId(d), h = H[id] || (H[id] = { tr: [], rt: [] }), S = briefs ? briefs[d.code] : null, mix = lotMix(d, h, S), lab = `${d.apt}${lots(d) ? `(${d.dong ? d.dong + ' ' : ''}${lotOf(d.jibun)})` : twin(d) && d.dong ? `(${d.dong})` : ''}${d.band ? ' ' + bandPy(d.band, d) : ''}`;
@@ -898,14 +899,14 @@
       if (rt.length) { const r = rt[0]; parts.push(`전월세 ${rt.length}건 · 최근 ${r[3] ? `보증금 ${won(r[2])}·월 ${won(r[3])}` : `전세 ${won(r[2])}`}${!r[3] && r[5] === '갱신' && r[6] !== '' && r[6] != null && r[4] > 0 ? `(갱신 전 ${renPreTxt(r[4], r[8], r[9], r[10])})` : ''}`); }
       /* 거래가 있어도 그 자료가 오늘 다 확인된 것이 아니면 함께 밝힘(12/29 ChatGPT #908 — 숫자만 보이면 나머지는 0건으로 읽힘) */
       { const q = srcSt(S), K2 = [['매매', q.t || {}], ['전월세', q.r || {}]], b = K2.filter(x => x[1].bad).map(x => x[0]).join('·'), l = K2.filter(x => x[1].day).map(x => `${x[0]} ${md2(x[1].day)}`).join('·'), nt = !q.t ? '오늘 자료 확인 중' : [b && `${b} 자료 확인 중`, l && `${l}까지 확인`].filter(Boolean).join(' · '); if (nt) parts.push(nt); }
-      lines.push(`${lab} · ${parts.join(' / ')}`); const rc = renCard(rt); rows.push(Object.assign({ d: djRef(d), lab, parts, line: lines[lines.length - 1] }, rc ? { ren: { from: rc.from, to: rc.to, m: rc.m } } : {}));
+      lines.push(`${lab} · ${parts.join(' / ')}`); const rc = renCard(rt); tr.slice(0, 1).forEach(x => tx.push(txKey(id, 't', [x[1], x[2], x[3]]))); rt.slice(0, 1).filter(x => !(+x[3]) && x[5] === '갱신' && x[6] !== '' && x[6] != null && +x[4] > 0).forEach(x => tx.push(txKey(id, 'r', [x[1], x[2], x[3], x[4]]))); rows.push(Object.assign({ d: djRef(d), lab, parts, line: lines[lines.length - 1] }, rc ? { ren: { from: rc.from, to: rc.to, m: rc.m } } : {}));
     });
     const lateOf = k => none.map(x => x.q[k].day).filter(Boolean).sort()[0], late = [['매매', lateOf('t')], ['전월세', lateOf('r')]].filter(x => x[1]).map(x => `${x[0]} ${md2(x[1])}`).join('·');   // 여러 단지면 가장 이른 날
     const noneT = '이번 주 새 거래 없음' + (late ? `(${late}까지 확인)` : '');
     if (none.length) { lines.push(`${none.map(x => x.lab).join(', ')} — ${noneT}`); rows.push({ none: none.map(x => x.lab), ds: none.map(x => x.d), t: noneT, line: lines[lines.length - 1] }); }
     if (wait.length) { lines.push(`${wait.map(x => x.lab).join(', ')} — 오늘 자료 확인 중`); rows.push({ none: wait.map(x => x.lab), ds: wait.map(x => x.d), t: '오늘 자료 확인 중', line: lines[lines.length - 1] }); }
     const sig = sigId(lines.join('|'));
-    return { hist: H, card: { id: 'mydj-' + today + '-' + sig, kind: 'mydj', pri: 133, head: '내 단지 이번 주', short: '내 단지 이번 주', list: lines, rows, nums,
+    return { hist: H, card: { id: 'mydj-' + today + '-' + sig, kind: 'mydj', pri: 133, head: '내 단지 이번 주', short: '내 단지 이번 주', list: lines, rows, nums, tx,
       body: '지난 7일 동안 공개된 국토교통부 실거래를 이 기기에서 모아 계산했어요(관심 단지는 서버로 보내지 않아요). 계약 사례이지 지금 매물 값은 아니에요.',
       at: '국토교통부 실거래 공개 자료 · 기기에 남은 최근 7일', links: [{ t: '관심 단지 한눈에', href: 'my/watch/' }], ask: [] } };
   }
@@ -1041,12 +1042,12 @@
           : '거래 한두 건으로 흐름을 판단하긴 일러요. 같은 평형 최근 거래와 나란히 보고, 내 대출 한도로 닿는 값인지 계산해 보세요.';
         const pri = hi ? (rel === 'own' ? 95 : rel === 'watch' ? 90 : 75) : (rel === 'own' ? 80 : rel === 'watch' ? 70 : 50);
         /* 열쇠 = 그 거래(계약일·금액·층) — 같은 거래가 다음 날 자료에 다시 실려도 새 알림이 아니에요(engine #168) */
-        out.push({ id: 'tr-' + id + '-' + sigId(trades.map(t => [t.dt, t.p, t.f == null ? '' : t.f].join(':')).join(',')), kind: hi ? 'hi' : 'trade', pri, head: hi ? `${lab} 신고가 ${won(hi.p)}` : `${lab}에 새 거래가 있어요`, body, nums, at, tip, links, ask: [['~' + d.apt, `${d.apt} 시세 더 보기`]] });
+        out.push({ id: 'tr-' + id + '-' + sigId(trades.map(t => [t.dt, t.p, t.f == null ? '' : t.f].join(':')).join(',')), kind: hi ? 'hi' : 'trade', tx: trades.map(t => txKey(id, 't', [t.dt, +t.p, t.f])), pri, head: hi ? `${lab} 신고가 ${won(hi.p)}` : `${lab}에 새 거래가 있어요`, body, nums, at, tip, links, ask: [['~' + d.apt, `${d.apt} 시세 더 보기`]] });
       }
       const rents = rowsOf(S, 'rents', d).filter(t => renUp(t) != null);
       if (rents.length) {
         const r = rents[0], ch = renUp(r);
-        out.push({ id: 'rt-' + id + '-' + sigId([r.dt, r.dep, r.pre].join(':')), kind: 'rent', pri: rel === 'search' || rel === 'cmp' ? 45 : 65, head: `${lab} 전세 ${ch >= 0 ? '갱신 계약이 올랐어요' : '갱신 계약이 내렸어요'}`,
+        out.push({ id: 'rt-' + id + '-' + sigId([r.dt, r.dep, r.pre].join(':')), kind: 'rent', tx: [txKey(id, 'r', [r.dt, +r.dep, +r.mo || 0, +r.pre || 0])], pri: rel === 'search' || rel === 'cmp' ? 45 : 65, head: `${lab} 전세 ${ch >= 0 ? '갱신 계약이 올랐어요' : '갱신 계약이 내렸어요'}`,
           body: `${ymd8(r.dt)} 계약 전세가 ${won(r.dep)}이에요. 갱신 전 ${renPreTxt(r.pre, r.prem, r.pe, r.cr)}(같은 계약에 신고된 종전 계약)보다 ${(ch > 0 ? '+' : ch < 0 ? '−' : '') + Math.abs(Math.round(ch * 10) / 10)}%예요.${r.rr === 1 || r.rr === 0 || ch > RR_CAP ? ` ${renRrTxt(r.rr, ch).replace('5% 넘게 올라', '5%를 넘어')}${/요$/.test(renRrTxt(r.rr, ch)) ? '.' : '이에요.'}` : ''}`,
           nums: [{ k: '이번 전세', v: won(r.dep) }, { k: '갱신 전', v: +r.prem > 0 ? `${won(r.pre)}·월 ${won(r.prem)}` : won(r.pre) }], at, tip: '전세를 구하거나 내놓을 계획이면 보증금이 집값에 비해 안전한 수준인지 먼저 계산해 보세요.',
           links: [{ t: `${d.apt} 단지 정보 보기`, href: djHref(d, d.band) || 'mine/' }, { t: '전세 안전 확인', href: 'jeonse/safety/' }, { t: '전세 만기 체크리스트', href: 'jeonse/checklist/' }], ask: [] });
@@ -1171,14 +1172,13 @@
     if (/^(내 집|내 관심 단지)$/.test(t)) return m.kind === 'tax' && !/내 집|관심 단지/.test(w) ? 5 : 2; if (/^관심 지역 /.test(t) || t === '비슷한 가격대' || /^내 (청약 가점|일정)$/.test(t)) return 3; if (t === '최근 질문') return 4; if (t === '자체 분석' || m.kind === 'today') return 5; return 8; }
   /** 오늘 보여 줄 소식 고르기(대표 12/30 10:48): 의미 있는 소식은 모두 바로 보여 주고 숨기지 않음 · 내 관심 단지·지역 먼저 · 같은 소식은 한 번만 · 중요도 낮은 것은 뺌.
       첫 화면·원고 아래·저장된 기록이 모두 이 함수 하나를 씀. 카드 목록 → { show: [보일 번호(순서대로)], drop: [뺀 번호] } */
+  const txKey = (id, k, v) => [id, k].concat(v.map(x => (x == null ? '' : String(x)))).join('|');   // 거래 하나의 열쇠 — 내 단지 카드와 새 거래·전세 카드가 같은 방식으로 만듦
   function pickNews(L) {
     L = L || []; const fl = t => String(t || '').replace(/[\s·,.…'"‘’“”]/g, ''), N = k => { const n = (L[k].nums || []); return n.map(x => x && x.v).filter(v => v != null).join('/'); }, my = L.find(m => m && m.kind === 'mydj'), drop = [], keys = new Set();
-    /* '내 단지 이번 주'에 이미 적힌 바로 그 거래인지: 단지 이름·면적·금액·계약일이 모두 같을 때만(다른 거래·평형·계약 유형은 남김) */
-    const inMy = m => { if (!my || !/^(trade|rent)$/.test(m.kind) || !(m.nums && m.nums[0])) return false; const day = /(\d{1,2})[./월]\s*(\d{1,2})[일.]?\s*(?:·|계약|$)/.exec(String((m.nums[1] && m.kind === 'trade' ? m.nums[1].v : m.body) || '').replace(/^\d{4}[.년]\s*/, '')), won1 = fl(m.nums[0].v), ar = t => (/(\d{2,3})(?:\.\d+)?\s*(?:㎡|m²)/.exec(String(t || '')) || [])[1], many = /새 매매 (\d+)건/.exec(String(m.body || ''));
-      if (many && +many[1] > 1) return false;
-      return (my.rows || []).some(r => { if (!r || !r.lab) return false; const nm = String(r.lab).split(/\s+(?=전용|\d)/)[0]; if (fl(m.head).indexOf(fl(nm)) !== 0) return false; const a = ar(r.lab), b = ar(m.head); if (a && b && a !== b) return false; const p = (r.parts || []).find(x => (m.kind === 'trade' ? /^매매/ : /^전월세/).test(x)); if (!p || fl(p).indexOf(won1) < 0) return false; if (m.kind === 'rent') return /갱신 전/.test(p); const d = /\((\d{1,2})\/(\d{1,2})/.exec(p); return !!(day && d && +day[1] === +d[1] && +day[2] === +d[2]); }); };
+    /* 이미 '내 단지 이번 주'에 그대로 적힌 거래인지는 글자가 아니라 거래 열쇠(tx — 구·동·단지·면적·지번 + 종류 + 계약일·금액·층 또는 종전 조건)로만. 열쇠가 없거나 하나라도 다르면 남김(#985) */
+    const mine = new Set(my && Array.isArray(my.tx) ? my.tx : []), inMy = m => /^(trade|rent)$/.test(m.kind) && Array.isArray(m.tx) && m.tx.length > 0 && m.tx.every(x => mine.has(x));
     const R = L.map((m, k) => ({ k, r: m ? mineRank(m) : 9 })).sort((a, b) => a.r - b.r || a.k - b.k); let far = 0; const show = [];
-    R.forEach(({ k, r }) => { const m = L[k]; if (!m || r >= 9) return drop.push(k); const key = [m.kind, fl(m.head || m.short), m.num ? fl(m.num) : '', fl(N(k))].join('|'); if (keys.has(key) || inMy(m)) return drop.push(k); keys.add(key);
+    R.forEach(({ k, r }) => { const m = L[k]; if (!m || r >= 9) return drop.push(k); const key = Array.isArray(m.tx) && m.tx.length ? m.kind + '|' + m.tx.join(',') : [m.kind, fl(m.head || m.short), m.num ? fl(m.num) : '', fl(N(k)), fl(m.body)].join('|'); if (keys.has(key) || inMy(m)) return drop.push(k); keys.add(key);
       /* 나와 관계없는 다른 지역의 낱개 거래는 두 개까지(전국 정책·금리·청약·이슈는 그대로) */
       if (r === 8 && m.kind === 'deal' && ++far > 2) return drop.push(k); show.push(k); });
     return show.length ? { show, drop } : { show: L.map((m, k) => k).filter(k => L[k]), drop: [] }; }

@@ -1630,8 +1630,7 @@ html body.gchat-on .jtab{display:flex!important}
       if(r.hid)return;
       if(r.more&&!r.nb&&typeof A!=='undefined'&&A.pickNews){var pk=A.pickNews(r.more).show;r=Object.assign({},r,{more:pk.map(function(k){return r.more[k];}),ids:pk.map(function(k){return (r.ids||[])[k];})});}
       var ids=r.am&&/^p:/.test(String(r.id||''))?[r.id]:r.more&&Array.isArray(r.ids)?r.ids.filter(function(k){return /^p:/.test(String(k));}):[];
-      var hd=r.am?[r.am.short||r.am.head]:r.more?r.more.map(function(x){return x&&x.head;}):[];
-      var n=0;ids.forEach(function(k,i){var h2=hd[i]?'h:'+String(hd[i]).replace(/\s+/g,''):'';if(!seen.has(k)&&!(h2&&seen.has(h2))){seen.add(k);if(h2)seen.add(h2);n++;}});
+      var n=0;ids.forEach(function(k){if(!seen.has(k)){seen.add(k);n++;}});
       if(n){count+=n;rows.push(r);}
     });
     return {count:count,rows:rows};
@@ -2266,9 +2265,9 @@ html body.gchat-on .jtab{display:flex!important}
     return !!ch;
   }
   function addInbox(items) {
-    if (omRow()) { var lg = CHAT.log(), it2 = (items || []).filter(function (x) { return x && x.id && !TH.has(lg, x.id); }); if (it2.length) omFold(it2.map(function (x) { return { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, why: x.why || '', short: x.short || '', num: x.num || '', tag: x.tag || '', ty: x.ty || '', apt: x.apt || '', nums: Array.isArray(x.nums) ? x.nums : [], links: Array.isArray(x.links) ? x.links : [], ask: Array.isArray(x.ask) ? x.ask : [], bs: x.tl && typeof x.bs === 'string' ? x.bs.slice(0, 200) : '' }; }), it2.map(function (x) { return String(x.id); })); return; }
+    if (omRow()) { var lg = CHAT.log(), it2 = (items || []).filter(function (x) { return x && x.id && !TH.has(lg, x.id); }); if (it2.length) omFold(it2.map(function (x) { return { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, why: x.why || '', short: x.short || '', num: x.num || '', tag: x.tag || '', ty: x.ty || '', apt: x.apt || '', tx: Array.isArray(x.tx) ? x.tx : undefined, nums: Array.isArray(x.nums) ? x.nums : [], links: Array.isArray(x.links) ? x.links : [], ask: Array.isArray(x.ask) ? x.ask : [], bs: x.tl && typeof x.bs === 'string' ? x.bs.slice(0, 200) : '' }; }), it2.map(function (x) { return String(x.id); })); return; }
     var log = CHAT.log(), add = (items || []).filter(function (x) { return x && x.id && !TH.has(log, x.id); }).map(function (x) {
-      return { who: 'bot', push: 1, id: String(x.id), at: +x.t || Date.now(), am: { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, why: x.why || '', short: x.short || '', num: x.num || '', tag: x.tag || '', ty: x.ty || '', apt: x.apt || '', wk: x.wk ? 1 : 0, nums: Array.isArray(x.nums) ? x.nums : [], links: Array.isArray(x.links) ? x.links : [], ask: Array.isArray(x.ask) ? x.ask : [], bs: x.tl && typeof x.bs === 'string' ? x.bs.slice(0, 200) : '' } };
+      return { who: 'bot', push: 1, id: String(x.id), at: +x.t || Date.now(), am: { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, why: x.why || '', short: x.short || '', num: x.num || '', tag: x.tag || '', ty: x.ty || '', apt: x.apt || '', tx: Array.isArray(x.tx) ? x.tx : undefined, wk: x.wk ? 1 : 0, nums: Array.isArray(x.nums) ? x.nums : [], links: Array.isArray(x.links) ? x.links : [], ask: Array.isArray(x.ask) ? x.ask : [], bs: x.tl && typeof x.bs === 'string' ? x.bs.slice(0, 200) : '' } };
     });
     if (add.length) { CHAT.push(add); if (CHAT.sortByTime) { CHAT.sortByTime(); CHAT.repaint(true); } }
     tidyToday(); updateTodayTalk(); return add.length;
