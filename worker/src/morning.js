@@ -254,21 +254,39 @@ async function dailyOne(t, text, env, now, deps, open) {
 export async function dailyMorning(env, now, deps) {
   deps = deps || {};
   const day = kstDay(now), call = deps.gas || ((b, ms) => gas(env, b, ms)), clock = deps.clock || Date.now, t0 = clock();
-  let dy = deps.dy;
-  if (dy === undefined) { try { const r = await (deps.fetch || fetch)(RAW_DAILY + '?t=' + now, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(15000) }); dy = r.ok ? await r.json() : null; } catch (e) { dy = null; } }
+  let dy = deps.dy, net = false;
+  if (dy === undefined) { try { const r = await (deps.fetch || fetch)(RAW_DAILY + '?t=' + now, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(15000) }); dy = r.ok ? await r.json() : null; net = !r.ok; } catch (e) { dy = null; net = true; } }
+  if (net) return { act: 'skip', why: 'msg_net', more: true, retry: 1, pend: deps.pend };   // 원고를 받지 못함(연결 문제) — 원고가 없는 것과 구분해 조금 뒤 다시
   const bad = await checkDaily(dy, day);
   if (bad) return { act: 'skip', why: 'msg_' + bad };
   const msg = { proto: 2, mid: dy.id, msha: dy.sha256, day }, run = deps.run || dailyRid(), text = JSON.stringify(dailyPayloadOf(dy, now));
   const max = deps.maxReq || Number(env && env.DAILY_MAX_REQ) || DAILY_REQ, sum = { n: 0, okN: 0, rej: 0, bad: 0, unk: 0, gone: 0, held: 0 };
   const open = () => { const el = clock() - t0; return el <= DAILY_MS && phaseOf(now + el) === 'send'; };   // 08:00~08:59 · 한 실행 240초
-  let used = 1, more = false, recorded = true, why = '', tg = null, request = run + '-' + dailyRid();
+  let used = 1, more = false, recorded = true, why = '', tg = null, request = deps.pend || run + '-' + dailyRid(), retry = 0, pend;
   if (max < 16 || !open()) return { act: 'skip', why: 'limit', more: true, held: 0, total: 0, withKey: 0 };
-  for (let i = 0; i < 2 && !tg; i++) { tg = await call(Object.assign({ action: 'pushDailyTargets', request, limit: DAILY_BATCH }, msg), 40000); used += 2; if (tg && tg.err === 'server') tg = null; }
+  let root = deps.pend;
+  const ask = async () => { tg = null; for (let i = 0; i < 2 && !tg; i++) { tg = await call(Object.assign({ action: 'pushDailyTargets', request, limit: DAILY_BATCH }, msg, root ? { free: root } : {}), 40000); used += 2; if (tg && tg.err === 'server') tg = null; } };
+  let moved = 0;
+  await ask();
+  /* 기억해 둔 번호(한 대도 시작하지 않은 것이 확실)를 원고가 새 판으로 바뀌어 더 쓸 수 없으면(request_done): 그 번호와 거기서 갈라진 번호가 잡아 둔 기기를 같은 잠금 안에서 놓아주고 새 원고로 다시 잡음(free — #978).
+     새 번호 = 기억한 번호 + v + (원고 번호:본문 지문)의 지문 16자(서버가 원고를 구분하는 기준과 같음 — 본문이 같은 새 판도 다른 번호) → 같은 원고면 늘 같은 번호라, 이 답까지 유실되거나 원고가 몇 번을 바뀌어도(되돌아가도) 다음 알람이 그대로 이어 감 */
+  if (root && tg && tg.err === 'request_done') { request = root + 'v' + (await sha256hexBytes(dy.id + ':' + dy.sha256)).slice(0, 16); await ask();
+    if (tg && tg.err === 'request_done') { request = run + '-' + dailyRid(); await ask(); } }   // 그래도 쓸 수 없는 번호면 완전히 새 번호로(앞 번호가 잡아 둔 기기는 free 로 놓아줌) — '보낼 곳 없음'으로 끝내지 않음
+  if (tg) root = '';   // 답을 받았으면 앞 번호는 정리됨 — 이 뒤로 답을 못 받으면 그때의 번호를 기억
   for (;;) {
-    if (!tg || !tg.ok) { why = 'targets'; more = sum.n > 0; break; }
+    /* 명단 답을 끝내 못 받음(연결 문제): 서버는 이 번호로 기기를 잡아 뒀을 수 있지만 여기서는 한 대도 시작하지 않았으니, 번호를 기억했다가 다음 알람이 '같은 번호'로 물음
+       → 잡아 둔 기기를 그대로(그사이 계정이 바뀐 기기는 놓아주고) 돌려받아 빠짐도 중복도 없음(#978 — 답이 두 번 유실) */
+    if (!tg) { why = 'targets'; more = true; retry = 1; pend = root || request; break; }
+    if (!tg.ok) { why = 'targets'; more = sum.n > 0; break; }
     const items = tg.items;
     if (tg.proto !== 2 || tg.request !== request) { why = 'server_old'; break; }
     if (!Array.isArray(items) || items.length > DAILY_BATCH || new Set(items.map(t => t && t.id)).size !== items.length) { why = 'targets_bad'; break; }
+    /* 답이 유실된 사이 잡은 기기를 모두 놓아줬는데(계정이 바뀜 등) 보낼 기기가 남아 있음 → 새 번호로 다시 잡음(#978). 예전 번호로는 다시 보내지 않아 중복이 없음.
+       한 실행에 두 번까지, 09:00·요청 한도 안에서만 — 못 하면 more 로 남겨 다음 실행이 이어 감 */
+    if (!items.length && tg.left > 0 && !tg.hold && !tg.sent) {
+      if (moved < 2 && open() && used + 15 <= max) { moved++; request = run + '-' + dailyRid(); await ask(); continue; }   // 15 = 최악 셈: 다시 묻기 두 번 4 + 5대 5 + 결과 세 번 6
+      more = true; why = 'moved'; break;
+    }
     if (!items.length) { more = false; why = sum.n ? '' : tg.hold || (tg.sent ? 'already_sent' : 'no_target'); break; }
     const res = await Promise.all(items.map(async t => [t.id, await dailyOne(t, text, env, now, deps, open)]));   // 잡은 5대를 한꺼번에 시작 — 잡아 놓고 기다리는 기기 없음
     const cnt = k => res.filter(x => x[1] === k).length, held = cnt('held');
@@ -279,13 +297,14 @@ export async function dailyMorning(env, now, deps) {
     const body = Object.assign({ action: 'pushDailyLedger', request, res }, msg); if (go) body.next = { request: run + '-' + dailyRid(), limit: DAILY_BATCH };
     let led = null;
     for (let i = 0; i < 3 && !(led && led.ok); i++) { led = await call(body, 40000); used += 2; }
-    if (!(led && led.ok)) { recorded = false; why = 'ledger'; break; }   // 서버가 저장을 못 하는 상태 — 더 잡지 않고 다음 실행에
+    if (!(led && led.ok)) { recorded = false; why = 'ledger'; if (more && (!led || led.err === 'server')) { retry = 1; if (go) pend = body.next.request; } break; }   // 서버가 저장을 못 하는 상태 — 더 잡지 않고 다음 실행에
     if (!go) { if (more) why = 'limit'; break; }
     request = body.next.request; tg = led.next;
   }
-  const tail = { total: tg && tg.total || 0, withKey: tg && tg.withKey || 0, badKey: tg && tg.badKey || 0 };   // badKey = 암호화할 수 없는 키라 보내지 못한 기기 수(1/1 성공처럼 보이지 않게 — #977)
-  if (!sum.n) return Object.assign({ act: 'skip', why, more, held: sum.held }, tail);
-  return Object.assign({ act: 'send' }, sum, { recorded, more, why }, tail);
+  const tail = { total: tg && tg.total || 0, withKey: tg && tg.withKey || 0, badKey: tg && tg.badKey || 0, dup: tg && tg.dup || 0 };   // badKey = 암호화할 수 없는 키라 보내지 못한 기기 수(1/1 성공처럼 보이지 않게 — #977)
+  const rt = retry ? { retry, pend } : {};   // 연결 문제로 멈춤 — ledger.js 알람이 조금 뒤 이어 감(pend = 답을 못 받은 번호)
+  if (!sum.n) return Object.assign({ act: 'skip', why, more, held: sum.held }, rt, tail);
+  return Object.assign({ act: 'send' }, sum, { recorded, more, why }, rt, tail);
 }
 
 /** 08:00 실행: 대표 원고(예전과 똑같이) → 공용 원고. 시험에서 대표 원고만 넣으면(deps.om 만) 공용 원고는 건너뜀 */

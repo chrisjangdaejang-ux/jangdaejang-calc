@@ -14,6 +14,8 @@ const srv = http.createServer((q, s) => { let p = decodeURIComponent(q.url.split
 const BRIEF = require('./fixtures-brief-20261229.json');   // 그날 공개 자료 그대로 저장해 둔 것(소식 카드 → [오늘 톡 n개])
 const DAY = '2026-12-29', OT = '시험용 아침 소식이에요.\n\n단추가 그대로 있는지 확인하려고 만든 글이에요. 실제 소식이 아니며 고객에게 보내지 않아요. 화면 시험에만 쓰여요.';
 const OM = { v: '2', id: 'owner-20261229-v1', date: DAY, from: DAY, to: DAY, send: true, text: OT, choices: [['시험 단추', '시험 질문']], src: 'test', sha256: require('crypto').createHash('sha256').update(OT).digest('hex') };
+/* 공용 아침 원고도 시험용으로 고정 — 실제 원고 파일을 읽으면 날짜가 바뀌는 날마다 '오늘 톡'이 없어진 것으로 보여 정상 원고(12/30 #971)가 막혔음 */
+const DT = '시험용 아침 소식\n단추가 그대로 있는지 확인해요.\n\n{name}, 좋은 아침이에요. 화면 시험에만 쓰는 글이며 고객에게 보내지 않아요.', DM = { id: 'daily-20261229-v1', day: DAY, text: DT, sha256: require('crypto').createHash('sha256').update(DT).digest('hex'), choices: [['시험 단추', '시험 질문']] };
 const collect = async () => {
   const frame = () => new Promise(r => { let d = 0; const f = () => { if (!d) { d = 1; r(); } }; requestAnimationFrame(f); setTimeout(f, 60); });
   /* 스크롤 위치에 따라 비켜 숨는 떠 있는 단추(각각 전용 시험)는 재는 동안 빼 둠 */
@@ -51,7 +53,7 @@ const collect = async () => {
     if (!fs.existsSync(path.join(ROOT, pg, 'index.html'))) return;
     const c = await b.newContext({ viewport: { width: w, height: 844 }, serviceWorkers: 'block', reducedMotion: 'reduce', isMobile: w < 1000, hasTouch: w < 1000 }), p = await c.newPage();
     await c.route(u => !/^http:\/\/localhost/.test(u.href), r => r.abort());
-    await c.route(/jangdaejang-data\/data\/brief\/(index|qa|market)\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(BRIEF[/brief\/(\w+)\.json/.exec(r.request().url())[1]]) })); await c.route(/owner-msg\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(OM) })); await p.clock.install({ time: new Date(DAY + 'T10:00:00+09:00') });   // 날짜·그날 원고와 무관하게
+    await c.route(/jangdaejang-data\/data\/brief\/(index|qa|market)\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(BRIEF[/brief\/(\w+)\.json/.exec(r.request().url())[1]]) })); await c.route(/owner-msg\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(OM) })); await c.route(/daily-msg\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(DM) })); await p.clock.install({ time: new Date(DAY + 'T10:00:00+09:00') });   // 날짜·그날 원고와 무관하게
     try {
       await p.goto(U + pg, { waitUntil: 'load', timeout: 30000 }); await p.waitForTimeout(pg === 'assistant/' ? 3500 : 1800); if (mut) { await p.evaluate(mut[0], mut[1]); return await p.evaluate(collect); } got[(pg || '홈') + ' ' + w] = await p.evaluate(collect); await keep(p, (pg || '홈') + ' ' + w);
       if (pg === 'assistant/') {   // 설정 안쪽까지: 보이는 단추를 사람처럼 눌러서
