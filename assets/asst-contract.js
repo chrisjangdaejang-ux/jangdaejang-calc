@@ -24,9 +24,13 @@
      G = 대화에 나온 곳(최근 것부터). → { ok: Set(달라는 곳의 차례), cmp: 견줌 } · { ask: 1 } 어느 곳인지 알 수 없음 · null 가리키는 말 없음(지금 이야기하는 곳) */
   const PN = '(?:곳|동네|지역|데(?!이터|다|서))', SAY = '(?:말한|말했던|말씀드린|말하는|본|봤던|보는|보던|물은|물어본|물어봤던|얘기한|얘기했던|얘기하는|이야기한|이야기했던|이야기하는|조회한|찾아본|찾던|보여\\s*준|알려\\s*준)', END = `\\s*(?:그\\s*)?${PN}`;
   const REFS = [['first', `(?:맨\\s*)?(?:처음|애초)에?\\s*(?:${SAY})?${END}|원래\\s*${SAY}${END}`], ['last', `(?:지금|현재|최근|마지막|나중|방금)(?:에|의|으로)?\\s*(?:${SAY})?${END}`], ['set', `(?:지금까지|앞에서|아까)\\s*(?:말한|본|물은|물어본)\\s*(?:곳|동네|지역)(?:들|\\s*(?:모두|전부|다))`], ['prev', `(?:아까|먼저|이전에?|전에|앞에서?|앞서|예전에|직전에?)\\s*${SAY}${END}|(?:바로\\s*전|이전|직전|앞)${END}`], ['many', '(?:두|세|네|양|여러|모든)\\s*(?:곳|군데|동네|지역)']].map(([k, r]) => [k, new RegExp(r, 'g')]);
-  const TWO = /둘\s*(?:중|다|을|이|은|의|만)|어느\s*(?:동네|지역)\S{0,2}\s*더|어디가\s*더/g, OUT = /^\s*(?:은|는|이|가|을|를|도|만|의|쪽)?\s*(?:말고|빼|뺀|뺄|제외|제하|대신|아니|아닌|됐|무시|생략|건너|잊|필요\s*없|안\s*(?:봐|볼|궁금)|(?:보|비교하|조회하|보여\s*주|알려\s*주|견주|궁금하)지\s*(?:말|마|않))/, WITH = /^\s*(?:보다|랑|이랑|와|과|하고|도|에\s*비해|대비)/;
+  const TWO = /둘\s*(?:중|다|을|이|은|의|만)|어느\s*(?:동네|지역)\S{0,2}\s*더|어디가\s*더/g, WITH = /^\s*(?:보다|랑|이랑|와|과|하고|도|에\s*비해|대비)/;
+  /* 곳을 가리킨 말의 뒤를 읽어 그 곳을 빼라는 말인지: 바로 뒤 도움말('은·랑·과는'…)과 '비교·견주기·보기·조회' 같은 풀이말만 지나 부정에 닿으면 그 곳의 것('처음 말한 동네와 비교하지 말고').
+     그 사이에 거래·종류·기간 같은 다른 이름씨가 있으면 부정은 그것의 것('처음 말한 동네 전세 말고 매매') */
+  const NEG = /^(?:말고|말아|말자|말|마|마세요|마요|않\S*|안|빼|빼고|빼면|빼줘|뺀|뺄|제외\S*|제하고|대신|아니\S*|아닌|됐고|됐어\S*|무시\S*|생략\S*|건너\S*|잊\S*|없이|없\S*|관심\s*없\S*)$/, VIA = /^(?:은|는|이|가|을|를|도|만|의|와|과|랑|이랑|하고|보다|와는|과는|랑은|이랑은|하고는|보다는|쪽|쪽은|에|에는|까지|까지는|비교\S*|견주\S*|견줄|대조\S*|보\S*|볼|봐|봤\S*|조회\S*|찾\S*|알려\S*|보여\S*|주지|줄|넣\S*|포함\S*|섞\S*|같이|함께|굳이|이제|더|더는|더이상|이상|필요|필요가|필요는|궁금하지|관심|관심이|다시|다)$/;
+  const isOut = tail => { const W = String(tail || '').split(/[,.!?\n]/)[0].replace(/^([은는이가을를도만의와과랑]|이랑|하고|보다|에서|에)+(?=\s|$)/, ' ').replace(/(지)(말|마|않)/g, '$1 $2').trim().split(/\s+/).filter(Boolean); for (let i = 0; i < W.length && i < 8; i++) { const w = W[i].replace(/^(?:은|는|을|를|이|가|와|과|랑|만|도)(?=(?:말고|빼|제외|대신))/, ''); if (NEG.test(w)) return true; if (!VIA.test(w)) return false; } return false; };
   function placeWant(x, n, o) { const s = String(x || ''), R = [], used = [];
-    const put = (k, m) => { const at = m.index, end = at + m[0].length; if (used.some(u => at < u[1] && end > u[0])) return; used.push([at, end]); const tail = s.slice(end); R.push({ k, at, out: OUT.test(tail), with: WITH.test(tail), w: m[0], one: /중$/.test(m[0]) || /^\s*(?:중|가운데)/.test(tail) }); };
+    const put = (k, m) => { const at = m.index, end = at + m[0].length; if (used.some(u => at < u[1] && end > u[0])) return; used.push([at, end]); const tail = s.slice(end); R.push({ k, at, out: isOut(tail), with: WITH.test(tail), w: m[0], one: /중$/.test(m[0]) || /^\s*(?:중|가운데)/.test(tail) }); };
     REFS.forEach(([k, re]) => { for (const m of s.matchAll(re)) put(k, m); });
     /* '둘 중·어디가 더'는 곳을 적지 않은 말이라, 같은 말에 견줄 다른 것(기간·면적·거래·종류)이나 한 동네 안이라는 말이 있으면 곳의 견줌으로 보지 않음 */
     if (!/\d|(?:그|이|저)\s*(?:동네|지역|곳)|거기|여기|에서|단지|평|면적|기간|올해|작년/.test(s) && !periodTok(s).length && dealTok(s.replace(/전세가?율/g, '')).length < 2 && !(o.kinds && o.kinds(s).length > 1)) for (const m of s.matchAll(TWO)) put('two', m);
@@ -97,7 +101,10 @@
     const stop = (why, msg, x) => ({ stop: { ok: false, why, value: Object.assign({ msg }, x || {}) } });
     const rt = textOf(a), P = rt ? o.place(rt) : null; let scope = '';
     const words = [o.now].concat((o.before || []).slice().reverse()), quoted = (x, L) => !!x && L.some(w => flat(w).indexOf(flat(x)) >= 0), pl = x => { const L = (o.places ? o.places(x) : []).filter(Boolean); if (L.length) return L; const p = o.place(x); return p ? [p] : []; };
-    const NOW = pl(o.now).filter(p => !p.amb && (p.codes || []).length), hit = (L, p) => L.some(z => overlap(p, z)), same = (p, z) => (p.codes || []).length === 1 && (z.codes || []).length === 1 && p.codes[0] === z.codes[0], n0 = NOW[0] || null, sq = said ? o.place(said) : null;
+    /* 이번 말에 적었지만 빼라고 한 곳('만촌동 말고')은 '이번에 말한 곳'이 아님 */
+    const nameOut = p => { if (!p) return false; const s = String(o.now || ''), L = [p.dong, String(p.name || '').split(/\s+/).pop()].filter(Boolean); for (const nm of p.dong ? [p.dong] : L) { let k = s.indexOf(nm), c = 0, neg = 0; while (k >= 0) { c++; if (isOut(s.slice(k + nm.length))) neg++; k = s.indexOf(nm, k + nm.length); } if (c) return c === neg; } return false; };
+    if (P && nameOut(P)) return stop('place_out', `사용자가 '${P.dong || P.name}'은(는) 빼라고 했어요 — 그곳은 조회하지 말고 달라고 한 곳으로 부르거나, 어느 곳인지 짧게 물어보세요`);
+    const NOW = pl(o.now).filter(p => !p.amb && (p.codes || []).length && !nameOut(p)), hit = (L, p) => L.some(z => overlap(p, z)), same = (p, z) => (p.codes || []).length === 1 && (z.codes || []).length === 1 && p.codes[0] === z.codes[0], n0 = NOW[0] || null, sq = said ? o.place(said) : null;
     const inNow = !!P && hit(NOW, P);
     if (src === 'here' && !(inNow && quoted(said, [o.now]))) { if (!o.here) return stop('need_place', "사용자가 지금 있는 곳을 물었는데 집예보는 그 위치를 받지 못했어요. 앞 대화나 관심 지역으로 짐작하지 말고, 지금 어느 동네인지 한 문장으로 자연스럽게 물어보세요");
       const h = o.place(o.here); if (P && h && !overlap(P, h)) return stop('place_conflict', `사용자가 지금 있는 곳은 '${o.here}'이에요 — 그곳으로 다시 부르세요`); }
@@ -114,7 +121,7 @@
            견줌이면 최근 곳을 먼저 조회한 뒤에만 앞의 곳(뜻을 잘못 읽어도 지금 이야기하는 곳이 답에서 빠지지 않음) */
         if (P && !n0 && !dongIn(o.now) && src !== 'here') {
           const eq = (p, z) => !!p && overlap(p, z) && (!z.dong || !p.dong || dn(z.dong) === dn(p.dong)), nmOf = L => [...new Set(L.map(z => z.dong || z.name))], G = []; for (const w of words.slice(1)) { const L = pl(w).filter(z => z.amb || (z.codes || []).length); if (L.length && !G.some(g => L.every(z => g.L.some(y => eq(z, y))))) G.push({ L, w }); }
-          const at = G.findIndex(g => g.L.some(z => eq(P, z)) || dongIn(g.w)), W = G.length ? placeWant(o.now, G.length, o) : null, names = L => `'${nmOf(L.flatMap(g => g.L)).join("'·'")}'`, no = msg => stop('place_latest', msg);
+          const at = G.findIndex(g => g.L.some(z => eq(P, z)) || dongIn(g.w)), W0 = G.length ? placeWant(o.now, G.length, o) : null, outN = G.map((g, i) => (g.L.every(nameOut) ? i : -1)).filter(i => i >= 0), W = !outN.length ? W0 : W0 && W0.ok ? (outN.forEach(i => W0.ok.delete(i)), W0.ok.size ? { ok: W0.ok, cmp: W0.ok.size > 1 } : { ask: 1 }) : W0 || (outN[0] === 0 ? (G.length === 2 ? { ok: new Set([1]) } : { ask: 1 }) : { ok: new Set([0]) }), names = L => `'${nmOf(L.flatMap(g => g.L)).join("'·'")}'`, no = msg => stop('place_latest', msg);
           if (W && W.ask) return no(`사용자가 말한 곳이 어디인지 분명하지 않아요(대화에 나온 곳: ${names(G)}) — 조회하지 말고 어느 곳인지 짧게 물어보세요`);
           if (W && !W.ok.has(at)) return no(`사용자가 이번에 달라고 한 곳은 ${names(G.filter((g, i) => W.ok.has(i)))}이에요 — ${rt}은(는) 아니에요. 그곳으로 다시 부르세요`);
           if (!W && G.length && at !== 0) { const nm = nmOf(G[0].L); return no(`가장 최근에 이야기한 곳은 ${names(G.slice(0, 1))}이에요. ` + (nm.length === 1 ? `이번 말에 그 전의 곳(${rt})을 가리키는 말이 없으니 '${nm[0]}'으로 조회하세요. 여러 곳을 견주는 질문인지 분명하지 않으면 짧게 물어보세요` : '어느 곳인지 짧게 물어보세요')); }
