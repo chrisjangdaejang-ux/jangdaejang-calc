@@ -56,6 +56,7 @@ const collect = async () => {
     await c.route(/jangdaejang-data\/data\/brief\/(index|qa|market)\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(BRIEF[/brief\/(\w+)\.json/.exec(r.request().url())[1]]) })); await c.route(/owner-msg\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(OM) })); await c.route(/daily-msg\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(DM) })); await p.clock.install({ time: new Date(DAY + 'T10:00:00+09:00') });   // 날짜·그날 원고와 무관하게
     try {
       await p.goto(U + pg, { waitUntil: 'load', timeout: 30000 }); await p.waitForTimeout(pg === 'assistant/' ? 3500 : 1800); if (mut) { await p.evaluate(mut[0], mut[1]); return await p.evaluate(collect); } got[(pg || '홈') + ' ' + w] = await p.evaluate(collect); await keep(p, (pg || '홈') + ' ' + w);
+      if (pg === 'map/' && w < 1000 && await p.$('#mFil')) { await p.click('#mFil', { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(500); got['지도 필터 펼침 ' + w] = await p.evaluate(collect); await keep(p, '지도 필터 펼침 ' + w); }   // 휴대폰 지도: 시세·전세가율·평형·필터는 [필터] 안(대표 12/30 '지도가 작네')
       if (pg === 'assistant/') {   // 설정 안쪽까지: 보이는 단추를 사람처럼 눌러서
         if (w < 1000) { await p.click('#setJump', { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(700); }
         got['내 비서 설정 ' + w] = await p.evaluate(collect); await keep(p, '내 비서 설정 ' + w);
