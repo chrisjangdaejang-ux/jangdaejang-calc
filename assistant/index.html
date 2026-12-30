@@ -441,6 +441,8 @@ html,body{overflow-x:clip}
 .nb .tg{white-space:nowrap;font-size:12.5px;font-weight:800;color:var(--k-my);background:var(--k-my-b);border-radius:999px;padding:2px 9px}
 .nb details.dm>summary{list-style:none;position:absolute;right:8px;bottom:7px;font-size:13px;font-weight:800;color:var(--a-chip-tx);border:1.5px solid var(--a-chip-bd);background:var(--a-chip);border-radius:999px;min-height:30px;padding:0 10px;display:inline-flex;align-items:center;cursor:pointer}
 .nb details.dm>summary::-webkit-details-marker{display:none}
+/* 큰 숫자가 없는 카드의 빈칸 없앰 · 내 단지 목록 끝 글자와 [더 보기]가 겹치지 않게(대표 12/30 09:00) */
+.nb .cn:empty{display:none}.nb .mydj+details.dm:not([open]){padding-top:34px}
 .nb details.dm[open]{padding-bottom:36px;margin-top:6px;border-top:1px solid var(--a-line);padding-top:6px}
 .nb details.dm[open]>summary{color:var(--a-sub);border-color:var(--a-line)}
 .nb details.dm>summary .c,.nb details.dm[open]>summary .o{display:none}.nb details.dm[open]>summary .c{display:inline}
@@ -2239,7 +2241,7 @@ html body.gchat-on .jtab{display:flex!important}
           var once = function (k) { if (firstOf[k]) return false; firstOf[k] = 1; return true; };
           if (!m.kind) return 8;                                   // 예전에 저장된 제목만 있는 소식
           if (/^(fail|hold)$/.test(m.kind)) return 9;
-          if (mineOn) { if (own && once('own')) return 0; if (hot && m.big && once('big')) return 0.5; if (sim && once('sim')) return 1; if (m.kind === 'tax' && once('tax')) return 2; if (hot) return 3; if (wk) return 4; return own ? 4.5 : 5; }
+          if (mineOn) { if (m.kind === 'mydj') return 0; if (/^(trade|hi|rent)$/.test(m.kind)) return m.kind === 'hi' ? 0.2 : 2.2; if (/^(policy|rate)$/.test(m.kind) && /최근 질문|내 관심/.test(m.rel || '')) return 2.5; if (own && once('own')) return 0.1; if (hot && m.big && once('big')) return 0.5; if (sim && once('sim')) return 1; if (m.kind === 'tax' && once('tax')) return 2; if (hot) return 3; if (wk) return 4; return own ? 4.5 : 5; }
           if (hot && once('hot')) return 0; if (own && once('own')) return 1; if (wk && once('wk')) return 2; if (hot) return 3; return 5;
         };
         ent.sort(function (a, b) { return a.t - b.t; });   // 원래 순서(먼저 온 것 먼저)
