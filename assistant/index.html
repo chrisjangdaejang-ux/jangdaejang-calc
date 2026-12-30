@@ -2212,7 +2212,7 @@ html body.gchat-on .jtab{display:flex!important}
     var pushes = day.filter(function (r) { return r.push && r.am; }), moved = [];
     pushes.forEach(function (r) {
       var m = r.am, noNum = !m.num && !(m.nums && m.nums[0] && m.nums[0].v != null);
-      if (keys[base(r.id)] || heads[nh(m.short || m.head)] || heads[nh(m.head)] || (m.kind === 'today' && noNum && hl.n > 0)) { r.gone = 1; ch = 1; return; }
+      if (keys[base(r.id)] || (!/^(trade|hi|rent|mydj)$/.test(m.kind) && (heads[nh(m.short || m.head)] || heads[nh(m.head)])) || (m.kind === 'today' && noNum && hl.n > 0)) { r.gone = 1; ch = 1; return; }
       if (+r.at < +hl.at) moved.push(r);
     });
     if (moved.length) {
