@@ -1164,11 +1164,24 @@
     return r || (m.kind === 'tax' ? '내 관심 단지' : m.kind === 'today' || m.kind === 'trade' || m.kind === 'hi' || m.kind === 'rent' ? '내 관심' : m.kind === 'rate' ? '대출 이자' : '');
   }
   /** 나와의 관련 순위(작을수록 앞): 내 단지 → 내 집·관심 단지 → 관심 지역·비슷한 가격대·최근 질문 → 자체 분석·내 지역 → 관련 없는 다른 지역·전국(8). 첫 화면 3개와 원고 아래 접힌 목록이 같은 순서를 씀(대표 12/30 09:00).
-      hasMy: '내 단지 이번 주' 카드가 이미 있음 — 같은 거래를 다시 알리는 새 거래·전세 카드는 뒤로 */
-  function mineRank(m, hasMy) {
+      '내 단지 이번 주'와 같은 거래를 다시 알리는 카드는 pickNews 가 뺌 */
+  function mineRank(m) {
     if (!m) return 9; if (m.kind === 'mydj') return 0; if (/^(fail|hold)$/.test(m.kind)) return 9; const w = String(m.why || ''), t = String(m.tag0 || m.tag || '') || tagOf(m), far = /직접 연결은 확인되지|^전국 관심 이슈/.test(w) || /^(전국|다른 지역)/.test(t);
-    if (m.kind === 'hi' && !far) return 1; if (/^(trade|rent)$/.test(m.kind) && !far) return hasMy ? 4.5 : 2; if (far) return 8;
+    if (m.ty === 'sim') return 3; if (m.kind === 'tax' && m.apt) return 4.5; if (m.kind === 'hi' && !far) return 1; if (/^(trade|rent)$/.test(m.kind) && !far) return 2; if (far) return 8;
     if (/^(내 집|내 관심 단지)$/.test(t)) return m.kind === 'tax' && !/내 집|관심 단지/.test(w) ? 5 : 2; if (/^관심 지역 /.test(t) || t === '비슷한 가격대' || /^내 (청약 가점|일정)$/.test(t)) return 3; if (t === '최근 질문') return 4; if (t === '자체 분석' || m.kind === 'today') return 5; return 8; }
+  /** 오늘 보여 줄 소식 고르기(대표 12/30 10:48): 의미 있는 소식은 모두 바로 보여 주고 숨기지 않음 · 내 관심 단지·지역 먼저 · 같은 소식은 한 번만 · 중요도 낮은 것은 뺌.
+      첫 화면·원고 아래·저장된 기록이 모두 이 함수 하나를 씀. 카드 목록 → { show: [보일 번호(순서대로)], drop: [뺀 번호] } */
+  function pickNews(L) {
+    L = L || []; const fl = t => String(t || '').replace(/[\s·,.…'"‘’“”]/g, ''), N = k => { const n = (L[k].nums || []); return n.map(x => x && x.v).filter(v => v != null).join('/'); }, my = L.find(m => m && m.kind === 'mydj'), drop = [], keys = new Set();
+    /* '내 단지 이번 주'에 이미 적힌 바로 그 거래인지: 단지 이름·면적·금액·계약일이 모두 같을 때만(다른 거래·평형·계약 유형은 남김) */
+    const inMy = m => { if (!my || !/^(trade|rent)$/.test(m.kind) || !(m.nums && m.nums[0])) return false; const day = /(\d{1,2})[./월]\s*(\d{1,2})[일.]?\s*(?:·|계약|$)/.exec(String((m.nums[1] && m.kind === 'trade' ? m.nums[1].v : m.body) || '').replace(/^\d{4}[.년]\s*/, '')), won1 = fl(m.nums[0].v), ar = t => (/(\d{2,3})(?:\.\d+)?\s*(?:㎡|m²)/.exec(String(t || '')) || [])[1], many = /새 매매 (\d+)건/.exec(String(m.body || ''));
+      if (many && +many[1] > 1) return false;
+      return (my.rows || []).some(r => { if (!r || !r.lab) return false; const nm = String(r.lab).split(/\s+(?=전용|\d)/)[0]; if (fl(m.head).indexOf(fl(nm)) !== 0) return false; const a = ar(r.lab), b = ar(m.head); if (a && b && a !== b) return false; const p = (r.parts || []).find(x => (m.kind === 'trade' ? /^매매/ : /^전월세/).test(x)); if (!p || fl(p).indexOf(won1) < 0) return false; if (m.kind === 'rent') return /갱신 전/.test(p); const d = /\((\d{1,2})\/(\d{1,2})/.exec(p); return !!(day && d && +day[1] === +d[1] && +day[2] === +d[2]); }); };
+    const R = L.map((m, k) => ({ k, r: m ? mineRank(m) : 9 })).sort((a, b) => a.r - b.r || a.k - b.k); let far = 0; const show = [];
+    R.forEach(({ k, r }) => { const m = L[k]; if (!m || r >= 9) return drop.push(k); const key = [m.kind, fl(m.head || m.short), m.num ? fl(m.num) : '', fl(N(k))].join('|'); if (keys.has(key) || inMy(m)) return drop.push(k); keys.add(key);
+      /* 나와 관계없는 다른 지역의 낱개 거래는 두 개까지(전국 정책·금리·청약·이슈는 그대로) */
+      if (r === 8 && m.kind === 'deal' && ++far > 2) return drop.push(k); show.push(k); });
+    return show.length ? { show, drop } : { show: L.map((m, k) => k).filter(k => L[k]), drop: [] }; }
   /* 이슈 카드 짧은 제목(대표 12/8 07:52 '강남 이어 한강권도 꺾였다…2027…' 처럼 잘림·숫자 없음): 기사 제목의 첫 마디를 20자 안 우리말로(넘으면 '이어·드디어' 같은 군말부터 뺌) — 말줄임표로 자르지 않고 낱말 단위,
      제목 속 핵심 숫자(NUM1)가 뒤에 있으면 붙여요. 원제목은 [더 보기] 안 머리글(head)에 그대로 */
   const HOT_FILL = /^(이어|드디어|결국|또|다시|무슨|일|단독|속보|종합|아파트|내년|올해|사실상)$/;
@@ -1323,7 +1336,7 @@
 
   const A = { KEYS, MAX_AREAS, MAX_APTS, MAX_PLANS, TOPICS, TOPIC_KEYS, KINDS, HOLD_TEXT, esc, store, cleanPrefs, hasPrefs, loadPrefs, savePrefs, addArea,
     cleanPlans, loadPlans, savePlans, addPlan, toggleTodo, delPlan, todayKST, dday, ddayLabel, dateKo, md, won, pct, qaMode, areaState, failText, windowText,
-    todayLine, nationLine, watchNews, myWeek, djList, djSame, bandPy, morningAsks, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, bandName, bandKey, followUps, brief, mineRank, digest, asksOf, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey, sdTag, hotShort, numDedup, offTopic, RE_OFF, titleShort, bunInfo, bunCompare, bigOf };
+    todayLine, nationLine, watchNews, myWeek, djList, djSame, bandPy, morningAsks, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, bandName, bandKey, followUps, brief, mineRank, pickNews, digest, asksOf, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey, sdTag, hotShort, numDedup, offTopic, RE_OFF, titleShort, bunInfo, bunCompare, bigOf };
   root.JDJ_ASSIST = A;
   if (typeof module !== 'undefined') module.exports = A;
 })(typeof window !== 'undefined' ? window : globalThis);

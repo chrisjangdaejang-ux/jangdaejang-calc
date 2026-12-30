@@ -435,7 +435,7 @@ html,body{overflow-x:clip}
 #chat .arow .gb.bot.atyp.stx{display:block;font-weight:400;white-space:pre-wrap}.atyp.stx .tt,.atyp.stx .dots,.atyp.stx .st{display:none}.atyp .sx .ld{display:block;font-size:13px;font-weight:700;color:var(--a-sub);margin-bottom:4px}.atyp .sx .cur{display:inline-block;width:7px;height:1em;vertical-align:-2px;margin-left:2px;background:var(--a-nm);opacity:.5;animation:adot 1s infinite}
 #chat .arow .gb.bot.hy-a{padding:12px 14px}
 .sdark{display:flex;gap:8px;align-items:flex-start;margin:4px 0 8px;padding:9px 12px;border-radius:12px;background:#FFF7E6;border:1px solid #F5C77E;color:#5C3B00;font-size:13.5px;line-height:1.5}.sdark b{font-weight:800}.sdark button{flex:none;font:inherit;font-size:13px;font-weight:800;min-height:32px;padding:0 10px;border-radius:999px;border:1px solid #D9A548;background:#fff;color:#5C3B00;cursor:pointer}
-.nb .cn{display:flex;align-items:baseline;gap:8px;margin-top:3px;flex-wrap:wrap;padding-right:64px;min-height:28px}
+.nb .cn{display:flex;align-items:baseline;gap:8px;margin-top:3px;flex-wrap:wrap;padding-right:92px;min-height:28px}
 .nb .nv{font-size:22px;line-height:1.25;font-weight:900;color:var(--a-num);font-variant-numeric:tabular-nums;letter-spacing:-.4px}
 .nb .nv.sm{font-size:17.5px}.nb .nv{white-space:nowrap}
 .nb .tg{white-space:nowrap;font-size:12.5px;font-weight:800;color:var(--k-my);background:var(--k-my-b);border-radius:999px;padding:2px 9px}
@@ -877,7 +877,7 @@ html body.gchat-on .jtab{display:flex!important}
       + (m.tag === '자체 분석' && m.body ? '<p class="talk-summary">' + esc(m.body) + '</p>' : '')
       + (m.imp ? '<p class="imp"><b>왜 중요한지</b> · ' + esc(m.imp) + '</p>' : '')   // 대표 12/13 08:45 — 소식마다 선정 이유 한 줄(접지 않고)
       + (m.kind === 'mydj' && m.list && m.list.length ? '<ul class="tbl mydj omdj-l">' + mydjItems(m) + '</ul>' : '')   // 내 단지 블록은 접지 않고   // 대표 12/13 08:45 — 소식마다 선정 이유 한 줄(접지 않고)
-      + (inner && inner.replace(/<[^>]*>/g, '').replace(/\s|&nbsp;/g, '') ? '<details class="dm"><summary><span class="o">더 보기</span><span class="c">접기</span></summary>' + inner + '</details>' : '') + '</div>');
+      + (inner && inner.replace(/<[^>]*>/g, '').replace(/\s|&nbsp;/g, '') ? '<details class="dm"><summary><span class="o">자세히 보기</span><span class="c">접기</span></summary>' + inner + '</details>' : '') + '</div>');
   }
   /* 첫인사: 사람처럼 짧게 — 이름은 이 기기에 저장된 호칭이 있을 때만(내 비서 호칭 jdj_asst_name, 없으면 카카오 계정 별명), 없으면 생략 */
   function myName() {
@@ -915,6 +915,9 @@ html body.gchat-on .jtab{display:flex!important}
     /* 접힌 나머지 소식: 펼치면 같은 소식 말풍선(제목·숫자·[더 보기] 안 설명·출처·단추) — 예전에 저장된 제목만 있는 것은 제목 줄 */
     /* 오늘 비서톡(nb 묶음)은 펼친 채 본문 카드 전체(대표 12/13 08:23 P0 — 12/12 09:06 에 이어 두 번째: '오늘 전국 소식 · …' 한 줄로 접혀 보이던 것). 지난 날짜만 접음 */
     if (m.more && m.nb && String(m.id || '').split(':')[1] === TODAY) return m.more.map(function (x) { return x.kind ? nbHtml(x, false, cont) : row('<div class="gb bot am"><p class="bd">' + esc(x.head) + '</p></div>', cont); }).join('');
+    if (m.hid) return '';   // 같은 소식·중요도 낮은 소식(기록만 남겨 다시 넣지 않음)
+    /* 대표 12/30 10:48 '숨기지 말고 모두 바로': 오늘 소식은 접지 않고 고른 것을 모두 카드로(12/7 '3개 + 더 보기'를 대체). 지난 날짜 기록만 접힌 한 줄 */
+    if (m.more && m.at && dk(m.at) === TODAY && A.pickNews) return A.pickNews(m.more).show.map(function (k) { var x = m.more[k]; return x.kind ? nbHtml(x, false, cont) : row('<div class="gb bot am"><p class="bd">' + esc(x.head) + '</p></div>', cont); }).join('');
     if (m.more) return row('<div class="gb bot am mr' + (m.nb ? ' nb1' : '') + '"><details class="more"><summary>' + (m.nb ? '오늘 전국 소식 · ' + esc(String((m.more[0] && (m.more[0].short || m.more[0].head)) || '').slice(0, 24)) : '소식 ' + m.more.length + '개 더 보기') + '</summary><div class="morebody">' + m.more.map(function (x) { return x.kind ? nbBubble(x, false) : '<p class="bd">' + esc(x.head) + (x.at ? ' <span class="at" style="display:inline">· ' + esc(x.at) + '</span>' : '') + '</p>'; }).join('') + '</div></details></div>', cont);
     if (m.hello) return row('<div class="gb bot hi' + (m.n === 0 ? ' hi0' : '') + '">' + esc(m.t) + '</div>', false);   // 첫인사는 늘 얼굴·이름과 함께
     if (m.offer) {
@@ -1412,10 +1415,8 @@ html body.gchat-on .jtab{display:flex!important}
   function omFold(ams, ids) {
     var om = omRow(); if (!om || !ams.length) return;
     var mr = omMore();
-    /* 원고 아래 접힌 목록도 첫 화면과 같은 순서(나와 관련된 것 먼저 — 대표 12/30 09:00) */
-    var order = function (M, I) { if (!A.mineRank) return; var my = M.some(function (x) { return x && x.kind === 'mydj'; }), Z = M.map(function (x, k) { return { x: x, id: I[k], r: A.mineRank(x, my), k: k }; }).sort(function (a, b) { return a.r - b.r || a.k - b.k; }); Z.forEach(function (z, k) { M[k] = z.x; I[k] = z.id; }); };
-    if (mr) { ams.forEach(function (x, k) { var id = ids[k]; if (id && mr.ids.indexOf(id) < 0) { mr.more.push(x); mr.ids.push(id); } }); order(mr.more, mr.ids); CHAT.repaint(true); bump(); }
-    else { ams = ams.slice(); ids = ids.slice(); order(ams, ids); CHAT.push([{ who: 'bot', omm: 1, more: ams, ids: ids, id: 'more:' + TODAY + ':om', at: +om.at + 1 }], true); if (CHAT.sortByTime) { CHAT.sortByTime(); CHAT.repaint(true); } }   // 12/20 운영 확인: '소식 n개 더 보기'가 원고 바로 아래가 아니라 오늘 질문·답 뒤 맨 아래에 붙던 것
+    if (mr) { ams.forEach(function (x, k) { var id = ids[k]; if (id && mr.ids.indexOf(id) < 0) { mr.more.push(x); mr.ids.push(id); } }); CHAT.repaint(true); bump(); }
+    else { CHAT.push([{ who: 'bot', omm: 1, more: ams, ids: ids, id: 'more:' + TODAY + ':om', at: +om.at + 1 }], true); if (CHAT.sortByTime) { CHAT.sortByTime(); CHAT.repaint(true); } }   // 12/20 운영 확인: '소식 n개 더 보기'가 원고 바로 아래가 아니라 오늘 질문·답 뒤 맨 아래에 붙던 것
   }
   /* v97(engine #132·#234 — 대표 12/9 08:48): v2 원고는 서버가 이 기기로 보낸 그 원고일 때만(sent = 서비스 워커가 남긴 [오늘, id, 해시], h = 이 화면이 다시 계산한 글 해시).
      날짜 지난 원고·다른 id·글자가 바뀐 원고는 보이지 않아요. 보인 뒤 서버에 '이 기기가 실제로 보여 준 원고 id·해시'를 한 번 남겨요(다음 날 아침 점검: 원고·발송·표시 일치) */
@@ -1626,6 +1627,8 @@ html body.gchat-on .jtab{display:flex!important}
     var seen=new Set(), rows=[], count=0;
     (L||[]).forEach(function(r){
       if(!r||!r.at||r.gone||dk(r.at)!==today)return;
+      if(r.hid)return;
+      if(r.more&&!r.nb&&typeof A!=='undefined'&&A.pickNews){var pk=A.pickNews(r.more).show;r=Object.assign({},r,{more:pk.map(function(k){return r.more[k];}),ids:pk.map(function(k){return (r.ids||[])[k];})});}
       var ids=r.am&&/^p:/.test(String(r.id||''))?[r.id]:r.more&&Array.isArray(r.ids)?r.ids.filter(function(k){return /^p:/.test(String(k));}):[];
       var hd=r.am?[r.am.short||r.am.head]:r.more?r.more.map(function(x){return x&&x.head;}):[];
       var n=0;ids.forEach(function(k,i){var h2=hd[i]?'h:'+String(hd[i]).replace(/\s+/g,''):'';if(!seen.has(k)&&!(h2&&seen.has(h2))){seen.add(k);if(h2)seen.add(h2);n++;}});
@@ -2238,25 +2241,15 @@ html body.gchat-on .jtab{display:flex!important}
       if (ent.length) {
         var mineOn = !!((typeof BASE !== 'undefined' && BASE && BASE.apt) || (typeof watchAll === 'function' && watchAll().length) || (typeof homes === 'function' && homes().length));
         var bf = function (m) { return m && m.kind && !m.short && A.brief ? A.brief(Object.assign({}, m)) : (m || {}); };
-        var firstOf = {}, pri = function (e, idx) {
-          var m = bf(e.am), own = m.tag === '자체 분석', sim = m.kind === 'deal' && m.ty === 'sim', wk = m.kind === 'deal' && m.ty === 'wk', hot = m.kind === 'hot';
-          var once = function (k) { if (firstOf[k]) return false; firstOf[k] = 1; return true; };
-          if (!m.kind) return 8;                                   // 예전에 저장된 제목만 있는 소식
-          if (/^(fail|hold)$/.test(m.kind)) return 9;
-          if (mineOn) { if (own && once('own')) return 0; if (hot && m.big && once('big')) return 0.5; if (sim && once('sim')) return 1; if (m.kind === 'tax' && once('tax')) return 2; if (hot) return 3; if (wk) return 4; return own ? 4.5 : 5; }
-          if (hot && once('hot')) return 0; if (own && once('own')) return 1; if (wk && once('wk')) return 2; if (hot) return 3; return 5;
-        };
         ent.sort(function (a, b) { return a.t - b.t; });   // 원래 순서(먼저 온 것 먼저)
-        ent.forEach(function (e, k) { e.k = k; }); var hasMy = ent.some(function (e) { return e.am && e.am.kind === 'mydj'; }); ent.forEach(function (e) { var r0 = A.mineRank ? A.mineRank(e.am, hasMy) : 8; e.p = r0 < 5 ? r0 : 10 + pri(e); });   // 나와 관련된 소식이 먼저, 그다음 예전 순서
-        ent.sort(function (a, b) { return a.p - b.p || a.k - b.k; });
-        var top = ent.filter(function (e) { return e.am.kind; }).slice(0, 3), rest = ent.filter(function (e) { return top.indexOf(e) < 0; });
+        var PN = A.pickNews(ent.map(function (e) { return e.am; })), top = PN.show.map(function (k) { return ent[k]; }), rest = PN.drop.map(function (k) { return ent[k]; });   // top = 바로 보이는 전부, rest = 같은 소식·중요도 낮은 소식(화면에 없음)
         var sig = top.map(function (e) { return e.id; }).join(',') + '|' + rest.map(function (e) { return e.id; }).join(',');
         if (hl.lay !== sig) {
           src.forEach(function (r) { r.gone = 1; });
           all.forEach(function (r) { if (r && r.qrow && r.at && dk(r.at) === TODAY && +r.at >= +hl.at) r.gone = 1; });
           var add2 = [], at = +hl.at;
-          top.forEach(function (e, k) { if (e.row) { e.row.gone = 0; delete e.row.gone; e.row.at = at + 1 + k; } else add2.push({ who: 'bot', am: e.am, id: e.id, at: at + 1 + k }); });
-          if (rest.length) add2.push({ who: 'bot', more: rest.map(function (e) { return e.am; }), ids: rest.map(function (e) { return e.id; }), id: 'more:' + TODAY + ':' + Date.now().toString(36) + ':' + rest.map(function (e) { return e.id; }).join(',').slice(0, 180), at: at + 4 });
+          top.forEach(function (e, k) { if (e.row) { e.row.gone = 0; delete e.row.gone; e.row.at = at + (1 + k) / 100; } else add2.push({ who: 'bot', am: e.am, id: e.id, at: at + (1 + k) / 100 }); });
+          if (rest.length) add2.push({ who: 'bot', hid: 1, more: rest.map(function (e) { return e.am; }), ids: rest.map(function (e) { return e.id; }), id: 'more:' + TODAY + ':' + Date.now().toString(36) + ':' + rest.map(function (e) { return e.id; }).join(',').slice(0, 180), at: at + 4 });
           var tams = top.map(function (e) { return e.am; });
           var qs = (typeof mineAsks === 'function' && mineOn && mineAsks(tams)) || (A.asksOf ? A.asksOf(tams.map(bf), 2) : []);
           if (qs && qs.length) add2.push({ who: 'bot', qrow: qs, qt: typeof ASKQ !== 'undefined' ? ASKQ : '이 중에 더 궁금한 거 있으세요?', id: 'q@' + TODAY + ':b' + Date.now().toString(36), at: at + 5 });
@@ -2264,7 +2257,7 @@ html body.gchat-on .jtab{display:flex!important}
           hl.lay = sig; ch = 1;
         }
         if (/소식 \d+가지 골라 왔어요/.test(hl.t || '')) {
-          var t2 = hl.t.replace(/소식 \d+가지 골라 왔어요( · 더 보기 \d+)?/, '소식 ' + top.length + '가지 골라 왔어요' + (rest.length ? ' · 더 보기 ' + rest.length : ''));
+          var t2 = hl.t.replace(/소식 \d+가지 골라 왔어요( · 더 보기 \d+)?/, '소식 ' + top.length + '가지 골라 왔어요');
           if (t2 !== hl.t) { hl.t = t2; ch = 1; }
         }
       }
@@ -2552,8 +2545,9 @@ html body.gchat-on .jtab{display:flex!important}
       /* 대표 12/14 08:26 '원고를 못 받았을 때 대신 뜨는 자동 뉴스 카드는 이미지만 실추 — 없애': 비서톡에 자동 전국 뉴스(이슈) 카드를 넣지 않음. 아침 소식은 검증 관문을 통과한 원고만 */
       MSGS = MSGS.filter(function (m) { return m.kind !== 'hot'; });
       var fresh = MSGS.filter(function (m) { var k = A.msgKey(m, TODAY); return !TH.has(log, k) && !seenOk(k); });
-      /* 아침 소식 순서(대표 12/7): ① 전국 핫이슈 ② 눈에 띄는 거래 ③ 내 관심 단지·지역 ④ 금리·청약 — ①②가 있으면 ③까지 '더 보기'에 숨지 않게 */
-      var TOPN = Math.min(3, 1 + fresh.filter(function (m) { return m.kind === 'hot' || m.kind === 'deal' || m.kind === 'tax'; }).length);   // 짧게(대표 12/7 09:10 '첫 화면 글자 250자 이하'): 소식 말풍선 최대 3개, 나머지는 '소식 n개 더 보기'로 접기
+      /* 대표 12/30 10:48: 같은 소식·중요도 낮은 소식을 먼저 빼고, 남은 것은 모두 바로 보임(접지 않음) */
+      if (A.pickNews && fresh.length) { var PF = A.pickNews(fresh), outN = PF.drop.map(function (k) { return fresh[k]; }); if (TH.seenAdd && outN.length) TH.seenAdd(TS.meta, outN.map(function (m) { return A.msgKey(m, TODAY); })); fresh = PF.show.map(function (k) { return fresh[k]; }); MSGS = fresh.concat(MSGS.filter(function (m) { return fresh.indexOf(m) < 0 && outN.indexOf(m) < 0; })); }
+      var TOPN = Math.max(1, fresh.length);
       var rows = TH.mergeMsgs(log, MSGS, function (m) { return A.msgKey(m, TODAY); }, Date.now(), TOPN, TS.meta);
       if (rows.length && omRow()) {   // 대표 첫 아침 톡이 있는 날: 새 소식은 원고 아래 접힌 한 줄에만
         var oa = [], oi = []; rows.forEach(function (r) { if (r.am && r.id) { oa.push(r.am); oi.push(r.id); } else if (r.more) { (r.ids || []).forEach(function (id, k) { var x = (fresh.filter(function (m) { return A.msgKey(m, TODAY) === id; })[0]) || (r.more || [])[k]; if (x) { oa.push(x); oi.push(id); } }); } });
