@@ -1,3 +1,4 @@
+/* 발송 시각 08:30(대표 2026-12-30 20:03 '아침에 최신 뉴스를 확인하고 보내야지 … 보내는 시간을 아침 8시30분으로 하자') — 아래 설명의 08:00 은 예전 기록. 시각은 SEND_FROM·SEND_TO 한 곳에서만 정함. */
 /* 대표 아침 비서톡 08:00 발송 — Cloudflare 예약 실행(10분마다 도는 scheduled 안)에서 직접 보내요.
    대표 12/18 11:37 '사슬이 너무 길다 — 알림이 매일 확실히 와야 사람들이 연다(뮤즈·피클처럼)'.
    예전 길: GitHub 예약(자주 늦거나 빠짐) → 40분 검사 → 08:00 대기 → 서버 → 고정 기기 1대 → 내용 없는 깨우기 → 기기가 서버에 다시 묻기 → 원고 받기 → 해시 확인 → 표시.
@@ -124,8 +125,10 @@ async function gas(env, body, ms) {
   } catch (e) { return null; }
 }
 export function ready(env) { return !!(env && env.GAS_URL && env.PUSH_TOKEN && env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY); }
-/** 이번 예약 실행에서 할 일: 'send'(08:00~08:59, 오늘 아직 안 보냄) · 'check'(07:00~07:09) · '' */
-export function phaseOf(now) { const m = kstMin(now); return m >= 480 && m < 540 ? 'send' : m >= 420 && m < 430 ? 'check' : m >= 450 && m < 460 ? 'pre' : m >= 400 && m < 410 ? 'pre' : m >= 1320 && m < 1330 ? 'night' : ''; }   // v172 pre = 07:30 원고 점검 · wk15 06:40 에도 한 번 더 먼저(ChatGPT 원고 목표 06:30 바로 뒤 — 두 AI 가 고칠 시간 50분 더) · 12/22 night = 22:00 대표 기기 사전 점검(내일 아침 대비)
+/** 발송 08:30~08:59(09:00 이후 뒤늦은 발송 없음) · 원고 점검 07:50(고칠 시간 40분)·08:20(발송 직전). 당일 아침 뉴스를 넣어 원고가 늦게 확정되므로 06:40·07:30 점검은 없앰(12/30) */
+export const SEND_FROM = 510, SEND_TO = 540;
+/** 이번 예약 실행에서 할 일: 'send'(08:30~08:59, 오늘 아직 안 보냄) · 'check'(07:00~07:09) · 'pre'(07:50·08:20) · '' */
+export function phaseOf(now) { const m = kstMin(now); return m >= SEND_FROM && m < SEND_TO ? 'send' : m >= 420 && m < 430 ? 'check' : m >= 470 && m < 480 ? 'pre' : m >= 500 && m < 510 ? 'pre' : m >= 1320 && m < 1330 ? 'night' : ''; }   // v172 pre = 07:30 원고 점검 · wk15 06:40 에도 한 번 더 먼저(ChatGPT 원고 목표 06:30 바로 뒤 — 두 AI 가 고칠 시간 50분 더) · 12/22 night = 22:00 대표 기기 사전 점검(내일 아침 대비)
 
 async function fetchJson(url, now) { try { const r = await fetch(url + '?t=' + now, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(15000) }); return r.ok ? await r.json() : null; } catch (e) { return null; } }
 /** v172 이 원고를 이번 실행에서 보내지 않을 이유: 이미 받음(accepted) · 10분 안에 다른 실행이 보내는 중(claimed) · 원고 내용 검사(owner-gate)의 보류.
@@ -168,14 +171,14 @@ async function ownerMorning(env, now, deps) {
     return { act: 'check', why: 'ok', n: t.items.length };
   }
   if (ph === 'pre') {
-    const hm = kstMin(now) < 450 ? '06:40' : '07:30';   // wk15 06:40 · 07:30 두 번
+    const hm = kstMin(now) < 490 ? '07:50' : '08:20';   // 12/30 07:50 · 08:20 두 번(예전 06:40 · 07:30)
     let om0 = deps.om, dy0 = deps.dy;
     if (om0 === undefined) om0 = await fetchJson(RAW, now);
     const bad0 = await checkMsg(om0, day);
-    if (bad0) await call({ action: 'pushTestNote', mid: 'premsg', reason: hm + ' 점검: 오늘 대표 원고(owner-msg.json)가 없거나 검사에 걸림(' + bad0 + ') — 08:00 전에 고쳐 올리지 않으면 오늘 비서톡은 보내지 않아요(대체물 없음)' });
+    if (bad0) await call({ action: 'pushTestNote', mid: 'premsg', reason: hm + ' 점검: 오늘 대표 원고(owner-msg.json)가 없거나 검사에 걸림(' + bad0 + ') — 08:30 전에 고쳐 올리지 않으면 오늘 비서톡은 보내지 않아요(대체물 없음)' });
     if (dy0 === undefined && !('om' in deps)) dy0 = await fetchJson(RAW_DAILY, now);
     const badD = dy0 === undefined ? '' : await checkDaily(dy0, day);
-    if (badD) await call({ action: 'pushTestNote', mid: 'predaily', reason: hm + ' 점검: 오늘 공용 원고(daily-msg.json)가 없거나 검사에 걸림(' + badD + ') — 08:00 전에 올리지 않으면 지인·사용자 비서톡은 보내지 않아요' });
+    if (badD) await call({ action: 'pushTestNote', mid: 'predaily', reason: hm + ' 점검: 오늘 공용 원고(daily-msg.json)가 없거나 검사에 걸림(' + badD + ') — 08:30 전에 올리지 않으면 지인·사용자 비서톡은 보내지 않아요' });
     return { act: 'pre', om: bad0 || 'ok', dy: badD || (dy0 === undefined ? 'skip' : 'ok') };
   }
   /* 발송 */
@@ -261,7 +264,7 @@ export async function dailyMorning(env, now, deps) {
   if (bad) return { act: 'skip', why: 'msg_' + bad };
   const msg = { proto: 2, mid: dy.id, msha: dy.sha256, day }, run = deps.run || dailyRid(), text = JSON.stringify(dailyPayloadOf(dy, now));
   const max = deps.maxReq || Number(env && env.DAILY_MAX_REQ) || DAILY_REQ, sum = { n: 0, okN: 0, rej: 0, bad: 0, unk: 0, gone: 0, held: 0 };
-  const open = () => { const el = clock() - t0; return el <= DAILY_MS && phaseOf(now + el) === 'send'; };   // 08:00~08:59 · 한 실행 240초
+  const open = () => { const el = clock() - t0; return el <= DAILY_MS && phaseOf(now + el) === 'send'; };   // 08:30~08:59 · 한 실행 240초
   let used = 1, more = false, recorded = true, why = '', tg = null, request = deps.pend || run + '-' + dailyRid(), retry = 0, pend;
   if (max < 16 || !open()) return { act: 'skip', why: 'limit', more: true, held: 0, total: 0, withKey: 0 };
   let root = deps.pend;
@@ -324,7 +327,7 @@ export async function morning(env, now, deps) {
 /* ---------- v172 대표 휴대폰 시험 알림(대표 12/18 16:35 '내일 비서톡은 더 이상 오류 없이') ----------
    대표가 내 비서 ⚙ → 알림 설정 [대표 휴대폰 시험 알림 보내기]를 누르면 서버에 요청만 남고, 이 10분 예약 실행이 가져가
    08:00 과 똑같은 길(대표 기기 목록 → 원고를 알림에 실어 암호화 → 같은 서비스 워커)로 '시험 알림'을 보내요. 발송 기록·원고 표시 기록은 건드리지 않음 */
-export function testPayload(now, req) { const o = { t: 'omt', day: kstDay(now), ti: '집예보 비서 시험 알림', bd: '내일 아침 8시 비서톡이 이 휴대폰으로 갑니다' }; if (Number.isSafeInteger(req) && req > 0) o.req = req; return o; }   // wk16 요청 번호(req) — 휴대폰 수신 확인을 이 요청에 묶음(ChatGPT #132 반례 3)
+export function testPayload(now, req) { const o = { t: 'omt', day: kstDay(now), ti: '집예보 비서 시험 알림', bd: '아침 8시 30분 비서톡이 이 휴대폰으로 갑니다' }; if (Number.isSafeInteger(req) && req > 0) o.req = req; return o; }   // wk16 요청 번호(req) — 휴대폰 수신 확인을 이 요청에 묶음(ChatGPT #132 반례 3)
 export async function omTest(env, now, deps) {
   deps = deps || {};
   now = now || Date.now();
@@ -362,7 +365,7 @@ export async function omAckCheck(env, now, deps) {
   now = now || Date.now();
   if (!ready(env)) return { act: 'skip', why: 'no_secrets' };
   const m = kstMin(now);
-  if (!deps.force && (m < 480 || m >= 660)) return { act: 'skip', why: 'not_time' };
+  if (!deps.force && (m < SEND_FROM || m >= 660)) return { act: 'skip', why: 'not_time' };
   const call = deps.gas || ((b, ms) => gas(env, b, ms));
   const st = await call({ action: 'pushTestStatus' });
   const due = noAckDue(st, kstDay(now), now);

@@ -15032,8 +15032,8 @@ function pushOmLedger(b) {
   const gone = (Array.isArray(b.gone) ? b.gone : []).map(String).filter(x => /^[a-f0-9]{32}$/.test(x)).slice(0, 20);
   pushGoneAdd(P, gone);
   if (gone.length) { try { const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : []; for (let i = rows.length - 1; i >= 0; i--) if (gone.indexOf(String(rows[i][0]).slice(1)) >= 0) { if (!pushTraceDrop(String(rows[i][0]).slice(1))) continue; try { ownerGoneAlert(rows[i][0], 'cf-410'); } catch (x) {} sh.deleteRow(i + 2); } } catch (x) {} }
-  if (e.status === 'unknown') bOps('owner-cf-unknown-' + e.mid, ymd(new Date()), '대표 비서톡 08:00 발송 결과 불명 — 다시 보내지 않음', ['원고 ' + e.mid + ' 를 대표 기기 ' + e.n + '대에 보냈지만 푸시 서비스 응답을 받지 못했어요(시간 초과·연결 끊김).', '휴대폰에 갔을 수도 있어서 같은 원고를 자동으로 다시 보내지 않아요(v220 중복 방지). 휴대폰 수신 확인(rx·표시)은 내 비서 표시 확인 기록에 남아요.']);
-  else if (!e.okN) bOps('owner-cf-fail-' + e.mid, ymd(new Date()), '대표 비서톡 08:00 발송 실패', ['원고 ' + e.mid + ' 를 대표 기기 ' + e.n + '대에 보냈지만 한 대도 받지 못했어요.', '집예보에 로그인한 휴대폰에서 내 비서 → ⚙ → 알림 설정 → 휴대폰 알림 켜기를 눌러 주세요.']);
+  if (e.status === 'unknown') bOps('owner-cf-unknown-' + e.mid, ymd(new Date()), '대표 비서톡 08:30 발송 결과 불명 — 다시 보내지 않음', ['원고 ' + e.mid + ' 를 대표 기기 ' + e.n + '대에 보냈지만 푸시 서비스 응답을 받지 못했어요(시간 초과·연결 끊김).', '휴대폰에 갔을 수도 있어서 같은 원고를 자동으로 다시 보내지 않아요(v220 중복 방지). 휴대폰 수신 확인(rx·표시)은 내 비서 표시 확인 기록에 남아요.']);
+  else if (!e.okN) bOps('owner-cf-fail-' + e.mid, ymd(new Date()), '대표 비서톡 08:30 발송 실패', ['원고 ' + e.mid + ' 를 대표 기기 ' + e.n + '대에 보냈지만 한 대도 받지 못했어요.', '집예보에 로그인한 휴대폰에서 내 비서 → ⚙ → 알림 설정 → 휴대폰 알림 켜기를 눌러 주세요.']);
   return { ok: true, status: e.status };
 }
 /* v170 모든 사용자 아침 공용 원고(assistant 폴더 daily-msg.json — 대표 12/18 13:02 '모든 사용자에 맞게') — 대표 기기는 대표 원고만, 나머지 아침 켬·공개 키 있는 기기에 공용 원고 */
@@ -15474,7 +15474,7 @@ function ownerGoneAlert(k, why) {
     const P = PropertiesService.getScriptProperties(), id = String(P.getProperty('PUSH_TEST_DEVICE_ID') || '');
     if (P.getProperty('PUSH_TEST_ENABLED') !== '1' || !/^[a-f0-9]{32}$/.test(id) || String(k) !== 'k' + id) return false;
     ownerSendNote(P, { mid: 'device', result: 'device:gone ' + String(why || '').slice(0, 60) });
-    bOps('owner-device-gone', ymd(new Date()), '대표 휴대폰 알림 신청이 지워졌어요', ['이유: ' + String(why || ''), '이대로면 다음 날 08:00 대표 비서톡이 휴대폰에 가지 않아요.', '대표 휴대폰 내 비서 → 설정 ▾ → 알림 설정 → [휴대폰 알림 켜기]를 누르면 자동으로 다시 이어져요(서버 v164·v166).']);
+    bOps('owner-device-gone', ymd(new Date()), '대표 휴대폰 알림 신청이 지워졌어요', ['이유: ' + String(why || ''), '이대로면 다음 날 08:30 대표 비서톡이 휴대폰에 가지 않아요.', '대표 휴대폰 내 비서 → 설정 ▾ → 알림 설정 → [휴대폰 알림 켜기]를 누르면 자동으로 다시 이어져요(서버 v164·v166).']);
     return true;
   } catch (e) { return false; }
 }
@@ -15584,7 +15584,7 @@ function ownerTestLedger(P) {
   try { const x=JSON.parse(raw); return Array.isArray(x)?x:null; } catch(e){return null;}
 }
 /** v172 Cloudflare 발송 길이 먼저인 때: 새 서버가 살아 있고(WK_USE 2시간 안) 한국 시간 08:30 전 */
-function omCfFirstPlan(w, now) { const k = new Date(now + 9 * 3600000), m = k.getUTCHours() * 60 + k.getUTCMinutes(); return !!(w && now - (+w.at || 0) < 2 * 3600000) && m < 8 * 60 + 30; }
+function omCfFirstPlan(w, now) { const k = new Date(now + 9 * 3600000), m = k.getUTCHours() * 60 + k.getUTCMinutes(); return !!(w && now - (+w.at || 0) < 2 * 3600000) && m < 9 * 60; }
 function omCfFirst(P, now) { return omCfFirstPlan(parseJ(P.getProperty('WK_USE'), null), now); }
 
 /* v172 대표 휴대폰 시험 알림(대표 12/18 16:35 '내일 비서톡은 더 이상 오류 없이 보내야 해') — 08:00 발송과 똑같은 길을 미리 시험:
@@ -15632,7 +15632,7 @@ function pushTestClaim(b) {
   const cfg={enabled:P.getProperty('PUSH_TEST_ENABLED'),id:P.getProperty('PUSH_TEST_DEVICE_ID'),open:pushIsOpen()};
   if(cfg.enabled!=='1')return {ok:false,err:'test_disabled'};
   /* v172 원고 발송은 Cloudflare 08:00 길이 먼저(대표 12/18 16:35 '내일 비서톡은 더 이상 오류 없이'): Cloudflare 서버가 살아 있으면(10분 동기화 WK_USE 가 2시간 안)
-     08:30 전에는 예전 GitHub 길의 원고 발송을 받지 않음 — 두 길이 같은 원고를 겹쳐 보내거나, 예전 길의 실패·보류 기록이 새 길을 막지 않게. 08:30 뒤에도 안 나갔으면 예전 길이 예비로 보냄 */
+     09:00 전에는(12/30 발송 08:30 — 예전 08:30 전) 예전 GitHub 길의 원고 발송을 받지 않음 — 두 길이 같은 원고를 겹쳐 보내거나, 예전 길의 실패·보류 기록이 새 길을 막지 않게. Cloudflare 가 2시간 넘게 멈춘 날에만 예전 길이 08:30 에 예비로 보냄 */
   if (b && b.mid != null && b.retryUnshown !== true && omCfFirst(P, now)) { ownerSendNote(P, { mid: b.mid, result: 'info:cf_first' }); return { ok: false, err: 'cf_first' }; }
   const ledger=ownerTestLedger(P);
   const sh=book().getSheetByName(SH_PUSH);
@@ -15722,7 +15722,7 @@ function ownerSendNote(P, o) {
     P.setProperty('OWNER_SEND_LOG', JSON.stringify(a.concat([e]).slice(-30)));
     const gateF = /^hold:gate_(failed|missing)/.test(e.result);   // v196 검증 관문 실패는 원고가 아니라 실패한 검사를 고쳐야 함(06:35 1차 → 07:45 최종 전)
     if (/^(hold|server):/.test(e.result) && !/already_sent/.test(e.result)) bOps('owner-send-' + e.mid + '-' + e.result.slice(0, 40), ymd(new Date()), (gateF ? '대표 비서톡 검증 관문 실패' : '대표 비서톡 발송 보류') + ` — ${e.mid || '원고 없음'}`, gateF
-      ? ['보내기 전 검증 관문에서 실패한 검사: ' + e.result.replace(/^hold:/, ''), '06:35 1차 실패면 07:45 최종 검증 전까지 고치면 자동으로 다시 검사해 08:00 에 보내요. 실패 검사 이름·이유: calc 이슈 \'배포 실패 경보\'의 실행 기록 맨 위 빨간 주석(Annotations).', '고친 뒤 07:45 전이면 기다리면 되고, 07:45 이 지났으면 대표 전용 시험 톡을 main 에서 다시 실행(21시 전, 중복 발송은 서버 기록이 막음).']
+      ? ['보내기 전 검증 관문에서 실패한 검사: ' + e.result.replace(/^hold:/, ''), '06:35 1차 실패면 07:45 최종 검증 전까지 고치면 자동으로 다시 검사해 08:30 에 보내요. 실패 검사 이름·이유: calc 이슈 \'배포 실패 경보\'의 실행 기록 맨 위 빨간 주석(Annotations).', '고친 뒤 07:45 전이면 기다리면 되고, 07:45 이 지났으면 대표 전용 시험 톡을 main 에서 다시 실행(21시 전, 중복 발송은 서버 기록이 막음).']
       : ['자동 검사에서 문제를 찾아 보내지 않았어요: ' + e.result, 'ChatGPT 가 원고를 고쳐 새 번호(v2, v3…)로 다시 올리면 자동으로 다시 검사해요. 사유표: 엔진 docs/collab/50-owner-send.md']);
   } catch (x) {}
 }

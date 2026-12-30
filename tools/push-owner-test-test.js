@@ -155,13 +155,13 @@ const sw=fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8');
 assert.ok(sw.includes("fresh ? A.pushPick(msgs, [], [], today)") && sw.includes("if (fresh) await asstPut('fresh', [today0]);") && sw.includes("action: 'pushTestPeek', id"));
 const page=fs.readFileSync(path.join(__dirname,'../assistant/index.html'),'utf8');
 assert.ok(page.includes("LSO.setItem('jdj_asst_thread_bak'") && page.indexOf("LSO.setItem('jdj_asst_thread_bak'")<page.indexOf('TH.freshReset(') && /asst-thread\.js\?v=\d+/.test(page));
-{ // #196 밤 늦은 예약 실행: 06:30 전 어제 원고는 정상 대기, 그 뒤·수동·다른 사유는 보류 경보 유지
+{ // #196 밤 늦은 예약 실행: 07:50 전 어제 원고는 정상 대기, 그 뒤·수동·다른 사유는 보류 경보 유지
   const {nightWait}=require('./push-owner-test.js');
   const at=t=>Date.parse('2026-12-16T'+t+':00+09:00'), y={date:'2026-12-15'}, hd=r=>({mode:'hold',reasons:r});
   assert.equal(nightWait('schedule',hd(['date_not_today']),y,'2026-12-16',at('00:39')),true);
-  assert.equal(nightWait('push',hd(['date_not_today','range_not_one_day']),y,'2026-12-16',at('06:29')),true);
-  assert.equal(nightWait('schedule',hd(['date_not_today']),y,'2026-12-16',at('06:30')),false);   // 준비 기한 뒤 = 진짜 누락
-  assert.equal(nightWait('schedule',hd(['date_not_today']),y,'2026-12-16',at('07:45')),false);
+  assert.equal(nightWait('push',hd(['date_not_today','range_not_one_day']),y,'2026-12-16',at('07:49')),true);
+  assert.equal(nightWait('schedule',hd(['date_not_today']),y,'2026-12-16',at('07:50')),false);   // 준비 기한 뒤 = 진짜 누락
+  assert.equal(nightWait('schedule',hd(['date_not_today']),y,'2026-12-16',at('08:03')),false);
   assert.equal(nightWait('workflow_dispatch',hd(['date_not_today']),y,'2026-12-16',at('01:00')),false);   // 손으로 돌린 실행은 그대로 알림
   assert.equal(nightWait('schedule',hd(['date_not_today','banned_word']),y,'2026-12-16',at('01:00')),false);   // 다른 사유 섞임
   assert.equal(nightWait('schedule',hd(['sha_mismatch']),{date:'2026-12-16'},'2026-12-16',at('01:00')),false);

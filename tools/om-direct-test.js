@@ -52,8 +52,8 @@ const unb = s => Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'b
 
   /* ④ 08:00 발송 흐름 */
   const env = { GAS_URL: 'https://x', PUSH_TOKEN: 't', VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: jwk.d };
-  const T0 = Date.parse('2026-12-18T23:00:00Z');   // 12/19 08:00 KST
-  check('④ 08:00~08:59 발송 · 07:00~07:09 점검 · 그 밖은 없음', M.phaseOf(T0) === 'send' && M.phaseOf(T0 + 59 * 6e4) === 'send' && M.phaseOf(T0 + 60 * 6e4) === '' && M.phaseOf(T0 - 60 * 6e4) === 'check' && M.phaseOf(T0 - 50 * 6e4) === '' && M.phaseOf(T0 - 30 * 6e4) === 'pre' && M.phaseOf(T0 - 20 * 6e4) === '');
+  const T0 = Date.parse('2026-12-18T23:30:00Z');   // 12/19 08:30 KST(발송 시각 — 대표 12/30)
+  check('④ 08:30~08:59 발송 · 07:00~07:09 점검 · 07:50·08:20 원고 점검 · 그 밖은 없음(08:00 에는 보내지 않음)', M.phaseOf(T0) === 'send' && M.phaseOf(T0 + 29 * 6e4) === 'send' && M.phaseOf(T0 + 30 * 6e4) === '' && M.phaseOf(T0 - 30 * 6e4) === '' && M.phaseOf(T0 - 15 * 6e4) === '' && M.phaseOf(T0 - 90 * 6e4) === 'check' && M.phaseOf(T0 - 80 * 6e4) === '' && M.phaseOf(T0 - 40 * 6e4) === 'pre' && M.phaseOf(T0 - 10 * 6e4) === 'pre' && M.phaseOf(T0 - 6e4) === 'pre');
   const fake = (o) => { const calls = []; return { calls, gas: async b => { calls.push(b); if (b.action === 'pushTestStatus') return { ok: true, ledger: o.ledger || [], log: o.log || [] }; if (b.action === 'pushOmTargets') return { ok: true, single: 1, items: o.items || [], own: (o.items || []).length, noKey: 0 }; if (b.action === 'pushOmLedger') return b.claim ? { ok: true, request: 'cf-1' } : { ok: true }; if (b.action === 'pushTestNote') return { ok: true }; return null; } }; };
   const T = [{ id: 'a'.repeat(32), e: 'https://fcm.googleapis.com/fcm/send/1', p: b64u(uaPub), a: b64u(auth) }, { id: 'b'.repeat(32), e: 'https://fcm.googleapis.com/fcm/send/2', p: b64u(uaPub), a: b64u(auth) }];
   let f = fake({ items: T }), sent = [];
@@ -83,10 +83,10 @@ const unb = s => Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'b
   r = await M.morning({ GAS_URL: 'x' }, T0, { om });
   check('④ 비밀값이 없으면 아무것도 안 함(예전 GitHub 길이 그대로)', r.why === 'no_secrets');
   f = fake({ items: [] });
-  r = await M.morning(env, T0 - 60 * 6e4, { gas: f.gas });
+  r = await M.morning(env, T0 - 90 * 6e4, { gas: f.gas });
   const note = f.calls.find(x => x.action === 'pushTestNote');
   check('④ 07:00 점검: 원고를 실을 대표 기기 0대면 운영 메일(사유에 버튼 이름)', r.act === 'check' && r.why === 'no_target' && note && /07:00 점검/.test(note.reason) && /휴대폰 알림 켜기/.test(note.reason), [r, note]);
-  f = fake({ items: T }); r = await M.morning(env, T0 - 60 * 6e4, { gas: f.gas });
+  f = fake({ items: T }); r = await M.morning(env, T0 - 90 * 6e4, { gas: f.gas });
   check('④ 07:00 점검: 대표 기기 있으면 조용히(예전 서버 점검 길)', r.why === 'ok' && r.n === 2 && !f.calls.some(x => x.action === 'pushTestNote'));
   const hits = []; const s1 = await M.sendOne(T[0], text, env, T0, async (u, o) => { hits.push([u, o.headers, o.body.length]); return { status: 201 }; });
   check('④ 중계로 보내는 요청: aes128gcm·Urgency high·TTL·VAPID 머리', s1.ok && hits[0][1]['Content-Encoding'] === 'aes128gcm' && hits[0][1].Urgency === 'high' && hits[0][1].TTL === '3600' && /^vapid t=/.test(hits[0][1].Authorization) && hits[0][2] > 100, hits[0] && hits[0][1]);

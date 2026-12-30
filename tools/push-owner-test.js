@@ -34,32 +34,34 @@ async function preflight(cfg, today) {
 function sameMsg(a,b){return !!(a&&b&&a.v===b.v&&a.id===b.id&&a.sha256===b.sha256&&a.text===b.text&&a.date===b.date&&a.from===b.from&&a.to===b.to&&a.send===b.send&&a.src===b.src&&JSON.stringify(a.choices||[])===JSON.stringify(b.choices||[]));}
 function ownerContext(env){return !!(env.GITHUB_REPOSITORY===REPO&&env.GITHUB_REF==='refs/heads/main'&&['workflow_dispatch','push','schedule'].includes(env.GITHUB_EVENT_NAME)&&env.GITHUB_ACTOR==='chrisjangdaejang-ux'&&env.GITHUB_TRIGGERING_ACTOR==='chrisjangdaejang-ux');}
 /** #196(ChatGPT 12/16 01:33): GitHub 예약이 몇 시간 늦게 돈 밤 실행(00:39~01:51)이 '어제 원고'를 보고 보류 경보를 냄 → 고장 아님.
-    자동 실행(schedule·push)이고 한국 시간 06:30(원고 준비 기한) 전이며, 막힌 이유가 '날짜가 오늘 아님'뿐이고 원고 날짜가 오늘보다 앞이면 '정상 대기'(경보·보류 메모 없음, 보내지도 않음).
-    06:30 이후 오늘 원고 없음, 손으로 돌린 실행, 다른 사유(금지어·해시 등)가 섞이면 그대로 보류 경보. 전날 원고 발송·검증 우회 없음. */
+    자동 실행(schedule·push)이고 한국 시간 07:50(원고 준비 기한 — 12/30 08:30 발송으로 바꾸며 06:30 에서 늦춤) 전이며, 막힌 이유가 '날짜가 오늘 아님'뿐이고 원고 날짜가 오늘보다 앞이면 '정상 대기'(경보·보류 메모 없음, 보내지도 않음).
+    07:50 이후 오늘 원고 없음, 손으로 돌린 실행, 다른 사유(금지어·해시 등)가 섞이면 그대로 보류 경보. 전날 원고 발송·검증 우회 없음. */
 const DATE_ONLY=new Set(['date_not_today','range_not_one_day']);
 function nightWait(event,pf,cfg,today,now){
   if(event!=='schedule'&&event!=='push')return false;
   if(!pf||pf.mode!=='hold'||!pf.reasons.length||!pf.reasons.every(x=>DATE_ONLY.has(x)))return false;
   if(!cfg||typeof cfg.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(cfg.date)||!(cfg.date<today))return false;
   const k=new Date(now+9*3600e3);
-  return k.getUTCHours()*60+k.getUTCMinutes()<6*60+30;
+  return k.getUTCHours()*60+k.getUTCMinutes()<7*60+50;
 }
 function automaticHold(event,pf){return (event==='push'||event==='schedule')&&pf.mode!=='message';}   // 예약 실행(검증 관문)도 오늘 원고가 없으면 시험 톡을 보내지 않고 보류(경보)
 /** 보내기 전 검증 관문(대표 12/13 08:55 — 원고 06:30 → 검증 06:30~07:40 → 08:00 발송, 실패면 보내지 않고 경보). engine docs/collab/58 8-12 ③
     o = { phase:'check'|'final'|'push'|'dispatch', gate:'success'|'failure'|''(누락은 보류), mode, now(ms) } → { act:'go'|'wait'|'skip'|'hold', ms?, why } */
+const SEND_MIN=8*60+30,SEND_END=9*60;   // 08:30 발송(대표 12/30 20:03), 09:00 이후 자동 발송 없음
 function gatePlan(o){
   if(o.mode!=='message')return {act:'go',why:''};
   if(o.gate==null||o.gate==='')return {act:'hold',why:'gate_missing'};
   if(o.gate!=='success')return {act:'hold',why:'gate_failed'};
   const k=new Date(o.now+9*3600e3), min=k.getUTCHours()*60+k.getUTCMinutes();
-  if(o.phase==='check')return {act:'skip',why:'1차 검증 통과 — 08:00 발송 대기'};
-  if(min>=21*60)return {act:'skip',why:'21시 이후 — 보내지 않음(다음 날 08:00 비서톡에)'};
-  if(min<8*60){
+  if(o.phase==='check')return {act:'skip',why:'1차 검증 통과 — 08:30 발송 대기'};
+  if(min>=21*60)return {act:'skip',why:'21시 이후 — 보내지 않음(다음 날 08:30 비서톡에)'};
+  if(min>=SEND_END&&o.phase!=='workflow_dispatch')return {act:'skip',why:'09시 이후 — 뒤늦은 자동 발송 없음'};
+  if(min<SEND_MIN){
     /* 12/21 #132: GitHub 예약 4개(06:35·07:45·08:03·08:19)가 모두 안 돈 날, 서버 대신 깨우기(workflow_dispatch 07:08·07:38)가
        '08:00 전 = 건너뜀'으로 끝나 그날 발송이 없었음(12/20·12/21 2일 연속). 07:30 이후 대신 실행·손 실행도 최종 검증처럼 08:00까지 기다렸다 발송.
        중복은 아래 서버 기록(이미 보낸 원고 건너뜀)·서버 접수 거절(message_already_sent)이 그대로 막음. push(원고 머지)는 그대로 건너뜀. */
-    if((o.phase==='final'||o.phase==='workflow_dispatch')&&8*60-min<=30)return {act:'wait',ms:(8*60-min)*60e3-k.getUTCSeconds()*1e3,why:'08:00까지 기다렸다 발송'};
-    return {act:'skip',why:'08:00 발송 대기(07:45 최종 검증이 보냄)'};
+    if((o.phase==='final'||o.phase==='workflow_dispatch')&&SEND_MIN-min<=30)return {act:'wait',ms:(SEND_MIN-min)*60e3-k.getUTCSeconds()*1e3,why:'08:30까지 기다렸다 발송'};
+    return {act:'skip',why:'08:30 발송 대기(Cloudflare 08:30 · 예비 08:03·08:19 실행이 보냄)'};
   }
   return {act:'go',why:''};
 }
@@ -130,7 +132,7 @@ async function main(){
   console.log((msg?'대표 비서톡 '+msg.mid:'대표 전용 시험')+': '+r.status+(r.reason?' ('+r.reason+')':'')+' · 기록 '+(r.recorded===true?'성공':'미확인')+' · 배포 '+sha.slice(0,12));
   summary((msg?'원고 '+msg.mid+' (sha256 '+msg.msha.slice(0,12)+')':'시험 톡')+' → '+r.status+(r.reason?' · 사유 '+r.reason:'')+' · 배포 '+sha.slice(0,12));
   /* v172 cf_first: 새 길(Cloudflare 08:00)이 이 원고를 맡는 시간 — 예전 길은 보류 기록을 남기지 않고 조용히 끝(보류 기록이 새 길을 막지 않게, 실패로 세지 않음) */
-  if(msg&&r.status==='not_claimed'&&/^cf_first/.test(String(r.reason))){console.log('대표 비서톡: Cloudflare 08:00 발송이 맡음 — 예전 길은 보내지 않음');return;}
+  if(msg&&r.status==='not_claimed'&&/^cf_first/.test(String(r.reason))){console.log('대표 비서톡: Cloudflare 08:30 발송이 맡음 — 예전 길은 보내지 않음');return;}
   if(msg&&r.status==='not_claimed'&&!/already_sent/.test(String(r.reason)))await post('pushTestNote',{mid:msg.mid,reason:'server_'+r.reason}).catch(()=>null);
   if(r.status!=='accepted'||!r.recorded)process.exitCode=1;
 }

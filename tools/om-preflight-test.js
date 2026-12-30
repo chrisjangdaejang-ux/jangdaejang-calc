@@ -13,7 +13,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   fs.copyFileSync(path.join(ROOT, 'worker', 'src', 'morning.js'), path.join(TMP, 'morning.mjs'));
   const M = await import(path.join(TMP, 'morning.mjs'));
   const env = { GAS_URL: 'https://script.google.com/x', PUSH_TOKEN: 'T'.repeat(32), VAPID_PUBLIC_KEY: 'p', VAPID_PRIVATE_KEY: 'k' };
-  const T0 = Date.parse('2026-12-18T23:00:00Z'), day = '2026-12-19';   // 12/19 08:00 KST
+  const T0 = Date.parse('2026-12-18T23:30:00Z'), day = '2026-12-19';   // 12/19 08:30 KST
   const text = '좋은 아침이에요, 대표님.\n서울 아파트 매매는 3주 연속 보합이고 전세는 조금 올랐어요. 오늘 볼 것 세 가지를 정리했어요.';
   const sha = require('crypto').createHash('sha256').update(text).digest('hex');
   const om = { v: '2', send: true, date: day, from: day, to: day, id: 'owner-20261219-v1', text, sha256: sha };
@@ -59,19 +59,19 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('① wk15 08:10 — 예전 길이 잡아 둔 칸(결과 불명)이 남아 있으면 새 길도 보내지 않음(같은 원고 두 번 금지)', r.act === 'skip' && r.why === 'busy' && sent.length === 0, r);
 
   /* ② 07:30 원고 점검 */
-  check('② 07:30~07:39 원고 점검 · 07:40 은 아님', M.phaseOf(T0 - 30 * 6e4) === 'pre' && M.phaseOf(T0 - 21 * 6e4) === 'pre' && M.phaseOf(T0 - 20 * 6e4) === '');
-  check('② wk15 06:40~06:49 에도 원고 점검(먼저 한 번) · 06:50 은 아님', M.phaseOf(T0 - 80 * 6e4) === 'pre' && M.phaseOf(T0 - 71 * 6e4) === 'pre' && M.phaseOf(T0 - 70 * 6e4) === '' && M.phaseOf(T0 - 81 * 6e4) === '');
-  { const f6 = fake({}); const r6 = await M.morning(env, T0 - 80 * 6e4, { om: null, gas: f6.gas }); const n6 = f6.calls.find(x => x.action === 'pushTestNote');
-    check('② wk15 06:40 원고 없음 → 운영 메일 사유에 06:40 점검 · 보내지 않음', r6.act === 'pre' && n6 && /^06:40 점검/.test(n6.reason) && !f6.calls.some(x => x.action === 'pushOmLedger'), [r6, n6]); }
+  check('② 08:20~08:29 원고 점검(발송 직전)', M.phaseOf(T0 - 10 * 6e4) === 'pre' && M.phaseOf(T0 - 6e4) === 'pre' && M.phaseOf(T0 - 11 * 6e4) === '');
+  check('② 07:50~07:59 에도 원고 점검(먼저 한 번) · 08:00 은 아님 · 예전 06:40·07:30 점검 없음', M.phaseOf(T0 - 40 * 6e4) === 'pre' && M.phaseOf(T0 - 31 * 6e4) === 'pre' && M.phaseOf(T0 - 30 * 6e4) === '' && M.phaseOf(T0 - 41 * 6e4) === '' && M.phaseOf(T0 - 110 * 6e4) === '' && M.phaseOf(T0 - 60 * 6e4) === '');
+  { const f6 = fake({}); const r6 = await M.morning(env, T0 - 40 * 6e4, { om: null, gas: f6.gas }); const n6 = f6.calls.find(x => x.action === 'pushTestNote');
+    check('② 07:50 원고 없음 → 운영 메일 사유에 07:50 점검 · 보내지 않음', r6.act === 'pre' && n6 && /^07:50 점검/.test(n6.reason) && !f6.calls.some(x => x.action === 'pushOmLedger'), [r6, n6]); }
   f = fake({});
-  r = await M.morning(env, T0 - 30 * 6e4, { om: null, gas: f.gas });
+  r = await M.morning(env, T0 - 10 * 6e4, { om: null, gas: f.gas });
   let note = f.calls.find(x => x.action === 'pushTestNote');
-  check('② 원고가 없으면 운영 메일(premsg) · 보내지 않음', r.act === 'pre' && r.om !== 'ok' && note && note.mid === 'premsg' && /^07:30 점검/.test(note.reason) && /08:00 전/.test(note.reason) && !f.calls.some(x => x.action === 'pushOmLedger'), [r, note]);
+  check('② 원고가 없으면 운영 메일(premsg) · 보내지 않음', r.act === 'pre' && r.om !== 'ok' && note && note.mid === 'premsg' && /^08:20 점검/.test(note.reason) && /08:30 전/.test(note.reason) && !f.calls.some(x => x.action === 'pushOmLedger'), [r, note]);
   f = fake({});
-  r = await M.morning(env, T0 - 30 * 6e4, { om, gas: f.gas });
+  r = await M.morning(env, T0 - 10 * 6e4, { om, gas: f.gas });
   check('② 원고가 맞으면 메일 없음', r.act === 'pre' && r.om === 'ok' && !f.calls.some(x => x.action === 'pushTestNote'), [r, f.calls]);
   f = fake({});
-  r = await M.morning(env, T0 - 30 * 6e4, { om, dy: null, gas: f.gas });
+  r = await M.morning(env, T0 - 10 * 6e4, { om, dy: null, gas: f.gas });
   note = f.calls.find(x => x.action === 'pushTestNote');
   check('② 공용 원고가 없으면 따로 알림(predaily) — 보류 표시가 대표 원고(mid)와 섞이지 않음', note && note.mid === 'predaily' && r.dy !== 'ok', [r, note]);
 
@@ -89,7 +89,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   f = fake({ take: { ok: true, take: true, single: 1, req: 123, items: T, own: 1, noKey: 0 } }); sent = [];
   r = await M.omTest(env, T0 - 15 * 3600e3, { gas: f.gas, sendOne: async (t, txt) => { sent.push(JSON.parse(txt)); return { ok: true }; } });
   dn = f.calls.find(x => x.action === 'omTestDone');
-  check('③ 요청이 있으면 08:00 과 같은 길로 시험 알림(t:omt)을 정해진 대표 기기 1대에 · 결과 기록', r.act === 'test' && r.okN === 1 && sent.length === 1 && sent[0].t === 'omt' && sent[0].ti === '집예보 비서 시험 알림' && /내일 아침 8시/.test(sent[0].bd) && dn && dn.req === 123 && dn.n === 1 && dn.okN === 1, [r, dn]);
+  check('③ 요청이 있으면 08:00 과 같은 길로 시험 알림(t:omt)을 정해진 대표 기기 1대에 · 결과 기록', r.act === 'test' && r.okN === 1 && sent.length === 1 && sent[0].t === 'omt' && sent[0].ti === '집예보 비서 시험 알림' && /아침 8시 30분/.test(sent[0].bd) && dn && dn.req === 123 && dn.n === 1 && dn.okN === 1, [r, dn]);
   check('③ 시험은 발송 기록(pushOmLedger)·원고 id 를 쓰지 않음', !f.calls.some(x => x.action === 'pushOmLedger') && !('mid' in sent[0]));
   check('③ 비밀값이 없으면 아무것도 안 함', (await M.omTest({ GAS_URL: 'x' }, T0, {})).why === 'no_secrets');
 
@@ -107,7 +107,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   p = lp([mine], B({ request: 'cf-1', okN: 1, n: 1 }), T0);
   check('④ 결과는 내 칸(request)을 accepted 로 · 없는 칸은 거절 · v220 칸 없이 결과만 오면 거절', p.update === mine && p.status === 'accepted' && lp([], B({ request: 'cf-1', okN: 1, n: 1 }), T0).err === 'request_not_claimed' && lp([], B({ okN: 0, n: 1 }), T0).err === 'request_not_claimed', p);
   const cf = new Function(cut('function omCfFirstPlan', 'function omCfFirst(P') + '\nreturn omCfFirstPlan;')();
-  check('④ 예전 GitHub 길은 Cloudflare 가 살아 있으면 08:30 전 양보 · 08:30 뒤 예비 · Cloudflare 가 2시간 넘게 조용하면 예전 길', cf({ at: T0 - 6e5 }, T0) === true && cf({ at: T0 - 6e5 }, T0 + 29 * 6e4) === true && cf({ at: T0 - 6e5 }, T0 + 30 * 6e4) === false && cf({ at: T0 - 3 * 3600e3 }, T0) === false && cf(null, T0) === false);
+  check('④ 예전 GitHub 길은 Cloudflare 가 살아 있으면 09:00 전 양보 · Cloudflare 가 2시간 넘게 조용하면 예전 길', cf({ at: T0 - 6e5 }, T0) === true && cf({ at: T0 - 6e5 }, T0 + 29 * 6e4) === true && cf({ at: T0 - 6e5 }, T0 + 30 * 6e4) === false && cf({ at: T0 - 3 * 3600e3 }, T0) === false && cf(null, T0) === false);
   check('④ 예전 길 원고 요청(pushTestClaim)이 기록 쓰기 전에 cf_first 로 끝남(보류 메일 없음 — info:)', /retryUnshown !== true && omCfFirst\(P, now\)\) \{ ownerSendNote\(P, \{ mid: b\.mid, result: 'info:cf_first' \}\); return \{ ok: false, err: 'cf_first' \}; \}/.test(cut('function pushTestClaim', 'function pushTestDone')));
   const pot = fs.readFileSync(path.join(ROOT, 'tools', 'push-owner-test.js'), 'utf8');
   check('④ 예전 길 스크립트: cf_first 면 보류 기록(pushTestNote) 없이 조용히 끝', pot.indexOf("/^cf_first/.test(String(r.reason))") > 0 && pot.indexOf("/^cf_first/.test(String(r.reason))") < pot.indexOf("post('pushTestNote',{mid:msg.mid"));
@@ -125,9 +125,9 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const swF = new Function('asstPut', sw.slice(sw.indexOf('function omPayload'), sw.indexOf("self.addEventListener('push'")) + '\nreturn { omPayload, omShow };');
   const puts = []; const SWF = swF(async (k, v) => puts.push(k));
   const ev = j => ({ data: { json: () => j } });
-  const op = SWF.omPayload(ev({ t: 'omt', day, ti: '집예보 비서 시험 알림', bd: '내일 아침 8시 비서톡이 이 휴대폰으로 갑니다' }));
+  const op = SWF.omPayload(ev({ t: 'omt', day, ti: '집예보 비서 시험 알림', bd: '아침 8시 30분 비서톡이 이 휴대폰으로 갑니다' }));
   const shown = op && await SWF.omShow(op);
-  check('⑤ 서비스 워커: 시험 알림(omt)을 같은 표시 길로 띄우고 원고 표시 기록(omsend)은 건드리지 않음', op && op.t === 'omt' && shown.title === '집예보 비서 시험 알림' && /내일 아침 8시/.test(shown.body) && puts.length === 0, [op, shown, puts]);
+  check('⑤ 서비스 워커: 시험 알림(omt)을 같은 표시 길로 띄우고 원고 표시 기록(omsend)은 건드리지 않음', op && op.t === 'omt' && shown.title === '집예보 비서 시험 알림' && /아침 8시 30분/.test(shown.body) && puts.length === 0, [op, shown, puts]);
   const op2 = SWF.omPayload(ev({ t: 'om', mid: om.id, msha: sha, day, ti: 'x', bd: 'y' })); await SWF.omShow(op2);
   check('⑤ 진짜 원고(om)는 예전처럼 omsend 에 남김', puts.join() === 'omsend');
   check('⑤ sw 판 올림(jdj-v720 이상)', +((/const V = 'jdj-v(\d+)';/.exec(sw) || [])[1] || 0) >= 720);
