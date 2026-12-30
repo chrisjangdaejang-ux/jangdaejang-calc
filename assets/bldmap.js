@@ -38,6 +38,7 @@
 body.bm .mwrap{background:#EEF1F4}
 .bm-top .bm-bar{gap:5px}
 .bm-top .krow{margin-bottom:0}
+@media(max-width:899px) and (max-height:700px){.bm-panel.peek .bm-hd{max-width:calc(50% - 26px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}   /* 작은 휴대폰: 접힌 목록 제목이 가운데 [내 비서] 단추 밑으로 들어가지 않게 */
 @media(max-width:899px){body:not(.mf-open) .bm-top #bmR1{display:none}.bm-top{gap:4px;padding-top:5px;padding-bottom:5px}.bm-top .bm-r{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.bm-top .bm-r::-webkit-scrollbar{display:none}.bm-top .bm-hint{display:none}}
 .bm-top .row1{max-width:none}
 .bm-top .bm-r{display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:860px;width:100%;margin:0 auto}
@@ -326,7 +327,7 @@ body.bm .mwrap{background:#EEF1F4}
   /* ---------- 칸 크기 → 지도 비키기 ---------- */
   function sheetH() {
     const H = $('mwrap').clientHeight - Math.max(0, MT);
-    return SHEET === 'peek' ? 74 : SHEET === 'full' ? Math.round(H * 0.82) : Math.max(160, Math.min(Math.round(H * 0.5), H - 230));   // 반쯤 연 카드: 작은 폰(360×800)에서도 지도가 230px 넘게 보이게(위 거르기 줄이 두 줄인 땅 지도에서 186px까지 줄던 것)
+    return SHEET === 'peek' ? (H < 520 ? 46 : 74) : SHEET === 'full' ? Math.round(H * 0.82) : Math.max(160, Math.min(Math.round(H * 0.5), H - 230));   // 반쯤 연 카드: 작은 폰(360×800)에서도 지도가 230px 넘게 보이게(위 거르기 줄이 두 줄인 땅 지도에서 186px까지 줄던 것)
   }
   let LAYK = '';
   function layout() {

@@ -17,7 +17,7 @@ check('3단계 CSS(중간·펼침·작게)', /\.sheet\.st-peek>:not\(\.shead\)/.
 check('단계 바꾸기 함수 · 중간 = 화면 60%', /function setSheet\(st, anim(, fit)?\)/.test(map) && /setSheet\(SH\.want \|\| SH\.st, false, true\)/.test(map) && /innerHeight \* 0\.6/.test(map));
 check('손잡이 끌기(pointer) · 누르기 · 키보드', /addEventListener\('pointerdown'/.test(map) && /tapNext/.test(map) && /e\.detail === 0/.test(map));
 check('중간 단계에서 카드 안 스크롤하면 펼침', /SH\.st === 'mid' && !DRAG && el\.scrollTop > 6/.test(map));
-check('뒤로 가기 = 카드 닫기(기록 한 칸)', /history\.pushState\(\{ jms: 1 \}/.test(map) && /addEventListener\('popstate'/.test(map) && /closeSheet\(true\)/.test(map));
+check('뒤로 가기 = 카드 닫기(기록 한 칸)', (/history\.pushState\(stkState\(\)/.test(map) && /stkPush\('card'\)/.test(map)) && /addEventListener\('popstate'/.test(map) && /closeSheet\(true\)/.test(map));
 check('결과로 돌아가기는 카드 기록 칸까지 건너뜀', /history\.go\(-n\)/.test(map));
 check("카드 열리면 '집예보 소식' 띠 숨김", /body\.has-sheet \.mtop \.jas-top\{display:none!important\}/.test(map));
 check('PC 옆 패널: 맨 위부터 전체 높이 · 검색 칸은 비킴', /body\.jm-full\.has-sheet \.sheet\{top:0\}/.test(map) && /body\.has-sheet \.mtop\{left:400px\}/.test(map));

@@ -2120,7 +2120,7 @@ function showSheet(){
   el.querySelector('.x').onclick = () => closeSheet();
   const mv = el.querySelector('.mapv'); if (mv) mv.onclick = () => setSheet('peek', true);
   setSheet(was && (SH.st === 'full' || SH.want === 'full') ? 'full' : 'mid', !was);
-  if (!was && !SH.nopush && !SH.pushed && history.pushState) { try { history.pushState({ jms: 1 }, '', location.href); SH.pushed = true; BSTK.push('card'); } catch (e) {} }
+  if (!was && !SH.nopush && !SH.pushed && history.pushState) { if (stkPush('card')) SH.pushed = true; }
   SH.nopush = false;
   if (!was && wideS() && MAP) MAP.relayout();
   syncPanel();
@@ -2147,6 +2147,9 @@ function reveal(lat, lng, again){   // 카드가 열리며 위 칸·지도 크�
 /* 뒤로 가기 칸은 하나의 차례로 관리: 카드('card')와 휴대폰 크게 보기('big')를 연 차례대로 쌓고, 뒤로 가기는 맨 나중에 연 것만 닫음.
    단추로 닫으면 그 칸을 빼고 기록도 한 칸 되돌림(남은 칸 수 = 기록 칸 수 — 크게·작게를 되풀이해도 쌓이지 않음) */
 const BSTK = [];
+/* 기록 칸마다 그때 열려 있던 것(L)을 적어 둠 → 뒤로·앞으로 어느 쪽이든 그 칸에 적힌 대로 맞춤 */
+const stkState = () => ({ jms: 1, L: BSTK.slice() });
+function stkPush(k){ if (!history.pushState) return false; BSTK.push(k); try { history.pushState(stkState(), '', location.href); return true; } catch (e) { BSTK.pop(); return false; } }
 function stkBack(k){ const i = BSTK.lastIndexOf(k); if (i < 0) return; BSTK.splice(i, 1); SH.backing = (+SH.backing || 0) + 1; try { history.back(); } catch (e) { SH.backing--; } }
 function closeSheet(fromPop){
   const el = $('sheet'); if (el.hidden && !SEL) return;
@@ -2166,10 +2169,12 @@ function closeSheet(fromPop){
 function pendBase(){ try { const u = new URL(location.href); ['sd', 'd', 'b'].forEach(k => u.searchParams.delete(k)); history.replaceState(history.state, '', u); } catch (e) {} }
 /* 휴대폰 뒤로 가기: 카드가 열려 있으면 카드만 닫고 지도에 남음 */
 addEventListener('popstate', ev => {
-  if (SH.backing) { SH.backing--; if (!SH.backing && !$('sheet').hidden && !SH.pushed) { try { history.pushState({ jms: 1 }, '', location.href); SH.pushed = true; BSTK.push('card'); } catch (e) {} } return; }
-  if (ev.state && ev.state.k === 'big' && !BSTK.includes('big') && innerWidth < 900) { BSTK.push('big'); setMapFs(true); return; }   // 앞으로 가기 = 다시 크게
-  if (BSTK.pop() === 'big') { setMapFs(false); return; }
-  if (!$('sheet').hidden) closeSheet(true);
+  if (SH.backing) { SH.backing--; if (SH.backing) return;
+    try { if (BSTK.length) history.replaceState(stkState(), '', location.href); } catch (e) {}      // 단추로 닫은 뒤 남은 칸에 지금 열려 있는 것을 다시 적음
+    if (!$('sheet').hidden && !SH.pushed && stkPush('card')) SH.pushed = true; return; }
+  const had = BSTK.includes('big'), L = (ev.state && Array.isArray(ev.state.L) ? ev.state.L : []).filter(k => k === 'card' || k === 'big'); BSTK.length = 0; BSTK.push(...L);
+  const big = L.includes('big') && innerWidth < 900; if (big !== had) setMapFs(big);
+  if (!L.includes('card')) { if (!$('sheet').hidden) closeSheet(true); } else SH.pushed = !$('sheet').hidden;      // 앞으로 가기로 닫힌 카드를 다시 열지는 않음
 });
 /* 끌기: 손잡이·제목 줄(단추 말고)을 위아래로. 살짝 누르기만 하면 한 단계 바꾸기(작게→중간→펼침→중간) */
 let DRAG = null;
@@ -3524,7 +3529,7 @@ function setMapFs(on){
 }
 if ($('mapFullBtn')) $('mapFullBtn').addEventListener('click', () => setMapFs(!document.body.classList.contains('map-fs')));
 /* 휴대폰 크게 보기: 뒤로 가기 = 작게 보기(지도 화면을 떠나지 않음) */
-if ($('mapBig')) $('mapBig').addEventListener('click', () => { setMapFs(true); if (BSTK.includes('big')) return; try { history.pushState({ jms: 1, k: 'big' }, '', location.href); BSTK.push('big'); } catch (e) {} });
+if ($('mapBig')) $('mapBig').addEventListener('click', () => { setMapFs(true); if (!BSTK.includes('big')) stkPush('big'); });
 function exitBig(){ setMapFs(false); stkBack('big'); }
 if ($('mapFsExit')) $('mapFsExit').addEventListener('click', exitBig);
 addEventListener('keydown', e => {
