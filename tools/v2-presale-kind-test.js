@@ -90,6 +90,22 @@ const ran = (r, tool) => r.seen.filter(x => x[0] === tool);
   t(!ran(r, 'redev_value').length, '예산 3억을 입주권 가격으로 → 막음', r.out);
   r = await go('입주권 분담금은?', ['목포 용해3 재개발 다가구 2억 5천'], [['redev_value', { zones: '용해3', known: 'n', prices: '25000' }]]);
   t(ran(r, 'redev_value').length === 1, '같은 구역 앞 매수가(prices) → 통과', r.out);
+  /* ChatGPT #986 8206057766 반례: 구역별 가격 묶기 · 말하지 않은 가격 */
+  const RP = (z, ps) => [['redev_value', { zones: z, known: 'n', prices: ps }]];
+  r = await go('두 입주권 분담금 비교해줘', ['한남3 입주권 매수가 3억원', '성수1 입주권 가격 4억원'], RP('한남3, 성수1', '한남3 3억, 성수1 4억'));
+  t(ran(r, 'redev_value').length === 1, '구역마다 다른 말의 가격 비교 → 통과', r.out);
+  r = await go('두 입주권 분담금 비교해줘', ['한남3 입주권 가격 3억, 성수1 입주권 가격 4억'], RP('한남3, 성수1', '한남3 4억, 성수1 3억'));
+  t(!ran(r, 'redev_value').length, '한 말의 두 구역 가격을 뒤바꿈 → 막음', r.out);
+  r = await go('두 입주권 분담금 비교해줘', ['한남3 입주권 가격 3억, 성수1 입주권 가격 4억'], RP('한남3, 성수1', '한남3 3억, 성수1 4억'));
+  t(ran(r, 'redev_value').length === 1, '한 말의 두 구역 가격 바르게 → 통과', r.out);
+  r = await go('한남3 입주권 가격 3억, 성수1 입주권 가격 4억인데 한남3 분담금은?', [], RV('한남3', 40000));
+  t(!ran(r, 'redev_value').length, '한남3 에 성수1 가격 4억 → 막음', r.out);
+  r = await go('한남3 입주권 가격 3억, 성수1 입주권 가격 4억인데 한남3 분담금은?', [], RV('한남3', 30000));
+  t(ran(r, 'redev_value').length === 1, '한남3 가격 3억 → 통과', r.out);
+  r = await go('한남3 입주권 분담금은?', ['한남3 입주권 가격 3억'], RV('한남3', 50000));
+  t(!ran(r, 'redev_value').length, '말하지 않은 5억(price_said y) → 막음', r.out);
+  r = await go('한남3 입주권 분담금은?', ['한남3 입주권 가격 3억'], RV('한남3', 30000));
+  t(ran(r, 'redev_value').length === 1, '앞 말의 같은 구역 가격 3억 → 통과', r.out);
   r = await go('땅 취득세는?', ['구미 분양권'], [['acq_tax', { price: 5000, kind: 'land' }]]);
   t(!r.out.some(o => o.why === 'kind_conflict'), '분양권→토지로 바꾼 뒤 토지 취득세는 통과', r.out);
   /* ④ 분양권 없는 대화는 그대로 */
