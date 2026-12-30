@@ -2119,7 +2119,7 @@ function showSheet(){
   el.querySelector('.x').onclick = () => closeSheet();
   const mv = el.querySelector('.mapv'); if (mv) mv.onclick = () => setSheet('peek', true);
   setSheet(was && (SH.st === 'full' || SH.want === 'full') ? 'full' : 'mid', !was);
-  if (!was && !SH.nopush && !SH.pushed && history.pushState) { try { history.pushState({ jms: 1 }, '', location.href); SH.pushed = true; } catch (e) {} }
+  if (!was && !SH.nopush && !SH.pushed && history.pushState) { try { history.pushState({ jms: 1 }, '', location.href); SH.pushed = true; BSTK.push('card'); } catch (e) {} }
   SH.nopush = false;
   if (!was && wideS() && MAP) MAP.relayout();
   syncPanel();
@@ -2143,11 +2143,15 @@ function reveal(lat, lng, again){   // 카드가 열리며 위 칸·지도 크�
     if (p.y > free - 30 || p.y < top) MAP.panBy(0, p.y - want);
   }), 120);
 }
+/* 뒤로 가기 칸은 하나의 차례로 관리: 카드('card')와 휴대폰 크게 보기('big')를 연 차례대로 쌓고, 뒤로 가기는 맨 나중에 연 것만 닫음.
+   단추로 닫으면 그 칸을 빼고 기록도 한 칸 되돌림(남은 칸 수 = 기록 칸 수 — 크게·작게를 되풀이해도 쌓이지 않음) */
+const BSTK = [];
+function stkBack(k){ const i = BSTK.lastIndexOf(k); if (i < 0) return; BSTK.splice(i, 1); SH.backing = (+SH.backing || 0) + 1; try { history.back(); } catch (e) { SH.backing--; } }
 function closeSheet(fromPop){
   const el = $('sheet'); if (el.hidden && !SEL) return;
   const was = SEL && SEL.d && !el.hidden ? SEL.d : null;
   el.hidden = true; el.style.height = ''; el.classList.remove('st-full', 'st-peek', 'st-mid', 'anim'); document.body.classList.remove('has-sheet', 'sheet-full', 'sheet-big'); $('mwrap').style.removeProperty('--shh'); SEL = null; KSEL = null;
-  if (SH.pushed && fromPop !== true) { SH.pushed = false; SH.backing = true; try { history.back(); } catch (e) { SH.backing = false; } }
+  if (SH.pushed && fromPop !== true) { SH.pushed = false; stkBack('card'); }
   if (fromPop === true) SH.pushed = false;
   syncPanel(); if (MAP) MAP.relayout();
   render();
@@ -2161,7 +2165,8 @@ function closeSheet(fromPop){
 function pendBase(){ try { const u = new URL(location.href); ['sd', 'd', 'b'].forEach(k => u.searchParams.delete(k)); history.replaceState(history.state, '', u); } catch (e) {} }
 /* 휴대폰 뒤로 가기: 카드가 열려 있으면 카드만 닫고 지도에 남음 */
 addEventListener('popstate', () => {
-  if (SH.backing) { SH.backing = false; if (!$('sheet').hidden && !SH.pushed) { try { history.pushState({ jms: 1 }, '', location.href); SH.pushed = true; } catch (e) {} } return; }
+  if (SH.backing) { SH.backing--; if (!SH.backing && !$('sheet').hidden && !SH.pushed) { try { history.pushState({ jms: 1 }, '', location.href); SH.pushed = true; BSTK.push('card'); } catch (e) {} } return; }
+  if (BSTK.pop() === 'big') { setMapFs(false); return; }
   if (!$('sheet').hidden) closeSheet(true);
 });
 /* 끌기: 손잡이·제목 줄(단추 말고)을 위아래로. 살짝 누르기만 하면 한 단계 바꾸기(작게→중간→펼침→중간) */
@@ -2969,7 +2974,7 @@ function miniCard(d, band){
 function goBack(e){
   const bk = MJ && MJ.backHref(F); if (!bk) return;
   let same = false; try { same = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (x) {}
-  if (same && history.length > 1) { e.preventDefault(); const n = SH.pushed ? 2 : 1; SH.pushed = false; history.go(-n); }   // 카드를 열며 쌓은 기록 칸까지 한 번에 건너뜀
+  if (same && history.length > 1) { e.preventDefault(); const n = 1 + BSTK.length; SH.pushed = false; BSTK.length = 0; history.go(-n); }   // 카드를 열며 쌓은 기록 칸까지 한 번에 건너뜀
 }
 document.addEventListener('click', e => { const a = e.target.closest('a[data-back]'); if (a) goBack(e); });
 if (F.on && MJ && MJ.backHref(F)) { const hb = $('hback'); hb.href = MJ.backHref(F); hb.hidden = false; hb.dataset.back = '1'; }
@@ -3466,7 +3471,7 @@ function saveUrl(z){
     for (const [k, v, d] of [['ri', REG.ind, 'price'], ['rp', REG.per, '1y'], ['rf', REG.freq, 'm'], ['rs', REG.sd, ''], ['rg', REG.gu, '']]) S.mode === 'reg' && v && v !== d ? p.set(k, v) : p.delete(k);
     S.mode === 'reg' && REG.ind === 'ride' && /^T/.test(PTSEL) ? p.set('st', PTSEL.slice(1)) : p.delete('st');
     if (SEL && SEL.d) { p.set('sd', SEL.d.sd); p.set('d', SEL.d.key); SEL.band ? p.set('b', SEL.band) : p.delete('b'); } else { p.delete('sd'); p.delete('d'); p.delete('b'); }
-    history.replaceState(null, '', u);
+    history.replaceState(history.state, '', u);
   }, 300);
 }
 
@@ -3516,14 +3521,13 @@ function setMapFs(on){
   if (MAP) { MAP.relayout(); render(); }
 }
 if ($('mapFullBtn')) $('mapFullBtn').addEventListener('click', () => setMapFs(!document.body.classList.contains('map-fs')));
-/* 휴대폰 크게 보기: 뒤로 가기 = 작게 보기(지도 화면을 떠나지 않음). 카드가 열려 있으면 뒤로 가기는 카드 닫기가 먼저 */
-let BIGH = false;
-if ($('mapBig')) $('mapBig').addEventListener('click', () => { setMapFs(true); if (!BIGH) { BIGH = true; try { history.pushState({ mfs: 1 }, '', location.href); } catch (e) { BIGH = false; } } });
-addEventListener('popstate', () => { if (document.body.classList.contains('has-sheet') || !BIGH) return; BIGH = false; setMapFs(false); }, true);
-if ($('mapFsExit')) $('mapFsExit').addEventListener('click', () => { if (BIGH && history.state && history.state.mfs) history.back(); else { BIGH = false; setMapFs(false); } });
+/* 휴대폰 크게 보기: 뒤로 가기 = 작게 보기(지도 화면을 떠나지 않음) */
+if ($('mapBig')) $('mapBig').addEventListener('click', () => { setMapFs(true); if (BSTK.includes('big')) return; try { history.pushState({ jms: 1 }, '', location.href); BSTK.push('big'); } catch (e) {} });
+function exitBig(){ setMapFs(false); stkBack('big'); }
+if ($('mapFsExit')) $('mapFsExit').addEventListener('click', exitBig);
 addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  if (document.body.classList.contains('map-fs')) { setMapFs(false); return; }
+  if (document.body.classList.contains('map-fs')) { exitBig(); return; }
   if (FIL_OPEN) setFilOpen(false);
 });
 
