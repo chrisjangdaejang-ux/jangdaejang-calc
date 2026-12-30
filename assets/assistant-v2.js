@@ -365,7 +365,8 @@
     const TYPE_OF = { region_rank: 'apt', price_trend: 'apt', recent_trades: 'apt', danji_compare: 'apt', nonres_rank: a => K2T[String(a.kind || '')] || '', trade_volume: a => K2T[String(a.kind || '')] || '',
       area_trades: a => K2T[String(a.kind || '')] || '', region_lease: a => K2T[String(a.kind || '')] || '', budget_search: a => K2T[String(a.kind || 'apt')] || '',
       /* 취득세도 종류 대조(5회차 qb06-5 '관평동 구분상가 한 호실 취득세' → 1주택 세율 카드 290만): 건물(building)은 공장·창고에도 쓰므로 대조하지 않음 */
-      acq_tax: a => ({ apt: 'apt', villa: 'villa', dandok: 'house', dagagu: 'house', offi: 'offi', comm: 'comm', land: 'land', farmland: 'land' })[String(a.kind || 'apt')] || '' };
+      acq_tax: a => ({ apt: 'apt', villa: 'villa', dandok: 'house', dagagu: 'house', offi: 'offi', comm: 'comm', land: 'land', farmland: 'land' })[String(a.kind || 'apt')] || '',
+      presale_deal: 'presale' };   // 분양권·입주권 거래(12/30 ChatGPT #986 — 분양권→토지로 바꾼 뒤에도 분양권 조회가 통과)
     const TYPE_W = [[/(빌라|다세대|연립)/, 'villa'], [/오피스텔/, 'offi'], [/(단독\s*주택|단독|다가구|전원\s*주택)/, 'house'], [/(상가|점포)/, 'comm'], [/(꼬마\s*빌딩|빌딩|통\s*건물|건물)/, 'bldg'], [/(토지|땅|임야|농지|나대지|지목\s*['‘’"]?대(?=인|이|['‘’"]|\s|$)|대지(?!\s*(?:\d|면적|지분|권|평당|단가|대비|가격|값|·|,|\/|와|과|랑|도\s|및)))/, 'land'], [/(공장|창고)/, 'factory'], [/(분양권|입주권)/, 'presale'], [/(아파트|단지)/, 'apt']];   // 분양권·입주권(12/29 조합 시험 MX003·MX024·MX025 — '분양권은?' 뒤 예산·분담금·취득세를 앞 종류(토지·다가구)로 답하던 것: 종류 낱말 목록에 없어 '가장 최근 종류'가 앞 종류로 남음)
     /* 부정·전환(#612 ChatGPT P0 12/26 '대구 수성구 아파트 말고 빌라 매매'): 'X 말고·빼고·제외·대신·아니고·아닌' 의 X 는 뺌 · 'X에서 Y로(바꿔)' 는 Y 만 · 비교('X랑 Y 비교')는 둘 다 */
     const NEG_AFTER = /^\s*(?:은|는|이|가|을|를)?\s*(?:말고|말구|빼고|빼면|제외|대신|아니고|아니라|아닌|말곤|말고는)|^\s*(?:수익률?|시세|가격|자료|통계|값|대출|세금)?\s*(?:와|과|랑|이랑|하고|는|은)\s*(?:섞지|섞|헷갈리지|혼동하지|따로|구분)/;   // 8회차 qb05-5 '상가 수익률과 섞지 말고' — 종류가 상가로 바뀌던 것
@@ -470,12 +471,21 @@
         if (k0) return { ok: false, why: 'kind_conflict', value: { said: TYPE_KO[said[0]] || said[0], got: '주택 취득세 계산 카드', msg: `사용자가 말한 부동산 종류는 '${TYPE_KO[said[0]] || said[0]}'예요 — 주택 취득세 카드(calc_card)는 쓰지 않았어요. acq_tax(kind='${k0}', price 사용자가 말한 값)로 다시 부르세요. 주택이 아니면 주택 수와 관계없이 acq_tax 결과의 세율이 그대로 적용된다는 점도 함께 말하세요(세율은 결과 값 그대로)` } }; }
       /* ④ 부동산 종류와 거래 종류는 따로(ChatGPT #612 07:36Z m02 — '수성구 빌라' 다음 '전세는?'에 아파트 전세 순위(nonres_rank kind=jeonse)로 11~14억):
          사용자가 가장 최근에 말한 부동산 종류(빌라·오피스텔·단독·상가·건물·토지·공장·아파트)와 도구가 볼 종류가 다르면 계산하지 않고 다시 고르게 */
+      /* 분양권·입주권(권리)과 기초 자산 종류는 따로(12/30 ChatGPT #986 HOLD): 아파트 자료는 '분양권'만 말했거나 아파트와 함께 말했을 때만 함께 허용 —
+         '오피스텔 분양권'·'상가 분양권'처럼 다른 자산을 함께 말했으면 아파트 도구는 막음. 아파트 대화의 분양권 거래 조회도 같은 규칙 */
+      const kindOk = (pt, said) => said.indexOf(pt) >= 0 || ((pt === 'apt' || pt === 'presale') && said.indexOf(pt === 'apt' ? 'presale' : 'apt') >= 0 && said.every(k => k === 'presale' || k === 'apt'));
+      /* 분양권만 말한 최근 문장 뒤에 앞 자산(토지·다가구)용 계산을 앞 값으로 다시 부르는 것 막음 — 땅 사서 짓기(build_cost) · 조합원 분담금(redev_value, 앞 매입가) */
+      { const by0 = uSents.by || [uSents], hit = by0.find(x => [].concat(...x.map(z => typesIn(z, t))).length) || [], s0 = [].concat(...hit.map(z => typesIn(z, t))), w0 = hit.join(' ');
+        if (s0.length && s0.every(k => k === 'presale')) {
+          const tk = /입주권/.test(w0) && !/분양권/.test(w0);
+          if (name === 'build_cost') return { ok: false, why: 'kind_conflict', value: { said: TYPE_KO.presale, got: '땅 사서 집 짓기 비용', msg: `사용자가 가장 최근에 말한 종류는 '${tk ? '입주권' : '분양권'}'이에요 — 앞에서 말한 토지·주택 짓기 비용(build_cost)은 쓰지 않았어요. ${TYPE_HINT.presale}` } };
+          if (name === 'redev_value' && !tk && args.price != null) return { ok: false, why: 'kind_conflict', value: { said: '분양권', got: '조합원 분담금(앞에서 말한 매입가)', msg: '사용자가 분양권으로 바꿨어요 — 앞에서 말한 다른 물건의 매입가로 조합원 분담금을 계산하지 않았어요. 일반 분양권에는 조합원 분담금이 없고 분양가·계약금·중도금·잔금(+웃돈) 구조라고 말하세요. 사용자가 조합원 입주권을 뜻하면 입주권 가격을 물은 뒤 계산하세요' } }; } }
       { const ptOf = TYPE_OF[name], pt = typeof ptOf === 'function' ? ptOf(args) : ptOf;
         /* 한 말(메시지) 안에서 종류를 여럿 말했으면 모두 허용(12/28 #934 — '아파트 매매와 오피스텔 비교해줘. 아파트 전세는 제외.'의 마지막 문장만 보고 오피스텔을 막던 것) */
         const by = uSents.by || [uSents], pos = x => uniq([].concat(...x.map(z => typesIn(z, t)))), said = pt ? by.map(pos).find(a0 => a0.length) || [] : [];
         if (pt) {
           /* 비교 허용은 가장 최근에 종류를 말한 문장 안에서만(12/26 운영 v2 경주 10턴 — 첫 말 '경주 아파트' 때문에 4턴 '황성동 땅 평당'에 아파트 거래 표가 통과하던 것) */
-          if (said.length && said.indexOf(pt) < 0 && !(pt === 'apt' && said.indexOf('presale') >= 0)) {   // 분양권·입주권은 아파트 자료(주변 시세·주택 취득세)와 함께 볼 수 있음
+          if (said.length && !kindOk(pt, said)) {
             /* 이 말에 그 종류 이름이 있긴 한데 '빼는 말'로 읽힌 경우: 읽기가 틀릴 수 있어(부정의 부정 등) AI 에게 한 번 확인만 시키고, 그래도 같은 호출이면 그대로 부름 */
             const inMsg = (TYPE_W.find(([, k]) => k === pt) || [/$^/])[0].test(String((by.find(x => pos(x).length) || []).join(' ')) + ' ' + String(t || '')), ck = name + '|' + pt;
             if (inMsg && uSents.asked && uSents.asked.has(ck)) return null;

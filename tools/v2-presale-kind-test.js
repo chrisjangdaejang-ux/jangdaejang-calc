@@ -32,6 +32,26 @@ const ran = (r, tool) => r.seen.filter(x => x[0] === tool);
   t(!r.out.some(o => o.why === 'kind_conflict'), '분양권 뒤 주택 취득세(apt)는 종류로 막지 않음', r.out);
   r = await go('대구 수성구 아파트 분양권 시세 어때?', [], [['region_rank', { region: '대구 수성구' }]]);
   t(ran(r, 'region_rank').length === 1, '아파트 분양권 질문의 아파트 순위는 통과', r.out);
+  /* ③-2 ChatGPT #986 HOLD 8205184873 반례: 권리(분양권)와 기초 자산은 따로 */
+  for (const [k0, nm] of [['offi', '오피스텔'], ['comm', '상가']]) {
+    r = await go(`${nm} 분양권 취득세는?`, [`경주시 ${nm} 분양권`], [['acq_tax', { price: 50000, kind: 'apt', houses: 1 }]]);
+    t(!ran(r, 'acq_tax').length && r.out.some(o => o.why === 'kind_conflict'), `'${nm} 분양권' → 아파트 취득세 막음`, r.out);
+    r = await go(`${nm} 분양권 취득세는?`, [`경주시 ${nm} 분양권`], [['acq_tax', { price: 50000, kind: k0 }]]);
+    t(!r.out.some(o => o.why === 'kind_conflict'), `'${nm} 분양권' → ${nm} 취득세는 통과`, r.out); }
+  r = await go('아 예산은 10억이야 ㅇㅇ', ['울산 북구에 2억 원짜리 토지 매매 나왔는데 비싼 편이야?', '분양권은?'], [['build_cost', { region: '울산 북구', land_py: 200, house_py: 30 }]]);
+  t(!ran(r, 'build_cost').length && r.out.some(o => o.why === 'kind_conflict'), 'MX003 분양권 뒤 땅 짓기 비용(build_cost) 막음', r.out);
+  r = await go('분담금은 얼마쯤 나올까요?', ['전라남도 목포시 다가구 2억 5천에 사서 재개발 기다리면 어때요?', '분양권으로 바꾸면요?'], [['redev_value', { zones: '용해3', known: 'n', price: 25000 }]]);
+  t(!ran(r, 'redev_value').length && r.out.some(o => o.why === 'kind_conflict' && /분담금이 없/.test(o.value.msg)), 'MX024 분양권 뒤 앞 다가구 매입가 분담금 막음', r.out);
+  r = await go('입주권 분담금은?', ['목포 용해3 재개발 다가구 2억 5천'], [['redev_value', { zones: '용해3', known: 'n', price: 25000 }]]);
+  t(ran(r, 'redev_value').length === 1, '입주권 분담금은 통과', r.out);
+  r = await go('그럼 땅은?', ['경주시 분양권 시세'], [['presale_deal', { region: '경주시', kind: 'b' }]]);
+  t(!ran(r, 'presale_deal').length && r.out.some(o => o.why === 'kind_conflict'), '분양권→토지로 바꾼 뒤 분양권 조회 막음', r.out);
+  r = await go('경주시 분양권 시세 어때?', [], [['presale_deal', { region: '경주시', kind: 'b' }]]);
+  t(ran(r, 'presale_deal').length === 1, '분양권 조회는 통과', r.out);
+  r = await go('래미안 아파트 웃돈 얼마야?', [], [['presale_deal', { region: '서울 서초구', name: '래미안', kind: 'b' }]]);
+  t(ran(r, 'presale_deal').length === 1, '아파트 대화의 분양권 거래 조회는 통과', r.out);
+  r = await go('땅 취득세는?', ['구미 분양권'], [['acq_tax', { price: 5000, kind: 'land' }]]);
+  t(!r.out.some(o => o.why === 'kind_conflict'), '분양권→토지로 바꾼 뒤 토지 취득세는 통과', r.out);
   /* ④ 분양권 없는 대화는 그대로 */
   r = await go('아 예산은 10억이야 ㅇㅇ', ['울산 북구에 2억 원짜리 토지 매매 나왔는데 비싼 편이야?'], [['build_cost', { region: '울산 북구' }]]);
   t(/조건\(가장 최근 값\):[^\n]*종류 토지/.test(r.all), '분양권 없는 토지 대화 → 조건 줄 그대로 토지', r.all.match(/말한 조건[^\n]{0,120}/));
