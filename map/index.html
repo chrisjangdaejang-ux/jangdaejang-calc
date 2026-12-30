@@ -580,7 +580,8 @@ body.mtop-nobar .mtop .jas-top{display:none!important}
   body:not(.mf-open) .mtop .row1{display:none}
   #mapBig{display:flex}
   body.map-fs .mside{bottom:calc(var(--mb) + 40px + env(safe-area-inset-bottom,0px))}body.map-fs.has-sheet .mside{bottom:calc(var(--shh,0px) + 12px)}
-  body.map-fs #mapBig{display:none}}
+  body.map-fs #mapBig{display:none}body.map-fs .mstat{max-width:calc(100% - 128px)}}
+@media(max-width:899px) and (max-height:700px){.mtop .jas-top{display:none!important}}   /* 작은 휴대폰: 소식 한 줄보다 지도 먼저(화면의 60% 이상) — 같은 소식은 홈·내 비서에 있음 */
 @media(min-width:720px) and (max-width:899px){.mbar{max-width:860px}}
 @media(max-width:380px){.seg button{padding:0 10px;font-size:14px}.chip{padding:0 11px}}
 /* 머리줄 지도 종류 전환: 아파트 | 상가·건물 | 땅(땅은 열렸을 때만 — assets/bldmap.js) */
@@ -2164,8 +2165,9 @@ function closeSheet(fromPop){
    → 뒤로 가기를 누르면 카드만 닫히고 지도에 남음(예전엔 기록 칸 없이 열려 뒤로 가기에 홈으로 나감 — 12/25 전체 점검 #654) */
 function pendBase(){ try { const u = new URL(location.href); ['sd', 'd', 'b'].forEach(k => u.searchParams.delete(k)); history.replaceState(history.state, '', u); } catch (e) {} }
 /* 휴대폰 뒤로 가기: 카드가 열려 있으면 카드만 닫고 지도에 남음 */
-addEventListener('popstate', () => {
+addEventListener('popstate', ev => {
   if (SH.backing) { SH.backing--; if (!SH.backing && !$('sheet').hidden && !SH.pushed) { try { history.pushState({ jms: 1 }, '', location.href); SH.pushed = true; BSTK.push('card'); } catch (e) {} } return; }
+  if (ev.state && ev.state.k === 'big' && !BSTK.includes('big') && innerWidth < 900) { BSTK.push('big'); setMapFs(true); return; }   // 앞으로 가기 = 다시 크게
   if (BSTK.pop() === 'big') { setMapFs(false); return; }
   if (!$('sheet').hidden) closeSheet(true);
 });
@@ -3522,7 +3524,7 @@ function setMapFs(on){
 }
 if ($('mapFullBtn')) $('mapFullBtn').addEventListener('click', () => setMapFs(!document.body.classList.contains('map-fs')));
 /* 휴대폰 크게 보기: 뒤로 가기 = 작게 보기(지도 화면을 떠나지 않음) */
-if ($('mapBig')) $('mapBig').addEventListener('click', () => { setMapFs(true); if (BSTK.includes('big')) return; try { history.pushState({ jms: 1 }, '', location.href); BSTK.push('big'); } catch (e) {} });
+if ($('mapBig')) $('mapBig').addEventListener('click', () => { setMapFs(true); if (BSTK.includes('big')) return; try { history.pushState({ jms: 1, k: 'big' }, '', location.href); BSTK.push('big'); } catch (e) {} });
 function exitBig(){ setMapFs(false); stkBack('big'); }
 if ($('mapFsExit')) $('mapFsExit').addEventListener('click', exitBig);
 addEventListener('keydown', e => {

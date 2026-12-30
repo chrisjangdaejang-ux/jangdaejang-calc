@@ -38,7 +38,7 @@
 body.bm .mwrap{background:#EEF1F4}
 .bm-top .bm-bar{gap:5px}
 .bm-top .krow{margin-bottom:0}
-@media(max-width:899px){.bm-top{gap:4px;padding-top:5px;padding-bottom:5px}.bm-top .bm-r{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.bm-top .bm-r::-webkit-scrollbar{display:none}.bm-top .bm-hint{display:none}}
+@media(max-width:899px){body:not(.mf-open) .bm-top #bmR1{display:none}.bm-top{gap:4px;padding-top:5px;padding-bottom:5px}.bm-top .bm-r{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.bm-top .bm-r::-webkit-scrollbar{display:none}.bm-top .bm-hint{display:none}}
 .bm-top .row1{max-width:none}
 .bm-top .bm-r{display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:860px;width:100%;margin:0 auto}
 .bm-top .seg button{padding:0 12px}
@@ -198,10 +198,12 @@ body.bm .mwrap{background:#EEF1F4}
   <div class="mtop bm-top"><div class="mbar bm-bar"><div class="srch"><div class="box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
     <input id="q" type="search" enterkeyhint="search" placeholder="${LAND() ? '동·읍·면·지목으로 토지 찾기 (예: 장흥군 임야)' : '동·용도·종류로 찾기 (예: 논현동 근린생활)'}" autocomplete="off" aria-label="${LAND() ? '토지 찾기' : '상가·건물 찾기'}">
     <button type="button" class="clr" id="qClr" hidden aria-label="검색어 지우기">지우기</button></div><ul class="sres" id="sres" aria-live="polite"></ul></div>
+    <button type="button" class="mfil" id="mFil" aria-expanded="false" aria-controls="bmR1 fil" data-track="map_filter_open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span id="mFilT">필터</span></button>
     <div class="krow" id="krow" role="group" aria-label="부동산 종류">${kindRow()}</div></div>${BACK ? `<div class="bm-r"><a class="bm-back" href="${esc(SITE + BACK)}">← 결과로 돌아가기</a></div>` : ''}<div class="bm-r" id="bmR1"></div><div class="row1"><div class="fil" id="fil" data-chiprow="필터 더보기"></div><div class="mtools bm-fs"><button type="button" class="mtool-btn" id="bmFullBtn" aria-pressed="false" aria-label="지도 전체보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>전체보기</span></button></div></div></div>
   <button type="button" class="mlist-open" id="bmOpen" aria-label="목록 펼치기">▶ 목록</button>
-  <button type="button" class="map-fs-exit" id="bmFsExit" aria-label="전체보기 닫기">축소 (Esc)</button>
+  <button type="button" class="map-fs-exit" id="bmFsExit" aria-label="전체보기 닫기">작게 보기</button>
   <div class="mside">
+    <button type="button" class="fab" id="mapBig" aria-label="지도 크게 보기" title="지도 크게 보기" data-track="map_big"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <button type="button" class="fab" id="zin" aria-label="확대">+</button>
     <button type="button" class="fab" id="zout" aria-label="축소">−</button>
     <button type="button" class="fab" id="me" aria-label="내 위치로"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
@@ -276,7 +278,12 @@ body.bm .mwrap{background:#EEF1F4}
       const bq = e.target.closest('button[data-bq]'); if (bq) { qi.value = bq.dataset.bq; search(0); } });
     document.addEventListener('pointerdown', e => { if (!e.target.closest('.srch')) $('sres').innerHTML = ''; }, true);
   }
+  /* 휴대폰: 위 칸은 찾기·종류 두 줄만, 단가·종류·기간·금액·면적·용도는 [필터] 안(대표 12/30 '핸드폰에서 지도가 작네' — 아파트 지도와 같은 방식). 접힌 동안에도 고른 조건 수를 단추에 적음 */
+  let MF = false;
+  function drawMf() { const b = $('mFil'); if (!b) return; const n = (LAND() ? [S.yr !== BC.defYr(S.k), S.jm] : [S.yr !== BC.defYr(S.k), S.pr, S.ar, S.us, !(S.types.c && S.types.g)]).filter(Boolean).length;
+    document.body.classList.toggle('mf-open', MF); b.setAttribute('aria-expanded', String(MF)); b.classList.toggle('on', MF || n > 0); $('mFilT').textContent = MF ? '접기' : '필터' + (n ? ' ' + n : ''); }
   function controls() {
+    drawMf();
     const seg = (id, items, cur, label) => `<div class="seg" role="group" aria-label="${label}" id="${id}">${items.map(([v, t]) => `<button type="button" data-v="${v}" class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}">${t}</button>`).join('')}</div>`;
     const sel = (id, opts, cur, label, on) => `<select class="chip${on ? ' on' : ''}" id="${id}" aria-label="${label}">${opts.map(o => `<option value="${esc(o.id)}"${o.id === cur ? ' selected' : ''}>${esc(o.t)}</option>`).join('')}</select>`;
     const yrs = (LAND() ? [] : [{ id: '0', t: BC.yrName(0) }]).concat(BC.YEARS.map(y => ({ id: String(y), t: `최근 ${y}년` })));   // 상가·건물 기본 = 최근 3개월(적으면 1년) — 다른 화면과 같은 기간 하나 규칙
@@ -621,9 +628,15 @@ body.bm .mwrap{background:#EEF1F4}
     if ($('bmCol')) $('bmCol').onclick = () => { document.body.classList.add('bm-col-on'); layout(); };
     if ($('bmOpen')) $('bmOpen').onclick = () => { document.body.classList.remove('bm-col-on'); layout(); };
     const setBmFs = on => { document.body.classList.toggle('map-fs', !!on); if ($('bmFullBtn')) $('bmFullBtn').setAttribute('aria-pressed', String(!!on)); LAYK = ''; layout(); if (MAP) { MAP.relayout(); render(); } };
+    if ($('mFil')) $('mFil').onclick = () => { MF = !MF; drawMf(); };
+    /* 휴대폰 크게 보기: 뒤로 가기 = 작게 보기. 단추·Esc 로 닫으면 쌓은 기록도 한 칸 되돌림(되풀이해도 쌓이지 않음), 앞으로 가기 = 다시 크게 */
+    let BIG = false, backing = 0;
+    const exitBig = () => { setBmFs(false); if (BIG) { BIG = false; backing++; try { history.back(); } catch (e) { backing--; } } };
+    if ($('mapBig')) $('mapBig').onclick = () => { setBmFs(true); if (!BIG) { try { history.pushState({ jms: 1, k: 'big' }, '', location.href); BIG = true; } catch (e) {} } };
+    addEventListener('popstate', e => { if (backing) { backing--; return; } const f = !!(e.state && e.state.k === 'big') && innerWidth < 900; if (BIG !== f) { BIG = f; setBmFs(f); } });
     if ($('bmFullBtn')) $('bmFullBtn').onclick = () => setBmFs(!document.body.classList.contains('map-fs'));
-    if ($('bmFsExit')) $('bmFsExit').onclick = () => setBmFs(false);
-    addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('map-fs')) setBmFs(false); });
+    if ($('bmFsExit')) $('bmFsExit').onclick = exitBig;
+    addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('map-fs')) exitBig(); });
     let y0 = null;   // 손가락으로 시트 끌어 올리기·내리기
     const pan = $('bmPanel');
     pan.addEventListener('pointerdown', e => { if (e.target.closest('#bmGrab,#bmHd')) y0 = e.clientY; });
