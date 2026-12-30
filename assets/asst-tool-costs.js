@@ -155,11 +155,12 @@
     /* 기간·금리·방식은 '이 원금의 조건'이라고 말할 수 있을 때만 앞말에서 가져옴:
        ① 이번 말 ② 이 원금(P)을 말한 앞말 가운데 그 조건이 있는 가장 최근 말 ③ 그런 말이 없으면 앞 대화 전체에서 그 조건이 한 가지뿐일 때('4억이면?').
        이 원금과 다른 대출의 조건이 섞여 있거나 한 말 안에 대출과 조건이 여럿이면 가져오지 않고 확인(#984) */
+    const PF = +a.principal;   // 바로잡은 뒤의 원금 — AI 가 넣은 옛 값으로 조건을 찾지 않음
     const amt = x => { const R = loanRoles(x).filter(z => z.k === 'loan' || !z.k).map(z => z.v); return R.length ? R : o.money(x); }, prevL = (o.before || []).filter(loanish);
-    const srcOf = f => { if (f(o.now).length) return { v: f(o.now) }; const H = prevL.filter(x => f(x).length); if (!H.length) return { v: [] }; const own = H.find(x => amt(x).some(v => Math.abs(v - P) < 0.5));
+    const srcOf = f => { if (f(o.now).length) return { v: f(o.now) }; const H = prevL.filter(x => f(x).length); if (!H.length) return { v: [] }; const own = H.find(x => amt(x).some(v => Math.abs(v - PF) < 0.5));
       if (own) return new Set(amt(own)).size > 1 && new Set(f(own)).size > 1 ? { mix: 1 } : { v: f(own), own: 1 }; const all = new Set(H.flatMap(x => f(x))), who = new Set(H.flatMap(amt)); return all.size > 1 && who.size > 1 ? { mix: 1 } : { v: f(H[0]) }; };
     const Y0 = srcOf(years), R0 = srcOf(rates), T0 = srcOf(types), G0f = x => [...String(x || '').matchAll(/거치\s*(?:기간\s*)?(\d+)\s*(년|개월)|(\d+)\s*(년|개월)\s*(?:은\s*|동안\s*)?거치/g)].map(m => +(m[1] || m[3]) * ((m[2] || m[4]) === '년' ? 12 : 1)), GR = srcOf(G0f);
-    if (Y0.mix || R0.mix || T0.mix || GR.mix) return multi([P]);
+    if (Y0.mix || R0.mix || T0.mix || GR.mix) return multi([PF]);
     const fix = (k, L, name) => { if (!L.length) return null; if (a[k] != null && L.some(v => Math.abs(v - a[k]) < 1e-6)) return null; if (L.length === 1) { a[k] = L[0]; return null; } return stop(`사용자가 말한 ${name}은 ${L.join('·')}이에요 — ${name}마다 따로 부르세요`); };
     const yr = Y0.v, rt = R0.v, ty = T0.v; const s1 = fix('years', yr, '기간(년)') || fix('rate', rt, '금리(%)'); if (s1) return s1;
     if (ty.length === 1) a.type = ty[0]; else if (ty.length && ty.indexOf(a.type) < 0) a.type = ty[0]; else if (!ty.length) delete a.type;
