@@ -992,7 +992,7 @@
       /* 부른 종류 가운데 자료를 못 받은 것이 있으면 '확인하지 못했어요'는 맞는 말 — 빼지 않음. 서로 다른 자료의 건수를 더한 문장은 다시 쓴 뒤에도 남았으면 뺌(12/28 #919) */
       const TB0 = ATB(), failK = TB0 ? TB0.failedQueries(results) : [];
       let body = denyStrip(tidy(r.text), hasData && !failK.length);
-      { const M = TB0 ? TB0.mixedSums(body, results) : []; if (M.length) { const b1 = TB0.dropMix(body, M); body = b1 || '조회한 자료는 지역·기간·종류가 서로 달라 더하지 않고 아래 표에 따로 보여 드려요.'; } }
+      { const M = TB0 ? TB0.mixedSums(body, results) : []; if (M.length) { const b1 = TB0.dropMix(body, M); body = b1 || [...new Set(results.map(x => TB0.sumLine(x)).filter(Boolean))].slice(0, 4).join('\n') || '조회한 자료는 지역·기간·종류가 서로 달라 더하지 않고 아래 표에 따로 보여 드려요.'; } }
       { const W = TB0 ? TB0.misattributed(body, results) : []; if (W.length) body = TB0.fixMis(body, W); }   // 다른 조회의 숫자를 제 것처럼 쓴 문장(분양권 707건)은 다시 쓴 뒤에도 남았으면 뺌
       { const V = rankV(results), K = V && RPK(); if (K && K.rankStrip) body = K.rankStrip(body, V); }   // 다시 써도 1순위가 표와 다르면 그 단정 문장은 내보내지 않음
       const MT = (AMT && r.meta) || null, GAP = MT ? AMT.periodGap(MT, results) : null;
@@ -1001,8 +1001,11 @@
         const safe = () => { const L = TB0 ? noNo.slice(0, 4).map(TB0.sumLine).filter(Boolean) : []; return L.length ? L.join('\n') : '받은 자료를 아래 표에 정리했어요.'; };
         const badX = GAP.extra.length && (AMT.says(body, GAP.extra.map(AMT.labelRe)) || !!(TB0 && TB0.hasOnly(body, GAP.items, good)) || /(전자|후자|두\s*기간)/.test(body)), badM = GAP.miss.length && !AMT.told(body, GAP.miss.map(AMT.labelRe));
         if (GAP.none) body = `물어보신 ${nm(GAP.miss)} 자료는 확인하지 못했어요. 같은 기간으로 한 번 더 물어봐 주시면 다시 찾아볼게요.`;
-        else if (badM) body = `${safe()}\n\n${nm(GAP.miss)} 자료는 이번에 확인하지 못해 비교는 하지 않았어요.`;
-        else if (badX) body = safe(); }
+        else { if (badM || badX) body = safe(); if (GAP.miss.length && !AMT.told(body, GAP.miss.map(AMT.labelRe))) body = `${body}\n\n${nm(GAP.miss)} 자료는 이번에 확인하지 못해 비교는 하지 않았어요.`; } }   // 본문을 바꿔도 못 받은 기간 안내는 언제나 남김(#943 A)
+      /* 기간이 맞게 조회됐어도 답 문장이 접힌 다른 기간 줄의 값을 물어본 기간 값처럼 썼으면 그 문장을 표의 그 기간 줄로 바꿈(#943 C) */
+      { const wantM = GAP ? (GAP.none ? null : GAP.want.filter(m => GAP.miss.indexOf(m) < 0)) : MT && MT.months && MT.months.length ? MT.months : APER && APER.sure(t, {}) ? [APER.sure(t, {})] : null, inG = x => !GAP || GAP.items.indexOf(x) < 0, WR = TB0 && TB0.wrongRows ? TB0.wrongRows(body, results.filter(inG), wantM, turns.filter(z => z && z.r === 'b').map(z => z.t).join(' ')) : [], outM = wantM || (WR.length ? TB0.monthsIn(WR) : []);
+        if (WR.length) { const G2 = results.filter(x => x && inG(x) && x.tool === 'area_trades' && x.r && x.r.ok && !(MT && MT.drop && MT.drop.indexOf(String((x.args || {}).kind)) >= 0)), L = [...new Set([].concat(...G2.map(x => outM.map(m => TB0.sumLine(x, m)))).filter(Boolean))].slice(0, 4); let put = false;
+          WR.forEach(c => { body = body.replace(c, () => { if (put) return ''; put = true; return L.length ? L.join('\n') : G2.map(x => TB0.sumLine(x)).filter(Boolean).slice(0, 4).join('\n'); }); }); body = body.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim(); } }
       const body0 = body, inWant = x => !GAP || GAP.items.indexOf(x) < 0, SHOWN0 = MT ? AMT.shown(MT, results) : null, SHOWN = SHOWN0 && SHOWN0.filter(inWant), PK = TB0 ? TB0.pick(results.filter(inWant), body0, SHOWN && SHOWN.length ? SHOWN : SHOWN0 && !SHOWN0.length ? SHOWN0 : null, MT && MT.drop) : null, hidden = x => !inWant(x) || !!(PK && PK.hide.indexOf(x) >= 0);   // 이번 답에 붙이지 않는 실거래 결과 — 표·핵심 숫자·기준일에서 같이 뺌
       rs = results.filter(x => !hidden(x)).map(x => x && x.r).filter(Boolean);
       /* 숫자 답의 한계 한 줄(7회차 — 한계·확인할 점 없는 답 18→28: 전세 대표값·거래량·취득세 답이 숫자만 말하고 끝남): 답에 한계·확인 말이 없으면 쓴 도구에 맞는 한 줄을 붙임(숫자 없는 일반 안내) */
