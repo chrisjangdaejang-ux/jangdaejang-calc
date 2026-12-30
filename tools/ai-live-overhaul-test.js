@@ -124,6 +124,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rg-'));
     const sm = RG.summarize([good, bad, op, dead]);
     check('요약: 통과·실패·판정 불가·회귀 목록', sm.pass === 1 && sm.fail === 2 && sm.inconclusive === 1 && same(sm.regressed, [bad.id]) && same(sm.stillOpen, [op.id]) && sm.won === 3 + 3 + 1, sm);
     check('요약: open 사례가 통과하면 고쳐진 후보', same(RG.summarize([{ ...good, status: 'open' }]).fixedNow, [good.id]));
+    check('요약: manual 사례는 통과해도 고침 후보가 아니라 의미 판정 대기', same(RG.summarize([{ ...good, status: 'open', manual: 1 }]).fixedNow, []) && same(RG.summarize([{ ...good, status: 'open', manual: 1 }]).manualOk, [good.id]));
     done3();
   })().catch(e => { console.error(e); process.exitCode = 1; });
 }

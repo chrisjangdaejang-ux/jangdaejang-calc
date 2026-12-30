@@ -70,6 +70,7 @@ function markdown(S) {
     if (g.regressed.length) L.push(`- **기존 기능 오류 발생(이미 고친 것이 다시 실패) ${g.regressed.length}건: ${g.regressed.join(', ')}**`); else L.push('- 기존 기능 오류 발생: 없음');
     if (g.stillOpen.length) L.push(`- 아직 못 고친 사례 계속 실패: ${g.stillOpen.join(', ')}`);
     if (g.fixedNow.length) L.push(`- 이번에 처음 통과(open → fixed 로 바꿀 후보): ${g.fixedNow.join(', ')}`);
+    if ((g.manualOk || []).length) L.push(`- 자동으로는 통과했지만 의미 판정 대기(독립 확인 전 fixed 금지): ${g.manualOk.join(', ')}`);
     g.cases.filter(x => !x.ok && !x.inconclusive).forEach(x => L.push(`  - ${x.id}(${x.status}): ${x.fails.join(' | ').slice(0, 200)}`)); }
   const k = S.cost; L.push('', '### ⑤ 비용', `- 이번 실행 약 ${k.total}원(비서 답 ${k.assistantAndSystem} · 사용자 역할 ${k.userRole} · 채점 ${k.judge}) · 대화당 약 ${k.perDialog == null ? '-' : k.perDialog}원 · 턴당 약 ${k.perTurn == null ? '-' : k.perTurn}원 · 회귀 재생 ${k.regress}원(별도)`);
   if (S.seeds && S.seeds.length) L.push('', `- 다시 만들기: 다양성 시드(날짜#번호) — ${S.seeds.slice(0, 12).join(', ')}${S.seeds.length > 12 ? ' …(전체는 summary.json)' : ''} → \`--seed=<시드>\``);
