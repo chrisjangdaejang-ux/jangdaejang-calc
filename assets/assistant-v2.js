@@ -361,7 +361,7 @@
     /* 부동산 종류 판정(④) — 도구·kind → 종류, 사용자 말 → 종류 */
     const TYPE_KO = { apt: '아파트', villa: '빌라(연립·다세대)', offi: '오피스텔', house: '단독·다가구', comm: '상가', bldg: '건물', land: '토지', factory: '공장·창고', presale: '분양권·입주권' };
     const TYPE_HINT = { presale: "presale_deal(region·name, kind 'b' 분양권·'i' 입주권 — 거래가·웃돈). 분양권은 권리를 살 때 취득세가 없고 완공 잔금 때 주택 취득세(acq_tax kind 'apt'), 분담금은 조합원 입주권에만(redev_value) — 앞에서 말한 토지·단독 등 다른 종류 값으로 답하지 않음", villa: "region_lease kind='villa'(전세·월세·전세가율) · area_trades kind='villa' · nonres_rank kind='villa'", offi: "region_lease kind='offi' · area_trades kind='offi' · nonres_rank kind='offi'", house: "region_lease kind='house' · area_trades kind='house' · nonres_rank kind='house'", comm: "comm_price · nonres_rank kind='shop'", bldg: "nonres_rank kind='building' · area_trades kind='building'", land: "area_trades kind='land'(jimok) · nonres_rank kind='land' · trade_volume kind='land'", factory: "area_trades kind='factory'(공장·창고 거래 목록) · nonres_rank kind='factory'", apt: "region_rank · area_trades kind='apt' · region_lease kind='apt'" };
-    const K2T = { apt: 'apt', villa: 'villa', off: 'offi', offi: 'offi', shop: 'comm', building: 'bldg', factory: 'factory', land: 'land', house: 'house', house_rent: 'house', rent: 'apt', jeonse: 'apt', presale: '', bunyang: '', ipju: '' };
+    const K2T = { apt: 'apt', villa: 'villa', off: 'offi', offi: 'offi', shop: 'comm', building: 'bldg', factory: 'factory', land: 'land', house: 'house', house_rent: 'house', rent: 'apt', jeonse: 'apt', presale: 'presale', bunyang: 'presale', ipju: 'presale' };   // area_trades·nonres_rank 의 분양권 kind 도 종류 대조(ChatGPT #986)
     const TYPE_OF = { region_rank: 'apt', price_trend: 'apt', recent_trades: 'apt', danji_compare: 'apt', nonres_rank: a => K2T[String(a.kind || '')] || '', trade_volume: a => K2T[String(a.kind || '')] || '',
       area_trades: a => K2T[String(a.kind || '')] || '', region_lease: a => K2T[String(a.kind || '')] || '', budget_search: a => K2T[String(a.kind || 'apt')] || '',
       /* 취득세도 종류 대조(5회차 qb06-5 '관평동 구분상가 한 호실 취득세' → 1주택 세율 카드 290만): 건물(building)은 공장·창고에도 쓰므로 대조하지 않음 */
@@ -476,8 +476,11 @@
       const kindOk = (pt, said) => said.indexOf(pt) >= 0 || ((pt === 'apt' || pt === 'presale') && said.indexOf(pt === 'apt' ? 'presale' : 'apt') >= 0 && said.every(k => k === 'presale' || k === 'apt'));
       /* 분양권만 말한 최근 문장 뒤에 앞 자산(토지·다가구)용 계산을 앞 값으로 다시 부르는 것 막음 — 땅 사서 짓기(build_cost) · 조합원 분담금(redev_value, 앞 매입가) */
       { const by0 = uSents.by || [uSents], hit = by0.find(x => [].concat(...x.map(z => typesIn(z, t))).length) || [], s0 = [].concat(...hit.map(z => typesIn(z, t))), w0 = hit.join(' ');
-        if (s0.length && s0.every(k => k === 'presale')) {
+        if (s0.indexOf('presale') >= 0) {   // 기초 자산을 함께 말해도('아파트 분양권으로 바꾸면') 같은 방어(ChatGPT #986 8205386302)
           const tk = /입주권/.test(w0) && !/분양권/.test(w0);
+          /* 입주권 분담금에 앞 매입가를 쓰는 것은 그 물건이 정비사업(재개발·재건축) 구역 물건이라고 사용자가 말했을 때만(그 물건이 입주권의 기초) */
+          const redevSaid = [t].concat(uSents || []).some(x => /(재개발|재건축|정비\s*(사업|구역)|조합원|구역)/.test(String(x || '')));
+          if (name === 'redev_value' && tk && args.price != null && !redevSaid) return { ok: false, why: 'kind_conflict', value: { said: '입주권', got: '조합원 분담금(앞에서 말한 다른 물건 매입가)', msg: '앞에서 말한 물건이 정비사업 구역 물건이라는 말이 없어 그 매입가를 입주권 가격으로 쓰지 않았어요 — 입주권 가격(또는 권리가액·프리미엄)을 물은 뒤 계산하세요' } };
           if (name === 'build_cost') return { ok: false, why: 'kind_conflict', value: { said: TYPE_KO.presale, got: '땅 사서 집 짓기 비용', msg: `사용자가 가장 최근에 말한 종류는 '${tk ? '입주권' : '분양권'}'이에요 — 앞에서 말한 토지·주택 짓기 비용(build_cost)은 쓰지 않았어요. ${TYPE_HINT.presale}` } };
           if (name === 'redev_value' && !tk && args.price != null) return { ok: false, why: 'kind_conflict', value: { said: '분양권', got: '조합원 분담금(앞에서 말한 매입가)', msg: '사용자가 분양권으로 바꿨어요 — 앞에서 말한 다른 물건의 매입가로 조합원 분담금을 계산하지 않았어요. 일반 분양권에는 조합원 분담금이 없고 분양가·계약금·중도금·잔금(+웃돈) 구조라고 말하세요. 사용자가 조합원 입주권을 뜻하면 입주권 가격을 물은 뒤 계산하세요' } }; } }
       { const ptOf = TYPE_OF[name], pt = typeof ptOf === 'function' ? ptOf(args) : ptOf;

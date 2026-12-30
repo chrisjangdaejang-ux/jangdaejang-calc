@@ -50,6 +50,17 @@ const ran = (r, tool) => r.seen.filter(x => x[0] === tool);
   t(ran(r, 'presale_deal').length === 1, '분양권 조회는 통과', r.out);
   r = await go('래미안 아파트 웃돈 얼마야?', [], [['presale_deal', { region: '서울 서초구', name: '래미안', kind: 'b' }]]);
   t(ran(r, 'presale_deal').length === 1, '아파트 대화의 분양권 거래 조회는 통과', r.out);
+  /* ChatGPT #986 8205386302 확장 반례: 기초 자산을 함께 말해도 같은 방어 */
+  r = await go('아 예산은 10억이야', ['울산 북구에 2억 토지 매매', '아파트 분양권으로 바꾸면요?'], [['build_cost', { region: '울산 북구', land_py: 200, house_py: 30 }]]);
+  t(!ran(r, 'build_cost').length, "'아파트 분양권으로 바꾸면' 뒤 땅 짓기 비용 막음", r.out);
+  r = await go('아 예산은 10억이야', ['울산 북구에 2억 토지 매매', '오피스텔 분양권으로 바꾸면요?'], [['build_cost', { region: '울산 북구', land_py: 200, house_py: 30 }]]);
+  t(!ran(r, 'build_cost').length, "'오피스텔 분양권으로 바꾸면' 뒤 땅 짓기 비용 막음", r.out);
+  r = await go('분담금은 얼마쯤 나올까요?', ['목포시 다가구 2억 5천에 사서 재개발 기다리면 어때요?', '아파트 분양권으로 바꾸면요?'], [['redev_value', { zones: '용해3', known: 'n', price: 25000 }]]);
+  t(!ran(r, 'redev_value').length, "'아파트 분양권' 뒤 앞 다가구 매입가 분담금 막음", r.out);
+  r = await go('입주권 분담금은?', ['목포시 다가구 2억 5천'], [['redev_value', { zones: '용해3', known: 'n', price: 25000 }]]);
+  t(!ran(r, 'redev_value').length && r.out.some(o => o.why === 'kind_conflict' && /입주권 가격/.test(o.value.msg)), '정비사업 말이 없는 앞 물건 값 → 입주권 가격으로 안 씀', r.out);
+  r = await go('그럼 땅은?', ['경주시 분양권 시세'], [['area_trades', { region: '경주시', kind: 'presale', deal: 'sale' }]]);
+  t(!ran(r, 'area_trades').length, '토지로 바꾼 뒤 area_trades kind=presale 막음', r.out);
   r = await go('땅 취득세는?', ['구미 분양권'], [['acq_tax', { price: 5000, kind: 'land' }]]);
   t(!r.out.some(o => o.why === 'kind_conflict'), '분양권→토지로 바꾼 뒤 토지 취득세는 통과', r.out);
   /* ④ 분양권 없는 대화는 그대로 */
