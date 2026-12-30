@@ -124,7 +124,7 @@
     return T.map((m, i) => { const pre = s.slice(Math.max(i ? T[i - 1].end : 0, m.at - 16), m.at), post = s.slice(m.end, Math.min(T[i + 1] ? T[i + 1].at : 1e9, m.end + 16)), J = '\\s*(?:원금|금액|금|액|돈)?\\s*(?:이|가|은|는|을|를|만|으로|로|:)?\\s*(?:(?:약|한|총|현재|지금|이미|원래|기존|대략|딱)\\s*)*$', p = w => new RegExp('(?:' + w + ')' + J).test(pre), q = w => new RegExp('^\\s*(?:원)?\\s*(?:정도|쯤|가량|만)?\\s*(?:을|를|의)?\\s*(?:' + w + ')').test(post);
       /* 지금 유효한 원금인지: '4억 아니고 3억'·'남은 3억'·'4억 중 1억을 갚았'·'3억으로 바꿔' */
       const R1 = '^\\s*(?:원)?\\s*', st = new RegExp(R1 + '(?:이|가|은|는|을|를)?\\s*(?:아니|말고|대신|취소|이었|였)').test(post) || /(기존|원래|처음|애초|당초)\s*(?:에|엔)?\s*(?:대출|원금|빌린)?\s*(?:금액|돈|원금|금)?\s*(?:은|는|이|을)?\s*$/.test(pre) ? 'off' : /(남은|잔액|잔여)\s*(?:대출|원금|갚을)?\s*(?:원금|잔액|금액|금|돈|건|게)?\s*(?:은|는|이|가|을)?\s*$/.test(pre) || new RegExp(R1 + '(?:이|가)?\\s*(?:남았|남아|남은)').test(post) || new RegExp(R1 + '(?:만)?\\s*(?:으로|로)\\s*(?:정정|바꿔|바꾸|변경|수정|줄|늘|낮|올|할게|하면|해|다시|계산|봐)').test(post) ? 'now' : new RegExp(R1 + '(?:은|는|을|를|만)?\\s*(?:이미|먼저|벌써)?\\s*(?:갚았|갚은|상환했|상환한|상환하고|갚고)').test(post) ? 'paid' : /(현재|지금)\s*(?:대출|빌린)?\s*(?:원금|금액|금|돈)?\s*(?:은|는|이|가|을)?\s*$/.test(pre) ? 'cur' : '';
-      const k = p('대출|원금|융자|주담대|빌린|빌리는|빌릴') || q('대출|빌리|빌려|빌린|빌릴|융자|주담대|원금') ? 'loan' : p('연봉|소득|월급|수입|벌이') || q('벌|버는|소득|연봉') ? 'income' : p('보증금|전세금|전세|전세가') || q('보증금|전세') ? 'deposit' : p('내\\s*돈|제\\s*돈|자기\\s*자금|자기\\s*자본|자본금|자본|현금|모은|가진|보유|보유\\s*자금|종잣돈|저축|예금') || q('있|모았|모은|들고|보유|현금|내\\s*돈|자기') ? 'own' : p('집값|매매가|매매|분양가|가격|시세|집|아파트|주택|빌라|오피스텔') || q('짜리|집|아파트|주택|빌라|오피스텔|상가|토지|에\\s*(?:사|산|매수|매매)') ? 'price' : p('월세|매달|매월|한\\s*달') ? 'pay' : p('비용|이사비|수리비|인테리어|취득세|세금|수수료|관리비|생활비|교육비|복비') ? 'cost' : ''; return { v: m.v, k, st: st === 'cur' ? (k === 'loan' ? 'now' : '') : st }; }); }   // '현재·지금'만으로는 무슨 돈인지 알 수 없으므로 대출이라고 했을 때만
+      const k = p('대출|원금|융자|주담대|빌린|빌리는|빌릴') || q('대출|빌리|빌려|빌린|빌릴|융자|주담대|원금') ? 'loan' : p('연봉|소득|월급|수입|벌이') || q('벌|버는|소득|연봉') ? 'income' : p('보증금|전세금|전세|전세가') || q('보증금|전세') ? 'deposit' : p('내\\s*돈|제\\s*돈|자기\\s*자금|자기\\s*자본|자본금|자본|현금|모은|가진|보유|보유\\s*자금|종잣돈|저축|예금') || q('있|모았|모은|들고|보유|현금|내\\s*돈|자기') ? 'own' : p('집값|매매가|매매|분양가|가격|시세|집|아파트|주택|빌라|오피스텔') || q('짜리|집|아파트|주택|빌라|오피스텔|상가|토지|에\\s*(?:사|산|매수|매매)') ? 'price' : p('월세|매달|매월|한\\s*달') ? 'pay' : p('비용|이사비|수리비|인테리어|취득세|세금|수수료|관리비|생활비|교육비|복비') ? 'cost' : ''; return { v: m.v, k, chg: /^\s*(?:원)?\s*(?:만)?\s*(?:으로|로)\s*(?:정정|바꿔|바꾸|변경|수정|줄|늘|낮|올)/.test(post) ? 1 : 0, st: st === 'cur' ? (k === 'loan' ? 'now' : '') : st }; }); }   // '현재·지금'만으로는 무슨 돈인지 알 수 없으므로 대출이라고 했을 때만
   /** 대출 상환 도구에 들어온 값을 사용자 말의 숫자·단위와 대조(질문을 가로채지 않음 — AI 가 이 도구를 골랐을 때만).
       o = { now, before(최근 것부터), money: 글 → 금액(만 원) 목록, known: 이 대화에서 도구가 낸 자료 글 } → { args } | { stop } */
   function loanArgs(a0, o) {
@@ -141,9 +141,10 @@
       /* 어느 금액이 이번 질문의 원금인지(전체·일부·나머지·정정·비교)는 AI 가 읽음. 프로그램은 AI 가 고른 값을 '아닌 것이 분명할 때'만 막음:
          사용자가 말한 적 없는 값·집값·소득·내 돈·보증금·취소한 금액·갚은 금액·합계. 남을 수 있는 금액이 하나뿐일 때만 그 값으로 바로잡고, 둘 이상이면 고르지 않고 돌려줌(#984) */
       const nowL = uq(live.filter(z => z.st === 'now')), paid = uq(can.filter(z => z.st === 'paid')), left = L.length && paid.length ? L.map(v => v - paid.reduce((x, y) => x + y, 0)).filter(v => v > 0) : [], whole = L.some(eqP) && !un.some(eqP) && ((nowL.length && !nowL.some(eqP)) || (paid.length && left.length && !nowL.some(eqP)));   // 이미 줄어든 대출의 처음 금액
-      const nowOne = nowL.length === 1 && eqP(nowL[0]) && !un.some(v => !eqP(v)), base = uq(L.concat(un).map(v => ({ v }))), der = pct.concat(!L.length && pr.length === 1 && own.length === 1 && pr[0] > own[0] ? [pr[0] - own[0]] : []), pick = nowL.length ? nowL : left.length ? left : der.length ? der : base;
+      /* 한 말에 대출이라고 이름 붙은 유효한 금액이 둘 이상이면(값이 같아도, '현재 대출 4억 · 별도 대출 3억'도) 대출이 여럿 — 처음 금액이 줄어든 같은 대출('4억 중 1억 갚고 남은 3억')만 예외 */
+      const loanN = live.filter(z => z.k === 'loan'), shrunk = paid.length > 0 && nowL.length === 1 && left.some(v => Math.abs(v - nowL[0]) < 0.5), nowOne = nowL.length === 1 && eqP(nowL[0]) && !un.some(v => !eqP(v)) && (shrunk || live.some(z => z.chg && eqP(z.v)) || !loanN.some(z => Math.abs(z.v - nowL[0]) >= 0.5) || !live.some(z => z.k === 'loan' && z.st === 'now')), base = uq(L.concat(un).map(v => ({ v }))), der = pct.concat(!L.length && pr.length === 1 && own.length === 1 && pr[0] > own[0] ? [pr[0] - own[0]] : []), pick = nowL.length ? nowL : left.length ? left : der.length ? der : base;
       /* 대출 금액을 둘 이상 말한 질문(전체 중 일부·별도 대출·비교)은 어느 대출에 어느 기간·금리·방식이 붙는지 글만으로 증명할 수 없음 → AI 가 무엇을 골랐든 계산하지 않고 한 번 확인(#984 — 규칙이나 근거 칸을 늘려 맞히려 하지 않음) */
-      if (!nowOne && base.length > 1) return multi(base);
+      if ((!nowOne && base.length > 1) || (loanN.length > 1 && !shrunk)) return multi(base);
       if (!whole && (base.some(eqP) || der.some(eqP) || left.some(eqP))) { /* AI 가 고른 값 그대로 */ }
       else if (whole) return stop(`${W(P)}은 처음 대출 금액이고 지금 남은 원금은 ${pick.map(W).join('·')}이에요 — 이번 질문의 원금으로 다시 부르세요`);
       else if (limit && !L.length) { /* 한도 도구가 낸 금액 */ }
@@ -151,15 +152,20 @@
       else if (pick.length) return stop(`원금 ${W(P)}은 사용자가 말한 대출 금액이 아니에요(말한 금액 ${uq(base.concat(der).map(v => ({ v }))).map(W).join('·')}) — 이번 질문의 원금으로 다시 부르거나 물어보세요`);
       else if (!known) return stop(`사용자는 대출 원금을 말하지 않았어요(말한 금액 ${said.all0.map(W).join('·')}은 집값·소득 같은 다른 금액) — 얼마를 빌리는지 물어보세요`); }
     else if (P > 0 && !known) return stop(`원금 ${W(P)}은 사용자가 말한 금액이 아니에요 — 말한 금액으로 부르거나 얼마를 빌리는지 물어보세요`);
-    /* 금액 하나로 좁혀 다시 말했어도 앞말에 대출이 여럿이고 기간·금리·방식도 여럿이면 어느 것인지 확인 */
-    const mixed = f => { if (f(o.now).length) return false; const x = (o.before || []).filter(loanish).find(z => f(z).length); return !!x && new Set(f(x)).size > 1 && new Set(loanRoles(x).filter(z => z.k === 'loan' || !z.k).map(z => z.v)).size > 1; };
-    if (mixed(years) || mixed(rates) || mixed(types)) return multi([P]);
+    /* 기간·금리·방식은 '이 원금의 조건'이라고 말할 수 있을 때만 앞말에서 가져옴:
+       ① 이번 말 ② 이 원금(P)을 말한 앞말 가운데 그 조건이 있는 가장 최근 말 ③ 그런 말이 없으면 앞 대화 전체에서 그 조건이 한 가지뿐일 때('4억이면?').
+       이 원금과 다른 대출의 조건이 섞여 있거나 한 말 안에 대출과 조건이 여럿이면 가져오지 않고 확인(#984) */
+    const amt = x => { const R = loanRoles(x).filter(z => z.k === 'loan' || !z.k).map(z => z.v); return R.length ? R : o.money(x); }, prevL = (o.before || []).filter(loanish);
+    const srcOf = f => { if (f(o.now).length) return { v: f(o.now) }; const H = prevL.filter(x => f(x).length); if (!H.length) return { v: [] }; const own = H.find(x => amt(x).some(v => Math.abs(v - P) < 0.5));
+      if (own) return new Set(amt(own)).size > 1 && new Set(f(own)).size > 1 ? { mix: 1 } : { v: f(own), own: 1 }; const all = new Set(H.flatMap(x => f(x))), who = new Set(H.flatMap(amt)); return all.size > 1 && who.size > 1 ? { mix: 1 } : { v: f(H[0]) }; };
+    const Y0 = srcOf(years), R0 = srcOf(rates), T0 = srcOf(types), G0f = x => [...String(x || '').matchAll(/거치\s*(?:기간\s*)?(\d+)\s*(년|개월)|(\d+)\s*(년|개월)\s*(?:은\s*|동안\s*)?거치/g)].map(m => +(m[1] || m[3]) * ((m[2] || m[4]) === '년' ? 12 : 1)), GR = srcOf(G0f);
+    if (Y0.mix || R0.mix || T0.mix || GR.mix) return multi([P]);
     const fix = (k, L, name) => { if (!L.length) return null; if (a[k] != null && L.some(v => Math.abs(v - a[k]) < 1e-6)) return null; if (L.length === 1) { a[k] = L[0]; return null; } return stop(`사용자가 말한 ${name}은 ${L.join('·')}이에요 — ${name}마다 따로 부르세요`); };
-    const yr = last(years), rt = last(rates), ty = last(types); const s1 = fix('years', yr, '기간(년)') || fix('rate', rt, '금리(%)'); if (s1) return s1;
+    const yr = Y0.v, rt = R0.v, ty = T0.v; const s1 = fix('years', yr, '기간(년)') || fix('rate', rt, '금리(%)'); if (s1) return s1;
     if (ty.length === 1) a.type = ty[0]; else if (ty.length && ty.indexOf(a.type) < 0) a.type = ty[0]; else if (!ty.length) delete a.type;
     if (!rt.length && a.rate != null) delete a.rate;   // 말하지 않은 금리는 AI 가 정하지 않음 → 도구가 연 4% 가정과 다른 금리 값을 함께 밝힘
     if (!yr.length && a.years != null) a.years_free = 'y';
-    const g = last(x => [...String(x || '').matchAll(/거치\s*(?:기간\s*)?(\d+)\s*(년|개월)|(\d+)\s*(년|개월)\s*(?:은\s*|동안\s*)?거치/g)].map(m => +(m[1] || m[3]) * ((m[2] || m[4]) === '년' ? 12 : 1))); if (g.length) a.grace = g[0]; else delete a.grace;
+    const g = GR.v; if (g.length) a.grace = g[0]; else delete a.grace;
     return { args: a };
   }
 
