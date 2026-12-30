@@ -115,6 +115,7 @@ function resBrief(res, ctx) { const L = res || [], c = ctx || PII.fresh(), lot =
   return PII.use(c, () => { L.forEach(x => { PII.learn(x.args, 'args', lot(x)); PII.learn(x.r, 'r', lot(x)); }); return L.map(x => ({ tool: x.tool, args: PII.maskValue(x.args, 'args'), r: SLIM.slim(PII.maskValue(x.r || null, 'r', lot(x) ? 'lot' : true), 2600) })); }); }
 
 /** engine #501 상담형 예약 중복 확인 → { skip, why, of } · o.fetch 로 시험 */
+/* 12/30: main 가지 실행만 '대신 실행'으로 셈 — 12/30 01:24 다른 가지(claude/lean-base) 시험 40발화(95원)를 대신 실행으로 보고 07:10 에 늦게 온 01:13 상담형 시험(약 6,000원 몫)을 건너뜀 */
 async function simDupCheck(o) {
   const now = o.now || Date.now(), k = new Date(now + 9 * 3600000), mins = k.getUTCHours() * 60 + k.getUTCMinutes(), day = k.toISOString().slice(0, 10);
   if (mins < 160) return { skip: false, why: '' };   // 02:40 KST 전(대신 실행 창 전) — 제때 온 예약
@@ -122,7 +123,7 @@ async function simDupCheck(o) {
   const F = o.fetch || (typeof fetch === 'function' ? fetch : null);
   let j = null; try { const r = await F(`https://api.github.com/repos/${repo}/actions/workflows/ai-live-test.yml/runs?event=workflow_dispatch&created=>=${since}&per_page=30`, { headers: Object.assign({ Accept: 'application/vnd.github+json', 'User-Agent': 'ai-live' }, process.env.GITHUB_TOKEN ? { Authorization: 'Bearer ' + process.env.GITHUB_TOKEN } : {}), signal: AbortSignal.timeout(15000) }); j = r.ok ? await r.json() : null; } catch (e) { j = null; }
   if (!j || !Array.isArray(j.workflow_runs)) return { skip: true, why: '늦게 온 예약인데 오늘 실행 목록을 못 읽어 새 비용을 막으려고 건너뜀' };
-  const prev = j.workflow_runs.filter(r => r && String(r.id) !== String(o.runId || '') && String(r.created_at || '') >= since && String(r.created_at) < new Date(Date.parse(day + 'T05:00:00+09:00')).toISOString());
+  const prev = j.workflow_runs.filter(r => r && String(r.id) !== String(o.runId || '') && String(r.head_branch || 'main') === 'main' && String(r.created_at || '') >= since && String(r.created_at) < new Date(Date.parse(day + 'T05:00:00+09:00')).toISOString());
   if (prev.length) return { skip: true, why: `오늘 이미 대신 실행됨(Actions ${prev[prev.length - 1].id}, ${prev[prev.length - 1].created_at}) — 늦게 온 01:13 예약은 건너뜀`, of: String(prev[prev.length - 1].id) };
   return { skip: false, why: '늦게 왔지만 오늘 대신 실행이 없어 그대로 실행' };
 }
