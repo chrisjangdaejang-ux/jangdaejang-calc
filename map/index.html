@@ -3231,15 +3231,20 @@ function statRows(q){
    '공실률변화율'·'건물거래량증감률'이 상가 찾기 갈래(bOnly)로 빠져 '거래가 없어요'만 나옴. 갈래마다 고치지 않고 끝난 뒤 한곳에서 지킴:
    통계 단추가 없고 '불러오는 중'도 아니면 '…없어요/찾지 못했어요' 안내 줄을 빼고 통계 줄을 맨 위에 */
 async function runSearch(){
-  const q = $('q').value.trim();
+  const q = $('q').value.trim(), enter = !!q && openSearchQuery === q;   // Enter 로 찾았나(찾는 중에 지워지기 전에 기억)
   const run = runSearch0(), id = runSearchId;   // runSearch0 가 처음에 번호를 올림 — 그사이 새 찾기가 시작되면 손대지 않음
   await run;
   const out = $('sres');
   if (!q || $('q').value.trim() !== q || id !== runSearchId || !out) return;
-  if (out.querySelector('[data-sth],[data-stl]') || /불러오는 중|찾는 중|받고 있어요/.test(out.textContent)) return;
+  if (!out.innerHTML.trim()) return;   // 이미 골라서 목록을 비움(통계 층 열기·단지 열기·필지) — 다시 띄우지 않음(#994 QA 5차)
+  if (/불러오는 중|찾는 중|받고 있어요/.test(out.textContent)) return;
   const sx = statRows(q); if (!sx || !sx.only) return;
-  out.querySelectorAll('li.msg').forEach(li => { if (/없어요|찾지 못했어요|확인해 주세요/.test(li.textContent)) li.remove(); });
-  out.insertAdjacentHTML('afterbegin', sx.html);
+  if (!out.querySelector('[data-sth],[data-stl]')) {
+    out.querySelectorAll('li.msg').forEach(li => { if (/없어요|찾지 못했어요|확인해 주세요/.test(li.textContent)) li.remove(); });
+    out.insertAdjacentHTML('afterbegin', sx.html);
+  }
+  /* Enter 였고 통계 말고 고를 것(단지·지역·건물)이 없으면 예전처럼 첫 통계를 바로 엶(#994 QA 5차: '부동산거래량변화율' Enter 가 목록만 띄우던 것) */
+  if (enter && ![...out.querySelectorAll('button')].some(b => !b.matches('[data-sth],[data-stl]'))) { openSearchQuery = ''; const b0 = out.querySelector('[data-sth],[data-stl]'); if (b0) b0.click(); }
 }
 async function runSearch0(){
   const request = ++runSearchId, q = $('q').value.trim(), out = $('sres');
