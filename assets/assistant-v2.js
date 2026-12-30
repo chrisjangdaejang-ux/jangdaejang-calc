@@ -359,14 +359,14 @@
     /** 질문 목적(한 곳에서 판정 — 대표 12/26 공통 규칙 4): 'invest' 투자·갭·임대·수익 · 'live' 실거주·직접 살·내 집 · '' 모름(가장 최근 말부터) */
     function purposeOf(uSents) { for (const x of uSents || []) { const s0 = String(x || ''); if (/(투자|갭|임대\s*(놓|줄|수익)|수익률|세\s*놓|월세\s*받)/.test(s0)) return 'invest'; if (/(실거주|직접\s*살|들어가\s*살|내\s*집\s*마련|우리\s*가족|이사\s*갈)/.test(s0)) return 'live'; } return ''; }
     /* 부동산 종류 판정(④) — 도구·kind → 종류, 사용자 말 → 종류 */
-    const TYPE_KO = { apt: '아파트', villa: '빌라(연립·다세대)', offi: '오피스텔', house: '단독·다가구', comm: '상가', bldg: '건물', land: '토지', factory: '공장·창고' };
-    const TYPE_HINT = { villa: "region_lease kind='villa'(전세·월세·전세가율) · area_trades kind='villa' · nonres_rank kind='villa'", offi: "region_lease kind='offi' · area_trades kind='offi' · nonres_rank kind='offi'", house: "region_lease kind='house' · area_trades kind='house' · nonres_rank kind='house'", comm: "comm_price · nonres_rank kind='shop'", bldg: "nonres_rank kind='building' · area_trades kind='building'", land: "area_trades kind='land'(jimok) · nonres_rank kind='land' · trade_volume kind='land'", factory: "area_trades kind='factory'(공장·창고 거래 목록) · nonres_rank kind='factory'", apt: "region_rank · area_trades kind='apt' · region_lease kind='apt'" };
+    const TYPE_KO = { apt: '아파트', villa: '빌라(연립·다세대)', offi: '오피스텔', house: '단독·다가구', comm: '상가', bldg: '건물', land: '토지', factory: '공장·창고', presale: '분양권·입주권' };
+    const TYPE_HINT = { presale: "presale_deal(region·name, kind 'b' 분양권·'i' 입주권 — 거래가·웃돈). 분양권은 권리를 살 때 취득세가 없고 완공 잔금 때 주택 취득세(acq_tax kind 'apt'), 분담금은 조합원 입주권에만(redev_value) — 앞에서 말한 토지·단독 등 다른 종류 값으로 답하지 않음", villa: "region_lease kind='villa'(전세·월세·전세가율) · area_trades kind='villa' · nonres_rank kind='villa'", offi: "region_lease kind='offi' · area_trades kind='offi' · nonres_rank kind='offi'", house: "region_lease kind='house' · area_trades kind='house' · nonres_rank kind='house'", comm: "comm_price · nonres_rank kind='shop'", bldg: "nonres_rank kind='building' · area_trades kind='building'", land: "area_trades kind='land'(jimok) · nonres_rank kind='land' · trade_volume kind='land'", factory: "area_trades kind='factory'(공장·창고 거래 목록) · nonres_rank kind='factory'", apt: "region_rank · area_trades kind='apt' · region_lease kind='apt'" };
     const K2T = { apt: 'apt', villa: 'villa', off: 'offi', offi: 'offi', shop: 'comm', building: 'bldg', factory: 'factory', land: 'land', house: 'house', house_rent: 'house', rent: 'apt', jeonse: 'apt', presale: '', bunyang: '', ipju: '' };
     const TYPE_OF = { region_rank: 'apt', price_trend: 'apt', recent_trades: 'apt', danji_compare: 'apt', nonres_rank: a => K2T[String(a.kind || '')] || '', trade_volume: a => K2T[String(a.kind || '')] || '',
       area_trades: a => K2T[String(a.kind || '')] || '', region_lease: a => K2T[String(a.kind || '')] || '', budget_search: a => K2T[String(a.kind || 'apt')] || '',
       /* 취득세도 종류 대조(5회차 qb06-5 '관평동 구분상가 한 호실 취득세' → 1주택 세율 카드 290만): 건물(building)은 공장·창고에도 쓰므로 대조하지 않음 */
       acq_tax: a => ({ apt: 'apt', villa: 'villa', dandok: 'house', dagagu: 'house', offi: 'offi', comm: 'comm', land: 'land', farmland: 'land' })[String(a.kind || 'apt')] || '' };
-    const TYPE_W = [[/(빌라|다세대|연립)/, 'villa'], [/오피스텔/, 'offi'], [/(단독\s*주택|단독|다가구|전원\s*주택)/, 'house'], [/(상가|점포)/, 'comm'], [/(꼬마\s*빌딩|빌딩|통\s*건물|건물)/, 'bldg'], [/(토지|땅|임야|농지|나대지|지목\s*['‘’"]?대(?=인|이|['‘’"]|\s|$)|대지(?!\s*(?:\d|면적|지분|권|평당|단가|대비|가격|값|·|,|\/|와|과|랑|도\s|및)))/, 'land'], [/(공장|창고)/, 'factory'], [/(아파트|단지)/, 'apt']];
+    const TYPE_W = [[/(빌라|다세대|연립)/, 'villa'], [/오피스텔/, 'offi'], [/(단독\s*주택|단독|다가구|전원\s*주택)/, 'house'], [/(상가|점포)/, 'comm'], [/(꼬마\s*빌딩|빌딩|통\s*건물|건물)/, 'bldg'], [/(토지|땅|임야|농지|나대지|지목\s*['‘’"]?대(?=인|이|['‘’"]|\s|$)|대지(?!\s*(?:\d|면적|지분|권|평당|단가|대비|가격|값|·|,|\/|와|과|랑|도\s|및)))/, 'land'], [/(공장|창고)/, 'factory'], [/(분양권|입주권)/, 'presale'], [/(아파트|단지)/, 'apt']];   // 분양권·입주권(12/29 조합 시험 MX003·MX024·MX025 — '분양권은?' 뒤 예산·분담금·취득세를 앞 종류(토지·다가구)로 답하던 것: 종류 낱말 목록에 없어 '가장 최근 종류'가 앞 종류로 남음)
     /* 부정·전환(#612 ChatGPT P0 12/26 '대구 수성구 아파트 말고 빌라 매매'): 'X 말고·빼고·제외·대신·아니고·아닌' 의 X 는 뺌 · 'X에서 Y로(바꿔)' 는 Y 만 · 비교('X랑 Y 비교')는 둘 다 */
     const NEG_AFTER = /^\s*(?:은|는|이|가|을|를)?\s*(?:말고|말구|빼고|빼면|제외|대신|아니고|아니라|아닌|말곤|말고는)|^\s*(?:수익률?|시세|가격|자료|통계|값|대출|세금)?\s*(?:와|과|랑|이랑|하고|는|은)\s*(?:섞지|섞|헷갈리지|혼동하지|따로|구분)/;   // 8회차 qb05-5 '상가 수익률과 섞지 말고' — 종류가 상가로 바뀌던 것
     /* '대지'는 약한 토지 신호(3회차 qa0106 '통건물 매매 …, 가격·연면적·대지·준공일' — 쉼표로 나뉜 조각의 '대지'(대지면적)를 토지로 읽어 건물 도구를 막던 것):
@@ -475,7 +475,7 @@
         const by = uSents.by || [uSents], pos = x => uniq([].concat(...x.map(z => typesIn(z, t)))), said = pt ? by.map(pos).find(a0 => a0.length) || [] : [];
         if (pt) {
           /* 비교 허용은 가장 최근에 종류를 말한 문장 안에서만(12/26 운영 v2 경주 10턴 — 첫 말 '경주 아파트' 때문에 4턴 '황성동 땅 평당'에 아파트 거래 표가 통과하던 것) */
-          if (said.length && said.indexOf(pt) < 0) {
+          if (said.length && said.indexOf(pt) < 0 && !(pt === 'apt' && said.indexOf('presale') >= 0)) {   // 분양권·입주권은 아파트 자료(주변 시세·주택 취득세)와 함께 볼 수 있음
             /* 이 말에 그 종류 이름이 있긴 한데 '빼는 말'로 읽힌 경우: 읽기가 틀릴 수 있어(부정의 부정 등) AI 에게 한 번 확인만 시키고, 그래도 같은 호출이면 그대로 부름 */
             const inMsg = (TYPE_W.find(([, k]) => k === pt) || [/$^/])[0].test(String((by.find(x => pos(x).length) || []).join(' ')) + ' ' + String(t || '')), ck = name + '|' + pt;
             if (inMsg && uSents.asked && uSents.asked.has(ck)) return null;
