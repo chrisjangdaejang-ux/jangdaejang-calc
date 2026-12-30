@@ -513,7 +513,7 @@
     try { if (root.MutationObserver) var mf = function () { later(40); }; new root.MutationObserver(mf).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden', 'aria-modal'] }); new root.MutationObserver(mf).observe(document.body, { childList: true }); } catch (e) {}   // 상세 창이 열리고 닫힐 때(B03)
     try { var te = document.getElementById('toEnd'); if (te && root.MutationObserver) new root.MutationObserver(function () { later(30); }).observe(te, { attributes: true, attributeFilter: ['hidden', 'style', 'class'] }); } catch (e) {}   // 내 비서 '맨 아래로' 단추가 나타나고 사라질 때
     /* 지도 단추 묶음(.mside)은 화면 상태(body class — 크게 보기·카드)나 지도 칸의 높이 값이 바뀌면 움직이는데 창 크기는 그대로라 resize 가 오지 않음 → 그때마다 다시 앉힘(12/30 운영 확인: 크게 보기를 닫으면 '+' 단추를 덮음) */
-    try { if (root.MutationObserver) { var mv = new root.MutationObserver(function () { if (mapSide()) later(60); }), ob = { attributes: true, attributeFilter: ['class', 'style'] }, sd = document.querySelector('.mside'); mv.observe(document.body, ob); if (sd && sd.parentElement && sd.parentElement !== document.body) mv.observe(sd.parentElement, ob); } } catch (e) {}
+    try { if (root.MutationObserver) { var mt = 0, mv = new root.MutationObserver(function () { if (!mapSide()) return; later(60); clearTimeout(mt); mt = setTimeout(function () { try { place(); } catch (e) {} }, 360); }), ob = { attributes: true, attributeFilter: ['class', 'style'] }, sd = document.querySelector('.mside'); mv.observe(document.body, ob); if (sd && sd.parentElement && sd.parentElement !== document.body) mv.observe(sd.parentElement, ob); } } catch (e) {}
     later(300); setTimeout(function () { later(0); }, 1800);
     setTimeout(function () { try { hint(); } catch (e) {} }, 2500);   // 처음 방문 한 번만
     /* 글자 입력 중(휴대폰 자판)에는 숨김 */
