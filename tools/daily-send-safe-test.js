@@ -356,18 +356,28 @@ const OK = { ok: true, code: 201 }, REJ = { ok: false, code: 429 };
   { const { Ledger } = await import(path.join(TMP, 'ledger.mjs')), A = i => 'h' + sha('acct' + i).slice(0, 24), at = s => Date.parse(DAY + 'T' + s + '+09:00');
     const kp = await crypto.webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']), jw = await crypto.webcrypto.subtle.exportKey('jwk', kp.privateKey), pub = M.b64u(Buffer.concat([Buffer.from([4]), Buffer.from(jw.x, 'base64url'), Buffer.from(jw.y, 'base64url')]));
     const K2 = JSON.stringify({ p: pub, a: M.b64u(new Uint8Array(16).fill(7)) });
+    const kr = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }), SA = () => JSON.stringify({ client_email: 'x@p', private_key: kr.privateKey.export({ type: 'pkcs8', format: 'pem' }), project_id: 'z' });
     const doRun = async (n, o) => {   // o: ac(i) 처음 계정 · lose(b, 몇 번째 서버 요청, G) 참이면 처리하고 답만 유실 · from 시작 시각 · ms 서버 한 번에 걸리는 시간
-      const G = mkGas(Array.from({ length: n }, (_, i) => { const r = row(i); r[7] = K2; r[9] = o.ac(i); return r; })), kv = new Map(), cnt = {}; let al = null, t = at(o.from || '08:50:00'), k = 0, req = 0, maxReq = 0, alarms = 0, late = 0, mg = 0; const cron = (o.cron || []).map(at);
+      const G = mkGas(Array.from({ length: n }, (_, i) => { const r = row(i); r[7] = K2; r[9] = o.ac(i); if (o.fcm && o.app(i)) r[1] = "'" + M.APP_PUSH + 'tok_' + i + ':' + 'x'.repeat(60); return r; })), kv = new Map(), cnt = {}; if (o.fcm) M.fcmReset(); let web = 0, al = null, t = at(o.from || '08:50:00'), k = 0, req = 0, maxReq = 0, alarms = 0, late = 0, mg = 0; const cron = (o.cron || []).map(at);
       const D0 = Date.now, F0 = globalThis.fetch, L0 = console.log, st = { get: async x => Array.isArray(x) ? new Map() : kv.get(x), put: async (x, v) => { kv.set(x, v); }, delete: async x => kv.delete(x), getAlarm: async () => al, setAlarm: async v => { al = v; } };
-      const L = new Ledger({ storage: st, blockConcurrencyWhile: f => f() }, Object.assign({}, env, { VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: jw.d }));
+      const L = new Ledger({ storage: st, blockConcurrencyWhile: f => f() }, Object.assign({}, env, { VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: jw.d }, o.fcm ? { FCM_SA_JSON: SA() } : {}));
       Date.now = () => t; globalThis.fetch = async (u, x) => { req++; u = String(u); if (/daily-msg/.test(u)) { mg++; if (o.msg && o.msg(mg)) throw Error('net'); return new Response(JSON.stringify(o.dy ? o.dy(k) : dy)); }
         if (u === env.GAS_URL) { req++; G.now = t; if (o.down && o.down(t)) { t += 40000; k++; throw Error('timeout'); } t += o.ms || 1000; const b = JSON.parse(x.body), r = G.post(b); if (o.lose(b, ++k, G)) throw Error('timeout'); return new Response(JSON.stringify(r)); }
-        const i = +/(\d+)$/.exec(u)[1]; cnt[i] = (cnt[i] || 0) + 1; if (t >= at('09:00:00')) late++; return { status: 201 }; };
+        if (o.fcm && /oauth2/.test(u)) return new Response(JSON.stringify({ access_token: 'A', expires_in: 3599 }));
+        if (o.fcm && /fcm\.googleapis\.com\/v1/.test(u)) { const i = +/tok_(\d+)/.exec(JSON.parse(x.body).message.token)[1], c = o.fcm(t, i); if (c === 200) cnt[i] = (cnt[i] || 0) + 1; if (t >= at('09:00:00')) late++; return new Response('{}', { status: c }); }
+        web++; const i = +/(\d+)$/.exec(u)[1]; cnt[i] = (cnt[i] || 0) + 1; if (t >= at('09:00:00')) late++; return { status: 201 }; };
       try { console.log = () => {}; await L.dailyArm(); while ((al !== null || cron.length) && alarms < 90) { if (cron.length && (al === null || cron[0] <= Math.max(t, al))) { t = Math.max(t, cron.shift()); await L.dailyArm(); continue; } t = Math.max(t, al); al = null; req = 0; alarms++; await L.alarm(); maxReq = Math.max(maxReq, req); } } finally { Date.now = D0; globalThis.fetch = F0; console.log = L0; }
-      return { G, dev: Object.keys(cnt).length, max: Math.max(0, ...Object.values(cnt)), late, maxReq, alarms, end: !kv.has('daily') };
+      if (o.fcm) M.fcmReset();
+      return { G, dev: Object.keys(cnt).length, max: Math.max(0, ...Object.values(cnt)), late, maxReq, alarms, end: !kv.has('daily'), web, fail: kv.get('dailyFail') };
     };
     const good = (r, n) => r.dev === n && r.max === 1 && r.late === 0 && r.maxReq <= 50 && r.end && r.G.st('claimed') === 0 && r.G.st('accepted') === n, show = r => [r.dev, r.max, r.late, r.maxReq, r.alarms, r.G.dyc().map(x => x[3])];
     const chg = (G, ids, v) => ids.forEach(i => { G.sheets['알림신청'].rows[i][9] = v(i); });
+    /* ⑫ 앱 발송 설정이 잠시 고장(ChatGPT #998 12/30 21:42): 08:50 마지막 예약 실행 뒤 풀려도 마감 전에 모두 한 번씩, 웹은 기다리지 않음 */
+    for (const code of [401, 403, 404]) for (const [nm, app] of [['앱 30대', () => true], ['앱 15대 · 웹 15대', i => i % 2 === 0]]) for (const [dn, sec] of [['1분', 60], ['3분', 180], ['7분', 420]]) {
+      const r = await doRun(30, { ac: A, app, fcm: t => t < at('08:50:00') + sec * 1000 ? code : 200, lose: () => false }); check(`⑫ ${code} ${dn} 뒤 복구 · ${nm} — 모두 한 번씩`, good(r, 30) && !r.fail, [show(r).slice(0, 5), r.fail]); }
+    for (const [nm, app, w] of [['앱 30대', () => true, 0], ['앱 15대 · 웹 15대', i => i % 2 === 0, 15]]) { const r = await doRun(30, { ac: A, app, fcm: () => 403, lose: () => false });
+      check(`⑫ 끝까지 고장 · ${nm} — 웹은 모두 받고 앱은 못 보낸 대수가 장애로 남음 · 09시 뒤 0`, r.dev === w && r.late === 0 && r.maxReq <= 50 && r.end && r.G.st('claimed') === 0 && r.G.st('rejected') + r.G.st('failed') === 0 && r.fail && r.fail.why === 'app_rest' && r.fail.total === 30 - w, [show(r).slice(0, 5), r.fail]); }
+    { const r = await doRun(30, { ac: A, from: '08:30:00', cron: ['08:40:00', '08:50:00'], app: () => true, fcm: t => t < at('08:41:30') ? 403 : 200, lose: (b, k) => k === 2 || k === 9 }); check('⑫ 고장 중 10분 예약 실행이 겹치고 서버 답도 유실 — 모두 한 번씩', good(r, 30), show(r).slice(0, 5)); }
     for (const [nm, a0, a1] of [['다른 계정으로', A, i => A(100 + i)], ['로그인', () => '', A], ['로그아웃', A, () => '']]) for (const n of [1, 6]) {
       const r = await doRun(n, { ac: a0, lose: (b, k, G) => k === 1 && (chg(G, [0, 1, 2, 3, 4].filter(i => i < n), a1), true) });
       check(`⑪ 08:50 답 유실 사이 ${nm} · ${n}대 — 모두 한 번씩`, good(r, n), show(r)); }

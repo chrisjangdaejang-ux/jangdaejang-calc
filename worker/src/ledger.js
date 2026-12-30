@@ -3,7 +3,7 @@
    한 번에 한 요청씩 처리(Durable Object) → 구글 서버의 잠금(withLock)과 같은 효과. 응답 경로에서 구글 서버를 기다리지 않음. */
 import { DurableObject } from 'cloudflare:workers';
 import { makeEnv } from './gasenv.js';
-import { dailyMorning, dailyRid, phaseOf } from './morning.js';
+import { dailyMorning, dailyRid, phaseOf, FCM_REST } from './morning.js';
 const DAILY_RETRY = 20, DAILY_WAIT = 10000, dayOf = t => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);   // 연결 문제로 멈추면 10초 뒤 다시, 잇달아 20번까지(09:00 전에만)
 
 /* 구글 서버 스크립트 속성 중 새 서버가 따라 쓰는 값(10분마다 동기화 — 대표가 Apps Script 에서 바꾸면 새 서버도 따라감) */
@@ -38,6 +38,8 @@ export class Ledger extends DurableObject {
     if (!cur || cur.run !== d.run) return;   // 그사이 10분 예약 실행이 새로 맡김 — 알람은 이미 잡혀 있음
     if (r && r.retry) { const e = (d.e || 0) + 1; await st.put('daily', Object.assign({ run: d.run, n: d.n + 1, e }, pd)); if (e <= DAILY_RETRY) await st.setAlarm(Date.now() + DAILY_WAIT); else await this.dailyFail('retry_limit', r); }   // 스무 번 넘게 안 되면 다음 10분 예약 실행이 같은 번호로 이어 감
     else if (r && r.more && (r.act === 'send' && r.recorded || r.act === 'skip' && r.why === 'moved')) { await st.put('daily', { run: d.run, n: d.n + 1 }); await st.setAlarm(Date.now() + 500); }
+    /* 앱 발송 설정 고장(인증·권한)으로 앱 기기만 못 보냄: 웹은 이미 보냈고, 쉬는 시간(1분)이 끝나면 앱만 다시 봄. 마감까지 안 풀리면 못 보낸 대수를 남김(정상 종료로 보이지 않게 — ChatGPT #998) */
+    else if (r && r.wait > 0) { const at = Date.now() + FCM_REST + 1000; if (phaseOf(at) === 'send') { await st.put('daily', { run: d.run, n: d.n + 1 }); await st.setAlarm(at); } else { await this.dailyFail('app_rest', Object.assign({}, r, { total: r.wait })); await st.delete('daily'); } }
     else { if (r && (r.why === 'targets' || r.why === 'ledger' || r.why === 'err' || /^server_old|^targets_bad/.test(r.why || ''))) await this.dailyFail(r.why, r); await st.delete('daily'); }
   }
   /** 다 보내지 못하고 멈춘 까닭을 남김(정상 종료와 구분 — 개수만, 기기 정보 없음). 로그에서도 'dy-fail' 로 찾음 */

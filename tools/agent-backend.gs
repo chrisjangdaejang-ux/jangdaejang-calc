@@ -15167,8 +15167,10 @@ function pushDailyTargets(b) {
   const S = pushDailyState(P, day); if (S.err) { pushDailyErrNote(day, S.err); return { ok: false, err: S.err }; }
   const base = { ok: true, proto: 2, request: req };
   if (S.ledger.some(x => x.day === day && x.p !== 2)) return Object.assign(base, { items: [], sent: true, left: 0, hold: 'legacy' });
-  const psh = book().getSheetByName(SH_PUSH), rows = (psh ? pushRows(psh) : []).filter(r => Number(b.noapp) !== 1 || !/^'?https:\/\/fcm\.googleapis\.com\/zyapp\//.test(String(r[1] || ''))), ref = b.mid + ':' + b.msha;   // noapp: 앱 발송 설정이 고장 난 동안 앱 기기는 잡지 않음(실패로 적지 않고 다음 실행에서 다시)
+  const psh = book().getSheetByName(SH_PUSH), all = psh ? pushRows(psh) : [], isApp = r => /^'?https:\/\/fcm\.googleapis\.com\/zyapp\//.test(String(r[1] || '')), rows = all.filter(r => Number(b.noapp) !== 1 || !isApp(r)), ref = b.mid + ':' + b.msha;   // noapp: 앱 발송 설정이 고장 난 동안 앱 기기는 잡지 않음(실패로 적지 않고 다음 실행에서 다시)
   const fx = P.getProperty('PUSH_TEST_ENABLED') === '1' ? String(P.getProperty('PUSH_TEST_DEVICE_ID') || '') : '', fixed = /^[a-f0-9]{32}$/.test(fx) ? fx : '';
+  /* 앱을 빼고 물은 동안 아직 못 받은 앱 기기 수(대수만) — Worker 가 '보낼 곳 없음'으로 끝내지 않고 설정이 풀릴 때까지 다시 봄(ChatGPT #998: 1분 장애 뒤 30대 누락) */
+  if (Number(b.noapp) === 1) { const dn = {}; S.claims.forEach(c => { if (['released', 'rejected'].indexOf(c.st) < 0) dn[c.k] = 1; }); base.napp = all.filter(r => isApp(r) && Number(r[2]) === 1 && !dn[String(r[0])]).length; }
   const lat = parseJ(P.getProperty('PUSH_LAT'), {});
   /* 새 원고로 이어 갈 때(#978): Worker 가 '답을 못 받아 한 대도 시작하지 않은 번호'(free)라고 알린 것 가운데 아직 '보내는 중'인 줄만 놓아줌 — 접수·불명·실패·다른 번호의 줄은 그대로 */
   const fr = DYC_REQ.test(String(b.free || '')) ? String(b.free) : '', ho = fr ? S.claims.filter(c => c.st === 'claimed' && c.req !== req && (c.req === fr || c.req.indexOf(fr + 'v') === 0)) : [];

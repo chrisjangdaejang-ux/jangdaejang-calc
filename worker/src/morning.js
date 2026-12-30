@@ -313,8 +313,9 @@ export async function dailyMorning(env, now, deps) {
     if (!go) { if (more) why = 'limit'; break; }
     request = body.next.request; tg = led.next;
   }
+  const wt = noapp ? Math.max(0, tg && tg.napp >= 0 ? Number(tg.napp) : rest) : 0;   // 앱 발송 설정이 고장 나 아직 못 보낸 앱 기기 수 — ledger.js 알람이 쉬는 시간이 끝나면 다시 봄(09:00 전에만)
   const tail = { total: tg && tg.total || 0, withKey: tg && tg.withKey || 0, badKey: tg && tg.badKey || 0, dup: tg && tg.dup || 0 };   // badKey = 암호화할 수 없는 키라 보내지 못한 기기 수(1/1 성공처럼 보이지 않게 — #977)
-  const rt = retry ? { retry, pend } : {};   // 연결 문제로 멈춤 — ledger.js 알람이 조금 뒤 이어 감(pend = 답을 못 받은 번호)
+  const rt = Object.assign(retry ? { retry, pend } : {}, wt ? { wait: wt } : {});   // 연결 문제로 멈춤 — ledger.js 알람이 조금 뒤 이어 감(pend = 답을 못 받은 번호)
   if (!sum.n) return Object.assign({ act: 'skip', why, more, held: sum.held }, rt, tail);
   return Object.assign({ act: 'send' }, sum, { recorded, more, why }, rt, tail);
 }
@@ -398,7 +399,7 @@ export async function omAckCheck(env, now, deps) {
 export const APP_PUSH = 'https://fcm.googleapis.com/zyapp/';
 export const isAppPush = e => String(e || '').indexOf(APP_PUSH) === 0;
 const b64uStr = s => b64u(enc.encode(s));
-const FCM_REST = 60000;   // 설정·권한 문제가 나면 1분 동안 구글을 다시 부르지 않음(기기마다 인증을 다시 받아 외부 요청 50번 한도를 넘지 않게 — ChatGPT #998)
+export const FCM_REST = 60000;   // 설정·권한 문제가 나면 1분 동안 구글을 다시 부르지 않음(기기마다 인증을 다시 받아 외부 요청 50번 한도를 넘지 않게 — ChatGPT #998)
 let fcmBad = null, fcmTok = null, wait = null;   // { tok, exp, pid } · 동시에 5대를 보내도 토큰은 한 번만 받음(외부 요청 한도)
 
 export function parseSA(json) {
