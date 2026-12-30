@@ -572,7 +572,7 @@ html body.gchat-on .jtab{display:flex!important}
       <div id="pv" class="pvbar" hidden><b>운영자 미리 보기 켜짐</b> · 대표 전용 원고·AI 시험 연결·시험 발송 기기 정보는 이 기기에서만 보여요(일반 방문자에게는 안 보임). 끄려면 주소 끝에 <code>?preview=off</code>를 붙여 열어요.</div>
       <section class="mem" id="mem" aria-labelledby="memT">
         <!-- 12/30 지인 아이폰: '받는 중'인데 휴대폰 알림은 안 켜진 상태. iOS 26 사파리는 공유가 주소창 ≡ 안에 있어 예전 안내대로는 못 찾음 → 설정 맨 위로 옮기고 버튼 위치를 바로잡음(애플 지원 iphea86e5236) -->
-        <div class="warnbox" id="iosTip" hidden><b>휴대폰 알림은 아직 켜지지 않았어요.</b> 아이폰은 아래 순서로 한 번만 하시면 돼요.<br>① 사파리 주소창 왼쪽 <b>≡</b> → <b>공유</b> (화면 아래에 네모에서 화살표가 나온 버튼이 있으면 그것)<br>② 목록을 아래로 내려 <b>홈 화면에 추가</b> → <b>웹 앱으로 열기</b>를 켜고 → <b>추가</b><br>③ 홈 화면에 생긴 <b>집예보</b> 아이콘으로 열기<br>④ <b>내 비서 → 설정(⚙) → [맞춤 소식 받기] → [허용]</b><br><small>iOS 16.4 이상에서 돼요. 이 화면의 [이 화면 공유하기]는 다른 기능이에요.</small></div>
+        <div class="warnbox" id="iosTip" hidden><b>휴대폰 알림은 아직 켜지지 않았어요.</b> 아이폰은 아래 순서로 한 번만 하시면 돼요.<br>① 사파리에서 <b>공유</b> 버튼(네모에서 화살표가 나온 모양)을 눌러요. 화면 아래나 위에 보이면 바로 누르고, 안 보이면 주소창의 <b>≡</b> 또는 <b>⋯</b>를 누르면 그 안에 있어요.<br>② 목록을 아래로 내려 <b>홈 화면에 추가</b>를 눌러요. 안 보이면 맨 아래 <b>동작 편집</b>에서 넣을 수 있어요. <b>웹 앱으로 열기</b>가 보이면 켠 뒤 <b>추가</b>를 눌러요.<br>③ 홈 화면에 생긴 <b data-site-name></b> 아이콘으로 열어요.<br>④ <b>내 비서 → 설정(⚙) → [맞춤 소식 받기] → [허용]</b><br><small>iOS 16.4 이상에서 돼요. 이 화면의 [이 화면 공유하기]는 다른 기능이에요.</small></div>
         <div class="row"><span class="lb" id="memT"><span class="dot" id="memDot"></span><span id="memLb">맞춤 소식: 꺼져 있어요</span></span>
           <button type="button" class="mbtn p" id="subOn">맞춤 소식 받기</button>
           <button type="button" class="mbtn" id="subOff" hidden>그만 받기</button></div>
@@ -684,7 +684,7 @@ html body.gchat-on .jtab{display:flex!important}
         <p class="pushst" id="pushSt">불러오는 중…</p>
         <p class="warnbox" id="kakaoTip" hidden>카카오톡 안에서 연 화면은 휴대폰 알림을 받을 수 없어요. 카카오톡 화면의 메뉴에서 <b>다른 브라우저로 열기</b>(아이폰은 <b>Safari로 열기</b>)를 누른 뒤 그 화면에서 알림을 켜 주세요.</p>
         <!-- 12/29 아이폰은 사파리와 홈 화면 앱의 저장 공간이 나뉘어, 사파리에서 연 지인 초대가 홈 화면 앱에서 사라짐(지인 아이폰이 알림을 켤 수 없던 원인) → 초대 번호를 복사해 홈 화면 앱에 붙여 넣기 -->
-        <div class="warnbox" id="invCarry" hidden><b>아이폰에서 알림 받는 순서</b><br>① 아래 [초대 번호 복사]를 눌러요.<br>② 사파리 주소창 왼쪽 <b>≡</b> → <b>공유</b> → <b>홈 화면에 추가</b>를 눌러요.<br>③ 홈 화면에 생긴 아이콘으로 열고 <b>내 비서 → 설정(⚙) → 알림 설정</b>으로 가요.<br>④ [초대 번호 넣기] 칸에 붙여 넣고 [확인]을 누른 뒤, 안내대로 알림을 켜고 <b>허용</b>을 눌러요.<br><button type="button" class="btn ghost" id="invNo">초대 번호 복사</button></div>
+        <div class="warnbox" id="invCarry" hidden><b>아이폰에서 알림 받는 순서</b><br>① 아래 [초대 번호 복사]를 눌러요.<br>② 사파리에서 <b>공유</b> 버튼(네모에서 화살표가 나온 모양)을 눌러요. 화면 아래나 위에 보이면 바로 누르고, 안 보이면 주소창의 <b>≡</b> 또는 <b>⋯</b>를 누르면 그 안에 있어요.<br>③ 목록을 아래로 내려 <b>홈 화면에 추가</b>를 눌러요. 안 보이면 맨 아래 <b>동작 편집</b>에서 넣을 수 있어요. <b>웹 앱으로 열기</b>가 보이면 켠 뒤 <b>추가</b>를 눌러요.<br>④ 홈 화면에 생긴 아이콘으로 열고 <b>내 비서 → 설정(⚙) → 알림 설정</b>으로 가요.<br>⑤ [초대 번호 넣기] 칸에 붙여 넣고 [확인]을 누른 뒤, 안내대로 알림을 켜고 <b>허용</b>을 눌러요.<br><button type="button" class="btn ghost" id="invNo">초대 번호 복사</button></div>
         <div id="invPaste" hidden>
           <label class="hint" for="invIn"><b>초대 번호 넣기</b> · 지인 초대를 받으셨다면 초대 번호나 초대 링크를 붙여 넣어 주세요.</label>
           <input id="invIn" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="width:100%;font:inherit;box-sizing:border-box;padding:10px" placeholder="초대 번호 또는 초대 링크">
@@ -1764,7 +1764,7 @@ html body.gchat-on .jtab{display:flex!important}
   })();
 
   /* ---------- 맞춤 소식(찾아본 단지·지역 챙기기 + 휴대폰 알림) — 버튼 하나 ---------- */
-  var WHY = { support: '이 브라우저는 휴대폰 알림을 받을 수 없어요. 새 소식은 이 대화창에 먼저 쌓아 둘게요.', ios: '아직 휴대폰 알림은 켜지지 않았어요. 아이폰은 사파리 주소창의 ≡ → 공유 → 홈 화면에 추가를 누르고, 생긴 집예보 아이콘으로 열어 다시 켜 주세요.',
+  var WHY = { support: '이 브라우저는 휴대폰 알림을 받을 수 없어요. 새 소식은 이 대화창에 먼저 쌓아 둘게요.', ios: '아직 휴대폰 알림은 켜지지 않았어요. 아이폰은 사파리의 공유 버튼(안 보이면 주소창의 ≡ 또는 ⋯ 안) → 홈 화면에 추가를 누르고, 생긴 아이콘으로 열어 다시 켜 주세요.',
     denied: '휴대폰 알림이 막혀 있어요. 브라우저 주소창 왼쪽 자물쇠 → 알림 → 허용으로 바꾸면 알림도 받을 수 있어요.', nokey: '휴대폰 알림은 아직 준비 중이에요. 새 소식은 이 대화창에 먼저 쌓아 둘게요.', server: '휴대폰 알림 신청이 잠시 안 됐어요. 조금 뒤 [알림 설정]에서 다시 눌러 주세요.' };
   function within(p, ms) { return Promise.race([p, new Promise(function (res) { setTimeout(function () { res({ ok: false, why: 'server' }); }, ms); })]); }
   function pushSub() { return within(PUSH.subscribe({ morning: true, urgent: $('pushU').checked, codes: prefs.areas.map(function (a) { return a.g; }) }, preview() || !!betaTok()), 10000); }
