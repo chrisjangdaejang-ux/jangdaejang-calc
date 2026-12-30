@@ -1043,13 +1043,13 @@
         const tip = ownish ? '내 집 시세가 바뀌었을 수 있어요. 내 집 시세에서 다시 확인하고, 갈아타기를 생각 중이면 갈아타기 계산을 해 보세요.'
           : '거래 한두 건으로 흐름을 판단하긴 일러요. 같은 평형 최근 거래와 나란히 보고, 내 대출 한도로 닿는 값인지 계산해 보세요.';
         const pri = hi ? (rel === 'own' ? 95 : rel === 'watch' ? 90 : 75) : (rel === 'own' ? 80 : rel === 'watch' ? 70 : 50);
-        /* 열쇠 = 그 거래(계약일·금액·층) — 같은 거래가 다음 날 자료에 다시 실려도 새 알림이 아니에요(engine #168) */
-        out.push({ id: 'tr-' + id + '-' + sigId(trades.map(t => [t.dt, t.p, t.f == null ? '' : t.f].join(':')).join(',')), kind: hi ? 'hi' : 'trade', tx: trades.map(t => txKey(d.code, 't', t)), pri, head: hi ? `${lab} 신고가 ${won(hi.p)}` : `${lab}에 새 거래가 있어요`, body, nums, at, tip, links, ask: [['~' + d.apt, `${d.apt} 시세 더 보기`]] });
+        /* 열쇠 = 그 거래의 신고 내용 전부(txKey — 저장·본 기록·알림·개수·고르기가 모두 이 열쇠) — 같은 거래가 다음 날 자료에 다시 실려도 새 알림이 아니에요(engine #168) */
+        out.push({ id: 'tr-' + id + '-' + sigId(trades.map(t => txKey(d.code, 't', t)).sort().join(',')), kind: hi ? 'hi' : 'trade', tx: trades.map(t => txKey(d.code, 't', t)), pri, head: hi ? `${lab} 신고가 ${won(hi.p)}` : `${lab}에 새 거래가 있어요`, body, nums, at, tip, links, ask: [['~' + d.apt, `${d.apt} 시세 더 보기`]] });
       }
       const rents = rowsOf(S, 'rents', d).filter(t => renUp(t) != null);
       if (rents.length) {
         const r = rents[0], ch = renUp(r);
-        out.push({ id: 'rt-' + id + '-' + sigId([r.dt, r.dep, r.pre].join(':')), kind: 'rent', tx: [txKey(d.code, 'r', r)], pri: rel === 'search' || rel === 'cmp' ? 45 : 65, head: `${lab} 전세 ${ch >= 0 ? '갱신 계약이 올랐어요' : '갱신 계약이 내렸어요'}`,
+        out.push({ id: 'rt-' + id + '-' + sigId(txKey(d.code, 'r', r)), kind: 'rent', tx: [txKey(d.code, 'r', r)], pri: rel === 'search' || rel === 'cmp' ? 45 : 65, head: `${lab} 전세 ${ch >= 0 ? '갱신 계약이 올랐어요' : '갱신 계약이 내렸어요'}`,
           body: `${ymd8(r.dt)} 계약 전세가 ${won(r.dep)}이에요. 갱신 전 ${renPreTxt(r.pre, r.prem, r.pe, r.cr)}(같은 계약에 신고된 종전 계약)보다 ${(ch > 0 ? '+' : ch < 0 ? '−' : '') + Math.abs(Math.round(ch * 10) / 10)}%예요.${r.rr === 1 || r.rr === 0 || ch > RR_CAP ? ` ${renRrTxt(r.rr, ch).replace('5% 넘게 올라', '5%를 넘어')}${/요$/.test(renRrTxt(r.rr, ch)) ? '.' : '이에요.'}` : ''}`,
           nums: [{ k: '이번 전세', v: won(r.dep) }, { k: '갱신 전', v: +r.prem > 0 ? `${won(r.pre)}·월 ${won(r.prem)}` : won(r.pre) }], at, tip: '전세를 구하거나 내놓을 계획이면 보증금이 집값에 비해 안전한 수준인지 먼저 계산해 보세요.',
           links: [{ t: `${d.apt} 단지 정보 보기`, href: djHref(d, d.band) || 'mine/' }, { t: '전세 안전 확인', href: 'jeonse/safety/' }, { t: '전세 만기 체크리스트', href: 'jeonse/checklist/' }], ask: [] });
@@ -1174,8 +1174,10 @@
     if (/^(내 집|내 관심 단지)$/.test(t)) return m.kind === 'tax' && !/내 집|관심 단지/.test(w) ? 5 : 2; if (/^관심 지역 /.test(t) || t === '비슷한 가격대' || /^내 (청약 가점|일정)$/.test(t)) return 3; if (t === '최근 질문') return 4; if (t === '자체 분석' || m.kind === 'today') return 5; return 8; }
   /** 오늘 보여 줄 소식 고르기(대표 12/30 10:48): 의미 있는 소식은 모두 바로 보여 주고 숨기지 않음 · 내 관심 단지·지역 먼저 · 같은 소식은 한 번만 · 중요도 낮은 것은 뺌.
       첫 화면·원고 아래·저장된 기록이 모두 이 함수 하나를 씀. 카드 목록 → { show: [보일 번호(순서대로)], drop: [뺀 번호] } */
-  /** 거래 하나의 열쇠 = 구 코드 + 종류 + 공개 자료 한 줄 전부(지번·정확한 전용면적·날짜·금액·층·갱신권·종전 조건…). 칸을 골라 쓰면 빠뜨린 칸이 다른 거래를 같은 것으로 만듦(#985) */
-  const txKey = (code, k, t) => [code, k].concat(Object.keys(t || {}).sort().map(x => x + '=' + JSON.stringify(t[x]))).join('|');
+  /* 거래마다 우리가 계산해 붙인 값(직전 최고·비교율·신고가 표시) — 날마다 달라지므로 같은 거래인지 보는 데 쓰지 않음(다음 날 다시 실려도 새 소식이 아님, engine #168) */
+  const DERIVED = { pm: 1, pmd: 1, pn: 1, m2: 1, m2d: 1, dr: 1, hi: 1, up: 1 };
+  /** 거래 하나의 열쇠 = 구 코드 + 종류 + 공개 자료 한 줄의 신고 내용 전부(지번·정확한 전용면적·날짜·금액·층·갱신권·종전 조건…). 칸을 골라 쓰면 빠뜨린 칸이 다른 거래를 같은 것으로 만듦(#985) */
+  const txKey = (code, k, t) => [code, k].concat(Object.keys(t || {}).filter(x => !DERIVED[x]).sort().map(x => x + '=' + JSON.stringify(t[x]))).join('|');
   function pickNews(L) {
     L = L || []; const fl = t => String(t || '').replace(/[\s·,.…'"‘’“”]/g, ''), N = k => { const n = (L[k].nums || []); return n.map(x => x && x.v).filter(v => v != null).join('/'); }, my = L.find(m => m && m.kind === 'mydj'), drop = [], keys = new Set();
     /* 이미 '내 단지 이번 주'에 그대로 적힌 거래인지는 글자가 아니라 거래 열쇠(tx — 구·동·단지·면적·지번 + 종류 + 계약일·금액·층 또는 종전 조건)로만. 열쇠가 없거나 하나라도 다르면 남김(#985) */
