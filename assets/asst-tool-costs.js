@@ -152,14 +152,14 @@
       else if (pick.length) return stop(`원금 ${W(P)}은 사용자가 말한 대출 금액이 아니에요(말한 금액 ${uq(base.concat(der).map(v => ({ v }))).map(W).join('·')}) — 이번 질문의 원금으로 다시 부르거나 물어보세요`);
       else if (!known) return stop(`사용자는 대출 원금을 말하지 않았어요(말한 금액 ${said.all0.map(W).join('·')}은 집값·소득 같은 다른 금액) — 얼마를 빌리는지 물어보세요`); }
     else if (P > 0 && !known) return stop(`원금 ${W(P)}은 사용자가 말한 금액이 아니에요 — 말한 금액으로 부르거나 얼마를 빌리는지 물어보세요`);
-    /* 기간·금리·방식은 '이 원금의 조건'이라고 말할 수 있을 때만 앞말에서 가져옴:
-       ① 이번 말 ② 이 원금(P)을 말한 앞말 가운데 그 조건이 있는 가장 최근 말 ③ 그런 말이 없으면 앞 대화 전체에서 그 조건이 한 가지뿐일 때('4억이면?').
-       이 원금과 다른 대출의 조건이 섞여 있거나 한 말 안에 대출과 조건이 여럿이면 가져오지 않고 확인(#984) */
-    const PF = +a.principal;   // 바로잡은 뒤의 원금 — AI 가 넣은 옛 값으로 조건을 찾지 않음
-    const amt = x => { const R = loanRoles(x).filter(z => z.k === 'loan' || !z.k).map(z => z.v); return R.length ? R : o.money(x); }, prevL = (o.before || []).filter(loanish);
-    const srcOf = f => { if (f(o.now).length) return { v: f(o.now) }; const H = prevL.filter(x => f(x).length); if (!H.length) return { v: [] }; const own = H.find(x => amt(x).some(v => Math.abs(v - PF) < 0.5));
-      if (own) return new Set(amt(own)).size > 1 && new Set(f(own)).size > 1 ? { mix: 1 } : { v: f(own), own: 1 }; const all = new Set(H.flatMap(x => f(x))), who = new Set(H.flatMap(amt)); return all.size > 1 && who.size > 1 ? { mix: 1 } : { v: f(H[0]) }; };
-    const Y0 = srcOf(years), R0 = srcOf(rates), T0 = srcOf(types), G0f = x => [...String(x || '').matchAll(/거치\s*(?:기간\s*)?(\d+)\s*(년|개월)|(\d+)\s*(년|개월)\s*(?:은\s*|동안\s*)?거치/g)].map(m => +(m[1] || m[3]) * ((m[2] || m[4]) === '년' ? 12 : 1)), GR = srcOf(G0f);
+    /* 앞말의 조건을 가져오는 규칙(금액은 대출의 이름이 아님 — 같은 3억 대출이 둘일 수 있음, #984):
+       앞 대화에서 '금액과 조건을 함께 말한 대출'이 하나뿐이고, 이번 말이 그 대출이거나(같은 금액·금액 없음) 그 대출을 가정으로 바꾼 말('그럼 2억이면')일 때만 가져옴.
+       그런 대출이 둘 이상인데 조건이 다르거나, 이번 말이 새로운 대출이면 앞 조건을 붙이지 않고 확인 */
+    const PF = +a.principal, amt = x => { const R = loanRoles(x).filter(z => z.k === 'loan' || !z.k).map(z => z.v); return R.length ? R : o.money(x); }, prevL = (o.before || []).filter(loanish), G0f = x => [...String(x || '').matchAll(/거치\s*(?:기간\s*)?(\d+)\s*(년|개월)|(\d+)\s*(년|개월)\s*(?:은\s*|동안\s*)?거치/g)].map(m => +(m[1] || m[3]) * ((m[2] || m[4]) === '년' ? 12 : 1));
+    const said1 = prevL.filter(x => amt(x).length && (years(x).length || rates(x).length || types(x).length || G0f(x).length)), nowA = amt(o.now), sameA = !nowA.length || !said1.length || nowA.some(v => said1.some(x => amt(x).some(w => Math.abs(v - w) < 0.5))), asIf = /(그럼|그러면|만약|라면|이면|(?:원|억|만)\s*(?:대출)?\s*(?:이|으로\s*(?:하|바꾸|줄이|늘리))?면)/.test(String(o.now)), fresh = /(별도|신규|새로|새\s*대출|추가|다른\s*대출|또\s*(?:다른|하나)|(?:두|세|\d)\s*번째)/.test(String(o.now));
+    const srcOf = f => { if (f(o.now).length) return { v: f(o.now) }; const H = prevL.filter(x => f(x).length); if (!H.length) return { v: [] };
+      if (nowA.length && (fresh || (!sameA && !asIf))) return { mix: 1 }; if (said1.length > 1 && new Set(said1.flatMap(f)).size > 1) return { mix: 1 }; if (new Set(amt(H[0])).size > 1 && new Set(f(H[0])).size > 1) return { mix: 1 }; return { v: f(H[0]) }; };
+    const Y0 = srcOf(years), R0 = srcOf(rates), T0 = srcOf(types), GR = srcOf(G0f);
     if (Y0.mix || R0.mix || T0.mix || GR.mix) return multi([PF]);
     const fix = (k, L, name) => { if (!L.length) return null; if (a[k] != null && L.some(v => Math.abs(v - a[k]) < 1e-6)) return null; if (L.length === 1) { a[k] = L[0]; return null; } return stop(`사용자가 말한 ${name}은 ${L.join('·')}이에요 — ${name}마다 따로 부르세요`); };
     const yr = Y0.v, rt = R0.v, ty = T0.v; const s1 = fix('years', yr, '기간(년)') || fix('rate', rt, '금리(%)'); if (s1) return s1;
