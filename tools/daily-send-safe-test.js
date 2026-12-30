@@ -176,6 +176,15 @@ const OK = { ok: true, code: 201 }, REJ = { ok: false, code: 429 };
       check('⑥-D 09:00 뒤 결과 기록은 받고 다음 기기는 내주지 않음', a.items.length === 5 && r.ok && r.next && r.next.err === 'not_send_window' && G.st('accepted') === 5 && G.dyc().length === 5, r); }
     { const G = mkGas(rowsN(3)); G.now = T0 + 29.9 * MIN; G.post(Q('aaaaaaaa-bbbbbbbb')); G.now = T0 + 30 * MIN; const b = G.post(Q('aaaaaaaa-bbbbbbbb')), c = G.post(Q('dddddddd-eeeeeeee', { free: 'aaaaaaaa-bbbbbbbb' }));
       check('⑥-D 답이 유실된 요청을 09:00 뒤 다시 물어도 명단을 주지 않음(기록은 그대로)', b.err === 'not_send_window' && c.err === 'not_send_window' && G.st('claimed') === 3, [b, c]); } }
+  /* 앱 기기(FCM)도 한 실행 외부 요청 50번 안 · 설정 오류로 신청 줄을 지우지 않음(ChatGPT #998 반례 2종) */
+  { const kp = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }), envA = Object.assign({}, env, { VAPID_PUBLIC_KEY: 'p', FCM_SA_JSON: JSON.stringify({ client_email: 'x@p', private_key: kp.privateKey.export({ type: 'pkcs8', format: 'pem' }), project_id: 'z' }) });
+    const appRow = i => row(i, { 1: "'" + M.APP_PUSH + 'tok_' + i + ':' + 'x'.repeat(60) });
+    for (const [nm, st1, body, lose, keep] of [['정상', 200, {}, 0, 1], ['401', 401, {}, 0, 1], ['403', 403, {}, 0, 1], ['404 설정 오류', 404, { error: { status: 'NOT_FOUND' } }, 0, 1], ['429', 429, {}, 0, 1], ['503', 503, {}, 0, 1], ['만료', 404, { error: { details: [{ errorCode: 'UNREGISTERED' }] } }, 0, 0], ['정상·답 유실', 200, {}, 1, 1], ['401·답 유실', 401, {}, 1, 1], ['403·답 유실', 403, {}, 1, 1], ['인증 서버 오류·답 유실', 'oauth', {}, 1, 1]]) {
+      M.fcmReset(); let n = 0, oa = 0; const seen = {}, G = mkGas(Array.from({ length: 100 }, (_, i) => appRow(i)), lose ? { lose: b => { if (b.action !== 'pushDailyLedger') return false; const k = b.request; seen[k] = (seen[k] || 0) + 1; return seen[k] <= 2; } } : {});
+      const net = async u => { n++; await new Promise(r => setImmediate(r)); if (/oauth2/.test(u)) { oa++; return new Response(JSON.stringify(st1 === 'oauth' ? {} : { access_token: 'A', expires_in: 3599 }), { status: st1 === 'oauth' ? 500 : 200 }); } return new Response(JSON.stringify(body), { status: st1 }); };
+      G.now = T0; const r = await M.dailyMorning(envA, T0, { dy, gas: G.gas, fetch: net, clock: () => 0 }), req = 1 + n + 2 * G.calls.length;
+      check('⑥-앱 ' + nm + ': 외부 요청 50 이하 · 결과 기록 끝남 · 인증 1번', req <= 50 && r.recorded === true && oa === 1 && G.st('claimed') === 0, [req, oa, r]);
+      check('⑥-앱 ' + nm + ': 신청 줄 ' + (keep ? '그대로' : '만료만 지움'), keep ? G.sheets['알림신청'].rows.length === 100 : G.sheets['알림신청'].rows.length === 100 - G.st('gone') && G.st('gone') > 0, G.sheets['알림신청'].rows.length); } }
   { const G = mkGas(rowsN(40)), F = mkPush(); await run(G, F); const v2 = mk(2); await run(G, F, T0 + 10 * MIN, { dy: v2 });
     check('⑥ 같은 날 v2 로 고쳐도 한 기기 하루 한 번 — 못 받은 15대만 v2', F.dev() === 40 && F.max() === 1 && G.led().map(x => x.okN).join() === '25,15', G.led());
     G.now = T0 + 24 * 60 * MIN; const d3 = { id: 'daily-20261230-v1', day: '2026-12-30', text: dy.text }; d3.sha256 = sha(d3.text); const F2 = mkPush(); await M.dailyMorning(env, G.now, { dy: d3, gas: G.gas, sendOne: F2.send, clock: () => 0, maxReq: 500 });

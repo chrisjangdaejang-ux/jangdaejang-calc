@@ -394,7 +394,8 @@ export async function omAckCheck(env, now, deps) {
 export const APP_PUSH = 'https://fcm.googleapis.com/zyapp/';
 export const isAppPush = e => String(e || '').indexOf(APP_PUSH) === 0;
 const b64uStr = s => b64u(enc.encode(s));
-let fcmTok = null, wait = null;   // { tok, exp, pid } · 동시에 5대를 보내도 토큰은 한 번만 받음(외부 요청 한도)
+const FCM_REST = 60000;   // 설정·권한 문제가 나면 1분 동안 구글을 다시 부르지 않음(기기마다 인증을 다시 받아 외부 요청 50번 한도를 넘지 않게 — ChatGPT #998)
+let fcmBad = null, fcmTok = null, wait = null;   // { tok, exp, pid } · 동시에 5대를 보내도 토큰은 한 번만 받음(외부 요청 한도)
 
 export function parseSA(json) {
   const sa = typeof json === 'string' ? JSON.parse(json) : json;
@@ -430,14 +431,15 @@ async function newToken(env, t, fetchF) {
   return fcmTok;
 }
 
-export function fcmReset() { fcmTok = null; wait = null; }
+export function fcmReset() { fcmTok = null; wait = null; fcmBad = null; }
 
 /** data: 웹 푸시와 같은 칸 객체. opt: { ttl(초), collapse(같은 원고 다시 보냄이 첫 발송을 바꿔치기하지 않게 기본 없음) } */
 export async function fcmSend(env, token, data, opt, fetchF, now) {
   if (!env || !env.FCM_SA_JSON) return { ok: false, code: 'nokey' };
   if (!/^[A-Za-z0-9_:\-]{20,4096}$/.test(String(token || ''))) return { ok: false, code: 'bad', why: 'token' };
+  const t0 = now || Date.now(); if (fcmBad && t0 - fcmBad.at < FCM_REST && t0 >= fcmBad.at) return { ok: false, code: 'auth', why: 'rest' };
   let a;
-  try { a = await fcmAccess(env, now, fetchF); } catch (e) { return { ok: false, code: 'auth', why: String(e.message || e).slice(0, 40) }; }
+  try { a = await fcmAccess(env, now, fetchF); } catch (e) { if (!/held|late/.test(String(e && e.message))) fcmBad = { at: t0, why: 'token' }; return { ok: false, code: 'auth', why: String(e.message || e).slice(0, 40) }; }
   const d = {};
   Object.keys(data || {}).forEach(k => { if (/^[a-z]{1,8}$/.test(k) && data[k] != null) d[k] = String(data[k]).slice(0, 700); });
   const android = { priority: 'HIGH', ttl: Math.max(0, Math.min(2419200, (opt && opt.ttl) || 4 * 3600)) + 's' };
@@ -450,8 +452,8 @@ export async function fcmSend(env, token, data, opt, fetchF, now) {
   const j = await r.json().catch(() => ({}));
   if (r.ok) return { ok: true, code: 'ok', name: String(j.name || '').split('/').pop().slice(0, 40) };
   const st = (j.error && j.error.details || []).map(x => x && x.errorCode).filter(Boolean)[0] || (j.error && j.error.status) || '';
-  if (r.status === 404 || st === 'UNREGISTERED') return { ok: false, code: 'gone', gone: true };
-  if (r.status === 401 || r.status === 403) { fcmTok = null; return { ok: false, code: 'auth', why: st }; }
+  if (st === 'UNREGISTERED') return { ok: false, code: 'gone', gone: true };   // FCM 이 '이 토큰은 끝났다'고 밝힌 것만 신청 줄을 지움. 그냥 404(프로젝트·주소 설정 오류)로 멀쩡한 기기를 지우지 않음(ChatGPT #998)
+  if (r.status === 401 || r.status === 403 || r.status === 404) { if (r.status === 401) fcmTok = null; fcmBad = { at: now || Date.now(), why: st || String(r.status) }; return { ok: false, code: 'auth', why: st }; }   // 설정·권한 문제 = 안 나감이 확실
   if (r.status === 429 || r.status >= 500) return { ok: false, code: 'retry', why: st || String(r.status) };
   return { ok: false, code: 'bad', why: st || String(r.status) };
 }
