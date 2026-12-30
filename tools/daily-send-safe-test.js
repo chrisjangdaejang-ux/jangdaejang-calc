@@ -358,7 +358,7 @@ const OK = { ok: true, code: 201 }, REJ = { ok: false, code: 429 };
     const K2 = JSON.stringify({ p: pub, a: M.b64u(new Uint8Array(16).fill(7)) });
     const kr = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }), SA = () => JSON.stringify({ client_email: 'x@p', private_key: kr.privateKey.export({ type: 'pkcs8', format: 'pem' }), project_id: 'z' });
     const doRun = async (n, o) => {   // o: ac(i) 처음 계정 · lose(b, 몇 번째 서버 요청, G) 참이면 처리하고 답만 유실 · from 시작 시각 · ms 서버 한 번에 걸리는 시간
-      const G = mkGas(Array.from({ length: n }, (_, i) => { const r = row(i); r[7] = K2; r[9] = o.ac(i); if (o.fcm && o.app(i)) r[1] = "'" + M.APP_PUSH + 'tok_' + i + ':' + 'x'.repeat(60); return r; })), kv = new Map(), cnt = {}; if (o.fcm) M.fcmReset(); let web = 0, al = null, t = at(o.from || '08:50:00'), k = 0, req = 0, maxReq = 0, alarms = 0, late = 0, mg = 0; const cron = (o.cron || []).map(at);
+      const G = mkGas(Array.from({ length: n }, (_, i) => { const r = row(i); r[7] = K2; r[9] = o.ac(i); if (o.own && o.own(i)) r[8] = 1; if (o.fcm && o.app(i)) r[1] = "'" + M.APP_PUSH + 'tok_' + i + ':' + 'x'.repeat(60); return r; })), kv = new Map(), cnt = {}; if (o.fcm) M.fcmReset(); let web = 0, al = null, t = at(o.from || '08:50:00'), k = 0, req = 0, maxReq = 0, alarms = 0, late = 0, mg = 0; const cron = (o.cron || []).map(at);
       const D0 = Date.now, F0 = globalThis.fetch, L0 = console.log, st = { get: async x => Array.isArray(x) ? new Map() : kv.get(x), put: async (x, v) => { kv.set(x, v); }, delete: async x => kv.delete(x), getAlarm: async () => al, setAlarm: async v => { al = v; } };
       const L = new Ledger({ storage: st, blockConcurrencyWhile: f => f() }, Object.assign({}, env, { VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: jw.d }, o.fcm ? { FCM_SA_JSON: SA() } : {}));
       Date.now = () => t; globalThis.fetch = async (u, x) => { req++; u = String(u); if (/daily-msg/.test(u)) { mg++; if (o.msg && o.msg(mg)) throw Error('net'); return new Response(JSON.stringify(o.dy ? o.dy(k) : dy)); }
@@ -368,7 +368,7 @@ const OK = { ok: true, code: 201 }, REJ = { ok: false, code: 429 };
         web++; const i = +/(\d+)$/.exec(u)[1]; cnt[i] = (cnt[i] || 0) + 1; if (t >= at('09:00:00')) late++; return { status: 201 }; };
       try { console.log = () => {}; await L.dailyArm(); while ((al !== null || cron.length) && alarms < 90) { if (cron.length && (al === null || cron[0] <= Math.max(t, al))) { t = Math.max(t, cron.shift()); await L.dailyArm(); continue; } t = Math.max(t, al); al = null; req = 0; alarms++; await L.alarm(); maxReq = Math.max(maxReq, req); } } finally { Date.now = D0; globalThis.fetch = F0; console.log = L0; }
       if (o.fcm) M.fcmReset();
-      return { G, dev: Object.keys(cnt).length, max: Math.max(0, ...Object.values(cnt)), late, maxReq, alarms, end: !kv.has('daily'), web, fail: kv.get('dailyFail') };
+      return { G, dev: Object.keys(cnt).length, max: Math.max(0, ...Object.values(cnt)), late, maxReq, alarms, cnt, end: !kv.has('daily'), web, fail: kv.get('dailyFail') };
     };
     const good = (r, n) => r.dev === n && r.max === 1 && r.late === 0 && r.maxReq <= 50 && r.end && r.G.st('claimed') === 0 && r.G.st('accepted') === n, show = r => [r.dev, r.max, r.late, r.maxReq, r.alarms, r.G.dyc().map(x => x[3])];
     const chg = (G, ids, v) => ids.forEach(i => { G.sheets['알림신청'].rows[i][9] = v(i); });
@@ -377,6 +377,12 @@ const OK = { ok: true, code: 201 }, REJ = { ok: false, code: 429 };
       const r = await doRun(30, { ac: A, app, fcm: t => t < at('08:50:00') + sec * 1000 ? code : 200, lose: () => false }); check(`⑫ ${code} ${dn} 뒤 복구 · ${nm} — 모두 한 번씩`, good(r, 30) && !r.fail, [show(r).slice(0, 5), r.fail]); }
     for (const [nm, app, w] of [['앱 30대', () => true, 0], ['앱 15대 · 웹 15대', i => i % 2 === 0, 15]]) { const r = await doRun(30, { ac: A, app, fcm: () => 403, lose: () => false });
       check(`⑫ 끝까지 고장 · ${nm} — 웹은 모두 받고 앱은 못 보낸 대수가 장애로 남음 · 09시 뒤 0`, r.dev === w && r.late === 0 && r.maxReq <= 50 && r.end && r.G.st('claimed') === 0 && r.G.st('rejected') + r.G.st('failed') === 0 && r.fail && r.fail.why === 'app_rest' && r.fail.total === 30 - w, [show(r).slice(0, 5), r.fail]); }
+    for (const [nm, f, rec] of [['정상', () => 200, 1], ['1분 고장 뒤 복구', t => t < at('08:51:00') ? 403 : 200, 1], ['끝까지 고장', () => 403, 0]]) {   // ChatGPT #998 12/30 22:00 — 앱을 명단에서 먼저 빼면 대표 계정 보호가 풀림
+      let r = await doRun(3, { ac: i => A(i === 2 ? 9 : 1), own: i => i === 0, app: i => i !== 1, fcm: f, lose: () => false });
+      check(`⑫ ${nm}: 대표 앱·같은 계정 웹에는 공용 원고 0 · 일반 앱만`, !r.cnt[0] && !r.cnt[1] && (r.cnt[2] || 0) === rec && (rec ? !r.fail : r.fail && r.fail.total === 1), [r.cnt, r.fail]);
+      r = await doRun(3, { ac: i => A(i === 2 ? 9 : 1), app: i => i !== 1, fcm: f, lose: () => false });
+      check(`⑫ ${nm}: 같은 계정 앱·웹은 한 대만 · 못 보낸 수는 사람 기준`, (r.cnt[0] || 0) + (r.cnt[1] || 0) === 1 && (r.cnt[2] || 0) === rec && (rec ? !r.fail : r.fail && r.fail.total === 1), [r.cnt, r.fail]);
+      r = await doRun(2, { ac: i => A(i), app: () => true, fcm: f, lose: () => false, own: i => i === 0 }); check(`⑫ ${nm}: 대표 앱은 못 보낸 수에도 넣지 않음`, !r.cnt[0] && (r.cnt[1] || 0) === rec && (rec ? !r.fail : r.fail && r.fail.total === 1), [r.cnt, r.fail]); }
     { const r = await doRun(30, { ac: A, from: '08:30:00', cron: ['08:40:00', '08:50:00'], app: () => true, fcm: t => t < at('08:41:30') ? 403 : 200, lose: (b, k) => k === 2 || k === 9 }); check('⑫ 고장 중 10분 예약 실행이 겹치고 서버 답도 유실 — 모두 한 번씩', good(r, 30), show(r).slice(0, 5)); }
     for (const [nm, a0, a1] of [['다른 계정으로', A, i => A(100 + i)], ['로그인', () => '', A], ['로그아웃', A, () => '']]) for (const n of [1, 6]) {
       const r = await doRun(n, { ac: a0, lose: (b, k, G) => k === 1 && (chg(G, [0, 1, 2, 3, 4].filter(i => i < n), a1), true) });

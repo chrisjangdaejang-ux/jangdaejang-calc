@@ -15042,7 +15042,8 @@ const DAILY_MID = /^daily-(\d{8})-v\d{1,3}$/;
 /** 받을 기기 고르기(순수 계산). o 없이 부르면 명단만(최대 200). o = {claims: 오늘 기기별 기록, run: 이번 실행 번호, limit}:
     오늘 이미 잡힌 기기(보내는 중·접수·불명·만료)는 빼고, '확정 거절'만 있는 기기는 다른 실행에서 DYC_TRY 번까지 다시 고름(아직 한 번도 안 보낸 기기가 먼저) */
 function pushDailyTargetsPlan(rows, fixedId, ledger, mid, msha, o) {
-  const fresh = [], again = [], seen = {}, held = {}, tries = {}, lim = o && o.limit || 200; let total = 0, withKey = 0, owner = 0, badKey = 0, dup = 0;
+  const fresh = [], again = [], seen = {}, held = {}, tries = {}, lim = o && o.limit || 200; let total = 0, withKey = 0, owner = 0, badKey = 0, dup = 0, napp = 0;   // napp = 앱 발송이 쉬는 동안 기다리는 앱 기기 수
+  const rest = r => !!(o && o.noapp) && /^'?https:\/\/fcm\.googleapis\.com\/zyapp\//.test(String(r[1] || ''));
   (o && o.claims || []).forEach(c => { if (c.st === 'released') return; if (c.st !== 'rejected' || c.req.split('-')[0] === o.run) held[c.k] = 1; else tries[c.k] = (tries[c.k] || 0) + 1; });
   /* 같은 계정은 하루 한 대만:
      ① 오늘 그 계정에 이미 보냈거나(접수) 보냈을 수 있으면(불명·보내는 중) 다른 기기에는 안 보냄 — 받은 기기를 끄거나 지워도(발송 줄에 남긴 계정 표식으로 확인)
@@ -15051,7 +15052,7 @@ function pushDailyTargetsPlan(rows, fixedId, ledger, mid, msha, o) {
   const live = r => { try { const y = JSON.parse(String(r[7] || '') || 'null'); return Number(r[2]) === 1 && !!y && !!y.p && !!y.a && pushKeyUsable(y.p, y.a); } catch (e) { return false; } };
   (Array.isArray(rows) ? rows : []).forEach((r, i) => { const a = String(r[9] || ''); if (!r[0] || !PUSH_ACCT.test(a)) return; acOf[String(r[0])] = a; if (live(r)) (grp[a] = grp[a] || []).push({ r: r, i: i, n: tries[String(r[0])] || 0 }); });
   (o && o.claims || []).forEach(c => { if (['released', 'gone', 'failed', 'rejected'].indexOf(c.st) >= 0) return; const a = c.ac || acOf[c.k]; if (a) done[a] = 1; });
-  Object.keys(grp).forEach(a => { const L = grp[a], can = L.filter(x => !held[String(x.r[0])] && x.n < DYC_TRY), lo = Math.min.apply(null, can.map(x => x.n));
+  Object.keys(grp).forEach(a => { const L = grp[a], can0 = L.filter(x => !held[String(x.r[0])] && x.n < DYC_TRY), web = can0.filter(x => !rest(x.r)), can = web.length ? web : can0, lo = Math.min.apply(null, can.map(x => x.n));
     const me = can.filter(x => o && o.mine && o.mine[String(x.r[0])]);   // 응답이 유실돼 같은 요청으로 다시 물은 것이면 이미 잡은 기기를 그대로
     const b = done[a] || L.some(x => isO(x.r)) || !can.length ? null : me[0] || pushAcctBest(can.filter(x => x.n === lo), o && o.lat, o && o.now || Date.now());
     L.forEach(x => { if (!isO(x.r) && x !== b) skip[String(x.r[0])] = 1; }); });
@@ -15064,11 +15065,12 @@ function pushDailyTargetsPlan(rows, fixedId, ledger, mid, msha, o) {
     if (skip[k]) { seen[k] = 1; dup++; return; }   // 같은 계정의 다른 기기로 보냄
     if (!pushKeyUsable(ky.p, ky.a)) { badKey++; return; }   // 암호화할 수 없는 키는 보내도 실패 — 대상에서 빼고 수를 셈(#341)
     if (o && (!/^k[a-f0-9]{32}$/.test(k) || held[k] || (tries[k] || 0) >= DYC_TRY)) return;
-    seen[k] = 1; (tries[k] ? again : fresh).push({ id: k.slice(1), e: String(r[1] || '').replace(/^'/, ''), p: ky.p, a: ky.a, ac: acOf[k] || '' });
+    seen[k] = 1; if (rest(r)) { napp++; return; }
+    (tries[k] ? again : fresh).push({ id: k.slice(1), e: String(r[1] || '').replace(/^'/, ''), p: ky.p, a: ky.a, ac: acOf[k] || '' });
   });
   const sent = !o && (Array.isArray(ledger) ? ledger : []).some(x => x && x.mid === mid && x.msha === msha && x.status === 'accepted');
   const all = fresh.concat(again);
-  return { items: sent ? [] : all.slice(0, lim), sent: sent, total: total, withKey: withKey, owner: owner, badKey: badKey, dup: dup, left: Math.max(0, all.length - lim) };
+  return { items: sent ? [] : all.slice(0, lim), sent: sent, total: total, withKey: withKey, owner: owner, badKey: badKey, dup: dup, napp: napp, left: Math.max(0, all.length - lim) };
 }
 var PUSH_ACCT = /^h[0-9a-f]{24}$/;
 /** 같은 계정 기기 가운데 보낼 한 대: 최근 14일 안에 60분 안쪽으로 도착한 기기 → 도착·열림이 가장 최근 → 나중에 켠 기기 */
@@ -15167,10 +15169,8 @@ function pushDailyTargets(b) {
   const S = pushDailyState(P, day); if (S.err) { pushDailyErrNote(day, S.err); return { ok: false, err: S.err }; }
   const base = { ok: true, proto: 2, request: req };
   if (S.ledger.some(x => x.day === day && x.p !== 2)) return Object.assign(base, { items: [], sent: true, left: 0, hold: 'legacy' });
-  const psh = book().getSheetByName(SH_PUSH), all = psh ? pushRows(psh) : [], isApp = r => /^'?https:\/\/fcm\.googleapis\.com\/zyapp\//.test(String(r[1] || '')), rows = all.filter(r => Number(b.noapp) !== 1 || !isApp(r)), ref = b.mid + ':' + b.msha;   // noapp: 앱 발송 설정이 고장 난 동안 앱 기기는 잡지 않음(실패로 적지 않고 다음 실행에서 다시)
+  const psh = book().getSheetByName(SH_PUSH), rows = psh ? pushRows(psh) : [], na = Number(b.noapp) === 1, ref = b.mid + ':' + b.msha;   // noapp: 앱 발송 설정이 고장 난 동안 앱 기기는 잡지 않음(실패로 적지 않고 다음 실행에서 다시). 명단에서 미리 빼지 않고 고르는 함수가 전체 명단을 보고 판단(대표 계정·같은 계정 보호가 풀리지 않게 — ChatGPT #998)
   const fx = P.getProperty('PUSH_TEST_ENABLED') === '1' ? String(P.getProperty('PUSH_TEST_DEVICE_ID') || '') : '', fixed = /^[a-f0-9]{32}$/.test(fx) ? fx : '';
-  /* 앱을 빼고 물은 동안 아직 못 받은 앱 기기 수(대수만) — Worker 가 '보낼 곳 없음'으로 끝내지 않고 설정이 풀릴 때까지 다시 봄(ChatGPT #998: 1분 장애 뒤 30대 누락) */
-  if (Number(b.noapp) === 1) { const dn = {}; S.claims.forEach(c => { if (['released', 'rejected'].indexOf(c.st) < 0) dn[c.k] = 1; }); base.napp = all.filter(r => isApp(r) && Number(r[2]) === 1 && !dn[String(r[0])]).length; }
   const lat = parseJ(P.getProperty('PUSH_LAT'), {});
   /* 새 원고로 이어 갈 때(#978): Worker 가 '답을 못 받아 한 대도 시작하지 않은 번호'(free)라고 알린 것 가운데 아직 '보내는 중'인 줄만 놓아줌 — 접수·불명·실패·다른 번호의 줄은 그대로 */
   const fr = DYC_REQ.test(String(b.free || '')) ? String(b.free) : '', ho = fr ? S.claims.filter(c => c.st === 'claimed' && c.req !== req && (c.req === fr || c.req.indexOf(fr + 'v') === 0)) : [];
@@ -15183,17 +15183,17 @@ function pushDailyTargets(b) {
     /* 새 요청과 똑같이 전체 명단·다른 요청의 기록으로 다시 확인(그사이 계정이 바뀌거나 대표 기기가 생겼을 수 있음 — #978). 이 요청이 잡은 기기만 돌려줌 */
     const others = S.claims.filter(c => c.req !== req), mac = {}, oac = {}; mine.forEach(c => { mac[c.k] = c.ac; });
     others.forEach(c => { if (c.ac && ['released', 'gone', 'failed', 'rejected'].indexOf(c.st) < 0) oac[c.ac] = 1; });
-    const p = pushDailyTargetsPlan(rows, fixed, [], '', '', { claims: others, run: req.split('-')[0], limit: 1e6, lat: lat, now: now, mine: has });
+    const p = pushDailyTargetsPlan(rows, fixed, [], '', '', { claims: others, run: req.split('-')[0], limit: 1e6, lat: lat, now: now, noapp: na, mine: has });
     /* 잡을 때 계정으로 다른 기기가 이미 받았거나, 그사이 그 기기의 로그인 계정이 바뀌었으면 놓아줌(다음 요청에서 지금 계정 기준으로 다시 고름 — 기록의 계정과 실제 받은 사람이 달라지지 않게) */
     p.items = p.items.filter(t => { const m = mac['k' + t.id] || ''; return has['k' + t.id] && m === (t.ac || '') && !(m && oac[m]); });
     p.items.forEach(t => { ok['k' + t.id] = 1; });   // 그사이 아침을 끄거나 탈퇴·대표 전환한 기기는 '안 보냄'으로(Worker 는 아직 답을 못 받아 시작 전)
     const off = mine.filter(c => c.st === 'claimed' && !ok[c.k]); off.forEach(c => { c.st = 'released'; });
     pushDailyCommit(P, S, b, day, now, false, () => { off.forEach(c => S.sh.getRange(c.i, 4, 1, 2).setValues([[c.st, now]])); });
     /* 남은 기기 수는 놓아준 것을 저장한 뒤에 셈 — 방금 놓아준 기기(바뀐 계정으로 다시 고를 수 있음)가 빠지면 Worker 가 '보낼 곳 없음'으로 끝내 09:00 마감 전에 못 받음(#978) */
-    const rest = pushDailyTargetsPlan(rows, fixed, [], '', '', { claims: S.claims, run: req.split('-')[0], limit: 1, lat: lat, now: now });
-    return Object.assign(base, { items: pushNoAcct(p.items), sent: false, total: rest.total, withKey: rest.withKey, owner: rest.owner, badKey: rest.badKey, dup: rest.dup, left: rest.items.length + rest.left });
+    const rest = pushDailyTargetsPlan(rows, fixed, [], '', '', { claims: S.claims, run: req.split('-')[0], limit: 1, lat: lat, now: now, noapp: na });
+    return Object.assign(base, { items: pushNoAcct(p.items), sent: false, total: rest.total, withKey: rest.withKey, owner: rest.owner, badKey: rest.badKey, dup: rest.dup, left: rest.items.length + rest.left, napp: rest.napp });
   }
-  const p = pushDailyTargetsPlan(rows, fixed, [], '', '', { claims: S.claims, run: req.split('-')[0], limit: lim, lat: lat, now: now });
+  const p = pushDailyTargetsPlan(rows, fixed, [], '', '', { claims: S.claims, run: req.split('-')[0], limit: lim, lat: lat, now: now, noapp: na });
   pushBadKeyNote(P, day, p.badKey);
   if (p.items.length) {
     const sh = S.sh || uSheet(SH_DYC, DYCH), at = sh.getLastRow() + 1, add = p.items.map(t => [ref, 'k' + t.id, req, 'claimed', now, t.ac || '']), room = at + add.length - 1 - sh.getMaxRows();
