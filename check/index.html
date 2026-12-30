@@ -471,18 +471,16 @@ function oneSure(u, q, pd, raw) {
   if (!u || nq.length < 2 || !n || /^\(?[\d\-]+\)?$/.test(n)) return false;   // 이름 없는 건물(동 + 지번)은 늘 고르게
   if (exact(n) !== nq && exact(bldName(u)) !== nq) return false;
   if (pd && !CK.dongHit(u.d, pd)) return false;
-  /* 12/30 ChatGPT QA(#994): 글에 지번·주소를 따로 적었으면('지번: 1259'·'상계동 1259'·'(161)'·도로명) 그 번호가 후보 지번과 똑같을 때만.
-     파서가 지번을 못 읽어도 글 원문에서 찾아 견주고, 도로명 주소처럼 견줄 수 없는 주소가 있으면 바로 열지 않음 */
-  const t = String(raw || '');
-  if (/[가-힣\d]+(?:로|길)\s*\d+(?:-\d+)?(?:\s*번길)?/.test(t.replace(/[가-힣]+(?:역|공원)/g, ''))) return false;
-  const js = [], add = (a, b) => js.push(String(+a) + (b && +b ? '-' + (+b) : ''));
-  for (const m of t.matchAll(/지번\s*[:：]?\s*(?:산\s*)?(\d{1,5})(?:\s*-\s*(\d{1,5}))?/g)) add(m[1], m[2]);
-  for (const m of t.matchAll(/(?:동|리|가)\s*,?\s*(?:산\s*)?(\d{1,5})(?:-(\d{1,5}))?(?=\s|$|[,)\]·]|번지)(?!\s*(?:층|평|㎡|m|억|만|원|%|호|세대|동|년|차|단지|개월|일))/g)) add(m[1], m[2]);
-  for (const m of t.matchAll(/\((\d{1,5})(?:-(\d{1,5}))?\)/g)) add(m[1], m[2]);
-  if (!js.length) return true;
-  const uj = String(u.j || (/\(([\d\-]+)\)$/.exec(n) || [])[1] || '').trim(); if (!uj) return false;
-  const ujn = (([a, b]) => String(+a) + (b && +b ? '-' + (+b) : ''))(uj.split('-'));
-  return js.every(j => j === ujn);
+  /* 12/30 ChatGPT QA(#994) 두 차례: 글에 주소·지번이 보이면 정규식으로 뽑아 견주는 방식은 '주소: 개포동 162번'·'1258 - 4'·'산 1258' 같은 변형에서 계속 새어 나감(fail-open)
+     → 주소·지번으로 보이는 것이 하나라도 있으면 바로 열지 않고 손님이 후보(동·지번 표시)를 직접 고르게 함(fail-closed). 주소 없이 이름만 적은 글만 바로 엶 */
+  const t = String(raw || '').replace(/\d+(?:\.\d+)?\s*(?:㎡|m2|m²|평형?|층|억|천|만|원|%|호|세대|년|개월|일|분|km|m\b)/gi, ' ');   // 면적·층·값·호수 같은 숫자는 주소가 아님
+  if (/주소|소재지|지번|번지|번길|도로명|위치\s*[:：]/.test(t)) return false;
+  if (/[가-힣\d]+(?:로|길)\s*\d/.test(t)) return false;                                  // 도로명 주소
+  if (/\d\s*[-‐–]\s*\d/.test(t)) return false;                                            // 본번-부번(보증금/월세 '700/20'은 빗금이라 해당 없음)
+  if (/(?:동|리|가|읍|면)\s*[,.)\]]?\s*(?:산\s*)?\d/.test(t)) return false;               // '개포동 162'·'(개포동) 162'·'애월읍 123'·'상계동 산 1258'
+  if (/\(\s*(?:산\s*)?\d+\s*\)/.test(t)) return false;                                     // '(1259)'
+  if (/(?:^|\n)\s*(?:산\s*)?\d{1,5}\s*(?:번|\.|$)/m.test(t)) return false;                   // 지번만 따로 적은 줄
+  return true;
 }
 const yrOf = u => S.t === 'offi' ? u.by : u.y;
 const bldName = u => { const n = String(u.n || '').replace(/\([\d\-]+\)$/, '').trim(); return n && !/^\(?[\d\-]+\)?$/.test(n) ? n : `${u.d} ${u.j || ''}`.trim(); };   // 이름 없는 건물은 '동 + 지번'(대표 12/25 13:17 — 지번으로 찾을 수 있게, 예전엔 첫 글자만 보였음)
