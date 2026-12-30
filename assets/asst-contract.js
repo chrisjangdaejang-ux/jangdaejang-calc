@@ -19,10 +19,16 @@
     market_temp: '【역할】 거래 분위기 지표만. 가격 금액이 없음 — 가격 수준을 물으면 area_trades 도 부르세요.' };
   const hasPlace = p => !!(p && (p.region || p.q));
   const flat = s => String(s || '').replace(/[\s·,."'‘’“”()\[\]]/g, '');
-  /* 앞에서 말한 여러 곳을 함께 묻는 말 — 앞의 곳도 물은 것이므로 막지 않음 */
-  const COMP = /(비교|견주|둘\s*(?:중|다|이|을|의)|두\s*(?:곳|군데|동네|지역)|세\s*(?:곳|군데)|각각|어느\s*(?:쪽|동네)|어디가\s*더)/;
-  /* 앞에서 말한 곳으로 돌아가거나 여러 곳을 견준다는 말 */
-  const BACK = /(처음|아까|먼저|이전|전에|앞서|앞에|예전|원래|다시|되돌|돌아|비교|견주|차이|보다|둘|두\s*(?:곳|군데|동네|지역)|세\s*(?:곳|군데)|모두|전부|각각|지금까지|어디가|어느\s*(?:곳|쪽|동네))/;
+  /* 이번 말이 가리키는 '앞의 곳'(#982): '다시·비교·각각·이전' 같은 낱말은 기간·면적·거래를 견주는 말일 수 있어 근거가 아님. 곳을 가리키는 이름씨(동네·지역·곳)를 꾸며 '어느 앞의 곳'인지 밝힌 말만 근거로 봄.
+     → { first: 1 } 처음 말한 곳 · { prev: 1 } 앞의 곳 · { n: 견주는 곳의 수(최근 것부터, 99 = 전부) } · null */
+  const PN = '(?:곳|동네|지역|데)(?!\\s*(?:말고|빼고|제외))', SAY = '(?:말한|말했던|말씀드린|본|봤던|물은|물어본|물어봤던|얘기한|얘기했던|이야기한|이야기했던|조회한|찾아본|찾던|보여\\s*준|알려\\s*준)';
+  const FIRSTP = new RegExp(`(?:맨\\s*)?(?:처음|애초)에?\\s*(?:${SAY}\\s*)?(?:그\\s*)?${PN}|원래\\s*${SAY}\\s*(?:그\\s*)?${PN}`), PREVP = new RegExp(`(?:아까|먼저|이전에?|전에|앞에서?|앞서|예전에|직전에?)\\s*${SAY}\\s*(?:그\\s*)?${PN}|(?:바로\\s*전|이전|직전|앞)\\s*${PN}`);
+  const MANYP = /(두|세|네|양|여러|모든)\s*(?:곳|군데|동네|지역)/, TWO = /둘\s*(?:중|다|을|이|은|의|만)|어느\s*(?:동네|지역)\S{0,2}\s*더|어디가\s*더/, SETP = /(?:지금까지|앞에서|아까)\s*(?:말한|본|물은|물어본)\s*(?:곳|동네|지역)(?:들|\s*(?:모두|전부|다))/;
+  function backRef(x, o) { const s = String(x || '');
+    if (SETP.test(s)) return { n: 99 }; const m = MANYP.exec(s); if (m) return { n: { 두: 2, 양: 2, 세: 3, 네: 4 }[m[1]] || 99 };
+    /* '둘 중·어디가 더'는 곳을 적지 않은 말이라, 같은 말에 견줄 다른 것(기간·면적·거래·종류)이나 한 동네 안이라는 말이 있으면 곳의 견줌으로 보지 않음 */
+    if (TWO.test(s) && !/\d|(?:그|이|저)\s*(?:동네|지역|곳)|거기|여기|에서|단지|평|면적|기간|올해|작년/.test(s) && !periodTok(s).length && dealTok(s.replace(/전세가?율/g, '')).length < 2 && !(o.kinds && o.kinds(s).length > 1)) return { n: 2 };
+    if (FIRSTP.test(s)) return { first: 1 }; if (PREVP.test(s)) return { prev: 1 }; return null; }
   /* 개인 조건으로 계산하는 도구(이 계약의 대상이 아님 — 기존 확인을 그대로 받음) */
   const PERSONAL = /^(chungyak|loan_payment|loan_limit|jeonse_loan|comm_loan|refi_calc|afford|switch_funds|switch_recommend|calc_card|lease_calc|deal_calc|hug_check|kkang_prob|closing_costs|sell_settle|sell_order|house_count|family_transfer|taxrule_calc|cy_rules|cy_special)$|_tax$/;
   const AREA_KINDS = { apt: 1, villa: 1, offi: 1, house: 1, shop: 1, building: 1, land: 1, factory: 1 };
@@ -94,8 +100,15 @@
         if (src === 'none') return stop('need_place', '사용자가 말하지 않은 지역으로 조회하려 했어요. 지역이 필요하면 어느 지역인지 물어보고, 필요 없으면 지역 없이 부르세요');
         /* 동 이름만 말한 이어 묻기('만촌동은?'): 가장 최근에 말한 시·군·구 안의 그 동이면 맞는 조회 */
         const dongIn = x => !!(P && P.dong && flat(x).indexOf(flat(P.dong)) >= 0), gu = (() => { for (const w of words) { const L = pl(w).filter(z => !z.amb && (z.codes || []).length); if (L.length) return L; } return []; })();
-        /* 이번 말에 지역이 없으면 가장 최근에 말한 곳이 지금 이야기하는 곳(실제 AI 12/30 '만촌동은?' 다음 '상가는 얼마야'에 그 전 범어동으로 답함). 더 앞의 곳은 이번 말에 돌아가거나 견준다는 근거가 있을 때만(한 번 되짚은 뒤) — 근거 없이 되풀이해 불러도 열리지 않음(#982). 어느 곳으로 돌아가는지는 AI 가 읽음 */
-        if (P && !n0 && !dongIn(o.now) && src !== 'here' && o.asked) { for (const w of words.slice(1)) { const L = pl(w).filter(z => z.amb || (z.codes || []).length), nm = [...new Set(L.map(z => z.dong || z.name))]; if (!L.length) continue; const okP = L.some(z => overlap(P, z) && (!z.dong || !P.dong || dn(z.dong) === dn(P.dong))) || dongIn(w), key = flat(rt); if (!okP && !(COMP.test(o.now) && words.some(x => pl(x).some(z => overlap(P, z)))) && !(BACK.test(o.now) && o.asked(key))) return stop('place_latest', `가장 최근에 이야기한 곳은 '${nm.join("'·'")}'인데 그 전에 말한 곳(${rt})으로 조회하려 했어요 — 지금 이야기하는 곳으로 다시 부르세요. ${BACK.test(o.now) ? '사용자가 앞의 곳으로 돌아가자고 했거나 견주는 질문이면 같은 인자로 한 번 더 부르세요' : nm.length === 1 ? `이번 말에 앞의 곳으로 돌아간다는 말이 없으니 되묻지 말고 '${nm[0]}'으로 조회하세요` : '어느 곳인지 짧게 물어보세요'}`, { key }); break; } }
+        /* 이번 말에 지역이 없으면 가장 최근에 말한 곳이 지금 이야기하는 곳. 더 앞의 곳은 이번 말이 '어느 앞의 곳'인지 가리키고 그곳이 맞을 때만(#982) — 같은 인자로 되풀이해도 열리지 않음.
+           견줌이면 최근 곳을 먼저 조회한 뒤에만 앞의 곳(뜻을 잘못 읽어도 지금 이야기하는 곳이 답에서 빠지지 않음) */
+        if (P && !n0 && !dongIn(o.now) && src !== 'here') {
+          const eq = (p, z) => !!p && overlap(p, z) && (!z.dong || !p.dong || dn(z.dong) === dn(p.dong)), nmOf = L => [...new Set(L.map(z => z.dong || z.name))], G = []; for (const w of words.slice(1)) { const L = pl(w).filter(z => z.amb || (z.codes || []).length); if (L.length && !G.some(g => L.every(z => g.L.some(y => eq(z, y))))) G.push({ L, w }); }
+          const at = G.findIndex(g => g.L.some(z => eq(P, z)) || dongIn(g.w)); if (G.length && at !== 0) { const nm = nmOf(G[0].L), R = backRef(o.now, o), older = G.slice(1), names = L => `'${nmOf(L.flatMap(g => g.L)).join("'·'")}'`, did0 = (o.did || []).some(x => { const d = o.place(x); return G[0].L.some(z => eq(d, z)) || nm.some(n => flat(x).indexOf(flat(n)) >= 0); });
+            const no = msg => stop('place_latest', msg), base = `가장 최근에 이야기한 곳은 '${nm.join("'·'")}'이에요. `;
+            if (!R) return no(base + (nm.length === 1 ? `이번 말에 그 전의 곳(${rt})을 가리키는 말이 없으니 '${nm[0]}'으로 조회하세요. 여러 곳을 견주는 질문인지 분명하지 않으면 짧게 물어보세요` : '어느 곳인지 짧게 물어보세요'));
+            if (R.n) { if (!did0) return no(`${base}견주는 질문이면 '${nm.join("'·'")}'부터 조회하고, 그다음에 ${names(older.slice(0, R.n - 1))}을 조회하세요`); if (at < 0 || at >= R.n) return no(`${base}견주는 곳은 최근 것부터 ${names(G.slice(0, R.n))}이에요 — ${rt}은(는) 아니에요`); }
+            else if (R.first ? at !== G.length - 1 : older.length > 1 || at < 1) return no(R.first ? `사용자가 처음 말한 곳은 ${names(G.slice(-1))}이에요 — 그곳으로 다시 부르세요` : `앞에서 말한 곳이 여럿이에요(${names(older)}) — 어느 곳인지 짧게 물어보세요`); } }
         const told = L => !!P && L.some(w => pl(w).some(z => !z.amb && (P.dong ? overlap(P, z) && (z.dong || !dongIn(w) ? !!z.dong : true) : overlap(P, z) && !z.dong)));
         if (dongIn(o.now) && gu.some(z => same(P, z))) q = P;
         else if (src === 'before' && (told(words.slice(1)) || words.slice(1).some((w, i) => dongIn(w) && words.slice(i + 1).some(y => pl(y).some(z => !z.amb && same(P, z)))))) q = P;
