@@ -15162,6 +15162,7 @@ function pushDailyTargets(b) {
   const P = PropertiesService.getScriptProperties(), now = Date.now(), day = new Date(now + 9 * 3600000).toISOString().slice(0, 10), req = String(b.request || '');
   if (!pushDailyMsgOk(b, day)) return { ok: false, err: 'message_invalid' };
   if (!DYC_REQ.test(req)) return { ok: false, err: 'request_invalid' };
+  if (!omSendWindow(now)) return { ok: false, err: 'not_send_window' };   // 공용 원고도 08:30~08:59 에만 기기를 내줌 — 예전 Worker(08:00)·늦게 돈 실행·결과 기록의 next·다시 묻기 모두 여기서 막힘(ChatGPT #996 반례 D). 결과 기록은 9시 뒤에도 받음
   pushDailyTrimDay(P, day, now);
   const S = pushDailyState(P, day); if (S.err) { pushDailyErrNote(day, S.err); return { ok: false, err: S.err }; }
   const base = { ok: true, proto: 2, request: req };
