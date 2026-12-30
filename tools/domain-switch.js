@@ -103,6 +103,17 @@ function engine(dir, NEW, apply) {
 
 if (require.main === module) {
   const a = process.argv.slice(2), arg = k => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : null; };
+  /* 인수가 하나라도 틀리면 아무 파일도 쓰지 않고 멈춤(12/30 ChatGPT #999: 경로 없는 --bridge 가 본 전환으로 넘어가던 것) */
+  const stop = t => { console.error(t + ' — 아무것도 바꾸지 않았습니다.'); process.exit(2); }, VAL = { '--domain': 1, '--engine': 1, '--bridge': 1 }, FLAG = { '--apply': 1, '--store-move-on': 1 }, seen = {};
+  for (let i = 0; i < a.length; i++) {
+    if (!VAL[a[i]] && !FLAG[a[i]]) stop('모르는 인수: ' + a[i]);
+    if (seen[a[i]]) stop('같은 인수가 두 번: ' + a[i]);
+    seen[a[i]] = 1;
+    if (VAL[a[i]]) { const v = a[i + 1]; if (!v || !v.trim() || /^-/.test(v)) stop(a[i] + ' 뒤에 값이 없음'); i++; }
+  }
+  if (seen['--bridge'] && !(fs.existsSync(arg('--bridge')) && fs.statSync(arg('--bridge')).isDirectory())) stop('--bridge 폴더가 없음: ' + arg('--bridge'));
+  if (seen['--engine'] && !fs.existsSync(path.join(arg('--engine'), 'scripts', 'brand.py'))) stop('--engine 폴더에 scripts/brand.py 가 없음');
+  if (seen['--domain'] && !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(arg('--domain'))) stop('도메인 형식 오류');
   const apply = a.includes('--apply');
   const br = arg('--bridge');
   if (br && (a.includes('--engine') || a.includes('--store-move-on'))) { console.error('--bridge 는 다리 화면만 만듭니다. 본 전환 명령과 따로 실행하세요.'); process.exit(2); }
