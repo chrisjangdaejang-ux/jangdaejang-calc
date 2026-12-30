@@ -125,7 +125,9 @@ srv.listen(0, '127.0.0.1', async () => {
           const rb = await p.$('#sres button[data-rlat]');
           if (!rb) rec.fails.push('① 지역 이름인데 지역 보기 줄 없음: ' + (res[0] ? res[0].t.slice(0, 60) : '결과 없음'));
           else {
-            const at0 = p.url(); await rb.click(); await sleep(1500);
+            const at0 = p.url(); await rb.click();
+            /* 멀리 옮길 때(부산 사하구 → 서울 강서구)는 지도가 다 옮겨진 뒤에 주소가 바뀌어 1.5초로는 모자랐음(12/30 시험 오판 — 직접 열어 보면 2초 안에 옮겨짐) → 6초까지 기다림 */
+            await p.waitForFunction(u => location.href !== u, at0, { timeout: 6000 }).catch(() => {}); await sleep(300);
             const st = await p.evaluate(() => ({ url: location.search, sres: (document.getElementById('sres') || {}).children.length }));
             rec.moved = st.url;
             if (st.url === new URL(at0).search) rec.fails.push('① 지역 보기를 눌러도 지도가 안 움직임');
