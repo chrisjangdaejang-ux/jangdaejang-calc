@@ -515,6 +515,10 @@ async function search() {
   CANDS = findBld(S.doc, q);
   msg(CANDS.length ? '' : `이 지역에서 '${q}'을(를) 찾지 못했어요. 이름 일부나 동 이름(예: 역삼동)으로 찾아 보세요.`);
   $('dres').innerHTML = candHtml(CANDS);
+  /* 오피스텔·빌라도 후보가 하나뿐이고 이름이 맞고(글에 동이 있으면 동도 맞고) 바로 열기 — 아파트(selectionIsClear)와 같은 규칙.
+     12/30 화면 실사용 시험: 오피스텔·빌라 글 44건 중 39건이 후보가 1개뿐인데도 손님이 직접 눌러야 했음. 고른 뒤 위 '다시 찾기'로 바꿀 수 있어요 */
+  const one = CANDS.length === 1 ? CANDS[0] : null, pd = S.parsed && S.parsed.dong, nq = normN(q);
+  if (one && nq.length >= 2 && normN(one.n || '').includes(nq) && (!pd || CK.dongHit(one.d, pd))) choose(0);
 }
 $('dqGo').addEventListener('click', search);
 $('dq').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search(); } });
