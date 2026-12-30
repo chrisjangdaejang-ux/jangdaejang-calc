@@ -463,7 +463,13 @@
     /* 지도: 확대·축소·내 위치 단추 묶음(.mside) 바로 위에 작은 아이콘으로 — 지도 조작 단추·메뉴를 가리지 않게(전체 점검 12/25 P1) */
     var ms = mapSide();
     b.classList.toggle('jrp-map', !!ms);
-    if (ms) { var q = ms.getBoundingClientRect(); if (q.height && q.top > 0) bt = Math.max(bt, Math.round(vh - q.top + 8)); b.style.right = Math.max(12, Math.round(vw - q.right) + 2) + 'px'; }
+    if (ms) { var q = ms.getBoundingClientRect(); if (q.height && q.top > 0) {
+        bt = Math.max(bt, Math.round(vh - q.top + 8)); var rt = Math.max(12, Math.round(vw - q.right) + 2), up = 0;
+        /* 위에 자리가 없으면(작은 화면·필터를 펼친 때) 찾기 칸·'작게 보기'를 덮지 않게 묶음 왼쪽 아래로 */
+        ['.mtop', '#mapFsExit', '#bmFsExit'].forEach(function (k) { var e = document.querySelector(k); if (e && e.getClientRects().length) up = Math.max(up, e.getBoundingClientRect().bottom); });
+        if (vh - bt - (b.offsetHeight || 40) < up + 4) { bt = Math.round(vh - q.bottom); rt = Math.round(vw - q.left) + 8; }
+        b.style.right = rt + 'px';
+      } }
     else b.style.right = '';
     b.style.bottom = 'calc(' + bt + 'px + env(safe-area-inset-bottom, 0px))';
     var lab = b.querySelector('span'); if (lab) lab.textContent = vw < 400 ? '의견' : '의견 보내기';
@@ -506,6 +512,8 @@
     root.addEventListener('resize', function () { later(160); });
     try { if (root.MutationObserver) var mf = function () { later(40); }; new root.MutationObserver(mf).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden', 'aria-modal'] }); new root.MutationObserver(mf).observe(document.body, { childList: true }); } catch (e) {}   // 상세 창이 열리고 닫힐 때(B03)
     try { var te = document.getElementById('toEnd'); if (te && root.MutationObserver) new root.MutationObserver(function () { later(30); }).observe(te, { attributes: true, attributeFilter: ['hidden', 'style', 'class'] }); } catch (e) {}   // 내 비서 '맨 아래로' 단추가 나타나고 사라질 때
+    /* 지도 단추 묶음(.mside)은 화면 상태(body class — 크게 보기·카드)나 지도 칸의 높이 값이 바뀌면 움직이는데 창 크기는 그대로라 resize 가 오지 않음 → 그때마다 다시 앉힘(12/30 운영 확인: 크게 보기를 닫으면 '+' 단추를 덮음) */
+    try { if (root.MutationObserver) { var mv = new root.MutationObserver(function () { if (mapSide()) later(60); }), ob = { attributes: true, attributeFilter: ['class', 'style'] }, sd = document.querySelector('.mside'); mv.observe(document.body, ob); if (sd && sd.parentElement && sd.parentElement !== document.body) mv.observe(sd.parentElement, ob); } } catch (e) {}
     later(300); setTimeout(function () { later(0); }, 1800);
     setTimeout(function () { try { hint(); } catch (e) {} }, 2500);   // 처음 방문 한 번만
     /* 글자 입력 중(휴대폰 자판)에는 숨김 */
