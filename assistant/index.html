@@ -2247,7 +2247,7 @@ html body.gchat-on .jtab{display:flex!important}
           if (hot && once('hot')) return 0; if (own && once('own')) return 1; if (wk && once('wk')) return 2; if (hot) return 3; return 5;
         };
         ent.sort(function (a, b) { return a.t - b.t; });   // 원래 순서(먼저 온 것 먼저)
-        ent.forEach(function (e, k) { e.k = k; }); var hasMy = ent.some(function (e) { return e.am && e.am.kind === 'mydj'; }); ent.forEach(function (e) { var r0 = A.mineRank ? A.mineRank(e.am, hasMy) : 8; e.p = r0 < 5 ? r0 / 100 - 1 : pri(e) + (r0 === 8 && mineOn && !(e.am && e.am.big) ? 0.45 : 0); });   // 나와 관련된 소식이 먼저, 그다음 예전 순서
+        ent.forEach(function (e, k) { e.k = k; }); var hasMy = ent.some(function (e) { return e.am && e.am.kind === 'mydj'; }); ent.forEach(function (e) { var r0 = A.mineRank ? A.mineRank(e.am, hasMy) : 8; e.p = r0 < 5 ? r0 : 10 + pri(e); });   // 나와 관련된 소식이 먼저, 그다음 예전 순서
         ent.sort(function (a, b) { return a.p - b.p || a.k - b.k; });
         var top = ent.filter(function (e) { return e.am.kind; }).slice(0, 3), rest = ent.filter(function (e) { return top.indexOf(e) < 0; });
         var sig = top.map(function (e) { return e.id; }).join(',') + '|' + rest.map(function (e) { return e.id; }).join(',');

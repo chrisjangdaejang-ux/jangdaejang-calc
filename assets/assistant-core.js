@@ -1167,7 +1167,7 @@
       hasMy: '내 단지 이번 주' 카드가 이미 있음 — 같은 거래를 다시 알리는 새 거래·전세 카드는 뒤로 */
   function mineRank(m, hasMy) {
     if (!m) return 9; if (m.kind === 'mydj') return 0; if (/^(fail|hold)$/.test(m.kind)) return 9; const w = String(m.why || ''), t = String(m.tag0 || m.tag || '') || tagOf(m), far = /직접 연결은 확인되지|^전국 관심 이슈/.test(w) || /^(전국|다른 지역)/.test(t);
-    if (m.kind === 'hi' && !far) return 1; if (/^(trade|rent)$/.test(m.kind) && !far) return hasMy ? 5 : 2; if (far) return 8;
+    if (m.kind === 'hi' && !far) return 1; if (/^(trade|rent)$/.test(m.kind) && !far) return hasMy ? 4.5 : 2; if (far) return 8;
     if (/^(내 집|내 관심 단지)$/.test(t)) return m.kind === 'tax' && !/내 집|관심 단지/.test(w) ? 5 : 2; if (/^관심 지역 /.test(t) || t === '비슷한 가격대' || /^내 (청약 가점|일정)$/.test(t)) return 3; if (t === '최근 질문') return 4; if (t === '자체 분석' || m.kind === 'today') return 5; return 8; }
   /* 이슈 카드 짧은 제목(대표 12/8 07:52 '강남 이어 한강권도 꺾였다…2027…' 처럼 잘림·숫자 없음): 기사 제목의 첫 마디를 20자 안 우리말로(넘으면 '이어·드디어' 같은 군말부터 뺌) — 말줄임표로 자르지 않고 낱말 단위,
      제목 속 핵심 숫자(NUM1)가 뒤에 있으면 붙여요. 원제목은 [더 보기] 안 머리글(head)에 그대로 */
