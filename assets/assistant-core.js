@@ -976,7 +976,7 @@
     /* 단지 알림도 '내 단지 이번 주'와 같은 증거로: 저장 목록 전체·매매와 전월세 함께·지난 7일에 본 자리(seen = 기기 안 기록). 어느 단지인지 모르면 알림을 만들지 않음(12/28 독립 QA #908) */
     const djAll = [].concat(ctx.homes || [], ctx.watch || [], mem.danji || [], ...(mem.cmps || []).map(c => c.ds || []));
     const seenH = djHist(ctx.seen), seenOf = d => { const h = seenH[djId(d)]; return (h && Array.isArray(h.j) ? h.j : []).filter(r => isDate(r[0]) && dday(r[0], today) <= 0 && dday(r[0], today) >= -6); };
-    const rowsOf = (S, k, d) => d.amb || djAmb(d, djAll) ? [] : djRows(S, k, d, seenOf(d));
+    const rowsOf = (S, k, d) => d.amb || djAmb(d, djAll) ? [] : withOc(d.code, k === 'rents' ? 'r' : 't', djRows(S, k, d, seenOf(d)));
     const nameOf = g => { const a = prefs.areas.find(x => x.g === g); const S = briefs[g]; return (a && a.n) || (S && S.name) || ''; };
     /* ② 내 일정 */
     cleanPlans(ctx.plans).forEach(x => {
@@ -1035,11 +1035,10 @@
       const dh = djHref(d, d.band);
       const links = ownish ? [{ t: '내 집 시세 다시 보기', href: dh || 'mine/' }, { t: '갈아타기 계산', href: 'switch/' }] : [{ t: `${d.apt} 단지 정보 보기`, href: dh || 'mine/' }, { t: '관심 단지 한눈에', href: 'my/watch/' }, { t: '대출 한도 계산', href: 'loan/' }];
       if (trades.length) {
-        /* 거래 하나 = 소식 하나(#985): 여러 건을 한 장으로 묶으면 다음 날 한 건이 빠지거나 더해질 때 이미 본 거래가 새 소식으로 다시 옴. 신고 내용이 모두 같은 줄은 한 장에 건수로 */
-        const same = {}; trades.forEach(t => { const k = txKey(d.code, 't', t); (same[k] = same[k] || { t, n: 0 }).n++; if (t.hi) same[k].t = t; });
-        Object.keys(same).forEach(k0 => { const t0 = same[k0].t, hi = t0.hi ? t0 : null, n0 = same[k0].n;
+        /* 거래 하나 = 소식 하나(#985): 여러 건을 한 장으로 묶으면 다음 날 한 건이 빠지거나 더해질 때 이미 본 거래가 새 소식으로 다시 옴. 신고 내용이 모두 같은 둘째 줄은 '같은 내용의 2번째 신고'로 따로 */
+        trades.forEach(t0 => { const k0 = txKey(d.code, 't', t0), hi = t0.hi ? t0 : null;
         const nums = [{ k: '거래가', v: won(t0.p) }, { k: '계약일', v: ymd8(t0.dt) + (t0.f != null ? ` · ${t0.f}층` : '') }];
-        let body = `${REL[rel]}인 ${lab}에 ${windowText(S.win && S.win.t).replace(' 새로 올라온', '')} 새 매매 ${won(t0.p)}${n0 > 1 ? ` 거래(같은 내용으로 신고된 ${n0}건)` : ' 거래'}가 올라왔어요.`;
+        let body = `${REL[rel]}인 ${lab}에 ${windowText(S.win && S.win.t).replace(' 새로 올라온', '')} 새 매매 ${won(t0.p)}${t0.oc > 1 ? ` 거래(같은 내용의 ${t0.oc}번째 신고)` : ' 거래'}가 올라왔어요.`;
         if (hi && hi.pm) { body += ` 이전 최고 ${won(hi.pm)}보다 ${won0(hi.p - hi.pm)} 높은 신고가예요.`; nums.push({ k: '이전 최고', v: won(hi.pm) }); }
         else if (t0.m2 && t0.dr != null) body += ` 최근 2년 최고 ${won(t0.m2)}보다 ${pct(t0.dr)}인 값이에요.`;
         const tip = ownish ? '내 집 시세가 바뀌었을 수 있어요. 내 집 시세에서 다시 확인하고, 갈아타기를 생각 중이면 갈아타기 계산을 해 보세요.'
@@ -1050,13 +1049,13 @@
         out.push({ id: 'tr-' + evId([k0]), kind: hi ? 'hi' : 'trade', tx: [k0], pri, head: hi ? `${lab} 신고가 ${won(hi.p)}` : `${lab} 새 거래 ${won(t0.p)}`, body, nums, at, tip, links, ask: [['~' + d.apt, `${d.apt} 시세 더 보기`]] }); });
       }
       const rents = rowsOf(S, 'rents', d).filter(t => renUp(t) != null);
-      if (rents.length) {
-        const r = rents[0], ch = renUp(r);
+      /* 갱신 전세도 한 건씩. 내 집·관심 단지는 모두, 찾아보기만 한 단지는 가장 최근 한 건 */
+      (ownish || rel === 'watch' ? rents : rents.slice(0, 1)).forEach(r => { const ch = renUp(r);
         out.push({ id: 'rt-' + evId([txKey(d.code, 'r', r)]), kind: 'rent', tx: [txKey(d.code, 'r', r)], pri: rel === 'search' || rel === 'cmp' ? 45 : 65, head: `${lab} 전세 ${ch >= 0 ? '갱신 계약이 올랐어요' : '갱신 계약이 내렸어요'}`,
           body: `${ymd8(r.dt)} 계약 전세가 ${won(r.dep)}이에요. 갱신 전 ${renPreTxt(r.pre, r.prem, r.pe, r.cr)}(같은 계약에 신고된 종전 계약)보다 ${(ch > 0 ? '+' : ch < 0 ? '−' : '') + Math.abs(Math.round(ch * 10) / 10)}%예요.${r.rr === 1 || r.rr === 0 || ch > RR_CAP ? ` ${renRrTxt(r.rr, ch).replace('5% 넘게 올라', '5%를 넘어')}${/요$/.test(renRrTxt(r.rr, ch)) ? '.' : '이에요.'}` : ''}`,
           nums: [{ k: '이번 전세', v: won(r.dep) }, { k: '갱신 전', v: +r.prem > 0 ? `${won(r.pre)}·월 ${won(r.prem)}` : won(r.pre) }], at, tip: '전세를 구하거나 내놓을 계획이면 보증금이 집값에 비해 안전한 수준인지 먼저 계산해 보세요.',
           links: [{ t: `${d.apt} 단지 정보 보기`, href: djHref(d, d.band) || 'mine/' }, { t: '전세 안전 확인', href: 'jeonse/safety/' }, { t: '전세 만기 체크리스트', href: 'jeonse/checklist/' }], ask: [] });
-      }
+      });
     });
     /* ⑤ 비교했던 두 단지 가격 차 변화 — 새 거래 1건 기준(흐름 판단은 이르다고 밝힘), 차이 변화 500만 원 이상만 */
     (mem.cmps || []).forEach((c, ci) => {
@@ -1178,9 +1177,11 @@
   /** 오늘 보여 줄 소식 고르기(대표 12/30 10:48): 의미 있는 소식은 모두 바로 보여 주고 숨기지 않음 · 내 관심 단지·지역 먼저 · 같은 소식은 한 번만 · 중요도 낮은 것은 뺌.
       첫 화면·원고 아래·저장된 기록이 모두 이 함수 하나를 씀. 카드 목록 → { show: [보일 번호(순서대로)], drop: [뺀 번호] } */
   /* 거래마다 우리가 계산해 붙인 값(직전 최고·비교율·신고가 표시) — 날마다 달라지므로 같은 거래인지 보는 데 쓰지 않음(다음 날 다시 실려도 새 소식이 아님, engine #168) */
-  const DERIVED = { pm: 1, pmd: 1, pn: 1, m2: 1, m2d: 1, dr: 1, hi: 1, up: 1 };
+  const DERIVED = { pm: 1, pmd: 1, pn: 1, m2: 1, m2d: 1, dr: 1, hi: 1, up: 1, sus: 1, thin: 1, jr: 1, jn: 1, by: 1 };
   /** 거래 하나의 열쇠 = 구 코드 + 종류 + 공개 자료 한 줄의 신고 내용 전부(지번·정확한 전용면적·날짜·금액·층·갱신권·종전 조건…). 칸을 골라 쓰면 빠뜨린 칸이 다른 거래를 같은 것으로 만듦(#985) */
   const txKey = (code, k, t) => [code, k].concat(Object.keys(t || {}).filter(x => !DERIVED[x]).sort().map(x => x + '=' + JSON.stringify(t[x]))).join('|');
+  /** 신고 내용이 모두 같은 줄이 여럿이면 몇 번째인지(oc) — 자료(엔진 brief.py)가 적어 주면 그대로, 없으면 이 목록 안의 차례로. 한 건이던 것이 두 건이 되면 둘째만 새 소식(#985) */
+  const withOc = (code, k, L) => { const n = {}; return (L || []).map(t => { if (t.oc) return t; const x = txKey(code, k, t), c = n[x] = (n[x] || 0) + 1; return c > 1 ? Object.assign({}, t, { oc: c }) : t; }); };
   /** 소식 번호 = 거래 열쇠들만으로(내가 고른 평형·지번·신고가 표시·차례와 상관없음). 짧은 요약값은 다른 거래와 겹칠 수 있어 서로 다른 방식 셋(각 53비트)을 이어 씀 */
   const h53 = (t, seed) => { let a = 0xdeadbeef ^ seed, b = 0x41c6ce57 ^ seed; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); };
   const evId = L => { const t = L.slice().sort().join('\n'); return [1, 7919, 104729].map(x => h53(t, x)).join('-'); };
@@ -1347,7 +1348,7 @@
 
   const A = { KEYS, MAX_AREAS, MAX_APTS, MAX_PLANS, TOPICS, TOPIC_KEYS, KINDS, HOLD_TEXT, esc, store, cleanPrefs, hasPrefs, loadPrefs, savePrefs, addArea,
     cleanPlans, loadPlans, savePlans, addPlan, toggleTodo, delPlan, todayKST, dday, ddayLabel, dateKo, md, won, pct, qaMode, areaState, failText, windowText,
-    todayLine, nationLine, watchNews, myWeek, djList, djSame, bandPy, morningAsks, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, bandName, bandKey, followUps, brief, mineRank, pickNews, txKey, evId, digest, asksOf, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey, sdTag, hotShort, numDedup, offTopic, RE_OFF, titleShort, bunInfo, bunCompare, bigOf };
+    todayLine, nationLine, watchNews, myWeek, djList, djSame, bandPy, morningAsks, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, bandName, bandKey, followUps, brief, mineRank, pickNews, txKey, withOc, evId, digest, asksOf, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey, sdTag, hotShort, numDedup, offTopic, RE_OFF, titleShort, bunInfo, bunCompare, bigOf };
   root.JDJ_ASSIST = A;
   if (typeof module !== 'undefined') module.exports = A;
 })(typeof window !== 'undefined' ? window : globalThis);
