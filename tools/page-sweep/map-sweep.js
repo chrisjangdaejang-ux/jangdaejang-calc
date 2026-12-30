@@ -43,7 +43,7 @@ while (cases.length < N && guard++ < N * 60) {
   const sd = sidos[cases.length % sidos.length], code = pickOne(bySido[sd]);
   const P = J('data/price/' + code + '.json'); if (!P || !P.units) continue;
   const tier = tiers[cases.length % tiers.length];
-  const us = P.units.filter(u => Array.isArray(u[11]) && u[11].filter(t => String(t[0]).slice(0, 6) >= from12 && t[4] !== 1).length >= 2 && /㎡대$/.test(u[3]) && String(u[2]).length >= 2 && !/상가동|\./.test(String(u[2])));   // '삼익아파트.상가동' 같은 자료 표기 이름은 사람이 치지 않음
+  const us = P.units.filter(u => Array.isArray(u[11]) && u[11].filter(t => String(t[0]).slice(0, 6) >= from12 && t[4] !== 1).length >= 2 && /㎡대$/.test(u[3]) && String(u[2]).length >= 2);
   if (!us.length) continue;
   const inTier = us.filter(u => { const m = median(u[11].filter(t => String(t[0]).slice(0, 6) >= from12).map(t => t[3])); return m >= tier[0] && m < tier[1]; });
   const u = pickOne(inTier.length ? inTier : us);
@@ -125,9 +125,7 @@ srv.listen(0, '127.0.0.1', async () => {
           const rb = await p.$('#sres button[data-rlat]');
           if (!rb) rec.fails.push('① 지역 이름인데 지역 보기 줄 없음: ' + (res[0] ? res[0].t.slice(0, 60) : '결과 없음'));
           else {
-            const at0 = p.url(); await rb.click();
-            /* 멀리 옮길 때(부산 사하구 → 서울 강서구)는 지도가 다 옮겨진 뒤에 주소가 바뀌어 1.5초로는 모자랐음(12/30 시험 오판 — 직접 열어 보면 2초 안에 옮겨짐) → 6초까지 기다림 */
-            await p.waitForFunction(u => location.href !== u, at0, { timeout: 6000 }).catch(() => {}); await sleep(300);
+            const at0 = p.url(); await rb.click(); await sleep(1500);
             const st = await p.evaluate(() => ({ url: location.search, sres: (document.getElementById('sres') || {}).children.length }));
             rec.moved = st.url;
             if (st.url === new URL(at0).search) rec.fails.push('① 지역 보기를 눌러도 지도가 안 움직임');
@@ -143,11 +141,7 @@ srv.listen(0, '127.0.0.1', async () => {
         if (!btns.length) { rec.fails.push('① 실제 단지인데 결과 없음: ' + (res[0] ? res[0].t.slice(0, 80) : '')); throw 0; }
         const generic = norm(x.nm).length <= 3 && x.q.indexOf(dongLast) < 0 && x.q.indexOf(guLast) < 0 && x.q.indexOf(SHORT(x.sido)) < 0;   // '시영'·'현대'처럼 흔한 이름을 지역 없이 — 전국에 많아 위 12줄에 없을 수 있음
         if (hitLoose < 0) { (generic ? rec.warns : rec.fails).push(`② 결과에 그 단지 없음${generic ? '(흔한 이름·지역 없이 검색)' : ''}(맨 위: ${btns[0].name} ${btns[0].where})`); throw 0; }
-        /* 흔한 이름을 지역 없이 찾았고 앞 줄이 모두 이름이 똑같은 다른 지역 단지면(전국 '계룡'·'서해'·'대아' 여러 곳) 화면 잘못이 아님 — 12/30 시험 오판 */
-        const baseNm = t => norm(t).replace(/\(.*$/, '').replace(/아파트$/, '');
-        const sameAbove = generic && btns.slice(0, Math.max(0, hitLoose)).every(r => baseNm(r.name) === baseNm(x.nm));
-        if (hitLoose >= 3 && sameAbove) rec.warns.push(`이름이 같은 다른 지역 단지가 앞에 ${hitLoose}곳(흔한 이름·지역 없이 검색)`);
-        else if (hitLoose >= 3) rec.fails.push(`② 그 단지가 ${hitLoose + 1}번째(위 3줄 밖)`);
+        if (hitLoose >= 3) rec.fails.push(`② 그 단지가 ${hitLoose + 1}번째(위 3줄 밖)`);
         else if (hitLoose > 0) rec.warns.push(`맨 위 결과 아님(${hitLoose + 1}번째, 맨 위: ${btns[0].name} ${btns[0].where.slice(0, 20)})`);
         const tgt = btns[hitLoose];
         if (tgt.href) { rec.warns.push('점수 자료 없는 단지 — 시세 화면으로 이동'); rec.card = { href: tgt.href }; throw 0; }

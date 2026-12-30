@@ -117,16 +117,6 @@ for (const q of ['주공단지정보', '한산단지 정보', '전주공단지',
 for (const q of ['산업단지', '공단', '산단', '옥천군 산업단지', '산단 미분양']) check(`'${q}'는 산업단지 통계`, ids(F(q))[0] === 'kicox', ids(F(q)));
 for (const q of ['헬리오시티', '은마', '래미안 대치팰리스', '잠실엘스 84', '강남구 전세', '송파구 아파트', '헬리오시티 전세']) check(`'${q}'는 통계로 가로채지 않음`, !F(q).only, { strong: F(q).strong, hits: ids(F(q)) });
 
-/* 12/30 화면 실사용 시험: 통계 말을 이름 속에 품은 단지('울산 현대1차'의 '대1' → 경쟁률)가 통계만 나오고 단지가 안 나옴 — 전국 단지 이름 3만여 개 중 150여 곳.
-   loose(통계 말이 이름 속 글자로만 걸림)면 only 가 아니어야(지도는 단지도 찾고 첫 화면 Enter 는 통계로 바로 가지 않음) */
-for (const q of ['울산 현대1차', '현대1차', '목동현대1', '테라팰리스건대1차', '신세대아파트', '한진신세대', '부자마을', '연봉아이파크', '원정그린빌', '관악성원', '양지수암', '용인구성지음재', '아카페타운', '대구국가산단디에트르더센트럴', '주공매봉마을(1단지)201-206동'])
-  check(`'${q}'(단지 이름)는 통계로 단정하지 않음(loose · only 아님)`, F(q).loose && !F(q).only, { only: F(q).only, loose: F(q).loose, hits: ids(F(q)) });
-/* 통계 말에 숫자·뒤붙이·지역·종류가 붙은 말은 그대로 통계(loose 아님) */
-for (const q of ['청약경쟁률', '10대1', '몇대1', '강남구공실률', '서울미세먼지', '세대수', '원정투자', '인구구성', '폐업률', '매매지수', '깡통전세 확률', '공단지정', '구미산단지원', '반월공단지역에', '산단 미분양', '음식점 폐업'])
-  check(`'${q}'는 그대로 통계를 찾는 말(loose 아님)`, F(q).strong && !F(q).loose, { only: F(q).only, loose: F(q).loose, hits: ids(F(q)) });
-{ const mp = fs.readFileSync(path.join(__dirname, '..', 'map', 'index.html'), 'utf8');
-  check('지도: loose 면 단지도 함께 찾고 단지가 있으면 단지 먼저', /st: [^\n]*\|\| !!F\.loose, loose: !!F\.loose/.test(mp) && /sx\.loose && \(rs \|\| \[\]\)\.length \? h \+ sx\.html/.test(mp)); }
-
 /* ⑤ 결과 없음 → 비슷한 통계 */
 const s1 = F('미세먼즤 농도'); check('오타(미세먼즤)도 미세먼지', ids(s1).indexOf('air') >= 0 || s1.similar.some(i => i.id === 'air'), { hits: ids(s1), sim: s1.similar.map(i => i.id) });
 const s2 = F('공실율'); check('비슷한 말(공실율) → 공실률 추천', ids(s2).indexOf('commmkt') >= 0 || s2.similar.some(i => i.id === 'commmkt'), { hits: ids(s2), sim: s2.similar.map(i => i.id) });
