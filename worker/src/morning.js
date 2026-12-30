@@ -95,7 +95,7 @@ export async function sendOne(t, text, env, now, fetchF, topic, ttl) {
 }
 /** wk15 전송 결과 나누기: ok(접수) · rej(푸시 서비스가 응답 번호로 거절 — 휴대폰에 안 감이 확실) · unk(응답을 못 받음 — 시간 초과·연결 끊김, 휴대폰에 갔을 수도 있음).
     unk 가 하나라도 있으면 서버 기록은 '불명(unknown)' — 그 원고는 다시 보내지 않음(engine #132 안전 조건) */
-export function sendClass(r) { return r && r.ok ? 'ok' : r && (Number.isInteger(r.code) || r.code === 'host') ? 'rej' : 'unk'; }
+export function sendClass(r) { return r && r.ok ? 'ok' : r && (Number.isInteger(r.code) || r.code === 'host' || r.code === 'rest') ? 'rej' : 'unk'; }
 
 /* ---------- 원고 검사(GitHub 관문과 같은 최소 조건 — 날짜·형식·해시) ---------- */
 export async function sha256hexBytes(s) { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(String(s)))); return [...h].map(b => b.toString(16).padStart(2, '0')).join(''); }
@@ -243,6 +243,7 @@ export const dailyRid = () => { const b = crypto.getRandomValues(new Uint8Array(
 /** 응답 → 'ok' 접수 · 'gone' 만료(404·410) · 'rej' 429(다음 실행에서 다시) · 'bad' 그 밖의 4xx·보낼 수 없는 주소(확정 실패, 다시 안 보냄) · 'unk' 불명(408·5xx·정의 안 된 응답 — 갔을 수도 있어 다시 안 보냄) */
 export function dailyClass(r) {
   if (r && r.ok) return 'ok';
+  if (r && r.code === 'rest') return 'held';   // 앱 발송 설정 문제로 안 나감 — 기기 탓이 아니므로 실패 횟수를 쓰지 않음
   const c = r && r.code;
   if (r && r.gone || c === 404 || c === 410) return 'gone';
   return c === 429 ? 'rej' : c === 'host' || Number.isInteger(c) && c >= 400 && c < 500 && c !== 408 ? 'bad' : 'unk';
@@ -270,10 +271,11 @@ export async function dailyMorning(env, now, deps) {
   const msg = { proto: 2, mid: dy.id, msha: dy.sha256, day }, run = deps.run || dailyRid(), text = JSON.stringify(dailyPayloadOf(dy, now));
   const max = deps.maxReq || Number(env && env.DAILY_MAX_REQ) || DAILY_REQ, sum = { n: 0, okN: 0, rej: 0, bad: 0, unk: 0, gone: 0, held: 0 };
   const open = () => { const el = clock() - t0; return el <= DAILY_MS && phaseOf(now + el) === 'send'; };   // 08:30~08:59 · 한 실행 240초
+  let noapp = fcmResting(now) ? 1 : 0, rest = 0;
   let used = env && env.FCM_SA_JSON ? 2 : 1, more = false, recorded = true, why = '', tg = null, request = deps.pend || run + '-' + dailyRid(), retry = 0, pend;
   if (max < 16 || !open()) return { act: 'skip', why: 'limit', more: true, held: 0, total: 0, withKey: 0 };
   let root = deps.pend;
-  const ask = async () => { tg = null; for (let i = 0; i < 2 && !tg; i++) { tg = await call(Object.assign({ action: 'pushDailyTargets', request, limit: DAILY_BATCH }, msg, root ? { free: root } : {}), 40000); used += 2; if (tg && tg.err === 'server') tg = null; } };
+  const ask = async () => { tg = null; for (let i = 0; i < 2 && !tg; i++) { tg = await call(Object.assign({ action: 'pushDailyTargets', request, limit: DAILY_BATCH }, msg, noapp ? { noapp: 1 } : {}, root ? { free: root } : {}), 40000); used += 2; if (tg && tg.err === 'server') tg = null; } };
   let moved = 0;
   await ask();
   /* 기억해 둔 번호(한 대도 시작하지 않은 것이 확실)를 원고가 새 판으로 바뀌어 더 쓸 수 없으면(request_done): 그 번호와 거기서 갈라진 번호가 잡아 둔 기기를 같은 잠금 안에서 놓아주고 새 원고로 다시 잡음(free — #978).
@@ -295,14 +297,16 @@ export async function dailyMorning(env, now, deps) {
       if (moved < 2 && open() && used + 15 <= max) { moved++; request = run + '-' + dailyRid(); await ask(); continue; }   // 15 = 최악 셈: 다시 묻기 두 번 4 + 5대 5 + 결과 세 번 6
       more = true; why = 'moved'; break;
     }
-    if (!items.length) { more = false; why = sum.n ? '' : tg.hold || (tg.sent ? 'already_sent' : 'no_target'); break; }
+    if (!items.length) { more = false; why = noapp ? 'app_rest' : sum.n ? '' : tg.hold || (tg.sent ? 'already_sent' : 'no_target'); break; }
     const res = await Promise.all(items.map(async t => [t.id, await dailyOne(t, text, env, now, deps, open)]));   // 잡은 5대를 한꺼번에 시작 — 잡아 놓고 기다리는 기기 없음
-    const cnt = k => res.filter(x => x[1] === k).length, held = cnt('held');
+    const cnt = k => res.filter(x => x[1] === k).length, held0 = cnt('held');
+    if (held0 && !noapp && open() && fcmResting(now)) { noapp = 1; rest = items.filter(t => isAppPush(t.e)).length; }   // 이 묶음에서 앱 설정 고장을 알게 됨 → 놓아주고 웹 기기로 이어 감
+    const held = noapp && rest ? res.filter((x, i) => x[1] === 'held' && !isAppPush(items[i].e)).length : held0, off = held0 - held;
     used += items.length;
-    sum.n += items.length - held; sum.held += held; sum.okN += cnt('ok'); sum.rej += cnt('rej'); sum.bad += cnt('bad'); sum.unk += cnt('unk'); sum.gone += cnt('gone');
+    sum.n += items.length - held0; sum.held += held0; sum.okN += cnt('ok'); sum.rej += cnt('rej'); sum.bad += cnt('bad'); sum.unk += cnt('unk'); sum.gone += cnt('gone');
     more = tg.left > 0 || held > 0;
-    const go = tg.left > 0 && !held && open() && used + 17 <= max;   // 17 = 최악 셈: 이번 결과 세 번 6 + 다음 5대 5 + 그 결과 세 번 6 — 답이 계속 유실돼도 한도를 넘지 않음(#939 반례)
-    const body = Object.assign({ action: 'pushDailyLedger', request, res }, msg); if (go) body.next = { request: run + '-' + dailyRid(), limit: DAILY_BATCH };
+    const go = (tg.left > 0 || off > 0) && !held && open() && used + 17 <= max;   // 17 = 최악 셈: 이번 결과 세 번 6 + 다음 5대 5 + 그 결과 세 번 6 — 답이 계속 유실돼도 한도를 넘지 않음(#939 반례)
+    const body = Object.assign({ action: 'pushDailyLedger', request, res }, msg); if (go) body.next = Object.assign({ request: run + '-' + dailyRid(), limit: DAILY_BATCH }, noapp ? { noapp: 1 } : {});
     let led = null;
     for (let i = 0; i < 3 && !(led && led.ok); i++) { led = await call(body, 40000); used += 2; }
     if (!(led && led.ok)) { recorded = false; why = 'ledger'; if (more && (!led || led.err === 'server')) { retry = 1; if (go) pend = body.next.request; } break; }   // 서버가 저장을 못 하는 상태 — 더 잡지 않고 다음 실행에
@@ -431,11 +435,13 @@ async function newToken(env, t, fetchF) {
   return fcmTok;
 }
 
+/** 앱 발송 설정이 고장 나 쉬는 중인가 — 쉬는 동안 앱 기기는 명단에서 빼고(실패로 적지 않음) 웹 기기는 그대로 보냄. 다음 10분 실행이 다시 시도 */
+export function fcmResting(now) { return !!fcmBad && now >= fcmBad.at && now - fcmBad.at < FCM_REST; }
 export function fcmReset() { fcmTok = null; wait = null; fcmBad = null; }
 
 /** data: 웹 푸시와 같은 칸 객체. opt: { ttl(초), collapse(같은 원고 다시 보냄이 첫 발송을 바꿔치기하지 않게 기본 없음) } */
 export async function fcmSend(env, token, data, opt, fetchF, now) {
-  if (!env || !env.FCM_SA_JSON) return { ok: false, code: 'nokey' };
+  if (!env || !env.FCM_SA_JSON) { fcmBad = { at: now || Date.now(), why: 'nokey' }; return { ok: false, code: 'nokey' }; }
   if (!/^[A-Za-z0-9_:\-]{20,4096}$/.test(String(token || ''))) return { ok: false, code: 'bad', why: 'token' };
   const t0 = now || Date.now(); if (fcmBad && t0 - fcmBad.at < FCM_REST && t0 >= fcmBad.at) return { ok: false, code: 'auth', why: 'rest' };
   let a;
@@ -453,6 +459,7 @@ export async function fcmSend(env, token, data, opt, fetchF, now) {
   if (r.ok) return { ok: true, code: 'ok', name: String(j.name || '').split('/').pop().slice(0, 40) };
   const st = (j.error && j.error.details || []).map(x => x && x.errorCode).filter(Boolean)[0] || (j.error && j.error.status) || '';
   if (st === 'UNREGISTERED') return { ok: false, code: 'gone', gone: true };   // FCM 이 '이 토큰은 끝났다'고 밝힌 것만 신청 줄을 지움. 그냥 404(프로젝트·주소 설정 오류)로 멀쩡한 기기를 지우지 않음(ChatGPT #998)
+  if (st === 'SENDER_ID_MISMATCH' || st === 'INVALID_ARGUMENT') return { ok: false, code: 'bad', why: st };   // 이 기기 한 대만의 문제 — 다른 기기까지 멈추지 않음(ChatGPT #998)
   if (r.status === 401 || r.status === 403 || r.status === 404) { if (r.status === 401) fcmTok = null; fcmBad = { at: now || Date.now(), why: st || String(r.status) }; return { ok: false, code: 'auth', why: st }; }   // 설정·권한 문제 = 안 나감이 확실
   if (r.status === 429 || r.status >= 500) return { ok: false, code: 'retry', why: st || String(r.status) };
   return { ok: false, code: 'bad', why: st || String(r.status) };
@@ -462,6 +469,6 @@ export async function fcmSend(env, token, data, opt, fetchF, now) {
 export async function sendApp(t, text, env, now, fetchF, ttl) {
   const r = await fcmSend(env, String(t.e).slice(APP_PUSH.length), JSON.parse(text), { ttl }, fetchF, now);
   if (r.code === 'net') throw Error('fcm_net');
-  const code = { ok: 200, gone: 404, bad: 400, auth: 429, nokey: 'host' }[r.code];
+  const code = { ok: 200, gone: 404, bad: 400, auth: 'rest', nokey: 'rest' }[r.code];
   return { ok: r.ok, gone: r.code === 'gone', code: code !== undefined ? code : r.why === '429' || r.why === 'QUOTA_EXCEEDED' || r.why === 'RESOURCE_EXHAUSTED' ? 429 : 503 };
 }
