@@ -118,11 +118,12 @@ check('전환 도구 기본(켜기 없음): 저장값 옮기기는 그대로 꺼
   const F = ['CNAME', 'assets/config.js', 'robots.txt', 'tools/agent-backend.gs', 'sw.js'], snap = () => F.map(f => fs2.existsSync(pa.join(R0, f)) ? fs2.readFileSync(pa.join(R0, f), 'utf8') : null).join('\0'), b4 = snap();
   const r = cp.spawnSync(process.execPath, [pa.join(__dirname, 'domain-switch.js'), '--apply', '--bridge', d], { encoding: 'utf8' });
   check('다리 화면만 만들기: 웹 파일은 그대로', [r.status, fs2.existsSync(pa.join(d, 'move/index.html')), snap() === b4], [0, true, true]);
-  for (const x of [['--bridge'], ['--bridge', ''], ['--bridge', '--apply'], ['--bridge', pa.join(d, 'none')], ['--engine'], ['--engine', d], ['--domain'], ['--domain', 'a b'], ['--bridg', d], ['--bridge', d, '--bridge', d], ['--bridge=' + d]]) {
+  for (const x of [['--bridge'], ['--bridge', ''], ['--bridge', '--apply'], ['--bridge', pa.join(d, 'none')], ['--engine'], ['--engine', d], ['--domain'], ['--domain', 'a b'], ['--domain', 'foo-.com'], ['--domain', 'foo.-com'], ['--domain', 'a'.repeat(64) + '.com'], ['--domain', 'foo..com'], ['--domain', '1.2.3.4'], ['--domain', 'https://zipyebo.com'], ['--bridg', d], ['--bridge', d, '--bridge', d], ['--bridge=' + d]]) {
     const q = cp.spawnSync(process.execPath, [pa.join(__dirname, 'domain-switch.js'), ...(x[1] === '--apply' ? [] : ['--apply']), ...x], { encoding: 'utf8' }); check('틀린 인수는 멈추고 파일 변경 0: ' + x[0] + ' ' + (x[1] === undefined ? '(없음)' : x[1] && x[1].replace(d, 'd')), [q.status, snap() === b4], [2, true]); }
   check('다리 화면과 본 전환을 한 명령에 섞으면 멈춤', cp.spawnSync(process.execPath, [pa.join(__dirname, 'domain-switch.js'), '--apply', '--bridge', d, '--store-move-on']).status, 2);
   fs2.rmSync(d, { recursive: true, force: true });
 }
+check('주소 규칙: 맞는 것만', ['zipyebo.com', 'www.zipyebo.com', 'xn--on3b19nb5c.kr', 'a'.repeat(63) + '.com', 'foo-.com', '-a.com', 'com', '', (('a'.repeat(60) + '.').repeat(5)) + 'com'].map(h => S.okHost(h)), [true, true, true, true, false, false, false, false, false]);
 const P3 = S.plan({ domain: 'example.org' });
 check('다른 도메인이면 저장값 옮기기 목적지도 같이', /^\s*DEST: 'https:\/\/example\.org'/m.test(P3.out.get('assets/store-move.js') || ''), true);
 check('지금 저장값 옮기기는 꺼짐·목적지 zipyebo.com', [/^\s*ON: false,/m.test(rd('assets/store-move.js')), /DEST: 'https:\/\/zipyebo\.com'/.test(rd('assets/store-move.js'))], [true, true]);

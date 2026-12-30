@@ -25,11 +25,13 @@ const ROOT = path.join(__dirname, '..');
 const SKIP_DIR = /^(apt|cy|sitemaps|docs|design|\.git)\//;
 const TEXT = /\.(html|js|xml|txt|webmanifest|json)$/;
 
+/** 주소 규칙(RFC 1035·1123): 마디마다 1~63자, 처음과 끝은 글자·숫자, 전체 253자 이하, 마지막 마디는 글자로 시작 */
+const okHost = h => { const L = String(h || '').split('.'); return h.length <= 253 && L.length >= 2 && L.every(x => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(x)) && /^[a-z]/.test(L[L.length - 1]); };
 function plan(opt) {
   opt = opt || {};
   const root = opt.root || ROOT;
   const domain = String(opt.domain || DEFAULT_DOMAIN).trim().toLowerCase();
-  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) throw new Error('도메인 형식 오류: ' + domain);
+  if (!okHost(domain)) throw new Error('도메인 형식 오류: ' + domain);
   const NEW = 'https://' + domain;
   const files = cp.execFileSync('git', ['-C', root, 'ls-files', '-z'], { maxBuffer: 1 << 28 }).toString().split('\0').filter(Boolean);
   const out = new Map();     // 경로 → 새 내용
@@ -113,7 +115,7 @@ if (require.main === module) {
   }
   if (seen['--bridge'] && !(fs.existsSync(arg('--bridge')) && fs.statSync(arg('--bridge')).isDirectory())) stop('--bridge 폴더가 없음: ' + arg('--bridge'));
   if (seen['--engine'] && !fs.existsSync(path.join(arg('--engine'), 'scripts', 'brand.py'))) stop('--engine 폴더에 scripts/brand.py 가 없음');
-  if (seen['--domain'] && !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(arg('--domain'))) stop('도메인 형식 오류');
+  if (seen['--domain'] && !okHost(arg('--domain'))) stop('도메인 형식 오류');
   const apply = a.includes('--apply');
   const br = arg('--bridge');
   if (br && (a.includes('--engine') || a.includes('--store-move-on'))) { console.error('--bridge 는 다리 화면만 만듭니다. 본 전환 명령과 따로 실행하세요.'); process.exit(2); }
@@ -131,4 +133,4 @@ if (require.main === module) {
   }
   if (!apply) console.log('실제로 바꾸려면 --apply 를 붙여 다시 실행하세요.');
 }
-module.exports = { plan, engine, OLD, DEFAULT_DOMAIN };
+module.exports = { okHost, plan, engine, OLD, DEFAULT_DOMAIN };
