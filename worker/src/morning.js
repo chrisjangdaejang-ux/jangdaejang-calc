@@ -271,7 +271,7 @@ export async function dailyMorning(env, now, deps) {
   const msg = { proto: 2, mid: dy.id, msha: dy.sha256, day }, run = deps.run || dailyRid(), text = JSON.stringify(dailyPayloadOf(dy, now));
   const max = deps.maxReq || Number(env && env.DAILY_MAX_REQ) || DAILY_REQ, sum = { n: 0, okN: 0, rej: 0, bad: 0, unk: 0, gone: 0, held: 0 };
   const open = () => { const el = clock() - t0; return el <= DAILY_MS && phaseOf(now + el) === 'send'; };   // 08:30~08:59 · 한 실행 240초
-  let noapp = fcmResting(now) ? 1 : 0, rest = 0;
+  let noapp = env && env.FCM_SA_JSON && fcmResting(now) ? 1 : 0, rest = 0;
   let used = env && env.FCM_SA_JSON ? 2 : 1, more = false, recorded = true, why = '', tg = null, request = deps.pend || run + '-' + dailyRid(), retry = 0, pend;
   if (max < 16 || !open()) return { act: 'skip', why: 'limit', more: true, held: 0, total: 0, withKey: 0 };
   let root = deps.pend;
@@ -297,7 +297,7 @@ export async function dailyMorning(env, now, deps) {
       if (moved < 2 && open() && used + 15 <= max) { moved++; request = run + '-' + dailyRid(); await ask(); continue; }   // 15 = 최악 셈: 다시 묻기 두 번 4 + 5대 5 + 결과 세 번 6
       more = true; why = 'moved'; break;
     }
-    if (!items.length) { more = false; why = noapp ? 'app_rest' : sum.n ? '' : tg.hold || (tg.sent ? 'already_sent' : 'no_target'); break; }
+    if (!items.length) { more = false; why = rest ? 'app_rest' : sum.n ? '' : tg.hold || (tg.sent ? 'already_sent' : 'no_target'); break; }
     const res = await Promise.all(items.map(async t => [t.id, await dailyOne(t, text, env, now, deps, open)]));   // 잡은 5대를 한꺼번에 시작 — 잡아 놓고 기다리는 기기 없음
     const cnt = k => res.filter(x => x[1] === k).length, held0 = cnt('held');
     if (held0 && !noapp && open() && fcmResting(now)) { noapp = 1; rest = items.filter(t => isAppPush(t.e)).length; }   // 이 묶음에서 앱 설정 고장을 알게 됨 → 놓아주고 웹 기기로 이어 감
