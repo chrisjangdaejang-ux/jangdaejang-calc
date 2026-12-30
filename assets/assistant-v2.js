@@ -477,18 +477,22 @@
       /* 분양권만 말한 최근 문장 뒤에 앞 자산(토지·다가구)용 계산을 앞 값으로 다시 부르는 것 막음 — 땅 사서 짓기(build_cost) · 조합원 분담금(redev_value, 앞 매입가) */
       { const by0 = uSents.by || [uSents], hit = by0.find(x => [].concat(...x.map(z => typesIn(z, t))).length) || [], s0 = [].concat(...hit.map(z => typesIn(z, t))), w0 = hit.join(' ');
         if (s0.indexOf('presale') >= 0) {   // 기초 자산을 함께 말해도('아파트 분양권으로 바꾸면') 같은 방어(ChatGPT #986 8205386302)
-          const tk = /입주권/.test(w0) && !/분양권/.test(w0);
-          /* 금액 출처(ChatGPT #986 8205567582): 이번 말에 그 금액이 있으면 새 대상 값 — 그대로. 앞 말의 금액이면 그 말이 같은 구역(zones 이름)을 말했고 이번 말이 '다른' 물건이 아닐 때만 */
+          const tk = /(입주권|조합원)/.test(w0) && !/일반\s*분양권/.test(w0) && (/입주권|조합원/.test(w0) || !/분양권/.test(w0));
+          /* 금액 출처·역할(ChatGPT #986 8205567582·8205795091): 분담금 계산에 넣는 입주권 가격(price·prices 의 모든 금액)은 사용자가 '가격·매수가'로 말한 금액만 —
+             이번 말이면 그대로, 앞 말이면 그 말이 같은 구역(zones 이름)을 말했고 이번 말이 '다른' 물건이 아닐 때만. 보증금·예산·현금으로 말한 금액은 쓰지 않음 */
           const G0 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null);
-          const monIn = x => { try { const e = G0 && G0.extract ? G0.extract(String(x || ''), { sgg: E.sggList || [], sido: E.sidoList || [] }) : null; return ((e && e.moneys) || []).map(m => +m.v); } catch (e) { return []; } };
-          const pr = args.price != null ? +args.price : null, inNow = pr != null && monIn(t).indexOf(pr) >= 0, zs = String(args.zones || args.zone || '').split(/[,·\s]+/).filter(Boolean);
-          const from = pr == null || inNow ? null : (uSents.by || []).slice(1).map(x => x.join(' ')).find(x => monIn(x).indexOf(pr) >= 0);
-          const sameZone = from != null && zs.length > 0 && zs.every(z => from.indexOf(z) >= 0) && !/다른\s*(입주권|물건|매물|집|건물|구역)/.test(t);
-          if (name === 'redev_value' && tk && from != null && !sameZone) return { ok: false, why: 'kind_conflict', value: { said: '입주권', got: '조합원 분담금(앞에서 말한 다른 물건 매입가)', msg: '앞에서 말한 금액은 이 구역·이 입주권의 가격이라는 말이 없어 입주권 가격으로 쓰지 않았어요 — 이 입주권의 가격(또는 권리가액·프리미엄)을 물은 뒤 계산하세요' } };
-          /* 땅 짓기 비용은 이번 말에 땅·짓기를 직접 말했으면(비교 요청 등) 그대로 — 앞 말의 토지로 되돌아갈 때만 막음 */
-          const buildNow = typesIn(t, '').indexOf('land') >= 0 || /(짓|건축|신축)/.test(String(t || ''));
-          if (!buildNow) if (name === 'build_cost') return { ok: false, why: 'kind_conflict', value: { said: TYPE_KO.presale, got: '땅 사서 집 짓기 비용', msg: `사용자가 가장 최근에 말한 종류는 '${tk ? '입주권' : '분양권'}'이에요 — 앞에서 말한 토지·주택 짓기 비용(build_cost)은 쓰지 않았어요. ${TYPE_HINT.presale}` } };
-          if (name === 'redev_value' && !tk && from != null) return { ok: false, why: 'kind_conflict', value: { said: '분양권', got: '조합원 분담금(앞에서 말한 매입가)', msg: '사용자가 분양권으로 바꿨어요 — 앞에서 말한 다른 물건의 매입가로 조합원 분담금을 계산하지 않았어요. 일반 분양권에는 조합원 분담금이 없고 분양가·계약금·중도금·잔금(+웃돈) 구조라고 말하세요. 사용자가 조합원 입주권을 뜻하면 입주권 가격을 물은 뒤 계산하세요' } }; } }
+          const monIn = x => { try { const e = G0 && G0.extract ? G0.extract(String(x || ''), { sgg: E.sggList || [], sido: E.sidoList || [] }) : null; return ((e && e.moneys) || []).map(m => ({ v: +m.v, role: m.role || '' })); } catch (e) { return []; } };
+          const PRICE_ROLE = r => !r || r === 'price' || r === 'acqp', zs = String(args.zones || args.zone || '').split(/[,·\s]+/).filter(Boolean), prevMsgs = (uSents.by || []).slice(1).map(x => x.join(' '));
+          const priceWhy = v => { const now = monIn(t).filter(m => m.v === v); if (now.some(m => PRICE_ROLE(m.role))) return ''; if (now.length) return 'role';
+            const from = prevMsgs.find(x => monIn(x).some(m => m.v === v && PRICE_ROLE(m.role))); if (from == null) return prevMsgs.some(x => monIn(x).some(m => m.v === v)) ? 'role' : '';
+            return zs.length && zs.every(z => from.indexOf(z) >= 0) && !/다른\s*(입주권|물건|매물|집|건물|구역)/.test(t) ? '' : 'target'; };
+          if (name === 'redev_value' && !tk) return { ok: false, why: 'kind_conflict', value: { said: '분양권', got: '조합원 분담금', msg: '사용자가 분양권으로 바꿨어요 — 일반 분양권에는 조합원 분담금이 없어 분담금을 계산하지 않았어요. 분양가·계약금·중도금·잔금(+웃돈) 구조라고 말하세요. 사용자가 조합원 입주권을 뜻하는지 분명하지 않으면 한 번 물으세요' } };
+          if (name === 'redev_value' && tk) { const vs = [].concat(args.price != null ? [+args.price] : [], args.prices != null ? monIn(String(args.prices)).map(m => m.v).concat(String(args.prices).split(/[,\s]+/).filter(x => /^\d+$/.test(x)).map(Number)) : []);
+            const bad = vs.map(priceWhy).find(Boolean);
+            if (bad) return { ok: false, why: 'kind_conflict', value: { said: '입주권', got: bad === 'role' ? '보증금·예산으로 말한 금액' : '앞에서 말한 다른 물건 매입가', msg: bad === 'role' ? '사용자가 보증금·예산·현금으로 말한 금액을 입주권 가격으로 쓰지 않았어요 — 사용자가 입주권 가격(매수가)으로 말한 금액으로 다시 부르고, 없으면 입주권 가격을 물으세요' : '앞에서 말한 금액은 이 구역·이 입주권의 가격이라는 말이 없어 입주권 가격으로 쓰지 않았어요 — 이 입주권의 가격(또는 권리가액·프리미엄)을 물은 뒤 계산하세요' } }; }
+          /* 땅 짓기 비용은 이번 말에 토지를 직접 말했을 때만(비교 요청) — '건축비 말고'처럼 빼는 말이거나 앞 말의 토지로 되돌아가면 막음(종류 판정은 부정 처리하는 typesIn) */
+          const buildNow = typesIn(t, '').indexOf('land') >= 0;
+          if (!buildNow) if (name === 'build_cost') return { ok: false, why: 'kind_conflict', value: { said: TYPE_KO.presale, got: '땅 사서 집 짓기 비용', msg: `사용자가 가장 최근에 말한 종류는 '${tk ? '입주권' : '분양권'}'이에요 — 앞에서 말한 토지·주택 짓기 비용(build_cost)은 쓰지 않았어요. ${TYPE_HINT.presale}` } }; } }
       { const ptOf = TYPE_OF[name], pt = typeof ptOf === 'function' ? ptOf(args) : ptOf;
         /* 한 말(메시지) 안에서 종류를 여럿 말했으면 모두 허용(12/28 #934 — '아파트 매매와 오피스텔 비교해줘. 아파트 전세는 제외.'의 마지막 문장만 보고 오피스텔을 막던 것) */
         const by = uSents.by || [uSents], pos = x => uniq([].concat(...x.map(z => typesIn(z, t)))), said = pt ? by.map(pos).find(a0 => a0.length) || [] : [];

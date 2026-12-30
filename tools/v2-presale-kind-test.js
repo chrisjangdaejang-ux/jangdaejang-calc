@@ -75,6 +75,21 @@ const ran = (r, tool) => r.seen.filter(x => x[0] === tool);
   t(!ran(r, 'redev_value').length, "'다른 입주권'에 앞 매입가 → 막음", r.out);
   r = await go('용해3 입주권 2억 5천이면 분담금은? 재개발이요', [], RV('용해3', 25000));
   t(ran(r, 'redev_value').length === 1, '이번 말 가격 + 재개발 → 통과', r.out);
+  /* ChatGPT #986 8205795091 반례: 금액 역할·일반 분양권·빼는 말 */
+  r = await go('한남3 입주권 가격 3억원, 지금 보증금 2억원이면 분담금은?', [], RV('한남3', 20000));
+  t(!ran(r, 'redev_value').length && r.out.some(o => o.why === 'kind_conflict' && /보증금/.test(o.value.got)), '보증금 2억을 입주권 가격으로 → 막음', r.out);
+  r = await go('한남3 입주권 가격 3억원, 지금 보증금 2억원이면 분담금은?', [], RV('한남3', 30000));
+  t(ran(r, 'redev_value').length === 1, '같은 말의 입주권 가격 3억 → 통과', r.out);
+  r = await go('목포 용해3 일반 분양권 3억원에 사면 분담금은?', [], RV('용해3', 30000));
+  t(!ran(r, 'redev_value').length, '일반 분양권 분담금 → 막음', r.out);
+  r = await go('건축비 말고 분양권 가격만 알려줘', ['울산 북구 토지 200평에 30평 집 짓는 비용'], [['build_cost', { region: '울산 북구', land_py: 200, house_py: 30 }]]);
+  t(!ran(r, 'build_cost').length, "'건축비 말고 분양권' → build_cost 막음", r.out);
+  r = await go('분담금은?', ['목포 용해3 다가구 2억 5천', '분양권으로 바꾸면요?'], [['redev_value', { zones: '용해3', known: 'n', prices: '용해3 2억 5천' }]]);
+  t(!ran(r, 'redev_value').length, '일반 분양권 전환 뒤 prices 로 우회 → 막음', r.out);
+  r = await go('서울 한남3 입주권 분담금은? 예산은 3억이야', [], RV('한남3', 30000));
+  t(!ran(r, 'redev_value').length, '예산 3억을 입주권 가격으로 → 막음', r.out);
+  r = await go('입주권 분담금은?', ['목포 용해3 재개발 다가구 2억 5천'], [['redev_value', { zones: '용해3', known: 'n', prices: '25000' }]]);
+  t(ran(r, 'redev_value').length === 1, '같은 구역 앞 매수가(prices) → 통과', r.out);
   r = await go('땅 취득세는?', ['구미 분양권'], [['acq_tax', { price: 5000, kind: 'land' }]]);
   t(!r.out.some(o => o.why === 'kind_conflict'), '분양권→토지로 바꾼 뒤 토지 취득세는 통과', r.out);
   /* ④ 분양권 없는 대화는 그대로 */
