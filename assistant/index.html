@@ -442,7 +442,7 @@ html,body{overflow-x:clip}
 .nb details.dm>summary{list-style:none;position:absolute;right:8px;bottom:7px;font-size:13px;font-weight:800;color:var(--a-chip-tx);border:1.5px solid var(--a-chip-bd);background:var(--a-chip);border-radius:999px;min-height:30px;padding:0 10px;display:inline-flex;align-items:center;cursor:pointer}
 .nb details.dm>summary::-webkit-details-marker{display:none}
 /* 큰 숫자가 없는 카드의 빈칸 없앰 · 내 단지 목록 끝 글자와 [더 보기]가 겹치지 않게(대표 12/30 09:00) */
-.nb .cn:empty{display:none}.nb .mydj+details.dm:not([open]){padding-top:34px}
+.nb .cn:empty:has(+.mydj){display:none}.nb .mydj+details.dm:not([open]),.nb .imp+details.dm:not([open]){padding-top:34px}
 .nb details.dm[open]{padding-bottom:36px;margin-top:6px;border-top:1px solid var(--a-line);padding-top:6px}
 .nb details.dm[open]>summary{color:var(--a-sub);border-color:var(--a-line)}
 .nb details.dm>summary .c,.nb details.dm[open]>summary .o{display:none}.nb details.dm[open]>summary .c{display:inline}
@@ -1412,8 +1412,10 @@ html body.gchat-on .jtab{display:flex!important}
   function omFold(ams, ids) {
     var om = omRow(); if (!om || !ams.length) return;
     var mr = omMore();
-    if (mr) { ams.forEach(function (x, k) { var id = ids[k]; if (id && mr.ids.indexOf(id) < 0) { mr.more.push(x); mr.ids.push(id); } }); CHAT.repaint(true); bump(); }
-    else { CHAT.push([{ who: 'bot', omm: 1, more: ams, ids: ids, id: 'more:' + TODAY + ':om', at: +om.at + 1 }], true); if (CHAT.sortByTime) { CHAT.sortByTime(); CHAT.repaint(true); } }   // 12/20 운영 확인: '소식 n개 더 보기'가 원고 바로 아래가 아니라 오늘 질문·답 뒤 맨 아래에 붙던 것
+    /* 원고 아래 접힌 목록도 첫 화면과 같은 순서(나와 관련된 것 먼저 — 대표 12/30 09:00) */
+    var order = function (M, I) { if (!A.mineRank) return; var my = M.some(function (x) { return x && x.kind === 'mydj'; }), Z = M.map(function (x, k) { return { x: x, id: I[k], r: A.mineRank(x, my), k: k }; }).sort(function (a, b) { return a.r - b.r || a.k - b.k; }); Z.forEach(function (z, k) { M[k] = z.x; I[k] = z.id; }); };
+    if (mr) { ams.forEach(function (x, k) { var id = ids[k]; if (id && mr.ids.indexOf(id) < 0) { mr.more.push(x); mr.ids.push(id); } }); order(mr.more, mr.ids); CHAT.repaint(true); bump(); }
+    else { ams = ams.slice(); ids = ids.slice(); order(ams, ids); CHAT.push([{ who: 'bot', omm: 1, more: ams, ids: ids, id: 'more:' + TODAY + ':om', at: +om.at + 1 }], true); if (CHAT.sortByTime) { CHAT.sortByTime(); CHAT.repaint(true); } }   // 12/20 운영 확인: '소식 n개 더 보기'가 원고 바로 아래가 아니라 오늘 질문·답 뒤 맨 아래에 붙던 것
   }
   /* v97(engine #132·#234 — 대표 12/9 08:48): v2 원고는 서버가 이 기기로 보낸 그 원고일 때만(sent = 서비스 워커가 남긴 [오늘, id, 해시], h = 이 화면이 다시 계산한 글 해시).
      날짜 지난 원고·다른 id·글자가 바뀐 원고는 보이지 않아요. 보인 뒤 서버에 '이 기기가 실제로 보여 준 원고 id·해시'를 한 번 남겨요(다음 날 아침 점검: 원고·발송·표시 일치) */
@@ -2241,11 +2243,11 @@ html body.gchat-on .jtab{display:flex!important}
           var once = function (k) { if (firstOf[k]) return false; firstOf[k] = 1; return true; };
           if (!m.kind) return 8;                                   // 예전에 저장된 제목만 있는 소식
           if (/^(fail|hold)$/.test(m.kind)) return 9;
-          if (mineOn) { if (m.kind === 'mydj') return 0; if (/^(trade|hi|rent)$/.test(m.kind)) return m.kind === 'hi' ? 0.2 : 2.2; if (/^(policy|rate)$/.test(m.kind) && /최근 질문|내 관심/.test(m.rel || '')) return 2.5; if (own && once('own')) return 0.1; if (hot && m.big && once('big')) return 0.5; if (sim && once('sim')) return 1; if (m.kind === 'tax' && once('tax')) return 2; if (hot) return 3; if (wk) return 4; return own ? 4.5 : 5; }
+          if (mineOn) { if (own && once('own')) return 0; if (hot && m.big && once('big')) return 0.5; if (sim && once('sim')) return 1; if (m.kind === 'tax' && once('tax')) return 2; if (hot) return 3; if (wk) return 4; return own ? 4.5 : 5; }
           if (hot && once('hot')) return 0; if (own && once('own')) return 1; if (wk && once('wk')) return 2; if (hot) return 3; return 5;
         };
         ent.sort(function (a, b) { return a.t - b.t; });   // 원래 순서(먼저 온 것 먼저)
-        ent.forEach(function (e, k) { e.k = k; }); ent.forEach(function (e) { e.p = pri(e); });
+        ent.forEach(function (e, k) { e.k = k; }); var hasMy = ent.some(function (e) { return e.am && e.am.kind === 'mydj'; }); ent.forEach(function (e) { var r0 = A.mineRank ? A.mineRank(e.am, hasMy) : 8; e.p = r0 < 5 ? r0 / 100 - 1 : pri(e) + (r0 === 8 && mineOn && !(e.am && e.am.big) ? 0.45 : 0); });   // 나와 관련된 소식이 먼저, 그다음 예전 순서
         ent.sort(function (a, b) { return a.p - b.p || a.k - b.k; });
         var top = ent.filter(function (e) { return e.am.kind; }).slice(0, 3), rest = ent.filter(function (e) { return top.indexOf(e) < 0; });
         var sig = top.map(function (e) { return e.id; }).join(',') + '|' + rest.map(function (e) { return e.id; }).join(',');

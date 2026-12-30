@@ -1163,6 +1163,12 @@
     const a = /관심 지역 ([^\s이가]+?)(이|가)? (소식|거래|속한|있는)/.exec(w); if (!r && a) r = `관심 지역 ${a[1]}`;
     return r || (m.kind === 'tax' ? '내 관심 단지' : m.kind === 'today' || m.kind === 'trade' || m.kind === 'hi' || m.kind === 'rent' ? '내 관심' : m.kind === 'rate' ? '대출 이자' : '');
   }
+  /** 나와의 관련 순위(작을수록 앞): 내 단지 → 내 집·관심 단지 → 관심 지역·비슷한 가격대·최근 질문 → 자체 분석·내 지역 → 관련 없는 다른 지역·전국(8). 첫 화면 3개와 원고 아래 접힌 목록이 같은 순서를 씀(대표 12/30 09:00).
+      hasMy: '내 단지 이번 주' 카드가 이미 있음 — 같은 거래를 다시 알리는 새 거래·전세 카드는 뒤로 */
+  function mineRank(m, hasMy) {
+    if (!m) return 9; if (m.kind === 'mydj') return 0; if (/^(fail|hold)$/.test(m.kind)) return 9; const w = String(m.why || ''), t = String(m.tag0 || m.tag || '') || tagOf(m), far = /직접 연결은 확인되지|^전국 관심 이슈/.test(w) || /^(전국|다른 지역)/.test(t);
+    if (m.kind === 'hi' && !far) return 1; if (/^(trade|rent)$/.test(m.kind) && !far) return hasMy ? 5 : 2; if (far) return 8;
+    if (/^(내 집|내 관심 단지)$/.test(t)) return m.kind === 'tax' && !/내 집|관심 단지/.test(w) ? 5 : 2; if (/^관심 지역 /.test(t) || t === '비슷한 가격대' || /^내 (청약 가점|일정)$/.test(t)) return 3; if (t === '최근 질문') return 4; if (t === '자체 분석' || m.kind === 'today') return 5; return 8; }
   /* 이슈 카드 짧은 제목(대표 12/8 07:52 '강남 이어 한강권도 꺾였다…2027…' 처럼 잘림·숫자 없음): 기사 제목의 첫 마디를 20자 안 우리말로(넘으면 '이어·드디어' 같은 군말부터 뺌) — 말줄임표로 자르지 않고 낱말 단위,
      제목 속 핵심 숫자(NUM1)가 뒤에 있으면 붙여요. 원제목은 [더 보기] 안 머리글(head)에 그대로 */
   const HOT_FILL = /^(이어|드디어|결국|또|다시|무슨|일|단독|속보|종합|아파트|내년|올해|사실상)$/;
@@ -1317,7 +1323,7 @@
 
   const A = { KEYS, MAX_AREAS, MAX_APTS, MAX_PLANS, TOPICS, TOPIC_KEYS, KINDS, HOLD_TEXT, esc, store, cleanPrefs, hasPrefs, loadPrefs, savePrefs, addArea,
     cleanPlans, loadPlans, savePlans, addPlan, toggleTodo, delPlan, todayKST, dday, ddayLabel, dateKo, md, won, pct, qaMode, areaState, failText, windowText,
-    todayLine, nationLine, watchNews, myWeek, djList, djSame, bandPy, morningAsks, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, bandName, bandKey, followUps, brief, digest, asksOf, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey, sdTag, hotShort, numDedup, offTopic, RE_OFF, titleShort, bunInfo, bunCompare, bigOf };
+    todayLine, nationLine, watchNews, myWeek, djList, djSame, bandPy, morningAsks, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, bandName, bandKey, followUps, brief, mineRank, digest, asksOf, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey, sdTag, hotShort, numDedup, offTopic, RE_OFF, titleShort, bunInfo, bunCompare, bigOf };
   root.JDJ_ASSIST = A;
   if (typeof module !== 'undefined') module.exports = A;
 })(typeof window !== 'undefined' ? window : globalThis);
