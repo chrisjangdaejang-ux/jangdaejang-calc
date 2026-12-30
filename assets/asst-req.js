@@ -292,6 +292,9 @@
         if (src === 'none') return stop('need_place', '사용자가 말하지 않은 지역으로 조회하려 했어요. 지역이 필요하면 어느 지역인지 물어보고, 필요 없으면 지역 없이 부르세요');
         /* 동 이름만 말한 이어 묻기('만촌동은?'): 가장 최근에 말한 시·군·구 안의 그 동이면 맞는 조회 */
         const dongIn = x => !!(P && P.dong && flat(x).indexOf(flat(P.dong)) >= 0), gu = (() => { for (const w of words) { const L = pl(w).filter(z => !z.amb && (z.codes || []).length); if (L.length) return L; } return []; })();
+        /* 이번 말에 지역이 없으면 가장 최근에 말한 곳이 지금 이야기하는 곳(실제 AI 12/30 '만촌동은?' 다음 '상가는 얼마야'에 그 전 범어동으로 답함). 더 앞의 곳을 부르면 한 번 되짚게 하고,
+           AI 가 그 뜻이 맞다고 다시 부르면('처음 말한 동네로') 그대로 — 어느 곳으로 돌아가는지는 AI 가 읽음 */
+        if (P && !n0 && !dongIn(o.now) && src !== 'here' && o.asked) { for (const w of words.slice(1)) { const L = pl(w).filter(z => !z.amb && (z.codes || []).length), nm = L.map(z => z.dong || z.name); if (!L.length) continue; const okP = L.some(z => overlap(P, z) && (!z.dong || !P.dong || dn(z.dong) === dn(P.dong))) || dongIn(w), key = flat(rt); if (!okP && !o.asked(key)) return stop('place_latest', `가장 최근에 이야기한 곳은 '${nm.join("'·'")}'인데 그 전에 말한 곳(${rt})으로 조회하려 했어요 — 지금 이야기하는 곳으로 다시 부르세요. 사용자가 앞의 곳으로 돌아가자고 했거나 견주는 질문이면 같은 인자로 한 번 더 부르세요`, { key }); break; } }
         const told = L => !!P && L.some(w => pl(w).some(z => !z.amb && (P.dong ? overlap(P, z) && (z.dong || !dongIn(w) ? !!z.dong : true) : overlap(P, z) && !z.dong)));
         if (dongIn(o.now) && gu.some(z => same(P, z))) q = P;
         else if (src === 'before' && (told(words.slice(1)) || words.slice(1).some((w, i) => dongIn(w) && words.slice(i + 1).some(y => pl(y).some(z => !z.amb && same(P, z)))))) q = P;
