@@ -344,15 +344,14 @@
     function condOf(t, uAll) {
       const G0 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null); if (!G0 || !G0.extract) return '';
       const cx = { sgg: E.sggList || [], sido: E.sidoList || [] }, fx = x => (G0.spokenFix ? G0.spokenFix(String(x || '')).text : String(x || ''));
-      const sents = [t].concat((uAll || []).slice(-8).reverse()).map(String), got = {}, order = []; let kind = '', place = '', right = '', rightNewer = false;   // right = 가장 최근에 말한 권리(분양권·입주권) — 기초 자산 종류(kind)와 따로(12/29 조합 시험 ③ · ChatGPT #986)
+      const sents = [t].concat((uAll || []).slice(-8).reverse()).map(String), got = {}, order = []; let kind = '', place = '';
       for (const sn of sents) { let e = null; try { e = G0.extract(fx(sn), cx); } catch (er) { e = null; }
         ((e && e.moneys) || []).forEach(m => { const k = m.role === 'dep' && e.deal === 'wolse' ? 'wdep' : m.role; if (COND_KO[k] && got[k] == null && +m.v > 0) { got[k] = +m.v; order.push(k); } });
-        const kindBefore = kind; if (!kind) { const ks = typesIn(sn, ''); if (ks.length) kind = ks[0]; }
-        if (!right) { const rm = /(분양권|입주권)(?!\s*(?:은|는|이|가|을|를)?\s*(?:말고|빼고|제외|대신|아니))/.exec(sn); if (rm) { right = rm[1]; rightNewer = !kindBefore && !kind; } }   // 같은 문장에 종류도 있으면('오피스텔 분양권') 그 종류의 권리
+        if (!kind) { const ks = typesIn(sn, ''); if (ks.length) kind = ks[0]; }
         if (!place) { const rf = regionFix(sn); if (rf) place = `${rf.region} ${rf.dong}`; else if (e && e.region && e.region.name) place = `${e.region.sido || ''} ${e.region.name}`.trim(); } }
       if (!place && talkRegion) place = talkRegion;
-      if (!order.length && !kind && !right) return '';
-      const parts = [place ? `지역 ${SAFE(place)}` : '', kind ? `종류 ${TYPE_KO[kind] || kind}` : '', right ? `권리 ${right}${rightNewer ? (kind ? ` (가장 최근에 말함 — 이어 묻는 말은 ${right} 기준으로 답해요. 앞에서 말한 ${TYPE_KO[kind] || kind} 매매의 값(매매가·건축비·매입가로 낸 분담금)을 ${right} 값으로 쓰지 않아요. 물건 종류가 필요한 계산(취득세 등)은 앞의 ${TYPE_KO[kind] || kind} 기준이 맞는지 분명하지 않으면 먼저 확인)` : ' (가장 최근에 말함)') : ''}` : ''].concat(order.map(k => `${COND_KO[k]} ${wonK(got[k])}`)).filter(Boolean);
+      if (!order.length && !kind) return '';
+      const parts = [place ? `지역 ${SAFE(place)}` : '', kind ? `종류 ${TYPE_KO[kind] || kind}` : ''].concat(order.map(k => `${COND_KO[k]} ${wonK(got[k])}`)).filter(Boolean);
       const jr = got.price > 0 && got.dep > 0 && got.dep <= got.price * 2 ? Math.round(got.dep / got.price * 1000) / 10 : null;
       return `사용자가 이 대화에서 말한 조건(가장 최근 값): ${parts.join(' · ')}${jr != null ? ` · 보증금 ÷ 매매가 ${jr}%` : ''}\n` +
         '이어 묻는 말이면 이 조건(지역·종류·금액)을 그대로 이어 쓰고 첫 문장에 밝힌 뒤, 이 값으로 판단할 수 있는 기준(예: 전세보증 가입은 보증금이 주택가격의 90% 이하 · 깡통전세 신호 전세가율 90% 이상 · 대출 비율 상한)과 비교한 결론부터 말해요. 결론을 바꿀 수 있는 확인 사항(공시가격·선순위 채권 등)은 결론 뒤에. "추가 확인이 필요해요"만으로 끝내지 않아요. 합계·차액·나눗셈(예산 ÷ 3.3㎡당 = 평수, 매매가 + 취득세)은 직접 셈하지 말고 calc_card 식으로, 3.3㎡당 값은 앞 답의 대표값(가운데값 — 기간·건수와 함께)을 쓰고 가장 비싼·싼 개별 값으로 하지 않아요(필요하면 범위로). 계산식·공식만 물어도 직전 답 자료에 쓸 숫자가 있으면 그 숫자(기간·출처와 함께)를 넣은 예시 한 줄을 붙여요(8회차 qb05-4). 새 주제면 이 조건을 끌고 오지 않아요';
