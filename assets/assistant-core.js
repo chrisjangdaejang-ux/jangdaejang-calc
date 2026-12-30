@@ -1035,17 +1035,19 @@
       const dh = djHref(d, d.band);
       const links = ownish ? [{ t: '내 집 시세 다시 보기', href: dh || 'mine/' }, { t: '갈아타기 계산', href: 'switch/' }] : [{ t: `${d.apt} 단지 정보 보기`, href: dh || 'mine/' }, { t: '관심 단지 한눈에', href: 'my/watch/' }, { t: '대출 한도 계산', href: 'loan/' }];
       if (trades.length) {
-        const hi = trades.find(t => t.hi), t0 = hi || trades[0];
+        /* 거래 하나 = 소식 하나(#985): 여러 건을 한 장으로 묶으면 다음 날 한 건이 빠지거나 더해질 때 이미 본 거래가 새 소식으로 다시 옴. 신고 내용이 모두 같은 줄은 한 장에 건수로 */
+        const same = {}; trades.forEach(t => { const k = txKey(d.code, 't', t); (same[k] = same[k] || { t, n: 0 }).n++; if (t.hi) same[k].t = t; });
+        Object.keys(same).forEach(k0 => { const t0 = same[k0].t, hi = t0.hi ? t0 : null, n0 = same[k0].n;
         const nums = [{ k: '거래가', v: won(t0.p) }, { k: '계약일', v: ymd8(t0.dt) + (t0.f != null ? ` · ${t0.f}층` : '') }];
-        let body = `${REL[rel]}인 ${lab}에 ${windowText(S.win && S.win.t).replace(' 새로 올라온', '')} 새 매매 ${trades.length}건이 올라왔어요.`;
-        if (hi && hi.pm) { body += ` 가장 높은 ${won(hi.p)}은 이전 최고 ${won(hi.pm)}보다 ${won0(hi.p - hi.pm)} 높은 신고가예요.`; nums.push({ k: '이전 최고', v: won(hi.pm) }); }
+        let body = `${REL[rel]}인 ${lab}에 ${windowText(S.win && S.win.t).replace(' 새로 올라온', '')} 새 매매 ${won(t0.p)}${n0 > 1 ? ` 거래(같은 내용으로 신고된 ${n0}건)` : ' 거래'}가 올라왔어요.`;
+        if (hi && hi.pm) { body += ` 이전 최고 ${won(hi.pm)}보다 ${won0(hi.p - hi.pm)} 높은 신고가예요.`; nums.push({ k: '이전 최고', v: won(hi.pm) }); }
         else if (t0.m2 && t0.dr != null) body += ` 최근 2년 최고 ${won(t0.m2)}보다 ${pct(t0.dr)}인 값이에요.`;
         const tip = ownish ? '내 집 시세가 바뀌었을 수 있어요. 내 집 시세에서 다시 확인하고, 갈아타기를 생각 중이면 갈아타기 계산을 해 보세요.'
           : '거래 한두 건으로 흐름을 판단하긴 일러요. 같은 평형 최근 거래와 나란히 보고, 내 대출 한도로 닿는 값인지 계산해 보세요.';
         const pri = hi ? (rel === 'own' ? 95 : rel === 'watch' ? 90 : 75) : (rel === 'own' ? 80 : rel === 'watch' ? 70 : 50);
         /* 열쇠 = 그 거래의 신고 내용 전부(txKey — 저장·본 기록·알림·개수·고르기가 모두 이 열쇠) — 같은 거래가 다음 날 자료에 다시 실려도 새 알림이 아니에요(engine #168) */
         /* 예전 판이 쓰던 번호(날짜·값·층만)로는 같은 거래인지 증명할 수 없어 견주지 않음 — 바뀐 첫날 이미 본 소식이 한 번 더 보일 수 있지만, 다른 거래를 빼거나 저장된 글을 바꾸지 않음(#985) */
-        out.push({ id: 'tr-' + evId(trades.map(t => txKey(d.code, 't', t))), kind: hi ? 'hi' : 'trade', tx: trades.map(t => txKey(d.code, 't', t)).sort(), pri, head: hi ? `${lab} 신고가 ${won(hi.p)}` : `${lab}에 새 거래가 있어요`, body, nums, at, tip, links, ask: [['~' + d.apt, `${d.apt} 시세 더 보기`]] });
+        out.push({ id: 'tr-' + evId([k0]), kind: hi ? 'hi' : 'trade', tx: [k0], pri, head: hi ? `${lab} 신고가 ${won(hi.p)}` : `${lab} 새 거래 ${won(t0.p)}`, body, nums, at, tip, links, ask: [['~' + d.apt, `${d.apt} 시세 더 보기`]] }); });
       }
       const rents = rowsOf(S, 'rents', d).filter(t => renUp(t) != null);
       if (rents.length) {
