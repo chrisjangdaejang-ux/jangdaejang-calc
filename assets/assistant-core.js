@@ -200,7 +200,7 @@
       }));
       const rents = (S.rents || []).filter(t => sameApt(t, p)).map(t => ({
         price: (t.mo ? `보증금 ${won(t.dep)} · 월 ${won(t.mo)}` : `전세 ${won(t.dep)}`), when: ymd8(t.dt) + ' 계약', ty: t.ty || '',
-        sub: renUp(t) != null ? `갱신 전 ${renPreTxt(t.pre, t.prem, t.pe, t.cr)}` : ''
+        sub: [renUp(t) != null ? `갱신 전 ${renPreTxt(t.pre, t.prem, t.pe, t.cr)}` : '', uqOf(t) ? '고쳐진 신고인지 새 계약인지 구분되지 않아요' : ''].filter(Boolean).join(' · ')
       }));
       const w = windowText(S.win && S.win.t), cut = (S.trades || []).length < (S.ntr || 0);
       const part = st.st === 'part' ? ' 일부 자료가 늦어 더 있을 수 있어요.' : '';
@@ -406,6 +406,8 @@
     if (new Set(T.map(tu)).size > 1 || G.some(off) || new Set(T.filter(r => has(r[7])).map(r => String(r[7]))).size > 1) { const ld = last(B); return hold(last(G), B.filter(r => djObs(r) === ld).map(r => r[5])); }
     TU.forEach(i => { if (i < n) out[i] = P[i] == null ? '' : P[i]; }); if (out[5] === '신규' && n > 7) out[7] = '';   // 신규 계약에는 갱신요구권이 없음(앞서 본 줄의 값을 이어받지 않음)
     return out; };
+  /** 이번 주 전월세 신고 수 = 기록 줄 수 − 고쳐진 신고로 겹친 수(어느 줄인지는 모름) */
+  const rtN = h => Math.max(1, (h.rt || []).length - (h.u || []).reduce((s, r) => s + r[1], 0));
   function djHist(hist) {
     const G = {}, H = {}, same = r => r.slice(1, 5).join('|');
     Object.keys(hist || {}).forEach(k => { const x = hist[k]; if (!x || !Array.isArray(x.tr) || !Array.isArray(x.rt)) return;
@@ -413,7 +415,8 @@
       (G[id] = G[id] || []).push({ x, old: !(Array.isArray(x.j) && x.j.length) && !(p[1] && p[4]) }); });   // old = 자리 기록이 없는 덜 적힌 칸
     Object.keys(G).forEach(id => { const L = G[id].some(z => !z.old) ? G[id].filter(z => !z.old) : G[id], h = H[id] = {};
       ['tr', 'rt'].forEach(c => { const m = new Map(); L.forEach(z => z.x[c].forEach(r => { if (Array.isArray(r)) (m.get(same(r)) || m.set(same(r), []).get(same(r))).push(r); })); h[c] = Array.from(m.values(), R => (R.length > 1 ? djRow(R) : R[0].slice())); if (L.length > 1) h[c].sort((a, b) => (String(a) < String(b) ? -1 : 1)); });
-      const J = [].concat(...L.map(z => (Array.isArray(z.x.j) ? z.x.j : []))); if (J.length) { const m = new Map(); J.forEach(r => { if (!(m.get(r[1]) >= r[0])) m.set(r[1], r[0]); }); h.j = Array.from(m, z => [z[1], z[0]]); if (L.length > 1) h.j.sort((a, b) => (a.join() < b.join() ? -1 : 1)); } });
+      const J = [].concat(...L.map(z => (Array.isArray(z.x.j) ? z.x.j : []))); if (J.length) { const m = new Map(); J.forEach(r => { if (!(m.get(r[1]) >= r[0])) m.set(r[1], r[0]); }); h.j = Array.from(m, z => [z[1], z[0]]); if (L.length > 1) h.j.sort((a, b) => (a.join() < b.join() ? -1 : 1)); }
+      const U = new Map(); L.forEach(z => (Array.isArray(z.x.u) ? z.x.u : []).forEach(r => { if (Array.isArray(r) && r[1] > 0) U.set(r[0] + '|' + r[2], r); })); if (U.size) h.u = Array.from(U.values()); });
     return H;
   }
   const djId = d => [d.code, d.dong || '', aptQ(d.apt), djBandKey(d.band)].concat(lotOf(d.jibun) ? [lotOf(d.jibun)] : []).join('|');
@@ -855,7 +858,7 @@
      → { card | null, hist } — 단지마다 이번 주(지난 7일 공개분) 매매·전월세 건수와 최근 값·변동, 없으면 '이번 주 새 거래 없음'. 숫자는 공개 실거래 그대로 */
   function myWeek(list, briefs, hist, today) {
     today = today || todayKST(); const H = {}, keep = d => isDate(d) && dday(d, today) <= 0 && dday(d, today) >= -6;
-    hist = djHist(hist); Object.keys(hist).forEach(k => { const x = hist[k]; if (x && Array.isArray(x.tr) && Array.isArray(x.rt)) { H[k] = { tr: x.tr.filter(r => keep(r[0])), rt: x.rt.filter(r => keep(r[0])) }; const j = (Array.isArray(x.j) ? x.j : []).filter(r => keep(r[0])); if (j.length) H[k].j = j; } });
+    hist = djHist(hist); Object.keys(hist).forEach(k => { const x = hist[k]; if (x && Array.isArray(x.tr) && Array.isArray(x.rt)) { H[k] = { tr: x.tr.filter(r => keep(r[0])), rt: x.rt.filter(r => keep(r[0])) }; const j = (Array.isArray(x.j) ? x.j : []).filter(r => keep(r[0])); if (j.length) H[k].j = j; const u = (Array.isArray(x.u) ? x.u : []).filter(r => Array.isArray(r) && keep(r[0]) && r[1] > 0); if (u.length) H[k].u = u; } });
     const ds = (list || []).filter(d => d && d.code && d.apt).slice(0, 5);
     if (!ds.length) return { card: null, hist: H };
     /* 12/22 대표 화면 '내 단지 이번 주 32억 8,000만 원': 여러 단지 카드의 큰 숫자 자리에 한 단지(헬리오시티) 거래값이 올라가 내 단지 전체 값처럼 보였음 →
@@ -866,10 +869,10 @@
     const lots = d => !!lotOf(d.jibun) && ds.some(x => x !== d && aptEq(x.apt, d.apt) && x.code === d.code && (x.dong || '') === (d.dong || '') && lotOf(x.jibun) !== lotOf(d.jibun));   // 동까지 같고 지번만 다르면 지번을 붙여 구분
     /* 동이나 지번을 모르는 단지: 지난 7일 동안 본 자리(h.j = [[마지막으로 본 날, '동|지번']…])와 오늘 자리가 둘 이상이면 어느 단지인지 모르니 기록도 쓰지 않고 '확인 중'
        (12/28 독립 QA #908 — 날마다 다른 자리가 와서 섞이던 것). 다시 본 자리는 날짜를 새로 적음. 자리 기록이 없는 예전 기록은 어느 단지 것인지 모르니 버림 */
-    const lotMix = (d, h, S) => { if (d.amb) { h.tr = []; h.rt = []; delete h.j; return true; } if (djFull(d)) { delete h.j; return false; } if (!h.j && (h.tr.length || h.rt.length)) { h.tr = []; h.rt = []; }
+    const lotMix = (d, h, S) => { if (d.amb) { delete h.u; h.tr = []; h.rt = []; delete h.j; return true; } if (djFull(d)) { delete h.j; return false; } if (!h.j && (h.tr.length || h.rt.length)) { delete h.u; h.tr = []; h.rt = []; }
       const m = new Map((h.j || []).map(r => [r[1], r[0]]));
       if (S && isDate(S.date)) (S.trades || []).concat(S.rents || []).forEach(t => { if (sameDj(t, djPl(d)) && !(m.get(placeOf(t)) > S.date)) m.set(placeOf(t), S.date); });
-      if (m.size) h.j = Array.from(m, x => [x[1], x[0]]); if (m.size < 2 && !Array.from(m.keys()).some(half)) return false; h.tr = []; h.rt = []; return true; };
+      if (m.size) h.j = Array.from(m, x => [x[1], x[0]]); if (m.size < 2 && !Array.from(m.keys()).some(half)) return false; delete h.u; h.tr = []; h.rt = []; return true; };
     /* 그 동네 자료를 오늘 확인했는지(12/29 ChatGPT #908): 엔진 win.t(매매)·win.r(전월세)의 st — ok 확인함 · none 이번에 다시 확인하지 않음(거래 없음 아님) · part/fail 받기 실패.
        bad = 오늘 자료로 말할 수 없음(실패·일부 실패·지연·오래된 파일) → '확인 중' · day = 다시 확인하지 않은 때의 마지막 확인 날 → '○/○까지 확인'을 함께 적음 · 그 날이 일주일 넘게 지났으면 bad */
     const kindSt = (S, k) => { const w = S && S.win && S.win[k]; if (!w) return {}; if (w.st === 'fail' || w.st === 'part' || (w.none && w.st !== 'none')) return { bad: 1 }; if (w.st !== 'none') return {}; const n = isDate(w.to) ? -dday(w.to, today) : NaN; return n >= 0 && n <= 7 ? { day: w.to } : { bad: 1 }; };
@@ -887,6 +890,9 @@
         const day = new Map(), kOf = r => r.slice(1, 5).join('|'), put = r => { r[11] = S.date; const k = kOf(r); (day.get(k) || day.set(k, []).get(k)).push(r); };
         (S.rents || []).filter(t => sameDj(t, d)).forEach(t => { const u = renUp(t), r = [S.date, String(t.dt || ''), +t.dep || 0, +t.mo || 0, +t.pre || 0, t.ty === '신규' || t.ty === '갱신' ? t.ty : '', u == null ? '' : u,
           t.rr === 1 || t.rr === 0 ? t.rr : '', +t.prem > 0 ? +t.prem : '', +t.pe > 0 ? +t.pe : '', +t.cr > 0 ? +t.cr : '']; if (r[2] > 0) put(r); });
+        /* 고쳐진 신고와 새 신고가 섞인 묶음: 새 줄로 더해지는 수가 실제로 늘어난 수보다 많으면 그만큼은 주간 건수에서 뺌(h.u = [본 날, 뺄 수, 묶음]) */
+        { const G = new Map(); (S.rents || []).filter(t => sameDj(t, d) && uqOf(t)).forEach(t => { const g = [t.dt, t.dep, t.mo || 0, t.ar, t.f, t.ty].join('|'), k = [String(t.dt || ''), +t.dep || 0, +t.mo || 0, +t.pre || 0].join('|'), o = G.get(g) || G.set(g, { n: uqOf(t)[0], K: new Set() }).get(g); if (!h.rt.some(x => kOf(x) === k)) o.K.add(k); });
+          G.forEach((o, g) => { if (o.K.size > o.n) (h.u = h.u || []).push([S.date, o.K.size - o.n, g]); }); }
         day.forEach((R, k) => { const i = h.rt.findIndex(x => kOf(x) === k), o = h.rt[i]; if (i < 0) { h.rt.push(djRow(R)); return; }
           if (String(S.date) < djObs(o)) return;   // 이미 확인한 날보다 오래된 자료(캐시)는 구분·권리·종전 월세를 바꾸거나 채우지 않음
           const z = djRow([o].concat(R)); z[0] = o[0]; h.rt[i] = z; });
@@ -896,7 +902,7 @@
       if (!tr.length && !rt.length) { const q = srcSt(S); (!q.miss && !mix ? none : wait).push({ d: djRef(d), lab, q }); return; }   // 묶음 줄에도 단지·평형을 남김(이름마다 단지 정보 링크)
       const parts = [];
       if (tr.length) { const t = tr[0]; parts.push(`매매 ${tr.length}건 · 최근 ${won(t[2])}(${ymd8(t[1])}${t[3] !== '' ? ` ${t[3]}층` : ''})${t[4] !== '' && t[5] > 0 ? ` · 최근 2년 최고 ${won(t[5])}보다 ${pct(t[4])}` : ''}`); }
-      if (rt.length) { const r = rt[0]; parts.push(`전월세 ${rt.length}건 · 최근 ${r[3] ? `보증금 ${won(r[2])}·월 ${won(r[3])}` : `전세 ${won(r[2])}`}${!r[3] && r[5] === '갱신' && r[6] !== '' && r[6] != null && r[4] > 0 ? `(갱신 전 ${renPreTxt(r[4], r[8], r[9], r[10])})` : ''}`); }
+      if (rt.length) { const r = rt[0]; parts.push(`전월세 ${rtN(h)}건 · 최근 ${r[3] ? `보증금 ${won(r[2])}·월 ${won(r[3])}` : `전세 ${won(r[2])}`}${!r[3] && r[5] === '갱신' && r[6] !== '' && r[6] != null && r[4] > 0 ? `(갱신 전 ${renPreTxt(r[4], r[8], r[9], r[10])})` : ''}`); }
       /* 거래가 있어도 그 자료가 오늘 다 확인된 것이 아니면 함께 밝힘(12/29 ChatGPT #908 — 숫자만 보이면 나머지는 0건으로 읽힘) */
       { const q = srcSt(S), K2 = [['매매', q.t || {}], ['전월세', q.r || {}]], b = K2.filter(x => x[1].bad).map(x => x[0]).join('·'), l = K2.filter(x => x[1].day).map(x => `${x[0]} ${md2(x[1].day)}`).join('·'), nt = !q.t ? '오늘 자료 확인 중' : [b && `${b} 자료 확인 중`, l && `${l}까지 확인`].filter(Boolean).join(' · '); if (nt) parts.push(nt); }
       lines.push(`${lab} · ${parts.join(' / ')}`); const rc = renCard(rt); /* 이 줄에 적힌 거래가 오늘 공개 자료의 어느 한 줄인지 하나로 정해질 때만 열쇠를 남김(기록에서 온 줄·같은 값이 여러 줄이면 남기지 않음 → 새 거래 카드도 그대로 보임) */
@@ -957,7 +963,7 @@
       if (tr.length && Number.isFinite(dr) && dr <= -5 && dr >= -60) out.push({ k: 'move', d: nm, c: { apt: nm, lab: '매매', val: won(+tr[0][2]), pct: dr, pl: '2년 최고 대비', m: jn([cd(tr[0][1]), fl(tr[0][3]), '같은 단지·면적 최근 2년 최고가와 비교']), act: '비슷한 값 단지 비교하기' }, t: `${nm} 최근 거래가 최근 2년 최고보다 ${Math.abs(dr).toFixed(1).replace(/\.0$/, '')}% 낮아요. 비슷한 값의 다른 단지와 비교해 볼까요?`, q: `${nm}${jw(nm)} 비슷한 값 다른 단지는?` });
       if (tr.length && d.own) out.push({ k: 'move', d: nm, c: { apt: nm, lab: '매매', val: tr.length + '건', pl: '이번 주 신고', m: jn([cd(tr[0][1]) && '최근 ' + cd(tr[0][1]), won(+tr[0][2]), fl(tr[0][3])]), act: '양도세 미리 계산하기' }, t: `${nm} 이번 주 매매가 ${tr.length}건 신고됐어요. 파실 계획이 있으시면 양도세를 미리 계산해 드릴까요?`, q: `${nm} 팔면 양도세 얼마예요?` });
       else if (tr.length) out.push({ k: 'move', d: nm, c: { apt: nm, lab: '매매', val: won(+tr[0][2]), pl: '이번 주 ' + tr.length + '건 중 최근', m: jn([cd(tr[0][1]), fl(tr[0][3])]), act: '실거래가 자세히 보기' }, t: `${nm} 이번 주 실거래 ${tr.length}건, 최근 ${won(+tr[0][2])}이에요. 실거래가를 자세히 확인해 보실래요?`, q: `${nm} 실거래가 보여줘` });
-      if (!tr.length && jeon.length && !up) out.push({ k: 'move', d: nm, c: { apt: nm, lab: '전세', val: won(+jeon[0][2]), pl: '이번 주 전월세 ' + rt.length + '건 중 최근', m: jn([jeon[0][5] === '갱신' ? '갱신 계약' : jeon[0][5] === '신규' ? '신규 계약' : '', cd(jeon[0][1])]), act: '전세 시세 확인하기' }, t: `${nm} 이번 주 전월세 ${rt.length}건, 최근 전세 ${won(+jeon[0][2])}이에요. 전세 시세를 자세히 확인해 보실래요?`, q: `${nm} 전세 시세 알려줘` });
+      if (!tr.length && jeon.length && !up) out.push({ k: 'move', d: nm, c: { apt: nm, lab: '전세', val: won(+jeon[0][2]), pl: '이번 주 전월세 ' + rtN(h) + '건 중 최근', m: jn([jeon[0][5] === '갱신' ? '갱신 계약' : jeon[0][5] === '신규' ? '신규 계약' : '', cd(jeon[0][1])]), act: '전세 시세 확인하기' }, t: `${nm} 이번 주 전월세 ${rtN(h)}건, 최근 전세 ${won(+jeon[0][2])}이에요. 전세 시세를 자세히 확인해 보실래요?`, q: `${nm} 전세 시세 알려줘` });
       /* 12/28 대표: '이번 주 새로 신고된 거래는 없어요' 카드는 위 '내 단지 이번 주'의 묶음 줄과 같은 말이라 만들지 않음(거래 있는 단지만 카드로) */
       /* 카드마다 단지 정보(이름을 누르면 단지 상세로) · 평형(평 같이) — 같은 단지라도 평형·신규/갱신이 다르면 숫자가 다를 수 있어 카드에 밝힘 */
       for (let i = n0; i < out.length; i++) if (out[i].c && out[i].c.apt === nm) { out[i].c.dj = djRef(d); if (d.band) out[i].c.band = bandPy(d.band, d); }
@@ -1051,8 +1057,8 @@
       const rents = rowsOf(S, 'rents', d).filter(t => renUp(t) != null);
       /* 갱신 전세도 한 건씩. 내 집·관심 단지는 모두, 찾아보기만 한 단지는 가장 최근 한 건 */
       (ownish || rel === 'watch' ? rents : rents.slice(0, 1)).forEach(r => { const ch = renUp(r);
-        out.push({ id: 'rt-' + evId([txKey(d.code, 'r', r)]), kind: 'rent', tx: [txKey(d.code, 'r', r)], pri: rel === 'search' || rel === 'cmp' ? 45 : 65, head: `${lab} 전세 ${ch >= 0 ? '갱신 계약이 올랐어요' : '갱신 계약이 내렸어요'}`,
-          body: `${ymd8(r.dt)} 계약 전세가 ${won(r.dep)}이에요. 갱신 전 ${renPreTxt(r.pre, r.prem, r.pe, r.cr)}(같은 계약에 신고된 종전 계약)보다 ${(ch > 0 ? '+' : ch < 0 ? '−' : '') + Math.abs(Math.round(ch * 10) / 10)}%예요.${r.rr === 1 || r.rr === 0 || ch > RR_CAP ? ` ${renRrTxt(r.rr, ch).replace('5% 넘게 올라', '5%를 넘어')}${/요$/.test(renRrTxt(r.rr, ch)) ? '.' : '이에요.'}` : ''}`,
+        out.push({ id: 'rt-' + evId([txKey(d.code, 'r', r)]), kind: 'rent', tx: [txKey(d.code, 'r', r)], pri: rel === 'search' || rel === 'cmp' ? 45 : 65, head: uqOf(r) ? `${lab} 전세 갱신 신고가 고쳐졌거나 추가됐어요` : `${lab} 전세 ${ch >= 0 ? '갱신 계약이 올랐어요' : '갱신 계약이 내렸어요'}`,
+          body: `${ymd8(r.dt)} 계약 전세가 ${won(r.dep)}이에요. 갱신 전 ${renPreTxt(r.pre, r.prem, r.pe, r.cr)}(같은 계약에 신고된 종전 계약)보다 ${(ch > 0 ? '+' : ch < 0 ? '−' : '') + Math.abs(Math.round(ch * 10) / 10)}%예요.${r.rr === 1 || r.rr === 0 || ch > RR_CAP ? ` ${renRrTxt(r.rr, ch).replace('5% 넘게 올라', '5%를 넘어')}${/요$/.test(renRrTxt(r.rr, ch)) ? '.' : '이에요.'}` : ''}${uqOf(r) ? ' ' + uqText(uqOf(r)) : ''}`,
           nums: [{ k: '이번 전세', v: won(r.dep) }, { k: '갱신 전', v: +r.prem > 0 ? `${won(r.pre)}·월 ${won(r.prem)}` : won(r.pre) }], at, tip: '전세를 구하거나 내놓을 계획이면 보증금이 집값에 비해 안전한 수준인지 먼저 계산해 보세요.',
           links: [{ t: `${d.apt} 단지 정보 보기`, href: djHref(d, d.band) || 'mine/' }, { t: '전세 안전 확인', href: 'jeonse/safety/' }, { t: '전세 만기 체크리스트', href: 'jeonse/checklist/' }], ask: [] });
       });
@@ -1177,7 +1183,10 @@
   /** 오늘 보여 줄 소식 고르기(대표 12/30 10:48): 의미 있는 소식은 모두 바로 보여 주고 숨기지 않음 · 내 관심 단지·지역 먼저 · 같은 소식은 한 번만 · 중요도 낮은 것은 뺌.
       첫 화면·원고 아래·저장된 기록이 모두 이 함수 하나를 씀. 카드 목록 → { show: [보일 번호(순서대로)], drop: [뺀 번호] } */
   /* 거래마다 우리가 계산해 붙인 값(직전 최고·비교율·신고가 표시) — 날마다 달라지므로 같은 거래인지 보는 데 쓰지 않음(다음 날 다시 실려도 새 소식이 아님, engine #168) */
-  const DERIVED = { pm: 1, pmd: 1, pn: 1, m2: 1, m2d: 1, dr: 1, hi: 1, up: 1, sus: 1, thin: 1, jr: 1, jn: 1, by: 1 };
+  /* uq = [늘어난 수, 후보 수](엔진 #600): 고쳐진 신고와 새 신고가 섞여 어느 줄이 새 계약인지 공개 자료로 알 수 없음 → 새 계약이라고 하지 않음 */
+  const uqOf = t => (t && Array.isArray(t.uq) && t.uq[0] > 0 && t.uq[1] > t.uq[0] ? t.uq : null);
+  const uqText = u => `기존 신고가 고쳐진 것인지 새 계약인지 공개 자료로는 구분되지 않아요(이런 신고 ${u[1]}건, 실제로 늘어난 신고는 ${u[0]}건).`;
+  const DERIVED = { uq: 1, pm: 1, pmd: 1, pn: 1, m2: 1, m2d: 1, dr: 1, hi: 1, up: 1, sus: 1, thin: 1, jr: 1, jn: 1, by: 1 };
   /** 거래 하나의 열쇠 = 구 코드 + 종류 + 공개 자료 한 줄의 신고 내용 전부(지번·정확한 전용면적·날짜·금액·층·갱신권·종전 조건…). 칸을 골라 쓰면 빠뜨린 칸이 다른 거래를 같은 것으로 만듦(#985) */
   const txKey = (code, k, t) => [code, k].concat(Object.keys(t || {}).filter(x => !DERIVED[x]).sort().map(x => x + '=' + JSON.stringify(t[x]))).join('|');
   /** 신고 내용이 모두 같은 줄이 여럿이면 몇 번째인지(oc) — 자료(엔진 brief.py)가 적어 주면 그대로, 없으면 이 목록 안의 차례로. 한 건이던 것이 두 건이 되면 둘째만 새 소식(#985) */
