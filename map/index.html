@@ -3258,8 +3258,7 @@ function statRows(q){
     return `<li><button type="button" data-sth="${esc(JB.SITE + X.openHref(it, r, F.station, CT, GEO, ''))}"><b>${t}</b><small>집예보 통계 · ${it.v ? '통계 모음에서 바로 보기' : '화면 열기'}</small></button></li>`;
   });
   /* st: 역 이름 낱말 하나뿐('힐스테이트사하역'·'강남역') — 단지 이름일 수도 있어 단지도 함께 찾음(12/28 화면 실사용 시험: '힐스테이트사하역'이 승하차 통계만 나오고 단지가 안 나옴) */
-  /* loose: 통계 말이 단지 이름 속 글자로만 걸림('울산 현대1차'의 '대1' — 12/30 화면 실사용 시험) → 역 이름처럼 단지도 함께 찾고, 이름이 똑같은 단지가 있으면 단지 먼저 */
-  return { only: F.only, st: !!(F.station && !(F.words || []).length) || !!F.loose, loose: !!F.loose, html: '<li class="bhd">집예보 통계</li>' + rows.join('') };
+  return { only: F.only, st: !!(F.station && !(F.words || []).length), html: '<li class="bhd">집예보 통계</li>' + rows.join('') };
 }
 async function runSearch(){
   const request = ++runSearchId, q = $('q').value.trim(), out = $('sres');
@@ -3272,7 +3271,7 @@ async function runSearch(){
   const sx = statRows(q);
   if (sx && sx.only && !sx.st) { out._wh = ''; out.innerHTML = (PLACE_HTML.q === q ? PLACE_HTML.h : '') + sx.html; if (openSearchQuery === q) { openSearchQuery = ''; const b0 = out.querySelector('button'); if (b0) b0.click(); } return; }
   /* 역 이름 하나뿐인 말: 그 말과 이름이 똑같은 단지가 있으면 단지 먼저, 아니면 통계 먼저('강남역'은 예전처럼 통계가 위) */
-  const withSt = (h, rs) => !(sx && sx.st) ? h : sx.loose && (rs || []).length ? h + sx.html : (rs || []).some(x => x.d && String(x.d.apt || '').replace(/\s/g, '') === q.replace(/\s/g, '')) ? h + sx.html : sx.html + h;
+  const withSt = (h, rs) => !(sx && sx.st) ? h : (rs || []).some(x => x.d && String(x.d.apt || '').replace(/\s/g, '') === q.replace(/\s/g, '')) ? h + sx.html : sx.html + h;
   const sq = sidoFromQuery(q), hint = sq ? { ids: [], codes: new Set() } : regionHint(q);
   const ids = sq ? [sq.id] : [...new Set([...hint.ids, centerSido(), ...Object.keys(SD).filter(id => SD[id].st === 'ok')].filter(Boolean))];
   const text = sq ? sq.rest : q;

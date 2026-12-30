@@ -202,30 +202,6 @@
   /** 낱말이 통계를 찾는 말인가(STAT_WORDS — 별칭 포함) */
   const statWord = w => w === '통계' || expand(w).some(x => STAT_WORDS.has(x.w) || STAT_WORDS.has(x.w.replace(/(.)(온도)$/, '$1 $2')));
 
-  /** 통계 말이 단지 이름 속 글자로만 걸렸나(12/30 화면 실사용 시험: 지도 '울산 현대1차' → '대1'(몇 대 1)을 경쟁률로 읽어 청약 통계만 나오고 단지가 안 나옴.
-      전국 단지 이름 3만여 개를 통계 찾기에 넣어 보니 '신세대'(세대)·'부자마을'(부자)·'원정그린빌'(원정)·'대구국가산단디에트르…'(산단) 등 150여 곳이 같은 증상).
-      낱말이 통계 말과 똑같지 않고 그 말을 '속에 품기'만 했는데, 떼어 낸 나머지가 통계 말이 아니면 단지·건물 이름일 수 있음 → loose */
-  /* 통계 말 옆에 붙어도 통계를 찾는 말로 보는 나머지: 숫자('10대1')·뒤붙이('세대수'·'폐업률'·'인구구성'·'원정투자')·시·도 이름·시군구('강남구공실률')·찾기 군말 */
-  const RESTOK = /^(\d+|수|률|율|량|액|비|값|구성|투자|비율|현황|변화|추이|순위|지역|지도|통계|전세|월세|매매|아파트|집값|빌라|오피스텔|상가|서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주|[가-힣]{1,4}(?:시|군|구|도))$/;
-  const restStat = r => !r || RESTOK.test(r) || STOP.has(r) || statWord(r);
-  function looseTok(w) {
-    if (w === '통계' || STAT_WORDS.has(w)) return false;
-    let hit = false;
-    for (const [keys] of SYN) for (const k of keys) {
-      const c = clean(k);
-      if (w === c) return false;
-      if (c.length >= 2 && w.indexOf(c) >= 0) {
-        if ((c === '공단' || c === '산단') && aptDanji(w, c)) continue;   // '주공단지'처럼 단지 이름 속(위 expand 에서 이미 뺌)
-        hit = true; const rest = w.split(c).join('');
-        if (restStat(rest)) return false;
-        const after = w.slice(w.indexOf(c) + c.length);   // '반월공단지역에'·'구미산단지정취소' — 산업단지 뒤에 붙는 말(지역·지정·지원…)은 aptDanji 가 이미 가름
-        if ((c === '공단' || c === '산단') && (!after || after[0] === '지')) return false;
-      }
-    }
-    for (const sw of STAT_WORDS) if (sw.length >= 2 && w.indexOf(sw) >= 0) { hit = true; const rest = w.split(sw).join(''); if (restStat(rest)) return false; }
-    return hit;
-  }
-
   /* 글자 비슷함(두 글자 묶음 겹침) — 결과가 없을 때 추천 */
   const bi = s => { const a = []; for (let i = 0; i < s.length - 1; i++) a.push(s.slice(i, i + 2)); return a.length ? a : [s]; };
   function sim(a, b) { if (!a || !b) return 0; const A = bi(a), B = bi(b); let n = 0; const used = B.slice(); A.forEach(x => { const k = used.indexOf(x); if (k >= 0) { n++; used.splice(k, 1); } }); return 2 * n / (A.length + B.length); }
@@ -267,9 +243,6 @@
     res.strong = !!res.hits.length && ws.some(statWord);
     /* 모든 낱말이 통계 말로 풀렸나(단지 이름일 수 있는 말이 남지 않음) */
     res.only = res.strong && ws.every(w => statWord(w) || (res.hits.length && scoreTok(E.find(e => e.it === res.hits[0].it), w) >= 4));
-    /* 통계 말이 모두 이름 속 글자로만 걸렸으면(loose) 통계로 단정하지 않음 — 지도는 단지도 함께 찾고, 첫 화면 Enter 는 통계로 바로 가지 않음 */
-    res.loose = res.strong && ws.filter(statWord).every(looseTok);
-    if (res.loose) res.only = false;
     if (!res.hits.length) res.similar = similar(ws, E, opt.n || 4);
     return res;
   }
