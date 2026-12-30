@@ -466,11 +466,23 @@ function findBld(doc, q) {
   return best.filter(x => x[1] === top).map(x => x[0]).sort(byTrades).slice(0, 12);
 }
 /* 후보 하나를 바로 열어도 되나: 적은 이름이 건물 이름(또는 끝 지번 괄호를 뺀 보이는 이름)과 글자 그대로 같고(띄어쓰기·대소문자만 무시), 글에 동이 있으면 동도 같을 때만 */
-function oneSure(u, q, pd) {
+function oneSure(u, q, pd, raw) {
   const exact = t => String(t || '').replace(/\s+/g, '').toLowerCase(), nq = exact(q), n = String(u && u.n || '').trim();
   if (!u || nq.length < 2 || !n || /^\(?[\d\-]+\)?$/.test(n)) return false;   // 이름 없는 건물(동 + 지번)은 늘 고르게
   if (exact(n) !== nq && exact(bldName(u)) !== nq) return false;
-  return !pd || CK.dongHit(u.d, pd);
+  if (pd && !CK.dongHit(u.d, pd)) return false;
+  /* 12/30 ChatGPT QA(#994): 글에 지번·주소를 따로 적었으면('지번: 1259'·'상계동 1259'·'(161)'·도로명) 그 번호가 후보 지번과 똑같을 때만.
+     파서가 지번을 못 읽어도 글 원문에서 찾아 견주고, 도로명 주소처럼 견줄 수 없는 주소가 있으면 바로 열지 않음 */
+  const t = String(raw || '');
+  if (/[가-힣\d]+(?:로|길)\s*\d+(?:-\d+)?(?:\s*번길)?/.test(t.replace(/[가-힣]+(?:역|공원)/g, ''))) return false;
+  const js = [], add = (a, b) => js.push(String(+a) + (b && +b ? '-' + (+b) : ''));
+  for (const m of t.matchAll(/지번\s*[:：]?\s*(?:산\s*)?(\d{1,5})(?:\s*-\s*(\d{1,5}))?/g)) add(m[1], m[2]);
+  for (const m of t.matchAll(/(?:동|리|가)\s*,?\s*(?:산\s*)?(\d{1,5})(?:-(\d{1,5}))?(?=\s|$|[,)\]·]|번지)(?!\s*(?:층|평|㎡|m|억|만|원|%|호|세대|동|년|차|단지|개월|일))/g)) add(m[1], m[2]);
+  for (const m of t.matchAll(/\((\d{1,5})(?:-(\d{1,5}))?\)/g)) add(m[1], m[2]);
+  if (!js.length) return true;
+  const uj = String(u.j || (/\(([\d\-]+)\)$/.exec(n) || [])[1] || '').trim(); if (!uj) return false;
+  const ujn = (([a, b]) => String(+a) + (b && +b ? '-' + (+b) : ''))(uj.split('-'));
+  return js.every(j => j === ujn);
 }
 const yrOf = u => S.t === 'offi' ? u.by : u.y;
 const bldName = u => { const n = String(u.n || '').replace(/\([\d\-]+\)$/, '').trim(); return n && !/^\(?[\d\-]+\)?$/.test(n) ? n : `${u.d} ${u.j || ''}`.trim(); };   // 이름 없는 건물은 '동 + 지번'(대표 12/25 13:17 — 지번으로 찾을 수 있게, 예전엔 첫 글자만 보였음)
@@ -526,7 +538,7 @@ async function search() {
      12/30 화면 실사용 시험: 오피스텔·빌라 글 44건 중 39건이 후보가 1개뿐인데도 손님이 직접 눌러야 했음. 고른 뒤 위 '다시 찾기'로 바꿀 수 있어요 */
   /* 12/30 ChatGPT 독립 QA(#993): 괄호·숫자를 지우고 '포함'으로 견주면 '한빛1빌라'→'한빛10빌라', '오피앙(1259)'→'오피앙(1258)'처럼 다른 물건을 바로 열었음.
      → 이름을 괄호 속 지번·동·차수까지 그대로(띄어쓰기·대소문자만 무시) 똑같이 적었을 때만 바로 엶. 이름 없는 건물('동 + 지번')·지번 검색은 늘 고르게 함 */
-  if (CANDS.length === 1 && oneSure(CANDS[0], q, S.parsed && S.parsed.dong)) choose(0);
+  if (CANDS.length === 1 && oneSure(CANDS[0], q, S.parsed && S.parsed.dong, ((S.parsed && S.parsed.raw) || '') + '\n' + q)) choose(0);
 }
 $('dqGo').addEventListener('click', search);
 $('dq').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search(); } });

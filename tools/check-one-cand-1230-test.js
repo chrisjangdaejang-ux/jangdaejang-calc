@@ -4,9 +4,9 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const src = fs.readFileSync(path.join(__dirname, '..', 'check', 'index.html'), 'utf8');
 let pass = 0, fail = 0; const check = (n, ok, info) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : '  ✗ ') + n + (ok || info === undefined ? '' : ' ' + JSON.stringify(info))); };
 const grab = re => { const m = re.exec(src); return m ? m[0] : ''; };
-const fnSrc = grab(/function oneSure\(u, q, pd\) \{[\s\S]*?\n\}/), bnSrc = grab(/const bldName = u => \{[^\n]*?\};/);
+const fnSrc = grab(/function oneSure\(u, q, pd, raw\) \{[\s\S]*?\n\}/), bnSrc = grab(/const bldName = u => \{[^\n]*?\};/);
 check('oneSure·bldName 이 화면에 있음', !!fnSrc && !!bnSrc);
-check('후보가 딱 하나일 때만 oneSure 로 바로 엶', /CANDS\.length === 1 && oneSure\(CANDS\[0\], q, S\.parsed && S\.parsed\.dong\)\) choose\(0\)/.test(src));
+check('후보가 딱 하나일 때만 oneSure 로 바로 엶', /CANDS\.length === 1 && oneSure\(CANDS\[0\], q, S\.parsed && S\.parsed\.dong, \(\(S\.parsed && S\.parsed\.raw\) \|\| ''\) \+ '\\n' \+ q\)\) choose\(0\)/.test(src));
 const CK = require(path.join(__dirname, '..', 'assets', 'check-core.js'));
 const ctx = { CK }; vm.createContext(ctx); vm.runInContext(bnSrc + '\n' + fnSrc + '\nthis.oneSure = oneSure;', ctx);
 const S = (n, d, j) => ({ n, d, j: j || '1-1' });
@@ -18,5 +18,24 @@ for (const [u, q, pd] of [[S('한빛10빌라', '상계동'), '한빛1빌라', ''
   [S('오피앙(1258)', '상계동'), '오피앙(1259)', ''], [S('개나리빌라(371-2)', '공릉동'), '개나리빌라(371-3)', ''], [S('당산역해링턴타워(9-3)', '당산동5가'), '당산역해링턴타워(9-4)', ''], [S('효성럭스빌(1205-3)', '개포동'), '효성럭스빌(1205-4)', ''],
   [S('성림맨션', '부곡동'), '성림맨션', '구서동'], [S('스카이탑2차', '운서동'), '스카이탑', ''], [S('(123-4)', '역삼동'), '123-4', ''], [S('', '역삼동'), '역삼동', '']])
   check(`바로 열지 않음: '${q}'${pd ? '(' + pd + ')' : ''} → '${u.n || '(이름 없음)'}'`, ctx.oneSure(u, q, pd) === false);
+/* #994 QA: 글에 지번·주소를 따로 적은 경우 — 후보 지번과 같을 때만 */
+const O = (n, d, j) => ({ n, d, j });
+for (const [u, q, pd, raw] of [
+  [O('오피앙(1258)', '상계동', '1258'), '오피앙', '상계동', '서울 노원구 상계동\n오피스텔\n건물명: 오피앙\n지번: 1259\n전용 39㎡ 매매 3억'],
+  [O('오피앙(1258)', '상계동', '1258'), '오피앙', '상계동', '노원구 상계동 1259 오피앙 오피스텔 매매 3억'],
+  [O('오피앙(1258)', '상계동', '1258'), '오피앙', '상계동', '오피앙 오피스텔\n주소: 서울 노원구 동일로 1234\n전세 2억'],
+  [O('우성파크빌라(161-0)', '개포동', '161'), '우성파크빌라', '개포동', '우성파크빌라, 개포동, 지번: 162\n빌라 매매 5억'],
+  [O('개나리빌라', '공릉동', '371-2'), '개나리빌라', '공릉동', '공릉동 371-3 개나리빌라 전세 1억 2,000'],
+  [O('한빛빌라', '상계동', '101-3'), '한빛빌라', '상계동', '상계동 한빛빌라(102-4) 월세 500/40'],
+  [O('효성럭스빌', '개포동', ''), '효성럭스빌', '개포동', '개포동 1205-4 효성럭스빌 매매']])
+  check(`지번·주소가 다르거나 못 견주면 바로 열지 않음: ${raw.split('\n').join(' / ').slice(0, 50)}`, ctx.oneSure(u, q, pd, raw) === false);
+for (const [u, q, pd, raw] of [
+  [O('오피앙(1258)', '상계동', '1258'), '오피앙', '상계동', '노원구 상계동 오피앙 지번: 1258 오피스텔 매매 3억'],
+  [O('우성파크빌라(161-0)', '개포동', '161'), '우성파크빌라', '개포동', '개포동 161 우성파크빌라 빌라 매매 5억'],
+  [O('스카이탑', '운서동', '2850-1'), '스카이탑', '', '영종구 스카이탑 오피스텔 전용 19㎡ 7,700만 (운서동)'],
+  [O('성림맨션', '구서동', '12'), '성림맨션', '구서동', '금정구 구서동 성림맨션 다세대 3층 전세 9,400만'],
+  [O('이너스빌', '용호동', '5'), '이너스빌', '', '부산 남구 용호동 이너스빌 빌라 월세 700/20'],
+  [O('센트라움', '구월동', '1'), '센트라움', '', '남동구 센트라움 오피스텔 55㎡ 보증금 4,100 월세 48만원 관리비 별도']])
+  check(`지번이 같거나 지번·주소가 없으면 바로 엶: ${raw.slice(0, 40)}`, ctx.oneSure(u, q, pd, raw) === true);
 console.log(`check-one-cand-1230: ${pass} 통과 · ${fail} 실패`);
 process.exit(fail ? 1 : 0);
