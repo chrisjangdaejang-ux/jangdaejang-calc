@@ -124,12 +124,12 @@ async function simDupCheck(o) {
   let j = null; try { const r = await F(`https://api.github.com/repos/${repo}/actions/workflows/ai-live-test.yml/runs?event=workflow_dispatch&created=>=${since}&per_page=30`, { headers: Object.assign({ Accept: 'application/vnd.github+json', 'User-Agent': 'ai-live' }, process.env.GITHUB_TOKEN ? { Authorization: 'Bearer ' + process.env.GITHUB_TOKEN } : {}), signal: AbortSignal.timeout(15000) }); j = r.ok ? await r.json() : null; } catch (e) { j = null; }
   if (!j || !Array.isArray(j.workflow_runs)) return { skip: true, why: '늦게 온 예약인데 오늘 실행 목록을 못 읽어 새 비용을 막으려고 건너뜀' };
   const cand = j.workflow_runs.filter(r => r && String(r.id) !== String(o.runId || '') && String(r.created_at || '') >= since && String(r.created_at) < new Date(Date.parse(day + 'T05:00:00+09:00')).toISOString());
-  /* 대신 실행인지는 그 실행의 결과 파일(ai-live-results runs/날짜/번호.json)로 판정: 시험 대상 main + 상담형(meta.sim) 이어야 대신 실행.
+  /* 대신 실행인지는 그 실행의 결과 파일(ai-live-results runs/날짜/번호.json)로 판정: 시험 대상 main + 상담형(meta.sim) + 40대화 계획(meta.dialog.planned ≥ 40)이어야 대신 실행.
      워크플로 실행의 head_branch 는 늘 main 이라(시험 대상 가지는 입력 ref) 가지로는 못 가림 — ChatGPT #987 HOLD 8205047352.
      결과 파일이 없거나 못 읽으면(진행 중·실패·조회 실패) 판정 못 함 → 비용 보호로 대신 실행으로 봄(why 에 밝힘) */
   const H0 = Object.assign({ Accept: 'application/vnd.github.raw', 'User-Agent': 'ai-live' }, process.env.GITHUB_TOKEN ? { Authorization: 'Bearer ' + process.env.GITHUB_TOKEN } : {});
   const kindOf = async r => { let m = null; try { const x = await F(`https://api.github.com/repos/${repo}/contents/runs/${day}/${r.id}.json?ref=ai-live-results`, { headers: H0, signal: AbortSignal.timeout(15000) }); m = x && x.ok ? ((await x.json()) || {}).meta || null : null; } catch (e) { m = null; }
-    if (!m) return 'unknown'; return String(m.ref || 'main') === 'main' && m.sim && +m.sim.convs > 0 ? 'sub' : 'other'; };
+    if (!m) return 'unknown'; return String(m.ref || 'main') === 'main' && m.sim && +m.sim.convs > 0 && m.dialog && +m.dialog.planned >= 40 ? 'sub' : 'other'; };   // 01:13 예약과 같은 40대화 계획(예산으로 중간에 멈춘 진짜 대신 실행도 포함 — 다시 결제하지 않음) · 수동 소규모 상담(sim=1 등)은 대신 실행 아님(ChatGPT #987 8205111844)
   const prev = [], unk = []; for (const r of cand) { const k = await kindOf(r); if (k === 'sub') prev.push(r); else if (k === 'unknown') unk.push(r); }
   if (!prev.length && unk.length) return { skip: true, why: `오늘 01:00~05:00 다른 실행(Actions ${unk[unk.length - 1].id})이 상담형 대신 실행인지 결과 파일로 판정 못 해 비용 보호로 건너뜀(대신 실행 확인 아님)`, of: String(unk[unk.length - 1].id), unsure: 1 };
   if (prev.length) return { skip: true, why: `오늘 이미 대신 실행됨(Actions ${prev[prev.length - 1].id}, ${prev[prev.length - 1].created_at}) — 늦게 온 01:13 예약은 건너뜀`, of: String(prev[prev.length - 1].id) };
