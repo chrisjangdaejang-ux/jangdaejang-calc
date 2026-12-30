@@ -207,7 +207,16 @@
       낱말이 통계 말과 똑같지 않고 그 말을 '속에 품기'만 했는데, 떼어 낸 나머지가 통계 말이 아니면 단지·건물 이름일 수 있음 → loose */
   /* 통계 말 옆에 붙어도 통계를 찾는 말로 보는 나머지: 숫자('10대1')·뒤붙이('세대수'·'폐업률'·'인구구성'·'원정투자')·시·도 이름·시군구('강남구공실률')·찾기 군말 */
   const RESTOK = /^(\d+|수|률|율|량|액|비|값|구성|투자|비율|현황|변화|추이|순위|지역|지도|통계|전세|월세|매매|아파트|집값|빌라|오피스텔|상가|서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주|[가-힣]{1,4}(?:시|군|구|도))$/;
-  const restStat = r => !r || RESTOK.test(r) || STOP.has(r) || statWord(r);
+  const RESTPRE = /^(지역|외지인|전국|평균|중위|월별|연도별|연별|분기별|지역별|시도별|구별|동별|단지별|유형별|최근|올해|작년|서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주|아파트|오피스텔|빌라|상가|지하철|주택)/;
+  const RESTSUF = /(은|는|이|가|을|를|의|도|별|물량|인원|증가|감소|가동률|동향|현황|추이|변화|순위|비교|분석|높은곳|낮은곳|지도|비율|매입|예정|당첨|화|층)$/;
+  const restStat = r => {
+    for (let i = 0; i < 6 && r; i++) {
+      if (RESTOK.test(r) || STOP.has(r) || statWord(r)) return true;
+      const r2 = r.replace(RESTPRE, '').replace(RESTSUF, '');
+      if (r2 === r) return false; r = r2;
+    }
+    return !r;
+  };
   function looseTok(w) {
     if (w === '통계' || STAT_WORDS.has(w)) return false;
     let hit = false;
@@ -268,8 +277,9 @@
     /* 모든 낱말이 통계 말로 풀렸나(단지 이름일 수 있는 말이 남지 않음) */
     res.only = res.strong && ws.every(w => statWord(w) || (res.hits.length && scoreTok(E.find(e => e.it === res.hits[0].it), w) >= 4));
     /* 통계 말이 모두 이름 속 글자로만 걸렸으면(loose) 통계로 단정하지 않음 — 지도는 단지도 함께 찾고, 첫 화면 Enter 는 통계로 바로 가지 않음 */
+    /* 12/30 ChatGPT 독립 QA(#992): loose 로 only 를 끄면 '월별거래량'·'공실률은'·'전국미분양' 같은 정상 통계 말까지 첫 화면 Enter·지도에서 통계 바로 가기를 잃음
+       → only 는 예전 그대로 두고, loose 는 '단지 이름일 수도 있음' 표시로만(지도가 단지도 함께 찾되 통계는 늘 보여 줌) */
     res.loose = res.strong && ws.filter(statWord).every(looseTok);
-    if (res.loose) res.only = false;
     if (!res.hits.length) res.similar = similar(ws, E, opt.n || 4);
     return res;
   }

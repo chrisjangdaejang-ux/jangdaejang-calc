@@ -465,6 +465,13 @@ function findBld(doc, q) {
   const top = Math.max(0, ...best.map(x => x[1]));
   return best.filter(x => x[1] === top).map(x => x[0]).sort(byTrades).slice(0, 12);
 }
+/* 후보 하나를 바로 열어도 되나: 적은 이름이 건물 이름(또는 끝 지번 괄호를 뺀 보이는 이름)과 글자 그대로 같고(띄어쓰기·대소문자만 무시), 글에 동이 있으면 동도 같을 때만 */
+function oneSure(u, q, pd) {
+  const exact = t => String(t || '').replace(/\s+/g, '').toLowerCase(), nq = exact(q), n = String(u && u.n || '').trim();
+  if (!u || nq.length < 2 || !n || /^\(?[\d\-]+\)?$/.test(n)) return false;   // 이름 없는 건물(동 + 지번)은 늘 고르게
+  if (exact(n) !== nq && exact(bldName(u)) !== nq) return false;
+  return !pd || CK.dongHit(u.d, pd);
+}
 const yrOf = u => S.t === 'offi' ? u.by : u.y;
 const bldName = u => { const n = String(u.n || '').replace(/\([\d\-]+\)$/, '').trim(); return n && !/^\(?[\d\-]+\)?$/.test(n) ? n : `${u.d} ${u.j || ''}`.trim(); };   // 이름 없는 건물은 '동 + 지번'(대표 12/25 13:17 — 지번으로 찾을 수 있게, 예전엔 첫 글자만 보였음)
 function xchkBadge(d) {
@@ -517,8 +524,9 @@ async function search() {
   $('dres').innerHTML = candHtml(CANDS);
   /* 오피스텔·빌라도 후보가 하나뿐이고 이름이 맞고(글에 동이 있으면 동도 맞고) 바로 열기 — 아파트(selectionIsClear)와 같은 규칙.
      12/30 화면 실사용 시험: 오피스텔·빌라 글 44건 중 39건이 후보가 1개뿐인데도 손님이 직접 눌러야 했음. 고른 뒤 위 '다시 찾기'로 바꿀 수 있어요 */
-  const one = CANDS.length === 1 ? CANDS[0] : null, pd = S.parsed && S.parsed.dong, nq = normN(q);
-  if (one && nq.length >= 2 && normN(one.n || '').includes(nq) && (!pd || CK.dongHit(one.d, pd))) choose(0);
+  /* 12/30 ChatGPT 독립 QA(#993): 괄호·숫자를 지우고 '포함'으로 견주면 '한빛1빌라'→'한빛10빌라', '오피앙(1259)'→'오피앙(1258)'처럼 다른 물건을 바로 열었음.
+     → 이름을 괄호 속 지번·동·차수까지 그대로(띄어쓰기·대소문자만 무시) 똑같이 적었을 때만 바로 엶. 이름 없는 건물('동 + 지번')·지번 검색은 늘 고르게 함 */
+  if (CANDS.length === 1 && oneSure(CANDS[0], q, S.parsed && S.parsed.dong)) choose(0);
 }
 $('dqGo').addEventListener('click', search);
 $('dq').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search(); } });
