@@ -29,7 +29,7 @@ async function runOnce(sim, cfg, env, extra) {
   const fakeFetch = async (u, opt) => {
     u = String(u);
     if (/api\.github\.com\/repos\/[^/]+\/[^/]+\/commits\/main/.test(u)) return resp({ sha: SHA });
-    if (/pages\/builds\/latest/.test(u)) return resp({ status: 'built', commit: SHA });
+    if (/pages\/builds\/latest/.test(u)) { if (extra.slow) { NOW += extra.slow; extra.slow = 0; } return resp({ status: 'built', commit: SHA }); }
     if (/raw\.githubusercontent\.com/.test(u) || u.startsWith(SITE) && /owner-test=/.test(u)) return resp('same:' + u.replace(/^.*?(assistant|sw|assets)/, '$1').split('?')[0]);
     if (u.startsWith(SITE + 'assistant/owner-msg.json?owner-send=')) return resp(cfg);
     if (/^https:\/\/script\.google\.com\//.test(u)) {
@@ -108,6 +108,10 @@ async function runOnce(sim, cfg, env, extra) {
     NOW = kst(day, '08:10:57'); r = await runOnce(sim, cfg, envD()); const d1 = r.sends;
     NOW = Math.max(NOW, kst(day, '08:38:10')); r = await runOnce(sim, cfg, envD()); const d2 = r.sends.length;
     check('예약 전부 빠진 날: 07:38 대신 실행은 대기·08:08 대신 실행이 08:30 에 한 번·08:38 은 안 보냄', d0 === 0 && d1.length === 1 && new RealDate(d1[0].at + 9 * 3600e3).toISOString().slice(11, 16) === '08:30' && d2 === 0 && sim.ledger().length === 1, [d0, d1, d2, sim.ledger()]);
+    /* 8) ChatGPT #996 반례 A·B: 09시 뒤에는 어느 길로도(서버가 대신 깨운 실행 포함) 안 나감 · 09시 전에 시작해 배포 확인이 길어져도 안 나감 */
+    for (const [ph, hm] of [['workflow_dispatch', '09:00:00'], ['workflow_dispatch', '09:10:00'], ['workflow_dispatch', '12:00:00'], ['workflow_dispatch', '20:59:00'], ['final', '09:00:00'], ['push', '09:00:00']]) { NOW = kst(day, hm); sim = SIM.make({ now: () => NOW }); r = await runOnce(sim, cfg, env(ph)); check(`${hm} ${ph}: 안 보냄`, r.sends.length === 0 && !sim.ledger().length, [r.log]); }
+    for (const [ph, hm] of [['final', '08:59:30'], ['push', '08:59:40'], ['workflow_dispatch', '08:59:30']]) { NOW = kst(day, hm); sim = SIM.make({ now: () => NOW }); r = await runOnce(sim, cfg, env(ph), { slow: 60e3 }); check(`${hm} ${ph} 시작 + 배포 확인 60초: 안 보냄`, r.sends.length === 0 && !sim.ledger().some(x => x.status === 'accepted'), [r.log, sim.ledger()]); }
+    NOW = kst(day, '08:58:00'); sim = SIM.make({ now: () => NOW }); r = await runOnce(sim, cfg, env('final'), { slow: 60e3 }); check('08:58 시작 + 60초: 09시 전이라 한 번 보냄(대조)', r.sends.length === 1, r.log);
     /* 6) 어제 원고가 그대로면(오늘 새 원고 없음) 아무 단계도 보내지 않음 */
     NOW = kst(day, '08:03:40'); sim = SIM.make({ now: () => NOW });
     const yc = await G.loadMsg(path.join(__dirname, 'fixtures', 'owner-msg-clean.json'), '2026-12-14');

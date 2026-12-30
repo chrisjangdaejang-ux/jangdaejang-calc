@@ -15020,6 +15020,7 @@ function pushOmLedgerPlan(ledger, b, now) {
 function pushOmLedger(b) {
   const P = PropertiesService.getScriptProperties(), now = Date.now(), ledger = ownerTestLedger(P);
   if (!Array.isArray(ledger)) return { ok: false, err: 'ledger_invalid' };   // v220 원장 손상(읽기 실패)이면 빈 원장으로 보지 않고 거절(fail closed — ChatGPT #625 반례 1)
+  if (b.claim === true && !omSendWindow(now)) return { ok: false, err: 'not_send_window' };   // 결과 기록은 9시가 지나도 받음(이미 보낸 것)
   const p = pushOmLedgerPlan(ledger, b, now);
   if (p.err) return { ok: false, err: p.err };
   if (b.claim === true) { ledger.push(p.entry); P.setProperty('PUSH_TEST_LEDGER', JSON.stringify(ledger.slice(-60))); return { ok: true, request: p.entry.request }; }   // v172 보내는 중
@@ -15585,6 +15586,8 @@ function ownerTestLedger(P) {
 }
 /** v172 Cloudflare 발송 길이 먼저인 때: 새 서버가 살아 있고(WK_USE 2시간 안) 한국 시간 08:30 전 */
 function omCfFirstPlan(w, now) { const k = new Date(now + 9 * 3600000), m = k.getUTCHours() * 60 + k.getUTCMinutes(); return !!(w && now - (+w.at || 0) < 2 * 3600000) && m < 9 * 60; }
+/** 대표 원고를 보내도 되는 시각(08:30~08:59, 대표 12/30) — 어느 길로 오든 발송 칸은 이 시간에만 내줌(ChatGPT #996: 늦은 실행·예전 버전이 섞여도 09시 뒤 발송 0) */
+function omSendWindow(now) { const k = new Date(now + 9 * 3600000), m = k.getUTCHours() * 60 + k.getUTCMinutes(); return m >= 8 * 60 + 30 && m < 9 * 60; }
 function omCfFirst(P, now) { return omCfFirstPlan(parseJ(P.getProperty('WK_USE'), null), now); }
 
 /* v172 대표 휴대폰 시험 알림(대표 12/18 16:35 '내일 비서톡은 더 이상 오류 없이 보내야 해') — 08:00 발송과 똑같은 길을 미리 시험:
@@ -15633,6 +15636,7 @@ function pushTestClaim(b) {
   if(cfg.enabled!=='1')return {ok:false,err:'test_disabled'};
   /* v172 원고 발송은 Cloudflare 08:00 길이 먼저(대표 12/18 16:35 '내일 비서톡은 더 이상 오류 없이'): Cloudflare 서버가 살아 있으면(10분 동기화 WK_USE 가 2시간 안)
      09:00 전에는(12/30 발송 08:30 — 예전 08:30 전) 예전 GitHub 길의 원고 발송을 받지 않음 — 두 길이 같은 원고를 겹쳐 보내거나, 예전 길의 실패·보류 기록이 새 길을 막지 않게. Cloudflare 가 2시간 넘게 멈춘 날에만 예전 길이 08:30 에 예비로 보냄 */
+  if (b && b.mid != null && !omSendWindow(now)) return { ok: false, err: 'not_send_window' };
   if (b && b.mid != null && b.retryUnshown !== true && omCfFirst(P, now)) { ownerSendNote(P, { mid: b.mid, result: 'info:cf_first' }); return { ok: false, err: 'cf_first' }; }
   const ledger=ownerTestLedger(P);
   const sh=book().getSheetByName(SH_PUSH);
@@ -15722,7 +15726,7 @@ function ownerSendNote(P, o) {
     P.setProperty('OWNER_SEND_LOG', JSON.stringify(a.concat([e]).slice(-30)));
     const gateF = /^hold:gate_(failed|missing)/.test(e.result);   // v196 검증 관문 실패는 원고가 아니라 실패한 검사를 고쳐야 함(06:35 1차 → 07:45 최종 전)
     if (/^(hold|server):/.test(e.result) && !/already_sent/.test(e.result)) bOps('owner-send-' + e.mid + '-' + e.result.slice(0, 40), ymd(new Date()), (gateF ? '대표 비서톡 검증 관문 실패' : '대표 비서톡 발송 보류') + ` — ${e.mid || '원고 없음'}`, gateF
-      ? ['보내기 전 검증 관문에서 실패한 검사: ' + e.result.replace(/^hold:/, ''), '06:35 1차 실패면 07:45 최종 검증 전까지 고치면 자동으로 다시 검사해 08:30 에 보내요. 실패 검사 이름·이유: calc 이슈 \'배포 실패 경보\'의 실행 기록 맨 위 빨간 주석(Annotations).', '고친 뒤 07:45 전이면 기다리면 되고, 07:45 이 지났으면 대표 전용 시험 톡을 main 에서 다시 실행(21시 전, 중복 발송은 서버 기록이 막음).']
+      ? ['보내기 전 검증 관문에서 실패한 검사: ' + e.result.replace(/^hold:/, ''), '08:20 전까지 고쳐 올리면 자동으로 다시 검사해 08:30 에 보내요. 실패 검사 이름·이유: calc 이슈 \'배포 실패 경보\'의 실행 기록 맨 위 빨간 주석(Annotations).', '고친 뒤 07:45 전이면 기다리면 되고, 07:45 이 지났으면 대표 전용 시험 톡을 main 에서 다시 실행(21시 전, 중복 발송은 서버 기록이 막음).']
       : ['자동 검사에서 문제를 찾아 보내지 않았어요: ' + e.result, 'ChatGPT 가 원고를 고쳐 새 번호(v2, v3…)로 다시 올리면 자동으로 다시 검사해요. 사유표: 엔진 docs/collab/50-owner-send.md']);
   } catch (x) {}
 }
@@ -16059,7 +16063,7 @@ function aiTestWatch(nowD) {
   if (code !== 204) bOps('ai-test-kick-' + code, date, `새 질문 상담형 시험 대신 실행 실패(GitHub 응답 ${code})`, ['01:13 예약 실행이 돌지 않아 대신 실행하려 했지만 실패했어요.', 'calc 저장소 Actions → \'실제 AI 시험\' → Run workflow 로 직접 실행할 수 있어요(sim 40, start day, budget 6000, ep worker).']);
   return ['ai-test:' + code];
 }
-const OS_WIN = [7 * 60, 21 * 60], OS_KICK_MAX = 3, OS_KICK_GAP = 20;
+const OS_WIN = [7 * 60 + 50, 9 * 60], OS_KICK_MAX = 3, OS_KICK_GAP = 20;
 const OS_DISPATCH = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/asst-owner-test.yml/dispatches';
 const OS_URL = WEB_ROOT + 'assistant/owner-msg.json';   // 사이트 주소가 바뀌면 함께(domain-test — 예전 주소 직접 쓰기 금지)
 function ownerSendWatchPlan(om, ledger, st, date, mins) {

@@ -110,7 +110,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('④ 예전 GitHub 길은 Cloudflare 가 살아 있으면 09:00 전 양보 · Cloudflare 가 2시간 넘게 조용하면 예전 길', cf({ at: T0 - 6e5 }, T0) === true && cf({ at: T0 - 6e5 }, T0 + 29 * 6e4) === true && cf({ at: T0 - 6e5 }, T0 + 30 * 6e4) === false && cf({ at: T0 - 3 * 3600e3 }, T0) === false && cf(null, T0) === false);
   check('④ 예전 길 원고 요청(pushTestClaim)이 기록 쓰기 전에 cf_first 로 끝남(보류 메일 없음 — info:)', /retryUnshown !== true && omCfFirst\(P, now\)\) \{ ownerSendNote\(P, \{ mid: b\.mid, result: 'info:cf_first' \}\); return \{ ok: false, err: 'cf_first' \}; \}/.test(cut('function pushTestClaim', 'function pushTestDone')));
   const pot = fs.readFileSync(path.join(ROOT, 'tools', 'push-owner-test.js'), 'utf8');
-  check('④ 예전 길 스크립트: cf_first 면 보류 기록(pushTestNote) 없이 조용히 끝', pot.indexOf("/^cf_first/.test(String(r.reason))") > 0 && pot.indexOf("/^cf_first/.test(String(r.reason))") < pot.indexOf("post('pushTestNote',{mid:msg.mid"));
+  check('④ 예전 길 스크립트: cf_first 면 보류 기록(pushTestNote) 없이 조용히 끝', pot.indexOf("/^(cf_first|not_send_window)/.test(String(r.reason))") > 0 && pot.indexOf("/^(cf_first|not_send_window)/.test(String(r.reason))") < pot.indexOf("post('pushTestNote',{mid:msg.mid"));
   const rq = new Function(cut('function omTestReqPlan', 'function omTestReq(b)') + '\nreturn omTestReqPlan;')();
   const tk = new Function(cut('function omTestTakePlan', 'function omTestTake()') + '\nreturn omTestTakePlan;')();
   let s1 = rq({}, T0).st;

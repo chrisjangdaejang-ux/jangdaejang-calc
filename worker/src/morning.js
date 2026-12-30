@@ -154,6 +154,8 @@ async function ownerMorning(env, now, deps) {
   deps = deps || {};
   now = now || Date.now();
   if (!ready(env)) return { act: 'skip', why: 'no_secrets' };
+  /* 실제 시계(12/30 ChatGPT #996 반례 C): 예약 실행이 늦게 돌면 now(예약된 시각)는 08:50 인데 실제로는 09시가 넘었을 수 있음 → 시작·칸 잡기 직전·네트워크로 나가기 직전에 실제 시각으로 다시 봄 */
+  const live = deps.clock || deps.dailyNow, open = () => !live || phaseOf(live()) === 'send';
   const ph = deps.phase || phaseOf(now), day = kstDay(now), call = deps.gas || ((b, ms) => gas(env, b, ms));
   if (!ph) return { act: 'skip', why: 'not_time' };
   /* 12/22 대표 기기 사전 점검(대표 10:08 '비서톡이 조용히 안 가는 날을 막기' — 12/22 아침 대표 기기 0대로 안 감): 22:00(내일 아침 대비)·07:00.
@@ -182,6 +184,7 @@ async function ownerMorning(env, now, deps) {
     return { act: 'pre', om: bad0 || 'ok', dy: badD || (dy0 === undefined ? 'skip' : 'ok') };
   }
   /* 발송 */
+  if (!open()) return { act: 'skip', why: 'late' };
   let om = deps.om;
   if (!om) om = await fetchJson(RAW, now);
   const bad = await checkMsg(om, day);
@@ -196,12 +199,13 @@ async function ownerMorning(env, now, deps) {
      예전 서버(single 없음 — 1대여도 10분 지난 칸을 다시 잡게 함)·0대·2대 이상이면 칸도 잡지 않고 안 보냄(혼합 배포 안전 — ChatGPT #625 반례 4) */
   if (tg.single !== 1 || !Array.isArray(tg.items) || tg.items.length !== 1) return { act: 'skip', why: 'targets_not_one', n: Array.isArray(tg.items) ? tg.items.length : 0, srv: tg.why || '' };
   /* v172 보내기 전 '보내는 중' 칸 — 예전 GitHub 길·다음 10분 실행과 겹쳐 보내지 않게. 칸을 못 만들면 보내지 않음(다음 10분 실행이 다시) */
+  if (!open()) return { act: 'skip', why: 'late' };
   const cl = await call({ action: 'pushOmLedger', claim: true, mid: om.id, msha: om.sha256, day }, 30000);
   if (!cl || !cl.ok || !cl.request) return { act: 'skip', why: 'claim_' + ((cl && cl.err) || 'server') };
   const text = JSON.stringify(payloadOf(om, 'a', now)), gone = [], to = [], codes = [];
   let okN = 0, unk = 0;
   for (const t of tg.items.slice(0, 1)) {   // wk15 정확히 1대(위에서 확인) — 기기 접수 기록(to)
-    let r; try { r = await (deps.sendOne || sendOne)(t, text, env, now, null, OM_TOPIC, OM_TTL); } catch (e) { r = { ok: false, code: 'err' }; }   // wk14 Topic 없음·TTL 4시간
+    let r; try { r = open() ? await (deps.sendOne || sendOne)(t, text, env, now, live ? (u, o) => { if (!open()) throw Object.assign(Error('late'), { late: 1 }); return fetch(u, o); } : null, OM_TOPIC, OM_TTL) : { ok: false, code: 'host', late: 1 }; } catch (e) { r = e && e.late ? { ok: false, code: 'host', late: 1 } : { ok: false, code: 'err' }; }   // late = 나가지 않은 것이 확실(불명 아님) · wk14 Topic 없음·TTL 4시간
     const c = sendClass(r);
     if (c === 'ok') { okN++; to.push(t.id); } else if (c === 'unk') unk++; else if (r.gone) gone.push(t.id);
     codes.push(String(t.id || '').slice(0, 6) + ':' + String(r.code || '-'));

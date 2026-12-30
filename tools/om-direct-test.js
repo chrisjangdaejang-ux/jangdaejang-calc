@@ -63,6 +63,9 @@ const unb = s => Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'b
   r = await M.morning(env, T0, { om, gas: f.gas, sendOne: async (t, txt) => { sent.push([t.id, JSON.parse(txt).mid]); return { ok: true }; } });
   let led = f.calls.find(x => x.action === 'pushOmLedger' && !x.claim);
   check('④ 보냄: 정해진 대표 기기 1대 성공 · 발송 기록 남김(n=1)', r.act === 'send' && r.okN === 1 && sent.length === 1 && sent[0][1] === om.id && led && led.mid === om.id && led.msha === om.sha256 && led.day === day && led.okN === 1 && led.n === 1 && led.unk === 0, [r, led]);
+  /* ChatGPT #996 반례 C: 예약 실행이 늦게 돌아 예약 시각은 09시 전인데 실제로는 09시가 지남 → 칸도 안 잡고 안 보냄. 칸을 잡는 사이 09시가 되면 '실패(안 나감)'로 기록 */
+  for (const [s1, real] of [[0, 30], [10, 35], [20, 33]]) { f = fake({ items: [T[0]] }); sent = []; r = await M.morning(env, T0 + s1 * 6e4, { om, gas: f.gas, dailyNow: () => T0 + real * 6e4, sendOne: async t => { sent.push(t.id); return { ok: true }; } }); check(`④ 예약 08:${30 + s1} 이 09시 뒤에 돌면 대표 원고 0`, !sent.length && r.why === 'late' && !f.calls.some(x => x.action === 'pushOmLedger'), r); }
+  { f = fake({ items: [T[0]] }); sent = []; let t9 = T0 + 29 * 6e4; r = await M.morning(env, T0 + 20 * 6e4, { om, gas: async b => { const x = await f.gas(b); if (b.claim) t9 = T0 + 30 * 6e4; return x; }, dailyNow: () => t9, sendOne: async t => { sent.push(t.id); return { ok: true }; } }); const l9 = f.calls.find(x => x.action === 'pushOmLedger' && !x.claim); check('④ 칸을 잡는 사이 09시: 안 보내고 실패(불명 아님)로 기록', !sent.length && r.okN === 0 && r.unk === 0 && l9 && l9.okN === 0 && l9.unk === 0, [r, l9]); }
   f = fake({ items: [T[1]] }); sent = [];
   r = await M.morning(env, T0, { om, gas: f.gas, sendOne: async (t) => { sent.push(t.id); return { ok: false, gone: true, code: 410 }; } });
   led = f.calls.find(x => x.action === 'pushOmLedger' && !x.claim);
