@@ -1044,14 +1044,13 @@
           : '거래 한두 건으로 흐름을 판단하긴 일러요. 같은 평형 최근 거래와 나란히 보고, 내 대출 한도로 닿는 값인지 계산해 보세요.';
         const pri = hi ? (rel === 'own' ? 95 : rel === 'watch' ? 90 : 75) : (rel === 'own' ? 80 : rel === 'watch' ? 70 : 50);
         /* 열쇠 = 그 거래의 신고 내용 전부(txKey — 저장·본 기록·알림·개수·고르기가 모두 이 열쇠) — 같은 거래가 다음 날 자료에 다시 실려도 새 알림이 아니에요(engine #168) */
-        /* alt = 예전 판이 쓰던 번호(이미 보낸 소식을 새 번호로 한 번 더 보내지 않게). 계약일·값·층이 같은 다른 거래가 함께 있으면 예전 번호로는 어느 거래인지 알 수 없어 쓰지 않음 */
-        const o3 = trades.map(t => [t.dt, t.p, t.f == null ? '' : t.f].join(':')), alt = new Set(o3).size === o3.length ? 'tr-' + id + '-' + sigId(o3.join(',')) : undefined;
-        out.push({ id: 'tr-' + evId(trades.map(t => txKey(d.code, 't', t))), alt, kind: hi ? 'hi' : 'trade', tx: trades.map(t => txKey(d.code, 't', t)).sort(), pri, head: hi ? `${lab} 신고가 ${won(hi.p)}` : `${lab}에 새 거래가 있어요`, body, nums, at, tip, links, ask: [['~' + d.apt, `${d.apt} 시세 더 보기`]] });
+        /* 예전 판이 쓰던 번호(날짜·값·층만)로는 같은 거래인지 증명할 수 없어 견주지 않음 — 바뀐 첫날 이미 본 소식이 한 번 더 보일 수 있지만, 다른 거래를 빼거나 저장된 글을 바꾸지 않음(#985) */
+        out.push({ id: 'tr-' + evId(trades.map(t => txKey(d.code, 't', t))), kind: hi ? 'hi' : 'trade', tx: trades.map(t => txKey(d.code, 't', t)).sort(), pri, head: hi ? `${lab} 신고가 ${won(hi.p)}` : `${lab}에 새 거래가 있어요`, body, nums, at, tip, links, ask: [['~' + d.apt, `${d.apt} 시세 더 보기`]] });
       }
       const rents = rowsOf(S, 'rents', d).filter(t => renUp(t) != null);
       if (rents.length) {
         const r = rents[0], ch = renUp(r);
-        out.push({ id: 'rt-' + evId([txKey(d.code, 'r', r)]), alt: rents.filter(x => x.dt === r.dt && x.dep === r.dep && x.pre === r.pre).length === 1 ? 'rt-' + id + '-' + sigId([r.dt, r.dep, r.pre].join(':')) : undefined, kind: 'rent', tx: [txKey(d.code, 'r', r)], pri: rel === 'search' || rel === 'cmp' ? 45 : 65, head: `${lab} 전세 ${ch >= 0 ? '갱신 계약이 올랐어요' : '갱신 계약이 내렸어요'}`,
+        out.push({ id: 'rt-' + evId([txKey(d.code, 'r', r)]), kind: 'rent', tx: [txKey(d.code, 'r', r)], pri: rel === 'search' || rel === 'cmp' ? 45 : 65, head: `${lab} 전세 ${ch >= 0 ? '갱신 계약이 올랐어요' : '갱신 계약이 내렸어요'}`,
           body: `${ymd8(r.dt)} 계약 전세가 ${won(r.dep)}이에요. 갱신 전 ${renPreTxt(r.pre, r.prem, r.pe, r.cr)}(같은 계약에 신고된 종전 계약)보다 ${(ch > 0 ? '+' : ch < 0 ? '−' : '') + Math.abs(Math.round(ch * 10) / 10)}%예요.${r.rr === 1 || r.rr === 0 || ch > RR_CAP ? ` ${renRrTxt(r.rr, ch).replace('5% 넘게 올라', '5%를 넘어')}${/요$/.test(renRrTxt(r.rr, ch)) ? '.' : '이에요.'}` : ''}`,
           nums: [{ k: '이번 전세', v: won(r.dep) }, { k: '갱신 전', v: +r.prem > 0 ? `${won(r.pre)}·월 ${won(r.prem)}` : won(r.pre) }], at, tip: '전세를 구하거나 내놓을 계획이면 보증금이 집값에 비해 안전한 수준인지 먼저 계산해 보세요.',
           links: [{ t: `${d.apt} 단지 정보 보기`, href: djHref(d, d.band) || 'mine/' }, { t: '전세 안전 확인', href: 'jeonse/safety/' }, { t: '전세 만기 체크리스트', href: 'jeonse/checklist/' }], ask: [] });
@@ -1292,7 +1291,7 @@
       새 소식이 없으면 { none: true } — 같은 소식을 다시 알리지 않고 '새로 바뀐 소식은 없어요'. today 는 msgKey 날짜 */
   function pushPick(msgs, seen, sent, today) {
     const S = new Set([].concat(seen || [], sent || []));
-    const fresh = (msgs || []).filter(m => m && !S.has(msgKey(m, today)) && !(m.alt && S.has('p:' + m.alt)));
+    const fresh = (msgs || []).filter(m => m && !S.has(msgKey(m, today)));
     if (!fresh.length) return { title: '집예보 비서', body: (msgs || []).length ? '새로 바뀐 소식은 없어요. 관심 단지·일정은 계속 챙기고 있어요.' : '오늘 소식을 정리했어요. 눌러서 확인해 보세요.', m: null, none: (msgs || []).length > 0 };
     return pushText(fresh);
   }
