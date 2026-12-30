@@ -3,7 +3,7 @@
    실제로 바꾸기:              node tools/domain-switch.js --apply </dev/null
    엔진도 함께:                node tools/domain-switch.js --apply --engine ../jangdaejang-engine </dev/null
    다른 도메인:                --domain example.com   (기본 zipyebo.com)
-   저장값 옮기기 다리 화면:      --bridge ../jangdaejang-timing/site   → site/move/index.html (공개 데이터 저장소 jangdaejang-data 에 실려 나감)
+   저장값 옮기기 다리 화면만:    --apply --bridge ../jangdaejang-timing/site   (웹 저장소 파일은 하나도 바꾸지 않음) → site/move/index.html (공개 데이터 저장소 jangdaejang-data 에 실려 나감)
    저장값 옮기기 켜기:          --store-move-on   (다리 화면이 https://chrisjangdaejang-ux.github.io/jangdaejang-data/move/ 에서 열린 뒤에만)
 
    하는 일(웹 저장소):
@@ -89,6 +89,7 @@ function plan(opt) {
   out.set('sw.js', sw.replace(m[0], "const V = 'jdj-v" + (+m[1] + 1) + "';"));
   // 실제로 바뀌는 것만
   for (const [f, s] of [...out]) { const p = path.join(root, f); if (fs.existsSync(p) && fs.readFileSync(p, 'utf8') === s) out.delete(f); }
+  if (out.size === 1 && out.has('sw.js')) out.delete('sw.js');   // 다른 것이 바뀌지 않으면 판 번호도 올리지 않음(다시 실행해도 그대로)
   return { domain, NEW, out };
 }
 
@@ -103,14 +104,15 @@ function engine(dir, NEW, apply) {
 if (require.main === module) {
   const a = process.argv.slice(2), arg = k => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : null; };
   const apply = a.includes('--apply');
-  const P = plan({ domain: arg('--domain') || DEFAULT_DOMAIN, storeMoveOn: a.includes('--store-move-on') });
+  const br = arg('--bridge');
+  if (br && (a.includes('--engine') || a.includes('--store-move-on'))) { console.error('--bridge 는 다리 화면만 만듭니다. 본 전환 명령과 따로 실행하세요.'); process.exit(2); }
+  const P = br ? { NEW: 'https://' + (arg('--domain') || DEFAULT_DOMAIN), out: new Map() } : plan({ domain: arg('--domain') || DEFAULT_DOMAIN, storeMoveOn: a.includes('--store-move-on') });
   console.log((apply ? '바꿈' : '미리 보기') + ': ' + OLD + ' → ' + P.NEW + ' · 파일 ' + P.out.size + '개');
   for (const f of [...P.out.keys()].slice(0, 40)) console.log('  ' + f);
   if (P.out.size > 40) console.log('  … 외 ' + (P.out.size - 40) + '개');
   if (apply) for (const [f, s] of P.out) fs.writeFileSync(path.join(ROOT, f), s);
   const eng = arg('--engine');
   if (eng) console.log('엔진 scripts/brand.py SITE_URL: ' + (engine(eng, P.NEW, apply) ? (apply ? '바꿈' : '바꿀 예정') : '이미 같음'));
-  const br = arg('--bridge');
   if (br) {
     const html = require('../assets/store-move.js').buildBridge(P.NEW), f = path.join(br, 'move', 'index.html');
     console.log('저장값 옮기기 다리 화면: ' + f + (apply ? ' 저장함' : ' 저장 예정') + ' (' + html.length + '자)');

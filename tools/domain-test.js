@@ -113,6 +113,14 @@ check('서버: 브이월드 확인 도메인은 사이트 주소와 따로(VWORL
 const P2 = S.plan({ domain: 'zipyebo.com', storeMoveOn: true }), sm2 = P2.out.get('assets/store-move.js') || '';
 check('전환 도구 --store-move-on: 저장값 옮기기 켜고 track.js 가 붙이는 판 번호 +1', [/^\s*ON: true,/m.test(sm2), /store-move\.js\?v=2/.test(P2.out.get('assets/track.js') || '')], [true, true]);
 check('전환 도구 기본(켜기 없음): 저장값 옮기기는 그대로 꺼짐', P.out.has('assets/store-move.js'), false);
+{ /* 12/30 ChatGPT #999: 다리 화면 준비 명령이 본 전환 파일까지 바꾸던 것 */
+  const cp = require('child_process'), os = require('os'), pa = require('path'), fs2 = require('fs'), d = fs2.mkdtempSync(pa.join(os.tmpdir(), 'br')), R0 = pa.join(__dirname, '..');
+  const F = ['CNAME', 'assets/config.js', 'robots.txt', 'tools/agent-backend.gs', 'sw.js'], snap = () => F.map(f => fs2.existsSync(pa.join(R0, f)) ? fs2.readFileSync(pa.join(R0, f), 'utf8') : null).join('\0'), b4 = snap();
+  const r = cp.spawnSync(process.execPath, [pa.join(__dirname, 'domain-switch.js'), '--apply', '--bridge', d], { encoding: 'utf8' });
+  check('다리 화면만 만들기: 웹 파일은 그대로', [r.status, fs2.existsSync(pa.join(d, 'move/index.html')), snap() === b4], [0, true, true]);
+  check('다리 화면과 본 전환을 한 명령에 섞으면 멈춤', cp.spawnSync(process.execPath, [pa.join(__dirname, 'domain-switch.js'), '--apply', '--bridge', d, '--store-move-on']).status, 2);
+  fs2.rmSync(d, { recursive: true, force: true });
+}
 const P3 = S.plan({ domain: 'example.org' });
 check('다른 도메인이면 저장값 옮기기 목적지도 같이', /^\s*DEST: 'https:\/\/example\.org'/m.test(P3.out.get('assets/store-move.js') || ''), true);
 check('지금 저장값 옮기기는 꺼짐·목적지 zipyebo.com', [/^\s*ON: false,/m.test(rd('assets/store-move.js')), /DEST: 'https:\/\/zipyebo\.com'/.test(rd('assets/store-move.js'))], [true, true]);
