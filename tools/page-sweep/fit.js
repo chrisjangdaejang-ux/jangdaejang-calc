@@ -39,8 +39,12 @@ const SCALE = sc => {
    새로 생긴 글자도 같은 배율로 키우고, 재기 직전에 모든 글자 배율을 다시 확인(resize 는 다시 보내지 않음 — 또 새로 그리지 않게) */
 const APPLY = sc => {
   const all = [...document.querySelectorAll('body, body *')];
+  /* 새 요소의 원래 크기는 확대를 잠깐 모두 걷어낸 상태에서 잼 — 키운 부모의 크기를 물려받은 새 글자(span 등)를 원래 크기로 착각해
+     한 번 더 키우던 것(ChatGPT 재QA #1007: 16px → 27.04·40.96px). 글자 크기를 바꿔도 resize 는 안 생겨 다시 그리지 않음 */
+  all.forEach(e => { if (e.__fit0 === undefined) return; if (e.__fitInl) e.style.setProperty('font-size', e.__fitInl, e.__fitPri || ''); else e.style.removeProperty('font-size'); });
   let fresh = 0;
-  all.forEach(e => { if (e.__fit0 === undefined) { e.__fit0 = parseFloat(getComputedStyle(e).fontSize) || 0; e.__fitInl = e.style.getPropertyValue('font-size'); e.__fitPri = e.style.getPropertyPriority('font-size'); if (e.__fit0) { e.style.setProperty('font-size', (e.__fit0 * sc) + 'px', 'important'); fresh++; } } });
+  all.forEach(e => { if (e.__fit0 === undefined) { e.__fit0 = parseFloat(getComputedStyle(e).fontSize) || 0; e.__fitInl = e.style.getPropertyValue('font-size'); e.__fitPri = e.style.getPropertyPriority('font-size'); if (e.__fit0) fresh++; } });
+  all.forEach(e => { if (e.__fit0) e.style.setProperty('font-size', (e.__fit0 * sc) + 'px', 'important'); });
   const texty = e => { if (!e.__fit0 || !e.getClientRects().length) return false; if (e.getAnimations && e.getAnimations().length) return false; for (const c of e.childNodes) if (c.nodeType === 3 && c.textContent.trim()) return true; return false; };
   let bad = 0, ex = '';
   all.forEach(e => { if (!texty(e)) return; const now = parseFloat(getComputedStyle(e).fontSize) || 0, exp = e.__fit0 * sc; if (Math.abs(now - exp) > Math.max(0.6, exp * 0.03)) { bad++; if (!ex) ex = e.tagName.toLowerCase() + ' ' + now + '/' + Math.round(exp * 10) / 10 + 'px'; } });

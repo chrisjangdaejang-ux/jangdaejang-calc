@@ -67,6 +67,14 @@ const cnt = rec => rec.fails.length, cntBad = rec => rec.fails.filter(s => /검�
     const spy2 = { evaluate: async (fn, arg) => { if (fn.name === 'MEASURE') seen2.push(await real2(() => [...document.querySelectorAll('#dots text')].map(t => parseFloat(getComputedStyle(t).fontSize)))); return real2(fn, arg); } };
     const rec2 = { fails: [] }; await bigFit(spy2, 360, rec2, 'redraw');
     ok(rec2.fails.length === 0 && JSON.stringify(seen2) === JSON.stringify([[16.25, 16.9], [20, 20.8]]), '다시 그린 그림 글자도 130·160% 로 잼 — ' + JSON.stringify({ seen2, f: rec2.fails }));
+    /* 12c) 다시 그린 새 글자가 부모 크기를 물려받는 경우(ChatGPT 재QA #1007) — 16px → 20.8·25.6px 한 번만, 끝나면 16px */
+    const pg3 = await br.newPage({ viewport: { width: 360, height: 700 } });
+    await pg3.setContent('<style>body{font-size:16px}</style><div id="box"><span>상속 글</span></div><p id="fix" style="font-size:12px">고정 글</p><script>let t;addEventListener("resize",()=>{clearTimeout(t);t=setTimeout(()=>{document.getElementById("box").innerHTML="<span>새 상속 글</span><b><i>중첩 새 글</i></b>";},120);});</script>');
+    const seen3 = []; const real3 = pg3.evaluate.bind(pg3);
+    const spy3 = { evaluate: async (fn, arg) => { if (fn.name === 'MEASURE') seen3.push(await real3(() => ['#box span', '#box i', '#fix'].map(q => parseFloat(getComputedStyle(document.querySelector(q)).fontSize)))); return real3(fn, arg); } };
+    const rec3 = { fails: [] }; await bigFit(spy3, 360, rec3, 'inherit');
+    const after3 = await real3(() => ['#box span', '#box i', '#fix'].map(q => getComputedStyle(document.querySelector(q)).fontSize));
+    ok(rec3.fails.length === 0 && JSON.stringify(seen3) === JSON.stringify([[20.8, 20.8, 15.6], [25.6, 25.6, 19.2]]) && JSON.stringify(after3) === JSON.stringify(['16px', '16px', '12px']), '물려받는 새 글자도 한 번만(20.8·25.6) · 끝나면 16px — ' + JSON.stringify({ seen3, after3, f: rec3.fails }));
     await br.close();
   } else console.log('  (playwright 없음 — 실제 브라우저 확인 건너뜀)');
   console.log(`fit-errors-1231: ${pass} 통과 · ${fail} 실패`);
