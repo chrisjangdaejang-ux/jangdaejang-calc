@@ -2714,6 +2714,47 @@ function cleanLeads() {
   for (let i = v.length - 1; i >= 1; i--) { const due = adDay(v[i][LDC['파기예정일']]); if (due && due < t0) { sh.deleteRow(i + 1); k++; } }
   return k;
 }
+/* 매일: 개인정보처리방침의 보관 기간(문의 처리 완료·광고 종료 뒤 1년)이 끝난 광고 문의·분양 광고 신청을 찾아 번호와 건수만 '보관정리' 시트에 적음(12/31).
+   이 코드는 아무것도 지우지 않음 — 지우는 순간 사람이 시트를 정렬하면 다른 고객 줄이 지워질 수 있어, 삭제는 운영자가 직접 함(이름·연락처는 적지 않음).
+   지울 때: 맨 아래 묶음만 쓰고 (1/n)부터 (n/n)까지 다 있는지 먼저 봄(없으면 쓰지 않고 다음 날 확인) → '광고문의'·'분양광고' 시트에서 그 번호를 찾아 한 줄뿐인지, 처리상태·처리일(종료일)이 그대로 끝난 상태인지 다시 보고 그 줄만 지움(분양 광고는 연락처 칸만 비움). 하나라도 다르면 지우지 않음.
+   광고 문의: 끝난 것이 분명할 때만 — [처리상태] 취소·해지(해지한 달까지 계약이라 다음 달 1일부터 셈), 한 번으로 끝나는 상품만 적힌 문의는 완료·거절도. 그 밖은 '확인 필요'
+   분양 광고: [종료일]로부터 1년 지났고 담당자·연락처·상담 이메일이 남아 있는 줄 */
+const AQ_DONE = ['완료', '처리완료', '처리 완료', '거절'];
+const SH_CLN = '보관정리', CLNH = ['날짜', '광고문의 대상', '확인 필요', '분양광고 대상', '오류', '대상 신청 번호'];
+const AQ_ONCE = ['bunyang', 'bunyang_pro', 'agent', 'native', 'jeonse', 'package', 'etc', 'dev_report', 'unsold_pack', 'brochure', 'datapack', 'brief_ad', 'list_card', 'end_card', 'home_top', 'cat_top'];   // 보고서를 계속 보내지 않는 것이 분명한 상품
+function realDay(v) {   // 달력에 있는 날짜만('2025-02-31'·'2025-00-00' 은 '')
+  const d = adDay(v); if (!d) return ''; const t = new Date(Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))));
+  return t.toISOString().slice(0, 10) === d ? d : '';
+}
+function yearLater(d) { const y = Number(d.slice(0, 4)) + 1; return d.slice(5) === '02-29' ? y + '-03-01' : y + d.slice(4); }   // 달력 1년
+function aqEndDay(r) {   // 보관 기간을 세기 시작하는 날. 끝났는지 모르면 ''(지우지 않음)
+  const st = String(r[AQC['처리상태']] || '').trim(), d = realDay(r[AQC['처리일']]); if (!d) return '';
+  if (st === '해지') return new Date(Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)), 1)).toISOString().slice(0, 10);
+  if (st === '취소') return d;
+  const L = String(r[AQC['관심상품']] || '').split(',').map(x => x.trim()).filter(Boolean), once = AQ_ONCE.map(p => AQ_PROD[p]);
+  return L.length && L.every(n => once.indexOf(n) >= 0) && !String(r[AQC['보고서 이메일']] || '').trim() && AQ_DONE.indexOf(st) >= 0 ? d : '';
+}
+const headOk = (row, H) => !!row && H.every((h, i) => String(row[i] || '').trim() === h) && row.slice(H.length).every(x => !String(x || '').trim());   // 칸 순서가 바뀐 시트는 건드리지 않음
+function cleanInquiries() {
+  const t0 = ymd(new Date()), R = { aq: 0, ask: 0, ad: 0, err: '', ids: [] }; let step = '문의 읽기';
+  /* 번호 모양이 틀리거나 같은 번호가 두 줄이면 어느 줄인지 알 수 없음 → 대상에서 빼고 확인 필요로. 대상 건수와 적은 번호 수는 늘 같음 */
+  const one = (v, c, re) => { const n = {}; v.slice(1).forEach(r => { const x = String(r[c] || ''); n[x] = (n[x] || 0) + 1; }); return x => re.test(x) && n[x] === 1; };
+  try {
+    const q = book().getSheetByName(SH_AQ), a = book().getSheetByName(SH_AD);
+    if (q) { const v = q.getDataRange().getValues(); if (v.length > 1 && !headOk(v[0], AQH)) throw new Error('HEAD'); step = '문의 계산'; const okId = one(v, AQC['id'], /^AQ[0-9A-F]{8}$/);
+      v.slice(1).forEach(r => { const e = aqEndDay(r), at = realDay(r[AQC['접수일']]); if (e && yearLater(e) < t0) { if (okId(String(r[AQC['id']]))) { R.aq++; R.ids.push(String(r[AQC['id']])); } else R.ask++; } else if (!e && (!at || yearLater(at) < t0)) R.ask++; }); }
+    step = '분양 광고 읽기';
+    if (a) { const v = a.getDataRange().getValues(); if (v.length > 1 && !headOk(v[0], ADH)) throw new Error('HEAD'); step = '분양 광고 계산'; const okId = one(v, ADC['id'], /^AD[0-9A-F]{8}$/);
+      v.slice(1).forEach(r => { const d = realDay(r[ADC['종료일']]); if (!['담당자', '연락처', '상담받을이메일'].some(h => r[ADC[h]])) return; if (d && yearLater(d) < t0) { if (okId(String(r[ADC['id']]))) { R.ad++; R.ids.push(String(r[ADC['id']])); } else R.ask++; } else if (!d && r[ADC['종료일']]) R.ask++; }); }
+  } catch (e) { R.err = step + (String(e && e.message) === 'HEAD' ? ' — 칸 이름·순서가 달라 멈춤' : ' 실패'); }   // 오류 원문은 적지 않음(개인정보가 섞일 수 있음)
+  if (R.err) { R.aq = R.ad = R.ask = 0; R.ids = []; }                                   // 끝까지 못 읽은 날은 대상을 적지 않음(일부만 보고 지우지 않게)
+  /* 적을 줄을 먼저 다 만들고, 시트 맨 아래에 있는 줄들과 똑같으면 그대로 둠. 하나라도 다르면(결과가 바뀜·전에 쓰다 끊김·줄이 빠짐) 처음부터 끝까지 다시 적음 — 따로 기억해 둔 값에 기대지 않음.
+     번호가 많으면 200개씩 이어 적고 줄마다 (몇째/모두). 모든 줄이 다 있을 때만 쓰는 목록 */
+  const n = Math.max(1, Math.ceil(R.ids.length / 200)), want = Array.from({ length: n }, (_, i) => [t0, R.aq, R.ask, R.ad, R.err, `(${i + 1}/${n}) ` + R.ids.slice(i * 200, i * 200 + 200).join(' ')]);
+  const sh = uSheet(SH_CLN, CLNH), v = sh.getDataRange().getValues(), same = v.length - 1 >= n && want.every((w, i) => w.every((x, c) => { const y = v[v.length - n + i][c]; return c ? String(y == null ? '' : y).trim() === String(x).trim() : adDay(y) === x; }));
+  if (!same) sh.getRange(v.length + 1, 1, n, CLNH.length).setValues(want);                                             // 한 번에 적음(일부만 적히지 않게)
+  return R;
+}
 function setupAds() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'cleanLeads').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('cleanLeads').timeBased().everyDays(1).atHour(4).create();
@@ -7144,6 +7185,7 @@ function alertsInstall() {
   axSheet(); uSheet(SH_AXL, AXLH); uSheet(SH_AXS, AXSH);
 }
 function alertsDaily() {
+  try { withLock(cleanInquiries); } catch (e) { console.log('보관정리 실패'); }   // 보관 기간이 끝난 문의 찾기(지우지 않음) — 이미 매일 도는 이 실행에 얹음
   const now = new Date(), ctx = axCtx(now), sent = axSentAll(now);
   let n = 0, stop = false, um = null;
   const monHold = Utilities.formatDate(now, 'Asia/Seoul', 'u') === '1' && Number(Utilities.formatDate(now, 'Asia/Seoul', 'HH')) < 9;

@@ -273,6 +273,36 @@ cacheMap.set('aqday:' + ymd(new Date()), '40');
 r = post(aq());
 check('하루 문의 상한', !r.ok && /카카오톡/.test(r.err), r);
 
+// 7-1. 보관 기간(처리·광고 종료 뒤 1년)이 끝난 신청 찾기 — 번호와 건수만 적고 아무것도 지우지 않음
+{
+  const ago = n => ymd(new Date(Date.now() - n * 86400000)), rs = sheets[T.SH_AQ].rows, S0 = rs.slice(), H = rs[0].slice(), wr = '주간 현장 보고서(기본)', id = n => 'AQ' + String(n).padStart(8, '0');
+  const mk = (n, st, day, prod, mail) => { const r = H.map(() => ''); r[AQ['id']] = id(n); r[AQ['접수일']] = ago(500); r[AQ['처리상태']] = st; r[AQ['처리일']] = day; r[AQ['관심상품']] = prod === undefined ? '기타·제휴' : prod; r[AQ['연락처']] = '010-0000-0000'; r[AQ['보고서 이메일']] = mail || ''; return r; };
+  rs.length = 0; rs.push(H, mk(1, '완료', ago(367)), mk(2, '취소', new Date(Date.now() - 400 * 86400000), wr), mk(3, '해지', ago(400), wr),   // 대상 3
+    mk(10, '완료', ago(364)), mk(11, '접수', ''), mk(12, '계약', ago(400), wr), mk(13, '완료', ago(400), wr), mk(14, '해지', ago(366), wr), mk(15, '통화함', ago(400)), mk(16, '완료', ''), mk(17, '완료', ago(400), ''), mk(18, '완료', ago(400), '예전 상품'),
+    mk(19, '완료', ago(400), undefined, 'qa@example.invalid'), mk(20, '완료', '2025-02-31'), mk(21, '해지', '2025-02-31'), mk(22, '취소', '2025-00-00'));
+  const A = T.ADC, ad = sheets['분양광고'].rows, r0 = ad.findIndex(x => x[0] === idP), b0 = ad[r0].slice(); ad[r0][A['종료일']] = ago(367);
+  const snap = () => JSON.stringify([rs, ad]), before = snap(), k = ctx.cleanInquiries(), log = () => sheets['보관정리'].rows;
+  check('대상은 끝난 것이 분명한 3건 + 분양 광고 1건, 나머지는 확인 필요', k.aq === 3 && k.ad === 1 && k.ask === 11 && !k.err, k);
+  check('두 시트에서 아무것도 지우거나 바꾸지 않음', snap() === before);
+  check('기록: 하루 한 줄 · 번호와 건수만', log().length === 2 && log()[1][5] === '(1/1) ' + [id(1), id(2), id(3), idP].join(' ') && !/010-|@|완료/.test(JSON.stringify(log()[1])) && (ctx.cleanInquiries(), log().length === 2), log());
+  props.INQ_CLEAN = 'on'; ctx.cleanInquiries(); check('예전 설정(INQ_CLEAN)이 있어도 지우지 않음', snap() === before); delete props.INQ_CLEAN;
+  const fn = src.slice(src.indexOf('function cleanInquiries()'), src.indexOf('function setupAds()')); check('코드에 지우거나 고치는 부름이 없음', !/deleteRow|setValue\(|clear/.test(fn) && (fn.match(/setValues/g) || []).length === 1 && /sh\.getRange\([^;]*setValues\(want\)/.test(fn));
+  const g = sheets[T.SH_AQ].getDataRange; sheets[T.SH_AQ].getDataRange = () => { throw new Error('fixture qa@example.invalid'); }; const e1 = ctx.cleanInquiries(); sheets[T.SH_AQ].getDataRange = g;
+  check('읽기 실패: 단계만 기록(오류 원문 없음)', /문의 읽기 실패/.test(e1.err) && !/example|fixture/.test(JSON.stringify(log())));
+  { const h = rs[0], a1 = AQ['처리상태'], a2 = AQ['메모']; [h[a1], h[a2]] = [h[a2], h[a1]]; const e2 = ctx.cleanInquiries(); [h[a1], h[a2]] = [h[a2], h[a1]]; check('칸 순서가 바뀐 시트는 멈춤', /칸 이름/.test(e2.err) && e2.aq === 0, e2); }
+  { const put = L => { rs.length = 0; rs.push(H, ...L); }, last = () => log()[log().length - 1]; ad[r0][A['종료일']] = b0[A['종료일']];
+    put([mk(1, '취소', ago(400)), mk(1, '계약', ago(400))]); let x = ctx.cleanInquiries(); check('같은 번호 두 줄 → 대상에서 빼고 확인 필요', x.aq === 0 && x.ask === 2 && !x.ids.length, x);
+    const m = mk(2, '취소', ago(400)); m[AQ['id']] = 'malformed'; put([m]); x = ctx.cleanInquiries(); check('번호 모양이 틀리면 확인 필요', x.aq === 0 && x.ask === 1, x);
+    put(Array.from({ length: 401 }, (_, i) => mk(i, '취소', ago(400)))); let n0 = log().length; x = ctx.cleanInquiries(); const add = log().slice(n0); check('401건도 빠짐없이 나눠 적음', x.aq === 401 && add.length === 3 && new Set(add.map(r => r[5].replace(/^\(\d\/\d\) /, '')).join(' ').split(' ')).size === 401, add.length);
+    ctx.cleanInquiries(); check('결과가 같으면 다시 적지 않음', log().length === n0 + 3);
+    put([mk(5, '취소', ago(400))]); ctx.cleanInquiries(); check('취소 → 대상', last()[5] === '(1/1) ' + id(5)); rs[1][AQ['처리상태']] = '계약'; ctx.cleanInquiries(); check('같은 날 계약으로 바뀌면 새 줄에서 빠짐', last()[1] === 0 && last()[5].trim() === '(1/1)' && last()[2] === 1, last()); rs[1][AQ['처리상태']] = '취소'; ctx.cleanInquiries(); check('다시 돌아와도 맨 아래 줄이 지금 상태', last()[5] === '(1/1) ' + id(5)); }
+  { const put = L => { rs.length = 0; rs.push(H, ...L); }, B = Array.from({ length: 401 }, (_, i) => mk(i, '취소', ago(400))), tail = k => log().slice(-k).map(r => r[5]); put(B); ctx.cleanInquiries(); const want = tail(3).join();
+    log().pop(); ctx.cleanInquiries(); check('장부 줄이 빠지면 처음부터 다시 적음', tail(3).join() === want, tail(4).map(x => x.slice(0, 6)));
+    put([mk(7, '취소', ago(400))]); ctx.cleanInquiries(); const sh = sheets['보관정리'], g1 = sh.getRange; put(B); sh.getRange = () => { throw new Error('쓰기 실패'); }; let er = 0; try { ctx.cleanInquiries(); } catch (e) { er = 1; } sh.getRange = g1; check('쓰다 실패하면 일부만 남지 않음', er === 1 && tail(1)[0] === '(1/1) ' + id(7));
+    log().push([ymd(new Date()), 401, 0, 0, '', '(1/3) x']); put([mk(7, '취소', ago(400))]); ctx.cleanInquiries(); check('끊긴 묶음이 남아 있어도 지금 상태로 회복', tail(1)[0] === '(1/1) ' + id(7)); }
+  check('매일 도는 실행에 연결됨', /function alertsDaily\(\) \{\n  try \{ withLock\(cleanInquiries\)/.test(src));
+  delete sheets['보관정리']; ad[r0] = b0; rs.length = 0; rs.push(...S0);
+}
 
 // 8. 광고 단가(assets/ad-prices.js, ad/ 와 ad/plan/ 이 같이 읽음)·기간 계산 — PRICE-CORE 구간만 떼어 검증
 {
