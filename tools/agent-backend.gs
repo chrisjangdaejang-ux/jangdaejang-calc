@@ -3487,7 +3487,7 @@ function trsUp(o) {
   const m = String(o.r[0]).slice(TRS_UP.length).split(':'), late = Date.now() - new Date(o.r[2]).getTime() >= TRS_UP_MIN * 60000; if (!WD_CUR && !late) return '대기';
   const fids = []; try { const it = DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty(m[0])).getFilesByName(m[1]); while (it.hasNext()) fids.push(it.next().getId()); } catch (e) { return '대기'; }
   if (!fids.length) return late ? TRS_OK : '대기';
-  const used = WD_CUR ? {} : trsUsed(), L = fids.filter(f => !used[f]).map(trashOne); return L.filter(x => x !== TRS_OK)[0] || TRS_OK;   // 탈퇴하는 사람 것은 표에 남았든 아니든 지움
+  const used = WD_CUR ? {} : trsUsed(); fids.filter(f => !used[f]).forEach(f => cmTrash(f, o.r[5])); return TRS_OK;   // 찾은 파일은 먼저 진짜 번호로 새 줄을 적고 지움(cmTrash) → 그 줄이 영구 삭제 확인까지 남음. 못 적으면 오류로 멈춰 이 줄이 그대로 남음   // 탈퇴하는 사람 것은 표에 남았든 아니든 지움
 }
 function trsTry(o) {                                                      // 한 번 해 보고 상태를 적음 → 지운 증거가 있으면(또는 표에 잘 적힌 파일이면) true
   const st = String(o.r[0]).indexOf(TRS_UP) === 0 ? trsUp(o) : trashOne(String(o.r[0])), sh = book().getSheetByName(SH_TRS); sh.getRange(o.row, 4, 1, 3).setValues([[new Date(), st, st === TRS_OK ? '' : String(o.r[5] || '')]]); return st === TRS_OK;
@@ -3501,7 +3501,7 @@ function trashOne(fid) {
 /** 남은 사진 다시 지우기. id = 탈퇴 번호(그 탈퇴의 것 모두) · 비면 탈퇴와 상관없는 것(오래 안 본 것부터 50개). 돌려줌: 아직 남은 수 */
 function trashFlush(id) {
   const L = trsRows().filter(o => String(o.r[1] || '') === id && String(o.r[4]) !== TRS_OK); if (id === '') L.sort((x, y) => new Date(x.r[3] || 0) - new Date(y.r[3] || 0));
-  let ok = 0; (id === '' ? L.slice(0, 50) : L).forEach(o => { if (trsTry(o)) ok++; }); return L.length - ok;
+  (id === '' ? L.slice(0, 50) : L).forEach(o => { try { trsTry(o); } catch (e) {} }); return trsRows().filter(o => String(o.r[1] || '') === id && String(o.r[4]) !== TRS_OK).length;   // 도는 동안 새로 적힌 줄까지 다시 셈
 }
 /** 한 회원이 표마다 쓰는 값 모두(기능별 해시) */
 function wdIds(k) { return [k, csUid(k), cmUid(k), dpUid(k), mvUid(k), baUid(k), ptUid(k), qzUid(k), jgMemId(k)]; }
