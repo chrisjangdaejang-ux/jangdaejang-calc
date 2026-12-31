@@ -9600,9 +9600,10 @@ function dpTier(p) { return p.listing ? 0 : 1; }
 function dpReviews(all) {
   try { const no = x => String(x || '').replace(/\D/g, ''), L = reviews().filter(r => r.show); if (!L.length) return { of: {}, mid: 0 };
     /* 하이픈·띄어쓰기가 달라도 같은 등록번호면 한 사무소. 여러 번 등록한 사무소라도 같은 방문자의 후기는 가장 최근 1건만 세고, 원래 후기에서 보정 평점을 다시 계산 */
-    const M = reviewMean(L), regOf = {}, by = {}, of = {}; agents().forEach(a => { const r = no(a.reg); if (r.length >= 8) regOf[a.id] = r; });
-    L.forEach(r => { const g = regOf[r.a]; if (g) { const m = by[g] = by[g] || {}, v = r.vid || r.id; if (!m[v] || new Date(r.at) >= new Date(m[v].at)) m[v] = r; } });
-    all.forEach(p => { const m = by[no(p.reg)]; if (m) { const c = reviewCalc(Object.keys(m).map(v => m[v]), M); of[p.id] = { n: c.n, sc: c.sc }; } });   // vn·vsc(확인된 후기)는 실상담 확인 절차가 생기면 여기서
+    const regOf = {}, by = {}, of = {}; agents().forEach(a => { const r = no(a.reg); if (r.length >= 8) regOf[a.id] = r; });
+    L.forEach(r => { const g = regOf[r.a] || 'a|' + r.a, m = by[g] = by[g] || {}, v = r.vid || 'r|' + r.id, t = new Date(r.at).getTime() || 0; if (!m[v] || t > m[v].t || (t === m[v].t && String(r.id) > String(m[v].r.id))) m[v] = { t: t, r: r }; });
+    const uniq = g => Object.keys(by[g]).map(v => by[g][v].r), M = reviewMean([].concat.apply([], Object.keys(by).map(uniq)));   // 전체 평균도 겹친 후기를 뺀 뒤에(한 사무소의 겹친 후기가 다른 사무소 순서를 바꾸지 않게)
+    all.forEach(p => { const g = no(p.reg); if (by[g]) { const c = reviewCalc(uniq(g), M); of[p.id] = { n: c.n, sc: c.sc }; } });   // vn·vsc(확인된 후기)는 실상담 확인 절차가 생기면 여기서
     return { of: of, mid: M };
   } catch (e) { return { of: {}, mid: 0 }; }
 }
