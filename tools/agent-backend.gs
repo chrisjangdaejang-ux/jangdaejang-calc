@@ -2715,7 +2715,8 @@ function cleanLeads() {
   return k;
 }
 /* 매일: 개인정보처리방침의 보관 기간(문의 처리 완료·광고 종료 뒤 1년)이 끝난 광고 문의·분양 광고 신청을 찾아 번호와 건수만 '보관정리' 시트에 적음(12/31).
-   이 코드는 아무것도 지우지 않음 — 지우는 순간 사람이 시트를 정렬하면 다른 고객 줄이 지워질 수 있어, 삭제는 운영자가 신청 번호를 보고 직접 함(이름·연락처는 적지 않음).
+   이 코드는 아무것도 지우지 않음 — 지우는 순간 사람이 시트를 정렬하면 다른 고객 줄이 지워질 수 있어, 삭제는 운영자가 직접 함(이름·연락처는 적지 않음).
+   지울 때: 맨 아래 날짜의 번호만 씀 → '광고문의'·'분양광고' 시트에서 그 번호를 찾아 한 줄뿐인지, 처리상태·처리일(종료일)이 그대로 끝난 상태인지 다시 보고 그 줄만 지움(분양 광고는 연락처 칸만 비움). 하나라도 다르면 지우지 않음.
    광고 문의: 끝난 것이 분명할 때만 — [처리상태] 취소·해지(해지한 달까지 계약이라 다음 달 1일부터 셈), 한 번으로 끝나는 상품만 적힌 문의는 완료·거절도. 그 밖은 '확인 필요'
    분양 광고: [종료일]로부터 1년 지났고 담당자·연락처·상담 이메일이 남아 있는 줄 */
 const AQ_DONE = ['완료', '처리완료', '처리 완료', '거절'];
@@ -2736,17 +2737,22 @@ function aqEndDay(r) {   // 보관 기간을 세기 시작하는 날. 끝났는�
 const headOk = (row, H) => !!row && H.every((h, i) => String(row[i] || '').trim() === h) && row.slice(H.length).every(x => !String(x || '').trim());   // 칸 순서가 바뀐 시트는 건드리지 않음
 function cleanInquiries() {
   const t0 = ymd(new Date()), R = { aq: 0, ask: 0, ad: 0, err: '', ids: [] }; let step = '문의 읽기';
+  /* 번호 모양이 틀리거나 같은 번호가 두 줄이면 어느 줄인지 알 수 없음 → 대상에서 빼고 확인 필요로. 대상 건수와 적은 번호 수는 늘 같음 */
+  const one = (v, c, re) => { const n = {}; v.slice(1).forEach(r => { const x = String(r[c] || ''); n[x] = (n[x] || 0) + 1; }); return x => re.test(x) && n[x] === 1; };
   try {
     const q = book().getSheetByName(SH_AQ), a = book().getSheetByName(SH_AD);
-    if (q) { const v = q.getDataRange().getValues(); if (v.length > 1 && !headOk(v[0], AQH)) throw new Error('HEAD'); step = '문의 계산';
-      v.slice(1).forEach(r => { const e = aqEndDay(r), at = realDay(r[AQC['접수일']]); if (e && yearLater(e) < t0) { R.aq++; R.ids.push(String(r[AQC['id']])); } else if (!e && (!at || yearLater(at) < t0)) R.ask++; }); }
+    if (q) { const v = q.getDataRange().getValues(); if (v.length > 1 && !headOk(v[0], AQH)) throw new Error('HEAD'); step = '문의 계산'; const okId = one(v, AQC['id'], /^AQ[0-9A-F]{8}$/);
+      v.slice(1).forEach(r => { const e = aqEndDay(r), at = realDay(r[AQC['접수일']]); if (e && yearLater(e) < t0) { if (okId(String(r[AQC['id']]))) { R.aq++; R.ids.push(String(r[AQC['id']])); } else R.ask++; } else if (!e && (!at || yearLater(at) < t0)) R.ask++; }); }
     step = '분양 광고 읽기';
-    if (a) { const v = a.getDataRange().getValues(); if (v.length > 1 && !headOk(v[0], ADH)) throw new Error('HEAD'); step = '분양 광고 계산';
-      v.slice(1).forEach(r => { const d = realDay(r[ADC['종료일']]); if (!['담당자', '연락처', '상담받을이메일'].some(h => r[ADC[h]])) return; if (d && yearLater(d) < t0) { R.ad++; R.ids.push(String(r[ADC['id']])); } else if (!d && r[ADC['종료일']]) R.ask++; }); }
+    if (a) { const v = a.getDataRange().getValues(); if (v.length > 1 && !headOk(v[0], ADH)) throw new Error('HEAD'); step = '분양 광고 계산'; const okId = one(v, ADC['id'], /^AD[0-9A-F]{8}$/);
+      v.slice(1).forEach(r => { const d = realDay(r[ADC['종료일']]); if (!['담당자', '연락처', '상담받을이메일'].some(h => r[ADC[h]])) return; if (d && yearLater(d) < t0) { if (okId(String(r[ADC['id']]))) { R.ad++; R.ids.push(String(r[ADC['id']])); } else R.ask++; } else if (!d && r[ADC['종료일']]) R.ask++; }); }
   } catch (e) { R.err = step + (String(e && e.message) === 'HEAD' ? ' — 칸 이름·순서가 달라 멈춤' : ' 실패'); }   // 오류 원문은 적지 않음(개인정보가 섞일 수 있음)
-  R.ids = R.ids.filter(x => /^(AQ|AD)[0-9A-F]{8}$/.test(x));
-  const sh = uSheet(SH_CLN, CLNH), v = sh.getDataRange().getValues(), last = v.length > 1 ? v[v.length - 1] : null;   // 하루 한 줄. 0건도 적어 돌았는지 알 수 있게
-  if (!last || adDay(last[0]) !== t0 || String(last[4] || '') !== R.err) sh.appendRow([t0, R.aq, R.ask, R.ad, R.err, R.ids.slice(0, 200).join(' ')]);
+  if (R.err) { R.aq = R.ad = R.ask = 0; R.ids = []; }                                   // 끝까지 못 읽은 날은 대상을 적지 않음(일부만 보고 지우지 않게)
+  const sh = uSheet(SH_CLN, CLNH), v = sh.getDataRange().getValues(), last = v.length > 1 ? v[v.length - 1] : null;
+  /* 하루 한 줄(0건도). 같은 날 결과가 달라졌으면 새 줄 — 맨 아래 줄이 늘 지금 상태. 번호가 많으면 한 칸에 200개씩 다음 줄로 이어 적음 */
+  const parts = []; for (let i = 0; i < Math.max(1, R.ids.length); i += 200) parts.push(R.ids.slice(i, i + 200).join(' '));
+  const mark = [R.aq, R.ask, R.ad, R.err].join('|') + '|' + hashOf(R.ids.join(' ')).slice(0, 12), P = PropertiesService.getScriptProperties();
+  if (!last || adDay(last[0]) !== t0 || P.getProperty('INQ_MARK') !== mark) { parts.forEach((t, i) => sh.appendRow([t0, R.aq, R.ask, R.ad, R.err, (parts.length > 1 ? '(' + (i + 1) + '/' + parts.length + ') ' : '') + t])); P.setProperty('INQ_MARK', mark); }
   return R;
 }
 function setupAds() {

@@ -290,8 +290,14 @@ check('하루 문의 상한', !r.ok && /카카오톡/.test(r.err), r);
   const g = sheets[T.SH_AQ].getDataRange; sheets[T.SH_AQ].getDataRange = () => { throw new Error('fixture qa@example.invalid'); }; const e1 = ctx.cleanInquiries(); sheets[T.SH_AQ].getDataRange = g;
   check('읽기 실패: 단계만 기록(오류 원문 없음)', /문의 읽기 실패/.test(e1.err) && !/example|fixture/.test(JSON.stringify(log())));
   { const h = rs[0], a1 = AQ['처리상태'], a2 = AQ['메모']; [h[a1], h[a2]] = [h[a2], h[a1]]; const e2 = ctx.cleanInquiries(); [h[a1], h[a2]] = [h[a2], h[a1]]; check('칸 순서가 바뀐 시트는 멈춤', /칸 이름/.test(e2.err) && e2.aq === 0, e2); }
+  { const put = L => { rs.length = 0; rs.push(H, ...L); }, last = () => log()[log().length - 1]; ad[r0][A['종료일']] = b0[A['종료일']];
+    put([mk(1, '취소', ago(400)), mk(1, '계약', ago(400))]); let x = ctx.cleanInquiries(); check('같은 번호 두 줄 → 대상에서 빼고 확인 필요', x.aq === 0 && x.ask === 2 && !x.ids.length, x);
+    const m = mk(2, '취소', ago(400)); m[AQ['id']] = 'malformed'; put([m]); x = ctx.cleanInquiries(); check('번호 모양이 틀리면 확인 필요', x.aq === 0 && x.ask === 1, x);
+    put(Array.from({ length: 401 }, (_, i) => mk(i, '취소', ago(400)))); let n0 = log().length; x = ctx.cleanInquiries(); const add = log().slice(n0); check('401건도 빠짐없이 나눠 적음', x.aq === 401 && add.length === 3 && new Set(add.map(r => r[5].replace(/^\(\d\/\d\) /, '')).join(' ').split(' ')).size === 401, add.length);
+    ctx.cleanInquiries(); check('결과가 같으면 다시 적지 않음', log().length === n0 + 3);
+    put([mk(5, '취소', ago(400))]); ctx.cleanInquiries(); check('취소 → 대상', last()[5] === id(5)); rs[1][AQ['처리상태']] = '계약'; ctx.cleanInquiries(); check('같은 날 계약으로 바뀌면 새 줄에서 빠짐', last()[1] === 0 && last()[5] === '' && last()[2] === 1, last()); rs[1][AQ['처리상태']] = '취소'; ctx.cleanInquiries(); check('다시 돌아와도 맨 아래 줄이 지금 상태', last()[5] === id(5)); }
   check('매일 도는 실행에 연결됨', /function alertsDaily\(\) \{\n  try \{ withLock\(cleanInquiries\)/.test(src));
-  delete sheets['보관정리']; ad[r0] = b0; rs.length = 0; rs.push(...S0);
+  delete sheets['보관정리']; delete props.INQ_MARK; ad[r0] = b0; rs.length = 0; rs.push(...S0);
 }
 
 // 8. 광고 단가(assets/ad-prices.js, ad/ 와 ad/plan/ 이 같이 읽음)·기간 계산 — PRICE-CORE 구간만 떼어 검증
