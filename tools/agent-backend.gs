@@ -1539,19 +1539,18 @@ function reviews() {
   }
   return out;
 }
+/** 후기 묶음 하나의 보정 평점. M 전체 평균, 보정 강도 5 */
+function reviewCalc(L, M) {
+  const C = 5, n = L.length, sum = L.reduce((t, r) => t + r.s, 0), rr = n ? L.filter(r => r.reply).length / n : 0;
+  return { n: n, avg: Math.round(sum / n * 10) / 10, sc: Math.round(((C * M + sum) / (C + n) + (n >= 3 && rr >= .8 ? .1 : 0)) * 100) / 100, rr: Math.round(rr * 100), good: n >= 3 && rr >= .8 };
+}
+function reviewMean(all) { return all.length ? all.reduce((t, r) => t + r.s, 0) / all.length : 4.3; }
 function reviewStats() {
   const cache = CacheService.getScriptCache(), hit = cache.get('rstats');
   if (hit) return JSON.parse(hit);
-  const all = reviews().filter(r => r.show), by = {};
-  const M = all.length ? all.reduce((t, r) => t + r.s, 0) / all.length : 4.3, C = 5;   // 전체 평균, 보정 강도
+  const all = reviews().filter(r => r.show), by = {}, M = reviewMean(all);
   all.forEach(r => { (by[r.a] = by[r.a] || []).push(r); });
-  const res = {};
-  Object.keys(by).forEach(a => {
-    const L = by[a], n = L.length, sum = L.reduce((t, r) => t + r.s, 0), rep = L.filter(r => r.reply).length;
-    const rr = n ? rep / n : 0;
-    res[a] = { n: n, avg: Math.round(sum / n * 10) / 10, sc: Math.round(((C * M + sum) / (C + n) + (n >= 3 && rr >= .8 ? .1 : 0)) * 100) / 100,
-      rr: Math.round(rr * 100), good: n >= 3 && rr >= .8 };
-  });
+  const res = {}; Object.keys(by).forEach(a => { res[a] = reviewCalc(by[a], M); });
   cache.put('rstats', JSON.stringify(res), 300);
   return res;
 }
@@ -8588,7 +8587,12 @@ function dpWaitJoin(b) {
   const n = dpWaits().filter(o => String(o.r[DPWC['동']]) === k).findIndex(o => String(o.r[DPWC['파트너']]) === me.id) + 1;
   return { ok: true, n: n };
 }
-function dpWaitDrop(pid, k) { dpWaits().forEach(o => { if (String(o.r[DPWC['파트너']]) === pid && (!k || String(o.r[DPWC['동']]) === k)) dpSheet(SH_DPW).getRange(o.row, DPWC['상태'] + 1).setValue('취소'); }); }
+/** 이 파트너의 대기와 48시간 제안을 함께 정리(k 가 없으면 모든 동). 다른 사무소 것은 건드리지 않음 — 더하기·바꾸기·이전·받기·대기 끄기·해지가 모두 이 길 */
+function dpWaitDrop(pid, k) {
+  dpWaits().forEach(o => { if (String(o.r[DPWC['파트너']]) === pid && (!k || String(o.r[DPWC['동']]) === k)) dpSheet(SH_DPW).getRange(o.row, DPWC['상태'] + 1).setValue('취소'); });
+  const O = dpOffers(), ks = Object.keys(O).filter(x => O[x] && O[x].pid === pid && (!k || x === k)); if (!ks.length) return;
+  ks.forEach(x => { O[x].pid = ''; }); dpOffersPut(O); ks.forEach(x => { if (isFinite(dpSlotsOf(x))) dpRelease(x, pid); });   // 자리 제한이 있을 때만 다음 분께 넘김
+}
 /** 자리 하나가 비면: 대기 1번(아직 자리를 더 받을 수 있는 파트너)에게 넣어 주고 메일. 원하지 않으면 그 파트너가 내 화면에서 빼면 돼요 */
 /** 대표 자리 하나가 비면: 그 동 일반 등록 회원(사무소 동이 그 동, 가입 순) → 대기 순으로 48시간 '받기' 제안 메일. 제안 중에는 그 자리를 잡아 둠.
     이미 제안했던 사람(tried)은 건너뜀. 받을 사람이 없으면 빈 자리로 둠. 돌려줌: 제안한 파트너 id */
@@ -8614,20 +8618,22 @@ function dpRelease(k, exceptPid) {
 function dpClaim(b) {
   dpGate(b);
   const u = sessionUser(b.s), me = dpMeOf(u), k = String(b.key || ''), O = dpOffers(), o = O[k];
-  /* 자리 제한이 없으면 제안을 기다리지 않음(본인이 누른 때만): 사무소 동, 또는 예전에 대기를 걸어 둔 동. 다른 분의 제안·대기는 건드리지 않음 */
-  const free = !!me && dpHolds(me) && !isFinite(dpSlotsOf(k)) && !b.no && !me.keys.some(s => s.k === k && !me.listing)
-    && (k === dpKey(me.g, me.dn) || (!me.listing && dpWaits().some(w => String(w.r[DPWC['파트너']]) === me.id && String(w.r[DPWC['동']]) === k)));
-  if (free && !me.listing && me.keys.length >= dpCap()) throw new Error('받을 수 있는 동 수를 다 채웠어요. 다른 동을 뺀 뒤 다시 눌러 주세요.');
-  if (!free && (!me || !o || o.pid !== me.id || !(Number(o.until) > Date.now()))) throw new Error('받을 수 있는 자리가 없어요. 48시간이 지났거나 다른 분께 넘어갔어요.');
-  const mine = !!o && o.pid === me.id; if (mine) { o.pid = ''; dpOffersPut(O); }
-  if (b.no) { dpRelease(k, me.id); return { ok: true, passed: true }; }
+  if (!me || !dpHolds(me)) throw new Error('파트너 정보를 찾지 못했어요.');
+  const mine = !!o && o.pid === me.id && Number(o.until) > Date.now();
+  if (b.no) { if (!mine) throw new Error('넘길 제안이 없어요.'); dpWaitDrop(me.id, k); return { ok: true, passed: true }; }
+  if (!me.listing && me.keys.some(s => s.k === k)) { dpWaitDrop(me.id, k); return { ok: true, key: k, already: true, wasListing: false }; }   // 이미 받은 동: 두 번 눌러도 그대로(남은 제안만 정리)
+  /* 받을 수 있는 까닭: 유효한 본인 제안, 또는(자리 제한이 없을 때) 사무소 동·대기를 걸어 둔 동 */
+  const free = !isFinite(dpSlotsOf(k)) && (k === dpKey(me.g, me.dn) || (!me.listing && dpWaits().some(w => String(w.r[DPWC['파트너']]) === me.id && String(w.r[DPWC['동']]) === k)));
+  if (!mine && !free) throw new Error('받을 수 있는 자리가 없어요. 48시간이 지났거나 다른 분께 넘어갔어요.');
+  if (!me.listing && me.keys.length >= dpCap()) throw new Error('받을 수 있는 동 수를 다 채웠어요. 다른 동을 뺀 뒤 다시 눌러 주세요.');
   const t = ymd(new Date());
   if (me.listing) {
     dpSet(me.row, '등록종류', ''); dpSet(me.row, '동목록', JSON.stringify([{ k: k, at: t, sw: '' }])); dpSet(me.row, '고정가', dpBaseOf(k));
     dpSet(me.row, '묶음', !me.bundleLost && dpBundleOk(t) ? 'Y' : '');
   } else dpSet(me.row, '동목록', JSON.stringify(me.keys.concat([{ k: k, at: t, sw: '' }])));
-  dpSet(me.row, '수정일', new Date()); dpWaitDrop(me.id, k);
-  if (mine) { const O2 = dpOffers(); delete O2[k]; dpOffersPut(O2); }
+  dpSet(me.row, '수정일', new Date());
+  if (mine) { const O2 = dpOffers(); delete O2[k]; dpOffersPut(O2); }   // 받은 자리라 다음 분께 넘기지 않음
+  dpWaitDrop(me.id, k);
   dpPickReset();
   return { ok: true, key: k, wasListing: !!me.listing };
 }
@@ -9592,12 +9598,12 @@ function dpPickDay(day) {
 function dpTier(p) { return p.listing ? 0 : 1; }
 /** 파트너 → 구 단위 제휴(agent)의 손님 후기(등록번호가 같은 사무소). 못 읽으면 후기 없음으로 봄 */
 function dpReviews(all) {
-  try { const st = reviewStats(), ids = Object.keys(st); if (!ids.length) return { of: {}, mid: 0 };
-    const no = x => String(x || '').replace(/\D/g, ''), reg = {};               // 하이픈·띄어쓰기가 달라도 같은 등록번호. 같은 사무소로 여러 번 등록했으면 후기를 합쳐 셈
-    agents().forEach(a => { const r = no(a.reg), v = st[a.id]; if (r.length < 8 || !v) return; const c = reg[r] = reg[r] || { n: 0, sc: 0, vn: 0, vsc: 0 }, vn = Number(v.vn) || 0;
-      c.sc = (c.sc * c.n + v.sc * v.n) / (c.n + v.n); c.n += v.n; if (vn) { c.vsc = (c.vsc * c.vn + Number(v.vsc) * vn) / (c.vn + vn); c.vn += vn; } });
-    const of = {}; all.forEach(p => { const v = reg[no(p.reg)]; if (v) of[p.id] = v; });
-    return { of: of, mid: ids.reduce((t, k) => t + st[k].avg * st[k].n, 0) / ids.reduce((t, k) => t + st[k].n, 0) };
+  try { const no = x => String(x || '').replace(/\D/g, ''), L = reviews().filter(r => r.show); if (!L.length) return { of: {}, mid: 0 };
+    /* 하이픈·띄어쓰기가 달라도 같은 등록번호면 한 사무소. 여러 번 등록한 사무소라도 같은 방문자의 후기는 가장 최근 1건만 세고, 원래 후기에서 보정 평점을 다시 계산 */
+    const M = reviewMean(L), regOf = {}, by = {}, of = {}; agents().forEach(a => { const r = no(a.reg); if (r.length >= 8) regOf[a.id] = r; });
+    L.forEach(r => { const g = regOf[r.a]; if (g) { const m = by[g] = by[g] || {}, v = r.vid || r.id; if (!m[v] || new Date(r.at) >= new Date(m[v].at)) m[v] = r; } });
+    all.forEach(p => { const m = by[no(p.reg)]; if (m) { const c = reviewCalc(Object.keys(m).map(v => m[v]), M); of[p.id] = { n: c.n, sc: c.sc }; } });   // vn·vsc(확인된 후기)는 실상담 확인 절차가 생기면 여기서
+    return { of: of, mid: M };
   } catch (e) { return { of: {}, mid: 0 }; }
 }
 /** 구독자 한 명의 칸: areas = 받는 지역, apts = 관심 단지 이름, aptDong(g, 이름) → 그 단지 동 이름.
