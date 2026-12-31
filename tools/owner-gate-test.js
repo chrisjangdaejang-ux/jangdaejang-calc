@@ -42,10 +42,10 @@ let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; con
   check('관문 결과 누락: 보내지 않고 보류(경보)', gp('push', undefined, 7, 0).act === 'hold' && gp('push', '', 7, 0).act === 'hold');
   check('검증 실패: 보내지 않고 보류(경보)', gp('final', 'failure', 7, 45).act === 'hold' && gp('check', 'failure', 6, 35).act === 'hold');
   check('06:35 1차 통과: 보내지 않고 대기', gp('check', 'success', 6, 35).act === 'skip');
-  const w = gp('final', 'success', 7, 45); check('07:45 최종 통과: 08:00까지 기다렸다 발송', w.act === 'wait' && w.ms > 14 * 60e3 && w.ms <= 15 * 60e3, w);
+  const w = gp('final', 'success', 8, 15); check('08:15 최종 통과: 08:30까지 기다렸다 발송', w.act === 'wait' && w.ms > 14 * 60e3 && w.ms <= 15 * 60e3, w);
   check('최종이 07:10이면(너무 이름) 보내지 않음', gp('final', 'success', 7, 10).act === 'skip');
   check('원고를 07:00에 올려도(push) 바로 안 보냄', gp('push', 'success', 7, 0).act === 'skip');
-  check('08:00 이후 push·최종 지연: 검증 통과면 발송', gp('push', 'success', 9, 30).act === 'go' && gp('final', 'success', 8, 20).act === 'go');
+  check('08:30~08:59 push·최종 지연: 검증 통과면 발송 · 09시 뒤에는 안 보냄', gp('push', 'success', 8, 40).act === 'go' && gp('push', 'success', 9, 30).act === 'skip' && gp('final', 'success', 8, 50).act === 'go');
   check('21시 이후: 보내지 않음', gp('push', 'success', 21, 5).act === 'skip');
   check('원고 아닌 시험 톡은 관문과 무관', gp('push', 'failure', 7, 0, 'plain').act === 'go');
   check('예약 실행도 오늘 원고 없으면 보류', P.automaticHold('schedule', { mode: 'plain' }) === true && P.automaticHold('schedule', { mode: 'message' }) === false);
