@@ -287,7 +287,7 @@
     return (rows || []).map(function (r) {
       if (!Array.isArray(r)) return null;
       var o = fmt === 'villa' ? { d: String(r[0]), amt: +r[1], area: +r[2], floor: parseInt(r[4], 10) || null, direct: false }
-        : { d: String(r[0]), area: +r[1], floor: r[2] == null ? null : +r[2], amt: +r[3], direct: r[4] === 1 };
+        : { d: String(r[0]), area: +r[1], floor: r[2] == null ? null : +r[2], amt: +r[3], direct: r[4] === 1, broker: r[4] === 0 };   // broker: 원자료 0(중개)만 — 2(미기재)·1(직거래)은 아님(ChatGPT QA #1008)
       o.ym = o.d.slice(0, 6);
       return o.amt > 0 && o.area > 0 && /^\d{6}/.test(o.d) ? o : null;
     }).filter(Boolean);
@@ -716,9 +716,9 @@
            매물 9,400만 원을 '최근 거래보다 약 51% 낮은 편'이라 함. 같은 단지 거래가 1건이라도 있고 다른 단지 기준이 그 값과 30% 넘게 다르면
            다른 단지가 이 단지와 값이 다른 곳이므로 같은 단지 거래(적어 참고용)로 비교해요. */
         /* 경계는 정수로(13,000 ÷ 10,000 − 1 = 0.30000000000000004 같은 소수 오차로 '딱 30%'를 넘었다고 보지 않게 — ChatGPT QA #1008).
-           같은 단지 거래가 직거래뿐이면 예전처럼 다른 단지로(직거래 한 건만으로 판정하지 않음 — ChatGPT QA #1008) */
+           같은 단지 거래가 중개(원자료 0)로 적힌 것이 없으면(직거래·미기재뿐) 예전처럼 다른 단지로(한 건만으로 판정하지 않음 — ChatGPT QA #1008) */
         var inR = function (t) { return String(r.from).length >= 8 ? t.d >= String(r.from) && t.d <= String(r.to) : t.ym >= String(r.from) && t.ym <= String(r.to); };
-        var ownBroker = r && own.some(function (t) { return !t.direct && inR(t); });
+        var ownBroker = r && own.some(function (t) { return t.broker && inR(t); });   // 중개(0)로 적힌 거래만 — 미기재(2)·직거래(1)는 예전처럼 다른 단지
         var ownOff = r3 && r && r.n >= 1 && r.base > 0 && ownBroker && Math.abs(r3.base - r.base) * 100 > r.base * 30;
         if (r3 && (!r || r3.n > r.n) && !ownOff) { r = r3; scope = 'near'; }
       }
