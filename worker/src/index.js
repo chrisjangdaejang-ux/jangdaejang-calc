@@ -227,7 +227,7 @@ function oaiUrl(env) { return /^http:\/\/127\.0\.0\.1:\d+\//.test(String(env.OPE
 function wonOf(tier, r) { return Math.round(S0.llmWon(tier, r.tin, r.tcin, r.tout, S0.LLM_FX0) * 100) / 100; }
 
 /* ---------- /hist/push · /hist/pull · /hist/wipe — 대화 기록 계정 저장(대표 12/15, worker/src/chatstore.js) ----------
-   집예보 주소에서 온 요청만. 회원 세션 s 를 구글 서버 chatAuth 로 확인(10분 기억) + 동의일이 있어야(지우기는 세션만). 대화 글은 console 에 남기지 않음 */
+   집예보 주소에서 온 요청만. 회원 세션 s 를 구글 서버 chatAuth 로 매번 확인 + 동의일이 있어야(지우기는 세션만). 대화 글은 console 에 남기지 않음 */
 async function handleHist(req, env, op) {
   const origin = req.headers.get('Origin') || '', ok = originKind(origin, env);
   if (ok !== 'site') return json(fail('origin'), '', 403);

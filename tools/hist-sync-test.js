@@ -1,6 +1,6 @@
 /* 대화 기록 계정 저장(대표 2026-12-15) 자동 검증 — 실행: node tools/hist-sync-test.js </dev/null
    ① 새 서버 저장소 ChatStore(worker/src/chatstore.js): 보내기(덮어쓰기)·받기(쪽 나누기)·같은 id 하나·글/카드 상한·개인정보 가리기·1000개 상한·지우기·보관 기간(365일 무접속 삭제·2년)
-   ② 새 서버 /hist/* 인증: 세션 없음·동의 없음 거절 · 지우기는 동의 없이도 · 10분 기억 · 구글 서버 연결 안 됨 · 다른 주소 거절
+   ② 새 서버 /hist/* 인증: 세션 없음·동의 없음 거절 · 지우기는 동의 없이도 · 매번 확인 · 구글 서버 연결 안 됨 · 다른 주소 거절
    ③ 구글 서버 chatAuth(agent-backend.gs v143): 카카오 회원번호가 아닌 해시를 돌려주고 동의일을 그대로 따름
    ④ 화면 쪽(assets/hist-sync.js): 합치기 순서·중복 · 보내기는 기다리지 않음(타이머만) · 실패해도 조용히 다시 · 두 기기 이어 보기 · 동의 끄면 서버 사본 삭제
    저장소는 SQLite 입니다 — 이 컴퓨터에 node:sqlite(Node 22.5+)가 있으면 진짜 SQLite 로, 없으면(배포 시험 Node 20) 같은 문장만 흉내 내는 가짜로 같은 시험을 돌려요. 바깥 서버에는 접속하지 않아요. */
@@ -165,7 +165,7 @@ async function suite(label, makeSql) {
   x = await call('pull', { s: SA, since: 0 });
   ok('받기: 줄과 카드', x.status === 200 && x.j.msgs.length === 2 && x.j.msgs[1].card.am.head === '소식' && x.j.more === false, x.j);
   x = await call('push', { s: SA, msgs: [mk(3)] }); x = await call('pull', { s: SA, since: 0 });
-  ok('구글 서버 확인은 3분 기억(요청 4번에 1번만)', gasCalls.length === 1 && x.j.msgs.length === 3, gasCalls.length);
+  ok('로그인은 기억하지 않고 요청마다 구글 서버에 확인(4번에 4번)', gasCalls.length === 4 && x.j.msgs.length === 3, gasCalls.length);
   x = await call('pull', { s: SC, since: 0 });
   ok('회원마다 따로(다른 회원 줄은 안 보임)', x.status === 200 && x.j.msgs.length === 0);
   x = await call('push', { s: '' , msgs: [mk(1)] });
@@ -192,11 +192,11 @@ async function suite(label, makeSql) {
   const rn = await call('other', { s: SA });
   ok('모르는 경로 404', rn.status === 404);
 
-  /* 동의 바뀜: 10분 기억 · 지우기가 기억을 비움 */
+  /* 동의 바뀜 */
   SESS[SC].chat = '2026-12-15'; CS.authCacheClear();
   let n0 = gasCalls.length; await call('push', { s: SC, msgs: [mk(1)] }); SESS[SC].chat = '';
   x = await call('push', { s: SC, msgs: [mk(2)] });
-  ok('동의를 거둬도 3분 안에는 기억한 값(다른 곳 기억)', x.status === 200 && gasCalls.length === n0 + 1);
+  ok('동의를 거두면 다른 기기에서도 바로 거절', x.status === 403 && gasCalls.length === n0 + 2);
   await call('wipe', { s: SC });
   x = await call('push', { s: SC, msgs: [mk(3)] });
   ok('지우기를 하면 기억을 비워 바로 다시 확인 → 동의 없음 403', x.status === 403 && x.j.why === 'consent' && DOS.get('chat|' + SESS[SC].u).sql.rows().length === 0);
@@ -205,16 +205,13 @@ async function suite(label, makeSql) {
   CS.authCacheClear(); SESS[SC].chat = ''; x = await call('pull', { s: SC }); ok('동의 끈 상태: 거절(consent)', x.status === 403);
   SESS[SC].chat = '2026-12-15'; x = await call('pull', { s: SC }); ok('다시 켠 직후: 기억한 동의 없음을 믿지 않고 바로 받음', x.status === 200, x.status);
   CS.authCacheClear(); SESS[SC].chat = '2026-12-15'; n0 = gasCalls.length;
-  let hr = await CS.histOp(env, 'push', { s: SC, msgs: [mk(1)] }, 1e12); hr = await CS.histOp(env, 'push', { s: SC, msgs: [mk(1)] }, 1e12 + 2 * 60e3); const n1 = gasCalls.length;
-  hr = await CS.histOp(env, 'push', { s: SC, msgs: [mk(1)] }, 1e12 + 4 * 60e3);
-  ok('3분 기억: 2분 뒤까지는 그대로 · 4분 뒤 다시 확인', n1 === n0 + 1 && gasCalls.length === n0 + 2 && hr.status === 200, [n0, n1, gasCalls.length]);
   void CSA;
   gasDown = true; CS.authCacheClear();
   x = await call('pull', { s: SA, since: 0 });
   ok('구글 서버에 연결이 안 되면 503 gas(화면은 조용히 다시)', x.status === 503 && x.j.why === 'gas');
   gasDown = false;
   const env2 = Object.assign({}, env); delete env2.CHATS;
-  hr = await CS.histOp(env2, 'pull', { s: SA }, now);
+  const hr = await CS.histOp(env2, 'pull', { s: SA }, now);
   ok('저장소 연결이 없으면 503 nostore', hr.status === 503 && hr.body.why === 'nostore');
   ok('회원 해시만 저장소 이름에 씀(카카오 회원번호 없음)', Array.from(DOS.keys()).every(k => /^chat\|[0-9a-f]{32}$/.test(k)));
   globalThis.fetch = realFetch;

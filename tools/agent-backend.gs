@@ -3369,7 +3369,7 @@ let WD_CUR = '';                                                          // 지
 function wdRun(o) {
   const k = String(o.r[WDC['카카오id']] || ''), prev = wdLeft(o), left = [], bad = {}; if (!k) return { done: true, left: [] };
   const add = n => { if (left.indexOf(n) < 0) left.push(n); };
-  if (prev.indexOf('대화') >= 0 && !wdChatNow([chatUid(k)]) && !wdChatNow([chatUid(k)])) add('대화');      // 가장 먼저: 대화 기록 서버에 바로 알려 모든 기기의 읽기·쓰기를 막고 지움. 못 닿으면 10분마다 다시
+  if (prev.indexOf('대화') >= 0 && !wdChatNow(o) && !wdChatNow(o)) add('대화');      // 가장 먼저: 대화 기록 서버에 바로 알려 모든 기기의 읽기·쓰기를 막고 지움. 못 닿으면 10분마다 다시
   WD_CUR = String(o.r[WDC['id']]);
   try {
     wdSteps(k).forEach(st => {
@@ -3386,7 +3386,7 @@ function wdRun(o) {
   if (!left.length && !old) add('재확인');                                 // 탈퇴를 누를 때 이미 처리 중이던 저장이 뒤늦게 들어왔을 수 있어 10분 뒤 한 번 더
   const x = { '횟수': n + 1, '마지막': new Date(), '남은곳': left.join(','), '상태': WD_ON };
   if (!left.length) Object.assign(x, { '세션해시': '', '끝남': new Date(), '상태': WD_DONE, '카카오id': '' });
-  try { wdPut(o, x); } catch (e) { add('기록'); }                            // 못 적으면 줄이 그대로라 다음에 처음부터 다시(각 단계는 여러 번 해도 같음)
+  try { wdPut(o, x); if (!left.length) try { PropertiesService.getScriptProperties().deleteProperty('WDX_' + o.r[WDC['id']]); } catch (e) {} } catch (e) { add('기록'); }                            // 못 적으면 줄이 그대로라 다음에 처음부터 다시(각 단계는 여러 번 해도 같음)
   return { done: !left.length, left: left };
 }
 /** 탈퇴 요청. 같은 요청이 다시 와도(응답 유실·두 번 누름) 새로 시작하지 않고 진행 상태를 알려 줌 */
@@ -3415,23 +3415,30 @@ function wdTick(n) {
 }
 /** 대화 기록 서버(Workers)가 지울 회원 해시 목록 · 지웠다는 답 받기 */
 /** 대화 기록 서버에 바로 지우라고 함(회원 해시만). 지웠다고 답한 때만 true. 못 닿으면 false → wkSync 가 10분마다 목록을 가져가 지움 */
-function wdChatNow(us) {
-  try { const P = PropertiesService.getScriptProperties(), cd = String(P.getProperty('AI_TEST_TOKEN') || '').trim(); if (cd.length < 24) return false;
-    const r = UrlFetchApp.fetch(String(P.getProperty('WK_URL') || 'https://jipyebo-ai.chrisjangdaejang.workers.dev').replace(/\/+$/, '') + '/hist/gone', { method: 'post', contentType: 'text/plain;charset=utf-8', payload: JSON.stringify({ code: cd, gone: us }), muteHttpExceptions: true });
-    const j = r.getResponseCode() === 200 ? JSON.parse(r.getContentText()) : null; return !!j && j.ok === true && Array.isArray(j.done) && us.every(u => j.done.indexOf(u) >= 0);
+function wdJob(o) { return { u: chatUid(String(o.r[WDC['카카오id']])), at: new Date(o.r[WDC['시작']]).getTime() }; }   // at = 이 탈퇴의 시각: 그 뒤 다시 가입한 사람의 새 대화를 지우지 않게
+function wdChatNow(o) {
+  try { const job = wdJob(o), P = PropertiesService.getScriptProperties(), cd = String(P.getProperty('AI_TEST_TOKEN') || '').trim(); if (cd.length < 24) return false;
+    const r = UrlFetchApp.fetch(String(P.getProperty('WK_URL') || 'https://jipyebo-ai.chrisjangdaejang.workers.dev').replace(/\/+$/, '') + '/hist/gone', { method: 'post', contentType: 'text/plain;charset=utf-8', payload: JSON.stringify({ code: cd, gone: [job] }), muteHttpExceptions: true });
+    const j = r.getResponseCode() === 200 ? JSON.parse(r.getContentText()) : null; return !!j && j.ok === true && Array.isArray(j.done) && j.done.some(d => d && d.u === job.u && Number(d.at) === job.at);
   } catch (e) { return false; }
 }
-function wdChatList() { return wdLive().filter(o => wdLeft(o).indexOf('대화') >= 0).slice(0, 20).map(o => chatUid(String(o.r[WDC['카카오id']]))); }
+function wdChatList() { return wdLive().filter(o => wdLeft(o).indexOf('대화') >= 0).slice(0, 20).map(wdJob); }
 function wdChatDone(L) {
-  const ok = {}; (Array.isArray(L) ? L : []).slice(0, 20).forEach(x => { if (/^[0-9a-f]{32}$/.test(String(x))) ok[String(x)] = 1; });
-  if (Object.keys(ok).length) wdLive().filter(o => ok[chatUid(String(o.r[WDC['카카오id']]))]).forEach(o => wdPut(o, { '남은곳': wdLeft(o).filter(x => x !== '대화').join(',') }));
+  const ok = {}; (Array.isArray(L) ? L : []).slice(0, 20).forEach(d => { if (d && /^[0-9a-f]{32}$/.test(String(d.u))) ok[d.u + '|' + Number(d.at)] = 1; });   // 예전 탈퇴의 늦은 답이 새 탈퇴를 끝낸 것으로 하지 않게 시각까지 맞춤
+  if (Object.keys(ok).length) wdLive().filter(o => { const j = wdJob(o); return ok[j.u + '|' + j.at]; }).forEach(o => wdPut(o, { '남은곳': wdLeft(o).filter(x => x !== '대화').join(',') }));
 }
 /** 하루 넘게 못 끝낸 탈퇴가 있으면 운영자 메일(건수와 남은 곳 이름만 — 회원 정보 없음) */
 function wdAlert() {
   const L = wdLive().filter(o => Date.now() - new Date(o.r[WDC['시작']]).getTime() > 864e5); if (!L.length) return 0;
-  const c = {}; L.forEach(o => wdLeft(o).forEach(x => { c[x] = (c[x] || 0) + 1; }));
-  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[${SITE_NAME} 운영] 하루 넘게 끝나지 않은 탈퇴 ${L.length}건`, '남은 곳: ' + Object.keys(c).map(x => `${x} ${c[x]}건`).join(', ') + '\n서버가 계속 다시 지우고 있어요.');
+  const c = {}, f = [], P = PropertiesService.getScriptProperties(); L.forEach(o => { wdLeft(o).forEach(x => { c[x] = (c[x] || 0) + 1; }); if (wdLeft(o).indexOf('사진') >= 0) (parseJ(P.getProperty('WDF_' + o.r[WDC['id']]), []) || []).forEach(x => f.push(x)); });
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[${SITE_NAME} 운영] 하루 넘게 끝나지 않은 탈퇴 ${L.length}건`, '남은 곳: ' + Object.keys(c).map(x => `${x} ${c[x]}건`).join(', ') + '\n서버가 계속 다시 지우고 있어요.' + (f.length ? '\n\n구글 드라이브에서 보이지 않는데 지운 증거가 없는 파일 ' + f.length + '개(이름·회원 정보 없음): ' + f.slice(0, 20).join(', ') + '\n드라이브에 정말 없으면 개발 담당에게 "확인했어요"라고 알려 주세요.' : ''));
   return L.length;
+}
+/** 운영자가 드라이브에 없다고 확인한 파일을 지운 것으로 적음(파일 번호가 정확히 적혀 있는 탈퇴에만) */
+function wdFileOk(b) {
+  const P = PropertiesService.getScriptProperties(), fid = String(b.fid || ''); let n = 0;
+  wdLive().forEach(o => { const id = String(o.r[WDC['id']]); if ((parseJ(P.getProperty('WDF_' + id), []) || []).indexOf(fid) < 0) return; WD_CUR = id; try { trashNote(fid, 'ok'); n++; } finally { WD_CUR = ''; } });
+  return { ok: n > 0, n: n };
 }
 /** 예전에 탈퇴한 분의 자료가 남았는지 점검 — '의심 줄 수'만 셈(지우지 않음, 회원 정보·번호를 돌려주지 않음). 저절로 돌지 않음: 대표 승인 뒤 action=wdAudit(두 AI 시험 토큰)로 한 번.
     rows = 지금 회원이 아닌 회원 칸의 줄(같은 줄은 한 번만) · child = 부모가 사라진 딸린 줄 · files = 어디에서도 가리키지 않는 사진 파일 · keep = 법으로 남기는 기록 · unknown = 이 방법으로 셀 수 없는 곳 */
@@ -3454,12 +3461,24 @@ function wdAudit() {
    휴지통으로 보내기(바로 안 보이게) → 영구 삭제(Drive API files.delete, 되살릴 수 없음). 영구 삭제까지 확인되지 않은 파일은 번호를 적어 두고 다시 함.
    탈퇴 중이면 그 탈퇴에(WDF_번호), 아니면 TRASH_Q 에. 구글 프로젝트에 Drive API 가 꺼져 있으면(403) 계속 남아 있고, 하루 넘으면 wdAlert 가 '사진'으로 알림 */
 function driveApi(path, method) { return UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/' + path, { method: method, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true }).getResponseCode(); }
-/** 파일이 정말 없는지: 구글은 '없음'과 '권한 없음'을 같은 말로 답함 → 이 계정으로 드라이브가 정상으로 열리는데(about 200) 그 파일만 404 인 때만 없다고 봄(이 서버가 만든 파일이라 권한은 늘 있음) */
-function driveNone(fid) { try { return driveApi('files/' + encodeURIComponent(fid) + '?fields=id&supportsAllDrives=true', 'get') === 404 && driveApi('about?fields=kind', 'get') === 200; } catch (e) { return false; } }
-function trashOne(fid) {                                                  // 'gone' 완전히 없음(확인함) · 'trash' 휴지통까지만 · '' 아무것도 못 함
+/* 지운 증거: 구글은 '없음'과 '권한 없음'을 같은 404 로 답함 → 404 만으로 지웠다고 보지 않음.
+     'ok'  영구 삭제 요청에 204 를 받음(증거)
+     'sent' 휴지통으로 보낸 뒤(= 그때 권한이 있었음) 영구 삭제를 보냈는데 답을 못 받음 → 다음에 404 이고 계정이 정상이면 지워진 것
+     'no'  영구 삭제가 거절됨 · 적힌 것 없음 → 404 여도 모름: 번호를 계속 보존하고 운영자에게 확인을 부탁(wdAlert → action=wdFileOk) */
+function trashNote(fid, v) {
+  const P = PropertiesService.getScriptProperties(), key = WD_CUR ? 'WDX_' + WD_CUR : 'TRASH_X', m = parseJ(P.getProperty(key), {}) || {}; if (v === undefined) return m[fid] || '';
+  delete m[fid]; m[fid] = v; if (!WD_CUR) Object.keys(m).slice(0, -100).forEach(k => delete m[k]); P.setProperty(key, JSON.stringify(m)); return v;
+}
+function trashOne(fid) {                                                  // 'gone' 지운 증거가 있음 · 'trash' 휴지통까지만 · 'none' 안 보이는데 증거 없음 · '' 아무것도 못 함
+  const was = trashNote(fid); if (was === 'ok') return 'gone';
   let st = ''; try { DriveApp.getFileById(fid).setTrashed(true); st = 'trash'; } catch (e) {}
-  if (st) { try { const c = driveApi('files/' + encodeURIComponent(fid) + '?supportsAllDrives=true', 'delete'); if (c === 204 || c === 200) return 'gone'; } catch (e) {} }
-  return driveNone(fid) ? 'gone' : st;
+  if (st) {
+    trashNote(fid, 'sent'); let c = 0; try { c = driveApi('files/' + encodeURIComponent(fid) + '?supportsAllDrives=true', 'delete'); } catch (e) { return st; }
+    if (c === 204 || c === 200) { trashNote(fid, 'ok'); return 'gone'; }
+    trashNote(fid, 'no'); return st;
+  }
+  try { if (driveApi('files/' + encodeURIComponent(fid) + '?fields=id&supportsAllDrives=true', 'get') === 404 && driveApi('about?fields=kind', 'get') === 200) return was === 'sent' ? 'gone' : 'none'; } catch (e) {}
+  return '';
 }
 function trashFlush(key) {
   const P = PropertiesService.getScriptProperties(), q = parseJ(P.getProperty(key), []) || []; if (!q.length) return 0;
@@ -7880,7 +7899,7 @@ function cmTrash(fid) {
   fid = String(fid || ''); if (!fid) return;
   const st = trashOne(fid); if (st === 'gone') return;
   const P = PropertiesService.getScriptProperties(), key = WD_CUR ? 'WDF_' + WD_CUR : 'TRASH_Q', q = parseJ(P.getProperty(key), []) || []; if (q.indexOf(fid) >= 0) return;
-  if (q.length >= 200) { if (st === 'trash' && !WD_CUR) return; throw new Error('사진을 지우지 못했어요.'); }   // 휴지통에 간 것은 구글이 30일 뒤 지움. 그것도 아니면 참조를 지우지 않게 멈춤
+  if (q.length >= 200) { if (st && !WD_CUR) return; throw new Error('사진을 지우지 못했어요.'); }   // 휴지통에 간 것은 구글이 30일 뒤 지움. 그것도 아니면 참조를 지우지 않게 멈춤
   P.setProperty(key, JSON.stringify(q.concat([fid])));                    // 번호를 적은 뒤에만 참조가 지워짐(못 적으면 여기서 오류)
 }
 function cmVerify(b) {
@@ -16323,7 +16342,7 @@ const LLM_MAX_BODY = 160000, LLM_MAX_TEXT = 600, LLM_TURNS = 6, LLM_TURN_LEN = 2
 const LLM_TOOL_NAMES = ['danji_find', 'price_trend', 'cy_scores', 'redev_pick', 'recent_trades', 'danji_compare', 'transfer_tax', 'acq_tax', 'loan_limit', 'switch_funds', 'reg_check', 'comp_tax', 'chungyak', 'redev_stage', 'redev_zone', 'redev_value', 'future_plans', 'trade_volume', 'region_stats', 'future_value', 'supply_info', 'danji_facility',
   'market_lookup', 'presale_notice', 'consult_topic', 'life_info', 'near_station', 'home_search', 'rule_info', 'calc_card', 'news_rates', 'parcel_info', 'public_stats', 'region_rank', 'nonres_rank', 'villa_gap', 'afford', 'budget_search', 'cy_notices', 'cy_nearby', 'switch_recommend', 'area_trades', 'region_lease', 'property_tax', 'gift_tax', 'house_count', 'closing_costs', 'build_cost', 'comm_price', 'comm_loan', 'jeonse_loan', 'refi_calc', 'hug_check', 'lease_calc', 'deal_calc', 'taxrule_calc', 'cy_rules', 'comm_market', 'sell_settle', 'sell_order', 'family_transfer', 'market_temp', 'presale_deal', 'kkang_prob', 'oneroom_rent', 'cy_special', 'building_price', 'school_info', 'price_check', 'weekly_trend', 'lot_lookup'];   // engine #333 v2 도구 층(화면 계산기와 같은 핵심 함수 — assets/asst-tool-*.js)   // v209 region_lease(지역 전세가율·월세 수익률·전세가율 높은 곳)   // v207 area_trades(지역·동 최근 실거래 — engine #333 실거래 도구화)   // v205 switch_recommend(갈아타기 후보 — engine #333 처분 B3)   // v203 cy_notices(청약 진행·예정 공고 — 지역·단지)·cy_nearby(비교군 당첨 결과) — engine #333·#489·calc #544   // v109 parcel_info(주소 → 공시지가·개별주택가격·토지특성·토지이용계획) · public_stats(COFIX·주택구입부담·공사비·토지소유·산업단지·생활인구·음식점)   // v87 future_plans · v88 trade_volume · v89 region_stats(동네 구성 통계) · v100 규칙 상담 모듈 9종(화면 assets/asst-rule-tools.js — 시세·청약 공고·주제 상담·생활·역·조건 찾기·제도·계산기·뉴스/금리)
 const LLM_SLOTS = ['sell_name', 'buy_name', 'salep', 'buyp', 'acq', 'acqp', 'hh', 'rs', 'rs_years', 'income', 'price', 'cash', 'debt', 'own', 'region', 'area', 'pub', 'resident', 'year', 'age', 'hold_years'];
-const LLM_ACTIONS = { llm: 1, llmStatus: 1, llmEval: 1, aiUsage: 1, betaJoin: 1, betaLink: 1, wkSync: 1, wkGone: 1, wdAudit: 1, webList: 1 };   // v103 wkSync: 새 AI 상담 서버(Cloudflare Workers) 사용액·알림   // v101 aiUsage(두 AI 시험 토큰)·betaJoin(지인 베타 링크 기기)·betaLink(대표 — 링크 복사)   // v100 llmEval: 대표 기기 실제 AI 표본 시험 결과(숫자만) 저장
+const LLM_ACTIONS = { llm: 1, llmStatus: 1, llmEval: 1, aiUsage: 1, betaJoin: 1, betaLink: 1, wkSync: 1, wkGone: 1, wdAudit: 1, wdFileOk: 1, webList: 1 };   // v103 wkSync: 새 AI 상담 서버(Cloudflare Workers) 사용액·알림   // v101 aiUsage(두 AI 시험 토큰)·betaJoin(지인 베타 링크 기기)·betaLink(대표 — 링크 복사)   // v100 llmEval: 대표 기기 실제 AI 표본 시험 결과(숫자만) 저장
 /* v98 일반 공개(대표 2026-12-09 09:54 '다른 사람들도 실제 사용하는 것처럼'): 스크립트 속성 LLM_PUBLIC=1 일 때만 시험 코드 없는 기기도 받음(기본 꺼짐 — 처리방침 AI 국외 이전 항목 공개 뒤).
    한도(대표 10:44 정정): 총액 LLM_BUDGET_KRW(기본 50,000원 — 대표가 스크립트 속성으로 늘림)의 80%·90%에서는 멈추지 않고 대표에게 메일(누적·남은 금액·하루 평균·예상 소진일),
    100%(승인 상한)에 닿을 때만 일반 방문자 기본 답(pubcap) + 즉시 메일. 남용 방지: 기기당 하루 LLM_PUB_DEV_DAY(100회) · 하루 전체 LLM_PUB_DAY_N(5,000회).
@@ -16517,7 +16536,8 @@ function llmDispatch(b) {
     if (b.action === 'aiUsage') return aiTestUsage(b);   // v101
     if (b.action === 'betaJoin') return betaJoin(b);     // v101
     if (b.action === 'betaLink') return betaLinkGet(b);  // v101
-    if (b.action === 'wdAudit') { const A = llmProps(), cd = String(b.code || '').trim(); return A.tt.length >= 24 && cd.length >= 24 && safeEq(cd, A.tt) ? withLock(wdAudit) : llmFail('code'); }   // 예전 탈퇴자 점검(줄 수만)
+    if (b.action === 'wdAudit') { const A = llmProps(), cd = String(b.code || '').trim(); return A.tt.length >= 24 && cd.length >= 24 && safeEq(cd, A.tt) ? withLock(wdAudit) : llmFail('code'); }
+    if (b.action === 'wdFileOk') { const A = llmProps(), cd = String(b.code || '').trim(); return A.tt.length >= 24 && cd.length >= 24 && safeEq(cd, A.tt) ? withLock(() => wdFileOk(b)) : llmFail('code'); }   // 예전 탈퇴자 점검(줄 수만)
     if (b.action === 'wkGone') return wkGone(b);         // 대화 기록 서버가 탈퇴 회원 자료를 지웠다는 답
     if (b.action === 'wkSync') return wkSync(b);         // v103
     if (b.action === 'webList') return webList(b);       // v162 웹 매물 칸

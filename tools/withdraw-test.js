@@ -45,7 +45,8 @@ const photos = (H, id) => Object.entries(H.files).filter(([f, x]) => f.endsWith(
 const wd = H => (H.sheets['탈퇴처리'] ? H.sheets['탈퇴처리'].rows.slice(1) : []);
 const age = (H, min) => wd(H).forEach(r => { r[H.T.WDC['시작']] = new Date(Date.now() - min * 60e3); if (r[H.T.WDC['마지막']]) r[H.T.WDC['마지막']] = new Date(Date.now() - 6 * 60e3); });
 const TT = 'T'.repeat(32);
-const sync = (H, gone) => H.post(gone ? { action: 'wkGone', code: TT, gone } : { action: 'wkSync', code: TT });
+const jobs = (H, L) => L.map(u => (typeof u === 'string' ? { u, at: +new Date((wd(H).find(r => r[H.T.WDC['카카오id']]) || [0, 0])[1]) } : u));   // 해시만 주면 지금 탈퇴의 시각을 붙임
+const sync = (H, gone) => H.post(gone ? { action: 'wkGone', code: TT, gone: jobs(H, gone) } : { action: 'wkSync', code: TT });
 const failOnce = (sh, op, when) => { const f = sh[op]; let n = 0; sh[op] = function (...a) { if (!n && (!when || when(a))) { n = 1; throw new Error('시트 오류'); } return f.apply(this, a); }; };
 
 (async () => {
@@ -58,9 +59,9 @@ const failOnce = (sh, op, when) => { const f = sh[op]; let n = 0; sh[op] = funct
     check('모든 기기 로그인 무효(다른 기기 포함)', ['userLoad', 'chatAuth', 'userSave'].every(a => [S.a1, S.a2].every(x => H.post({ action: a, s: x.s, data: {} }).code === 'auth')));
     check('다른 회원은 그대로', H.post({ action: 'userLoad', s: S.o.s }).ok && JSON.stringify(left(H, OID)) === JSON.stringify(before) && photos(H, OID) >= 4);
     check('같은 요청이 다시 와도 오류 아님(응답 유실)', H.post({ action: 'userDelete', s: S.a1.s }).ok === true && wd(H).length === 1);
-    let q = sync(H); const u = H.T.chatUid(H.T.uKey(KID)); check('대화 기록 서버에 지울 회원 해시만 넘김(회원번호 없음)', q.ok && JSON.stringify(q.gone) === JSON.stringify([u]) && !JSON.stringify(q).includes(String(KID)), q);
+    let q = sync(H); const u = H.T.chatUid(H.T.uKey(KID)); check('대화 기록 서버에 지울 회원 해시만 넘김(회원번호 없음)', q.ok && q.gone.length === 1 && q.gone[0].u === u && q.gone[0].at === +new Date(wd(H)[0][1]) && !JSON.stringify(q).includes(String(KID)), q);
     check('지우는 중 재가입은 잠시 막음', /지우는 중/.test(H.post({ action: 'kakaoLogin', code: 'abcDEF1234567890_-xyz', redirectUri: H.R }).err || ''));
-    sync(H, ['f'.repeat(32), 'x']); check('엉뚱한 해시 답은 무시', wd(H)[0][H.T.WDC['상태']] === '진행' && /대화/.test(wd(H)[0][H.T.WDC['남은곳']]));
+    sync(H, ['f'.repeat(32), 'x', { u, at: 12345 }, { u }]); check('엉뚱한 해시·다른 탈퇴(시각이 다름)의 답은 무시', wd(H)[0][H.T.WDC['상태']] === '진행' && /대화/.test(wd(H)[0][H.T.WDC['남은곳']]));
     sync(H, [u]); check('답이 와도 10분 전이면 진행 중', wd(H)[0][H.T.WDC['상태']] === '진행');
     /* 처리 중이던 저장이 뒤늦게 들어옴 */
     const t = H.T.wdStores(H.T.uKey(KID)).find(x => x.n === '커뮤니티글'), late = Array.from({ length: 48 }, () => ''); late[0] = 'LATE'; late[t.c] = t.id; t.blank.forEach(c => { late[c] = '뒤늦은 글'; }); H.sheets['커뮤니티글'].appendRow(late);
@@ -111,7 +112,14 @@ const failOnce = (sh, op, when) => { const f = sh[op]; let n = 0; sh[op] = funct
   /* 구글이 '없음 또는 권한 없음'이라고 답함: 계정 자체가 막힌 때는 지운 것으로 보지 않음 */
   { const H = world(), S = fill(H), u = H.T.chatUid(H.T.uKey(KID)); H.props.AI_TEST_TOKEN = TT; H.W.authDown = 1; H.post({ action: 'userDelete', s: S.a1.s }); age(H, 11); sync(H, [u]); const z = wd(H)[0];
     check('권한이 막혀 파일이 안 보이는 때: 완료가 아니고 파일 번호를 보존', photos(H, KID) >= 4 && z[H.T.WDC['남은곳']] === '사진' && JSON.parse(H.props['WDF_' + z[0]]).length === photos(H, KID), z); H.W.authDown = 0; age(H, 11); sync(H); check('권한이 돌아오면 지우고 완료', photos(H, KID) === 0 && wd(H)[0][H.T.WDC['상태']] === '완료', wd(H)[0]);
-    const H2 = world(), S2 = fill(H2); H2.props.AI_TEST_TOKEN = TT; Object.keys(H2.files).filter(f => f.endsWith('_' + KID)).forEach(f => { H2.files[f].erased = true; }); H2.post({ action: 'userDelete', s: S2.a1.s }); age(H2, 11); sync(H2, [H2.T.chatUid(H2.T.uKey(KID))]); check('이미 없는 파일은 확인한 뒤 넘어감', wd(H2)[0][H2.T.WDC['상태']] === '완료', wd(H2)[0]); }
+    /* 파일 하나만 안 보임(계정은 정상): 404 만으로 지웠다고 하지 않음 */
+    for (const how of ['noPerm', 'erased']) { const H2 = world(), S2 = fill(H2), mine = Object.keys(H2.files).filter(f => f.endsWith('_' + KID)); H2.props.AI_TEST_TOKEN = TT; mine.forEach(f => { H2.files[f][how] = true; }); const go = () => { age(H2, 11); sync(H2, [H2.T.chatUid(H2.T.uKey(KID))]); };
+      H2.post({ action: 'userDelete', s: S2.a1.s }); go(); go(); const id = wd(H2)[0][0]; check(`지운 증거 없이 안 보이는 파일(${how}): 완료가 아니고 번호 보존`, wd(H2)[0][H2.T.WDC['남은곳']] === '사진' && JSON.parse(H2.props['WDF_' + id]).length === mine.length, wd(H2)[0]);
+      age(H2, 25 * 60); H2.T.wdAlert(); const m = H2.mails.pop(); check('운영자에게 파일 번호로 확인 부탁(회원 정보 없음)', mine.every(f => m[2].includes(f)) && !m[2].includes('k' + KID), m);
+      H2.post({ action: 'wdFileOk', code: TT, fid: 'OTHER' }); H2.post({ action: 'wdFileOk', fid: mine[0] }); go(); check('엉뚱한 번호·토큰 없는 확인은 통하지 않음', wd(H2)[0][H2.T.WDC['상태']] === '진행'); mine.forEach(f => H2.post({ action: 'wdFileOk', code: TT, fid: f })); go(); check('운영자가 확인하면 완료 · 적어 둔 것도 지움', wd(H2)[0][H2.T.WDC['상태']] === '완료' && !Object.keys(H2.props).some(k => /^WD[FX]_/.test(k)), [wd(H2)[0], H2.props]); }
+    /* 영구 삭제는 됐는데 답을 못 받음 → 다음에 증거(보냄 + 404)로 넘어감 · 거절된 뒤 안 보이면 모름 */
+    for (const [w, end] of [['lost', '완료'], ['deny', '진행']]) { const H3 = world(), S3 = fill(H3); H3.props.AI_TEST_TOKEN = TT; const uf = H3.ctx.UrlFetchApp.fetch; let on = 1; H3.ctx.UrlFetchApp.fetch = (x, o) => { if (on && o.method === 'delete') { const f = H3.files[/files\/([^?]+)/.exec(x)[1]]; if (w === 'lost') { uf(x, o); throw new Error('응답 없음'); } f.noPerm = true; return { getResponseCode: () => 403, getContentText: () => '' }; } return uf(x, o); };
+      H3.post({ action: 'userDelete', s: S3.a1.s }); on = 0; age(H3, 11); sync(H3, [H3.T.chatUid(H3.T.uKey(KID))]); check(`영구 삭제 답이 ${w === 'lost' ? '유실되면 다음에 확인해 완료' : '거절된 뒤 안 보이면 완료하지 않음'}`, wd(H3)[0][H3.T.WDC['상태']] === end, wd(H3)[0]); } }
   /* 분양 상담 철회: 증빙·알림·지우기의 모든 쓰기를 한 번씩 실패 */
   { let bad = []; for (let n = 1; n <= 12; n++) { const H = world(), S = fill(H), L = H.T.LDLC, A = H.T.LDAC, u = H.T.chatUid(H.T.uKey(KID)); H.props.AI_TEST_TOKEN = TT; const adv = H.sheets['분양리드광고주'].rows.find(r => r[A['회원']] === H.T.csUid(H.T.uKey(OID))); adv[A['알림메일']] = 'adv@example.com';
       const row = H.sheets['분양리드'].rows.find(r => r[L['회원']] === H.T.csUid(H.T.uKey(KID))); row[L['광고주id']] = adv[A['id']]; row[L['id']] = 'LD1'; const K = H.sheets['분양리드동의'] = H.makeSheet(); K.appendRow(['머리']); let c = 0; const boom = f => function (...a) { if (++c === n) throw new Error('쓰기 오류'); return f.apply(this, a); };
@@ -159,11 +167,16 @@ const failOnce = (sh, op, when) => { const f = sh[op]; let n = 0; sh[op] = funct
     const msg = i => ({ id: 'm' + i, at: Date.now(), role: 'u', text: '글' + i }), uh = H.T.chatUid(H.T.uKey(KID)), D = () => DOS['chat|' + uh];
     const a = await CS.histOp(env, 'push', { s: S.a1.s, msgs: [msg(1)] }), b = await CS2.histOp(env, 'push', { s: S.a2.s, msgs: [msg(2)] }); check('탈퇴 전: 두 기기 모두 저장됨', a.status === 200 && b.status === 200 && D().n() === 2, [a, b]);
     await CS.histOp(env, 'wipe', { s: S.a1.s }); await CS2.histOp(env, 'push', { s: S.a2.s, msgs: [msg(3)] }); H.post({ action: 'userDelete', s: S.a1.s });
-    const n0 = asked, c = await CS2.histOp(env, 'push', { s: S.a2.s, msgs: [msg(4)] }); check('대화 기록 서버에 못 닿은 때만: 다음 10분 확인 전까지 기억된 인증이 통함(화면에는 완료라고 하지 않음)', c.status === 200 && asked === n0 && D().n() === 2, [c, D().n()]);
+    const c = await CS2.histOp(env, 'push', { s: S.a2.s, msgs: [msg(4)] }), c2 = await CS2.histOp(env, 'pull', { s: S.a2.s, since: 0 }); check('두 서버의 알림이 끊긴 때에도 탈퇴 접수 뒤에는 다른 기기의 저장·받기가 바로 막힘(로그인을 기억하지 않음)', c.status === 401 && c2.status === 401 && !c2.body.msgs, [c, c2]);
+    { const f = globalThis.fetch; CS2.authCacheClear(); globalThis.fetch = async () => { throw new Error('끊김'); }; const z = await CS2.histOp(env, 'pull', { s: S.a2.s, since: 0 }); check('구글 서버에 물을 수 없으면 주지 않음(503)', z.status === 503 && !z.body.msgs); globalThis.fetch = f; }
     D().boom = 1; let done = await CS.purgeGone(env, sync(H).gone); check('저장소를 못 지우면 지웠다고 답하지 않음', done.length === 0); D().boom = 0;
-    done = await CS.purgeGone(env, sync(H).gone); check('10분 안에 서버가 지움', done.length === 1 && done[0] === uh && D().n() === 0, done);
+    done = await CS.purgeGone(env, sync(H).gone); check('10분 안에 서버가 지움', done.length === 1 && done[0].u === uh && D().n() === 0, done);
     const e1 = await CS2.histOp(env, 'push', { s: S.a2.s, msgs: [msg(5)] }), e2 = await CS2.histOp(env, 'pull', { s: S.a2.s, since: 0 }), e3 = await CS2.histOp(env, 'push', { s: S.a2.s, msgs: [msg(6)] });
     check('반례 4: 기억된 인증으로도 다시 저장·받기 안 됨(로그인 끝남으로 답)', [e1, e2, e3].every(x => x.status === 401) && D().n() === 0, [e1, e2, e3, D().n()]);
+    /* 재가입한 사람의 새 대화는 옛 로그인·늦은 일감이 지우지 못함 */
+    { const z = mk(), G = Date.now(), m9 = msg(9); await z.push([msg(1)], G, G - 1000); const p1 = await z.purge(G); const old1 = await z.push([m9], G + 5, G - 1000), old2 = await z.wipe(G - 1000), now1 = await z.push([m9], G + 9, G + 7), old3 = await z.wipe(G - 1000), old4 = await z.pull(0, G + 10, G - 1000), late = await z.purge(G), mine = await z.pull(0, G + 11, G + 7);
+      check('세대 구분: 옛 로그인의 저장·받기·지우기 거절 · 늦게 온 옛 지우기 일감도 새 대화를 지우지 않음', p1.n === 0 && old1.gone && old2.gone && now1.n === 1 && old3.gone && old4.gone && late.ok && late.newer && z.n() === 1 && mine.msgs.length === 1, [old1, old2, now1, old3, late, z.n()]);
+      const w = await z.wipe(G + 7); check('본인(새 가입)이 누른 지우기는 됨 · 그 뒤 새 저장도 됨', w.ok && z.n() === 0 && (await z.push([m9], G + 20, G + 7)).n === 1); const again = await z.purge(G + 50); check('다시 탈퇴하면 새 대화도 지움', again.ok && !again.newer && z.n() === 0 && (await z.push([m9], G + 60, G + 7)).gone); }
     await D().wipe(); check("'지우기'를 해도 탈퇴 표시는 남음", (await D().push([msg(7)], Date.now())).gone === true && D().n() === 0);
     sync(H, done); age(H, 11); sync(H); check('대화 기록까지 지운 뒤에만 완료', wd(H)[0][H.T.WDC['상태']] === '완료', wd(H)[0]);
     const S2 = H.post({ action: 'kakaoLogin', code: 'abcDEF1234567890_-xyz', redirectUri: H.R }), later = Date.now(); H.post({ action: 'userSave', s: S2.s, data: { cs: { v: 'v1', at: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), asst: '', chat: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) } } });
@@ -172,8 +185,8 @@ const failOnce = (sh, op, when) => { const f = sh[op]; let n = 0; sh[op] = funct
     /* 탈퇴를 누른 순간 바로 막힘(서버끼리 바로 알림) — /hist/gone 실제 길 */
     { const H2 = world(), T2 = fill(H2), K = H2.T.chatUid(H2.T.uKey(KID)); H2.props.AI_TEST_TOKEN = TT; CS.authCacheClear(); CS2.authCacheClear(); for (const k of Object.keys(DOS)) delete DOS[k]; globalThis.fetch = async (u, o) => new Response(JSON.stringify(H2.post(JSON.parse(o.body))));
       await CS.histOp(env, 'push', { s: T2.a1.s, msgs: [msg(1)] }); await CS2.histOp(env, 'push', { s: T2.a2.s, msgs: [msg(2)] }); let asked2 = null; H2.W.worker = b => { asked2 = b; return { ok: true, done: b.gone }; };
-      const dq = CS.purgeGone(env, [K]); await dq; const r = H2.post({ action: 'userDelete', s: T2.a1.s }); const p1 = await CS2.histOp(env, 'pull', { s: T2.a2.s, since: 0 }), p2 = await CS2.histOp(env, 'push', { s: T2.a2.s, msgs: [msg(3)] });
-      check('탈퇴 접수 응답이 오기 전에 대화 기록 서버가 막음: 다른 기기 읽기·쓰기 모두 401', asked2 && asked2.gone[0] === K && asked2.code === TT && !/대화/.test(wd(H2)[0][H2.T.WDC['남은곳']]) && p1.status === 401 && p2.status === 401 && !p1.body.msgs && DOS['chat|' + K].n() === 0, [r, p1, p2]);
+      H2.W.worker = b => { asked2 = b; const o = DOS['chat|' + b.gone[0].u]; o.pg = o.purge(b.gone[0].at); return { ok: true, done: b.gone }; }; const r = H2.post({ action: 'userDelete', s: T2.a1.s }); await DOS['chat|' + K].pg; const p1 = await CS2.histOp(env, 'pull', { s: T2.a2.s, since: 0 }), p2 = await CS2.histOp(env, 'push', { s: T2.a2.s, msgs: [msg(3)] });
+      check('탈퇴 접수 응답이 오기 전에 대화 기록 서버가 막음: 다른 기기 읽기·쓰기 모두 401', asked2 && asked2.gone[0].u === K && asked2.code === TT && !/대화/.test(wd(H2)[0][H2.T.WDC['남은곳']]) && p1.status === 401 && p2.status === 401 && !p1.body.msgs && DOS['chat|' + K].n() === 0, [r, p1, p2]);
       H2.W.worker = () => ({ ok: true, done: [] }); const H3 = world(), T3 = fill(H3); H3.props.AI_TEST_TOKEN = TT; H3.W.worker = () => ({ ok: true, done: [] }); H3.post({ action: 'userDelete', s: T3.a1.s }); check('서버가 지웠다고 답하지 않으면 남은 곳에 적어 둠', /대화/.test(wd(H3)[0][H3.T.WDC['남은곳']])); }
     check('/hist/gone 은 시험 토큰을 확인하고 purgeGone 만 부름', /function handleGone[\s\S]{0,420}testTok\(env\)[\s\S]{0,200}403[\s\S]{0,80}purgeGone\(env, b\.gone\)/.test(read('worker/src/index.js')));
     { const z = mk(); await z.purge(Date.now() - 2 * 864e5); await z.alarm(); check('탈퇴 표시도 하루 뒤 알람이 지움', z.al() === null); }
