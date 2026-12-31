@@ -35,6 +35,17 @@ const SCALE = sc => {
   const o = off(sc);   // 배율이 안 먹은 글자
   return { n, off: o.n, ex: o.ex, ratio: o.n ? 0 : sc };
 };
+/* 화면이 크기 바뀜(resize)에 맞춰 다시 그린 뒤(매물 확인 가격 분포 그림 mountDots 는 120ms 뒤 새로 그림 — ChatGPT 재QA #1007)
+   새로 생긴 글자도 같은 배율로 키우고, 재기 직전에 모든 글자 배율을 다시 확인(resize 는 다시 보내지 않음 — 또 새로 그리지 않게) */
+const APPLY = sc => {
+  const all = [...document.querySelectorAll('body, body *')];
+  let fresh = 0;
+  all.forEach(e => { if (e.__fit0 === undefined) { e.__fit0 = parseFloat(getComputedStyle(e).fontSize) || 0; e.__fitInl = e.style.getPropertyValue('font-size'); e.__fitPri = e.style.getPropertyPriority('font-size'); if (e.__fit0) { e.style.setProperty('font-size', (e.__fit0 * sc) + 'px', 'important'); fresh++; } } });
+  const texty = e => { if (!e.__fit0 || !e.getClientRects().length) return false; if (e.getAnimations && e.getAnimations().length) return false; for (const c of e.childNodes) if (c.nodeType === 3 && c.textContent.trim()) return true; return false; };
+  let bad = 0, ex = '';
+  all.forEach(e => { if (!texty(e)) return; const now = parseFloat(getComputedStyle(e).fontSize) || 0, exp = e.__fit0 * sc; if (Math.abs(now - exp) > Math.max(0.6, exp * 0.03)) { bad++; if (!ex) ex = e.tagName.toLowerCase() + ' ' + now + '/' + Math.round(exp * 10) / 10 + 'px'; } });
+  return { n: all.length, fresh, off: bad, ex, ratio: bad ? 0 : sc };
+};
 /* 결과 안 접힌 칸(계산 근거 등)도 펼쳐서 봄 → 끝나면 원래대로 */
 const OPEN = () => { let n = 0; document.querySelectorAll('details:not([open])').forEach(d => { d.setAttribute('data-fit-open', ''); d.open = true; n++; }); return n; };
 const CLOSE = () => { document.querySelectorAll('details[data-fit-open]').forEach(d => { d.open = false; d.removeAttribute('data-fit-open'); }); return true; };
@@ -54,7 +65,10 @@ async function bigFit(p, w, rec, tag) {
     let ap = null;
     try { ap = await p.evaluate(SCALE, sc); } catch (e) { bad('글자 키우기', e, sc); rec.fit.push({ sc, ok: false }); tally.badN++; continue; }
     if (!ap || !(ap.n > 0) || ap.off !== 0 || !(Math.abs(ap.ratio - sc) <= 0.05)) { bad('글자 키우기 확인', '바뀐 요소 ' + (ap && ap.n) + ' · 배율이 안 먹은 글자 ' + (ap && ap.off) + (ap && ap.ex ? '(예: ' + ap.ex + ')' : ''), sc); rec.fit.push({ sc, ok: false }); tally.badN++; continue; }
-    await sleep(250);
+    await sleep(350);
+    let ap2 = null;
+    try { ap2 = await p.evaluate(APPLY, sc); } catch (e) { bad('다시 그린 글자 키우기', e, sc); rec.fit.push({ sc, ok: false }); tally.badN++; continue; }
+    if (!ap2 || ap2.off !== 0) { bad('다시 그린 뒤 배율 확인', '배율이 안 먹은 글자 ' + (ap2 && ap2.off) + (ap2 && ap2.ex ? '(예: ' + ap2.ex + ')' : ''), sc); rec.fit.push({ sc, ok: false }); tally.badN++; continue; }
     let m = null;
     try { m = await p.evaluate(MEASURE, W); } catch (e) { bad('재기', e, sc); rec.fit.push({ sc, ok: false }); tally.badN++; continue; }
     if (!m || !Array.isArray(m.fails)) { bad('재기', '결과 모양이 다름', sc); rec.fit.push({ sc, ok: false }); tally.badN++; continue; }
