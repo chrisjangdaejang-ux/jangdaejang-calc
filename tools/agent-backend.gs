@@ -499,7 +499,7 @@
  *    끝: 파트너가 끝나는 날(해지는 그달 말일, 박탈은 바로) 함께 끝. 대상: 문 연 날부터 3개월(PLUS_BUNDLE_MONTHS) 안 가입 — 끊긴 지 30일 지나면 다시 못 받음.
  *  - '이번 주' → '오늘의 우리 동네 한마디'(하루 한 글 그대로). 월요일 안내 대신 3일 글이 없으면 '오늘 동네 소식 하나 남겨 주세요'(한 주 2번까지, 4주 넘게 없으면 그만).
  *  - 브리핑 칸: 동마다 오늘 크게 소개할 글 하나(최근 14일 글 쓴 날이 많을수록 자주, 각 파트너는 4일에 한 번은 꼭) + 다른 파트너 2곳은 작은 이름 카드와 최근 글 첫 줄(40자).
- *  - 설정값(스크립트 속성 DP_SETTINGS, JSON — 코드 없이 바꿈): PLUS_BUNDLE_UNTIL·PLUS_BUNDLE_MONTHS·PARTNER_OPEN_DATE·SLOTS_PER_DONG·SLOTS_BY_DONG·PARTNER_PRICE·PRICE_BY_DONG
+ *  - 설정값(스크립트 속성 DP_SETTINGS, JSON — 코드 없이 바꿈): PLUS_BUNDLE_UNTIL·PLUS_BUNDLE_MONTHS·PARTNER_OPEN_DATE·PARTNER_PRICE·PRICE_BY_DONG
  *    ·LISTING_TIER_ENABLED·LISTING_PRICE·BUNDLE_MODE·BUNDLE_PCT. 가입한 파트너 요금은 그때 값(고정가)으로 끊기지 않는 동안 그대로.
  *  - 일반 등록(LISTING_TIER_ENABLED=false 로 숨김): 자리 제한 없음, 월 4,900원·연 49,000원, 동 하나 더 절반, 브리핑 '이 동네 중개사' 목록(날마다 순서 돌림)·사무소 보기 화면(dongne/office/).
  *    대표 자리가 나면 그 동 일반 등록 회원(가입 순) → 대기 순으로 48시간 받기 제안 메일.
@@ -7834,7 +7834,7 @@ function cmNotify(kind, title) {
 
 
 /* =====================================================================
-   v50 동네 중개사 파트너(숨김) — 동마다 3자리 선착순 제휴 중개사가 '오늘의 우리 동네 한마디'를 쓰면
+   v50 동네 중개사 파트너(숨김) — 제휴 중개사(한 동 사무소 수 제한 없음)가 '오늘의 우리 동네 한마디'를 쓰면
    광고성 정보에 동의한 모닝 브리핑 구독자에게 맨 아래 '우리 동네 중개사 한마디 (제휴)' 칸으로 보여 줘요.
    화면: dongne/(소개·신청) · dongne/my/(내 파트너 화면·글쓰기·동 바꾸기) · dongne/admin/(운영자 검토, 링크 없음) · dongne/terms/(약관 초안)
          brief/(웹 브리핑 맨 아래) · 첫 화면(이번 주 우수 동네 소식) · brief/subscribe/?dp=초대코드(초대 링크)
@@ -7859,20 +7859,23 @@ function cmNotify(kind, title) {
    ===================================================================== */
 const DONGNE_ENABLED = false;
 /* DONGNE-CORE BEGIN — 이 블록은 tools/agent-backend.gs 에 그대로 복사돼 있어요. 고칠 때는 두 곳을 똑같이 고쳐 주세요(node tools/dongne-test.js 가 비교). */
-const DP_RULE = { slots: 3, incl: 3, max: 10, base: 9900, extra: 5000, yearBase: 99000, yearExtra: 50000, freeMonths: 1, foundMonths: 3, foundExtraOff: 0.2,
+const DP_RULE = { slots: 0, incl: 3, max: 10, base: 9900, extra: 5000, yearBase: 99000, yearExtra: 50000, freeMonths: 1, foundMonths: 3, foundExtraOff: 0.2,
   retryDays: 3, holdDays: 14, noticeM: [7], noticeY: [30, 7], foundKeepDays: 30, swapDays: 30,
   /* 묶음 혜택(기존 중개사 제휴 = 검색 결과 노출 함께 쓰는 사무소) — 지금은 끔. 시범 운영 뒤 대표가 정해요.
      'off' 없음 · 'include' 제휴 가입자는 기본 3개 동 무료(추가 동만 결제) · 'discount' 둘 다 가입하면 bundlePct% 할인 */
   bundleMode: 'off', bundlePct: 0,
   /* v51 설정값(대표가 나중에 코드 없이 바꾸는 값 — 서버 스크립트 속성 DP_SETTINGS 에 JSON 으로 넣으면 이 기본값 위에 덮어써요. 이름은 dpSettings 참고)
      plusBundleUntil: 이 날짜(포함)까지 가입한 파트너에게 중개사 플러스를 함께 드림('' = 늘). 구독이 끊기지 않는 동안만(창립 혜택과 같은 30일 규칙)
-     slotsMap: 동마다 자리 수 따로({'11680|대치동': 4}) · priceMap: 동마다 월 기본 요금 따로({'11680|대치동': 12900}) — 가입한 파트너는 그때 값을 끊기지 않는 동안 그대로
+     slots: 한 동 파트너 수 제한 — 0 = 제한 없음(대표 2026-12-31 '한동에 3곳만 할 수 있는거 없애자'). 예전 설정 이름 SLOTS_PER_DONG·SLOTS_BY_DONG 은 남아 있어도 무시(옛 3자리로 되돌아가지 않게)
+     priceMap: 동마다 월 기본 요금 따로({'11680|대치동': 12900}) — 가입한 파트너는 그때 값을 끊기지 않는 동안 그대로
      listingTier: '일반 등록'(자리 제한 없이 '이 동네 중개사' 목록에만, 한마디·브리핑 소개 없음) 켜기 · listingPrice: 일반 등록 월 요금(0 = 아직 안 정함) */
   /* plusBundleMonths·openDate: plusBundleUntil 을 따로 정하지 않으면 '문 연 날(openDate) + 3개월 − 1일'까지(문 열기 전에는 모두 대상)
      listingPrice: 일반 등록 월 요금(연간은 10배), 동 하나 더는 그 절반 · 일반 등록은 자리 제한 없음·한마디·중개사 플러스 없음 */
-  plusBundleUntil: '', plusBundleMonths: 3, openDate: '', slotsMap: {}, priceMap: {}, listingTier: false, listingPrice: 4900, listingIncl: 1, offerHours: 48,
+  plusBundleUntil: '', plusBundleMonths: 3, openDate: '', priceMap: {}, listingTier: false, listingPrice: 4900, listingIncl: 1, offerHours: 48,
   /* v51 오늘의 한마디: 3일 글이 없으면 안내(한 주 2번까지, 4주 넘게 없으면 그만) · 소개 글 돌려 보이기: 최근 14일 글 쓴 날 수 + 기본 몫 featBase, 각 파트너는 featGap 일에 한 번은 꼭 */
-  nudgeIdle: 3, nudgeWeek: 2, featBase: 2, featGap: 4, featDays: 14, lineMax: 40, cutoffH: 22, textMax: 200, nearK: 8, postDays: 7, idleDays: 28, bestBoost: 2, reportW: 3 };
+  nudgeIdle: 3, nudgeWeek: 2, featBase: 2, featGap: 4, featDays: 14, lineMax: 40, cutoffH: 22, textMax: 200, nearK: 8, postDays: 7, idleDays: 28, bestBoost: 2, reportW: 3,
+  /* 노출: 이름 카드 수 · 메일 이름 목록 수(나머지는 '외 N곳', 웹에는 모두) · 광고 자리를 멈추는 후기 기준 */
+  cards: 3, mailNames: 20, revMin: 10, revLow: 3.5 };
 const DP_TOPICS = [['deal', '거래 분위기'], ['rent', '전세·월세 동향'], ['rebuild', '재건축·재개발 진행'], ['life', '학군·생활'], ['traffic', '교통·공사']];
 function dpTopicName(id) { for (let i = 0; i < DP_TOPICS.length; i++) if (DP_TOPICS[i][0] === id) return DP_TOPICS[i][1]; return ''; }
 /** 동 열쇠: '시군구코드|법정동 이름' (브리핑이 쓰는 동 단위와 같음) */
@@ -7914,8 +7917,8 @@ function dpPrice(n, o) {
   return { n: n, plan: y ? 'y' : 'm', incl: Math.min(n, DP_RULE.incl), extraN: extraN, extraEach: each, base: base, baseList: base0, extraSum: extraN * each, total: total,
     bundle: bm !== 'off' ? bm : '', bundleOff: sum - total + (base0 - base), months: y ? 12 : 1, monthly: y ? Math.round(total / 12) : total };
 }
-/** 동마다 자리 수(설정 slotsMap 이 있으면 그 값) */
-function dpSlotsOf(key) { const v = Math.round(Number((DP_RULE.slotsMap || {})[key])); return v >= 1 && v <= 20 ? v : DP_RULE.slots; }
+/** 한 동에 받을 수 있는 파트너 수. 0(기본) = 제한 없음 → Infinity */
+function dpSlotsOf() { return DP_RULE.slots > 0 ? DP_RULE.slots : Infinity; }
 /** 이 동 사무소로 새로 가입할 때 월 기본 요금(설정 priceMap 이 있으면 그 값) */
 function dpBaseOf(key) { const v = Math.round(Number((DP_RULE.priceMap || {})[key])); return v >= 1000 && v <= 1000000 ? v : DP_RULE.base; }
 /** 중개사 플러스 함께 드리는 대상인지(가입일 기준). 끊기지 않는지는 서버가 따로 봐요 */
@@ -7930,8 +7933,7 @@ function dpSettings(x) {
   if ('PLUS_BUNDLE_MONTHS' in x) set('PLUS_BUNDLE_MONTHS', 'plusBundleMonths', num(x.PLUS_BUNDLE_MONTHS, 1, 36));
   if ('PARTNER_OPEN_DATE' in x) set('PARTNER_OPEN_DATE', 'openDate', x.PARTNER_OPEN_DATE === '' || /^\d{4}-\d{2}-\d{2}$/.test(String(x.PARTNER_OPEN_DATE)) ? String(x.PARTNER_OPEN_DATE) : null);
   if ('PLUS_BUNDLE_UNTIL' in x) set('PLUS_BUNDLE_UNTIL', 'plusBundleUntil', x.PLUS_BUNDLE_UNTIL === '' || /^\d{4}-\d{2}-\d{2}$/.test(String(x.PLUS_BUNDLE_UNTIL)) ? String(x.PLUS_BUNDLE_UNTIL) : null);
-  if ('SLOTS_PER_DONG' in x) set('SLOTS_PER_DONG', 'slots', num(x.SLOTS_PER_DONG, 1, 20));
-  if ('SLOTS_BY_DONG' in x) set('SLOTS_BY_DONG', 'slotsMap', map(x.SLOTS_BY_DONG, 1, 20));
+  if ('DONG_LIMIT' in x) set('DONG_LIMIT', 'slots', num(x.DONG_LIMIT, 0, 1000));   // 운영에서는 넣지 않음(0 = 제한 없음)
   if ('PARTNER_PRICE' in x) { const v = num(x.PARTNER_PRICE, 1000, 1000000); set('PARTNER_PRICE', 'base', v); if (v != null) DP_RULE.yearBase = v * 10; }
   if ('PRICE_BY_DONG' in x) set('PRICE_BY_DONG', 'priceMap', map(x.PRICE_BY_DONG, 1000, 1000000));
   if ('LISTING_TIER_ENABLED' in x) set('LISTING_TIER_ENABLED', 'listingTier', typeof x.LISTING_TIER_ENABLED === 'boolean' ? x.LISTING_TIER_ENABLED : null);
@@ -8029,10 +8031,15 @@ function dpPickPost(posts, dayYmd, prevPid) {
   const other = ok.find(x => x.p.pid !== prevPid);
   return (ok[0].p.pid === prevPid && other ? other : ok[0]).p;
 }
-/** 한 동의 파트너 순서: 오늘 글이 실린 파트너 먼저, 다음은 창립 파트너, 다음은 최근 7일 안에 글을 쓴 파트너, 글이 없는 파트너는 이름 카드로 뒤에(날마다 순서를 돌려요) */
-function dpOrder(pids, pickPid, activeSet, dayYmd, foundSet) {
-  const f = x => foundSet && foundSet[x] ? 1 : 0, a2 = x => activeSet && activeSet[x] ? 1 : 0;
-  return (pids || []).slice().sort((a, b) => (b === pickPid) - (a === pickPid) || f(b) - f(a) || a2(b) - a2(a) || dpHash(dayYmd + '|' + a) - dpHash(dayYmd + '|' + b));
+/** 후기로 광고 자리를 잠시 멈출지: 후기 10건 이상이면서 보정 평점 3.5 미만일 때만(후기가 적은 곳은 멈추지 않음) */
+function dpHold(v) { return !!v && Number(v.n) >= DP_RULE.revMin && Number(v.sc) < DP_RULE.revLow; }
+/** 한 동의 파트너 순서(대표 2026-12-31): 오늘 글이 실린 파트너 → 이용 등급 높은 순 → 후기 보정 평점 높은 순(후기가 없으면 전체 평균으로 봄) → 창립 파트너 → 최근 7일 안에 글을 쓴 파트너 → 날마다 순서를 돌림.
+    후기 때문에 광고 자리가 멈춘 곳은 등급과 관계없이 맨 뒤(목록에서 지우지는 않음). info = { pid: { tier(숫자), rv: { n, sc } } } */
+function dpOrder(pids, pickPid, activeSet, dayYmd, foundSet, info) {
+  const f = x => foundSet && foundSet[x] ? 1 : 0, a2 = x => activeSet && activeSet[x] ? 1 : 0, I = x => (info && info[x]) || {}, h = x => dpHold(I(x).rv) ? 1 : 0;
+  const has = (pids || []).map(x => I(x).rv).filter(v => v && Number(v.n) > 0), mid = has.length ? Number(I('*').mid) || has.reduce((t, v) => t + Number(v.sc), 0) / has.length : 0;
+  const sc = x => { const v = I(x).rv; return Math.round((v && Number(v.n) > 0 ? Number(v.sc) : mid) * 10); };
+  return (pids || []).slice().sort((a, b) => h(a) - h(b) || (b === pickPid) - (a === pickPid) || (Number(I(b).tier) || 0) - (Number(I(a).tier) || 0) || sc(b) - sc(a) || f(b) - f(a) || a2(b) - a2(a) || dpHash(dayYmd + '|' + a) - dpHash(dayYmd + '|' + b));
 }
 /** 구독자 한 지역에서 보여 줄 동: 동을 골랐으면 그 동. 구 전체면 관심 단지가 있는 동 먼저, 그다음 파트너가 있는 동을 날마다 돌아가며 하나 */
 function dpAreaDongs(area, partnerKeys, aptDongs, dayYmd) {
@@ -8361,12 +8368,12 @@ function dpConfig(b) {
     launch: launch, founding: dpFounding(launch, t) || !open, foundingUntil: dpAddMonths(launch, DP_RULE.foundMonths), firstCharge: dpFirstCharge(t),
     clientKey: dpBillOn() ? '' : '', plusPrice: (BRIEF_PRICE.brief_pro_plus || {}).amount || DP_RULE.base };
 }
-/** 동마다 자리(3자리 중 찬 수·대기 수) */
+/** 동마다 파트너 수(제한이 없으면 max·free 는 null) */
 function dpSlots(b) {
   dpGate(b);
   const keys = (Array.isArray(b.keys) ? b.keys : []).slice(0, 40).map(String).filter(k => /^\d{5}\|[가-힣0-9·.]{1,20}$/.test(k));
   const all = dpAll(), taken = dpTaken(all, ''), waits = dpWaits(), out = {};
-  keys.forEach(k => { const mx = dpSlotsOf(k); out[k] = { used: taken[k] || 0, max: mx, free: Math.max(0, mx - (taken[k] || 0)), wait: waits.filter(o => String(o.r[DPWC['동']]) === k).length }; });
+  keys.forEach(k => { const mx = dpSlotsOf(k), lim = isFinite(mx); out[k] = { used: taken[k] || 0, max: lim ? mx : null, free: lim ? Math.max(0, mx - (taken[k] || 0)) : null, wait: waits.filter(o => String(o.r[DPWC['동']]) === k).length }; });
   return { ok: true, slots: out, max: DP_RULE.slots };
 }
 
@@ -8455,7 +8462,7 @@ function dpApply(b) {
       + `<br>지금은 시범 파트너라서 카드 등록 없이 무료예요. 정식 결제가 열리면 미리 알려 드리고, 카드를 등록하고 따로 동의하신 경우에만 결제돼요.`
       + (founding ? '<br>창립 파트너예요. 구독을 이어 가는 동안 창립 파트너 표시와 같은 동 안 우선 노출, 추가 동 20% 할인을 드려요.' : '')
       + (bundle ? `<br>중개사 플러스 도구(내 손님 브리핑·주간 리포트·매물 설명서 등)가 함께 들어 있어요. ${bEsc(BRIEF_NAME)}을 파트너를 이어 가는 동안 매일 아침 받아요.` : '')
-      + (listing ? '<br>일반 등록이에요. 브리핑의 \'이 동네 중개사\' 목록에 보여요. 대표 파트너 자리가 나면 먼저 알려 드려요.' : '') + `<br><a href="${WEB_ROOT}dongne/my/">내 파트너 화면 열기</a>`);
+      + (listing ? '<br>일반 등록이에요. 브리핑의 \'이 동네 중개사\' 목록에 보여요. 내 파트너 화면에서 언제든 대표 파트너로 바꿀 수 있어요.' : '') + `<br><a href="${WEB_ROOT}dongne/my/">내 파트너 화면 열기</a>`);
     if (!auto || photo) dpNotify('apply', auto ? '새 동네 파트너(사진 확인 필요)' : '동네 파트너 검토 대기');
     return { ok: true, id: id, st: auto ? DP_ST.on : DP_ST.wait, auto: auto, got: got, wait: wait, founding: founding, bundle: bundle, listing: listing, pay: bill ? DP_PAY.card : DP_PAY.trial,
       ck: ck, first: bill ? first : '', payText: payText, plan: plan };
@@ -8483,7 +8490,7 @@ function dpMine(b) {
   const posts = dpRows(SH_DPP).filter(o => String(o.r[DPPC['파트너']]) === me.id && String(o.r[DPPC['상태']]) !== DP_PST.del).reverse().slice(0, 20).map(o => dpPostPub(o, true));
   const pr = dpPriceOf(me, null, null, t);
   return { ok: true, cfg: cfg, me: Object.assign(dpCard(me, t), { st: me.st, chk: me.st === DP_ST.wait ? '확인 중이에요. 2영업일 안에 알려 드려요.' : '', mail: me.mail,
-    keys: me.keys.map((s, i) => ({ k: s.k, dn: dpSplit(s.k).dn, office: i === 0 && s.k === dpKey(me.g, me.dn), at: s.at, sw: s.sw, swap: dpSwapOk(s.sw, t), used: taken[s.k] || 0, max: dpSlotsOf(s.k) })),
+    keys: me.keys.map((s, i) => ({ k: s.k, dn: dpSplit(s.k).dn, office: i === 0 && s.k === dpKey(me.g, me.dn), at: s.at, sw: s.sw, swap: dpSwapOk(s.sw, t), used: taken[s.k] || 0, max: isFinite(dpSlotsOf(s.k)) ? dpSlotsOf(s.k) : null })),
     waits: myWaits, code: me.code, founding: me.founding && !me.foundLost, foundOn: dpFoundOn(me, t), plan: me.plan, pay: me.pay, card: me.card, first: me.first, next: me.next, until: me.until, failAt: me.failAt, endAt: me.endAt,
     ck: me.pay === DP_PAY.card || me.pay === DP_PAY.retry || me.pay === DP_PAY.fail ? (dpBkGet(me.id) || {}).ck || '' : '',
     payText: me.next && [DP_PAY.ok, DP_PAY.retry].indexOf(me.pay) >= 0 ? dpPayText(pr, me.next) : '', warn: me.warn, stopUntil: me.stopUntil, last: me.last,
@@ -8569,6 +8576,7 @@ function dpSwap(b) {
 }
 function dpWaitJoin(b) {
   dpGate(b);
+  if (!isFinite(dpSlotsOf(''))) throw new Error('이제 동마다 자리 제한이 없어요. [더하기]로 바로 받을 수 있어요.');
   const u = sessionUser(b.s), me = dpMeOf(u); if (!me || !dpHolds(me)) throw new Error('파트너 정보를 찾지 못했어요.');
   const k = String(b.key || '');
   if (!/^\d{5}\|[가-힣0-9·.]{1,20}$/.test(k) || me.keys.some(s => s.k === k)) throw new Error('대기할 동을 다시 골라 주세요.');
@@ -8584,6 +8592,7 @@ function dpWaitDrop(pid, k) { dpWaits().forEach(o => { if (String(o.r[DPWC['파�
 /** 대표 자리 하나가 비면: 그 동 일반 등록 회원(사무소 동이 그 동, 가입 순) → 대기 순으로 48시간 '받기' 제안 메일. 제안 중에는 그 자리를 잡아 둠.
     이미 제안했던 사람(tried)은 건너뜀. 받을 사람이 없으면 빈 자리로 둠. 돌려줌: 제안한 파트너 id */
 function dpRelease(k, exceptPid) {
+  if (!isFinite(dpSlotsOf(k))) return '';   // 제한이 없으면 '자리가 났어요' 안내도 없음
   const O = dpOffers(), cur = O[k] || { pid: '', until: 0, tried: [] };
   if (cur.pid && Number(cur.until) > Date.now()) return '';
   const all = dpAll(), taken = dpTaken(all, ''); if ((taken[k] || 0) >= dpSlotsOf(k)) { if (O[k] && !O[k].pid) { delete O[k]; dpOffersPut(O); } return ''; }
@@ -8604,8 +8613,10 @@ function dpRelease(k, exceptPid) {
 function dpClaim(b) {
   dpGate(b);
   const u = sessionUser(b.s), me = dpMeOf(u), k = String(b.key || ''), O = dpOffers(), o = O[k];
-  if (!me || !o || o.pid !== me.id || !(Number(o.until) > Date.now())) throw new Error('받을 수 있는 자리가 없어요. 48시간이 지났거나 다른 분께 넘어갔어요.');
-  o.pid = ''; dpOffersPut(O);
+  /* 자리 제한이 없으면 일반 등록 회원은 제안을 기다리지 않고 사무소 동의 대표 파트너로 바꿀 수 있음(본인이 누른 때만) */
+  const free = !!me && me.listing && !isFinite(dpSlotsOf(k)) && k === dpKey(me.g, me.dn) && !b.no;
+  if (!free && (!me || !o || o.pid !== me.id || !(Number(o.until) > Date.now()))) throw new Error('받을 수 있는 자리가 없어요. 48시간이 지났거나 다른 분께 넘어갔어요.');
+  if (o) { o.pid = ''; dpOffersPut(O); }
   if (b.no) { dpRelease(k, me.id); return { ok: true, passed: true }; }
   const t = ymd(new Date());
   if (me.listing) {
@@ -9545,18 +9556,19 @@ function dpPickDay(day) {
   const prevDay = dpAddDays(day, -1), prev = st[prevDay] || {}, cut = dpCutoff(day);
   const all = dpAll().filter(p => dpLive(p, day)), feat = all.filter(p => !p.listing), boost = dpBoostSet(day);
   const from7 = cut - DP_RULE.postDays * 86400000, from14 = cut - DP_RULE.featDays * 86400000;
+  const RV = dpReviews(all), info = { '*': { mid: RV.mid } }; all.forEach(p => { info[p.id] = { tier: dpTier(p), rv: RV.of[p.id] || null }; });
   const byKey = {}, found = {}; feat.forEach(p => { if (dpFoundOn(p, day)) found[p.id] = 1; p.keys.forEach(s => { (byKey[s.k] = byKey[s.k] || []).push(p.id); }); });
   const posts = dpRows(SH_DPP).filter(o => String(o.r[DPPC['상태']]) === DP_PST.on).map(o => dpPostPub(o, false)).filter(x => x.at >= from14 && x.at < cut);
   const by = {}, picked = {};
   Object.keys(byKey).forEach(k => {
-    const mine = posts.filter(x => x.key === k && byKey[k].indexOf(x.pid) >= 0).map(x => Object.assign({}, x, { boost: !!boost[x.pid], found: !!found[x.pid] }));
+    const mine = posts.filter(x => x.key === k && byKey[k].indexOf(x.pid) >= 0 && !dpHold(info[x.pid].rv)).map(x => Object.assign({}, x, { boost: !!boost[x.pid], found: !!found[x.pid] }));
     const days = {}, lines = {}, latest = {};
     mine.forEach(x => { (days[x.pid] = days[x.pid] || {})[dpYmd(x.at)] = 1; if (x.at >= from7 && (!latest[x.pid] || x.at > latest[x.pid].at)) latest[x.pid] = x; });
     Object.keys(days).forEach(pid => { days[pid] = Object.keys(days[pid]).length; });
     Object.keys(latest).forEach(pid => { lines[pid] = dpFirstLine(latest[pid].text); });
     const p = dpPickFeatured(mine, day, { prev: prev[k] || '', last: FE[k] || {}, days: days });
     const active = {}; Object.keys(latest).forEach(pid => { active[pid] = 1; });
-    by[k] = { post: p ? { id: p.id, pid: p.pid, tn: p.tn, text: p.text, img: p.img, at: p.at, help: p.help } : null, pids: dpOrder(byKey[k], p ? p.pid : '', active, day, found), lines: lines };
+    by[k] = { post: p ? { id: p.id, pid: p.pid, tn: p.tn, text: p.text, img: p.img, at: p.at, help: p.help } : null, pids: dpOrder(byKey[k], p ? p.pid : '', active, day, found, info), lines: lines };
     if (p) picked[k] = p.pid;
   });
   const list = {};
@@ -9573,8 +9585,18 @@ function dpPickDay(day) {
   try { c.put('dpPick', JSON.stringify(res), 1800); } catch (e) {}
   return res;
 }
+/** 이용 등급(노출 순서): 지금은 대표 파트너 1 · 일반 등록 0. 3단계 상품(engine #608)을 합칠 때 여기에만 등급을 더함 */
+function dpTier(p) { return p.listing ? 0 : 1; }
+/** 파트너 → 구 단위 제휴(agent)의 손님 후기(등록번호가 같은 사무소). 못 읽으면 후기 없음으로 봄 */
+function dpReviews(all) {
+  try { const st = reviewStats(), ids = Object.keys(st); if (!ids.length) return { of: {}, mid: 0 };
+    const reg = {}; agents().forEach(a => { const r = String(a.reg || '').replace(/\s/g, ''); if (r && st[a.id] && (!reg[r] || st[a.id].n > reg[r].n)) reg[r] = { n: st[a.id].n, sc: st[a.id].sc }; });
+    const of = {}; all.forEach(p => { const v = reg[String(p.reg || '').replace(/\s/g, '')]; if (v) of[p.id] = v; });
+    return { of: of, mid: ids.reduce((t, k) => t + st[k].avg * st[k].n, 0) / ids.reduce((t, k) => t + st[k].n, 0) };
+  } catch (e) { return { of: {}, mid: 0 }; }
+}
 /** 구독자 한 명의 칸: areas = 받는 지역, apts = 관심 단지 이름, aptDong(g, 이름) → 그 단지 동 이름.
-    동마다 { post(오늘 크게 소개할 글), partners[0](그 글의 파트너 — 큰 카드), partners[1..2](작은 이름 카드 + 최근 글 첫 줄 line), listing(이 동네 중개사 — 일반 등록) } */
+    동마다 { post(오늘 크게 소개할 글), partners[0](그 글의 파트너 — 큰 카드), partners[1..2](작은 이름 카드 + 최근 글 첫 줄 line), listing(이 동네 중개사 — 카드에 못 들어간 파트너가 순서대로 먼저, 그다음 일반 등록. 한 곳도 빼지 않음) } */
 function dpSection(areas, apts, day, aptDong) {
   const D = dpPickDay(day), keys = Object.keys(D.by).concat(Object.keys(D.list || {}).filter(k => !D.by[k])), out = [], seen = {};
   (areas || []).forEach(a => {
@@ -9582,8 +9604,8 @@ function dpSection(areas, apts, day, aptDong) {
     dpAreaDongs(a, keys, ad, day).forEach(k => {
       if (seen[k]) return; seen[k] = 1;
       const x = D.by[k] || { post: null, pids: [], lines: {} }, fp = x.post ? x.post.pid : '';
-      const partners = x.pids.slice(0, 3).map(id => D.cards[id] && Object.assign({}, D.cards[id], { line: id === fp ? '' : (x.lines[id] || '') })).filter(Boolean);
-      const listing = ((D.list || {})[k] || []).map(id => D.cards[id]).filter(Boolean).map(cd => ({ id: cd.id, office: cd.office, reg: cd.reg, name: cd.name, verified: cd.verified }));
+      const partners = x.pids.slice(0, DP_RULE.cards).map(id => D.cards[id] && Object.assign({}, D.cards[id], { line: id === fp ? '' : (x.lines[id] || '') })).filter(Boolean);
+      const listing = x.pids.slice(DP_RULE.cards).concat((D.list || {})[k] || []).map(id => D.cards[id]).filter(Boolean).map(cd => ({ id: cd.id, office: cd.office, reg: cd.reg, name: cd.name, verified: cd.verified }));
       if (partners.length || listing.length) out.push({ key: k, dn: dpSplit(k).dn, gn: a.gn || '', post: x.post, partners: partners, listing: listing });
     });
   });
@@ -9608,7 +9630,7 @@ function dpMailHtml(sec, subId) {
     const top = x.partners[0], big = x.post && top && x.post.pid === top.id;
     const head = big ? `<div style="background:#fff;border:1px solid #EFE6CC;border-radius:10px;padding:10px 12px;margin:4px 0 6px"><div style="font-size:12.5px;font-weight:800;color:#8A6A12">${bEsc(x.post.tn)} · ${bEsc(top.office)}</div><p style="margin:3px 0 4px;font-size:15.5px;line-height:1.6">${bEsc(x.post.text)}</p>${x.post.img ? `<img src="${bEsc(x.post.img)}" alt="" style="max-width:100%;border-radius:8px;margin:2px 0 4px">` : ''}<b style="font-size:14px">${bEsc(top.office)}</b> ${badge(top)}${legal(top)}</div>` : '';
     const small = x.partners.slice(big ? 1 : 0).map(c => `<div style="margin:6px 0 0;font-size:13.5px"><b>${bEsc(c.office)}</b> ${badge(c)}${c.line ? `<div style="color:#3E4754">“${bEsc(c.line)}”</div>` : ''}${legal(c)}</div>`).join('');
-    const lst = (x.listing || []).length ? `<div style="margin:8px 0 0;font-size:13px"><b>이 동네 중개사</b><div style="color:#3E4754;line-height:1.6">${x.listing.map(c => `<a href="${WEB_ROOT}dongne/office/?id=${encodeURIComponent(c.id)}" style="color:#191F28">${bEsc(c.office)}</a>${c.verified ? ' ✓' : ''}`).join(' · ')}</div></div>` : '';
+    const lst = (x.listing || []).length ? `<div style="margin:8px 0 0;font-size:13px"><b>이 동네 중개사</b><div style="color:#3E4754;line-height:1.6">${x.listing.slice(0, DP_RULE.mailNames).map(c => `<a href="${WEB_ROOT}dongne/office/?id=${encodeURIComponent(c.id)}" style="color:#191F28">${bEsc(c.office)}</a>${c.verified ? ' ✓' : ''}`).join(' · ')}${x.listing.length > DP_RULE.mailNames ? ` 외 ${x.listing.length - DP_RULE.mailNames}곳(웹에서 모두 보기)` : ''}</div></div>` : '';
     return `<div style="border-top:1px solid #EFE6CC;padding:10px 0 4px"><div style="font-size:15px;font-weight:900">${bEsc(x.dn)}</div>${head}${small}${lst}</div>`;
   }).join('');
   const best = sec.best ? `<div style="background:#FFF;border:1px solid #EFE6CC;border-radius:10px;padding:10px 12px;margin:6px 0 8px"><b>이번 주 우수 동네 소식</b> · ${bEsc(sec.best.dn)} · ${bEsc(sec.best.office)}<p style="margin:4px 0 0;line-height:1.6">${bEsc(sec.best.text)}</p></div>` : '';
