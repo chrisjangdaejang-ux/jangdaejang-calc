@@ -5,7 +5,7 @@ const L = require('../assets/trade-list.js'), V = require('../assets/asst-view.j
 let ok = 0, bad = 0; const is = (n, c, x) => { if (c) ok++; else { bad++; console.log('실패', n, x === undefined ? '' : JSON.stringify(x).slice(0, 700)); } };
 const R = (f, t, d) => { const r = L.rangeOf(f, t, d || '20261231'); return r ? r.from + '~' + r.to : null; };
 [[['2026-01', '2026-12'], '20260101~20261231'], [['2025', '2026'], '20250101~20261231'], [['2025', '2025'], '20250101~20251231'], [['2024-02', '2024-02'], '20240201~20240229'], [['2026-03'], '20260301~20261231'], [['2026-05-03', '2026-05-10'], '20260503~20260510'],
-  [['2026-05', '2026-03'], null], [['2027-01', '2027-03'], null], [['2026-10', '2027-03'], '20261001~20261231']].forEach(([a, w]) => is('기간 ' + a, R(...a) === w, R(...a)));
+  [['2026-05', '2026-03'], null], [['2026-02-30', '2026-03-31'], null], [['2024-02-29', '2024-03-01'], '20240229~20240301'], [['2025-02-29'], null], [['2027-01', '2027-03'], null], [['2026-10', '2027-03'], '20261001~20261231']].forEach(([a, w]) => is('기간 ' + a, R(...a) === w, R(...a)));
 const u = (nm, j, tr, ar, dong) => ['11111', dong || '시험동', nm, (ar || 84) + '㎡대', ar || 84, tr.length, [], [], j, null, null, tr], tr = [];
 for (let m = 1; m <= 12; m++) if (m !== 3) tr.push([20260000 + m * 100 + 5, 84.5, m, 100000 + m * 1000, 0]);
 tr.push([20251220, 84.5, 3, 90000, 0], [20240110, 84.5, 3, 80000, 0]); tr.sort((a, b) => b[0] - a[0]);
@@ -30,15 +30,33 @@ const run = (tool, args, e) => TL.run({ id: 't', tool, args }, e || E()), A = x 
   r = await run('area_trades', { kind: 'apt', region: '시험구', name: '한빛', from: '2026' }); is('같은 이름이 두 동 → 어느 동인지', !r.ok && r.need[0] === 'dong' && r.value.options.length === 2, r);
   r = await run('area_trades', A({ dong: '없는동' })); is('없는 동 → 구 전체로 바꾸지 않음', !r.ok && !r.tradeTables, r);
   r = await run('area_trades', A({ from: '2026-12', to: '2026-01' })); is('거꾸로 된 기간은 다시', !r.ok && r.why === 'args');
-  r = await run('area_trades', { kind: 'apt', region: '시험구', dong: '시험동', name: '가람' }); is('이름만 있고 기간이 없으면 단지 도구로 안내', !r.ok && /recent_trades/.test(r.value.msg));
+  r = await run('area_trades', { kind: 'apt', region: '시험구', dong: '시험동', name: '가람' }); is('기간을 말하지 않으면 최근 1년(오늘부터 거꾸로)', r.ok && r.value.range.from === '20251231' && r.value.range.n === 12, r.value);
+  /* 같은 동·같은 이름, 다른 지번 */
+  price.units.push(u('동명', '4', [[20260701, 84, 3, 10000, 0]]), u('동명', '5', [[20260702, 84, 3, 90000, 0]]), u('섞임', '7', [[20260701, 84, 3, 10000, 0]]), u('섞임', '', [[20260702, 84, 3, 90000, 0]]));
+  r = await run('area_trades', A({ name: '동명' })); is('같은 이름 다른 지번 → 합치지 않고 물음', !r.ok && r.need[0] === 'jibun' && r.value.options.length === 2, r);
+  r = await run('area_trades', A({ name: '동명', jibun: '4' })); is('지번을 고르면 그곳만', r.value.range.n === 1 && r.value.range.med === 10000, r);
+  r = await run('area_trades', A({ name: '섞임' })); is('지번이 안 적힌 거래도 묶지 않음', !r.ok && r.need[0] === 'jibun', r); r = await run('area_trades', A({ name: '섞임', jibun: '7' })); is('지번을 고르면 안 적힌 거래는 뺌', r.value.range.n === 1);
+  /* 가격·층·직거래·정렬·없는 조건 */
+  price.units.push(u('조건', '9', [[20260101, 84, 1, 50000, 0], [20260102, 84, 5, 60000, 1], [20260103, 84, 15, 70000, 0], [20260104, 84, null, 80000, null]]));
+  const B = x => run('area_trades', A(Object.assign({ name: '조건' }, x))), n = r => r.ok && r.value.range.n;
+  r = await B({ price_min: 60000, price_max: 70000 }); is('가격 범위(끝 포함)', n(r) === 2 && /거래가 6억 원~7억 원/.test(r.value.range.cond), r); is('조건이 풀린 전체 목록으로 보내지 않음', r.tradeTables.every(g => !g.href));
+  r = await B({ floor_min: 5 }); is('층 조건 · 층이 안 적힌 거래는 빼고 밝힘', n(r) === 2 && /1건은 뺐/.test(r.value.range.unknown), r);
+  r = await B({ direct: 'exclude' }); is('직거래 빼고(모르는 거래 밝힘)', n(r) === 2 && /1건/.test(r.value.range.unknown), r); r = await B({ direct: 'only' }); is('직거래만', n(r) === 1);
+  r = await B({ order: 'low' }); is('싼 순', r.value.range.top[0].amt === 50000 && /낮은 값 순/.test(r.tradeTables[1].cap) && r.value.range.n === 4, r); r = await B({ order: 'high' }); is('비싼 순', r.value.range.top[0].amt === 80000);
+  r = await B({ other: '2015년 이후 준공' }); is('자료에 없는 조건은 적용 못 했다고', /2015년 이후 준공/.test(r.value.range.not_applied) && /먼저 밝/.test(r.value.range.not_applied));
+  r = await B({ price_min: 70000, price_max: 60000 }); is('거꾸로 된 가격', !r.ok && r.why === 'args');
+  r = await B({ price_max: 100 }); is('맞는 거래가 없으면 0건(다른 값으로 대신하지 않음)', n(r) === 0 && r.tradeTables.length === 1, r);
+  /* 일부만 있는 달 */
+  { const O = L.rangeTables('apt', [{ date: '20260620', dong: '시험동', name: '가람', area: 84, amt: 1000 }], { from: '20260601', to: '20260630', loadedFrom: '20260615', last: '20261231' }); is('일부만 있는 달은 전체라고 하지 않음', O.value.complete === false && O.value.months[0].state === '일부만 있음' && /전체 건수라고 하지 말고/.test(O.value.use), O.value); }
   /* 전월세: 전세·월세, 신규·갱신 따로 */
-  const rr = [[20260205, 84, 3, 60000, 0, 1], [20260210, 84, 4, 55000, 0, 2], [20260212, 84, 4, 10000, 80, 1], [20260305, 84, 4, 10000, 70, 2]], rentRows = rr.map(t => ({ date: String(t[0]), dong: '시험동', name: '가람', jibun: '1', area: t[1], floor: t[2], dep: t[3], mon: t[4], renew: t[5] === 1 ? '신규' : '갱신' })).sort((a, b) => b.date.localeCompare(a.date));
+  const rr = [[20260420, 84, 4, 70000, 0, 0], [20260421, 84, 4, 20000, 150, 0], [20260205, 84, 3, 60000, 0, 1], [20260210, 84, 4, 55000, 0, 2], [20260212, 84, 4, 10000, 80, 1], [20260305, 84, 4, 10000, 70, 2]], rentRows = rr.map(t => ({ date: String(t[0]), dong: '시험동', name: '가람', jibun: '1', area: t[1], floor: t[2], dep: t[3], mon: t[4], renew: t[5] === 1 ? '신규' : t[5] === 2 ? '갱신' : '' })).sort((a, b) => b.date.localeCompare(a.date));
   const T0 = L.rowsOf, one = async a => { L.rowsOf = () => rentRows; try { return await run('area_trades', A(Object.assign({ deal: 'rent', name: '가람' }, a)), E({ loadAux: async p => (/^tx\//.test(p) ? null : {}) })); } finally { L.rowsOf = T0; } };
   r = await one({}); v = r.value && r.value.range; const feb = v && v.months[1];
-  is('전월세 전체: 신규·갱신 따로', v && v.n === 4 && feb.jeonse_new.n === 1 && feb.jeonse_new.med === 60000 && feb.jeonse_renew.med === 55000 && feb.wolse_new.mon === 80 && v.months[2].wolse_renew.mon === 70 && v.sum.jeonse_new.n === 1 && v.sum.wolse_renew.n === 1, r);
-  is('표 칸도 네 개로 나눔', r.tradeTables[0].head.join() === '계약한 달,전세 신규,전세 갱신,월세 신규,월세 갱신' && /6억/.test(r.tradeTables[0].rows[1][1]) && /5억 5,000/.test(r.tradeTables[0].rows[1][2]), r.tradeTables[0]);
-  r = await one({ lease: 'jeonse' }); is('전세만', r.value.range.n === 2 && r.tradeTables[0].head.length === 3 && r.tradeTables[1].rows.length === 2 && /중 전세/.test(r.tradeTables[0].cap), r);
-  r = await one({ lease: 'wolse' }); is('월세만', r.value.range.n === 2 && /중 월세/.test(r.tradeTables[0].cap), r);
+  is('전월세 전체: 신규·갱신 따로', v && v.n === 6 && feb.jeonse_new.n === 1 && feb.jeonse_new.med === 60000 && feb.jeonse_renew.med === 55000 && feb.wolse_new.mon === 80 && v.months[2].wolse_renew.mon === 70 && v.sum.jeonse_new.n === 1 && v.sum.jeonse_new.med === 60000 && v.sum.wolse_new.mon === 80 && v.sum.jeonse_unmarked.med === 70000 && v.sum.wolse_unmarked.n === 1, r);
+  is('표 칸도 신규·갱신·구분 없음으로', r.tradeTables[0].head.join() === '계약한 달,전세 신규,전세 갱신,전세 구분 없음,월세 신규,월세 갱신,월세 구분 없음' && /6억/.test(r.tradeTables[0].rows[1][1]) && /5억 5,000/.test(r.tradeTables[0].rows[1][2]), r.tradeTables[0]);
+  r = await one({ lease: 'jeonse' }); is('전세만', r.value.range.n === 3 && r.tradeTables[0].head.length === 4 && r.tradeTables[1].rows.length === 3 && /중 전세/.test(r.tradeTables[0].cap), r);
+  r = await one({ lease: 'wolse', rent_max: 100, price_max: 10000 }); is('보증금·월세 함께', r.value.range.n === 2 && /보증금 1억 원 이하 · 월세 100만 원 이하/.test(r.value.range.cond), r);
+  r = await one({ lease: 'wolse' }); is('월세만', r.value.range.n === 3 && /중 월세/.test(r.tradeTables[0].cap), r);
   /* 연도별 파일: 받지 못한 해는 0건이 아님 · 지목 유지 */
   const land = y => zlib.gzipSync(JSON.stringify([])), LX = L.loadTx;
   L.loadTx = async (k, g, o) => { const out = [{ date: '20260301', dong: '시험동', name: '', sub: '대', amt: 5, area: 10 }, { date: '20260201', dong: '시험동', name: '', sub: '임야', amt: 3, area: 10 }, { date: '20240301', dong: '시험동', name: '', sub: '대', amt: 4, area: 10 }]; out.tx = { idx: {}, years: ['2026', '2024'], fail: ['2025'], first: '20200101', last: '20261229' }; return out; };

@@ -143,16 +143,28 @@
     if (!T || !Array.isArray(T.rows)) return { ok: false, why: 'nodata', value: { msg: '이 지역 거래 목록을 지금 받지 못했어요. 0건이라고 말하지 말고 자료를 받지 못했다고 밝히세요' } };
     const inD = r => !T.dong || T.dong.split(',').indexOf(r.dong) >= 0; let rows = T.rows, nm = '';
     if (T.dong && !rows.length && !T.all.some(r => inD(r) || String(r.dong || '').indexOf(T.dong.replace(/동$/, '')) === 0)) return { ok: false, why: 'nomatch', value: { msg: `${T.gu} ${T.dong} 거래가 이 자료에 한 건도 없어요 — 동 이름을 확인하고, 구 전체 값으로 대신하지 마세요` } };
-    if (a.name) { const pool = T.all.filter(inD), w = nmKey(a.name), hit = [...new Set(pool.filter(r => r.name && nmKey(r.name) === w).map(r => r.dong))];
-      const near = () => [...new Set(pool.filter(r => r.name && (nmKey(r.name).indexOf(w) >= 0 || (nmKey(r.name).length >= 2 && w.indexOf(nmKey(r.name)) >= 0))).map(r => `${r.dong} ${r.name}`))].slice(0, 8);
-      if (!hit.length) { const o = near(); return { ok: false, why: 'need', need: ['name'], value: { options: o, msg: `'${a.name}' 이름과 정확히 맞는 곳을 찾지 못했어요. 다른 단지나 동 전체 값으로 대신하지 말고 ${o.length ? '후보를 보여 주고 고르게 하세요' : '이름·동을 다시 물어보세요'}` } }; }
-      if (hit.length > 1 && !a.jibun) return { ok: false, why: 'need', need: ['dong'], value: { options: hit.map(d => `${d} ${a.name}`), msg: '같은 이름이 여러 동에 있어요 — 어느 동인지 물어보세요' } };
-      rows = rows.filter(r => nmKey(r.name) === w && (!a.jibun || !r.jibun || String(r.jibun) === String(a.jibun))); nm = String(a.name).trim(); if (T.rows.capped) rows.capped = T.rows.capped; }
+    if (a.name || a.jibun) { const pool = T.all.filter(inD), w = nmKey(a.name), jb = String(a.jibun || '').trim(), okN = r => (!w || (r.name && nmKey(r.name) === w)), who = r => [r.dong, r.jibun, w ? '' : r.name].filter(Boolean).join(' ');
+      const hitR = pool.filter(r => okN(r) && (!jb || String(r.jibun || '') === jb)), hit = [...new Set(hitR.map(r => `${r.dong}|${r.jibun || ''}`))];
+      if (!hit.length) { const o = w ? [...new Set(pool.filter(r => r.name && (nmKey(r.name).indexOf(w) >= 0 || (nmKey(r.name).length >= 2 && w.indexOf(nmKey(r.name)) >= 0))).map(r => `${r.dong} ${r.name}`))].slice(0, 8) : [];
+        return { ok: false, why: 'need', need: ['name'], value: { options: o, msg: `'${[a.name, jb].filter(Boolean).join(' ')}'과(와) 정확히 맞는 곳을 찾지 못했어요. 다른 곳이나 동 전체 값으로 대신하지 말고 ${o.length ? '후보를 보여 주고 고르게 하세요' : '이름·동·지번을 다시 물어보세요'}` } }; }
+      /* 같은 이름이 여러 동·여러 지번: 한 단지로 묶지 않고 물음(지번이 안 적힌 거래도 다른 곳일 수 있어 묶지 않음) */
+      if (hit.length > 1) return { ok: false, why: 'need', need: [new Set(hitR.map(r => r.dong)).size > 1 ? 'dong' : 'jibun'], value: { options: [...new Set(hitR.map(who))].slice(0, 8).map(x => [x, a.name].filter(Boolean).join(' ')), msg: '같은 이름이 여러 곳(동·지번)이에요 — 어느 곳인지 물어보고, 고르면 dong·jibun 을 넣어 다시 부르세요. 한 단지처럼 합쳐 말하지 마세요' } };
+      const [hd, hj] = hit[0].split('|'); rows = rows.filter(r => okN(r) && r.dong === hd && String(r.jibun || '') === hj); nm = String(a.name || '').trim() || hj; if (T.rows.capped) rows.capped = T.rows.capped; }
+    /* 고객이 말한 나머지 조건(대표 12/31 17:16 '어떤 조건이든'): 가격·월세·층·직거래. 값이 안 적힌 거래는 조건에 맞는지 알 수 없어 빼고 그 수를 밝힘 */
+    const C = [], num = v => v != null && isFinite(+v), W0 = v => L.won(+v); let unk = 0;
+    const cut = (lo, hi, get, lab) => { if (!num(lo) && !num(hi)) return; if (num(lo) && num(hi) && +lo > +hi) throw new Error('range'); const cp = rows.capped; rows = rows.filter(r => { const v = get(r); if (v == null || !isFinite(+v)) { unk++; return false; } return (!num(lo) || +v >= +lo) && (!num(hi) || +v <= +hi); }); if (cp) rows.capped = cp; C.push(lab); };
+    const span = (lo, hi, f) => (num(lo) && num(hi) ? `${f(lo)}~${f(hi)}` : num(lo) ? `${f(lo)} 이상` : `${f(hi)} 이하`), rent = !!(L.KINDS[a.k] || {}).rent;
+    try { cut(a.price_min, a.price_max, r => (rent ? r.dep : r.amt), `${rent ? '보증금' : '거래가'} ${span(a.price_min, a.price_max, W0)}`); if (rent) cut(a.rent_min, a.rent_max, r => r.mon, `월세 ${span(a.rent_min, a.rent_max, v => `${(+v).toLocaleString('ko-KR')}만 원`)}`); cut(a.floor_min, a.floor_max, r => r.floor, `${span(a.floor_min, a.floor_max, v => (v < 0 ? `지하 ${-v}층` : `${v}층`))}`); }
+    catch (e) { return { ok: false, why: 'args', value: { msg: '조건의 아래 값이 위 값보다 커요 — 다시 확인해 부르세요' } }; }
+    if (a.direct && !rent) { const w = a.direct === 'only' ? 1 : 0, cp = rows.capped; rows = rows.filter(r => { if (r.direct == null) { unk++; return false; } return r.direct === w; }); if (cp) rows.capped = cp; C.push(w ? '직거래만' : '직거래 빼고'); }
     const X = T.all.tx, d0 = T.all.length ? String(T.all[T.all.length - 1].date) : '', last = [String((X && X.last) || '').replace(/\D/g, ''), String((T.all[0] && T.all[0].date) || '')].sort().pop();
     const y0 = (+today.slice(0, 4) - Math.ceil(back / 12)) + '0101', x0 = String((X && X.first) || '').replace(/\D/g, '');
-    const O = L.rangeTables(a.k, rows, { from: rg.from, to: rg.to, label: rg.label, g: T.code, gu: T.gu, dong: T.dong || a.dong || '', name: nm, last, loadedFrom: X ? (x0 > y0 ? x0 : y0) : d0 ? d0.slice(0, 6) + '01' : '', miss: X ? X.fail : [], deal: a.lease === 'jeonse' ? 'j' : a.lease === 'wolse' ? 'w' : '' });
+    const O = L.rangeTables(a.k, rows, { from: rg.from, to: rg.to, label: rg.label, g: T.code, gu: T.gu, dong: T.dong || a.dong || '', name: nm, last, loadedFrom: X ? (x0 > y0 ? x0 : y0) : d0 ? d0.slice(0, 6) + '01' : '', miss: X ? X.fail : [], deal: a.lease === 'jeonse' ? 'j' : a.lease === 'wolse' ? 'w' : '', order: a.order });
     if (!O) return { ok: false, why: 'nodata' };
-    const lab = [a.AB && a.AB.alabel, a.sub].filter(Boolean).join(' · '); if (lab) { O.value.cond = lab; O.tables.forEach(g => { g.cap = `${g.cap} · ${lab}`; }); }
+    const lab = [a.AB && a.AB.alabel, a.sub].concat(C).filter(Boolean).join(' · ');
+    if (unk) O.value.unknown = `조건에 맞는지 알 수 없는(층·직거래 여부가 안 적힌) 거래 ${unk}건은 뺐어요 — 답에 밝히세요`;
+    if (C.length) O.tables.forEach(g => { delete g.href; delete g.label; });   // 전체 목록 화면은 이 조건들을 받지 못함 — 조건이 풀린 목록으로 보내지 않음
+    if (a.other) O.value.not_applied = `'${a.other}' 조건은 이 거래 자료에 없어 거르지 못했어요 — 이 조건까지 맞춘 값처럼 말하지 말고, 적용하지 못했다고 먼저 밝히세요`; if (lab) { O.value.cond = lab; O.tables.forEach(g => { g.cap = `${g.cap} · ${lab}`; }); }
     return { ok: true, value: { range: O.value }, tradeTables: O.tables, range1: 1, asOf: `${rg.label} 계약(자료 끝 날 ${last.slice(0, 4)}.${last.slice(4, 6)}.${last.slice(6)})`,
       basis: ['국토교통부 실거래 신고(해제 거래 제외)'], src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
   }
