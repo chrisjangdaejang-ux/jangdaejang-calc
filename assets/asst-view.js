@@ -138,17 +138,18 @@
   /** 거래 줄에 준공연도(by)·세대수(hh) 붙이기 — 국토부 신고·건축물대장·K-apt 값 그대로(대표 12/31 17:25 '준공연도가 왜 자료에 없지?' — 자료에는 있는데 거래 줄로 옮길 때 버리던 것).
       아파트: 전월세 파일의 준공 + 점수 파일(sNN)·시설 파일(fac)의 준공·세대수 · 오피스텔·빌라: 시세 파일 · 단독·상가·건물·공장: 거래 줄에 이미 있음. 못 찾은 거래는 비워 둠(짐작 없음) */
   async function builtFill(k, rows, code, E, ix, wantHh, all) {
-    const J = p => Promise.resolve(E.loadAux(p)).catch(() => null), by = new Map(), hh = new Map(), lot = new Map(), key = (d, j, n) => [d, String(j || ''), n].join('|'), last = u => { const x = u[u.length - 1]; return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; };
+    const J = p => Promise.resolve(E.loadAux(p)).catch(() => null), by = new Map(), hh = new Map(), lot = new Map(), known = [], key = (d, j, n) => [d, String(j || ''), n].join('|'), last = u => { const x = u[u.length - 1]; return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; };
     const RF = { apt: 'rent/', rent: 'rent/', vrent: 'rent/v/', orent: 'rent/o/', villa: 'rent/v/', offi: 'rent/o/' }[k];
-    if (RF) { const d = await J(RF + code); for (const u of (d && Array.isArray(d.units) ? d.units : [])) if (Array.isArray(u) && +last(u).by > 0) by.set(key(u[0], u[3], u[1]), +last(u).by); }
+    if (RF) { const d = await J(RF + code); for (const u of (d && Array.isArray(d.units) ? d.units : [])) if (Array.isArray(u)) { known.push([u[0], u[3], u[1]]); if (+last(u).by > 0) by.set(key(u[0], u[3], u[1]), +last(u).by); } }
     if (/^(offi|orent)$/.test(k)) { const d = await J('offi/' + code); for (const u of (d && d.units) || []) if (u && +u.by > 0) by.set(key(u.d, u.j, u.n), +u.by); }
     if (/^(villa|vrent)$/.test(k)) { const d = await J('villa/' + code); for (const b of (d && d.b) || []) if (b && +b.y > 0) by.set(key(b.d, b.j, b.n), +b.y); }
     if (/^(apt|rent)$/.test(k)) { const sd = ((ix.sido || []).find(x => x.name === ((ix.sgg || {})[code] || {}).sido) || {}).id;
       if (sd && (wantHh || rows.some(r => !by.has(key(r.dong, r.jibun, r.name))))) { const [S, F] = await Promise.all([J(sd), wantHh ? J('fac/' + sd) : null]);
         for (const f of Object.keys((F && F.u) || {})) { const [c, d, j] = f.split('|'), pk = F.u[f].pk; if (c === code && Array.isArray(pk) && +pk[2] > 0) lot.set(d + '|' + j, +pk[2]); }   // pk = [총 주차, …, 세대수, 세대당]
+        for (const u of (S && S.units) || []) if (u[0] === code) known.push([u[1], u[8], u[2]]);
         for (const u of (S && S.units) || []) if (u[0] === code && u[9] && typeof u[9] === 'object') { const i = key(u[1], u[8], u[2]); if (+u[9].by > 0 && !by.has(i)) by.set(i, +u[9].by); if (+u[9].hh > 0) hh.set(i, +u[9].hh); } } }
     /* 시설 파일은 동·지번만 있음 → 그 지번에 단지 이름이 하나일 때만(같은 지번에 다른 단지가 있으면 어느 단지 값인지 몰라 비워 둠) */
-    const nms = new Map(); (all || rows).forEach(r => { const q = r.dong + '|' + String(r.jibun || ''); if (!nms.has(q)) nms.set(q, new Set()); nms.get(q).add(r.name); });
+    const nms = new Map(); const addN = (d, j, n) => { const q = d + '|' + String(j || ''); if (!nms.has(q)) nms.set(q, new Set()); if (n) nms.get(q).add(n); }; (all || rows).forEach(r => addN(r.dong, r.jibun, r.name)); known.forEach(x => addN(...x));   // 거래가 없는 단지도 단지 목록(점수·전월세·시세 파일)에 있으면 셈
     const hhOf = r => { const q = r.dong + '|' + String(r.jibun || ''); return hh.get(key(r.dong, r.jibun, r.name)) || (r.jibun && nms.get(q) && nms.get(q).size === 1 ? lot.get(q) : 0) || null; };
     return rows.map(r => Object.assign({}, r, { by: +r.by > 1900 ? +r.by : by.get(key(r.dong, r.jibun, r.name)) || null, hh: hhOf(r) }));
   }
@@ -189,7 +190,7 @@
       if (num(a.ppy_min) || num(a.ppy_max)) { if (rent) return NOPE('3.3㎡당 가격', []); const lf = L.KINDS[a.k].landFirst, sup = a.k === 'apt' && rows.filter(r => r.sup > 0).length >= rows.length * 0.7;   // 공급면적이 아직 덜 모인 곳은 거래를 버리지 않고 전용 기준으로(기준을 밝힘)
         if (a.k === 'apt' && !sup) ppyNote = '이 지역은 공급면적(평형) 자료가 아직 덜 모여 3.3㎡당 값을 전용면적으로 계산했어요 — 흔히 말하는 분양 평당가보다 높게 나온다고 답에 밝히세요'; cut(a.ppy_min, a.ppy_max, r => { const m = lf ? r.land || null : sup ? r.sup || null : r.area; return m && r.amt ? r.amt / m * 3.305785 : null; }, `${lf ? '대지' : sup ? '공급면적' : L.KINDS[a.k].basis} 3.3㎡당 ${span(a.ppy_min, a.ppy_max, W0)}`); } }
     catch (e) { return { ok: false, why: 'args', value: { msg: '조건의 아래 값이 위 값보다 커요 — 다시 확인해 부르세요' } }; }
-    if (a.share) { if (!T.all.some(r => r.share != null)) return NOPE('지분거래', []); keep(r => (a.share === 'only') === !!r.share, a.share === 'only' ? '지분거래만' : '지분거래 빼고'); }
+    if (a.share) { if (!T.all.some(r => r.share != null)) return NOPE('지분거래', []); keep(r => (r.share == null ? null : (a.share === 'only') === !!r.share), a.share === 'only' ? '지분거래만' : '지분거래 빼고'); }
     if (a.renew) { if (!rent) return NOPE('신규·갱신', []); keep(r => (r.renew ? r.renew === (a.renew === 'new' ? '신규' : '갱신') : null), a.renew === 'new' ? '신규 계약만' : '갱신 계약만'); }
     if (a.direct && rent) return NOPE('직거래 여부', []); if (!rent && (num(a.rent_min) || num(a.rent_max))) return NOPE('월세', []); if (!rent && a.lease) return NOPE('전세·월세 구분', []);
     if (a.direct) { const w = a.direct === 'only' ? 1 : 0, cp = rows.capped; rows = rows.filter(r => { if (r.direct == null) { unk++; return false; } return r.direct === w; }); if (cp) rows.capped = cp; C.push(w ? '직거래만' : '직거래 빼고'); }
