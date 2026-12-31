@@ -120,6 +120,18 @@ table.calc{width:100%;border-collapse:collapse;font-size:15px;margin:0 0 12px}
 table.calc td{padding:8px 2px;font-variant-numeric:tabular-nums}
 table.calc td:last-child{text-align:right;font-weight:700;white-space:nowrap}
 table.calc tr.tot td{border-top:2px solid var(--text);font-weight:900;font-size:16px}
+/* 12/31 큰 글씨(130%·160%)에서 계산 근거 표의 항목 이름이 한 글자씩 세로로 쪼개지고('공/시/가/격') 금액 오른쪽이 잘리던 것
+   → 칸 폭이 글자 14개보다 좁아지면(보통 글씨 360px 휴대폰은 그대로) 항목 위·금액 아래 두 줄로 */
+details.how,.nx27{container-type:inline-size}
+table.calc td:first-child{word-break:keep-all}
+@container (max-width:14em){
+  table.calc,table.calc tbody,table.calc tr,table.calc td{display:block}
+  table.calc tr{padding:7px 0;border-bottom:1px solid var(--line)}
+  table.calc td{padding:1px 2px}
+  table.calc td:last-child{white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+  table.calc tr.tot{border-top:2px solid var(--text);border-bottom:0}
+  table.calc tr.tot td{border-top:0}
+}
 .law{font-size:13.5px;color:var(--sub3);margin:0 0 12px;line-height:1.6}
 .panel{margin:18px 20px 0}
 .panel h2{margin-bottom:6px}

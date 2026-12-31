@@ -6,6 +6,7 @@
    ④ 화면 가로 넘침 ⑤ undefined·NaN·null·[object 같은 깨진 글 ⑥ 같은 낱말 두 번 ⑦ 페이지 오류
    결과 원문: /tmp/page-sweep/mine-<씨앗>.json */
 const fs = require('fs'), path = require('path'), http = require('http'), { execFileSync } = require('child_process');
+const { bigFit } = require('./fit');
 const ROOT = path.join(__dirname, '..', '..'), JD = process.env.JD_GIT || '';
 const N = +(process.argv[2] || 30), SEED = process.argv[3] || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 if (!JD) { console.log('JD_GIT 이 없어 건너뜀(jangdaejang-data 저장소 경로)'); process.exit(0); }
@@ -125,7 +126,7 @@ srv.listen(0, '127.0.0.1', async () => {
         if (res.sw > res.W + 1) rec.fails.push('④ 화면 가로 넘침 ' + res.sw + 'px > ' + res.W + ' — ' + res.over);
       } catch (e) { if (e !== 0) rec.fails.push('시험 오류: ' + String(e && e.message || e).slice(0, 120)); }
       if (errs.length) rec.fails.push('⑦ 페이지 오류: ' + errs[0].slice(0, 120));
-      out.push(rec); await p.close();
+      await bigFit(p, w, rec, rec.kind || 'x'); out.push(rec); await p.close();
       process.stdout.write(rec.fails.length ? '✗' : rec.warns.length ? '·' : '✓');
     }
     await ctx.close();

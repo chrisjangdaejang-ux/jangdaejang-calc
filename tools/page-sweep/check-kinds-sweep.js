@@ -8,6 +8,7 @@
               ⑧ 같은 낱말 두 번·NaN·undefined ⑨ 페이지 오류.  주의: 직접 골라야 함(후보 수)·지역 직접 골라야 함·비교 안 함
    결과 원문: /tmp/page-sweep/check-kinds-<씨앗>.json */
 const fs = require('fs'), path = require('path'), http = require('http'), { execFileSync } = require('child_process');
+const { bigFit } = require('./fit');
 const ROOT = path.join(__dirname, '..', '..'), JD = process.env.JD_GIT || '';
 const ID = require('./identity.js');
 const N = +(process.argv[2] || 32), SEED = process.argv[3] || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
@@ -190,6 +191,7 @@ async function runOne(ctx, base, x, W) {
   /* 알려진 원인 꼬리표(사람이 읽기 쉽게) */
   if (x.noSale && rec.fails.some(f => /^⑤/.test(f))) rec.tag = '매매 실거래 없는 단지(전월세만) — 아파트 찾기가 매매 자료로만 찾음';
   else if (rec.fails.some(f => /평형을 확인|평형을 하나로/.test(f))) rec.tag = '평 → 평형 고르기(pickAptBand, ChatGPT calc #315)';
+  await bigFit(p, W, rec, x.kind);
   await p.close();
   return rec;
 }

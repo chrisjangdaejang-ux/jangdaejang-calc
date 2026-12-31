@@ -8,6 +8,7 @@
    ④ 단지별 진단의 예상 최저 당첨 가점이 0~84 밖 · '가능성 높음'인데 내 점수가 예상 최저 가점보다 낮음 ⑤ undefined·NaN·null·[object 같은 깨진 글 ⑥ 화면 가로 넘침 ⑦ 페이지 오류 ⑧ 질문 진행이 막힘
    결과 원문: /tmp/page-sweep/chungyak-<씨앗>.json */
 const fs = require('fs'), path = require('path'), http = require('http'), { execFileSync } = require('child_process');
+const { bigFit } = require('./fit');
 const ROOT = path.join(__dirname, '..', '..'), JD = process.env.JD_GIT || '';
 const N = +(process.argv[2] || 30), SEED = process.argv[3] || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 if (!JD) { console.log('JD_GIT 이 없어 건너뜀(jangdaejang-data 저장소 경로)'); process.exit(0); }
@@ -154,7 +155,7 @@ srv.listen(0, '127.0.0.1', async () => {
         }
       } catch (e) { rec.fails.push('시험 오류: ' + String(e && e.message || e).slice(0, 140)); }
       if (errs.length) rec.fails.push('⑦ 페이지 오류: ' + errs[0].slice(0, 120));
-      out.push(rec); await p.close();
+      await bigFit(p, w, rec, rec.kind || 'x'); out.push(rec); await p.close();
       process.stdout.write(rec.fails.length ? '✗' : rec.warns.length ? '·' : '✓');
     }
     /* 2) 가점 바로 넣기(주소 ?score=&sido= 와 칸에 넣기 번갈아) */
@@ -184,7 +185,7 @@ srv.listen(0, '127.0.0.1', async () => {
         }
       } catch (e) { rec.fails.push('시험 오류: ' + String(e && e.message || e).slice(0, 140)); }
       if (errs.length) rec.fails.push('⑦ 페이지 오류: ' + errs[0].slice(0, 120));
-      out.push(rec); await p.close();
+      await bigFit(p, w, rec, rec.kind || 'x'); out.push(rec); await p.close();
       process.stdout.write(rec.fails.length ? '✗' : rec.warns.length ? '·' : '✓');
     }
     await ctx.close();

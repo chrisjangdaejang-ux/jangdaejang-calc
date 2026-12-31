@@ -8,6 +8,7 @@
               ⑨ 종류 전환(아파트 ↔ 상가·건물) 뒤 화면이 비거나 오류.  지역만 검색: '지도에서 이 지역 보기' 줄이 있고 누르면 지도가 그 지역으로 움직이는지. 주의: 맨 위 결과가 아님·카드 최근 시세 없음·흔한 이름을 지역 없이 검색
    결과 원문: /tmp/page-sweep/map-<씨앗>.json */
 const fs = require('fs'), path = require('path'), http = require('http'), { execFileSync } = require('child_process');
+const { bigFit } = require('./fit');
 const ROOT = path.join(__dirname, '..', '..'), JD = process.env.JD_GIT || '';
 const N = +(process.argv[2] || 32), SEED = process.argv[3] || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const WIDTHS = (process.env.WIDTHS || '360,1280').split(',').map(Number);
@@ -163,7 +164,7 @@ srv.listen(0, '127.0.0.1', async () => {
         const s = await p.evaluate(OVER); if (s.sw > s.W + 1) rec.fails.push(`⑥ 가로 넘침 ${s.sw}px — ${s.o}`);
       } catch (e) { if (e !== 0) rec.fails.push('시험 오류: ' + String(e.message || e).slice(0, 120)); }
       if (errs.length) rec.fails.push('⑧ 페이지 오류: ' + errs[0].slice(0, 120));
-      out.push(rec); process.stdout.write(rec.fails.length ? '✗' : rec.warns.length ? '·' : '✓');
+      await bigFit(p, w, rec, 'map'); out.push(rec); process.stdout.write(rec.fails.length ? '✗' : rec.warns.length ? '·' : '✓');
     }
     await p.close(); await ctx.close();
   }

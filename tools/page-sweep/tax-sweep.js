@@ -13,6 +13,7 @@
    ⑤ undefined·NaN·null·[object 같은 깨진 글 ⑥ 화면 가로 넘침 ⑦ 페이지 오류 ⑧ 결과가 안 나옴 ⑨ 잘못된 값(0·음수·글자)을 받아 계산함
    결과 원문: /tmp/page-sweep/tax-<씨앗>.json */
 const fs = require('fs'), path = require('path'), http = require('http'), { execFileSync } = require('child_process');
+const { bigFit } = require('./fit');
 const ROOT = path.join(__dirname, '..', '..'), JD = process.env.JD_GIT || '';
 const N = +(process.argv[2] || 40), SEED = process.argv[3] || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 if (!JD) { console.log('JD_GIT 이 없어 건너뜀(jangdaejang-data 저장소 경로)'); process.exit(0); }
@@ -138,7 +139,7 @@ srv.listen(0, '127.0.0.1', async () => {
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
     await ctx.addInitScript(() => { try { localStorage.clear(); sessionStorage.clear(); } catch (e) {} });
     const open = async (go) => { const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); await p.goto(base, { waitUntil: 'load' }); await sleep(300); if (go) { await p.click(`[data-go="${go}"]`); await sleep(200); } return { p, errs }; };
-    const done = async (rec, p, errs) => { if (errs.length) rec.fails.push('⑦ 페이지 오류: ' + errs[0].slice(0, 120)); out.push(rec); await p.close(); process.stdout.write(rec.fails.length ? '✗' : rec.warns.length ? '·' : '✓'); };
+    const done = async (rec, p, errs) => { if (errs.length) rec.fails.push('⑦ 페이지 오류: ' + errs[0].slice(0, 120)); await bigFit(p, w, rec, rec.kind); out.push(rec); await p.close(); process.stdout.write(rec.fails.length ? '✗' : rec.warns.length ? '·' : '✓'); };
 
     /* 1) 주택 취득세 */
     for (const a of A) {
