@@ -40,12 +40,19 @@ const run = (tool, args, e) => TL.run({ id: 't', tool, args }, e || E()), A = x 
   price.units.push(u('조건', '9', [[20260101, 84, 1, 50000, 0], [20260102, 84, 5, 60000, 1], [20260103, 84, 15, 70000, 0], [20260104, 84, null, 80000, null]]));
   const B = x => run('area_trades', A(Object.assign({ name: '조건' }, x))), n = r => r.ok && r.value.range.n;
   r = await B({ price_min: 60000, price_max: 70000 }); is('가격 범위(끝 포함)', n(r) === 2 && /거래가 6억 원~7억 원/.test(r.value.range.cond), r); is('조건이 풀린 전체 목록으로 보내지 않음', r.tradeTables.every(g => !g.href));
-  r = await B({ floor_min: 5 }); is('층 조건 · 층이 안 적힌 거래는 빼고 밝힘', n(r) === 2 && /1건은 뺐/.test(r.value.range.unknown), r);
+  r = await B({ floor_min: 5 }); is('층 조건 · 층이 안 적힌 거래는 빼고 밝힘', n(r) === 2 && /층·직거래 여부가 안 적힌 거래 1건/.test(r.value.range.unknown), r);
   r = await B({ direct: 'exclude' }); is('직거래 빼고(모르는 거래 밝힘)', n(r) === 2 && /1건/.test(r.value.range.unknown), r); r = await B({ direct: 'only' }); is('직거래만', n(r) === 1);
   r = await B({ order: 'low' }); is('싼 순', r.value.range.top[0].amt === 50000 && /낮은 값 순/.test(r.tradeTables[1].cap) && r.value.range.n === 4, r); r = await B({ order: 'high' }); is('비싼 순', r.value.range.top[0].amt === 80000);
-  r = await B({ other: '2015년 이후 준공' }); is('자료에 없는 조건은 적용 못 했다고', /2015년 이후 준공/.test(r.value.range.not_applied) && /먼저 밝/.test(r.value.range.not_applied));
+  r = await B({ other: '남향' }); is('자료에 없는 조건은 적용 못 했다고', /남향/.test(r.value.range.not_applied) && /먼저 밝/.test(r.value.range.not_applied));
   r = await B({ price_min: 70000, price_max: 60000 }); is('거꾸로 된 가격', !r.ok && r.why === 'args');
   r = await B({ price_max: 100 }); is('맞는 거래가 없으면 0건(다른 값으로 대신하지 않음)', n(r) === 0 && r.tradeTables.length === 1, r);
+  /* 준공연도·세대수(대표 12/31 17:25) */
+  { const D = { 'price/11111': price, 'rent/11111': { units: [['시험동', '조건', '84㎡대', '9', 84, { by: 2018 }], ['시험동', '가람', '84㎡대', '1', 84, { by: 1999 }]] }, s99: { units: [['11111', '시험동', '나래', '84㎡대', 84, 0, [], '', '3', { by: 2020, hh: 300 }]] }, 'fac/s99': { u: { '11111|시험동|9': { pk: [100, 1, 1, 0.1] }, '11111|시험동|1': { pk: [2000, 0, 1500, 1.3] } } } };
+    const e = () => E({ ix: { sgg: ix.sgg, sido: [{ id: 's99', name: '시험시' }] }, loadAux: async p => D[p] || null }), q = x => run('area_trades', A(x), e());
+    r = await q({ built_min: 2015 }); is('2015년 이후 준공(조건 4건 + 나래 1건), 모르는 거래 수 밝힘', r.value.range.n === 5 && /2015년 이상 준공/.test(r.value.range.cond) && /준공연도가 확인되지 않은 거래 \d+건/.test(r.value.range.unknown) && /뺐어요/.test(r.tradeTables[0].note), r);
+    r = await q({ built_max: 2000 }); is('오래된 곳', r.value.range.n === 12, r.value); r = await q({ hh_min: 1000 }); is('1,000세대 이상', r.value.range.n === 12 && /1,000세대 이상/.test(r.value.range.cond), r.value);
+    r = await q({ hh_min: 200, hh_max: 500, built_min: 2015 }); is('세대수·준공 함께', r.value.range.n === 1, r.value);
+    r = await run('area_trades', { kind: 'land', region: '시험구', built_min: 2015, from: '2026' }, E({ loadAux: async p => null })); is('토지는 준공 조건을 걸 수 없음(0건이라고 하지 않음)', !r.ok, r); }
   /* 일부만 있는 달 */
   { const O = L.rangeTables('apt', [{ date: '20260620', dong: '시험동', name: '가람', area: 84, amt: 1000 }], { from: '20260601', to: '20260630', loadedFrom: '20260615', last: '20261231' }); is('일부만 있는 달은 전체라고 하지 않음', O.value.complete === false && O.value.months[0].state === '일부만 있음' && /전체 건수라고 하지 말고/.test(O.value.use), O.value); }
   /* 전월세: 전세·월세, 신규·갱신 따로 */
