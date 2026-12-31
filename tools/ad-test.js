@@ -278,21 +278,26 @@ check('하루 문의 상한', !r.ok && /카카오톡/.test(r.err), r);
   const ago = n => ymd(new Date(Date.now() - n * 86400000)), H = sheets[T.SH_AQ].rows[0], S0 = sheets[T.SH_AQ].rows.slice(), wr = '주간 현장 보고서(기본)';
   const mk = (id, st, day, prod) => { const r = H.map(() => ''); r[AQ['id']] = id; r[AQ['접수일']] = ago(500); r[AQ['처리상태']] = st; r[AQ['처리일']] = day; r[AQ['관심상품']] = prod || '기타·제휴'; r[AQ['연락처']] = '010-0000-0000'; return r; };
   const L = [mk('done', '완료', ago(367)), mk('done364', '완료', ago(364)), mk('new', '접수', ''), mk('contract', '계약', ago(400), wr), mk('wdone', '완료', ago(400), wr),
-    mk('cancel', '취소', new Date(Date.now() - 400 * 86400000), wr), mk('stop', '해지', ago(400), wr), mk('stopNew', '해지', ago(366), wr), mk('odd', '통화함', ago(400)), mk('noday', '완료', '')];
+    mk('cancel', '취소', new Date(Date.now() - 400 * 86400000), wr), mk('stop', '해지', ago(400), wr), mk('stopNew', '해지', ago(366), wr), mk('odd', '통화함', ago(400)), mk('noday', '완료', ''),
+    mk('noprod', '완료', ago(400)), mk('oldprod', '완료', ago(400), '예전 상품'), mk('mail', '완료', ago(400)), mk('bad1', '완료', '2025-02-31'), mk('bad2', '해지', '2025-02-31'), mk('bad3', '취소', '2025-00-00')];
+  L[10][AQ['관심상품']] = ''; L[12][AQ['보고서 이메일']] = 'qa@example.invalid';
   sheets[T.SH_AQ].rows.length = 0; sheets[T.SH_AQ].rows.push(H, ...L);
   const A = T.ADC, ad = sheets['분양광고'].rows, r0 = ad.findIndex(x => x[0] === idP), r1 = ad.findIndex(x => x[0] === idO), b0 = ad[r0].slice();
   ad[r0][A['종료일']] = ago(367);
   const ids = () => sheets[T.SH_AQ].rows.slice(1).map(x => x[0]).join(), all = ids();
   let k = ctx.cleanInquiries();
-  check('기본은 세기만: 아무것도 지우지 않고 대상·확인 필요 수만', ids() === all && !!ad[r0][A['연락처']] && k.on === false && k.aq === 3 && k.ask === 5 && k.ad === 1 && k.gone === 0, k);
+  check('기본은 세기만: 아무것도 지우지 않고 대상·확인 필요 수만', ids() === all && !!ad[r0][A['연락처']] && k.on === false && k.aq === 3 && k.ask === 11 && k.ad === 1 && k.gone === 0, k);
   const log = sheets['보관정리'].rows; check('기록은 숫자만·하루 한 줄', log.length === 2 && log[1][1] === '세기만' && (ctx.cleanInquiries(), log.length === 2) && !/010-|완료|김/.test(JSON.stringify(log[1])));
   props.INQ_CLEAN = 'on'; k = ctx.cleanInquiries();
-  check('켠 뒤: 1년 지난 완료·취소·해지만 삭제', ids() === 'done364,new,contract,wdone,stopNew,odd,noday' && k.gone === 4, [ids(), k]);
+  check('켠 뒤: 1년 지난 완료·취소·해지만 삭제', ids() === 'done364,new,contract,wdone,stopNew,odd,noday,noprod,oldprod,mail,bad1,bad2,bad3' && k.gone === 4, [ids(), k]);
   check('계약 중인 보고서 고객은 발송 기록이 없거나 실패했어도 남음', ids().includes('contract') && ids().includes('wdone') && !sheets['주간현장보고서']);
   check('1년 지난 분양 광고: 연락처 칸만 비우고 기록은 남김', ['담당자', '연락처', '상담받을이메일'].every(h => ad[r0][A[h]] === '') && ad[r0][A['단지명']] === b0[A['단지명']] && ad[r0][A['회사명']] === b0[A['회사명']]);
   check('진행 중 광고 연락처는 그대로 · 두 번 돌려도 더 지우지 않음', !!ad[r1][A['연락처']] && ctx.cleanInquiries().gone === 0);
-  const g = sheets[T.SH_AQ].getDataRange; sheets[T.SH_AQ].getDataRange = () => { throw new Error('시트 읽기 실패'); };
-  check('읽기 실패는 기록에 남고 지우지 않음', /읽기 실패/.test(ctx.cleanInquiries().err) && /읽기 실패/.test(log[log.length - 1][6])); sheets[T.SH_AQ].getDataRange = g;
+  const g = sheets[T.SH_AQ].getDataRange; sheets[T.SH_AQ].getDataRange = () => { throw new Error('fixture private contact qa@example.invalid'); };
+  k = ctx.cleanInquiries(); check('읽기 실패: 단계만 기록하고 오류 원문(개인정보)은 적지 않음', /문의 읽기 실패/.test(k.err) && /문의 읽기 실패/.test(log[log.length - 1][6]) && !/example|fixture/.test(JSON.stringify(log))); sheets[T.SH_AQ].getDataRange = g;
+  { const rs = sheets[T.SH_AQ].rows, h0 = rs[0].slice(), row = mk('swap', '계약', ago(400)), a1 = AQ['처리상태'], a2 = AQ['메모']; row[a2] = '계약'; row[a1] = '완료'; [rs[0][a1], rs[0][a2]] = [rs[0][a2], rs[0][a1]]; rs.push(row); ad[r0][A['연락처']] = '02-000-0000';
+    k = ctx.cleanInquiries(); check('칸 순서가 바뀐 시트: 두 시트 모두 아무것도 지우지 않고 멈춤', k.gone === 0 && /칸 이름/.test(k.err) && ids().includes('swap') && ad[r0][A['연락처']] === '02-000-0000', k); rs[0] = h0; rs.pop(); }
+  { ad[r0][A['종료일']] = '2025-02-31'; k = ctx.cleanInquiries(); check('분양 광고 종료일이 없는 날짜면 비우지 않음', ad[r0][A['연락처']] === '02-000-0000' && k.gone === 0, k); }
   check('매일 도는 실행에 연결됨', /function alertsDaily\(\) \{\n  try \{ withLock\(cleanInquiries\)/.test(src));
   delete props.INQ_CLEAN; delete sheets['보관정리']; ad[r0] = b0; sheets[T.SH_AQ].rows.length = 0; sheets[T.SH_AQ].rows.push(...S0);
 }
