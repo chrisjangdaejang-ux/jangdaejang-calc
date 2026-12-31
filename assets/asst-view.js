@@ -137,25 +137,47 @@
   const nmKey = x => String(x || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, '').replace(/아파트$/, '');
   /** 거래 줄에 준공연도(by)·세대수(hh) 붙이기 — 국토부 신고·건축물대장·K-apt 값 그대로(대표 12/31 17:25 '준공연도가 왜 자료에 없지?' — 자료에는 있는데 거래 줄로 옮길 때 버리던 것).
       아파트: 전월세 파일의 준공 + 점수 파일(sNN)·시설 파일(fac)의 준공·세대수 · 오피스텔·빌라: 시세 파일 · 단독·상가·건물·공장: 거래 줄에 이미 있음. 못 찾은 거래는 비워 둠(짐작 없음) */
+  /* 보조 파일 읽기 규칙(12/31 QA 뒤 새로 씀): 원본 줄은 여기서 한 번만 읽어 { c 구코드, d 동, j 지번, n 이름, by 준공, hh 세대수 } 로 바꾸고, 아래에서는 그 값만 씀.
+     값 규칙은 모든 파일 같음 — 글자는 글자만, 구코드는 숫자 5자리(글자·수 모두 같은 글자로), 연도·세대수는 범위 안 정수만(수 또는 숫자 글자). 비어 있음(null·undefined·0·'')은 '모름', 그 밖의 모양은 틀린 줄 → 그 파일은 '다 받음'이 아님 */
+  const BAD = {}, vTxt = (x, may) => (typeof x === 'string' && (may || x.trim()) ? x : BAD), vLot = x => (x == null ? '' : typeof x === 'string' ? x : Number.isInteger(x) && x >= 0 ? String(x) : BAD),
+    vCode = x => ((typeof x === 'string' && /^\d{5}$/.test(x)) || (Number.isInteger(x) && x >= 10000 && x <= 99999) ? String(x) : BAD),
+    vInt = (lo, hi) => x => { if (x == null || x === '' || x === 0) return null; const n = typeof x === 'number' ? x : typeof x === 'string' && /^\d{1,6}$/.test(x) ? +x : NaN; return Number.isInteger(n) && n >= lo && n <= hi ? n : BAD; }, vYear = vInt(1900, 2100), vHh = vInt(1, 50000);
+  const obj = x => !!x && typeof x === 'object' && !Array.isArray(x), sc = x => (x == null || typeof x !== 'object' ? {} : obj(x) ? x : BAD);   // 점수 칸(u[9])은 1·null 이면 값 없음
+  const AUX = {
+    rent: { k: 'units', f: u => { const x = u[u.length - 1]; return { d: vTxt(u[0]), n: vTxt(u[1], 1), j: vLot(u[3]), by: obj(x) ? vYear(x.by) : null }; }, arr: 1 },
+    offi: { k: 'units', f: u => ({ d: vTxt(u.d), n: vTxt(u.n, 1), j: vLot(u.j), by: vYear(u.by) }) },
+    villa: { k: 'b', f: b => ({ d: vTxt(b.d), n: vTxt(b.n, 1), j: vLot(b.j), by: vYear(b.y) }) },
+    score: { k: 'units', f: u => { const x = sc(u[9]); return x === BAD ? { d: BAD } : { c: vCode(u[0]), d: vTxt(u[1]), n: vTxt(u[2]), j: vLot(u[8]), by: vYear(x.by), hh: vHh(x.hh) }; }, arr: 1 }
+  };
+  async function auxRows(E, kind, p) {
+    let d = null; try { d = await E.loadAux(p); } catch (e) { d = null; }
+    const S = AUX[kind], A = d && d[S.k]; if (!Array.isArray(A) || !A.length) return { rows: [], full: false };
+    let full = true; const rows = []; A.forEach(x => { if (S.arr ? !Array.isArray(x) : !obj(x)) { full = false; return; } const r = S.f(x); if (Object.values(r).indexOf(BAD) >= 0) { full = false; for (const q of ['by', 'hh']) if (r[q] === BAD) r[q] = null; if (Object.values(r).indexOf(BAD) >= 0) return; } rows.push(r); });
+    return { rows, full };
+  }
+  async function facRows(E, p, code) {   // 시설 파일: '구|동|지번'(같은 지번에 단지가 여럿이면 '|이름'까지) → pk = [총 주차, …, 세대수, 세대당]
+    let d = null; try { d = await E.loadAux(p); } catch (e) { d = null; }
+    if (!d || !obj(d.u)) return { rows: [], full: false };
+    let full = true; const rows = []; Object.keys(d.u).forEach(k => { const q = k.split('|'); if (q[0] !== code) return; const u = d.u[k], pk = obj(u) ? u.pk : BAD; if (q.length < 3 || q.length > 4 || !q[1] || (q.length === 4 && !q[3].trim()) || pk === BAD) { full = false; return; } if (pk == null) return; const hh = Array.isArray(pk) ? vHh(pk[2]) : BAD; if (hh === BAD) { full = false; return; } if (hh) rows.push({ d: q[1], j: q[2], n: q[3] || '', hh }); else if (q[3]) rows.push({ d: q[1], j: q[2], n: q[3], hh: null }); });
+    return { rows, full };
+  }
   async function builtFill(k, rows, code, E, ix, wantHh, all, note) {
-    const got = {}, miss = [], str = x => typeof x === 'string' && x.trim() !== '', lotOk = x => x == null || typeof x === 'string' || typeof x === 'number',
-      /* 파일 모양 확인(모든 보조 자료 한 곳): 배열이고 비지 않았고 모든 줄에 동·이름이 제대로 있을 때만 '받음'. 틀린 줄이 섞이면 맞는 줄은 쓰되 '다 받음'으로 보지 않음 */
-      J = async (p, k, ok) => { let d = null; try { d = await E.loadAux(p); } catch (e) { d = null; } const A = d && d[k]; if (!Array.isArray(A) || !A.length) { miss.push(p); return { [k]: [] }; } const L = A.filter(x => { try { return !!ok(x); } catch (e) { return false; } }); if (L.length === A.length) got[p] = 1; else miss.push(p); return { [k]: L }; },
-      isR = u => Array.isArray(u) && str(u[0]) && typeof u[1] === 'string' && lotOk(u[3]), isO = u => u && str(u.d) && typeof u.n === 'string' && lotOk(u.j), isB = b => b && str(b.d) && typeof b.n === 'string' && lotOk(b.j), isS = u => Array.isArray(u) && /^\d{5}$/.test(String(u[0])) && str(u[1]) && str(u[2]) && lotOk(u[8]), by = new Map(), hh = new Map(), lot = new Map(), known = []; let masters = false; const key = (d, j, n) => [d, String(j || ''), n].join('|'), last = u => { const x = u[u.length - 1]; return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; };
-    const RF = { apt: 'rent/', rent: 'rent/', vrent: 'rent/v/', orent: 'rent/o/', villa: 'rent/v/', offi: 'rent/o/' }[k];
-    if (RF) { const d = await J(RF + code, 'units', isR); for (const u of (d && Array.isArray(d.units) ? d.units : [])) if (Array.isArray(u)) { known.push([u[0], u[3], u[1]]); if (+last(u).by > 0) by.set(key(u[0], u[3], u[1]), +last(u).by); } }
-    if (/^(offi|orent)$/.test(k)) { const d = await J('offi/' + code, 'units', isO); for (const u of (d && d.units) || []) if (u && +u.by > 0) by.set(key(u.d, u.j, u.n), +u.by); }
-    if (/^(villa|vrent)$/.test(k)) { const d = await J('villa/' + code, 'b', isB); for (const b of (d && d.b) || []) if (b && +b.y > 0) by.set(key(b.d, b.j, b.n), +b.y); }
+    const by = new Map(), hh = new Map(), lot = new Map(), nms = new Map(), named = new Map(), miss = []; let masters = false;
+    const key = r => [r.d, r.j, r.n].join('|'), kr = r => ({ d: r.dong, j: String(r.jibun || ''), n: r.name }), addN = r => { const q = r.d + '|' + r.j; if (!nms.has(q)) nms.set(q, new Set()); if (r.n) nms.get(q).add(r.n); };
+    const take = (R, p, over) => { if (!R.full) miss.push(p); R.rows.forEach(r => { addN(r); if (r.by && (over || !by.has(key(r)))) by.set(key(r), r.by); if (r.hh) hh.set(key(r), r.hh); }); return R; };
+    const RF = { apt: 'rent/', rent: 'rent/', vrent: 'rent/v/', orent: 'rent/o/', villa: 'rent/v/', offi: 'rent/o/' }[k], R1 = RF ? take(await auxRows(E, 'rent', RF + code), RF + code, 1) : null;
+    if (/^(offi|orent)$/.test(k)) take(await auxRows(E, 'offi', 'offi/' + code), 'offi/' + code, 1);
+    if (/^(villa|vrent)$/.test(k)) take(await auxRows(E, 'villa', 'villa/' + code), 'villa/' + code, 1);
     if (/^(apt|rent)$/.test(k)) { const sd = ((ix.sido || []).find(x => x.name === ((ix.sgg || {})[code] || {}).sido) || {}).id;
-      if (sd && (wantHh || rows.some(r => !by.has(key(r.dong, r.jibun, r.name))))) { const [S, F] = await Promise.all([J(sd, 'units', isS), wantHh ? Promise.resolve(E.loadAux('fac/' + sd)).then(d => (d && d.u && typeof d.u === 'object' && !Array.isArray(d.u) ? d : null)).catch(() => null) : null]); if (wantHh && !F) miss.push('fac/' + sd); masters = !!(got[sd] && got['rent/' + code] && (S.units.some(u => String(u[0]) === code)));   // 그 구 줄이 하나도 없으면 다른 지역 파일일 수 있음
-        for (const f of Object.keys((F && F.u) || {})) { const [c, d, j] = f.split('|'), pk = (F.u[f] || {}).pk; if (c === code && Array.isArray(pk) && +pk[2] > 0) lot.set(d + '|' + j, +pk[2]); }   // pk = [총 주차, …, 세대수, 세대당]
-        for (const u of (S && S.units) || []) if (u[0] === code) known.push([u[1], u[8], u[2]]);
-        for (const u of (S && S.units) || []) if (u[0] === code && u[9] && typeof u[9] === 'object') { const i = key(u[1], u[8], u[2]); if (+u[9].by > 0 && !by.has(i)) by.set(i, +u[9].by); if (+u[9].hh > 0) hh.set(i, +u[9].hh); } } }
-    /* 시설 파일은 동·지번만 있음 → 그 지번에 단지 이름이 하나일 때만(같은 지번에 다른 단지가 있으면 어느 단지 값인지 몰라 비워 둠). 그 판단에 쓰는 단지 목록(점수·전월세 파일)을 둘 다 제대로 받았을 때만 — 하나라도 못 받으면 '다른 단지 없음'으로 보지 않음 */
-    const nms = new Map(); const addN = (d, j, n) => { const q = d + '|' + String(j || ''); if (!nms.has(q)) nms.set(q, new Set()); if (n) nms.get(q).add(n); }; (all || rows).forEach(r => addN(r.dong, r.jibun, r.name)); known.forEach(x => addN(...x));   // 거래가 없는 단지도 단지 목록(점수·전월세·시세 파일)에 있으면 셈
-    const hhOf = r => { const q = r.dong + '|' + String(r.jibun || ''); return hh.get(key(r.dong, r.jibun, r.name)) || (masters && r.jibun && nms.get(q) && nms.get(q).size === 1 ? lot.get(q) : 0) || null; };
+      if (!sd) miss.push('sido'); else if (wantHh || rows.some(r => !by.has(key(kr(r))))) {
+        const [S0, F] = await Promise.all([auxRows(E, 'score', sd), wantHh ? facRows(E, 'fac/' + sd, code) : null]), S = { full: S0.full, rows: S0.rows.filter(r => r.c === code) }; take(S, sd, 0);
+        if (F) { if (!F.full) miss.push('fac/' + sd); F.rows.forEach(r => { if (!r.n) { lot.set(r.d + '|' + r.j, r.hh); return; } addN(r); const i = [r.d, r.j, nmKey(r.n)].join('|'); if (r.hh) named.set(i, named.has(i) && named.get(i) !== r.hh ? null : r.hh); }); }
+        masters = !!(S.full && S.rows.length && R1 && R1.full); } }
+    (all || rows).forEach(r => addN(kr(r)));   // 거래가 없는 단지도 단지 목록(점수·전월세 파일)에 있으면 셈
+    /* 시설 파일은 동·지번만 있음 → 그 지번에 단지 이름이 하나일 때만, 그리고 그 판단에 쓰는 단지 목록 둘을 빠짐없이 제대로 받았을 때만 씀 */
+    const hhOf = r => { const q = r.d + '|' + r.j, N = nms.get(q); return hh.get(key(r)) || named.get([r.d, r.j, nmKey(r.n)].join('|')) || (masters && r.j && N && N.size === 1 ? lot.get(q) : null) || null; };
     if (note) note.miss = miss;
-    return rows.map(r => Object.assign({}, r, { by: +r.by > 1900 ? +r.by : by.get(key(r.dong, r.jibun, r.name)) || null, hh: hhOf(r) }));
+    return rows.map(r => { const o = vYear(r.by); return Object.assign({}, r, { by: (o !== BAD && o) || by.get(key(kr(r))) || null, hh: hhOf(kr(r)) }); });
   }
   async function rangeRun(a, E) {
     const L = TLS(), today = String(E.today || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)).replace(/\D/g, ''), rg = L && L.rangeOf ? L.rangeOf(a.from, a.to, today) : null;
