@@ -170,20 +170,33 @@
     const span = (lo, hi, f) => (num(lo) && num(hi) ? `${f(lo)}~${f(hi)}` : num(lo) ? `${f(lo)} 이상` : `${f(hi)} 이하`), rent = !!(L.KINDS[a.k] || {}).rent;
     { const cp = rows.capped; rows = L.filter(rows, { from: rg.from, to: rg.to }); if (cp) rows.capped = cp; }   // 뺀 거래 수도 말한 기간 안에서만 셈
     const wantB = num(a.built_min) || num(a.built_max), wantH = num(a.hh_min) || num(a.hh_max); let unkB = 0;
-    if ((wantB || wantH) && !/^(land|hrent)$/.test(a.k) && !(wantH && !/^(apt|rent)$/.test(a.k))) { const ix = E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null) || {}, cp = rows.capped; rows = await builtFill(a.k, rows, T.code, E, ix, wantH); if (cp) rows.capped = cp; }
-    else if (wantB || wantH) return { ok: false, why: 'nodata', value: { msg: `이 종류(${L.KINDS[a.k].t}) 거래에는 ${wantB && /^(land|hrent)$/.test(a.k) ? '준공연도' : '세대수'}가 없어요 — 이 조건은 걸 수 없다고 밝히고, 조건 없이 볼지 물어보세요` } };
+    if ((wantB || wantH) && !/^land$/.test(a.k) && !(wantH && !/^(apt|rent)$/.test(a.k))) { const ix = E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null) || {}, cp = rows.capped; rows = await builtFill(a.k, rows, T.code, E, ix, wantH); if (cp) rows.capped = cp; }
+    else if (wantB || wantH) return { ok: false, why: 'nodata', value: { msg: `이 종류(${L.KINDS[a.k].t}) 거래에는 ${wantB && a.k === 'land' ? '준공연도' : '세대수'}가 없어요 — 이 조건은 걸 수 없다고 밝히고, 조건 없이 볼지 물어보세요` } };
     try { if (wantB) { cut(a.built_min, a.built_max, r => r.by, `${span(a.built_min, a.built_max, v => `${v}년`)} 준공`); unkB += unk; unk = 0; } if (wantH) { cut(a.hh_min, a.hh_max, r => r.hh, `${span(a.hh_min, a.hh_max, v => `${(+v).toLocaleString('ko-KR')}세대`)}`); unkB += unk; unk = 0; }
       cut(a.price_min, a.price_max, r => (rent ? r.dep : r.amt), `${rent ? '보증금' : '거래가'} ${span(a.price_min, a.price_max, W0)}`); if (rent) cut(a.rent_min, a.rent_max, r => r.mon, `월세 ${span(a.rent_min, a.rent_max, v => `${(+v).toLocaleString('ko-KR')}만 원`)}`); cut(a.floor_min, a.floor_max, r => r.floor, `${span(a.floor_min, a.floor_max, v => (v < 0 ? `지하 ${-v}층` : `${v}층`))}`); }
     catch (e) { return { ok: false, why: 'args', value: { msg: '조건의 아래 값이 위 값보다 커요 — 다시 확인해 부르세요' } }; }
+    let ppyNote = '';
+    /* 용도·종류, 용도지역, 대지, 3.3㎡당, 지분, 신규·갱신 — 원자료에 있는 칸은 모두 조건으로(대표 12/31 17:28 '없는 데이터는 누락된 것') */
+    const keep = (f, lab) => { const cp = rows.capped; rows = rows.filter(r => { const v = f(r); if (v == null) { unk++; return false; } return v; }); if (cp) rows.capped = cp; C.push(lab); }, z = x => String(x || '').replace(/\s|지역$|시설$/g, '');
+    const NOPE = (w, have) => ({ ok: false, why: 'nodata', value: { msg: `이 종류(${L.KINDS[a.k].t}) 거래에는 '${w}' 칸이 없어요 — 걸 수 없다고 밝히세요${have.length ? `. 이 지역 자료에 있는 값: ${have.join('·')}` : ''}` } }), vals = f => [...new Set(T.all.map(f).filter(Boolean))].slice(0, 10);
+    for (const [k, f] of [['use', r => r.sub], ['zone', r => r.zone]]) if (a[k] && a[k] !== a.sub) { const w = z(a[k]), H = vals(f); if (!H.length || !H.some(v => z(v).indexOf(w) >= 0 || (k === 'use' && w.indexOf(z(v)) >= 0))) { if (!T.all.some(f)) return NOPE(a[k], []); }
+      const ex = H.some(v => z(v) === w); keep(r => (f(r) ? (ex ? z(f(r)) === w : z(f(r)).indexOf(w) >= 0) : null), a[k]); }
+    try { if (num(a.land_min) || num(a.land_max)) { if (!T.all.some(r => r.land)) return NOPE('대지면적', []); cut(a.land_min, a.land_max, r => r.land, `${L.KINDS[a.k].land || '대지면적'} ${span(a.land_min, a.land_max, v => `${(+v).toLocaleString('ko-KR')}㎡`)}`); }
+      if (num(a.ppy_min) || num(a.ppy_max)) { if (rent) return NOPE('3.3㎡당 가격', []); const lf = L.KINDS[a.k].landFirst, sup = a.k === 'apt' && rows.filter(r => r.sup > 0).length >= rows.length * 0.7;   // 공급면적이 아직 덜 모인 곳은 거래를 버리지 않고 전용 기준으로(기준을 밝힘)
+        if (a.k === 'apt' && !sup) ppyNote = '이 지역은 공급면적(평형) 자료가 아직 덜 모여 3.3㎡당 값을 전용면적으로 계산했어요 — 흔히 말하는 분양 평당가보다 높게 나온다고 답에 밝히세요'; cut(a.ppy_min, a.ppy_max, r => { const m = lf ? r.land || null : sup ? r.sup || null : r.area; return m && r.amt ? r.amt / m * 3.305785 : null; }, `${lf ? '대지' : sup ? '공급면적' : L.KINDS[a.k].basis} 3.3㎡당 ${span(a.ppy_min, a.ppy_max, W0)}`); } }
+    catch (e) { return { ok: false, why: 'args', value: { msg: '조건의 아래 값이 위 값보다 커요 — 다시 확인해 부르세요' } }; }
+    if (a.share) { if (!T.all.some(r => r.share != null)) return NOPE('지분거래', []); keep(r => (a.share === 'only') === !!r.share, a.share === 'only' ? '지분거래만' : '지분거래 빼고'); }
+    if (a.renew) { if (!rent) return NOPE('신규·갱신', []); keep(r => (r.renew ? r.renew === (a.renew === 'new' ? '신규' : '갱신') : null), a.renew === 'new' ? '신규 계약만' : '갱신 계약만'); }
     if (a.direct && !rent) { const w = a.direct === 'only' ? 1 : 0, cp = rows.capped; rows = rows.filter(r => { if (r.direct == null) { unk++; return false; } return r.direct === w; }); if (cp) rows.capped = cp; C.push(w ? '직거래만' : '직거래 빼고'); }
     const X = T.all.tx, d0 = T.all.length ? String(T.all[T.all.length - 1].date) : '', last = [String((X && X.last) || '').replace(/\D/g, ''), String((T.all[0] && T.all[0].date) || '')].sort().pop();
     const y0 = (+today.slice(0, 4) - Math.ceil(back / 12)) + '0101', x0 = String((X && X.first) || '').replace(/\D/g, '');
     const O = L.rangeTables(a.k, rows, { from: rg.from, to: rg.to, label: rg.label, g: T.code, gu: T.gu, dong: T.dong || a.dong || '', name: nm, last, loadedFrom: X ? (x0 > y0 ? x0 : y0) : d0 ? d0.slice(0, 6) + '01' : '', miss: X ? X.fail : [], deal: a.lease === 'jeonse' ? 'j' : a.lease === 'wolse' ? 'w' : '', order: a.order });
     if (!O) return { ok: false, why: 'nodata' };
     const lab = [a.AB && a.AB.alabel, a.sub].concat(C).filter(Boolean).join(' · ');
-    const no = [unkB ? `${wantB ? '준공연도' : ''}${wantB && wantH ? '·' : ''}${wantH ? '세대수' : ''}가 확인되지 않은 거래 ${unkB}건` : '', unk ? `층·직거래 여부가 안 적힌 거래 ${unk}건` : ''].filter(Boolean).join(', ');
+    const no = [unkB ? `${wantB ? '준공연도' : ''}${wantB && wantH ? '·' : ''}${wantH ? '세대수' : ''}가 확인되지 않은 거래 ${unkB}건` : '', unk ? `층·직거래 등 그 칸이 안 적힌 거래 ${unk}건` : ''].filter(Boolean).join(', ');
     if (no) { O.value.unknown = `조건에 맞는지 알 수 없는 거래(${no})는 뺐어요 — 답에 밝히세요`; O.tables[0].note += ` 조건에 맞는지 알 수 없는 거래(${no})는 뺐어요.`; }
     if (C.length) O.tables.forEach(g => { delete g.href; delete g.label; });   // 전체 목록 화면은 이 조건들을 받지 못함 — 조건이 풀린 목록으로 보내지 않음
+    if (ppyNote) { O.value.ppy_basis = ppyNote; O.tables[0].note += ' 3.3㎡당 값은 전용면적 기준이에요.'; }
     if (a.other) O.value.not_applied = `'${a.other}' 조건은 이 거래 자료에 없어 거르지 못했어요 — 이 조건까지 맞춘 값처럼 말하지 말고, 적용하지 못했다고 먼저 밝히세요`; if (lab) { O.value.cond = lab; O.tables.forEach(g => { g.cap = `${g.cap} · ${lab}`; }); }
     return { ok: true, value: { range: O.value }, tradeTables: O.tables, range1: 1, asOf: `${rg.label} 계약(자료 끝 날 ${last.slice(0, 4)}.${last.slice(4, 6)}.${last.slice(6)})`,
       basis: ['국토교통부 실거래 신고(해제 거래 제외)'], src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
