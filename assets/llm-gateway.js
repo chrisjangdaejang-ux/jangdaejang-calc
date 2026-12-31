@@ -331,17 +331,35 @@
     while ((m = EQ_RE.exec(String(text || '')))) { const lhs = m[1], terms = lhs.split(/\s*([−\-–+＋])\s*/); let v = manOf(terms[0]);
       for (let i = 1; i + 1 < terms.length; i += 2) v += (/[+＋]/.test(terms[i]) ? 1 : -1) * manOf(terms[i + 1]);
       const said = manOf(m[2]); if (said > 0 && Math.abs(said - v) > Math.max(1, Math.abs(v) * 0.001)) out.push({ expr: lhs.trim(), said: m[2].trim(), right: Math.round(v) }); }
-    /* 곱셈·비율 식도 검산(engine #367 12/30 원인 A — v2 지시문 3번이 '월 60만 원 × 12 = 연 720만 원'·'1억 원의 10% = 1,000만 원'처럼 사용자 숫자로 바로 계산하게 하므로, 그 식이 틀리면 다시 쓰게) */
-    MUL_RE.lastIndex = 0;
-    while ((m = MUL_RE.exec(String(text || '')))) { const a = manOf(m[1]), k = +m[2], v = a * (m[3] ? k / 100 : k), said = manOf(m[4]);
-      if (a > 0 && k > 0 && said > 0 && Math.abs(said - v) > Math.max(1, Math.abs(v) * 0.01)) out.push({ expr: m[0].split(/\s*=\s*/)[0].trim(), said: m[4].trim(), right: Math.round(v) }); }
-    PCT_RE.lastIndex = 0;
-    while ((m = PCT_RE.exec(String(text || '')))) { const a = manOf(m[1]), v = a * (+m[2]) / 100, said = manOf(m[3]);
-      if (a > 0 && said > 0 && Math.abs(said - v) > Math.max(1, Math.abs(v) * 0.01)) out.push({ expr: m[1].trim() + '의 ' + m[2] + '%', said: m[3].trim(), right: Math.round(v) }); }
+    /* 곱셈·비율 식도 검산(engine #367 12/30 원인 A — v2 지시문 3번 ②: '월 60만 원 × 12 = 연 720만 원'·'1억 원의 10% = 1,000만 원').
+       금액은 앞이 숫자에 붙지 않은 완전한 토큰만(‘1.5만’의 ‘5만’·‘1억 5000만’의 ‘5000만’ 부분 일치 금지), 다 읽지 못하면 검사하지 않음(오답 확정 대신 미검사).
+       ‘…이 아니라’ 정정 문장은 건너뜀 · ‘약·대략’ 없는 식은 정확히(0.5만 원 또는 0.1%), ‘약’이면 1% (ChatGPT #1003 8239541526 반례) */
+    for (const [RE, pct] of [[MUL_RE, 0], [PCT_RE, 1]]) {
+      RE.lastIndex = 0;
+      while ((m = RE.exec(String(text || '')))) {
+        const tail = String(text).slice(m.index + m[0].length, m.index + m[0].length + 12);
+        if (/^\s*(?:원)?\s*(?:이|가)?\s*아니/.test(tail)) continue;
+        const a = mulMan(m[1]), k = +m[2], said = mulMan(m[5]);
+        if (a == null || said == null || !(a > 0) || !(k > 0)) continue;
+        const v = a * ((pct || m[3]) ? k / 100 : k), tol = m[4] ? Math.abs(v) * 0.01 : Math.max(0.5, Math.abs(v) * 0.001);
+        if (Math.abs(said - v) > tol) out.push({ expr: pct ? `${m[1].trim()}의 ${m[2]}%` : m[0].split(/\s*=\s*/)[0].trim(), said: m[5].trim(), right: Math.round(v * 100) / 100 });
+      }
+    }
     return out;
   }
-  const MUL_RE = new RegExp(`(${MONEY_T})\\s*[×xX*]\\s*(\\d+(?:\\.\\d+)?)\\s*(%)?\\s*(?:개월|달)?\\s*=\\s*(?:(?:연|월|한\\s*해|1년)\\s*)?(?:[가-힣]{1,6}\\s*)?(?:약\\s*)?(${MONEY_T})`, 'g');
-  const PCT_RE = new RegExp(`(${MONEY_T})\\s*의\\s*(\\d+(?:\\.\\d+)?)\\s*%\\s*(?:=|은|는|이면|면)\\s*(?:약\\s*)?(${MONEY_T})`, 'g');
+  /* 곱셈 검산용 금액 토큰: 1억 5000만 · 1억 5,000만 · 1.5만 · 3천만 · 720만 · 0만 · 8,000원 — 앞이 숫자·쉼표·점에 붙으면 토큰 아님 */
+  const MUL_T = '(?<![\\d.,])(?:\\d+(?:\\.\\d+)?\\s*억(?:\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:천\\s*)?만)?|\\d[\\d,]*(?:\\.\\d+)?\\s*(?:천\\s*)?만|\\d[\\d,]*\\s*원)(?:\\s*원)?(?![\\d,.]|\\s*\\d)';
+  const MUL_RE = new RegExp(`(${MUL_T})\\s*[×xX*]\\s*(\\d+(?:\\.\\d+)?)\\s*(%)?\\s*(?:개월|달)?\\s*=\\s*(?:(?:연|월|한\\s*해|1년)\\s*)?(?:(?!약|대략)[가-힣]{1,6}\\s*)?(?:(약|대략)\\s*)?(${MUL_T})`, 'g');
+  const PCT_RE = new RegExp(`(${MUL_T})\\s*의\\s*(\\d+(?:\\.\\d+)?)\\s*%()\\s*(?:=|은|는|이면|면)\\s*(?:(약|대략)\\s*)?(${MUL_T})`, 'g');
+  /* 금액 글 → 만 원(못 읽으면 null) */
+  function mulMan(t) {
+    const x = String(t || '').replace(/\s+/g, '').replace(/원$/, '');
+    let m = /^(\d+(?:\.\d+)?)억(?:([\d,]+(?:\.\d+)?)(천)?만)?$/.exec(x);
+    if (m) return +m[1] * 1e4 + (m[2] ? +m[2].replace(/,/g, '') * (m[3] ? 1000 : 1) : 0);
+    m = /^([\d,]+(?:\.\d+)?)(천)?만$/.exec(x); if (m) return +m[1].replace(/,/g, '') * (m[2] ? 1000 : 1);
+    m = /^([\d,]+)$/.exec(x); if (m && /원/.test(String(t))) return +m[1].replace(/,/g, '') / 1e4;
+    return null;
+  }
   function numRefs(text, results) {
     const bad = []; let n = 0;
     const get = (o, path) => path.reduce((a, k) => (a != null && typeof a === 'object' && Object.prototype.hasOwnProperty.call(a, k) ? a[k] : undefined), o);
