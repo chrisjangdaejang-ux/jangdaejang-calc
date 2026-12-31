@@ -273,6 +273,23 @@ cacheMap.set('aqday:' + ymd(new Date()), '40');
 r = post(aq());
 check('하루 문의 상한', !r.ok && /카카오톡/.test(r.err), r);
 
+// 7-1. 보관 기간(처리·광고 종료 뒤 1년)이 끝난 연락처 지우기
+{
+  const ago = n => ymd(new Date(Date.now() - n * 86400000)), S = sheets[T.SH_AQ].rows, n0 = S.length;
+  S[1][AQ['처리일']] = ago(367); S[2][AQ['처리일']] = ago(364); S[3][AQ['처리일']] = ''; S[4][AQ['처리일']] = new Date(Date.now() - 400 * 86400000);
+  const keep = String(S[4][AQ['id']]), gone = String(S[1][AQ['id']]);
+  sheets['주간현장보고서'] = makeSheet(); sheets['주간현장보고서'].rows.push(['날짜', '신청id', '현장', '파일id', '보낸날', '결과'], [ago(3), keep, '현장', 'f', '', '보냄']);
+  const A = T.ADC, ad = sheets['분양광고'].rows, r0 = ad.findIndex(x => x[0] === idP), r1 = ad.findIndex(x => x[0] === idO), end0 = ad[r0][A['종료일']], b0 = ad[r0].slice();
+  ad[r0][A['종료일']] = ago(367);
+  const k = ctx.cleanInquiries(), left = sheets[T.SH_AQ].rows.map(x => String(x[AQ['id']]));
+  check('1년 지난 광고 문의만 삭제(364일·처리 전·보고서 받는 중은 남김)', left.length === n0 - 1 && !left.includes(gone) && left.includes(keep), left);
+  check('1년 지난 분양 광고: 연락처 칸만 비우고 기록은 남김', ['담당자', '연락처', '상담받을이메일'].every(h => ad[r0][A[h]] === '') && ad[r0][A['단지명']] === b0[A['단지명']] && ad[r0][A['회사명']] === b0[A['회사명']]);
+  check('진행 중 광고 연락처는 그대로', !!ad[r1][A['연락처']] && k === 2, k);
+  check('두 번 돌려도 더 지우지 않음', ctx.cleanInquiries() === 0);
+  delete sheets['주간현장보고서']; check('매일 도는 실행에 연결됨', /function alertsDaily\(\) \{\n  try \{ cleanInquiries\(\)/.test(src));
+  ad[r0] = b0; ad[r0][A['종료일']] = end0;
+}
+
 
 // 8. 광고 단가(assets/ad-prices.js, ad/ 와 ad/plan/ 이 같이 읽음)·기간 계산 — PRICE-CORE 구간만 떼어 검증
 {

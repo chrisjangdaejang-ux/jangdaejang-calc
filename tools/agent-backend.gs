@@ -2714,6 +2714,24 @@ function cleanLeads() {
   for (let i = v.length - 1; i >= 1; i--) { const due = adDay(v[i][LDC['파기예정일']]); if (due && due < t0) { sh.deleteRow(i + 1); k++; } }
   return k;
 }
+/* 매일: 개인정보처리방침의 보관 기간이 끝난 광고 문의·분양 광고 신청 연락처 지우기(12/31 — '1년 뒤 삭제'라고 안내만 하고 지우는 코드가 없던 것).
+   광고 문의: [처리일]로부터 1년 지나면 행 삭제(최근 8주 안에 주간 보고서를 보낸 신청은 계약 중이라 남김) · 처리일이 없으면(처리 전) 그대로
+   분양 광고: [종료일]로부터 1년 지나면 담당자·연락처·상담 이메일 칸만 비움(광고 기록은 남김) */
+const AQ_KEEP_DAYS = 365;
+function cleanInquiries() {
+  const lim = ymd(addDays(new Date(), -AQ_KEEP_DAYS)); let k = 0;
+  const live = {}, dw = book().getSheetByName(SH_DW);
+  if (dw) dw.getDataRange().getValues().slice(1).forEach(r => { if (String(r[DWC['결과']]) === '보냄' && dwDay(r[DWC['날짜']]) >= ymd(addDays(new Date(), -56))) live[String(r[DWC['신청id']])] = 1; });
+  const q = book().getSheetByName(SH_AQ);
+  if (q) { const v = q.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) { const d = adDay(v[i][AQC['처리일']]); if (d && d < lim && !live[String(v[i][AQC['id']])]) { q.deleteRow(i + 1); k++; } } }
+  const a = book().getSheetByName(SH_AD);
+  if (a) a.getDataRange().getValues().forEach((r, i) => {
+    if (!i) return; const d = adDay(r[ADC['종료일']]); if (!d || d >= lim) return;
+    const f = ['담당자', '연락처', '상담받을이메일'].filter(h => r[ADC[h]]); if (!f.length) return;
+    f.forEach(h => a.getRange(i + 1, ADC[h] + 1).setValue('')); k++;
+  });
+  return k;
+}
 function setupAds() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'cleanLeads').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('cleanLeads').timeBased().everyDays(1).atHour(4).create();
@@ -7144,6 +7162,7 @@ function alertsInstall() {
   axSheet(); uSheet(SH_AXL, AXLH); uSheet(SH_AXS, AXSH);
 }
 function alertsDaily() {
+  try { cleanInquiries(); } catch (e) {}                         // 보관 기간이 끝난 문의 연락처 지우기(이미 매일 도는 이 실행에 얹음 — 새 예약 필요 없음)
   const now = new Date(), ctx = axCtx(now), sent = axSentAll(now);
   let n = 0, stop = false, um = null;
   const monHold = Utilities.formatDate(now, 'Asia/Seoul', 'u') === '1' && Number(Utilities.formatDate(now, 'Asia/Seoul', 'HH')) < 9;
