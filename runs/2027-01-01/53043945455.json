@@ -1,0 +1,39 @@
+{
+ "meta": {
+  "at": "2027-01-01 06:51 KST",
+  "run": "Actions 53043945455",
+  "ref": "main",
+  "set": "assistant/llm-sample.json",
+  "customer": {
+   "url": "https://chrisjangdaejang-ux.github.io/jangdaejang-calc/",
+   "files": 141,
+   "diff": [],
+   "miss": [],
+   "say": "같음",
+   "sig": "b2f71fa659fee6a8"
+  },
+  "dupOf": "53014176814"
+ },
+ "sum": {
+  "n": 0,
+  "ok": 0,
+  "live": 0,
+  "rate": 0,
+  "liveRate": 0,
+  "won": 0,
+  "p50": 0,
+  "p95": 0,
+  "cats": {},
+  "dom": {},
+  "tools": {},
+  "stop": "dup",
+  "fixed": 0,
+  "numCaught": 0,
+  "roundsAvg": 0,
+  "srvP50": 0,
+  "preN": 0,
+  "in5s": 0
+ },
+ "rows": [],
+ "regress": []
+}
