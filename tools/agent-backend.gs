@@ -3443,7 +3443,7 @@ function wdFileOk(b) {
   return { ok: n > 0, n: n };
 }
 /** 예전에 탈퇴한 분의 자료가 남았는지 점검 — '의심 줄 수'만 셈(지우지 않음, 회원 정보·번호를 돌려주지 않음). 저절로 돌지 않음: 대표 승인 뒤 action=wdAudit(두 AI 시험 토큰)로 한 번.
-    rows = 지금 회원이 아닌 회원 칸의 줄(같은 줄은 한 번만) · child = 딸린 줄(gone 부모가 전 회원 것 · lost 부모 줄이 없음) · files = 어디에서도 가리키지 않는 사진 파일 · keep = 법으로 남기는 기록 · unknown = 이 방법으로 셀 수 없는 곳 */
+    rows = 지금 회원이 아닌 회원 칸의 줄(같은 줄은 한 번만) · child = 딸린 줄(gone 부모가 전 회원 것 · lost 부모 줄이 없음 · unknown 상담방의 전문가 줄이 없어 알 수 없음) · files = 어디에서도 가리키지 않는 사진 파일 · keep = 법으로 남기는 기록 · unknown = 이 방법으로 셀 수 없는 곳 */
 function wdAudit() {
   const val = n => { const sh = book().getSheetByName(n); return sh && sh.getLastRow() > 1 ? sh.getDataRange().getValues().slice(1) : []; }, has = v => v !== '' && v != null;
   const ks = val(SH_U).map(r => String(r[UC['카카오id']] || '')).concat(wdLive().map(o => String(o.r[WDC['카카오id']]))).filter(Boolean);
@@ -3451,15 +3451,16 @@ function wdAudit() {
   wdStores('k0').forEach((t, i) => { if (t.n === SH_U) return; val(t.n).forEach((r, j) => { const m = String(r[t.c] == null ? '' : r[t.c]); if (!m || m === '탈퇴' || (live[i] || {})[m] || (t.blank && !t.blank.some(c => has(r[c])))) return; (hit[t.n] = hit[t.n] || {})[j] = 1; }); });
   Object.keys(hit).forEach(n => { (n === SH_HT ? keep : rows)[n] = Object.keys(hit[n]).length; });
   /* 딸린 표: 부모 줄의 회원(양쪽이면 둘 다)이 지금 회원인지까지 견줌. gone = 부모가 전 회원 것 · lost = 부모 줄이 없음 */
-  const me = {}; ks.forEach(k => wdIds(k).forEach(x => { me[x] = 1; })); const on = v => !!me[String(v == null ? '' : v)], par = (n, c, ok) => { const o = {}; val(n).forEach(r => { o[String(r[c])] = ok(r) ? 1 : 2; }); return o; };
-  const kids = (n, c, P) => { const o = { gone: 0, lost: 0 }; val(n).forEach(r => { if (!has(r[c])) return; const x = P[String(r[c])]; if (x === 1) return; if (x === 2) o.gone++; else o.lost++; }); if (o.gone || o.lost) child[n] = o; };
-  const pro = par(SH_CSP, CSPC['id'], r => on(r[CSPC['회원']])), room = par(SH_CSRM, CSRMC['id'], r => on(r[CSRMC['회원']]) && pro[String(r[CSRMC['전문가id']])] !== 2), sub = par(SH_AX, AXC['id'], r => on(r[AXC['카카오id']])), dpo = par(SH_DP, DPC['id'], r => on(r[DPC['회원']]));
+  const me = {}; ks.forEach(k => wdIds(k).forEach(x => { me[x] = 1; })); const on = v => !!me[String(v == null ? '' : v)], par = (n, c, ok) => { const o = {}; val(n).forEach(r => { o[String(r[c])] = ok(r); }); return o; };
+  const kids = (n, c, P) => { const o = { gone: 0, lost: 0, unknown: 0 }; val(n).forEach(r => { if (!has(r[c])) return; const x = P[String(r[c])]; if (x === 1) return; if (x === 2) o.gone++; else if (x === 3) o.unknown++; else o.lost++; }); if (o.gone || o.lost || o.unknown) child[n] = o; };
+  const pro = par(SH_CSP, CSPC['id'], r => on(r[CSPC['회원']]) ? 1 : 2), room = par(SH_CSRM, CSRMC['id'], r => (!on(r[CSRMC['회원']]) || pro[String(r[CSRMC['전문가id']])] === 2 ? 2 : pro[String(r[CSRMC['전문가id']])] === 1 ? 1 : 3)), sub = par(SH_AX, AXC['id'], r => on(r[AXC['카카오id']]) ? 1 : 2), dpo = par(SH_DP, DPC['id'], r => on(r[DPC['회원']]) ? 1 : 2);
   kids(SH_CSM, CSMC['방id'], room); kids(SH_CSV, 1, room); kids(SH_AXL, 1, sub); kids(SH_AXS, 1, sub); kids(SH_DPP, DPPC['파트너'], dpo); kids(SH_PXL, 0, dpo);
-  const side = val(SH_CSRM).filter(r => on(r[CSRMC['회원']]) && pro[String(r[CSRMC['전문가id']])] === 2).length; if (side) child[SH_CSRM + '(전문가가 탈퇴한 방)'] = { gone: side, lost: 0 };
-  const ph = {}; ks.forEach(k => { ph[hashOf('push|' + k).slice(0, 25)] = 1; }); [[SH_PUSH, 9], [SH_DYC, 5]].forEach(([n, c]) => { const k = val(n).filter(r => has(r[c]) && !ph[String(r[c])]).length; if (k) child[n] = { gone: k, lost: 0 }; });
+  const side = x => val(SH_CSRM).filter(r => on(r[CSRMC['회원']]) && pro[String(r[CSRMC['전문가id']])] === x).length, sg = side(2), su = side(undefined); if (sg || su) child[SH_CSRM + '(질문한 분은 회원)'] = { gone: sg, lost: 0, unknown: su };   // 전문가가 탈퇴한 방 · 전문가 줄이 없어 알 수 없는 방
+  const ph = {}; ks.forEach(k => { ph[hashOf('push|' + k).slice(0, 25)] = 1; }); [[SH_PUSH, 9], [SH_DYC, 5]].forEach(([n, c]) => { const k = val(n).filter(r => has(r[c]) && !ph[String(r[c])]).length; if (k) child[n] = { gone: k, lost: 0, unknown: 0 }; });
   const P = PropertiesService.getScriptProperties(), used = {}, unknown = ['대화 기록 서버 — 따로 셈(tools/chat-audit.js)', '이미 줄까지 지워진 파일 중 폴더 밖에 있는 것', '구글 드라이브 휴지통'];
   wdStores('k0').forEach(t => (t.file || []).forEach(c => val(t.n).forEach(r => { if (has(r[c])) used[String(r[c])] = 1; }))); val(SH_DPP).forEach(r => { if (has(r[DPPC['사진']])) used[String(r[DPPC['사진']])] = 1; });
-  const wait = trsRows().filter(o => String(o.r[4]) !== TRS_OK); wait.forEach(o => { used[String(o.r[0])] = 1; }); if (wait.length) files['삭제 대기 중인 사진'] = wait.length;
+  const wait = trsRows().filter(o => String(o.r[4]) !== TRS_OK && String(o.r[0]).indexOf(TRS_UP) !== 0);   // '올리는중' 줄은 파일이 아님 — 실제로 남은 파일은 아래 폴더 훑기가 셈
+  wait.forEach(o => { used[String(o.r[0])] = 1; }); if (wait.length) files['삭제 대기 중인 사진'] = wait.length;
   [['CM_VERIFY_FOLDER', '실거주 인증 사진'], ['CS_PROOF_FOLDER', '전문가 증빙'], ['MV_FILE_FOLDER', '이사업체 증빙'], ['DP_PHOTO_FOLDER', '동네 파트너 사진']].forEach(([key, nm]) => { const id = P.getProperty(key); if (!id) return;
     try { let n = 0; const it = DriveApp.getFolderById(id).getFiles(); while (it.hasNext()) if (!used[it.next().getId()]) n++; if (n) files[nm] = n; } catch (e) { unknown.push(nm + ' 폴더(열지 못함)'); } });
   return { ok: true, at: ymd(new Date()), members: val(SH_U).length, rows: rows, child: child, files: files, keep: keep, law: wdLaw(ks), noMember: wdNoMember(), noLink: wdNoLink(), unknown: unknown, note: '지금 회원과 이어지지 않는 줄 수예요. 탈퇴한 사람 수가 아니고, 다른 까닭으로 남은 줄이 섞였을 수 있어요.' };
