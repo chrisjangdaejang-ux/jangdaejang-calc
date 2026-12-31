@@ -247,13 +247,13 @@ async function handleGone(req, env) {
   return json({ ok: true, done: await purgeGone(env, b.gone) }, '');
 }
 
-/* ---------- /hist/audit — 두 AI 시험 토큰만: 회원과 이어지지 않는 대화 저장소 '개수'만(지우지 않음 · 글·회원 번호를 돌려주지 않음). 회원 목록을 못 받으면 세지 않음 ---------- */
+/* ---------- /hist/audit — 서버끼리의 열쇠(PUSH_TOKEN)만 — 시험 토큰으로는 안 됨: 회원과 이어지지 않는 대화 저장소 '개수'만(지우지 않음 · 글·회원 번호를 돌려주지 않음). 회원 목록을 못 받으면 세지 않음 ---------- */
 async function handleAudit(req, env) {
   let b = {}; try { b = JSON.parse(await req.text()); } catch (e) {}
-  const code = String((b && b.code) || '');
-  if (!(testTok(env) && code.length >= 24 && eqConst(sha256hex('wk|' + code), sha256hex('wk|' + testTok(env))))) return json(fail('code'), '', 403);
+  const tok = String(env.PUSH_TOKEN || ''), got = String((b && b.tok) || '');
+  if (!(tok.length >= 24 && got.length >= 24 && eqConst(sha256hex('wk|' + got), sha256hex('wk|' + tok)))) return json(fail('code'), '', 403);
   const ids = Array.isArray(b.ids) ? b.ids.map(String) : []; if (!env.CHATS || !ids.length || ids.length > 100 || ids.some(x => !/^[0-9a-f]{64}$/.test(x))) return json(fail('bad'), '', 400);
-  const L = await gasPost(env, { action: 'wdChatLive', code: testTok(env) }, 25000);
+  const L = await gasPost(env, { action: 'wdChatLive', tok: tok }, 25000);
   if (!L || L.ok !== true || !Array.isArray(L.live) || !L.live.length || !Array.isArray(L.doing)) return json(fail('gas'), '', 503);
   return json(Object.assign({ ok: true }, await auditChats(env, ids, L)), '');
 }

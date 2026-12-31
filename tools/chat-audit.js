@@ -12,15 +12,15 @@ async function audit(o) {
   for (let i = 0; i < 1000; i++) { const j = await cf(`/workers/durable_objects/namespaces/${ns.id}/objects?limit=1000${cur ? '&cursor=' + encodeURIComponent(cur) : ''}`); j.result.forEach(x => { if (x.hasStoredData !== false) ids.add(String(x.id)); }); const n = (j.result_info && j.result_info.cursor) || ''; if (!n || !j.result.length) { all = true; break; } if (seen[n]) throw new Error('목록 쪽 번호가 되풀이됨'); seen[n] = 1; cur = n; }
   if (!all) throw new Error('목록이 끝나지 않음');
   const L = [...ids], T = { stores: L.length, live: 0, doing: 0, left: 0, msgs: 0, mark: 0, empty: 0, bad: 0 };
-  for (let i = 0; i < L.length; i += 100) { const part = L.slice(i, i + 100), r = await F(o.wk.replace(/\/+$/, '') + '/hist/audit', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ code: o.code, ids: part }) }), j = await r.json().catch(() => null);
+  for (let i = 0; i < L.length; i += 100) { const part = L.slice(i, i + 100), r = await F(o.wk.replace(/\/+$/, '') + '/hist/audit', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ tok: o.tok, ids: part }) }), j = await r.json().catch(() => null);
     if (!r.ok || !j || j.ok !== true) throw new Error(`조사 답을 받지 못함(HTTP ${r.status})`); const K = ['live', 'doing', 'left', 'mark', 'empty', 'bad']; if (K.reduce((t, k) => t + Number(j[k]), 0) !== part.length) throw new Error('개수가 맞지 않음'); K.concat('msgs').forEach(k => { T[k] += Number(j[k]); }); }
   if (T.bad) throw new Error(`읽지 못한 저장소 ${T.bad}곳`);
   return T;
 }
 module.exports = { audit };
 if (require.main === module) (async () => {
-  const e = process.env; if (!e.CF_TOKEN || !e.CF_ACC || !e.TT) { console.log('::error::비밀값이 없어요'); process.exit(1); }
-  try { const T = await audit({ fetch, token: e.CF_TOKEN, acc: e.CF_ACC, code: e.TT.trim(), wk: WK });
+  const e = process.env; if (!e.CF_TOKEN || !e.CF_ACC || !e.PUSH_TOKEN) { console.log('::error::비밀값이 없어요'); process.exit(1); }
+  try { const T = await audit({ fetch, token: e.CF_TOKEN, acc: e.CF_ACC, tok: e.PUSH_TOKEN.trim(), wk: WK });
     console.log(`대화 저장소 ${T.stores}곳 · 지금 회원 ${T.live} · 탈퇴 처리 중 ${T.doing} · 회원이 아닌데 대화가 남은 곳 ${T.left}(대화 ${T.msgs}줄) · 탈퇴 표시만 ${T.mark} · 빈 곳 ${T.empty}`);
   } catch (x) { console.log('::error::' + x.message); process.exit(1); }
 })();

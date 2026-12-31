@@ -16,23 +16,23 @@ function store(n, gone, none) {
   const w = k => async () => { wrote.push(k); }; return { wrote, ctx: { storage: { sql: { exec }, transactionSync: f => f(), getAlarm: async () => null, setAlarm: w('setAlarm'), deleteAlarm: w('deleteAlarm'), deleteAll: w('deleteAll') } } };
 }
 (async () => {
-  const W = await import(path.join(TMP, 'index.mjs')), CS = await import(path.join(TMP, 'chatstore.mjs')), { audit } = require('./chat-audit.js'), TT = 't'.repeat(32);
+  const W = await import(path.join(TMP, 'index.mjs')), CS = await import(path.join(TMP, 'chatstore.mjs')), { audit } = require('./chat-audit.js'), TT = 't'.repeat(32), PT = 'p'.repeat(32);
   const hex = n => crypto.createHash('sha256').update('ns' + n).digest('hex'), u = i => crypto.createHash('md5').update('u' + i).digest('hex'), idOf = i => hex('chat|' + u(i));
   const S = {}, put = (i, ...a) => { S[idOf(i)] = store(...a); }; for (let i = 0; i < 230; i++) put(i, 3);            // 회원 230명
   put('d', 2); put('x1', 5); put('x2', 7); put('g', 0, 1); put('e', 0, 0, true);                                       // 처리 중 · 남은 두 곳(12줄) · 표시만 · 빈 곳
-  const env = { AI_TEST_TOKEN: TT, GAS_URL: 'https://gas.test', CHATS: { idFromName: n => ({ toString: () => hex(n) }), idFromString: s => s, get: id => { if (!S[id]) throw new Error('없음'); return new CS.ChatStore(S[id].ctx, {}); } } };
-  const calls = []; let gas = () => ({ ok: true, live: Array.from({ length: 230 }, (_, i) => u(i)), doing: [u('d')] }), PAGE = 100, cfBad = 0, extra = [];
+  const env = { AI_TEST_TOKEN: TT, PUSH_TOKEN: PT, GAS_URL: 'https://gas.test', CHATS: { idFromName: n => ({ toString: () => hex(n) }), idFromString: s => s, get: id => { if (!S[id]) throw new Error('없음'); return new CS.ChatStore(S[id].ctx, {}); } } };
+  let asked = null; const calls = []; let gas = () => ({ ok: true, live: Array.from({ length: 230 }, (_, i) => u(i)), doing: [u('d')] }), PAGE = 100, cfBad = 0, extra = [];
   const J = (o, s) => new Response(JSON.stringify(o), { status: s || 200 });
-  const F = globalThis.fetch = async (url, o) => { url = String(url); calls.push(url); if (url === 'https://gas.test') return J(gas(JSON.parse(o.body)));
+  const F = globalThis.fetch = async (url, o) => { url = String(url); calls.push(url); if (url === 'https://gas.test') { asked = JSON.parse(o.body); return J(gas(asked)); }
     if (/workers\.dev/.test(url)) return W.default.fetch(new Request(url, { method: 'POST', headers: o.headers, body: o.body }), env, { waitUntil() {} });
     if (/objects\?/.test(url)) { if (cfBad) return J({ success: false }, 403); const L = Object.keys(S).concat(extra), c = +(new URL(url).searchParams.get('cursor') || 0); return J({ success: true, result: L.slice(c, c + PAGE).map(id => ({ id, hasStoredData: true })), result_info: { cursor: c + PAGE < L.length ? String(c + PAGE) : '' } }); }
     return J({ success: true, result: [{ id: 'L', class: 'Ledger', script: 'jipyebo-ai' }, { id: 'N', class: 'ChatStore', script: 'jipyebo-ai' }] }); };
-  const run = () => audit({ fetch: F, token: 'cf', acc: 'acc', code: TT, wk: 'https://jipyebo-ai.test.workers.dev' }), err = async () => { try { await run(); return ''; } catch (e) { return e.message; } };
+  const run = () => audit({ fetch: F, token: 'cf', acc: 'acc', tok: PT, wk: 'https://jipyebo-ai.test.workers.dev' }), err = async () => { try { await run(); return ''; } catch (e) { return e.message; } };
   const T = await run(); check('여러 쪽 목록 · 회원/처리 중/남은 곳/표시만/빈 곳을 따로 셈', T.stores === 235 && T.live === 230 && T.doing === 1 && T.left === 2 && T.msgs === 12 && T.mark === 1 && T.empty === 1 && T.bad === 0, T);
   check('저장소 목록을 먼저, 회원 목록을 나중에', calls.findIndex(x => x === 'https://gas.test') > calls.map(x => /objects\?/.test(x)).lastIndexOf(true)); check('아무것도 만들거나 지우지 않음', Object.values(S).every(s => s.wrote.length === 0));
   const post = async (b, o) => { const r = await W.default.fetch(new Request('https://a.workers.dev/hist/audit', { method: 'POST', body: JSON.stringify(b) }), Object.assign({}, env, o), { waitUntil() {} }); return [r.status, await r.text()]; };
-  const one = await post({ code: TT, ids: [idOf('x1')] }); check('답에는 숫자만(글·번호 없음)', one[0] === 200 && !/비밀대화|[0-9a-f]{16}/.test(one[1]), one);
-  check('토큰 없거나 틀리면 403', (await post({ ids: [idOf(1)] }))[0] === 403 && (await post({ code: 'z'.repeat(32), ids: [idOf(1)] }))[0] === 403); check('번호 모양이 틀리거나 100개 넘으면 400', (await post({ code: TT, ids: ['x'] }))[0] === 400 && (await post({ code: TT, ids: Array(101).fill(idOf(1)) }))[0] === 400);
+  const one = await post({ tok: PT, ids: [idOf('x1')] }); check('답에는 숫자만(글·번호 없음)', one[0] === 200 && !/비밀대화|[0-9a-f]{16}/.test(one[1]), one);
+  check('열쇠가 없거나 틀리면, 또 시험 토큰으로는 403', (await Promise.all([{}, { tok: 'z'.repeat(32) }, { code: TT }, { tok: TT }].map(x => post(Object.assign({ ids: [idOf(1)] }, x))))).every(r => r[0] === 403) && (await post({ tok: '', ids: [idOf(1)] }, { PUSH_TOKEN: '' }))[0] === 403); check('구글 서버에도 서버끼리의 열쇠로 물음', asked && asked.tok === PT && !asked.code); check('번호 모양이 틀리거나 100개 넘으면 400', (await post({ tok: PT, ids: ['x'] }))[0] === 400 && (await post({ tok: PT, ids: Array(101).fill(idOf(1)) }))[0] === 400);
   const g0 = gas; for (const [n, g] of [['회원 목록이 비면', () => ({ ok: true, live: [], doing: [] })], ['회원 목록 오류면', () => ({ ok: false })], ['처리 중 목록이 없으면', () => ({ ok: true, live: [u(1)] })]]) { gas = g; check(n + ' 세지 않고 실패(모두 남은 자료로 오해하지 않게)', /503/.test(await err())); } gas = g0;
   extra = [hex('못 읽는 곳')]; check('못 읽은 저장소가 있으면 다 셌다고 하지 않음', /읽지 못한/.test(await err())); extra = []; cfBad = 1; check('목록 권한이 없으면 실패로 끝남', /403/.test(await err()));
   console.log(`AI 대화 기록 조사(${SQ ? '진짜' : '가짜'} SQLite): ${pass}개 통과, ${fail}개 실패`); process.exit(fail ? 1 : 0);
