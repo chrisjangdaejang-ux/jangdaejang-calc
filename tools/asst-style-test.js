@@ -16,8 +16,7 @@ t(/\.\.\.LLM_V2_STYLE\s*$/.test(B.trim()), 'LLM_SYS_V2 끝에 ...LLM_V2_STYLE');
 t(GS.indexOf(SY.BEGIN) < i, 'LLM_V2_STYLE 이 LLM_SYS_V2 보다 먼저 정의');
 t(/14 답 구성 순서를 따른다/.test(B) && !/정해진 양식을 억지로 채우지 않는다/.test(B), '규칙 5 가 14 답 구성을 가리킴(예전 "양식 채우지 않음"과 충돌 없음)');
 const sysAll = B.length + S.sysLines().join('\n').length;
-/* 12/31 1만 2천 → 1만 2,100(engine #367 원인 A 규칙 3번 — main 이 11,999 로 여유 0, 3번을 줄여 쓰고도 +90자 · 턴당 입력 약 45토큰, 1% 미만) */
-t(sysAll < 12100, 'v2 지시문 전체 1만 2,100 자 안(비용)', sysAll);
+t(sysAll < 12000, 'v2 지시문 전체 1만 2천 자 안(비용)', sysAll);
 /* 서버에서 실제로 합쳐진 글(GAS 와 같은 계산 — 상수 두 개만 떼어 실행) */
 { const vm = require('vm'), k = GS.indexOf(SY.BEGIN), code = 'const SITE_NAME="집예보";' + GS.slice(k, j) + "].join('\\n'); this.OUT = LLM_SYS_V2;", c = {};
   vm.runInNewContext(code.replace('const LLM_SYS_V2 =', 'var LLM_SYS_V2 ='), c);
