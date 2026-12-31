@@ -3,39 +3,64 @@
    삼성 휴대폰 큰 글씨(130%·160%)에서 잘리거나 화면 밖으로 나가는지는 아무도 안 봤음.
    켜기: FIT=1 (휴대폰 폭에서만, 도구·폭마다 처음 FIT_N 개 결과 — 기본 6) · 배율 FIT_SCALES(기본 1.3,1.6)
    측정은 screen-fit-core.js 의 MEASURE 그대로(① 화면 밖 ② 칸 안 글자 잘림 ③ 단추 글자 넘침 ⑥ 숫자 두 줄 ⑦ 짧은 단추 쪼개짐 ⑧ 너무 좁은 고르는 칸).
+   검사가 돌지 못하면(글자 키우기·재기·되돌리기 오류, 배율이 안 먹음) 통과가 아니라 "⑩ 큰 글씨 검사 못 함" 실패.
    찾은 것은 rec.fails 에 '⑩ 큰 글씨 …' 로 넣고, 끝나면 글자 크기를 원래대로 되돌려요. */
 const { MEASURE } = require('../screen-fit-core');
 const ON = !!process.env.FIT;
 const SCALES = (process.env.FIT_SCALES || '1.3,1.6').split(',').map(Number).filter(x => x > 0);
 const LIMIT = +(process.env.FIT_N || 6);
-const used = new Map();
+const used = new Map(), tally = { recs: 0, plan: 0, okN: 0, badN: 0 };
+/* 시험 끝에 분모 한 줄(ChatGPT QA #1007: 예정·실제 측정 수를 보여 검사가 실제로 돌았는지 알 수 있게) */
+if (ON) process.on('exit', () => { if (tally.recs) console.log(`큰 글씨 결과 검사(FIT): 결과 ${tally.recs}개 × 배율 ${SCALES.length} = 예정 ${tally.plan} · 잰 것 ${tally.okN} · 검사 못 함 ${tally.badN}`); });
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const SCALE = sc => {
   const all = document.querySelectorAll('body, body *');
   /* 먼저 모두의 원래 크기를 기억한 뒤 바꿈(하나씩 재며 바꾸면 부모가 커진 뒤 자식을 재서 배율이 겹겹이 곱해짐) */
   all.forEach(e => { if (e.__fit0 === undefined) { e.__fit0 = parseFloat(getComputedStyle(e).fontSize) || 0; e.__fitInl = e.style.getPropertyValue('font-size'); } });
+  let n = 0, left = 0, probe = null;
   all.forEach(e => {
-    if (sc === 1) { if (e.__fitInl) e.style.setProperty('font-size', e.__fitInl); else e.style.removeProperty('font-size'); delete e.__fit0; delete e.__fitInl; }
-    else if (e.__fit0) e.style.setProperty('font-size', (e.__fit0 * sc) + 'px');
+    if (sc === 1) { if (e.__fitInl) e.style.setProperty('font-size', e.__fitInl); else e.style.removeProperty('font-size'); delete e.__fit0; delete e.__fitInl; n++; }
+    else if (e.__fit0) { e.style.setProperty('font-size', (e.__fit0 * sc) + 'px'); n++; if (!probe && e !== document.body) probe = e; }
   });
   window.dispatchEvent(new Event('resize'));
+  if (sc === 1) { all.forEach(e => { if (e.__fit0 !== undefined) left++; }); return { n, left }; }
+  /* 실제로 커졌는지(배율이 적용됐는지) 한 요소로 확인 */
+  const ratio = probe && probe.__fit0 ? (parseFloat(getComputedStyle(probe).fontSize) || 0) / probe.__fit0 : 0;
+  return { n, ratio };
 };
+/* 결과 안 접힌 칸(계산 근거 등)도 펼쳐서 봄 → 끝나면 원래대로 */
+const OPEN = () => { let n = 0; document.querySelectorAll('details:not([open])').forEach(d => { d.setAttribute('data-fit-open', ''); d.open = true; n++; }); return n; };
+const CLOSE = () => { document.querySelectorAll('details[data-fit-open]').forEach(d => { d.open = false; d.removeAttribute('data-fit-open'); }); return true; };
+const msg = e => String(e && e.message || e).replace(/\s+/g, ' ').slice(0, 80);
+/* 검사가 돌지 못한 것은 통과로 두지 않고 '⑩ 큰 글씨 검사 못 함'으로 실패에 넣음(ChatGPT QA #1007: 측정 오류가 빈 실패 목록 = 합격이 되던 것) */
 async function bigFit(p, w, rec, tag) {
   if (!ON || !(w < 900)) return;
   const k = (tag || 'x') + '|' + w, n = used.get(k) || 0;
   if (n >= LIMIT) return; used.set(k, n + 1);
-  const W = await p.evaluate(() => document.documentElement.clientWidth).catch(() => w);
-  rec.fit = rec.fit || [];
+  rec.fit = rec.fit || []; tally.recs++; tally.plan += SCALES.length;
+  const bad = (what, e, sc) => { const s = `⑩ 큰 글씨 검사 못 함(${what}${sc ? ' ' + Math.round(sc * 100) + '%' : ''}): ${msg(e)}`; if (!rec.fails.includes(s)) rec.fails.push(s); };
+  if (!SCALES.length) { bad('배율 없음', 'FIT_SCALES=' + (process.env.FIT_SCALES || '')); return; }
+  let W = 0; try { W = await p.evaluate(() => document.documentElement.clientWidth); } catch (e) { bad('화면 폭', e); return; }
+  if (!(W > 0)) { bad('화면 폭', 'W=' + W); return; }
+  try { await p.evaluate(OPEN); } catch (e) { bad('접힌 칸 펼치기', e); }
   for (const sc of SCALES) {
-    await p.evaluate(SCALE, sc).catch(() => {}); await sleep(250);
-    const m = await p.evaluate(MEASURE, W).catch(e => ({ fails: [{ t: '④ 검사 오류', el: '', txt: String(e.message).slice(0, 60) }], warns: [] }));
-    rec.fit.push({ sc, n: m.fails.length });
+    let ap = null;
+    try { ap = await p.evaluate(SCALE, sc); } catch (e) { bad('글자 키우기', e, sc); rec.fit.push({ sc, ok: false }); tally.badN++; continue; }
+    if (!ap || !(ap.n > 0) || !(Math.abs(ap.ratio - sc) <= 0.05)) { bad('글자 키우기 확인', '바뀐 요소 ' + (ap && ap.n) + ' · 배율 ' + (ap && ap.ratio), sc); rec.fit.push({ sc, ok: false }); tally.badN++; continue; }
+    await sleep(250);
+    let m = null;
+    try { m = await p.evaluate(MEASURE, W); } catch (e) { bad('재기', e, sc); rec.fit.push({ sc, ok: false }); tally.badN++; continue; }
+    if (!m || !Array.isArray(m.fails)) { bad('재기', '결과 모양이 다름', sc); rec.fit.push({ sc, ok: false }); tally.badN++; continue; }
+    rec.fit.push({ sc, ok: true, n: m.fails.length }); tally.okN++;
     for (const f of m.fails) {
-      if (/④/.test(f.t)) continue;
+      if (/④/.test(f.t)) { bad('재기', f.txt, sc); continue; }
       const s = `⑩ 큰 글씨 ${Math.round(sc * 100)}% ${f.t} ${f.el} "${f.txt}"` + (f.right != null ? ` 끝 ${f.right}${f.box != null ? '/칸 ' + f.box : '/화면 ' + (f.W || W)}px` : '');
       if (!rec.fails.includes(s)) rec.fails.push(s);
     }
   }
-  await p.evaluate(SCALE, 1).catch(() => {}); await sleep(150);
+  /* 되돌리기 — 못 되돌리면 같은 페이지로 이어지는 다음 시험이 큰 글씨로 오염되므로 실패 */
+  try { const r = await p.evaluate(SCALE, 1); if (!r || r.left > 0) bad('글자 되돌리기', '남은 요소 ' + (r && r.left)); } catch (e) { bad('글자 되돌리기', e); }
+  try { await p.evaluate(CLOSE); } catch (e) { bad('접힌 칸 되돌리기', e); }
+  await sleep(150);
 }
-module.exports = { bigFit, FIT_ON: ON };
+module.exports = { bigFit, FIT_ON: ON, SCALES };
