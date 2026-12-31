@@ -2734,6 +2734,14 @@ function aqEndDay(r) {   // 보관 기간을 세기 시작하는 날. 끝났는�
   return L.length && L.every(n => once.indexOf(n) >= 0) && !String(r[AQC['보고서 이메일']] || '').trim() && AQ_DONE.indexOf(st) >= 0 ? d : '';
 }
 const headOk = (row, H) => !!row && H.every((h, i) => String(row[i] || '').trim() === h) && row.slice(H.length).every(x => !String(x || '').trim());   // 칸 순서가 바뀐 시트는 건드리지 않음
+const aqMark = r => [String(r[AQC['처리상태']] || '').trim(), realDay(r[AQC['처리일']]), String(r[AQC['관심상품']] || ''), String(r[AQC['보고서 이메일']] || '')].join('|');
+/* 지우기 바로 앞에 시트를 다시 읽어 그 신청(id)이 지금 있는 줄을 찾음 — 그사이 사람이 정렬·수정했으면 0(지우지 않음). 줄 번호를 기억해 두고 지우지 않음 */
+function rowNow(sh, H, id, same) {
+  const v = sh.getDataRange().getValues(); if (!headOk(v[0], H)) throw new Error('HEAD');
+  const at = v.map((r, i) => i && String(r[0]) === id ? i : 0).filter(Boolean);
+  if (at.length !== 1 || !same(v[at[0]])) return 0;
+  const now = sh.getRange(at[0] + 1, 1, 1, H.length).getValues()[0]; return String(now[0]) === id && same(now) ? at[0] + 1 : 0;
+}
 function cleanInquiries() {
   const on = String(PropertiesService.getScriptProperties().getProperty('INQ_CLEAN') || '') === 'on', t0 = ymd(new Date());
   const R = { on: on, aq: 0, ask: 0, ad: 0, gone: 0, err: '' }, del = [], blank = []; let step = '문의 읽기';
@@ -2741,13 +2749,14 @@ function cleanInquiries() {
     const q = book().getSheetByName(SH_AQ), a = book().getSheetByName(SH_AD);
     if (q) { const v = q.getDataRange().getValues(); if (v.length > 1 && !headOk(v[0], AQH)) throw new Error('HEAD'); step = '문의 계산';
       for (let i = v.length - 1; i >= 1; i--) { const e = aqEndDay(v[i]), at = realDay(v[i][AQC['접수일']]);
-        if (e && yearLater(e) < t0) { R.aq++; del.push(i + 1); } else if (!e && (!at || yearLater(at) < t0)) R.ask++; } }
+        if (e && yearLater(e) < t0) { R.aq++; del.push([String(v[i][AQC['id']]), aqMark(v[i])]); } else if (!e && (!at || yearLater(at) < t0)) R.ask++; } }
     step = '분양 광고 읽기';
     if (a) { const v = a.getDataRange().getValues(); if (v.length > 1 && !headOk(v[0], ADH)) throw new Error('HEAD'); step = '분양 광고 계산';
       v.forEach((r, i) => { if (!i) return; const f = ['담당자', '연락처', '상담받을이메일'].filter(h => r[ADC[h]]), d = realDay(r[ADC['종료일']]); if (!f.length) return;
-        if (d && yearLater(d) < t0) { R.ad++; blank.push([i + 1, f]); } else if (!d && r[ADC['종료일']]) R.ask++; }); }
-    if (on) { step = '문의 지우기'; del.forEach(n => { q.deleteRow(n); R.gone++; }); step = '분양 광고 비우기'; blank.forEach(([n, f]) => { f.forEach(h => a.getRange(n, ADC[h] + 1).setValue('')); R.gone++; }); }
+        if (d && yearLater(d) < t0) { R.ad++; blank.push([String(r[ADC['id']]), String(d), f]); } else if (!d && r[ADC['종료일']]) R.ask++; }); }
+    if (on) { step = '문의 지우기'; del.forEach(([id, mk]) => { const n = rowNow(q, AQH, id, r => aqMark(r) === mk && !!aqEndDay(r)); if (!n) { R.ask++; R.moved = (R.moved || 0) + 1; return; } q.deleteRow(n); R.gone++; }); step = '분양 광고 비우기'; blank.forEach(([id, d, f]) => { const n = rowNow(a, ADH, id, r => realDay(r[ADC['종료일']]) === d); if (!n) { R.ask++; R.moved = (R.moved || 0) + 1; return; } f.forEach(h => a.getRange(n, ADC[h] + 1).setValue('')); R.gone++; }); }
   } catch (e) { R.err = step + (String(e && e.message) === 'HEAD' ? ' — 칸 이름·순서가 달라 멈춤' : ' 실패'); }   // 오류 원문은 적지 않음(개인정보가 섞일 수 있음)
+  if (R.moved && !R.err) R.err = '그사이 바뀐 줄 ' + R.moved + '건은 지우지 않음';
   const sh = uSheet(SH_CLN, CLNH), v = sh.getDataRange().getValues(), last = v.length > 1 ? v[v.length - 1] : null;   // 하루 한 줄, 숫자만. 0건도 적어 돌았는지 알 수 있게
   if (R.gone || !last || adDay(last[0]) !== t0 || String(last[6] || '') !== R.err) sh.appendRow([t0, on ? '지움' : '세기만', R.aq, R.ask, R.ad, R.gone, R.err]);
   return R;
