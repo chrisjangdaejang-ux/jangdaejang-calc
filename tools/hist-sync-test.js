@@ -261,7 +261,7 @@ H.ctx.ACCT_FROM_MS = 0;   // 시험은 시행일 뒤로 가정
   const snap = () => JSON.stringify(Object.keys(H.sheets).map(k => H.sheets[k].rows));
   let before = snap(), a = H.post({ action: 'chatAuth', s: sA1.s });
   check('chatAuth: 동의 전 → ok · 해시 32자 · 동의일 비어 있음', a.ok === true && /^[0-9a-f]{32}$/.test(a.u) && a.chat === '', a);
-  check('chatAuth: 카카오 회원번호가 어디에도 없음', !JSON.stringify(a).includes(String(KID)) && Object.keys(a).sort().join() === 'chat,ok,u');
+  check('chatAuth: 카카오 회원번호가 어디에도 없음', !JSON.stringify(a).includes(String(KID)) && Object.keys(a).sort().join() === 'chat,j,ok,u');
   check('chatAuth: 시트에 아무것도 쓰지 않음', snap() === before);
   const a2 = H.post({ action: 'chatAuth', s: sA2.s }), b = H.post({ action: 'chatAuth', s: sB.s });
   check('chatAuth: 같은 회원은 어느 세션이든 같은 해시 · 다른 회원은 다른 해시', a2.u === a.u && b.u !== a.u && /^[0-9a-f]{32}$/.test(b.u));

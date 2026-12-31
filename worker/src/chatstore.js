@@ -9,7 +9,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { sha256hex } from './sha256.js';
 
-export const HIST = { TEXT: 4000, CARD: 8192, KEEP: 1000, PUSH_MAX: 200, PULL_MAX: 300, BODY_MAX: 700000, DAY: 864e5, OLD: 730 * 864e5, IDLE: 365 * 864e5, SWEEP: 7 * 864e5, TOUCH: 3600e3, AUTH_TTL: 10 * 60e3, AUTH_NEG: 60e3, GONE: 15 * 60e3 };
+export const HIST = { TEXT: 4000, CARD: 8192, KEEP: 1000, PUSH_MAX: 200, PULL_MAX: 300, BODY_MAX: 700000, DAY: 864e5, OLD: 730 * 864e5, IDLE: 365 * 864e5, SWEEP: 7 * 864e5, TOUCH: 3600e3, AUTH_TTL: 10 * 60e3, AUTH_NEG: 60e3 };
 const ID_RE = /^[0-9A-Za-z가-힣:_.,|\-]{1,200}$/, ROLES = { u: 1, a: 1, bot: 1 };
 
 /* ---------- 가리기(글만 — 줄바꿈은 그대로) ---------- */
@@ -57,9 +57,9 @@ export class ChatStore extends DurableObject {
   setMeta(k, v) { this.sql.exec('INSERT INTO meta(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', k, v); }
   async ensureAlarm(now) { try { if ((await this.ctx.storage.getAlarm()) == null) await this.ctx.storage.setAlarm(now + HIST.SWEEP); } catch (e) {} }
   /** 보내기: 정리해서 같은 id 는 덮어쓰기. 돌려줌 { n 받은 개수, cur 마지막 순서 번호 } */
-  async push(list, now) {
+  async push(list, now, j) {
     now = now == null ? Date.now() : now; this.init();
-    if (this.isGone(now)) return { n: 0, cur: 0, gone: true };
+    if (this.isGone(now, j)) return { n: 0, cur: 0, gone: true };
     const seen = {}, rows = [];
     (Array.isArray(list) ? list.slice(0, HIST.PUSH_MAX) : []).forEach(m => { const c = cleanMsg(m, now); if (c && !seen[c.id]) { seen[c.id] = 1; rows.push(c); } });
     let seq = this.getMeta('seq');
@@ -80,9 +80,9 @@ export class ChatStore extends DurableObject {
     return { n: rows.length, cur: seq };
   }
   /** 받기: 순서 번호가 since 보다 큰 것을 300개까지(more=true 면 같은 방법으로 다음 쪽). since 가 서버 번호보다 크면(지운 뒤 새로 시작) 처음부터 */
-  async pull(since, now) {
+  async pull(since, now, j) {
     now = now == null ? Date.now() : now; this.init();
-    if (this.isGone(now)) return { msgs: [], next: 0, more: false, cur: 0, gone: true };
+    if (this.isGone(now, j)) return { msgs: [], next: 0, more: false, cur: 0, gone: true };
     let s = Math.max(0, Math.floor(Number(since) || 0));
     const cur = this.getMeta('seq');
     if (s > cur) s = 0;
@@ -93,8 +93,8 @@ export class ChatStore extends DurableObject {
     if (now - this.getMeta('touch') > HIST.TOUCH) { this.setMeta('touch', now); await this.ensureAlarm(now); }
     return { msgs, next, more, cur };
   }
-  /** 탈퇴 뒤 15분 동안은 보내기·받기를 막음 — 다른 기기·다른 서버가 최대 10분 기억하는 인증(AUTH_TTL)으로 다시 저장하지 못하게 */
-  isGone(now) { const g = this.getMeta('gone'); return g > 0 && now - g < HIST.GONE; }
+  /** 탈퇴 표시가 있으면 그 전에 가입한 인증(다른 기기·다른 서버가 최대 10분 기억하는 것 포함)의 보내기·받기를 막음. 탈퇴 뒤 다시 가입한 사람(가입 시각 j 가 더 늦음)은 바로 씀 */
+  isGone(now, j) { const g = this.getMeta('gone'); return g > 0 && now - g < HIST.DAY && !(Number(j) > g); }
   /** 회원 탈퇴: 통째로 지우고 '탈퇴' 표시만 남김(시각 하나 — 하루 뒤 알람이 지움). 다시 불러도 같음 */
   async purge(now) {
     now = now == null ? Date.now() : now; await this.wipe(true);
@@ -106,7 +106,7 @@ export class ChatStore extends DurableObject {
     const now = Date.now(); this.init(); const g = all ? 0 : this.getMeta('gone');
     try { await this.ctx.storage.deleteAlarm(); } catch (e) {}
     await this.ctx.storage.deleteAll(); this.ready = false;
-    if (g > 0 && now - g < HIST.GONE) { this.init(); this.setMeta('gone', g); await this.ctx.storage.setAlarm(g + HIST.DAY); }
+    if (g > 0 && now - g < HIST.DAY) { this.init(); this.setMeta('gone', g); await this.ctx.storage.setAlarm(g + HIST.DAY); }
     return { ok: true };
   }
   /** 주 1번: 365일 동안 보내기·받기가 없으면 통째로 삭제 · 아니면 2년 지난 메시지만 지움 */
@@ -126,7 +126,7 @@ export async function authOf(env, s, now) {
   now = now == null ? Date.now() : now;
   if (!/^[0-9a-f]{64}$/.test(String(s || ''))) return { ok: false, why: 'auth' };
   const k = sha256hex('hs|' + s), c = AC.get(k);
-  if (c && c.exp > now) return c.neg ? { ok: false, why: c.why } : { ok: true, u: c.u, chat: c.chat, hit: 1 };
+  if (c && c.exp > now) return c.neg ? { ok: false, why: c.why } : { ok: true, u: c.u, chat: c.chat, j: c.j, hit: 1 };
   if (!env.GAS_URL) return { ok: false, why: 'gas' };
   let j = null;
   try {
@@ -134,9 +134,9 @@ export async function authOf(env, s, now) {
     j = await r.json();
   } catch (e) { return { ok: false, why: 'gas' }; }
   if (j && j.ok && /^[0-9a-f]{32}$/.test(String(j.u || ''))) {
-    const o = { u: String(j.u), chat: /^\d{4}-\d{2}-\d{2}$/.test(String(j.chat || '')) ? String(j.chat) : '', exp: now + HIST.AUTH_TTL };
+    const o = { u: String(j.u), chat: /^\d{4}-\d{2}-\d{2}$/.test(String(j.chat || '')) ? String(j.chat) : '', j: Number(j.j) || 0, exp: now + HIST.AUTH_TTL };
     if (AC.size > 2000) AC.delete(AC.keys().next().value);
-    AC.set(k, o); return { ok: true, u: o.u, chat: o.chat };
+    AC.set(k, o); return { ok: true, u: o.u, chat: o.chat, j: o.j };
   }
   if (j && j.code === 'auth') { AC.set(k, { neg: 1, why: 'auth', exp: now + HIST.AUTH_NEG }); return { ok: false, why: 'auth' }; }
   return { ok: false, why: 'gas' };
@@ -163,8 +163,8 @@ export async function histOp(env, op, b, now) {
   if (op !== 'wipe' && !a.chat) return { status: 403, body: { ok: false, why: 'consent', srv: 'wk' } };   // 동의 없으면 보내기·받기 거절(지우기는 동의를 끈 뒤에도 해야 해서 예외)
   const stub = env.CHATS.get(env.CHATS.idFromName('chat|' + a.u), { locationHint: env.LEDGER_HINT || 'apac' });
   try {
-    if (op === 'push') { const r = await stub.push(Array.isArray(b.msgs) ? b.msgs : [], now); if (r.gone) { goneClear(a.u); return { status: 401, body: { ok: false, why: 'auth', srv: 'wk' } }; } return { status: 200, body: { ok: true, n: r.n, cur: r.cur, srv: 'wk' } }; }
-    if (op === 'pull') { const r = await stub.pull(b.since, now); if (r.gone) { goneClear(a.u); return { status: 401, body: { ok: false, why: 'auth', srv: 'wk' } }; } return { status: 200, body: Object.assign({ ok: true, srv: 'wk' }, r) }; }
+    if (op === 'push') { const r = await stub.push(Array.isArray(b.msgs) ? b.msgs : [], now, a.j); if (r.gone) { goneClear(a.u); return { status: 401, body: { ok: false, why: 'auth', srv: 'wk' } }; } return { status: 200, body: { ok: true, n: r.n, cur: r.cur, srv: 'wk' } }; }
+    if (op === 'pull') { const r = await stub.pull(b.since, now, a.j); if (r.gone) { goneClear(a.u); return { status: 401, body: { ok: false, why: 'auth', srv: 'wk' } }; } return { status: 200, body: Object.assign({ ok: true, srv: 'wk' }, r) }; }
     if (op === 'wipe') {
       await stub.wipe();
       for (const [k, v] of Array.from(AC.entries())) if (v && v.u === a.u) AC.delete(k);   // 이 서버 메모리의 기억도 지워 바로 다시 확인(동의를 끈 직후 다른 기기의 보내기를 막음)

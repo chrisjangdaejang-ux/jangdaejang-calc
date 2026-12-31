@@ -239,6 +239,14 @@ async function handleHist(req, env, op) {
   return json(r.body, origin, r.status);
 }
 
+/* ---------- /hist/gone — 구글 서버만(두 AI 시험 토큰): 방금 탈퇴한 회원의 대화 기록을 바로 막고 지움. 회원 해시만 받고 지운 해시만 답함 ---------- */
+async function handleGone(req, env) {
+  let b = {}; try { b = JSON.parse(await req.text()); } catch (e) {}
+  const code = String((b && b.code) || '');
+  if (!(testTok(env) && code.length >= 24 && eqConst(sha256hex('wk|' + code), sha256hex('wk|' + testTok(env))))) return json(fail('code'), '', 403);
+  return json({ ok: true, done: await purgeGone(env, b.gone) }, '');
+}
+
 /* ---------- /usage — 두 AI 시험 토큰만: 새 서버 사용량 숫자(보고·비교용) ---------- */
 async function handleUsage(req, env) {
   let b = {}; try { b = JSON.parse(await req.text()); } catch (e) {}
@@ -333,6 +341,7 @@ export default {
     if (req.method === 'POST' && /^\/hist\/(push|pull|wipe)$/.test(url.pathname)) {
       try { return await handleHist(req, env, url.pathname.slice(6)); } catch (e) { return json(fail('server'), originKind(origin, env) === 'site' ? origin : '', 500); }
     }
+    if (req.method === 'POST' && url.pathname === '/hist/gone') return handleGone(req, env);
     if (req.method === 'POST' && url.pathname === '/usage') return handleUsage(req, env);
     if ((req.method === 'GET' || req.method === 'HEAD') && /^\/(tx|silv)\//.test(url.pathname)) return txFile(req, env, ctx, originKind(origin, env) ? cors(origin) : {});   // wk10 보관 거래 파일(읽기 전용)
     if (req.method === 'GET' && url.pathname === '/vwprobe') return json(await vwProbe(req), '');   // wk3 공개(값·키 없음)

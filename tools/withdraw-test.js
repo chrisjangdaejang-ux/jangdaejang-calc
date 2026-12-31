@@ -10,12 +10,16 @@ const GS = read('tools/agent-backend.gs');
 function world() {
   const head = read('tools/auth-test.js'), cut = head.slice(0, head.indexOf('\nconst rows = [];'));
   const names = [...new Set([...GS.matchAll(/^const .*?\b(SH_[A-Z0-9]+) *= *'/gm)].flatMap(m => [...m[0].matchAll(/\b(SH_[A-Z0-9]+)/g)].map(x => x[1])))];
-  const more = cut.replace("globalThis.__T = { UC, SC, ALC, KAKAO_REDIRECTS, cleanUserData };", "globalThis.__T = { UC, SC, ALC, KAKAO_REDIRECTS, cleanUserData, wdStores, wdAudit, wdAlert, wdTick, wdFind, WDC, chatUid, hashOf, uKey, cmUid, csUid, dpUid, mvUid, ptUid, baUid, CMPC, CMVC, CSRMC, CSMC, DPC, BRAC, BC, LDLC, JGC, JGH, jgMemId };")
+  const more = cut.replace("globalThis.__T = { UC, SC, ALC, KAKAO_REDIRECTS, cleanUserData };", "globalThis.__T = { UC, SC, ALC, KAKAO_REDIRECTS, cleanUserData, wdStores, wdAudit, wdAlert, wdTick, wdFind, WDC, chatUid, hashOf, uKey, cmUid, csUid, dpUid, mvUid, ptUid, baUid, CMPC, CMVC, CSRMC, CSMC, DPC, BRAC, BC, LDLC, LDAC, JGC, JGH, jgMemId };")
     .replace("setProperty: (k, v) => { props[k] = v; } })", "setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { if (W.failProp && W.failProp(k)) throw new Error('속성 오류'); delete props[k]; } })");
   const W = { failProp: null }, files = {}, mails = [];
   const H = new Function('require', '__dirname', 'W', more + '\n;return { post, ctx, T, R, sheets, props, calls, makeSheet, setUser: u => { kakaoUser = u; } };')(require, path.join(ROOT, 'tools'), W);
   H.ctx.ACCT_FROM_MS = 0; H.ctx.console = { log() {} };
-  H.ctx.DriveApp = { getFileById(id) { const f = files[id]; if (!f) throw new Error('No item with the given ID could be found.'); return { setTrashed(v) { if (f.fail) throw new Error('Service error: Drive'); f.trashed = v; } }; } };
+  H.ctx.DriveApp = { getFileById(id) { const f = files[id]; if (!f || f.erased) throw new Error('No item with the given ID could be found.'); return { setTrashed(v) { if (f.fail) throw new Error('Service error: Drive'); f.trashed = v; } }; } };
+  H.ctx.ScriptApp = { getOAuthToken: () => 'TOKEN' }; const uf = H.ctx.UrlFetchApp.fetch;
+  H.ctx.UrlFetchApp.fetch = (u, o) => { const send = (c, j) => ({ getResponseCode: () => c, getContentText: () => JSON.stringify(j || {}) }), m = /googleapis\.com\/drive\/v3\/files\/([^?]+)/.exec(u);
+    if (m) { const f = files[m[1]]; if (o.method !== 'delete' || o.headers.Authorization !== 'Bearer TOKEN') throw new Error('잘못된 요청'); if (W.api403) return send(403); if (!f || f.erased) return send(404); if (f.fail) return send(500); f.erased = true; return send(204); }
+    if (/\/hist\/gone$/.test(u)) { if (!W.worker) throw new Error('못 닿음'); return send(200, W.worker(JSON.parse(o.payload))); } return uf(u, o); };
   H.ctx.MailApp.sendEmail = (a, b, c) => mails.push([a, b, c]); H.ctx.MailApp.getRemainingDailyQuota = () => 100;
   H.ctx.Utilities.computeHmacSha256Signature = (s, k) => Array.from(require('crypto').createHmac('sha256', String(k)).update(String(s)).digest()).map(b => b > 127 ? b - 256 : b);
   return Object.assign(H, { W, files, mails, names });
@@ -35,7 +39,7 @@ function fill(H) {
   return { a1, a2, o };
 }
 const left = (H, id) => H.T.wdStores(H.T.uKey(id)).map(t => [t.n, H.T.wdFind(t).length]).filter(x => x[1]);
-const photos = (H, id) => Object.entries(H.files).filter(([f, x]) => f.endsWith('_' + id) && !x.trashed).length;
+const photos = (H, id) => Object.entries(H.files).filter(([f, x]) => f.endsWith('_' + id) && !x.erased).length;
 const wd = H => (H.sheets['탈퇴처리'] ? H.sheets['탈퇴처리'].rows.slice(1) : []);
 const age = (H, min) => wd(H).forEach(r => { r[H.T.WDC['시작']] = new Date(Date.now() - min * 60e3); if (r[H.T.WDC['마지막']]) r[H.T.WDC['마지막']] = new Date(Date.now() - 6 * 60e3); });
 const TT = 'T'.repeat(32);
@@ -47,7 +51,7 @@ const failOnce = (sh, op, when) => { const f = sh[op]; let n = 0; sh[op] = funct
   { const H = world(), S = fill(H); H.props.AI_TEST_TOKEN = TT; H.props.KAKAO_ADMIN_KEY = 'A';
     check('시작 전: 두 회원 자료가 표마다 있음', left(H, KID).length >= 28 && photos(H, KID) >= 4, left(H, KID).length);
     const before = left(H, OID), r = H.post({ action: 'userDelete', s: S.a1.s });
-    check('탈퇴: 모든 표에서 지움 · 사진도 휴지통', r.ok && left(H, KID).length === 0 && photos(H, KID) === 0, [r, left(H, KID)]);
+    check('탈퇴: 모든 표에서 지움 · 사진은 영구 삭제(휴지통에도 없음)', r.ok && left(H, KID).length === 0 && photos(H, KID) === 0, [r, left(H, KID)]);
     check('아직 완료라고 하지 않음(대화 기록 서버 답·10분 뒤 확인 전)', r.done === false && r.checking === true && r.left === 0, r);
     check('모든 기기 로그인 무효(다른 기기 포함)', ['userLoad', 'chatAuth', 'userSave'].every(a => [S.a1, S.a2].every(x => H.post({ action: a, s: x.s, data: {} }).code === 'auth')));
     check('다른 회원은 그대로', H.post({ action: 'userLoad', s: S.o.s }).ok && JSON.stringify(left(H, OID)) === JSON.stringify(before) && photos(H, OID) >= 4);
@@ -73,9 +77,9 @@ const failOnce = (sh, op, when) => { const f = sh[op]; let n = 0; sh[op] = funct
     check('반례 1: 사용자가 없어도 서버가 이어서 완료', wd(H)[0][H.T.WDC['상태']] === '완료' && left(H, KID).length === 0, [wd(H)[0], left(H, KID)]); }
   /* 반례 2: 드라이브 사진 삭제 실패 */
   { const H = world(), S = fill(H); H.props.AI_TEST_TOKEN = TT; Object.keys(H.files).filter(f => f.endsWith('_' + KID)).forEach(f => { H.files[f].fail = 1; });
-    const r = H.post({ action: 'userDelete', s: S.a1.s }); check('반례 2: 사진이 남으면 완료가 아니고 파일 번호를 잃지 않음', r.done === false && r.left > 0 && JSON.parse(H.props.TRASH_Q).length === photos(H, KID), [r, H.props.TRASH_Q]);
+    const r = H.post({ action: 'userDelete', s: S.a1.s }); check('반례 2: 사진이 남으면 완료가 아니고 파일 번호를 잃지 않음', r.done === false && r.checking && JSON.parse(H.props['WDF_' + wd(H)[0][0]]).length === photos(H, KID) && photos(H, KID) >= 4, [r, H.props]);
     age(H, 11); sync(H, [H.T.chatUid(H.T.uKey(KID))]); check('반례 2: 계속 실패하면 계속 진행 중', wd(H)[0][H.T.WDC['상태']] === '진행' && /사진/.test(wd(H)[0][H.T.WDC['남은곳']]));
-    Object.values(H.files).forEach(f => { f.fail = 0; }); age(H, 11); sync(H); check('반례 2: 드라이브가 돌아오면 사진까지 지우고 완료', photos(H, KID) === 0 && !H.props.TRASH_Q && wd(H)[0][H.T.WDC['상태']] === '완료', wd(H)[0]);
+    Object.values(H.files).forEach(f => { f.fail = 0; }); age(H, 11); sync(H); check('반례 2: 드라이브가 돌아오면 사진까지 지우고 완료', photos(H, KID) === 0 && !Object.keys(H.props).some(k => /^WDF_|TRASH_Q/.test(k)) && wd(H)[0][H.T.WDC['상태']] === '완료', wd(H)[0]);
     check('반례 2: 다른 회원 사진은 그대로', photos(H, OID) >= 4); }
   /* 반례 3: 상담방 열람 기록 삭제 실패 */
   { const H = world(), S = fill(H); H.props.AI_TEST_TOKEN = TT; const C = H.T.CSRMC, rm = H.sheets['상담채팅방'].rows.find(r => r[C['회원']] === H.T.csUid(H.T.uKey(KID))); rm[C['id']] = 'ROOM1';
@@ -98,9 +102,28 @@ const failOnce = (sh, op, when) => { const f = sh[op]; let n = 0; sh[op] = funct
     check('지킴이: 무료는 멈추고 연락처 지움 · 결제한 것과 다른 회원은 그대로', g('G1')[J['상태']] === '중지' && !g('G1')[J['이메일']] && !g('G1')[J['휴대폰']] && !g('G1')[J['이메일가림']] && g('G2')[J['이메일']] === 'sealed' && g('G2')[J['상태']] === '지켜보는 중' && g('G3')[J['이메일']] === 'sealed', sh.rows); }
   /* 하루 넘게 못 끝냄 → 운영자 메일(회원 정보 없음) */
   { const H = world(), S = fill(H); H.post({ action: 'userDelete', s: S.a1.s }); check('하루 전에는 메일 없음', H.T.wdAlert() === 0); age(H, 25 * 60); H.T.wdAlert(); const m = JSON.stringify(H.mails); check('하루 넘으면 운영자 메일: 건수·남은 곳만', /1건/.test(m) && /대화/.test(m) && !m.includes(String(KID)), m); }
+  /* 휴지통까지만 가고 영구 삭제 권한이 없으면(Drive API 꺼짐) 완료가 아님 */
+  { const H = world(), S = fill(H), u = H.T.chatUid(H.T.uKey(KID)); H.props.AI_TEST_TOKEN = TT; H.W.api403 = 1; H.post({ action: 'userDelete', s: S.a1.s }); age(H, 11); sync(H, [u]);
+    check('휴지통에만 있으면 완료가 아님', Object.values(H.files).filter(f => f.trashed && !f.erased).length >= 4 && wd(H)[0][H.T.WDC['남은곳']] === '사진' && !!wd(H)[0][H.T.WDC['카카오id']], wd(H)[0]);
+    H.W.api403 = 0; age(H, 11); sync(H); check('영구 삭제가 되면 완료 · 다른 회원 파일은 그대로', photos(H, KID) === 0 && photos(H, OID) >= 4 && wd(H)[0][H.T.WDC['상태']] === '완료'); }
+  /* 처리 장부 자체의 쓰기 실패: 몇 번째 쓰기가 실패해도 '완료인데 번호가 남은 줄'도 '번호 없는 진행 줄'도 없음 */
+  { let bad = []; for (const when of ['앞', '뒤']) for (let n = 1; n <= 8; n++) { const H = world(), S = fill(H), u = H.T.chatUid(H.T.uKey(KID)); H.props.AI_TEST_TOKEN = TT; const sh = H.sheets['탈퇴처리'] = H.makeSheet(); sh.appendRow(['머리']); let c = 0;
+      const boom = f => function (...a) { if (++c === n) { if (when === '뒤') f.apply(this, a); throw new Error('장부 오류'); } return f.apply(this, a); }; sh.appendRow = boom(sh.appendRow); const g = sh.getRange; sh.getRange = function (...a) { const r = g.apply(this, a); r.setValues = boom(r.setValues); r.setValue = boom(r.setValue); return r; };
+      const inv = () => wd(H).filter(r => (r[H.T.WDC['상태']] === '완료') !== (r[H.T.WDC['카카오id']] === '')).length; let r = H.post({ action: 'userDelete', s: S.a1.s }); if (inv()) bad.push([when, n, '시작', wd(H)]); if (!r.ok) r = H.post({ action: 'userDelete', s: S.a1.s });
+      for (let i = 0; i < 5; i++) { age(H, 11); sync(H, [u]); if (inv()) bad.push([when, n, i, wd(H)]); } if (!r.ok || wd(H).some(x => x[H.T.WDC['상태']] !== '완료') || !wd(H).length || left(H, KID).length || JSON.stringify(wd(H)).includes('k' + KID)) bad.push([when, n, '끝', r, wd(H)]); }
+    check('처리 장부의 1~8번째 쓰기가 실패(또는 쓰고 나서 응답 유실)해도 끝까지 가고 회원번호가 남지 않음', !bad.length, bad.slice(0, 3)); }
+  /* 옛 판에서 '완료'인데 번호가 남은 줄도 다시 처리 */
+  { const H = world(), S = fill(H); H.props.AI_TEST_TOKEN = TT; H.post({ action: 'userDelete', s: S.a1.s }); wd(H)[0][H.T.WDC['상태']] = '완료'; age(H, 11); sync(H, [H.T.chatUid(H.T.uKey(KID))]); check("'완료'라고 적혔어도 번호가 남아 있으면 이어서 처리", wd(H)[0][H.T.WDC['카카오id']] === '' && H.post({ action: 'userLoad', s: S.a2.s }).code === 'auth'); }
+  /* 분양 광고주에게 '연락처를 지워 달라'는 메일이 실패 */
+  { const H = world(), S = fill(H), L = H.T.LDLC, A = H.T.LDAC; H.props.AI_TEST_TOKEN = TT; const adv = H.sheets['분양리드광고주'].rows.find(r => r[A['회원']] === H.T.csUid(H.T.uKey(OID))); adv[A['알림메일']] = 'adv@example.com'; const x = H.sheets['분양리드'].rows.find(r => r[L['회원']] === H.T.csUid(H.T.uKey(KID))); x[L['광고주id']] = adv[A['id']];
+    const f = H.ctx.MailApp.sendEmail; H.ctx.MailApp.sendEmail = () => { throw new Error('메일 한도'); }; const r = H.post({ action: 'userDelete', s: S.a1.s }); check('광고주에게 못 알렸으면 완료가 아님(연락처는 지움)', r.left > 0 && /분양상담/.test(wd(H)[0][H.T.WDC['남은곳']]) && x[L['연락처']] === '', [r, wd(H)[0]]);
+    H.ctx.MailApp.sendEmail = f; age(H, 11); sync(H, [H.T.chatUid(H.T.uKey(KID))]); check('다시 보내고 완료 · 한 번만', H.mails.filter(m => m[0] === 'adv@example.com').length === 1 && wd(H)[0][H.T.WDC['상태']] === '완료', [H.mails, wd(H)[0]]); }
   /* 예전 탈퇴자 점검: 세기만 */
-  { const H = world(), S = fill(H), k = H.T.uKey(KID); H.sheets['회원'].rows.splice(H.sheets['회원'].rows.findIndex(r => r[0] === k), 1); const snap = JSON.stringify(H.sheets), a = H.T.wdAudit();
-    check('예전 탈퇴자 점검: 남은 표와 줄 수 · 아무것도 지우지 않음 · 회원번호 없음', Object.keys(a.left).length >= 25 && Object.values(a.left).every(n => n >= 1) && JSON.stringify(H.sheets) === snap && !JSON.stringify(a).includes(String(KID)), a); void S; }
+  { const H = world(), S = fill(H), k = H.T.uKey(KID); H.props.AI_TEST_TOKEN = TT; const C = H.sheets['상담채팅'] = H.makeSheet(); C.appendRow(['머리']); const cr = Array.from({ length: 12 }, () => ''); cr[0] = 'M1'; cr[H.T.CSMC['방id']] = '없는방'; C.appendRow(cr);
+    H.files.LOST = {}; H.files.USED = {}; H.props.CM_VERIFY_FOLDER = 'FD'; const vt = H.T.wdStores(k).find(t => t.n === '커뮤니티인증'); H.sheets['커뮤니티인증'].rows.find(r => r[vt.c] === H.T.cmUid(H.T.uKey(OID)))[vt.file[0]] = 'USED'; H.ctx.DriveApp.getFolderById = () => { const L = ['LOST', 'USED']; return { getFiles: () => ({ hasNext: () => L.length > 0, next: () => { const i = L.shift(); return { getId: () => i }; } }) }; };
+    check('점검: 회원이 모두 살아 있으면 의심 줄 0', Object.keys(H.T.wdAudit().rows).length === 0, H.T.wdAudit()); H.sheets['회원'].rows.splice(H.sheets['회원'].rows.findIndex(r => r[0] === k), 1); const snap = JSON.stringify([H.sheets, H.files]), a = H.post({ action: 'wdAudit', code: TT });
+    check('점검: 표마다 의심 줄 수(같은 줄은 한 번) · 부모 없는 줄 · 가리키는 곳 없는 사진 · 법정 보관은 따로 · 못 세는 곳을 밝힘', a.ok && Object.keys(a.rows).length >= 22 && Object.values(a.rows).every(n => n >= 1 && n <= 2) && a.child['상담채팅'] === 1 && a.files['실거주 인증 사진'] === 1 && a.keep['하트내역'] >= 1 && a.unknown.length >= 3, a);
+    check('점검: 아무것도 바꾸지 않음 · 회원 정보 없음 · 토큰 없으면 거절', JSON.stringify([H.sheets, H.files]) === snap && !/개인정보|4012345678|k40/.test(JSON.stringify(a)) && H.post({ action: 'wdAudit' }).ok === false); check('점검은 저절로 돌지 않음', !/wdAudit/.test(GS.slice(GS.indexOf('function alertsDaily()'), GS.indexOf('\n}\n', GS.indexOf('function alertsDaily()')))) && (GS.match(/wdAudit(?=[()])/g) || []).length <= 3); void S; }
   /* 새 시트가 생겼는데 이 표에 없으면 여기서 막힘 */
   { const H = world(), have = new Set(H.T.wdStores('k1').map(t => t.n));
     const KEEP = { '단건결제': '법정 결제 기록', '브리핑자동결제': '법정 결제 기록(열쇠는 지움)', '구매고객체험': '주문에 딸린 기록', '동네파트너동의': '동의 증빙(해시)', '분양리드동의': '동의 증빙(해시)', '예측임장모임': '다시 만들 때 비움', '알림신청': 'pushUserGone', '공용발송기록': 'pushUserGone(7일 뒤 삭제)', '탈퇴처리': '이 기능', '지킴이': '무료는 지킴이 단계가 멈춤 · 유료는 산 기간까지' }, ALIAS = { MVLH: '이사견적', MVPH: '이사업체' };
@@ -123,16 +146,24 @@ const failOnce = (sh, op, when) => { const f = sh[op]; let n = 0; sh[op] = funct
     const msg = i => ({ id: 'm' + i, at: Date.now(), role: 'u', text: '글' + i }), uh = H.T.chatUid(H.T.uKey(KID)), D = () => DOS['chat|' + uh];
     const a = await CS.histOp(env, 'push', { s: S.a1.s, msgs: [msg(1)] }), b = await CS2.histOp(env, 'push', { s: S.a2.s, msgs: [msg(2)] }); check('탈퇴 전: 두 기기 모두 저장됨', a.status === 200 && b.status === 200 && D().n() === 2, [a, b]);
     await CS.histOp(env, 'wipe', { s: S.a1.s }); await CS2.histOp(env, 'push', { s: S.a2.s, msgs: [msg(3)] }); H.post({ action: 'userDelete', s: S.a1.s });
-    const n0 = asked, c = await CS2.histOp(env, 'push', { s: S.a2.s, msgs: [msg(4)] }); check('반례 4 재현: 구글 서버 탈퇴 직후 다른 기기는 기억된 인증으로 저장됨(서버가 아직 모름)', c.status === 200 && asked === n0 && D().n() === 2, [c, D().n()]);
+    const n0 = asked, c = await CS2.histOp(env, 'push', { s: S.a2.s, msgs: [msg(4)] }); check('대화 기록 서버에 못 닿은 때만: 다음 10분 확인 전까지 기억된 인증이 통함(화면에는 완료라고 하지 않음)', c.status === 200 && asked === n0 && D().n() === 2, [c, D().n()]);
     D().boom = 1; let done = await CS.purgeGone(env, sync(H).gone); check('저장소를 못 지우면 지웠다고 답하지 않음', done.length === 0); D().boom = 0;
     done = await CS.purgeGone(env, sync(H).gone); check('10분 안에 서버가 지움', done.length === 1 && done[0] === uh && D().n() === 0, done);
     const e1 = await CS2.histOp(env, 'push', { s: S.a2.s, msgs: [msg(5)] }), e2 = await CS2.histOp(env, 'pull', { s: S.a2.s, since: 0 }), e3 = await CS2.histOp(env, 'push', { s: S.a2.s, msgs: [msg(6)] });
     check('반례 4: 기억된 인증으로도 다시 저장·받기 안 됨(로그인 끝남으로 답)', [e1, e2, e3].every(x => x.status === 401) && D().n() === 0, [e1, e2, e3, D().n()]);
     await D().wipe(); check("'지우기'를 해도 탈퇴 표시는 남음", (await D().push([msg(7)], Date.now())).gone === true && D().n() === 0);
     sync(H, done); age(H, 11); sync(H); check('대화 기록까지 지운 뒤에만 완료', wd(H)[0][H.T.WDC['상태']] === '완료', wd(H)[0]);
-    const S2 = H.post({ action: 'kakaoLogin', code: 'abcDEF1234567890_-xyz', redirectUri: H.R }), later = Date.now() + 16 * 60e3; H.post({ action: 'userSave', s: S2.s, data: { cs: { v: 'v1', at: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), asst: '', chat: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) } } });
-    const f = await CS.histOp(env, 'push', { s: S2.s, msgs: [msg(8)] }, later); check('다시 가입하면 15분 뒤부터 새로 저장됨 · 예전 대화는 없음', f.status === 200 && D().n() === 1, [f, D().n()]);
-    await D().purge(Date.now() - 2 * 864e5); await D().alarm(); check('탈퇴 표시도 하루 뒤 알람이 지움', D().al() === null);
+    const S2 = H.post({ action: 'kakaoLogin', code: 'abcDEF1234567890_-xyz', redirectUri: H.R }), later = Date.now(); H.post({ action: 'userSave', s: S2.s, data: { cs: { v: 'v1', at: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), asst: '', chat: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) } } });
+    const f = await CS.histOp(env, 'push', { s: S2.s, msgs: [msg(8)] }, later); check('다시 가입하면 바로 새로 저장됨 · 예전 대화는 없음', f.status === 200 && D().n() === 1, [f, D().n()]);
+    const old = await CS2.histOp(env, 'pull', { s: S.a2.s, since: 0 }); check('다시 가입한 뒤에도 탈퇴 전 기기의 옛 로그인은 막힘', old.status === 401, old);
+    /* 탈퇴를 누른 순간 바로 막힘(서버끼리 바로 알림) — /hist/gone 실제 길 */
+    { const H2 = world(), T2 = fill(H2), K = H2.T.chatUid(H2.T.uKey(KID)); H2.props.AI_TEST_TOKEN = TT; CS.authCacheClear(); CS2.authCacheClear(); for (const k of Object.keys(DOS)) delete DOS[k]; globalThis.fetch = async (u, o) => new Response(JSON.stringify(H2.post(JSON.parse(o.body))));
+      await CS.histOp(env, 'push', { s: T2.a1.s, msgs: [msg(1)] }); await CS2.histOp(env, 'push', { s: T2.a2.s, msgs: [msg(2)] }); let asked2 = null; H2.W.worker = b => { asked2 = b; return { ok: true, done: b.gone }; };
+      const dq = CS.purgeGone(env, [K]); await dq; const r = H2.post({ action: 'userDelete', s: T2.a1.s }); const p1 = await CS2.histOp(env, 'pull', { s: T2.a2.s, since: 0 }), p2 = await CS2.histOp(env, 'push', { s: T2.a2.s, msgs: [msg(3)] });
+      check('탈퇴 접수 응답이 오기 전에 대화 기록 서버가 막음: 다른 기기 읽기·쓰기 모두 401', asked2 && asked2.gone[0] === K && asked2.code === TT && !/대화/.test(wd(H2)[0][H2.T.WDC['남은곳']]) && p1.status === 401 && p2.status === 401 && !p1.body.msgs && DOS['chat|' + K].n() === 0, [r, p1, p2]);
+      H2.W.worker = () => ({ ok: true, done: [] }); const H3 = world(), T3 = fill(H3); H3.props.AI_TEST_TOKEN = TT; H3.W.worker = () => ({ ok: true, done: [] }); H3.post({ action: 'userDelete', s: T3.a1.s }); check('서버가 지웠다고 답하지 않으면 남은 곳에 적어 둠', /대화/.test(wd(H3)[0][H3.T.WDC['남은곳']])); }
+    check('/hist/gone 은 시험 토큰을 확인하고 purgeGone 만 부름', /function handleGone[\s\S]{0,420}testTok\(env\)[\s\S]{0,200}403[\s\S]{0,80}purgeGone\(env, b\.gone\)/.test(read('worker/src/index.js')));
+    { const z = mk(); await z.purge(Date.now() - 2 * 864e5); await z.alarm(); check('탈퇴 표시도 하루 뒤 알람이 지움', z.al() === null); }
   }
   console.log(`회원 탈퇴: ${pass}개 통과, ${fail}개 실패`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log(e); process.exit(1); });
