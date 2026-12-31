@@ -3469,8 +3469,28 @@ function driveApi(path, method) { return UrlFetchApp.fetch('https://www.googleap
    시트에 한 줄씩 적음(개수 제한 없음). 먼저 적고 나서 지우므로, 못 적으면 오류로 멈추고 부른 쪽의 파일 번호가 그대로 남음 */
 const SH_TRS = '사진삭제대기', TRSH = ['파일번호', '탈퇴', '시각', '마지막', '상태', '회원'], TRS_OK = '삭제됨', TRS_KEEP = 7;
 function trsRows() { const sh = book().getSheetByName(SH_TRS); return sh && sh.getLastRow() > 1 ? sh.getDataRange().getValues().map((r, i) => ({ row: i + 1, r: r })).slice(1).filter(o => o.r[0]) : []; }
-function trsTry(o) {                                                      // 한 번 해 보고 상태를 적음 → 지운 증거가 있으면 true
-  const st = trashOne(String(o.r[0])), sh = book().getSheetByName(SH_TRS); sh.getRange(o.row, 4, 1, 3).setValues([[new Date(), st, st === TRS_OK ? '' : String(o.r[5] || '')]]); return st === TRS_OK;
+/** 회원 사진 올리기: 파일을 만들기 전에 '이 이름으로 올리는 중 · 주인'을 먼저 적음 → 만든 뒤 표에 적기까지 어디서 끊겨도 찾아서 지울 수 있음.
+    10분 뒤 trashFlush 가 확인: 표에 적혀 있으면 이 줄만 끝냄, 아니면 파일을 지움. 회원 사진은 꼭 이 함수로만 만듦(key = 폴더 번호를 담은 속성 이름, name = 겹치지 않는 이름) */
+const TRS_UP = '올리는중:', TRS_UP_MIN = 10;
+function fileNew(folder, key, blob, name, who) {
+  if (!who) throw new Error('사진을 저장하지 못했어요. 잠시 뒤 다시 해 주세요.');
+  uSheet(SH_TRS, TRSH).appendRow([TRS_UP + key + ':' + name, '', new Date(), '', '대기', String(who)]);
+  return folder.createFile(blob).getId();
+}
+/** 지금 표에 적혀 있는 회원 사진 번호 */
+function trsUsed() {
+  const o = {}, add = (n, c) => { const sh = book().getSheetByName(n); if (sh && sh.getLastRow() > 1) sh.getDataRange().getValues().slice(1).forEach(r => { if (r[c]) o[String(r[c])] = 1; }); };
+  wdStores('k0').forEach(t => (t.file || []).forEach(c => add(t.n, c))); add(SH_DPP, DPPC['사진']); return o;
+}
+/** '올리는중' 줄 하나: 폴더에서 그 이름을 찾아 처리. 폴더를 못 열면 모름 · 10분이 지나도 없으면 만들어지지 않은 것 */
+function trsUp(o) {
+  const m = String(o.r[0]).slice(TRS_UP.length).split(':'), late = Date.now() - new Date(o.r[2]).getTime() >= TRS_UP_MIN * 60000; if (!WD_CUR && !late) return '대기';
+  const fids = []; try { const it = DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty(m[0])).getFilesByName(m[1]); while (it.hasNext()) fids.push(it.next().getId()); } catch (e) { return '대기'; }
+  if (!fids.length) return late ? TRS_OK : '대기';
+  const used = WD_CUR ? {} : trsUsed(), L = fids.filter(f => !used[f]).map(trashOne); return L.filter(x => x !== TRS_OK)[0] || TRS_OK;   // 탈퇴하는 사람 것은 표에 남았든 아니든 지움
+}
+function trsTry(o) {                                                      // 한 번 해 보고 상태를 적음 → 지운 증거가 있으면(또는 표에 잘 적힌 파일이면) true
+  const st = String(o.r[0]).indexOf(TRS_UP) === 0 ? trsUp(o) : trashOne(String(o.r[0])), sh = book().getSheetByName(SH_TRS); sh.getRange(o.row, 4, 1, 3).setValues([[new Date(), st, st === TRS_OK ? '' : String(o.r[5] || '')]]); return st === TRS_OK;
 }
 function trashOne(fid) {
   let st = '대기'; try { DriveApp.getFileById(fid).setTrashed(true); st = '휴지통'; } catch (e) {}
@@ -7927,8 +7947,8 @@ function cmVerify(b) {
   if (cmRows(SH_CMV).some(o => String(o.r[CMVC['회원']]) === uh && String(o.r[CMVC['장소']]) === pid && String(o.r[CMVC['상태']]) === '대기')) return { ok: true, waiting: true };
   cmLimit(uh, 'v', cfg.lim.v);
   const id = 'V' + Utilities.getUuid().replace(/-/g, '').slice(0, 9).toUpperCase();
-  const f = cmFolder().createFile(Utilities.newBlob(bytes, 'image/' + m[1], id + '.' + (m[1] === 'png' ? 'png' : 'jpg')));   // 파일 이름에 사람·주소 정보 없음
-  withLock(() => cmSheet(SH_CMV).appendRow([id, new Date(), uh, pid, cmCell(uText(b.name, 60)), f.getId(), '대기', '']));
+  const nm = id + '.' + (m[1] === 'png' ? 'png' : 'jpg'), fid = fileNew(cmFolder(), 'CM_VERIFY_FOLDER', Utilities.newBlob(bytes, 'image/' + m[1], nm), nm, uh);   // 파일 이름에 사람·주소 정보 없음
+  withLock(() => cmSheet(SH_CMV).appendRow([id, new Date(), uh, pid, cmCell(uText(b.name, 60)), fid, '대기', '']));
   cmNotify('verify', '실거주 인증 요청이 있어요');
   return { ok: true, id: id, waiting: true };
 }
@@ -8520,7 +8540,7 @@ function dpFolder() {
   if (!f) { f = DriveApp.createFolder(SITE_NAME + ' 동네 파트너 사진'); P.setProperty('DP_PHOTO_FOLDER', f.getId()); }   // 공유 없음 — 운영자가 확인한 사진만 파일마다 링크 공개
   return f;
 }
-function dpSavePhoto(img, prefix) {
+function dpSavePhoto(img, prefix, who) {
   if (!img) return '';
   const m = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(img));
   if (!m) throw new Error('사진 파일(JPG·PNG)만 올릴 수 있어요.');
@@ -8528,7 +8548,7 @@ function dpSavePhoto(img, prefix) {
   if (bytes.length > DP_IMG_MAX) throw new Error('사진이 너무 커요. 조금 작게 해서 올려 주세요.');
   if (bytes.length < 1000) throw new Error('사진을 읽지 못했어요. 다시 골라 주세요.');
   const id = prefix + Utilities.getUuid().replace(/-/g, '').slice(0, 9).toUpperCase();
-  return dpFolder().createFile(Utilities.newBlob(bytes, 'image/' + m[1], id + (m[1] === 'png' ? '.png' : '.jpg'))).getId();
+  const nm = id + (m[1] === 'png' ? '.png' : '.jpg'); return fileNew(dpFolder(), 'DP_PHOTO_FOLDER', Utilities.newBlob(bytes, 'image/' + m[1], nm), nm, who);
 }
 function dpShare(fid) { try { DriveApp.getFileById(String(fid)).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); return true; } catch (e) { return false; } }
 function dpImgUrl(fid, st) { return fid && st === '공개' ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(fid) + '&sz=w480' : ''; }
@@ -8610,7 +8630,7 @@ function dpApply(b) {
   const first = dpFirstCharge(t), payText = bill ? dpPayText(dpPrice(picks.length + 1, { plan: plan, listing: listing, base: base, founding: founding, affiliate: !listing && dpAffiliate({ reg: a.reg }) }), first) : '';
   if (bill && (!b.agree || b.agree.pay !== true)) throw new Error(`정기 결제 동의에 따로 체크해 주세요. (${payText})`);
   const vr0 = dpVerify(a), vr = hist.ban ? { st: 'review', why: '예전에 중대 위반으로 해지된 기록이 있어요 — 운영자 확인 필요 · ' + vr0.why } : vr0;                                             // 잠금 밖(네트워크)
-  let photo = ''; try { photo = dpSavePhoto(b.photo, 'DPI'); } catch (e) { throw e; }
+  let photo = ''; try { photo = dpSavePhoto(b.photo, 'DPI', uh); } catch (e) { throw e; }
   return withLock(() => {
     const all = dpAll();
     if (dpMeOf(u, all)) throw new Error('이미 신청했어요. 내 파트너 화면에서 확인해 주세요.');
@@ -8698,7 +8718,7 @@ function dpWrite(b) {
   if (text.length > DP_RULE.textMax) throw new Error(`${DP_RULE.textMax}글자까지 쓸 수 있어요.`);
   const chk = dpCheck(text);
   if (chk.act === 'block') { const e = new Error(chk.msg); e.code = 'filter'; throw e; }
-  const photo = b.photo ? dpSavePhoto(b.photo, 'DPP') : '';           // 잠금 밖
+  const photo = b.photo ? dpSavePhoto(b.photo, 'DPP', dpUid(u.k)) : '';           // 잠금 밖
   return withLock(() => {
     const all = dpAll(), me = dpMeOf(u, all), t = ymd(new Date());
     if (!me) throw new Error('파트너 신청을 먼저 해 주세요.');
@@ -9273,7 +9293,7 @@ function mvFolder() {
   if (!f) { f = DriveApp.createFolder(SITE_NAME + ' 이사업체 증빙'); P.setProperty('MV_FILE_FOLDER', f.getId()); }   // 공유 없음 — 운영자만
   return f;
 }
-function mvSaveFile(img) {
+function mvSaveFile(img, who) {
   if (!img) return '';
   const m = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(img));
   if (!m) throw new Error('보험 증빙은 사진(JPG·PNG)으로 올려 주세요.');
@@ -9281,7 +9301,7 @@ function mvSaveFile(img) {
   if (bytes.length > DP_IMG_MAX) throw new Error('사진이 너무 커요. 조금 작게 해서 올려 주세요.');
   if (bytes.length < 1000) throw new Error('사진을 읽지 못했어요. 다시 골라 주세요.');
   const id = 'MVI' + Utilities.getUuid().replace(/-/g, '').slice(0, 9).toUpperCase();
-  return mvFolder().createFile(Utilities.newBlob(bytes, 'image/' + m[1], id + (m[1] === 'png' ? '.png' : '.jpg'))).getId();
+  const nm = id + (m[1] === 'png' ? '.png' : '.jpg'); return fileNew(mvFolder(), 'MV_FILE_FOLDER', Utilities.newBlob(bytes, 'image/' + m[1], nm), nm, who);
 }
 function mvClean(b) {
   const a = { name: uText(b.name, 40), ceo: uText(b.ceo, 20), biz: bizOk(b.biz), permitKind: MV_PERMIT[b.permitKind] ? String(b.permitKind) : '', permit: uText(b.permit, 40),
@@ -9335,7 +9355,7 @@ function mvApply(b) {
   mvAgreeOk(b);
   const a = mvClean(b);
   const chk = mvVerify(a);                                             // 잠금 밖(네트워크)
-  const file = mvSaveFile(b.insImg);
+  const file = mvSaveFile(b.insImg, uh);
   return withLock(() => {
     const all = mvAll();
     if (mvMe(u, all)) throw new Error('이미 신청했어요. 업체 화면에서 확인해 주세요.');
@@ -11845,7 +11865,7 @@ function csProApply(b) {
   const id = csNewId('E'), r = [];
   r[CSPC['id']] = id; r[CSPC['신청일']] = new Date(); r[CSPC['회원']] = me; r[CSPC['종류']] = kind; r[CSPC['이름']] = cellSafe(name); r[CSPC['번호']] = cellSafe(no); r[CSPC['소속']] = cellSafe(org);
   r[CSPC['지역']] = cellSafe(area); r[CSPC['소개']] = cellSafe(intro); r[CSPC['연락처']] = sealText(ph); r[CSPC['이메일']] = mail; r[CSPC['상태']] = CS_PRO_ST.wait; r[CSPC['동의판']] = CS_PRO_CONSENT_V; r[CSPC['경력']] = years; r[CSPC['주소']] = cellSafe(addr); r[CSPC['사무실전화']] = tel ? "'" + tel : ''; r[CSPC['사진']] = photo; r[CSPC['직위']] = cellSafe(title); r[CSPC['증빙링크']] = links.length ? JSON.stringify(links) : ''; r[CSPC['기관메일']] = instMail;
-  if (pm) r[CSPC['증빙사진']] = csProofSave(pm[1], pm[2], id);
+  if (pm) r[CSPC['증빙사진']] = csProofSave(pm[1], pm[2], id, me);
   csSheet(SH_CSP).appendRow(CSPH.map((h, i) => r[i] === undefined ? '' : r[i]));
   csNotify('pro', '전문가 신청이 들어왔어요');
   return { ok: true, id: id, st: CS_PRO_ST.wait };
@@ -12546,11 +12566,11 @@ function csProofFolder() {
   if (!f) { f = DriveApp.createFolder(SITE_NAME + ' 전문가 증빙(확인 뒤 자동 삭제)'); P.setProperty('CS_PROOF_FOLDER', f.getId()); }
   return f;
 }
-function csProofSave(type, b64, id) {
+function csProofSave(type, b64, id, who) {
   const bytes = Utilities.base64Decode(b64);
   if (bytes.length > CS_PROOF_MAX) throw csErr('증빙 사진이 너무 커요. 조금 작게 찍어서 올려 주세요.', 'field');
   if (bytes.length < 2000) throw csErr('증빙 사진을 읽지 못했어요. 다시 골라 주세요.', 'field');
-  return csProofFolder().createFile(Utilities.newBlob(bytes, 'image/' + type, id + '-proof.' + (type === 'png' ? 'png' : 'jpg'))).getId();   // 파일 이름에 사람 정보 없음
+  const nm = id + '-proof.' + (type === 'png' ? 'png' : 'jpg'); return fileNew(csProofFolder(), 'CS_PROOF_FOLDER', Utilities.newBlob(bytes, 'image/' + type, nm), nm, who);   // 파일 이름에 사람 정보 없음
 }
 function csProofImg(fid) { fid = String(fid || ''); if (!fid) return ''; try { const bl = DriveApp.getFileById(fid).getBlob(); return 'data:' + bl.getContentType() + ';base64,' + Utilities.base64Encode(bl.getBytes()); } catch (e) { return ''; } }
 
