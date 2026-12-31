@@ -1297,7 +1297,7 @@ html body.gchat-on .jtab{display:flex!important}
     });
     return out;
   }
-  function newsNum(title) { var m = String(title).match(/[\d][\d,.]*\s*(?:가구|세대|곳|건|억(?:\s*[\d,]+만)?\s*원?|만\s*원|%|%p|개|채)/g); return m ? m.slice(0, 2).join(' · ') : ''; }
+  function newsNum(title) { var m = String(title).match(/[\d][\d,.]*\s*(?:가구|세대|곳|건|억(?:\s*[\d,]+만)?\s*원?|만\s*원|%|%p|개|채)/g); m = (m || []).filter(function (x) { return !/^\d\s*세대$/.test(x); }); return m.slice(0, 2).join(' · '); }   // 1/1 대표 화면: '1세대 1주택'의 '1세대'는 수량이 아님 — '1세대 · 14억원'처럼 뜻 없는 줄이 떴음(한 자리 세대는 모두 가구 구분·실손 1~5세대 같은 이름)
   function omBody(m) {
     var H = function (t) { return OMX ? OMX.html(t) : esc(t); }, t = String(m.t || '');
     if (!m.at || dk(m.at) !== TODAY) return H(t).replace(/(^|\n)(출처\s*[:：][^\n]*)/g, '$1<details class="om-src"><summary>출처 보기</summary>$2</details>');

@@ -97,6 +97,9 @@ check('대표 원고 날: 블록을 원고 인사 문단 바로 다음에(그릴
     check('화면: 원고 인사 다음·소식 앞에 내 단지 블록(접히지 않음)', ok && v.order && !v.folded && /가단지\n전용 84㎡대/.test(v.t) && /28억 5,000만 원/.test(v.t) && /나머지 관심 단지 1곳 · 새 거래 소식 없음/.test(v.t) && !/나단지 전용 84㎡대 — 이번 주 새 거래 없음/.test(v.t), v);
     check('화면: 관심 단지 이름을 서버로 보내지 않음', !posts.some(b => /가단지|나단지/.test(b)), posts.length);
   } else console.log('(playwright 없음 — 화면 검사 건너뜀)');
+{ const src = fs.readFileSync(path.join(__dirname, '..', 'assistant', 'index.html'), 'utf8'), f = (0, eval)('(' + /function newsNum\(title\) \{[^\n]*?return m\.slice\(0, 2\)\.join\(' · '\); \}/.exec(src)[0] + ')');
+  const T = [['오늘부터 1세대 1주택 종부세 과세 기준 14억원', '14억원'], ['1세대 1주택 비과세 완화', ''], ['잠실 5,678세대 입주', '5,678세대'], ['강북 25세대 공급 25%', '25세대 · 25%'], ['오피스텔 기준시가 2.07% 상승', '2.07%']];
+  check("뉴스 카드 큰 숫자: '1세대 1주택'의 '1세대'는 수량으로 뽑지 않음(대표 1/1 화면)", T.every(x => f(x[0]) === x[1]), T.map(x => f(x[0]))); }
 check('평형: 전용면적을 평으로 바꾸지 않음(예전 저장 글자도 바로잡음)', A.bandPy('114㎡대') === '전용 114㎡대' && A.bandPy('84') === '전용 84㎡대' && A.bandPy('59㎡(18평)대') === '전용 59㎡대');
 console.log(`asst-mydj(내 단지 블록): ${ok} 통과 · ${bad} 실패`);
 if (bad) process.exitCode = 1;
