@@ -4,7 +4,8 @@
    휴대폰 360·390·412px 과 PC 1280px, 글자 크기 100%·130%·160%(모든 요소 글자를 배율로 키움 — 삼성 휴대폰 큰 글씨 대비)로 열고,
    숨은 칸(hidden)·접힌 칸(details)을 모두 펼친 뒤 예시 자료(관심 단지 6개·긴 단지 이름·기억 메모·맡긴 일·내 일정)를 넣고 봐요.
    잡는 것: ① 화면 오른쪽(왼쪽) 밖으로 나간 칸·단추·글자 ② 칸 안에서 글자가 잘림(overflow hidden 인데 내용이 더 넓음)
-            ③ 단추 글자가 단추 밖으로 넘침(겹침) ④ 페이지 오류 ⑤ 지도 말풍선끼리 겹침(자료가 있을 때 — JD_GIT) ⑥ 숫자 하나가 두 줄로 쪼개짐.  의도된 가로 스크롤 줄(overflow-x auto/scroll 안)은 빼요.
+            ③ 단추 글자가 단추 밖으로 넘침(겹침) ④ 페이지 오류 ⑤ 지도 말풍선끼리 겹침(자료가 있을 때 — JD_GIT) ⑥ 숫자 하나가 두 줄로 쪼개짐
+            ⑦ 짧은 단추 글자('닫기'·'오피스텔')가 두 줄로 쪼개짐 ⑧ 고르는 칸·날짜 칸이 너무 좁음(글자 안 보임 — 고르는 칸 글자가 … 로 잘리는 것은 주의로만).  의도된 가로 스크롤 줄(overflow-x auto/scroll 안)은 빼요.
    CI(시간 300초 안)에서는 360·412·1280px × 100%·160% 만, FULL=1 이면 360·390·412·1280 × 100·130·160% 전부.
    결과 원문: SCREEN_FIT_OUT(기본 /tmp/page-sweep/screen-fit.json) */
 const fs = require('fs'), path = require('path'), http = require('http'), { execFileSync } = require('child_process');
@@ -139,6 +140,31 @@ const MEASURE = W => {
     const tr = [...rg3.getClientRects()].filter(r => r.width > 0 && r.height > 0);
     if (tr.length && Math.max(...tr.map(r => r.bottom)) <= br.bottom + 3 && Math.min(...tr.map(r => r.top)) >= br.top - 3) continue;
     add(/^[+\-−×✕☆★⋯…]$/.test((e.innerText || '').trim()) ? warns : fails, '③ 단추 글자 넘침', e, { sh: e.scrollHeight, ch: e.clientHeight });
+  }
+  /* ⑦ 짧은 단추 글자('닫기'·'넣기')가 한 글자씩 두 줄로 쪼개짐 — 12/30 내 비서 ⚙ '다른 기기에서 이어 보기' 칸 제목 옆 '닫기'가 글자 160%에서 '닫/기' */
+  for (const e of document.querySelectorAll('button,a,.btn,[role=button]')) {
+    if (skipTree(e) || !vis(e) || tiny(e)) continue;
+    /* 눈에 보이는 글 조각만(그림·숨긴 읽기용 글·작은 숫자 꼬리표 빼고) */
+    const ns = [], w7 = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    for (let n = w7.nextNode(); n; n = w7.nextNode()) { const pe = n.parentElement; if (!n.textContent.trim() || !pe || pe.closest('svg,.sr,.sr-only,.vh,[aria-hidden="true"]') || !vis(pe)) continue; ns.push(n); }
+    if (ns.length !== 1) continue;
+    const t = ns[0].textContent.trim(); if (/\s/.test(t) || t.length > 4 || t.length < 2) continue;
+    const rg7 = document.createRange(); rg7.selectNodeContents(ns[0]);
+    const rs = [...rg7.getClientRects()].filter(r => r.width > 0 && r.height > 0); if (rs.length < 2) continue;
+    const fs7 = parseFloat(getComputedStyle(ns[0].parentElement).fontSize) || 14;
+    if (Math.max(...rs.map(r => r.top)) - Math.min(...rs.map(r => r.top)) > fs7 * 0.6) add(fails, '⑦ 짧은 단추 글자가 두 줄로 쪼개짐', e, { txt: t, lines: rs.length });
+  }
+  /* ⑧ 고르는 칸(select)·날짜 칸이 너무 좁아 글자가 안 보이거나 잘림 — 12/30 내 비서 ⚙ '내 일정' 종류 칸이 날짜 칸에 밀려 화살표만 남음, '관심 지역' 시·도 칸 '시·도를 먼…' */
+  const cv = document.createElement('canvas').getContext('2d');
+  for (const e of document.querySelectorAll('select,input[type=date],input[type=month]')) {
+    if (skipTree(e) || !vis(e) || (e.tagName === 'SELECT' && !e.options.length)) continue;   // 아직 채우기 전 빈 칸(칸을 열 때 채움)은 시험이 누르지 않아 생긴 모습
+    const cs = getComputedStyle(e), fs = parseFloat(cs.fontSize) || 16, r = e.getBoundingClientRect();
+    if (r.width < fs * 2.6) { add(fails, '⑧ 고르는 칸이 너무 좁음', e, { width: Math.round(r.width), fs: Math.round(fs) }); continue; }
+    if (e.tagName !== 'SELECT') continue;
+    const o = e.options[e.selectedIndex] || e.options[0]; if (!o || !o.text.trim()) continue;
+    cv.font = `${cs.fontWeight} ${fs}px ${cs.fontFamily}`;
+    const need = cv.measureText(o.text.trim()).width + (parseFloat(cs.paddingLeft) || 0) + 18;   // 18 ≈ 오른쪽 ▾ 화살표 자리
+    if (need > r.width + 2) add(warns, '⑧ 고르는 칸 글자 잘림', e, { txt: o.text.trim().slice(0, 30), need: Math.round(need), width: Math.round(r.width) });
   }
   /* ⑤ 지도 말풍선끼리 겹침(12/28 — 글자 160%에서 구별 말풍선이 서로 덮여 값이 가려짐). 글자가 있는 말풍선만, 4px 넘게 겹치면 */
   const pins = [...document.querySelectorAll('#map .jm-b')].filter(e => vis(e) && (e.innerText || '').trim() && !e.closest('.leaflet-marker-pane .me')).map(e => ({ e, r: e.getBoundingClientRect() }))
