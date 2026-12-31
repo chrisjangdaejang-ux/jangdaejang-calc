@@ -163,7 +163,7 @@
   }
   async function facRows(E, p, code) {   // 시설 파일: '구|동|지번'(같은 지번에 단지가 여럿이면 '|이름'까지) → pk = [총 주차, …, 세대수, 세대당]
     let d = null; try { d = await E.loadAux(p); } catch (e) { d = null; }
-    if (!d || !obj(d.u)) return { rows: [], full: false };
+    if (!d || !obj(d.u) || !Object.keys(d.u).length) return { rows: [], full: false };   // 시·도 시설 파일이 통째로 빈 것은 정상일 수 없음
     let full = true; const rows = []; Object.keys(d.u).forEach(k => { const q = k.split('|'); if (q[0] !== code) return; const u = d.u[k], pk = obj(u) ? u.pk : BAD; if (q.length < 3 || q.length > 4 || !q[1] || (q.length === 4 && !q[3].trim()) || pk === BAD) { full = false; return; } if (pk == null) { if (q[3]) rows.push({ d: q[1], j: q[2], n: q[3], hh: null }); return; } const hh = Array.isArray(pk) ? vHh(pk[2]) : BAD; if (hh === BAD) { full = false; return; } if (hh) rows.push({ d: q[1], j: q[2], n: q[3] || '', hh }); else if (q[3]) rows.push({ d: q[1], j: q[2], n: q[3], hh: null }); });
     return { rows, full };
   }
@@ -191,7 +191,9 @@
     const masters = !!(SC && SC.full && SC.any && R1 && R1.full);
     const hhOf = r => { if (!wantHh || !SC || !F) return null; const q = lotK(r), sv = [...(SC.hh.get(key(r)) || [])], nv = [...(named.get([r.d, r.j, nmKey(r.n)].join('|')) || [])], one = !!r.j && !!nms.get(q) && nms.get(q).size === 1;
       if ((!SC.full && !sv.length) || ((!F.full || multi.has(q)) && !nv.length)) return null;
-      const V = new Set(sv.concat(nv)); if (!multi.has(q) && one && lot.get(q) && (sv.length || masters)) V.add(lot.get(q)); return V.size ? [...V] : null; };
+      const lv = multi.has(q) ? 0 : lot.get(q) || 0;
+      if (!nv.length && !lv) return null;   // 점수 값만 있고 K-apt(시설 파일) 근거가 없으면 확정하지 않음 — 응답이 일부만 와서 그 지번 열쇠가 빠져도 옆 단지 값이 되살아나지 않게(전국 11,620곳 중 551곳은 원래 근거가 없어 '모름')
+      const V = new Set(sv.concat(nv)); if (lv && (sv.length || (one && masters))) V.add(lv); return V.size ? [...V] : null; };
     if (note) note.miss = miss;
     return rows.map(r => { const o = vYear(r.by); return Object.assign({}, r, { by: o !== BAD && o ? [o] : byOf(kr(r)), hh: hhOf(kr(r)) }); });
   }
