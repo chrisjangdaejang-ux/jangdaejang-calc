@@ -805,7 +805,7 @@
  *    로그인 유지는 서버가 만든 무작위 세션 토큰으로 하고, 시트에는 그 해시만 저장합니다(90일 뒤 만료).
  *  - 스크립트 속성(프로젝트 설정 → 스크립트 속성): KAKAO_REST_KEY(필수, REST API 키) · KAKAO_CLIENT_SECRET(클라이언트 시크릿을 켰으면)
  *    · KAKAO_ADMIN_KEY(선택: 탈퇴 때 카카오 연결 끊기까지 하려면 어드민 키)
- *  - '회원'·'세션'·'관심알림' 시트(탭)는 첫 로그인 때 자동으로 만들어집니다. 탈퇴하면 세 시트에서 그 회원 행을 바로 지웁니다.
+ *  - '회원'·'세션'·'관심알림' 시트(탭)는 첫 로그인 때 자동으로 만들어집니다. 탈퇴는 '탈퇴처리' 시트로 끝까지 추적합니다(userDelete 위 설명).
  *
  * v13 변경 요약
  *  - 광고 상품 안내 페이지(ad/)의 문의 접수 추가. 기존 기능은 그대로입니다.
@@ -3026,6 +3026,8 @@ function kakaoLogin(b) {
   const prof = (me.j.kakao_account && me.j.kakao_account.profile) || {};
   const nick = uText(prof.nickname || (me.j.properties && me.j.properties.nickname) || '', 30) || '카카오 회원';
   return withLock(() => {
+    const w0 = wdOf(uKey(id));           // 지우는 중에 다시 가입하면 새 자료가 섞이므로 먼저 마저 지움
+    if (w0 && !wdRun(w0).done) throw new Error('탈퇴하신 자료를 지우는 중이에요. 20분쯤 뒤에 다시 로그인해 주세요.');
     const k = uKey(id), sh = uSheet(SH_U, UH), rows = sh.getDataRange().getValues();
     let row = 0, isNew = false;
     for (let i = 1; i < rows.length; i++) if (String(rows[i][UC['카카오id']]) === k) { row = i + 1; break; }
@@ -3063,7 +3065,7 @@ function sessionUser(s) {
     if (!(exp.getTime() > Date.now())) { ss.deleteRow(i + 1); throw authErr(); }
     k = String(sv[i][SC['카카오id']]); break;
   }
-  if (!k) throw authErr();
+  if (!k || wdOf(k)) throw authErr();   // 탈퇴 처리 중이면 어느 기기의 세션도 받지 않음(새 저장 차단)
   const sh = book().getSheetByName(SH_U), rows = sh ? sh.getDataRange().getValues() : [];
   for (let i = 1; i < rows.length; i++) if (String(rows[i][UC['카카오id']]) === k)
     return { k: k, row: i + 1, nick: String(rows[i][UC['닉네임']]).replace(/^'/, ''), data: parseJ(rows[i][UC['저장자료']], {}) };
@@ -3288,38 +3290,147 @@ function userLogout(b) {
   return { ok: true };
 }
 
-/* 탈퇴: 회원·세션·알림 행을 바로 삭제. 어드민 키가 있으면 카카오 연결 끊기까지 */
-function userDelete(b) {
-  const u = sessionUser(b.s);
-  /* 한 곳이라도 못 지웠으면 '탈퇴했어요'라고 하지 않음: 나머지는 다 해 보고, 회원·세션 행은 남겨 다시 누르면 이어서 지움(각 단계는 여러 번 해도 같음) */
-  const left = [], step = (n, f) => { try { f(); } catch (e) { left.push(n); } };
-  const del = (name, col) => {
-    const sh = book().getSheetByName(name); if (!sh) return;
-    const v = sh.getDataRange().getValues();
-    for (let i = v.length - 1; i >= 1; i--) if (String(v[i][col]) === u.k) sh.deleteRow(i + 1);
-  };
-  const axIds = (book().getSheetByName(SH_AX) ? axRows() : []).filter(o => String(o.r[AXC['카카오id']]) === u.k).map(o => String(o.r[AXC['id']]));   // v44 알림 구독·기록
-  [SH_AXL, SH_AXS].forEach(n => { const sh = book().getSheetByName(n); if (!sh) return; const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (axIds.indexOf(String(v[i][1])) >= 0) sh.deleteRow(i + 1); });
-  del(SH_AX, AXC['카카오id']);
-  step('cmUserGone', () => cmUserGone(u.k));   // v46 살아보니: 그 사람 글·인증 기록 지우기
-  step('dpUserGone', () => dpUserGone(u.k));   // v50 동네 파트너: 해지·연락처 지우기·글 지우기
-  step('baStopAll', () => baStopAll(u.k));    // v50 자동결제 멈춤·빌링키 지우기
-  step('qzUserGone', () => qzUserGone(u.k));   // v55 예측 맞히기: 답·별명 지우기
-  step('csUserGone', () => csUserGone(u.k));   // v56 고민 상담: 질문·답변 내용·연락처 지우기, 전문가 신청 중지
-  step('pushUserGone', () => pushUserGone(u.k));   // 알림 신청의 계정 표식
-  step('mvUserGone', () => mvUserGone(u.k));   // v57 이사 견적: 보낸 요청 연락처 지우기 · 업체 해지
-  del('플러스중개사', 0); del('내손님', 1);   // v27 중개사 플러스: 표시 정보·손님 이름표·단지(시트 이름은 아래 SH_BPP·SH_BPC 와 같음)
-  if (left.length) { console.log('탈퇴 못 지운 곳: ' + left.join(',')); throw new Error('일부 자료를 아직 지우지 못해 탈퇴를 마치지 않았어요. 잠시 뒤 [탈퇴하기]를 다시 눌러 주세요.'); }
-  del(SH_UA, ALC['카카오id']); del(SH_U, UC['카카오id']); del(SH_S, SC['카카오id']);   // 세션은 맨 끝 — 그 전에 끊겨도 다시 누를 수 있게
-  let unlinked = false;
-  const admin = PropertiesService.getScriptProperties().getProperty('KAKAO_ADMIN_KEY');
-  if (admin) {
-    try {
-      const r = kakaoFetch('https://kapi.kakao.com/v1/user/unlink', { method: 'post', headers: { Authorization: 'KakaoAK ' + admin }, payload: { target_id_type: 'user_id', target_id: u.k.slice(1) } });
-      unlinked = r.code === 200;
-    } catch (e) {}
+/* =====================================================================
+   회원 탈퇴 — 서버가 끝까지 책임지는 방식(대표 2026-12-31, calc #1009 독립 검증 반례 4가지)
+   ① 탈퇴를 누르면 '탈퇴처리' 줄부터 적음 → 그 순간 모든 기기의 세션이 막힘(sessionUser). 줄을 못 적으면 아무것도 지우지 않고 오류.
+   ② 저장된 곳(wdStores 표)을 하나씩 지움. 한 곳이 실패해도 나머지는 지우고, 남은 곳은 줄에 적어 둠.
+   ③ 화면을 닫아도 서버가 이어서: 10분마다 새 서버(Workers) wkSync 때와 매일 alertsDaily 때 다시(wdTick).
+   ④ 끝났다고 보는 조건: 시작 10분 뒤의 확인에서 모든 표에 남은 것이 0 · 휴지통으로 못 보낸 사진 0 · 대화 기록 서버가 지웠다고 답함. 그때 카카오 회원번호를 이 줄에서도 지움.
+   법으로 남겨야 하는 결제·주문 기록(주문·단건결제·자동결제 기록·하트 결제)은 지우지 않음. */
+const SH_WD = '탈퇴처리', WDH = ['id', '시작', '카카오id', '세션해시', '남은곳', '횟수', '마지막', '상태', '끝남'];
+const WDC = Object.fromEntries(WDH.map((h, i) => [h, i])), WD_ON = '진행', WD_DONE = '완료', WD_RECHECK_MIN = 10, WD_KEEP_DAYS = 30;
+function wdRows() { const sh = book().getSheetByName(SH_WD); if (!sh || sh.getLastRow() < 2) return []; const v = sh.getDataRange().getValues(), out = []; for (let i = 1; i < v.length; i++) if (v[i][0]) out.push({ row: i + 1, r: v[i] }); return out; }
+function wdOf(k) { return wdRows().find(o => String(o.r[WDC['상태']]) === WD_ON && String(o.r[WDC['카카오id']]) === String(k)) || null; }
+function wdSet(o, h, v) { book().getSheetByName(SH_WD).getRange(o.row, WDC[h] + 1).setValue(v); o.r[WDC[h]] = v; }
+function wdLeft(o) { return String(o.r[WDC['남은곳']] || '').split(',').filter(Boolean); }
+/** 회원 자료가 있는 곳 전부. c = 회원 칸, id = 그 칸에 적힌 값, blank 가 없으면 줄째 지움, 있으면 그 칸만 비움(처리 기록은 남김). file = 드라이브 파일 번호 칸.
+    새 기능이 회원 자료를 저장하면 여기에 한 줄을 더함(tools/withdraw-test.js 가 '회원'·'카카오id' 칸이 있는 시트를 모두 찾아 빠진 것을 막음) */
+function wdStores(k) {
+  const F = (C, hs) => hs.map(h => C[h]), cs = csUid(k), qz = qzUid(k), mv = mvUid(k);
+  return [
+    { n: SH_AX, c: AXC['카카오id'], id: k }, { n: SH_UA, c: ALC['카카오id'], id: k }, { n: SH_BPP, c: 0, id: k }, { n: SH_BPC, c: 1, id: k },
+    { n: SH_B, c: BC['카카오id'], id: k, blank: F(BC, ['연락처', '연락처가림', '연락처확인값', '카카오id']) },
+    { n: SH_BR, c: BRC['초대한id'], id: k, blank: [BRC['초대한id']] }, { n: SH_BR, c: BRC['받은id'], id: k, blank: [BRC['받은id']] },
+    { n: SH_BMF, c: 1, id: hashOf('bmfc|' + k) },
+    { n: SH_CMP, c: CMPC['회원'], id: cmUid(k), blank: F(CMPC, ['장소이름', '별점', '내용']) }, { n: SH_CMV, c: CMVC['회원'], id: cmUid(k), file: [CMVC['파일']] },
+    { n: SH_DP, c: DPC['회원'], id: dpUid(k), blank: F(DPC, ['전화', '이메일', '주소', '성명', '대표자', '소개', '사진']), file: [DPC['사진']] },
+    { n: SH_QA, c: 2, id: qz }, { n: SH_QN, c: 0, id: qz }, { n: SH_QP, c: 0, id: qz }, { n: SH_QSE, c: 1, id: qz }, { n: SH_QR, c: 2, id: qz },
+    { n: SH_MVL, c: MVLC['회원'], id: mv, blank: F(MVLC, ['이름암호', '연락처암호', '메모']) }, { n: SH_MVP, c: MVPC['회원'], id: mv, blank: F(MVPC, ['전화', '이메일', '대표자', '보험파일']), file: [MVPC['보험파일']] },
+    { n: SH_CSB, c: 1, id: cs }, { n: SH_CSRM, c: CSRMC['회원'], id: cs },
+    { n: SH_CSQ, c: CSQC['회원'], id: cs, blank: F(CSQC, ['제목', '별명', '내용']) }, { n: SH_CSA, c: CSAC['회원'], id: cs, blank: F(CSAC, ['내용', '연락처']) },
+    { n: SH_CSP, c: CSPC['회원'], id: cs, blank: F(CSPC, ['이름', '번호', '소속', '소개', '연락처', '이메일', '경력', '주소', '사무실전화', '사진', '직위', '증빙링크', '증빙사진', '기관메일']), file: [CSPC['증빙사진']] },
+    { n: SH_HT, c: HTC['회원'], id: cs, blank: [HTC['회원']] },                 // 하트 결제 기록은 법정 보관 — 회원번호만 뺌
+    { n: SH_LDL, c: LDLC['회원'], id: cs, blank: F(LDLC, ['연락처', '이름', '메일', '확인토큰']) }, { n: SH_LDA, c: LDAC['회원'], id: cs, blank: [LDAC['알림메일']] },
+    { n: SH_PXP, c: PXPC['회원'], id: ptUid(k) }, { n: SH_PX, c: PXC['파트너'], id: ptUid(k) },
+    { n: SH_U, c: UC['카카오id'], id: k }, { n: SH_S, c: SC['카카오id'], id: k }
+  ];
+}
+/** 이 표에 남은 줄: 줄째 지울 것은 모두, 칸만 비울 것은 글자가 남은 것만 */
+function wdFind(t) {
+  const sh = book().getSheetByName(t.n); if (!sh || sh.getLastRow() < 2) return [];
+  const v = sh.getDataRange().getValues(), out = [];
+  for (let i = 1; i < v.length; i++) if (String(v[i][t.c]) === String(t.id) && (!t.blank || t.blank.some(c => v[i][c] !== '' && v[i][c] != null))) out.push({ row: i + 1, r: v[i] });
+  return out;
+}
+function wdSweep(t) {
+  const L = wdFind(t); if (!L.length) return 0;
+  const sh = book().getSheetByName(t.n);
+  for (let i = L.length - 1; i >= 0; i--) {
+    (t.file || []).forEach(c => cmTrash(L[i].r[c]));
+    if (!t.blank) { sh.deleteRow(L[i].row); continue; }
+    t.blank.filter(c => c !== t.c).concat(t.blank.indexOf(t.c) >= 0 ? [t.c] : []).forEach(c => { if (L[i].r[c] !== '' && L[i].r[c] != null) sh.getRange(L[i].row, c + 1).setValue(''); });   // 회원 칸은 맨 끝에 비움(중간에 끊겨도 다시 찾게)
   }
-  return { ok: true, unlinked: unlinked };
+  return L.length;
+}
+/** 지우는 차례. 앞쪽은 그 기능의 상태까지 바꾸는 함수(해지·안내 메일), 맨 뒤 wdStores 가 모든 표를 다시 훑음 */
+function wdSteps(k) {
+  const dpIds = () => dpRows(SH_DP).filter(o => String(o.r[DPC['회원']]) === dpUid(k)).map(o => String(o.r[DPC['id']]));
+  return [
+    ['자동결제', () => { baStopAll(k); billKeyPut('BR', baUid(k), null); }],
+    ['알림기록', () => { const ids = axRows().filter(o => String(o.r[AXC['카카오id']]) === k).map(o => String(o.r[AXC['id']])); if (!ids.length) return;
+      [SH_AXL, SH_AXS].forEach(n => { const sh = book().getSheetByName(n); if (!sh) return; const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (ids.indexOf(String(v[i][1])) >= 0) sh.deleteRow(i + 1); }); }, SH_AX],
+    ['브리핑', () => { if (!book().getSheetByName(SH_B)) return; bRows().filter(o => String(o.r[BC['카카오id']]) === k && [BST.on, BST.trial, BST.wait].indexOf(String(o.r[BC['상태']])) >= 0).forEach(o => { setB(o.row, '상태', BST.stop); setB(o.row, '해지일', new Date()); }); }],
+    ['살아보니', () => cmUserGone(k)],                                   // v46 살아보니: 그 사람 글·인증 기록
+    ['동네파트너', () => { dpUserGone(k); dpIds().forEach(id => billKeyPut('DP', id, null)); }],
+    ['예측', () => qzUserGone(k)], ['상담', () => csUserGone(k), SH_CSP], ['기기알림', () => pushUserGone(k)], ['이사', () => mvUserGone(k)],
+    ['지킴이', () => { if (!book().getSheetByName(SH_JG)) return; const m = jgMemId(k);   // 회원 무료 지킴이는 바로 멈추고 연락처를 지움. 따로 결제한 지킴이는 산 기간까지 이어지고 끝난 뒤 30일에 지움(처리방침 2장)
+      jgRows().filter(o => String(o.r[JGC['회원']]) === m && String(o.r[JGC['상품']]) === 'free').forEach(o => {
+        if (jgIsLive(o) || String(o.r[JGC['상태']]) === JG_ST.free) { jgRelease(o); jgSet(o.row, '상태', JG_ST.stop); jgSet(o.row, '메모', '회원 탈퇴'); }
+        JGH.filter(h => /이메일|휴대폰|표시/.test(h)).forEach(h => { if (o.r[JGC[h]] !== '' && o.r[JGC[h]] != null) jgSet(o.row, h, ''); }); }); }],
+    ['분양상담', () => { if (!book().getSheetByName(SH_LDL)) return; const me = csUid(k); ldRows(SH_LDL, LDLH).filter(x => String(x.r[LDLC['회원']]) === me && !x.r[LDLC['철회']]).forEach(x => ldGone(x, me)); }]
+  ].concat(wdStores(k).map(t => [t.n, () => { if (wdSweep(t) && wdFind(t).length) throw new Error('남음'); }]));
+}
+/** 탈퇴 한 건을 한 번 훑음(잠금 안에서). 돌려줌 { done, left: [남은 곳] } */
+function wdRun(o) {
+  const k = String(o.r[WDC['카카오id']]), prev = wdLeft(o), left = [], bad = {}; if (!k) return { done: true, left: [] };
+  wdSteps(k).forEach(st => {
+    if (st[0] === SH_AX && bad['알림기록']) { left.push(st[0]); return; }         // 앞 단계가 이 줄의 번호로 다시 찾아야 하면 줄을 남겨 둠
+    if (st[0] === SH_CSRM && bad['상담']) { left.push(st[0]); return; }
+    try { st[1](); } catch (e) { bad[st[0]] = 1; if (left.indexOf(st[0]) < 0) left.push(st[0]); }
+  });
+  try { if (trashFlush() > 0) left.push('사진'); } catch (e) { left.push('사진'); }
+  if (prev.indexOf('카카오연결') >= 0) { const admin = PropertiesService.getScriptProperties().getProperty('KAKAO_ADMIN_KEY');
+    if (admin) { let ok = false; try { ok = kakaoFetch('https://kapi.kakao.com/v1/user/unlink', { method: 'post', headers: { Authorization: 'KakaoAK ' + admin }, payload: { target_id_type: 'user_id', target_id: k.slice(1) } }).code === 200; } catch (e) {}
+      if (!ok && Number(o.r[WDC['횟수']] || 0) < 20) left.push('카카오연결'); } }
+  if (prev.indexOf('대화') >= 0) left.push('대화');
+  const old = Date.now() - new Date(o.r[WDC['시작']]).getTime() >= WD_RECHECK_MIN * 60000;
+  wdSet(o, '횟수', Number(o.r[WDC['횟수']] || 0) + 1); wdSet(o, '마지막', new Date());
+  if (!left.length && !old) left.push('재확인');                         // 탈퇴를 누를 때 이미 처리 중이던 저장이 뒤늦게 들어왔을 수 있어 10분 뒤 한 번 더
+  wdSet(o, '남은곳', left.join(','));
+  if (left.length) return { done: false, left: left };
+  wdSet(o, '세션해시', ''); wdSet(o, '끝남', new Date()); wdSet(o, '상태', WD_DONE); wdSet(o, '카카오id', '');
+  return { done: true, left: [] };
+}
+/** 탈퇴 요청. 같은 요청이 다시 와도(응답 유실·두 번 누름) 새로 시작하지 않고 진행 상태를 알려 줌 */
+function userDelete(b) {
+  const t = String(b.s || ''); if (!/^[0-9a-f]{64}$/.test(t)) throw authErr();
+  const h = hashOf('ses|' + t); let o = wdRows().find(x => String(x.r[WDC['상태']]) === WD_ON && safeEq(String(x.r[WDC['세션해시']]), h));
+  if (!o) {
+    const u = sessionUser(t), r = [], admin = PropertiesService.getScriptProperties().getProperty('KAKAO_ADMIN_KEY');
+    r[WDC['id']] = 'W' + newToken().slice(0, 12); r[WDC['시작']] = new Date(); r[WDC['카카오id']] = u.k; r[WDC['세션해시']] = h; r[WDC['남은곳']] = '대화' + (admin ? ',카카오연결' : ''); r[WDC['횟수']] = 0; r[WDC['마지막']] = ''; r[WDC['상태']] = WD_ON; r[WDC['끝남']] = '';
+    uSheet(SH_WD, WDH).appendRow(r);
+    o = wdOf(u.k); if (!o) throw new Error('탈퇴를 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+  }
+  const x = wdRun(o), wait = ['대화', '재확인', '카카오연결'];
+  return { ok: true, done: x.done, checking: x.left.length > 0, left: x.left.filter(v => wait.indexOf(v) < 0).length, unlinked: x.left.indexOf('카카오연결') < 0 };
+}
+/** 이어서 지우기: 오래 안 본 것부터 n 건(잠금 안에서 부름) + 끝난 지 30일 지난 줄 지움 */
+function wdTick(n) {
+  const L = wdRows(); if (!L.length) return 0;
+  const at = o => new Date(o.r[WDC['마지막']] || 0).getTime() || 0;
+  L.filter(o => String(o.r[WDC['상태']]) === WD_ON && Date.now() - at(o) > 5 * 60000).sort((a, b) => at(a) - at(b)).slice(0, n || 1).forEach(o => { try { wdRun(o); } catch (e) { console.log('탈퇴 이어서 지우기 실패'); } });
+  const sh = book().getSheetByName(SH_WD);
+  wdRows().filter(o => String(o.r[WDC['상태']]) === WD_DONE && Date.now() - new Date(o.r[WDC['끝남']]).getTime() > WD_KEEP_DAYS * 864e5).reverse().forEach(o => sh.deleteRow(o.row));
+  return wdRows().filter(o => String(o.r[WDC['상태']]) === WD_ON).length;
+}
+/** 대화 기록 서버(Workers)가 지울 회원 해시 목록 · 지웠다는 답 받기 */
+function wdChatList() { return wdRows().filter(o => String(o.r[WDC['상태']]) === WD_ON && wdLeft(o).indexOf('대화') >= 0).slice(0, 20).map(o => chatUid(String(o.r[WDC['카카오id']]))); }
+function wdChatDone(L) {
+  const ok = {}; (Array.isArray(L) ? L : []).slice(0, 20).forEach(x => { if (/^[0-9a-f]{32}$/.test(String(x))) ok[String(x)] = 1; });
+  if (Object.keys(ok).length) wdRows().filter(o => String(o.r[WDC['상태']]) === WD_ON && ok[chatUid(String(o.r[WDC['카카오id']]))]).forEach(o => wdSet(o, '남은곳', wdLeft(o).filter(x => x !== '대화').join(',')));
+}
+/** 하루 넘게 못 끝낸 탈퇴가 있으면 운영자 메일(건수와 남은 곳 이름만 — 회원 정보 없음) */
+function wdAlert() {
+  const L = wdRows().filter(o => String(o.r[WDC['상태']]) === WD_ON && Date.now() - new Date(o.r[WDC['시작']]).getTime() > 864e5); if (!L.length) return 0;
+  const c = {}; L.forEach(o => wdLeft(o).forEach(x => { c[x] = (c[x] || 0) + 1; }));
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[${SITE_NAME} 운영] 하루 넘게 끝나지 않은 탈퇴 ${L.length}건`, '남은 곳: ' + Object.keys(c).map(x => `${x} ${c[x]}건`).join(', ') + '\n서버가 계속 다시 지우고 있어요.');
+  return L.length;
+}
+/** 예전에 탈퇴한 분의 자료가 남았는지 점검 — 세기만 함(지우지 않음). 지금 회원도 탈퇴 처리 중도 아닌 회원 칸의 줄 수를 표마다 셈.
+    운영자가 편집기에서 실행하거나 월 1번 alertsDaily 가 돌려 스크립트 속성 WD_AUDIT 에 숫자만 남김 */
+function wdAudit() {
+  const v = book().getSheetByName(SH_U) ? book().getSheetByName(SH_U).getDataRange().getValues() : [], ks = v.slice(1).map(r => String(r[UC['카카오id']])).filter(Boolean).concat(wdRows().map(o => String(o.r[WDC['카카오id']])).filter(Boolean));
+  const live = {}, out = {}, shape = wdStores('k0'); ks.forEach(k => wdStores(k).forEach((t, i) => { (live[i] = live[i] || {})[String(t.id)] = 1; }));
+  shape.forEach((t, i) => { if (t.n === SH_U) return; const sh = book().getSheetByName(t.n); if (!sh || sh.getLastRow() < 2) return;
+    const n = sh.getDataRange().getValues().slice(1).filter(r => { const m = String(r[t.c] == null ? '' : r[t.c]); return m && m !== '탈퇴' && !(live[i] || {})[m] && (!t.blank || t.blank.some(c => r[c] !== '' && r[c] != null)); }).length;
+    if (n) out[t.n] = (out[t.n] || 0) + n; });
+  const res = { at: ymd(new Date()), left: out }; PropertiesService.getScriptProperties().setProperty('WD_AUDIT', JSON.stringify(res)); return res;
+}
+/* ---------- 드라이브 사진 지우기: 실패하면 번호를 적어 두고(TRASH_Q) 다시 — 참조만 지워져 사진이 남는 일이 없게 ---------- */
+function trashOne(fid) { try { DriveApp.getFileById(fid).setTrashed(true); return true; } catch (e) { return /No item|not found|찾을 수 없|없거나/i.test(String(e && e.message || e)); } }   // 이미 없는 파일은 지운 것으로 봄
+function trashFlush() {
+  const P = PropertiesService.getScriptProperties(), q = parseJ(P.getProperty('TRASH_Q'), []) || []; if (!q.length) return 0;
+  const left = q.filter(f => !trashOne(f)); if (left.length) P.setProperty('TRASH_Q', JSON.stringify(left)); else P.deleteProperty('TRASH_Q'); return left.length;
 }
 
 
@@ -7147,6 +7258,7 @@ function alertsInstall() {
   axSheet(); uSheet(SH_AXL, AXLH); uSheet(SH_AXS, AXSH);
 }
 function alertsDaily() {
+  try { withLock(() => wdTick(20)); wdAlert(); if (Utilities.formatDate(new Date(), 'Asia/Seoul', 'd') === '1') wdAudit(); } catch (e) { console.log('탈퇴 점검 실패'); }
   const now = new Date(), ctx = axCtx(now), sent = axSentAll(now);
   let n = 0, stop = false, um = null;
   const monHold = Utilities.formatDate(now, 'Asia/Seoul', 'u') === '1' && Number(Utilities.formatDate(now, 'Asia/Seoul', 'HH')) < 9;
@@ -7731,7 +7843,12 @@ function cmFolder() {
   if (!f) { f = DriveApp.createFolder(SITE_NAME + ' 실거주 인증 사진(검토 뒤 자동 삭제)'); P.setProperty('CM_VERIFY_FOLDER', f.getId()); }   // 공유 설정 없음 = 운영자만
   return f;
 }
-function cmTrash(fid) { fid = String(fid || ''); if (!fid) return; try { DriveApp.getFileById(fid).setTrashed(true); } catch (e) {} }
+function cmTrash(fid) {
+  fid = String(fid || ''); if (!fid || trashOne(fid)) return;
+  const P = PropertiesService.getScriptProperties(), q = parseJ(P.getProperty('TRASH_Q'), []) || []; if (q.indexOf(fid) >= 0) return;
+  if (q.length >= 200) throw new Error('사진을 지우지 못했어요.');       // 적어 둘 곳이 없으면 참조를 지우지 않게 멈춤
+  P.setProperty('TRASH_Q', JSON.stringify(q.concat([fid])));
+}
 function cmVerify(b) {
   cmGate(b);
   const u = sessionUser(b.s), uh = cmUid(u.k), cfg = cmCfg();
@@ -12165,9 +12282,9 @@ function csChatCleanup(force) {
 }
 function csRoomsDrop(gone) {
   const ids = Object.keys(gone); if (!ids.length) return 0;
-  [[SH_CSM, CSMC['방id']], [SH_CSRM, CSRMC['id']], [SH_CSV, 1]].forEach(([n, col]) => { const sh = book().getSheetByName(n); if (!sh) return; const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (gone[String(v[i][col])]) sh.deleteRow(i + 1); });
+  [[SH_CSM, CSMC['방id']], [SH_CSV, 1], [SH_CSRM, CSRMC['id']]].forEach(([n, col]) => { const sh = book().getSheetByName(n); if (!sh) return; const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (gone[String(v[i][col])]) sh.deleteRow(i + 1); });
   try { CacheService.getScriptCache().removeAll(ids.map(id => 'csRv|' + id)); } catch (e) {}
-  return ids.length;
+  return ids.length;   // 위 차례: 메시지 → 열람 기록 → 방(맨 끝). 중간에 실패하면 방이 남아 다음에 다시 찾음
 }
 /** 탈퇴: 그 사람이 질문한 분이거나 전문가인 방을 메시지와 함께 지움 */
 function csRoomsGone(me) {
@@ -14209,6 +14326,10 @@ function ldWithdraw(b) {
   const me = csUid(sessionUser(b.s).k), x = ldRows(SH_LDL, LDLH).find(o => String(o.r[LDLC['id']]) === String(b.id || '') && String(o.r[LDLC['회원']]) === me);
   if (!x) throw ldErr('신청을 찾지 못했어요.', 'none');
   if (x.r[LDLC['철회']]) return { ok: true, already: true };
+  return ldGone(x, me);
+}
+/** 분양 상담 동의 철회·회원 탈퇴 공용: 연락처를 지우고 광고주에게도 지워 달라고 알림 */
+function ldGone(x, me) {
   const adv = ldAdvById(x.r[LDLC['광고주id']]), site = String(x.r[LDLC['현장']]).replace(/^'/, ''), masked = String(x.r[LDLC['가린번호']]);
   ['연락처', '이름', '메일', '확인토큰'].forEach(h => ldL(x, h, ''));
   ldL(x, '철회', new Date()); ldL(x, '상태', LD_ST.gone);
@@ -16156,7 +16277,7 @@ const LLM_MAX_BODY = 160000, LLM_MAX_TEXT = 600, LLM_TURNS = 6, LLM_TURN_LEN = 2
 const LLM_TOOL_NAMES = ['danji_find', 'price_trend', 'cy_scores', 'redev_pick', 'recent_trades', 'danji_compare', 'transfer_tax', 'acq_tax', 'loan_limit', 'switch_funds', 'reg_check', 'comp_tax', 'chungyak', 'redev_stage', 'redev_zone', 'redev_value', 'future_plans', 'trade_volume', 'region_stats', 'future_value', 'supply_info', 'danji_facility',
   'market_lookup', 'presale_notice', 'consult_topic', 'life_info', 'near_station', 'home_search', 'rule_info', 'calc_card', 'news_rates', 'parcel_info', 'public_stats', 'region_rank', 'nonres_rank', 'villa_gap', 'afford', 'budget_search', 'cy_notices', 'cy_nearby', 'switch_recommend', 'area_trades', 'region_lease', 'property_tax', 'gift_tax', 'house_count', 'closing_costs', 'build_cost', 'comm_price', 'comm_loan', 'jeonse_loan', 'refi_calc', 'hug_check', 'lease_calc', 'deal_calc', 'taxrule_calc', 'cy_rules', 'comm_market', 'sell_settle', 'sell_order', 'family_transfer', 'market_temp', 'presale_deal', 'kkang_prob', 'oneroom_rent', 'cy_special', 'building_price', 'school_info', 'price_check', 'weekly_trend', 'lot_lookup'];   // engine #333 v2 도구 층(화면 계산기와 같은 핵심 함수 — assets/asst-tool-*.js)   // v209 region_lease(지역 전세가율·월세 수익률·전세가율 높은 곳)   // v207 area_trades(지역·동 최근 실거래 — engine #333 실거래 도구화)   // v205 switch_recommend(갈아타기 후보 — engine #333 처분 B3)   // v203 cy_notices(청약 진행·예정 공고 — 지역·단지)·cy_nearby(비교군 당첨 결과) — engine #333·#489·calc #544   // v109 parcel_info(주소 → 공시지가·개별주택가격·토지특성·토지이용계획) · public_stats(COFIX·주택구입부담·공사비·토지소유·산업단지·생활인구·음식점)   // v87 future_plans · v88 trade_volume · v89 region_stats(동네 구성 통계) · v100 규칙 상담 모듈 9종(화면 assets/asst-rule-tools.js — 시세·청약 공고·주제 상담·생활·역·조건 찾기·제도·계산기·뉴스/금리)
 const LLM_SLOTS = ['sell_name', 'buy_name', 'salep', 'buyp', 'acq', 'acqp', 'hh', 'rs', 'rs_years', 'income', 'price', 'cash', 'debt', 'own', 'region', 'area', 'pub', 'resident', 'year', 'age', 'hold_years'];
-const LLM_ACTIONS = { llm: 1, llmStatus: 1, llmEval: 1, aiUsage: 1, betaJoin: 1, betaLink: 1, wkSync: 1, webList: 1 };   // v103 wkSync: 새 AI 상담 서버(Cloudflare Workers) 사용액·알림   // v101 aiUsage(두 AI 시험 토큰)·betaJoin(지인 베타 링크 기기)·betaLink(대표 — 링크 복사)   // v100 llmEval: 대표 기기 실제 AI 표본 시험 결과(숫자만) 저장
+const LLM_ACTIONS = { llm: 1, llmStatus: 1, llmEval: 1, aiUsage: 1, betaJoin: 1, betaLink: 1, wkSync: 1, wkGone: 1, webList: 1 };   // v103 wkSync: 새 AI 상담 서버(Cloudflare Workers) 사용액·알림   // v101 aiUsage(두 AI 시험 토큰)·betaJoin(지인 베타 링크 기기)·betaLink(대표 — 링크 복사)   // v100 llmEval: 대표 기기 실제 AI 표본 시험 결과(숫자만) 저장
 /* v98 일반 공개(대표 2026-12-09 09:54 '다른 사람들도 실제 사용하는 것처럼'): 스크립트 속성 LLM_PUBLIC=1 일 때만 시험 코드 없는 기기도 받음(기본 꺼짐 — 처리방침 AI 국외 이전 항목 공개 뒤).
    한도(대표 10:44 정정): 총액 LLM_BUDGET_KRW(기본 50,000원 — 대표가 스크립트 속성으로 늘림)의 80%·90%에서는 멈추지 않고 대표에게 메일(누적·남은 금액·하루 평균·예상 소진일),
    100%(승인 상한)에 닿을 때만 일반 방문자 기본 답(pubcap) + 즉시 메일. 남용 방지: 기기당 하루 LLM_PUB_DEV_DAY(100회) · 하루 전체 LLM_PUB_DAY_N(5,000회).
@@ -16350,6 +16471,7 @@ function llmDispatch(b) {
     if (b.action === 'aiUsage') return aiTestUsage(b);   // v101
     if (b.action === 'betaJoin') return betaJoin(b);     // v101
     if (b.action === 'betaLink') return betaLinkGet(b);  // v101
+    if (b.action === 'wkGone') return wkGone(b);         // 대화 기록 서버가 탈퇴 회원 자료를 지웠다는 답
     if (b.action === 'wkSync') return wkSync(b);         // v103
     if (b.action === 'webList') return webList(b);       // v162 웹 매물 칸
     return llmCall(b);
@@ -16903,6 +17025,11 @@ function wkUse(P) {
   const mon = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM');
   return { main: Math.max(0, +w.main || 0), beta: w.bm === mon ? Math.max(0, +w.beta || 0) : 0 };
 }
+function wkGone(b) {
+  const A = llmProps(), cd = String(b.code || '').trim();
+  if (!(A.tt.length >= 24 && cd.length >= 24 && safeEq(cd, A.tt))) return llmFail('code');
+  return withLock(() => { wdChatDone(b.gone); wdTick(1); return { ok: true }; });
+}
 function wkSync(b) {
   const A = llmProps(), cd = String(b.code || '').trim();
   if (!(A.tt.length >= 24 && cd.length >= 24 && safeEq(cd, A.tt))) return llmFail('code');
@@ -16920,7 +17047,8 @@ function wkSync(b) {
       if (Number(a.phone) === 1) try { opsAlertQueue(sub + ' — ' + String(body.split('\n')[0] || '')); } catch (e) {}
     });
     A.P.setProperty('WK_ALERT_SEEN', JSON.stringify(seen.slice(-100)));
-    return { ok: true, v: SERVER_VERSION, sent: sent };
+    let gone = []; try { wdChatDone(b.gone); wdTick(1); gone = wdChatList(); } catch (e) { console.log('탈퇴 이어서 지우기 실패'); }   // 탈퇴한 회원의 대화 기록을 지울 목록(해시만)
+    return { ok: true, v: SERVER_VERSION, sent: sent, gone: gone };
   });
 }
 

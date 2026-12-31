@@ -237,7 +237,7 @@ function staticChecks() {
   const sv = /save: function \(s2, log\) \{[^\n]*\n/.exec(pg)[0];
   check('화면: 대화 저장 직후 HS.note 만 부름(기다리지 않음 — await·then 없음)', /TH\.save\(LSO, TS\)\); if \(HS\) \{ try \{ HS\.note\(TS\.log\); \} catch/.test(sv) && !/await|\.then\(/.test(sv), sv);
   check('화면: 받은 줄은 대화창 absorb 로 끼워 넣음', /CHAT\.absorb\(list\)/.test(pg) && /absorb\(list\) \{/.test(read('assets/guide.js')));
-  check('탈퇴: 서버 대화 사본을 userDelete 보다 먼저 지움 · 못 지우면 탈퇴를 끝내지 않음', /function withdraw\(\) \{\s*return wipeHist\(\)\.then\(ok => \{ if \(!ok\) throw new Error\([^)]*\); return call\('userDelete'\); \}\)/.test(auth) && /\/hist\/wipe/.test(auth));
+  check('탈퇴: 화면은 먼저 지워 보고 userDelete 를 부름 · 끝까지 지우는 것은 서버(wkSync gone → purgeGone → wkGone)', /return wipeHist\(\)\.then\(\(\) => call\('userDelete'\)\)/.test(auth) && /purgeGone\(env, r\.gone\)/.test(read('worker/src/index.js')) && /action: 'wkGone'/.test(read('worker/src/index.js')));
   const txt = [HSJ, read('worker/src/chatstore.js'), pg.slice(pg.indexOf('id="acChat"') - 100, pg.indexOf('id="acChat"') + 1500)].join('\n');
   check('문구: 회사 이름·경쟁 앱 이름 없음', !/장대장부동산|호갱노노|직방|다방|아실|네이버부동산|KB부동산|부동산지인/.test(txt));
   check('asst-thread.js 는 그대로(서버로 보내는 코드 없음)', !/fetch\(|XMLHttpRequest|sendBeacon/.test(read('assets/asst-thread.js')));

@@ -11,7 +11,7 @@ import { makeEnv } from './gasenv.js';
 import { sha256hex, eqConst } from './sha256.js';
 import { GAS_SHA } from './gas.gen.js';
 export { Ledger } from './ledger.js';
-import { histOp, HIST } from './chatstore.js';
+import { histOp, purgeGone, HIST } from './chatstore.js';
 import { morning, omTest, omAckCheck, ready as omReady } from './morning.js';
 import { replies } from './reply.js';
 import { txFile } from './txfile.js';
@@ -255,6 +255,8 @@ export async function syncOnce(env) {
   const st = await L.stat();
   /* 새 서버 자체 사용액(숫자만)·알림을 구글 서버로(v103 wkSync — 구글 서버도 같은 예산으로 확인, 알림은 기존 메일·대표 휴대폰 경로). v103 전이면 알림이 장부에 쌓여 있다가 배포 뒤 한꺼번에 */
   const r = await gasPost(env, { action: 'wkSync', code: testTok(env), self: st.self || { main: 0, beta: 0, bm: '', n: 0 }, alerts: st.alerts.slice(0, 20) }, 20000);
+  /* 탈퇴한 회원의 대화 기록: 목록(해시만)을 받아 지우고, 지운 것만 바로 알려 줌 */
+  if (r && r.ok && Array.isArray(r.gone) && r.gone.length) { const done = await purgeGone(env, r.gone); if (done.length) await gasPost(env, { action: 'wkGone', code: testTok(env), gone: done }, 20000); }
   return L.sync({ gas: gas && gas.ok ? gas : null, sent: r && r.ok ? Math.min(20, st.alerts.length) : 0 });
 }
 

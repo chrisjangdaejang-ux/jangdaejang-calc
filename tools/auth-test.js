@@ -169,12 +169,6 @@ check('불러올 때는 원래 닉네임', post({ action: 'userLoad', s: O.s }).
 // 8. 탈퇴
 props.KAKAO_ADMIN_KEY = 'FAKE_ADMIN';
 calls.length = 0;
-{ /* 한 곳을 못 지우면 '탈퇴했어요'가 아님 → 회원·세션이 남아 다시 누를 수 있고, 다시 누르면 마침 */
-  for (const f of ['cmUserGone', 'dpUserGone', 'baStopAll', 'qzUserGone', 'csUserGone', 'csRoomsGone', 'pushUserGone', 'mvUserGone']) {
-    vm.runInContext(`globalThis.__o = ${f}; ${f} = () => { throw new Error('시트 오류'); };`, ctx);
-    const x = post({ action: 'userDelete', s: L.s }), y = post({ action: 'userLoad', s: L.s }); vm.runInContext(`${f} = globalThis.__o;`, ctx);
-    check('못 지운 곳이 있으면 탈퇴를 마치지 않음: ' + f, [x.ok, /다시 눌러/.test(x.err), y.ok, calls.length], [false, true, true, 0]);
-  } }
 const D = post({ action: 'userDelete', s: L.s });
 check('탈퇴 성공 + 카카오 연결 끊기', [D.ok, D.unlinked], [true, true]);
 const ul = calls.find(c => c.url.endsWith('/v1/user/unlink'));
@@ -248,7 +242,7 @@ check('REST 키가 없으면 로그인 안 됨(안내 문구)', [N.ok, /설정/.
   check('로그인 이름: 머리줄 로그인 단추(로그인 전)도 카카오 간편 로그인', [/a\.textContent = u \? nm : '카카오 간편 로그인'/.test(AJ), /textContent = u \? nm : '로그인'/.test(AJ)], [true, false]);
 }
 
-/* 화면: 대화 기록을 못 지우면 탈퇴를 끝내지 않음 */
+/* 화면 탈퇴 순서(지우기·추적은 tools/withdraw-test.js) */
 (async () => {
   const run = async (wipes, url) => { const seq = [], store = new Map([['jdj_auth', JSON.stringify({ s: 'a'.repeat(64), nick: '시험', exp: Date.now() + 9e8 })]]);
     const LSO = { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) }, w = { JDJ_SITE: { API: 'https://script.google.com/macros/s/x/exec', AI_WORKER_URL: url }, localStorage: LSO, sessionStorage: LSO, location: { href: 'https://e.kr/', origin: 'https://e.kr', pathname: '/', search: '', hash: '' }, addEventListener() {}, dispatchEvent() {}, setTimeout: (f, ms) => (ms >= 5000 ? 0 : setTimeout(f, ms)), clearTimeout, CustomEvent: function () {} };
@@ -258,8 +252,7 @@ check('REST 키가 없으면 로그인 안 됨(안내 문구)', [N.ok, /설정/.
     let r; try { await w.JDJ_AUTH.withdraw(); r = '탈퇴'; } catch (e) { r = /다시 눌러/.test(e.message) ? '멈춤' : e.message; } return [r, seq.join(','), store.has('jdj_auth')]; };
   const W = 'https://a.b.workers.dev';
   check('화면 탈퇴: 대화 기록 지운 뒤 탈퇴', await run([true], W), ['탈퇴', 'wipe,userDelete', false]);
-  check('화면 탈퇴: 한 번 실패하면 다시 해 봄', await run(['x', true], W), ['탈퇴', 'wipe,wipe,userDelete', false]);
-  check('화면 탈퇴: 끝내 못 지우면 탈퇴하지 않고 로그인 유지', await run(['x', false], W), ['멈춤', 'wipe,wipe', true]);
+    check('화면 탈퇴: 대화 기록을 여기서 못 지워도 서버가 이어서 지우므로 탈퇴는 진행', await run(['x'], W), ['탈퇴', 'wipe,userDelete', false]);
   check('화면 탈퇴: 대화 서버를 쓰지 않으면 바로', await run([], ''), ['탈퇴', 'userDelete', false]);
 const bad = rows.filter(r => !r.ok);
 rows.forEach(r => console.log((r.ok ? 'PASS ' : 'FAIL ') + r.name + (r.ok ? '' : `  got=${JSON.stringify(r.got)} want=${JSON.stringify(r.want)}`)));

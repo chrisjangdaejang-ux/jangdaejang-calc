@@ -181,7 +181,7 @@ async function account(){
     const b = $('delBtn'), m = $('delMsg');
     if (!arm){ arm = true; b.classList.add('armed'); b.textContent = '한 번 더 누르면 탈퇴해요'; setTimeout(() => { if (arm){ arm = false; b.classList.remove('armed'); b.textContent = '탈퇴하기'; } }, 6000); return; }
     b.disabled = true; m.style.color = '#4E5968'; m.textContent = '지우는 중이에요…';
-    A.withdraw().then(() => { app.innerHTML = '<div class="st"><b>탈퇴했어요.</b><br>집예보가 보관하던 회원 정보와 계정에 저장한 자료를 모두 지웠어요.<br>로그인 없이 계속 쓸 수 있어요.</div><p style="text-align:center;margin-top:14px"><a class="btn ghost" href="' + JB.SITE + '">계산기 홈으로</a></p>'; })
+    A.withdraw().then(r => { const go = r && r.checking; app.innerHTML = '<div class="st"><b>탈퇴했어요.</b><br>' + (go ? '모든 기기에서 로그아웃했어요. 저장된 자료를 지우고 있고, 빠진 것이 없는지 20분쯤 뒤 한 번 더 확인해요.<br>이 화면은 닫으셔도 괜찮아요.' : '집예보가 보관하던 회원 정보와 계정에 저장한 자료를 모두 지웠어요.') + '<br>결제 기록은 법에서 정한 기간 동안만 따로 보관해요.<br>로그인 없이 계속 쓸 수 있어요.</div><p style="text-align:center;margin-top:14px"><a class="btn ghost" href="' + JB.SITE + '">계산기 홈으로</a></p>'; })
       .catch(e => { m.style.color = '#C2410C'; m.textContent = e.message; b.disabled = false; });
   };
 }
