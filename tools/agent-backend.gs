@@ -3360,7 +3360,7 @@ function wdSteps(k) {
       jgRows().filter(o => String(o.r[JGC['회원']]) === m && String(o.r[JGC['상품']]) === 'free').forEach(o => {
         if (jgIsLive(o) || String(o.r[JGC['상태']]) === JG_ST.free) { jgRelease(o); jgSet(o.row, '상태', JG_ST.stop); jgSet(o.row, '메모', '회원 탈퇴'); }
         JGH.filter(h => /이메일|휴대폰|표시/.test(h)).forEach(h => { if (o.r[JGC[h]] !== '' && o.r[JGC[h]] != null) jgSet(o.row, h, ''); }); }); }],
-    ['분양상담', () => { if (!book().getSheetByName(SH_LDL)) return; const me = csUid(k); ldRows(SH_LDL, LDLH).filter(x => String(x.r[LDLC['회원']]) === me && !x.r[LDLC['철회']]).forEach(x => ldGone(x, me));
+    ['분양상담', () => { if (!book().getSheetByName(SH_LDL)) return; const me = csUid(k); ldRows(SH_LDL, LDLH).filter(x => String(x.r[LDLC['회원']]) === me && (!x.r[LDLC['철회']] || !ldLogged(String(x.r[LDLC['id']]), '철회'))).forEach(x => ldGone(x, me));
       const wait = ldMailFlush(); if (wait.length && ldRows(SH_LDL, LDLH).some(x => String(x.r[LDLC['회원']]) === me && wait.indexOf(String(x.r[LDLC['id']])) >= 0)) throw new Error('광고주에게 못 알림'); }]
   ].concat(wdStores(k).map(t => [t.n, () => { if (wdSweep(t) && wdFind(t).length) throw new Error('남음'); }]));
 }
@@ -3369,7 +3369,7 @@ let WD_CUR = '';                                                          // 지
 function wdRun(o) {
   const k = String(o.r[WDC['카카오id']] || ''), prev = wdLeft(o), left = [], bad = {}; if (!k) return { done: true, left: [] };
   const add = n => { if (left.indexOf(n) < 0) left.push(n); };
-  if (prev.indexOf('대화') >= 0 && !wdChatNow([chatUid(k)])) add('대화');      // 가장 먼저: 대화 기록 서버에 바로 알려 모든 기기의 읽기·쓰기를 막고 지움. 못 닿으면 10분마다 다시
+  if (prev.indexOf('대화') >= 0 && !wdChatNow([chatUid(k)]) && !wdChatNow([chatUid(k)])) add('대화');      // 가장 먼저: 대화 기록 서버에 바로 알려 모든 기기의 읽기·쓰기를 막고 지움. 못 닿으면 10분마다 다시
   WD_CUR = String(o.r[WDC['id']]);
   try {
     wdSteps(k).forEach(st => {
@@ -3453,10 +3453,13 @@ function wdAudit() {
 /* ---------- 드라이브 사진 지우기 ----------
    휴지통으로 보내기(바로 안 보이게) → 영구 삭제(Drive API files.delete, 되살릴 수 없음). 영구 삭제까지 확인되지 않은 파일은 번호를 적어 두고 다시 함.
    탈퇴 중이면 그 탈퇴에(WDF_번호), 아니면 TRASH_Q 에. 구글 프로젝트에 Drive API 가 꺼져 있으면(403) 계속 남아 있고, 하루 넘으면 wdAlert 가 '사진'으로 알림 */
-function trashOne(fid) {                                                  // 'gone' 완전히 없음 · 'trash' 휴지통까지만 · '' 아무것도 못 함
-  let st = ''; try { DriveApp.getFileById(fid).setTrashed(true); st = 'trash'; } catch (e) { if (/No item|not found|찾을 수 없/i.test(String(e && e.message || e))) return 'gone'; }
-  try { const c = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fid) + '?supportsAllDrives=true', { method: 'delete', headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true }).getResponseCode(); if (c === 204 || c === 200 || c === 404) return 'gone'; } catch (e) {}
-  return st;
+function driveApi(path, method) { return UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/' + path, { method: method, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true }).getResponseCode(); }
+/** 파일이 정말 없는지: 구글은 '없음'과 '권한 없음'을 같은 말로 답함 → 이 계정으로 드라이브가 정상으로 열리는데(about 200) 그 파일만 404 인 때만 없다고 봄(이 서버가 만든 파일이라 권한은 늘 있음) */
+function driveNone(fid) { try { return driveApi('files/' + encodeURIComponent(fid) + '?fields=id&supportsAllDrives=true', 'get') === 404 && driveApi('about?fields=kind', 'get') === 200; } catch (e) { return false; } }
+function trashOne(fid) {                                                  // 'gone' 완전히 없음(확인함) · 'trash' 휴지통까지만 · '' 아무것도 못 함
+  let st = ''; try { DriveApp.getFileById(fid).setTrashed(true); st = 'trash'; } catch (e) {}
+  if (st) { try { const c = driveApi('files/' + encodeURIComponent(fid) + '?supportsAllDrives=true', 'delete'); if (c === 204 || c === 200) return 'gone'; } catch (e) {} }
+  return driveNone(fid) ? 'gone' : st;
 }
 function trashFlush(key) {
   const P = PropertiesService.getScriptProperties(), q = parseJ(P.getProperty(key), []) || []; if (!q.length) return 0;
@@ -14363,18 +14366,23 @@ function ldGoneMail(adv, site, masked) { return ldAdvMail(adv, `[${SITE_NAME}] �
 /** 못 보낸 '연락처를 지워 주세요' 메일 다시 보내기. 돌려줌: 아직 못 보낸 신청 번호 */
 function ldMailFlush() {
   const P = PropertiesService.getScriptProperties(), q = parseJ(P.getProperty('LDM_Q'), []) || []; if (!q.length) return []; const L = ldRows(SH_LDL, LDLH);
-  const left = q.filter(id => { const x = L.find(o => String(o.r[LDLC['id']]) === id), adv = x && ldAdvById(x.r[LDLC['광고주id']]); return !!adv && !ldGoneMail(adv, String(x.r[LDLC['현장']]).replace(/^'/, ''), String(x.r[LDLC['가린번호']])); });
+  const left = q.filter(id => { const x = L.find(o => String(o.r[LDLC['id']]) === id), adv = x && ldAdvById(x.r[LDLC['광고주id']]); if (!adv || ldLogged(id, '철회 알림')) return false;
+    if (!ldGoneMail(adv, String(x.r[LDLC['현장']]).replace(/^'/, ''), String(x.r[LDLC['가린번호']]))) return true; try { ldLog(x, String(x.r[LDLC['회원']]), '철회 알림'); } catch (e) {} return false; });
   if (left.length) P.setProperty('LDM_Q', JSON.stringify(left)); else P.deleteProperty('LDM_Q'); return left;
 }
 /** 분양 상담 동의 철회·회원 탈퇴 공용: 연락처를 지우고 광고주에게도 지워 달라고 알림 */
 function ldGone(x, me) {
-  const adv = ldAdvById(x.r[LDLC['광고주id']]), site = String(x.r[LDLC['현장']]).replace(/^'/, ''), masked = String(x.r[LDLC['가린번호']]);
+  const id = String(x.r[LDLC['id']]), aid = String(x.r[LDLC['광고주id']]), site = String(x.r[LDLC['현장']]).replace(/^'/, '');
+  /* 차례: ① 철회 증빙 ② 광고주 알림 적어 두기 ③ 연락처 지우기 ④ '철회' 표시(맨 끝). 어디서 끊겨도 '철회' 전이면 처음부터 다시 하고, 이미 한 것은 두 번 하지 않음 */
+  if (!ldLogged(id, '철회')) ldLog(x, me, '철회');
+  if (ldAdvById(aid) && !ldLogged(id, '철회 알림')) { const P = PropertiesService.getScriptProperties(), q = parseJ(P.getProperty('LDM_Q'), []) || []; if (q.indexOf(id) < 0) P.setProperty('LDM_Q', JSON.stringify(q.concat([id]))); }
   ['연락처', '이름', '메일', '확인토큰'].forEach(h => ldL(x, h, ''));
-  ldL(x, '철회', new Date()); ldL(x, '상태', LD_ST.gone);
-  uSheet(SH_LDK, LDKH).appendRow([new Date(), String(x.r[LDLC['id']]), me, String(x.r[LDLC['광고주id']]), cellSafe(site), String(x.r[LDLC['동의판']]), String(x.r[LDLC['동의지문']]), '', '철회']);
-  if (adv && !ldGoneMail(adv, site, masked)) { const P = PropertiesService.getScriptProperties(), q = parseJ(P.getProperty('LDM_Q'), []) || []; P.setProperty('LDM_Q', JSON.stringify(q.concat([String(x.r[LDLC['id']])]).slice(-300))); }   // 못 보내면 적어 두고 다시
+  ldL(x, '상태', LD_ST.gone); ldL(x, '철회', new Date());
+  try { ldMailFlush(); } catch (e) {}                                      // 못 보내면 적어 둔 것으로 다시
   return { ok: true };
 }
+function ldLogged(id, act) { const sh = book().getSheetByName(SH_LDK); if (!sh || sh.getLastRow() < 2) return false; return sh.getDataRange().getValues().some(r => String(r[1]) === id && String(r[8]) === act); }
+function ldLog(x, me, act) { uSheet(SH_LDK, LDKH).appendRow([new Date(), String(x.r[LDLC['id']]), me, String(x.r[LDLC['광고주id']]), cellSafe(String(x.r[LDLC['현장']]).replace(/^'/, '')), String(x.r[LDLC['동의판']]), String(x.r[LDLC['동의지문']]), '', act]); }
 
 /* ---------- ① 대화 열기: 고민 상담 1:1 채팅으로 현장에 묻기(현장이 수락할 때 하트) ---------- */
 function ldChat(b) {

@@ -9,7 +9,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { sha256hex } from './sha256.js';
 
-export const HIST = { TEXT: 4000, CARD: 8192, KEEP: 1000, PUSH_MAX: 200, PULL_MAX: 300, BODY_MAX: 700000, DAY: 864e5, OLD: 730 * 864e5, IDLE: 365 * 864e5, SWEEP: 7 * 864e5, TOUCH: 3600e3, AUTH_TTL: 10 * 60e3, AUTH_NEG: 60e3 };
+export const HIST = { TEXT: 4000, CARD: 8192, KEEP: 1000, PUSH_MAX: 200, PULL_MAX: 300, BODY_MAX: 700000, DAY: 864e5, OLD: 730 * 864e5, IDLE: 365 * 864e5, SWEEP: 7 * 864e5, TOUCH: 3600e3, AUTH_TTL: 3 * 60e3, AUTH_NEG: 60e3 };
 const ID_RE = /^[0-9A-Za-z가-힣:_.,|\-]{1,200}$/, ROLES = { u: 1, a: 1, bot: 1 };
 
 /* ---------- 가리기(글만 — 줄바꿈은 그대로) ---------- */
@@ -93,7 +93,7 @@ export class ChatStore extends DurableObject {
     if (now - this.getMeta('touch') > HIST.TOUCH) { this.setMeta('touch', now); await this.ensureAlarm(now); }
     return { msgs, next, more, cur };
   }
-  /** 탈퇴 표시가 있으면 그 전에 가입한 인증(다른 기기·다른 서버가 최대 10분 기억하는 것 포함)의 보내기·받기를 막음. 탈퇴 뒤 다시 가입한 사람(가입 시각 j 가 더 늦음)은 바로 씀 */
+  /** 탈퇴 표시가 있으면 그 전에 가입한 인증(다른 기기·다른 서버가 최대 3분 기억하는 것 포함)의 보내기·받기를 막음. 탈퇴 뒤 다시 가입한 사람(가입 시각 j 가 더 늦음)은 바로 씀 */
   isGone(now, j) { const g = this.getMeta('gone'); return g > 0 && now - g < HIST.DAY && !(Number(j) > g); }
   /** 회원 탈퇴: 통째로 지우고 '탈퇴' 표시만 남김(시각 하나 — 하루 뒤 알람이 지움). 다시 불러도 같음 */
   async purge(now) {

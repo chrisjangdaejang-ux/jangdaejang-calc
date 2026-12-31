@@ -15,9 +15,11 @@ function world() {
   const W = { failProp: null }, files = {}, mails = [];
   const H = new Function('require', '__dirname', 'W', more + '\n;return { post, ctx, T, R, sheets, props, calls, makeSheet, setUser: u => { kakaoUser = u; } };')(require, path.join(ROOT, 'tools'), W);
   H.ctx.ACCT_FROM_MS = 0; H.ctx.console = { log() {} };
-  H.ctx.DriveApp = { getFileById(id) { const f = files[id]; if (!f || f.erased) throw new Error('No item with the given ID could be found.'); return { setTrashed(v) { if (f.fail) throw new Error('Service error: Drive'); f.trashed = v; } }; } };
+  H.ctx.DriveApp = { getFileById(id) { const f = files[id]; if (!f || f.erased || f.noPerm || W.authDown) throw new Error('No item with the given ID could be found, or you do not have permission to access it.'); return { setTrashed(v) { if (f.fail) throw new Error('Service error: Drive'); f.trashed = v; } }; } };
   H.ctx.ScriptApp = { getOAuthToken: () => 'TOKEN' }; const uf = H.ctx.UrlFetchApp.fetch;
   H.ctx.UrlFetchApp.fetch = (u, o) => { const send = (c, j) => ({ getResponseCode: () => c, getContentText: () => JSON.stringify(j || {}) }), m = /googleapis\.com\/drive\/v3\/files\/([^?]+)/.exec(u);
+    if (/drive\/v3\/about/.test(u)) return send(W.api403 || W.authDown ? 403 : 200);
+    if (m && o.method === 'get') { const f = files[m[1]]; return send(W.api403 ? 403 : !f || f.erased || f.noPerm ? 404 : 200); }
     if (m) { const f = files[m[1]]; if (o.method !== 'delete' || o.headers.Authorization !== 'Bearer TOKEN') throw new Error('잘못된 요청'); if (W.api403) return send(403); if (!f || f.erased) return send(404); if (f.fail) return send(500); f.erased = true; return send(204); }
     if (/\/hist\/gone$/.test(u)) { if (!W.worker) throw new Error('못 닿음'); return send(200, W.worker(JSON.parse(o.payload))); } return uf(u, o); };
   H.ctx.MailApp.sendEmail = (a, b, c) => mails.push([a, b, c]); H.ctx.MailApp.getRemainingDailyQuota = () => 100;
@@ -106,6 +108,17 @@ const failOnce = (sh, op, when) => { const f = sh[op]; let n = 0; sh[op] = funct
   { const H = world(), S = fill(H), u = H.T.chatUid(H.T.uKey(KID)); H.props.AI_TEST_TOKEN = TT; H.W.api403 = 1; H.post({ action: 'userDelete', s: S.a1.s }); age(H, 11); sync(H, [u]);
     check('휴지통에만 있으면 완료가 아님', Object.values(H.files).filter(f => f.trashed && !f.erased).length >= 4 && wd(H)[0][H.T.WDC['남은곳']] === '사진' && !!wd(H)[0][H.T.WDC['카카오id']], wd(H)[0]);
     H.W.api403 = 0; age(H, 11); sync(H); check('영구 삭제가 되면 완료 · 다른 회원 파일은 그대로', photos(H, KID) === 0 && photos(H, OID) >= 4 && wd(H)[0][H.T.WDC['상태']] === '완료'); }
+  /* 구글이 '없음 또는 권한 없음'이라고 답함: 계정 자체가 막힌 때는 지운 것으로 보지 않음 */
+  { const H = world(), S = fill(H), u = H.T.chatUid(H.T.uKey(KID)); H.props.AI_TEST_TOKEN = TT; H.W.authDown = 1; H.post({ action: 'userDelete', s: S.a1.s }); age(H, 11); sync(H, [u]); const z = wd(H)[0];
+    check('권한이 막혀 파일이 안 보이는 때: 완료가 아니고 파일 번호를 보존', photos(H, KID) >= 4 && z[H.T.WDC['남은곳']] === '사진' && JSON.parse(H.props['WDF_' + z[0]]).length === photos(H, KID), z); H.W.authDown = 0; age(H, 11); sync(H); check('권한이 돌아오면 지우고 완료', photos(H, KID) === 0 && wd(H)[0][H.T.WDC['상태']] === '완료', wd(H)[0]);
+    const H2 = world(), S2 = fill(H2); H2.props.AI_TEST_TOKEN = TT; Object.keys(H2.files).filter(f => f.endsWith('_' + KID)).forEach(f => { H2.files[f].erased = true; }); H2.post({ action: 'userDelete', s: S2.a1.s }); age(H2, 11); sync(H2, [H2.T.chatUid(H2.T.uKey(KID))]); check('이미 없는 파일은 확인한 뒤 넘어감', wd(H2)[0][H2.T.WDC['상태']] === '완료', wd(H2)[0]); }
+  /* 분양 상담 철회: 증빙·알림·지우기의 모든 쓰기를 한 번씩 실패 */
+  { let bad = []; for (let n = 1; n <= 12; n++) { const H = world(), S = fill(H), L = H.T.LDLC, A = H.T.LDAC, u = H.T.chatUid(H.T.uKey(KID)); H.props.AI_TEST_TOKEN = TT; const adv = H.sheets['분양리드광고주'].rows.find(r => r[A['회원']] === H.T.csUid(H.T.uKey(OID))); adv[A['알림메일']] = 'adv@example.com';
+      const row = H.sheets['분양리드'].rows.find(r => r[L['회원']] === H.T.csUid(H.T.uKey(KID))); row[L['광고주id']] = adv[A['id']]; row[L['id']] = 'LD1'; const K = H.sheets['분양리드동의'] = H.makeSheet(); K.appendRow(['머리']); let c = 0; const boom = f => function (...a) { if (++c === n) throw new Error('쓰기 오류'); return f.apply(this, a); };
+      K.appendRow = boom(K.appendRow); const g = H.sheets['분양리드'].getRange; H.sheets['분양리드'].getRange = function (...a) { const r = g.apply(this, a); r.setValue = boom(r.setValue); return r; };
+      H.post({ action: 'userDelete', s: S.a1.s }); for (let i = 0; i < 4; i++) { age(H, 11); sync(H, [u]); } const ev = K.rows.filter(r => r[1] === 'LD1').map(r => r[8]).sort().join(), mails = H.mails.filter(m => m[0] === 'adv@example.com').length;
+      if (ev.replace(/,?철회 알림/, '') !== '철회' || mails !== 1 || row[L['연락처']] || !row[L['철회']] || wd(H)[0][H.T.WDC['상태']] !== '완료') bad.push([n, ev, mails, row[L['연락처']], row[L['철회']], wd(H)[0]]); }
+    check('분양 상담: 어느 쓰기가 실패해도 철회 증빙 1건 · 광고주 메일 1통 · 연락처 지움 뒤 완료', !bad.length, bad.slice(0, 3)); }
   /* 처리 장부 자체의 쓰기 실패: 몇 번째 쓰기가 실패해도 '완료인데 번호가 남은 줄'도 '번호 없는 진행 줄'도 없음 */
   { let bad = []; for (const when of ['앞', '뒤']) for (let n = 1; n <= 8; n++) { const H = world(), S = fill(H), u = H.T.chatUid(H.T.uKey(KID)); H.props.AI_TEST_TOKEN = TT; const sh = H.sheets['탈퇴처리'] = H.makeSheet(); sh.appendRow(['머리']); let c = 0;
       const boom = f => function (...a) { if (++c === n) { if (when === '뒤') f.apply(this, a); throw new Error('장부 오류'); } return f.apply(this, a); }; sh.appendRow = boom(sh.appendRow); const g = sh.getRange; sh.getRange = function (...a) { const r = g.apply(this, a); r.setValues = boom(r.setValues); r.setValue = boom(r.setValue); return r; };

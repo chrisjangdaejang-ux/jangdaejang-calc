@@ -165,7 +165,7 @@ async function suite(label, makeSql) {
   x = await call('pull', { s: SA, since: 0 });
   ok('받기: 줄과 카드', x.status === 200 && x.j.msgs.length === 2 && x.j.msgs[1].card.am.head === '소식' && x.j.more === false, x.j);
   x = await call('push', { s: SA, msgs: [mk(3)] }); x = await call('pull', { s: SA, since: 0 });
-  ok('구글 서버 확인은 10분 기억(요청 4번에 1번만)', gasCalls.length === 1 && x.j.msgs.length === 3, gasCalls.length);
+  ok('구글 서버 확인은 3분 기억(요청 4번에 1번만)', gasCalls.length === 1 && x.j.msgs.length === 3, gasCalls.length);
   x = await call('pull', { s: SC, since: 0 });
   ok('회원마다 따로(다른 회원 줄은 안 보임)', x.status === 200 && x.j.msgs.length === 0);
   x = await call('push', { s: '' , msgs: [mk(1)] });
@@ -196,7 +196,7 @@ async function suite(label, makeSql) {
   SESS[SC].chat = '2026-12-15'; CS.authCacheClear();
   let n0 = gasCalls.length; await call('push', { s: SC, msgs: [mk(1)] }); SESS[SC].chat = '';
   x = await call('push', { s: SC, msgs: [mk(2)] });
-  ok('동의를 거둬도 10분 안에는 기억한 값(다른 곳 기억)', x.status === 200 && gasCalls.length === n0 + 1);
+  ok('동의를 거둬도 3분 안에는 기억한 값(다른 곳 기억)', x.status === 200 && gasCalls.length === n0 + 1);
   await call('wipe', { s: SC });
   x = await call('push', { s: SC, msgs: [mk(3)] });
   ok('지우기를 하면 기억을 비워 바로 다시 확인 → 동의 없음 403', x.status === 403 && x.j.why === 'consent' && DOS.get('chat|' + SESS[SC].u).sql.rows().length === 0);
@@ -205,9 +205,9 @@ async function suite(label, makeSql) {
   CS.authCacheClear(); SESS[SC].chat = ''; x = await call('pull', { s: SC }); ok('동의 끈 상태: 거절(consent)', x.status === 403);
   SESS[SC].chat = '2026-12-15'; x = await call('pull', { s: SC }); ok('다시 켠 직후: 기억한 동의 없음을 믿지 않고 바로 받음', x.status === 200, x.status);
   CS.authCacheClear(); SESS[SC].chat = '2026-12-15'; n0 = gasCalls.length;
-  let hr = await CS.histOp(env, 'push', { s: SC, msgs: [mk(1)] }, 1e12); hr = await CS.histOp(env, 'push', { s: SC, msgs: [mk(1)] }, 1e12 + 9 * 60e3); const n1 = gasCalls.length;
-  hr = await CS.histOp(env, 'push', { s: SC, msgs: [mk(1)] }, 1e12 + 11 * 60e3);
-  ok('10분 기억: 9분 뒤까지는 그대로 · 11분 뒤 다시 확인', n1 === n0 + 1 && gasCalls.length === n0 + 2 && hr.status === 200, [n0, n1, gasCalls.length]);
+  let hr = await CS.histOp(env, 'push', { s: SC, msgs: [mk(1)] }, 1e12); hr = await CS.histOp(env, 'push', { s: SC, msgs: [mk(1)] }, 1e12 + 2 * 60e3); const n1 = gasCalls.length;
+  hr = await CS.histOp(env, 'push', { s: SC, msgs: [mk(1)] }, 1e12 + 4 * 60e3);
+  ok('3분 기억: 2분 뒤까지는 그대로 · 4분 뒤 다시 확인', n1 === n0 + 1 && gasCalls.length === n0 + 2 && hr.status === 200, [n0, n1, gasCalls.length]);
   void CSA;
   gasDown = true; CS.authCacheClear();
   x = await call('pull', { s: SA, since: 0 });
