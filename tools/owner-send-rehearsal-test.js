@@ -29,7 +29,7 @@ async function runOnce(sim, cfg, env, extra) {
   const fakeFetch = async (u, opt) => {
     u = String(u);
     if (/api\.github\.com\/repos\/[^/]+\/[^/]+\/commits\/main/.test(u)) return resp({ sha: SHA });
-    if (/pages\/builds\/latest/.test(u)) return resp({ status: 'built', commit: SHA });
+    if (/pages\/builds\/latest/.test(u)) { if (extra.slow) { NOW += extra.slow; extra.slow = 0; } return resp({ status: 'built', commit: SHA }); }
     if (/raw\.githubusercontent\.com/.test(u) || u.startsWith(SITE) && /owner-test=/.test(u)) return resp('same:' + u.replace(/^.*?(assistant|sw|assets)/, '$1').split('?')[0]);
     if (u.startsWith(SITE + 'assistant/owner-msg.json?owner-send=')) return resp(cfg);
     if (/^https:\/\/script\.google\.com\//.test(u)) {
@@ -58,58 +58,62 @@ async function runOnce(sim, cfg, env, extra) {
     /* 1) 발송 시각 판단(gatePlan) — 워크플로 단계 이름 그대로 */
     const gp = (ph, hm) => P.gatePlan({ phase: ph, gate: 'success', mode: 'message', now: kst(day, hm) });
     check('06:35 check: 보내지 않고 대기', gp('check', '06:35:20').act === 'skip');
-    const w = gp('final', '07:45:30'); check('07:45 final: 08:00 까지 기다렸다 발송(약 14.5분)', w.act === 'wait' && w.ms > 14 * 60e3 && w.ms <= 15 * 60e3, w);
-    check('08:03 예비(final): 바로 진행(이미 보냈는지는 서버 기록으로)', gp('final', '08:03:40').act === 'go');
-    check('08:19 예비(final): 바로 진행(이미 보냈는지는 서버 기록으로)', gp('final', '08:19:40').act === 'go');
+    const w = gp('final', '08:15:30'); check('08:15 final: 08:30 까지 기다렸다 발송(약 14.5분)', w.act === 'wait' && w.ms > 14 * 60e3 && w.ms <= 15 * 60e3, w);
+    check('07:45 final: 보내지 않고 대기(08:03 뒤 실행이 맡음)', gp('final', '07:45:30').act === 'skip');
+    check('08:35 예비(final): 바로 진행 · 09:00 뒤 자동 발송 없음', gp('final', '08:35:40').act === 'go' && gp('final', '09:00:00').act === 'skip' && gp('push', '09:20:00').act === 'skip');
 
-    /* 2) 보통 날: 06:35 → 07:45(08:00 발송) → 08:03 → 08:19 — 딱 한 번 */
+    /* 2) 보통 날: 06:35 → 08:03(08:30 발송) → 08:19 → 08:35 — 딱 한 번 */
     let now0 = kst(day, '06:35:20'); NOW = now0;
     let sim = SIM.make({ now: () => NOW });
     const env = ph => ({ OWNER_GATE: 'success', OWNER_PHASE: ph, OWNER_GATE_JSON: 'gate-out/gate.json', OWNER_RETRY_ID: '' });
     let r = await runOnce(sim, cfg, env('check'));
-    check('보통 날 06:35: 보내지 않음', r.sends.length === 0 && !r.exitCode && /08:00 발송 대기/.test(r.log.join(' ')), r.log);
-    NOW = kst(day, '07:45:30'); r = await runOnce(sim, cfg, env('final'));
-    const L1 = sim.ledger();
-    check('보통 날 07:45: 08:00 에 한 번 보냄·서버 기록 accepted', r.sends.length === 1 && new RealDate(r.sends[0].at + 9 * 3600e3).toISOString().slice(11, 16) === '08:00' && L1.length === 1 && L1[0].status === 'accepted' && L1[0].mid === cfg.id && L1[0].msha === cfg.sha256 && !r.exitCode, [r.sends, L1, r.log]);
+    check('보통 날 06:35: 보내지 않음', r.sends.length === 0 && !r.exitCode && /08:30 발송 대기/.test(r.log.join(' ')), r.log);
     NOW = kst(day, '08:03:40'); r = await runOnce(sim, cfg, env('final'));
-    check('보통 날 08:03 예비: 이미 보낸 원고라 다시 안 보냄', r.sends.length === 0 && /이미 보낸 원고/.test(r.log.join(' ')) && !r.exitCode, r.log);
+    const L1 = sim.ledger();
+    check('보통 날 08:03: 08:30 에 한 번 보냄·서버 기록 accepted', r.sends.length === 1 && new RealDate(r.sends[0].at + 9 * 3600e3).toISOString().slice(11, 16) === '08:30' && L1.length === 1 && L1[0].status === 'accepted' && L1[0].mid === cfg.id && L1[0].msha === cfg.sha256 && !r.exitCode, [r.sends, L1, r.log]);
     NOW = kst(day, '08:19:40'); r = await runOnce(sim, cfg, env('final'));
-    check('보통 날 08:19 예비: 이미 보낸 원고라 다시 안 보냄', r.sends.length === 0 && /이미 보낸 원고/.test(r.log.join(' ')) && sim.ledger().length === 1, r.log);
+    check('보통 날 08:19 예비: 이미 보낸 원고라 다시 안 보냄', r.sends.length === 0 && /이미 보낸 원고/.test(r.log.join(' ')) && !r.exitCode, r.log);
+    NOW = kst(day, '08:35:40'); r = await runOnce(sim, cfg, env('final'));
+    check('보통 날 08:35 예비: 이미 보낸 원고라 다시 안 보냄', r.sends.length === 0 && /이미 보낸 원고/.test(r.log.join(' ')) && sim.ledger().length === 1, r.log);
     /* 서버도 같은 원고 재접수 거절(스크립트 확인이 빠져도) */
     const cl = sim.post({ action: 'pushTestClaim', tok: sim.token, request: '1-1', sha: 'c'.repeat(40), at: NOW, mid: cfg.id, msha: cfg.sha256, mday: cfg.date });
     check('서버: 같은 원고 다시 접수 요청 → message_already_sent', cl.ok === false && cl.err === 'message_already_sent', cl);
 
-    /* 3) 07:45 이 빠진 날(12/14): 06:35 → 08:03(보냄) → 08:19(안 보냄) */
+    /* 3) 08:03 이 빠진 날(12/14): 06:35 → 08:19(보냄) → 08:35(안 보냄) */
     NOW = kst(day, '06:35:20'); sim = SIM.make({ now: () => NOW });
     r = await runOnce(sim, cfg, env('check')); const s0 = r.sends.length;
-    NOW = kst(day, '08:03:40'); r = await runOnce(sim, cfg, env('final')); const s1 = r.sends.length;
-    NOW = kst(day, '08:19:40'); r = await runOnce(sim, cfg, env('final')); const s2 = r.sends.length;
-    check('07:45 누락 날: 08:03 이 한 번 보내고 08:19 는 안 보냄', s0 === 0 && s1 === 1 && s2 === 0 && sim.ledger().length === 1, [s0, s1, s2, sim.ledger()]);
+    NOW = kst(day, '08:19:40'); r = await runOnce(sim, cfg, env('final')); const s1 = r.sends.length;
+    NOW = kst(day, '08:35:40'); r = await runOnce(sim, cfg, env('final')); const s2 = r.sends.length;
+    check('08:03 누락 날: 08:19 가 한 번 보내고 08:35 는 안 보냄', s0 === 0 && s1 === 1 && s2 === 0 && sim.ledger().length === 1, [s0, s1, s2, sim.ledger()]);
 
-    /* 4) 06:35 관문 실패(보류·경보) → 고친 뒤 07:45 통과 → 08:00 한 번 */
+    /* 4) 06:35 관문 실패(보류·경보) → 고친 뒤 08:03 통과 → 08:30 한 번 */
     NOW = kst(day, '06:35:20'); sim = SIM.make({ now: () => NOW });
     r = await runOnce(sim, cfg, Object.assign(env('check'), { OWNER_GATE: 'failure' }), { gateJson: JSON.stringify({ rows: [{ id: '⑦ 대표 실제 화면 경로 (c)', ok: false }] }) });
     const note = JSON.parse(sim.prop('OWNER_SEND_LOG') || '[]').pop() || {};
     check('06:35 관문 실패: 보내지 않음·보류 기록(⑦ 이름 포함)·실패 종료', r.sends.length === 0 && r.exitCode === 1 && /^hold:gate_failed:⑦/.test(note.result || ''), [note, r.log]);
-    NOW = kst(day, '07:45:30'); r = await runOnce(sim, cfg, env('final'));
-    check('관문 실패 뒤 07:45 통과: 08:00 에 한 번', r.sends.length === 1 && sim.ledger().length === 1, r.log);
-    NOW = kst(day, '08:03:40'); r = await runOnce(sim, cfg, Object.assign(env('final'), { OWNER_GATE: 'failure' }), { gateJson: JSON.stringify({ rows: [] }) });
-    check('이미 보낸 뒤 08:03 관문이 실패해도: 다시 안 보내고 경보 메일도 없음', r.sends.length === 0 && !r.exitCode && /이미 보낸 원고/.test(r.log.join(' ')), r.log);
+    NOW = kst(day, '08:03:40'); r = await runOnce(sim, cfg, env('final'));
+    check('관문 실패 뒤 08:03 통과: 08:30 에 한 번', r.sends.length === 1 && sim.ledger().length === 1, r.log);
+    NOW = kst(day, '08:19:40'); r = await runOnce(sim, cfg, Object.assign(env('final'), { OWNER_GATE: 'failure' }), { gateJson: JSON.stringify({ rows: [] }) });
+    check('이미 보낸 뒤 08:19 관문이 실패해도: 다시 안 보내고 경보 메일도 없음', r.sends.length === 0 && !r.exitCode && /이미 보낸 원고/.test(r.log.join(' ')), r.log);
 
-    /* 5) 07:45 실행이 08:00 까지 기다리는 사이 08:03 예비가 줄 서 있음(같은 동시 실행 묶음 — 끝난 뒤 차례로) → 결과는 한 번 */
-    NOW = kst(day, '07:45:30'); sim = SIM.make({ now: () => NOW });
-    r = await runOnce(sim, cfg, env('final')); const a1 = r.sends.length; NOW = Math.max(NOW, kst(day, '08:03:40'));
+    /* 5) 08:03 실행이 08:30 까지 기다리는 사이 08:19 예비가 줄 서 있음(같은 동시 실행 묶음 — 끝난 뒤 차례로) → 결과는 한 번 */
+    NOW = kst(day, '08:03:40'); sim = SIM.make({ now: () => NOW });
+    r = await runOnce(sim, cfg, env('final')); const a1 = r.sends.length; NOW = Math.max(NOW, kst(day, '08:19:40'));
     r = await runOnce(sim, cfg, env('final'));
-    check('07:45 기다림 뒤 바로 이어진 08:03: 한 번만', a1 === 1 && r.sends.length === 0, [a1, r.log]);
-    /* 7) 12/20·12/21 실제 사례: GitHub 예약 4개가 모두 빠지고 서버 대신 깨우기(workflow_dispatch)만 07:08·07:38·08:08 → 07:38 이 08:00 에 한 번 */
-    NOW = kst(day, '07:08:40'); sim = SIM.make({ now: () => NOW });
+    check('08:03 기다림 뒤 바로 이어진 08:19: 한 번만', a1 === 1 && r.sends.length === 0, [a1, r.log]);
+    /* 7) 12/20·12/21 실제 사례: GitHub 예약 4개가 모두 빠지고 서버 대신 깨우기(workflow_dispatch)만 07:38·08:08·08:38 → 07:38 이 08:30 에 한 번 */
+    NOW = kst(day, '07:38:40'); sim = SIM.make({ now: () => NOW });
     const envD = () => Object.assign(env('workflow_dispatch'), { GITHUB_EVENT_NAME: 'workflow_dispatch' });
     r = await runOnce(sim, cfg, envD()); const d0 = r.sends.length;
-    NOW = kst(day, '07:40:57'); r = await runOnce(sim, cfg, envD()); const d1 = r.sends;
-    NOW = Math.max(NOW, kst(day, '08:08:10')); r = await runOnce(sim, cfg, envD()); const d2 = r.sends.length;
-    check('예약 전부 빠진 날: 07:08 대신 실행은 대기·07:38 대신 실행이 08:00 에 한 번·08:08 은 안 보냄', d0 === 0 && d1.length === 1 && new RealDate(d1[0].at + 9 * 3600e3).toISOString().slice(11, 16) === '08:00' && d2 === 0 && sim.ledger().length === 1, [d0, d1, d2, sim.ledger()]);
+    NOW = kst(day, '08:10:57'); r = await runOnce(sim, cfg, envD()); const d1 = r.sends;
+    NOW = Math.max(NOW, kst(day, '08:38:10')); r = await runOnce(sim, cfg, envD()); const d2 = r.sends.length;
+    check('예약 전부 빠진 날: 07:38 대신 실행은 대기·08:08 대신 실행이 08:30 에 한 번·08:38 은 안 보냄', d0 === 0 && d1.length === 1 && new RealDate(d1[0].at + 9 * 3600e3).toISOString().slice(11, 16) === '08:30' && d2 === 0 && sim.ledger().length === 1, [d0, d1, d2, sim.ledger()]);
+    /* 8) ChatGPT #996 반례 A·B: 09시 뒤에는 어느 길로도(서버가 대신 깨운 실행 포함) 안 나감 · 09시 전에 시작해 배포 확인이 길어져도 안 나감 */
+    for (const [ph, hm] of [['workflow_dispatch', '09:00:00'], ['workflow_dispatch', '09:10:00'], ['workflow_dispatch', '12:00:00'], ['workflow_dispatch', '20:59:00'], ['final', '09:00:00'], ['push', '09:00:00']]) { NOW = kst(day, hm); sim = SIM.make({ now: () => NOW }); r = await runOnce(sim, cfg, env(ph)); check(`${hm} ${ph}: 안 보냄`, r.sends.length === 0 && !sim.ledger().length, [r.log]); }
+    for (const [ph, hm] of [['final', '08:59:30'], ['push', '08:59:40'], ['workflow_dispatch', '08:59:30']]) { NOW = kst(day, hm); sim = SIM.make({ now: () => NOW }); r = await runOnce(sim, cfg, env(ph), { slow: 60e3 }); check(`${hm} ${ph} 시작 + 배포 확인 60초: 안 보냄`, r.sends.length === 0 && !sim.ledger().some(x => x.status === 'accepted'), [r.log, sim.ledger()]); }
+    NOW = kst(day, '08:58:00'); sim = SIM.make({ now: () => NOW }); r = await runOnce(sim, cfg, env('final'), { slow: 60e3 }); check('08:58 시작 + 60초: 09시 전이라 한 번 보냄(대조)', r.sends.length === 1, r.log);
     /* 6) 어제 원고가 그대로면(오늘 새 원고 없음) 아무 단계도 보내지 않음 */
-    NOW = kst(day, '07:45:30'); sim = SIM.make({ now: () => NOW });
+    NOW = kst(day, '08:03:40'); sim = SIM.make({ now: () => NOW });
     const yc = await G.loadMsg(path.join(__dirname, 'fixtures', 'owner-msg-clean.json'), '2026-12-14');
     r = await runOnce(sim, yc, env('final'));
     check('어제 원고뿐이면: 보내지 않고 보류', r.sends.length === 0 && r.exitCode === 1, r.log);
