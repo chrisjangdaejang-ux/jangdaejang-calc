@@ -331,8 +331,17 @@
     while ((m = EQ_RE.exec(String(text || '')))) { const lhs = m[1], terms = lhs.split(/\s*([−\-–+＋])\s*/); let v = manOf(terms[0]);
       for (let i = 1; i + 1 < terms.length; i += 2) v += (/[+＋]/.test(terms[i]) ? 1 : -1) * manOf(terms[i + 1]);
       const said = manOf(m[2]); if (said > 0 && Math.abs(said - v) > Math.max(1, Math.abs(v) * 0.001)) out.push({ expr: lhs.trim(), said: m[2].trim(), right: Math.round(v) }); }
+    /* 곱셈·비율 식도 검산(engine #367 12/30 원인 A — v2 지시문 3번이 '월 60만 원 × 12 = 연 720만 원'·'1억 원의 10% = 1,000만 원'처럼 사용자 숫자로 바로 계산하게 하므로, 그 식이 틀리면 다시 쓰게) */
+    MUL_RE.lastIndex = 0;
+    while ((m = MUL_RE.exec(String(text || '')))) { const a = manOf(m[1]), k = +m[2], v = a * (m[3] ? k / 100 : k), said = manOf(m[4]);
+      if (a > 0 && k > 0 && said > 0 && Math.abs(said - v) > Math.max(1, Math.abs(v) * 0.01)) out.push({ expr: m[0].split(/\s*=\s*/)[0].trim(), said: m[4].trim(), right: Math.round(v) }); }
+    PCT_RE.lastIndex = 0;
+    while ((m = PCT_RE.exec(String(text || '')))) { const a = manOf(m[1]), v = a * (+m[2]) / 100, said = manOf(m[3]);
+      if (a > 0 && said > 0 && Math.abs(said - v) > Math.max(1, Math.abs(v) * 0.01)) out.push({ expr: m[1].trim() + '의 ' + m[2] + '%', said: m[3].trim(), right: Math.round(v) }); }
     return out;
   }
+  const MUL_RE = new RegExp(`(${MONEY_T})\\s*[×xX*]\\s*(\\d+(?:\\.\\d+)?)\\s*(%)?\\s*(?:개월|달)?\\s*=\\s*(?:(?:연|월|한\\s*해|1년)\\s*)?(?:[가-힣]{1,6}\\s*)?(?:약\\s*)?(${MONEY_T})`, 'g');
+  const PCT_RE = new RegExp(`(${MONEY_T})\\s*의\\s*(\\d+(?:\\.\\d+)?)\\s*%\\s*(?:=|은|는|이면|면)\\s*(?:약\\s*)?(${MONEY_T})`, 'g');
   function numRefs(text, results) {
     const bad = []; let n = 0;
     const get = (o, path) => path.reduce((a, k) => (a != null && typeof a === 'object' && Object.prototype.hasOwnProperty.call(a, k) ? a[k] : undefined), o);
