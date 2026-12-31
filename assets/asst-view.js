@@ -250,6 +250,7 @@
     if (a.renew) { if (!rent) return NOPE('신규·갱신', []); keep(r => (r.renew ? r.renew === (a.renew === 'new' ? '신규' : '갱신') : null), a.renew === 'new' ? '신규 계약만' : '갱신 계약만'); }
     if (a.direct && rent) return NOPE('직거래 여부', []); if (!rent && (num(a.rent_min) || num(a.rent_max))) return NOPE('월세', []); if (!rent && a.lease) return NOPE('전세·월세 구분', []);
     if (a.direct) { const w = a.direct === 'only' ? 1 : 0; keep(r => (r.direct == null ? null : r.direct === w), w ? '직거래만' : '직거래 빼고'); }
+    if (rent && a.lease) PR.push({ k: '', f: r => (r.mon == null ? null : a.lease === 'wolse' ? r.mon > 0 : !(r.mon > 0)) });   // 전세·월세도 같은 자리에서(이름표는 표 쪽이 붙임) — 모름·참고 단지 수가 묻지 않은 쪽까지 세지 않게
     try { if (wantB) cut(a.built_min, a.built_max, agree('by', a.built_min, a.built_max), `${span(a.built_min, a.built_max, v => `${v}년`)} 준공`, 'by');
       if (wantH) cut(a.hh_min, a.hh_max, agree('hh', a.hh_min, a.hh_max), `${span(a.hh_min, a.hh_max, v => `${(+v).toLocaleString('ko-KR')}세대`)}`, 'hh'); }
     catch (e) { return { ok: false, why: 'args', value: { msg: '조건의 아래 값이 위 값보다 커요 — 다시 확인해 부르세요' } }; }
@@ -257,7 +258,7 @@
       rows = rows.filter(r => { const V = PR.map(p => p.f(r)); if (V.indexOf(false) >= 0) return false; const N = PR.filter((p, i) => V[i] == null).map(p => p.k); if (!N.length) return true;
         if (N.indexOf('') >= 0) unk++; else unkB++;
         for (const f of ['by', 'hh']) if (N.indexOf(f) >= 0 && r[f] && r[f].length > 1) conf[f]++;
-        if (N.indexOf('hh') >= 0 && r.hw && inH(r.hw)) { const i = `${r.dong}${r.jibun ? ' ' + r.jibun : ''} ${r.name}`; may.set(i, { h: r.hw, n: (may.get(i) || { n: 0 }).n + 1 }); }
+        if (N.length === 1 && N[0] === 'hh' && r.hw && inH(r.hw)) { const i = `${r.dong}${r.jibun ? ' ' + r.jibun : ''} ${r.name}`; may.set(i, { h: r.hw, n: (may.get(i) || { n: 0 }).n + 1 }); }
         return false; }); if (cp) rows.capped = cp; }
     const X = T.all.tx, d0 = T.all.length ? String(T.all[T.all.length - 1].date) : '', last = [String((X && X.last) || '').replace(/\D/g, ''), String((T.all[0] && T.all[0].date) || '')].sort().pop();
     const y0 = (+today.slice(0, 4) - Math.ceil(back / 12)) + '0101', x0 = String((X && X.first) || '').replace(/\D/g, '');
