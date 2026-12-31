@@ -3461,8 +3461,14 @@ function wdAudit() {
   wdStores('k0').forEach(t => (t.file || []).forEach(c => val(t.n).forEach(r => { if (has(r[c])) used[String(r[c])] = 1; }))); val(SH_DPP).forEach(r => { if (has(r[DPPC['사진']])) used[String(r[DPPC['사진']])] = 1; });
   const wait = trsRows().filter(o => String(o.r[4]) !== TRS_OK && String(o.r[0]).indexOf(TRS_UP) !== 0);   // '올리는중' 줄은 파일이 아님 — 실제로 남은 파일은 아래 폴더 훑기가 셈
   wait.forEach(o => { used[String(o.r[0])] = 1; }); if (wait.length) files['삭제 대기 중인 사진'] = wait.length;
-  [['CM_VERIFY_FOLDER', '실거주 인증 사진'], ['CS_PROOF_FOLDER', '전문가 증빙'], ['MV_FILE_FOLDER', '이사업체 증빙'], ['DP_PHOTO_FOLDER', '동네 파트너 사진']].forEach(([key, nm]) => { const id = P.getProperty(key); if (!id) return;
-    try { let n = 0; const it = DriveApp.getFolderById(id).getFiles(); while (it.hasNext()) if (!used[it.next().getId()]) n++; if (n) files[nm] = n; } catch (e) { unknown.push(nm + ' 폴더(열지 못함)'); } });
+  /* 사진 폴더: 지금 폴더 + 바뀌기 전 폴더(_OLD) + 올리는중 줄에 적힌 폴더를 겹치지 않게 모두. 못 연 폴더는 0 이라고 하지 않고 밝힘 */
+  const ups = trsRows().filter(o => String(o.r[4]) !== TRS_OK && String(o.r[0]).indexOf(TRS_UP) === 0).map(o => String(o.r[0]).slice(TRS_UP.length).split(':'));
+  [['CM_VERIFY_FOLDER', '실거주 인증 사진'], ['CS_PROOF_FOLDER', '전문가 증빙'], ['MV_FILE_FOLDER', '이사업체 증빙'], ['DP_PHOTO_FOLDER', '동네 파트너 사진']].forEach(([key, nm]) => {
+    const dirs = {}, L = [P.getProperty(key)].concat(parseJ(P.getProperty(key + '_OLD'), []) || [], ups.filter(m => m[1] === key).map(m => m[0])).filter(x => x && !dirs[x] && (dirs[x] = 1)), seen = {}; let n = 0, bad = 0;
+    L.forEach(id => { try { const it = DriveApp.getFolderById(id).getFiles(); while (it.hasNext()) { const f = it.next().getId(); if (!used[f] && !seen[f]) { seen[f] = 1; n++; } } } catch (e) { bad++; } });
+    if (n) files[nm] = n; if (bad) unknown.push(`${nm} 폴더 ${bad}곳(열지 못함)`); });
+  if (ups.length) files['올리다 확인이 끝나지 않은 기록(사진 수 아님)'] = ups.length;
+  unknown.push('이 기능이 생기기 전에 바뀐 사진 폴더(번호를 적어 두지 않음)');
   return { ok: true, at: ymd(new Date()), members: val(SH_U).length, rows: rows, child: child, files: files, keep: keep, law: wdLaw(ks), noMember: wdNoMember(), noLink: wdNoLink(), unknown: unknown, note: '지금 회원과 이어지지 않는 줄 수예요. 탈퇴한 사람 수가 아니고, 다른 까닭으로 남은 줄이 섞였을 수 있어요.' };
 }
 /** 바로 지우지 않는 기록의 구분: 지금 회원과 이어지지 않는 줄(n) · 그중 보관 기간이 지난 줄(over) · 회원번호가 이미 빈 줄(blank·blankOver) · 딸린 표인데 부모 줄이 없는 것(lost)
