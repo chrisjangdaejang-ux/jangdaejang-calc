@@ -25,9 +25,7 @@ const SCALE = sc => {
   if (sc === 1) {
     all.forEach(e => { if (e.__fit0 === undefined) return; if (e.__fitInl) e.style.setProperty('font-size', e.__fitInl, e.__fitPri || ''); else e.style.removeProperty('font-size'); });
     window.dispatchEvent(new Event('resize'));
-    const o = off(1);   // 되돌린 뒤 원래 크기와 다른 글자
-    all.forEach(e => { delete e.__fit0; delete e.__fitInl; delete e.__fitPri; });
-    return { n: all.length, left: o.n, ex: o.ex };
+    return { n: all.length };   // 원래대로인지는 화면이 자리 잡은 뒤 DONE 이 확인
   }
   /* !important 로 — CSS 에 '!important' 로 고정된 글자(매물 확인 .basis 13px 등)도 커지게(ChatGPT 재QA #1007) */
   let n = 0; all.forEach(e => { if (e.__fit0) { e.style.setProperty('font-size', (e.__fit0 * sc) + 'px', 'important'); n++; } });
@@ -49,6 +47,16 @@ const APPLY = sc => {
   let bad = 0, ex = '';
   all.forEach(e => { if (!texty(e)) return; const now = parseFloat(getComputedStyle(e).fontSize) || 0, exp = e.__fit0 * sc; if (Math.abs(now - exp) > Math.max(0.6, exp * 0.03)) { bad++; if (!ex) ex = e.tagName.toLowerCase() + ' ' + now + '/' + Math.round(exp * 10) / 10 + 'px'; } });
   return { n: all.length, fresh, off: bad, ex, ratio: bad ? 0 : sc };
+};
+/* 되돌린 뒤 확인 — 머리줄 맞춤(share-head.js jsh-f2: 글자가 크면 로고 글자를 0px 로 접음)처럼 화면 코드가 resize 뒤 다음 화면 갱신에 바로잡으므로
+   되돌린 직후가 아니라 잠깐 기다린 뒤에 잼(12/31 412px 전월세: 되돌린 직후 a.brand 0px → 기다리면 17px) */
+const DONE = () => {
+  const all = [...document.querySelectorAll('body, body *')];
+  let left = 0, ex = '';
+  all.forEach(e => { if (!e.__fit0 || !e.getClientRects().length || (e.getAnimations && e.getAnimations().length)) return; let t = false; for (const c of e.childNodes) if (c.nodeType === 3 && c.textContent.trim()) { t = true; break; }
+    if (!t) return; const now = parseFloat(getComputedStyle(e).fontSize) || 0; if (Math.abs(now - e.__fit0) > Math.max(0.6, e.__fit0 * 0.03)) { left++; if (!ex) ex = e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/)[0] : '') + ' ' + now + '/' + e.__fit0 + 'px'; } });
+  all.forEach(e => { delete e.__fit0; delete e.__fitInl; delete e.__fitPri; });
+  return { left, ex };
 };
 /* 결과 안 접힌 칸(계산 근거 등)도 펼쳐서 봄 → 끝나면 원래대로 */
 const OPEN = () => { let n = 0; document.querySelectorAll('details:not([open])').forEach(d => { d.setAttribute('data-fit-open', ''); d.open = true; n++; }); return n; };
@@ -84,7 +92,9 @@ async function bigFit(p, w, rec, tag) {
     }
   }
   /* 되돌리기 — 못 되돌리면 같은 페이지로 이어지는 다음 시험이 큰 글씨로 오염되므로 실패 */
-  try { const r = await p.evaluate(SCALE, 1); if (!r || r.left > 0) bad('글자 되돌리기', '원래 크기와 다른 글자 ' + (r && r.left) + (r && r.ex ? '(예: ' + r.ex + ')' : '')); } catch (e) { bad('글자 되돌리기', e); }
+  let back = false;
+  try { const r = await p.evaluate(SCALE, 1); back = !!r; if (!r) bad('글자 되돌리기', '결과 없음'); } catch (e) { bad('글자 되돌리기', e); }
+  if (back) { await sleep(400); try { const r = await p.evaluate(DONE); if (!r || r.left > 0) bad('글자 되돌리기', '원래 크기와 다른 글자 ' + (r && r.left) + (r && r.ex ? '(예: ' + r.ex + ')' : '')); } catch (e) { bad('글자 되돌리기 확인', e); } }
   try { await p.evaluate(CLOSE); } catch (e) { bad('접힌 칸 되돌리기', e); }
   await sleep(150);
 }
