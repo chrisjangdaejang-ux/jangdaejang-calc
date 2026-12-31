@@ -273,23 +273,29 @@ cacheMap.set('aqday:' + ymd(new Date()), '40');
 r = post(aq());
 check('하루 문의 상한', !r.ok && /카카오톡/.test(r.err), r);
 
-// 7-1. 보관 기간(처리·광고 종료 뒤 1년)이 끝난 연락처 지우기
+// 7-1. 보관 기간(처리·광고 종료 뒤 1년)이 끝난 연락처 지우기 — 기본은 세기만, 끝난 것이 분명한 것만
 {
-  const ago = n => ymd(new Date(Date.now() - n * 86400000)), S = sheets[T.SH_AQ].rows, n0 = S.length;
-  S[1][AQ['처리일']] = ago(367); S[2][AQ['처리일']] = ago(364); S[3][AQ['처리일']] = ''; S[4][AQ['처리일']] = new Date(Date.now() - 400 * 86400000);
-  const keep = String(S[4][AQ['id']]), gone = String(S[1][AQ['id']]);
-  sheets['주간현장보고서'] = makeSheet(); sheets['주간현장보고서'].rows.push(['날짜', '신청id', '현장', '파일id', '보낸날', '결과'], [ago(3), keep, '현장', 'f', '', '보냄']);
-  const A = T.ADC, ad = sheets['분양광고'].rows, r0 = ad.findIndex(x => x[0] === idP), r1 = ad.findIndex(x => x[0] === idO), end0 = ad[r0][A['종료일']], b0 = ad[r0].slice();
+  const ago = n => ymd(new Date(Date.now() - n * 86400000)), H = sheets[T.SH_AQ].rows[0], S0 = sheets[T.SH_AQ].rows.slice(), wr = '주간 현장 보고서(기본)';
+  const mk = (id, st, day, prod) => { const r = H.map(() => ''); r[AQ['id']] = id; r[AQ['접수일']] = ago(500); r[AQ['처리상태']] = st; r[AQ['처리일']] = day; r[AQ['관심상품']] = prod || '기타·제휴'; r[AQ['연락처']] = '010-0000-0000'; return r; };
+  const L = [mk('done', '완료', ago(367)), mk('done364', '완료', ago(364)), mk('new', '접수', ''), mk('contract', '계약', ago(400), wr), mk('wdone', '완료', ago(400), wr),
+    mk('cancel', '취소', new Date(Date.now() - 400 * 86400000), wr), mk('stop', '해지', ago(400), wr), mk('stopNew', '해지', ago(366), wr), mk('odd', '통화함', ago(400)), mk('noday', '완료', '')];
+  sheets[T.SH_AQ].rows.length = 0; sheets[T.SH_AQ].rows.push(H, ...L);
+  const A = T.ADC, ad = sheets['분양광고'].rows, r0 = ad.findIndex(x => x[0] === idP), r1 = ad.findIndex(x => x[0] === idO), b0 = ad[r0].slice();
   ad[r0][A['종료일']] = ago(367);
-  const k = ctx.cleanInquiries(), left = sheets[T.SH_AQ].rows.map(x => String(x[AQ['id']]));
-  check('1년 지난 광고 문의만 삭제(364일·처리 전·보고서 받는 중은 남김)', left.length === n0 - 1 && !left.includes(gone) && left.includes(keep), left);
+  const ids = () => sheets[T.SH_AQ].rows.slice(1).map(x => x[0]).join(), all = ids();
+  let k = ctx.cleanInquiries();
+  check('기본은 세기만: 아무것도 지우지 않고 대상·확인 필요 수만', ids() === all && !!ad[r0][A['연락처']] && k.on === false && k.aq === 3 && k.ask === 5 && k.ad === 1 && k.gone === 0, k);
+  const log = sheets['보관정리'].rows; check('기록은 숫자만·하루 한 줄', log.length === 2 && log[1][1] === '세기만' && (ctx.cleanInquiries(), log.length === 2) && !/010-|완료|김/.test(JSON.stringify(log[1])));
+  props.INQ_CLEAN = 'on'; k = ctx.cleanInquiries();
+  check('켠 뒤: 1년 지난 완료·취소·해지만 삭제', ids() === 'done364,new,contract,wdone,stopNew,odd,noday' && k.gone === 4, [ids(), k]);
+  check('계약 중인 보고서 고객은 발송 기록이 없거나 실패했어도 남음', ids().includes('contract') && ids().includes('wdone') && !sheets['주간현장보고서']);
   check('1년 지난 분양 광고: 연락처 칸만 비우고 기록은 남김', ['담당자', '연락처', '상담받을이메일'].every(h => ad[r0][A[h]] === '') && ad[r0][A['단지명']] === b0[A['단지명']] && ad[r0][A['회사명']] === b0[A['회사명']]);
-  check('진행 중 광고 연락처는 그대로', !!ad[r1][A['연락처']] && k === 2, k);
-  check('두 번 돌려도 더 지우지 않음', ctx.cleanInquiries() === 0);
-  delete sheets['주간현장보고서']; check('매일 도는 실행에 연결됨', /function alertsDaily\(\) \{\n  try \{ cleanInquiries\(\)/.test(src));
-  ad[r0] = b0; ad[r0][A['종료일']] = end0;
+  check('진행 중 광고 연락처는 그대로 · 두 번 돌려도 더 지우지 않음', !!ad[r1][A['연락처']] && ctx.cleanInquiries().gone === 0);
+  const g = sheets[T.SH_AQ].getDataRange; sheets[T.SH_AQ].getDataRange = () => { throw new Error('시트 읽기 실패'); };
+  check('읽기 실패는 기록에 남고 지우지 않음', /읽기 실패/.test(ctx.cleanInquiries().err) && /읽기 실패/.test(log[log.length - 1][6])); sheets[T.SH_AQ].getDataRange = g;
+  check('매일 도는 실행에 연결됨', /function alertsDaily\(\) \{\n  try \{ withLock\(cleanInquiries\)/.test(src));
+  delete props.INQ_CLEAN; delete sheets['보관정리']; ad[r0] = b0; sheets[T.SH_AQ].rows.length = 0; sheets[T.SH_AQ].rows.push(...S0);
 }
-
 
 // 8. 광고 단가(assets/ad-prices.js, ad/ 와 ad/plan/ 이 같이 읽음)·기간 계산 — PRICE-CORE 구간만 떼어 검증
 {

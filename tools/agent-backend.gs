@@ -2714,23 +2714,41 @@ function cleanLeads() {
   for (let i = v.length - 1; i >= 1; i--) { const due = adDay(v[i][LDC['파기예정일']]); if (due && due < t0) { sh.deleteRow(i + 1); k++; } }
   return k;
 }
-/* 매일: 개인정보처리방침의 보관 기간이 끝난 광고 문의·분양 광고 신청 연락처 지우기(12/31 — '1년 뒤 삭제'라고 안내만 하고 지우는 코드가 없던 것).
-   광고 문의: [처리일]로부터 1년 지나면 행 삭제(최근 8주 안에 주간 보고서를 보낸 신청은 계약 중이라 남김) · 처리일이 없으면(처리 전) 그대로
+/* 매일: 개인정보처리방침의 보관 기간(문의 처리 완료·광고 종료 뒤 1년)이 끝난 광고 문의·분양 광고 신청 연락처 지우기(12/31 — 안내만 하고 지우는 코드가 없던 것).
+   기본은 세기만(지우지 않음). 대표가 대상 수를 보고 스크립트 속성 INQ_CLEAN = on 을 넣은 뒤에만 실제로 지움.
+   광고 문의: 끝난 것이 분명할 때만 — [처리상태] 취소·해지(해지한 달까지 계약이라 다음 달 1일부터 셈), 보고서처럼 계속 보내는 상품이 없는 문의는 완료·거절도. 그 밖의 상태·처리일 없음은 지우지 않고 '확인 필요'로 셈(발송 기록으로 짐작하지 않음)
    분양 광고: [종료일]로부터 1년 지나면 담당자·연락처·상담 이메일 칸만 비움(광고 기록은 남김) */
-const AQ_KEEP_DAYS = 365;
+const AQ_KEEP_DAYS = 365, AQ_DONE = ['완료', '처리완료', '처리 완료', '거절'], AQ_END = ['취소', '해지'];
+const SH_CLN = '보관정리', CLNH = ['날짜', '방식', '광고문의 대상', '광고문의 확인 필요', '분양광고 대상', '지운 수', '오류'];
+function aqEndDay(r) {   // 보관 기간을 세기 시작하는 날. 끝났는지 모르면 ''
+  const st = String(r[AQC['처리상태']] || '').trim(), d = adDay(r[AQC['처리일']]); if (!d) return '';
+  if (st === '해지') return Utilities.formatDate(new Date(Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)), 1, 3)), 'Asia/Seoul', 'yyyy-MM-dd');
+  if (st === '취소') return d;
+  const going = String(r[AQC['관심상품']] || '').split(',').some(n => AQ_REPORT_PROD.some(p => AQ_PROD[p] === n.trim()));
+  return !going && AQ_DONE.indexOf(st) >= 0 ? d : '';
+}
 function cleanInquiries() {
-  const lim = ymd(addDays(new Date(), -AQ_KEEP_DAYS)); let k = 0;
-  const live = {}, dw = book().getSheetByName(SH_DW);
-  if (dw) dw.getDataRange().getValues().slice(1).forEach(r => { if (String(r[DWC['결과']]) === '보냄' && dwDay(r[DWC['날짜']]) >= ymd(addDays(new Date(), -56))) live[String(r[DWC['신청id']])] = 1; });
-  const q = book().getSheetByName(SH_AQ);
-  if (q) { const v = q.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) { const d = adDay(v[i][AQC['처리일']]); if (d && d < lim && !live[String(v[i][AQC['id']])]) { q.deleteRow(i + 1); k++; } } }
-  const a = book().getSheetByName(SH_AD);
-  if (a) a.getDataRange().getValues().forEach((r, i) => {
-    if (!i) return; const d = adDay(r[ADC['종료일']]); if (!d || d >= lim) return;
-    const f = ['담당자', '연락처', '상담받을이메일'].filter(h => r[ADC[h]]); if (!f.length) return;
-    f.forEach(h => a.getRange(i + 1, ADC[h] + 1).setValue('')); k++;
-  });
-  return k;
+  const on = String(PropertiesService.getScriptProperties().getProperty('INQ_CLEAN') || '') === 'on', t0 = ymd(new Date()), lim = ymd(addDays(new Date(), -AQ_KEEP_DAYS));
+  const R = { on: on, aq: 0, ask: 0, ad: 0, gone: 0, err: '' };
+  try {
+    const q = book().getSheetByName(SH_AQ);
+    if (q) { const v = q.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) {
+      const e = aqEndDay(v[i]), at = adDay(v[i][AQC['접수일']]);
+      if (e && e < lim) { R.aq++; if (on) { q.deleteRow(i + 1); R.gone++; } }
+      else if (!e && at && at < lim) R.ask++;
+    } }
+    const a = book().getSheetByName(SH_AD);
+    if (a) a.getDataRange().getValues().forEach((r, i) => {
+      if (!i) return; const d = adDay(r[ADC['종료일']]); if (!d || d >= lim) return;
+      const f = ['담당자', '연락처', '상담받을이메일'].filter(h => r[ADC[h]]); if (!f.length) return;
+      R.ad++; if (on) { f.forEach(h => a.getRange(i + 1, ADC[h] + 1).setValue('')); R.gone++; }
+    });
+  } catch (e) { R.err = String(e.message || e).slice(0, 120); }
+  if (R.aq || R.ask || R.ad || R.err) {                          // 하루 한 줄, 숫자만(이름·연락처 없음)
+    const sh = uSheet(SH_CLN, CLNH), v = sh.getDataRange().getValues(), last = v.length > 1 ? v[v.length - 1] : null;
+    if (R.gone || R.err || !last || adDay(last[0]) !== t0) sh.appendRow([t0, on ? '지움' : '세기만', R.aq, R.ask, R.ad, R.gone, R.err]);
+  }
+  return R;
 }
 function setupAds() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'cleanLeads').forEach(t => ScriptApp.deleteTrigger(t));
@@ -7162,7 +7180,7 @@ function alertsInstall() {
   axSheet(); uSheet(SH_AXL, AXLH); uSheet(SH_AXS, AXSH);
 }
 function alertsDaily() {
-  try { cleanInquiries(); } catch (e) {}                         // 보관 기간이 끝난 문의 연락처 지우기(이미 매일 도는 이 실행에 얹음 — 새 예약 필요 없음)
+  try { withLock(cleanInquiries); } catch (e) { console.log('보관정리 실패: ' + String(e.message || e).slice(0, 120)); }   // 보관 기간이 끝난 문의 연락처(기본은 세기만) — 이미 매일 도는 이 실행에 얹음
   const now = new Date(), ctx = axCtx(now), sent = axSentAll(now);
   let n = 0, stop = false, um = null;
   const monHold = Utilities.formatDate(now, 'Asia/Seoul', 'u') === '1' && Number(Utilities.formatDate(now, 'Asia/Seoul', 'HH')) < 9;
