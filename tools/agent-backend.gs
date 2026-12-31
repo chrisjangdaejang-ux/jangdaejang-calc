@@ -3376,7 +3376,7 @@ function wdRun(o) {
       if ((st[0] === SH_AX && bad['알림기록']) || (st[0] === SH_CSRM && bad['상담'])) { add(st[0]); return; }   // 앞 단계가 이 줄의 번호로 다시 찾아야 하면 줄을 남겨 둠
       try { st[1](); } catch (e) { bad[st[0]] = 1; add(st[0]); }
     });
-    try { if (trashFlush('WDF_' + WD_CUR) > 0) add('사진'); } catch (e) { add('사진'); }
+    try { if (trashFlush(WD_CUR) > 0) add('사진'); } catch (e) { add('사진'); }
   } finally { WD_CUR = ''; }
   const n = Number(o.r[WDC['횟수']] || 0);
   if (prev.indexOf('카카오연결') >= 0) { const admin = PropertiesService.getScriptProperties().getProperty('KAKAO_ADMIN_KEY');
@@ -3386,7 +3386,7 @@ function wdRun(o) {
   if (!left.length && !old) add('재확인');                                 // 탈퇴를 누를 때 이미 처리 중이던 저장이 뒤늦게 들어왔을 수 있어 10분 뒤 한 번 더
   const x = { '횟수': n + 1, '마지막': new Date(), '남은곳': left.join(','), '상태': WD_ON };
   if (!left.length) Object.assign(x, { '세션해시': '', '끝남': new Date(), '상태': WD_DONE, '카카오id': '' });
-  try { wdPut(o, x); if (!left.length) try { PropertiesService.getScriptProperties().deleteProperty('WDX_' + o.r[WDC['id']]); } catch (e) {} } catch (e) { add('기록'); }                            // 못 적으면 줄이 그대로라 다음에 처음부터 다시(각 단계는 여러 번 해도 같음)
+  try { wdPut(o, x); if (!left.length) try { trsClean(String(o.r[WDC['id']])); } catch (e) {} } catch (e) { add('기록'); }                            // 못 적으면 줄이 그대로라 다음에 처음부터 다시(각 단계는 여러 번 해도 같음)
   return { done: !left.length, left: left };
 }
 /** 탈퇴 요청. 같은 요청이 다시 와도(응답 유실·두 번 누름) 새로 시작하지 않고 진행 상태를 알려 줌 */
@@ -3404,7 +3404,7 @@ function userDelete(b) {
 }
 /** 이어서 지우기: 오래 안 본 것부터 n 건(잠금 안에서 부름) + 끝난 지 30일 지난 줄 지움 */
 function wdTick(n) {
-  try { trashFlush('TRASH_Q'); } catch (e) {}                                 // 탈퇴와 별개로 못 지운 사진
+  try { trashFlush(''); trsClean(''); } catch (e) {}                                 // 탈퇴와 별개로 못 지운 사진
   try { ldMailFlush(); } catch (e) {}
   if (!wdRows().length) return 0; const L = wdLive();
   const at = o => new Date(o.r[WDC['마지막']] || 0).getTime() || 0;
@@ -3429,15 +3429,15 @@ function wdChatDone(L) {
 }
 /** 하루 넘게 못 끝낸 탈퇴가 있으면 운영자 메일(건수와 남은 곳 이름만 — 회원 정보 없음) */
 function wdAlert() {
-  const L = wdLive().filter(o => Date.now() - new Date(o.r[WDC['시작']]).getTime() > 864e5); if (!L.length) return 0;
-  const c = {}, f = [], P = PropertiesService.getScriptProperties(); L.forEach(o => { wdLeft(o).forEach(x => { c[x] = (c[x] || 0) + 1; }); if (wdLeft(o).indexOf('사진') >= 0) (parseJ(P.getProperty('WDF_' + o.r[WDC['id']]), []) || []).forEach(x => f.push(x)); });
-  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[${SITE_NAME} 운영] 하루 넘게 끝나지 않은 탈퇴 ${L.length}건`, '남은 곳: ' + Object.keys(c).map(x => `${x} ${c[x]}건`).join(', ') + '\n서버가 계속 다시 지우고 있어요.' + (f.length ? '\n\n구글 드라이브에서 보이지 않는데 지운 증거가 없는 파일 ' + f.length + '개(이름·회원 정보 없음): ' + f.slice(0, 20).join(', ') + '\n드라이브에 정말 없으면 개발 담당에게 "확인했어요"라고 알려 주세요.' : ''));
-  return L.length;
+  const old = x => Date.now() - new Date(x).getTime() > 864e5, L = wdLive().filter(o => old(o.r[WDC['시작']])), late = L.map(o => String(o.r[WDC['id']])), f = trsRows().filter(o => String(o.r[4]) !== TRS_OK && (old(o.r[2]) || late.indexOf(String(o.r[1])) >= 0)); if (!L.length && !f.length) return 0;
+  const c = {}, q = f.filter(o => String(o.r[4]) === '확인필요').map(o => String(o.r[0])); L.forEach(o => wdLeft(o).forEach(x => { c[x] = (c[x] || 0) + 1; }));
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[${SITE_NAME} 운영] 하루 넘게 끝나지 않은 탈퇴 ${L.length}건 · 지우지 못한 사진 ${f.length}개`, (L.length ? '남은 곳: ' + Object.keys(c).map(x => `${x} ${c[x]}건`).join(', ') + '\n' : '') + '서버가 계속 다시 지우고 있어요.' + (q.length ? '\n\n구글 드라이브에서 보이지 않는데 지운 증거가 없는 파일 ' + q.length + '개(이름·회원 정보 없음): ' + q.slice(0, 20).join(', ') + '\n드라이브에 정말 없으면 개발 담당에게 "확인했어요"라고 알려 주세요.' : ''));
+  return L.length + f.length;
 }
-/** 운영자가 드라이브에 없다고 확인한 파일을 지운 것으로 적음(파일 번호가 정확히 적혀 있는 탈퇴에만) */
+/** 운영자가 드라이브에 없다고 확인한 파일을 지운 것으로 적음(파일 번호가 정확히 적혀 있고 '확인필요'인 것만) */
 function wdFileOk(b) {
-  const P = PropertiesService.getScriptProperties(), fid = String(b.fid || ''); let n = 0;
-  wdLive().forEach(o => { const id = String(o.r[WDC['id']]); if ((parseJ(P.getProperty('WDF_' + id), []) || []).indexOf(fid) < 0) return; WD_CUR = id; try { trashNote(fid, 'ok'); n++; } finally { WD_CUR = ''; } });
+  const fid = String(b.fid || ''), sh = book().getSheetByName(SH_TRS); let n = 0; if (!fid) return { ok: false, n: 0 };
+  trsRows().filter(o => String(o.r[0]) === fid && String(o.r[4]) === '확인필요').forEach(o => { sh.getRange(o.row, 4, 1, 2).setValues([[new Date(), TRS_OK]]); n++; });
   return { ok: n > 0, n: n };
 }
 /** 예전에 탈퇴한 분의 자료가 남았는지 점검 — '의심 줄 수'만 셈(지우지 않음, 회원 정보·번호를 돌려주지 않음). 저절로 돌지 않음: 대표 승인 뒤 action=wdAudit(두 AI 시험 토큰)로 한 번.
@@ -3459,30 +3459,31 @@ function wdAudit() {
 }
 /* ---------- 드라이브 사진 지우기 ----------
    휴지통으로 보내기(바로 안 보이게) → 영구 삭제(Drive API files.delete, 되살릴 수 없음). 영구 삭제까지 확인되지 않은 파일은 번호를 적어 두고 다시 함.
-   탈퇴 중이면 그 탈퇴에(WDF_번호), 아니면 TRASH_Q 에. 구글 프로젝트에 Drive API 가 꺼져 있으면(403) 계속 남아 있고, 하루 넘으면 wdAlert 가 '사진'으로 알림 */
+   모두 시트 '사진삭제대기'에(탈퇴 중이면 그 탈퇴 번호와 함께). 구글 프로젝트에 Drive API 가 꺼져 있으면(403) 계속 남아 있고, 하루 넘으면 wdAlert 가 '사진'으로 알림 */
 function driveApi(path, method) { return UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/' + path, { method: method, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true }).getResponseCode(); }
-/* 지운 증거: 구글은 '없음'과 '권한 없음'을 같은 404 로 답함 → 404 만으로 지웠다고 보지 않음.
-     'ok'  영구 삭제 요청에 204 를 받음(증거)
-     'sent' 휴지통으로 보낸 뒤(= 그때 권한이 있었음) 영구 삭제를 보냈는데 답을 못 받음 → 다음에 404 이고 계정이 정상이면 지워진 것
-     'no'  영구 삭제가 거절됨 · 적힌 것 없음 → 404 여도 모름: 번호를 계속 보존하고 운영자에게 확인을 부탁(wdAlert → action=wdFileOk) */
-function trashNote(fid, v) {
-  const P = PropertiesService.getScriptProperties(), key = WD_CUR ? 'WDX_' + WD_CUR : 'TRASH_X', m = parseJ(P.getProperty(key), {}) || {}; if (v === undefined) return m[fid] || '';
-  delete m[fid]; m[fid] = v; if (!WD_CUR) Object.keys(m).slice(0, -100).forEach(k => delete m[k]); P.setProperty(key, JSON.stringify(m)); return v;
+/* 지운 증거는 하나뿐: 우리가 보낸 영구 삭제에 구글이 204(성공)로 답한 것. 구글은 '없음'과 '권한 없음'을 같은 404 로 답하고, 보내기 전에 끊긴 것과 답만 못 받은 것도 구분할 수 없음
+   → 그 밖에는 모두 '확인필요'로 파일 번호를 남기고 계속 다시 하며, 하루가 지나면 운영자에게 확인을 부탁(wdAlert → action=wdFileOk).
+   시트에 한 줄씩 적음(개수 제한 없음). 먼저 적고 나서 지우므로, 못 적으면 오류로 멈추고 부른 쪽의 파일 번호가 그대로 남음 */
+const SH_TRS = '사진삭제대기', TRSH = ['파일번호', '탈퇴', '시각', '마지막', '상태'], TRS_OK = '삭제됨', TRS_KEEP = 7;
+function trsRows() { const sh = book().getSheetByName(SH_TRS); return sh && sh.getLastRow() > 1 ? sh.getDataRange().getValues().map((r, i) => ({ row: i + 1, r: r })).slice(1).filter(o => o.r[0]) : []; }
+function trsTry(o) {                                                      // 한 번 해 보고 상태를 적음 → 지운 증거가 있으면 true
+  const st = trashOne(String(o.r[0])), sh = book().getSheetByName(SH_TRS); sh.getRange(o.row, 4, 1, 2).setValues([[new Date(), st]]); return st === TRS_OK;
 }
-function trashOne(fid) {                                                  // 'gone' 지운 증거가 있음 · 'trash' 휴지통까지만 · 'none' 안 보이는데 증거 없음 · '' 아무것도 못 함
-  const was = trashNote(fid); if (was === 'ok') return 'gone';
-  let st = ''; try { DriveApp.getFileById(fid).setTrashed(true); st = 'trash'; } catch (e) {}
-  if (st) {
-    trashNote(fid, 'sent'); let c = 0; try { c = driveApi('files/' + encodeURIComponent(fid) + '?supportsAllDrives=true', 'delete'); } catch (e) { return st; }
-    if (c === 204 || c === 200) { trashNote(fid, 'ok'); return 'gone'; }
-    trashNote(fid, 'no'); return st;
-  }
-  try { if (driveApi('files/' + encodeURIComponent(fid) + '?fields=id&supportsAllDrives=true', 'get') === 404 && driveApi('about?fields=kind', 'get') === 200) return was === 'sent' ? 'gone' : 'none'; } catch (e) {}
-  return '';
+function trashOne(fid) {
+  let st = '대기'; try { DriveApp.getFileById(fid).setTrashed(true); st = '휴지통'; } catch (e) {}
+  if (st === '휴지통') { try { const c = driveApi('files/' + encodeURIComponent(fid) + '?supportsAllDrives=true', 'delete'); if (c === 204 || c === 200) return TRS_OK; } catch (e) {} return st; }
+  try { if (driveApi('files/' + encodeURIComponent(fid) + '?fields=id&supportsAllDrives=true', 'get') === 404) return '확인필요'; } catch (e) {}
+  return st;
 }
-function trashFlush(key) {
-  const P = PropertiesService.getScriptProperties(), q = parseJ(P.getProperty(key), []) || []; if (!q.length) return 0;
-  const left = q.filter(f => trashOne(f) !== 'gone'); if (left.length) P.setProperty(key, JSON.stringify(left)); else P.deleteProperty(key); return left.length;
+/** 남은 사진 다시 지우기. id = 탈퇴 번호(그 탈퇴의 것 모두) · 비면 탈퇴와 상관없는 것(오래 안 본 것부터 50개). 돌려줌: 아직 남은 수 */
+function trashFlush(id) {
+  const L = trsRows().filter(o => String(o.r[1] || '') === id && String(o.r[4]) !== TRS_OK); if (id === '') L.sort((x, y) => new Date(x.r[3] || 0) - new Date(y.r[3] || 0));
+  let ok = 0; (id === '' ? L.slice(0, 50) : L).forEach(o => { if (trsTry(o)) ok++; }); return L.length - ok;
+}
+/** 지운 증거 줄 정리: done(끝난 탈퇴)의 줄은 바로, 나머지는 7일 뒤 */
+function trsClean(done) {
+  const live = {}; wdLive().forEach(o => { live[String(o.r[WDC['id']])] = 1; }); const sh = book().getSheetByName(SH_TRS);
+  trsRows().filter(o => String(o.r[4]) === TRS_OK && !live[String(o.r[1])] && ((done && String(o.r[1]) === done) || Date.now() - new Date(o.r[3] || 0).getTime() > TRS_KEEP * 864e5)).reverse().forEach(o => sh.deleteRow(o.row));
 }
 
 
@@ -7897,10 +7898,10 @@ function cmFolder() {
 }
 function cmTrash(fid) {
   fid = String(fid || ''); if (!fid) return;
-  const st = trashOne(fid); if (st === 'gone') return;
-  const P = PropertiesService.getScriptProperties(), key = WD_CUR ? 'WDF_' + WD_CUR : 'TRASH_Q', q = parseJ(P.getProperty(key), []) || []; if (q.indexOf(fid) >= 0) return;
-  if (q.length >= 200) { if (st && !WD_CUR) return; throw new Error('사진을 지우지 못했어요.'); }   // 휴지통에 간 것은 구글이 30일 뒤 지움. 그것도 아니면 참조를 지우지 않게 멈춤
-  P.setProperty(key, JSON.stringify(q.concat([fid])));                    // 번호를 적은 뒤에만 참조가 지워짐(못 적으면 여기서 오류)
+  let o = trsRows().find(x => String(x.r[0]) === fid); if (o && String(o.r[4]) === TRS_OK) return;
+  if (!o) { uSheet(SH_TRS, TRSH).appendRow([fid, WD_CUR, new Date(), '', '대기']); o = trsRows().find(x => String(x.r[0]) === fid); if (!o) throw new Error('사진을 지우지 못했어요.'); }   // 적힌 것을 확인한 뒤에만 부른 쪽이 번호를 지움
+  else if (WD_CUR && String(o.r[1]) !== WD_CUR) book().getSheetByName(SH_TRS).getRange(o.row, 2).setValue(WD_CUR);
+  try { trsTry(o); } catch (e) {}                                         // 상태를 못 적어도 줄은 남아 다시 함
 }
 function cmVerify(b) {
   cmGate(b);
@@ -7986,7 +7987,7 @@ function cmAdminVerify(b) {
 function cmVerifyCleanup() {
   const lim = addDays(new Date(), -CM_VERIFY_KEEP), sh = book().getSheetByName(SH_CMV); if (!sh) return 0;
   let n = 0;
-  cmRows(SH_CMV).forEach(o => { if (String(o.r[CMVC['상태']]) === '대기' && o.r[CMVC['시각']] instanceof Date && o.r[CMVC['시각']] < lim) { cmTrash(o.r[CMVC['파일']]); sh.getRange(o.row, CMVC['파일'] + 1, 1, 3).setValues([['', '기간만료', new Date()]]); n++; } });
+  cmRows(SH_CMV).forEach(o => { if (String(o.r[CMVC['상태']]) === '대기' && o.r[CMVC['시각']] instanceof Date && o.r[CMVC['시각']] < lim) try { cmTrash(o.r[CMVC['파일']]); sh.getRange(o.row, CMVC['파일'] + 1, 1, 3).setValues([['', '기간만료', new Date()]]); n++; } catch (e) {} });   // 하나가 안 돼도 나머지는 계속(그 줄은 다음 날 다시)
   return n;
 }
 /** 1년 지난 신고 기록·지운 글 처리 기록 지우기(운영정책 초안 6항) */
