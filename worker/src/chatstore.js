@@ -96,6 +96,11 @@ export class ChatStore extends DurableObject {
   }
   /** 탈퇴 표시가 있으면 그 전에 가입한 인증(늦게 도착한 요청 포함)의 보내기·받기를 막음. 탈퇴 뒤 다시 가입한 사람(가입 시각 j 가 더 늦음)은 바로 씀 */
   isGone(now, j) { const g = this.getMeta('gone'); return g > 0 && now - g < HIST.DAY && !(Number(j) > g); }
+  /** 조사용: 대화 개수만(글·시각·번호를 돌려주지 않음). 아무것도 만들거나 바꾸지 않음(init 을 부르지 않음) */
+  async count() {
+    const has = t => this.sql.exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", t).toArray().length > 0;
+    return { n: has('msgs') ? Number(this.sql.exec('SELECT COUNT(*) AS n FROM msgs').toArray()[0].n) : 0, gone: has('meta') && this.sql.exec("SELECT v FROM meta WHERE k = 'gone'").toArray().length > 0 };
+  }
   /** 회원 탈퇴(at = 탈퇴 시각): 그때까지의 자료를 통째로 지우고 '탈퇴' 표시만 남김(하루 뒤 알람이 지움). 다시 불러도 같음.
       탈퇴 뒤 다시 가입한 사람의 자료가 이미 있으면(가입 시각이 at 보다 늦음) 늦게 온 옛 일감이라 건드리지 않음 */
   async purge(at) {
@@ -152,6 +157,17 @@ export async function purgeGone(env, list) {
     try { const r = await env.CHATS.get(env.CHATS.idFromName('chat|' + u), { locationHint: env.LEDGER_HINT || 'apac' }).purge(at); if (r && r.ok && r.n === 0) done.push({ u: u, at: at }); } catch (e) {}
   }
   return done;
+}
+
+/** 대화 기록 조사(지우지 않음): 저장소 번호(ids, Cloudflare 목록) 가운데 지금 회원 것이 아닌 것의 개수만.
+    live 지금 회원 · doing 탈퇴 처리 중 · left 대화가 남은 회원 없는 저장소(msgs = 그 대화 줄 수) · mark 대화 없이 탈퇴 표시만 · empty 비어 있음 · bad 못 읽음 */
+export async function auditChats(env, ids, L) {
+  const o = { live: 0, doing: 0, left: 0, msgs: 0, mark: 0, empty: 0, bad: 0 }, hex = A => new Set((A || []).filter(u => /^[0-9a-f]{32}$/.test(String(u))).map(u => env.CHATS.idFromName('chat|' + u).toString())), live = hex(L.live), doing = hex(L.doing);
+  for (const id of ids) {
+    if (doing.has(id)) { o.doing++; continue; } if (live.has(id)) { o.live++; continue; }
+    try { const c = await env.CHATS.get(env.CHATS.idFromString(id)).count(); if (c.n > 0) { o.left++; o.msgs += c.n; } else if (c.gone) o.mark++; else o.empty++; } catch (e) { o.bad++; }
+  }
+  return o;
 }
 
 /** /hist/push · /hist/pull · /hist/wipe 의 본체 → { status, body } */

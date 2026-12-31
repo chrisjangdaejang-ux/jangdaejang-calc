@@ -11,7 +11,7 @@ import { makeEnv } from './gasenv.js';
 import { sha256hex, eqConst } from './sha256.js';
 import { GAS_SHA } from './gas.gen.js';
 export { Ledger } from './ledger.js';
-import { histOp, purgeGone, HIST } from './chatstore.js';
+import { histOp, purgeGone, auditChats, HIST } from './chatstore.js';
 import { morning, omTest, omAckCheck, ready as omReady } from './morning.js';
 import { replies } from './reply.js';
 import { txFile } from './txfile.js';
@@ -247,6 +247,17 @@ async function handleGone(req, env) {
   return json({ ok: true, done: await purgeGone(env, b.gone) }, '');
 }
 
+/* ---------- /hist/audit — 두 AI 시험 토큰만: 회원과 이어지지 않는 대화 저장소 '개수'만(지우지 않음 · 글·회원 번호를 돌려주지 않음). 회원 목록을 못 받으면 세지 않음 ---------- */
+async function handleAudit(req, env) {
+  let b = {}; try { b = JSON.parse(await req.text()); } catch (e) {}
+  const code = String((b && b.code) || '');
+  if (!(testTok(env) && code.length >= 24 && eqConst(sha256hex('wk|' + code), sha256hex('wk|' + testTok(env))))) return json(fail('code'), '', 403);
+  const ids = Array.isArray(b.ids) ? b.ids.map(String) : []; if (!env.CHATS || !ids.length || ids.length > 100 || ids.some(x => !/^[0-9a-f]{64}$/.test(x))) return json(fail('bad'), '', 400);
+  const L = await gasPost(env, { action: 'wdChatLive', code: testTok(env) }, 25000);
+  if (!L || L.ok !== true || !Array.isArray(L.live) || !L.live.length || !Array.isArray(L.doing)) return json(fail('gas'), '', 503);
+  return json(Object.assign({ ok: true }, await auditChats(env, ids, L)), '');
+}
+
 /* ---------- /usage — 두 AI 시험 토큰만: 새 서버 사용량 숫자(보고·비교용) ---------- */
 async function handleUsage(req, env) {
   let b = {}; try { b = JSON.parse(await req.text()); } catch (e) {}
@@ -341,6 +352,7 @@ export default {
     if (req.method === 'POST' && /^\/hist\/(push|pull|wipe)$/.test(url.pathname)) {
       try { return await handleHist(req, env, url.pathname.slice(6)); } catch (e) { return json(fail('server'), originKind(origin, env) === 'site' ? origin : '', 500); }
     }
+    if (req.method === 'POST' && url.pathname === '/hist/audit') return handleAudit(req, env);
     if (req.method === 'POST' && url.pathname === '/hist/gone') return handleGone(req, env);
     if (req.method === 'POST' && url.pathname === '/usage') return handleUsage(req, env);
     if ((req.method === 'GET' || req.method === 'HEAD') && /^\/(tx|silv)\//.test(url.pathname)) return txFile(req, env, ctx, originKind(origin, env) ? cors(origin) : {});   // wk10 보관 거래 파일(읽기 전용)

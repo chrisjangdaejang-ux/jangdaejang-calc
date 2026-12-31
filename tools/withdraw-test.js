@@ -10,7 +10,7 @@ const GS = read('tools/agent-backend.gs');
 function world() {
   const head = read('tools/auth-test.js'), cut = head.slice(0, head.indexOf('\nconst rows = [];'));
   const names = [...new Set([...GS.matchAll(/^const .*?\b(SH_[A-Z0-9]+) *= *'/gm)].flatMap(m => [...m[0].matchAll(/\b(SH_[A-Z0-9]+)/g)].map(x => x[1])))];
-  const more = cut.replace("globalThis.__T = { UC, SC, ALC, KAKAO_REDIRECTS, cleanUserData };", "globalThis.__T = { UC, SC, ALC, KAKAO_REDIRECTS, cleanUserData, wdStores, wdAudit, wdAlert, wdTick, wdFind, WDC, chatUid, hashOf, uKey, cmUid, csUid, dpUid, mvUid, ptUid, baUid, CMPC, CMVC, CSRMC, CSMC, DPC, BRAC, BC, LDLC, LDAC, JGC, JGH, jgMemId };")
+  const more = cut.replace("globalThis.__T = { UC, SC, ALC, KAKAO_REDIRECTS, cleanUserData };", "globalThis.__T = { UC, SC, ALC, KAKAO_REDIRECTS, cleanUserData, wdStores, SPC, SPH, HTC, HTH, OH, wdAudit, wdAlert, wdTick, wdFind, WDC, chatUid, hashOf, uKey, cmUid, csUid, dpUid, mvUid, ptUid, baUid, CMPC, CMVC, CSRMC, CSMC, DPC, BRAC, BC, LDLC, LDAC, JGC, JGH, jgMemId };")
     .replace("setProperty: (k, v) => { props[k] = v; } })", "setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { if (W.failProp && W.failProp(k)) throw new Error('속성 오류'); delete props[k]; } })");
   const W = { failProp: null }, files = {}, mails = [];
   const H = new Function('require', '__dirname', 'W', more + '\n;return { post, ctx, T, R, sheets, props, calls, makeSheet, setUser: u => { kakaoUser = u; } };')(require, path.join(ROOT, 'tools'), W);
@@ -145,6 +145,14 @@ const failOnce = (sh, op, when) => { const f = sh[op]; let n = 0; sh[op] = funct
     check('점검: 회원이 모두 살아 있으면 의심 줄 0', Object.keys(H.T.wdAudit().rows).length === 0, H.T.wdAudit()); H.sheets['회원'].rows.splice(H.sheets['회원'].rows.findIndex(r => r[0] === k), 1); const snap = JSON.stringify([H.sheets, H.files]), a = H.post({ action: 'wdAudit', code: TT });
     check('점검: 표마다 의심 줄 수(같은 줄은 한 번) · 부모 없는 줄 · 가리키는 곳 없는 사진 · 법정 보관은 따로 · 못 세는 곳을 밝힘', a.ok && Object.keys(a.rows).length >= 22 && Object.values(a.rows).every(n => n >= 1 && n <= 2) && a.child['상담채팅'] === 1 && a.files['실거주 인증 사진'] === 1 && a.keep['하트내역'] >= 1 && a.unknown.length >= 3, a);
     check('점검: 아무것도 바꾸지 않음 · 회원 정보 없음 · 토큰 없으면 거절', JSON.stringify([H.sheets, H.files]) === snap && !/개인정보|4012345678|k40/.test(JSON.stringify(a)) && H.post({ action: 'wdAudit' }).ok === false); check('점검은 저절로 돌지 않음', !/wdAudit/.test(GS.slice(GS.indexOf('function alertsDaily()'), GS.indexOf('\n}\n', GS.indexOf('function alertsDaily()')))) && (GS.match(/wdAudit(?=[()])/g) || []).length <= 3); void S; }
+  /* 법으로 남기는 기록과 지울 자료를 구분 · 회원번호가 없는 표 · 대화 조사용 해시 */
+  { const H = world(), S = fill(H), k = H.T.uKey(KID), T = H.T, y = n => { const d = new Date(); d.setFullYear(d.getFullYear() - n); return d; }; H.props.AI_TEST_TOKEN = TT; const add = (n, head, L) => { const sh = H.sheets[n] = H.makeSheet(); sh.appendRow(head); L.forEach(o => sh.appendRow(head.map(h => (h in o ? o[h] : '')))); };
+    add('단건결제', T.SPH, [{ '회원': T.csUid(k), '시각': y(1) }, { '회원': T.mvUid(k), '시각': y(6) }, { '회원': T.csUid(T.uKey(OID)), '시각': y(6) }, { '회원': '', '시각': y(1) }]);
+    add('지킴이', T.JGH, [{ '회원': T.jgMemId(k), '상품': 'free', '이메일': 'x' }, { '회원': T.jgMemId(k), '상품': 'jg12', '생성시각': y(1), '이메일': 'x' }, { '회원': T.jgMemId(k), '상품': 'free' }]); add('주문', T.OH, [{ '연락처': 'enc' }, {}]);
+    const a0 = T.wdAudit().law; check('보관 구분: 회원이 있으면 이어지지 않는 줄 0(이미 끊긴 줄만 따로)', a0['단건결제'].n === 0 && a0['단건결제'].blank === 1 && !a0['지킴이'], a0);
+    H.sheets['회원'].rows.splice(H.sheets['회원'].rows.findIndex(r => r[0] === k), 1); const snap = JSON.stringify(H.sheets), a = H.post({ action: 'wdAudit', code: TT }), L = a.law;
+    check('보관 구분: 결제 5년 · 기간 지난 줄은 따로 · 유료 지킴이는 보관, 무료 연락처는 지울 자료', L['단건결제'].n === 2 && L['단건결제'].over === 1 && L['단건결제'].yr === 5 && L['지킴이'].n === 1 && L['무료 지킴이 연락처(지울 자료)'].n === 1 && a.noMember['주문'].n === 1, a);
+    const c = H.post({ action: 'wdChatLive', code: TT }); check('대화 조사용: 지금 회원의 해시만 · 토큰 없으면 거절 · 바꾸지 않음', c.ok && c.live.length === 1 && c.live[0] === T.chatUid(T.uKey(OID)) && !/k?40\d{8}/.test(JSON.stringify(c)) && H.post({ action: 'wdChatLive' }).ok === false && JSON.stringify(H.sheets) === snap, c); void S; }
   /* 새 시트가 생겼는데 이 표에 없으면 여기서 막힘 */
   { const H = world(), have = new Set(H.T.wdStores('k1').map(t => t.n));
     const KEEP = { '단건결제': '법정 결제 기록', '브리핑자동결제': '법정 결제 기록(열쇠는 지움)', '구매고객체험': '주문에 딸린 기록', '동네파트너동의': '동의 증빙(해시)', '분양리드동의': '동의 증빙(해시)', '예측임장모임': '다시 만들 때 비움', '알림신청': 'pushUserGone', '공용발송기록': 'pushUserGone(7일 뒤 삭제)', '탈퇴처리': '이 기능', '지킴이': '무료는 지킴이 단계가 멈춤 · 유료는 산 기간까지' }, ALIAS = { MVLH: '이사견적', MVPH: '이사업체' };

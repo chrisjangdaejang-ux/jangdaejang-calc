@@ -3451,11 +3451,41 @@ function wdAudit() {
   const ids = (n, c) => { const o = {}; val(n).forEach(r => { o[String(r[c])] = 1; }); return o; }, orphan = (n, c, par) => { const k = val(n).filter(r => has(r[c]) && !par[String(r[c])]).length; if (k) child[n] = k; };
   const room = ids(SH_CSRM, CSRMC['id']), sub = ids(SH_AX, AXC['id']); orphan(SH_CSM, CSMC['방id'], room); orphan(SH_CSV, 1, room); orphan(SH_AXL, 1, sub); orphan(SH_AXS, 1, sub);
   const ph = {}; ks.forEach(k => { ph[hashOf('push|' + k).slice(0, 25)] = 1; }); [[SH_PUSH, 9], [SH_DYC, 5]].forEach(([n, c]) => { const k = val(n).filter(r => has(r[c]) && !ph[String(r[c])]).length; if (k) child[n] = k; });
-  const P = PropertiesService.getScriptProperties(), used = {}, unknown = ['대화 기록 서버(회원별 저장소 목록을 볼 수 없음 — 365일 쓰지 않으면 스스로 지움)', '이미 줄까지 지워진 파일 중 폴더 밖에 있는 것', '구글 드라이브 휴지통'];
+  const P = PropertiesService.getScriptProperties(), used = {}, unknown = ['대화 기록 서버 — 따로 셈(tools/chat-audit.js)', '이미 줄까지 지워진 파일 중 폴더 밖에 있는 것', '구글 드라이브 휴지통'];
   wdStores('k0').forEach(t => (t.file || []).forEach(c => val(t.n).forEach(r => { if (has(r[c])) used[String(r[c])] = 1; }))); val(SH_DPP).forEach(r => { if (has(r[DPPC['사진']])) used[String(r[DPPC['사진']])] = 1; });
   [['CM_VERIFY_FOLDER', '실거주 인증 사진'], ['CS_PROOF_FOLDER', '전문가 증빙'], ['MV_FILE_FOLDER', '이사업체 증빙'], ['DP_PHOTO_FOLDER', '동네 파트너 사진']].forEach(([key, nm]) => { const id = P.getProperty(key); if (!id) return;
     try { let n = 0; const it = DriveApp.getFolderById(id).getFiles(); while (it.hasNext()) if (!used[it.next().getId()]) n++; if (n) files[nm] = n; } catch (e) { unknown.push(nm + ' 폴더(열지 못함)'); } });
-  return { ok: true, at: ymd(new Date()), members: val(SH_U).length, rows: rows, child: child, files: files, keep: keep, unknown: unknown, note: '지금 회원과 이어지지 않는 줄 수예요. 탈퇴한 사람 수가 아니고, 다른 까닭으로 남은 줄이 섞였을 수 있어요.' };
+  return { ok: true, at: ymd(new Date()), members: val(SH_U).length, rows: rows, child: child, files: files, keep: keep, law: wdLaw(ks), noMember: wdNoMember(), unknown: unknown, note: '지금 회원과 이어지지 않는 줄 수예요. 탈퇴한 사람 수가 아니고, 다른 까닭으로 남은 줄이 섞였을 수 있어요.' };
+}
+/** 탈퇴해도 바로 지우지 않는 기록: 지금 회원과 이어지지 않는 줄 수(n)와 그중 보관 기간이 지난 줄 수(over). 기간 = 전자상거래법 시행령 제6조(결제·계약 5년, 불만·분쟁 3년) 또는 처리방침 2장(동의 기록)
+    한 회원의 값이 표마다 달라(기능별 해시) 있을 수 있는 값을 모두 견줌. blank = 회원번호가 비어 이미 끊긴 줄 */
+const WD_LAW = () => [
+  { n: SH_SP, c: SPC['회원'], d: SPC['시각'], yr: 5, why: '결제·환불 기록' }, { n: SH_HT, c: HTC['회원'], d: HTC['시각'], yr: 5, why: '결제·환불 기록' },
+  { n: SH_BRA, c: BRAC['회원'], d: BRAC['수정일'], yr: 5, why: '자동결제 계약 기록' }, { n: SH_BBT, c: BBTC['회원'], d: BBTC['신청일'], yr: 5, why: '자동결제 계약 기록' },
+  { n: SH_JG, c: JGC['회원'], d: JGC['생성시각'], yr: 5, why: '유료 지킴이 계약 기록(무료는 지울 자료)', only: r => String(r[JGC['상품']]) !== 'free' },
+  { n: SH_LDK, c: LDKH.indexOf('회원'), d: LDKH.indexOf('시각'), yr: 3, why: '연락처 제공 동의·철회 증빙' },
+  { n: SH_CSR, c: CSRC['신고자'], d: CSRC['시각'], yr: 3, why: '신고·분쟁 처리 기록' }, { n: SH_CMR, c: CMRC['신고자'], d: CMRC['시각'], yr: 3, why: '신고·분쟁 처리 기록' }
+];
+function wdLaw(ks) {
+  const me = {}, out = {}; ks.forEach(k => [k, csUid(k), cmUid(k), dpUid(k), mvUid(k), baUid(k), ptUid(k), qzUid(k), jgMemId(k)].forEach(x => { me[x] = 1; }));
+  WD_LAW().forEach(t => { const sh = book().getSheetByName(t.n); if (!sh || sh.getLastRow() < 2) return; const o = { n: 0, over: 0, noDate: 0, blank: 0, yr: t.yr, why: t.why };
+    sh.getDataRange().getValues().slice(1).forEach(r => { if (t.only && !t.only(r)) return; const m = String(r[t.c] == null ? '' : r[t.c]); if (me[m]) return; if (!m || m === '탈퇴') { o.blank++; return; }
+      o.n++; const d = new Date(r[t.d] || NaN); if (isNaN(d)) { o.noDate++; return; } d.setFullYear(d.getFullYear() + t.yr); if (d.getTime() < Date.now()) o.over++; });
+    if (o.n || o.blank) out[t.n] = o; });
+  /* 무료 지킴이: 보관 근거가 없음 → 연락처가 남은 줄은 지울 자료로 따로 */
+  const jg = book().getSheetByName(SH_JG); if (jg && jg.getLastRow() > 1) { const n = jg.getDataRange().getValues().slice(1).filter(r => String(r[JGC['상품']]) === 'free' && String(r[JGC['회원']] || '') && !me[String(r[JGC['회원']])] && JGH.some((h, i) => /이메일|휴대폰|표시/.test(h) && r[i] !== '' && r[i] != null)).length; if (n) out['무료 지킴이 연락처(지울 자료)'] = { n: n, over: n, noDate: 0, blank: 0, yr: 0, why: '보관 근거 없음' }; }
+  return out;
+}
+/** 회원번호 칸이 없어 '탈퇴한 분의 것인지' 알 수 없는 표: 연락처가 든 줄 수만(전체). 지워야 하는지는 각 표의 보관 기간으로 판단 */
+function wdNoMember() {
+  const out = {}; [[SH_O, OH, /^연락처$/], [SH_LD, LDH, /^연락처$/], [SH_AQ, AQH, /^연락처$/], [SH_AGQ, AGQH, /^연락처암호$/], [SH_P, PH, /^연락처$/]].forEach(([n, H, re]) => { const sh = book().getSheetByName(n), c = H.findIndex(h => re.test(h)); if (!sh || sh.getLastRow() < 2 || c < 0) return;
+    const L = sh.getDataRange().getValues().slice(1).filter(r => r[c] !== '' && r[c] != null), e = H.findIndex(h => /^(파기예정일|삭제예정일)$/.test(h)); out[n] = { n: L.length }; if (e >= 0) out[n].over = L.filter(r => r[e] && new Date(r[e]).getTime() < Date.now()).length; });
+  return out;
+}
+/** 대화 기록 조사용(두 AI 시험 토큰): 지금 회원과 탈퇴 처리 중인 회원의 대화 기록 해시. Workers 만 부르고, 그 서버는 개수만 돌려줌 */
+function wdChatLive() {
+  const sh = book().getSheetByName(SH_U), L = sh && sh.getLastRow() > 1 ? sh.getDataRange().getValues().slice(1).map(r => String(r[UC['카카오id']] || '')).filter(Boolean) : [];
+  return { ok: true, live: L.map(chatUid), doing: wdLive().map(o => chatUid(String(o.r[WDC['카카오id']]))) };
 }
 /* ---------- 드라이브 사진 지우기 ----------
    휴지통으로 보내기(바로 안 보이게) → 영구 삭제(Drive API files.delete, 되살릴 수 없음). 영구 삭제까지 확인되지 않은 파일은 번호를 적어 두고 다시 함.
@@ -16342,7 +16372,7 @@ const LLM_MAX_BODY = 160000, LLM_MAX_TEXT = 600, LLM_TURNS = 6, LLM_TURN_LEN = 2
 const LLM_TOOL_NAMES = ['danji_find', 'price_trend', 'cy_scores', 'redev_pick', 'recent_trades', 'danji_compare', 'transfer_tax', 'acq_tax', 'loan_limit', 'switch_funds', 'reg_check', 'comp_tax', 'chungyak', 'redev_stage', 'redev_zone', 'redev_value', 'future_plans', 'trade_volume', 'region_stats', 'future_value', 'supply_info', 'danji_facility',
   'market_lookup', 'presale_notice', 'consult_topic', 'life_info', 'near_station', 'home_search', 'rule_info', 'calc_card', 'news_rates', 'parcel_info', 'public_stats', 'region_rank', 'nonres_rank', 'villa_gap', 'afford', 'budget_search', 'cy_notices', 'cy_nearby', 'switch_recommend', 'area_trades', 'region_lease', 'property_tax', 'gift_tax', 'house_count', 'closing_costs', 'build_cost', 'comm_price', 'comm_loan', 'jeonse_loan', 'refi_calc', 'hug_check', 'lease_calc', 'deal_calc', 'taxrule_calc', 'cy_rules', 'comm_market', 'sell_settle', 'sell_order', 'family_transfer', 'market_temp', 'presale_deal', 'kkang_prob', 'oneroom_rent', 'cy_special', 'building_price', 'school_info', 'price_check', 'weekly_trend', 'lot_lookup'];   // engine #333 v2 도구 층(화면 계산기와 같은 핵심 함수 — assets/asst-tool-*.js)   // v209 region_lease(지역 전세가율·월세 수익률·전세가율 높은 곳)   // v207 area_trades(지역·동 최근 실거래 — engine #333 실거래 도구화)   // v205 switch_recommend(갈아타기 후보 — engine #333 처분 B3)   // v203 cy_notices(청약 진행·예정 공고 — 지역·단지)·cy_nearby(비교군 당첨 결과) — engine #333·#489·calc #544   // v109 parcel_info(주소 → 공시지가·개별주택가격·토지특성·토지이용계획) · public_stats(COFIX·주택구입부담·공사비·토지소유·산업단지·생활인구·음식점)   // v87 future_plans · v88 trade_volume · v89 region_stats(동네 구성 통계) · v100 규칙 상담 모듈 9종(화면 assets/asst-rule-tools.js — 시세·청약 공고·주제 상담·생활·역·조건 찾기·제도·계산기·뉴스/금리)
 const LLM_SLOTS = ['sell_name', 'buy_name', 'salep', 'buyp', 'acq', 'acqp', 'hh', 'rs', 'rs_years', 'income', 'price', 'cash', 'debt', 'own', 'region', 'area', 'pub', 'resident', 'year', 'age', 'hold_years'];
-const LLM_ACTIONS = { llm: 1, llmStatus: 1, llmEval: 1, aiUsage: 1, betaJoin: 1, betaLink: 1, wkSync: 1, wkGone: 1, wdAudit: 1, wdFileOk: 1, webList: 1 };   // v103 wkSync: 새 AI 상담 서버(Cloudflare Workers) 사용액·알림   // v101 aiUsage(두 AI 시험 토큰)·betaJoin(지인 베타 링크 기기)·betaLink(대표 — 링크 복사)   // v100 llmEval: 대표 기기 실제 AI 표본 시험 결과(숫자만) 저장
+const LLM_ACTIONS = { llm: 1, llmStatus: 1, llmEval: 1, aiUsage: 1, betaJoin: 1, betaLink: 1, wkSync: 1, wkGone: 1, wdAudit: 1, wdChatLive: 1, wdFileOk: 1, webList: 1 };   // v103 wkSync: 새 AI 상담 서버(Cloudflare Workers) 사용액·알림   // v101 aiUsage(두 AI 시험 토큰)·betaJoin(지인 베타 링크 기기)·betaLink(대표 — 링크 복사)   // v100 llmEval: 대표 기기 실제 AI 표본 시험 결과(숫자만) 저장
 /* v98 일반 공개(대표 2026-12-09 09:54 '다른 사람들도 실제 사용하는 것처럼'): 스크립트 속성 LLM_PUBLIC=1 일 때만 시험 코드 없는 기기도 받음(기본 꺼짐 — 처리방침 AI 국외 이전 항목 공개 뒤).
    한도(대표 10:44 정정): 총액 LLM_BUDGET_KRW(기본 50,000원 — 대표가 스크립트 속성으로 늘림)의 80%·90%에서는 멈추지 않고 대표에게 메일(누적·남은 금액·하루 평균·예상 소진일),
    100%(승인 상한)에 닿을 때만 일반 방문자 기본 답(pubcap) + 즉시 메일. 남용 방지: 기기당 하루 LLM_PUB_DEV_DAY(100회) · 하루 전체 LLM_PUB_DAY_N(5,000회).
@@ -16537,6 +16567,7 @@ function llmDispatch(b) {
     if (b.action === 'betaJoin') return betaJoin(b);     // v101
     if (b.action === 'betaLink') return betaLinkGet(b);  // v101
     if (b.action === 'wdAudit') { const A = llmProps(), cd = String(b.code || '').trim(); return A.tt.length >= 24 && cd.length >= 24 && safeEq(cd, A.tt) ? withLock(wdAudit) : llmFail('code'); }
+    if (b.action === 'wdChatLive') { const A = llmProps(), cd = String(b.code || '').trim(); return A.tt.length >= 24 && cd.length >= 24 && safeEq(cd, A.tt) ? withLock(wdChatLive) : llmFail('code'); }
     if (b.action === 'wdFileOk') { const A = llmProps(), cd = String(b.code || '').trim(); return A.tt.length >= 24 && cd.length >= 24 && safeEq(cd, A.tt) ? withLock(() => wdFileOk(b)) : llmFail('code'); }   // 예전 탈퇴자 점검(줄 수만)
     if (b.action === 'wkGone') return wkGone(b);         // 대화 기록 서버가 탈퇴 회원 자료를 지웠다는 답
     if (b.action === 'wkSync') return wkSync(b);         // v103
