@@ -92,9 +92,9 @@ srv.listen(0, '127.0.0.1', async () => {
         await p.waitForFunction(() => { const l = document.getElementById('list'); return l && (l.querySelector('.zc') || l.querySelector('.empty')); }, null, { timeout: 20000 });
         if (x.mode === 'search') { await p.fill('#fQm', x.q); await p.dispatchEvent('#fQm', 'input'); await sleep(700); }
         await sleep(300);
-        /* 그 구역 카드 찾기(없으면 '더 보기'를 최대 10번) */
+        /* 그 구역 카드 찾기(없으면 '더 보기'를 끝까지 — 12/31: 10번(220곳)만 눌러 대구 291곳 중 뒤쪽 구역을 '없음'으로 오판) */
         let pos = -1;
-        for (let k = 0; k < 11; k++) {
+        for (let k = 0; k < 80; k++) {
           pos = await p.evaluate(id => [...document.querySelectorAll('#list .zc')].findIndex(e => e.id === 'z-' + id), x.id);
           if (pos >= 0) break;
           const more = await p.$('#moreList'); if (!more) break; await more.click(); await sleep(250);

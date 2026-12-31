@@ -14,19 +14,26 @@ const used = new Map(), tally = { recs: 0, plan: 0, okN: 0, badN: 0 };
 if (ON) process.on('exit', () => { if (tally.recs) console.log(`큰 글씨 결과 검사(FIT): 결과 ${tally.recs}개 × 배율 ${SCALES.length} = 예정 ${tally.plan} · 잰 것 ${tally.okN} · 검사 못 함 ${tally.badN}`); });
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const SCALE = sc => {
-  const all = document.querySelectorAll('body, body *');
-  /* 먼저 모두의 원래 크기를 기억한 뒤 바꿈(하나씩 재며 바꾸면 부모가 커진 뒤 자식을 재서 배율이 겹겹이 곱해짐) */
-  all.forEach(e => { if (e.__fit0 === undefined) { e.__fit0 = parseFloat(getComputedStyle(e).fontSize) || 0; e.__fitInl = e.style.getPropertyValue('font-size'); } });
-  let n = 0, left = 0, probe = null;
-  all.forEach(e => {
-    if (sc === 1) { if (e.__fitInl) e.style.setProperty('font-size', e.__fitInl); else e.style.removeProperty('font-size'); delete e.__fit0; delete e.__fitInl; n++; }
-    else if (e.__fit0) { e.style.setProperty('font-size', (e.__fit0 * sc) + 'px'); n++; if (!probe && e !== document.body) probe = e; }
-  });
+  const all = [...document.querySelectorAll('body, body *')];
+  /* 먼저 모두의 원래 크기·인라인 값·우선순위를 기억한 뒤 바꿈(하나씩 재며 바꾸면 부모가 커진 뒤 자식을 재서 배율이 겹겹이 곱해짐) */
+  all.forEach(e => { if (e.__fit0 === undefined) { e.__fit0 = parseFloat(getComputedStyle(e).fontSize) || 0; e.__fitInl = e.style.getPropertyValue('font-size'); e.__fitPri = e.style.getPropertyPriority('font-size'); } });
+  /* 글자가 보이는 요소(자기 글 조각이 있음)만 확인 대상 */
+  /* 글자가 보이는 요소(자기 글 조각이 있고, 그려져 있고, 움직이는 중이 아님)만 확인 — 알림 띠(.toast)처럼 글자 크기가 전환 애니메이션 중인 요소는
+     바꾼 직후 값이 중간값이라 '안 커짐'으로 잘못 셈(12/31 갈아타기) · 안 그려진 요소(display none 안쪽)는 크기가 0 */
+  const texty = e => { if (!e.__fit0 || !e.getClientRects().length) return false; if (e.getAnimations && e.getAnimations().length) return false; for (const c of e.childNodes) if (c.nodeType === 3 && c.textContent.trim()) return true; return false; };
+  const off = (want) => { let n = 0, ex = ''; all.forEach(e => { if (!texty(e)) return; const now = parseFloat(getComputedStyle(e).fontSize) || 0, exp = e.__fit0 * want; if (Math.abs(now - exp) > Math.max(0.6, exp * 0.03)) { n++; if (!ex) ex = (e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/)[0] : '')) + ' ' + now + '/' + Math.round(exp * 10) / 10 + 'px'; } }); return { n, ex }; };
+  if (sc === 1) {
+    all.forEach(e => { if (e.__fit0 === undefined) return; if (e.__fitInl) e.style.setProperty('font-size', e.__fitInl, e.__fitPri || ''); else e.style.removeProperty('font-size'); });
+    window.dispatchEvent(new Event('resize'));
+    const o = off(1);   // 되돌린 뒤 원래 크기와 다른 글자
+    all.forEach(e => { delete e.__fit0; delete e.__fitInl; delete e.__fitPri; });
+    return { n: all.length, left: o.n, ex: o.ex };
+  }
+  /* !important 로 — CSS 에 '!important' 로 고정된 글자(매물 확인 .basis 13px 등)도 커지게(ChatGPT 재QA #1007) */
+  let n = 0; all.forEach(e => { if (e.__fit0) { e.style.setProperty('font-size', (e.__fit0 * sc) + 'px', 'important'); n++; } });
   window.dispatchEvent(new Event('resize'));
-  if (sc === 1) { all.forEach(e => { if (e.__fit0 !== undefined) left++; }); return { n, left }; }
-  /* 실제로 커졌는지(배율이 적용됐는지) 한 요소로 확인 */
-  const ratio = probe && probe.__fit0 ? (parseFloat(getComputedStyle(probe).fontSize) || 0) / probe.__fit0 : 0;
-  return { n, ratio };
+  const o = off(sc);   // 배율이 안 먹은 글자
+  return { n, off: o.n, ex: o.ex, ratio: o.n ? 0 : sc };
 };
 /* 결과 안 접힌 칸(계산 근거 등)도 펼쳐서 봄 → 끝나면 원래대로 */
 const OPEN = () => { let n = 0; document.querySelectorAll('details:not([open])').forEach(d => { d.setAttribute('data-fit-open', ''); d.open = true; n++; }); return n; };
@@ -46,7 +53,7 @@ async function bigFit(p, w, rec, tag) {
   for (const sc of SCALES) {
     let ap = null;
     try { ap = await p.evaluate(SCALE, sc); } catch (e) { bad('글자 키우기', e, sc); rec.fit.push({ sc, ok: false }); tally.badN++; continue; }
-    if (!ap || !(ap.n > 0) || !(Math.abs(ap.ratio - sc) <= 0.05)) { bad('글자 키우기 확인', '바뀐 요소 ' + (ap && ap.n) + ' · 배율 ' + (ap && ap.ratio), sc); rec.fit.push({ sc, ok: false }); tally.badN++; continue; }
+    if (!ap || !(ap.n > 0) || ap.off !== 0 || !(Math.abs(ap.ratio - sc) <= 0.05)) { bad('글자 키우기 확인', '바뀐 요소 ' + (ap && ap.n) + ' · 배율이 안 먹은 글자 ' + (ap && ap.off) + (ap && ap.ex ? '(예: ' + ap.ex + ')' : ''), sc); rec.fit.push({ sc, ok: false }); tally.badN++; continue; }
     await sleep(250);
     let m = null;
     try { m = await p.evaluate(MEASURE, W); } catch (e) { bad('재기', e, sc); rec.fit.push({ sc, ok: false }); tally.badN++; continue; }
@@ -59,7 +66,7 @@ async function bigFit(p, w, rec, tag) {
     }
   }
   /* 되돌리기 — 못 되돌리면 같은 페이지로 이어지는 다음 시험이 큰 글씨로 오염되므로 실패 */
-  try { const r = await p.evaluate(SCALE, 1); if (!r || r.left > 0) bad('글자 되돌리기', '남은 요소 ' + (r && r.left)); } catch (e) { bad('글자 되돌리기', e); }
+  try { const r = await p.evaluate(SCALE, 1); if (!r || r.left > 0) bad('글자 되돌리기', '원래 크기와 다른 글자 ' + (r && r.left) + (r && r.ex ? '(예: ' + r.ex + ')' : '')); } catch (e) { bad('글자 되돌리기', e); }
   try { await p.evaluate(CLOSE); } catch (e) { bad('접힌 칸 되돌리기', e); }
   await sleep(150);
 }

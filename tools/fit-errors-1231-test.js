@@ -7,7 +7,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; con
 /* 흉내 페이지: 함수 이름으로 무엇을 부르는지 앎(SCALE·MEASURE·OPEN·CLOSE, 이름 없는 것은 화면 폭) */
 const page = (h = {}) => { let calls = { SCALE: 0, MEASURE: 0 }; return { calls, evaluate: async (fn, arg) => {
   const nm = fn.name || '';
-  if (nm === 'SCALE') { const i = calls.SCALE++; if (h.scale) return h.scale(arg, i); return arg === 1 ? { n: 50, left: 0 } : { n: 50, ratio: arg }; }
+  if (nm === 'SCALE') { const i = calls.SCALE++; if (h.scale) return h.scale(arg, i); return arg === 1 ? { n: 50, left: 0 } : { n: 50, off: 0, ratio: arg }; }
   if (nm === 'MEASURE') { const i = calls.MEASURE++; if (h.measure) return h.measure(arg, i); return { fails: [], warns: [] }; }
   if (nm === 'OPEN') { if (h.open) return h.open(); return 0; }
   if (nm === 'CLOSE') return true;
@@ -28,9 +28,9 @@ const cnt = rec => rec.fails.length, cntBad = rec => rec.fails.filter(s => /검�
   /* 4) 글자 키우기(SCALE) 두 번 오류 → 2건 이상(되돌리기도 오류면 더) */
   { const { rec } = await go({ scale: (sc) => sc === 1 ? { n: 50, left: 0 } : reject('scale rejected') }); ok(cntBad(rec) === 2, '키우기 오류 2번 → 2건 — ' + JSON.stringify(rec.fails)); }
   /* 5) 되돌리기 오류 → 1건 */
-  { const { rec } = await go({ scale: (sc) => sc === 1 ? reject('restore rejected') : { n: 50, ratio: sc } }); ok(cntBad(rec) === 1 && /되돌리기/.test(rec.fails[0]), '되돌리기 오류 → 1건 — ' + JSON.stringify(rec.fails)); }
+  { const { rec } = await go({ scale: (sc) => sc === 1 ? reject('restore rejected') : { n: 50, off: 0, ratio: sc } }); ok(cntBad(rec) === 1 && /되돌리기/.test(rec.fails[0]), '되돌리기 오류 → 1건 — ' + JSON.stringify(rec.fails)); }
   /* 5b) 되돌렸는데 남은 요소가 있음 → 1건 */
-  { const { rec } = await go({ scale: (sc) => sc === 1 ? { n: 50, left: 3 } : { n: 50, ratio: sc } }); ok(cntBad(rec) === 1, '되돌리기 남음 → 1건 — ' + JSON.stringify(rec.fails)); }
+  { const { rec } = await go({ scale: (sc) => sc === 1 ? { n: 50, left: 3 } : { n: 50, off: 0, ratio: sc } }); ok(cntBad(rec) === 1, '되돌리기 남음 → 1건 — ' + JSON.stringify(rec.fails)); }
   /* 6) 재기 한 번만 오류 → 1건(다른 배율은 정상 측정) */
   { const { rec } = await go({ measure: (W, i) => i === 0 ? reject('once') : { fails: [], warns: [] } }); ok(cntBad(rec) === 1 && rec.fit.filter(x => x.ok).length === 1, '재기 오류 1번 → 1건 — ' + JSON.stringify(rec)); }
   /* 7) 배율이 안 먹음(바뀐 요소 0 · 배율 1) → 배율마다 1건 · 재지 않음 */
@@ -43,6 +43,22 @@ const cnt = rec => rec.fails.length, cntBad = rec => rec.fails.filter(s => /검�
   { const { rec, p } = await go({ width: () => reject('closed') }); ok(cntBad(rec) === 1 && p.calls.MEASURE === 0, '폭 오류 → 1건 — ' + JSON.stringify(rec.fails)); }
   /* 11) PC 폭(1280)은 건너뜀 · 끄면 아무것도 안 함 */
   { const { rec, p } = await go({}, 1280); ok(cnt(rec) === 0 && p.calls.SCALE === 0, 'PC 폭은 안 봄'); }
+  /* 7b) 일부 글자만 배율이 안 먹음(off) → 배율마다 1건 · 재지 않음 */
+  { const { rec, p } = await go({ scale: (sc) => sc === 1 ? { n: 50, left: 0 } : { n: 50, off: 1, ex: 'small.basis 13/16.9px', ratio: 0 } }); ok(cntBad(rec) === 2 && p.calls.MEASURE === 0 && /basis/.test(rec.fails[0]), '일부 글자 안 커짐 → 2건 — ' + JSON.stringify(rec.fails)); }
+  /* 12) 실제 브라우저: CSS '!important' 로 고정된 글자(매물 확인 .basis 13px 같은)도 130·160% 로 커지고, 끝나면 인라인 값·우선순위까지 원래대로 */
+  let pw = null; try { pw = require('playwright'); } catch (e) {}
+  if (pw) {
+    const br = await pw.chromium.launch(), pg = await br.newPage({ viewport: { width: 360, height: 700 } });
+    await pg.setContent('<style>body{font-size:16px}.basis{font-size:13px!important}</style><p>보통 글</p><small class="basis">근거 글</small><span id="inl" style="font-size:11px !important">인라인 글</span><details><summary>접힘</summary><b>속 글</b></details>');
+    const seen = []; const real = pg.evaluate.bind(pg);
+    const spy = { evaluate: async (fn, arg) => { const r = await real(fn, arg); if (fn.name === 'MEASURE') seen.push(await real(() => [parseFloat(getComputedStyle(document.querySelector('.basis')).fontSize), parseFloat(getComputedStyle(document.getElementById('inl')).fontSize), document.querySelector('details').open])); return r; } };
+    const rec = { fails: [] }; await bigFit(spy, 360, rec, 'real');
+    ok(rec.fails.length === 0 && rec.fit.filter(x => x.ok).length === 2, '실제 화면: 검사 2번 모두 됨 — ' + JSON.stringify(rec));
+    ok(JSON.stringify(seen) === JSON.stringify([[16.9, 14.3, true], [20.8, 17.6, true]]), '!important 글자도 130·160% · 접힌 칸 펼침 — ' + JSON.stringify(seen));
+    const after = await real(() => [getComputedStyle(document.querySelector('.basis')).fontSize, document.getElementById('inl').getAttribute('style').replace(/\s+/g, ''), document.querySelector('details').open, document.querySelector('p').getAttribute('style')]);
+    ok(JSON.stringify(after) === JSON.stringify(['13px', 'font-size:11px!important;', false, null]) || JSON.stringify(after) === JSON.stringify(['13px', 'font-size:11px!important;', false, '']), '끝나면 원래대로(13px · 인라인 11px !important · 접힘 · 인라인 없음) — ' + JSON.stringify(after));
+    await br.close();
+  } else console.log('  (playwright 없음 — 실제 브라우저 확인 건너뜀)');
   console.log(`fit-errors-1231: ${pass} 통과 · ${fail} 실패`);
   process.exitCode = fail ? 1 : 0;
 })();
