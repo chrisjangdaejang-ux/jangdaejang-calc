@@ -69,6 +69,12 @@ const run = (tool, args, e) => TL.run({ id: 't', tool, args }, e || E()), A = x 
     r = await run('area_trades', A({ zone: '일반상업' })); is('그 종류에 없는 칸은 걸 수 없다고(조건을 버리지 않음)', !r.ok && /칸이 없어요/.test(r.value.msg), r);
     const cg = GW.toolDefs(TL).find(d => d.name === 'area_trades'); is('도구 설명이 서버 한도 안', JSON.stringify(cg.parameters).length < 3000 && cg.description.length <= 600, JSON.stringify(cg.parameters).length); }
   r = await run('area_trades', A({ name: '조건', ppy_max: 3000 })); is('공급면적이 덜 모인 아파트: 버리지 않고 전용 기준으로 + 기준 밝힘', r.value.range.n === 3 && /전용면적 3.3㎡당/.test(r.value.range.cond) && /전용면적으로 계산/.test(r.value.range.ppy_basis) && /전용면적 기준/.test(r.tradeTables[0].note), r);
+  /* 같은 지번 다른 단지(ChatGPT QA 12/31) · 못 거는 조건은 버리지 않음 */
+  { const pu = { units: [u('가람', '1', [[20260101, 84, 3, 1000, 0]]), u('나래', '1', [[20260102, 84, 3, 2000, 0]]), u('다온', '2', [[20260103, 84, 3, 3000, 0]])], hist: { to: 202612 } }, S = h => ({ units: h ? [['11111', '시험동', '가람', '', 84, 0, [], '', '1', { by: 2020, hh: 1400 }], ['11111', '시험동', '나래', '', 84, 0, [], '', '1', { by: 1999, hh: 50 }]] : [] });
+    const e = h => { const D = { 'price/11111': pu, s99: S(h), 'fac/s99': { u: { '11111|시험동|1': { pk: [1, 1, 1450, 1] }, '11111|시험동|2': { pk: [1, 1, 700, 1] } } } }; return E({ ix: { sgg: ix.sgg, sido: [{ id: 's99', name: '시험시' }] }, loadAux: async p => D[p] || null }); }, N = async (x, h) => { const o = await run('area_trades', A(x), e(h)); return o.ok ? o.value.range.n : o.why; };
+    is('같은 지번 두 단지: 이름으로 구분', await N({ name: '가람', hh_min: 1000 }, 1) === 1 && await N({ name: '가람', hh_max: 100 }, 1) === 0 && await N({ name: '가람', built_min: 2015, hh_min: 1000 }, 1) === 1 && await N({ name: '나래', hh_max: 100 }, 1) === 1);
+    is('지번만 아는 세대수는 한 지번 한 단지일 때만', await N({ hh_min: 1 }, 0) === 1); }
+  for (const x of [{ rent_max: 100 }, { lease: 'jeonse' }, { renew: 'new' }]) { r = await run('area_trades', A(x)); is('매매에 전월세 조건 ' + Object.keys(x)[0], !r.ok && /칸이 없어요/.test(r.value.msg), r); }
   /* 일부만 있는 달 */
   { const O = L.rangeTables('apt', [{ date: '20260620', dong: '시험동', name: '가람', area: 84, amt: 1000 }], { from: '20260601', to: '20260630', loadedFrom: '20260615', last: '20261231' }); is('일부만 있는 달은 전체라고 하지 않음', O.value.complete === false && O.value.months[0].state === '일부만 있음' && /전체 건수라고 하지 말고/.test(O.value.use), O.value); }
   /* 전월세: 전세·월세, 신규·갱신 따로 */
@@ -80,6 +86,7 @@ const run = (tool, args, e) => TL.run({ id: 't', tool, args }, e || E()), A = x 
   r = await one({ lease: 'jeonse' }); is('전세만', r.value.range.n === 3 && r.tradeTables[0].head.length === 4 && r.tradeTables[1].rows.length === 3 && /중 전세/.test(r.tradeTables[0].cap), r);
   r = await one({ lease: 'wolse', rent_max: 100, price_max: 10000 }); is('보증금·월세 함께', r.value.range.n === 2 && /보증금 1억 원 이하 · 월세 100만 원 이하/.test(r.value.range.cond), r);
   r = await one({ lease: 'wolse' }); is('월세만', r.value.range.n === 3 && /중 월세/.test(r.tradeTables[0].cap), r);
+  for (const [n0, x] of [['직거래', { direct: 'only' }], ['3.3㎡당', { ppy_max: 100 }]]) { r = await one(x); is('전월세 ' + n0 + ' 조건은 걸 수 없다고', !r.ok && /칸이 없어요/.test(r.value.msg), r); }
   /* 연도별 파일: 받지 못한 해는 0건이 아님 · 지목 유지 */
   const land = y => zlib.gzipSync(JSON.stringify([])), LX = L.loadTx;
   L.loadTx = async (k, g, o) => { const out = [{ date: '20260301', dong: '시험동', name: '', sub: '대', amt: 5, area: 10 }, { date: '20260201', dong: '시험동', name: '', sub: '임야', amt: 3, area: 10 }, { date: '20240301', dong: '시험동', name: '', sub: '대', amt: 4, area: 10 }]; out.tx = { idx: {}, years: ['2026', '2024'], fail: ['2025'], first: '20200101', last: '20261229' }; return out; };

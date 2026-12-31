@@ -137,17 +137,20 @@
   const nmKey = x => String(x || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, '').replace(/아파트$/, '');
   /** 거래 줄에 준공연도(by)·세대수(hh) 붙이기 — 국토부 신고·건축물대장·K-apt 값 그대로(대표 12/31 17:25 '준공연도가 왜 자료에 없지?' — 자료에는 있는데 거래 줄로 옮길 때 버리던 것).
       아파트: 전월세 파일의 준공 + 점수 파일(sNN)·시설 파일(fac)의 준공·세대수 · 오피스텔·빌라: 시세 파일 · 단독·상가·건물·공장: 거래 줄에 이미 있음. 못 찾은 거래는 비워 둠(짐작 없음) */
-  async function builtFill(k, rows, code, E, ix, wantHh) {
-    const J = p => Promise.resolve(E.loadAux(p)).catch(() => null), by = new Map(), hh = new Map(), key = (d, j, n) => [d, String(j || ''), n].join('|'), last = u => { const x = u[u.length - 1]; return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; };
+  async function builtFill(k, rows, code, E, ix, wantHh, all) {
+    const J = p => Promise.resolve(E.loadAux(p)).catch(() => null), by = new Map(), hh = new Map(), lot = new Map(), key = (d, j, n) => [d, String(j || ''), n].join('|'), last = u => { const x = u[u.length - 1]; return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; };
     const RF = { apt: 'rent/', rent: 'rent/', vrent: 'rent/v/', orent: 'rent/o/', villa: 'rent/v/', offi: 'rent/o/' }[k];
     if (RF) { const d = await J(RF + code); for (const u of (d && Array.isArray(d.units) ? d.units : [])) if (Array.isArray(u) && +last(u).by > 0) by.set(key(u[0], u[3], u[1]), +last(u).by); }
     if (/^(offi|orent)$/.test(k)) { const d = await J('offi/' + code); for (const u of (d && d.units) || []) if (u && +u.by > 0) by.set(key(u.d, u.j, u.n), +u.by); }
     if (/^(villa|vrent)$/.test(k)) { const d = await J('villa/' + code); for (const b of (d && d.b) || []) if (b && +b.y > 0) by.set(key(b.d, b.j, b.n), +b.y); }
     if (/^(apt|rent)$/.test(k)) { const sd = ((ix.sido || []).find(x => x.name === ((ix.sgg || {})[code] || {}).sido) || {}).id;
       if (sd && (wantHh || rows.some(r => !by.has(key(r.dong, r.jibun, r.name))))) { const [S, F] = await Promise.all([J(sd), wantHh ? J('fac/' + sd) : null]);
-        for (const f of Object.keys((F && F.u) || {})) { const [c, d, j] = f.split('|'), pk = F.u[f].pk; if (c === code && Array.isArray(pk) && +pk[2] > 0) hh.set(d + '|' + j, +pk[2]); }   // pk = [총 주차, …, 세대수, 세대당]
-        for (const u of (S && S.units) || []) if (u[0] === code && u[9] && typeof u[9] === 'object') { const i = key(u[1], u[8], u[2]); if (+u[9].by > 0 && !by.has(i)) by.set(i, +u[9].by); if (+u[9].hh > 0) hh.set(u[1] + '|' + String(u[8] || ''), +u[9].hh); } } }
-    return rows.map(r => Object.assign({}, r, { by: +r.by > 1900 ? +r.by : by.get(key(r.dong, r.jibun, r.name)) || null, hh: hh.get(r.dong + '|' + String(r.jibun || '')) || null }));
+        for (const f of Object.keys((F && F.u) || {})) { const [c, d, j] = f.split('|'), pk = F.u[f].pk; if (c === code && Array.isArray(pk) && +pk[2] > 0) lot.set(d + '|' + j, +pk[2]); }   // pk = [총 주차, …, 세대수, 세대당]
+        for (const u of (S && S.units) || []) if (u[0] === code && u[9] && typeof u[9] === 'object') { const i = key(u[1], u[8], u[2]); if (+u[9].by > 0 && !by.has(i)) by.set(i, +u[9].by); if (+u[9].hh > 0) hh.set(i, +u[9].hh); } } }
+    /* 시설 파일은 동·지번만 있음 → 그 지번에 단지 이름이 하나일 때만(같은 지번에 다른 단지가 있으면 어느 단지 값인지 몰라 비워 둠) */
+    const nms = new Map(); (all || rows).forEach(r => { const q = r.dong + '|' + String(r.jibun || ''); if (!nms.has(q)) nms.set(q, new Set()); nms.get(q).add(r.name); });
+    const hhOf = r => { const q = r.dong + '|' + String(r.jibun || ''); return hh.get(key(r.dong, r.jibun, r.name)) || (r.jibun && nms.get(q) && nms.get(q).size === 1 ? lot.get(q) : 0) || null; };
+    return rows.map(r => Object.assign({}, r, { by: +r.by > 1900 ? +r.by : by.get(key(r.dong, r.jibun, r.name)) || null, hh: hhOf(r) }));
   }
   async function rangeRun(a, E) {
     const L = TLS(), today = String(E.today || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)).replace(/\D/g, ''), rg = L && L.rangeOf ? L.rangeOf(a.from, a.to, today) : null;
@@ -169,8 +172,10 @@
     const cut = (lo, hi, get, lab) => { if (!num(lo) && !num(hi)) return; if (num(lo) && num(hi) && +lo > +hi) throw new Error('range'); const cp = rows.capped; rows = rows.filter(r => { const v = get(r); if (v == null || !isFinite(+v)) { unk++; return false; } return (!num(lo) || +v >= +lo) && (!num(hi) || +v <= +hi); }); if (cp) rows.capped = cp; C.push(lab); };
     const span = (lo, hi, f) => (num(lo) && num(hi) ? `${f(lo)}~${f(hi)}` : num(lo) ? `${f(lo)} 이상` : `${f(hi)} 이하`), rent = !!(L.KINDS[a.k] || {}).rent;
     { const cp = rows.capped; rows = L.filter(rows, { from: rg.from, to: rg.to }); if (cp) rows.capped = cp; }   // 뺀 거래 수도 말한 기간 안에서만 셈
+    const NOPE = (w, have) => ({ ok: false, why: 'nodata', value: { msg: `이 종류(${L.KINDS[a.k].t}) 거래에는 '${w}' 칸이 없어요 — 걸 수 없다고 밝히세요${have.length ? `. 이 지역 자료에 있는 값: ${have.join('·')}` : ''}` } }), vals = f => [...new Set(T.all.map(f).filter(Boolean))].slice(0, 10);
+    if ((num(a.floor_min) || num(a.floor_max)) && T.all.length && !T.all.some(r => r.floor != null)) return NOPE('층', []);
     const wantB = num(a.built_min) || num(a.built_max), wantH = num(a.hh_min) || num(a.hh_max); let unkB = 0;
-    if ((wantB || wantH) && !/^land$/.test(a.k) && !(wantH && !/^(apt|rent)$/.test(a.k))) { const ix = E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null) || {}, cp = rows.capped; rows = await builtFill(a.k, rows, T.code, E, ix, wantH); if (cp) rows.capped = cp; }
+    if ((wantB || wantH) && !/^land$/.test(a.k) && !(wantH && !/^(apt|rent)$/.test(a.k))) { const ix = E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null) || {}, cp = rows.capped; rows = await builtFill(a.k, rows, T.code, E, ix, wantH, T.all); if (cp) rows.capped = cp; }
     else if (wantB || wantH) return { ok: false, why: 'nodata', value: { msg: `이 종류(${L.KINDS[a.k].t}) 거래에는 ${wantB && a.k === 'land' ? '준공연도' : '세대수'}가 없어요 — 이 조건은 걸 수 없다고 밝히고, 조건 없이 볼지 물어보세요` } };
     try { if (wantB) { cut(a.built_min, a.built_max, r => r.by, `${span(a.built_min, a.built_max, v => `${v}년`)} 준공`); unkB += unk; unk = 0; } if (wantH) { cut(a.hh_min, a.hh_max, r => r.hh, `${span(a.hh_min, a.hh_max, v => `${(+v).toLocaleString('ko-KR')}세대`)}`); unkB += unk; unk = 0; }
       cut(a.price_min, a.price_max, r => (rent ? r.dep : r.amt), `${rent ? '보증금' : '거래가'} ${span(a.price_min, a.price_max, W0)}`); if (rent) cut(a.rent_min, a.rent_max, r => r.mon, `월세 ${span(a.rent_min, a.rent_max, v => `${(+v).toLocaleString('ko-KR')}만 원`)}`); cut(a.floor_min, a.floor_max, r => r.floor, `${span(a.floor_min, a.floor_max, v => (v < 0 ? `지하 ${-v}층` : `${v}층`))}`); }
@@ -178,7 +183,6 @@
     let ppyNote = '';
     /* 용도·종류, 용도지역, 대지, 3.3㎡당, 지분, 신규·갱신 — 원자료에 있는 칸은 모두 조건으로(대표 12/31 17:28 '없는 데이터는 누락된 것') */
     const keep = (f, lab) => { const cp = rows.capped; rows = rows.filter(r => { const v = f(r); if (v == null) { unk++; return false; } return v; }); if (cp) rows.capped = cp; C.push(lab); }, z = x => String(x || '').replace(/\s|지역$|시설$/g, '');
-    const NOPE = (w, have) => ({ ok: false, why: 'nodata', value: { msg: `이 종류(${L.KINDS[a.k].t}) 거래에는 '${w}' 칸이 없어요 — 걸 수 없다고 밝히세요${have.length ? `. 이 지역 자료에 있는 값: ${have.join('·')}` : ''}` } }), vals = f => [...new Set(T.all.map(f).filter(Boolean))].slice(0, 10);
     for (const [k, f] of [['use', r => r.sub], ['zone', r => r.zone]]) if (a[k] && a[k] !== a.sub) { const w = z(a[k]), H = vals(f); if (!H.length || !H.some(v => z(v).indexOf(w) >= 0 || (k === 'use' && w.indexOf(z(v)) >= 0))) { if (!T.all.some(f)) return NOPE(a[k], []); }
       const ex = H.some(v => z(v) === w); keep(r => (f(r) ? (ex ? z(f(r)) === w : z(f(r)).indexOf(w) >= 0) : null), a[k]); }
     try { if (num(a.land_min) || num(a.land_max)) { if (!T.all.some(r => r.land)) return NOPE('대지면적', []); cut(a.land_min, a.land_max, r => r.land, `${L.KINDS[a.k].land || '대지면적'} ${span(a.land_min, a.land_max, v => `${(+v).toLocaleString('ko-KR')}㎡`)}`); }
@@ -187,7 +191,8 @@
     catch (e) { return { ok: false, why: 'args', value: { msg: '조건의 아래 값이 위 값보다 커요 — 다시 확인해 부르세요' } }; }
     if (a.share) { if (!T.all.some(r => r.share != null)) return NOPE('지분거래', []); keep(r => (a.share === 'only') === !!r.share, a.share === 'only' ? '지분거래만' : '지분거래 빼고'); }
     if (a.renew) { if (!rent) return NOPE('신규·갱신', []); keep(r => (r.renew ? r.renew === (a.renew === 'new' ? '신규' : '갱신') : null), a.renew === 'new' ? '신규 계약만' : '갱신 계약만'); }
-    if (a.direct && !rent) { const w = a.direct === 'only' ? 1 : 0, cp = rows.capped; rows = rows.filter(r => { if (r.direct == null) { unk++; return false; } return r.direct === w; }); if (cp) rows.capped = cp; C.push(w ? '직거래만' : '직거래 빼고'); }
+    if (a.direct && rent) return NOPE('직거래 여부', []); if (!rent && (num(a.rent_min) || num(a.rent_max))) return NOPE('월세', []); if (!rent && a.lease) return NOPE('전세·월세 구분', []);
+    if (a.direct) { const w = a.direct === 'only' ? 1 : 0, cp = rows.capped; rows = rows.filter(r => { if (r.direct == null) { unk++; return false; } return r.direct === w; }); if (cp) rows.capped = cp; C.push(w ? '직거래만' : '직거래 빼고'); }
     const X = T.all.tx, d0 = T.all.length ? String(T.all[T.all.length - 1].date) : '', last = [String((X && X.last) || '').replace(/\D/g, ''), String((T.all[0] && T.all[0].date) || '')].sort().pop();
     const y0 = (+today.slice(0, 4) - Math.ceil(back / 12)) + '0101', x0 = String((X && X.first) || '').replace(/\D/g, '');
     const O = L.rangeTables(a.k, rows, { from: rg.from, to: rg.to, label: rg.label, g: T.code, gu: T.gu, dong: T.dong || a.dong || '', name: nm, last, loadedFrom: X ? (x0 > y0 ? x0 : y0) : d0 ? d0.slice(0, 6) + '01' : '', miss: X ? X.fail : [], deal: a.lease === 'jeonse' ? 'j' : a.lease === 'wolse' ? 'w' : '', order: a.order });
