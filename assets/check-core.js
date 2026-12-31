@@ -715,7 +715,11 @@
         /* 12/31 화면 실사용 시험: 대전 문화로얄 59㎡대 — 이 단지 최근 1년 거래 1건(1억 원)인데 같은 동 다른 단지 평균(1억 9,364만)으로 비교해
            매물 9,400만 원을 '최근 거래보다 약 51% 낮은 편'이라 함. 같은 단지 거래가 1건이라도 있고 다른 단지 기준이 그 값과 30% 넘게 다르면
            다른 단지가 이 단지와 값이 다른 곳이므로 같은 단지 거래(적어 참고용)로 비교해요. */
-        var ownOff = r3 && r && r.n >= 1 && r.base > 0 && Math.abs(r3.base / r.base - 1) > 0.3;
+        /* 경계는 정수로(13,000 ÷ 10,000 − 1 = 0.30000000000000004 같은 소수 오차로 '딱 30%'를 넘었다고 보지 않게 — ChatGPT QA #1008).
+           같은 단지 거래가 직거래뿐이면 예전처럼 다른 단지로(직거래 한 건만으로 판정하지 않음 — ChatGPT QA #1008) */
+        var inR = function (t) { return String(r.from).length >= 8 ? t.d >= String(r.from) && t.d <= String(r.to) : t.ym >= String(r.from) && t.ym <= String(r.to); };
+        var ownBroker = r && own.some(function (t) { return !t.direct && inR(t); });
+        var ownOff = r3 && r && r.n >= 1 && r.base > 0 && ownBroker && Math.abs(r3.base - r.base) * 100 > r.base * 30;
         if (r3 && (!r || r3.n > r.n) && !ownOff) { r = r3; scope = 'near'; }
       }
     }

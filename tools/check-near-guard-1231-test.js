@@ -24,5 +24,16 @@ ok(Y && Y.scope === 'near', '값이 비슷하면 다른 단지 거래를 그대�
 const none = JSON.parse(JSON.stringify(ROWS)), nr = none.find(x => x[2] === '문화로얄'); nr[11] = [];
 const Z = run('문화로얄', 9400, none);
 ok(!Z || Z.scope === 'near' || !Z.r, '같은 단지 거래 0건이면 다른 단지 — ' + (Z && Z.scope));
+/* 4) ChatGPT QA #1008 반례: 정확한 30% 경계(정수 비교) · 같은 단지 거래가 직거래 1건뿐이면 다른 단지(예전 그대로)
+   같은 단지 61.2㎡ 1건(10,000만) · 같은 동 다른 단지 3곳 각 1건(같은 61.2㎡, nearAmt) */
+const synth = (nearAmt, ownAmt, ownDirect) => { const R = JSON.parse(JSON.stringify(ROWS)); let k = 0;
+  R.forEach(x => { if (x[2] === '문화로얄') x[11] = [[20261125, 61.2, 5, ownAmt, ownDirect ? 1 : 0, 0]]; else x[11] = k++ < 3 ? [[20261101 + k, 61.2, 5, nearAmt, 0, 0]] : []; });
+  return run('문화로얄', 10000, R); };
+for (const [nearAmt, want, why] of [[13000, 'near', '딱 +30%'], [7000, 'near', '딱 −30%'], [12999, 'near', '+29.99%'], [7001, 'near', '−29.99%'], [13001, 'own', '+30.01%'], [6999, 'own', '−30.01%'], [10000, 'near', '같은 값']]) {
+  const Q = synth(nearAmt, 10000, false), got = Q && (Q.scope === 'near' ? 'near' : 'own');
+  ok(got === want, `경계 ${why}: 다른 단지 ${nearAmt}만 ↔ 같은 단지 10,000만 → ${want} 기대, 실제 ${got} (기준 ${Q && Q.r && Q.r.base})`); }
+for (const amt of [5000, 20000]) { const Q = synth(10000, amt, true);
+  ok(Q && Q.scope === 'near' && Q.r.base === 10000, `같은 단지 직거래 1건(${amt}만)뿐 → 다른 단지 중개 거래 10,000만 기준 — 실제 ${Q && Q.scope} ${Q && Q.r && Q.r.base}`); }
+{ const Q = synth(10000, 20000, false); ok(Q && Q.scope !== 'near' && Q.r.base === 20000, '같은 단지 중개 1건(20,000만)·다른 단지 10,000만(차이 50%) → 같은 단지 — ' + (Q && Q.scope)); }
 console.log('check-near-guard-1231: ' + pass + ' 통과 · ' + fail + ' 실패');
 process.exitCode = fail ? 1 : 0;
