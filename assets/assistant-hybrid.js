@@ -1287,7 +1287,6 @@
     const DS = DSC(), scope = DS ? scopeOf(t, info, E) : null, blk = DS && scope ? DS.blockOf(scope) : '';
     pre.forEach(p => prior.push({ tool: p.tool, r: p.r }));
     if (typeof info.onPre === 'function') { const pc = preCard(pre); if (pc) try { info.onPre(pc); } catch (e) { /* 화면 쪽 실패는 답에 영향 없음 */ } }   // v20 먼저 보여 주기
-    if (E) E.qText = String(t || '');   // 거래 도구가 고객이 말한 달력 기간을 지키게(asst-view rangeFill)
     const r = await gw.chat({ text: t, turns: info0.turns || [], pending: null, tools: T.NAMES, today: E.today, hq: info.hq || '', known: info.parcelQ ? '' : knownOf(t, info), ctab: info.parcelQ ? '' : [((G0 => G0 && G0.typoHint ? G0.typoHint(t) : '')((E && E.G) || GC())), ctabOf(t, info, E), candLineV1(E)].filter(Boolean).join('\n').slice(0, 2000), pre, preMs }, async (name, args) => {
       /* 후보 이름으로 부르는 단지 도구: 동·면적을 후보 값으로(이번 말에 면적·지역을 말하지 않았을 때) */
       { const C = candsOf(E), nm = args && (typeof args.name === 'string' ? args.name : args.danji && typeof args.danji.apt === 'string' ? args.danji.apt : ''), c0 = C && nm ? C.get(String(nm).trim()) : null;
