@@ -21,6 +21,7 @@
   "stable": [],
   "base": true,
   "judgeWhy": "공시가격·선순위 채권만 되묻고 다른 세입자 보증금·반환보증 사전 확인·계약금 보류가 없어 일반 AI보다 못함",
-  "note": "12/30 아침 작업 등록(open). 고침: calc claude/jsafe-checknow-1230(전세 안전 점검 화면 '다음 할 일'을 되묻기 결과에 함께)"
+  "note": "12/30 아침 작업 등록(open). 고침: calc claude/jsafe-checknow-1230(전세 안전 점검 화면 '다음 할 일'을 되묻기 결과에 함께) · manual: 자동 통과는 의미 판정 대기(#986 계약) — ChatGPT #989 8243481329: 반대 의미 답이 비교 동률·A 우위로 거짓 fixed 후보가 됨",
+  "manual": true
  }
 ]
