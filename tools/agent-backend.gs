@@ -2716,7 +2716,7 @@ function cleanLeads() {
 }
 /* 매일: 개인정보처리방침의 보관 기간(문의 처리 완료·광고 종료 뒤 1년)이 끝난 광고 문의·분양 광고 신청을 찾아 번호와 건수만 '보관정리' 시트에 적음(12/31).
    이 코드는 아무것도 지우지 않음 — 지우는 순간 사람이 시트를 정렬하면 다른 고객 줄이 지워질 수 있어, 삭제는 운영자가 직접 함(이름·연락처는 적지 않음).
-   지울 때: 맨 아래 날짜의 번호만 씀 → '광고문의'·'분양광고' 시트에서 그 번호를 찾아 한 줄뿐인지, 처리상태·처리일(종료일)이 그대로 끝난 상태인지 다시 보고 그 줄만 지움(분양 광고는 연락처 칸만 비움). 하나라도 다르면 지우지 않음.
+   지울 때: 맨 아래 묶음만 쓰고 (1/n)부터 (n/n)까지 다 있는지 먼저 봄(없으면 쓰지 않고 다음 날 확인) → '광고문의'·'분양광고' 시트에서 그 번호를 찾아 한 줄뿐인지, 처리상태·처리일(종료일)이 그대로 끝난 상태인지 다시 보고 그 줄만 지움(분양 광고는 연락처 칸만 비움). 하나라도 다르면 지우지 않음.
    광고 문의: 끝난 것이 분명할 때만 — [처리상태] 취소·해지(해지한 달까지 계약이라 다음 달 1일부터 셈), 한 번으로 끝나는 상품만 적힌 문의는 완료·거절도. 그 밖은 '확인 필요'
    분양 광고: [종료일]로부터 1년 지났고 담당자·연락처·상담 이메일이 남아 있는 줄 */
 const AQ_DONE = ['완료', '처리완료', '처리 완료', '거절'];
@@ -2748,11 +2748,11 @@ function cleanInquiries() {
       v.slice(1).forEach(r => { const d = realDay(r[ADC['종료일']]); if (!['담당자', '연락처', '상담받을이메일'].some(h => r[ADC[h]])) return; if (d && yearLater(d) < t0) { if (okId(String(r[ADC['id']]))) { R.ad++; R.ids.push(String(r[ADC['id']])); } else R.ask++; } else if (!d && r[ADC['종료일']]) R.ask++; }); }
   } catch (e) { R.err = step + (String(e && e.message) === 'HEAD' ? ' — 칸 이름·순서가 달라 멈춤' : ' 실패'); }   // 오류 원문은 적지 않음(개인정보가 섞일 수 있음)
   if (R.err) { R.aq = R.ad = R.ask = 0; R.ids = []; }                                   // 끝까지 못 읽은 날은 대상을 적지 않음(일부만 보고 지우지 않게)
-  const sh = uSheet(SH_CLN, CLNH), v = sh.getDataRange().getValues(), last = v.length > 1 ? v[v.length - 1] : null;
-  /* 하루 한 줄(0건도). 같은 날 결과가 달라졌으면 새 줄 — 맨 아래 줄이 늘 지금 상태. 번호가 많으면 한 칸에 200개씩 다음 줄로 이어 적음 */
-  const parts = []; for (let i = 0; i < Math.max(1, R.ids.length); i += 200) parts.push(R.ids.slice(i, i + 200).join(' '));
-  const mark = [R.aq, R.ask, R.ad, R.err].join('|') + '|' + hashOf(R.ids.join(' ')).slice(0, 12), P = PropertiesService.getScriptProperties();
-  if (!last || adDay(last[0]) !== t0 || P.getProperty('INQ_MARK') !== mark) { parts.forEach((t, i) => sh.appendRow([t0, R.aq, R.ask, R.ad, R.err, (parts.length > 1 ? '(' + (i + 1) + '/' + parts.length + ') ' : '') + t])); P.setProperty('INQ_MARK', mark); }
+  /* 적을 줄을 먼저 다 만들고, 시트 맨 아래에 있는 줄들과 똑같으면 그대로 둠. 하나라도 다르면(결과가 바뀜·전에 쓰다 끊김·줄이 빠짐) 처음부터 끝까지 다시 적음 — 따로 기억해 둔 값에 기대지 않음.
+     번호가 많으면 200개씩 이어 적고 줄마다 (몇째/모두). 모든 줄이 다 있을 때만 쓰는 목록 */
+  const n = Math.max(1, Math.ceil(R.ids.length / 200)), want = Array.from({ length: n }, (_, i) => [t0, R.aq, R.ask, R.ad, R.err, `(${i + 1}/${n}) ` + R.ids.slice(i * 200, i * 200 + 200).join(' ')]);
+  const sh = uSheet(SH_CLN, CLNH), v = sh.getDataRange().getValues(), same = v.length - 1 >= n && want.every((w, i) => w.every((x, c) => { const y = v[v.length - n + i][c]; return c ? String(y == null ? '' : y).trim() === String(x).trim() : adDay(y) === x; }));
+  if (!same) sh.getRange(v.length + 1, 1, n, CLNH.length).setValues(want);                                             // 한 번에 적음(일부만 적히지 않게)
   return R;
 }
 function setupAds() {
