@@ -98,15 +98,17 @@
     const p = j ? post({ action: 'userLogout', s: j.s }).catch(() => {}) : Promise.resolve();
     return p.then(() => { ls.del(LS); ls.del(DIRTY); emit(); track('logout'); });
   }
-  /* 탈퇴 전에 서버에 저장된 내 대화 기록(새 AI 상담 서버 /hist/wipe, 대표 12/15)부터 지움 — 세션이 있어야 해서 userDelete 보다 먼저, 6초 넘게 걸리면 기다리지 않음(못 지워도 365일 안 열면 서버가 알아서 지움) */
+  /* 탈퇴 전에 서버에 저장된 내 대화 기록(새 AI 상담 서버 /hist/wipe, 대표 12/15)부터 지움 — 세션이 있어야 해서 userDelete 보다 먼저.
+     못 지웠는데 탈퇴를 끝내면 세션이 사라져 다시 지울 길이 없음(처리방침 '탈퇴하면 바로 삭제') → 두 번 해 보고 안 되면 탈퇴를 멈추고 다시 누르게 함(대표 12/31) */
   function wipeHist() {
     const j = sess(), w = String(CFG.AI_WORKER_URL || '').replace(/\/+$/, '');
-    if (!j || !/^https:\/\/[a-z0-9.-]+\.workers\.dev$/.test(w) || typeof fetch !== 'function') return Promise.resolve(false);
-    const req = fetch(w + '/hist/wipe', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ s: j.s }) }).then(r => r.json()).then(x => !!(x && x.ok)).catch(() => false);
-    return Promise.race([req, new Promise(ok => setTimeout(() => ok(false), 6000))]);
+    if (!j || !/^https:\/\/[a-z0-9.-]+\.workers\.dev$/.test(w) || typeof fetch !== 'function') return Promise.resolve(true);   // 대화 기록 서버를 쓰지 않는 곳 — 지울 것이 없음
+    const one = () => { const req = fetch(w + '/hist/wipe', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ s: j.s }) }).then(r => r.json()).then(x => !!(x && x.ok)).catch(() => false);
+      return Promise.race([req, new Promise(ok => setTimeout(() => ok(false), 10000))]); };
+    return one().then(ok => ok || one());
   }
   function withdraw() {
-    return wipeHist().then(() => call('userDelete')).then(r => { ls.del(LS); ls.del(DIRTY); ls.del('jdj_async'); ls.del('jdj_async_wipe'); ls.del('jdj_async_cs'); ls.del('jdj_hsync'); ls.del('jdj_hsync_wipe');   // 비서 기록·대화 기록 계정 저장 표시(assets/acct-sync.js·hist-sync.js)도 이 기기에서 지움
+    return wipeHist().then(ok => { if (!ok) throw new Error('저장된 대화 기록을 아직 지우지 못해 탈퇴를 마치지 않았어요. 잠시 뒤 [탈퇴하기]를 다시 눌러 주세요.'); return call('userDelete'); }).then(r => { ls.del(LS); ls.del(DIRTY); ls.del('jdj_async'); ls.del('jdj_async_wipe'); ls.del('jdj_async_cs'); ls.del('jdj_hsync'); ls.del('jdj_hsync_wipe');   // 비서 기록·대화 기록 계정 저장 표시(assets/acct-sync.js·hist-sync.js)도 이 기기에서 지움
       emit(); track('withdraw'); return r; });
   }
 

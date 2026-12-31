@@ -3291,6 +3291,8 @@ function userLogout(b) {
 /* 탈퇴: 회원·세션·알림 행을 바로 삭제. 어드민 키가 있으면 카카오 연결 끊기까지 */
 function userDelete(b) {
   const u = sessionUser(b.s);
+  /* 한 곳이라도 못 지웠으면 '탈퇴했어요'라고 하지 않음: 나머지는 다 해 보고, 회원·세션 행은 남겨 다시 누르면 이어서 지움(각 단계는 여러 번 해도 같음) */
+  const left = [], step = (n, f) => { try { f(); } catch (e) { left.push(n); } };
   const del = (name, col) => {
     const sh = book().getSheetByName(name); if (!sh) return;
     const v = sh.getDataRange().getValues();
@@ -3299,15 +3301,16 @@ function userDelete(b) {
   const axIds = (book().getSheetByName(SH_AX) ? axRows() : []).filter(o => String(o.r[AXC['카카오id']]) === u.k).map(o => String(o.r[AXC['id']]));   // v44 알림 구독·기록
   [SH_AXL, SH_AXS].forEach(n => { const sh = book().getSheetByName(n); if (!sh) return; const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (axIds.indexOf(String(v[i][1])) >= 0) sh.deleteRow(i + 1); });
   del(SH_AX, AXC['카카오id']);
-  del(SH_UA, ALC['카카오id']); del(SH_S, SC['카카오id']); del(SH_U, UC['카카오id']);
-  try { cmUserGone(u.k); } catch (e) {}   // v46 살아보니: 그 사람 글·인증 기록 지우기
-  try { dpUserGone(u.k); } catch (e) {}   // v50 동네 파트너: 해지·연락처 지우기·글 지우기
-  try { baStopAll(u.k); } catch (e) {}    // v50 자동결제 멈춤·빌링키 지우기
-  try { qzUserGone(u.k); } catch (e) {}   // v55 예측 맞히기: 답·별명 지우기
-  try { csUserGone(u.k); } catch (e) {}   // v56 고민 상담: 질문·답변 내용·연락처 지우기, 전문가 신청 중지
-  try { pushUserGone(u.k); } catch (e) {}   // 알림 신청의 계정 표식
-  try { mvUserGone(u.k); } catch (e) {}   // v57 이사 견적: 보낸 요청 연락처 지우기 · 업체 해지
+  step('cmUserGone', () => cmUserGone(u.k));   // v46 살아보니: 그 사람 글·인증 기록 지우기
+  step('dpUserGone', () => dpUserGone(u.k));   // v50 동네 파트너: 해지·연락처 지우기·글 지우기
+  step('baStopAll', () => baStopAll(u.k));    // v50 자동결제 멈춤·빌링키 지우기
+  step('qzUserGone', () => qzUserGone(u.k));   // v55 예측 맞히기: 답·별명 지우기
+  step('csUserGone', () => csUserGone(u.k));   // v56 고민 상담: 질문·답변 내용·연락처 지우기, 전문가 신청 중지
+  step('pushUserGone', () => pushUserGone(u.k));   // 알림 신청의 계정 표식
+  step('mvUserGone', () => mvUserGone(u.k));   // v57 이사 견적: 보낸 요청 연락처 지우기 · 업체 해지
   del('플러스중개사', 0); del('내손님', 1);   // v27 중개사 플러스: 표시 정보·손님 이름표·단지(시트 이름은 아래 SH_BPP·SH_BPC 와 같음)
+  if (left.length) { console.log('탈퇴 못 지운 곳: ' + left.join(',')); throw new Error('일부 자료를 아직 지우지 못해 탈퇴를 마치지 않았어요. 잠시 뒤 [탈퇴하기]를 다시 눌러 주세요.'); }
+  del(SH_UA, ALC['카카오id']); del(SH_U, UC['카카오id']); del(SH_S, SC['카카오id']);   // 세션은 맨 끝 — 그 전에 끊겨도 다시 누를 수 있게
   let unlinked = false;
   const admin = PropertiesService.getScriptProperties().getProperty('KAKAO_ADMIN_KEY');
   if (admin) {
@@ -11611,11 +11614,12 @@ function csErase(n, o, why) {
 /** 탈퇴: 그 사람 질문·답변 내용과 연락처 지우기, 전문가 신청은 중지(연락처 지움). 하트 결제 기록은 전자상거래법 보관 기간 동안 남김(회원번호 없이) */
 function csUserGone(k) {
   const me = csUid(k);
-  try { csRoomsGone(me); } catch (e) {}
-  try { const sh = book().getSheetByName(SH_CSB); if (sh) { const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (String(v[i][1]) === me) sh.deleteRow(i + 1); } } catch (e) {}                                          // 상담 채팅: 그 사람이 들어 있는 방·메시지 모두 지움
+  let bad = null; try { csRoomsGone(me); } catch (e) { bad = e; }   // 나머지도 지운 뒤 맨 끝에서 알림(탈퇴를 '완료'로 하지 않게)
+  try { const sh = book().getSheetByName(SH_CSB); if (sh) { const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (String(v[i][1]) === me) sh.deleteRow(i + 1); } } catch (e) { bad = bad || e; }                                          // 상담 채팅: 그 사람이 들어 있는 방·메시지 모두 지움
   [SH_CSQ, SH_CSA].forEach(n => { const C = n === SH_CSQ ? CSQC : CSAC; csRows(n).forEach(o => { if (String(o.r[C['회원']]) === me && String(o.r[C['상태']]) !== CS_ST.del) csErase(n, o, '탈퇴'); }); });
   csPros().forEach(o => { if (String(o.r[CSPC['회원']]) === me && o.r[CSPC['증빙사진']]) cmTrash(o.r[CSPC['증빙사진']]); });
   csPros().forEach(o => { if (String(o.r[CSPC['회원']]) === me) { const sh = csSheet(SH_CSP); sh.getRange(o.row, CSPC['연락처'] + 1).setValue(''); sh.getRange(o.row, CSPC['이메일'] + 1).setValue(''); sh.getRange(o.row, CSPC['상태'] + 1).setValue(CS_PRO_ST.stop); sh.getRange(o.row, CSPC['메모'] + 1).setValue('탈퇴 ' + ymd(new Date())); } });
+  if (bad) throw bad;
 }
 
 function csPhone(v) { const d = String(v || '').replace(/[^0-9]/g, ''); return /^01[016789]\d{7,8}$/.test(d) ? d : ''; }

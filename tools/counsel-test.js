@@ -57,7 +57,7 @@ check('config: COUNSEL_ENABLED=false · HEART_ENABLED=false', /COUNSEL_ENABLED:\
 check('서버: COUNSEL_OPEN=false · HEART_OPEN=false · PAID_OPEN=false', /const COUNSEL_OPEN = false;/.test(GS) && /const HEART_OPEN = false;/.test(GS) && /const PAID_OPEN = false;/.test(GS));
 const blk = (s, n) => { const a = s.indexOf(`/* ${n}-CORE BEGIN`), b = s.indexOf(`/* ${n}-CORE END */`); return a >= 0 && b > a ? s.slice(a, b) : null; };
 check('서버 COUNSEL-CORE = 화면 counsel-core.js(글자 그대로)', !!blk(GS, 'COUNSEL') && blk(GS, 'COUNSEL') === blk(read('assets/counsel-core.js'), 'COUNSEL'));
-check('서버: doPost 가 고민 상담 요청을 받음 · 탈퇴 때 지움', /if \(CS_ACTIONS\[b\.action\]\) return out\(csDispatch\(b\)\);/.test(GS) && /try \{ csUserGone\(u\.k\); \} catch \(e\) \{\}/.test(GS));
+check('서버: doPost 가 고민 상담 요청을 받음 · 탈퇴 때 지움', /if \(CS_ACTIONS\[b\.action\]\) return out\(csDispatch\(b\)\);/.test(GS) && /step\('csUserGone', \(\) => csUserGone\(u\.k\)\)/.test(GS));
 check('서버: 전문가에게 하트를 나눠 주는 정산 기능 없음', !/(정산|settle|payout)[^\n]*(하트|heart)|(하트|heart)[^\n]*(정산|settle|payout)/i.test(blk(GS, 'COUNSEL') + GS.slice(GS.indexOf('// ===== 고민 상담·하트 ====='))
   .replace(/전문가에게 하트를 나눠 주는 정산 기능은 없음\(세무 확인 뒤\)/g, '')));
 
