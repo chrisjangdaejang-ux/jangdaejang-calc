@@ -1611,7 +1611,9 @@
       let pf = null; try { pf = placeFix(ck.call.tool, ck.call.args, E); } catch (e) { pf = null; }
       if (!pf) { try { pf = await hmapFix(ck.call.tool, ck.call.args, E); } catch (e) { pf = null; } }
       if (pf && pf.ask) return Object.assign({ tool: ck.call.tool }, pf.ask);
-      const r = await TOOLS[ck.call.tool].run(pf ? pf.args : ck.call.args, E);
+      let r = await TOOLS[ck.call.tool].run(pf ? pf.args : ck.call.args, E);
+      /* 고객이 달력 기간을 말했으면('1월부터 12월까지'·'작년') 어느 거래 도구든 그 기간 값으로(asst-view rangeFill 한 곳 — 대표 12/31). 실패해도 원래 결과 그대로 */
+      if (E && E.qText) { const V = root.JDJ_AVIEW || req('./asst-view.js'); if (V && V.rangeFill) { try { r = await V.rangeFill(ck.call.tool, pf ? pf.args : ck.call.args, r, E.qText, E); } catch (e) { /* 그대로 */ } } }
       if (pf && r && typeof r === 'object') { if (r.value && typeof r.value === 'object' && !Array.isArray(r.value)) r.value = Object.assign({ place_note: pf.note }, r.value); r.basis = [pf.note].concat(r.basis || []).slice(0, 9); r.place = { note: pf.note, args: { region: pf.args.region, dong: pf.args.dong || '' } }; }
       /* 되묻는 결과(need)에는 언제나 '이걸 여쭤보는 이유' 한 줄 — 언어모델이 그대로 전하게(서버 v87 규칙, 대표 12/5 12:09) */
       if (r && !r.ok && r.need && r.need.length && !(r.ask && r.ask.why)) {

@@ -1287,6 +1287,7 @@
     const DS = DSC(), scope = DS ? scopeOf(t, info, E) : null, blk = DS && scope ? DS.blockOf(scope) : '';
     pre.forEach(p => prior.push({ tool: p.tool, r: p.r }));
     if (typeof info.onPre === 'function') { const pc = preCard(pre); if (pc) try { info.onPre(pc); } catch (e) { /* 화면 쪽 실패는 답에 영향 없음 */ } }   // v20 먼저 보여 주기
+    if (E) E.qText = String(t || '');   // 거래 도구가 고객이 말한 달력 기간을 지키게(asst-view rangeFill)
     const r = await gw.chat({ text: t, turns: info0.turns || [], pending: null, tools: T.NAMES, today: E.today, hq: info.hq || '', known: info.parcelQ ? '' : knownOf(t, info), ctab: info.parcelQ ? '' : [((G0 => G0 && G0.typoHint ? G0.typoHint(t) : '')((E && E.G) || GC())), ctabOf(t, info, E), candLineV1(E)].filter(Boolean).join('\n').slice(0, 2000), pre, preMs }, async (name, args) => {
       /* 후보 이름으로 부르는 단지 도구: 동·면적을 후보 값으로(이번 말에 면적·지역을 말하지 않았을 때) */
       { const C = candsOf(E), nm = args && (typeof args.name === 'string' ? args.name : args.danji && typeof args.danji.apt === 'string' ? args.danji.apt : ''), c0 = C && nm ? C.get(String(nm).trim()) : null;
@@ -1553,6 +1554,7 @@
     const rvr = (r.results || []).filter(x => x && x.tool === 'redev_value' && x.r && x.r.ok && x.r.value && Array.isArray(x.r.value.rows) && x.r.value.rows.length).pop();
     if (rvr) { const v = rvr.r.value; msg.hy.tbl = { cap: v.cap || '재건축·재개발 투자 어림 — 추정, 가정은 아래', head: ['항목'].concat(v.cols || []), rows: v.rows, note: v.tnote || '' }; msg.hy.assume = (rvr.r.assume || []).slice(0, 6); }
     /* calc #411(대표 12/20 09:59): 거래 관련 답에는 중간값 하나가 아니라 최근 계약 5건·기간별 거래 수·3.3㎡당·[최근 거래 더 보기] — 도구가 준 표가 있으면 그대로, 없으면 종류·지역이 정해진 도구에서 공개 파일로 만들어 붙임(AI 호출 추가 없음) */
+    { const V = AVW(), rt = V && V.rangeTablesOf ? V.rangeTablesOf(r.results) : null; if (rt) msg.hy.tradeTables = rt; }
     if (!msg.hy.tradeTables) { const own = (r.results || []).filter(x => x && x.r && x.r.ok && Array.isArray(x.r.tradeTables) && x.r.tradeTables.length).pop(); if (own) msg.hy.tradeTables = own.r.tradeTables; }
     if (!msg.hy.tradeTables) { const TLx = TLS(), tt = await autoTrades(r.results, E, TLx && TLx.monthsOf ? TLx.monthsOf(t) : 0, t).catch(() => null); if (tt && tt.length) msg.hy.tradeTables = tt; }
     { const lead = siseLead(t, msg.hy, r.results); if (lead) msg.hy.t = lead + '\n\n' + String(msg.hy.t || '').replace(/^\s+/, ''); }

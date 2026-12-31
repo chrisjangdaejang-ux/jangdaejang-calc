@@ -132,6 +132,48 @@
       G.forEach(g => { if (g && typeof g.cap === 'string') g.cap = Kt && g.cap.indexOf(Kt) >= 0 ? g.cap.replace(Kt, `${Kt} ${lab}`) : `${g.cap} · ${lab}`; if (g) { const R = a.arange || {}; g.area_band = { lo: R.lo || amin || null, hi: R.hi || amax || null, loEx: R.loEx || 0, hiEx: R.hiEx || 0, label: lab }; } }); }
     return G;
   }
+  /** 달력 기간 질문('2026년 1월부터 12월까지'·'올해 월별'·'작년 거래' — 대표 12/31 15:51)에 도구 결과를 그 기간 값으로 채움.
+      도구는 '최근 N개월'만 받아 고객이 말한 기간을 다른 기간으로 바꿔 답하던 것 → 어느 도구를 불렀든 같은 곳에서: 물은 대상(단지 이름이 질문에 있으면 그 단지, 아니면 동·구)의 그 기간 거래를
+      모두 모아 r.value.range(AI 용 — 달마다 건수·중간값)와 r.tradeTables(월별 표 + 거래 목록)로. 대상을 하나로 정하지 못하면 그대로 둠 */
+  const RANGE_TOOL = { recent_trades: 1, danji_find: 1, area_trades: 1, market_lookup: 1, trade_volume: 1, price_trend: 1 };
+  const nmKey = x => String(x || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, '').replace(/아파트$/, '');
+  async function rangeFill(name, args, r, q, E) {
+    const L = TLS(); if (!L || !L.rangeSaid || !RANGE_TOOL[name] || !q || !r || !E) return r;
+    const today = String(E.today || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)).replace(/\D/g, ''), rg = L.rangeSaid(q, today); if (!rg) return r;
+    const a = args || {}, v = r.value && typeof r.value === 'object' && !Array.isArray(r.value) ? r.value : {};
+    const rent = /(전세|월세|전월세|임대)/.test(q) && !/(매매|매수|매도|실거래가)/.test(q);
+    const said = KIND_SAID.filter(([re]) => re.test(q)).map(([, ks]) => ks), pickK = ks => (rent ? ks.find(x => /^(rent|orent|vrent|hrent)$/.test(x)) : ks.find(x => !/^(rent|orent|vrent|hrent)$/.test(x))) || '';
+    const AK = { apt: ['apt', 'rent'], offi: ['offi', 'orent'], off: ['offi', 'orent'], villa: ['villa', 'vrent'], house: ['house', 'hrent'], house_rent: ['hrent', 'hrent'], shop: ['comm'], building: ['bldg'], presale: ['presale'], land: ['land'], factory: ['indu'] };
+    const dj = a.danji && a.danji.code ? a.danji : v.code && v.apt ? v : v.danji && v.danji.code ? v.danji : null;
+    const k = dj ? (rent ? 'rent' : 'apt') : said.length === 1 ? pickK(said[0]) : AK[a.kind] ? pickK(AK[a.kind]) : said.length ? '' : (rent ? 'rent' : 'apt'); if (!k) return r;
+    let place = null;
+    if (dj) place = { code: String(dj.code), dong: dj.dong };
+    else if (name === 'market_lookup') { const dm = /([가-힣]{1,6}\d?(?:동|읍|면|가))(?=\s|$)/.exec(String(a.q || q)); place = { region: String(a.q || q), dong: dm ? dm[1] : '' }; }
+    else if (a.region || a.code || a.gu) place = { code: a.code, region: a.region || a.gu, dong: a.dong || String(a.dongs || '').split(',')[0] };
+    if (!place) return r;
+    const back = Math.min(120, Math.max(12, (+today.slice(0, 4) - +rg.from.slice(0, 4) + 1) * 12));
+    const T = await tradesFor(k, Object.assign({}, place, { raw: 1, months: back }), E).catch(() => null); if (!T || !Array.isArray(T.rows)) return r;
+    let rows = T.rows, nm = dj ? dj.apt : '';
+    if (dj) rows = rows.filter(x => nmKey(x.name) === nmKey(dj.apt) && (!dj.jibun || !x.jibun || String(x.jibun) === String(dj.jibun)));
+    else if (/^(apt|rent|offi|orent|villa|vrent)$/.test(k)) {   // 질문에 단지·건물 이름이 그대로 있으면 그 단지만(가장 긴 이름 — '래미안'보다 '래미안대치팰리스')
+      const qk = nmKey(q), ns = [...new Set(rows.map(x => x.name).filter(Boolean))].filter(n => nmKey(n).length >= 2 && qk.indexOf(nmKey(n)) >= 0 && !/^\d+$/.test(nmKey(n))).sort((x, y) => nmKey(y).length - nmKey(x).length);
+      if (ns.length) { nm = ns[0]; rows = rows.filter(x => nmKey(x.name) === nmKey(nm)); } }
+    if (T.rows.capped) rows.capped = T.rows.capped;
+    const AQ = root.JDJ_AREQ || (typeof require === 'function' ? (() => { try { return require('./asst-req.js'); } catch (e) { return null; } })() : null);
+    const ar = AQ && AQ.areaOf && /\d\s*(㎡|m2|제곱|평)/.test(q) ? AQ.areaOf(q, k === 'rent' ? 'apt' : k) : null, bd = ar && AQ.bounds ? AQ.bounds(ar) : null;
+    const X = T.all && T.all.tx, d0 = T.all && T.all.length ? String(T.all[T.all.length - 1].date) : '', last = [String((X && X.last) || '').replace(/\D/g, ''), String((T.all && T.all[0] && T.all[0].date) || '')].sort().pop();
+    const yr0 = (+today.slice(0, 4) - Math.ceil(back / 12)) + '0101', x0 = String((X && X.first) || '').replace(/\D/g, '');
+    const O = L.rangeTables(k, rows, { from: rg.from, to: rg.to, label: rg.label, g: T.code, gu: T.gu, dong: T.dong || (dj && dj.dong) || '', name: nm, last, loadedFrom: X ? (x0 > yr0 ? x0 : yr0) : d0.slice(0, 6) + '01', amin: bd ? bd.amin || undefined : undefined, amax: bd ? bd.amax || undefined : undefined });
+    if (!O) return r;
+    if (ar) { O.value.area = ar.label; O.tables.forEach(g => { g.cap = `${g.cap} · ${ar.label}`; }); }
+    return Object.assign({}, r, { ok: true, why: undefined, value: Object.assign({ range: O.value }, v), tradeTables: O.tables, range1: 1,
+      asOf: `${rg.label} 계약(자료 끝 날 ${last.slice(0, 4)}.${last.slice(4, 6)}.${last.slice(6)})`, src: r.src || [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] });
+  }
+  /** 말한 기간 표가 있으면 그것이 이 답의 거래 표(다른 기간·다른 대상 표를 섞지 않음) — 단지로 좁힌 표가 먼저 */
+  function rangeTablesOf(results) {
+    const R = (results || []).filter(x => x && x.r && x.r.range1 && Array.isArray(x.r.tradeTables) && x.r.tradeTables.length), one = R.filter(x => /^(recent_trades|danji_find)$/.test(x.tool)).pop() || R.pop();
+    return one ? one.r.tradeTables : null;
+  }
   /** 지역 매매·전월세 짝 통계(engine #333 12/23 — 오피스텔 수익률·빌라 전세 안전·전세가율 높은 곳): 같은 시·군·구(·동)의 최근 1년 매매 중간값과 전세·월세 중간값 → 전세가율·단순 수익률.
       mode 'rank' 는 동별(아파트는 단지별) 전세가율 높은 순. 면적대(area ±15%)를 주면 그 면적만. 모두 공개 실거래 값 그대로의 중간값 — 추정 없음 */
   /* 대표 12/24 22:05 공통 원칙(ChatGPT 12/25 00:33 반례 반영): 지표별로 — 최근 1년 매매·전월세 중간값은 그대로 두고, 전세가율·수익률의 같은 건물 짝이 1년에 없으면
@@ -573,7 +615,7 @@
     const line = `아래 [${lab}] 단추나 입력칸 왼쪽 📎 단추로 올려 주세요. 사진·파일은 이 기기 안에서만 읽고, 집예보 서버를 포함해 어디에도 보내거나 저장하지 않아요.`;
     if (String(msg.hy.t || '').indexOf('📎') < 0) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n' + line;
     return true; }
-  const API = { docAsk, docIntent, docRead, docWanted, docRefused, DOC_RX, v1extras, condOf, saidArgs, COND_T, topicOf, shortcuts, dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
+  const API = { rangeFill, rangeTablesOf,  docAsk, docIntent, docRead, docWanted, docRefused, DOC_RX, v1extras, condOf, saidArgs, COND_T, topicOf, shortcuts, dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_AVIEW = API;
 })(typeof window !== 'undefined' ? window : globalThis);
