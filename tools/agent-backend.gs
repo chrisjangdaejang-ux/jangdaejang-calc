@@ -3453,6 +3453,7 @@ function wdAudit() {
   const ph = {}; ks.forEach(k => { ph[hashOf('push|' + k).slice(0, 25)] = 1; }); [[SH_PUSH, 9], [SH_DYC, 5]].forEach(([n, c]) => { const k = val(n).filter(r => has(r[c]) && !ph[String(r[c])]).length; if (k) child[n] = k; });
   const P = PropertiesService.getScriptProperties(), used = {}, unknown = ['대화 기록 서버 — 따로 셈(tools/chat-audit.js)', '이미 줄까지 지워진 파일 중 폴더 밖에 있는 것', '구글 드라이브 휴지통'];
   wdStores('k0').forEach(t => (t.file || []).forEach(c => val(t.n).forEach(r => { if (has(r[c])) used[String(r[c])] = 1; }))); val(SH_DPP).forEach(r => { if (has(r[DPPC['사진']])) used[String(r[DPPC['사진']])] = 1; });
+  const wait = trsRows().filter(o => String(o.r[4]) !== TRS_OK); wait.forEach(o => { used[String(o.r[0])] = 1; }); if (wait.length) files['삭제 대기 중인 사진'] = wait.length;
   [['CM_VERIFY_FOLDER', '실거주 인증 사진'], ['CS_PROOF_FOLDER', '전문가 증빙'], ['MV_FILE_FOLDER', '이사업체 증빙'], ['DP_PHOTO_FOLDER', '동네 파트너 사진']].forEach(([key, nm]) => { const id = P.getProperty(key); if (!id) return;
     try { let n = 0; const it = DriveApp.getFolderById(id).getFiles(); while (it.hasNext()) if (!used[it.next().getId()]) n++; if (n) files[nm] = n; } catch (e) { unknown.push(nm + ' 폴더(열지 못함)'); } });
   return { ok: true, at: ymd(new Date()), members: val(SH_U).length, rows: rows, child: child, files: files, keep: keep, law: wdLaw(ks), noMember: wdNoMember(), unknown: unknown, note: '지금 회원과 이어지지 않는 줄 수예요. 탈퇴한 사람 수가 아니고, 다른 까닭으로 남은 줄이 섞였을 수 있어요.' };
