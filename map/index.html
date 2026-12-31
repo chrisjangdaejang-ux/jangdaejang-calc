@@ -567,6 +567,22 @@ body.has-sheet .mtop .jas-top{display:none!important}
 body.mtop-nobar .mtop .jas-top{display:none!important}
 @media(max-width:768px){.mtop .jas.jas-top,.mtop .jas-bar{height:38px}.mtop .jas-bar{gap:8px;border-radius:9px}.mtop .jas-bar .jas-t b{font-size:13.5px}.mtop .jas-bar .jas-go{font-size:13px}.mtop .jas-bar .jas-tag{font-size:11.5px}
   body.jm-full .jbk{padding-top:4px;padding-bottom:2px}}
+/* 휴대폰: 지도를 크게(대표 12/30) — 위에는 찾기 한 줄과 종류 한 줄만. 시세·전세가율·지역 분석과 평형·필터는 [필터]를 눌렀을 때만 펼침. '홈으로' 줄은 아래 메뉴 [홈]·위 로고와 겹쳐 뺌(결과에서 온 '← 결과로 돌아가기'는 머리줄에 그대로) */
+.mfil{display:none}#mapBig{display:none}
+@media(max-width:899px){
+  body.jm-full .jbk{display:none!important}
+  body.jm-full>.top{min-height:0;padding-top:4px;padding-bottom:4px}
+  .mbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;max-width:560px;margin:0 auto}
+  .mbar>.krow,.mbar>.row1{grid-column:1/-1}.krow{margin-bottom:0}.mtop{padding:5px 12px}
+  .mfil{display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:0 13px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface,#fff);color:var(--text);font:inherit;font-size:14.5px;font-weight:800;white-space:nowrap;cursor:pointer}
+  .mfil svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+  .mfil.on{border-color:var(--brand);color:var(--brand-strong);background:var(--brand-soft)}
+  body:not(.mf-open) .mtop .row1{display:none}
+  #mapBig{display:flex}
+  body.map-fs .mside{bottom:calc(var(--mb) + 40px + env(safe-area-inset-bottom,0px))}body.map-fs.has-sheet .mside{bottom:calc(var(--shh,0px) + 12px)}
+  body.map-fs #mapBig{display:none}body.map-fs .mstat{max-width:calc(100% - 128px)}}
+@media(max-width:899px) and (max-height:700px){.mtop .jas-top{display:none!important}}   /* 작은 휴대폰: 소식 한 줄보다 지도 먼저(화면의 60% 이상) — 같은 소식은 홈·내 비서에 있음 */
+@media(min-width:720px) and (max-width:899px){.mbar{max-width:860px}}
 @media(max-width:380px){.seg button{padding:0 10px;font-size:14px}.chip{padding:0 11px}}
 /* 머리줄 지도 종류 전환: 아파트 | 상가·건물 | 땅(땅은 열렸을 때만 — assets/bldmap.js) */
 .kseg{display:flex;background:var(--gray);border-radius:11px;padding:3px;gap:2px;margin-left:auto;flex:none}
@@ -600,8 +616,9 @@ body.mtop-nobar .mtop .jas-top{display:none!important}
           <button type="button" class="clr" id="qClr" hidden aria-label="검색어 지우기">지우기</button></div>
         <ul class="sres" id="sres" aria-live="polite"></ul>
       </div>
+      <button type="button" class="mfil" id="mFil" aria-expanded="false" aria-controls="mRow1" data-track="map_filter_open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span id="mFilT">필터</span></button>
       <div class="krow" id="krow" role="group" aria-label="부동산 종류와 거래"></div>
-      <div class="row1">
+      <div class="row1" id="mRow1">
         <div class="seg" id="mode" role="group" aria-label="지도에 보여 줄 값"></div>
         <div class="fil" id="fil" data-chiprow="필터 더보기"></div>
         <div class="mtools">
@@ -614,8 +631,9 @@ body.mtop-nobar .mtop .jas-top{display:none!important}
     <div class="jas jas-top" data-ad-slot="map_top" data-ad-cat="map" data-ad-top></div>
   </div>
   <button type="button" class="mlist-open" id="mlistOpen" aria-label="목록 펼치기">▶ 목록</button>
-  <button type="button" class="map-fs-exit" id="mapFsExit" aria-label="전체보기 닫기">축소 (Esc)</button>
+  <button type="button" class="map-fs-exit" id="mapFsExit" aria-label="전체보기 닫기">작게 보기</button>
   <div class="mside">
+    <button type="button" class="fab" id="mapBig" aria-label="지도 크게 보기" title="지도 크게 보기" data-track="map_big"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <button type="button" class="fab" id="zin" aria-label="확대">+</button>
     <button type="button" class="fab" id="zout" aria-label="축소">−</button>
     <button type="button" class="fab" id="me" aria-label="내 위치로"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
@@ -742,8 +760,13 @@ function drawKinds(){
     }).join('')
     + (S.mode === 'price' ? `<span class="ksep kp" aria-hidden="true"></span><span class="dgrp kp" role="group" aria-label="거래 종류">${dealChips()}</span>` : '');
 }
+/* 휴대폰 [필터]: 접힌 동안에도 지금 무엇을 보고 있는지 단추에 적음(전세가율·지역 분석·고른 조건 수) */
+let MF = false;
+function drawMf(){ const b = $('mFil'); if (!b) return; const n = S.mode === 'reg' ? 0 : [S.size, S.price, S.age, S.hh, S.jg, S.stn, S.poi, S.bun, S.nb].filter(Boolean).length, md = S.mode === 'price' ? '' : (C.MODES.find(m => m.id === S.mode) || {}).t || '';
+  document.body.classList.toggle('mf-open', MF); b.setAttribute('aria-expanded', String(MF)); b.classList.toggle('on', MF || n > 0 || !!md); $('mFilT').textContent = MF ? '접기' : (md || '필터') + (n ? ' ' + n : ''); }
+if ($('mFil')) $('mFil').addEventListener('click', () => { MF = !MF; drawMf(); });
 function drawControls(){
-  drawKinds();
+  drawKinds(); drawMf();
   { const el = $('krow'), on = el && el.querySelector('.kc.on'); if (on && el.scrollWidth > el.clientWidth && on.offsetLeft + on.offsetWidth > el.clientWidth) el.scrollLeft = Math.max(0, on.offsetLeft - 48); }   // 고른 종류가 줄 밖이면 보이게
   $('mode').innerHTML = C.MODES.filter(m => m.id !== 'fv' || FV_ON).map(m => `<button type="button" data-m="${m.id}" class="${S.mode === m.id ? 'on' : ''}" aria-pressed="${S.mode === m.id}">${m.t}</button>`).join('');
   document.body.classList.toggle('reg', S.mode === 'reg');
@@ -2097,7 +2120,7 @@ function showSheet(){
   el.querySelector('.x').onclick = () => closeSheet();
   const mv = el.querySelector('.mapv'); if (mv) mv.onclick = () => setSheet('peek', true);
   setSheet(was && (SH.st === 'full' || SH.want === 'full') ? 'full' : 'mid', !was);
-  if (!was && !SH.nopush && !SH.pushed && history.pushState) { try { history.pushState({ jms: 1 }, '', location.href); SH.pushed = true; } catch (e) {} }
+  if (!was && !SH.nopush && !SH.pushed && history.pushState) { if (stkPush('card')) SH.pushed = true; }
   SH.nopush = false;
   if (!was && wideS() && MAP) MAP.relayout();
   syncPanel();
@@ -2121,11 +2144,18 @@ function reveal(lat, lng, again){   // 카드가 열리며 위 칸·지도 크�
     if (p.y > free - 30 || p.y < top) MAP.panBy(0, p.y - want);
   }), 120);
 }
+/* 뒤로 가기 칸은 하나의 차례로 관리: 카드('card')와 휴대폰 크게 보기('big')를 연 차례대로 쌓고, 뒤로 가기는 맨 나중에 연 것만 닫음.
+   단추로 닫으면 그 칸을 빼고 기록도 한 칸 되돌림(남은 칸 수 = 기록 칸 수 — 크게·작게를 되풀이해도 쌓이지 않음) */
+const BSTK = [];
+/* 기록 칸마다 그때 열려 있던 것(L)을 적어 둠 → 뒤로·앞으로 어느 쪽이든 그 칸에 적힌 대로 맞춤 */
+const stkState = () => ({ jms: 1, L: BSTK.slice() });
+function stkPush(k){ if (!history.pushState) return false; BSTK.push(k); try { history.pushState(stkState(), '', location.href); return true; } catch (e) { BSTK.pop(); return false; } }
+function stkBack(k){ const i = BSTK.lastIndexOf(k); if (i < 0) return; BSTK.splice(i, 1); SH.backing = (+SH.backing || 0) + 1; try { history.back(); } catch (e) { SH.backing--; } }
 function closeSheet(fromPop){
   const el = $('sheet'); if (el.hidden && !SEL) return;
   const was = SEL && SEL.d && !el.hidden ? SEL.d : null;
   el.hidden = true; el.style.height = ''; el.classList.remove('st-full', 'st-peek', 'st-mid', 'anim'); document.body.classList.remove('has-sheet', 'sheet-full', 'sheet-big'); $('mwrap').style.removeProperty('--shh'); SEL = null; KSEL = null;
-  if (SH.pushed && fromPop !== true) { SH.pushed = false; SH.backing = true; try { history.back(); } catch (e) { SH.backing = false; } }
+  if (SH.pushed && fromPop !== true) { SH.pushed = false; stkBack('card'); }
   if (fromPop === true) SH.pushed = false;
   syncPanel(); if (MAP) MAP.relayout();
   render();
@@ -2138,9 +2168,13 @@ function closeSheet(fromPop){
    → 뒤로 가기를 누르면 카드만 닫히고 지도에 남음(예전엔 기록 칸 없이 열려 뒤로 가기에 홈으로 나감 — 12/25 전체 점검 #654) */
 function pendBase(){ try { const u = new URL(location.href); ['sd', 'd', 'b'].forEach(k => u.searchParams.delete(k)); history.replaceState(history.state, '', u); } catch (e) {} }
 /* 휴대폰 뒤로 가기: 카드가 열려 있으면 카드만 닫고 지도에 남음 */
-addEventListener('popstate', () => {
-  if (SH.backing) { SH.backing = false; if (!$('sheet').hidden && !SH.pushed) { try { history.pushState({ jms: 1 }, '', location.href); SH.pushed = true; } catch (e) {} } return; }
-  if (!$('sheet').hidden) closeSheet(true);
+addEventListener('popstate', ev => {
+  if (SH.backing) { SH.backing--; if (SH.backing) return;
+    try { if (BSTK.length) history.replaceState(stkState(), '', location.href); } catch (e) {}      // 단추로 닫은 뒤 남은 칸에 지금 열려 있는 것을 다시 적음
+    if (!$('sheet').hidden && !SH.pushed && stkPush('card')) SH.pushed = true; return; }
+  const had = BSTK.includes('big'), L = (ev.state && Array.isArray(ev.state.L) ? ev.state.L : []).filter(k => k === 'card' || k === 'big'); BSTK.length = 0; BSTK.push(...L);
+  const big = L.includes('big') && innerWidth < 900; if (big !== had) setMapFs(big);
+  if (!L.includes('card')) { if (!$('sheet').hidden) closeSheet(true); } else SH.pushed = !$('sheet').hidden;      // 앞으로 가기로 닫힌 카드를 다시 열지는 않음
 });
 /* 끌기: 손잡이·제목 줄(단추 말고)을 위아래로. 살짝 누르기만 하면 한 단계 바꾸기(작게→중간→펼침→중간) */
 let DRAG = null;
@@ -2947,7 +2981,7 @@ function miniCard(d, band){
 function goBack(e){
   const bk = MJ && MJ.backHref(F); if (!bk) return;
   let same = false; try { same = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (x) {}
-  if (same && history.length > 1) { e.preventDefault(); const n = SH.pushed ? 2 : 1; SH.pushed = false; history.go(-n); }   // 카드를 열며 쌓은 기록 칸까지 한 번에 건너뜀
+  if (same && history.length > 1) { e.preventDefault(); const n = 1 + BSTK.length; SH.pushed = false; BSTK.length = 0; history.go(-n); }   // 카드를 열며 쌓은 기록 칸까지 한 번에 건너뜀
 }
 document.addEventListener('click', e => { const a = e.target.closest('a[data-back]'); if (a) goBack(e); });
 if (F.on && MJ && MJ.backHref(F)) { const hb = $('hback'); hb.href = MJ.backHref(F); hb.hidden = false; hb.dataset.back = '1'; }
@@ -3444,7 +3478,7 @@ function saveUrl(z){
     for (const [k, v, d] of [['ri', REG.ind, 'price'], ['rp', REG.per, '1y'], ['rf', REG.freq, 'm'], ['rs', REG.sd, ''], ['rg', REG.gu, '']]) S.mode === 'reg' && v && v !== d ? p.set(k, v) : p.delete(k);
     S.mode === 'reg' && REG.ind === 'ride' && /^T/.test(PTSEL) ? p.set('st', PTSEL.slice(1)) : p.delete('st');
     if (SEL && SEL.d) { p.set('sd', SEL.d.sd); p.set('d', SEL.d.key); SEL.band ? p.set('b', SEL.band) : p.delete('b'); } else { p.delete('sd'); p.delete('d'); p.delete('b'); }
-    history.replaceState(null, '', u);
+    history.replaceState(history.state, '', u);
   }, 300);
 }
 
@@ -3494,10 +3528,13 @@ function setMapFs(on){
   if (MAP) { MAP.relayout(); render(); }
 }
 if ($('mapFullBtn')) $('mapFullBtn').addEventListener('click', () => setMapFs(!document.body.classList.contains('map-fs')));
-if ($('mapFsExit')) $('mapFsExit').addEventListener('click', () => setMapFs(false));
+/* 휴대폰 크게 보기: 뒤로 가기 = 작게 보기(지도 화면을 떠나지 않음) */
+if ($('mapBig')) $('mapBig').addEventListener('click', () => { setMapFs(true); if (!BSTK.includes('big')) stkPush('big'); });
+function exitBig(){ setMapFs(false); stkBack('big'); }
+if ($('mapFsExit')) $('mapFsExit').addEventListener('click', exitBig);
 addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  if (document.body.classList.contains('map-fs')) { setMapFs(false); return; }
+  if (document.body.classList.contains('map-fs')) { exitBig(); return; }
   if (FIL_OPEN) setFilOpen(false);
 });
 

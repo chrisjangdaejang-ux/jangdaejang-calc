@@ -216,11 +216,11 @@ body{background:var(--page)}
 /* 패널(관심 고르기·내 일정·알림) */
 .pan{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px}
 .pan h2{font-size:17px;margin:0 0 6px;display:flex;align-items:center;gap:8px}
-.pan h2 .x{margin-left:auto;font:inherit;font-size:13.5px;font-weight:700;color:var(--sub2);background:none;border:0;min-height:44px;padding:0 6px;cursor:pointer}
+.pan h2 .x{margin-left:auto;font:inherit;font-size:13.5px;font-weight:700;color:var(--sub2);background:none;border:0;min-height:44px;padding:0 6px;cursor:pointer;flex:none;white-space:nowrap}
 .pan>p{font-size:13.5px;color:var(--sub2);margin:0 0 10px;line-height:1.55}
 .step{border-top:1px solid var(--line2);padding:12px 0 2px}
 .step h3{font-size:15.5px;margin:0 0 8px}.step h3 small{font-size:12.5px;font-weight:600;color:var(--sub3);margin-left:4px}
-.pick{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pick .btn{grid-column:1/-1}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5em),1fr));gap:8px}.pick .btn{grid-column:1/-1}
 .pick select,.pform input,.pform select{width:100%;box-sizing:border-box;font:inherit;font-size:16px;min-height:46px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--text);min-width:0}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .chips .chip{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0 6px 0 12px;border-radius:999px;background:var(--blue-l);color:var(--blue);font-weight:700;font-size:14.5px;border:0}
@@ -234,9 +234,9 @@ body{background:var(--page)}
 .hint{font-size:13px;color:var(--sub2);margin:6px 0 0;line-height:1.55}.hint a{color:var(--blue);font-weight:700}
 .smsg{font-size:13.5px;color:var(--neg);min-height:1em;margin:6px 0 0}
 .save{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.save .btn{flex:1 1 160px}
-.pform{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--gray2);border-radius:12px;padding:10px}
+.pform{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5em),1fr));gap:8px;background:var(--gray2);border-radius:12px;padding:10px}
 .pform label{display:block;font-size:12.5px;font-weight:700;color:var(--sub2);margin:0 0 3px}
-.pform .full{grid-column:1/-1}.pform .btn{width:100%}
+.pform>div{min-width:0}.pform .full{grid-column:1/-1}.pform .btn{width:100%}
 .plan{position:relative;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px}
 .plan.past{opacity:.7}
 .plan .hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-right:58px}
