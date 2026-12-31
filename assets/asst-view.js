@@ -195,7 +195,7 @@
       if (!nv.length && !lv) return null;   // 점수 값만 있고 K-apt(시설 파일) 근거가 없으면 확정하지 않음 — 응답이 일부만 와서 그 지번 열쇠가 빠져도 옆 단지 값이 되살아나지 않게(전국 11,620곳 중 551곳은 원래 근거가 없어 '모름')
       const V = new Set(sv.concat(nv)); if (lv && (sv.length || (one && masters))) V.add(lv); return V.size ? [...V] : null; };
     if (note) note.miss = miss;
-    return rows.map(r => { const o = vYear(r.by); return Object.assign({}, r, { by: o !== BAD && o ? [o] : byOf(kr(r)), hh: hhOf(kr(r)) }); });
+    return rows.map(r => { const o = vYear(r.by); return Object.assign({}, r, { by: o !== BAD && o ? [o] : byOf(kr(r)), hh: hhOf(kr(r)), hw: wantHh && SC ? [...(SC.hh.get(key(kr(r))) || [])][0] || null : null }); });   // hw = 확정하지 못한 세대수 후보(이름으로만 이어진 값) — 조건을 거르는 데는 쓰지 않고, 빠진 단지를 알려 주는 데만
   }
   async function rangeRun(a, E) {
     const L = TLS(), today = String(E.today || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)).replace(/\D/g, ''), rg = L && L.rangeOf ? L.rangeOf(a.from, a.to, today) : null;
@@ -220,11 +220,12 @@
     const NOPE = (w, have) => ({ ok: false, why: 'nodata', value: { msg: `이 종류(${L.KINDS[a.k].t}) 거래에는 '${w}' 칸이 없어요 — 걸 수 없다고 밝히세요${have.length ? `. 이 지역 자료에 있는 값: ${have.join('·')}` : ''}` } }), vals = f => [...new Set(T.all.map(f).filter(Boolean))].slice(0, 10);
     if ((num(a.floor_min) || num(a.floor_max)) && T.all.length && !T.all.some(r => r.floor != null)) return NOPE('층', []);
     const loadNote = { miss: [] };
-    const wantB = num(a.built_min) || num(a.built_max), wantH = num(a.hh_min) || num(a.hh_max); let unkB = 0; const conf = { by: 0, hh: 0 };
+    const wantB = num(a.built_min) || num(a.built_max), wantH = num(a.hh_min) || num(a.hh_max); let unkB = 0; const conf = { by: 0, hh: 0 }, may = new Map();
     const agree = (f, lo, hi) => r => { const V = r[f]; if (!V || !V.length) return null; const n = V.filter(v => (!num(lo) || v >= +lo) && (!num(hi) || v <= +hi)).length; if (n && n < V.length) { conf[f]++; return null; } return V[0]; };   // 후보가 갈리면 모름
     if ((wantB || wantH) && !/^land$/.test(a.k) && !(wantH && !/^(apt|rent)$/.test(a.k))) { const ix = E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null) || {}, cp = rows.capped; rows = await builtFill(a.k, rows, T.code, E, ix, wantH, T.all, loadNote); if (cp) rows.capped = cp; }
     else if (wantB || wantH) return { ok: false, why: 'nodata', value: { msg: `이 종류(${L.KINDS[a.k].t}) 거래에는 ${wantB && a.k === 'land' ? '준공연도' : '세대수'}가 없어요 — 이 조건은 걸 수 없다고 밝히고, 조건 없이 볼지 물어보세요` } };
-    try { if (wantB) { cut(a.built_min, a.built_max, agree('by', a.built_min, a.built_max), `${span(a.built_min, a.built_max, v => `${v}년`)} 준공`); unkB += unk; unk = 0; } if (wantH) { cut(a.hh_min, a.hh_max, agree('hh', a.hh_min, a.hh_max), `${span(a.hh_min, a.hh_max, v => `${(+v).toLocaleString('ko-KR')}세대`)}`); unkB += unk; unk = 0; }
+    try { if (wantB) { cut(a.built_min, a.built_max, agree('by', a.built_min, a.built_max), `${span(a.built_min, a.built_max, v => `${v}년`)} 준공`); unkB += unk; unk = 0; } if (wantH) { const ag = agree('hh', a.hh_min, a.hh_max), c0 = conf.hh; rows.forEach(r => { if (ag(r) == null && r.hw && (!num(a.hh_min) || r.hw >= +a.hh_min) && (!num(a.hh_max) || r.hw <= +a.hh_max)) { const i = `${r.dong} ${r.name}`; may.set(i, { h: r.hw, n: (may.get(i) || { n: 0 }).n + 1 }); } }); conf.hh = c0;
+        cut(a.hh_min, a.hh_max, agree('hh', a.hh_min, a.hh_max), `${span(a.hh_min, a.hh_max, v => `${(+v).toLocaleString('ko-KR')}세대`)}`); unkB += unk; unk = 0; }
       cut(a.price_min, a.price_max, r => (rent ? r.dep : r.amt), `${rent ? '보증금' : '거래가'} ${span(a.price_min, a.price_max, W0)}`); if (rent) cut(a.rent_min, a.rent_max, r => r.mon, `월세 ${span(a.rent_min, a.rent_max, v => `${(+v).toLocaleString('ko-KR')}만 원`)}`); cut(a.floor_min, a.floor_max, r => r.floor, `${span(a.floor_min, a.floor_max, v => (v < 0 ? `지하 ${-v}층` : `${v}층`))}`); }
     catch (e) { return { ok: false, why: 'args', value: { msg: '조건의 아래 값이 위 값보다 커요 — 다시 확인해 부르세요' } }; }
     let ppyNote = '';
@@ -247,6 +248,7 @@
     const lab = [a.AB && a.AB.alabel, a.sub].concat(C).filter(Boolean).join(' · ');
     const no = [unkB ? `${wantB ? '준공연도' : ''}${wantB && wantH ? '·' : ''}${wantH ? '세대수' : ''}가 확인되지 않은 거래 ${unkB}건` : '', unk ? `층·직거래 등 그 칸이 안 적힌 거래 ${unk}건` : ''].filter(Boolean).join(', ');
     if (loadNote.miss.length && unkB) O.value.partial = '준공연도·세대수 자료 일부를 지금 받지 못해 빠진 거래가 있을 수 있어요 — 답에 밝히고, 잠시 뒤 다시 물어보라고 하세요';
+    if (may.size) { const L = [...may].sort((x, y) => y[1].n - x[1].n); O.value.hh_maybe = `조건에 맞을 수 있지만 세대수를 확정하지 못해 뺀 단지 ${L.length}곳(거래 ${L.reduce((t, x) => t + x[1].n, 0)}건): ${L.slice(0, 6).map(([n, x]) => `${n} ${x.n}건(참고 ${x.h.toLocaleString('ko-KR')}세대)`).join(', ')}${L.length > 6 ? ` 외 ${L.length - 6}곳` : ''}. 여러 단지를 묶어 등록했거나 옆 단지 값일 수 있는 참고 숫자예요 — 건수에 더하지 말고, 빠진 단지로 따로 알려 주세요`; }
     for (const [f, w] of [['by', '준공연도'], ['hh', '세대수']]) if (conf[f]) O.value[f === 'hh' ? 'hh_conflict' : 'built_conflict'] = `공공 자료끼리 ${w}가 서로 달라 조건에 맞는지 정할 수 없는 거래 ${conf[f]}건도 뺐어요`;
     if (no) { O.value.unknown = `조건에 맞는지 알 수 없는 거래(${no})는 뺐어요 — 답에 밝히세요`; O.tables[0].note += ` 조건에 맞는지 알 수 없는 거래(${no})는 뺐어요.`; }
     if (C.length) O.tables.forEach(g => { delete g.href; delete g.label; });   // 전체 목록 화면은 이 조건들을 받지 못함 — 조건이 풀린 목록으로 보내지 않음
