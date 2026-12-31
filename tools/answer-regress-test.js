@@ -24,5 +24,17 @@ f = mut('ST-TAX-acq', t => { t.a += '\n참고로 직방 시세도 비슷해요.'
 f = mut('ST-TAX-acq', t => { t.a += '\n이 동네 시세는 평당 3,000만 원 정도예요.'; }); check('② 출처 없는 지역 시세 → 잡힘', f && f.some(x => /출처 없는 시세/.test(x)), f);
 f = R.judgeTurn({ q: 'x', a: '답', tr: [{ live: true }], ui: { cards: 2 } }, { ui: { cards: 0 } }); check('② 불필요한 카드 → 잡힘', f.some(x => /불필요한 카드/.test(x)), f);
 f = R.judgeTurn({ q: 'x', a: '기준이 없는 답', tr: [{ live: true }], ui: {} }, { ui: { date: true } }); check('② 날짜 누락 → 잡힘', f.some(x => /날짜 누락/.test(x)), f);
+/* ④ 앞 말이 있는 사례는 같은 앞 말일 때만(ChatGPT calc #1002 8239870992 — 마지막 말만 같은 다른 대화에 규칙 강제 5/8 거짓 실패) */
+{ const live = a => [{ live: true }], C = { id: 'X-ctx', user: '관리비까지 하면 한 달에 얼마쯤 들어요?', prior: ['군산시 아파트 월세 보증금 1천만 원에 월 40만', '아 월세는 70만 원까지예요'], must: [{ re: '(8\\d|9\\d)\\s*만', why: '월 85만~95만' }], mustNot: [] };
+  const C0 = { id: 'X-noprior', user: '그냥 질문', prior: [], must: [{ re: '꼭', why: '꼭' }], mustNot: [] };
+  const conv = (prior, a) => ({ id: 'r', turns: prior.map(q => ({ q, a: '앞 답 2026년 12월', tr: live() })).concat([{ q: C.user, a, tr: live() }]) });
+  const j1 = R.judge([conv(['월세 120만 원 원룸이에요', '관리비는 10만 원이래요'], '월세 120만 원에 관리비 10만 원을 더하면 한 달에 130만 원이에요.')], [C]).pop();
+  check('④ 같은 마지막 말 · 다른 앞 말 → 사례 규칙 안 씀(정답 130만 통과)', !j1.case && !j1.fails.length, j1);
+  const j2 = R.judge([conv(C.prior, '관리비 자료가 없어 월 총액을 특정하기 어려워요.')], [C]).pop();
+  check('④ 같은 마지막 말 · 같은 앞 말 → 사례 규칙 씀(옛 실패 답 잡힘)', j2.case === 'X-ctx' && j2.fails.length > 0, j2);
+  const j3 = R.judge([conv(['다른 말', '군산시 아파트 월세 보증금 1천만 원에 월 40만', '아 월세는 70만 원까지예요'], '관리비 15만 원을 더하면 한 달에 약 85만 원이에요.')], [C]).pop();
+  check('④ 앞 말 끝부분이 같으면(더 긴 대화) 사례 규칙 씀 · 정답 통과', j3.case === 'X-ctx' && !j3.fails.length, j3);
+  check('④ prior 없는 사례는 예전처럼 마지막 말만으로', R.pickCase([C0], ['아무 말']) === C0 && R.pickCase([C, C0].filter(c => c.user === C0.user), []) === C0);
+  check('④ 같은 말 사례 여럿이면 앞 말 맞는 것 먼저(덮어쓰기 없음)', R.pickCase([Object.assign({}, C0, { user: C.user }), C], C.prior) === C); }
 console.log(`\n${n - fail}/${n} 통과`);
 process.exit(fail ? 1 : 0);
