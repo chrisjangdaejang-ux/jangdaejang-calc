@@ -3355,7 +3355,8 @@ function wdSteps(k) {
       [SH_AXL, SH_AXS].forEach(n => { const sh = book().getSheetByName(n); if (!sh) return; const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (ids.indexOf(String(v[i][1])) >= 0) sh.deleteRow(i + 1); }); }, SH_AX],
     ['브리핑', () => { if (!book().getSheetByName(SH_B)) return; bRows().filter(o => String(o.r[BC['카카오id']]) === k && [BST.on, BST.trial, BST.wait].indexOf(String(o.r[BC['상태']])) >= 0).forEach(o => { setB(o.row, '상태', BST.stop); setB(o.row, '해지일', new Date()); }); }],
     ['살아보니', () => cmUserGone(k)],                                   // v46 살아보니: 그 사람 글·인증 기록
-    ['동네파트너', () => { dpUserGone(k); dpIds().forEach(id => billKeyPut('DP', id, null)); }],
+    ['동네파트너', () => { const ids = dpIds(); dpUserGone(k); ids.forEach(id => billKeyPut('DP', id, null));
+      const sh = book().getSheetByName(SH_PXL); if (sh) { const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (ids.indexOf(String(v[i][0])) >= 0) sh.deleteRow(i + 1); } }],   // 예전 프로도구 로고(파트너 번호로 저장)
     ['예측', () => qzUserGone(k)], ['상담', () => csUserGone(k), SH_CSP], ['기기알림', () => pushUserGone(k)], ['이사', () => mvUserGone(k)],
     ['지킴이', () => { if (!book().getSheetByName(SH_JG)) return; const m = jgMemId(k);   // 회원 무료 지킴이는 바로 멈추고 연락처를 지움. 따로 결제한 지킴이는 산 기간까지 이어지고 끝난 뒤 30일에 지움(처리방침 2장)
       jgRows().filter(o => String(o.r[JGC['회원']]) === m && String(o.r[JGC['상품']]) === 'free').forEach(o => {
