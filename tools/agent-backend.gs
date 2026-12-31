@@ -3519,13 +3519,16 @@ function driveApi(path, method) { return UrlFetchApp.fetch('https://www.googleap
 const SH_TRS = '사진삭제대기', TRSH = ['파일번호', '탈퇴', '시각', '마지막', '상태', '회원'], TRS_OK = '삭제됨', TRS_KEEP = 7;
 function trsRows() { const sh = book().getSheetByName(SH_TRS); return sh && sh.getLastRow() > 1 ? sh.getDataRange().getValues().map((r, i) => ({ row: i + 1, r: r })).slice(1).filter(o => o.r[0]) : []; }
 /** 회원 사진 올리기: 파일을 만들기 전에 '이 이름으로 올리는 중 · 주인'을 먼저 적음 → 만든 뒤 표에 적기까지 어디서 끊겨도 찾아서 지울 수 있음.
-    10분 뒤 trashFlush 가 확인: 표에 적혀 있으면 이 줄만 끝냄, 아니면 파일을 지움. 회원 사진은 꼭 이 함수로만 만듦(key = 폴더 번호를 담은 속성 이름, name = 겹치지 않는 이름) */
+    10분 뒤 trashFlush 가 확인: 표에 적혀 있으면 이 줄만 끝냄, 아니면 파일을 지움. 회원 사진은 꼭 이 함수로만 만듦(key = 폴더 종류, name = 겹치지 않는 이름)
+    폴더는 종류가 아니라 '실제 폴더 번호'로 적음 — 그 사이 폴더가 새로 만들어져 설정이 바뀌어도 처음 만든 곳을 찾게 */
 const TRS_UP = '올리는중:', TRS_UP_MIN = 10;
 function fileNew(folder, key, blob, name, who) {
   if (!who) throw new Error('사진을 저장하지 못했어요. 잠시 뒤 다시 해 주세요.');
-  uSheet(SH_TRS, TRSH).appendRow([TRS_UP + key + ':' + name, '', new Date(), '', '대기', String(who)]);
+  uSheet(SH_TRS, TRSH).appendRow([TRS_UP + folder.getId() + ':' + key + ':' + name, '', new Date(), '', '대기', String(who)]);
   return folder.createFile(blob).getId();
 }
+/** 폴더를 못 열어 새로 만들 때 예전 폴더 번호를 남겨 둠(남은 자료 조사 때 함께 훑음) */
+function folderOld(key, id) { if (!id) return; const P = PropertiesService.getScriptProperties(), L = parseJ(P.getProperty(key + '_OLD'), []) || []; if (L.indexOf(id) < 0) P.setProperty(key + '_OLD', JSON.stringify(L.concat([id]).slice(-50))); }
 /** 지금 표에 적혀 있는 회원 사진 번호 */
 function trsUsed() {
   const o = {}, add = (n, c) => { const sh = book().getSheetByName(n); if (sh && sh.getLastRow() > 1) sh.getDataRange().getValues().slice(1).forEach(r => { if (r[c]) o[String(r[c])] = 1; }); };
@@ -3534,7 +3537,7 @@ function trsUsed() {
 /** '올리는중' 줄 하나: 폴더에서 그 이름을 찾아 처리. 폴더를 못 열면 모름 · 10분이 지나도 없으면 만들어지지 않은 것 */
 function trsUp(o) {
   const m = String(o.r[0]).slice(TRS_UP.length).split(':'), late = Date.now() - new Date(o.r[2]).getTime() >= TRS_UP_MIN * 60000; if (!WD_CUR && !late) return '대기';
-  const fids = []; try { const it = DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty(m[0])).getFilesByName(m[1]); while (it.hasNext()) fids.push(it.next().getId()); } catch (e) { return '대기'; }
+  const fids = []; try { const it = DriveApp.getFolderById(m[0]).getFilesByName(m[2]); while (it.hasNext()) fids.push(it.next().getId()); } catch (e) { return '대기'; }
   if (!fids.length) return late ? TRS_OK : '대기';
   const used = WD_CUR ? {} : trsUsed(); fids.filter(f => !used[f]).forEach(f => cmTrash(f, o.r[5])); return TRS_OK;   // 찾은 파일은 먼저 진짜 번호로 새 줄을 적고 지움(cmTrash) → 그 줄이 영구 삭제 확인까지 남음. 못 적으면 오류로 멈춰 이 줄이 그대로 남음   // 탈퇴하는 사람 것은 표에 남았든 아니든 지움
 }
@@ -7972,7 +7975,7 @@ function cmUserGone(k) {
 function cmFolder() {
   const P = PropertiesService.getScriptProperties(); let f = null; const id = P.getProperty('CM_VERIFY_FOLDER');
   try { f = id ? DriveApp.getFolderById(id) : null; } catch (e) { f = null; }
-  if (!f) { f = DriveApp.createFolder(SITE_NAME + ' 실거주 인증 사진(검토 뒤 자동 삭제)'); P.setProperty('CM_VERIFY_FOLDER', f.getId()); }   // 공유 설정 없음 = 운영자만
+  if (!f) { folderOld('CM_VERIFY_FOLDER', id); f = DriveApp.createFolder(SITE_NAME + ' 실거주 인증 사진(검토 뒤 자동 삭제)'); P.setProperty('CM_VERIFY_FOLDER', f.getId()); }   // 공유 설정 없음 = 운영자만
   return f;
 }
 /** 사진 지우기. who = 사진 주인의 회원 해시(그 표의 '회원' 값) — 꼭 넘길 것 */
@@ -8586,7 +8589,7 @@ function dpNearOk(officeKey, key) {
 function dpFolder() {
   const P = PropertiesService.getScriptProperties(); let f = null; const id = P.getProperty('DP_PHOTO_FOLDER');
   try { f = id ? DriveApp.getFolderById(id) : null; } catch (e) { f = null; }
-  if (!f) { f = DriveApp.createFolder(SITE_NAME + ' 동네 파트너 사진'); P.setProperty('DP_PHOTO_FOLDER', f.getId()); }   // 공유 없음 — 운영자가 확인한 사진만 파일마다 링크 공개
+  if (!f) { folderOld('DP_PHOTO_FOLDER', id); f = DriveApp.createFolder(SITE_NAME + ' 동네 파트너 사진'); P.setProperty('DP_PHOTO_FOLDER', f.getId()); }   // 공유 없음 — 운영자가 확인한 사진만 파일마다 링크 공개
   return f;
 }
 function dpSavePhoto(img, prefix, who) {
@@ -9339,7 +9342,7 @@ function mvReview(b) {
 function mvFolder() {
   const P = PropertiesService.getScriptProperties(); let f = null; const id = P.getProperty('MV_FILE_FOLDER');
   try { f = id ? DriveApp.getFolderById(id) : null; } catch (e) { f = null; }
-  if (!f) { f = DriveApp.createFolder(SITE_NAME + ' 이사업체 증빙'); P.setProperty('MV_FILE_FOLDER', f.getId()); }   // 공유 없음 — 운영자만
+  if (!f) { folderOld('MV_FILE_FOLDER', id); f = DriveApp.createFolder(SITE_NAME + ' 이사업체 증빙'); P.setProperty('MV_FILE_FOLDER', f.getId()); }   // 공유 없음 — 운영자만
   return f;
 }
 function mvSaveFile(img, who) {
@@ -12612,7 +12615,7 @@ const CS_PROOF_MAX = 3000000;
 function csProofFolder() {
   const P = PropertiesService.getScriptProperties(); let f = null; const id = P.getProperty('CS_PROOF_FOLDER');
   try { f = id ? DriveApp.getFolderById(id) : null; } catch (e) { f = null; }
-  if (!f) { f = DriveApp.createFolder(SITE_NAME + ' 전문가 증빙(확인 뒤 자동 삭제)'); P.setProperty('CS_PROOF_FOLDER', f.getId()); }
+  if (!f) { folderOld('CS_PROOF_FOLDER', id); f = DriveApp.createFolder(SITE_NAME + ' 전문가 증빙(확인 뒤 자동 삭제)'); P.setProperty('CS_PROOF_FOLDER', f.getId()); }
   return f;
 }
 function csProofSave(type, b64, id, who) {
