@@ -181,8 +181,9 @@ function dpPickPost(posts, dayYmd, prevPid) {
   const other = ok.find(x => x.p.pid !== prevPid);
   return (ok[0].p.pid === prevPid && other ? other : ok[0]).p;
 }
-/** 후기로 광고 자리를 잠시 멈출지: 후기 10건 이상이면서 보정 평점 3.5 미만일 때만(후기가 적은 곳은 멈추지 않음) */
-function dpHold(v) { return !!v && Number(v.n) >= DP_RULE.revMin && Number(v.sc) < DP_RULE.revLow; }
+/** 후기로 광고 자리를 잠시 멈출지: '실제 상담·거래가 확인된 후기'(vn·vsc)가 10건 이상이면서 그 보정 평점이 3.5 미만일 때만.
+    지금 후기는 전화·카톡 단추를 누른 기록만 확인해서(실상담 확인 없음) vn 이 없음 → 멈추지 않음. 확인 절차를 만든 뒤 reviewStats 가 vn·vsc 를 주면 그때부터 적용 */
+function dpHold(v) { return !!v && Number(v.vn) >= DP_RULE.revMin && Number(v.vsc) < DP_RULE.revLow; }
 /** 한 동의 파트너 순서(대표 2026-12-31): 오늘 글이 실린 파트너 → 이용 등급 높은 순 → 후기 보정 평점 높은 순(후기가 없으면 전체 평균으로 봄) → 창립 파트너 → 최근 7일 안에 글을 쓴 파트너 → 날마다 순서를 돌림.
     후기 때문에 광고 자리가 멈춘 곳은 등급과 관계없이 맨 뒤(목록에서 지우지는 않음). info = { pid: { tier(숫자), rv: { n, sc } } } */
 function dpOrder(pids, pickPid, activeSet, dayYmd, foundSet, info) {

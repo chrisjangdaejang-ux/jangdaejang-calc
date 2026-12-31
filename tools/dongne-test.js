@@ -547,9 +547,24 @@ check('끊긴 지 30일 안에 다시 가입하면 플러스 포함 이어 받�
   check('일반 등록 → 대표 파트너로 바로 바꾸기(본인이 누른 때만, 다른 동은 안 됨)', N.post({ action: 'dpClaim', s: us[24], key: '11680|대치동' }).ok === false && N.post({ action: 'dpClaim', s: us[24], key: '11680|개포동' }).wasListing === true && !N.T.dpAll().find(p => p.id === id[24]).listing);
   check('대표 파트너는 제안 없이 받기 불가', N.post({ action: 'dpClaim', s: us[0], key: '11680|개포동' }).ok === false);
   /* 순서 규칙 */
-  const day = '2026-12-31', I = { a: { tier: 1, rv: { n: 20, sc: 4.2 } }, b: { tier: 1, rv: { n: 20, sc: 4.8 } }, c: { tier: 3, rv: { n: 5, sc: 3.9 } }, d: { tier: 2, rv: null }, e: { tier: 3, rv: { n: 12, sc: 3.1 } }, f: { tier: 1, rv: { n: 2, sc: 3.0 } } };
+  const day = '2026-12-31', I = { a: { tier: 1, rv: { n: 20, sc: 4.2 } }, b: { tier: 1, rv: { n: 20, sc: 4.8 } }, c: { tier: 3, rv: { n: 5, sc: 3.9 } }, d: { tier: 2, rv: null }, e: { tier: 3, rv: { n: 12, sc: 3.1, vn: 12, vsc: 3.1 } }, f: { tier: 1, rv: { n: 2, sc: 3.0 } } };
   check('순서: 등급 → 후기 → 후기 10건 이상·3.5 미만은 맨 뒤(목록에는 남음)', C.dpOrder(['a', 'b', 'c', 'd', 'e', 'f'], '', {}, day, {}, I).join('') === 'cdbafe', C.dpOrder(['a', 'b', 'c', 'd', 'e', 'f'], '', {}, day, {}, I));
-  check('광고 자리 멈춤 기준: 9건은 안 멈춤 · 10건 3.5 는 안 멈춤 · 10건 3.49 멈춤', !C.dpHold({ n: 9, sc: 1 }) && !C.dpHold({ n: 10, sc: 3.5 }) && C.dpHold({ n: 10, sc: 3.49 }) && !C.dpHold(null));
+  check('광고 자리 멈춤: 확인된 후기 10건 이상·3.5 미만일 때만(단추 기록뿐인 후기로는 멈추지 않음)', !C.dpHold({ n: 50, sc: 1 }) && !C.dpHold({ vn: 9, vsc: 1 }) && !C.dpHold({ vn: 10, vsc: 3.5 }) && C.dpHold({ vn: 10, vsc: 3.49 }) && !C.dpHold(null));
+  /* 멈춘 곳은 사무소가 1~4곳인 동에서도 카드에 오르지 않고 목록에 남음 · 등록번호 표기가 달라도 이어짐 (ChatGPT QA 12/31) */
+  for (let c = 1; c <= 4; c++) { const Q = server({ open: true, fetch: fakeFetch, props: { DATA_GO_KR_KEY: 'k' } }), pid = [], st = {}, ag = [];
+    for (let i = 0; i < c; i++) { const rg = '11680-2020-1' + (1000 + i), x = REG[rg], s = Q.addUser('h' + i); pid.push(Q.post(app0({ s, office: x.medOfficeNm, reg: rg, name: x.rprsvNm, mail: 'h' + i + '@example.com', tel: '02' + (30000000 + i) })).id);
+      ag.push({ id: 'A' + i, reg: i ? rg : rg.replace(/-/g, '') }); st['A' + i] = i ? { n: 20, sc: 4.9, avg: 5 } : { n: 10, sc: 1.5, avg: 1, vn: 10, vsc: 1.5 }; }
+    Q.ctx.reviewStats = () => st; Q.ctx.agents = () => ag; Q.T.dpPickReset(); const z = Q.T.dpSection([{ g: '11680', dn: '개포동' }], [], Q.T.ymd(new Date())).list[0], cd = z.partners.map(p => p.id), li = z.listing.map(p => p.id);
+    check(`멈춘 사무소 1곳 + 정상 ${c - 1}곳: 카드 ${Math.min(3, c - 1)} · 목록 맨 뒤에 남음`, cd.length === Math.min(3, c - 1) && !cd.includes(pid[0]) && li[li.length - 1] === pid[0] && cd.length + li.length === c, [cd, li, pid]); }
+  /* 제한이 있던 때의 대기·제안 → 제한 없음으로 바뀐 뒤 */
+  { const Q = server({ open: true, fetch: fakeFetch, props: { DATA_GO_KR_KEY: 'k', DP_SETTINGS: JSON.stringify({ DONG_LIMIT: 1, LISTING_TIER_ENABLED: true }) } }), s = ['a', 'b', 'c', 'd'].map(x => Q.addUser(x)), ap = (i, t) => { const rg = '11680-2020-1' + (1000 + i), x = REG[rg]; return Q.post(app0({ s: s[i], office: x.medOfficeNm, reg: rg, name: x.rprsvNm, mail: 'w' + i + '@example.com', tel: '02' + (30000000 + i), tier: t })); };
+    const a = ap(0), b = ap(1), d = ap(3); check('준비: 1자리일 때 둘째·넷째는 대기', a.got.length === 1 && b.wait.length === 1 && d.wait.length === 1); Q.post({ action: 'dpCancel', s: s[0] }); const pa = Q.T.dpAll().find(p => p.id === a.id); Q.sheets['동네파트너'].rows[pa.row - 1][Q.T.DPC['상태']] = '해지'; vm.runInContext("dpRelease('11680|개포동','')", Q.ctx); const off = JSON.parse(Q.props.DP_OFFER || '{}')['11680|개포동']; check('준비: 둘째에게 48시간 제안', off && off.pid === b.id, off);
+    ap(2, 'listing'); Q.props.DP_SETTINGS = JSON.stringify({ LISTING_TIER_ENABLED: true }); vm.runInContext('DP_RULE.slots = 0', Q.ctx);
+    check('바뀐 직후 참여 수는 실제 대표만(제안은 세지 않음)', Q.post({ action: 'dpSlots', s: s[1], keys: ['11680|개포동'] }).slots['11680|개포동'].used === 0);
+    check('일반 등록이 먼저 바꿔도 둘째의 제안은 그대로', Q.post({ action: 'dpClaim', s: s[2], key: '11680|개포동' }).ok && JSON.parse(Q.props.DP_OFFER)['11680|개포동'].pid === b.id);
+    const o = JSON.parse(Q.props.DP_OFFER); o['11680|개포동'].until = 1; Q.props.DP_OFFER = JSON.stringify(o); Q.T.dpOfferTick();
+    check('둘째는 제안 시간이 지나도 바로 받을 수 있음', Q.post({ action: 'dpClaim', s: s[1], key: '11680|개포동' }).ok); check('넷째(대기만)도 바로 받음', Q.post({ action: 'dpClaim', s: s[3], key: '11680|개포동' }).ok);
+    check('세 곳 모두 참여 · 한 번 더 눌러도 두 번 더해지지 않음', Q.post({ action: 'dpSlots', s: s[1], keys: ['11680|개포동'] }).slots['11680|개포동'].used === 3 && Q.post({ action: 'dpClaim', s: s[3], key: '11680|개포동' }).ok === false); check('대기 끄기도 됨', Q.post({ action: 'dpWait', s: s[1], key: '11680|대치동', off: true }).ok); }
   check('후기가 없는 새 사무소는 전체 평균으로 봄(나쁜 평점보다 뒤로 밀리지 않음)', C.dpOrder(['x', 'y'], '', {}, day, {}, { '*': { mid: 4.3 }, x: { tier: 1, rv: { n: 4, sc: 3.8 } }, y: { tier: 1 } }).join('') === 'yx');
   const first = new Set(); for (let i = 0; i < 20; i++) first.add(C.dpOrder(['p', 'q', 'r', 's'], '', {}, C.dpAddDays(day, i), {}, {})[0]); check('조건이 같으면 날마다 돌아가며 앞에', first.size === 4, [...first]);
 }

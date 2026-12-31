@@ -180,7 +180,7 @@ select,.f input[type=text],.f input[type=tel],.f input[type=email]{min-height:46
         return '<div class="dg"><b>' + esc(k.dn) + '</b><span class="s">' + (k.office ? '사무소 동 · ' : '') + (me.listing ? '일반 등록' : '함께하는 사무소 ' + k.used + '곳') + (k.swap && !k.swap.ok ? ' · ' + k.swap.wait + '일 뒤 바꾸기 가능' : '') + '</span><span class="sp"></span>'
           + (k.office ? '' : '<button type="button" class="btn" data-swap="' + esc(k.k) + '"' + (k.swap && !k.swap.ok ? ' disabled' : '') + '>다른 동으로 바꾸기</button><button type="button" class="btn" data-drop="' + esc(k.k) + '">빼기</button>') + '</div>';
       }).join('') + '</div>'
-      + (me.waits.length ? '<p style="margin-top:8px">대기 중: ' + me.waits.map(function (k) { return esc(C.dpSplit(k).dn); }).join(', ') + '</p>' : '')
+      + (me.waits.length ? '<p style="margin-top:8px">이제 자리 제한이 없어 대기하던 동을 바로 받을 수 있어요.</p>' + me.waits.map(function (k) { return '<div class="dg"><b>' + esc(C.dpSplit(k).dn) + '</b><span class="sp"></span><button type="button" class="btn primary" data-claim="' + esc(k) + '">바로 받기</button></div>'; }).join('') : '')
       + '<div class="acts"><button type="button" class="btn" id="nearGo">가까운 동 보기·더하기</button></div><div id="nearBox"></div><div id="dmsg"></div></section>';
   }
   function profileHtml(me) {

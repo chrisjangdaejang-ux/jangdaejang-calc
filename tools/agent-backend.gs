@@ -8031,8 +8031,9 @@ function dpPickPost(posts, dayYmd, prevPid) {
   const other = ok.find(x => x.p.pid !== prevPid);
   return (ok[0].p.pid === prevPid && other ? other : ok[0]).p;
 }
-/** 후기로 광고 자리를 잠시 멈출지: 후기 10건 이상이면서 보정 평점 3.5 미만일 때만(후기가 적은 곳은 멈추지 않음) */
-function dpHold(v) { return !!v && Number(v.n) >= DP_RULE.revMin && Number(v.sc) < DP_RULE.revLow; }
+/** 후기로 광고 자리를 잠시 멈출지: '실제 상담·거래가 확인된 후기'(vn·vsc)가 10건 이상이면서 그 보정 평점이 3.5 미만일 때만.
+    지금 후기는 전화·카톡 단추를 누른 기록만 확인해서(실상담 확인 없음) vn 이 없음 → 멈추지 않음. 확인 절차를 만든 뒤 reviewStats 가 vn·vsc 를 주면 그때부터 적용 */
+function dpHold(v) { return !!v && Number(v.vn) >= DP_RULE.revMin && Number(v.vsc) < DP_RULE.revLow; }
 /** 한 동의 파트너 순서(대표 2026-12-31): 오늘 글이 실린 파트너 → 이용 등급 높은 순 → 후기 보정 평점 높은 순(후기가 없으면 전체 평균으로 봄) → 창립 파트너 → 최근 7일 안에 글을 쓴 파트너 → 날마다 순서를 돌림.
     후기 때문에 광고 자리가 멈춘 곳은 등급과 관계없이 맨 뒤(목록에서 지우지는 않음). info = { pid: { tier(숫자), rv: { n, sc } } } */
 function dpOrder(pids, pickPid, activeSet, dayYmd, foundSet, info) {
@@ -8228,7 +8229,7 @@ function bEnt(P, k) {
 function dpHolds(p) { return DP_HOLD.indexOf(p.st) >= 0; }
 function dpTaken(all, exceptId) {
   const m = {}; all.filter(p => dpHolds(p) && !p.listing && p.id !== exceptId).forEach(p => p.keys.forEach(s => { m[s.k] = (m[s.k] || 0) + 1; }));
-  const O = dpOffers(), now = Date.now(); Object.keys(O).forEach(k => { const o = O[k]; if (o && o.pid && o.pid !== exceptId && Number(o.until) > now) m[k] = (m[k] || 0) + 1; });   // 48시간 받기 제안 중인 자리
+  const O = isFinite(dpSlotsOf('')) ? dpOffers() : {}, now = Date.now(); Object.keys(O).forEach(k => { const o = O[k]; if (o && o.pid && o.pid !== exceptId && Number(o.until) > now) m[k] = (m[k] || 0) + 1; });   // 48시간 받기 제안 중인 자리
   return m;
 }
 function dpOffers() { return parseJ(PropertiesService.getScriptProperties().getProperty('DP_OFFER'), {}) || {}; }
@@ -8576,12 +8577,12 @@ function dpSwap(b) {
 }
 function dpWaitJoin(b) {
   dpGate(b);
-  if (!isFinite(dpSlotsOf(''))) throw new Error('이제 동마다 자리 제한이 없어요. [더하기]로 바로 받을 수 있어요.');
   const u = sessionUser(b.s), me = dpMeOf(u); if (!me || !dpHolds(me)) throw new Error('파트너 정보를 찾지 못했어요.');
   const k = String(b.key || '');
   if (!/^\d{5}\|[가-힣0-9·.]{1,20}$/.test(k) || me.keys.some(s => s.k === k)) throw new Error('대기할 동을 다시 골라 주세요.');
   if (!dpNearOk(dpKey(me.g, me.dn), k)) throw new Error('사무소 동과 가까운 동만 대기할 수 있어요.');
   if (b.off) { dpWaitDrop(me.id, k); return { ok: true, off: true }; }
+  if (!isFinite(dpSlotsOf(''))) throw new Error('이제 동마다 자리 제한이 없어요. [더하기]로 바로 받을 수 있어요.');
   if (dpWaits().some(o => String(o.r[DPWC['파트너']]) === me.id && String(o.r[DPWC['동']]) === k)) return { ok: true, already: true };
   dpSheet(SH_DPW).appendRow([new Date(), k, me.id, '대기', '']);
   const n = dpWaits().filter(o => String(o.r[DPWC['동']]) === k).findIndex(o => String(o.r[DPWC['파트너']]) === me.id) + 1;
@@ -8613,10 +8614,12 @@ function dpRelease(k, exceptPid) {
 function dpClaim(b) {
   dpGate(b);
   const u = sessionUser(b.s), me = dpMeOf(u), k = String(b.key || ''), O = dpOffers(), o = O[k];
-  /* 자리 제한이 없으면 일반 등록 회원은 제안을 기다리지 않고 사무소 동의 대표 파트너로 바꿀 수 있음(본인이 누른 때만) */
-  const free = !!me && me.listing && !isFinite(dpSlotsOf(k)) && k === dpKey(me.g, me.dn) && !b.no;
+  /* 자리 제한이 없으면 제안을 기다리지 않음(본인이 누른 때만): 사무소 동, 또는 예전에 대기를 걸어 둔 동. 다른 분의 제안·대기는 건드리지 않음 */
+  const free = !!me && dpHolds(me) && !isFinite(dpSlotsOf(k)) && !b.no && !me.keys.some(s => s.k === k && !me.listing)
+    && (k === dpKey(me.g, me.dn) || (!me.listing && dpWaits().some(w => String(w.r[DPWC['파트너']]) === me.id && String(w.r[DPWC['동']]) === k)));
+  if (free && !me.listing && me.keys.length >= dpCap()) throw new Error('받을 수 있는 동 수를 다 채웠어요. 다른 동을 뺀 뒤 다시 눌러 주세요.');
   if (!free && (!me || !o || o.pid !== me.id || !(Number(o.until) > Date.now()))) throw new Error('받을 수 있는 자리가 없어요. 48시간이 지났거나 다른 분께 넘어갔어요.');
-  if (o) { o.pid = ''; dpOffersPut(O); }
+  const mine = !!o && o.pid === me.id; if (mine) { o.pid = ''; dpOffersPut(O); }
   if (b.no) { dpRelease(k, me.id); return { ok: true, passed: true }; }
   const t = ymd(new Date());
   if (me.listing) {
@@ -8624,7 +8627,7 @@ function dpClaim(b) {
     dpSet(me.row, '묶음', !me.bundleLost && dpBundleOk(t) ? 'Y' : '');
   } else dpSet(me.row, '동목록', JSON.stringify(me.keys.concat([{ k: k, at: t, sw: '' }])));
   dpSet(me.row, '수정일', new Date()); dpWaitDrop(me.id, k);
-  const O2 = dpOffers(); delete O2[k]; dpOffersPut(O2);
+  if (mine) { const O2 = dpOffers(); delete O2[k]; dpOffersPut(O2); }
   dpPickReset();
   return { ok: true, key: k, wasListing: !!me.listing };
 }
@@ -9568,7 +9571,7 @@ function dpPickDay(day) {
     Object.keys(latest).forEach(pid => { lines[pid] = dpFirstLine(latest[pid].text); });
     const p = dpPickFeatured(mine, day, { prev: prev[k] || '', last: FE[k] || {}, days: days });
     const active = {}; Object.keys(latest).forEach(pid => { active[pid] = 1; });
-    by[k] = { post: p ? { id: p.id, pid: p.pid, tn: p.tn, text: p.text, img: p.img, at: p.at, help: p.help } : null, pids: dpOrder(byKey[k], p ? p.pid : '', active, day, found, info), lines: lines };
+    by[k] = { post: p ? { id: p.id, pid: p.pid, tn: p.tn, text: p.text, img: p.img, at: p.at, help: p.help } : null, pids: dpOrder(byKey[k], p ? p.pid : '', active, day, found, info), held: byKey[k].filter(id => dpHold(info[id].rv)), lines: lines };
     if (p) picked[k] = p.pid;
   });
   const list = {};
@@ -9590,8 +9593,10 @@ function dpTier(p) { return p.listing ? 0 : 1; }
 /** 파트너 → 구 단위 제휴(agent)의 손님 후기(등록번호가 같은 사무소). 못 읽으면 후기 없음으로 봄 */
 function dpReviews(all) {
   try { const st = reviewStats(), ids = Object.keys(st); if (!ids.length) return { of: {}, mid: 0 };
-    const reg = {}; agents().forEach(a => { const r = String(a.reg || '').replace(/\s/g, ''); if (r && st[a.id] && (!reg[r] || st[a.id].n > reg[r].n)) reg[r] = { n: st[a.id].n, sc: st[a.id].sc }; });
-    const of = {}; all.forEach(p => { const v = reg[String(p.reg || '').replace(/\s/g, '')]; if (v) of[p.id] = v; });
+    const no = x => String(x || '').replace(/\D/g, ''), reg = {};               // 하이픈·띄어쓰기가 달라도 같은 등록번호. 같은 사무소로 여러 번 등록했으면 후기를 합쳐 셈
+    agents().forEach(a => { const r = no(a.reg), v = st[a.id]; if (r.length < 8 || !v) return; const c = reg[r] = reg[r] || { n: 0, sc: 0, vn: 0, vsc: 0 }, vn = Number(v.vn) || 0;
+      c.sc = (c.sc * c.n + v.sc * v.n) / (c.n + v.n); c.n += v.n; if (vn) { c.vsc = (c.vsc * c.vn + Number(v.vsc) * vn) / (c.vn + vn); c.vn += vn; } });
+    const of = {}; all.forEach(p => { const v = reg[no(p.reg)]; if (v) of[p.id] = v; });
     return { of: of, mid: ids.reduce((t, k) => t + st[k].avg * st[k].n, 0) / ids.reduce((t, k) => t + st[k].n, 0) };
   } catch (e) { return { of: {}, mid: 0 }; }
 }
@@ -9604,14 +9609,16 @@ function dpSection(areas, apts, day, aptDong) {
     dpAreaDongs(a, keys, ad, day).forEach(k => {
       if (seen[k]) return; seen[k] = 1;
       const x = D.by[k] || { post: null, pids: [], lines: {} }, fp = x.post ? x.post.pid : '';
-      const partners = x.pids.slice(0, DP_RULE.cards).map(id => D.cards[id] && Object.assign({}, D.cards[id], { line: id === fp ? '' : (x.lines[id] || '') })).filter(Boolean);
-      const listing = x.pids.slice(DP_RULE.cards).concat((D.list || {})[k] || []).map(id => D.cards[id]).filter(Boolean).map(cd => ({ id: cd.id, office: cd.office, reg: cd.reg, name: cd.name, verified: cd.verified }));
+      const held = x.held || [], okP = x.pids.filter(id => held.indexOf(id) < 0);   // 광고 자리가 멈춘 곳은 자리가 비어도 카드에 올리지 않고 목록 맨 뒤에
+      const partners = okP.slice(0, DP_RULE.cards).map(id => D.cards[id] && Object.assign({}, D.cards[id], { line: id === fp ? '' : (x.lines[id] || '') })).filter(Boolean);
+      const listing = okP.slice(DP_RULE.cards).concat((D.list || {})[k] || [], held).map(id => D.cards[id]).filter(Boolean).map(cd => ({ id: cd.id, office: cd.office, reg: cd.reg, name: cd.name, verified: cd.verified }));
       if (partners.length || listing.length) out.push({ key: k, dn: dpSplit(k).dn, gn: a.gn || '', post: x.post, partners: partners, listing: listing });
     });
   });
+  const heldAll = {}; Object.keys(D.by).forEach(k => (D.by[k].held || []).forEach(id => { heldAll[id] = 1; }));
   const best = D.best && D.best.w ? D.best : null, gs = (areas || []).filter(a => !a.dn).map(a => a.g);
   const bestFor = best ? gs.map(g => best.byG && best.byG[g]).filter(Boolean)[0] || '' : '';
-  return { list: out.slice(0, 4), best: bestFor && best.posts && best.posts[bestFor] ? best.posts[bestFor] : null };
+  return { list: out.slice(0, 4), best: bestFor && best.posts && best.posts[bestFor] && !heldAll[(best.posts[bestFor].card || {}).id] ? best.posts[bestFor] : null };
 }
 /** 사무소 보기(이 동네 중개사·파트너 카드 공통): 이름·주소·등록 확인 표시. 전화번호는 reveal 때만(누른 수 기록) */
 function dpOffice(b) {
