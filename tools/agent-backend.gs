@@ -3464,7 +3464,7 @@ function wdAudit() {
   /* 사진 폴더: 지금 폴더 + 바뀌기 전 폴더(_OLD) + 올리는중 줄에 적힌 폴더를 겹치지 않게 모두. 못 연 폴더는 0 이라고 하지 않고 밝힘 */
   const ups = trsRows().filter(o => String(o.r[4]) !== TRS_OK && String(o.r[0]).indexOf(TRS_UP) === 0).map(o => String(o.r[0]).slice(TRS_UP.length).split(':'));
   [['CM_VERIFY_FOLDER', '실거주 인증 사진'], ['CS_PROOF_FOLDER', '전문가 증빙'], ['MV_FILE_FOLDER', '이사업체 증빙'], ['DP_PHOTO_FOLDER', '동네 파트너 사진']].forEach(([key, nm]) => {
-    const dirs = {}, L = [P.getProperty(key)].concat(parseJ(P.getProperty(key + '_OLD'), []) || [], ups.filter(m => m[1] === key).map(m => m[0])).filter(x => x && !dirs[x] && (dirs[x] = 1)), seen = {}; let n = 0, bad = 0;
+    const dirs = {}, L = [P.getProperty(key)].concat(folderOlds(key), ups.filter(m => m[1] === key).map(m => m[0])).filter(x => x && !dirs[x] && (dirs[x] = 1)), seen = {}; let n = 0, bad = 0;
     L.forEach(id => { try { const it = DriveApp.getFolderById(id).getFiles(); while (it.hasNext()) { const f = it.next().getId(); if (!used[f] && !seen[f]) { seen[f] = 1; n++; } } } catch (e) { bad++; } });
     if (n) files[nm] = n; if (bad) unknown.push(`${nm} 폴더 ${bad}곳(열지 못함)`); });
   if (ups.length) files['올리다 확인이 끝나지 않은 기록(사진 수 아님)'] = ups.length;
@@ -3534,7 +3534,8 @@ function fileNew(folder, key, blob, name, who) {
   return folder.createFile(blob).getId();
 }
 /** 폴더를 못 열어 새로 만들 때 예전 폴더 번호를 남겨 둠(남은 자료 조사 때 함께 훑음) */
-function folderOld(key, id) { if (!id) return; const P = PropertiesService.getScriptProperties(), L = parseJ(P.getProperty(key + '_OLD'), []) || []; if (L.indexOf(id) < 0) P.setProperty(key + '_OLD', JSON.stringify(L.concat([id]).slice(-50))); }
+function folderOld(key, id) { if (id) PropertiesService.getScriptProperties().setProperty(key + '_OLD_' + id, ymd(new Date())); }   // 폴더마다 한 칸 — 개수 제한 없음(오래된 번호가 조용히 빠지지 않게)
+function folderOlds(key) { const P = PropertiesService.getScriptProperties(), pre = key + '_OLD_'; return Object.keys(P.getProperties()).filter(k => k.indexOf(pre) === 0).map(k => k.slice(pre.length)).concat(parseJ(P.getProperty(key + '_OLD'), []) || []); }
 /** 지금 표에 적혀 있는 회원 사진 번호 */
 function trsUsed() {
   const o = {}, add = (n, c) => { const sh = book().getSheetByName(n); if (sh && sh.getLastRow() > 1) sh.getDataRange().getValues().slice(1).forEach(r => { if (r[c]) o[String(r[c])] = 1; }); };
