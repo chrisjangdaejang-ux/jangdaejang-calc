@@ -253,7 +253,7 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
     const R = [mk(100000, 100, 50), mk(120000, 110, 60), mk(90000, 80, 40), mk(30000, 50, 15, 1), mk(20000, 40, 10, 1)];
     const land = L.summary('land', R), bldg = L.summary('bldg', R), comm = L.summary('comm', R);
     assert.equal(land.mn, 3); assert.equal(land.un, 5); assert.equal(land.ush, 2);
-    assert.equal(land.umed, L.med(R.map(r => L.unit(r.amt, r.area))));
+    assert.equal(land.umed, Math.round(L.med(R.map(r => L.unit(r.amt, r.area)))));
     assert.equal(bldg.lun, 5); assert.equal(bldg.lush, 2); assert.equal(bldg.un, 3);
     assert.equal(comm.un, 3); assert.equal(comm.ush, 0);
     assert.equal(land.med, L.med([100000, 120000, 90000]));
