@@ -952,7 +952,7 @@
     }
     /* 같은 구 아파트 평균과 3.3㎡당 전셋값 비교(다른 줄이 모자랄 때 채움) */
     if (apt && j && c.area > 0 && c.gLast && c.gLast.v > 0) {
-      const per = j / c.area * 3.3058, gv = c.gLast.v, dv = per / gv - 1, same = Math.abs(dv) < 0.02;
+      const per = j / c.area * 400 / 121, gv = c.gLast.v, dv = per / gv - 1, same = Math.abs(dv) < 0.02;
       const t = `3.3㎡당 전셋값 ${manS(per)} 원 — ${SG} 아파트 평균(${manS(gv)} 원)${same ? '과 비슷해요.' : `보다 ${Math.round(Math.abs(dv) * 100)}% ${dv > 0 ? '높아요' : '낮아요'}.`}`;
       const fact = `${nm}${bandTxt} 전세 시세 ${J(won(j), '을', '를')} 전용 ${r1(c.area)}㎡로 나눠 3.3㎡당 값으로 바꾸면 ${manS(per)} 원이에요.`;
       const cmp = `${SG} 아파트 전체 전셋값은 ${ymKo(c.gLast.at)} 기준 3.3㎡당 ${manS(gv)} 원이에요.`;
@@ -1021,7 +1021,7 @@
       const dv = b.pp / dmm.m - 1, same = Math.abs(dv) < 0.02;
       const all = (c.allB || []).filter(x => x.pp > 0 && x.l > 0 && !(x.l > x.a * 4)).map(x => x.pp), gm = all.length >= 5 ? median(all) : null;
       const t = `대지지분 3.3㎡당 가격 ${manS(b.pp)} 원 — ${D} 빌라 중간값(${manS(dmm.m)} 원, ${n0(dmm.c)}건)${same ? '과 비슷해요.' : `보다 ${Math.round(Math.abs(dv) * 100)}% ${dv > 0 ? '비싸요' : '싸요'}.`}`;
-      const fact = `${A} 최근 거래가 ${won(b.p)}, 대지권 ${r1(b.l)}㎡(${r1(b.l / 3.3058)}평)라 대지지분 3.3㎡당 가격가 ${manS(b.pp)} 원이에요.`;
+      const fact = `${A} 최근 거래가 ${won(b.p)}, 대지권 ${r1(b.l)}㎡(${r1(b.l * 121 / 400)}평)라 대지지분 3.3㎡당 가격가 ${manS(b.pp)} 원이에요.`;
       const zi = z0 && z0.pin && z0.pout && z0.pin[0] && z0.pout[0] ? z0 : null;
       const cmp = [`${D} 빌라 최근 12개월 ${n0(dmm.c)}건의 대지지분 3.3㎡당 가격 중간값은 ${manS(dmm.m)} 원이에요.`, gm ? `${SG} 빌라 ${n0(all.length)}곳 중간값은 ${manS(gm)} 원이에요.` : '',
         zi ? `${zi.n} 구역 안 거래는 ${manS(zi.pin[0])} 원(${zi.pin[1]}건), 같은 동 구역 밖은 ${manS(zi.pout[0])} 원(${zi.pout[1]}건)이에요.` : ''].filter(Boolean).join(' ');
@@ -1056,7 +1056,7 @@
       const t = `최근 거래 ${won(b.p)}(${at}, 전용 ${r1(b.a)}㎡)` + (md ? ` — 전용 ㎡당 ${manS(per)} 원으로 ${D} 빌라 중간값(${manS(md)} 원)${same ? '과 비슷해요.' : `보다 ${Math.round(Math.abs(dv) * 100)}% ${dv > 0 ? '비싸요' : '싸요'}.`}` : '예요.');
       const fact = `${A} ${at}에 전용 ${r1(b.a)}㎡가 ${won(b.p)}에 거래됐어요(전용 ㎡당 ${manS(per)} 원).`;
       const cmp = md ? `최근 거래가 있는 ${D} 빌라 ${ps.length}곳의 전용 ㎡당 거래가 중간값은 ${manS(md)} 원이에요.` : '';
-      const so = md ? `그래서 같은 넓이(전용 ${r1(b.a)}㎡)를 ${D} 중간 수준 값으로 사면 약 ${won(md * b.a)}이에요.` : `그래서 전용 3.3㎡(1평)당 ${manS(per * 3.3058)} 원에 거래된 셈이에요.`;
+      const so = md ? `그래서 같은 넓이(전용 ${r1(b.a)}㎡)를 ${D} 중간 수준 값으로 사면 약 ${won(md * b.a)}이에요.` : `그래서 전용 3.3㎡(1평)당 ${manS(per * 400 / 121)} 원에 거래된 셈이에요.`;
       L.push({ k: 'deal', t, d: [fact, cmp, '', so] });
     }
     return mk('villa', head, L, { names: [nm, D, SG, z0 && z0.n, b.n].filter(Boolean) });

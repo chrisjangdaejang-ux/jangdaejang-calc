@@ -141,7 +141,7 @@
   function dongLine(h, d, area) {
     const s = h && h.dss && h.dss[d]; if (!s || !h.hm || !h.to) return null;
     const months = monthsFrom(h.hm, h.to), n = months.length, a = new Array(n).fill(0);
-    for (let k = 1; k < s.length; k++) { const i = s[0] + k - 1; if (i >= 0 && i < n) a[i] = +s[k] > 0 ? Math.round(s[k] * 3.305785 * 10) / 10 : 0; }
+    for (let k = 1; k < s.length; k++) { const i = s[0] + k - 1; if (i >= 0 && i < n) a[i] = +s[k] > 0 ? Math.round(s[k] * 400 / 121 * 10) / 10 : 0; }
     return a.some(v => v > 0) ? { name: `${d} 빌라`, me: '이 건물', s: a, months, area } : null;
   }
 

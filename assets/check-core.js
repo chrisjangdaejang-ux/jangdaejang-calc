@@ -4,11 +4,11 @@
    - 붙여 넣은 매물 글은 이 기기 안에서만 읽어요(서버·통계로 보내지 않음). 금액은 주소(URL)에 절대 넣지 않아요.
      다른 화면에서 넘겨줄 때는 단지 키·평형·종류만 주소에, 금액·글은 sessionStorage(이 탭에만) 또는 # 뒤에만.
    - 숫자는 공개 실거래(국토교통부)에서 그대로 모은 값의 중간값·비율·순서뿐이에요. 점수·판정('투자가치 높음' 같은 말)은 만들지 않아요.
-   - 금액 단위: 만원. 면적: ㎡(전용). 1평 = 3.3058㎡.
+   - 금액 단위: 만원. 면적: ㎡(전용). 1평 = 400/121㎡(3.305785).
    window.JDJ_CHECK = { parse…, evaluate…, floorFactor…, prefillUrl…, seen… }  · node: module.exports 같은 것 */
 (function (root) {
   'use strict';
-  var PY = 3.3058;
+  var PY = 400 / 121;   // ㎡↔평 바꾸기 전용(엔진 평당가를 되돌리는 계산은 이 파일에 없음)
   var SEEN_KEY = 'jdj_check_seen', SEEN_MAX = 30, HAND_KEY = 'jdj_check_in';
   var MIN_DEALS = 3;                 // 비교에 쓰는 최소 거래 수(이보다 적으면 기간·범위를 넓히고 그렇다고 적어요)
 

@@ -14,7 +14,7 @@
   const AP = () => root.JDJ_APARCEL || req('./asst-parcel.js');
   const API0 = () => (root.JDJ_AGENTS && root.JDJ_AGENTS.api) || 'https://script.google.com/macros/s/AKfycbyFwqwleAfwHoVSfWHyFVnszvc0fCjsG-WcEVkxRqUz_FmmL4bL-RymfPc3Eh_aNcrRpQ/exec';
   const WK = () => String((root.JDJ_SITE && root.JDJ_SITE.AI_WORKER_URL) || 'https://jipyebo-ai.chrisjangdaejang.workers.dev').replace(/\/+$/, '');
-  const PY = 3.305785;
+  const PY = 400 / 121;
   const med = a => { const b = a.filter(x => Number.isFinite(x)).sort((x, y) => x - y), k = b.length >> 1; return !b.length ? null : b.length % 2 ? b[k] : (b[k - 1] + b[k]) / 2; };
   const SIDO_RX = /^(전남광주통합특별시|[가-힣]+특별시|[가-힣]+광역시|[가-힣]+특별자치시|[가-힣]+특별자치도|[가-힣]+도)\s+/;
 

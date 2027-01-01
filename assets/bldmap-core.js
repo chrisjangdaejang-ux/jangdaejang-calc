@@ -7,7 +7,7 @@
    window.JDJ_BMAPC */
 (function (root) {
   'use strict';
-  const PY = 3.305785;
+  const PY = 400 / 121;
   const TYPES = {
     c: { id: 'c', name: '구분상가·사무실', short: '구분상가', color: '#7B3FC4', area: '전용' },
     g: { id: 'g', name: '통건물', short: '통건물', color: '#1F4E8C', area: '연면적' },

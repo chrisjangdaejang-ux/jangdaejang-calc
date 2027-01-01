@@ -166,7 +166,7 @@
   /* ---------- 동 카드 거래 목록(대표 12/25 19:50·19:51 — 상가·건물·토지도 그 동 거래를 한 건씩) ----------
      상가·건물: 구 파일(bmap/{구}.json, 최근 5년) 거래 그대로 · 토지: 공용 원자료(tx/land — trade-list loadTx, 해제 거래는 원자료 단계에서 뺌).
      지번은 받아도 쓰지 않아요(국토교통부가 가리거나 앞자리만 공개 — 보여 주지도 되살리지도 않음). 금액·면적은 원자료 값 그대로, ㎡당 = 금액 ÷ 면적, 3.3㎡당 = ㎡당 × 3.305785 */
-  const PY = 3.305785;
+  const PY = 400 / 121;
   const ymdOf = v => { const s = String(v || '').replace(/\D/g, ''); return s.length >= 8 ? +s.slice(0, 8) : 0; };
   /** 기간 시작(YYYYMMDD 숫자): 끝 날짜(YYYYMMDD 또는 YYYYMM) 포함 최근 y년 — 상가·건물 지도와 같은 계산(끝 달 포함 12×y 달) */
   function sinceOf(end, y) { const e = String(end || ''); return B().since(e.slice(0, 6), y); }

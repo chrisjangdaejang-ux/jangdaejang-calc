@@ -49,7 +49,8 @@
     const bands = {}; (D.bands || []).forEach(b => { bands[b.b] = b; });
     const cx = D.complexes || [];
     return (D.types || []).slice().sort((a, b) => a.area - b.area || a.price - b.price).map(t => {
-      const b = bandOf(t.area), B = bands[b], ppy = Math.round(t.price / (t.area / PY));
+      const b = bandOf(t.area), B = bands[b], ppy = Math.round(t.price / t.area * 400 / 121);   // 분양가를 새로 바꾸는 계산 = 400/121(주변 중간값을 금액으로 되돌리는 아래 줄만 엔진과 같은 PY)
+     
       const o = { ty: t.ty, name: tyName(t.ty), area: t.area, hh: t.hh, price: t.price, band: b, ppy };
       if (!B) return Object.assign(o, { lack: true });
       if (B.lease) return Object.assign(o, { lease: true });
