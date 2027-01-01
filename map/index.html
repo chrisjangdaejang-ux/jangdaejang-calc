@@ -126,6 +126,7 @@ body.jm-full>.top{position:relative;flex:none}
 .srch .clr{flex:none;border:0;background:none;font:inherit;font-size:13.5px;color:var(--sub2);min-width:44px;min-height:44px;cursor:pointer}
 .sres{position:absolute;left:0;right:0;top:100%;z-index:48;list-style:none;margin:6px 0 0;padding:6px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 24px rgba(25,45,50,.16);max-height:50vh;overflow:auto}
 .sres:empty{display:none}
+.mwrap:has(.sres:not(:empty)) .mtop{z-index:38}   /* 찾기 결과가 열려 있는 동안은 위 칸을 왼쪽 목록(30)·지역 분석·카드(35)보다 위로 — PC 에서 결과 아래쪽이 목록 밑에 깔려 눌리지 않던 것 */
 .sres button{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;border:0;background:none;font:inherit;padding:10px 12px;border-radius:10px;cursor:pointer;min-height:48px}
 .sres button:hover,.sres button:focus{background:var(--brand-soft)}
 .sres b{font-size:15.5px}
@@ -209,7 +210,7 @@ select.chip.on{background-color:var(--brand-soft);color:var(--brand-strong)}
 .mpop[hidden]{display:none}
 .mpop b{display:block;font-size:13px;font-weight:800;color:var(--blue);margin-bottom:2px}
 .mpop .x{position:absolute;right:0;top:0;width:44px;height:44px;border:0;background:none;font:inherit;font-size:17px;color:var(--sub2);cursor:pointer}
-.legend{position:absolute;left:calc(var(--ml) + 12px);bottom:calc(var(--mb) + 40px);z-index:25;background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.14);padding:8px 10px;font-size:12.5px;color:var(--sub);display:flex;flex-direction:column;gap:3px;max-width:calc(100% - 84px)}
+.legend{position:absolute;left:calc(var(--ml) + 12px);bottom:calc(var(--mb) + 40px);z-index:25;background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.14);padding:8px 10px;font-size:12.5px;color:var(--sub);display:flex;flex-direction:column;gap:3px;max-width:calc(100% - var(--ml) - 84px)}
 .legend:empty{display:none}
 .legend span{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .legend i{width:12px;height:12px;border-radius:4px;flex:none}
@@ -520,9 +521,9 @@ body.map-fs .mwrap{margin-bottom:0!important;--mt:0px!important;--ml:0px!importa
   .srch{flex:0 1 268px;min-width:190px;max-width:280px;margin:0}
   .srch input{font-size:14px}
   .row1{flex:1 1 auto;max-width:none;margin:0;flex-wrap:nowrap;align-items:center;gap:6px;min-width:0}
-  .row1>.cr-box{flex:0 1 auto;min-width:0}
+  .row1>.cr-box{flex:0 1 auto;min-width:0;overflow:hidden}   /* 좁은 PC(1024px)에서 카드를 열면 평형 단추가 [상세 필터]·[전체보기] 밑에 깔리던 것 → 그 줄 안에서 옆으로 넘김 */
   .row1>.cr-box>.cr-vp{position:static}
-  .row1>.cr-box>.cr-vp>.cr{flex-wrap:nowrap!important;overflow:visible!important;gap:4px;row-gap:0}
+  .row1>.cr-box>.cr-vp>.cr{flex-wrap:nowrap!important;overflow-x:auto!important;gap:4px;row-gap:0}
   .mtop .fil-ext{display:none;position:absolute;top:calc(100% + 6px);right:14px;z-index:46;width:min(640px,calc(100vw - 120px));max-width:calc(100% - 28px);padding:14px 16px;background:var(--surface,#fff);border:1.5px solid var(--brand-line,#B8DDD0);border-radius:16px;box-shadow:0 12px 32px rgba(25,45,50,.18);flex-wrap:wrap;gap:8px;align-items:center}
   .mtop .fil-ext.open{display:flex}
   .fil-pop-hd{display:flex;align-items:center;justify-content:space-between;width:100%;padding-bottom:6px;border-bottom:1px solid var(--line);margin-bottom:2px;font-size:13.5px;font-weight:800;color:var(--text)}
@@ -544,6 +545,7 @@ body.map-fs .mwrap{margin-bottom:0!important;--mt:0px!important;--ml:0px!importa
   .sheet .shead{margin:0 -20px;padding:16px 20px 8px;border-bottom:1px solid var(--line2)}.sheet .grab{display:none}
   .sheet .acts{bottom:0;margin-bottom:0;padding-bottom:20px}
   body.has-sheet .mtop{left:400px}}
+@media(min-width:900px) and (max-width:1199px){body.has-sheet .row1{flex-wrap:wrap}}   /* 카드가 열려 자리가 좁으면 평형 단추를 다음 줄로(마우스로는 옆으로 넘기기 어려움) */
 /* 휴대폰·작은 창: 높이는 화면 코드(setSheet)가 단계별로 정함 — 카드 아래 [시세·전망 보기][비교에 담기]는 늘 엄지 닿는 아래에 */
 @media(max-width:899px){
   .sheet{max-height:none;padding:0 18px;touch-action:pan-y}
