@@ -613,7 +613,7 @@
       const pendingLook = L => (ACON ? ACON.unresolved(L, { same: placeSame, codeName: sggName, kinds: x => typesIn(x, ''), area: AREQ }) : []);
       /* 두 곳 비교 대조(asst-tables cmpBad): 이번 조회와 앞 대화의 조회를 지역·조건·값으로 */
       const condX = x => { try { return ACON.condOfCall(x.tool, x.args || {}, { codeName: sggName, kinds: z => typesIn(z, ''), area: AREQ }).c; } catch (e) { return {}; } }, PTS = () => { const TB = ATB(); return LEAN && TB && TB.points ? HPT.concat(TB.points(used, condX)) : []; }, DJUSED = () => used.some(x => x && x.r && x.r.ok && /^(danji_compare|recent_trades|danji_find|danji_facility)$/.test(x.tool)), YP = () => used.flatMap(x => (x && x.r && x.r.ok && x.r.value && x.r.value.yoy_pairs) || []), NONE = () => used.map(x => x && x.r && x.r.value && x.r.value.none).filter(Boolean),
-        factBad = x => { const TB = ATB(); if (!LEAN || !TB || !TB.cmpBad) return []; try { return TB.trendBad(x, YP()).concat(DJUSED() ? [] : TB.cmpBad(x, PTS()), TB.noneBad(x, NONE())); } catch (e) { return []; } };
+        factBad = x => { const TB = ATB(); if (!LEAN || !TB || !TB.cmpBad) return []; try { return TB.trendBad(x, YP()).concat(DJUSED() ? [] : TB.cmpBad(x, PTS()), TB.noneBad(x, NONE()), TB.labelBad(x, used), TB.unaskedNone(x, used)); } catch (e) { return []; } };
       const used = [];   // 시도마다 비움(재시도 때 앞 시도의 도구 결과가 섞이지 않게)
       /* 가정(assume)은 사용자가 '대충·대략'을 원했을 때만(대표 원칙 · 12/24 상계동: 소득을 말하지 않았는데 'AI 가 연소득 6,500만 원 가정' 대출 한도·집값 상한이 붙어
          본문의 '현금만으로 상한'과 숫자가 섞이던 것) — 아니면 assume 을 빼고 계약대로 되묻기 */
@@ -1080,7 +1080,7 @@
         if (MU && !used.some(x => x && x.tool === 'loan_payment' && x.r && x.r.ok)) body = MU.r.value.ask;   // 대출이 여럿인 질문: AI 글의 금액 대신 확인 질문 한 줄
         else if (XC && XC.loanFinish && used.some(x => x && x.tool === 'loan_payment' && x.r && x.r.ok)) body = XC.loanFinish(body, used, said);
         else { const LW = loanBad(body, used, said); LW.forEach(x => { body = String(body).split(x).join(''); }); body = String(body).replace(/\n{3,}/g, '\n\n').trim(); if (LW.length) body = ['월 상환액을 정확히 계산하려면 빌릴 금액과 갚을 기간을 한 번만 더 알려 주세요.', body].filter(Boolean).join('\n\n'); } }
-      { const L = factBad(body); if (L.length) body = ATB().fixBad(body, L); }   // 계산된 비교·1년 전 비교와 다른 문장은 다시 쓴 뒤에도 남았으면 빼고 계산값으로
+      { const L = factBad(body); if (L.length) body = ATB().fixBad(body, L); if (LEAN && ATB() && ATB().splitRent) body = ATB().splitRent(body); }   // 계산된 비교·1년 전 비교와 다른 문장은 다시 쓴 뒤에도 남았으면 빼고 계산값으로
       { const W = TB0 ? TB0.misattributed(body, results) : []; if (W.length) body = TB0.fixMis(body, W); }   // 다른 조회의 숫자를 제 것처럼 쓴 문장(분양권 707건)은 다시 쓴 뒤에도 남았으면 뺌
       { const V = rankV(results), K = V && RPK(); if (K && K.rankStrip) body = K.rankStrip(body, V); }   // 다시 써도 1순위가 표와 다르면 그 단정 문장은 내보내지 않음
       const MT0 = (AMT && r.meta) || null, MT = MT0 && LEAN ? Object.assign({}, MT0, { months: ACON.periodTok(t) }) : MT0, GAP = MT ? AMT.periodGap(MT, results) : null;
@@ -1246,7 +1246,7 @@
           if (lastC && dset.size === 1 && lastC !== m0[1] + m0[2] + m0[3]) { const ko = `${lastC.slice(0, 4)}년 ${+lastC.slice(4, 6)}월 ${+lastC.slice(6, 8)}일`, todayRe = new RegExp(`기준일(은|:)?\\s*(${m0[1]}\\s*년\\s*${+m0[2]}\\s*월\\s*${+m0[3]}\\s*일|${m0[1]}[.\\-]${m0[2]}[.\\-]${m0[3]})(이며|이고|이에요|예요)?`, 'g');
             body = String(body).replace(todayRe, (mm, p1, p2, p3, off, all) => /(세금|세율|세액|취득세|양도세|종부세|재산세|규정|법|금리|대출|공시)/.test(String(all).slice(Math.max(0, off - 40), off)) ? mm : `기준일${p1 || ''} ${ko}(자료에 들어온 가장 최근 계약일)${p3 || ''}`); } } }
       /* 말한 곳·종류와 실제 조회가 다르거나 끝내 조회하지 못한 것은 프로그램이 한 줄로 밝힘(AI 가 빠뜨려도 남게) */
-      if (LEAN) { const L = uniq(results.filter(x => x && x.r && x.r.ok && inWant(x)).map(x => x.r.scope_show || (x.r.place && /·/.test(String((x.r.place.args || {}).dong || '').replace(/,/g, '·')) ? String(x.r.place.note || '').split(' — 근거')[0] + '.' : ''))).concat(pendingLook(results).filter(z => z.st !== 'wait').slice(0, 2).map(z => `${SAFE0(z.say) || '이 조건'} 자료는 이번에 확인하지 못했어요. 거래가 없다는 뜻은 아니에요.`)).filter(x => x && String(body).indexOf(x) < 0); if (L.length) body = `${body}\n\n${uniq(L).slice(0, 3).map(x => `※ ${x}`).join('\n')}`; }
+      if (LEAN) { const L = uniq(results.filter(x => x && x.r && x.r.ok && inWant(x)).map(x => x.r.scope_show || (x.r.place && /·/.test(String((x.r.place.args || {}).dong || '').replace(/,/g, '·')) ? String(x.r.place.note || '').split(' — 근거')[0] + '.' : ''))).concat(pendingLook(results).filter(z => z.st !== 'wait').slice(0, 2).map(z => `${SAFE0(z.say) || '이 조건'} ${z.st === 'name' && /^(budget_search|home_search|nonres_rank)$/.test(z.tool) ? '조건에 모두 맞는 것은 이번에 찾지 못했어요' : '자료는 이번에 확인하지 못했어요'}. 거래가 없다는 뜻은 아니에요.`)).filter(x => x && String(body).indexOf(x) < 0); if (L.length) body = `${body}\n\n${uniq(L).slice(0, 3).map(x => `※ ${x}`).join('\n')}`; }
       const asOf0 = uniq([].concat(...rs.filter(x => x.ok).map(x => [].concat(x.asOf || [])))).map(String), today0 = String(E.today || ''), isToday = x => { const y = x.replace(/[^\d]/g, ''); return !!today0 && (y === today0.replace(/-/g, '') || /^(기준\s*)?\d{4}-\d{2}-\d{2}(\s*기준)?$/.test(x.trim()) && x.indexOf(today0) >= 0); };
       const asOf = (asOf0.some(x => /(계약|실거래|자료\s|공시|발표|분기)/.test(x)) ? asOf0.filter(x => !isToday(x)) : asOf0).slice(0, 4);
       /* 묻지 않은 주제의 근거는 붙이지 않음(ChatGPT HOLD #333 — '오피스텔 월세 5% 수익'에 임대료 5% 증액 상한 법 조문이 근거로 붙던 것) */

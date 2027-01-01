@@ -13,7 +13,7 @@
   const AREA = ['area', 'area_min', 'area_over', 'area_max', 'area_under'];
   const textOf = a => (typeof a.region === 'string' && a.region ? [a.region, typeof a.dong === 'string' ? a.dong : ''].join(' ') : typeof a.q === 'string' ? a.q : '').trim();
   /* 도구 역할(값을 내는 도구와 순위·분위기 도구를 구분) — 낱말 규칙으로 도구를 바꾸거나 화면이 다른 자료를 덧붙이는 대신, AI 가 고를 때 알 수 있게 한 줄씩 */
-  const ROLE = { area_trades: '【역할】 지역의 가격 수준(시세·얼마)을 답하는 기본 도구 — 모든 부동산 종류. 대표값(가운데값)·건수·기간이 여기에만 함께 있음.',
+  const ROLE = { public_stats: '【역할】 통계만. 상가를 궁금해하거나 시세·거래를 물으면 area_trades(kind shop, 그 동)를 먼저 부르고, 이 도구는 가게 수·개업 수를 물었을 때.', area_trades: '【역할】 지역의 가격 수준(시세·얼마)을 답하는 기본 도구 — 모든 부동산 종류. 대표값(가운데값)·건수·기간이 여기에만 함께 있음.',
     nonres_rank: '【역할】 어디가 높고 낮은지 비교·순위만. 지역 대표값(시세)은 없음 — 가격 수준을 물으면 area_trades 도 부르세요. shop 은 사무실·숙박 포함 — 가게만은 area_trades(order high, use 근린생활).',
     oneroom_rent: '【역할】 원룸(33㎡ 이하)·투룸만. 원룸이라고 하지 않은 빌라·오피스텔 월세는 area_trades(deal rent).',
     region_lease: '【역할】 아파트·빌라·오피스텔·단독의 전세가율·수익률 통계. mode rank 는 전세가율 순서만 — 수익률 순위는 없음. 땅·상가·공장은 없음.',
@@ -81,7 +81,7 @@
     if (/^(jeonse|wolse)$/.test(String(a.deal))) { a.lease = a.deal; a.deal = 'rent'; } if (tool === 'nonres_rank' && !a.deal) a.deal = 'sale'; if (a.kind === 'off') a.kind = 'offi';
     Object.keys(a).sort().forEach(k => { const v = nv(a[k]); if (v) c[k] = v; }); return { tool, place, c }; }
   /** 실패 f 가 성공 g 로 풀리는지: 같은 도구(또는 기본 거래 도구 area_trades)이고, 같은 곳이고, 모든 칸이 같을 때만 */
-  const covers = (f, g, same) => (f.tool === g.tool || g.tool === 'area_trades') && (!f.place || (same ? same(f.place, g.place) : flat(f.place) === flat(g.place))) && [...new Set(Object.keys(f.c).concat(Object.keys(g.c)))].every(k => f.c[k] === g.c[k]);
+  const covers = (f, g, same) => (f.tool === g.tool || g.tool === 'area_trades') && (!f.place || (same ? same(f.place, g.place) : flat(f.place) === flat(g.place))) && [...new Set(Object.keys(f.c).concat(Object.keys(g.c)))].every(k => f.c[k] === g.c[k] || (k === 'lease' && !g.c[k] && g.tool === 'area_trades' && f.c.deal === 'rent'));   // 기본 거래 도구의 전월세 표에는 전세·월세가 따로 다 들어 있음(전세를 답하고도 '전세는 확인 못 함'을 덧붙이던 것)
   const DEALKO = { sale: '매매', rent: '전월세' }, VKO = { renew: { new: '신규', renew: '갱신' }, direct: { exclude: '직거래 제외', only: '직거래만' }, share: { exclude: '지분 제외', only: '지분만' }, lease: { jeonse: '전세', wolse: '월세' }, room: { 1: '원룸', 2: '투룸' } };
   const condSay = x => { const c = x.c, used = { kind: 1, deal: 1, lease: 1, months: 1, mode: 1, metric: 1 }, m = +c.months, L = [x.place, KINDKO[c.kind] || '', c.lease ? VKO.lease[c.lease] : DEALKO[c.deal] || '', m > 0 ? (m % 12 ? `최근 ${m}개월` : `최근 ${m / 12}년`) : '']; let etc = 0; Object.entries(c).forEach(([k, v]) => { if (used[k]) return; if (VKO[k] && VKO[k][v]) L.push(VKO[k][v]); else if (/^(use|zone|name)$/.test(k) || (k === 'jimok')) L.push(k === 'jimok' ? `지목 ${v}` : v); else if (/^(area|py)/.test(k)) L.push('말한 면적'); else if (/^(price|rent|deposit)_/.test(k)) L.push('말한 가격대'); else if (/^(from|to|period)$/.test(k)) L.push('말한 기간'); else etc = 1; }); if (etc) L.push('말한 조건'); return [...new Set(L.filter(Boolean))].join(' '); };
   /** 이 답에서 끝내 조회하지 못한 것: 조회 범위를 정하는 모든 칸이 같은 조회가 되었을 때만 풀린 것으로 봄.
@@ -138,7 +138,7 @@
   const SHORT = { assume: '가정한 값 한 줄(답 첫 문단에 밝힘)', from: '달력 시작 YYYY-MM("작년"은 1~12월). "최근 N개월"은 months', pyeong: "아파트 'N평대'의 N",
     py: "아파트 'N평(형)'의 N", py_min: "'N평 이상'", py_max: "'N평 이하'", area_free: '말한 면적과 일부러 다르게 찾을 때만', other: '어느 칸에도 없는 조건 그대로',
     area: '전용 ㎡(59㎡대는 59). 두 면적은 따로 부르기', area_min: 'N 이상', jibun: '지번', name: '단지·건물 이름 하나', price_min: '만 원, 매매가(전월세는 보증금)',
-    floor_min: '지하는 음수', built_min: '준공 연도', hh_min: '단지 세대수', land_min: '대지 ㎡', ppy_min: '3.3㎡당 만 원', zone: '용도지역', use: '건물 용도(근린생활·판매·업무·숙박·공장·창고·단독·다가구·분양권·입주권)' };
+    floor_min: '지하는 음수', built_min: '준공 연도', hh_min: '단지 세대수', land_min: '대지 ㎡', ppy_min: '3.3㎡당 만 원', zone: '용도지역', use: "건물 용도(꼬마빌딩을 물었으면 '꼬마빌딩'·근린생활·판매·업무·숙박·공장·창고·단독·다가구·분양권·입주권)" };
   /** 도구 설명에 칸 더하기(원래 정의는 바꾸지 않음) */
   function extend(defs) {
     return (defs || []).map(d => { const P = d.parameters && d.parameters.properties; if (!P) return d; const add = {};
@@ -213,6 +213,8 @@
       if (TK.length && okK.length && !TK.some(k => okK.some(z => g(z) === g(k)))) { const ko = L => [...new Set(L)].map(k => KINDKO[k] || k).join('·');
         if (args1.kind_changed !== 'y') return stop('kind_conflict', `지금 이야기하는 부동산 종류는 ${ko(okK)}인데 ${ko(TK)} 자료를 부르려 했어요 — ${ko(okK)}을(를) 다루는 도구로 다시 부르세요(그런 자료가 없으면 없다고 밝히기). 사용자가 ${ko(TK)}(으)로 바꿔 물은 것이 분명하면 kind_changed=y 를 넣어 다시 부르세요`);
         show = [show, `앞에서 이야기한 ${ko(okK)}${jo(ko(okK), '이', '가')} 아니라 ${ko(TK)} 자료예요.`].filter(Boolean).join(' '); scope = [scope, `${ko(okK)}이(가) 아니라 ${ko(TK)} 자료예요 — 첫 문장에 종류를 밝히세요`].filter(Boolean).join(' · '); } }
+    /* 꼬마빌딩은 규모·금액 기준이 있는 말 — 통건물 전체 값(서초구 119억)을 꼬마빌딩 시세로 답하던 것. AI 가 기준 칸을 비웠으면 한 번 알림(값은 AI 가 넣은 칸으로만) */
+    if (name === 'area_trades' && a.kind === 'building' && !/꼬마/.test(String(a.use || '') + String(a.other || '')) && !a.price_min && !a.price_max && !a.area_under && !a.area_max && /꼬마\s*빌딩|꼬빌/.test([o.now].concat((o.before || []).slice(-3)).join(' ')) && !/전체/.test(String(a.use || ''))) return stop('kkoma', "사용자가 꼬마빌딩을 물었어요 — use 에 '꼬마빌딩'을 넣어 다시 부르세요(지역에 맞는 금액·연면적 기준으로 걸러 가운데값을 내요). 통건물 전체를 물은 것이면 use 에 '통건물 전체'");
     if (name === 'nonres_rank' && args1.want === 'level' && !/^(rent|jeonse)$/.test(String(a.kind || ''))) return stop('use_tool', '얼마인지(가격 수준)를 물었어요 — 순위 표에는 가운데값이 없어요. area_trades 를 같은 지역·종류로 불러 가운데값·건수·기간으로 답하세요');
     if (name === 'oneroom_rent' && !quoted(String(args1.room_said || '').trim(), words)) return stop('use_tool', `사용자가 원룸·투룸이라고 말하지 않았어요 — 33㎡ 이하만 본 값을 전체 값처럼 쓰지 않게, area_trades(kind ${state(o, '').kind && state(o, '').kind.v.indexOf('offi') >= 0 ? 'offi' : 'villa'}, deal rent, lease wolse)로 같은 지역을 부르세요`);
     if (name === 'region_lease' && a.mode === 'rank') scope = [scope, '이 표는 전세가율이 높은 순서예요 — 수익률 순위가 아니므로 이 표에서 수익률 1위를 고르지 마세요'].filter(Boolean).join(' · ');
