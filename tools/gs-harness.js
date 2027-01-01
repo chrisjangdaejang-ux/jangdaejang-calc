@@ -11,7 +11,7 @@ module.exports = function makeEnv(o) {
   function makeSheet() {
     const rows = [];
     const sh = { rows, getDataRange() { return { getValues: () => rows.map(r => r.slice()) }; }, getLastRow() { return rows.length; },
-      appendRow(r) { rows.push(r.slice()); }, deleteRow(i) { rows.splice(i - 1, 1); }, deleteRows(i, n) { rows.splice(i - 1, n); }, clear() { rows.length = 0; }, setFrozenRows() {},
+      appendRow(r) { rows.push(r.slice()); }, deleteRow(i) { rows.splice(i - 1, 1); }, deleteRows(i, n) { rows.splice(i - 1, n); }, getMaxRows() { return Math.max(1000, rows.length); }, insertRowsAfter() {}, clear() { rows.length = 0; }, setFrozenRows() {},
       getRange(r, c, nr, nc) { const rg = {
         setValues(v) { v.forEach((line, i) => line.forEach((x, j) => { (rows[r - 1 + i] = rows[r - 1 + i] || [])[c - 1 + j] = x; })); return rg; },
         setValue(x) { (rows[r - 1] = rows[r - 1] || [])[c - 1] = x; return rg; }, getValue() { return (rows[r - 1] || [])[c - 1]; },
@@ -29,7 +29,7 @@ module.exports = function makeEnv(o) {
   E.kday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new RealDate(E.now));
   const ctx = {
     console, Date: FakeDate, JSON, Math, Object, Array, String, Number, Boolean, RegExp, Error, isNaN, isFinite, encodeURIComponent, decodeURIComponent, parseInt, parseFloat,
-    SpreadsheetApp: { getActive: () => book, openById: () => book },
+    SpreadsheetApp: { getActive: () => book, openById: () => book, flush() {} },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; } }) },
     CacheService: { getScriptCache: () => ({ get: k => (o.cache ? cache[k] || null : null), put: (k, v) => { if (o.cache) cache[k] = v; }, remove: k => { delete cache[k]; } }) },
     /* 스크립트 잠금: E.lockBusy=true 면 다른 실행이 쥐고 있는 것으로(tryLock 실패) · held 는 이 실행이 쥐고 있는지 */

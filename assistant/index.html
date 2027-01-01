@@ -562,6 +562,7 @@ html body.gchat-on .jtab{display:flex!important}
 
 <main class="wrap" id="app">
   <p class="warnbox" id="stwarn" hidden>이 휴대폰에 저장할 수 없어요(사생활 보호 모드 등). 대화와 고른 내용은 이 화면을 닫으면 사라져요.</p>
+  <p class="warnbox" id="appHere" hidden>이 휴대폰에 <span data-site-name></span> 앱도 있어요. 앱 알림을 켜 두셨다면 앱에서 한 번만 열어 주세요. 아침 소식을 두 번 받지 않게 앱으로만 보내 드려요. <a class="mbtn p" id="appGo" href="#">앱에서 열기</a></p>
 
   <div class="lay">
     <div class="main"><p class="warnbox lderr" id="lderr" hidden>오늘 자료를 불러오지 못했어요 — 인터넷 연결이 끊겼거나 자료 서버가 잠시 멈췄어요. 거래가 없다는 뜻이 아니에요. 질문은 그대로 하실 수 있어요.</p><div id="betaGate" hidden></div><div data-pwa-slot></div><div id="chat"></div></div>
@@ -2973,6 +2974,15 @@ html body.gchat-on .jtab{display:flex!important}
     erDecorate(); setTimeout(erDecorate, 1500);
   })();
   try { PUSH.touch(); } catch (e) {}
+  /* #1017 한 휴대폰에서 앱과 이 브라우저가 함께 알림을 받는 분께만: 이 휴대폰에 앱이 깔려 있다고 브라우저가 알려 줄 때만 보임(모르면 아무것도 안 보임). 누르면 앱이 '같은 휴대폰'임을 확인해 알림이 한 번만 감 */
+  (function () {
+    var n = navigator, K = 'jdj_apphere', was = +st.get(K) || 0;
+    if (window.ZyApp || !n.getInstalledRelatedApps || !PUSH.appLink || !PUSH.state().on || Date.now() - was < 30 * 864e5) return;
+    n.getInstalledRelatedApps().then(function (L) {
+      if (!(L || []).some(function (a) { return a && a.id === 'com.zipyebo.app'; })) return;
+      return PUSH.appLink('assistant/').then(function (u) { $('appGo').href = u; $('appHere').hidden = false; $('appGo').addEventListener('click', function () { st.set(K, String(Date.now())); $('appHere').hidden = true; }); });
+    }).catch(function () {});
+  })();
   try { if (PUSH.tend) PUSH.tend().then(function (r) { drawPush(); if (r && r.ask) { $('pushMsg').textContent = '며칠째 이 휴대폰에 아침 알림이 도착한 기록이 없어요. [휴대폰 알림 끄기]를 누른 뒤 다시 켜 주세요.'; } }).catch(function () {}); } catch (e) {}   // 알림 주소가 바뀌거나 서버에서 지워져도 앱을 열면 조용히 다시 연결(대표 12/18)
   try { ownerTestSync(); } catch (e) {}
   /* 12/29 대표 11:43: 알림이 늦어도 고객에게 휴대폰 배터리·절전 설정을 바꾸라고 하지 않음 — 지연은 서버 기록(PUSH_LAT)으로 우리가 관리 */
