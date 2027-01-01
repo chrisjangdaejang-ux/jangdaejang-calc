@@ -308,12 +308,16 @@
       if (g && t.a <= g.a0 * 1.15) g.ps.push(t.p), g.as.push(t.a); else groups.push({ a0: t.a, ps: [t.p], as: [t.a] });
     });
     if (groups.length < 2) return null;
-    /* 1/1 화면 실사용 시험: '범어 더 리브스퀘어 7층 2억 700만'(오피스텔, 면적 없음) → 2년 전 직거래 1건(38.67㎡ 2억 1,000만)에 맞춰 38.67㎡로 보고
-       '42% 높은 편'(52.17㎡ 무리는 8건·가운데값 1억 9,350만, 최근 1억 9,700만). → 가격 차이가 가장 가까운 무리보다 10% 안쪽으로만 더 먼 무리들은 비슷하게 가깝다고 보고,
-       그중 거래가 가장 많은 무리로(같으면 더 가까운 쪽). 가격이 뚜렷이 다른 면적(한샘하이빌 15.9 ↔ 47.3㎡)은 그대로 가까운 쪽. */
-    var TIE = Math.log(1.1), ds = groups.map(function (g) { return Math.abs(Math.log(median(g.ps) / want)); }), dmin = Math.min.apply(null, ds), best = null;
-    groups.forEach(function (g, i) { var d = ds[i]; if (d > dmin + TIE) return; if (!best || g.ps.length > best.n || (g.ps.length === best.n && d < best.d)) best = { d: d, n: g.ps.length, area: Math.round(median(g.as) * 100) / 100 }; });
-    return { area: best.area, all: groups.map(function (g) { return Math.round(median(g.as) * 10) / 10; }) };
+    var best = null;
+    groups.forEach(function (g) { var d = Math.abs(Math.log(median(g.ps) / want)); if (!best || d < best.d) best = { d: d, area: Math.round(median(g.as) * 100) / 100 }; });
+    /* 1/1 화면 실사용 시험: '범어 더 리브스퀘어 7층 2억 700만'(오피스텔, 면적 없음) → 2년 전 직거래 1건(38.67㎡ 2억 1,000만)에 맞춰 38.67㎡로 보고 '42% 높은 편'
+       (52.17㎡ 무리는 8건·가운데값 약 1억 9,350만). 거래 수로 고르면 다른 건물에서 판정이 뒤집힘(ChatGPT #1022 반례: 대치 클래시아·파밀리에 펄시티 등).
+       → 고르지 않음: 가장 가까운 무리보다 가격 차이가 10% 안쪽으로만 더 먼 무리가 있으면 '애매함'(amb: 후보 면적) — 화면·AI 가 면적을 먼저 물어요.
+       가격이 뚜렷이 다른 면적(한샘하이빌 15.9↔47.3㎡)은 예전처럼 가까운 쪽으로 짐작하고 알려요. */
+    var AMB = Math.log(1.1), amb = groups.filter(function (g) { return Math.abs(Math.log(median(g.ps) / want)) <= best.d + AMB; }).map(function (g) { return Math.round(median(g.as) * 100) / 100; });
+    var res = { area: best.area, all: groups.map(function (g) { return Math.round(median(g.as) * 10) / 10; }) };
+    if (amb.length >= 2) res.amb = amb;
+    return res;
   }
   function within(ts, from, to) { return ts.filter(function (t) { return t.ym >= from && t.ym <= to; }); }   // 직거래도 포함(대표 지시 12/21 '모든 거래 그대로')
 
@@ -726,6 +730,7 @@
     var u = o.u, doc = o.doc || {}, isO = !!o.isO, fmt = isO ? 'offi' : 'villa', vto = String(o.vto || '');
     var ag = o.area > 0 ? null : bldAreaGuess(u, fmt, { kind: o.kind || 'sale', price: o.price, deposit: o.deposit });
     var area = o.area > 0 ? +o.area : ag ? ag.area : +u.a || 0;
+    if (ag && ag.amb) return { area: 0, ag: ag, need: ag.amb, r: null, scope: '', jl: [], jeon: 0 };   // 면적이 애매하면 한 가지로 판정하지 않음(1/1 #1022)
     if (!(area > 0)) return { area: 0, ag: ag, r: null, scope: '', jl: [], jeon: 0 };
     var own = normTrades(isO ? u.t : u.tr, fmt), fl = { floor: o.floor }, price = (o.kind || 'sale') === 'sale' ? +o.price || 0 : 0;
     var r = evaluate({ trades: own, to: vto, area: area, price: price, floor: fl, spans: isO ? [6, 12] : [6, 12, 36] }), scope = 'own';
