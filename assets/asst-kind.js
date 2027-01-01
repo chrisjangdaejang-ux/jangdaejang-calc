@@ -407,7 +407,10 @@
     const L = { g: ['상가·건물 거래', 'mine/?t=c&ck=g'], c: ['상가·건물 거래', 'mine/?t=c'], cg: ['상가·건물 거래', 'mine/?t=c'], off: ['오피스텔 시세', 'mine/?t=o'], villa: ['빌라 시세', 'mine/?t=v'], house: ['단독·다가구 주택', 'villa/'], land: ['토지 분석', 'land/'], fac: ['토지 분석', 'land/'] }[K.k];
     return { say: `${K.label} 질문으로 알아들었어요. 아파트 단지 자료로 바꿔 답하지 않을게요. ${K.label}${/[가-힣]$/.test(K.label) && (K.label.charCodeAt(K.label.length - 1) - 0xAC00) % 28 ? '은' : '는'} 지역(구·동)이나 주소를 함께 적어 주시면 그 종류 자료로 찾아 드려요.`, links: L ? [{ t: L[0], href: L[1] }] : [] };
   }
-  const API = { kindOf, mismatch, commQ, commAnswer, elsewhere, periodOf, leftWords, kindKey, kindQ, kindAnswer, followQ, shortDong };
+  /** 이어 묻기('최근 6개월')가 새 기간을 말하면 앞 질문의 기간 말을 뺌 — 둘을 이어 붙이면 앞 기간('작년')이 이기던 것 */
+  const PER_RX = /최근\s*(?:\d+\s*(?:년|개월|달|주|일)|한\s*달|일\s*년|반\s*년)(?:간|치|동안)?|(?:재작년|작년|지난\s*해(?!운대|남|안)|전년|올해|금년|이번\s*해(?!운대|남|안)|20\d\d\s*년)(?:도)?(?:\s*(?:[상하]반기|(?<!\d)[1-4]\s*분기|\d{1,2}\s*월(?:\s*(?:부터|~)\s*\d{1,2}\s*월)?))?|올\s*(?=[상하]반기)[상하]반기|(?:지지난|이번|지난|저번|직전)\s*(?:분기|반기|달|주)(?!택)|(?<![가-힣\d])(?:[상하]반기|[1-4]\s*분기)/g;
+  const dropPeriod = (before, now) => { PER_RX.lastIndex = 0; if (!PER_RX.test(String(now || ''))) return String(before || ''); return String(before || '').replace(PER_RX, ' ').replace(/\s+/g, ' ').trim(); };
+  const API = { dropPeriod, kindOf, mismatch, commQ, commAnswer, elsewhere, periodOf, leftWords, kindKey, kindQ, kindAnswer, followQ, shortDong };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_AKIND = API;
 })(typeof window !== 'undefined' ? window : this);

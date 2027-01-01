@@ -53,7 +53,22 @@ const ROW = { comm: d => [d, '가동', '', '업무', '', 80, 120, 1, 30000, 0, 2
   /* 지역마다 자료 시작이 다르면 앞 달은 모름(0건으로 더하지 않음) */
   { const LI = { to: '202612', sido: [{ n: '제주특별자치도', g: [{ c: '50110', n: '제주시' }, { c: '50130', n: '서귀포시' }] }] }; V.setFetch(async p => (/land\/index/.test(p) ? LI : /50110/.test(p) ? { to: '202612', s: { n: new Array(36).fill(10) } } : /50130/.test(p) ? { to: '202612', s: { n: new Array(24).fill(20) } } : null));
     let r = await V.query({ kind: 'land', code: 's15', from: '2024-01', to: '2024-12' }); t('짧은 지역이 섞인 2024년은 합계를 내지 않음', r.ok && r.value.period.n === null && /자료가 없어요/.test(r.value.period.say), r.value && r.value.period); r = await V.query({ kind: 'land', code: 's15', from: '2026-01', to: '2026-10' }); t('둘 다 있는 기간은 300건', r.ok && r.value.period.n === 300 && r.value.period.yago === 300, r.value && r.value.period); }
-  { const G = fs.readFileSync(path.join(ROOT, 'assets', 'guide.js'), 'utf8'); t('여러 단지를 말하면 한 단지 기간 답으로 끝내지 않음(경로)', /many0=/.test(G) && /\(cal0&&!many0\)/.test(G)); }
+  /* 여러 단지·여러 기간 × 자료 범위: 말한 단지·기간을 하나도 말없이 빼지 않고, 자료 밖·아직 신고 전을 0건이라 하지 않음 */
+  { const mk = (apt, n25, n26) => { const r = []; for (let i = 0; i < n25; i++) r.push([20250101 + i, 84.9, 3, 200000, 0]); for (let i = 0; i < n26; i++) r.push([20260301 + i, 84.9, 5, 300000, 0]); return ['11710', '잠실동', apt, '84㎡대', 84.9, 9, [], '', '1', 1, [], r]; };
+    const F = { months: ['202401', '202612'], units: [mk('가단지', 3, 7), mk('나단지', 2, 0), ['11710', '잠실동', '다단지', '84㎡대', 84.9, 1, [], '', '1', 1, [], [[20261229, 84.9, 2, 1000, 0]]]] }, E = { tlist: async () => null, loadPrice: async () => F, loadRent: async () => null };
+    const pk = a => ({ q: a, pick: { sd: 's00', code: '11710', dong: '잠실동', jibun: '1', apt: a }, cands: [] }), cd = a => ({ q: a, pick: null, cands: [{ code: '11710', dong: '잠실동', apt: a }, { code: '27260', dong: '범어동', apt: a }] }), td = '2027-01-02';
+    const H = async (q, segs, more) => { const r = await MK.periodMany(q, E, td, { segs, more }); return r && { h: r.list.map(x => x.card ? x.card.head + ' / ' + x.card.ex : x.ask.t), note: r.note }; };
+    let r = await H('가단지랑 나단지 작년 실거래', [pk('가단지'), pk('나단지')]); t('두 단지 작년', r && r.h.length === 2 && /^가단지 매매 2026년 1~12월 확인 거래 7건/.test(r.h[0]) && /최신 4건만/.test(r.h[0]) && /^나단지 매매 2026년 1~12월 확인 거래 0건.*실제 거래가 없다는 뜻은 아니에요/.test(r.h[1]), r);
+    r = await H('가단지 작년과 재작년 실거래', [pk('가단지')]); t('한 단지 두 해', r && r.h.length === 2 && /2026년 1~12월 확인 거래 7건/.test(r.h[0]) && /2025년 1~12월 확인 거래 3건/.test(r.h[1]), r);
+    r = await H('가단지 나단지 2025년 2026년 실거래', [pk('가단지'), pk('나단지')]); t('두 단지 × 두 해', r && r.h.length === 4, r);
+    r = await H('가단지랑 나단지 올해 실거래', [pk('가단지'), pk('나단지')]); t('아직 신고 전인 올해는 0건이 아님', r && r.h.every(x => /아직 확인할 수 없어요/.test(x) && !/확인 거래 0건/.test(x)), r);
+    r = await H('가단지랑 나단지 2023년 실거래', [pk('가단지'), pk('나단지')]); t('자료 시작 전은 0건이 아님', r && r.h.every(x => /자료가 없는 기간/.test(x) && /2024년 1월 계약부터/.test(x)), r);
+    r = await H('가단지랑 다른 작년 실거래', [pk('가단지'), cd('다른')]); t('한쪽이 여러 곳이면 그쪽만 되물음', r && /^가단지/.test(r.h[0]) && /'다른'.*어느 단지인가요/.test(r.h[1]), r);
+    r = await H('가단지 나단지 다단지 라단지 작년 실거래', [pk('가단지'), pk('나단지'), pk('다단지')], true); t('못 보여 준 단지가 있으면 밝힘', r && r.h.length === 3 && /3곳까지/.test(r.note), r);
+    r = await H('지난달 가단지랑 나단지 실거래', [pk('가단지'), pk('나단지')]); t('지난달도 두 단지', r && r.h.length === 2, r);
+    t('단지·기간 하나는 한 단지 답 그대로', (await H('가단지 작년 실거래', [pk('가단지')])) === null); }
+  { const KD = require(path.join(ROOT, 'assets', 'asst-kind.js')), d = KD.dropPeriod; for (const [a, b, w] of [['강남구 작년 아파트 실거래', '최근 6개월', '강남구 아파트 실거래'], ['강남구 최근 1년 땅 거래', '작년은?', '강남구 땅 거래'], ['강남구 작년 상반기 땅 거래', '올해 1분기', '강남구 땅 거래'], ['강남구 작년 땅 거래', '임야', '강남구 작년 땅 거래'], ['이번 주택 거래 강남구', '작년', '이번 주택 거래 강남구'], ['지난 해운대구 땅 거래', '작년', '지난 해운대구 땅 거래']]) t(`이어 묻기 기간 ${a} + ${b}`, d(a, b) === w, d(a, b)); }
+  { const G = fs.readFileSync(path.join(ROOT, 'assets', 'guide.js'), 'utf8'); t('화면 경로가 periodMany 를 먼저 부름', G.indexOf('.periodMany(t,') > 0 && G.indexOf('.periodMany(t,') < G.indexOf('.periodAnswer(t,')); }
   /* 한국 0~9시에 하루 밀리는 '오늘'(UTC 날짜)을 새로 만들지 않기 — 남은 곳은 세금(보호)·로그인 만료뿐 */
   { const keep = /^(asst-tool-tax2|auth|guard-core)\.js$/, L = fs.readdirSync(path.join(ROOT, 'assets')).filter(f => /\.js$/.test(f) && !keep.test(f) && /new Date\(\)\.toISOString\(\)/.test(fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8'))); t('UTC 날짜를 오늘로 쓰는 파일 없음', L.length === 0, L); }
   console.log(`period-today(${process.env.PT_TZ}): ${ok} 통과 · ${bad} 실패`); if (bad) process.exitCode = 1;
