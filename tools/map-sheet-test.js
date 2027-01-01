@@ -40,6 +40,19 @@ check('카드 그래프: 실제 계약 수를 아는 달이 전부일 때만 그
   const bad = []; for (const k of ['o', 'v', 'd']) for (const dl of ['s', 'j', 'w']) { const a = KSR(L, dl, k, '202612'), b = KSR(L.concat(mk('20261205')), dl, k, '202612'); if (a.months[a.months.length - 1] !== '202612' || last6(a) || !last6(b) || a.real.filter(v => v > 0).length !== 2) bad.push(k + dl); }
   check('[6개월]은 자료 기준 달부터 거꾸로 — 마지막 거래가 오래된 건물이 옛 6개월을 보여 주지 않음(#1019, 3종×매매·전세·월세)', !bad.length, bad);
   check('기준 달을 모르면 예전처럼 마지막 거래 달까지', KSR(L, 's', 'o').months.slice(-1)[0] === '202501'); }
+{ /* 1/2 구분상가 건물 카드도 같은 규칙: 마지막 거래가 2025.10 인 건물의 [6개월]은 옛 6개월이 아니라 '거래 없음', [3년]·[전체]는 자료 기준 달까지 */
+  const s3 = /function cbChart\(\)\{[\s\S]*?\n\}/.exec(map)[0], MC2 = require('../assets/mine-core.js'), got = span => { const box = { innerHTML: '', insertAdjacentHTML(w, h) { this.innerHTML += h; } }, el = { innerHTML: '', querySelector: () => box, querySelectorAll: () => [] };
+    const months = ['202507', '202508', '202509', '202510', '202511', '202512']; let sp = null;
+    new Function('M', 'window', '$', 'CBC', 'CF', 'IX', 'esc', 'manK', s3 + ';cbChart();')(MC2, { JDJ_CBLD: { series: () => ({ months, a: [0, 0, 0, 820, 820, 820] }), dot: x => x }, JDJ_PRICE: { mount: (b, o) => { sp = o; }, tipFn: () => null } }, () => el, { b: { code: '26350', u: { t: [[20251028]] }, st: { last: 20251028 } }, span }, { 26350: { doc: { hm: '' } } }, { months: ['202611', '202612'] }, x => String(x), v => v);
+    return { box, sp, months }; };
+  const g6 = got(6), g36 = got(36), g0 = got(0);
+  check('구분상가 카드 [6개월]은 자료 기준 달부터 거꾸로 — 옛 거래를 최근 6개월처럼 안 보임', !g6.sp && /이 기간엔 매매 거래가 없었어요/.test(g6.box.innerHTML), g6.sp && g6.sp.months);
+  check('구분상가 카드 [3년]·[전체]: 마지막 달 = 자료 기준 달 · 만든 값 없음(실제 거래 1달만)', [g36, g0].every(g => g.sp && g.sp.months.slice(-1)[0] === '202612' && g.sp.lines[0].a.filter(v => v > 0).length === 1) && g0.months.length === 6, g0.sp && g0.sp.months); }
+{ /* 토지 카드: 연도 파일을 못 받았을 때 '거래가 없어요'가 아니라 '불러오지 못했어요' · 긴 제목 줄바꿈 · 빈 날짜 없음(1/2) */
+  const s4 = /function ltEnsure\(g\)\{[\s\S]*?\n\}/.exec(map)[0]; const run = async r => { const LT = {}; await new Function('window', 'LT', 'BF', 'MB', 'render', 'KSEL', 'lrDraw', s4 + ';return ltEnsure("50110");')({ JDJ_TLIST: { loadTx: async () => r }, JDJ_BMAPC: { landRecent: 1 } }, LT, {}, {}, () => {}, null, () => {}); return LT['50110'].rows; };
+  const miss = Object.assign([], { tx: { fail: ['2026'] } }), part = Object.assign([{ date: '20250101' }], { tx: { fail: ['2026'] } }), good = Object.assign([{ date: '20261230' }], { tx: { fail: [] } });
+  Promise.all([run(miss), run(part), run(null), run(good)]).then(x => check('토지: 자료를 못 받으면 거래 없음으로 말하지 않음(전부·일부·색인 실패) · 받으면 그대로', x[0] === null && x[1] === null && x[2] === null && x[3] && x[3].length === 1, x)).catch(e => check('토지 자료 실패 처리', false, e.message));
+  check('토지 카드 긴 제목은 줄바꿈 · 월별 시세 달을 모르면 글을 빼기', (map.match(/<b class="wr">지목 /g) || []).length === 2 && /sb\.dataset\.at \? ` · 월별 시세/.test(map) && !/[^{?] · 월별 시세\(\$\{esc\(ym3Span/.test(map.replace(/\$\{b\.at \? ` · 월별 시세/g, ''))); }
 { /* 기간 단추가 빈 화면에서도 눌리는지: 실제 kindSeries·kindChart 를 모의 화면으로 실행(#1019) */
   const s1 = /function kindSeries\(list, deal, kind, end\)\{[\s\S]*?\n\}/.exec(map)[0], s2 = /function kindChart\(\)\{[\s\S]*?\n\}/.exec(map)[0], M1 = require('../assets/mine-core.js'), PS = require('../assets/price-sheet.js'), bad = [];
   const run = (kind, deal, list, span) => { const box = { innerHTML: '', insertAdjacentHTML(w, h) { this.innerHTML += h; }, querySelectorAll: () => [] }, el = { innerHTML: '', onclick: null, querySelector: () => box }, it = { kind, dong: 'x동' }, KG = { it, deal, list, span };
