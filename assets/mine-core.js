@@ -251,7 +251,7 @@
       -2 이름과 똑같음, -1 별칭과 똑같음, 0·1 이름, 0.5·1.5 별칭(K-apt 공식 이름·실거래 다른 이름·도로명 주소),
       2 동 이름·지번을 뺀 나머지 낱말이 이름에 맞음('청담동 4차 이편한', '청담동 28-20') */
   const REGION_TOK = /^(?:(?:서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)(?:특별시|광역시|특별자치시|특별자치도|도)?|충청[남북]도|전라[남북]도|경상[남북]도|[가-힣]{1,4}(?:시|군|구))$/;
-  function matchDanji(d, q) {
+  function matchDanji(d, q, RI) {
     const qn = normName(q), ql = normLight(q);
     if (!ql) return null;
     if (normName(d.apt) === qn || normLight(d.apt) === ql) return -2;
@@ -268,7 +268,7 @@
       const tk = String(q || '').trim().split(/\s+/), al0 = normLight(d.apt);
       let i = 0;
       while (i < tk.length - 1 && REGION_TOK.test(tk[i]) && al0.indexOf(normLight(tk[i])) < 0) i++;
-      if (i > 0) { const x = matchDanji(d, tk.slice(i).join(' ')); if (x != null) return Math.max(x, 0) + 3; }
+      if (i > 0) { const x = matchDanji(d, tk.slice(i).join(' '), RI); if (x != null) return Math.max(x, 0) + 3; }
     }
     {                                              // 동 이름을 붙여 쓴 검색('잠실주공5단지', '반포자이')도 찾기: 앞에 붙은 동 이름을 떼고 다시 비교
       const st0 = dongStem(d.dong), dn0 = String(d.dong || '').split(/\s+/).pop(), qt = String(q || '').trim();
@@ -281,12 +281,24 @@
     const toks = String(q || '').trim().split(/\s+/);
     if (toks.length < 2) return null;
     const st = dongStem(d.dong), dn = normLight(String(d.dong || '').split(/\s+/).pop()), jb = String(d.jibun || '');
-    let used = false;
+    /* 읍·면 이름도 동 낱말로('표선면 표선리 루첸시아표선IBEDU'·'표선면 루첸시아' → 못 찾던 것, 1/1 화면 실사용 시험 전월세): 동이 '○○읍 ○○리'·'○○면 ○○리' 두 낱말이면 앞 낱말도 */
+    const dws = String(d.dong || '').trim().split(/\s+/).slice(0, -1).filter(w => /[읍면]$/.test(w)).map(normLight);
+    let used = false, usedEM = false;
     const rest = toks.filter(t => {
       const n = normLight(t);
       if (n && (n === dn || (st.length >= 2 && n === normLight(st)) || (jb && t === jb))) { used = true; return false; }
+      if (n && dws.indexOf(n) >= 0) { usedEM = true; return false; }
       return true;
     });
+    /* 읍·면 이름을 쓴 검색(#1023 ChatGPT): ① 읍·면만 떼고 남은 글이 없으면(주소만 '와부읍 와부읍') 예전처럼 안 찾음 — 두 글자 색인에 읍·면이 없어 전량 비교와 달라지지 않게
+       ② 남은 낱말 가운데 — 자리와 상관없이 — 이 단지의 리가 아닌 '실제 리 이름'(RI: 목록 안 단지들의 리 이름)이 있으면 안 찾음
+          ('와부읍 덕소리 건영덕소리버파크'·'건영덕소리버파크 와부읍 덕소리'·'와부읍 도곡리 덕소리 …' → 단지는 도곡리) — 리 조건을 이름 글자에 흡수하지 않게 */
+    if (usedEM) {
+      if (!used && !rest.length) return null;
+      const riT = t => { const n = normLight(t); return n && n !== dn && /리$/.test(n) && (RI ? RI.has(n) : /^[가-힣]{1,5}리$/.test(n)); };
+      if (rest.some(riT)) return null;
+      used = true;
+    }
     if (!used) return null;
     if (!rest.length) return 2;
     const rq = rest.join(' ');
@@ -312,6 +324,14 @@
   }
   /** 단지 하나의 두 글자 조각(꼴 + 번호를 뗀 꼴 '주공7단지우륵' → '주공우륵') — 엔진 aliases.py js_bigrams 가 같은 값으로 전국 시·도 가면(price/names.json g)을 만듦 */
   function danjiGrams(d) { const g = new Set(); for (const x of danjiForms(d)) { bigrams(x, g); const r = splitNum(x).rest; if (r !== x) bigrams(r, g); } return g; }
+  /* 목록 안 단지들의 리 이름(동 마지막 낱말이 '…리') — 읍·면 검색에서 다른 리를 쓴 것인지 가를 때(#1023). 목록은 늘기만 해서 크기가 바뀌면 다시 셈 */
+  const RIX = new WeakMap();
+  function riNames(groups) {
+    if (!groups || typeof groups !== 'object') return null;
+    const sz = groups.size, c = RIX.get(groups); if (c && c.n === sz && sz) return c.s;
+    const st = new Set(); for (const d of groups.values()) { const w = String((d && d.dong) || '').trim().split(/\s+/).pop(); if (/리$/.test(w)) st.add(normLight(w)); }
+    if (sz) RIX.set(groups, { n: sz, s: st }); return st;
+  }
   function bindex(groups) {
     let X = BIX.get(groups);
     if (!X) { X = { n: 0, list: [], map: new Map() }; BIX.set(groups, X); }
@@ -363,8 +383,9 @@
     /* 같은 순위면 검색어가 이름에 글자 그대로 들어 있는 단지를 먼저(12/27 지도 '해오름마을1단지' → 파주 '해오름마을1단지중흥S-클래스에듀하이'가
        이름 꼴만 맞은 화성 '해오름마을봉담그대가1단지'보다 뒤에 나오던 것), 그다음 거래 많은 순 */
     const qk = normLight(String(q || '').replace(/\s+/g, ''));
+    const RI = riNames(groups);
     for (const d of (pool || groups.values())) {
-      const r = matchDanji(d, q);
+      const r = matchDanji(d, q, RI);
       if (r != null) out.push([r, qk && normLight(d.apt).indexOf(qk) >= 0 ? 0 : 1, -d.n, d]);
     }
     out.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3].apt.localeCompare(b[3].apt, 'ko'));
