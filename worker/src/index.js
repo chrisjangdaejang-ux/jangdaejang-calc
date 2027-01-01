@@ -343,7 +343,7 @@ export default {
     }
     if (req.method === 'POST' && url.pathname === '/hist/gone') return handleGone(req, env);
     if (req.method === 'POST' && url.pathname === '/usage') return handleUsage(req, env);
-    if ((req.method === 'GET' || req.method === 'HEAD') && /^\/(tx|silv)\//.test(url.pathname)) return txFile(req, env, ctx, originKind(origin, env) ? cors(origin) : {});   // wk10 보관 거래 파일(읽기 전용)
+    if ((req.method === 'GET' || req.method === 'HEAD') && /^\/(tx|silv|bld)\//.test(url.pathname)) return txFile(req, env, ctx, originKind(origin, env) ? cors(origin) : {});   // wk10 보관 거래 파일(읽기 전용)
     if (req.method === 'GET' && url.pathname === '/vwprobe') return json(await vwProbe(req), '');   // wk3 공개(값·키 없음)
     if (req.method === 'GET' && url.pathname === '/vw/bound') return json(await vwBound(url, env), originKind(origin, env) ? origin : '');   // 필지 경계(연속지적도)
     if (req.method === 'GET' && url.pathname === '/vw/land') return json(await vwLand(url, env, req), originKind(origin, env) ? origin : '');   // wk11 필지 공시 자료(한국 데이터센터에서 브이월드)
