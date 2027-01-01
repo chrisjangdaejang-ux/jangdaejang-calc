@@ -479,8 +479,7 @@
      AI 가 부르는 도구 인자도 지어낸 값이면 실행하지 않고 '사용자에게 물어보라'고 돌려줘요: 금액·날짜·이름은 사용자 글에, 단지는 앞 단지 찾기 결과에, 정수는 사용자 글이나 앞 도구 결과에 있어야 해요. */
   /** 거래량 도구에 말한 달력 기간(작년·올해·지난 분기·작년 상반기)을 오늘(한국 시간) 기준 달로 넣음 — AI 가 안 넣었거나 다르게 넣어도 같은 값. 한 주는 달별 자료라 넣지 않음 */
   function calFill(args, t, today) {
-    const TLx = TLS(), k = TLx && TLx.calKey ? TLx.calKey(t) : '', R = k && !/^(tw|pw|ppw)$/.test(k) ? TLx.calRange(k, today || TLx.kstToday()) : null; if (!R) return args;
-    args.from = `${R.from.slice(0, 4)}-${R.from.slice(4, 6)}`; args.to = `${R.to.slice(0, 4)}-${R.to.slice(4, 6)}`; delete args.months; return args;
+    const TLx = TLS(); return TLx && TLx.calMonths ? TLx.calMonths(args, t, today) : args;
   }
   /** 순위 도구 기간 키(asst-nonres periodKey: ty·ly·m3·ym202605…) — 이번 말에 있으면 그것, '그다음은?'처럼 종류·기간 없이 이어 물으면 바로 앞 사용자 말(2개까지)의 기간 */
   function rankPeriod(t, turns) {

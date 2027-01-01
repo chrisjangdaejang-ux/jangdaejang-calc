@@ -492,6 +492,11 @@
     const a = r.from, b = r.to, ko = x => `${x.slice(0, 4)}년 ${+x.slice(4, 6)}월`, whole = a.slice(6) === '01' && b === eo(+b.slice(0, 4), +b.slice(4, 6));
     return { from: a, to: b, future: a > td, label: !whole ? `${dateKo(a)}~${dateKo(b)}` : a.slice(0, 6) === b.slice(0, 6) ? ko(a) : a.slice(0, 4) === b.slice(0, 4) ? `${ko(a)}`.replace('월', '') + `~${+b.slice(4, 6)}월` : `${ko(a)}~${ko(b)}` };
   }
+  /** 달별 도구(거래량)의 from·to 칸에 말한 달력 기간을 넣음 — 한 주는 달별 자료라 넣지 않음 */
+  function calMonths(args, t, today) {
+    const k = calKey(t), R = k && !/^(tw|pw|ppw)$/.test(k) ? calRange(k, today || kstToday()) : null; if (!R) return args;
+    args.from = `${R.from.slice(0, 4)}-${R.from.slice(4, 6)}`; args.to = `${R.to.slice(0, 4)}-${R.to.slice(4, 6)}`; delete args.months; return args;
+  }
   /** 오늘 날짜 'YYYY-MM-DD' — 한국 시간. 기기 시계가 UTC 여도 한국 0~9시에 하루 밀리지 않음 */
   const kstToday = now => new Date((now == null ? Date.now() : +now) + 9 * 3600e3).toISOString().slice(0, 10);
   /** 달력 기간 표 두 개: ① 달마다 거래 수·중간값·낮은 값~높은 값(자료가 없는 달은 0건이 아니라 '자료 없음') ② 그 기간 거래 목록(맨 위 LATEST 줄을 펼치고 나머지는 접음, 최대 RMAX 줄)
@@ -665,7 +670,7 @@
   }
 
   const shareIn = (kind, field) => !!(SHARE_UNIT[kind] || {})[field];   // 이 칸의 면적당 값에 지분 거래를 넣는지
-  const API = { rangeOf, calKey, calRange, CAL_KEY, kstToday, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, coverage, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { rangeOf, calKey, calRange, calMonths, CAL_KEY, kstToday, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, coverage, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);

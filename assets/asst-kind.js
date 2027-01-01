@@ -196,12 +196,12 @@
   const TXOF = { c: 'comm', g: 'bldg', villa: 'villa', house: 'house', fac: 'indu', land: 'land', presale: 'presale' };
   async function calAnswer(ks, C, E, o) {
     const TL = TLOF(); if (!TL || !TL.loadTx || !TL.coverage) return null;
-    const getJ = E.loadDoc ? p => { const i = p.lastIndexOf('/'); return E.loadDoc(p.slice(0, i), p.slice(i + 1)); } : undefined, end8 = o.to ? TL.calRange('ym' + o.to, '20260101').to : '', L = [], V = [];
+    const getJ = E.loadDoc ? p => { const i = p.lastIndexOf('/'); return E.loadDoc(p.slice(0, i), p.slice(i + 1)); } : undefined, end8 = o.to ? TL.calRange('ym' + ymAdd(o.to, -1), '20260101').to : '', L = [], V = [];
     for (const k of ks) {
       if (TXOF[k]) { const r = await TL.loadTx(TXOF[k], o.code, { from: C.from, to: C.to, getJ, getBin: E.getBin }).catch(() => null); V.push(TL.coverage(r, C.from, C.to)); (r || []).forEach(x => L.push(Object.assign({ k }, x))); continue; }
-      const D = o.D || {}, rows = []; if (!/^(off|aptr)$/.test(k)) return null;   // 오피스텔·아파트: 구 파일의 개별 계약 목록(최근 3년)
+      const D = o.D || {}, rows = []; if (!/^(off|aptr)$/.test(k) || !Array.isArray(D.units)) return null;   // 오피스텔·아파트: 구 파일의 개별 계약 목록(최근 3년)
       for (const u of D.units || []) { const T = k === 'off' ? u.t : u[11]; for (const r of Array.isArray(T) ? T : []) rows.push({ k, date: String(r[0]), area: r[1], floor: r[2], amt: r[3], direct: (k === 'off' ? r[5] : r[4]) === 1 ? 1 : 0, name: k === 'off' ? u.n : u[2], dong: k === 'off' ? u.d : u[1] }); }
-      const first = rows.reduce((m, r) => (r.date < m ? r.date : m), '99999999'); V.push(TL.coverage({ tx: { idx: { from: first, to: end8 }, first: first.slice(0, 6) + '01', last: end8, fail: [] } }, C.from, C.to)); rows.forEach(r => L.push(r));
+      const first = rows.reduce((m, r) => (r.date < m ? r.date : m), '99999999'), last = rows.reduce((m, r) => (r.date > m ? r.date : m), end8); V.push(TL.coverage({ tx: { idx: { from: first, to: last }, first: first.slice(0, 6) + '01', last, fail: [] } }, C.from, C.to));   /* 자료 끝 = 실제 마지막 계약일(드문 구는 자료 달의 앞 달 끝) */ rows.forEach(r => L.push(r));
     }
     const R = L.filter(r => r.date >= C.from && r.date <= C.to && r.amt > 0 && inDong(r.dong, o.dong) && (!o.want || r.sub === o.want)).sort((a, b) => b.date.localeCompare(a.date)), lost = V.map(v => v.say).filter((x, i, a) => x && a.indexOf(x) === i).join(' · ');
     const asOf = `출처: ${o.src}(해제 신고 제외) · 계약일 기준 · 지번은 공개 자료대로 일부 가림`;
