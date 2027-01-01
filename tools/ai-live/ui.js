@@ -7,9 +7,17 @@
 const fs = require('fs'), path = require('path');
 const G = require('./grade.js');
 const SIM = require('./sim.js');
+const FIT = require('./fit.js');
 const FALLBACK = /바로 계산하지 못해요|정확히 못 알아들었어요|AI 연결이 잠시 원활하지 않아|AI 답이 늦어|AI 답이 평소보다 늦어지고|AI 답을 만들지 못했어요|AI 사용 한도에 닿아/;   // 새 답(v2)의 실패 문구(assistant-v2.js failMsg) 포함
 const SCEN = /어느 아파트인가요|단지 이름을 알려|이 가격, 신고가인가요/;
 const clip = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
+
+/** 답 전문을 자르지 않고 저장(1/1 — 2,500자에서 잘려 43개 답을 다시 볼 수 없었음). 모두 합쳐 max 자를 넘을 때만 전문을 answers.json 으로 옮기고, 결과 파일에는 앞 2,500자와 표시(textCut)를 남김 */
+function splitAnswers(rows, out, meta, max) {
+  if (rows.reduce((a, r) => a + r.text.length, 0) <= (max || 1.3e6)) return false;
+  fs.writeFileSync(path.join(out, 'answers.json'), JSON.stringify(rows.map(r => ({ sid: r.sid, i: r.i, q: r.q, text: r.text })), null, 1)); meta.answers = 'answers.json';
+  rows.forEach(r => { if (r.text.length > 2500) { r.text = r.text.slice(0, 2500); r.textCut = 1; } }); return true;
+}
 
 async function runUi(o, ctx0) {
   const { browser, port, out, meta, items, TOKEN, KEY, budget, TGT } = ctx0; let UASK = 0;
@@ -20,6 +28,7 @@ async function runUi(o, ctx0) {
     const ctx = await browser.newContext({ viewport: { width: 412, height: 900 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
     const dev = ('aiui' + Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/[^a-z0-9]/g, '').slice(0, 24);
     await ctx.addInitScript(([tok, dv, lu]) => { try { localStorage.setItem('jdj_assistant_preview', '1'); localStorage.setItem('jdj_llm_code', tok); localStorage.setItem('jdj_llm_dev', dv); localStorage.setItem('jdj_ai_runner', '1'); if (lu) localStorage.setItem('jdj_ai_tier', 'luna'); } catch (e) {} }, [TOKEN, dev, !o.mixed]);   // jdj_ai_runner: 화면이 마지막 AI 도구 결과를 window.JDJ_LAST_TRACE 에(채점 AI 근거 — 12/12 도구 결과 없이 채점해 '근거 없는 숫자'로 오판)
+    await ctx.addInitScript(FIT.helper);
     const pg = await ctx.newPage(); const llm = []; const errs = [];
     pg.on('request', r => { try { if (r.method() === 'POST' && /script\.google|workers\.dev/.test(r.url()) && /"action":"llm"/.test(r.postData() || '')) llm.push(Date.now()); } catch (e) {} });
     pg.on('pageerror', e => errs.push(clip(e && e.message, 160)));
@@ -44,32 +53,32 @@ async function runUi(o, ctx0) {
     }
     const hist = [], pii = new Set();   // 이 대화의 번지 기억(run.js 와 같은 가림)
     for (let k = 0; k < (it.turns || []).length; k++) {
-      const q = it.turns[k].t, n0 = await pg.evaluate(() => document.querySelectorAll('#chat .gb.bot:not(.om)').length), l0 = llm.length, t0 = Date.now();
+      const q = it.turns[k].t, n0 = await pg.evaluate(() => document.querySelectorAll('#chat .gb.me').length), l0 = llm.length, t0 = Date.now();
       await pg.evaluate(() => { window.JDJ_LAST_TRACE = null; }).catch(() => null);
       const inp = await pg.$('#chat textarea, #chat input[type="text"]'); await inp.fill(q);
       /* 접수 표시 시간(58 문서 목표 0.3초): Enter 부터 화면에 보낸 말 + 답 준비 표시(또는 답)가 그려질 때까지 — 화면 안에서 재요(시험 도구 지연 없이) */
-      const ackP = pg.evaluate(([q0, n]) => new Promise(res => { const t0 = performance.now(), chk = () => { const me = Array.from(document.querySelectorAll('#chat .gb.me')).pop(), ok = me && me.innerText.indexOf(q0.slice(0, 8)) >= 0 && (document.querySelector('#chat .atyp') || document.querySelectorAll('#chat .gb.bot:not(.om)').length > n); if (ok) return res(Math.round(performance.now() - t0)); if (performance.now() - t0 > 8000) return res(-1); requestAnimationFrame(chk); }; requestAnimationFrame(chk); }), [q, n0]).catch(() => -1);
+      const ackP = pg.evaluate(([q0, n]) => new Promise(res => { const t0 = performance.now(), chk = () => { const me = Array.from(document.querySelectorAll('#chat .gb.me')).pop(), ok = me && me.innerText.indexOf(q0.slice(0, 8)) >= 0 && (document.querySelector('#chat .atyp') || window.__aiAns(n, q0).length); if (ok) return res(Math.round(performance.now() - t0)); if (performance.now() - t0 > 8000) return res(-1); requestAnimationFrame(chk); }; requestAnimationFrame(chk); }), [q, n0]).catch(() => -1);
       await inp.press('Enter');
       const ack = await ackP;
       let stable = 0, last = '';
       for (let i = 0; i < 180; i++) {   // 최대 약 68초
         await pg.waitForTimeout(375);
-        const st = await pg.evaluate(n => { const b = Array.from(document.querySelectorAll('#chat .gb.bot:not(.om)')).slice(n); return { n: b.length, t: b.map(x => x.innerText).join('\n'), typing: !!document.querySelector('#chat .atyp, #chat .gb.typing, #chat .typing, #chat [data-typing]') || b.some(x => x.innerText.trim().length < 80 && /(확인하고 있어요|준비하고 있어요|계산하고 있어요|찾고 있어요|정리하고 있어요|찾는 중|계산 중|정리 중|기다려 주세요)/.test(x.innerText)) }; }, n0);
+        const st = await pg.evaluate(([n, q0]) => { const b = window.__aiAns(n, q0); return { n: b.length, t: b.map(x => x.innerText).join('\n'), typing: !!document.querySelector('#chat .atyp, #chat .gb.typing, #chat .typing, #chat [data-typing]') || b.some(x => x.innerText.trim().length < 80 && /(확인하고 있어요|준비하고 있어요|계산하고 있어요|찾고 있어요|정리하고 있어요|찾는 중|계산 중|정리 중|기다려 주세요)/.test(x.innerText)) }; }, [n0, q]);
         if (st.n && !st.typing && st.t === last) { if (++stable >= 6) break; } else stable = 0;
         last = st.t;
       }
-      const v = await pg.evaluate(([n, vw]) => {
-        const b = Array.from(document.querySelectorAll('#chat .gb.bot:not(.om)')).slice(n);
-        /* [더 보기] 안 내용까지 채점(접힌 채로는 innerText 에 안 나와 '근거·설명 없음'으로 감점되던 것) — 단추 글자 '더 보기'는 답이 아님 */
-        b.forEach(x => x.querySelectorAll('details').forEach(d => { d.open = true; }));
-        let over = 0; document.querySelectorAll('body *').forEach(el => { const r = el.getBoundingClientRect(); if (r.width && r.right > vw + 1 && getComputedStyle(el).position !== 'fixed') over++; });
-        return { text: b.map(x => x.innerText).join('\n').split('\n').filter(l => !/^\s*(더 보기|접기)\s*$/.test(l)).join('\n').trim(), over, sw: document.documentElement.scrollWidth };
-      }, [n0, 412]);
+      const v = await pg.evaluate(([n, q0]) => {
+        const b = window.__aiAns(n, q0), news = window.__aiNews(n, q0);
+        /* [더 보기] 안 내용까지 채점(접힌 채로는 innerText 에 안 나와 '근거·설명 없음'으로 감점되던 것) — 단추 글자 '더 보기'는 답이 아님. 접힌 기간 줄(.tl-fold-ck)도 펼쳐서 잼 */
+        b.forEach(x => { x.querySelectorAll('details').forEach(d => { d.open = true; }); x.querySelectorAll('.tl-fold-ck').forEach(c => { c.checked = true; }); });
+        return { text: b.map(x => x.innerText).join('\n').split('\n').filter(l => !/^\s*(더 보기|접기)\s*$/.test(l)).join('\n').trim(), news, sw: document.documentElement.scrollWidth };
+      }, [n0, q]);
+      const fit = await pg.evaluate(FIT.measure, 412).catch(() => null);   // 고객이 밀어서도 볼 수 없는 내용(fit.js) — 밀어 보는 표 칸은 세지 않음
       const ms = Date.now() - t0, shot = `${it.id}-${k + 1}.png`;
       try { await pg.screenshot({ path: path.join(shots, shot) }); } catch (e) {}
       const ai = llm.length > l0, fb = FALLBACK.test(v.text), scen = SCEN.test(v.text);
       const card = /(아파트|곳)\s*\d*곳|\d+곳\n|전용 3\.3㎡당|최근 거래가\(총액\)/.test(v.text);   // 집예보 자료 카드(지역 순위 등)는 규칙이어도 답
-      const fails = [].concat(!ai && !card ? ['실제 AI 요청 없음(규칙 답)'] : [], fb ? ['폴백·장애 문구'] : [], scen ? ['엉뚱한 단지 되묻기'] : [], v.over || v.sw > 412 ? ['화면 넘침'] : [], !v.text ? ['빈 답'] : []);
+      const fails = [].concat(!ai && !card ? ['실제 AI 요청 없음(규칙 답)'] : [], fb ? ['폴백·장애 문구'] : [], scen ? ['엉뚱한 단지 되묻기'] : [], FIT.verdict(fit) || v.sw > 412 ? [FIT.verdict(fit) || '화면 넘침'] : [], v.news && v.news.between ? ['고객 화면 순서: 소식이 질문과 답 사이에 낌'] : [], !v.text ? ['빈 답'] : []);
       if (stable < 6) fails.push('답변 표시 완료 미확인');
       (it.turns[k].checks || []).forEach(c => { try { const re = new RegExp(c.re); if (c.k === 'has' && !re.test(v.text)) fails.push(c.cause || '필수 내용 없음'); if (c.k === 'not' && re.test(v.text)) fails.push(c.cause || '금지 내용'); } catch (e) { fails.push('검사식 오류'); } });
       const tr = await pg.evaluate(() => window.JDJ_LAST_TRACE || null).catch(() => null), res0 = tr && Array.isArray(tr.res) ? tr.res : [], res = require('./run.js').resBrief(res0, pii), tools = tr && Array.isArray(tr.tools) ? tr.tools : [];
@@ -82,7 +91,7 @@ async function runUi(o, ctx0) {
       if (KEY && !lost) G.applyJudge(fails, jd);
       hist.push({ r: 'u', t: q }); hist.push({ r: 'b', t: clip(v.text, 900) });
       const first = clip(v.text.split('\n').find(x => x.trim()) || '', 140);
-      rows.push(require('./run.js').maskRow(pii, { sid: it.id, act: it.turns[k].act, i: k, domain: it.domain || '화면', q, ok: !fails.length, fails, cats: fails.length ? ['ui'] : [], live: got, sent: ai, eng: tr && tr.eng || undefined, model: tr && tr.model || undefined, noAnswer: lost ? (ai ? '' : '보내기 전: ') + String(tr && (tr.why || tr.fb) || (fb ? '장애 문구' : !v.text ? '빈 답' : '응답 기록 없음')).slice(0, 40) : undefined, card: cardOk, kind: 'ui', text: clip(v.text, 2500), first, ms, ack, shot,
+      rows.push(require('./run.js').maskRow(pii, { sid: it.id, act: it.turns[k].act, i: k, domain: it.domain || '화면', q, ok: !fails.length, fails, cats: fails.length ? ['ui'] : [], live: got, sent: ai, eng: tr && tr.eng || undefined, model: tr && tr.model || undefined, noAnswer: lost ? (ai ? '' : '보내기 전: ') + String(tr && (tr.why || tr.fb) || (fb ? '장애 문구' : !v.text ? '빈 답' : '응답 기록 없음')).slice(0, 40) : undefined, card: cardOk, kind: 'ui', text: v.text, len: v.text.length, news: v.news && (v.news.between || v.news.after) ? v.news : undefined, cut: fit && fit.cut && fit.cut.length ? fit.cut.slice(0, 8) : undefined, first, ms, ack, shot,
         judge: jd && jd.ok !== null ? { s: jd.score, i: jd.intent, c: jd.context, n: jd.natural, e: jd.expert, w: jd.wrong ? 1 : 0, m: jd.fakemem ? 1 : 0, d: jd.nodata ? 1 : 0, why: jd.why } : undefined, warns: [], tools,
         res: res0.map(x => ({ tool: x.tool, ok: !!(x.r && x.r.ok), why: (x.r && x.r.why) || '', head: clip(x.r && x.r.value && x.r.value.head, 120) })), fb: tr && tr.fb || '' }));
       console.log(`${it.id}#${k + 1} ${got ? 'AI' : ai ? 'AI 답 못 받음' : '규칙'} ${fails.length ? '불합격 ' + fails.join('·') : '발화 자동 검사 무오류'} | ${q} → ${first}`);
@@ -103,9 +112,10 @@ async function runUi(o, ctx0) {
     '## 불합격 유형', '', ...Object.entries(sum.cats).sort((a, b) => b[1] - a[1]).map(([k, v]) => `- ${k}: ${v}`), '',
     '## 결과표', '', '| 질문 | 실제 답 첫 줄 | AI | 판정 | 이유 |', '|---|---|---|---|---|',
     ...rows.map(r => `| ${esc(r.q)} | ${esc(r.first)} | ${r.live ? 'AI' : r.sent ? 'AI 답 못 받음' : r.card ? '자료 카드' : '규칙'} | ${r.ok ? '발화 자동 검사 무오류' : '불합격'} | ${esc(r.fails.join(' · ') + (r.judge && r.judge.why ? ' — ' + r.judge.why : ''))} |`)].join('\n');
+  splitAnswers(rows, out, meta);
   fs.writeFileSync(path.join(out, 'result.json'), JSON.stringify({ meta, sum, rows }, null, 1));
   fs.writeFileSync(path.join(out, 'summary.md'), (basis.score ? '' : '> **고객 성적으로 쓰지 않는 실행** — ' + (TGT.fatal || basis.cohort) + '\n\n') + (FIRST ? '- ' + FIRST + '\n\n' : '') + md);
   if (process.env.GITHUB_STEP_SUMMARY) try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md); } catch (e) {}
   console.log(`실제 화면 시험: 턴 ${n} · 발화 자동 검사 무오류 ${ok}(${sum.rate}%) · 실제 AI ${live}`);
 }
-module.exports = { runUi, FALLBACK };
+module.exports = { runUi, FALLBACK, splitAnswers };
