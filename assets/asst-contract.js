@@ -71,7 +71,7 @@
   function money(name, args0, o) {
     const S = SLOTS[name], a = Object.assign({}, args0 || {}), notes = [], says = []; if (!S) return { args: a, notes, says };
     const L = (Array.isArray(a.things) ? a.things : []).filter(x => x && TYPES.indexOf(x.type) >= 0).map(x => Object.assign({}, x, { what: String(x.what || '').trim() })), unsure = String(a.unsure || '').trim(), use = flat(a.use), asked = flat(a.asked); ['things', 'unsure', 'use', 'asked'].concat(S).forEach(k => { delete a[k]; });
-    const U = (o.users || []).map(String), all = U.flatMap(u => o.money(u).map(m => m.v)), cnt = v => all.filter(x => near(x, v)).length, PCT = U.flatMap(u => [...u.matchAll(/(\d+(?:\.\d+)?)\s*(?:%|퍼센트|프로)/g)].map(z => +z[1])), wT = x => x.what || { home: '집', new_loan: '새 대출', old_loan: '기존 대출', me: '내 돈' }[x.type];
+    const U = (o.users || []).map(String), all = U.flatMap(u => { const M = o.money(u).map(m => m.v); /* '월급 500'처럼 단위 없이 쓴 숫자도 사용자가 말한 숫자(만 원) */ return M.concat([...u.matchAll(/(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d{2,6})(?![\d.,]|\s*(?:%|퍼센트|프로|년|개월|달|월|일|㎡|평|살|세|층|동|호|번|차|채|명|억|천|만))/g)].map(z => +z[1].replace(/,/g, '')).filter(v => !M.some(x => near(x, v)))); }), cnt = v => all.filter(x => near(x, v)).length, PCT = U.flatMap(u => [...u.matchAll(/(\d+(?:\.\d+)?)\s*(?:%|퍼센트|프로)/g)].map(z => +z[1])), wT = x => x.what || { home: '집', new_loan: '새 대출', old_loan: '기존 대출', me: '내 돈' }[x.type];
     const stop = (why, msg) => ({ stop: { ok: false, why, value: { msg } } }), ask = (k, t) => ({ stop: { ok: false, why: 'need', need: [k], ask: { key: k, t: unsure ? `말씀하신 '${unsure}'은 어떤 숫자인가요? ${t}` : t, why: '이걸 여쭤보는 이유: 이 금액이 있어야 정확히 계산할 수 있어요' }, value: { msg: '짐작해 계산하지 말고 이 질문을 한 번만 자연스럽게 하세요. 이미 확인한 것은 다시 묻지 마세요' } } });
     /* 이번 질문이 이 계산을 물었는지(동네 비교 질문에 앞 턴의 대출 계산이 붙던 것). 한 번만 확인하고 다시 부르면 그대로 계산 */
     if (!o.again && !(asked.length > 1 && flat(U[0]).indexOf(asked) >= 0)) return stop('not_asked', '이번 질문에서 이 계산을 물은 말이 확인되지 않아요 — 묻지 않았으면 이 도구 없이 이번 질문에만 답하고, 물었으면 asked 에 이번 질문의 그 말을 글자 그대로 넣어 다시 부르세요');
@@ -79,7 +79,7 @@
     const of = t => L.filter(x => x.type === t), pick = C => (C.length < 2 ? C[0] : use ? C.find(x => flat(x.what) === use) || null : null);
     /* 한 번만 말한 숫자를 두 대상에 적음 */
     const MF = ['amount', 'budget', 'deposit', 'rent', 'pay', 'income'];
-    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const x = L[i], y = L[j], m = MF.map(k => +x[k]).find(v => v > 0 && MF.some(k => +y[k] > 0 && near(y[k], v)) && cnt(v) === 1), r = x.rate > 0 && near(x.rate, y.rate) && PCT.filter(z => z === +x.rate).length === 1 ? +x.rate : 0;
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const x = L[i], y = L[j], m = MF.map(k => +x[k]).find(v => v > 0 && MF.some(k => +y[k] > 0 && near(y[k], v)) && cnt(v) === 1), r = x.rate > 0 && +x.rate === +y.rate && PCT.filter(z => z === +x.rate).length === 1 ? +x.rate : 0;
       if (m || r) return stop('twice', `${m ? koM(m) : `연 ${r}%`}은(는) 한 번 말한 숫자인데 '${wT(x)}'와 '${wT(y)}' 두 곳에 적었어요 — 하나에만 적으세요. 어느 쪽인지 분명하지 않으면 unsure 에 적으세요`); }
     /* 숫자의 출처: 사용자 말 → 앞 조회의 돈 칸 → 집값에서 셈한 값. 어디에도 없으면 쓰지 않음 */
     const homes = of('home').filter(x => x.amount > 0 || x.deposit > 0 || x.rent > 0), home = pick(homes), me = {}, old = of('old_loan'), nl = pick(of('new_loan')); of('me').forEach(x => ['amount', 'budget', 'income', 'per'].forEach(k => { if (x[k] && !me[k]) me[k] = x[k]; }));
@@ -92,6 +92,7 @@
     if (name === 'loan_payment') { const loans = of('new_loan').concat(old), P = use ? loans.find(x => flat(x.what) === use) : of('new_loan').length === 1 ? of('new_loan')[0] : loans.length === 1 ? loans[0] : null;
       if (!P && loans.length > 1) return stop('use', '대출이 여럿이에요 — 사용자가 물은 대출의 what 을 use 에 적어 다시 부르세요. 어느 대출인지 분명하지 않으면 짧게 물어보세요');
       if (!P || !(P.amount > 0)) return ask('principal', '얼마를 빌리는 것으로 계산할까요?');
+      if (P.type === 'new_loan' && o.last && near(o.last.v, P.amount) && cnt(P.amount) === 1) return stop('twice', `${koM(P.amount)}은(는) 앞에서 '${o.last.what || '집'}'의 매매가로 쓴 숫자예요 — 빌릴 돈으로 쓰지 마세요. 빌릴 금액을 말하지 않았으면 new_loan 의 amount 를 비워 다시 부르세요`);
       const v = +P.amount, hm = home && home.amount > 0 && from(+home.amount, 'price') ? +home.amount : 0, cut = hm > 0 && me.amount > 0 && cnt(me.amount) > 0 && near(hm - me.amount, v), pct = hm ? PCT.find(z => near(hm * z / 100, v)) : 0, g = from(v, 'nloan');
       if (!g && !cut && !pct) return lack(v, wT(P)); a.principal = v;
       if (g !== 'said') says.push(cut ? `집값 ${koM(hm)}에서 내 돈 ${koM(me.amount)}을 뺀 ${koM(v)}을 빌린다고 보고 계산했어요.` : pct ? `집값 ${koM(hm)}의 ${pct}%인 ${koM(v)}을 빌린다고 보고 계산했어요.` : `빌릴 금액을 말씀하지 않아, 앞에서 본 한도 ${koM(v)}을 빌린다고 보고 계산했어요.`);

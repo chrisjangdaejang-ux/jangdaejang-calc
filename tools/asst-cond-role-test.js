@@ -1,59 +1,58 @@
-/* 새 구조(조건 계약) — 금액·금리·기간의 역할. 1/1 실제 AI 답 205턴 대조와 ChatGPT HOLD 반례(실제 AI 호출 없음).
-   node tools/asst-cond-role-test.js   (고치기 전 코드로: ASSETS=/다른/폴더/assets …) */
+/* 새 구조 — 계산에 쓰는 돈·금리·기간(asst-contract money). AI 는 사용자가 말한 숫자를 대상(집·새 대출·이미 있는 대출·나)마다 나눠 적고, 어느 것을 계산에 쓰는지는 프로그램이 정함.
+   1/2 실제 AI 339턴에서 막히거나 틀린 말과 ChatGPT HOLD 반례(실제 AI 호출 없음). node tools/asst-cond-role-test.js */
 'use strict';
-const { A, C, T, G, LLM, TAX, ADJ, S, SD, B, t, setSec, tradeT, talk, one, last, KO, am, W, N3, finish } = require('./asst-cond-kit.js');
+const { A, C, T, S, SD, G, LLM, TAX, ADJ, t, setSec, talk, last, W, N3, finish } = require('./asst-cond-kit.js');
+const H = (what, amount, x) => Object.assign({ what, type: 'home', amount }, x), N = (what, amount, x) => Object.assign({ what, type: 'new_loan', amount }, x), O = (what, x) => Object.assign({ what, type: 'old_loan' }, x), ME = x => Object.assign({ what: '나', type: 'me' }, x), nn = o => JSON.parse(JSON.stringify(o));
+const K = (tool, q, things, x) => [tool, nn(Object.assign({ asked: q.split(/[,.?!]/).filter(Boolean).pop().trim(), unsure: '', things }, x || {}))], CO = { kind: 'comm' };
+const ran = (r, n) => r.ran.filter(x => x[0] === n).map(x => x[1]), go = async (L, o) => last(await talk(L.map(([q, calls, say]) => ({ q, calls: calls || [], say })), o));
 (async () => {
-  setSec('1 금액의 역할');
-  { /* 반례 그대로 */
-    const MD = { q: '경기 의정부시 민락동 아파트 시세', calls: [['area_trades', { kind: 'apt', deal: 'sale', region: '경기도 의정부시', dong: '민락동', place_src: 'now', place_said: '의정부시 민락동' }]], say: '의정부시 민락동 아파트 가운데값은 4억 2,400만 원이에요.' };
-    const pay = (p, L, x) => ['loan_payment', Object.assign({ principal: p, years: 30, years_of: 'this', amounts: L }, x || {})];
-    let r = last(await talk([MD, { q: '그 가격이면 대출 3억 받아서 30년 갚을 때 월 얼마?', calls: [['calc_card', { q: '3억 대출 30년' }], pay(30000, [am(30000, 'nloan', '대출 3억')])] }], { fake: { calc_card: () => ({ ok: true, value: { calc: 'loan_limit', head: '3억 원 집이면 담보 기준 상한은 2억 1,000만 원이에요', calcView: { title: '대출은 얼마까지', inputs: [], result: { label: '상한', value: '2억 1,000만 원' }, rows: [] } } }) } }));
-    t(!/2억 1,000만/.test(r.text + r.cards), 'L20-11 대출 3억을 집값으로 본 한도 카드를 붙이지 않음', r.text); t(/143만/.test(r.text) && !/말하지 않아/.test(r.text + r.why), 'L20-11 월 143만 원, 말한 30년을 말하지 않았다고 하지 않음', r.text);
-    t(!/매매가 3억/.test(r.ctx), 'L20-11 프로그램이 AI 에게 "매매가 3억"이라고 알리지 않음', r.ctx.slice(-500));
-    const SG = { q: '봉연 4천 맞벌이 아니고요, 금천구 상가 매매 3억 대출 가능할까요?', calls: [['comm_loan', { price: 30000, kind: 'comm', amounts: [am(4000, 'income', '4천'), am(30000, 'price', '상가 매매 3억')] }]] }, SG2 = { q: '기존 대출이 3천만 원 있어요', calls: [['comm_loan', { price: 30000, kind: 'comm', amounts: [am(30000, 'price', '상가 매매 3억'), am(3000, 'dbal', '기존 대출이 3천만 원')] }]] };
-    for (const [n, L] of [['집값이라고 적음', [am(30000, 'price', '상가 매매 3억')]], ['같은 말을 대출로 바꿔 적음', [am(30000, 'nloan', '매매 3억 대출')]], ['역할 없이', undefined], ['분명하지 않음', [am(30000, 'unclear', '3억')]]]) { r = last(await talk([SG, SG2, { q: '금리가 오르면 얼마나 늘어요?', calls: [pay(30000, L, { years: 10, years_of: 'assumed' })] }])); t(!r.ran.some(x => x[0] === 'loan_payment') && !/304만/.test(r.text), `MX029R-2 상가 매매가를 대출 원금으로 쓰지 않음: ${n}`, [r.ran, r.why.slice(0, 200)]); }
-    r = last(await talk([SG, SG2, { q: '금리가 오르면 얼마나 늘어요?', calls: [pay(3000, [am(3000, 'dbal', '기존 대출이 3천만 원')], { years: 10, years_of: 'assumed' })] }])); t(r.ran.some(x => x[0] === 'loan_payment' && x[1].principal === 3000), 'MX029R-2 말한 기존 대출 3,000만 원으로는 계산', r.why.slice(0, 300));
-    for (const is of ['budget', 'unclear']) { r = last(await talk([SG, { q: '아 예사는 10억이야', calls: [['comm_loan', { price: 100000, kind: 'comm', amounts: [am(100000, is, '10억')] }]] }])); t(!r.ran.length, `MX029R-3 ${is} 10억을 매매가로 계산하지 않음`, r.ran); }
-    r = await one('금천구 아파트 6억 사려는데 연봉 7천이고 기존 대출 금리는 5%예요. 대출 한도 얼마나 돼요?', [['loan_limit', { price: 60000, income: 7000, own: 'none', code: '11545', rate: 5, rate_of: 'other', has_debt: 'y', amounts: [am(60000, 'price', '6억'), am(7000, 'income', '연봉 7천')] }]]);
-    t(r.ran.length === 1 && r.ran[0][1].rate == null && /다른 대출의 금리/.test(r.why) && !/다른 대출은 없다고/.test(r.why), 'RATE2 기존 대출 금리 5%를 새 대출 금리로 쓰지 않고, 기존 대출이 없다고 하지 않음', [r.ran, r.why.slice(0, 500)]);
-    r = await one('금천구 아파트 6억 사려는데 연봉 7천이고 기존 대출 금리는 5%예요. 대출 한도 얼마나 돼요?', [['loan_limit', { price: 60000, income: 7000, own: 'none', code: '11545', rate: 5, amounts: [am(60000, 'price', '6억'), am(7000, 'income', '연봉 7천')] }]]); t(!r.ran.length, '어느 대출의 금리인지 적지 않으면 계산하지 않음', r.ran);
-    /* C385-BAL2: 잔액 1억을 1년 원리금 칸에 넣어 한도 0원 */
-    { const q = '금천구 아파트 6억 사려는데 연봉 7천이고 기존 대출 잔액이 1억 남았어요. 대출 한도 얼마나 돼요?', L = [am(60000, 'price', '6억'), am(7000, 'income', '연봉 7천')], c = (x, M) => [['loan_limit', Object.assign({ price: 60000, income: 7000, own: 'none', code: '11545', amounts: L.concat(M) }, x)]];
-      for (const x of [{ debt: 10000 }, {}]) { r = await one(q, c(x, [am(10000, 'dbal', '잔액이 1억')])); t(r.ran.length === 1 && r.ran[0][1].debt == null && /2억 4,000만/.test(r.why) && /확정 전/.test(r.why) && !/"max":0/.test(r.why) && !/다른 대출은 없다고/.test(r.why), 'BAL2 잔액을 1년 원리금으로 넣지 않음(0원 아님)·확정 전이라고 밝힘', [r.ran, r.why.slice(0, 400)]); }
-      r = await one(q, c({ debt: 10000 }, [])); t(!r.ran.length, 'BAL2 잔액의 역할을 적지 않으면 계산하지 않음', r.ran);
-      for (const [w, v, d] of [['매달 50만 원씩 갚고', 50, 600], ['1년에 600만 원 갚고', 600, 600]]) { r = await one(`금천구 아파트 6억, 연봉 7천, 기존 대출은 ${w} 있어요`, c({ debt: d }, [am(v, 'debt', w)])); t(r.ran.length === 1 && r.ran[0][1].debt === 600 && !/확정 전/.test(r.why), `말한 상환액은 1년 값으로 씀 ${w}`, [r.ran, r.why.slice(0, 300)]); } }
-    /* 되묻지 않아야 하는 것 */
-    r = last(await talk([{ q: '주택담보대출 4억 원은 30년 연 4% 원리금균등이에요.', calls: [pay(40000, [am(40000, 'nloan', '주택담보대출 4억 원')], { rate: 4, rate_of: 'this', type: 'eq' })] }, { q: '신용카드 이자는 연 17%입니다.', calls: [pay(40000, [am(40000, 'nloan', '주택담보대출 4억 원')], { rate: 4, rate_of: 'this', type: 'eq' })] }])); t(r.ran.length === 1 && r.ran[0][1].rate === 4 && /191만/.test(r.text) && !/한 줄로 알려/.test(r.text), 'L1-1 이미 말한 4억·30년·4%를 다시 묻지 않음', [r.ran, r.text]);
-    r = await one('신용카드 연 17%와 자동차 할부 5년 이용 중인 제가 주택담보대출 4억 원 받으면 월 상환액이 얼마인가요?', [pay(40000, [am(40000, 'nloan', '주택담보대출 4억 원')], { years_of: 'assumed' })]); t(r.ran.length === 1 && /191만/.test(r.text) && /30년으로 보고/.test(r.text) && !/한 줄로 알려/.test(r.text), 'L4-0 말한 4억으로 계산하고 30년·4%는 가정이라고 밝힘', r.text);
-    for (const [q, y, m] of [['4억 대출 30년이면 한 달에 얼마 내?', 30, 191], ['4억 대출 25년이면 매달?', 25, 211]]) { r = await one(q, [pay(40000, [am(40000, 'nloan', '4억 대출')], { years: y, years_free: 'y' })]); t(new RegExp(m + '만').test(r.text) && !/기간을 말하지 않아|기간은 \d+년으로 보고/.test(r.text), `말한 기간을 가정이라고 쓰지 않음 ${q}`, r.text); }
-    { const r1 = C.extend(LLM.toolDefs(T)), D = n => r1.find(x => x.name === n); t(!D('loan_payment').parameters.properties.years_free && ['loan_payment', 'loan_limit', 'comm_loan', 'acq_tax', 'refi_calc', 'jeonse_loan', 'afford', 'closing_costs'].every(n => (D(n).parameters.required || []).indexOf('amounts') >= 0), '돈을 받는 계산 도구마다 역할 칸'); } }
-  setSec('6 ChatGPT HOLD(1/2)');
-  { const pay = x => ['loan_payment', Object.assign({ principal: 30000, years: 30, years_of: 'assumed' }, x)], raw = { raw: 1 }, NO = (r, n) => t(!r.ran.length && !/만 원\*\*/.test(r.text), n, [r.ran, r.why.slice(0, 200)]);
-    /* ① 매매가 조각만 떼어 대출이라고 적음 — 여러 지역·종류 */
-    for (const [q, v, cutT] of [['금천구 상가 매매 3억인데 대출받으면 월 상환액이 얼마예요?', 30000, '상가 매매 3억'], ['부산 수영구 아파트 분양가 5억 2천인데 융자 끼면 다달이 얼마 내요?', 52000, '분양가 5억 2천'], ['제주시 땅 1억 8천짜리를 사면서 빌리면 한 달에 얼마예요?', 18000, '땅 1억 8천'], ['전주 빌라 9천만 원에 나왔는데 대출 이자는?', 9000, '빌라 9천만 원'], ['김해 공장 12억 보고 있는데 빌려서 사면 월 얼마?', 120000, '공장 12억']]) {
-      let r = await one(q, [pay({ principal: v, rate: 4, rate_of: 'assumed', amounts: [am(v, 'nloan', cutT)] })], raw); NO(r, `① 조각 인용으로 집값을 대출로 쓰지 않음 ${q}`); t(r.why.indexOf(q.replace(/[?]$/, '')) >= 0 && /quote_short/.test(r.why), '① 문장 전체를 돌려주어 다시 읽게 함', r.why.slice(0, 300));
-      r = await one(q, [pay({ principal: v, amounts: [am(v, 'nloan', cutT)] }), pay({ principal: v, amounts: [am(v, 'price', q)] })], raw); NO(r, `① 다시 읽고 집값으로 바로잡으면 계산하지 않음 ${q}`);
-      r = await one(q, [pay({ principal: v, amounts: [am(v, 'nloan', q), am(v, 'price', q)] })], raw); NO(r, `① 한 금액을 두 가지 돈으로 적으면 막음 ${q}`);
-      r = await one(q, [pay({ principal: v, amounts: [am(v, 'nloan', q)] })], raw); t(r.ran.length === 1 && /새로 빌릴 돈으로 보고 계산했어요|새로 빌릴 돈, /.test(r.text.split('\n')[0]) && /다르면 말씀해 주세요/.test(r.text.split('\n')[0]), `① 끝까지 잘못 읽으면 무엇을 대출로 봤는지 첫 줄에 밝힘 ${q}`, r.text.slice(0, 200)); }
-    /* ② 카드·할부의 금리와 기간 */
-    for (const [q, v, rate, yrs, sn] of [['저는 연 17% 신용카드 이자가 있어요. 주택담보대출 4억 원을 30년 갚으면 월 얼마?', 40000, 17, 30, '주택담보대출 4억 원을 30년 갚으면 월 얼마?'], ['카드론 금리가 14.5%예요. 아파트 담보로 2억 5천 빌려 20년이면요?', 25000, 14.5, 20, '아파트 담보로 2억 5천 빌려 20년이면요?'], ['마이너스통장이 7%예요. 그리고 1억 2천을 10년 빌리면 매달?', 12000, 7, 10, '그리고 1억 2천을 10년 빌리면 매달?']]) { const A = [am(v, 'nloan', sn)];
-      for (const of of ['this', 'assumed', undefined]) NO(await one(q, [pay({ principal: v, years: yrs, years_of: 'this', rate, rate_of: of, amounts: A })], raw), `② 원금과 다른 문장의 금리 ${rate}%를 바로 쓰지 않음(${of})`);
-      let r = await one(q, [pay({ principal: v, years: yrs, years_of: 'this', rate, rate_of: 'this', amounts: A }), pay({ principal: v, years: yrs, years_of: 'this', rate, rate_of: 'other', amounts: A })], raw); t(r.ran.length === 1 && r.ran[0][1].rate == null && /다른 대출의 금리/.test(r.text), '② 다시 읽고 다른 대출의 금리로 바로잡으면 빼고 계산', [r.ran, r.text.slice(0, 200)]); }
-    { let r = await one('자동차 할부가 5년 남았어요. 주담대 3억이면 월 얼마예요?', [pay({ years: 5, years_of: 'this', amounts: [am(30000, 'nloan', '주담대 3억이면 월 얼마예요?')] })], raw); NO(r, '② 할부 기간 5년을 바로 쓰지 않음'); r = last(await talk([{ q: '주담대 3억 받으려고요.' }, { q: '금리는 4.2%고 25년이에요. 월 얼마예요?', raw: 1, calls: [pay({ years: 25, years_of: 'this_apart', rate: 4.2, rate_of: 'this_apart', amounts: [am(30000, 'nloan', '주담대 3억 받으려고요.')] })] }])); t(r.ran.length === 1 && r.ran[0][1].rate === 4.2 && /4\.2%' → 이 대출의 금리/.test(r.text), '② 나눠 말한 이 대출의 금리·기간은 되묻지 않고 계산', [r.ran, r.why.slice(0, 200), r.text.slice(0, 200)]); }
-    { const q = '5억 집인데 대출 3억 받으면 30년 월 얼마?'; let r = await one(q, [pay({ years_of: 'this', amounts: [am(30000, 'nloan', q)] })], raw); NO(r, '같은 문장의 다른 금액(5억)을 빠뜨리면 다시'); r = await one(q, [pay({ years_of: 'this', amounts: [am(30000, 'nloan', q), am(50000, 'price', q)] })], raw); t(r.ran.length === 1, '모두 적으면 계산', r.why.slice(0, 200)); }
-    /* ③ 돈이 아닌 숫자·다른 역할의 돈 */
-    const TR = { ok: true, value: { n: 750, head: '강남구 아파트 750건', area: 840, date: 20261231 }, tradeTables: [{ cap: '강남구 · 아파트 기간별 거래 수·중간값', months: [3], head: ['기간(계약일)', '거래 수', '거래가 중간값', '전용 기준 3.3㎡당 중간값'], rows: [['최근 3개월\n2026.10.01~12.31', '750건', '24억 5,000만 원\n750건 기준', '9,100만 원']] }] }, T1 = { q: '서울 강남구 아파트 거래 건수 알려줘', calls: [['area_trades', { kind: 'apt', region: '서울특별시 강남구', place_src: 'now', place_said: '서울 강남구' }]] }, F = { fake: { area_trades: () => TR } };
-    for (const [v, n] of [[750, '거래 750건'], [840, '면적'], [2026, '연도'], [20261231, '날짜'], [9100, '3.3㎡당 단가'], [245000, '거래가']]) for (const is of ['nloan', 'dbal']) { const r = last(await talk([T1, { q: '대출 상환액은 얼마예요?', raw: 1, calls: [pay({ principal: v, amounts: [am(v, is, '')] })] }], F)); NO(r, `③ ${n}을(를) 대출 원금으로 쓰지 않음(${is})`); }
-    for (const v of [750, 840, 9100]) { const r = last(await talk([T1, { q: '취득세는요?', raw: 1, calls: [['acq_tax', { price: v, houses: 1, amounts: [am(v, 'price', '')] }]] }], F)); NO(r, `③ ${v}을 집값으로 쓰지 않음`); } { const r = last(await talk([T1, { q: '취득세는요?', raw: 1, calls: [['acq_tax', { price: 245000, houses: 1, amounts: [am(245000, 'price', '')] }]] }], F)); t(r.ran.length >= 1 && /앞에서 본 .*24억 5,000만 원 → 집값/.test(r.text), '③ 앞에서 본 거래가는 집값으로 쓰고 무엇의 값인지 밝힘', [(/"msg":"[^"]*/.exec(r.why.slice(300)) || [])[0], r.text.slice(0, 200)]); }
-    /* Codex: 월급 */
-    for (const [q, v, per, inc, okR] of [['월급은 500만 원이고 금천구 아파트 6억이에요.', 500, 'month', 6000, 1], ['월급은 500만 원이고 금천구 아파트 6억이에요.', 500, 'month', 500, 0], ['월급은 500만 원이고 금천구 아파트 6억이에요.', 500, undefined, 500, 0], ['연봉은 6천만 원이고 금천구 아파트 6억이에요.', 6000, 'year', 6000, 1]]) { const r = await one(q, [['loan_limit', { price: 60000, income: inc, own: 'none', code: '11545', amounts: [am(60000, 'price', q), Object.assign(am(v, 'income', q), { per })] }]], raw); t(!!r.ran.length === !!okR, `월급·연봉 ${v} ${per} → ${inc}`, [r.ran, r.why.slice(0, 250)]); } }
-  setSec('1 금액의 역할');
-  /* 조합: 금액 × 역할 × 도구 — 맞는 역할만 계산 */
-  { const TL = [['loan_payment', 'principal', ['nloan', 'dbal'], { years: 20, years_of: 'this' }], ['comm_loan', 'price', ['price'], { kind: 'building' }], ['loan_limit', 'price', ['price'], { own: 'none', code: '11545' }], ['acq_tax', 'price', ['price'], { houses: 1 }]], RL = ['price', 'budget', 'nloan', 'dbal', 'debt', 'cash', 'dep', 'wrent', 'income', 'other', 'unclear'];
-    for (const v of [3000, 15000, 30000, 72500, 120000]) for (const [n, k, okR, x] of TL) for (const is of RL) { const lim = n === 'loan_limit', q = `금액은 ${W(v)}이고 20년이에요${lim ? ', 연봉은 8,100만 원' : ''}`, r = await one(q, [[n, Object.assign({ [k]: v, amounts: [am(v, is, W(v))].concat(lim ? [am(8100, 'income', '연봉은 8,100만 원')] : []) }, x, lim ? { income: 8100 } : {})]]); t(r.ran.some(z => z[0] === n) === (okR.indexOf(is) >= 0), `${n} ${W(v)} ${is}`, r.why.slice(0, 160)); }
-    for (const v of [20000, 45000]) { const r = await one('상환액 알려 주세요', [['loan_payment', { principal: v, years: 20, years_of: 'assumed', amounts: [am(v, 'nloan', W(v))] }]]); t(!r.ran.length, '말한 적 없는 금액을 적으면 계산하지 않음', r.ran); }
-    let r = await one('6억짜리 집이고 내 돈은 2억이에요. 나머지를 30년 갚으면?', [['loan_payment', { principal: 40000, years: 30, years_of: 'this', amounts: [am(60000, 'price', '6억짜리 집'), am(20000, 'cash', '내 돈은 2억'), am(40000, 'nloan', '나머지')] }]]); t(r.ran.length === 1, '집값에서 내 돈을 뺀 원금', r.why.slice(0, 200));
-    r = await one('5억 집의 60%를 대출받아 30년이면 매달?', [['loan_payment', { principal: 30000, years: 30, years_of: 'this', amounts: [am(50000, 'price', '5억 집'), am(30000, 'nloan', '60%를 대출')] }]]); t(r.ran.length === 1, '집값의 60% 대출', r.why.slice(0, 200)); }
+  let r, q;
+  setSec('1 실제로 막히거나 틀린 말');
+  q = '신용카드 연 17%와 자동차 할부 5년 이용 중인 제가 주택담보대출 4억 원 받으면 월 상환액이 얼마인가요?';
+  r = await go([[q, [K('loan_payment', q, [O('신용카드', { rate: 17 }), O('자동차 할부', { years: 5 }), N('주택담보대출', 40000)])]]]); let p = ran(r, 'loan_payment')[0] || {};
+  t(p.principal === 40000 && p.rate !== 17 && p.years === 30, 'L4 카드 금리·할부 기간을 쓰지 않음', p); t(/주택담보대출 4억 원만 계산했고/.test(r.text) && /연 17%/.test(r.text) && /넣지 않았어요/.test(r.text) && !/→/.test(r.text), 'L4 무엇을 빼고 계산했는지 자연스러운 한 문장', r.text);
+  for (const bad of [[N('주택담보대출', 40000, { rate: 17, years: 5 }), O('신용카드', { rate: 17 })], [N('주택담보대출', 40000, { years: 5 }), O('자동차 할부', { years: 5 })]]) { r = await go([[q, [K('loan_payment', q, bad)]]]); p = ran(r, 'loan_payment')[0]; if (bad[0].rate) t(!p, 'L4 한 번 말한 17%를 두 대출에 적으면 계산하지 않음', p); }
+  q = '신용카드 연 17%와 할부 5년 중인데 4억 대출이면 월 얼마'; r = await go([[q, [['calc_card', { q }]]]], { fake: { calc_card: () => ({ ok: true, value: { calc: 'math', ex: '원리금균등 = 원금 × 월이율', head: '월 994만 원' } }) } }); t(!/994/.test(r.text + r.cards), 'E-L4 계산 카드로 대출을 셈하지 않음', r.text);
 
-  finish('금액 역할');
-})().catch(e => { console.error('시험 중단', e); process.exit(2); });
+  q = '금천구 아파트 6억 사려는데 연봉 7천이고 기존 대출 금리는 5%예요. 대출 한도 얼마나 돼요?';
+  r = await go([[q, [K('loan_limit', q, [H('금천구 아파트', 60000), ME({ income: 7000, per: 'year' }), O('기존 대출', { rate: 5 })], { own: 'none', code: '11545' })]]]); p = ran(r, 'loan_limit')[0] || {}; t(p.price === 60000 && p.income === 7000 && p.rate == null && p.debt == null, 'RATE2 기존 대출 금리를 새 대출 금리로 쓰지 않고 계산', [p, r.why]); t(/확정 전/.test(r.why), 'RATE2 갚는 돈을 몰라 확정 전이라고 밝힘', r.why.slice(-500));
+
+  const MX = '봉연 4천 맞이벌 아니고요, 금천구 상가 매매 3억 대출 가능할까요?', m0 = [MX, [K('comm_loan', MX, [H('상가', 30000), ME({ income: 4000, per: 'year' })], CO)]];
+  r = await go([m0]); t((ran(r, 'comm_loan')[0] || {}).price === 30000 && /2억 1,000만/.test(r.why), 'MX029R-0 봉연 4천이 있어도 상가 한도는 계산', r.why.slice(-300));
+  r = await go([[MX, [K('comm_loan', MX, [H('상가', 30000)], { kind: 'comm', unsure: '봉연 4천' })]]]); t((ran(r, 'comm_loan')[0] || {}).price === 30000, 'MX029R-0 4천이 분명하지 않아도 상가 한도는 계산', r.why.slice(-300));
+  r = await go([m0, ['기존 대출이 3천 어있여', [K('comm_loan', '기존 대출이 3천 어있여', [H('상가', 30000), O('기존 대출', { amount: 3000 })], CO)]]]); t((ran(r, 'comm_loan')[0] || {}).price === 30000 && /이미 있는 대출은 이 상한에 넣지 않았어요/.test(r.why), 'MX029R-1 잔액을 알려 줘도 상한을 다시 말함', r.why.slice(-400));
+  q = '금리가 오르면 얼마나 늘어요?'; r = await go([m0, [q, [K('loan_payment', q, [H('상가', 30000)])]]]); t(!ran(r, 'loan_payment').length && /얼마를 빌리는/.test(r.why), 'MX029R-2 매매가 3억을 빌린 돈으로 쓰지 않고 한 번 물음', r.why.slice(-300));
+  r = await go([m0, [q, [K('loan_payment', q, [N('상가 대출', 30000)])]]]); t(!ran(r, 'loan_payment').length, 'MX029R-2 매매가를 새 대출로 바꿔 적어도 계산하지 않음(앞 조회에 그런 대출이 없음)', ran(r, 'loan_payment'));
+  r = await go([m0, [q, [K('loan_payment', q, [N('상가 대출', 21000)])]]]); t((ran(r, 'loan_payment')[0] || {}).principal === 21000 && /빌릴 금액을 말씀하지 않아, 앞에서 본 한도 2억 1,000만 원/.test(r.text), 'V22 한도로 계산하면 그렇다고 밝힘', r.text);
+  q = '아 예사는 10억이야'; r = await go([m0, [q, [K('comm_loan', q, [H('상가', 30000), ME({ budget: 100000 })], CO)]]]); t((ran(r, 'comm_loan')[0] || {}).price === 30000, 'MX029R-3 예산 10억을 매매가로 쓰지 않음', r.ran);
+  r = await go([m0, [q, [K('comm_loan', q, [], { kind: 'comm', unsure: '예사는 10억' })]]]); t(!ran(r, 'comm_loan').length, 'MX029R-3 분명하지 않으면 계산하지 않음', r.ran);
+  r = await go([m0, [q, [K('comm_loan', q, [H('상가', 100000)], CO)]]]); t(!ran(r, 'comm_loan').length || /3억 원에서 10억 원으로 바꿔 계산했어요/.test(r.text), 'MX029R-3 매매가로 바꿔 적으면 바꿨다고 밝힘', r.text);
+  q = '기존 월 50만 갚고 있고 새 대출은 월 150만까지 감당, 얼마 빌려?'; r = await go([[q, [K('afford', q, [O('기존 대출', { pay: 50, per: 'month' }), N('새 대출', undefined, { pay: 150, per: 'month' })])]]]); t((ran(r, 'afford')[0] || {}).pay === 150 && /3억 1,4/.test(r.why), 'CAP-0 지역 없이 빌릴 원금을 계산', r.why.slice(-500));
+  q = '금천구 아파트 6억, 연봉 7천, 기존 대출 잔액 1억 있어요. 한도?'; r = await go([[q, [K('loan_limit', q, [H('아파트', 60000), ME({ income: 7000, per: 'year' }), O('기존 대출', { amount: 10000 })], { own: 'none', code: '11545' })]]]); p = ran(r, 'loan_limit')[0] || {}; t(p.price === 60000 && p.debt == null && !/한도[^.]{0,10}0원/.test(r.why), 'BAL2 잔액 1억을 1년 원리금으로 넣지 않음', p);
+  q = '월급 500인데 6억 집 대출 얼마나'; r = await go([[q, [K('loan_limit', q, [H('집', 60000), ME({ income: 500, per: 'month' })], { own: 'none', code: '11545' })]]]); t((ran(r, 'loan_limit')[0] || {}).income === 6000, '월급 500 → 연 6,000', ran(r, 'loan_limit'));
+  r = await go([[q, [K('loan_limit', q, [H('집', 60000), ME({ income: 500 })], { own: 'none', code: '11545' })]]]); t(!ran(r, 'loan_limit').length && /한 달치인지/.test(r.why), '월급인지 연봉인지 적지 않으면 다시 적게', r.why.slice(-300));
+
+  setSec('2 묻지 않은 계산');
+  const L9 = ['4억 대출 30년이면 한 달에 얼마 내?', [K('loan_payment', '4억 대출 30년이면 한 달에 얼마 내?', [N('대출', 40000, { years: 30 })])]];
+  for (const g of N3.slice(0, 30)) { q = `${g.sido} ${g.name}랑 다른 데 중 어디가 더 비싼 거야?`; r = await go([L9, [q, [['loan_payment', { asked: '4억 대출 30년이면 한 달에 얼마 내', unsure: '', things: [N('대출', 40000, { years: 30 })] }]]]]); t(!ran(r, 'loan_payment').length && !/대출 4억|계산했어요/.test(r.text), `LA-10 ${g.name} 동네 비교에 앞 턴 대출을 붙이지 않음`, r.text); }
+  q = '금리 5%면?'; r = await go([L9, [q, [['loan_payment', { asked: '금리', unsure: '', things: [N('대출', 40000, { years: 30, rate: 5 })] }]]]]); t((ran(r, 'loan_payment')[0] || {}).rate === 5 && ran(r, 'loan_payment')[0].years === 30, 'L20-12 이어 묻기는 계산', r.ran);
+  r = await go([L9, ['그럼 5프로는 어때', [['loan_payment', { asked: '월 상환액', unsure: '', things: [N('대출', 40000, { rate: 5 })] }], ['loan_payment', { asked: '월 상환액', unsure: '', things: [N('대출', 40000, { rate: 5 })] , use: '대출' }]]]]); t(ran(r, 'loan_payment').length === 1, '확인은 한 번만 — 다시 부르면 계산', r.ran);
+  t(!/계산했어요/.test((await go([L9])).text), '금액이 하나뿐이면 해명하지 않음');
+
+  setSec('3 금액·금리·기간 조합');
+  const AMT = [[3000, '3천만 원'], [15000, '1억 5천만 원'], [40000, '4억 원'], [72000, '7억 2천만 원'], [120000, '12억 원']], RT = [3.2, 4.5, 5, 6.8], YR = [10, 20, 30, 35], OT = [['신용카드', 17], ['마이너스통장', 7.5], ['기존 전세대출', 4.1], ['사업자 대출', 6.3]]; let i = 0;
+  for (const [v, s] of AMT) for (const rt of RT) for (const y of YR) { i++; const [on, or] = OT[i % 4], oy = [3, 5, 7][i % 3], hv = AMT[(i + 2) % 5]; if (or === rt || oy === y || hv[0] === v) continue;
+    q = `${on} 금리 ${or}%, 자동차 할부 ${oy}년, 집은 ${hv[1]}짜리. ${s}을 연 ${rt}%로 ${y}년 빌리면 한 달에 얼마예요?`; const all = [O(on, { rate: or }), O('자동차 할부', { years: oy }), H('집', hv[0]), N('새 대출', v, { rate: rt, years: y })];
+    r = await go([[q, [K('loan_payment', q, all)]]]); p = ran(r, 'loan_payment')[0] || {}; t(p.principal === v && p.rate === rt && p.years === y, `${s} ${rt}% ${y}년`, [p, r.why.slice(-200)]);
+    /* 새 대출 금액을 비움 → 집값으로 계산하지 않고 물음 · 집값을 새 대출에도 적음 → 막음 · 말하지 않은 금리 → 비교용이라고 밝힘 */
+    r = await go([[q, [K('loan_payment', q, [H('집', hv[0]), N('새 대출')])]]]); t(!ran(r, 'loan_payment').length && /얼마를 빌리는/.test(r.why), `${hv[1]} 집값을 원금으로 쓰지 않음`, ran(r, 'loan_payment'));
+    r = await go([[q, [K('loan_payment', q, [H('집', hv[0]), N('새 대출', hv[0])])]]]); t(!ran(r, 'loan_payment').length, `${hv[1]}을 집과 대출 두 곳에 적으면 막음`, ran(r, 'loan_payment')); }
+
+  setSec('4 집값·보증금·소득 조합(전국)');
+  for (const g of N3) { i++; const [pv, ps] = AMT[1 + i % 4], [jv, js] = AMT[i % 3 === 0 ? 0 : 1], inc = [3800, 5200, 7000, 9600][i % 4]; if (pv === jv) continue;
+    q = `${g.sido} ${g.name} 상가 매매 ${ps}인데 보증금 ${js} 끼고 있어요. 대출은 얼마나 나와요?`; r = await go([[q, [K('comm_loan', q, [H('상가', pv, { deposit: jv })], CO)]]]); t((ran(r, 'comm_loan')[0] || {}).price === pv, `${g.name} 상가 ${ps}`, r.ran);
+    q = `${g.sido} ${g.name} 아파트 ${ps}, 연봉 ${inc}만 원이면 대출 한도는?`; r = await go([[q, [K('loan_limit', q, [H('아파트', pv), ME({ income: inc, per: 'year' })], { own: 'none', code: g.code })]]]); p = ran(r, 'loan_limit')[0] || {}; t(p.price === pv && p.income === inc, `${g.name} 아파트 ${ps} · 소득 ${inc}`, p);
+    q = `${g.sido} ${g.name} 전세 보증금 ${js}, 전세대출 얼마까지 돼요?`; r = await go([[q, [K('jeonse_loan', q, [H('전셋집', undefined, { deposit: jv })], { gu: `${g.sido} ${g.name}` })]]]); const reg = /^(11|28|41)/.test(g.code) ? '수도권"' : '수도권 밖'; t((ran(r, 'jeonse_loan')[0] || {}).deposit === jv && (/수도권 밖/.test(r.why) === !/^(11|28|41)/.test(g.code)), `${g.name} 전세 ${js} ${reg}`, r.why.slice(-400)); }
+  { const D = C.extend(LLM.toolDefs(T)); setSec('5 도구 칸'); Object.entries(C.SLOTS).forEach(([n, L]) => { const d = D.find(x => x.name === n), P = d.parameters; t(L.every(k => !P.properties[k] && P.required.indexOf(k) < 0) && P.properties.things && ['things', 'unsure', 'asked'].every(k => P.required.indexOf(k) >= 0), `${n}: 계산 칸은 AI 에게 보이지 않음`, P.required); if (!/^(acq_tax|closing_costs)$/.test(n)) t(!/(principal|balance·|cur_rate|price 매매가|deposit 보증금 필수|income·cash)/.test(d.description) && d.description.length <= 600, `${n}: 설명에 숨긴 칸 이름이 없음`, d.description); }); }
+  finish('금액의 역할');
+})();
