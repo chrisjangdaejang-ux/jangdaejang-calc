@@ -202,7 +202,7 @@
   }
   const escH = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const m2 = a => a == null || !(a > 0) ? '' : (Math.round(a * 10) / 10).toLocaleString('ko-KR') + '㎡';
-  const manTxt = v => v == null ? '-' : B().won(Math.round(v)).replace(/ 원$/, '');
+  const manTxt = v => v == null ? '-' : B().won(v).replace(/ 원$/, '');
   /** 목록 한 줄 HTML(카드용 — 휴대폰에서도 가로 스크롤 없이 두 줄) */
   function rowHtml(kind, r) {
     const C = B(), tags = [r.share ? '<i class="bl-t sh">지분</i>' : '', r.direct ? '<i class="bl-t">직거래</i>' : ''].join('');

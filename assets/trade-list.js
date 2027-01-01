@@ -153,10 +153,12 @@
   const pos = x => Number.isFinite(+x) && +x > 0 ? +x : null;
   const ymd = x => { const s = String(x == null ? '' : x).replace(/\D/g, ''); return /^\d{8}$/.test(s) ? s : ''; };
   /** 3.3㎡당 가격(만 원) — 금액·면적 중 하나라도 없으면 null(추정 안 함) */
-  const unit = (amt, area) => pos(amt) && pos(area) ? Math.round(+amt * PY / +area) : null;
+  const unit = (amt, area) => pos(amt) && pos(area) ? +amt * PY / +area : null;   // 반올림은 글자로 바꿀 때만 — 여기서 만 원으로 반올림해 3.3㎡당 5천 원 미만 땅 거래가 0이 되어 가운데값에서 말없이 빠지던 것
   /** ㎡ → 평(소수 첫째) */
   const py = a => pos(a) ? Math.round(+a / PY * 10) / 10 : null;
+  const lt1 = m => { const w = Math.round(m * 1e4); return w >= 1000 ? `${Math.round(w / 1000)}천 원` : `${w.toLocaleString('ko-KR')}원`; };   // 1만 원이 안 되는 값(땅 3.3㎡당 3천 원 등)을 0원으로 만들지 않음 — 거래 목록·지도·비서가 같은 글자
   function won(man) {
+    if (+man > 0 && +man < 0.95) return lt1(+man);
     man = Math.round(+man || 0); const e = Math.floor(man / 10000), r = man % 10000;
     return man <= 0 ? '0원' : (e ? e.toLocaleString('ko-KR') + '억' : '') + (r ? (e ? ' ' : '') + r.toLocaleString('ko-KR') + '만' : '') + ' 원';
   }
@@ -245,6 +247,9 @@
     return o;
   }
 
+  /** ㎡·3.3㎡당 값의 가운데값: 반올림하지 않은 값으로 구하고 1만 원부터는 만 원 단위(지도 bldmap-core stat 과 같은 값) */
+  const medX = a => { const s = a.slice().sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
+  const medU = a => { const v = medX(a); return v != null && v >= 0.95 ? Math.round(v) : v; };
   /** 요약: 중간값(지분만 제외, 직거래 포함 — 대표 지시 12/21 '모든 거래 그대로') · 건수 · 실제 첫·마지막 계약일 · 최근 3건. nd = 그중 직거래 건수(표시용) */
   function summary(kind, rows) {
     const K = KINDS[kind] || {};
@@ -262,7 +267,7 @@
     const u = ua.map(r => unit(r.amt, r.area)).filter(Boolean), lu = ul.map(r => unit(r.amt, r.land)).filter(Boolean);
     const un = ua.filter(r => unit(r.amt, r.area)).length, lun = ul.filter(r => unit(r.amt, r.land)).length, ush = ua.filter(r => r.share && unit(r.amt, r.area)).length, lush = ul.filter(r => r.share && unit(r.amt, r.land)).length;
     const su = K.sup ? ok.map(r => unit(r.amt, r.sup)).filter(Boolean) : [];   // 평형(공급) 기준 — 공급면적이 확인된 거래만
-    return { n: rows.length, mn: ok.length, med: med(ok.map(r => r.amt)), umed: med(u), lumed: K.land ? med(lu) : null, un, lun, ush, lush, smed: K.sup ? med(su) : null, sn: su.length, nd: rows.filter(r => r.direct === 1).length, ndm: ok.filter(r => r.direct === 1).length,   /* ndm = 중간값에 쓴 거래(지분 뺌) 중 직거래 — '3건(직거래 30건 포함)'처럼 기준 건수보다 큰 수가 붙던 것(12/26 값 일치 점검, 개포동 토지) */
+    return { n: rows.length, mn: ok.length, med: med(ok.map(r => r.amt)), umed: medU(u), lumed: K.land ? medU(lu) : null, ulow: kind === 'land' && u.length >= 5 ? (m => u.filter(v => v * 10 < m).length)(medX(u)) : 0,   /* ulow = 가운데값의 10분의 1이 안 되는 땅 거래 수 — 빼지 않고 몇 건인지 밝힘(대표 원칙: 특이 거래는 빼지 말고 설명과 함께) */ un, lun, ush, lush, smed: K.sup ? medU(su) : null, sn: su.length, nd: rows.filter(r => r.direct === 1).length, ndm: ok.filter(r => r.direct === 1).length,   /* ndm = 중간값에 쓴 거래(지분 뺌) 중 직거래 — '3건(직거래 30건 포함)'처럼 기준 건수보다 큰 수가 붙던 것(12/26 값 일치 점검, 개포동 토지) */
       from: rows.length ? rows[rows.length - 1].date : '', to: rows.length ? rows[0].date : '', latest: rows.slice(0, LATEST) };
   }
 
@@ -493,7 +498,8 @@
     /* 알고 싶은 기간 고르기(대표 12/24 22:17 '고객에게 알고 싶은 기간이 언제인가요? 3개 정도 선택하게') — 지역 이름이 있는 답에만(보낼 말에 지역·종류를 넣어야 다시 답할 수 있어요) */
     const place = q.gu && !q.name ? [q.gu, q.dong].filter(Boolean).join(' ') : '';   // 구 이름이 있는 지역 답만(단지 하나 답은 단지 화면 단추가 따로)
     const opts = place && q.pick !== false ? [3, 12, 36, 6, 1, 24].filter(m => m !== focus).slice(0, 3).map(m => [`^q:${place} ${K.t} ${pLabel(m)} 거래`, pLabel(m)]) : [];
-    const sayNote = to ? `${K.sup ? PYEONG_SAY + ' ' : ''}공개 자료에 들어온 가장 최근 계약일(${dateLong(to)})까지 센 값이에요.${rows.pend ? ' ' + pendSay(rows.pend) : ''}${rows.capped ? ` 이 종류는 공개 목록에 구 전체 최근 ${K.cap}건(${dateKo(rows.capped)} 이후)만 있어 그보다 긴 기간은 건수를 다 세지 못해요.` : ''} 중간값은 직거래까지 모든 거래로 냈고${rows.some(r => r.share) ? '(지분 거래만 뺌)' : ''}, 신고가 늦게 들어오면 최근 1개월 건수는 늘어날 수 있어요.` : '이 조건으로 공개 자료에서 확인된 계약이 없어요.';
+    const lowN = kind === 'land' && to ? summary(kind, rows.filter(r => r.date >= periodFrom(to, 12) && r.date <= to)).ulow : 0;
+    const sayNote = to ? `${K.sup ? PYEONG_SAY + ' ' : ''}공개 자료에 들어온 가장 최근 계약일(${dateLong(to)})까지 센 값이에요.${rows.pend ? ' ' + pendSay(rows.pend) : ''}${rows.capped ? ` 이 종류는 공개 목록에 구 전체 최근 ${K.cap}건(${dateKo(rows.capped)} 이후)만 있어 그보다 긴 기간은 건수를 다 세지 못해요.` : ''} 중간값은 직거래까지 모든 거래로 냈고${rows.some(r => r.share) ? '(지분 거래만 뺌)' : ''}, 신고가 늦게 들어오면 최근 1개월 건수는 늘어날 수 있어요.${lowN ? ` 최근 1년 땅 거래 가운데 3.3㎡당 값이 가운데값의 10분의 1도 안 되는 ${lowN}건도 빼지 않고 넣었어요(값이 낮은 까닭은 신고 자료에 적혀 있지 않아요).` : ''}` : '이 조건으로 공개 자료에서 확인된 계약이 없어요.';
     /* 1년 전 같은 3개월과 비교(12/26 연속 대화 '노형동 아파트 … 1년 전이랑 비교하면?'에 1년 중간값만 답하던 것) — 표에는 넣지 않고 AI 에게만(같은 자료·같은 중간값 계산) */
     let yoy = null;
     if (to && !K.rent) { const f3 = periodFrom(to, 3), f15 = periodFrom(to, 15), f12 = periodFrom(to, 12), e12 = (() => { const d = new Date(Date.UTC(+f12.slice(0, 4), +f12.slice(4, 6) - 1, +f12.slice(6))); d.setUTCDate(d.getUTCDate() - 1); return String(d.getUTCFullYear()) + String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0'); })();
