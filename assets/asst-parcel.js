@@ -352,8 +352,9 @@
     const codes = await codesOf(j, E);
     let rows = null, code = '', landRows = null;
     const tk = kind === 'land' ? 'land' : kind === 'villa' ? 'villa' : kind;
-    for (const c of codes) { rows = await loadKind(tk, c, from, E); if (rows && rows.length) { code = c; break; } }
-    if (kind !== 'land' && code) landRows = await loadKind('land', code, from, E);
+    const cut = r => { if (r && r.tx && (r.tx.fail || []).length) { lostTx = true; return null; } return r; }; let lostTx = false;   // 못 받은 해가 있으면 일부만 센 건수·추정을 내지 않음
+    for (const c of codes) { rows = cut(await loadKind(tk, c, from, E)); if (rows && rows.length) { code = c; break; } }
+    if (kind !== 'land' && code) landRows = cut(await loadKind('land', code, from, E));
     rows = (rows || []).filter(r => String(r.date || '') >= from);
     const emd = j.emd || '';
     /* 기간(대표 12/21 '3년 중간값을 시세라 하면 안 됨 — 최근 1년 중간값 + 가장 최근 5건, 없으면 2년으로 넓히고 최근 사례 그대로'):
@@ -380,7 +381,7 @@
     const what = b ? `${b.use || '건물'}${floor ? ` 연면적 ${areaTxt(floor)}` : ''}${b.floors ? ` 지상 ${b.floors}층` : ''}${age != null ? `(사용승인 ${b.year}년, ${age}년 지남)` : ''}` : '건물 없는 땅';
     const p1 = hard ? `${J2(nm, '은', '는')} ${land ? `대지 ${areaTxt(land)}에 ` : ''}${what}이에요. ${hard}. 그래서 금액 추정과 임대료 표는 보여 드리지 않고, 공적 자료(건축물대장·공시지가·토지이용계획)만 정리했어요.`
       : est ? `${J2(nm, '은', '는')} 대지 ${areaTxt(land)}에 ${what}이에요. ${S.scope} ${S.w > 1 ? `최근 1년 거래가 모자라 2년 안 실제 거래 사례 ${S.rows.length}건` : `최근 1년 실거래 ${S.rows.length}건`}과 비교하면 ${S.w > 1 ? '사례로 계산한 참고 범위는' : '지금 시세는'} **약 ${won(est.mid)} 전후**(방법별 범위 ${eok(est.lo)}~${eok(est.hi)} 원)${S.w > 1 ? '예요. 2년 사이 값이 달라졌을 수 있어 실제 사례를 함께 보셔야 해요.' : '로 추정돼요.'}`
-      : `${J2(nm, '은', '는')} ${land ? `대지 ${areaTxt(land)}에 ` : ''}${what}이에요. ${S.rows.length ? `${S.scope} 최근 ${S.w}년 ${KIND_T[tk]} 실거래 ${S.rows.length}건은 찾았지만 면적 자료가 모자라 금액 범위를 계산하지 못했어요.` : `같은 지역 최근 2년 ${KIND_T[tk]} 실거래를 찾지 못해 금액 범위를 계산하지 못했어요.`}`;
+      : `${J2(nm, '은', '는')} ${land ? `대지 ${areaTxt(land)}에 ` : ''}${what}이에요. ${S.rows.length ? `${S.scope} 최근 ${S.w}년 ${KIND_T[tk]} 실거래 ${S.rows.length}건은 찾았지만 면적 자료가 모자라 금액 범위를 계산하지 못했어요.` : `${lostTx ? `실거래 자료 일부를 지금 받지 못해(거래가 없다는 뜻이 아니에요)` : `같은 지역 최근 2년 ${KIND_T[tk]} 실거래를 찾지 못해`} 금액 범위를 계산하지 못했어요.`}`;
     const big = est && shown.length && land > 0 ? (() => { const ls = S.rows.map(r => +r.land).filter(x => x > 0); const m = ls.length ? quant(ls, 0.5) : 0; return m && land >= m * 2 ? `비교 건물보다 대지가 ${nk1(land / m)}배 넓어서 대지 기준 값이 높게, 연면적 기준 값이 낮게 나올 수 있어요. ` : ''; })() : '';
     /* 땅값 + 건물값 방법이 다른 두 방법보다 크게 낮으면 이유 한 줄(동네 빈 땅 거래가 싸고, 건물값은 세금 기준 단가라 보수적) */
     const sp = est && est.M.find(m => m.k === 'split' && subj.kind !== 'land'), oth = est ? est.M.filter(m => m.k !== 'split') : [];
