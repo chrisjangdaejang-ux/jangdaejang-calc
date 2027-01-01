@@ -57,6 +57,6 @@ const E = { T, today: '2026-12-23', ADJ: { isAdjusted: () => false } };
   const sdN = await AT.run({ id: 'x', tool: 'transfer_tax', args: { acq: '2017', acqp: 60000, salep: 120000, hh: 1, live: 'acq', gu: '마포구', sale_date: '2027' } }, EA);
   check('⑰ 판 날을 올해(\'2026\')만 말하면 오늘(2026-12-23)로 — 12월 31일로 잡지 않음 · 다른 해는 그해 12월 31일', sdY.ok && sdY.value.saleDate === '2026-12-23' && sdN.ok && sdN.value.saleDate === '2027-12-31', [sdY.value && sdY.value.saleDate, sdN.value && sdN.value.saleDate]);
   const AS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-tools.js'), 'utf8');
-  check('③ area_trades: 동 거래가 없으면 시·군·구 전체로 + "최근 신고된 거래가 없어" 밝힘', /if \(\(!G0 \|\| !G0\.length\) && a\.dong\)/.test(AS) && /최근 신고된 거래가 없어/.test(AS));
+  check('③ area_trades: 동 거래가 없으면 시·군·구 전체로 + 0건인지 확인하지 못한 것인지 밝힘', /if \(\(!G0 \|\| !G0\.length\) && a\.dong\)/.test(AS) && /신고된 거래가 0건`/.test(AS) && /거래가 있는지는 확인하지 못했어요/.test(AS));
   console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);
 })();
