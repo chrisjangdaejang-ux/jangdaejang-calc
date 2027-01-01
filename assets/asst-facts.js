@@ -145,7 +145,8 @@
       if (n12) { out.push({ t: `${m[1]}위 ${nm} 최근 1년 거래 수`, v: n12, s: '', kind: nm, basis: '' }); return; }
       if (amt) out.push({ t: `${m[1]}위 ${nm} ${dt ? '거래가(실제 계약 한 건)' : '어림 시세(중간값으로 계산 — 실제 거래가 아님)'}`, v: clean(amt), s: say, kind: nm, basis: '' });
       if (un) out.push({ t: `${m[1]}위 ${nm} 전용 3.3㎡당`, v: clean(un[1]), s: say, kind: nm, basis: '전용 3.3㎡당' }); });
-    const D = /전체 신고 거래는 ([\d,]+)건\(([^()]*계약)\)/.exec((Array.isArray(r.basis) ? r.basis : []).join(' ')); if (D) out.push({ t: '이 지역 전체 신고 거래 수', v: `${D[1]}건`, s: D[2], kind: clean(S(v.head)).slice(0, 40), basis: '' });
+    if (+v.deals > 0) out.push({ t: '이 지역 전체 신고 거래 수', v: `${(+v.deals).toLocaleString('ko-KR')}건`, s: clean(v.deals_period || ''), kind: clean(S(v.head)).slice(0, 40), basis: '' });
+    const D = +v.deals > 0 ? null : /전체 신고 거래는 ([\d,]+)건\(([^()]*계약)\)/.exec((Array.isArray(r.basis) ? r.basis : []).join(' ')); if (D) out.push({ t: '이 지역 전체 신고 거래 수', v: `${D[1]}건`, s: D[2], kind: clean(S(v.head)).slice(0, 40), basis: '' });
     if (+v.total > 0) out.push({ t: '순위를 매긴 단지 수(거래 수 아님)', v: `${(+v.total).toLocaleString('ko-KR')}곳`, s: '', kind: clean(S(v.head)).slice(0, 40), basis: '' });
     return out;
   };

@@ -244,7 +244,7 @@
     return '미래가치 점수 대상 단지 파일 기준(시세 목록 구 파일을 받지 못해 일부 단지만)';
   }
 
-  const API = { intent, regionOf, rank, card, dealsOf, cleanName, follow, SUP, unitsFor, scopeLine };
+  const API = { dDot, intent, regionOf, rank, card, dealsOf, cleanName, follow, SUP, unitsFor, scopeLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ARANK = API;
 })(typeof window !== 'undefined' ? window : globalThis);
