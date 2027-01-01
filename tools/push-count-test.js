@@ -140,6 +140,7 @@ const hex = i => sha('dev' + i).slice(0, 32);
       ctx.self = { location: ctx.location, addEventListener: (n, f) => { ev[n] = f; }, registration: { showNotification: async (t, x) => { shown.push(x); }, getNotifications: async () => [], pushManager: { getSubscription: async () => sub } }, clients: { claim() {}, matchAll: async () => [], openWindow: async u => { opened.push(u); return null; } }, skipWaiting() {} };
       vm.createContext(ctx); vm.runInContext(SW, ctx);
       if (j) { let p; ev.push({ data: { json: () => j }, waitUntil: x => { p = x; } }); await p; }
+      if (o.gone) sub = null;
       if (act) { const ws = []; posts.length = 0; ev.notificationclick({ notification: { data: shown[0].data, close() {} }, action: act, waitUntil: x => ws.push(x) }); await Promise.all(ws); }
       return { shown, posts, opened, sub, kv: new Map(kv) }; };
     const J = { t: 'dy', mid, msha, day: '2026-12-28', ti: 't', bd: 'b' }, has = r => (r.shown[0].actions || []).some(a => a.action === 'stop' && a.title === '여기서는 그만 받기');
@@ -148,6 +149,7 @@ const hex = i => sha('dev' + i).slice(0, 32);
     check('누르면 서버 줄 삭제 요청 · 구독 해지 · 번호 기억 · 화면은 안 열림 · 껐다고 알림', r.posts.length === 1 && r.posts[0].action === 'pushUnsub' && /browser-a$/.test(r.posts[0].e) && r.sub === null && r.kv.get('pstop')[0] === pid && r.kv.get('pstop')[1] > 0 && r.opened.length === 0 && /보내지 않아요/.test(r.shown[1].body), [r.posts, r.shown]);
     const a = await go({ net: 1 }, N, 'stop'); check('통신이 끊겨도 이 브라우저 구독은 해지 → 껐다고 알림', a.sub === null && /보내지 않아요/.test(a.shown[1].body), a.shown);
     const b = await go({ net: 1, noUn: 1 }, N, 'stop'); check('둘 다 안 되면 껐다고 하지 않음 · 번호도 남기지 않음', !!b.sub && /끄지 못했어요/.test(b.shown[1].body) && !b.kv.get('pstop'), [b.shown, [...b.kv]]);
+    const d = await go({ gone: 1 }, N, 'stop'); check('알림이 떠 있는 사이 구독이 사라졌어도 그만 받기를 기억', d.kv.get('pstop')[0] === '*' && d.posts.length === 0 && /보내지 않아요/.test(d.shown[1].body), [...d.kv]);
     const c = await go({}, N, 'x'); check('알림 본문을 누르면 지금처럼 화면이 열림', c.opened.length === 1 && !!c.sub, c.opened); }
 
   /* 표시 확인 줄 */

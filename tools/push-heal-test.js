@@ -128,6 +128,8 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   check('그만 받기 뒤 열어도 다시 켜지지 않음', pg.calls.sub === 0 && !pg.calls.posts.some(b => b.action === 'pushSub') && !pg.P.state().on, [pg.calls, pg.store]);
   { const nid = sha('https://fcm.googleapis.com/fcm/send/rotated'); pg = mkPage({ noSub: true, pset: { id: nid, a: 'a'.repeat(22), vk: '' }, server: () => ({ ok: true }) }); pg.kv.pstop = [nid, Date.now()]; await pg.P.tend();
     check('화면이 닫힌 사이 주소가 바뀐 뒤 그만 받기를 눌러도 다시 켜지지 않음', pg.calls.sub === 0 && !pg.calls.posts.some(b => b.action === 'pushSub') && !pg.P.state().on, pg.calls); }
+  { pg = mkPage({ noSub: true, server: b => ({ ok: true, id: sha(b.e), k: 1 }) }); pg.kv.pstop = ['*', Date.now() - 1000]; await pg.P.tend(); const n0 = pg.calls.sub, on0 = pg.P.state().on; await pg.P.subscribe({ morning: true }, false); await pg.P.tend();
+    check('구독이 이미 사라진 뒤 누른 그만 받기도 지킴 · 직접 다시 켜면 계속 받음', n0 === 0 && !on0 && pg.P.state().on, [n0, on0, pg.calls]); }
   { pg = mkPage({ server: b => ({ ok: true, id: sha(b.e), k: 1 }) }); pg.kv.pstop = [sha('https://fcm.googleapis.com/fcm/send/old'), Date.now() - 1000]; const z = await pg.P.subscribe({ morning: true }, false); await pg.P.tend();
     check('그만 받기 뒤 같은 주소로 직접 다시 켜면 계속 받음(구독 해지가 실패했던 기기)', z.ok && pg.P.state().on && pg.calls.unsub === 0, [z, pg.calls]); }
   pg = mkPage({ server: b => ({ ok: true, id: sha(b.e), k: 1 }) }); pg.kv.pstop = ['f'.repeat(32), Date.now()]; await pg.P.tend();

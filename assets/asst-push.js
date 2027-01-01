@@ -238,7 +238,7 @@
     return Promise.all([peekOf('pstop'), peekOf('pset')]).then(function (v) {
       var s = load(), p = v[0], S = v[1];
       /* 앱을 열지 않은 사이 서비스 워커가 주소를 바꿔 두었으면 화면이 아는 번호(s.id)는 예전 것 → 서비스 워커가 남긴 번호(pset)와도 견줌 */
-      var hit = Array.isArray(p) && s.id && +p[1] > (+s.on || 0) && (p[0] === s.id || !!(S && S.id === p[0]));
+      var hit = Array.isArray(p) && s.id && +p[1] > (+s.on || 0) && (p[0] === '*' || p[0] === s.id || !!(S && S.id === p[0]));
       return hit ? unsubscribe().then(function () { return { ok: true, act: 'none' }; }) : tend1();
     });
   }

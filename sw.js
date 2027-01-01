@@ -356,7 +356,7 @@ async function stopHere() {
       const un = await sub.unsubscribe().catch(() => false);
       off = un === true || !!(r && r.ok);
       if (!off) await kvWait(asstPut('pstop', ''), 1500).catch(() => null);
-    } else off = true;
+    } else { await kvWait(asstPut('pstop', ['*', Date.now()]), 1500).catch(() => null); off = true; }   // 구독이 이미 사라짐 — 번호는 모르지만 '그만 받기'를 남겨 다음에 저절로 다시 켜지지 않게
   } catch (err) {}
   return self.registration.showNotification('집예보 비서', { body: off ? '이 브라우저로는 이제 아침 소식을 보내지 않아요. 다시 받으려면 내 비서의 알림 설정에서 켜 주세요.' : '지금은 끄지 못했어요. 내 비서의 알림 설정에서 꺼 주세요.', tag: 'jdj-asst', icon: BASE + 'assets/icons/zy-icon-192.png', badge: BASE + 'assets/icons/zy-badge-96.png', data: { u: ASST_URL, id: '' } }).catch(() => null);
 }
