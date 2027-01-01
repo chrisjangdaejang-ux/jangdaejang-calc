@@ -18,8 +18,9 @@ const OM = { v: '2', id: 'owner-20261229-v1', date: DAY, from: DAY, to: DAY, sen
 const DT = '시험용 아침 소식\n단추가 그대로 있는지 확인해요.\n\n{name}, 좋은 아침이에요. 화면 시험에만 쓰는 글이며 고객에게 보내지 않아요.', DM = { id: 'daily-20261229-v1', day: DAY, text: DT, sha256: require('crypto').createHash('sha256').update(DT).digest('hex'), choices: [['시험 단추', '시험 질문']] };
 const collect = async () => {
   const frame = () => new Promise(r => { let d = 0; const f = () => { if (!d) { d = 1; r(); } }; requestAnimationFrame(f); setTimeout(f, 60); });
-  /* 스크롤 위치에 따라 비켜 숨는 떠 있는 단추(각각 전용 시험)는 재는 동안 빼 둠 */
-  const fx = document.createElement('style'); fx.textContent = '#jrp-tab,#toEnd{display:none!important}'; document.head.appendChild(fx);
+  /* 스크롤 위치에 따라 비켜 숨는 떠 있는 단추(각각 전용 시험)는 재는 동안 빼 둠.
+     jrp-hint = 처음 방문 때 2.5초 뒤 떠서 9초 뒤 사라지는 의견 안내 말풍선 — 재는 순간에 떠 있으면 그 밑 단추가 없어진 것으로 세어, 컴퓨터가 느릴 때만 실패했음(1/2) */
+  const fx = document.createElement('style'); fx.textContent = '#jrp-tab,#jrp-hint,#toEnd{display:none!important}'; document.head.appendChild(fx);
   /* 이름: id → data-pan → 글자(+링크 목적지). 같은 이름이 여럿이면 #2, #3 으로 개수까지 셈. 못 누르는(disabled) 것은 '(꺼짐)' */
   const out = {}, seen = {}, dest = e => { if (e.tagName !== 'A') return ''; try { return ' → ' + new URL(e.href).pathname.replace(/\d+/g, '0'); } catch (x) { return ''; } };
   const name = e => { const k = e.id ? '#' + e.id : e.getAttribute('data-pan') ? 'pan:' + e.getAttribute('data-pan') : e.tagName.toLowerCase() + ':' + String(e.getAttribute('aria-label') || e.textContent || e.placeholder || '').replace(/\s+/g, ' ').replace(/\d+/g, '0').trim().slice(0, 28) + dest(e); return k; };
