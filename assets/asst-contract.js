@@ -90,7 +90,7 @@
     return D.filter(x => !x.u.r.ok && !ASK.test(String(x.u.r.why || '')) && (x.st === 'wait' ? !ok.length : !ok.some(z => covers(x.c, z.c, o.same)))).map(x => ({ tool: x.u.tool, place: x.c.place, st: x.st, say: condSay(x.c) })).filter(x => { const k = x.say + x.st; if (seen.has(k)) return false; seen.add(k); return true; }); }
 
   /* 도구가 다루는 부동산 종류(없으면 대조하지 않음) */
-  const KG = { shop: 'b', building: 'b', factory: 'b' }, kindOfTool = (n, a, kindsOf) => n === 'price_trend' || n === 'region_rank' ? ['apt'] : n === 'comm_price' ? ['shop', 'building'] : n === 'oneroom_rent' ? ['villa', 'offi', 'house'] : /^(area_trades|region_lease|nonres_rank|budget_search|trade_volume)$/.test(n) ? (AREA_KINDS[a.kind === 'off' ? 'offi' : a.kind] ? [a.kind === 'off' ? 'offi' : a.kind] : []) : /^(market_lookup|home_search)$/.test(n) ? kindsOf(a.q) : [];
+  const KG = { shop: 'b', building: 'b' } /* 상가와 건물은 섞어 부르는 말이라 한 묶음. 공장·창고는 따로(공장을 물었는데 통건물 값으로 답하던 것 — 1/2 당진) */, kindOfTool = (n, a, kindsOf) => n === 'price_trend' || n === 'region_rank' ? ['apt'] : n === 'comm_price' ? ['shop', 'building'] : n === 'oneroom_rent' ? ['villa', 'offi', 'house'] : /^(area_trades|region_lease|nonres_rank|budget_search|trade_volume)$/.test(n) ? (AREA_KINDS[a.kind === 'off' ? 'offi' : a.kind] ? [a.kind === 'off' ? 'offi' : a.kind] : []) : /^(market_lookup|home_search)$/.test(n) ? kindsOf(a.q) : [];
   const jo = (w, a, b) => { const c = String(w || '').slice(-1).charCodeAt(0) - 44032; return c >= 0 && c < 11172 && c % 28 > 0 ? a : b; };
   const KINDKO = { apt: '아파트', villa: '빌라', offi: '오피스텔', house: '단독·다가구', shop: '상가', building: '건물', land: '토지', factory: '공장·창고' };
   /* 글 속 거래 종류·기간. '전세가율'은 둘 다 필요 */
