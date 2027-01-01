@@ -15803,10 +15803,11 @@ function pushAppUrgent(b) {
   const rows = pushRows(pushSheet()), gs = r => String(r[3] || '').split(',').filter(c => want[c]), mine = C.filter(c => c.req === req);
   /* 같은 휴대폰의 브라우저가 같은 소식을 웹 알림으로 받으면 앱에는 보내지 않음 */
   const web = {}; rows.forEach(r => { if (!isAppRow(r) && /^g[0-9a-f]{24}$/.test(String(r[10] || '')) && gs(r).length) web[String(r[10])] = 1; });
-  const item = r => ({ id: String(r[0]).slice(1), e: String(r[1]).replace(/^'/, ''), g: gs(r) });
+  const ky = r => { const k = parseJ(r[7], null); return k && k.p && k.a && pushKeyUsable(k.p, k.a) ? k : null; };   // 내용을 잠글 키 — 쓸 수 없는 키면 보낼 곳에서 뺌
+  const item = r => { const k = ky(r) || {}; return { id: String(r[0]).slice(1), e: String(r[1]).replace(/^'/, ''), p: k.p || '', a: k.a || '', g: gs(r) }; };
   if (mine.length) { const m = {}; mine.forEach(c => { if (c.st === 'claimed') m[c.k] = 1; }); return { ok: true, items: rows.filter(r => m[String(r[0])] && isAppRow(r) && gs(r).length).map(item), left: 0 }; }   // 답이 유실돼 같은 번호로 다시 물음
   const held = {}; C.forEach(c => { if (c.st !== 'released') held[c.k] = 1; });
-  const can = rows.filter(r => isAppRow(r) && /^k[a-f0-9]{32}$/.test(String(r[0])) && gs(r).length && !held[String(r[0])] && !web[String(r[10] || '')]), pick = can.slice(0, Math.min(30, Math.max(1, Number(b.limit) || 20)));
+  const can = rows.filter(r => isAppRow(r) && /^k[a-f0-9]{32}$/.test(String(r[0])) && gs(r).length && ky(r) && !held[String(r[0])] && !web[String(r[10] || '')]), pick = can.slice(0, Math.min(30, Math.max(1, Number(b.limit) || 20)));
   if (pick.length) { sh = sh || uSheet(SH_APU, APUH); const at = sh.getLastRow() + 1, room = at + pick.length - 1 - sh.getMaxRows(); if (room > 0) sh.insertRowsAfter(sh.getMaxRows(), room); sh.getRange(at, 1, pick.length, APUH.length).setValues(pick.map(r => ["'" + day, String(r[0]), req, 'claimed', now])); SpreadsheetApp.flush(); }
   return { ok: true, items: pick.map(item), left: can.length - pick.length };
 }
