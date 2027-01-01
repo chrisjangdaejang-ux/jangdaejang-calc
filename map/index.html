@@ -1143,9 +1143,9 @@ function bBuild(g){
 /* 땅 원자료(tx/land 연도 파일, 거래 한 건씩) — 땅 말풍선·카드 값을 기간 하나 규칙(최근 3개월, 적으면 1년)으로(12/26). 2년치만, 땅을 보여 줄 때·확대 13부터 */
 const LT = {};
 function ltEnsure(g){
-  const TL = window.JDJ_TLIST, BCX = window.JDJ_BMAPC; if (LT[g] || !TL || !TL.loadTx || !BCX || !BCX.landRecent) return LT[g] && LT[g].p;
+  const TL = window.JDJ_TLIST, BCX = window.JDJ_BMAPC; if ((LT[g] && !(LT[g].rows === null && Date.now() - LT[g].at > 15000)) || !TL || !TL.loadTx || !BCX || !BCX.landRecent) return LT[g] && LT[g].p;   // 못 받은 자료는 15초 뒤부터 다시 시도
   const f = BF[g], to = (f && f.doc && ((f.doc.l && f.doc.l.to) || f.doc.to)) || '', from = to ? String(MB.sinceOf(to, 2)) : '';
-  LT[g] = { p: TL.loadTx('land', g, from ? { from } : {}).then(r => { LT[g].rows = r && !(r.tx && r.tx.fail && r.tx.fail.length) ? r : null;   /* 1/2: 연도 파일을 못 받았는데 '거래가 없어요'라고 하던 것 → '불러오지 못했어요' */ if (LT[g].rows && BF[g] && BF[g].items) { MB.landAttach(BF[g].items.land, LT[g].rows); render(); } if (KSEL && KSEL.kind === 'land' && KSEL.code === g) lrDraw(KSEL); return LT[g].rows; }).catch(() => { LT[g].rows = null; return null; }) };
+  LT[g] = { at: Date.now(), p: TL.loadTx('land', g, from ? { from } : {}).then(r => { LT[g].rows = r && !(r.tx && r.tx.fail && r.tx.fail.length) ? r : null;   /* 1/2: 연도 파일을 못 받았는데 '거래가 없어요'라고 하던 것 → '불러오지 못했어요' */ if (LT[g].rows && BF[g] && BF[g].items) { MB.landAttach(BF[g].items.land, LT[g].rows); render(); } if (KSEL && KSEL.kind === 'land' && KSEL.code === g) lrDraw(KSEL); return LT[g].rows; }).catch(() => { LT[g].rows = null; return null; }) };
   return LT[g].p;
 }
 let BWAIT = null;
@@ -2509,14 +2509,14 @@ function lrDraw(it){
 function blLoad(){
   const it = BL.it, TL = window.JDJ_TLIST, my = BL; if (it.kind !== 'land' || !TL || !TL.loadTx) return;
   const from = String(MB.sinceOf(it.to, BL.y)), key = it.code + '|' + from;
-  if (BL.lk === key) return; BL.lk = key; BL.land = null; BL.err = false;
-  TL.loadTx('land', it.code, { from }).then(r => { if (BL !== my) return; BL.land = r || []; BL.err = !r; blDraw(); }).catch(() => { if (BL !== my) return; BL.land = []; BL.err = true; blDraw(); });
+  if (BL.lk === key) return; BL.lk = key; BL.land = null; BL.err = false; BL.miss = [];
+  TL.loadTx('land', it.code, { from }).then(r => { if (BL !== my || BL.lk !== key) return; BL.land = r || null; BL.err = !r; BL.miss = (r && r.tx && r.tx.fail || []).slice().sort(); blDraw(); }).catch(() => { if (BL !== my || BL.lk !== key) return; BL.land = null; BL.err = true; blDraw(); });   // 못 받은 것(err)·일부 연도만 받음(miss)을 '거래 없음'과 가름(1/2 ChatGPT #1034)
 }
 function blDraw(){
   const el = $('blBox'); if (!el || !BL) return;
   const it = BL.it, land = it.kind === 'land';
   if (land) blLoad();
-  const L = blRows(), BC = window.JDJ_BMAPC;
+  const L = blRows(), BC = window.JDJ_BMAPC, miss = land && BL.miss || [];
   const chip = (a, v, cur, txt) => `<button type="button" class="chip${cur === v ? ' on' : ''}" data-${a}="${esc(v)}" aria-pressed="${cur === v}">${esc(txt)}</button>`;
   const kinds = land ? [['', '모든 지목']].concat(Object.keys(it.pj || {}).sort((a, b) => (it.pj[b][0] || 0) - (it.pj[a][0] || 0)).slice(0, 4).map(j => [j, j]))
     : [['', '모두'], ['c', '구분상가·사무실'], ['g', '통건물'], ['f', '공장·창고']];
@@ -2525,9 +2525,11 @@ function blDraw(){
     <div role="group" aria-label="${land ? '지목' : '종류'}">${kinds.map(([v, tx]) => chip(land ? 'blj' : 'blt', v, land ? BL.jm : BL.ty, tx)).join('')}</div>
     <label class="bl-sh"><input type="checkbox" id="blShare"${BL.share ? ' checked' : ''}> 지분거래 포함</label></div>`;
   if (L === null) h += `<p class="bl-msg">${BL.err ? '거래 목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.' : '거래 목록을 불러오는 중이에요…'}</p>`;
+  else if (!L.length && miss.length) h += `<p class="bl-msg">${esc(miss.join('·'))}년 거래 자료를 받지 못해 이 조건에 맞는 거래가 있는지 확인하지 못했어요. 잠시 뒤 다시 열어 주세요.</p>`;
   else if (!L.length) h += `<p class="bl-msg">이 조건에 맞는 거래가 없어요. 기간을 늘리거나 ${BL.share ? '' : '지분거래 포함을 켜거나 '}다른 ${land ? '지목' : '종류'}를 골라 보세요.</p>`;
   else {
     const sm = MB.listSum(L);
+    if (miss.length) h += `<p class="bl-msg">${esc(miss.join('·'))}년 거래 자료를 받지 못해, 아래는 받은 자료에 있는 거래만이에요(건수·가운데값도 그 기준).</p>`;
     h += `<p class="bl-sum"><b>${sm.n.toLocaleString()}건</b> · ${esc(BC.fmtDate(sm.from))} ~ ${esc(BC.fmtDate(sm.to))} 계약${BL.share && sm.sh ? ` · 그중 지분거래 ${sm.sh.toLocaleString()}건` : ''}${land && sm.upm != null ? ` · 3.3㎡당 가운데 ${esc(BC.won(Math.round(sm.upm)))}(${sm.un.toLocaleString()}건 기준${sm.ush ? `, 지분 ${sm.ush.toLocaleString()}건 포함` : ''})${BC.fewNote(sm.un) ? ' · ' + BC.fewNote(sm.un) : ''}` : ''}</p>
       <ol class="bl-list">${L.slice(0, BL.shown).map(r => MB.rowHtml(it.kind, r)).join('')}</ol>`
       + (L.length > BL.shown ? `<button type="button" class="bl-more" id="blMore">거래 ${Math.min(20, L.length - BL.shown).toLocaleString()}건 더 보기 <small>(${(L.length - BL.shown).toLocaleString()}건 남음)</small></button>` : '');
@@ -2581,20 +2583,18 @@ function openCommBldgCard(b){
 }
 function cbChart(){
   const el = $('cbChart'), CB = window.JDJ_CBLD, P = window.JDJ_PRICE; if (!el || !CBC || !CB || !P) return;
-  const b = CBC.b, cf = CF[b.code], sr = CB.series(b, cf && cf.doc && cf.doc.hm);
+  /* 1/2: 월별 값은 자료 기준 달까지(#1019 는 오피스텔·빌라·단독만 고침 — [6개월]이 1~2년 전 6개월을 보여 주던 것). 새로 붙은 거래도 반영(comm-bldg series) */
+  const b = CBC.b, cf = CF[b.code], sr = CB.series(b, cf && cf.doc && cf.doc.hm, IX && IX.months && IX.months[IX.months.length - 1]);
   const spans = [[6, '6개월'], [12, '1년'], [36, '3년'], [0, '전체']];
   el.innerHTML = `<div class="mc-hd"><h3 class="sec">시세 그래프 · 전용 3.3㎡당</h3></div><div class="mc-seg mc-sp" role="group" aria-label="기간">${spans.map(([k, t]) => `<button type="button" data-cbs="${k}" aria-pressed="${CBC.span === k}"${CBC.span === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div><div class="mc-ch"></div>`;
   const box = el.querySelector('.mc-ch');
-  if (!sr || !sr.a.some(v => v > 0)) { box.innerHTML = '<p class="jps-note">그래프로 보여 드릴 거래가 없어요.</p>'; return; }
-  /* 1/2: 공개 파일의 월별 값은 마지막 거래 달 무렵에서 끝나 [6개월]이 1~2년 전 6개월을 보여 주던 것(#1019 는 오피스텔·빌라·단독만 고침) → 자료 기준 달까지 빈 달을 채움(값은 만들지 않음) */
-  const end = IX && IX.months && IX.months[IX.months.length - 1]; sr.months = sr.months.slice(); sr.a = sr.a.slice();
-  while (/^\d{6}$/.test(String(end || '')) && sr.months[sr.months.length - 1] < String(end)) { sr.months.push(M.ymAdd(sr.months[sr.months.length - 1], 1)); sr.a.push(0); }
-  const k0 = sr.a.findIndex(v => v > 0), st0 = CBC.span ? Math.max(k0, sr.months.length - CBC.span) : k0, months = sr.months.slice(st0), a = sr.a.slice(st0);
-  const cnt = new Map(months.map(ym => [ym, 0])); for (const x of b.u.t || []) { const ym = String(x[0]).slice(0, 6); if (cnt.has(ym)) cnt.set(ym, cnt.get(ym) + 1); }
-  const real = a.map((v, i) => cnt.get(months[i]) > 0 ? v : 0), c = '#087F60', fmt = v => manK(v);
-  if (!real.some(v => v > 0)) { box.innerHTML = '<p class="jps-note">이 기간엔 매매 거래가 없었어요. 더 긴 기간을 눌러 보세요.</p>'; return; }
-  P.mount(box, { months, lines: [{ a: real, c, w: 2.5 }], fmtY: fmt, h: 160, fs: 12, L: 52, min: 1, noFill: true, gapK: '매매',
-    aria: '구분상가 전용 3.3㎡당 월별 추이(최근 3개월 가운데값)', empty: '그래프로 보여 드릴 거래가 없어요.', tip: P.tipFn({ months, rows: [{ k: '전용 3.3㎡당(최근 3개월 가운데값)', a: real, c, fmt }], noFill: true, prev: true, cnt, cntK: '매매' }) });
+  if (!sr) { box.innerHTML = '<p class="jps-note">그래프로 보여 드릴 거래가 없어요.</p>'; return; }
+  const k0 = Math.max(0, sr.months.findIndex((ym, i) => sr.a[i] > 0 || (sr.cnt && sr.cnt[i]))), st0 = CBC.span ? Math.max(k0, sr.months.length - CBC.span) : k0, months = sr.months.slice(st0), a = sr.a.slice(st0);
+  const N = (sr.cnt || []).slice(st0), V = (sr.ok || []).slice(st0), cnt = new Map(months.map((ym, i) => [ym, N[i] || 0]));
+  const real = a.map((v, i) => V[i] > 0 ? v : 0), unk = months.map((ym, i) => N[i] > 0 && !(V[i] > 0)), c = '#087F60', fmt = v => manK(v);   // unk = 거래는 있는데 지분 거래·면적 없음이라 값을 못 냄
+  if (!real.some(v => v > 0)) { const k = N.reduce((x, y) => x + y, 0); box.innerHTML = `<p class="jps-note">${k ? `이 기간 매매 신고가 ${k.toLocaleString()}건 있지만 지분 거래이거나 면적 정보가 없어 3.3㎡당 값을 낼 수 없어요. 아래 거래 목록에서 금액을 봐 주세요.` : '이 기간엔 매매 거래가 없었어요. 더 긴 기간을 눌러 보세요.'}</p>`; return; }
+  P.mount(box, { months, lines: [{ a: real, c, w: 2.5, unk }], fmtY: fmt, h: 160, fs: 12, L: 52, min: 1, noFill: true, gapK: '매매',
+    aria: '구분상가 전용 3.3㎡당 월별 추이(최근 3개월 가운데값)', empty: '그래프로 보여 드릴 거래가 없어요.', tip: P.tipFn({ months, rows: [{ k: '전용 3.3㎡당(최근 3개월 가운데값)', a: real, c, fmt, unk, unkV: '거래는 있지만 지분 거래·면적 없음이라 값을 낼 수 없음', unkS: '값을 낼 수 없음' }], noFill: true, prev: true, cnt, cntK: '매매' }) });
   box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>(이 건물 호실 거래, 지분 거래 뺌). <span class="mc-lg"><i class="s"></i>진한 점·실선 = 그 달 실제 계약</span> <span class="mc-lg"><i class="d"></i>옅은 점선 = 값과 값을 이은 선</span> 실제 마지막 계약 ${esc(CB.dot(b.st.last))}.</p>`);
 }
 function cbTrades(){
