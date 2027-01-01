@@ -13,11 +13,11 @@
     var fadeR = 'linear-gradient(to right,#000 calc(100% - 34px),rgba(0,0,0,.28))', fadeL = 'linear-gradient(to right,rgba(0,0,0,.28),#000 34px)', fadeB = 'linear-gradient(to right,rgba(0,0,0,.28),#000 34px,#000 calc(100% - 34px),rgba(0,0,0,.28))';
     s.textContent = '@media(max-width:' + MOBILE + 'px){' +
       '.jtf td,.jtf th{overflow-wrap:normal;word-break:keep-all}' +
+      '}@media(max-width:420px){.jtf td,.jtf th{padding-left:4px;padding-right:4px}}' +
       '.jtf.jtf-r{-webkit-mask-image:' + fadeR + ';mask-image:' + fadeR + '}' +
       '.jtf.jtf-l{-webkit-mask-image:' + fadeL + ';mask-image:' + fadeL + '}' +
       '.jtf.jtf-l.jtf-r{-webkit-mask-image:' + fadeB + ';mask-image:' + fadeB + '}' +
-      '.jtf.jtf-h.jtf-r:not(.jtf-l)::before{content:"옆으로 밀면 더 보여요 →";display:block;position:sticky;left:0;padding:0 0 4px;font-size:12px;font-weight:600;line-height:1.4;color:#6B7684;white-space:nowrap}' +
-      '}@media(max-width:420px){.jtf td,.jtf th{padding-left:4px;padding-right:4px}}';
+      '.jtf.jtf-h.jtf-r:not(.jtf-l)::before{content:"옆으로 밀면 더 보여요 →";display:block;position:sticky;left:0;padding:0 0 4px;font-size:12px;font-weight:600;line-height:1.4;color:#6B7684;white-space:nowrap}';
     (d.head || d.documentElement).appendChild(s);
   }
   function scroller(t) {
@@ -32,9 +32,9 @@
     w.classList.toggle('jtf-l', more && x > 2);
   }
   function scan() {
-    if ((d.documentElement.clientWidth || root.innerWidth) > MOBILE) return;
+    var wide = (d.documentElement.clientWidth || root.innerWidth) > MOBILE;
     css();
-    var ts = d.querySelectorAll('table');
+    var ts = d.querySelectorAll(wide ? '#chat .hy-tw table' : 'table');   // PC·태블릿은 비서 답 표만(1/1: 칸이 7개인 거래 표가 안내 없이 끊겨 보이던 것)
     for (var i = 0; i < ts.length; i++) {
       var w = scroller(ts[i]); if (!w) continue;
       if (!w.classList.contains('jtf')) { w.classList.add('jtf'); if (root.getComputedStyle(w).display === 'block') w.classList.add('jtf-h'); w.addEventListener('scroll', (function (el) { return function () { edge(el); }; })(w), { passive: true }); }
