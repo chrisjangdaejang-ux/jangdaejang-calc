@@ -313,8 +313,8 @@ export async function dailyMorning(env, now, deps) {
     if (!go) { if (more) why = 'limit'; break; }
     request = body.next.request; tg = led.next;
   }
-  const wt = noapp ? Math.max(0, tg && tg.napp >= 0 ? Number(tg.napp) : rest) : 0;   // 앱 발송 설정이 고장 나 아직 못 보낸 앱 기기 수 — ledger.js 알람이 쉬는 시간이 끝나면 다시 봄(09:00 전에만)
-  const tail = Object.assign({ total: tg && tg.total || 0, withKey: tg && tg.withKey || 0, badKey: tg && tg.badKey || 0, dup: tg && tg.dup || 0 }, !noapp && tg && tg.napp > 0 ? { appOff: Number(tg.napp) } : {});   // appOff = 서버의 앱 알림 스위치(APP_PUSH_ON)가 꺼져 있어 보내지 않은 앱 기기 수(고장이 아니므로 다시 시도하지 않음)
+  const swOff = !!(tg && tg.appOff), wt = noapp && !swOff ? Math.max(0, tg && tg.napp >= 0 ? Number(tg.napp) : rest) : 0;   // 앱 발송 설정이 고장 나 아직 못 보낸 앱 기기 수 — ledger.js 알람이 쉬는 시간이 끝나면 다시 봄(09:00 전에만)
+  const tail = Object.assign({ total: tg && tg.total || 0, withKey: tg && tg.withKey || 0, badKey: tg && tg.badKey || 0, dup: tg && tg.dup || 0 }, swOff && tg.napp > 0 ? { appOff: Number(tg.napp) } : {});   // appOff = 서버의 앱 알림 스위치(APP_PUSH_ON)가 꺼져 있어 보내지 않은 앱 기기 수(고장이 아니므로 다시 시도하지 않음)
     // badKey = 암호화할 수 없는 키라 보내지 못한 기기 수(1/1 성공처럼 보이지 않게 — #977)
   const rt = Object.assign(retry ? { retry, pend } : {}, wt ? { wait: wt } : {});   // 연결 문제로 멈춤 — ledger.js 알람이 조금 뒤 이어 감(pend = 답을 못 받은 번호)
   if (!sum.n) return Object.assign({ act: 'skip', why, more, held: sum.held }, rt, tail);

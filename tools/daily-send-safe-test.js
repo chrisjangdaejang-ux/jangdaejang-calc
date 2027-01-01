@@ -375,6 +375,13 @@ const OK = { ok: true, code: 201 }, REJ = { ok: false, code: 429 };
     /* ⑬ 앱 알림 스위치(APP_PUSH_ON)가 꺼져 있으면(기본) 앱 기기에는 한 번도 부르지 않고 웹은 그대로. 고장이 아니므로 기다리거나 장애로 남기지 않음 */
     for (const v of ['0', '', undefined]) { const ac = i => i < 20 ? A(Math.floor(i / 2)) : '', r = await doRun(30, { ac, app: i => i % 2 === 1, fcm: () => 200, lose: () => false, off: v === undefined ? null : v });
       check(`⑬ 스위치 ${v === undefined ? '없음' : "'" + v + "'"}: 앱 호출 0 · 같은 계정은 웹 한 대 · 웹 15대 한 번씩 · 장애 기록 없음`, r.dev === 15 && Object.keys(r.cnt).every(i => i % 2 === 0) && r.max === 1 && r.end && !r.fail && r.alarms <= 3 && r.G.st('accepted') === 15, [show(r).slice(0, 5), r.fail]); }
+    /* FCM 이 고장 나 쉬는 중에 스위치를 끔: 고장이 아니라 꺼짐 — 재시도 알람·장애 기록 없음(ChatGPT #998 1/1) */
+    for (const from of ['08:50:00', '08:58:30']) { const r = await doRun(30, { ac: A, from, app: i => i % 2 === 1, lose: (b, k, G) => { if (k === 2) G.props.APP_PUSH_ON = '0'; return false; }, fcm: () => 403 });
+      check(`⑬ ${from} 고장 중 스위치를 끔 → 웹 15대만 · 재시도·장애 기록 없음`, r.dev === 15 && r.max === 1 && r.end && !r.fail && r.alarms <= 4 && r.G.st('claimed') === 0, [show(r).slice(0, 5), r.fail]); }
+    for (const sec of [1, 30]) { M.fcmReset(); const e2 = Object.assign({}, env, { FCM_SA_JSON: SA() }), G = mkGas(Array.from({ length: 2 }, (_, i) => { const r = row(i); r[1] = "'" + M.APP_PUSH + 'tok_' + i + ':' + 'x'.repeat(60); return r; }));
+      const go = t => { G.now = t; return M.dailyMorning(e2, t, { dy, gas: G.gas, clock: () => 0, fetch: async u => new Response(JSON.stringify(/oauth2/.test(u) ? { access_token: 'A', expires_in: 3599 } : {}), { status: /oauth2/.test(u) ? 200 : 403 }) }); };
+      const a = await go(T0); G.props.APP_PUSH_ON = '0'; const z = await go(T0 + sec * 1000); M.fcmReset();
+      check(`⑬ 쉬는 중(${sec}초 뒤) 이어진 실행: 켜져 있을 때는 기다리고, 끄면 기다리지 않음(꺼짐 2대로만 셈)`, a.wait === 2 && z.wait === undefined && z.appOff === 2, [a, z]); }
     /* ⑫ 앱 발송 설정이 잠시 고장(ChatGPT #998 12/30 21:42): 08:50 마지막 예약 실행 뒤 풀려도 마감 전에 모두 한 번씩, 웹은 기다리지 않음 */
     for (const code of [401, 403, 404]) for (const [nm, app] of [['앱 30대', () => true], ['앱 15대 · 웹 15대', i => i % 2 === 0]]) for (const [dn, sec] of [['1분', 60], ['3분', 180], ['7분', 420]]) {
       const r = await doRun(30, { ac: A, app, fcm: t => t < at('08:50:00') + sec * 1000 ? code : 200, lose: () => false }); check(`⑫ ${code} ${dn} 뒤 복구 · ${nm} — 모두 한 번씩`, good(r, 30) && !r.fail, [show(r).slice(0, 5), r.fail]); }

@@ -15435,7 +15435,7 @@ function pushDailyTargets(b) {
   if (!omSendWindow(now)) return { ok: false, err: 'not_send_window' };   // 공용 원고도 08:30~08:59 에만 기기를 내줌 — 예전 Worker(08:00)·늦게 돈 실행·결과 기록의 next·다시 묻기 모두 여기서 막힘(ChatGPT #996 반례 D). 결과 기록은 9시 뒤에도 받음
   pushDailyTrimDay(P, day, now);
   const S = pushDailyState(P, day); if (S.err) { pushDailyErrNote(day, S.err); return { ok: false, err: S.err }; }
-  const base = { ok: true, proto: 2, request: req };
+  const base = Object.assign({ ok: true, proto: 2, request: req }, P.getProperty('APP_PUSH_ON') === '1' ? {} : { appOff: 1 });   // appOff: 앱 알림 스위치가 꺼져 있음(고장과 구분 — Worker 가 기다리거나 장애로 남기지 않음)
   if (S.ledger.some(x => x.day === day && x.p !== 2)) return Object.assign(base, { items: [], sent: true, left: 0, hold: 'legacy' });
   const psh = book().getSheetByName(SH_PUSH), rows = psh ? pushRows(psh) : [], na = Number(b.noapp) === 1 || P.getProperty('APP_PUSH_ON') !== '1', ref = b.mid + ':' + b.msha;   // noapp: 앱 알림 스위치가 꺼져 있거나(기본) 앱 발송 설정이 고장 난 동안 앱 기기는 잡지 않음(실패로 적지 않고 다음 실행에서 다시). 명단에서 미리 빼지 않고 고르는 함수가 전체 명단을 보고 판단(대표 계정·같은 계정 보호가 풀리지 않게 — ChatGPT #998)
   const fx = P.getProperty('PUSH_TEST_ENABLED') === '1' ? String(P.getProperty('PUSH_TEST_DEVICE_ID') || '') : '', fixed = /^[a-f0-9]{32}$/.test(fx) ? fx : '';
@@ -15581,9 +15581,9 @@ function pushProofOk(row, e, pf) {
 function pushSub(b) {
   const e = String(b.e || '').slice(0, 800);
   if (!PUSH_HOSTS.test(e)) return { ok: false, err: '알림 주소가 올바르지 않아요.' };
-  const sh = pushSheet(), rows = pushRows(sh), id = pushId(e), today = ymd(new Date());
   const P0 = PropertiesService.getScriptProperties();
-  if (/^https:\/\/fcm\.googleapis\.com\/zyapp\//.test(e) && P0.getProperty('APP_PUSH_ON') !== '1') return { ok: false, code: 'app_off', err: '앱 알림은 아직 준비 중이에요.' };   // 기본 꺼짐 — 지금 받고 있는 웹 기기·대표 기기 연결은 그대로
+  if (/^https:\/\/fcm\.googleapis\.com\/zyapp\//.test(e) && P0.getProperty('APP_PUSH_ON') !== '1') return { ok: false, code: 'app_off', err: '앱 알림은 아직 준비 중이에요.' };   // 기본 꺼짐 — 지금 받고 있는 웹 기기·대표 기기 연결은 그대로. 시트를 열기(없으면 만들기) 전에 확인
+  const sh = pushSheet(), rows = pushRows(sh), id = pushId(e), today = ymd(new Date());
   if (pushGoneHas(P0, id)) return { ok: false, gone: 1, code: 'gone', err: '알림 주소가 만료됐어요. 새로 연결할게요.' };
   /* 12/29 ChatGPT 반례(#341): 글자 수만 맞고 실제로는 암호화할 수 없는 키(곡선 밖·길이 다름)로도 '신청 완료'가 되고 발송 대상에 들어가 한 번도 못 받던 것 →
      신청을 받아들이지 않고 화면이 새로 연결하게(gone 과 같은 길 — 딱 한 번). 이미 저장된 정상 줄은 건드리지 않음. 키를 아예 안 보내는 옛 화면은 그대로 */
