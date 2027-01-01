@@ -1,0 +1,11 @@
+/* 처음 방문 의견 안내 말풍선: 지도에서는 띄우지 않음(단지 표시를 덮어 누르면 의견 창이 열리던 것, 2027-01-02) · 다른 화면에서는 예전처럼 한 번 · 실행: node tools/hint-map-test.js */
+'use strict';
+const fs = require('fs'), path = require('path'), http = require('http'), ROOT = path.join(__dirname, '..'); let pw = null; try { pw = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) {}
+let ok = 0, bad = 0; const check = (n, c, x) => { if (c) ok++; else { bad++; console.log('✗ ' + n, x === undefined ? '' : JSON.stringify(x)); } };
+check('지도 칸(mwrap)이 있으면 띄우지 않는 줄', /mapSide\(\) \|\| document\.getElementById\('mwrap'\)\) return;/.test(fs.readFileSync(path.join(ROOT, 'assets/report.js'), 'utf8')) && /id="mwrap"/.test(fs.readFileSync(path.join(ROOT, 'map/index.html'), 'utf8')));
+if (!pw) { console.log(`hint-map: 코드만 ${ok} 통과 · ${bad} 실패(playwright 없음)`); process.exit(bad ? 1 : 0); }
+const srv = http.createServer((q, r) => { let f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f = path.join(f, 'index.html'); if (!f.startsWith(ROOT) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css' }[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
+(async () => { await new Promise(r => srv.listen(0, '127.0.0.1', r)); const br = await pw.chromium.launch(), B = `http://127.0.0.1:${srv.address().port}/`;
+  for (const W of [390, 1366]) { const c = await br.newContext({ viewport: { width: W, height: 844 }, serviceWorkers: 'block' }); await c.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort()); const p = await c.newPage(), has = () => p.evaluate(() => !!document.getElementById('jrp-hint'));
+    await p.goto(B + 'map/', { waitUntil: 'load' }); await p.waitForTimeout(3600); check(`지도 ${W}: 말풍선 없음`, !(await has())); await p.goto(B + 'loan/', { waitUntil: 'load' }); await p.waitForTimeout(3600); check(`그다음 대출 화면 ${W}: 말풍선 한 번 나옴(지도에서 써 버리지 않음)`, await has()); await p.reload(); await p.waitForTimeout(3600); check(`다시 열면 ${W}: 또 나오지 않음`, !(await has())); await c.close(); }
+  await br.close(); srv.close(); console.log(`hint-map: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0); })();
