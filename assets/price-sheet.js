@@ -157,7 +157,8 @@
     const same = u => u[0] === q.sgg && u[1] === q.dong && u[3] === q.band;
     let c = units.filter(u => same(u) && u[2] === q.apt);
     if (!c.length) c = units.filter(u => same(u) && baseName(u[2]) === baseName(q.apt));
-    if (q.jibun) { const j = c.find(u => u[8] === q.jibun); if (j) return j; }
+    /* 지번을 알고 있으면 지번까지 같은 단지만(같은 동의 이름만 같은 다른 단지를 이 집처럼 보여 주지 않음, calc #654). 자료에 지번이 비어 있는 단지는 이름으로 */
+    if (q.jibun) { const jb = u => String(u[8]) === String(q.jibun), j = c.find(jb) || units.find(u => same(u) && jb(u) && baseName(u[2]) === baseName(q.apt)); if (j) return j; c = c.filter(u => !u[8]); }
     return c.sort((a, b) => b[5] - a[5])[0] || null;
   }
 
@@ -823,7 +824,7 @@
       const [ix, g] = await Promise.all([index(), loadSgg(q.sgg, q.sd)]);
       if (ov !== mine) return;
       const u = findUnit(g.units, q);
-      if (!u) { box.innerHTML = '<p class="jps-note" style="font-size:15px">최근 3년 동안 이 단지·평형의 거래 기록을 찾지 못했어요.</p>'; return; }
+      if (!u) { box.innerHTML = `<p class="jps-note" style="font-size:15px">${g.price === false ? '매매 자료를 불러오지 못했어요. 거래가 없다는 뜻이 아니에요. 잠시 뒤 다시 열어 주세요.' : `공개 매매 자료에서 ${q.apt ? esc(q.apt) + ' ' : ''}${esc(q.band || '이 평형')} 거래 기록을 찾지 못했어요(최근 3년 기준). 거래가 한 번도 없었다는 뜻은 아니에요.`}</p>`; return; }
       box.innerHTML = body(u, ix, q, g);
       const sgg = ix.sgg && ix.sgg[u[0]], pc = box.querySelector('.jps-pc');
       if (pc) mountPpy(pc, M().trend(u, sgg, ix.months, 36), { name: sgg && sgg.name, sparse: M().isSparse(u[6]) });
