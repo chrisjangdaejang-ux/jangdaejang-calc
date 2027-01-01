@@ -143,9 +143,11 @@
       미리 보기 표시는 읽은 뒤 주소에서 지움 — 지도 주소를 공유받은 사람에게 켜지지 않게 */
   const ABP = 'jdj_allbld_preview';
   function allbldOn(cfg) {
-    let pv = false;
-    try { const u = new URL(root.location.href), v = u.searchParams.get('preview'); if (v === 'allbld') root.localStorage.setItem(ABP, '1'); else if (v === 'off') root.localStorage.removeItem(ABP);
-      pv = v === 'allbld' || (v !== 'off' && root.localStorage.getItem(ABP) === '1'); if (v === 'allbld') { u.searchParams.delete('preview'); root.history.replaceState(root.history.state, '', u); } } catch (e) {}
+    let v = '', kept = false;
+    /* 주소 정리와 저장소는 따로 — 저장소가 막힌 기기에서도 표시는 꼭 지움(그 기기는 이번 화면에서만 켜짐) */
+    try { const u = new URL(root.location.href); v = u.searchParams.get('preview') || ''; if (v === 'allbld') { u.searchParams.delete('preview'); root.history.replaceState(root.history.state, '', u); } } catch (e) {}
+    try { if (v === 'allbld') root.localStorage.setItem(ABP, '1'); else if (v === 'off') root.localStorage.removeItem(ABP); kept = root.localStorage.getItem(ABP) === '1'; } catch (e) {}
+    const pv = v === 'allbld' || (v !== 'off' && kept);
     return cfg && cfg.ALLBLD_ENABLED === true ? 'on' : pv ? 'preview' : '';
   }
   /** 전국 모든 건물(assets/allbld.js) — 볼 기기일 때만(allbldOn · assets/config.js ALLBLD_DATA) 파일을 받아 시작 → Promise<{refresh, tap}|null>. 두 지도 화면(아파트 지도·상가·땅 지도)이 함께 씀 */

@@ -7,10 +7,11 @@ const NM = C.names(require('../assets/bjd-code.json')), sleep = ms => new Promis
 const W = {}; new Function('window', 'document', rd('assets/config.js'))(W, undefined);
 t('설정: 모두에게는 꺼짐', W.JDJ_SITE.ALLBLD_ENABLED === false && C.base(W.JDJ_SITE) === '' && /^https:\/\/[a-z0-9.-]+\.workers\.dev\/bld\/$/.test(C.base(W.JDJ_SITE, true)), W.JDJ_SITE.ALLBLD_DATA);
 /* ①-2 미리 보기 기기 */
-{ const run = (href, ls0, cfg) => { const ls = Object.assign({}, ls0), st = {}; let url = href; const root = { JDJ_BASE: { SITE: '/', DATA: '/' }, location: { get href() { return url; }, pathname: '/' }, localStorage: { getItem: k => k in ls ? ls[k] : null, setItem: (k, v) => { ls[k] = v; }, removeItem: k => { delete ls[k]; } }, history: { state: null, replaceState: (a, b, u) => { url = String(u); } } };
+{ const run = (href, ls0, cfg, block) => { const ls = Object.assign({}, ls0), st = {}; let url = href; const root = { JDJ_BASE: { SITE: '/', DATA: '/' }, location: { get href() { return url; }, pathname: '/' }, get localStorage() { if (block) throw new Error('막힘'); return this._ls; }, _ls: { getItem: k => k in ls ? ls[k] : null, setItem: (k, v) => { ls[k] = v; }, removeItem: k => { delete ls[k]; } }, history: { state: null, replaceState: (a, b, u) => { url = String(u); } } };
     new Function('window', rd('assets/map-engine.js').replace("typeof module !== 'undefined'", 'false'))(root); return [root.JDJ_MAPE.allbldOn(cfg || { ALLBLD_ENABLED: false }), ls.jdj_allbld_preview || '', url]; }, U = 'https://x.example/map/';
   eq('일반 방문자: 꺼짐·기기에 남기는 것 없음·주소 그대로', run(U + '?lat=1&k=bld'), ['', '', U + '?lat=1&k=bld']);
   eq('미리 보기 주소로 한 번 열면 그 기기만, 주소에서는 표시를 지움', run(U + '?k=bld&preview=allbld&lat=1'), ['preview', '1', U + '?k=bld&lat=1']);
+  eq('저장소가 막힌 기기: 이번만 켜지고, 주소에서는 표시를 지움', run(U + '?preview=allbld&lat=1', {}, null, true), ['preview', '', U + '?lat=1']); eq('저장소가 막힌 일반 방문자', run(U, {}, null, true)[0], '');
   eq('다음부터는 표시 없이도', run(U, { jdj_allbld_preview: '1' })[0], 'preview'); eq('끄기', run(U + '?preview=off', { jdj_allbld_preview: '1' }).slice(0, 2), ['', '']);
   eq('다른 미리 보기·비슷한 값으로는 켜지지 않음', ['?preview=fv', '?preview=land', '?preview=allbld2', '?preview=1', '?allbld=1', '#preview=allbld'].map(q => run(U + q)[0]), Array(6).fill('')); eq('모두에게 켠 뒤에는 on', run(U, {}, { ALLBLD_ENABLED: true })[0], 'on'); }
 eq('판 이름이 이상하면 쓰지 않음', [{ v: '20261209-ab12' }, { v: '../x' }, { v: '' }, {}, null, { v: 'a/b' }].map(j => C.verBase('/bld/', j)), ['/bld/20261209-ab12/', '', '', '', '', '']);
