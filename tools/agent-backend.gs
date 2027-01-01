@@ -15326,8 +15326,8 @@ function pushDailyTargetsPlan(rows, fixedId, ledger, mid, msha, o) {
   const skip = {}, grp = {}, acOf = {}, done = {}, isO = r => Number(r[8]) === 1 || (!!fixedId && String(r[0]) === 'k' + fixedId);
   const live = r => { try { const y = JSON.parse(String(r[7] || '') || 'null'); return Number(r[2]) === 1 && !!y && !!y.p && !!y.a && pushKeyUsable(y.p, y.a); } catch (e) { return false; } };
   (Array.isArray(rows) ? rows : []).forEach((r, i) => { const g = String(r[10] || ''); if (!key(r) || !/^g[0-9a-f]{24}$/.test(g)) return; lkOf[key(r)] = g; (same[g] = same[g] || []).push({ r: r, i: i }); });
-  (o && o.claims || []).forEach(c => { if (['released', 'gone', 'failed', 'rejected'].indexOf(c.st) < 0 && lkOf[c.k]) got[lkOf[c.k]] = c.k; });
-  Object.keys(same).forEach(g => { const L = same[g]; if (!L.some(x => isApp(x.r))) return;
+  (o && o.claims || []).forEach(c => { if (['released', 'gone', 'failed', 'rejected'].indexOf(c.st) < 0 && (c.lk || lkOf[c.k])) got[c.lk || lkOf[c.k]] = c.k; });   // 보낼 때 남긴 표시로 확인 — 받은 앱 줄이 그 뒤 지워져도 같은 휴대폰에 또 보내지 않게
+  Object.keys(same).forEach(g => { const L = same[g]; if (!got[g] && !L.some(x => isApp(x.r))) return;
     const ap = L.filter(x => isApp(x.r) && live(x.r) && !rest(x.r) && (isO(x.r) || !held[key(x.r)] && (tries[key(x.r)] || 0) < DYC_TRY))[0], me = L.filter(x => o && o.mine && o.mine[key(x.r)])[0];
     const keep = got[g] || me && key(me.r) || ap && key(ap.r) || ''; if (keep) L.forEach(x => { if (key(x.r) !== keep && !isO(x.r)) off[key(x.r)] = 1; }); });
   (Array.isArray(rows) ? rows : []).forEach((r, i) => { const a = String(r[9] || ''); if (!r[0] || !PUSH_ACCT.test(a)) return; acOf[String(r[0])] = a; if (live(r) && !off[key(r)]) (grp[a] = grp[a] || []).push({ r: r, i: i, n: tries[String(r[0])] || 0 }); });
@@ -15347,7 +15347,7 @@ function pushDailyTargetsPlan(rows, fixedId, ledger, mid, msha, o) {
     if (!pushKeyUsable(ky.p, ky.a)) { badKey++; return; }   // 암호화할 수 없는 키는 보내도 실패 — 대상에서 빼고 수를 셈(#341)
     if (o && (!/^k[a-f0-9]{32}$/.test(k) || held[k] || (tries[k] || 0) >= DYC_TRY)) return;
     seen[k] = 1; if (rest(r)) { napp++; return; }
-    (tries[k] ? again : fresh).push({ id: k.slice(1), e: String(r[1] || '').replace(/^'/, ''), p: ky.p, a: ky.a, ac: acOf[k] || '' });
+    (tries[k] ? again : fresh).push({ id: k.slice(1), e: String(r[1] || '').replace(/^'/, ''), p: ky.p, a: ky.a, ac: acOf[k] || '', lk: lkOf[k] || '' });
   });
   const sent = !o && (Array.isArray(ledger) ? ledger : []).some(x => x && x.mid === mid && x.msha === msha && x.status === 'accepted');
   const all = fresh.concat(again);
@@ -15369,7 +15369,7 @@ function pushDailyLedgerGet(P) { try { const j = JSON.parse(P.getProperty('PUSH_
    PUSH_DAILY_LEDGER 에는 원고마다 합계 한 줄(p:2, dg = 기기별 줄 전체의 해시 — 기기·선점번호·상태, 줄 순서는 상관없음). 시트 줄이 하나라도 사라지거나 겹치거나 바뀌면 해시가 달라 그날은 보내지 않음.
    저장 순서: 합계에 [지금 해시, 바뀔 해시] → 시트 저장 → 합계에 [바뀐 해시]만. 중간에 끊겨도 둘 중 하나와 맞고, 끝까지 저장돼야 Worker 에 답함.
    예전 방식(proto 없음) 요청에는 명단을 주지 않고, 예전 방식 결과가 오늘 하나라도 있으면 그날은 더 보내지 않음 — 섞여 배포돼도 중복 대신 멈춤. */
-const SH_DYC = '공용발송기록', DYCH = ['원고', '기기번호', '선점번호', '상태', '시각', '계정'], DYC_TRY = 5, DYC_KEEP = 7;
+const SH_DYC = '공용발송기록', DYCH = ['원고', '기기번호', '선점번호', '상태', '시각', '계정', '같은폰'], DYC_TRY = 5, DYC_KEEP = 7;
 const DYC_ST = ['accepted', 'claimed', 'unknown', 'gone', 'failed', 'rejected', 'released'], DYC_REQ = /^[a-z0-9]{8,40}-[a-z0-9]{8,40}$/;
 function pushDailyMsgOk(b, day) { return !!b && DAILY_MID.test(String(b.mid || '')) && /^[a-f0-9]{64}$/.test(String(b.msha || '')) && b.day === day && String(b.mid).slice(6, 14) === day.replace(/-/g, ''); }
 /** 합계 원장 — 못 읽거나 줄 모양이 틀리면 null(빈 원장으로 보지 않음) */
@@ -15383,7 +15383,7 @@ function pushDailyClaims(sh, day) {
   if (n < 2) return out;
   sh.getRange(2, 1, n - 1, DYCH.length).getValues().forEach((r, i) => {
     if (String(r[0]).indexOf(pre) !== 0 || !/^k[a-f0-9]{32}$/.test(String(r[1]))) return;
-    out.push({ i: i + 2, ref: String(r[0]), k: String(r[1]), req: String(r[2]), st: DYC_ST.indexOf(String(r[3])) >= 0 ? String(r[3]) : 'unknown', at: Number(r[4]) || 0, ac: PUSH_ACCT.test(String(r[5] || '')) ? String(r[5]) : '' });
+    out.push({ i: i + 2, ref: String(r[0]), k: String(r[1]), req: String(r[2]), st: DYC_ST.indexOf(String(r[3])) >= 0 ? String(r[3]) : 'unknown', at: Number(r[4]) || 0, ac: PUSH_ACCT.test(String(r[5] || '')) ? String(r[5]) : '', lk: /^g[0-9a-f]{24}$/.test(String(r[6] || '')) ? String(r[6]) : '' });
   });
   return out;
 }
@@ -15477,7 +15477,7 @@ function pushDailyTargets(b) {
   const p = pushDailyTargetsPlan(rows, fixed, [], '', '', { claims: S.claims, run: req.split('-')[0], limit: lim, lat: lat, now: now, noapp: na });
   pushBadKeyNote(P, day, p.badKey);
   if (p.items.length) {
-    const sh = S.sh || uSheet(SH_DYC, DYCH), at = sh.getLastRow() + 1, add = p.items.map(t => [ref, 'k' + t.id, req, 'claimed', now, t.ac || '']), room = at + add.length - 1 - sh.getMaxRows();
+    const sh = S.sh || uSheet(SH_DYC, DYCH), at = sh.getLastRow() + 1, add = p.items.map(t => [ref, 'k' + t.id, req, 'claimed', now, t.ac || '', t.lk || '']), room = at + add.length - 1 - sh.getMaxRows();
     add.forEach((r, i) => S.claims.push({ i: at + i, ref: ref, k: r[1], req: req, st: 'claimed', at: now, ac: r[5] }));
     pushDailyCommit(P, S, b, day, now, false, () => {
       if (room > 0) sh.insertRowsAfter(sh.getMaxRows(), room + 200);
