@@ -308,8 +308,11 @@
       if (g && t.a <= g.a0 * 1.15) g.ps.push(t.p), g.as.push(t.a); else groups.push({ a0: t.a, ps: [t.p], as: [t.a] });
     });
     if (groups.length < 2) return null;
-    var best = null;
-    groups.forEach(function (g) { var d = Math.abs(Math.log(median(g.ps) / want)); if (!best || d < best.d) best = { d: d, area: Math.round(median(g.as) * 100) / 100 }; });
+    /* 1/1 화면 실사용 시험: '범어 더 리브스퀘어 7층 2억 700만'(오피스텔, 면적 없음) → 2년 전 직거래 1건(38.67㎡ 2억 1,000만)에 맞춰 38.67㎡로 보고
+       '42% 높은 편'(52.17㎡ 무리는 8건·가운데값 1억 9,350만, 최근 1억 9,700만). → 가격 차이가 가장 가까운 무리보다 10% 안쪽으로만 더 먼 무리들은 비슷하게 가깝다고 보고,
+       그중 거래가 가장 많은 무리로(같으면 더 가까운 쪽). 가격이 뚜렷이 다른 면적(한샘하이빌 15.9 ↔ 47.3㎡)은 그대로 가까운 쪽. */
+    var TIE = Math.log(1.1), ds = groups.map(function (g) { return Math.abs(Math.log(median(g.ps) / want)); }), dmin = Math.min.apply(null, ds), best = null;
+    groups.forEach(function (g, i) { var d = ds[i]; if (d > dmin + TIE) return; if (!best || g.ps.length > best.n || (g.ps.length === best.n && d < best.d)) best = { d: d, n: g.ps.length, area: Math.round(median(g.as) * 100) / 100 }; });
     return { area: best.area, all: groups.map(function (g) { return Math.round(median(g.as) * 10) / 10; }) };
   }
   function within(ts, from, to) { return ts.filter(function (t) { return t.ym >= from && t.ym <= to; }); }   // 직거래도 포함(대표 지시 12/21 '모든 거래 그대로')
