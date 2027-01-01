@@ -465,7 +465,7 @@ async function init(){
   try{
     const r = await fetch(DATA + 'index.json'); if (!r.ok) throw new Error(r.status);
     IDX = await r.json();
-  }catch(e){ $('list').innerHTML = '<div class="empty">빌라 자료를 준비하고 있어요. 잠시 뒤 다시 와 주세요.</div>'; return; }
+  }catch(e){ $('list').innerHTML = '<div class="empty">빌라 자료를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</div>'; return; }
   $('sido').innerHTML = JDJ_KO.sortSido(IDX.sido.map((s,i)=>[s,i]), x=>x[0].n).map(([s,i])=>`<option value="${i}">${esc(s.n)}</option>`).join('');
   const u = new URLSearchParams(location.search), g = u.get('g');
   let si = Math.max(0, IDX.sido.findIndex(s=>s.g.some(x=>x.c===g)));

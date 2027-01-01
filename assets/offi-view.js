@@ -9,7 +9,7 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const C = {};
-  const getJ = u => C[u] || (C[u] = fetch(DATA + u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(u); return r.json(); }).catch(e => { delete C[u]; throw e; }));
+  const getJ = u => C[u] || (C[u] = fetch(DATA + u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw Object.assign(new Error(u), { status: r.status }); return r.json(); }).catch(e => { delete C[u]; throw e; }));
   let M, O, IX = null, OX = null, CUR = null, inited = false;
   const S = { sd: '', g: '', d: '', key: '', span: 36, yspan: 60 };
   const won = v => M.won(v), ymL = v => M.ymLabel(v), ymK = v => M.ymKo(v);
@@ -139,7 +139,7 @@
     if (!ready()) { regionOnly(g); return; }
     $('ofMsg').textContent = '건물 목록을 불러오는 중이에요…';
     let j; try { j = await getJ('offi/' + g + '.json'); $('ofMsg').textContent = ''; }
-    catch (e) { $('ofMsg').textContent = '이 시·군·구에는 최근 3년 오피스텔 거래 자료가 없어요.'; regionOnly(g); return; }
+    catch (e) { $('ofMsg').textContent = e && e.status === 404 ? '이 시·군·구에는 최근 3년 오피스텔 거래 자료가 없어요.' : '이 시·군·구의 오피스텔 자료를 불러오지 못했어요. 거래가 없다는 뜻이 아니에요. 잠시 뒤 지역을 다시 골라 주세요.'; regionOnly(g); return; }   // 404(자료 파일 없음)만 '없어요' — 연결 실패를 없다고 하지 않음(1/2)
     if (S.g !== g) return;
     C['u' + g] = j;
     const ds = O.dongs(j.units);

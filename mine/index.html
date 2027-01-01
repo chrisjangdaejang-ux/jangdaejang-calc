@@ -546,12 +546,13 @@ if (window.JDJ_WATCH) JDJ_WATCH.onChange(() => { if (S.dkey && LASTD) fillAlert(
 
 /* ---------- 자료 ---------- */
 /** 시·도 단지 목록: 시세 확인용 price/sNN.json(거래 1건 이상 모든 단지), 없으면 점수용 sNN.json */
+const PART = {};                                                   // 전체 단지 목록을 못 받아 일부 단지만 있는 시·도
 async function loadSido(id){
   if (LIST[id]) return LIST[id];
   if (LIST['p' + id]) return LIST['p' + id];
   const p = fetch(DATA + 'price/' + id + '.json', {cache:'no-cache'}).then(r => { if (!r.ok) throw new Error(id); return r.json(); })
-    .then(j => (j.units || []).map(M.listRow))
-    .catch(() => P.scoreUnits(id))
+    .then(j => { delete PART[id]; return (j.units || []).map(M.listRow); })
+    .catch(() => P.scoreUnits(id).then(us => { PART[id] = 1; return us; }))   // 전체 목록을 못 받으면 점수 자료(일부 단지)로 — 여기 없는 단지를 '거래가 없다'고 말하지 않게 표시
     .then(us => { LIST[id] = us; GROUPS[id] = M.groupDanji(us); return us; });
   LIST['p' + id] = p; p.catch(() => { delete LIST['p' + id]; });
   return p;
@@ -1333,7 +1334,7 @@ async function init(){
     if (hit) showDanji(hit.key, q.get('b'));
     else {
       $('res').hidden = false;
-      $('res').innerHTML = `<div class="panel"><div class="miss-band" role="status"><b>요청하신 단지·평형 자료를 찾지 못했어요</b><span>최근 3년 매매 실거래가 없거나 단지명이 변경되었을 수 있어요. 위 단지 찾기에서 이름을 검색하거나 지도에서 주변 단지를 확인해 보세요.</span></div><div class="ckrow"><a class="btn primary" href="../map/">지도에서 찾기</a></div></div>`;
+      $('res').innerHTML = `<div class="panel"><div class="miss-band" role="status"><b>${PART[sd] ? '단지 자료를 불러오지 못했어요' : '요청하신 단지·평형 자료를 찾지 못했어요'}</b><span>${PART[sd] ? '연결이 잠시 불안정해 이 지역 단지 목록을 다 받지 못했어요. 거래가 없다는 뜻이 아니에요. 잠시 뒤 화면을 다시 열어 주세요.' : '최근 3년 매매 실거래가 없거나 단지명이 변경되었을 수 있어요. 위 단지 찾기에서 이름을 검색하거나 지도에서 주변 단지를 확인해 보세요.'}</span></div><div class="ckrow"><a class="btn primary" href="../map/">지도에서 찾기</a></div></div>`;
     }
   }
 

@@ -317,7 +317,7 @@ const num = s => R.parseMan(s);
 const ym = v => M.ymLabel(v), won = v => M.won(v);
 const updown = v => v == null ? '' : v > 0.0005 ? 'up' : v < -0.0005 ? 'dn' : '';
 const C = {};
-const getJ = (u) => C[u] || (C[u] = fetch(DATA + u, {cache:'no-cache'}).then(r => { if (!r.ok) throw new Error(u); return r.json(); }).catch(e => { delete C[u]; throw e; }));
+const getJ = (u) => C[u] || (C[u] = fetch(DATA + u, {cache:'no-cache'}).then(r => { if (!r.ok) throw Object.assign(new Error(u), { status: r.status }); return r.json(); }).catch(e => { delete C[u]; throw e; }));
 let IX = null, RX = null, CUR = null;
 const S = { kind: 'a', sd: '', code: '', dong: '', key: '', band: '', span: 36 };
 const GA = {};                          // 아파트 시·도 묶음
@@ -406,7 +406,7 @@ async function pickSgg(keepKey){
   $('dong').disabled = true; $('danji').disabled = true;
   if (!g) return;
   $('loadMsg').textContent = '자료를 불러오는 중이에요…';
-  let j; try { j = await kindUnits(S.kind, g); $('loadMsg').textContent = ''; } catch (e) { $('loadMsg').textContent = '이 시·군·구 자료가 아직 없어요.'; return; }
+  let j; try { j = await kindUnits(S.kind, g); $('loadMsg').textContent = ''; } catch (e) { $('loadMsg').textContent = e && e.status === 404 ? '이 시·군·구 자료가 아직 없어요.' : '이 시·군·구 전월세 자료를 불러오지 못했어요. 계약이 없다는 뜻이 아니에요. 잠시 뒤 지역을 다시 골라 주세요.'; return; }   // 404(자료 파일 없음)만 '없어요'(1/2)
   if (S.code !== g) return;
   const units = j.units || [];
   const dongs = [...new Set(units.map(u => u[0]))].sort((a, b) => a.localeCompare(b, 'ko'));
