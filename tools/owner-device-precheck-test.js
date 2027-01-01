@@ -121,6 +121,9 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
     const go = rows => TP(rq, cfg7, rows, [], now7, '2026-12-22');
     const g1 = go([row('2', 1, 1, 1)]);
     check('⑦ 고정 줄 없음 + 대표=1 기기 1대 → 그 기기로(번호 옮김)', g1.ok && g1.rebind === '2'.repeat(32) && g1.item.e === 'https://fcm.googleapis.com/2' && g1.entry.rebind === 1, g1);
+    { const app = r => { r[1] = "'https://fcm.googleapis.com/zyapp/tok" + 'x'.repeat(40); return r; };   // #998: 이 길은 웹 푸시만
+      check('⑦ 대표 기기가 앱이면 보내지 않음(주소를 내주지 않음)', go([app(row('2', 1, 1, 1))]).err === 'app_device' && go([app(row('a', 1, 1, 1))]).err === 'app_device');
+      check('⑦ 대표 앱이 있는데 확인 안 된 예전 고정 웹으로 대신 보내지 않음', go([row('a', 1, 1, 0), app(row('2', 1, 1, 1))]).err === 'app_device'); check('⑦ 대표로 확인된 고정 웹은 앱이 있어도 그대로', go([row('a', 1, 1, 1), app(row('2', 1, 1, 1))]).ok === true); }
     const g2 = go([row('a', 0, 1, 0), row('2', 1, 1, 1)]);
     check('⑦ 고정 줄 꺼짐 + 대표=1 기기 1대 → 그 기기로', g2.ok && g2.rebind === '2'.repeat(32), g2);
     check('⑦ 대표=1 기기 0대(대표 아닌 아침 켠 기기만) → 거절', go([row('3', 1, 1, 0)]).err === 'device_not_unique_or_inactive' && go([row('3', 1, 1, 0)]).rebind === undefined);
