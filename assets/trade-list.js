@@ -241,6 +241,7 @@
       && (!f.amin || (r.area && r.area >= +f.amin)) && (!f.amax || (r.area && r.area <= +f.amax))
       && (f.direct !== 'x' || r.direct !== 1) && (f.deal !== 'j' || r.mon === 0) && (f.deal !== 'w' || r.mon > 0));
     if (rows.capped) o.capped = rows.capped;
+    if (rows.miss && rows.miss.length) o.miss = rows.miss;   // 못 받은 연도(아래 loadTx) — 거른 뒤에도 '거래 없음'과 가르게
     if (rows.pend && o.some(r => r.rc)) o.pend = rows.pend;
     return o;
   }
@@ -297,6 +298,9 @@
   const WK_TX = 'https://jipyebo-ai.chrisjangdaejang.workers.dev';
   const txBase = () => { const u = String((typeof window !== 'undefined' && window.JDJ_SITE && window.JDJ_SITE.AI_WORKER_URL) || WK_TX).replace(/\/+$/, ''); return /^https:\/\/[a-z0-9.-]+\.workers\.dev$/.test(u) ? u : WK_TX; };
   const txUrl = (p, at) => at === 'r2' ? txBase() + '/' + p : dataBase() + 'data/' + p;
+  /** 못 받은 연도 안내(쉬운 말). 못 받은 것을 '거래 없음'이나 0건으로 말하지 않기 위한 글 — 화면·표 공용 */
+  const missYears = (rows, from, to) => ((rows && rows.miss) || []).filter(y => (!from || y >= String(from).slice(0, 4)) && (!to || y <= String(to).slice(0, 4)));
+  const missSay = ys => ys.length ? `${ys.join('·')}년 거래 자료를 받지 못했어요. 거래가 없다는 뜻이 아니에요.` : '';
   async function txYear(kind, g, y, getBin, at) {
     const key = kind + '|' + g + '|' + y;
     if (TXC[key]) return TXC[key];
@@ -332,6 +336,7 @@
     const out = [], fail = [];
     parts.forEach((L, i) => { if (L) for (const r of L) out.push(r); else fail.push(ys[i]); });
     out.sort((a, b) => b.date.localeCompare(a.date) || (b.amt || 0) - (a.amt || 0));
+    if (fail.length) out.miss = fail.slice().sort();   // 분양권·입주권도 같은 약속(1/2 ChatGPT #1040)
     const ds = (Array.isArray(ix.c) ? ix.c : []).map(c => [c.first, c.last]);
     const first = ds.map(x => ymd(x[0])).filter(Boolean).sort()[0] || '', last = ds.map(x => ymd(x[1])).filter(Boolean).sort().pop() || '';
     out.tx = { idx: { from: first, to: last, y: Object.fromEntries(all.map(y => [String(y.y), +y.n])) }, years: ys.filter(y => fail.indexOf(y) < 0), fail, pub: null, first, last, older: 0 };
@@ -349,6 +354,7 @@
     const out = [], fail = [];
     parts.forEach((L, i) => { if (L) for (const r of L) out.push(r); else fail.push(ys[i]); });
     out.sort((a, b) => b.date.localeCompare(a.date) || (b.amt || b.dep || 0) - (a.amt || a.dep || 0));
+    if (fail.length) out.miss = fail.slice().sort();
     out.tx = { idx, years: ys.filter(y => fail.indexOf(y) < 0), fail, pub: idx.pub || null, first: idx.from || '', last: idx.to || '',
       older: Object.keys(idx.all || {}).filter(y => idx.pub && y < idx.pub).reduce((s, y) => s + (+idx.all[y] || 0), 0) };
     return out;
@@ -360,7 +366,7 @@
     if (tx && (tx.length || (tx.tx && tx.tx.years.length))) return tx;
     const K = KINDS[kind]; if (!K || K.txOnly) return tx || [];
     const d1 = o.d1 !== undefined ? o.d1 : o.getJ ? await o.getJ(K.file(g)) : null, d2 = o.d2 !== undefined ? o.d2 : K.file2 && o.getJ ? await o.getJ(K.file2(g)) : null;
-    return rowsOf(kind, d1, d2, g);
+    const R = rowsOf(kind, d1, d2, g) || []; if (!d1 && tx && tx.miss) R.miss = tx.miss; return R;   // 옛 공개 파일도 못 받았으면 '못 받은 연도'를 잃지 않음
   }
   /** 물어본 기간(from~to, YYYYMMDD)의 자료를 모두 읽었는지 — '거래 없음(0건)'은 zero 가 참일 때만 말할 수 있음(2024년 해남군 답 1,768건을 읽지도 않고 '거래가 없었어요'라던 것).
       rows = loadTx·loadRows 결과. 돌려줌 { zero, fail 못 받은 해·달, before 자료 시작 전이 섞임(자료 첫 날), after 아직 신고가 안 들어온 기간(자료 끝 날), none 색인을 못 받음, say 쉬운 말 } */
@@ -543,11 +549,12 @@
     const loadedFrom = ymd(q.loadedFrom) || '';   // 불러온 자료의 첫 날(그보다 긴 기간은 그날부터 센 값이라고 밝힘)
     const cnt = [];
     const out = ms.map(mo => {
-      const label = pLabel(mo), fr = periodFrom(to, mo), R = rows.filter(r => r.date >= fr && r.date <= to), s = summary(kind, R), cut = rows.capped && fr < rows.capped;
+      const label = pLabel(mo), fr = periodFrom(to, mo), R = rows.filter(r => r.date >= fr && r.date <= to), s = summary(kind, R), cut = rows.capped && fr < rows.capped, mis = missYears(rows, fr, to);
       cnt.push(R.length);
       /* 고른 기간이 불러온 자료보다 길면(예: 최근 3년인데 목록이 2년치뿐) 셀 수 있는 첫 계약일을 밝힘 — 모자란 건수를 그 기간 전체처럼 보이지 않게 */
       const short = !cut && loadedFrom && fr < loadedFrom;
       const per = `${label}\n${dateKo(fr)}~${fr.slice(0, 4) === to.slice(0, 4) ? dateKo(to).slice(5) : dateKo(to)}`;   // 같은 해면 끝 날짜는 월.일만(2026.11.01~11.30 — 휴대폰에서 칸이 넓어지지 않게, 날짜는 그대로 정확)
+      if (mis.length) return [per, `확인 못 함\n${mis.join('·')}년 자료 못 받음`, '-', '-'].concat(K.landFirst || K.sup || (!K.rent && K.land) ? ['-'] : []);   // 일부 연도를 못 받은 기간은 건수·가운데값을 내지 않음(모자란 건수를 전체처럼 보이지 않게)
       if (cut) return [per, `${R.length.toLocaleString('ko-KR')}건 이상\n공개 목록 한도`, '-', '-'].concat(K.landFirst || K.sup || (!K.rent && K.land) ? ['-'] : []);
       const c1 = nCnt(R.length, K.rent ? 0 : s.nd) + (short ? `\n${dateKo(loadedFrom)}부터 센 값` : '');
       if (K.sup) return [per, c1, s.mn ? nMed(s.med, s.mn) : '-', s.smed ? won(s.smed) + (s.sn < s.mn ? `\n평형 확인 ${s.sn.toLocaleString('ko-KR')}건` : '') : '-', s.umed ? won(s.umed) : '-'];
@@ -564,7 +571,7 @@
     /* 1년 전 같은 3개월과 비교(12/26 연속 대화 '노형동 아파트 … 1년 전이랑 비교하면?'에 1년 중간값만 답하던 것) — 표에는 넣지 않고 AI 에게만(같은 자료·같은 중간값 계산) */
     let yoy = null;
     if (to && !K.rent) { const f3 = periodFrom(to, 3), f15 = periodFrom(to, 15), f12 = periodFrom(to, 12), e12 = (() => { const d = new Date(Date.UTC(+f12.slice(0, 4), +f12.slice(4, 6) - 1, +f12.slice(6))); d.setUTCDate(d.getUTCDate() - 1); return String(d.getUTCFullYear()) + String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0'); })();
-      const now = summary(kind, rows.filter(r => r.date >= f3 && r.date <= to)), ago = summary(kind, rows.filter(r => r.date >= f15 && r.date <= e12)), okLoad = (!loadedFrom || loadedFrom <= f15) && !(rows.capped && f15 < rows.capped);
+      const now = summary(kind, rows.filter(r => r.date >= f3 && r.date <= to)), ago = summary(kind, rows.filter(r => r.date >= f15 && r.date <= e12)), okLoad = (!loadedFrom || loadedFrom <= f15) && !(rows.capped && f15 < rows.capped) && !missYears(rows, f15, to).length;   // 못 받은 연도가 낀 1년 전 비교는 내지 않음
       if (okLoad && now.mn >= 3 && ago.mn >= 3) yoy = { now: { from: f3, to, n: now.mn, med: now.med }, ago: { from: f15, to: e12, n: ago.mn, med: ago.med }, pct: Math.round((now.med / ago.med - 1) * 1000) / 10,
         say: `최근 3개월(${dateKo(f3)}~${dateKo(to)}) ${now.mn.toLocaleString('ko-KR')}건 중간값 ${won(now.med)} · 1년 전 같은 3개월(${dateKo(f15)}~${dateKo(e12)}) ${ago.mn.toLocaleString('ko-KR')}건 중간값 ${won(ago.med)} → ${now.med >= ago.med ? '+' : ''}${Math.round((now.med / ago.med - 1) * 1000) / 10}%(여러 단지·면적을 합친 중간값이라 집값 변동률과는 달라요)` }; }
     return { kind, cap: `${scope ? scope + ' · ' : ''}${K.t} 기간별 거래 수·중간값`, head: H, rows: to ? out : [], months: ms, yoy,
@@ -665,7 +672,7 @@
   }
 
   const shareIn = (kind, field) => !!(SHARE_UNIT[kind] || {})[field];   // 이 칸의 면적당 값에 지분 거래를 넣는지
-  const API = { rangeOf, calKey, calRange, CAL_KEY, kstToday, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, coverage, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { rangeOf, calKey, calRange, CAL_KEY, kstToday, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, coverage, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table, missYears, missSay };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);

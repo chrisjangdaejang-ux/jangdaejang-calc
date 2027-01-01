@@ -108,21 +108,26 @@ button.more[hidden]{display:none}
   $('fDong').addEventListener('change', function () { var i = document.querySelector('#ps input'); if (i && !/\d/.test(i.value)) i.value = [gu, this.value].filter(Boolean).join(' ') + ' '; });
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   var base = JB.DATA;
-  function get(p) { return fetch(base + 'data/' + p + '.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
+  /* 못 받음과 파일이 없음(404)을 가름: 404 = 이 지역·종류 자료가 정말 없음(null), 그 밖의 실패 = BAD 에 적어 '없어요' 대신 '불러오지 못했어요'(1/2 일부러 끊어 본 시험에서 빌라·단독·토지가 '0건'으로 나오던 것) */
+  var BAD = {};
+  function get(p) { return fetch(base + 'data/' + p + '.json').then(function (r) { if (r.ok) return r.json(); if (r.status !== 404) BAD[p] = 1; return null; }).catch(function () { BAD[p] = 1; return null; }); }
+  function failBox(why) { $('status').hidden = false; $('status').innerHTML = '<div class="st-err"><b>자료를 불러오지 못했어요</b><br>' + why + ' 거래가 없다는 뜻이 아니에요. 잠시 뒤 다시 시도해 주세요.<br><button type="button" onclick="location.reload()">다시 불러오기</button></div>'; }
   /* 원자료 전체 연도별 파일(tx, calc #454) — 색인이 있으면 고른 기간의 연도만 받고(기본 최근 1년), 없으면 지금 공개 파일 */
   var TXI = K.tx ? await get('tx/' + K.tx + '/' + g) : K.silv ? await get('silv/' + g + '/index') : null, ALL, latest, loadedFrom = null;
+  if (!TXI && K.txOnly && Object.keys(BAD).length) { failBox('일시적인 연결 지연으로 공개 거래 자료를 받아오지 못했어요.'); return; }
   if (TXI && K.silv) { if (!Array.isArray(TXI.years)) TXI = null; else TXI.to = (TXI.c || []).map(function (c) { return String(c.last || ''); }).filter(function (x) { return /^\d{8}$/.test(x); }).sort().pop() || ''; }   // 분양권 2007-06~ 전체(calc #455 같은 파일)
   if (TXI && TXI.to) {
     latest = TXI.to;
     loadedFrom = from0 && from0 < T.periodFrom(latest, 12) ? from0 : T.periodFrom(latest, 12);
     ALL = await T.loadTx(k, g, { idx: TXI, from: loadedFrom });
+    if (!ALL || (!ALL.length && (ALL.miss || []).length)) { failBox(ALL && ALL.miss ? ALL.miss.join('·') + '년 거래 자료를 받아오지 못했어요.' : '공개 거래 자료를 받아오지 못했어요.'); return; }
   } else if (K.txOnly) { $('status').innerHTML = '<div class="st-empty"><b>자료 없음</b><br>이 지역의 ' + K.t + ' 공개 거래 자료가 아직 없어요.</div>'; return; }
   else {
     var D = await Promise.all([get(K.file(g)), K.file2 ? get(K.file2(g)) : null, (K.sup || K.supA) && T.preSupply ? T.preSupply(g, get) : null]);   // 평형(공급면적, 대표 12/20 13:12)
     if (!D[0]) { $('status').innerHTML = '<div class="st-err"><b>자료를 불러오지 못했어요</b><br>일시적인 연결 지연으로 공개 거래 자료를 받아오지 못했어요. 잠시 뒤 다시 시도해 주세요.<br><button type="button" onclick="location.reload()">다시 불러오기</button></div>'; return; }
     ALL = T.rowsOf(k, D[0], D[1], g);
   }
-  if (!ALL || (!ALL.length && !TXI)) { $('status').innerHTML = '<div class="st-empty"><b>자료 없음</b><br>이 지역의 ' + K.t + ' 공개 거래 자료가 없어요.</div>'; return; }
+  if (!ALL || (!ALL.length && !TXI)) { if (Object.keys(BAD).length) { failBox('일시적인 연결 지연으로 공개 거래 자료를 받아오지 못했어요.'); return; } $('status').innerHTML = '<div class="st-empty"><b>자료 없음</b><br>이 지역의 ' + K.t + ' 공개 거래 자료가 없어요.</div>'; return; }
   latest = latest || (ALL[0] && ALL[0].date) || '';
   /** 고른 기간이 받아 둔 연도보다 앞이면 그 연도 파일만 더 받음(한 번 받은 연도는 다시 안 받음) */
   async function ensure(from) {
@@ -137,11 +142,12 @@ button.more[hidden]{display:none}
     var keep = sel.value; dongs = {}; ALL.forEach(function (r) { if (r.dong) dongs[r.dong] = (dongs[r.dong] || 0) + 1; });
     var multi = MULTI;
     sel.innerHTML = '<option value="">' + (gu || '구') + ' 전체</option>' + Object.keys(dongs).sort().map(function (x) { return '<option>' + x.replace(/[<>&"]/g, '') + '</option>'; }).join('');
-    if (multi) sel.insertBefore(multi, sel.children[1]);
+    if (multi && !dongs[multi.value]) sel.insertBefore(multi, sel.children[1]);
     if (keep && (dongs[keep] || (multi && multi.value === keep))) sel.value = keep;
   }
   fillDong();
   if (d0.length === 1 && dongs[d0[0]]) sel.value = d0[0];
+  else if (d0.length === 1) { var o1 = document.createElement('option'); o1.value = o1.textContent = d0[0]; MULTI = o1; sel.insertBefore(o1, sel.children[1]); sel.value = d0[0]; }   // 고른 기간에 거래가 없는 동: 제목은 그 동인데 구 전체 목록이 나오던 것(1/2) → 그 동으로 두고 없으면 없다고
   else if (d0.length > 1) { var o = document.createElement('option'); o.value = d0.join(','); MULTI = o; o.textContent = d0.join('·'); sel.insertBefore(o, sel.children[1]); sel.value = o.value; }
   $('fName').value = n0;
   if (am) { var ao = document.createElement('option'); ao.value = 'q'; ao.textContent = am.label + '(말씀하신 면적)'; $('fArea').insertBefore(ao, $('fArea').children[1]); $('fArea').value = ao.value; }
@@ -165,7 +171,8 @@ button.more[hidden]{display:none}
     var c = cond(), rows = T.filter(ALL, c), f = cmp($('fSort').value);
     cur = f ? rows.slice().sort(f) : rows;
     var s = T.summary(k, rows), S = [];
-    S.push(['거래', rows.length.toLocaleString('ko-KR') + '건', s.from ? T.dateKo(s.from) + '~' + T.dateKo(s.to) + ' 계약' : '']);
+    var ms0 = T.missYears(ALL, c.from, c.to || latest);
+    S.push([ms0.length ? '받은 거래' : '거래', rows.length || !ms0.length ? rows.length.toLocaleString('ko-KR') + '건' : '확인 못 함', s.from ? T.dateKo(s.from) + '~' + T.dateKo(s.to) + ' 계약' : '']);
     if (K.rent) { if (s.jn) S.push(['전세 보증금 중간값(신규 계약)', T.won(s.jmed), s.jn.toLocaleString('ko-KR') + '건' + (s.jnA > s.jn ? ' · 갱신 포함 ' + T.won(s.jmedA) + '(' + s.jnA.toLocaleString('ko-KR') + '건, 참고)' : '')]); else if (s.jnA) S.push(['전세 보증금 중간값', '신규 계약 없음', '갱신 포함 ' + T.won(s.jmedA) + '(' + s.jnA.toLocaleString('ko-KR') + '건, 참고)']);
       if (s.wn) S.push(['월세 중간값(신규 계약)', '월 ' + (s.wmon || 0).toLocaleString('ko-KR') + '만 원', '보증금 ' + T.won(s.wdep) + ' · ' + s.wn.toLocaleString('ko-KR') + '건' + (s.wnA > s.wn ? ' · 갱신 포함 월 ' + (s.wmonA || 0).toLocaleString('ko-KR') + '만(참고)' : '')]); else if (s.wnA) S.push(['월세 중간값', '신규 계약 없음', '갱신 포함 월 ' + (s.wmonA || 0).toLocaleString('ko-KR') + '만 원(' + s.wnA.toLocaleString('ko-KR') + '건, 참고)']); }
     else { if (s.mn) S.push(['거래가 중간값', T.won(s.med), s.mn.toLocaleString('ko-KR') + '건' + (s.ndm != null ? (s.ndm ? '(직거래 ' + s.ndm + '건 포함)' : '') : (s.nd ? '(직거래 ' + s.nd + '건 포함)' : '')) + (s.n > s.mn ? ' · 지분 거래 ' + (s.n - s.mn) + '건 뺌' : '')]); if (K.sup) { S.push(['평형(공급) 기준 3.3㎡당 중간값', s.smed ? T.won(s.smed) : '-', s.smed ? (s.sn < s.mn ? '평형 확인된 ' + s.sn.toLocaleString('ko-KR') + '건' : '보통 말하는 3.3㎡당 가격') : '건축물대장 확인 전']); if (s.umed) S.push(['전용 기준 3.3㎡당 중간값', T.won(s.umed), '전용면적으로 나눈 값']); } else if (K.landFirst) { S.push([K.land + ' 3.3㎡당 중간값', s.lumed ? T.won(s.lumed) : '미확인', '땅 면적 기준']); if (s.umed) S.push([K.basis + ' 3.3㎡당 중간값', T.won(s.umed), '참고']); } else { if (s.umed) S.push([K.basis + ' 3.3㎡당 중간값', T.won(s.umed), '']); if (s.lumed) S.push([K.land + ' 3.3㎡당 중간값', T.won(s.lumed), '']); } }
@@ -179,8 +186,9 @@ button.more[hidden]{display:none}
     $('rows').innerHTML = ''; shown = 0;
     $('tw').hidden = !rows.length;
     if ($('twHint')) $('twHint').hidden = !rows.length;
-    $('status').textContent = rows.length ? '' : '이 조건에 맞는 공개 거래가 없어요. 기간을 늘리거나 조건을 바꿔 보세요.';
-    $('status').hidden = !!rows.length;
+    var ms = T.missYears(ALL, c.from, c.to || latest);   // 고른 기간에 못 받은 연도가 끼면 '없어요'·전체 건수처럼 말하지 않음
+    $('status').textContent = ms.length ? T.missSay(ms) + (rows.length ? ' 아래 건수·중간값·목록은 받은 자료만으로 냈어요.' : ' 그래서 이 조건에 맞는 거래가 있는지 확인하지 못했어요.') + ' 잠시 뒤 화면을 다시 열어 주세요.' : rows.length ? '' : '이 조건에 맞는 공개 거래가 없어요. 기간을 늘리거나 조건을 바꿔 보세요.';
+    $('status').hidden = !!rows.length && !ms.length;
     more(50);
   }
   function more(n) {
