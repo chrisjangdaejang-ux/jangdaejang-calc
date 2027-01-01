@@ -442,6 +442,9 @@
         /* 말한 기간 자료를 이미 받은 뒤 같은 곳을 다른 기간으로 더 보는 것은 AI 가 견주려는 것 — 그대로 */
         const rest = a => JSON.stringify(Object.keys(a).filter(k => k !== 'months' && a[k] != null && a[k] !== '').sort().map(k => [k, a[k]])), more = given != null && mo != null && +given !== mo && (used || []).some(u => u && u.tool === name && u.r && u.r.ok && +u.args.months === mo && rest(u.args) === rest(args));
         if (more) { /* 그대로 */ } else if (mo == null) delete args.months; else { args.months = mo; if (given != null && +given !== mo) { uSents.fixedMo = uSents.fixedMo || new Map(); uSents.fixedMo.set(args, `질문의 기간(${APER.label(mo)})으로 조회했어요 — 보낸 값(${given}개월)은 쓰지 않았어요. 답에도 ${APER.label(mo)}로 쓰세요`); } } }   // 거래량도(4회차 s020 '요즘 거래량' — AI 가 months 1 로 한 달 321건만, 기본은 신고 끝난 최근 3개월)
+      /* 말한 달력 기간(작년·지난 분기·작년 상반기·이번 달)을 AI 가 빠뜨렸으면 오늘(한국 시간) 기준으로 넣음 — 말없이 최근 3개월·1년으로 답하지 않게. AI 가 넣은 기간(견주려고 두 번 부르는 것 포함)은 그대로 */
+      if ((name === 'trade_volume' && !args.from) || (name === 'nonres_rank' && !args.period)) { const HY0 = root.JDJ_HYBRID || (typeof require === 'function' ? require('./assistant-hybrid.js') : null);
+        if (HY0 && name === 'trade_volume' && HY0.calFill) HY0.calFill(args, t, E.today); else if (HY0 && name === 'nonres_rank' && HY0.rankPeriod) { const pk = HY0.rankPeriod(t, []); if (pk) args.period = pk; } }
       if (typeof args.assume === 'string' && /(소득|연봉|현금|대출|주택\s*수|무주택|1주택)/.test(args.assume) && !uSents.some(x => /(소득|연봉|월급|현금|가진\s*돈|대출|무주택|주택|채)/.test(x))) delete args.assume;
       /* 단지 찾기에 지역이 비었으면 사용자가 가장 최근 말한 지역을 넣음(평가 2회차 d14 — 제주시 단지를 이름만으로 찾아 서울 목동 단지로) */
       if (name === 'danji_find' && !args.region && E.sggList) { const cx = { sgg: E.sggList || [], sido: E.sidoList || [] }, u0 = uSents.map(x => G0.extract(fx(x), cx)).find(e => e && (e.region || e.sido));

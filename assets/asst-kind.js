@@ -67,13 +67,12 @@
   const ymAdd = (ym, k) => { const v = +String(ym).slice(0, 4) * 12 + (+String(ym).slice(4, 6) - 1) + k; return `${Math.floor(v / 12)}${String(v % 12 + 1).padStart(2, '0')}`; };
   const ymT = ym => `${String(ym).slice(0, 4)}년 ${+String(ym).slice(4, 6)}월`;
   /** 기간 — '3개월'·'1년'·'올해' 등 말한 것, 없으면 기본 6개월(답에 밝힘) */
-  function periodOf(t) {
+  function periodOf(t, today) {
     const s = String(t || '');
     let m = /(\d{1,2})\s*개월/.exec(s); if (m) return { mo: Math.min(36, Math.max(1, +m[1])), said: 1 };
     m = /(\d)\s*년/.exec(s); if (m && !/\d{4}\s*년/.test(s)) return { mo: Math.min(36, +m[1] * 12), said: 1 };
-    if (/(올해|금년)/.test(s)) return { mo: 0, year: 1, said: 1 };
-    if (/(이번\s*달|이달)/.test(s)) return { mo: 1, said: 1 };
-    if (/(작년|지난해)/.test(s)) return { mo: 24, said: 1 };
+    /* '작년·올해·이번 달·지난 분기·작년 상반기'는 오늘(한국 시간) 기준 달력 기간(trade-list calKey·calRange 한 곳) — 전에는 작년이 '최근 24개월', 올해가 '자료 끝 해'였음 */
+    const TL = TLOF(), k = TL && TL.calKey ? TL.calKey(s) : '', C = k ? TL.calRange(k, today || TL.kstToday()) : null; if (C) return { mo: 0, cal: C, said: 1 };
     return { mo: 6, said: 0 };
   }
   /** 지역·종류 말을 뺀 나머지 말(예: '명품거리') — 자료로 범위를 나눌 수 없는 장소 말이면 답에 밝힘 */
@@ -101,12 +100,14 @@
     if (!D || !D.tr) return null;
     const gu = String((B && B.g && B.g[code]) || (E.sggName && E.sggName(code)) || R.name || '').trim();   // 법정동 사전의 구 이름('서울 강남구') — 동 이름이 두 번 붙지 않게
     const to = String(D.to || '').slice(0, 6) || String(today || '').replace(/\D/g, '').slice(0, 6);
-    const P = periodOf(t);
-    const from0 = P.year ? `${to.slice(0, 4)}01` : ymAdd(to, -(P.mo - 1));
+    if (E.tlist) await Promise.resolve(E.tlist()).catch(() => null);
+    const P = periodOf(t, today);
+    if (P.cal) { const CA = await calAnswer(K.k === 'cg' ? ['g', 'c'] : ks, P.cal, E, { code, dong, place: `${gu}${dong ? ' ' + dong : ''}`, lab, to, link: { t: `${gu}${dong ? ' ' + dong : ''} 상가·건물 거래 더 보기`, href: `mine/?t=c&cg=${code}${ks[0] === 'g' ? '&ck=g' : ''}` }, src: '국토교통부 상업업무용 부동산 매매 실거래' }); if (CA) return CA; }
+    const from0 = P.cal ? P.cal.from.slice(0, 6) : ymAdd(to, -(P.mo - 1));
     const all = [];
     for (const k of ks) for (const r of (D.tr[k] || [])) if (!dong || r[1] === dong) all.push({ k, r });
     all.sort((a, b) => b.r[0] - a.r[0]);
-    const inP = from => all.filter(x => String(x.r[0]).slice(0, 6) >= from);
+    const inP = from => all.filter(x => String(x.r[0]).slice(0, 6) >= from && (!P.cal || (String(x.r[0]) >= P.cal.from && String(x.r[0]) <= P.cal.to)));
     let from = from0, rows = inP(from), widened = '';
     if (!rows.length && !P.said) { from = ymAdd(to, -11); rows = inP(from); if (rows.length) widened = '최근 6개월에는 신고된 거래가 없어 1년으로 넓혔어요. '; }
     /* 구 파일에는 종류마다 최근 300건만 있어요 — 그보다 앞선 기간은 '목록 밖'으로 밝힘 */
@@ -115,7 +116,7 @@
     const place = `${gu}${dong ? ' ' + dong : ''}`;
     const extra = leftWords(t, (R.used || []).concat([gu, dong]));
     const scope = extra.length ? `‘${extra.slice(0, 2).join(' ')}’처럼 거리·상권 범위는 공개 자료에 따로 나뉘어 있지 않아 ${dong || gu} 전체 거래로 보여 드려요. ` : '';
-    const span = cut ? `${dot(oldest)}~${ymT(to)}` : `${ymT(from)}~${ymT(to)}`;   // 구 목록이 기간 중간부터면 실제로 센 기간만(건수를 기간 전체처럼 말하지 않게)
+    const span = P.cal ? P.cal.label : cut ? `${dot(oldest)}~${ymT(to)}` : `${ymT(from)}~${ymT(to)}`;   // 구 목록이 기간 중간부터면 실제로 센 기간만(건수를 기간 전체처럼 말하지 않게)
     const link = { t: `${place} 상가·건물 거래 더 보기`, href: `mine/?t=c&cg=${code}${ks[0] === 'g' ? '&ck=g' : ''}` };
     const asOf = `출처: 국토교통부 상업업무용 부동산 매매 실거래(해제 신고 제외) · 자료 ${ymT(to)}까지 · 계약일 기준 · 지번은 공개 자료대로 일부 가림`;
     if (!rows.length) {
@@ -190,6 +191,28 @@
   /* ---------- 토지: 개별 거래 원자료(tx/land — 공용 trade-list loadTx)로 최근 1년 지목별 3.3㎡당 가운데 값 + 최근 거래 5건(calc #488, 대표 12/21 21:30)
      1년 안 거래가 지목에 5건 이상이면 가운데 값, 1~4건이면 'N건(사례)', 1년 안 거래가 없으면 2년 실제 거래를 사례로, 그것도 없으면 가장 최근 거래.
      3.3㎡당 가운데 값에는 지분 거래도 넣음(토지 원자료의 지분 거래 면적은 산 몫이라 ㎡당 값이 같은 기준 — 대표 12/26 08:18, trade-list shareIn('land','area')와 같은 규칙), 직거래도 넣고 'N건(직거래 M건 · 지분 K건 포함)'. ---------- */
+  /* ---------- 달력 기간(작년·올해·지난 분기…) 답: 그 기간 원자료를 모두 읽어 셈 — 구 요약 목록(최근 300건·30건)으로 세지 않음 ----------
+     못 받은 해·아직 신고 전·자료 시작 전이면 '없어요'라고 하지 않고 그 까닭을 밝힘(trade-list coverage). ks = 종류(c 상가 · g 통건물 · villa · house · fac · land · presale · off · aptr) */
+  const TXOF = { c: 'comm', g: 'bldg', villa: 'villa', house: 'house', fac: 'indu', land: 'land', presale: 'presale' };
+  async function calAnswer(ks, C, E, o) {
+    const TL = TLOF(); if (!TL || !TL.loadTx || !TL.coverage) return null;
+    const getJ = E.loadDoc ? p => { const i = p.lastIndexOf('/'); return E.loadDoc(p.slice(0, i), p.slice(i + 1)); } : undefined, end8 = o.to ? TL.calRange('ym' + o.to, '20260101').to : '', L = [], V = [];
+    for (const k of ks) {
+      if (TXOF[k]) { const r = await TL.loadTx(TXOF[k], o.code, { from: C.from, to: C.to, getJ, getBin: E.getBin }).catch(() => null); V.push(TL.coverage(r, C.from, C.to)); (r || []).forEach(x => L.push(Object.assign({ k }, x))); continue; }
+      const D = o.D || {}, rows = []; if (!/^(off|aptr)$/.test(k)) return null;   // 오피스텔·아파트: 구 파일의 개별 계약 목록(최근 3년)
+      for (const u of D.units || []) { const T = k === 'off' ? u.t : u[11]; for (const r of Array.isArray(T) ? T : []) rows.push({ k, date: String(r[0]), area: r[1], floor: r[2], amt: r[3], direct: (k === 'off' ? r[5] : r[4]) === 1 ? 1 : 0, name: k === 'off' ? u.n : u[2], dong: k === 'off' ? u.d : u[1] }); }
+      const first = rows.reduce((m, r) => (r.date < m ? r.date : m), '99999999'); V.push(TL.coverage({ tx: { idx: { from: first, to: end8 }, first: first.slice(0, 6) + '01', last: end8, fail: [] } }, C.from, C.to)); rows.forEach(r => L.push(r));
+    }
+    const R = L.filter(r => r.date >= C.from && r.date <= C.to && r.amt > 0 && inDong(r.dong, o.dong) && (!o.want || r.sub === o.want)).sort((a, b) => b.date.localeCompare(a.date)), lost = V.map(v => v.say).filter((x, i, a) => x && a.indexOf(x) === i).join(' · ');
+    const asOf = `출처: ${o.src}(해제 신고 제외) · 계약일 기준 · 지번은 공개 자료대로 일부 가림`;
+    if (!R.length) return { kind: 'kind_none', card: { head: `${o.place} ${o.lab} ${C.label} ${V.every(v => v.zero) ? '거래는 신고된 것이 없어요' : '거래가 있는지 아직 확인할 수 없어요'}`, ex: V.every(v => v.zero) ? '그 기간 공개 자료를 모두 확인했어요. 계약 뒤 30일 안에 신고해서, 최근 계약은 나중에 들어올 수 있어요.' : `${lost}. 거래가 없다는 뜻이 아니에요.`, asOf }, links: [o.link], next: '최근 1년으로 볼까요?', quick: ['최근 1년', '최근 6개월'] };
+    const unitA = r => (r.k === 'g' || r.k === 'house' || r.k === 'villa' ? r.land : r.area), lab = { g: '대지', house: '대지', villa: '대지지분', fac: '건물', land: '토지' }, ex2 = [];
+    const meds = ks.map(k => { const U = R.filter(r => r.k === k && unitA(r) > 0 && (!r.share || k === 'g' || k === 'land')); return U.length >= 5 ? `${ks.length > 1 ? (k === 'g' ? '통건물 ' : '구분 상가·사무실 ') : ''}${lab[k] || '전용'} 3.3㎡당 가운데 값 ${pywL(med(U.map(r => r.amt / unitA(r))))}(${f(U.length)}건)` : ''; }).filter(Boolean);
+    R.slice(0, 5).forEach(r => ex2.push([`${dot(r.date)} · ${r.dong || ''}${r.name ? ' ' + r.name : ''}${r.area > 0 ? ` · ${r.k === 'land' ? '토지' : r.k === 'house' || r.k === 'g' ? '연면적' : r.k === 'fac' ? '건물' : '전용'} ${f(r.area)}㎡` : ''}${unitA(r) > 0 ? ` · ${lab[r.k] || '전용'} 3.3㎡당 ${pywL(r.amt / unitA(r))}` : ''}${r.direct === 1 ? ' · 직거래' : ''}${r.share ? ' · 지분' : ''}`, won(r.amt)]));
+    const nD = R.filter(r => r.direct === 1).length, nS = R.filter(r => r.share).length;
+    return { kind: 'kind_trades', card: { head: `${o.place} ${o.lab} 거래 — ${C.label} ${f(R.length)}건${nD || nS ? `(${[nD ? `직거래 ${f(nD)}건` : '', nS ? `지분 ${f(nS)}건` : ''].filter(Boolean).join(' · ')} 포함)` : ''}`,
+      ex: `${meds.length ? meds.join(', ') + '이에요. ' : '거래가 적어 가운데 값 대신 실제 거래를 보여 드려요. '}${C.label} 계약만 셌어요.${ks[0] === 'land' && !o.want ? ' 전·답·임야·대지가 섞인 값이라 지목을 말씀하시면 나눠 볼게요.' : ''}${lost ? ` 다만 ${lost}.` : ''}`, ex2, asOf }, links: [o.link], next: '다른 기간이나 다른 동으로 볼까요?', quick: ['최근 1년', '최근 6개월'] };
+  }
   const TLOF = () => root.JDJ_TLIST || (typeof require === 'function' ? (() => { try { return require('./trade-list.js'); } catch (e) { return null; } })() : null);
   const LWANT = t => /(^|\s)전(\s|$|은|으로|\()|밭/.test(t) ? '전' : /(^|\s)(논|답)(\s|$|은|으로|\()/.test(t) ? '답' : /임야|(^|\s)산(\s|$)/.test(t) ? '임야' : /(대지|집\s*지을|건축)/.test(t) ? '대' : '';
   async function landRecent(t, E, code, dong, place, link, asOf) {
@@ -253,12 +276,14 @@
     if (!/\s/.test(gu) && /^(중|동|서|남|북|강서|강동)구$/.test(gu) && B && B.sd && B.sd[code.slice(0, 2)]) gu = `${B.sd[code.slice(0, 2)].slice(1).filter(a => a.length >= 2 && String(t).indexOf(a) >= 0).sort((a, b) => b.length - a.length)[0] || B.sd[code.slice(0, 2)][1] || ''} ${gu}`.trim();   // '울산 남구'·'부산 중구'(구 이름만으로는 어느 도시인지 모름)
     const place = `${gu}${dong ? ' ' + dong : ''}`;
     const link = { t: `${place} ${KLINK[k][0]} 더 보기`, href: KLINK[k][1] + (KLINK[k][1].indexOf('?') >= 0 ? '&' : '?') + 'cg=' + code };
-    if (k === 'land' && !D) { const LA0 = await landRecent(t, E, code, dong, place, link, `출처: ${KSRC[k]}(해제 신고 제외) · 계약일 기준 · 지번은 공개 자료대로 일부 가림`); if (LA0) return LA0; }   // 지목 묶음 파일이 없어도 개별 거래 자료로
+    if (E.tlist) await Promise.resolve(E.tlist()).catch(() => null);
+    if (k === 'land' && !D && !periodOf(t, today).cal) { const LA0 = await landRecent(t, E, code, dong, place, link, `출처: ${KSRC[k]}(해제 신고 제외) · 계약일 기준 · 지번은 공개 자료대로 일부 가림`); if (LA0) return LA0; }   // 지목 묶음 파일이 없어도 개별 거래 자료로
     if (!D) return { kind: 'kind_nofile', card: { head: `${place} ${lab} 공개 거래 자료가 아직 없어요`, ex: `국토교통부 공개 실거래에서 이 지역 ${lab} 거래를 아직 받지 못했거나 신고된 거래가 없어요. 숫자를 짐작해서 드리지 않을게요.`, asOf: `출처: ${KSRC[k]}` }, links: [link], next: '다른 지역이나 다른 종류로 볼까요?' };
     const to = String(D.to || (D.hist && D.hist.to) || '').replace(/\D/g, '').slice(0, 6) || String(today || '').replace(/\D/g, '').slice(0, 6);
     /* 대표 12/21 21:30 '최근 3년 중간값을 시세라고 하면 안 된다' — 기간을 말하지 않으면 시세(가운데 값)는 최근 1년 기준만(전에는 6개월) */
-    const P = (p => p.said ? p : Object.assign(p, { mo: 12 }))(periodOf(t));
-    const from0 = P.year ? `${to.slice(0, 4)}01` : ymAdd(to, -(P.mo - 1));
+    const P = (p => p.said ? p : Object.assign(p, { mo: 12 }))(periodOf(t, today));
+    if (P.cal && !/^(room|redev)$/.test(k)) { const CA = await calAnswer([k], P.cal, E, { code, dong, place, lab: k === 'land' && LWANT(t) ? `토지(${LWANT(t)})` : lab, to, link, src: KSRC[k], D, want: k === 'land' ? LWANT(t) : '' }); if (CA) return CA; }
+    const from0 = P.cal ? P.cal.from.slice(0, 6) : ymAdd(to, -(P.mo - 1));
     const asOf = `출처: ${KSRC[k]}(해제 신고 제외) · 계약일 기준 · 지번은 공개 자료대로 일부 가림`;
     if (k === 'redev') {
       /* 정비구역 목록(redev/zone/index.json — 엔진 redev_detail.py, 전국 3천여 곳: 공식 공개 자료의 단계·기준 달 그대로) — '{지역} 재개발 구역 어디 있어?'가
@@ -346,7 +371,7 @@
     else if (k === 'presale') for (const r of D.rt || []) { if (!inDong(r[1], dong)) continue; all.push({ d: +r[0], dg: r[1], nm: r[2], a: r[4], fl: r[5], p: r[6], ty: r[7], dir: /직거래/.test(r[8] || '') }); }
     all = all.filter(x => x.d && x.p > 0).sort((a, b) => b.d - a.d);
     const recentOnly = (k === 'house' && !Array.isArray(D.ta)) || k === 'presale';   // 공개 파일에 최근 30건만 — 건수는 월별 집계로(단독·다가구는 엔진 #505 ta 가 있으면 최근 2년 전부라 그대로 셈)
-    const inP = from => all.filter(x => String(x.d).slice(0, 6) >= from);
+    const inP = from => all.filter(x => String(x.d).slice(0, 6) >= from && (!P.cal || (String(x.d) >= P.cal.from && String(x.d) <= P.cal.to)));
     let from = from0, rows = inP(from), widened = '';
     let mode = 'med';   // med: 그 기간 가운데 값 · case: 가운데 값 없이 실제 거래 사례만(대표 12/21 21:30 — 2년 넘게 넓혀 '시세'라고 하지 않음)
     if (!rows.length && !P.said) { from = ymAdd(to, -23); rows = inP(from); if (rows.length) { widened = '최근 1년 거래가 없어 최근 2년 실제 거래를 그대로 보여 드려요(시세가 아니라 사례예요). '; mode = 'case'; } }

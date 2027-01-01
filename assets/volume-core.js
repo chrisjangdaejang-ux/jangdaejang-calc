@@ -91,6 +91,30 @@
     const okm = ymAdd(to, -back);
     return { now, yago, prev, pct, n, from: ymAdd(okm, -(n - 1)), to: okm, yfrom: ymAdd(okm, -(n - 1) - 12), yto: ymAdd(okm, -12), few: (now || 0) + (yago || 0) < 10 };
   }
+  /** 달력 기간(작년·올해·작년 상반기 — 오늘 기준으로 정해진 from·to 'YYYYMM')의 건수 → { from, to, n(모두 아는 때만), yago(1년 앞 같은 달들), upto, say }.
+      못 받은 달·자료 시작 전 달이 섞이면 합계를 내지 않고 그 달을 밝힘. 아직 신고 전인 달은 빼고 어디까지 센 것인지 밝힘 — 0건이라고 하지 않음 */
+  function calCount(arr, to, ok, from, till) {
+    if (!Array.isArray(arr) || !arr.length || !/^\d{6}$/.test(String(to)) || !/^\d{6}$/.test(String(from)) || !/^\d{6}$/.test(String(till)) || from > till) return null;
+    const ix = m => +String(m).slice(0, 4) * 12 + +String(m).slice(4, 6), at = m => { const k = arr.length - 1 - (ix(to) - ix(m)); return k < 0 || k >= arr.length ? undefined : arr[k]; };
+    const ms = (a, b) => { const r = []; for (let m = a; m <= b && r.length < 240; m = ymAdd(m, 1)) r.push(m); return r; }, sum = L => (L.length && L.every(m => at(m) != null) ? L.reduce((s, m) => s + (+at(m) || 0), 0) : null);
+    const lab = span(from, till), out = { from, to: till, n: null, yago: null, upto: '' };
+    if (from > to) { out.say = `${lab} 거래는 아직 셀 수 없어요 — 신고 자료가 ${ymKo(to)} 계약까지 들어와 있어요(0건이라는 뜻이 아니에요)`; return out; }
+    const end = till > to ? to : till, L = ms(from, end), bad = L.filter(m => at(m) == null), runs = []; bad.forEach(m => { const r = runs[runs.length - 1]; if (r && ymAdd(r[1], 1) === m) r[1] = m; else runs.push([m, m]); });
+    if (bad.length) { out.miss = bad; out.say = `${lab} 건수는 낼 수 없어요 — ${runs.map(r => span(r[0], r[1])).join('·')} 자료가 없어요(${ymAdd(to, 1 - arr.length) > bad[bad.length - 1] ? `달별 건수는 ${ymKo(ymAdd(to, 1 - arr.length))}부터 있어요 · ` : ''}0건이라는 뜻이 아니에요)`; return out; }
+    out.n = sum(L); out.upto = end; const C = ok ? L.filter(m => m <= ok) : L, cn = sum(C), cy = sum(C.map(m => ymAdd(m, -12)));   // 신고가 덜 들어온 달은 1년 앞과 견주지 않음(12월 일부 ↔ 지난해 12월 전체)
+    if (C.length === L.length) out.yago = cy; else if (cn != null && cy != null) out.closed = { from: C[0], to: C[C.length - 1], n: cn, yago: cy };
+    const open = ok && end > ok ? `${span(from > ok ? from : ymAdd(ok, 1), end)}은 신고(계약 뒤 30일 안)가 아직 들어오는 중이라 늘 수 있어요` : '';
+    out.say = `${lab} 계약 ${n0(out.n)}건` + (end < till ? `(신고 자료가 ${ymKo(end)} 계약까지라 ${span(from, end)}만 센 값)` : '') + (out.yago != null ? ` — 1년 앞 같은 달들(${span(ymAdd(from, -12), ymAdd(end, -12))}) ${n0(out.yago)}건` : '') + (open ? ` · ${open}` : '') + (out.closed ? ` · 신고가 끝난 달끼리 견주면 ${span(out.closed.from, out.closed.to)} ${n0(out.closed.n)}건, 1년 앞 ${n0(out.closed.yago)}건` : '');
+    return out;
+  }
+  /** 결과에 말한 기간 건수를 붙임 — o.from·o.to 'YYYY-MM'·'YYYYMM'·'YYYY'(끝은 그 해 12월) */
+  function withPeriod(r, arr, to, ok, o, subj) {
+    const d = (v, end) => { const x = String(v || '').replace(/\D/g, ''); return x.length >= 6 ? x.slice(0, 6) : x.length === 4 ? x + (end ? '12' : '01') : ''; }, f = d(o.from), t = d(o.to, 1) || todayYm();
+    const p = f ? calCount(arr, to, ok, f, t) : null; if (!p) return r;
+    if (o.dong) p.say += ` · ${r.value.area} 전체 값이에요(${o.dong}만 따로 나눈 달별 자료는 없어요)`;
+    p.use = '물어본 기간의 답은 이 줄이에요(n 이 null 이면 건수를 말하지 말고 이유를 그대로 — 더 앞 기간은 area_trades from·to 로 다시 확인). now·yago 는 신고가 끝난 최근 달 비교라 따로 이름을 붙여 쓰세요';
+    r.value.period = p; r.basis.unshift(`${subj} ${p.say}`); return r;
+  }
   /** 늘었어요/줄었어요/비슷해요(±10% 안) — 1년 전이 0이면 null */
   function dirKo(c) {
     if (!c || c.yago == null) return '';
@@ -189,6 +213,8 @@
     return out;
   }
   /** 토지 거래량 — o {code(시군구 5자리 | 'sNN' | 'kr'), dong, months, jimok} · 다른 종류와 같은 결과 모양 + share(지분 거래)·rural(임야·논밭 등)·years(지목별 연도 건수)·prices(지목별 ㎡당 가운데값) */
+  /** 여러 시·군·구 가운데 못 받은 곳이 있을 때 할 말(합계를 0건·일부 건수로 말하지 않음) */
+  const partSay = (area, need, names) => { const L = (names || []).filter(Boolean); return `${area} 시·군·구 ${need}곳 가운데 ${L.length ? `${L.slice(0, 3).join('·')}${L.length > 3 ? ` 외 ${L.length - 3}곳` : ''} ` : '일부 '}자료를 지금 받지 못했거나 자료 끝 달이 달라 합계를 내지 않았어요(0건이 아니에요). 잠시 뒤 다시 물어봐 주세요`; };
   async function queryLand(o) {
     let code = o.code || 'kr'; const n = Math.max(1, Math.min(12, o.months || 3));
     const I = await load('land', 'index');
@@ -222,7 +248,7 @@
     /* 여러 시군구를 더할 때 한 곳이라도 못 받았거나 자료 끝 달이 다르면 합계·증감률을 내지 않음
        (engine #239 ChatGPT 재현: 서울 25곳 중 2곳만 받아도 '서울특별시 497건'으로 답하던 것) */
     const miss = codes.filter((c, i) => !got[i] || String(got[i].to || to) !== String(to));
-    if (miss.length) return { ok: false, why: 'partial', value: { area, need: codes.length, got: codes.length - miss.length, miss: miss.slice(0, 5) } };
+    if (miss.length) return { ok: false, why: 'partial', value: { area, need: codes.length, got: codes.length - miss.length, miss: miss.slice(0, 5), say: partSay(area, codes.length, miss.map(c => (all.find(x => x.c === c) || {}).n)) } };
     const F1 = Fs.length === 1 ? Fs[0] : null;
     if (F1 && F1.n) area = F1.n;   // 가장 최근 달은 신고(계약 뒤 30일 안)가 아직 들어오는 중 — 다른 종류와 같은 기준
     const arr = addTail(Fs.map(F => F.s && F.s.n)), c = cmp(arr, to, ok, n);
@@ -281,9 +307,9 @@
     if (dongYears) basis.push(`${dsum.dong} ${JIMOK_KO[jm] || jm} 연도별 일반 거래(지분 거래 뺌): ${yTxt(dongYears)}`);
     if (years || dongYears) basis.push(YNOTE);
     prices.forEach(p => basis.push(`${p.jimok} ㎡당 가운데 거래가 ${n0(p.med)}원(3.3㎡당 약 ${won(Math.round(p.med * 3.305785 / 10000))}, 최근 3년 일반 거래 ${n0(p.n)}건)`));
-    return { ok: true, value, basis, asOf: `${ymKo(c.to)} 계약까지(자료 ${String(I.v || Fs[0].v || '').replace(/-/g, '.')})`,
+    return withPeriod({ ok: true, value, basis, asOf: `${ymKo(c.to)} 계약까지(자료 ${String(I.v || Fs[0].v || '').replace(/-/g, '.')})`,
       assume: [dongMiss ? `'${dongMiss}'은(는) 토지 자료에서 찾지 못해 ${area} 전체 숫자예요` : '', `가장 최근 달(${ymKo(to)})은 신고(계약 뒤 30일 안)가 아직 들어오는 중이라 비교에서 뺐어요`, '계약 해제된 거래는 뺐어요', c.few ? '거래가 적어 한두 건으로도 비율이 크게 바뀌어요' : '', '거래 건수는 값이 오르거나 내린다는 뜻이 아니에요'].filter(Boolean),
-      src: [{ t: '국토교통부 토지 매매 실거래가(공공데이터포털)', url: 'https://rt.molit.go.kr/' }] };
+      src: [{ t: '국토교통부 토지 매매 실거래가(공공데이터포털)', url: 'https://rt.molit.go.kr/' }] }, arr, to, ok, o, `${area} ${KO}`);
   }
   /* ---------- 아파트·빌라·오피스텔·상가·건물·공장 거래량(queryX) ----------
      전부 '월별 매매 계약 건수'를 공개 파일에서 그대로 읽어 더함(새로 모으거나 추정하지 않음). 종류별 자료(엔진 scripts/ 의 만드는 쪽 설명 그대로):
@@ -346,7 +372,7 @@
     const L = mIdx(F.to) - mIdx(F.hm) + 1; if (L < 1) return null;
     const a = new Array(L).fill(0);
     if (kd === 'off') { if (!Array.isArray(F.units)) return null; F.units.forEach(u => unpackTo(a, u && u.tc, L)); }
-    else unpackTo(a, F.n && F.n[kd === 'shop' ? 'c' : 'g'], L);
+    else { if (!F.n || typeof F.n !== 'object') return null;   /* 월별 건수 칸이 없는 파일은 0건이 아니라 모름 */ unpackTo(a, F.n[kd === 'shop' ? 'c' : 'g'], L); }
     return { to: String(F.to), arr: tail36(a), v: F.v };
   }
   /** 비교 — 모든 칸이 있으면 cmp 와 같고, 1년 전 기간만 모르면 now 만(yago·pct null) */
@@ -440,9 +466,10 @@
       sers = Fs.map(F => serX(kd, F, I));
     }
     const got = sers.filter(Boolean);
-    if (got.length < have.length) return have.length > 1 ? { ok: false, why: 'partial', value: { area: R.area, need: have.length, got: got.length } } : { ok: false, why: 'nodata' };
+    const nmOf = c => (all.find(a => a.c === c) || {}).n;
+    if (got.length < have.length) return have.length > 1 ? { ok: false, why: 'partial', value: { area: R.area, need: have.length, got: got.length, say: partSay(R.area, have.length, have.filter((c, i) => !sers[i]).map(nmOf)) } } : { ok: false, why: 'nodata' };
     const to = got.map(s => s.to).sort().pop(), same = got.filter(s => s.to === to);
-    if (same.length < got.length) return { ok: false, why: 'partial', value: { area: R.area, need: have.length, got: same.length } };   // 끝 달이 다른 파일이 섞이면 더하지 않음
+    if (same.length < got.length) return { ok: false, why: 'partial', value: { area: R.area, need: have.length, got: same.length, say: partSay(R.area, have.length, have.filter((c, i) => sers[i].to !== to).map(nmOf)) } };   // 끝 달이 다른 파일이 섞이면 더하지 않음
     const arr = addTail(got.map(s => s.arr)), ok = closedOf(to), c = arr && cmpX(arr, to, ok, n);
     if (!c) return { ok: false, why: 'nodata' };
     const area = R.area || '전국', F1 = have.length === 1;
@@ -458,12 +485,13 @@
     const names = absent.map(x => (all.find(a => a.c === x) || {}).n).filter(Boolean);
     const basis = [`${area} ${kindKo} ${span(c.from, c.to)} 계약 ${n0(c.now)}건${nDir ? `(직거래 ${n0(nDir)}건 포함)` : ''}` + (c.yago == null ? '' : ` — 1년 전 같은 때(${span(c.yfrom, c.yto)}) ${n0(c.yago)}건`)];
     const ver = String(got[0].v || I.v || I.updated || '').replace(/-/g, '.').split('/')[0];
-    return { ok: true, value, basis, asOf: `${ymKo(c.to)} 계약까지(자료 ${ver})`,
+    return withPeriod({ ok: true, value, basis, asOf: `${ymKo(c.to)} 계약까지(자료 ${ver})`,
       assume: [`가장 최근 달(${ymKo(to)})은 신고(계약 뒤 30일 안)가 아직 들어오는 중이라 비교에서 뺐어요`, '계약 해제된 거래는 뺐어요'].concat(kd === 'apt' ? [aptMode === 'c' ? '이 합계는 아직 직거래를 따로 나눠 세지 못해 중개 거래만 셌어요(직거래 포함 건수는 자료 갱신 뒤 함께 보여 드려요). 분양권·입주권 전매는 아파트 매매에 넣지 않았어요' : `직거래도 빼지 않고 모든 매매 신고를 셌어요${nDir ? `(이 기간 직거래 ${n0(nDir)}건 포함)` : ''}. 분양권·입주권 전매는 아파트 매매에 넣지 않았어요`] : XNOTE[kd],
         c.yago == null ? ['1년 전 같은 때와 견줄 수 있는 건수가 공개 자료에 다 들어 있지 않아, 이 지역은 최근 건수만 보여 드려요'] : [],
+        o.dong ? [`이 종류 거래량은 동별로 나뉘어 있지 않아 '${o.dong}'이 아니라 ${area} 전체 숫자예요`] : [],
         names.length ? [`${names.slice(0, 3).join('·')}${names.length > 3 ? ' 등' : ''}은(는) 이 종류 자료에 없어 합계에 넣지 못했어요`] : [],
         [c.few ? '거래가 적어 한두 건으로도 비율이 크게 바뀌어요' : '', '거래 건수는 값이 오르거나 내린다는 뜻이 아니에요'].filter(Boolean)),
-      src: [{ t: XSRC[kd].t, url: 'https://rt.molit.go.kr/' }] };
+      src: [{ t: XSRC[kd].t, url: 'https://rt.molit.go.kr/' }] }, arr, to, ok, o, `${area} ${kindKo}`);
   }
   /** 거래량 조회 — o {kind, code(시군구 5자리 | 'sNN' | 'kr'), dong, months} · 돌려줌 { ok, value, basis, asOf, assume, src } (assistant-tools 결과 모양) */
   async function query(o) {
@@ -518,12 +546,12 @@
     const basis = [`${area} ${K.nm} ${span(c.from, c.to)} 계약 ${n0(c.now)}건 — 1년 전 같은 때(${span(c.yfrom, c.yto)}) ${n0(c.yago)}건`];
     if (dsum) basis.push(`${dong} 최근 12개월(${span(dsum.from, dsum.to)}) ${n0(dsum.now)}건 — 그 전 12개월 ${n0(dsum.yago)}건`);
     if (med) basis.push(`가운데 거래가 ${won(med.v)}(${ymKo(med.ym)} 계약${K.f === 'presale' ? ', 크기 섞임' : ', 집 크기 섞임'})`);
-    return { ok: true, value, basis, asOf: `${ymKo(c.to)} 계약까지(자료 ${String((F && F.v) || I.v || '').replace(/-/g, '.')})`,
-      assume: [`가장 최근 달(${ymKo(to)})은 신고(계약 뒤 30일 안)가 아직 들어오는 중이라 비교에서 뺐어요`, '계약 해제된 거래는 뺐어요', c.few ? '거래가 적어 한두 건으로도 비율이 크게 바뀌어요' : '', '거래 건수는 값이 오르거나 내린다는 뜻이 아니에요'].filter(Boolean),
-      src: [SRC] };
+    return withPeriod({ ok: true, value, basis, asOf: `${ymKo(c.to)} 계약까지(자료 ${String((F && F.v) || I.v || '').replace(/-/g, '.')})`,
+      assume: [o.dong && !dsum ? `'${o.dong}'만의 건수는 자료에서 찾지 못해 ${area} 전체 숫자예요` : '', `가장 최근 달(${ymKo(to)})은 신고(계약 뒤 30일 안)가 아직 들어오는 중이라 비교에서 뺐어요`, '계약 해제된 거래는 뺐어요', c.few ? '거래가 적어 한두 건으로도 비율이 크게 바뀌어요' : '', '거래 건수는 값이 오르거나 내린다는 뜻이 아니에요'].filter(Boolean),
+      src: [SRC] }, arr, to, ok, o, `${area} ${K.nm}`);
   }
 
-  const API = { closedOf, DATA, KINDS, SRC, SIDO, sidOf, load, setFetch, node, cmp, addArr, dirKo, pctTxt, line, rows, span, ymKo, ymAdd, n0, won, dongIn, kindOf, newKindOf, loadX, setToday, jimokOf, JIMOK_KO, LANDW, query };
+  const API = { calCount, closedOf, DATA, KINDS, SRC, SIDO, sidOf, load, setFetch, node, cmp, addArr, dirKo, pctTxt, line, rows, span, ymKo, ymAdd, n0, won, dongIn, kindOf, newKindOf, loadX, setToday, jimokOf, JIMOK_KO, LANDW, query };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_VOL = API;
 })(typeof window !== 'undefined' ? window : globalThis);

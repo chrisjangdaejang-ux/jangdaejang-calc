@@ -488,6 +488,8 @@
   /* 기간 명시 계약 조회: 월별 중간값으로 대체하지 않는다. KST 월요일~오늘, 최근 7일=오늘 포함. */
   function periodOf(text, today) {
     const t=String(text||''), m=/이번\s*주|지난\s*주|최근\s*7\s*일|오늘|어제|이번\s*달|지난\s*달/.exec(t);
+    /* 작년·올해·지난 분기·작년 상반기·2025년 3월도 같은 곳(trade-list calKey·calRange — 오늘 기준)에서 */
+    if(!m && /^\d{4}-\d{2}-\d{2}$/.test(today||'')){const TL=TLOF(),k=TL&&TL.calKey?TL.calKey(t):'',C=k?TL.calRange(k,today):null,iso=x=>x.slice(0,4)+'-'+x.slice(4,6)+'-'+x.slice(6);return C?{from:iso(C.from),to:iso(C.to),label:C.label}:null;}
     if(!m || !/^\d{4}-\d{2}-\d{2}$/.test(today||'')) return null;
     const now=new Date(today+'T00:00:00Z'); if(!Number.isFinite(+now)) return null;
     const day=(d,n)=>new Date(+d+n*86400000), fmt=d=>d.toISOString().slice(0,10);
@@ -515,13 +517,14 @@
     return {rows:out.filter(x=>x.date>=p.from&&x.date<=p.to),latest:out.find(x=>x.date<p.from)||null};
   }
   async function periodAnswer(text,E,today,subject){
+    if(E.tlist)await Promise.resolve(E.tlist()).catch(()=>null);
     const t=String(text||'').trim(), it=intent(t), explicit=periodOf(t,today);
     const short=/^(?:그럼\s*|그러면\s*|옆\s*단지\s*|인근\s*단지\s*)?([가-힣A-Za-z0-9·\s]{2,22}?)(?:은|는|도)\s*[?？]$/.exec(t);
     const inherited=!explicit&&subject&&subject.period&&short&&!it.other&&!/^(전세|월세|매매|가격|시세|얼마|거래|대출)/.test(short[1])?subject.period:null;
     const p=explicit||inherited;
     if(!p||it.other||(!inherited&&!/실거래|거래|계약|얼마에\s*(?:팔|됐|되|거래)|시세|가격/.test(t)))return null;
     const deal=it.deal||(inherited&&subject.deal)||'sale', w=DEAL_KO[deal], area=bandOf(t)||null;
-    const name=inherited?short[1].trim():t.replace(/이번\s*주|지난\s*주|최근\s*7\s*일|오늘|어제|이번\s*달|지난\s*달/g,' ').trim();
+    const name=inherited?short[1].trim():t.replace(/이번\s*주|지난\s*주|최근\s*7\s*일|오늘|어제|이번\s*달|지난\s*달/g,' ').replace(/(재작년|작년|지난\s*해(?!운대|남)|올해|금년|20\d\d\s*년|올(?=\s*(?:상반기|하반기)))(?:\s*도)?|(?:이번|지난|직전)\s*(?:분기|반기)|[상하]반기|[1-4]\s*분기|(?<!\d)\d{1,2}\s*월(?:\s*(?:부터|~)\s*\d{1,2}\s*월)?(?:\s*까지)?/g,' ').replace(/\s+/g,' ').trim();
     let d=null;try{d=E.findDanji?await E.findDanji(name):null;}catch(e){}
     const ask=(x)=>({ask:{t:x,quick:[]},period:p,deal});
     if(!d||!d.code||!d.apt){

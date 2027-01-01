@@ -51,7 +51,7 @@
     }
     let dong = '';
     // 세종처럼 시·도 코드로 찾았어도 하위 파일이 하나면 그 파일에서 읍면동을 찾는다.
-    const unavailable = r => ({ kind, r, card: { head: '거래량 자료를 아직 불러오지 못했어요', ex: '잠시 뒤 다시 물어봐 주세요. 국토교통부 실거래 신고 자료로 매일 새로 세요.', nums: [] }, links: [], hy: null });
+    const unavailable = r => ({ kind, r, card: { head: '거래량 자료를 아직 불러오지 못했어요', ex: (r && r.value && r.value.say) || '잠시 뒤 다시 물어봐 주세요. 국토교통부 실거래 신고 자료로 매일 새로 세요.', nums: [] }, links: [], hy: null });
     let fileCode = code;
     if (kind === 'land' && /^s\d\d$/.test(code)) {
       const index = await V.load('land', 'index');
@@ -64,8 +64,10 @@
       if (!F && kind === 'land') return unavailable({ ok: false, why: 'nodata' });
       dong = F ? V.dongIn(text, F) : '';
     }
-    const n = monthsOf(text);
-    const r = await V.query({ kind, code: code || 'kr', dong, months: n, jimok: kind === 'land' && V.jimokOf ? V.jimokOf(text) : '', region: kind === 'land' && !code ? ((/([가-힣]{2,5}(?:시|군))(?![가-힣])/.exec(String(text || '')) || [])[1] || '') : '' });   // 토지: 구가 있는 시('수원시')는 토지 목록 이름으로
+    /* '작년·올해·지난 분기·작년 상반기'는 오늘(한국 시간) 기준 달력 기간 — 전에는 '올해'도 최근 12개월, '작년'은 말없이 최근 3개월로 답하던 것 */
+    const TL = root.JDJ_TLIST || (E && E.tlist ? await Promise.resolve(E.tlist()).catch(() => null) : null) || (typeof require === 'function' ? require('./trade-list.js') : null), ck = TL && TL.calKey ? TL.calKey(text) : '', CP = ck ? TL.calRange(ck, (E && E.today) || TL.kstToday()) : null, whole = CP && !/^(tw|pw|ppw)$/.test(ck);
+    const n = whole ? 3 : monthsOf(text);
+    const r = await V.query({ kind, code: code || 'kr', dong, months: n, from: whole ? CP.from.slice(0, 6) : '', to: whole ? CP.to.slice(0, 6) : '', jimok: kind === 'land' && V.jimokOf ? V.jimokOf(text) : '', region: kind === 'land' && !code ? ((/([가-힣]{2,5}(?:시|군))(?![가-힣])/.exec(String(text || '')) || [])[1] || '') : '' });   // 토지: 구가 있는 시('수원시')는 토지 목록 이름으로
     if (r && !r.ok && r.why === 'need' && r.ask) return { kind, ask: Object.assign({ key: 'region' }, r.ask), card: null, links: [] };   // 토지는 전국 합계가 없어 지역을 되물음
     if (!r || !r.ok) return unavailable(r);
     const v = r.value, W = V.won, N = V.n0;
@@ -121,6 +123,8 @@
         + ' 거래가 늘거나 줄었다는 사실이지, 값이 오르거나 내린다는 뜻은 아니에요.'
         + (code ? '' : ' 구·동 이름을 함께 적어 주시면 그 동네 숫자로 보여 드려요.');
     }
+    if (v.period) { say = `${v.area} ${v.kindKo} — ${v.period.say}. 참고로 ${say}`; nums = (v.period.n != null ? [{ k: V.span(v.period.from, v.period.upto), v: `${N(v.period.n)}건` }].concat(v.period.yago != null ? [{ k: '1년 앞 같은 달들', v: `${N(v.period.yago)}건` }] : []) : []).concat(nums || []); }
+    else if (CP && !whole) say = `거래량 자료는 달마다 세어 한 주(${CP.label}) 건수는 따로 없어요. ${say}`;
     const ex2 = v.top && v.top.length ? v.top.map(x => [`${x.apt}(${x.dong})`, `최근 12개월 분양권 ${N(x.b12)}건 · 입주권 ${N(x.i12)}건`])
       : (v.recent || []).map(x => [`${String(x.date).slice(0, 4)}.${String(x.date).slice(4, 6)}.${String(x.date).slice(6, 8)} ${x.dong}${x.apt ? ' ' + x.apt : x.type ? ' ' + x.type : ''}`, x.dep != null ? `보증금 ${W(x.dep)}${x.rent ? ` · 월세 ${N(x.rent)}만 원` : ''}` : `${W(x.amt)}${x.kind ? ` · ${x.kind}` : ''}`]);
     const links = [];

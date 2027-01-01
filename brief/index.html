@@ -615,7 +615,7 @@ async function checkSub(){
     const s = (JSON.parse(localStorage.getItem('jdj_auth') || 'null') || {}).s || '';
     const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'briefMine', s }) }).then(x => x.json());
     if (!r || !r.ok) return null;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
     const on = !!(r && r.subs && r.subs.some(x => x.active || (x.start > today && x.state !== '해지')));
     try { localStorage.setItem('jdj_brief_sub', on ? '1' : '0'); } catch(e){}
     return on ? r : null;

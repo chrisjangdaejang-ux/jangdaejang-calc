@@ -320,7 +320,7 @@
     if (!S || !R) return null;
     /* 기간 = 공개 자료 끝 날부터 1년(검색 화면·area_trades 와 같은 기준 — #654 값 일치 점검 B: 개포동 빌라 187건(오늘부터)·203건(자료 끝부터)이 한 답에 함께 나오던 것) */
     const endOf = X => String((X && X.all && X.all.tx && X.all.tx.last) || (X && X.all && X.all[0] && X.all[0].date) || '').replace(/\D/g, '');
-    const today = endOf(S) || String(E.today || '').replace(/-/g, '') || new Date().toISOString().slice(0, 10).replace(/-/g, ''), PF = L.periodFrom;
+    const today = endOf(S) || String(E.today || '').replace(/-/g, '') || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, ''), PF = L.periodFrom;
     const from = PF ? String(PF(today, (years || 1) * 12)).replace(/\D/g, '') : String(+today.slice(0, 4) - (years || 1)) + today.slice(4, 8);
     /* 전월세는 전월세 자료 끝 날부터 1년(매매와 자료 끝 날이 다름 — 같은 답의 전월세 표와 건수가 달라지던 것, #654 2차 12/27 청주 흥덕구 오피스텔) */
     const rEnd = endOf(R) || today, rFrom = PF ? String(PF(rEnd, (years || 1) * 12)).replace(/\D/g, '') : from;

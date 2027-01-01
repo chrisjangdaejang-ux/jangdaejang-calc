@@ -1419,10 +1419,13 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       /* #239: 날짜가 명시된 실제 계약은 AI/3개월 시세 카드 전에 계약일 자료로 답한다. */
       if(t && qv===undefined && !aiOn && !(ST&&ST.id&&!ST.done&&ST.asked) && !(HQS&&HQS.asked&&root.JDJ_HQ&&root.JDJ_HQ.alive(HQS))){
         const sP=root.JDJ_ACTX&&root.JDJ_ACTX.subject?root.JDJ_ACTX.subject(prev):null;
-        if(/이번\s*주|지난\s*주|최근\s*7\s*일|오늘|어제|이번\s*달|지난\s*달/.test(t)||(sP&&sP.period)){
+        const wk0=/이번\s*주|지난\s*주|최근\s*7\s*일|오늘|어제|이번\s*달|지난\s*달/.test(t);
+        /* 작년·올해·분기·반기·그해 N월: 단지 하나의 실거래를 물었을 때만(지역·다른 종류·세금 질문은 아래 경로 — 단지를 되묻지 않음) */
+        const cal0=!wk0&&/(작년|지난\s*해|재작년|올해|금년|[상하]반기|분기|20\d\d\s*년)/.test(t)&&/(실거래|거래|계약|시세|가격)/.test(t)&&!/(거래\s*량|몇\s*건|상가|건물|빌딩|토지|땅|오피스텔|빌라|연립|단독|다가구|공장|창고|분양권|입주권|세금|양도|취득|대출|보유)/.test(t);
+        if(wk0||cal0||(sP&&sP.period)){
           if(!root.JDJ_AMKT||!root.JDJ_AMKT.periodAnswer)await script('assets/asst-market.js?v=20');
           let pr=null;try{if(root.JDJ_AMKT&&root.JDJ_AMKT.periodAnswer)pr=await root.JDJ_AMKT.periodAnswer(t,mktEnv(IX),todayKst(),sP);}catch(e){}
-          if(pr&&(pr.card||pr.ask)){
+          if(pr&&(pr.card||(pr.ask&&!cal0))){
             if(pr.card)bot('',{card:pr.card,links:(pr.links||[]).map(l=>Object.assign({},l,{href:BASE+l.href})),sid:'mkt_period',dj:pr.dj,cx:{kind:'danji',dj:pr.dj,deal:pr.deal,period:pr.period}});
             if(pr.ask)bot(pr.ask.t,{quick:pr.ask.quick||null});
             ST=null;TPEND=null;save();paint();return;

@@ -345,7 +345,7 @@
      순서는 밝힌 기준 하나(대지 3.3㎡당 낮은 순 — 같은 조건 후보 가운데값 대비 가격 수준) · 줄마다 객관적 현황(가격 수준·대지 대비 건물 면적·준공 연수·가까운 역·용도지역)과 확인할 점 */
   const VALUE_BASIS = '투자 검토 후보는 대지 3.3㎡당 값이 낮은 순서예요(같은 조건 후보 거래의 가운데값과 비교) — 종합 점수나 투자 추천 순위가 아니고, 줄마다 객관적 현황(가격 수준·대지 대비 건물 면적·준공 연수·가까운 역·용도지역)과 확인할 점을 적었어요. 임대수익·공실·건물 상태는 자료에 없어 임대료·공실·등기부·건축물대장으로 확인해야 하고, 거래된 건물은 지금 나와 있는 매물이 아니에요.';
   function reviewFacts(rows, o) {
-    const pps = rows.map(r => r.ppy).filter(v => v > 0), med = medOf(pps), Y = +String(o.today || new Date().toISOString()).slice(0, 4) || 2026;
+    const pps = rows.map(r => r.ppy).filter(v => v > 0), med = medOf(pps), Y = +String(o.today || new Date(Date.now() + 9 * 3600e3).toISOString()).slice(0, 4) || 2026;
     rows.forEach(r => {
       const f = [], chk = [];
       if (r.ppy > 0 && med > 0) { const d = Math.round((r.ppy / med - 1) * 100); f.push(`대지 3.3㎡당 ${won(r.ppy)}(후보 가운데값 ${won(med)}보다 ${Math.abs(d)}% ${d <= 0 ? '낮음' : '높음'})`); }

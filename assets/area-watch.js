@@ -40,7 +40,7 @@
   function setLocal(p) { ls.set(KEY, JSON.stringify(clean(p))); }
   /** 저장: 이 기기 + (로그인 중이면) 계정. 계정 저장 실패해도 이 기기 저장은 남음 */
   function set(p) {
-    const c = clean(Object.assign({}, p, { t: new Date().toISOString().slice(0, 10) }));
+    const c = clean(Object.assign({}, p, { t: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) }));
     setLocal(c);
     track('area_save', { n: c.list.length, notice: c.kinds.notice ? 1 : 0, mu: c.kinds.mu ? 1 : 0, ad: c.mkt ? 1 : 0, login: authed() ? 1 : 0 });
     if (!authed()) return Promise.resolve({ local: true, p: c });
@@ -202,7 +202,7 @@
       if (a === 'save') {
         draft.kinds = { notice: el.querySelector('#jaK1').checked, mu: el.querySelector('#jaK2').checked };
         const k3 = el.querySelector('#jaK3').checked, wasOn = mktOn(p);
-        if (k3) draft.mkt = { at: wasOn ? p.mkt.at : new Date().toISOString().slice(0, 10) }; else delete draft.mkt;
+        if (k3) draft.mkt = { at: wasOn ? p.mkt.at : new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) }; else delete draft.mkt;
         if (k3 !== wasOn) track(k3 ? 'area_ad_optin' : 'area_ad_optout');
         b.disabled = true;
         const r = await set(draft);
