@@ -761,7 +761,8 @@ html body.gchat-on .jtab{display:flex!important}
   /* 휴대폰 알림(웹 푸시) 일반 공개는 서버 PUSH_OPEN·개인정보처리방침 승인 뒤(config PUSH_OPEN). 그 전엔 미리 보기 기기만 알림 신청 — 일반 방문자는 '준비 중' */
   /* 앱 안: 서버가 앱 알림을 열기 전에는 '준비 중'으로(누르면 실패하는 단추를 보이지 않게). 열려 있는지는 앱 도우미가 확인해 알려 줌(ZyApp.pushReady → true/false) */
   var ZA = window.ZyApp && window.ZyApp.isApp ? window.ZyApp : null, ZPUSH = !!(ZA && ZA.pushReady);
-  var PUSH_OK = !(ZPUSH && !ZA.push) && (preview() || !!betaTok() || CFG.PUSH_OPEN === true);   // 12/18 지인 베타 링크 기기도 알림 켜기(공용 원고 대상, 대표 화면은 그대로 숨김)
+  var PUSH_OK = preview() || !!betaTok() || CFG.PUSH_OPEN === true;   // 12/18 지인 베타 링크 기기도 알림 켜기(공용 원고 대상, 대표 화면은 그대로 숨김)
+  if (ZPUSH && !ZA.push) PUSH_OK = false;
   document.documentElement.setAttribute('data-no-ai-top', '1');   // 이 화면의 대화창 하나로 묻고 답해요(맨 위 질문 칸·옆 상담 창 없음)
 
   var $ = function (id) { return document.getElementById(id); }, esc = A.esc;

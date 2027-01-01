@@ -11,6 +11,6 @@ const ask = async err => { globalThis.webkitSpeechRecognition = function () { th
   }
   globalThis.ZyApp = { isApp: false }; t('앱이 아니면 브라우저 안내', /주소창/.test(await ask('not-allowed')));
   t('알림이 막혔을 때도 앱이면 휴대폰 설정으로', /if \(ZA\) WHY\.denied = '[^']*휴대폰 설정에서 이 앱의 알림[^']*'/.test(html) && /s\.perm === 'denied' \? ZA \? '[^']*휴대폰 설정/.test(html));
-  t("서버가 앱 알림을 열기 전에는 '준비 중'", /var PUSH_OK = !\(ZPUSH && !ZA\.push\) && \(/.test(html));
+  t("서버가 앱 알림을 열기 전에는 '준비 중'", /if \(ZPUSH && !ZA\.push\) PUSH_OK = false;/.test(html));
   console.log('앱 마이크·알림 막힘 안내: ' + ok + ' 통과 · ' + bad + ' 실패'); process.exit(bad ? 1 : 0);
 })();
