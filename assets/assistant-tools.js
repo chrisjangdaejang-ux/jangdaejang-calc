@@ -820,14 +820,14 @@
       const SB = { hi: '최근 거래가(총액) 높은 순', pp: '전용 3.3㎡당 가격 높은 순', lo: '최근 거래가(총액) 낮은 순', vol: '최근 1년 거래 많은 순' }[metric] || '';
       const o0 = +a.offset || 0, gn = c => ((ix.sgg || {})[c] || {}).name || '', rows5 = R.rows.slice(0, 5);
       const tbl = { cap: `${C.head} — ${SB}(${C.asOf})`, sort_basis: SB, head: metric === 'vol' ? ['순위·단지', '최근 1년 거래'] : ['순위·단지', '전용', '최근 거래가', '전용 3.3㎡당', '기준'],
-        rows: rows5.map((d, i) => { const nm = `${o0 + i + 1}. ${gn(d.code) ? gn(d.code) + ' ' : ''}${d.dong} ${d.apt}`; return metric === 'vol' ? [nm, `${d.cnt12}건`] : [nm, `${d.area}㎡`, `약 ${won(d.price)}`, won(d.ppy), `${ymKo(d.at)} · 6개월 ${d.n6}건`]; }) };
+        rows: rows5.map((d, i) => { const nm = `${o0 + i + 1}. ${gn(d.code) ? gn(d.code) + ' ' : ''}${d.dong} ${d.apt}`; return metric === 'vol' ? [nm, `${d.cnt12}건`] : [nm, `${d.area}㎡`, d.real ? won(d.price) : `약 ${won(d.price)}`, won(d.ppy), d.real ? `${AR.dDot(d.date)} 계약${d.floor != null ? ` ${d.floor}층` : ''}${d.direct ? ' 직거래' : ''}\n${a.small === 'y' ? `1년 ${d.cnt12}건` : `6개월 ${d.n6}건`}` : `${ymKo(d.at)} · 6개월 ${d.n6}건`]; }) };   // 실제 계약 한 건이면 계약일까지, 계산값이면 '약'과 달
       /* 기간은 실제 날짜로(대표 12/26 — '2026년 6월~11월' 달 단위): 순위에 든 단지 거래 중 가장 늦은 계약일 */
       let lastD = 0; { const ks = new Set(R.rows.map(d => [d.code, d.dong, d.jibun || '', d.apt].join('|'))); for (const u of units) if (ks.has([u[0], u[1], u[8] || '', u[2]].join('|'))) for (const t0 of (u[11] || []).slice(0, 3)) if (+t0[0] > lastD) lastD = +t0[0]; }
       const dayTxt = lastD ? `${String(lastD).slice(0, 4)}.${String(lastD).slice(4, 6)}.${String(lastD).slice(6, 8)} 계약까지` : '';
       const dSpan = x => lastD ? String(x || '').replace(/(\d{4})년\s*(\d{1,2})월\s*~\s*(\d{4})년\s*(\d{1,2})월\s*계약/, (m0, y1, m1) => `${y1}.${String(m1).padStart(2, '0')}.01~${String(lastD).slice(0, 4)}.${String(lastD).slice(4, 6)}.${String(lastD).slice(6, 8)} 계약`) : String(x || '');
       if (dayTxt && !C.perLab) { tbl.cap = dSpan(tbl.cap); C.asOf = dSpan(C.asOf); }
       const scopeUse = opt.keys ? `범위는 '${opt.where}'(좌표 직선거리) — 답에도 이 범위 그대로` : opt.dongs ? `범위는 근처 동 목록(${opt.where}) — 실제 거리를 재지 않았으니 'km 안'·'반경'이라고 쓰지 마세요` : '';   // 글과 표의 범위 맞추기(지도 담당 12/26 — 동 목록인데 글은 '3km 안')
-      return { ok: true, value: { scope_use: scopeUse || undefined, head: (nearNote ? nearNote + ' · ' : '') + C.head + (C.perLab ? ` (${C.asOf.replace(/ — 그 기간에 실제 계약이 있는 단지\) 국토교통부 실거래\(집예보 집계\)$/, ')')})` : '') + (!C.perLab && dayTxt ? ` (${dSpan(C.asOf).match(/\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약/) ? dSpan(C.asOf).match(/\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약/)[0] : dayTxt})` : ''), rows: C.ex2.map(r => r.join(' — ')), total: R.total, sort_basis: SB, basis_note: metric === 'hi' ? '총액 기준(평형 무관) — 먼저 이 기준으로 답하고 84㎡ 기준(area 84)도 볼지 제안하세요(되묻기 전에 답하기)' : undefined },
+      return { ok: true, value: { scope_use: scopeUse || undefined, head: (nearNote ? nearNote + ' · ' : '') + C.head + (C.perLab ? ` (${C.asOf.replace(/ — 그 기간에 실제 계약이 있는 단지\) 국토교통부 실거래\(집예보 집계\)$/, ')')})` : '') + (!C.perLab && dayTxt ? ` (${dSpan(C.asOf).match(/\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약/) ? dSpan(C.asOf).match(/\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약/)[0] : dayTxt})` : ''), rows: C.ex2.map(r => r.join(' — ')), total: R.total, total_is: '순위를 매긴 단지 수(거래 수 아님)', deals: R.deals > 0 ? R.deals : undefined, deals_period: R.deals > 0 && R.f8 ? `${AR.dDot(R.f8)}~${AR.dDot(R.t8)} 계약` : undefined, sort_basis: SB, basis_note: metric === 'hi' ? '총액 기준(평형 무관) — 먼저 이 기준으로 답하고 84㎡ 기준(area 84)도 볼지 제안하세요(되묻기 전에 답하기)' : undefined },
         basis: [C.ex].concat(AR.scopeLine ? [AR.scopeLine(U)] : []).filter(Boolean), asOf: C.asOf, src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }], tbl };
     } };
   /* 비주거 순위(engine docs/collab/58 3순위, 대표 12/12 14:24 — 건물·상가·토지·공장·창고 질문에 가진 자료로 답, 아파트 순위로 바꿔치기 금지): assets/asst-nonres.js */
@@ -1449,8 +1449,8 @@
       src: [{ t: '국토교통부 단독/다가구 매매·전월세 실거래가', url: 'https://rt.molit.go.kr/' }] };
   }
   /* 지역 매매·전월세 짝(전세가율·수익률·전세가율 높은 곳) — engine #333 12/23 매트릭스: 오피스텔 수익률·빌라 전세 안전·'전세가율 높은 곳'이 지역 숫자 없이 일반론만 */
-  TOOLS.region_lease = { t: '지역 전세가율·월세 수익률(아파트·빌라·오피스텔·단독·다가구)', d: '"○○ 오피스텔 수익률·빌라 전세 안전해?·전세가율·전세가율 높은 곳(동네·단지)" 질문에. kind apt·villa·offi, region 시·군·구, dong(선택), area 전용㎡(선택 — ±15%), mode stat(기본: 매매·전세·월세 중간값·전세가율·단순 수익률) · rank(전세가율 높은 동·단지 순위). 최근 1년 국토교통부 매매·전월세 실거래 중간값 — 개별 집의 안전은 그 집 시세·선순위 빚·보증보험으로 따로 확인한다고 함께 말하세요. kind house = 단독·다가구 수익률 어림(동 월세 통계 × 연면적, ratio 임대 가능 비율 %). 단독·다가구 매입가를 말하고 월세·수익을 물으면 price(만 원) — 결과 example(연·월 임대수입 어림)을 예시로 그대로 쓰세요.',
-    args: { kind: { type: 'enum', opts: ['apt', 'villa', 'offi', 'house'], req: 1 }, region: { type: 'str', req: 1, max: 40 }, dong: { type: 'str', max: 12 }, area: { type: 'int', min: 10, max: 300 }, mode: { type: 'enum', opts: ['stat', 'rank'] }, ratio: { type: 'int', min: 50, max: 100 }, price: { type: 'money' } },
+  TOOLS.region_lease = { t: '지역 전세가율·월세 수익률(아파트·빌라·오피스텔·단독·다가구)', d: '"○○ 오피스텔 수익률·빌라 전세 안전해?·전세가율·전세가율 높은 곳(동네·단지)" 질문에. kind apt·villa·offi, region 시·군·구, dong(선택), area 전용㎡(선택 — ±15%), mode stat(기본: 매매·전세·월세 중간값·전세가율·단순 수익률) · rank(전세가율 높은 동·단지 순위) · yield(임대수익률 높은 동·단지 순위 — 수익률 순위를 물으면 꼭 이것, rank 로 대신하지 않기). 최근 1년 국토교통부 매매·전월세 실거래 중간값 — 개별 집의 안전은 그 집 시세·선순위 빚·보증보험으로 따로 확인한다고 함께 말하세요. kind house = 단독·다가구 수익률 어림(동 월세 통계 × 연면적, ratio 임대 가능 비율 %). 단독·다가구 매입가를 말하고 월세·수익을 물으면 price(만 원) — 결과 example(연·월 임대수입 어림)을 예시로 그대로 쓰세요.',
+    args: { kind: { type: 'enum', opts: ['apt', 'villa', 'offi', 'house'], req: 1 }, region: { type: 'str', req: 1, max: 40 }, dong: { type: 'str', max: 12 }, area: { type: 'int', min: 10, max: 300 }, mode: { type: 'enum', opts: ['stat', 'rank', 'yield'] }, ratio: { type: 'int', min: 50, max: 100 }, price: { type: 'money' } },
     async run(a, E) {
       if (a.kind === 'house') return houseLease(a, E);
       const H = HYM(); if (!H || !H.leaseStats) return { ok: false, why: 'nodata' };
@@ -1458,6 +1458,7 @@
       if (!r) return { ok: false, why: 'nomatch', value: { head: `${a.region}${a.dong ? ' ' + a.dong : ''} 실거래 목록을 찾지 못했어요(시·군·구 하나로 알려 주세요)` } };
       if (r.empty) return { ok: true, value: { head: `${a.region}${a.dong ? ' ' + a.dong : ''}에서 최근 1년 매매·전월세가 함께 충분히 신고된 곳이 없어 계산하지 않았어요`, rows: [] }, basis: [r.basis] };
       const src = [{ t: '국토교통부 실거래가 공개시스템(매매·전월세)', url: 'https://rt.molit.go.kr/' }];
+      if (r.by === 'yield') return { ok: true, value: { head: r.tbl.cap, rows: r.rows, sort_basis: r.tbl.sort_basis, use: '같은 건물 매매·월세 짝으로 계산한 단순 수익률(세금·관리비·공실 빼기 전)이에요 — 짝 수를 함께 말하고, 짝 3곳 미만은 참고라고 밝히세요. 전세가율 순위와 섞지 마세요' }, basis: [r.basis], src, tbl: r.tbl };
       if (r.mode === 'rank') return { ok: true, value: { head: r.tbl.cap, rows: r.list.map((x, i) => `${i + 1}. ${x.name} — 전세가율 ${x.ratio}% (매매 ${won(x.sale)} ${x.n}건 · 전세 ${won(x.jeonse)} ${x.jn}건)`), sort_basis: '전세가율 높은 순' }, basis: [r.basis], src, tbl: r.tbl };
       /* 통계값과 예시 계산을 나눔(독립 검증 5차 판정 M3-L20-2#16: 매매 2.7억·보증금 3천·월 90만을 보여 주고 결과는 짝 통계 5.8% — 보여 준 입력으로 계산하면 4.5%).
          예시 계산(입력·산식·결과)은 보여 준 중간값으로 이 도구가 직접 계산하고, 같은 건물 짝 통계(정의·짝 수·기간)는 따로 — 두 값은 다른 지표라고 밝힘 */
