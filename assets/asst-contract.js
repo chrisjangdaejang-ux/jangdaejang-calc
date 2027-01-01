@@ -13,7 +13,7 @@
   const AREA = ['area', 'area_min', 'area_over', 'area_max', 'area_under'];
   const textOf = a => (typeof a.region === 'string' && a.region ? [a.region, typeof a.dong === 'string' ? a.dong : ''].join(' ') : typeof a.q === 'string' ? a.q : '').trim();
   /* 도구 역할(값을 내는 도구와 순위·분위기 도구를 구분) — 낱말 규칙으로 도구를 바꾸거나 화면이 다른 자료를 덧붙이는 대신, AI 가 고를 때 알 수 있게 한 줄씩 */
-  const ROLE = { area_trades: '【역할】 지역의 가격 수준(시세·얼마)을 답하는 기본 도구 — 모든 부동산 종류. 대표값(가운데값)·건수·기간이 여기에만 함께 있음.',
+  const ROLE = { public_stats: '【역할】 통계만. 상가를 궁금해하거나 시세·거래를 물으면 area_trades(kind shop, 그 동)를 먼저 부르고, 이 도구는 가게 수·개업 수를 물었을 때.', area_trades: '【역할】 지역의 가격 수준(시세·얼마)을 답하는 기본 도구 — 모든 부동산 종류. 대표값(가운데값)·건수·기간이 여기에만 함께 있음.',
     nonres_rank: '【역할】 어디가 높고 낮은지 비교·순위만. 지역 대표값(시세)은 없음 — 가격 수준을 물으면 area_trades 도 부르세요. shop 은 사무실·숙박 포함 — 가게만은 area_trades(order high, use 근린생활).',
     oneroom_rent: '【역할】 원룸(33㎡ 이하)·투룸만. 원룸이라고 하지 않은 빌라·오피스텔 월세는 area_trades(deal rent).',
     region_lease: '【역할】 아파트·빌라·오피스텔·단독의 전세가율·수익률 통계. mode rank 는 전세가율 순서만 — 수익률 순위는 없음. 땅·상가·공장은 없음.',
@@ -58,8 +58,11 @@
   const TYPES = ['home', 'new_loan', 'old_loan', 'me'], num = d => ({ type: 'number', description: d });
   const THINGS = { type: 'array', description: '사용자가 말한 숫자를 대상마다 나눠 적기(이번 계산에 안 쓰는 카드·할부·기존 대출도 모두). 말하지 않은 칸은 비움 — 빌릴 금액을 말하지 않았으면 new_loan 의 amount 를 비우고 집값을 넣지 않기',
     items: { type: 'object', properties: { what: { type: 'string', description: '사용자가 부른 이름(상가, 주택담보대출, 신용카드)' }, type: { type: 'string', enum: TYPES, description: 'home 사거나 빌리는 집·상가·땅 · new_loan 새로 빌릴 대출 · old_loan 이미 있는 대출·카드·할부 · me 나(내 돈·소득)' },
-      amount: num('만 원 — home 매매가 · new_loan 빌릴 돈 · old_loan 남은 잔액 · me 내 돈'), budget: num('me 예산(만 원)'), deposit: num('home 보증금'), rent: num('home 월세'), rate: num('그 대출·카드의 금리 %'), years: num('그 대출·할부의 기간(년)'), pay: num('old_loan 을 갚는 돈'), income: num('me 소득'), per: { type: 'string', enum: ['month', 'year'], description: 'pay·income 이 한 달치인지 1년치인지' } }, required: ['what', 'type'] } };
-  const UNSURE = { type: 'string', description: '무슨 숫자인지 분명하지 않은 사용자 말 그대로(오타·모호한 금액). 짐작해 칸에 넣지 말고 여기에. 없으면 빈 글자' }, USE = { type: 'string', description: '대출이나 집이 여럿일 때 계산할 것의 what' };
+      amount: num('만 원 — home 매매가 · new_loan 빌릴 돈 · old_loan 남은 잔액 · me 내 돈'), budget: num('me 예산(만 원)'), deposit: num('home 보증금'), rent: num('home 월세'), rate: num('그 대출·카드의 금리 %'), years: num('그 대출·할부의 기간(년)'), pay: num('old_loan 을 갚는 돈 · new_loan 에 한 달 감당할 돈'), income: num('me 소득'), per: { type: 'string', enum: ['month', 'year'], description: 'pay·income 이 한 달치인지 1년치인지' } }, required: ['what', 'type'] } };
+  const UNSURE = { type: 'string', description: '무슨 숫자인지 분명하지 않은 사용자 말 그대로(오타·모호한 금액). 짐작해 칸에 넣지 말고 여기에. 없으면 빈 글자' }, USE = { type: 'string', description: '대출이나 집이 여럿일 때 계산할 것의 what' },
+    ASKED = { type: 'string', description: '이번 질문에서 이 계산을 물은(또는 내가 되물은 것에 답한) 사용자 글자 그대로. 이번 질문이 이 계산을 묻지 않으면 이 도구를 부르지 않기' };
+  /* 켠 상태의 계산 도구 설명(원래 설명은 숨긴 칸 이름 principal·price 를 넣으라고 함) */
+  const IN = ' 금액·금리·기간·소득은 things 에만 적고, 어느 것을 계산에 쓰는지는 프로그램이 정함. 값을 말하지 않았으면 비움.', CALC_D = { loan_payment: '대출 하나의 한 달 상환액·총이자(집·상가·땅·전세대출 모두). 금리·기간을 말하지 않으면 연 4%·30년으로 보고 밝힘. type eq 원리금균등·pr 원금균등·bl 이자만. 금리가 오르면 얼마나 느는지도 이 도구를 금리를 바꿔 다시.', loan_limit: '집값으로 주택담보대출을 얼마까지 받을 수 있는지(아파트·빌라·단독). code 는 말한 지역. 상가·땅·오피스텔은 comm_loan.', afford: '집값을 모를 때 소득·내 돈으로 살 수 있는 집값과 빌릴 원금. 한 달에 감당할 돈만 말했으면 new_loan 의 pay 에 적어 빌릴 수 있는 원금을 셈함(지역 없이 됨).', comm_loan: '상가·건물·토지·오피스텔·공장 담보대출의 일반 범위(매매가의 70% 상한). 월 상환액은 이 도구 뒤에 loan_payment. 답은 일반 범위로 말하고 정확한 한도는 은행 심사라고 밝힘.', refi_calc: '대출 갈아타기 손익. 지금 대출은 old_loan, 갈아탈 대출은 new_loan 에. elapsed 는 받은 지 몇 개월.', jeonse_loan: '전세대출을 얼마까지 받을 수 있는지 보증기관 3곳 비교. 보증금은 home 의 deposit, gu 는 집이 있는 시·군·구(수도권인지는 프로그램이 정함). 월 이자는 loan_payment(type bl).' };
   /* 도구마다 프로그램이 채우는 칸(AI 에게는 보이지 않음) */
   const SLOTS = { loan_payment: ['principal', 'rate', 'years', 'years_free'], loan_limit: ['price', 'income', 'debt', 'rate'], comm_loan: ['price', 'rent_month', 'rate'], afford: ['income', 'cash', 'debt_pay', 'rate'], refi_calc: ['balance', 'cur_rate', 'new_rate', 'years'], jeonse_loan: ['deposit', 'income', 'rate'], acq_tax: ['price'], closing_costs: ['price', 'jeonse'] };
   const near = (x, y) => Math.abs(+x - +y) <= Math.max(0.5, Math.abs(+y) * 1e-6), koM = v => { const m = Math.round(+v || 0), e = Math.floor(m / 1e4), r = m % 1e4; return e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`; };
@@ -67,9 +70,11 @@
   /** things → 도구 칸. o = { users: 사용자 말(최근 것부터), money: 글 → [{ v 만 원 }], seen: (만 원, 역할) → 앞 조회에서 그 역할의 돈으로 나온 값의 이름, last: 앞 계산의 집값 { what, v } } → { args, notes, says, last } | { stop } */
   function money(name, args0, o) {
     const S = SLOTS[name], a = Object.assign({}, args0 || {}), notes = [], says = []; if (!S) return { args: a, notes, says };
-    const L = (Array.isArray(a.things) ? a.things : []).filter(x => x && TYPES.indexOf(x.type) >= 0).map(x => Object.assign({}, x, { what: String(x.what || '').trim() })), unsure = String(a.unsure || '').trim(), use = flat(a.use); ['things', 'unsure', 'use'].concat(S).forEach(k => { delete a[k]; });
+    const L = (Array.isArray(a.things) ? a.things : []).filter(x => x && TYPES.indexOf(x.type) >= 0).map(x => Object.assign({}, x, { what: String(x.what || '').trim() })), unsure = String(a.unsure || '').trim(), use = flat(a.use), asked = flat(a.asked); ['things', 'unsure', 'use', 'asked'].concat(S).forEach(k => { delete a[k]; });
     const U = (o.users || []).map(String), all = U.flatMap(u => o.money(u).map(m => m.v)), cnt = v => all.filter(x => near(x, v)).length, PCT = U.flatMap(u => [...u.matchAll(/(\d+(?:\.\d+)?)\s*(?:%|퍼센트|프로)/g)].map(z => +z[1])), wT = x => x.what || { home: '집', new_loan: '새 대출', old_loan: '기존 대출', me: '내 돈' }[x.type];
     const stop = (why, msg) => ({ stop: { ok: false, why, value: { msg } } }), ask = (k, t) => ({ stop: { ok: false, why: 'need', need: [k], ask: { key: k, t: unsure ? `말씀하신 '${unsure}'은 어떤 숫자인가요? ${t}` : t, why: '이걸 여쭤보는 이유: 이 금액이 있어야 정확히 계산할 수 있어요' }, value: { msg: '짐작해 계산하지 말고 이 질문을 한 번만 자연스럽게 하세요. 이미 확인한 것은 다시 묻지 마세요' } } });
+    /* 이번 질문이 이 계산을 물었는지(동네 비교 질문에 앞 턴의 대출 계산이 붙던 것). 한 번만 확인하고 다시 부르면 그대로 계산 */
+    if (!o.again && !(asked.length > 1 && flat(U[0]).indexOf(asked) >= 0)) return stop('not_asked', '이번 질문에서 이 계산을 물은 말이 확인되지 않아요 — 묻지 않았으면 이 도구 없이 이번 질문에만 답하고, 물었으면 asked 에 이번 질문의 그 말을 글자 그대로 넣어 다시 부르세요');
     if (!L.length && !a.apt && a.all !== 'y' && !a.pay) return stop('things', 'things 에 사용자가 말한 숫자를 대상(home·new_loan·old_loan·me)마다 나눠 적어 다시 부르세요');
     const of = t => L.filter(x => x.type === t), pick = C => (C.length < 2 ? C[0] : use ? C.find(x => flat(x.what) === use) || null : null);
     /* 한 번만 말한 숫자를 두 대상에 적음 */
@@ -96,7 +101,7 @@
       if (t) says.push(`${wT(P)} ${koM(v)}만 계산했고, ${t}${/%$/.test(t) ? '는' : jo(t, '은', '는')} 넣지 않았어요.`); }
     else if (name === 'refi_calc') { const C = old.filter(x => x.amount > 0), B0 = pick(C); if (!B0) return C.length > 1 ? stop('use', '대출이 여럿이에요 — 갈아탈 대출의 what 을 use 에 적으세요') : ask('balance', '남은 대출금은 얼마인가요?'); if (!cnt(B0.amount)) return lack(+B0.amount, wT(B0)); a.balance = +B0.amount; if (B0.rate > 0 && rateIn(B0.rate, U)) a.cur_rate = +B0.rate; if (B0.years > 0 && yearsIn(B0.years, U)) a.years = +B0.years; if (nl && nl.rate > 0 && rateIn(nl.rate, U)) a.new_rate = +nl.rate; }
     else if (name === 'jeonse_loan') { r = needHome('deposit', 'deposit', 'dep', '전세 보증금은 얼마인가요?'); if (r) return r; if (me.income > 0) a.income = me.income * year(me); useRate(nl); }
-    else if (name === 'afford') { if (me.income > 0) a.income = me.income * year(me); const c = +me.amount || +me.budget || 0; if (c > 0) { if (!cnt(c)) return lack(c, '내 돈'); a.cash = c; } useRate(nl); if (pays.length) a.debt_pay = Math.round(pays.reduce((n, x) => n + x.pay / (x.per === 'year' ? 12 : 1), 0)); }
+    else if (name === 'afford') { const p0 = of('new_loan').find(x => x.pay > 0); if (p0) { if (!cnt(p0.pay)) return lack(p0.pay, '감당할 돈'); a.pay = Math.round(p0.pay / (p0.per === 'year' ? 12 : 1)); } if (me.income > 0) a.income = me.income * year(me); const c = +me.amount || +me.budget || 0; if (c > 0) { if (!cnt(c)) return lack(c, '내 돈'); a.cash = c; } useRate(nl); if (pays.length) a.debt_pay = Math.round(pays.reduce((n, x) => n + x.pay / (x.per === 'year' ? 12 : 1), 0)); }
     else { r = needHome('price', 'amount', 'price', name === 'comm_loan' || name === 'loan_limit' ? '사려는 집(상가·땅)의 매매가가 얼마인가요?' : '집(부동산) 매매가가 얼마인가요?'); if (r) return r;
       if (name === 'loan_limit') { if (me.income > 0) a.income = me.income * year(me); if (pays.length) a.debt = Math.round(pays.reduce((n, x) => n + x.pay * year(x), 0)); }
       if (name === 'loan_limit' || name === 'comm_loan') { useRate(nl); old.filter(x => x.rate > 0 && rateIn(x.rate, U)).forEach(x => says.push(`${wT(x)} 금리 연 ${+x.rate}%는 새 대출 금리로 쓰지 않았어요.`)); }
@@ -115,7 +120,7 @@
      '0건 확인'과 '못 찾음·자료 없음·조회 실패·아직 조회하지 않음'을 답이 서로 바꿔 말하던 것(장유 원룸 0건·김해 자료 없음·민락동 84㎡ 없음 — 셋 다 거래가 있었음) */
   const DATA = /^(area_trades|region_lease|nonres_rank|region_rank|budget_search|market_lookup|comm_price|trade_volume|price_trend|home_search|oneroom_rent|market_temp|region_stats|villa_gap|presale_deal)$/;
   const LOOK = { zero: ['0건 확인', '이 조건의 신고가 0건인 것을 확인했어요. 지역·기간·면적 조건을 함께 밝히고 "이 조건에서는 0건"이라고만 쓰세요'], name: ['이름을 찾지 못함', '조건에 맞는 이름·항목을 찾지 못한 것이에요. 거래가 없다는 뜻이 아니에요'], nodata: ['자료 없음', '집예보에 그 자료가 없어요. 거래가 없다는 뜻이 아니에요'], fail: ['조회 실패', '조회하지 못했어요. 거래가 없다는 뜻이 아니에요'], wait: ['아직 조회하지 않음', '조건이 맞지 않아 아직 조회하지 않았어요. 거래가 없다는 뜻이 아니에요'] };
-  function lookup(r) { if (!r || r.dup) return ''; const v = r.value && typeof r.value === 'object' ? r.value : {}; if (r.ok) { const T = (r.tradeTables || []).find(x => x && Array.isArray(x.rows)), t0 = T && T.sum && T.sum.n; return v.n === 0 || v.total === 0 || t0 === 0 || (v.wolse && v.jeonse && !v.wolse.n && !v.jeonse.n) ? 'zero' : 'found'; }
+  function lookup(r) { if (!r || r.dup) return ''; const v = r.value && typeof r.value === 'object' ? r.value : {}; if (r.ok && v.checked_all === false) return 'fail'; if (r.ok) { const T = (r.tradeTables || []).find(x => x && Array.isArray(x.rows)), t0 = T && T.sum && T.sum.n; return v.n === 0 || v.total === 0 || t0 === 0 || (v.wolse && v.jeonse && !v.wolse.n && !v.jeonse.n) ? 'zero' : 'found'; }
     const w = String(r.why || ''); return /^(nomatch|notfound|dong_unknown|gap)$/.test(w) ? 'name' : w === 'nodata' ? 'nodata' : /^(fail|error|timeout|empty|limit)$/.test(w) ? 'fail' : 'wait'; }
   const placeKey = x => [x.region, x.dong].filter(Boolean).join(' ') || String(x.q || '');
   /* 조회 하나의 조건 = 도구에 넣은 칸 전부. 화면에 보이는 모양만 정하는 칸(VIEW)만 뺌 — 여기에 없는 칸은, 앞으로 새로 생기는 칸도, 모두 비교에 들어감(칸을 하나씩 더하다가 신규·갱신, 직거래, 지번의 실패가 사라졌음).
@@ -133,7 +138,7 @@
     if (/^(jeonse|wolse)$/.test(String(a.deal))) { a.lease = a.deal; a.deal = 'rent'; } if (tool === 'nonres_rank' && !a.deal) a.deal = 'sale'; if (a.kind === 'off') a.kind = 'offi';
     Object.keys(a).sort().forEach(k => { const v = nv(a[k]); if (v) c[k] = v; }); return { tool, place, c }; }
   /** 실패 f 가 성공 g 로 풀리는지: 같은 도구(또는 기본 거래 도구 area_trades)이고, 같은 곳이고, 모든 칸이 같을 때만 */
-  const covers = (f, g, same) => (f.tool === g.tool || g.tool === 'area_trades') && (!f.place || (same ? same(f.place, g.place) : flat(f.place) === flat(g.place))) && [...new Set(Object.keys(f.c).concat(Object.keys(g.c)))].every(k => f.c[k] === g.c[k]);
+  const covers = (f, g, same) => (f.tool === g.tool || g.tool === 'area_trades') && (!f.place || (same ? same(f.place, g.place) : flat(f.place) === flat(g.place))) && [...new Set(Object.keys(f.c).concat(Object.keys(g.c)))].every(k => f.c[k] === g.c[k] || (k === 'lease' && !g.c[k] && g.tool === 'area_trades' && f.c.deal === 'rent'));   // 기본 거래 도구의 전월세 표에는 전세·월세가 따로 다 들어 있음(전세를 답하고도 '전세는 확인 못 함'을 덧붙이던 것)
   const DEALKO = { sale: '매매', rent: '전월세' }, VKO = { renew: { new: '신규', renew: '갱신' }, direct: { exclude: '직거래 제외', only: '직거래만' }, share: { exclude: '지분 제외', only: '지분만' }, lease: { jeonse: '전세', wolse: '월세' }, room: { 1: '원룸', 2: '투룸' } };
   const condSay = x => { const c = x.c, used = { kind: 1, deal: 1, lease: 1, months: 1, mode: 1, metric: 1 }, m = +c.months, L = [x.place, KINDKO[c.kind] || '', c.lease ? VKO.lease[c.lease] : DEALKO[c.deal] || '', m > 0 ? (m % 12 ? `최근 ${m}개월` : `최근 ${m / 12}년`) : '']; let etc = 0; Object.entries(c).forEach(([k, v]) => { if (used[k]) return; if (VKO[k] && VKO[k][v]) L.push(VKO[k][v]); else if (/^(use|zone|name)$/.test(k) || (k === 'jimok')) L.push(k === 'jimok' ? `지목 ${v}` : v); else if (/^(area|py)/.test(k)) L.push('말한 면적'); else if (/^(price|rent|deposit)_/.test(k)) L.push('말한 가격대'); else if (/^(from|to|period)$/.test(k)) L.push('말한 기간'); else etc = 1; }); if (etc) L.push('말한 조건'); return [...new Set(L.filter(Boolean))].join(' '); };
   /** 이 답에서 끝내 조회하지 못한 것: 조회 범위를 정하는 모든 칸이 같은 조회가 되었을 때만 풀린 것으로 봄.
@@ -190,7 +195,7 @@
   const SHORT = { assume: '가정한 값 한 줄(답 첫 문단에 밝힘)', from: '달력 시작 YYYY-MM("작년"은 1~12월). "최근 N개월"은 months', pyeong: "아파트 'N평대'의 N",
     py: "아파트 'N평(형)'의 N", py_min: "'N평 이상'", py_max: "'N평 이하'", area_free: '말한 면적과 일부러 다르게 찾을 때만', other: '어느 칸에도 없는 조건 그대로',
     area: '전용 ㎡(59㎡대는 59). 두 면적은 따로 부르기', area_min: 'N 이상', jibun: '지번', name: '단지·건물 이름 하나', price_min: '만 원, 매매가(전월세는 보증금)',
-    floor_min: '지하는 음수', built_min: '준공 연도', hh_min: '단지 세대수', land_min: '대지 ㎡', ppy_min: '3.3㎡당 만 원', zone: '용도지역', use: '건물 용도(근린생활·판매·업무·숙박·공장·창고·단독·다가구·분양권·입주권)' };
+    floor_min: '지하는 음수', built_min: '준공 연도', hh_min: '단지 세대수', land_min: '대지 ㎡', ppy_min: '3.3㎡당 만 원', zone: '용도지역', use: "건물 용도(꼬마빌딩을 물었으면 '꼬마빌딩'·근린생활·판매·업무·숙박·공장·창고·단독·다가구·분양권·입주권)" };
   /** 도구 설명에 칸 더하기(원래 정의는 바꾸지 않음) */
   function extend(defs) {
     return (defs || []).map(d => { const P = d.parameters && d.parameters.properties; if (!P) return d; const add = {};
@@ -198,11 +203,12 @@
       if (/^(area_trades|region_lease|nonres_rank|budget_search|trade_volume|comm_price|oneroom_rent|price_trend|market_lookup|home_search)$/.test(d.name)) add.kind_changed = { type: 'string', enum: ['y'], description: d.name === 'area_trades' ? '부동산 종류를 바꿔 물었으면 y' : '앞에서 이야기한 부동산 종류를 사용자가 바꿔 물었을 때만 y' };
       if (d.name === 'nonres_rank') add.want = { type: 'string', enum: ['rank', 'level'], description: '사용자가 묻는 것 — rank: 어디·무엇이 가장 비싼지(싼지)·순위·후보 · level: 얼마인지(시세·가격 수준)' };
       if (d.name === 'oneroom_rent') add.room_said = { type: 'string', description: '원룸·투룸(33㎡ 이하 등)이라고 말한 사용자 글자 그대로. 말하지 않았으면 이 도구를 부르지 말고 area_trades(deal rent)' };
-      const SL = SLOTS[d.name]; if (SL) { add.things = THINGS; add.unsure = UNSURE; add.use = USE; }
-      const P1 = SL ? Object.fromEntries(Object.entries(P).filter(([k]) => SL.indexOf(k) < 0)) : P, must = (hasPlace(P) ? ['place_src'] : []).concat(SL ? ['things', 'unsure'] : [], add.want ? ['want'] : [], add.room_said ? ['room_said'] : []);
+      const SL = SLOTS[d.name]; if (SL) { add.things = THINGS; add.unsure = UNSURE; add.use = USE; add.asked = ASKED; }
+      if (/^(acq_tax|closing_costs)$/.test(d.name)) add.own_said = { type: 'string', description: '집 수(첫 집·처음 산다·무주택·1채 있다 등)를 말한 사용자 글자 그대로. 말하지 않았으면 빈 글자 — 그때는 집 수·첫 집 칸을 비움' };
+      const P1 = SL ? Object.fromEntries(Object.entries(P).filter(([k]) => SL.indexOf(k) < 0)) : P, must = (hasPlace(P) ? ['place_src'] : []).concat(SL ? ['asked', 'things', 'unsure'] : [], add.own_said ? ['own_said'] : [], add.want ? ['want'] : [], add.room_said ? ['room_said'] : []);
       if (d.name === 'area_trades') { add.py = PYN; add.py_min = { type: 'integer', description: "아파트 'N평 이상'" }; add.py_max = { type: 'integer', description: "아파트 'N평 이하'" }; }
       if (d.name === 'area_trades') Object.entries(SHORT).forEach(([k, v]) => { const p = add[k] || P[k]; if (p) add[k] = Object.assign({}, p, { description: v }); });
-      if (!Object.keys(add).length && !ROLE[d.name]) return d;
+      if (!Object.keys(add).length && !ROLE[d.name]) return d; if (SL && CALC_D[d.name]) return Object.assign({}, d, { description: CALC_D[d.name] + IN, parameters: Object.assign({}, d.parameters, { properties: Object.assign({}, P1, add), required: (d.parameters.required || []).filter(k => SL.indexOf(k) < 0).concat(must) }) });
       return Object.assign({}, d, ROLE[d.name] ? { description: ROLE[d.name] + ' ' + String(d.description || '') } : {}, { parameters: Object.assign({}, d.parameters, { properties: Object.assign({}, P1, add), required: (d.parameters.required || []).filter(k => !SL || SL.indexOf(k) < 0).concat(must) }) }); });
   }
   /** 조회 직전 맞춤. o = state 의 것 + { place: 글 → { codes:[…], sido, name, dong, amb } | null, here: 지금 있는 곳 글자, did: 이번 턴에 조회한 곳, hasDong, guName } → { args, scope } | { stop: 결과 } */
@@ -213,8 +219,9 @@
     const words = [o.now].concat((o.before || []).slice().reverse()), quoted = (x, L) => !!x && L.some(w => flat(w).indexOf(flat(x)) >= 0), pl = x => { const L = (o.places ? o.places(x) : []).filter(Boolean); if (L.length) return L; const p = o.place(x); return p ? [p] : []; };
     const nmZ = z => z.dong || z.name, wide = (z, more) => { scope = `이 자료는 ${P.name} 전체 값이에요 — '${nmZ(z)}' 값이라고 쓰지 말고, ${nmZ(z)}만의 값은 없다고 밝히세요`; show = more || `${P.name} 전체 값이에요 — ${nmZ(z)}만의 값은 이 자료에 없어요.`; };
     /** 사용자는 동까지 말했는데 시·군·구로 부름: 동 칸이 있으면 동을 넣게, 없으면 동을 지원하는 도구로, 그런 도구가 없으면 넓은 값이라고 밝힘 */
-    const narrow = z => { if (!z || !z.dong || P.dong || !overlap(P, z) || a.near || (a.dongs && a.dongs.length)) return null; if (src === 'wider') { wide(z, `${z.dong}${jo(z.dong, '을', '를')} 포함한 ${P.name} 전체 값이에요.`); return null; }
-      if (o.hasDong || !a.region) return stop('place_dong', `지금 이야기하는 곳은 '${z.dong}'이에요 — ${o.hasDong ? 'dong 을 넣어' : 'q 에 그 동 이름을 넣어'} 다시 부르세요(사용자가 더 넓게 보자고 했으면 place_src=wider)`);
+    const narrow = z => { if (!z || !z.dong || P.dong || !overlap(P, z) || a.near || (a.dongs && a.dongs.length)) return null; /* 넓게 보자는 말은 이번 질문에 실제로 있거나(그 동 이름 자체는 근거가 아님), 앞에서 이미 넓은 범위로 보던 중일 때만('만촌동' 다음 '상가는 얼마야'를 수성구 전체로 답하던 것) */
+      if (src === 'wider' && said && flat(said).indexOf(flat(z.dong)) < 0 && (quoted(said, [o.now]) || o.lastWide)) { wide(z, `${z.dong}${jo(z.dong, '을', '를')} 포함한 ${P.name} 전체 값이에요.`); return null; }
+      if (o.hasDong || !a.region) return stop('place_dong', `지금 이야기하는 곳은 '${z.dong}'이에요 — ${o.hasDong ? 'dong 을 넣어' : 'q 에 그 동 이름을 넣어'} 다시 부르세요(사용자가 더 넓게 보자고 했으면 place_src=wider 와 함께 place_said 에 넓게 보자고 한 이번 말을 그대로)`);
       if (name === 'price_trend' && !(o.did || []).some(x => flat(x).indexOf(flat(z.dong)) >= 0)) return stop('place_scope', `price_trend 는 시·군·구까지만 있어 '${z.dong}'만의 오름·내림은 답하지 못해요 — area_trades(kind apt, region '${P.name}', dong '${z.dong}')를 불러 1년 전 비교(yoy)로 답하세요. 그다음에 구 전체와 견주려면 price_trend 를 다시 부르세요`);
       wide(z); return null; };
     /* 이번 말에 적었지만 빼라고 한 곳('만촌동 말고')은 '이번에 말한 곳'이 아님 */
@@ -247,6 +254,7 @@
           if (W && W.cmp && at !== 0 && W.ok.has(0) && !(o.did || []).some(x => { const d = o.place(x); return G[0].L.some(z => eq(d, z)) || nmOf(G[0].L).some(n => flat(x).indexOf(flat(n)) >= 0); })) return no(`여러 곳을 견주는 질문이에요 — ${names(G.slice(0, 1))}부터 조회하고, 그다음에 ${names(G.filter((g, i) => i && W.ok.has(i)))}을 조회하세요`); }
         const told = L => !!P && L.some(w => pl(w).some(z => !z.amb && (P.dong ? overlap(P, z) && (z.dong || !dongIn(w) ? !!z.dong : true) : overlap(P, z) && !z.dong)));
         if (dongIn(o.now) && gu.some(z => same(P, z))) q = P;
+        else if (src === 'wider' && quoted(said, [o.now]) && words.slice(1).some(w => pl(w).some(z => !z.amb && overlap(P, z)))) q = P;
         else if ((src === 'before' || src === 'wider') && (told(words.slice(1)) || words.slice(1).some((w, i) => dongIn(w) && words.slice(i + 1).some(y => pl(y).some(z => !z.amb && same(P, z)))))) q = P;
         else {
           if (src !== 'now' && src !== 'before' && src !== 'wider') return stop('place_src', "place_src(now·before·here·none)와 place_said(지역을 말한 사용자 글 그대로)를 넣어 다시 부르세요");
@@ -263,6 +271,8 @@
       if (TK.length && okK.length && !TK.some(k => okK.some(z => g(z) === g(k)))) { const ko = L => [...new Set(L)].map(k => KINDKO[k] || k).join('·');
         if (args1.kind_changed !== 'y') return stop('kind_conflict', `지금 이야기하는 부동산 종류는 ${ko(okK)}인데 ${ko(TK)} 자료를 부르려 했어요 — ${ko(okK)}을(를) 다루는 도구로 다시 부르세요(그런 자료가 없으면 없다고 밝히기). 사용자가 ${ko(TK)}(으)로 바꿔 물은 것이 분명하면 kind_changed=y 를 넣어 다시 부르세요`);
         show = [show, `앞에서 이야기한 ${ko(okK)}${jo(ko(okK), '이', '가')} 아니라 ${ko(TK)} 자료예요.`].filter(Boolean).join(' '); scope = [scope, `${ko(okK)}이(가) 아니라 ${ko(TK)} 자료예요 — 첫 문장에 종류를 밝히세요`].filter(Boolean).join(' · '); } }
+    /* 꼬마빌딩은 규모·금액 기준이 있는 말 — 통건물 전체 값(서초구 119억)을 꼬마빌딩 시세로 답하던 것. AI 가 기준 칸을 비웠으면 한 번 알림(값은 AI 가 넣은 칸으로만) */
+    if (name === 'area_trades' && a.kind === 'building' && !/꼬마/.test(String(a.use || '') + String(a.other || '')) && !a.price_min && !a.price_max && !a.area_under && !a.area_max && /꼬마\s*빌딩|꼬빌/.test([o.now].concat((o.before || []).slice(-3)).join(' ')) && !/전체/.test(String(a.use || ''))) return stop('kkoma', "사용자가 꼬마빌딩을 물었어요 — use 에 '꼬마빌딩'을 넣어 다시 부르세요(지역에 맞는 금액·연면적 기준으로 걸러 가운데값을 내요). 통건물 전체를 물은 것이면 use 에 '통건물 전체'");
     if (name === 'nonres_rank' && args1.want === 'level' && !/^(rent|jeonse)$/.test(String(a.kind || ''))) return stop('use_tool', '얼마인지(가격 수준)를 물었어요 — 순위 표에는 가운데값이 없어요. area_trades 를 같은 지역·종류로 불러 가운데값·건수·기간으로 답하세요');
     if (name === 'oneroom_rent' && !quoted(String(args1.room_said || '').trim(), words)) return stop('use_tool', `사용자가 원룸·투룸이라고 말하지 않았어요 — 33㎡ 이하만 본 값을 전체 값처럼 쓰지 않게, area_trades(kind ${state(o, '').kind && state(o, '').kind.v.indexOf('offi') >= 0 ? 'offi' : 'villa'}, deal rent, lease wolse)로 같은 지역을 부르세요`);
     if (name === 'region_lease' && a.mode === 'rank') scope = [scope, '이 표는 전세가율이 높은 순서예요 — 수익률 순위가 아니므로 이 표에서 수익률 1위를 고르지 마세요'].filter(Boolean).join(' · ');

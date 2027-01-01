@@ -699,7 +699,7 @@
       const start = build(req || {}), pick = req && (req.tier === 'luna' || req.tier === 'sol') ? { tier: req.tier, why: 'retry' } : pickModel(req || {}, 'chat'),   // tier: v2 재시도 때 다른 모델로(assistant-v2)
         defs = req && req.noTools ? [] : req && req.lean ? (root.JDJ_ACON || require('./asst-contract.js')).extend(toolDefs()) : toolDefs();   // noTools: 비교 시험 '도구 없는 같은 모델'(v2 시험 브라우저만)
       /* 숫자 확인 허용 글: 사용자 글 + 비서가 이미 보낸 소식 카드(k:'card' — 대표 12/8 '아침 카드 숫자를 이어서 설명') + 오늘 날짜 */
-      const userTexts = [String((req && req.text) || '')].concat((req && req.turns || []).filter(x => x && (x.r === 'u' || x.k === 'card')).map(x => String(x.t || ''))).concat([String((req && req.today) || ''), String((req && req.known) || ''), String((req && req.ctab) || '')]);   // 조건표(사용자 말·비서가 앞서 말한 숫자)도 숫자 근거   // 기억한 조건(최근 대화 밖에서 사용자가 말한 현금·연봉)도 숫자 근거
+      const userTexts = [String((req && req.text) || '')].concat((req && req.turns || []).filter(x => x && (x.r === 'u' || x.k === 'card')).map(x => String(x.t || ''))).concat([String((req && req.today) || ''), String((req && req.known) || ''), String((req && req.ctab) || ''), String((req && req.allow) || '')]);   // 조건표(사용자 말·비서가 앞서 말한 숫자)도 숫자 근거   // 기억한 조건(최근 대화 밖에서 사용자가 말한 현금·연봉)도 숫자 근거
       const results = [], srcs = [], lat = { srv: [], tool: 0, pre: +(req && req.preMs) || 0, preN: 0, preFail: '' };
       const slimOf = (out, cap) => slimJSON(out, cap || 6000);   // 글자 수로 자르지 않고 구조로 줄임(JSON 이 깨지지 않게 · need·ask 는 늘 전달)
       let items = null, won = 0, tier = pick.tier, model = '', fix = null, fixed = 0, qn = 0, meta = null, metaN = 0, dropped0 = [], round0 = 1, dupStop = false;   // v144 미리 계산은 후보(start.cand)라 더는 round 2 로 건너뛰지 않음
