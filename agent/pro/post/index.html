@@ -154,7 +154,9 @@ async function make(){
   if (!B.g){ $('err').textContent = '지역을 골라 주세요.'; return; }
   $('make').disabled = true;
   try {
-    const D = await fetch((MODE === 'week' ? KIT : DATA + 'brief/') + B.g + '.json', {cache:'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null);
+    let lost = false;   // 연결 실패·서버 오류 — 404(정말 없음)와 가름(1/2)
+    const D = await fetch((MODE === 'week' ? KIT : DATA + 'brief/') + B.g + '.json', {cache:'no-cache'}).then(r => r.ok ? r.json() : (lost = r.status !== 404, null)).catch(() => { lost = true; return null; });
+    if (lost){ $('err').textContent = '이 지역 자료를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.'; return; }
     SRC = PT.source(D, MODE);
     if (!SRC.rows){ $('err').textContent = SRC.miss; return; }
     SEED = SRC.seed >>> 0;

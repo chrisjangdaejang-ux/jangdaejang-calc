@@ -275,7 +275,7 @@ body.rtop #app>h1,body.rtop #app>.lead,body.rtop #app>.tabs,body.rtop #inBox{dis
     var x = sggOf(c);
     $('em').disabled = !x; $('em').innerHTML = x ? opt('', '읍·면·동 고르기') + x.g.e.slice().sort(ko).map(function (e) { return opt(e, e, e === sel); }).join('') : opt('', '시·군·구를 먼저 골라요');
   }
-  function loadSgg(c) { if (!CACHE[c]) CACHE[c] = J(JB.DATA + 'data/land/' + c + '.json'); return CACHE[c]; }
+  function loadSgg(c) { if (!CACHE[c]) CACHE[c] = J(JB.DATA + 'data/land/' + c + '.json').catch(function (e) { delete CACHE[c]; throw e; }); return CACHE[c]; }   // 한 번 실패해도 다시 누르면 다시 받음
   function fillJimok(d, emd) {
     var keep = $('jm').value, e = d.e[emd], ks = Object.keys((e && e.pj) || {});
     Object.keys(d.pj || {}).forEach(function (k) { if (ks.indexOf(k) < 0) ks.push(k); });
@@ -444,7 +444,7 @@ body.rtop #app>h1,body.rtop #app>.lead,body.rtop #app>.tabs,body.rtop #inBox{dis
   J(JB.DATA + 'data/land/index.json').then(function (ix) {
     IX = ix; fillSido('');
     var q = new URLSearchParams(location.search), c = q.get('c'), e = q.get('e');
-    if (c && sggOf(c)) { setPlace(c, e); if (e) loadSgg(c).then(function () { run(false); }); }
+    if (c && sggOf(c)) { setPlace(c, e); if (e) loadSgg(c).then(function () { run(false); }).catch(function () { $('msg').textContent = '이 동네 자료를 불러오지 못했어요. 거래가 없다는 뜻이 아니에요. 잠시 뒤 다시 눌러 주세요.'; }); }
   }).catch(function () { $('sd').innerHTML = opt('', '자료를 불러오지 못했어요'); $('msg').textContent = '자료를 불러오지 못했어요. 잠시 뒤 새로 고침해 주세요.'; });
 })();
 </script>
