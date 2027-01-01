@@ -11,6 +11,11 @@
   const MK = 'jdjVoiceMode', NK = 'jdjVoiceNote', PV = 'jdjPvVoice', OK = 'jdjVoiceOk';
   const UNSUP = '이 브라우저는 말로 묻기를 지원하지 않아요. 크롬(Chrome)·삼성 인터넷·사파리 최신판에서 열거나, 휴대폰 키보드의 마이크 단추로 말해 글자로 넣어 주세요.';
   const DENIED = '마이크 사용이 막혀 있어요. 주소창 왼쪽 자물쇠(또는 ⓘ) 단추 → 권한 → 마이크를 \'허용\'으로 바꾼 뒤 다시 눌러 주세요. 글로 적어 물어도 돼요.';
+  /* 집예보 앱 안(window.ZyApp): 주소창이 없으므로 휴대폰 설정의 앱 권한으로 안내하고, [휴대폰 설정 열기]로 바로 가게(아래 attach) */
+  const DENIED_APP = '마이크 사용이 꺼져 있어요. 아래 [휴대폰 설정 열기] → 권한에서 마이크를 허용한 뒤 돌아와 다시 눌러 주세요. 글로 적어 물어도 돼요.';
+  const DENIED_IOS = '마이크나 음성 인식 사용이 꺼져 있어요. 아래 [휴대폰 설정 열기]에서 마이크와 음성 인식을 켠 뒤 돌아와 다시 눌러 주세요. 글로 적어 물어도 돼요.';
+  const app = () => { const Z = root.ZyApp; return Z && Z.isApp ? Z : null; };
+  const denied = () => { const Z = app(); return !Z ? DENIED : Z.platform === 'ios' ? DENIED_IOS : DENIED_APP; };
   const NOTICE = '말한 내용은 글자로 바꾸려고 쓰시는 브라우저 회사(구글·애플 등) 서버를 거칠 수 있어요. 집예보는 목소리를 받거나 저장하지 않아요.';
   /* 처음 말로 묻기 전 안내·동의(대표 지시 2026-12-02). 실제 처리와 같은 내용만 — 엔진 docs/legal/2026-12-02-voice-ai-privacy.md 표와 일치.
      판(VER)을 올리면 이미 동의한 분께도 다시 보여 줌. 동의 기록은 이 기기에만(서버로 보내지 않음) */
@@ -172,7 +177,7 @@
             /* 아이폰 사파리: 이어 듣기(다시 시작)는 누름 없이 막힐 수 있음('not-allowed'·'service-not-allowed') — 이미 들은 말이 있으면 버리지 않고 거기서 끝(글은 입력칸에 남음) */
             if (restarts > 0 || text()) { ended = true; return; }
             if (done) return; done = true; ended = true; listen.cur = null; listen.ctl = null;
-            reject(new Error(c === 'audio-capture' ? '마이크를 찾지 못했어요. 마이크가 연결돼 있는지 확인하거나 글로 적어 주세요.' : DENIED));
+            reject(new Error(c === 'audio-capture' ? '마이크를 찾지 못했어요. 마이크가 연결돼 있는지 확인하거나 글로 적어 주세요.' : denied()));
           }
           /* no-speech·network·aborted 등은 onend 에서 다시 듣기(이용자가 끝내기 전까지) */
         };
@@ -274,6 +279,12 @@
       if (b.dataset.ok === '1') { setConsent(extAI(o.from)); if (root.jdjStat) try { root.jdjStat('feature_use', { feature: 'voice_consent', from: o.from || '' }); } catch (e2) {} btn.click(); }
       else { msg.textContent = '글로 적어 물어보셔도 돼요.'; }
     });
+    /* 앱에서 마이크가 꺼져 있을 때만: 안내 바로 옆에 [휴대폰 설정 열기] */
+    const setBtn = m => {
+      const Z = app(); if (!Z || !Z.openSettings || !msg0 || m !== denied()) return;
+      const b = doc.createElement('button'); b.type = 'button'; b.className = 'jv-stop'; b.textContent = '휴대폰 설정 열기'; b.addEventListener('click', () => Z.openSettings());
+      msg0.appendChild(doc.createTextNode(' ')); msg0.appendChild(b);
+    };
     const coarse = () => !!(root.matchMedia && root.matchMedia('(pointer: coarse)').matches);
     const setBusy = on => {
       busy = on; cl(btn, 'on', on); if (live) live.hidden = !on;
@@ -304,7 +315,7 @@
       const put = t => { o.input.value = (before ? before + ' ' : '') + t; paintSwap(); };
       let text = '', cancelled = false;
       try { text = await listen(put); }
-      catch (err) { const m = err && err.message || ''; if (!m) cancelled = true; else if (AFTER !== 'cancel') msg.textContent = m; }
+      catch (err) { const m = err && err.message || ''; if (!m) cancelled = true; else if (AFTER !== 'cancel') { msg.textContent = m; setBtn(m); } }
       o.input.placeholder = ph;
       const act = AFTER; AFTER = null;
       setBusy(false);
