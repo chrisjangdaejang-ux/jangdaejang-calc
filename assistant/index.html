@@ -1298,8 +1298,8 @@ html body.gchat-on .jtab{display:flex!important}
     return out;
   }
   /* 제목에서 큰 숫자 뽑기. 1/1 대표 화면: '1세대 1주택 … 14억원'에서 가구 구분인 '1세대'가 수량처럼 떴음('1세대 · 14억원').
-     지우는 것은 두 가지뿐(ChatGPT #1016): 세법의 '1세대 N주택·다주택'(뒤가 '주택형'이면 평면 종류라 남김) · 상품 이름 '실손 N세대'·'N세대 실손/이동통신/전기차'(1~5세대처럼 범위·나열 포함). 나머지 세대수는 모두 수량으로 봄 */
-  function newsNum(title) { var t = String(title).replace(/(^|[^\d,.])1\s*세대\s*(?:\d+\s*주택(?!형)|다주택)/g, '$1 ').replace(/(실손(?:의료)?(?:보험)?\s*)\d(?:\s*[~∼〜·,\-–]\s*\d)*\s*세대/g, '$1').replace(/(^|[^\d,.])\d(?:\s*[~∼〜·,\-–]\s*\d)*\s*세대(?=\s*(?:실손|이동통신|전기차))/g, '$1 '), m = t.match(/[\d][\d,.]*\s*(?:가구|세대|곳|건|억(?:\s*[\d,]+만)?\s*원?|만\s*원|%|%p|개|채)/g); return m ? m.slice(0, 2).join(' · ') : ''; }
+     지우는 것은 두 가지뿐(ChatGPT #1016): 세법의 '1세대 N주택·다주택'(뒤가 '주택형'이면 평면 종류라 남김) · 보험 이름 '실손 N세대'·'N세대 실손'(1~5세대처럼 범위·나열 포함). 그 밖의 세대수는 모두 수량으로 보고 남김 */
+  function newsNum(title) { var t = String(title).replace(/(^|[^\d,.])1\s*세대\s*(?:\d+\s*주택(?!\s*형)|다주택)/g, '$1 ').replace(/(실손(?:의료)?(?:보험)?\s*)\d(?:\s*[~∼〜·,\-–]\s*\d)*\s*세대/g, '$1').replace(/(^|[^\d,.])\d(?:\s*[~∼〜·,\-–]\s*\d)*\s*세대(?=\s*실손)/g, '$1 '), m = t.match(/[\d][\d,.]*\s*(?:가구|세대|곳|건|억(?:\s*[\d,]+만)?\s*원?|만\s*원|%|%p|개|채)/g); return m ? m.slice(0, 2).join(' · ') : ''; }
   function omBody(m) {
     var H = function (t) { return OMX ? OMX.html(t) : esc(t); }, t = String(m.t || '');
     if (!m.at || dk(m.at) !== TODAY) return H(t).replace(/(^|\n)(출처\s*[:：][^\n]*)/g, '$1<details class="om-src"><summary>출처 보기</summary>$2</details>');
