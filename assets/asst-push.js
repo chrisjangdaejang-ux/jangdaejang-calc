@@ -89,6 +89,13 @@
   function hexOf(t) { try { return root.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(t))).then(function (h) { return Array.prototype.map.call(new Uint8Array(h), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }).catch(function () { return ''; }); } catch (e) { return Promise.resolve(''); } }
   function proof(a, ep) { return /^[A-Za-z0-9_-]{16,32}$/.test(String(a || '')) ? hexOf(a + '|' + ep) : Promise.resolve(''); }
   function proofOff(a, id) { return proof(a, 'off|' + id); }
+  /** 이 휴대폰에 깔린 집예보 앱으로 지금 화면을 여는 주소(#1017). 이 브라우저의 기기 번호와, 이 기기에만 있는 auth 로 만든 한 번 쓰는 증명(auth 자체는 넣지 않음)을 함께 넘김
+      → intent 주소는 같은 휴대폰의 앱만 열 수 있으므로, 앱이 서버에 '같은 휴대폰'이라고 확실하게 알릴 수 있음. 알림을 켠 기기가 아니면 증명 없이 화면만 엶 */
+  function appLink(path) {
+    var s = load(), b = new Uint8Array(16); root.crypto.getRandomValues(b);
+    var n = Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''), q = 'p=' + encodeURIComponent(path || '');
+    return (s.id && !s.bad ? proof(s.a, 'same|' + n) : Promise.resolve('')).then(function (p) { return 'intent://open?' + q + (p ? '&w=' + s.id + '&n=' + n + '&s=' + p : '') + '#Intent;scheme=zipyebo;package=com.zipyebo.app;end'; });
+  }
   function keep(id, a, k) { try { var T = root.JDJ_ATHREAD; if (T && T.kvSet) T.kvSet('pset', id && a ? { id: id, a: a, vk: String(k || '') } : null); } catch (e) {} }
   /** 구독 얻기: 있으면 그대로, 다른 열쇠로 만든 옛 구독이거나 renew 면 끊고 새로 */
   function take(r, k, renew) {
@@ -259,7 +266,7 @@
     }).catch(function () { return { ok: false, why: 'support' }; });
   }
 
-  var API = { dgOf: dgOf, idOf: idOf, STORE: STORE, support: support, ios: ios, standalone: standalone, state: state, subscribe: subscribe, keysOf: keysOf, unsubscribe: unsubscribe, touch: touch, heal: heal, tend: tend, offLeft: function () { return offList().length; }, proof: proof, test: test, subBody: subBody, unsubBody: unsubBody, openBody: openBody };
+  var API = { dgOf: dgOf, idOf: idOf, STORE: STORE, support: support, ios: ios, standalone: standalone, state: state, subscribe: subscribe, keysOf: keysOf, unsubscribe: unsubscribe, touch: touch, heal: heal, tend: tend, offLeft: function () { return offList().length; }, proof: proof, appLink: appLink, test: test, subBody: subBody, unsubBody: unsubBody, openBody: openBody };
   root.JDJ_APUSH = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

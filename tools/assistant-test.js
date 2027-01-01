@@ -305,7 +305,7 @@ check('열쇠 만들기 화면: 브라우저 안에서만(서버로 보내지 �
 /* ---------- ⑥ 서버 v85(알림 신청 보관·180일 정리) ---------- */
 const gsSrc = read('tools/agent-backend.gs');
 check('서버: 파일 맨 위 v85 변경 요약', gsSrc.indexOf('v85 변경 요약') > 0 && gsSrc.indexOf('v85 변경 요약') < gsSrc.indexOf('v84 변경 요약'));
-check('서버: 알림신청 칸은 정해진 것뿐(기기번호·알림주소·아침·지역·만든날·마지막도착·마지막열림 + v169 키(기기 공개 키)·대표(운영자 계정 표시)·계정(되돌릴 수 없는 표식 — 대표 12/29 21:22))', /PUSHH = \['기기번호', '알림주소', '아침', '지역', '만든날', '마지막도착', '마지막열림', '키', '대표', '계정'\]/.test(gsSrc) && /const PUSH_OPEN = true;/.test(gsSrc) && /PUSH_KEEP_DAYS = 180/.test(gsSrc));
+check('서버: 알림신청 칸은 정해진 것뿐(기기번호·알림주소·아침·지역·만든날·마지막도착·마지막열림 + v169 키(기기 공개 키)·대표(운영자 계정 표시)·계정(되돌릴 수 없는 표식 — 대표 12/29 21:22)·같은폰(무작위 표시 #1017))', /PUSHH = \['기기번호', '알림주소', '아침', '지역', '만든날', '마지막도착', '마지막열림', '키', '대표', '계정', '같은폰'\]/.test(gsSrc) && /const PUSH_OPEN = true;/.test(gsSrc) && /PUSH_KEEP_DAYS = 180/.test(gsSrc));
 check('서버: 180일 정리는 알림신청 시트만(다른 시트를 지우지 않음)', (() => { const b = gsSrc.slice(gsSrc.indexOf('function pushPrune'), gsSrc.indexOf('function pushPrune') + 1200); return /getSheetByName\(SH_PUSH\)/.test(b) && !/getSheetByName\((?!SH_PUSH)/.test(b) && !/deleteSheet|clear\(/.test(b); })());
 const GS = require('./gs-harness')({ now: '2026-12-04T09:00:00+09:00' });
 GS.props.PUSH_TOKEN = 'T'.repeat(32);
@@ -314,7 +314,7 @@ const r1 = GS.post({ action: 'pushSub', e: EP, m: 1, g: [], pv: 0 });
 check('서버: 전체 공개(대표 12/29 10:28) — 초대 없이 신청 받음', r1.ok === true && GS.sheets['알림신청'].rows.length === 2);
 const r2 = GS.post({ action: 'pushSub', e: EP, m: 1, g: ['99110', 'x', '11680', '11650', '11710'], pv: 1, apt: '시험숲마을', name: '홍길동' });
 const prow = GS.sheets['알림신청'].rows[1];
-check('서버: 미리 보기 신청 → 기기 번호만 돌려줌 · 저장 칸 10개(키·대표·계정은 비어 있음) · 이름·단지 등 다른 값 저장 안 함 · 코드 최대 3개', r2.ok && /^[0-9a-f]{32}$/.test(r2.id) && prow.length === 10 && prow[7] === '' && prow[8] === '' && prow[9] === '' && !/시험숲마을|홍길동/.test(JSON.stringify(GS.sheets)) && prow[3] === '99110,11680,11650', prow);
+check('서버: 미리 보기 신청 → 기기 번호만 돌려줌 · 저장 칸 11개(키·대표·계정·같은폰은 비어 있음) · 이름·단지 등 다른 값 저장 안 함 · 코드 최대 3개', r2.ok && /^[0-9a-f]{32}$/.test(r2.id) && prow.length === 11 && prow[7] === '' && prow[8] === '' && prow[9] === '' && prow[10] === '' && !/시험숲마을|홍길동/.test(JSON.stringify(GS.sheets)) && prow[3] === '99110,11680,11650', prow);
 check('서버: 푸시 중계 주소가 아니면 거절', GS.post({ action: 'pushSub', e: 'https://evil.example/x', pv: 1 }).ok === false);
 check('서버: 목록 읽기는 비밀 토큰이 맞아야(GitHub Actions 전용)', GS.post({ action: 'pushList', tok: 'wrong', mode: 'm' }).ok === false && (() => { const L = GS.post({ action: 'pushList', tok: 'T'.repeat(32), mode: 'm' }); return L.ok && L.total === 1 && L.items[0].e === EP && Object.keys(L.items[0]).sort().join() === 'e,id'; })());
 check('서버: 중요 알림 목록은 코드가 겹치는 기기만', GS.post({ action: 'pushList', tok: 'T'.repeat(32), mode: 'u', g: ['11650'] }).total === 1 && GS.post({ action: 'pushList', tok: 'T'.repeat(32), mode: 'u', g: ['26110'] }).total === 0);

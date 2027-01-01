@@ -3,6 +3,7 @@
    한 번에 한 요청씩 처리(Durable Object) → 구글 서버의 잠금(withLock)과 같은 효과. 응답 경로에서 구글 서버를 기다리지 않음. */
 import { DurableObject } from 'cloudflare:workers';
 import { makeEnv } from './gasenv.js';
+import { urgentApp, urPhase } from './urgent.js';
 import { dailyMorning, dailyRid, phaseOf, FCM_REST } from './morning.js';
 const DAILY_RETRY = 20, DAILY_WAIT = 10000, dayOf = t => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);   // 연결 문제로 멈추면 10초 뒤 다시, 잇달아 20번까지(09:00 전에만)
 
@@ -29,7 +30,15 @@ export class Ledger extends DurableObject {
     if (await this.ctx.storage.getAlarm() == null) await this.ctx.storage.setAlarm(Date.now() + 100);
     return true;
   }
+  /** 앱 기기 중요 알림(18:10~) 이어 보내기 — 'urgent-app' 이름의 객체만(아침 원고·예산 장부와 따로). 같은 날 시간 안에서만, 쉬는 중이면 1분 뒤 다시 */
+  async urgentArm() { await this.ctx.storage.put('urgent', { n: 0 }); if (await this.ctx.storage.getAlarm() == null) await this.ctx.storage.setAlarm(Date.now() + 100); return true; }
+  async urgentRun(u) {
+    const st = this.ctx.storage; let r = null; if (urPhase(Date.now()) && u.n < 400) { try { r = await urgentApp(this.env, Date.now()); } catch (e) { r = { act: 'skip', why: 'err' }; } console.log('ur', JSON.stringify(r)); }
+    const at = r && r.more ? Date.now() + 500 : r && r.wait ? Date.now() + FCM_REST + 1000 : 0;
+    if (at && urPhase(at)) { await st.put('urgent', { n: u.n + 1 }); await st.setAlarm(at); } else await st.delete('urgent');
+  }
   async alarm() {
+    const ur = await this.ctx.storage.get('urgent'); if (ur) return this.urgentRun(ur);
     const st = this.ctx.storage, d = await st.get('daily'); if (!d) return;
     let r = null;
     if (phaseOf(Date.now()) === 'send' && d.n < 400) { try { r = await dailyMorning(this.env, Date.now(), { run: d.run, pend: d.pd === dayOf(Date.now()) ? d.pend : undefined }); } catch (e) { r = { act: 'skip', why: 'err' }; } console.log('dy', JSON.stringify(r)); }
