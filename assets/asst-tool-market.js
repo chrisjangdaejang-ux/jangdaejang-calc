@@ -159,7 +159,7 @@
     const [v, o, d] = await Promise.all([L('rent/v/' + code), L('rent/o/' + code), L('rent/d/' + code)]);
     const f = { v, o, d }, m = v || o || d; if (!m) return { ok: false, why: 'nodata', value: { code } };
     const band = a.band === '2' ? '2' : '1', B = O.bandOf(band), to = m.to;
-    const deals = O.rentDeals(f, { band, dong: a.dong || '', to });
+    const DL = String(a.dong || '').split(',').map(x => x.trim()).filter(Boolean), deals = DL.length > 1 ? O.rentDeals(f, { band, dong: '', to }).filter(x => DL.indexOf(x.dong) >= 0) : O.rentDeals(f, { band, dong: a.dong || '', to });   // 여러 법정동(생활권·행정동 묶음)
     const got = [v && v.v, o && o.v, d && d.v, E && E.dataAt].map(x => PD && PD.ymdOf ? PD.ymdOf(x) : '').find(Boolean) || '';
     const win = O.priceWindow([v, o, d], got), st = win ? O.rentStats(deals, win) : O.rentStats(deals, O.closedTo(to), 12);
     const w = st.wolse, j = st.jeonse, conv = (j.n >= 3 && w.n >= 3) ? O.convRate(j.dep.med, w.dep.med, w.rent.med) : null;

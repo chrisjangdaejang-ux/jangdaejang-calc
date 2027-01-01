@@ -59,7 +59,7 @@
     const to = String(doc.to || '');
     let list = C.filter(C.decode(doc), { types: { c: true, g: true }, years: 3, to });
     const dong = a.dong ? String(a.dong).replace(/\s+/g, '') : '';
-    if (dong) { const dl = list.filter(d => String(d.dong || '').replace(/\s+/g, '').indexOf(dong) === 0); if (dl.length) list = dl; else return { ok: false, why: 'nomatch', value: { msg: `${dong}에는 최근 3년 상가·건물 매매 신고가 없어요 — 구 전체로 볼까요?` } }; }
+    if (dong) { const DL = dong.split(','), dl = list.filter(d => DL.some(x => String(d.dong || '').replace(/\s+/g, '').indexOf(x) === 0)); if (dl.length) list = dl; else return { ok: false, why: 'nomatch', value: { msg: `${dong}에는 최근 3년 상가·건물 매매 신고가 없어요 — 구 전체로 볼까요?` } }; }
     /* 통건물 묶음(g)에서 공장·창고(flag 4)는 뺌(지도 담당 12/27 — 천안 서북구 통건물 대지 245만은 공장 10건이 섞인 값, 빼면 466만) · 공장은 상가 시세가 아니라 area_trades kind factory 로 */
     const nAll0 = list.length;   // 지도 말풍선 건수(공장 포함 상가·건물 전체)
     if (C.isInd) list = list.filter(d => !(d.k === 'g' && C.isInd(d)));
