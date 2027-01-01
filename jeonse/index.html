@@ -505,6 +505,9 @@ function render(){
   const meta = [sm.by ? `${sm.by}년 준공` : '', sm.type].filter(Boolean).join(' · ');
   const dl = R.deals(u);
   /* 결과 공통 틀(assets/result.js): 결론 카드 = 맨 앞 숫자 칸과 같은 값 · 전세가율은 아래 '전세 위험 신호'와 같은 R.risk 값 */
+  /* 1/1 화면 실사용 시험(전월세 12건 주의): 최근 3개월 순수 전세 계약이 없으면 큰 숫자가 '계약 없음'뿐이라 거래 없는 집처럼 보였음(그래프엔 2026.07 1억 3,000만) —
+     숫자는 그대로 두고 '참고: 마지막 순수 전세 시세'(같은 평형 월별 값 가운데 가장 최근)를 함께 */
+  const jLast = !sm.j && sm.t && sm.t.j ? (() => { for (let i = sm.t.j.length - 1; i >= 0; i--) if (sm.t.j[i] > 0) return { v: sm.t.j[i], at: sm.t.months[i] }; return null; })() : null;
   const RF = window.JDJ_RF || null, RK0 = sm.jr ? R.risk(sm.jr.r) : null, RK = RK0 && kind === 'v' ? Object.assign({}, RK0, { pct: Math.round(sm.jr.r * 100) }) : RK0;
   $('res').innerHTML = djBar() + `
   <div class="panel">
@@ -513,11 +516,12 @@ function render(){
     ${RF ? `<section class="rf-v" aria-label="결론">
       <div class="rf-k">최근 전세 시세 (${esc(S.band)}) · ${sm.j ? ym(sm.j.at) + ' 기준' + (sm.j.stale ? ' · 이후 계약 없음' : '') : '최근 3개월 순수 전세 계약 없음'}</div>
       <div class="rf-big"><b class="num">${sm.j ? won(sm.j.v) : '계약 없음'}</b>${sm.ch1 || sm.ch3 ? `<span class="rf-chg num">${sm.ch1 ? `1년 ${chT(sm.ch1)}` : ''}${sm.ch1 && sm.ch3 ? ' · ' : ''}${sm.ch3 ? `3년 ${chT(sm.ch3)}` : ''}</span>` : ''}</div>
+      ${jLast ? `<p class="rf-one jlast">참고: 마지막 순수 전세 시세 <b class="num">${esc(ym(jLast.at))} ${won(jLast.v)}</b> · 그 뒤로는 이 평형 순수 전세 계약이 없어요.</p>` : ''}
       ${sm.ch1 || sm.ch3 ? `<p class="rf-one">전세 보증금이 ${esc(RF.trend([['1년 전', sm.ch1 && sm.ch1.pct], ['3년 전', sm.ch3 && sm.ch3.pct]]))}</p>` : ''}
       ${RK ? `<p class="rf-fcn">전세가율 <b>${RK.pct}%</b> · ${RK.over ? 'HUG 보증 가입 기준(90%) 이상이라 보증금 회수 위험을 꼭 확인하세요.' : 'HUG 보증 가입 기준 90%보다 낮아요. 아래 전세 위험 신호에서 자세히 볼 수 있어요.'}</p>` : ''}
     </section>` : ''}
     <div class="stats${RF ? ' rf-keys' : ''}">
-      ${RF ? '' : `<div class="st key"><div class="k">최근 전세 시세</div><div class="v">${sm.j ? won(sm.j.v) : '계약 없음'}</div><div class="d">${sm.j ? ym(sm.j.at) + ' 기준' + (sm.j.stale ? ' · 이후 계약 없음' : '') : '최근 3개월 순수 전세 계약 없음'}</div></div>`}
+      ${RF ? '' : `<div class="st key"><div class="k">최근 전세 시세</div><div class="v">${sm.j ? won(sm.j.v) : '계약 없음'}</div><div class="d">${sm.j ? ym(sm.j.at) + ' 기준' + (sm.j.stale ? ' · 이후 계약 없음' : '') : '최근 3개월 순수 전세 계약 없음' + (jLast ? ` · <span class="jlast">참고: 마지막 ${esc(ym(jLast.at))} ${won(jLast.v)}</span>` : '')}</div></div>`}
       <div class="st"><div class="k">최근 월세 시세</div><div class="v">${sm.wr ? `<span class="nw">${won(sm.wd ? sm.wd.v : 0)}</span> <span class="nw">/ 월 ${sm.wr.v.toLocaleString()}만</span>` : '계약 없음'}</div><div class="d">${sm.wr ? '보증금 / 월세 · ' + ym(sm.wr.at) + ' 기준' : '최근 3개월 월세 계약 없음'}</div></div>
       <div class="st"><div class="k">전세 1년 변동</div><div class="v">${chT(sm.ch1)}</div><div class="d">전세 보증금 기준</div></div>
       <div class="st"><div class="k">전세 3년 변동</div><div class="v">${chT(sm.ch3)}</div><div class="d">최근 3년 계약 전세 ${sm.nj.toLocaleString()} · 월세 ${sm.nw.toLocaleString()}건</div></div>
