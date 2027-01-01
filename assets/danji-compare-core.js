@@ -74,7 +74,7 @@
     T.push(row('최근 1년 최고가', R => R.sum12.hi ? { t: won(R.sum12.hi.amt), sub: `${R.sum12.hi.date} · ${R.sum12.hi.floor == null ? '-' : R.sum12.hi.floor + '층'}` } : { t: '-' }));
     T.push(row('최근 1년 최저가', R => R.sum12.lo ? { t: won(R.sum12.lo.amt), sub: `${R.sum12.lo.date} · ${R.sum12.lo.floor == null ? '-' : R.sum12.lo.floor + '층'}` } : { t: '-' }));
     T.push(row('자료에 있는 가장 높은 거래', R => R.allTime ? { t: won(R.allTime.amt), sub: `${R.allTime.date} · 전용 ${R.allTime.area}㎡ (${R.allTime.fromKo}부터 집계)` } : { t: MISS }));
-    T.push(row('전세가율', R => R.jr ? { t: R.jr.pct + '%', sub: `${R.jr.atKo} · 매매 ${won(R.jr.s)} · 전세 ${won(R.jr.j)}` } : { t: '자료 없음', sub: '같은 달 매매·전세 계약이 함께 있어야 계산돼요' }));
+    T.push(row('전세가율', R => R.jr ? { t: R.jr.pct + '%', sub: `${R.jr.atKo} · 매매 ${won(R.jr.s)} · 전세 ${won(R.jr.j)}` } : (R.miss && R.miss.rent ? LOST : { t: '자료 없음', sub: '같은 달 매매·전세 계약이 함께 있어야 계산돼요' })));
     T.push(row('전세 보증금 중간값(신규 계약)', R => R.rent && R.rent.jNew && R.rent.jNew.n ? { t: won(R.rent.jNew.med), sub: `최근 1년 ${R.rent.jNew.n}건` } : (R.rent ? { t: '계약 없음', sub: '최근 1년 없음' } : R.miss && R.miss.rent ? LOST : { t: '계약 없음', sub: '최근 3년 자료에 없음' })));
     T.push(row('전세 보증금 중간값(갱신 계약)', R => R.rent && R.rent.jRenew && R.rent.jRenew.n ? { t: won(R.rent.jRenew.med), sub: `최근 1년 ${R.rent.jRenew.n}건` } : (R.rent ? { t: '계약 없음', sub: '최근 1년 없음' } : R.miss && R.miss.rent ? LOST : { t: '계약 없음', sub: '최근 3년 자료에 없음' })));
     T.push(row('월세(보증금 / 월세 중간값)', R => R.rent && R.rent.nM ? { t: `${won(R.rent.medMd)} / ${R.rent.medMm.toLocaleString('ko-KR')}만 원`, sub: `최근 1년 ${R.rent.nM}건` } : (R.rent ? { t: '계약 없음', sub: '최근 1년 없음' } : R.miss && R.miss.rent ? LOST : { t: '계약 없음', sub: '최근 3년 자료에 없음' })));
@@ -155,7 +155,7 @@
     if (Jr.length >= 2) {
       const s = Jr.slice().sort((a, b) => b.R.jr.pct - a.R.jr.pct);
       out.push({ k: '전세가율', t: `전세가율은 ${list(s, x => `${nm(x)} ${x.R.jr.pct}%`, '로')} 가장 높은 곳과 낮은 곳이 ${pct1(s[0].R.jr.pct - s[s.length - 1].R.jr.pct)}%p 차이 나요. 매매와 전세 3개월 중간값의 차이는 ${list(s, x => `${x.id} ${won(x.R.jr.s - x.R.jr.j)}`, '이에요')}.` });
-    } else if (Jr.length === 1) out.push({ k: '전세가율', t: `전세가율은 ${nm(Jr[0])}만 ${Jr[0].R.jr.pct}%로 확인돼요. 나머지는 같은 달 매매·전세 계약이 함께 있지 않아 계산되지 않았어요.` });
+    } else if (Jr.length === 1) out.push({ k: '전세가율', t: `전세가율은 ${nm(Jr[0])}만 ${Jr[0].R.jr.pct}%로 확인돼요. ${items.some(x => !x.R.jr && x.R.miss && x.R.miss.rent) ? '나머지는 전월세 자료를 불러오지 못했거나 같은 달 매매·전세 계약이 함께 있지 않아' : '나머지는 같은 달 매매·전세 계약이 함께 있지 않아'} 계산되지 않았어요.` });
     /* 준공 */
     const B = items.filter(x => x.R.danji.built);
     if (B.length >= 2) { const s = B.slice().sort((a, b) => a.R.danji.built - b.R.danji.built); out.push({ k: '준공 연도', t: `준공 연도는 ${list(s, x => `${nm(x)} ${x.R.danji.built}년`, '이에요')}(가장 오래된 곳과 새로운 곳이 ${s[s.length - 1].R.danji.built - s[0].R.danji.built}년 차이).` }); }
