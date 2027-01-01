@@ -54,10 +54,11 @@
      집값·예산·새 대출·기존 대출·내 돈·보증금을 서로 바꿔 쓰던 것(1/1 대조: '상가 매매 3억'을 대출 3억으로, '대출 3억'을 집값 3억으로). 무슨 돈인지는 AI 가 읽어 칸(amounts)에 적고,
      프로그램은 ① 그 글자가 사용자 말에 있는지 ② 그 수가 그 글자에 있는지 ③ 계산 칸에 넣은 금액의 역할이 그 칸에 맞는지만 봄. 역할이 정해지지 않으면 계산하지 않음.
      사용자 글의 낱말로 역할을 짐작하거나 값을 바꾸지 않음 */
-  const ROLES = { price: '집값·매매가', budget: '예산', new_loan: '새로 빌릴 돈', old_loan: '이미 있는 대출', own: '내 돈', deposit: '보증금', rent: '월세', income: '소득', other: '그 밖의 돈', unclear: '무슨 돈인지 분명하지 않음' };
-  const LOANS = ['new_loan', 'old_loan'], SLOTS = { loan_payment: { principal: LOANS }, loan_limit: { price: ['price'], income: ['income'] }, comm_loan: { price: ['price'], appraisal: ['price'], rent_month: ['rent'] }, afford: { income: ['income'], cash: ['own', 'budget'] },
-    refi_calc: { balance: ['old_loan'] }, jeonse_loan: { deposit: ['deposit'], income: ['income'] }, acq_tax: { price: ['price'] }, closing_costs: { price: ['price'], jeonse: ['deposit'] } };
-  const AMOUNTS = { type: 'array', description: '사용자가 말한 금액을 하나씩 모두(계산에 쓰지 않는 것도): v 만 원 · is 무슨 돈(price 집값·매매가 / budget 예산 / new_loan 새로 빌릴 돈 / old_loan 이미 있는 대출 / own 내 돈 / deposit 보증금 / rent 월세 / income 소득 / other / unclear 분명하지 않음) · said 그 금액이 적힌 사용자 말 그대로(앞 조회에서 나온 값이면 빈 글자)',
+  /* 역할 이름은 guide-core 금액 읽기(#1028)와 같음: price 집값 · nloan 새로 빌릴 돈 · dbal 이미 있는 대출 잔액 · debt 그 대출을 갚는 돈 · cash · dep · wrent · income */
+  const ROLES = { price: '집값·매매가', budget: '예산', nloan: '새로 빌릴 돈', dbal: '이미 있는 대출의 잔액', debt: '이미 있는 대출을 갚는 돈', cash: '내 돈', dep: '보증금', wrent: '월세', income: '소득', other: '그 밖의 돈', unclear: '무슨 돈인지 분명하지 않음' };
+  const LOANS = ['nloan', 'dbal'], SLOTS = { loan_payment: { principal: LOANS }, loan_limit: { price: ['price'], income: ['income'], debt: ['debt'] }, comm_loan: { price: ['price'], appraisal: ['price'], rent_month: ['wrent'] }, afford: { income: ['income'], cash: ['cash', 'budget'], debt_pay: ['debt'] },
+    refi_calc: { balance: ['dbal'] }, jeonse_loan: { deposit: ['dep'], income: ['income'] }, acq_tax: { price: ['price'] }, closing_costs: { price: ['price'], jeonse: ['dep'] } };
+  const AMOUNTS = { type: 'array', description: '사용자가 말한 금액을 하나씩 모두(계산에 쓰지 않는 것도): v 만 원 · is 무슨 돈(price 집값·매매가 / budget 예산 / nloan 새로 빌릴 돈 / dbal 이미 있는 대출의 잔액 / debt 이미 있는 대출을 매달·1년에 갚는 돈 / cash 내 돈 / dep 보증금 / wrent 월세 / income 소득 / other / unclear 분명하지 않음) · said 그 금액이 적힌 사용자 말 그대로(앞 조회에서 나온 값이면 빈 글자)',
     items: { type: 'object', properties: { v: { type: 'number' }, is: { type: 'string', enum: Object.keys(ROLES) }, said: { type: 'string' } }, required: ['v', 'is', 'said'] } };
   const OFWHOM = w => ({ type: 'string', enum: ['this', 'other', 'assumed'], description: `넣은 ${w}이(가) this=계산하려는 이 대출에 대해 사용자가 말한 값 · other=이미 있는 다른 대출·카드·할부의 값 · assumed=말하지 않아 넣어 본 값` });
   const near = (x, y) => Math.abs(+x - +y) <= Math.max(0.5, Math.abs(+y) * 1e-6), koM = v => { const m = Math.round(+v || 0), e = Math.floor(m / 1e4), r = m % 1e4; return e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`; };
@@ -68,11 +69,13 @@
     if (!S) return { args: a, notes, roles }; const src = args0 || {};
     const stop = (why, msg, x) => ({ stop: { ok: false, why, value: Object.assign({ msg }, x || {}) } }), need = Object.keys(S).filter(k => +a[k] > 0);
     const E = L.map(x => { const said = String(x.said || '').trim(), v = +x.v, w = said ? U.find(u => flat(u).indexOf(flat(said)) >= 0) : '', pct = (said.match(/(\d+(?:\.\d+)?)\s*(?:%|퍼센트|프로)/) || [])[1]; return { v, is: ROLES[x.is] ? x.is : 'unclear', said, w, ok: !!w && o.money(said).some(m => near(m, v)), pct: w && pct ? +pct : 0, tool: !said && !!(o.seen && o.seen(v)) }; });
-    for (const k of need) { const v = +a[k], want = S[k], H = E.filter(x => near(x.v, v)), fit = H.filter(x => want.indexOf(x.is) >= 0), lab = want.map(z => ROLES[z]).join('·');
+    for (const k of need) { const v = +a[k], want = S[k], pays = want[0] === 'debt', H = E.filter(x => near(x.v, v) || (pays && x.is === 'debt' && (near(x.v * 12, v) || near(x.v / 12, v)))), fit = H.filter(x => want.indexOf(x.is) >= 0), lab = want.map(z => ROLES[z]).join('·');
+      /* 잔액을 1년 원리금 칸에 넣어 한도가 0원이 되던 것(C385-BAL2): 잔액은 빼고 계산하고, 갚는 돈을 몰라 넣지 못했다고 밝힘(아래 dbal) */
+      if (pays && H.some(x => x.is === 'dbal')) { delete a[k]; continue; }
       if (!H.length) return stop('money_role', `${k} 에 넣은 ${koM(v)}이(가) 무슨 돈인지 amounts 에 없어요 — 사용자가 말한 금액을 모두 amounts 에 적고(무슨 돈인지·사용자 말 그대로) ${k} 에는 ${lab}만 넣어 다시 부르세요. ${lab}을(를) 말한 적이 없으면 계산하지 말고 짧게 물어보세요`);
       if (!fit.length) return stop('money_role', `${koM(v)}은(는) ${ROLES[H[0].is]}이라고 적었는데 ${k} 에는 ${lab}만 넣을 수 있어요 — 다른 돈으로 계산하지 마세요. ${H[0].is === 'unclear' ? `이 금액이 무슨 돈인지(예: ${lab}) 짧게 물어보세요` : `${lab}을(를) 사용자가 말했으면 그 금액으로 다시 부르고, 말한 적이 없으면 짧게 물어보세요`}`);
       /* 셈해서 나온 원금: 집값 − 내 돈, 집값 × 말한 비율 */
-      const pr = E.filter(x => x.is === 'price' && (x.ok || x.tool)), derived = LOANS.indexOf(fit[0].is) >= 0 && pr.some(p => E.some(z => z.is === 'own' && z.ok && near(p.v - z.v, v)) || E.some(z => z.pct > 0 && near(p.v * z.pct / 100, v)));
+      const pr = E.filter(x => x.is === 'price' && (x.ok || x.tool)), derived = LOANS.indexOf(fit[0].is) >= 0 && pr.some(p => E.some(z => z.is === 'cash' && z.ok && near(p.v - z.v, v)) || E.some(z => z.pct > 0 && near(p.v * z.pct / 100, v)));
       const good = fit.find(x => x.ok || x.tool) || (derived ? fit[0] : null);
       if (!good) return stop('money_said', `${koM(v)}을(를) 말한 사용자 글을 찾지 못했어요(said '${fit[0].said}') — 그 금액이 적힌 글자를 그대로 옮기고, 말한 적이 없으면 지어 넣지 말고 물어보세요`);
       /* 같은 말의 같은 금액을 앞에서는 다른 돈으로 계산했음 → 바꾸지 않고 확인 */
@@ -83,7 +86,7 @@
     const RT = 'rate' in (o.slots || {}) || a.rate != null; if (RT && a.rate != null) { if (!src.rate_of) return stop('rate_role', `금리 ${a.rate}%가 이 대출의 금리인지(rate_of: this·other·assumed) 적어 다시 부르세요 — 이미 있는 대출·카드의 금리를 새 대출 금리로 쓰지 않아요`);
       if (src.rate_of === 'other') { notes.push(`말씀하신 연 ${a.rate}%는 다른 대출의 금리라 이 계산의 금리로 쓰지 않았어요`); delete a.rate; } else if (!rateIn(a.rate, U)) notes.push(`금리 연 ${a.rate}%는 비교해 보려고 넣은 값이에요`); }
     if (name === 'loan_payment') { delete a.years_free; if (a.years != null && src.years_of === 'other') return stop('years_role', `${a.years}년은 다른 대출·할부의 기간이에요 — 이 대출의 기간을 사용자가 말했으면 그 값으로, 말하지 않았으면 흔한 기간(30년)을 years_of=assumed 로 넣어 다시 부르세요`); if (a.years != null && !yearsIn(a.years, U)) a.years_free = 'y'; }
-    if (src.has_debt === 'y' || E.some(x => x.is === 'old_loan' && x.ok)) { if (name === 'loan_limit' && !(+a.debt > 0)) notes.push('이미 있는 대출은 1년에 갚는 원리금을 몰라 이 한도에 넣지 않았어요 — 있는 만큼 한도가 줄 수 있어요'); else if (name === 'comm_loan') notes.push('이미 있는 대출은 이 상한에 넣지 않았어요 — 은행 심사에서 한도가 줄 수 있어요'); }
+    if (src.has_debt === 'y' || E.some(x => x.is === 'dbal' && x.ok)) { if ((name === 'loan_limit' && !(+a.debt > 0)) || (name === 'afford' && !(+a.debt_pay > 0))) notes.push('이미 있는 대출은 1년에 갚는 원리금을 몰라 소득 기준(DSR)에 넣지 않았어요 — 그만큼 한도가 줄 수 있어 아직 확정 전이에요'); else if (name === 'comm_loan') notes.push('이미 있는 대출은 이 상한에 넣지 않았어요 — 은행 심사에서 한도가 줄 수 있어요'); }
     return { args: a, notes, roles }; }
   /** 앞에서 쓴 금액의 역할 기억(계산이 된 것만) */
   function remember(ledger, roles) { (roles || []).forEach(r => { const o = ledger.get(r.v); if (o && o.w === r.w) { if (o.is.indexOf(r.is) < 0) o.is.push(r.is); } else ledger.set(r.v, { is: [r.is], w: r.w }); }); }
