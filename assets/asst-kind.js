@@ -199,7 +199,7 @@
     const idx = await getJ('tx/land/' + code).catch(() => null); if (!idx || !idx.to) return null;
     const to = String(idx.to), y0 = String(+to.slice(0, 4) - 2) + '0101';
     let all = await TL.loadTx('land', code, { idx, from: y0, to, getJ, getBin: E.getBin }).catch(() => null);
-    if (!all || !all.length) return null;
+    if (!all || !all.length || (all.tx && (all.tx.fail || []).length)) return null;   // 못 받은 해가 있으면 일부만 센 건수·값을 내지 않음
     all = all.filter(r => r.area > 0 && r.amt > 0 && inDong(r.dong, dong));
     const want = LWANT(t);
     const pool = want ? all.filter(r => r.sub === want) : all;
