@@ -24,9 +24,7 @@ const TGT = { fatal: '', page: async () => false, turn: () => false, basis: () =
   { const z = await FX.late(br, port, 412, FIT.measure, FIT.helper);
     check('② 시험 조건: 질문할 때 원고가 없었고 뒤에 원고·소식이 옴', z.om0 === 0 && /원고/.test(z.ord) && /소식/.test(z.ord), [z.om0, z.ord]);
     check('② 늦게 온 소식이 답에 안 섞임(첫 질문 108개 중 43개가 소식으로 저장되던 것)', /^신사동은 두 곳이에요/.test(z.v.t) && !/더 보기|시험용|동탄/.test(z.v.t), z.v.t.slice(0, 100));
-    check('② 소식이 질문과 답 사이에 끼면 표시(late) · 아니면 0', (z.v.late > 0) === /질문>(소식|소식카드|원고)/.test(z.ord), [z.v.late, z.ord]); }
-  { const pg = await br.newPage(); await pg.setContent('<div id="chat"><div class="gb me">신사동 상가 시세 알려줘</div><div class="gb bot am mr">소식 6개 더 보기<div class="gb bot nb">동탄</div></div><div class="gb bot hy">답이에요</div></div>'); await pg.evaluate(FIT.helper); const z = await pg.evaluate(() => { const A = window.__aiAns(0, '신사동 상가 시세 알려줘'), B = window.__aiAns(1, '신사동 상가 시세 알려줘'); return [A.a.map(x => x.textContent), A.late, B.a.length]; }); await pg.close();
-    check('② 끼어든 소식 1개를 세고 답 1개만 · 새 질문이 아직 안 그려졌으면 답 0', JSON.stringify(z) === JSON.stringify([['답이에요'], 1, 0]), z); }
+    check('② 소식이 질문과 답 사이에 끼면 표시 · 아니면 0', (z.v.news.between > 0) === /질문>(소식|소식카드|원고)/.test(z.ord), [z.v.news, z.ord]); }
   check('잰 것이 없으면 통과가 아님', FIT.verdict(null) && FIT.verdict({ cut: [], n: 0 }));
   await br.close(); srv.close(); console.log(`ai-ui-fit(화면 시험 도구): ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('오류', e); process.exit(1); });

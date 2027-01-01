@@ -34,7 +34,7 @@ async function late(br, port, W, measure, helper) {
   const pg = await ctx.newPage(); await pg.goto(`http://127.0.0.1:${port}/assistant/`, { waitUntil: 'load' }); await pg.waitForSelector('#gcIn'); await pg.waitForTimeout(1800);
   const om0 = await pg.evaluate(() => document.querySelectorAll('#chat .om').length); await pg.fill('#gcIn', '신사동 상가 시세 알려줘'); await pg.press('#gcIn', 'Enter');
   await pg.waitForSelector('#chat .gb.om', { timeout: 20000 }).catch(() => null); await pg.waitForSelector('#chat .gb.hy', { timeout: 20000 }).catch(() => null); await pg.waitForSelector('#chat .gb.mr', { state: 'attached', timeout: 15000 }).catch(() => null); await pg.waitForTimeout(1200);
-  const v = await pg.evaluate(() => { const A = window.__aiAns(0, '신사동 상가 시세 알려줘'); return { late: A.late, t: A.a.map(x => x.innerText).join('\n') }; }), ord = await pg.evaluate(order), fit = await pg.evaluate(measure, W);
+  const v = await pg.evaluate(() => { const q = '신사동 상가 시세 알려줘'; return { news: window.__aiNews(0, q), t: window.__aiAns(0, q).map(x => x.innerText).join('\n') }; }), ord = await pg.evaluate(order), fit = await pg.evaluate(measure, W);
   const tb = await pg.evaluate(() => { const t = document.querySelector('#chat .hy-tw'); return t ? [t.clientWidth, t.scrollWidth] : null; }); await ctx.close(); return { om0, v, ord, fit, tb };
 }
 module.exports = { srv, prepOf, late, order };
