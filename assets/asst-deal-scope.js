@@ -152,7 +152,7 @@
   }
   /** 기존 대출 원리금·납입액인지: null(아님) | 'debtPay'(1년 원리금) | 'debtMon'(매달 납입액) | ''(감당할 상환액을 묻는 말 — 역할 없음).
       guide-core moneyRole(debt·debtMon)·라벨(원리금·납입액)·금액 뒤 '씩 갚고 있어요' 셋 중 하나. 월세·관리비 바로 뒤 금액은 아님 */
-  function payRole(raw, preF, aftF, lab, exr) {
+  function payRole(raw, preF, aftF, lab, exr, v) {
     const L = lab && LAB_OF[lab];
     const aft = /^(?:원)?(?:정도|쯤|가량)?(?:씩)?(?:을|를)?(?:매달|매월|한달에?|1년에?|일년에?|연간|매년)?(?:갚|상환|납입)/.test(aftF)
       || (/(대출|빚|주담대|신용|마통|원리금)/.test(preF) && /^(?:원)?(?:정도|쯤)?씩?(?:이|가)?(?:매달|매월)?(?:나가|빠져)/.test(aftF));
@@ -162,6 +162,8 @@
     const p = preF.slice(-12);
     if (/(매월|매달|한달|달마다|월$|월(?:원리금|상환|납입|납부|부금|갚))/.test(p.replace(/월세|월급/g, '')) || /^(?:원)?(?:정도|쯤)?씩?(?:을|를)?(?:매달|매월|한달)/.test(aftF)) return 'debtMon';
     if (/(연간|1년|일년|매년|한해|연(?:원리금|상환))/.test(p) || /^(?:원)?(?:정도|쯤)?씩?(?:을|를)?(?:1년에?|일년에?|연간|매년)/.test(aftF)) return 'debtPay';
+    /* '대출 2억 갚고 있어요' — 한 달·1년이나 원리금이라는 말이 없는 큰 금액은 갚는 돈이 아니라 남은 대출(guide-core 상담 카드 #1028 과 같은 기준 5천만 원) */
+    if (v >= 5000 && L !== 'debtPay' && L !== 'debtMon' && exr !== 'debtMon') return 'debt';
     return L === 'debtMon' || exr === 'debtMon' ? 'debtMon' : 'debtPay';
   }
   /** 한 문장의 금액들 → [{ v, role, said, i, unclear?, guess? }] — 금액이 나온 자리마다 역할 하나(같은 금액이 다른 역할로 또 나와도 따로) */
@@ -174,7 +176,7 @@
       const lab = labelBefore(raw, m.i), after = raw.slice(m.i + m.s.length, m.i + m.s.length + 10).replace(/\s/g, '');
       const preF = flat(raw.slice(Math.max(0, m.i - 18), m.i)), aftF = flat(raw.slice(m.i + m.s.length, m.i + m.s.length + 24));
       let role = '', unclear = false, guess = '';
-      const payR = capRole(preF, aftF) || payRole(raw, preF, aftF, lab, exr);   // 새 대출에 감당할 월 상환액(payCap)이 먼저 — '기존 월 50만 갚고 있고 새 대출은 월 150만까지 감당'의 150만
+      const payR = capRole(preF, aftF) || payRole(raw, preF, aftF, lab, exr, m.v);   // 새 대출에 감당할 월 상환액(payCap)이 먼저 — '기존 월 50만 갚고 있고 새 대출은 월 150만까지 감당'의 150만
       if (/(공시\s*가격?|공시지가|기준시가|공시가)(?:은|는|이|가|도)?(?:약|대략)?$/.test(preF)) role = '';   // 공시가격은 매매가가 아님(세금·주택연금 기준 — '가격' 낱말에 끌려가지 않게)
       else if (payR != null) role = payR;   // 기존 대출 1년 원리금·매달 납입액(새 원금 아님) — 감당할 상환액을 묻는 말이면 ''(역할 없음, 매매가·원금 아님)
       else if (/^(?:원)?(?:정도|쯤|가량|내외|안팎)?(?:의|인|이)?(?:연봉|연소득|소득|월급)/.test(aftF)) role = 'income';   // '대략 2억쯤 연봉인데' — 금액 뒤 소득 말

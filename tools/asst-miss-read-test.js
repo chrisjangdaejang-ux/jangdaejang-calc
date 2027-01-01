@@ -1,0 +1,35 @@
+/* 비서가 거래 자료를 못 받은 것을 '거래 없음'으로 말하지 않는지(2027-01-02) — 실행: node tools/asst-miss-read-test.js (전국 전부: ALL=1)
+   지역 × 종류 × 자료 상태를 모두 돌림. 상태: 모두 받음 · 모두 받았고 그 동만 0건 · 색인을 못 받음 · 색인이 없음(404) · 지난해 파일만 못 받음 · 올해 파일만 못 받음 · 모두 못 받음. 정답은 이 파일이 무엇을 주었는지로 정함 */
+'use strict';
+const zlib = require('zlib'), path = require('path'), DIR = process.env.ASSETS || path.join(__dirname, '..', 'assets'), A = f => require(path.join(DIR, f));
+const K = require('./asst-cond-kit.js'), TL = A('trade-list.js'), T = A('assistant-tools.js'), V = A('asst-view.js'), C = A('asst-contract.js'), KD = A('asst-kind.js'), P = A('asst-parcel.js'), S = K.S;
+let ok = 0, bad = 0; const t = (c, n, x) => { if (c) ok++; else { bad++; if (bad < 20) console.log('실패 ' + n, x === undefined ? '' : JSON.stringify(x).slice(0, 420)); } };
+const ROW = { villa: d => [d, '가동', '1-1', '가빌라', 50, 30, 2, 20000, 0], house: d => [d, '가동', '다가구', '1**', 100, 200, '2000', 50000, 0], land: d => [d, '가동', '1**', '대', '자연녹지지역', 100, 30000, 0], comm: d => [d, '가동', '1-1', '판매', '일반상업', 20, null, 1, 30000, 0, 2010], bldg: d => [d, '가동', '1**', '판매', '일반상업', 300, 150, null, 90000, 0, 2010], indu: d => [d, '가동', '1**', '공장', '일반공업', 300, 500, null, 90000, 0, 2010], hrent: d => [d, '가동', '다가구', 30, 1000, 50, 0, '2010'] };
+const KIND = { villa: 'villa', house: 'house', land: 'land', comm: 'shop', bldg: 'building', indu: 'factory' }, TO = 20261220, gone = new Set(); let CASE = null;
+const days = y => Array.from({ length: 8 }, (x, i) => (y === '2026' ? 20261201 : 20251101) + i);
+global.fetch = async u => { const i = /tx\/(\w+)\/(\d+)\.json/.exec(String(u)); if (i) { const j = await E.loadAux(`tx/${i[1]}/${i[2]}`); return j ? { ok: true, status: 200, json: async () => j } : { ok: false, status: CASE === 'i404' ? 404 : 503 }; } const m = /tx\/(\w+)\/(\d+)\/(\d{4})\.json\.gz/.exec(String(u)); if (!m || CASE === 'all' || CASE === 'y' + m[3].slice(2)) return { ok: false, status: 503 }; return { ok: true, status: 200, arrayBuffer: async () => zlib.gzipSync(JSON.stringify({ r: days(m[3]).map(ROW[m[1]]) })) }; };
+const ix = { sgg: Object.fromEntries(S.map(g => [g.code, { name: g.name, sido: g.sido }])), sido: [["s00","서울특별시","서울"],["s01","부산광역시","부산"],["s02","대구광역시","대구"],["s03","인천광역시","인천"],["s04","전남광주통합특별시","전남광주"],["s05","대전광역시","대전"],["s06","울산광역시","울산"],["s07","세종특별자치시","세종"],["s08","경기도","경기"],["s09","강원특별자치도","강원"],["s10","충청북도","충북"],["s11","충청남도","충남"],["s12","전북특별자치도","전북"],["s13","경상북도","경북"],["s14","경상남도","경남"],["s15","제주특별자치도","제주"]].map(([id, name, short]) => ({ id, name, short })) };
+const E = { ix, lean: true, today: '2026-12-25', TL, sggList: S, loadNR: async () => null, loadDoc: async (f, c) => E.loadAux(f + '/' + c), gone: p => gone.has(p),
+  loadAux: async p => { if (!/^tx\/\w+\/\d+$/.test(p)) { gone.delete(p); return null; } if (CASE === 'i404') { gone.add(p); return null; } gone.delete(p); return CASE === 'idx' ? null : { y: { 2025: 8, 2026: 8 }, from: '20250101', to: String(TO), pub: '2006' }; } };
+const clear = () => Object.keys(TL.TXC || {}).forEach(k => delete TL.TXC[k]), NONE = /(거래|실거래|목록|자료)[^.!?]{0,14}(없어요|없었어요|0건|찾지 못했)/, LOSTT = /받지 못|확인하지 못|불러오지 못/;
+(async () => {
+  const L = S.filter((g, i) => process.env.ALL || i % 9 === 4); let n = 0;
+  for (const g of L) for (const k of Object.keys(KIND)) for (const c of ['ok', 'idx', 'i404', 'y25', 'y26', 'all']) { n++; CASE = c; clear(); const region = `${g.sido} ${g.name}`, tag = `${region} ${k} ${c}`;
+    for (const mo of [3, 12]) { const r = await T.TOOLS.area_trades.run({ kind: KIND[k], deal: 'sale', region, months: mo }, E).catch(e => ({ ok: false, why: 'throw', e: String(e && e.stack).slice(0, 300) })), lk = C.lookup(r), tx = JSON.stringify(r.value || r);
+      const need25 = mo === 12, full = c === 'ok' || (c === 'y25' && !need25);
+      if (full) t(r.ok && lk === 'found', `${tag} ${mo}개월: 필요한 해를 다 받았으면 값`, [r.ok, r.why, tx]);
+      else if (c === 'i404') t(!r.ok && lk !== 'zero', `${tag} ${mo}개월: 파일 없음`, [r.why, tx]);
+      else t(!r.ok && lk === 'fail' && LOSTT.test(tx) && !/목록을 찾지 못했어요/.test(tx), `${tag} ${mo}개월: 못 받음을 밝힘`, [r.ok, r.why, lk, tx]); }
+    const q = await T.TOOLS.area_trades.run({ kind: KIND[k], deal: 'sale', region, dong: '나동', months: 12 }, E).catch(() => ({ ok: false, why: 'throw' })), qt = JSON.stringify(q.value || {}) + (q.note || ''); if (c !== 'ok' && c !== 'i404') t(C.lookup(q) === 'fail' && !/거래가 0건/.test(qt), `${tag} 나동: 못 받았으면 0건이 아님`, [q.ok, q.why, qt]); }
+  /* 땅 안내(asst-kind) · 지번 리포트(asst-parcel) */
+  for (const g of L) for (const c of ['ok', 'idx', 'y25', 'y26', 'all']) { CASE = c; clear(); const region = `${g.sido} ${g.name}`;
+    const B = global.JDJ_BJD, a = await KD.kindAnswer(`${region} 토지 시세`, Object.assign({}, E, { bjd: async () => B, regionFind: () => ({ codes: [g.code], name: g.name, used: [] }) }), '20261225').catch(e => ({ e: String(e.stack).slice(0, 300) })); const tx = JSON.stringify(a || ''); t(c === 'ok' ? a && a.kind === 'kind_land' : !a || (!/자료가 아직 없어요/.test(tx) && LOSTT.test(tx) && !/가운데 값은/.test(tx)), `${region} 땅 안내 ${c}`, a);
+    const ad = `${region} 가동 12-3`, J = { ok: true, label: ad, asOf: '2026-12-25', bld: null, bx: {}, feat: { year: '2026', area: 100, jimok: '대', zone: '자연녹지지역' }, price: [['2026', 120000]], rules: [['자연녹지지역', '포함']], stored: [], sgg: g.code, emd: '가동', miss: [] };
+    const r = await P.build(ad + ' 토지 시세', { today: '2026-12-25', ix, landAddrFull: async () => JSON.parse(JSON.stringify(J)) }, { noProp: 1 }).catch(e => ({ e: String(e.stack).slice(0, 300) })), rt = String((((r || {}).msgs || [])[0] || { hy: {} }).hy.t || JSON.stringify(r)); t(c === 'ok' ? /실거래 \d+건/.test(rt) : /받지 못해/.test(rt) && !/실거래를 찾지 못해/.test(rt), `${region} 지번 리포트 ${c}`, rt); }
+  for (const ok1 of [true, false]) for (const why of ['nomatch', 'notfound', 'nodata']) { t(C.lookup({ ok: ok1, why: ok1 ? undefined : why, value: { total: 0, checked_all: false } }) === 'fail', `덜 읽은 결과 ${ok1} ${why}는 확인 못 함`); t(C.lookup({ ok: true, value: { n: 0, checked_all: true } }) === 'zero', '모두 읽은 0건은 0건'); }
+  /* 단독·다가구 수익률: 전체 거래를 못 받아 요약 목록으로 셀 때 밝힘 · 달력 기간(from~to): 못 받은 해의 0건 */
+  for (const g of L) for (const c of ['ok', 'idx', 'y25', 'y26', 'all']) { CASE = c; clear(); const region = `${g.sido} ${g.name}`, H = { rt: [[20261201, '가동', '다가구', '1**', 100, 200, '2000', 50000, '중개거래']], e: {} };
+    const r = await T.TOOLS.region_lease.run({ kind: 'house', region }, Object.assign({}, E, { loadNR: async f => (f === 'house' ? H : null) })).catch(e => ({ e: String(e.stack).slice(0, 300) })), x = JSON.stringify(r.value || r); t(c === 'ok' ? !/전체 거래 자료를 지금 받지 못했어요/.test(x) : /전체 거래 자료를 지금 받지 못했어요|거래 자료를 지금 받지 못했어요/.test(x), `${region} 다가구 수익률 ${c}`, x);
+    if (c !== 'ok') { const z = await V.rangeRun({ k: 'land', code: g.code, region, from: '20250101', to: '20250131' }, E).catch(e => ({ e: String(e.stack).slice(0, 300) })), y = JSON.stringify(z); if (c !== 'y26') t(!(z.ok && z.value && z.value.n === 0 && z.value.checked_all !== false), `${region} 달력 기간 ${c}: 못 받은 해를 0건이라 하지 않음`, y); } }
+  console.log(`비서 거래 읽기: 조합 ${n}가지 · 통과 ${ok}, 실패 ${bad}`); process.exit(bad ? 1 : 0);
+})();

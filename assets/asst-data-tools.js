@@ -64,7 +64,7 @@
       let hit = Object.keys(IX.sgg).filter(c => { const n = nm(c); return n && (t.indexOf(n) >= 0 || tailOf(n) === t); });
       /* '강남구' 안에 '남구'(부산·대구·울산)도 들어 있어 여럿이 잡힘 → 이름이 글 끝과 똑같은 것을 먼저, 같은 이름 구가 여러 시·도면 글의 시·도, 없으면 서울(12/16 실제 AI 시험) */
       if (hit.length > 1) { const ex = hit.filter(c => t === nm(c) || t.slice(-nm(c).length) === nm(c) && !hit.some(d => d !== c && nm(d).length > nm(c).length && t.indexOf(nm(d)) >= 0)); if (ex.length) hit = ex; }
-      if (hit.length > 1) { const sd0 = (IX.sido || []).find(s => s.short && t.indexOf(s.short) >= 0); const by = sd0 ? hit.filter(c => IX.sgg[c].sido === sd0.name) : hit.filter(c => /^서울/.test(IX.sgg[c].sido || '')); if (by.length === 1) hit = by; }
+      if (hit.length > 1) { const sd0 = (IX.sido || []).find(s => (s.name && t.indexOf(String(s.name).replace(/\s/g, '')) >= 0) || (s.short && t.indexOf(s.short) >= 0));   /* '경상남도 고성군'에는 줄임말 '경남'이 없음 */  const by = sd0 ? hit.filter(c => IX.sgg[c].sido === sd0.name) : hit.filter(c => /^서울/.test(IX.sgg[c].sido || '')); if (by.length === 1) hit = by; }
       if (hit.length === 1) return { code: hit[0], name: IX.sgg[hit[0]].name, sido: IX.sgg[hit[0]].sido };
     }
     /* 동·읍·면 이름(12/24 v2 매트릭스 '대전 둔산동 상가 공실률'이 need region — 화면 규칙이 미리 풀던 것을 도구가 직접): 법정동 사전(bjd.json, 시세 도구와 같은 regionFind) */
