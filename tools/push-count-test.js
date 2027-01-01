@@ -145,7 +145,7 @@ const hex = i => sha('dev' + i).slice(0, 32);
     const J = { t: 'dy', mid, msha, day: '2026-12-28', ti: 't', bd: 'b' }, has = r => (r.shown[0].actions || []).some(a => a.action === 'stop' && a.title === '여기서는 그만 받기');
     check('표식 없는 기기(na:1)에만 그만 받기 단추', has(await go({}, Object.assign({ na: 1 }, J))) && !has(await go({}, J)) && !has(await go({}, Object.assign({}, J, { t: 'om', mid: 'owner-20261228-v1', na: 1 }))));
     const N = Object.assign({ na: 1 }, J), r = await go({}, N, 'stop'), pid = sha('https://fcm.googleapis.com/fcm/send/browser-a').slice(0, 32);
-    check('누르면 서버 줄 삭제 요청 · 구독 해지 · 번호 기억 · 화면은 안 열림 · 껐다고 알림', r.posts.length === 1 && r.posts[0].action === 'pushUnsub' && /browser-a$/.test(r.posts[0].e) && r.sub === null && r.kv.get('pstop') === pid && r.opened.length === 0 && /보내지 않아요/.test(r.shown[1].body), [r.posts, r.shown]);
+    check('누르면 서버 줄 삭제 요청 · 구독 해지 · 번호 기억 · 화면은 안 열림 · 껐다고 알림', r.posts.length === 1 && r.posts[0].action === 'pushUnsub' && /browser-a$/.test(r.posts[0].e) && r.sub === null && r.kv.get('pstop')[0] === pid && r.kv.get('pstop')[1] > 0 && r.opened.length === 0 && /보내지 않아요/.test(r.shown[1].body), [r.posts, r.shown]);
     const a = await go({ net: 1 }, N, 'stop'); check('통신이 끊겨도 이 브라우저 구독은 해지 → 껐다고 알림', a.sub === null && /보내지 않아요/.test(a.shown[1].body), a.shown);
     const b = await go({ net: 1, noUn: 1 }, N, 'stop'); check('둘 다 안 되면 껐다고 하지 않음 · 번호도 남기지 않음', !!b.sub && /끄지 못했어요/.test(b.shown[1].body) && !b.kv.get('pstop'), [b.shown, [...b.kv]]);
     const c = await go({}, N, 'x'); check('알림 본문을 누르면 지금처럼 화면이 열림', c.opened.length === 1 && !!c.sub, c.opened); }

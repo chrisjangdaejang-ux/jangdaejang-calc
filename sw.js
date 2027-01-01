@@ -344,14 +344,14 @@ function asstOpen(u0) {
 }
 /* [여기서는 그만 받기](#1017): 한 휴대폰에서 앱과 브라우저가 함께 켜졌는데 로그인하지 않아 같은 사람인지 모를 때, 이 브라우저의 알림만 끔.
    서버 줄 삭제와 이 브라우저 구독 해지 가운데 하나라도 되면 더 오지 않음. 둘 다 안 되면 껐다고 하지 않음.
-   kv/pstop = 끈 기기 번호 — 다음에 화면을 열 때 '허용이 그대로라 다시 연결'하지 않게(다시 켜면 새 주소라 번호가 달라 영향 없음) */
+   kv/pstop = [끈 기기 번호, 끈 시각] — 다음에 화면을 열 때 '허용이 그대로라 다시 연결'하지 않게. 그 뒤 사용자가 직접 다시 켰으면(켠 시각이 더 늦음) 따르지 않음 */
 async function stopHere() {
   let off = false;
   try {
     const sub = await self.registration.pushManager.getSubscription(), ep = sub ? String(sub.endpoint || '') : '';
     if (ep) {
       const id = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ep)))).map(b => ('0' + b.toString(16)).slice(-2)).join('').slice(0, 32);
-      await kvWait(asstPut('pstop', id), 1500).catch(() => null);
+      await kvWait(asstPut('pstop', [id, Date.now()]), 1500).catch(() => null);
       const api = await ackApi(), r = api ? await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushUnsub', e: ep }), signal: AbortSignal.timeout(15000) }).then(x => x.json()).catch(() => null) : null;
       const un = await sub.unsubscribe().catch(() => false);
       off = un === true || !!(r && r.ok);
