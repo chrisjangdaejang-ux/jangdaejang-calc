@@ -229,7 +229,7 @@
       if (HB && HB.calcViewsOf && calcQ) { const LOAN_Q = /(대출|한도|LTV|DSR|빌리|빌릴|담보|융자)/i.test(String(t || '')), cv = HB.calcViewsOf((results || []).filter(x => !(x && x.tool === 'region_lease' && !/(수익|월세|임대\s*수입)/.test(String(t || ''))) && !(x && /^(comm_loan|loan_limit)$/.test(x.tool) && !LOAN_Q)));   /* 대출을 묻지 않았으면 대출 카드 안 붙임(운영 v2 12/26 '오피스텔 5% 수익 월세'에 오피스텔 담보대출 카드) */ /* 수익률 예시 카드는 수익률·월세를 물었을 때만(6차 V-R1 '송파구 전세가율'에 수익률 0.8% 카드가 붙던 것) */ const cvR = cardsRel(cv || [], t, msg.hy.t); if (cvR.length) { msg.hy.calcViews = cvR; if (HB.stripCalcDupMd) msg.hy.t = HB.stripCalcDupMd(msg.hy.t, cvR); calcMany(msg); } }
       if (AS && AS.chartsOf) { const ch = AS.chartsOf(results); if (ch && ch.length) msg.hy.charts = ch; }
     }
-    let last = null, talkRegion = '', PREV = [], HIST = [], LASTK = [], MROLE = new Map();   // PREV: 가장 최근에 성공한 자료 조회(도구·정규화된 전체 조건 — 화면 안에서만). 그 뒤 자료 조회가 실패했으면 비움
+    let last = null, talkRegion = '', PREV = [], HIST = [], LASTK = [], LASTP = null;   // PREV: 가장 최근에 성공한 자료 조회(도구·정규화된 전체 조건 — 화면 안에서만). 그 뒤 자료 조회가 실패했으면 비움
     /* 직전 자료를 다시 쓸지는 AI 가 판단(12/28 ChatGPT HOLD #922 — 화면이 질문 낱말로 '같은 조건'을 짐작해 직전 조회를 스스로 다시 부르면 지목·면적·가격·기간·지명이 바뀐 질문이나
        이자 계산에도 앞 표가 붙음): 화면은 다시 부르지도 붙이지도 않고, 직전 조회의 조건만 참고(prev_query)로 알려 줌. AI 가 조건이 모두 같다고 보고 도구를 직접 다시 부르면
        다른 호출과 똑같은 검사·표시를 거쳐 표가 붙음. 값은 넣지 않음(다시 부르지 않은 숫자가 숫자 확인을 통과하지 않게) */
@@ -570,7 +570,7 @@
          + 직전 답의 집예보 자료(도구·조건·후보 — 유형·지역·예산)를 AI 에 그대로 넘겨 AI 가 이어 판단(규칙으로 고치지 않음) */
       /* 새 대화(앞 비서 답 없음)면 이 화면이 들고 있던 지난 대화 상태를 비움(engine #367 12/27 MX004 — 같은 화면의 앞 대화 '제주 아파트 매매' 후보가
          새 대화 '제주 오피스텔 전세'의 '이 대화의 후보'로 넘어가 전세가율·주차를 다른 단지로 답하던 것). 카드 줄(k:'card')만 있는 첫 질문도 새 대화 */
-      if (!turns.some(x => x.r === 'b' && x.k !== 'card')) { CANDS.clear(); LASTC = []; LASTRANK = []; last = null; talkRegion = ''; PREV = []; HIST = []; LASTK = []; MROLE = new Map(); DJSEEN.clear(); Object.keys(DJCHK).forEach(k => { delete DJCHK[k]; }); }
+      if (!turns.some(x => x.r === 'b' && x.k !== 'card')) { CANDS.clear(); LASTC = []; LASTRANK = []; last = null; talkRegion = ''; PREV = []; HIST = []; LASTK = []; LASTP = null; DJSEEN.clear(); Object.keys(DJCHK).forEach(k => { delete DJCHK[k]; }); }
       { let k = 2; for (let i = turns.length - 1; i >= 0 && k > 0; i--) if (turns[i].r === 'b') { turns[i].f = 1; k--; } }
       const lastBot = turns.filter(x => x.r === 'b').pop();
       /* 직전 답 확인은 꾸밈(**)·줄바꿈을 지운 글끼리(5차 뒤 운영 J1·J6 — 답에 **굵게**가 있으면 화면 대화 줄(굵게 지움)과 맞지 않아 ctx 가 통째로 빠지고 '후보 전세를 지금 확인할 수 없어요'로 답하던 것) */
@@ -592,7 +592,7 @@
       /* 사용자가 알려 준 지금 있는 곳(가장 최근): 비서가 있는 곳을 물은 바로 다음 말, 또는 '여기 ○○동이야' — '지금 강남구에 있는 아파트'처럼 물건이 있는 곳은 아님 */
       const hereTold = () => { const L = turns.concat([{ r: 'u', t }]); for (let i = L.length - 1; i >= 0; i--) { if (L[i].r !== 'u') continue; const b = i && L[i - 1].r === 'b' ? String(L[i - 1].t) : '', x = String(L[i].t || '').trim();
         const P = askedHere(b) || /^(?:나\s*|저\s*|난\s*|전\s*)?(?:지금\s*|현재\s*)?(?:여기(?:는|가)?|지금|현재\s*위치(?:는|가)?)\s*[가-힣0-9\s]{1,18}(?:동|읍|면|구|시|군|역)(?:\s*(?:이야|야|이에요|예요|입니다|인데|이요|요)|에\s*(?:있어|있습니다|있는데|와\s*있|도착))/.test(x) ? placeCodes(x) : null; if (P && !P.amb && (P.codes || []).length) return x; } return ''; };
-      /* 새 구조의 대화 기억(프로그램이 실제로 조회한 것만 — 사용자 글을 읽어 짐작한 조건 줄 condOf 대신): 지금까지 본 자료 한 줄씩 · 금액의 역할 */
+      /* 새 구조의 대화 기억(프로그램이 실제로 조회한 것만 — 사용자 글을 읽어 짐작한 조건 줄 condOf 대신): 지금까지 본 자료 한 줄씩 */
       const MONEYAT = x => { const G0 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null); try { if (!G0 || !G0.moneys) return []; const s0 = String(x || ''), L = G0.moneys(s0).filter(m => +m.v > 0); return L.length || !G0.spokenFix ? L : G0.moneys(G0.spokenFix(s0).text).filter(m => +m.v > 0).map(m => ({ v: m.v, i: 0, s: s0 })); } catch (e) { return []; } }, MONEY = x => MONEYAT(x).map(m => +m.v);
       const factsOfRes = x => { try { return ACON ? ACON.factsOf(x.tool, x.r, MONEY) : []; } catch (e) { return []; } };
       const histOf = x => { const r = x.r, a = x.args || {}, v = (r && r.value) || {}, one = y => String(y == null ? '' : y).split('\n')[0].replace(/\*\*/g, '').trim(), st = (r.tradeTables || []).find(g => g && Array.isArray(g.months) && Array.isArray(g.rows) && g.rows[0]), dj = a.danji && a.danji.apt ? a.danji.apt : '';
@@ -603,8 +603,8 @@
       const histPut = L => { L.filter(x => x && !x.auto && x.r && x.r.ok && !x.r.dup).forEach(x => { const h = histOf(x); if (!h.say) return; const k = h.label + h.say.slice(0, 7); HIST = HIST.filter(z => z.k !== k).concat([{ k, label: SAFE0(h.label), say: SAFE0(h.say), facts: factsOfRes(x) }]).slice(-16); });
         const ks = L.filter(x => x && !x.auto && x.r && x.r.ok).flatMap(x => (/^(recent_trades|danji_compare|danji_find|danji_facility)$/.test(x.tool) ? ['apt'] : ACON.DATA.test(x.tool) ? ACON.kindOfTool(x.tool, x.args || {}, q => typesIn(q, '').map(z => ({ comm: 'shop', bldg: 'building' })[z] || z)) : [])); if (ks.length) LASTK = [...new Set(ks)]; };
       const srcOfNum = (v, is) => { const hit = F => F.some(f => f.v === Math.round(+v) && (!is || f.is === is)), h = HIST.slice().reverse().find(z => hit(z.facts)); if (h) return h.label; const u = used.find(z => z.r && z.r.ok && hit(factsOfRes(z))); if (u) return histOf(u).label; for (const [n0, c0] of CANDS) if (c0 && ((c0.price === +v && (!is || is === 'price')) || (c0.jeonse_med === +v && (!is || is === 'dep')))) return n0; return ''; };
-      const histText = () => { const L = HIST.map((h, i) => `${i + 1}. ${h.label}: ${h.say}`.slice(0, 110)); while (L.length > 1 && L.join('\n').length > 760) L.shift(); const M = [...MROLE.entries()].slice(-5).map(([v, o1]) => `${o1.is.map(z => ACON.ROLES[z]).join('·')} ${won0(v)}`);
-        return (L.length ? `<이 대화에서 본 자료 — 차례대로> ${L.join(' / ')} (대화 전체를 묻거나 정리해 달라고 하면 이 목록 모두로 답하기. 종류·거래·면적이 다른 값끼리는 순위를 매기지 말고 나눠 적기)` : '') + (M.length ? `\n<확인한 금액> ${M.join(' · ')}` : ''); };
+      const histText = () => { const L = HIST.map((h, i) => `${i + 1}. ${h.label}: ${h.say}`.slice(0, 110)); while (L.length > 1 && L.join('\n').length > 760) L.shift();
+        return (L.length ? `<이 대화에서 본 자료 — 차례대로> ${L.join(' / ')} (대화 전체를 묻거나 정리해 달라고 하면 이 목록 모두로 답하기. 종류·거래·면적이 다른 값끼리는 순위를 매기지 말고 나눠 적기)` : ''); };
       const placeSame = (p, q) => { const f = x => String(x || '').replace(/\s+/g, ''); if (f(p) === f(q)) return true; const A = placeCodes(p), B = placeCodes(q); return !!(A && B && String(A.dong || '') === String(B.dong || '') && (A.codes || []).slice().sort().join() === (B.codes || []).slice().sort().join() && (A.codes || []).length); };   // 좁은 곳의 실패가 넓은 곳의 성공으로 풀리지 않게 정확히 같은 곳만
       const pendingLook = L => (ACON ? ACON.unresolved(L, { same: placeSame, codeName: sggName, kinds: x => typesIn(x, ''), area: AREQ }) : []);
       const used = [];   // 시도마다 비움(재시도 때 앞 시도의 도구 결과가 섞이지 않게)
@@ -631,7 +631,7 @@
         const ur = userRegion([t], G0, x => (G0.spokenFix ? G0.spokenFix(String(x || '')).text : String(x || ''))); const rw = (/(?:^|\s)([가-힣]{1,6}(?:시|군|구))(?=\s)/.exec(fx) || [])[1], rg = rw && (!ur || !ur.said || ur.codes.length === 0) ? rw : ur && ur.said; if (!rg) return null;   // 시·군·구 낱말을 그대로(도구가 지역을 풀어 씀)
         const ma = /(\d+(?:\.\d+)?)\s*(㎡|m2|제곱)/.exec(fx), mp = /(\d+(?:\.\d+)?)\s*평(?!형|당)/.exec(fx), area = ma ? +ma[1] : mp ? Math.round(+mp[1] * 3.3058 * 10) / 10 : 0;
         return Object.assign({ kind: km[0], region: rg, price: +m.v }, km[1] ? { ctype: km[1] } : {}, area > 0 ? { area } : {}); };
-      EV.lean = LEAN0 ? 1 : 0; EV.said = x => [t].concat(uAll).some(u => String(u).replace(/\s+/g, '').indexOf(x) >= 0);
+      let NEXTP = null; EV.lean = LEAN0 ? 1 : 0; EV.said = x => [t].concat(uAll).some(u => String(u).replace(/\s+/g, '').indexOf(x) >= 0);
       /** 자료 조회 결과에 '무엇이라고 말해야 하는지'(0건 확인·이름 못 찾음·자료 없음·조회 실패·아직 조회 안 함)를 붙임 */
       const withLook = (name, r) => { if (!LEAN0 || !r || !ACON.DATA.test(name)) return r; const k = ACON.lookup(r), L = ACON.LOOK[k]; return L ? Object.assign({}, r, { value: Object.assign({ lookup: `${L[0]} — ${L[1]}${k === 'name' || k === 'nodata' ? '. 같은 지역·종류의 area_trades 로 이어서 확인하세요' : ''}` }, r.value && typeof r.value === 'object' && !Array.isArray(r.value) ? r.value : {}) }) : r; };
       const run1 = async (name, args0) => {
@@ -640,9 +640,9 @@
         /* 새 구조는 '지역 자료를 찾는 도구'에만. 청약·세금·대출처럼 개인 조건으로 계산하는 도구는 같은 수준의 근거 계약이 생길 때까지 기존 확인(말한 적 없는 값 빼기·말한 숫자 대조)을 그대로(#982 지적) */
         const LEAN = LEAN0 && !ACON.PERSONAL.test(name);
         let scopeNote = '', scopeShow = ''; if (LEAN0) { const q = ACON.check(name, args0, { now: t, before: uAll, here: String((info && info.here) || '') || hereTold(), guName: c => { const B = BJDX(); return B && B.g && B.g[c] ? `${((B.sd || {})[String(c).slice(0, 2)] || [''])[0]} ${B.g[c]}`.trim() : ''; }, place: placeCodes, places: placesIn, area: AREQ, kinds: x => typesIn(x, ''), pend: pendOf(), pending: askedPlace(String(((turns || []).filter(x => x.r === 'b').pop() || {}).t || '')), did: used.filter(u => u.r && u.r.ok).map(u => [u.args.region, u.args.dong].filter(Boolean).join(' ') || String(u.args.q || '')).filter(Boolean), hasDong: !!((T.TOOLS[name].args || {}).dong), lastKinds: LASTK, money: MONEY, source: srcOfNum }); if (q.stop) { const r0 = withLook(name, Object.assign({ again: 1 }, q.stop)); used.push({ tool: name, args: Object.assign({}, args0), r: r0 }); return r0; } args0 = q.args; scopeNote = q.scope || ''; scopeShow = q.show || ''; }
-        /* 계산 도구의 금액·금리·기간: 무슨 돈인지는 AI 가 적고 여기서는 맞는지만(asst-contract money) */
-        let roleNotes = [], roles = [], reads = []; if (LEAN0 && ACON.SLOTS[name]) { const q = ACON.money(name, args0, { users: [t].concat(uAll.slice().reverse()), money: MONEYAT, ledger: MROLE, seen: srcOfNum });
-          if (q.stop) { const r0 = Object.assign({ again: 1 }, q.stop); used.push({ tool: name, args: Object.assign({}, args0), r: r0 }); return r0; } args0 = q.args; roleNotes = q.notes; roles = q.roles; reads = q.reads; }
+        /* 계산 도구의 금액·금리·기간: AI 는 숫자를 대상마다 나눠 적고(things), 어느 것을 계산에 쓰는지는 프로그램이 정함(asst-contract money) */
+        let roleNotes = [], reads = []; if (LEAN0 && ACON.SLOTS[name]) { const q = ACON.money(name, args0, { users: [t].concat(uAll.slice().reverse()), money: MONEYAT, last: LASTP, seen: srcOfNum });
+          if (q.stop) { const r0 = Object.assign({ again: 1 }, q.stop); used.push({ tool: name, args: Object.assign({}, args0), r: r0 }); return r0; } args0 = q.args; roleNotes = q.notes; reads = q.says; if (q.last) NEXTP = q.last; }
         if (!LEAN && name !== 'price_check' && !/^(danji_find|recent_trades|danji_compare)$/.test(name) && PJQ.test(String(t || '')) && !used.some(u => u.tool === 'price_check') && !used0.price_check && T.TOOLS.price_check) { const pa = pjArgs();
           if (pa) { let pr = null; try { pr = await run('price_check', pa); } catch (e) { pr = null; }
             if (pr && pr.ok && pr.value) { used0[name] = Math.max(0, (used0[name] || 1) - 1); const o0 = await run1(name, args0); return o0 && o0.value && typeof o0.value === 'object' ? Object.assign({}, o0, { value: Object.assign({}, o0.value, { price_ref: { head: pr.value.head, use: '가격 판단 질문이에요 — 이 매물 비교(price_ref.head, 같은 지역·종류 실거래)를 결론 첫 문장에 쓰고, 지역 대표값(기간·건수)을 함께 밝히세요' } }) }) : o0; } } }
@@ -665,7 +665,7 @@
           if (args.exp_unknown === 'y' && !uSents.some(sn => EXP_W.test(sn) && EXPU.test(sn)) && !(askedExp && EXPU.test(String(t || '')))) delete args.exp_unknown;
           if (args.exp == null && args.exp_unknown == null && askedExp && EXPU.test(String(t || '')) && T.TOOLS[name].args && T.TOOLS[name].args.exp_unknown) args.exp_unknown = 'y'; }   // 같은 문장에서 필요경비(경비·수리비·중개보수·영수증)를 모른다고 했을 때만 — 다른 항목의 '없어요'는 아님
         /* 개인 조건 인자 근거 확인(3차 매트릭스 CEO-CEO#1: '결혼 2년·통장 7년'만 말했는데 AI 가 무주택·부양가족을 지어 넣어 '가점 16점'): 사용자가 그 항목을 말한 적이 없으면 빼고 도구가 되묻게 */
-        const PF = PERSONAL[name]; if (PF) Object.keys(PF).forEach(k => {
+        const PF = LEAN0 && ACON.SLOTS[name] && !/^(acq_tax|closing_costs)$/.test(name) ? null : PERSONAL[name]; if (PF) Object.keys(PF).forEach(k => {
           if (args[k] == null) return;
           const sn = uSents.find(x => PF[k].test(x));   // 그 항목을 말한 가장 최근 문장
           if (!sn) { delete args[k]; return; }
@@ -834,7 +834,7 @@
              팔 값 1.2배·1.5배·2배를 같은 도구로 계산해 표 재료로(산 날을 말하지 않았어도 'N년 보유'라고 했으면 오늘에서 N년 전으로) — 한 값으로 결론 내지 않고 예상 매도가를 물음 */
           /* 경우별 계산은 도구 안(cases — 양도세 매도가별·취득세 집 수별): 한 가지 가정으로 결론 내지 않고 되묻되 쓸모 있는 답을 먼저 */
           if (T.TOOLS[name].cases) { try { const v = await T.TOOLS[name].cases(args, CX(name), c); if (v) Object.assign(c, v); } catch (e) {} }
-          if (reads.length && c.value && c.value.cases) { c.read_as = reads; ACON.remember(MROLE, roles); }
+          if (reads.length && c.value && c.value.cases) c.read_as = reads;
           used.push({ tool: name, args, r: c }); return c;
         }
         /* 기간을 고친 뒤 이번 턴에 이미 받은 조회와 똑같아졌으면 다시 부르지 않음(앞 결과로 답) */
@@ -844,7 +844,6 @@
         /* 계산 카드(문장으로 묻는 계산기)는 금액마다 칸이 없어 대출 계산에 쓰지 않음('대출 3억'을 집값 3억으로 읽어 한도 카드를 붙이던 것) */
         if (LEAN0 && name === 'calc_card' && r && r.value) { const DS = root.JDJ_DSCOPE || (typeof require === 'function' ? (() => { try { return require('./asst-deal-scope.js'); } catch (e) { return null; } })() : null); if (DS && DS.HOUSE_LOAN_SC && DS.HOUSE_LOAN_SC[r.value.calc]) r = { ok: false, why: 'use_tool', value: { msg: '이 계산기는 금액이 집값인지 대출인지 나눠 받지 못해 대출 계산에 쓰지 않아요 — 월 상환액은 loan_payment, 집값으로 한도는 loan_limit, 상가·땅은 comm_loan, 소득으로 살 수 있는 집값은 afford 로 부르세요' } }; }
         if (roleNotes.length && r && r.ok) r = Object.assign({}, r, { assume: roleNotes.concat((r.assume || []).filter(x => !(roleNotes.some(n => /이미 있는 대출/.test(n)) && x === '다른 대출은 없다고 봤어요'))) });
-        if (roles.length && r && r.ok) ACON.remember(MROLE, roles);
         if (reads.length && r && (r.ok || (r.value && r.value.cases))) r = Object.assign({}, r, { read_as: reads });
         /* 도구가 그 동에 거래가 없어 시·군·구로 넓힌 값(표 이름에 그 동이 없음)도 프로그램이 밝힘 */
         if (LEAN0 && r && r.ok && typeof args.dong === 'string' && /^[가-힣0-9]+(동|읍|면|가|리)$/.test(args.dong) && !scopeShow) { const c0 = ((r.tradeTables || []).find(g => g && Array.isArray(g.months)) || {}).cap; if (c0 && String(c0).indexOf(args.dong.replace(/동$/, '')) < 0) scopeShow = `${args.dong}에서는 이 조건의 신고를 찾지 못해 ${String(c0).split(' · ')[0]} 전체 값을 보여 드려요.`; }
@@ -1237,8 +1236,8 @@
           /* 대상마다 기준일이 다르면(ChatGPT #914 HOLD ③ 천안 12/23·양평 12/25) 한 날짜로 덮지 않음 · 세금·규정·금리 기준일 문장은 오늘 기준이 맞아 그대로 */
           if (lastC && dset.size === 1 && lastC !== m0[1] + m0[2] + m0[3]) { const ko = `${lastC.slice(0, 4)}년 ${+lastC.slice(4, 6)}월 ${+lastC.slice(6, 8)}일`, todayRe = new RegExp(`기준일(은|:)?\\s*(${m0[1]}\\s*년\\s*${+m0[2]}\\s*월\\s*${+m0[3]}\\s*일|${m0[1]}[.\\-]${m0[2]}[.\\-]${m0[3]})(이며|이고|이에요|예요)?`, 'g');
             body = String(body).replace(todayRe, (mm, p1, p2, p3, off, all) => /(세금|세율|세액|취득세|양도세|종부세|재산세|규정|법|금리|대출|공시)/.test(String(all).slice(Math.max(0, off - 40), off)) ? mm : `기준일${p1 || ''} ${ko}(자료에 들어온 가장 최근 계약일)${p3 || ''}`); } } }
-      /* 계산 답 첫 줄: 어떤 말을 어떤 돈·금리로 보았는지 — AI 가 잘못 읽었으면 고객이 바로 알고 고칠 수 있게(글자를 읽어 짐작한 '이렇게 이해했어요' 대신) */
-      if (LEAN) { const R = uniq(results.filter(x => x && x.r && Array.isArray(x.r.read_as)).flatMap(x => x.r.read_as)).slice(0, 5); if (R.length) body = `${R.join(', ')}${ACON.jo(R[R.length - 1], '으로', '로')} 보고 계산했어요. 다르면 말씀해 주세요.\n\n${body}`; }
+      /* 여러 숫자 가운데 골라 계산했거나, 말하지 않은 금액을 앞 자료에서 가져왔거나, 값을 바꿨을 때만: 무엇으로 계산했는지 한 문장 */
+      if (LEAN) { const R = uniq(results.filter(x => x && x.r && Array.isArray(x.r.read_as)).flatMap(x => x.r.read_as)).slice(0, 3); if (R.length) body = `${R.join(' ')}\n\n${body}`; if (NEXTP) LASTP = NEXTP; }
       /* 말한 곳·종류와 실제 조회가 다르거나 끝내 조회하지 못한 것은 프로그램이 한 줄로 밝힘(AI 가 빠뜨려도 남게) */
       if (LEAN) { const L = uniq(results.filter(x => x && x.r && x.r.ok && inWant(x)).map(x => x.r.scope_show || (x.r.place && /·/.test(String((x.r.place.args || {}).dong || '').replace(/,/g, '·')) ? String(x.r.place.note || '').split(' — 근거')[0] + '.' : ''))).concat(pendingLook(results).filter(z => z.st !== 'wait').slice(0, 2).map(z => `${SAFE0(z.say) || '이 조건'} 자료는 이번에 확인하지 못했어요. 거래가 없다는 뜻은 아니에요.`)).filter(x => x && String(body).indexOf(x) < 0); if (L.length) body = `${body}\n\n${uniq(L).slice(0, 3).map(x => `※ ${x}`).join('\n')}`; }
       const asOf0 = uniq([].concat(...rs.filter(x => x.ok).map(x => [].concat(x.asOf || [])))).map(String), today0 = String(E.today || ''), isToday = x => { const y = x.replace(/[^\d]/g, ''); return !!today0 && (y === today0.replace(/-/g, '') || /^(기준\s*)?\d{4}-\d{2}-\d{2}(\s*기준)?$/.test(x.trim()) && x.indexOf(today0) >= 0); };
@@ -1278,7 +1277,7 @@
       { const V = AVW(); if (V && V.docAsk) { try { V.docAsk(msg, t, { u: uAll.length ? uAll[uAll.length - 1] : '', b: (lastBot || {}).t || '', attach: MT ? MT.attach : undefined }); } catch (e) {} } }   // 등기부·계약서 분석 의도 → [올리기] 단추 + 📎 안내(v1·v2 공용 asst-view)
       /* '이렇게 이해했어요' 조건 줄 + [조건 직접 입력해서 찾기](대표 12/16 21:29 · 12/26 09:38 '조건마다 누르면 고칠 수 있게' — v1 에만 있던 것을 공용 asst-view condOf 로): 사용자 말에 있는 값만 */
       { const V = AVW(); if (V && V.condOf && V.saidArgs) { try { const texts = [t].concat(uAll.slice(-6).reverse()), used = (results || []).filter(x => x && x.tool && x.r && x.r.ok).map(x => ({ tool: x.tool, args: V.saidArgs(x.tool, x.args || {}, texts) }));
-        const cd = V.condOf(used, { t, E, links: msg.hy.links || [] }); if (cd && cd.href) { if (LEAN && results.some(x => x && x.r && Array.isArray(x.r.read_as))) cd.sum = []; msg.hy.cond = cd; } } catch (e) {} } }   // 도구 표·기간 접기·단추·최근 거래 표·그래프(v1 과 같은 렌더러 — 기간표 #606)
+        const cd = V.condOf(used, { t, E, links: msg.hy.links || [] }); if (cd && cd.href) { if (LEAN && results.some(x => x && ACON.SLOTS[x.tool])) cd.sum = []; msg.hy.cond = cd; } } catch (e) {} } }   // 도구 표·기간 접기·단추·최근 거래 표·그래프(v1 과 같은 렌더러 — 기간표 #606)
       /* 먼저 보여 주고 나머지는 같은 화면에 이어 붙이기(대표 12/25 '10개 정도 먼저 보여주고 나머지는 불러오게'): 후보 찾기가 시간 안에 다 못 불러온 지역(pending_n)이 있으면
          답은 먼저 보여 주고, 화면이 hy.later() 를 불러 나머지 자료까지 넣은 같은 도구 결과로 표를 바꿈(같은 인자·같은 함수 — 파일은 이미 뒤에서 불러오는 중이라 캐시).
          다음 턴 자료(ctx)도 새 결과로 바꿈. AI 를 다시 부르지 않음(비용 0) — 글은 처음 확인한 자료 기준이라고 밝힘 */

@@ -50,64 +50,59 @@
   /* 개인 조건으로 계산하는 도구(이 계약의 대상이 아님 — 기존 확인을 그대로 받음) */
   const PERSONAL = /^(chungyak|loan_payment|loan_limit|jeonse_loan|comm_loan|refi_calc|afford|switch_funds|switch_recommend|calc_card|lease_calc|deal_calc|hug_check|kkang_prob|closing_costs|sell_settle|sell_order|house_count|family_transfer|taxrule_calc|cy_rules|cy_special)$|_tax$/;
   const AREA_KINDS = { apt: 1, villa: 1, offi: 1, house: 1, shop: 1, building: 1, land: 1, factory: 1 };
-  /* ---------- 금액의 역할 ----------
-     집값·예산·새 대출·기존 대출·내 돈·보증금을 서로 바꿔 쓰던 것(1/1 대조: '상가 매매 3억'을 대출 3억으로, '대출 3억'을 집값 3억으로). 무슨 돈인지는 AI 가 읽어 칸(amounts)에 적고,
-     프로그램은 글의 모양만 봄 — ① 그 금액이 든 문장 전체를 옮겼는지(조각만 떼면 '상가 매매 3억인데 대출받으면'의 3억이 대출처럼 보임) ② 같은 문장의 같은 금액을 두 가지로 적지 않았는지, 그 문장의 금액을 빠뜨리지 않았는지
-     ③ 역할이 칸에 맞는지 ④ 금리·기간이 원금과 다른 문장에 있으면 정말 그 대출의 값인지 다시 보았는지. 사용자 글의 낱말로 역할을 짐작하거나 값을 바꾸지 않음.
-     그래도 AI 가 잘못 읽을 수 있으므로, 어떤 말을 어떤 돈으로 보았는지(reads)를 계산 답 첫 줄에 밝힘 */
-  /* 역할 이름은 guide-core 금액 읽기(#1028)와 같음: price 집값 · nloan 새로 빌릴 돈 · dbal 이미 있는 대출 잔액 · debt 그 대출을 갚는 돈 · cash · dep · wrent · income */
-  const ROLES = { price: '집값·매매가', budget: '예산', nloan: '새로 빌릴 돈', dbal: '이미 있는 대출의 잔액', debt: '이미 있는 대출을 갚는 돈', cash: '내 돈', dep: '보증금', wrent: '월세', income: '소득', other: '그 밖의 돈', unclear: '무슨 돈인지 분명하지 않음' };
-  const LOANS = ['nloan', 'dbal'], SLOTS = { loan_payment: { principal: LOANS }, loan_limit: { price: ['price'], income: ['income'], debt: ['debt'] }, comm_loan: { price: ['price'], appraisal: ['price'], rent_month: ['wrent'] }, afford: { income: ['income'], cash: ['cash', 'budget'], debt_pay: ['debt'] },
-    refi_calc: { balance: ['dbal'] }, jeonse_loan: { deposit: ['dep'], income: ['income'] }, acq_tax: { price: ['price'] }, closing_costs: { price: ['price'], jeonse: ['dep'] } };
-  const AMOUNTS = { type: 'array', description: '사용자가 말한 금액을 하나씩 모두(계산에 쓰지 않는 것도): v 만 원 · is 무슨 돈(price 집값·매매가 / budget 예산 / nloan 새로 빌릴 돈 / dbal 이미 있는 대출의 잔액 / debt 이미 있는 대출을 갚는 돈 / cash 내 돈 / dep 보증금 / wrent 월세 / income 소득 / other / unclear 분명하지 않음) · per 소득·갚는 돈이 한 달치면 month, 1년치면 year · said 그 금액이 든 사용자 문장 전체를 그대로(조각만 떼지 않기. 앞 조회에서 나온 값이면 빈 글자)',
-    items: { type: 'object', properties: { v: { type: 'number' }, is: { type: 'string', enum: Object.keys(ROLES) }, per: { type: 'string', enum: ['month', 'year'] }, said: { type: 'string' } }, required: ['v', 'is', 'said'] } };
-  const OFWHOM = w => ({ type: 'string', enum: ['this', 'this_apart', 'other', 'assumed'], description: `${w}: this=원금과 같은 문장에서 이 대출의 값으로 말함 · this_apart=원금과 다른 문장에 있지만 이 대출의 값이 분명함 · other=이미 있는 다른 대출·카드·할부의 값 · assumed=말하지 않아 넣어 본 값` });
+  /* ---------- 계산에 쓰는 돈·금리·기간 ----------
+     계산 칸(원금·금리·기간)에 AI 가 숫자를 바로 넣으면 '상가 매매 3억'이 원금이 되고 카드 금리가 주담대 금리가 될 수 있음. 그래서 계산 칸을 없애고, AI 는 사용자가 말한 숫자를 대상(집·새 대출·이미 있는 대출·나)마다
+     나눠 적기만 함(things). 어느 숫자를 계산에 쓰는지는 프로그램이 대상의 종류로 정함 — 상가의 3억은 집 칸에, 새 대출의 금액은 비어 있게 되어 계산 대신 한 번 묻게 됨. 분명하지 않은 숫자는 unsure 에.
+     프로그램이 보는 것: 그 숫자가 사용자 말(또는 앞 조회의 돈 칸)에 정말 있는지 · 한 번 말한 숫자를 두 대상에 적지 않았는지. 사용자 글의 낱말로 뜻을 짐작하지 않음.
+     (문장 전체 인용·다른 문장 확인 같은 글 모양 검사는 없앰 — 1/2 실제 AI 339턴: 계산 56턴 가운데 11턴이 끝내 계산하지 못했고, 그 검사가 막은 호출은 대부분 바르게 읽은 것이었음) */
+  const TYPES = ['home', 'new_loan', 'old_loan', 'me'], num = d => ({ type: 'number', description: d });
+  const THINGS = { type: 'array', description: '사용자가 말한 숫자를 대상마다 나눠 적기(이번 계산에 안 쓰는 카드·할부·기존 대출도 모두). 말하지 않은 칸은 비움 — 빌릴 금액을 말하지 않았으면 new_loan 의 amount 를 비우고 집값을 넣지 않기',
+    items: { type: 'object', properties: { what: { type: 'string', description: '사용자가 부른 이름(상가, 주택담보대출, 신용카드)' }, type: { type: 'string', enum: TYPES, description: 'home 사거나 빌리는 집·상가·땅 · new_loan 새로 빌릴 대출 · old_loan 이미 있는 대출·카드·할부 · me 나(내 돈·소득)' },
+      amount: num('만 원 — home 매매가 · new_loan 빌릴 돈 · old_loan 남은 잔액 · me 내 돈'), budget: num('me 예산(만 원)'), deposit: num('home 보증금'), rent: num('home 월세'), rate: num('그 대출·카드의 금리 %'), years: num('그 대출·할부의 기간(년)'), pay: num('old_loan 을 갚는 돈'), income: num('me 소득'), per: { type: 'string', enum: ['month', 'year'], description: 'pay·income 이 한 달치인지 1년치인지' } }, required: ['what', 'type'] } };
+  const UNSURE = { type: 'string', description: '무슨 숫자인지 분명하지 않은 사용자 말 그대로(오타·모호한 금액). 짐작해 칸에 넣지 말고 여기에. 없으면 빈 글자' }, USE = { type: 'string', description: '대출이나 집이 여럿일 때 계산할 것의 what' };
+  /* 도구마다 프로그램이 채우는 칸(AI 에게는 보이지 않음) */
+  const SLOTS = { loan_payment: ['principal', 'rate', 'years', 'years_free'], loan_limit: ['price', 'income', 'debt', 'rate'], comm_loan: ['price', 'rent_month', 'rate'], afford: ['income', 'cash', 'debt_pay', 'rate'], refi_calc: ['balance', 'cur_rate', 'new_rate', 'years'], jeonse_loan: ['deposit', 'income', 'rate'], acq_tax: ['price'], closing_costs: ['price', 'jeonse'] };
   const near = (x, y) => Math.abs(+x - +y) <= Math.max(0.5, Math.abs(+y) * 1e-6), koM = v => { const m = Math.round(+v || 0), e = Math.floor(m / 1e4), r = m % 1e4; return e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`; };
   const yearsIn = (y, L) => (L || []).some(x => [...String(x || '').matchAll(/(\d+(?:\.\d+)?)\s*(년|개월)/g)].some(m => near(m[2] === '년' ? +m[1] : +m[1] / 12, y))), rateIn = (v, L) => (L || []).some(x => [...String(x || '').matchAll(/(\d+(?:\.\d+)?)\s*(?:%|퍼센트|프로)/g)].some(m => Math.abs(+m[1] - +v) < 1e-9));
-  /* 글의 모양: 문장(마침표·물음표·줄바꿈. 쉼표·이음말에서는 나누지 않음) */
-  const sentsOf = x => String(x || '').split(/(?<=[.!?。…])(?!\d)\s*|\n+/).map(z => z.trim()).filter(Boolean), ANNUAL = { loan_limit: { income: 1, debt: 1 }, afford: { income: 1 }, jeonse_loan: { income: 1 } }, MONTHLY = { afford: { debt_pay: 1 } };
-  /** 금액·금리·기간의 역할 확인. o = { users: 사용자 말(최근 것부터), money: 글 → [{ v 만 원, i 자리, s 글자 }], seen: (만 원, 역할) → 앞 조회에서 그 역할의 돈으로 나온 값의 이름, ledger: Map(금액 → { is, w }) } → { args, notes, roles, reads } | { stop } */
+  /** things → 도구 칸. o = { users: 사용자 말(최근 것부터), money: 글 → [{ v 만 원 }], seen: (만 원, 역할) → 앞 조회에서 그 역할의 돈으로 나온 값의 이름, last: 앞 계산의 집값 { what, v } } → { args, notes, says, last } | { stop } */
   function money(name, args0, o) {
-    const S = SLOTS[name], a = Object.assign({}, args0 || {}), L = Array.isArray(a.amounts) ? a.amounts.filter(x => x && typeof x === 'object') : [], notes = [], roles = [], reads = []; ['amounts', 'rate_of', 'years_of', 'has_debt'].forEach(k => { delete a[k]; });
-    if (!S) return { args: a, notes, roles, reads }; const src = args0 || {}, ST = (o.users || []).flatMap(sentsOf), M = x => o.money(x).filter(m => m.v > 0);
-    const stop = (why, msg, x) => ({ stop: { ok: false, why, value: Object.assign({ msg }, x || {}) } }), need = Object.keys(S).filter(k => +a[k] > 0), cut = (x, at, end) => { const b = x.lastIndexOf(' ', Math.max(0, at - 9)); return x.slice(b < 0 || at < 9 ? 0 : b + 1, end).trim(); };
-    /* 금액마다: 그 금액이 든 사용자 문장(w)과, 문장 전체를 옮겼는지(full) */
-    const E = L.map(x => { const said = String(x.said || '').trim(), v = +x.v, fs = flat(said), C = fs ? ST.filter(u => flat(u).indexOf(fs) >= 0 || fs.indexOf(flat(u)) >= 0) : [], w = C.find(u => M(u).some(m => near(m.v, v))) || '', ok = !!w && !!(o.users || []).some(u => flat(u).indexOf(fs) >= 0), m = ok ? M(w).find(z => near(z.v, v)) : null, pct = (said.match(/(\d+(?:\.\d+)?)\s*(?:%|퍼센트|프로)/) || [])[1];
-      return { src: C[0] || '', v, is: ROLES[x.is] ? x.is : 'unclear', per: x.per, said, w, ok, full: ok && (fs.indexOf(flat(w)) >= 0 || w.length > 150), cut: m ? cut(w, m.i, m.i + m.s.length) : '', pct: C.length && pct ? +pct : 0, tool: said || !o.seen ? '' : o.seen(v, x.is) }; });
-    /* 같은 문장의 같은 금액을 두 가지 돈으로 적음(그 금액이 문장에 한 번뿐일 때) */
-    for (const x of E) { const y = x.ok && E.find(z => z !== x && z.ok && z.w === x.w && near(z.v, x.v) && z.is !== x.is); if (y && M(x.w).filter(m => near(m.v, x.v)).length < 2) return stop('money_twice', `'${x.w}'의 ${koM(x.v)}을(를) ${ROLES[x.is]}와(과) ${ROLES[y.is]} 두 가지로 적었어요 — 문장을 다시 읽고 하나만 적으세요. 어느 쪽인지 분명하지 않으면 사용자에게 짧게 물어보세요`); }
-    let base = [];
-    for (const k of need) { const v = +a[k], want = S[k], pays = want[0] === 'debt', yr = ANNUAL[name] && ANNUAL[name][k], mo = MONTHLY[name] && MONTHLY[name][k], unit = yr || mo, val = x => (!unit || want.indexOf(x.is) < 0 ? x.v : yr ? (x.per === 'month' ? x.v * 12 : x.v) : x.per === 'year' ? x.v / 12 : x.v);
-      const H = E.filter(x => near(val(x), v) || near(x.v, v)), fit = H.filter(x => want.indexOf(x.is) >= 0), lab = want.map(z => ROLES[z]).join('·');
-      /* 잔액을 1년 원리금 칸에 넣어 한도가 0원이 되던 것(C385-BAL2): 잔액은 빼고 계산하고, 갚는 돈을 몰라 넣지 못했다고 밝힘(아래 dbal) */
-      if (pays && H.some(x => x.is === 'dbal')) { delete a[k]; continue; }
-      if (!H.length) return stop('money_role', `${k} 에 넣은 ${koM(v)}이(가) 무슨 돈인지 amounts 에 없어요 — 사용자가 말한 금액을 모두 amounts 에 적고(무슨 돈인지·그 문장 전체) ${k} 에는 ${lab}만 넣어 다시 부르세요. ${lab}을(를) 말한 적이 없으면 계산하지 말고 짧게 물어보세요`);
-      if (!fit.length) return stop('money_role', `${koM(v)}은(는) ${ROLES[H[0].is]}이라고 적었는데 ${k} 에는 ${lab}만 넣을 수 있어요 — 다른 돈으로 계산하지 마세요. ${H[0].is === 'unclear' ? `이 금액이 무슨 돈인지(예: ${lab}) 짧게 물어보세요` : `${lab}을(를) 사용자가 말했으면 그 금액으로 다시 부르고, 말한 적이 없으면 짧게 물어보세요`}`);
-      if (unit && fit.some(x => x.ok && !x.per)) return stop('money_unit', `${koM(fit[0].v)}이(가) 한 달치인지 1년치인지 per(month·year)에 적고, ${k} 에는 ${yr ? '1년치' : '한 달치'} 금액을 넣어 다시 부르세요`);
-      if (unit && !fit.some(x => near(val(x), v))) return stop('money_unit', `${k} 은(는) ${yr ? '1년치' : '한 달치'} 금액이에요 — ${koM(Math.round(val(fit[0])))}으로 다시 부르세요`);
-      /* 셈해서 나온 원금: 집값 − 내 돈, 집값 × 말한 비율 */
-      const pr = E.filter(x => x.is === 'price' && (x.ok || x.tool)), derived = LOANS.indexOf(fit[0].is) >= 0 && pr.find(p => E.some(z => z.is === 'cash' && z.ok && near(p.v - z.v, v)) || E.some(z => z.pct > 0 && near(p.v * z.pct / 100, v)));
-      const good = fit.find(x => x.ok || x.tool) || (derived ? fit[0] : null);
-      if (!good) return stop('money_said', `${koM(v)}을(를) ${ROLES[fit[0].is]}(으)로 말한 글을 찾지 못했어요${fit[0].said ? `(said '${fit[0].said}')` : ' — 앞 조회에 그런 돈이 나온 적도 없어요'}. 그 금액이 든 사용자 문장 전체를 옮기고, 말한 적이 없으면 지어 넣지 말고 물어보세요`);
-      const BASE = /^(principal|price|balance)$/.test(k);
-      if (good.ok && BASE) {
-        if (!good.full) return stop('quote_short', `금액만 떼어 읽으면 뜻이 바뀔 수 있어요. 그 금액이 든 문장 전체는 '${good.w}'이에요 — 이 문장을 다시 읽고 ${koM(good.v)}이(가) 무슨 돈인지 정한 뒤, said 에 문장 전체를 적어 다시 부르세요`);
-        const left = M(good.w).find(m => !E.some(x => near(x.v, m.v))); if (left) return stop('money_missing', `같은 문장 '${good.w}'에 ${koM(left.v)}도 있어요 — 그것이 무슨 돈인지도 amounts 에 적고, ${k} 에 넣을 금액이 맞는지 다시 보세요`); }
-      /* 같은 문장의 같은 금액을 앞에서는 다른 돈으로 계산했음 → 바꾸지 않고 확인 */
-      const old = good.ok && o.ledger && o.ledger.get(Math.round(good.v)); if (old && old.w === good.w && old.is.indexOf(good.is) < 0 && !(LOANS.indexOf(good.is) >= 0 && old.is.some(z => LOANS.indexOf(z) >= 0))) return stop('money_conflict', `${koM(good.v)}은(는) 이 대화에서 ${old.is.map(z => ROLES[z]).join('·')}(으)로 이미 계산한 금액이에요('${good.w}') — 같은 말을 ${ROLES[good.is]}(으)로 바꿔 쓰지 마세요. ${lab}이(가) 얼마인지 사용자에게 짧게 물어보세요`);
-      if (BASE) base = good.ok ? [good.w] : [derived && derived.w, good.src].filter(Boolean);
-      reads.push(good.ok ? `'${good.cut}' → ${ROLES[good.is]}${unit && !near(good.v, v) ? `(${yr ? '1년' : '한 달'} ${koM(v)})` : ''}` : good.tool ? `앞에서 본 ${good.tool}의 ${koM(v)} → ${ROLES[good.is]}` : `말씀하신 금액으로 셈한 ${koM(v)} → ${ROLES[good.is]}`);
-      if (good.ok) roles.push({ v: Math.round(good.v), is: good.is, w: good.w }); }
-    E.filter(x => x.ok && need.length && !roles.some(r => near(r.v, x.v) && r.is === x.is)).forEach(x => roles.push({ v: Math.round(x.v), is: x.is, w: x.w }));
-    /* 금리·기간: 어느 문장의 값인지로 봄. 원금과 다른 문장의 값(카드 금리·할부 기간일 수 있음)은 그 문장을 보여 주고 다시 정하게 · 사용자가 말한 값을 '가정'이라고 적은 것도 */
-    const spot = (f, v) => ST.filter(x => f(v, [x])), bind = (k, w, f, v, of) => { const T = spot(f, v), same = T.find(x => base.indexOf(x) >= 0), q = T[0]; if (!of) return stop(k + '_role', `${w}이(가) 이 대출의 값인지(${k}_of: this·this_apart·other·assumed) 적어 다시 부르세요 — 이미 있는 대출·카드·할부의 값을 이 대출에 쓰지 않아요`);
-      if (T.length && !same && (of === 'this' || of === 'assumed')) return stop(k + '_apart', `${w}은(는) 원금과 다른 문장 '${q}'에 있어요 — 이 문장을 다시 읽고, 이 대출의 값이 분명하면 ${k}_of=this_apart, 카드·할부 같은 다른 것의 값이면 ${k}_of=other 로 다시 부르세요. 분명하지 않으면 사용자에게 짧게 물어보세요`);
-      if (T.length && of !== 'other') { const x = same || q, m = [...x.matchAll(k === 'rate' ? /(\d+(?:\.\d+)?)\s*(?:%|퍼센트|프로)/g : /(\d+(?:\.\d+)?)\s*(?:년|개월)/g)].find(z => f(v, [z[0]])); if (m) reads.push(`'${cut(x, m.index, m.index + m[0].length)}' → 이 대출의 ${k === 'rate' ? '금리' : '기간'}`); } return null; };
-    if (a.rate != null) { const z = bind('rate', `금리 ${a.rate}%`, rateIn, a.rate, src.rate_of); if (z) return z;
-      if (src.rate_of === 'other') { notes.push(`말씀하신 연 ${a.rate}%는 다른 대출의 금리라 이 계산의 금리로 쓰지 않았어요`); delete a.rate; } else if (!spot(rateIn, a.rate).length) notes.push(`금리 연 ${a.rate}%는 비교해 보려고 넣은 값이에요`); }
-    if (name === 'loan_payment') { delete a.years_free; if (a.years != null) { if (src.years_of === 'other') return stop('years_role', `${a.years}년은 다른 대출·할부의 기간이에요 — 이 대출의 기간을 사용자가 말했으면 그 값으로, 말하지 않았으면 흔한 기간(30년)을 years_of=assumed 로 넣어 다시 부르세요`); const z = bind('years', `기간 ${a.years}년`, yearsIn, a.years, src.years_of); if (z) return z; if (!spot(yearsIn, a.years).length) a.years_free = 'y'; } }
-    if (src.has_debt === 'y' || E.some(x => x.is === 'dbal' && x.ok)) { if ((name === 'loan_limit' && !(+a.debt > 0)) || (name === 'afford' && !(+a.debt_pay > 0))) notes.push('이미 있는 대출은 1년에 갚는 원리금을 몰라 소득 기준(DSR)에 넣지 않았어요 — 그만큼 한도가 줄 수 있어 아직 확정 전이에요'); else if (name === 'comm_loan') notes.push('이미 있는 대출은 이 상한에 넣지 않았어요 — 은행 심사에서 한도가 줄 수 있어요'); }
-    return { args: a, notes, roles, reads }; }
+    const S = SLOTS[name], a = Object.assign({}, args0 || {}), notes = [], says = []; if (!S) return { args: a, notes, says };
+    const L = (Array.isArray(a.things) ? a.things : []).filter(x => x && TYPES.indexOf(x.type) >= 0).map(x => Object.assign({}, x, { what: String(x.what || '').trim() })), unsure = String(a.unsure || '').trim(), use = flat(a.use); ['things', 'unsure', 'use'].concat(S).forEach(k => { delete a[k]; });
+    const U = (o.users || []).map(String), all = U.flatMap(u => o.money(u).map(m => m.v)), cnt = v => all.filter(x => near(x, v)).length, PCT = U.flatMap(u => [...u.matchAll(/(\d+(?:\.\d+)?)\s*(?:%|퍼센트|프로)/g)].map(z => +z[1])), wT = x => x.what || { home: '집', new_loan: '새 대출', old_loan: '기존 대출', me: '내 돈' }[x.type];
+    const stop = (why, msg) => ({ stop: { ok: false, why, value: { msg } } }), ask = (k, t) => ({ stop: { ok: false, why: 'need', need: [k], ask: { key: k, t: unsure ? `말씀하신 '${unsure}'은 어떤 숫자인가요? ${t}` : t, why: '이걸 여쭤보는 이유: 이 금액이 있어야 정확히 계산할 수 있어요' }, value: { msg: '짐작해 계산하지 말고 이 질문을 한 번만 자연스럽게 하세요. 이미 확인한 것은 다시 묻지 마세요' } } });
+    if (!L.length && !a.apt && a.all !== 'y' && !a.pay) return stop('things', 'things 에 사용자가 말한 숫자를 대상(home·new_loan·old_loan·me)마다 나눠 적어 다시 부르세요');
+    const of = t => L.filter(x => x.type === t), pick = C => (C.length < 2 ? C[0] : use ? C.find(x => flat(x.what) === use) || null : null);
+    /* 한 번만 말한 숫자를 두 대상에 적음 */
+    const MF = ['amount', 'budget', 'deposit', 'rent', 'pay', 'income'];
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const x = L[i], y = L[j], m = MF.map(k => +x[k]).find(v => v > 0 && MF.some(k => +y[k] > 0 && near(y[k], v)) && cnt(v) === 1), r = x.rate > 0 && near(x.rate, y.rate) && PCT.filter(z => z === +x.rate).length === 1 ? +x.rate : 0;
+      if (m || r) return stop('twice', `${m ? koM(m) : `연 ${r}%`}은(는) 한 번 말한 숫자인데 '${wT(x)}'와 '${wT(y)}' 두 곳에 적었어요 — 하나에만 적으세요. 어느 쪽인지 분명하지 않으면 unsure 에 적으세요`); }
+    /* 숫자의 출처: 사용자 말 → 앞 조회의 돈 칸 → 집값에서 셈한 값. 어디에도 없으면 쓰지 않음 */
+    const homes = of('home').filter(x => x.amount > 0 || x.deposit > 0 || x.rent > 0), home = pick(homes), me = {}, old = of('old_loan'), nl = pick(of('new_loan')); of('me').forEach(x => ['amount', 'budget', 'income', 'per'].forEach(k => { if (x[k] && !me[k]) me[k] = x[k]; }));
+    const from = (v, role) => (cnt(v) ? 'said' : (o.seen && o.seen(v, role)) || ''), lack = (v, x) => stop('money_said', `${koM(v)}(${x})은(는) 사용자가 말한 금액도, 앞 조회에 그런 돈으로 나온 금액도 아니에요 — 말하지 않았으면 그 칸을 비우고 다시 부르세요`), year = x => (x.per === 'month' ? 12 : 1), pays = old.filter(x => x.pay > 0);
+    for (const [x, k, w] of (S.indexOf('income') >= 0 ? [[me, 'income', '소득']] : []).concat(S.some(z => /^debt/.test(z)) ? pays.map(x => [x, 'pay', '갚는 돈']) : [])) if (x[k] > 0) { if (!cnt(x[k])) return lack(x[k], w); if (!x.per) return stop('money_unit', `${w} ${koM(x[k])}이 한 달치인지 1년치인지 per 에 적어 다시 부르세요`); }
+    const useRate = x => { if (!x || !(x.rate > 0)) return; a.rate = +x.rate; if (!rateIn(x.rate, U)) notes.push(`금리 연 ${+x.rate}%는 비교해 보려고 넣은 값이에요`); };
+    const needHome = (k, f, role, t) => { if (!home && homes.length > 1) return stop('use', '집이 여럿이에요 — 계산할 집의 what 을 use 에 적고, 여럿을 견주면 하나씩 따로 부르세요'); const v = home ? +home[f] || 0 : 0; if (!(v > 0)) return a.apt || a.all === 'y' ? null : ask(k, t); const g = from(v, role); if (!g) return lack(v, wT(home)); a[k] = v;
+      if (role === 'price') { if (g !== 'said') says.push(`앞에서 본 ${g}의 ${koM(v)}을 집값으로 계산했어요.`); else if (o.last && o.last.v !== v && flat(o.last.what) === flat(home.what) && o.money(U[0] || '').some(m => near(m.v, v))) says.push(`${wT(home)} 매매가를 ${koM(o.last.v)}에서 ${koM(v)}으로 바꿔 계산했어요.`); } return null; };
+    let r = null;
+    if (name === 'loan_payment') { const loans = of('new_loan').concat(old), P = use ? loans.find(x => flat(x.what) === use) : of('new_loan').length === 1 ? of('new_loan')[0] : loans.length === 1 ? loans[0] : null;
+      if (!P && loans.length > 1) return stop('use', '대출이 여럿이에요 — 사용자가 물은 대출의 what 을 use 에 적어 다시 부르세요. 어느 대출인지 분명하지 않으면 짧게 물어보세요');
+      if (!P || !(P.amount > 0)) return ask('principal', '얼마를 빌리는 것으로 계산할까요?');
+      const v = +P.amount, hm = home && home.amount > 0 && from(+home.amount, 'price') ? +home.amount : 0, cut = hm > 0 && me.amount > 0 && cnt(me.amount) > 0 && near(hm - me.amount, v), pct = hm ? PCT.find(z => near(hm * z / 100, v)) : 0, g = from(v, 'nloan');
+      if (!g && !cut && !pct) return lack(v, wT(P)); a.principal = v;
+      if (g !== 'said') says.push(cut ? `집값 ${koM(hm)}에서 내 돈 ${koM(me.amount)}을 뺀 ${koM(v)}을 빌린다고 보고 계산했어요.` : pct ? `집값 ${koM(hm)}의 ${pct}%인 ${koM(v)}을 빌린다고 보고 계산했어요.` : `빌릴 금액을 말씀하지 않아, 앞에서 본 한도 ${koM(v)}을 빌린다고 보고 계산했어요.`);
+      useRate(P); if (P.years > 0 && yearsIn(P.years, U)) a.years = +P.years; else { a.years = 30; a.years_free = 'y'; }   // 말하지 않은 기간은 늘 30년(AI 마다 20년·30년으로 달라지지 않게)
+      /* 둘 이상에서 골랐을 때만: 무엇을 계산하고 무엇을 넣지 않았는지 */
+      const ex = loans.filter(x => x !== P).map(x => { const z = [x.rate > 0 && rateIn(x.rate, U) ? `연 ${+x.rate}%` : '', x.years > 0 && yearsIn(x.years, U) ? `${+x.years}년` : '', x.amount > 0 && cnt(x.amount) ? koM(x.amount) : '', x.pay > 0 && cnt(x.pay) ? `${x.per === 'year' ? '1년' : '월'} ${koM(x.pay)}` : ''].filter(Boolean).join(' '); return z ? `${wT(x)} ${z}` : ''; }).filter(Boolean), t = ex.join(', ');
+      if (t) says.push(`${wT(P)} ${koM(v)}만 계산했고, ${t}${/%$/.test(t) ? '는' : jo(t, '은', '는')} 넣지 않았어요.`); }
+    else if (name === 'refi_calc') { const C = old.filter(x => x.amount > 0), B0 = pick(C); if (!B0) return C.length > 1 ? stop('use', '대출이 여럿이에요 — 갈아탈 대출의 what 을 use 에 적으세요') : ask('balance', '남은 대출금은 얼마인가요?'); if (!cnt(B0.amount)) return lack(+B0.amount, wT(B0)); a.balance = +B0.amount; if (B0.rate > 0 && rateIn(B0.rate, U)) a.cur_rate = +B0.rate; if (B0.years > 0 && yearsIn(B0.years, U)) a.years = +B0.years; if (nl && nl.rate > 0 && rateIn(nl.rate, U)) a.new_rate = +nl.rate; }
+    else if (name === 'jeonse_loan') { r = needHome('deposit', 'deposit', 'dep', '전세 보증금은 얼마인가요?'); if (r) return r; if (me.income > 0) a.income = me.income * year(me); useRate(nl); }
+    else if (name === 'afford') { if (me.income > 0) a.income = me.income * year(me); const c = +me.amount || +me.budget || 0; if (c > 0) { if (!cnt(c)) return lack(c, '내 돈'); a.cash = c; } useRate(nl); if (pays.length) a.debt_pay = Math.round(pays.reduce((n, x) => n + x.pay / (x.per === 'year' ? 12 : 1), 0)); }
+    else { r = needHome('price', 'amount', 'price', name === 'comm_loan' || name === 'loan_limit' ? '사려는 집(상가·땅)의 매매가가 얼마인가요?' : '집(부동산) 매매가가 얼마인가요?'); if (r) return r;
+      if (name === 'loan_limit') { if (me.income > 0) a.income = me.income * year(me); if (pays.length) a.debt = Math.round(pays.reduce((n, x) => n + x.pay * year(x), 0)); }
+      if (name === 'loan_limit' || name === 'comm_loan') { useRate(nl); old.filter(x => x.rate > 0 && rateIn(x.rate, U)).forEach(x => says.push(`${wT(x)} 금리 연 ${+x.rate}%는 새 대출 금리로 쓰지 않았어요.`)); }
+      if (name === 'comm_loan' && home && home.rent > 0) { if (!cnt(home.rent)) return lack(+home.rent, '월세'); a.rent_month = +home.rent; } if (name === 'closing_costs' && home && home.deposit > 0 && from(+home.deposit, 'dep')) a.jeonse = +home.deposit; }
+    if (old.length && !pays.length) { if (name === 'loan_limit' || name === 'afford') notes.push('이미 있는 대출은 1년에 갚는 원리금을 몰라 소득 기준(DSR)에 넣지 않았어요 — 그만큼 한도가 줄 수 있어 아직 확정 전이에요'); else if (name === 'comm_loan') notes.push('이미 있는 대출은 이 상한에 넣지 않았어요 — 은행 심사에서 한도가 줄 수 있어요'); }
+    return { args: a, notes, says: [...new Set(says)], last: home && a.price > 0 ? { what: home.what, v: a.price } : null }; }
   /** 도구 결과 속 '돈'만: [{ v 만 원, is }] — 건수·날짜·면적·3.3㎡당 단가는 돈으로 기억하지 않음(거래 750건이 대출 750만 원이 되던 것). 역할은 그 값이 나온 칸 이름으로 */
   const MKEY = { price: 'price', sale: 'price', jeonse_med: 'dep', dep: 'dep', max: 'nloan', cashNeed: 'cash', cap_amt: 'nloan', upper: 'nloan', principal: 'nloan' };
   function factsOf(tool, r, moneyIn) { const out = [], put = (v, is) => { v = Math.round(+v); if (v > 0 && !out.some(x => x.v === v && x.is === is)) out.push({ v, is }); }, LOANT = /^(loan_limit|comm_loan|loan_payment|afford)$/.test(tool), v = (r && r.value) || {};
@@ -115,8 +110,6 @@
     ((r && r.tradeTables) || []).forEach(g => { const H = (g && g.head) || []; ((g && g.rows) || []).slice(0, 10).forEach(row => { if (Array.isArray(row)) row.forEach((c, i) => { const h = String(H[i] || ''), is = /3\.3|㎡당/.test(h) ? '' : /거래가|매매/.test(h) ? 'price' : /보증금|전세/.test(h) && !/월세/.test(h) ? 'dep' : ''; if (is) { const m = moneyIn(String(c).split('\n')[0])[0]; if (m) put(m, is); } }); }); });
     if (/^(nonres_rank|region_rank)$/.test(tool) && Array.isArray(v.rows)) v.rows.forEach(x => String(x).split(' — ').forEach(z => { if (/^\s*[\d,억만천\s]+원/.test(z)) { const m = moneyIn(z)[0]; if (m) put(m, 'price'); } }));
     return out; }
-  /** 앞에서 쓴 금액의 역할 기억(계산이 된 것만) */
-  function remember(ledger, roles) { (roles || []).forEach(r => { const o = ledger.get(r.v); if (o && o.w === r.w) { if (o.is.indexOf(r.is) < 0) o.is.push(r.is); } else ledger.set(r.v, { is: [r.is], w: r.w }); }); }
 
   /* ---------- 조회 결과의 뜻 ----------
      '0건 확인'과 '못 찾음·자료 없음·조회 실패·아직 조회하지 않음'을 답이 서로 바꿔 말하던 것(장유 원룸 0건·김해 자료 없음·민락동 84㎡ 없음 — 셋 다 거래가 있었음) */
@@ -205,12 +198,12 @@
       if (/^(area_trades|region_lease|nonres_rank|budget_search|trade_volume|comm_price|oneroom_rent|price_trend|market_lookup|home_search)$/.test(d.name)) add.kind_changed = { type: 'string', enum: ['y'], description: d.name === 'area_trades' ? '부동산 종류를 바꿔 물었으면 y' : '앞에서 이야기한 부동산 종류를 사용자가 바꿔 물었을 때만 y' };
       if (d.name === 'nonres_rank') add.want = { type: 'string', enum: ['rank', 'level'], description: '사용자가 묻는 것 — rank: 어디·무엇이 가장 비싼지(싼지)·순위·후보 · level: 얼마인지(시세·가격 수준)' };
       if (d.name === 'oneroom_rent') add.room_said = { type: 'string', description: '원룸·투룸(33㎡ 이하 등)이라고 말한 사용자 글자 그대로. 말하지 않았으면 이 도구를 부르지 말고 area_trades(deal rent)' };
-      const SL = SLOTS[d.name]; if (SL) { add.amounts = AMOUNTS; if (P.rate) add.rate_of = OFWHOM('금리'); if (d.name === 'loan_payment') add.years_of = OFWHOM('기간'); if (d.name === 'loan_limit') add.has_debt = { type: 'string', enum: ['y'], description: '이미 있는 대출이 있다고 말했는데 1년 원리금(debt)을 모르면 y' }; }
-      const drop = d.name === 'loan_payment' ? ['years_free'] : [], P1 = drop.length ? Object.fromEntries(Object.entries(P).filter(([k]) => drop.indexOf(k) < 0)) : P, must = (hasPlace(P) ? ['place_src'] : []).concat(SL ? ['amounts'] : [], add.years_of ? ['years_of'] : [], add.want ? ['want'] : [], add.room_said ? ['room_said'] : []);
+      const SL = SLOTS[d.name]; if (SL) { add.things = THINGS; add.unsure = UNSURE; add.use = USE; }
+      const P1 = SL ? Object.fromEntries(Object.entries(P).filter(([k]) => SL.indexOf(k) < 0)) : P, must = (hasPlace(P) ? ['place_src'] : []).concat(SL ? ['things', 'unsure'] : [], add.want ? ['want'] : [], add.room_said ? ['room_said'] : []);
       if (d.name === 'area_trades') { add.py = PYN; add.py_min = { type: 'integer', description: "아파트 'N평 이상'" }; add.py_max = { type: 'integer', description: "아파트 'N평 이하'" }; }
       if (d.name === 'area_trades') Object.entries(SHORT).forEach(([k, v]) => { const p = add[k] || P[k]; if (p) add[k] = Object.assign({}, p, { description: v }); });
       if (!Object.keys(add).length && !ROLE[d.name]) return d;
-      return Object.assign({}, d, ROLE[d.name] ? { description: ROLE[d.name] + ' ' + String(d.description || '') } : {}, { parameters: Object.assign({}, d.parameters, { properties: Object.assign({}, P1, add), required: (d.parameters.required || []).concat(must) }) }); });
+      return Object.assign({}, d, ROLE[d.name] ? { description: ROLE[d.name] + ' ' + String(d.description || '') } : {}, { parameters: Object.assign({}, d.parameters, { properties: Object.assign({}, P1, add), required: (d.parameters.required || []).filter(k => !SL || SL.indexOf(k) < 0).concat(must) }) }); });
   }
   /** 조회 직전 맞춤. o = state 의 것 + { place: 글 → { codes:[…], sido, name, dong, amb } | null, here: 지금 있는 곳 글자, did: 이번 턴에 조회한 곳, hasDong, guName } → { args, scope } | { stop: 결과 } */
   function check(name, args0, o) {
@@ -301,6 +294,6 @@
   function overlap(p, q) { const A = p.codes || [], B = q.codes || []; if (p.dong && q.dong && dn(p.dong) !== dn(q.dong) && dn(p.dong).indexOf(dn(q.dong)) !== 0 && dn(q.dong).indexOf(dn(p.dong)) !== 0) return false; if (A.length && B.length) return A.some(x => B.some(y => x === y || (x.slice(0, 4) === y.slice(0, 4) && (x[4] === '0' || y[4] === '0')))); if (p.sido && q.sido) return p.sido === q.sido; return true; }
   /* AI 에게 주는 규칙 한 장 */
   const RULE = '<조건 출처> 지역이 필요한 도구에는 place_src 와 place_said 를 늘 함께 넣으세요 — place_src: now=이번 질문에 적힘 · before=앞 대화에서 사용자가 말함 · here=사용자가 지금 있는 곳 근처를 물음 · wider=앞에서 말한 동보다 넓게(구·시 전체로) 보자고 함 · none=사용자가 지역을 말한 적 없음. place_said: 그 지역·역·단지 이름이 적힌 사용자 말 조각을 글자 그대로(예 "청담동", here·none 이면 빈 글자). 사용자가 지금 있는 곳을 물으면(여기·근처·내 주변 등 뜻으로 판단) place_src=here — 앞 대화나 관심 지역을 대신 넣지 마세요. 앞에서 말한 면적·전세/매매·기간은 사용자가 바꾸기 전까지 이어지고, 조회 결과의 면적·기간·거래 이름이 실제로 조회한 조건이에요 — 답에는 그 이름대로 쓰세요. 결과에 단지별 값이 있으면 대표값과 함께 단지 2~4곳을 짚어 설명하세요. 어느 도구가 결과를 못 내면 같은 지역·종류의 실거래(area_trades)로 이어서 보여 주고, 지역끼리 전세가율을 견줄 때는 region_lease 를 지역마다 부르세요. 도구가 조건이 맞지 않는다고 돌려주면 그 자료 없이 답하지 말고 조건을 고쳐 다시 부르거나 사용자에게 물어보세요. 결과의 lookup(0건 확인·이름을 찾지 못함·자료 없음·조회 실패)을 서로 바꿔 말하지 마세요. 제도를 물으면 기준부터 설명하고, 이미 말한 것은 다시 묻지 마세요.';
-  const API = { jo, sentsOf, extend, check, money, remember, factsOf, condOfCall, lookup, LOOK, VIEW, unresolved, SLOTS, ROLES, KINDKO, kindOfTool, koM, DATA, overlap, RULE, PERSONAL, dealTok, periodTok, areas, state, AREA_OFF };
+  const API = { jo, extend, check, money, factsOf, condOfCall, lookup, LOOK, VIEW, unresolved, SLOTS, KINDKO, kindOfTool, koM, DATA, overlap, RULE, PERSONAL, dealTok, periodTok, areas, state, AREA_OFF };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; root.JDJ_ACON = API;
 })(typeof window !== 'undefined' ? window : globalThis);
