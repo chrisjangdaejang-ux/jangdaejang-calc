@@ -567,6 +567,22 @@ body.has-sheet .mtop .jas-top{display:none!important}
 body.mtop-nobar .mtop .jas-top{display:none!important}
 @media(max-width:768px){.mtop .jas.jas-top,.mtop .jas-bar{height:38px}.mtop .jas-bar{gap:8px;border-radius:9px}.mtop .jas-bar .jas-t b{font-size:13.5px}.mtop .jas-bar .jas-go{font-size:13px}.mtop .jas-bar .jas-tag{font-size:11.5px}
   body.jm-full .jbk{padding-top:4px;padding-bottom:2px}}
+/* 휴대폰: 지도를 크게(대표 12/30) — 위에는 찾기 한 줄과 종류 한 줄만. 시세·전세가율·지역 분석과 평형·필터는 [필터]를 눌렀을 때만 펼침. '홈으로' 줄은 아래 메뉴 [홈]·위 로고와 겹쳐 뺌(결과에서 온 '← 결과로 돌아가기'는 머리줄에 그대로) */
+.mfil{display:none}#mapBig{display:none}
+@media(max-width:899px){
+  body.jm-full .jbk{display:none!important}
+  body.jm-full>.top{min-height:0;padding-top:4px;padding-bottom:4px}
+  .mbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;max-width:560px;margin:0 auto}
+  .mbar>.krow,.mbar>.row1{grid-column:1/-1}.krow{margin-bottom:0}.mtop{padding:5px 12px}
+  .mfil{display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:0 13px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface,#fff);color:var(--text);font:inherit;font-size:14.5px;font-weight:800;white-space:nowrap;cursor:pointer}
+  .mfil svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+  .mfil.on{border-color:var(--brand);color:var(--brand-strong);background:var(--brand-soft)}
+  body:not(.mf-open) .mtop .row1{display:none}
+  #mapBig{display:flex}
+  body.map-fs .mside{bottom:calc(var(--mb) + 40px + env(safe-area-inset-bottom,0px))}body.map-fs.has-sheet .mside{bottom:calc(var(--shh,0px) + 12px)}
+  body.map-fs #mapBig{display:none}body.map-fs .mstat{max-width:calc(100% - 128px)}}
+@media(max-width:899px) and (max-height:700px){.mtop .jas-top{display:none!important}}   /* 작은 휴대폰: 소식 한 줄보다 지도 먼저(화면의 60% 이상) — 같은 소식은 홈·내 비서에 있음 */
+@media(min-width:720px) and (max-width:899px){.mbar{max-width:860px}}
 @media(max-width:380px){.seg button{padding:0 10px;font-size:14px}.chip{padding:0 11px}}
 /* 머리줄 지도 종류 전환: 아파트 | 상가·건물 | 땅(땅은 열렸을 때만 — assets/bldmap.js) */
 .kseg{display:flex;background:var(--gray);border-radius:11px;padding:3px;gap:2px;margin-left:auto;flex:none}
@@ -600,8 +616,9 @@ body.mtop-nobar .mtop .jas-top{display:none!important}
           <button type="button" class="clr" id="qClr" hidden aria-label="검색어 지우기">지우기</button></div>
         <ul class="sres" id="sres" aria-live="polite"></ul>
       </div>
+      <button type="button" class="mfil" id="mFil" aria-expanded="false" aria-controls="mRow1" data-track="map_filter_open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span id="mFilT">필터</span></button>
       <div class="krow" id="krow" role="group" aria-label="부동산 종류와 거래"></div>
-      <div class="row1">
+      <div class="row1" id="mRow1">
         <div class="seg" id="mode" role="group" aria-label="지도에 보여 줄 값"></div>
         <div class="fil" id="fil" data-chiprow="필터 더보기"></div>
         <div class="mtools">
@@ -614,8 +631,9 @@ body.mtop-nobar .mtop .jas-top{display:none!important}
     <div class="jas jas-top" data-ad-slot="map_top" data-ad-cat="map" data-ad-top></div>
   </div>
   <button type="button" class="mlist-open" id="mlistOpen" aria-label="목록 펼치기">▶ 목록</button>
-  <button type="button" class="map-fs-exit" id="mapFsExit" aria-label="전체보기 닫기">축소 (Esc)</button>
+  <button type="button" class="map-fs-exit" id="mapFsExit" aria-label="전체보기 닫기">작게 보기</button>
   <div class="mside">
+    <button type="button" class="fab" id="mapBig" aria-label="지도 크게 보기" title="지도 크게 보기" data-track="map_big"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <button type="button" class="fab" id="zin" aria-label="확대">+</button>
     <button type="button" class="fab" id="zout" aria-label="축소">−</button>
     <button type="button" class="fab" id="me" aria-label="내 위치로"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
@@ -742,8 +760,13 @@ function drawKinds(){
     }).join('')
     + (S.mode === 'price' ? `<span class="ksep kp" aria-hidden="true"></span><span class="dgrp kp" role="group" aria-label="거래 종류">${dealChips()}</span>` : '');
 }
+/* 휴대폰 [필터]: 접힌 동안에도 지금 무엇을 보고 있는지 단추에 적음(전세가율·지역 분석·고른 조건 수) */
+let MF = false;
+function drawMf(){ const b = $('mFil'); if (!b) return; const n = S.mode === 'reg' ? 0 : [S.size, S.price, S.age, S.hh, S.jg, S.stn, S.poi, S.bun, S.nb].filter(Boolean).length, md = S.mode === 'price' ? '' : (C.MODES.find(m => m.id === S.mode) || {}).t || '';
+  document.body.classList.toggle('mf-open', MF); b.setAttribute('aria-expanded', String(MF)); b.classList.toggle('on', MF || n > 0 || !!md); $('mFilT').textContent = MF ? '접기' : (md || '필터') + (n ? ' ' + n : ''); }
+if ($('mFil')) $('mFil').addEventListener('click', () => { MF = !MF; drawMf(); });
 function drawControls(){
-  drawKinds();
+  drawKinds(); drawMf();
   { const el = $('krow'), on = el && el.querySelector('.kc.on'); if (on && el.scrollWidth > el.clientWidth && on.offsetLeft + on.offsetWidth > el.clientWidth) el.scrollLeft = Math.max(0, on.offsetLeft - 48); }   // 고른 종류가 줄 밖이면 보이게
   $('mode').innerHTML = C.MODES.filter(m => m.id !== 'fv' || FV_ON).map(m => `<button type="button" data-m="${m.id}" class="${S.mode === m.id ? 'on' : ''}" aria-pressed="${S.mode === m.id}">${m.t}</button>`).join('');
   document.body.classList.toggle('reg', S.mode === 'reg');
@@ -2097,7 +2120,7 @@ function showSheet(){
   el.querySelector('.x').onclick = () => closeSheet();
   const mv = el.querySelector('.mapv'); if (mv) mv.onclick = () => setSheet('peek', true);
   setSheet(was && (SH.st === 'full' || SH.want === 'full') ? 'full' : 'mid', !was);
-  if (!was && !SH.nopush && !SH.pushed && history.pushState) { try { history.pushState({ jms: 1 }, '', location.href); SH.pushed = true; } catch (e) {} }
+  if (!was && !SH.nopush && !SH.pushed && history.pushState) { if (stkPush('card')) SH.pushed = true; }
   SH.nopush = false;
   if (!was && wideS() && MAP) MAP.relayout();
   syncPanel();
@@ -2121,11 +2144,18 @@ function reveal(lat, lng, again){   // 카드가 열리며 위 칸·지도 크�
     if (p.y > free - 30 || p.y < top) MAP.panBy(0, p.y - want);
   }), 120);
 }
+/* 뒤로 가기 칸은 하나의 차례로 관리: 카드('card')와 휴대폰 크게 보기('big')를 연 차례대로 쌓고, 뒤로 가기는 맨 나중에 연 것만 닫음.
+   단추로 닫으면 그 칸을 빼고 기록도 한 칸 되돌림(남은 칸 수 = 기록 칸 수 — 크게·작게를 되풀이해도 쌓이지 않음) */
+const BSTK = [];
+/* 기록 칸마다 그때 열려 있던 것(L)을 적어 둠 → 뒤로·앞으로 어느 쪽이든 그 칸에 적힌 대로 맞춤 */
+const stkState = () => ({ jms: 1, L: BSTK.slice() });
+function stkPush(k){ if (!history.pushState) return false; BSTK.push(k); try { history.pushState(stkState(), '', location.href); return true; } catch (e) { BSTK.pop(); return false; } }
+function stkBack(k){ const i = BSTK.lastIndexOf(k); if (i < 0) return; BSTK.splice(i, 1); SH.backing = (+SH.backing || 0) + 1; try { history.back(); } catch (e) { SH.backing--; } }
 function closeSheet(fromPop){
   const el = $('sheet'); if (el.hidden && !SEL) return;
   const was = SEL && SEL.d && !el.hidden ? SEL.d : null;
   el.hidden = true; el.style.height = ''; el.classList.remove('st-full', 'st-peek', 'st-mid', 'anim'); document.body.classList.remove('has-sheet', 'sheet-full', 'sheet-big'); $('mwrap').style.removeProperty('--shh'); SEL = null; KSEL = null;
-  if (SH.pushed && fromPop !== true) { SH.pushed = false; SH.backing = true; try { history.back(); } catch (e) { SH.backing = false; } }
+  if (SH.pushed && fromPop !== true) { SH.pushed = false; stkBack('card'); }
   if (fromPop === true) SH.pushed = false;
   syncPanel(); if (MAP) MAP.relayout();
   render();
@@ -2138,9 +2168,13 @@ function closeSheet(fromPop){
    → 뒤로 가기를 누르면 카드만 닫히고 지도에 남음(예전엔 기록 칸 없이 열려 뒤로 가기에 홈으로 나감 — 12/25 전체 점검 #654) */
 function pendBase(){ try { const u = new URL(location.href); ['sd', 'd', 'b'].forEach(k => u.searchParams.delete(k)); history.replaceState(history.state, '', u); } catch (e) {} }
 /* 휴대폰 뒤로 가기: 카드가 열려 있으면 카드만 닫고 지도에 남음 */
-addEventListener('popstate', () => {
-  if (SH.backing) { SH.backing = false; if (!$('sheet').hidden && !SH.pushed) { try { history.pushState({ jms: 1 }, '', location.href); SH.pushed = true; } catch (e) {} } return; }
-  if (!$('sheet').hidden) closeSheet(true);
+addEventListener('popstate', ev => {
+  if (SH.backing) { SH.backing--; if (SH.backing) return;
+    try { if (BSTK.length) history.replaceState(stkState(), '', location.href); } catch (e) {}      // 단추로 닫은 뒤 남은 칸에 지금 열려 있는 것을 다시 적음
+    if (!$('sheet').hidden && !SH.pushed && stkPush('card')) SH.pushed = true; return; }
+  const had = BSTK.includes('big'), L = (ev.state && Array.isArray(ev.state.L) ? ev.state.L : []).filter(k => k === 'card' || k === 'big'); BSTK.length = 0; BSTK.push(...L);
+  const big = L.includes('big') && innerWidth < 900; if (big !== had) setMapFs(big);
+  if (!L.includes('card')) { if (!$('sheet').hidden) closeSheet(true); } else SH.pushed = !$('sheet').hidden;      // 앞으로 가기로 닫힌 카드를 다시 열지는 않음
 });
 /* 끌기: 손잡이·제목 줄(단추 말고)을 위아래로. 살짝 누르기만 하면 한 단계 바꾸기(작게→중간→펼침→중간) */
 let DRAG = null;
@@ -2330,38 +2364,42 @@ async function kindDeals(it, deal){
 }
 /* 오피스텔·빌라·단독 카드 시세 그래프(메인 12/25 — 아파트 카드와 같은 그리기 price-sheet mount·tipFn) — 위 '실거래 한 건씩' 목록과 같은 공개 거래로 그려요.
    각 달 값 = 그 달까지 3개월 계약의 가운데값(매매·전세 = 3.3㎡당: 오피스텔·빌라 전용면적, 단독·다가구 매매는 대지면적 · 월세 = 월세 금액).
-   실선 = 그 달 실제 계약이 있는 달, 연한 점선 = 계약 없이 앞선 거래로 이어진 값, 3개월 동안 계약이 없으면 선을 끊어요 */
+   1/1 대표: 진한 점·실선 = 그 달 실제 계약이 있는 달, 옅은 점선 = 값과 값을 이은 선(사이 값은 만들지 않고 말풍선은 '거래 없음 · 직전 값') */
 const KG = { it: null, deal: 's', list: [], span: 36 };
-function kindSeries(list, deal, kind){
+/* end = 실거래 자료의 마지막 달(ChatGPT #1019): 달 칸을 마지막 거래 달이 아니라 자료 기준 달까지 늘려, [6개월]이 몇 년 전 6개월이 아니라 지금부터 거꾸로 6개월이 되게 */
+function kindSeries(list, deal, kind, end){
   const PYK = 3.305785, val = t => deal === 'w' ? (t.rent > 0 ? t.rent : 0) : deal === 'j' ? (t.dep > 0 && t.area > 0 ? t.dep / t.area * PYK : 0)
     : kind === 'd' ? (t.amt > 0 && t.land > 0 ? t.amt / t.land * PYK : 0) : (t.amt > 0 && t.area > 0 ? t.amt / t.area * PYK : 0);
-  const by = new Map(); for (const t of list || []) { const v = val(t), ym = String(t.d || '').slice(0, 6); if (!(v > 0) || !/^\d{6}$/.test(ym)) continue; (by.get(ym) || by.set(ym, []).get(ym)).push(v); }
-  if (!by.size) return null;
-  const ks = [...by.keys()].sort(), months = []; for (let ym = ks[0]; ym <= ks[ks.length - 1]; ym = M.ymAdd(ym, 1)) months.push(ym);
+  const by = new Map(), nov = new Map(); for (const t of list || []) { const v = val(t), ym = String(t.d || '').slice(0, 6); if (!/^\d{6}$/.test(ym)) continue; if (!(v > 0)) { nov.set(ym, (nov.get(ym) || 0) + 1); continue; }   // nov = 계약은 있는데 면적 등이 없어 값을 못 내는 달('계약 없음'과 다름)
+    (by.get(ym) || by.set(ym, []).get(ym)).push(v); }
+  if (!by.size) return nov.size ? { nov, a: [], real: [], months: [], cnt: new Map(), n: list.length } : null;
+  const ks = [...by.keys(), ...nov.keys()].sort(), to = /^\d{6}$/.test(String(end || '')) && String(end) > ks[ks.length - 1] ? String(end) : ks[ks.length - 1], months = []; for (let ym = ks[0]; ym <= to; ym = M.ymAdd(ym, 1)) months.push(ym);
   const med = a => { const q = a.slice().sort((x, y) => x - y), n = q.length; return n % 2 ? q[n >> 1] : (q[n / 2 - 1] + q[n / 2]) / 2; };
   const a = months.map((ym, i) => { const w = []; for (let k = Math.max(0, i - 2); k <= i; k++) w.push(...(by.get(months[k]) || [])); return w.length ? Math.round(med(w)) : 0; });
-  const cnt = new Map(months.map(ym => [ym, (by.get(ym) || []).length]));
-  return { months, a, real: a.map((v, i) => cnt.get(months[i]) > 0 ? v : 0), cnt, n: list.length };
+  /* cnt = 그 달 신고 건수 전부(면적이 없어 값을 못 내는 것 포함) · 값이 있는 달(real)은 값을 낼 수 있는 계약만으로 정함(ChatGPT #1019) */
+  const cnt = new Map(months.map(ym => [ym, (by.get(ym) || []).length + (nov.get(ym) || 0)]));
+  return { months, a, real: a.map((v, i) => by.has(months[i]) ? v : 0), cnt, nov, n: list.length };
 }
 function kindChart(){
   const el = $('kgV'), P = window.JDJ_PRICE, it = KG.it; if (!el || !P || !it || KSEL !== it) return;
-  const sr = kindSeries(KG.list, KG.deal, it.kind), nm = ({ s: '매매', j: '전세', w: '월세' })[KG.deal];
+  const sr = kindSeries(KG.list, KG.deal, it.kind, IX && IX.months && IX.months[IX.months.length - 1]), nm = ({ s: '매매', j: '전세', w: '월세' })[KG.deal];
   const unit = KG.deal === 'w' ? '월세' : `${it.kind === 'd' && KG.deal === 's' ? '대지' : it.kind === 'd' ? '계약면적' : '전용'} 3.3㎡당`;
-  const spans = [[12, '1년'], [36, '3년'], [60, '5년'], [0, '전체']];
+  const spans = [[6, '6개월'], [12, '1년'], [36, '3년'], [60, '5년'], [0, '전체']];
   let h = `<div class="mc-hd"><h3 class="sec">시세 그래프 · ${esc(nm)} ${esc(unit)}</h3></div><div class="mc-seg mc-sp" role="group" aria-label="기간">${spans.map(([k, t]) => `<button type="button" data-kgs="${k}" aria-pressed="${KG.span === k}"${KG.span === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div><div class="mc-ch"></div>`;
   el.innerHTML = h; const box = el.querySelector('.mc-ch');
+  el.onclick = e => { const b = e.target.closest('button[data-kgs]'); if (!b) return; KG.span = +b.dataset.kgs; kindChart(); };   // 빈 화면에서도 기간 단추가 눌리게 먼저 연결(ChatGPT #1019)
   if ((!sr || !sr.a.some(v => v > 0)) && it.kind === 'd' && KG.deal !== 's') return houseRentChart(it, KG.deal, el, box, nm);   // 단독·다가구 전월세: 공개 파일에 동별 계약 목록이 없으면 동 요약(pmap/d)의 면적대별 월별 3개월 가운데값으로
-  if (!sr || sr.a.filter(v => v > 0).length < 1) { box.innerHTML = `<p class="jps-note">그래프로 보여 드릴 ${esc(nm)} 계약이 없어요.</p>`; return; }
+  const NOV = `${esc(nm)} 계약은 있지만 면적 정보가 없어 3.3㎡당 값을 낼 수 없어요. 아래 거래 목록에서 금액을 봐 주세요.`;
+  if (!sr || sr.a.filter(v => v > 0).length < 1) { box.innerHTML = `<p class="jps-note">${sr && sr.nov.size ? NOV : `그래프로 보여 드릴 ${esc(nm)} 계약이 없어요.`}</p>`; return; }
   const st = KG.span ? Math.max(0, sr.months.length - KG.span) : 0, cut = x => x.slice(st), months = cut(sr.months), a = cut(sr.a), real = cut(sr.real);
-  if (!a.some(v => v > 0)) { box.innerHTML = `<p class="jps-note">이 기간엔 ${esc(nm)} 계약이 없었어요. 더 긴 기간을 눌러 보세요.</p>`; return; }
-  const c = KG.deal === 'w' ? '#C2410C' : KG.deal === 'j' ? '#14A06B' : '#087F60', carried = a.some((v, i) => v > 0 && !(real[i] > 0));
+  if (!real.some(v => v > 0)) { box.innerHTML = `<p class="jps-note">${months.some(ym => sr.nov.has(ym)) ? '이 기간 ' + NOV : `이 기간엔 ${esc(nm)} 계약이 없었어요. 더 긴 기간을 눌러 보세요.`}</p>`; return; }
+  const unk = months.map((ym, i) => !(real[i] > 0) && sr.nov.has(ym));
+  const c = KG.deal === 'w' ? '#C2410C' : KG.deal === 'j' ? '#14A06B' : '#087F60';
   const fmt = v => Math.round(v).toLocaleString() + '만', cnt = new Map(months.map(ym => [ym, sr.cnt.get(ym) || 0]));
-  P.mount(box, { months, lines: (carried ? [{ a, c, w: 1.8, dash: true }] : []).concat([{ a: carried ? real : a, c, w: 2.5 }]), fmtY: fmt, h: 160, fs: 12, L: 52, min: 1, maxGap: 1, noFill: true,
-    aria: `${nm} ${unit} 월별 추이(최근 3개월 가운데값)`, empty: '그래프로 보여 드릴 계약이 없어요.', tip: P.tipFn({ months, rows: [{ k: `${nm} ${unit}(최근 3개월 가운데값)`, a, c, fmt }], noFill: true, cnt, cntK: nm }) });
-  if (carried) box.querySelectorAll('path.cmp').forEach(pth => pth.setAttribute('stroke-opacity', '.45'));
+  P.mount(box, { months, lines: [{ a: real, c, w: 2.5, unk }], fmtY: fmt, h: 160, fs: 12, L: 52, min: 1, noFill: true, gapK: nm,
+    aria: `${nm} ${unit} 월별 추이(최근 3개월 가운데값)`, empty: '그래프로 보여 드릴 계약이 없어요.', tip: P.tipFn({ months, rows: [{ k: `${nm} ${unit}(최근 3개월 가운데값)`, a: real, c, fmt, unk, unkV: '계약은 있지만 면적 정보가 없어 값을 낼 수 없음', unkS: '면적 정보 없음' }], noFill: true, prev: true, cnt, cntK: nm }) });
   const lastD = (KG.list[0] || {}).d;
-  box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>(${esc(it.zone ? it.dong + ' 전체 계약' : '이 건물 계약')}, 아래 목록과 같은 자료)이에요.${carried ? ' <span class="mc-lg"><i class="s"></i>실선 = 그 달 실제 계약이 있는 달</span> <span class="mc-lg"><i class="d"></i>연한 점선 = 계약 없이 앞선 거래로 이어진 값</span>' : ''} 선이 끊긴 곳 = 3개월 동안 계약이 없던 달이에요.${lastD ? ` 실제 마지막 ${esc(nm)} 계약 ${esc(ymdK(lastD))}.` : ''}${it.zone ? ' 여러 건물을 모은 값이라 건물마다 다를 수 있어요.' : ''}</p>`);
-  el.onclick = e => { const b = e.target.closest('button[data-kgs]'); if (!b) return; KG.span = +b.dataset.kgs; kindChart(); };
+  box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>(${esc(it.zone ? it.dong + ' 전체 계약' : '이 건물 계약')}, 아래 목록과 같은 자료)이에요. <span class="mc-lg"><i class="s"></i>진한 점·실선 = 그 달 실제 계약</span> <span class="mc-lg"><i class="d"></i>옅은 점선 = 값과 값을 이은 선</span>${lastD ? ` 실제 마지막 ${esc(nm)} 계약 ${esc(ymdK(lastD))}.` : ''}${it.zone ? ' 여러 건물을 모은 값이라 건물마다 다를 수 있어요.' : ''}</p>`);
 }
 function houseRentChart(it, deal, el, box, nm){
   const P = window.JDJ_PRICE, R = window.JDJ_RENT; box.innerHTML = '<p class="jps-note">불러오는 중이에요…</p>';
@@ -2376,9 +2414,9 @@ function houseRentChart(it, deal, el, box, nm){
     const st = Math.max(st0, KG.span ? months.length - KG.span : 0); months = months.slice(st); a = a.slice(st);
     const c = deal === 'w' ? '#C2410C' : '#14A06B', fmt = v => deal === 'w' ? Math.round(v).toLocaleString() + '만' : P.eok(v);
     el.querySelector('.sec').textContent = `시세 그래프 · ${deal === 'w' ? '월세 금액' : '전세 보증금'} (계약면적 ${b[0]})`;
-    P.mount(box, { months, lines: [{ a, c, w: 2.5 }], fmtY: fmt, h: 160, fs: 12, L: 52, min: 1, maxGap: 1, noFill: true, aria: `${nm} 월별 추이(최근 3개월 가운데값)`, empty: '그래프로 보여 드릴 계약이 없어요.',
+    P.mount(box, { months, lines: [{ a, c, w: 2.5 }], fmtY: fmt, h: 160, fs: 12, L: 52, min: 1, noFill: true, gapK: nm, aria: `${nm} 월별 추이(최근 3개월 가운데값)`, empty: '그래프로 보여 드릴 계약이 없어요.',
       tip: P.tipFn({ months, rows: [{ k: `${deal === 'w' ? '월세 금액' : '전세 보증금'}(최근 3개월 가운데값)`, a, c, fmt }], noFill: true }) });
-    box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>(${esc(it.dong)} 단독·다가구 계약면적 ${esc(b[0])} ${deal === 'w' ? '월세' : '전세'} 계약 — 위 시세와 같은 자료)이에요. 선이 끊긴 곳 = 3개월 동안 계약이 없던 달이에요. 국토교통부가 지번을 가려 공개해서 동 전체로 모아 보여 드려요.</p>`);
+    box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>(${esc(it.dong)} 단독·다가구 계약면적 ${esc(b[0])} ${deal === 'w' ? '월세' : '전세'} 계약 — 위 시세와 같은 자료)이에요. 계약이 없는 달에도 앞선 계약으로 이어질 수 있고, 옅은 점선은 값과 값을 이은 선이에요. 국토교통부가 지번을 가려 공개해서 동 전체로 모아 보여 드려요.</p>`);
   }).catch(() => { box.innerHTML = '<p class="jps-note">그래프 자료를 불러오지 못했어요.</p>'; });
 }
 /* 통건물 추정 위치 카드(대표 12/26 05:20) — 거래 값은 국토교통부 공개 값 그대로, 특정 건물의 확정 실거래처럼 건물 이름·지번에 붙이지 않음 */
@@ -2544,17 +2582,16 @@ function openCommBldgCard(b){
 function cbChart(){
   const el = $('cbChart'), CB = window.JDJ_CBLD, P = window.JDJ_PRICE; if (!el || !CBC || !CB || !P) return;
   const b = CBC.b, cf = CF[b.code], sr = CB.series(b, cf && cf.doc && cf.doc.hm);
-  const spans = [[12, '1년'], [36, '3년'], [0, '전체']];
+  const spans = [[6, '6개월'], [12, '1년'], [36, '3년'], [0, '전체']];
   el.innerHTML = `<div class="mc-hd"><h3 class="sec">시세 그래프 · 전용 3.3㎡당</h3></div><div class="mc-seg mc-sp" role="group" aria-label="기간">${spans.map(([k, t]) => `<button type="button" data-cbs="${k}" aria-pressed="${CBC.span === k}"${CBC.span === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div><div class="mc-ch"></div>`;
   const box = el.querySelector('.mc-ch');
   if (!sr || !sr.a.some(v => v > 0)) { box.innerHTML = '<p class="jps-note">그래프로 보여 드릴 거래가 없어요.</p>'; return; }
   const k0 = sr.a.findIndex(v => v > 0), st0 = CBC.span ? Math.max(k0, sr.months.length - CBC.span) : k0, months = sr.months.slice(st0), a = sr.a.slice(st0);
   const cnt = new Map(months.map(ym => [ym, 0])); for (const x of b.u.t || []) { const ym = String(x[0]).slice(0, 6); if (cnt.has(ym)) cnt.set(ym, cnt.get(ym) + 1); }
-  const real = a.map((v, i) => cnt.get(months[i]) > 0 ? v : 0), carried = a.some((v, i) => v > 0 && !(real[i] > 0)), c = '#087F60', fmt = v => manK(v);
-  P.mount(box, { months, lines: (carried ? [{ a, c, w: 1.8, dash: true }] : []).concat([{ a: carried ? real : a, c, w: 2.5 }]), fmtY: fmt, h: 160, fs: 12, L: 52, min: 1, maxGap: 1, noFill: true,
-    aria: '구분상가 전용 3.3㎡당 월별 추이(최근 3개월 가운데값)', empty: '그래프로 보여 드릴 거래가 없어요.', tip: P.tipFn({ months, rows: [{ k: '전용 3.3㎡당(최근 3개월 가운데값)', a, c, fmt }], noFill: true, cnt, cntK: '매매' }) });
-  if (carried) box.querySelectorAll('path.cmp').forEach(pth => pth.setAttribute('stroke-opacity', '.45'));
-  box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>(이 건물 호실 거래, 지분 거래 뺌).${carried ? ' <span class="mc-lg"><i class="s"></i>실선 = 그 달 실제 계약이 있는 달</span> <span class="mc-lg"><i class="d"></i>연한 점선 = 계약 없이 앞선 거래로 이어진 값</span>' : ''} 실제 마지막 계약 ${esc(CB.dot(b.st.last))}.</p>`);
+  const real = a.map((v, i) => cnt.get(months[i]) > 0 ? v : 0), c = '#087F60', fmt = v => manK(v);
+  P.mount(box, { months, lines: [{ a: real, c, w: 2.5 }], fmtY: fmt, h: 160, fs: 12, L: 52, min: 1, noFill: true, gapK: '매매',
+    aria: '구분상가 전용 3.3㎡당 월별 추이(최근 3개월 가운데값)', empty: '그래프로 보여 드릴 거래가 없어요.', tip: P.tipFn({ months, rows: [{ k: '전용 3.3㎡당(최근 3개월 가운데값)', a: real, c, fmt }], noFill: true, prev: true, cnt, cntK: '매매' }) });
+  box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>(이 건물 호실 거래, 지분 거래 뺌). <span class="mc-lg"><i class="s"></i>진한 점·실선 = 그 달 실제 계약</span> <span class="mc-lg"><i class="d"></i>옅은 점선 = 값과 값을 이은 선</span> 실제 마지막 계약 ${esc(CB.dot(b.st.last))}.</p>`);
 }
 function cbTrades(){
   const el = $('cbTr'), CB = window.JDJ_CBLD, BC = window.JDJ_BMAPC; if (!el || !CBC || !CB) return;
@@ -2776,7 +2813,7 @@ function cardChart(d, b, u, g){
     if (!same()) return;
     if (MC.dl !== 's' && MC.dl !== 'j' && MC.dl !== 'w') MC.dl = 's';
     if ((MC.dl === 'w' || MC.dl === 'j') && !rDone && MC.dl === 'w') rentLoad();
-    const sr = series(), tabs = [['s', '매매'], ['j', '전세'], ['w', '월세']], spans = [[12, '1년'], [36, '3년'], [60, '5년'], [0, '전체']];
+    const sr = series(), tabs = [['s', '매매'], ['j', '전세'], ['w', '월세']], spans = [[6, '6개월'], [12, '1년'], [36, '3년'], [60, '5년'], [0, '전체']];
     let h = `<div class="mc-hd"><h3 class="sec">시세 그래프 · ${esc(b.band)}</h3><div class="mc-seg" role="group" aria-label="거래 종류">${tabs.map(([k, t]) => `<button type="button" data-mcd="${k}" aria-pressed="${MC.dl === k}"${MC.dl === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div></div>
       <div class="mc-seg mc-sp" role="group" aria-label="기간">${spans.map(([k, t]) => `<button type="button" data-mcs="${k}" aria-pressed="${MC.span === k}"${MC.span === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div><div class="mc-ch"></div>`;
     let note = '';
@@ -2790,21 +2827,21 @@ function cardChart(d, b, u, g){
     const nm = MC.dl === 'w' ? '월세' : MC.dl === 'j' ? '전세' : '매매', c = MC.dl === 'w' ? '#C2410C' : MC.dl === 'j' ? '#14A06B' : '#087F60';
     const fmt = MC.dl === 'w' ? (v => Math.round(v).toLocaleString() + '만') : P.eok;
     /* 대표 확인(12/25): 카드엔 '마지막 거래 2026.03'인데 그래프 끝은 2026.05 — 각 달 값이 '그 달까지 3개월 가운데값'이라 계약이 없는 달에도 값이 이어져요.
-       매매는 달마다 실제 계약 수(u[7])가 있어 실선 = 그 달 실제 계약이 있는 달, 연한 점선 = 그 달 계약 없이 앞선 3개월 거래로 이어진 값으로 나눠 그려요 */
+       매매는 달마다 실제 계약 수(u[7])가 있어 1/1부터 실제 계약이 있는 달만 값으로 그리고 나머지는 옅은 점선으로 이어요 */
     const cntAll = MC.dl === 's' ? P.cntMap(u, IX.months) : null, cnt = cntAll ? new Map(months.filter(ym => cntAll.has(ym)).map(ym => [ym, cntAll.get(ym)])) : null;
     const real = cnt ? a.map((v, i) => cnt.has(months[i]) && !(cnt.get(months[i]) > 0) ? 0 : v) : a;
-    const carried = cnt && a.some((v, i) => v > 0 && !(real[i] > 0));
+    /* 그 달 실제 계약 수를 아는 달 수(ChatGPT #1019): 매매 최근 3년만 앎. 전세·월세와 그 전 매매는 '최근 3개월 가운데값'이 계약 없는 달에도 이어진 값이라 '그 달 실제 계약'이라고 말하지 않음 */
+    const known = cnt ? months.filter(ym => cnt.has(ym)).length : 0;
     const lastTr = MC.dl === 's' ? (((P.withRecent ? P.withRecent(u) : u) || u)[11] || []).filter(x => Array.isArray(x) && Math.abs((+x[1] || 0) - (+u[4] || 0)) <= 0.5 && +x[0] > 0).sort((p, q) => q[0] - p[0])[0] : null;
-    const rows = [{ k: nm + (MC.dl === 'w' ? '(월, 최근 3개월 가운데값)' : ' 시세(최근 3개월 가운데값)'), a, c, fmt }].concat(bb ? [{ k: '보증금', a: bb, c: '#8B95A1', fmt: P.eok }] : []);
-    if (!a.some(v => v > 0)) { box.innerHTML = `<p class="jps-note">이 기간엔 ${nm} 거래가 없었어요. 더 긴 기간을 눌러 보세요.</p>`; return; }
-    P.mount(box, { months, lines: (carried ? [{ a, c, w: 1.8, dash: true, op: 0.5 }] : []).concat([{ a: carried ? real : a, c, w: 2.5 }]), fmtY: fmt, h: 170, fs: 12, L: 50, min: 1, maxGap: 1, noFill: true, aria: `${nm} 월별 시세 추이(최근 3개월 가운데값)`, empty: '그래프로 보여 드릴 거래가 없어요.',
-      tip: P.tipFn({ months, rows, noFill: true, cnt: cnt || undefined, cntK: '매매' }) });
-    if (carried) box.querySelectorAll('path.cmp').forEach(pth => pth.setAttribute('stroke-opacity', '.45'));
-    const last = (() => { for (let i = months.length - 1; i >= 0; i--) if (a[i] > 0) return months[i]; return ''; })();
+    const rows = [{ k: nm + (MC.dl === 'w' ? '(월, 최근 3개월 가운데값)' : ' 시세(최근 3개월 가운데값)'), a: real, c, fmt }].concat(bb ? [{ k: '보증금', a: bb, c: '#8B95A1', fmt: P.eok }] : []);
+    if (!real.some(v => v > 0)) { box.innerHTML = `<p class="jps-note">이 기간엔 ${nm} 거래가 없었어요. 더 긴 기간을 눌러 보세요.</p>`; return; }
+    P.mount(box, { months, lines: [{ a: real, c, w: 2.5 }], fmtY: fmt, h: 170, fs: 12, L: 50, min: 1, noFill: true, gapK: nm, aria: `${nm} 월별 시세 추이(최근 3개월 가운데값)`, empty: '그래프로 보여 드릴 거래가 없어요.',
+      tip: P.tipFn({ months, rows, noFill: true, prev: known === months.length, cnt: cnt || undefined, cntK: '매매' }) });
+      const last = (() => { for (let i = months.length - 1; i >= 0; i--) if (real[i] > 0) return months[i]; return ''; })();
     note = MC.dl === 'w' ? `월세 = 그 달까지 3개월 월세 계약 가운데값(보증금은 말풍선에) · 전월세 자료 ${M.ymLabel(rmeta && rmeta.m0)}~${M.ymLabel(rmeta && rmeta.to)}`
       : hist ? `각 달 값 = 그 달까지 3개월 ${nm} 실거래 3.3㎡당 가격 가운데값 × 전용 ${u[4]}㎡ ÷ 3.3058 · 시세 한눈에와 같은 자료` : `최근 3년 매매 3.3㎡당 가격으로 그렸어요(전체 기간 자료 준비 중) · 전용 ${u[4]}㎡ 환산`;
     const lastTxt = lastTr ? `실제 마지막 매매 계약 ${BCD(lastTr[0])}${lastTr[3] ? ` ${M.won(lastTr[3])}` : ''}.` : '';
-    box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>이라 계약이 없는 달에도 앞선 거래로 이어질 수 있어요.${carried ? ' <span class="mc-lg"><i class="s"></i>실선 = 그 달 실제 계약이 있는 달</span> <span class="mc-lg"><i class="d"></i>연한 점선 = 그 달 계약 없이 앞선 거래로 이어진 값</span>' : ''} 선이 끊긴 곳 = 3개월 동안 거래가 없던 달이에요.${last ? ` 그래프 마지막 값 ${esc(M.ymLabel(last))}.` : ''} ${esc(lastTxt)} ${esc(note)}</p>`);
+    box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>이에요.${known === months.length ? '<span class="mc-lg"><i class="s"></i>진한 점·실선 = 그 달 실제 계약</span> <span class="mc-lg"><i class="d"></i>옅은 점선 = 값과 값을 이은 선</span>' : ` 계약이 없는 달에도 앞선 계약으로 이어질 수 있어요.${known ? ` ${esc(M.ymLabel(months.find(ym => cnt.has(ym))))}부터는 실제 계약이 있는 달만 점으로 찍었어요.` : ''} <span class="mc-lg"><i class="d"></i>옅은 점선 = 값과 값을 이은 선</span>`}${last ? ` 그래프 마지막 값 ${esc(M.ymLabel(last))}.` : ''} ${esc(lastTxt)} ${esc(note)}</p>`);
   }
   const BCD = v => { const t = String(v || ''); return t.length >= 8 ? `${t.slice(0, 4)}.${t.slice(4, 6)}.${t.slice(6, 8)}` : t; };
   /* 아래 최근 실거래 표의 매매·전세·월세 탭과 서로 맞춤(한쪽을 누르면 다른 쪽도) */
@@ -2947,7 +2984,7 @@ function miniCard(d, band){
 function goBack(e){
   const bk = MJ && MJ.backHref(F); if (!bk) return;
   let same = false; try { same = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (x) {}
-  if (same && history.length > 1) { e.preventDefault(); const n = SH.pushed ? 2 : 1; SH.pushed = false; history.go(-n); }   // 카드를 열며 쌓은 기록 칸까지 한 번에 건너뜀
+  if (same && history.length > 1) { e.preventDefault(); const n = 1 + BSTK.length; SH.pushed = false; BSTK.length = 0; history.go(-n); }   // 카드를 열며 쌓은 기록 칸까지 한 번에 건너뜀
 }
 document.addEventListener('click', e => { const a = e.target.closest('a[data-back]'); if (a) goBack(e); });
 if (F.on && MJ && MJ.backHref(F)) { const hb = $('hback'); hb.href = MJ.backHref(F); hb.hidden = false; hb.dataset.back = '1'; }
@@ -3444,7 +3481,7 @@ function saveUrl(z){
     for (const [k, v, d] of [['ri', REG.ind, 'price'], ['rp', REG.per, '1y'], ['rf', REG.freq, 'm'], ['rs', REG.sd, ''], ['rg', REG.gu, '']]) S.mode === 'reg' && v && v !== d ? p.set(k, v) : p.delete(k);
     S.mode === 'reg' && REG.ind === 'ride' && /^T/.test(PTSEL) ? p.set('st', PTSEL.slice(1)) : p.delete('st');
     if (SEL && SEL.d) { p.set('sd', SEL.d.sd); p.set('d', SEL.d.key); SEL.band ? p.set('b', SEL.band) : p.delete('b'); } else { p.delete('sd'); p.delete('d'); p.delete('b'); }
-    history.replaceState(null, '', u);
+    history.replaceState(history.state, '', u);
   }, 300);
 }
 
@@ -3494,10 +3531,13 @@ function setMapFs(on){
   if (MAP) { MAP.relayout(); render(); }
 }
 if ($('mapFullBtn')) $('mapFullBtn').addEventListener('click', () => setMapFs(!document.body.classList.contains('map-fs')));
-if ($('mapFsExit')) $('mapFsExit').addEventListener('click', () => setMapFs(false));
+/* 휴대폰 크게 보기: 뒤로 가기 = 작게 보기(지도 화면을 떠나지 않음) */
+if ($('mapBig')) $('mapBig').addEventListener('click', () => { setMapFs(true); if (!BSTK.includes('big')) stkPush('big'); });
+function exitBig(){ setMapFs(false); stkBack('big'); }
+if ($('mapFsExit')) $('mapFsExit').addEventListener('click', exitBig);
 addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  if (document.body.classList.contains('map-fs')) { setMapFs(false); return; }
+  if (document.body.classList.contains('map-fs')) { exitBig(); return; }
   if (FIL_OPEN) setFilOpen(false);
 });
 

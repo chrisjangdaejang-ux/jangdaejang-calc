@@ -209,6 +209,7 @@
       if (rvr) { const v = rvr.r.value, T2 = { cap: v.cap || '재건축·재개발 투자 어림 — 추정, 가정은 아래', head: ['항목'].concat(v.cols || []), rows: v.rows, note: v.tnote || '' };
         /* 구역 순위표(redev_pick)가 이미 있으면 그 표를 그대로 두고 어림 표는 둘째 칸(대표 12/28 16:36 — 결론은 1순위 단지인데 표는 다른 단지 어림이라 어긋나던 것) */
         if (msg.hy.tbl && bsr && bsr.tool === 'redev_pick') { const vd = bsr.r.value && bsr.r.value.verdict, base = z => String(z || '').replace(/아파트$/, ''); if (!vd || !vd.top || !(v.items || []).some(it => it && base(it.name) === base(vd.top))) T2.cap = `참고 — 위 순위와 별개로 계산한 ${(v.cols || []).join('·')} · ${T2.cap}`; msg.hy.tbl2 = T2; } else msg.hy.tbl = T2; }
+      if (!msg.hy.scope_hidden && HB && HB.rangeTablesOf) { const rt = HB.rangeTablesOf(okR); if (rt) msg.hy.tradeTables = rt; }   // 고객이 말한 달력 기간 표가 먼저
       if (!msg.hy.tradeTables && !msg.hy.scope_hidden) { const own = okR.filter(x => Array.isArray(x.r.tradeTables) && x.r.tradeTables.length), TB = ATB(), P = TB ? TB.pick(results, (E2 && E2.body0) || msg.hy.t, E2 && E2.metaShown, E2 && E2.metaNo) : null;
         /* 실거래 표는 AI 가 부른 종류별로 나란히 · 못 받은 종류를 다른 종류 표로 대신하지 않음(asst-tables — 질문 낱말로 고르지 않음, 12/28 #919). 종류가 하나뿐이면 예전처럼 마지막 표 */
         const rest = P ? own.filter(x => P.hide.indexOf(x) < 0) : own, o1 = rest[rest.length - 1];

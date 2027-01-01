@@ -27,7 +27,7 @@ const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(
   const dk = crypto.createECDH('prime256v1'); dk.generateKeys();
   const dev = { id: ID, e: 'https://fcm.googleapis.com/fcm/send/test-device', p: b64u(dk.getPublicKey()), a: b64u(crypto.randomBytes(16)) };
   const env = { GAS_URL: 'https://script.google.com/x', PUSH_TOKEN: 't'.repeat(30), VAPID_PUBLIC_KEY: vpub, VAPID_PRIVATE_KEY: vj.d };
-  const T0 = Date.parse('2026-12-24T08:01:10+09:00');
+  const T0 = Date.parse('2026-12-24T08:31:10+09:00');
 
   /* ① 08:00 첫 발송 — 실제 sendOne 으로 푸시 서비스에 가는 머리 */
   const hits = [], calls = [];
@@ -55,8 +55,8 @@ const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(
   /* ③ 미수신 판단 8분 → 08:10 실행이 경보(v220·wk15: 접수된 원고는 다시 보내지 않음 — engine #132 안전 조건) */
   check('③ 미수신 판단 8분', M.NOACK_MS === 8 * 60000);
   const led = [{ day: '2026-12-24', status: 'accepted', mid: MID, msha: om.sha256, at: T0, done: T0 + 20000 }];
-  const T10 = Date.parse('2026-12-24T08:10:00+09:00');
-  check('③ 08:01 접수 → 08:10 실행에서 미수신 대상', M.noAckDue({ ok: true, ledger: led }, '2026-12-24', T10).length === 1);
+  const T10 = Date.parse('2026-12-24T08:40:00+09:00');
+  check('③ 08:31 접수 → 08:40 실행에서 미수신 대상', M.noAckDue({ ok: true, ledger: led }, '2026-12-24', T10).length === 1);
   check('③ 7분 지난 것은 아직 아님', M.noAckDue({ ok: true, ledger: led }, '2026-12-24', T0 + 7 * 60000).length === 0);
   const s2 = [];
   r = await M.omAckCheck(env, T10, { om, gas: async b => b.action === 'pushTestStatus' ? { ok: true, ledger: led } : b.action === 'pushOmNoAck' ? { ok: true, alerted: true, resend: [dev] } : { ok: true },

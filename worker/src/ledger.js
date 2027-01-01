@@ -4,6 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { makeEnv } from './gasenv.js';
 import { dailyMorning, dailyRid, phaseOf } from './morning.js';
+const DAILY_RETRY = 20, DAILY_WAIT = 10000, dayOf = t => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);   // 연결 문제로 멈추면 10초 뒤 다시, 잇달아 20번까지(09:00 전에만)
 
 /* 구글 서버 스크립트 속성 중 새 서버가 따라 쓰는 값(10분마다 동기화 — 대표가 Apps Script 에서 바꾸면 새 서버도 따라감) */
 export const SYNC_PROPS = ['LLM_BUDGET_KRW', 'BETA_HARD_CAP_KRW', 'BETA_OPEN', 'AI_TEST_DAY_KRW', 'BETA_DEV_WARN', 'BETA_DAY_WARN_KRW', 'BETA_EXPECT_DAY_KRW', 'BETA_DEVICES_WARN', 'BETA_DEV_MAX', 'LLM_PUBLIC', 'LLM_PUB_DEV_DAY', 'LLM_PUB_DAY_N'];
@@ -23,18 +24,24 @@ export class Ledger extends DurableObject {
   /* ---------- #341 공용 아침 원고 이어 보내기 — 'daily-send' 이름의 객체만(예산 장부 'main' 과 따로) ----------
      알람 한 번 = 새 실행 = 외부 요청 한도도 새로. 기기 정보는 여기 저장하지 않음(실행 번호만). 중복은 구글 서버의 기기별 선점이 막음 */
   async dailyArm() {
-    await this.ctx.storage.put('daily', { run: dailyRid(), n: 0 });
+    const o = await this.ctx.storage.get('daily'), keep = o && o.pend && o.pd === dayOf(Date.now()) ? { pend: o.pend, pd: o.pd } : {};   // 답을 못 받은 번호는 오늘 안에는 이어 감
+    await this.ctx.storage.put('daily', Object.assign({ run: dailyRid(), n: 0 }, keep));
     if (await this.ctx.storage.getAlarm() == null) await this.ctx.storage.setAlarm(Date.now() + 100);
     return true;
   }
   async alarm() {
     const st = this.ctx.storage, d = await st.get('daily'); if (!d) return;
     let r = null;
-    if (phaseOf(Date.now()) === 'send' && d.n < 400) { try { r = await dailyMorning(this.env, Date.now(), { run: d.run }); } catch (e) { r = { act: 'skip', why: 'err' }; } console.log('dy', JSON.stringify(r)); }
-    const cur = await st.get('daily'); if (!cur || cur.run !== d.run) return;   // 그사이 10분 예약 실행이 새로 맡김 — 알람은 이미 잡혀 있음
-    if (r && r.act === 'send' && r.more && r.recorded) { await st.put('daily', { run: d.run, n: d.n + 1 }); await st.setAlarm(Date.now() + 500); }
-    else await st.delete('daily');
+    if (phaseOf(Date.now()) === 'send' && d.n < 400) { try { r = await dailyMorning(this.env, Date.now(), { run: d.run, pend: d.pd === dayOf(Date.now()) ? d.pend : undefined }); } catch (e) { r = { act: 'skip', why: 'err' }; } console.log('dy', JSON.stringify(r)); }
+    const pd = r && r.retry && r.pend ? { pend: r.pend, pd: dayOf(Date.now()) } : {}, cur = await st.get('daily');
+    if (cur && cur.run !== d.run) { const c = Object.assign({}, cur, pd); if (!pd.pend) { delete c.pend; delete c.pd; } await st.put('daily', c); }
+    if (!cur || cur.run !== d.run) return;   // 그사이 10분 예약 실행이 새로 맡김 — 알람은 이미 잡혀 있음
+    if (r && r.retry) { const e = (d.e || 0) + 1; await st.put('daily', Object.assign({ run: d.run, n: d.n + 1, e }, pd)); if (e <= DAILY_RETRY) await st.setAlarm(Date.now() + DAILY_WAIT); else await this.dailyFail('retry_limit', r); }   // 스무 번 넘게 안 되면 다음 10분 예약 실행이 같은 번호로 이어 감
+    else if (r && r.more && (r.act === 'send' && r.recorded || r.act === 'skip' && r.why === 'moved')) { await st.put('daily', { run: d.run, n: d.n + 1 }); await st.setAlarm(Date.now() + 500); }
+    else { if (r && (r.why === 'targets' || r.why === 'ledger' || r.why === 'err' || /^server_old|^targets_bad/.test(r.why || ''))) await this.dailyFail(r.why, r); await st.delete('daily'); }
   }
+  /** 다 보내지 못하고 멈춘 까닭을 남김(정상 종료와 구분 — 개수만, 기기 정보 없음). 로그에서도 'dy-fail' 로 찾음 */
+  async dailyFail(why, r) { const x = { day: dayOf(Date.now()), at: Date.now(), why, total: r.total || 0, okN: r.okN || 0, recorded: r.recorded !== false }; console.log('dy-fail', JSON.stringify(x)); await this.ctx.storage.put('dailyFail', x); }
   S() {
     if (!this._S) this._S = makeEnv({ props: this.props, dirty: this.dirty, cache: this.cache, alerts: this.alerts, salt: this.env.LEDGER_SALT || 'jdj-wk',
       secretProps: { OPENAI_API_KEY: this.env.OPENAI_API_KEY ? '1' : '' } });

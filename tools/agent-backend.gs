@@ -499,7 +499,7 @@
  *    끝: 파트너가 끝나는 날(해지는 그달 말일, 박탈은 바로) 함께 끝. 대상: 문 연 날부터 3개월(PLUS_BUNDLE_MONTHS) 안 가입 — 끊긴 지 30일 지나면 다시 못 받음.
  *  - '이번 주' → '오늘의 우리 동네 한마디'(하루 한 글 그대로). 월요일 안내 대신 3일 글이 없으면 '오늘 동네 소식 하나 남겨 주세요'(한 주 2번까지, 4주 넘게 없으면 그만).
  *  - 브리핑 칸: 동마다 오늘 크게 소개할 글 하나(최근 14일 글 쓴 날이 많을수록 자주, 각 파트너는 4일에 한 번은 꼭) + 다른 파트너 2곳은 작은 이름 카드와 최근 글 첫 줄(40자).
- *  - 설정값(스크립트 속성 DP_SETTINGS, JSON — 코드 없이 바꿈): PLUS_BUNDLE_UNTIL·PLUS_BUNDLE_MONTHS·PARTNER_OPEN_DATE·SLOTS_PER_DONG·SLOTS_BY_DONG·PARTNER_PRICE·PRICE_BY_DONG
+ *  - 설정값(스크립트 속성 DP_SETTINGS, JSON — 코드 없이 바꿈): PLUS_BUNDLE_UNTIL·PLUS_BUNDLE_MONTHS·PARTNER_OPEN_DATE·PARTNER_PRICE·PRICE_BY_DONG
  *    ·LISTING_TIER_ENABLED·LISTING_PRICE·BUNDLE_MODE·BUNDLE_PCT. 가입한 파트너 요금은 그때 값(고정가)으로 끊기지 않는 동안 그대로.
  *  - 일반 등록(LISTING_TIER_ENABLED=false 로 숨김): 자리 제한 없음, 월 4,900원·연 49,000원, 동 하나 더 절반, 브리핑 '이 동네 중개사' 목록(날마다 순서 돌림)·사무소 보기 화면(dongne/office/).
  *    대표 자리가 나면 그 동 일반 등록 회원(가입 순) → 대기 순으로 48시간 받기 제안 메일.
@@ -805,7 +805,7 @@
  *    로그인 유지는 서버가 만든 무작위 세션 토큰으로 하고, 시트에는 그 해시만 저장합니다(90일 뒤 만료).
  *  - 스크립트 속성(프로젝트 설정 → 스크립트 속성): KAKAO_REST_KEY(필수, REST API 키) · KAKAO_CLIENT_SECRET(클라이언트 시크릿을 켰으면)
  *    · KAKAO_ADMIN_KEY(선택: 탈퇴 때 카카오 연결 끊기까지 하려면 어드민 키)
- *  - '회원'·'세션'·'관심알림' 시트(탭)는 첫 로그인 때 자동으로 만들어집니다. 탈퇴하면 세 시트에서 그 회원 행을 바로 지웁니다.
+ *  - '회원'·'세션'·'관심알림' 시트(탭)는 첫 로그인 때 자동으로 만들어집니다. 탈퇴는 '탈퇴처리' 시트로 끝까지 추적합니다(userDelete 위 설명).
  *
  * v13 변경 요약
  *  - 광고 상품 안내 페이지(ad/)의 문의 접수 추가. 기존 기능은 그대로입니다.
@@ -1539,19 +1539,18 @@ function reviews() {
   }
   return out;
 }
+/** 후기 묶음 하나의 보정 평점. M 전체 평균, 보정 강도 5 */
+function reviewCalc(L, M) {
+  const C = 5, n = L.length, sum = L.reduce((t, r) => t + r.s, 0), rr = n ? L.filter(r => r.reply).length / n : 0;
+  return { n: n, avg: Math.round(sum / n * 10) / 10, sc: Math.round(((C * M + sum) / (C + n) + (n >= 3 && rr >= .8 ? .1 : 0)) * 100) / 100, rr: Math.round(rr * 100), good: n >= 3 && rr >= .8 };
+}
+function reviewMean(all) { return all.length ? all.reduce((t, r) => t + r.s, 0) / all.length : 4.3; }
 function reviewStats() {
   const cache = CacheService.getScriptCache(), hit = cache.get('rstats');
   if (hit) return JSON.parse(hit);
-  const all = reviews().filter(r => r.show), by = {};
-  const M = all.length ? all.reduce((t, r) => t + r.s, 0) / all.length : 4.3, C = 5;   // 전체 평균, 보정 강도
+  const all = reviews().filter(r => r.show), by = {}, M = reviewMean(all);
   all.forEach(r => { (by[r.a] = by[r.a] || []).push(r); });
-  const res = {};
-  Object.keys(by).forEach(a => {
-    const L = by[a], n = L.length, sum = L.reduce((t, r) => t + r.s, 0), rep = L.filter(r => r.reply).length;
-    const rr = n ? rep / n : 0;
-    res[a] = { n: n, avg: Math.round(sum / n * 10) / 10, sc: Math.round(((C * M + sum) / (C + n) + (n >= 3 && rr >= .8 ? .1 : 0)) * 100) / 100,
-      rr: Math.round(rr * 100), good: n >= 3 && rr >= .8 };
-  });
+  const res = {}; Object.keys(by).forEach(a => { res[a] = reviewCalc(by[a], M); });
   cache.put('rstats', JSON.stringify(res), 300);
   return res;
 }
@@ -3026,6 +3025,8 @@ function kakaoLogin(b) {
   const prof = (me.j.kakao_account && me.j.kakao_account.profile) || {};
   const nick = uText(prof.nickname || (me.j.properties && me.j.properties.nickname) || '', 30) || '카카오 회원';
   return withLock(() => {
+    const w0 = wdOf(uKey(id));           // 지우는 중에 다시 가입하면 새 자료가 섞이므로 먼저 마저 지움
+    if (w0 && !wdRun(w0).done) throw new Error('탈퇴하신 자료를 지우는 중이에요. 20분쯤 뒤에 다시 로그인해 주세요.');
     const k = uKey(id), sh = uSheet(SH_U, UH), rows = sh.getDataRange().getValues();
     let row = 0, isNew = false;
     for (let i = 1; i < rows.length; i++) if (String(rows[i][UC['카카오id']]) === k) { row = i + 1; break; }
@@ -3063,10 +3064,10 @@ function sessionUser(s) {
     if (!(exp.getTime() > Date.now())) { ss.deleteRow(i + 1); throw authErr(); }
     k = String(sv[i][SC['카카오id']]); break;
   }
-  if (!k) throw authErr();
+  if (!k || wdOf(k)) throw authErr();   // 탈퇴 처리 중이면 어느 기기의 세션도 받지 않음(새 저장 차단)
   const sh = book().getSheetByName(SH_U), rows = sh ? sh.getDataRange().getValues() : [];
   for (let i = 1; i < rows.length; i++) if (String(rows[i][UC['카카오id']]) === k)
-    return { k: k, row: i + 1, nick: String(rows[i][UC['닉네임']]).replace(/^'/, ''), data: parseJ(rows[i][UC['저장자료']], {}) };
+    return { k: k, row: i + 1, nick: String(rows[i][UC['닉네임']]).replace(/^'/, ''), data: parseJ(rows[i][UC['저장자료']], {}), joined: new Date(rows[i][UC['가입일']]).getTime() || 0 };
   throw authErr();
 }
 
@@ -3236,7 +3237,7 @@ var ACCT_FROM_MS = Date.parse('2026-12-21T15:00:00Z');
 function acctOpen(k, nowMs) { return (nowMs || Date.now()) >= ACCT_FROM_MS || bIsAdmin(k); }
 function chatAuth(b) {
   const u = sessionUser(b.s), cs = cleanCs(u.data && u.data.cs);
-  return { ok: true, u: chatUid(u.k), chat: cs && acctOpen(u.k) ? cs.chat : '' };
+  return { ok: true, u: chatUid(u.k), chat: cs && acctOpen(u.k) ? cs.chat : '', j: u.joined };   // j = 가입 시각: 탈퇴한 뒤 다시 가입한 사람인지 대화 기록 서버가 구분
 }
 function userLoad(b) {
   const u = sessionUser(b.s);
@@ -3288,34 +3289,233 @@ function userLogout(b) {
   return { ok: true };
 }
 
-/* 탈퇴: 회원·세션·알림 행을 바로 삭제. 어드민 키가 있으면 카카오 연결 끊기까지 */
-function userDelete(b) {
-  const u = sessionUser(b.s);
-  const del = (name, col) => {
-    const sh = book().getSheetByName(name); if (!sh) return;
-    const v = sh.getDataRange().getValues();
-    for (let i = v.length - 1; i >= 1; i--) if (String(v[i][col]) === u.k) sh.deleteRow(i + 1);
-  };
-  const axIds = (book().getSheetByName(SH_AX) ? axRows() : []).filter(o => String(o.r[AXC['카카오id']]) === u.k).map(o => String(o.r[AXC['id']]));   // v44 알림 구독·기록
-  [SH_AXL, SH_AXS].forEach(n => { const sh = book().getSheetByName(n); if (!sh) return; const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (axIds.indexOf(String(v[i][1])) >= 0) sh.deleteRow(i + 1); });
-  del(SH_AX, AXC['카카오id']);
-  del(SH_UA, ALC['카카오id']); del(SH_S, SC['카카오id']); del(SH_U, UC['카카오id']);
-  try { cmUserGone(u.k); } catch (e) {}   // v46 살아보니: 그 사람 글·인증 기록 지우기
-  try { dpUserGone(u.k); } catch (e) {}   // v50 동네 파트너: 해지·연락처 지우기·글 지우기
-  try { baStopAll(u.k); } catch (e) {}    // v50 자동결제 멈춤·빌링키 지우기
-  try { qzUserGone(u.k); } catch (e) {}   // v55 예측 맞히기: 답·별명 지우기
-  try { csUserGone(u.k); } catch (e) {}   // v56 고민 상담: 질문·답변 내용·연락처 지우기, 전문가 신청 중지
-  try { mvUserGone(u.k); } catch (e) {}   // v57 이사 견적: 보낸 요청 연락처 지우기 · 업체 해지
-  del('플러스중개사', 0); del('내손님', 1);   // v27 중개사 플러스: 표시 정보·손님 이름표·단지(시트 이름은 아래 SH_BPP·SH_BPC 와 같음)
-  let unlinked = false;
-  const admin = PropertiesService.getScriptProperties().getProperty('KAKAO_ADMIN_KEY');
-  if (admin) {
-    try {
-      const r = kakaoFetch('https://kapi.kakao.com/v1/user/unlink', { method: 'post', headers: { Authorization: 'KakaoAK ' + admin }, payload: { target_id_type: 'user_id', target_id: u.k.slice(1) } });
-      unlinked = r.code === 200;
-    } catch (e) {}
+/* =====================================================================
+   회원 탈퇴 — 서버가 끝까지 책임지는 방식(대표 2026-12-31, calc #1009 독립 검증 반례 4가지)
+   ① 탈퇴를 누르면 '탈퇴처리' 줄부터 적음 → 그 순간 모든 기기의 세션이 막힘(sessionUser). 줄을 못 적으면 아무것도 지우지 않고 오류.
+   ② 저장된 곳(wdStores 표)을 하나씩 지움. 한 곳이 실패해도 나머지는 지우고, 남은 곳은 줄에 적어 둠.
+   ③ 화면을 닫아도 서버가 이어서: 10분마다 새 서버(Workers) wkSync 때와 매일 alertsDaily 때 다시(wdTick).
+   ④ 끝났다고 보는 조건: 시작 10분 뒤의 확인에서 모든 표에 남은 것이 0 · 영구 삭제가 확인되지 않은 사진 0 · 대화 기록 서버가 지웠다고 답함. 그때 완료 표시와 회원번호 지우기를 한 번에 씀(번호가 남아 있으면 언제나 '진행').
+   법으로 남겨야 하는 결제·주문 기록(주문·단건결제·자동결제 기록·하트 결제)은 지우지 않음. */
+const SH_WD = '탈퇴처리', WDH = ['id', '시작', '카카오id', '세션해시', '남은곳', '횟수', '마지막', '상태', '끝남'];
+const WDC = Object.fromEntries(WDH.map((h, i) => [h, i])), WD_ON = '진행', WD_DONE = '완료', WD_RECHECK_MIN = 10, WD_KEEP_DAYS = 30;
+function wdRows() { const sh = book().getSheetByName(SH_WD); if (!sh || sh.getLastRow() < 2) return []; const v = sh.getDataRange().getValues(), out = []; for (let i = 1; i < v.length; i++) if (v[i][0]) out.push({ row: i + 1, r: v[i] }); return out; }
+/** 끝나지 않은 탈퇴 = 회원번호가 아직 적혀 있는 줄(상태 글자가 무엇이든). '완료'인데 번호가 남는 일이 없게 */
+function wdLive() { return wdRows().filter(o => !!String(o.r[WDC['카카오id']] || '')); }
+function wdOf(k) { return wdLive().find(o => String(o.r[WDC['카카오id']]) === String(k)) || null; }
+/** 줄 전체를 한 번에 씀(칸마다 따로 쓰면 중간에 끊겨 '완료인데 번호가 남은 줄'이 생김) */
+function wdPut(o, x) { const r = WDH.map((h, i) => (h in x ? x[h] : o.r[i] === undefined ? '' : o.r[i])); book().getSheetByName(SH_WD).getRange(o.row, 1, 1, WDH.length).setValues([r]); o.r = r; }
+function wdLeft(o) { return String(o.r[WDC['남은곳']] || '').split(',').filter(Boolean); }
+/** 회원 자료가 있는 곳 전부. c = 회원 칸, id = 그 칸에 적힌 값, blank 가 없으면 줄째 지움, 있으면 그 칸만 비움(처리 기록은 남김). file = 드라이브 파일 번호 칸.
+    새 기능이 회원 자료를 저장하면 여기에 한 줄을 더함(tools/withdraw-test.js 가 '회원'·'카카오id' 칸이 있는 시트를 모두 찾아 빠진 것을 막음) */
+function wdStores(k) {
+  const F = (C, hs) => hs.map(h => C[h]), cs = csUid(k), qz = qzUid(k), mv = mvUid(k);
+  return [
+    { n: SH_AX, c: AXC['카카오id'], id: k }, { n: SH_UA, c: ALC['카카오id'], id: k }, { n: SH_BPP, c: 0, id: k }, { n: SH_BPC, c: 1, id: k },
+    { n: SH_B, c: BC['카카오id'], id: k, blank: F(BC, ['연락처', '연락처가림', '연락처확인값', '카카오id']) },
+    { n: SH_BR, c: BRC['초대한id'], id: k, blank: [BRC['초대한id']] }, { n: SH_BR, c: BRC['받은id'], id: k, blank: [BRC['받은id']] },
+    { n: SH_BMF, c: 1, id: hashOf('bmfc|' + k) },
+    { n: SH_CMP, c: CMPC['회원'], id: cmUid(k), blank: F(CMPC, ['장소이름', '별점', '내용']) }, { n: SH_CMV, c: CMVC['회원'], id: cmUid(k), file: [CMVC['파일']] },
+    { n: SH_DP, c: DPC['회원'], id: dpUid(k), blank: F(DPC, ['전화', '이메일', '주소', '성명', '대표자', '소개', '사진']), file: [DPC['사진']] },
+    { n: SH_DPA, c: DPAH.indexOf('회원'), id: dpUid(k) },                    // 동네 파트너 약관: 동의 기록은 해지 뒤 1년, 회원 탈퇴 때는 바로 지움
+    { n: SH_QA, c: 2, id: qz }, { n: SH_QN, c: 0, id: qz }, { n: SH_QP, c: 0, id: qz }, { n: SH_QSE, c: 1, id: qz }, { n: SH_QR, c: 2, id: qz },
+    { n: SH_MVL, c: MVLC['회원'], id: mv, blank: F(MVLC, ['이름암호', '연락처암호', '메모']) }, { n: SH_MVP, c: MVPC['회원'], id: mv, blank: F(MVPC, ['전화', '이메일', '대표자', '보험파일']), file: [MVPC['보험파일']] },
+    { n: SH_CSB, c: 1, id: cs }, { n: SH_CSRM, c: CSRMC['회원'], id: cs },
+    { n: SH_CSQ, c: CSQC['회원'], id: cs, blank: F(CSQC, ['제목', '별명', '내용']) }, { n: SH_CSA, c: CSAC['회원'], id: cs, blank: F(CSAC, ['내용', '연락처']) },
+    { n: SH_CSP, c: CSPC['회원'], id: cs, blank: F(CSPC, ['이름', '번호', '소속', '소개', '연락처', '이메일', '경력', '주소', '사무실전화', '사진', '직위', '증빙링크', '증빙사진', '기관메일']), file: [CSPC['증빙사진']] },
+    { n: SH_HT, c: HTC['회원'], id: cs, blank: [HTC['회원']] },                 // 하트 결제 기록은 법정 보관 — 회원번호만 뺌
+    { n: SH_LDL, c: LDLC['회원'], id: cs, blank: F(LDLC, ['연락처', '이름', '메일', '확인토큰']) }, { n: SH_LDA, c: LDAC['회원'], id: cs, blank: [LDAC['알림메일']] },
+    { n: SH_PXP, c: PXPC['회원'], id: ptUid(k) }, { n: SH_PX, c: PXC['파트너'], id: ptUid(k) },
+    { n: SH_U, c: UC['카카오id'], id: k }, { n: SH_S, c: SC['카카오id'], id: k }
+  ];
+}
+/** 이 표에 남은 줄: 줄째 지울 것은 모두, 칸만 비울 것은 글자가 남은 것만 */
+function wdFind(t) {
+  const sh = book().getSheetByName(t.n); if (!sh || sh.getLastRow() < 2) return [];
+  const v = sh.getDataRange().getValues(), out = [];
+  for (let i = 1; i < v.length; i++) if (String(v[i][t.c]) === String(t.id) && (!t.blank || t.blank.some(c => v[i][c] !== '' && v[i][c] != null))) out.push({ row: i + 1, r: v[i] });
+  return out;
+}
+function wdSweep(t) {
+  const L = wdFind(t); if (!L.length) return 0;
+  const sh = book().getSheetByName(t.n);
+  for (let i = L.length - 1; i >= 0; i--) {
+    (t.file || []).forEach(c => cmTrash(L[i].r[c], t.id));
+    if (!t.blank) { sh.deleteRow(L[i].row); continue; }
+    t.blank.filter(c => c !== t.c).concat(t.blank.indexOf(t.c) >= 0 ? [t.c] : []).forEach(c => { if (L[i].r[c] !== '' && L[i].r[c] != null) sh.getRange(L[i].row, c + 1).setValue(''); });   // 회원 칸은 맨 끝에 비움(중간에 끊겨도 다시 찾게)
   }
-  return { ok: true, unlinked: unlinked };
+  return L.length;
+}
+/** 지우는 차례. 앞쪽은 그 기능의 상태까지 바꾸는 함수(해지·안내 메일), 맨 뒤 wdStores 가 모든 표를 다시 훑음 */
+function wdSteps(k) {
+  const dpIds = () => dpRows(SH_DP).filter(o => String(o.r[DPC['회원']]) === dpUid(k)).map(o => String(o.r[DPC['id']]));
+  return [
+    ['자동결제', () => { baStopAll(k); billKeyPut('BR', baUid(k), null); }],
+    ['알림기록', () => { const ids = axRows().filter(o => String(o.r[AXC['카카오id']]) === k).map(o => String(o.r[AXC['id']])); if (!ids.length) return;
+      [SH_AXL, SH_AXS].forEach(n => { const sh = book().getSheetByName(n); if (!sh) return; const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (ids.indexOf(String(v[i][1])) >= 0) sh.deleteRow(i + 1); }); }, SH_AX],
+    ['브리핑', () => { if (!book().getSheetByName(SH_B)) return; bRows().filter(o => String(o.r[BC['카카오id']]) === k && [BST.on, BST.trial, BST.wait].indexOf(String(o.r[BC['상태']])) >= 0).forEach(o => { setB(o.row, '상태', BST.stop); setB(o.row, '해지일', new Date()); }); }],
+    ['살아보니', () => cmUserGone(k)],                                   // v46 살아보니: 그 사람 글·인증 기록
+    ['동네파트너', () => { const ids = dpIds(); dpUserGone(k); ids.forEach(id => billKeyPut('DP', id, null));
+      const sh = book().getSheetByName(SH_PXL); if (sh) { const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (ids.indexOf(String(v[i][0])) >= 0) sh.deleteRow(i + 1); } }],   // 예전 프로도구 로고(파트너 번호로 저장)
+    ['예측', () => qzUserGone(k)], ['상담', () => csUserGone(k), SH_CSP], ['기기알림', () => pushUserGone(k)], ['이사', () => mvUserGone(k)],
+    ['지킴이', () => { if (!book().getSheetByName(SH_JG)) return; const m = jgMemId(k);   // 회원 무료 지킴이는 바로 멈추고 연락처를 지움. 따로 결제한 지킴이는 산 기간까지 이어지고 끝난 뒤 30일에 지움(처리방침 2장)
+      jgRows().filter(o => String(o.r[JGC['회원']]) === m && String(o.r[JGC['상품']]) === 'free').forEach(o => {
+        if (jgIsLive(o) || String(o.r[JGC['상태']]) === JG_ST.free) { jgRelease(o); jgSet(o.row, '상태', JG_ST.stop); jgSet(o.row, '메모', '회원 탈퇴'); }
+        JGH.filter(h => /이메일|휴대폰|표시/.test(h)).forEach(h => { if (o.r[JGC[h]] !== '' && o.r[JGC[h]] != null) jgSet(o.row, h, ''); }); }); }],
+    ['분양상담', () => { if (!book().getSheetByName(SH_LDL)) return; const me = csUid(k); ldRows(SH_LDL, LDLH).filter(x => String(x.r[LDLC['회원']]) === me && (!x.r[LDLC['철회']] || !ldLogged(String(x.r[LDLC['id']]), '철회'))).forEach(x => ldGone(x, me));
+      const wait = ldMailFlush(); if (wait.length && ldRows(SH_LDL, LDLH).some(x => String(x.r[LDLC['회원']]) === me && wait.indexOf(String(x.r[LDLC['id']])) >= 0)) throw new Error('광고주에게 못 알림'); }]
+  ].concat(wdStores(k).map(t => [t.n, () => { if (wdSweep(t) && wdFind(t).length) throw new Error('남음'); }]));
+}
+/** 탈퇴 한 건을 한 번 훑음(잠금 안에서). 돌려줌 { done, left: [남은 곳] } */
+let WD_CUR = '';                                                          // 지금 지우는 탈퇴 번호 — 이때 못 지운 사진은 이 탈퇴에 적어 둠
+function wdRun(o) {
+  const k = String(o.r[WDC['카카오id']] || ''), prev = wdLeft(o), left = [], bad = {}; if (!k) return { done: true, left: [] };
+  const add = n => { if (left.indexOf(n) < 0) left.push(n); };
+  if (prev.indexOf('대화') >= 0 && !wdChatNow(o) && !wdChatNow(o)) add('대화');      // 가장 먼저: 대화 기록 서버에 바로 알려 모든 기기의 읽기·쓰기를 막고 지움. 못 닿으면 10분마다 다시
+  WD_CUR = String(o.r[WDC['id']]);
+  try {
+    wdSteps(k).forEach(st => {
+      if ((st[0] === SH_AX && bad['알림기록']) || (st[0] === SH_CSRM && bad['상담'])) { add(st[0]); return; }   // 앞 단계가 이 줄의 번호로 다시 찾아야 하면 줄을 남겨 둠
+      try { st[1](); } catch (e) { bad[st[0]] = 1; add(st[0]); }
+    });
+    try { trsAdopt(k, WD_CUR); if (trashFlush(WD_CUR) > 0) add('사진'); } catch (e) { add('사진'); }
+  } finally { WD_CUR = ''; }
+  const n = Number(o.r[WDC['횟수']] || 0);
+  if (prev.indexOf('카카오연결') >= 0) { const admin = PropertiesService.getScriptProperties().getProperty('KAKAO_ADMIN_KEY');
+    if (admin) { let ok = false; try { ok = kakaoFetch('https://kapi.kakao.com/v1/user/unlink', { method: 'post', headers: { Authorization: 'KakaoAK ' + admin }, payload: { target_id_type: 'user_id', target_id: k.slice(1) } }).code === 200; } catch (e) {}
+      if (!ok && n < 20) add('카카오연결'); } }
+  const old = Date.now() - new Date(o.r[WDC['시작']]).getTime() >= WD_RECHECK_MIN * 60000;
+  if (!left.length && !old) add('재확인');                                 // 탈퇴를 누를 때 이미 처리 중이던 저장이 뒤늦게 들어왔을 수 있어 10분 뒤 한 번 더
+  const x = { '횟수': n + 1, '마지막': new Date(), '남은곳': left.join(','), '상태': WD_ON };
+  if (!left.length) Object.assign(x, { '세션해시': '', '끝남': new Date(), '상태': WD_DONE, '카카오id': '' });
+  try { wdPut(o, x); if (!left.length) try { trsClean(String(o.r[WDC['id']])); } catch (e) {} } catch (e) { add('기록'); }                            // 못 적으면 줄이 그대로라 다음에 처음부터 다시(각 단계는 여러 번 해도 같음)
+  return { done: !left.length, left: left };
+}
+/** 탈퇴 요청. 같은 요청이 다시 와도(응답 유실·두 번 누름) 새로 시작하지 않고 진행 상태를 알려 줌 */
+function userDelete(b) {
+  const t = String(b.s || ''); if (!/^[0-9a-f]{64}$/.test(t)) throw authErr();
+  const h = hashOf('ses|' + t); let o = wdLive().find(x => safeEq(String(x.r[WDC['세션해시']]), h));
+  if (!o) {
+    const u = sessionUser(t), r = [], admin = PropertiesService.getScriptProperties().getProperty('KAKAO_ADMIN_KEY');
+    r[WDC['id']] = 'W' + newToken().slice(0, 12); r[WDC['시작']] = new Date(); r[WDC['카카오id']] = u.k; r[WDC['세션해시']] = h; r[WDC['남은곳']] = '대화' + (admin ? ',카카오연결' : ''); r[WDC['횟수']] = 0; r[WDC['마지막']] = ''; r[WDC['상태']] = WD_ON; r[WDC['끝남']] = '';
+    uSheet(SH_WD, WDH).appendRow(r);
+    o = wdOf(u.k); if (!o) throw new Error('탈퇴를 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+  }
+  const x = wdRun(o), wait = ['대화', '재확인', '카카오연결', '사진'];
+  return { ok: true, done: x.done, checking: x.left.length > 0, left: x.left.filter(v => wait.indexOf(v) < 0).length, unlinked: x.left.indexOf('카카오연결') < 0 };
+}
+/** 이어서 지우기: 오래 안 본 것부터 n 건(잠금 안에서 부름) + 끝난 지 30일 지난 줄 지움 */
+function wdTick(n) {
+  try { trashFlush(''); trsClean(''); } catch (e) {}                                 // 탈퇴와 별개로 못 지운 사진
+  try { ldMailFlush(); } catch (e) {}
+  if (!wdRows().length) return 0; const L = wdLive();
+  const at = o => new Date(o.r[WDC['마지막']] || 0).getTime() || 0;
+  L.filter(o => Date.now() - at(o) > 5 * 60000).sort((a, b) => at(a) - at(b)).slice(0, n || 1).forEach(o => { try { wdRun(o); } catch (e) { console.log('탈퇴 이어서 지우기 실패'); } });
+  const sh = book().getSheetByName(SH_WD);
+  wdRows().filter(o => !String(o.r[WDC['카카오id']] || '') && Date.now() - new Date(o.r[WDC['끝남']]).getTime() > WD_KEEP_DAYS * 864e5).reverse().forEach(o => sh.deleteRow(o.row));
+  return wdLive().length;
+}
+/** 대화 기록 서버(Workers)가 지울 회원 해시 목록 · 지웠다는 답 받기 */
+/** 대화 기록 서버에 바로 지우라고 함(회원 해시만). 지웠다고 답한 때만 true. 못 닿으면 false → wkSync 가 10분마다 목록을 가져가 지움 */
+function wdJob(o) { return { u: chatUid(String(o.r[WDC['카카오id']])), at: new Date(o.r[WDC['시작']]).getTime() }; }   // at = 이 탈퇴의 시각: 그 뒤 다시 가입한 사람의 새 대화를 지우지 않게
+function wdChatNow(o) {
+  try { const job = wdJob(o), P = PropertiesService.getScriptProperties(), cd = String(P.getProperty('AI_TEST_TOKEN') || '').trim(); if (cd.length < 24) return false;
+    const r = UrlFetchApp.fetch(String(P.getProperty('WK_URL') || 'https://jipyebo-ai.chrisjangdaejang.workers.dev').replace(/\/+$/, '') + '/hist/gone', { method: 'post', contentType: 'text/plain;charset=utf-8', payload: JSON.stringify({ code: cd, gone: [job] }), muteHttpExceptions: true });
+    const j = r.getResponseCode() === 200 ? JSON.parse(r.getContentText()) : null; return !!j && j.ok === true && Array.isArray(j.done) && j.done.some(d => d && d.u === job.u && Number(d.at) === job.at);
+  } catch (e) { return false; }
+}
+function wdChatList() { return wdLive().filter(o => wdLeft(o).indexOf('대화') >= 0).slice(0, 20).map(wdJob); }
+function wdChatDone(L) {
+  const ok = {}; (Array.isArray(L) ? L : []).slice(0, 20).forEach(d => { if (d && /^[0-9a-f]{32}$/.test(String(d.u))) ok[d.u + '|' + Number(d.at)] = 1; });   // 예전 탈퇴의 늦은 답이 새 탈퇴를 끝낸 것으로 하지 않게 시각까지 맞춤
+  if (Object.keys(ok).length) wdLive().filter(o => { const j = wdJob(o); return ok[j.u + '|' + j.at]; }).forEach(o => wdPut(o, { '남은곳': wdLeft(o).filter(x => x !== '대화').join(',') }));
+}
+/** 하루 넘게 못 끝낸 탈퇴가 있으면 운영자 메일(건수와 남은 곳 이름만 — 회원 정보 없음) */
+function wdAlert() {
+  const old = x => Date.now() - new Date(x).getTime() > 864e5, L = wdLive().filter(o => old(o.r[WDC['시작']])), late = L.map(o => String(o.r[WDC['id']])), f = trsRows().filter(o => String(o.r[4]) !== TRS_OK && (old(o.r[2]) || late.indexOf(String(o.r[1])) >= 0)); if (!L.length && !f.length) return 0;
+  const c = {}, q = f.filter(o => String(o.r[4]) === '확인필요').map(o => String(o.r[0])); L.forEach(o => wdLeft(o).forEach(x => { c[x] = (c[x] || 0) + 1; }));
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[${SITE_NAME} 운영] 하루 넘게 끝나지 않은 탈퇴 ${L.length}건 · 지우지 못한 사진 ${f.length}개`, (L.length ? '남은 곳: ' + Object.keys(c).map(x => `${x} ${c[x]}건`).join(', ') + '\n' : '') + '서버가 계속 다시 지우고 있어요.' + (q.length ? '\n\n구글 드라이브에서 보이지 않는데 지운 증거가 없는 파일 ' + q.length + '개(이름·회원 정보 없음): ' + q.slice(0, 20).join(', ') + '\n드라이브에 정말 없으면 개발 담당에게 "확인했어요"라고 알려 주세요.' : ''));
+  return L.length + f.length;
+}
+/** 운영자가 드라이브에 없다고 확인한 파일을 지운 것으로 적음(파일 번호가 정확히 적혀 있고 '확인필요'인 것만) */
+function wdFileOk(b) {
+  const fid = String(b.fid || ''), sh = book().getSheetByName(SH_TRS); let n = 0; if (!fid) return { ok: false, n: 0 };
+  trsRows().filter(o => String(o.r[0]) === fid && String(o.r[4]) === '확인필요').forEach(o => { sh.getRange(o.row, 4, 1, 3).setValues([[new Date(), TRS_OK, '']]); n++; });
+  return { ok: n > 0, n: n };
+}
+/** 예전에 탈퇴한 분의 자료가 남았는지 점검 — '의심 줄 수'만 셈(지우지 않음, 회원 정보·번호를 돌려주지 않음). 저절로 돌지 않음: 대표 승인 뒤 action=wdAudit(두 AI 시험 토큰)로 한 번.
+    rows = 지금 회원이 아닌 회원 칸의 줄(같은 줄은 한 번만) · child = 부모가 사라진 딸린 줄 · files = 어디에서도 가리키지 않는 사진 파일 · keep = 법으로 남기는 기록 · unknown = 이 방법으로 셀 수 없는 곳 */
+function wdAudit() {
+  const val = n => { const sh = book().getSheetByName(n); return sh && sh.getLastRow() > 1 ? sh.getDataRange().getValues().slice(1) : []; }, has = v => v !== '' && v != null;
+  const ks = val(SH_U).map(r => String(r[UC['카카오id']] || '')).concat(wdLive().map(o => String(o.r[WDC['카카오id']]))).filter(Boolean);
+  const live = {}, rows = {}, child = {}, files = {}, keep = {}, hit = {}; ks.forEach(k => wdStores(k).forEach((t, i) => { (live[i] = live[i] || {})[String(t.id)] = 1; }));
+  wdStores('k0').forEach((t, i) => { if (t.n === SH_U) return; val(t.n).forEach((r, j) => { const m = String(r[t.c] == null ? '' : r[t.c]); if (!m || m === '탈퇴' || (live[i] || {})[m] || (t.blank && !t.blank.some(c => has(r[c])))) return; (hit[t.n] = hit[t.n] || {})[j] = 1; }); });
+  Object.keys(hit).forEach(n => { (n === SH_HT ? keep : rows)[n] = Object.keys(hit[n]).length; });
+  const ids = (n, c) => { const o = {}; val(n).forEach(r => { o[String(r[c])] = 1; }); return o; }, orphan = (n, c, par) => { const k = val(n).filter(r => has(r[c]) && !par[String(r[c])]).length; if (k) child[n] = k; };
+  const room = ids(SH_CSRM, CSRMC['id']), sub = ids(SH_AX, AXC['id']); orphan(SH_CSM, CSMC['방id'], room); orphan(SH_CSV, 1, room); orphan(SH_AXL, 1, sub); orphan(SH_AXS, 1, sub);
+  const ph = {}; ks.forEach(k => { ph[hashOf('push|' + k).slice(0, 25)] = 1; }); [[SH_PUSH, 9], [SH_DYC, 5]].forEach(([n, c]) => { const k = val(n).filter(r => has(r[c]) && !ph[String(r[c])]).length; if (k) child[n] = k; });
+  const P = PropertiesService.getScriptProperties(), used = {}, unknown = ['대화 기록 서버(회원별 저장소 목록을 볼 수 없음 — 365일 쓰지 않으면 스스로 지움)', '이미 줄까지 지워진 파일 중 폴더 밖에 있는 것', '구글 드라이브 휴지통'];
+  wdStores('k0').forEach(t => (t.file || []).forEach(c => val(t.n).forEach(r => { if (has(r[c])) used[String(r[c])] = 1; }))); val(SH_DPP).forEach(r => { if (has(r[DPPC['사진']])) used[String(r[DPPC['사진']])] = 1; });
+  [['CM_VERIFY_FOLDER', '실거주 인증 사진'], ['CS_PROOF_FOLDER', '전문가 증빙'], ['MV_FILE_FOLDER', '이사업체 증빙'], ['DP_PHOTO_FOLDER', '동네 파트너 사진']].forEach(([key, nm]) => { const id = P.getProperty(key); if (!id) return;
+    try { let n = 0; const it = DriveApp.getFolderById(id).getFiles(); while (it.hasNext()) if (!used[it.next().getId()]) n++; if (n) files[nm] = n; } catch (e) { unknown.push(nm + ' 폴더(열지 못함)'); } });
+  return { ok: true, at: ymd(new Date()), members: val(SH_U).length, rows: rows, child: child, files: files, keep: keep, unknown: unknown, note: '지금 회원과 이어지지 않는 줄 수예요. 탈퇴한 사람 수가 아니고, 다른 까닭으로 남은 줄이 섞였을 수 있어요.' };
+}
+/* ---------- 드라이브 사진 지우기 ----------
+   휴지통으로 보내기(바로 안 보이게) → 영구 삭제(Drive API files.delete, 되살릴 수 없음). 영구 삭제까지 확인되지 않은 파일은 번호를 적어 두고 다시 함.
+   모두 시트 '사진삭제대기'에(탈퇴 중이면 그 탈퇴 번호와 함께). 구글 프로젝트에 Drive API 가 꺼져 있으면(403) 계속 남아 있고, 하루 넘으면 wdAlert 가 '사진'으로 알림 */
+function driveApi(path, method) { return UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/' + path, { method: method, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true }).getResponseCode(); }
+/* '회원' 칸 = 그 사진 주인의 기능별 해시(카카오 번호 아님). 지우기 전에 원래 표에서 번호가 빠져도, 그 사람이 탈퇴하면 이 줄을 탈퇴에 묶어 끝까지 확인함. 지운 증거가 생기면 바로 비움
+   지운 증거는 하나뿐: 우리가 보낸 영구 삭제에 구글이 204(성공)로 답한 것. 구글은 '없음'과 '권한 없음'을 같은 404 로 답하고, 보내기 전에 끊긴 것과 답만 못 받은 것도 구분할 수 없음
+   → 그 밖에는 모두 '확인필요'로 파일 번호를 남기고 계속 다시 하며, 하루가 지나면 운영자에게 확인을 부탁(wdAlert → action=wdFileOk).
+   시트에 한 줄씩 적음(개수 제한 없음). 먼저 적고 나서 지우므로, 못 적으면 오류로 멈추고 부른 쪽의 파일 번호가 그대로 남음 */
+const SH_TRS = '사진삭제대기', TRSH = ['파일번호', '탈퇴', '시각', '마지막', '상태', '회원'], TRS_OK = '삭제됨', TRS_KEEP = 7;
+function trsRows() { const sh = book().getSheetByName(SH_TRS); return sh && sh.getLastRow() > 1 ? sh.getDataRange().getValues().map((r, i) => ({ row: i + 1, r: r })).slice(1).filter(o => o.r[0]) : []; }
+/** 회원 사진 올리기: 파일을 만들기 전에 '이 이름으로 올리는 중 · 주인'을 먼저 적음 → 만든 뒤 표에 적기까지 어디서 끊겨도 찾아서 지울 수 있음.
+    10분 뒤 trashFlush 가 확인: 표에 적혀 있으면 이 줄만 끝냄, 아니면 파일을 지움. 회원 사진은 꼭 이 함수로만 만듦(key = 폴더 종류, name = 겹치지 않는 이름)
+    폴더는 종류가 아니라 '실제 폴더 번호'로 적음 — 그 사이 폴더가 새로 만들어져 설정이 바뀌어도 처음 만든 곳을 찾게 */
+const TRS_UP = '올리는중:', TRS_UP_MIN = 10;
+function fileNew(folder, key, blob, name, who) {
+  if (!who) throw new Error('사진을 저장하지 못했어요. 잠시 뒤 다시 해 주세요.');
+  uSheet(SH_TRS, TRSH).appendRow([TRS_UP + folder.getId() + ':' + key + ':' + name, '', new Date(), '', '대기', String(who)]);
+  return folder.createFile(blob).getId();
+}
+/** 폴더를 못 열어 새로 만들 때 예전 폴더 번호를 남겨 둠(남은 자료 조사 때 함께 훑음) */
+function folderOld(key, id) { if (!id) return; const P = PropertiesService.getScriptProperties(), L = parseJ(P.getProperty(key + '_OLD'), []) || []; if (L.indexOf(id) < 0) P.setProperty(key + '_OLD', JSON.stringify(L.concat([id]).slice(-50))); }
+/** 지금 표에 적혀 있는 회원 사진 번호 */
+function trsUsed() {
+  const o = {}, add = (n, c) => { const sh = book().getSheetByName(n); if (sh && sh.getLastRow() > 1) sh.getDataRange().getValues().slice(1).forEach(r => { if (r[c]) o[String(r[c])] = 1; }); };
+  wdStores('k0').forEach(t => (t.file || []).forEach(c => add(t.n, c))); add(SH_DPP, DPPC['사진']); return o;
+}
+/** '올리는중' 줄 하나: 폴더에서 그 이름을 찾아 처리. 폴더를 못 열면 모름 · 10분이 지나도 없으면 만들어지지 않은 것 */
+function trsUp(o) {
+  const m = String(o.r[0]).slice(TRS_UP.length).split(':'), late = Date.now() - new Date(o.r[2]).getTime() >= TRS_UP_MIN * 60000; if (!WD_CUR && !late) return '대기';
+  const fids = []; try { const it = DriveApp.getFolderById(m[0]).getFilesByName(m[2]); while (it.hasNext()) fids.push(it.next().getId()); } catch (e) { return '대기'; }
+  if (!fids.length) return late ? TRS_OK : '대기';
+  const used = WD_CUR ? {} : trsUsed(); fids.filter(f => !used[f]).forEach(f => cmTrash(f, o.r[5])); return TRS_OK;   // 찾은 파일은 먼저 진짜 번호로 새 줄을 적고 지움(cmTrash) → 그 줄이 영구 삭제 확인까지 남음. 못 적으면 오류로 멈춰 이 줄이 그대로 남음   // 탈퇴하는 사람 것은 표에 남았든 아니든 지움
+}
+function trsTry(o) {                                                      // 한 번 해 보고 상태를 적음 → 지운 증거가 있으면(또는 표에 잘 적힌 파일이면) true
+  const st = String(o.r[0]).indexOf(TRS_UP) === 0 ? trsUp(o) : trashOne(String(o.r[0])), sh = book().getSheetByName(SH_TRS); sh.getRange(o.row, 4, 1, 3).setValues([[new Date(), st, st === TRS_OK ? '' : String(o.r[5] || '')]]); return st === TRS_OK;
+}
+function trashOne(fid) {
+  let st = '대기'; try { DriveApp.getFileById(fid).setTrashed(true); st = '휴지통'; } catch (e) {}
+  if (st === '휴지통') { try { const c = driveApi('files/' + encodeURIComponent(fid) + '?supportsAllDrives=true', 'delete'); if (c === 204 || c === 200) return TRS_OK; } catch (e) {} return st; }
+  try { if (driveApi('files/' + encodeURIComponent(fid) + '?fields=id&supportsAllDrives=true', 'get') === 404) return '확인필요'; } catch (e) {}
+  return st;
+}
+/** 남은 사진 다시 지우기. id = 탈퇴 번호(그 탈퇴의 것 모두) · 비면 탈퇴와 상관없는 것(오래 안 본 것부터 50개). 돌려줌: 아직 남은 수 */
+function trashFlush(id) {
+  const L = trsRows().filter(o => String(o.r[1] || '') === id && String(o.r[4]) !== TRS_OK); if (id === '') L.sort((x, y) => new Date(x.r[3] || 0) - new Date(y.r[3] || 0));
+  (id === '' ? L.slice(0, 50) : L).forEach(o => { try { trsTry(o); } catch (e) {} }); return trsRows().filter(o => String(o.r[1] || '') === id && String(o.r[4]) !== TRS_OK).length;   // 도는 동안 새로 적힌 줄까지 다시 셈
+}
+/** 한 회원이 표마다 쓰는 값 모두(기능별 해시) */
+function wdIds(k) { return [k, csUid(k), cmUid(k), dpUid(k), mvUid(k), baUid(k), ptUid(k), qzUid(k), jgMemId(k)]; }
+/** 탈퇴하는 사람의 사진 가운데 전부터 지우기를 기다리던 것을 이 탈퇴에 묶음(다른 회원 것은 그대로) */
+function trsAdopt(k, id) {
+  const me = {}; wdIds(k).forEach(x => { me[x] = 1; }); const sh = book().getSheetByName(SH_TRS);
+  trsRows().filter(o => String(o.r[4]) !== TRS_OK && String(o.r[5] || '') && me[String(o.r[5])] && String(o.r[1]) !== id).forEach(o => sh.getRange(o.row, 2).setValue(id));
+}
+/** 지운 증거 줄 정리: done(끝난 탈퇴)의 줄은 바로, 나머지는 7일 뒤 */
+function trsClean(done) {
+  const live = {}; wdLive().forEach(o => { live[String(o.r[WDC['id']])] = 1; }); const sh = book().getSheetByName(SH_TRS);
+  trsRows().filter(o => String(o.r[4]) === TRS_OK && !live[String(o.r[1])] && ((done && String(o.r[1]) === done) || Date.now() - new Date(o.r[3] || 0).getTime() > TRS_KEEP * 864e5)).reverse().forEach(o => sh.deleteRow(o.row));
 }
 
 
@@ -7143,6 +7343,7 @@ function alertsInstall() {
   axSheet(); uSheet(SH_AXL, AXLH); uSheet(SH_AXS, AXSH);
 }
 function alertsDaily() {
+  try { withLock(() => wdTick(20)); wdAlert(); } catch (e) { console.log('탈퇴 점검 실패'); }
   const now = new Date(), ctx = axCtx(now), sent = axSentAll(now);
   let n = 0, stop = false, um = null;
   const monHold = Utilities.formatDate(now, 'Asia/Seoul', 'u') === '1' && Number(Utilities.formatDate(now, 'Asia/Seoul', 'HH')) < 9;
@@ -7715,7 +7916,7 @@ function cmUserGone(k) {
   const uh = cmUid(k);
   if (book().getSheetByName(SH_CMP)) cmRows(SH_CMP).filter(o => String(o.r[CMPC['회원']]) === uh && String(o.r[CMPC['상태']]) !== CM_ST.del).forEach(o => cmErase(o, '탈퇴'));
   const vs = book().getSheetByName(SH_CMV);
-  if (vs) { const v = vs.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (String(v[i][CMVC['회원']]) === uh) { cmTrash(v[i][CMVC['파일']]); vs.deleteRow(i + 1); } }
+  if (vs) { const v = vs.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (String(v[i][CMVC['회원']]) === uh) { cmTrash(v[i][CMVC['파일']], uh); vs.deleteRow(i + 1); } }
   const rs = book().getSheetByName(SH_CMR);
   if (rs) { const v = rs.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (String(v[i][CMRC['신고자']]) === uh) rs.getRange(i + 1, CMRC['신고자'] + 1).setValue('탈퇴'); }
 }
@@ -7724,10 +7925,17 @@ function cmUserGone(k) {
 function cmFolder() {
   const P = PropertiesService.getScriptProperties(); let f = null; const id = P.getProperty('CM_VERIFY_FOLDER');
   try { f = id ? DriveApp.getFolderById(id) : null; } catch (e) { f = null; }
-  if (!f) { f = DriveApp.createFolder(SITE_NAME + ' 실거주 인증 사진(검토 뒤 자동 삭제)'); P.setProperty('CM_VERIFY_FOLDER', f.getId()); }   // 공유 설정 없음 = 운영자만
+  if (!f) { folderOld('CM_VERIFY_FOLDER', id); f = DriveApp.createFolder(SITE_NAME + ' 실거주 인증 사진(검토 뒤 자동 삭제)'); P.setProperty('CM_VERIFY_FOLDER', f.getId()); }   // 공유 설정 없음 = 운영자만
   return f;
 }
-function cmTrash(fid) { fid = String(fid || ''); if (!fid) return; try { DriveApp.getFileById(fid).setTrashed(true); } catch (e) {} }
+/** 사진 지우기. who = 사진 주인의 회원 해시(그 표의 '회원' 값) — 꼭 넘길 것 */
+function cmTrash(fid, who) {
+  fid = String(fid || ''); if (!fid) return;
+  let o = trsRows().find(x => String(x.r[0]) === fid); if (o && String(o.r[4]) === TRS_OK) return;
+  if (!o) { uSheet(SH_TRS, TRSH).appendRow([fid, WD_CUR, new Date(), '', '대기', String(who || '')]); o = trsRows().find(x => String(x.r[0]) === fid); if (!o) throw new Error('사진을 지우지 못했어요.'); }   // 적힌 것을 확인한 뒤에만 부른 쪽이 번호를 지움
+  else if (WD_CUR && String(o.r[1]) !== WD_CUR) book().getSheetByName(SH_TRS).getRange(o.row, 2).setValue(WD_CUR);
+  try { trsTry(o); } catch (e) {}                                         // 상태를 못 적어도 줄은 남아 다시 함
+}
 function cmVerify(b) {
   cmGate(b);
   const u = sessionUser(b.s), uh = cmUid(u.k), cfg = cmCfg();
@@ -7741,8 +7949,8 @@ function cmVerify(b) {
   if (cmRows(SH_CMV).some(o => String(o.r[CMVC['회원']]) === uh && String(o.r[CMVC['장소']]) === pid && String(o.r[CMVC['상태']]) === '대기')) return { ok: true, waiting: true };
   cmLimit(uh, 'v', cfg.lim.v);
   const id = 'V' + Utilities.getUuid().replace(/-/g, '').slice(0, 9).toUpperCase();
-  const f = cmFolder().createFile(Utilities.newBlob(bytes, 'image/' + m[1], id + '.' + (m[1] === 'png' ? 'png' : 'jpg')));   // 파일 이름에 사람·주소 정보 없음
-  withLock(() => cmSheet(SH_CMV).appendRow([id, new Date(), uh, pid, cmCell(uText(b.name, 60)), f.getId(), '대기', '']));
+  const nm = id + '.' + (m[1] === 'png' ? 'png' : 'jpg'), fid = fileNew(cmFolder(), 'CM_VERIFY_FOLDER', Utilities.newBlob(bytes, 'image/' + m[1], nm), nm, uh);   // 파일 이름에 사람·주소 정보 없음
+  withLock(() => cmSheet(SH_CMV).appendRow([id, new Date(), uh, pid, cmCell(uText(b.name, 60)), fid, '대기', '']));
   cmNotify('verify', '실거주 인증 요청이 있어요');
   return { ok: true, id: id, waiting: true };
 }
@@ -7803,7 +8011,7 @@ function cmAdminVerify(b) {
   cmAdminNeed(b);
   const id = str(b.id, 12), ok = b.op === 'ok', o = cmRows(SH_CMV).find(x => String(x.r[CMVC['id']]) === id);
   if (!o || String(o.r[CMVC['상태']]) !== '대기') throw new Error('인증 요청을 찾지 못했어요.');
-  cmTrash(o.r[CMVC['파일']]);                                        // 승인이든 거절이든 사진은 바로 지움
+  cmTrash(o.r[CMVC['파일']], o.r[CMVC['회원']]);                                        // 승인이든 거절이든 사진은 바로 지움
   cmSheet(SH_CMV).getRange(o.row, CMVC['파일'] + 1, 1, 3).setValues([['', ok ? '승인' : '거절', new Date()]]);
   cmBust([String(o.r[CMVC['장소']])]);
   return { ok: true };
@@ -7812,7 +8020,7 @@ function cmAdminVerify(b) {
 function cmVerifyCleanup() {
   const lim = addDays(new Date(), -CM_VERIFY_KEEP), sh = book().getSheetByName(SH_CMV); if (!sh) return 0;
   let n = 0;
-  cmRows(SH_CMV).forEach(o => { if (String(o.r[CMVC['상태']]) === '대기' && o.r[CMVC['시각']] instanceof Date && o.r[CMVC['시각']] < lim) { cmTrash(o.r[CMVC['파일']]); sh.getRange(o.row, CMVC['파일'] + 1, 1, 3).setValues([['', '기간만료', new Date()]]); n++; } });
+  cmRows(SH_CMV).forEach(o => { if (String(o.r[CMVC['상태']]) === '대기' && o.r[CMVC['시각']] instanceof Date && o.r[CMVC['시각']] < lim) try { cmTrash(o.r[CMVC['파일']], o.r[CMVC['회원']]); sh.getRange(o.row, CMVC['파일'] + 1, 1, 3).setValues([['', '기간만료', new Date()]]); n++; } catch (e) {} });   // 하나가 안 돼도 나머지는 계속(그 줄은 다음 날 다시)
   return n;
 }
 /** 1년 지난 신고 기록·지운 글 처리 기록 지우기(운영정책 초안 6항) */
@@ -7833,7 +8041,7 @@ function cmNotify(kind, title) {
 
 
 /* =====================================================================
-   v50 동네 중개사 파트너(숨김) — 동마다 3자리 선착순 제휴 중개사가 '오늘의 우리 동네 한마디'를 쓰면
+   v50 동네 중개사 파트너(숨김) — 제휴 중개사(한 동 사무소 수 제한 없음)가 '오늘의 우리 동네 한마디'를 쓰면
    광고성 정보에 동의한 모닝 브리핑 구독자에게 맨 아래 '우리 동네 중개사 한마디 (제휴)' 칸으로 보여 줘요.
    화면: dongne/(소개·신청) · dongne/my/(내 파트너 화면·글쓰기·동 바꾸기) · dongne/admin/(운영자 검토, 링크 없음) · dongne/terms/(약관 초안)
          brief/(웹 브리핑 맨 아래) · 첫 화면(이번 주 우수 동네 소식) · brief/subscribe/?dp=초대코드(초대 링크)
@@ -7858,20 +8066,23 @@ function cmNotify(kind, title) {
    ===================================================================== */
 const DONGNE_ENABLED = false;
 /* DONGNE-CORE BEGIN — 이 블록은 tools/agent-backend.gs 에 그대로 복사돼 있어요. 고칠 때는 두 곳을 똑같이 고쳐 주세요(node tools/dongne-test.js 가 비교). */
-const DP_RULE = { slots: 3, incl: 3, max: 10, base: 9900, extra: 5000, yearBase: 99000, yearExtra: 50000, freeMonths: 1, foundMonths: 3, foundExtraOff: 0.2,
+const DP_RULE = { slots: 0, incl: 3, max: 10, base: 9900, extra: 5000, yearBase: 99000, yearExtra: 50000, freeMonths: 1, foundMonths: 3, foundExtraOff: 0.2,
   retryDays: 3, holdDays: 14, noticeM: [7], noticeY: [30, 7], foundKeepDays: 30, swapDays: 30,
   /* 묶음 혜택(기존 중개사 제휴 = 검색 결과 노출 함께 쓰는 사무소) — 지금은 끔. 시범 운영 뒤 대표가 정해요.
      'off' 없음 · 'include' 제휴 가입자는 기본 3개 동 무료(추가 동만 결제) · 'discount' 둘 다 가입하면 bundlePct% 할인 */
   bundleMode: 'off', bundlePct: 0,
   /* v51 설정값(대표가 나중에 코드 없이 바꾸는 값 — 서버 스크립트 속성 DP_SETTINGS 에 JSON 으로 넣으면 이 기본값 위에 덮어써요. 이름은 dpSettings 참고)
      plusBundleUntil: 이 날짜(포함)까지 가입한 파트너에게 중개사 플러스를 함께 드림('' = 늘). 구독이 끊기지 않는 동안만(창립 혜택과 같은 30일 규칙)
-     slotsMap: 동마다 자리 수 따로({'11680|대치동': 4}) · priceMap: 동마다 월 기본 요금 따로({'11680|대치동': 12900}) — 가입한 파트너는 그때 값을 끊기지 않는 동안 그대로
+     slots: 한 동 파트너 수 제한 — 0 = 제한 없음(대표 2026-12-31 '한동에 3곳만 할 수 있는거 없애자'). 예전 설정 이름 SLOTS_PER_DONG·SLOTS_BY_DONG 은 남아 있어도 무시(옛 3자리로 되돌아가지 않게)
+     priceMap: 동마다 월 기본 요금 따로({'11680|대치동': 12900}) — 가입한 파트너는 그때 값을 끊기지 않는 동안 그대로
      listingTier: '일반 등록'(자리 제한 없이 '이 동네 중개사' 목록에만, 한마디·브리핑 소개 없음) 켜기 · listingPrice: 일반 등록 월 요금(0 = 아직 안 정함) */
   /* plusBundleMonths·openDate: plusBundleUntil 을 따로 정하지 않으면 '문 연 날(openDate) + 3개월 − 1일'까지(문 열기 전에는 모두 대상)
      listingPrice: 일반 등록 월 요금(연간은 10배), 동 하나 더는 그 절반 · 일반 등록은 자리 제한 없음·한마디·중개사 플러스 없음 */
-  plusBundleUntil: '', plusBundleMonths: 3, openDate: '', slotsMap: {}, priceMap: {}, listingTier: false, listingPrice: 4900, listingIncl: 1, offerHours: 48,
+  plusBundleUntil: '', plusBundleMonths: 3, openDate: '', priceMap: {}, listingTier: false, listingPrice: 4900, listingIncl: 1, offerHours: 48,
   /* v51 오늘의 한마디: 3일 글이 없으면 안내(한 주 2번까지, 4주 넘게 없으면 그만) · 소개 글 돌려 보이기: 최근 14일 글 쓴 날 수 + 기본 몫 featBase, 각 파트너는 featGap 일에 한 번은 꼭 */
-  nudgeIdle: 3, nudgeWeek: 2, featBase: 2, featGap: 4, featDays: 14, lineMax: 40, cutoffH: 22, textMax: 200, nearK: 8, postDays: 7, idleDays: 28, bestBoost: 2, reportW: 3 };
+  nudgeIdle: 3, nudgeWeek: 2, featBase: 2, featGap: 4, featDays: 14, lineMax: 40, cutoffH: 22, textMax: 200, nearK: 8, postDays: 7, idleDays: 28, bestBoost: 2, reportW: 3,
+  /* 노출: 이름 카드 수 · 메일 이름 목록 수(나머지는 '외 N곳', 웹에는 모두) · 광고 자리를 멈추는 후기 기준 */
+  cards: 3, mailNames: 20, revMin: 10, revLow: 3.5 };
 const DP_TOPICS = [['deal', '거래 분위기'], ['rent', '전세·월세 동향'], ['rebuild', '재건축·재개발 진행'], ['life', '학군·생활'], ['traffic', '교통·공사']];
 function dpTopicName(id) { for (let i = 0; i < DP_TOPICS.length; i++) if (DP_TOPICS[i][0] === id) return DP_TOPICS[i][1]; return ''; }
 /** 동 열쇠: '시군구코드|법정동 이름' (브리핑이 쓰는 동 단위와 같음) */
@@ -7913,8 +8124,8 @@ function dpPrice(n, o) {
   return { n: n, plan: y ? 'y' : 'm', incl: Math.min(n, DP_RULE.incl), extraN: extraN, extraEach: each, base: base, baseList: base0, extraSum: extraN * each, total: total,
     bundle: bm !== 'off' ? bm : '', bundleOff: sum - total + (base0 - base), months: y ? 12 : 1, monthly: y ? Math.round(total / 12) : total };
 }
-/** 동마다 자리 수(설정 slotsMap 이 있으면 그 값) */
-function dpSlotsOf(key) { const v = Math.round(Number((DP_RULE.slotsMap || {})[key])); return v >= 1 && v <= 20 ? v : DP_RULE.slots; }
+/** 한 동에 받을 수 있는 파트너 수. 0(기본) = 제한 없음 → Infinity */
+function dpSlotsOf() { return DP_RULE.slots > 0 ? DP_RULE.slots : Infinity; }
 /** 이 동 사무소로 새로 가입할 때 월 기본 요금(설정 priceMap 이 있으면 그 값) */
 function dpBaseOf(key) { const v = Math.round(Number((DP_RULE.priceMap || {})[key])); return v >= 1000 && v <= 1000000 ? v : DP_RULE.base; }
 /** 중개사 플러스 함께 드리는 대상인지(가입일 기준). 끊기지 않는지는 서버가 따로 봐요 */
@@ -7929,8 +8140,7 @@ function dpSettings(x) {
   if ('PLUS_BUNDLE_MONTHS' in x) set('PLUS_BUNDLE_MONTHS', 'plusBundleMonths', num(x.PLUS_BUNDLE_MONTHS, 1, 36));
   if ('PARTNER_OPEN_DATE' in x) set('PARTNER_OPEN_DATE', 'openDate', x.PARTNER_OPEN_DATE === '' || /^\d{4}-\d{2}-\d{2}$/.test(String(x.PARTNER_OPEN_DATE)) ? String(x.PARTNER_OPEN_DATE) : null);
   if ('PLUS_BUNDLE_UNTIL' in x) set('PLUS_BUNDLE_UNTIL', 'plusBundleUntil', x.PLUS_BUNDLE_UNTIL === '' || /^\d{4}-\d{2}-\d{2}$/.test(String(x.PLUS_BUNDLE_UNTIL)) ? String(x.PLUS_BUNDLE_UNTIL) : null);
-  if ('SLOTS_PER_DONG' in x) set('SLOTS_PER_DONG', 'slots', num(x.SLOTS_PER_DONG, 1, 20));
-  if ('SLOTS_BY_DONG' in x) set('SLOTS_BY_DONG', 'slotsMap', map(x.SLOTS_BY_DONG, 1, 20));
+  if ('DONG_LIMIT' in x) set('DONG_LIMIT', 'slots', num(x.DONG_LIMIT, 0, 1000));   // 운영에서는 넣지 않음(0 = 제한 없음)
   if ('PARTNER_PRICE' in x) { const v = num(x.PARTNER_PRICE, 1000, 1000000); set('PARTNER_PRICE', 'base', v); if (v != null) DP_RULE.yearBase = v * 10; }
   if ('PRICE_BY_DONG' in x) set('PRICE_BY_DONG', 'priceMap', map(x.PRICE_BY_DONG, 1000, 1000000));
   if ('LISTING_TIER_ENABLED' in x) set('LISTING_TIER_ENABLED', 'listingTier', typeof x.LISTING_TIER_ENABLED === 'boolean' ? x.LISTING_TIER_ENABLED : null);
@@ -8028,10 +8238,16 @@ function dpPickPost(posts, dayYmd, prevPid) {
   const other = ok.find(x => x.p.pid !== prevPid);
   return (ok[0].p.pid === prevPid && other ? other : ok[0]).p;
 }
-/** 한 동의 파트너 순서: 오늘 글이 실린 파트너 먼저, 다음은 창립 파트너, 다음은 최근 7일 안에 글을 쓴 파트너, 글이 없는 파트너는 이름 카드로 뒤에(날마다 순서를 돌려요) */
-function dpOrder(pids, pickPid, activeSet, dayYmd, foundSet) {
-  const f = x => foundSet && foundSet[x] ? 1 : 0, a2 = x => activeSet && activeSet[x] ? 1 : 0;
-  return (pids || []).slice().sort((a, b) => (b === pickPid) - (a === pickPid) || f(b) - f(a) || a2(b) - a2(a) || dpHash(dayYmd + '|' + a) - dpHash(dayYmd + '|' + b));
+/** 후기로 광고 자리를 잠시 멈출지: '실제 상담·거래가 확인된 후기'(vn·vsc)가 10건 이상이면서 그 보정 평점이 3.5 미만일 때만.
+    지금 후기는 전화·카톡 단추를 누른 기록만 확인해서(실상담 확인 없음) vn 이 없음 → 멈추지 않음. 확인 절차를 만든 뒤 reviewStats 가 vn·vsc 를 주면 그때부터 적용 */
+function dpHold(v) { return !!v && Number(v.vn) >= DP_RULE.revMin && Number(v.vsc) < DP_RULE.revLow; }
+/** 한 동의 파트너 순서(대표 2026-12-31): 오늘 글이 실린 파트너 → 이용 등급 높은 순 → 후기 보정 평점 높은 순(후기가 없으면 전체 평균으로 봄) → 창립 파트너 → 최근 7일 안에 글을 쓴 파트너 → 날마다 순서를 돌림.
+    후기 때문에 광고 자리가 멈춘 곳은 등급과 관계없이 맨 뒤(목록에서 지우지는 않음). info = { pid: { tier(숫자), rv: { n, sc } } } */
+function dpOrder(pids, pickPid, activeSet, dayYmd, foundSet, info) {
+  const f = x => foundSet && foundSet[x] ? 1 : 0, a2 = x => activeSet && activeSet[x] ? 1 : 0, I = x => (info && info[x]) || {}, h = x => dpHold(I(x).rv) ? 1 : 0;
+  const has = (pids || []).map(x => I(x).rv).filter(v => v && Number(v.n) > 0), mid = has.length ? Number(I('*').mid) || has.reduce((t, v) => t + Number(v.sc), 0) / has.length : 0;
+  const sc = x => { const v = I(x).rv; return Math.round((v && Number(v.n) > 0 ? Number(v.sc) : mid) * 10); };
+  return (pids || []).slice().sort((a, b) => h(a) - h(b) || (b === pickPid) - (a === pickPid) || (Number(I(b).tier) || 0) - (Number(I(a).tier) || 0) || sc(b) - sc(a) || f(b) - f(a) || a2(b) - a2(a) || dpHash(dayYmd + '|' + a) - dpHash(dayYmd + '|' + b));
 }
 /** 구독자 한 지역에서 보여 줄 동: 동을 골랐으면 그 동. 구 전체면 관심 단지가 있는 동 먼저, 그다음 파트너가 있는 동을 날마다 돌아가며 하나 */
 function dpAreaDongs(area, partnerKeys, aptDongs, dayYmd) {
@@ -8220,7 +8436,7 @@ function bEnt(P, k) {
 function dpHolds(p) { return DP_HOLD.indexOf(p.st) >= 0; }
 function dpTaken(all, exceptId) {
   const m = {}; all.filter(p => dpHolds(p) && !p.listing && p.id !== exceptId).forEach(p => p.keys.forEach(s => { m[s.k] = (m[s.k] || 0) + 1; }));
-  const O = dpOffers(), now = Date.now(); Object.keys(O).forEach(k => { const o = O[k]; if (o && o.pid && o.pid !== exceptId && Number(o.until) > now) m[k] = (m[k] || 0) + 1; });   // 48시간 받기 제안 중인 자리
+  const O = isFinite(dpSlotsOf('')) ? dpOffers() : {}, now = Date.now(); Object.keys(O).forEach(k => { const o = O[k]; if (o && o.pid && o.pid !== exceptId && Number(o.until) > now) m[k] = (m[k] || 0) + 1; });   // 48시간 받기 제안 중인 자리
   return m;
 }
 function dpOffers() { return parseJ(PropertiesService.getScriptProperties().getProperty('DP_OFFER'), {}) || {}; }
@@ -8331,10 +8547,10 @@ function dpNearOk(officeKey, key) {
 function dpFolder() {
   const P = PropertiesService.getScriptProperties(); let f = null; const id = P.getProperty('DP_PHOTO_FOLDER');
   try { f = id ? DriveApp.getFolderById(id) : null; } catch (e) { f = null; }
-  if (!f) { f = DriveApp.createFolder(SITE_NAME + ' 동네 파트너 사진'); P.setProperty('DP_PHOTO_FOLDER', f.getId()); }   // 공유 없음 — 운영자가 확인한 사진만 파일마다 링크 공개
+  if (!f) { folderOld('DP_PHOTO_FOLDER', id); f = DriveApp.createFolder(SITE_NAME + ' 동네 파트너 사진'); P.setProperty('DP_PHOTO_FOLDER', f.getId()); }   // 공유 없음 — 운영자가 확인한 사진만 파일마다 링크 공개
   return f;
 }
-function dpSavePhoto(img, prefix) {
+function dpSavePhoto(img, prefix, who) {
   if (!img) return '';
   const m = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(img));
   if (!m) throw new Error('사진 파일(JPG·PNG)만 올릴 수 있어요.');
@@ -8342,7 +8558,7 @@ function dpSavePhoto(img, prefix) {
   if (bytes.length > DP_IMG_MAX) throw new Error('사진이 너무 커요. 조금 작게 해서 올려 주세요.');
   if (bytes.length < 1000) throw new Error('사진을 읽지 못했어요. 다시 골라 주세요.');
   const id = prefix + Utilities.getUuid().replace(/-/g, '').slice(0, 9).toUpperCase();
-  return dpFolder().createFile(Utilities.newBlob(bytes, 'image/' + m[1], id + (m[1] === 'png' ? '.png' : '.jpg'))).getId();
+  const nm = id + (m[1] === 'png' ? '.png' : '.jpg'); return fileNew(dpFolder(), 'DP_PHOTO_FOLDER', Utilities.newBlob(bytes, 'image/' + m[1], nm), nm, who);
 }
 function dpShare(fid) { try { DriveApp.getFileById(String(fid)).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); return true; } catch (e) { return false; } }
 function dpImgUrl(fid, st) { return fid && st === '공개' ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(fid) + '&sz=w480' : ''; }
@@ -8360,12 +8576,12 @@ function dpConfig(b) {
     launch: launch, founding: dpFounding(launch, t) || !open, foundingUntil: dpAddMonths(launch, DP_RULE.foundMonths), firstCharge: dpFirstCharge(t),
     clientKey: dpBillOn() ? '' : '', plusPrice: (BRIEF_PRICE.brief_pro_plus || {}).amount || DP_RULE.base };
 }
-/** 동마다 자리(3자리 중 찬 수·대기 수) */
+/** 동마다 파트너 수(제한이 없으면 max·free 는 null) */
 function dpSlots(b) {
   dpGate(b);
   const keys = (Array.isArray(b.keys) ? b.keys : []).slice(0, 40).map(String).filter(k => /^\d{5}\|[가-힣0-9·.]{1,20}$/.test(k));
   const all = dpAll(), taken = dpTaken(all, ''), waits = dpWaits(), out = {};
-  keys.forEach(k => { const mx = dpSlotsOf(k); out[k] = { used: taken[k] || 0, max: mx, free: Math.max(0, mx - (taken[k] || 0)), wait: waits.filter(o => String(o.r[DPWC['동']]) === k).length }; });
+  keys.forEach(k => { const mx = dpSlotsOf(k), lim = isFinite(mx); out[k] = { used: taken[k] || 0, max: lim ? mx : null, free: lim ? Math.max(0, mx - (taken[k] || 0)) : null, wait: waits.filter(o => String(o.r[DPWC['동']]) === k).length }; });
   return { ok: true, slots: out, max: DP_RULE.slots };
 }
 
@@ -8424,7 +8640,7 @@ function dpApply(b) {
   const first = dpFirstCharge(t), payText = bill ? dpPayText(dpPrice(picks.length + 1, { plan: plan, listing: listing, base: base, founding: founding, affiliate: !listing && dpAffiliate({ reg: a.reg }) }), first) : '';
   if (bill && (!b.agree || b.agree.pay !== true)) throw new Error(`정기 결제 동의에 따로 체크해 주세요. (${payText})`);
   const vr0 = dpVerify(a), vr = hist.ban ? { st: 'review', why: '예전에 중대 위반으로 해지된 기록이 있어요 — 운영자 확인 필요 · ' + vr0.why } : vr0;                                             // 잠금 밖(네트워크)
-  let photo = ''; try { photo = dpSavePhoto(b.photo, 'DPI'); } catch (e) { throw e; }
+  let photo = ''; try { photo = dpSavePhoto(b.photo, 'DPI', uh); } catch (e) { throw e; }
   return withLock(() => {
     const all = dpAll();
     if (dpMeOf(u, all)) throw new Error('이미 신청했어요. 내 파트너 화면에서 확인해 주세요.');
@@ -8454,7 +8670,7 @@ function dpApply(b) {
       + `<br>지금은 시범 파트너라서 카드 등록 없이 무료예요. 정식 결제가 열리면 미리 알려 드리고, 카드를 등록하고 따로 동의하신 경우에만 결제돼요.`
       + (founding ? '<br>창립 파트너예요. 구독을 이어 가는 동안 창립 파트너 표시와 같은 동 안 우선 노출, 추가 동 20% 할인을 드려요.' : '')
       + (bundle ? `<br>중개사 플러스 도구(내 손님 브리핑·주간 리포트·매물 설명서 등)가 함께 들어 있어요. ${bEsc(BRIEF_NAME)}을 파트너를 이어 가는 동안 매일 아침 받아요.` : '')
-      + (listing ? '<br>일반 등록이에요. 브리핑의 \'이 동네 중개사\' 목록에 보여요. 대표 파트너 자리가 나면 먼저 알려 드려요.' : '') + `<br><a href="${WEB_ROOT}dongne/my/">내 파트너 화면 열기</a>`);
+      + (listing ? '<br>일반 등록이에요. 브리핑의 \'이 동네 중개사\' 목록에 보여요. 내 파트너 화면에서 언제든 대표 파트너로 바꿀 수 있어요.' : '') + `<br><a href="${WEB_ROOT}dongne/my/">내 파트너 화면 열기</a>`);
     if (!auto || photo) dpNotify('apply', auto ? '새 동네 파트너(사진 확인 필요)' : '동네 파트너 검토 대기');
     return { ok: true, id: id, st: auto ? DP_ST.on : DP_ST.wait, auto: auto, got: got, wait: wait, founding: founding, bundle: bundle, listing: listing, pay: bill ? DP_PAY.card : DP_PAY.trial,
       ck: ck, first: bill ? first : '', payText: payText, plan: plan };
@@ -8482,7 +8698,7 @@ function dpMine(b) {
   const posts = dpRows(SH_DPP).filter(o => String(o.r[DPPC['파트너']]) === me.id && String(o.r[DPPC['상태']]) !== DP_PST.del).reverse().slice(0, 20).map(o => dpPostPub(o, true));
   const pr = dpPriceOf(me, null, null, t);
   return { ok: true, cfg: cfg, me: Object.assign(dpCard(me, t), { st: me.st, chk: me.st === DP_ST.wait ? '확인 중이에요. 2영업일 안에 알려 드려요.' : '', mail: me.mail,
-    keys: me.keys.map((s, i) => ({ k: s.k, dn: dpSplit(s.k).dn, office: i === 0 && s.k === dpKey(me.g, me.dn), at: s.at, sw: s.sw, swap: dpSwapOk(s.sw, t), used: taken[s.k] || 0, max: dpSlotsOf(s.k) })),
+    keys: me.keys.map((s, i) => ({ k: s.k, dn: dpSplit(s.k).dn, office: i === 0 && s.k === dpKey(me.g, me.dn), at: s.at, sw: s.sw, swap: dpSwapOk(s.sw, t), used: taken[s.k] || 0, max: isFinite(dpSlotsOf(s.k)) ? dpSlotsOf(s.k) : null })),
     waits: myWaits, code: me.code, founding: me.founding && !me.foundLost, foundOn: dpFoundOn(me, t), plan: me.plan, pay: me.pay, card: me.card, first: me.first, next: me.next, until: me.until, failAt: me.failAt, endAt: me.endAt,
     ck: me.pay === DP_PAY.card || me.pay === DP_PAY.retry || me.pay === DP_PAY.fail ? (dpBkGet(me.id) || {}).ck || '' : '',
     payText: me.next && [DP_PAY.ok, DP_PAY.retry].indexOf(me.pay) >= 0 ? dpPayText(pr, me.next) : '', warn: me.warn, stopUntil: me.stopUntil, last: me.last,
@@ -8512,7 +8728,7 @@ function dpWrite(b) {
   if (text.length > DP_RULE.textMax) throw new Error(`${DP_RULE.textMax}글자까지 쓸 수 있어요.`);
   const chk = dpCheck(text);
   if (chk.act === 'block') { const e = new Error(chk.msg); e.code = 'filter'; throw e; }
-  const photo = b.photo ? dpSavePhoto(b.photo, 'DPP') : '';           // 잠금 밖
+  const photo = b.photo ? dpSavePhoto(b.photo, 'DPP', dpUid(u.k)) : '';           // 잠금 밖
   return withLock(() => {
     const all = dpAll(), me = dpMeOf(u, all), t = ymd(new Date());
     if (!me) throw new Error('파트너 신청을 먼저 해 주세요.');
@@ -8537,9 +8753,11 @@ function dpPostDel(b) {
   dpErasePost(o, '본인 삭제');
   return { ok: true };
 }
+/** 동네 한마디 글의 주인(파트너 줄의 회원 해시) */
+function dpOwner(o) { const p = dpAll().find(x => x.id === dpTxt(o.r[DPPC['파트너']])); return p ? p.uh : ''; }
 function dpErasePost(o, why) {
   const sh = dpSheet(SH_DPP);
-  const fid = dpTxt(o.r[DPPC['사진']]); if (fid) cmTrash(fid);
+  const fid = dpTxt(o.r[DPPC['사진']]); if (fid) cmTrash(fid, dpOwner(o));
   sh.getRange(o.row, DPPC['내용'] + 1).setValue(''); sh.getRange(o.row, DPPC['사진'] + 1).setValue(''); sh.getRange(o.row, DPPC['사진상태'] + 1).setValue('');
   sh.getRange(o.row, DPPC['상태'] + 1).setValue(DP_PST.del); sh.getRange(o.row, DPPC['이유'] + 1).setValue(why + ' ' + ymd(new Date())); sh.getRange(o.row, DPPC['수정일'] + 1).setValue(new Date());
   dpPickReset();
@@ -8573,16 +8791,23 @@ function dpWaitJoin(b) {
   if (!/^\d{5}\|[가-힣0-9·.]{1,20}$/.test(k) || me.keys.some(s => s.k === k)) throw new Error('대기할 동을 다시 골라 주세요.');
   if (!dpNearOk(dpKey(me.g, me.dn), k)) throw new Error('사무소 동과 가까운 동만 대기할 수 있어요.');
   if (b.off) { dpWaitDrop(me.id, k); return { ok: true, off: true }; }
+  if (!isFinite(dpSlotsOf(''))) throw new Error('이제 동마다 자리 제한이 없어요. [더하기]로 바로 받을 수 있어요.');
   if (dpWaits().some(o => String(o.r[DPWC['파트너']]) === me.id && String(o.r[DPWC['동']]) === k)) return { ok: true, already: true };
   dpSheet(SH_DPW).appendRow([new Date(), k, me.id, '대기', '']);
   const n = dpWaits().filter(o => String(o.r[DPWC['동']]) === k).findIndex(o => String(o.r[DPWC['파트너']]) === me.id) + 1;
   return { ok: true, n: n };
 }
-function dpWaitDrop(pid, k) { dpWaits().forEach(o => { if (String(o.r[DPWC['파트너']]) === pid && (!k || String(o.r[DPWC['동']]) === k)) dpSheet(SH_DPW).getRange(o.row, DPWC['상태'] + 1).setValue('취소'); }); }
+/** 이 파트너의 대기와 48시간 제안을 함께 정리(k 가 없으면 모든 동). 다른 사무소 것은 건드리지 않음 — 더하기·바꾸기·이전·받기·대기 끄기·해지가 모두 이 길 */
+function dpWaitDrop(pid, k) {
+  dpWaits().forEach(o => { if (String(o.r[DPWC['파트너']]) === pid && (!k || String(o.r[DPWC['동']]) === k)) dpSheet(SH_DPW).getRange(o.row, DPWC['상태'] + 1).setValue('취소'); });
+  const O = dpOffers(), ks = Object.keys(O).filter(x => O[x] && O[x].pid === pid && (!k || x === k)); if (!ks.length) return;
+  ks.forEach(x => { O[x].pid = ''; }); dpOffersPut(O); ks.forEach(x => { if (isFinite(dpSlotsOf(x))) dpRelease(x, pid); });   // 자리 제한이 있을 때만 다음 분께 넘김
+}
 /** 자리 하나가 비면: 대기 1번(아직 자리를 더 받을 수 있는 파트너)에게 넣어 주고 메일. 원하지 않으면 그 파트너가 내 화면에서 빼면 돼요 */
 /** 대표 자리 하나가 비면: 그 동 일반 등록 회원(사무소 동이 그 동, 가입 순) → 대기 순으로 48시간 '받기' 제안 메일. 제안 중에는 그 자리를 잡아 둠.
     이미 제안했던 사람(tried)은 건너뜀. 받을 사람이 없으면 빈 자리로 둠. 돌려줌: 제안한 파트너 id */
 function dpRelease(k, exceptPid) {
+  if (!isFinite(dpSlotsOf(k))) return '';   // 제한이 없으면 '자리가 났어요' 안내도 없음
   const O = dpOffers(), cur = O[k] || { pid: '', until: 0, tried: [] };
   if (cur.pid && Number(cur.until) > Date.now()) return '';
   const all = dpAll(), taken = dpTaken(all, ''); if ((taken[k] || 0) >= dpSlotsOf(k)) { if (O[k] && !O[k].pid) { delete O[k]; dpOffersPut(O); } return ''; }
@@ -8603,16 +8828,22 @@ function dpRelease(k, exceptPid) {
 function dpClaim(b) {
   dpGate(b);
   const u = sessionUser(b.s), me = dpMeOf(u), k = String(b.key || ''), O = dpOffers(), o = O[k];
-  if (!me || !o || o.pid !== me.id || !(Number(o.until) > Date.now())) throw new Error('받을 수 있는 자리가 없어요. 48시간이 지났거나 다른 분께 넘어갔어요.');
-  o.pid = ''; dpOffersPut(O);
-  if (b.no) { dpRelease(k, me.id); return { ok: true, passed: true }; }
+  if (!me || !dpHolds(me)) throw new Error('파트너 정보를 찾지 못했어요.');
+  const mine = !!o && o.pid === me.id && Number(o.until) > Date.now();
+  if (b.no) { if (!mine) throw new Error('넘길 제안이 없어요.'); dpWaitDrop(me.id, k); return { ok: true, passed: true }; }
+  if (!me.listing && me.keys.some(s => s.k === k)) { dpWaitDrop(me.id, k); return { ok: true, key: k, already: true, wasListing: false }; }   // 이미 받은 동: 두 번 눌러도 그대로(남은 제안만 정리)
+  /* 받을 수 있는 까닭: 유효한 본인 제안, 또는(자리 제한이 없을 때) 사무소 동·대기를 걸어 둔 동 */
+  const free = !isFinite(dpSlotsOf(k)) && (k === dpKey(me.g, me.dn) || (!me.listing && dpWaits().some(w => String(w.r[DPWC['파트너']]) === me.id && String(w.r[DPWC['동']]) === k)));
+  if (!mine && !free) throw new Error('받을 수 있는 자리가 없어요. 48시간이 지났거나 다른 분께 넘어갔어요.');
+  if (!me.listing && me.keys.length >= dpCap()) throw new Error('받을 수 있는 동 수를 다 채웠어요. 다른 동을 뺀 뒤 다시 눌러 주세요.');
   const t = ymd(new Date());
   if (me.listing) {
     dpSet(me.row, '등록종류', ''); dpSet(me.row, '동목록', JSON.stringify([{ k: k, at: t, sw: '' }])); dpSet(me.row, '고정가', dpBaseOf(k));
     dpSet(me.row, '묶음', !me.bundleLost && dpBundleOk(t) ? 'Y' : '');
   } else dpSet(me.row, '동목록', JSON.stringify(me.keys.concat([{ k: k, at: t, sw: '' }])));
-  dpSet(me.row, '수정일', new Date()); dpWaitDrop(me.id, k);
-  const O2 = dpOffers(); delete O2[k]; dpOffersPut(O2);
+  dpSet(me.row, '수정일', new Date());
+  if (mine) { const O2 = dpOffers(); delete O2[k]; dpOffersPut(O2); }   // 받은 자리라 다음 분께 넘기지 않음
+  dpWaitDrop(me.id, k);
   dpPickReset();
   return { ok: true, key: k, wasListing: !!me.listing };
 }
@@ -9082,10 +9313,10 @@ function mvReview(b) {
 function mvFolder() {
   const P = PropertiesService.getScriptProperties(); let f = null; const id = P.getProperty('MV_FILE_FOLDER');
   try { f = id ? DriveApp.getFolderById(id) : null; } catch (e) { f = null; }
-  if (!f) { f = DriveApp.createFolder(SITE_NAME + ' 이사업체 증빙'); P.setProperty('MV_FILE_FOLDER', f.getId()); }   // 공유 없음 — 운영자만
+  if (!f) { folderOld('MV_FILE_FOLDER', id); f = DriveApp.createFolder(SITE_NAME + ' 이사업체 증빙'); P.setProperty('MV_FILE_FOLDER', f.getId()); }   // 공유 없음 — 운영자만
   return f;
 }
-function mvSaveFile(img) {
+function mvSaveFile(img, who) {
   if (!img) return '';
   const m = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(img));
   if (!m) throw new Error('보험 증빙은 사진(JPG·PNG)으로 올려 주세요.');
@@ -9093,7 +9324,7 @@ function mvSaveFile(img) {
   if (bytes.length > DP_IMG_MAX) throw new Error('사진이 너무 커요. 조금 작게 해서 올려 주세요.');
   if (bytes.length < 1000) throw new Error('사진을 읽지 못했어요. 다시 골라 주세요.');
   const id = 'MVI' + Utilities.getUuid().replace(/-/g, '').slice(0, 9).toUpperCase();
-  return mvFolder().createFile(Utilities.newBlob(bytes, 'image/' + m[1], id + (m[1] === 'png' ? '.png' : '.jpg'))).getId();
+  const nm = id + (m[1] === 'png' ? '.png' : '.jpg'); return fileNew(mvFolder(), 'MV_FILE_FOLDER', Utilities.newBlob(bytes, 'image/' + m[1], nm), nm, who);
 }
 function mvClean(b) {
   const a = { name: uText(b.name, 40), ceo: uText(b.ceo, 20), biz: bizOk(b.biz), permitKind: MV_PERMIT[b.permitKind] ? String(b.permitKind) : '', permit: uText(b.permit, 40),
@@ -9147,7 +9378,7 @@ function mvApply(b) {
   mvAgreeOk(b);
   const a = mvClean(b);
   const chk = mvVerify(a);                                             // 잠금 밖(네트워크)
-  const file = mvSaveFile(b.insImg);
+  const file = mvSaveFile(b.insImg, uh);
   return withLock(() => {
     const all = mvAll();
     if (mvMe(u, all)) throw new Error('이미 신청했어요. 업체 화면에서 확인해 주세요.');
@@ -9341,7 +9572,7 @@ function mvAdminAct(b) {
   } else if (op === 'reject') {
     if (!why) throw new Error('거절 이유를 적어 주세요. 신청한 업체에게 메일로 가요.');
     mvSetP(p.row, '상태', MV_ST.no); mvSetP(p.row, '메모', '거절: ' + why);
-    if (p.insFile) { cmTrash(p.insFile); mvSetP(p.row, '보험파일', ''); }
+    if (p.insFile) { cmTrash(p.insFile, p.uh); mvSetP(p.row, '보험파일', ''); }
     mvMail(p.mail, `[${SITE_NAME}] 이사업체 제휴 신청 결과`, `${bEsc(p.name)} 제휴 신청을 이번에는 받지 못했어요.<br>이유: ${bEsc(why)}<br>고쳐서 다시 신청할 수 있어요: <a href="${WEB_ROOT}move/partner/">${WEB_ROOT}move/partner/</a>`);
   } else if (op === 'strike') {
     const cat = MV_STRIKE[b.cat] ? String(b.cat) : ''; if (!cat) throw new Error('제재 사유를 골라 주세요.');
@@ -9377,7 +9608,7 @@ function mvAdminAct(b) {
 }
 function mvEnd(p, why) {
   mvSetP(p.row, '상태', MV_ST.end); mvSetP(p.row, '메모', why + ' ' + ymd(new Date())); mvSetP(p.row, '수정일', new Date());
-  if (p.insFile) { cmTrash(p.insFile); mvSetP(p.row, '보험파일', ''); }
+  if (p.insFile) { cmTrash(p.insFile, p.uh); mvSetP(p.row, '보험파일', ''); }
 }
 function mvNotify(kind, title) {
   if (!NOTIFY) return;
@@ -9512,7 +9743,7 @@ function dpEnd(p, why, lose) {
   if (lose && p.bundle) dpSet(p.row, '묶음', '박탈');
   try { const O = dpOffers(); let ch = false; Object.keys(O).forEach(k => { if (O[k] && O[k].pid === p.id) { O[k].pid = ''; ch = true; } }); if (ch) dpOffersPut(O); } catch (e) {}
   dpSet(p.row, '상태', DP_ST.end); dpSet(p.row, '메모', why + ' ' + ymd(new Date())); dpSet(p.row, '동목록', '[]'); dpSet(p.row, '수정일', new Date());
-  if (p.img) { cmTrash(p.img); dpSet(p.row, '사진', ''); dpSet(p.row, '사진상태', ''); }
+  if (p.img) { cmTrash(p.img, p.uh); dpSet(p.row, '사진', ''); dpSet(p.row, '사진상태', ''); }
   dpWaitDrop(p.id, '');
   p.keys.forEach(s => dpRelease(s.k, p.id));
   dpPickReset();
@@ -9544,18 +9775,19 @@ function dpPickDay(day) {
   const prevDay = dpAddDays(day, -1), prev = st[prevDay] || {}, cut = dpCutoff(day);
   const all = dpAll().filter(p => dpLive(p, day)), feat = all.filter(p => !p.listing), boost = dpBoostSet(day);
   const from7 = cut - DP_RULE.postDays * 86400000, from14 = cut - DP_RULE.featDays * 86400000;
+  const RV = dpReviews(all), info = { '*': { mid: RV.mid } }; all.forEach(p => { info[p.id] = { tier: dpTier(p), rv: RV.of[p.id] || null }; });
   const byKey = {}, found = {}; feat.forEach(p => { if (dpFoundOn(p, day)) found[p.id] = 1; p.keys.forEach(s => { (byKey[s.k] = byKey[s.k] || []).push(p.id); }); });
   const posts = dpRows(SH_DPP).filter(o => String(o.r[DPPC['상태']]) === DP_PST.on).map(o => dpPostPub(o, false)).filter(x => x.at >= from14 && x.at < cut);
   const by = {}, picked = {};
   Object.keys(byKey).forEach(k => {
-    const mine = posts.filter(x => x.key === k && byKey[k].indexOf(x.pid) >= 0).map(x => Object.assign({}, x, { boost: !!boost[x.pid], found: !!found[x.pid] }));
+    const mine = posts.filter(x => x.key === k && byKey[k].indexOf(x.pid) >= 0 && !dpHold(info[x.pid].rv)).map(x => Object.assign({}, x, { boost: !!boost[x.pid], found: !!found[x.pid] }));
     const days = {}, lines = {}, latest = {};
     mine.forEach(x => { (days[x.pid] = days[x.pid] || {})[dpYmd(x.at)] = 1; if (x.at >= from7 && (!latest[x.pid] || x.at > latest[x.pid].at)) latest[x.pid] = x; });
     Object.keys(days).forEach(pid => { days[pid] = Object.keys(days[pid]).length; });
     Object.keys(latest).forEach(pid => { lines[pid] = dpFirstLine(latest[pid].text); });
     const p = dpPickFeatured(mine, day, { prev: prev[k] || '', last: FE[k] || {}, days: days });
     const active = {}; Object.keys(latest).forEach(pid => { active[pid] = 1; });
-    by[k] = { post: p ? { id: p.id, pid: p.pid, tn: p.tn, text: p.text, img: p.img, at: p.at, help: p.help } : null, pids: dpOrder(byKey[k], p ? p.pid : '', active, day, found), lines: lines };
+    by[k] = { post: p ? { id: p.id, pid: p.pid, tn: p.tn, text: p.text, img: p.img, at: p.at, help: p.help } : null, pids: dpOrder(byKey[k], p ? p.pid : '', active, day, found, info), held: byKey[k].filter(id => dpHold(info[id].rv)), lines: lines };
     if (p) picked[k] = p.pid;
   });
   const list = {};
@@ -9572,8 +9804,21 @@ function dpPickDay(day) {
   try { c.put('dpPick', JSON.stringify(res), 1800); } catch (e) {}
   return res;
 }
+/** 이용 등급(노출 순서): 지금은 대표 파트너 1 · 일반 등록 0. 3단계 상품(engine #608)을 합칠 때 여기에만 등급을 더함 */
+function dpTier(p) { return p.listing ? 0 : 1; }
+/** 파트너 → 구 단위 제휴(agent)의 손님 후기(등록번호가 같은 사무소). 못 읽으면 후기 없음으로 봄 */
+function dpReviews(all) {
+  try { const no = x => String(x || '').replace(/\D/g, ''), L = reviews().filter(r => r.show); if (!L.length) return { of: {}, mid: 0 };
+    /* 하이픈·띄어쓰기가 달라도 같은 등록번호면 한 사무소. 여러 번 등록한 사무소라도 같은 방문자의 후기는 가장 최근 1건만 세고, 원래 후기에서 보정 평점을 다시 계산 */
+    const regOf = {}, by = {}, of = {}; agents().forEach(a => { const r = no(a.reg); if (r.length >= 8) regOf[a.id] = r; });
+    L.forEach(r => { const g = regOf[r.a] || 'a|' + r.a, m = by[g] = by[g] || {}, v = r.vid || 'r|' + r.id, t = new Date(r.at).getTime() || 0; if (!m[v] || t > m[v].t || (t === m[v].t && String(r.id) > String(m[v].r.id))) m[v] = { t: t, r: r }; });
+    const uniq = g => Object.keys(by[g]).map(v => by[g][v].r), M = reviewMean([].concat.apply([], Object.keys(by).map(uniq)));   // 전체 평균도 겹친 후기를 뺀 뒤에(한 사무소의 겹친 후기가 다른 사무소 순서를 바꾸지 않게)
+    all.forEach(p => { const g = no(p.reg); if (by[g]) { const c = reviewCalc(uniq(g), M); of[p.id] = { n: c.n, sc: c.sc }; } });   // vn·vsc(확인된 후기)는 실상담 확인 절차가 생기면 여기서
+    return { of: of, mid: M };
+  } catch (e) { return { of: {}, mid: 0 }; }
+}
 /** 구독자 한 명의 칸: areas = 받는 지역, apts = 관심 단지 이름, aptDong(g, 이름) → 그 단지 동 이름.
-    동마다 { post(오늘 크게 소개할 글), partners[0](그 글의 파트너 — 큰 카드), partners[1..2](작은 이름 카드 + 최근 글 첫 줄 line), listing(이 동네 중개사 — 일반 등록) } */
+    동마다 { post(오늘 크게 소개할 글), partners[0](그 글의 파트너 — 큰 카드), partners[1..2](작은 이름 카드 + 최근 글 첫 줄 line), listing(이 동네 중개사 — 카드에 못 들어간 파트너가 순서대로 먼저, 그다음 일반 등록. 한 곳도 빼지 않음) } */
 function dpSection(areas, apts, day, aptDong) {
   const D = dpPickDay(day), keys = Object.keys(D.by).concat(Object.keys(D.list || {}).filter(k => !D.by[k])), out = [], seen = {};
   (areas || []).forEach(a => {
@@ -9581,14 +9826,16 @@ function dpSection(areas, apts, day, aptDong) {
     dpAreaDongs(a, keys, ad, day).forEach(k => {
       if (seen[k]) return; seen[k] = 1;
       const x = D.by[k] || { post: null, pids: [], lines: {} }, fp = x.post ? x.post.pid : '';
-      const partners = x.pids.slice(0, 3).map(id => D.cards[id] && Object.assign({}, D.cards[id], { line: id === fp ? '' : (x.lines[id] || '') })).filter(Boolean);
-      const listing = ((D.list || {})[k] || []).map(id => D.cards[id]).filter(Boolean).map(cd => ({ id: cd.id, office: cd.office, reg: cd.reg, name: cd.name, verified: cd.verified }));
+      const held = x.held || [], okP = x.pids.filter(id => held.indexOf(id) < 0);   // 광고 자리가 멈춘 곳은 자리가 비어도 카드에 올리지 않고 목록 맨 뒤에
+      const partners = okP.slice(0, DP_RULE.cards).map(id => D.cards[id] && Object.assign({}, D.cards[id], { line: id === fp ? '' : (x.lines[id] || '') })).filter(Boolean);
+      const listing = okP.slice(DP_RULE.cards).concat((D.list || {})[k] || [], held).map(id => D.cards[id]).filter(Boolean).map(cd => ({ id: cd.id, office: cd.office, reg: cd.reg, name: cd.name, verified: cd.verified }));
       if (partners.length || listing.length) out.push({ key: k, dn: dpSplit(k).dn, gn: a.gn || '', post: x.post, partners: partners, listing: listing });
     });
   });
+  const heldAll = {}; Object.keys(D.by).forEach(k => (D.by[k].held || []).forEach(id => { heldAll[id] = 1; }));
   const best = D.best && D.best.w ? D.best : null, gs = (areas || []).filter(a => !a.dn).map(a => a.g);
   const bestFor = best ? gs.map(g => best.byG && best.byG[g]).filter(Boolean)[0] || '' : '';
-  return { list: out.slice(0, 4), best: bestFor && best.posts && best.posts[bestFor] ? best.posts[bestFor] : null };
+  return { list: out.slice(0, 4), best: bestFor && best.posts && best.posts[bestFor] && !heldAll[(best.posts[bestFor].card || {}).id] ? best.posts[bestFor] : null };
 }
 /** 사무소 보기(이 동네 중개사·파트너 카드 공통): 이름·주소·등록 확인 표시. 전화번호는 reveal 때만(누른 수 기록) */
 function dpOffice(b) {
@@ -9607,7 +9854,7 @@ function dpMailHtml(sec, subId) {
     const top = x.partners[0], big = x.post && top && x.post.pid === top.id;
     const head = big ? `<div style="background:#fff;border:1px solid #EFE6CC;border-radius:10px;padding:10px 12px;margin:4px 0 6px"><div style="font-size:12.5px;font-weight:800;color:#8A6A12">${bEsc(x.post.tn)} · ${bEsc(top.office)}</div><p style="margin:3px 0 4px;font-size:15.5px;line-height:1.6">${bEsc(x.post.text)}</p>${x.post.img ? `<img src="${bEsc(x.post.img)}" alt="" style="max-width:100%;border-radius:8px;margin:2px 0 4px">` : ''}<b style="font-size:14px">${bEsc(top.office)}</b> ${badge(top)}${legal(top)}</div>` : '';
     const small = x.partners.slice(big ? 1 : 0).map(c => `<div style="margin:6px 0 0;font-size:13.5px"><b>${bEsc(c.office)}</b> ${badge(c)}${c.line ? `<div style="color:#3E4754">“${bEsc(c.line)}”</div>` : ''}${legal(c)}</div>`).join('');
-    const lst = (x.listing || []).length ? `<div style="margin:8px 0 0;font-size:13px"><b>이 동네 중개사</b><div style="color:#3E4754;line-height:1.6">${x.listing.map(c => `<a href="${WEB_ROOT}dongne/office/?id=${encodeURIComponent(c.id)}" style="color:#191F28">${bEsc(c.office)}</a>${c.verified ? ' ✓' : ''}`).join(' · ')}</div></div>` : '';
+    const lst = (x.listing || []).length ? `<div style="margin:8px 0 0;font-size:13px"><b>이 동네 중개사</b><div style="color:#3E4754;line-height:1.6">${x.listing.slice(0, DP_RULE.mailNames).map(c => `<a href="${WEB_ROOT}dongne/office/?id=${encodeURIComponent(c.id)}" style="color:#191F28">${bEsc(c.office)}</a>${c.verified ? ' ✓' : ''}`).join(' · ')}${x.listing.length > DP_RULE.mailNames ? ` 외 ${x.listing.length - DP_RULE.mailNames}곳(웹에서 모두 보기)` : ''}</div></div>` : '';
     return `<div style="border-top:1px solid #EFE6CC;padding:10px 0 4px"><div style="font-size:15px;font-weight:900">${bEsc(x.dn)}</div>${head}${small}${lst}</div>`;
   }).join('');
   const best = sec.best ? `<div style="background:#FFF;border:1px solid #EFE6CC;border-radius:10px;padding:10px 12px;margin:6px 0 8px"><b>이번 주 우수 동네 소식</b> · ${bEsc(sec.best.dn)} · ${bEsc(sec.best.office)}<p style="margin:4px 0 0;line-height:1.6">${bEsc(sec.best.text)}</p></div>` : '';
@@ -9789,7 +10036,7 @@ function dpAdminAct(b) {
     if (op === 'show') { sh.getRange(o.row, DPPC['상태'] + 1).setValue(DP_PST.on); sh.getRange(o.row, DPPC['신고'] + 1).setValue(0); sh.getRange(o.row, DPPC['이유'] + 1).setValue('운영자 확인 공개 ' + t); }
     if (op === 'hide') { dpErasePost(o, '운영자 삭제' + (why ? ': ' + why : '')); const p = dpAll().find(x => x.id === dpTxt(o.r[DPPC['파트너']])); if (p && why) dpMailTo(p.mail, `[${SITE_NAME}] 동네 한마디를 내렸어요`, `쓰신 글을 운영 원칙에 따라 내렸어요.<br>이유: ${bEsc(why)}<br>규칙: <a href="${WEB_ROOT}dongne/terms/">${WEB_ROOT}dongne/terms/</a>`); }
     if (op === 'photoOk') { if (dpShare(o.r[DPPC['사진']])) sh.getRange(o.row, DPPC['사진상태'] + 1).setValue('공개'); }
-    if (op === 'photoNo') { cmTrash(o.r[DPPC['사진']]); sh.getRange(o.row, DPPC['사진'] + 1).setValue(''); sh.getRange(o.row, DPPC['사진상태'] + 1).setValue('거절'); }
+    if (op === 'photoNo') { cmTrash(o.r[DPPC['사진']], dpOwner(o)); sh.getRange(o.row, DPPC['사진'] + 1).setValue(''); sh.getRange(o.row, DPPC['사진상태'] + 1).setValue('거절'); }
     dpPickReset();
     return { ok: true };
   }
@@ -9803,11 +10050,11 @@ function dpAdminAct(b) {
     if (!why) throw new Error('거절 이유를 적어 주세요. 신청한 분께 메일로 보내요.');
     try { dpBkPut(p.id, null); } catch (e) {}
     dpSet(p.row, '상태', DP_ST.no); dpSet(p.row, '메모', '거절: ' + why); dpSet(p.row, '동목록', '[]');
-    if (p.img) { cmTrash(p.img); dpSet(p.row, '사진', ''); dpSet(p.row, '사진상태', ''); }
+    if (p.img) { cmTrash(p.img, p.uh); dpSet(p.row, '사진', ''); dpSet(p.row, '사진상태', ''); }
     dpWaitDrop(p.id, ''); p.keys.forEach(s => dpRelease(s.k, p.id));
     dpMailTo(p.mail, `[${SITE_NAME}] 동네 파트너 신청 결과`, `${bEsc(p.office)} 동네 파트너 신청을 이번에는 받지 못했어요.<br>이유: ${bEsc(why)}<br>고쳐서 다시 신청할 수 있어요: <a href="${WEB_ROOT}dongne/">${WEB_ROOT}dongne/</a>`);
   } else if (op === 'photoOk') { if (dpShare(p.img)) dpSet(p.row, '사진상태', '공개'); }
-  else if (op === 'photoNo') { cmTrash(p.img); dpSet(p.row, '사진', ''); dpSet(p.row, '사진상태', '거절'); }
+  else if (op === 'photoNo') { cmTrash(p.img, p.uh); dpSet(p.row, '사진', ''); dpSet(p.row, '사진상태', '거절'); }
   else if (op === 'ban') {                                             // 중대 위반: 한꺼번에(노출 중지·결제 중지·혜택 박탈·해지), 환불 없음
     const cat = DP_BAN[b.cat] ? String(b.cat) : ''; if (!cat) throw new Error('박탈 사유를 골라 주세요.');
     dpSet(p.row, '확인결과', '중대 위반 박탈 ' + t + ' · ' + DP_BAN[cat].name + (why ? ' · ' + why : ''));
@@ -11610,11 +11857,12 @@ function csErase(n, o, why) {
 /** 탈퇴: 그 사람 질문·답변 내용과 연락처 지우기, 전문가 신청은 중지(연락처 지움). 하트 결제 기록은 전자상거래법 보관 기간 동안 남김(회원번호 없이) */
 function csUserGone(k) {
   const me = csUid(k);
-  try { csRoomsGone(me); } catch (e) {}
-  try { const sh = book().getSheetByName(SH_CSB); if (sh) { const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (String(v[i][1]) === me) sh.deleteRow(i + 1); } } catch (e) {}                                          // 상담 채팅: 그 사람이 들어 있는 방·메시지 모두 지움
+  let bad = null; try { csRoomsGone(me); } catch (e) { bad = e; }   // 나머지도 지운 뒤 맨 끝에서 알림(탈퇴를 '완료'로 하지 않게)
+  try { const sh = book().getSheetByName(SH_CSB); if (sh) { const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (String(v[i][1]) === me) sh.deleteRow(i + 1); } } catch (e) { bad = bad || e; }                                          // 상담 채팅: 그 사람이 들어 있는 방·메시지 모두 지움
   [SH_CSQ, SH_CSA].forEach(n => { const C = n === SH_CSQ ? CSQC : CSAC; csRows(n).forEach(o => { if (String(o.r[C['회원']]) === me && String(o.r[C['상태']]) !== CS_ST.del) csErase(n, o, '탈퇴'); }); });
-  csPros().forEach(o => { if (String(o.r[CSPC['회원']]) === me && o.r[CSPC['증빙사진']]) cmTrash(o.r[CSPC['증빙사진']]); });
+  csPros().forEach(o => { if (String(o.r[CSPC['회원']]) === me && o.r[CSPC['증빙사진']]) cmTrash(o.r[CSPC['증빙사진']], o.r[CSPC['회원']]); });
   csPros().forEach(o => { if (String(o.r[CSPC['회원']]) === me) { const sh = csSheet(SH_CSP); sh.getRange(o.row, CSPC['연락처'] + 1).setValue(''); sh.getRange(o.row, CSPC['이메일'] + 1).setValue(''); sh.getRange(o.row, CSPC['상태'] + 1).setValue(CS_PRO_ST.stop); sh.getRange(o.row, CSPC['메모'] + 1).setValue('탈퇴 ' + ymd(new Date())); } });
+  if (bad) throw bad;
 }
 
 function csPhone(v) { const d = String(v || '').replace(/[^0-9]/g, ''); return /^01[016789]\d{7,8}$/.test(d) ? d : ''; }
@@ -11656,7 +11904,7 @@ function csProApply(b) {
   const id = csNewId('E'), r = [];
   r[CSPC['id']] = id; r[CSPC['신청일']] = new Date(); r[CSPC['회원']] = me; r[CSPC['종류']] = kind; r[CSPC['이름']] = cellSafe(name); r[CSPC['번호']] = cellSafe(no); r[CSPC['소속']] = cellSafe(org);
   r[CSPC['지역']] = cellSafe(area); r[CSPC['소개']] = cellSafe(intro); r[CSPC['연락처']] = sealText(ph); r[CSPC['이메일']] = mail; r[CSPC['상태']] = CS_PRO_ST.wait; r[CSPC['동의판']] = CS_PRO_CONSENT_V; r[CSPC['경력']] = years; r[CSPC['주소']] = cellSafe(addr); r[CSPC['사무실전화']] = tel ? "'" + tel : ''; r[CSPC['사진']] = photo; r[CSPC['직위']] = cellSafe(title); r[CSPC['증빙링크']] = links.length ? JSON.stringify(links) : ''; r[CSPC['기관메일']] = instMail;
-  if (pm) r[CSPC['증빙사진']] = csProofSave(pm[1], pm[2], id);
+  if (pm) r[CSPC['증빙사진']] = csProofSave(pm[1], pm[2], id, me);
   csSheet(SH_CSP).appendRow(CSPH.map((h, i) => r[i] === undefined ? '' : r[i]));
   csNotify('pro', '전문가 신청이 들어왔어요');
   return { ok: true, id: id, st: CS_PRO_ST.wait };
@@ -11849,7 +12097,7 @@ function csAdminPro(b) {
   if (op !== 'ok' && !memo) throw csErr('반려·중지 이유를 적어 주세요(신청한 분께 보여요).');
   csSet(SH_CSP, o.row, CSPC, '상태', st); csSet(SH_CSP, o.row, CSPC, '처리일', new Date()); csSet(SH_CSP, o.row, CSPC, '메모', cellSafe(memo));
   if (op === 'no') csSet(SH_CSP, o.row, CSPC, '연락처', '');                     // 반려한 신청의 연락처는 바로 지움
-  if (op !== 'stop' && o.r[CSPC['증빙사진']]) { cmTrash(o.r[CSPC['증빙사진']]); csSet(SH_CSP, o.row, CSPC, '증빙사진', ''); }   // 증빙 사진은 승인·반려 즉시 삭제(확인 결과만 남김)
+  if (op !== 'stop' && o.r[CSPC['증빙사진']]) { cmTrash(o.r[CSPC['증빙사진']], o.r[CSPC['회원']]); csSet(SH_CSP, o.row, CSPC, '증빙사진', ''); }   // 증빙 사진은 승인·반려 즉시 삭제(확인 결과만 남김)
   if (op === 'ok') htGrant(String(o.r[CSPC['회원']]), CS_FREE_HEARTS, 'approve', '승인 무료 하트');
   const mail = csTxt(o.r[CSPC['이메일']]);
   if (mail && NOTIFY) { try { MailApp.sendEmail({ to: mail, name: SITE_NAME, subject: `[${SITE_NAME} 고민 상담] 전문가 신청 ${op === 'ok' ? '확인이 끝났어요' : op === 'no' ? '결과를 알려 드려요' : '답변이 멈췄어요'}`,
@@ -12160,9 +12408,9 @@ function csChatCleanup(force) {
 }
 function csRoomsDrop(gone) {
   const ids = Object.keys(gone); if (!ids.length) return 0;
-  [[SH_CSM, CSMC['방id']], [SH_CSRM, CSRMC['id']], [SH_CSV, 1]].forEach(([n, col]) => { const sh = book().getSheetByName(n); if (!sh) return; const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (gone[String(v[i][col])]) sh.deleteRow(i + 1); });
+  [[SH_CSM, CSMC['방id']], [SH_CSV, 1], [SH_CSRM, CSRMC['id']]].forEach(([n, col]) => { const sh = book().getSheetByName(n); if (!sh) return; const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (gone[String(v[i][col])]) sh.deleteRow(i + 1); });
   try { CacheService.getScriptCache().removeAll(ids.map(id => 'csRv|' + id)); } catch (e) {}
-  return ids.length;
+  return ids.length;   // 위 차례: 메시지 → 열람 기록 → 방(맨 끝). 중간에 실패하면 방이 남아 다음에 다시 찾음
 }
 /** 탈퇴: 그 사람이 질문한 분이거나 전문가인 방을 메시지와 함께 지움 */
 function csRoomsGone(me) {
@@ -12354,14 +12602,14 @@ const CS_PROOF_MAX = 3000000;
 function csProofFolder() {
   const P = PropertiesService.getScriptProperties(); let f = null; const id = P.getProperty('CS_PROOF_FOLDER');
   try { f = id ? DriveApp.getFolderById(id) : null; } catch (e) { f = null; }
-  if (!f) { f = DriveApp.createFolder(SITE_NAME + ' 전문가 증빙(확인 뒤 자동 삭제)'); P.setProperty('CS_PROOF_FOLDER', f.getId()); }
+  if (!f) { folderOld('CS_PROOF_FOLDER', id); f = DriveApp.createFolder(SITE_NAME + ' 전문가 증빙(확인 뒤 자동 삭제)'); P.setProperty('CS_PROOF_FOLDER', f.getId()); }
   return f;
 }
-function csProofSave(type, b64, id) {
+function csProofSave(type, b64, id, who) {
   const bytes = Utilities.base64Decode(b64);
   if (bytes.length > CS_PROOF_MAX) throw csErr('증빙 사진이 너무 커요. 조금 작게 찍어서 올려 주세요.', 'field');
   if (bytes.length < 2000) throw csErr('증빙 사진을 읽지 못했어요. 다시 골라 주세요.', 'field');
-  return csProofFolder().createFile(Utilities.newBlob(bytes, 'image/' + type, id + '-proof.' + (type === 'png' ? 'png' : 'jpg'))).getId();   // 파일 이름에 사람 정보 없음
+  const nm = id + '-proof.' + (type === 'png' ? 'png' : 'jpg'); return fileNew(csProofFolder(), 'CS_PROOF_FOLDER', Utilities.newBlob(bytes, 'image/' + type, nm), nm, who);   // 파일 이름에 사람 정보 없음
 }
 function csProofImg(fid) { fid = String(fid || ''); if (!fid) return ''; try { const bl = DriveApp.getFileById(fid).getBlob(); return 'data:' + bl.getContentType() + ';base64,' + Utilities.base64Encode(bl.getBytes()); } catch (e) { return ''; } }
 
@@ -14186,7 +14434,7 @@ function ldSubmit(b) {
   try { ldAnomalyCheck(adv, ph, me); } catch (e) {}
   return { ok: true, id: id, grade: G.grade || 'C', dup: false };
 }
-function ldAdvMail(adv, subject, lines) { const m = adMail(adv.r[LDAC['알림메일']]); if (!m) return; try { MailApp.sendEmail(m, subject, lines.join('\n') + `\n\n— ${SITE_NAME} ((주)장대장부동산그룹)`); } catch (e) {} }
+function ldAdvMail(adv, subject, lines) { const m = adMail(adv.r[LDAC['알림메일']]); if (!m) return true; try { MailApp.sendEmail(m, subject, lines.join('\n') + `\n\n— ${SITE_NAME} ((주)장대장부동산그룹)`); return true; } catch (e) { return false; } }
 
 /* ---------- 손님: 내 상담 신청·동의 거두기 ---------- */
 function ldMine(b) {
@@ -14204,13 +14452,29 @@ function ldWithdraw(b) {
   const me = csUid(sessionUser(b.s).k), x = ldRows(SH_LDL, LDLH).find(o => String(o.r[LDLC['id']]) === String(b.id || '') && String(o.r[LDLC['회원']]) === me);
   if (!x) throw ldErr('신청을 찾지 못했어요.', 'none');
   if (x.r[LDLC['철회']]) return { ok: true, already: true };
-  const adv = ldAdvById(x.r[LDLC['광고주id']]), site = String(x.r[LDLC['현장']]).replace(/^'/, ''), masked = String(x.r[LDLC['가린번호']]);
+  return ldGone(x, me);
+}
+function ldGoneMail(adv, site, masked) { return ldAdvMail(adv, `[${SITE_NAME}] 상담 신청 동의 철회 — 연락처를 지워 주세요`, [`${site} 상담 신청(${masked})을 손님이 거뒀어요.`, '이미 받은 이름·연락처가 있으면 지금 바로 지우고, 더는 연락하지 말아 주세요(개인정보 보호법 제37조).', '과금은 그대로예요(전달된 뒤 거둔 신청).']); }
+/** 못 보낸 '연락처를 지워 주세요' 메일 다시 보내기. 돌려줌: 아직 못 보낸 신청 번호 */
+function ldMailFlush() {
+  const P = PropertiesService.getScriptProperties(), q = parseJ(P.getProperty('LDM_Q'), []) || []; if (!q.length) return []; const L = ldRows(SH_LDL, LDLH);
+  const left = q.filter(id => { const x = L.find(o => String(o.r[LDLC['id']]) === id), adv = x && ldAdvById(x.r[LDLC['광고주id']]); if (!adv || ldLogged(id, '철회 알림')) return false;
+    if (!ldGoneMail(adv, String(x.r[LDLC['현장']]).replace(/^'/, ''), String(x.r[LDLC['가린번호']]))) return true; try { ldLog(x, String(x.r[LDLC['회원']]), '철회 알림'); } catch (e) {} return false; });
+  if (left.length) P.setProperty('LDM_Q', JSON.stringify(left)); else P.deleteProperty('LDM_Q'); return left;
+}
+/** 분양 상담 동의 철회·회원 탈퇴 공용: 연락처를 지우고 광고주에게도 지워 달라고 알림 */
+function ldGone(x, me) {
+  const id = String(x.r[LDLC['id']]), aid = String(x.r[LDLC['광고주id']]), site = String(x.r[LDLC['현장']]).replace(/^'/, '');
+  /* 차례: ① 철회 증빙 ② 광고주 알림 적어 두기 ③ 연락처 지우기 ④ '철회' 표시(맨 끝). 어디서 끊겨도 '철회' 전이면 처음부터 다시 하고, 이미 한 것은 두 번 하지 않음 */
+  if (!ldLogged(id, '철회')) ldLog(x, me, '철회');
+  if (ldAdvById(aid) && !ldLogged(id, '철회 알림')) { const P = PropertiesService.getScriptProperties(), q = parseJ(P.getProperty('LDM_Q'), []) || []; if (q.indexOf(id) < 0) P.setProperty('LDM_Q', JSON.stringify(q.concat([id]))); }
   ['연락처', '이름', '메일', '확인토큰'].forEach(h => ldL(x, h, ''));
-  ldL(x, '철회', new Date()); ldL(x, '상태', LD_ST.gone);
-  uSheet(SH_LDK, LDKH).appendRow([new Date(), String(x.r[LDLC['id']]), me, String(x.r[LDLC['광고주id']]), cellSafe(site), String(x.r[LDLC['동의판']]), String(x.r[LDLC['동의지문']]), '', '철회']);
-  if (adv) ldAdvMail(adv, `[${SITE_NAME}] 상담 신청 동의 철회 — 연락처를 지워 주세요`, [`${site} 상담 신청(${masked})을 손님이 거뒀어요.`, '이미 받은 이름·연락처가 있으면 지금 바로 지우고, 더는 연락하지 말아 주세요(개인정보 보호법 제37조).', '과금은 그대로예요(전달된 뒤 거둔 신청).']);
+  ldL(x, '상태', LD_ST.gone); ldL(x, '철회', new Date());
+  try { ldMailFlush(); } catch (e) {}                                      // 못 보내면 적어 둔 것으로 다시
   return { ok: true };
 }
+function ldLogged(id, act) { const sh = book().getSheetByName(SH_LDK); if (!sh || sh.getLastRow() < 2) return false; return sh.getDataRange().getValues().some(r => String(r[1]) === id && String(r[8]) === act); }
+function ldLog(x, me, act) { uSheet(SH_LDK, LDKH).appendRow([new Date(), String(x.r[LDLC['id']]), me, String(x.r[LDLC['광고주id']]), cellSafe(String(x.r[LDLC['현장']]).replace(/^'/, '')), String(x.r[LDLC['동의판']]), String(x.r[LDLC['동의지문']]), '', act]); }
 
 /* ---------- ① 대화 열기: 고민 상담 1:1 채팅으로 현장에 묻기(현장이 수락할 때 하트) ---------- */
 function ldChat(b) {
@@ -14886,7 +15150,7 @@ const PUSH_OPEN = true;   // 대표 12/29 10:28 전체 공개(처리방침 같�
 /** v98 알림 일반 공개 스위치 — 코드 PUSH_OPEN 또는 스크립트 속성 PUSH_PUBLIC=1(개인정보처리방침 '웹 알림 구독 정보' 공개·대표 승인 뒤에만 넣어요) */
 function pushIsOpen() { if (PUSH_OPEN) return true; try { return PropertiesService.getScriptProperties().getProperty('PUSH_PUBLIC') === '1'; } catch (e) { return false; } }
 const PUSH_PV_MAX = 20, PUSH_MAX = 5000;   // PUSH_MAX: 전체 공개 뒤 명단 상한(장난 신청으로 시트가 멈추지 않게 — 닿으면 운영 메일)
-const SH_PUSH = '알림신청', PUSHH = ['기기번호', '알림주소', '아침', '지역', '만든날', '마지막도착', '마지막열림', '키', '대표'];   // v169 키 = 기기 공개 키 JSON {p,a}(원고를 알림에 직접 실을 때), 대표 = 대표 카카오 운영자 계정으로 켠 기기 1
+const SH_PUSH = '알림신청', PUSHH = ['기기번호', '알림주소', '아침', '지역', '만든날', '마지막도착', '마지막열림', '키', '대표', '계정'];   // v169 키 = 기기 공개 키 JSON {p,a}(원고를 알림에 직접 실을 때), 대표 = 대표 카카오 운영자 계정으로 켠 기기 1
 const PUSH_KEEP_DAYS = 180;
 const PUSH_ACTIONS = { omTestReq: 1, omTestStatus: 1, omTestTake: 1, omTestDone: 1, pushDailyTargets: 1, pushDailyLedger: 1, pushOmTargets: 1, pushOmLedger: 1, pushSub: 1, pushUnsub: 1, pushOpen: 1, pushList: 1, pushDone: 1, pushTestClaim: 1, pushTestDone: 1, pushTestPeek: 1, pushTestShown: 1, pushTestNote: 1, pushTestStatus: 1, ownerToday: 1, pushAck: 1, pushOmNoAck: 1, pushOmResent: 1, pushDiag: 1 };   // v185 기기 수신 확인·미수신 경보·알림 신청 줄 진단
 PUSH_ACTIONS.opsAlertClaim = 1; PUSH_ACTIONS.opsAlertDone = 1;   // v101 운영 알림 보내기 워크플로(PUSH_TOKEN)
@@ -14939,7 +15203,15 @@ function pushOwnerOf(b) {
   if (!b || !b.s) return null;
   try { const u = sessionUser(b.s); return bIsAdmin(u.k) ? 1 : 0; } catch (e) { return null; }
 }
-function pushHeadFix(sh) { try { const h = sh.getRange(1, 8, 1, 2).getValues()[0]; if (String(h[0]) !== '키' || String(h[1]) !== '대표') sh.getRange(1, 8, 1, 2).setValues([['키', '대표']]); } catch (e) {} }
+function pushHeadFix(sh) { try { const h = sh.getRange(1, 8, 1, 3).getValues()[0]; if (String(h[0]) !== '키' || String(h[1]) !== '대표' || String(h[2]) !== '계정') sh.getRange(1, 8, 1, 3).setValues([['키', '대표', '계정']]); } catch (e) {} }
+/** 계정 표식(대표 12/29 21:22 승인 — 같은 사람이 휴대폰·브라우저 여러 곳에서 켜도 아침 비서톡은 한 번): 로그인 세션이 확인되면 카카오 회원번호를 되돌릴 수 없게 바꾼 값(비밀 소금 해시 앞 24자).
+    로그인하지 않았거나 세션이 끝났으면 '' — 회원번호·이름은 적지 않음 */
+function pushAcctOf(b) { if (!b || !b.s) return ''; try { return hashOf('push|' + sessionUser(b.s).k).slice(0, 25); } catch (e) { return ''; } }
+/** 탈퇴한 회원의 계정 표식 지우기(알림은 기기에서 끌 때까지 그대로) */
+function pushUserGone(k) {
+  const h = hashOf('push|' + k).slice(0, 25), wipe = (name, col) => { const sh = book().getSheetByName(name), n = sh ? sh.getLastRow() : 0; if (n < 2) return; sh.getRange(2, col, n - 1, 1).getValues().forEach((r, i) => { if (String(r[0] || '') === h) sh.getRange(i + 2, col).setValue(''); }); };
+  wipe(SH_PUSH, 10); wipe(SH_DYC, 6);
+}
 /** 대표 원고를 받을 기기 — 12/25 v220 단일 기기 강제(engine #132·calc #196 8049255904 ChatGPT 안전 조건 · 대표 승인 '단일 인증 기기, 접수/불명 재전송 금지').
     후보 = 아침 켬·공개 키 있는 줄 중 (대표=1 — 대표 카카오 운영자 로그인으로 켠 기기) 또는 (예전 고정 대표 번호 PUSH_TEST_DEVICE_ID).
     ① 후보가 1대면 그 기기 ② 2대 이상이면: 대표=1 이면서 고정 번호인 기기(지정+인증) → 그 1대, 아니면 대표=1 이 정확히 1대일 때만 그 1대
@@ -15011,6 +15283,7 @@ function pushOmLedgerPlan(ledger, b, now) {
 function pushOmLedger(b) {
   const P = PropertiesService.getScriptProperties(), now = Date.now(), ledger = ownerTestLedger(P);
   if (!Array.isArray(ledger)) return { ok: false, err: 'ledger_invalid' };   // v220 원장 손상(읽기 실패)이면 빈 원장으로 보지 않고 거절(fail closed — ChatGPT #625 반례 1)
+  if (b.claim === true && !omSendWindow(now)) return { ok: false, err: 'not_send_window' };   // 결과 기록은 9시가 지나도 받음(이미 보낸 것)
   const p = pushOmLedgerPlan(ledger, b, now);
   if (p.err) return { ok: false, err: p.err };
   if (b.claim === true) { ledger.push(p.entry); P.setProperty('PUSH_TEST_LEDGER', JSON.stringify(ledger.slice(-60))); return { ok: true, request: p.entry.request }; }   // v172 보내는 중
@@ -15023,8 +15296,8 @@ function pushOmLedger(b) {
   const gone = (Array.isArray(b.gone) ? b.gone : []).map(String).filter(x => /^[a-f0-9]{32}$/.test(x)).slice(0, 20);
   pushGoneAdd(P, gone);
   if (gone.length) { try { const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : []; for (let i = rows.length - 1; i >= 0; i--) if (gone.indexOf(String(rows[i][0]).slice(1)) >= 0) { if (!pushTraceDrop(String(rows[i][0]).slice(1))) continue; try { ownerGoneAlert(rows[i][0], 'cf-410'); } catch (x) {} sh.deleteRow(i + 2); } } catch (x) {} }
-  if (e.status === 'unknown') bOps('owner-cf-unknown-' + e.mid, ymd(new Date()), '대표 비서톡 08:00 발송 결과 불명 — 다시 보내지 않음', ['원고 ' + e.mid + ' 를 대표 기기 ' + e.n + '대에 보냈지만 푸시 서비스 응답을 받지 못했어요(시간 초과·연결 끊김).', '휴대폰에 갔을 수도 있어서 같은 원고를 자동으로 다시 보내지 않아요(v220 중복 방지). 휴대폰 수신 확인(rx·표시)은 내 비서 표시 확인 기록에 남아요.']);
-  else if (!e.okN) bOps('owner-cf-fail-' + e.mid, ymd(new Date()), '대표 비서톡 08:00 발송 실패', ['원고 ' + e.mid + ' 를 대표 기기 ' + e.n + '대에 보냈지만 한 대도 받지 못했어요.', '집예보에 로그인한 휴대폰에서 내 비서 → ⚙ → 알림 설정 → 휴대폰 알림 켜기를 눌러 주세요.']);
+  if (e.status === 'unknown') bOps('owner-cf-unknown-' + e.mid, ymd(new Date()), '대표 비서톡 08:30 발송 결과 불명 — 다시 보내지 않음', ['원고 ' + e.mid + ' 를 대표 기기 ' + e.n + '대에 보냈지만 푸시 서비스 응답을 받지 못했어요(시간 초과·연결 끊김).', '휴대폰에 갔을 수도 있어서 같은 원고를 자동으로 다시 보내지 않아요(v220 중복 방지). 휴대폰 수신 확인(rx·표시)은 내 비서 표시 확인 기록에 남아요.']);
+  else if (!e.okN) bOps('owner-cf-fail-' + e.mid, ymd(new Date()), '대표 비서톡 08:30 발송 실패', ['원고 ' + e.mid + ' 를 대표 기기 ' + e.n + '대에 보냈지만 한 대도 받지 못했어요.', '집예보에 로그인한 휴대폰에서 내 비서 → ⚙ → 알림 설정 → 휴대폰 알림 켜기를 눌러 주세요.']);
   return { ok: true, status: e.status };
 }
 /* v170 모든 사용자 아침 공용 원고(assistant 폴더 daily-msg.json — 대표 12/18 13:02 '모든 사용자에 맞게') — 대표 기기는 대표 원고만, 나머지 아침 켬·공개 키 있는 기기에 공용 원고 */
@@ -15032,21 +15305,40 @@ const DAILY_MID = /^daily-(\d{8})-v\d{1,3}$/;
 /** 받을 기기 고르기(순수 계산). o 없이 부르면 명단만(최대 200). o = {claims: 오늘 기기별 기록, run: 이번 실행 번호, limit}:
     오늘 이미 잡힌 기기(보내는 중·접수·불명·만료)는 빼고, '확정 거절'만 있는 기기는 다른 실행에서 DYC_TRY 번까지 다시 고름(아직 한 번도 안 보낸 기기가 먼저) */
 function pushDailyTargetsPlan(rows, fixedId, ledger, mid, msha, o) {
-  const fresh = [], again = [], seen = {}, held = {}, tries = {}, lim = o && o.limit || 200; let total = 0, withKey = 0, owner = 0, badKey = 0;
+  const fresh = [], again = [], seen = {}, held = {}, tries = {}, lim = o && o.limit || 200; let total = 0, withKey = 0, owner = 0, badKey = 0, dup = 0;
   (o && o.claims || []).forEach(c => { if (c.st === 'released') return; if (c.st !== 'rejected' || c.req.split('-')[0] === o.run) held[c.k] = 1; else tries[c.k] = (tries[c.k] || 0) + 1; });
+  /* 같은 계정은 하루 한 대만:
+     ① 오늘 그 계정에 이미 보냈거나(접수) 보냈을 수 있으면(불명·보내는 중) 다른 기기에는 안 보냄 — 받은 기기를 끄거나 지워도(발송 줄에 남긴 계정 표식으로 확인)
+     ② 켜진 대표 기기가 있는 계정이면 0대(대표 원고를 받음) ③ 아니면 아직 보낼 수 있는 기기 가운데 덜 실패한 기기 → 가장 잘 받는 한 대(거절된 기기만 붙잡다 아무도 못 받지 않게) */
+  const skip = {}, grp = {}, acOf = {}, done = {}, isO = r => Number(r[8]) === 1 || (!!fixedId && String(r[0]) === 'k' + fixedId);
+  const live = r => { try { const y = JSON.parse(String(r[7] || '') || 'null'); return Number(r[2]) === 1 && !!y && !!y.p && !!y.a && pushKeyUsable(y.p, y.a); } catch (e) { return false; } };
+  (Array.isArray(rows) ? rows : []).forEach((r, i) => { const a = String(r[9] || ''); if (!r[0] || !PUSH_ACCT.test(a)) return; acOf[String(r[0])] = a; if (live(r)) (grp[a] = grp[a] || []).push({ r: r, i: i, n: tries[String(r[0])] || 0 }); });
+  (o && o.claims || []).forEach(c => { if (['released', 'gone', 'failed', 'rejected'].indexOf(c.st) >= 0) return; const a = c.ac || acOf[c.k]; if (a) done[a] = 1; });
+  Object.keys(grp).forEach(a => { const L = grp[a], can = L.filter(x => !held[String(x.r[0])] && x.n < DYC_TRY), lo = Math.min.apply(null, can.map(x => x.n));
+    const me = can.filter(x => o && o.mine && o.mine[String(x.r[0])]);   // 응답이 유실돼 같은 요청으로 다시 물은 것이면 이미 잡은 기기를 그대로
+    const b = done[a] || L.some(x => isO(x.r)) || !can.length ? null : me[0] || pushAcctBest(can.filter(x => x.n === lo), o && o.lat, o && o.now || Date.now());
+    L.forEach(x => { if (!isO(x.r) && x !== b) skip[String(x.r[0])] = 1; }); });
   (Array.isArray(rows) ? rows : []).forEach(r => {
     const k = String(r[0] || ''); if (!k) return; total++;
     let ky = null; try { ky = JSON.parse(String(r[7] || '') || 'null'); } catch (e) { ky = null; }
     const hasKey = !!(ky && ky.p && ky.a); if (hasKey) withKey++;
     const own = Number(r[8]) === 1 || (!!fixedId && k === 'k' + fixedId); if (own) { owner++; return; }
     if (Number(r[2]) !== 1 || !hasKey || seen[k]) return;
+    if (skip[k]) { seen[k] = 1; dup++; return; }   // 같은 계정의 다른 기기로 보냄
     if (!pushKeyUsable(ky.p, ky.a)) { badKey++; return; }   // 암호화할 수 없는 키는 보내도 실패 — 대상에서 빼고 수를 셈(#341)
     if (o && (!/^k[a-f0-9]{32}$/.test(k) || held[k] || (tries[k] || 0) >= DYC_TRY)) return;
-    seen[k] = 1; (tries[k] ? again : fresh).push({ id: k.slice(1), e: String(r[1] || '').replace(/^'/, ''), p: ky.p, a: ky.a });
+    seen[k] = 1; (tries[k] ? again : fresh).push({ id: k.slice(1), e: String(r[1] || '').replace(/^'/, ''), p: ky.p, a: ky.a, ac: acOf[k] || '' });
   });
   const sent = !o && (Array.isArray(ledger) ? ledger : []).some(x => x && x.mid === mid && x.msha === msha && x.status === 'accepted');
   const all = fresh.concat(again);
-  return { items: sent ? [] : all.slice(0, lim), sent: sent, total: total, withKey: withKey, owner: owner, badKey: badKey, left: Math.max(0, all.length - lim) };
+  return { items: sent ? [] : all.slice(0, lim), sent: sent, total: total, withKey: withKey, owner: owner, badKey: badKey, dup: dup, left: Math.max(0, all.length - lim) };
+}
+var PUSH_ACCT = /^h[0-9a-f]{24}$/;
+/** 같은 계정 기기 가운데 보낼 한 대: 최근 14일 안에 60분 안쪽으로 도착한 기기 → 도착·열림이 가장 최근 → 나중에 켠 기기 */
+function pushAcctBest(list, lat, now) {
+  const sc = x => { const a = lat && Array.isArray(lat[String(x.r[0]).slice(1, 7)]) ? lat[String(x.r[0]).slice(1, 7)] : [], z = a[a.length - 1], d = v => { const t = v instanceof Date ? v.getTime() : Date.parse(String(v || '')); return Number.isFinite(t) ? t : 0; };
+    return [Array.isArray(z) && now - +z[0] <= 14 * 864e5 && +z[1] <= 60 ? 1 : 0, Math.max(d(x.r[5]), d(x.r[6])), x.i]; };
+  return list.map(x => ({ x: x, s: sc(x) })).sort((a, b) => b.s[0] - a.s[0] || b.s[1] - a.s[1] || b.s[2] - a.s[2])[0].x;
 }
 function pushDailyLedgerGet(P) { try { const j = JSON.parse(P.getProperty('PUSH_DAILY_LEDGER') || '[]'); return Array.isArray(j) ? j : []; } catch (e) { return []; } }
 /* ----- #341(12/28) 공용 원고 기기별 원장 — 시트 '공용발송기록', 보낼 때마다 한 줄씩 덧붙임 -----
@@ -15057,7 +15349,7 @@ function pushDailyLedgerGet(P) { try { const j = JSON.parse(P.getProperty('PUSH_
    PUSH_DAILY_LEDGER 에는 원고마다 합계 한 줄(p:2, dg = 기기별 줄 전체의 해시 — 기기·선점번호·상태, 줄 순서는 상관없음). 시트 줄이 하나라도 사라지거나 겹치거나 바뀌면 해시가 달라 그날은 보내지 않음.
    저장 순서: 합계에 [지금 해시, 바뀔 해시] → 시트 저장 → 합계에 [바뀐 해시]만. 중간에 끊겨도 둘 중 하나와 맞고, 끝까지 저장돼야 Worker 에 답함.
    예전 방식(proto 없음) 요청에는 명단을 주지 않고, 예전 방식 결과가 오늘 하나라도 있으면 그날은 더 보내지 않음 — 섞여 배포돼도 중복 대신 멈춤. */
-const SH_DYC = '공용발송기록', DYCH = ['원고', '기기번호', '선점번호', '상태', '시각'], DYC_TRY = 5, DYC_KEEP = 7;
+const SH_DYC = '공용발송기록', DYCH = ['원고', '기기번호', '선점번호', '상태', '시각', '계정'], DYC_TRY = 5, DYC_KEEP = 7;
 const DYC_ST = ['accepted', 'claimed', 'unknown', 'gone', 'failed', 'rejected', 'released'], DYC_REQ = /^[a-z0-9]{8,40}-[a-z0-9]{8,40}$/;
 function pushDailyMsgOk(b, day) { return !!b && DAILY_MID.test(String(b.mid || '')) && /^[a-f0-9]{64}$/.test(String(b.msha || '')) && b.day === day && String(b.mid).slice(6, 14) === day.replace(/-/g, ''); }
 /** 합계 원장 — 못 읽거나 줄 모양이 틀리면 null(빈 원장으로 보지 않음) */
@@ -15071,7 +15363,7 @@ function pushDailyClaims(sh, day) {
   if (n < 2) return out;
   sh.getRange(2, 1, n - 1, DYCH.length).getValues().forEach((r, i) => {
     if (String(r[0]).indexOf(pre) !== 0 || !/^k[a-f0-9]{32}$/.test(String(r[1]))) return;
-    out.push({ i: i + 2, ref: String(r[0]), k: String(r[1]), req: String(r[2]), st: DYC_ST.indexOf(String(r[3])) >= 0 ? String(r[3]) : 'unknown', at: Number(r[4]) || 0 });
+    out.push({ i: i + 2, ref: String(r[0]), k: String(r[1]), req: String(r[2]), st: DYC_ST.indexOf(String(r[3])) >= 0 ? String(r[3]) : 'unknown', at: Number(r[4]) || 0, ac: PUSH_ACCT.test(String(r[5] || '')) ? String(r[5]) : '' });
   });
   return out;
 }
@@ -15079,6 +15371,12 @@ function pushDailyClaims(sh, day) {
 function pushDailyDg(claims, ref) {
   const s = claims.filter(c => c.ref === ref).map(c => c.k + '|' + c.req + '|' + c.st).sort().join('\n');
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8).map(x => ('0' + (x & 255).toString(16)).slice(-2)).join('').slice(0, 32);
+}
+/** 합계 줄에서 뺀 오늘 원고들의 기기별 줄을 모두 묶은 해시(없으면 '') */
+function pushDailyOld(claims, ledger, day) {
+  const k = {}; ledger.forEach(x => { if (x.p === 2 && x.day === day) k[x.mid + ':' + x.msha] = 1; });
+  const L = claims.filter(c => !k[c.ref]); if (!L.length) return '';
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, L.map(c => c.ref + '|' + c.k + '|' + c.req + '|' + c.st).sort().join('\n'), Utilities.Charset.UTF_8).map(x => ('0' + (x & 255).toString(16)).slice(-2)).join('').slice(0, 32);
 }
 /** 원고 하나의 합계 줄(기기마다 DYC_ST 앞쪽 상태를 셈 — 줄 순서와 상관없음) */
 function pushDailySum(claims, b, day, now, prev, okNow) {
@@ -15091,7 +15389,15 @@ function pushDailySum(claims, b, day, now, prev, okNow) {
 function pushDailySumSave(P, ledger, claims, b, day, now, okNow, dg) {
   const at = ledger.findIndex(x => x.p === 2 && x.mid === b.mid && x.msha === b.msha), e = pushDailySum(claims, b, day, now, at < 0 ? null : ledger[at], okNow);
   e.dg = dg; if (at < 0) ledger.push(e); else ledger[at] = e;
-  P.setProperty('PUSH_DAILY_LEDGER', JSON.stringify(ledger.slice(-12)));   // 속성 한 칸 9KB 안
+  /* 12줄을 넘으면(#978 — 서버 답이 끊긴 사이 원고가 하루에 12번 넘게 바뀐 경우): ① 오늘 원고 가운데 '한 대도 시작 안 함(released)'만 남은 옛 판부터 ② 그다음 지난 날 줄을 뺌.
+     보냈거나 보냈을 수 있는 기기가 있는 오늘 줄은 절대 빼지 않음. 뺀 판의 기기별 줄은 모두 묶은 해시 하나(old)로 지금 줄에 남겨, 줄이 사라지거나 바뀌면 여전히 멈춤 */
+  const refOf = x => x.mid + ':' + x.msha, live = {}; claims.forEach(c => { if (c.st !== 'released') live[c.ref] = 1; });
+  const drop = f => { for (let i = 0; i < ledger.length && ledger.length > 12;) { if (ledger[i] !== e && f(ledger[i])) ledger.splice(i, 1); else i++; } };
+  drop(x => x.p === 2 && x.day === day && !live[refOf(x)]); drop(x => x.day !== day);
+  ledger.forEach(x => { delete x.old; });
+  const o = pushDailyOld(claims, ledger, day); if (o) e.old = o;
+  const s = JSON.stringify(ledger); if (s.length > 8800) throw new Error('daily_ledger_full');   // 속성 한 칸 9KB 안 — 넘치면 조용히 자르지 않고 멈춤(Worker 는 연결 문제처럼 다시 묻고, 아래 운영 메일)
+  P.setProperty('PUSH_DAILY_LEDGER', s);
   return e;
 }
 /** S.claims 가 바뀐 뒤 저장: 합계(두 해시) → write(시트) → 합계(새 해시만). 하나라도 실패하면 오류로 끝나 Worker 가 같은 번호로 다시 물음 */
@@ -15109,7 +15415,8 @@ function pushDailyState(P, day) {
   const dg = {}, known = {};
   claims.forEach(c => { dg[c.ref] = ''; }); Object.keys(dg).forEach(r => { dg[r] = pushDailyDg(claims, r); });
   const bad = ledger.some(x => { if (x.p !== 2 || x.day !== day) return false; const r = x.mid + ':' + x.msha; known[r] = 1; return !Array.isArray(x.dg) || x.dg.indexOf(dg[r] || pushDailyDg([], r)) < 0; });
-  if (bad || Object.keys(dg).some(r => !known[r])) return { err: 'claims_lost' };   // 줄이 사라짐·겹침·바뀜, 또는 합계가 사라짐
+  const olds = ledger.filter(x => x.p === 2 && x.day === day && x.old).map(x => x.old), old = pushDailyOld(claims, ledger, day);
+  if (bad || olds.length > 1 || (olds[0] || '') !== old) return { err: 'claims_lost' };   // 줄이 사라짐·겹침·바뀜, 또는 합계가 사라짐
   return { ledger: ledger, sh: sh, claims: claims, dg: dg };
 }
 /** Worker 가 보낼 기기를 잡음(잠금 안에서) {proto:2, mid, msha, day, request, limit} → {items, left(남은 기기), sent}. 같은 request 로 다시 물으면(응답 유실) 같은 기기를 다시 알려 줌 */
@@ -15118,34 +15425,51 @@ function pushDailyTargets(b) {
   const P = PropertiesService.getScriptProperties(), now = Date.now(), day = new Date(now + 9 * 3600000).toISOString().slice(0, 10), req = String(b.request || '');
   if (!pushDailyMsgOk(b, day)) return { ok: false, err: 'message_invalid' };
   if (!DYC_REQ.test(req)) return { ok: false, err: 'request_invalid' };
-  const S = pushDailyState(P, day); if (S.err) return { ok: false, err: S.err };
+  if (!omSendWindow(now)) return { ok: false, err: 'not_send_window' };   // 공용 원고도 08:30~08:59 에만 기기를 내줌 — 예전 Worker(08:00)·늦게 돈 실행·결과 기록의 next·다시 묻기 모두 여기서 막힘(ChatGPT #996 반례 D). 결과 기록은 9시 뒤에도 받음
+  pushDailyTrimDay(P, day, now);
+  const S = pushDailyState(P, day); if (S.err) { pushDailyErrNote(day, S.err); return { ok: false, err: S.err }; }
   const base = { ok: true, proto: 2, request: req };
   if (S.ledger.some(x => x.day === day && x.p !== 2)) return Object.assign(base, { items: [], sent: true, left: 0, hold: 'legacy' });
   const psh = book().getSheetByName(SH_PUSH), rows = psh ? pushRows(psh) : [], ref = b.mid + ':' + b.msha;
   const fx = P.getProperty('PUSH_TEST_ENABLED') === '1' ? String(P.getProperty('PUSH_TEST_DEVICE_ID') || '') : '', fixed = /^[a-f0-9]{32}$/.test(fx) ? fx : '';
+  const lat = parseJ(P.getProperty('PUSH_LAT'), {});
+  /* 새 원고로 이어 갈 때(#978): Worker 가 '답을 못 받아 한 대도 시작하지 않은 번호'(free)라고 알린 것 가운데 아직 '보내는 중'인 줄만 놓아줌 — 접수·불명·실패·다른 번호의 줄은 그대로 */
+  const fr = DYC_REQ.test(String(b.free || '')) ? String(b.free) : '', ho = fr ? S.claims.filter(c => c.st === 'claimed' && c.req !== req && (c.req === fr || c.req.indexOf(fr + 'v') === 0)) : [];
+  Object.keys(ho.reduce((o, c) => { o[c.ref] = 1; return o; }, {})).forEach(rf => { const L = ho.filter(c => c.ref === rf), i = rf.indexOf(':'); L.forEach(c => { c.st = 'released'; });
+    pushDailyCommit(P, S, { mid: rf.slice(0, i), msha: rf.slice(i + 1) }, day, now, false, () => { L.forEach(c => S.sh.getRange(c.i, 4, 1, 2).setValues([[c.st, now]])); }); S.dg[rf] = pushDailyDg(S.claims, rf); });
   const mine = S.claims.filter(c => c.req === req), lim = Math.max(1, Math.min(200, Math.floor(Number(b.limit) || 0)));
   if (mine.length) {   // 응답 유실 뒤 같은 요청
     if (mine.some(c => c.st !== 'claimed' && c.st !== 'released' || c.ref !== ref)) return { ok: false, err: 'request_done' };
     const has = {}, ok = {}; mine.forEach(c => { if (c.st === 'claimed') has[c.k] = 1; });
-    const p = pushDailyTargetsPlan(rows.filter(r => has[String(r[0])]), fixed, [], '', '', { claims: [], limit: 200 });
-    const rest = pushDailyTargetsPlan(rows, fixed, [], '', '', { claims: S.claims, run: req.split('-')[0], limit: 1 });
+    /* 새 요청과 똑같이 전체 명단·다른 요청의 기록으로 다시 확인(그사이 계정이 바뀌거나 대표 기기가 생겼을 수 있음 — #978). 이 요청이 잡은 기기만 돌려줌 */
+    const others = S.claims.filter(c => c.req !== req), mac = {}, oac = {}; mine.forEach(c => { mac[c.k] = c.ac; });
+    others.forEach(c => { if (c.ac && ['released', 'gone', 'failed', 'rejected'].indexOf(c.st) < 0) oac[c.ac] = 1; });
+    const p = pushDailyTargetsPlan(rows, fixed, [], '', '', { claims: others, run: req.split('-')[0], limit: 1e6, lat: lat, now: now, mine: has });
+    /* 잡을 때 계정으로 다른 기기가 이미 받았거나, 그사이 그 기기의 로그인 계정이 바뀌었으면 놓아줌(다음 요청에서 지금 계정 기준으로 다시 고름 — 기록의 계정과 실제 받은 사람이 달라지지 않게) */
+    p.items = p.items.filter(t => { const m = mac['k' + t.id] || ''; return has['k' + t.id] && m === (t.ac || '') && !(m && oac[m]); });
     p.items.forEach(t => { ok['k' + t.id] = 1; });   // 그사이 아침을 끄거나 탈퇴·대표 전환한 기기는 '안 보냄'으로(Worker 는 아직 답을 못 받아 시작 전)
     const off = mine.filter(c => c.st === 'claimed' && !ok[c.k]); off.forEach(c => { c.st = 'released'; });
     pushDailyCommit(P, S, b, day, now, false, () => { off.forEach(c => S.sh.getRange(c.i, 4, 1, 2).setValues([[c.st, now]])); });
-    return Object.assign(base, { items: p.items, sent: false, total: rest.total, withKey: rest.withKey, owner: rest.owner, badKey: rest.badKey, left: rest.items.length + rest.left });
+    /* 남은 기기 수는 놓아준 것을 저장한 뒤에 셈 — 방금 놓아준 기기(바뀐 계정으로 다시 고를 수 있음)가 빠지면 Worker 가 '보낼 곳 없음'으로 끝내 09:00 마감 전에 못 받음(#978) */
+    const rest = pushDailyTargetsPlan(rows, fixed, [], '', '', { claims: S.claims, run: req.split('-')[0], limit: 1, lat: lat, now: now });
+    return Object.assign(base, { items: pushNoAcct(p.items), sent: false, total: rest.total, withKey: rest.withKey, owner: rest.owner, badKey: rest.badKey, dup: rest.dup, left: rest.items.length + rest.left });
   }
-  const p = pushDailyTargetsPlan(rows, fixed, [], '', '', { claims: S.claims, run: req.split('-')[0], limit: lim });
+  const p = pushDailyTargetsPlan(rows, fixed, [], '', '', { claims: S.claims, run: req.split('-')[0], limit: lim, lat: lat, now: now });
   pushBadKeyNote(P, day, p.badKey);
   if (p.items.length) {
-    const sh = S.sh || uSheet(SH_DYC, DYCH), at = sh.getLastRow() + 1, add = p.items.map(t => [ref, 'k' + t.id, req, 'claimed', now]), room = at + add.length - 1 - sh.getMaxRows();
-    add.forEach((r, i) => S.claims.push({ i: at + i, ref: ref, k: r[1], req: req, st: 'claimed', at: now }));
+    const sh = S.sh || uSheet(SH_DYC, DYCH), at = sh.getLastRow() + 1, add = p.items.map(t => [ref, 'k' + t.id, req, 'claimed', now, t.ac || '']), room = at + add.length - 1 - sh.getMaxRows();
+    add.forEach((r, i) => S.claims.push({ i: at + i, ref: ref, k: r[1], req: req, st: 'claimed', at: now, ac: r[5] }));
     pushDailyCommit(P, S, b, day, now, false, () => {
       if (room > 0) sh.insertRowsAfter(sh.getMaxRows(), room + 200);
       sh.getRange(at, 1, add.length, DYCH.length).setValues(add);
     });
-    if (!S.claims.some(c => c.req !== req)) pushDailyTrim(sh, now);   // 그날 첫 선점 때만 오래된 줄 정리
   }
-  return Object.assign(base, p, { sent: !p.items.length && S.claims.length > 0 });
+  return Object.assign(base, p, { items: pushNoAcct(p.items), sent: !p.items.length && S.claims.length > 0 });
+}
+/** 발송 기록이 맞지 않아 멈춘 날 — 조용히 끝내지 않고 하루 한 번 운영 메일(대수만) */
+function pushDailyErrNote(day, err) {
+  try { const sh = book().getSheetByName(SH_PUSH), sd = book().getSheetByName(SH_DYC), on = sh ? pushRows(sh).filter(r => r[0] && Number(r[2]) === 1).length : 0, ok = pushDailyClaims(sd, day).filter(c => c.st === 'accepted').length;
+    bOps('push-daily-stop-' + day, day, '아침 비서톡 발송이 멈춤 — 발송 기록이 맞지 않음', ['이유: ' + err + ' · 아침 알림을 켠 기기 ' + on + '대 가운데 접수 확인 ' + ok + '대.', '중복 발송을 막으려고 오늘은 더 보내지 않아요. 공용발송기록 시트와 PUSH_DAILY_LEDGER 를 확인해 주세요.']); } catch (e) {}
 }
 /** 깨진 키라 보내지 못한 기기 수를 날마다 남기고(대수만 — 번호·키·주소는 적지 않음) 하루 한 번 운영 메일. 이 기록이 실패해도 발송은 그대로(#977) */
 function pushBadKeyNote(P, day, n) {
@@ -15159,12 +15483,22 @@ function pushBadKeyNote(P, day, n) {
     return true;
   } catch (e) { return false; }
 }
+/** Worker 에 주는 명단에서는 계정 표식을 뺌(보내는 데 필요 없음) */
+function pushNoAcct(L) { return L.map(t => ({ id: t.id, e: t.e, p: t.p, a: t.a })); }
 function pushDailyTrim(sh, now) {
   try {
+    if (!sh || sh.getLastRow() < 2) return true;
     const cut = 'daily-' + new Date(now + 9 * 3600000 - DYC_KEEP * 864e5).toISOString().slice(0, 10).replace(/-/g, ''), v = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
     let n = 0; while (n < v.length && String(v[n][0]).slice(0, 14) < cut) n++;
-    if (n && n < v.length) { sh.deleteRows(2, n); SpreadsheetApp.flush(); }
-  } catch (e) {}
+    if (n && sh.getMaxRows() <= n + 1) sh.insertRowsAfter(sh.getMaxRows(), 10);   // 시트는 제목 아래 모든 줄을 지울 수 없어 빈 줄을 먼저 둠
+    if (n) sh.deleteRows(2, n);
+    if (n) SpreadsheetApp.flush();
+    return true;
+  } catch (e) { return false; }
+}
+/** 보낼 곳이 없는 날에도 7일 지난 기록(계정 표식 포함)을 하루 한 번 지움 — 기록을 읽기 전에. 지우지 못했으면 다음 요청에서 다시 */
+function pushDailyTrimDay(P, day, now) {
+  try { if (P.getProperty('PUSH_DYC_TRIM') === day) return; if (pushDailyTrim(book().getSheetByName(SH_DYC), now)) P.setProperty('PUSH_DYC_TRIM', day); } catch (e) {}
 }
 /** 예전 방식(proto 없음) 결과 — 이미 보내 버린 예전 Worker 의 기록만 남김(그날은 더 안 보냄) */
 function pushDailyLedgerPlan(ledger, b, now) {
@@ -15185,7 +15519,8 @@ function pushDailyLedger(b) {
     const mine = S.claims.filter(c => c.req === String(b.request || '') && c.ref === b.mid + ':' + b.msha), m = {}, to = { ok: 'accepted', rej: 'rejected', bad: 'failed', held: 'released', gone: 'gone' };
     if (!mine.length) return { ok: false, err: 'request_not_claimed' };
     (Array.isArray(b.res) ? b.res : []).forEach(x => { if (Array.isArray(x)) m['k' + x[0]] = to[x[1]] || 'unknown'; });
-    let okNow = false; mine.forEach(c => { if (c.st === 'claimed') { c.st = m[c.k] || 'unknown'; c.at = now; if (c.st === 'accepted') okNow = true; } });
+    let okNow = false; mine.forEach(c => { if (c.st === 'claimed' || c.st === 'released' && m[c.k] && m[c.k] !== 'released') {   // 늦게 처리된 앞 요청이 놓아줬더라도 실제로 보낸 결과가 있으면 그 결과로(다른 요청이 다시 보내지 않게)
+      c.st = m[c.k] || 'unknown'; c.at = now; if (c.st === 'accepted') okNow = true; } });
     status = pushDailyCommit(P, S, b, day, now, okNow, () => {
       if (mine[mine.length - 1].i - mine[0].i === mine.length - 1) S.sh.getRange(mine[0].i, 4, mine.length, 2).setValues(mine.map(c => [c.st, c.at]));
       else mine.forEach(c => S.sh.getRange(c.i, 4, 1, 2).setValues([[c.st, c.at]]));
@@ -15245,7 +15580,7 @@ function pushSub(b) {
   /* 12/29 ChatGPT 반례(#341): 글자 수만 맞고 실제로는 암호화할 수 없는 키(곡선 밖·길이 다름)로도 '신청 완료'가 되고 발송 대상에 들어가 한 번도 못 받던 것 →
      신청을 받아들이지 않고 화면이 새로 연결하게(gone 과 같은 길 — 딱 한 번). 이미 저장된 정상 줄은 건드리지 않음. 키를 아예 안 보내는 옛 화면은 그대로 */
   if (b.k && typeof b.k === 'object' && (b.k.p || b.k.a) && !(pushKeyCell(b.k) && pushKeyUsable(b.k.p, b.k.a))) return { ok: false, gone: 1, code: 'badkey', err: '알림 연결이 온전하지 않아요. 새로 연결할게요.' };
-  const i = rows.findIndex(r => String(r[0]) === uKey(id)), ky = pushKeyCell(b.k), own = pushOwnerOf(b);
+  const i = rows.findIndex(r => String(r[0]) === uKey(id)), ky = pushKeyCell(b.k), own = pushOwnerOf(b), ac = pushAcctOf(b);
   const prev = /^[a-f0-9]{32}$/.test(String(b.prev || '')) && String(b.prev) !== id ? String(b.prev) : '', pi = prev ? rows.findIndex(r => String(r[0]) === uKey(prev)) : -1;
   const guard = pi >= 0 && (Number(rows[pi][8]) === 1 || prev === String(P0.getProperty('PUSH_TEST_DEVICE_ID') || ''));   // 대표 줄·고정 대표 번호
   const same = pi >= 0 && !guard && !!ky && pushProofOk(rows[pi], e, b.pf), chg = Number(b.chg) === 1;
@@ -15259,6 +15594,7 @@ function pushSub(b) {
     sh.getRange(i + 2, 3, 1, 2).setValues([[m, g]]);
     if (ky) sh.getRange(i + 2, 8).setValue(ky);
     if (own !== null) sh.getRange(i + 2, 9).setValue(own);
+    if (!chg && String(rows[i][9] || '') !== ac) sh.getRange(i + 2, 10).setValue(ac);   // 로그인·로그아웃이 바뀌면 표식도(서비스 워커가 스스로 알린 주소 바뀜에는 세션이 없어 그대로)
     if (own === 1) { try { sh.getRange(i + 2, 7).setValue(today); } catch (x) {} ownerCurBind(id, rows); }   // v204 대표 본인 카카오 확인된 '지금 이 기기' = 대표 기기
     if (!dropPrev()) return { ok: false, code: 'move', err: '알림 주소를 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.' };
     let st = { stale: 0, miss: 0 }; try { st = pushStalePlan(rows[i], pushDailyLedgerGet(P0), ownerTestLedger(P0) || [], id); } catch (x) {}
@@ -15266,7 +15602,7 @@ function pushSub(b) {
   }
   if (!same && !pushIsOpen() && own !== 1 && (Number(b.pv) !== 1 || rows.length >= PUSH_PV_MAX)) return { ok: false, err: '알림은 아직 준비 중이에요.', code: 'closed' };
   if (!same && own !== 1 && rows.length >= PUSH_MAX) { try { bOps('push-full', today, '휴대폰 알림 신청이 ' + PUSH_MAX + '대에 닿음', ['새 신청을 잠시 받지 않아요. 명단을 나눠 담는 작업이 필요해요.']); } catch (x) {} return { ok: false, err: '알림 신청이 잠시 몰렸어요. 조금 뒤 다시 해 주세요.', code: 'full' }; }
-  const line = [uKey(id), cellSafe(e), m, g, today, '', today, ky, own === 1 ? 1 : ''];
+  const line = [uKey(id), cellSafe(e), m, g, today, '', today, ky, own === 1 ? 1 : '', chg ? String(rows[pi][9] || '') : ac];
   if (same && !pushTraceDrop(prev)) return { ok: false, code: 'move', err: '알림 주소를 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.' };   // 예전 번호 기록을 먼저 지움 — 못 지우면 옮기지 않아 다음에 다시 할 수 있음
   if (same) { try { sh.getRange(pi + 2, 1, 1, line.length).setValues([line]); } catch (x) { return { ok: false, code: 'move', err: '알림 주소를 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.' }; } }
   else sh.appendRow(line);
@@ -15403,7 +15739,7 @@ function ownerGoneAlert(k, why) {
     const P = PropertiesService.getScriptProperties(), id = String(P.getProperty('PUSH_TEST_DEVICE_ID') || '');
     if (P.getProperty('PUSH_TEST_ENABLED') !== '1' || !/^[a-f0-9]{32}$/.test(id) || String(k) !== 'k' + id) return false;
     ownerSendNote(P, { mid: 'device', result: 'device:gone ' + String(why || '').slice(0, 60) });
-    bOps('owner-device-gone', ymd(new Date()), '대표 휴대폰 알림 신청이 지워졌어요', ['이유: ' + String(why || ''), '이대로면 다음 날 08:00 대표 비서톡이 휴대폰에 가지 않아요.', '대표 휴대폰 내 비서 → 설정 ▾ → 알림 설정 → [휴대폰 알림 켜기]를 누르면 자동으로 다시 이어져요(서버 v164·v166).']);
+    bOps('owner-device-gone', ymd(new Date()), '대표 휴대폰 알림 신청이 지워졌어요', ['이유: ' + String(why || ''), '이대로면 다음 날 08:30 대표 비서톡이 휴대폰에 가지 않아요.', '대표 휴대폰 내 비서 → 설정 ▾ → 알림 설정 → [휴대폰 알림 켜기]를 누르면 자동으로 다시 이어져요(서버 v164·v166).']);
     return true;
   } catch (e) { return false; }
 }
@@ -15513,7 +15849,9 @@ function ownerTestLedger(P) {
   try { const x=JSON.parse(raw); return Array.isArray(x)?x:null; } catch(e){return null;}
 }
 /** v172 Cloudflare 발송 길이 먼저인 때: 새 서버가 살아 있고(WK_USE 2시간 안) 한국 시간 08:30 전 */
-function omCfFirstPlan(w, now) { const k = new Date(now + 9 * 3600000), m = k.getUTCHours() * 60 + k.getUTCMinutes(); return !!(w && now - (+w.at || 0) < 2 * 3600000) && m < 8 * 60 + 30; }
+function omCfFirstPlan(w, now) { const k = new Date(now + 9 * 3600000), m = k.getUTCHours() * 60 + k.getUTCMinutes(); return !!(w && now - (+w.at || 0) < 2 * 3600000) && m < 9 * 60; }
+/** 대표 원고를 보내도 되는 시각(08:30~08:59, 대표 12/30) — 어느 길로 오든 발송 칸은 이 시간에만 내줌(ChatGPT #996: 늦은 실행·예전 버전이 섞여도 09시 뒤 발송 0) */
+function omSendWindow(now) { const k = new Date(now + 9 * 3600000), m = k.getUTCHours() * 60 + k.getUTCMinutes(); return m >= 8 * 60 + 30 && m < 9 * 60; }
 function omCfFirst(P, now) { return omCfFirstPlan(parseJ(P.getProperty('WK_USE'), null), now); }
 
 /* v172 대표 휴대폰 시험 알림(대표 12/18 16:35 '내일 비서톡은 더 이상 오류 없이 보내야 해') — 08:00 발송과 똑같은 길을 미리 시험:
@@ -15561,7 +15899,8 @@ function pushTestClaim(b) {
   const cfg={enabled:P.getProperty('PUSH_TEST_ENABLED'),id:P.getProperty('PUSH_TEST_DEVICE_ID'),open:pushIsOpen()};
   if(cfg.enabled!=='1')return {ok:false,err:'test_disabled'};
   /* v172 원고 발송은 Cloudflare 08:00 길이 먼저(대표 12/18 16:35 '내일 비서톡은 더 이상 오류 없이'): Cloudflare 서버가 살아 있으면(10분 동기화 WK_USE 가 2시간 안)
-     08:30 전에는 예전 GitHub 길의 원고 발송을 받지 않음 — 두 길이 같은 원고를 겹쳐 보내거나, 예전 길의 실패·보류 기록이 새 길을 막지 않게. 08:30 뒤에도 안 나갔으면 예전 길이 예비로 보냄 */
+     09:00 전에는(12/30 발송 08:30 — 예전 08:30 전) 예전 GitHub 길의 원고 발송을 받지 않음 — 두 길이 같은 원고를 겹쳐 보내거나, 예전 길의 실패·보류 기록이 새 길을 막지 않게. Cloudflare 가 2시간 넘게 멈춘 날에만 예전 길이 08:30 에 예비로 보냄 */
+  if (b && b.mid != null && !omSendWindow(now)) return { ok: false, err: 'not_send_window' };
   if (b && b.mid != null && b.retryUnshown !== true && omCfFirst(P, now)) { ownerSendNote(P, { mid: b.mid, result: 'info:cf_first' }); return { ok: false, err: 'cf_first' }; }
   const ledger=ownerTestLedger(P);
   const sh=book().getSheetByName(SH_PUSH);
@@ -15651,7 +15990,7 @@ function ownerSendNote(P, o) {
     P.setProperty('OWNER_SEND_LOG', JSON.stringify(a.concat([e]).slice(-30)));
     const gateF = /^hold:gate_(failed|missing)/.test(e.result);   // v196 검증 관문 실패는 원고가 아니라 실패한 검사를 고쳐야 함(06:35 1차 → 07:45 최종 전)
     if (/^(hold|server):/.test(e.result) && !/already_sent/.test(e.result)) bOps('owner-send-' + e.mid + '-' + e.result.slice(0, 40), ymd(new Date()), (gateF ? '대표 비서톡 검증 관문 실패' : '대표 비서톡 발송 보류') + ` — ${e.mid || '원고 없음'}`, gateF
-      ? ['보내기 전 검증 관문에서 실패한 검사: ' + e.result.replace(/^hold:/, ''), '06:35 1차 실패면 07:45 최종 검증 전까지 고치면 자동으로 다시 검사해 08:00 에 보내요. 실패 검사 이름·이유: calc 이슈 \'배포 실패 경보\'의 실행 기록 맨 위 빨간 주석(Annotations).', '고친 뒤 07:45 전이면 기다리면 되고, 07:45 이 지났으면 대표 전용 시험 톡을 main 에서 다시 실행(21시 전, 중복 발송은 서버 기록이 막음).']
+      ? ['보내기 전 검증 관문에서 실패한 검사: ' + e.result.replace(/^hold:/, ''), '08:20 전까지 고쳐 올리면 자동으로 다시 검사해 08:30 에 보내요. 실패 검사 이름·이유: calc 이슈 \'배포 실패 경보\'의 실행 기록 맨 위 빨간 주석(Annotations).', '고친 뒤 07:45 전이면 기다리면 되고, 07:45 이 지났으면 대표 전용 시험 톡을 main 에서 다시 실행(21시 전, 중복 발송은 서버 기록이 막음).']
       : ['자동 검사에서 문제를 찾아 보내지 않았어요: ' + e.result, 'ChatGPT 가 원고를 고쳐 새 번호(v2, v3…)로 다시 올리면 자동으로 다시 검사해요. 사유표: 엔진 docs/collab/50-owner-send.md']);
   } catch (x) {}
 }
@@ -15988,7 +16327,7 @@ function aiTestWatch(nowD) {
   if (code !== 204) bOps('ai-test-kick-' + code, date, `새 질문 상담형 시험 대신 실행 실패(GitHub 응답 ${code})`, ['01:13 예약 실행이 돌지 않아 대신 실행하려 했지만 실패했어요.', 'calc 저장소 Actions → \'실제 AI 시험\' → Run workflow 로 직접 실행할 수 있어요(sim 40, start day, budget 6000, ep worker).']);
   return ['ai-test:' + code];
 }
-const OS_WIN = [7 * 60, 21 * 60], OS_KICK_MAX = 3, OS_KICK_GAP = 20;
+const OS_WIN = [7 * 60 + 50, 9 * 60], OS_KICK_MAX = 3, OS_KICK_GAP = 20;
 const OS_DISPATCH = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/asst-owner-test.yml/dispatches';
 const OS_URL = WEB_ROOT + 'assistant/owner-msg.json';   // 사이트 주소가 바뀌면 함께(domain-test — 예전 주소 직접 쓰기 금지)
 function ownerSendWatchPlan(om, ledger, st, date, mins) {
@@ -16076,7 +16415,7 @@ const LLM_MAX_BODY = 160000, LLM_MAX_TEXT = 600, LLM_TURNS = 6, LLM_TURN_LEN = 2
 const LLM_TOOL_NAMES = ['danji_find', 'price_trend', 'cy_scores', 'redev_pick', 'recent_trades', 'danji_compare', 'transfer_tax', 'acq_tax', 'loan_limit', 'switch_funds', 'reg_check', 'comp_tax', 'chungyak', 'redev_stage', 'redev_zone', 'redev_value', 'future_plans', 'trade_volume', 'region_stats', 'future_value', 'supply_info', 'danji_facility',
   'market_lookup', 'presale_notice', 'consult_topic', 'life_info', 'near_station', 'home_search', 'rule_info', 'calc_card', 'news_rates', 'parcel_info', 'public_stats', 'region_rank', 'nonres_rank', 'villa_gap', 'afford', 'budget_search', 'cy_notices', 'cy_nearby', 'switch_recommend', 'area_trades', 'region_lease', 'property_tax', 'gift_tax', 'house_count', 'closing_costs', 'build_cost', 'comm_price', 'comm_loan', 'jeonse_loan', 'loan_payment', 'refi_calc', 'hug_check', 'lease_calc', 'deal_calc', 'taxrule_calc', 'cy_rules', 'comm_market', 'sell_settle', 'sell_order', 'family_transfer', 'market_temp', 'presale_deal', 'kkang_prob', 'oneroom_rent', 'cy_special', 'building_price', 'school_info', 'price_check', 'weekly_trend', 'lot_lookup'];   // engine #333 v2 도구 층(화면 계산기와 같은 핵심 함수 — assets/asst-tool-*.js)   // v209 region_lease(지역 전세가율·월세 수익률·전세가율 높은 곳)   // v207 area_trades(지역·동 최근 실거래 — engine #333 실거래 도구화)   // v205 switch_recommend(갈아타기 후보 — engine #333 처분 B3)   // v203 cy_notices(청약 진행·예정 공고 — 지역·단지)·cy_nearby(비교군 당첨 결과) — engine #333·#489·calc #544   // v109 parcel_info(주소 → 공시지가·개별주택가격·토지특성·토지이용계획) · public_stats(COFIX·주택구입부담·공사비·토지소유·산업단지·생활인구·음식점)   // v87 future_plans · v88 trade_volume · v89 region_stats(동네 구성 통계) · v100 규칙 상담 모듈 9종(화면 assets/asst-rule-tools.js — 시세·청약 공고·주제 상담·생활·역·조건 찾기·제도·계산기·뉴스/금리)
 const LLM_SLOTS = ['sell_name', 'buy_name', 'salep', 'buyp', 'acq', 'acqp', 'hh', 'rs', 'rs_years', 'income', 'price', 'cash', 'debt', 'own', 'region', 'area', 'pub', 'resident', 'year', 'age', 'hold_years'];
-const LLM_ACTIONS = { llm: 1, llmStatus: 1, llmEval: 1, aiUsage: 1, betaJoin: 1, betaLink: 1, wkSync: 1, webList: 1 };   // v103 wkSync: 새 AI 상담 서버(Cloudflare Workers) 사용액·알림   // v101 aiUsage(두 AI 시험 토큰)·betaJoin(지인 베타 링크 기기)·betaLink(대표 — 링크 복사)   // v100 llmEval: 대표 기기 실제 AI 표본 시험 결과(숫자만) 저장
+const LLM_ACTIONS = { llm: 1, llmStatus: 1, llmEval: 1, aiUsage: 1, betaJoin: 1, betaLink: 1, wkSync: 1, wkGone: 1, wdAudit: 1, wdFileOk: 1, webList: 1 };   // v103 wkSync: 새 AI 상담 서버(Cloudflare Workers) 사용액·알림   // v101 aiUsage(두 AI 시험 토큰)·betaJoin(지인 베타 링크 기기)·betaLink(대표 — 링크 복사)   // v100 llmEval: 대표 기기 실제 AI 표본 시험 결과(숫자만) 저장
 /* v98 일반 공개(대표 2026-12-09 09:54 '다른 사람들도 실제 사용하는 것처럼'): 스크립트 속성 LLM_PUBLIC=1 일 때만 시험 코드 없는 기기도 받음(기본 꺼짐 — 처리방침 AI 국외 이전 항목 공개 뒤).
    한도(대표 10:44 정정): 총액 LLM_BUDGET_KRW(기본 50,000원 — 대표가 스크립트 속성으로 늘림)의 80%·90%에서는 멈추지 않고 대표에게 메일(누적·남은 금액·하루 평균·예상 소진일),
    100%(승인 상한)에 닿을 때만 일반 방문자 기본 답(pubcap) + 즉시 메일. 남용 방지: 기기당 하루 LLM_PUB_DEV_DAY(100회) · 하루 전체 LLM_PUB_DAY_N(5,000회).
@@ -16270,6 +16609,9 @@ function llmDispatch(b) {
     if (b.action === 'aiUsage') return aiTestUsage(b);   // v101
     if (b.action === 'betaJoin') return betaJoin(b);     // v101
     if (b.action === 'betaLink') return betaLinkGet(b);  // v101
+    if (b.action === 'wdAudit') { const A = llmProps(), cd = String(b.code || '').trim(); return A.tt.length >= 24 && cd.length >= 24 && safeEq(cd, A.tt) ? withLock(wdAudit) : llmFail('code'); }
+    if (b.action === 'wdFileOk') { const A = llmProps(), cd = String(b.code || '').trim(); return A.tt.length >= 24 && cd.length >= 24 && safeEq(cd, A.tt) ? withLock(() => wdFileOk(b)) : llmFail('code'); }   // 예전 탈퇴자 점검(줄 수만)
+    if (b.action === 'wkGone') return wkGone(b);         // 대화 기록 서버가 탈퇴 회원 자료를 지웠다는 답
     if (b.action === 'wkSync') return wkSync(b);         // v103
     if (b.action === 'webList') return webList(b);       // v162 웹 매물 칸
     return llmCall(b);
@@ -16823,6 +17165,11 @@ function wkUse(P) {
   const mon = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM');
   return { main: Math.max(0, +w.main || 0), beta: w.bm === mon ? Math.max(0, +w.beta || 0) : 0 };
 }
+function wkGone(b) {
+  const A = llmProps(), cd = String(b.code || '').trim();
+  if (!(A.tt.length >= 24 && cd.length >= 24 && safeEq(cd, A.tt))) return llmFail('code');
+  return withLock(() => { wdChatDone(b.gone); wdTick(1); return { ok: true }; });
+}
 function wkSync(b) {
   const A = llmProps(), cd = String(b.code || '').trim();
   if (!(A.tt.length >= 24 && cd.length >= 24 && safeEq(cd, A.tt))) return llmFail('code');
@@ -16840,7 +17187,8 @@ function wkSync(b) {
       if (Number(a.phone) === 1) try { opsAlertQueue(sub + ' — ' + String(body.split('\n')[0] || '')); } catch (e) {}
     });
     A.P.setProperty('WK_ALERT_SEEN', JSON.stringify(seen.slice(-100)));
-    return { ok: true, v: SERVER_VERSION, sent: sent };
+    let gone = []; try { wdChatDone(b.gone); wdTick(1); gone = wdChatList(); } catch (e) { console.log('탈퇴 이어서 지우기 실패'); }   // 탈퇴한 회원의 대화 기록을 지울 목록(해시만)
+    return { ok: true, v: SERVER_VERSION, sent: sent, gone: gone };
   });
 }
 

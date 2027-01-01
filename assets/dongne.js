@@ -62,13 +62,13 @@
     const W = 340, H = 220, pad = 34, sx = (x1 - x0) || 0.01, sy = (y1 - y0) || 0.01, sc = Math.min((W - pad * 2) / sx, (H - pad * 2) / sy);
     const px = v => pad + (v - x0) * sc + ((W - pad * 2) - sx * sc) / 2, py = v => H - pad - (v - y0) * sc - ((H - pad * 2) - sy * sc) / 2;
     const dot = k => {
-      const p = rows[k], me = k === key, on = me || picked.indexOf(k) >= 0, full = !me && used && used[k] >= C.DP_RULE.slots && picked.indexOf(k) < 0;
+      const p = rows[k], me = k === key, on = me || picked.indexOf(k) >= 0, full = !me && used && used[k] >= C.dpSlotsOf(k) && picked.indexOf(k) < 0;
       const lab = k.slice(6);
       return `<g><circle cx="${px(p[0]).toFixed(1)}" cy="${py(p[1]).toFixed(1)}" r="${me ? 8 : 6}" fill="${me ? '#8A6A12' : on ? '#2F6BFF' : full ? '#C9CED6' : '#FFFFFF'}" stroke="${me ? '#8A6A12' : full ? '#AEB5BF' : '#2F6BFF'}" stroke-width="2"/>`
         + `<text x="${px(p[0]).toFixed(1)}" y="${(py(p[1]) - 11).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="${on ? 800 : 500}" fill="${full ? '#8B95A1' : '#191F28'}">${esc(lab)}</text></g>`;
     };
     return `<svg class="dp-map" viewBox="0 0 ${W} ${H}" role="img" aria-label="사무소 동과 가까운 동 위치(점 사이 거리는 동 가운데끼리)">${all.map(dot).join('')}</svg>`
-      + `<p class="dp-legend"><span class="dp-k me"></span>사무소 동 <span class="dp-k on"></span>고른 동 <span class="dp-k"></span>고를 수 있는 동 <span class="dp-k full"></span>자리 마감</p>`;
+      + `<p class="dp-legend"><span class="dp-k me"></span>사무소 동 <span class="dp-k on"></span>고른 동 <span class="dp-k"></span>고를 수 있는 동 ${isFinite(C.dpSlotsOf(key)) ? '<span class="dp-k full"></span>자리 마감' : ''}</p>`;
   }
 
   /* ---------- 사진 줄이기(긴 변 640px JPEG) ---------- */
@@ -139,6 +139,12 @@
   /* ---------- 웹 브리핑 칸 ---------- */
   const WHY = [['price', '가격 예측'], ['dam', '집값 담합'], ['ad', '매물 홍보'], ['prof', '욕설'], ['defame', '비방'], ['false', '사실이 아닌 내용'], ['etc', '기타']];
   const PWHY = [['false', '사실이 아닌 정보'], ['ad', '무리한 영업'], ['defame', '불친절·비방'], ['etc', '기타(사기·금전 사고 의심 등)']];
+  /* 이 동네 중개사: 처음 10곳, 나머지는 [더 보기]로 모두(한 동 제한이 없어져 많을 수 있음) */
+  function listHtml(L) {
+    if (!L.length) return '';
+    const li = c => `<li><span>${esc(c.office)}${c.verified ? ' <span class="dp-ok">등록 확인</span>' : ''}</span><a href="${link('dongne/office/?id=' + encodeURIComponent(c.id))}">사무소 보기</a></li>`;
+    return `<div class="dp-list"><b>이 동네 중개사 ${L.length}곳</b><ul>${L.slice(0, 10).map(li).join('')}</ul>${L.length > 10 ? `<details><summary style="padding:12px 0;cursor:pointer;font-weight:700">${L.length - 10}곳 더 보기</summary><ul>${L.slice(10).map(li).join('')}</ul></details>` : ''}</div>`;
+  }
   function secHtml(sec) {
     const dongs = (sec.list || []).map(x => {
       const top = x.partners[0], p = x.post && top && x.post.pid === top.id ? x.post : null, rest = p ? x.partners.slice(1) : x.partners;
@@ -146,7 +152,7 @@
       return `<div class="dp-dong"><h3>${esc(x.dn)}</h3>${p ? `<div class="dp-post"><span class="dp-tp">오늘의 한마디 · ${esc(p.tn)}</span> <span class="dp-by">· ${esc(top.office)}</span><p>${esc(p.text)}</p>${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy">` : ''}
         <div class="dp-acts"><button type="button" data-dp-help="${esc(p.id)}">도움돼요${p.help ? ' ' + Number(p.help) : ''}</button><button type="button" data-dp-rep="${esc(p.id)}">이 글 신고</button></div></div>${cardHtml(top)}` : ''}
         ${rest.length ? `<div class="dp-mini">${rest.map(c => cardHtml(c, { small: true, line: c.line })).join('')}</div>` : ''}
-        ${(x.listing || []).length ? `<div class="dp-list"><b>이 동네 중개사</b><ul>${x.listing.map(c => `<li><span>${esc(c.office)}${c.verified ? ' <span class="dp-ok">등록 확인</span>' : ''}</span><a href="${link('dongne/office/?id=' + encodeURIComponent(c.id))}">사무소 보기</a></li>`).join('')}</ul></div>` : ''}</div>`;
+        ${listHtml(x.listing || [])}</div>`;
     }).join('');
     const best = sec.best ? `<div class="dp-best"><b>이번 주 우수 동네 소식</b> · ${esc(sec.best.dn)} · ${esc(sec.best.office)}<p style="margin:4px 0 0;line-height:1.6">${esc(sec.best.text)}</p></div>` : '';
     if (!dongs && !best) return '';
