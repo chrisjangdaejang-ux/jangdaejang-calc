@@ -871,7 +871,7 @@ html body.gchat-on .jtab{display:flex!important}
       + (m.at ? '<span class="at">기준: ' + esc(m.at) + '</span>' : '')
       + (m.numSrc ? '<span class="at">' + esc(m.numSrc) + '</span>' : '')
       + ((m.links && m.links.length) || (m.ask && m.ask.length) ? '<div class="ac">' + (m.links || []).map(function (l, i) { return '<a class="' + (i === 0 ? 'p' : '') + '" href="' + esc(href(l.href)) + '"' + (l.ext ? ' target="_blank" rel="noopener"' : '') + '>' + esc(l.t) + (l.ext ? ' ↗' : ' ›') + '</a>'; }).join('') + askBtns((m.ask || []).map(function (q) { return ACARD ? ACARD.fixAsk(q, m) : q; })) + '</div>' : '');
-    return ('<div class="gb bot am nb ' + k[0] + '"><div class="cr"><span class="ck">' + esc(k[1]) + (push ? '·알림' : '') + '</span><span class="ct">' + esc(short) + '</span></div>'
+    return ('<div class="gb bot om am nb ' + k[0] + '"><div class="cr"><span class="ck">' + esc(k[1]) + (push ? '·알림' : '') + '</span><span class="ct">' + esc(short) + '</span></div>'
       + '<div class="cn">' + (m.num ? '<strong class="nv' + (String(m.num).length > 8 ? ' sm' : '') + '">' + esc(m.num) + '</strong>' : '') + (m.tag && m.tag !== '자체 분석' ? '<span class="tg">' + esc(m.tag) + '</span>' : '') + (m.rel ? '<span class="tg rel">' + esc(m.rel) + '</span>' : '') + (fewOf(m) ? '<span class="tg few">' + esc(fewOf(m)) + '</span>' : '') + '</div>'
       + (m.tag === '자체 분석' && m.body ? '<p class="talk-summary">' + esc(m.body) + '</p>' : '')
       + (m.imp ? '<p class="imp"><b>왜 중요한지</b> · ' + esc(m.imp) + '</p>' : '')   // 대표 12/13 08:45 — 소식마다 선정 이유 한 줄(접지 않고)
@@ -913,19 +913,19 @@ html body.gchat-on .jtab{display:flex!important}
     if (m.hy) { var hh = HYB ? HYB.html(m.hy, { esc: esc, href: href, row: 1 }) : null; return hh ? row(hh, cont) : hh; }   // 실제 AI·혼합 답도 얼굴 + 말풍선(대표 12/8 — 예전 전체 폭 '내 비서' 카드 없앰)
     /* 접힌 나머지 소식: 펼치면 같은 소식 말풍선(제목·숫자·[더 보기] 안 설명·출처·단추) — 예전에 저장된 제목만 있는 것은 제목 줄 */
     /* 오늘 비서톡(nb 묶음)은 펼친 채 본문 카드 전체(대표 12/13 08:23 P0 — 12/12 09:06 에 이어 두 번째: '오늘 전국 소식 · …' 한 줄로 접혀 보이던 것). 지난 날짜만 접음 */
-    if (m.more && m.nb && String(m.id || '').split(':')[1] === TODAY) return m.more.map(function (x) { return x.kind ? nbHtml(x, false, cont) : row('<div class="gb bot am"><p class="bd">' + esc(x.head) + '</p></div>', cont); }).join('');
-    if (m.more) return row('<div class="gb bot am mr' + (m.nb ? ' nb1' : '') + '"><details class="more"><summary>' + (m.nb ? '오늘 전국 소식 · ' + esc(String((m.more[0] && (m.more[0].short || m.more[0].head)) || '').slice(0, 24)) : '소식 ' + m.more.length + '개 더 보기') + '</summary><div class="morebody">' + m.more.map(function (x) { return x.kind ? nbBubble(x, false) : '<p class="bd">' + esc(x.head) + (x.at ? ' <span class="at" style="display:inline">· ' + esc(x.at) + '</span>' : '') + '</p>'; }).join('') + '</div></details></div>', cont);
+    if (m.more && m.nb && String(m.id || '').split(':')[1] === TODAY) return m.more.map(function (x) { return x.kind ? nbHtml(x, false, cont) : row('<div class="gb bot om am"><p class="bd">' + esc(x.head) + '</p></div>', cont); }).join('');
+    if (m.more) return row('<div class="gb bot om am mr' + (m.nb ? ' nb1' : '') + '"><details class="more"><summary>' + (m.nb ? '오늘 전국 소식 · ' + esc(String((m.more[0] && (m.more[0].short || m.more[0].head)) || '').slice(0, 24)) : '소식 ' + m.more.length + '개 더 보기') + '</summary><div class="morebody">' + m.more.map(function (x) { return x.kind ? nbBubble(x, false) : '<p class="bd">' + esc(x.head) + (x.at ? ' <span class="at" style="display:inline">· ' + esc(x.at) + '</span>' : '') + '</p>'; }).join('') + '</div></details></div>', cont);
     if (m.hello) return row('<div class="gb bot hi' + (m.n === 0 ? ' hi0' : '') + '">' + esc(m.t) + '</div>', false);   // 첫인사는 늘 얼굴·이름과 함께
     if (m.offer) {
       var c = consent(), done = m.done || (c === 'on' ? 'on' : c === 'no' ? 'no' : '');
-      return row('<div class="gb bot am offer"><h3>' + esc(m.dj ? '이 단지 소식, 앞으로 먼저 알려 드릴까요?' : '이런 소식, 앞으로 먼저 알려 드릴까요?') + '</h3>'
+      return row('<div class="gb bot om am offer"><h3>' + esc(m.dj ? '이 단지 소식, 앞으로 먼저 알려 드릴까요?' : '이런 소식, 앞으로 먼저 알려 드릴까요?') + '</h3>'
         + '<p class="bd">물어보신 단지·지역에 새 거래·신고가·공식 발표가 생기면 ' + (PUSH_OK ? '이 대화창과 휴대폰 알림으로' : '이 대화창으로') + ' 먼저 알려 드려요. 이 휴대폰 안에만 저장돼요.</p>'
         + (done === 'on' ? '<span class="ok">맞춤 소식을 받고 있어요 ✓</span>' : done === 'no' ? '<span class="ok" style="color:var(--sub2)">알겠어요. 마음이 바뀌면 [맞춤 소식 받기]를 눌러 주세요.</span>'
           : '<div class="ac"><button type="button" class="p" data-act="sub" data-id="' + esc(m.id) + '">맞춤 소식 받기</button><button type="button" data-act="nosub" data-id="' + esc(m.id) + '">괜찮아요</button></div>') + '</div>', cont);
     }
     if (m.care) {
       var cc = m.care, on = planHas(cc);
-      return row('<div class="gb bot am care"><span class="k pl">챙길 날</span><h3>' + esc(A.dateKoY(cc.d) + ' — ' + cc.t) + '</h3><p class="bd">이 날 알려 드릴까요? ' + (cc.rd && cc.rd.length ? cc.rd.map(function (n) { return n === 30 ? '한 달 전' : n === 7 ? '일주일 전' : n === 1 ? '하루 전' : '당일'; }).join('·') : '한 달 전·일주일 전·하루 전·당일') + '에 이 대화창으로 먼저 말씀드릴게요.</p>' + (cc.w ? '<p class="bd" style="color:#9A3412">주의: ' + esc(cc.w) + '</p>' : '')
+      return row('<div class="gb bot om am care"><span class="k pl">챙길 날</span><h3>' + esc(A.dateKoY(cc.d) + ' — ' + cc.t) + '</h3><p class="bd">이 날 알려 드릴까요? ' + (cc.rd && cc.rd.length ? cc.rd.map(function (n) { return n === 30 ? '한 달 전' : n === 7 ? '일주일 전' : n === 1 ? '하루 전' : '당일'; }).join('·') : '한 달 전·일주일 전·하루 전·당일') + '에 이 대화창으로 먼저 말씀드릴게요.</p>' + (cc.w ? '<p class="bd" style="color:#9A3412">주의: ' + esc(cc.w) + '</p>' : '')
         + (on ? '<span class="ok">챙겨 둘게요 ✓ 내 일정에 넣었어요' + (consent() === 'on' || !PUSH_OK ? '' : ' · 휴대폰 알림까지 받으려면 [맞춤 소식 받기]를 눌러 주세요') + '</span>'
           : '<div class="ac"><button type="button" class="p" data-care="' + esc(m.id) + '">챙겨 줘</button><button type="button" data-open="plans">내 일정 보기</button></div>') + '</div>', cont);
     }
