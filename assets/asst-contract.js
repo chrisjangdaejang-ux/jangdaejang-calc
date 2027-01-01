@@ -90,12 +90,12 @@
   /* 서버는 도구 하나의 조건 칸이 한도(지금 운영 3000자)를 넘으면 통째로 비움 → 칸이 가장 많은 area_trades 는 설명을 짧게 */
   const SHORT = { assume: '사용자가 말하지 않아 가정한 값 한 줄(답 첫 문단에 "가정: …")', from: '달력 기간 시작 YYYY-MM("작년"은 그 해 1~12월). "최근 N개월"은 months', pyeong: "아파트 'N평대'의 N",
     py: "아파트 'N평(형)'의 N", py_min: "'N평 이상'", py_max: "'N평 이하'", area_free: '말한 면적과 일부러 다르게 찾을 때만', other: '어느 칸에도 없는 조건(방향·학군 등) 그대로',
-    area: '전용 ㎡(59㎡대는 59). 두 면적은 따로 부르기', area_min: 'N 이상', built_min: '준공 연도', jibun: '지번', name: '단지·건물 이름 하나', price_min: '만 원, 매매가(전월세는 보증금)' };
+    area: '전용 ㎡(59㎡대는 59). 두 면적은 따로 부르기', area_min: 'N 이상', jibun: '지번', name: '단지·건물 이름 하나', price_min: '만 원, 매매가(전월세는 보증금)' };
   /** 도구 설명에 칸 더하기(원래 정의는 바꾸지 않음) */
   function extend(defs) {
     return (defs || []).map(d => { const P = d.parameters && d.parameters.properties; if (!P) return d; const add = {};
       if (hasPlace(P)) { add.place_src = PLACE; add.place_said = SAID; }
-      if (d.name === 'area_trades') { add.py = PYN; add.py_min = { type: 'integer', minimum: 5, maximum: 150, description: "아파트 'N평 이상'" }; add.py_max = { type: 'integer', minimum: 5, maximum: 150, description: "아파트 'N평 이하'" }; }
+      if (d.name === 'area_trades') { add.py = PYN; add.py_min = { type: 'integer', description: "아파트 'N평 이상'" }; add.py_max = { type: 'integer', description: "아파트 'N평 이하'" }; }
       if (d.name === 'area_trades') Object.entries(SHORT).forEach(([k, v]) => { const p = add[k] || P[k]; if (p) add[k] = Object.assign({}, p, { description: v }); });
       if (!Object.keys(add).length && !ROLE[d.name]) return d;
       return Object.assign({}, d, ROLE[d.name] ? { description: ROLE[d.name] + ' ' + String(d.description || '') } : {}, { parameters: Object.assign({}, d.parameters, { properties: Object.assign({}, P, add), required: (d.parameters.required || []).concat(hasPlace(P) ? ['place_src'] : []) }) }); });
