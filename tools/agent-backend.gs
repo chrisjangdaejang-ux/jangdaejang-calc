@@ -16790,7 +16790,7 @@ function llmFix(f) {
 function llmTools(defs) {
   return (Array.isArray(defs) ? defs : []).filter(d => d && LLM_TOOL_NAMES.indexOf(d.name) >= 0).slice(0, LLM_TOOL_NAMES.length).map(d => ({
     type: 'function', name: d.name, description: String(d.description || '').slice(0, 600), strict: false,
-    parameters: d.parameters && typeof d.parameters === 'object' && JSON.stringify(d.parameters).length < 3000 ? d.parameters : { type: 'object', properties: {} } }));
+    parameters: d.parameters && typeof d.parameters === 'object' && JSON.stringify(d.parameters).length < 6000 ? d.parameters : { type: 'object', properties: {} } }));
 }
 /** OpenAI 요청 본문 — 순수 함수(시험이 그대로 확인) */
 function llmPayload(kind, tier, input, tools, round, devKey, mode) {
