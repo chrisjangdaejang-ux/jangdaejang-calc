@@ -4,15 +4,16 @@
 (function (root) {
   'use strict';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const noName = n => !String(n || '').trim() || /^\(?산?[\d\-]+\)?$/.test(String(n).trim());        // '(89-38)'처럼 지번만 적힌 이름
+  const flat = s => String(s == null ? '' : s).normalize('NFKC').replace(/\s+/g, '').replace(/[‐‑‒–—−]/g, '-');   // 전각 괄호·숫자·로마자·띄어쓰기·줄표를 먼저 한 모양으로(#1049)
+  const noName = n => !flat(n) || /^\(?산?[\d\-]+\)?$/.test(flat(n));        // '(89-38)'처럼 지번만 적힌 이름
   const realJibun = j => /^산?\d+(-\d+)?$/.test(String(j || ''));                                   // '가'처럼 번호가 아닌 지번(지구 표시)은 같은 땅이라는 뜻이 아님
   /** 띄어쓰기·괄호·기호와 이름 뒤에 붙은 같은 지번 '(68-22)'만 무시. 동·차수·A/B 같은 글자는 그대로 비교 */
-  function norm(n, jibun) { let s = String(n || ''); if (jibun) s = s.split('(' + jibun + ')').join(''); return s.replace(/[\s()（）\[\].,·_]/g, '').toLowerCase(); }
+  function norm(n, jibun) { let s = flat(n); const j = flat(jibun); if (j) s = s.split('(' + j + ')').join(''); return s.replace(/[()\[\].,·_]/g, '').toLowerCase(); }
   const same = (a, b, jibun) => noName(a) && noName(b) ? true : !noName(a) && !noName(b) && norm(a, jibun) === norm(b, jibun);
   /** list = [{key, dong, jibun, name}], want = {key, dong, jibun, name} → {hit: key|null, lot: 같은 지번의 이름 다른 건물[]} */
   function find(list, want) {
     const ex = list.find(x => x.key === want.key); if (ex) return { hit: ex.key, lot: [] };
-    const lot = realJibun(want.jibun) ? list.filter(x => x.dong === want.dong && String(x.jibun) === String(want.jibun)) : [], s = lot.filter(x => same(x.name, want.name, want.jibun));
+    const lot = realJibun(want.jibun) ? list.filter(x => x.dong === want.dong && flat(x.jibun) === flat(want.jibun)) : [], s = lot.filter(x => same(x.name, want.name, want.jibun));
     return s.length === 1 ? { hit: s[0].key, lot: [] } : { hit: null, lot };
   }
   const NM = { a: '단지', v: '건물', o: '건물', d: '동네' }, DATA = { sale: '매매', rent: '전월세' };
