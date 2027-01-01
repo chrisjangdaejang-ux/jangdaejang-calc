@@ -11,6 +11,7 @@ const run = async (q, calls, prev, here, lean) => { const seen = [], outs = []; 
   await V2.create({ gw, lean: lean !== false, E: { G, sggList: S, sidoList: SD, today: '2026-12-30' }, TL: T2 }).handle(q, null, { turns: (prev || []).flatMap(p => [{ r: 'u', t: p }, { r: 'b', t: '답' }]), users: prev || [], here }); return { seen, outs: outs.join('\n'), defs }; };
 (async () => {
   { const r = await run('안녕', []), d = r.defs || [], rg = d.filter(x => x.parameters.properties.place_src); t(rg.length >= 40, '지역 받는 모든 도구에 출처 칸', rg.length); const lim = +(/JSON\.stringify\(d\.parameters\)\.length < (\d+)/.exec(require('fs').readFileSync(require('path').join(__dirname, 'agent-backend.gs'), 'utf8')) || [])[1];   // 서버는 이 한도를 넘는 도구의 조건 칸을 통째로 비움 → 여유 20% 안에서만 통과
+    t(d.every(x => JSON.stringify(x.parameters).length < 3000), '지금 운영 서버 한도(3000자) 안', Math.max(...d.map(x => JSON.stringify(x.parameters).length)));
     t(lim > 0 && d.every(x => JSON.stringify(x.parameters).length < lim * .8), '도구 크기 한도(서버 값 기준)', Math.max(...d.map(x => JSON.stringify(x.parameters).length))); t(d.filter(x => x.parameters.properties.region).every(x => x.parameters.required.includes('place_src')), '출처는 꼭 적음'); }
   /* 전국: 시·군·구마다 ① 맞게 부르면 통과 ② 다른 시·도 지역으로 부르면 막힘 ③ 지금 있는 곳인데 앞 대화 지역으로 부르면 막힘 — 유형을 돌아가며 */
   const KD = [['area_trades', 'apt'], ['area_trades', 'villa'], ['area_trades', 'offi'], ['area_trades', 'shop'], ['area_trades', 'building'], ['area_trades', 'land'], ['area_trades', 'house'], ['area_trades', 'factory'], ['nonres_rank', 'shop'], ['price_trend', '']];

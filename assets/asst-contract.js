@@ -7,8 +7,8 @@
    표현별 규칙이 아니라 조건 네 가지에 같은 함수 — 전국 모든 지역·모든 유형에 같음. 면적 읽기는 화면 검색과 같은 asst-req areasOf */
 (function (root) {
   'use strict';
-  const PLACE = { type: 'string', enum: ['now', 'before', 'here', 'none'], description: '이 지역이 어디서 왔나: now=이번 질문에 적힘 · before=앞 대화에서 사용자가 말함 · here=사용자가 지금 있는 곳 근처를 물음(앞 대화의 지역을 넣지 말 것) · none=사용자가 지역을 말한 적 없음' };
-  const SAID = { type: 'string', description: '그 지역·역·단지 이름이 적힌 사용자 말 조각을 글자 그대로(예: "청담동"). here·none 이면 빈 글자' };
+  const PLACE = { type: 'string', enum: ['now', 'before', 'here', 'none'], description: '지역의 출처(뜻은 <조건 출처>)' };
+  const SAID = { type: 'string', description: '그 이름이 적힌 사용자 말 그대로' };
   const PYN = { type: 'integer', minimum: 5, maximum: 150, description: "아파트 'N평·N평형'처럼 평수를 하나로 말했을 때 그 N(34평 → 34). 'N평대'는 pyeong" };
   const AREA = ['area', 'area_min', 'area_over', 'area_max', 'area_under'];
   const textOf = a => (typeof a.region === 'string' && a.region ? [a.region, typeof a.dong === 'string' ? a.dong : ''].join(' ') : typeof a.q === 'string' ? a.q : '').trim();
@@ -87,11 +87,16 @@
     const K = scan(kindsOf), kd = kind || (K && K.v[0]) || 'apt', kindAt = i => { for (let j = i; j >= 0; j--) { const v = kindsOf(seq[j]); if (v.length) return v; } return ['apt']; };
     let A = scan(x => (AREA_OFF.test(x) ? 'off' : areas(x, kd, o.area))); if (A && !A.off && !A.now && kindAt(A.i).indexOf(kd) < 0) A = null;   // 앞에서 다른 종류에 붙여 말한 면적
     return { kind: K, area: A, deal: scan(dealTok), months: scan(periodTok), size: SIZE_WORD.test(o.now), periodWord: PERIOD_WORD.test(o.now) }; }
+  /* 서버는 도구 하나의 조건 칸이 한도(지금 운영 3000자)를 넘으면 통째로 비움 → 칸이 가장 많은 area_trades 는 설명을 짧게 */
+  const SHORT = { assume: '사용자가 말하지 않아 가정한 값 한 줄(답 첫 문단에 "가정: …")', from: '달력 기간 시작 YYYY-MM("작년"은 그 해 1~12월). "최근 N개월"은 months', pyeong: "아파트 'N평대'의 N",
+    py: "아파트 'N평(형)'의 N", py_min: "'N평 이상'", py_max: "'N평 이하'", area_free: '말한 면적과 일부러 다르게 찾을 때만', other: '어느 칸에도 없는 조건(방향·학군 등) 그대로',
+    area: '전용 ㎡(59㎡대는 59). 두 면적은 따로 부르기', area_min: 'N 이상', built_min: '준공 연도', jibun: '지번', name: '단지·건물 이름 하나', price_min: '만 원, 매매가(전월세는 보증금)' };
   /** 도구 설명에 칸 더하기(원래 정의는 바꾸지 않음) */
   function extend(defs) {
     return (defs || []).map(d => { const P = d.parameters && d.parameters.properties; if (!P) return d; const add = {};
       if (hasPlace(P)) { add.place_src = PLACE; add.place_said = SAID; }
       if (d.name === 'area_trades') { add.py = PYN; add.py_min = { type: 'integer', minimum: 5, maximum: 150, description: "아파트 'N평 이상'" }; add.py_max = { type: 'integer', minimum: 5, maximum: 150, description: "아파트 'N평 이하'" }; }
+      if (d.name === 'area_trades') Object.entries(SHORT).forEach(([k, v]) => { const p = add[k] || P[k]; if (p) add[k] = Object.assign({}, p, { description: v }); });
       if (!Object.keys(add).length && !ROLE[d.name]) return d;
       return Object.assign({}, d, ROLE[d.name] ? { description: ROLE[d.name] + ' ' + String(d.description || '') } : {}, { parameters: Object.assign({}, d.parameters, { properties: Object.assign({}, P, add), required: (d.parameters.required || []).concat(hasPlace(P) ? ['place_src'] : []) }) }); });
   }
@@ -164,7 +169,7 @@
   const dn = d => String(d || '').replace(/\d+(?=[동가])/g, '').replace(/제(?=\d)/g, '').replace(/[동읍면]$/, '');
   function overlap(p, q) { const A = p.codes || [], B = q.codes || []; if (p.dong && q.dong && dn(p.dong) !== dn(q.dong) && dn(p.dong).indexOf(dn(q.dong)) !== 0 && dn(q.dong).indexOf(dn(p.dong)) !== 0) return false; if (A.length && B.length) return A.some(x => B.some(y => x === y || (x.slice(0, 4) === y.slice(0, 4) && (x[4] === '0' || y[4] === '0')))); if (p.sido && q.sido) return p.sido === q.sido; return true; }
   /* AI 에게 주는 규칙 한 장 */
-  const RULE = '<조건 출처> 지역이 필요한 도구에는 place_src 와 place_said 를 늘 함께 넣으세요. 사용자가 지금 있는 곳을 물으면(여기·근처·내 주변 등 뜻으로 판단) place_src=here — 앞 대화나 관심 지역을 대신 넣지 마세요. 앞에서 말한 면적·전세/매매·기간은 사용자가 바꾸기 전까지 이어지고, 조회 결과의 면적·기간·거래 이름이 실제로 조회한 조건이에요 — 답에는 그 이름대로 쓰세요. 결과에 단지별 값이 있으면 대표값과 함께 단지 2~4곳을 짚어 설명하세요. 어느 도구가 결과를 못 내면 같은 지역·종류의 실거래(area_trades)로 이어서 보여 주고, 지역끼리 전세가율을 견줄 때는 region_lease 를 지역마다 부르세요. 도구가 조건이 맞지 않는다고 돌려주면 그 자료 없이 답하지 말고 조건을 고쳐 다시 부르거나 사용자에게 물어보세요.';
+  const RULE = '<조건 출처> 지역이 필요한 도구에는 place_src 와 place_said 를 늘 함께 넣으세요 — place_src: now=이번 질문에 적힘 · before=앞 대화에서 사용자가 말함 · here=사용자가 지금 있는 곳 근처를 물음 · none=사용자가 지역을 말한 적 없음. place_said: 그 지역·역·단지 이름이 적힌 사용자 말 조각을 글자 그대로(예 "청담동", here·none 이면 빈 글자). 사용자가 지금 있는 곳을 물으면(여기·근처·내 주변 등 뜻으로 판단) place_src=here — 앞 대화나 관심 지역을 대신 넣지 마세요. 앞에서 말한 면적·전세/매매·기간은 사용자가 바꾸기 전까지 이어지고, 조회 결과의 면적·기간·거래 이름이 실제로 조회한 조건이에요 — 답에는 그 이름대로 쓰세요. 결과에 단지별 값이 있으면 대표값과 함께 단지 2~4곳을 짚어 설명하세요. 어느 도구가 결과를 못 내면 같은 지역·종류의 실거래(area_trades)로 이어서 보여 주고, 지역끼리 전세가율을 견줄 때는 region_lease 를 지역마다 부르세요. 도구가 조건이 맞지 않는다고 돌려주면 그 자료 없이 답하지 말고 조건을 고쳐 다시 부르거나 사용자에게 물어보세요.';
   const API = { extend, check, overlap, RULE, PERSONAL, dealTok, periodTok, areas, state, AREA_OFF };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; root.JDJ_ACON = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -139,6 +139,8 @@
     if (!u) return { ok: false, why: 'notfound', value: { msg: `${R.name || ''} ${dong} '${a.name || ''}' ${KO[kind]} 건물을 실거래 자료에서 찾지 못했어요(이름이나 지번을 확인해 주세요)` } };
     let vto = String(doc.to || ''); if (!isO) { const vi = await aux(E, 'villa/index'); vto = vi && vi.to ? String(vi.to) : vto || String(((E && E.months) || []).slice(-1)[0] || ''); }
     const B = CK.bldEval({ u, doc, isO, vto, area: a.area || 0, price: a.price, kind: 'sale', floor: a.floor || null }), r = B.r;
+    /* 1/1: 면적을 말하지 않았고 가격만으로 면적을 가릴 수 없으면 판정하지 않고 먼저 면적을 물어요(화면과 같음 — ChatGPT #1022) */
+    if (B.need) return { ok: false, why: 'need', need: ['area'], ask: { key: 'area', t: `${u.n}은(는) 전용 ${B.need.join('㎡·')}㎡ 가운데 어느 면적인가요? (다른 면적이면 그 전용면적을 알려 주세요)`, why: '이걸 여쭤보는 이유: 이 건물은 면적마다 거래 가격이 달라 이 가격만으로는 면적을 가릴 수 없고, 면적에 따라 높다·낮다가 바뀌어요' }, value: { bldg: { dong: u.d, name: u.n }, areas: B.need, msg: '높다·낮다를 말하지 말고 전용면적을 먼저 물어보세요 — 후보 말고 다른 면적일 수도 있어요' } };
     return out(kind, `${R.name || ''} ${u.d} ${u.n} · 전용 ${B.area}㎡${a.floor ? ' · ' + a.floor + '층' : ''}`, a.price, r, { CK,
       v: { bldg: { dong: u.d, name: u.n, jibun: u.j || '' }, area: B.area, area_guess: B.ag ? `전용면적을 말하지 않아 가격이 가장 가까운 전용 ${B.ag.area}㎡로 봤어요(이 건물 면적 ${B.ag.all.join('·')}㎡)` : '', from: r ? r.from : '', to: r ? r.to : '', scope: B.scope === 'dong' ? `이 건물 거래가 적어 ${u.d} 비슷한 면적(±20%) ${KO[kind]} 거래로 견줌` : '',
         jeonse: B.jeon || null, jeonse_ratio_pct: B.jeon && a.price ? Math.round(B.jeon / a.price * 100) : null },
