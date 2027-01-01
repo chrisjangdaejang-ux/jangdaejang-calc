@@ -58,5 +58,10 @@ const SAY0 = /신고된 거래가 없었어요/, txt = r => JSON.stringify(r.val
     let r = await PD({ code: '11680', name: '가단지' }, mkE()); check(`분양권 마지막 계약 ${last}: 최근 1년 ${want}건`, r.ok && r.value.n === want && /최근 1년/.test(r.basis[0]), r.value || r);
     const py = String(+f.slice(0, 4)); if (py !== last.slice(0, 4)) { r = await PD({ code: '11680', name: '가단지' }, mkE([py])); check(`분양권 ${py}년을 못 받으면 밝힘`, r.ok && new RegExp(py + '년 거래 자료를 지금 받지 못').test(JSON.stringify(r.value) + r.basis[0]), r.value); }
     r = await PD({ code: '11680', name: '가단지', from: `${Y - 1}0101`, to: `${Y - 1}1231` }, mkE([String(Y - 1)])); check(`분양권 말한 해(${Y - 1})를 못 받으면 0건이라고 하지 않음`, !r.ok && r.why === 'nodata' && /없다고 말하지 말고/.test(txt(r)), r); }
+  /* 기간 표 합계(단지·동 실거래 도구): 종류 × 못 받음·자료 없음·신고 전 → 합계 n 은 null, 다 읽고 정말 없으면 0 */
+  { const TL = require('../assets/trade-list.js'); for (const k of ['apt', 'offi', 'rent', 'villa', 'land', 'comm'].filter(k => TL.KINDS[k])) {
+      const V = (f, e, o) => TL.rangeTables(k, [], Object.assign({ from: f, to: e, last: '20261230', loadedFrom: '20240101' }, o || {})), bad = R => !R || R.value.n !== null || R.value.complete || !/0건이 아님/.test(R.value.use) || /0건을/.test(R.tables[0].note);
+      check(`${k} 합계: 자료 시작 전은 모름`, !bad(V('20230101', '20231231'))); check(`${k} 합계: 아직 신고 전은 모름`, !bad(V('20270101', '20270131'))); check(`${k} 합계: 못 받은 해는 모름`, !bad(V('20250101', '20251231', { miss: ['2025'] })));
+      const z = V('20250101', '20251231'); check(`${k} 합계: 다 읽고 없으면 0건`, z && z.value.n === 0 && z.value.complete === true); const m = V('20251201', '20270131'); check(`${k} 합계: 신고 전 달이 섞이면 완전하다고 하지 않음`, m && m.value.n === 0 && m.value.complete === false && /신고 전인 달/.test(m.value.use)); } }
   console.log(`no-false-zero: ${ok} 통과 · ${bad} 실패`); if (bad) process.exitCode = 1;
 })().catch(e => { console.log('시험 중단', e); process.exitCode = 1; });
