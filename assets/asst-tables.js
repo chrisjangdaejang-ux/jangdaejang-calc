@@ -193,7 +193,7 @@
     return out; }
   const sayPair = p => `${p.k}${josa(p.k, '은', '는')} 1년 전 같은 기간 ${p.ago}에서 최근 ${p.now}으로 ${p.pct ? `${Math.abs(p.pct)}% ${p.pct > 0 ? '올랐어요' : '내렸어요'}` : '같아요'}.`.replace('원으로 같아요', '원으로 같아요');
   /** 조건을 건 조회의 '거래 없음'을 조건 없이 말한 문장 · N = [{ place, names, say }] */
-  const noneBad = (text, N) => (N || []).length ? sentsOf(text).filter(s => /(거래|신고|매매|실거래)[^.!?]{0,14}(없|0\s*건)/.test(s) && !/(뜻은?\s*아니|억|만\s*원|가격|금액|예산|조건|면적|㎡|평)/.test(s)).map(s => ({ t: 'zero', s, N: N.find(n => n.names.some(w => s.indexOf(w) >= 0)) || (N.length === 1 ? N[0] : null) })).filter(z => z.N) : [];
+  const noneBad = (text, N) => (N || []).length ? sentsOf(text).filter(s => /(거래|신고|매매|실거래)[^.!?]{0,14}(없|0\s*건)/.test(s) && !/(뜻은?\s*아니|억|만\s*원|가격|금액|예산|조건|면적|㎡|\d\s*평)/.test(s)).map(s => ({ t: 'zero', s, N: N.find(n => n.names.some(w => s.indexOf(w) >= 0)) || (N.length === 1 ? N[0] : null) })).filter(z => z.N) : [];
   /* ---------- 숫자에 붙인 이름(기간·기준·면적·'최근 계약')이 그 값의 것인지 — 값으로 찾아 대조(1/2 실제 AI: 단지 1년 79건을 '같은 기간(3개월)' · 공급 단가를 '전용' · 전체 면적 값을 '59㎡대 기준' · 1개월 가운데값을 '최근 계약은') ---------- */
   const AMTG = /(?:\d+\s*억(?:\s*[\d,]+\s*만)?|[\d,]+\s*만)\s*원|[\d,]+\s*건/g, moIn = s => [...new Set([...S(s).matchAll(/(?:최근\s*|\()(\d+)\s*(년|개월)(?!\s*전)/g)].map(m => +m[1] * (m[2] === '년' ? 12 : 1)))], HASAREA = a => ['area', 'area_min', 'area_max', 'area_over', 'area_under', 'py', 'pyeong', 'py_min', 'py_max'].some(k => (a || {})[k] != null);
   /** 표의 값 → [{ v, k 기준, per 개월, kind stat|danji|deal }] */
