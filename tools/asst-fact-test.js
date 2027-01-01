@@ -54,7 +54,7 @@ const call = (tool, g, x) => [tool, Object.assign({ kind: 'apt', region: nm(g), 
 
   setSec('6 월세 세액공제');
   const ER = Object.assign(require('./assistant-eval/run.js').envOf(), { rules: require('./assistant-eval/run.js').rulesOf() });
-  for (const q of ['월세 세액공제가 뭐예요? 조건 알려 주세요', '월세 세액공제 받을 수 있어요?', '월세 연말정산 세액공제 얼마나 돌려받아요']) { const r = await T.run({ tool: 'rule_info', args: { q } }, ER), s = JSON.stringify(r); t(r.ok && /8천만 원/.test(s) && /17%/.test(s) && /2025년/.test(s) && /nts\.go\.kr/.test(s) && !/반환보증/.test(s), q, s.slice(0, 300)); }
+  for (const q of ['월세 세액공제가 뭐예요? 조건 알려 주세요', '월세 세액공제 받을 수 있어요?', '월세 연말정산 세액공제 얼마나 돌려받아요']) { const r = await T.run({ tool: 'rule_info', args: { q } }, ER), s = JSON.stringify(r); t(r.ok && /8천만 원/.test(s) && /17%/.test(s) && /2026년 귀속/.test(s) && /nts\.go\.kr/.test(s) && !/반환보증/.test(s), q, s.slice(0, 300)); }
 
   setSec('7 숫자에 붙인 이름');
   const sale = (g, v, n) => ({ ok: true, value: { head: 'x', rows: [`최근 계약 ${won(v - 900)}`] }, tradeTables: [{ cap: `${g.name} · 아파트 기간별 거래 수·중간값`, months: [3, 1], head: ['기간(계약일)', '거래 수', '거래가 중간값', '평형(공급) 기준 3.3㎡당 중간값', '전용 기준 3.3㎡당 중간값'], rows: [['최근 3개월\n2026.10.01~12.31', `${n}건`, `${won(v)}\n${n}건 기준`, `${won(1648)}\n평형 확인 ${n - 3}건`, won(2188)], ['최근 1개월\n2026.12.01~12.31', '17건', `${won(v + 700)}\n17건 기준`, won(1702), won(2240)]] },
