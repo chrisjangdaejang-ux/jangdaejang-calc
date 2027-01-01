@@ -602,7 +602,7 @@
     const sp = { months: t.months, fs: opts.fs || 12.5, h: opts.h || 190, L: opts.jr ? 44 : 54, min: pts ? 1 : 2,
       lines: opts.jr ? [{ a: jr, c: '#0E7A4F', w: 2.4 }] : [{ a: t.j, c: '#14A06B', w: 2.2 }, { a: t.s, c: '#087F60', w: 2.6, pts, unk }],
       fmtY: opts.jr ? (v => Math.round(v) + '%') : eok, aria: opts.jr ? '전세가율 추이' : pts ? '매매 실거래(점)·전세 시세 추이' : '매매·전세 시세 추이',
-      empty: opts.jr ? '전세가율을 계산할 달(매매·전세 거래가 모두 있는 달)이 적어요.' : pts ? '이 기간엔 거래가 없었어요. 기간 단추에서 더 긴 기간을 눌러 보세요.' : '차트로 보여 드릴 거래가 없어요.',
+      empty: opts.jr ? '전세가율을 계산할 달(매매·전세 거래가 모두 있는 달)이 적어요.' : pts ? (unk.some(Boolean) ? '이 기간엔 그래프로 그릴 수 있는 거래값이 없어요. 기간 단추에서 더 긴 기간을 눌러 보세요.' : '이 기간엔 거래가 없었어요. 기간 단추에서 더 긴 기간을 눌러 보세요.') : '차트로 보여 드릴 거래가 없어요.',
       pre: pts ? SPARSE_PTS : opts.sparse ? SPARSE : '' };
     if (pts) { sp.noFill = true; opts = Object.assign({}, opts, { noFill: true }); }
     let gu = null;
