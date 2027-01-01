@@ -178,6 +178,7 @@
     const md = (x, end) => { const s0 = S(x); if (!/^\d{6}$/.test(s0)) return ''; const d = end ? new Date(Date.UTC(+s0.slice(0, 4), +s0.slice(4, 6), 0)).getUTCDate() : 1; return `${s0.slice(0, 4)}.${s0.slice(4, 6)}.${String(d).padStart(2, '0')}`; };
     const per = v.from && v.to ? `${md(v.from)}~${md(v.to, 1)} 계약(신고가 끝난 달까지)` : '';   // 달이 아니라 실제 날짜(대표 12/20)
     const out = [{ t: `${clean(v.area || '')} ${clean(v.kindKo || '')} 거래 수`, v: `${(+v.now).toLocaleString('ko-KR')}건`, s: per, kind: clean(v.kindKo || ''), basis: '' }];
+    const P = v.period; if (P && P.n != null) { out.unshift({ t: `${clean(v.area || '')} ${clean(v.kindKo || '')} 물어본 기간 거래 수`, v: `${(+P.n).toLocaleString('ko-KR')}건`, s: `${md(P.from)}~${md(P.upto, 1)} 계약`, kind: clean(v.kindKo || ''), basis: '' }); if (P.yago != null) out.splice(1, 0, { t: '물어본 기간의 1년 앞 같은 달들 거래 수', v: `${(+P.yago).toLocaleString('ko-KR')}건`, s: '', kind: clean(v.kindKo || ''), basis: '' }); }
     if (v.yago != null) out.push({ t: '1년 전 같은 때 거래 수', v: `${(+v.yago).toLocaleString('ko-KR')}건`, s: '', kind: clean(v.kindKo || ''), basis: '' });
     if (v.pct != null) out.push({ t: '1년 전보다', v: `${v.pct > 0 ? '+' : ''}${v.pct}%`, s: '', kind: clean(v.kindKo || ''), basis: '' });
     return out;

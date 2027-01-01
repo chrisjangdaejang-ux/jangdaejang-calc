@@ -151,7 +151,7 @@
     const owners = gap.filter(x => /(소유권이전|소유권보존)/.test(x.purpose || '') && !/(가등기|청구권|말소)/.test(x.purpose || ''));
     const last = owners[owners.length - 1];
     if (last) out.push({ k: 'last', t: `최근 소유권 이전: ${last.at}${last.cause ? ` · ${last.cause}` : ''}`, s: /(경매|공매)/.test(last.cause) ? '경매·공매로 주인이 바뀐 집이에요. 이전 권리가 정리됐는지 확인해요.' : /(증여|상속)/.test(last.cause) ? '돈을 주고 사지 않고 물려받은 집이에요. 집주인의 실제 자금 사정을 확인해요.' : '최근 주인이 바뀐 시점과 이유예요.' });
-    const t = today || new Date().toISOString().slice(0, 10), y2 = `${+t.slice(0, 4) - 2}${t.slice(4)}`;
+    const t = today || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), y2 = `${+t.slice(0, 4) - 2}${t.slice(4)}`;
     const recent = owners.filter(x => x.at >= y2 && /소유권이전/.test(x.purpose));
     if (recent.length >= 2) out.push({ k: 'flip', lv: 'r', t: `최근 2년 동안 주인이 ${recent.length}번 바뀌었어요`, s: '짧은 기간에 소유자가 자주 바뀐 집은 전세 사기 사례에서 자주 보이는 신호예요. 집주인과 거래 경위를 꼭 확인해요.' });
     return out;

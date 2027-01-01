@@ -305,7 +305,7 @@
     o = o || {};
     const P = want(t) || parse(t); if (!P) return null;
     let j = null; try { j = await lookup(P.addr, E); } catch (e) { j = null; }
-    const today = String((E && E.today) || new Date().toISOString().slice(0, 10)).replace(/\D/g, '');
+    const today = String((E && E.today) || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)).replace(/\D/g, '');
     /* 창구가 응답하지 않을 때, 주소 말고도 단지 이름 같은 말이 있으면('대치동 316번지 은마 공시가격') 기존 경로가 이어 받게 */
     const restW = String(t || '').replace(P.addr, ' ').replace(/번지|시세|얼마|가격|매매가|알려\s*주?(세요|줘)?|주세요|좀|정보|조회|확인|이에요|인가요|[?？.!~]/g, ' ').replace(/\s+/g, '').trim();
     if ((!j || (!j.ok && j.err !== 'notfound' && j.err !== 'addr')) && restW.length >= 2) return null;

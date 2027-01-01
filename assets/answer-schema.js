@@ -107,10 +107,11 @@
       if (x.tool === 'trade_volume' && Array.isArray(v.monthly) && v.monthly.length >= 3) {
         const m = v.monthly.filter(p => Array.isArray(p) && /^\d{6}$/.test(String(p[0])) && typeof p[1] === 'number');
         if (m.length < 3) continue;
+        const lost = v.monthly.filter(p => Array.isArray(p) && /^\d{6}$/.test(String(p[0])) && p[1] == null).map(p => `${String(p[0]).slice(0, 4)}년 ${+String(p[0]).slice(4, 6)}월`);   // 모르는 달은 막대가 말없이 빠지지 않게
         /* 신고 기한(30일)이 안 끝난 달은 별표 — '10월 계약까지'라면서 11월 막대가 아무 말 없이 나오던 것(12/29 운영 화면). 끝난 달은 도구가 준 기준일 글에서 */
         const end = /(\d{4})년\s*(\d{1,2})월\s*계약까지/.exec(String(x.r.asOf || '')), lastYm = end ? +end[1] * 100 + +end[2] : 0, open = m.filter(p => lastYm && +p[0] > lastYm).map(p => `${+String(p[0]).slice(4, 6)}월`);
         const code = String(v.code || v.sgg || ''), nm = `${v.sd && v.area && v.area.indexOf(v.sd) !== 0 && v.sd !== v.area ? v.sd + ' ' : ''}${v.area || ''}`, key = JSON.stringify([code, v.area, v.kindKo, m]); if (code && out.some(c => c.key === key)) continue;   // 같은 지역을 3개월·6개월로 두 번 조회해도 월별 그래프는 같으므로 하나만(지역 코드까지 같을 때만 — 서울 중구·부산 중구처럼 이름과 건수가 같은 다른 지역은 둘 다)
-        out.push({ key, open: open.length ? `* ${open.join('·')}은 아직 신고 중이라 건수가 늘 수 있어요` : '', type: 'bar', cap: `${nm}${v.dong ? ' 전체' : ''} ${v.kindKo || '거래'} 월별 거래 건수`.trim()   /* 월별 건수는 시·군·구 전체 값 — 읍·면·동 이름을 붙이지 않음(12/22 운영 확인: '제주시 애월읍 … 월별'에 제주시 전체 건수) */, unit: '건', x: m.map(p => `${+String(p[0]).slice(2, 4)}.${+String(p[0]).slice(4, 6)}${lastYm && +p[0] > lastYm ? '*' : ''}`), series: [{ name: '거래 건수', values: m.map(p => p[1]) }], from: 'tool', asOf: String(x.r.asOf || '') });
+        out.push({ key, open: [open.length ? `* ${open.join('·')}은 아직 신고 중이라 건수가 늘 수 있어요` : '', lost.length ? `${lost.join('·')}은 자료를 받지 못해 그래프에서 뺐어요(0건이 아니에요)` : ''].filter(Boolean).join(' · '), type: 'bar', cap: `${nm}${v.dong ? ' 전체' : ''} ${v.kindKo || '거래'} 월별 거래 건수`.trim()   /* 월별 건수는 시·군·구 전체 값 — 읍·면·동 이름을 붙이지 않음(12/22 운영 확인: '제주시 애월읍 … 월별'에 제주시 전체 건수) */, unit: '건', x: m.map(p => `${+String(p[0]).slice(2, 4)}.${+String(p[0]).slice(4, 6)}${lastYm && +p[0] > lastYm ? '*' : ''}`), series: [{ name: '거래 건수', values: m.map(p => p[1]) }], from: 'tool', asOf: String(x.r.asOf || '') });
       }
     }
     return out.filter(validChart).slice(0, 2);
