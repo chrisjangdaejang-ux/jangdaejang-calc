@@ -98,7 +98,8 @@
     const p = j ? post({ action: 'userLogout', s: j.s }).catch(() => {}) : Promise.resolve();
     return p.then(() => { ls.del(LS); ls.del(DIRTY); emit(); track('logout'); });
   }
-  /* 탈퇴 전에 서버에 저장된 내 대화 기록(새 AI 상담 서버 /hist/wipe, 대표 12/15)부터 지움 — 세션이 있어야 해서 userDelete 보다 먼저, 6초 넘게 걸리면 기다리지 않음(못 지워도 365일 안 열면 서버가 알아서 지움) */
+  /* 탈퇴: 구글 서버(userDelete)가 모든 기기의 로그인을 막고, 저장된 곳을 모두 지울 때까지 서버가 이어서 지움(화면을 닫아도).
+     대화 기록은 서버가 대화 기록 서버에 시켜 지우고 확인함 — 여기서 먼저 지워 보는 것은 더 빨리 지우려는 것일 뿐(못 해도 됨) */
   function wipeHist() {
     const j = sess(), w = String(CFG.AI_WORKER_URL || '').replace(/\/+$/, '');
     if (!j || !/^https:\/\/[a-z0-9.-]+\.workers\.dev$/.test(w) || typeof fetch !== 'function') return Promise.resolve(false);

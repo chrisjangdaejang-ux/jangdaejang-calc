@@ -321,7 +321,7 @@ details.msum summary{cursor:pointer;font-weight:700;font-size:15px;min-height:44
 .jps-dir{font-size:12.5px;color:#8A6D17;font-weight:700}
 .jps-note{font-size:13.5px;color:var(--sub2);line-height:1.6;margin:6px 0 0}
 [hidden]{display:none!important}
-.mtabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:var(--gray);border-radius:14px;padding:5px;margin:0 0 14px;max-width:480px}
+.mtabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,4.5em),1fr));gap:6px;background:var(--gray);border-radius:14px;padding:5px;margin:0 0 14px;max-width:480px}
 .mtabs button{font:inherit;font-size:16px;font-weight:700;word-break:keep-all;padding:0 4px;border:0;background:transparent;color:var(--sub2);min-height:46px;border-radius:10px;cursor:pointer}
 .mtabs button.on{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .sharebox{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:14px 0}
@@ -820,7 +820,7 @@ function render(d, map, units){
     <p class="basis">${esc(P.histNote(hist, HT))}</p>
     ${HT.jr.some(v => v > 0) ? `<p class="basis">아래 띠 = 전세가율(전셋값 ÷ 매맷값, 매매·전세 시세가 모두 있는 달만, 점선 = 그 기간 평균). 차트 위를 움직이거나 누르면 그 달 매매·전세·갭(매매 − 전세)·전세가율을 보여 드려요. ${esc(M.JR_BASIS)}이에요(지도·관심 목록·성적표도 같은 기준).</p>` : ''}
     </details>`
-    : `<div class="chead"><h3>가격 추이 (3.3㎡당 가격)</h3><div class="seg2" role="group" aria-label="기간">${[12, 36].map(n => `<button type="button" data-span="${n}" class="${S.span === n ? 'on' : ''}" aria-pressed="${S.span === n}">${n / 12}년</button>`).join('')}</div></div>
+    : `<div class="chead"><h3>가격 추이 (3.3㎡당 가격)</h3><div class="seg2" role="group" aria-label="기간">${[6, 12, 36].map(n => `<button type="button" data-span="${n}" class="${S.span === n ? 'on' : ''}" aria-pressed="${S.span === n}">${n < 12 ? n + '개월' : n / 12 + '년'}</button>`).join('')}</div></div>
     <div class="chart" id="cPrice"></div>
     <div class="legend"><span><i></i>${esc(d.apt)} ${esc(BN(S.band))}</span><span><i class="g"></i>${esc(sggName(d.code))} 아파트 전체</span></div>
     <p class="basis">단위: 3.3㎡당 만 원 · 각 달 값 = 그 달까지 3개월 실거래 3.3㎡당 가격 중간값. 거래가 없던 기간은 점선으로 이어 표시해요. 차트 위를 움직이거나 누르면 그 달 이 단지·${esc(sggName(d.code))} 전체 3.3㎡당 가격과 차이를 보여 드려요.</p>`}
@@ -1096,7 +1096,7 @@ function drawCharts(u, sgg){
     const w = M.histWindow(HT, S.hspan);
     const gu = guOf(u, sgg);
     const sps = M.isSparse(HT.s);
-    P.mountHist($('cPrice'), w, {h: 240, fs: 13.5, sparse: sps, deals: sps ? M.dealSeries(w, u, IX.months) : null, sub: true, cnt: P.cntMap(u, IX.months), gu, ref: CUR.g && CUR.g.hist && CUR.g.hist.mf});
+    P.mountHist($('cPrice'), w, {h: 240, fs: 13.5, sparse: sps, deals: sps ? M.dealSeries(HT, u, IX.months).slice(-w.months.length) : null, sub: true, cnt: P.cntMap(u, IX.months), gu, ref: CUR.g && CUR.g.hist && CUR.g.hist.mf});
     const gn = $('guNote'); if (gn && gu) gn.textContent = P.guNote(gu, w.months[0]);
   }
   const t = M.trend(u, sgg, IX.months, HT ? (S.hspan && S.hspan < 36 ? S.hspan : 36) : S.span);

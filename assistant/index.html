@@ -216,11 +216,11 @@ body{background:var(--page)}
 /* 패널(관심 고르기·내 일정·알림) */
 .pan{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px}
 .pan h2{font-size:17px;margin:0 0 6px;display:flex;align-items:center;gap:8px}
-.pan h2 .x{margin-left:auto;font:inherit;font-size:13.5px;font-weight:700;color:var(--sub2);background:none;border:0;min-height:44px;padding:0 6px;cursor:pointer}
+.pan h2 .x{margin-left:auto;font:inherit;font-size:13.5px;font-weight:700;color:var(--sub2);background:none;border:0;min-height:44px;padding:0 6px;cursor:pointer;flex:none;white-space:nowrap}
 .pan>p{font-size:13.5px;color:var(--sub2);margin:0 0 10px;line-height:1.55}
 .step{border-top:1px solid var(--line2);padding:12px 0 2px}
 .step h3{font-size:15.5px;margin:0 0 8px}.step h3 small{font-size:12.5px;font-weight:600;color:var(--sub3);margin-left:4px}
-.pick{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pick .btn{grid-column:1/-1}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5em),1fr));gap:8px}.pick .btn{grid-column:1/-1}
 .pick select,.pform input,.pform select{width:100%;box-sizing:border-box;font:inherit;font-size:16px;min-height:46px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--text);min-width:0}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .chips .chip{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0 6px 0 12px;border-radius:999px;background:var(--blue-l);color:var(--blue);font-weight:700;font-size:14.5px;border:0}
@@ -234,9 +234,9 @@ body{background:var(--page)}
 .hint{font-size:13px;color:var(--sub2);margin:6px 0 0;line-height:1.55}.hint a{color:var(--blue);font-weight:700}
 .smsg{font-size:13.5px;color:var(--neg);min-height:1em;margin:6px 0 0}
 .save{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.save .btn{flex:1 1 160px}
-.pform{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--gray2);border-radius:12px;padding:10px}
+.pform{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5em),1fr));gap:8px;background:var(--gray2);border-radius:12px;padding:10px}
 .pform label{display:block;font-size:12.5px;font-weight:700;color:var(--sub2);margin:0 0 3px}
-.pform .full{grid-column:1/-1}.pform .btn{width:100%}
+.pform>div{min-width:0}.pform .full{grid-column:1/-1}.pform .btn{width:100%}
 .plan{position:relative;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px}
 .plan.past{opacity:.7}
 .plan .hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-right:58px}
@@ -720,7 +720,7 @@ html body.gchat-on .jtab{display:flex!important}
         </div>
         <!-- 12/18 16:35 대표 휴대폰 시험 알림(대표 카카오 운영자 계정 기기만 — 서버 omTestStatus 가 세션으로 확인) — 아침 8시 발송과 같은 길(Cloudflare 10분 실행 → 원고를 알림에 실어 → 서비스 워커) -->
         <div id="omtBox" hidden>
-          <p class="hint"><b>아침 비서톡 미리 시험</b> · 내일 아침 8시와 똑같은 길로 이 휴대폰(대표 기기)에 시험 알림을 보내요. 10분 안에 와요.</p>
+          <p class="hint"><b>아침 비서톡 미리 시험</b> · 아침 8시 30분 발송과 똑같은 길로 이 휴대폰(대표 기기)에 시험 알림을 보내요. 10분 안에 와요.</p>
           <button type="button" class="btn ghost" id="omtSend">대표 휴대폰 시험 알림 보내기</button>
           <p class="smsg" id="omtMsg" role="status"></p>
         </div>
@@ -969,9 +969,10 @@ html body.gchat-on .jtab{display:flex!important}
       findDanji: function (name) { var AK = window.JDJ_ASK; return AK ? (AK.find || AK.ask)(name).then(function (r) { var s0 = r && r.segs && (r.segs.filter(function (x) { return x.pick || (x.cands || []).length; })[0] || null); return s0 ? { pick: s0.pick, cands: s0.cands, dominant: s0.dominant, loose: !!s0.loose } : null; }).catch(function () { return null; }) : Promise.resolve(null); },
       gongsi: window.JDJ_GONGSI || null,   // 종부세 공시가격 자동 조회(국토교통부 공동주택 공시가격 — engine #162)
       bjd: function () { return UNITS.bjd || (UNITS.bjd = J(SITE + 'assets/bjd.json?v=1')); },   /* 법정동 사전 — 도구가 동 이름(상계동)을 구+동으로(대표 12/24 10:51) */
-      loadSido: function (sid) { return /^s\d\d$/.test(String(sid)) ? (UNITS['sd' + sid] || (UNITS['sd' + sid] = J(RAW + sid + '.json').then(function (j) { return (j && j.units) || []; }))) : Promise.resolve([]); },   /* 지역 순위(region_rank) */
+      loadSido: function (sid) { return /^s\d\d$/.test(String(sid)) ? (UNITS['sd' + sid] || (UNITS['sd' + sid] = J(RAW + sid + '.json').then(function (j) { if (!(j && Array.isArray(j.units) && j.units.length)) delete UNITS['sd' + sid]; return (j && j.units) || []; }))) : Promise.resolve([]); },   /* 지역 순위(region_rank) */
       loadNR: function (f, code) { var k = 'nr' + f + code; return /^(comm|bmap|land|offi|villa|house|rent|rent\/v|rent\/o|rent\/d)$/.test(String(f)) && /^(\d{5}|index)$/.test(String(code)) ? (UNITS[k] || (UNITS[k] = J(RAW + f + '/' + code + '.json').then(function (j) { if (!j) delete UNITS[k]; return j || null; }))) : Promise.resolve(null); },   /* 비주거 순위(nonres_rank — 58 문서 3순위) */
-      loadAux: function (p) { var k = 'ax' + p, RE = (window.JDJ_ADATA && window.JDJ_ADATA.AUX_RE) || /^(poi\/s\d\d|s\d\d_xy)$/; return RE.test(String(p)) ? (UNITS[k] || (UNITS[k] = J(RAW + p + '.json').then(function (j) { if (!j) delete UNITS[k]; return j || null; }))) : Promise.resolve(null); },   /* 예산·통근 단지 찾기(budget_search): 역 위치·단지 위치 공개 자료 · 모든 자료 연결(12/15 — future_value·supply_info·danji_facility·future_plans 덧붙임: asst-data-tools.js AUX_RE 허용 목록의 공개 파일만) */
+      forget: function (p) { p = String(p); delete UNITS['ax' + p]; delete UNITS['sd' + p]; var i = p.lastIndexOf('/'); if (i > 0) delete UNITS['nr' + p.slice(0, i) + p.slice(i + 1)]; },   /* 개수가 색인과 다른 파일은 기억을 버리고 다음에 다시 받음 */
+      loadAux: function (p) { var k = 'ax' + p, RE = (window.JDJ_ADATA && window.JDJ_ADATA.AUX_RE) || /^(poi\/s\d\d|s\d\d_xy)$/; return RE.test(String(p)) ? (UNITS[k] || (UNITS[k] = J(RAW + p + '.json').then(function (j) { var e = function (x) { return x && typeof x === 'object' && !Object.keys(x).length; }; if (!j || e(j) || e(j.units) || e(j.u) || e(j.b)) delete UNITS[k]; return j || null; }))) : Promise.resolve(null); },   /* 빈 응답은 기억하지 않고 다음에 다시 받음 · 예산·통근 단지 찾기(budget_search): 역 위치·단지 위치 공개 자료 · 모든 자료 연결(12/15 — future_value·supply_info·danji_facility·future_plans 덧붙임: asst-data-tools.js AUX_RE 허용 목록의 공개 파일만) */
       loadUnits: function (code) { return UNITS[code] || (UNITS[code] = J(RAW + 'price/' + code + '.json').then(function (j) { return (j && j.units) || []; })); },
       /* 단지 전세·전세가율(recent_trades jeonse·jeonseRatio — 12/16 coverage-v1 '은마 전세가율'): 공개 전월세 자료. 단지 조각 rent/q/{구}/{(동|이름) 해시 % 8}.json 먼저(asst-card.js rentQ·guide.js rentDj 와 같은 식), 없으면 구 파일 */
       loadRent: function (code) { return /^\d{5}$/.test(String(code)) ? (UNITS['rent' + code] || (UNITS['rent' + code] = J(RAW + 'rent/' + code + '.json').then(function (j) { if (!j) delete UNITS['rent' + code]; return j || null; }))) : Promise.resolve(null); },
@@ -1298,7 +1299,9 @@ html body.gchat-on .jtab{display:flex!important}
     });
     return out;
   }
-  function newsNum(title) { var m = String(title).match(/[\d][\d,.]*\s*(?:가구|세대|곳|건|억(?:\s*[\d,]+만)?\s*원?|만\s*원|%|%p|개|채)/g); return m ? m.slice(0, 2).join(' · ') : ''; }
+  /* 제목에서 큰 숫자 뽑기. 1/1 대표 화면: '1세대 1주택 … 14억원'에서 가구 구분인 '1세대'가 수량처럼 떴음('1세대 · 14억원').
+     지우는 것은 세법의 '1세대 N주택·다주택'뿐(뒤가 '주택형'이면 평면 종류라 남김). '실손'과 한 자리 세대가 함께 있으면 보험 이름인지 가구 수인지 제목만으로 알 수 없어 장식 숫자를 아예 띄우지 않음 — 제목·본문은 그대로 보임(ChatGPT #1016) */
+  function newsNum(title) { var t = String(title); if (/실손/.test(t) && /(^|[^\d,.])\d\s*세대/.test(t)) return ''; t = t.replace(/(^|[^\d,.])1\s*세대\s*(?:\d+\s*주택(?!\s*형)|다주택)/g, '$1 '); var m = t.match(/[\d][\d,.]*\s*(?:가구|세대|곳|건|억(?:\s*[\d,]+만)?\s*원?|만\s*원|%|%p|개|채)/g); return m ? m.slice(0, 2).join(' · ') : ''; }
   function omBody(m) {
     var H = function (t) { return OMX ? OMX.html(t) : esc(t); }, t = String(m.t || '');
     if (!m.at || dk(m.at) !== TODAY) return H(t).replace(/(^|\n)(출처\s*[:：][^\n]*)/g, '$1<details class="om-src"><summary>출처 보기</summary>$2</details>');
@@ -2120,7 +2123,7 @@ html body.gchat-on .jtab{display:flex!important}
        기록이 없을 때는 '떴다면 정상(기록은 늦게 올 수 있음) · 안 떴을 때만 설정 확인', 늦게 들어온 기록은 '도착 확인(N분 늦게 기록됨)' */
     var show = function (r, ack, late) {
       if (!r.n) return msg('보낼 대표 기기가 없어요. 위 [휴대폰 알림 켜기]를 대표 계정으로 로그인한 상태에서 다시 눌러 주세요.' + (r.noKey ? ' (알림은 켜져 있지만 열쇠가 없는 기기 ' + r.noKey + '대 — 이 화면을 한 번 열면 자동으로 채워져요)' : ''));
-      msg(r.okN ? (ack ? '도착 확인: 휴대폰이 시험 알림을 받았어요(' + hhmm(ack) + ')' + (late ? ' — 기록은 ' + late + '분 늦게 들어왔어요' : '') + '. 내일 아침 8시 비서톡도 같은 길로 와요.' : '대표 기기 ' + r.n + '대 중 ' + r.okN + '대에 보냈어요. 휴대폰에 알림이 떴다면 정상이에요(받은 기록은 휴대폰이 다시 연결될 때 늦게 들어올 수 있어요). 알림이 뜨지 않았을 때만 휴대폰 설정 → 애플리케이션 → 이 앱(또는 Chrome) → 알림이 허용돼 있는지만 봐 주세요.') + (r.gone ? ' 받을 수 없게 된 기기 ' + r.gone + '대가 있어요.' : '') : '대표 기기 ' + r.n + '대에 보냈지만 받지 못했어요. 위 [휴대폰 알림 켜기]를 다시 누른 뒤 한 번 더 시험해 주세요.');
+      msg(r.okN ? (ack ? '도착 확인: 휴대폰이 시험 알림을 받았어요(' + hhmm(ack) + ')' + (late ? ' — 기록은 ' + late + '분 늦게 들어왔어요' : '') + '. 아침 8시 30분 비서톡도 같은 길로 와요.' : '대표 기기 ' + r.n + '대 중 ' + r.okN + '대에 보냈어요. 휴대폰에 알림이 떴다면 정상이에요(받은 기록은 휴대폰이 다시 연결될 때 늦게 들어올 수 있어요). 알림이 뜨지 않았을 때만 휴대폰 설정 → 애플리케이션 → 이 앱(또는 Chrome) → 알림이 허용돼 있는지만 봐 주세요.') + (r.gone ? ' 받을 수 없게 된 기기 ' + r.gone + '대가 있어요.' : '') : '대표 기기 ' + r.n + '대에 보냈지만 받지 못했어요. 위 [휴대폰 알림 켜기]를 다시 누른 뒤 한 번 더 시험해 주세요.');
     };
     var watch = function () {
       clearTimeout(poll);
@@ -2151,7 +2154,7 @@ html body.gchat-on .jtab{display:flex!important}
       }).then(function (r) {
         if (r === undefined) return;
         if (!r || !r.ok) return msg(r && r.err === 'limit' ? '오늘 시험은 5번까지예요. 내일 다시 해 주세요.' : '요청하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
-        msg('요청했어요. 10분 안에 이 휴대폰에 시험 알림이 와요(아침 8시 발송과 같은 길로 보내요).'); watch();
+        msg('요청했어요. 10분 안에 이 휴대폰에 시험 알림이 와요(아침 8시 30분 발송과 같은 길로 보내요).'); watch();
       }).catch(function () { msg('요청하지 못했어요. 잠시 뒤 다시 눌러 주세요.'); });
     });
   })();

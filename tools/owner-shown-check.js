@@ -14,7 +14,8 @@ function plan(om, st, today, now, kstMin, omAt) {
   }
   const mine = st.ledger.filter(x => x.mid === om.id && x.msha === om.sha256);
   if (!mine.length) {
-    if (now - (omAt || 0) >= 30 * MIN) return { ok: false, why: '오늘 원고 ' + om.id + ' 가 올라온 지 30분이 넘었는데 발송 기록 없음' };
+    const from = Math.max(omAt || 0, now - (kstMin - 510) * MIN);   // 발송은 08:30(12/30) — 그 전에 올라온 원고는 08:30부터 셈
+    if (now - from >= 30 * MIN) return { ok: false, why: '오늘 원고 ' + om.id + ' 가 올라오고 발송 시각(08:30)이 30분 넘게 지났는데 발송 기록 없음' };
     return { ok: true, why: '오늘 원고 ' + om.id + ' 발송 대기(30분 안)' };
   }
   const live = mine.filter(x => x.status === 'accepted' || x.status === 'claimed');
@@ -98,7 +99,7 @@ function verdict(p, st, today) {
   if (p.kind !== 'no_msg') return { code: 1, label: '표시 실패', why: p.why };
   const dayOf = ms => new Date(Number(ms || 0) + 9 * 3600000).toISOString().slice(0, 10);
   const held = ((st && st.log) || []).filter(e => e && e.mid === 'premsg' && /^hold:/.test(String(e.result || '')) && dayOf(e.at) === today);
-  if (!held.length) return { code: 1, label: '원고 부재 + 서버 점검 기록 없음', why: p.why + ' — 서버의 06:40·07:30 원고 점검 기록도 없음(서버·예약 실행 확인 필요)' };
+  if (!held.length) return { code: 1, label: '원고 부재 + 서버 점검 기록 없음', why: p.why + ' — 서버의 07:50·08:20 원고 점검 기록도 없음(서버·예약 실행 확인 필요)' };
   const hm = ms => new Date(Number(ms || 0) + 9 * 3600000).toISOString().slice(11, 16);
   return { code: 0, label: '원고 부재(보류) — 시스템 표시 실패 아님', why: p.why + ' — 서버가 ' + held.map(e => hm(e.at)).join('·') + ' 점검에서 보내지 않음(대체물 없음)을 기록' };
 }

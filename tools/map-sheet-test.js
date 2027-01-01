@@ -17,7 +17,7 @@ check('3단계 CSS(중간·펼침·작게)', /\.sheet\.st-peek>:not\(\.shead\)/.
 check('단계 바꾸기 함수 · 중간 = 화면 60%', /function setSheet\(st, anim(, fit)?\)/.test(map) && /setSheet\(SH\.want \|\| SH\.st, false, true\)/.test(map) && /innerHeight \* 0\.6/.test(map));
 check('손잡이 끌기(pointer) · 누르기 · 키보드', /addEventListener\('pointerdown'/.test(map) && /tapNext/.test(map) && /e\.detail === 0/.test(map));
 check('중간 단계에서 카드 안 스크롤하면 펼침', /SH\.st === 'mid' && !DRAG && el\.scrollTop > 6/.test(map));
-check('뒤로 가기 = 카드 닫기(기록 한 칸)', /history\.pushState\(\{ jms: 1 \}/.test(map) && /addEventListener\('popstate'/.test(map) && /closeSheet\(true\)/.test(map));
+check('뒤로 가기 = 카드 닫기(기록 한 칸)', (/history\.pushState\(stkState\(\)/.test(map) && /stkPush\('card'\)/.test(map)) && /addEventListener\('popstate'/.test(map) && /closeSheet\(true\)/.test(map));
 check('결과로 돌아가기는 카드 기록 칸까지 건너뜀', /history\.go\(-n\)/.test(map));
 check("카드 열리면 '집예보 소식' 띠 숨김", /body\.has-sheet \.mtop \.jas-top\{display:none!important\}/.test(map));
 check('PC 옆 패널: 맨 위부터 전체 높이 · 검색 칸은 비킴', /body\.jm-full\.has-sheet \.sheet\{top:0\}/.test(map) && /body\.has-sheet \.mtop\{left:400px\}/.test(map));
@@ -28,12 +28,32 @@ check('price-sheet.js 는 mine-core.js 뒤', map.indexOf('mine-core.js') < map.i
 check('카드 순서: 최근 시세 → 최근 실거래 → 학군·생활·시설(대표 12/6 화면 배열 원칙) · 점수 없으면 미래가치 줄 없음', map.indexOf('<dt>최근 시세</dt>') < map.indexOf('id="trV"') && map.indexOf('id="trV"') < map.indexOf('id="lfrK"') && !map.includes('이 평형은 미래가치 점수 자료가 없어요'));
 /* 대표 12/25 19:44 '매매 전세등 시세그래프 왜 없어졌지?' — 단지 카드 최근 실거래 위에 시세 그래프(시세 한눈에와 같은 그리기·같은 자료) */
 check('카드 시세 그래프: 최근 실거래 위 · cardTrades 가 그래프를 부름', /<div class="mc" id="mcV">[\s\S]{0,200}<h3 class="sec">최근 실거래/.test(map) && /cardChart\(d, b, u, g\);/.test(map));
-check('그래프: 매매·전세·월세 탭 + 1년·3년·5년·전체 기간', /\[\['s', '매매'\], \['j', '전세'\], \['w', '월세'\]\]/.test(map) && /\[\[12, '1년'\], \[36, '3년'\], \[60, '5년'\], \[0, '전체'\]\]/.test(map));
-check('그래프: price-sheet 그리기 함수 재사용(mount·tipFn·eok) · 거래 없는 달은 끊김(maxGap 1·noFill)', /P\.mount\(box, \{[\s\S]{0,600}maxGap: 1, noFill: true/.test(map) && /P\.tipFn\(\{ months, rows, noFill: true/.test(map));
+check('그래프: 매매·전세·월세 탭 + 6개월·1년·3년·5년·전체 기간', /\[\['s', '매매'\], \['j', '전세'\], \['w', '월세'\]\]/.test(map) && /\[\[6, '6개월'\], \[12, '1년'\], \[36, '3년'\], \[60, '5년'\], \[0, '전체'\]\]/.test(map));
+check('그래프: price-sheet 그리기 함수 재사용(mount·tipFn·eok) · 거래 없는 달은 옅은 점선으로 잇고 긴 공백은 글로(대표 1/1)', (map.match(/noFill: true, gapK: /g) || []).length === 4 && !/maxGap: 1/.test(map) && /P\.tipFn\(\{ months, rows, noFill: true/.test(map));
 check('그래프: 매매·전세 = 전체 기간 시세(price/h loadHist·histOf) — 최근 거래 없어도 과거 거래로 · 월세 = 전월세 자료 월별', /P\.loadHist\(g\)\.then\(h => \{ hist = h \? P\.histOf\(g, h, u\)/.test(map) && /R0\(\)\.series\(r\.u, meta\)/.test(map));
 check('그래프 탭 = 지도 매매·전세·월세 고른 것으로 시작 · 아래 실거래 표 탭과 서로 맞춤', /MC\.dl = S\.dl === 'j' \|\| S\.dl === 'w' \? S\.dl : 's'/.test(map) && /data-jps-kind="\$\{KD\[MC\.dl\]\}"/.test(map) && /DK\[t\.dataset\.jpsKind\]/.test(map));
 check('price-sheet 공용 함수 내보냄(mount·tipFn·eok·loadHist·histOf)', ['mount', 'tipFn', 'eok', 'loadHist', 'histOf'].every(k => new RegExp('const API = \\{[^}]*\\b' + k + '\\b').test(read('assets/price-sheet.js'))));
-check('그래프 값 표기: 최근 3개월 가운데값 명시 · 계약 없는 달은 연한 점선(dash) · 실제 마지막 계약일', /최근 3개월 가운데값/.test(map) && /\{ a, c, w: 1\.8, dash: true, op: 0\.5 \}/.test(map) && /실제 마지막 매매 계약/.test(map) && /P\.cntMap\(u, IX\.months\)/.test(map));
+check('그래프 값 표기: 최근 3개월 가운데값 명시 · 실제 계약이 있는 달만 값 · 실제 마지막 계약일', /최근 3개월 가운데값/.test(map) && (map.match(/lines: \[\{ a: real, c, w: 2\.5(?:, unk)? \}\]/g) || []).length === 3 && /옅은 점선 = 값과 값을 이은 선/.test(map) && !/점선[^<]{0,12}계약이 없던/.test(map) && /실제 마지막 매매 계약/.test(map) && /P\.cntMap\(u, IX\.months\)/.test(map));
+check('카드 그래프: 실제 계약 수를 아는 달이 전부일 때만 그 달 실제 계약이라고 말함 — 전세·월세·옛 매매는 이어질 수 있다고 밝힘(#1019)', /prev: known === months\.length/.test(map) && /\$\{known === months\.length \? '<span class="mc-lg"><i class="s"><\/i>진한 점/.test(map) && /계약이 없는 달에도 앞선 계약으로 이어질 수 있어요/.test(map) && /const known = cnt \? /.test(map));
+{ const src = /function kindSeries\(list, deal, kind, end\)\{[\s\S]*?\n\}/.exec(map)[0], MC0 = require('../assets/mine-core.js'), KSR = new Function('M', src + '; return kindSeries;')(MC0);
+  const mk = d => ({ d, amt: 50000, dep: 30000, rent: 100, area: 30, land: 60 }), L = [mk('20250110'), mk('20240810')], last6 = x => x.real.slice(-6).some(v => v > 0);
+  const bad = []; for (const k of ['o', 'v', 'd']) for (const dl of ['s', 'j', 'w']) { const a = KSR(L, dl, k, '202612'), b = KSR(L.concat(mk('20261205')), dl, k, '202612'); if (a.months[a.months.length - 1] !== '202612' || last6(a) || !last6(b) || a.real.filter(v => v > 0).length !== 2) bad.push(k + dl); }
+  check('[6개월]은 자료 기준 달부터 거꾸로 — 마지막 거래가 오래된 건물이 옛 6개월을 보여 주지 않음(#1019, 3종×매매·전세·월세)', !bad.length, bad);
+  check('기준 달을 모르면 예전처럼 마지막 거래 달까지', KSR(L, 's', 'o').months.slice(-1)[0] === '202501'); }
+{ /* 기간 단추가 빈 화면에서도 눌리는지: 실제 kindSeries·kindChart 를 모의 화면으로 실행(#1019) */
+  const s1 = /function kindSeries\(list, deal, kind, end\)\{[\s\S]*?\n\}/.exec(map)[0], s2 = /function kindChart\(\)\{[\s\S]*?\n\}/.exec(map)[0], M1 = require('../assets/mine-core.js'), PS = require('../assets/price-sheet.js'), bad = [];
+  const run = (kind, deal, list, span) => { const box = { innerHTML: '', insertAdjacentHTML(w, h) { this.innerHTML += h; }, querySelectorAll: () => [] }, el = { innerHTML: '', onclick: null, querySelector: () => box }, it = { kind, dong: 'x동' }, KG = { it, deal, list, span };
+    new Function('M', 'window', '$', 'KSEL', 'KG', 'IX', 'esc', 'ymdK', 'houseRentChart', s1 + s2 + ';kindChart();')(M1, { JDJ_PRICE: Object.assign({}, PS, { mount: (b, sp) => { b.innerHTML = PS.plot(sp, 390).html; b.sp = Object.assign({}, sp); } }) }, () => el, it, KG, { months: ['202612'] }, x => String(x), x => x, () => {});
+    return { el, box, KG }; };
+  const mk = (d, o) => Object.assign({ d, amt: 50000, dep: 30000, rent: 100, area: 30, land: 60 }, o), old = [mk('20250110'), mk('20240810')];
+  for (const k of ['o', 'v', 'd']) for (const dl of ['s', 'j', 'w']) { const r = run(k, dl, old, 6); if (!/이 기간엔 .* 계약이 없었어요/.test(r.box.innerHTML) || typeof r.el.onclick !== 'function') { bad.push(k + dl); continue; }
+    r.el.onclick({ target: { closest: () => ({ dataset: { kgs: '60' } }) } }); if (r.KG.span !== 60 || !/<svg/.test(r.box.innerHTML)) bad.push(k + dl + '5y'); }
+  check('빈 6개월 화면에서 [5년]을 누르면 그래프가 나옴(3종×3계약)', !bad.length, bad);
+  const bc = []; for (const k of ['o', 'v', 'd']) for (const dl of ['s', 'j']) { const z = mk('20261215', { area: 0, land: 0 }), one = run(k, dl, [z, mk('20261012')], 6).box.sp, two = run(k, dl, [z, mk('20261220'), mk('20261012')], 6).box.sp, A = one.tip(one.months.length - 1), B = two.tip(two.months.length - 1);
+    if (A.cnt !== 1 || !/면적 정보가 없어/.test(A.rows[0].v) || A.empty || B.cnt !== 2 || B.rows[0].none) bc.push([k + dl, A.cnt, A.rows[0].v, B.cnt]); }
+  check('신고 건수는 면적이 없는 계약까지 셈, 값은 면적 정보 없음으로(3종×2계약)', !bc.length, bc);
+  const na = run('o', 's', [mk('20261205', { area: 0 }), ...old], 6).box.innerHTML; check('면적이 없어 값을 못 내는 계약은 계약 없음이라고 하지 않음', /면적 정보가 없어/.test(na) && !/계약이 없었어요/.test(na), na.slice(0, 120));
+  const nb = run('o', 's', [mk('20261205', { area: 0 })], 36).box.innerHTML; check('계약이 모두 면적 없음이어도 계약 없음이라고 하지 않음', /면적 정보가 없어/.test(nb), nb.slice(0, 120)); }
 check('시험용 자료 있음', ['index.json', 's00.json', 's00_xy.json', 'price/11140.json'].every(f => fs.existsSync(path.join(FIX, f))));
 console.log(`지도 단지 카드 코드 확인: ${pass}개 통과, ${fail}개 실패`);
 
