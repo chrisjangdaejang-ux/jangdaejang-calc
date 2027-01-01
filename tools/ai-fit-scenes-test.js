@@ -29,6 +29,8 @@ const S = [
   ['세로: 화면에 고정된 창이 화면보다 김', `<div style="position:fixed;top:0;left:0"><div style="height:1200px">설명</div><button>확인</button></div>`, 1],
   ['세로: 화면에 고정됐지만 안에서 밀림', `<div style="position:fixed;inset:0;overflow-y:auto"><div style="height:1200px">설명</div><button>확인</button></div>`, 0],
   ['접힌 칸(details)', `<details><summary>더 보기</summary>${P(5)}</details>`, 0],
+  ['접힌 칸(details 바로 아래 글 — PC 옆 칸 안내)', '<div style="height:60px;overflow-y:auto"><div style="height:70px">설명</div><details><summary>숫자 출처</summary>숫자는 모두 공개 자료예요. 길게 이어지는 안내 글이라 여러 줄이 되고 펼쳐야 보여요.</details></div>', 0],
+  ['펼친 details 바로 아래 글이 잘림', '<div style="height:40px;overflow:hidden"><details open><summary>숫자 출처</summary>숫자는 모두 공개 자료예요. 길게 이어지는 안내 글이라 여러 줄이 되고 펼쳐야 보여요. 더 이어져요.</details></div>', 1],
   ['접힌 칸(높이 0 + 펼치기 단추)', `<button aria-expanded="false" aria-controls="f1">주의할 점</button><div id="f1" style="height:0;overflow:hidden">${P(5)}</div>`, 0],
   ['접힌 칸(일부만 보임 + [더 보기])', `<div><div style="height:50px;overflow:hidden">${P(8)}</div><button>더 보기</button></div>`, 0],
   ['이미 펼쳤는데도 잘림', `<button aria-expanded="true" aria-controls="f2">접기</button><div id="f2" style="height:50px;overflow:hidden">${P(8)}</div>`, 1],
