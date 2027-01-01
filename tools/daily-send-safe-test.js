@@ -8,7 +8,7 @@ let pass = 0, fail = 0;
 const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  실패:', n, got === undefined ? '' : JSON.stringify(got).slice(0, 500)); } };
 const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('hex'), hex = i => sha('dev' + i).slice(0, 32);
 const T0 = Date.parse('2026-12-28T23:30:00Z'), DAY = '2026-12-29', MIN = 60000;   // 12/29 08:30 KST
-const TOK = 'safe-test-token-000000000000000', KY = JSON.stringify({ p: 'P', a: 'A' });
+const TOK = 'safe-test-token-000000000000000', KY = JSON.stringify((() => { const e = crypto.createECDH('prime256v1'); e.generateKeys(); return { p: e.getPublicKey().toString('base64url'), a: crypto.randomBytes(16).toString('base64url') }; })());   // 앱 알림은 실제로 잠가야 하므로 진짜 모양의 키
 const GS = fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8');
 const cut = (a, b) => { const i = GS.indexOf(a), j = GS.indexOf(b, i); if (i < 0 || j < 0) throw Error('원문 없음: ' + a); return GS.slice(i, j); };
 const SRC = ["const pushKeyUsable = p => p !== 'BAD';" /* 이 시험의 키는 글자 표시용 — 키 모양 판정은 push-badkey-1229-test.js */, cut('const SH_PUSH = ', 'const PUSH_KEEP_DAYS'), cut('function pushRows(', 'function pushCodes('), cut('function pushDispatch(', '/* v169 원고를 알림에 직접'), cut('function withLock(', 'function uSheet('), cut('function omSendWindow(', 'function omCfFirst('), cut('const DAILY_MID = ', '/** 신청·바꾸기 {e:'), cut('function pushTraceHas(', '/** 앱을 열었다는 표시')].concat(/function parseJ\(/.test(cut('const SH_PUSH = ', '/** 신청·바꾸기 {e:')) ? [] : ['function parseJ(t, d) { try { const j = JSON.parse(t); return j == null ? d : j; } catch (e) { return d; } }']).join('\n');
@@ -308,7 +308,7 @@ const OK = { ok: true, code: 201 }, REJ = { ok: false, code: 429 };
     await change('이미 보낸 기기가 탈퇴해 줄이 당겨져도 누락 0', 12, R => { R.splice(R.findIndex(J(1)), 1); }, F => F.dev() === 12);
     await change('고정 대표 번호가 10번으로 바뀜 → 10번 안 보냄', 12, (R, G) => { G.props.PUSH_TEST_DEVICE_ID = hex(10); }, without(10), { props: { PUSH_TEST_ENABLED: '1', PUSH_TEST_DEVICE_ID: hex(99) } });
     await change('키 삭제 → 안 보냄', 12, R => { R.find(J(6))[7] = ''; }, without(6));
-    await change('키 변경 → 새 키로 보냄', 12, R => { R.find(J(11))[7] = JSON.stringify({ p: 'NEW', a: 'A' }); }, (F, G, k) => F.dev() === 12 && k[11] === 'NEW' && k[5] === 'P');
+    await change('키 변경 → 새 키로 보냄', 12, R => { R.find(J(11))[7] = JSON.stringify({ p: 'NEW', a: 'A' }); }, (F, G, k) => F.dev() === 12 && k[11] === 'NEW' && k[5] === JSON.parse(KY).p);
     await change('다음 묶음 하나 앞 경계(5번 = 바로 다음 묶음 첫 기기) 아침 끔', 12, R => { R.find(J(5))[2] = 0; }, without(5));
     await change('보내는 중 새로 신청한 기기 · 아침을 다시 켠 기기도 받음', 12, R => { R.push(row(50)); R.find(J(3))[2] = 1; }, F => F.dev() === 13);
     await change('200대 중 뒤 100대가 한꺼번에 아침 끔 → 100대만', 200, R => { R.forEach((r, i) => { if (i >= 100) r[2] = 0; }); }, F => F.dev() === 100 && Object.keys(F.cnt).every(i => i < 100));
