@@ -283,12 +283,16 @@
     const st = dongStem(d.dong), dn = normLight(String(d.dong || '').split(/\s+/).pop()), jb = String(d.jibun || '');
     /* 읍·면 이름도 동 낱말로('표선면 표선리 루첸시아표선IBEDU'·'표선면 루첸시아' → 못 찾던 것, 1/1 화면 실사용 시험 전월세): 동이 '○○읍 ○○리'·'○○면 ○○리' 두 낱말이면 앞 낱말도 */
     const dws = String(d.dong || '').trim().split(/\s+/).slice(0, -1).filter(w => /[읍면]$/.test(w)).map(normLight);
-    let used = false;
+    let used = false, usedEM = false;
     const rest = toks.filter(t => {
       const n = normLight(t);
-      if (n && (n === dn || dws.indexOf(n) >= 0 || (st.length >= 2 && n === normLight(st)) || (jb && t === jb))) { used = true; return false; }
+      if (n && (n === dn || (st.length >= 2 && n === normLight(st)) || (jb && t === jb))) { used = true; return false; }
+      if (n && dws.indexOf(n) >= 0) { usedEM = true; return false; }
       return true;
     });
+    /* 읍·면 이름만 뗀 경우(#1023 ChatGPT): ① 남은 글이 없으면(주소만 '와부읍 와부읍') 예전처럼 안 찾음 — 두 글자 색인에 읍·면이 없어 전량 비교와 달라지지 않게
+       ② 남은 첫 낱말이 다른 리 이름이면('와부읍 덕소리 건영덕소리버파크' → 도곡리 단지) 안 찾음 — 리 조건을 이름 글자에 흡수하지 않게 */
+    if (!used && usedEM) { if (!rest.length || (rest.length >= 2 && /^[가-힣]{1,5}리$/.test(rest[0]))) return null; used = true; }
     if (!used) return null;
     if (!rest.length) return 2;
     const rq = rest.join(' ');
