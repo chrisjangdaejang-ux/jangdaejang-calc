@@ -15619,6 +15619,7 @@ function pushSub(b) {
     if (own !== null) sh.getRange(i + 2, 9).setValue(own);
     if (!chg && String(rows[i][9] || '') !== ac) sh.getRange(i + 2, 10).setValue(ac);   // 로그인·로그아웃이 바뀌면 표식도(서비스 워커가 스스로 알린 주소 바뀜에는 세션이 없어 그대로)
     if (own === 1) { try { sh.getRange(i + 2, 7).setValue(today); } catch (x) {} ownerCurBind(id, rows); }   // v204 대표 본인 카카오 확인된 '지금 이 기기' = 대표 기기
+    if (same && /^https:\/\/fcm\.googleapis\.com\/zyapp\//.test(e)) appUrgentMove(prev, id);   // 앱 주소가 바뀐 기기의 오늘 중요 알림 기록도 새 번호로(같은 날 두 번 가지 않게)
     if (!dropPrev()) return { ok: false, code: 'move', err: '알림 주소를 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.' };
     let st = { stale: 0, miss: 0 }; try { st = pushStalePlan(rows[i], pushDailyLedgerGet(P0), ownerTestLedger(P0) || [], id); } catch (x) {}
     return { ok: true, id, k: !!(ky || String(rows[i][7] || '')), o: own === 1 ? 1 : Number(rows[i][8]) === 1 && own !== 0 ? 1 : 0, stale: st.stale };
@@ -15626,6 +15627,7 @@ function pushSub(b) {
   if (!same && !pushIsOpen() && own !== 1 && (Number(b.pv) !== 1 || rows.length >= PUSH_PV_MAX)) return { ok: false, err: '알림은 아직 준비 중이에요.', code: 'closed' };
   if (!same && own !== 1 && rows.length >= PUSH_MAX) { try { bOps('push-full', today, '휴대폰 알림 신청이 ' + PUSH_MAX + '대에 닿음', ['새 신청을 잠시 받지 않아요. 명단을 나눠 담는 작업이 필요해요.']); } catch (x) {} return { ok: false, err: '알림 신청이 잠시 몰렸어요. 조금 뒤 다시 해 주세요.', code: 'full' }; }
   const line = [uKey(id), cellSafe(e), m, g, today, '', today, ky, own === 1 ? 1 : '', chg ? String(rows[pi][9] || '') : ac, same ? String(rows[pi][10] || '') : ''];   // 같은 기기가 주소만 바뀐 것이면 '같은폰' 표시도 이어 감
+  if (same && /^https:\/\/fcm\.googleapis\.com\/zyapp\//.test(e)) appUrgentMove(prev, id);   // 앱 주소가 바뀐 기기의 오늘 중요 알림 기록도 새 번호로(같은 날 두 번 가지 않게)
   if (same && !pushTraceDrop(prev)) return { ok: false, code: 'move', err: '알림 주소를 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.' };   // 예전 번호 기록을 먼저 지움 — 못 지우면 옮기지 않아 다음에 다시 할 수 있음
   if (same) { try { sh.getRange(pi + 2, 1, 1, line.length).setValues([line]); } catch (x) { return { ok: false, code: 'move', err: '알림 주소를 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.' }; } }
   else sh.appendRow(line);
@@ -15788,6 +15790,7 @@ function pushSame(b) {
 const SH_APU = '앱중요발송', APUH = ['날짜', '기기번호', '선점번호', '상태', '시각'], APU_KEEP = 7;
 function appUrgentWindow(now) { const k = new Date(now + 9 * 3600000), m = k.getUTCHours() * 60 + k.getUTCMinutes(); return m >= 18 * 60 + 10 && m < 20 * 60 + 50; }
 function appUrgentRows(sh) { const n = sh ? sh.getLastRow() : 0; return n < 2 ? [] : sh.getRange(2, 1, n - 1, APUH.length).getValues().map((r, i) => ({ i: i + 2, d: r[0] instanceof Date ? ymd(r[0]) : String(r[0]).replace(/^'/, ''), k: String(r[1]), req: String(r[2]), st: String(r[3]) })); }
+function appUrgentMove(prev, id) { const sh = book().getSheetByName(SH_APU); appUrgentRows(sh).forEach(c => { if (c.k === 'k' + prev) sh.getRange(c.i, 2).setValue('k' + id); }); }
 function pushAppUrgent(b) {
   const now = Date.now(), day = ymd(new Date(now)), P = PropertiesService.getScriptProperties(), req = String(b.request || '');
   if (P.getProperty('APP_PUSH_ON') !== '1') return { ok: true, items: [], left: 0, appOff: 1 };
