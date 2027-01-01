@@ -122,6 +122,16 @@ const call = (tool, g, x) => [tool, Object.assign({ kind: 'apt', region: nm(g), 
       /* 지역을 적지 않은 줄: 두 칸이 정확히 뒤집혔을 때만 고치고, 모르는 값은 그대로 */
       const Y = [{ k: '거래가 가운데값', ago: A1.o, now: A1.n, pct: A1.pct, src: 'a', names: [n1] }, { k: '거래가 가운데값', ago: B1.o, now: B1.n, pct: B1.pct, src: 'b', names: [n2] }], am0 = (x, y) => [row(['구분', '1년 전', '최근']), sp(3), row(['첫째', x, y])].join('\n'); t(TB.fixBad(am0(B1.n, B1.o), TB.trendBad(am0(B1.n, B1.o), Y)) === am0(B1.o, B1.n) && !TB.trendBad(am0(B1.o, B1.n), Y).length && !TB.trendBad(am0(B1.n, '9억 9,999만 원'), Y).length, `${n2} 곳을 모르는 줄`); } }
 
+  setSec('15 총액과 3.3㎡당 값을 바꿔 쓴 표·문장');
+  if (TB.trendBad) for (const [a, b] of P.filter((x, k) => process.env.ALL || k % 5 === 1)) { const n1 = sh(a), n2 = sh(b), row = c => `| ${c.join(' | ')} |`, sp = n => row(Array(n).fill('---')), kT = '거래가 가운데값', kE = '전용 3.3㎡당 가운데값', kS = '공급 3.3㎡당 가운데값';
+    const V = g => { const o = priceOf({ region: nm(g) }, 'm') + 13, up = H(nm(g) + 'z') % 2 ? 1.2 : 0.85, f = (k, x) => ({ k, ago: won(Math.round(x)), now: won(Math.round(x * up)), pct: Math.round((up - 1) * 1000) / 10 }); return [f(kT, o), f(kE, o / 9 + 3), f(kS, o / 13 + 7)]; }, A1 = V(a), B1 = V(b), all = A1.concat(B1).flatMap(p => [p.ago, p.now]); if (new Set(all).size < 12) continue;
+    const fk = { area_trades: z => { const r = tab(z); r.value.yoy_pairs = z.region === nm(a) ? A1 : B1; return r; } }, q = `${nm(a)}${jo(nm(a), '과', '와')} ${nm(b)} 아파트 매매 최근 3개월과 1년 전 같은 기간을 총거래가 가운데값 기준으로 표로 비교해줘`, go = async say => last(await talk([{ q, calls: [call('area_trades', a), call('area_trades', b)], say }], { fake: fk }));
+    const one = (h, p1, p2) => [row(['지역', `1년 전 ${h}`, `최근 ${h}`]), sp(3), row([n1, p1.ago, p1.now]), row([n2, p2.ago, p2.now])].join('\n'), both = [row(['지역', '지표', '1년 전', '최근']), sp(4)].concat([[n1, A1], [n2, B1]].flatMap(([n, X]) => X.map(p => row([n, p.k, p.ago, p.now])))).join('\n');
+    for (const [h, i0] of [[kT, 0], [kE, 1], [kS, 2]]) { let r = await go(one(h, A1[i0], B1[i0])); t(r.text.indexOf(one(h, A1[i0], B1[i0])) >= 0 && !r.fix.length, `${n1}·${n2} ${h}: 맞는 표는 그대로`, [r.text, r.fix]);
+      for (const j of [0, 1, 2]) if (j !== i0) { const bad = row([n2, B1[j].ago, B1[j].now]); r = await go(one(h, A1[i0], B1[j])); t(r.text.indexOf(bad) < 0 && r.text.indexOf(row([n1, A1[i0].ago, A1[i0].now])) >= 0 && r.text.indexOf(B1[i0].now) >= 0, `${n2} ${h} 칸에 ${B1[j].k}을 쓴 줄`, r.text); } }
+    let r = await go(both); t(r.text.indexOf(both) >= 0 && !r.fix.length, `${n1}·${n2} 지표를 줄마다 적은 표는 그대로`, [r.text, r.fix]);
+    const sb = `${n2} 거래가 가운데값은 1년 전 ${B1[1].ago}에서 최근 ${B1[1].now}으로 ${B1[1].pct > 0 ? '올랐어요' : '내렸어요'}.`, sg = `${n2} 전용 3.3㎡당 가운데값은 1년 전 ${B1[1].ago}에서 최근 ${B1[1].now}으로 ${B1[1].pct > 0 ? '올랐어요' : '내렸어요'}.`; r = await go(sb); t(r.text.indexOf(sb) < 0, `${n2} 3.3㎡당 값을 거래가라고 한 문장`, r.text); r = await go(sg); t(r.text.indexOf(sg) >= 0 && !r.fix.length, `${n2} 맞는 3.3㎡당 문장은 그대로`, [r.text, r.fix]); }
+
   setSec('13 re2a 차단 3건과 값의 이름표');
   { const D0 = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'fixtures', 'dong-danji.json'), 'utf8')), by = Object.fromEntries(S.map(g => [g.code, g])), dl = (r, n) => r.ran.some(x => x[0] === n);
     /* ① 이름이 동 이름으로 시작하는 전국 단지 732곳: 동네를 물으면 그 단지로 답하지 않고, 단지 이름을 적으면 그대로 찾음 */
