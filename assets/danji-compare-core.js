@@ -16,6 +16,7 @@
   const FIELDS = ['v', 'product', 'issued', 'items', 'period', 'table', 'periods', 'diff', 'trend', 'rent', 'life', 'redev', 'checklist', 'sources', 'limits', 'notes', 'file'];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const MISS = '미확인';
+  const LOST = { t: '확인 못 함', sub: '자료를 불러오지 못했어요' };   // 못 받은 것을 '계약 없음'·'없음'으로 적지 않음(2027-01-02)
   const dk = m => m >= 1000 ? (m / 1000).toFixed(1) + 'km' : Math.round(m / 10) * 10 + 'm';
   const pct1 = v => Math.round(v * 10) / 10;
   const sgn = v => (v > 0 ? '+' : '') + v;
@@ -74,11 +75,11 @@
     T.push(row('최근 1년 최저가', R => R.sum12.lo ? { t: won(R.sum12.lo.amt), sub: `${R.sum12.lo.date} · ${R.sum12.lo.floor == null ? '-' : R.sum12.lo.floor + '층'}` } : { t: '-' }));
     T.push(row('자료에 있는 가장 높은 거래', R => R.allTime ? { t: won(R.allTime.amt), sub: `${R.allTime.date} · 전용 ${R.allTime.area}㎡ (${R.allTime.fromKo}부터 집계)` } : { t: MISS }));
     T.push(row('전세가율', R => R.jr ? { t: R.jr.pct + '%', sub: `${R.jr.atKo} · 매매 ${won(R.jr.s)} · 전세 ${won(R.jr.j)}` } : { t: '자료 없음', sub: '같은 달 매매·전세 계약이 함께 있어야 계산돼요' }));
-    T.push(row('전세 보증금 중간값(신규 계약)', R => R.rent && R.rent.jNew && R.rent.jNew.n ? { t: won(R.rent.jNew.med), sub: `최근 1년 ${R.rent.jNew.n}건` } : (R.rent ? { t: '계약 없음', sub: '최근 1년 없음' } : { t: '계약 없음', sub: '최근 3년 자료에 없음' })));
-    T.push(row('전세 보증금 중간값(갱신 계약)', R => R.rent && R.rent.jRenew && R.rent.jRenew.n ? { t: won(R.rent.jRenew.med), sub: `최근 1년 ${R.rent.jRenew.n}건` } : (R.rent ? { t: '계약 없음', sub: '최근 1년 없음' } : { t: '계약 없음', sub: '최근 3년 자료에 없음' })));
-    T.push(row('월세(보증금 / 월세 중간값)', R => R.rent && R.rent.nM ? { t: `${won(R.rent.medMd)} / ${R.rent.medMm.toLocaleString('ko-KR')}만 원`, sub: `최근 1년 ${R.rent.nM}건` } : (R.rent ? { t: '계약 없음', sub: '최근 1년 없음' } : { t: '계약 없음', sub: '최근 3년 자료에 없음' })));
+    T.push(row('전세 보증금 중간값(신규 계약)', R => R.rent && R.rent.jNew && R.rent.jNew.n ? { t: won(R.rent.jNew.med), sub: `최근 1년 ${R.rent.jNew.n}건` } : (R.rent ? { t: '계약 없음', sub: '최근 1년 없음' } : R.miss && R.miss.rent ? LOST : { t: '계약 없음', sub: '최근 3년 자료에 없음' })));
+    T.push(row('전세 보증금 중간값(갱신 계약)', R => R.rent && R.rent.jRenew && R.rent.jRenew.n ? { t: won(R.rent.jRenew.med), sub: `최근 1년 ${R.rent.jRenew.n}건` } : (R.rent ? { t: '계약 없음', sub: '최근 1년 없음' } : R.miss && R.miss.rent ? LOST : { t: '계약 없음', sub: '최근 3년 자료에 없음' })));
+    T.push(row('월세(보증금 / 월세 중간값)', R => R.rent && R.rent.nM ? { t: `${won(R.rent.medMd)} / ${R.rent.medMm.toLocaleString('ko-KR')}만 원`, sub: `최근 1년 ${R.rent.nM}건` } : (R.rent ? { t: '계약 없음', sub: '최근 1년 없음' } : R.miss && R.miss.rent ? LOST : { t: '계약 없음', sub: '최근 3년 자료에 없음' })));
     T.push(row('가까운 지하철역', R => { const L = R.life; if (L.st.length) { const s = L.st[0]; return { t: `${s.n}${s.ln ? `(${s.ln})` : ''}`, sub: `직선 ${dk(s.m)} · 걸어서 약 ${s.w}분(추정)` }; } if (L.stFar) return { t: '1.5km 안에 없음', sub: `가장 가까운 ${L.stFar.n} 직선 ${dk(L.stFar.m)}` }; return L.miss.indexOf('지하철역') < 0 ? { t: '5km 안에 없음', sub: '직선 5km 안에 지하철역이 없어요' } : { t: MISS }; }));
-    T.push(row('재건축·정비 단계', R => { const Z = R.redev; return Z.found ? { t: Z.zone.stName, sub: `${Z.zone.name} ${Z.zone.type} · 10단계 중 ${Z.zone.st}단계 (${Z.asofKo} 기준)` } : Z.covered ? { t: '진행 중 사업 확인 안 됨', sub: `서울시 정비사업 추진현황 ${Z.asofKo} 기준` } : { t: MISS, sub: '정비 단계 자료는 서울만 있어요' }; }));
+    T.push(row('재건축·정비 단계', R => { const Z = R.redev; return Z.found ? { t: Z.zone.stName, sub: `${Z.zone.name} ${Z.zone.type} · 10단계 중 ${Z.zone.st}단계 (${Z.asofKo} 기준)` } : Z.covered ? { t: '진행 중 사업 확인 안 됨', sub: `서울시 정비사업 추진현황 ${Z.asofKo} 기준` } : Z.miss ? LOST : { t: MISS, sub: '정비 단계 자료는 서울만 있어요' }; }));
     T.push(row('같은 시·군·구 입주 예정', R => R.supply ? (R.supply.rows.length ? { t: `${R.supply.total.toLocaleString('ko-KR')}세대`, sub: `${R.danji.sgg} · 앞으로 24개월 · ${R.supply.rows.length}개 단지` } : { t: '공고 없음', sub: `${R.danji.sgg} · 청약홈 공고 기준` }) : { t: MISS }));
     C.table = T;
 
@@ -98,7 +99,7 @@
     });
 
     /* ---------- 전세·월세 ---------- */
-    C.rent = items.map(x => { const R = x.R; return { id: x.id, jr: R.jr, label: R.rent ? R.rent.label : '', has: !!R.rent, nJ: R.rent ? R.rent.nJ : 0, nM: R.rent ? R.rent.nM : 0, medJ: R.rent ? R.rent.medJ : 0, medMd: R.rent ? R.rent.medMd : 0, medMm: R.rent ? R.rent.medMm : 0,
+    C.rent = items.map(x => { const R = x.R; return { id: x.id, jr: R.jr, label: R.rent ? R.rent.label : '', has: !!R.rent, lost: !!(R.miss && R.miss.rent), nJ: R.rent ? R.rent.nJ : 0, nM: R.rent ? R.rent.nM : 0, medJ: R.rent ? R.rent.medJ : 0, medMd: R.rent ? R.rent.medMd : 0, medMm: R.rent ? R.rent.medMm : 0,
       jNew: R.rent ? R.rent.jNew : null, jRenew: R.rent ? R.rent.jRenew : null, newN: R.rent ? R.rent.newN : 0, renewN: R.rent ? R.rent.renewN : 0, recent: R.rent ? R.rent.recent.slice(0, 3) : [] }; });
 
     /* ---------- 생활환경(같은 줄끼리) ---------- */
@@ -109,7 +110,7 @@
       if (key === '버스 정류장') return { t: MISS, sub: '이번 판에 넣지 않았어요(지도 화면에서 확인)' };
       const r = L.rows.find(y => y.k === key); return r ? { t: r.v } : { t: MISS };
     }) })), prec: items.map(x => ({ id: x.id, prec: x.R.life.prec })), src: [...new Set(items.map(x => x.R.life.lifeSrc).filter(Boolean))].join(' / '), stSrc: [...new Set(items.map(x => x.R.life.stSrc).filter(Boolean))].join(' / ') };
-    items.forEach(x => { if (x.R.life.prec === 'dong') C.notes.push(`${x.id} ${x.name}: 정확한 좌표가 자료에 없어 같은 동 아파트 단지들의 가운데 위치로 거리를 어림했어요.`); if (!x.R.life.prec) C.notes.push(`${x.id} ${x.name}: 위치 자료가 없어 생활환경 거리를 계산하지 못했어요.`); });
+    items.forEach(x => { if (x.R.life.prec === 'dong') C.notes.push(`${x.id} ${x.name}: 정확한 좌표가 자료에 없어 같은 동 아파트 단지들의 가운데 위치로 거리를 어림했어요.`); if (!x.R.life.prec) C.notes.push(`${x.id} ${x.name}: ${x.R.miss && x.R.miss.xy ? '위치 자료를 불러오지 못해' : '위치 자료가 없어'} 생활환경 거리를 계산하지 못했어요.`); });
 
     /* ---------- 정비·입주 ---------- */
     C.redev = items.map(x => ({ id: x.id, name: x.name, sgg: x.R.danji.sgg, redev: x.R.redev, supply: x.R.supply }));
@@ -197,20 +198,20 @@
     return `<div class="drpt">${out.join('')}</div>`;
   }
   function rentRows(C) {
-    const k = K(), won = k.won, M = { t: '계약 없음', sub: '최근 3년 자료에 없음' };
+    const k = K(), won = k.won, M0 = { t: '계약 없음', sub: '최근 3년 자료에 없음' }, mOf = r => r.lost ? LOST : M0;
     return [
-      ['전세가율'].concat(C.rent.map(r => r.jr ? { t: r.jr.pct + '%', sub: `${r.jr.atKo} 3개월 중간값` } : { t: '자료 없음' })),
+      ['전세가율'].concat(C.rent.map(r => r.jr ? { t: r.jr.pct + '%', sub: `${r.jr.atKo} 3개월 중간값` } : r.lost ? LOST : { t: '자료 없음' })),
       ['매매와 전세 차이'].concat(C.rent.map(r => r.jr ? { t: won(r.jr.s - r.jr.j), sub: `매매 ${won(r.jr.s)} · 전세 ${won(r.jr.j)}` } : { t: '-' })),
-      ['전세 중간값 · 신규'].concat(C.rent.map(r => !r.has ? M : r.jNew && r.jNew.n ? { t: won(r.jNew.med), sub: `${r.jNew.n}건` } : { t: '계약 없음' })),
-      ['전세 중간값 · 갱신'].concat(C.rent.map(r => !r.has ? M : r.jRenew && r.jRenew.n ? { t: won(r.jRenew.med), sub: `${r.jRenew.n}건` } : { t: '계약 없음' })),
-      ['월세 중간값'].concat(C.rent.map(r => !r.has ? M : r.nM ? { t: `${won(r.medMd)} / 월 ${r.medMm.toLocaleString('ko-KR')}만 원`, sub: `${r.nM}건` } : { t: '계약 없음' })),
-      ['최근 1년 계약 수'].concat(C.rent.map(r => !r.has ? M : { t: `전세 ${r.nJ} · 월세 ${r.nM}`, sub: `신규 ${r.newN} · 갱신 ${r.renewN}` })),
-      ['기간'].concat(C.rent.map(r => r.has ? { t: r.label.replace(/ · .*$/, '') } : M))
+      ['전세 중간값 · 신규'].concat(C.rent.map(r => !r.has ? mOf(r) : r.jNew && r.jNew.n ? { t: won(r.jNew.med), sub: `${r.jNew.n}건` } : { t: '계약 없음' })),
+      ['전세 중간값 · 갱신'].concat(C.rent.map(r => !r.has ? mOf(r) : r.jRenew && r.jRenew.n ? { t: won(r.jRenew.med), sub: `${r.jRenew.n}건` } : { t: '계약 없음' })),
+      ['월세 중간값'].concat(C.rent.map(r => !r.has ? mOf(r) : r.nM ? { t: `${won(r.medMd)} / 월 ${r.medMm.toLocaleString('ko-KR')}만 원`, sub: `${r.nM}건` } : { t: '계약 없음' })),
+      ['최근 1년 계약 수'].concat(C.rent.map(r => !r.has ? mOf(r) : { t: `전세 ${r.nJ} · 월세 ${r.nM}`, sub: `신규 ${r.newN} · 갱신 ${r.renewN}` })),
+      ['기간'].concat(C.rent.map(r => r.has ? { t: r.label.replace(/ · .*$/, '') } : mOf(r)))
     ];
   }
   function redevText(z) {
     const Z = z.redev; if (Z.found) return `${Z.zone.name} ${Z.zone.type} — 지금 '${Z.zone.stName}' 단계(10단계 중 ${Z.zone.st}단계)${Z.zone.hist.length ? ' · ' + Z.zone.hist.map(h => `${h.name} ${h.ko}`).join(' → ') : ''}${Z.zone.old && Z.zone.nw ? ` · 기존 ${Z.zone.old.toLocaleString('ko-KR')}세대 → 계획 ${Z.zone.nw.toLocaleString('ko-KR')}세대` : ''} (${Z.src}, ${Z.asofKo} 기준)`;
-    return Z.covered ? `서울시 정비사업 추진현황(${Z.asofKo} 기준)에 이 단지 이름·구역이 없어 진행 중인 재건축·재개발이 확인되지 않아요.` : '미확인 — 정비 단계 자료는 지금 서울시 자료만 있어요. 시·군·구청 안내에서 확인해 주세요.';
+    return Z.covered ? `서울시 정비사업 추진현황(${Z.asofKo} 기준)에 이 단지 이름·구역이 없어 진행 중인 재건축·재개발이 확인되지 않아요.` : Z.miss ? '미확인 — 정비 단계 자료를 불러오지 못했어요. 진행 중인 사업이 없다는 뜻이 아니에요.' : '미확인 — 정비 단계 자료는 지금 서울시 자료만 있어요. 시·군·구청 안내에서 확인해 주세요.';
   }
   function supplyText(z) {
     const S = z.supply; if (!S) return '입주 예정 자료: 미확인';
