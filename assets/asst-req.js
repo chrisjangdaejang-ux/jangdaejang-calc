@@ -198,3 +198,4 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_AREQ = API;
 })(typeof window !== 'undefined' ? window : globalThis);
+;(typeof window!=='undefined'?window:globalThis).JDJ_LEAN=1;
