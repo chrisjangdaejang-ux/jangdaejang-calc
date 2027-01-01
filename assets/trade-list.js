@@ -492,9 +492,22 @@
     const a = r.from, b = r.to, ko = x => `${x.slice(0, 4)}년 ${+x.slice(4, 6)}월`, whole = a.slice(6) === '01' && b === eo(+b.slice(0, 4), +b.slice(4, 6));
     return { from: a, to: b, future: a > td, label: !whole ? `${dateKo(a)}~${dateKo(b)}` : a.slice(0, 6) === b.slice(0, 6) ? ko(a) : a.slice(0, 4) === b.slice(0, 4) ? `${ko(a)}`.replace('월', '') + `~${+b.slice(4, 6)}월` : `${ko(a)}~${ko(b)}` };
   }
-  /** 달별 도구(거래량)의 from·to 칸에 말한 달력 기간을 넣음 — 한 주는 달별 자료라 넣지 않음 */
-  function calMonths(args, t, today) {
-    const k = calKey(t), R = k && !/^(tw|pw|ppw)$/.test(k) ? calRange(k, today || kstToday()) : null; if (!R) return args;
+  /** 글에 나온 달력 말마다의 기간(작년과 재작년 → 두 개) */
+  function calAll(text, today) {
+    const s = String(text || ''), td = today || kstToday(), RX = /(?:재작년|작년|지난\s*해(?!운대|남|안)|전년|올해|금년|이번\s*해(?!운대|남|안)|20\d\d\s*년)(?:도)?(?:\s*(?:[상하]반기|(?<!\d)[1-4]\s*분기|\d{1,2}\s*월))?|올\s*(?=[상하]반기)[상하]반기|(?:이번|지난|직전)\s*(?:분기|반기)|지지난\s*달|(?:이번|지난|저번)\s*달|(?<![가-힣\d])(?:[상하]반기|[1-4]\s*분기)/g, out = [];
+    for (const m of s.match(RX) || []) { const k = calKey(m), R = k ? calRange(k, td) : null; if (R && !out.some(x => x.from === R.from && x.to === R.to)) out.push(R); }
+    return out;
+  }
+  /** 글 하나의 기간 — 여럿을 견주는 말이면 가장 최근 것(거래량은 1년 앞 값을 함께 주므로) · 없으면 null */
+  function calOf(text, today) {
+    const k = calKey(text); if (!k) return null; const td = today || kstToday(), A = k.indexOf('|') < 0 && !/^(tw|pw|ppw)$/.test(k) ? calAll(text, td) : []; return Object.assign({ key: k }, A.length > 1 ? A.slice().sort((a, b) => (a.from < b.from ? 1 : -1))[0] : calRange(k, td));
+  }
+  /** 달별 도구(거래량)의 from·to 칸에 말한 달력 기간을 넣음 — 한 주는 달별 자료라 넣지 않음.
+      given = AI 가 넣은 { from, to }: 글에 나온 달력 말의 기간 안이면 그대로 씀(작년·재작년을 두 번 나눠 묻는 것) */
+  function calMonths(args, t, today, given) {
+    const ymOf = (v, e) => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 6 ? d.slice(0, 6) : d.length === 4 ? d + (e ? '12' : '01') : ''; }, gf = given && ymOf(given.from), gt = given && (ymOf(given.to, 1) || gf);
+    if (gf && gt && gf <= gt && calAll(t, today).some(x => gf >= x.from.slice(0, 6) && gt <= x.to.slice(0, 6))) { args.from = `${gf.slice(0, 4)}-${gf.slice(4)}`; args.to = `${gt.slice(0, 4)}-${gt.slice(4)}`; delete args.months; return args; }
+    const R = calOf(t, today); if (!R || !R.from || /^(tw|pw|ppw)$/.test(R.key)) return args;
     args.from = `${R.from.slice(0, 4)}-${R.from.slice(4, 6)}`; args.to = `${R.to.slice(0, 4)}-${R.to.slice(4, 6)}`; delete args.months; return args;
   }
   /** 오늘 날짜 'YYYY-MM-DD' — 한국 시간. 기기 시계가 UTC 여도 한국 0~9시에 하루 밀리지 않음 */
@@ -670,7 +683,7 @@
   }
 
   const shareIn = (kind, field) => !!(SHARE_UNIT[kind] || {})[field];   // 이 칸의 면적당 값에 지분 거래를 넣는지
-  const API = { rangeOf, calKey, calRange, calMonths, CAL_KEY, kstToday, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, coverage, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { rangeOf, calKey, calRange, calAll, calOf, calMonths, CAL_KEY, kstToday, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, coverage, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);

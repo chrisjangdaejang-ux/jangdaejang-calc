@@ -65,7 +65,7 @@
       dong = F ? V.dongIn(text, F) : '';
     }
     /* '작년·올해·지난 분기·작년 상반기'는 오늘(한국 시간) 기준 달력 기간 — 전에는 '올해'도 최근 12개월, '작년'은 말없이 최근 3개월로 답하던 것 */
-    const TL = root.JDJ_TLIST || (E && E.tlist ? await Promise.resolve(E.tlist()).catch(() => null) : null) || (typeof require === 'function' ? require('./trade-list.js') : null), ck = TL && TL.calKey ? TL.calKey(text) : '', CP = ck ? TL.calRange(ck, (E && E.today) || TL.kstToday()) : null, whole = CP && !/^(tw|pw|ppw)$/.test(ck);
+    const TL = root.JDJ_TLIST || (E && E.tlist ? await Promise.resolve(E.tlist()).catch(() => null) : null) || (typeof require === 'function' ? require('./trade-list.js') : null), CP = TL && TL.calOf ? TL.calOf(text, (E && E.today) || TL.kstToday()) : null, ck = CP ? CP.key : '', whole = CP && !/^(tw|pw|ppw)$/.test(ck);
     const n = whole ? 3 : monthsOf(text);
     const r = await V.query({ kind, code: code || 'kr', dong, months: n, from: whole ? CP.from.slice(0, 6) : '', to: whole ? CP.to.slice(0, 6) : '', jimok: kind === 'land' && V.jimokOf ? V.jimokOf(text) : '', region: kind === 'land' && !code ? ((/([가-힣]{2,5}(?:시|군))(?![가-힣])/.exec(String(text || '')) || [])[1] || '') : '' });   // 토지: 구가 있는 시('수원시')는 토지 목록 이름으로
     if (r && !r.ok && r.why === 'need' && r.ask) return { kind, ask: Object.assign({ key: 'region' }, r.ask), card: null, links: [] };   // 토지는 전국 합계가 없어 지역을 되물음

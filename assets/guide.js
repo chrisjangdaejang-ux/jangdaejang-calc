@@ -1422,7 +1422,9 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         const wk0=/이번\s*주|지난\s*주|최근\s*7\s*일|오늘|어제|이번\s*달|지난\s*달/.test(t);
         /* 작년·올해·분기·반기·그해 N월: 단지 하나의 실거래를 물었을 때만(지역·다른 종류·세금 질문은 아래 경로 — 단지를 되묻지 않음) */
         const cal0=!wk0&&/(작년|지난\s*해|재작년|올해|금년|[상하]반기|분기|20\d\d\s*년)/.test(t)&&/(실거래|거래|계약|시세|가격)/.test(t)&&!/(거래\s*량|몇\s*건|상가|건물|빌딩|토지|땅|오피스텔|빌라|연립|단독|다가구|공장|창고|분양권|입주권|세금|양도|취득|대출|보유)/.test(t);
-        if(wk0||cal0||(sP&&sP.period)){
+        /* 두 단지 이상을 말했으면 이 경로로 답하지 않음(첫 단지만 답하고 끝나던 것) — 아래 여러 단지 경로로 */
+        let many0=false;if(cal0&&root.JDJ_ASK){try{const r0=await askV(t);many0=((r0&&r0.segs)||[]).filter(x=>x.pick||(x.cands||[]).length).length>1||!!(r0&&r0.more);}catch(e){}}
+        if(wk0||(cal0&&!many0)||(!cal0&&sP&&sP.period)){
           if(!root.JDJ_AMKT||!root.JDJ_AMKT.periodAnswer)await script('assets/asst-market.js?v=20');
           let pr=null;try{if(root.JDJ_AMKT&&root.JDJ_AMKT.periodAnswer)pr=await root.JDJ_AMKT.periodAnswer(t,mktEnv(IX),todayKst(),sP);}catch(e){}
           if(pr&&(pr.card||(pr.ask&&!cal0))){

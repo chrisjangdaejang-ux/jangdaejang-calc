@@ -47,6 +47,13 @@ const ROW = { comm: d => [d, '가동', '', '업무', '', 80, 120, 1, 30000, 0, 2
     mk({ a: { to: '202612', s: { n: new Array(36).fill(5) } }, b: null }); let r = await V.query({ kind: 'land', code: 's15' }); t('시·도 토지: 못 받은 시·군 이름을 대고 합계를 내지 않음', !r.ok && /서귀포시 자료를 지금 받지 못했/.test((r.value || {}).say || ''), r);
     mk({ a: { to: '202612', hm: '202401', n: { c: [0].concat(new Array(36).fill(3)) } }, b: null }); r = await V.query({ kind: 'shop', code: 's15' }); t('시·도 상가: 마찬가지', !r.ok && /서귀포시/.test((r.value || {}).say || ''), r);
     mk({ a: { to: '202612', hm: '202401', tr: {} }, b: null }); r = await V.query({ kind: 'shop', code: '50110' }); t('건수 칸이 없는 파일은 0건이 아니라 모름', !r.ok, r); }
+  /* 견주려고 두 번 부른 기간을 하나로 덮지 않음 · 빠뜨렸을 때만 채움 */
+  { const q = '강남구 작년과 재작년 단독주택 거래량 비교해줘', td = '2027-01-01', g = (f, e) => { const r = HY.groundArgs('trade_volume', Object.assign({ kind: 'house', region: '강남구' }, f ? { from: f, to: e } : {}), [q], [], { today: td, utexts: [q] }).args; return `${r.from}~${r.to}`; };
+    for (const [f, e, w] of [['2026-01', '2026-12', '2026-01~2026-12'], ['2025-01', '2025-12', '2025-01~2025-12'], ['2025', '2025', '2025-01~2025-12'], ['2019-01', '2019-12', '2026-01~2026-12'], ['', '', '2026-01~2026-12']]) t(`두 해 비교: 넣은 값 ${f || '없음'} → ${w}`, g(f, e) === w, g(f, e)); }
+  /* 지역마다 자료 시작이 다르면 앞 달은 모름(0건으로 더하지 않음) */
+  { const LI = { to: '202612', sido: [{ n: '제주특별자치도', g: [{ c: '50110', n: '제주시' }, { c: '50130', n: '서귀포시' }] }] }; V.setFetch(async p => (/land\/index/.test(p) ? LI : /50110/.test(p) ? { to: '202612', s: { n: new Array(36).fill(10) } } : /50130/.test(p) ? { to: '202612', s: { n: new Array(24).fill(20) } } : null));
+    let r = await V.query({ kind: 'land', code: 's15', from: '2024-01', to: '2024-12' }); t('짧은 지역이 섞인 2024년은 합계를 내지 않음', r.ok && r.value.period.n === null && /자료가 없어요/.test(r.value.period.say), r.value && r.value.period); r = await V.query({ kind: 'land', code: 's15', from: '2026-01', to: '2026-10' }); t('둘 다 있는 기간은 300건', r.ok && r.value.period.n === 300 && r.value.period.yago === 300, r.value && r.value.period); }
+  { const G = fs.readFileSync(path.join(ROOT, 'assets', 'guide.js'), 'utf8'); t('여러 단지를 말하면 한 단지 기간 답으로 끝내지 않음(경로)', /many0=/.test(G) && /\(cal0&&!many0\)/.test(G)); }
   /* 한국 0~9시에 하루 밀리는 '오늘'(UTC 날짜)을 새로 만들지 않기 — 남은 곳은 세금(보호)·로그인 만료뿐 */
   { const keep = /^(asst-tool-tax2|auth|guard-core)\.js$/, L = fs.readdirSync(path.join(ROOT, 'assets')).filter(f => /\.js$/.test(f) && !keep.test(f) && /new Date\(\)\.toISOString\(\)/.test(fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8'))); t('UTC 날짜를 오늘로 쓰는 파일 없음', L.length === 0, L); }
   console.log(`period-today(${process.env.PT_TZ}): ${ok} 통과 · ${bad} 실패`); if (bad) process.exitCode = 1;

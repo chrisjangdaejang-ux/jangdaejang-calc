@@ -207,9 +207,9 @@
   const RURAL = ['임야', '전', '답', '과수원', '목장용지', '잡종지'];
   /** 월별 배열 여럿을 끝(가장 최근 달)에 맞춰 더함 */
   function addTail(list) {
-    const a = list.filter(Array.isArray); if (!a.length) return null;
+    const a = list.filter(Array.isArray); if (!a.length || a.length < list.length) return null;   // 한 곳이라도 칸이 없으면 합계가 아님
     const L = Math.max(...a.map(x => x.length)), out = new Array(L).fill(0);
-    a.forEach(x => { const off = L - x.length; x.forEach((v, i) => { out[off + i] = out[off + i] == null || v == null ? null : out[off + i] + (+v || 0); }); });
+    a.forEach(x => { const off = L - x.length; for (let i = 0; i < off; i++) out[i] = null;   /* 그 지역 자료가 시작되기 전 달은 0건이 아니라 모름 */ x.forEach((v, i) => { out[off + i] = out[off + i] == null || v == null ? null : out[off + i] + (+v || 0); }); });
     return out;
   }
   /** 토지 거래량 — o {code(시군구 5자리 | 'sNN' | 'kr'), dong, months, jimok} · 다른 종류와 같은 결과 모양 + share(지분 거래)·rural(임야·논밭 등)·years(지목별 연도 건수)·prices(지목별 ㎡당 가운데값) */
