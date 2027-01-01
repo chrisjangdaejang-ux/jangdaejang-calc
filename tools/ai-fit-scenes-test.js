@@ -12,6 +12,7 @@ let ok = 0, bad = 0; const check = (n, c, x) => { if (c) ok++; else { bad++; con
   const did = UI.splitAnswers(r2, out, m2, 4000), F = JSON.parse(fs.readFileSync(path.join(out, 'answers.json'), 'utf8')); check('Ⓓ 한도 넘음: 전문은 answers.json, 결과엔 앞부분 + 표시', did && m2.answers === 'answers.json' && F[0].text === mk()[0].text && F[1].text === '짧은 답' && r2[0].text.length === 2500 && r2[0].textCut === 1 && !r2[1].textCut); }
 if (!pw) { console.log('playwright 없음 — 화면 장면 건너뜀'); process.exit(bad ? 1 : 0); }
 const P = n => Array.from({ length: n }, (_, i) => `<div>${i + 1}번째 줄이에요</div>`).join(''), TB = s => `<table ${s || ''}><tr>${'<td style="white-space:nowrap;padding:10px">긴 칸 값 12억 3,000만 원</td>'.repeat(6)}</tr></table>`;
+const TG = (id, t, h) => `<button aria-controls="${id}" aria-expanded="false" onclick="var b=document.getElementById('${id}'),o=this.getAttribute('aria-expanded')==='true';if(!o)b.dataset.h=b.style.height;b.style.height=o?b.dataset.h:'${h || 'auto'}';this.setAttribute('aria-expanded',String(!o))">${t}</button>`;
 /* [이름, 본문, 못 보는 내용이 있나] */
 const S = [
   ['보통 글', '<p>안녕하세요. 보통 문장이에요.</p>', 0],
@@ -31,8 +32,12 @@ const S = [
   ['접힌 칸(details)', `<details><summary>더 보기</summary>${P(5)}</details>`, 0],
   ['접힌 칸(details 바로 아래 글 — PC 옆 칸 안내)', '<div style="height:60px;overflow-y:auto"><div style="height:70px">설명</div><details><summary>숫자 출처</summary>숫자는 모두 공개 자료예요. 길게 이어지는 안내 글이라 여러 줄이 되고 펼쳐야 보여요.</details></div>', 0],
   ['펼친 details 바로 아래 글이 잘림', '<div style="height:40px;overflow:hidden"><details open><summary>숫자 출처</summary>숫자는 모두 공개 자료예요. 길게 이어지는 안내 글이라 여러 줄이 되고 펼쳐야 보여요. 더 이어져요.</details></div>', 1],
-  ['접힌 칸(높이 0 + 펼치기 단추)', `<button aria-expanded="false" aria-controls="f1">주의할 점</button><div id="f1" style="height:0;overflow:hidden">${P(5)}</div>`, 0],
-  ['접힌 칸(일부만 보임 + [더 보기])', `<div><div style="height:50px;overflow:hidden">${P(8)}</div><button>더 보기</button></div>`, 0],
+  ['접힌 칸(높이 0 + 이 칸을 펼치는 단추)', `${TG('f1', '주의할 점')}<div id="f1" style="height:0;overflow:hidden">${P(5)}</div>`, 0],
+  ['접힌 칸(일부만 보임 + 이 칸을 펼치는 [더 보기])', `<div><div id="f1" style="height:50px;overflow:hidden;transition:height .5s">${P(8)}</div>${TG('f1', '더 보기')}</div>`, 0],
+  ['눌러도 안 펼쳐지는 [더 보기](가리킴 없음)', `<div><div style="height:22px;overflow:hidden;line-height:20px">${P(3)}</div><button onclick="void 0">더 보기</button></div>`, 1],
+  ['눌러도 안 펼쳐지는 [더 보기](가리킴은 있음)', `<div id="f1" style="height:22px;overflow:hidden;line-height:20px">${P(3)}</div><button aria-controls="f1" aria-expanded="false" onclick="this.setAttribute('aria-expanded','true')">더 보기</button>`, 1],
+  ['옆에 다른 칸을 펼치는 단추만', `<div><div id="f1" style="height:22px;overflow:hidden;line-height:20px">${P(3)}</div><button aria-expanded="false" aria-controls="other">메뉴</button><div id="other" hidden>별도 내용</div></div>`, 1],
+  ['펼쳐도 여전히 일부가 잘림', `<div id="f1" style="height:22px;overflow:hidden;line-height:20px">${P(6)}</div>${TG('f1', '더 보기', '50px')}`, 1],
   ['이미 펼쳤는데도 잘림', `<button aria-expanded="true" aria-controls="f2">접기</button><div id="f2" style="height:50px;overflow:hidden">${P(8)}</div>`, 1],
   ['상자 높이 0 인데 펼칠 단추 없음', `<div style="height:0;overflow:hidden">${P(2)}</div><p>다른 글</p>`, 1],
   ['옆에 상관없는 단추만 있음', `<div><div style="height:50px;overflow:hidden">${P(8)}</div><button>공유</button></div>`, 1],
@@ -40,7 +45,8 @@ const S = [
   ['가로: 밀어 보는 표', `<div style="overflow-x:auto;width:300px">${TB()}</div>`, 0],
   ['가로: 밀리지 않는 표', `<div style="overflow:hidden;width:300px">${TB()}</div>`, 1],
   ['가로: 표 자체에 옆 밀기 막음(P2 지적)', `<div style="overflow-x:auto;width:300px">${TB('style="touch-action:pan-y"')}</div>`, 1],
-  ['가로: 칸 하나만 막음(다른 칸에서 밀 수 있음)', `<div style="overflow-x:auto;width:300px">${TB().replace('<td style="', '<td style="touch-action:pan-y;')}</div>`, 0],
+['가로: 좁은 칸 하나만 막음(보이는 다른 칸에서 밀 수 있음)', '<div style="overflow-x:auto;width:300px"><div style="display:flex;width:900px">' + Array.from({ length: 9 }, (_, i) => `<div style="width:100px;flex:none${i ? '' : ';touch-action:pan-y'}">칸 ${i}</div>`).join('') + '</div></div>', 0],
+  ['가로: 보이는 칸이 모두 막힘(허락된 칸은 상자 밖)', '<div style="overflow-x:auto;width:300px"><div style="display:flex;width:1800px">' + Array.from({ length: 6 }, (_, i) => `<div style="width:300px;flex:none${i ? '' : ';touch-action:pan-y'}">칸 ${i}</div>`).join('') + '</div></div>', 1],
   ['가로: 밀어 보는 상자가 화면 밖', `<div style="overflow-x:auto;width:900px">${TB()}</div>`, 1],
   ['가로: 한 줄 글이 화면 밖', `<p style="white-space:nowrap">${'길게 이어지는 글 '.repeat(20)}</p>`, 1],
   ['가로: 확대(zoom 1.125)된 정상 상자', '<div style="zoom:1.125;width:300px;overflow:hidden"><p>확대된 상자 안 글이 오른쪽 끝까지 가득 이어져요 정말로 이어져요</p></div>', 0],
@@ -53,7 +59,7 @@ const O = [['소식 없음', [ME, AN], 0, ['답이에요'], 0, 0], ['원고·소
   ['새 질문이 아직 안 그려짐', [ME, AN], 1, [], 0, 0], ['둘째 질문의 답만', [B('me">처음 물음'), B('bot hy">처음 답'), MR, ME, AN], 1, ['답이에요'], 0, 0], ['다른 질문이 맨 아래', [B('me">다른 물음'), AN], 0, [], 0, 0]];
 (async () => {
   const br = await pw.chromium.launch(), ctx = await br.newContext({ viewport: { width: 412, height: 900 }, isMobile: true, hasTouch: true }), pg = await ctx.newPage(), HEAD = '<!doctype html><meta name="viewport" content="width=device-width"><style>body{margin:8px;font:16px/1.5 sans-serif}html,body{overflow-x:clip}</style>';
-  for (const [n, h, want] of S) { await pg.setContent(HEAD + h); const f = await pg.evaluate(FIT.measure, 412); check(`Ⓐ ${want ? '잡아야 함' : '통과해야 함'} — ${n}`, (FIT.verdict(f) === '볼 수 없는 내용') === !!want && f.n > 0, f); }
+  for (const [n, h, want] of S) { await pg.setContent(HEAD + h); const f = await pg.evaluate(FIT.measure, 412); check(`Ⓐ ${want ? '잡아야 함' : '통과해야 함'} — ${n}`, (FIT.verdict(f) === '볼 수 없는 내용') === !!want && f.n > 0, f); if (/펼치는/.test(n) && !want) check('Ⓐ 재고 나서 접힌 상태로 되돌림 — ' + n, await pg.evaluate(() => { const e = document.querySelector('[aria-controls=f1]'); return e.getAttribute('aria-expanded') === 'false' && document.getElementById('f1').clientHeight <= 50; })); }
   for (const [n, L, b0, ans, bt, af] of O) { await pg.setContent(HEAD + '<div id="chat">' + L.join('') + '</div>'); await pg.evaluate(FIT.helper);
     const a = await pg.evaluate(([b, q]) => window.__aiAns(b, q).map(x => x.textContent), [b0, Q]), w = await pg.evaluate(([b, q]) => window.__aiNews(b, q), [b0, Q]);
     check('Ⓑ 답 고르기 — ' + n, JSON.stringify(a) === JSON.stringify(ans), a); check('Ⓒ 소식 자리 — ' + n, w.between === bt && w.after === af, w); }
