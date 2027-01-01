@@ -126,7 +126,16 @@
       o = { kind, per(absKey 로 바꾼 기간 열쇠), today, TL, getJ, getBin, dong } */
   const TLR = () => root.JDJ_TLIST || (typeof require === 'function' ? (() => { try { return require('./trade-list.js'); } catch (e) { return null; } })() : null);
   /** 자료 확인 판정(trade-list coverage 한 곳) — 거래 줄을 직접 넣어 주는 창구(색인 없음)는 준 줄을 전부로 봄 */
-  function covOf(TL, rows, f, t) { if (rows && !rows.tx) return { zero: true, none: 0, fail: [], say: '' }; const C = (TL && TL.coverage) || (TLR() || {}).coverage; return C ? C(rows, f, t) : { zero: false, none: 1, fail: [], say: '거래 원자료를 지금 받지 못했어요' }; }
+  function covOf(TL, rows, f, t, st) { if (!rows && st === 'none') return { zero: false, none: 1, absent: 1, fail: [], say: '이 종류 공개 거래 자료 파일이 없는 지역이에요' }; if (rows && !rows.tx) return { zero: true, none: 0, fail: [], say: '' }; const C = (TL && TL.coverage) || (TLR() || {}).coverage; return C ? C(rows, f, t) : { zero: false, none: 1, fail: [], say: '거래 원자료를 지금 받지 못했어요' }; }
+  /** 거래 원자료 한 종류 읽기 → { st, rows } — #1040 loadSrc 와 같은 약속: 'ok' 색인을 읽음(못 받은 해는 rows.tx.fail·rows.miss) · 'none' 파일이 없음(404) · 'lost' 못 받음(까닭을 모르면 lost).
+      공용 함수(trade-list loadSrc)가 있으면 그것을, 없으면 여기서 색인을 읽어 같은 뜻으로 */
+  async function srcOf(TL, kind, code, o) {
+    if (!TL || !TL.loadTx) return { st: 'lost', rows: null };
+    if (TL.loadSrc) { const S = await TL.loadSrc(kind, code, o).catch(() => null); return S && S.st !== 'na' ? S : { st: 'lost', rows: null }; }
+    let idx = null, st = 'lost'; if (o.getJ) { try { idx = await o.getJ('tx/' + kind + '/' + code); } catch (e) { if (e && e.status === 404) st = 'none'; } }
+    const rows = o.getJ && !(idx && idx.y) ? (st === 'none' ? null : await TL.loadTx(kind, code, o).catch(() => null)) : await TL.loadTx(kind, code, Object.assign({}, o, idx ? { idx } : {})).catch(() => null);
+    return rows ? { st: 'ok', rows } : { st, rows: null };
+  }
   async function fill(docs, o) {
     const TL = o.TL, td = String(o.today || '').replace(/\D/g, '').slice(0, 8), toM = docs.map(x => String(((x.doc0 || x.doc) || {}).to || '')).sort().pop() || td.slice(0, 6), P = periodRange(o.per, /^m\d/.test(o.per) ? toM : td.slice(0, 6));
     if (!P || P.from === '000000') return null;
@@ -138,9 +147,9 @@
         n += [].concat(...(d0.units || []).filter(u => inD(u.d)).map(u => (Array.isArray(u.t) ? u.t : []))).filter(r => String(r[0]) >= f && String(r[0]) <= t).length;
         x.doc = Object.assign({}, d0, { per: { f, t } }); CV.push([x.name, covOf(TL, { tx: { idx: { from: st, to: lastD }, first: st, last: lastD, fail: [] } }, f, t)]); return; }
       const K = TXK[o.kind]; if (!K || !TL || !TL.loadTx) return;
-      const L = await Promise.all(K.map(k => TL.loadTx(k, x.code, { from: f, to: t, getJ: o.getJ, getBin: o.getBin }).catch(() => null)));
-      /* 첫 종류가 본 자료, 둘째(상가에 섞인 '한 칸' 일반 건물 · 통건물에 섞인 공장 자료 속 다른 용도)는 보탬 — 보탬 자료는 못 받은 해만 봄(시작 해가 달라도 됨) */
-      const C = L.map((r, i) => { const c = covOf(TL, r, f, t); return i && !c.fail.length ? { zero: true, none: 0, fail: [], say: '' } : c; }), bad = C.find(c => c.none) || C.find(c => c.fail.length) || C.find(c => !c.zero) || C[0]; CV.push([x.name, bad]);
+      const S = await Promise.all(K.map(k => srcOf(TL, k, x.code, { from: f, to: t, getJ: o.getJ, getBin: o.getBin }))), L = S.map(s => s.rows);
+      /* 첫 종류가 본 자료, 둘째(상가에 섞인 '한 칸' 일반 건물 · 통건물에 섞인 공장 자료 속 다른 용도)는 보탬 — 보탬 자료는 못 받은 것만 봄(시작 해가 다르거나 파일이 없는 지역은 괜찮음) */
+      const C = L.map((r, i) => { const c = covOf(TL, r, f, t, S[i].st); return i && !c.fail.length && S[i].st !== 'lost' ? { zero: true, none: 0, fail: [], say: '' } : c; }), bad = C.find(c => c.none) || C.find(c => c.fail.length) || C.find(c => !c.zero) || C[0]; CV.push([x.name, bad]);
       const like = { shop: z => unitLike([0, 0, 0, 0, 0, z.area, z.land]), building: z => z.land > 0 && !IND_USE.test(String(z.sub || '')) }[o.kind];
       const R = L.map((r, i) => (r || []).filter(z => z.date >= f && z.date <= t && (!i || !like || like(z)))); R.forEach(r => { n += r.filter(z => inD(z.dong)).length; });
       if (C.some(c => c.none || c.fail.length)) return;   // 일부만 받았으면 섞지 않고 요약 파일 그대로(못 받았다고 밝힘)
@@ -159,14 +168,57 @@
   function sumCov(CV, n, P, per) {
     const bad = CV.filter(c => !c[1].zero), g = {}; bad.forEach(c => { (g[c[1].say] = g[c[1].say] || []).push(c[0]); });
     const say = Object.keys(g).map(s => `${bad.length === CV.length && Object.keys(g).length === 1 ? '' : g[s].slice(0, 5).join('·') + (g[s].length > 5 ? ` 외 ${g[s].length - 5}곳` : '') + '은(는) '}${s}`).join(' · ');
-    return { per, label: P.label, n, zero: CV.length > 0 && !bad.length, lost: bad.some(c => c[1].none || c[1].fail.length), part: bad.length > 0 && !bad.every(c => c[1].none), say };
+    const lostN = CV.filter(c => (c[1].none && !c[1].absent) || c[1].fail.length).length, st = !CV.length ? 'lost' : !bad.length ? 'ok' : CV.every(c => c[1].absent) ? 'none' : CV.every(c => c[1].none) ? 'lost' : 'part';   // ok 모두 읽음(0건이면 정말 0건) · part 일부만 · lost 하나도 못 받음 · none 파일이 없는 지역
+    return { per, label: P.label, n, st, lostN, zero: CV.length > 0 && !bad.length, lost: bad.some(c => c[1].none || c[1].fail.length), part: bad.length > 0 && !bad.every(c => c[1].none), say };
+  }
+  /* ---------- 도구가 읽다 잃은 자료를 한 곳에서 밝힘(1/2) ----------
+     순위·찾기 도구는 저마다 파일을 여러 개 읽는데, 하나를 못 받으면 그 구·종류가 말없이 빠지거나 '거래가 없어요'가 됐음(파일을 하나씩 잃게 해 181가지를 돌려 68가지가 그랬음).
+     watch(E) = 읽은 상태를 적는 자료 창구(E 는 그대로) · gapSay(결과, W) = 못 받은 것이 있으면 답에 밝히고, '없음'이었으면 '확인하지 못함'으로 바꿈.
+     상태 뜻은 #1040 과 같음: 'none' 파일이 없음(404 — 못 받은 것이 아님) · 'lost' 못 받음. 창구가 까닭을 모르면(E.stOf 없음) lost */
+  const GAP_NAME = [[/^price\/(\d{5})$/, '아파트 매매'], [/^rent\/(\d{5})$/, '아파트 전월세'], [/^rent\/v\/(\d{5})$/, '빌라 전월세'], [/^rent\/o\/(\d{5})$/, '오피스텔 전월세'], [/^rent\/d\/(\d{5})$/, '단독·다가구 전월세'], [/^villa\/(?:h\/)?(\d{5})$/, '빌라 매매'], [/^offi\/(\d{5})$/, '오피스텔 매매'], [/^house\/(\d{5})$/, '단독·다가구 매매'], [/^land\/(\d{5})$/, '토지'], [/^comm\/(\d{5})$/, '상가·건물'], [/^bmap\/(\d{5})$/, '통건물 거래'], [/^presale\/(\d{5})$/, '분양권·입주권'], [/^silv\/(\d{5})\//, '분양권·입주권'], [/^brief\/(?:wk\/)?(\d{5})$/, '최근 거래 흐름'], [/^s(\d\d)$/, '단지 목록'], [/^redev\/zone\/(?!index)(\d{5})?/, '정비구역 상세']];
+  const TXN = { villa: '빌라 매매', house: '단독·다가구 매매', hrent: '단독·다가구 전월세', comm: '상가', bldg: '통건물', indu: '공장·창고', land: '토지', apt: '아파트 매매', rent: '아파트 전월세', offi: '오피스텔 매매' };
+  function watch(E) {
+    if (!E || typeof E !== 'object') return E;
+    const W = Object.create(E), log = new Map(), t0 = Date.now();
+    const wrap = (k, pathOf, empty) => { if (typeof E[k] !== 'function') return; W[k] = async (...a) => { const p = String(pathOf(...a)).replace(/\?.*$/, ''); let v; try { v = await E[k](...a); } catch (e) { log.set(p, e && e.status === 404 ? 'none' : 'lost'); throw e; }
+      if (v == null || (empty && Array.isArray(v) && !v.length)) { const s = E.stOf ? E.stOf(p) : 'lost'; if (s === 'none' || s === 'lost') log.set(p, s); } else log.set(p, 'ok'); return v; }; };
+    wrap('loadAux', p => p); wrap('loadNR', (f, c) => f + '/' + c); wrap('loadDoc', (f, c) => f + '/' + c); wrap('loadSido', s => s, 1); wrap('loadPrice', c => 'price/' + c); wrap('loadUnits', c => 'price/' + c, 1); wrap('loadRent', c => 'rent/' + c);
+    Object.defineProperty(W, '_watch', { value: { E, log, t0 } }); return W;
+  }
+  /** 못 받은 자료 → [{ path, gu, what, year }] — 못 받으면 답이 달라지는 거래·시세 자료만(역 위치·목록 파일 등은 각 도구가 따로 말함) */
+  function gaps(W, ix) {
+    const w = W && W._watch; if (!w) return []; const out = new Map(), nm = c => ((((ix || {}).sgg) || {})[c] || {}).name || '', TL = TLR();
+    const put = p => { let m = /^tx\/([a-z]+)\/(\d{5})(?:\/(\d{4}))?/.exec(p); if (m) { out.set(p, { path: p, gu: nm(m[2]), what: TXN[m[1]] || '거래', year: m[3] || '' }); return; } for (const [re, t] of GAP_NAME) { m = re.exec(p); if (m) { out.set(p, { path: p, gu: m[1] && m[1].length === 5 ? nm(m[1]) : '', what: t, year: '' }); return; } } };
+    w.log.forEach((st, p) => { if (st === 'lost') put(p); });
+    if (TL && TL.LOSS) TL.LOSS.forEach((at, p) => { if (at >= w.t0 && w.log.has(p.replace(/\/\d{4}$/, ''))) put(p); });
+    return [...out.values()];
+  }
+  function gapSay(r, W, ix, args) {
+    if (!r || typeof r !== 'object' || (r.need && r.need.length)) return r;
+    if (W._watch && W._watch.covered) return r;   // 도구가 말한 기간 원자료를 모든 구에서 다 읽었다고 확인함(요약 파일을 못 받은 것은 답에 영향 없음)
+    const G = gaps(W, ix).filter(g => !(args && args.kind && args.kind !== 'building' && /^bmap\//.test(g.path))); if (!G.length) return r;
+    const L = [...new Set(G.map(g => `${g.gu ? g.gu + ' ' : ''}${g.what}${g.year ? ` ${g.year}년` : ''}`))], say = `${L.slice(0, 4).join('·')}${L.length > 4 ? ` 외 ${L.length - 4}개` : ''} 자료를 지금 받지 못했어요`;
+    const v = r.value && typeof r.value === 'object' && !Array.isArray(r.value) ? Object.assign({}, r.value) : {}, bare = r.ok && ((Array.isArray(v.rows) && !v.rows.length && !v.nums) || v.n === 0);
+    v.data_gap = { st: r.ok && !bare ? 'part' : 'lost', lost: L.slice(0, 12), use: '못 받은 자료가 있는 답이에요. 이 사실을 답에 꼭 밝히고, 거래·후보가 없다거나 전체 순위·전체 건수라고 말하지 마세요' };
+    const told = /(받지 못|불러오지 못|확인하지 못)/.test(String(v.head || ''));
+    if (!r.ok || bare) {
+      const cond = / — /.test(String(v.head || '')) ? String(v.head).split(' — ')[0] + ' — ' : '';   // 무엇을 찾았는지(지역·조건)는 남김
+      if (!told) v.head = `${cond}${say}. 그래서 조건에 맞는 것이 있는지 확인하지 못했어요 — 없다는 뜻이 아니에요`;
+      return Object.assign({}, r, { ok: false, why: r.why && !/^(nomatch|nodata)$/.test(r.why) ? r.why : 'nodata', value: v });
+    }
+    const o = Object.assign({}, r, { value: v, basis: [].concat(r.basis || [], `${say} — 그 자료는 빠진 답이에요`) });
+    if (!told) v.head = `${v.head ? v.head + ' · ' : ''}주의: ${say}(그 자료는 빠진 답이에요)`;
+    if (r.tbl && r.tbl.cap && !/받지 못/.test(r.tbl.cap)) o.tbl = Object.assign({}, r.tbl, { cap: `${r.tbl.cap} · ${say}` });
+    return o;
   }
   async function pool(list, f) { const Q = list.slice(); await Promise.all(Array.from({ length: Math.min(8, Q.length) }, async () => { while (Q.length) await f(Q.shift()); })); }
   /** 결과가 비었을 때 할 말: 모두 읽었고 신고도 0건일 때만 '신고된 거래가 없었어요' */
   function noneSay(cov, where, when) {
     const w = `${where ? where + '에는 ' : ''}${when}`;
     if (!cov) return `${w} 자료를 모두 확인하지 못해 거래가 없다고 말할 수 없어요`;
-    if (cov.n > 0) return `${w} 신고된 거래가 ${cov.n.toLocaleString('ko-KR')}건 있지만 물어보신 조건(금액·지분 제외·가운데값을 낼 만큼의 건수 등)에 맞는 것은 없어요${cov.zero ? '' : ` · ${cov.say}`}`;
+    /* 못 받은 자료가 있으면 '조건에 맞는 것은 없어요'라고 단정하지 않음(땅: 한 해를 못 받았는데 '신고 3건 있지만 맞는 것은 없어요'라던 것) */
+    if (cov.n > 0 && !cov.zero) return `${w} 조건에 맞는 거래가 있는지 다 확인하지 못했어요 — ${cov.say}. 받은 자료에는 신고된 거래가 ${cov.n.toLocaleString('ko-KR')}건 있고 그 안에서는 맞는 것을 찾지 못했어요`;
+    if (cov.n > 0) return `${w} 신고된 거래가 ${cov.n.toLocaleString('ko-KR')}건 있지만 물어보신 조건(금액·지분 제외·가운데값을 낼 만큼의 건수 등)에 맞는 것은 없어요`;
     return cov.zero ? `${w} 신고된 거래가 없었어요(그 기간 공개 자료를 모두 확인했어요)` : `${w} 거래가 있는지 확인하지 못했어요 — ${cov.say}. 거래가 없다는 뜻이 아니에요`;
   }
   /** ㎡당 값(만 원) — 종류마다 비교 면적: 건물·단독 대지, 상가·공장 건물(전용), 빌라·오피스텔은 이미 계산된 3.3㎡당 */
@@ -475,7 +527,7 @@
     if (/건물|빌딩|꼬마|상업용|통건물/.test(t)) return 'building';
     return '';
   }
-  const API = { KKOMA, kkomaRange, VALUE_BASIS, KINDS, rank, kindOf, won, dropOdd, mj, SHOWJ, unitLike, periodKey, periodRange, absKey, endDay, covOf, fill, sumCov, pool, noneSay };
+  const API = { KKOMA, kkomaRange, VALUE_BASIS, KINDS, rank, kindOf, won, dropOdd, mj, SHOWJ, unitLike, periodKey, periodRange, absKey, endDay, covOf, srcOf, fill, sumCov, pool, noneSay, watch, gaps, gapSay };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_NONRES = API;
 })(typeof window !== 'undefined' ? window : globalThis);

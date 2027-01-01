@@ -867,7 +867,9 @@
       }
       const jobs = a.kind === 'jeonse' ? [].concat(...codes.slice(0, 12).map(c => [['rent', 'a'], ['rent/v', 'v'], ['rent/o', 'o']].map(([f, sub]) => [f, c, sub]))) : codes.slice(0, 60).map(c => [K.f, c, '']);   // 전세: 아파트·빌라·오피스텔(구 12곳까지)
       const docs = (await Promise.all(jobs.map(([f, c, sub]) => Promise.resolve(E.loadNR(f, c)).then(doc => doc ? { code: c, name: (ix.sgg[c] || {}).name || '', doc, sub } : null).catch(() => null)))).filter(Boolean);
-      if (!docs.length) return { ok: false, why: 'nodata', value: { said: rg.name, kind: K.t } };
+      /* 구마다 요약 파일 상태: 없음(404)과 못 받음을 가름 — 못 받은 구가 있으면 공통 안내(asst-nonres gapSay)가 밝힘 */
+      const noDoc = [...new Set(codes.slice(0, a.kind === 'jeonse' ? 12 : 60))].filter(c => !docs.some(x => x.code === c)), lg = E._watch ? E._watch.log : new Map(), lostDoc = noDoc.filter(c => jobs.some(j => j[1] === c && lg.get(j[0] + '/' + c) === 'lost')), absDoc = noDoc.filter(c => lostDoc.indexOf(c) < 0), absSay = absDoc.length ? `${absDoc.slice(0, 4).map(c => (ix.sgg[c] || {}).name || c).join('·')}${absDoc.length > 4 ? ` 외 ${absDoc.length - 4}곳` : ''}은(는) 이 종류 공개 자료 파일이 없는 지역이에요` : '';
+      if (!docs.length) return { ok: false, why: 'nodata', value: { said: rg.name, kind: K.t, st: lostDoc.length ? 'lost' : 'none', head: lostDoc.length ? undefined : `${rg.name} ${K.t} — ${absSay}(거래가 0건이라는 뜻이 아니에요)` } };
       /* 통건물 거래는 상가·건물 지도·시세(comm_price)·거래 목록과 같은 자료(bmap + 이번 달 신고 중 — bldmap-core withRecent)로(SSOT · 평가 2회차 l151:
          comm 요약 파일의 통건물 목록(일부·지난달까지)만 봐 '창원 성산구 20억~30억 최근 1년 거래 없음' — 거래 목록에는 11.12 25억·12.10 27억 있음) */
       if (a.kind === 'building') { const BCm = (E && E.BMAPC) || root.JDJ_BMAPC || req('./bldmap-core.js'), TLX = (E && E.TL) || root.JDJ_TLIST;
@@ -879,7 +881,7 @@
       /* 기간을 말했으면 그 기간 원자료를 모두 읽고(asst-nonres fill), '거래 없음'은 모두 읽었을 때만(noneSay). '작년·올해'는 오늘 날짜로 */
       const TD0 = String(E.today || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)).replace(/\D/g, ''), PKEY = NR.absKey(NR.periodKey(String(a.period || ''), TD0), TD0);
       const PBAD = a.period && !PKEY && /(\d|년|월|달|주|분기|반기)/.test(String(a.period)) ? String(a.period).slice(0, 20) : ''; if (a.period && !PKEY) a = Object.assign({}, a, { period: undefined });   // 못 읽은 기간은 말 안 한 것(최근 1년)으로 보고 그렇다고 밝힘
-      const TLC = (E && E.TL) || root.JDJ_TLIST || req('./trade-list.js'), fillP = per => (a.kind === 'land' || a.kind === 'rent' || a.kind === 'jeonse' ? null : NR.fill(docs, { kind: a.kind, per, today: TD0, TL: TLC, dong, getBin: E.getBin, getJ: E.loadAux ? (q => Promise.resolve(E.loadAux(q)).catch(() => null)) : undefined }).catch(() => null));
+      const TLC = (E && E.TL) || root.JDJ_TLIST || req('./trade-list.js'), fillP = per => (a.kind === 'land' || a.kind === 'rent' || a.kind === 'jeonse' ? null : NR.fill(docs, { kind: a.kind, per, today: TD0, TL: TLC, dong, getBin: E.getBin, getJ: E.loadAux ? (q => Promise.resolve(E.loadAux(q))) : undefined }).catch(() => null));
       let cov = PKEY ? await fillP(PKEY) : null;
       /* 토지 3.3㎡당(12/26 공통 기간 규칙 — 지도 땅 카드와 같은 값): 원자료 거래(tx/land)를 공용 bldmap-core landRecent 로 — 시·군·구 마지막 계약일까지 최근 3개월(가운데값 거래 5건 이상),
          적으면 최근 1년(3건 이상), 둘 다 안 되면 값 없음. 예전 36개월 묶음(land/{구} pj)은 시세로 쓰지 않음 */
@@ -887,9 +889,9 @@
         const perKey = PKEY, landCV = []; let landN = 0;
         if (BCm && BCm.landRecent && TLX && TLX.loadTx) await NR.pool(docs, async x => { try {
           const td = TD0, PR0 = perKey ? NR.periodRange(perKey, td.slice(0, 6)) : null, from = PR0 ? (PR0.f || PR0.from + '01') : String(+td.slice(0, 4) - 2) + '0101';   // 기간을 말하지 않으면 마지막 계약일부터 1년 — 마지막 계약이 지난해면 그 앞 해 파일도 있어야 함 · 물어본 기간의 첫 해부터('오늘 − 2년'부터만 받아 2024년 순위가 '거래 없음'이던 것)
-          const rows = await TLX.loadTx('land', x.code, { from, to: PR0 ? NR.endDay(PR0) : undefined, getBin: E.getBin, getJ: E.loadAux ? (q => Promise.resolve(E.loadAux(q)).catch(() => null)) : undefined }).catch(() => null);
+          const S0 = await NR.srcOf(TLX, 'land', x.code, { from, to: PR0 ? NR.endDay(PR0) : undefined, getBin: E.getBin, getJ: E.loadAux ? (q => Promise.resolve(E.loadAux(q))) : undefined }), rows = S0.rows;
           /* 물어본 기간·총액(#612 독립 검증 P0 #784 '2025년 해남군 답 순위' — 2026 거래가 섞임 · '매매가 100만 원 이하' — 총액 필터를 땅만 면제): 원자료 거래를 그 기간·총액으로 먼저 거른 뒤 같은 공용 계산(끝 날 = 기간 끝) */
-          let rowsP = rows || [], endP = 0; { const last0 = String((rows || []).reduce((m, r) => (r.date > m ? r.date : m), '')), f1 = PR0 ? from : last0 && BCm.periodFrom ? String(BCm.periodFrom(last0, 12)) : from, c = NR.covOf(TLX, rows, f1, PR0 ? NR.endDay(PR0) : td), dn = String(dong || '').split(',').map(z => z.replace(/\s/g, '').replace(/동$/, '')).filter(Boolean); landCV.push([x.name, c]); landN += rowsP.filter(r => r.date >= f1 && (!PR0 || r.date <= NR.endDay(PR0)) && r.sub === (a.jimok || '대') && (!dn.length || dn.some(z => String(r.dong || '').replace(/\s/g, '').indexOf(z) === 0))).length;
+          let rowsP = rows || [], endP = 0; { const last0 = String((rows || []).reduce((m, r) => (r.date > m ? r.date : m), '')), f1 = PR0 ? from : last0 && BCm.periodFrom ? String(BCm.periodFrom(last0, 12)) : from, c = NR.covOf(TLX, rows, f1, PR0 ? NR.endDay(PR0) : td, S0.st), dn = String(dong || '').split(',').map(z => z.replace(/\s/g, '').replace(/동$/, '')).filter(Boolean); landCV.push([x.name, c]); landN += rowsP.filter(r => r.date >= f1 && (!PR0 || r.date <= NR.endDay(PR0)) && r.sub === (a.jimok || '대') && (!dn.length || dn.some(z => String(r.dong || '').replace(/\s/g, '').indexOf(z) === 0))).length;
             if (c.fail.length) rowsP = []; }   // 일부 해만 받은 구는 그 기간 값을 내지 않음(아래에서 밝힘)
           if (perKey && NR.periodRange) { const PR = NR.periodRange(perKey, td.slice(0, 6)); if (PR && !PR.empty) { const f0 = +((PR.f || PR.from + '01')), t0 = +(NR.endDay(PR)); rowsP = rowsP.filter(r => { const d = +String(r.date || '').replace(/\D/g, '').slice(0, 8); return d >= f0 && d <= t0; }); endP = Math.min(t0, +td); x.lrPer = PR.label; } else rowsP = []; }
           if (a.price_min || a.price_max) rowsP = rowsP.filter(r => (!a.price_min || +r.amt >= a.price_min) && (!a.price_max || +r.amt <= a.price_max));
@@ -915,16 +917,17 @@
       /* 동 안에 거래가 없으면 시·군·구 전체로(3회차 qa0408·1508 '용봉동 공장 일반건물' — 0건으로 끝나고, AI 가 동을 빼고 다시 불러도 같은 동으로 돌아오던 것): 동에 없다고 밝히고 넓힌 값 */
       if (!R.rows.length && dong && rg.kind === 'sgg' && a.kind !== 'rent' && a.kind !== 'jeonse') { const d0 = dong, Rw = NR.rank(docs, { kind: a.kind, metric: a.metric || 'hi', n: nN, off: +a.offset || 0, dong: '', jimok: a.jimok || '', regionName: rg.name, pMin: a.price_min || 0, pMax: pMax0, gMax: gMax0, kkoma: KK, near: a.near === 'y', stations, today: E.today, period: PKEY });
         if (Rw.rows.length) { R = Rw; dong = ''; R.head = `${NR.noneSay(cov, d0, a.period ? '물어보신 기간에' : '최근 1년')} → ${rg.name} 전체로 넓혀 보여 드려요 · ` + R.head; } }
-      if (!R.rows.length) { const nz = NR.noneSay(cov, [rg.name, dong].filter(Boolean).join(' '), cov && a.period ? cov.label + '에' : a.period ? '물어보신 기간에' : '최근 1년'); return { ok: false, why: cov && !cov.zero && !cov.n ? 'nodata' : 'nomatch', value: { head: nz, total: R.total, reported: cov ? cov.n : undefined, checked_all: !!(cov && cov.zero), note: cov && cov.zero && !cov.n ? '기간을 넓혀 볼 수 있어요.' : '이 문장 그대로 말하세요 — "거래가 없었다"고 줄이지 말고, 조건 없는 값으로 대신 답하지 마세요.' } }; }
+      if (E._watch && cov && cov.zero && !lostDoc.length && (PKEY || a.kind === 'land' || !R.rows.length)) E._watch.covered = 1;
+      if (!R.rows.length) { const nz = (s => absSay && cov && cov.zero ? `${s} · ${absSay}` : s)(NR.noneSay(cov, [rg.name, dong].filter(Boolean).join(' '), cov && a.period ? cov.label + '에' : a.period ? '물어보신 기간에' : '최근 1년')); return { ok: false, why: cov && !cov.zero ? 'nodata' : 'nomatch', value: { head: nz, st: cov ? cov.st : undefined, total: R.total, reported: cov ? cov.n : undefined, checked_all: !!(cov && cov.zero), note: cov && cov.zero && !cov.n ? '기간을 넓혀 볼 수 있어요.' : '이 문장 그대로 말하세요 — "거래가 없었다"고 줄이지 말고, 조건 없는 값으로 대신 답하지 마세요.' } }; }
       if (PBAD) R.head += ` · 말씀하신 기간(${PBAD})은 읽지 못해 최근 1년으로 봤어요`;
       /* 요약 파일이 없는 구도 말없이 빼지 않음(자료가 없는 곳과 못 받은 곳을 이 단계에서는 가를 수 없어 둘 다로 말함) */
-      { const miss = [...new Set(jobs.map(j => j[1]))].filter(c => !docs.some(x => x.code === c)).map(c => (ix.sgg[c] || {}).name || c); if (miss.length && R.basis) R.basis += ` 이 종류 자료가 없거나 지금 받지 못해 넣지 못한 곳: ${miss.slice(0, 5).join('·')}${miss.length > 5 ? ` 외 ${miss.length - 5}곳` : ''}.`; }
+      { const miss = noDoc.map(c => (ix.sgg[c] || {}).name || c); if (miss.length && R.basis) R.basis += ` 이 종류 자료가 없거나 지금 받지 못해 넣지 못한 곳: ${miss.slice(0, 5).join('·')}${miss.length > 5 ? ` 외 ${miss.length - 5}곳` : ''}.`; }
       if (cov && cov.say && (cov.lost || (a.period && cov.part))) R.head += ` · 주의: ${cov.say}`;   // 일부 구·해를 못 읽었으면 순위 이름에 밝힘
       /* 비슷한 다른 종류 단추(대표 12/16 21:33 — 오피스텔·빌라 구분을 모르는 분께 '빌라도 찾아드릴까요?'): 그 종류 자료 파일이 실제로 있을 때만 · 처음 보는 사람용 한 줄 차이 */
       let quick, kindNote;
       if (a.kind === 'offi' || a.kind === 'villa') {
         const BS = root.JDJ_BSEARCH || req('./asst-budget-search.js'), sib = a.kind === 'offi' ? [['villa', 'villa', '빌라(다세대)'], ['apt', '', '아파트']] : [['offi', 'offi', '오피스텔'], ['apt', '', '아파트']];
-        const has = await Promise.all(sib.map(([k, f]) => f ? Promise.resolve(E.loadNR(f, codes[0])).then(d => !!d).catch(() => false) : Promise.resolve(!!(ix.sgg || {})[codes[0]])));
+        const has = await Promise.all(sib.map(([k, f]) => f ? Promise.resolve(((E._watch || {}).E || E).loadNR(f, codes[0])).then(d => !!d).catch(() => false) : Promise.resolve(!!(ix.sgg || {})[codes[0]])));
         quick = sib.filter((x, i) => has[i]).map(([k, f, b]) => [`~${rg.short || rg.name}${dong ? ' ' + dong : ''} ${b}도 같은 기준으로 보여 줘`, `${b}도 보기`]);
         kindNote = BS && BS.KIND_NOTE ? [BS.KIND_NOTE[a.kind]].filter(Boolean) : undefined;
       }
@@ -1624,13 +1627,16 @@
     return null;
   }
   /** 도구 실행(확인 뒤) → 결과. 엔진 오류는 {ok:false, why:'fail'} */
+  /* 여러 구·여러 파일을 모아 순위·후보·표를 만드는 도구 — 하나라도 못 받으면 말없이 빠지지 않게 */
+  const GAPT = /^(nonres_rank|region_rank|villa_gap|budget_search|region_lease|redev_pick|switch_recommend|price_trend|area_trades|trade_volume)$/;
   async function run(call, E) {
     const ck = checkCall(call); if (!ck.ok) return Object.assign({ ok: false }, ck);
     try {
       let pf = null; try { pf = placeFix(ck.call.tool, ck.call.args, E); } catch (e) { pf = null; }
       if (!pf) { try { pf = await hmapFix(ck.call.tool, ck.call.args, E); } catch (e) { pf = null; } }
       if (pf && pf.ask) return Object.assign({ tool: ck.call.tool }, pf.ask);
-      const r = await TOOLS[ck.call.tool].run(pf ? pf.args : ck.call.args, E);
+      const NRw = GAPT.test(ck.call.tool) ? root.JDJ_NONRES || req('./asst-nonres.js') : null, W = NRw && NRw.watch ? NRw.watch(E) : E;   // 읽다 잃은 자료를 적어 두었다가 답에 밝힘
+      let r = await TOOLS[ck.call.tool].run(pf ? pf.args : ck.call.args, W); if (W !== E) r = NRw.gapSay(r, W, E && (E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null)), pf ? pf.args : ck.call.args);
       if (pf && r && typeof r === 'object') { if (r.value && typeof r.value === 'object' && !Array.isArray(r.value)) r.value = Object.assign({ place_note: pf.note }, r.value); r.basis = [pf.note].concat(r.basis || []).slice(0, 9); r.place = { note: pf.note, args: { region: pf.args.region, dong: pf.args.dong || '' } }; }
       /* 되묻는 결과(need)에는 언제나 '이걸 여쭤보는 이유' 한 줄 — 언어모델이 그대로 전하게(서버 v87 규칙, 대표 12/5 12:09) */
       if (r && !r.ok && r.need && r.need.length && !(r.ask && r.ask.why)) {

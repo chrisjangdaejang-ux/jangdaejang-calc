@@ -768,7 +768,8 @@ html body.gchat-on .jtab{display:flex!important}
   var prefs = A.loadPrefs(st), plans = A.loadPlans(st), draft = null;
   var IX = null, QA = null, M = null, NEWS = null, MSGS = null, LOADERR = false;
   var T = function (n, p) { try { window.JDJ && JDJ.track && JDJ.track(n, p || {}); } catch (e) {} };
-  function J(u) { return fetch(u, { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
+  var JST = {};   // 공개 자료 파일마다 읽은 상태: ok · none(404 = 파일 없음) · lost(못 받음) — 비서 도구가 '없음'과 '못 받음'을 가르게(#1040 과 같은 뜻)
+  function J(u) { var k = String(u).replace(/^.*\/data\//, '').replace(/\.json.*$/, ''); return fetch(u, { cache: 'no-cache' }).then(function (r) { JST[k] = r.ok ? 'ok' : r.status === 404 ? 'none' : 'lost'; return r.ok ? r.json() : null; }).catch(function () { JST[k] = 'lost'; return null; }); }
   function warnSave(ok) { if (!ok) $('stwarn').hidden = false; }
   function consent() { return MEM.consent(LSO); }
   function watchAll() { if (!WC) return []; try { return WC.parse(LSO ? LSO.getItem(WC.KEY) : '[]'); } catch (e) { return []; } }
@@ -968,6 +969,7 @@ html body.gchat-on .jtab{display:flex!important}
       findDanji: function (name) { var AK = window.JDJ_ASK; return AK ? (AK.find || AK.ask)(name).then(function (r) { var s0 = r && r.segs && (r.segs.filter(function (x) { return x.pick || (x.cands || []).length; })[0] || null); return s0 ? { pick: s0.pick, cands: s0.cands, dominant: s0.dominant, loose: !!s0.loose } : null; }).catch(function () { return null; }) : Promise.resolve(null); },
       gongsi: window.JDJ_GONGSI || null,   // 종부세 공시가격 자동 조회(국토교통부 공동주택 공시가격 — engine #162)
       bjd: function () { return UNITS.bjd || (UNITS.bjd = J(SITE + 'assets/bjd.json?v=1')); },   /* 법정동 사전 — 도구가 동 이름(상계동)을 구+동으로(대표 12/24 10:51) */
+      stOf: function (p) { return JST[String(p)]; },
       loadSido: function (sid) { return /^s\d\d$/.test(String(sid)) ? (UNITS['sd' + sid] || (UNITS['sd' + sid] = J(RAW + sid + '.json').then(function (j) { if (!(j && Array.isArray(j.units) && j.units.length)) delete UNITS['sd' + sid]; return (j && j.units) || []; }))) : Promise.resolve([]); },   /* 지역 순위(region_rank) */
       loadNR: function (f, code) { var k = 'nr' + f + code; return /^(comm|bmap|land|offi|villa|house|rent|rent\/v|rent\/o|rent\/d)$/.test(String(f)) && /^(\d{5}|index)$/.test(String(code)) ? (UNITS[k] || (UNITS[k] = J(RAW + f + '/' + code + '.json').then(function (j) { if (!j) delete UNITS[k]; return j || null; }))) : Promise.resolve(null); },   /* 비주거 순위(nonres_rank — 58 문서 3순위) */
       forget: function (p) { p = String(p); delete UNITS['ax' + p]; delete UNITS['sd' + p]; var i = p.lastIndexOf('/'); if (i > 0) delete UNITS['nr' + p.slice(0, i) + p.slice(i + 1)]; },   /* 개수가 색인과 다른 파일은 기억을 버리고 다음에 다시 받음 */
