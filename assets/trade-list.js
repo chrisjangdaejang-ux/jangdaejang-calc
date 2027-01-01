@@ -362,6 +362,17 @@
     const d1 = o.d1 !== undefined ? o.d1 : o.getJ ? await o.getJ(K.file(g)) : null, d2 = o.d2 !== undefined ? o.d2 : K.file2 && o.getJ ? await o.getJ(K.file2(g)) : null;
     return rowsOf(kind, d1, d2, g);
   }
+  /** 물어본 기간(from~to, YYYYMMDD)의 자료를 모두 읽었는지 — '거래 없음(0건)'은 zero 가 참일 때만 말할 수 있음(2024년 해남군 답 1,768건을 읽지도 않고 '거래가 없었어요'라던 것).
+      rows = loadTx·loadRows 결과. 돌려줌 { zero, fail 못 받은 해·달, before 자료 시작 전이 섞임(자료 첫 날), after 아직 신고가 안 들어온 기간(자료 끝 날), none 색인을 못 받음, say 쉬운 말 } */
+  function coverage(rows, from, to) {
+    const X = rows && rows.tx, I = X && X.idx, f = ymd(from), t = ymd(to);
+    if (!I || !f || !t) return { zero: false, none: 1, fail: [], say: '거래 원자료를 지금 받지 못해 거래가 있는지 확인하지 못했어요' };
+    const first = ymd(X.first || I.from), last = ymd(X.last || I.to), start = X.pub ? String(X.pub) + '0101' : first, inY = y => y >= f.slice(0, 4) && y <= t.slice(0, 4);
+    const fail = (X.fail || []).map(String).filter(inY).sort().map(y => y + '년').concat((Array.isArray(I.miss) ? I.miss : []).map(String).filter(m => /^\d{6}$/.test(m) && m >= f.slice(0, 6) && m <= t.slice(0, 6)).map(m => `${m.slice(0, 4)}년 ${+m.slice(4)}월`));
+    const before = start && f < start ? start : '', after = last && f > last ? last : '';
+    const say = [fail.length ? `${fail.join('·')} 자료를 지금 받지 못했어요` : '', before ? `공개 자료가 ${dateLong(before)}부터라 그 전 거래는 확인할 수 없어요` : '', after ? `${dateLong(after)} 계약까지만 신고가 들어와 있어 그 뒤 기간은 아직 알 수 없어요` : ''].filter(Boolean).join(' · ');
+    return { zero: !fail.length && !before && !after, none: 0, fail, before, after, say };
+  }
   /** 이 종류 공개 연도 안내(쉬운 말) — 공개 시작 연도 전 거래가 원자료에 있으면 알려 줌(숨기지 않음) */
   function txSay(kind, rows) {
     const X = rows && rows.tx; if (!X || !X.idx) return '';
@@ -598,7 +609,7 @@
   }
 
   const shareIn = (kind, field) => !!(SHARE_UNIT[kind] || {})[field];   // 이 칸의 면적당 값에 지분 거래를 넣는지
-  const API = { rangeOf, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { rangeOf, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, coverage, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);

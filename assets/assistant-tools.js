@@ -876,19 +876,26 @@
           const old = ((x.doc.tr || {}).g || []).length; if (G.length < old) return;
           const OG = {}; (((x.doc.tr || {}).g) || []).forEach(t => { if (Array.isArray(t)) OG[[t[0], t[1], t[8]].join('|')] = t; });   // 같은 거래의 준공·건축물대장 추정(연면적·위치)은 요약 파일 줄에서(지도 자료에는 없음)
           x.doc = Object.assign({}, x.doc, { tr: Object.assign({}, x.doc.tr || {}, { g: G.sort((p, q) => q.date - p.date).map(d => { const o0 = OG[[d.date, d.dong, d.amt].join('|')]; return [d.date, d.dong, o0 ? o0[2] : '', d.use, d.zone, d.area, d.land, null, d.amt, d.flag || 0, o0 ? o0[10] : null, o0 && Array.isArray(o0[11]) ? o0[11] : d.est && d.est.lng ? [d.est.lng, d.est.lat, d.est.grade] : null]; }) }) }); } catch (e) {} })); }   // t[9] = 지도와 같은 표시(1 직거래 · 2 지분)
+      /* 기간을 말했으면 그 기간 원자료를 모두 읽고(asst-nonres fill), '거래 없음'은 모두 읽었을 때만(noneSay). '작년·올해'는 오늘 날짜로 */
+      const TD0 = String(E.today || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)).replace(/\D/g, ''), PKEY = NR.absKey(/^(m\d{1,2}|ty|ly|lly|pm|y\d{4}|ym\d{6})$/.test(String(a.period || '')) ? a.period : NR.periodKey(String(a.period || '')), TD0);
+      const TLC = (E && E.TL) || root.JDJ_TLIST || req('./trade-list.js'), fillP = per => (a.kind === 'land' || a.kind === 'rent' || a.kind === 'jeonse' ? null : NR.fill(docs, { kind: a.kind, per, today: TD0, TL: TLC, dong, getBin: E.getBin, getJ: E.loadAux ? (q => Promise.resolve(E.loadAux(q)).catch(() => null)) : undefined }).catch(() => null));
+      let cov = PKEY ? await fillP(PKEY) : null;
       /* 토지 3.3㎡당(12/26 공통 기간 규칙 — 지도 땅 카드와 같은 값): 원자료 거래(tx/land)를 공용 bldmap-core landRecent 로 — 시·군·구 마지막 계약일까지 최근 3개월(가운데값 거래 5건 이상),
          적으면 최근 1년(3건 이상), 둘 다 안 되면 값 없음. 예전 36개월 묶음(land/{구} pj)은 시세로 쓰지 않음 */
       if (a.kind === 'land') { const BCm = (E && E.BMAPC) || root.JDJ_BMAPC || req('./bldmap-core.js'), TLX = (E && E.TL) || root.JDJ_TLIST || req('./trade-list.js');
-        const perKey = /^(m\d{1,2}|ty|ly|lly|pm|y\d{4}|ym\d{6})$/.test(String(a.period || '')) ? a.period : NR.periodKey ? NR.periodKey(String(a.period || '')) : '';
-        if (BCm && BCm.landRecent && TLX && TLX.loadTx) await Promise.all(docs.slice(0, 20).map(async x => { try {
-          const td = String(E.today || new Date().toISOString().slice(0, 10)).replace(/-/g, ''), from = String(+td.slice(0, 4) - 2) + td.slice(4, 8);
-          const rows = await TLX.loadTx('land', x.code, { from, getJ: E.loadAux ? (q => Promise.resolve(E.loadAux(q)).catch(() => null)) : undefined }).catch(() => null);
+        const perKey = PKEY, landCV = []; let landN = 0;
+        if (BCm && BCm.landRecent && TLX && TLX.loadTx) await NR.pool(docs, async x => { try {
+          const td = TD0, PR0 = perKey ? NR.periodRange(perKey, td.slice(0, 6)) : null, from = PR0 ? PR0.from + '01' : String(+td.slice(0, 4) - 1) + td.slice(4, 8);   // 물어본 기간의 첫 해부터('오늘 − 2년'부터만 받아 2024년 순위가 '거래 없음'이던 것)
+          const rows = await TLX.loadTx('land', x.code, { from, to: PR0 ? PR0.till + '31' : undefined, getBin: E.getBin, getJ: E.loadAux ? (q => Promise.resolve(E.loadAux(q)).catch(() => null)) : undefined }).catch(() => null);
           /* 물어본 기간·총액(#612 독립 검증 P0 #784 '2025년 해남군 답 순위' — 2026 거래가 섞임 · '매매가 100만 원 이하' — 총액 필터를 땅만 면제): 원자료 거래를 그 기간·총액으로 먼저 거른 뒤 같은 공용 계산(끝 날 = 기간 끝) */
-          let rowsP = rows || [], endP = 0;
+          let rowsP = rows || [], endP = 0; { const c = NR.covOf(TLX, rows, from, PR0 ? PR0.till + '31' : td), dn = String(dong || '').split(',').map(z => z.replace(/\s/g, '').replace(/동$/, '')).filter(Boolean); landCV.push([x.name, c]); landN += rowsP.filter(r => (!PR0 || (r.date >= from && r.date <= PR0.till + '31')) && r.sub === (a.jimok || '대') && (!dn.length || dn.some(z => String(r.dong || '').replace(/\s/g, '').indexOf(z) === 0))).length;
+            if (c.fail.length) rowsP = []; }   // 일부 해만 받은 구는 그 기간 값을 내지 않음(아래에서 밝힘)
           if (perKey && NR.periodRange) { const PR = NR.periodRange(perKey, td.slice(0, 6)); if (PR && !PR.empty) { const f0 = +(PR.from + '01'), t0 = +(PR.till + '31'); rowsP = rowsP.filter(r => { const d = +String(r.date || '').replace(/\D/g, '').slice(0, 8); return d >= f0 && d <= t0; }); endP = Math.min(t0, +td); x.lrPer = PR.label; } else rowsP = []; }
           if (a.price_min || a.price_max) rowsP = rowsP.filter(r => (!a.price_min || +r.amt >= a.price_min) && (!a.price_max || +r.amt <= a.price_max));
           if (rowsP.length) { const R0 = BCm.landRecent(rowsP, Object.assign({ byJimok: true, jimok: a.jimok || '대' }, endP ? { end: endP } : {})); x.doc = Object.assign({}, x.doc, { lr: R0, lrSpan: BCm.periodSpan }); }
-          else if ((perKey || a.price_min || a.price_max) && rows && rows.length) x.doc = Object.assign({}, x.doc, { lr: { end: 0, rows: [] }, lrSpan: BCm.periodSpan, lrNone: 1 }); } catch (e) {} })); }
+          else if ((perKey || a.price_min || a.price_max) && rows && rows.length) x.doc = Object.assign({}, x.doc, { lr: { end: 0, rows: [] }, lrSpan: BCm.periodSpan, lrNone: 1 }); } catch (e) { landCV.push([x.name, NR.covOf(TLX, null, '20060101', TD0)]); } });
+        if (landCV.length && (docs.some(x => x.doc && x.doc.lr) || a.period || a.price_min || a.price_max)) docs.forEach(x => { if (!x.doc.lr) x.doc = Object.assign({}, x.doc, { lr: { end: 0, rows: [] } }); });   // 원자료 값과 3년 묶음 값을 한 순위에 섞지 않음(경기도 땅 1위 'undefined undefined 42건')
+        if (landCV.length) cov = NR.sumCov(landCV, landN, (perKey && NR.periodRange(perKey, TD0.slice(0, 6))) || { label: '최근 1년' }, perKey); }
       /* 땅: 기간·총액 조건이 있는데 원자료를 못 받았으면(3년 묶음 값만) 조건 없는 값을 섞어 보이지 않음(#612 #784) */
       if (a.kind === 'land' && (a.period || a.price_min || a.price_max) && !docs.some(x => x.doc && x.doc.lr)) return { ok: false, why: 'nodata', value: { head: `${rg.name} 땅 거래 원자료를 지금 불러오지 못해 물어보신 ${a.period ? '기간' : ''}${a.period && (a.price_min || a.price_max) ? '·' : ''}${a.price_min || a.price_max ? '금액' : ''}으로 거를 수 없어요 — 조건 없는 값으로 대신 답하지 마세요` } };
       /* 꼬마빌딩(asst-nonres KKOMA·kkomaRange 한 곳 — 지역마다 금액·규모): 사용자가 말한 금액·면적이 있으면 그 값 */
@@ -899,15 +906,16 @@
         const P0 = await Promise.all(sids.map(id => Promise.resolve(E.loadAux('poi/' + id)).catch(() => null))); stations = [].concat(...P0.filter(Boolean).map(p => p.st || [])); } catch (e) { stations = null; } }
       const nN = Math.min(10, +a.n || +a.limit || (KK || a.metric === 'value' ? 10 : 5));   // limit 도 같은 뜻(공용 계약 — budget_search 등)
       const rq = per => NR.rank(docs, { kind: a.kind, metric: a.metric || 'hi', n: nN, off: +a.offset || 0, dong: dong, jimok: a.jimok || '', regionName: rg.name, pMin: a.price_min || 0, pMax: pMax0, gMax: gMax0, kkoma: KK, near: a.near === 'y', stations, today: E.today, period: per });
-      let R = rq(/^(m\d{1,2}|ty|ly|lly|pm|y\d{4}|ym\d{6})$/.test(String(a.period || '')) ? a.period : NR.periodKey ? NR.periodKey(String(a.period || '')) : '');
+      let R = rq(PKEY);
       /* 최근 1년에 거래가 없으면 숨기지 않고 사실대로 + 이전 거래를 날짜와 함께 참고(대표 12/24 22:05 공통 원칙 · 3차 매트릭스 '정자동 꼬마빌딩'·'주엽동 빌라') */
       let older = '';
-      if (!R.rows.length && !a.period && a.kind !== 'rent' && a.kind !== 'jeonse') for (const per of ['m36', 'all']) { const R2 = rq(per); if (R2.rows.length) { older = per === 'm36' ? '최근 3년' : '공개 자료 전체 기간'; R = R2; break; } }
-      if (older) R.head = `${rg.name}${dong ? ' ' + dong : ''}에는 최근 1년 동안 신고된 거래가 없었어요 — ${older} 거래를 날짜와 함께 참고로 보여 드려요 · ` + R.head;   // 기간(올해·최근 N개월·작년 — 화면이 질문에서 읽어 넣음)
+      if (!R.rows.length && !a.period && a.kind !== 'rent' && a.kind !== 'jeonse') { let c12 = cov; for (const per of ['m12', 'm36', 'all']) { if (per === 'all') docs.forEach(x => { if (x.doc0) x.doc = x.doc0; }); else { const c = await fillP(per); if (per === 'm12' && c) cov = c12 = c; } const R2 = rq(per); if (R2.rows.length) { older = per === 'm12' ? '' : per === 'm36' ? '최근 3년' : '공개 자료 전체 기간'; R = R2; break; } } cov = c12; }
+      if (older) R.head = `${rg.name}${dong ? ' ' + dong : ''}${cov && cov.zero && !cov.n ? '에는 최근 1년 동안 신고된 거래가 없었어요' : `에서는 최근 1년 자료에서 조건에 맞는 거래를 찾지 못했어요${cov && cov.n ? `(신고는 ${cov.n}건)` : ''}`} — ${older} 거래를 날짜와 함께 참고로 보여 드려요 · ` + R.head;   // 기간(올해·최근 N개월·작년 — 화면이 질문에서 읽어 넣음)
       /* 동 안에 거래가 없으면 시·군·구 전체로(3회차 qa0408·1508 '용봉동 공장 일반건물' — 0건으로 끝나고, AI 가 동을 빼고 다시 불러도 같은 동으로 돌아오던 것): 동에 없다고 밝히고 넓힌 값 */
-      if (!R.rows.length && dong && rg.kind === 'sgg' && a.kind !== 'rent' && a.kind !== 'jeonse') { const d0 = dong, Rw = NR.rank(docs, { kind: a.kind, metric: a.metric || 'hi', n: nN, off: +a.offset || 0, dong: '', jimok: a.jimok || '', regionName: rg.name, pMin: a.price_min || 0, pMax: pMax0, gMax: gMax0, kkoma: KK, near: a.near === 'y', stations, today: E.today, period: /^(m\d{1,2}|ty|ly|lly|pm|y\d{4}|ym\d{6})$/.test(String(a.period || '')) ? a.period : NR.periodKey ? NR.periodKey(String(a.period || '')) : '' });
-        if (Rw.rows.length) { R = Rw; dong = ''; R.head = `${d0}에는 ${a.period ? '물어보신 기간에' : '최근 1년'} 신고된 거래가 없어 ${rg.name} 전체로 넓혀 보여 드려요 · ` + R.head; } }
-      if (!R.rows.length) return { ok: false, why: 'nomatch', value: { head: R.head, total: R.total, note: dong ? `${dong} 안에는 ${a.period ? '물어보신 기간에' : '최근 1년'} 비교할 거래가 없었어요. 구 전체로 넓혀 볼 수 있어요.` : a.period ? '물어보신 기간에는 신고된 거래가 없었어요(구마다 최근 신고 목록 범위 안). 기간을 넓혀 볼 수 있어요.' : '' } };
+      if (!R.rows.length && dong && rg.kind === 'sgg' && a.kind !== 'rent' && a.kind !== 'jeonse') { const d0 = dong, Rw = NR.rank(docs, { kind: a.kind, metric: a.metric || 'hi', n: nN, off: +a.offset || 0, dong: '', jimok: a.jimok || '', regionName: rg.name, pMin: a.price_min || 0, pMax: pMax0, gMax: gMax0, kkoma: KK, near: a.near === 'y', stations, today: E.today, period: PKEY });
+        if (Rw.rows.length) { R = Rw; dong = ''; R.head = `${NR.noneSay(cov, d0, a.period ? '물어보신 기간에' : '최근 1년')} → ${rg.name} 전체로 넓혀 보여 드려요 · ` + R.head; } }
+      if (!R.rows.length) { const nz = NR.noneSay(cov, [rg.name, dong].filter(Boolean).join(' '), cov && a.period ? cov.label + '에' : a.period ? '물어보신 기간에' : '최근 1년'); return { ok: false, why: cov && !cov.zero && !cov.n ? 'nodata' : 'nomatch', value: { head: nz, total: R.total, reported: cov ? cov.n : undefined, checked_all: !!(cov && cov.zero), note: cov && cov.zero && !cov.n ? '기간을 넓혀 볼 수 있어요.' : '이 문장 그대로 말하세요 — "거래가 없었다"고 줄이지 마세요.' } }; }
+      if (cov && cov.say && a.period && (cov.lost || cov.part)) R.head += ` · 주의: ${cov.say}`;   // 일부 구·해를 못 읽었으면 순위 이름에 밝힘
       /* 비슷한 다른 종류 단추(대표 12/16 21:33 — 오피스텔·빌라 구분을 모르는 분께 '빌라도 찾아드릴까요?'): 그 종류 자료 파일이 실제로 있을 때만 · 처음 보는 사람용 한 줄 차이 */
       let quick, kindNote;
       if (a.kind === 'offi' || a.kind === 'villa') {
@@ -1375,7 +1383,7 @@
   async function houseTx(code, E) {
     const TL = (E.tlist ? await Promise.resolve(E.tlist()).catch(() => null) : null) || root.JDJ_TLIST || req('./trade-list.js');
     if (!TL || !TL.loadTx || !E.loadAux) return {};
-    const getJ = p => Promise.resolve(E.loadAux(p)).catch(() => null), ok = L => L && L.tx && L.tx.years && L.tx.years.length ? L : null;
+    const getJ = p => Promise.resolve(E.loadAux(p)).catch(() => null), ok = L => L && L.tx && L.tx.years && L.tx.years.length && !(L.tx.fail || []).length ? L : null;   // 못 받은 해가 있으면 일부 거래를 전부처럼 세지 않음(요약 파일로)
     const [sI, rI] = await Promise.all([getJ('tx/house/' + code), getJ('tx/hrent/' + code)]);
     const y0 = I => I && I.to ? +String(I.to).slice(0, 4) : new Date().getFullYear();
     let sale = sI ? ok(await TL.loadTx('house', code, { idx: sI, getJ, getBin: E.getBin, from: (y0(sI) - 6) + '0101' }).catch(() => null)) : null;   // 최근 2년 + 이전 참고(4년 더)

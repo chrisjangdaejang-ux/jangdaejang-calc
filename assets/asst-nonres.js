@@ -108,6 +108,60 @@
        실제 계약 날짜는 기준 줄(asOf '최근 2년 2024.12.01~2026.11.12 계약')이 적음 — 이름은 '최근 2년'·'올해'처럼 말한 그대로. 연·달을 집어 말한 기간(2025년·2026년 3월)은 그 이름 */
     return { from, till, label: /^(y|ym)\d/.test(key) ? sp : said, span: sp };
   }
+  /** '작년·올해·재작년·지난달'은 오늘 날짜로 정함 — 자료 마지막 달로 정하면 1월(자료는 아직 지난해 12월까지)에 '작년'이 재작년이 됨(2027.01.01 에 '작년 순위'가 2025년으로 나가던 것) */
+  function absKey(key, today) {
+    const d = String(today || '').replace(/\D/g, '').slice(0, 6), y = +d.slice(0, 4); if (!/^\d{6}$/.test(d)) return String(key || '');
+    return ({ ty: 'y' + y, ly: 'y' + (y - 1), lly: 'y' + (y - 2), pm: 'ym' + ymAdd(d, -1) })[key] || String(key || '');
+  }
+  const TXK = { building: ['bldg', 'indu'], shop: ['comm', 'bldg'], factory: ['indu'], villa: ['villa'], house: ['house'] };
+  /** 말한 기간의 거래를 원자료 연도 파일(거래 목록·지도와 같은 tx — trade-list loadTx)로 모두 채움 → { per, zero(모두 읽음), n(그 기간 신고 수, 동이 있으면 그 동), say, fail, part }.
+      구 요약 파일은 최근 300건·30건·3년뿐이라 그보다 앞 기간은 '없음'이 아니라 '안 읽음'이던 것. 원자료를 못 받은 구는 요약 파일 그대로 두고 그렇다고 밝힘.
+      o = { kind, per(absKey 로 바꾼 기간 열쇠), today, TL, getJ, getBin, dong } */
+  const TLR = () => root.JDJ_TLIST || (typeof require === 'function' ? (() => { try { return require('./trade-list.js'); } catch (e) { return null; } })() : null);
+  /** 자료 확인 판정(trade-list coverage 한 곳) — 거래 줄을 직접 넣어 주는 창구(색인 없음)는 준 줄을 전부로 봄 */
+  function covOf(TL, rows, f, t) { if (rows && !rows.tx) return { zero: true, none: 0, fail: [], say: '' }; const C = (TL && TL.coverage) || (TLR() || {}).coverage; return C ? C(rows, f, t) : { zero: false, none: 1, fail: [], say: '거래 원자료를 지금 받지 못해 거래가 있는지 확인하지 못했어요' }; }
+  async function fill(docs, o) {
+    const TL = o.TL, td = String(o.today || '').replace(/\D/g, '').slice(0, 8), toM = docs.map(x => String(((x.doc0 || x.doc) || {}).to || '')).sort().pop() || td.slice(0, 6), P = periodRange(o.per, /^m\d/.test(o.per) ? toM : td.slice(0, 6));
+    if (!P || P.from === '000000') return null;
+    const f = P.from + '01', t = P.till + '31', names = String(o.dong || '').split(',').map(x => x.replace(/\s/g, '').replace(/동$/, '')).filter(Boolean), inD = d => !names.length || names.some(n => String(d || '').replace(/\s/g, '').indexOf(n) === 0), CV = []; let n = 0;
+    const one = async x => {
+      const d0 = x.doc0 = x.doc0 || x.doc;
+      if (o.kind === 'offi') {   // 오피스텔: 구 파일의 개별 계약 목록(최근 3년)
+        const all = [].concat(...(d0.units || []).map(u => (Array.isArray(u.t) ? u.t : []))).filter(r => Array.isArray(r)), st = ymAdd(String(d0.to || ''), -35) + '01', lastD = all.map(r => String(r[0])).sort().pop() || '';
+        n += [].concat(...(d0.units || []).filter(u => inD(u.d)).map(u => (Array.isArray(u.t) ? u.t : []))).filter(r => String(r[0]) >= f && String(r[0]) <= t).length;
+        x.doc = Object.assign({}, d0, { per: { f, t } }); CV.push([x.name, covOf(TL, { tx: { idx: { from: st, to: d0.to ? d0.to + '31' : lastD }, first: st, last: d0.to ? d0.to + '31' : lastD, fail: [] } }, f, t)]); return; }
+      const K = TXK[o.kind]; if (!K || !TL || !TL.loadTx) return;
+      const L = await Promise.all(K.map(k => TL.loadTx(k, x.code, { from: f, to: t, getJ: o.getJ, getBin: o.getBin }).catch(() => null)));
+      /* 첫 종류가 본 자료, 둘째(상가에 섞인 '한 칸' 일반 건물 · 통건물에 섞인 공장 자료 속 다른 용도)는 보탬 — 보탬 자료는 못 받은 해만 봄(시작 해가 달라도 됨) */
+      const C = L.map((r, i) => { const c = covOf(TL, r, f, t); return i && !c.fail.length ? { zero: true, none: 0, fail: [], say: '' } : c; }), bad = C.find(c => c.none) || C.find(c => c.fail.length) || C.find(c => !c.zero) || C[0]; CV.push([x.name, bad]);
+      const like = { shop: z => unitLike([0, 0, 0, 0, 0, z.area, z.land]), building: z => z.land > 0 && !IND_USE.test(String(z.sub || '')) }[o.kind];
+      const R = L.map((r, i) => (r || []).filter(z => z.date >= f && z.date <= t && (!i || !like || like(z)))); R.forEach(r => { n += r.filter(z => inD(z.dong)).length; });
+      if (C.some(c => c.none || c.fail.length)) return;   // 일부만 받았으면 섞지 않고 요약 파일 그대로(못 받았다고 밝힘)
+      const raw = r => [r.date, r.dong, r.jibun || '', r.sub || '', r.zone || '', r.area || 0, r.land || 0, r.floor == null ? null : r.floor, r.amt, (r.direct ? 1 : 0) | (r.share ? 2 : 0), r.by || 0], old = {};
+      if (o.kind === 'house') { x.doc = Object.assign({}, d0, { ta: R[0].map(r => [r.date, r.dong, r.sub || '', r.jibun || '', r.area || 0, r.land || 0, r.by || 0, r.amt, r.direct === 1 ? '직거래' : r.direct === 0 ? '중개거래' : '']) }); return; }
+      if (o.kind === 'villa') { (d0.b || []).forEach(b => { old[[b.d, b.j, b.n].join('|')] = b; }); x.doc = Object.assign({}, d0, { b: R[0].map(r => { const b = old[[r.dong, r.jibun, r.name].join('|')] || {}; return { d: r.dong, j: r.jibun || '', n: r.name || '', t: b.t || '', a: r.area || 0, l: r.land || 0, p: r.amt, pp: r.land > 0 ? Math.round(r.amt / r.land * PY) : 0, dt: r.date, y: b.y || 0 }; }) }); return; }
+      if (o.kind === 'factory') { x.doc = Object.assign({}, d0, { full: 1, ind: { tr: { g: [], c: R[0].map(raw) } } }); return; }
+      (((d0.tr || {}).g) || []).forEach(g => { if (Array.isArray(g)) old[[g[0], g[1], g[8]].join('|')] = g; });   // 건축물대장 추정(연면적·위치)·준공은 요약 파일 줄에서
+      const G = (o.kind === 'building' ? R[0].concat(R[1]) : R[1]).map(r => { const g = old[[r.date, r.dong, r.amt].join('|')], w = raw(r); if (g) { if (!w[10]) w[10] = g[10]; w[11] = g[11]; } return w; });
+      x.doc = Object.assign({}, d0, { full: 1, sum: {}, tr: { g: G, c: o.kind === 'shop' ? R[0].map(raw) : [] } });
+    };
+    await pool(docs, one);
+    return sumCov(CV, n, P, o.per);
+  }
+  /** 구마다의 자료 확인 결과를 하나로 — zero 는 모든 구를 모두 읽었을 때만 */
+  function sumCov(CV, n, P, per) {
+    const bad = CV.filter(c => !c[1].zero), g = {}; bad.forEach(c => { (g[c[1].say] = g[c[1].say] || []).push(c[0]); });
+    const say = Object.keys(g).map(s => `${bad.length === CV.length && Object.keys(g).length === 1 ? '' : g[s].slice(0, 5).join('·') + (g[s].length > 5 ? ` 외 ${g[s].length - 5}곳` : '') + '은(는) '}${s}`).join(' · ');
+    return { per, label: P.label, n, zero: CV.length > 0 && !bad.length, lost: bad.some(c => c[1].none || c[1].fail.length), part: bad.length > 0 && !bad.every(c => c[1].none), say };
+  }
+  async function pool(list, f) { const Q = list.slice(); await Promise.all(Array.from({ length: Math.min(8, Q.length) }, async () => { while (Q.length) await f(Q.shift()); })); }
+  /** 결과가 비었을 때 할 말: 모두 읽었고 신고도 0건일 때만 '신고된 거래가 없었어요' */
+  function noneSay(cov, where, when) {
+    const w = `${where ? where + '에는 ' : ''}${when}`;
+    if (!cov) return `${w} 자료를 모두 확인하지 못해 거래가 없다고 말할 수 없어요`;
+    if (cov.n > 0) return `${w} 신고된 거래가 ${cov.n.toLocaleString('ko-KR')}건 있지만 물어보신 조건(금액·지분 제외·가운데값을 낼 만큼의 건수 등)에 맞는 것은 없어요${cov.zero ? '' : ` · ${cov.say}`}`;
+    return cov.zero ? `${w} 신고된 거래가 없었어요(그 기간 공개 자료를 모두 확인했어요)` : `${w} 거래가 있는지 확인하지 못했어요 — ${cov.say}. 거래가 없다는 뜻이 아니에요`;
+  }
   /** ㎡당 값(만 원) — 종류마다 비교 면적: 건물·단독 대지, 상가·공장 건물(전용), 빌라·오피스텔은 이미 계산된 3.3㎡당 */
   function ppmOf(r, kind) {
     if (kind === 'villa' || kind === 'offi') return r.ppy > 0 ? r.ppy / PY : 0;
@@ -162,7 +216,7 @@
       (share ? shares : rows).push({ raw: t, k, multi: 1, share, ba0: t[5], g: gname, d: t[1], j: String(t[2] || ''), use: t[3] || '', lu: t[4] || '', ba, la, fl: t[7], amt: +t[8], dt: String(t[0]), by: +t[10] || 0, direct: !!(+t[9] & 1), hi: !!(+t[9] & 4),
         tot: est && +est[4] > 0 ? Math.round(+est[4]) : 0, xy: Array.isArray(t[11]) && +t[11][0] && +t[11][1] ? [+t[11][0], +t[11][1]] : null, xyg: Array.isArray(t[11]) ? t[11][2] : null, ppy: area >= (g ? 33 : 10) ? +t[8] / area * PY : 0 });   // 면적이 아주 작게 신고된 줄(대지 3㎡ 등)은 3.3㎡당 비교에서 뺌
     });
-    return { rows, shares, oldest, n: tr.length, indOut };
+    return { rows, shares, oldest: doc.full ? '' : oldest, n: tr.length, indOut };   // full = 그 기간 원자료를 모두 읽음(최근 300건 목록 아님)
   }
   function commLine(r, kind) {
     const where = `${r.g} ${r.d}${SHOWJ(kind) && r.j && r.j !== '*' ? ' ' + mj(r.j) : ''}`.trim();
@@ -175,11 +229,15 @@
 
   /* 오피스텔 순위 한 줄: 실제 가장 최근 계약(날짜·전용·금액·층)을 먼저, 시세 어림(대표 전용 × 최근 3개월 ㎡당 가운데값)은 기준과 함께 뒤에 */
   function offiLine(r) {
+    if (r.one) return `${r.g} ${r.d} ${r.n || mj(r.j)} — 전용 ${sq(r.a)}㎡${r.lt.fl != null && r.lt.fl !== '' ? ` · ${r.lt.fl}층` : ''} ${won(r.amt)} (전용 3.3㎡당 ${won(r.ppy)}) — ${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}`;
     const L = r.lt, est = `시세 어림 약 ${won(r.amt)}(대표 전용 ${sq(r.a)}㎡ × ${ymKo(r.dt)}까지 3개월 전용 3.3㎡당 가운데값 ${won(r.ppy)})`;
     return `${r.g} ${r.d} ${r.n || mj(r.j)} — ${L ? `가장 최근 계약 ${ymd8(L.date)} 전용 ${sq(L.a)}㎡ ${won(L.amt)}${L.fl != null && L.fl !== '' ? `(${L.fl}층)` : ''} · ` : ''}${est}${r.by ? ` · ${r.by}년 준공` : ''}`;
   }
   function offiRows(doc, gname, from) {
     const hm = String(doc.hm || ''), to = String(doc.to || ''), rows = [];
+    /* 기간을 말하면 시세 어림이 아니라 그 기간의 실제 계약으로 */
+    if (doc.per) { (doc.units || []).forEach(u => (Array.isArray(u.t) ? u.t : []).forEach(t => { if (!Array.isArray(t) || !(+t[3] > 0) || !(+t[1] > 0) || String(t[0]) < doc.per.f || String(t[0]) > doc.per.t) return;
+      rows.push({ g: gname, d: u.d, j: u.j || '', n: u.n || '', a: +t[1], amt: +t[3], ppy: +t[3] / +t[1] * PY, dt: String(t[0]), by: +u.by || 0, lt: { date: String(t[0]), a: +t[1], amt: +t[3], fl: t[2] }, old: 0, one: 1 }); })); return { rows }; }
     if (!hm || !to) return { rows };
     (doc.units || []).forEach(u => {
       const s = Array.isArray(u.s) ? u.s : null; if (!s || s.length < 2 || !(+u.a > 0)) return;
@@ -371,12 +429,12 @@
       asOf = D.to ? `참고 흐름 ${D.pfrom ? ymKo(D.pfrom) + '~' : ''}${ymKo(D.to)} 계약(최근 3년 묶음 — 최근 시세 아님)` : '';   // 표 제목·출처에 달 하나('2026년 11월')만 쓰면 본문 기간과 기준 달이 둘로 보이던 것(12/26 홍천 토지)
     } else {
       lines = pick.map((r, i) => `${off + i + 1}. ` + (K.f === 'comm' ? commLine(r, kind) : kind === 'offi' ? offiLine(r)
-        : kind === 'villa' ? `${r.g} ${r.d} ${r.n || mj(r.j)} (${r.t}) — 전용 ${sq(r.a)}㎡${r.l ? ` · 대지권 ${sq(r.l)}㎡` : ''} ${won(r.amt)}${r.ppy ? ` (대지지분 3.3㎡당 ${won(r.ppy)})` : ''} — ${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}`
+        : kind === 'villa' ? `${r.g} ${r.d} ${r.n || mj(r.j)}${r.t ? ` (${r.t})` : ''} — 전용 ${sq(r.a)}㎡${r.l ? ` · 대지권 ${sq(r.l)}㎡` : ''} ${won(r.amt)}${r.ppy ? ` (대지지분 3.3㎡당 ${won(r.ppy)})` : ''} — ${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}`
         : `${r.g} ${r.d} ${r.t} — 연면적 ${sq(r.ba)}㎡ · 대지 ${sq(r.la)}㎡ ${won(r.amt)}${r.ppy ? ` (대지 3.3㎡당 ${won(r.ppy)})` : ''} — ${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}`));
       /* 1년 최고가 거래(sum.hi1)는 최근 300건 밖일 수 있어 따로 밝힘(12/12 대표 7문 — '8월 14일 이후'라면서 7월 거래가 1위라 모순으로 채점) */
       const ld0 = rows.map(r => String(r.dt || '')).filter(d => /^\d{8}$/.test(d)).sort().pop();   // 실제 날짜(대표 12/20 — 달이 아니라 마지막 계약일까지)
       const pw = P ? `물어보신 기간 ${P.label}` : `최근 1년(${ymd8(String(from).slice(0, 6) + '01')}~${ld0 ? ymd8(ld0) : ymKo(to)})`;
-      const span = K.f === 'comm' || kind === 'house' ? (oldest && oldest.slice(0, 6) > from ? `${pw} 계약 가운데 구마다 최근 신고 ${kind === 'house' ? 30 : 300}건(${ymd8(oldest)} 이후)${K.f === 'comm' && kind !== 'factory' && !P ? '과 1년 최고가 거래' : ''}로` : `${pw} 계약`) : kind === 'offi' ? `${offiWide ? '최근 3개월 안 후보가 3곳 미만이라 최근 1년 안' : '최근 3개월 안'} 시세(월별 ㎡당 중간값 × 대표 전용면적)와 단지마다 실제 가장 최근 계약${P ? ` — 오피스텔은 최근 3개월 시세만 있어 물어보신 기간(${P.label}) 대신 이 값으로` : ''}` : `${pw} 계약`;
+      const span = K.f === 'comm' || kind === 'house' ? (oldest && oldest.slice(0, 6) > from ? `${pw} 계약 가운데 구마다 최근 신고 ${kind === 'house' ? 30 : 300}건(${ymd8(oldest)} 이후)${K.f === 'comm' && kind !== 'factory' && !P ? '과 1년 최고가 거래' : ''}로` : `${pw} 계약`) : kind === 'offi' && !rows.some(r => r.one) ? `${offiWide ? '최근 3개월 안 후보가 3곳 미만이라 최근 1년 안' : '최근 3개월 안'} 시세(월별 ㎡당 중간값 × 대표 전용면적)와 단지마다 실제 가장 최근 계약${P ? ` — 오피스텔은 최근 3개월 시세만 있어 물어보신 기간(${P.label}) 대신 이 값으로` : ''}` : `${pw} 계약`;
       basis = `${kind === 'building' ? '건물 한 동을 통째로 산 거래만 봤어요(구분상가·사무실 한 칸 거래는 뺐어요). ' : kind === 'shop' ? '상가·사무실 한 칸(구분 호실) 거래만 봤어요. ' : ''}${o.regionName && K.f === 'comm' ? `${o.regionName}${o.dong ? ' ' + o.dong : ''} 전체 ` : ''}${span} ${K.src}로 비교했어요.${K.f === 'comm' ? ' 지분 거래는 뺐고, 지번은 국토교통부 공개 그대로(일부 가림)예요.' : ''} 매물 호가가 아니라 신고된 거래가예요.`;
       asOf = to ? ymKo(to) : '';
       /* 기준은 달 하나('2026년 11월')가 아니라 실제 계약 날짜까지(대표 12/20 반복 지적 · 12/26 운영 v2 '정읍 단독 2억 5천 이하' 표 제목 '(2026년 11월)'): 본 거래 가운데 가장 최근 계약일 */
@@ -409,7 +467,7 @@
     if (/건물|빌딩|꼬마|상업용|통건물/.test(t)) return 'building';
     return '';
   }
-  const API = { KKOMA, kkomaRange, VALUE_BASIS, KINDS, rank, kindOf, won, dropOdd, mj, SHOWJ, unitLike, periodKey, periodRange };
+  const API = { KKOMA, kkomaRange, VALUE_BASIS, KINDS, rank, kindOf, won, dropOdd, mj, SHOWJ, unitLike, periodKey, periodRange, absKey, covOf, fill, sumCov, pool, noneSay };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_NONRES = API;
 })(typeof window !== 'undefined' ? window : globalThis);
