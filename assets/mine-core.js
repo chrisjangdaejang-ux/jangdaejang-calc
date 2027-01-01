@@ -281,10 +281,12 @@
     const toks = String(q || '').trim().split(/\s+/);
     if (toks.length < 2) return null;
     const st = dongStem(d.dong), dn = normLight(String(d.dong || '').split(/\s+/).pop()), jb = String(d.jibun || '');
+    /* 읍·면 이름도 동 낱말로('표선면 표선리 루첸시아표선IBEDU'·'표선면 루첸시아' → 못 찾던 것, 1/1 화면 실사용 시험 전월세): 동이 '○○읍 ○○리'·'○○면 ○○리' 두 낱말이면 앞 낱말도 */
+    const dws = String(d.dong || '').trim().split(/\s+/).slice(0, -1).filter(w => /[읍면]$/.test(w)).map(normLight);
     let used = false;
     const rest = toks.filter(t => {
       const n = normLight(t);
-      if (n && (n === dn || (st.length >= 2 && n === normLight(st)) || (jb && t === jb))) { used = true; return false; }
+      if (n && (n === dn || dws.indexOf(n) >= 0 || (st.length >= 2 && n === normLight(st)) || (jb && t === jb))) { used = true; return false; }
       return true;
     });
     if (!used) return null;
