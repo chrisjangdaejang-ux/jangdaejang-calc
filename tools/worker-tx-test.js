@@ -62,10 +62,19 @@ fs.copyFileSync(path.join(ROOT, 'worker', 'src', 'txfile.js'), path.join(TMP, 't
   r = await call('/tx/apt/11680/2006.json.gz', 'GET', {}, {});
   check('버킷 없으면 503', r.status === 503);
 
+  /* 전국 건물 /bld/ — 가리키는 파일은 늘 새로, 판 안의 파일은 길게 */
+  { const V = 'bld/20261209-ab12cd34ef/', good = ['bld/current.json', V + 'count.json', V + 't/14/13970/6344.json.gz', V + 's/11680.json.gz', V + 'u/11680.json.gz', V + 'n/index.json', V + 'n/12.json.gz'], no = ['bld/', 'bld/index.json', V + 'manifest.json', V + 'lost.json', V + 'alt.json', V + 'g/11680.txt.gz', V + 't/15/1/1.json.gz', V + 's/1168.json.gz', 'bld/../tx/index.json', 'bld/a.b/count.json', 'bld/current.json.gz', V + 's/11680.json'];
+    check('건물: 화면이 읽는 파일만', good.every(k => T.txKey('/' + k) === k) && no.every(k => T.txKey('/' + k) === ''), [good.filter(k => T.txKey('/' + k) !== k), no.filter(k => T.txKey('/' + k))]);
+    store.clear(); OBJ['bld/current.json'] = Buffer.from('{"v":"a1"}'); OBJ[V + 's/11680.json.gz'] = gz;
+    r = await call('/bld/current.json', 'GET', CORS); check('건물: 가리키는 파일은 저장하지 않음', r.status === 200 && r.headers.get('Cache-Control') === 'no-store' && (await r.json()).v === 'a1'); await settle(); OBJ['bld/current.json'] = Buffer.from('{"v":"b2"}');
+    r = await call('/bld/current.json', 'GET', CORS); check('건물: 판을 바꾸면 바로 새 판', (await r.json()).v === 'b2' && store.size === 0); delete OBJ['bld/current.json']; r = await call('/bld/current.json'); check('건물: 아직 없을 때도 저장하지 않음', r.status === 404 && r.headers.get('Cache-Control') === 'no-store');
+    r = await call('/' + V + 's/11680.json.gz', 'GET', CORS); check('건물: 판 안의 파일은 1년·그대로', r.status === 200 && /max-age=31536000, immutable/.test(r.headers.get('Cache-Control')) && Buffer.from(await r.arrayBuffer()).equals(gz) && !!r.headers.get('Access-Control-Allow-Origin')); r = await call('/' + V + 't/14/1/1.json.gz'); check('건물: 없는 칸 404 는 5분', r.status === 404 && /max-age=300$/.test(r.headers.get('Cache-Control'))); r = await call('/' + V + 's/11680.json.gz', 'PUT'); check('건물: 쓰기 거절', r.status === 405); }
+  r = await call('/tx/index.json'); check('거래 파일 캐시는 예전 그대로(하루)', r.headers.get('Cache-Control') === 'public, max-age=86400');
+
   /* index.js 연결·설정 */
   const idx = read('worker/src/index.js');
   check('index.js: txfile 가져옴', /import \{ txFile \} from '\.\/txfile\.js';/.test(idx));
-  check('index.js: GET·HEAD /tx/·/silv/ 만 연결, 허락 주소만 CORS', /\(req\.method === 'GET' \|\| req\.method === 'HEAD'\) && \/\^\\\/\(tx\|silv\)\\\/\/\.test\(url\.pathname\)\) return txFile\(req, env, ctx, originKind\(origin, env\) \? cors\(origin\) : \{\}\)/.test(idx));
+  check('index.js: GET·HEAD /tx/·/silv/·/bld/ 만 연결, 허락 주소만 CORS', /\(req\.method === 'GET' \|\| req\.method === 'HEAD'\) && \/\^\\\/\(tx\|silv\|bld\)\\\/\/\.test\(url\.pathname\)\) return txFile\(req, env, ctx, originKind\(origin, env\) \? cors\(origin\) : \{\}\)/.test(idx));
   check('index.js: /health 에 tx(바인딩 있음) 표시', /tx: !!\(env && env\.TXB\)/.test(idx));
   const toml = read('worker/wrangler.toml');
   check('wrangler.toml: R2 바인딩 TXB → jipyebo-data', /\[\[r2_buckets\]\]\s*\nbinding = "TXB"\s*\nbucket_name = "jipyebo-data"/.test(toml));
