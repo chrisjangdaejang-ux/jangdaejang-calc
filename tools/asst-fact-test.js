@@ -54,7 +54,7 @@ const call = (tool, g, x) => [tool, Object.assign({ kind: 'apt', region: nm(g), 
 
   setSec('6 월세 세액공제');
   const ER = Object.assign(require('./assistant-eval/run.js').envOf(), { rules: require('./assistant-eval/run.js').rulesOf() });
-  for (const q of ['월세 세액공제가 뭐예요? 조건 알려 주세요', '월세 세액공제 받을 수 있어요?', '월세 연말정산 세액공제 얼마나 돌려받아요']) { const r = await T.run({ tool: 'rule_info', args: { q } }, ER), s = JSON.stringify(r); t(r.ok && /8천만 원/.test(s) && /17%/.test(s) && /2025년/.test(s) && /nts\.go\.kr/.test(s) && !/반환보증/.test(s), q, s.slice(0, 300)); }
+  for (const q of ['월세 세액공제가 뭐예요? 조건 알려 주세요', '월세 세액공제 받을 수 있어요?', '월세 연말정산 세액공제 얼마나 돌려받아요']) { const r = await T.run({ tool: 'rule_info', args: { q } }, ER), s = JSON.stringify(r); t(r.ok && /8천만 원/.test(s) && /17%/.test(s) && /2026년 귀속/.test(s) && /nts\.go\.kr/.test(s) && !/반환보증/.test(s), q, s.slice(0, 300)); }
 
   setSec('7 숫자에 붙인 이름');
   const sale = (g, v, n) => ({ ok: true, value: { head: 'x', rows: [`최근 계약 ${won(v - 900)}`] }, tradeTables: [{ cap: `${g.name} · 아파트 기간별 거래 수·중간값`, months: [3, 1], head: ['기간(계약일)', '거래 수', '거래가 중간값', '평형(공급) 기준 3.3㎡당 중간값', '전용 기준 3.3㎡당 중간값'], rows: [['최근 3개월\n2026.10.01~12.31', `${n}건`, `${won(v)}\n${n}건 기준`, `${won(1648)}\n평형 확인 ${n - 3}건`, won(2188)], ['최근 1개월\n2026.12.01~12.31', '17건', `${won(v + 700)}\n17건 기준`, won(1702), won(2240)]] },
@@ -82,5 +82,9 @@ const call = (tool, g, x) => [tool, Object.assign({ kind: 'apt', region: nm(g), 
       r = await T.TOOLS.nonres_rank.run({ kind: 'villa', region: `${g.sido} ${g.name}`, price_min: 90000, price_max: 99000 }, E9); h = String((r.value || {}).head || ''); t(!r.ok && new RegExp(`${n + 1}건 신고됐지만`).test(h) && /9억 원~9억 9,000만/.test(h), `${g.name} 구 전체`, h || r); }
     global.JDJ_AVIEW = AV;
     for (const g of S.filter((x, k) => k % 9 === 5)) { const say = `${g.name} 오피스텔 매매는 최근 1년 59건 신고됐지만, 4억 2,000만 원~5억 2,500만 원 조건에 맞는 거래는 없었어요.`, bad = `${g.name}은 최근 1년 신고 거래가 없어요.`, r = last(await talk([{ q: `${nm(g)} 비슷한 가격 오피스텔도 있어?`, calls: [['budget_search', { deal: 'sale', kind: 'offi', region: nm(g), place_src: 'now', place_said: g.name }]], say: bad }], { fake: { budget_search: () => ({ ok: true, value: { head: say, none: { say, all: 59, match: 0, names: [g.name] } } }) } })); t(r.text.indexOf(bad) < 0 && /59건 신고됐지만/.test(r.text), `${g.name} 답에서도 조건 없이 '없다'고 하지 않음`, r.text); } }
+  setSec('11 상가와 사무실 순위');
+  { const IX = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'fixtures', 'owner-seq', 'index.json'), 'utf8')), E9 = d => ({ ix: IX, M: A('mine-core.js'), G, sggList: S, sidoList: K.SD, lean: true, today: '2027-01-02', TL: A('trade-list.js'), loadAux: async () => null, loadNR: async f => (f === 'comm' ? d : null), loadSido: async () => [] });
+    for (const c of Object.keys(IX.sgg).filter((x, k) => k % 10 === 4 && IX.sgg[x].sido !== '세종특별자치시')) { const g = IX.sgg[c], U = ['업무', '숙박', '판매', '제1종근린생활', '제2종근린생활'], d = { to: '202612', sum: {}, tr: { g: [], c: Array.from({ length: 30 }, (x, i) => [20261100 + 1 + i % 28, '가동', '', U[i % 5], '일반상업', 80, null, 1, (i % 5 < 2 ? 900000 : 90000) + i * 100, 0, 2001]) } };
+      for (const [su, yes, not] of [[undefined, /판매|근린생활/, /— (업무|숙박)/], ['store', /판매|근린생활/, /— (업무|숙박)/], ['office', /— 업무/, /— (판매|제1|제2|숙박)/], ['all', /— (업무|숙박)/, /$^/]]) { const r = await T.TOOLS.nonres_rank.run({ kind: 'shop', region: `${g.sido} ${g.name}`, shop_use: su }, E9(d)), L = ((r.value || {}).rows || []).join('\n'); t(r.ok && yes.test(L) && !not.test(L) && (su === 'all' || /범위를 밝히/.test(r.value.shop_scope || '')), `O7A-1 ${g.name} ${su || '비움'}`, r.value && r.value.rows || r); } } }
   K.finish('글과 값 맞춤');
 })();
