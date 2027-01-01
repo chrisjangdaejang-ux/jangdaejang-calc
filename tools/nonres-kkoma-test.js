@@ -25,7 +25,7 @@ const amts = R => R.rows.map(r => r.amt);
 { const R = NR.rank(docs, { kind: 'building', metric: 'hi', n: 10, regionName: '서울 중구', kkoma: 1 });
   t(!R.rows.some(r => r.amt > 1000000 || r.amt < 200000), '서울: 20억~100억 원', amts(R));
   t(R.kkoma && R.kkoma.pMin === 200000 && R.kkoma.pMax === 1000000 && /서울·수도권 주요 지역/.test(R.kkoma.said), '서울 기준 이유', R.kkoma);
-  t(R.kkoma.gMax >= 1000 && R.kkoma.gMax <= 1500 && !R.rows.some(r => r.ba >= R.kkoma.gMax), '규모: 작은 건물(1,000~1,500㎡ 안)', R.kkoma);
+  t(R.kkoma.gMax === 1000 && !R.rows.some(r => r.ba >= R.kkoma.gMax), '규모: 연면적 1,000㎡ 미만 하나의 기준', R.kkoma);
   t(!R.rows.some(r => r.amt === 69745300), '6,974억 대형 건물 빠짐');
   t(/꼬마빌딩\(연면적 [\d,]+㎡ 미만\)/.test(R.head), '제목에 꼬마빌딩 기준', R.head); }
 { const R = NR.rank(docs, { kind: 'building', metric: 'hi', n: 10, regionName: '서울 중구', kkoma: 1, pMax: 400000 });
@@ -37,7 +37,7 @@ const amts = R => R.rows.map(r => r.amt);
   t(R.kkoma && R.kkoma.pMin > 10000 && R.kkoma.pMax < 200000 && /하위 (20~60|10~80)% 금액대/.test(R.kkoma.said), '대구: 그 지역 실거래 분포 금액대(적으면 넓힘)', R.kkoma);
   t(!R.rows.some(r => /공장/.test(r.use)), '공장·창고·축사는 꼬마빌딩에서 뺌'); }
 { const R = NR.rank([{ code: '12760', name: '화순군', doc: { to: '202611', tr: { g: G.slice(1, 4) } } }], { kind: 'building', metric: 'hi', n: 10, regionName: '전남 화순군', kkoma: 1 });
-  t(/건뿐이라 금액으로 거르지 않았어요/.test(R.kkoma.said) && R.kkoma.gMax === 1500, '거래가 적은 군: 금액으로 거르지 않고 밝힘·규모 기본', R.kkoma); }
+  t(/건뿐이라 금액으로 거르지 않았어요/.test(R.kkoma.said) && R.kkoma.gMax === 1000, '거래가 적은 군: 금액으로 거르지 않고 밝힘·규모 기본', R.kkoma); }
 { const R = NR.rank(docs, { kind: 'building', metric: 'hi', n: 10, regionName: '서울 중구' });
   t(R.rows[0].amt === 69745300, '기준을 켜지 않으면 대형 건물도 그대로(다른 질문 영향 없음)'); }
 /* ② 같은 거래 한 줄: 지도 자료 줄(지번 빈칸·준공 없음)과 1년 최고가 줄 */
@@ -82,7 +82,7 @@ const amts = R => R.rows.map(r => r.amt);
 /* 후보가 적으면 넓힘(ChatGPT #800 13:52Z) */
 { const L = []; for (let i = 0; i < 12; i++) L.push([20260101 + i * 100, '삼천리', i + '*', '제2종근린생활', '일반상업', 300 + i * 150, 200, null, 10000 * (1 + i * i), 0, 2000]);
   const R = NR.rank([{ code: '12760', name: '화순군', doc: { to: '202611', tr: { g: L } } }], { kind: 'building', metric: 'hi', n: 10, regionName: '전남 화순군', kkoma: 1 });
-  t(/넓혔어요/.test(R.kkoma.said) && R.rows.length > 5, '꼬마빌딩 후보가 적으면 한 번 넓히고 밝힘', R.kkoma);
+  t(/넓혔어요/.test(R.kkoma.said) && R.kkoma.gMax === 1000 && R.rows.length > 0 && R.rows.every(r => r.ba < 1000), '꼬마빌딩 후보가 적으면 한 번 넓히고 밝힘', R.kkoma);
   const U = NR.rank([{ code: '12760', name: '화순군', doc: { to: '202611', tr: { g: L } } }], { kind: 'building', metric: 'hi', n: 10, regionName: '전남 화순군', kkoma: 1, pMax: 30000 });
   t(!/넓혔어요/.test(U.kkoma.said) && !U.rows.some(r => r.amt > 30000), '사용자 금액이면 넓히지 않음', U.kkoma); }
 
