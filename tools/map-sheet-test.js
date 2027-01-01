@@ -35,6 +35,11 @@ check('그래프 탭 = 지도 매매·전세·월세 고른 것으로 시작 · 
 check('price-sheet 공용 함수 내보냄(mount·tipFn·eok·loadHist·histOf)', ['mount', 'tipFn', 'eok', 'loadHist', 'histOf'].every(k => new RegExp('const API = \\{[^}]*\\b' + k + '\\b').test(read('assets/price-sheet.js'))));
 check('그래프 값 표기: 최근 3개월 가운데값 명시 · 실제 계약이 있는 달만 값 · 실제 마지막 계약일', /최근 3개월 가운데값/.test(map) && (map.match(/lines: \[\{ a: real, c, w: 2\.5 \}\]/g) || []).length === 3 && /옅은 점선 = 계약이 없던 기간을 이은 선/.test(map) && /실제 마지막 매매 계약/.test(map) && /P\.cntMap\(u, IX\.months\)/.test(map));
 check('카드 그래프: 실제 계약 수를 아는 달이 전부일 때만 그 달 실제 계약이라고 말함 — 전세·월세·옛 매매는 이어질 수 있다고 밝힘(#1019)', /prev: known === months\.length/.test(map) && /\$\{known === months\.length \? '<span class="mc-lg"><i class="s"><\/i>진한 점/.test(map) && /계약이 없는 달에도 앞선 계약으로 이어질 수 있어요/.test(map) && /const known = cnt \? /.test(map));
+{ const src = /function kindSeries\(list, deal, kind, end\)\{[\s\S]*?\n\}/.exec(map)[0], MC0 = require('../assets/mine-core.js'), KSR = new Function('M', src + '; return kindSeries;')(MC0);
+  const mk = d => ({ d, amt: 50000, dep: 30000, rent: 100, area: 30, land: 60 }), L = [mk('20250110'), mk('20240810')], last6 = x => x.real.slice(-6).some(v => v > 0);
+  const bad = []; for (const k of ['o', 'v', 'd']) for (const dl of ['s', 'j', 'w']) { const a = KSR(L, dl, k, '202612'), b = KSR(L.concat(mk('20261205')), dl, k, '202612'); if (a.months[a.months.length - 1] !== '202612' || last6(a) || !last6(b) || a.real.filter(v => v > 0).length !== 2) bad.push(k + dl); }
+  check('[6개월]은 자료 기준 달부터 거꾸로 — 마지막 거래가 오래된 건물이 옛 6개월을 보여 주지 않음(#1019, 3종×매매·전세·월세)', !bad.length, bad);
+  check('기준 달을 모르면 예전처럼 마지막 거래 달까지', KSR(L, 's', 'o').months.slice(-1)[0] === '202501'); }
 check('시험용 자료 있음', ['index.json', 's00.json', 's00_xy.json', 'price/11140.json'].every(f => fs.existsSync(path.join(FIX, f))));
 console.log(`지도 단지 카드 코드 확인: ${pass}개 통과, ${fail}개 실패`);
 

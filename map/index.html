@@ -2366,12 +2366,13 @@ async function kindDeals(it, deal){
    각 달 값 = 그 달까지 3개월 계약의 가운데값(매매·전세 = 3.3㎡당: 오피스텔·빌라 전용면적, 단독·다가구 매매는 대지면적 · 월세 = 월세 금액).
    1/1 대표: 진한 점·실선 = 그 달 실제 계약이 있는 달, 옅은 점선 = 계약이 없던 기간을 이은 선(값은 만들지 않고 말풍선은 '거래 없음 · 직전 값') */
 const KG = { it: null, deal: 's', list: [], span: 36 };
-function kindSeries(list, deal, kind){
+/* end = 실거래 자료의 마지막 달(ChatGPT #1019): 달 칸을 마지막 거래 달이 아니라 자료 기준 달까지 늘려, [6개월]이 몇 년 전 6개월이 아니라 지금부터 거꾸로 6개월이 되게 */
+function kindSeries(list, deal, kind, end){
   const PYK = 3.305785, val = t => deal === 'w' ? (t.rent > 0 ? t.rent : 0) : deal === 'j' ? (t.dep > 0 && t.area > 0 ? t.dep / t.area * PYK : 0)
     : kind === 'd' ? (t.amt > 0 && t.land > 0 ? t.amt / t.land * PYK : 0) : (t.amt > 0 && t.area > 0 ? t.amt / t.area * PYK : 0);
   const by = new Map(); for (const t of list || []) { const v = val(t), ym = String(t.d || '').slice(0, 6); if (!(v > 0) || !/^\d{6}$/.test(ym)) continue; (by.get(ym) || by.set(ym, []).get(ym)).push(v); }
   if (!by.size) return null;
-  const ks = [...by.keys()].sort(), months = []; for (let ym = ks[0]; ym <= ks[ks.length - 1]; ym = M.ymAdd(ym, 1)) months.push(ym);
+  const ks = [...by.keys()].sort(), to = /^\d{6}$/.test(String(end || '')) && String(end) > ks[ks.length - 1] ? String(end) : ks[ks.length - 1], months = []; for (let ym = ks[0]; ym <= to; ym = M.ymAdd(ym, 1)) months.push(ym);
   const med = a => { const q = a.slice().sort((x, y) => x - y), n = q.length; return n % 2 ? q[n >> 1] : (q[n / 2 - 1] + q[n / 2]) / 2; };
   const a = months.map((ym, i) => { const w = []; for (let k = Math.max(0, i - 2); k <= i; k++) w.push(...(by.get(months[k]) || [])); return w.length ? Math.round(med(w)) : 0; });
   const cnt = new Map(months.map(ym => [ym, (by.get(ym) || []).length]));
@@ -2379,7 +2380,7 @@ function kindSeries(list, deal, kind){
 }
 function kindChart(){
   const el = $('kgV'), P = window.JDJ_PRICE, it = KG.it; if (!el || !P || !it || KSEL !== it) return;
-  const sr = kindSeries(KG.list, KG.deal, it.kind), nm = ({ s: '매매', j: '전세', w: '월세' })[KG.deal];
+  const sr = kindSeries(KG.list, KG.deal, it.kind, IX && IX.months && IX.months[IX.months.length - 1]), nm = ({ s: '매매', j: '전세', w: '월세' })[KG.deal];
   const unit = KG.deal === 'w' ? '월세' : `${it.kind === 'd' && KG.deal === 's' ? '대지' : it.kind === 'd' ? '계약면적' : '전용'} 3.3㎡당`;
   const spans = [[6, '6개월'], [12, '1년'], [36, '3년'], [60, '5년'], [0, '전체']];
   let h = `<div class="mc-hd"><h3 class="sec">시세 그래프 · ${esc(nm)} ${esc(unit)}</h3></div><div class="mc-seg mc-sp" role="group" aria-label="기간">${spans.map(([k, t]) => `<button type="button" data-kgs="${k}" aria-pressed="${KG.span === k}"${KG.span === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div><div class="mc-ch"></div>`;
