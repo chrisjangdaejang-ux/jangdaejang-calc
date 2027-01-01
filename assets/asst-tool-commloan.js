@@ -28,7 +28,7 @@
     const top = rti != null ? Math.min(capAmt, rti) : capAmt;
     const head = `${KIND_T[kind]} ${won(+a.price)} 담보대출은 은행들이 보통 감정가(또는 매매가 중 낮은 값)의 ${Math.round(cap * 100)}% 상한 안에서 정해요 — 이 예시로는 많아야 ${won(top)} 안쪽(정확한 한도는 은행 심사로 정해져요)`;
     return { ok: true,
-      value: { kind, price: +a.price, base, cap_pct: Math.round(cap * 100), cap_amt: capAmt, rti_amt: rti, upper: top, rate, rate_assumed: !rateSaid, head, not_limit: '대출 가능 금액이 아니라 규정 상한으로 본 일반 범위', checked: CHECKED,
+      value: { kind, price: +a.price, base, cap_pct: Math.round(cap * 100), cap_amt: capAmt, rti_amt: rti, upper: top, rate, rate_assumed: !rateSaid, head, not_limit: '대출 가능 금액이 아니라 규정 상한으로 본 일반 범위', rate_up: `금리가 1%p 오르면 이 상한(${won(top)})만큼 빌렸을 때 한 달 이자가 약 ${(Math.round(top * 0.01 / 12 * 10) / 10).toLocaleString('ko-KR')}만 원 늘어요(이자만 내는 경우의 예)`, checked: CHECKED,
         calcView: { title: `${KIND_T[kind]} 담보대출 일반 범위(규정 상한 기준 어림)`, inputs: [{ label: '매매가', value: won(+a.price) }].concat(+a.appraisal > 0 ? [{ label: '감정가', value: won(+a.appraisal) }] : []).concat(+a.rent_month > 0 ? [{ label: '월 임대료', value: won(+a.rent_month) }] : []),
           result: { label: '많아야(규정 상한 기준)', value: won(top), note: '정확한 한도는 은행 심사로 정해져요' },
           rows: [{ label: `LTV 상한 ${Math.round(cap * 100)}%${tz ? '(토지거래허가구역)' : ''}`, value: won(capAmt) }].concat(rti != null ? [{ label: `RTI 1.5배 기준(금리 ${rate}%${rateSaid ? '' : ' 가정'})`, value: won(rti) }] : []) } },
