@@ -63,7 +63,7 @@
      '0건 확인'과 '못 찾음·자료 없음·조회 실패·아직 조회하지 않음'을 답이 서로 바꿔 말하던 것(장유 원룸 0건·김해 자료 없음·민락동 84㎡ 없음 — 셋 다 거래가 있었음) */
   const DATA = /^(area_trades|region_lease|nonres_rank|region_rank|budget_search|market_lookup|comm_price|trade_volume|price_trend|home_search|oneroom_rent|market_temp|region_stats|villa_gap|presale_deal)$/;
   const LOOK = { zero: ['0건 확인', '이 조건의 신고가 0건인 것을 확인했어요. 지역·기간·면적 조건을 함께 밝히고 "이 조건에서는 0건"이라고만 쓰세요'], name: ['이름을 찾지 못함', '조건에 맞는 이름·항목을 찾지 못한 것이에요. 거래가 없다는 뜻이 아니에요'], nodata: ['자료 없음', '집예보에 그 자료가 없어요. 거래가 없다는 뜻이 아니에요'], fail: ['조회 실패', '조회하지 못했어요. 거래가 없다는 뜻이 아니에요'], wait: ['아직 조회하지 않음', '조건이 맞지 않아 아직 조회하지 않았어요. 거래가 없다는 뜻이 아니에요'] };
-  function lookup(r) { if (!r || r.dup) return ''; const v = r.value && typeof r.value === 'object' ? r.value : {}; if (r.ok) { const T = (r.tradeTables || []).find(x => x && Array.isArray(x.rows)), t0 = T && T.sum && T.sum.n; return v.n === 0 || v.total === 0 || t0 === 0 || (v.wolse && v.jeonse && !v.wolse.n && !v.jeonse.n) ? 'zero' : 'found'; }
+  function lookup(r) { if (!r || r.dup) return ''; const v = r.value && typeof r.value === 'object' ? r.value : {}; if (r.ok && v.checked_all === false) return 'fail'; if (r.ok) { const T = (r.tradeTables || []).find(x => x && Array.isArray(x.rows)), t0 = T && T.sum && T.sum.n; return v.n === 0 || v.total === 0 || t0 === 0 || (v.wolse && v.jeonse && !v.wolse.n && !v.jeonse.n) ? 'zero' : 'found'; }
     const w = String(r.why || ''); return /^(nomatch|notfound|dong_unknown|gap)$/.test(w) ? 'name' : w === 'nodata' ? 'nodata' : /^(fail|error|timeout|empty|limit)$/.test(w) ? 'fail' : 'wait'; }
   const placeKey = x => [x.region, x.dong].filter(Boolean).join(' ') || String(x.q || '');
   /* 조회 하나의 조건 = 도구에 넣은 칸 전부. 화면에 보이는 모양만 정하는 칸(VIEW)만 뺌 — 여기에 없는 칸은, 앞으로 새로 생기는 칸도, 모두 비교에 들어감(칸을 하나씩 더하다가 신규·갱신, 직거래, 지번의 실패가 사라졌음).
@@ -146,7 +146,8 @@
       if (/^(area_trades|region_lease|nonres_rank|budget_search|trade_volume|comm_price|oneroom_rent|price_trend|market_lookup|home_search)$/.test(d.name)) add.kind_changed = { type: 'string', enum: ['y'], description: d.name === 'area_trades' ? '부동산 종류를 바꿔 물었으면 y' : '앞에서 이야기한 부동산 종류를 사용자가 바꿔 물었을 때만 y' };
       if (d.name === 'nonres_rank') add.want = { type: 'string', enum: ['rank', 'level'], description: '사용자가 묻는 것 — rank: 어디·무엇이 가장 비싼지(싼지)·순위·후보 · level: 얼마인지(시세·가격 수준)' };
       if (d.name === 'oneroom_rent') add.room_said = { type: 'string', description: '원룸·투룸(33㎡ 이하 등)이라고 말한 사용자 글자 그대로. 말하지 않았으면 이 도구를 부르지 말고 area_trades(deal rent)' };
-      const must = (hasPlace(P) ? ['place_src'] : []).concat(add.want ? ['want'] : [], add.room_said ? ['room_said'] : []);
+      if (/^(acq_tax|closing_costs)$/.test(d.name)) add.own_said = { type: 'string', description: '집 수(첫 집·처음 산다·무주택·1채 있다 등)를 말한 사용자 글자 그대로. 말하지 않았으면 빈 글자 — 그때는 집 수·첫 집 칸을 비움' };
+      const must = (hasPlace(P) ? ['place_src'] : []).concat(add.own_said ? ['own_said'] : [], add.want ? ['want'] : [], add.room_said ? ['room_said'] : []);
       if (d.name === 'area_trades') { add.py = PYN; add.py_min = { type: 'integer', description: "아파트 'N평 이상'" }; add.py_max = { type: 'integer', description: "아파트 'N평 이하'" }; }
       if (d.name === 'area_trades') Object.entries(SHORT).forEach(([k, v]) => { const p = add[k] || P[k]; if (p) add[k] = Object.assign({}, p, { description: v }); });
       if (!Object.keys(add).length && !ROLE[d.name]) return d;
@@ -160,8 +161,9 @@
     const words = [o.now].concat((o.before || []).slice().reverse()), quoted = (x, L) => !!x && L.some(w => flat(w).indexOf(flat(x)) >= 0), pl = x => { const L = (o.places ? o.places(x) : []).filter(Boolean); if (L.length) return L; const p = o.place(x); return p ? [p] : []; };
     const nmZ = z => z.dong || z.name, wide = (z, more) => { scope = `이 자료는 ${P.name} 전체 값이에요 — '${nmZ(z)}' 값이라고 쓰지 말고, ${nmZ(z)}만의 값은 없다고 밝히세요`; show = more || `${P.name} 전체 값이에요 — ${nmZ(z)}만의 값은 이 자료에 없어요.`; };
     /** 사용자는 동까지 말했는데 시·군·구로 부름: 동 칸이 있으면 동을 넣게, 없으면 동을 지원하는 도구로, 그런 도구가 없으면 넓은 값이라고 밝힘 */
-    const narrow = z => { if (!z || !z.dong || P.dong || !overlap(P, z) || a.near || (a.dongs && a.dongs.length)) return null; if (src === 'wider') { wide(z, `${z.dong}${jo(z.dong, '을', '를')} 포함한 ${P.name} 전체 값이에요.`); return null; }
-      if (o.hasDong || !a.region) return stop('place_dong', `지금 이야기하는 곳은 '${z.dong}'이에요 — ${o.hasDong ? 'dong 을 넣어' : 'q 에 그 동 이름을 넣어'} 다시 부르세요(사용자가 더 넓게 보자고 했으면 place_src=wider)`);
+    const narrow = z => { if (!z || !z.dong || P.dong || !overlap(P, z) || a.near || (a.dongs && a.dongs.length)) return null; /* 넓게 보자는 말은 이번 질문에 실제로 있거나(그 동 이름 자체는 근거가 아님), 앞에서 이미 넓은 범위로 보던 중일 때만('만촌동' 다음 '상가는 얼마야'를 수성구 전체로 답하던 것) */
+      if (src === 'wider' && said && flat(said).indexOf(flat(z.dong)) < 0 && (quoted(said, [o.now]) || o.lastWide)) { wide(z, `${z.dong}${jo(z.dong, '을', '를')} 포함한 ${P.name} 전체 값이에요.`); return null; }
+      if (o.hasDong || !a.region) return stop('place_dong', `지금 이야기하는 곳은 '${z.dong}'이에요 — ${o.hasDong ? 'dong 을 넣어' : 'q 에 그 동 이름을 넣어'} 다시 부르세요(사용자가 더 넓게 보자고 했으면 place_src=wider 와 함께 place_said 에 넓게 보자고 한 이번 말을 그대로)`);
       if (name === 'price_trend' && !(o.did || []).some(x => flat(x).indexOf(flat(z.dong)) >= 0)) return stop('place_scope', `price_trend 는 시·군·구까지만 있어 '${z.dong}'만의 오름·내림은 답하지 못해요 — area_trades(kind apt, region '${P.name}', dong '${z.dong}')를 불러 1년 전 비교(yoy)로 답하세요. 그다음에 구 전체와 견주려면 price_trend 를 다시 부르세요`);
       wide(z); return null; };
     /* 이번 말에 적었지만 빼라고 한 곳('만촌동 말고')은 '이번에 말한 곳'이 아님 */
@@ -194,6 +196,7 @@
           if (W && W.cmp && at !== 0 && W.ok.has(0) && !(o.did || []).some(x => { const d = o.place(x); return G[0].L.some(z => eq(d, z)) || nmOf(G[0].L).some(n => flat(x).indexOf(flat(n)) >= 0); })) return no(`여러 곳을 견주는 질문이에요 — ${names(G.slice(0, 1))}부터 조회하고, 그다음에 ${names(G.filter((g, i) => i && W.ok.has(i)))}을 조회하세요`); }
         const told = L => !!P && L.some(w => pl(w).some(z => !z.amb && (P.dong ? overlap(P, z) && (z.dong || !dongIn(w) ? !!z.dong : true) : overlap(P, z) && !z.dong)));
         if (dongIn(o.now) && gu.some(z => same(P, z))) q = P;
+        else if (src === 'wider' && quoted(said, [o.now]) && words.slice(1).some(w => pl(w).some(z => !z.amb && overlap(P, z)))) q = P;
         else if ((src === 'before' || src === 'wider') && (told(words.slice(1)) || words.slice(1).some((w, i) => dongIn(w) && words.slice(i + 1).some(y => pl(y).some(z => !z.amb && same(P, z)))))) q = P;
         else {
           if (src !== 'now' && src !== 'before' && src !== 'wider') return stop('place_src', "place_src(now·before·here·none)와 place_said(지역을 말한 사용자 글 그대로)를 넣어 다시 부르세요");
