@@ -34,6 +34,7 @@ check('그래프: 매매·전세 = 전체 기간 시세(price/h loadHist·histOf
 check('그래프 탭 = 지도 매매·전세·월세 고른 것으로 시작 · 아래 실거래 표 탭과 서로 맞춤', /MC\.dl = S\.dl === 'j' \|\| S\.dl === 'w' \? S\.dl : 's'/.test(map) && /data-jps-kind="\$\{KD\[MC\.dl\]\}"/.test(map) && /DK\[t\.dataset\.jpsKind\]/.test(map));
 check('price-sheet 공용 함수 내보냄(mount·tipFn·eok·loadHist·histOf)', ['mount', 'tipFn', 'eok', 'loadHist', 'histOf'].every(k => new RegExp('const API = \\{[^}]*\\b' + k + '\\b').test(read('assets/price-sheet.js'))));
 check('그래프 값 표기: 최근 3개월 가운데값 명시 · 실제 계약이 있는 달만 값 · 실제 마지막 계약일', /최근 3개월 가운데값/.test(map) && (map.match(/lines: \[\{ a: real, c, w: 2\.5 \}\]/g) || []).length === 3 && /옅은 점선 = 계약이 없던 기간을 이은 선/.test(map) && /실제 마지막 매매 계약/.test(map) && /P\.cntMap\(u, IX\.months\)/.test(map));
+check('카드 그래프: 실제 계약 수를 아는 달이 전부일 때만 그 달 실제 계약이라고 말함 — 전세·월세·옛 매매는 이어질 수 있다고 밝힘(#1019)', /prev: known === months\.length/.test(map) && /\$\{known === months\.length \? '<span class="mc-lg"><i class="s"><\/i>진한 점/.test(map) && /계약이 없는 달에도 앞선 계약으로 이어질 수 있어요/.test(map) && /const known = cnt \? /.test(map));
 check('시험용 자료 있음', ['index.json', 's00.json', 's00_xy.json', 'price/11140.json'].every(f => fs.existsSync(path.join(FIX, f))));
 console.log(`지도 단지 카드 코드 확인: ${pass}개 통과, ${fail}개 실패`);
 

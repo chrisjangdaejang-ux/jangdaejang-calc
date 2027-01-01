@@ -458,9 +458,9 @@
         if (!p) { const k = r.a.findIndex(x => x > 0); v = k > i ? `자료 없음(${m.ymLabel(o.months[k])}부터)` : mid ? '이 달 거래 없음' : '최근 거래 없음'; }
         else if (p.real) v = f(p.v) + (r.ex ? r.ex(i) : '');
         else { v = '약 ' + f(r.fmt ? p.v : m.r100(p.v)); fill = true; }
-        /* 거래 없는 달(noFill): 이은 값 대신 직전 실제 값과 그 달을 알려 줌(첫 줄만 — 1/1) */
-        if (o.noFill && !p && r === o.rows[0]) { let q = i - 1; while (q >= 0 && !(r.a[q] > 0)) q--; if (q >= 0) out.prev = `직전 ${m.ymLabel(o.months[q])} ${f(r.a[q])}`; }
-        out.rows.push({ k: r.k, sk: r.sk, c: r.c, v, fill, none: !p, prev: o.noFill && !p && r === o.rows[0] && out.prev ? f(r.a.slice(0, i).reverse().find(x => x > 0)) : '' });
+        /* o.prev: 첫 줄의 값이 모두 '그 달 실제 거래'일 때만 켬 — 거래 없는 달에 직전 실제 값과 그 달을 알려 줌(3개월 가운데값이 이어진 자료에 켜면 달이 틀림, ChatGPT #1019) */
+        if (o.prev && o.noFill && !p && r === o.rows[0]) { let q = i - 1; while (q >= 0 && !(r.a[q] > 0)) q--; if (q >= 0) out.prev = `직전 ${m.ymLabel(o.months[q])} ${f(r.a[q])}`; }
+        out.rows.push({ k: r.k, sk: r.sk, c: r.c, v, fill, none: !p, prev: o.prev && !p && r === o.rows[0] && out.prev ? f(r.a.slice(0, i).reverse().find(x => x > 0)) : '' });
         say.push(`${r.k} ${fill ? v + '(거래 없음, 앞뒤 거래로 이은 값)' : v}`);
       });
       if (o.gap) {
@@ -484,11 +484,11 @@
     };
   }
   /** 전체 기간 매매·전세(histSeries 결과)용 말풍선. cnt = Map(연월 → 매매 건수) 선택 */
-  function histTip(t, cnt, gu, noFill, ref) {
+  function histTip(t, cnt, gu, noFill, ref, prev) {
     const rows = [{ k: '매매', a: t.s, c: '#087F60' }], two = t.j.some(v => v > 0);
     if (two) rows.push({ k: '전세', a: t.j, c: '#14A06B' });
     if (gu) rows.push({ k: `${gu.name} 전체(같은 면적 환산)`, sk: `${gu.name} 전체`, a: gu.a, c: GRAY });
-    return tipFn({ months: t.months, rows, gap: two ? [t.s, t.j] : null, cnt, vs: gu ? { a: t.s, b: gu.a, me: gu.me } : null, noFill, ref });
+    return tipFn({ months: t.months, rows, gap: two ? [t.s, t.j] : null, cnt, vs: gu ? { a: t.s, b: gu.a, me: gu.me } : null, noFill, ref, prev });
   }
   /** 최근 3년 월별 매매 건수(u[7]) → Map(연월 → 건수) */
   function cntMap(u, months) {
@@ -607,7 +607,7 @@
     if (opts.aria) sp.aria = opts.aria;
     const ref = refCut(t.months, opts.ref);
     if (ref) sp.ref = { n: ref, label: '참고' };
-    if (opts.tip) sp.tip = opts.jr ? tipFn({ months: t.months, rows: [{ k: '전세가율', a: jr, c: '#0E7A4F', fmt: v => Math.round(v) + '%' }], noFill: opts.noFill }) : histTip(t, opts.cnt, gu, opts.noFill, ref ? opts.ref : '');
+    if (opts.tip) sp.tip = opts.jr ? tipFn({ months: t.months, rows: [{ k: '전세가율', a: jr, c: '#0E7A4F', fmt: v => Math.round(v) + '%' }], noFill: opts.noFill }) : histTip(t, opts.cnt, gu, opts.noFill, ref ? opts.ref : '', pts);
     return sp;
   }
   /** 구 전체 비교선 자료 {name, s, months, area}: price/h/{구}.json 의 sgg(전체 기간, 기준 달 hm)가 있으면 그것,

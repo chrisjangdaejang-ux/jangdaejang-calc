@@ -456,6 +456,7 @@ if (DIR && fs.existsSync(path.join(DIR, 'index.json'))) {
   check('거래 1건: 점 하나, 점선 없음', [(sv1.match(/class="deal"/g) || []).length, /class="gap"/.test(sv1)], [1, false], '');
   const tp = PS2.histSpec({ months: ms, s, j: z(), jr: z() }, { deals: d3, sparse: true, tip: true }).tip(10);
   check('말풍선: 거래 없는 달은 이은 값을 만들지 않고 직전 실제 거래만', [tp.empty, /^직전 .* 20억/.test(tp.prev), tp.rows[0].fill, /약 /.test(JSON.stringify(tp))], [true, true, false, false], JSON.stringify(tp));
+  const t3 = PS2.tipFn({ months: ms, rows: [{ k: '전세', a: d3, c: '#000' }], noFill: true })(10); check('3개월 가운데값 자료(prev 안 켬)는 직전 거래 달을 말하지 않음(#1019)', [t3.prev, t3.rows[0].prev], [undefined, ''], '');
   check('말풍선: 첫 거래 전에는 직전 거래를 말하지 않음', PS2.histSpec({ months: ms, s, j: z(), jr: z() }, { deals: d3, sparse: true, tip: true }).tip(0).prev, undefined, '');
   check('드문 평형 차트: 안내 문구·말풍선 실제 값만', [sp.pre === PS2.SPARSE_PTS, sp.noFill, sp.tip ? 1 : 0], [true, true, 0], 'tip 은 mountHist 에서만');
   const sp2 = PS2.histSpec({ months: ms, s, j, jr: z() }, { sparse: true });
