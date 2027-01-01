@@ -23,7 +23,7 @@
   const PY = 3.305785;
   const PRODUCT = { id: 'danji', name: '단지 리포트(검증 자료)', amount: 9900 };
   /* 결과(R) 맨 위 칸 이름 — 이 목록 밖의 칸은 만들지 않아요(시험이 확인) */
-  const FIELDS = ['v', 'product', 'issued', 'danji', 'period', 'recent', 'periods', 'sum12', 'pop', 'allTime', 'jr', 'rent', 'trend', 'comps', 'life', 'redev', 'supply', 'regulated', 'checklist', 'sources', 'limits', 'appendix', 'notes'];
+  const FIELDS = ['miss', 'v', 'product', 'issued', 'danji', 'period', 'recent', 'periods', 'sum12', 'pop', 'allTime', 'jr', 'rent', 'trend', 'comps', 'life', 'redev', 'supply', 'regulated', 'checklist', 'sources', 'limits', 'appendix', 'notes'];
   /* 리포트 어디에도 나오면 안 되는 글자(미래가치 상품과 섞이지 않게) */
   const NO_FV = /미래\s*가치|미래가치|점수|예측|전망|오를\s*이유|적중|시나리오|상승\s*여력|저평가|고평가|추천\s*단지|매수\s*추천|매도\s*추천/;
 
@@ -230,7 +230,8 @@
     const Z = D.zones, seoul = String(u[0]).slice(0, 2) === '11';
     let zone = null;
     if (Z && Array.isArray(Z.z)) zone = Z.z.find(z => z.g === u[0] && ((z.umd === u[1] && norm(z.n) === norm(u[2])) || (myXy && z.poly && inPoly(myXy, z.poly)))) || null;
-    R.redev = { covered: seoul && !!Z, found: !!zone, asof: Z ? String(Z.asof || '') : '', asofKo: Z ? ymKo(Z.asof) : '', src: Z && Z.src && Z.src.stage ? Z.src.stage[0] : '',
+    R.miss = D.miss || {};
+    R.redev = { miss: !!R.miss.zones, covered: seoul && !!Z, found: !!zone, asof: Z ? String(Z.asof || '') : '', asofKo: Z ? ymKo(Z.asof) : '', src: Z && Z.src && Z.src.stage ? Z.src.stage[0] : '',
       zone: zone ? { name: zone.n, type: (Z.types || {})[zone.t] || '', st: zone.st, stName: zone.sn || (Z.stages || {})[zone.st] || '', hist: (zone.h || []).slice().sort((a, b) => String(a[1]).localeCompare(String(b[1]))).map(h => ({ st: h[0], name: (Z.stages || {})[h[0]] || '', ym: String(h[1]), ko: ymKo(h[1]) })),
         old: zone.old || null, nw: zone.new || null, by: zone.poly && myXy && inPoly(myXy, zone.poly) ? 'poly' : 'name' } : null };
     /* 입주 예정(같은 시·군·구, 청약홈 공고) */
@@ -253,7 +254,7 @@
     R.sources = src;
     R.limits = LIMITS.slice();
     if (life.prec === 'dong') R.notes.push('이 단지의 정확한 좌표가 자료에 없어 같은 동 아파트 단지들의 가운데 위치로 거리를 어림했어요.');
-    if (!life.prec) R.notes.push('이 단지의 위치 자료가 없어 생활환경 거리를 계산하지 못했어요.');
+    if (!life.prec) R.notes.push(R.miss.xy ? '위치 자료를 불러오지 못해 생활환경 거리를 계산하지 못했어요. 리포트를 다시 열면 들어갈 수 있어요.' : '이 단지의 위치 자료가 없어 생활환경 거리를 계산하지 못했어요.');
     R.appendix = { trades12: in12, rents12: R.rent ? R.rent.all12.slice(0, 80) : [] };
     if (R.rent) delete R.rent.all12;
     return R;
@@ -296,7 +297,7 @@
       <div><dt>최근 1년 거래 중간값</dt><dd>${s.n ? esc(won(s.med)) : '거래 없음'}<small>${s.n}건 · 3.3㎡당 가격 ${s.nSup ? '평형 ' + esc(manTxt(s.medPpaSup)) + ' · ' : ''}전용 ${s.n ? esc(manTxt(s.medPpa)) : '-'}</small></dd></div>
       <div><dt>최근 1년 최고가</dt><dd>${s.hi ? esc(won(s.hi.amt)) : '-'}<small>${s.hi ? esc(s.hi.date + ' · ' + fl(s.hi.floor) + (s.hi.direct ? ' · 직거래' : '')) : ''}</small></dd></div>
       <div><dt>최근 1년 최저가</dt><dd>${s.lo ? esc(won(s.lo.amt)) : '-'}<small>${s.lo ? esc(s.lo.date + ' · ' + fl(s.lo.floor) + (s.lo.direct ? ' · 직거래' : '')) : ''}</small></dd></div>
-      <div><dt>전세가율</dt><dd>${R.jr ? R.jr.pct + '%' : '자료 없음'}<small>${R.jr ? esc(`${R.jr.atKo} 기준 · 매매 ${won(R.jr.s)} · 전세 ${won(R.jr.j)}`) : ''}</small></dd></div></dl>
+      <div><dt>전세가율</dt><dd>${R.jr ? R.jr.pct + '%' : R.miss && R.miss.rent ? '확인 못 함' : '자료 없음'}<small>${R.jr ? esc(`${R.jr.atKo} 기준 · 매매 ${won(R.jr.s)} · 전세 ${won(R.jr.j)}`) : ''}</small></dd></div></dl>
       <p class="dr-note">기간: ${esc(s.label)}${s.nDirect ? ` · 직거래 ${s.nDirect}건 포함` : ''}${R.period.note ? ' · ' + esc(R.period.note) : ''}</p>
       ${R.allTime ? `<p class="dr-note">자료에 있는 가장 높은 거래(${esc(R.allTime.fromKo)}부터): ${esc(won(R.allTime.amt))} · ${esc(R.allTime.date)} · 전용 ${R.allTime.area}㎡</p>` : ''}
       <h4>기간별 매매 거래(같은 평형, 직거래 포함)</h4>${tbl(['기간', '건수', '중간값', '3.3㎡당 가격(평형/전용)'], R.periods.map(p => tr([`최근 ${p.m}개월<small>${esc(p.span)}</small>`, p.n + '건' + (p.nDirect ? `<small>직거래 ${p.nDirect}건 포함</small>` : ''), p.n ? `<b>${esc(won(p.med))}</b>` : '거래 없음', p.n ? `${p.nSup ? esc(manTxt(p.medPpaSup)) : '평형 확인 중'}<small>전용 기준 ${esc(manTxt(p.medPpa))}</small>` : '-'])))}
@@ -317,7 +318,7 @@
     L.rows.forEach(r => lrows.push([esc(r.k), esc(r.v)]));
     out.push(`<section class="drs"><h3>6. 생활환경(보유 자료)</h3>${lrows.length ? `<dl class="drl">${lrows.map(r => `<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join('')}</dl>` : ''}<p class="dr-note">미확인: ${esc(L.miss.join(' · '))} · 거리는 직선 거리, 걸어서 몇 분은 어림값이에요.${R.notes.length ? ' ' + esc(R.notes.join(' ')) : ''}</p></section>`);
     const Z = R.redev;
-    out.push(`<section class="drs"><h3>7. 재건축·정비 단계와 입주 예정</h3><p>${Z.found ? `<b>${esc(Z.zone.name)}</b> ${esc(Z.zone.type)} — 지금 <b>${esc(Z.zone.stName)}</b> 단계(10단계 중 ${Z.zone.st}단계)${Z.zone.hist.length ? ' · ' + esc(Z.zone.hist.map(h => `${h.name} ${h.ko}`).join(' → ')) : ''}${Z.zone.old && Z.zone.nw ? ` · 기존 ${Z.zone.old.toLocaleString('ko-KR')}세대 → 계획 ${Z.zone.nw.toLocaleString('ko-KR')}세대` : ''}` : Z.covered ? '서울시 정비사업 추진현황에 이 단지 이름·구역이 없어요(진행 중인 정비사업 없음으로 확인됨).' : '정비사업 단계 자료는 지금 서울시 자료만 있어요. 이 지역은 미확인이에요 — 시·군·구청 정비사업 안내에서 확인해 주세요.'}</p>
+    out.push(`<section class="drs"><h3>7. 재건축·정비 단계와 입주 예정</h3><p>${Z.found ? `<b>${esc(Z.zone.name)}</b> ${esc(Z.zone.type)} — 지금 <b>${esc(Z.zone.stName)}</b> 단계(10단계 중 ${Z.zone.st}단계)${Z.zone.hist.length ? ' · ' + esc(Z.zone.hist.map(h => `${h.name} ${h.ko}`).join(' → ')) : ''}${Z.zone.old && Z.zone.nw ? ` · 기존 ${Z.zone.old.toLocaleString('ko-KR')}세대 → 계획 ${Z.zone.nw.toLocaleString('ko-KR')}세대` : ''}` : Z.covered ? '서울시 정비사업 추진현황에 이 단지 이름·구역이 없어요(진행 중인 정비사업 없음으로 확인됨).' : (Z.miss ? '정비사업 단계 자료를 불러오지 못해 확인하지 못했어요. 진행 중인 사업이 없다는 뜻이 아니에요.' : '정비사업 단계 자료는 지금 서울시 자료만 있어요. 이 지역은 미확인이에요 — 시·군·구청 정비사업 안내에서 확인해 주세요.')}</p>
       <p>${R.supply ? (R.supply.rows.length ? `${esc(d.sgg)} 입주 예정(청약홈 공고): ${R.supply.rows.map(r => `${esc(r.name)} ${r.n.toLocaleString('ko-KR')}세대(${esc(r.ko)})`).join(' · ')}` : `${esc(d.sgg)}: 청약홈 공고 기준 앞으로 24개월 안 입주 예정 단지가 자료에 없어요.`) : '입주 예정 자료: 미확인'}</p></section>`);
     out.push(`<section class="drs"><h3>8. 계약 전 확인할 점</h3><ol class="drc">${R.checklist.map(c => `<li><b>${esc(c.t)}</b> ${esc(c.d)}${c.link ? ` <a href="${esc(JB.SITE + c.link)}">${esc(c.lk)}</a>` : ''}${c.ext ? ` <a href="${esc(c.ext)}" target="_blank" rel="noopener">${esc(c.ek)}</a>` : ''}</li>`).join('')}</ol></section>`);
     out.push(`<section class="drs"><h3>9. 자료 출처·기준일·한계</h3><ul class="drsrc">${R.sources.map(x => `<li><b>${esc(x.t)}</b>${x.at ? ' · ' + esc(x.at) : ''} — ${esc(x.use)}</li>`).join('')}</ul><ul class="drlim">${R.limits.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>`);
@@ -346,7 +347,9 @@
 
   /* ---------- 3) 브라우저에서 자료 모으기 ---------- */
   const CACHE = {};
-  function getJ(u) { if (!CACHE[u]) CACHE[u] = fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null).then(j => { if (!j) delete CACHE[u]; return j; }); return CACHE[u]; }
+  /* BAD: 파일이 없는 것(404)이 아니라 연결·서버 오류로 못 받은 주소 — 리포트에 '없어요'가 아니라 '불러오지 못해 확인 못 함'으로 적기 위함(2027-01-02) */
+  const BAD = {};
+  function getJ(u) { if (!CACHE[u]) CACHE[u] = fetch(u, { cache: 'no-cache' }).then(r => { delete BAD[u]; if (r.ok) return r.json(); if (r.status !== 404) BAD[u] = 1; return null; }).catch(() => { BAD[u] = 1; return null; }).then(j => { if (!j) delete CACHE[u]; return j; }); return CACHE[u]; }
   function rentQPath(code, dong, apt) { let h = 0; for (const ch of `${dong}|${apt}`) h = (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0; return `rent/q/${code}/${h % 8}.json`; }
   /** key(문자열 또는 {sd, code, dong, apt, band}) → Promise<R> */
   async function load(key, opt) {
@@ -359,7 +362,8 @@
     let rent = await getJ(B + 'rent/' + k.code + '.json');
     if (!rent) rent = await getJ(B + rentQPath(k.code, k.dong, aptName));
     const [rentIx, life, poi, xy, zones, supply, recent] = await Promise.all([getJ(B + 'rent/index.json'), getJ(B + 'life/' + k.sd + '.json'), getJ(B + 'poi/' + k.sd + '.json'), getJ(B + k.sd + '_xy.json'), String(k.code).slice(0, 2) === '11' ? getJ(B + 'redev/zones.json') : null, getJ(B + 'supply/index.json').then(j => { const e = j && j.sgg && j.sgg[k.code]; return e && e.files === false ? null : getJ(B + 'supply/' + k.code + '.json'); }), getJ(B + 'price_recent/' + k.code + '.json')]);
-    return build({ ix, price, rent, rentIx, life, poi, xy, zones, supply, recent }, k, opt);
+    const bad = p => !!BAD[B + p], miss = { rent: !rent && (bad('rent/' + k.code + '.json') || bad(rentQPath(k.code, k.dong, aptName))), zones: !zones && bad('redev/zones.json'), xy: !xy && bad(k.sd + '_xy.json') };
+    return build({ ix, price, rent, rentIx, life, poi, xy, zones, supply, recent, miss }, k, opt);
   }
 
   const API = { supOf, pyeongOf, ppaSupOf, PYC, PYEONG_SAY, SUP_SRC, build, load, keyParse, fileName, findUnit, html, won, manTxt, ymDot, ymKo, kst, FIELDS, NO_FV, PY, PRODUCT, CHECK, LIMITS, ppaOf, pyOf, median, counts };
