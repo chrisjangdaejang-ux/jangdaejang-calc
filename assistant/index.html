@@ -1297,7 +1297,9 @@ html body.gchat-on .jtab{display:flex!important}
     });
     return out;
   }
-  function newsNum(title) { var m = String(title).match(/[\d][\d,.]*\s*(?:가구|세대|곳|건|억(?:\s*[\d,]+만)?\s*원?|만\s*원|%|%p|개|채)/g); m = (m || []).filter(function (x) { return !/^\d\s*세대$/.test(x); }); return m.slice(0, 2).join(' · '); }   // 1/1 대표 화면: '1세대 1주택'의 '1세대'는 수량이 아님 — '1세대 · 14억원'처럼 뜻 없는 줄이 떴음(한 자리 세대는 모두 가구 구분·실손 1~5세대 같은 이름)
+  /* 제목에서 큰 숫자 뽑기. 1/1 대표 화면: '1세대 1주택 … 14억원'에서 가구 구분인 '1세대'가 수량처럼 떴음('1세대 · 14억원').
+     크기가 아니라 앞뒤 말로 판별 — 'N세대 M주택·다주택', '실손 N세대'·'N세대 실손', 'N세대 이동통신·전기차' 같은 이름만 지우고 실제 공급·입주·모집 세대수(1~9세대 포함)는 그대로(ChatGPT #1016) */
+  function newsNum(title) { var t = String(title).replace(/(^|[^\d,.])\d\s*세대\s*(?:\d+\s*주택|다주택|무주택)/g, '$1 ').replace(/(실손(?:의료)?(?:보험)?\s*)\d\s*세대/g, '$1').replace(/(^|[^\d,.])\d\s*세대(?=\s*(?:실손|이동통신|전기차))/g, '$1 '), m = t.match(/[\d][\d,.]*\s*(?:가구|세대|곳|건|억(?:\s*[\d,]+만)?\s*원?|만\s*원|%|%p|개|채)/g); return m ? m.slice(0, 2).join(' · ') : ''; }
   function omBody(m) {
     var H = function (t) { return OMX ? OMX.html(t) : esc(t); }, t = String(m.t || '');
     if (!m.at || dk(m.at) !== TODAY) return H(t).replace(/(^|\n)(출처\s*[:：][^\n]*)/g, '$1<details class="om-src"><summary>출처 보기</summary>$2</details>');
