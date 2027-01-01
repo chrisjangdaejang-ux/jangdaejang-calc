@@ -83,7 +83,8 @@
     const sec = $('offiSec');
     sec.innerHTML = '<div class="loading">오피스텔 자료를 불러오는 중이에요…</div>';
     try { IX = await getJ('index.json'); } catch (e) { sec.innerHTML = '<div class="empty">자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</div>'; return; }
-    OX = await getJ('offi/index.json').catch(() => null);
+    OX = await getJ('offi/index.json').catch(e => e && e.status === 404 ? null : 0);
+    if (OX === 0) { OX = null; sec.innerHTML = '<div class="empty">오피스텔 자료를 불러오지 못했어요. 잠시 뒤 화면을 다시 열어 주세요.</div>'; return; }   // 연결 실패를 '자료를 준비하고 있어요'·'통계가 없어요'로 말하지 않음(1/2)
     shell();
     const q = new URLSearchParams(location.search), og = q.get('og') || '', ob = q.get('ob') || '';
     const sd = /^\d{5}$/.test(og) && sdOf(og) ? sdOf(og) : (IX.sido.find(s => s.short === '서울') || IX.sido[0]).id;

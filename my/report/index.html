@@ -146,7 +146,8 @@ const today = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10
 document.title = SITE + ' 내 집 성적표';
 document.querySelectorAll('[data-site-name]').forEach(el => { el.textContent = SITE; });
 document.querySelector('meta[name="apple-mobile-web-app-title"]').setAttribute('content', SITE);
-const J = {}, jget = f => J[f] || (J[f] = fetch(DATA + f, {cache:'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null));
+/* LOST = 연결 실패·서버 오류로 못 받은 파일(404 = 정말 없음은 빼고). 못 받은 것은 기억하지 않아 다시 누르면 다시 받음(1/2) */
+const J = {}, LOST = new Set(), jget = f => J[f] || (J[f] = fetch(DATA + f, {cache:'no-cache'}).then(r => { if (r.ok || r.status === 404) { LOST.delete(f); return r.ok ? r.json() : null; } throw r.status; }).catch(() => { LOST.add(f); delete J[f]; return null; }));
 let IX = null, RIX = null, CUR = null;
 const gname = c => ((IX && IX.sgg) || {})[c] ? IX.sgg[c].name : '';
 const pid = p => [p.code, p.dong, p.jibun || '', p.apt, p.band].join('|');
@@ -259,7 +260,7 @@ function wireArea(it){
 
 /* ---------- 내 집 정보 보정(층·확장·리모델링) — 공식 숫자와 따로 ---------- */
 let PF = {};
-const priceFile = c => PF[c] || (PF[c] = jget('price/' + c + '.json'));
+const priceFile = c => PF[c] || (PF[c] = jget('price/' + c + '.json').then(j => { if (!j) delete PF[c]; return j; }));
 function adjPanel(c){
   const id = pid(c.p), a = ME.adj[id] || {};
   return `<section class="pn" aria-labelledby="adjT"><h2 id="adjT">내 집 정보 보정<small>내가 적은 정보</small></h2>
@@ -276,6 +277,7 @@ async function drawAdj(c){
     const P = await priceFile(c.p.code), u = P && (P.units || []).find(x => x[1] === c.p.dong && (x[8] || '') === (c.p.jibun || '') && x[2] === c.p.apt && x[3] === c.p.band);
     const r = RC.floorRef(u ? u[11] : [], a.fl, today());
     bits.push(r && r.med ? `<span class="tgm">내 층 참고</span>최근 1년 이 단지·이 평형 <b>${esc(a.fl - 3)}~${esc(a.fl + 3)}층</b> 실거래 ${r.n}건${r.nx ? `(직거래 ${esc(r.nx)}건 포함)` : ''}의 중간값은 <b>${esc(RC.won(r.med))}</b>이에요(${esc(RC.won(r.lo))} ~ ${esc(RC.won(r.hi))}).`
+      : !P && LOST.has('price/' + c.p.code + '.json') ? '<span class="tgm">내 층 참고</span>실거래 자료를 불러오지 못해 비교하지 못했어요. 거래가 없다는 뜻이 아니에요.'
       : `<span class="tgm">내 층 참고</span>최근 1년 이 단지·이 평형에서 ${esc(a.fl)}층 앞뒤 3개 층 거래가 ${r ? r.n : 0}건이라, 비교 값을 내지 않았어요(3건 이상일 때만).`);
   }
   if (a.ext || a.rem) bits.push(`<span class="tgm">집 상태</span>${a.ext === 'y' ? '발코니 확장' : a.ext === 'n' ? '확장 안 함' : ''}${a.ext && a.rem ? ' · ' : ''}${a.rem === 'y' ? '리모델링 함' : a.rem === 'n' ? '리모델링 안 함' : ''}. 공개 실거래 자료에는 확장·리모델링 여부가 없어서, 이 정보로 숫자를 바꾸지는 않아요. 실제로 팔 때는 집 상태에 따라 값이 달라질 수 있어요.`);
@@ -364,6 +366,10 @@ async function show(it){
   const R = await jget('report/g/' + it.p.code + '.json'), c = RC.card(it.p, R);
   if (CUR !== it) return;
   RU = R && R.u ? R.u[RC.key(it.p)] || null : null;
+  if (!c && !R && LOST.has('report/g/' + it.p.code + '.json')) {
+    $('card').innerHTML = `<div class="empty"><b>${esc(it.p.apt)} 성적표 자료를 불러오지 못했어요.</b><br>자료가 없다는 뜻이 아니에요. 잠시 뒤 다시 열어 주세요.<br><a href="${esc(mineUrl(it.p))}">단지 시세 보기</a></div>`;
+    $('acts').hidden = true; $('side').innerHTML = ''; return;
+  }
   if (!c) {
     $('card').innerHTML = `<div class="empty"><b>${esc(it.p.apt)} 성적표를 아직 만들지 못했어요.</b><br>${R ? '이 단지·평형의 성적표 자료를 찾지 못했어요. 최근 3년 실거래가 없거나 단지 정보가 바뀌었을 수 있어요.' : '성적표 자료는 매주 월요일 오전에 새로 만들어요. 잠시 뒤 다시 열어 주세요.'}<br><a href="${esc(mineUrl(it.p))}">단지 시세 보기</a></div>`;
     $('acts').hidden = true; $('side').innerHTML = ''; return;

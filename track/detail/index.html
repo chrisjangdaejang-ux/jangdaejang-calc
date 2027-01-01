@@ -356,7 +356,9 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
   const g0 = qs.get('g'), k0 = qs.get('k');
   const sd0 = (g0 && IX.sgg[g0] && IX.sgg[g0].sido) || sds[0].name;
   const GC = {};
-  const loadG = c => GC[c] !== undefined ? Promise.resolve(GC[c]) : get(`bt/g/${c}.json`).then(j => (GC[c] = j && j.tm ? j : null));
+  const GBAD = new Set();
+  const loadG = c => GC[c] !== undefined ? Promise.resolve(GC[c]) : fetch(D + `bt/g/${c}.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : r.status === 404 ? null : Promise.reject(r.status)).then(j => { GBAD.delete(c); return (GC[c] = j && j.tm ? j : null); })
+    .catch(() => { GBAD.add(c); return null; });   // 못 받은 것은 기억하지 않음 — 다시 고르면 다시 받음(1/2)
   /* 첫 구 자료가 있어야 블록을 보여 줌(공개 전이면 숨김) */
   const firstGu = g0 && IX.sgg[g0] ? g0 : (gu[sd0] || [])[0] && gu[sd0].sort((a, b) => a[1].localeCompare(b[1], 'ko'))[0][0];
   if (!firstGu || !(await loadG(firstGu))) return;
@@ -370,7 +372,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
   const list = () => {
     const q = $('tmQ').value.trim().replace(/\s+/g, '');
     const L = (q ? U.filter(u => (u.apt + u.umd).replace(/\s+/g, '').includes(q)) : U).slice(0, 60);
-    $('tmL').innerHTML = !GU ? '<li><button type="button" disabled>이 지역은 과거 점수 자료가 아직 없어요</button></li>'
+    $('tmL').innerHTML = !GU ? '<li><button type="button" disabled>' + (GBAD.has(gcode) ? '과거 점수 자료를 불러오지 못했어요. 지역을 다시 골라 주세요' : '이 지역은 과거 점수 자료가 아직 없어요') + '</button></li>'
       : L.length ? L.map(u => `<li><button type="button" data-k="${esc(u.key)}">${esc(u.apt)}<small>${esc(u.umd)} · ${esc(u.band)}</small></button></li>`).join('')
       : '<li><button type="button" disabled>찾는 단지가 없어요. 이름 일부만 넣어 보세요.</button></li>';
   };

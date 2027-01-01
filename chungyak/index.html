@@ -672,7 +672,7 @@ function renderMk() {
 MIDS.forEach(id => { $(id).addEventListener(id === 'mSgg' ? 'input' : 'change', renderMk); });
 
 /* 과거 당첨 가점 비교 */
-let IDX = null, SC = {}, HB = 'all', HR = 'h', HP = 36;
+let IDX = null, IDX_ERR = false, SC = {}, HB = 'all', HR = 'h', HP = 36;
 const SF = {};   /* 시·도 점수 파일 1개씩 한 번만 불러오기 */
 function sidoRows(sd) {
   const files = IDX && IDX.scores && IDX.scores.sido ? IDX.scores.sido.filter(x => sidoNorm(x.n) === sd) : [];
@@ -683,6 +683,7 @@ function sidoRows(sd) {
 const BANDS = [['all', '전체 면적'], ['0', '60㎡ 이하'], ['1', '60~85㎡'], ['2', '85㎡ 초과']];
 function histUI() {
   if (!IDX || !IDX.scores || !IDX.scores.n) {
+    if (!IDX && IDX_ERR) { $('hist').innerHTML = '<div class="empty">공식 당첨 가점 자료를 불러오지 못했어요. 자료가 없다는 뜻이 아니에요. 잠시 뒤 다시 열어 주세요.</div><select id="hSido" hidden></select>'; return false; }
     const st = IDX && IDX.status && IDX.status.scores;
     $('hist').innerHTML = `<div class="empty">공식 당첨 가점 자료(청약홈 청약접수 경쟁률·당첨 가점)를 준비하고 있어요.${st === 'notRegistered' ? '' : ''}<br>자료가 들어오면 지역·면적별 과거 당첨 가점과 내 점수를 바로 비교해 드릴게요.</div><select id="hSido" hidden></select>`;
     return false;
@@ -757,7 +758,7 @@ function narCy() {
   } catch (e) { console.warn('nar', e); box.innerHTML = ''; }
 }
 /* 분양 공고 + 예상 당첨 가점 */
-let NOT = [], NOT_ERR = false, RATES = {}, PRED = {}, PRED_ST = 'wait', GEN_SCOPE = 'mine';
+let NOT = [], NOT_ERR = false, RATES = {}, RATES_ERR = false, PRED = {}, PRED_ST = 'wait', GEN_SCOPE = 'mine';
 let CYP = {};   /* 공고별 분양가·입지 분석 요약(엔진 scripts/cy_price.py → chungyak/price.json, 화면 assets/cy-price.js) */
 const BAND_TXT = ['60㎡ 이하', '60~85㎡', '85㎡ 초과'];
 const DG = { hi: ['ok', '가능성 높음'], mid: ['chk2', '경합'], lo: ['no', '낮음'] };
@@ -896,8 +897,8 @@ function renderNotices() {
     const rt = RATES[n.no] || null;
     const spReq = rt && +rt.sp_sup > 0 ? +rt.sp_req : (n.sp_rate && +n.sp_rate.sup > 0 ? +n.sp_rate.req : null);
     const spSup = rt && +rt.sp_sup > 0 ? +rt.sp_sup : (n.sp_rate && +n.sp_rate.sup > 0 ? +n.sp_rate.sup : null);
-    const spHtml = spSup > 0 ? `<b>전체 특별공급 경쟁률 ${(spReq / spSup).toFixed(1)}대 1</b><br>전체 접수 ${fmt(spReq)}건 ÷ 전체 공급 ${fmt(spSup)}세대 (단순 평균 아님)` : '특별공급 경쟁률 미공개 · 공고문 확인';
-    const gnHtml = rt && +rt.sup > 0 ? `<b>일반공급 1순위 평균 ${(rt.req / rt.sup).toFixed(2)}대 1</b><br>1순위 접수 ${fmt(rt.req)}건 ÷ 일반공급 ${fmt(rt.sup)}세대` : '일반공급 경쟁률 발표 전 · 미공개';
+    const spHtml = spSup > 0 ? `<b>전체 특별공급 경쟁률 ${(spReq / spSup).toFixed(1)}대 1</b><br>전체 접수 ${fmt(spReq)}건 ÷ 전체 공급 ${fmt(spSup)}세대 (단순 평균 아님)` : RATES_ERR ? '특별공급 경쟁률을 불러오지 못했어요' : '특별공급 경쟁률 미공개 · 공고문 확인';
+    const gnHtml = rt && +rt.sup > 0 ? `<b>일반공급 1순위 평균 ${(rt.req / rt.sup).toFixed(2)}대 1</b><br>1순위 접수 ${fmt(rt.req)}건 ÷ 일반공급 ${fmt(rt.sup)}세대` : RATES_ERR ? '일반공급 경쟁률을 불러오지 못했어요' : '일반공급 경쟁률 발표 전 · 미공개';
     return `<div class="card"><div class="name"><span class="st ${c}">${l}</span>${esc(n.n)}</div>
       <div class="loc">${esc(n.ad || (n.sd + ' ' + n.g))}${n.k ? ' · ' + esc(n.k) : ''}${n.hh ? ' · 총 ' + fmt(n.hh) + '세대' : ''}</div>
       <table style="margin-top:8px"><tr><td>입주자모집공고</td><td class="num">${d8txt(n.pb) || '공고문 확인'}</td></tr>
@@ -991,12 +992,12 @@ async function init() {
   const UP = new URLSearchParams(location.search), upS = UP.get('score'), upSd = sidoFrom(UP.get('sido'));
   if (upS != null && !back2res) { if (!quickGo(upS, upSd, true)) $('qScore').value = upS; }
   if (window.JDJ_AREA) JDJ_AREA.mountStrip(document.getElementById('areaStrip'));   // 관심 지역 새 공고 표시(없으면 설정 안내)
-  try { const r = await fetch(DATA + 'index.json'); if (r.ok) IDX = await r.json(); } catch (e) {}
+  try { const r = await fetch(DATA + 'index.json'); if (r.ok) IDX = await r.json(); else IDX_ERR = r.status !== 404; } catch (e) { IDX_ERR = true; }
   histUI();
   if (LAST) { const hs = $('hSido'); if (hs && !hs.dataset.touched && $('eSido')) hs.value = $('eSido').value; renderHist(); }
   NOT_ERR = false;
   try { const r = await fetch(DATA + 'notices.json'); if (r.ok) NOT = (await r.json()).rows || []; else NOT_ERR = true; } catch (e) { NOT_ERR = true; }
-  try { const r = await fetch(DATA + 'rates.json'); if (r.ok) RATES = (await r.json()).rows || {}; } catch (e) {}
+  try { const r = await fetch(DATA + 'rates.json'); if (r.ok) RATES = (await r.json()).rows || {}; else RATES_ERR = r.status !== 404; } catch (e) { RATES_ERR = true; }
   renderMk();
   /* 공고별 분석 화면에서 넘어온 경우(?no=공고번호#eligH·#mkH): 그 공고의 지역·규제·주택 종류로 세부 진단을 맞추고, 저장된 답이 있으면 결과를 바로 보여 줘요 */
   const upNo = (UP.get('no') || '').replace(/\D/g, ''), upN = upNo && NOT.find(n => n.no === upNo);

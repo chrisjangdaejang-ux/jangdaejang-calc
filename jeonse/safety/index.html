@@ -174,7 +174,7 @@ const DATA = JB.DATA + 'data/';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = s => { const v = parseFloat(String(s == null ? '' : s).replace(/[^\d.]/g, '')); return isFinite(v) ? v : 0; };
 const C = {};
-const getJ = u => C[u] || (C[u] = fetch(DATA + u, {cache:'no-cache'}).then(r => { if (!r.ok) throw new Error(u); return r.json(); }).catch(e => { delete C[u]; throw e; }));
+const getJ = u => C[u] || (C[u] = fetch(DATA + u, {cache:'no-cache'}).then(r => { if (!r.ok) throw Object.assign(new Error(u), { status: r.status }); return r.json(); }).catch(e => { delete C[u]; throw e; }));
 let IX = null, RX = null, KKD = null, RAN = false;
 const q = new URLSearchParams(location.search);
 const S = { kind: ['a','v','o','d'].includes(q.get('k')) ? q.get('k') : 'a', sd: q.get('sd') || '', code: q.get('g') || '', key: q.get('d') || '', band: q.get('b') || '', dong: '' };
@@ -182,7 +182,10 @@ const sggName = c => ((IX && IX.sgg[c]) || {}).name || '';
 const sidoName = c => ((IX && IX.sgg[c]) || {}).sido || '';
 const sdOfCode = c => { const nm = sidoName(c); const s = (IX.sido || []).find(x => x.name === nm); return s ? s.id : ''; };
 /* 구 매매 시세: price/{구}.json, 없으면 시·도 점수 자료에서 그 구만(내 집 시세·길잡이와 같은 순서) */
-const loadSgg = (code, sd) => getJ('price/' + code + '.json').then(j => j.units || []).catch(() => sd ? getJ(sd + '.json').then(j => (j.units || []).filter(u => u[0] === code)) : []);
+/* SALE_LOST = 본 매매 자료를 못 받음(끊김·서버 오류). 점수 자료에도 이 단지가 없으면 '거래가 없어요'가 아니라 '불러오지 못했어요'로 말함(1/2) */
+let SALE_LOST = false;
+const loadSgg = (code, sd) => getJ('price/' + code + '.json').then(j => { SALE_LOST = false; return j.units || []; }).catch(e => { SALE_LOST = !(e && e.status === 404);
+  return sd ? getJ(sd + '.json').then(j => (j.units || []).filter(u => u[0] === code)).catch(() => []) : []; });
 /* 깡통전세 공개 요약: 엔진이 월 1회 만드는 data/rent/kk.json, 못 받으면 이 저장소 data/kkang.json — 전월세 화면·길잡이와 같은 순서 */
 const kkOk = j => j && j.reg && Array.isArray(j.grid) && j.bt ? j : null;
 const kkData = () => KKD || (KKD = getJ('rent/kk.json').then(kkOk).catch(() => null).then(j => j || fetch(JB.SITE + 'data/kkang.json').then(r => r.ok ? r.json() : null).then(kkOk).catch(() => null)));
@@ -221,11 +224,11 @@ async function pickSido(id, keepSgg){
   $('sgg').innerHTML = '<option value="">시·군·구 선택</option>' + list.map(k => `<option value="${k}">${esc(sggName(k))}</option>`).join('');
   $('sgg').disabled = false; $('dong').disabled = true; $('bld').disabled = true;
   if (keepSgg && list.includes(keepSgg)) $('sgg').value = keepSgg; else if (!keepSgg) S.code = '';
-  if (S.kind === 'a'){ aptList(id).then(() => { if ($('q').value.trim()) runSearch(); }).catch(() => {}); if (S.key) await pickApt(S.key, true); }
+  if (S.kind === 'a'){ aptList(id).then(() => { if ($('q').value.trim()) runSearch(); }).catch(() => { GA_BAD = id; if ($('q').value.trim()) runSearch(); }); if (S.key) await pickApt(S.key, true); }
   else if ($('sgg').value) await pickSgg(true);
 }
-const GA = {};
-async function aptList(sd){ if (GA[sd]) return GA[sd]; const j = await getJ('rent/' + sd + '.json'); return (GA[sd] = M.groupDanji((j.units || []).map(M.listRow))); }
+const GA = {}; let GA_BAD = '';   // 단지 목록을 못 받은 시·도
+async function aptList(sd){ if (GA[sd]) return GA[sd]; const j = await getJ('rent/' + sd + '.json'); GA_BAD = ''; return (GA[sd] = M.groupDanji((j.units || []).map(M.listRow))); }
 const kindFile = (k, g) => 'rent/' + R.kindOf(k).sub + g + '.json';
 async function pickSgg(keep){
   const g = $('sgg').value; S.code = g; clearRes();
@@ -234,7 +237,7 @@ async function pickSgg(keep){
   $('dong').disabled = true; $('bld').disabled = true; $('bands').innerHTML = '';
   if (!g){ $('place').hidden = true; return; }
   $('loadMsg').textContent = '자료를 불러오는 중이에요…';
-  let j; try { j = await getJ(kindFile(S.kind, g)); $('loadMsg').textContent = ''; } catch (e) { $('loadMsg').textContent = '이 시·군·구 자료가 아직 없어요.'; return; }
+  let j; try { j = await getJ(kindFile(S.kind, g)); $('loadMsg').textContent = ''; } catch (e) { $('loadMsg').textContent = e && e.status === 404 ? '이 시·군·구 자료가 아직 없어요.' : '이 시·군·구 자료를 불러오지 못했어요. 잠시 뒤 다시 골라 주세요.'; return; }
   if (S.code !== g) return;
   const dongs = [...new Set((j.units || []).map(u => u[0]))].sort((a, b) => a.localeCompare(b, 'ko'));
   $('dong').innerHTML = '<option value="">동 선택</option>' + dongs.map(d => `<option>${esc(d)}</option>`).join('');
@@ -264,7 +267,7 @@ let qt = null;
 function runSearch(){
   const qq = $('q').value.trim(), box = $('sres');
   if (!qq){ box.innerHTML = ''; return; }
-  const g = GA[S.sd]; if (!g){ box.innerHTML = '<div class="none">단지 목록을 불러오는 중이에요…</div>'; return; }
+  const g = GA[S.sd]; if (!g){ box.innerHTML = `<div class="none">${GA_BAD === S.sd ? '단지 목록을 불러오지 못했어요. 시·도를 다시 골라 주세요.' : '단지 목록을 불러오는 중이에요…'}</div>`; return; }
   let hits = M.searchDanji(g, qq, 12); if ($('sgg').value) hits = hits.filter(d => d.code === $('sgg').value).concat(hits.filter(d => d.code !== $('sgg').value));
   box.innerHTML = hits.length ? hits.slice(0, 10).map(d => `<button type="button" data-k="${esc(d.key)}"><b>${esc(d.apt)}</b><small>${esc(sggName(d.code))} ${esc(d.dong)} · 최근 3년 전월세 계약 ${d.n.toLocaleString()}건</small></button>`).join('')
     : `<div class="none">'${esc(qq)}' 이름의 단지를 ${esc((IX.sido.find(s => s.id === S.sd) || {}).name || '')}에서 찾지 못했어요. 이름 일부만 넣어 보세요.</div>`;
@@ -272,6 +275,7 @@ function runSearch(){
 let SALE_U = [];
 async function pickApt(key, keep){
   const g = await aptList(S.sd).catch(() => null), d = g && g.get(key);
+  if (!g){ $('loadMsg').textContent = '단지 목록을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'; return; }
   if (!d){ $('loadMsg').textContent = '이 단지를 찾지 못했어요. 이름으로 다시 찾아 주세요.'; return; }
   S.key = key; S.code = d.code; if ($('sgg').value !== d.code) $('sgg').value = d.code;
   $('sres').innerHTML = ''; $('q').value = ''; clearRes();
@@ -325,6 +329,7 @@ async function inputs(){
     x.kk = await kkData();
     if (S.key){ const p = S.key.split('|'), g = { units: SALE_U.length ? SALE_U : await loadSgg(p[0], S.sd) }; SALE_U = g.units;
       x.sale = JS.saleOf(g.units, IX.months, { code: p[0], dong: p[1], apt: p[3], jibun: p[2], band: S.band }, M);
+      if (SALE_LOST && !(x.sale && x.sale.price > 0)) x.sale = { none: true, lost: true, band: S.band };
       if (x.sale){ x.place.name = p[3]; x.place.dong = p[1]; x.place.band = x.sale.band; } }
     return x;
   }

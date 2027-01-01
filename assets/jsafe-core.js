@@ -6,7 +6,7 @@
      kind  'a' 아파트 | 'v' 빌라 | 'o' 오피스텔 | 'd' 단독·다가구
      code  시·군·구 코드, metro 수도권(서울 11·인천 28·경기 41 — metroOf)
      dep 보증금, senior 선순위 채권(모르면 null → 0으로 계산하고 그렇게 적음), pub 공시가격, kb 시세(아파트·오피스텔, 선택)  — 금액 만원
-     sale  { price, at 'YYYYMM', ch1 {pct, fromAt, toAt}, band, by 'b'(건물) } | { none: true } | null   — 매매 시세(아파트 = 내 집 시세와 같은 값)
+     sale  { price, at 'YYYYMM', ch1 {pct, fromAt, toAt}, band, by 'b'(건물) } | { none: true, lost?: 자료를 못 받음 } | null   — 매매 시세(아파트 = 내 집 시세와 같은 값)
      rent  { ch1 } — 빌라·오피스텔·단독 전셋값 1년 흐름(선택)
      range dongRange 결과(빌라·오피스텔) | { med, at, dong, band }(단독·다가구)
      kk    공개 깡통전세 요약(data/rent/kk.json), place { gu, dong, name, band }
@@ -93,10 +93,10 @@
     if (!(num(x.dep) > 0)) return it('jr', T, 'n', '보증금 필요', '보증금을 넣으면 계산해요.', [LINE], [RT]);
     const s = x.sale;
     if (!s || s.none || !(s.price > 0)) {
-      const why = x.kind === 'a' ? (s && s.none ? '이 평형은 최근 3개월 매매 거래가 없어 지금 시세를 알 수 없어요. 시세를 지어내지 않아요.' : '단지를 고르면 같은 평형 매매 시세로 계산해요.')
+      const why = x.kind === 'a' ? (s && s.lost ? '매매 시세 자료를 불러오지 못했어요. 거래가 없다는 뜻이 아니에요. 잠시 뒤 다시 열어 주세요.' : s && s.none ? '이 평형은 최근 3개월 매매 거래가 없어 지금 시세를 알 수 없어요. 시세를 지어내지 않아요.' : '단지를 고르면 같은 평형 매매 시세로 계산해요.')
         : x.kind === 'v' ? (x.place && x.place.name ? '이 건물은 최근 3년 같은 건물 매매가 적어(3건 미만) 계산하지 않았어요.' : '건물을 고르면 같은 건물 매매가로 계산해요.')
         : '오피스텔은 같은 건물 매매 시세가 부족해 계산하지 않았어요.';
-      return it('jr', T, 'n', '확인 필요', s && s.none && x.kind === 'a' ? '최근 3개월 매매 거래가 없어 지금 시세를 알 수 없어요.' : why, [why, LINE], [RT]);
+      return it('jr', T, 'n', '확인 필요', s && s.none && !s.lost && x.kind === 'a' ? '최근 3개월 매매 거래가 없어 지금 시세를 알 수 없어요.' : why, [why, LINE], [RT]);
     }
     const r = owe(x) / s.price, p = Math.round(r * 100), lv = r >= 0.9 ? 'r' : r >= 0.8 ? 'y' : 'g';
     const base = x.kind === 'a' ? `${x.place && x.place.band ? x.place.band + ' ' : ''}매매 시세(그 달까지 3개월 실거래 중간값)` : '같은 건물·면적 매매가(최근 3년 실거래 중간값)';
@@ -136,7 +136,7 @@
     const base = ['2년 뒤 이 평형 집값이 보증금(+ 선순위 채권)보다 낮아지면 집을 팔아도 보증금을 다 못 돌려받을 수 있어요. 같은 구 아파트의 실제 과거 전세 계약으로 확인해요.', LINE];
     if (!(num(x.dep) > 0)) return it('kk', T, 'n', '보증금 필요', '보증금을 넣으면 확인해요.', base, [RT]);
     if (!s) return it('kk', T, 'n', '확인 필요', '단지를 고르면 같은 평형 시세로 확인해요.', base, [RT]);
-    if (s.none || !(s.price > 0)) return it('kk', T, 'n', '확인 필요', '지금 매매 시세를 알 수 없어 계산하지 않았어요.', base, [RT]);
+    if (s.none || !(s.price > 0)) return it('kk', T, 'n', '확인 필요', s.lost ? '매매 시세 자료를 불러오지 못해 계산하지 못했어요.' : '지금 매매 시세를 알 수 없어 계산하지 않았어요.', base, [RT]);
     if (!K || !KK) return it('kk', T, 'n', '확인 필요', '자료를 불러오지 못했어요.', base, [RT]);
     const e = KK.estimate({ kk: K, code: x.code, dep: num(x.dep), senior: num(x.senior), price: s.price });
     if (e.miss) return it('kk', T, 'n', '확인 필요', '이 지역은 과거 거래가 적어 계산하지 않았어요.', base, [RT]);
@@ -162,7 +162,7 @@
     const LINE = '판단 선: ±0.5% 안은 거의 같음(괜찮아요) · 5% 넘게 내리면 위험 · 그 사이로 내리면 주의(집예보 안내용 기준). 그 달까지 3개월 실거래 중간값끼리 비교해요.';
     const why0 = apt ? '집값이 내리는 중이면 같은 보증금이라도 전세가율이 올라가요.' : '전셋값이 내리는 중이면 만기 때 다음 세입자를 같은 보증금으로 구하기 어려워 돌려받기가 늦어질 수 있어요.';
     const pl = x.place || {};
-    if (!c || c.pct == null) return it('trend', T, 'n', '확인 필요', apt ? (x.sale ? '1년 전과 비교할 매매 거래가 없어요.' : '단지를 고르면 1년 흐름을 보여 드려요.') : !(pl.name || pl.dong) ? '집을 고르면 1년 흐름을 보여 드려요.' : '1년 전과 비교할 전세 계약이 없어요.', [why0, LINE], [RT]);
+    if (!c || c.pct == null) return it('trend', T, 'n', '확인 필요', apt ? (x.sale && x.sale.lost ? '매매 시세 자료를 불러오지 못해 비교하지 못했어요.' : x.sale ? '1년 전과 비교할 매매 거래가 없어요.' : '단지를 고르면 1년 흐름을 보여 드려요.') : !(pl.name || pl.dong) ? '집을 고르면 1년 흐름을 보여 드려요.' : '1년 전과 비교할 전세 계약이 없어요.', [why0, LINE], [RT]);
     const p = c.pct, lv = p <= -0.05 ? 'r' : p < -0.005 ? 'y' : 'g';
     const v = Math.abs(p) < 0.005 ? '거의 같음' : p > 0 ? `+${(p * 100).toFixed(1)}% 올랐어요` : `−${(Math.abs(p) * 100).toFixed(1)}% 내렸어요`;
     return it('trend', T, lv, v, `${ym(c.fromAt)} → ${ym(c.toAt)} ${apt ? '매매' : '전세'} 실거래 중간값 비교`, [why0, LINE], [RT]);

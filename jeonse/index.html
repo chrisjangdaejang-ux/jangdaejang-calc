@@ -850,8 +850,8 @@ function wireSafety(u, sm){
       if (CUR !== c) return;
       const pu = P.findUnit(g.units || [], { sgg: c.code, dong: c.d.dong, apt: c.d.name, band: S.band, jibun: String(c.d.jibun) });
       const b = pu ? M.bandSummary(pu, IX.months) : null;
-      c.sale = b && b.price > 0 ? { price: b.price, at: b.at, n: b.recent3 } : { none: true }; c.kk = kk; runSafety();
-    }).catch(() => { if (CUR === c){ c.sale = { none: true }; runSafety(); } });
+      c.sale = b && b.price > 0 ? { price: b.price, at: b.at, n: b.recent3 } : { none: true, lost: g.price === false }; c.kk = kk; runSafety();
+    }).catch(() => { if (CUR === c){ c.sale = { none: true, lost: true }; runSafety(); } });
   }
   runSafety();
 }
@@ -868,7 +868,7 @@ function kkDraw(c, dep, sen){
   if (!c.sale){ box.innerHTML = '<p class="note">깡통전세 확률을 계산하는 중이에요…</p>'; return; }
   const head = ref => `<h3>깡통전세 확률 ${ref ? '<span class="tagr">참고</span>' : '<span class="tago">과거 결과로 확인됨</span>'}</h3>`;
   if (!KK || !c.kk){ box.innerHTML = head(true) + '<p class="note" style="font-size:15px">자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</p>'; return; }
-  if (c.sale.none){ box.innerHTML = head(c.kk.status !== 'ok') + `<p class="note" style="font-size:15px">이 평형은 최근 3개월 매매 거래가 없어 지금 시세를 알 수 없어요. 그래서 깡통전세 확률은 계산하지 않았어요.</p>`; return; }
+  if (c.sale.none){ box.innerHTML = head(c.kk.status !== 'ok') + `<p class="note" style="font-size:15px">${c.sale.lost ? '매매 시세 자료를 불러오지 못했어요. 거래가 없다는 뜻이 아니에요.' : '이 평형은 최근 3개월 매매 거래가 없어 지금 시세를 알 수 없어요.'} 그래서 깡통전세 확률은 계산하지 않았어요.</p>`; return; }
   const e = KK.estimate({ kk: c.kk, code: c.code, dep, senior: sen, price: c.sale.price });
   if (e.miss){ box.innerHTML = head(c.kk.status !== 'ok') + `<p class="note" style="font-size:15px">${e.miss === 'dep' ? '전세 보증금을 넣으면 계산해 드려요.' : '이 지역은 과거 거래가 적어 계산하지 않았어요.'}</p>`; return; }
   const bt = c.kk.bt || {}, gu = sggName(c.code), pct = Math.round(e.ratio * 100);

@@ -10,7 +10,7 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const C = {};
-  const getJ = u => C[u] || (C[u] = fetch(DATA + u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(u); return r.json(); }).catch(e => { delete C[u]; throw e; }));
+  const getJ = u => C[u] || (C[u] = fetch(DATA + u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw Object.assign(new Error(u), { status: r.status }); return r.json(); }).catch(e => { delete C[u]; throw e; }));
   let M, K, IX = null, CX = null, DOC = null, inited = false;
   const S = { sd: '', g: '', k: 'c', d: '', key: '', span: 0 };
   const won = v => M.won(v), ymL = v => M.ymLabel(v), ymK = v => M.ymKo(v);
@@ -123,7 +123,8 @@
     const sec = $('commSec');
     sec.innerHTML = '<div class="loading">상가·건물 자료를 불러오는 중이에요…</div>';
     try { IX = await getJ('index.json'); } catch (e) { sec.innerHTML = '<div class="empty">자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</div>'; return; }
-    CX = await getJ('comm/index.json').catch(() => null);
+    CX = await getJ('comm/index.json').catch(e => e && e.status === 404 ? null : 0);
+    if (CX === 0) { CX = null; sec.innerHTML = '<div class="empty">상가·건물 자료를 불러오지 못했어요. 잠시 뒤 화면을 다시 열어 주세요.</div>'; return; }   // 연결 실패를 '자료를 준비하고 있어요'·'통계가 없어요'로 말하지 않음(1/2)
     shell();
     const q = new URLSearchParams(location.search), cg = q.get('cg') || '', cb = q.get('cb') || '';
     if (q.get('ck') === 'g') S.k = 'g';
