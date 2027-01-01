@@ -269,6 +269,7 @@
   /* ---------- 원자료 전체 연도별 파일(engine tx_export, calc #454 대표 12/20 19:32 '확보한 자료 일부만 제공 금지 · 기간 선택') ----------
      tx/<종류>/<구>.json 색인(연도별 건수 y · 공개 시작 연도 pub · 전 연도 건수 all · 실제 첫/마지막 계약일 from/to)
      tx/<종류>/<구>/<연도>.json.gz — 고른 기간의 연도 파일만 받아(기본 최근) 같은 거래 줄로 바꿈. 검색·비서·리포트가 이 함수 하나를 씀. */
+  const LOSS = new Map();             // 방금 못 받은 연도 파일 'tx/종류/구/연도' → 시각(도구가 답에 밝힘 — asst-nonres gaps). 다시 받으면 지움
   const TXC = {};                     // '종류|구|연도' → 거래 줄 배열(한 번 받은 연도는 다시 안 받음)
   function txRow(kind, t) {
     if (!Array.isArray(t)) return null;
@@ -349,6 +350,7 @@
     const out = [], fail = [];
     parts.forEach((L, i) => { if (L) for (const r of L) out.push(r); else fail.push(ys[i]); });
     out.sort((a, b) => b.date.localeCompare(a.date) || (b.amt || b.dep || 0) - (a.amt || a.dep || 0));
+    ys.forEach(y => { const p = 'tx/' + K.tx + '/' + g + '/' + y; if (fail.indexOf(y) >= 0) LOSS.set(p, Date.now()); else LOSS.delete(p); });
     out.tx = { idx, years: ys.filter(y => fail.indexOf(y) < 0), fail, pub: idx.pub || null, first: idx.from || '', last: idx.to || '',
       older: Object.keys(idx.all || {}).filter(y => idx.pub && y < idx.pub).reduce((s, y) => s + (+idx.all[y] || 0), 0) };
     return out;
@@ -668,4 +670,5 @@
   const API = { rangeOf, calKey, calRange, CAL_KEY, kstToday, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, coverage, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
+  API.LOSS = LOSS;
 })(typeof window !== 'undefined' ? window : globalThis);
