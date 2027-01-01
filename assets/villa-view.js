@@ -228,7 +228,7 @@
     const j = jl ? jl.a : months.map(() => 0);
     return { months, s: ps.s, j, jr: ps.s.map((v, i) => v > 0 && j[i] > 0 ? j[i] / v : 0), cnt: ps.cnt, jl };
   }
-  const spans = (n, cur) => `<div class="seg2" role="group" aria-label="기간">${[12, 36, 60].filter(m => m < n).map(m => ({ s: m, l: m / 12 + '년' })).concat([{ s: 0, l: '전체' }]).map(b => `<button type="button" data-vlspan="${b.s}" class="${b.s === cur || (!b.s && !cur) ? 'on' : ''}" aria-pressed="${b.s === cur}">${b.l}</button>`).join('')}</div>`;
+  const spans = (n, cur) => `<div class="seg2" role="group" aria-label="기간">${[6, 12, 36, 60].filter(m => m < n).map(m => ({ s: m, l: m < 12 ? m + '개월' : m / 12 + '년' })).concat([{ s: 0, l: '전체' }]).map(b => `<button type="button" data-vlspan="${b.s}" class="${b.s === cur || (!b.s && !cur) ? 'on' : ''}" aria-pressed="${b.s === cur}">${b.l}</button>`).join('')}</div>`;
   function drawCharts() {
     const el = $('vlCP'); if (!el || !CUR || !P()) return;
     const h = CUR.h = hist(), w = M.histWindow(h, S.span), gu = V.dongLine(H, CUR.b.d, CUR.area);
