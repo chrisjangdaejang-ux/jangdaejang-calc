@@ -358,7 +358,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
   const GC = {};
   const GBAD = new Set();
   const loadG = c => GC[c] !== undefined ? Promise.resolve(GC[c]) : fetch(D + `bt/g/${c}.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : r.status === 404 ? null : Promise.reject(r.status)).then(j => { GBAD.delete(c); return (GC[c] = j && j.tm ? j : null); })
-    .catch(() => { GBAD.add(c); return null; });   // 못 받은 것은 기억하지 않음 — 다시 고르면 다시 받음(1/2)
+    .catch(() => { GBAD.add(c); return null; });   // 못 받은 것은 기억하지 않음 — 다시 고르면 다시 받음
   /* 첫 구 자료가 있어야 블록을 보여 줌(공개 전이면 숨김) */
   const firstGu = g0 && IX.sgg[g0] ? g0 : (gu[sd0] || [])[0] && gu[sd0].sort((a, b) => a[1].localeCompare(b[1], 'ko'))[0][0];
   if (!firstGu || !(await loadG(firstGu))) return;
