@@ -15327,9 +15327,10 @@ function pushDailyTargetsPlan(rows, fixedId, ledger, mid, msha, o) {
   const live = r => { try { const y = JSON.parse(String(r[7] || '') || 'null'); return Number(r[2]) === 1 && !!y && !!y.p && !!y.a && pushKeyUsable(y.p, y.a); } catch (e) { return false; } };
   (Array.isArray(rows) ? rows : []).forEach((r, i) => { const g = String(r[10] || ''); if (!key(r) || !/^g[0-9a-f]{24}$/.test(g)) return; lkOf[key(r)] = g; (same[g] = same[g] || []).push({ r: r, i: i }); });
   (o && o.claims || []).forEach(c => { if (['released', 'gone', 'failed', 'rejected'].indexOf(c.st) < 0 && (c.lk || lkOf[c.k])) got[c.lk || lkOf[c.k]] = c.k; });   // 보낼 때 남긴 표시로 확인 — 받은 앱 줄이 그 뒤 지워져도 같은 휴대폰에 또 보내지 않게
-  Object.keys(same).forEach(g => { const L = same[g]; if (!got[g] && !L.some(x => isApp(x.r))) return;
+  Object.keys(same).forEach(g => { const L = same[g];
     const ap = L.filter(x => isApp(x.r) && live(x.r) && !rest(x.r) && (isO(x.r) || !held[key(x.r)] && (tries[key(x.r)] || 0) < DYC_TRY))[0], me = L.filter(x => o && o.mine && o.mine[key(x.r)])[0];
-    const keep = got[g] || me && key(me.r) || ap && key(ap.r) || ''; if (keep) L.forEach(x => { if (key(x.r) !== keep && !isO(x.r)) off[key(x.r)] = 1; }); });
+    const web = ap ? [] : L.filter(x => !isApp(x.r) && !isO(x.r) && live(x.r) && !held[key(x.r)] && (tries[key(x.r)] || 0) < DYC_TRY), lo = Math.min.apply(null, web.map(x => tries[key(x.r)] || 0)), wb = web.length ? pushAcctBest(web.filter(x => (tries[key(x.r)] || 0) === lo), o && o.lat, o && o.now || Date.now()) : null;   // 앱이 못 받을 때 대신 받을 브라우저도 한 곳만
+    const keep = got[g] || me && key(me.r) || ap && key(ap.r) || wb && key(wb.r) || ''; if (keep) L.forEach(x => { if (key(x.r) !== keep && !isO(x.r)) off[key(x.r)] = 1; }); });
   (Array.isArray(rows) ? rows : []).forEach((r, i) => { const a = String(r[9] || ''); if (!r[0] || !PUSH_ACCT.test(a)) return; acOf[String(r[0])] = a; if (live(r) && !off[key(r)]) (grp[a] = grp[a] || []).push({ r: r, i: i, n: tries[String(r[0])] || 0 }); });
   (o && o.claims || []).forEach(c => { if (['released', 'gone', 'failed', 'rejected'].indexOf(c.st) >= 0) return; const a = c.ac || acOf[c.k]; if (a) done[a] = 1; });
   Object.keys(grp).forEach(a => { const L = grp[a], can0 = L.filter(x => !held[String(x.r[0])] && x.n < DYC_TRY), web = can0.filter(x => !rest(x.r)), can = web.length ? web : can0, lo = Math.min.apply(null, can.map(x => x.n));
