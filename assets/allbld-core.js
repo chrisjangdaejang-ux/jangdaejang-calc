@@ -277,11 +277,12 @@
     { f: 'rent/v', t: '빌라(연립·다세대)', d: '전월세', rows: d => units(d, 'units'), one: u => arr(u) && [u[0], u[3], u[1], rentRows(u)] }
   ];
   /** 파일이 없을 때(404) '원래 거래가 없는 곳'인지 '못 받은 것'인지 — 그 갈래의 공개 목록(index.json)이 있고 이 시·군·구가 거기 없을 때만 참 */
-  const CAT = { offi: 'offi/index.json', comm: 'comm/index.json', villa: 'villa/index.json', rent: 'rent/index.json', 'rent/o': 'rent/index.json', 'rent/v': 'rent/index.json' };
+  const CAT = { price: 'index.json', offi: 'offi/index.json', comm: 'comm/index.json', villa: 'villa/index.json', rent: 'rent/index.json', 'rent/o': 'rent/index.json', 'rent/v': 'rent/index.json' };
   function reallyNone(f, j, g) {
     if (!j) return false;
     if (f === 'villa') return Array.isArray(j.sido) && j.sido.length > 0 && !j.sido.some(s => (s.g || []).some(x => String(x.c) === g && +x.b > 0));
     if (!obj(j.sgg) || !Object.keys(j.sgg).length) return false; const e = j.sgg[g]; if (!e) return true;
+    if (f === 'offi') return obj(j.status) && j.status.trade === 'ok' && !('n' in e);      // 오피스텔 건물이 한 곳도 없는 군은 건물 수(n) 칸 없이 다른 통계만 적혀 있음(옥천·영양·울릉 등 21곳)
     return /^rent/.test(f) && obj(e.k) ? !(+e.k[{ rent: 'a', 'rent/o': 'o', 'rent/v': 'v' }[f]] > 0) : false;
   }
   /** docs = {갈래: 문서 | 'none'(목록으로 확인한 빈 곳) | null(못 받음)} → {list:[{t, s}], miss:[못 확인한 갈래 이름]} */
