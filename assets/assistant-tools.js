@@ -1346,7 +1346,9 @@
       if (G0 && G0.areaNone && DM && !alabel) return { ok: true, value: { n: 0, checked_all: false, head: `${a.region} ${DMT}에서는 이 기간 거래를 찾지 못했어요`, rows: [] }, basis: ['국토교통부 실거래 신고(해제 거래 제외)'] };
       if (G0 && G0.areaNone) return { ok: false, why: 'nomatch', value: { head: `${a.region}${a.dong ? ' ' + a.dong : ''} ${alabel} 공개 실거래가 없어요(같은 곳 다른 면적 거래 ${G0.areaNone.other}건은 있어요)`, area_none: alabel, msg: `사용자가 말한 면적(${alabel}) 거래가 없어요 — 없다고 밝히고, 다른 면적 거래 값을 이 면적 값처럼 말하지 마세요. 면적을 넓혀 볼지 물어보세요` } };
       if ((!G0 || !G0.length) && a.dong) { G0 = await H.tradesFor(k, { region: a.region, months: mo || undefined, sub }, E).catch(() => null); if (G0 && G0.length) { const z = await dongSay(mo || 12, `최근 ${mo || 12}개월`); note = z.ok ? `${z.t}이라 ${a.region} 전체로 보여 드려요. ` : `${z.t}. 대신 ${a.region} 전체로 보여 드려요. `; } }
+      if (G0 && G0.lost) return { ok: false, why: 'fail', value: { head: `${a.region}${a.dong ? ' ' + a.dong : ''} ${G0.miss ? G0.miss.map(y => (/^\d{4}$/.test(y) ? y + '년 ' : '')).join('·').trim() + ' ' : ''}거래 자료를 지금 받지 못했어요. 거래가 없다는 뜻이 아니에요` } };
       if (!G0 || !G0.length) return { ok: false, why: 'nomatch', value: { head: `${a.region}${a.dong ? ' ' + a.dong : ''} 공개 실거래 목록을 찾지 못했어요(시·군·구 하나로 알려 주세요)` } };
+      if (G0.txLost) note += `연도별 전체 거래 자료를 지금 받지 못해 요약 목록으로 센 값이에요 — 빠진 거래가 있을 수 있다고 밝히고, 0건이라고 단정하지 마세요. `;
       let rule3 = '';
       /* 지도와 같은 기간(지도 #822 12/26): 빌라·단독·다가구·상가 매매는 기간을 말하지 않으면 최근 3개월 거래가 5건부터 3개월, 아니면 최근 1년을 맨 위에 */
       /* 모든 종류·매매·전월세 공통(기간 SSOT — 4회차 사람 확인 d03-1·s042-1: 글은 3개월 값인데 표 첫 칸이 '최근 1개월'): 기간을 말하지 않으면 3개월(5건 이상) 아니면 1년을 맨 위에. SALE3_K 는 예전 범위 표시로만 */
@@ -1357,6 +1359,8 @@
       if (a.dong && !note) { const s1 = G0.find(g => g && Array.isArray(g.months)), n1 = s1 && s1.rows && s1.rows[0] ? +String(s1.rows[0][1] || '').replace(/,/g, '').replace(/건[\s\S]*$/, '') : NaN;
         if (n1 === 0) { const Gw = await H.tradesFor(k, { region: a.region, months: a.months || undefined, sub }, E).catch(() => null), sw = Gw && Gw.find(g => g && Array.isArray(g.months)), nw = sw && sw.rows && sw.rows[0] ? +String(sw.rows[0][1] || '').replace(/,/g, '').replace(/건[\s\S]*$/, '') : NaN;
           if (nw > 0) { const c0 = String(s1.rows[0][0] || '').replace(/\n/g, ' '); G0 = Gw; const z = await dongSay(a.months || 12, c0); note = z.ok ? `${z.t}이라 같은 기간 ${a.region} 전체로 보여 드려요(동 0건을 먼저 밝히고, 아래 값은 ${a.region} 전체 값이라고 쓰세요). ` : `${z.t}. 같은 기간 ${a.region} 전체로 보여 드려요(아래 값은 ${a.region} 전체 값이라고 쓰세요). `; } } }
+      /* 물어본 기간에 못 받은 해가 걸리면 더 짧은 기간 값으로 대신하지 않음(tradesFor 가 그 줄을 뺌) */
+      { const gL = G0.find(g => g && Array.isArray(g.lostMonths) && g.lostMonths.indexOf(+a.months) >= 0); if (gL) return { ok: false, why: 'fail', value: { head: `${a.region}${a.dong ? ' ' + a.dong : ''} 최근 ${+a.months % 12 ? a.months + '개월' : a.months / 12 + '년'} 값은 ${(G0.miss || []).map(y => (/^\d{4}$/.test(y) ? y + '년' : y)).join('·')} 거래 자료를 지금 받지 못해 내지 않았어요. 거래가 없다는 뜻이 아니에요`, can: (gL.months || []).length ? `자료를 모두 받은 기간: 최근 ${gL.months.map(m => (m % 12 ? m + '개월' : m / 12 + '년')).join('·')} — 그 값을 쓰려면 months 를 그 기간으로 다시 부르고, 기간을 줄였다고 밝히세요` : undefined } }; }
       /* 'N평대·면적대 아파트 시세'(대표 12/29 21:56 '여기 근처에 아파트 40평대 시세' — 지역 중간값 한 줄뿐이라 성의 없던 답): 그 면적대로 최근 1년 거래된 단지마다 가장 최근 거래·건수·가운데값 표 */
       let djT = null;
       if (a.kind === 'apt' && a.deal !== 'rent' && AR0) { const RW = await (PB || DM ? H : H0).tradesFor(k, { region: a.region, dong: note ? undefined : a.dong, months: 12, raw: 1 }, E).catch(() => null); djT = bandDanji(RW, alabel, !!(a.dong && !note), pyN || pyX ? { r: pyR, t: pyT } : py10, AQ.bounds(AR0));
@@ -1399,12 +1403,12 @@
   async function houseTx(code, E) {
     const TL = (E.tlist ? await Promise.resolve(E.tlist()).catch(() => null) : null) || root.JDJ_TLIST || req('./trade-list.js');
     if (!TL || !TL.loadTx || !E.loadAux) return {};
-    const getJ = p => Promise.resolve(E.loadAux(p)).catch(() => null), ok = L => L && L.tx && L.tx.years && L.tx.years.length ? L : null;
+    const getJ = p => Promise.resolve(E.loadAux(p)).catch(() => null), ok = L => L && L.tx && L.tx.years && L.tx.years.length && !(L.tx.fail || []).length ? L : null;   // 못 받은 해가 있으면 전체 거래로 쓰지 않음
     const [sI, rI] = await Promise.all([getJ('tx/house/' + code), getJ('tx/hrent/' + code)]);
     const y0 = I => I && I.to ? +String(I.to).slice(0, 4) : new Date().getFullYear();
     let sale = sI ? ok(await TL.loadTx('house', code, { idx: sI, getJ, getBin: E.getBin, from: (y0(sI) - 6) + '0101' }).catch(() => null)) : null;   // 최근 2년 + 이전 참고(4년 더)
     const rent = rI ? ok(await TL.loadTx('hrent', code, { idx: rI, getJ, getBin: E.getBin, from: (y0(rI) - 3) + '0101' }).catch(() => null)) : null;
-    return { sale, rent, sIdx: sale ? sI : null, rIdx: rent ? rI : null, more: sale && sI && sI.from && String(sI.from).slice(0, 4) < String(y0(sI) - 6) ? async () => ok(await TL.loadTx('house', code, { idx: sI, getJ, getBin: E.getBin }).catch(() => null)) : null };
+    return { sale, rent, sIdx: sale ? sI : null, rIdx: rent ? rI : null, lost: [!sale && !(!sI && E.gone && E.gone('tx/house/' + code)) ? '매매' : '', !rent && !(!rI && E.gone && E.gone('tx/hrent/' + code)) ? '월세' : ''].filter(Boolean), more: sale && sI && sI.from && String(sI.from).slice(0, 4) < String(y0(sI) - 6) ? async () => ok(await TL.loadTx('house', code, { idx: sI, getJ, getBin: E.getBin }).catch(() => null)) : null };
   }
   /* 시·도만 말한 단독·다가구 월세(대표 12/26 '울산 다가구 월세 시세'가 구·군을 되묻기로 끝나던 것): 구·군이 8곳 이하면 구·군마다 같은 자료(area_trades 단독·다가구 전월세 최근 1년,
      region_lease 다가구 수익률)로 가운데값을 먼저 보여 주고, 어느 구·군을 더 볼지 묻기. 구·군이 많은 시·도(경기 등)는 그대로 되물음 */
@@ -1448,14 +1452,15 @@
     if (!R || !R.code) { const fan = await houseSido(a, E); if (fan) return fan; }
     if (!R || !R.code) return { ok: false, why: 'need', need: ['region'], ask: { key: 'region', t: '어느 시·군·구(동까지면 더 정확)의 단독·다가구인가요?', why: '이걸 여쭤보는 이유: 월세와 매매가는 동마다 크게 달라요' } };
     let dong = a.dong || R.dong || '';
-    const [H, RD, T] = await Promise.all([E.loadNR('house', R.code).catch(() => null), E.loadNR('rent/d', R.code).catch(() => null), houseTx(R.code, E).catch(() => ({}))]);
+    const [H, RD, T] = await Promise.all([E.loadNR('house', R.code).catch(() => null), E.loadNR('rent/d', R.code).catch(() => null), houseTx(R.code, E).catch(() => ({ lost: ['매매', '월세'] }))]), LS = T.lost || [];
     if (!H && !T.sale) return { ok: false, why: 'nodata', value: { head: `${R.name} 단독·다가구 공개 자료를 받지 못했어요` } };
     const hasDong = x => (H && H.e && H.e[x]) || (RD && Array.isArray(RD.units) && RD.units.some(u => u[0] === x)) || (T.sale && T.sale.some(r => r.dong === x));
     if (!dong) { const w = String(a.region || '').split(/\s+/).map(x => x.replace(/(에서|에|의)$/, '')).find(x => /(동|\d가|읍|면)$/.test(x) && hasDong(x)); if (w) dong = w; }   // '강남구 대치동'처럼 지역 글 안의 동
     const run = TX => Y.houseYield({ H, RD, TX, dong, ratio: a.ratio ? a.ratio / 100 : undefined, kind: '다가구', name: R.name });
     let r = run(T);
-    if (r.recentNone && !r.old.length && T.more) { const all = await T.more(); if (all) r = run(Object.assign({}, T, { sale: all })); }   // 최근 몇 해에 없으면 공개 자료 전체 기간에서 이전 거래 찾기
-    if (!r.ok) return { ok: false, why: 'nomatch', value: { head: `${r.where} 다가구 매매·월세 자료를 찾지 못했어요`, notes: r.notes } };
+    if (r.recentNone && !r.old.length && T.more) { const all = await T.more(); if (all) r = run(Object.assign({}, T, { sale: all })); else LS.push('이전 매매'); }   // 최근 몇 해에 없으면 공개 자료 전체 기간에서 이전 거래 찾기
+    if (LS.length && Array.isArray(r.notes)) r.notes.push(`단독·다가구 ${LS.join('·')} 전체 거래 자료를 지금 받지 못했어요. 거래가 없다는 뜻이 아니에요`);
+    if (!r.ok) return { ok: false, why: LS.length ? 'fail' : 'nomatch', value: { head: LS.length ? `${r.where} 다가구 ${LS.join('·')} 거래 자료를 지금 받지 못했어요. 거래가 없다는 뜻이 아니에요` : `${r.where} 다가구 매매·월세 자료를 찾지 못했어요`, notes: r.notes } };
     const yTxt = x => x.gross != null ? `총수익률 ${x.gross}%${x.net != null ? `·실투자 ${x.net}%` : ''}` : x.why || '계산 못 함';
     const line = x => `${x.date} ${x.dong ? x.dong + ' ' : ''}${x.type} 연면적 ${x.floor ? x.floor + '㎡' : '미확인'}${x.land ? `·대지 ${x.land}㎡` : ''}${x.built ? `·${x.built}년 준공` : ''} 매매 ${x.price ? won(x.price) : '미확인'}${x.direct ? '(직거래)' : ''}${x.rentY != null ? ` → 연 월세 어림 ${won(x.rentY)} · 보증금 어림 ${won(x.dep)}` : ''} · ${yTxt(x)}`;
     const C = r.cover, per = `${C.span} 계약`, dKo = d => `${String(d).slice(0, 4)}년 ${+String(d).slice(4, 6)}월 ${+String(d).slice(6, 8)}일`;
