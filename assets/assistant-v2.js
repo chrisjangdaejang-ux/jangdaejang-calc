@@ -809,7 +809,9 @@
           r = { ok: false, why: 'use_tool', value: { msg: '계산기가 3.3㎡당 값을 잘못 잡았어요(사용자가 말한 3.3㎡당 값이 없음). 통건물·상가 3.3㎡당은 nonres_rank 결과 줄의 대지·연면적 3.3㎡당 값을 그대로 쓰고, 직접 나누지 마세요' } };
         /* 매물 가격 판단 공통(4회차 s001·s083·s120 — 단독·통건물 종류는 why:args, 빌라·아파트는 건물·단지를 몰라 notfound·need 로 끝나 '판단할 수 없어요'만): 건물을 특정하지 못하면
            같은 시·군·구(동)·같은 종류 실거래(area_trades — 기간 공통 규칙·검색 화면과 같은 계산)의 가운데값과 견줌. 차이 %는 그 묶음 값과 사용자 금액으로만 */
-        if (name === 'price_check' && r && !r.ok && /^(args|notfound|need|nomatch|nodata)$/.test(String(r.why || '')) && typeof args.region === 'string' && +args.price > 0 && !(args.danji && typeof args.danji === 'object')) {
+        /* 1/1 (#1022 ChatGPT): 건물은 찾았고 면적만 모르는 경우(need area + bldg)는 지역 가운데값으로 바꾸지 않고 그대로 — AI 가 면적부터 물어요 */
+        const needArea = r && !r.ok && r.why === 'need' && Array.isArray(r.need) && r.need.indexOf('area') >= 0 && r.value && r.value.bldg;
+        if (name === 'price_check' && r && !r.ok && !needArea && /^(args|notfound|need|nomatch|nodata)$/.test(String(r.why || '')) && typeof args.region === 'string' && +args.price > 0 && !(args.danji && typeof args.danji === 'object')) {
           const KM = { apt: 'apt', villa: 'villa', offi: 'offi', house: 'house', dandok: 'house', comm: 'shop', shop: 'shop', building: 'building', bldg: 'building', factory: 'factory', land: 'land' }, ak = String(args.kind || '') === 'comm' && args.ctype === 'bldg' ? 'building' : (KM[String(args.kind || 'apt')] || '');   // 상가 kind 라도 ctype bldg(통건물)면 통건물 표로(6회차 l001-1 — 강남구 통건물 25억에 구분상가 표)
           let r2 = null; if (ak) { try { r2 = await T.run({ id: 'v2pc', tool: 'area_trades', args: Object.assign({ kind: ak, deal: 'sale', region: args.region }, args.dong && args.dong !== args.region ? { dong: args.dong } : {}) }, EV); } catch (e) { r2 = null; } }
           const G0t = r2 && r2.ok && Array.isArray(r2.tradeTables) ? r2.tradeTables : [], tb = G0t.find(g => g && g.sum), st = G0t.find(g => g && Array.isArray(g.months));

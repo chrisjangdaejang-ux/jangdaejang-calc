@@ -1013,7 +1013,7 @@ async function evalBld(o) {
   /* 1/1: 면적을 안 넣었는데 가격만으로 가릴 수 없는 면적이 둘 이상이면 한 가지로 판정하지 않고 먼저 고르게 해요(범어 더 리브스퀘어 38.7·52.2㎡, ChatGPT #1022) */
   if (BE.need) {
     $('fmsg').textContent = '';
-    $('res').innerHTML = `<div class="sec" id="ambBox"><h2>전용면적을 골라 주세요</h2><p class="note" style="margin:0">이 건물에는 전용 ${BE.need.map(a => esc(a) + '㎡').join(', ')}가 있고, 이 가격만으로는 어느 면적인지 가리기 어려워요. 면적에 따라 비교 결과가 달라져요.</p><div class="ambPick">${BE.need.map(a => `<button type="button" data-area="${esc(a)}">전용 ${esc(a)}㎡</button>`).join('')}</div></div>`;
+    $('res').innerHTML = `<div class="sec" id="ambBox"><h2>전용면적을 골라 주세요</h2><p class="note" style="margin:0">이 건물에는 전용 ${BE.need.map(a => esc(a) + '㎡').join(', ')}가 있고, 이 가격만으로는 어느 면적인지 가리기 어려워요. 면적에 따라 비교 결과가 달라져요. 다른 면적이면 위 '전용 ㎡' 칸에 넣고 다시 확인해 주세요.</p><div class="ambPick">${BE.need.map(a => `<button type="button" data-area="${esc(a)}">전용 ${esc(a)}㎡</button>`).join('')}</div></div>`;
     $('ambBox').querySelectorAll('button[data-area]').forEach(b => b.addEventListener('click', () => { if ($('fArea')) $('fArea').value = b.dataset.area; stat('feature_use', { feature: 'check_amb_area' }); runEval().catch(() => { $('fmsg').textContent = '계산하지 못했어요. 잠시 뒤 다시 시도해 주세요.'; }); }));
     return;
   }
