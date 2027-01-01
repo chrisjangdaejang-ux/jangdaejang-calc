@@ -15227,7 +15227,13 @@ function pushUserGone(k) {
     ③ 그 밖(대표=1 이 2대 이상인데 고정 번호와 겹치는 것이 없음 등)은 0대(보내지 않음, why 'multi') — 서버가 여러 기기 중 아무거나 고르지 않음(v168).
     예전(v204)엔 후보 모두(2대 이상)에 보냈어요. 주소·키는 인증된 발송(Cloudflare)에만 */
 function pushOmTargetsPlan(rows, fixedId) { return pushOmPick(rows, fixedId).items; }
-function pushOmPick(rows, fixedId) {
+/** appOff: 앱 알림 스위치가 꺼져 있음. 먼저 전체 명단에서 정한 뒤, 정해진 기기가 앱이면 0대(why 'app_off') — 앱 줄을 미리 빼고 고르면 '여러 대라 보류'가 1대로 풀리거나
+    대표로 확인되지 않은 예전 고정 웹 기기가 대신 뽑힘(1/2 ChatGPT #998 8284305749). 다른 기기로 저절로 바꾸지 않음(#132). 점검·시험·재지정도 모두 이 판정 하나를 씀 */
+function pushOmPick(rows, fixedId, appOff) {
+  const k = pushOmPickAll(rows, fixedId);
+  return appOff && k.items.some(t => /^https:\/\/fcm\.googleapis\.com\/zyapp\//.test(t.e)) ? { items: [], cand: k.cand, why: 'app_off' } : k;
+}
+function pushOmPickAll(rows, fixedId) {
   const c = [], seen = {};
   (Array.isArray(rows) ? rows : []).forEach(r => {
     const k = String(r && r[0] || ''); if (!/^k[a-f0-9]{32}$/.test(k) || seen[k]) return;
@@ -15247,7 +15253,7 @@ function pushOmPick(rows, fixedId) {
 function pushOmTargets() {
   const P = PropertiesService.getScriptProperties(), sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : [];
   const fixed = P.getProperty('PUSH_TEST_ENABLED') === '1' ? String(P.getProperty('PUSH_TEST_DEVICE_ID') || '') : '';
-  const pk = pushOmPick(P.getProperty('APP_PUSH_ON') === '1' ? rows : rows.filter(r => !/^'?https:\/\/fcm\.googleapis\.com\/zyapp\//.test(String(r[1] || ''))), /^[a-f0-9]{32}$/.test(fixed) ? fixed : ''), items = pk.items;   // 앱 알림 스위치가 꺼져 있으면 앱 줄은 후보가 아님
+  const pk = pushOmPick(rows, /^[a-f0-9]{32}$/.test(fixed) ? fixed : '', P.getProperty('APP_PUSH_ON') !== '1'), items = pk.items;
   const ownRows = rows.filter(r => Number(r[8]) === 1 || (fixed && String(r[0]) === 'k' + fixed)).length;
   return { ok: true, items: items, own: ownRows, noKey: Math.max(0, ownRows - pk.cand), cand: pk.cand, why: pk.why, single: 1 };   // v220 single: 단일 기기 강제 서버(Cloudflare 가 확인)
 }
@@ -15699,13 +15705,13 @@ function pushKeyUsable(p, a) {
   } catch (e) { return false; }
 }
 /** 옮기지 않고 지금 대표 기기를 지킬까? — 지금 기기가 살아 있고(대표=1·아침 켬·키) 제때 받고 있으며, 새 기기는 늦게 받은 기록이 있을 때만 */
-function ownerBindKeep(rows, cur, id, lat, now, ledger) {
+function ownerBindKeep(rows, cur, id, lat, now, ledger, appOff) {
   if (!/^[a-f0-9]{32}$/.test(String(cur || '')) || cur === id) return false;
   /* ChatGPT #951 반례: 키가 깨진 기기를 붙잡으면 08:00 대상이 0대가 됨 → 붙잡았을 때 '실제 고르기 함수'가 바로 그 기기 1대를 고르고, 키·주소도 보낼 수 있는 모양일 때만 */
   const all = (Array.isArray(rows) ? rows : []).filter(Array.isArray).map(x => { const y = x.slice(); if (String(y[0]) === 'k' + id) y[8] = 1; return y; });
   const r = all.find(x => String(x[0]) === 'k' + cur);
   if (!r || Number(r[8]) !== 1) return false;
-  const pk = pushOmPick(all, cur).items, t = pk.length === 1 ? pk[0] : null;
+  const pk = pushOmPick(all, cur, appOff).items, t = pk.length === 1 ? pk[0] : null;
   if (!t || t.id !== cur || !PUSH_HOSTS.test(t.e) || !pushKeyCell({ p: t.p, a: t.a }) || !pushKeyUsable(t.p, t.a)) return false;
   const last = k => { const a = lat && Array.isArray(lat[k]) ? lat[k] : [], z = a[a.length - 1]; return Array.isArray(z) && Number.isFinite(+z[0]) && Number.isFinite(+z[1]) ? { age: (now - +z[0]) / 864e5, min: +z[1] } : null; };
   const c = last(String(cur).slice(0, 6)), n = last(String(id).slice(0, 6));
@@ -15718,7 +15724,7 @@ function ownerCurBind(id, rows) {
   try {
     const P = PropertiesService.getScriptProperties();
     const cur = String(P.getProperty('PUSH_TEST_DEVICE_ID') || '');
-    if (P.getProperty('PUSH_TEST_ENABLED') === '1' && ownerBindKeep(rows, cur, id, pushLatGet(P, rows), Date.now(), ownerTestLedger(P))) return true;
+    if (P.getProperty('PUSH_TEST_ENABLED') === '1' && ownerBindKeep(rows, cur, id, pushLatGet(P, rows), Date.now(), ownerTestLedger(P), P.getProperty('APP_PUSH_ON') !== '1')) return true;
     if (P.getProperty('PUSH_TEST_ENABLED') === '1' && P.getProperty('PUSH_TEST_DEVICE_ID') !== id) { P.setProperty('PUSH_TEST_DEVICE_ID', id); ownerSendNote(P, { mid: 'device', result: 'device:bind ' + id.slice(0, 6) }); }
     return true;
   } catch (e) { return false; }
@@ -15884,6 +15890,8 @@ function ownerTestPlan(b, cfg, rows, ledger, now, day) {
     found=[o1.row]; rebind=o1.id;
   }
   const endpoint=String(found[0][1]||'').replace(/^'/,'');
+  const isApp=r=>/^'?https:\/\/fcm\.googleapis\.com\/zyapp\//.test(String(r[1]||''));   // 대표 기기가 앱인데 대표로 확인되지 않은 예전 고정 웹 기기로 대신 보내지도 않음(#998)
+  if (isApp(found[0]) || Number(found[0][8])!==1 && rows.some(r=>isApp(r) && Number(r[8])===1 && Number(r[2])===1)) return err('app_device');   // 이 길은 웹 푸시만 — 앱 기기로는 보낼 수 없고, 다른 기기로 바꾸지도 않음
   if (!PUSH_HOSTS.test(endpoint)) return err('invalid_device');
   const out={ok:true,item:{e:endpoint},entry:Object.assign({request:b.request,sha:b.sha,at:now,day:day,status:'claimed'},msg||{})};
   if (rebind) { out.rebind=rebind; out.entry.rebind=1; }
@@ -16298,7 +16306,7 @@ function pushTestNote(b) {
    Cloudflare 10분 실행이 22:00(내일 아침 대비)·07:00 에 부름. 아침 켠 대표 기기 = 알림 신청 줄 중 아침=1 이고 (대표=1 또는 고정 대표 번호 PUSH_TEST_DEVICE_ID) 인 줄.
    정확히 1대이고 공개 키가 있으면 정상. 0대·2대 이상·키 없음이면 운영 메일(bOps) + 대표 안내 메일(점검 칸마다 하루 한 번). 기기를 대표로 바꾸지 않음(v168 — 대표 지정은 대표 카카오 로그인으로만).
    고정 대표 번호가 그 1대와 다르면(예비 GitHub 길만 못 씀) 운영 메일만. 주소·키·번호 전체는 메일·응답에 넣지 않음(번호 앞 6자만). */
-function ownerDevicePlan(rows, fixedId) {
+function ownerDevicePlan(rows, fixedId, appOff) {
   const act = [], seen = {};
   (Array.isArray(rows) ? rows : []).forEach(r => {
     const k = String(r[0] || ''); if (Number(r[2]) !== 1 || seen[k] || !/^k[a-f0-9]{32}$/.test(k)) return;
@@ -16307,8 +16315,8 @@ function ownerDevicePlan(rows, fixedId) {
     seen[k] = 1; act.push({ id6: k.slice(1, 7), key: !!(ky && ky.p && ky.a), fixed: fx, own: Number(r[8]) === 1 });
   });
   /* v220: 08:00 발송(pushOmPick)과 같은 기준 — 받을 기기가 정확히 1대로 정해져야 정상. 대표=1 기기가 2대 이상이라 1대로 못 정하면(multi) 22:00·07:00 에 미리 경보(그날 아침은 보내지 않으니 전날 밤에 고칠 시간) */
-  const n = act.length, one = act.some(x => x.key), pk = pushOmPick(rows, fixedId);
-  const why = n === 0 ? 'none' : !one ? 'no_key' : pk.items.length !== 1 ? 'multi' : '';
+  const n = act.length, one = act.some(x => x.key), pk = pushOmPick(rows, fixedId, appOff);
+  const why = n === 0 ? 'none' : !one ? 'no_key' : pk.items.length !== 1 ? pk.why : '';
   const pid = pk.items.length === 1 ? String(pk.items[0].id).slice(0, 6) : '';
   return { n: n, ok: !why, why: why, pick: pid, fixedOk: !why && act.some(x => x.fixed && x.key && x.id6 === pid), ids: act.map(x => x.id6 + (x.own ? '·대표' : '') + (x.fixed ? '·고정' : '') + (x.key ? '' : '·키없음')) };
 }
@@ -16317,11 +16325,11 @@ function ownerDeviceCheck(b) {
   const stale = typeof ownerStaleSweep === 'function' ? ownerStaleSweep(P, '') : [];   // v204 2번 연속 못 받은 대표 줄 정리(다른 대표 기기가 받았을 때만)
   const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : [];
   const fixed = P.getProperty('PUSH_TEST_ENABLED') === '1' ? String(P.getProperty('PUSH_TEST_DEVICE_ID') || '') : '';
-  const p = ownerDevicePlan(rows, /^[a-f0-9]{32}$/.test(fixed) ? fixed : ''), day = ymd(new Date()), when = slot === 'night' ? '22:00(내일 아침 대비)' : '07:00';
+  const p = ownerDevicePlan(rows, /^[a-f0-9]{32}$/.test(fixed) ? fixed : '', P.getProperty('APP_PUSH_ON') !== '1'), day = ymd(new Date()), when = slot === 'night' ? '22:00(내일 아침 대비)' : '07:00';
   ownerSendNote(P, { mid: 'device', result: 'check:' + slot + ':' + (p.ok ? 'ok' + (p.fixedOk ? '' : ':fixed_diff') : p.why) + ':' + p.n });   // 기록만(check: 는 메일 없음)
   let ops = false, own = false;
   if (!p.ok) {
-    const what = p.why === 'none' ? '아침 알림이 켜진 대표 휴대폰이 0대' : p.why === 'multi' ? '대표 휴대폰이 ' + p.n + '대라 받을 기기 1대를 정할 수 없음(중복 방지 — 서버가 아무 기기나 고르지 않음)' : '대표 기기에 원고를 실을 공개 키가 없음';
+    const what = p.why === 'none' ? '아침 알림이 켜진 대표 휴대폰이 0대' : p.why === 'multi' ? '대표 휴대폰이 ' + p.n + '대라 받을 기기 1대를 정할 수 없음(중복 방지 — 서버가 아무 기기나 고르지 않음)' : p.why === 'app_off' ? '대표 기기로 정해진 것이 앱인데 앱 알림이 꺼져 있음(다른 기기로 저절로 바꾸지 않음)' : '대표 기기에 원고를 실을 공개 키가 없음';
     ops = bOps('owner-device-' + slot, day, '대표 기기 사전 점검 실패(' + when + ') — ' + what, [
       when + ' 점검: ' + what + '. 이대로면 다음 08:00 대표 비서톡이 휴대폰에 가지 않아요.',
       '기기(번호 앞 6자): ' + (p.ids.join(', ') || '없음') + ' · 자동으로 대표 기기를 바꾸지 않아요(v168).',
