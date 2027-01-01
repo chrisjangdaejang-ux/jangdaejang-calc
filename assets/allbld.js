@@ -212,7 +212,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
             if (!R.n && X.ubad) h = msg(`${esc(pl)}의 건물 가운데 위치를 확인하는 중인 건물 목록을 받지 못했어요. 그래서 이 건물이 없다고 말할 수 없어요.`) + li(`data-ab-re="${g}"`, '다시 시도', esc(pl) + '의 건물 목록');
             else if (!R.n) h = own && !q.lot ? '' : msg(`${esc(pl)}에서 '${esc(q.lot ? [dongsOf(q, g), q.lot].filter(Boolean).join(' ') : q.name)}' 건물을 찾지 못했어요. 번지나 이름을 다시 확인해 주세요.`);
             else if (ex && more < 1) h = li('data-ab-more', `이 지번의 건물 ${R.n.toLocaleString('ko-KR')}동 보기`, '용도·준공연도·층수·면적');      // 거래로 이미 찾은 지번 — 같은 건물을 두 줄로 보여 주지 않음
-            else h = head(`${esc(pl)}에서 찾은 건물 ${R.n.toLocaleString('ko-KR')}동`) + R.list.map((r, i) => { const a = C.addr(NM, r.bjd, r.lot, g, r.dong); return li(`data-ab-i="${i}"`, esc(r.nm || a.short || '이름 없는 건물') + (r.lat == null ? '<i class="ab-tag" style="font-style:normal">위치 확인 중</i>' : ''), esc((r.nm ? a.full + ' · ' : '') + C.kindT(r.k))); }).join('')
+            else h = head(`${esc(pl)}에서 찾은 건물 ${R.n.toLocaleString('ko-KR')}동`) + R.list.map((r, i) => { const a = C.addr(NM, r.bjd, r.lot, g, r.dong); return li(`data-ab-i="${i}"`, esc(r.nm || a.short || '이름 없는 건물') + (r.lat == null ? '<i class="ab-tag" style="font-style:normal">위치 확인 중</i>' : ''), esc(C.sub(r, a))); }).join('')
               + (R.n > R.list.length ? li('data-ab-more', `${(R.n - R.list.length).toLocaleString('ko-KR')}동 더 보기`, '동·번지나 이름을 더 적으면 빨리 찾아요') : '');
             if (X.ubad && R.n) h += msg('위치 확인 중인 건물 목록은 받지 못했어요.');
             if (q.here && q.name) h += msg('지금 보는 시·군·구만 찾아봤어요. 다른 지역은 지역 이름을 함께 적어 주세요(예: ○○구 ○○빌딩).');
@@ -257,7 +257,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       else { g = X.p.bjd.slice(0, 5); const I = NM.dong(X.p.bjd) ? index(g) : { st: 'err' };
         if (I.st === 'wait') h = msg(`${esc(NM.place(g))}의 건물 목록을 받는 중이에요…`); else if (I.st === 'err' || I.s === null) h = msg('이 주소의 건물 목록을 받지 못했어요.') + (NM.sgg(g) ? li(`data-ab-re="${g}"`, '다시 시도', esc(NM.place(g)) + '의 건물 목록') : '') + parcel;
         else { R = C.find(I.s, I.u, { lot: X.p.lot, codes: new Map([[g, new Set([X.p.bjd])]]) }, g, 12 + more, NM); const exact = R.list.filter(r => C.normLot(r.lot) === X.p.lot); if (exact.length !== R.list.length) R = { n: exact.length, list: exact };
-          const A = C.addr(NM, X.p.bjd, X.p.lot, g); h = head(`${esc(X.road)} = ${esc(A.short)}`) + (R.n ? R.list.map((r, i) => li(`data-ab-i="${i}"`, esc(r.nm || A.short) + (r.lat == null ? '<i class="ab-tag" style="font-style:normal">위치 확인 중</i>' : ''), esc(`${A.full} · ${C.kindT(r.k)}`))).join('') + (R.n > R.list.length ? li('data-ab-more', `${(R.n - R.list.length).toLocaleString('ko-KR')}동 더 보기`, '같은 지번의 건물') : '') : msg(I.ubad ? '위치를 확인하는 중인 건물 목록을 받지 못해, 이 지번에 건물이 없다고 말할 수 없어요.' : '이 지번의 건물을 건물 자료에서 찾지 못했어요.')) + parcel; } }
+          const A = C.addr(NM, X.p.bjd, X.p.lot, g); h = head(`${esc(X.road)} = ${esc(A.short)}`) + (R.n ? R.list.map((r, i) => li(`data-ab-i="${i}"`, esc(r.nm || A.short) + (r.lat == null ? '<i class="ab-tag" style="font-style:normal">위치 확인 중</i>' : ''), esc([A.full, C.KIND[r.k]].filter(Boolean).join(' · ')))).join('') + (R.n > R.list.length ? li('data-ab-more', `${(R.n - R.list.length).toLocaleString('ko-KR')}동 더 보기`, '같은 지번의 건물') : '') : msg(I.ubad ? '위치를 확인하는 중인 건물 목록을 받지 못해, 이 지번에 건물이 없다고 말할 수 없어요.' : '이 지번의 건물을 건물 자료에서 찾지 못했어요.')) + parcel; } }
       job = { v: $('q').value.trim(), g, R, rd }; paintRows({ h }, out, own, true);
     }
     /** Enter 로 지번을 찾았을 때: 건물이 하나면 바로 열고, 하나도 없으면 예전처럼 필지 상세로 */

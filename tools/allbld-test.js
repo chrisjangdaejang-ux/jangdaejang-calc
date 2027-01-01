@@ -81,7 +81,8 @@ eq('도로명으로 읽는 말', ['테헤란로 152', '강남구 봉은사로12�
 /* ⑧ 카드 글자 — 빈칸은 확인 중, 짐작 없음 */
 const row = i => { const k = T.r.findIndex(r => r[0] === i), b = C.rowOf(T, k), p = C.parsePnu(b.pnu); b.bjd = p.bjd; b.lot = p.lot; return b; }, txt = c => JSON.stringify(c), val = (c, n) => (c.rows.find(r => r[0] === n) || [])[1];
 { const c = C.card(row('N1'), NM); eq('용도 빈 건물', [c.title, val(c, '지번 주소'), val(c, '용도'), val(c, '준공연도'), val(c, '층수')], ['청담동 9003', '서울특별시 강남구 청담동 9003', '용도 확인 중', '1987년', '지상 2층']); eq('면적 ㎡와 평', [val(c, '연면적'), val(c, '대지면적'), val(c, '건축면적')], ['140.2㎡(약 42평)', '120㎡(약 36평)', undefined]); }
-{ const c = C.card(row('Q1'), NM); eq('아무 값도 없는 건물', ['용도', '준공연도', '층수', '면적'].map(k => val(c, k)), ['용도 확인 중', '확인 중', '확인 중', '확인 중']); t('자리만 아는 건물 안내', /자리만/.test(c.note)); }
+{ const c = C.card(row('Q1'), NM); eq('아무 값도 없는 건물은 빈칸을 한 줄로', c.rows.map(r => r.slice(0, 2)), [['지번 주소', '서울특별시 강남구 청담동 9005'], ['확인 중', '용도·준공연도·층수·면적']]); eq('상세를 받는 중에는 칸마다 그대로', ['용도', '준공연도', '층수', '면적'].map(k => val(C.card(Object.assign({}, row('Q1'), { part: true }), NM), k)), Array(4).fill('불러오는 중이에요'));
+  eq('찾기 목록 둘째 줄: 용도를 모르면 주소만', [C.sub({ nm: '', k: 'none' }, { full: '가 나 1' }), C.sub({ nm: '이름', k: 'none' }, { full: '가 나 1' }), C.sub({ nm: '', k: 'house' }, { full: '가 나 1' }), C.sub({ nm: '이름', k: 'house' }, { full: '가 나 1' })], ['가 나 1', '가 나 1', '단독·다가구', '가 나 1 · 단독·다가구']); t('자리만 아는 건물 안내', /자리만/.test(c.note)); }
 { const c = C.card(row('O1'), NM); t('지도 칸만으로는 없어진 법정동코드의 동 이름을 짐작하지 않음', /법정동 이름 확인 중/.test(val(c, '지번 주소')) && !c.where.ok); }
 { const c = C.card(Object.assign({ loc: 'no' }, FD('청담동 9009').list[0]), NM); t('위치 미확인 카드', val(c, '위치') === '위치 확인 중' && val(c, '용도') === '단독·다가구'); }
 t('값 글자에 undefined·null·NaN 없음', T.r.slice(0, 300).every((r, i) => !/undefined|null|NaN/.test(txt(C.card(row(r[0]), NM)))));
@@ -118,5 +119,10 @@ for (const n of [399, 400, 401, 500, 1500]) { const L = Array.from({ length: n }
   const of = global.fetch, rep = (st, b) => () => Promise.resolve(new Response(b, { status: st }));
   global.fetch = rep(200, zlib.gzipSync('{"a":1}')); eq('gzip 풀기', await C.getGz('x'), { a: 1 }); global.fetch = rep(200, '{"a":2}'); eq('이미 풀려 온 것', await C.getGz('x'), { a: 2 }); global.fetch = rep(404, ''); eq('404 → null', await C.getGz('x'), null);
   for (const st of [500, 403, 429]) { global.fetch = rep(st, ''); t(st + ' 은 빈 자료가 아니라 오류', await C.getGz('x').then(() => false, () => true)); } global.fetch = rep(200, '{'); t('깨진 자료는 오류', await C.getGz('x').then(() => false, () => true)); global.fetch = of;
+  /* ⑪ 실제 자료 확인 도구: 바른 자료는 통과, 어긋난 자료는 무엇이 다른지 짚음 */
+  { const os = require('os'), { check } = require('./allbld-real-check.js'), run = f => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'abr-')), S = F.sample(50), put = (p, v) => { fs.mkdirSync(path.dirname(d + p), { recursive: true }); fs.writeFileSync(d + p, zlib.gzipSync(JSON.stringify(v))); }; if (f) f(S); put(`/t/14/${F.TX}/${F.TY}.json.gz`, S.tile); put('/s/11680.json.gz', S.s); put('/u/11680.json.gz', S.u); const o = check(d); fs.rmSync(d, { recursive: true, force: true }); return o; };
+    const a = run(); eq('실제 자료 확인: 바른 자료', [a.E, a.R.여러고리, a.R.산번지, a.R.위치미확인, a.R.없어진동이름, a.R.없어진동_지금동으로이어짐], [{}, 2, 1, 1, 2, 1]);
+    eq('산 표시가 빠진 색인', run(S => { S.s.find(r => r[0] === 'O1')[2] = '9-1'; }).E, { '색인 지번에 산 표시가 없음(산 번지가 일반 번지로 찾아짐)': 1 }); eq('지번에 지목이 붙은 색인', run(S => { S.s[0][2] = '9001대'; }).E, { '읽지 못하는 지번(찾기에 안 나옴)': 1, '색인 지번과 필지번호가 다름': 1 });
+    eq('칸에 빠진 건물', run(S => { S.tile.r.pop(); }).E, { '색인 줄 수와 칸 건물 수가 다름': 1 }); eq('m 이 목록이 아님', Object.keys(run(S => { S.tile.r[0][S.tile.k.indexOf('m')] = 'x'; }).E), ['m 칸이 목록이 아님']); }
   console.log(`allbld: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);
 })();

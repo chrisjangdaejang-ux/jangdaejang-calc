@@ -293,6 +293,10 @@
     const sg = g || String(bjd || '').slice(0, 5), dong = (NM ? NM.dong(bjd) : '') || dn || '', pl = NM ? NM.place(sg) : '', l = normLot(lot) || String(lot || '').trim();
     return { full: [pl, dong || '법정동 이름 확인 중', l || '지번 확인 중'].filter(Boolean).join(' '), short: [dong, l].filter(Boolean).join(' '), ok: !!(pl && NM.dong(bjd) && normLot(lot)) };      // ok = 지금 쓰는 공식 주소로 확인됨(없어진 동 이름이면 땅 정보 등으로 넘기지 않음)
   }
+  /** 비어 있는 칸이 둘 이상이면 한 줄로 모음(용도가 빈 건물이 절반이 넘어 '확인 중'만 네 줄 되풀이되던 것). 상세를 받는 중이면 그대로 둠 */
+  const blank = part => (out, r, i, all) => { const e = x => x[1] === WAIT || x[1] === '확인 중', L = part ? [] : all.filter(e); if (L.length < 2 || !e(r)) out.push(r); else if (r === L[L.length - 1]) out.push(['확인 중', L.map(x => x[0]).join('·'), '공식 건물 자료에 비어 있는 칸이에요']); return out; };
+  /** 찾기 목록의 둘째 줄: 이름이 있거나 용도가 비었으면 전체 주소, 용도를 알면 용도도 함께. 줄마다 '용도 확인 중'을 되풀이하지 않음 */
+  const sub = (r, a) => [r.nm || !KIND[r.k] ? a.full : '', KIND[r.k] || ''].filter(Boolean).join(' · ');
   /** 건물 카드 내용 {title, where, rows:[[이름, 값, 덧붙임]], note} — b = 지도 칸 줄 또는 색인 줄(loc 'no' = 위치 확인 중, part = 상세를 아직 못 받음) */
   function card(b, NM, g) {
     const p = parsePnu(b.pnu), A = addr(NM, b.bjd || (p && p.bjd) || '', b.lot || (p && p.lot) || '', g, b.dong), W = b.part ? '불러오는 중이에요' : '확인 중', use = String(b.use || '').trim();
@@ -304,7 +308,7 @@
       ['용도', use || (KIND[b.k] || (b.part ? W : WAIT)), use && KIND[b.k] && b.k !== 'etc' && use !== KIND[b.k] ? KIND[b.k] : use || b.k !== 'multi' ? '' : '아파트인지 빌라인지 확인 중'],
       ['준공연도', b.yr ? b.yr + '년' : W, ''],
       ['층수', up || dn ? [up ? `지상 ${up}층` : '', dn ? `지하 ${dn}층` : ''].filter(Boolean).join(' · ') : W, '']
-    ].concat(ar.length ? ar : [['면적', W, '']]).filter(r => r[1]), note: b.q ? '건물 모양 자료가 없어 지도에는 자리만 점으로 표시했어요.' : '' };
+    ].concat(ar.length ? ar : [['면적', W, '']]).filter(r => r[1]).reduce(blank(b.part), []), note: b.q ? '건물 모양 자료가 없어 지도에는 자리만 점으로 표시했어요.' : '' };
   }
   /* ---------- 이 지번의 거래 ----------
      공개된 실거래 7갈래를 모두 봐야 '찾지 못했다'고 말할 수 있음. 지번은 온전히 적힌 것만(normLot — '9003*'·'9003 외'는 잇지 않음), 동 이름은 글자가 똑같을 때만, 실제 계약 줄이 있을 때만 거래로 셈 */
@@ -351,7 +355,7 @@
     return { t: '이 지번으로 신고된 거래를 찾지 못했어요', s: '공개된 최근 실거래(아파트·오피스텔·빌라·구분상가) 기준이에요. ' + mask };
   }
 
-  const API = { Z, EXT, ZOOM, esc, base, verBase, wx, wy, toLL, keyOf, tilesIn, parsePnu, normLot, pnuOf, names, pnuFor, decode, ringsOf, rowOf, inside, insideR, hit, unzip, getGz, store, parse, find, dongTail, dongOf, baseNm, PLAIN, heads, bucketOf, nameKey, findNames, road, roadParts, roadSure, MAXK, SRC, CAT, reallyNone, dealsAt, KIND, WAIT, kindT, m2, addr, card, dealText };
+  const API = { Z, EXT, ZOOM, esc, base, verBase, wx, wy, toLL, keyOf, tilesIn, parsePnu, normLot, pnuOf, names, pnuFor, decode, ringsOf, rowOf, inside, insideR, hit, unzip, getGz, store, parse, find, dongTail, dongOf, baseNm, PLAIN, heads, bucketOf, nameKey, findNames, road, roadParts, roadSure, MAXK, SRC, CAT, reallyNone, dealsAt, KIND, WAIT, kindT, m2, addr, sub, card, dealText };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ALLBLDC = API;
 })(typeof window !== 'undefined' ? window : globalThis);
