@@ -19,12 +19,13 @@
   let IX = null;
 
   async function index() { if (!IX) { ngramJson(); IX = await get('ix', DATA + 'index.json'); } return IX; }   // 이름 색인(작은 파일)도 같이 받기 시작
+  const LOST = new Set();   // 전체 단지 목록을 못 받은 시·도 — 여기서 못 찾은 단지를 '없다'고 말하지 않게(1/2)
   async function loadSido(sd) {
     if (LOADED.has(sd)) return;
     const M = root.JDJ_MINE;
     let rows;
-    try { rows = ((await get('p' + sd, DATA + 'price/' + sd + '.json')).units || []).map(M.listRow); }
-    catch (e) { rows = ((await get('s' + sd, DATA + sd + '.json')).units || []); }
+    try { rows = ((await get('p' + sd, DATA + 'price/' + sd + '.json')).units || []).map(M.listRow); LOST.delete(sd); }
+    catch (e) { LOST.add(sd); rows = ((await get('s' + sd, DATA + sd + '.json')).units || []); }
     for (const [k, d] of M.groupDanji(rows)) { d.sd = sd; GROUPS.set(sd + '|' + k, d); }
     LOADED.add(sd);
   }
@@ -367,5 +368,5 @@
     pop.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; VOICE = false; q.value = b.dataset.q; run(b.dataset.q); });
     return { run };
   }
-  root.JDJ_ASK = { mount, ask, find, fuzzyFind, groups: () => GROUPS, index, needSido, nameGroups, loadSido };
+  root.JDJ_ASK = { mount, ask, find, fuzzyFind, groups: () => GROUPS, index, needSido, nameGroups, loadSido, lost: () => LOST.size > 0 };
 })(typeof self !== 'undefined' ? self : this);
