@@ -9,7 +9,7 @@ t('설정: 기본 꺼짐·주소 비어 있음', W.JDJ_SITE.ALLBLD_ENABLED === f
 eq('주소 없이 켜면 꺼짐, 이상한 주소도 꺼짐', [{ ALLBLD_ENABLED: true, ALLBLD_DATA: '' }, { ALLBLD_ENABLED: false, ALLBLD_DATA: 'https://a.example/b/' }, { ALLBLD_ENABLED: 'true', ALLBLD_DATA: 'https://a.example/b/' }, ...['http://a.example/b/', '//a.example/b', 'javascript:alert(1)', 'https://a.example/b?x=1', 'https://u:p@a.example/'].map(u => ({ ALLBLD_ENABLED: true, ALLBLD_DATA: u })), null].map(C.base), Array(9).fill(''));
 eq('켜짐: 끝 / 맞춤', [C.base({ ALLBLD_ENABLED: true, ALLBLD_DATA: 'https://a.example/b' }), C.base({ ALLBLD_ENABLED: true, ALLBLD_DATA: '/bld//' })], ['https://a.example/b/', '/bld/']);
 const MP = rd('map/index.html');
-t('지도 화면: 꺼져 있으면 새 파일을 받지 않음', !/<script[^>]*allbld/.test(MP) && /cfg\.ALLBLD_ENABLED !== true \|\| !cfg\.ALLBLD_DATA\) return;/.test(MP) && !/allbld|bjd-code/.test(rd('sw.js')));
+t('지도 화면: 꺼져 있으면 새 파일을 받지 않음', !/<script[^>]*allbld/.test(MP) && /cfg\.ALLBLD_ENABLED !== true \|\| !cfg\.ALLBLD_DATA\) return null;/.test(rd('assets/map-engine.js')) && !/allbld-core|allbld\.js'/.test(rd('assets/bldmap.js').replace(/\/\*[\s\S]*?\*\//g, '')) && !/allbld|bjd-code/.test(rd('sw.js')));
 /* ② 자리 계산 — 엔진 master_bld.py world() 와 같은 식 */
 { const L = C.toLL(F.TX, F.TY, 1234, 3210); t('칸 안 자리 ↔ 경위도 왕복', Math.abs((C.wx(L.lng) - F.TX) * 4096 - 1234) < 1e-4 && Math.abs((C.wy(L.lat) - F.TY) * 4096 - 3210) < 1e-4); }
 t('알려진 값(서울시청 37.5663, 126.9779 → z14 13970/6344 — 엔진 world() 를 돌려 나온 값)', Math.floor(C.wx(126.9779)) === 13970 && Math.floor(C.wy(37.5663)) === 6344, [C.wx(126.9779), C.wy(37.5663)]);
@@ -51,11 +51,26 @@ t('이름으로', FD('강남구 가짜빌라').list[0].id === 'V1' && FD('강남
 { const u = FD('청담동 9009').list[0]; t('위치 미확인 건물도 찾기에는 나오고 좌표는 없음', u && u.id === 'U1' && u.lat === null && u.lng === null); }
 t('다른 동 건물은 안 나옴', FD('강남구 삼성동 9001').n === 0);
 { const r = FD('강남구 청담동 9001', 2); t('많으면 전체 수를 함께', r.list.length === 2 && r.n === 3); }
+/* ⑦-2 없어진 법정동코드 건물: 원본 법정동명(색인 여덟째 값) */
+eq('원본 이름에서 동만', ['인천광역시 중구 중앙동1가', '경기도 화성시 봉담읍 상리', '중앙동1가', '', '세종특별자치시 반곡동'].map(C.dongTail), ['중앙동1가', '봉담읍 상리', '중앙동1가', '', '반곡동']);
+{ const f = C.find(S.s, S.u, C.parse('강남구 청담동 산9-1', NM), '11680', 9, NM).list[0]; t('동 이름으로도 찾아지고 지금 코드·주소로 보임', f && f.id === 'O1' && f.bjd === F.BJ && C.addr(NM, f.bjd, f.lot, '11680', f.dong).full === '서울특별시 강남구 청담동 산9-1', f); }
+{ const r = S.s.find(x => x[0] === 'O2'), o = C.dongOf(r, '11680', NM); t('이름표에 없는 동은 코드를 지어내지 않고 원본 이름만', o.bjd === '2811010300' && o.dong === '옛마을동' && /옛마을동 9011$/.test(C.addr(NM, o.bjd, '9011', '11680', o.dong).full) && !C.addr(NM, o.bjd, '9011', '11680', o.dong).ok, o); }
+t('여덟째 값이 없는 줄은 그대로', C.dongOf(S.s[0], '11680', NM).bjd === F.BJ && S.s[0].length === 7);
+/* ⑦-3 도로명 */
+eq('도로명으로 읽는 말', ['테헤란로 152', '강남구 봉은사로12길 7-3', '서울 종로구 세종대로 209', '세종로 1-68', '종로1가 24', '청담동 9001', '가로수길', '은마 12', '회진로 400-1'].map(x => !!C.road(x, NM)), [true, true, true, false, false, false, false, false, true]);
+/* ⑦-4 전국 이름: 만드는 도구와 찾는 함수가 같은 답 */
+{ const os = require('os'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'abn-')), B = require('./allbld-names-build.js'), gz = o => zlib.gzipSync(JSON.stringify(o)); fs.mkdirSync(d + '/s'); fs.mkdirSync(d + '/u');
+  const many = Array.from({ length: 9000 }, (_, i) => ['M' + i, F.BJ, '1', '현대' + String.fromCharCode(0xAC00 + i % 300) + '빌라' + i, 127, 37, 'villa']), few = [['a', F.BJ, '1', '청담 롯데 캐슬 101동', 127, 37, 'apt'], ['b', F.BJ, '1', '청담 롯데 캐슬 102동', 127, 37, 'apt'], ['c', F.BJ, '1', '101동', 127, 37, 'apt'], ['d', F.BJ, '1', '주택', 127, 37, 'house'], ['e', F.BJ, '1', '', 127, 37, 'none'], ['f', F.BJ, '1', '역삼동 000-0 업무시설 (홍길동)', 127, 37, 'bld'], ['g', F.BJ, '1', 'SK뷰', 127, 37, 'apt']];
+  fs.writeFileSync(d + '/s/11680.json.gz', gz(many.concat(few))); fs.writeFileSync(d + '/s/11380.json.gz', gz([['z', '1138010900', '1', '청담 롯데 캐슬', 127, 37, 'apt']])); fs.writeFileSync(d + '/u/11380.json.gz', gz([['y', '1138010900', '1', '가짜미확인주택', 'house', '까닭']]));
+  const rep = B.build(d, d + '/n'), ix = JSON.parse(fs.readFileSync(d + '/n/index.json')), look = q => { const k = C.nameKey(q, ix); return k.more ? 'more' : C.findNames(JSON.parse(zlib.gunzipSync(fs.readFileSync(d + '/n/' + k.b + '.json.gz'))), k.key, q, 99); };
+  t('동마다 늘지 않고 시·군·구별 수만', JSON.stringify(look('청담롯데캐슬').list[0]) === JSON.stringify({ nm: '청담 롯데 캐슬', at: [['11380', 1], ['11680', 2]], c: 3 }), look('청담롯데캐슬')); t('낱말 앞으로도 찾음', ['롯데캐슬', '롯데', '캐슬', 'sk뷰', '가짜미확인'].every(q => look(q).n >= 1)); t('이름이 아닌 말·사람 이름은 싣지 않음', look('주택') === 'more' || look('주택').n === 0); { const r = look('역삼동'); t('괄호 속 사람 이름 빠짐', r.list.length === 1 && !/홍길동/.test(r.list[0].nm)); }
+  t('아주 많은 앞 글자는 더 나누고, 더 적어 달라고 함', rep.split >= 1 && look('현대') === 'more' && look('현대가').n === 30, [rep, look('현대가').n]); let miss = 0; for (const m of many.filter((_, i) => i % 97 === 0)) { const r = look(m[3]); if (r === 'more' || !r.list.some(x => x.nm === m[3])) miss++; } t('실은 이름은 모두 찾아짐', miss === 0, miss); t('번호·지번·좌표가 들어가지 않음', !fs.readdirSync(d + '/n').some(f => /\.gz$/.test(f) && /127|M12|1168010400/.test(zlib.gunzipSync(fs.readFileSync(d + '/n/' + f)).toString().replace(/빌라\d+/g, ''))));
+  t('출력 폴더가 비어 있지 않으면 멈춤', (() => { try { B.build(d, d + '/n'); return false; } catch (e) { return true; } })()); fs.rmSync(d, { recursive: true, force: true }); }
 /* ⑧ 카드 글자 — 빈칸은 확인 중, 짐작 없음 */
 const row = i => { const k = T.r.findIndex(r => r[0] === i), b = C.rowOf(T, k), p = C.parsePnu(b.pnu); b.bjd = p.bjd; b.lot = p.lot; return b; }, txt = c => JSON.stringify(c), val = (c, n) => (c.rows.find(r => r[0] === n) || [])[1];
 { const c = C.card(row('N1'), NM); eq('용도 빈 건물', [c.title, val(c, '지번 주소'), val(c, '용도'), val(c, '준공연도'), val(c, '층수')], ['청담동 9003', '서울특별시 강남구 청담동 9003', '용도 확인 중', '1987년', '지상 2층']); eq('면적 ㎡와 평', [val(c, '연면적'), val(c, '대지면적'), val(c, '건축면적')], ['140.2㎡(약 42평)', '120㎡(약 36평)', undefined]); }
 { const c = C.card(row('Q1'), NM); eq('아무 값도 없는 건물', ['용도', '준공연도', '층수', '면적'].map(k => val(c, k)), ['용도 확인 중', '확인 중', '확인 중', '확인 중']); t('자리만 아는 건물 안내', /자리만/.test(c.note)); }
-{ const c = C.card(row('O1'), NM); t('없어진 법정동코드는 동 이름을 짐작하지 않음', /법정동 이름 확인 중/.test(val(c, '지번 주소')) && !c.where.ok); }
+{ const c = C.card(row('O1'), NM); t('지도 칸만으로는 없어진 법정동코드의 동 이름을 짐작하지 않음', /법정동 이름 확인 중/.test(val(c, '지번 주소')) && !c.where.ok); }
 { const c = C.card(Object.assign({ loc: 'no' }, FD('청담동 9009').list[0]), NM); t('위치 미확인 카드', val(c, '위치') === '위치 확인 중' && val(c, '용도') === '단독·다가구'); }
 t('값 글자에 undefined·null·NaN 없음', T.r.slice(0, 300).every((r, i) => !/undefined|null|NaN/.test(txt(C.card(row(r[0]), NM)))));
 /* ⑧-2 이 지번의 거래(ChatGPT #1027 반례) */

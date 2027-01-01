@@ -3559,10 +3559,9 @@ function lotTap(ll){
    꺼져 있으면 파일도 받지 않고 AB 가 null 이라 아래·위 갈래가 모두 예전 그대로 */
 let AB = null;
 async function abInit(){
-  const cfg = window.JDJ_SITE || {}; if (cfg.ALLBLD_ENABLED !== true || !cfg.ALLBLD_DATA) return;
-  for (const f of ['allbld-core.js', 'allbld.js']) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = JB.SITE + 'assets/' + f; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
-  AB = window.JDJ_ALLBLD.start({ MAP, $, S, DATA, SITE: JB.SITE, reveal, sel: () => SEL ? null : KSEL, select: o => { SEL = null; KSEL = o; render(); },
-    sheet: (html, first) => { $('sheet').innerHTML = html; if (first) showSheet(); else { sheetHead($('sheet')); $('sheet').querySelector('.x').onclick = () => closeSheet(); const mv = $('sheet').querySelector('.mapv'); if (mv) mv.onclick = () => setSheet('peek', true); fitSheet(); } },
+  AB = await E.allbld({ MAP, $, S, DATA, SITE: JB.SITE, reveal, box: () => $('sheet'), sel: () => SEL ? null : KSEL, select: o => { SEL = null; KSEL = o; render(); },
+    sheet: (title, inner, first) => { $('sheet').innerHTML = `<div class="grab"></div><div class="hd"><h2 class="ab-h">${esc(title)}</h2><button type="button" class="x" aria-label="닫기">×</button></div>${inner}`;
+      if (first) showSheet(); else { sheetHead($('sheet')); $('sheet').querySelector('.x').onclick = () => closeSheet(); const mv = $('sheet').querySelector('.mapv'); if (mv) mv.onclick = () => setSheet('peek', true); fitSheet(); } },
     search: q => { if (!$('sheet').hidden) closeSheet(); $('q').value = q; openSearchQuery = ''; runSearch(); },
     lotRows: q => { const r = jibunSearch(q); return r.on ? r.rows.filter(x => x.r === 0).length : 0; },
     here: () => { const c = MAP.center(), ix = pmIndex(), bx = { w: c.lng, e: c.lng, s: c.lat, n: c.lat }, L = ix && typeof ix === 'object' ? C.gusIn(ix, bx, 0) : []; let best = '', bd = Infinity;

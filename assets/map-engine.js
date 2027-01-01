@@ -139,7 +139,13 @@
     }
     return leaflet(el, v, p.tiles);
   }
-  const API = { create, plan, TILES, KZ, ZK };
+  /** 전국 모든 건물(assets/allbld.js) — 켜져 있을 때만(assets/config.js ALLBLD_ENABLED·ALLBLD_DATA) 파일을 받아 시작 → Promise<{refresh, tap}|null>. 두 지도 화면(아파트 지도·상가·땅 지도)이 함께 씀 */
+  async function allbld(H) {
+    const cfg = root.JDJ_SITE || {}; if (cfg.ALLBLD_ENABLED !== true || !cfg.ALLBLD_DATA) return null;
+    for (const f of ['allbld-core.js', 'allbld.js']) await script(JB.SITE + 'assets/' + f);
+    return root.JDJ_ALLBLD.start(H);
+  }
+  const API = { create, plan, allbld, TILES, KZ, ZK };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPE = API;
 })(typeof window !== 'undefined' ? window : globalThis);
