@@ -28,8 +28,8 @@
       ${o.lot && o.lot.length ? `<h3>${esc(o.lotT || `같은 지번에 있는 이름이 다른 ${w}`)}</h3><p class="bm-s">같은 집인지 확인하지 못해 바로 열지 않았어요.</p><div class="bm-l">${o.lot.slice(0, 5).map(bt).join('')}</div>` : ''}
       ${o.near && o.near.length ? `<h3>동네 참고: ${esc(o.dong)}의 다른 ${w} ${Number(o.nearN || o.near.length).toLocaleString('ko-KR')}곳</h3><p class="bm-s">위 집의 시세가 아니에요.</p><div class="bm-l">${o.near.slice(0, 5).map(bt).join('')}</div>` : ''}</div>`;
   }
-  const CSS = '.bmiss h2{margin:0}.bmiss h3{font-size:16px;margin:18px 0 2px}.bm-loc{margin:4px 0 12px;color:#4E5968;font-size:14.5px}.bm-t{margin:0;font-size:16.5px}.bm-s{margin:4px 0 0;color:#4E5968;font-size:14.5px;line-height:1.55}'
-    + '.bm-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.bmiss .bm-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;border:0;border-radius:12px;background:#4B3FD6;color:#fff;font:inherit;font-size:15.5px;font-weight:700;text-decoration:none;cursor:pointer}'
+  const CSS = '.bmiss{scroll-margin-top:150px}.bmiss h2{margin:0}.bmiss h3{font-size:16px;margin:18px 0 2px}.bm-loc{margin:4px 0 12px;color:#4E5968;font-size:14.5px}.bm-t{margin:0;font-size:16.5px}.bm-s{margin:4px 0 0;color:#4E5968;font-size:14.5px;line-height:1.55}'
+    + '.bm-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.bmiss .bm-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;border:0;border-radius:12px;background:var(--brand,#087F60);color:#fff;font:inherit;font-size:15.5px;font-weight:700;text-decoration:none;cursor:pointer}'
     + '.bm-l{display:grid;gap:8px;margin-top:8px}.bm-l button{min-height:48px;padding:10px 14px;border:1px solid #D1D6DB;border-radius:12px;background:#fff;color:#191F28;font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}.bm-l small{display:block;color:#4E5968;font-size:13.5px}';
   /** box 에 그리고 단추 연결. pick(key) = 다른 건물 열기, retry() = 다시 받기 */
   function mount(box, o, pick, retry) {
@@ -37,7 +37,9 @@
     box.hidden = false; box.innerHTML = (o.bar || '') + html(o);
     box.querySelectorAll('[data-bmk]').forEach(b => { b.onclick = () => pick(b.dataset.bmk); });
     const r = box.querySelector('[data-bmr]'); if (r) r.onclick = () => (retry ? retry() : location.reload());
-    try { box.scrollIntoView({ block: 'start' }); } catch (e) {}
+    /* 위에 붙어 있는 머리줄·길 안내 줄에 집 이름이 가리지 않게 여백(scroll-margin)을 두고 맞춤 — 길 안내 줄은 늦게 생길 수 있어 한 번 더 */
+    const el = box.querySelector('.bmiss'), go = () => { try { if (el.isConnected) el.scrollIntoView({ block: 'start' }); } catch (e) {} }; go();
+    if (root.requestAnimationFrame) root.requestAnimationFrame(go);
     if (root.jdjStat) try { root.jdjStat('feature_use', { feature: 'bld_miss', spot: o.to + '_' + o.kind + (o.lost ? '_lost' : '') }); } catch (e) {}
   }
   const API = { find, same, noName, html, mount };
