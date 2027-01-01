@@ -1,8 +1,8 @@
 {
  "meta": {
-  "at": "2027-01-01 22:33 KST",
-  "run": "Actions 53145597801",
-  "ref": "claude/lean-on-0101",
+  "at": "2027-01-01 22:34 KST",
+  "run": "Actions 53145614486",
+  "ref": "claude/lean-ai",
   "set": "tools/ai-live/sets/lean-1230.json,tools/ai-live/sets/lean-1230b.json,tools/ai-live/sets/lean-1230c.json,tools/ai-live/sets/lean-1230d.json,tools/ai-live/sets/lean-1230e.json,tools/ai-live/sets/critical-385-v3.json,tools/ai-live/sets/general-v1.json,tools/ai-live/sets/rival-v1.json,tools/ai-live/sets/owner7-v1.json",
   "customer": {
    "url": "https://chrisjangdaejang-ux.github.io/jangdaejang-calc/",
@@ -19,17 +19,17 @@
     "assets/asst-contract.js"
    ],
    "say": "같은지 확인 못 함",
-   "sig": "bcb2fd8229535b57"
+   "sig": "535dbac305ab7695"
   },
   "engineFatal": "engine:customer-unknown",
   "basis": {
    "cohort": "고객",
    "valid": false,
-   "code": "dabd1a9bac814b3ddc7c2a35d016c10b2b454299",
+   "code": "228aada79dde471da237a9af185ff88bce4ba43e",
    "customer": "같은지 확인 못 함",
    "site": "https://chrisjangdaejang-ux.github.io/jangdaejang-calc/",
    "files": 142,
-   "sig": "bcb2fd8229535b57",
+   "sig": "535dbac305ab7695",
    "target": "v2|gpt-6-luna",
    "engine": {},
    "model": {},
