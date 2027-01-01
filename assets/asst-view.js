@@ -84,6 +84,12 @@
   const KIND_SAID = [[/(땅|토지|임야|농지|대지|전원주택|집\s*지)/, ['land']], [/(상가|사무실|구분\s*상가)/, ['comm']], [/(건물|빌딩|꼬마)/, ['bldg']], [/(공장|창고)/, ['factory']],
     [/(단독|다가구)/, ['house', 'hrent']], [/(빌라|다세대|연립)/, ['villa', 'vrent']], [/오피스텔/, ['offi', 'orent']], [/(분양권|입주권)/, ['presale']], [/아파트/, ['apt', 'rent']]];
   /** 종류(trade-list KINDS)·지역(region)·동(dong) → 최근 거래 표 묶음(기간별 거래 수·중간값 + 최근 계약) | null — 도구 area_trades 도 같은 함수(engine #333 실거래 도구화) */
+  /** 자료 읽기 창구: 못 받음(null)과 파일이 없음(404 — E.gone)을 나눠 넘김 */
+  const auxJ = E => p => Promise.resolve(E.loadAux(p)).then(j => { if (!j && E.gone && E.gone(p)) throw Object.assign(new Error('none'), { status: 404 }); return j; });
+  /** 연도별 원자료 읽기 → { st: 'ok'|'lost'|'none', rows }. 판정은 trade-list loadSrc(#1040) 하나 — 그것이 없는 판에서는 못 받은 것으로 봄('없음'으로 삼키지 않음) */
+  async function readTx(L, k, g, o) { const LOST = { st: 'lost', rows: null }; if (L.loadSrc) return L.loadSrc(k, g, o).catch(() => LOST); const r = await L.loadTx(k, g, o).catch(() => null); return r ? { st: 'ok', rows: r } : LOST; }
+  /** 못 받은 해 가운데 기간(YYYYMMDD)에 걸리는 것 */
+  const lostYears = (all, from, to) => [...new Set([].concat((all && all.miss) || [], (all && all.tx && all.tx.fail) || []).map(String))].filter(y => !/^\d{4}$/.test(y) || ((!from || y >= String(from).slice(0, 4)) && (!to || y <= String(to).slice(0, 4)))).sort();
   async function tradesFor(k, a, E) {
     const L = TLS(), AR = ARK(); if (!L || !AR || !E || !E.loadAux || !L.KINDS[k]) return null;
     const ix = E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null); if (!ix) return null;
@@ -101,13 +107,13 @@
     const K = L.KINDS[hit.k];
     /* 원자료 전체 연도별 파일(tx, calc #454)이 있는 종류는 같은 공용 읽기(loadTx)로 최근 1년 — 검색 화면(trades/)과 같은 자료 */
     /* 고객이 말한 기간(months — 대표 12/24 22:17 기간 고르기 단추·'최근 3년')만큼 연도 파일을 받음(기본 최근 1년 = 작년 1월부터) */
-    const mo = Math.round(+a.months) >= 1 && Math.round(+a.months) <= 120 ? Math.round(+a.months) : 0, from0 = '' + (new Date().getFullYear() - Math.max(1, Math.ceil(mo / 12))) + '0101';
-    let all = (K.tx || K.silv) && L.loadTx ? await L.loadTx(hit.k, code, { getJ: p => Promise.resolve(E.loadAux(p)).catch(() => null), from: from0 }).catch(() => null) : null;
+    const mo = Math.round(+a.months) >= 1 && Math.round(+a.months) <= 120 ? Math.round(+a.months) : 0, td0 = String(E.today || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)).replace(/\D/g, ''), ym0 = +td0.slice(0, 4) * 12 + +td0.slice(4, 6) - 1 - Math.max(12, mo) - 3, from0 = Math.min(Math.floor(ym0 / 12), +td0.slice(0, 4) - 1) + '0101';   // 기간은 마지막 계약일부터 거꾸로 셈 — 해가 바뀐 1~3월에는 그 앞 해 파일도 있어야 '최근 1년'이 다 찬다(1월에 지난해 1월 1일부터만 세던 것)
+    const S0 = (K.tx || K.silv) && L.loadTx ? await readTx(L, hit.k, code, { getJ: auxJ(E), from: from0 }) : { st: 'none', rows: null }, LOST = () => (a.raw ? null : Object.assign([], { lost: 1 })); let all = S0.rows, txLost = S0.st === 'lost' || (!(all && all.length) && lostYears(all, from0).length > 0);
     if (!all || !all.length) {
-      if (K.txOnly) return null;
+      if (K.txOnly) return txLost ? LOST() : null;
       const [d1, d2] = await Promise.all([E.loadAux(K.file(code)), K.file2 ? E.loadAux(K.file2(code)) : null, (K.sup || K.supA) && L.preSupply ? L.preSupply(code, p => Promise.resolve(E.loadAux(p))) : null]);
-      if (!d1) return null;
-      all = L.rowsOf(hit.k, d1, d2, code);
+      if (!d1) return txLost || !(E.gone && E.gone(K.file(code))) ? LOST() : null;
+      all = L.rowsOf(hit.k, d1, d2, code) || []; if (txLost) all.txLost = 1;   // 옛 요약 목록으로 대신함 — 전체 거래가 아님을 아래와 부르는 쪽이 밝힘
     }
     const dong = /^[가-힣0-9]{1,10}[동리가로읍면](,[가-힣0-9]{1,10}[동리가로읍면]){0,7}$/.test(String(a.dong || '').trim()) ? String(a.dong).trim() : '';   // 여러 법정동(행정동을 푼 'a동,b동')도
     let rows = L.filter(all, { dong });
@@ -128,6 +134,9 @@
        '최근 1년'이 화면과 달라지던 것(#654 값 일치 점검 C: 개포동 단독 AI 12건 · 검색 화면 11건) */
     const t1 = String((all.tx && all.tx.last) || '').replace(/\D/g, ''), t2 = String((all[0] && all[0].date) || '').replace(/\D/g, ''), to = t1 > t2 ? t1 : t2;   // 색인 끝 날과 실제 가장 최근 계약 중 늦은 날
     const G = L.groups(hit.k, rows, Object.assign({ g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong, months: mo || undefined, loadedFrom, to: /^\d{8}$/.test(to) ? to : undefined }, amin ? { amin } : {}, amax ? { amax } : {}));
+    /* 못 받은 해가 걸리는 기간 줄은 내지 않음(일부만 센 건수·가운데값이 전체처럼 보이던 것). 남는 줄이 없으면 못 받은 것 */
+    if (Array.isArray(G)) { const e = /^\d{8}$/.test(to) ? to : '', bad = lostYears(all, from0, e); if (bad.length) { G.miss = bad; G.forEach(g => { if (!g || !Array.isArray(g.months) || !Array.isArray(g.rows)) return; const ok = g.months.map(m => !e || !lostYears(all, L.periodFrom(e, m), e).length); g.lostMonths = g.months.filter((m, i) => !ok[i]); if (!g.lostMonths.length) return; g.rows = g.rows.filter((r, i) => ok[i] !== false); g.months = g.months.filter((m, i) => ok[i]); g.note = [g.note, `${bad.map(y => y + '년').join('·')} 거래 자료를 지금 받지 못해 그 해가 걸리는 기간은 뺐어요`].filter(Boolean).join(' '); }); if (G.some(g => g && g.lostMonths && g.lostMonths.length && !g.months.length)) return Object.assign([], { lost: 1, miss: bad }); }
+      if (all.txLost) G.txLost = 1; }
     if ((amin || amax || pk) && Array.isArray(G)) { const lab = String(a.alabel || '') || `${amin ? Math.round(amin * 10) / 10 + '㎡' : ''}~${amax ? Math.round(amax * 10) / 10 + '㎡' : ''}`, Kt = K.t || '';
       G.forEach(g => { if (g && typeof g.cap === 'string') g.cap = Kt && g.cap.indexOf(Kt) >= 0 ? g.cap.replace(Kt, `${Kt} ${lab}`) : `${g.cap} · ${lab}`; if (g) { const R = a.arange || {}; g.area_band = { lo: R.lo || amin || null, hi: R.hi || amax || null, loEx: R.loEx || 0, hiEx: R.hiEx || 0, label: lab }; } }); }
     return G;
@@ -213,6 +222,7 @@
     const back = (+today.slice(0, 4) - +rg.from.slice(0, 4)) * 12 || 12; if (back > 120) return { ok: false, why: 'args', value: { msg: '최근 10년 안의 기간만 볼 수 있어요' } };
     const T = await tradesFor(a.k, Object.assign({}, a.AB || {}, { code: a.code, region: a.region, dong: a.dong, sub: a.sub, raw: 1, months: back }), E).catch(() => null);
     if (!T || !Array.isArray(T.rows)) return { ok: false, why: 'nodata', value: { msg: '이 지역 거래 목록을 지금 받지 못했어요. 0건이라고 말하지 말고 자료를 받지 못했다고 밝히세요' } };
+    if (T.all.txLost && !T.rows.some(r => String(r.date) >= rg.from && String(r.date) <= rg.to)) return { ok: false, why: 'nodata', value: { msg: '이 지역 전체 거래 자료를 지금 받지 못했어요(요약 목록에는 이 기간 거래가 없지만 전체가 아니에요). 0건이라고 말하지 마세요' } };
     const inD = r => !T.dong || T.dong.split(',').indexOf(r.dong) >= 0; let rows = T.rows, nm = '';
     if (T.dong && !rows.length && !T.all.some(r => inD(r) || String(r.dong || '').indexOf(T.dong.replace(/동$/, '')) === 0)) return { ok: false, why: 'nomatch', value: { msg: `${T.gu} ${T.dong} 거래가 이 자료에 한 건도 없어요 — 동 이름을 확인하고, 구 전체 값으로 대신하지 마세요` } };
     if (a.name || a.jibun) { const pool = T.all.filter(inD), w = nmKey(a.name), jb = String(a.jibun || '').trim(), okN = r => (!w || (r.name && nmKey(r.name) === w)), who = r => [r.dong, r.jibun, w ? '' : r.name].filter(Boolean).join(' ');
