@@ -164,18 +164,26 @@
     /* 순위에 넣지 않은 실제 거래 가운데 이 표의 마지막 줄보다 더 비싼(싼) 것을 평형마다 한 건씩 빠짐없이 —
        전에는 '6개월 1건뿐'이면서 1위보다 비쌀 때만 두 건까지 밝혀, 힐스테이트범어 전용 118.88㎡ 23억 원이 사라지고 같은 단지 84㎡ 18억 3,500만 원이 4위로 나갔음.
        같은 단지가 표에 있어도 그 줄보다 더 비싸면 밝힘. 둘째 쪽(off)부터는 앞쪽에서 이미 밝힌 것을 되풀이하지 않음 */
-    const over = [], page = all.slice(off, off + N), T3 = b => [0, b.area, 0, b.price];
-    if (metric !== 'vol' && !opt.small && f8 && page.length && page.every(d => d.best && d.best.real)) {
-      const lastT = T3(page[page.length - 1].best), prevT = off > 0 && all[off - 1] ? T3(all[off - 1].best) : null, short = page.length < N, shown = new Map(all.map(d => [[d.code, d.dong, d.jibun, d.apt].join('|'), d.best]));
+    const pool = [], page = all.slice(off, off + N);
+    if (metric !== 'vol' && !opt.small && f8 && page.length) {
+      const shown = new Map(all.map(d => [[d.code, d.dong, d.jibun, d.apt].join('|'), d.best]));
       for (const W of UW.values()) {
         const t = W.D.filter(x => String(x[0]) >= f8 && okT(x)).sort((a, b) => better(a, b) || b[0] - a[0])[0]; if (!t) continue;
-        const S = shown.get(W.k); if (S && better(t, T3(S)) >= 0) continue;
-        if ((!short && better(t, lastT) >= 0) || (prevT && better(t, prevT) < 0)) continue;
-        over.push(real({ code: W.u[0], dong: W.u[1], apt: W.u[2], jibun: W.u[8] || '', n6: W.n6, why: W.why }, t));
+        const S = shown.get(W.k); if (S && S.real && better(t, [0, S.area, 0, S.price]) >= 0) continue;
+        pool.push(real({ code: W.u[0], dong: W.u[1], apt: W.u[2], jibun: W.u[8] || '', n6: W.n6, why: W.why }, t));
       }
-      over.sort((a, b) => better(T3(a), T3(b)));
     }
-    return { off, opt, total: all.length, deals: f8 ? deals : null, f8, t8, over, rows: page.map(d => Object.assign({ code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, cnt12: d.cnt12, hh: d.hh || 0 }, d.best ? { band: d.best.band, area: d.best.area, price: d.best.price, ppy: d.best.ppy, at: d.best.at, n6: d.best.n6, real: d.best.real, date: d.best.date || '', floor: d.best.floor == null ? null : d.best.floor, direct: d.best.direct || 0 } : {})), from, to, n: by.size, skip, metric };
+    const prev = off > 0 && all[off - 1] && all[off - 1].best && all[off - 1].best.real ? all[off - 1].best : null, over = overOf({ pool, prev, metric }, page.map(d => d.best || {}), N);
+    return { off, opt, pool, prev, total: all.length, deals: f8 ? deals : null, f8, t8, over, rows: page.map(d => Object.assign({ code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, cnt12: d.cnt12, hh: d.hh || 0 }, d.best ? { band: d.best.band, area: d.best.area, price: d.best.price, ppy: d.best.ppy, at: d.best.at, n6: d.best.n6, real: d.best.real, date: d.best.date || '', floor: d.best.floor == null ? null : d.best.floor, direct: d.best.direct || 0 } : {})), from, to, n: by.size, skip, metric };
+  }
+
+  /** 실제로 보여 주는 줄(rows, 최대 n줄)의 마지막보다 더 비싼(싼) 순위 밖 거래 — 비서 도구는 후보 80곳을 받아 5줄만 보여 주므로, 경계는 늘 '보이는 줄'로 정함.
+      앞쪽(prev = 바로 앞 쪽의 마지막 줄)에서 이미 밝힌 것은 되풀이하지 않음 */
+  function overOf(R, rows, n) {
+    const P = (root.JDJ_TLIST || {}).PY || PY, v = d => (R.metric === 'pp' ? d.price * P / d.area : R.metric === 'lo' ? -d.price : d.price);
+    if (!rows || !rows.length || !rows.every(d => d.real)) return [];
+    const last = rows.length < n ? -Infinity : v(rows[rows.length - 1]), top = R.prev ? v(R.prev) : Infinity;
+    return (R.pool || []).filter(d => v(d) > last && v(d) <= top).sort((a, b) => v(b) - v(a));
   }
 
   /** 화면 카드({head, asOf, ex2, ex, stack}) — 줄마다 '이름·평형' 위, '값' 아래(휴대폰 좁은 화면에서 넘치지 않게 — 대표 12/12 09:55) */
@@ -189,7 +197,7 @@
     const realTxt = (d, m, small) => { const n = small ? `최근 1년 ${d.cnt12}건` : `최근 6개월 ${d.n6}건`, p = `전용 3.3㎡당 ${won(d.ppy)}`; return m === 'pp' ? `${p} · 거래가 ${won(d.price)} (${dealT(d)}, ${n})` : `${won(d.price)} · ${p} (${dealT(d)}, ${n})`; };
     const allReal = metric !== 'vol' && rows.every(d => d.real), scope = R.opt && (R.opt.dong || R.opt.dongs || R.opt.keys) ? '이 범위' : '이 지역';
     const dealN = R.deals > 0 ? ` ${scope} 같은 기간 전체 신고 거래는 ${R.deals.toLocaleString('ko-KR')}건(${dDot(R.f8)}~${dDot(R.t8)} 계약)이고, 그중 ${R.total.toLocaleString('ko-KR')}개 단지로 순위를 매겼어요.` : '';
-    const OW = { few: '최근 6개월 거래가 1건뿐', odd: '보통 값과 차이가 커 신고 오류일 수 있음', etc: '시세를 낼 만큼의 거래가 모자람' }, OV = R.over || [], ovLine = d => `${gu(d.code) ? gu(d.code) + ' ' : ''}${d.dong} ${d.apt} 전용 ${d.area}㎡ ${metric === 'pp' ? `3.3㎡당 ${won(d.ppy)}(거래가 ${won(d.price)}, ` : `${won(d.price)}(`}${dealT(d)})`;
+    const OW = { few: '최근 6개월 거래가 1건뿐', odd: '보통 값과 차이가 커 신고 오류일 수 있음', etc: '시세를 낼 만큼의 거래가 모자람' }, OV = overOf(R, rows, 5), ovLine = d => `${gu(d.code) ? gu(d.code) + ' ' : ''}${d.dong} ${d.apt} 전용 ${d.area}㎡ ${metric === 'pp' ? `3.3㎡당 ${won(d.ppy)}(거래가 ${won(d.price)}, ` : `${won(d.price)}(`}${dealT(d)})`;
     /* 카드 글은 앞의 8건까지(전부는 notRanked — 비서 도구 결과에 모두) */
     const notRanked = OV.map(d => `${ovLine(d)} — ${OW[d.why]}`), OV8 = OV.slice(0, 8);
     const overT = OV.length ? ` 순위에 넣지 않은 ${metric === 'lo' ? '더 싼' : metric === 'pp' ? '3.3㎡당 값이 더 높은' : '더 비싼'} 실제 거래 ${OV.length}건: ${Object.keys(OW).map(w => { const L = OV8.filter(d => d.why === w); return L.length ? `${L.map(ovLine).join(', ')} — ${OW[w]}` : ''; }).filter(Boolean).join(' / ')}${OV.length > 8 ? ` · 외 ${OV.length - 8}건` : ''}.` : '';
@@ -261,7 +269,7 @@
     return '미래가치 점수 대상 단지 파일 기준(시세 목록 구 파일을 받지 못해 일부 단지만)';
   }
 
-  const API = { dDot, intent, regionOf, rank, card, dealsOf, cleanName, follow, SUP, unitsFor, scopeLine };
+  const API = { dDot, intent, regionOf, rank, overOf, card, dealsOf, cleanName, follow, SUP, unitsFor, scopeLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ARANK = API;
 })(typeof window !== 'undefined' ? window : globalThis);
