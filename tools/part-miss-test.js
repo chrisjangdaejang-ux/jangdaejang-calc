@@ -30,5 +30,9 @@ const D = { index: IDX, s02: S02, 'rent/index': { to: '202612', v: 'x', m0: '202
   }
   D['price/s02'] = { units: S02.units }; for (const s of IDX.sido) if (!D['price/' + s.id]) D['price/' + s.id] = { units: [] };
   const g = await open('check/', null, '', async p => { await p.fill('#ptxt', '대구 수성구 범어동 없는단지이름아파트 84㎡ 매매 5억'); await p.click('#pread'); await p.waitForFunction(() => /찾지 못했어요/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => null); }); check('매물 확인: 목록을 다 받았는데 정말 없으면 예전처럼 찾지 못했다고 함', /일치하는 곳을 찾지 못했어요/.test(g.t), g.near);
+  /* 다른 지역의 실패는 이번 검색의 까닭이 아님 + 다음에 찾을 때 다시 받음(#1050) */
+  { let down = true; const say2 = async (p, q) => { await p.evaluate(() => { const m = document.querySelector('#modeSeg [data-m="text"], #modeSeg button'); if (m) m.click(); }); await p.fill('#ptxt', q); await p.click('#pread'); await p.waitForFunction(() => /찾지 못했어요/.test(document.body.innerText) && !/찾는 중이에요/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => null); return p.evaluate(() => (document.body.innerText.match(/[^\n]*찾지 못했어요[^\n]*/) || [''])[0]); };
+    const F = { test: k => down && /^(price\/)?s00$/.test(k) }, R = []; await open('check/', F, '', async p => { R.push(await say2(p, '서울 강남구 대치동 없는단지이름아파트 84㎡ 매매 5억')); R.push(await say2(p, '대구 수성구 범어동 없는단지이름아파트 84㎡ 매매 5억')); down = false; R.push(await say2(p, '서울 강남구 대치동 없는단지이름아파트 84㎡ 매매 6억')); });
+    check('서울 목록만 못 받음: 서울 검색은 못 받았다고', /다 불러오지 못해/.test(R[0]), R); check('이어서 대구 검색은 정말 없다고', /일치하는 곳을 찾지 못했어요/.test(R[1]), R); check('연결이 돌아온 뒤 서울 다시 검색: 다시 받아 정말 없다고', /일치하는 곳을 찾지 못했어요/.test(R[2]), R); }
   await br.close(); srv.close(); console.log(`part-miss(한 파일만 못 받음): ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);
 })().catch(x => { console.log('오류', x); process.exit(1); });

@@ -695,7 +695,7 @@ async function readText(text, auto) {
     CANDS = result.list;
     if (result.selected) { msg(''); $('dres').innerHTML = candHtml(CANDS); choose(0); return; }
     $('dq').value = query; setMode('pick'); $('dres').innerHTML = candHtml(CANDS, CANDS.length >= 2);
-    msg(CANDS.length ? '동과 단지 이름을 확인한 뒤 맞는 단지를 골라 주세요.' : window.JDJ_ASK && JDJ_ASK.lost && JDJ_ASK.lost() ? '단지 목록을 다 불러오지 못해 찾지 못했어요. 그 단지가 없다는 뜻이 아니에요. 잠시 뒤 다시 시도해 주세요.' : '입력한 지역과 단지 이름이 일치하는 곳을 찾지 못했어요. 동과 차수를 확인해 주세요.');
+    msg(CANDS.length ? '동과 단지 이름을 확인한 뒤 맞는 단지를 골라 주세요.' : window.JDJ_ASK && JDJ_ASK.lostFor && JDJ_ASK.lostFor(p) ? '단지 목록을 다 불러오지 못해 찾지 못했어요. 그 단지가 없다는 뜻이 아니에요. 잠시 뒤 다시 시도해 주세요.' : '입력한 지역과 단지 이름이 일치하는 곳을 찾지 못했어요. 동과 차수를 확인해 주세요.');
   } else {
     if (S.t === 'comm' || S.t === 'land') {
       await ix(); const g = guessSgg(p.sgg, text); if (g) { S.region = { sd: sidoOf(g), g }; }
