@@ -91,7 +91,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       const s = ST.stat(); let h = '';
       if (s.err) h = s.old ? '<span>이 브라우저에서는 건물 모양을 볼 수 없어요</span>' : `<span>건물 일부를 불러오지 못했어요</span><button type="button" data-ab-retry>다시 시도</button>`;
       else if (s.wait) h = '<span role="status">건물을 불러오는 중이에요…</span>';
-      else if (n) h = `<span><i></i>건물</span><span><i class="y"></i>거래 표시가 있는 건물</span><span>자료: 국토교통부</span>`;
+      else if (n) h = `<span><i></i>건물</span><span><i class="y"></i>거래 표시가 있는 지번</span><span>자료: 국토교통부</span>`;
       if (note._h !== h) { note.innerHTML = h; note._h = h; } note.hidden = !h; const th = h ? note.offsetHeight + 'px' : ''; if (note._t !== th) { note._t = th; $('mwrap').style.setProperty('--abh', th || '28px'); }
     }
     note.addEventListener('click', e => { if (e.target.closest('[data-ab-retry]')) ST.retry(); });
@@ -103,10 +103,10 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     function open(b, at, t, i) {
       const o = { ab: true, key: 'ab|' + b.id, zone: b.loc === 'no', lat: at ? at.lat : null, lng: at ? at.lng : null }; SEL = { o, t: t || null, i, b };
       H.select(o); show(b, { st: 'wait' }, true); if (at && b.loc !== 'no') H.reveal(at.lat, at.lng);
-      ready().then(() => deals(b), () => { if (H.sel() === o) show(b, { st: 'err' }); });
+      look(b);
     }
     function show(b, d, first) {
-      const X = C.card(b, NM, b.g), pnu = b.pnu || C.pnuOf(b.bjd, b.lot), near = (pnu && LINK.get(pnu)) || [], T = C.dealText(d.st, d.list && d.list.length ? d.list : near.map(x => ({ t: x.t }))), o = SEL && SEL.o;
+      const X = C.card(b, NM, b.g), pnu = b.pnu || C.pnuOf(b.bjd, b.lot), near = (pnu && LINK.get(pnu)) || [], T = C.dealText(d.st, d.list, d.miss);
       const dd = (v, s) => `<b class="ab-v${/확인 중$|불러오는/.test(v) ? ' ab-w' : ''}">${esc(v)}</b>${s ? `<small>${esc(s)}</small>` : ''}`;
       const go = near.slice(0, 4).map((x, i) => `<button type="button" class="ab-go" data-ab-near="${i}">${esc(x.t)} 시세·거래 보기 ›</button>`).join('') || (T.yes && X.where.ok ? '<button type="button" class="ab-go" data-ab-find>이 지번의 거래 찾아보기 ›</button>' : '') + (T.retry ? '<button type="button" class="ab-go" data-ab-again>거래 자료 다시 불러오기</button>' : '');
       const html = `<div class="grab"></div><div class="hd"><h2 class="ab-h">${esc(X.title)}</h2><button type="button" class="x" aria-label="닫기">×</button></div>
@@ -118,28 +118,19 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       const el = $('sheet'), keep = first ? 0 : el.scrollTop; H.sheet(html, first); if (!first) el.scrollTop = keep;
       el.querySelectorAll('[data-ab-near]').forEach(z => { z.onclick = () => near[+z.dataset.abNear].open(); });
       const on1 = (s, f) => { const z = el.querySelector(s); if (z) z.onclick = f; };
-      on1('[data-ab-find]', () => H.search(X.where.full)); on1('[data-ab-land]', () => root.JDJ_PSEARCH.go(X.where.full)); on1('[data-ab-again]', () => { show(b, { st: 'wait' }); ready().then(() => deals(b), () => { if (SEL && SEL.o === o) show(b, { st: 'err' }); }); });
+      on1('[data-ab-find]', () => H.search(X.where.full)); on1('[data-ab-land]', () => root.JDJ_PSEARCH.go(X.where.full)); on1('[data-ab-again]', () => { show(b, { st: 'wait' }); look(b); });
       on1('[data-ab-more]', () => { b.fail = false; show(b, d); want = { b, at: { lat: b.lat, lng: b.lng } }; ST.retry(); ST.want([PIN]); refresh(); });
     }
 
-    /* ---------- 거래 유무: 기존 지번 찾기와 같은 함수(assets/asst-lot.js find)·같은 공개 자료. 받지 못한 파일이 있으면 '없다'고 하지 않음 ---------- */
-    const LF = new Map();
-    function loadNR(f, code) {
-      const k = f + '/' + code; if (LF.has(k)) return LF.get(k);
-      const p = fetch(H.DATA + k + '.json').then(r => { if (r.status === 404) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).catch(e => { LF.delete(k); throw e; });
-      LF.set(k, p); while (LF.size > 15) LF.delete(LF.keys().next().value); return p;
-    }
-    const dt = v => { const s = String(v || ''); return /^\d{8}$/.test(s) ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6)}` : ''; };
-    async function deals(b) {
-      const n = ++seq, o = SEL && SEL.o, alive = () => n === seq && SEL && SEL.o === o && H.sel() === o, lot = C.normLot(b.lot), dong = NM.dong(b.bjd), m = /^(산)?(\d+)(?:-(\d+))?$/.exec(lot), X = root.JDJ_XLOT;
-      if (!dong || !m) return show(b, { st: 'old' }); if (!X) return show(b, { st: 'err' });
-      let bad = 0; const same = s => String(s || '').replace(/\s+/g, '') === dong.replace(/\s+/g, '');
-      try {
-        const r = await X.find({ loadNR: (f, c) => loadNR(f, c).catch(() => { bad++; return null; }) }, { code: b.bjd.slice(0, 5), dong: '', main: m[2], sub: m[3] || '', san: !!m[1] }); if (!alive()) return;
-        if (!r || !r.ok) return show(b, { st: 'err' });
-        const list = r.exact.filter(x => same(x.dong)).map(x => ({ t: `${x.kind}${x.name ? ' ' + x.name : ''}`, s: x.comm ? `최근 3년 매매 ${x.comm.n}건` : x.sale && x.sale.n ? `매매 ${x.sale.n}건(마지막 ${dt(x.sale.last_date)} 계약)` : '' }));
-        show(b, { st: bad ? 'err' : 'ok', list });
-      } catch (e) { if (alive()) show(b, { st: 'err' }); }
+    /* ---------- 거래 유무: 공개 실거래 7갈래(assets/allbld-core.js SRC)를 모두 확인. 하나라도 못 받으면 '없다'고 하지 않음 ---------- */
+    const LF = new Map(), json = p => { if (LF.has(p)) return LF.get(p); const q = fetch(H.DATA + p).then(r => { if (r.status === 404) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).catch(e => { LF.delete(p); throw e; }); LF.set(p, q); while (LF.size > 18) LF.delete(LF.keys().next().value); return q; };
+    async function one(f, g) { try { const d = await json(f + '/' + g + '.json'); if (d) return d; return C.CAT[f] && C.reallyNone(f, await json(C.CAT[f]), g) ? 'none' : null; } catch (e) { return null; } }
+    /** 이름표를 받은 뒤 거래 확인 — 그사이 다른 카드로 바뀌었으면 아무것도 하지 않음(늦게 온 답이 다른 카드를 덮지 않게) */
+    function look(b) {
+      const n = ++seq, o = SEL && SEL.o, alive = () => n === seq && !!SEL && SEL.o === o && SEL.b === b && H.sel() === o;
+      return ready().then(async () => { if (!alive()) return; const dong = NM.dong(b.bjd), lot = C.normLot(b.lot), g = b.bjd.slice(0, 5); if (!dong || !lot) return show(b, { st: 'old' });
+        const D1 = await Promise.all(C.SRC.map(s => one(s.f, g))); if (!alive()) return; const docs = {}; C.SRC.forEach((s, i) => { docs[s.f] = D1[i]; }); const r = C.dealsAt(docs, dong, lot); show(b, { st: r.miss.length ? 'err' : 'ok', list: r.list, miss: r.miss });
+      }).catch(() => { if (alive()) show(b, { st: 'err' }); });
     }
 
     /* ---------- 누르기 ---------- */
@@ -151,8 +142,8 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     /** 찾기에서 고른 건물: 그 칸을 받은 뒤 자세한 내용으로 바꿈 */
     function pend() {
       if (!want) return; const w = want, v = ST.get(PIN); if (!SEL || SEL.b !== w.b || H.sel() !== SEL.o) { want = null; PIN = ''; return; } if (!v || v.st === 'wait' || v.st === 'again') return;
-      if (v.st === 'ok') { const i = v.t.r.findIndex(r => r[v.t.c.id] === w.b.id); if (i >= 0) { const b = loaded(v.t, i, w.b.g); if (!b.pnu) { b.bjd = w.b.bjd; b.lot = w.b.lot; } want = null; PIN = ''; SEL.t = v.t; SEL.i = i; SEL.b = b; refresh(); show(b, { st: 'wait' }); ready().then(() => deals(b), () => show(b, { st: 'err' })); return; } }
-      want = null; w.b.fail = true; w.b.part = false; w.b.lat = w.at.lat; w.b.lng = w.at.lng; show(w.b, { st: 'wait' }); ready().then(() => deals(w.b), () => show(w.b, { st: 'err' }));
+      if (v.st === 'ok') { const i = v.t.r.findIndex(r => r[v.t.c.id] === w.b.id); if (i >= 0) { const b = loaded(v.t, i, w.b.g); if (!b.pnu) { b.bjd = w.b.bjd; b.lot = w.b.lot; } want = null; PIN = ''; SEL.t = v.t; SEL.i = i; SEL.b = b; refresh(); show(b, { st: 'wait' }); look(b); return; } }
+      want = null; w.b.fail = true; w.b.part = false; w.b.lat = w.at.lat; w.b.lng = w.at.lng; show(w.b, { st: 'wait' }); look(w.b);
     }
     function pick(r, g) {
       $('sres').innerHTML = ''; $('q').blur(); const b = Object.assign({ g }, r);
@@ -162,13 +153,17 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
 
     /* ---------- 찾기: 기존 찾기 결과 아래(또는 위)에 덧붙임 — 시·군·구 색인은 하나만, 필요할 때만 받음 ---------- */
     const IX = new Map(); let job = null, enter = '', go = '', more = 0, tm = 0;
+    let CNT = null; const count = () => CNT || (CNT = fetch(BASE + 'count.json').then(r => { if (!r.ok) throw new Error('count'); return r.json(); }).catch(e => { CNT = null; throw e; }));
     function index(g) {
       for (const [k, v] of IX) if (k !== g && v.st === 'wait') { v.ac.abort(); IX.delete(k); }
       const h = IX.get(g); if (h) { IX.delete(g); IX.set(g, h); return h; }
       const v = { st: 'wait', ac: new AbortController() }; IX.set(g, v);
-      const one = async p => { for (let i = 0; ; i++) try { return await C.getGz(BASE + p + '/' + g + '.json.gz', v.ac.signal, 45000); } catch (e) { if (v.ac.signal.aborted || e.final || i >= 2) throw e; await new Promise(o => setTimeout(o, 700 * 2 ** i)); } };
-      Promise.all([one('s'), one('u').catch(e => { if (v.ac.signal.aborted) throw e; v.ubad = true; return null; })]).then(([s, u]) => {
-        if (s !== null && !Array.isArray(s)) throw new Error('색인 모양'); v.s = s; v.u = Array.isArray(u) ? u : [];
+      const part = async p => { for (let i = 0; ; i++) try { return await C.getGz(BASE + p + '/' + g + '.json.gz', v.ac.signal, 45000); } catch (e) { if (v.ac.signal.aborted || e.final || i >= 2) throw e; await new Promise(o => setTimeout(o, 700 * 2 ** i)); } };
+      Promise.all([part('s'), part('u').catch(e => { if (v.ac.signal.aborted) throw e; return 'bad'; })]).then(async ([s, u]) => {
+        if (s !== null && !Array.isArray(s)) throw new Error('색인 모양');
+        /* 파일이 없을 때 원래 빈 곳인지 못 받은 것인지는 자료와 함께 나온 집계(count.json)로만 가림 */
+        if (s === null || u === null) { const c = await count().catch(() => null), e = c && c.sgg && c.sgg[g]; if (s === null && e && e.ok > 0) throw new Error('색인 없음'); if (u === null && !(e && !(e.u > 0))) u = 'bad'; }
+        v.ubad = !Array.isArray(u) && u !== null; v.s = s; v.u = Array.isArray(u) ? u : [];
         if (tidy) for (const a of [v.s || [], v.u]) for (const r of a) if (String(r[3]).indexOf('(') >= 0) r[3] = tidy(r[3]);
         v.st = 'ok'; while (IX.size > (phone ? 1 : 2)) IX.delete(IX.keys().next().value); later(0);
       }).catch(() => { if (v.ac.signal.aborted) return; v.st = 'err'; later(0); });
@@ -198,15 +193,17 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
           else if (X.s === null) h = msg(`${esc(pl)}의 건물 자료는 아직 준비 중이에요.`);
           else {
             R = C.find(X.s, X.u, q, g, 12 + more); const ex = q.lot && !busy && own ? H.lotRows(v) : 0;
-            if (!R.n) h = own && !q.lot ? '' : msg(`${esc(pl)}에서 '${esc(q.lot ? [dongsOf(q, g), q.lot].filter(Boolean).join(' ') : q.name)}' 건물을 찾지 못했어요. 번지나 이름을 다시 확인해 주세요.`);
+            if (!R.n && X.ubad) h = msg(`${esc(pl)}의 건물 가운데 위치를 확인하는 중인 건물 목록을 받지 못했어요. 그래서 이 건물이 없다고 말할 수 없어요.`) + li(`data-ab-re="${g}"`, '다시 시도', esc(pl) + '의 건물 목록');
+            else if (!R.n) h = own && !q.lot ? '' : msg(`${esc(pl)}에서 '${esc(q.lot ? [dongsOf(q, g), q.lot].filter(Boolean).join(' ') : q.name)}' 건물을 찾지 못했어요. 번지나 이름을 다시 확인해 주세요.`);
             else if (ex && more < 1) h = li('data-ab-more', `이 지번의 건물 ${R.n.toLocaleString('ko-KR')}동 보기`, '용도·준공연도·층수·면적');      // 거래로 이미 찾은 지번 — 같은 건물을 두 줄로 보여 주지 않음
             else h = head(`${esc(pl)}에서 찾은 건물 ${R.n.toLocaleString('ko-KR')}동`) + R.list.map((r, i) => { const a = C.addr(NM, r.bjd, r.lot, g); return li(`data-ab-i="${i}"`, esc(r.nm || a.short || '이름 없는 건물') + (r.lat == null ? '<i class="ab-tag" style="font-style:normal">위치 확인 중</i>' : ''), esc((r.nm ? a.full + ' · ' : '') + C.kindT(r.k))); }).join('')
               + (R.n > R.list.length ? li('data-ab-more', `${(R.n - R.list.length).toLocaleString('ko-KR')}동 더 보기`, '동·번지나 이름을 더 적으면 빨리 찾아요') : '');
-            if (X.ubad) h += msg('위치 확인 중인 건물 목록은 받지 못했어요.');
+            if (X.ubad && R.n) h += msg('위치 확인 중인 건물 목록은 받지 못했어요.');
             if (q.here && q.name) h += msg('지금 보는 시·군·구만 찾아봤어요. 다른 지역은 지역 이름을 함께 적어 주세요(예: ○○구 ○○빌딩).');
           }
         }
       }
+      if (R && !R.n && IX.get(gs[0]) && IX.get(gs[0]).ubad) R = null;      // 다 확인하지 못한 0건은 결과로 치지 않음(Enter 로 필지 상세에 넘기지 않음)
       job = { v, g: gs[0], R, hk }; const old = out.querySelectorAll('[data-ab-row]'), sig = h + '|' + own; if (old.length && out._ab === sig) return fin(q, busy, own, R, v);
       old.forEach(x => x.remove()); out._ab = sig; if (h) out.insertAdjacentHTML(q.lot && !own ? 'afterbegin' : 'beforeend', h); fin(q, busy, own, R, v);
     }
@@ -220,7 +217,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     $('sres').addEventListener('click', e => {
       const b = e.target.closest('[data-ab-row] button'); if (!b) return; const d = b.dataset;
       if (d.abI != null && job && job.R) pick(job.R.list[+d.abI], job.g);
-      else if (d.abQ) H.search(d.abQ); else if (d.abGo) { go = d.abGo; append(); } else if (d.abMore != null) { more += 30; append(); } else if (d.abRe) { IX.delete(d.abRe); append(); }
+      else if (d.abQ) H.search(d.abQ); else if (d.abGo) { go = d.abGo; append(); } else if (d.abMore != null) { more = more * 2 + 30; append(); } else if (d.abRe) { IX.delete(d.abRe); append(); }
     });
     refresh();
     return { refresh, tap, stat: () => Object.assign({}, perf, ST.stat(), { link: LINK.size, ix: [...IX.keys()], sel: SEL && SEL.b && SEL.b.id || '' }) };

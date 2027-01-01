@@ -58,8 +58,21 @@ const row = i => { const k = T.r.findIndex(r => r[0] === i), b = C.rowOf(T, k), 
 { const c = C.card(row('O1'), NM); t('없어진 법정동코드는 동 이름을 짐작하지 않음', /법정동 이름 확인 중/.test(val(c, '지번 주소')) && !c.where.ok); }
 { const c = C.card(Object.assign({ loc: 'no' }, FD('청담동 9009').list[0]), NM); t('위치 미확인 카드', val(c, '위치') === '위치 확인 중' && val(c, '용도') === '단독·다가구'); }
 t('값 글자에 undefined·null·NaN 없음', T.r.slice(0, 300).every((r, i) => !/undefined|null|NaN/.test(txt(C.card(row(r[0]), NM)))));
-{ const a = C.dealText('ok', []), b = C.dealText('err', []), c = C.dealText('ok', [{ t: '아파트 가짜', s: '' }]), d = C.dealText('old');
-  t('거래 없음은 사실만', a.t === '신고된 거래를 찾지 못했어요' && /지번을 가려/.test(a.s) && !/추정|예상|시세/.test(a.t + a.s)); t('자료를 못 받았으면 없다고 하지 않음', /불러오지 못했/.test(b.t) && b.retry && !/찾지 못/.test(b.t)); t('있음·예전 코드', c.yes && d.t === '확인 중'); }
+/* ⑧-2 이 지번의 거래(ChatGPT #1027 반례) */
+const V = (j, tr) => ({ b: [{ d: '청담동', j, n: '가짜가림건물', tr: tr || [['20261109', 12345, 67.5]] }] }), EM = { price: { units: [] }, offi: { units: [] }, villa: { b: [] }, comm: { units: [] }, rent: { units: [] }, 'rent/o': { units: [] }, 'rent/v': { units: [] } }, DA = (o, lot) => C.dealsAt(Object.assign({}, EM, o), '청담동', lot || '9003');
+for (const j of ['9**', '9003*', '9003-1**', '9003 외', '9003-1 외', '산9003*', '산9003', '9003-1', '90031', '블록9003']) t(`지번 '${j}' 거래는 9003 에 잇지 않음`, DA({ villa: V(j) }).list.length === 0 && DA({ villa: V(j) }, '9003-1').list.length === (j === '9003-1' ? 1 : 0));
+t('온전히 같은 지번·실제 계약이 있으면 이음', DA({ villa: V('9003') }).list[0].s === '매매(마지막 2026.11.09 계약)');
+t('계약 줄이 없는 건물(tr:[])은 거래로 치지 않음', DA({ villa: V('9003', []) }).list.length === 0 && DA({ villa: V('9003', [['20261109', 0, 1], ['', 5, 1]]) }).list.length === 0);
+t('다른 동의 같은 지번은 아님', C.dealsAt(Object.assign({}, EM, { villa: V('9003') }), '논현동', '9003').list.length === 0);
+{ const un = { price: [['11680', '청담동', '가짜', '84', 84, 1, [], '', '9003', 0, 0, [[20261101, 84, 1, 100, 0, 0]]]], offi: [{ d: '청담동', j: '9003', n: '가짜', t: [[20261101, 20, 1, 100, 0, 0]] }], comm: [{ d: '청담동', j: '9003', t: [[20261101, 20, null, 100, 0, 0]] }] }, rn = [['청담동', '가짜', '59', '9003', 59, 1, 1, [], [], '', [[20261101, 59, 2, 0, 50, 0]], {}]];
+  for (const k in un) t(k + ' 만 있어도 찾음(숨긴 종류 포함)', DA({ [k]: { units: un[k] } }).list.length === 1 && DA({ [k]: { units: un[k] } }).miss.length === 0); for (const k of ['rent', 'rent/o', 'rent/v']) t(k + ' 계약도 찾음', /전월세\(마지막 2026\.11\.01/.test((DA({ [k]: { units: rn } }).list[0] || {}).s)); }
+for (const s of C.SRC) { const r = DA({ [s.f]: null }), x = C.dealText('err', r.list, r.miss), y = DA({ [s.f]: {} }); t(s.f + ' 을 못 받거나 모양이 다르면 없다고 하지 않음', r.miss.length === 1 && y.miss.length === 1 && !/찾지 못했/.test(x.t) && x.s.includes(s.t) && x.retry); }
+t('모두 정상 빈 문서 → 찾지 못했어요', DA({}).miss.length === 0 && /찾지 못했어요/.test(C.dealText('ok', [], []).t));
+{ const R = { sgg: { 11680: { k: { a: 5, v: 0 } } } }, N = C.reallyNone; eq('404 는 공개 목록에 그 시·군·구가 없을 때만 빈 곳', [N('rent', R, '11680'), N('rent/v', R, '11680'), N('rent/o', R, '11680'), N('offi', { sgg: { 11380: {} } }, '11680'), N('offi', { sgg: { 11680: {} } }, '11680'), N('offi', null, '11680'), N('offi', { sgg: {} }, '11680'), N('villa', { sido: [{ g: [{ c: '11680', b: 3 }] }] }, '11680'), N('villa', { sido: [{ g: [{ c: '11380', b: 3 }] }] }, '11680'), N('villa', {}, '11680')], [false, true, true, true, false, false, false, false, true, false]); }
+{ const a = C.dealText('ok', [], []), c = C.dealText('ok', [{ t: '아파트 가짜', s: '' }], []), d = C.dealText('old');
+  t('거래 없음은 사실만', /지번을 가려/.test(a.s) && !/추정|예상|시세/.test(a.t + a.s)); t("있어도 '이 지번'까지만 말함(건물 특정 아님)", /^이 지번에/.test(c.t) && /다른 건물 거래일 수도/.test(c.s) && d.t === '확인 중'); }
+/* 같은 지번·같은 이름이 아주 많아도 전체 수가 맞고 끝까지 볼 수 있음 */
+for (const n of [399, 400, 401, 500, 1500]) { const L = Array.from({ length: n }, (_, i) => ['Z' + i, F.BJ, '9050', '가짜단지 ' + (i + 1) + '동', 127, 37.5, 'apt']), r = C.find(L, [], C.parse('청담동 9050', NM), '11680', 1e9), m = C.find(L, [], C.parse('강남구 가짜단지', NM), '11680', 1e9); t(`${n}동: 전체 수·끝까지`, r.n === n && new Set(r.list.map(x => x.id)).size === n && m.n === n && m.list.length === n, [r.n, r.list.length, m.n, m.list.length]); }
 /* ⑨ 칸 창고: 취소 · 다시 시도 · 한정된 보관 */
 (async () => {
   const until = async f => { for (let i = 0; i < 400 && !f(); i++) await sleep(10); };      // 붐비는 컴퓨터에서도 흔들리지 않게 정해진 시간 대신 끝날 때까지 기다림

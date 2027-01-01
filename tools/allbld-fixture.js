@@ -27,6 +27,9 @@ const MON = Array.from({ length: 36 }, (_, i) => String((2023 + Math.floor((11 +
 const DATA = {
   'index.json': { updated: '2026-12-30', months: MON, dataTo: '202611', sido: [{ id: 's00', name: '서울특별시', short: '서울', units: 1, xy: 's00_xy.json', price: 'price/s00.json', punits: 1, r: {} }], sgg: { 11680: { sido: '서울특별시', name: '강남구', s: MON.map(() => 8000), c: MON.map(() => 9) }, 11380: { sido: '서울특별시', name: '은평구', s: MON.map(() => 4000), c: MON.map(() => 9) } } },
   's00.json': { units: [] }, 's00_xy.json': { xy: {} }, 'price/s00.json': { units: [] },
+  'price/11680.json': { months: MON, units: [['11680', '청담동', '가짜아파트', '84㎡대', 84.9, 2, [], '', '9001', 0, 0, [[20261116, 84.9, 5, 195000, 0, 0], [20261107, 84.9, 3, 199500, 0, 0]]]] },
+  'rent/index.json': { sgg: { 11680: { k: { a: 0, v: 0, o: 0, d: 0 } } } }, 'comm/index.json': { sgg: { 11380: {} } }, 'offi/index.json': { sgg: { 11680: { n: 2 } } },
+  'offi/11680.json': { units: [{ d: '청담동', j: '9004-1', n: '가짜오피스텔', t: [] }] },
   'pmap/index.json': { v: '1', g: { 11680: [127.01, 37.46, 127.12, 37.54, 1] } },
   'pmap/11680.json': { v: '1', g: '11680', d: [['청담동', '가짜아파트', '9001', +C.toLL(TX, TY, U - 67, V - 90).lng.toFixed(5), +C.toLL(TX, TY, U - 67, V - 90).lat.toFixed(5), [['84㎡대', 84.9, 30, [13000, 13100, 13200], 1, 35, 2, 13200, [[20261116, 84.9, 195000], [20261107, 84.9, 199500]]]], {}]] },
   'villa/11680.json': { b: [{ n: '가짜빌라', d: '청담동', j: '9002-3', y: 1998, t: '다세대', p: 52500, a: 67.5, l: 33.3, dt: '20261109', tr: [['20261109', 52500, 67.5, 33.3, '2', 1]] }] }
@@ -34,13 +37,13 @@ const DATA = {
 const gz = o => zlib.gzipSync(JSON.stringify(o));
 /** 시험 서버. o = {on, n(채우는 건물 수), fail(경로) → 상태 코드|0, delay(ms), root} → {url, hits:[받은 경로], close} */
 function serve(o) {
-  o = o || {}; const S = sample(o.n || 0), hits = [], B = { [`t/14/${TX}/${TY}`]: gz(S.tile), 's/11680': gz(S.s), 'u/11680': gz(S.u), 's/11380': gz([['E1', '1138010900', '9003', '은평가짜주택', 126.913, 37.5975, 'house']]) };
+  o = o || {}; const S = sample(o.n || 0), X = Object.assign({}, DATA, o.data), hits = [], B = { [`t/14/${TX}/${TY}`]: gz(S.tile), 's/11680': gz(S.s), 'u/11680': gz(S.u), count: gz({ sgg: { 11680: { ok: S.s.length, u: 1 }, 11380: { ok: 1 } } }), 's/11380': gz([['E1', '1138010900', '9003', '은평가짜주택', 126.913, 37.5975, 'house']]) };
   const TY_ = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
   const srv = http.createServer((q, r) => {
     const u = decodeURIComponent(q.url.split('?')[0]); hits.push(u); const end = (c, t, b) => setTimeout(() => { r.writeHead(c, { 'content-type': t }); r.end(b); }, /^\/bld\//.test(u) ? o.delay || 0 : 0), bad = o.fail && o.fail(u, hits);
     if (bad) return end(bad, 'text/plain', '');
-    let m = /^\/bld\/(.*)\.json\.gz$/.exec(u); if (m) return B[m[1]] ? end(200, 'application/gzip', B[m[1]]) : end(404, 'text/plain', '');
-    m = /^\/jangdaejang-data\/data\/(.*)$/.exec(u); if (m) return DATA[m[1]] ? end(200, 'application/json', JSON.stringify(DATA[m[1]])) : end(404, 'text/plain', '');
+    let m = /^\/bld\/(.*)\.json\.gz$/.exec(u); if (u === '/bld/count.json') return end(200, 'application/json', zlib.gunzipSync(B.count)); if (m) return B[m[1]] ? end(200, 'application/gzip', B[m[1]]) : end(404, 'text/plain', '');
+    m = /^\/jangdaejang-data\/data\/(.*)$/.exec(u); if (m) return X[m[1]] ? end(200, 'application/json', JSON.stringify(X[m[1]])) : end(404, 'text/plain', '');
     if (!u.startsWith('/jangdaejang-calc/')) return end(404, 'text/plain', '');
     const root = o.root || ROOT; let f = path.join(root, u.slice(18)); if (u.endsWith('/')) f = path.join(f, 'index.html'); if (!f.startsWith(root) || !fs.existsSync(f) || !fs.statSync(f).isFile()) return end(404, 'text/plain', '');
     let b = fs.readFileSync(f); if (/assets\/config\.js$/.test(f)) { b = String(b).replace(/KAKAO_JS_KEY: '[^']*'/, "KAKAO_JS_KEY: ''"); if (o.on) b = b.replace('ALLBLD_ENABLED: false', 'ALLBLD_ENABLED: true').replace("ALLBLD_DATA: ''", "ALLBLD_DATA: '/bld/'"); }

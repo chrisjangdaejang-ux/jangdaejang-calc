@@ -3561,7 +3561,7 @@ let AB = null;
 async function abInit(){
   const cfg = window.JDJ_SITE || {}; if (cfg.ALLBLD_ENABLED !== true || !cfg.ALLBLD_DATA) return;
   for (const f of ['allbld-core.js', 'allbld.js']) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = JB.SITE + 'assets/' + f; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
-  AB = window.JDJ_ALLBLD.start({ MAP, $, S, DATA, SITE: JB.SITE, reveal, sel: () => KSEL, select: o => { SEL = null; KSEL = o; render(); },
+  AB = window.JDJ_ALLBLD.start({ MAP, $, S, DATA, SITE: JB.SITE, reveal, sel: () => SEL ? null : KSEL, select: o => { SEL = null; KSEL = o; render(); },
     sheet: (html, first) => { $('sheet').innerHTML = html; if (first) showSheet(); else { sheetHead($('sheet')); $('sheet').querySelector('.x').onclick = () => closeSheet(); const mv = $('sheet').querySelector('.mapv'); if (mv) mv.onclick = () => setSheet('peek', true); fitSheet(); } },
     search: q => { if (!$('sheet').hidden) closeSheet(); $('q').value = q; openSearchQuery = ''; runSearch(); },
     lotRows: q => { const r = jibunSearch(q); return r.on ? r.rows.filter(x => x.r === 0).length : 0; },

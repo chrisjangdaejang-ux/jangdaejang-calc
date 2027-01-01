@@ -230,13 +230,12 @@
       else if (nq) { const x = normNm(r[3]); rank = !x ? -1 : x === nq ? 0 : x.startsWith(nq) ? 1 : x.indexOf(nq) > 0 ? 2 : -1; }
       else rank = -1;
       if (rank < 0) return;
-      n++; if (out[rank].length < 400) out[rank].push(u ? { id: r[0], bjd: r[1], lot: r[2], nm: r[3], lng: null, lat: null, k: r[4], why: r[5] } : { id: r[0], bjd: r[1], lot: r[2], nm: r[3], lng: r[4], lat: r[5], k: r[6] });
+      n++; const m = /^(산)?(\d+)(?:-(\d+))?/.exec(normLot(r[2])) || []; out[rank].push([(+m[2] || 0) * 1e4 + (+m[3] || 0), r, u]);      // 전체를 세고 끝까지 볼 수 있게(줄만 가리키고 보여 줄 때 풂)
     };
     for (const r of S || []) see(r, false); for (const r of U || []) see(r, true);
     const exact = q.lot && out[0].length; if (exact) { out[2].length = 0; n = out[0].length; }      // 부번까지 맞는 건물이 있으면 그것만(기존 지번 찾기와 같은 규칙)
-    const key = a => { const m = /^(산)?(\d+)(?:-(\d+))?/.exec(normLot(a.lot)) || []; return (+m[2] || 0) * 1e4 + (+m[3] || 0); };
-    for (const a of out) a.sort((x, y) => key(x) - key(y));
-    return { list: [].concat(...out).slice(0, lim), n };
+    for (const a of out) a.sort((x, y) => x[0] - y[0]);
+    return { n, list: [].concat(...out).slice(0, lim).map(([, r, u]) => u ? { id: r[0], bjd: r[1], lot: r[2], nm: r[3], lng: null, lat: null, k: r[4], why: r[5] } : { id: r[0], bjd: r[1], lot: r[2], nm: r[3], lng: r[4], lat: r[5], k: r[6] }) };
   }
 
   /* ---------- 글자 ---------- */
@@ -263,17 +262,51 @@
       ['층수', up || dn ? [up ? `지상 ${up}층` : '', dn ? `지하 ${dn}층` : ''].filter(Boolean).join(' · ') : W, '']
     ].concat(ar.length ? ar : [['면적', W, '']]).filter(r => r[1]), note: b.q ? '건물 모양 자료가 없어 지도에는 자리만 점으로 표시했어요.' : '' };
   }
-  /** 거래 유무 문장. st: 'wait' | 'err'(자료를 다 확인하지 못함) | 'old'(예전 행정구역 코드라 견줄 수 없음) | 'ok' + list[{t, s}] */
-  function dealText(st, list) {
+  /* ---------- 이 지번의 거래 ----------
+     공개된 실거래 7갈래를 모두 봐야 '찾지 못했다'고 말할 수 있음. 지번은 온전히 적힌 것만(normLot — '9003*'·'9003 외'는 잇지 않음), 동 이름은 글자가 똑같을 때만, 실제 계약 줄이 있을 때만 거래로 셈 */
+  const ymdOk = d => /^(19|20)\d{6}$/.test(String(d)), T3 = (a, i) => (Array.isArray(a) ? a : []).filter(x => Array.isArray(x) && ymdOk(x[0]) && +x[i] > 0).map(x => +x[0]);
+  const rentRows = u => (Array.isArray(u[10]) ? u[10] : []).filter(x => Array.isArray(x) && ymdOk(x[0]) && (+x[3] > 0 || +x[4] > 0)).map(x => +x[0]);
+  const units = (d, k) => d && Array.isArray(d[k]) ? d[k] : null, arr = u => Array.isArray(u), obj = u => u && typeof u === 'object' && !Array.isArray(u);
+  const SRC = [
+    { f: 'price', t: '아파트', d: '매매', rows: d => units(d, 'units'), one: u => arr(u) && [u[1], u[8], u[2], T3(u[11], 3)] },
+    { f: 'offi', t: '오피스텔', d: '매매', rows: d => units(d, 'units'), one: u => obj(u) && [u.d, u.j, u.n, T3(u.t, 3)] },
+    { f: 'villa', t: '빌라(연립·다세대)', d: '매매', rows: d => units(d, 'b'), one: u => obj(u) && [u.d, u.j, u.n, T3(u.tr, 1)] },
+    { f: 'comm', t: '구분상가·사무실', d: '매매', rows: d => units(d, 'units'), one: u => obj(u) && [u.d, u.j, '', T3(u.t, 3)] },
+    { f: 'rent', t: '아파트', d: '전월세', rows: d => units(d, 'units'), one: u => arr(u) && [u[0], u[3], u[1], rentRows(u)] },
+    { f: 'rent/o', t: '오피스텔', d: '전월세', rows: d => units(d, 'units'), one: u => arr(u) && [u[0], u[3], u[1], rentRows(u)] },
+    { f: 'rent/v', t: '빌라(연립·다세대)', d: '전월세', rows: d => units(d, 'units'), one: u => arr(u) && [u[0], u[3], u[1], rentRows(u)] }
+  ];
+  /** 파일이 없을 때(404) '원래 거래가 없는 곳'인지 '못 받은 것'인지 — 그 갈래의 공개 목록(index.json)이 있고 이 시·군·구가 거기 없을 때만 참 */
+  const CAT = { offi: 'offi/index.json', comm: 'comm/index.json', villa: 'villa/index.json', rent: 'rent/index.json', 'rent/o': 'rent/index.json', 'rent/v': 'rent/index.json' };
+  function reallyNone(f, j, g) {
+    if (!j) return false;
+    if (f === 'villa') return Array.isArray(j.sido) && j.sido.length > 0 && !j.sido.some(s => (s.g || []).some(x => String(x.c) === g && +x.b > 0));
+    if (!obj(j.sgg) || !Object.keys(j.sgg).length) return false; const e = j.sgg[g]; if (!e) return true;
+    return /^rent/.test(f) && obj(e.k) ? !(+e.k[{ rent: 'a', 'rent/o': 'o', 'rent/v': 'v' }[f]] > 0) : false;
+  }
+  /** docs = {갈래: 문서 | 'none'(목록으로 확인한 빈 곳) | null(못 받음)} → {list:[{t, s}], miss:[못 확인한 갈래 이름]} */
+  function dealsAt(docs, dong, lot) {
+    const B = new Map(), miss = [], dn = flat(dong), want = normLot(lot), dt = v => { const s = String(v); return `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6)}`; };
+    for (const s of SRC) {
+      const d = docs[s.f]; if (d === 'none') continue; const L = s.rows(d); if (!L) { miss.push(s.t + ' ' + s.d); continue; }
+      for (const u of L) { const o = s.one(u); if (!o || !want || flat(o[0]) !== dn || normLot(o[1]) !== want || !o[3].length) continue;
+        const nm = String(o[2] || '').replace(/\(\s*(산\s*)?\d+(-\d+)?\s*\)$/, '').trim(), k = s.t + '|' + (normLot(nm) ? '' : nm), b = B.get(k) || B.set(k, { t: (s.t + ' ' + (normLot(nm) ? '' : nm)).trim(), d: {} }).get(k); b.d[s.d] = Math.max(b.d[s.d] || 0, ...o[3]); }
+    }
+    return { list: [...B.values()].map(b => ({ t: b.t, s: Object.keys(b.d).map(k => `${k}(마지막 ${dt(b.d[k])} 계약)`).join('·') })), miss };
+  }
+  /** 거래 유무 문장. st: 'wait' | 'err'(자료를 다 확인하지 못함 — miss 에 못 받은 갈래) | 'old'(예전 행정구역 코드라 견줄 수 없음) | 'ok' + list[{t, s}].
+      지번이 같다고 이 건물 거래인 것은 아니어서 늘 '이 지번'으로 말함 */
+  function dealText(st, list, miss) {
     const mask = '단독·다가구·통건물·공장 매매는 국토교통부가 지번을 가려 공개해서, 이 건물 거래인지 확인할 수 없어요.';
     if (st === 'wait') return { t: '확인하고 있어요…', s: '' };
     if (st === 'old') return { t: '확인 중', s: '주소가 바뀐 곳이라 공식 주소가 확인된 뒤에 거래를 찾아 드려요.' };
-    if (list && list.length) return { t: '신고된 거래가 있어요', s: list.map(x => x.t + (x.s ? ' ' + x.s : '')).join(' · ') + (st === 'err' ? ' · 일부 거래 자료는 불러오지 못했어요' : ''), yes: true };
-    if (st === 'err') return { t: '거래 자료를 불러오지 못했어요', s: '', retry: true };
-    return { t: '신고된 거래를 찾지 못했어요', s: '이 지번으로 공개된 실거래 기준이에요. ' + mask };
+    const no = miss && miss.length ? `아직 확인하지 못한 자료: ${miss.join(', ')}` : '';
+    if (list && list.length) return { t: '이 지번에 신고된 거래가 있어요', s: list.slice(0, 6).map(x => x.t + (x.s ? ' ' + x.s : '')).join(' / ') + (list.length > 6 ? ` 외 ${list.length - 6}곳` : '') + '. 지번까지만 맞춰 본 것이라, 같은 지번의 다른 건물 거래일 수도 있어요.' + (no ? ' ' + no : ''), yes: true, retry: !!no };
+    if (st === 'err') return { t: '거래를 다 확인하지 못했어요', s: no ? no + '. 그래서 거래가 없다고 말할 수 없어요.' : '', retry: true };
+    return { t: '이 지번으로 신고된 거래를 찾지 못했어요', s: '공개된 최근 실거래(아파트·오피스텔·빌라·구분상가) 기준이에요. ' + mask };
   }
 
-  const API = { Z, EXT, ZOOM, esc, base, wx, wy, toLL, keyOf, tilesIn, parsePnu, normLot, pnuOf, names, pnuFor, decode, ringsOf, rowOf, inside, insideR, hit, unzip, getGz, store, parse, find, KIND, WAIT, kindT, m2, addr, card, dealText };
+  const API = { Z, EXT, ZOOM, esc, base, wx, wy, toLL, keyOf, tilesIn, parsePnu, normLot, pnuOf, names, pnuFor, decode, ringsOf, rowOf, inside, insideR, hit, unzip, getGz, store, parse, find, SRC, CAT, reallyNone, dealsAt, KIND, WAIT, kindT, m2, addr, card, dealText };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ALLBLDC = API;
 })(typeof window !== 'undefined' ? window : globalThis);
