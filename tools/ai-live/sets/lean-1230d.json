@@ -1,0 +1,287 @@
+{
+ "v": 1,
+ "about": "새 구조 넷째 묶음 — 되묻기 뒤 동네만 답할 때·이어 묻기에서 면적·거래·기간이 남는지(조회 조건으로 확인). 실제 사용자 글 없음",
+ "items": [
+  {
+   "id": "P1",
+   "domain": "되묻기 뒤 이어 답하기",
+   "turns": [
+    {
+     "t": "여기 근처에 아파트 40평대 시세 알려 줘",
+     "checks": [],
+     "call": {
+      "none": 1
+     }
+    },
+    {
+     "t": "강남구 청담동",
+     "checks": [],
+     "call": {
+      "tool": "area_trades",
+      "args": {
+       "pyeong": 40,
+       "region": "청담동"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "P2",
+   "domain": "되묻기 뒤 이어 답하기",
+   "turns": [
+    {
+     "t": "내 주변 34평 아파트 전세 얼마야",
+     "checks": [],
+     "call": {
+      "none": 1
+     }
+    },
+    {
+     "t": "부산 해운대구 좌동이요",
+     "checks": [],
+     "call": {
+      "tool": "area_trades",
+      "args": {
+       "py": 34,
+       "deal": "rent",
+       "region": "좌동"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "P3",
+   "domain": "되묻기 뒤 이어 답하기",
+   "turns": [
+    {
+     "t": "지금 있는 곳 근처 아파트 최근 1년 매매 시세",
+     "checks": [],
+     "call": {
+      "none": 1
+     }
+    },
+    {
+     "t": "울산 남구 옥동",
+     "checks": [],
+     "call": {
+      "tool": "area_trades",
+      "args": {
+       "months": 12,
+       "deal": "sale",
+       "region": "옥동"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "P4",
+   "domain": "되묻기 뒤 이어 답하기",
+   "turns": [
+    {
+     "t": "이 근처 빌라 월세 시세 좀",
+     "checks": [],
+     "call": {
+      "none": 1
+     }
+    },
+    {
+     "t": "인천 미추홀구 주안동",
+     "checks": [],
+     "call": {
+      "tool": "area_trades",
+      "args": {
+       "kind": "villa",
+       "deal": "rent",
+       "region": "주안동"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "P5",
+   "domain": "되묻기 뒤 이어 답하기",
+   "turns": [
+    {
+     "t": "중구 59㎡ 아파트 전세",
+     "checks": [],
+     "call": {
+      "none": 1
+     }
+    },
+    {
+     "t": "대구 중구",
+     "checks": [],
+     "call": {
+      "tool": "area_trades",
+      "args": {
+       "deal": "rent",
+       "region": "중구"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "P6",
+   "domain": "되묻기 뒤 이어 답하기",
+   "turns": [
+    {
+     "t": "고덕동 30평대 아파트 최근 6개월",
+     "checks": [],
+     "call": {
+      "none": 1
+     }
+    },
+    {
+     "t": "평택 고덕동",
+     "checks": [],
+     "call": {
+      "tool": "area_trades",
+      "args": {
+       "pyeong": 30,
+       "months": 6,
+       "region": "고덕"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "P7",
+   "domain": "되묻기 뒤 이어 답하기",
+   "turns": [
+    {
+     "t": "여기 주변 토지 시세",
+     "checks": [],
+     "call": {
+      "none": 1
+     }
+    },
+    {
+     "t": "강원 홍천군 홍천읍",
+     "checks": [],
+     "call": {
+      "tool": "area_trades",
+      "args": {
+       "kind": "land",
+       "region": "홍천"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "P8",
+   "domain": "되묻기 뒤 이어 답하기",
+   "turns": [
+    {
+     "t": "근처 오피스텔 최근 3년 매매",
+     "checks": [],
+     "call": {
+      "none": 1
+     }
+    },
+    {
+     "t": "광주 서구 치평동",
+     "checks": [],
+     "call": {
+      "tool": "area_trades",
+      "args": {
+       "kind": "offi",
+       "months": 36,
+       "region": "치평동"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "P9",
+   "domain": "이어 묻기",
+   "turns": [
+    {
+     "t": "대구 수성구 범어동 34평 아파트 전세 얼마야",
+     "checks": [],
+     "call": {
+      "tool": "area_trades",
+      "args": {
+       "py": 34,
+       "deal": "rent"
+      }
+     }
+    },
+    {
+     "t": "매매는?",
+     "checks": [],
+     "call": {
+      "tool": "area_trades",
+      "args": {
+       "py": 34,
+       "deal": "sale"
+      }
+     }
+    },
+    {
+     "t": "최근 6개월로",
+     "checks": [],
+     "call": {
+      "tool": "area_trades",
+      "args": {
+       "py": 34,
+       "deal": "sale",
+       "months": 6
+      }
+     }
+    },
+    {
+     "t": "만촌동은?",
+     "checks": [],
+     "call": {
+      "tool": "area_trades",
+      "args": {
+       "py": 34,
+       "deal": "sale",
+       "region": "만촌동"
+      }
+     }
+    },
+    {
+     "t": "평수 상관없이 전체로 보여줘",
+     "checks": [],
+     "call": {
+      "args": {
+       "py": null,
+       "pyeong": null,
+       "region": "만촌동"
+      }
+     }
+    },
+    {
+     "t": "상가는 얼마야",
+     "checks": [],
+     "call": {
+      "args": {
+       "region": "만촌동"
+      }
+     }
+    },
+    {
+     "t": "다시 아파트 59㎡ 월세",
+     "checks": [],
+     "call": {
+      "tool": "area_trades",
+      "args": {
+       "kind": "apt",
+       "deal": "rent",
+       "region": "만촌동"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

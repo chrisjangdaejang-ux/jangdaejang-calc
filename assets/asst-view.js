@@ -243,6 +243,19 @@
     if (note) note.miss = miss;
     return rows.map(r => { const o = vYear(r.by); return Object.assign({}, r, { by: o !== BAD && o ? [o] : byOf(kr(r)), hh: hhOf(kr(r)), hw: wantHh && SC ? [...(SC.hh.get(key(kr(r))) || [])][0] || null : null }); });   // hw = 확정하지 못한 세대수 후보(이름으로만 이어진 값) — 조건을 거르는 데는 쓰지 않고, 빠진 단지를 알려 주는 데만
   }
+  /** 이 거래 자료를 정말 받았는지 → { st: 'ok'|'lost'|'none'|'na', miss: [못 받은 해], last: 자료 끝 날 }. tradesFor 가 빈 값을 줄 때 '거래 없음'인지 '못 받음'인지 가림.
+      판정은 trade-list loadSrc(#1040) 하나 — 그것이 없는 판에서는 못 받은 것으로 봄. 파일이 아예 없는 것(404)은 E.gone 이 알려 줌 */
+  async function tradesLost(k, a, E) {
+    const L = TLS(), K = L && L.KINDS[k]; if (!K || !E || !E.loadAux) return { st: 'na', miss: [], last: '' };
+    let code = ''; const E1 = Object.create(E); E1.loadAux = p => { const m = /\/(\d{5})(?:\/|$)/.exec(String(p)); if (m) code = m[1]; return Promise.resolve(null); };
+    await tradesFor(k, { region: a.region, dong: a.dong, code: a.code, raw: 1 }, E1).catch(() => null);   // 지역 코드 찾기는 tradesFor 와 같은 길로(자료는 받지 않음)
+    if (!code) return { st: 'na', miss: [], last: '' };
+    const getJ = p => Promise.resolve(E.loadAux(p)).then(j => { if (!j && E.gone && E.gone(p)) throw Object.assign(new Error('none'), { status: 404 }); return j; }), today = String(E.today || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)).replace(/\D/g, ''), LOST = { st: 'lost', rows: null };
+    if (!K.tx && !K.silv) { let st = 'ok'; try { if (!await getJ(K.file(code))) st = 'lost'; } catch (e) { st = e && e.status === 404 ? 'none' : 'lost'; } return { st, miss: [], last: '' }; }
+    const o = { getJ, getBin: E.getBin, from: a.from || L.periodFrom(today, Math.max(12, +a.months || 0) + 3).slice(0, 4) + '0101', to: a.to };
+    let S = LOST; if (L.loadSrc) S = await L.loadSrc(k, code, o).catch(() => LOST); else { const r = await L.loadTx(k, code, o).catch(() => null); if (r) S = { st: 'ok', rows: r }; else try { await getJ(K.silv ? 'silv/' + code + '/index' : 'tx/' + K.tx + '/' + code); } catch (e) { if (e && e.status === 404) S = { st: 'none', rows: null }; } }
+    const R = S.rows, X = (R && R.tx) || {}; return { st: S.st, miss: [...new Set([].concat((R && R.miss) || [], X.fail || []).map(String))].sort(), last: String(X.last || '').replace(/\D/g, '') };
+  }
   async function rangeRun(a, E) {
     const L = TLS(), today = String(E.today || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)).replace(/\D/g, ''), rg = L && L.rangeOf ? L.rangeOf(a.from, a.to, today) : null;
     if (!rg) return { ok: false, why: 'args', value: { msg: '기간이 맞지 않아요 — from(시작)이 to(끝)보다 앞이고 오늘보다 뒤가 아니어야 해요. 다시 확인해 부르세요' } };
@@ -250,6 +263,7 @@
     const y0 = (+today.slice(0, 4) - Math.ceil(back / 12)) + '0101';   // 받을 첫 날 — 아래 표가 '이날부터 자료가 있음'으로 쓰는 날과 같은 값 하나
     const T = await tradesFor(a.k, Object.assign({}, a.AB || {}, { code: a.code, region: a.region, dong: a.dong, sub: a.sub, raw: 1, since: y0 }), E).catch(() => null);
     if (!T || !Array.isArray(T.rows)) return { ok: false, why: 'nodata', value: { msg: '이 지역 거래 목록을 지금 받지 못했어요. 0건이라고 말하지 말고 자료를 받지 못했다고 밝히세요' } };
+    if (!T.rows.some(r => String(r.date) >= rg.from && String(r.date) <= rg.to) && (await tradesLost(a.k, { region: a.region, dong: a.dong, code: a.code, from: rg.from, to: rg.to }, E).catch(() => ({ st: 'lost' }))).st === 'lost') return { ok: false, why: 'nodata', value: { msg: '이 지역 전체 거래 자료를 지금 받지 못했어요(요약 목록에는 이 기간 거래가 없지만 전체가 아니에요). 0건이라고 말하지 마세요' } };
     const inD = r => !T.dong || T.dong.split(',').indexOf(r.dong) >= 0; let rows = T.rows, nm = '';
     if (T.dong && !rows.length && !(T.all.tx && (T.all.tx.fail || []).length) && !T.all.some(r => inD(r) || String(r.dong || '').indexOf(T.dong.replace(/동$/, '')) === 0)) return { ok: false, why: 'nomatch', value: { msg: `${T.gu} ${T.dong} 거래가 이 자료에 한 건도 없어요 — 동 이름을 확인하고, 구 전체 값으로 대신하지 마세요` } };
     if (a.name || a.jibun) { const pool = T.all.filter(inD), w = nmKey(a.name), jb = String(a.jibun || '').trim(), okN = r => (!w || (r.name && nmKey(r.name) === w)), who = r => [r.dong, r.jibun, w ? '' : r.name].filter(Boolean).join(' ');
@@ -775,7 +789,7 @@
     const line = `아래 [${lab}] 단추나 입력칸 왼쪽 📎 단추로 올려 주세요. 사진·파일은 이 기기 안에서만 읽고, 집예보 서버를 포함해 어디에도 보내거나 저장하지 않아요.`;
     if (String(msg.hy.t || '').indexOf('📎') < 0) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n' + line;
     return true; }
-  const API = { loadFrom, colCounts, rangeRun, rangeTablesOf, docAsk, docIntent, docRead, docWanted, docRefused, DOC_RX, v1extras, condOf, saidArgs, COND_T, topicOf, shortcuts, dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
+  const API = { tradesLost, loadFrom, colCounts, rangeRun, rangeTablesOf, docAsk, docIntent, docRead, docWanted, docRefused, DOC_RX, v1extras, condOf, saidArgs, COND_T, topicOf, shortcuts, dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_AVIEW = API;
 })(typeof window !== 'undefined' ? window : globalThis);

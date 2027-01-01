@@ -8,8 +8,12 @@
   function run(a, E) {
     const J = JG(); if (!J) return { ok: false, why: 'nodata' };
     if (!(a.deposit > 0)) return { ok: false, why: 'need', need: ['deposit'], ask: { key: 'deposit', t: '전세 보증금은 얼마인가요?', why: '이걸 여쭤보는 이유: 보증기관 한도는 보증금의 80~90%와 금액 상한 중 작은 값이라 보증금이 있어야 계산할 수 있어요' } };
-    let region = a.region, reg = a.reg === 'y';
-    if (!region && a.code) { region = /^(11|28|41)/.test(String(a.code)) ? 'metro' : 'local'; if (a.reg == null && E && E.ADJ && E.ADJ.isAdjusted) reg = E.ADJ.isAdjusted('', a.gu || '', E.today, { code: a.code }) === true; }
+    /* 수도권인지는 집이 있는 곳의 지역 코드로 정함(AI 가 적은 metro/local 보다 먼저 — '부산 해운대구'를 수도권으로 계산하던 것, 1/2 실제 AI). 코드가 없으면 시·군·구 이름(gu)으로 찾음 */
+    let code = /^\d{5}$/.test(String(a.code || '')) ? String(a.code) : '', sd = '';
+    if (!code && a.gu) { const G = (E && E.G) || root.JDJ_GUIDE_CORE || req('./guide-core.js'); let x = null; try { x = G && G.extract ? G.extract(String(a.gu), { sgg: (E && E.sggList) || [], sido: (E && E.sidoList) || [] }) : null; } catch (e) { x = null; }
+      const L = x && x.region && x.region.code ? [x.region] : x && x.cityChoice && !x.cityChoice.amb && Array.isArray(x.cityChoice.districts) ? x.cityChoice.districts : []; if (L.length === 1) code = String(L[0].code); else if (L.length) sd = String(L[0].code); else if (x && x.sido) sd = ((E && E.sggList) || []).filter(g => g.sido === (x.sido.name || x.sido)).map(g => String(g.code))[0] || ''; }
+    let region = code || sd ? (/^(11|28|41)/.test(code || sd) ? 'metro' : 'local') : a.region, reg = a.reg === 'y';
+    if (code && E && E.ADJ && E.ADJ.isAdjusted) reg = E.ADJ.isAdjusted('', a.gu || '', E.today, { code }) === true;
     if (!region) return { ok: false, why: 'need', need: ['region'], ask: { key: 'region', t: '전셋집이 수도권(서울·인천·경기)인가요, 수도권 밖인가요?', why: '이걸 여쭤보는 이유: 보증 한도가 수도권 4억·지방 3.2억(HUG)처럼 달라요' } };
     const houses = a.houses == null ? 0 : +a.houses, date = a.date || (E && E.today) || undefined;
     const R = J.compare({ deposit: a.deposit, region, reg, houses, income: a.income, age: a.age, newlywed: a.newlywed === 'y', rate: a.rate, date });
@@ -23,7 +27,7 @@
       src: Object.keys(R.SRC).map(k => ({ t: R.SRC[k].org + ' — ' + R.SRC[k].title, url: R.SRC[k].url })).concat(R.rows.filter(r => r.pending).map(r => ({ t: r.official.t, url: r.official.url }))), screen: 'jeonse/#jgSec' };
   }
   const DEFS = {
-    jeonse_loan: { t: '전세대출 보증기관별 한도 비교(HUG·HF·SGI)', d: '전세대출을 얼마까지 받을 수 있는지 보증기관 3곳을 나란히. deposit 보증금 필수, code(또는 region metro/local·reg y/n), houses 0/1/2, income 부부합산 연소득·age·newlywed y·rate 금리(%) 있으면.',
+    jeonse_loan: { t: '전세대출 보증기관별 한도 비교(HUG·HF·SGI)', d: '전세대출을 얼마까지 받을 수 있는지 보증기관 3곳을 나란히. deposit 보증금 필수, gu 집이 있는 시·군·구(사용자가 말한 곳 그대로 — 수도권인지는 프로그램이 정함). 곳을 말하지 않고 수도권·지방이라고만 했을 때만 region, houses 0/1/2, income 부부합산 연소득·age·newlywed y·rate 금리(%) 있으면.',
       args: { deposit: { type: 'money', req: 1 }, code: { type: 'code' }, gu: { type: 'str' }, region: { type: 'enum', opts: ['metro', 'local'] }, reg: { type: 'enum', opts: ['y', 'n'] }, houses: { type: 'int', min: 0, max: 2 }, income: { type: 'money' }, age: { type: 'int', min: 15, max: 100 }, newlywed: { type: 'enum', opts: ['y', 'n'] }, rate: { type: 'int', min: 1, max: 15, dec: 1 }, date: { type: 'when' } },
       run }
   };

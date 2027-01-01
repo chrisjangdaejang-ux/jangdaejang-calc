@@ -199,8 +199,10 @@
   }
   async function loadKind(kind, code, from, E) {
     if (E && typeof E.parcelTx === 'function') return E.parcelTx(kind, code, from);
-    const L = TLS(); if (!L || !L.loadTx) return null;
-    return L.loadTx(kind, code, { from }).catch(() => null);
+    const L = TLS(), LOST = Object.assign([], { tx: { fail: ['전체'], years: [] } }); if (!L || !L.loadTx) return LOST;
+    /* 못 받은 것을 '거래 없음'으로 삼키지 않음: 파일이 없는 것(404)만 빈 목록 */
+    if (L.loadSrc) { const S = await L.loadSrc(kind, code, { from }).catch(() => null); return S && S.rows ? S.rows : S && (S.st === 'none' || S.st === 'na') ? [] : LOST; }
+    return (await L.loadTx(kind, code, { from }).catch(() => null)) || LOST;
   }
   /** 비교 거래를 찾을 시군구 코드: 필지 고유번호 앞 5자리(공개 자료와 같은 코드) — 자료가 없으면 이름으로 지역 색인에서 */
   async function codesOf(j, E) {
@@ -401,7 +403,7 @@
     const region = String(nm).replace(/\s*(산\s*)?\d.*$/, '');
     const pr = (j.price || []).slice(-5);
     const luAll = (landS ? landS.rows : []).map(r => perPy(r.amt, r.area)).filter(Boolean);
-    const miss = [].concat(pr.length ? [] : ['개별공시지가(공적 창구 응답 없음)'], f.jimok ? [] : ['지목·도로 접면·토지 모양(토지특성 응답 없음)'], ['같은 지번의 과거 거래(공개 실거래는 지번 일부를 가려 이 필지 거래인지 구분 못 함)'], shop ? ['실제 월세·보증금·공실(사용자에게 물어야 함)'] : [], ['상권·유동 인구·개발 계획(이 답에는 조회하지 않음)']);
+    const miss = [].concat(lostTx ? ['주변 실거래 일부(자료를 지금 받지 못함 — 거래가 없다는 뜻이 아님)'] : [], pr.length ? [] : ['개별공시지가(공적 창구 응답 없음)'], f.jimok ? [] : ['지목·도로 접면·토지 모양(토지특성 응답 없음)'], ['같은 지번의 과거 거래(공개 실거래는 지번 일부를 가려 이 필지 거래인지 구분 못 함)'], shop ? ['실제 월세·보증금·공실(사용자에게 물어야 함)'] : [], ['상권·유동 인구·개발 계획(이 답에는 조회하지 않음)']);
     const bundle = {
       종류: '근거 묶음 — 이 질문의 대상 물건 자료(집예보 조회). 이 값과 이 값으로 한 계산만 숫자로 쓰고, 금액은 여기 적힌 글자 그대로(예: 3억 6,000만 원) 옮기기',
       대상: { 지역: region + '(번지 가림)', 물건: KIND_T[kind] || kind, 대지_m2: land ? Math.round(land * 10) / 10 : null, 대지_출처: landNote || '건축물대장', 지목: f.jimok || null, 용도지역: zone || null,

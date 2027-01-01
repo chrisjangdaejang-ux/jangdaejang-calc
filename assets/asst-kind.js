@@ -182,7 +182,7 @@
     const u = (used || []).join(' ');
     for (const w0 of String(t || '').replace(/[?!？！.,~…'"“”‘’()]/g, ' ').split(/\s+/)) {
       const w = w0.replace(/(에서|으로|로|은|는|이|가|을|를|의|에|도|만)$/, '');
-      if (w.length < 2 || u.indexOf(w) >= 0 || /(시|군|구)$/.test(w)) continue;
+      if (w.length < 2 || u.indexOf(w) >= 0 || /(시|군|구)$/.test(w) || kindKey(w)) continue;   // '구례군 토지 시세'의 '토지'(종류)를 토지면으로 읽지 않음
       const hit = ds.filter(d => d === w + '읍' || d === w + '면' || d === w + '동');
       if (hit.length === 1) return hit[0];
     }
@@ -219,10 +219,11 @@
     const TL = (E.tlist ? await Promise.resolve(E.tlist()).catch(() => null) : null) || TLOF();
     if (!TL || !TL.loadTx || !E.loadDoc) return null;
     const getJ = p => { const i = p.lastIndexOf('/'); return E.loadDoc(p.slice(0, i), p.slice(i + 1)); };
-    const idx = await getJ('tx/land/' + code).catch(() => null); if (!idx || !idx.to) return null;
+    const LOST = { lost: 1 };   // 개별 거래 자료를 못 받음 — 부르는 쪽이 밝힘
+    const idx = await getJ('tx/land/' + code).catch(() => null); if (!idx || !idx.to) return E.gone && E.gone('tx/land/' + code) ? null : LOST;
     const to = String(idx.to), y0 = String(+to.slice(0, 4) - 2) + '0101';
     let all = await TL.loadTx('land', code, { idx, from: y0, to, getJ, getBin: E.getBin }).catch(() => null);
-    if (!all || !all.length || (all.tx && (all.tx.fail || []).length)) return null;   // 못 받은 해가 있으면 일부만 센 건수·값을 내지 않음
+    if (!all || !all.length || (all.tx && (all.tx.fail || []).length)) return !all || (all.tx && (all.tx.fail || []).length) ? LOST : null;   // 못 받은 해가 있으면 일부만 센 건수·값을 내지 않음
     all = all.filter(r => r.area > 0 && r.amt > 0 && inDong(r.dong, dong));
     const want = LWANT(t);
     const pool = want ? all.filter(r => r.sub === want) : all;
@@ -277,8 +278,8 @@
     const place = `${gu}${dong ? ' ' + dong : ''}`;
     const link = { t: `${place} ${KLINK[k][0]} 더 보기`, href: KLINK[k][1] + (KLINK[k][1].indexOf('?') >= 0 ? '&' : '?') + 'cg=' + code };
     if (E.tlist) await Promise.resolve(E.tlist()).catch(() => null);
-    if (k === 'land' && !D && !periodOf(t, today).cal) { const LA0 = await landRecent(t, E, code, dong, place, link, `출처: ${KSRC[k]}(해제 신고 제외) · 계약일 기준 · 지번은 공개 자료대로 일부 가림`); if (LA0) return LA0; }   // 지목 묶음 파일이 없어도 개별 거래 자료로
-    if (!D) return { kind: 'kind_nofile', card: { head: `${place} ${lab} 공개 거래 자료가 아직 없어요`, ex: `국토교통부 공개 실거래에서 이 지역 ${lab} 거래를 아직 받지 못했거나 신고된 거래가 없어요. 숫자를 짐작해서 드리지 않을게요.`, asOf: `출처: ${KSRC[k]}` }, links: [link], next: '다른 지역이나 다른 종류로 볼까요?' };
+    if (k === 'land' && !D && !periodOf(t, today).cal) { const LA0 = await landRecent(t, E, code, dong, place, link, `출처: ${KSRC[k]}(해제 신고 제외) · 계약일 기준 · 지번은 공개 자료대로 일부 가림`); if (LA0 && !LA0.lost) return LA0; }   // 지목 묶음 파일이 없어도 개별 거래 자료로
+    if (!D) return { kind: 'kind_nofile', card: { head: E.gone && E.gone(KIND_FILE[k] + '/' + code) ? `${place} ${lab} 공개 거래 자료가 아직 없어요` : `${place} ${lab} 거래 자료를 확인하지 못했어요`, ex: `국토교통부 공개 실거래에서 이 지역 ${lab} 거래를 아직 받지 못했거나 신고된 거래가 없어요. 숫자를 짐작해서 드리지 않을게요.`, asOf: `출처: ${KSRC[k]}` }, links: [link], next: '다른 지역이나 다른 종류로 볼까요?' };
     const to = String(D.to || (D.hist && D.hist.to) || '').replace(/\D/g, '').slice(0, 6) || String(today || '').replace(/\D/g, '').slice(0, 6);
     /* 대표 12/21 21:30 '최근 3년 중간값을 시세라고 하면 안 된다' — 기간을 말하지 않으면 시세(가운데 값)는 최근 1년 기준만(전에는 6개월) */
     const P = (p => p.said ? p : Object.assign(p, { mo: 12 }))(periodOf(t, today));
@@ -336,7 +337,8 @@
     }
     if (k === 'land') {
       const LA = await landRecent(t, E, code, dong, place, link, asOf);
-      if (LA) return LA;
+      if (LA && !LA.lost) return LA;
+      const lostT = LA && LA.lost ? ' 개별 거래 자료는 지금 받지 못했어요(거래가 없다는 뜻이 아니에요).' : '';
       /* 연도별 원자료를 못 받았을 때만: 공개 파일 y(지목별 연도 가운데 값) 중 올해 값 — 3년 묶음(pj) 가운데 값은 시세로 쓰지 않음(대표 12/21 21:30) */
       const yr = {}; for (const j of Object.keys(D.y || {})) { const L = (D.y[j] || []).filter(x => Array.isArray(x) && x[1] > 0 && x[2] > 0); const z = L[L.length - 1]; if (z && String(z[0]) === to.slice(0, 4)) yr[j] = z; }
       const yrows = Object.keys(yr).map(j => [j, yr[j][1], yr[j][2]]).sort((a, b) => b[1] - a[1]);
@@ -352,13 +354,13 @@
       const nAll = Object.keys(pj).reduce((s, j) => s + (pj[j][0] || 0) + (V2 ? 0 : pj[j][5] || 0), 0);
       const cnt = r => V2 ? `거래 ${f(r[1])}건${r[6] ? `(지분 ${f(r[6])}건 포함)` : ''}` : `일반 거래 ${f(r[1])}건`;
       const sp = `${ymD(D.pfrom || from0)}~${ymD(to, 1)} 계약`;
-      if (!rows.length) return { kind: 'kind_none', card: { head: `${place} 토지 거래는 ${sp} 중 지목별 가격을 낼 만큼 신고된 것이 없어요`, ex: `지분 거래까지 ${f(nAll)}건이에요. 거래가 적어 가운데 값을 내지 않았어요(짐작 금지).`, asOf }, links: [link], next: '시·군 전체나 이웃 동으로 넓혀 볼까요?' };
+      if (!rows.length) return { kind: 'kind_none', card: { head: `${place} 토지 거래는 ${sp} 중 지목별 가격을 낼 만큼 신고된 것이 없어요`, ex: `지분 거래까지 ${f(nAll)}건이에요. 거래가 적어 가운데 값을 내지 않았어요(짐작 금지).${lostT}`, asOf }, links: [link], next: '시·군 전체나 이웃 동으로 넓혀 볼까요?' };
       const want = /(^|\s)전(\s|$|은|으로|\()|밭/.test(t) ? '전' : /(^|\s)(논|답)(\s|$|은|으로|\()/.test(t) ? '답' : /임야|(^|\s)산(\s|$)/.test(t) ? '임야' : /(대지|집\s*지을|건축)/.test(t) ? '대' : '';
       const top = want && pj[want] && pj[want][2] ? [[want].concat(pj[want])] : rows.slice(0, 5);
       const line = r => [`${r[0]} · ${f(r[1])}건 · 가운데 50% 범위 ${pywL(r[2] / 1e4)}~${pywL(r[4] / 1e4)}(3.3㎡당)`, `${pywL(r[3] / 1e4)}`];
       const lead = top[0];
       return { kind: 'kind_land', card: { head: `${place} 토지 3.3㎡당 참고 값 — ${sp} 지목별 가운데 값(3년 묶음 — 최근 1년 값은 토지 화면에서 보세요)`,
-        ex: `${want ? '' : '거래가 가장 많은 '}${lead[0]}(지목) 3.3㎡당 가운데 값은 ${pywL(lead[3] / 1e4)}(㎡당 ${pywL(lead[3] / 1e4 / PY)}, ${cnt(lead)}${lead[1] < 5 ? ` · ${f(lead[1])}건 기준이라 참고용이에요` : ''})이에요.${V2 ? ' 지분 거래도 산 몫의 면적으로 ㎡당 값을 셌어요.' : ' 지분 거래는 값이 달라서 따로 셌어요.'} 땅은 같은 동이라도 도로·모양·용도지역에 따라 값 차이가 커요. 필지별 거래 목록은 토지 화면에서 보세요.`,
+        ex: `${want ? '' : '거래가 가장 많은 '}${lead[0]}(지목) 3.3㎡당 가운데 값은 ${pywL(lead[3] / 1e4)}(㎡당 ${pywL(lead[3] / 1e4 / PY)}, ${cnt(lead)}${lead[1] < 5 ? ` · ${f(lead[1])}건 기준이라 참고용이에요` : ''})이에요.${V2 ? ' 지분 거래도 산 몫의 면적으로 ㎡당 값을 셌어요.' : ' 지분 거래는 값이 달라서 따로 셌어요.'} 땅은 같은 동이라도 도로·모양·용도지역에 따라 값 차이가 커요. 필지별 거래 목록은 토지 화면에서 보세요.${lostT}`,
         ex2: top.map(line), asOf: `${asOf} · 지목별 가운데 값(${V2 ? '지분 거래 포함' : '지분 거래 제외'})` }, links: [link], next: '전·답·임야·대지 중 어떤 땅인지, 또는 용도지역을 알려 주시면 그 기준으로 다시 볼게요.', quick: ['전(밭)', '답(논)', '임야', '대지'] };
     }
     let all = [];

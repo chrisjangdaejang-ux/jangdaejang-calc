@@ -116,7 +116,7 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
   /* ②-3 region_rank 가격대 0건이면 다른 종류로 이어 찾으라는 안내(대표 7문 '주변 비슷한 가격') */
   {
     const src = fs.readFileSync(path.join(ROOT, 'assets', 'assistant-tools.js'), 'utf8');
-    check('region_rank 가격대 0건 → nonres_rank(오피스텔·빌라·상가) 안내', /이 가격대 아파트 거래가 없어요\. 같은 지역·같은 가격대의 오피스텔·빌라·상가는 nonres_rank/.test(src));
+    check('region_rank 가격대 0건 → nonres_rank(오피스텔·빌라·상가) 안내', /조건에 모두 맞는 아파트를 찾지 못했어요[^.]*\. 같은 지역·같은 가격대의 오피스텔·빌라·상가는 nonres_rank/.test(src));
   }
   /* ②-4 앞 답의 도구 근거를 다음 턴 문맥으로(asst-card turnsOf — hy.facts) */
   {

@@ -116,7 +116,7 @@
     const rows = [[`원리금균등(매달 같은 금액)`, `월 ${W(c.eq)}`, `총이자 ${won(c.eq_interest)}`], ['원금균등(첫 달 → 마지막 달)', `월 ${W(c.pr_first)} → ${W(c.pr_last)}`, `총이자 ${won(c.pr_interest)}`], ['만기일시(이자만 내다가 만기에 원금)', `월 이자 ${W(c.io)}`, `총이자 ${won(c.io_interest)}`]];
     const alt = said ? [] : [3.5, 4.5, 5].map(x => { const z = calc(x); return { rate_pct: x, eq_month: r1(z.eq) }; });
     return { ok: true, value: { principal: P, years: y, grace_months: gr || undefined, rate_pct: R, type: t, month: r1(t === 'pr' ? c.pr_first : t === 'bl' ? c.io : c.eq), month_say: t === 'pr' ? `첫 달 ${W(c.pr_first)}, 마지막 달 ${W(c.pr_last)}` : `월 ${W(t === 'bl' ? c.io : c.eq)}`, total_interest: Math.round(t === 'pr' ? c.pr_interest : t === 'bl' ? c.io_interest : c.eq_interest), grace_say: gr ? `처음 ${gr}개월은 이자만 월 ${W(c.io)}` : undefined, rows, other_rates: alt.length ? alt : undefined },
-      basis: [`원금 ${won(P)} · ${y}년(${n}개월)${gr ? ` · 거치 ${gr}개월` : ''} · 연 ${R}% · ${NM[t]}`, '월 상환액 = 원금 × 월금리 ÷ (1 − (1 + 월금리)^−개월수)'], asOf: '계산식 — 입력한 조건 그대로', assume: (said ? [] : ['금리를 말하지 않아 연 4%로 계산했어요(3.5·4.5·5%일 때 값도 함께)']).concat(a.years_free === 'y' ? [`기간을 말하지 않아 ${y}년으로 계산했어요`] : []), src: [], screen: 'loan/' };
+      basis: [`원금 ${won(P)} · ${y}년(${n}개월)${gr ? ` · 거치 ${gr}개월` : ''} · 연 ${R}% · ${NM[t]}`, '월 상환액 = 원금 × 월금리 ÷ (1 − (1 + 월금리)^−개월수)'], asOf: '계산식 — 입력한 조건 그대로', assume: (said ? [] : ['금리는 연 4%로 보고 계산했어요(3.5·4.5·5%일 때 값도 함께)']).concat(a.years_free === 'y' ? [`갚는 기간은 ${y}년으로 보고 계산했어요`] : []), src: [], screen: 'loan/' };
   }
 
   /** 한 말 속 금액마다 이름 붙이기 → [{ v 만 원, k: 무슨 돈(loan|price|own|income|deposit|pay|''), st: 지금 유효한지(now|off|paid|'') }] — 둘은 서로 다른 것이라 따로 읽음('현재 6억짜리 아파트'의 6억은 지금 값이지만 집값) */
@@ -205,7 +205,7 @@
     const yr = Y0.v, rt = R0.v, ty = T0.v; const s1 = fix('years', yr, '기간(년)') || fix('rate', rt, '금리(%)'); if (s1) return s1;
     if (ty.length === 1) a.type = ty[0]; else if (ty.length && ty.indexOf(a.type) < 0) a.type = ty[0]; else if (!ty.length) delete a.type;
     if (!rt.length && a.rate != null) delete a.rate;   // 말하지 않은 금리는 AI 가 정하지 않음 → 도구가 연 4% 가정과 다른 금리 값을 함께 밝힘
-    if (!yr.length && a.years != null) a.years_free = 'y';
+    if (!yr.length && a.years != null && !years(o.now).concat(...(o.before || []).filter(loanish).map(years)).some(v => Math.abs(v - a.years) < 1e-6)) a.years_free = 'y'; else delete a.years_free;   // 말한 기간을 '말하지 않아'라고 하지 않음
     const g = GR.v; if (g.length) a.grace = g[0]; else delete a.grace;
     return { args: a };
   }

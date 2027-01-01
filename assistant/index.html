@@ -140,6 +140,7 @@
 <script src="../assets/comm-bldg.js?v=3"></script>
 <script src="../assets/asst-tool-comm.js?v=4"></script>
 <script src="../assets/asst-req.js?v=1"></script>
+<script src="../assets/asst-contract.js?v=1"></script>
 <script src="../assets/asst-tool-commloan.js?v=1"></script>
 <script src="../assets/jeonse-guar.js?v=1"></script>
 <script src="../assets/asst-tool-jeonse.js?v=1"></script>
@@ -778,7 +779,8 @@ html body.gchat-on .jtab{display:flex!important}
   var prefs = A.loadPrefs(st), plans = A.loadPlans(st), draft = null;
   var IX = null, QA = null, M = null, NEWS = null, MSGS = null, LOADERR = false;
   var T = function (n, p) { try { window.JDJ && JDJ.track && JDJ.track(n, p || {}); } catch (e) {} };
-  function J(u) { return fetch(u, { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
+  var GONE = {};   /* 파일이 아예 없음(404) — 못 받은 것과 나눔 */
+  function J(u) { return fetch(u, { cache: 'no-cache' }).then(function (r) { if (r.status === 404) GONE[u] = 1; else if (r.ok) delete GONE[u]; return r.ok ? r.json() : null; }).catch(function () { return null; }); }
   function warnSave(ok) { if (!ok) $('stwarn').hidden = false; }
   function consent() { return MEM.consent(LSO); }
   function watchAll() { if (!WC) return []; try { return WC.parse(LSO ? LSO.getItem(WC.KEY) : '[]'); } catch (e) { return []; } }
@@ -981,6 +983,7 @@ html body.gchat-on .jtab{display:flex!important}
       loadSido: function (sid) { return /^s\d\d$/.test(String(sid)) ? (UNITS['sd' + sid] || (UNITS['sd' + sid] = J(RAW + sid + '.json').then(function (j) { if (!(j && Array.isArray(j.units) && j.units.length)) delete UNITS['sd' + sid]; return (j && j.units) || []; }))) : Promise.resolve([]); },   /* 지역 순위(region_rank) */
       loadNR: function (f, code) { var k = 'nr' + f + code; return /^(comm|bmap|land|offi|villa|house|rent|rent\/v|rent\/o|rent\/d)$/.test(String(f)) && /^(\d{5}|index)$/.test(String(code)) ? (UNITS[k] || (UNITS[k] = J(RAW + f + '/' + code + '.json').then(function (j) { if (!j) delete UNITS[k]; return j || null; }))) : Promise.resolve(null); },   /* 비주거 순위(nonres_rank — 58 문서 3순위) */
       forget: function (p) { p = String(p); delete UNITS['ax' + p]; delete UNITS['sd' + p]; var i = p.lastIndexOf('/'); if (i > 0) delete UNITS['nr' + p.slice(0, i) + p.slice(i + 1)]; },   /* 개수가 색인과 다른 파일은 기억을 버리고 다음에 다시 받음 */
+      gone: function (p) { return !!GONE[RAW + p + '.json']; },
       loadAux: function (p) { var k = 'ax' + p, RE = (window.JDJ_ADATA && window.JDJ_ADATA.AUX_RE) || /^(poi\/s\d\d|s\d\d_xy)$/; return RE.test(String(p)) ? (UNITS[k] || (UNITS[k] = J(RAW + p + '.json').then(function (j) { var e = function (x) { return x && typeof x === 'object' && !Object.keys(x).length; }; if (!j || e(j) || e(j.units) || e(j.u) || e(j.b)) delete UNITS[k]; return j || null; }))) : Promise.resolve(null); },   /* 빈 응답은 기억하지 않고 다음에 다시 받음 · 예산·통근 단지 찾기(budget_search): 역 위치·단지 위치 공개 자료 · 모든 자료 연결(12/15 — future_value·supply_info·danji_facility·future_plans 덧붙임: asst-data-tools.js AUX_RE 허용 목록의 공개 파일만) */
       loadUnits: function (code) { return UNITS[code] || (UNITS[code] = J(RAW + 'price/' + code + '.json').then(function (j) { return (j && j.units) || []; })); },
       /* 단지 전세·전세가율(recent_trades jeonse·jeonseRatio — 12/16 coverage-v1 '은마 전세가율'): 공개 전월세 자료. 단지 조각 rent/q/{구}/{(동|이름) 해시 % 8}.json 먼저(asst-card.js rentQ·guide.js rentDj 와 같은 식), 없으면 구 파일 */
