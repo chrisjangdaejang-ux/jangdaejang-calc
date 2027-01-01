@@ -15330,7 +15330,8 @@ function pushDailyTargetsPlan(rows, fixedId, ledger, mid, msha, o) {
   Object.keys(same).forEach(g => { const L = same[g];
     const ap = L.filter(x => isApp(x.r) && live(x.r) && !rest(x.r) && (isO(x.r) || !held[key(x.r)] && (tries[key(x.r)] || 0) < DYC_TRY))[0], me = L.filter(x => o && o.mine && o.mine[key(x.r)])[0];
     const web = ap ? [] : L.filter(x => !isApp(x.r) && !isO(x.r) && live(x.r) && !held[key(x.r)] && (tries[key(x.r)] || 0) < DYC_TRY), lo = Math.min.apply(null, web.map(x => tries[key(x.r)] || 0)), wb = web.length ? pushAcctBest(web.filter(x => (tries[key(x.r)] || 0) === lo), o && o.lat, o && o.now || Date.now()) : null;   // 앱이 못 받을 때 대신 받을 브라우저도 한 곳만
-    const keep = got[g] || me && key(me.r) || ap && key(ap.r) || wb && key(wb.r) || ''; if (keep) L.forEach(x => { if (key(x.r) !== keep && !isO(x.r)) off[key(x.r)] = 1; }); });
+    const ow = L.filter(x => isO(x.r) && live(x.r) && !rest(x.r))[0];   // 묶인 것 가운데 대표 기기가 있으면 대표 원고를 받으므로 나머지에는 공용 원고를 안 보냄
+    const keep = ow && key(ow.r) || got[g] || me && key(me.r) || ap && key(ap.r) || wb && key(wb.r) || ''; if (keep) L.forEach(x => { if (key(x.r) !== keep && !isO(x.r)) off[key(x.r)] = 1; }); });
   (Array.isArray(rows) ? rows : []).forEach((r, i) => { const a = String(r[9] || ''); if (!r[0] || !PUSH_ACCT.test(a)) return; acOf[String(r[0])] = a; if (live(r) && !off[key(r)]) (grp[a] = grp[a] || []).push({ r: r, i: i, n: tries[String(r[0])] || 0 }); });
   (o && o.claims || []).forEach(c => { if (['released', 'gone', 'failed', 'rejected'].indexOf(c.st) >= 0) return; const a = c.ac || acOf[c.k]; if (a) done[a] = 1; });
   Object.keys(grp).forEach(a => { const L = grp[a], can0 = L.filter(x => !held[String(x.r[0])] && x.n < DYC_TRY), web = can0.filter(x => !rest(x.r)), can = web.length ? web : can0, lo = Math.min.apply(null, can.map(x => x.n));
@@ -15777,9 +15778,10 @@ function pushSame(b) {
   if (!isAppRow(rows[a]) || !pushProofOk(rows[a], 'same|' + b.w + '|' + b.n, b.pd)) return { ok: false, code: 'unproven', err: '같은 기기인지 확인하지 못했어요.' };
   if (w < 0) return { ok: true, n: 0 };   // 브라우저 알림이 이미 꺼짐
   if (isAppRow(rows[w]) || !pushProofOk(rows[w], 'same|' + b.n, b.s)) return { ok: false, code: 'unproven', err: '같은 기기인지 확인하지 못했어요.' };
-  const g0 = String(rows[a][10] || ''), g = /^g[0-9a-f]{24}$/.test(g0) ? g0 : 'g' + hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + '|' + b.n, Utilities.Charset.UTF_8)).slice(0, 24);
+  const grp = r => { const v = String(r[10] || ''); return /^g[0-9a-f]{24}$/.test(v) ? v : ''; }, g0 = grp(rows[a]), g1 = grp(rows[w]);   // 어느 쪽이든 이미 있는 표시를 이어 쓰고, 둘 다 있으면 하나로 합침(앱을 다시 깔아도 예전에 묶인 브라우저가 떨어지지 않게)
+  const g = g0 || g1 || 'g' + hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + '|' + b.n, Utilities.Charset.UTF_8)).slice(0, 24);
   if (sh.getRange(1, 11).getValue() !== '같은폰') sh.getRange(1, 11).setValue('같은폰');
-  sh.getRange(a + 2, 11).setValue(g); sh.getRange(w + 2, 11).setValue(g);
+  rows.forEach((r, i) => { if (i === a || i === w || (g1 && g1 !== g && grp(r) === g1)) { if (grp(r) !== g) sh.getRange(i + 2, 11).setValue(g); } });
   return { ok: true, n: 1 };
 }
 /* 앱 기기 중요 알림(18:10~20:49) — 지역 코드를 따로 동의해 적어 둔 앱 기기만. 웹 기기는 pushList(mode u) 그대로. 기기마다 하루 한 번(먼저 적고 내줌) */
