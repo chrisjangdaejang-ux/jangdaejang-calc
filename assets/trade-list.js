@@ -452,7 +452,7 @@
     let m = new RegExp(`(${YR})\\s*(\\d{1,2})\\s*월?\\s*(?:부터|에서|~|∼|〜|-|–)\\s*(?:(${YR})\\s*)?(\\d{1,2})\\s*월`).exec(s);
     if (m && okM(m[2]) && okM(m[4])) { const a = yk(m[1]), b = m[3] ? yk(m[3]) : a; if (a === b && +m[2] <= +m[4]) return `${a}-m${p2(m[2])}~${p2(m[4])}`; if (a !== b) return `${a}-m${p2(m[2])}|${b}-m${p2(m[4])}`; }
     m = new RegExp(`(재작년|${YR})`).exec(/재작년/.test(s) ? s.slice(s.indexOf('재작년')) : s);
-    const ROLL = /(최근|동안|연속|별)/, half = /(상|하)반기(?!별)/.exec(s), qt = /(최근\s*)?([1-4])\s*(?:\/\s*4\s*)?분기(?!\s*(?:동안|연속|별|간|치))/.exec(s), q = qt && !qt[1] ? qt[2] : '';
+    const ROLL = /(최근|동안|연속|별)/, half = /(상|하)반기(?!별)/.exec(s), qt = /(최근\s*)?(?<!\d)([1-4])\s*(?:\/\s*4\s*)?분기(?!\s*(?:동안|연속|별|간|치))/.exec(s), q = qt && !qt[1] ? qt[2] : '';
     if (m) { const y = yk(m[1]), after = s.slice(s.indexOf(m[1]) + m[1].length), mo = /^\s*(?:도|의|에)?\s*(\d{1,2})\s*월/.exec(after) || /^[^\d]{1,12}?(?<!\d)(\d{1,2})\s*월(?!세)/.exec(after);
       return half ? `${y}-${half[1] === '상' ? 'h1' : 'h2'}` : q ? `${y}-q${q}` : mo && okM(mo[1]) ? `${y}-m${p2(mo[1])}` : y; }
     if (/지지난\s*달/.test(s)) return 'ppm';
