@@ -171,9 +171,10 @@
     /* 빌리는 돈(nloan): '대출 3억 받아서 30년 갚을 때 월 얼마'·'주담대 2억 5천'·'대출금 3억 집값 5억'의 3억은 집값이 아님 — 집값으로 읽어 '3억 원 집이면 담보 상한 2억 1,000만 원'을 보여 주던 것(#982 L20-11).
        이미 있는 대출이면('대출 2억 남았어·있어') 잔액(dbal). 금액 바로 뒤가 집이면('대출 6억 집') 집값 그대로 */
     { const af4 = raw.slice(m.i + m.s.length, m.i + m.s.length + 14).replace(/\s/g, ''), house = /^(원)?(짜리|(?:집|아파트|주택|빌라|오피스텔|상가|건물|매물)(?!값|가격|시세))/.test(af4);
-      const lb = !house && !/(원리금|이자|상환액|납입액)/.test(before) && /(대출|대출금|대출금액|대출원금|대출한도|주담대|융자|융자금)(은|는|이|가|도|을|를|로|으로)?(총|약|딱|한|최대|대략)?$/.test(before);
+      const out0 = /^(원)?(은|는|도|정도는?|까지는?)?(빼고(봐|계산|생각|보|해|알려|따져)|빼줘|빼주|제외|계산에서빼|넣지말|치지말|포함하지말|포함안)/.test(raw.slice(m.i + m.s.length, m.i + m.s.length + 16).replace(/\s/g, ''));   // '대출 5천은 제외하고' — 빼 달라는 말이 먼저(아래 excl)
+      const lb = !house && !out0 && !/(원리금|이자|상환액|납입액)/.test(before) && /(대출|대출금|대출금액|대출원금|대출한도|주담대|융자|융자금)(은|는|이|가|도|을|를|로|으로)?(총|약|딱|한|최대|대략)?$/.test(before);
       if (lb) return /^(원)?(정도|쯤)?(이|가|은|도)?(있|남았|남은|남아)/.test(af4) ? 'dbal' : 'nloan';
-      if (!house && /(^|[^가-힣])원금(은|는|이|을)?(총|약)?$/.test(before.replace(/.*\d/, '')) && /(대출|금리|이자|상환|원리금|균등)/.test(raw)) return 'nloan'; }
+      if (!house && !out0 && /(^|[^가-힣])원금(은|는|이|을)?(총|약)?$/.test(before.replace(/.*\d/, '')) && /(대출|금리|이자|상환|원리금|균등)/.test(raw)) return 'nloan'; }
     /* '부모님이 주실 수도 있는 1억은 빼고 봐줘'·'대출 5천은 제외하고' — 계산에서 빼 달라는 금액(excl)은 집값·현금 어느 칸에도 넣지 않아요
        (engine #174 PR #281 ChatGPT 독립 시험: 제외 요청한 1억을 집값으로 읽어 '1억 원 집이면'을 보여 주던 것) */
     if (/^(원)?(은|는|도|정도는?|까지는?)?(빼고(봐|계산|생각|보|해|알려|따져)|빼줘|빼주|제외|계산에서빼|넣지말|치지말|포함하지말|포함안)/.test(raw.slice(m.i + m.s.length, m.i + m.s.length + 16).replace(/\s/g, ''))) return 'excl';   // '보증금 2억 빼서 매수'(꺼내 쓰는 돈)는 제외가 아니에요
@@ -773,6 +774,15 @@
   const LOAN_Q = f => (/(한도|LTV|DSR|빌릴|빌려|몇프로|몇퍼센트)/i.test(f) || /(대출|융자|담보)\S{0,6}(얼마|가능|되나|될까|되요|돼요|돼\?|되\?|나와|나올|나오|받을|받으|받아|몇|어떻게|\?)/.test(f))
     && !/(월상환|원리금|상환액|이자(가|는)?얼마|이자차이|금리(가|는)?(얼마|오르|내리))/.test(f) && !/(정정|잔액|잔금)/.test(f);
   function scopeOfText(t) { const DS = DSC(); if (!DS) return null; try { const st = DS.read([String(t || '')], { G: API }); return DS.blockOf(st) ? st : null; } catch (e) { return null; } }
+  /** 글에서 '빌릴 돈'(nloan) 금액과 바로 붙은 대출 낱말만 지운 글 */
+  function newLoanOut(text, slots) {
+    const raw = spokenFix(String(text || '').replace(/\s+/g, ' ').trim()).text, L = (slots && slots.moneys) || []; if (!L.some(x => x.role === 'nloan')) return String(text || '');
+    const ms = moneys(raw); if (ms.length !== L.length) return String(text || '');
+    let out = '', at = 0; ms.forEach((m, i) => { if (L[i].role !== 'nloan') return;
+      out += raw.slice(at, m.i).replace(/(?:(?:주택\s*)?담보\s*)?(?:대출|주담대|융자|원금)\s*(?:원금|금액|금|한도)?\s*(?:은|는|이|가|도|을|를|로|으로)?\s*(?:총|약|딱|한|최대|대략)?\s*$/, ' ');
+      at = m.i + m.s.length; const a = /^\s*(?:원)?\s*(?:을|를|만|정도|쯤)?\s*(?:대출|주담대|융자)/.exec(raw.slice(at)); if (a) at += a[0].length; });
+    return out + raw.slice(at);
+  }
   function chatStart(text, D, ctx, mem) {
     const r = classify(text, D, ctx);
     if (r.top && DSC() && DSC().HOUSE_LOAN_SC[r.top.id] && LOAN_Q(String(text || '').replace(/\s/g, '')) && scopeOfText(text)) { r.blocked = r.top.id; r.top = null; }   // calc #385 — 대출을 묻는 말만(상가 취득세·부대비용 질문은 그대로)
@@ -784,8 +794,9 @@
     /* 말한 새 대출 금리('금리 4.5%로')는 계산 카드에도 — AI 본문(loan_limit rate)과 같은 금리. 기존 대출 금리는 넣지 않음(calc #385 H1) */
     if ((sc.ask || []).indexOf('lrate') >= 0 && st.a.lrate == null) { const D = DSC(), rt = D && D.ratesOf ? D.ratesOf(text).nw : null; if (rt != null) { st.a.lrate = rt; st.from.lrate = '대화'; } }
     /* 기존 대출이 있다는데 1년 원리금을 모르면(잔액만·기존 금리만) 계산 카드 제목을 '빌릴 수 있어요'가 아니라 담보(LTV) 상한·소득 기준 확정 전으로(ChatGPT 12/20 06:33) */
-    const M0 = (r.slots && r.slots.money) || {}, newOnly = M0.nloan != null && M0.dbal == null && M0.jloan == null && !/(기존|다른|현재|지금|이미|남은|신용)\s*대출|마통|마이너스/.test(String(text || ''));   // 새로 빌릴 돈만 말한 것은 '기존 대출 있음'이 아님
-    { const D = DSC(); if (!newOnly && D && D.debtUnknown && D.HOUSE_LOAN_SC[sc.id]) { try { if (D.debtUnknown(D.read([String(text || '')], { G: API }))) st.a.debtUnk = 1; } catch (e) { /* 읽기 실패 — 표시만 생략 */ } } }
+    /* 새로 빌릴 돈('주담대 3억 받으면')은 '기존 대출 있음'이 아님 — 그 말만 걷어 낸 나머지 글로 기존 대출을 판단('빚이 있어요. 주담대 3억 받으면'의 빚은 남음) */
+    const restT = newLoanOut(text, r.slots);
+    { const D = DSC(); if (D && D.debtUnknown && D.HOUSE_LOAN_SC[sc.id]) { try { if (D.debtUnknown(D.read([restT], { G: API }))) st.a.debtUnk = 1; } catch (e) { /* 읽기 실패 — 표시만 생략 */ } } }
     setCityChoice(st, sc, r.slots);
     if (sc.id === 'find_home') st.nf = narrowInit(r.slots, D, '');
     else if (XB(sc)) st.nf = root.JDJ_GBUDGET.init(sc.id, r.slots, D);   // 보유 현금 + 대출로 살 수 있는 서울 아파트(assets/guide-budget.js)

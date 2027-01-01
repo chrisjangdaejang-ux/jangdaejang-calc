@@ -31,15 +31,16 @@
     const out = [], T = (r && r.tradeTables) || [], RG = r && r.value && r.value.range;
     /* 달력 기간·조건 거래(rangeRun): 금액을 읽는 글자로(67159357 → 6,715억 9,357만 원), 중간값에는 그 값을 낸 건수 */
     if (RG && RG.from && RG.to) { const sp = span8(RG.from, RG.to), kind = clean(`${RG.scope || ''} ${RG.kind || ''}`);
-      out.push({ t: RG.complete === false ? '모인 자료만의 거래 수(빠진 기간 있음)' : '이 기간 거래 수', v: `${(+RG.n || 0).toLocaleString('ko-KR')}건`, s: sp, kind, basis: '' });
-      if (RG.med > 0) out.push({ t: '이 기간 거래가 가운데값', v: won(RG.med), s: `${sp}${RG.med_n > 0 ? ` · ${(+RG.med_n).toLocaleString('ko-KR')}건` : ''}`, kind, basis: '' });
+      const lostY = [...new Set((RG.months || []).filter(m => m && m.state === '자료 못 받음').map(m => S(m.ym).slice(0, 4)))], gapT = lostY.length ? ` · ${lostY.join('·')}년 자료 못 받음(빼고 셈)` : '', nm0 = RG.complete === false ? '모인 자료만의' : '이 기간';
+      out.push({ t: RG.complete === false ? '모인 자료만의 거래 수(빠진 기간 있음)' : '이 기간 거래 수', v: `${(+RG.n || 0).toLocaleString('ko-KR')}건`, s: sp + gapT, kind, basis: '' });
+      if (RG.med > 0) out.push({ t: `${nm0} 거래가 가운데값`, v: won(RG.med), s: `${sp}${gapT}${RG.med_n > 0 ? ` · ${(+RG.med_n).toLocaleString('ko-KR')}건` : ''}`, kind, basis: '' });
       (RG.top || []).forEach((x, i) => { if (x && x.amt > 0) out.push({ t: `${i + 1}번째 거래 ${clean(`${x.dong || ''} ${x.name && !/\*/.test(x.name) ? x.name : ''}`)} 거래가`, v: won(x.amt), s: `${clean(x.date)} 계약`, kind, basis: '' }); }); }
     for (const g of T) {
       if (!g || !Array.isArray(g.months) || !Array.isArray(g.rows) || !Array.isArray(g.head)) continue;
       const kind = clean(S(g.cap).replace(/\s*기간별.*$/, ''));
       for (const [i, row] of g.rows.entries()) {
         if (!Array.isArray(row)) continue;
-        const lab = line1(row[0]), sp = fullSpan(S(row[0]).split('\n')[1] || ''), cnt = (/([\d,]+)건/.exec(S(row[1])) || [])[1];
+        const part = (/(\d{4}\.\d{2}\.\d{2})부터 센 값/.exec(S(row[1])) || [])[1], lab = line1(row[0]) + (part ? ` 가운데 ${part}부터 센` : ''), sp = part ? fullSpan(`${part}~${(/~\s*([\d.]+)/.exec(S(row[0])) || [])[1] || ''}`) : fullSpan(S(row[0]).split('\n')[1] || ''), cnt = (/([\d,]+)건/.exec(S(row[1])) || [])[1];
         if (!sp) continue;
         for (let j = 2; j < row.length; j++) {
           const v = line1(row[j]); if (!v || v === '-' || !/\d/.test(v)) continue;

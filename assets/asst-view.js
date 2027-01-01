@@ -127,6 +127,10 @@
     /* 못 받은 해: 끝 해를 못 받았으면 이 자료로 '최근 거래'를 세지 않음(옛 목록이나 '자료 없음'으로) · 앞쪽 해면 그다음 해부터 센 값이라고 밝힘(아래 loadedFrom). 달력 기간(since)은 rangeTables 가 해마다 따로 밝힘 */
     const lost = all && all.tx && Array.isArray(all.tx.fail) ? all.tx.fail.map(String).sort() : [];
     if (lost.length && !a.since && lost[lost.length - 1] >= String(endOfIdx(K, idx) || '').slice(0, 4)) all = null;
+    /* 가운데 해를 못 받았으면 끝 날부터 이어지는 해의 거래만 남김(ChatGPT #1028 HOLD: 2025년만 못 받은 36개월이 '2026.01.01부터 센 값'이라면서 2024년까지 731건을 셈 — 실제 375건).
+       아래의 값·건수·가운데값·기간 글자·최근 계약·raw 를 받는 계산이 모두 이 묶음 하나를 씀 */
+    const cutFrom = lost.length && !a.since && all && all.tx ? `${+lost[lost.length - 1] + 1}0101` : '';
+    if (cutFrom) { const tx = all.tx; all = all.filter(r => String(r.date) >= cutFrom); all.tx = tx; }
     if (!all || !all.length) {
       if (K.txOnly) return null;
       const [d1, d2] = await Promise.all([E.loadAux(K.file(code)), K.file2 ? E.loadAux(K.file2(code)) : null, (K.sup || K.supA) && L.preSupply ? L.preSupply(code, p => Promise.resolve(E.loadAux(p))) : null]);
@@ -143,16 +147,21 @@
     const amin = +a.amin > 0 ? +a.amin : 0, amax = +a.amax > 0 ? +a.amax : 0;
     const pk = typeof a.pick === 'function' ? a.pick : null;   // 아파트 평형대(공급면적 기준)처럼 전용 범위로 못 고르는 조건
     if ((amin || amax || pk) && rows.length) { const n0 = rows.length, cp = rows.capped, pd = rows.pend; if (pk) { rows = rows.filter(pk); if (cp) rows.capped = cp; if (pd) rows.pend = pd; } else rows = L.filter(rows, { amin: amin || undefined, amax: amax || undefined }); if (!rows.length && !a.raw) { const E0 = []; E0.areaNone = { other: n0 }; return E0; } }
+    /* 거래 줄만 달라는 계산(상가 시세·전세가율·수익률)은 '최근 1년·3년'이라고 이름 붙이므로, 그 기간에 못 받은 해가 있으면 줄을 주지 않음(일부만으로 낸 값을 그 기간 값이라고 하지 않게) */
+    if (a.raw && cutFrom) { const e0 = [endOfIdx(K, idx), String((all[0] && all[0].date) || '')].sort().pop(); if (cutFrom > L.periodFrom(e0, mo || 12)) return null; }
     if (a.raw) return { code, gu: ((ix.sgg || {})[code] || {}).name || '', sd: ((ix.sgg || {})[code] || {}).sido || '', all, rows, dong };
     if (!rows.length) return null;
     /* 셀 수 있는 첫 날: 연도 파일은 받은 첫 해 1월 1일(자료 시작이 더 늦으면 그날), 공개 파일은 가장 오래된 계약 달의 1일 — 고른 기간이 더 길면 표에 'O부터 센 값'으로 밝힘 */
     const fst = all.tx ? String(all.tx.first || '') : '', od = all.length ? String(all[all.length - 1].date || '') : '';
-    const okFrom = lost.length && all.tx ? `${+lost[lost.length - 1] + 1}0101` : from0, loadedFrom = all.tx ? [fst, from0, okFrom].sort().pop() : (od ? od.slice(0, 6) + '01' : '');
+    const loadedFrom = all.tx ? [fst, from0, cutFrom].sort().pop() : (od ? od.slice(0, 6) + '01' : '');
     /* 기간 끝 날 = 공개 자료 끝 날(검색 화면 trades/ 와 같음 — 연도 파일 색인의 to, 없으면 그 시·군·구 전체에서 가장 최근 계약일). 동 안 마지막 계약일부터 세면
        '최근 1년'이 화면과 달라지던 것(#654 값 일치 점검 C: 개포동 단독 AI 12건 · 검색 화면 11건) */
     const t1 = String((all.tx && all.tx.last) || '').replace(/\D/g, ''), t2 = String((all[0] && all[0].date) || '').replace(/\D/g, ''), to = t1 > t2 ? t1 : t2;   // 색인 끝 날과 실제 가장 최근 계약 중 늦은 날
-    const G = L.groups(hit.k, rows, Object.assign({ g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong, months: mo || undefined, loadedFrom, to: /^\d{8}$/.test(to) ? to : undefined }, amin ? { amin } : {}, amax ? { amax } : {}));
-    if (Array.isArray(G)) G.forEach(g => { if (g && Array.isArray(g.months)) g.cn = colCounts(L, hit.k, rows, g, /^\d{8}$/.test(to) ? to : '');
+    const G = L.groups(hit.k, rows, Object.assign({ g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong, months: mo || undefined, loadedFrom, to: /^\d{8}$/.test(to) ? to : undefined }, cutFrom && cutFrom > L.periodFrom(to, mo || 12) ? { from: cutFrom } : {}, amin ? { amin } : {}, amax ? { amax } : {}));
+    if (Array.isArray(G)) G.forEach(g => { if (g && Array.isArray(g.months)) { g.cn = colCounts(L, hit.k, rows, g, /^\d{8}$/.test(to) ? to : '');
+        /* 기간 칸의 날짜도 실제로 센 날짜로('최근 3년 2024.01.11~'이 아니라 '2026.01.01~') */
+        if (cutFrom) g.rows.forEach((row, i) => { if (L.periodFrom(to, g.months[i]) < cutFrom) row[0] = `${String(row[0]).split('\n')[0]}\n${L.dateKo(cutFrom)}~${cutFrom.slice(0, 4) === to.slice(0, 4) ? L.dateKo(to).slice(5) : L.dateKo(to)}`; });
+        if (cutFrom && typeof g.note === 'string') g.note += ` ${lost.join('·')}년 자료를 지금 받지 못해 ${L.dateKo(cutFrom)} 뒤 계약만 셌어요(그 전 거래가 없다는 뜻이 아니에요).`; }
       /* 연도 파일로 모두 센 답에 '구 전체 최근 30건 안에서 찾은 값'이라는 옛 목록 안내가 붙던 것(경주 단독 88건을 모두 세고도) */
       if (g && !rows.capped && typeof g.note === 'string') g.note = g.note.replace(/ 공개 자료에 담긴 구 전체 최근 \d+건 안에서 찾은 값이에요\./, ''); });
     if ((amin || amax || pk) && Array.isArray(G)) { const lab = String(a.alabel || '') || `${amin ? Math.round(amin * 10) / 10 + '㎡' : ''}~${amax ? Math.round(amax * 10) / 10 + '㎡' : ''}`, Kt = K.t || '';

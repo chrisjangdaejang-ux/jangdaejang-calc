@@ -22,9 +22,9 @@ const ROWS = { house: (d, i) => [+d, '가동', '단독', '1*', i % 7 ? 100 : 0, 
 function world(k, end, opt) { const K = T.KINDS[k], files = {}, all = []; let n = 0;
   for (let d = add(startOf(end, 40), 0); d <= end; d = add(d, 1)) { const y = d.slice(0, 4); n++; (files[y] = files[y] || []).push(K.silv ? [1, +d, n % 7 ? 84 : 0, 3, 40000 + n, 'b', 0, 0, 0, 100, 'e'] : ROWS[k](d, n)); all.push(d); }
   const asked = [];
-  const aux = async p => { asked.push(p); if (K.silv) { const m = /^silv\/\d{5}\/(\d{4})$/.exec(p); if (m) return (opt || {}).fail === m[1] ? null : { rows: files[m[1]] }; if (/^silv\/\d{5}\/index$/.test(p)) return { years: Object.keys(files).map(y => ({ y: +y, n: files[y].length })), c: [{ id: 1, nm: '가단지', dong: '가동', first: +all[0], last: +end }] }; return null; }
+  const aux = async p => { asked.push(p); if (K.silv) { const m = /^silv\/\d{5}\/(\d{4})$/.exec(p); if (m) return [].concat((opt || {}).fail || []).indexOf(m[1]) >= 0 ? null : { rows: files[m[1]] }; if (/^silv\/\d{5}\/index$/.test(p)) return { years: Object.keys(files).map(y => ({ y: +y, n: files[y].length })), c: [{ id: 1, nm: '가단지', dong: '가동', first: +all[0], last: +end }] }; return null; }
     return p.indexOf('tx/' + K.tx + '/') === 0 ? { y: Object.fromEntries(Object.entries(files).map(([y, L]) => [y, L.length])), from: all[0], to: end } : null; };
-  return { files, all, asked, E: { ix: IX, today: (d => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`)((opt || {}).today || add(end, 5)), loadAux: aux, getBin: async p => { const y = /(\d{4})\.json\.gz$/.exec(p)[1]; asked.push(p); return (opt || {}).fail === y ? null : Buffer.from(JSON.stringify({ r: files[y] })); } } }; }
+  return { files, all, asked, E: { ix: IX, today: (d => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`)((opt || {}).today || add(end, 5)), loadAux: aux, getBin: async p => { const y = /(\d{4})\.json\.gz$/.exec(p)[1]; asked.push(p); return [].concat((opt || {}).fail || []).indexOf(y) >= 0 ? null : Buffer.from(JSON.stringify({ r: files[y] })); } } }; }
 const clear = () => Object.keys(T.TXC).forEach(k => delete T.TXC[k]);
 /* 고치기 전 코드(E.getBin 을 쓰지 않음)도 같은 자료를 받게: 바이너리 창구를 fetch 로도 */
 const withFetch = async (W, f) => { const o = global.fetch; global.fetch = async u => { const b = /json\.gz$/.test(String(u)) ? await W.E.getBin(String(u)) : null; return { ok: !!b, arrayBuffer: async () => b, json: async () => null }; }; try { return await f(); } finally { global.fetch = o; } };
@@ -50,6 +50,35 @@ const withFetch = async (W, f) => { const o = global.fetch; global.fetch = async
     check(`${k}: 2026년 파일을 못 받으면 2027.01.01부터 센 값이라고 밝힘`, t && /2027\.01\.01부터 센 값/.test(t.rows[0][1]), t && t.rows[0]);
     W = world(k, '20270110', { fail: '2027' }); clear(); g = await at('2027-01-11', () => withFetch(W, () => V.tradesFor(k, { code: '11680', months: 12 }, W.E)));
     check(`${k}: 끝 해(2027) 파일을 못 받으면 나머지만으로 최근 거래라고 하지 않음`, g === null, g && g[0] && g[0].rows && g[0].rows[0]); }
+  /* ChatGPT #1028 HOLD 반례 그대로: 2024·2026·2027년만 받고 2025년을 못 받은 최근 36개월(끝 2027.01.10) — 731건을 세면서 '2026.01.01부터 센 값'이라고 함(맞는 수 375건).
+     값·건수·가운데값·기간 글자·목록 요약·사실표가 모두 같은 거래 묶음인지 봄. 누락이 여럿·첫 해·끝 해·누락 없음도 */
+  cur = '⑤ 못 받은 해';
+  const PI = { house: 7, villa: 7, land: 6, comm: 8, bldg: 8, indu: 8, presale: 4 }, dotD = d => `${d.slice(0, 4)}.${d.slice(4, 6)}.${d.slice(6)}`;
+  for (const k of KN) for (const [fail, from] of [[['2025'], '20260101'], [['2024', '2025'], '20260101'], [['2024', '2026'], '20270101'], [['2024'], '20250101'], [['2025', '2026'], '20270101'], [[], ''], [['2027'], null], [['2025', '2027'], null]]) {
+    const end = '20270110', W = world(k, end, { fail }), nm = `${k} ${fail.join('·') || '누락 없음'}`; clear();
+    const g = await at('2027-01-11', () => withFetch(W, () => V.tradesFor(k, { code: '11680', months: 36 }, W.E)));
+    if (from === null) { check(`${nm}: 끝 해를 못 받으면 답하지 않음`, g === null, g && g[0] && g[0].rows[0]); continue; }
+    const t = g && g.find(x => x.months), ls = g && g.find(x => x.sum), K = T.KINDS[k], recs = []; Object.entries(W.files).forEach(([y, L]) => { if (fail.indexOf(y) < 0) L.forEach(r => recs.push({ d: String(K.silv ? r[1] : r[0]), amt: r[PI[k]], sh: ({ land: 7, comm: 9, bldg: 9, indu: 9 })[k] ? r[({ land: 7, comm: 9, bldg: 9, indu: 9 })[k]] & 2 : 0 })); });
+    const fx = F.factsOf('area_trades', { ok: true, tradeTables: g || [] });
+    for (const mm of [36, 1, 3, 6, 12]) { const f0 = startOf(end, mm), f = from > f0 ? from : f0, L = recs.filter(r => r.d >= f && r.d <= end), row = t && t.rows[t.months.indexOf(mm)];
+      check(`${nm} ${mm}개월: 건수`, row && num(row[1]) === L.length, { 답: row && row.slice(0, 2), 정답: L.length });
+      check(`${nm} ${mm}개월: 기간 글자가 실제로 센 날짜`, row && row[0].indexOf('\n' + dotD(f) + '~') > 0 && /부터 센 값/.test(row[1]) === (f !== f0), row && row.slice(0, 2));
+      const lab = mm % 12 ? `최근 ${mm}개월` : `최근 ${mm / 12}년`, q = fx.filter(x => x.t.indexOf(lab + ' ') === 0), sp = `${dotD(f)}~2027.01.10 계약`; check(`${nm} ${mm}개월: 사실표 기간도 같음`, q.length && q.every(x => x.s.indexOf(sp) === 0), q[0]);
+      if (!K.rent) { const M0 = L.filter(r => !r.sh), med = Math.round(mid(M0.map(r => r.amt))), a = q.find(x => /거래가 가운데값/.test(x.t)); check(`${nm} ${mm}개월: 가운데값과 그 건수`, a && F.moneyAt(F.flatMoney(a.v))[0].v === med && num((/· ([\d,]+건)$/.exec(a.s) || [])[1]) === M0.length, { a, med, n: M0.length }); } }
+    { const f0 = startOf(end, 36), f = from > f0 ? from : f0, L = recs.filter(r => r.d >= f); check(`${nm}: 최근 계약 표의 요약도 같은 묶음`, ls && ls.sum.n === L.length && ls.note.indexOf(dotD(f) + '~') >= 0, ls && { n: ls.sum.n, 정답: L.length, note: ls.note.slice(0, 120) }); }
+    if (fail.join() === '2025') { const f = num(t && t.rows[0][1]); check(`${nm}: ChatGPT 반례 731건 아님·375건`, f === 375, f); }
+    check(`${nm}: 못 받은 해를 글로 밝힘`, !from || new RegExp(fail.join('·') + '년 자료를 지금 받지 못해').test(t.note), t && t.note);
+    clear(); const raw = await at('2027-01-11', () => withFetch(W, () => V.tradesFor(k, { code: '11680', months: 36, raw: 1 }, W.E))); check(`${nm}: 줄만 받는 계산(36개월)은 모두 받았을 때만`, from ? raw === null : raw && raw.rows.length > 1000, raw && raw.rows.length); }
+  /* 전세가율·수익률(빌라): 매매 연도 파일이 빠지면 일부만으로 낸 값을 '최근 1년·3년' 값이라고 하지 않음 */
+  for (const [fail, y1, y3] of [[[], 1, 1], [['2025'], 1, 0], [['2026'], 0, 0]]) { const end = '20270110', W = world('villa', end, { fail }), seen = []; clear();
+    const rent = [5, 6, 7].map(i => ({ date: '2026120' + i, dong: '가동', name: '다른빌라', area: 50, dep: 9000, mon: 0, renew: '신규' })), TF = async (k, a, E) => { if (k === 'vrent') return { all: rent, rows: rent, gu: '강남구', sd: '서울특별시', dong: '' }; const r = await V.tradesFor(k, Object.assign({}, a, { code: '11680' }), Object.assign({}, W.E)); seen.push([a.months, r ? r.rows.length : 0]); return r; };
+    const r = await at('2027-01-11', () => withFetch(W, () => V.leaseStats('villa', { region: '강남구' }, { today: '2027-01-11', tradesFor: TF }))); const got = m => (seen.find(x => x[0] === m) || [0, 0])[1] > 0;
+    check(`leaseStats 누락 ${fail.join() || '없음'}: 1년 ${y1}·3년 ${y3}`, got(12) === !!y1 && (y1 ? got(36) === !!y3 && r && !r.empty : r === null), { seen, r: r && r.tbl && r.tbl.cap }); }
+  /* 달력 기간(rangeRun): 못 받은 해는 달마다 '자료 못 받음', 사실표도 '모인 자료만의' 값 */
+  for (const k of KN.filter(k => !T.KINDS[k].rent)) for (const fail of [['2025'], ['2024', '2026']]) { const W = world(k, '20270110', { fail }); clear();
+    const r = await at('2027-01-11', () => withFetch(W, () => V.rangeRun({ k, from: '2024-01', code: '11680', region: '강남구' }, W.E))), v = r.ok && r.value.range, n = W.all.filter(d => d >= '20240101' && fail.indexOf(d.slice(0, 4)) < 0).length, fx = F.factsOf('area_trades', r);
+    check(`${k} 달력 기간 ${fail.join('·')} 누락`, v && v.n === n && v.complete === false && fx.filter(x => /거래 수|가운데값/.test(x.t)).every(x => /^모인 자료만의/.test(x.t) && x.s.indexOf(fail.join('·') + '년 자료 못 받음') > 0), { n: v && v.n, 정답: n, fx: fx.slice(0, 2) }); }
+  cur = '② 해 넘김';
   /* 최근 3년 짝(전세가율·수익률)은 3년 자료를 받음 */
   { const seen = []; await V.leaseStats('villa', { region: '서울 강서구', mode: 'stat' }, { today: '2027-01-02', tradesFor: async (k, a) => { seen.push(a.months); return { all: [{ date: '20261230' }], rows: [], gu: '강서구', sd: '서울특별시', dong: '' }; } }); check('3년으로 넓힌 계산은 36개월 자료를 요청', seen.indexOf(36) >= 0 && seen.indexOf(12) >= 0, seen); }
 
@@ -114,6 +143,9 @@ const withFetch = async (W, f) => { const o = global.fetch; global.fetch = async
   [['대출금 3억 집값 5억', { nloan: 30000, price: 50000 }], ['5억 집에 3억 대출', { nloan: 30000, price: 50000 }], ['대출 받아서 3억 집 사면', { price: 30000 }], ['현금 2억 있고 대출 3억 받으면', { cash: 20000, nloan: 30000 }], ['대출 2억 남았어', { dbal: 20000 }], ['대출이 2억 있어요', { dbal: 20000 }], ['기존 대출 3천만원 있어', { dbal: 3000 }], ['전세 3억 대출 얼마나 돼', { dep: 30000 }], ['대출 이자 50만원', { nloan: undefined }]]
     .forEach(([q, w]) => { const m = G.extract(q, cx).money; check(`역할: ${q}`, Object.keys(w).every(k => m[k] === w[k]), m); });
   { const st = G.chatStart('집값 6억인데 대출 3억 받으면 월 얼마', D, cx, { m: {}, from: {} }); check("새로 빌릴 돈만 말했는데 '기존 대출이 있다'고 하지 않음", st.a.price === 60000 && !st.a.debtUnk, st.a); const s2 = G.chatStart('집값 6억인데 기존 대출이 있어요. 대출 한도는?', D, cx, { m: {}, from: {} }); check('기존 대출이 있다고 한 말은 그대로', s2.a.debtUnk === 1, s2.a); }
+  for (const q of ['대출 5천은 제외하고 봐줘', '대출 5천은 빼고 계산해줘', '주담대 5천만원은 빼줘', '대출 원금 5천은 포함하지 말고 알려줘']) { const m = G.extract(q, cx).money; check(`빼 달라는 금액: ${q}`, m.excl === 5000 && m.nloan == null, m); }
+  for (const w of ['빚이 있어요', '빚이 좀 있는데', '기존 대출이 있어요', '신용대출도 있고요', '다른 대출이 있어요', '마이너스통장이 있어요']) for (const n of ['주담대 3억 받으면', '대출 3억 받으면', '3억 대출받으면', '']) { const q = `집값 6억 연봉 8천이고 ${w}. ${n} 대출 한도는?`, a = G.chatStart(q, D, cx, { m: {}, from: {} }).a; check(`기존 빚이 있다는 말은 남김: ${q}`, a.debtUnk === 1, a); }
+  for (const n of ['주담대 3억 받으면', '대출 3억 받으면', '3억 대출받으면', '주택담보대출 2억 5천 받으면', '융자 1억 받으면']) { const q = `집값 6억 연봉 8천인데 ${n} 월 얼마?`, a = G.chatStart(q, D, cx, { m: {}, from: {} }).a; check(`새로 빌릴 돈만: ${q}`, !a.debtUnk, a); }
   for (const q of ['임대차 3법이 뭐였죠?', '전월세신고제가 뭐예요', '전월세신고제 언제부터 시행됐어요?', '임대차 신고제 시행일', '전월세상한제가 뭐야']) { const r = G.infoAnswer(q, { tool: true }), s = JSON.stringify(r || ''); check(`시행일: ${q}`, r && /전월세신고제는 2021년 6월 1일/.test(s) && /2020년 7월 31일/.test(s) && !/7~8월/.test(s), r && r.ex); }
   for (const q of ['청약 가점은 어떻게 매겨져요?', '청약 가점 계산법 알려줘', '청약 가점 점수표', '가점제가 뭐예요?']) { const r = G.infoAnswer(q, { tool: true }), s = JSON.stringify(r || ''); check(`가점표: ${q}`, r && /32점/.test(s) && /35점/.test(s) && /17점/.test(s) && /84점/.test(s), r); }
 
