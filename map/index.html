@@ -3261,9 +3261,30 @@ function statRows(q){
     return `<li><button type="button" data-sth="${esc(JB.SITE + X.openHref(it, r, F.station, CT, GEO, ''))}"><b>${t}</b><small>집예보 통계 · ${it.v ? '통계 모음에서 바로 보기' : '화면 열기'}</small></button></li>`;
   });
   /* st: 역 이름 낱말 하나뿐('힐스테이트사하역'·'강남역') — 단지 이름일 수도 있어 단지도 함께 찾음(12/28 화면 실사용 시험: '힐스테이트사하역'이 승하차 통계만 나오고 단지가 안 나옴) */
-  return { only: F.only, st: !!(F.station && !(F.words || []).length), html: '<li class="bhd">집예보 통계</li>' + rows.join('') };
+  /* loose: 통계 말이 단지 이름 속 글자로만 걸림('울산 현대1차'의 '대1' — 12/30 화면 실사용 시험) → 역 이름처럼 단지도 함께 찾고, 이름이 똑같은 단지가 있으면 단지 먼저 */
+  return { only: F.only, st: !!(F.station && !(F.words || []).length) || !!(F.only && F.loose), loose: !!F.loose, html: '<li class="bhd">집예보 통계</li>' + rows.join('') };
 }
+/* 통계를 찾는 말(only)이면 어떤 갈래로 끝나든 통계 줄을 잃지 않음 — 12/30 ChatGPT 독립 QA(#994): 상가·건물·토지 종류를 고른 상태에서
+   '공실률변화율'·'건물거래량증감률'이 상가 찾기 갈래(bOnly)로 빠져 '거래가 없어요'만 나옴. 갈래마다 고치지 않고 끝난 뒤 한곳에서 지킴:
+   통계 단추가 없고 '불러오는 중'도 아니면 '…없어요/찾지 못했어요' 안내 줄을 빼고 통계 줄을 맨 위에 */
 async function runSearch(){
+  const q = $('q').value.trim(), enter = !!q && openSearchQuery === q;   // Enter 로 찾았나(찾는 중에 지워지기 전에 기억)
+  const run = runSearch0(), id = runSearchId;   // runSearch0 가 처음에 번호를 올림 — 그사이 새 찾기가 시작되면 손대지 않음
+  await run;
+  const out = $('sres');
+  if (!q || $('q').value.trim() !== q || id !== runSearchId || !out) return;
+  if (!out.innerHTML.trim()) return;   // 이미 골라서 목록을 비움(통계 층 열기·단지 열기·필지) — 다시 띄우지 않음(#994 QA 5차)
+  if (/불러오는 중|찾는 중|받고 있어요/.test(out.textContent)) return;
+  const sx = statRows(q); if (!sx || !sx.only) return;
+  if (!out.querySelector('[data-sth],[data-stl]')) {
+    out.querySelectorAll('li.msg').forEach(li => { if (/없어요|찾지 못했어요|확인해 주세요/.test(li.textContent)) li.remove(); });
+    out.insertAdjacentHTML('afterbegin', sx.html);
+  }
+  /* Enter 였고 통계 말고 고를 것(단지·지역·건물)이 없으면 예전처럼 첫 통계를 바로 엶(#994 QA 5차: '부동산거래량변화율' Enter 가 목록만 띄우던 것) */
+  /* sx.st(이름일 수도 있는 말·역 이름)일 때만 — 그 밖의 통계 말은 runSearch0 이 이미 첫 통계를 눌렀음(두 번 누르지 않게, #994 QA 6차 권고) */
+  if (enter && sx.st && ![...out.querySelectorAll('button')].some(b => !b.matches('[data-sth],[data-stl]'))) { openSearchQuery = ''; const b0 = out.querySelector('[data-sth],[data-stl]'); if (b0) b0.click(); }
+}
+async function runSearch0(){
   const request = ++runSearchId, q = $('q').value.trim(), out = $('sres');
   const active = () => request === runSearchId && $('q').value.trim() === q;
   if (!IX || !MAP) { out.innerHTML = '<li class="msg">지도를 불러오는 중이에요…</li>'; if (q) { clearTimeout(qt); qt = setTimeout(runSearch, 500); } return; }   // 지도가 뜨기 전에 입력해도 뜬 뒤 다시 찾기(12/27 화면 시험: '불러오는 중'에서 멈춤)
@@ -3274,7 +3295,10 @@ async function runSearch(){
   const sx = statRows(q);
   if (sx && sx.only && !sx.st) { out._wh = ''; out.innerHTML = (PLACE_HTML.q === q ? PLACE_HTML.h : '') + sx.html; if (openSearchQuery === q) { openSearchQuery = ''; const b0 = out.querySelector('button'); if (b0) b0.click(); } return; }
   /* 역 이름 하나뿐인 말: 그 말과 이름이 똑같은 단지가 있으면 단지 먼저, 아니면 통계 먼저('강남역'은 예전처럼 통계가 위) */
-  const withSt = (h, rs) => !(sx && sx.st) ? h : (rs || []).some(x => x.d && String(x.d.apt || '').replace(/\s/g, '') === q.replace(/\s/g, '')) ? h + sx.html : sx.html + h;
+  const withSt = (h, rs) => { if (!(sx && sx.st)) return h;
+    /* 이름이 검색어와 똑같은 단지가 있으면 단지 먼저('울산 현대1차' → 시·도 낱말을 뗀 '현대1차'와도 견줌 — 12/30 #992 ChatGPT QA: 단지가 아무거나 있다고 통계를 아래로 내리지 않음) */
+    const nq = q.replace(/\s/g, ''), nt = (sidoFromQuery(q) || { rest: q }).rest.replace(/\s/g, '');
+    return (rs || []).some(x => x.d && [nq, nt].includes(String(x.d.apt || '').replace(/\s/g, ''))) ? h + sx.html : sx.html + h; };
   const sq = sidoFromQuery(q), hint = sq ? { ids: [], codes: new Set() } : regionHint(q);
   const ids = sq ? [sq.id] : [...new Set([...hint.ids, centerSido(), ...Object.keys(SD).filter(id => SD[id].st === 'ok')].filter(Boolean))];
   const text = sq ? sq.rest : q;
@@ -3364,8 +3388,8 @@ async function runSearch(){
   if (bq.want && bh && !res.length && !krows.length) { showSearchResults(out, q, regs.map(regionRow).join('') + bh); return; }
   if (bq.want && bq.list.length) { showSearchResults(out, q, bh + regs.map(regionRow).join('')); return; }   // 용도·종류를 적었으면 상가·건물·토지 먼저
   if (res.length || regs.length || krows.length || bq.list.length) { const nA = Math.max(0, 12 - regs.length - Math.min(krows.length, showAq ? 4 : 12)); showSearchResults(out, q, withSt(regs.map(regionRow).join('') + (showAq ? res.slice(0, nA).map(row).join('') + krows.slice(0, 12 - regs.length - Math.min(res.length, nA)).join('') : krows.slice(0, 12).join('')) + bh, res)); return; }
-  if (PLACE_HTML.q === q && PLACE_HTML.h && !res.length && !regs.length && !krows.length && !bq.list.length) { showSearchResults(out, q, ''); return; }   // 생활권 이름만 맞으면 그 줄만
-  if (!showAq) { openSearchQuery = ''; out.innerHTML = `<li class="msg">'${esc(text)}'(으)로 찾은 ${esc(kindName())}이 없어요. 건물 이름이나 동 이름을 입력해 보세요.</li>`; return; }
+  if (PLACE_HTML.q === q && PLACE_HTML.h && !res.length && !regs.length && !krows.length && !bq.list.length) { showSearchResults(out, q, sx ? sx.html : ''); return; }   // 생활권 이름만 맞으면 그 줄만
+  if (!showAq) { openSearchQuery = ''; out.innerHTML = sx ? sx.html : `<li class="msg">'${esc(text)}'(으)로 찾은 ${esc(kindName())}이 없어요. 건물 이름이나 동 이름을 입력해 보세요.</li>`; return; }   // 통계를 찾는 말이면 통계를(12/30 #992 ChatGPT QA: 오피스텔 고른 상태에서 '월별거래량' 통계가 사라짐)
   if (!sq && text.replace(/\s/g, '').length >= 2) {
     out.innerHTML = '<li class="msg">전국 단지에서 찾는 중이에요…</li>';
     const match = await nationwideAsk(q);
