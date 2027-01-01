@@ -15,6 +15,9 @@ t('지도 말풍선', BC.shortWon(0.3) === '3천' && BC.shortWon(25) === '25만'
 /* 거래 줄 칸에도 값이 보임 · 빼지 않은 낮은 값은 몇 건인지 밝힘 */
 const L = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => row('2026120' + i, 20 + i)).concat([row('20261210', 0.3), row('20261211', 0.2)]), tb = TL.table('land', L.slice().reverse(), { g: '47111' }), st = TL.statsTable('land', L, { to: '20261211' });
 t('거래 줄 3.3㎡당 3천 원', JSON.stringify(tb.rows).indexOf('3천 원') > 0, tb.rows); t('낮은 값 2건을 넣었다고 밝힘', /10분의 1도 안 되는 2건도 빼지 않고/.test(JSON.stringify(st)), st); t('낮은 값이 없으면 말하지 않음', !/10분의 1/.test(JSON.stringify(TL.statsTable('land', L.slice(0, 9), { to: '20261209' }))));
+/* '10분의 1' 은 반올림 전 가운데값으로(25로 올려 2.47 을 낮다고 하지 않음) · 지도 거래 줄도 같은 글자 */
+t('경계: 2.47 은 24.6 의 10분의 1보다 높음', TL.summary('land', [2.47, 24.6, 24.6, 24.6, 30].map((v, i) => row('2026120' + (i + 1), v))).ulow === 0); t('경계: 2.45 는 낮음', TL.summary('land', [2.45, 24.6, 24.6, 24.6, 30].map((v, i) => row('2026120' + (i + 1), v))).ulow === 1);
+{ const MB = A('map-bld.js'), R = MB.landList ? MB.landList([row('20261201', 0.2975)], '가동', 1, 20261231) : [], h = R.length ? MB.rowHtml('land', R[0]) : ''; t('지도 거래 줄 3천 원', /3\.3㎡당 3천/.test(h) && !/당 0/.test(h), h); }
 /* 면적·금액이 없는 줄만 값 없음 */
 t('면적 없는 줄은 값 없음', TL.summary('land', [row('20261201', 3, { area: null })]).umed === null);
 console.log(`land-low-unit: ${ok} 통과 · ${bad} 실패`); if (bad) process.exitCode = 1;

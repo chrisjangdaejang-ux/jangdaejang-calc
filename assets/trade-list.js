@@ -248,7 +248,8 @@
   }
 
   /** ㎡·3.3㎡당 값의 가운데값: 반올림하지 않은 값으로 구하고 1만 원부터는 만 원 단위(지도 bldmap-core stat 과 같은 값) */
-  const medU = a => { const s = a.slice().sort((x, y) => x - y), n = s.length, v = n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; return v != null && v >= 0.95 ? Math.round(v) : v; };
+  const medX = a => { const s = a.slice().sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
+  const medU = a => { const v = medX(a); return v != null && v >= 0.95 ? Math.round(v) : v; };
   /** 요약: 중간값(지분만 제외, 직거래 포함 — 대표 지시 12/21 '모든 거래 그대로') · 건수 · 실제 첫·마지막 계약일 · 최근 3건. nd = 그중 직거래 건수(표시용) */
   function summary(kind, rows) {
     const K = KINDS[kind] || {};
@@ -266,7 +267,7 @@
     const u = ua.map(r => unit(r.amt, r.area)).filter(Boolean), lu = ul.map(r => unit(r.amt, r.land)).filter(Boolean);
     const un = ua.filter(r => unit(r.amt, r.area)).length, lun = ul.filter(r => unit(r.amt, r.land)).length, ush = ua.filter(r => r.share && unit(r.amt, r.area)).length, lush = ul.filter(r => r.share && unit(r.amt, r.land)).length;
     const su = K.sup ? ok.map(r => unit(r.amt, r.sup)).filter(Boolean) : [];   // 평형(공급) 기준 — 공급면적이 확인된 거래만
-    return { n: rows.length, mn: ok.length, med: med(ok.map(r => r.amt)), umed: medU(u), lumed: K.land ? medU(lu) : null, ulow: kind === 'land' && u.length >= 5 ? (m => u.filter(v => v * 10 < m).length)(medU(u)) : 0,   /* ulow = 가운데값의 10분의 1이 안 되는 땅 거래 수 — 빼지 않고 몇 건인지 밝힘(대표 원칙: 특이 거래는 빼지 말고 설명과 함께) */ un, lun, ush, lush, smed: K.sup ? medU(su) : null, sn: su.length, nd: rows.filter(r => r.direct === 1).length, ndm: ok.filter(r => r.direct === 1).length,   /* ndm = 중간값에 쓴 거래(지분 뺌) 중 직거래 — '3건(직거래 30건 포함)'처럼 기준 건수보다 큰 수가 붙던 것(12/26 값 일치 점검, 개포동 토지) */
+    return { n: rows.length, mn: ok.length, med: med(ok.map(r => r.amt)), umed: medU(u), lumed: K.land ? medU(lu) : null, ulow: kind === 'land' && u.length >= 5 ? (m => u.filter(v => v * 10 < m).length)(medX(u)) : 0,   /* ulow = 가운데값의 10분의 1이 안 되는 땅 거래 수 — 빼지 않고 몇 건인지 밝힘(대표 원칙: 특이 거래는 빼지 말고 설명과 함께) */ un, lun, ush, lush, smed: K.sup ? medU(su) : null, sn: su.length, nd: rows.filter(r => r.direct === 1).length, ndm: ok.filter(r => r.direct === 1).length,   /* ndm = 중간값에 쓴 거래(지분 뺌) 중 직거래 — '3건(직거래 30건 포함)'처럼 기준 건수보다 큰 수가 붙던 것(12/26 값 일치 점검, 개포동 토지) */
       from: rows.length ? rows[rows.length - 1].date : '', to: rows.length ? rows[0].date : '', latest: rows.slice(0, LATEST) };
   }
 
