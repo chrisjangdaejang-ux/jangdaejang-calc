@@ -49,7 +49,7 @@ const run = (tool, args, e) => TL.run({ id: 't', tool, args }, e || E()), A = x 
   /* 준공연도·세대수(대표 12/31 17:25) */
   { const D = { 'price/11111': price, 'rent/11111': { units: [['시험동', '조건', '84㎡대', '9', 84, { by: 2018 }], ['시험동', '가람', '84㎡대', '1', 84, { by: 1999 }]] }, s99: { units: [['11111', '시험동', '나래', '84㎡대', 84, 0, [], '', '3', { by: 2020, hh: 300 }]] }, 'fac/s99': { u: { '11111|시험동|3': { pk: [300, 1, 300, 1] }, '11111|시험동|9': { pk: [100, 1, 1, 0.1] }, '11111|시험동|1': { pk: [2000, 0, 1500, 1.3] } } } };
     const e = () => E({ ix: { sgg: ix.sgg, sido: [{ id: 's99', name: '시험시' }] }, loadAux: async p => D[p] || null }), q = x => run('area_trades', A(x), e());
-    r = await q({ built_min: 2015 }); is('2015년 이후 준공(조건 4건 + 나래 1건), 모르는 거래 수 밝힘', r.value.range.n === 5 && /2015년 이상 준공/.test(r.value.range.cond) && /준공연도가 확인되지 않은 거래 \d+건/.test(r.value.range.unknown) && /뺐어요/.test(r.tradeTables[0].note), r);
+    r = await q({ built_min: 2015 }); is('2015년 이후 준공(조건 4건 + 나래 1건), 모르는 거래 수 밝힘', r.value.range.n === 5 && /2015년 이후 준공/.test(r.value.range.cond) && /준공연도가 확인되지 않은 거래 \d+건/.test(r.value.range.unknown) && /뺐어요/.test(r.tradeTables[0].note), r);
     r = await q({ built_max: 2000 }); is('오래된 곳', r.value.range.n === 12, r.value); r = await q({ hh_min: 1000 }); is('1,000세대 이상', r.value.range.n === 12 && /1,000세대 이상/.test(r.value.range.cond), r.value);
     r = await q({ hh_min: 200, hh_max: 500, built_min: 2015 }); is('세대수·준공 함께', r.value.range.n === 1, r.value);
     r = await run('area_trades', { kind: 'land', region: '시험구', built_min: 2015, from: '2026' }, E({ loadAux: async p => null })); is('토지는 준공 조건을 걸 수 없음(0건이라고 하지 않음)', !r.ok, r); }
