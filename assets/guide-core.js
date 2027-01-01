@@ -801,7 +801,7 @@
     /* 기존 대출이 있다는데 1년 원리금을 모르면(잔액만·기존 금리만) 계산 카드 제목을 '빌릴 수 있어요'가 아니라 담보(LTV) 상한·소득 기준 확정 전으로(ChatGPT 12/20 06:33) */
     /* 새로 빌릴 돈('주담대 3억 받으면')은 '기존 대출 있음'이 아님 — 그 말만 걷어 낸 나머지 글로 기존 대출을 판단('빚이 있어요. 주담대 3억 받으면'의 빚은 남음) */
     const restT = newLoanOut(text, r.slots);
-    { const D = DSC(); if (D && D.debtUnknown && D.HOUSE_LOAN_SC[sc.id]) { try { if (D.debtUnknown(D.read([restT], { G: API }))) st.a.debtUnk = 1; } catch (e) { /* 읽기 실패 — 표시만 생략 */ } } }
+    { const D = DSC(); if (D && D.debtUnknown && D.HOUSE_LOAN_SC[sc.id]) { try { const SM = (r.slots && r.slots.money) || {}; if (D.debtUnknown(D.read([restT], { G: API })) || (SM.dbal != null && SM.debt == null)) st.a.debtUnk = 1;   /* 잔액만 말하고 한 해 원리금은 모르는 경우도 */ } catch (e) { /* 읽기 실패 — 표시만 생략 */ } } }
     setCityChoice(st, sc, r.slots);
     if (sc.id === 'find_home') st.nf = narrowInit(r.slots, D, '');
     else if (XB(sc)) st.nf = root.JDJ_GBUDGET.init(sc.id, r.slots, D);   // 보유 현금 + 대출로 살 수 있는 서울 아파트(assets/guide-budget.js)
