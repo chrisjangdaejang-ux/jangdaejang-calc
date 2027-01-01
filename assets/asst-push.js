@@ -234,13 +234,8 @@
   }
   /** 앱을 열 때: 조용히 확인하고, 며칠째 도착 기록이 없으면 묻지 않고 새 주소로 다시 연결(7일에 한 번까지). 아이폰은 새 구독이 막힐 수 있어 스스로 끊지 않고 결과만 알림 */
   function tend() {
-    /* 알림의 [여기서는 그만 받기]를 누른 기기(kv/pstop = [그때 번호, 시각]): 허용이 그대로여도 다시 연결하지 않고 남은 기록만 지움. 그 뒤에 직접 다시 켰으면(s.on 이 더 늦음) 따르지 않음 */
-    return Promise.all([peekOf('pstop'), peekOf('pset')]).then(function (v) {
-      var s = load(), p = v[0], S = v[1];
-      /* 앱을 열지 않은 사이 서비스 워커가 주소를 바꿔 두었으면 화면이 아는 번호(s.id)는 예전 것 → 서비스 워커가 남긴 번호(pset)와도 견줌 */
-      var hit = Array.isArray(p) && s.id && +p[1] > (+s.on || 0) && (p[0] === '*' || p[0] === s.id || !!(S && S.id === p[0]));
-      return hit ? unsubscribe().then(function () { return { ok: true, act: 'none' }; }) : tend1();
-    });
+    /* 알림의 [여기서는 그만 받기]를 누른 기기(kv/pstop = 누른 시각): 허용이 그대로여도 다시 연결하지 않고 남은 기록만 지움. 그 뒤에 직접 다시 켰으면(s.on 이 더 늦음) 따르지 않음 */
+    return peekOf('pstop').then(function (t) { var s = load(); return s.id && +t > (+s.on || 0) ? unsubscribe().then(function () { return { ok: true, act: 'none' }; }) : tend1(); });
   }
   function tend1() {
     /* 껐는데 확인이 덜 됐거나, 끈 뒤 서비스 워커가 늦게 옮긴 주소(pset)가 남았으면 마저 지움(새로 구독하지 않음) */

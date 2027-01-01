@@ -344,23 +344,23 @@ function asstOpen(u0) {
 }
 /* [여기서는 그만 받기](#1017): 한 휴대폰에서 앱과 브라우저가 함께 켜졌는데 로그인하지 않아 같은 사람인지 모를 때, 이 브라우저의 알림만 끔.
    서버 줄 삭제와 이 브라우저 구독 해지 가운데 하나라도 되면 더 오지 않음. 둘 다 안 되면 껐다고 하지 않음.
-   kv/pstop = [끈 기기 번호, 끈 시각] — 다음에 화면을 열 때 '허용이 그대로라 다시 연결'하지 않게. 그 뒤 사용자가 직접 다시 켰으면(켠 시각이 더 늦음) 따르지 않음 */
+   kv/pstop = 끈 시각 — 다음에 화면을 열 때 '허용이 그대로라 다시 연결'하지 않게. 그 뒤 사용자가 직접 다시 켰으면(켠 시각이 더 늦음) 따르지 않음 */
 async function stopHere() {
   let off = false;
   try {
     await kvWait(asstPut('poff', 1), 1500).catch(() => null);   // 주소 바뀜(pushsubscriptionchange)이 겹쳐도 새 주소로 잇지 않게 — 화면의 끄기와 같은 표시
-    const api = await ackApi(), hx = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))).map(b => ('0' + b.toString(16)).slice(-2)).join('').slice(0, 32);
+    const api = await ackApi();
     let sub = await self.registration.pushManager.getSubscription(), was = '';
-    if (!sub) { await kvWait(asstPut('pstop', ['*', Date.now()]), 1500).catch(() => null); off = true; }   // 구독이 이미 사라짐 — 번호는 모르지만 '그만 받기'를 남겨 다음에 저절로 다시 켜지지 않게
+    await kvWait(asstPut('pstop', Date.now()), 1500).catch(() => null);   // 기기 번호가 아니라 시각으로 기억 — 주소가 바뀌거나 구독이 이미 사라졌어도 다음에 저절로 다시 켜지지 않게
+    if (!sub) off = true;
     for (let i = 0; i < 3 && sub && String(sub.endpoint) !== was; i++) {   // 끄는 사이 주소가 바뀌었으면 새 주소도
       const ep = was = String(sub.endpoint || '');
-      await kvWait(asstPut('pstop', [await hx(ep), Date.now()]), 1500).catch(() => null);
       const r = api ? await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushUnsub', e: ep }), signal: AbortSignal.timeout(15000) }).then(x => x.json()).catch(() => null) : null;
       const un = await sub.unsubscribe().catch(() => false);
       off = un === true || !!(r && r.ok);
       sub = await self.registration.pushManager.getSubscription().catch(() => null);
     }
-    if (!off) { await kvWait(asstPut('pstop', ''), 1500).catch(() => null); await kvWait(asstPut('poff', null), 1500).catch(() => null); }
+    if (!off) { await kvWait(asstPut('pstop', 0), 1500).catch(() => null); await kvWait(asstPut('poff', null), 1500).catch(() => null); }
   } catch (err) {}
   return self.registration.showNotification('집예보 비서', { body: off ? '이 브라우저로는 이제 아침 소식을 보내지 않아요. 다시 받으려면 내 비서의 알림 설정에서 켜 주세요.' : '지금은 끄지 못했어요. 내 비서의 알림 설정에서 꺼 주세요.', tag: 'jdj-asst', icon: BASE + 'assets/icons/zy-icon-192.png', badge: BASE + 'assets/icons/zy-badge-96.png', data: { u: ASST_URL, id: '' } }).catch(() => null);
 }
