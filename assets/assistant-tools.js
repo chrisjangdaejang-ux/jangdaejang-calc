@@ -917,7 +917,9 @@
         if (Rw.rows.length) { R = Rw; dong = ''; R.head = `${NR.noneSay(cov, d0, a.period ? '물어보신 기간에' : '최근 1년')} → ${rg.name} 전체로 넓혀 보여 드려요 · ` + R.head; } }
       if (!R.rows.length) { const nz = NR.noneSay(cov, [rg.name, dong].filter(Boolean).join(' '), cov && a.period ? cov.label + '에' : a.period ? '물어보신 기간에' : '최근 1년'); return { ok: false, why: cov && !cov.zero && !cov.n ? 'nodata' : 'nomatch', value: { head: nz, total: R.total, reported: cov ? cov.n : undefined, checked_all: !!(cov && cov.zero), note: cov && cov.zero && !cov.n ? '기간을 넓혀 볼 수 있어요.' : '이 문장 그대로 말하세요 — "거래가 없었다"고 줄이지 말고, 조건 없는 값으로 대신 답하지 마세요.' } }; }
       if (PBAD) R.head += ` · 말씀하신 기간(${PBAD})은 읽지 못해 최근 1년으로 봤어요`;
-      if (cov && cov.say && a.period && (cov.lost || cov.part)) R.head += ` · 주의: ${cov.say}`;   // 일부 구·해를 못 읽었으면 순위 이름에 밝힘
+      /* 요약 파일이 없는 구도 말없이 빼지 않음(자료가 없는 곳과 못 받은 곳을 이 단계에서는 가를 수 없어 둘 다로 말함) */
+      { const miss = [...new Set(jobs.map(j => j[1]))].filter(c => !docs.some(x => x.code === c)).map(c => (ix.sgg[c] || {}).name || c); if (miss.length && R.basis) R.basis += ` 이 종류 자료가 없거나 지금 받지 못해 넣지 못한 곳: ${miss.slice(0, 5).join('·')}${miss.length > 5 ? ` 외 ${miss.length - 5}곳` : ''}.`; }
+      if (cov && cov.say && (cov.lost || (a.period && cov.part))) R.head += ` · 주의: ${cov.say}`;   // 일부 구·해를 못 읽었으면 순위 이름에 밝힘
       /* 비슷한 다른 종류 단추(대표 12/16 21:33 — 오피스텔·빌라 구분을 모르는 분께 '빌라도 찾아드릴까요?'): 그 종류 자료 파일이 실제로 있을 때만 · 처음 보는 사람용 한 줄 차이 */
       let quick, kindNote;
       if (a.kind === 'offi' || a.kind === 'villa') {
