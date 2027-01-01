@@ -1,7 +1,7 @@
 /* 영구 회귀 등록부(대표 12/15 '하나 고치면 다른 게 깨진다'): 실제 AI 시험에서 실패한 턴을 영구 재생 사례로 모아 두고, 매 실행 맨 앞에서 다시 물어 봄.
    사례 파일: tools/ai-live/regress/*.json (사례 하나 또는 배열)
    { id, category, date, source(실행 번호), status:'fixed'|'open', fixedAt, note, prior:[앞 사용자 말…], user:'실패한 턴의 사용자 말',
-     must:[{re,why}], mustNot:[{re,why}], stable:[{re(첫 묶음=금액),why}], judgeWhy, base(true=일반 AI보다 못함으로 떨어진 사례 — only 에 base/baseweb 가 있으면 같은 대화로 일반 AI 와 비교해 '일반 AI가 나음'이면 실패) }
+     must:[{re,why}], mustNot:[{re,why}], stable:[{re(첫 묶음=금액),why}], judgeWhy, manual(true=자동 통과해도 독립 의미 확인 전엔 고침 후보 아님), base(true=일반 AI보다 못함으로 떨어진 사례 — only 에 base/baseweb 가 있으면 같은 대화로 일반 AI 와 비교해 '일반 AI가 나음'이면 실패) }
    - status 'fixed'(이미 고친 것) 인데 다시 실패하면 → '기존 기능 오류 발생'(회귀) · 'open' 은 아직 못 고친 것(계속 실패 표시, 회귀 아님)
    - 재생 비용: (앞 말 수 + 1) 턴의 실제 AI 답. 채점 AI 는 안 부름(검사는 정규식·grade.js 자동 검사) → 같은 질문 수 기준 사용자 역할·채점 비용 없음
    - 재생 순수 함수(replayCase)는 질문 함수(ask)를 받아서 시험 코드가 가짜 ask 로도 돌릴 수 있음 */
@@ -67,13 +67,14 @@ async function replayCase(c, askFn, gradeFn, opt) {
   row.fails = Array.from(new Set(priorFails.concat(g.fails || [], ck))); row.ok = !row.fails.length; row.suspect = ck.soft || [];   // 의심(soft)은 실패가 아님 — 의미 비교 필요(아래 run.js)
   row.regression = !row.ok && c.status === 'fixed';
   if (c.base) row.histBefore = histBefore;
+  if (c.manual) row.manual = 1;   // 의미 판정 대기(사람·독립 확인 전에는 '고침 후보'로 올리지 않음 — ChatGPT #986 8207065195: 상대 비교 동률은 둘 다 틀려도 통과)
   return row;
 }
-/** 재생 결과 요약 { n, pass, fail, inconclusive, regressed:[id], stillOpen:[id], fixedNow:[id] } */
+/** 재생 결과 요약 { n, pass, fail, inconclusive, regressed:[id], stillOpen:[id], fixedNow:[id], manualOk:[id](manual 사례 — 자동 통과지만 독립 의미 확인 전엔 고침 후보 아님) } */
 function summarize(rows) {
   const rs = rows || [], dec = rs.filter(r => !r.inconclusive);
   return { n: rs.length, pass: dec.filter(r => r.ok).length, fail: dec.filter(r => !r.ok).length, inconclusive: rs.filter(r => r.inconclusive).length,
-    regressed: dec.filter(r => !r.ok && r.status === 'fixed').map(r => r.id), stillOpen: dec.filter(r => !r.ok && r.status !== 'fixed').map(r => r.id), fixedNow: dec.filter(r => r.ok && r.status === 'open').map(r => r.id),
+    regressed: dec.filter(r => !r.ok && r.status === 'fixed').map(r => r.id), stillOpen: dec.filter(r => !r.ok && r.status !== 'fixed').map(r => r.id), fixedNow: dec.filter(r => r.ok && r.status === 'open' && !r.manual).map(r => r.id), manualOk: dec.filter(r => r.ok && r.status === 'open' && r.manual).map(r => r.id),
     won: Math.round(rs.reduce((a, r) => a + (+r.won || 0), 0) * 10) / 10, turns: rs.reduce((a, r) => a + (r.turns || 0), 0) };
 }
 
