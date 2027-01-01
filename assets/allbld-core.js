@@ -251,6 +251,13 @@
   }
 
   /* ---------- 도로명 주소 ---------- */
+  /** '서울 강남구 테헤란로 152' → {head:'서울 강남구', tail:'테헤란로152'} — 앞쪽의 아는 지역 이름만 뗌 */
+  function roadParts(s, NM) { const w = String(s || '').trim().split(/\s+/); let i = 0; while (i < w.length - 1 && !/(로|길)$/.test(w[i]) && !/\d/.test(w[i])) { const p = parse(w.slice(0, i + 1).join(' '), NM); if (p.name || p.here) break; i++; } return { head: w.slice(0, i).join(' '), tail: w.slice(i).join('') }; }
+  /** 주소 서버 답이 적은 주소 하나로 확정되는지. 도로 이름과 건물 번호가 글자까지 같고, 후보가 여럿(many)이면 적은 지역이 시·군·구 하나이며 답도 그곳일 때만(도로 이름은 한 시·군·구 안에서 겹치지 않음) */
+  function roadSure(rd, j, NM) {
+    const p = j && parsePnu(j.pnu); if (!p || !j.road) return false; const a = roadParts(rd, NM), b = roadParts(j.road, NM); if (!a.tail || a.tail !== b.tail) return false;
+    const g = p.bjd.slice(0, 5), gs = a.head ? parse(a.head, NM).gs : []; if (a.head && !gs.includes(g)) return false; return !j.many || (gs.length === 1 && gs[0] === g);
+  }
   /** '테헤란로 152'·'강남구 봉은사로12길 7-3' → 글자 | '' — 법정동 '세종로 1-68'처럼 동 이름으로 읽히는 것은 지번이 먼저 */
   function road(text, NM) { const s = String(text || '').trim().replace(/\s+/g, ' ').slice(0, 60); if (!/[가-힣0-9]+(?:로|길)\s*\d+(?:\s*번?\s*길\s*\d+)?(?:\s*-\s*\d+)?$/.test(s)) return ''; return NM && parse(s, NM).lot ? '' : s; }
   /** 한 시·군·구 색인에서 찾기 → {list:[{id, bjd, lot, nm, lng, lat, k, why, lotless}], n(전체 수)} — S = s/ 줄, U = u/ 줄(위치 미확인) */
@@ -341,7 +348,7 @@
     return { t: '이 지번으로 신고된 거래를 찾지 못했어요', s: '공개된 최근 실거래(아파트·오피스텔·빌라·구분상가) 기준이에요. ' + mask };
   }
 
-  const API = { Z, EXT, ZOOM, esc, base, wx, wy, toLL, keyOf, tilesIn, parsePnu, normLot, pnuOf, names, pnuFor, decode, ringsOf, rowOf, inside, insideR, hit, unzip, getGz, store, parse, find, dongTail, dongOf, baseNm, PLAIN, heads, bucketOf, nameKey, findNames, road, MAXK, SRC, CAT, reallyNone, dealsAt, KIND, WAIT, kindT, m2, addr, card, dealText };
+  const API = { Z, EXT, ZOOM, esc, base, wx, wy, toLL, keyOf, tilesIn, parsePnu, normLot, pnuOf, names, pnuFor, decode, ringsOf, rowOf, inside, insideR, hit, unzip, getGz, store, parse, find, dongTail, dongOf, baseNm, PLAIN, heads, bucketOf, nameKey, findNames, road, roadParts, roadSure, MAXK, SRC, CAT, reallyNone, dealsAt, KIND, WAIT, kindT, m2, addr, card, dealText };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ALLBLDC = API;
 })(typeof window !== 'undefined' ? window : globalThis);

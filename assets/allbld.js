@@ -220,7 +220,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       const old = out.querySelectorAll('[data-ab-row]'), sig = d.h + '|' + own; if (old.length && out._ab === sig) return; old.forEach(x => x.remove()); out._ab = sig; if (d.h) out.insertAdjacentHTML(top ? 'afterbegin' : 'beforeend', d.h);
     }
     /* ---------- 전국 이름 찾기: 찾는 말 하나에 작은 묶음 하나만 ---------- */
-    let NX = null, region = '', all = false; const NB = new Map();
+    let NX = null, region = '', all = false, only = ''; const NB = new Map();
     const names = () => NX || (NX = { st: 'wait', p: fetch(BASE + 'n/index.json').then(async r => { if (r.status === 404) { NX.st = 'none'; return; } if (!r.ok) throw new Error('n'); const j = await r.json(); if (!(j.b > 0) || !Array.isArray(j.split)) throw new Error('n'); NX.ix = j; NX.st = 'ok'; }).catch(() => { NX.st = 'err'; }).then(() => later(0)) });
     function nation(name, busy, own) {
       const X = names(); if (X.st === 'none') return null; if (X.st === 'wait') return { h: msg('건물 이름을 찾는 중이에요…') };
@@ -228,22 +228,25 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       if (X.st === 'err') return { h: msg('전국 건물 이름을 받지 못했어요.') + again + near };
       if (!all && (busy || own)) return { h: li('data-ab-all', esc(`'${name}' 건물 더 찾기`), '전국의 모든 건물에서 찾아요(거래가 없는 건물 포함)') + near };
       const k = C.nameKey(name, X.ix); if (k.more) return { h: msg('이 이름으로 시작하는 건물이 아주 많아요. 이름을 한 글자 더 적거나 지역을 함께 적어 주세요.') + near };
-      let B = NB.get(k.b); if (!B) { NB.set(k.b, B = { st: 'wait' }); while (NB.size > 6) NB.delete(NB.keys().next().value); C.getGz(BASE + 'n/' + k.b + '.json.gz').then(d => { if (!d) throw new Error('n'); B.d = d; B.st = 'ok'; }).catch(() => { B.st = 'err'; NB.delete(k.b); B.dead = true; X.bad = k.b; }).then(() => later(0)); X.bad = null; }
-      if (B.st === 'wait') return { h: msg('전국 건물 이름에서 찾는 중이에요…') }; let N; try { N = C.findNames(B.d, k.key, name, 10 + more); } catch (e) { NB.delete(k.b); return { h: msg('전국 건물 이름을 읽지 못했어요.') + again + near }; }
+      let B = NB.get(k.b); if (!B) { NB.set(k.b, B = { st: 'wait' }); while (NB.size > 6) NB.delete(NB.keys().next().value); C.getGz(BASE + 'n/' + k.b + '.json.gz').then(d => { if (!d) throw new Error('n'); B.d = d; B.st = 'ok'; }).catch(() => { B.st = 'err'; }).then(() => later(0)); }
+      if (B.st === 'err') return { h: msg('전국 건물 이름을 받지 못했어요. 그래서 이 이름의 건물이 없다고 말할 수 없어요.') + again + near };      // 실패를 남겨 두고 [다시 시도]를 눌렀을 때만 다시 받음(끝없이 되풀이하지 않게)
+      if (B.st === 'wait') return { h: msg('전국 건물 이름에서 찾는 중이에요…') }; let N; try { N = C.findNames(B.d, k.key, name, only ? 1e9 : 10 + more); } catch (e) { return { h: msg('전국 건물 이름을 읽지 못했어요.') + again + near }; }
       if (!N.n) return { h: msg(`'${esc(name)}'(으)로 시작하는 건물을 전국에서 찾지 못했어요. 이름 가운데 글자라면 지역을 함께 적어 주세요(예: ○○구 ○○빌딩).`) + near };
-      const rows = []; for (const r of N.list) for (const [g, c] of r.at.slice().sort((a, b) => (b[0] === here) - (a[0] === here) || b[1] - a[1]).slice(0, N.n === 1 ? 20 : 4)) rows.push({ nm: r.nm, g, c, rest: r.at.length });
-      return { N: { rows }, h: head(`전국에서 찾은 건물 이름 ${N.n.toLocaleString('ko-KR')}가지`) + rows.map((r, i) => li(`data-ab-nm="${i}"`, esc(r.nm), esc(`${NM.place(r.g) || '지역 확인 중'} · ${r.c.toLocaleString('ko-KR')}동${r.rest > 4 && N.n > 1 ? ` · 모두 ${r.rest}개 시·군·구에 있어요` : ''}`))).join('') + (N.n > N.list.length ? li('data-ab-more', `이름 ${(N.n - N.list.length).toLocaleString('ko-KR')}가지 더 보기`, '이름이나 지역을 더 적으면 빨리 찾아요') : '') + near };
+      if (only) { N.list = N.list.filter(r => r.nm === only); N.n = N.list.length; } const one = N.list.length === 1 && N.n === 1, lim = one ? 20 + more : 4, rows = [];      // 이름 하나만 볼 때는 그 이름이 있는 지역을 끝까지
+      for (const r of N.list) { const at = r.at.slice().sort((a, b) => (b[0] === here) - (a[0] === here) || b[1] - a[1]); at.slice(0, lim).forEach(([g, c]) => rows.push({ nm: r.nm, g, c })); if (at.length > lim) rows.push({ nm: r.nm, left: at.length - lim }); }
+      return { N: { rows }, h: head(`전국에서 찾은 건물 이름 ${N.n.toLocaleString('ko-KR')}가지`) + rows.map((r, i) => r.left ? (one ? li('data-ab-more', `다른 지역 ${r.left.toLocaleString('ko-KR')}곳 더 보기`, esc(r.nm)) : li(`data-ab-only="${i}"`, esc(`'${r.nm}' 다른 지역 ${r.left.toLocaleString('ko-KR')}곳 더 보기`), '이 이름이 있는 시·군·구를 모두 보여 드려요')) : li(`data-ab-nm="${i}"`, esc(r.nm), esc(`${NM.place(r.g) || '지역 확인 중'} · ${r.c.toLocaleString('ko-KR')}동`))).join('') + (N.n > N.list.length ? li('data-ab-more', `이름 ${(N.n - N.list.length).toLocaleString('ko-KR')}가지 더 보기`, '이름이나 지역을 더 적으면 빨리 찾아요') : '') + near };
     }
     /* ---------- 도로명 주소: 누르거나 Enter 를 쳤을 때만 주소 찾기(필지 상세와 같은 서버)에 물어 공식 필지번호를 받고, 그 지번의 건물을 보여 줌. 적는 동안에는 묻지 않고 주소를 저장하지 않음 ---------- */
     let RD = null;
     const askRoad = rd => { const X = RD = { rd, st: 'wait' }; later(0); const have = root.JDJ_APARCEL ? Promise.resolve() : new Promise((ok, no) => { const s = D.createElement('script'); s.src = H.SITE + 'assets/asst-parcel.js'; s.onload = ok; s.onerror = no; D.head.appendChild(s); });
-      have.then(() => root.JDJ_APARCEL.lookup(rd)).then(j => { const p = j && j.ok && C.parsePnu(j.pnu); if (p) { X.st = 'ok'; X.p = p; X.road = j.road || rd; X.many = j.many; } else X.st = j && (j.err === 'notfound' || j.err === 'nolot') ? 'none' : 'err'; }).catch(() => { X.st = 'err'; }).then(() => { if (RD === X) later(0); }); };
+      have.then(() => root.JDJ_APARCEL.lookup(rd)).then(j => { const p = j && j.ok && C.parsePnu(j.pnu); if (p && !C.roadSure(rd, j, NM)) { X.st = 'many'; X.road = j.road || ''; } else if (p) { X.st = 'ok'; X.p = p; X.road = j.road || rd; } else X.st = j && (j.err === 'notfound' || j.err === 'nolot') ? 'none' : 'err'; }).catch(() => { X.st = 'err'; }).then(() => { if (RD === X) later(0); }); };
     function roadRows(rd, out) {
       if (enter && enter.replace(/\s+/g, ' ') === rd) { enter = ''; if (!RD || RD.rd !== rd || RD.st === 'err') askRoad(rd); }
       const X = RD && RD.rd === rd ? RD : null, own = 0; let h = '', R = null, g = ''; const parcel = root.JDJ_PSEARCH ? li('data-ab-parcel', '땅·건물 상세 화면에서 보기', '공시지가·용도지역 등') : '';
       if (!X) h = li('data-ab-road', esc(`'${rd}' 도로명 주소로 건물 찾기`), '공식 주소로 바꿔 그 지번의 건물을 보여 드려요');
       else if (X.st === 'wait') h = msg('도로명 주소를 찾는 중이에요…');
       else if (X.st === 'none') h = msg(`'${esc(rd)}' 도로명 주소를 찾지 못했어요. 시·군·구 이름과 건물 번호를 함께 적어 주세요(예: ○○구 ○○로 12).`);
+      else if (X.st === 'many') h = msg('이 도로명 주소가 여러 곳에 있거나 한 곳으로 확정되지 않았어요. 시·군·구 이름을 함께 적어 주세요(예: ○○구 ○○로 12).') + (X.road && C.road(X.road, NM) && X.road !== rd ? li(`data-ab-road="${esc(X.road)}"`, esc(X.road), '혹시 이 주소인가요? 누르면 이 주소로 찾아요') : '') + parcel;
       else if (X.st === 'err') h = msg('주소를 찾는 서버에서 답을 받지 못했어요.') + li('data-ab-road', '다시 시도', esc(rd)) + parcel;
       else { g = X.p.bjd.slice(0, 5); const I = NM.dong(X.p.bjd) ? index(g) : { st: 'err' };
         if (I.st === 'wait') h = msg(`${esc(NM.place(g))}의 건물 목록을 받는 중이에요…`); else if (I.st === 'err' || I.s === null) h = msg('이 주소의 건물 목록을 받지 못했어요.') + (NM.sgg(g) ? li(`data-ab-re="${g}"`, '다시 시도', esc(NM.place(g)) + '의 건물 목록') : '') + parcel;
@@ -256,14 +259,14 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     const normLen = s => String(s || '').replace(/\s+/g, '').length;
     const dongsOf = (q, g) => { const s = q.codes && q.codes.get(g); return s && s.size === 1 ? NM.dong([...s][0]) : s ? [...s].map(c => NM.dong(c).split(' ').pop())[0] : ''; };
     new MutationObserver(() => { const out = $('sres'); if (out.children.length && !out.querySelector('[data-ab-row]')) later(60); }).observe($('sres'), { childList: true });
-    $('q').addEventListener('input', () => { more = 0; go = ''; enter = ''; region = ''; all = false; });
+    $('q').addEventListener('input', () => { more = 0; go = ''; enter = ''; region = ''; all = false; only = ''; });
     $('q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { enter = $('q').value.trim(); later(80); } });
     /* 도로명 주소 Enter: 필지 상세로 바로 가지 않고 건물부터(못 찾으면 목록의 단추로 필지 상세). 다른 Enter 처리보다 먼저 받음 */
     D.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing || e.target !== $('q') || !C.road($('q').value, NM)) return; e.preventDefault(); e.stopImmediatePropagation(); enter = $('q').value.trim(); later(0); }, true);
     $('sres').addEventListener('click', e => {
       const b = e.target.closest('[data-ab-row] button'); if (!b) return; const d = b.dataset;
       if (d.abI != null && job && job.R) pick(job.R.list[+d.abI], job.g);
-      else if (d.abNm != null && job && job.N) { const r = job.N.rows[+d.abNm]; go = NM.place(r.g) + ' ' + r.nm + '|' + r.g; H.search(NM.place(r.g) + ' ' + r.nm); } else if (d.abAll != null) { all = true; append(); } else if (d.abNearGo != null) { region = 1; go = $('q').value.trim() + '|' + H.here(); append(); } else if (d.abNames != null) { NX = null; NB.clear(); append(); } else if (d.abRoad != null) askRoad(job.rd); else if (d.abParcel != null) root.JDJ_PSEARCH.tryGo($('q').value);
+      else if (d.abNm != null && job && job.N) { const r = job.N.rows[+d.abNm]; go = NM.place(r.g) + ' ' + r.nm + '|' + r.g; H.search(NM.place(r.g) + ' ' + r.nm); } else if (d.abAll != null) { all = true; append(); } else if (d.abNearGo != null) { region = 1; go = $('q').value.trim() + '|' + H.here(); append(); } else if (d.abNames != null) { NX = null; NB.clear(); append(); } else if (d.abOnly != null && job && job.N) { only = job.N.rows[+d.abOnly].nm; more = 0; append(); } else if (d.abRoad) { $('q').value = d.abRoad; askRoad(C.road(d.abRoad, NM)); H.search(d.abRoad); } else if (d.abRoad != null) askRoad(job.rd); else if (d.abParcel != null) root.JDJ_PSEARCH.tryGo($('q').value);
       else if (d.abQ) H.search(d.abQ); else if (d.abGo) { go = d.abGo; append(); } else if (d.abMore != null) { more = more * 2 + 30; append(); } else if (d.abRe) { IX.delete(d.abRe); CNT = null; append(); }
     });
     refresh();

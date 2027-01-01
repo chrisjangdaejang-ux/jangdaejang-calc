@@ -37,12 +37,14 @@ const DATA = {
 };
 const gz = o => zlib.gzipSync(JSON.stringify(o));
 /** 실제 만드는 도구로 전국 이름 묶음 → {경로: 내용} */
+/** 한 이름이 여러 시·군·구에 있는 전국 묶음(가짜) */
+const many = n => { const g = Object.keys(require('../assets/bjd-code.json').g).slice(0, n); return { '/bld/n/index.json': Buffer.from(JSON.stringify({ v: 1, b: 1, split: [], names: 2 })), '/bld/n/0.json.gz': gz({ 가짜: [['가짜전국빌딩'].concat(...g.map((x, i) => [x, 1 + i % 3])), ['가짜전국상가', g[0], 1]] }) }; };
 let NMS = null; const EUN = [['E1', '1138010900', '9003', '은평가짜주택', 126.913, 37.5975, 'house'], ['E2', '1138010900', '9004', '가짜빌라', 126.914, 37.5975, 'villa']];
 function names() { if (NMS) return NMS; const os = require('os'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'ab-')), S = sample(0); fs.mkdirSync(d + '/s'); fs.mkdirSync(d + '/u'); fs.writeFileSync(d + '/s/11680.json.gz', gz(S.s)); fs.writeFileSync(d + '/s/11380.json.gz', gz(EUN)); fs.writeFileSync(d + '/u/11680.json.gz', gz(S.u));
   require('./allbld-names-build.js').build(d, d + '/n'); NMS = {}; for (const f of fs.readdirSync(d + '/n')) NMS['/bld/n/' + f] = fs.readFileSync(d + '/n/' + f); fs.rmSync(d, { recursive: true, force: true }); return NMS; }
 /** 시험 서버. o = {on, n(채우는 건물 수), fail(경로) → 상태 코드|0, delay(ms), root} → {url, hits:[받은 경로], close} */
 function serve(o) {
-  o = o || {}; const S = sample(o.n || 0), X = Object.assign({}, DATA, o.data), hits = [], B = { [`t/14/${TX}/${TY}`]: gz(S.tile), 's/11680': gz(S.s), 'u/11680': gz(S.u), count: gz({ sgg: { 11680: { ok: S.s.length, u: 1 }, 11380: { ok: 1 } } }), 's/11380': gz(EUN) }, NB = o.names === false ? {} : names();
+  o = o || {}; const S = sample(o.n || 0), X = Object.assign({}, DATA, o.data), hits = [], B = { [`t/14/${TX}/${TY}`]: gz(S.tile), 's/11680': gz(S.s), 'u/11680': gz(S.u), count: gz({ sgg: { 11680: { ok: S.s.length, u: 1 }, 11380: { ok: 1 } } }), 's/11380': gz(EUN) }, NB = o.many ? many(o.many) : o.names === false ? {} : names();
   const TY_ = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
   const srv = http.createServer((q, r) => {
     const u = decodeURIComponent(q.url.split('?')[0]); hits.push(u); const end = (c, t, b) => setTimeout(() => { r.writeHead(c, { 'content-type': t }); r.end(b); }, /^\/bld\//.test(u) ? o.delay || 0 : 0), bad = o.fail && o.fail(u, hits);

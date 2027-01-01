@@ -58,6 +58,9 @@ eq('원본 이름에서 동만', ['인천광역시 중구 중앙동1가', '경�
 t('여덟째 값이 없는 줄은 그대로', C.dongOf(S.s[0], '11680', NM).bjd === F.BJ && S.s[0].length === 7);
 /* ⑦-3 도로명 */
 eq('도로명으로 읽는 말', ['테헤란로 152', '강남구 봉은사로12길 7-3', '서울 종로구 세종대로 209', '세종로 1-68', '종로1가 24', '청담동 9001', '가로수길', '은마 12', '회진로 400-1'].map(x => !!C.road(x, NM)), [true, true, true, false, false, false, false, false, true]);
+{ const J = (road, many, pnu) => ({ ok: true, road, many, pnu: pnu || F.BJ + '190020003' }), S0 = (q, j) => C.roadSure(q, j, NM);
+  eq('적은 주소 하나로 확정될 때만', [S0('가짜로 12', J('서울 강남구 가짜로 12', false)), S0('강남구 가짜로 12', J('서울 강남구 가짜로 12', true)), S0('서울 강남구 가짜로12길 7-3', J('서울 강남구 가짜로12길 7-3', false))], [true, true, true]);
+  eq('후보 여럿·이름 비슷·번호 다름·다른 구·도로명 빈 답은 확정하지 않음', [S0('가짜로 12', J('서울 강남구 가짜로 12', true)), S0('서울 가짜로 12', J('서울 강남구 가짜로 12', true)), S0('가짜로 12', J('서울 강남구 새가짜로 12', false)), S0('강남구 가짜로 12', J('서울 강남구 가짜로 12-3', false)), S0('은평구 가짜로 12', J('서울 강남구 가짜로 12', false)), S0('강남구 가짜로 12', J('', false)), S0('강남구 가짜로 12', null)], Array(7).fill(false)); }
 /* ⑦-4 전국 이름: 만드는 도구와 찾는 함수가 같은 답 */
 { const os = require('os'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'abn-')), B = require('./allbld-names-build.js'), gz = o => zlib.gzipSync(JSON.stringify(o)); fs.mkdirSync(d + '/s'); fs.mkdirSync(d + '/u');
   const many = Array.from({ length: 9000 }, (_, i) => ['M' + i, F.BJ, '1', '현대' + String.fromCharCode(0xAC00 + i % 300) + '빌라' + i, 127, 37, 'villa']), few = [['a', F.BJ, '1', '청담 롯데 캐슬 101동', 127, 37, 'apt'], ['b', F.BJ, '1', '청담 롯데 캐슬 102동', 127, 37, 'apt'], ['c', F.BJ, '1', '101동', 127, 37, 'apt'], ['d', F.BJ, '1', '주택', 127, 37, 'house'], ['e', F.BJ, '1', '', 127, 37, 'none'], ['f', F.BJ, '1', '역삼동 000-0 업무시설 (홍길동)', 127, 37, 'bld'], ['g', F.BJ, '1', 'SK뷰', 127, 37, 'apt']];
