@@ -233,7 +233,7 @@
   }
 
   /** 거르기: dong(쉼표 여러 개), name(이름 일부), from/to(YYYYMMDD), amin/amax(㎡), direct('x' 직거래 빼기), deal('j' 전세 'w' 월세) */
-  const carry = (o, rows) => { if (rows && rows.miss && rows.miss.length) o.miss = rows.miss; if (rows && rows.none) o.none = true; return o; };
+  const carry = (o, rows) => { if (rows && rows.miss && rows.miss.length) o.miss = rows.miss; if (rows && rows.none) o.none = true; if (rows && rows.upto) o.upto = rows.upto; return o; };
   function filter(rows, f) {
     f = f || {};
     const ds = String(f.dong || '').split(',').map(s => s.trim()).filter(Boolean), nm = String(f.name || '').replace(/\s/g, '');
@@ -302,6 +302,7 @@
   /** 못 받은 연도 안내(쉬운 말). 못 받은 것을 '거래 없음'이나 0건으로 말하지 않기 위한 글 — 화면·표 공용 */
   /* 자료 읽기 약속(1/2 #1040) — 거래 줄 배열에는 늘 읽은 상태가 붙어 다닌다:
        표시 없음 = 모두 읽음(그래서 0건이면 정말 0건) · miss ['2025'] = 그 연도를 못 받음 · miss ['전체'] = 무엇이 있는지도 모름(색인·옛 파일 모두 못 받음) · none = 공개 자료 파일이 없음(404)
+       · upto '20261130' = 더 새 자료(연도별 파일)를 못 받아 옛 공개 파일이 덮는 날까지만 앎 — 그 뒤가 낀 기간은 건수를 내지 않음
      0건이라고 말해도 되는 것은 표시가 없을 때뿐이다. */
   const ALL_LOST = '전체';
   const missYears = (rows, from, to) => ((rows && rows.miss) || []).filter(y => y === ALL_LOST || ((!from || y >= String(from).slice(0, 4)) && (!to || y <= String(to).slice(0, 4))));
@@ -354,6 +355,12 @@
     out.tx = { idx: { from: first, to: last, y: Object.fromEntries(all.map(y => [String(y.y), +y.n])) }, years: ys.filter(y => fail.indexOf(y) < 0), fail, pub: null, first, last, older: 0 };
     return { st: 'ok', rows: out };
   }
+  /* 옛 공개 파일에 그 종류 거래 칸이 실제로 있는지 — {} 같은 엉뚱한 내용을 '거래 0건'으로 읽지 않게(#1040). 칸은 rowsOf 가 읽는 칸과 같음 */
+  const isA = Array.isArray, isO = v => !!v && typeof v === 'object' && !isA(v);
+  const SHAPE = { apt: j => isA(j.units), offi: j => isA(j.units), rent: j => isA(j.units), vrent: j => isA(j.units), orent: j => isA(j.units), villa: j => isO(j.ta), house: j => isA(j.ta) || isA(j.rt), hrent: j => isA(j.rr), presale: j => isA(j.rt), comm: j => isO(j.tr) && isA(j.tr.c), bldg: j => isO(j.tr) && isA(j.tr.g) };
+  const SHAPE2 = { villa: j => isA(j.b) };
+  /** 옛 공개 파일이 덮는 마지막 날 — 파일에 적힌 마지막 달(to), 아파트는 months·hist.to. 적혀 있지 않으면 담긴 마지막 거래 날까지만 */
+  function coverEnd(j, R) { const t = String(j.to || (j.hist && j.hist.to) || (isA(j.months) && j.months[j.months.length - 1]) || ''); return /^\d{6}$/.test(t) ? t + String(new Date(Date.UTC(+t.slice(0, 4), +t.slice(4), 0)).getUTCDate()).padStart(2, '0') : ymd(t) || (R.length ? R.reduce((m, r) => r.date > m ? r.date : m, '') : ''); }
   /** 연도별 파일 읽기의 바탕: {st, rows}. st 'ok' = 색인을 읽음(못 받은 연도는 rows.miss) · 'lost' = 색인을 못 받음 · 'none' = 색인 파일이 없음 · 'na' = 이 종류·지역은 연도별 파일을 안 씀 */
   async function loadSrc(kind, g, o) {
     o = o || {}; const K = KINDS[kind]; g = String(g || '');
@@ -384,13 +391,14 @@
     o = o || {}; const K = KINDS[kind]; if (!K) return [];
     const S = await loadSrc(kind, g, o).catch(() => ({ st: 'lost', rows: null })), tx = S.rows;
     if (tx && (tx.length || tx.tx.years.length)) return tx;
-    const give = (v, p) => v !== undefined ? (v && typeof v === 'object' ? { st: 'ok', j: v } : { st: 'lost' }) : read1(p, o.getJ), NO = { st: 'none' };
-    const A = K.txOnly ? NO : await give(o.d1, K.file(g)), B = K.file2 && !K.txOnly ? await give(o.d2, K.file2(g)) : { st: 'ok', j: null };
+    const give = async (v, p, ok) => { const X = v !== undefined ? (v && typeof v === 'object' ? { st: 'ok', j: v } : { st: 'lost' }) : await read1(p, o.getJ); return X.st === 'ok' && !(ok && ok(X.j)) ? { st: 'lost' } : X; }, NO = { st: 'none' };
+    const A = K.txOnly ? NO : await give(o.d1, K.file(g), SHAPE[kind]), B = K.file2 && !K.txOnly ? await give(o.d2, K.file2(g), SHAPE2[kind]) : { st: 'ok', j: null };
     if (A.st === 'ok') {
       const R = (rowsOf(kind, A.j, B.j || null, g) || []), y0 = R.length ? R.reduce((m, r) => r.date < m ? r.date : m, '9').slice(0, 4) : '9';
       if (!R.length && tx && !tx.miss) return tx;             // 색인이 '거래 없음'이라고 확인해 준 지역
-      const ms = B.st === 'lost' ? [ALL_LOST] : ((tx && tx.miss) || []).filter(y => y <= y0);   // 옛 파일이 덮지 못하는(첫 거래 해까지의) 못 받은 연도는 그대로 남김
-      if (ms.length) R.miss = ms; return R;
+      const newer = S.st === 'lost' || !!(tx && tx.miss), up = newer ? coverEnd(A.j, R) : '';   // 더 새 연도별 파일이 있어야 하는데 못 받음
+      const ms = B.st === 'lost' || (newer && !up) ? [ALL_LOST] : ((tx && tx.miss) || []).filter(y => y <= y0);   // 옛 파일이 덮지 못하는(첫 거래 해까지의) 못 받은 연도는 그대로 남김
+      if (ms.length) R.miss = ms; if (up) R.upto = up; return R;
     }
     if (tx) return tx;                                        // 색인은 읽음: 연도 파일을 못 받았으면 miss, 거래가 없는 지역이면 정말 0건
     const R = []; if (S.st === 'lost' || A.st === 'lost') R.miss = [ALL_LOST]; else R.none = true; return R;
@@ -468,7 +476,7 @@
     const last = ymd(q.last) || (rows[0] && rows[0].date) || '', lf = ymd(q.loadedFrom) || '', cap = rows.capped || '', R = filter(rows, { from, to, deal: K.rent ? q.deal : '' }), miss = (q.miss || rows.miss || []).map(String), lostAll = miss.indexOf(ALL_LOST) >= 0;
     const months = []; for (let y = +from.slice(0, 4), m = +from.slice(4, 6); `${y}${pad2(m)}` <= to.slice(0, 6) && months.length < 132; m === 12 ? (y++, m = 1) : m++) months.push(`${y}${pad2(m)}`);
     const scope = [q.gu, q.dong, q.name].filter(Boolean).join(' '), per = `${dateKo(from)}~${dateKo(to)}`, eomOf = ym => ym + pad2(eomD(+ym.slice(0, 4), +ym.slice(4)));
-    const none = ym => rows.none ? '공개 자료 없음' : lostAll || miss.indexOf(ym.slice(0, 4)) >= 0 ? '자료 못 받음' : (lf && eomOf(ym) < lf) || (cap && eomOf(ym) < cap) ? '자료 없음' : last && ym + '01' > last ? '아직 신고 전' : '', part = ym => (lf && ym + '01' < lf && eomOf(ym) >= lf) || (cap && ym + '01' < cap && eomOf(ym) >= cap);
+    const none = ym => rows.none ? '공개 자료 없음' : (rows.upto && eomOf(ym) > rows.upto) || lostAll || miss.indexOf(ym.slice(0, 4)) >= 0 ? '자료 못 받음' : (lf && eomOf(ym) < lf) || (cap && eomOf(ym) < cap) ? '자료 없음' : last && ym + '01' > last ? '아직 신고 전' : '', part = ym => (lf && ym + '01' < lf && eomOf(ym) >= lf) || (cap && ym + '01' < cap && eomOf(ym) >= cap);
     const span = L => { const a = L.map(r => (K.rent ? r.dep : r.amt)).filter(v => v > 0); if (!a.length) return '-'; const lo = Math.min(...a), hi = Math.max(...a); return lo === hi ? won(lo) : `${won(lo)}\n~ ${won(hi)}`; };
     const V = months.map(ym => { const L = R.filter(r => r.date.slice(0, 6) === ym), s = summary(kind, L), x = L.length ? '' : none(ym); return { ym, L, s, x, pend: last && eomOf(ym) > last && !x, part: part(ym) }; });
     const ymKo = v => `${v.ym.slice(0, 4)}.${v.ym.slice(4)}`, lab = v => ymKo(v) + (v.pend ? `\n${dateKo(last).slice(5)}까지 · 신고 중` : v.part ? '\n일부만 있음' : '');
@@ -515,6 +523,7 @@
       const short = !cut && loadedFrom && fr < loadedFrom;
       const per = `${label}\n${dateKo(fr)}~${fr.slice(0, 4) === to.slice(0, 4) ? dateKo(to).slice(5) : dateKo(to)}`;   // 같은 해면 끝 날짜는 월.일만(2026.11.01~11.30 — 휴대폰에서 칸이 넓어지지 않게, 날짜는 그대로 정확)
       if (mis.length) return [per, `확인 못 함\n${missTag(mis)}`, '-', '-'].concat(K.landFirst || K.sup || (!K.rent && K.land) ? ['-'] : []);   // 일부 연도를 못 받은 기간은 건수·가운데값을 내지 않음(모자란 건수를 전체처럼 보이지 않게)
+      if (rows.upto && to > rows.upto) return [per, `확인 못 함\n${dateKo(rows.upto)}까지 자료만 받음`, '-', '-'].concat(K.landFirst || K.sup || (!K.rent && K.land) ? ['-'] : []);
       if (rows.none) return [per, '공개 자료 없음', '-', '-'].concat(K.landFirst || K.sup || (!K.rent && K.land) ? ['-'] : []);   // 파일이 없는 지역·종류(404) — 0건으로 세지 않음
       if (cut) return [per, `${R.length.toLocaleString('ko-KR')}건 이상\n공개 목록 한도`, '-', '-'].concat(K.landFirst || K.sup || (!K.rent && K.land) ? ['-'] : []);
       const c1 = nCnt(R.length, K.rent ? 0 : s.nd) + (short ? `\n${dateKo(loadedFrom)}부터 센 값` : '');
@@ -532,7 +541,7 @@
     /* 1년 전 같은 3개월과 비교(12/26 연속 대화 '노형동 아파트 … 1년 전이랑 비교하면?'에 1년 중간값만 답하던 것) — 표에는 넣지 않고 AI 에게만(같은 자료·같은 중간값 계산) */
     let yoy = null;
     if (to && !K.rent) { const f3 = periodFrom(to, 3), f15 = periodFrom(to, 15), f12 = periodFrom(to, 12), e12 = (() => { const d = new Date(Date.UTC(+f12.slice(0, 4), +f12.slice(4, 6) - 1, +f12.slice(6))); d.setUTCDate(d.getUTCDate() - 1); return String(d.getUTCFullYear()) + String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0'); })();
-      const now = summary(kind, rows.filter(r => r.date >= f3 && r.date <= to)), ago = summary(kind, rows.filter(r => r.date >= f15 && r.date <= e12)), okLoad = (!loadedFrom || loadedFrom <= f15) && !(rows.capped && f15 < rows.capped) && !missYears(rows, f15, to).length;   // 못 받은 연도가 낀 1년 전 비교는 내지 않음
+      const now = summary(kind, rows.filter(r => r.date >= f3 && r.date <= to)), ago = summary(kind, rows.filter(r => r.date >= f15 && r.date <= e12)), okLoad = (!loadedFrom || loadedFrom <= f15) && !(rows.capped && f15 < rows.capped) && !missYears(rows, f15, to).length && !(rows.upto && to > rows.upto);   // 못 받은 연도가 낀 1년 전 비교는 내지 않음
       if (okLoad && now.mn >= 3 && ago.mn >= 3) yoy = { now: { from: f3, to, n: now.mn, med: now.med }, ago: { from: f15, to: e12, n: ago.mn, med: ago.med }, pct: Math.round((now.med / ago.med - 1) * 1000) / 10,
         say: `최근 3개월(${dateKo(f3)}~${dateKo(to)}) ${now.mn.toLocaleString('ko-KR')}건 중간값 ${won(now.med)} · 1년 전 같은 3개월(${dateKo(f15)}~${dateKo(e12)}) ${ago.mn.toLocaleString('ko-KR')}건 중간값 ${won(ago.med)} → ${now.med >= ago.med ? '+' : ''}${Math.round((now.med / ago.med - 1) * 1000) / 10}%(여러 단지·면적을 합친 중간값이라 집값 변동률과는 달라요)` }; }
     return { kind, cap: `${scope ? scope + ' · ' : ''}${K.t} 기간별 거래 수·중간값`, head: H, rows: to ? out : [], months: ms, yoy,
