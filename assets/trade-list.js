@@ -438,6 +438,62 @@
     const ko = d => `${d.slice(0, 4)}년 ${+d.slice(4, 6)}월`;
     return { from: f, to: t > td ? td : t, asked: t, label: f.slice(0, 6) === t.slice(0, 6) ? ko(f) : f.slice(0, 4) === t.slice(0, 4) ? `${ko(f)}~${+t.slice(4, 6)}월` : `${ko(f)}~${ko(t)}` };
   }
+  /* ---------- 달력 말 읽기(한 곳) — '작년·올해·이번 달·지난 분기·작년 상반기'는 자료 끝 달이 아니라 오늘(한국 시간) 날짜로 정함 ----------
+     1월 1일에 자료는 아직 지난해 12월까지라, 자료 끝 달로 정하면 '작년'이 재작년이 되고 '이번 달'이 지난달이 됨(2027.01.01 순위가 2025년으로 나가던 것).
+     '최근 N개월·N년'은 여기서 읽지 않음(자료 마지막 계약일부터 세는 기간 — periodFrom).
+     calKey(글) → 열쇠: ty 올해 · ly 작년 · lly 재작년 · y2025 · (앞의 것)-h1/-h2 상·하반기 · -q1~-q4 분기 · -m03 그달 · -m03~06 · tm/pm/ppm 이번·지난·지지난 달 · tq/pq 이번·지난 분기 · th/ph 이번·지난 반기 · tw/pw/ppw 이번·지난·지지난 주(월~일) · h1·h2·q1~q4 해 없이 말한 것(가장 최근에 시작한 것) · a1 1년 전 그달 · ''
+     calRange(열쇠, 오늘) → { from, to(그 기간 끝 날), label, future } */
+  const CAL_KEY = /^(?:(?:ty|ly|lly|y\d{4})(?:-(?:h[12]|q[1-4]|m\d\d(?:~\d\d)?))?|ym\d{6}|tm|pm|ppm|tq|pq|th|ph|tw|pw|ppw|h[12]|q[1-4]|a\d{1,2}|r\d{8}-\d{8})$/;
+  const CAL_CMP = /(재작년|작년|지난\s*해|전년|올해|전월|지난\s*달|지난\s*주|지난\s*분기|전\s*분기|직전\s*분기)\s*(?:도)?\s*(대비|보다|동기|동월|이맘때|같은\s*(?:때|기간|달|분기)|(?:이랑|랑|하고|과|와|에)\s*(?:비교|비해|비하면|견주|같은))/g;   // 견주는 말('작년보다 늘었어?')은 기간이 아님
+  function calKey(text) {
+    const s = String(text || '').replace(CAL_CMP, ' '), HAE = '해(?!운대|남|안)';
+    const YR = `재작년|작년|지난\\s*${HAE}|전년도?|올해|금년|이번\\s*${HAE}|올\\s*한\\s*해|올(?=\\s*(?:상반기|하반기|[1-4]\\s*분기))|20\\d\\d\\s*년`;
+    const yk = w => { w = w.replace(/\s/g, ''); return /^재작년/.test(w) ? 'lly' : /^(작년|지난해|전년)/.test(w) ? 'ly' : /^20\d\d년/.test(w) ? 'y' + w.slice(0, 4) : 'ty'; }, p2 = n => String(+n).padStart(2, '0'), okM = n => +n >= 1 && +n <= 12;
+    let m = new RegExp(`(${YR})\\s*(\\d{1,2})\\s*월?\\s*(?:부터|에서|~|∼|〜|-|–)\\s*(?:(${YR})\\s*)?(\\d{1,2})\\s*월`).exec(s);
+    if (m && okM(m[2]) && okM(m[4])) { const a = yk(m[1]), b = m[3] ? yk(m[3]) : a; if (a === b && +m[2] <= +m[4]) return `${a}-m${p2(m[2])}~${p2(m[4])}`; if (a !== b) return `${a}-m${p2(m[2])}|${b}-m${p2(m[4])}`; }
+    m = new RegExp(`(재작년|${YR})`).exec(/재작년/.test(s) ? s.slice(s.indexOf('재작년')) : s);
+    const ROLL = /(최근|동안|연속|별)/, half = /(상|하)반기(?!별)/.exec(s), qt = /(최근\s*)?([1-4])\s*(?:\/\s*4\s*)?분기(?!\s*(?:동안|연속|별|간|치))/.exec(s), q = qt && !qt[1] ? qt[2] : '';
+    if (m) { const y = yk(m[1]), after = s.slice(s.indexOf(m[1]) + m[1].length), mo = /^\s*(?:도|의|에)?\s*(\d{1,2})\s*월/.exec(after) || /^[^\d]{1,12}?(?<!\d)(\d{1,2})\s*월(?!세)/.exec(after);
+      return half ? `${y}-${half[1] === '상' ? 'h1' : 'h2'}` : q ? `${y}-q${q}` : mo && okM(mo[1]) ? `${y}-m${p2(mo[1])}` : y; }
+    if (/지지난\s*달/.test(s)) return 'ppm';
+    if (/(지난|저번)\s*달|전월(?!세)/.test(s)) return 'pm';
+    if (/(이번\s*달|이달|금월|당월)/.test(s)) return 'tm';
+    const JU = '주(?!택|민|공|변|상|유|거|식|소|차|요)';
+    if (new RegExp('지지난\\s*' + JU).test(s)) return 'ppw';
+    if (new RegExp('(지난|저번)\\s*' + JU).test(s)) return 'pw';
+    if (new RegExp('(이번|금)\\s*' + JU).test(s)) return 'tw';
+    if (/(지난|저번|직전|전)\s*분기(?!별)/.test(s)) return 'pq';
+    if (/(이번|현재|금)\s*분기(?!별)/.test(s)) return 'tq';
+    if (/(지난|저번|직전)\s*반기/.test(s)) return 'ph';
+    if (/이번\s*반기/.test(s)) return 'th';
+    if (half) return half[1] === '상' ? 'h1' : 'h2';
+    if (q) return 'q' + q;
+    m = /(?<!\d)(\d{1,2}|일|한)\s*년\s*전(?:에|의)?\s*(?:[가-힣0-9·]{1,10}\s+){0,4}?(거래|실거래|계약|시세|가격|매매|얼마|순위)/.exec(s);
+    if (m && !/(지은|지어|준공|입주|샀|산\s|매수|취득|분양받)/.test(m[0])) return 'a' + (+m[1] || 1);
+    return '';
+  }
+  function calRange(key, today) {
+    const td = ymd(today), k = String(key || ''); if (!td) return null;
+    const Y = +td.slice(0, 4), M = +td.slice(4, 6), eo = (y, m) => `${y}${pad2(m)}${pad2(eomD(y, m))}`, mAdd = (y, m, d) => { const v = y * 12 + m - 1 + d; return [Math.floor(v / 12), v % 12 + 1]; };
+    const mk = (y1, m1, y2, m2) => ({ from: `${y1}${pad2(m1)}01`, to: eo(y2, m2) }), part = (y, s) => { let x = /^h([12])$/.exec(s); if (x) return mk(y, x[1] === '1' ? 1 : 7, y, x[1] === '1' ? 6 : 12); x = /^q([1-4])$/.exec(s); if (x) return mk(y, x[1] * 3 - 2, y, x[1] * 3); x = /^m(\d\d)(?:~(\d\d))?$/.exec(s); return x && +x[1] >= 1 && +x[1] <= 12 && +(x[2] || x[1]) <= 12 && +(x[2] || x[1]) >= +x[1] ? mk(y, +x[1], y, +(x[2] || x[1])) : null; };
+    const yOf = w => (w === 'ty' ? Y : w === 'ly' ? Y - 1 : w === 'lly' ? Y - 2 : /^y\d{4}$/.test(w) ? +w.slice(1) : 0);
+    let r = null, m;
+    if (k.indexOf('|') > 0) { const [a, b] = k.split('|').map(x => calRange(x, td)); r = a && b && a.from <= b.to ? { from: a.from, to: b.to } : null; }
+    else if ((m = /^(ty|ly|lly|y\d{4})(?:-(.+))?$/.exec(k))) r = m[2] ? part(yOf(m[1]), m[2]) : mk(yOf(m[1]), 1, yOf(m[1]), 12);
+    else if ((m = /^ym(\d{4})(\d{2})$/.exec(k))) r = +m[2] >= 1 && +m[2] <= 12 ? mk(+m[1], +m[2], +m[1], +m[2]) : null;
+    else if ((m = { tm: 0, pm: -1, ppm: -2 }[k]) != null) { const [y, n] = mAdd(Y, M, m); r = mk(y, n, y, n); }
+    else if (k === 'tq' || k === 'pq') { const [y, n] = mAdd(Y, Math.floor((M - 1) / 3) * 3 + 1, k === 'pq' ? -3 : 0); r = mk(y, n, y, n + 2); }
+    else if (k === 'th' || k === 'ph') { const [y, n] = mAdd(Y, M > 6 ? 7 : 1, k === 'ph' ? -6 : 0); r = mk(y, n, y, n + 5); }
+    else if (/^[hq]\d$/.test(k)) { r = part(Y, k); if (r && r.from > td) r = part(Y - 1, k); }
+    else if ((m = { tw: 0, pw: -7, ppw: -14 }[k]) != null) { const d = new Date(Date.UTC(Y, M - 1, +td.slice(6))), f = x => x.toISOString().slice(0, 10).replace(/-/g, ''), a = new Date(+d - ((d.getUTCDay() + 6) % 7) * 864e5 + m * 864e5); r = { from: f(a), to: f(new Date(+a + 6 * 864e5)) }; }
+    else if ((m = /^a(\d{1,2})$/.exec(k))) r = mk(Y - +m[1], M, Y - +m[1], M);
+    else if ((m = /^r(\d{8})-(\d{8})$/.exec(k))) r = m[1] <= m[2] ? { from: m[1], to: m[2] } : null;
+    if (!r) return null;
+    const a = r.from, b = r.to, ko = x => `${x.slice(0, 4)}년 ${+x.slice(4, 6)}월`, whole = a.slice(6) === '01' && b === eo(+b.slice(0, 4), +b.slice(4, 6));
+    return { from: a, to: b, future: a > td, label: !whole ? `${dateKo(a)}~${dateKo(b)}` : a.slice(0, 6) === b.slice(0, 6) ? ko(a) : a.slice(0, 4) === b.slice(0, 4) ? `${ko(a)}`.replace('월', '') + `~${+b.slice(4, 6)}월` : `${ko(a)}~${ko(b)}` };
+  }
+  /** 오늘 날짜 'YYYY-MM-DD' — 한국 시간. 기기 시계가 UTC 여도 한국 0~9시에 하루 밀리지 않음 */
+  const kstToday = now => new Date((now == null ? Date.now() : +now) + 9 * 3600e3).toISOString().slice(0, 10);
   /** 달력 기간 표 두 개: ① 달마다 거래 수·중간값·낮은 값~높은 값(자료가 없는 달은 0건이 아니라 '자료 없음') ② 그 기간 거래 목록(맨 위 LATEST 줄을 펼치고 나머지는 접음, 최대 RMAX 줄)
       rows = 동·단지로 거른 전체 · q = { from, to, g, gu, dong, name, last(자료 끝 날), loadedFrom(자료 첫 날), amin, amax }. 돌려줌 { tables, value } — value 는 AI 에게(표와 같은 값) */
   const RMAX = 200;
@@ -609,7 +665,7 @@
   }
 
   const shareIn = (kind, field) => !!(SHARE_UNIT[kind] || {})[field];   // 이 칸의 면적당 값에 지분 거래를 넣는지
-  const API = { rangeOf, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, coverage, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { rangeOf, calKey, calRange, CAL_KEY, kstToday, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, coverage, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);

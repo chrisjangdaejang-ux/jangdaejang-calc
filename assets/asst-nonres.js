@@ -68,23 +68,23 @@
       국토교통부가 가리거나 일부만 공개하는 상가·건물·공장·토지·단독·다가구는 비서 답에서도 지번을 빼요. 빌라·오피스텔(공개 지번)은 그대로 */
   const SHOWJ = kind => kind === 'villa' || kind === 'offi';
   /** 질문 속 기간 → 열쇠(대표 12/18 22:10 상식 시험: '올해·최근 3개월·작년'을 물어도 늘 최근 12개월로 찾던 것).
-      'm3' 최근 3개월 · 'ty' 올해 · 'ly' 작년 · 'lly' 재작년 · 'y2025' 그해 · 'ym202605' 그달 · 'pm' 지난달 · '' 말 안 함(기본 최근 1년) */
-  function periodKey(t) {
-    const s = String(t || '');
+      'm3' 최근 3개월 · 'ty' 올해 · 'ly' 작년 · 'lly' 재작년 · 'y2025' 그해 · 'ym202605' 그달 · 'pm' 지난달 · 'tm' 이번 달 · 'ly-h1'·'pq'·'pw' 등 반기·분기·주(trade-list calKey) · '' 말 안 함(기본 최근 1년) */
+  function periodKey(t, today) {
+    const s = String(t || ''), TL = TLR();
+    { const k = s.trim(), x = /^(20\d\d)[-.\/]?(\d{2})?$/.exec(k); if (/^m\d{1,2}$/.test(k) || (TL && TL.CAL_KEY && TL.CAL_KEY.test(k))) return k; if (x && (!x[2] || (+x[2] >= 1 && +x[2] <= 12))) return x[2] ? 'ym' + x[1] + x[2] : 'y' + x[1]; }   // 열쇠 그대로 · '2026-03' · '2026'
     /* 날짜 범위(3회차 qa0106 AI 가 period '2024-12-27~2026-12-27'): 끝 달까지 몇 달인지로 mNN(최대 36) — 끝이 오늘 근처일 때만(지난 기간 한 조각은 아래 연·월 규칙) */
     let r = /(\d{4})[-.\/]?(\d{2})(?:[-.\/]?(\d{2}))?\s*[~\-–]\s*(\d{4})[-.\/]?(\d{2})(?:[-.\/]?(\d{2}))?/.exec(s);
+    /* 달력에 맞춘 범위('2026-01~2026-06')나 이미 지난 범위는 그 날짜 그대로 — 달 수로 바꾸면 최근 6개월이 되던 것 */
+    if (r && today) { const e = (y, m) => String(new Date(Date.UTC(+y, +m, 0)).getUTCDate()).padStart(2, '0'), a = r[1] + r[2] + (r[3] || '01'), b = r[4] + r[5] + (r[6] || e(r[4], r[5])), td = String(today).replace(/\D/g, '').slice(0, 8), old = Date.UTC(+td.slice(0, 4), +td.slice(4, 6) - 1, +td.slice(6) - 31);
+      if (+r[2] >= 1 && +r[2] <= 12 && +r[5] >= 1 && +r[5] <= 12 && a <= b && ((a.slice(6) === '01' && b.slice(6) === e(r[4], r[5])) || Date.UTC(+r[4], +r[5] - 1, +b.slice(6)) < old)) return `r${a}-${b}`; }
     if (r) { const n = r[3] && r[6] ? Math.round((Date.UTC(+r[4], +r[5] - 1, +r[6]) - Date.UTC(+r[1], +r[2] - 1, +r[3])) / 864e5 / 30.44) : (+r[4] - +r[1]) * 12 + (+r[5] - +r[2]) + 1; if (n >= 1) return 'm' + Math.min(36, n); }
+    const ck = TL && TL.calKey ? TL.calKey(s) : ''; if (ck && !/^(y\d{4}-m\d\d|y\d{4}|a\d+)$/.test(ck) && !(/\d\s*개월/.test(s) && !/[-|]/.test(ck))) return ck;   // 달력 말(작년 하반기·이번 달·지난 분기·지난주…)은 trade-list calKey 한 곳에서
     let m = /(\d{4})\s*년\s*(\d{1,2})\s*월/.exec(s); if (m && +m[2] >= 1 && +m[2] <= 12) return 'ym' + m[1] + String(+m[2]).padStart(2, '0');
     m = /(\d{1,2})\s*개월/.exec(s); if (m && +m[1] >= 1) return 'm' + Math.min(36, +m[1]);
-    if (/재작년/.test(s)) return 'lly';
-    if (/(작년|지난\s*해|전년)/.test(s)) return 'ly';
-    if (/(올해|금년|이번\s*해|올\s*한\s*해)/.test(s)) return 'ty';
-    if (/(지난\s*달|저번\s*달)/.test(s)) return 'pm';
-    if (/(이번\s*달|이달)/.test(s)) return 'm1';
     m = /(\d{4})\s*년(?!\s*\d{1,2}\s*월)/.exec(s); if (m && +m[1] >= 2006 && +m[1] <= 2100) return 'y' + m[1];
     m = /(?:최근|지난)\s*(\d)\s*년/.exec(s); if (m && +m[1] >= 1) return 'm' + Math.min(36, +m[1] * 12);
     if (/(최근|지난)\s*(한\s*)?1?\s*년/.test(s)) return 'm12';
-    return '';
+    return ck || '';
   }
   /** 열쇠 + 자료 마지막 달(to) → { from, till, label } (없으면 null) */
   function periodRange(key, to) {
@@ -101,6 +101,7 @@
     else if (key === 'pm') { from = till = ymAdd(to, -1); said = '지난달'; }
     else if ((m = /^y(\d{4})$/.exec(key))) { from = `${m[1]}01`; till = `${m[1]}12` > to ? to : `${m[1]}12`; said = `${m[1]}년`; }
     else if ((m = /^ym(\d{6})$/.exec(key))) { from = till = m[1]; said = mo(m[1]); }
+    else if ((m = /^r(\d{8})-(\d{8})$/.exec(key))) { const C = TLR().calRange(key, m[2]); from = m[1].slice(0, 6); till = m[2].slice(0, 6); said = C ? C.label : ''; return Object.assign({ from, till, f: m[1], t: m[2], label: said, span: said }, from > to ? { empty: 1 } : {}); }   // 날짜까지 정해진 기간(분기·반기·주)
     else return null;
     if (from > to) return { from, till, label: said, empty: 1 };
     const sp = span(from, till);
@@ -111,8 +112,13 @@
   /** '작년·올해·재작년·지난달'은 오늘 날짜로 정함 — 자료 마지막 달로 정하면 1월(자료는 아직 지난해 12월까지)에 '작년'이 재작년이 됨(2027.01.01 에 '작년 순위'가 2025년으로 나가던 것) */
   function absKey(key, today) {
     const d = String(today || '').replace(/\D/g, '').slice(0, 6), y = +d.slice(0, 4); if (!/^\d{6}$/.test(d)) return String(key || '');
-    return ({ ty: 'y' + y, ly: 'y' + (y - 1), lly: 'y' + (y - 2), pm: 'ym' + ymAdd(d, -1) })[key] || String(key || '');
+    const s0 = ({ ty: 'y' + y, ly: 'y' + (y - 1), lly: 'y' + (y - 2), pm: 'ym' + ymAdd(d, -1), tm: 'ym' + d })[key]; if (s0) return s0;
+    if (!key || /^(m\d+|y\d{4}|ym\d{6}|all|r\d{8}-\d{8})$/.test(key)) return String(key || '');
+    const TL = TLR(), C = TL && TL.calRange ? TL.calRange(key, String(today).replace(/\D/g, '').slice(0, 8)) : null; if (!C) return '';
+    return C.from.slice(0, 6) === C.to.slice(0, 6) && C.from.slice(6) === '01' && +C.to.slice(6) >= 28 ? 'ym' + C.from.slice(0, 6) : `r${C.from}-${C.to}`;
   }
+  /** 기간의 끝 날 YYYYMMDD(9월이면 30일까지) */
+  const endDay = P => P.t || P.till + String(new Date(Date.UTC(+P.till.slice(0, 4), +P.till.slice(4, 6), 0)).getUTCDate()).padStart(2, '0');
   const TXK = { building: ['bldg', 'indu'], shop: ['comm', 'bldg'], factory: ['indu'], villa: ['villa'], house: ['house'] };
   /** 말한 기간의 거래를 원자료 연도 파일(거래 목록·지도와 같은 tx — trade-list loadTx)로 모두 채움 → { per, zero(모두 읽음), n(그 기간 신고 수, 동이 있으면 그 동), say, fail, part }.
       구 요약 파일은 최근 300건·30건·3년뿐이라 그보다 앞 기간은 '없음'이 아니라 '안 읽음'이던 것. 원자료를 못 받은 구는 요약 파일 그대로 두고 그렇다고 밝힘.
@@ -123,7 +129,7 @@
   async function fill(docs, o) {
     const TL = o.TL, td = String(o.today || '').replace(/\D/g, '').slice(0, 8), toM = docs.map(x => String(((x.doc0 || x.doc) || {}).to || '')).sort().pop() || td.slice(0, 6), P = periodRange(o.per, /^m\d/.test(o.per) ? toM : td.slice(0, 6));
     if (!P || P.from === '000000') return null;
-    const f = P.from + '01', t = P.till + '31', names = String(o.dong || '').split(',').map(x => x.replace(/\s/g, '').replace(/동$/, '')).filter(Boolean), inD = d => !names.length || names.some(n => String(d || '').replace(/\s/g, '').indexOf(n) === 0), CV = []; let n = 0;
+    const f = P.f || P.from + '01', t = endDay(P), names = String(o.dong || '').split(',').map(x => x.replace(/\s/g, '').replace(/동$/, '')).filter(Boolean), inD = d => !names.length || names.some(n => String(d || '').replace(/\s/g, '').indexOf(n) === 0), CV = []; let n = 0;
     const one = async x => {
       const d0 = x.doc0 = x.doc0 || x.doc;
       if (o.kind === 'offi') {   // 오피스텔: 구 파일의 개별 계약 목록(최근 3년)
@@ -357,16 +363,16 @@
     /* 마지막 달: 자료의 to(없으면 — 빌라 구 파일 — 가장 늦은 계약일의 달). 빌라 1년 창이 꺼져 2024년 거래가 1위로 나오던 것(12/12 실제 화면 시험) */
     const to = docs.map(x => String((x.doc || {}).to || '')).filter(Boolean).sort().pop() || docs.map(x => ((x.doc || {}).b || []).map(b => String(b.dt || '').slice(0, 6)).sort().pop() || '').filter(Boolean).sort().pop() || '';
     const P = o.period ? periodRange(o.period, to) : null;   // 물어본 기간(없으면 최근 1년)
-    const from = P ? P.from : to ? ymAdd(to, -11) : '000000', till = P ? P.till : '999999';
+    const from = P ? P.from : to ? ymAdd(to, -11) : '000000', till = P ? P.till : '999999', inPer = d => String(d).slice(0, 6) <= till && (!P || !P.f || String(d).length < 8 || (String(d) >= P.f && String(d) <= P.t));
     let rows = [], oldest = '', notes = [], shares = [], indOut = 0;
     const jimok = o.jimok || '대';
     docs.forEach(x => {
       const doc = x.doc || {};
       const R = kind === 'jeonse' ? jeonseRows(doc, x.name, x.sub || '') : kind === 'rent' ? rentRows(doc, x.name, to) : K.f === 'comm' ? commRows(doc, kind, x.name, from) : kind === 'offi' ? offiRows(doc, x.name, from) : kind === 'villa' ? villaRows(doc, x.name, from) : kind === 'house' ? houseRows(doc, x.name, from) : landRows(doc, x.name, jimok);
-      rows = rows.concat(P && kind !== 'land' && kind !== 'rent' && kind !== 'jeonse' ? R.rows.filter(r => !r.dt || String(r.dt).slice(0, 6) <= till) : R.rows);
+      rows = rows.concat(P && kind !== 'land' && kind !== 'rent' && kind !== 'jeonse' ? R.rows.filter(r => !r.dt || inPer(r.dt)) : R.rows);
       if (R.indOut) indOut += R.indOut;
       if (R.oldest && (!oldest || R.oldest > oldest)) oldest = R.oldest;   // 가장 늦게 시작하는 구 기준(모든 구가 덮는 기간)
-      if (R.shares) shares = shares.concat(P ? R.shares.filter(r => !r.dt || String(r.dt).slice(0, 6) <= till) : R.shares);
+      if (R.shares) shares = shares.concat(P ? R.shares.filter(r => !r.dt || inPer(r.dt)) : R.shares);
     });
     const allRows = rows.concat(shares);   // 같은 날·같은 지번 큰 거래 찾기(묶음 거래 일부인지)
     let odd = [];
@@ -418,10 +424,11 @@
     if (kind === 'land' && docs.some(x => x.doc && x.doc.lr)) {
       const end = docs.map(x => +((x.doc && x.doc.lr && x.doc.lr.end) || 0)).sort((p, q) => q - p)[0] || 0;
       const none = [].concat(...docs.map(x => x.doc && x.doc.lr ? x.doc.lr.rows.filter(r => r.v == null && (!jimok || !r.jimok || r.jimok === jimok)).map(r => `${x.name} ${r.dong}`) : [])).filter(z => !o.dong || z.indexOf(String(o.dong).replace(/\s/g, '')) >= 0);
+      const asked = docs.some(x => x.doc && x.doc.lr && x.doc.lr.asked), fewT = `${asked ? '물어보신 기간' : '최근 1년'} 거래 3건 미만`;
       lines = pick.map((r, i) => `${off + i + 1}. ${r.g} ${r.d} — 3.3㎡당 ${won(r.ppy)} · ${r.label} ${r.span} ${r.n}건${r.n < 5 ? ' — 건수가 적어 참고용' : ''}${r.why ? ` (${r.why})` : ''}`);
-      basis = `지목 '${jimok}' 땅의 읍·면·동별 3.3㎡당 실거래 가운데값이에요. 시·군·구 마지막 계약일${end ? `(${ymd8(String(end))})` : ''}까지 최근 3개월 거래가 5건 이상이면 최근 3개월, 아니면 최근 1년(3건 이상) 값 — 지분 거래도 산 몫의 면적으로 넣었어요(지도 땅 카드와 같은 계산).${none.length ? ` 최근 1년 거래 3건 미만이라 값을 내지 않은 곳: ${none.slice(0, 8).join('·')}${none.length > 8 ? ` 외 ${none.length - 8}곳` : ''}.` : ''} 땅은 필지마다 값 차이가 커요.`;
+      basis = `지목 '${jimok}' 땅의 읍·면·동별 3.3㎡당 실거래 가운데값이에요. ${asked ? `물어보신 기간(${P ? P.label : ''}) 거래 전체로 낸 값(3건 이상)` : `시·군·구 마지막 계약일${end ? `(${ymd8(String(end))})` : ''}까지 최근 3개월 거래가 5건 이상이면 최근 3개월, 아니면 최근 1년(3건 이상) 값`} — 지분 거래도 산 몫의 면적으로 넣었어요(지도 땅 카드와 같은 계산).${none.length ? ` ${fewT}이라 값을 내지 않은 곳: ${none.slice(0, 8).join('·')}${none.length > 8 ? ` 외 ${none.length - 8}곳` : ''}.` : ''} 땅은 필지마다 값 차이가 커요.`;
       asOf = end ? `${ymd8(String(end))} 계약까지(국토교통부 토지 실거래)` : '';
-      if (none.length) notes.push(`최근 1년 거래 3건 미만: ${none.slice(0, 8).join('·')}`);
+      if (none.length) notes.push(`${fewT}: ${none.slice(0, 8).join('·')}`);
     } else if (kind === 'land') {
       const D = docs[0] && docs[0].doc || {};
       lines = pick.map((r, i) => `${off + i + 1}. ${r.g} ${r.d} — 3.3㎡당 가운데 ${won(r.ppy)}(㎡당 ${won(r.med / 10000)})${r.p90 ? ` · 비싼 쪽 10% 경계 3.3㎡당 ${won(r.p90 * PY / 10000)}` : ''} · ${(D.pjv >= 2) ? `거래 ${r.n}건${r.sh ? `(지분 ${r.sh}건 포함)` : ''}` : `일반 거래 ${r.n}건`}${r.n < 5 ? ` · ${r.n}건 기준이라 참고용이에요` : ''}`);
@@ -438,7 +445,7 @@
       basis = `${kind === 'building' ? '건물 한 동을 통째로 산 거래만 봤어요(구분상가·사무실 한 칸 거래는 뺐어요). ' : kind === 'shop' ? '상가·사무실 한 칸(구분 호실) 거래만 봤어요. ' : ''}${o.regionName && K.f === 'comm' ? `${o.regionName}${o.dong ? ' ' + o.dong : ''} 전체 ` : ''}${span} ${K.src}로 비교했어요.${K.f === 'comm' ? ' 지분 거래는 뺐고, 지번은 국토교통부 공개 그대로(일부 가림)예요.' : ''} 매물 호가가 아니라 신고된 거래가예요.`;
       asOf = to ? ymKo(to) : '';
       /* 기준은 달 하나('2026년 11월')가 아니라 실제 계약 날짜까지(대표 12/20 반복 지적 · 12/26 운영 v2 '정읍 단독 2억 5천 이하' 표 제목 '(2026년 11월)'): 본 거래 가운데 가장 최근 계약일 */
-      { const ld = rows.map(r => String(r.dt || '')).filter(d => /^\d{8}$/.test(d)).sort().pop(); if (ld && kind !== 'offi') asOf = `${P ? P.label : '최근 1년'} ${ymd8(String(from).slice(0, 6) + '01')}~${ymd8(ld)} 계약`; }
+      { const ld = rows.map(r => String(r.dt || '')).filter(d => /^\d{8}$/.test(d)).sort().pop(); if (ld && kind !== 'offi') asOf = `${P ? P.label : '최근 1년'} ${ymd8((P && P.f) || String(from).slice(0, 6) + '01')}~${ymd8(ld)} 계약`; }
       /* 오피스텔: 기준일은 실제 가장 최근 계약일(자료 달이 아니라 — '2026년 11월 기준'인데 마지막 계약이 9.14이던 것) */
       if (kind === 'offi') { const ld = pick.map(r => r.lt && r.lt.date).filter(Boolean).sort().pop(); if (ld) asOf = `${ymd8(ld)} 계약까지(자료 ${ymKo(to)})`; }
     }
@@ -467,7 +474,7 @@
     if (/건물|빌딩|꼬마|상업용|통건물/.test(t)) return 'building';
     return '';
   }
-  const API = { KKOMA, kkomaRange, VALUE_BASIS, KINDS, rank, kindOf, won, dropOdd, mj, SHOWJ, unitLike, periodKey, periodRange, absKey, covOf, fill, sumCov, pool, noneSay };
+  const API = { KKOMA, kkomaRange, VALUE_BASIS, KINDS, rank, kindOf, won, dropOdd, mj, SHOWJ, unitLike, periodKey, periodRange, absKey, endDay, covOf, fill, sumCov, pool, noneSay };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_NONRES = API;
 })(typeof window !== 'undefined' ? window : globalThis);
