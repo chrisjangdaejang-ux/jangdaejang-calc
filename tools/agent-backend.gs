@@ -15626,6 +15626,8 @@ function pushSub(b) {
     if (!chg && String(rows[i][9] || '') !== ac) sh.getRange(i + 2, 10).setValue(ac);   // 로그인·로그아웃이 바뀌면 표식도(서비스 워커가 스스로 알린 주소 바뀜에는 세션이 없어 그대로)
     if (own === 1) { try { sh.getRange(i + 2, 7).setValue(today); } catch (x) {} ownerCurBind(id, rows); }   // v204 대표 본인 카카오 확인된 '지금 이 기기' = 대표 기기
     if (same && /^https:\/\/fcm\.googleapis\.com\/zyapp\//.test(e)) appUrgentMove(prev, id);   // 앱 주소가 바뀐 기기의 오늘 중요 알림 기록도 새 번호로(같은 날 두 번 가지 않게)
+    if (same) { const gr = x => /^g[0-9a-f]{24}$/.test(String(x[10] || '')) ? String(x[10]) : '', g0 = gr(rows[pi]), g1 = gr(rows[i]);   // 옮겨 갈 줄이 이미 있으면 '같은폰' 묶음도 합침 — 안 그러면 같은 휴대폰에 두 번 감(#1032 지적)
+      if (g0 && g0 !== g1) rows.forEach((x, j) => { if (j === i || g1 && gr(x) === g0) sh.getRange(j + 2, 11).setValue(g1 || g0); }); }
     if (!dropPrev()) return { ok: false, code: 'move', err: '알림 주소를 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.' };
     let st = { stale: 0, miss: 0 }; try { st = pushStalePlan(rows[i], pushDailyLedgerGet(P0), ownerTestLedger(P0) || [], id); } catch (x) {}
     return { ok: true, id, k: !!(ky || String(rows[i][7] || '')), o: own === 1 ? 1 : Number(rows[i][8]) === 1 && own !== 0 ? 1 : 0, stale: st.stale };
@@ -15793,9 +15795,9 @@ function pushSame(b) {
   return { ok: true, n: 1 };
 }
 /* 앱 기기 중요 알림(18:10~20:49) — 지역 코드를 따로 동의해 적어 둔 앱 기기만. 웹 기기는 pushList(mode u) 그대로. 기기마다 하루 한 번(먼저 적고 내줌) */
-const SH_APU = '앱중요발송', APUH = ['날짜', '기기번호', '선점번호', '상태', '시각'], APU_KEEP = 7;
+const SH_APU = '앱중요발송', APUH = ['날짜', '기기번호', '선점번호', '상태', '시각', '같은폰'], APU_KEEP = 7;
 function appUrgentWindow(now) { const k = new Date(now + 9 * 3600000), m = k.getUTCHours() * 60 + k.getUTCMinutes(); return m >= 18 * 60 + 10 && m < 20 * 60 + 50; }
-function appUrgentRows(sh) { const n = sh ? sh.getLastRow() : 0; return n < 2 ? [] : sh.getRange(2, 1, n - 1, APUH.length).getValues().map((r, i) => ({ i: i + 2, d: r[0] instanceof Date ? ymd(r[0]) : String(r[0]).replace(/^'/, ''), k: String(r[1]), req: String(r[2]), st: String(r[3]) })); }
+function appUrgentRows(sh) { const n = sh ? sh.getLastRow() : 0; return n < 2 ? [] : sh.getRange(2, 1, n - 1, APUH.length).getValues().map((r, i) => ({ i: i + 2, d: r[0] instanceof Date ? ymd(r[0]) : String(r[0]).replace(/^'/, ''), k: String(r[1]), req: String(r[2]), st: String(r[3]), lk: String(r[5] || '') })); }
 function appUrgentMove(prev, id) { const sh = book().getSheetByName(SH_APU); appUrgentRows(sh).forEach(c => { if (c.k === 'k' + prev) sh.getRange(c.i, 2).setValue('k' + id); }); }
 function pushAppUrgent(b) {
   const now = Date.now(), day = ymd(new Date(now)), P = PropertiesService.getScriptProperties(), req = String(b.request || '');
@@ -15812,9 +15814,13 @@ function pushAppUrgent(b) {
   const ky = r => { const k = parseJ(r[7], null); return k && k.p && k.a && pushKeyUsable(k.p, k.a) ? k : null; };   // 내용을 잠글 키 — 쓸 수 없는 키면 보낼 곳에서 뺌
   const item = r => { const k = ky(r) || {}; return { id: String(r[0]).slice(1), e: String(r[1]).replace(/^'/, ''), p: k.p || '', a: k.a || '', g: gs(r) }; };
   if (mine.length) { const m = {}; mine.forEach(c => { if (c.st === 'claimed') m[c.k] = 1; }); return { ok: true, items: rows.filter(r => m[String(r[0])] && isAppRow(r) && gs(r).length).map(item), left: 0 }; }   // 답이 유실돼 같은 번호로 다시 물음
-  const held = {}; C.forEach(c => { if (c.st !== 'released') held[c.k] = 1; });
-  const can = rows.filter(r => isAppRow(r) && /^k[a-f0-9]{32}$/.test(String(r[0])) && gs(r).length && ky(r) && !held[String(r[0])] && !web[String(r[10] || '')]), pick = can.slice(0, Math.min(30, Math.max(1, Number(b.limit) || 20)));
-  if (pick.length) { sh = sh || uSheet(SH_APU, APUH); const at = sh.getLastRow() + 1, room = at + pick.length - 1 - sh.getMaxRows(); if (room > 0) sh.insertRowsAfter(sh.getMaxRows(), room); sh.getRange(at, 1, pick.length, APUH.length).setValues(pick.map(r => ["'" + day, String(r[0]), req, 'claimed', now])); SpreadsheetApp.flush(); }
+  /* 같은 휴대폰에 앱 줄이 둘 이상 남아 있어도(다시 깔았을 때 등) 한 줄에만. 오늘 그 휴대폰에 이미 보냈거나 갔을 수 있으면 나머지도 안 보냄 — 보낼 때 표시를 함께 적어 줄이 지워져도 앎 */
+  const held = {}, lk = r => /^g[0-9a-f]{24}$/.test(String(r[10] || '')) ? String(r[10]) : '', lkOf = {}, got = {}, one = {}; rows.forEach(r => { if (lk(r)) lkOf[String(r[0])] = lk(r); });
+  C.forEach(c => { if (c.st !== 'released') held[c.k] = 1; if (['accepted', 'unknown', 'claimed'].indexOf(c.st) >= 0) [c.lk, lkOf[c.k]].forEach(g => { if (g) got[g] = 1; }); });
+  const can0 = rows.filter(r => isAppRow(r) && /^k[a-f0-9]{32}$/.test(String(r[0])) && gs(r).length && ky(r) && !held[String(r[0])] && !web[String(r[10] || '')] && !got[lk(r)]);
+  can0.forEach((r, i) => { const g = lk(r); if (g) (one[g] = one[g] || []).push({ r: r, i: i }); }); Object.keys(one).forEach(g => { one[g] = pushAcctBest(one[g], null, now).r; });
+  const can = can0.filter(r => !lk(r) || one[lk(r)] === r), pick = can.slice(0, Math.min(30, Math.max(1, Number(b.limit) || 20)));
+  if (pick.length) { sh = sh || uSheet(SH_APU, APUH); const at = sh.getLastRow() + 1, room = at + pick.length - 1 - sh.getMaxRows(); if (room > 0) sh.insertRowsAfter(sh.getMaxRows(), room); sh.getRange(at, 1, pick.length, APUH.length).setValues(pick.map(r => ["'" + day, String(r[0]), req, 'claimed', now, lk(r)])); SpreadsheetApp.flush(); }
   return { ok: true, items: pick.map(item), left: can.length - pick.length };
 }
 function pushAppUrgentDone(b) {
