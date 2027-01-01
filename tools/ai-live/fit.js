@@ -63,7 +63,7 @@ function measure(vw) {
   const add = (el, rs, t, isText) => { n++; for (const r of rs) for (const k of ['x', 'y']) { const z = axis(el, r, isText, k); if (z) { if (cut.length < 200) cut.push({ why: z.why, t: String(t || '').replace(/\s+/g, ' ').trim().slice(0, 40), el: name(el) + (z.by ? ' ⊂ ' + name(z.by) : '') }); return; } } };
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), rg = document.createRange(), OK = new Map();
   for (let x = w.nextNode(); x; x = w.nextNode()) {
-    const p = x.parentElement; if (!p || !x.nodeValue.trim() || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|OPTION|TITLE|TEXTAREA)$/.test(p.tagName) || p.closest('svg')) continue;
+    const p = x.parentElement; if (!p || !x.nodeValue.trim() || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|OPTION|TITLE|TEXTAREA)$/.test(p.tagName) || p.closest('svg') || (p.tagName === 'DETAILS' && !p.open)) continue;   // 접힌 details 바로 아래 글(태그로 안 감싼 것)은 부모가 보여도 안 보이는 글
     if (!OK.has(p)) OK.set(p, shown(p)); if (!OK.get(p)) continue;
     rg.selectNodeContents(x); const rs = Array.from(rg.getClientRects()).filter(r => r.width > 1 && r.height > 1); if (rs.length) add(p, rs, x.nodeValue, true);   // 줄마다 따로(셋째 줄만 잘려도 잡음)
   }
