@@ -129,7 +129,7 @@
               return Promise.resolve(z.res).then(function (res) {
                 if (!res || !res.ok || !res.id || !keysOf(sub) || res.k === false) return { ok: false, why: 'server' };   // 12/29 열쇠가 없으면 서버가 아침 원고를 보낼 수 없음 → 켜졌다고 하지 않음
                 keep(res.id, keysOf(sub).a, k);
-                ls.set(STORE, JSON.stringify({ a: keysOf(sub).a, kv: keysOf(sub) ? 1 : 0, id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, g: (opt && opt.urgent ? (opt.codes || []) : []).map(String).filter(function (c) { return CODE.test(c); }).slice(0, 3), pv: pv ? 1 : 0, t: today(), h: today(), ep: String(sub.endpoint || '').slice(-24), os: sessMark(), o: res.o ? 1 : 0 })); ls.del(PREV);
+                ls.set(STORE, JSON.stringify({ a: keysOf(sub).a, kv: keysOf(sub) ? 1 : 0, id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, g: (opt && opt.urgent ? (opt.codes || []) : []).map(String).filter(function (c) { return CODE.test(c); }).slice(0, 3), pv: pv ? 1 : 0, t: today(), h: today(), on: Date.now(), ep: String(sub.endpoint || '').slice(-24), os: sessMark(), o: res.o ? 1 : 0 })); ls.del(PREV);
                 offFlush({ e: String(sub.endpoint || ''), id: res.id });
                 return { ok: true, o: res.o ? 1 : 0, k: res.k ? 1 : 0 };
               });
@@ -241,6 +241,10 @@
   }
   /** 앱을 열 때: 조용히 확인하고, 며칠째 도착 기록이 없으면 묻지 않고 새 주소로 다시 연결(7일에 한 번까지). 아이폰은 새 구독이 막힐 수 있어 스스로 끊지 않고 결과만 알림 */
   function tend() {
+    /* 알림의 [여기서는 그만 받기]를 누른 기기(kv/pstop = 누른 시각): 허용이 그대로여도 다시 연결하지 않고 남은 기록만 지움. 그 뒤에 직접 다시 켰으면(s.on 이 더 늦음) 따르지 않음 */
+    return peekOf('pstop').then(function (t) { var s = load(); return s.id && +t > (+s.on || 0) ? unsubscribe().then(function () { return { ok: true, act: 'none' }; }) : tend1(); });
+  }
+  function tend1() {
     /* 껐는데 확인이 덜 됐거나, 끈 뒤 서비스 워커가 늦게 옮긴 주소(pset)가 남았으면 마저 지움(새로 구독하지 않음) */
     if (!load().id) return (ls.get(OFFP) === '1' ? Promise.resolve(1) : peekOf('poff').then(function (o) { return o === 1 ? peekOf('pset') : null; })).then(function (z) { return z ? unsubscribe().then(function () { return { ok: true, act: 'none' }; }) : tend2(); });
     return tend2();
