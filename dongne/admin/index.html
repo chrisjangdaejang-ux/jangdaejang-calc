@@ -82,7 +82,7 @@ h1{font-size:clamp(24px,6vw,30px);margin:4px 0 6px;letter-spacing:-.5px}
     var S = Q.settings || {}, R = S.rule || {}, won = function (n) { return Number(n || 0).toLocaleString('ko-KR') + '원'; }, obj = function (o) { var k = Object.keys(o || {}); return k.length ? k.map(function (x) { return x.slice(6) + ' ' + o[x]; }).join(', ') : '없음'; };
     return '<details style="margin-top:8px"><summary class="b" style="display:inline-flex;align-items:center">설정값 보기</summary><div class="st" style="margin-top:6px">'
       + '<span>중개사 플러스 포함: <b>' + esc(S.bundleUntil ? S.bundleUntil + '까지 가입' : '문 연 날부터 ' + (R.plusBundleMonths || 3) + '개월(문 열기 전)') + '</b></span>'
-      + '<span>문 연 날: <b>' + esc(R.openDate || '아직') + '</b></span><span>동마다 자리: <b>' + (R.slots || 3) + '</b> (따로: ' + esc(obj(R.slotsMap)) + ')</span>'
+      + '<span>문 연 날: <b>' + esc(R.openDate || '아직') + '</b></span><span>한 동 사무소 수: <b>' + (R.slots ? R.slots + '곳까지' : '제한 없음') + '</b></span>'
       + '<span>대표 파트너 월 요금: <b>' + won(R.base) + '</b> (따로: ' + esc(obj(R.priceMap)) + ')</span><span>일반 등록: <b>' + (R.listingTier ? '켜짐' : '꺼짐') + ' · 월 ' + won(R.listingPrice) + '</b></span>'
       + ((S.bad || []).length ? '<span style="color:#C2410C">받아들이지 않은 설정: ' + esc(S.bad.join(', ')) + '</span>' : '') + '</div></details>';
   }

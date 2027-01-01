@@ -191,7 +191,7 @@ const chatBody = (code, extra) => Object.assign({ action: 'llm', kind: 'chat', t
     const bad2 = await (await cf.call('/chat', chatBody('wrong-code-999'))).json(); await cf.settle();
     check('인증: 틀린 코드 → code, 다시 와도 구글 서버 한 번만(10분 기억)', bad.why === 'code' && bad2.why === 'code' && NET.gas.filter(x => x.code === 'wrong-code-999').length === 1);
     const st = await (await cf.call('/chat', { action: 'llmStatus', code: OWNER, dev })).json();
-    check('상태 확인(llmStatus): 대표 → live·도구 목록·srv wk', st.ok && st.live && st.srv === 'wk' && st.tools.length === 71 && st.left >= 0, st);
+    check('상태 확인(llmStatus): 대표 → live·도구 목록·srv wk', st.ok && st.live && st.srv === 'wk' && st.tools.length === 72 && st.left >= 0, st);
     const stB = await (await cf.call('/chat', { action: 'llmStatus', code: BETA, dev })).json(); await cf.settle();
     check('상태 확인: 지인 베타 → who beta', stB.ok && stB.who === 'beta', stB);
     const nc = await (await cf.call('/chat', chatBody(OWNER, { ca: undefined }))).json();
@@ -275,7 +275,7 @@ const chatBody = (code, extra) => Object.assign({ action: 'llm', kind: 'chat', t
     check('예산: 70·80·90% 알림이 대기열에(메일·휴대폰 표시)', L.alerts.some(x => /90%/.test(x.sub) && x.phone === 1) && L.alerts.some(x => /총액 한도/.test(x.sub)), L.alerts.map(x => x.sub));
     /* 10분 동기화: 구글 서버 사용량을 같은 예산에 + 알림 넘기기 */
     const c3 = makeCF(W, LedgerMod.Ledger); await c3.ready();
-    NET.gasUse = { ok: true, v: 'v102', main: { won: 30000, budget: 50000 }, test: { dayCap: 15000 }, beta: { open: true, cap: 50000, warn: { dev: 60, day: 3000, expect: 1500, devices: 8, devMax: 300 } }, who: { owner: { n: 100, won: 20000 }, test: { n: 50, won: 10000 }, beta: { n: 10, won: 2000 } }, mon: { m: '2026-12', who: { beta: { n: 10, won: 2000 } } } };
+    NET.gasUse = { ok: true, v: 'v102', main: { won: 30000, budget: 50000 }, test: { dayCap: 15000 }, beta: { open: true, cap: 50000, warn: { dev: 60, day: 3000, expect: 1500, devices: 8, devMax: 300 } }, who: { owner: { n: 100, won: 20000 }, test: { n: 50, won: 10000 }, beta: { n: 10, won: 2000 } }, mon: { m: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7), who: { beta: { n: 10, won: 2000 } } } };
     c3.led().alerts.push({ at: 1, sub: '시험 알림', body: 'x', phone: 1 });
     await W.syncOnce(c3.env);
     let s = await c3.led().stat();

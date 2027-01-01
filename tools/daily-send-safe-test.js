@@ -31,7 +31,7 @@ function mkSheet(G, head) {
 }
 function mkGas(rows, o) {
   o = o || {};
-  const G = { now: T0, lock: false, dirty: false, unlocked: 0, stale: 0, propFail: 0, calls: [], props: Object.assign({ PUSH_TOKEN: TOK }, o.props), sheets: {} };
+  const G = { now: T0, lock: false, dirty: false, unlocked: 0, stale: 0, propFail: 0, calls: [], props: Object.assign({ PUSH_TOKEN: TOK, APP_PUSH_ON: '1' }, o.props), sheets: {} };
   G.sheets['알림신청'] = mkSheet(G); G.sheets['알림신청'].rows = rows;
   class D extends Date { constructor(...a) { if (a.length) super(...a); else super(G.now); } static now() { return G.now; } }
   const P = { getProperty: k => G.props[k] == null ? null : G.props[k], setProperty: (k, v) => { if (G.propFail > 0) { G.propFail--; throw Error('속성 저장 실패'); } if (G.propSkip && --G.propSkip === 0) throw Error('속성 저장 실패'); if (String(v).length > 9000) throw Error('9KB'); G.props[k] = String(v); } };
@@ -358,7 +358,7 @@ const OK = { ok: true, code: 201 }, REJ = { ok: false, code: 429 };
     const K2 = JSON.stringify({ p: pub, a: M.b64u(new Uint8Array(16).fill(7)) });
     const kr = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }), SA = () => JSON.stringify({ client_email: 'x@p', private_key: kr.privateKey.export({ type: 'pkcs8', format: 'pem' }), project_id: 'z' });
     const doRun = async (n, o) => {   // o: ac(i) 처음 계정 · lose(b, 몇 번째 서버 요청, G) 참이면 처리하고 답만 유실 · from 시작 시각 · ms 서버 한 번에 걸리는 시간
-      const G = mkGas(Array.from({ length: n }, (_, i) => { const r = row(i); r[7] = K2; r[9] = o.ac(i); if (o.own && o.own(i)) r[8] = 1; if (o.fcm && o.app(i)) r[1] = "'" + M.APP_PUSH + 'tok_' + i + ':' + 'x'.repeat(60); return r; })), kv = new Map(), cnt = {}; if (o.fcm) M.fcmReset(); let web = 0, al = null, t = at(o.from || '08:50:00'), k = 0, req = 0, maxReq = 0, alarms = 0, late = 0, mg = 0; const cron = (o.cron || []).map(at);
+      const G = mkGas(Array.from({ length: n }, (_, i) => { const r = row(i); r[7] = K2; r[9] = o.ac(i); if (o.own && o.own(i)) r[8] = 1; if (o.fcm && o.app(i)) r[1] = "'" + M.APP_PUSH + 'tok_' + i + ':' + 'x'.repeat(60); return r; }), 'off' in o ? { props: { APP_PUSH_ON: o.off } } : {}), kv = new Map(), cnt = {}; if (o.fcm) M.fcmReset(); let web = 0, al = null, t = at(o.from || '08:50:00'), k = 0, req = 0, maxReq = 0, alarms = 0, late = 0, mg = 0; const cron = (o.cron || []).map(at);
       const D0 = Date.now, F0 = globalThis.fetch, L0 = console.log, st = { get: async x => Array.isArray(x) ? new Map() : kv.get(x), put: async (x, v) => { kv.set(x, v); }, delete: async x => kv.delete(x), getAlarm: async () => al, setAlarm: async v => { al = v; } };
       const L = new Ledger({ storage: st, blockConcurrencyWhile: f => f() }, Object.assign({}, env, { VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: jw.d }, o.fcm ? { FCM_SA_JSON: SA() } : {}));
       Date.now = () => t; globalThis.fetch = async (u, x) => { req++; u = String(u); if (/daily-msg/.test(u)) { mg++; if (o.msg && o.msg(mg)) throw Error('net'); return new Response(JSON.stringify(o.dy ? o.dy(k) : dy)); }
@@ -372,6 +372,9 @@ const OK = { ok: true, code: 201 }, REJ = { ok: false, code: 429 };
     };
     const good = (r, n) => r.dev === n && r.max === 1 && r.late === 0 && r.maxReq <= 50 && r.end && r.G.st('claimed') === 0 && r.G.st('accepted') === n, show = r => [r.dev, r.max, r.late, r.maxReq, r.alarms, r.G.dyc().map(x => x[3])];
     const chg = (G, ids, v) => ids.forEach(i => { G.sheets['알림신청'].rows[i][9] = v(i); });
+    /* ⑬ 앱 알림 스위치(APP_PUSH_ON)가 꺼져 있으면(기본) 앱 기기에는 한 번도 부르지 않고 웹은 그대로. 고장이 아니므로 기다리거나 장애로 남기지 않음 */
+    for (const v of ['0', '', undefined]) { const ac = i => i < 20 ? A(Math.floor(i / 2)) : '', r = await doRun(30, { ac, app: i => i % 2 === 1, fcm: () => 200, lose: () => false, off: v === undefined ? null : v });
+      check(`⑬ 스위치 ${v === undefined ? '없음' : "'" + v + "'"}: 앱 호출 0 · 같은 계정은 웹 한 대 · 웹 15대 한 번씩 · 장애 기록 없음`, r.dev === 15 && Object.keys(r.cnt).every(i => i % 2 === 0) && r.max === 1 && r.end && !r.fail && r.alarms <= 3 && r.G.st('accepted') === 15, [show(r).slice(0, 5), r.fail]); }
     /* ⑫ 앱 발송 설정이 잠시 고장(ChatGPT #998 12/30 21:42): 08:50 마지막 예약 실행 뒤 풀려도 마감 전에 모두 한 번씩, 웹은 기다리지 않음 */
     for (const code of [401, 403, 404]) for (const [nm, app] of [['앱 30대', () => true], ['앱 15대 · 웹 15대', i => i % 2 === 0]]) for (const [dn, sec] of [['1분', 60], ['3분', 180], ['7분', 420]]) {
       const r = await doRun(30, { ac: A, app, fcm: t => t < at('08:50:00') + sec * 1000 ? code : 200, lose: () => false }); check(`⑫ ${code} ${dn} 뒤 복구 · ${nm} — 모두 한 번씩`, good(r, 30) && !r.fail, [show(r).slice(0, 5), r.fail]); }
