@@ -1022,17 +1022,18 @@ html body.gchat-on .jtab{display:flex!important}
       var code = st.get(LLM_KEY) || ''; HYGW.cfg.code = code;
       /* 12/12 10:42 대표 휴대폰 P0: 미리 보기 기기에 시험 코드가 없으면 여기서 끝나 실제 AI 가 영영 꺼진 채(규칙 답만)였음 →
          일반 공개(LLM_PUBLIC)이거나 대표 등록 기기(oid)면 코드 없이 서버 상태를 물어 실제 AI 로 */
-      if (!code && (CFG.LLM_PUBLIC === true || OWNER_NOCODE)) { LIVE_P = llmPost({ action: 'llmStatus', dev: llmDev }).then(function (r) { var lv = !!(r && r.ok && r.live); HYGW.state.srvLive = lv; HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; llmShow(lv, r && r.why); }).catch(function () { HYGW.state.srvLive = false; llmShow(false, 'fail'); }); return; }
+      if (!code && (CFG.LLM_PUBLIC === true || OWNER_NOCODE)) { LIVE_P = llmPost({ action: 'llmStatus', dev: llmDev }).then(function (r) { var lv = !!(r && r.ok && r.live); HYGW.state.srvLive = lv; HYGW.state.srvWhy = lv ? '' : (r && r.why) || 'fail'; HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; llmShow(lv, r && r.why); }).catch(function () { HYGW.state.srvLive = false; HYGW.state.srvWhy = 'fail'; llmShow(false, 'fail'); }); return; }
       if (!code) { HYGW.state.srvLive = false; llmShow(false, ''); return; }
       /* srvLive: 실제 AI 연결됨이면 대화를 실제 AI 경로가 이끌어요(assistant-hybrid route — 짧은 인사·단추·단순 숫자 답만 길잡이) */
-      LIVE_P = llmPost({ action: 'llmStatus', code: code, dev: llmDev }).then(function (r) { HYGW.state.srvLive = !!(r && r.ok && r.live); HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; llmShow(!!(r && r.ok && r.live), r && (r.why || '')); }).catch(function () { HYGW.state.srvLive = false; llmShow(false, ''); });
+      LIVE_P = llmPost({ action: 'llmStatus', code: code, dev: llmDev }).then(function (r) { HYGW.state.srvLive = !!(r && r.ok && r.live); HYGW.state.srvWhy = HYGW.state.srvLive ? '' : (r && r.why) || 'fail'; HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; llmShow(!!(r && r.ok && r.live), r && (r.why || '')); }).catch(function () { HYGW.state.srvLive = false; HYGW.state.srvWhy = 'fail'; llmShow(false, ''); });
     };
     if (HYPUB) {   // 일반 공개 실제 AI: 열 때 한 번 상태 확인(한도면 회색 + '지금은 기본 답으로 안내해요')
       aiDot(false, '확인 중');
-      LIVE_P = llmPost({ action: 'llmStatus', dev: llmDev }).then(function (r) { var lv = !!(r && r.ok && r.live); HYGW.state.srvLive = lv; HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; aiDot(lv, lv ? '' : (r && /^(pubcap|budget)$/.test(r.why || '') ? '지금은 기본 답으로 안내해요' : '')); if (!lv) { HYGW.cfg.pub = false; } }).catch(function () { HYGW.state.srvLive = false; HYGW.cfg.pub = false; aiDot(false); });
+      var pubCheck = function () { return llmPost({ action: 'llmStatus', dev: llmDev }).then(function (r) { var lv = !!(r && r.ok && r.live); HYGW.state.srvLive = lv; HYGW.state.srvWhy = lv ? '' : (r && r.why) || 'fail'; HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; if (lv) HYGW.cfg.pub = true; aiDot(lv, lv ? '' : (r && /^(pubcap|budget)$/.test(r.why || '') ? '지금은 기본 답으로 안내해요' : '')); if (!lv) { HYGW.cfg.pub = false; } }).catch(function () { HYGW.state.srvLive = false; HYGW.state.srvWhy = 'fail'; HYGW.cfg.pub = false; aiDot(false); }); };
+      LIVE_P = pubCheck(); HYGW.cfg.recheck = pubCheck;   // 연결이 끊겨 확인 못 했으면 물을 때 다시 확인
     } else if (HYBETA) {   // v101 지인 베타: 서버가 링크를 확인 → 동의 전이면 동의 카드 → 동의 뒤 실제 AI
       aiDot(false, '확인 중');
-      var betaLive = function () { llmPost({ action: 'llmStatus', code: betaTok(), dev: llmDev }).then(function (r) { var lv = !!(r && r.ok && r.live); HYGW.state.srvLive = lv; HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; aiDot(lv); }).catch(function () { HYGW.state.srvLive = false; aiDot(false); }); };
+      var betaLive = function () { llmPost({ action: 'llmStatus', code: betaTok(), dev: llmDev }).then(function (r) { var lv = !!(r && r.ok && r.live); HYGW.state.srvLive = lv; HYGW.state.srvWhy = lv ? '' : (r && r.why) || 'fail'; HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; aiDot(lv); }).catch(function () { HYGW.state.srvLive = false; HYGW.state.srvWhy = 'fail'; aiDot(false); }); };
       llmPost({ action: 'betaJoin', code: betaTok(), dev: llmDev }).then(function (r) {
         if (!r || !r.ok) { if (r && r.why === 'gone') st.set('jdj_beta_tok', null); HYGW.state.srvLive = false; aiDot(false); return; }   // 링크가 바뀌었거나(회수) 베타가 꺼짐 → 기본 답
         if (CONS && CONS.has(LSO, 'ai')) return betaLive();
@@ -1073,7 +1074,7 @@ html body.gchat-on .jtab{display:flex!important}
       if (st.get('jdj_ai_runner') === '1' && st.get('jdj_v2_notools') === '1') V2NT = true;   /* v2 비교 시험(도구 없는 같은 모델) — 시험 기기만 */
       if (st.get('jdj_ai_runner') === '1') window.JDJ_ASST_TEST = {
         eng: function () { return v2On() ? 'v2' : 'v1'; },   // 지금 이 화면의 답 방식(AI 호출 없음) — 시험이 돈을 쓰기 전에 확인
-        status: function () { return llmPost({ action: 'llmStatus', code: st.get(LLM_KEY) || '', dev: llmDev }).then(function (r) { HYGW.state.srvLive = !!(r && r.ok && r.live); HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; return r; }); },
+        status: function () { return llmPost({ action: 'llmStatus', code: st.get(LLM_KEY) || '', dev: llmDev }).then(function (r) { HYGW.state.srvLive = !!(r && r.ok && r.live); HYGW.state.srvWhy = HYGW.state.srvLive ? '' : (r && r.why) || 'fail'; HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; return r; }); },
         usage: function () { return llmPost({ action: 'aiUsage', code: st.get(LLM_KEY) || '', dev: llmDev }); },
         /* 진단(12/12 실제 AI 전부 chat:fail — 서버가 돌려준 why·OpenAI 응답 코드만, 글 없음): 아주 짧은 질문 한 번(약 1원) */
         probe: function () { return llmPost({ action: 'llm', kind: 'chat', code: st.get(LLM_KEY) || '', dev: llmDev, tier: 'luna', round: 1, tools: [], start: { text: '전세가율이 뭐예요? 한 문장으로', turns: [], today: TODAY } }).then(function (r) { return { ok: !!(r && r.ok), why: r && r.why || '', code: r && r.code || 0, srv: r && r.srv || '', model: r && r.model || '', et: r && r.et || '', ec: r && r.ec || '', em: r && r.em || '', org: r && r.org || '', proj: r && r.proj || '' }; }).catch(function (e) { return { ok: false, why: 'net:' + String(e && e.message || '').slice(0, 40) }; }); },

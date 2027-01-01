@@ -7,7 +7,7 @@
 const fs = require('fs'), path = require('path');
 const G = require('./grade.js');
 const SIM = require('./sim.js');
-const FALLBACK = /바로 계산하지 못해요|정확히 못 알아들었어요|AI 연결이 잠시 원활하지 않아|AI 답이 늦어|AI 답이 평소보다 늦어지고|AI 답을 만들지 못했어요|AI 사용 한도에 닿아/;   // 새 답(v2)의 실패 문구(assistant-v2.js failMsg) 포함
+const FALLBACK = /바로 계산하지 못해요|정확히 못 알아들었어요|AI 연결이 잠시 원활하지 않아|AI 답이 늦어|AI 답이 평소보다 늦어지고|AI 답을 만들지 못했어요|AI 사용 한도에 닿아|AI 답을 만들지 않았어요|AI 답을 잠시 쉬고 있어요/;   // 새 답(v2)의 실패 문구(assistant-v2.js failMsg) 포함
 const SCEN = /어느 아파트인가요|단지 이름을 알려|이 가격, 신고가인가요/;
 const clip = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
 

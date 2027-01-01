@@ -695,7 +695,9 @@
     async function chat(req, runTool) {
       if (!cfg.on) return note({ ok: false, why: 'off' });
       const ad = ADAPTERS[cfg.provider];
-      if (!ad || ad.id !== 'server' || !ad.ready(cfg)) return { ok: false, why: 'nolive' };
+      /* 열 때 상태 확인이 '연결 실패'로 끝났으면 물을 때 한 번 더 확인(AI 호출 아님 · 비용 0) — 한 번 끊기면 새로 고칠 때까지 AI 가 꺼진 채이던 것 */
+      if (ad && ad.id === 'server' && st.srvWhy === 'fail' && typeof cfg.recheck === 'function') { try { await cfg.recheck(); } catch (e) { /* 그대로 연결 실패 */ } }
+      if (!ad || ad.id !== 'server' || !ad.ready(cfg)) return { ok: false, why: 'nolive', srv: st.srvWhy || st.why || '' };   // srv: 꺼짐·한도·연결 실패를 가르는 까닭
       const start = build(req || {}), pick = req && (req.tier === 'luna' || req.tier === 'sol') ? { tier: req.tier, why: 'retry' } : pickModel(req || {}, 'chat'),   // tier: v2 재시도 때 다른 모델로(assistant-v2)
         defs = req && req.noTools ? [] : toolDefs();   // noTools: 비교 시험 '도구 없는 같은 모델'(v2 시험 브라우저만)
       /* 숫자 확인 허용 글: 사용자 글 + 비서가 이미 보낸 소식 카드(k:'card' — 대표 12/8 '아침 카드 숫자를 이어서 설명') + 오늘 날짜 */
@@ -742,7 +744,7 @@
         if (r && r.via) { lat.via = r.via; (lat.vias = lat.vias || []).push(r.via); }
         if (r && r.wkWhy) lat.wkWhy = String(r.wkWhy).slice(0, 12);   // 새 서버에서 구글로 넘어간 이유(시험 기록)
         if (!r.ok) {
-          if (MOCK_WHY[r.why]) { st.live = false; st.why = r.why; return { ok: false, why: 'nolive' }; }
+          if (MOCK_WHY[r.why]) { st.live = false; st.why = r.why; return { ok: false, why: 'nolive', srv: r.why }; }
           return note({ ok: false, why: LIMIT_WHY[r.why] || (r.why === 'timeout' ? 'timeout' : 'fail'), srv: r.why, won, lat });
         }
         won += +r.won || 0; tier = r.tier || tier; model = r.model || model; st.live = true; st.why = '';
