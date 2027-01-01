@@ -233,6 +233,7 @@
   }
 
   /** 거르기: dong(쉼표 여러 개), name(이름 일부), from/to(YYYYMMDD), amin/amax(㎡), direct('x' 직거래 빼기), deal('j' 전세 'w' 월세) */
+  const carry = (o, rows) => { if (rows && rows.miss && rows.miss.length) o.miss = rows.miss; if (rows && rows.none) o.none = true; return o; };
   function filter(rows, f) {
     f = f || {};
     const ds = String(f.dong || '').split(',').map(s => s.trim()).filter(Boolean), nm = String(f.name || '').replace(/\s/g, '');
@@ -241,7 +242,7 @@
       && (!f.amin || (r.area && r.area >= +f.amin)) && (!f.amax || (r.area && r.area <= +f.amax))
       && (f.direct !== 'x' || r.direct !== 1) && (f.deal !== 'j' || r.mon === 0) && (f.deal !== 'w' || r.mon > 0));
     if (rows.capped) o.capped = rows.capped;
-    if (rows.miss && rows.miss.length) o.miss = rows.miss;   // 못 받은 연도(아래 loadTx) — 거른 뒤에도 '거래 없음'과 가르게
+    carry(o, rows);   // 못 받은 연도·자료 없음 표시 — 거른 뒤에도 '거래 없음'과 가르게
     if (rows.pend && o.some(r => r.rc)) o.pend = rows.pend;
     return o;
   }
@@ -299,31 +300,42 @@
   const txBase = () => { const u = String((typeof window !== 'undefined' && window.JDJ_SITE && window.JDJ_SITE.AI_WORKER_URL) || WK_TX).replace(/\/+$/, ''); return /^https:\/\/[a-z0-9.-]+\.workers\.dev$/.test(u) ? u : WK_TX; };
   const txUrl = (p, at) => at === 'r2' ? txBase() + '/' + p : dataBase() + 'data/' + p;
   /** 못 받은 연도 안내(쉬운 말). 못 받은 것을 '거래 없음'이나 0건으로 말하지 않기 위한 글 — 화면·표 공용 */
-  const missYears = (rows, from, to) => ((rows && rows.miss) || []).filter(y => (!from || y >= String(from).slice(0, 4)) && (!to || y <= String(to).slice(0, 4)));
-  const missSay = ys => ys.length ? `${ys.join('·')}년 거래 자료를 받지 못했어요. 거래가 없다는 뜻이 아니에요.` : '';
+  /* 자료 읽기 약속(1/2 #1040) — 거래 줄 배열에는 늘 읽은 상태가 붙어 다닌다:
+       표시 없음 = 모두 읽음(그래서 0건이면 정말 0건) · miss ['2025'] = 그 연도를 못 받음 · miss ['전체'] = 무엇이 있는지도 모름(색인·옛 파일 모두 못 받음) · none = 공개 자료 파일이 없음(404)
+     0건이라고 말해도 되는 것은 표시가 없을 때뿐이다. */
+  const ALL_LOST = '전체';
+  const missYears = (rows, from, to) => ((rows && rows.miss) || []).filter(y => y === ALL_LOST || ((!from || y >= String(from).slice(0, 4)) && (!to || y <= String(to).slice(0, 4))));
+  const missTag = ys => ys.indexOf(ALL_LOST) >= 0 ? '자료 못 받음' : ys.join('·') + '년 자료 못 받음';
+  const missSay = ys => ys.length ? `${ys.indexOf(ALL_LOST) >= 0 ? '' : ys.join('·') + '년 '}거래 자료를 받지 못했어요. 거래가 없다는 뜻이 아니에요.` : '';
+  /** 공개 자료 한 개 읽기 → {st:'ok', j} · {st:'none'}(404 = 파일 없음) · {st:'lost'}(끊김·서버 오류·못 읽는 내용). getJ 가 그냥 null 을 주면 까닭을 모르므로 못 받은 것으로 봄 */
+  async function read1(p, getJ) {
+    try {
+      let j; if (getJ) j = await getJ(p); else { const r = await fetch(dataBase() + 'data/' + p + '.json'); if (!r.ok) return { st: r.status === 404 ? 'none' : 'lost' }; j = await r.json(); }
+      return j && typeof j === 'object' ? { st: 'ok', j } : { st: 'lost' };
+    } catch (e) { return { st: e && e.status === 404 ? 'none' : 'lost' }; }
+  }
   async function txYear(kind, g, y, getBin, at) {
     const key = kind + '|' + g + '|' + y;
     if (TXC[key]) return TXC[key];
     const p = 'tx/' + kind + '/' + g + '/' + y + '.json.gz';
     const buf = getBin ? await getBin(p, at) : await fetch(txUrl(p, at)).then(r => r.ok ? r.arrayBuffer() : null);
     if (!buf) return null;
-    const j = await gunzipJson(buf), L = [];
-    for (const t of (j && Array.isArray(j.r) ? j.r : [])) { const r = txRow(kind, t); if (r && ymd(r.date) && (pos(r.amt) || r.dep != null)) { r.date = ymd(r.date); L.push(r); } }
+    const j = await gunzipJson(buf), L = []; if (!j || !Array.isArray(j.r)) return null;   // 모양이 깨진 파일은 '거래 0건'이 아니라 못 읽은 것
+    for (const t of j.r) { const r = txRow(kind, t); if (r && ymd(r.date) && (pos(r.amt) || r.dep != null)) { r.date = ymd(r.date); L.push(r); } }
     return (TXC[key] = L);
   }
   /** 고른 기간(from·to YYYYMMDD, 비우면 처음·끝)의 거래 줄 — 색인이 없거나 이 종류에 연도 파일이 없으면 null(부르는 쪽이 옛 파일로)
       o.getJ(path) = JSON 받기(비서 E.loadAux 등, 'tx/…' 경로) · o.getBin(path) = 바이너리 받기(없으면 fetch) · o.idx = 이미 받은 색인 */
   /* 분양권·입주권: engine presale.py silv/{구}/index.json(years[]·단지 c[]) + silv/{구}/{연도}.json(rows) — presale-core.js 와 같은 파일·같은 칸 */
   async function loadSilv(g, o) {
-    let ix = o.idx || null;
-    if (!ix) { try { ix = o.getJ ? await o.getJ('silv/' + g + '/index') : await fetch(dataBase() + 'data/silv/' + g + '/index.json').then(r => r.ok ? r.json() : null); } catch (e) { ix = null; } }
-    if (!ix || !Array.isArray(ix.years)) return null;
+    const X = o.idx ? { st: 'ok', j: o.idx } : await read1('silv/' + g + '/index', o.getJ), ix = X.j;
+    if (X.st !== 'ok' || !Array.isArray(ix.years)) return { st: X.st === 'none' ? 'none' : 'lost', rows: null };
     const C = {}; for (const c of Array.isArray(ix.c) ? ix.c : []) if (c && c.id != null) C[c.id] = c;
     const f = ymd(o.from), t = ymd(o.to), all = ix.years.filter(y => y && (+y.n > 0));
     const ys = all.map(y => String(y.y)).filter(y => (!f || y >= f.slice(0, 4)) && (!t || y <= t.slice(0, 4))).sort().reverse();
     const parts = await Promise.all(ys.map(async y => {
       const key = 'presale|' + g + '|' + y; if (TXC[key]) return TXC[key];
-      let j = null; try { j = o.getJ ? await o.getJ('silv/' + g + '/' + y) : await fetch(dataBase() + 'data/silv/' + g + '/' + y + '.json').then(r => r.ok ? r.json() : null); } catch (e) { j = null; }
+      const j = (await read1('silv/' + g + '/' + y, o.getJ)).j;
       if (!j || !Array.isArray(j.rows)) return null;
       const L = [];
       for (const r of j.rows) {
@@ -340,15 +352,15 @@
     const ds = (Array.isArray(ix.c) ? ix.c : []).map(c => [c.first, c.last]);
     const first = ds.map(x => ymd(x[0])).filter(Boolean).sort()[0] || '', last = ds.map(x => ymd(x[1])).filter(Boolean).sort().pop() || '';
     out.tx = { idx: { from: first, to: last, y: Object.fromEntries(all.map(y => [String(y.y), +y.n])) }, years: ys.filter(y => fail.indexOf(y) < 0), fail, pub: null, first, last, older: 0 };
-    return out;
+    return { st: 'ok', rows: out };
   }
-  async function loadTx(kind, g, o) {
+  /** 연도별 파일 읽기의 바탕: {st, rows}. st 'ok' = 색인을 읽음(못 받은 연도는 rows.miss) · 'lost' = 색인을 못 받음 · 'none' = 색인 파일이 없음 · 'na' = 이 종류·지역은 연도별 파일을 안 씀 */
+  async function loadSrc(kind, g, o) {
     o = o || {}; const K = KINDS[kind]; g = String(g || '');
     if (K && K.silv && /^\d{5}$/.test(g)) return loadSilv(g, o);
-    if (!K || !K.tx || !/^\d{5}$/.test(g)) return null;
-    let idx = o.idx || null;
-    if (!idx) { try { idx = o.getJ ? await o.getJ('tx/' + K.tx + '/' + g) : await fetch(dataBase() + 'data/tx/' + K.tx + '/' + g + '.json').then(r => r.ok ? r.json() : null); } catch (e) { idx = null; } }
-    if (!idx || !idx.y || typeof idx.y !== 'object') return null;
+    if (!K || !K.tx || !/^\d{5}$/.test(g)) return { st: 'na', rows: null };
+    const X = o.idx ? { st: 'ok', j: o.idx } : await read1('tx/' + K.tx + '/' + g, o.getJ), idx = X.j;
+    if (X.st !== 'ok' || !idx.y || typeof idx.y !== 'object') return { st: X.st === 'none' ? 'none' : 'lost', rows: null };
     const f = ymd(o.from), t = ymd(o.to), ys = Object.keys(idx.y).filter(y => /^\d{4}$/.test(y) && idx.y[y] > 0 && (!f || y >= f.slice(0, 4)) && (!t || y <= t.slice(0, 4))).sort().reverse();
     const parts = await Promise.all(ys.map(y => txYear(K.tx, g, y, o.getBin, idx.at).catch(() => null)));
     const out = [], fail = [];
@@ -357,16 +369,31 @@
     if (fail.length) out.miss = fail.slice().sort();
     out.tx = { idx, years: ys.filter(y => fail.indexOf(y) < 0), fail, pub: idx.pub || null, first: idx.from || '', last: idx.to || '',
       older: Object.keys(idx.all || {}).filter(y => idx.pub && y < idx.pub).reduce((s, y) => s + (+idx.all[y] || 0), 0) };
-    return out;
+    return { st: 'ok', rows: out };
   }
-  /** 공용 읽기: 연도별 파일이 있으면 그것(기간만큼), 없으면 지금 공개 파일(rowsOf). 검색 화면·비서·리포트가 같은 함수를 씀 */
+  /** 연도별 파일의 거래 줄(못 받은 연도는 .miss). 색인을 못 읽으면 null — 0건이 아니라 '모름'이므로 부르는 쪽은 '거래 없음'으로 말하면 안 됨 */
+  async function loadTx(kind, g, o) { return (await loadSrc(kind, g, o)).rows; }
+  /** 구 파일 뒤에 이번 달 거래를 이어 붙일 때: 여러 종류를 모두 읽었을 때만 {종류: 줄[]}, 하나라도 못 받으면 null(일부만 붙이면 모자란 건수가 전체처럼 보임 → 지난달까지의 구 파일 그대로 씀). 파일이 없는 종류(404)는 빈 배열 */
+  async function loadAll(kinds, g, o) {
+    const P = await Promise.all(kinds.map(k => loadSrc(k, g, Object.assign({}, o)).catch(() => ({ st: 'lost', rows: null }))));
+    if (P.some(p => p.st === 'lost' || (p.rows && p.rows.miss))) return null;
+    return Object.fromEntries(kinds.map((k, i) => [k, P[i].rows || []]));
+  }
+  /** 공용 읽기: 연도별 파일이 있으면 그것(기간만큼), 없으면 지금 공개 파일(rowsOf). 늘 배열을 주고, 읽은 상태(miss·none)가 함께 감 */
   async function loadRows(kind, g, o) {
-    o = o || {};
-    const tx = await loadTx(kind, g, o).catch(() => null);
-    if (tx && (tx.length || (tx.tx && tx.tx.years.length))) return tx;
-    const K = KINDS[kind]; if (!K || K.txOnly) return tx || [];
-    const d1 = o.d1 !== undefined ? o.d1 : o.getJ ? await o.getJ(K.file(g)) : null, d2 = o.d2 !== undefined ? o.d2 : K.file2 && o.getJ ? await o.getJ(K.file2(g)) : null;
-    const R = rowsOf(kind, d1, d2, g) || []; if (!d1 && tx && tx.miss) R.miss = tx.miss; return R;   // 옛 공개 파일도 못 받았으면 '못 받은 연도'를 잃지 않음
+    o = o || {}; const K = KINDS[kind]; if (!K) return [];
+    const S = await loadSrc(kind, g, o).catch(() => ({ st: 'lost', rows: null })), tx = S.rows;
+    if (tx && (tx.length || tx.tx.years.length)) return tx;
+    const give = (v, p) => v !== undefined ? (v && typeof v === 'object' ? { st: 'ok', j: v } : { st: 'lost' }) : read1(p, o.getJ), NO = { st: 'none' };
+    const A = K.txOnly ? NO : await give(o.d1, K.file(g)), B = K.file2 && !K.txOnly ? await give(o.d2, K.file2(g)) : { st: 'ok', j: null };
+    if (A.st === 'ok') {
+      const R = (rowsOf(kind, A.j, B.j || null, g) || []), y0 = R.length ? R.reduce((m, r) => r.date < m ? r.date : m, '9').slice(0, 4) : '9';
+      if (!R.length && tx && !tx.miss) return tx;             // 색인이 '거래 없음'이라고 확인해 준 지역
+      const ms = B.st === 'lost' ? [ALL_LOST] : ((tx && tx.miss) || []).filter(y => y <= y0);   // 옛 파일이 덮지 못하는(첫 거래 해까지의) 못 받은 연도는 그대로 남김
+      if (ms.length) R.miss = ms; return R;
+    }
+    if (tx) return tx;                                        // 색인은 읽음: 연도 파일을 못 받았으면 miss, 거래가 없는 지역이면 정말 0건
+    const R = []; if (S.st === 'lost' || A.st === 'lost') R.miss = [ALL_LOST]; else R.none = true; return R;
   }
   /** 이 종류 공개 연도 안내(쉬운 말) — 공개 시작 연도 전 거래가 원자료에 있으면 알려 줌(숨기지 않음) */
   function txSay(kind, rows) {
@@ -438,10 +465,10 @@
   const RMAX = 200;
   function rangeTables(kind, rows, q) {
     const K = KINDS[kind]; q = q || {}; const from = ymd(q.from), to = ymd(q.to); if (!K || !from || !to || from > to) return null;
-    const last = ymd(q.last) || (rows[0] && rows[0].date) || '', lf = ymd(q.loadedFrom) || '', cap = rows.capped || '', R = filter(rows, { from, to, deal: K.rent ? q.deal : '' }), miss = (q.miss || []).map(String);
+    const last = ymd(q.last) || (rows[0] && rows[0].date) || '', lf = ymd(q.loadedFrom) || '', cap = rows.capped || '', R = filter(rows, { from, to, deal: K.rent ? q.deal : '' }), miss = (q.miss || rows.miss || []).map(String), lostAll = miss.indexOf(ALL_LOST) >= 0;
     const months = []; for (let y = +from.slice(0, 4), m = +from.slice(4, 6); `${y}${pad2(m)}` <= to.slice(0, 6) && months.length < 132; m === 12 ? (y++, m = 1) : m++) months.push(`${y}${pad2(m)}`);
     const scope = [q.gu, q.dong, q.name].filter(Boolean).join(' '), per = `${dateKo(from)}~${dateKo(to)}`, eomOf = ym => ym + pad2(eomD(+ym.slice(0, 4), +ym.slice(4)));
-    const none = ym => miss.indexOf(ym.slice(0, 4)) >= 0 ? '자료 못 받음' : (lf && eomOf(ym) < lf) || (cap && eomOf(ym) < cap) ? '자료 없음' : last && ym + '01' > last ? '아직 신고 전' : '', part = ym => (lf && ym + '01' < lf && eomOf(ym) >= lf) || (cap && ym + '01' < cap && eomOf(ym) >= cap);
+    const none = ym => rows.none ? '공개 자료 없음' : lostAll || miss.indexOf(ym.slice(0, 4)) >= 0 ? '자료 못 받음' : (lf && eomOf(ym) < lf) || (cap && eomOf(ym) < cap) ? '자료 없음' : last && ym + '01' > last ? '아직 신고 전' : '', part = ym => (lf && ym + '01' < lf && eomOf(ym) >= lf) || (cap && ym + '01' < cap && eomOf(ym) >= cap);
     const span = L => { const a = L.map(r => (K.rent ? r.dep : r.amt)).filter(v => v > 0); if (!a.length) return '-'; const lo = Math.min(...a), hi = Math.max(...a); return lo === hi ? won(lo) : `${won(lo)}\n~ ${won(hi)}`; };
     const V = months.map(ym => { const L = R.filter(r => r.date.slice(0, 6) === ym), s = summary(kind, L), x = L.length ? '' : none(ym); return { ym, L, s, x, pend: last && eomOf(ym) > last && !x, part: part(ym) }; });
     const ymKo = v => `${v.ym.slice(0, 4)}.${v.ym.slice(4)}`, lab = v => ymKo(v) + (v.pend ? `\n${dateKo(last).slice(5)}까지 · 신고 중` : v.part ? '\n일부만 있음' : '');
@@ -487,7 +514,8 @@
       /* 고른 기간이 불러온 자료보다 길면(예: 최근 3년인데 목록이 2년치뿐) 셀 수 있는 첫 계약일을 밝힘 — 모자란 건수를 그 기간 전체처럼 보이지 않게 */
       const short = !cut && loadedFrom && fr < loadedFrom;
       const per = `${label}\n${dateKo(fr)}~${fr.slice(0, 4) === to.slice(0, 4) ? dateKo(to).slice(5) : dateKo(to)}`;   // 같은 해면 끝 날짜는 월.일만(2026.11.01~11.30 — 휴대폰에서 칸이 넓어지지 않게, 날짜는 그대로 정확)
-      if (mis.length) return [per, `확인 못 함\n${mis.join('·')}년 자료 못 받음`, '-', '-'].concat(K.landFirst || K.sup || (!K.rent && K.land) ? ['-'] : []);   // 일부 연도를 못 받은 기간은 건수·가운데값을 내지 않음(모자란 건수를 전체처럼 보이지 않게)
+      if (mis.length) return [per, `확인 못 함\n${missTag(mis)}`, '-', '-'].concat(K.landFirst || K.sup || (!K.rent && K.land) ? ['-'] : []);   // 일부 연도를 못 받은 기간은 건수·가운데값을 내지 않음(모자란 건수를 전체처럼 보이지 않게)
+      if (rows.none) return [per, '공개 자료 없음', '-', '-'].concat(K.landFirst || K.sup || (!K.rent && K.land) ? ['-'] : []);   // 파일이 없는 지역·종류(404) — 0건으로 세지 않음
       if (cut) return [per, `${R.length.toLocaleString('ko-KR')}건 이상\n공개 목록 한도`, '-', '-'].concat(K.landFirst || K.sup || (!K.rent && K.land) ? ['-'] : []);
       const c1 = nCnt(R.length, K.rent ? 0 : s.nd) + (short ? `\n${dateKo(loadedFrom)}부터 센 값` : '');
       if (K.sup) return [per, c1, s.mn ? nMed(s.med, s.mn) : '-', s.smed ? won(s.smed) + (s.sn < s.mn ? `\n평형 확인 ${s.sn.toLocaleString('ko-KR')}건` : '') : '-', s.umed ? won(s.umed) : '-'];
@@ -605,7 +633,7 @@
   }
 
   const shareIn = (kind, field) => !!(SHARE_UNIT[kind] || {})[field];   // 이 칸의 면적당 값에 지분 거래를 넣는지
-  const API = { missYears, missSay, rangeOf, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { ALL_LOST, loadSrc, loadAll, missYears, missSay, rangeOf, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);

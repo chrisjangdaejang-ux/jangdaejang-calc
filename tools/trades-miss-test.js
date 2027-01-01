@@ -37,6 +37,7 @@ if (pw) (async () => {
   await LATER; await new Promise(r => srv.listen(0, '127.0.0.1', r)); const port = srv.address().port, br = await pw.chromium.launch(), H = { 'access-control-allow-origin': '*' };
   const open = async (k, mode, W) => { const ctx = await br.newContext({ viewport: { width: W || 390, height: 900 }, serviceWorkers: 'block' });
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, async rt => { const u = rt.request().url(), m = /\/tx\/([a-z]+)\/(\d{5})(?:\/(\d{4})\.json\.gz|\.json)/.exec(u);
+      if (mode === 'file2') return m ? rt.fulfill({ status: 404, headers: H, body: '' }) : /villa\/h\/27260/.test(u) ? rt.fulfill({ status: 200, headers: H, contentType: 'application/json', body: JSON.stringify({ hm: '201001', to: '202612', ta: { '가동|1-1|가빌라': [[20261201, 50, 2, 20000, 0, 30], [20261101, 50, 3, 21000, 0, 30]] } }) }) : rt.abort();
       const sv = /\/silv\/(\d{5})\/(index|\d{4})\.json/.exec(u);
       if (sv) { const y = sv[2]; if (y === 'index') return mode === 'index' ? rt.abort() : mode === 'index5' ? rt.fulfill({ status: 503, headers: H, body: '' }) : rt.fulfill({ status: 200, headers: H, contentType: 'application/json', body: JSON.stringify({ years: [{ y: 2025, n: 3 }, { y: 2026, n: 3 }], c: [{ id: 1, dong: '가동', nm: '단지', first: '20250301', last: '20261228' }] }) });
         if (mode === 'years' || mode === 'year' + y.slice(2)) return rt.abort(); return rt.fulfill({ status: 200, headers: H, contentType: 'application/json', body: JSON.stringify({ rows: (y === '2026' ? [20261228, 20261101, 20260701] : [20251230, 20250601, 20250301]).map(d => [1, d, 84, 5, 80000, 'b', 0, 0]) }) }); }
@@ -56,6 +57,7 @@ if (pw) (async () => {
     const y = await open(k, 'year25'); check(`⑤ ${k} 지난해만 못 받음: 받은 거래는 보여 주고 1년 건수는 확인 못 함`, y.rows >= 2 && /2025년 거래 자료를 받지 못했어요/.test(y.st) && /확인 못 함/.test(y.tb), y);
     const e = await open(k, 'empty'); check(`⑥ ${k} 정말 거래가 없는 동: 없다고 말함`, /공개 거래가 없어요/.test(e.st) && e.rows === 0, e); }
   for (const k of ['apt', 'offi']) { const z = await open(k, 'index'); check(`④ ${k} 공개 파일 실패: 못 받았다고 함`, !NONE.test(z.st + z.sum + z.tb) && /불러오지 못했어요/.test(z.st), z); }
+  { const z = await open('villa', 'file2'); check('④ 빌라 두 파일 중 하나만 받음: 거래는 보여 주되 건수를 전체처럼 말하지 않음', z.rows === 2 && /받지 못했어요/.test(z.st) && /확인 못 함/.test(z.tb) && !/년 거래 자료/.test(z.st), z); }
   const no = await open('land', 'none'); check('⑥ 토지 자료 파일이 정말 없는 지역(404): 자료 없음', /자료가 아직 없어요/.test(no.st), no);
   const pc = await open('villa', 'year25', 1366); check('⑦ PC 폭 넘침 없음', pc.sw <= 0, pc.sw);
   await br.close(); srv.close(); console.log(`trades-miss(거래 목록 못 받음·없음 구분): ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);

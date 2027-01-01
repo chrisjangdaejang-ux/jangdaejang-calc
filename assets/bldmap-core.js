@@ -323,6 +323,7 @@
   /** 원자료(tx) 받아 이어 붙이기 — TL = trade-list(JDJ_TLIST). 받지 못하면 bmap 그대로 */
   async function withRecent(doc, g, TL, o) {
     const from = recentFrom(doc); if (!doc || !from || !TL || !TL.loadTx) return doc;
+    if (TL.loadAll) { const A = await TL.loadAll(['comm', 'bldg', 'indu'], g, Object.assign({ from }, o || {})); return A ? mergeTx(doc, A) : doc; }   // 하나라도 못 받으면 붙이지 않음(1/2)
     const kinds = ['comm', 'bldg', 'indu'], parts = await Promise.all(kinds.map(k => TL.loadTx(k, g, Object.assign({ from }, o || {})).catch(() => null)));
     const tx = {}; kinds.forEach((k, i) => { tx[k] = parts[i] || []; });
     return mergeTx(doc, tx);
