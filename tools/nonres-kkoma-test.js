@@ -143,7 +143,7 @@ const amts = R => R.rows.map(r => r.amt);
     t(L.ok && /해남읍/.test(L.value.rows[0]) && /~2026\.11\.30 계약 5건/.test(L.value.rows[0]), '총액 1,300만 원 이하 거래만으로 계산(1,550만 원 거래 빠짐)', L.value && L.value.rows);
     const EL2 = Object.assign({}, EL, { TL: { loadTx: async () => null } });
     L = await T.TOOLS.nonres_rank.run({ kind: 'land', region: '해남군', jimok: '답', period: 'y2025' }, EL2);
-    t(!L.ok && /거를 수 없어요/.test(L.value.head), '원자료를 못 받으면 기간 조건 없는 값으로 대신 답하지 않음', L.value); }
+    t(!L.ok && L.why === 'nodata' && /받지 못했어요/.test(L.value.head) && !/거래가 없었어요/.test(JSON.stringify(L.value)) && /조건 없는 값으로 대신 답하지 마세요/.test(L.value.note), '원자료를 못 받으면 기간 조건 없는 값으로 대신 답하지 않음', L.value); }
   /* v2: 사용자 말에 꼬마빌딩 → kkoma */
   const V2 = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-v2.js'), 'utf8');
   t(/name === 'nonres_rank' && args\.kind === 'building' && args\.kkoma == null/.test(V2), 'v2: 꼬마빌딩 말이 있으면 kkoma 켬');

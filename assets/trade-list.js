@@ -366,7 +366,7 @@
       rows = loadTx·loadRows 결과. 돌려줌 { zero, fail 못 받은 해·달, before 자료 시작 전이 섞임(자료 첫 날), after 아직 신고가 안 들어온 기간(자료 끝 날), none 색인을 못 받음, say 쉬운 말 } */
   function coverage(rows, from, to) {
     const X = rows && rows.tx, I = X && X.idx, f = ymd(from), t = ymd(to);
-    if (!I || !f || !t) return { zero: false, none: 1, fail: [], say: '거래 원자료를 지금 받지 못해 거래가 있는지 확인하지 못했어요' };
+    if (!I || !f || !t) return { zero: false, none: 1, fail: [], say: '거래 원자료를 지금 받지 못했어요' };
     const first = ymd(X.first || I.from), last = ymd(X.last || I.to), start = X.pub ? String(X.pub) + '0101' : first, inY = y => y >= f.slice(0, 4) && y <= t.slice(0, 4);
     const fail = (X.fail || []).map(String).filter(inY).sort().map(y => y + '년').concat((Array.isArray(I.miss) ? I.miss : []).map(String).filter(m => /^\d{6}$/.test(m) && m >= f.slice(0, 6) && m <= t.slice(0, 6)).map(m => `${m.slice(0, 4)}년 ${+m.slice(4)}월`));
     const before = start && f < start ? start : '', after = last && f > last ? last : '';

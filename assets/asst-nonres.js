@@ -119,7 +119,7 @@
       o = { kind, per(absKey 로 바꾼 기간 열쇠), today, TL, getJ, getBin, dong } */
   const TLR = () => root.JDJ_TLIST || (typeof require === 'function' ? (() => { try { return require('./trade-list.js'); } catch (e) { return null; } })() : null);
   /** 자료 확인 판정(trade-list coverage 한 곳) — 거래 줄을 직접 넣어 주는 창구(색인 없음)는 준 줄을 전부로 봄 */
-  function covOf(TL, rows, f, t) { if (rows && !rows.tx) return { zero: true, none: 0, fail: [], say: '' }; const C = (TL && TL.coverage) || (TLR() || {}).coverage; return C ? C(rows, f, t) : { zero: false, none: 1, fail: [], say: '거래 원자료를 지금 받지 못해 거래가 있는지 확인하지 못했어요' }; }
+  function covOf(TL, rows, f, t) { if (rows && !rows.tx) return { zero: true, none: 0, fail: [], say: '' }; const C = (TL && TL.coverage) || (TLR() || {}).coverage; return C ? C(rows, f, t) : { zero: false, none: 1, fail: [], say: '거래 원자료를 지금 받지 못했어요' }; }
   async function fill(docs, o) {
     const TL = o.TL, td = String(o.today || '').replace(/\D/g, '').slice(0, 8), toM = docs.map(x => String(((x.doc0 || x.doc) || {}).to || '')).sort().pop() || td.slice(0, 6), P = periodRange(o.per, /^m\d/.test(o.per) ? toM : td.slice(0, 6));
     if (!P || P.from === '000000') return null;
