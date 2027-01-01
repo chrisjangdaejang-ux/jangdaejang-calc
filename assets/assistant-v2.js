@@ -115,6 +115,7 @@
     const EV = Object.create(E); EV.expAskFirst = 1;
     const uniq = a => a.filter((x, i) => x && a.indexOf(x) === i);
     /** '송도동'·'연수구 송도동'·'인천 송도동' → { region: '인천광역시 연수구', dong: '송도동' } — 동이 한 시·군·구에만 있을 때만(여럿이면 그대로 — 도구가 되물음) */
+    const loanBad = (x, rs, said) => { const XC = root.JDJ_XCOST || (typeof require === 'function' ? (() => { try { return require('./asst-tool-costs.js'); } catch (e) { return null; } })() : null); return XC && XC.loanWrong ? XC.loanWrong(x, rs, said) : []; };
     function regionFix(text) {
       const t = String(text || '').trim(); if (!/[가-힣0-9](동|\d가|읍|면)(?=$|\s)/.test(t)) return null;
       const B = root.JDJ_BJD || (typeof require === 'function' ? (() => { try { return require('./bjd.json'); } catch (e) { return null; } })() : null);
@@ -605,6 +606,11 @@
         used0[name] = (used0[name] || 0) + 1;
         if (CAP[name] && used0[name] > CAP[name]) return { ok: false, why: 'limit', value: { msg: `한 번에 ${CAP[name]}곳까지만 조회해요 — 나머지 후보는 <직전 답의 집예보 자료>의 값(jeonse_med·gap_real 등)을 그대로 쓰거나, 대표 후보만 보여 주고 더 볼지 물어보세요` } };
         let args = Object.assign({}, args0 || {}); if (!rough && args.assume != null && !/경우별/.test(String(args.assume))) delete args.assume;
+        /* 대출 상환: 원금·기간·금리·방식이 사용자가 말한 숫자·단위와 같은지(#984 지적 — '4억'인데 2억 8,000만으로 부른 값을 4억의 상환액이라 말함) */
+        if (name === 'loan_payment') { const XC = root.JDJ_XCOST || (typeof require === 'function' ? (() => { try { return require('./asst-tool-costs.js'); } catch (e) { return null; } })() : null), G0 = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null);
+          if (XC && XC.loanArgs && G0) { const cxm = { sgg: E.sggList || [], sido: E.sidoList || [] }, money = x => ((G0.extract(String(x || ''), cxm) || {}).moneys || []).map(m => +m.v).filter(v => v > 0);
+            const q = XC.loanArgs(args, { now: t, before: uAll.slice(-40).reverse(), money, known: JSON.stringify(used.filter(u => u.r && u.r.ok).map(u => u.r.value)) + ' ' + turns.filter(x => x.r === 'b').slice(-4).map(x => money(x.t).join(' ')).join(' ') });
+            if (q.stop) { const r0 = Object.assign({ again: 1 }, q.stop); used.push({ tool: name, args, r: r0 }); return r0; } args = q.args; } }
         if (!rough && args.rough === 'y') delete args.rough;
         /* 꼬마빌딩(대표 12/26 잠정 기준 — 운영 v2 '중구 꼬마빌딩 순위'에 6,974억 대형 건물이 1위): 사용자가 꼬마빌딩이라고 말했으면 기준을 켬(금액·면적은 AI 가 사용자 말로 넣은 값이 우선 — 도구가 빈 값만 기준으로 채움) */
         /* '비슷한 가격' 은 사용자가 말했을 때만 가운데에 가까운 순(near) — 말한 범위는 단순 필터 */
@@ -953,7 +959,7 @@
         const po = PY0(rs0); if (!po || po.money || po.F.pyIn(text0) || !po.moneysOf(po.q).some(m => +m.v > 0) || !po.F.unitFor(Object.assign(po, { money: 0 }))) return '';
         return "사용자가 '몇 평'을 물었는데 답에 평수가 없어요. 사용자가 말한 금액들의 관계(더하기·빼기·따로 말한 돈)를 문장 뜻대로 정해 쓸 돈을 먼저 밝히고, 이번 도구의 3.3㎡당 값으로 나눈 평수를 '약 N평'으로 쓰세요. 관계가 분명하지 않으면 짐작하지 말고 무엇을 쓸 돈인지 되물으세요"; };
       const once = async tier => { if (nTry++ > 0) again(); used.length = 0; MEMO.clear(); Object.keys(used0).forEach(k => { delete used0[k]; });
-        try { return gw && gw.chat ? await gw.chat({ mode: 'v2', noTools, ctx: noTools ? '' : [FACT_RULE, RECALL, cond, tyH, ctx].filter(Boolean).join('\n'), text: t, turns, pending: null, tools: noTools ? [] : (T ? T.NAMES : []), today: E.today, hq: '', known: '', ctab: '', pre: [], tier: tier || undefined, ref: REFON || undefined, check: outCheck, verify: (x, rs9, mt) => { const rs1 = asRun(rs9), PG = AMT ? AMT.periodGap(mt, rs1) : null; const TB = ATB(), M = TB ? TB.mixedSums(x, rs1) : [], W = TB ? TB.misattributed(x, rs1) : []; return [M.length ? TB.sayMix(M) : '', W.length ? TB.sayMis(W) : '', PG && PG.retry.length && !AMT.told(x, PG.retry.map(AMT.labelRe)) ? `사용자가 원한 기간은 ${PG.want.map(APER.label).join('·')}인데 ${PG.got.map(APER.label).join('·')}만 조회했어요 — months 를 ${PG.retry.join('·')}(으)로 해서 도구를 다시 부르고 그 결과로 쓰세요` : ''].filter(Boolean).join(' · '); } }, run) : null; } catch (e) { return { ok: false, why: 'error' }; } };
+        try { return gw && gw.chat ? await gw.chat({ mode: 'v2', noTools, ctx: noTools ? '' : [FACT_RULE, RECALL, cond, tyH, ctx].filter(Boolean).join('\n'), text: t, turns, pending: null, tools: noTools ? [] : (T ? T.NAMES : []), today: E.today, hq: '', known: '', ctab: '', pre: [], tier: tier || undefined, ref: REFON || undefined, check: outCheck, verify: (x, rs9, mt) => { const rs1 = asRun(rs9), PG = AMT ? AMT.periodGap(mt, rs1) : null; const TB = ATB(), M = TB ? TB.mixedSums(x, rs1) : [], W = TB ? TB.misattributed(x, rs1) : [], LW = loanBad(x, rs1, [t].concat(uAll.slice().reverse())); return [LW.length && !rs1.some(z => z && z.tool === 'loan_payment' && z.r && z.r.ok) ? '월 상환액이 상환 도구(loan_payment)가 낸 값과 달라요 — 사용자가 말한 원금·기간·금리 그대로 도구를 다시 불러 그 값으로 쓰세요' : '', M.length ? TB.sayMix(M) : '', W.length ? TB.sayMis(W) : '', PG && PG.retry.length && !AMT.told(x, PG.retry.map(AMT.labelRe)) ? `사용자가 원한 기간은 ${PG.want.map(APER.label).join('·')}인데 ${PG.got.map(APER.label).join('·')}만 조회했어요 — months 를 ${PG.retry.join('·')}(으)로 해서 도구를 다시 부르고 그 결과로 쓰세요` : ''].filter(Boolean).join(' · '); } }, run) : null; } catch (e) { return { ok: false, why: 'error' }; } };
       const bad = x => !x || !x.ok || !String(x.text || '').trim();
       r = await once();
       /* 이어 묻기를 도구 없이 직전 자료만 보고 답해 숫자 확인에서 문장이 빠진 경우(9회차 m08-2·c1-2·qb06-2·qb07-3·qb10-3·c2-3 — '전세는 얼마야?'에 지역·값 문장이 빠지고
@@ -963,6 +969,9 @@
       if (r && ctx && !noTools && !ownRg && ((r.ok && Array.isArray(r.dropped) && r.dropped.length) || (!r.ok && r.why === 'num')) && !(r.results || []).some(x => x && x.r && x.r.ok && !x.pre)) {
         RECALL = '<도구 다시 부르기 — 꼭 지킴> 직전 답의 집예보 자료에 있는 숫자를 다시 말하려면 이번 질문에 맞는 도구를 이번 턴에 먼저 부르세요(같은 대상이면 같은 인자로) — 이번 턴 도구 값만 숫자 확인을 통과해요';
         RECALLED = 1; const r2 = await once(); if (r2 && r2.ok && String(r2.text || '').trim()) { r2.won = (+r2.won || 0) + (+r.won || 0); r = r2; } else if (r2 && !r2.ok) { r2.won = (+r2.won || 0) + (+r.won || 0); r = r2; } else if (r) r.won = (+r.won || 0) + ((r2 && +r2.won) || 0); RECALL = ''; }   // 다시 묻기 결과가 멈춤(예산·꺼짐)이면 그 원인으로 — 아래 재시도는 원인별 규칙(RETRY_WHY)대로 멈춤
+      /* 상환 계산은 됐는데 AI 글의 숫자만 틀려 답 전체가 빠진 때: 다시 묻지 않고(비용 0) 프로그램이 쓴 계산 결과로 답함 */
+      if (bad(r) && r && /^(num|empty)$/.test(String(r.why || 'empty')) && used.some(x => x && x.tool === 'loan_payment' && x.r && x.r.ok)) r = Object.assign({}, r, { ok: true, live: true, why: undefined, text: '실제 금리와 상환액은 은행 심사와 상품에 따라 달라질 수 있어요.', results: r.results || used.slice() });
+      if (bad(r) && r && /^(num|empty|rounds)$/.test(String(r.why || 'empty')) && used.some(x => x && x.r && x.r.why === 'loan_multi')) r = Object.assign({}, r, { ok: true, live: true, why: undefined, text: '확인이 필요해요.', results: r.results || used.slice() });
       if (bad(r) && gw && gw.chat) {
         let won0 = (r && +r.won) || 0;
         for (const step of (RECALLED ? ['other'] : ['same', 'other'])) {   // 다시 묻기를 이미 했으면 같은 모델 재시도는 건너뜀 — 전체 호출 수는 예전 상한(3번) 그대로(독립 QA #902 ⑧)
@@ -994,6 +1003,12 @@
       const TB0 = ATB(), failK = TB0 ? TB0.failedQueries(results) : [];
       let body = denyStrip(tidy(r.text), hasData && !failK.length);
       { const M = TB0 ? TB0.mixedSums(body, results) : []; if (M.length) { const b1 = TB0.dropMix(body, M); body = b1 || '조회한 자료는 지역·기간·종류가 서로 달라 더하지 않고 아래 표에 따로 보여 드려요.'; } }
+      /* 상환 도구를 쓴 답: 상환 금액은 프로그램이 쓰고 AI 글에서는 설명만(asst-tool-costs loanFinish). 도구가 계산하지 못했으면 근거 없는 상환액 문장을 빼고 되물음 */
+      if (used.some(x => x && x.tool === 'loan_payment')) { const XC = root.JDJ_XCOST || (typeof require === 'function' ? (() => { try { return require('./asst-tool-costs.js'); } catch (e) { return null; } })() : null), said = [t].concat(uAll.slice().reverse());
+        const MU = used.filter(x => x && x.tool === 'loan_payment' && x.r && x.r.why === 'loan_multi').pop();
+        if (MU && !used.some(x => x && x.tool === 'loan_payment' && x.r && x.r.ok)) body = MU.r.value.ask;   // 대출이 여럿인 질문: AI 글의 금액 대신 확인 질문 한 줄
+        else if (XC && XC.loanFinish && used.some(x => x && x.tool === 'loan_payment' && x.r && x.r.ok)) body = XC.loanFinish(body, used, said);
+        else { const LW = loanBad(body, used, said); LW.forEach(x => { body = String(body).split(x).join(''); }); body = String(body).replace(/\n{3,}/g, '\n\n').trim(); if (LW.length) body = ['월 상환액을 정확히 계산하려면 빌릴 금액과 갚을 기간을 한 번만 더 알려 주세요.', body].filter(Boolean).join('\n\n'); } }
       { const W = TB0 ? TB0.misattributed(body, results) : []; if (W.length) body = TB0.fixMis(body, W); }   // 다른 조회의 숫자를 제 것처럼 쓴 문장(분양권 707건)은 다시 쓴 뒤에도 남았으면 뺌
       { const V = rankV(results), K = V && RPK(); if (K && K.rankStrip) body = K.rankStrip(body, V); }   // 다시 써도 1순위가 표와 다르면 그 단정 문장은 내보내지 않음
       const MT = (AMT && r.meta) || null, GAP = MT ? AMT.periodGap(MT, results) : null;
