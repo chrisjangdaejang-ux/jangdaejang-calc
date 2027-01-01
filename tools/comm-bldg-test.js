@@ -21,15 +21,15 @@ t(Bb.name === '시험아파트' && Bb.xySrc === 'a', '같은 지번 아파트 �
 t(Cc.xySrc === 'p' && Cc.lng === 127.123 && Cc.lat === 37.543, '엔진이 넣은 건물 좌표(units.xy)가 있으면 그것 먼저 · 소수 셋째 자리', [Cc.lng, Cc.lat]);
 const st = A.st;
 t(st.n === 5 && st.np === 4, '건수: 전체 5건 · 지분 뺀 일반 거래 4건', st);
-const want = CB.med([9000 / 30, 14000 / 40, 8000 / 30, 15000 / 50].map(v => v * 3.305785));
+const want = CB.med([9000 / 30, 14000 / 40, 8000 / 30, 15000 / 50].map(v => v * 400 / 121));
 t(Math.abs(st.um - want) < 1e-9, '전용 3.3㎡당 가운데값 = 금액 ÷ 전용 × 3.305785(지분 뺌, 직거래 포함)', [st.um, want]);
 t(st.last === 20260510 && st.first === 20240801 && st.lastAmt === 9000, '최근 거래 날짜·금액, 첫 거래', st);
 t(Bb.st.um == null && Bb.st.n === 2, '일반 거래 3건 미만이면 가운데값 없음', Bb.st);
 const R = CB.rows(A);
 t(R.length === 5 && R[0].date === 20260510 && R[1].nh && R[1].direct && R[3].share, '호실 거래 한 건씩 최근 순 · 신고가·직거래·지분 표시', R.map(r => [r.date, r.nh, r.direct, r.share]));
-t(Math.abs(R[0].up - 9000 / 30 * 3.305785) < 1e-9 && Math.abs(R[0].um - 300) < 1e-9, '줄마다 ㎡당·3.3㎡당');
+t(Math.abs(R[0].up - 9000 / 30 * 400 / 121) < 1e-9 && Math.abs(R[0].um - 300) < 1e-9, '줄마다 ㎡당·3.3㎡당');
 const S = CB.series(A, doc.hm);
-t(S && S.months[0] === '202605' && S.months.length === 4 && Math.round(S.a[0]) === Math.round(1000 * 3.305785) && S.a[2] === 0, '달별 시세: s 칸 0 = hm 달, ㎡당 × 3.305785, 0 = 거래 없음', S);
+t(S && S.months[0] === '202605' && S.months.length === 4 && Math.round(S.a[0]) === Math.round(1000 * 400 / 121) && S.a[2] === 0, '달별 시세: s 칸 0 = hm 달, ㎡당 × 3.305785, 0 = 거래 없음', S);
 t(CB.find(L, '가나동 9901-1')[0] === A && CB.find(L, '9902')[0] === Bb, '지번으로 찾기(동+지번, 지번만)');
 t(CB.find(L, '시험타워 상가')[0] === A && CB.find(L, '시험아파트 상가 시세')[0] === Bb, '건물 이름으로 찾기(상가·시세 낱말은 빼고)');
 t(CB.find(L, '가나동 상가').length === 0, "동 이름만 적으면 건물이 아니라 동 요약으로('가나동'이 든 이름을 찾지 않음)");

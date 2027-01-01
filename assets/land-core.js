@@ -7,7 +7,7 @@
 (function (root) {
   'use strict';
   var MIN_N = 10;          // 지분 비율을 보여 줄 최소 거래 수(적으면 '자료가 부족해요')
-  var PY = 3.305785;       // 1평 = 3.305785㎡
+  var PY = 400 / 121;       // 1평 = 3.305785㎡
 
   function ymAdd(ym, k) { var y = +ym.slice(0, 4), m = +ym.slice(4) + k; while (m > 12) { y++; m -= 12; } while (m < 1) { y--; m += 12; } return y + (m < 10 ? '0' : '') + m; }
   function months(d) { var out = [], m = d.from; while (m <= d.to) { out.push(m); m = ymAdd(m, 1); } return out; }

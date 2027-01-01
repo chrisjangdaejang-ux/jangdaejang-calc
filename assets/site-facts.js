@@ -15,7 +15,7 @@
   const req = p => (typeof require === 'function' ? (() => { try { return require(p); } catch (e) { return null; } })() : null);
   const STN = () => root.JDJ_STN || req('./station-near.js');
   const FUT = () => root.JDJ_FUT_CORE || req('./future-core.js');
-  const PY = 3.305785;
+  const PY = 400 / 121;
   const num = v => (v != null && v !== '' && isFinite(+v) ? +v : null);
   const pos = v => (num(v) > 0 ? +v : null);
   const comma = v => Math.round(v).toLocaleString('ko-KR');
