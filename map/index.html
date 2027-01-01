@@ -2364,7 +2364,7 @@ async function kindDeals(it, deal){
 }
 /* 오피스텔·빌라·단독 카드 시세 그래프(메인 12/25 — 아파트 카드와 같은 그리기 price-sheet mount·tipFn) — 위 '실거래 한 건씩' 목록과 같은 공개 거래로 그려요.
    각 달 값 = 그 달까지 3개월 계약의 가운데값(매매·전세 = 3.3㎡당: 오피스텔·빌라 전용면적, 단독·다가구 매매는 대지면적 · 월세 = 월세 금액).
-   실선 = 그 달 실제 계약이 있는 달, 연한 점선 = 계약 없이 앞선 거래로 이어진 값, 3개월 동안 계약이 없으면 선을 끊어요 */
+   1/1 대표: 진한 점·실선 = 그 달 실제 계약이 있는 달, 옅은 점선 = 계약이 없던 기간을 이은 선(값은 만들지 않고 말풍선은 '거래 없음 · 직전 값') */
 const KG = { it: null, deal: 's', list: [], span: 36 };
 function kindSeries(list, deal, kind){
   const PYK = 3.305785, val = t => deal === 'w' ? (t.rent > 0 ? t.rent : 0) : deal === 'j' ? (t.dep > 0 && t.area > 0 ? t.dep / t.area * PYK : 0)
@@ -2381,20 +2381,19 @@ function kindChart(){
   const el = $('kgV'), P = window.JDJ_PRICE, it = KG.it; if (!el || !P || !it || KSEL !== it) return;
   const sr = kindSeries(KG.list, KG.deal, it.kind), nm = ({ s: '매매', j: '전세', w: '월세' })[KG.deal];
   const unit = KG.deal === 'w' ? '월세' : `${it.kind === 'd' && KG.deal === 's' ? '대지' : it.kind === 'd' ? '계약면적' : '전용'} 3.3㎡당`;
-  const spans = [[12, '1년'], [36, '3년'], [60, '5년'], [0, '전체']];
+  const spans = [[6, '6개월'], [12, '1년'], [36, '3년'], [60, '5년'], [0, '전체']];
   let h = `<div class="mc-hd"><h3 class="sec">시세 그래프 · ${esc(nm)} ${esc(unit)}</h3></div><div class="mc-seg mc-sp" role="group" aria-label="기간">${spans.map(([k, t]) => `<button type="button" data-kgs="${k}" aria-pressed="${KG.span === k}"${KG.span === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div><div class="mc-ch"></div>`;
   el.innerHTML = h; const box = el.querySelector('.mc-ch');
   if ((!sr || !sr.a.some(v => v > 0)) && it.kind === 'd' && KG.deal !== 's') return houseRentChart(it, KG.deal, el, box, nm);   // 단독·다가구 전월세: 공개 파일에 동별 계약 목록이 없으면 동 요약(pmap/d)의 면적대별 월별 3개월 가운데값으로
   if (!sr || sr.a.filter(v => v > 0).length < 1) { box.innerHTML = `<p class="jps-note">그래프로 보여 드릴 ${esc(nm)} 계약이 없어요.</p>`; return; }
   const st = KG.span ? Math.max(0, sr.months.length - KG.span) : 0, cut = x => x.slice(st), months = cut(sr.months), a = cut(sr.a), real = cut(sr.real);
-  if (!a.some(v => v > 0)) { box.innerHTML = `<p class="jps-note">이 기간엔 ${esc(nm)} 계약이 없었어요. 더 긴 기간을 눌러 보세요.</p>`; return; }
-  const c = KG.deal === 'w' ? '#C2410C' : KG.deal === 'j' ? '#14A06B' : '#087F60', carried = a.some((v, i) => v > 0 && !(real[i] > 0));
+  if (!real.some(v => v > 0)) { box.innerHTML = `<p class="jps-note">이 기간엔 ${esc(nm)} 계약이 없었어요. 더 긴 기간을 눌러 보세요.</p>`; return; }
+  const c = KG.deal === 'w' ? '#C2410C' : KG.deal === 'j' ? '#14A06B' : '#087F60';
   const fmt = v => Math.round(v).toLocaleString() + '만', cnt = new Map(months.map(ym => [ym, sr.cnt.get(ym) || 0]));
-  P.mount(box, { months, lines: (carried ? [{ a, c, w: 1.8, dash: true }] : []).concat([{ a: carried ? real : a, c, w: 2.5 }]), fmtY: fmt, h: 160, fs: 12, L: 52, min: 1, maxGap: 1, noFill: true,
-    aria: `${nm} ${unit} 월별 추이(최근 3개월 가운데값)`, empty: '그래프로 보여 드릴 계약이 없어요.', tip: P.tipFn({ months, rows: [{ k: `${nm} ${unit}(최근 3개월 가운데값)`, a, c, fmt }], noFill: true, cnt, cntK: nm }) });
-  if (carried) box.querySelectorAll('path.cmp').forEach(pth => pth.setAttribute('stroke-opacity', '.45'));
+  P.mount(box, { months, lines: [{ a: real, c, w: 2.5 }], fmtY: fmt, h: 160, fs: 12, L: 52, min: 1, noFill: true, gapK: nm,
+    aria: `${nm} ${unit} 월별 추이(최근 3개월 가운데값)`, empty: '그래프로 보여 드릴 계약이 없어요.', tip: P.tipFn({ months, rows: [{ k: `${nm} ${unit}(최근 3개월 가운데값)`, a: real, c, fmt }], noFill: true, cnt, cntK: nm }) });
   const lastD = (KG.list[0] || {}).d;
-  box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>(${esc(it.zone ? it.dong + ' 전체 계약' : '이 건물 계약')}, 아래 목록과 같은 자료)이에요.${carried ? ' <span class="mc-lg"><i class="s"></i>실선 = 그 달 실제 계약이 있는 달</span> <span class="mc-lg"><i class="d"></i>연한 점선 = 계약 없이 앞선 거래로 이어진 값</span>' : ''} 선이 끊긴 곳 = 3개월 동안 계약이 없던 달이에요.${lastD ? ` 실제 마지막 ${esc(nm)} 계약 ${esc(ymdK(lastD))}.` : ''}${it.zone ? ' 여러 건물을 모은 값이라 건물마다 다를 수 있어요.' : ''}</p>`);
+  box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>(${esc(it.zone ? it.dong + ' 전체 계약' : '이 건물 계약')}, 아래 목록과 같은 자료)이에요. <span class="mc-lg"><i class="s"></i>진한 점·실선 = 그 달 실제 계약</span> <span class="mc-lg"><i class="d"></i>옅은 점선 = 계약이 없던 기간을 이은 선</span>${lastD ? ` 실제 마지막 ${esc(nm)} 계약 ${esc(ymdK(lastD))}.` : ''}${it.zone ? ' 여러 건물을 모은 값이라 건물마다 다를 수 있어요.' : ''}</p>`);
   el.onclick = e => { const b = e.target.closest('button[data-kgs]'); if (!b) return; KG.span = +b.dataset.kgs; kindChart(); };
 }
 function houseRentChart(it, deal, el, box, nm){
@@ -2410,9 +2409,9 @@ function houseRentChart(it, deal, el, box, nm){
     const st = Math.max(st0, KG.span ? months.length - KG.span : 0); months = months.slice(st); a = a.slice(st);
     const c = deal === 'w' ? '#C2410C' : '#14A06B', fmt = v => deal === 'w' ? Math.round(v).toLocaleString() + '만' : P.eok(v);
     el.querySelector('.sec').textContent = `시세 그래프 · ${deal === 'w' ? '월세 금액' : '전세 보증금'} (계약면적 ${b[0]})`;
-    P.mount(box, { months, lines: [{ a, c, w: 2.5 }], fmtY: fmt, h: 160, fs: 12, L: 52, min: 1, maxGap: 1, noFill: true, aria: `${nm} 월별 추이(최근 3개월 가운데값)`, empty: '그래프로 보여 드릴 계약이 없어요.',
+    P.mount(box, { months, lines: [{ a, c, w: 2.5 }], fmtY: fmt, h: 160, fs: 12, L: 52, min: 1, noFill: true, gapK: nm, aria: `${nm} 월별 추이(최근 3개월 가운데값)`, empty: '그래프로 보여 드릴 계약이 없어요.',
       tip: P.tipFn({ months, rows: [{ k: `${deal === 'w' ? '월세 금액' : '전세 보증금'}(최근 3개월 가운데값)`, a, c, fmt }], noFill: true }) });
-    box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>(${esc(it.dong)} 단독·다가구 계약면적 ${esc(b[0])} ${deal === 'w' ? '월세' : '전세'} 계약 — 위 시세와 같은 자료)이에요. 선이 끊긴 곳 = 3개월 동안 계약이 없던 달이에요. 국토교통부가 지번을 가려 공개해서 동 전체로 모아 보여 드려요.</p>`);
+    box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>(${esc(it.dong)} 단독·다가구 계약면적 ${esc(b[0])} ${deal === 'w' ? '월세' : '전세'} 계약 — 위 시세와 같은 자료)이에요. 옅은 점선 = 계약이 없던 기간을 이은 선이에요. 국토교통부가 지번을 가려 공개해서 동 전체로 모아 보여 드려요.</p>`);
   }).catch(() => { box.innerHTML = '<p class="jps-note">그래프 자료를 불러오지 못했어요.</p>'; });
 }
 /* 통건물 추정 위치 카드(대표 12/26 05:20) — 거래 값은 국토교통부 공개 값 그대로, 특정 건물의 확정 실거래처럼 건물 이름·지번에 붙이지 않음 */
@@ -2578,17 +2577,16 @@ function openCommBldgCard(b){
 function cbChart(){
   const el = $('cbChart'), CB = window.JDJ_CBLD, P = window.JDJ_PRICE; if (!el || !CBC || !CB || !P) return;
   const b = CBC.b, cf = CF[b.code], sr = CB.series(b, cf && cf.doc && cf.doc.hm);
-  const spans = [[12, '1년'], [36, '3년'], [0, '전체']];
+  const spans = [[6, '6개월'], [12, '1년'], [36, '3년'], [0, '전체']];
   el.innerHTML = `<div class="mc-hd"><h3 class="sec">시세 그래프 · 전용 3.3㎡당</h3></div><div class="mc-seg mc-sp" role="group" aria-label="기간">${spans.map(([k, t]) => `<button type="button" data-cbs="${k}" aria-pressed="${CBC.span === k}"${CBC.span === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div><div class="mc-ch"></div>`;
   const box = el.querySelector('.mc-ch');
   if (!sr || !sr.a.some(v => v > 0)) { box.innerHTML = '<p class="jps-note">그래프로 보여 드릴 거래가 없어요.</p>'; return; }
   const k0 = sr.a.findIndex(v => v > 0), st0 = CBC.span ? Math.max(k0, sr.months.length - CBC.span) : k0, months = sr.months.slice(st0), a = sr.a.slice(st0);
   const cnt = new Map(months.map(ym => [ym, 0])); for (const x of b.u.t || []) { const ym = String(x[0]).slice(0, 6); if (cnt.has(ym)) cnt.set(ym, cnt.get(ym) + 1); }
-  const real = a.map((v, i) => cnt.get(months[i]) > 0 ? v : 0), carried = a.some((v, i) => v > 0 && !(real[i] > 0)), c = '#087F60', fmt = v => manK(v);
-  P.mount(box, { months, lines: (carried ? [{ a, c, w: 1.8, dash: true }] : []).concat([{ a: carried ? real : a, c, w: 2.5 }]), fmtY: fmt, h: 160, fs: 12, L: 52, min: 1, maxGap: 1, noFill: true,
-    aria: '구분상가 전용 3.3㎡당 월별 추이(최근 3개월 가운데값)', empty: '그래프로 보여 드릴 거래가 없어요.', tip: P.tipFn({ months, rows: [{ k: '전용 3.3㎡당(최근 3개월 가운데값)', a, c, fmt }], noFill: true, cnt, cntK: '매매' }) });
-  if (carried) box.querySelectorAll('path.cmp').forEach(pth => pth.setAttribute('stroke-opacity', '.45'));
-  box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>(이 건물 호실 거래, 지분 거래 뺌).${carried ? ' <span class="mc-lg"><i class="s"></i>실선 = 그 달 실제 계약이 있는 달</span> <span class="mc-lg"><i class="d"></i>연한 점선 = 계약 없이 앞선 거래로 이어진 값</span>' : ''} 실제 마지막 계약 ${esc(CB.dot(b.st.last))}.</p>`);
+  const real = a.map((v, i) => cnt.get(months[i]) > 0 ? v : 0), c = '#087F60', fmt = v => manK(v);
+  P.mount(box, { months, lines: [{ a: real, c, w: 2.5 }], fmtY: fmt, h: 160, fs: 12, L: 52, min: 1, noFill: true, gapK: '매매',
+    aria: '구분상가 전용 3.3㎡당 월별 추이(최근 3개월 가운데값)', empty: '그래프로 보여 드릴 거래가 없어요.', tip: P.tipFn({ months, rows: [{ k: '전용 3.3㎡당(최근 3개월 가운데값)', a: real, c, fmt }], noFill: true, cnt, cntK: '매매' }) });
+  box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>(이 건물 호실 거래, 지분 거래 뺌). <span class="mc-lg"><i class="s"></i>진한 점·실선 = 그 달 실제 계약</span> <span class="mc-lg"><i class="d"></i>옅은 점선 = 계약이 없던 기간을 이은 선</span> 실제 마지막 계약 ${esc(CB.dot(b.st.last))}.</p>`);
 }
 function cbTrades(){
   const el = $('cbTr'), CB = window.JDJ_CBLD, BC = window.JDJ_BMAPC; if (!el || !CBC || !CB) return;
@@ -2810,7 +2808,7 @@ function cardChart(d, b, u, g){
     if (!same()) return;
     if (MC.dl !== 's' && MC.dl !== 'j' && MC.dl !== 'w') MC.dl = 's';
     if ((MC.dl === 'w' || MC.dl === 'j') && !rDone && MC.dl === 'w') rentLoad();
-    const sr = series(), tabs = [['s', '매매'], ['j', '전세'], ['w', '월세']], spans = [[12, '1년'], [36, '3년'], [60, '5년'], [0, '전체']];
+    const sr = series(), tabs = [['s', '매매'], ['j', '전세'], ['w', '월세']], spans = [[6, '6개월'], [12, '1년'], [36, '3년'], [60, '5년'], [0, '전체']];
     let h = `<div class="mc-hd"><h3 class="sec">시세 그래프 · ${esc(b.band)}</h3><div class="mc-seg" role="group" aria-label="거래 종류">${tabs.map(([k, t]) => `<button type="button" data-mcd="${k}" aria-pressed="${MC.dl === k}"${MC.dl === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div></div>
       <div class="mc-seg mc-sp" role="group" aria-label="기간">${spans.map(([k, t]) => `<button type="button" data-mcs="${k}" aria-pressed="${MC.span === k}"${MC.span === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div><div class="mc-ch"></div>`;
     let note = '';
@@ -2824,21 +2822,19 @@ function cardChart(d, b, u, g){
     const nm = MC.dl === 'w' ? '월세' : MC.dl === 'j' ? '전세' : '매매', c = MC.dl === 'w' ? '#C2410C' : MC.dl === 'j' ? '#14A06B' : '#087F60';
     const fmt = MC.dl === 'w' ? (v => Math.round(v).toLocaleString() + '만') : P.eok;
     /* 대표 확인(12/25): 카드엔 '마지막 거래 2026.03'인데 그래프 끝은 2026.05 — 각 달 값이 '그 달까지 3개월 가운데값'이라 계약이 없는 달에도 값이 이어져요.
-       매매는 달마다 실제 계약 수(u[7])가 있어 실선 = 그 달 실제 계약이 있는 달, 연한 점선 = 그 달 계약 없이 앞선 3개월 거래로 이어진 값으로 나눠 그려요 */
+       매매는 달마다 실제 계약 수(u[7])가 있어 1/1부터 실제 계약이 있는 달만 값으로 그리고 나머지는 옅은 점선으로 이어요 */
     const cntAll = MC.dl === 's' ? P.cntMap(u, IX.months) : null, cnt = cntAll ? new Map(months.filter(ym => cntAll.has(ym)).map(ym => [ym, cntAll.get(ym)])) : null;
     const real = cnt ? a.map((v, i) => cnt.has(months[i]) && !(cnt.get(months[i]) > 0) ? 0 : v) : a;
-    const carried = cnt && a.some((v, i) => v > 0 && !(real[i] > 0));
     const lastTr = MC.dl === 's' ? (((P.withRecent ? P.withRecent(u) : u) || u)[11] || []).filter(x => Array.isArray(x) && Math.abs((+x[1] || 0) - (+u[4] || 0)) <= 0.5 && +x[0] > 0).sort((p, q) => q[0] - p[0])[0] : null;
-    const rows = [{ k: nm + (MC.dl === 'w' ? '(월, 최근 3개월 가운데값)' : ' 시세(최근 3개월 가운데값)'), a, c, fmt }].concat(bb ? [{ k: '보증금', a: bb, c: '#8B95A1', fmt: P.eok }] : []);
-    if (!a.some(v => v > 0)) { box.innerHTML = `<p class="jps-note">이 기간엔 ${nm} 거래가 없었어요. 더 긴 기간을 눌러 보세요.</p>`; return; }
-    P.mount(box, { months, lines: (carried ? [{ a, c, w: 1.8, dash: true, op: 0.5 }] : []).concat([{ a: carried ? real : a, c, w: 2.5 }]), fmtY: fmt, h: 170, fs: 12, L: 50, min: 1, maxGap: 1, noFill: true, aria: `${nm} 월별 시세 추이(최근 3개월 가운데값)`, empty: '그래프로 보여 드릴 거래가 없어요.',
+    const rows = [{ k: nm + (MC.dl === 'w' ? '(월, 최근 3개월 가운데값)' : ' 시세(최근 3개월 가운데값)'), a: real, c, fmt }].concat(bb ? [{ k: '보증금', a: bb, c: '#8B95A1', fmt: P.eok }] : []);
+    if (!real.some(v => v > 0)) { box.innerHTML = `<p class="jps-note">이 기간엔 ${nm} 거래가 없었어요. 더 긴 기간을 눌러 보세요.</p>`; return; }
+    P.mount(box, { months, lines: [{ a: real, c, w: 2.5 }], fmtY: fmt, h: 170, fs: 12, L: 50, min: 1, noFill: true, gapK: nm, aria: `${nm} 월별 시세 추이(최근 3개월 가운데값)`, empty: '그래프로 보여 드릴 거래가 없어요.',
       tip: P.tipFn({ months, rows, noFill: true, cnt: cnt || undefined, cntK: '매매' }) });
-    if (carried) box.querySelectorAll('path.cmp').forEach(pth => pth.setAttribute('stroke-opacity', '.45'));
-    const last = (() => { for (let i = months.length - 1; i >= 0; i--) if (a[i] > 0) return months[i]; return ''; })();
+      const last = (() => { for (let i = months.length - 1; i >= 0; i--) if (real[i] > 0) return months[i]; return ''; })();
     note = MC.dl === 'w' ? `월세 = 그 달까지 3개월 월세 계약 가운데값(보증금은 말풍선에) · 전월세 자료 ${M.ymLabel(rmeta && rmeta.m0)}~${M.ymLabel(rmeta && rmeta.to)}`
       : hist ? `각 달 값 = 그 달까지 3개월 ${nm} 실거래 3.3㎡당 가격 가운데값 × 전용 ${u[4]}㎡ ÷ 3.3058 · 시세 한눈에와 같은 자료` : `최근 3년 매매 3.3㎡당 가격으로 그렸어요(전체 기간 자료 준비 중) · 전용 ${u[4]}㎡ 환산`;
     const lastTxt = lastTr ? `실제 마지막 매매 계약 ${BCD(lastTr[0])}${lastTr[3] ? ` ${M.won(lastTr[3])}` : ''}.` : '';
-    box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>이라 계약이 없는 달에도 앞선 거래로 이어질 수 있어요.${carried ? ' <span class="mc-lg"><i class="s"></i>실선 = 그 달 실제 계약이 있는 달</span> <span class="mc-lg"><i class="d"></i>연한 점선 = 그 달 계약 없이 앞선 거래로 이어진 값</span>' : ''} 선이 끊긴 곳 = 3개월 동안 거래가 없던 달이에요.${last ? ` 그래프 마지막 값 ${esc(M.ymLabel(last))}.` : ''} ${esc(lastTxt)} ${esc(note)}</p>`);
+    box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>이에요. <span class="mc-lg"><i class="s"></i>진한 점·실선 = 그 달 실제 계약</span> <span class="mc-lg"><i class="d"></i>옅은 점선 = 계약이 없던 기간을 이은 선</span>${last ? ` 그래프 마지막 값 ${esc(M.ymLabel(last))}.` : ''} ${esc(lastTxt)} ${esc(note)}</p>`);
   }
   const BCD = v => { const t = String(v || ''); return t.length >= 8 ? `${t.slice(0, 4)}.${t.slice(4, 6)}.${t.slice(6, 8)}` : t; };
   /* 아래 최근 실거래 표의 매매·전세·월세 탭과 서로 맞춤(한쪽을 누르면 다른 쪽도) */

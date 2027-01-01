@@ -206,7 +206,7 @@ const HF2 = { hm: '202401', rm: '202401', to: '202403', units: [['d', 'a', 'b', 
 const hs2 = M.histSeries(HF2, HF2.units[0], 33.058);
 check('전세가율 = 전세 ÷ 매매(두 값 있는 달만)', hs2.jr, [0, 0.5, 0.6], '1월은 전세 없음');
 check('기간 자르기', M.histWindow(hs, 2).months, ['201502', '201503'], '');
-check('기간 단추: 자료보다 짧은 것 + 전체', M.histSpans({ months: new Array(50) }).map(b => b.label), ['1년', '3년', '전체'], '50개월 → 5년 단추 없음');
+check('기간 단추: 자료보다 짧은 것 + 전체', M.histSpans({ months: new Array(50) }).map(b => b.label), ['6개월', '1년', '3년', '전체'], '50개월 → 5년 단추 없음');
 let hh = M.highs(hu4, { hm: '201410', cover: '201410' }, 315000);
 check('최고가: 첫 거래가 수집 시작보다 늦으면 역대 최고가', [hh.label, hh.hi.amt, hh.hi.at, hh.hi1.amt], ['역대 최고가', 350000, '202110', 330000], 'f 201412 > cover 201410');
 check('최고가 대비 지금 시세 %', hh.hi.vs, (315000 - 350000) / 350000, '(지금 − 최고) ÷ 최고');
@@ -442,14 +442,21 @@ if (DIR && fs.existsSync(path.join(DIR, 'index.json'))) {
   check('관심 목록·성적표에 전세가율 기준 한 줄', [rd('my/watch/index.html'), rd('my/report/index.html')].map(s => s.includes('내 집 시세·지도와 같은 기준')), [true, true], 'my/watch·my/report');
 }
 
-{ // 드문 평형 차트: 매매는 실제 거래 달만 점, 1년 넘는 공백은 점선 없이 '이 기간엔 거래가 없었어요'
+{ // 드문 평형 차트(대표 1/1): 매매는 실제 거래 달만 진한 점 + 점 사이 옅은 점선, 1년 넘는 공백은 글로
   const PS2 = require('../assets/price-sheet.js');
   const ms = months, n = ms.length, z = () => ms.map(() => 0);
   const s = z(), j = z(), d = z(); s[30] = s[31] = s[32] = 274800; s[35] = 304800; d[30] = 275000; d[35] = 305000; j[0] = j[1] = 90000; j[20] = j[21] = 93000;
   const sp = PS2.histSpec({ months: ms, s, j, jr: z() }, { deals: d, sparse: true });
   const svg = PS2.plot(sp, 390).html;
   check('드문 평형 차트: 매매 점 2개(실제 거래 달)·매매 선 없음', [(svg.match(/class="deal"/g) || []).length, /stroke="#4338CA" stroke-width="2.6"/.test(svg)], [2, false], '');
-  check('드문 평형 차트: 긴 공백 글씨 + 1년 넘는 전세 공백은 점선 없음', [/이 기간엔 매매 거래가 없었어요/.test(svg), /stroke="#14A06B"[^>]*class="gap"/.test(svg) || /class="gap"/.test(svg)], [true, false], 'j 1→20 공백 19개월 > 12');
+  check('드문 평형 차트: 앞쪽 긴 공백 글씨 + 매매 점 사이·전세 공백은 옅은 점선', [/2년 6개월 동안 매매 거래 없음/.test(svg), (svg.match(/class="gap"/g) || []).length, /stroke="#087F60" stroke-opacity=".45"[^>]*class="gap"/.test(svg)], [true, 2, true], '');
+  const d3 = z(); d3[2] = 200000; d3[22] = 260000; const sv3 = PS2.plot(PS2.histSpec({ months: ms, s, j: z(), jr: z() }, { deals: d3, sparse: true }), 390).html;
+  check('드문 평형 차트: 가운데 긴 공백은 점선 위에 기간을 글로', /1년 7개월 (동안 매매 )?거래 없음/.test(sv3), true, '2→22 사이 19개월');
+  const d1 = z(); d1[10] = 200000; const sv1 = PS2.plot(PS2.histSpec({ months: ms, s, j: z(), jr: z() }, { deals: d1, sparse: true }), 390).html;
+  check('거래 1건: 점 하나, 점선 없음', [(sv1.match(/class="deal"/g) || []).length, /class="gap"/.test(sv1)], [1, false], '');
+  const tp = PS2.histSpec({ months: ms, s, j: z(), jr: z() }, { deals: d3, sparse: true, tip: true }).tip(10);
+  check('말풍선: 거래 없는 달은 이은 값을 만들지 않고 직전 실제 거래만', [tp.empty, /^직전 .* 20억/.test(tp.prev), tp.rows[0].fill, /약 /.test(JSON.stringify(tp))], [true, true, false, false], JSON.stringify(tp));
+  check('말풍선: 첫 거래 전에는 직전 거래를 말하지 않음', PS2.histSpec({ months: ms, s, j: z(), jr: z() }, { deals: d3, sparse: true, tip: true }).tip(0).prev, undefined, '');
   check('드문 평형 차트: 안내 문구·말풍선 실제 값만', [sp.pre === PS2.SPARSE_PTS, sp.noFill, sp.tip ? 1 : 0], [true, true, 0], 'tip 은 mountHist 에서만');
   const sp2 = PS2.histSpec({ months: ms, s, j, jr: z() }, { sparse: true });
   check('deals 없으면 예전 그대로(선)', [sp2.pre === PS2.SPARSE, !!sp2.lines[1].pts], [true, false], '');
