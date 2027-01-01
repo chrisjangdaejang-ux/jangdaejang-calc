@@ -183,7 +183,8 @@
       },
       get: k => M.get(k) || null,
       tiles: () => want.map(k => M.get(k)).filter(v => v && v.t).map(v => v.t),
-      retry() { for (const k of want) { const v = M.get(k); if (v && v.st === 'err') M.delete(k); } pump(); tell(); },
+      /** 못 받은 칸 다시 받기. key 를 주면 그 칸은 '없음(404)'이었어도 다시 물음(있어야 할 건물이 있는 칸) */
+      retry(key) { for (const k of key ? want.concat(key) : want) { const v = M.get(k); if (v && (v.st === 'err' || (k === key && v.st === 'none'))) M.delete(k); } pump(); tell(); },
       stat: () => { const c = { want: want.length, wait: 0, err: 0, none: 0, ok: 0, kept: 0, rows: 0, old: false }; for (const k of want) { const v = M.get(k), s = v ? v.st : 'wait'; c[s === 'again' ? 'wait' : s]++; if (v && v.final) c.old = true; } for (const v of M.values()) if (v.t) { c.kept++; c.rows += v.t.n; } return c; }
     };
   }

@@ -120,7 +120,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       el.querySelectorAll('[data-ab-near]').forEach(z => { z.onclick = () => near[+z.dataset.abNear].open(); });
       const on1 = (s, f) => { const z = el.querySelector(s); if (z) z.onclick = f; };
       on1('[data-ab-find]', () => H.search(X.where.full)); on1('[data-ab-land]', () => root.JDJ_PSEARCH.go(X.where.full)); on1('[data-ab-again]', () => { LF.clear(); show(b, { st: 'wait' }); look(b); });
-      on1('[data-ab-more]', () => { b.fail = false; show(b, d); want = { b, at: { lat: b.lat, lng: b.lng } }; ST.retry(); ST.want([PIN]); refresh(); });
+      on1('[data-ab-more]', () => { b.fail = false; show(b, d); want = { b, at: { lat: b.lat, lng: b.lng } }; ST.retry(PIN); ST.want([PIN]); refresh(); });
     }
 
     /* ---------- 거래 유무: 공개 실거래 7갈래(assets/allbld-core.js SRC)를 모두 확인. 하나라도 못 받으면 '없다'고 하지 않음 ---------- */
