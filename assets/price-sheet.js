@@ -137,7 +137,7 @@
     return C['g' + sgg] || (C['g' + sgg] = Promise.all([get('pg' + sgg, DATA + 'price/' + sgg + '.json', j => { if (j.hist && j.hist.to) PTO[sgg] = String(j.hist.to); return { units: j.units || [], price: true, hist: j.hist || null }; }), supLoad(sgg), recLoad(sgg)]).then(a => a[0])
       .catch(() => {
         if (!sd) throw new Error('no data');
-        return scoreUnits(sd).then(us => ({ units: us.filter(u => u[0] === sgg), price: false }));
+        return scoreUnits(sd).then(us => { delete C['g' + sgg]; return { units: us.filter(u => u[0] === sgg), price: false }; });   // price:false = 개별 거래가 든 본 자료를 못 받아 점수용 자료로 대신함 — 다음에 열면 다시 받음
       }).catch(e => { delete C['g' + sgg]; throw e; }));
   }
   /** 전체 기간 월별 시세 price/h/{구}.json (hist.file). 없거나 못 받으면 null(예전 화면 그대로) */
