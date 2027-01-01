@@ -10,7 +10,7 @@ let ok = 0, bad = 0; const check = (n, c, x) => { if (c) { ok++; console.log('�
 (async () => {
   await new Promise(r => FX.srv.listen(0, '127.0.0.1', r)); const port = FX.srv.address().port, br = await pw.chromium.launch();
   for (const W of [360, 412, 1366]) { const z = await FX.late(br, port, W, FIT.measure, FIT.helper);
-    check(`① ${W}px 원고 → 소식 → 질문 → 답`, z.om0 === 0 && /원고>소식>질문>답/.test(z.ord) && z.v.late === 0, z.ord);
+    check(`① ${W}px 원고 → 소식 → 질문 → 답`, z.om0 === 0 && /원고>소식>질문>답/.test(z.ord) && z.v.news.between === 0, [z.ord, z.v.news]);
     check(`① ${W}px 볼 수 없는 내용 0`, FIT.verdict(z.fit) === '', z.fit.cut.slice(0, 4));
     if (W > 1000) check('② PC 5칸 표가 밀지 않아도 보임', z.tb && z.tb[1] <= z.tb[0] + 1, z.tb); else check(`② ${W}px 넓은 표는 상자 안에서 밀어 봄(화면은 안 밀림)`, z.tb && z.tb[1] > z.tb[0] && z.fit.sw <= W, [z.tb, z.fit.sw]); }
   const long = '업무 · 용도지역 준공업 — 대지 1,444.2㎡ · 건물(연면적) 1,831.1㎡ — 129억 원 (대지 3.3㎡당 2,953만 원) — 2026.07.09 계약';
