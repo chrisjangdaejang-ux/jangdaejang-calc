@@ -72,9 +72,9 @@
   function areaOf(t) {
     const s = String(t || '').replace(/,/g, '');
     let m = /(\d+(?:\.\d+)?)\s*(만|천)?\s*평(?!균|가|당|형)/.exec(s);
-    if (m) { const n = +m[1] * (m[2] === '만' ? 10000 : m[2] === '천' ? 1000 : 1); if (n > 0) return { m2: n * 3.305785, py: n }; }
+    if (m) { const n = +m[1] * (m[2] === '만' ? 10000 : m[2] === '천' ? 1000 : 1); if (n > 0) return { m2: n * 400 / 121, py: n }; }
     m = /(\d+(?:\.\d+)?)\s*(만|천)?\s*(?:㎡|제곱\s*미터|m2|평방\s*미터)/.exec(s);
-    if (m) { const n = +m[1] * (m[2] === '만' ? 10000 : m[2] === '천' ? 1000 : 1); if (n > 0) return { m2: n, py: n / 3.305785 }; }
+    if (m) { const n = +m[1] * (m[2] === '만' ? 10000 : m[2] === '천' ? 1000 : 1); if (n > 0) return { m2: n, py: n * 121 / 400 }; }
     return null;
   }
   /* 용도지역 값을 조례 본문이 아니라 별표(첨부 표 파일)로만 정한 곳 — 표 값을 지어내지 않고 별표를 안내 */
@@ -124,7 +124,7 @@
         if (have.length > 1) have.forEach(i => { const v = ruleOf(one, i); rows.push([D.Z[i], `건폐율 ${v.b ? pct(v.b) : '-'} · 용적률 ${v.f ? pct(v.f) : '-'} (국가 상한 ${pct(D.CAP[i][0])} · ${pct(D.CAP[i][1])})`]); });
         if (A && v0.f) {
           const foot = v0.b ? A.m2 * v0.b / 100 : 0, fl = A.m2 * v0.f / 100;
-          nums.push({ k: `이론상 최대 규모(${D.Z[z0]})`, v: `연면적 약 ${nk(fl)}㎡(약 ${nk(fl / 3.305785)}평)`, s: `땅 약 ${nk(A.m2)}㎡(${nk(A.py)}평) × 용적률 ${pct(v0.f)}${foot ? ` · 건축면적(1층 바닥) 최대 약 ${nk(foot)}㎡(건폐율 ${pct(v0.b)})` : ''} — 땅 전체를 한 필지로 쓸 때의 상한` });
+          nums.push({ k: `이론상 최대 규모(${D.Z[z0]})`, v: `연면적 약 ${nk(fl)}㎡(약 ${nk(fl * 121 / 400)}평)`, s: `땅 약 ${nk(A.m2)}㎡(${nk(A.py)}평) × 용적률 ${pct(v0.f)}${foot ? ` · 건축면적(1층 바닥) 최대 약 ${nk(foot)}㎡(건폐율 ${pct(v0.b)})` : ''} — 땅 전체를 한 필지로 쓸 때의 상한` });
         }
         lines.push(`「${nm}」 시행 ${one[3]}${one[4] ? `(제${one[4]}호)` : ''} 판 — 국가법령정보센터 자치법규 원문으로 ${D.ASOF} 확인`);
       }

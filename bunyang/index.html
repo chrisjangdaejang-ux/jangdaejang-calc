@@ -554,7 +554,7 @@ const PS_ST = {
   ipju: { kind: 'i', sgg: '', year: '', noDir: false, els: { sgg: 'ijSgg', year: 'ijYear', noDir: 'ijNoDir', out: 'ijOut' } }
 };
 const wonSgn = m => { if (m == null || isNaN(m)) return '-'; const neg = m < 0, v = Math.abs(Math.round(m)), e = Math.floor(v / 10000), r = v % 10000; return (neg ? '−' : '+') + (e ? `${e}억${r ? ' ' + fmt(r) + '만' : ''}원` : `${fmt(r)}만원`); };
-const pyTxt = a => a > 0 ? `약 ${(a / 3.3058).toFixed(1)}평` : '';
+const pyTxt = a => a > 0 ? `약 ${(a * 121 / 400).toFixed(1)}평` : '';
 function psMatchMeta(row, cx, pj, ty) {
   if (!pj || !cx || !cx.pj) return { cls: 'none', label: '비교 기준 분양가 없음', top: null, sup: null, tyNm: '' };
   if (ty && ty[5] > 0) {
@@ -597,7 +597,7 @@ function psRenderRows(tabKey, ix, rawRows) {
     const diffHtml = isPresale
       ? (x.diff != null ? `<span class="ps-diff ${x.diff >= 0 ? 'up' : 'dn'}">차액 ${wonSgn(x.diff)}</span>` : '')
       : '<span>입주권</span>';
-    const areaLbl = x.mm.sup ? `${Math.round(x.mm.sup / 3.3058)}평형(전용 ${x.area}㎡)` : `전용 ${x.area}㎡(${pyTxt(x.area)})`;
+    const areaLbl = x.mm.sup ? `${Math.round(x.mm.sup * 121 / 400)}평형(전용 ${x.area}㎡)` : `전용 ${x.area}㎡(${pyTxt(x.area)})`;
     return `<article class="ps-card">
       <div class="ps-c1"><span class="nm">${esc(x.nm)} · ${esc(areaLbl)}</span><span class="pr">${won(x.amt)}</span></div>
       <div class="ps-c2"><span>${d8(x.ymd)} · ${esc(x.dong)} · ${x.floor != null ? x.floor + '층' : '-'}</span><span>${isPresale ? `<span class="ps-mq ${x.mm.cls}">${esc(x.mm.label)}</span> ` : ''}${diffHtml} ${x.deal === '직거래' ? '<span class="ps-dir">직거래</span>' : '<span>' + esc(x.deal) + '</span>'}</span></div>
@@ -605,7 +605,7 @@ function psRenderRows(tabKey, ix, rawRows) {
   };
   const mobHtml = `<div class="ps-mob">${active.length ? active.slice(0, 60).map(card2).join('') : '<div class="ps-st4" data-st-kind="zero"><b>유효 거래 0건</b>아래 해제 거래 내역만 있어요.</div>'}</div>`;
   const pcRows = active.slice(0, 100).map(x => {
-    const supCell = x.mm.sup ? `${Math.round(x.mm.sup / 3.3058)}평형<small>공급 ${x.mm.sup}㎡</small>` : '<small>공급 미확인</small>';
+    const supCell = x.mm.sup ? `${Math.round(x.mm.sup * 121 / 400)}평형<small>공급 ${x.mm.sup}㎡</small>` : '<small>공급 미확인</small>';
     const tyCell = isPresale
       ? `${x.mm.tyNm ? '<b>' + esc(x.mm.tyNm) + '</b><br>' : ''}<span class="ps-mq ${x.mm.cls}">${esc(x.mm.label)}</span>`
       : `${x.mm.tyNm ? esc(x.mm.tyNm) : '입주권'}`;

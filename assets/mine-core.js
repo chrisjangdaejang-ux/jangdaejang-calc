@@ -15,7 +15,8 @@
    미래가치 점수(fx.fv)는 공개 자료에 있는 값을 그대로 쓰고, 계산식·가중치는 다루지 않는다. */
 (function (root) {
   'use strict';
-  const PY = 3.3058;
+  const PY = 3.3058;          // 엔진이 낸 3.3㎡당 값(price 파일)을 금액으로 되돌릴 때 — 엔진과 같은 값
+  const PYT = 400 / 121;      // 거래 한 건의 금액·면적에서 3.3㎡당을 새로 낼 때 — 거래 목록·지도·리포트와 같은 값(3.305785)
   const r100 = m => Math.round(m / 100) * 100;
   const STORE_KEY = 'jdj_myhome';
   const MAX_HOMES = 5;
@@ -507,7 +508,7 @@
     return t.map(x => {
       const s = String(x[0]);
       return { ymd: x[0], date: `${s.slice(0, 4)}.${s.slice(4, 6)}` + (s.slice(6, 8) !== '00' ? '.' + s.slice(6, 8) : ''), area: x[1], floor: x[2], amt: x[3],
-        type: TYPE[x[4]] || '', ppy: x[1] > 0 ? Math.round(x[3] / x[1] * PY) : 0, hi: x[5] === 1 };
+        type: TYPE[x[4]] || '', ppy: x[1] > 0 ? Math.round(x[3] / x[1] * PYT) : 0, hi: x[5] === 1 };
     });
   }
   /** 마지막 거래(그 달 중앙 평당가 기준) — 최근 3개월에 거래가 없을 때 '마지막 실거래' 로 보여 주는 값 */
