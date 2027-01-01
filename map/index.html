@@ -2370,13 +2370,14 @@ const KG = { it: null, deal: 's', list: [], span: 36 };
 function kindSeries(list, deal, kind, end){
   const PYK = 3.305785, val = t => deal === 'w' ? (t.rent > 0 ? t.rent : 0) : deal === 'j' ? (t.dep > 0 && t.area > 0 ? t.dep / t.area * PYK : 0)
     : kind === 'd' ? (t.amt > 0 && t.land > 0 ? t.amt / t.land * PYK : 0) : (t.amt > 0 && t.area > 0 ? t.amt / t.area * PYK : 0);
-  const by = new Map(); for (const t of list || []) { const v = val(t), ym = String(t.d || '').slice(0, 6); if (!(v > 0) || !/^\d{6}$/.test(ym)) continue; (by.get(ym) || by.set(ym, []).get(ym)).push(v); }
-  if (!by.size) return null;
+  const by = new Map(), nov = new Set(); for (const t of list || []) { const v = val(t), ym = String(t.d || '').slice(0, 6); if (!/^\d{6}$/.test(ym)) continue; if (!(v > 0)) { nov.add(ym); continue; }   // nov = 계약은 있는데 면적 등이 없어 값을 못 내는 달('계약 없음'과 다름)
+    (by.get(ym) || by.set(ym, []).get(ym)).push(v); }
+  if (!by.size) return nov.size ? { nov, a: [], real: [], months: [], cnt: new Map(), n: list.length } : null;
   const ks = [...by.keys()].sort(), to = /^\d{6}$/.test(String(end || '')) && String(end) > ks[ks.length - 1] ? String(end) : ks[ks.length - 1], months = []; for (let ym = ks[0]; ym <= to; ym = M.ymAdd(ym, 1)) months.push(ym);
   const med = a => { const q = a.slice().sort((x, y) => x - y), n = q.length; return n % 2 ? q[n >> 1] : (q[n / 2 - 1] + q[n / 2]) / 2; };
   const a = months.map((ym, i) => { const w = []; for (let k = Math.max(0, i - 2); k <= i; k++) w.push(...(by.get(months[k]) || [])); return w.length ? Math.round(med(w)) : 0; });
   const cnt = new Map(months.map(ym => [ym, (by.get(ym) || []).length]));
-  return { months, a, real: a.map((v, i) => cnt.get(months[i]) > 0 ? v : 0), cnt, n: list.length };
+  return { months, a, real: a.map((v, i) => cnt.get(months[i]) > 0 ? v : 0), cnt, nov, n: list.length };
 }
 function kindChart(){
   const el = $('kgV'), P = window.JDJ_PRICE, it = KG.it; if (!el || !P || !it || KSEL !== it) return;
@@ -2385,17 +2386,19 @@ function kindChart(){
   const spans = [[6, '6개월'], [12, '1년'], [36, '3년'], [60, '5년'], [0, '전체']];
   let h = `<div class="mc-hd"><h3 class="sec">시세 그래프 · ${esc(nm)} ${esc(unit)}</h3></div><div class="mc-seg mc-sp" role="group" aria-label="기간">${spans.map(([k, t]) => `<button type="button" data-kgs="${k}" aria-pressed="${KG.span === k}"${KG.span === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div><div class="mc-ch"></div>`;
   el.innerHTML = h; const box = el.querySelector('.mc-ch');
+  el.onclick = e => { const b = e.target.closest('button[data-kgs]'); if (!b) return; KG.span = +b.dataset.kgs; kindChart(); };   // 빈 화면에서도 기간 단추가 눌리게 먼저 연결(ChatGPT #1019)
   if ((!sr || !sr.a.some(v => v > 0)) && it.kind === 'd' && KG.deal !== 's') return houseRentChart(it, KG.deal, el, box, nm);   // 단독·다가구 전월세: 공개 파일에 동별 계약 목록이 없으면 동 요약(pmap/d)의 면적대별 월별 3개월 가운데값으로
-  if (!sr || sr.a.filter(v => v > 0).length < 1) { box.innerHTML = `<p class="jps-note">그래프로 보여 드릴 ${esc(nm)} 계약이 없어요.</p>`; return; }
+  const NOV = `${esc(nm)} 계약은 있지만 면적 정보가 없어 3.3㎡당 값을 낼 수 없어요. 아래 거래 목록에서 금액을 봐 주세요.`;
+  if (!sr || sr.a.filter(v => v > 0).length < 1) { box.innerHTML = `<p class="jps-note">${sr && sr.nov.size ? NOV : `그래프로 보여 드릴 ${esc(nm)} 계약이 없어요.`}</p>`; return; }
   const st = KG.span ? Math.max(0, sr.months.length - KG.span) : 0, cut = x => x.slice(st), months = cut(sr.months), a = cut(sr.a), real = cut(sr.real);
-  if (!real.some(v => v > 0)) { box.innerHTML = `<p class="jps-note">이 기간엔 ${esc(nm)} 계약이 없었어요. 더 긴 기간을 눌러 보세요.</p>`; return; }
+  if (!real.some(v => v > 0)) { box.innerHTML = `<p class="jps-note">${months.some(ym => sr.nov.has(ym)) ? '이 기간 ' + NOV : `이 기간엔 ${esc(nm)} 계약이 없었어요. 더 긴 기간을 눌러 보세요.`}</p>`; return; }
+  const unk = months.map((ym, i) => !(real[i] > 0) && sr.nov.has(ym));
   const c = KG.deal === 'w' ? '#C2410C' : KG.deal === 'j' ? '#14A06B' : '#087F60';
   const fmt = v => Math.round(v).toLocaleString() + '만', cnt = new Map(months.map(ym => [ym, sr.cnt.get(ym) || 0]));
-  P.mount(box, { months, lines: [{ a: real, c, w: 2.5 }], fmtY: fmt, h: 160, fs: 12, L: 52, min: 1, noFill: true, gapK: nm,
-    aria: `${nm} ${unit} 월별 추이(최근 3개월 가운데값)`, empty: '그래프로 보여 드릴 계약이 없어요.', tip: P.tipFn({ months, rows: [{ k: `${nm} ${unit}(최근 3개월 가운데값)`, a: real, c, fmt }], noFill: true, prev: true, cnt, cntK: nm }) });
+  P.mount(box, { months, lines: [{ a: real, c, w: 2.5, unk }], fmtY: fmt, h: 160, fs: 12, L: 52, min: 1, noFill: true, gapK: nm,
+    aria: `${nm} ${unit} 월별 추이(최근 3개월 가운데값)`, empty: '그래프로 보여 드릴 계약이 없어요.', tip: P.tipFn({ months, rows: [{ k: `${nm} ${unit}(최근 3개월 가운데값)`, a: real, c, fmt, unk }], noFill: true, prev: true, cnt, cntK: nm }) });
   const lastD = (KG.list[0] || {}).d;
   box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>(${esc(it.zone ? it.dong + ' 전체 계약' : '이 건물 계약')}, 아래 목록과 같은 자료)이에요. <span class="mc-lg"><i class="s"></i>진한 점·실선 = 그 달 실제 계약</span> <span class="mc-lg"><i class="d"></i>옅은 점선 = 계약이 없던 기간을 이은 선</span>${lastD ? ` 실제 마지막 ${esc(nm)} 계약 ${esc(ymdK(lastD))}.` : ''}${it.zone ? ' 여러 건물을 모은 값이라 건물마다 다를 수 있어요.' : ''}</p>`);
-  el.onclick = e => { const b = e.target.closest('button[data-kgs]'); if (!b) return; KG.span = +b.dataset.kgs; kindChart(); };
 }
 function houseRentChart(it, deal, el, box, nm){
   const P = window.JDJ_PRICE, R = window.JDJ_RENT; box.innerHTML = '<p class="jps-note">불러오는 중이에요…</p>';

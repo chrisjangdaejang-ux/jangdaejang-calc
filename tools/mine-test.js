@@ -457,6 +457,13 @@ if (DIR && fs.existsSync(path.join(DIR, 'index.json'))) {
   const tp = PS2.histSpec({ months: ms, s, j: z(), jr: z() }, { deals: d3, sparse: true, tip: true }).tip(10);
   check('말풍선: 거래 없는 달은 이은 값을 만들지 않고 직전 실제 거래만', [tp.empty, /^직전 .* 20억/.test(tp.prev), tp.rows[0].fill, /약 /.test(JSON.stringify(tp))], [true, true, false, false], JSON.stringify(tp));
   const t3 = PS2.tipFn({ months: ms, rows: [{ k: '전세', a: d3, c: '#000' }], noFill: true })(10); check('3개월 가운데값 자료(prev 안 켬)는 직전 거래 달을 말하지 않음(#1019)', [t3.prev, t3.rows[0].prev], [undefined, ''], '');
+  { // #1019: 월별 건수가 없는 옛 기간 — 2023.01·03 계약의 3개월 이동값(1~5월), 그 뒤 없음, 2026.06 계약
+    const mm = []; for (let y = 2023, k = 1; mm.length < 42; ) { mm.push('' + y + String(k).padStart(2, '0')); if (++k > 12) { k = 1; y++; } }
+    const s0 = mm.map((_, i) => i < 5 ? 200000 : i === 41 ? 220000 : 0), dd = mm.map((_, i) => i === 0 ? 200000 : i === 41 ? 220000 : 0), cn = new Map(mm.slice(6).map((y, i) => [y, i === 35 ? 1 : 0]));
+    const q = PS2.histSpec({ months: mm, s: s0, j: mm.map(() => 0), jr: mm.map(() => 0) }, { deals: dd, sparse: true, tip: true, cnt: cn }), g = PS2.plot(q, 820).html;
+    check('옛 기간: 거래 여부를 모르는 달은 거래 없음이라고 하지 않음', [q.tip(2).empty, q.tip(2).rows[0].v, q.tip(2).prev], [undefined, '이 달 거래 여부 확인 안 됨', undefined], '');
+    check('옛 기간: 모르는 달 뒤에는 직전 거래 달을 단정하지 않음', [q.tip(10).empty, q.tip(10).prev], [true, undefined], '');
+    check('긴 공백 글씨: 거래가 없던 것이 확실한 구간만(5번째 달 뒤~2026.05 = 3년)', [/3년 동안 매매 거래 없음/.test(g), /3년 4개월/.test(g)], [true, false], ''); }
   check('말풍선: 첫 거래 전에는 직전 거래를 말하지 않음', PS2.histSpec({ months: ms, s, j: z(), jr: z() }, { deals: d3, sparse: true, tip: true }).tip(0).prev, undefined, '');
   check('드문 평형 차트: 안내 문구·말풍선 실제 값만', [sp.pre === PS2.SPARSE_PTS, sp.noFill, sp.tip ? 1 : 0], [true, true, 0], 'tip 은 mountHist 에서만');
   const sp2 = PS2.histSpec({ months: ms, s, j, jr: z() }, { sparse: true });
