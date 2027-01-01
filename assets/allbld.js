@@ -20,8 +20,11 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
 .bm-body .kv.ab{margin:12px 0 0;display:grid;grid-template-columns:auto 1fr;gap:10px 14px;align-items:baseline}.bm-body .kv.ab dt{font-size:14px;color:var(--sub2);font-weight:700;white-space:nowrap}.bm-body .kv.ab dd{margin:0;font-size:15px;line-height:1.55;min-width:0}.bm-body .kv.ab dd small{display:block;font-size:13px;color:var(--sub2);margin-top:2px}.bm-body .ab-in .meta{margin:10px 0 0;font-size:14px;color:var(--sub2)}.bm-body .ab-in .note{margin:10px 0 0;font-size:13px;color:var(--sub2);line-height:1.55}.bm-body .ab-in .acts{margin:12px 0 0}.bm-body .ab-in .acts button{width:100%;min-height:48px;border-radius:14px;border:1.5px solid var(--brand,#087F60);background:#fff;color:var(--brand-strong,#096F55);font:inherit;font-size:15.5px;font-weight:800;cursor:pointer}`;
 
   function start(H) {
-    const MAP = H.MAP, $ = H.$, BASE = C.base(root.JDJ_SITE), phone = Math.min(root.innerWidth, root.innerHeight) < 600 || (root.navigator.deviceMemory || 8) <= 4;
-    if (!BASE || !MAP) return null;
+    const MAP = H.MAP, $ = H.$, ROOT = C.base(root.JDJ_SITE, H.preview === true), phone = Math.min(root.innerWidth, root.innerHeight) < 600 || (root.navigator.deviceMemory || 8) <= 4;
+    if (!ROOT || !MAP) return null;
+    /* 지금 판(current.json)을 먼저 읽음 — 한 번 연 화면은 끝까지 같은 판만 씀(바뀌는 중에 새것과 옛것이 섞이지 않게) */
+    let BASE = '', boot = 'wait';
+    const begin = () => { boot = 'wait'; fetch(ROOT + 'current.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(j => { BASE = C.verBase(ROOT, j); if (!BASE) throw new Error('판 이름'); boot = 'ok'; }).catch(() => { boot = 'err'; }).then(() => { refresh(); later(0); }); };
     const tidy = (root.JDJ_NMT && root.JDJ_NMT.tidyName) || null;
     { const st = D.createElement('style'); st.textContent = CSS; D.head.appendChild(st); }
     const note = D.createElement('div'); note.className = 'ab-note'; note.id = 'abNote'; note.hidden = true; $('mwrap').appendChild(note);
@@ -47,7 +50,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     }
     function draw() {
       const s = SEL && H.sel() === SEL.o ? SEL : (SEL = null);
-      if (!on()) { shown = []; ST.want(PIN ? [PIN] : []); cv.style.display = 'none'; note.hidden = true; return; }
+      if (!on() || !BASE) { shown = []; ST.want(PIN ? [PIN] : []); cv.style.display = 'none'; if (on() && boot === 'err') foot(-1); else note.hidden = true; return; }
       const bb = MAP.bounds(), keys = C.tilesIn(bb).map(t => t.key); if (PIN && !keys.includes(PIN)) keys.push(PIN);
       ST.want(keys); ready().catch(() => {}); links(bb);
       const t0 = root.performance.now(), sz = MAP.size(), c = MAP.center(), p0 = MAP.project(c.lat, c.lng), px = Math.round(sz.w * .25), py = Math.round(sz.h * .25), W = sz.w + 2 * px, Hh = sz.h + 2 * py, R = Math.min(root.devicePixelRatio || 1, 2);
@@ -91,12 +94,13 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     }
     function foot(n) {
       const s = ST.stat(); let h = '';
-      if (s.err) h = s.old ? '<span>이 브라우저에서는 건물 모양을 볼 수 없어요</span>' : `<span>건물 일부를 불러오지 못했어요</span><button type="button" data-ab-retry>다시 시도</button>`;
+      if (n < 0) h = '<span>건물 자료를 아직 받을 수 없어요</span><button type="button" data-ab-retry>다시 시도</button>';
+      else if (s.err) h = s.old ? '<span>이 브라우저에서는 건물 모양을 볼 수 없어요</span>' : `<span>건물 일부를 불러오지 못했어요</span><button type="button" data-ab-retry>다시 시도</button>`;
       else if (s.wait) h = '<span role="status">건물을 불러오는 중이에요…</span>';
-      else if (n) h = `<span><i></i>건물</span>${H.items ? '<span><i class="y"></i>거래 표시가 있는 지번</span>' : ''}<span>자료: 국토교통부</span>`;
+      else if (n) h = `<span><i></i>건물</span>${H.items ? '<span><i class="y"></i>거래 표시가 있는 지번</span>' : ''}<span>자료: 국토교통부</span>${H.preview ? '<span>미리 보기</span>' : ''}`;
       if (note._h !== h) { note.innerHTML = h; note._h = h; } note.hidden = !h; const th = h ? note.offsetHeight + 'px' : ''; if (note._t !== th) { note._t = th; $('mwrap').style.setProperty('--abh', th || '28px'); }
     }
-    note.addEventListener('click', e => { if (e.target.closest('[data-ab-retry]')) ST.retry(); });
+    note.addEventListener('click', e => { if (e.target.closest('[data-ab-retry]')) { if (boot === 'err') begin(); else ST.retry(); } });
     if (MAP.onZoomStart) MAP.onZoomStart(() => { cv.style.display = 'none'; });      // 확대하는 동안 크기가 안 맞는 그림을 보이지 않음(멈추면 다시 그림)
 
     /* ---------- 건물 카드 ---------- */
@@ -183,6 +187,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     async function append() {
       const out = $('sres'), v = $('q').value.trim(); if (!v || !out.children.length) return;
       try { await ready(); } catch (e) { return; } if ($('q').value.trim() !== v || !out.children.length) return;
+      if (!BASE) { if (boot === 'wait') return later(300); if (enter === v && (C.parse(v, NM).lot || C.road(v, NM)) && root.JDJ_PSEARCH) { enter = ''; root.JDJ_PSEARCH.tryGo(v); } return; }      // 건물 자료를 못 받으면 예전 찾기 그대로(지번 Enter 는 필지 상세로)
       const q = C.parse(v, NM), busy = [...out.querySelectorAll('li.msg:not([data-ab-row])')].some(x => /중이에요|받고 있어요/.test(x.textContent)), own = out.querySelectorAll('li:not([data-ab-row]) button:not([data-parcel])').length;
       if (!q.lot && normLen(q.name) < 2) return;
       const rd = C.road(v, NM); if (rd) return roadRows(rd, out);
@@ -269,7 +274,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       else if (d.abNm != null && job && job.N) { const r = job.N.rows[+d.abNm]; go = NM.place(r.g) + ' ' + r.nm + '|' + r.g; H.search(NM.place(r.g) + ' ' + r.nm); } else if (d.abAll != null) { all = true; append(); } else if (d.abNearGo != null) { region = 1; go = $('q').value.trim() + '|' + H.here(); append(); } else if (d.abNames != null) { NX = null; NB.clear(); append(); } else if (d.abOnly != null && job && job.N) { only = job.N.rows[+d.abOnly].nm; more = 0; append(); } else if (d.abRoad) { $('q').value = d.abRoad; askRoad(C.road(d.abRoad, NM)); H.search(d.abRoad); } else if (d.abRoad != null) askRoad(job.rd); else if (d.abParcel != null) root.JDJ_PSEARCH.tryGo($('q').value);
       else if (d.abQ) H.search(d.abQ); else if (d.abGo) { go = d.abGo; append(); } else if (d.abMore != null) { more = more * 2 + 30; append(); } else if (d.abRe) { IX.delete(d.abRe); CNT = null; append(); }
     });
-    refresh();
+    begin(); refresh();
     return { refresh, tap, zoom: C.ZOOM, stat: () => Object.assign({}, perf, ST.stat(), { link: LINK.size, ix: [...IX.keys()], sel: SEL && SEL.b && SEL.b.id || '' }) };
   }
   root.JDJ_ALLBLD = { start };

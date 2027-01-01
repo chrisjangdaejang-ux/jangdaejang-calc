@@ -47,13 +47,13 @@ function serve(o) {
   o = o || {}; const S = sample(o.n || 0), X = Object.assign({}, DATA, o.data), hits = [], B = { [`t/14/${TX}/${TY}`]: gz(S.tile), 's/11680': gz(S.s), 'u/11680': gz(S.u), count: gz({ sgg: { 11680: { ok: S.s.length, u: 1 }, 11380: { ok: 1 } } }), 's/11380': gz(EUN) }, NB = o.many ? many(o.many) : o.names === false ? {} : names();
   const TY_ = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
   const srv = http.createServer((q, r) => {
-    const u = decodeURIComponent(q.url.split('?')[0]); hits.push(u); const end = (c, t, b) => setTimeout(() => { r.writeHead(c, { 'content-type': t }); r.end(b); }, /^\/bld\//.test(u) ? o.delay || 0 : 0), bad = o.fail && o.fail(u, hits);
+    const u0 = decodeURIComponent(q.url.split('?')[0]), u = u0.replace('/bld/t1/', '/bld/'); if (/^\/bld\/(?!t1\/|current\.json$)/.test(u0)) { r.writeHead(404); return r.end(); } hits.push(u); const end = (c, t, b) => setTimeout(() => { r.writeHead(c, { 'content-type': t }); r.end(b); }, /^\/bld\//.test(u) ? o.delay || 0 : 0), bad = o.fail && o.fail(u, hits);
     if (bad) return end(bad, 'text/plain', '');
-    if (NB[u]) return end(200, 'application/octet-stream', NB[u]); let m = /^\/bld\/(.*)\.json\.gz$/.exec(u); if (u === '/bld/count.json') return end(200, 'application/json', zlib.gunzipSync(B.count)); if (m) return B[m[1]] ? end(200, 'application/gzip', B[m[1]]) : end(404, 'text/plain', '');
+    if (u === '/bld/current.json') return end(200, 'application/json', '{"v":"t1"}'); if (NB[u]) return end(200, 'application/octet-stream', NB[u]); let m = /^\/bld\/(.*)\.json\.gz$/.exec(u); if (u === '/bld/count.json') return end(200, 'application/json', zlib.gunzipSync(B.count)); if (m) return B[m[1]] ? end(200, 'application/gzip', B[m[1]]) : end(404, 'text/plain', '');
     m = /^\/jangdaejang-data\/data\/(.*)$/.exec(u); if (m) return X[m[1]] ? end(200, 'application/json', JSON.stringify(X[m[1]])) : end(404, 'text/plain', '');
     if (!u.startsWith('/jangdaejang-calc/')) return end(404, 'text/plain', '');
     const root = o.root || ROOT; let f = path.join(root, u.slice(18)); if (u.endsWith('/')) f = path.join(f, 'index.html'); if (!f.startsWith(root) || !fs.existsSync(f) || !fs.statSync(f).isFile()) return end(404, 'text/plain', '');
-    let b = fs.readFileSync(f); if (/assets\/config\.js$/.test(f)) { b = String(b).replace(/KAKAO_JS_KEY: '[^']*'/, "KAKAO_JS_KEY: ''"); if (o.on) b = b.replace('ALLBLD_ENABLED: false', 'ALLBLD_ENABLED: true').replace("ALLBLD_DATA: ''", "ALLBLD_DATA: '/bld/'"); }
+    let b = fs.readFileSync(f); if (/assets\/config\.js$/.test(f)) { b = String(b).replace(/KAKAO_JS_KEY: '[^']*'/, "KAKAO_JS_KEY: ''"); b = b.replace(/ALLBLD_DATA: '[^']*'/, "ALLBLD_DATA: '/bld/'"); if (o.on) b = b.replace('ALLBLD_ENABLED: false', 'ALLBLD_ENABLED: true'); }
     end(200, TY_[path.extname(f)] || 'application/octet-stream', b);
   });
   return new Promise(ok => srv.listen(0, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${srv.address().port}/jangdaejang-calc/map/`, hits, close: () => { srv.closeAllConnections && srv.closeAllConnections(); srv.close(); } })));

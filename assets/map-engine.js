@@ -139,13 +139,22 @@
     }
     return leaflet(el, v, p.tiles);
   }
-  /** 전국 모든 건물(assets/allbld.js) — 켜져 있을 때만(assets/config.js ALLBLD_ENABLED·ALLBLD_DATA) 파일을 받아 시작 → Promise<{refresh, tap}|null>. 두 지도 화면(아파트 지도·상가·땅 지도)이 함께 씀 */
-  async function allbld(H) {
-    const cfg = root.JDJ_SITE || {}; if (cfg.ALLBLD_ENABLED !== true || !cfg.ALLBLD_DATA) return null;
-    for (const f of ['allbld-core.js', 'allbld.js']) await script(JB.SITE + 'assets/' + f);
-    return root.JDJ_ALLBLD.start(H);
+  /** 전국 모든 건물을 볼 기기인가: 모두에게 켰거나(ALLBLD_ENABLED), 주소 끝 ?preview=allbld 로 한 번 연 기기(끄기 ?preview=off) → 'on' | 'preview' | ''.
+      미리 보기 표시는 읽은 뒤 주소에서 지움 — 지도 주소를 공유받은 사람에게 켜지지 않게 */
+  const ABP = 'jdj_allbld_preview';
+  function allbldOn(cfg) {
+    let pv = false;
+    try { const u = new URL(root.location.href), v = u.searchParams.get('preview'); if (v === 'allbld') root.localStorage.setItem(ABP, '1'); else if (v === 'off') root.localStorage.removeItem(ABP);
+      pv = v === 'allbld' || (v !== 'off' && root.localStorage.getItem(ABP) === '1'); if (v === 'allbld') { u.searchParams.delete('preview'); root.history.replaceState(root.history.state, '', u); } } catch (e) {}
+    return cfg && cfg.ALLBLD_ENABLED === true ? 'on' : pv ? 'preview' : '';
   }
-  const API = { create, plan, allbld, TILES, KZ, ZK };
+  /** 전국 모든 건물(assets/allbld.js) — 볼 기기일 때만(allbldOn · assets/config.js ALLBLD_DATA) 파일을 받아 시작 → Promise<{refresh, tap}|null>. 두 지도 화면(아파트 지도·상가·땅 지도)이 함께 씀 */
+  async function allbld(H) {
+    const cfg = root.JDJ_SITE || {}; const on = allbldOn(cfg); if (!on || !cfg.ALLBLD_DATA) return null;
+    for (const f of ['allbld-core.js', 'allbld.js']) await script(JB.SITE + 'assets/' + f);
+    return root.JDJ_ALLBLD.start(Object.assign({ preview: on === 'preview' }, H));
+  }
+  const API = { create, plan, allbld, allbldOn, TILES, KZ, ZK };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

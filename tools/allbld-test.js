@@ -5,11 +5,19 @@ let ok = 0, bad = 0; const t = (n, c, d) => { if (c) ok++; else { bad++; console
 const NM = C.names(require('../assets/bjd-code.json')), sleep = ms => new Promise(r => setTimeout(r, ms));
 /* ① 켜기 — 기본은 꺼짐 */
 const W = {}; new Function('window', 'document', rd('assets/config.js'))(W, undefined);
-t('설정: 기본 꺼짐·주소 비어 있음', W.JDJ_SITE.ALLBLD_ENABLED === false && W.JDJ_SITE.ALLBLD_DATA === '' && C.base(W.JDJ_SITE) === '');
+t('설정: 모두에게는 꺼짐', W.JDJ_SITE.ALLBLD_ENABLED === false && C.base(W.JDJ_SITE) === '' && /^https:\/\/[a-z0-9.-]+\.workers\.dev\/bld\/$/.test(C.base(W.JDJ_SITE, true)), W.JDJ_SITE.ALLBLD_DATA);
+/* ①-2 미리 보기 기기 */
+{ const run = (href, ls0, cfg) => { const ls = Object.assign({}, ls0), st = {}; let url = href; const root = { JDJ_BASE: { SITE: '/', DATA: '/' }, location: { get href() { return url; }, pathname: '/' }, localStorage: { getItem: k => k in ls ? ls[k] : null, setItem: (k, v) => { ls[k] = v; }, removeItem: k => { delete ls[k]; } }, history: { state: null, replaceState: (a, b, u) => { url = String(u); } } };
+    new Function('window', rd('assets/map-engine.js').replace("typeof module !== 'undefined'", 'false'))(root); return [root.JDJ_MAPE.allbldOn(cfg || { ALLBLD_ENABLED: false }), ls.jdj_allbld_preview || '', url]; }, U = 'https://x.example/map/';
+  eq('일반 방문자: 꺼짐·기기에 남기는 것 없음·주소 그대로', run(U + '?lat=1&k=bld'), ['', '', U + '?lat=1&k=bld']);
+  eq('미리 보기 주소로 한 번 열면 그 기기만, 주소에서는 표시를 지움', run(U + '?k=bld&preview=allbld&lat=1'), ['preview', '1', U + '?k=bld&lat=1']);
+  eq('다음부터는 표시 없이도', run(U, { jdj_allbld_preview: '1' })[0], 'preview'); eq('끄기', run(U + '?preview=off', { jdj_allbld_preview: '1' }).slice(0, 2), ['', '']);
+  eq('다른 미리 보기·비슷한 값으로는 켜지지 않음', ['?preview=fv', '?preview=land', '?preview=allbld2', '?preview=1', '?allbld=1', '#preview=allbld'].map(q => run(U + q)[0]), Array(6).fill('')); eq('모두에게 켠 뒤에는 on', run(U, {}, { ALLBLD_ENABLED: true })[0], 'on'); }
+eq('판 이름이 이상하면 쓰지 않음', [{ v: '20261209-ab12' }, { v: '../x' }, { v: '' }, {}, null, { v: 'a/b' }].map(j => C.verBase('/bld/', j)), ['/bld/20261209-ab12/', '', '', '', '', '']);
 eq('주소 없이 켜면 꺼짐, 이상한 주소도 꺼짐', [{ ALLBLD_ENABLED: true, ALLBLD_DATA: '' }, { ALLBLD_ENABLED: false, ALLBLD_DATA: 'https://a.example/b/' }, { ALLBLD_ENABLED: 'true', ALLBLD_DATA: 'https://a.example/b/' }, ...['http://a.example/b/', '//a.example/b', 'javascript:alert(1)', 'https://a.example/b?x=1', 'https://u:p@a.example/'].map(u => ({ ALLBLD_ENABLED: true, ALLBLD_DATA: u })), null].map(C.base), Array(9).fill(''));
 eq('켜짐: 끝 / 맞춤', [C.base({ ALLBLD_ENABLED: true, ALLBLD_DATA: 'https://a.example/b' }), C.base({ ALLBLD_ENABLED: true, ALLBLD_DATA: '/bld//' })], ['https://a.example/b/', '/bld/']);
 const MP = rd('map/index.html');
-t('지도 화면: 꺼져 있으면 새 파일을 받지 않음', !/<script[^>]*allbld/.test(MP) && /cfg\.ALLBLD_ENABLED !== true \|\| !cfg\.ALLBLD_DATA\) return null;/.test(rd('assets/map-engine.js')) && !/allbld-core|allbld\.js'/.test(rd('assets/bldmap.js').replace(/\/\*[\s\S]*?\*\//g, '')) && !/allbld|bjd-code/.test(rd('sw.js')));
+t('지도 화면: 꺼져 있으면 새 파일을 받지 않음', !/<script[^>]*allbld/.test(MP) && /on = allbldOn\(cfg\); if \(!on \|\| !cfg\.ALLBLD_DATA\) return null;/.test(rd('assets/map-engine.js')) && !/allbld-core|allbld\.js'/.test(rd('assets/bldmap.js').replace(/\/\*[\s\S]*?\*\//g, '')) && !/allbld|bjd-code/.test(rd('sw.js')));
 /* ② 자리 계산 — 엔진 master_bld.py world() 와 같은 식 */
 { const L = C.toLL(F.TX, F.TY, 1234, 3210); t('칸 안 자리 ↔ 경위도 왕복', Math.abs((C.wx(L.lng) - F.TX) * 4096 - 1234) < 1e-4 && Math.abs((C.wy(L.lat) - F.TY) * 4096 - 3210) < 1e-4); }
 t('알려진 값(서울시청 37.5663, 126.9779 → z14 13970/6344 — 엔진 world() 를 돌려 나온 값)', Math.floor(C.wx(126.9779)) === 13970 && Math.floor(C.wy(37.5663)) === 6344, [C.wx(126.9779), C.wy(37.5663)]);

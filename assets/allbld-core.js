@@ -18,12 +18,14 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
   /* ---------- 켜기·주소(한 곳) ---------- */
-  /** 설정 → 자료 주소(끝에 / 포함) | ''(꺼짐). 스위치가 꺼졌거나 주소가 비었거나 이상하면 꺼짐 */
-  function base(cfg) {
+  /** 설정 → 자료 주소(끝에 / 포함) | ''(꺼짐). 스위치가 꺼졌거나(미리 보기 기기 pv 는 예외) 주소가 비었거나 이상하면 꺼짐 */
+  function base(cfg, pv) {
     const u = String((cfg && cfg.ALLBLD_DATA) || '').trim();
-    if (!cfg || cfg.ALLBLD_ENABLED !== true || !(/^https:\/\/[a-z0-9.-]+(:\d+)?\/[^?#]*$/i.test(u) || /^\/(?!\/)[^?#]*$/.test(u))) return '';
+    if (!cfg || (cfg.ALLBLD_ENABLED !== true && pv !== true) || !(/^https:\/\/[a-z0-9.-]+(:\d+)?\/[^?#]*$/i.test(u) || /^\/(?!\/)[^?#]*$/.test(u))) return '';
     return u.replace(/\/*$/, '/');
   }
+  /** 가리키는 파일 current.json {v: 판 이름} → 그 판 폴더 주소 | '' — 새 자료를 다 올린 뒤 이 파일 하나만 바꾸면 한 번에 바뀜(엔진 scripts/bld_upload.py) */
+  const verBase = (root, j) => j && /^[A-Za-z0-9_-]{1,40}$/.test(String(j.v || '')) ? root + j.v + '/' : '';
 
   /* ---------- 자리 계산 ---------- */
   const wx = lng => (lng + 180) / 360 * N;
@@ -349,7 +351,7 @@
     return { t: '이 지번으로 신고된 거래를 찾지 못했어요', s: '공개된 최근 실거래(아파트·오피스텔·빌라·구분상가) 기준이에요. ' + mask };
   }
 
-  const API = { Z, EXT, ZOOM, esc, base, wx, wy, toLL, keyOf, tilesIn, parsePnu, normLot, pnuOf, names, pnuFor, decode, ringsOf, rowOf, inside, insideR, hit, unzip, getGz, store, parse, find, dongTail, dongOf, baseNm, PLAIN, heads, bucketOf, nameKey, findNames, road, roadParts, roadSure, MAXK, SRC, CAT, reallyNone, dealsAt, KIND, WAIT, kindT, m2, addr, card, dealText };
+  const API = { Z, EXT, ZOOM, esc, base, verBase, wx, wy, toLL, keyOf, tilesIn, parsePnu, normLot, pnuOf, names, pnuFor, decode, ringsOf, rowOf, inside, insideR, hit, unzip, getGz, store, parse, find, dongTail, dongOf, baseNm, PLAIN, heads, bucketOf, nameKey, findNames, road, roadParts, roadSure, MAXK, SRC, CAT, reallyNone, dealsAt, KIND, WAIT, kindT, m2, addr, card, dealText };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ALLBLDC = API;
 })(typeof window !== 'undefined' ? window : globalThis);
