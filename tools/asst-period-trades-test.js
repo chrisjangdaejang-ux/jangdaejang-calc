@@ -10,6 +10,6 @@ const E={findDanji:async()=>d,loadPrice:async()=>({units:[u]})};
 const r=await A.periodAnswer('이번주 테스트아파트 매매 거래는 얼마에 됐어?',E,today);assert.match(r.card.head,/1건/);assert.equal(r.card.ex2[0][1],'32억 원');
 assert.deepEqual((await A.periodAnswer('옆단지 리센츠는?',E,today,{period:p,deal:'sale'})).period,p);
 assert.match((await A.periodAnswer('이번주 테스트아파트 매매 실거래',{...E,loadPrice:async()=>null},today)).card.head,/미확인/);
-const z=await A.periodAnswer('오늘 테스트아파트 매매 거래',E,today);assert.match(z.card.head,/0건/);assert.match(z.card.ex,/실제 거래가 없다는 뜻은 아니에요/);assert.equal(z.card.ex2[0][1],'32억 원');
+const z=await A.periodAnswer('오늘 테스트아파트 매매 거래',E,today);assert.match(z.card.head,/아직 확인할 수 없어요/);assert.doesNotMatch(z.card.head,/0건/);assert.match(z.card.ex,/거래 0건이라는 뜻이 아니에요/);/* 자료 끝보다 뒤인 날을 0건이라 하지 않음 */assert.equal(z.card.ex2[0][1],'32억 원');
 console.log('period trades checks passed');
 })().catch(e=>{console.error(e);process.exitCode=1});

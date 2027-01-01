@@ -23,6 +23,7 @@ async function make(kind, st, empty) { const g = String(++seq), tx = T.KINDS[kin
     /* 달력 기간 표 */
     const rt = (L, a, b) => T.rangeTables(kind, L, { from: a, to: b, last: TO, loadedFrom: '20250101' }), o = rt(none, '20261001', '20261031').value.months[0], n = rt(none, '20261101', '20261130').value.months[0];
     check(tag + ' · 2026.10 0건은 온전할 때만', (o.n === 0 && !/못 받음|없음|바뀌/.test(o.state)) === full, o); check(tag + ' · 2026.11 은 그 달이 안 걸리면 0건', (n.n === 0 && !/못 받음|없음|바뀌/.test(n.state)) === (full || st === 'month'), n);
+    const W = rt(none, '20261001', '20261031').value; check(tag + ' · 합계도 모두 읽었을 때만 0건(#1035 고정본)', (W.n === 0) === full && (full || (/확인하지 못했어요/.test(W.use) && !/까닭\(\)/.test(W.use))), [W.n, W.use.slice(0, 160)]);
     check(tag + ' · 달력 표 complete', rt(all, '20261001', '20261031').value.complete === full, rt(all, '20261001', '20261031').value.complete);
     if (['year', 'month', 'stale'].includes(st)) { const p = rt(none, '20251101', '20251130').value; check(tag + ' · 걸리지 않은 2025.11 은 그대로 0건·완전', p.months[0].n === 0 && p.complete === true, p.months[0]); check(tag + ' · coverage 2025 는 문제없음', T.coverage(R, '20251101', '20251130').zero === true, T.coverage(R, '20251101', '20251130')); }
     const C = T.coverage(R, '20261001', '20261031'); if (!(empty && full)) check(tag + ' · coverage 2026.10 은 온전할 때만 0건 말하기', C.zero === full, C); check(tag + ' · 까닭을 말함', full || !!C.say, C);
