@@ -50,6 +50,7 @@ const P = [
   for (const n of ['전월세 아파트(매매 시세만 못 받음)', '전세 안전 점검 아파트(매매 시세만 못 받음)']) { const x = P.find(y => y[0] === n).slice(); x[2] = Object.assign({ 'price/27260': LV['price/27260'] }, x[2]); x[3] = /없는파일/; x[4] = /전세가율|깡통전세/; const z = await open(x, 'abort'); check(n + ' · 정상: 못 받음·없음 글이 없고 오류 없음', !/매매 시세 자료를 불러오지|매매 거래가 없어/.test(z.t) && !z.errs.length, [z.near, z.errs]); }
   const src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
   check('중개사 매물 글: 연결 실패와 없음을 가름', /lost = r\.status !== 404/.test(src('agent/pro/post/index.html'))); check('성적표 상세: 못 받은 구를 없다고 기억하지 않음', /GBAD\.has\(gcode\)/.test(src('track/detail/index.html')));
+  { const N = require('../assets/near-core.js'), h = l => N.html({ prec: 'exact', xy: [127, 37], sd: 's02', st: [], stLost: l, bus: null }); check('가까운 역: 역 자료를 못 받으면 역이 없다고 하지 않음, 받았는데 없으면 없다고', /불러오지 못했어요/.test(h(true)) && !/지하철역이 없어요/.test(h(true)) && /지하철역이 없어요/.test(h(false))); }
   const W = require('../assets/plain-words.js'); check('예산 리포트: 성적 자료를 못 받으면 확인 못 함, 기록이 없으면 결과 없음', /확인 못 함/.test(W.hzLabel(null)) && /과거 결과 없음/.test(W.hzLabel({ oos_all: [] })), [W.hzLabel && W.hzLabel(null)]);
   check('시장 온도: 월별 기록을 못 받음과 없음을 가름', /F \? '월별 기록이 아직 없어요\.' : '월별 기록을 불러오지 못했어요/.test(fs.readFileSync(path.join(ROOT, 'assets/temp-view.js'), 'utf8')));
   await br.close(); srv.close(); console.log(`page-miss(화면별 못 받음·없음 구분): ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);
