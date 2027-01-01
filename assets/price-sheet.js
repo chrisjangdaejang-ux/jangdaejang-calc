@@ -458,12 +458,12 @@
         const unk = !!(r.unk && r.unk[i] && !(r.a[i] > 0));   // 그 달 거래 여부 미확인
         if (o.noFill && mid || unk) p = null;                       // noFill: 거래 없는 달은 이은 값('약 …')을 보여 주지 않고 '거래 없음'
         let v, fill = false;
-        if (!p) { const k = r.a.findIndex(x => x > 0); v = unk ? '이 달 거래 여부 확인 안 됨' : k > i ? `자료 없음(${m.ymLabel(o.months[k])}부터)` : mid ? '이 달 거래 없음' : '최근 거래 없음'; }
+        if (!p) { const k = r.a.findIndex(x => x > 0); v = unk ? r.unkV || '이 달 거래 여부 확인 안 됨' : k > i ? `자료 없음(${m.ymLabel(o.months[k])}부터)` : mid ? '이 달 거래 없음' : '최근 거래 없음'; }
         else if (p.real) v = f(p.v) + (r.ex ? r.ex(i) : '');
         else { v = '약 ' + f(r.fmt ? p.v : m.r100(p.v)); fill = true; }
         /* o.prev: 첫 줄의 값이 모두 '그 달 실제 거래'일 때만 켬 — 거래 없는 달에 직전 실제 값과 그 달을 알려 줌(3개월 가운데값이 이어진 자료에 켜면 달이 틀림, ChatGPT #1019) */
         if (o.prev && o.noFill && !p && !unk && r === o.rows[0]) { let q = i - 1; while (q >= 0 && !(r.a[q] > 0) && !(r.unk && r.unk[q])) q--; if (q >= 0 && r.a[q] > 0) out.prev = `직전 ${m.ymLabel(o.months[q])} ${f(r.a[q])}`; }
-        out.rows.push({ k: r.k, sk: r.sk, c: r.c, v, fill, none: !p, unk, prev: o.prev && !p && r === o.rows[0] && out.prev ? f(r.a.slice(0, i).reverse().find(x => x > 0)) : '' });
+        out.rows.push({ k: r.k, sk: r.sk, c: r.c, v, fill, none: !p, unk, unkS: r.unkS, prev: o.prev && !p && r === o.rows[0] && out.prev ? f(r.a.slice(0, i).reverse().find(x => x > 0)) : '' });
         say.push(`${r.k} ${fill ? v + '(거래 없음, 앞뒤 거래로 이은 값)' : v}`);
       });
       if (o.gap) {
@@ -507,7 +507,7 @@
   const NA = '<small>-</small>';
   const rdHtml = (o, latest, fillOn) => {
     if (o.empty) return `<div class="d e">${esc(o.head)} · 거래가 없던 달이에요${o.prev ? `<small>${esc(tv(o.prev))}</small>` : ''}</div>`;
-    const rs = o.rows.map(r => r.none ? rRow(r.c, r.sk || r.k, `<small>${r.unk ? '확인 안 됨' : /^자료 없음/.test(r.v) ? '자료 없음' : '거래 없음' + (r.prev ? ' · 직전 ' + esc(tv(r.prev)) : '')}</small>`, 'f')
+    const rs = o.rows.map(r => r.none ? rRow(r.c, r.sk || r.k, `<small>${r.unk ? esc(r.unkS || '확인 안 됨') : /^자료 없음/.test(r.v) ? '자료 없음' : '거래 없음' + (r.prev ? ' · 직전 ' + esc(tv(r.prev)) : '')}</small>`, 'f')
       : rRow(r.c, r.sk || r.k, esc(tv(r.v)), r.fill ? 'f' : ''));
     if (o.gapOn) { const g = o.gap; rs.push(rRow('', '갭', g ? esc(tv(g.v)) : NA), rRow('', '갭 비율', g ? g.pct + '%' : NA), rRow('', '전세가율', g ? g.jr + '%' : NA)); }
     if (o.cntOn || o.cnt != null) rs.push(rRow('', `거래${o.cntK ? '(' + o.cntK + ')' : ''}`, o.cnt == null ? NA : o.cnt ? o.cnt + '건' : '<small>없음</small>', o.cnt ? '' : 'f'));
@@ -841,7 +841,7 @@
           sec.innerHTML = `<div class="jps-ch"><h4>가격 추이 (매매·전세)</h4>${spanBtns(t, span)}</div><div class="jps-hc" style="max-width:${W}px"></div>
             <div class="jps-lg"><span><i></i>${sps ? '매매 실거래(점)' : '매매 시세'}</span>${t.j.some(v => v > 0) ? '<span><i class="j"></i>전세 시세</span>' : ''}${gu ? `<span><i class="g"></i>${esc(gu.name)} 아파트 같은 면적 환산</span>` : ''}<span>${esc(u[3])} · 전용 ${u[4]}㎡ 환산</span>${w.jr.some(v => v > 0) ? '<span>아래 띠 = 전세가율(점선 = 평균)</span>' : ''}</div>
             ${gu ? `<p class="jps-note">${esc(guNote(gu, w.months[0]))}</p>` : ''}<p class="jps-note">${esc(histNote(g.hist, t))}</p>`;
-          mountHist(sec.querySelector('.jps-hc'), w, { sparse: sps, deals: sps ? M().dealSeries(w, u, ix.months) : null, sub: true, cnt, gu, ref: g.hist && g.hist.mf });
+          mountHist(sec.querySelector('.jps-hc'), w, { sparse: sps, deals: sps ? M().dealSeries(t, u, ix.months).slice(-w.months.length) : null, sub: true, cnt, gu, ref: g.hist && g.hist.mf });
           sec.querySelectorAll('[data-hspan]').forEach(b => b.onclick = () => { span = +b.dataset.hspan; draw(); });
         };
         draw();

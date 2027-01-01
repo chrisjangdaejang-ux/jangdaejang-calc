@@ -1096,7 +1096,7 @@ function drawCharts(u, sgg){
     const w = M.histWindow(HT, S.hspan);
     const gu = guOf(u, sgg);
     const sps = M.isSparse(HT.s);
-    P.mountHist($('cPrice'), w, {h: 240, fs: 13.5, sparse: sps, deals: sps ? M.dealSeries(w, u, IX.months) : null, sub: true, cnt: P.cntMap(u, IX.months), gu, ref: CUR.g && CUR.g.hist && CUR.g.hist.mf});
+    P.mountHist($('cPrice'), w, {h: 240, fs: 13.5, sparse: sps, deals: sps ? M.dealSeries(HT, u, IX.months).slice(-w.months.length) : null, sub: true, cnt: P.cntMap(u, IX.months), gu, ref: CUR.g && CUR.g.hist && CUR.g.hist.mf});
     const gn = $('guNote'); if (gn && gu) gn.textContent = P.guNote(gu, w.months[0]);
   }
   const t = M.trend(u, sgg, IX.months, HT ? (S.hspan && S.hspan < 36 ? S.hspan : 36) : S.span);

@@ -464,6 +464,11 @@ if (DIR && fs.existsSync(path.join(DIR, 'index.json'))) {
     check('옛 기간: 거래 여부를 모르는 달은 거래 없음이라고 하지 않음', [q.tip(2).empty, q.tip(2).rows[0].v, q.tip(2).prev], [undefined, '이 달 거래 여부 확인 안 됨', undefined], '');
     check('옛 기간: 모르는 달 뒤에는 직전 거래 달을 단정하지 않음', [q.tip(10).empty, q.tip(10).prev], [true, undefined], '');
     check('긴 공백 글씨: 거래가 없던 것이 확실한 구간만(5번째 달 뒤~2026.05 = 3년)', [/3년 동안 매매 거래 없음/.test(g), /3년 4개월/.test(g)], [true, false], ''); }
+  { // #1019: 기간을 자른 첫 달에 그 전 달 거래의 이동값이 걸쳐도 거래 점을 만들지 않음(전체에서 점을 고른 뒤 자름)
+    const mm = []; for (let y = 2021, k = 10; mm.length < 63; ) { mm.push('' + y + String(k).padStart(2, '0')); if (++k > 12) { k = 1; y++; } }
+    const t0 = { months: mm, s: mm.map((_, i) => i >= 2 && i <= 4 ? 200000 : 0), j: mm.map(() => 0), jr: mm.map(() => 0) }, w0 = M.histWindow(t0, 60), d0 = M.dealSeries(t0, null, []).slice(-w0.months.length), rd = f => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8');
+    check('5년으로 잘라도 2022.01 에 없는 거래를 만들지 않음', [w0.months[0], d0[0], d0.some(v => v > 0), M.dealSeries(t0, null, [])[2]], ['202201', 0, false, 200000], '');
+    check('시세 창·내 집 시세 모두 전체에서 점을 고른 뒤 자름', [/dealSeries\(t, u, ix\.months\)\.slice\(-w\.months\.length\)/.test(rd('assets/price-sheet.js')), /dealSeries\(HT, u, IX\.months\)\.slice\(-w\.months\.length\)/.test(rd('mine/index.html'))], [true, true], ''); }
   check('말풍선: 첫 거래 전에는 직전 거래를 말하지 않음', PS2.histSpec({ months: ms, s, j: z(), jr: z() }, { deals: d3, sparse: true, tip: true }).tip(0).prev, undefined, '');
   check('드문 평형 차트: 안내 문구·말풍선 실제 값만', [sp.pre === PS2.SPARSE_PTS, sp.noFill, sp.tip ? 1 : 0], [true, true, 0], 'tip 은 mountHist 에서만');
   const sp2 = PS2.histSpec({ months: ms, s, j, jr: z() }, { sparse: true });

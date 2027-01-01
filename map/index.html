@@ -2370,14 +2370,15 @@ const KG = { it: null, deal: 's', list: [], span: 36 };
 function kindSeries(list, deal, kind, end){
   const PYK = 3.305785, val = t => deal === 'w' ? (t.rent > 0 ? t.rent : 0) : deal === 'j' ? (t.dep > 0 && t.area > 0 ? t.dep / t.area * PYK : 0)
     : kind === 'd' ? (t.amt > 0 && t.land > 0 ? t.amt / t.land * PYK : 0) : (t.amt > 0 && t.area > 0 ? t.amt / t.area * PYK : 0);
-  const by = new Map(), nov = new Set(); for (const t of list || []) { const v = val(t), ym = String(t.d || '').slice(0, 6); if (!/^\d{6}$/.test(ym)) continue; if (!(v > 0)) { nov.add(ym); continue; }   // nov = 계약은 있는데 면적 등이 없어 값을 못 내는 달('계약 없음'과 다름)
+  const by = new Map(), nov = new Map(); for (const t of list || []) { const v = val(t), ym = String(t.d || '').slice(0, 6); if (!/^\d{6}$/.test(ym)) continue; if (!(v > 0)) { nov.set(ym, (nov.get(ym) || 0) + 1); continue; }   // nov = 계약은 있는데 면적 등이 없어 값을 못 내는 달('계약 없음'과 다름)
     (by.get(ym) || by.set(ym, []).get(ym)).push(v); }
   if (!by.size) return nov.size ? { nov, a: [], real: [], months: [], cnt: new Map(), n: list.length } : null;
-  const ks = [...by.keys()].sort(), to = /^\d{6}$/.test(String(end || '')) && String(end) > ks[ks.length - 1] ? String(end) : ks[ks.length - 1], months = []; for (let ym = ks[0]; ym <= to; ym = M.ymAdd(ym, 1)) months.push(ym);
+  const ks = [...by.keys(), ...nov.keys()].sort(), to = /^\d{6}$/.test(String(end || '')) && String(end) > ks[ks.length - 1] ? String(end) : ks[ks.length - 1], months = []; for (let ym = ks[0]; ym <= to; ym = M.ymAdd(ym, 1)) months.push(ym);
   const med = a => { const q = a.slice().sort((x, y) => x - y), n = q.length; return n % 2 ? q[n >> 1] : (q[n / 2 - 1] + q[n / 2]) / 2; };
   const a = months.map((ym, i) => { const w = []; for (let k = Math.max(0, i - 2); k <= i; k++) w.push(...(by.get(months[k]) || [])); return w.length ? Math.round(med(w)) : 0; });
-  const cnt = new Map(months.map(ym => [ym, (by.get(ym) || []).length]));
-  return { months, a, real: a.map((v, i) => cnt.get(months[i]) > 0 ? v : 0), cnt, nov, n: list.length };
+  /* cnt = 그 달 신고 건수 전부(면적이 없어 값을 못 내는 것 포함) · 값이 있는 달(real)은 값을 낼 수 있는 계약만으로 정함(ChatGPT #1019) */
+  const cnt = new Map(months.map(ym => [ym, (by.get(ym) || []).length + (nov.get(ym) || 0)]));
+  return { months, a, real: a.map((v, i) => by.has(months[i]) ? v : 0), cnt, nov, n: list.length };
 }
 function kindChart(){
   const el = $('kgV'), P = window.JDJ_PRICE, it = KG.it; if (!el || !P || !it || KSEL !== it) return;
@@ -2396,7 +2397,7 @@ function kindChart(){
   const c = KG.deal === 'w' ? '#C2410C' : KG.deal === 'j' ? '#14A06B' : '#087F60';
   const fmt = v => Math.round(v).toLocaleString() + '만', cnt = new Map(months.map(ym => [ym, sr.cnt.get(ym) || 0]));
   P.mount(box, { months, lines: [{ a: real, c, w: 2.5, unk }], fmtY: fmt, h: 160, fs: 12, L: 52, min: 1, noFill: true, gapK: nm,
-    aria: `${nm} ${unit} 월별 추이(최근 3개월 가운데값)`, empty: '그래프로 보여 드릴 계약이 없어요.', tip: P.tipFn({ months, rows: [{ k: `${nm} ${unit}(최근 3개월 가운데값)`, a: real, c, fmt, unk }], noFill: true, prev: true, cnt, cntK: nm }) });
+    aria: `${nm} ${unit} 월별 추이(최근 3개월 가운데값)`, empty: '그래프로 보여 드릴 계약이 없어요.', tip: P.tipFn({ months, rows: [{ k: `${nm} ${unit}(최근 3개월 가운데값)`, a: real, c, fmt, unk, unkV: '계약은 있지만 면적 정보가 없어 값을 낼 수 없음', unkS: '면적 정보 없음' }], noFill: true, prev: true, cnt, cntK: nm }) });
   const lastD = (KG.list[0] || {}).d;
   box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>(${esc(it.zone ? it.dong + ' 전체 계약' : '이 건물 계약')}, 아래 목록과 같은 자료)이에요. <span class="mc-lg"><i class="s"></i>진한 점·실선 = 그 달 실제 계약</span> <span class="mc-lg"><i class="d"></i>옅은 점선 = 계약이 없던 기간을 이은 선</span>${lastD ? ` 실제 마지막 ${esc(nm)} 계약 ${esc(ymdK(lastD))}.` : ''}${it.zone ? ' 여러 건물을 모은 값이라 건물마다 다를 수 있어요.' : ''}</p>`);
 }

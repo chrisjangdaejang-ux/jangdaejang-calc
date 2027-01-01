@@ -43,12 +43,15 @@ check('카드 그래프: 실제 계약 수를 아는 달이 전부일 때만 그
 { /* 기간 단추가 빈 화면에서도 눌리는지: 실제 kindSeries·kindChart 를 모의 화면으로 실행(#1019) */
   const s1 = /function kindSeries\(list, deal, kind, end\)\{[\s\S]*?\n\}/.exec(map)[0], s2 = /function kindChart\(\)\{[\s\S]*?\n\}/.exec(map)[0], M1 = require('../assets/mine-core.js'), PS = require('../assets/price-sheet.js'), bad = [];
   const run = (kind, deal, list, span) => { const box = { innerHTML: '', insertAdjacentHTML(w, h) { this.innerHTML += h; }, querySelectorAll: () => [] }, el = { innerHTML: '', onclick: null, querySelector: () => box }, it = { kind, dong: 'x동' }, KG = { it, deal, list, span };
-    new Function('M', 'window', '$', 'KSEL', 'KG', 'IX', 'esc', 'ymdK', 'houseRentChart', s1 + s2 + ';kindChart();')(M1, { JDJ_PRICE: Object.assign({}, PS, { mount: (b, sp) => { b.innerHTML = PS.plot(sp, 390).html; b.sp = sp; } }) }, () => el, it, KG, { months: ['202612'] }, x => String(x), x => x, () => {});
+    new Function('M', 'window', '$', 'KSEL', 'KG', 'IX', 'esc', 'ymdK', 'houseRentChart', s1 + s2 + ';kindChart();')(M1, { JDJ_PRICE: Object.assign({}, PS, { mount: (b, sp) => { b.innerHTML = PS.plot(sp, 390).html; b.sp = Object.assign({}, sp); } }) }, () => el, it, KG, { months: ['202612'] }, x => String(x), x => x, () => {});
     return { el, box, KG }; };
   const mk = (d, o) => Object.assign({ d, amt: 50000, dep: 30000, rent: 100, area: 30, land: 60 }, o), old = [mk('20250110'), mk('20240810')];
   for (const k of ['o', 'v', 'd']) for (const dl of ['s', 'j', 'w']) { const r = run(k, dl, old, 6); if (!/이 기간엔 .* 계약이 없었어요/.test(r.box.innerHTML) || typeof r.el.onclick !== 'function') { bad.push(k + dl); continue; }
     r.el.onclick({ target: { closest: () => ({ dataset: { kgs: '60' } }) } }); if (r.KG.span !== 60 || !/<svg/.test(r.box.innerHTML)) bad.push(k + dl + '5y'); }
   check('빈 6개월 화면에서 [5년]을 누르면 그래프가 나옴(3종×3계약)', !bad.length, bad);
+  const bc = []; for (const k of ['o', 'v', 'd']) for (const dl of ['s', 'j']) { const z = mk('20261215', { area: 0, land: 0 }), one = run(k, dl, [z, mk('20261012')], 6).box.sp, two = run(k, dl, [z, mk('20261220'), mk('20261012')], 6).box.sp, A = one.tip(one.months.length - 1), B = two.tip(two.months.length - 1);
+    if (A.cnt !== 1 || !/면적 정보가 없어/.test(A.rows[0].v) || A.empty || B.cnt !== 2 || B.rows[0].none) bc.push([k + dl, A.cnt, A.rows[0].v, B.cnt]); }
+  check('신고 건수는 면적이 없는 계약까지 셈, 값은 면적 정보 없음으로(3종×2계약)', !bc.length, bc);
   const na = run('o', 's', [mk('20261205', { area: 0 }), ...old], 6).box.innerHTML; check('면적이 없어 값을 못 내는 계약은 계약 없음이라고 하지 않음', /면적 정보가 없어/.test(na) && !/계약이 없었어요/.test(na), na.slice(0, 120));
   const nb = run('o', 's', [mk('20261205', { area: 0 })], 36).box.innerHTML; check('계약이 모두 면적 없음이어도 계약 없음이라고 하지 않음', /면적 정보가 없어/.test(nb), nb.slice(0, 120)); }
 check('시험용 자료 있음', ['index.json', 's00.json', 's00_xy.json', 'price/11140.json'].every(f => fs.existsSync(path.join(FIX, f))));
