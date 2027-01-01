@@ -83,6 +83,7 @@
     m = /(\d{1,2})\s*개월/.exec(s); if (m && +m[1] >= 1) return 'm' + Math.min(36, +m[1]);
     m = /(\d{4})\s*년(?!\s*\d{1,2}\s*월)/.exec(s); if (m && +m[1] >= 2006 && +m[1] <= 2100) return 'y' + m[1];
     m = /(?:최근|지난)\s*(\d)\s*년/.exec(s); if (m && +m[1] >= 1) return 'm' + Math.min(36, +m[1] * 12);
+    m = /(?:최근|지난|직전)\s*(\d{1,2})\s*분기|(?<!\d)(\d{1,2})\s*분기\s*(?:동안|연속|간|치)/.exec(s); if (m && +(m[1] || m[2]) >= 1 && !ck) return 'm' + Math.min(36, +(m[1] || m[2]) * 3);   // '최근 12분기' = 최근 36개월(달력 분기 번호가 아님)
     if (/(최근|지난)\s*(한\s*)?1?\s*년/.test(s)) return 'm12';
     return ck || '';
   }
@@ -133,9 +134,9 @@
     const one = async x => {
       const d0 = x.doc0 = x.doc0 || x.doc;
       if (o.kind === 'offi') {   // 오피스텔: 구 파일의 개별 계약 목록(최근 3년)
-        const all = [].concat(...(d0.units || []).map(u => (Array.isArray(u.t) ? u.t : []))).filter(r => Array.isArray(r)), st = ymAdd(String(d0.to || ''), -35) + '01', lastD = all.map(r => String(r[0])).sort().pop() || '';
+        const all = [].concat(...(d0.units || []).map(u => (Array.isArray(u.t) ? u.t : []))).filter(r => Array.isArray(r)), st = ymAdd(String(d0.to || ''), -35) + '01', pm = d0.to ? endDay({ till: ymAdd(String(d0.to), -1) }) : '', lastD = [all.map(r => String(r[0])).sort().pop() || '', pm].sort().pop();   // 자료 끝 = 실제 마지막 계약일(거래가 드문 구는 자료 달의 앞 달 끝까지) — 자료 달 끝으로 어림하면 아직 신고 전인 주를 '0건'이라고 함
         n += [].concat(...(d0.units || []).filter(u => inD(u.d)).map(u => (Array.isArray(u.t) ? u.t : []))).filter(r => String(r[0]) >= f && String(r[0]) <= t).length;
-        x.doc = Object.assign({}, d0, { per: { f, t } }); CV.push([x.name, covOf(TL, { tx: { idx: { from: st, to: d0.to ? d0.to + '31' : lastD }, first: st, last: d0.to ? d0.to + '31' : lastD, fail: [] } }, f, t)]); return; }
+        x.doc = Object.assign({}, d0, { per: { f, t } }); CV.push([x.name, covOf(TL, { tx: { idx: { from: st, to: lastD }, first: st, last: lastD, fail: [] } }, f, t)]); return; }
       const K = TXK[o.kind]; if (!K || !TL || !TL.loadTx) return;
       const L = await Promise.all(K.map(k => TL.loadTx(k, x.code, { from: f, to: t, getJ: o.getJ, getBin: o.getBin }).catch(() => null)));
       /* 첫 종류가 본 자료, 둘째(상가에 섞인 '한 칸' 일반 건물 · 통건물에 섞인 공장 자료 속 다른 용도)는 보탬 — 보탬 자료는 못 받은 해만 봄(시작 해가 달라도 됨) */
