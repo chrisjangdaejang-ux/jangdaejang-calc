@@ -1357,8 +1357,8 @@
             return { per: String(row[0]).split('\n')[0], n: L.length, un: cnt(L, no), nw: cnt(L, nw), nwU: cnt(L, r => nw(r) && no(r)), rn: cnt(L, r => !nw(r)), rnU: cnt(L, r => !nw(r) && no(r)) }; }).filter(Boolean);
           const say = x => `${x.per} ${x.n}건 가운데 공급면적이 확인되지 않은 거래 ${x.un}건${a.deal === 'rent' ? `(신규 ${x.nw}건 중 ${x.nwU}건 · 갱신 ${x.rn}건 중 ${x.rnU}건)` : ''}`, x0 = pyU[0];
           if (x0 && x0.un) { const est = AR0.label.replace(/^.*\((전용 [^)]*)\)$/, '$1').replace(/ 어림$/, '');
-            note += `${py10}평대는 건축물대장 공급면적으로 골랐어요. ${say(x0)}은 ${est}로 어림해 넣었어요(${py10}평대가 아닐 수 있음 — 답에 밝히세요). `;
-            sT.note = `${sT.note ? sT.note + ' ' : ''}${say(x0)}은 ${est}로 어림해 넣어 ${py10}평대가 아닐 수 있어요.`; }
+            note += `${py10}평대는 건축물대장 공급면적으로 골랐어요. ${say(x0)}은 ${est}${/㎡$/.test(est) ? '로' : '으로'} 어림해 넣었어요(${py10}평대가 아닐 수 있음 — 답에 밝히세요). `;
+            sT.note = `${sT.note ? sT.note + ' ' : ''}${say(x0)}은 ${est}${/㎡$/.test(est) ? '로' : '으로'} 어림해 넣어 ${py10}평대가 아닐 수 있어요.`; }
           pyU = pyU.some(x => x.un) ? pyU.map(say) : null; } }
       if (a.kind === 'factory' && sub) note += `건물 용도 '${sub}'만 센 값이에요(${sub === '공장' ? '창고' : '공장'} 뺌 — 표 이름의 '공장·창고'는 자료 묶음 이름). 일반 건물과 구분(집합 한 칸) 공장은 자료에 따로 표시가 없어 나누지 못했어요 — 구분을 빼 달라고 했으면 빼지 못했다고 밝히세요. `;
       const txt = g => [g.cap || g.label || ''].concat((g.rows || []).slice(0, 6).map(r => (Array.isArray(r) ? r : [r]).map(x => String(x).replace(/\n/g, ' ')).join(' · ')), g.note ? [g.note] : []).filter(Boolean).join('\n');

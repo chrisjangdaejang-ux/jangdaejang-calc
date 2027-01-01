@@ -251,7 +251,7 @@
     if (a.direct && rent) return NOPE('직거래 여부', []); if (!rent && (num(a.rent_min) || num(a.rent_max))) return NOPE('월세', []); if (!rent && a.lease) return NOPE('전세·월세 구분', []);
     if (a.direct) { const w = a.direct === 'only' ? 1 : 0; keep(r => (r.direct == null ? null : r.direct === w), w ? '직거래만' : '직거래 빼고'); }
     if (rent && a.lease) PR.push({ k: '', f: r => (r.mon == null ? null : a.lease === 'wolse' ? r.mon > 0 : !(r.mon > 0)) });   // 전세·월세도 같은 자리에서(이름표는 표 쪽이 붙임) — 모름·참고 단지 수가 묻지 않은 쪽까지 세지 않게
-    try { if (wantB) cut(a.built_min, a.built_max, agree('by', a.built_min, a.built_max), `${span(a.built_min, a.built_max, v => `${v}년`)} 준공`, 'by');
+    try { if (wantB) cut(a.built_min, a.built_max, agree('by', a.built_min, a.built_max), `${span(a.built_min, a.built_max, v => `${v}년`).replace(' 이상', ' 이후').replace(' 이하', ' 이전')} 준공`, 'by');
       if (wantH) cut(a.hh_min, a.hh_max, agree('hh', a.hh_min, a.hh_max), `${span(a.hh_min, a.hh_max, v => `${(+v).toLocaleString('ko-KR')}세대`)}`, 'hh'); }
     catch (e) { return { ok: false, why: 'args', value: { msg: '조건의 아래 값이 위 값보다 커요 — 다시 확인해 부르세요' } }; }
     if (PR.length) { const cp = rows.capped, inH = v => (!num(a.hh_min) || v >= +a.hh_min) && (!num(a.hh_max) || v <= +a.hh_max);
