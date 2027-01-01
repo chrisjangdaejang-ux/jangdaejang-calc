@@ -15319,6 +15319,16 @@ function pushOmLedger(b) {
 const DAILY_MID = /^daily-(\d{8})-v\d{1,3}$/;
 /** 받을 기기 고르기(순수 계산). o 없이 부르면 명단만(최대 200). o = {claims: 오늘 기기별 기록, run: 이번 실행 번호, limit}:
     오늘 이미 잡힌 기기(보내는 중·접수·불명·만료)는 빼고, '확정 거절'만 있는 기기는 다른 실행에서 DYC_TRY 번까지 다시 고름(아직 한 번도 안 보낸 기기가 먼저) */
+/** 계정 칸이 생기기 전에 켠 대표 줄(대표=1 인데 계정 표식 없음)에 표식을 채워 계산(시트는 그대로). 대표=1 은 운영자 카카오 로그인으로만 붙으므로 운영자 계정이 꼭 하나면 그 계정임이 확실함
+    → 그 계정의 다른 기기에 공용 원고가 겹쳐 가지 않음(1/1 중복 수신, #341 8268362177). 운영자 계정이 여럿이거나 로그인하지 않은 기기는 추정해 묶지 않음 */
+function pushOwnerAcctFill(rows) {
+  try {
+    const A = bAdminIds(); if (A.length !== 1) return rows;
+    const ac = hashOf('push|' + A[0]).slice(0, 25); if (!PUSH_ACCT.test(ac)) return rows;
+    rows.forEach(r => { if (Number(r[8]) === 1 && !PUSH_ACCT.test(String(r[9] || ''))) r[9] = ac; });
+  } catch (e) {}
+  return rows;
+}
 function pushDailyTargetsPlan(rows, fixedId, ledger, mid, msha, o) {
   const fresh = [], again = [], seen = {}, held = {}, tries = {}, lim = o && o.limit || 200; let total = 0, withKey = 0, owner = 0, badKey = 0, dup = 0, napp = 0;   // napp = 앱 발송이 쉬는 동안 기다리는 앱 기기 수
   const rest = r => !!(o && o.noapp) && /^'?https:\/\/fcm\.googleapis\.com\/zyapp\//.test(String(r[1] || ''));
@@ -15460,6 +15470,7 @@ function pushDailyTargets(b) {
   if (S.ledger.some(x => x.day === day && x.p !== 2)) return Object.assign(base, { items: [], sent: true, left: 0, hold: 'legacy' });
   const psh = book().getSheetByName(SH_PUSH), rows = psh ? pushRows(psh) : [], na = Number(b.noapp) === 1 || P.getProperty('APP_PUSH_ON') !== '1', ref = b.mid + ':' + b.msha;   // noapp: 앱 알림 스위치가 꺼져 있거나(기본) 앱 발송 설정이 고장 난 동안 앱 기기는 잡지 않음(실패로 적지 않고 다음 실행에서 다시). 명단에서 미리 빼지 않고 고르는 함수가 전체 명단을 보고 판단(대표 계정·같은 계정 보호가 풀리지 않게 — ChatGPT #998)
   const fx = P.getProperty('PUSH_TEST_ENABLED') === '1' ? String(P.getProperty('PUSH_TEST_DEVICE_ID') || '') : '', fixed = /^[a-f0-9]{32}$/.test(fx) ? fx : '';
+  pushOwnerAcctFill(rows);
   const lat = parseJ(P.getProperty('PUSH_LAT'), {});
   /* 새 원고로 이어 갈 때(#978): Worker 가 '답을 못 받아 한 대도 시작하지 않은 번호'(free)라고 알린 것 가운데 아직 '보내는 중'인 줄만 놓아줌 — 접수·불명·실패·다른 번호의 줄은 그대로 */
   const fr = DYC_REQ.test(String(b.free || '')) ? String(b.free) : '', ho = fr ? S.claims.filter(c => c.st === 'claimed' && c.req !== req && (c.req === fr || c.req.indexOf(fr + 'v') === 0)) : [];
