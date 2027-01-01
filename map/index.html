@@ -1320,7 +1320,7 @@ function render(){
   const z = MAP.zoom(), lv = C.level(z), bb = MAP.bounds(), next = new Map(), gl = [], djc = [];
   const showA = !K || K.shows(S.kd, 'a'), kindName = (KTAG(S.kd).full || KTAG(S.kd).t || '');
   let showName = false;
-  saveUrl(z);
+  saveUrl(z); if (AB) AB.refresh();
   let msg = '';
   if (S.mode === 'reg') { futShapes(new Set()); return renderReg(z, lv, bb, next); }
   if (lv === 'sido') {
@@ -3285,6 +3285,7 @@ async function runSearch(){
       out._wh = '';
       const head = jq.rows.length ? '' : `<li class="msg">'${esc(q)}' 지번의 아파트·오피스텔·빌라 거래를 ${jq.gs && jq.gs.length ? '' : '지금 보는 곳에서 '}찾지 못했어요. 동 이름을 함께 적어 주세요(예: ○○동 123-4).</li>`;
       const parcel = window.JDJ_PSEARCH && /[가-힣](동|리|가)\s*(산\s*)?\d/.test(q) ? `<li><button type="button" data-parcel="1"><b>${esc(q)} 땅 정보 보기</b><small>공시지가·용도지역·토지이용계획(필지 상세)</small></button></li>` : '';
+      if (AB && !jq.rows.length) openSearchQuery = '';   // 전국 건물 찾기가 켜져 있으면 거래가 없는 건물부터 찾아봄(없으면 assets/allbld.js 가 필지 상세로)
       if (!jq.wait && !jq.rows.length && parcel && openSearchQuery === q && window.JDJ_PSEARCH.tryGo) { openSearchQuery = ''; window.JDJ_PSEARCH.tryGo(q); return; }   // Enter + 건물이 없으면 예전처럼 필지 상세로
       showSearchResults(out, q, head + jq.rows.slice(0, 12).map(x => x.html).join('') + (jq.wait ? '<li class="msg">다른 종류도 찾는 중이에요…</li>' : '') + parcel + note);
       if (jq.wait) { clearTimeout(qt); qt = setTimeout(runSearch, 400); }
@@ -3554,6 +3555,25 @@ function lotTap(ll){
   document.body.appendChild(b);
   LOT_T = setTimeout(() => { if (b.isConnected) b.remove(); }, 7000);
 }
+/* ---------- 전국 모든 건물(거래가 없는 건물 포함) — assets/allbld.js. 켜기·자료 주소는 assets/config.js 한 곳(ALLBLD_ENABLED·ALLBLD_DATA) ----------
+   꺼져 있으면 파일도 받지 않고 AB 가 null 이라 아래·위 갈래가 모두 예전 그대로 */
+let AB = null;
+async function abInit(){
+  const cfg = window.JDJ_SITE || {}; if (cfg.ALLBLD_ENABLED !== true || !cfg.ALLBLD_DATA) return;
+  for (const f of ['allbld-core.js', 'allbld.js']) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = JB.SITE + 'assets/' + f; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  AB = window.JDJ_ALLBLD.start({ MAP, $, S, DATA, SITE: JB.SITE, reveal, sel: () => KSEL, select: o => { SEL = null; KSEL = o; render(); },
+    sheet: (html, first) => { $('sheet').innerHTML = html; if (first) showSheet(); else { sheetHead($('sheet')); $('sheet').querySelector('.x').onclick = () => closeSheet(); const mv = $('sheet').querySelector('.mapv'); if (mv) mv.onclick = () => setSheet('peek', true); fitSheet(); } },
+    search: q => { if (!$('sheet').hidden) closeSheet(); $('q').value = q; openSearchQuery = ''; runSearch(); },
+    lotRows: q => { const r = jibunSearch(q); return r.on ? r.rows.filter(x => x.r === 0).length : 0; },
+    here: () => { const c = MAP.center(), ix = pmIndex(), bx = { w: c.lng, e: c.lng, s: c.lat, n: c.lat }, L = ix && typeof ix === 'object' ? C.gusIn(ix, bx, 0) : []; let best = '', bd = Infinity;
+      for (const g of L.length ? L : Object.keys((GEO && GEO.sgg) || {})) { const p = GEO && GEO.sgg && GEO.sgg[g]; if (!p) continue; const d = ((p[0] - c.lng) * 0.8) ** 2 + (p[1] - c.lat) ** 2; if (d < bd) { bd = d; best = g; } } return best; },
+    /* 지금 지도에 거래 표시가 있는 건물들(지번이 공개된 것만 — 동 요약·위치 추정 거래는 어느 건물인지 몰라 잇지 않음) */
+    items: bb => { const out = [], add = (o, t, open) => { if (o.lat != null && o.jibun && C.inBox(bb, o.lat, o.lng, 0.3)) out.push(o._ab || (o._ab = { key: o.key, code: o.code, dong: o.dong, jibun: o.jibun, t, open })); };
+      if (!K || K.shows(S.kd, 'a')) for (const id in SD) if (SD[id].st === 'ok') for (const d of SD[id].list) add(d, d.apt, () => openCard(d));
+      for (const k of ['o', 'v']) if (!K || K.shows(S.kd, k)) for (const g in KX[k]) for (const it of KX[k][g].items || []) if (!it.zone && !it.est) add(it, it.name, () => openKindCard(it));
+      if (bShow()) for (const g in CF) for (const b of CF[g].items || []) add(b, window.JDJ_CBLD.title(b) + ' 구분상가', () => openCommBldgCard(b));
+      return out; } });
+}
 /* ---------- 시작 ---------- */
 async function init(){
   drawControls(); legend(); drawCmp(); syncTop();
@@ -3571,8 +3591,9 @@ async function init(){
   document.documentElement.dataset.mapEngine = MAP.kind + (MAP.tiles ? ':' + MAP.tiles : '');
   MAP.onIdle(() => { MOVED = false; LGMOVE = false; render(); });
   MAP.onMoveStart(() => { MOVED = true; LGMOVE = true; liveStop(); const lt = $('lotTap'); if (lt) lt.remove(); });
-  MAP.onTap(ll => { $('sres').innerHTML = ''; if (!$('sheet').hidden) { closeSheet(); return; } lotTap(ll); });   // 빈 곳을 누르면(카드가 닫혀 있을 때) 그 자리 땅·건물 정보 단추
+  MAP.onTap(ll => { $('sres').innerHTML = ''; if (AB && AB.tap(ll)) return; if (!$('sheet').hidden) { closeSheet(); return; } lotTap(ll); });   // 빈 곳을 누르면(카드가 닫혀 있을 때) 그 자리 땅·건물 정보 단추
   addEventListener('pointerdown', () => { MOVED = false; }, true);
+  abInit().catch(() => {});
   addEventListener('resize', () => { syncTop(); syncPanel(); MAP.relayout(); render(); });
   if (S.fut) loadLayer('fut'); if (S.bun) loadLayer('bun'); if (S.nb) loadLayer('nb');
   fetch(DATA + 'newbuild.json', { method: 'HEAD', cache: 'no-cache' }).then(r => { if (r.ok && !NB_OK) { NB_OK = true; if (S.mode !== 'reg') drawControls(); } }).catch(() => {});

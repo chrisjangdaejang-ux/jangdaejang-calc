@@ -1,0 +1,82 @@
+/* 전국 모든 건물(assets/allbld-core.js · allbld.js) — 실행: node tools/allbld-test.js (네트워크 없음, 가짜 표본). 화면 시험은 tools/allbld-e2e-test.js */
+'use strict';
+const fs = require('fs'), path = require('path'), zlib = require('zlib'), C = require('../assets/allbld-core.js'), F = require('./allbld-fixture.js'), rd = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+let ok = 0, bad = 0; const t = (n, c, d) => { if (c) ok++; else { bad++; console.log('  실패: ' + n, d !== undefined ? JSON.stringify(d).slice(0, 300) : ''); } }, eq = (n, a, b) => t(n, JSON.stringify(a) === JSON.stringify(b), [a, b]);
+const NM = C.names(require('../assets/bjd-code.json')), sleep = ms => new Promise(r => setTimeout(r, ms));
+/* ① 켜기 — 기본은 꺼짐 */
+const W = {}; new Function('window', 'document', rd('assets/config.js'))(W, undefined);
+t('설정: 기본 꺼짐·주소 비어 있음', W.JDJ_SITE.ALLBLD_ENABLED === false && W.JDJ_SITE.ALLBLD_DATA === '' && C.base(W.JDJ_SITE) === '');
+eq('주소 없이 켜면 꺼짐, 이상한 주소도 꺼짐', [{ ALLBLD_ENABLED: true, ALLBLD_DATA: '' }, { ALLBLD_ENABLED: false, ALLBLD_DATA: 'https://a.example/b/' }, { ALLBLD_ENABLED: 'true', ALLBLD_DATA: 'https://a.example/b/' }, ...['http://a.example/b/', '//a.example/b', 'javascript:alert(1)', 'https://a.example/b?x=1', 'https://u:p@a.example/'].map(u => ({ ALLBLD_ENABLED: true, ALLBLD_DATA: u })), null].map(C.base), Array(9).fill(''));
+eq('켜짐: 끝 / 맞춤', [C.base({ ALLBLD_ENABLED: true, ALLBLD_DATA: 'https://a.example/b' }), C.base({ ALLBLD_ENABLED: true, ALLBLD_DATA: '/bld//' })], ['https://a.example/b/', '/bld/']);
+const MP = rd('map/index.html');
+t('지도 화면: 꺼져 있으면 새 파일을 받지 않음', !/<script[^>]*allbld/.test(MP) && /cfg\.ALLBLD_ENABLED !== true \|\| !cfg\.ALLBLD_DATA\) return;/.test(MP) && !/allbld|bjd-code/.test(rd('sw.js')));
+/* ② 자리 계산 — 엔진 master_bld.py world() 와 같은 식 */
+{ const L = C.toLL(F.TX, F.TY, 1234, 3210); t('칸 안 자리 ↔ 경위도 왕복', Math.abs((C.wx(L.lng) - F.TX) * 4096 - 1234) < 1e-4 && Math.abs((C.wy(L.lat) - F.TY) * 4096 - 3210) < 1e-4); }
+t('알려진 값(서울시청 37.5663, 126.9779 → z14 13970/6344 — 엔진 world() 를 돌려 나온 값)', Math.floor(C.wx(126.9779)) === 13970 && Math.floor(C.wy(37.5663)) === 6344, [C.wx(126.9779), C.wy(37.5663)]);
+{ const a = C.toLL(F.TX, F.TY, 4000, 2000), b = { w: a.lng - .001, e: a.lng + .0035, s: a.lat - .002, n: a.lat + .002 }; eq('화면에 걸친 칸: 가까운 칸 먼저', C.tilesIn(b).map(x => x.x - F.TX), [1, 0]); t('너무 넓으면 안 받음', C.tilesIn({ w: 124, e: 132, s: 33, n: 39 }).length === 0); }
+/* ③ 지번·필지번호 */
+eq('필지번호 읽기', ['1168010400101350009', '1168010400200100002', '1168010400100070000', '1168010400300070000', '1168010400100000000', '', null].map(p => (C.parsePnu(p) || {}).lot || ''), ['135-9', '산10-2', '7', '', '', '', '']);
+eq('지번 글자(가린 지번·블록은 읽지 않음)', ['135-9', '산 10-2', ' 7번지', '007-0', '1**', '13*-1', 'B-3', '', null, '0', '12-3 외'].map(C.normLot), ['135-9', '산10-2', '7', '7', '', '', '', '', '', '', '']);
+t('필지번호 만들기 왕복', ['135-9', '산10-2', '7'].every(l => C.parsePnu(C.pnuOf(F.BJ, l)).lot === l) && C.pnuOf(F.BJ, '1**') === '' && C.pnuOf('1168', '7') === '');
+/* ④ 기존 거래와 잇기: 글자가 똑같은 동 + 공개된 지번만 */
+t('같은 동·지번이면 이음', C.pnuFor(NM, '11680', '청담동', '9001') === F.BJ + '190010000');
+eq('모호하면 잇지 않음(없는 동·없어진 코드·가린 지번·다른 구)', [['11680', '청담', '9001'], ['28110', '중앙동1가', '1'], ['11680', '청담동', '9**'], ['11380', '청담동', '9001'], ['', '청담동', '1'], ['11680', '', '1']].map(a => C.pnuFor(NM, ...a)), ['', '', '', '', '', '']);
+t('읍·면 아래 리', NM.dong(C.pnuFor(NM, '26710', '기장읍 동부리', '산3-1').slice(0, 10)) === '기장읍 동부리');
+t('이름표: 시·군·구 256·법정동 2만여, 같은 시·군·구에 겹친 이름 0', NM.sggs.length === 256 && NM.sggs.reduce((a, g) => a + NM.list(g).size, 0) > 20000 && NM.sggs.every(g => new Set([...NM.list(g).values()].map(x => x.replace(/\s/g, ''))).size === NM.list(g).size));
+/* ⑤ 칸 풀기·누르기 */
+const S = F.sample(3000), T = C.decode(JSON.parse(JSON.stringify(S.tile)), F.TX, F.TY), id = (x, y, tol) => { const L = C.toLL(F.TX, F.TY, x, y), h = C.hit([T], L.lat, L.lng, tol); return h ? T.r[h.i][0] : ''; };
+eq('누른 건물', [id(F.U + 10, F.V + 10), id(F.U - 110, F.V - 90), id(F.U + 54, F.V + 20)], ['N1', 'A1', 'B1']);
+t('ㄷ자 건물의 빈 안마당은 그 건물이 아님 · 손가락 여유 안이면 가까운 건물', id(F.U + 70, F.V + 10) === '' && id(F.U + 70, F.V + 10, 12) === 'B1');
+t('자리만 있는 건물도 눌림', id(F.U - 47, F.V + 20, 6) === 'Q1');
+eq('떨어진 동: 둘 다 그 건물, 사이는 아님', [id(F.U + 12, F.V + 82), id(F.U + 52, F.V + 82), id(F.U + 32, F.V + 82)], ['M1', 'M1', '']);
+eq('안쪽 구멍: 테두리는 그 건물, 구멍은 아님', [id(F.U - 72, F.V + 80), id(F.U - 50, F.V + 80), id(F.U - 50, F.V + 65, 3)], ['H1', '', 'H1']);
+{ const i = T.r.findIndex(r => r[0] === 'M1') * 4; eq('건물 상자는 모든 고리를 품음', [T.box[i] - F.U, T.box[i + 2] - F.U], [0, 64]); }
+/* m 이 없는 예전 자료 · 칸 차례가 다른 자료도 같은 답 */
+{ const old = F.KEEP.filter(k => k !== 'm'), mk = ks => C.decode({ k: ks, r: S.tile.r.slice(0, 12).map(r => ks.map(k => r[F.KEEP.indexOf(k)])) }, F.TX, F.TY), at = (t0, x, y) => { const L = C.toLL(F.TX, F.TY, x, y), h = C.hit([t0], L.lat, L.lng, 0); return h ? C.rowOf(t0, h.i).id : ''; };
+  const A = mk(old), B = mk(F.KEEP.slice().reverse()); eq('m 없는 예전 자료', [at(A, F.U + 10, F.V + 10), at(A, F.U + 12, F.V + 82), at(A, F.U + 52, F.V + 82)], ['N1', 'M1', '']); eq('칸 차례가 달라도', [at(B, F.U + 10, F.V + 10), at(B, F.U + 52, F.V + 82), at(B, F.U - 50, F.V + 80)], ['N1', 'M1', '']); }
+t('다른 모양의 문서는 멈춤', [null, {}, { k: ['id'], r: [] }, { k: F.KEEP }].every(d => { try { C.decode(d, 0, 0); return false; } catch (e) { return true; } }));
+{ const d = { k: F.KEEP, r: [['X', '', 'bld', '역삼동 000-0 업무시설 (홍길동)', '', '', null, null, null, null, null, null, null, null, null, [0, 0, 0, 5, 5, 5], null, 0]] }; t('이름 속 사람 이름 숨김(공용 규칙)', C.decode(d, 0, 0, require('../assets/nm-tidy.js').tidyName).r[0][3] === '역삼동 000-0 업무시설'); }
+/* ⑥ 찾는 말 */
+const P = q => { const r = C.parse(q, NM); return [r.lot, r.gs.join(), r.name, r.here ? 1 : 0]; };
+eq('지번', ['청담동 9001', '강남구 청담동 9001-2', '서울 강남구청담동9001-2번지', '기장읍 동부리 산10-2', '종로구 종로1가 24', '수원시 영통구 매탄동 1-2', '세종 조치원읍 신흥리 12'].map(P), [['9001', '11680', '', 0], ['9001-2', '11680', '', 0], ['9001-2', '11680', '', 0], ['산10-2', '26710', '', 0], ['24', '11110', '', 0], ['1-2', '41117', '', 0], ['12', '36110', '', 0]]);
+eq('번지만 적으면 지금 보는 곳', P('135-9'), ['135-9', '', '', 1]);
+t('같은 이름 동네가 여럿이면 모두 후보(하나로 정하지 않음)', C.parse('신사동 12', NM).gs.length === 2 && C.parse('신흥리 3', NM).gs.length > 5);
+eq("이름 끝 숫자는 번지로 보지 않음", [P('은마 12'), P('강남구 은마'), P('63빌딩')], [['', '', '은마 12', 1], ['', '11680', '은마', 0], ['', '', '63빌딩', 1]]);
+t("시·도와 이름이 같은 시('광주 초월읍')", C.parse('광주 초월읍 대쌍령리 12', NM).gs.join() === '41610', C.parse('광주 초월읍 대쌍령리 12', NM));
+/* ⑦ 색인에서 찾기 */
+const FD = (q, lim) => C.find(S.s, S.u, C.parse(q, NM), '11680', lim);
+eq('지번 → 그 지번 건물 모두', [FD('청담동 9001').list.map(x => x.id), FD('강남구 청담동 9002-3').list.map(x => x.id)], [['A1', 'A2', 'A3'], ['V1']]);
+t('본번만 적으면 부번 있는 건물도', FD('청담동 9004').list[0].id === 'B1' && FD('청담동 9002').list[0].lot === '9002-3');
+t('이름으로', FD('강남구 가짜빌라').list[0].id === 'V1' && FD('강남구 복합빌딩').list[0].id === 'B1' && FD('강남구 없는이름').n === 0);
+{ const u = FD('청담동 9009').list[0]; t('위치 미확인 건물도 찾기에는 나오고 좌표는 없음', u && u.id === 'U1' && u.lat === null && u.lng === null); }
+t('다른 동 건물은 안 나옴', FD('강남구 삼성동 9001').n === 0);
+{ const r = FD('강남구 청담동 9001', 2); t('많으면 전체 수를 함께', r.list.length === 2 && r.n === 3); }
+/* ⑧ 카드 글자 — 빈칸은 확인 중, 짐작 없음 */
+const row = i => { const k = T.r.findIndex(r => r[0] === i), b = C.rowOf(T, k), p = C.parsePnu(b.pnu); b.bjd = p.bjd; b.lot = p.lot; return b; }, txt = c => JSON.stringify(c), val = (c, n) => (c.rows.find(r => r[0] === n) || [])[1];
+{ const c = C.card(row('N1'), NM); eq('용도 빈 건물', [c.title, val(c, '지번 주소'), val(c, '용도'), val(c, '준공연도'), val(c, '층수')], ['청담동 9003', '서울특별시 강남구 청담동 9003', '용도 확인 중', '1987년', '지상 2층']); eq('면적 ㎡와 평', [val(c, '연면적'), val(c, '대지면적'), val(c, '건축면적')], ['140.2㎡(약 42평)', '120㎡(약 36평)', undefined]); }
+{ const c = C.card(row('Q1'), NM); eq('아무 값도 없는 건물', ['용도', '준공연도', '층수', '면적'].map(k => val(c, k)), ['용도 확인 중', '확인 중', '확인 중', '확인 중']); t('자리만 아는 건물 안내', /자리만/.test(c.note)); }
+{ const c = C.card(row('O1'), NM); t('없어진 법정동코드는 동 이름을 짐작하지 않음', /법정동 이름 확인 중/.test(val(c, '지번 주소')) && !c.where.ok); }
+{ const c = C.card(Object.assign({ loc: 'no' }, FD('청담동 9009').list[0]), NM); t('위치 미확인 카드', val(c, '위치') === '위치 확인 중' && val(c, '용도') === '단독·다가구'); }
+t('값 글자에 undefined·null·NaN 없음', T.r.slice(0, 300).every((r, i) => !/undefined|null|NaN/.test(txt(C.card(row(r[0]), NM)))));
+{ const a = C.dealText('ok', []), b = C.dealText('err', []), c = C.dealText('ok', [{ t: '아파트 가짜', s: '' }]), d = C.dealText('old');
+  t('거래 없음은 사실만', a.t === '신고된 거래를 찾지 못했어요' && /지번을 가려/.test(a.s) && !/추정|예상|시세/.test(a.t + a.s)); t('자료를 못 받았으면 없다고 하지 않음', /불러오지 못했/.test(b.t) && b.retry && !/찾지 못/.test(b.t)); t('있음·예전 코드', c.yes && d.t === '확인 중'); }
+/* ⑨ 칸 창고: 취소 · 다시 시도 · 한정된 보관 */
+(async () => {
+  const until = async f => { for (let i = 0; i < 400 && !f(); i++) await sleep(10); };      // 붐비는 컴퓨터에서도 흔들리지 않게 정해진 시간 대신 끝날 때까지 기다림
+  const mk = o => { const log = { got: [], stop: 0, now: 0, top: 0 }; const s = C.store(Object.assign({ conc: 2, wait: () => 1, decode: d => ({ n: d }), get: (k, sig) => { log.got.push(k); log.now++; log.top = Math.max(log.top, log.now); return new Promise((y, n) => { const tm = setTimeout(() => { log.now--; (o.res ? o.res(k, log) : Promise.resolve(10)).then(y, n); }, o.ms || 5); sig.addEventListener('abort', () => { clearTimeout(tm); log.stop++; log.now--; n(new Error('취소')); }); }); } }, o)); return [s, log]; };
+  let [s, L] = mk({}); s.want(['a', 'b', 'c', 'd', 'e']); await until(() => s.stat().ok === 5); t('동시에 2칸까지, 모두 한 번씩', L.top === 2 && L.got.join('') === 'abcde' && s.stat().ok === 5, L);
+  s.want(['a', 'b']); await sleep(20); t('받은 칸은 다시 받지 않음', L.got.length === 5);
+  [s, L] = mk({ ms: 30 }); s.want(['a', 'b', 'c']); await sleep(5); s.want(['x']); await until(() => s.stat().ok === 1); t('이동하면 받던 칸을 멈추고 새 칸만', L.stop === 2 && L.got.join('') === 'abx' && s.stat().ok === 1 && !s.get('a') && s.stat().err === 0, L);
+  s.want(['a']); await until(() => s.stat().ok === 1); t('취소한 칸은 돌아오면 다시 받음', s.get('a') && s.get('a').st === 'ok');
+  [s, L] = mk({ res: (k, l) => l.got.length < 3 ? Promise.reject(new Error('끊김')) : Promise.resolve(7) }); s.want(['a']); await until(() => s.stat().ok === 1); t('실패하면 3번까지 스스로 다시', L.got.length === 3 && s.get('a').st === 'ok', L.got);
+  let good = false; [s, L] = mk({ res: () => good ? Promise.resolve(7) : Promise.reject(new Error('끊김')) }); s.want(['a']); await until(() => s.stat().err === 1); t('계속 실패하면 멈추고 알림(끝없이 묻지 않음)', L.got.length === 3 && s.stat().err === 1); good = true; s.retry(); await until(() => s.stat().ok === 1); t('[다시 시도]로 이어 받음', s.stat().ok === 1 && s.stat().err === 0);
+  [s, L] = mk({ res: () => Promise.reject(Object.assign(new Error('못 풂'), { final: true })) }); s.want(['a']); await until(() => s.stat().err === 1); await sleep(20); t('풀 수 없는 브라우저는 되풀이하지 않음', L.got.length === 1 && s.stat().old);
+  [s, L] = mk({ res: () => Promise.resolve(null) }); s.want(['a']); await until(() => s.stat().none === 1); t('없는 칸(404)은 실패가 아님', s.stat().none === 1 && s.stat().err === 0);
+  [s, L] = mk({ maxTiles: 4, maxRows: 1e9 }); for (let i = 0; i < 20; i++) { s.want(['k' + i]); await until(() => s.stat().ok === 1); } t('보관 칸 수 한도', s.stat().kept <= 4, s.stat()); s.want(['k19']); t('지금 보는 칸은 남김', s.get('k19').st === 'ok');
+  [s, L] = mk({ maxTiles: 99, maxRows: 35 }); for (let i = 0; i < 20; i++) { s.want(['k' + i]); await until(() => s.stat().ok === 1); } t('보관 건물 수 한도', s.stat().rows <= 35, s.stat());
+  /* ⑩ 파일 받기: 묶음 풀기 · 404 · 오류 */
+  const of = global.fetch, rep = (st, b) => () => Promise.resolve(new Response(b, { status: st }));
+  global.fetch = rep(200, zlib.gzipSync('{"a":1}')); eq('gzip 풀기', await C.getGz('x'), { a: 1 }); global.fetch = rep(200, '{"a":2}'); eq('이미 풀려 온 것', await C.getGz('x'), { a: 2 }); global.fetch = rep(404, ''); eq('404 → null', await C.getGz('x'), null);
+  for (const st of [500, 403, 429]) { global.fetch = rep(st, ''); t(st + ' 은 빈 자료가 아니라 오류', await C.getGz('x').then(() => false, () => true)); } global.fetch = rep(200, '{'); t('깨진 자료는 오류', await C.getGz('x').then(() => false, () => true)); global.fetch = of;
+  console.log(`allbld: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);
+})();

@@ -1,0 +1,51 @@
+/* 전국 건물 시험용 가짜 표본(실제 건물·실제 지번 아님 — 번지 9000번대는 지어낸 것) + 시험 서버. tools/allbld-test.js · tools/allbld-e2e-test.js 가 함께 씀 */
+'use strict';
+const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), C = require('../assets/allbld-core.js');
+const ROOT = path.join(__dirname, '..'), AT = { lat: 37.5243, lng: 127.0487 }, BJ = '1168010400';       // 강남구 청담동 자리
+const KEEP = ['id', 'pnu', 'k', 'nm', 'use', 'str', 'yr', 'plat', 'ba', 'tot', 'bcr', 'far', 'h', 'fu', 'fd', 'p', 'm', 'q'];      // m 을 일부러 가운데에 — 칸 자리를 숫자로 고정하지 않았는지 함께 봄
+const TX = Math.floor(C.wx(AT.lng)), TY = Math.floor(C.wy(AT.lat)), U = Math.floor((C.wx(AT.lng) - TX) * 4096), V = Math.floor((C.wy(AT.lat) - TY) * 4096);
+const sq = (x, y, w, h) => [x, y, x, y + h, x + w, y + h, x + w, y];
+/** 표본 칸: 가운데(U, V)에 이름 붙은 건물 몇 동 + 둘레에 채우는 건물 n동 */
+function sample(n) {
+  const r = [], s = [], add = (o, x, y, p) => { const L = C.toLL(TX, TY, x, y), pnu = o.pnu === undefined ? C.pnuOf(BJ, o.lot) : o.pnu;
+    r.push([o.id, pnu, o.k, o.nm || '', o.use || '', '', o.yr || null, o.plat || null, o.ba || null, o.tot || null, null, null, null, o.fu || null, o.fd || null, p, o.m || null, o.q || 0]);
+    s.push([o.id, pnu.slice(0, 10), o.lot, o.nm || '', +L.lng.toFixed(6), +L.lat.toFixed(6), o.k]); };
+  for (const [i, dx] of [[1, -120], [2, -80], [3, -40]]) add({ id: 'A' + i, lot: '9001', k: 'apt', nm: `가짜아파트 10${i}동`, use: '아파트', yr: 2004, fu: 15, fd: 2, tot: 9876.5, ba: 700, plat: 21000 }, U + dx + 13, V - 90, sq(U + dx, V - 120, 26, 60));
+  add({ id: 'V1', lot: '9002-3', k: 'villa', nm: '가짜빌라', use: '다세대주택', yr: 1998, fu: 4, fd: 1, tot: 620.4, ba: 160, plat: 264 }, U + 50, V - 90, sq(U + 36, V - 104, 28, 28));
+  add({ id: 'N1', lot: '9003', k: 'none', yr: 1987, fu: 2, tot: 140.2, plat: 120 }, U + 13, V + 13, sq(U, V, 26, 26));                                                                   // 용도 빈칸·거래 없음
+  add({ id: 'B1', lot: '9004-1', k: 'bld', nm: '아주아주아주아주긴이름의가짜근린생활시설복합빌딩 별관동', use: '제2종근린생활시설', yr: 2019, fu: 7, fd: 3, tot: 3210, ba: 410.25, plat: 655.1 }, U + 70, V + 5, [U + 50, V, U + 50, V + 40, U + 90, V + 40, U + 90, V, U + 78, V, U + 78, V + 26, U + 62, V + 26, U + 62, V]);   // ㄷ자
+  add({ id: 'Q1', lot: '9005', k: 'none', q: 1 }, U - 50, V + 20, sq(U - 51, V + 19, 2, 2));                                                                                               // 모양이 깨져 자리만
+  add({ id: 'O1', lot: '산9-1', k: 'house', use: '단독주택', pnu: '2811010100200090001', yr: 1975, fu: 1, tot: 66 }, U - 90, V + 20, sq(U - 100, V + 10, 20, 20));                       // 없어진 법정동코드
+  add({ id: 'M1', lot: '9006', k: 'fac', nm: '가짜떨어진공장', use: '공장', yr: 2001, fu: 2, tot: 900, m: [sq(U + 40, V + 70, 24, 24)] }, U + 12, V + 82, sq(U, V + 70, 24, 24));                       // 떨어진 두 동이 한 건물
+  add({ id: 'H1', lot: '9007', k: 'bld', nm: '가짜안마당건물', use: '업무시설', yr: 2010, fu: 5, tot: 4000, m: [sq(U - 64, V + 66, 28, 28)] }, U - 74, V + 80, sq(U - 80, V + 50, 60, 60));                 // 가운데가 뚫린 건물
+  const side = Math.ceil(Math.sqrt(n || 0)), g = 4096 / Math.max(1, side);
+  for (let i = 0; i < (n || 0); i++) { const x = Math.floor((i % side) * g), y = Math.floor(Math.floor(i / side) * g), w = Math.max(6, Math.floor(g * .62)); if (Math.abs(x - U) < 150 && Math.abs(y - V) < 150) continue;
+    add({ id: 'F' + i, lot: `${9100 + (i % 800)}-${1 + Math.floor(i / 800)}`, k: i % 9 ? 'none' : 'house', use: i % 9 ? '' : '단독주택', yr: 1970 + i % 50, fu: 1 + i % 5, tot: 80 + i % 300, plat: 100 + i % 90 }, x + w / 2, y + w / 2, [x, y, x, y + w, x + w - 2, y + w, x + w - 2, y + w - 2, x + w, y + w - 2, x + w, y + 2, x + w - 1, y]); }
+  return { tile: { k: KEEP, r }, s, u: [['U1', BJ, '9009', '가짜위치미확인주택', 'house', '위치가 그 시·군·구 경계 밖']] };
+}
+const MON = Array.from({ length: 36 }, (_, i) => String((2023 + Math.floor((11 + i) / 12)) * 100 + (11 + i) % 12 + 1));
+const DATA = {
+  'index.json': { updated: '2026-12-30', months: MON, dataTo: '202611', sido: [{ id: 's00', name: '서울특별시', short: '서울', units: 1, xy: 's00_xy.json', price: 'price/s00.json', punits: 1, r: {} }], sgg: { 11680: { sido: '서울특별시', name: '강남구', s: MON.map(() => 8000), c: MON.map(() => 9) }, 11380: { sido: '서울특별시', name: '은평구', s: MON.map(() => 4000), c: MON.map(() => 9) } } },
+  's00.json': { units: [] }, 's00_xy.json': { xy: {} }, 'price/s00.json': { units: [] },
+  'pmap/index.json': { v: '1', g: { 11680: [127.01, 37.46, 127.12, 37.54, 1] } },
+  'pmap/11680.json': { v: '1', g: '11680', d: [['청담동', '가짜아파트', '9001', +C.toLL(TX, TY, U - 67, V - 90).lng.toFixed(5), +C.toLL(TX, TY, U - 67, V - 90).lat.toFixed(5), [['84㎡대', 84.9, 30, [13000, 13100, 13200], 1, 35, 2, 13200, [[20261116, 84.9, 195000], [20261107, 84.9, 199500]]]], {}]] },
+  'villa/11680.json': { b: [{ n: '가짜빌라', d: '청담동', j: '9002-3', y: 1998, t: '다세대', p: 52500, a: 67.5, l: 33.3, dt: '20261109', tr: [['20261109', 52500, 67.5, 33.3, '2', 1]] }] }
+};
+const gz = o => zlib.gzipSync(JSON.stringify(o));
+/** 시험 서버. o = {on, n(채우는 건물 수), fail(경로) → 상태 코드|0, delay(ms), root} → {url, hits:[받은 경로], close} */
+function serve(o) {
+  o = o || {}; const S = sample(o.n || 0), hits = [], B = { [`t/14/${TX}/${TY}`]: gz(S.tile), 's/11680': gz(S.s), 'u/11680': gz(S.u), 's/11380': gz([['E1', '1138010900', '9003', '은평가짜주택', 126.913, 37.5975, 'house']]) };
+  const TY_ = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
+  const srv = http.createServer((q, r) => {
+    const u = decodeURIComponent(q.url.split('?')[0]); hits.push(u); const end = (c, t, b) => setTimeout(() => { r.writeHead(c, { 'content-type': t }); r.end(b); }, /^\/bld\//.test(u) ? o.delay || 0 : 0), bad = o.fail && o.fail(u, hits);
+    if (bad) return end(bad, 'text/plain', '');
+    let m = /^\/bld\/(.*)\.json\.gz$/.exec(u); if (m) return B[m[1]] ? end(200, 'application/gzip', B[m[1]]) : end(404, 'text/plain', '');
+    m = /^\/jangdaejang-data\/data\/(.*)$/.exec(u); if (m) return DATA[m[1]] ? end(200, 'application/json', JSON.stringify(DATA[m[1]])) : end(404, 'text/plain', '');
+    if (!u.startsWith('/jangdaejang-calc/')) return end(404, 'text/plain', '');
+    const root = o.root || ROOT; let f = path.join(root, u.slice(18)); if (u.endsWith('/')) f = path.join(f, 'index.html'); if (!f.startsWith(root) || !fs.existsSync(f) || !fs.statSync(f).isFile()) return end(404, 'text/plain', '');
+    let b = fs.readFileSync(f); if (/assets\/config\.js$/.test(f)) { b = String(b).replace(/KAKAO_JS_KEY: '[^']*'/, "KAKAO_JS_KEY: ''"); if (o.on) b = b.replace('ALLBLD_ENABLED: false', 'ALLBLD_ENABLED: true').replace("ALLBLD_DATA: ''", "ALLBLD_DATA: '/bld/'"); }
+    end(200, TY_[path.extname(f)] || 'application/octet-stream', b);
+  });
+  return new Promise(ok => srv.listen(0, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${srv.address().port}/jangdaejang-calc/map/`, hits, close: () => { srv.closeAllConnections && srv.closeAllConnections(); srv.close(); } })));
+}
+module.exports = { AT, BJ, TX, TY, U, V, KEEP, sample, serve, DATA };

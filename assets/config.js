@@ -154,6 +154,8 @@ window.JDJ_SITE = {
   PAY_REVIEW: true,   // 2026-12-09 14:40 대표: 카드사 심사 신청 준비(심사 대상 리포트 실제 KCP 결제창 검증) — 서버 KCP_REVIEW_OPEN=true 일 때만 실제로 열림
   ADS_PROTO: false,
   LEADS_ENABLED: false,
+  ALLBLD_ENABLED: false,   // 전국 모든 건물(지도·지번 찾기) — 자료 공개 전이라 꺼 둠. 켜는 날은 대표 허락 뒤 아래 주소와 함께
+  ALLBLD_DATA: '',         // 건물 자료 폴더 주소(끝에 / — 그 아래 t/14/… · s/… · u/…). 비어 있으면 켜도 꺼진 것과 같음
   GUARD: { freeHomes: 1, freeHomesSubscriber: 3, extra: 900, read: 1500, maxMonths: 3, freeMaxMonths: 24 }
 };
 /* 미래가치 2차 출시(대표 12/04·12/18) — 창 제목·검색 설명(meta·ld+json)은 1차 화면에 맞춘 글이 기본이고, 미래가치를 켜면(FUTURE_ENABLED · ?preview=fv · jdj_fv_preview=1)

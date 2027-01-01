@@ -1,0 +1,279 @@
+/* 전국 모든 건물(거래가 없는 건물 포함) — 지도 칸·검색 색인을 읽고 계산하는 부분(화면 그리기는 assets/allbld.js)
+   대표 2026-12-30 '거래가 있는 곳만이 아니라 모든 건물이 지도와 검색에 나와야 한다' · 2027-01-01 '전국 모든 건물이 들어간 뒤 출시'
+   자료(엔진 scripts/master_bld.py — 국토교통부 GIS건물통합정보, CC BY):
+     t/14/{x}/{y}.json.gz  지도 칸 {k:[칸 이름], r:[건물…]} — 모양 p 는 칸 안 0~4096 정수(칸 경계에 걸친 건물은 그 밖으로도 나감), q 1 = 모양이 깨져 자리만 맞음
+                           m = 나머지 고리 [[x,y,…],…](떨어진 동·안쪽 구멍, 없을 수 있음) — p 와 m 을 짝수-홀수 규칙으로 함께 봄
+     s/{시군구}.json.gz    검색 색인 [[건물 번호, 법정동코드, 지번, 이름, 경도, 위도, 유형]…]
+     u/{시군구}.json.gz    위치 미확인 건물 [[건물 번호, 법정동코드, 지번, 이름, 유형, 까닭]…] — 지도에 찍지 않음
+   지키는 것: ① 값은 원본 그대로, 빈칸은 '확인 중'(짐작해 채우지 않음) ② 기존 거래 표시와는 공식 필지번호(법정동코드 + 산 여부 + 본번 + 부번)가 똑같을 때만 잇고, 이름·거리로 잇지 않음
+             ③ 가려진 지번(1**)은 읽지도 되살리지도 않음
+   자료 주소·켜기는 assets/config.js 한 곳(ALLBLD_ENABLED · ALLBLD_DATA). window.JDJ_ALLBLDC / node require — 시험 tools/allbld-test.js */
+(function (root) {
+  'use strict';
+  const Z = 14, EXT = 4096, N = 2 ** Z, PY = 3.305785;
+  const ZOOM = 17;                                       // 이보다 멀면 건물이 점처럼 작아 그리지도 받지도 않음
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+  /* ---------- 켜기·주소(한 곳) ---------- */
+  /** 설정 → 자료 주소(끝에 / 포함) | ''(꺼짐). 스위치가 꺼졌거나 주소가 비었거나 이상하면 꺼짐 */
+  function base(cfg) {
+    const u = String((cfg && cfg.ALLBLD_DATA) || '').trim();
+    if (!cfg || cfg.ALLBLD_ENABLED !== true || !(/^https:\/\/[a-z0-9.-]+(:\d+)?\/[^?#]*$/i.test(u) || /^\/(?!\/)[^?#]*$/.test(u))) return '';
+    return u.replace(/\/*$/, '/');
+  }
+
+  /* ---------- 자리 계산 ---------- */
+  const wx = lng => (lng + 180) / 360 * N;
+  const wy = lat => { const s = Math.min(Math.max(Math.sin(lat * Math.PI / 180), -.9999), .9999); return (.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * N; };
+  /** 칸 (x, y) 안 (px, py) → {lat, lng} */
+  const toLL = (x, y, px, py) => ({ lng: (x + px / EXT) / N * 360 - 180, lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + py / EXT) / N))) * 180 / Math.PI });
+  const keyOf = (x, y) => x + '/' + y;
+  /** 화면 상자에 걸친 칸 [{x, y, key}] — 가운데에서 가까운 순. 경계 밖으로 조금 나온 건물까지(약 100m) */
+  function tilesIn(bb, max) {
+    const m = .04, x0 = Math.floor(wx(bb.w) - m), x1 = Math.floor(wx(bb.e) + m), y0 = Math.floor(wy(bb.n) - m), y1 = Math.floor(wy(bb.s) + m), out = [];
+    if (![x0, x1, y0, y1].every(Number.isFinite) || (x1 - x0 + 1) * (y1 - y0 + 1) > (max || 30)) return [];
+    const cx = (wx(bb.w) + wx(bb.e)) / 2 - .5, cy = (wy(bb.n) + wy(bb.s)) / 2 - .5;
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) out.push({ x, y, key: keyOf(x, y), d: (x - cx) ** 2 + (y - cy) ** 2 });
+    return out.sort((a, b) => a.d - b.d);
+  }
+
+  /* ---------- 지번·필지번호 ---------- */
+  /** 필지번호 19자리 → {bjd, san, main, sub, lot} | null(빈칸·일반 지번도 산도 아닌 특수 지번은 지번 글자를 만들지 않음) */
+  function parsePnu(p) {
+    const m = /^(\d{10})([12])(\d{4})(\d{4})$/.exec(String(p || '')); if (!m || !+m[3]) return null;
+    const o = { bjd: m[1], san: m[2] === '2', main: +m[3], sub: +m[4] }; o.lot = (o.san ? '산' : '') + o.main + (o.sub ? '-' + o.sub : ''); return o;
+  }
+  /** 지번 글자 → '135-9'·'산10-2' | ''(가린 지번 '1**'·블록 등은 읽지 않음) */
+  function normLot(s) {
+    const m = /^(산)?\s*(\d{1,4})(?:\s*-\s*(\d{1,4}))?\s*(?:번지)?$/.exec(String(s == null ? '' : s).trim());
+    return m && +m[2] ? (m[1] ? '산' : '') + +m[2] + (+m[3] ? '-' + +m[3] : '') : '';
+  }
+  /** 법정동코드 10자리 + 지번 글자 → 필지번호 | '' */
+  function pnuOf(bjd, lot) {
+    const t = normLot(lot), m = /^(산)?(\d+)(?:-(\d+))?$/.exec(t); if (!/^\d{10}$/.test(bjd || '') || !m) return '';
+    return bjd + (m[1] ? '2' : '1') + m[2].padStart(4, '0') + String(m[3] || 0).padStart(4, '0');
+  }
+
+  /* ---------- 법정동 이름표(assets/bjd-code.json) ---------- */
+  const flat = s => String(s || '').replace(/\s+/g, '');
+  function names(T) {
+    const by = {}, rev = {};
+    const load = g => { if (by[g]) return by[g]; const a = by[g] = new Map(), r = rev[g] = new Map();
+      for (const x of String((T.c && T.c[g]) || '').split('|')) if (x) { const c = g + x.slice(0, 5), n = x.slice(5), k = flat(n); a.set(c, n); r.set(k, r.has(k) ? '' : c); }   // 같은 시·군·구에 같은 이름이 둘이면 잇지 않음
+      return a; };
+    const sdOf = g => (T.sd && T.sd[g.slice(0, 2)]) || '';
+    return {
+      T, sggs: Object.keys(T.g || {}),
+      sgg: g => T.g[g] || '',
+      /** 시·군·구 전체 이름 '서울특별시 강남구'(세종은 한 번만) */
+      place: g => { const s = sdOf(g), n = T.g[g] || ''; return n && n !== s ? (s + ' ' + n).trim() : s; },
+      list: g => load(g),
+      /** 법정동코드 → '청담동' | ''(없어진 코드는 이름을 짐작하지 않음) */
+      dong: c => load(String(c).slice(0, 5)).get(String(c)) || '',
+      /** 시·군·구 + 동 이름(글자가 똑같을 때만) → 법정동코드 | '' */
+      code: (g, dong) => { load(g); return rev[g].get(flat(dong)) || ''; }
+    };
+  }
+  /** 기존 거래 항목(시·군·구 코드·동 이름·공개된 지번) → 필지번호 | '' */
+  const pnuFor = (NM, code, dong, jibun) => NM ? pnuOf(NM.code(String(code || ''), dong), jibun) : '';
+
+  /* ---------- 칸 풀기 ---------- */
+  const NEED = ['id', 'pnu', 'k', 'nm', 'use', 'p'];
+  /** 건물 줄 → 고리 목록 [p, …m]. 칸 자리는 늘 이름(k)으로 찾고, m 칸이 없거나 비었으면 p 하나 */
+  const ringsOf = (row, c) => { const m = c.m == null ? null : row[c.m]; return Array.isArray(m) && m.length ? [row[c.p]].concat(m.filter(a => Array.isArray(a) && a.length >= 6)) : [row[c.p]]; };
+  /** 칸 문서 → {x, y, n, r(건물 줄), c(칸 이름 → 자리), box(Int32 왼·위·오·아래)} — 모양이 다르면 멈춤(엉뚱한 값을 보여 주지 않음) */
+  function decode(doc, x, y, tidy) {
+    if (!doc || !Array.isArray(doc.k) || !Array.isArray(doc.r) || NEED.some(k => doc.k.indexOf(k) < 0)) throw new Error('건물 칸 모양이 다름');
+    const c = {}; doc.k.forEach((k, i) => { c[k] = i; });
+    const r = doc.r, n = r.length, box = new Int32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      let a = 1e9, b = 1e9, d = -1e9, e = -1e9;
+      for (const p of ringsOf(r[i], c)) for (let j = 0; j + 1 < p.length; j += 2) { const u = p[j], v = p[j + 1]; if (u < a) a = u; if (u > d) d = u; if (v < b) b = v; if (v > e) e = v; }
+      box[i * 4] = a; box[i * 4 + 1] = b; box[i * 4 + 2] = d; box[i * 4 + 3] = e;
+      if (tidy && String(r[i][c.nm]).indexOf('(') >= 0) r[i][c.nm] = tidy(r[i][c.nm]);
+    }
+    return { x, y, n, r, c, box };
+  }
+  /** 건물 줄 → 이름 붙은 칸 */
+  const rowOf = (t, i) => { const o = { _i: i }; for (const k in t.c) o[k] = t.r[i][t.c[k]]; return o; };
+  function inside(px, py, p) {
+    let r = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const y1 = p[i + 1], y2 = p[j + 1]; if ((y1 > py) !== (y2 > py) && px < (p[j] - p[i]) * (py - y1) / (y2 - y1) + p[i]) r = !r; }
+    return r;
+  }
+  function edge2(px, py, p) {
+    let m = Infinity; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const dx = p[i] - p[j], dy = p[i + 1] - p[j + 1], q = dx * dx + dy * dy, t = q ? Math.max(0, Math.min(1, ((px - p[j]) * dx + (py - p[j + 1]) * dy) / q)) : 0, a = p[j] + t * dx - px, b = p[j + 1] + t * dy - py, d = a * a + b * b; if (d < m) m = d; }
+    return m;
+  }
+  const areaOf = p => { let a = 0; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) a += p[j] * p[i + 1] - p[i] * p[j + 1]; return Math.abs(a / 2); };
+  /** 여러 고리를 함께 본 안쪽(짝수-홀수) · 가장 가까운 가장자리 · 넓이(구멍은 뺌) */
+  const insideR = (px, py, R) => R.reduce((s, p) => s !== inside(px, py, p), false);
+  const edgeR = (px, py, R) => R.reduce((m, p) => Math.min(m, edge2(px, py, p)), Infinity);
+  const areaR = R => R.length === 1 ? areaOf(R[0]) : R.reduce((s, p, i) => s + areaOf(p) * (R.reduce((n, o, j) => n + (j !== i && inside(p[0], p[1], o) ? 1 : 0), 0) % 2 ? -1 : 1), 0);
+  /** 누른 자리의 건물: 품은 건물 가운데 가장 작은 것, 없으면 tol(칸 단위) 안에서 가장 가까운 것 → {t, i} | null */
+  function hit(tiles, lat, lng, tol) {
+    let best = null, near = null; tol = tol || 0;
+    for (const t of tiles) {
+      const px = (wx(lng) - t.x) * EXT, py = (wy(lat) - t.y) * EXT, B = t.box;
+      for (let i = 0; i < t.n; i++) {
+        const k = i * 4; if (px < B[k] - tol || px > B[k + 2] + tol || py < B[k + 1] - tol || py > B[k + 3] + tol) continue;
+        const R = ringsOf(t.r[i], t.c);
+        if (insideR(px, py, R)) { const a = areaR(R); if (!best || a < best.a) best = { t, i, a }; }
+        else if (!best) { const d = edgeR(px, py, R); if (d <= tol * tol && (!near || d < near.d)) near = { t, i, d }; }
+      }
+    }
+    const h = best || near; return h ? { t: h.t, i: h.i } : null;
+  }
+
+  /* ---------- 받기: 묶음(gzip) 풀기 · 취소 · 다시 시도 · 한정된 보관 ---------- */
+  async function unzip(buf) {
+    const u = new Uint8Array(buf);
+    if (u[0] === 0x1f && u[1] === 0x8b) {
+      if (typeof DecompressionStream === 'function') return JSON.parse(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+      const e = new Error('이 브라우저는 묶음 자료를 풀지 못함'); e.final = true; throw e;
+    }
+    return JSON.parse(new TextDecoder('utf-8').decode(u));      // 서버가 이미 풀어 보낸 경우
+  }
+  /** 파일 하나 → 문서 | null(그 파일이 없음 = 404). 그 밖의 실패는 오류(빈 자료로 보지 않음) */
+  async function getGz(url, signal, ms) {
+    const ac = new AbortController(), off = () => ac.abort(), t = setTimeout(off, ms || 20000);
+    if (signal) { if (signal.aborted) ac.abort(); else signal.addEventListener('abort', off, { once: true }); }
+    try {
+      const r = await fetch(url, { signal: ac.signal }); if (r.status === 404) return null;
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return await unzip(await r.arrayBuffer());
+    } finally { clearTimeout(t); if (signal) signal.removeEventListener('abort', off); }
+  }
+  /** 지도 칸 창고. o = {get(key, signal) → 문서|null, decode(doc, key), onChange, conc(동시에), maxTiles, maxRows, tries, wait(ms)} */
+  function store(o) {
+    const M = new Map(), conc = o.conc || 4, tries = o.tries || 3, wait = o.wait || (n => 800 * 2 ** n);
+    let want = [], set = new Set(), run = 0, clock = 0;
+    const tell = () => { if (o.onChange) o.onChange(); };
+    function trim() {
+      const ok = () => [...M].filter(([, v]) => v.st === 'ok' || v.st === 'none'), rows = a => a.reduce((s, [, v]) => s + (v.t ? v.t.n : 0), 0);
+      let a = ok(), n = rows(a); const old = a.filter(([k]) => !set.has(k)).sort((p, q) => p[1].used - q[1].used);      // 지금 보는 칸은 지우지 않음
+      for (const [k, v] of old) { if (a.length <= (o.maxTiles || 12) && n <= (o.maxRows || 60000)) break; n -= v.t ? v.t.n : 0; M.delete(k); a = ok(); }
+    }
+    function pump() {
+      for (const k of want) {
+        if (run >= conc) return;
+        const v = M.get(k); if (v) continue;
+        const e = { st: 'wait', ac: new AbortController(), n: 0, used: ++clock }; M.set(k, e); load(k, e);
+      }
+    }
+    async function load(k, e) {
+      run++;
+      try {
+        const d = await o.get(k, e.ac.signal); if (M.get(k) !== e) return;
+        if (d === null) e.st = 'none'; else { e.t = o.decode(d, k); e.st = 'ok'; }
+      } catch (err) {
+        if (M.get(k) !== e || e.ac.signal.aborted) { if (M.get(k) === e) M.delete(k); return; }      // 이동해서 취소한 것은 실패가 아님
+        if (!err.final && ++e.n < tries) { e.st = 'again'; e.tm = setTimeout(() => { if (M.get(k) !== e) return; if (!set.has(k)) { M.delete(k); return; } e.st = 'wait'; load(k, e); }, wait(e.n - 1)); }
+        else { e.st = 'err'; e.final = !!err.final; }
+      } finally { run--; if (M.get(k) === e) { e.used = ++clock; trim(); tell(); } pump(); }
+    }
+    return {
+      /** 지금 필요한 칸(가까운 순). 필요 없어진 칸은 받기를 그만둠 */
+      want(keys) {
+        want = keys.slice(); set = new Set(want);
+        for (const [k, v] of M) { if (set.has(k)) { v.used = ++clock; continue; } if (v.st === 'wait') { M.delete(k); v.ac.abort(); } else if (v.st === 'again') { clearTimeout(v.tm); M.delete(k); } else if (v.st === 'err') M.delete(k); }
+        trim(); pump();
+      },
+      get: k => M.get(k) || null,
+      tiles: () => want.map(k => M.get(k)).filter(v => v && v.t).map(v => v.t),
+      retry() { for (const k of want) { const v = M.get(k); if (v && v.st === 'err') M.delete(k); } pump(); tell(); },
+      stat: () => { const c = { want: want.length, wait: 0, err: 0, none: 0, ok: 0, kept: 0, rows: 0, old: false }; for (const k of want) { const v = M.get(k), s = v ? v.st : 'wait'; c[s === 'again' ? 'wait' : s]++; if (v && v.final) c.old = true; } for (const v of M.values()) if (v.t) { c.kept++; c.rows += v.t.n; } return c; }
+    };
+  }
+
+  /* ---------- 찾기 ---------- */
+  const LOT_END = /(?:^|\s|(?<=[동리가로읍면]))(산\s*)?(\d{1,4})(?:\s*-\s*(\d{1,4}))?\s*(?:번지)?$/;
+  const SFX = /(특별자치시|특별자치도|특별시|광역시|시|군|구)$/;
+  /** 찾는 말 → {lot, gs:[시·군·구], codes: Map(시·군·구 → Set(법정동코드)|null=전체), name(남은 말), raw}
+      lot 이 있는데 동·리 이름을 알아듣지 못하면 이름으로 봄('은마 12'처럼) */
+  function parse(text, NM) {
+    const raw = String(text || '').trim().replace(/\s+/g, ' ').slice(0, 60), m = LOT_END.exec(raw), lot = m ? normLot((m[1] ? '산' : '') + m[2] + (m[3] ? '-' + m[3] : '')) : '';
+    const read = s => place(s, NM), A = lot ? read(raw.slice(0, m.index).trim()) : null;
+    if (A && !A.rest.length) return { lot, gs: A.gs, codes: A.codes, name: '', raw, here: !A.any, dong: A.dong };
+    const B = read(raw); return { lot: '', gs: B.gs, codes: B.codes, name: B.rest.join(' '), raw, here: !B.any, dong: B.dong };
+  }
+  function place(s, NM) {
+    const go = useSido => {
+      let gs = NM.sggs, codes = null, any = false, dong = false; const rest = [], q = s ? s.split(' ') : [];
+      const sidoOf = w => Object.keys(NM.T.sd).filter(k => { const f = NM.T.sd[k]; return f === w || f.replace(/(특별자치시|특별자치도|통합특별시|특별시|광역시|도)$/, '') === w || (SIDO[k] || []).includes(w); });
+      while (q.length) {
+        const w = q.shift();
+        if (useSido && !any) { const k = sidoOf(w); if (k.length) { gs = gs.filter(g => k.includes(g.slice(0, 2))); any = true; continue; } }
+        if (!dong) { const h = gs.filter(g => { const n = NM.sgg(g); return flat(n) === w || n.split(' ').some(p => p === w || (p.length >= 3 && p.replace(SFX, '') === w)); });
+          if (h.length) { gs = h; any = true; continue; } }
+        const D = new Map(); for (const g of gs) { const prev = codes && codes.get(g), set = new Set(); for (const [c, n] of NM.list(g)) if ((!prev || prev.has(c)) && (flat(n) === w || n.split(' ').includes(w))) set.add(c); if (set.size) D.set(g, set); }
+        if (D.size) { codes = D; gs = [...D.keys()]; any = true; dong = true; continue; }
+        /* 붙여 쓴 말('강남구청담동'): 앞쪽이 시·군·구나 읍·면 이름이면 떼어 다시 봄 */
+        const cut = [...w.matchAll(/[시군구읍면](?=.{2,})/g)].map(x => x.index + 1).find(i => { const a = w.slice(0, i), b = w.slice(i); return gs.some(g => (NM.sgg(g).split(' ').includes(a) || flat(NM.sgg(g)) === a || [...NM.list(g).values()].some(n => n.split(' ')[0] === a)) && (/[동리가로읍면구군]$/.test(b))); });
+        if (cut) { q.unshift(w.slice(0, cut), w.slice(cut)); continue; }
+        rest.push(w);
+      }
+      return { gs: any ? gs : [], codes, rest, any, dong };
+    };
+    const a = go(true); if (!a.rest.length || !a.any) return a;
+    const b = go(false); return b.any && b.rest.length < a.rest.length ? b : a;      // '광주 오포읍'처럼 시·도와 이름이 같은 시
+  }
+  const SIDO = { 12: ['광주', '전남', '광주광역시', '전라남도'], 43: ['충북'], 44: ['충남'], 47: ['경북'], 48: ['경남'], 51: ['강원도'], 52: ['전북', '전라북도'], 50: ['제주도'] };
+  const normNm = s => flat(s).toLowerCase();
+  /** 한 시·군·구 색인에서 찾기 → {list:[{id, bjd, lot, nm, lng, lat, k, why, lotless}], n(전체 수)} — S = s/ 줄, U = u/ 줄(위치 미확인) */
+  function find(S, U, q, g, lim) {
+    const cs = q.codes && q.codes.get(g), nq = normNm(q.name), out = [[], [], [], []]; let n = 0; lim = lim || 12;
+    const main = q.lot && q.lot.indexOf('-') < 0 ? q.lot + '-' : '';
+    const see = (r, u) => {
+      if (cs && !cs.has(r[1])) return;
+      let rank;
+      if (q.lot) { const l = normLot(r[2]); rank = l === q.lot ? 0 : main && l.startsWith(main) ? 2 : -1; }
+      else if (nq) { const x = normNm(r[3]); rank = !x ? -1 : x === nq ? 0 : x.startsWith(nq) ? 1 : x.indexOf(nq) > 0 ? 2 : -1; }
+      else rank = -1;
+      if (rank < 0) return;
+      n++; if (out[rank].length < 400) out[rank].push(u ? { id: r[0], bjd: r[1], lot: r[2], nm: r[3], lng: null, lat: null, k: r[4], why: r[5] } : { id: r[0], bjd: r[1], lot: r[2], nm: r[3], lng: r[4], lat: r[5], k: r[6] });
+    };
+    for (const r of S || []) see(r, false); for (const r of U || []) see(r, true);
+    const exact = q.lot && out[0].length; if (exact) { out[2].length = 0; n = out[0].length; }      // 부번까지 맞는 건물이 있으면 그것만(기존 지번 찾기와 같은 규칙)
+    const key = a => { const m = /^(산)?(\d+)(?:-(\d+))?/.exec(normLot(a.lot)) || []; return (+m[2] || 0) * 1e4 + (+m[3] || 0); };
+    for (const a of out) a.sort((x, y) => key(x) - key(y));
+    return { list: [].concat(...out).slice(0, lim), n };
+  }
+
+  /* ---------- 글자 ---------- */
+  const KIND = { apt: '아파트', villa: '빌라(연립·다세대)', offi: '오피스텔', house: '단독·다가구', fac: '공장·창고', multi: '공동주택', bld: '상가·업무 등 건물', etc: '그 밖의 건물', none: '' };
+  const WAIT = '용도 확인 중';
+  const kindT = k => KIND[k] || WAIT;
+  const int = v => v != null && isFinite(v) && v > 0 ? Math.round(v) : 0;
+  const m2 = v => v > 0 ? `${(Math.round(v * 10) / 10).toLocaleString('ko-KR')}㎡(약 ${Math.max(.1, v / PY >= 10 ? Math.round(v / PY) : Math.round(v / PY * 10) / 10).toLocaleString('ko-KR')}평)` : '';
+  /** 지번 주소 {full, short, ok} — 이름표에 없는 코드(없어진 법정동)면 동 이름을 비워 두고 밝힘. g = 지금 시·군·구(색인 파일 이름) */
+  function addr(NM, bjd, lot, g) {
+    const sg = g || String(bjd || '').slice(0, 5), dong = NM ? NM.dong(bjd) : '', pl = NM ? NM.place(sg) : '', l = normLot(lot) || String(lot || '').trim();
+    return { full: [pl, dong || '법정동 이름 확인 중', l || '지번 확인 중'].filter(Boolean).join(' '), short: [dong, l].filter(Boolean).join(' '), ok: !!(pl && dong && normLot(lot)) };
+  }
+  /** 건물 카드 내용 {title, where, rows:[[이름, 값, 덧붙임]], note} — b = 지도 칸 줄 또는 색인 줄(loc 'no' = 위치 확인 중, part = 상세를 아직 못 받음) */
+  function card(b, NM, g) {
+    const p = parsePnu(b.pnu), A = addr(NM, b.bjd || (p && p.bjd) || '', b.lot || (p && p.lot) || '', g), W = b.part ? '불러오는 중이에요' : '확인 중', use = String(b.use || '').trim();
+    const up = int(b.fu), dn = int(b.fd), ar = [['연면적', m2(b.tot), '모든 층을 더한 넓이'], ['건축면적', m2(b.ba), '건물이 땅을 차지한 넓이'], ['대지면적', m2(b.plat), '건물이 있는 땅 넓이']].filter(x => x[1]);
+    const nm = String(b.nm || '').trim();
+    return { title: nm || A.short || '이름 없는 건물', where: A, rows: [
+      ['지번 주소', A.full, ''],
+      ['위치', b.loc === 'no' ? '위치 확인 중' : '', b.loc === 'no' ? '공식 자료의 좌표가 주소와 맞지 않아 지도에는 아직 표시하지 않았어요' : ''],
+      ['용도', use || (KIND[b.k] || (b.part ? W : WAIT)), use && KIND[b.k] && b.k !== 'etc' && use !== KIND[b.k] ? KIND[b.k] : use || b.k !== 'multi' ? '' : '아파트인지 빌라인지 확인 중'],
+      ['준공연도', b.yr ? b.yr + '년' : W, ''],
+      ['층수', up || dn ? [up ? `지상 ${up}층` : '', dn ? `지하 ${dn}층` : ''].filter(Boolean).join(' · ') : W, '']
+    ].concat(ar.length ? ar : [['면적', W, '']]).filter(r => r[1]), note: b.q ? '건물 모양 자료가 없어 지도에는 자리만 점으로 표시했어요.' : '' };
+  }
+  /** 거래 유무 문장. st: 'wait' | 'err'(자료를 다 확인하지 못함) | 'old'(예전 행정구역 코드라 견줄 수 없음) | 'ok' + list[{t, s}] */
+  function dealText(st, list) {
+    const mask = '단독·다가구·통건물·공장 매매는 국토교통부가 지번을 가려 공개해서, 이 건물 거래인지 확인할 수 없어요.';
+    if (st === 'wait') return { t: '확인하고 있어요…', s: '' };
+    if (st === 'old') return { t: '확인 중', s: '주소가 바뀐 곳이라 공식 주소가 확인된 뒤에 거래를 찾아 드려요.' };
+    if (list && list.length) return { t: '신고된 거래가 있어요', s: list.map(x => x.t + (x.s ? ' ' + x.s : '')).join(' · ') + (st === 'err' ? ' · 일부 거래 자료는 불러오지 못했어요' : ''), yes: true };
+    if (st === 'err') return { t: '거래 자료를 불러오지 못했어요', s: '', retry: true };
+    return { t: '신고된 거래를 찾지 못했어요', s: '이 지번으로 공개된 실거래 기준이에요. ' + mask };
+  }
+
+  const API = { Z, EXT, ZOOM, esc, base, wx, wy, toLL, keyOf, tilesIn, parsePnu, normLot, pnuOf, names, pnuFor, decode, ringsOf, rowOf, inside, insideR, hit, unzip, getGz, store, parse, find, KIND, WAIT, kindT, m2, addr, card, dealText };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  else root.JDJ_ALLBLDC = API;
+})(typeof window !== 'undefined' ? window : globalThis);
