@@ -115,7 +115,7 @@
     const last = months.length - 1, from = months[Math.max(0, last - 5)], to = months[last];
     const med = a => { const v = a.filter(x => x > 0).sort((x, y) => x - y); return v.length ? (v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : 0; };
     const by = new Map(), skip = { few: 0, stale: 0, odd: 0 };
-    const cands = [], few = [], TL = TLR(), DL = new Map(), inReg = u => u && (!codes || codes.has(u[0]));
+    const cands = [], UW = new Map(), TL = TLR(), DL = new Map(), inReg = u => u && (!codes || codes.has(u[0]));
     let end = 0; for (const u of units || []) { if (!inReg(u)) continue; const L = dealsOf(u); if (!L.length) continue; DL.set(u, L); for (const t of L) if (+t[0] > end) end = +t[0]; }
     if (end && TL && TL.REC) for (const c of new Set((units || []).filter(inReg).map(u => String(u[0])))) { const l = TL.REC[c] && +TL.REC[c].last; if (l > end) end = l; }
     const t8 = end ? String(end) : '', f8 = end && TL && TL.periodFrom ? TL.periodFrom(t8, opt.small || metric === 'vol' ? 12 : 3) : ''; let deals = 0;
@@ -131,6 +131,7 @@
       if (opt.keys && !opt.keys.has([u[0], u[1], u[8] || ''].join('|'))) continue;   // 역 반경 안 단지(좌표)
       const k = [u[0], u[1], u[8] || '', u[2]].join('|'), D = f8 ? DL.get(u) || [] : null;
       if (D) deals += D.filter(t => String(t[0]) >= f8).length;
+      const W = D ? { u, k, D, why: 'etc', hm: 0, n6: 0 } : null; if (W) UW.set(u, W);   // 순위에 못 들어간 까닭(아래에서 더 비싼 실제 거래를 밝힐 때 씀)
       const s = u[6] || [], c = M.counts(u[7]), n = s.length;
       const cur = by.get(k) || { code: u[0], dong: u[1], apt: u[2], jibun: u[8] || '', cnt12: 0, bands: [], hh: 0 };
       if (u[9] && typeof u[9] === 'object' && +u[9].hh > 0) cur.hh = +u[9].hh;
@@ -138,30 +139,51 @@
       let li = -1; for (let i = n - 1; i >= 0; i--) if ((c[i] || 0) > 0 && s[i] > 0) { li = i; break; }   // 실제 거래가 있었던 마지막 달
       /* small(소규모 고급 단지 — 대표 12/13 08:36 '1~2개 동·30세대 이하 아파트 등기도'): 거래가 드물어 최근 12개월 안 1건이면 봄 */
       if (li < 0 || li < n - (opt.small ? 12 : 3)) { skip.stale++; continue; }
-      const n6 = c.slice(-6).reduce((x, y) => x + y, 0);
-      if (opt.small ? c.slice(-12).reduce((x, y) => x + y, 0) < 1 : n6 < 2) { skip.few++; const t = D && pickT(D, 0); if (t) few.push(real({ code: u[0], dong: u[1], apt: u[2], n6 }, t)); continue; }
+      const n6 = c.slice(-6).reduce((x, y) => x + y, 0); if (W) W.n6 = n6;
+      if (opt.small ? c.slice(-12).reduce((x, y) => x + y, 0) < 1 : n6 < 2) { skip.few++; if (W) W.why = 'few'; continue; }
       const hist = []; for (let i = Math.max(0, li - 12); i < li; i++) if ((c[i] || 0) > 0 && s[i] > 0) hist.push(s[i]);
-      const hm = med(hist), ppy = s[li];
+      const hm = med(hist), ppy = s[li]; if (W) { W.why = 'odd'; W.hm = hist.length >= 3 ? hm : 0; }
       if (hm > 0 && hist.length >= 3 && (ppy > hm * 1.6 || ppy < hm * 0.6)) { skip.odd++; continue; }
       /* 거래가 적은(6개월 4건 미만) 평형이 그 구 3.3㎡당 중간값의 3.5배를 넘으면 제외(17개 시·도 점검 12/12 — 대구 수성범어W 99㎡대 2건 8,024만 원 = 수성구 중간값의 4.1배) */
       const gp = opt.guPpy ? +opt.guPpy(u[0]) || 0 : 0; if (gp > 0 && n6 < 4 && ppy > gp * 3.5) { skip.odd++; continue; }
       const r = { k, band: u[3], area: u[4], ppy, rp: ppy, price: M.toPrice(ppy, u[4]), at: months[li], n6, real: 0 };
       if (D) { const t = pickT(D, hist.length >= 3 ? hm : 0); if (!t) { if (metric !== 'vol') { skip.stale++; continue; } } else real(r, t); }
-      cur.bands.push(r); cands.push(r);
+      r.u = u; cur.bands.push(r); cands.push(r);
     }
     /* 같은 단지 다른 평형과 견줘 3.3㎡당이 1.8배 넘게 튀면 제외 */
     for (const d of by.values()) if (d.bands.length >= 2) { d.bands = d.bands.filter(r => { const o = med(d.bands.filter(x => x !== r).map(x => x.rp)); if (o > 0 && r.rp > o * 1.8) { skip.odd++; return false; } return true; }); }
-    let all = Array.from(by.values());
+    let all = Array.from(by.values()); const pv = b => (b.real ? b.price * PYT / b.area : b.ppy);   // 3.3㎡당 순서는 반올림 전 값으로(같은 만 원이면 순서가 뒤바뀌던 것)
     /* 소규모: 세대수 자료가 있으면 30세대 이하만, 없으면 최근 1년 거래 4건 이하(세대수 확인 중으로 표시) */
     if (opt.small) all = all.filter(d => d.hh ? d.hh <= 30 : d.cnt12 <= 4);
     if (metric === 'vol') all = all.filter(d => d.cnt12 > 0).sort((a, b) => b.cnt12 - a.cnt12);
     else {
-      all.forEach(d => { const bs = (metric === 'lo' ? d.bands.filter(b => b.area >= 40) : d.bands).filter(okB); d.best = bs.length ? bs.reduce((m, b) => !m ? b : metric === 'lo' ? (b.price < m.price ? b : m) : metric === 'pp' ? (b.ppy > m.ppy ? b : m) : (b.price > m.price ? b : m), null) : null; });
+      all.forEach(d => { const bs = (metric === 'lo' ? d.bands.filter(b => b.area >= 40) : d.bands).filter(okB); d.best = bs.length ? bs.reduce((m, b) => !m ? b : metric === 'lo' ? (b.price < m.price ? b : m) : metric === 'pp' ? (pv(b) > pv(m) ? b : m) : (b.price > m.price ? b : m), null) : null; });
       all = all.filter(d => d.best);
-      all.sort((a, b) => metric === 'lo' ? a.best.price - b.best.price : metric === 'pp' ? b.best.ppy - a.best.ppy : b.best.price - a.best.price);
+      all.sort((a, b) => metric === 'lo' ? a.best.price - b.best.price : metric === 'pp' ? pv(b.best) - pv(a.best) : b.best.price - a.best.price);
     }
-    const t1 = all[0] && all[0].best, T3 = b => [0, b.area, 0, b.price], over = metric !== 'vol' && !off && !opt.small && t1 && t1.real ? few.filter(r => better(T3(r), T3(t1)) < 0).sort((a, b) => better(T3(a), T3(b))).slice(0, 2) : [];
-    return { off, opt, total: all.length, deals: f8 ? deals : null, f8, t8, over, rows: all.slice(off, off + N).map(d => Object.assign({ code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, cnt12: d.cnt12, hh: d.hh || 0 }, d.best ? { band: d.best.band, area: d.best.area, price: d.best.price, ppy: d.best.ppy, at: d.best.at, n6: d.best.n6, real: d.best.real, date: d.best.date || '', floor: d.best.floor == null ? null : d.best.floor, direct: d.best.direct || 0 } : {})), from, to, n: by.size, skip, metric };
+    /* 순위에 넣지 않은 실제 거래 가운데 이 표의 마지막 줄보다 더 비싼(싼) 것을 평형마다 한 건씩 빠짐없이 —
+       전에는 '6개월 1건뿐'이면서 1위보다 비쌀 때만 두 건까지 밝혀, 힐스테이트범어 전용 118.88㎡ 23억 원이 사라지고 같은 단지 84㎡ 18억 3,500만 원이 4위로 나갔음.
+       같은 단지가 표에 있어도 그 줄보다 더 비싸면 밝힘. 둘째 쪽(off)부터는 앞쪽에서 이미 밝힌 것을 되풀이하지 않음 */
+    const pool = [], page = all.slice(off, off + N);
+    if (metric !== 'vol' && !opt.small && f8 && page.length) {
+      const shown = new Map(all.map(d => [[d.code, d.dong, d.jibun, d.apt].join('|'), d.best]));
+      for (const W of UW.values()) {
+        const t = W.D.filter(x => String(x[0]) >= f8 && okT(x)).sort((a, b) => better(a, b) || b[0] - a[0])[0]; if (!t) continue;
+        const S = shown.get(W.k); if (S && S.real && better(t, [0, S.area, 0, S.price]) >= 0) continue;
+        pool.push(real({ code: W.u[0], dong: W.u[1], apt: W.u[2], jibun: W.u[8] || '', n6: W.n6, why: W.why }, t));
+      }
+    }
+    const prev = off > 0 && all[off - 1] && all[off - 1].best && all[off - 1].best.real ? all[off - 1].best : null, over = overOf({ pool, prev, metric }, page.map(d => d.best || {}), N);
+    return { off, opt, pool, prev, total: all.length, deals: f8 ? deals : null, f8, t8, over, rows: page.map(d => Object.assign({ code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, cnt12: d.cnt12, hh: d.hh || 0 }, d.best ? { band: d.best.band, area: d.best.area, price: d.best.price, ppy: d.best.ppy, at: d.best.at, n6: d.best.n6, real: d.best.real, date: d.best.date || '', floor: d.best.floor == null ? null : d.best.floor, direct: d.best.direct || 0 } : {})), from, to, n: by.size, skip, metric };
+  }
+
+  /** 실제로 보여 주는 줄(rows, 최대 n줄)의 마지막보다 더 비싼(싼) 순위 밖 거래 — 비서 도구는 후보 80곳을 받아 5줄만 보여 주므로, 경계는 늘 '보이는 줄'로 정함.
+      앞쪽(prev = 바로 앞 쪽의 마지막 줄)에서 이미 밝힌 것은 되풀이하지 않음 */
+  function overOf(R, rows, n) {
+    const P = (root.JDJ_TLIST || {}).PY || PY, v = d => (R.metric === 'pp' ? d.price * P / d.area : R.metric === 'lo' ? -d.price : d.price);
+    if (!rows || !rows.length || !rows.every(d => d.real)) return [];
+    const last = rows.length < n ? -Infinity : v(rows[rows.length - 1]), top = R.prev ? v(R.prev) : Infinity;
+    return (R.pool || []).filter(d => v(d) > last && v(d) <= top).sort((a, b) => v(b) - v(a));
   }
 
   /** 화면 카드({head, asOf, ex2, ex, stack}) — 줄마다 '이름·평형' 위, '값' 아래(휴대폰 좁은 화면에서 넘치지 않게 — 대표 12/12 09:55) */
@@ -175,14 +197,17 @@
     const realTxt = (d, m, small) => { const n = small ? `최근 1년 ${d.cnt12}건` : `최근 6개월 ${d.n6}건`, p = `전용 3.3㎡당 ${won(d.ppy)}`; return m === 'pp' ? `${p} · 거래가 ${won(d.price)} (${dealT(d)}, ${n})` : `${won(d.price)} · ${p} (${dealT(d)}, ${n})`; };
     const allReal = metric !== 'vol' && rows.every(d => d.real), scope = R.opt && (R.opt.dong || R.opt.dongs || R.opt.keys) ? '이 범위' : '이 지역';
     const dealN = R.deals > 0 ? ` ${scope} 같은 기간 전체 신고 거래는 ${R.deals.toLocaleString('ko-KR')}건(${dDot(R.f8)}~${dDot(R.t8)} 계약)이고, 그중 ${R.total.toLocaleString('ko-KR')}개 단지로 순위를 매겼어요.` : '';
-    const overT = (R.over || []).length ? ` 최근 6개월 거래가 1건뿐이라 순위에 넣지 않았지만 1위보다 ${metric === 'lo' ? '더 싼' : metric === 'pp' ? '3.3㎡당 값이 더 높은' : '더 비싼'} 실제 거래도 있어요: ${R.over.map(d => `${gu(d.code) ? gu(d.code) + ' ' : ''}${d.dong} ${d.apt} 전용 ${d.area}㎡ ${won(d.price)}(${dealT(d)})`).join(', ')}.` : '';
+    const OW = { few: '최근 6개월 거래가 1건뿐', odd: '보통 값과 차이가 커 신고 오류일 수 있음', etc: '시세를 낼 만큼의 거래가 모자람' }, OV = overOf(R, rows, 5), ovLine = d => `${gu(d.code) ? gu(d.code) + ' ' : ''}${d.dong} ${d.apt} 전용 ${d.area}㎡ ${metric === 'pp' ? `3.3㎡당 ${won(d.ppy)}(거래가 ${won(d.price)}, ` : `${won(d.price)}(`}${dealT(d)})`;
+    /* 카드 글은 앞의 8건까지(전부는 notRanked — 비서 도구 결과에 모두) */
+    const notRanked = OV.map(d => `${ovLine(d)} — ${OW[d.why]}`), OV8 = OV.slice(0, 8);
+    const overT = OV.length ? ` 순위에 넣지 않은 ${metric === 'lo' ? '더 싼' : metric === 'pp' ? '3.3㎡당 값이 더 높은' : '더 비싼'} 실제 거래 ${OV.length}건: ${Object.keys(OW).map(w => { const L = OV8.filter(d => d.why === w); return L.length ? `${L.map(ovLine).join(', ')} — ${OW[w]}` : ''; }).filter(Boolean).join(' / ')}${OV.length > 8 ? ` · 외 ${OV.length - 8}건` : ''}.` : '';
     const o0 = R.off || 0, ex2 = rows.map((d, i) => [`${o0 + i + 1}. ${gu(d.code) ? gu(d.code) + ' ' : ''}${d.dong} ${d.apt}` + (metric === 'vol' ? '' : ` · 전용 ${d.area}㎡`) + (sm ? ` · 등기상 아파트(${d.hh ? d.hh + '세대' : '세대수 확인 중'})` : ''),
       d.real && metric !== 'vol' ? realTxt(d, metric, sm) : sm && metric !== 'vol' ? `약 ${won(d.price)} · 전용 3.3㎡당 ${won(d.ppy)} (${ymKo(d.at)}, 최근 1년 ${d.cnt12}건)` : metric === 'vol' ? `최근 1년 ${d.cnt12}건` : metric === 'pp' ? `전용 3.3㎡당 ${won(d.ppy)} · 약 ${won(d.price)} (${ymKo(d.at)}, 최근 6개월 ${d.n6}건)` : `약 ${won(d.price)} · 전용 3.3㎡당 ${won(d.ppy)} (${ymKo(d.at)}, 최근 6개월 ${d.n6}건)`]);
     const basis = { hi: '최근 거래 총액 순', pp: '전용면적 3.3㎡당 가격 순', lo: '최근 거래 총액 낮은 순', vol: '최근 1년 거래 건수 순' }[metric];
     const fl = [R.opt && R.opt.aMin ? `전용 ${Math.round((R.opt.aMin + R.opt.aMax) / 2)}㎡ 안팎(${R.opt.aMin}~${R.opt.aMax}㎡)` : '', R.opt && R.opt.pMax ? `${won(R.opt.pMax)} 이하` : '', R.opt && R.opt.pMin ? `${won(R.opt.pMin)} 이상` : ''].filter(Boolean).join('·');
     if (sm) return { head: `${where} 소규모 아파트(1~2개 동·30세대 이하 추정) ${rows.length}곳`, stack: true, asOf: `${ymKo(R.from)}~${ymKo(R.to)} 무렵까지 최근 1년 계약 국토교통부 실거래(집예보 집계)`, ex2,
       ex: '등기상 아파트지만 규모가 작아 고급빌라처럼 거래되는 단지예요. 세대수 자료가 있으면 30세대 이하만, 없으면 최근 1년 거래 4건 이하인 단지를 모았어요(세대수 확인 중). 호가가 아닌 실거래예요.' };
-    return { head: `${where}${fl ? ' ' + fl : ''} ${lab} ${o0 ? `${o0 + 1}~${o0 + rows.length}위` : rows.length + '곳'}`, stack: true, asOf: allReal && R.f8 ? `${dDot(R.f8)}~${dDot(R.t8)} 계약 국토교통부 실거래(집예보 집계)` : metric === 'vol' ? `${ymKo(R.to)}까지 최근 1년 계약 국토교통부 실거래(집예보 집계)` : `${ymKo(R.from)}~${ymKo(R.to)} 계약 국토교통부 실거래(집예보 집계)`,
+    return { notRanked, head: `${where}${fl ? ' ' + fl : ''} ${lab} ${o0 ? `${o0 + 1}~${o0 + rows.length}위` : rows.length + '곳'}`, stack: true, asOf: allReal && R.f8 ? `${dDot(R.f8)}~${dDot(R.t8)} 계약 국토교통부 실거래(집예보 집계)` : metric === 'vol' ? `${ymKo(R.to)}까지 최근 1년 계약 국토교통부 실거래(집예보 집계)` : `${ymKo(R.from)}~${ymKo(R.to)} 계약 국토교통부 실거래(집예보 집계)`,
       ex2, ex: allReal ? `${basis}이에요. 단지마다 ${{ lo: '가장 싸게', hi: '가장 비싸게', pp: '3.3㎡당 가장 비싸게' }[metric]} 팔린 실제 계약 한 건의 금액이에요(최근 6개월 2건 이상 거래된 평형만 · 튀는 거래 제외 · 호가 아닌 실거래).${overT}${dealN}`
         : metric === 'vol' ? `${basis}. 단지 안 모든 평형 거래 건수를 합쳤어요. 거래가 많다고 값이 오른다는 뜻은 아니에요.`
         /* 대표 12/12 실제 화면 시험(대전 카드 '설명이 길어 읽기 어렵다') — 두 문장으로 */
@@ -244,7 +269,7 @@
     return '미래가치 점수 대상 단지 파일 기준(시세 목록 구 파일을 받지 못해 일부 단지만)';
   }
 
-  const API = { intent, regionOf, rank, card, dealsOf, cleanName, follow, SUP, unitsFor, scopeLine };
+  const API = { dDot, intent, regionOf, rank, overOf, card, dealsOf, cleanName, follow, SUP, unitsFor, scopeLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ARANK = API;
 })(typeof window !== 'undefined' ? window : globalThis);
