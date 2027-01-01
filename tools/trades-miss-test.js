@@ -12,15 +12,28 @@ let ok = 0, bad = 0; const check = (n, c, x) => { if (c) ok++; else { bad++; con
 /* ② 오래 거래가 없는 곳의 '최근 3개월'은 자료 기준일부터 */
 { const R = [{ date: '20250310', dong: '가동', amt: 10000, area: 30, direct: 0 }], a = T.statsTable('villa', R, { to: '20261230' }); check('② 최근 3개월 = 자료 마지막 계약일부터(마지막 거래 2025.03 이어도 0건)', a.rows.filter(r => /최근 [136]개월/.test(r[0])).every(r => /^0건/.test(r[1])) && /2026\.12\.30|12\.30/.test(a.rows[0][0]), a.rows.map(r => r.slice(0, 2)));
   check('② 길잡이 단지 표도 기준일을 넘김', /L\.groups\('apt', tr, \{ g: d\.code, dong: d\.dong, name: d\.apt, to: P\.sggLast && P\.sggLast\(d\.code, sg\.units\)/.test(fs.readFileSync(path.join(ROOT, 'assets/guide.js'), 'utf8'))); }
+/* ②-2 분양권·입주권(silv) · 1년 전 비교 · 옛 파일로 돌아갈 때(ChatGPT #1040) */
+const LATER = (async () => { const ix = { years: [{ y: 2025, n: 1 }, { y: 2026, n: 1 }], c: [{ id: 1, dong: '가동', nm: '단지', first: '20251225', last: '20261220' }] }, Y = { 2025: { rows: [[1, 20251225, 84, 5, 80000, 'b', 0, 0]] }, 2026: { rows: [[1, 20261220, 84, 5, 100000, 'i', 0, 0]] } };
+  let g = 40000; const run = async (fail, idx) => { const c = String(++g); return T.loadTx('presale', c, { idx: idx || ix, getJ: async p => { const y = p.split('/').pop(); return fail.includes(y) ? null : Y[y]; } }); }, year = R => T.statsTable('presale', R, { to: '20261220' }).rows.find(r => /최근 1년/.test(r[0]));
+  const a = await run([]), b = await run(['2025']), c = await run(['2025', '2026']), z = await run([], { years: [], c: [] });
+  check('②-2 분양권 정상 2건 · 정말 빈 색인 0건', /^2건/.test(year(a)[1]) && !a.miss && /^0건/.test((year(z) || [0, '0건'])[1]) && !z.miss, [year(a), z.miss]);
+  check('②-2 분양권 지난해 못 받음: 1년은 확인 못 함, 1개월은 1건', /확인 못 함/.test(year(b)[1]) && year(b)[2] === '-' && /^1건/.test(T.statsTable('presale', b, { to: '20261220' }).rows.find(r => /최근 1개월/.test(r[0]))[1]), year(b));
+  check('②-2 분양권 모두 못 받음: 모든 기간 확인 못 함', c.miss.join() === '2025,2026' && T.statsTable('presale', c, { to: '20261220' }).rows.every(r => /확인 못 함/.test(r[1])), T.statsTable('presale', c, { to: '20261220' }).rows);
+  const mk = (d, p) => ({ date: d, dong: '가동', amt: p, area: 30, direct: 0 }), Q = ['20261201', '20261105', '20261020', '20251201', '20251105', '20251020'].map((d, i) => mk(d, 10000 + i)), st = (R, m) => T.statsTable('villa', m ? Object.assign(R.slice(), { miss: m }) : R, { to: '20261230' }).yoy;
+  check('②-2 1년 전 비교: 정상이면 있고, 지난해를 못 받았으면 내지 않음', st(Q) && !st(Q, ['2025']), [!!st(Q), !!st(Q, ['2025'])]);
+  const lr = await T.loadRows('villa', String(++g), { idx: { y: { 2026: 3 }, to: '20261230' }, getBin: async () => null, getJ: async () => null }); check('②-2 연도 파일도 옛 파일도 못 받으면 못 받은 연도가 남음', lr.miss && lr.miss[0] === '2026', lr.miss); })().catch(e => check('②-2 실행', false, e.message));
 let pw = null; try { pw = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) {}
-if (!pw) { console.log('playwright 없음 — 화면 시험 건너뜀'); process.exit(bad ? 1 : 0); }
+if (!pw) { LATER.then(() => { console.log('playwright 없음 — 화면 시험 건너뜀'); process.exit(bad ? 1 : 0); }); }
 const ROW = { villa: (d, g) => [d, g, '1-1', '가빌라', 50, 30, 2, 20000, 0, '다세대'], house: (d, g) => [d, g, '단독', '1**', 100, 200, '2000', 50000, 0], land: (d, g) => [d, g, '1**', '대', '자연녹지지역', 100, 30000, 0], offi: (d, g) => [d, g, '1-1', '나오피스텔', 30, 5, 15000, 0], apt: (d, g) => [d, g, '1-1', '다아파트', 84.9, 5, 80000, 0, 2000],
   comm: (d, g) => [d, g, '1-1', '판매', '일반상업', 20, null, 1, 30000, 0, 2010], bldg: (d, g) => [d, g, '1**', '판매', '일반상업', 300, 150, null, 300000, 0, 2010] };
 const srv = http.createServer((q, r) => { let f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f = path.join(f, 'index.html'); if (!f.startsWith(ROOT) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css' }[path.extname(f)] || 'application/octet-stream' }); r.end(fs.readFileSync(f)); });
-(async () => {
-  await new Promise(r => srv.listen(0, '127.0.0.1', r)); const port = srv.address().port, br = await pw.chromium.launch(), H = { 'access-control-allow-origin': '*' };
+if (pw) (async () => {
+  await LATER; await new Promise(r => srv.listen(0, '127.0.0.1', r)); const port = srv.address().port, br = await pw.chromium.launch(), H = { 'access-control-allow-origin': '*' };
   const open = async (k, mode, W) => { const ctx = await br.newContext({ viewport: { width: W || 390, height: 900 }, serviceWorkers: 'block' });
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, async rt => { const u = rt.request().url(), m = /\/tx\/([a-z]+)\/(\d{5})(?:\/(\d{4})\.json\.gz|\.json)/.exec(u);
+      const sv = /\/silv\/(\d{5})\/(index|\d{4})\.json/.exec(u);
+      if (sv) { const y = sv[2]; if (y === 'index') return mode === 'index' ? rt.abort() : mode === 'index5' ? rt.fulfill({ status: 503, headers: H, body: '' }) : rt.fulfill({ status: 200, headers: H, contentType: 'application/json', body: JSON.stringify({ years: [{ y: 2025, n: 3 }, { y: 2026, n: 3 }], c: [{ id: 1, dong: '가동', nm: '단지', first: '20250301', last: '20261228' }] }) });
+        if (mode === 'years' || mode === 'year' + y.slice(2)) return rt.abort(); return rt.fulfill({ status: 200, headers: H, contentType: 'application/json', body: JSON.stringify({ rows: (y === '2026' ? [20261228, 20261101, 20260701] : [20251230, 20250601, 20250301]).map(d => [1, d, 84, 5, 80000, 'b', 0, 0]) }) }); }
       if (!m) return /github\.io/.test(u) ? (mode === 'none' || mode === 'normal' || mode === 'empty' || /year/.test(mode) ? rt.fulfill({ status: 404, headers: H, body: '' }) : rt.abort()) : rt.abort();
       if (!m[3]) { if (mode === 'index') return rt.abort(); if (mode === 'index5') return rt.fulfill({ status: 503, headers: H, body: '' }); if (mode === 'none') return rt.fulfill({ status: 404, headers: H, body: '' });
         return rt.fulfill({ status: 200, headers: H, contentType: 'application/json', body: JSON.stringify({ v: 1, k: m[1], g: m[2], at: 'r2', y: { 2025: 3, 2026: 3 }, all: { 2025: 3, 2026: 3 }, from: '20250101', to: '20261228' }) }); }
@@ -30,7 +43,7 @@ const srv = http.createServer((q, r) => { let f = path.join(ROOT, decodeURICompo
     await p.waitForFunction(() => { const s = document.getElementById('status'); return (s && /없어요|못했|못 받/.test(s.innerText)) || document.querySelectorAll('#rows tr').length; }, null, { timeout: 15000 }).catch(() => null); await p.waitForTimeout(250);
     const z = await p.evaluate(() => ({ st: document.getElementById('status').hidden ? '' : document.getElementById('status').innerText, sum: document.getElementById('sum').innerText, rows: document.querySelectorAll('#rows tr').length, tb: document.getElementById('sRows').innerText, sw: document.documentElement.scrollWidth - innerWidth })); await ctx.close(); return Object.assign(z, { errs }); };
   const NONE = /거래가 없어요|자료가 아직 없어요|자료가 없어요|(^|\D)0건/;
-  for (const k of Object.keys(ROW).filter(k => T.KINDS[k].tx)) {
+  for (const k of Object.keys(ROW).filter(k => T.KINDS[k].tx).concat('presale')) {
     const n = await open(k, 'normal'); check(`③ ${k} 정상: 목록이 나오고 안내 없음`, n.rows >= 3 && !n.st && !n.errs.length, n);
     for (const m of ['index', 'index5', 'years', 'year26']) { if (!T.KINDS[k].txOnly && /index/.test(m)) { const z = await open(k, m); check(`④ ${k} ${m}: 없다고 하지 않음`, !NONE.test(z.st + z.sum + z.tb) && /못했|못 받/.test(z.st), z); continue; }
       const z = await open(k, m); check(`④ ${k} ${m}: 없다고 하지 않고 못 받았다고 함`, !NONE.test(z.st + z.sum + z.tb) && /못했|못 받/.test(z.st) && !z.errs.length, z); }
