@@ -396,6 +396,8 @@ const OK = { ok: true, code: 201 }, REJ = { ok: false, code: 429 };
   check('⑨ 접수·만료·거절·불명 나누기', c(OK) === 'ok' && c({ ok: false, gone: true, code: 410 }) === 'gone' && c({ ok: false, code: 404 }) === 'gone' && c(REJ) === 'rej' && [400, 401, 403, 413, 499, 'host'].every(k => c({ ok: false, code: k }) === 'bad') && [408, 500, 502, 503, 504, 599, 600, 204, 302, 'err', undefined].every(k => c({ ok: false, code: k }) === 'unk') && c(null) === 'unk');
   { const G = mkGas(rowsN(1)); let hit = 0; const r = await M.dailyMorning(env, T0, { dy, gas: G.gas, clock: () => 0, fetch: async () => { hit++; } });
     check('⑨ 키가 잘못돼 요청이 나가지도 않은 기기는 불명이 아니라 거절', r.rej === 1 && r.unk === 0 && hit === 0, r); }
+  { const A = 'h' + sha('acct').slice(0, 24), G = mkGas([row(0, { 9: A }), row(1)]), got = {}; await M.dailyMorning(env, T0, { dy, gas: G.gas, clock: () => 0, sendOne: async (t, x) => { got[/(\d+)$/.exec(t.e)[1]] = [JSON.parse(x).na, 'ac' in t]; return OK; } });
+    check('⑨ 로그인 표식이 없는 기기 알림에만 na:1 · 계정 표식은 서버 밖으로 안 나감(#1017)', (got[0][0] === undefined && got[1][0] === 1 && !got[0][1] && !got[1][1]), got); }
   check('⑨ index.js 예약 실행이 알람에 맡김', /dailyArm: \(\) => env\.LEDGER\.get\(env\.LEDGER\.idFromName\('daily-send'\)/.test(fs.readFileSync(path.join(ROOT, 'worker', 'src', 'index.js'), 'utf8')));
 
   console.log(`공용 아침 비서톡 안전 발송(#341): ${pass}개 통과, ${fail}개 실패`); process.exit(fail ? 1 : 0);

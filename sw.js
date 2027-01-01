@@ -267,6 +267,7 @@ function omPayload(e) {
     if (String(j.mid).slice(6, 14) !== String(j.day).replace(/-/g, '')) return null;   // owner-·daily- 둘 다 6글자
     const o = { t: String(j.t), mid: String(j.mid), msha: String(j.msha), day: String(j.day), ti: String(j.ti || '').slice(0, 60), bd: String(j.bd || '').slice(0, 160) };
     if (j.t === 'om' && (j.sq === 'a' || j.sq === 'r') && Number.isFinite(+j.st)) { o.sq = j.sq; o.st = Math.floor(+j.st); }   // 12/24 wk14 몇 번째 발송(a=08:00 첫 발송·r=다시 보냄)·보낸 시각(분)
+    if (j.t === 'dy' && j.na === 1) o.na = 1;   // 로그인 표식이 없는 기기 — [여기서는 그만 받기] 단추(#1017)
     if (Number.isFinite(+j.st) && +j.st > 0) o.lat = Math.max(0, Math.min(1440, Math.floor(Date.now() / 60000) - Math.floor(+j.st)));   // 12/29 보낸 뒤 몇 분 만에 휴대폰에 왔는지(이 기기 안에만)
     return o;
   } catch (err) { return null; }
@@ -281,7 +282,7 @@ async function omShow(o) {
   if (!dup) { try { const ns = await Promise.race([self.registration.getNotifications({ tag: 'jdj-asst' }), new Promise(r => setTimeout(() => r([]), 800))]); dup = (ns || []).some(n => n && n.data && n.data.id === (dy ? 'dy:' : 'om:') + o.mid); } catch (err) {} }
   try { await Promise.race([asstPut(dy ? 'dysend' : 'omsend', [o.day, o.mid, o.msha]), new Promise(r => setTimeout(r, 1500))]); } catch (err) {}
   if (o.lat != null) { try { await Promise.race([asstPut('lat', [o.day, o.lat]), new Promise(r => setTimeout(r, 800))]); } catch (err) {} }   // 12/29 화면이 '알림이 N분 늦었어요 + 고치는 방법'을 보여 줌
-  return { title: '집예보 비서', body: o.bd || o.ti || '오늘 아침 소식이 왔어요. 눌러서 확인해 보세요.', pv: !dy, id: (dy ? 'dy:' : 'om:') + o.mid, dup };
+  return { title: '집예보 비서', body: o.bd || o.ti || '오늘 아침 소식이 왔어요. 눌러서 확인해 보세요.', pv: !dy, id: (dy ? 'dy:' : 'om:') + o.mid, dup, stop: dy && o.na === 1 };
 }
 /* 12/18 engine #410 고객 제보 회신 {t:'rp', rid, ti, bd, re} — 내 비서 대화 줄(inbox)에 넣고, 닉네임(jdj_asst/kv/nick)이 있으면 '○○님' */
 function rpPayload(e) {
@@ -313,7 +314,8 @@ async function rpShow(o) {
 function pushShow(t) {
   const data = { u: asstUrl(t.pv, t.id), id: t.id || '' };
   const acts = Array.isArray(t.actions) && Array.isArray(t.q) ? t.actions.filter((a, i) => a && /^a\d$/.test(a.action) && typeof t.q[i] === 'string').slice(0, 2) : [];   // 맞춤형 비서톡 질문 단추(스위치 켠 기기만)
-  if (acts.length) data.q = t.q.slice(0, acts.length).map(x => String(x).slice(0, 200));   // 12/25 id = 원고 id(om:·dy:) — 같은 원고가 또 오면 떠 있는 알림으로 중복을 알아봄
+  if (acts.length) data.q = t.q.slice(0, acts.length).map(x => String(x).slice(0, 200));
+  else if (t.stop) acts.push({ action: 'stop', title: '여기서는 그만 받기' });   // 12/25 id = 원고 id(om:·dy:) — 같은 원고가 또 오면 떠 있는 알림으로 중복을 알아봄
   return self.registration.showNotification(t.title, Object.assign({ body: t.body, tag: 'jdj-asst', renotify: !t.dup, icon: BASE + 'assets/icons/zy-icon-192.png', badge: BASE + 'assets/icons/zy-badge-96.png', data }, acts.length ? { actions: acts } : {}))
     .then(() => '', err => self.registration.showNotification(t.title, { body: t.body, tag: 'jdj-asst', renotify: !t.dup, data }).then(() => (err && err.name) || 'Error'));   // 12/25 기본 알림도 같은 자리(tag) — 다시 띄워도 알림이 두 개가 되지 않게
 }
@@ -340,8 +342,27 @@ function asstOpen(u0) {
       : self.clients.openWindow(href).catch(() => null).then(w2 => w2 || c.focus().then(x => { try { (x || c).postMessage({ t: 'jdj-asst-open', m: mid ? decodeURIComponent(mid) : '' }); } catch (y) {} return x; })));
   });
 }
+/* [여기서는 그만 받기](#1017): 한 휴대폰에서 앱과 브라우저가 함께 켜졌는데 로그인하지 않아 같은 사람인지 모를 때, 이 브라우저의 알림만 끔.
+   서버 줄 삭제와 이 브라우저 구독 해지 가운데 하나라도 되면 더 오지 않음. 둘 다 안 되면 껐다고 하지 않음.
+   kv/pstop = 끈 기기 번호 — 다음에 화면을 열 때 '허용이 그대로라 다시 연결'하지 않게(다시 켜면 새 주소라 번호가 달라 영향 없음) */
+async function stopHere() {
+  let off = false;
+  try {
+    const sub = await self.registration.pushManager.getSubscription(), ep = sub ? String(sub.endpoint || '') : '';
+    if (ep) {
+      const id = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ep)))).map(b => ('0' + b.toString(16)).slice(-2)).join('').slice(0, 32);
+      await kvWait(asstPut('pstop', id), 1500).catch(() => null);
+      const api = await ackApi(), r = api ? await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushUnsub', e: ep }), signal: AbortSignal.timeout(15000) }).then(x => x.json()).catch(() => null) : null;
+      const un = await sub.unsubscribe().catch(() => false);
+      off = un === true || !!(r && r.ok);
+      if (!off) await kvWait(asstPut('pstop', ''), 1500).catch(() => null);
+    } else off = true;
+  } catch (err) {}
+  return self.registration.showNotification('집예보 비서', { body: off ? '이 브라우저로는 이제 아침 소식을 보내지 않아요. 다시 받으려면 내 비서의 알림 설정에서 켜 주세요.' : '지금은 끄지 못했어요. 내 비서의 알림 설정에서 꺼 주세요.', tag: 'jdj-asst', icon: BASE + 'assets/icons/zy-icon-192.png', badge: BASE + 'assets/icons/zy-badge-96.png', data: { u: ASST_URL, id: '' } }).catch(() => null);
+}
 self.addEventListener('notificationclick', e => {
   e.notification.close();
+  if (e.action === 'stop') { e.waitUntil(stopHere()); return; }   // 창을 열지 않음
   const d = e.notification.data || {}, i = /^a(\d)$/.exec(String(e.action || '')), q = i && Array.isArray(d.q) ? d.q[+i[1]] : '';
   /* 맞춤형 비서톡 질문 단추: 그 질문을 내 비서가 손으로 친 질문처럼 바로 보내도록 주소 끝(#…&ask=)에 — 주소 끝(#)은 서버로 가지 않고, 화면이 읽자마자 지워요 */
   const u = d.u || ASST_URL, uq = q && /^\^q:/.test(q) ? u + (u.indexOf('#') >= 0 ? '&' : '#') + 'ask=' + encodeURIComponent(q.slice(0, 200)) : u;

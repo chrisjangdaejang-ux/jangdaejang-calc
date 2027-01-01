@@ -123,6 +123,11 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   pg = mkPage({ noSub: true, server: (b) => ({ ok: true, id: sha(b.e) }) });
   r = await pg.P.heal();
   check('(1) 브라우저 구독이 사라짐 → 사용자 조작 없이 다시 구독·서버 갱신', r.ok && r.act === 'resub' && pg.calls.sub === 1 && pg.calls.posts.length === 1, [r, pg.calls]);
+  /* 알림의 [여기서는 그만 받기](#1017) 뒤 화면을 열면: 허용이 그대로여도 다시 구독하지 않고 기록 정리 · 다시 켠(번호가 다른) 기기는 그대로 계속 */
+  pg = mkPage({ noSub: true, server: () => ({ ok: true }) }); pg.kv.pstop = sha('https://fcm.googleapis.com/fcm/send/old'); await pg.P.tend();
+  check('그만 받기 뒤 열어도 다시 켜지지 않음', pg.calls.sub === 0 && !pg.calls.posts.some(b => b.action === 'pushSub') && !pg.P.state().on, [pg.calls, pg.store]);
+  pg = mkPage({ server: b => ({ ok: true, id: sha(b.e), k: 1 }) }); pg.kv.pstop = 'f'.repeat(32); await pg.P.tend();
+  check('예전에 그만 받기를 눌렀어도 그 뒤 다시 켠 기기는 계속 받음', pg.P.state().on && pg.calls.unsub === 0 && pg.calls.posts.some(b => b.action === 'pushSub'), pg.calls);
   /* (3) 서버가 만료(gone) → 한 번 새로 구독 */
   pg = mkPage({ server: (b, n) => n === 1 ? { ok: false, gone: 1, code: 'gone' } : { ok: true, id: sha(b.e) } });
   r = await pg.P.heal();
