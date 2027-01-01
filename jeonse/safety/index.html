@@ -38,6 +38,7 @@
 <script src="../../assets/config.js?v=32"></script>
 <script src="../../assets/agents.js"></script>
 <script src="../../assets/guard-core.js?v=8"></script>
+<script src="../../assets/fees.js?v=1"></script>
 <script src="../../assets/reg-upload.js?v=5"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -152,7 +153,7 @@ body.rtop .wrap>.tag,body.rtop .wrap>h1,body.rtop .wrap>.lead,body.rtop .wrap>.p
         <label for="gUniq" style="margin-top:8px">등기 고유번호</label><input id="gUniq" inputmode="numeric" placeholder="1234-5678-901234" maxlength="16">
         <div data-jdj-paid="read"></div>
         <button type="button" class="gd-pay" id="gReadBtn" disabled>결제가 열리면 바로 확인할 수 있어요</button><p class="gd-msg" id="gMsg" role="alert"></p></div>
-      <div><span class="k">내가 뗀 등기부 올리기</span><b>무료</b><small>인터넷등기소에서 직접 뗀 PDF(열람 1,100원, 법원에 내는 수수료)를 고르면 이 기기 안에서만 읽어요.</small></div>
+      <div><span class="k">내가 뗀 등기부 올리기</span><b>무료</b><small>인터넷등기소에서 직접 뗀 PDF(열람 <span data-fee="view"></span>, 법원에 내는 수수료)를 고르면 이 기기 안에서만 읽어요.</small></div>
     </div>
     <div id="gRead"></div>
     <div id="regup"></div>
