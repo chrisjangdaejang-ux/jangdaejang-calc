@@ -118,7 +118,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       const el = $('sheet'), keep = first ? 0 : el.scrollTop; H.sheet(html, first); if (!first) el.scrollTop = keep;
       el.querySelectorAll('[data-ab-near]').forEach(z => { z.onclick = () => near[+z.dataset.abNear].open(); });
       const on1 = (s, f) => { const z = el.querySelector(s); if (z) z.onclick = f; };
-      on1('[data-ab-find]', () => H.search(X.where.full)); on1('[data-ab-land]', () => root.JDJ_PSEARCH.go(X.where.full)); on1('[data-ab-again]', () => { show(b, { st: 'wait' }); look(b); });
+      on1('[data-ab-find]', () => H.search(X.where.full)); on1('[data-ab-land]', () => root.JDJ_PSEARCH.go(X.where.full)); on1('[data-ab-again]', () => { LF.clear(); show(b, { st: 'wait' }); look(b); });
       on1('[data-ab-more]', () => { b.fail = false; show(b, d); want = { b, at: { lat: b.lat, lng: b.lng } }; ST.retry(); ST.want([PIN]); refresh(); });
     }
 
@@ -162,7 +162,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       Promise.all([part('s'), part('u').catch(e => { if (v.ac.signal.aborted) throw e; return 'bad'; })]).then(async ([s, u]) => {
         if (s !== null && !Array.isArray(s)) throw new Error('색인 모양');
         /* 파일이 없을 때 원래 빈 곳인지 못 받은 것인지는 자료와 함께 나온 집계(count.json)로만 가림 */
-        if (s === null || u === null) { const c = await count().catch(() => null), e = c && c.sgg && c.sgg[g]; if (s === null && e && e.ok > 0) throw new Error('색인 없음'); if (u === null && !(e && !(e.u > 0))) u = 'bad'; }
+        if (s === null || u === null) { const c = await count().catch(() => null), e = c && c.sgg && c.sgg[g]; if (s === null && !(e && !(e.ok > 0))) throw new Error('색인 없음'); if (u === null && !(e && !(e.u > 0))) u = 'bad'; }
         v.ubad = !Array.isArray(u) && u !== null; v.s = s; v.u = Array.isArray(u) ? u : [];
         if (tidy) for (const a of [v.s || [], v.u]) for (const r of a) if (String(r[3]).indexOf('(') >= 0) r[3] = tidy(r[3]);
         v.st = 'ok'; while (IX.size > (phone ? 1 : 2)) IX.delete(IX.keys().next().value); later(0);
@@ -217,7 +217,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     $('sres').addEventListener('click', e => {
       const b = e.target.closest('[data-ab-row] button'); if (!b) return; const d = b.dataset;
       if (d.abI != null && job && job.R) pick(job.R.list[+d.abI], job.g);
-      else if (d.abQ) H.search(d.abQ); else if (d.abGo) { go = d.abGo; append(); } else if (d.abMore != null) { more = more * 2 + 30; append(); } else if (d.abRe) { IX.delete(d.abRe); append(); }
+      else if (d.abQ) H.search(d.abQ); else if (d.abGo) { go = d.abGo; append(); } else if (d.abMore != null) { more = more * 2 + 30; append(); } else if (d.abRe) { IX.delete(d.abRe); CNT = null; append(); }
     });
     refresh();
     return { refresh, tap, stat: () => Object.assign({}, perf, ST.stat(), { link: LINK.size, ix: [...IX.keys()], sel: SEL && SEL.b && SEL.b.id || '' }) };
