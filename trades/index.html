@@ -120,7 +120,7 @@ button.more[hidden]{display:none}
     latest = TXI.to;
     loadedFrom = from0 && from0 < T.periodFrom(latest, 12) ? from0 : T.periodFrom(latest, 12);
     ALL = await T.loadTx(k, g, { idx: TXI, from: loadedFrom });
-    if (!ALL || (!ALL.length && (ALL.miss || []).length)) { failBox(ALL && ALL.miss ? ALL.miss.join('·') + '년 거래 자료를 받아오지 못했어요.' : '공개 거래 자료를 받아오지 못했어요.'); return; }
+    if (!ALL || (!ALL.length && (ALL.miss || []).length)) { failBox(ALL && ALL.miss ? T.missSay(ALL.miss).replace(' 거래가 없다는 뜻이 아니에요.', '') : '공개 거래 자료를 받아오지 못했어요.'); return; }
   } else if (K.txOnly) { $('status').innerHTML = '<div class="st-empty"><b>자료 없음</b><br>이 지역의 ' + K.t + ' 공개 거래 자료가 아직 없어요.</div>'; return; }
   else {
     var D = await Promise.all([get(K.file(g)), K.file2 ? get(K.file2(g)) : null, (K.sup || K.supA) && T.preSupply ? T.preSupply(g, get) : null]);   // 평형(공급면적, 대표 12/20 13:12)
@@ -172,7 +172,7 @@ button.more[hidden]{display:none}
     var c = cond(), rows = T.filter(ALL, c), f = cmp($('fSort').value);
     cur = f ? rows.slice().sort(f) : rows;
     var s = T.summary(k, rows), S = [];
-    var ms0 = T.missYears(ALL, c.from, c.to || latest);
+    var ms0 = T.missYears(ALL, c.from, c.to || latest); if (!ms0.length && !rows.length) ms0 = T.staleIn(ALL, c.from, c.to || latest);   // 비었을 때만: 판이 다른 파일로 0건이라고 하지 않음
     S.push([ms0.length ? '받은 거래' : '거래', rows.length || !ms0.length ? rows.length.toLocaleString('ko-KR') + '건' : '확인 못 함', s.from ? T.dateKo(s.from) + '~' + T.dateKo(s.to) + ' 계약' : '']);
     if (K.rent) { if (s.jn) S.push(['전세 보증금 중간값(신규 계약)', T.won(s.jmed), s.jn.toLocaleString('ko-KR') + '건' + (s.jnA > s.jn ? ' · 갱신 포함 ' + T.won(s.jmedA) + '(' + s.jnA.toLocaleString('ko-KR') + '건, 참고)' : '')]); else if (s.jnA) S.push(['전세 보증금 중간값', '신규 계약 없음', '갱신 포함 ' + T.won(s.jmedA) + '(' + s.jnA.toLocaleString('ko-KR') + '건, 참고)']);
       if (s.wn) S.push(['월세 중간값(신규 계약)', '월 ' + (s.wmon || 0).toLocaleString('ko-KR') + '만 원', '보증금 ' + T.won(s.wdep) + ' · ' + s.wn.toLocaleString('ko-KR') + '건' + (s.wnA > s.wn ? ' · 갱신 포함 월 ' + (s.wmonA || 0).toLocaleString('ko-KR') + '만(참고)' : '')]); else if (s.wnA) S.push(['월세 중간값', '신규 계약 없음', '갱신 포함 월 ' + (s.wmonA || 0).toLocaleString('ko-KR') + '만 원(' + s.wnA.toLocaleString('ko-KR') + '건, 참고)']); }
@@ -188,8 +188,9 @@ button.more[hidden]{display:none}
     $('tw').hidden = !rows.length;
     if ($('twHint')) $('twHint').hidden = !rows.length;
     var ms = T.missYears(ALL, c.from, c.to || latest);   // 고른 기간에 못 받은 연도가 끼면 '없어요'·전체 건수처럼 말하지 않음
-    $('status').textContent = ms.length ? T.missSay(ms) + (rows.length ? ' 아래 건수·중간값·목록은 받은 자료만으로 냈어요.' : ' 그래서 이 조건에 맞는 거래가 있는지 확인하지 못했어요.') + ' 잠시 뒤 화면을 다시 열어 주세요.' : rows.length ? '' : '이 조건에 맞는 공개 거래가 없어요. 기간을 늘리거나 조건을 바꿔 보세요.';
-    $('status').hidden = !!rows.length && !ms.length;
+    var od = ms.length ? [] : T.staleIn(ALL, c.from, c.to || latest);   // 판이 다른 옛 파일(#1043): 쓰되 밝히고, 비었으면 '거래가 없어요'라고 하지 않음
+    $('status').textContent = od.length ? T.staleSay(od) + '.' + (rows.length ? '' : ' 그래서 이 조건에 맞는 거래가 있는지 확인하지 못했어요.') + ' 잠시 뒤 화면을 다시 열어 주세요.' : ms.length ? T.missSay(ms) + (rows.length ? ' 아래 건수·중간값·목록은 받은 자료만으로 냈어요.' : ' 그래서 이 조건에 맞는 거래가 있는지 확인하지 못했어요.') + ' 잠시 뒤 화면을 다시 열어 주세요.' : rows.length ? '' : '이 조건에 맞는 공개 거래가 없어요. 기간을 늘리거나 조건을 바꿔 보세요.';
+    $('status').hidden = !!rows.length && !ms.length && !od.length;
     more(50);
   }
   function more(n) {
