@@ -362,7 +362,7 @@
     let rent = await getJ(B + 'rent/' + k.code + '.json');
     if (!rent) rent = await getJ(B + rentQPath(k.code, k.dong, aptName));
     const [rentIx, life, poi, xy, zones, supply, recent] = await Promise.all([getJ(B + 'rent/index.json'), getJ(B + 'life/' + k.sd + '.json'), getJ(B + 'poi/' + k.sd + '.json'), getJ(B + k.sd + '_xy.json'), String(k.code).slice(0, 2) === '11' ? getJ(B + 'redev/zones.json') : null, getJ(B + 'supply/index.json').then(j => { const e = j && j.sgg && j.sgg[k.code]; return e && e.files === false ? null : getJ(B + 'supply/' + k.code + '.json'); }), getJ(B + 'price_recent/' + k.code + '.json')]);
-    const bad = p => !!BAD[B + p], miss = { rent: !rent && (bad('rent/' + k.code + '.json') || bad(rentQPath(k.code, k.dong, aptName))), zones: !zones && bad('redev/zones.json'), xy: !xy && bad(k.sd + '_xy.json') };
+    const bad = p => !!BAD[B + p], miss = { rent: !rent && (bad('rent/' + k.code + '.json') || bad(rentQPath(k.code, k.dong, aptName))), zones: !zones && String(k.code).slice(0, 2) === '11' && bad('redev/zones.json'), xy: !xy && bad(k.sd + '_xy.json') };
     return build({ ix, price, rent, rentIx, life, poi, xy, zones, supply, recent, miss }, k, opt);
   }
 
