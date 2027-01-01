@@ -181,7 +181,7 @@ if (dir && fs.existsSync(path.join(dir, 'pmap', 'o'))) {
 
 /* 오피스텔·빌라·단독 카드 시세 그래프(메인 12/25) — 실거래 목록과 같은 자료 · 최근 3개월 가운데값 · 실선/점선 */
 has('종류 카드 시세 그래프 칸(kgV)과 목록 뒤 그리기', /<div class="mc" id="kgV"><\/div><div id="kdB">/);
-has('종류 그래프: 3개월 가운데값 · 매매 3.3㎡당(단독 대지) · 실제 계약 달 실선/점선', /function kindSeries\(list, deal, kind\)/);
+has('종류 그래프: 3개월 가운데값 · 매매 3.3㎡당(단독 대지) · 실제 계약 달 실선/점선', /function kindSeries\(list, deal, kind, end\)/);
 has('단독·다가구 전월세는 동 요약 면적대별 월별 값으로 대신', /function houseRentChart\(it, deal, el, box, nm\)/);
 
 /* 기간 기준 하나(메인 12/26): 엔진 pmap 새 칸 — 공개 자료 마지막 계약일부터 거꾸로(거래 목록·AI 와 같은 건수), 카드에 실제 날짜 범위 */

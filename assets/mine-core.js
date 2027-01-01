@@ -791,10 +791,10 @@
     const st = t.months.length - span, cut = a => a.slice(st);
     return Object.assign({}, t, { months: cut(t.months), s: cut(t.s), j: cut(t.j), jr: cut(t.jr) });
   }
-  /** 기간 단추: 자료 길이보다 짧은 1·3·5년 + 전체 */
+  /** 기간 단추: 자료 길이보다 짧은 6개월(대표 1/1)·1·3·5년 + 전체 */
   function histSpans(t) {
     const n = t ? t.months.length : 0;
-    return [12, 36, 60].filter(m => m < n).map(m => ({ span: m, label: m / 12 + '년' })).concat([{ span: 0, label: '전체' }]);
+    return [6, 12, 36, 60].filter(m => m < n).map(m => ({ span: m, label: m < 12 ? m + '개월' : m / 12 + '년' })).concat([{ span: 0, label: '전체' }]);
   }
   /** 역대·최근 1년 최고가 요약. hist = price/{구}.json hist, price = 지금 시세(만원, 없으면 0)
       → null 또는 {hi:{amt, ymd, at, area, vs}, hi1:{…}, label, note} */
