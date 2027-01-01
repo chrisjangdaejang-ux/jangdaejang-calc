@@ -134,9 +134,9 @@ const hex = i => sha('dev' + i).slice(0, 32);
 
   /* [여기서는 그만 받기](#1017): 로그인 표식이 없는 기기의 공용 원고에만 단추 · 누르면 이 브라우저만 끔 */
   { const kv = new Map(), kdb = () => { const rq = {}; setTimeout(() => { rq.result = { close() {}, createObjectStore() {}, transaction: () => { const tx = { objectStore: () => ({ put: (v, k) => { kv.set(k, v); setTimeout(() => tx.oncomplete && tx.oncomplete(), 0); }, get: k => { const g = {}; setTimeout(() => { g.result = kv.get(k); g.onsuccess && g.onsuccess(); }, 0); return g; } }) }; return tx; } }; rq.onsuccess && rq.onsuccess(); }, 0); return rq; };
-    const go = async (o, j, act) => { kv.clear(); const ev = {}, shown = [], posts = [], opened = []; let sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/browser-a', unsubscribe: async () => { if (o.noUn) throw Error('x'); sub = null; return true; } };
+    const go = async (o, j, act) => { kv.clear(); const ev = {}, shown = [], posts = [], opened = []; let sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/browser-a', unsubscribe: async () => { if (o.noUn) throw Error('x'); if (o.rotate) return true; sub = null; return true; } };
       const ctx = { console, URL, TextEncoder, Uint8Array, crypto: crypto.webcrypto, AbortSignal, setTimeout, clearTimeout, location: new URL('https://chrisjangdaejang-ux.github.io/jangdaejang-calc/sw.js'), importScripts() {}, caches: { open: async () => ({}), keys: async () => [] }, indexedDB: { open: kdb },
-        fetch: async (u, q) => { if (/agents\.js$/.test(String(u))) return { text: async () => "const API = 'https://script.google.com/macros/s/TEST/exec';" }; if (o.net) throw Error('net'); posts.push(JSON.parse(q.body)); return { ok: true, json: async () => ({ ok: true }) }; } };
+        fetch: async (u, q) => { if (/agents\.js$/.test(String(u))) return { text: async () => "const API = 'https://script.google.com/macros/s/TEST/exec';" }; if (o.net) throw Error('net'); posts.push(JSON.parse(q.body)); if (o.rotate === 1 && JSON.parse(q.body).action === 'pushUnsub') { o.rotate = 2; sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/browser-b', unsubscribe: async () => { sub = null; return true; } }; } return { ok: true, json: async () => ({ ok: true }) }; } };
       ctx.self = { location: ctx.location, addEventListener: (n, f) => { ev[n] = f; }, registration: { showNotification: async (t, x) => { shown.push(x); }, getNotifications: async () => [], pushManager: { getSubscription: async () => sub } }, clients: { claim() {}, matchAll: async () => [], openWindow: async u => { opened.push(u); return null; } }, skipWaiting() {} };
       vm.createContext(ctx); vm.runInContext(SW, ctx);
       if (j) { let p; ev.push({ data: { json: () => j }, waitUntil: x => { p = x; } }); await p; }
@@ -150,6 +150,9 @@ const hex = i => sha('dev' + i).slice(0, 32);
     const a = await go({ net: 1 }, N, 'stop'); check('통신이 끊겨도 이 브라우저 구독은 해지 → 껐다고 알림', a.sub === null && /보내지 않아요/.test(a.shown[1].body), a.shown);
     const b = await go({ net: 1, noUn: 1 }, N, 'stop'); check('둘 다 안 되면 껐다고 하지 않음 · 번호도 남기지 않음', !!b.sub && /끄지 못했어요/.test(b.shown[1].body) && !b.kv.get('pstop'), [b.shown, [...b.kv]]);
     const d = await go({ gone: 1 }, N, 'stop'); check('알림이 떠 있는 사이 구독이 사라졌어도 그만 받기를 기억', d.kv.get('pstop')[0] === '*' && d.posts.length === 0 && /보내지 않아요/.test(d.shown[1].body), [...d.kv]);
+    /* 누르는 사이 휴대폰이 알림 주소를 바꿈: 새 주소도 함께 끔 */
+    const q = await go({ rotate: 1 }, N, 'stop'); check('누르는 사이 알림 주소가 바뀌어도 새 주소까지 모두 끔 · 주소 바뀜 처리도 잇지 않게 표시', q.sub === null && q.kv.get('poff') === 1 && q.posts.filter(x => x.action === 'pushUnsub').map(x => x.e.slice(-9)).join() === 'browser-a,browser-b', [q.posts, [...q.kv]]);
+    check('둘 다 안 되면 끔 표시도 되돌림', b.kv.get('poff') !== 1, [...b.kv]);
     const c = await go({}, N, 'x'); check('알림 본문을 누르면 지금처럼 화면이 열림', c.opened.length === 1 && !!c.sub, c.opened); }
 
   /* 표시 확인 줄 */

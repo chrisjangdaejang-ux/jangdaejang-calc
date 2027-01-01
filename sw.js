@@ -348,15 +348,19 @@ function asstOpen(u0) {
 async function stopHere() {
   let off = false;
   try {
-    const sub = await self.registration.pushManager.getSubscription(), ep = sub ? String(sub.endpoint || '') : '';
-    if (ep) {
-      const id = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ep)))).map(b => ('0' + b.toString(16)).slice(-2)).join('').slice(0, 32);
-      await kvWait(asstPut('pstop', [id, Date.now()]), 1500).catch(() => null);
-      const api = await ackApi(), r = api ? await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushUnsub', e: ep }), signal: AbortSignal.timeout(15000) }).then(x => x.json()).catch(() => null) : null;
+    await kvWait(asstPut('poff', 1), 1500).catch(() => null);   // 주소 바뀜(pushsubscriptionchange)이 겹쳐도 새 주소로 잇지 않게 — 화면의 끄기와 같은 표시
+    const api = await ackApi(), hx = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))).map(b => ('0' + b.toString(16)).slice(-2)).join('').slice(0, 32);
+    let sub = await self.registration.pushManager.getSubscription(), was = '';
+    if (!sub) { await kvWait(asstPut('pstop', ['*', Date.now()]), 1500).catch(() => null); off = true; }   // 구독이 이미 사라짐 — 번호는 모르지만 '그만 받기'를 남겨 다음에 저절로 다시 켜지지 않게
+    for (let i = 0; i < 3 && sub && String(sub.endpoint) !== was; i++) {   // 끄는 사이 주소가 바뀌었으면 새 주소도
+      const ep = was = String(sub.endpoint || '');
+      await kvWait(asstPut('pstop', [await hx(ep), Date.now()]), 1500).catch(() => null);
+      const r = api ? await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushUnsub', e: ep }), signal: AbortSignal.timeout(15000) }).then(x => x.json()).catch(() => null) : null;
       const un = await sub.unsubscribe().catch(() => false);
       off = un === true || !!(r && r.ok);
-      if (!off) await kvWait(asstPut('pstop', ''), 1500).catch(() => null);
-    } else { await kvWait(asstPut('pstop', ['*', Date.now()]), 1500).catch(() => null); off = true; }   // 구독이 이미 사라짐 — 번호는 모르지만 '그만 받기'를 남겨 다음에 저절로 다시 켜지지 않게
+      sub = await self.registration.pushManager.getSubscription().catch(() => null);
+    }
+    if (!off) { await kvWait(asstPut('pstop', ''), 1500).catch(() => null); await kvWait(asstPut('poff', null), 1500).catch(() => null); }
   } catch (err) {}
   return self.registration.showNotification('집예보 비서', { body: off ? '이 브라우저로는 이제 아침 소식을 보내지 않아요. 다시 받으려면 내 비서의 알림 설정에서 켜 주세요.' : '지금은 끄지 못했어요. 내 비서의 알림 설정에서 꺼 주세요.', tag: 'jdj-asst', icon: BASE + 'assets/icons/zy-icon-192.png', badge: BASE + 'assets/icons/zy-badge-96.png', data: { u: ASST_URL, id: '' } }).catch(() => null);
 }
