@@ -805,7 +805,7 @@
  *    로그인 유지는 서버가 만든 무작위 세션 토큰으로 하고, 시트에는 그 해시만 저장합니다(90일 뒤 만료).
  *  - 스크립트 속성(프로젝트 설정 → 스크립트 속성): KAKAO_REST_KEY(필수, REST API 키) · KAKAO_CLIENT_SECRET(클라이언트 시크릿을 켰으면)
  *    · KAKAO_ADMIN_KEY(선택: 탈퇴 때 카카오 연결 끊기까지 하려면 어드민 키)
- *  - '회원'·'세션'·'관심알림' 시트(탭)는 첫 로그인 때 자동으로 만들어집니다. 탈퇴하면 세 시트에서 그 회원 행을 바로 지웁니다.
+ *  - '회원'·'세션'·'관심알림' 시트(탭)는 첫 로그인 때 자동으로 만들어집니다. 탈퇴는 '탈퇴처리' 시트로 끝까지 추적합니다(userDelete 위 설명).
  *
  * v13 변경 요약
  *  - 광고 상품 안내 페이지(ad/)의 문의 접수 추가. 기존 기능은 그대로입니다.
@@ -3026,6 +3026,8 @@ function kakaoLogin(b) {
   const prof = (me.j.kakao_account && me.j.kakao_account.profile) || {};
   const nick = uText(prof.nickname || (me.j.properties && me.j.properties.nickname) || '', 30) || '카카오 회원';
   return withLock(() => {
+    const w0 = wdOf(uKey(id));           // 지우는 중에 다시 가입하면 새 자료가 섞이므로 먼저 마저 지움
+    if (w0 && !wdRun(w0).done) throw new Error('탈퇴하신 자료를 지우는 중이에요. 20분쯤 뒤에 다시 로그인해 주세요.');
     const k = uKey(id), sh = uSheet(SH_U, UH), rows = sh.getDataRange().getValues();
     let row = 0, isNew = false;
     for (let i = 1; i < rows.length; i++) if (String(rows[i][UC['카카오id']]) === k) { row = i + 1; break; }
@@ -3063,10 +3065,10 @@ function sessionUser(s) {
     if (!(exp.getTime() > Date.now())) { ss.deleteRow(i + 1); throw authErr(); }
     k = String(sv[i][SC['카카오id']]); break;
   }
-  if (!k) throw authErr();
+  if (!k || wdOf(k)) throw authErr();   // 탈퇴 처리 중이면 어느 기기의 세션도 받지 않음(새 저장 차단)
   const sh = book().getSheetByName(SH_U), rows = sh ? sh.getDataRange().getValues() : [];
   for (let i = 1; i < rows.length; i++) if (String(rows[i][UC['카카오id']]) === k)
-    return { k: k, row: i + 1, nick: String(rows[i][UC['닉네임']]).replace(/^'/, ''), data: parseJ(rows[i][UC['저장자료']], {}) };
+    return { k: k, row: i + 1, nick: String(rows[i][UC['닉네임']]).replace(/^'/, ''), data: parseJ(rows[i][UC['저장자료']], {}), joined: new Date(rows[i][UC['가입일']]).getTime() || 0 };
   throw authErr();
 }
 
@@ -3236,7 +3238,7 @@ var ACCT_FROM_MS = Date.parse('2026-12-21T15:00:00Z');
 function acctOpen(k, nowMs) { return (nowMs || Date.now()) >= ACCT_FROM_MS || bIsAdmin(k); }
 function chatAuth(b) {
   const u = sessionUser(b.s), cs = cleanCs(u.data && u.data.cs);
-  return { ok: true, u: chatUid(u.k), chat: cs && acctOpen(u.k) ? cs.chat : '' };
+  return { ok: true, u: chatUid(u.k), chat: cs && acctOpen(u.k) ? cs.chat : '', j: u.joined };   // j = 가입 시각: 탈퇴한 뒤 다시 가입한 사람인지 대화 기록 서버가 구분
 }
 function userLoad(b) {
   const u = sessionUser(b.s);
@@ -3288,35 +3290,233 @@ function userLogout(b) {
   return { ok: true };
 }
 
-/* 탈퇴: 회원·세션·알림 행을 바로 삭제. 어드민 키가 있으면 카카오 연결 끊기까지 */
-function userDelete(b) {
-  const u = sessionUser(b.s);
-  const del = (name, col) => {
-    const sh = book().getSheetByName(name); if (!sh) return;
-    const v = sh.getDataRange().getValues();
-    for (let i = v.length - 1; i >= 1; i--) if (String(v[i][col]) === u.k) sh.deleteRow(i + 1);
-  };
-  const axIds = (book().getSheetByName(SH_AX) ? axRows() : []).filter(o => String(o.r[AXC['카카오id']]) === u.k).map(o => String(o.r[AXC['id']]));   // v44 알림 구독·기록
-  [SH_AXL, SH_AXS].forEach(n => { const sh = book().getSheetByName(n); if (!sh) return; const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (axIds.indexOf(String(v[i][1])) >= 0) sh.deleteRow(i + 1); });
-  del(SH_AX, AXC['카카오id']);
-  del(SH_UA, ALC['카카오id']); del(SH_S, SC['카카오id']); del(SH_U, UC['카카오id']);
-  try { cmUserGone(u.k); } catch (e) {}   // v46 살아보니: 그 사람 글·인증 기록 지우기
-  try { dpUserGone(u.k); } catch (e) {}   // v50 동네 파트너: 해지·연락처 지우기·글 지우기
-  try { baStopAll(u.k); } catch (e) {}    // v50 자동결제 멈춤·빌링키 지우기
-  try { qzUserGone(u.k); } catch (e) {}   // v55 예측 맞히기: 답·별명 지우기
-  try { csUserGone(u.k); } catch (e) {}   // v56 고민 상담: 질문·답변 내용·연락처 지우기, 전문가 신청 중지
-  try { pushUserGone(u.k); } catch (e) {}   // 알림 신청의 계정 표식
-  try { mvUserGone(u.k); } catch (e) {}   // v57 이사 견적: 보낸 요청 연락처 지우기 · 업체 해지
-  del('플러스중개사', 0); del('내손님', 1);   // v27 중개사 플러스: 표시 정보·손님 이름표·단지(시트 이름은 아래 SH_BPP·SH_BPC 와 같음)
-  let unlinked = false;
-  const admin = PropertiesService.getScriptProperties().getProperty('KAKAO_ADMIN_KEY');
-  if (admin) {
-    try {
-      const r = kakaoFetch('https://kapi.kakao.com/v1/user/unlink', { method: 'post', headers: { Authorization: 'KakaoAK ' + admin }, payload: { target_id_type: 'user_id', target_id: u.k.slice(1) } });
-      unlinked = r.code === 200;
-    } catch (e) {}
+/* =====================================================================
+   회원 탈퇴 — 서버가 끝까지 책임지는 방식(대표 2026-12-31, calc #1009 독립 검증 반례 4가지)
+   ① 탈퇴를 누르면 '탈퇴처리' 줄부터 적음 → 그 순간 모든 기기의 세션이 막힘(sessionUser). 줄을 못 적으면 아무것도 지우지 않고 오류.
+   ② 저장된 곳(wdStores 표)을 하나씩 지움. 한 곳이 실패해도 나머지는 지우고, 남은 곳은 줄에 적어 둠.
+   ③ 화면을 닫아도 서버가 이어서: 10분마다 새 서버(Workers) wkSync 때와 매일 alertsDaily 때 다시(wdTick).
+   ④ 끝났다고 보는 조건: 시작 10분 뒤의 확인에서 모든 표에 남은 것이 0 · 영구 삭제가 확인되지 않은 사진 0 · 대화 기록 서버가 지웠다고 답함. 그때 완료 표시와 회원번호 지우기를 한 번에 씀(번호가 남아 있으면 언제나 '진행').
+   법으로 남겨야 하는 결제·주문 기록(주문·단건결제·자동결제 기록·하트 결제)은 지우지 않음. */
+const SH_WD = '탈퇴처리', WDH = ['id', '시작', '카카오id', '세션해시', '남은곳', '횟수', '마지막', '상태', '끝남'];
+const WDC = Object.fromEntries(WDH.map((h, i) => [h, i])), WD_ON = '진행', WD_DONE = '완료', WD_RECHECK_MIN = 10, WD_KEEP_DAYS = 30;
+function wdRows() { const sh = book().getSheetByName(SH_WD); if (!sh || sh.getLastRow() < 2) return []; const v = sh.getDataRange().getValues(), out = []; for (let i = 1; i < v.length; i++) if (v[i][0]) out.push({ row: i + 1, r: v[i] }); return out; }
+/** 끝나지 않은 탈퇴 = 회원번호가 아직 적혀 있는 줄(상태 글자가 무엇이든). '완료'인데 번호가 남는 일이 없게 */
+function wdLive() { return wdRows().filter(o => !!String(o.r[WDC['카카오id']] || '')); }
+function wdOf(k) { return wdLive().find(o => String(o.r[WDC['카카오id']]) === String(k)) || null; }
+/** 줄 전체를 한 번에 씀(칸마다 따로 쓰면 중간에 끊겨 '완료인데 번호가 남은 줄'이 생김) */
+function wdPut(o, x) { const r = WDH.map((h, i) => (h in x ? x[h] : o.r[i] === undefined ? '' : o.r[i])); book().getSheetByName(SH_WD).getRange(o.row, 1, 1, WDH.length).setValues([r]); o.r = r; }
+function wdLeft(o) { return String(o.r[WDC['남은곳']] || '').split(',').filter(Boolean); }
+/** 회원 자료가 있는 곳 전부. c = 회원 칸, id = 그 칸에 적힌 값, blank 가 없으면 줄째 지움, 있으면 그 칸만 비움(처리 기록은 남김). file = 드라이브 파일 번호 칸.
+    새 기능이 회원 자료를 저장하면 여기에 한 줄을 더함(tools/withdraw-test.js 가 '회원'·'카카오id' 칸이 있는 시트를 모두 찾아 빠진 것을 막음) */
+function wdStores(k) {
+  const F = (C, hs) => hs.map(h => C[h]), cs = csUid(k), qz = qzUid(k), mv = mvUid(k);
+  return [
+    { n: SH_AX, c: AXC['카카오id'], id: k }, { n: SH_UA, c: ALC['카카오id'], id: k }, { n: SH_BPP, c: 0, id: k }, { n: SH_BPC, c: 1, id: k },
+    { n: SH_B, c: BC['카카오id'], id: k, blank: F(BC, ['연락처', '연락처가림', '연락처확인값', '카카오id']) },
+    { n: SH_BR, c: BRC['초대한id'], id: k, blank: [BRC['초대한id']] }, { n: SH_BR, c: BRC['받은id'], id: k, blank: [BRC['받은id']] },
+    { n: SH_BMF, c: 1, id: hashOf('bmfc|' + k) },
+    { n: SH_CMP, c: CMPC['회원'], id: cmUid(k), blank: F(CMPC, ['장소이름', '별점', '내용']) }, { n: SH_CMV, c: CMVC['회원'], id: cmUid(k), file: [CMVC['파일']] },
+    { n: SH_DP, c: DPC['회원'], id: dpUid(k), blank: F(DPC, ['전화', '이메일', '주소', '성명', '대표자', '소개', '사진']), file: [DPC['사진']] },
+    { n: SH_DPA, c: DPAH.indexOf('회원'), id: dpUid(k) },                    // 동네 파트너 약관: 동의 기록은 해지 뒤 1년, 회원 탈퇴 때는 바로 지움
+    { n: SH_QA, c: 2, id: qz }, { n: SH_QN, c: 0, id: qz }, { n: SH_QP, c: 0, id: qz }, { n: SH_QSE, c: 1, id: qz }, { n: SH_QR, c: 2, id: qz },
+    { n: SH_MVL, c: MVLC['회원'], id: mv, blank: F(MVLC, ['이름암호', '연락처암호', '메모']) }, { n: SH_MVP, c: MVPC['회원'], id: mv, blank: F(MVPC, ['전화', '이메일', '대표자', '보험파일']), file: [MVPC['보험파일']] },
+    { n: SH_CSB, c: 1, id: cs }, { n: SH_CSRM, c: CSRMC['회원'], id: cs },
+    { n: SH_CSQ, c: CSQC['회원'], id: cs, blank: F(CSQC, ['제목', '별명', '내용']) }, { n: SH_CSA, c: CSAC['회원'], id: cs, blank: F(CSAC, ['내용', '연락처']) },
+    { n: SH_CSP, c: CSPC['회원'], id: cs, blank: F(CSPC, ['이름', '번호', '소속', '소개', '연락처', '이메일', '경력', '주소', '사무실전화', '사진', '직위', '증빙링크', '증빙사진', '기관메일']), file: [CSPC['증빙사진']] },
+    { n: SH_HT, c: HTC['회원'], id: cs, blank: [HTC['회원']] },                 // 하트 결제 기록은 법정 보관 — 회원번호만 뺌
+    { n: SH_LDL, c: LDLC['회원'], id: cs, blank: F(LDLC, ['연락처', '이름', '메일', '확인토큰']) }, { n: SH_LDA, c: LDAC['회원'], id: cs, blank: [LDAC['알림메일']] },
+    { n: SH_PXP, c: PXPC['회원'], id: ptUid(k) }, { n: SH_PX, c: PXC['파트너'], id: ptUid(k) },
+    { n: SH_U, c: UC['카카오id'], id: k }, { n: SH_S, c: SC['카카오id'], id: k }
+  ];
+}
+/** 이 표에 남은 줄: 줄째 지울 것은 모두, 칸만 비울 것은 글자가 남은 것만 */
+function wdFind(t) {
+  const sh = book().getSheetByName(t.n); if (!sh || sh.getLastRow() < 2) return [];
+  const v = sh.getDataRange().getValues(), out = [];
+  for (let i = 1; i < v.length; i++) if (String(v[i][t.c]) === String(t.id) && (!t.blank || t.blank.some(c => v[i][c] !== '' && v[i][c] != null))) out.push({ row: i + 1, r: v[i] });
+  return out;
+}
+function wdSweep(t) {
+  const L = wdFind(t); if (!L.length) return 0;
+  const sh = book().getSheetByName(t.n);
+  for (let i = L.length - 1; i >= 0; i--) {
+    (t.file || []).forEach(c => cmTrash(L[i].r[c], t.id));
+    if (!t.blank) { sh.deleteRow(L[i].row); continue; }
+    t.blank.filter(c => c !== t.c).concat(t.blank.indexOf(t.c) >= 0 ? [t.c] : []).forEach(c => { if (L[i].r[c] !== '' && L[i].r[c] != null) sh.getRange(L[i].row, c + 1).setValue(''); });   // 회원 칸은 맨 끝에 비움(중간에 끊겨도 다시 찾게)
   }
-  return { ok: true, unlinked: unlinked };
+  return L.length;
+}
+/** 지우는 차례. 앞쪽은 그 기능의 상태까지 바꾸는 함수(해지·안내 메일), 맨 뒤 wdStores 가 모든 표를 다시 훑음 */
+function wdSteps(k) {
+  const dpIds = () => dpRows(SH_DP).filter(o => String(o.r[DPC['회원']]) === dpUid(k)).map(o => String(o.r[DPC['id']]));
+  return [
+    ['자동결제', () => { baStopAll(k); billKeyPut('BR', baUid(k), null); }],
+    ['알림기록', () => { const ids = axRows().filter(o => String(o.r[AXC['카카오id']]) === k).map(o => String(o.r[AXC['id']])); if (!ids.length) return;
+      [SH_AXL, SH_AXS].forEach(n => { const sh = book().getSheetByName(n); if (!sh) return; const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (ids.indexOf(String(v[i][1])) >= 0) sh.deleteRow(i + 1); }); }, SH_AX],
+    ['브리핑', () => { if (!book().getSheetByName(SH_B)) return; bRows().filter(o => String(o.r[BC['카카오id']]) === k && [BST.on, BST.trial, BST.wait].indexOf(String(o.r[BC['상태']])) >= 0).forEach(o => { setB(o.row, '상태', BST.stop); setB(o.row, '해지일', new Date()); }); }],
+    ['살아보니', () => cmUserGone(k)],                                   // v46 살아보니: 그 사람 글·인증 기록
+    ['동네파트너', () => { const ids = dpIds(); dpUserGone(k); ids.forEach(id => billKeyPut('DP', id, null));
+      const sh = book().getSheetByName(SH_PXL); if (sh) { const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (ids.indexOf(String(v[i][0])) >= 0) sh.deleteRow(i + 1); } }],   // 예전 프로도구 로고(파트너 번호로 저장)
+    ['예측', () => qzUserGone(k)], ['상담', () => csUserGone(k), SH_CSP], ['기기알림', () => pushUserGone(k)], ['이사', () => mvUserGone(k)],
+    ['지킴이', () => { if (!book().getSheetByName(SH_JG)) return; const m = jgMemId(k);   // 회원 무료 지킴이는 바로 멈추고 연락처를 지움. 따로 결제한 지킴이는 산 기간까지 이어지고 끝난 뒤 30일에 지움(처리방침 2장)
+      jgRows().filter(o => String(o.r[JGC['회원']]) === m && String(o.r[JGC['상품']]) === 'free').forEach(o => {
+        if (jgIsLive(o) || String(o.r[JGC['상태']]) === JG_ST.free) { jgRelease(o); jgSet(o.row, '상태', JG_ST.stop); jgSet(o.row, '메모', '회원 탈퇴'); }
+        JGH.filter(h => /이메일|휴대폰|표시/.test(h)).forEach(h => { if (o.r[JGC[h]] !== '' && o.r[JGC[h]] != null) jgSet(o.row, h, ''); }); }); }],
+    ['분양상담', () => { if (!book().getSheetByName(SH_LDL)) return; const me = csUid(k); ldRows(SH_LDL, LDLH).filter(x => String(x.r[LDLC['회원']]) === me && (!x.r[LDLC['철회']] || !ldLogged(String(x.r[LDLC['id']]), '철회'))).forEach(x => ldGone(x, me));
+      const wait = ldMailFlush(); if (wait.length && ldRows(SH_LDL, LDLH).some(x => String(x.r[LDLC['회원']]) === me && wait.indexOf(String(x.r[LDLC['id']])) >= 0)) throw new Error('광고주에게 못 알림'); }]
+  ].concat(wdStores(k).map(t => [t.n, () => { if (wdSweep(t) && wdFind(t).length) throw new Error('남음'); }]));
+}
+/** 탈퇴 한 건을 한 번 훑음(잠금 안에서). 돌려줌 { done, left: [남은 곳] } */
+let WD_CUR = '';                                                          // 지금 지우는 탈퇴 번호 — 이때 못 지운 사진은 이 탈퇴에 적어 둠
+function wdRun(o) {
+  const k = String(o.r[WDC['카카오id']] || ''), prev = wdLeft(o), left = [], bad = {}; if (!k) return { done: true, left: [] };
+  const add = n => { if (left.indexOf(n) < 0) left.push(n); };
+  if (prev.indexOf('대화') >= 0 && !wdChatNow(o) && !wdChatNow(o)) add('대화');      // 가장 먼저: 대화 기록 서버에 바로 알려 모든 기기의 읽기·쓰기를 막고 지움. 못 닿으면 10분마다 다시
+  WD_CUR = String(o.r[WDC['id']]);
+  try {
+    wdSteps(k).forEach(st => {
+      if ((st[0] === SH_AX && bad['알림기록']) || (st[0] === SH_CSRM && bad['상담'])) { add(st[0]); return; }   // 앞 단계가 이 줄의 번호로 다시 찾아야 하면 줄을 남겨 둠
+      try { st[1](); } catch (e) { bad[st[0]] = 1; add(st[0]); }
+    });
+    try { trsAdopt(k, WD_CUR); if (trashFlush(WD_CUR) > 0) add('사진'); } catch (e) { add('사진'); }
+  } finally { WD_CUR = ''; }
+  const n = Number(o.r[WDC['횟수']] || 0);
+  if (prev.indexOf('카카오연결') >= 0) { const admin = PropertiesService.getScriptProperties().getProperty('KAKAO_ADMIN_KEY');
+    if (admin) { let ok = false; try { ok = kakaoFetch('https://kapi.kakao.com/v1/user/unlink', { method: 'post', headers: { Authorization: 'KakaoAK ' + admin }, payload: { target_id_type: 'user_id', target_id: k.slice(1) } }).code === 200; } catch (e) {}
+      if (!ok && n < 20) add('카카오연결'); } }
+  const old = Date.now() - new Date(o.r[WDC['시작']]).getTime() >= WD_RECHECK_MIN * 60000;
+  if (!left.length && !old) add('재확인');                                 // 탈퇴를 누를 때 이미 처리 중이던 저장이 뒤늦게 들어왔을 수 있어 10분 뒤 한 번 더
+  const x = { '횟수': n + 1, '마지막': new Date(), '남은곳': left.join(','), '상태': WD_ON };
+  if (!left.length) Object.assign(x, { '세션해시': '', '끝남': new Date(), '상태': WD_DONE, '카카오id': '' });
+  try { wdPut(o, x); if (!left.length) try { trsClean(String(o.r[WDC['id']])); } catch (e) {} } catch (e) { add('기록'); }                            // 못 적으면 줄이 그대로라 다음에 처음부터 다시(각 단계는 여러 번 해도 같음)
+  return { done: !left.length, left: left };
+}
+/** 탈퇴 요청. 같은 요청이 다시 와도(응답 유실·두 번 누름) 새로 시작하지 않고 진행 상태를 알려 줌 */
+function userDelete(b) {
+  const t = String(b.s || ''); if (!/^[0-9a-f]{64}$/.test(t)) throw authErr();
+  const h = hashOf('ses|' + t); let o = wdLive().find(x => safeEq(String(x.r[WDC['세션해시']]), h));
+  if (!o) {
+    const u = sessionUser(t), r = [], admin = PropertiesService.getScriptProperties().getProperty('KAKAO_ADMIN_KEY');
+    r[WDC['id']] = 'W' + newToken().slice(0, 12); r[WDC['시작']] = new Date(); r[WDC['카카오id']] = u.k; r[WDC['세션해시']] = h; r[WDC['남은곳']] = '대화' + (admin ? ',카카오연결' : ''); r[WDC['횟수']] = 0; r[WDC['마지막']] = ''; r[WDC['상태']] = WD_ON; r[WDC['끝남']] = '';
+    uSheet(SH_WD, WDH).appendRow(r);
+    o = wdOf(u.k); if (!o) throw new Error('탈퇴를 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+  }
+  const x = wdRun(o), wait = ['대화', '재확인', '카카오연결', '사진'];
+  return { ok: true, done: x.done, checking: x.left.length > 0, left: x.left.filter(v => wait.indexOf(v) < 0).length, unlinked: x.left.indexOf('카카오연결') < 0 };
+}
+/** 이어서 지우기: 오래 안 본 것부터 n 건(잠금 안에서 부름) + 끝난 지 30일 지난 줄 지움 */
+function wdTick(n) {
+  try { trashFlush(''); trsClean(''); } catch (e) {}                                 // 탈퇴와 별개로 못 지운 사진
+  try { ldMailFlush(); } catch (e) {}
+  if (!wdRows().length) return 0; const L = wdLive();
+  const at = o => new Date(o.r[WDC['마지막']] || 0).getTime() || 0;
+  L.filter(o => Date.now() - at(o) > 5 * 60000).sort((a, b) => at(a) - at(b)).slice(0, n || 1).forEach(o => { try { wdRun(o); } catch (e) { console.log('탈퇴 이어서 지우기 실패'); } });
+  const sh = book().getSheetByName(SH_WD);
+  wdRows().filter(o => !String(o.r[WDC['카카오id']] || '') && Date.now() - new Date(o.r[WDC['끝남']]).getTime() > WD_KEEP_DAYS * 864e5).reverse().forEach(o => sh.deleteRow(o.row));
+  return wdLive().length;
+}
+/** 대화 기록 서버(Workers)가 지울 회원 해시 목록 · 지웠다는 답 받기 */
+/** 대화 기록 서버에 바로 지우라고 함(회원 해시만). 지웠다고 답한 때만 true. 못 닿으면 false → wkSync 가 10분마다 목록을 가져가 지움 */
+function wdJob(o) { return { u: chatUid(String(o.r[WDC['카카오id']])), at: new Date(o.r[WDC['시작']]).getTime() }; }   // at = 이 탈퇴의 시각: 그 뒤 다시 가입한 사람의 새 대화를 지우지 않게
+function wdChatNow(o) {
+  try { const job = wdJob(o), P = PropertiesService.getScriptProperties(), cd = String(P.getProperty('AI_TEST_TOKEN') || '').trim(); if (cd.length < 24) return false;
+    const r = UrlFetchApp.fetch(String(P.getProperty('WK_URL') || 'https://jipyebo-ai.chrisjangdaejang.workers.dev').replace(/\/+$/, '') + '/hist/gone', { method: 'post', contentType: 'text/plain;charset=utf-8', payload: JSON.stringify({ code: cd, gone: [job] }), muteHttpExceptions: true });
+    const j = r.getResponseCode() === 200 ? JSON.parse(r.getContentText()) : null; return !!j && j.ok === true && Array.isArray(j.done) && j.done.some(d => d && d.u === job.u && Number(d.at) === job.at);
+  } catch (e) { return false; }
+}
+function wdChatList() { return wdLive().filter(o => wdLeft(o).indexOf('대화') >= 0).slice(0, 20).map(wdJob); }
+function wdChatDone(L) {
+  const ok = {}; (Array.isArray(L) ? L : []).slice(0, 20).forEach(d => { if (d && /^[0-9a-f]{32}$/.test(String(d.u))) ok[d.u + '|' + Number(d.at)] = 1; });   // 예전 탈퇴의 늦은 답이 새 탈퇴를 끝낸 것으로 하지 않게 시각까지 맞춤
+  if (Object.keys(ok).length) wdLive().filter(o => { const j = wdJob(o); return ok[j.u + '|' + j.at]; }).forEach(o => wdPut(o, { '남은곳': wdLeft(o).filter(x => x !== '대화').join(',') }));
+}
+/** 하루 넘게 못 끝낸 탈퇴가 있으면 운영자 메일(건수와 남은 곳 이름만 — 회원 정보 없음) */
+function wdAlert() {
+  const old = x => Date.now() - new Date(x).getTime() > 864e5, L = wdLive().filter(o => old(o.r[WDC['시작']])), late = L.map(o => String(o.r[WDC['id']])), f = trsRows().filter(o => String(o.r[4]) !== TRS_OK && (old(o.r[2]) || late.indexOf(String(o.r[1])) >= 0)); if (!L.length && !f.length) return 0;
+  const c = {}, q = f.filter(o => String(o.r[4]) === '확인필요').map(o => String(o.r[0])); L.forEach(o => wdLeft(o).forEach(x => { c[x] = (c[x] || 0) + 1; }));
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[${SITE_NAME} 운영] 하루 넘게 끝나지 않은 탈퇴 ${L.length}건 · 지우지 못한 사진 ${f.length}개`, (L.length ? '남은 곳: ' + Object.keys(c).map(x => `${x} ${c[x]}건`).join(', ') + '\n' : '') + '서버가 계속 다시 지우고 있어요.' + (q.length ? '\n\n구글 드라이브에서 보이지 않는데 지운 증거가 없는 파일 ' + q.length + '개(이름·회원 정보 없음): ' + q.slice(0, 20).join(', ') + '\n드라이브에 정말 없으면 개발 담당에게 "확인했어요"라고 알려 주세요.' : ''));
+  return L.length + f.length;
+}
+/** 운영자가 드라이브에 없다고 확인한 파일을 지운 것으로 적음(파일 번호가 정확히 적혀 있고 '확인필요'인 것만) */
+function wdFileOk(b) {
+  const fid = String(b.fid || ''), sh = book().getSheetByName(SH_TRS); let n = 0; if (!fid) return { ok: false, n: 0 };
+  trsRows().filter(o => String(o.r[0]) === fid && String(o.r[4]) === '확인필요').forEach(o => { sh.getRange(o.row, 4, 1, 3).setValues([[new Date(), TRS_OK, '']]); n++; });
+  return { ok: n > 0, n: n };
+}
+/** 예전에 탈퇴한 분의 자료가 남았는지 점검 — '의심 줄 수'만 셈(지우지 않음, 회원 정보·번호를 돌려주지 않음). 저절로 돌지 않음: 대표 승인 뒤 action=wdAudit(두 AI 시험 토큰)로 한 번.
+    rows = 지금 회원이 아닌 회원 칸의 줄(같은 줄은 한 번만) · child = 부모가 사라진 딸린 줄 · files = 어디에서도 가리키지 않는 사진 파일 · keep = 법으로 남기는 기록 · unknown = 이 방법으로 셀 수 없는 곳 */
+function wdAudit() {
+  const val = n => { const sh = book().getSheetByName(n); return sh && sh.getLastRow() > 1 ? sh.getDataRange().getValues().slice(1) : []; }, has = v => v !== '' && v != null;
+  const ks = val(SH_U).map(r => String(r[UC['카카오id']] || '')).concat(wdLive().map(o => String(o.r[WDC['카카오id']]))).filter(Boolean);
+  const live = {}, rows = {}, child = {}, files = {}, keep = {}, hit = {}; ks.forEach(k => wdStores(k).forEach((t, i) => { (live[i] = live[i] || {})[String(t.id)] = 1; }));
+  wdStores('k0').forEach((t, i) => { if (t.n === SH_U) return; val(t.n).forEach((r, j) => { const m = String(r[t.c] == null ? '' : r[t.c]); if (!m || m === '탈퇴' || (live[i] || {})[m] || (t.blank && !t.blank.some(c => has(r[c])))) return; (hit[t.n] = hit[t.n] || {})[j] = 1; }); });
+  Object.keys(hit).forEach(n => { (n === SH_HT ? keep : rows)[n] = Object.keys(hit[n]).length; });
+  const ids = (n, c) => { const o = {}; val(n).forEach(r => { o[String(r[c])] = 1; }); return o; }, orphan = (n, c, par) => { const k = val(n).filter(r => has(r[c]) && !par[String(r[c])]).length; if (k) child[n] = k; };
+  const room = ids(SH_CSRM, CSRMC['id']), sub = ids(SH_AX, AXC['id']); orphan(SH_CSM, CSMC['방id'], room); orphan(SH_CSV, 1, room); orphan(SH_AXL, 1, sub); orphan(SH_AXS, 1, sub);
+  const ph = {}; ks.forEach(k => { ph[hashOf('push|' + k).slice(0, 25)] = 1; }); [[SH_PUSH, 9], [SH_DYC, 5]].forEach(([n, c]) => { const k = val(n).filter(r => has(r[c]) && !ph[String(r[c])]).length; if (k) child[n] = k; });
+  const P = PropertiesService.getScriptProperties(), used = {}, unknown = ['대화 기록 서버(회원별 저장소 목록을 볼 수 없음 — 365일 쓰지 않으면 스스로 지움)', '이미 줄까지 지워진 파일 중 폴더 밖에 있는 것', '구글 드라이브 휴지통'];
+  wdStores('k0').forEach(t => (t.file || []).forEach(c => val(t.n).forEach(r => { if (has(r[c])) used[String(r[c])] = 1; }))); val(SH_DPP).forEach(r => { if (has(r[DPPC['사진']])) used[String(r[DPPC['사진']])] = 1; });
+  [['CM_VERIFY_FOLDER', '실거주 인증 사진'], ['CS_PROOF_FOLDER', '전문가 증빙'], ['MV_FILE_FOLDER', '이사업체 증빙'], ['DP_PHOTO_FOLDER', '동네 파트너 사진']].forEach(([key, nm]) => { const id = P.getProperty(key); if (!id) return;
+    try { let n = 0; const it = DriveApp.getFolderById(id).getFiles(); while (it.hasNext()) if (!used[it.next().getId()]) n++; if (n) files[nm] = n; } catch (e) { unknown.push(nm + ' 폴더(열지 못함)'); } });
+  return { ok: true, at: ymd(new Date()), members: val(SH_U).length, rows: rows, child: child, files: files, keep: keep, unknown: unknown, note: '지금 회원과 이어지지 않는 줄 수예요. 탈퇴한 사람 수가 아니고, 다른 까닭으로 남은 줄이 섞였을 수 있어요.' };
+}
+/* ---------- 드라이브 사진 지우기 ----------
+   휴지통으로 보내기(바로 안 보이게) → 영구 삭제(Drive API files.delete, 되살릴 수 없음). 영구 삭제까지 확인되지 않은 파일은 번호를 적어 두고 다시 함.
+   모두 시트 '사진삭제대기'에(탈퇴 중이면 그 탈퇴 번호와 함께). 구글 프로젝트에 Drive API 가 꺼져 있으면(403) 계속 남아 있고, 하루 넘으면 wdAlert 가 '사진'으로 알림 */
+function driveApi(path, method) { return UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/' + path, { method: method, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true }).getResponseCode(); }
+/* '회원' 칸 = 그 사진 주인의 기능별 해시(카카오 번호 아님). 지우기 전에 원래 표에서 번호가 빠져도, 그 사람이 탈퇴하면 이 줄을 탈퇴에 묶어 끝까지 확인함. 지운 증거가 생기면 바로 비움
+   지운 증거는 하나뿐: 우리가 보낸 영구 삭제에 구글이 204(성공)로 답한 것. 구글은 '없음'과 '권한 없음'을 같은 404 로 답하고, 보내기 전에 끊긴 것과 답만 못 받은 것도 구분할 수 없음
+   → 그 밖에는 모두 '확인필요'로 파일 번호를 남기고 계속 다시 하며, 하루가 지나면 운영자에게 확인을 부탁(wdAlert → action=wdFileOk).
+   시트에 한 줄씩 적음(개수 제한 없음). 먼저 적고 나서 지우므로, 못 적으면 오류로 멈추고 부른 쪽의 파일 번호가 그대로 남음 */
+const SH_TRS = '사진삭제대기', TRSH = ['파일번호', '탈퇴', '시각', '마지막', '상태', '회원'], TRS_OK = '삭제됨', TRS_KEEP = 7;
+function trsRows() { const sh = book().getSheetByName(SH_TRS); return sh && sh.getLastRow() > 1 ? sh.getDataRange().getValues().map((r, i) => ({ row: i + 1, r: r })).slice(1).filter(o => o.r[0]) : []; }
+/** 회원 사진 올리기: 파일을 만들기 전에 '이 이름으로 올리는 중 · 주인'을 먼저 적음 → 만든 뒤 표에 적기까지 어디서 끊겨도 찾아서 지울 수 있음.
+    10분 뒤 trashFlush 가 확인: 표에 적혀 있으면 이 줄만 끝냄, 아니면 파일을 지움. 회원 사진은 꼭 이 함수로만 만듦(key = 폴더 종류, name = 겹치지 않는 이름)
+    폴더는 종류가 아니라 '실제 폴더 번호'로 적음 — 그 사이 폴더가 새로 만들어져 설정이 바뀌어도 처음 만든 곳을 찾게 */
+const TRS_UP = '올리는중:', TRS_UP_MIN = 10;
+function fileNew(folder, key, blob, name, who) {
+  if (!who) throw new Error('사진을 저장하지 못했어요. 잠시 뒤 다시 해 주세요.');
+  uSheet(SH_TRS, TRSH).appendRow([TRS_UP + folder.getId() + ':' + key + ':' + name, '', new Date(), '', '대기', String(who)]);
+  return folder.createFile(blob).getId();
+}
+/** 폴더를 못 열어 새로 만들 때 예전 폴더 번호를 남겨 둠(남은 자료 조사 때 함께 훑음) */
+function folderOld(key, id) { if (!id) return; const P = PropertiesService.getScriptProperties(), L = parseJ(P.getProperty(key + '_OLD'), []) || []; if (L.indexOf(id) < 0) P.setProperty(key + '_OLD', JSON.stringify(L.concat([id]).slice(-50))); }
+/** 지금 표에 적혀 있는 회원 사진 번호 */
+function trsUsed() {
+  const o = {}, add = (n, c) => { const sh = book().getSheetByName(n); if (sh && sh.getLastRow() > 1) sh.getDataRange().getValues().slice(1).forEach(r => { if (r[c]) o[String(r[c])] = 1; }); };
+  wdStores('k0').forEach(t => (t.file || []).forEach(c => add(t.n, c))); add(SH_DPP, DPPC['사진']); return o;
+}
+/** '올리는중' 줄 하나: 폴더에서 그 이름을 찾아 처리. 폴더를 못 열면 모름 · 10분이 지나도 없으면 만들어지지 않은 것 */
+function trsUp(o) {
+  const m = String(o.r[0]).slice(TRS_UP.length).split(':'), late = Date.now() - new Date(o.r[2]).getTime() >= TRS_UP_MIN * 60000; if (!WD_CUR && !late) return '대기';
+  const fids = []; try { const it = DriveApp.getFolderById(m[0]).getFilesByName(m[2]); while (it.hasNext()) fids.push(it.next().getId()); } catch (e) { return '대기'; }
+  if (!fids.length) return late ? TRS_OK : '대기';
+  const used = WD_CUR ? {} : trsUsed(); fids.filter(f => !used[f]).forEach(f => cmTrash(f, o.r[5])); return TRS_OK;   // 찾은 파일은 먼저 진짜 번호로 새 줄을 적고 지움(cmTrash) → 그 줄이 영구 삭제 확인까지 남음. 못 적으면 오류로 멈춰 이 줄이 그대로 남음   // 탈퇴하는 사람 것은 표에 남았든 아니든 지움
+}
+function trsTry(o) {                                                      // 한 번 해 보고 상태를 적음 → 지운 증거가 있으면(또는 표에 잘 적힌 파일이면) true
+  const st = String(o.r[0]).indexOf(TRS_UP) === 0 ? trsUp(o) : trashOne(String(o.r[0])), sh = book().getSheetByName(SH_TRS); sh.getRange(o.row, 4, 1, 3).setValues([[new Date(), st, st === TRS_OK ? '' : String(o.r[5] || '')]]); return st === TRS_OK;
+}
+function trashOne(fid) {
+  let st = '대기'; try { DriveApp.getFileById(fid).setTrashed(true); st = '휴지통'; } catch (e) {}
+  if (st === '휴지통') { try { const c = driveApi('files/' + encodeURIComponent(fid) + '?supportsAllDrives=true', 'delete'); if (c === 204 || c === 200) return TRS_OK; } catch (e) {} return st; }
+  try { if (driveApi('files/' + encodeURIComponent(fid) + '?fields=id&supportsAllDrives=true', 'get') === 404) return '확인필요'; } catch (e) {}
+  return st;
+}
+/** 남은 사진 다시 지우기. id = 탈퇴 번호(그 탈퇴의 것 모두) · 비면 탈퇴와 상관없는 것(오래 안 본 것부터 50개). 돌려줌: 아직 남은 수 */
+function trashFlush(id) {
+  const L = trsRows().filter(o => String(o.r[1] || '') === id && String(o.r[4]) !== TRS_OK); if (id === '') L.sort((x, y) => new Date(x.r[3] || 0) - new Date(y.r[3] || 0));
+  (id === '' ? L.slice(0, 50) : L).forEach(o => { try { trsTry(o); } catch (e) {} }); return trsRows().filter(o => String(o.r[1] || '') === id && String(o.r[4]) !== TRS_OK).length;   // 도는 동안 새로 적힌 줄까지 다시 셈
+}
+/** 한 회원이 표마다 쓰는 값 모두(기능별 해시) */
+function wdIds(k) { return [k, csUid(k), cmUid(k), dpUid(k), mvUid(k), baUid(k), ptUid(k), qzUid(k), jgMemId(k)]; }
+/** 탈퇴하는 사람의 사진 가운데 전부터 지우기를 기다리던 것을 이 탈퇴에 묶음(다른 회원 것은 그대로) */
+function trsAdopt(k, id) {
+  const me = {}; wdIds(k).forEach(x => { me[x] = 1; }); const sh = book().getSheetByName(SH_TRS);
+  trsRows().filter(o => String(o.r[4]) !== TRS_OK && String(o.r[5] || '') && me[String(o.r[5])] && String(o.r[1]) !== id).forEach(o => sh.getRange(o.row, 2).setValue(id));
+}
+/** 지운 증거 줄 정리: done(끝난 탈퇴)의 줄은 바로, 나머지는 7일 뒤 */
+function trsClean(done) {
+  const live = {}; wdLive().forEach(o => { live[String(o.r[WDC['id']])] = 1; }); const sh = book().getSheetByName(SH_TRS);
+  trsRows().filter(o => String(o.r[4]) === TRS_OK && !live[String(o.r[1])] && ((done && String(o.r[1]) === done) || Date.now() - new Date(o.r[3] || 0).getTime() > TRS_KEEP * 864e5)).reverse().forEach(o => sh.deleteRow(o.row));
 }
 
 
@@ -7144,6 +7344,7 @@ function alertsInstall() {
   axSheet(); uSheet(SH_AXL, AXLH); uSheet(SH_AXS, AXSH);
 }
 function alertsDaily() {
+  try { withLock(() => wdTick(20)); wdAlert(); } catch (e) { console.log('탈퇴 점검 실패'); }
   const now = new Date(), ctx = axCtx(now), sent = axSentAll(now);
   let n = 0, stop = false, um = null;
   const monHold = Utilities.formatDate(now, 'Asia/Seoul', 'u') === '1' && Number(Utilities.formatDate(now, 'Asia/Seoul', 'HH')) < 9;
@@ -7716,7 +7917,7 @@ function cmUserGone(k) {
   const uh = cmUid(k);
   if (book().getSheetByName(SH_CMP)) cmRows(SH_CMP).filter(o => String(o.r[CMPC['회원']]) === uh && String(o.r[CMPC['상태']]) !== CM_ST.del).forEach(o => cmErase(o, '탈퇴'));
   const vs = book().getSheetByName(SH_CMV);
-  if (vs) { const v = vs.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (String(v[i][CMVC['회원']]) === uh) { cmTrash(v[i][CMVC['파일']]); vs.deleteRow(i + 1); } }
+  if (vs) { const v = vs.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (String(v[i][CMVC['회원']]) === uh) { cmTrash(v[i][CMVC['파일']], uh); vs.deleteRow(i + 1); } }
   const rs = book().getSheetByName(SH_CMR);
   if (rs) { const v = rs.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (String(v[i][CMRC['신고자']]) === uh) rs.getRange(i + 1, CMRC['신고자'] + 1).setValue('탈퇴'); }
 }
@@ -7725,10 +7926,17 @@ function cmUserGone(k) {
 function cmFolder() {
   const P = PropertiesService.getScriptProperties(); let f = null; const id = P.getProperty('CM_VERIFY_FOLDER');
   try { f = id ? DriveApp.getFolderById(id) : null; } catch (e) { f = null; }
-  if (!f) { f = DriveApp.createFolder(SITE_NAME + ' 실거주 인증 사진(검토 뒤 자동 삭제)'); P.setProperty('CM_VERIFY_FOLDER', f.getId()); }   // 공유 설정 없음 = 운영자만
+  if (!f) { folderOld('CM_VERIFY_FOLDER', id); f = DriveApp.createFolder(SITE_NAME + ' 실거주 인증 사진(검토 뒤 자동 삭제)'); P.setProperty('CM_VERIFY_FOLDER', f.getId()); }   // 공유 설정 없음 = 운영자만
   return f;
 }
-function cmTrash(fid) { fid = String(fid || ''); if (!fid) return; try { DriveApp.getFileById(fid).setTrashed(true); } catch (e) {} }
+/** 사진 지우기. who = 사진 주인의 회원 해시(그 표의 '회원' 값) — 꼭 넘길 것 */
+function cmTrash(fid, who) {
+  fid = String(fid || ''); if (!fid) return;
+  let o = trsRows().find(x => String(x.r[0]) === fid); if (o && String(o.r[4]) === TRS_OK) return;
+  if (!o) { uSheet(SH_TRS, TRSH).appendRow([fid, WD_CUR, new Date(), '', '대기', String(who || '')]); o = trsRows().find(x => String(x.r[0]) === fid); if (!o) throw new Error('사진을 지우지 못했어요.'); }   // 적힌 것을 확인한 뒤에만 부른 쪽이 번호를 지움
+  else if (WD_CUR && String(o.r[1]) !== WD_CUR) book().getSheetByName(SH_TRS).getRange(o.row, 2).setValue(WD_CUR);
+  try { trsTry(o); } catch (e) {}                                         // 상태를 못 적어도 줄은 남아 다시 함
+}
 function cmVerify(b) {
   cmGate(b);
   const u = sessionUser(b.s), uh = cmUid(u.k), cfg = cmCfg();
@@ -7742,8 +7950,8 @@ function cmVerify(b) {
   if (cmRows(SH_CMV).some(o => String(o.r[CMVC['회원']]) === uh && String(o.r[CMVC['장소']]) === pid && String(o.r[CMVC['상태']]) === '대기')) return { ok: true, waiting: true };
   cmLimit(uh, 'v', cfg.lim.v);
   const id = 'V' + Utilities.getUuid().replace(/-/g, '').slice(0, 9).toUpperCase();
-  const f = cmFolder().createFile(Utilities.newBlob(bytes, 'image/' + m[1], id + '.' + (m[1] === 'png' ? 'png' : 'jpg')));   // 파일 이름에 사람·주소 정보 없음
-  withLock(() => cmSheet(SH_CMV).appendRow([id, new Date(), uh, pid, cmCell(uText(b.name, 60)), f.getId(), '대기', '']));
+  const nm = id + '.' + (m[1] === 'png' ? 'png' : 'jpg'), fid = fileNew(cmFolder(), 'CM_VERIFY_FOLDER', Utilities.newBlob(bytes, 'image/' + m[1], nm), nm, uh);   // 파일 이름에 사람·주소 정보 없음
+  withLock(() => cmSheet(SH_CMV).appendRow([id, new Date(), uh, pid, cmCell(uText(b.name, 60)), fid, '대기', '']));
   cmNotify('verify', '실거주 인증 요청이 있어요');
   return { ok: true, id: id, waiting: true };
 }
@@ -7804,7 +8012,7 @@ function cmAdminVerify(b) {
   cmAdminNeed(b);
   const id = str(b.id, 12), ok = b.op === 'ok', o = cmRows(SH_CMV).find(x => String(x.r[CMVC['id']]) === id);
   if (!o || String(o.r[CMVC['상태']]) !== '대기') throw new Error('인증 요청을 찾지 못했어요.');
-  cmTrash(o.r[CMVC['파일']]);                                        // 승인이든 거절이든 사진은 바로 지움
+  cmTrash(o.r[CMVC['파일']], o.r[CMVC['회원']]);                                        // 승인이든 거절이든 사진은 바로 지움
   cmSheet(SH_CMV).getRange(o.row, CMVC['파일'] + 1, 1, 3).setValues([['', ok ? '승인' : '거절', new Date()]]);
   cmBust([String(o.r[CMVC['장소']])]);
   return { ok: true };
@@ -7813,7 +8021,7 @@ function cmAdminVerify(b) {
 function cmVerifyCleanup() {
   const lim = addDays(new Date(), -CM_VERIFY_KEEP), sh = book().getSheetByName(SH_CMV); if (!sh) return 0;
   let n = 0;
-  cmRows(SH_CMV).forEach(o => { if (String(o.r[CMVC['상태']]) === '대기' && o.r[CMVC['시각']] instanceof Date && o.r[CMVC['시각']] < lim) { cmTrash(o.r[CMVC['파일']]); sh.getRange(o.row, CMVC['파일'] + 1, 1, 3).setValues([['', '기간만료', new Date()]]); n++; } });
+  cmRows(SH_CMV).forEach(o => { if (String(o.r[CMVC['상태']]) === '대기' && o.r[CMVC['시각']] instanceof Date && o.r[CMVC['시각']] < lim) try { cmTrash(o.r[CMVC['파일']], o.r[CMVC['회원']]); sh.getRange(o.row, CMVC['파일'] + 1, 1, 3).setValues([['', '기간만료', new Date()]]); n++; } catch (e) {} });   // 하나가 안 돼도 나머지는 계속(그 줄은 다음 날 다시)
   return n;
 }
 /** 1년 지난 신고 기록·지운 글 처리 기록 지우기(운영정책 초안 6항) */
@@ -8332,10 +8540,10 @@ function dpNearOk(officeKey, key) {
 function dpFolder() {
   const P = PropertiesService.getScriptProperties(); let f = null; const id = P.getProperty('DP_PHOTO_FOLDER');
   try { f = id ? DriveApp.getFolderById(id) : null; } catch (e) { f = null; }
-  if (!f) { f = DriveApp.createFolder(SITE_NAME + ' 동네 파트너 사진'); P.setProperty('DP_PHOTO_FOLDER', f.getId()); }   // 공유 없음 — 운영자가 확인한 사진만 파일마다 링크 공개
+  if (!f) { folderOld('DP_PHOTO_FOLDER', id); f = DriveApp.createFolder(SITE_NAME + ' 동네 파트너 사진'); P.setProperty('DP_PHOTO_FOLDER', f.getId()); }   // 공유 없음 — 운영자가 확인한 사진만 파일마다 링크 공개
   return f;
 }
-function dpSavePhoto(img, prefix) {
+function dpSavePhoto(img, prefix, who) {
   if (!img) return '';
   const m = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(img));
   if (!m) throw new Error('사진 파일(JPG·PNG)만 올릴 수 있어요.');
@@ -8343,7 +8551,7 @@ function dpSavePhoto(img, prefix) {
   if (bytes.length > DP_IMG_MAX) throw new Error('사진이 너무 커요. 조금 작게 해서 올려 주세요.');
   if (bytes.length < 1000) throw new Error('사진을 읽지 못했어요. 다시 골라 주세요.');
   const id = prefix + Utilities.getUuid().replace(/-/g, '').slice(0, 9).toUpperCase();
-  return dpFolder().createFile(Utilities.newBlob(bytes, 'image/' + m[1], id + (m[1] === 'png' ? '.png' : '.jpg'))).getId();
+  const nm = id + (m[1] === 'png' ? '.png' : '.jpg'); return fileNew(dpFolder(), 'DP_PHOTO_FOLDER', Utilities.newBlob(bytes, 'image/' + m[1], nm), nm, who);
 }
 function dpShare(fid) { try { DriveApp.getFileById(String(fid)).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); return true; } catch (e) { return false; } }
 function dpImgUrl(fid, st) { return fid && st === '공개' ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(fid) + '&sz=w480' : ''; }
@@ -8425,7 +8633,7 @@ function dpApply(b) {
   const first = dpFirstCharge(t), payText = bill ? dpPayText(dpPrice(picks.length + 1, { plan: plan, listing: listing, base: base, founding: founding, affiliate: !listing && dpAffiliate({ reg: a.reg }) }), first) : '';
   if (bill && (!b.agree || b.agree.pay !== true)) throw new Error(`정기 결제 동의에 따로 체크해 주세요. (${payText})`);
   const vr0 = dpVerify(a), vr = hist.ban ? { st: 'review', why: '예전에 중대 위반으로 해지된 기록이 있어요 — 운영자 확인 필요 · ' + vr0.why } : vr0;                                             // 잠금 밖(네트워크)
-  let photo = ''; try { photo = dpSavePhoto(b.photo, 'DPI'); } catch (e) { throw e; }
+  let photo = ''; try { photo = dpSavePhoto(b.photo, 'DPI', uh); } catch (e) { throw e; }
   return withLock(() => {
     const all = dpAll();
     if (dpMeOf(u, all)) throw new Error('이미 신청했어요. 내 파트너 화면에서 확인해 주세요.');
@@ -8513,7 +8721,7 @@ function dpWrite(b) {
   if (text.length > DP_RULE.textMax) throw new Error(`${DP_RULE.textMax}글자까지 쓸 수 있어요.`);
   const chk = dpCheck(text);
   if (chk.act === 'block') { const e = new Error(chk.msg); e.code = 'filter'; throw e; }
-  const photo = b.photo ? dpSavePhoto(b.photo, 'DPP') : '';           // 잠금 밖
+  const photo = b.photo ? dpSavePhoto(b.photo, 'DPP', dpUid(u.k)) : '';           // 잠금 밖
   return withLock(() => {
     const all = dpAll(), me = dpMeOf(u, all), t = ymd(new Date());
     if (!me) throw new Error('파트너 신청을 먼저 해 주세요.');
@@ -8538,9 +8746,11 @@ function dpPostDel(b) {
   dpErasePost(o, '본인 삭제');
   return { ok: true };
 }
+/** 동네 한마디 글의 주인(파트너 줄의 회원 해시) */
+function dpOwner(o) { const p = dpAll().find(x => x.id === dpTxt(o.r[DPPC['파트너']])); return p ? p.uh : ''; }
 function dpErasePost(o, why) {
   const sh = dpSheet(SH_DPP);
-  const fid = dpTxt(o.r[DPPC['사진']]); if (fid) cmTrash(fid);
+  const fid = dpTxt(o.r[DPPC['사진']]); if (fid) cmTrash(fid, dpOwner(o));
   sh.getRange(o.row, DPPC['내용'] + 1).setValue(''); sh.getRange(o.row, DPPC['사진'] + 1).setValue(''); sh.getRange(o.row, DPPC['사진상태'] + 1).setValue('');
   sh.getRange(o.row, DPPC['상태'] + 1).setValue(DP_PST.del); sh.getRange(o.row, DPPC['이유'] + 1).setValue(why + ' ' + ymd(new Date())); sh.getRange(o.row, DPPC['수정일'] + 1).setValue(new Date());
   dpPickReset();
@@ -9083,10 +9293,10 @@ function mvReview(b) {
 function mvFolder() {
   const P = PropertiesService.getScriptProperties(); let f = null; const id = P.getProperty('MV_FILE_FOLDER');
   try { f = id ? DriveApp.getFolderById(id) : null; } catch (e) { f = null; }
-  if (!f) { f = DriveApp.createFolder(SITE_NAME + ' 이사업체 증빙'); P.setProperty('MV_FILE_FOLDER', f.getId()); }   // 공유 없음 — 운영자만
+  if (!f) { folderOld('MV_FILE_FOLDER', id); f = DriveApp.createFolder(SITE_NAME + ' 이사업체 증빙'); P.setProperty('MV_FILE_FOLDER', f.getId()); }   // 공유 없음 — 운영자만
   return f;
 }
-function mvSaveFile(img) {
+function mvSaveFile(img, who) {
   if (!img) return '';
   const m = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(img));
   if (!m) throw new Error('보험 증빙은 사진(JPG·PNG)으로 올려 주세요.');
@@ -9094,7 +9304,7 @@ function mvSaveFile(img) {
   if (bytes.length > DP_IMG_MAX) throw new Error('사진이 너무 커요. 조금 작게 해서 올려 주세요.');
   if (bytes.length < 1000) throw new Error('사진을 읽지 못했어요. 다시 골라 주세요.');
   const id = 'MVI' + Utilities.getUuid().replace(/-/g, '').slice(0, 9).toUpperCase();
-  return mvFolder().createFile(Utilities.newBlob(bytes, 'image/' + m[1], id + (m[1] === 'png' ? '.png' : '.jpg'))).getId();
+  const nm = id + (m[1] === 'png' ? '.png' : '.jpg'); return fileNew(mvFolder(), 'MV_FILE_FOLDER', Utilities.newBlob(bytes, 'image/' + m[1], nm), nm, who);
 }
 function mvClean(b) {
   const a = { name: uText(b.name, 40), ceo: uText(b.ceo, 20), biz: bizOk(b.biz), permitKind: MV_PERMIT[b.permitKind] ? String(b.permitKind) : '', permit: uText(b.permit, 40),
@@ -9148,7 +9358,7 @@ function mvApply(b) {
   mvAgreeOk(b);
   const a = mvClean(b);
   const chk = mvVerify(a);                                             // 잠금 밖(네트워크)
-  const file = mvSaveFile(b.insImg);
+  const file = mvSaveFile(b.insImg, uh);
   return withLock(() => {
     const all = mvAll();
     if (mvMe(u, all)) throw new Error('이미 신청했어요. 업체 화면에서 확인해 주세요.');
@@ -9342,7 +9552,7 @@ function mvAdminAct(b) {
   } else if (op === 'reject') {
     if (!why) throw new Error('거절 이유를 적어 주세요. 신청한 업체에게 메일로 가요.');
     mvSetP(p.row, '상태', MV_ST.no); mvSetP(p.row, '메모', '거절: ' + why);
-    if (p.insFile) { cmTrash(p.insFile); mvSetP(p.row, '보험파일', ''); }
+    if (p.insFile) { cmTrash(p.insFile, p.uh); mvSetP(p.row, '보험파일', ''); }
     mvMail(p.mail, `[${SITE_NAME}] 이사업체 제휴 신청 결과`, `${bEsc(p.name)} 제휴 신청을 이번에는 받지 못했어요.<br>이유: ${bEsc(why)}<br>고쳐서 다시 신청할 수 있어요: <a href="${WEB_ROOT}move/partner/">${WEB_ROOT}move/partner/</a>`);
   } else if (op === 'strike') {
     const cat = MV_STRIKE[b.cat] ? String(b.cat) : ''; if (!cat) throw new Error('제재 사유를 골라 주세요.');
@@ -9378,7 +9588,7 @@ function mvAdminAct(b) {
 }
 function mvEnd(p, why) {
   mvSetP(p.row, '상태', MV_ST.end); mvSetP(p.row, '메모', why + ' ' + ymd(new Date())); mvSetP(p.row, '수정일', new Date());
-  if (p.insFile) { cmTrash(p.insFile); mvSetP(p.row, '보험파일', ''); }
+  if (p.insFile) { cmTrash(p.insFile, p.uh); mvSetP(p.row, '보험파일', ''); }
 }
 function mvNotify(kind, title) {
   if (!NOTIFY) return;
@@ -9513,7 +9723,7 @@ function dpEnd(p, why, lose) {
   if (lose && p.bundle) dpSet(p.row, '묶음', '박탈');
   try { const O = dpOffers(); let ch = false; Object.keys(O).forEach(k => { if (O[k] && O[k].pid === p.id) { O[k].pid = ''; ch = true; } }); if (ch) dpOffersPut(O); } catch (e) {}
   dpSet(p.row, '상태', DP_ST.end); dpSet(p.row, '메모', why + ' ' + ymd(new Date())); dpSet(p.row, '동목록', '[]'); dpSet(p.row, '수정일', new Date());
-  if (p.img) { cmTrash(p.img); dpSet(p.row, '사진', ''); dpSet(p.row, '사진상태', ''); }
+  if (p.img) { cmTrash(p.img, p.uh); dpSet(p.row, '사진', ''); dpSet(p.row, '사진상태', ''); }
   dpWaitDrop(p.id, '');
   p.keys.forEach(s => dpRelease(s.k, p.id));
   dpPickReset();
@@ -9790,7 +10000,7 @@ function dpAdminAct(b) {
     if (op === 'show') { sh.getRange(o.row, DPPC['상태'] + 1).setValue(DP_PST.on); sh.getRange(o.row, DPPC['신고'] + 1).setValue(0); sh.getRange(o.row, DPPC['이유'] + 1).setValue('운영자 확인 공개 ' + t); }
     if (op === 'hide') { dpErasePost(o, '운영자 삭제' + (why ? ': ' + why : '')); const p = dpAll().find(x => x.id === dpTxt(o.r[DPPC['파트너']])); if (p && why) dpMailTo(p.mail, `[${SITE_NAME}] 동네 한마디를 내렸어요`, `쓰신 글을 운영 원칙에 따라 내렸어요.<br>이유: ${bEsc(why)}<br>규칙: <a href="${WEB_ROOT}dongne/terms/">${WEB_ROOT}dongne/terms/</a>`); }
     if (op === 'photoOk') { if (dpShare(o.r[DPPC['사진']])) sh.getRange(o.row, DPPC['사진상태'] + 1).setValue('공개'); }
-    if (op === 'photoNo') { cmTrash(o.r[DPPC['사진']]); sh.getRange(o.row, DPPC['사진'] + 1).setValue(''); sh.getRange(o.row, DPPC['사진상태'] + 1).setValue('거절'); }
+    if (op === 'photoNo') { cmTrash(o.r[DPPC['사진']], dpOwner(o)); sh.getRange(o.row, DPPC['사진'] + 1).setValue(''); sh.getRange(o.row, DPPC['사진상태'] + 1).setValue('거절'); }
     dpPickReset();
     return { ok: true };
   }
@@ -9804,11 +10014,11 @@ function dpAdminAct(b) {
     if (!why) throw new Error('거절 이유를 적어 주세요. 신청한 분께 메일로 보내요.');
     try { dpBkPut(p.id, null); } catch (e) {}
     dpSet(p.row, '상태', DP_ST.no); dpSet(p.row, '메모', '거절: ' + why); dpSet(p.row, '동목록', '[]');
-    if (p.img) { cmTrash(p.img); dpSet(p.row, '사진', ''); dpSet(p.row, '사진상태', ''); }
+    if (p.img) { cmTrash(p.img, p.uh); dpSet(p.row, '사진', ''); dpSet(p.row, '사진상태', ''); }
     dpWaitDrop(p.id, ''); p.keys.forEach(s => dpRelease(s.k, p.id));
     dpMailTo(p.mail, `[${SITE_NAME}] 동네 파트너 신청 결과`, `${bEsc(p.office)} 동네 파트너 신청을 이번에는 받지 못했어요.<br>이유: ${bEsc(why)}<br>고쳐서 다시 신청할 수 있어요: <a href="${WEB_ROOT}dongne/">${WEB_ROOT}dongne/</a>`);
   } else if (op === 'photoOk') { if (dpShare(p.img)) dpSet(p.row, '사진상태', '공개'); }
-  else if (op === 'photoNo') { cmTrash(p.img); dpSet(p.row, '사진', ''); dpSet(p.row, '사진상태', '거절'); }
+  else if (op === 'photoNo') { cmTrash(p.img, p.uh); dpSet(p.row, '사진', ''); dpSet(p.row, '사진상태', '거절'); }
   else if (op === 'ban') {                                             // 중대 위반: 한꺼번에(노출 중지·결제 중지·혜택 박탈·해지), 환불 없음
     const cat = DP_BAN[b.cat] ? String(b.cat) : ''; if (!cat) throw new Error('박탈 사유를 골라 주세요.');
     dpSet(p.row, '확인결과', '중대 위반 박탈 ' + t + ' · ' + DP_BAN[cat].name + (why ? ' · ' + why : ''));
@@ -11611,11 +11821,12 @@ function csErase(n, o, why) {
 /** 탈퇴: 그 사람 질문·답변 내용과 연락처 지우기, 전문가 신청은 중지(연락처 지움). 하트 결제 기록은 전자상거래법 보관 기간 동안 남김(회원번호 없이) */
 function csUserGone(k) {
   const me = csUid(k);
-  try { csRoomsGone(me); } catch (e) {}
-  try { const sh = book().getSheetByName(SH_CSB); if (sh) { const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (String(v[i][1]) === me) sh.deleteRow(i + 1); } } catch (e) {}                                          // 상담 채팅: 그 사람이 들어 있는 방·메시지 모두 지움
+  let bad = null; try { csRoomsGone(me); } catch (e) { bad = e; }   // 나머지도 지운 뒤 맨 끝에서 알림(탈퇴를 '완료'로 하지 않게)
+  try { const sh = book().getSheetByName(SH_CSB); if (sh) { const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (String(v[i][1]) === me) sh.deleteRow(i + 1); } } catch (e) { bad = bad || e; }                                          // 상담 채팅: 그 사람이 들어 있는 방·메시지 모두 지움
   [SH_CSQ, SH_CSA].forEach(n => { const C = n === SH_CSQ ? CSQC : CSAC; csRows(n).forEach(o => { if (String(o.r[C['회원']]) === me && String(o.r[C['상태']]) !== CS_ST.del) csErase(n, o, '탈퇴'); }); });
-  csPros().forEach(o => { if (String(o.r[CSPC['회원']]) === me && o.r[CSPC['증빙사진']]) cmTrash(o.r[CSPC['증빙사진']]); });
+  csPros().forEach(o => { if (String(o.r[CSPC['회원']]) === me && o.r[CSPC['증빙사진']]) cmTrash(o.r[CSPC['증빙사진']], o.r[CSPC['회원']]); });
   csPros().forEach(o => { if (String(o.r[CSPC['회원']]) === me) { const sh = csSheet(SH_CSP); sh.getRange(o.row, CSPC['연락처'] + 1).setValue(''); sh.getRange(o.row, CSPC['이메일'] + 1).setValue(''); sh.getRange(o.row, CSPC['상태'] + 1).setValue(CS_PRO_ST.stop); sh.getRange(o.row, CSPC['메모'] + 1).setValue('탈퇴 ' + ymd(new Date())); } });
+  if (bad) throw bad;
 }
 
 function csPhone(v) { const d = String(v || '').replace(/[^0-9]/g, ''); return /^01[016789]\d{7,8}$/.test(d) ? d : ''; }
@@ -11657,7 +11868,7 @@ function csProApply(b) {
   const id = csNewId('E'), r = [];
   r[CSPC['id']] = id; r[CSPC['신청일']] = new Date(); r[CSPC['회원']] = me; r[CSPC['종류']] = kind; r[CSPC['이름']] = cellSafe(name); r[CSPC['번호']] = cellSafe(no); r[CSPC['소속']] = cellSafe(org);
   r[CSPC['지역']] = cellSafe(area); r[CSPC['소개']] = cellSafe(intro); r[CSPC['연락처']] = sealText(ph); r[CSPC['이메일']] = mail; r[CSPC['상태']] = CS_PRO_ST.wait; r[CSPC['동의판']] = CS_PRO_CONSENT_V; r[CSPC['경력']] = years; r[CSPC['주소']] = cellSafe(addr); r[CSPC['사무실전화']] = tel ? "'" + tel : ''; r[CSPC['사진']] = photo; r[CSPC['직위']] = cellSafe(title); r[CSPC['증빙링크']] = links.length ? JSON.stringify(links) : ''; r[CSPC['기관메일']] = instMail;
-  if (pm) r[CSPC['증빙사진']] = csProofSave(pm[1], pm[2], id);
+  if (pm) r[CSPC['증빙사진']] = csProofSave(pm[1], pm[2], id, me);
   csSheet(SH_CSP).appendRow(CSPH.map((h, i) => r[i] === undefined ? '' : r[i]));
   csNotify('pro', '전문가 신청이 들어왔어요');
   return { ok: true, id: id, st: CS_PRO_ST.wait };
@@ -11850,7 +12061,7 @@ function csAdminPro(b) {
   if (op !== 'ok' && !memo) throw csErr('반려·중지 이유를 적어 주세요(신청한 분께 보여요).');
   csSet(SH_CSP, o.row, CSPC, '상태', st); csSet(SH_CSP, o.row, CSPC, '처리일', new Date()); csSet(SH_CSP, o.row, CSPC, '메모', cellSafe(memo));
   if (op === 'no') csSet(SH_CSP, o.row, CSPC, '연락처', '');                     // 반려한 신청의 연락처는 바로 지움
-  if (op !== 'stop' && o.r[CSPC['증빙사진']]) { cmTrash(o.r[CSPC['증빙사진']]); csSet(SH_CSP, o.row, CSPC, '증빙사진', ''); }   // 증빙 사진은 승인·반려 즉시 삭제(확인 결과만 남김)
+  if (op !== 'stop' && o.r[CSPC['증빙사진']]) { cmTrash(o.r[CSPC['증빙사진']], o.r[CSPC['회원']]); csSet(SH_CSP, o.row, CSPC, '증빙사진', ''); }   // 증빙 사진은 승인·반려 즉시 삭제(확인 결과만 남김)
   if (op === 'ok') htGrant(String(o.r[CSPC['회원']]), CS_FREE_HEARTS, 'approve', '승인 무료 하트');
   const mail = csTxt(o.r[CSPC['이메일']]);
   if (mail && NOTIFY) { try { MailApp.sendEmail({ to: mail, name: SITE_NAME, subject: `[${SITE_NAME} 고민 상담] 전문가 신청 ${op === 'ok' ? '확인이 끝났어요' : op === 'no' ? '결과를 알려 드려요' : '답변이 멈췄어요'}`,
@@ -12161,9 +12372,9 @@ function csChatCleanup(force) {
 }
 function csRoomsDrop(gone) {
   const ids = Object.keys(gone); if (!ids.length) return 0;
-  [[SH_CSM, CSMC['방id']], [SH_CSRM, CSRMC['id']], [SH_CSV, 1]].forEach(([n, col]) => { const sh = book().getSheetByName(n); if (!sh) return; const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (gone[String(v[i][col])]) sh.deleteRow(i + 1); });
+  [[SH_CSM, CSMC['방id']], [SH_CSV, 1], [SH_CSRM, CSRMC['id']]].forEach(([n, col]) => { const sh = book().getSheetByName(n); if (!sh) return; const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (gone[String(v[i][col])]) sh.deleteRow(i + 1); });
   try { CacheService.getScriptCache().removeAll(ids.map(id => 'csRv|' + id)); } catch (e) {}
-  return ids.length;
+  return ids.length;   // 위 차례: 메시지 → 열람 기록 → 방(맨 끝). 중간에 실패하면 방이 남아 다음에 다시 찾음
 }
 /** 탈퇴: 그 사람이 질문한 분이거나 전문가인 방을 메시지와 함께 지움 */
 function csRoomsGone(me) {
@@ -12355,14 +12566,14 @@ const CS_PROOF_MAX = 3000000;
 function csProofFolder() {
   const P = PropertiesService.getScriptProperties(); let f = null; const id = P.getProperty('CS_PROOF_FOLDER');
   try { f = id ? DriveApp.getFolderById(id) : null; } catch (e) { f = null; }
-  if (!f) { f = DriveApp.createFolder(SITE_NAME + ' 전문가 증빙(확인 뒤 자동 삭제)'); P.setProperty('CS_PROOF_FOLDER', f.getId()); }
+  if (!f) { folderOld('CS_PROOF_FOLDER', id); f = DriveApp.createFolder(SITE_NAME + ' 전문가 증빙(확인 뒤 자동 삭제)'); P.setProperty('CS_PROOF_FOLDER', f.getId()); }
   return f;
 }
-function csProofSave(type, b64, id) {
+function csProofSave(type, b64, id, who) {
   const bytes = Utilities.base64Decode(b64);
   if (bytes.length > CS_PROOF_MAX) throw csErr('증빙 사진이 너무 커요. 조금 작게 찍어서 올려 주세요.', 'field');
   if (bytes.length < 2000) throw csErr('증빙 사진을 읽지 못했어요. 다시 골라 주세요.', 'field');
-  return csProofFolder().createFile(Utilities.newBlob(bytes, 'image/' + type, id + '-proof.' + (type === 'png' ? 'png' : 'jpg'))).getId();   // 파일 이름에 사람 정보 없음
+  const nm = id + '-proof.' + (type === 'png' ? 'png' : 'jpg'); return fileNew(csProofFolder(), 'CS_PROOF_FOLDER', Utilities.newBlob(bytes, 'image/' + type, nm), nm, who);   // 파일 이름에 사람 정보 없음
 }
 function csProofImg(fid) { fid = String(fid || ''); if (!fid) return ''; try { const bl = DriveApp.getFileById(fid).getBlob(); return 'data:' + bl.getContentType() + ';base64,' + Utilities.base64Encode(bl.getBytes()); } catch (e) { return ''; } }
 
@@ -14187,7 +14398,7 @@ function ldSubmit(b) {
   try { ldAnomalyCheck(adv, ph, me); } catch (e) {}
   return { ok: true, id: id, grade: G.grade || 'C', dup: false };
 }
-function ldAdvMail(adv, subject, lines) { const m = adMail(adv.r[LDAC['알림메일']]); if (!m) return; try { MailApp.sendEmail(m, subject, lines.join('\n') + `\n\n— ${SITE_NAME} ((주)장대장부동산그룹)`); } catch (e) {} }
+function ldAdvMail(adv, subject, lines) { const m = adMail(adv.r[LDAC['알림메일']]); if (!m) return true; try { MailApp.sendEmail(m, subject, lines.join('\n') + `\n\n— ${SITE_NAME} ((주)장대장부동산그룹)`); return true; } catch (e) { return false; } }
 
 /* ---------- 손님: 내 상담 신청·동의 거두기 ---------- */
 function ldMine(b) {
@@ -14205,13 +14416,29 @@ function ldWithdraw(b) {
   const me = csUid(sessionUser(b.s).k), x = ldRows(SH_LDL, LDLH).find(o => String(o.r[LDLC['id']]) === String(b.id || '') && String(o.r[LDLC['회원']]) === me);
   if (!x) throw ldErr('신청을 찾지 못했어요.', 'none');
   if (x.r[LDLC['철회']]) return { ok: true, already: true };
-  const adv = ldAdvById(x.r[LDLC['광고주id']]), site = String(x.r[LDLC['현장']]).replace(/^'/, ''), masked = String(x.r[LDLC['가린번호']]);
+  return ldGone(x, me);
+}
+function ldGoneMail(adv, site, masked) { return ldAdvMail(adv, `[${SITE_NAME}] 상담 신청 동의 철회 — 연락처를 지워 주세요`, [`${site} 상담 신청(${masked})을 손님이 거뒀어요.`, '이미 받은 이름·연락처가 있으면 지금 바로 지우고, 더는 연락하지 말아 주세요(개인정보 보호법 제37조).', '과금은 그대로예요(전달된 뒤 거둔 신청).']); }
+/** 못 보낸 '연락처를 지워 주세요' 메일 다시 보내기. 돌려줌: 아직 못 보낸 신청 번호 */
+function ldMailFlush() {
+  const P = PropertiesService.getScriptProperties(), q = parseJ(P.getProperty('LDM_Q'), []) || []; if (!q.length) return []; const L = ldRows(SH_LDL, LDLH);
+  const left = q.filter(id => { const x = L.find(o => String(o.r[LDLC['id']]) === id), adv = x && ldAdvById(x.r[LDLC['광고주id']]); if (!adv || ldLogged(id, '철회 알림')) return false;
+    if (!ldGoneMail(adv, String(x.r[LDLC['현장']]).replace(/^'/, ''), String(x.r[LDLC['가린번호']]))) return true; try { ldLog(x, String(x.r[LDLC['회원']]), '철회 알림'); } catch (e) {} return false; });
+  if (left.length) P.setProperty('LDM_Q', JSON.stringify(left)); else P.deleteProperty('LDM_Q'); return left;
+}
+/** 분양 상담 동의 철회·회원 탈퇴 공용: 연락처를 지우고 광고주에게도 지워 달라고 알림 */
+function ldGone(x, me) {
+  const id = String(x.r[LDLC['id']]), aid = String(x.r[LDLC['광고주id']]), site = String(x.r[LDLC['현장']]).replace(/^'/, '');
+  /* 차례: ① 철회 증빙 ② 광고주 알림 적어 두기 ③ 연락처 지우기 ④ '철회' 표시(맨 끝). 어디서 끊겨도 '철회' 전이면 처음부터 다시 하고, 이미 한 것은 두 번 하지 않음 */
+  if (!ldLogged(id, '철회')) ldLog(x, me, '철회');
+  if (ldAdvById(aid) && !ldLogged(id, '철회 알림')) { const P = PropertiesService.getScriptProperties(), q = parseJ(P.getProperty('LDM_Q'), []) || []; if (q.indexOf(id) < 0) P.setProperty('LDM_Q', JSON.stringify(q.concat([id]))); }
   ['연락처', '이름', '메일', '확인토큰'].forEach(h => ldL(x, h, ''));
-  ldL(x, '철회', new Date()); ldL(x, '상태', LD_ST.gone);
-  uSheet(SH_LDK, LDKH).appendRow([new Date(), String(x.r[LDLC['id']]), me, String(x.r[LDLC['광고주id']]), cellSafe(site), String(x.r[LDLC['동의판']]), String(x.r[LDLC['동의지문']]), '', '철회']);
-  if (adv) ldAdvMail(adv, `[${SITE_NAME}] 상담 신청 동의 철회 — 연락처를 지워 주세요`, [`${site} 상담 신청(${masked})을 손님이 거뒀어요.`, '이미 받은 이름·연락처가 있으면 지금 바로 지우고, 더는 연락하지 말아 주세요(개인정보 보호법 제37조).', '과금은 그대로예요(전달된 뒤 거둔 신청).']);
+  ldL(x, '상태', LD_ST.gone); ldL(x, '철회', new Date());
+  try { ldMailFlush(); } catch (e) {}                                      // 못 보내면 적어 둔 것으로 다시
   return { ok: true };
 }
+function ldLogged(id, act) { const sh = book().getSheetByName(SH_LDK); if (!sh || sh.getLastRow() < 2) return false; return sh.getDataRange().getValues().some(r => String(r[1]) === id && String(r[8]) === act); }
+function ldLog(x, me, act) { uSheet(SH_LDK, LDKH).appendRow([new Date(), String(x.r[LDLC['id']]), me, String(x.r[LDLC['광고주id']]), cellSafe(String(x.r[LDLC['현장']]).replace(/^'/, '')), String(x.r[LDLC['동의판']]), String(x.r[LDLC['동의지문']]), '', act]); }
 
 /* ---------- ① 대화 열기: 고민 상담 1:1 채팅으로 현장에 묻기(현장이 수락할 때 하트) ---------- */
 function ldChat(b) {
@@ -16152,7 +16379,7 @@ const LLM_MAX_BODY = 160000, LLM_MAX_TEXT = 600, LLM_TURNS = 6, LLM_TURN_LEN = 2
 const LLM_TOOL_NAMES = ['danji_find', 'price_trend', 'cy_scores', 'redev_pick', 'recent_trades', 'danji_compare', 'transfer_tax', 'acq_tax', 'loan_limit', 'switch_funds', 'reg_check', 'comp_tax', 'chungyak', 'redev_stage', 'redev_zone', 'redev_value', 'future_plans', 'trade_volume', 'region_stats', 'future_value', 'supply_info', 'danji_facility',
   'market_lookup', 'presale_notice', 'consult_topic', 'life_info', 'near_station', 'home_search', 'rule_info', 'calc_card', 'news_rates', 'parcel_info', 'public_stats', 'region_rank', 'nonres_rank', 'villa_gap', 'afford', 'budget_search', 'cy_notices', 'cy_nearby', 'switch_recommend', 'area_trades', 'region_lease', 'property_tax', 'gift_tax', 'house_count', 'closing_costs', 'build_cost', 'comm_price', 'comm_loan', 'jeonse_loan', 'refi_calc', 'hug_check', 'lease_calc', 'deal_calc', 'taxrule_calc', 'cy_rules', 'comm_market', 'sell_settle', 'sell_order', 'family_transfer', 'market_temp', 'presale_deal', 'kkang_prob', 'oneroom_rent', 'cy_special', 'building_price', 'school_info', 'price_check', 'weekly_trend', 'lot_lookup'];   // engine #333 v2 도구 층(화면 계산기와 같은 핵심 함수 — assets/asst-tool-*.js)   // v209 region_lease(지역 전세가율·월세 수익률·전세가율 높은 곳)   // v207 area_trades(지역·동 최근 실거래 — engine #333 실거래 도구화)   // v205 switch_recommend(갈아타기 후보 — engine #333 처분 B3)   // v203 cy_notices(청약 진행·예정 공고 — 지역·단지)·cy_nearby(비교군 당첨 결과) — engine #333·#489·calc #544   // v109 parcel_info(주소 → 공시지가·개별주택가격·토지특성·토지이용계획) · public_stats(COFIX·주택구입부담·공사비·토지소유·산업단지·생활인구·음식점)   // v87 future_plans · v88 trade_volume · v89 region_stats(동네 구성 통계) · v100 규칙 상담 모듈 9종(화면 assets/asst-rule-tools.js — 시세·청약 공고·주제 상담·생활·역·조건 찾기·제도·계산기·뉴스/금리)
 const LLM_SLOTS = ['sell_name', 'buy_name', 'salep', 'buyp', 'acq', 'acqp', 'hh', 'rs', 'rs_years', 'income', 'price', 'cash', 'debt', 'own', 'region', 'area', 'pub', 'resident', 'year', 'age', 'hold_years'];
-const LLM_ACTIONS = { llm: 1, llmStatus: 1, llmEval: 1, aiUsage: 1, betaJoin: 1, betaLink: 1, wkSync: 1, webList: 1 };   // v103 wkSync: 새 AI 상담 서버(Cloudflare Workers) 사용액·알림   // v101 aiUsage(두 AI 시험 토큰)·betaJoin(지인 베타 링크 기기)·betaLink(대표 — 링크 복사)   // v100 llmEval: 대표 기기 실제 AI 표본 시험 결과(숫자만) 저장
+const LLM_ACTIONS = { llm: 1, llmStatus: 1, llmEval: 1, aiUsage: 1, betaJoin: 1, betaLink: 1, wkSync: 1, wkGone: 1, wdAudit: 1, wdFileOk: 1, webList: 1 };   // v103 wkSync: 새 AI 상담 서버(Cloudflare Workers) 사용액·알림   // v101 aiUsage(두 AI 시험 토큰)·betaJoin(지인 베타 링크 기기)·betaLink(대표 — 링크 복사)   // v100 llmEval: 대표 기기 실제 AI 표본 시험 결과(숫자만) 저장
 /* v98 일반 공개(대표 2026-12-09 09:54 '다른 사람들도 실제 사용하는 것처럼'): 스크립트 속성 LLM_PUBLIC=1 일 때만 시험 코드 없는 기기도 받음(기본 꺼짐 — 처리방침 AI 국외 이전 항목 공개 뒤).
    한도(대표 10:44 정정): 총액 LLM_BUDGET_KRW(기본 50,000원 — 대표가 스크립트 속성으로 늘림)의 80%·90%에서는 멈추지 않고 대표에게 메일(누적·남은 금액·하루 평균·예상 소진일),
    100%(승인 상한)에 닿을 때만 일반 방문자 기본 답(pubcap) + 즉시 메일. 남용 방지: 기기당 하루 LLM_PUB_DEV_DAY(100회) · 하루 전체 LLM_PUB_DAY_N(5,000회).
@@ -16346,6 +16573,9 @@ function llmDispatch(b) {
     if (b.action === 'aiUsage') return aiTestUsage(b);   // v101
     if (b.action === 'betaJoin') return betaJoin(b);     // v101
     if (b.action === 'betaLink') return betaLinkGet(b);  // v101
+    if (b.action === 'wdAudit') { const A = llmProps(), cd = String(b.code || '').trim(); return A.tt.length >= 24 && cd.length >= 24 && safeEq(cd, A.tt) ? withLock(wdAudit) : llmFail('code'); }
+    if (b.action === 'wdFileOk') { const A = llmProps(), cd = String(b.code || '').trim(); return A.tt.length >= 24 && cd.length >= 24 && safeEq(cd, A.tt) ? withLock(() => wdFileOk(b)) : llmFail('code'); }   // 예전 탈퇴자 점검(줄 수만)
+    if (b.action === 'wkGone') return wkGone(b);         // 대화 기록 서버가 탈퇴 회원 자료를 지웠다는 답
     if (b.action === 'wkSync') return wkSync(b);         // v103
     if (b.action === 'webList') return webList(b);       // v162 웹 매물 칸
     return llmCall(b);
@@ -16899,6 +17129,11 @@ function wkUse(P) {
   const mon = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM');
   return { main: Math.max(0, +w.main || 0), beta: w.bm === mon ? Math.max(0, +w.beta || 0) : 0 };
 }
+function wkGone(b) {
+  const A = llmProps(), cd = String(b.code || '').trim();
+  if (!(A.tt.length >= 24 && cd.length >= 24 && safeEq(cd, A.tt))) return llmFail('code');
+  return withLock(() => { wdChatDone(b.gone); wdTick(1); return { ok: true }; });
+}
 function wkSync(b) {
   const A = llmProps(), cd = String(b.code || '').trim();
   if (!(A.tt.length >= 24 && cd.length >= 24 && safeEq(cd, A.tt))) return llmFail('code');
@@ -16916,7 +17151,8 @@ function wkSync(b) {
       if (Number(a.phone) === 1) try { opsAlertQueue(sub + ' — ' + String(body.split('\n')[0] || '')); } catch (e) {}
     });
     A.P.setProperty('WK_ALERT_SEEN', JSON.stringify(seen.slice(-100)));
-    return { ok: true, v: SERVER_VERSION, sent: sent };
+    let gone = []; try { wdChatDone(b.gone); wdTick(1); gone = wdChatList(); } catch (e) { console.log('탈퇴 이어서 지우기 실패'); }   // 탈퇴한 회원의 대화 기록을 지울 목록(해시만)
+    return { ok: true, v: SERVER_VERSION, sent: sent, gone: gone };
   });
 }
 
