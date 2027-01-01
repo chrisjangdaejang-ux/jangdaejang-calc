@@ -78,6 +78,7 @@
 <script src="../assets/comm-bldg.js?v=3"></script>
 <script src="../assets/comm-view.js?v=19"></script>
 <script src="../assets/rent-core.js?v=9"></script>
+<script src="../assets/bld-miss.js?v=1"></script>
 <script src="../assets/redev-note.js?v=1"></script>
 <script src="../assets/villa-core.js?v=3"></script>
 <script src="../assets/villa-view.js?v=12"></script>
@@ -546,12 +547,13 @@ if (window.JDJ_WATCH) JDJ_WATCH.onChange(() => { if (S.dkey && LASTD) fillAlert(
 
 /* ---------- 자료 ---------- */
 /** 시·도 단지 목록: 시세 확인용 price/sNN.json(거래 1건 이상 모든 단지), 없으면 점수용 sNN.json */
+const PART = {};                                                   // 전체 단지 목록을 못 받아 일부 단지만 있는 시·도
 async function loadSido(id){
   if (LIST[id]) return LIST[id];
   if (LIST['p' + id]) return LIST['p' + id];
   const p = fetch(DATA + 'price/' + id + '.json', {cache:'no-cache'}).then(r => { if (!r.ok) throw new Error(id); return r.json(); })
-    .then(j => (j.units || []).map(M.listRow))
-    .catch(() => P.scoreUnits(id))
+    .then(j => { delete PART[id]; return (j.units || []).map(M.listRow); })
+    .catch(() => P.scoreUnits(id).then(us => { PART[id] = 1; return us; }))   // 전체 목록을 못 받으면 점수 자료(일부 단지)로 — 여기 없는 단지를 '거래가 없다'고 말하지 않게 표시
     .then(us => { LIST[id] = us; GROUPS[id] = M.groupDanji(us); return us; });
   LIST['p' + id] = p; p.catch(() => { delete LIST['p' + id]; });
   return p;
@@ -1328,12 +1330,16 @@ async function init(){
   if (S.sd !== sd) { /* 처음 목록을 받는 사이 사람이 다른 시·도를 골랐으면 처음 단지 열기는 건너뜀 */ }
   else if (qd && GROUPS[sd] && GROUPS[sd].has(qd)) showDanji(qd, q.get('b'), {ar: +q.get('a') || 0});
   else if (qd && GROUPS[sd]) {                                     // 예전 주소(단지 이름이 바뀌었거나 여러 지번이 한 단지로 묶인 경우): 같은 동에서 그 이름을 별칭으로 가진 단지
-    const [c0, d0, , n0] = qd.split('|'), b0 = String(n0 || '').replace(/\s*\([^()]*\d+\s*동[^()]*\)\s*$/, '');
-    const hit = [...GROUPS[sd].values()].find(d => d.code === c0 && d.dong === d0 && (d.apt === b0 || (d.al || []).includes(n0)));
+    const [c0, d0, j0, n0] = qd.split('|'), b0 = String(n0 || '').replace(/\s*\([^()]*\d+\s*동[^()]*\)\s*$/, ''), all = [...GROUPS[sd].values()].filter(d => d.code === c0 && d.dong === d0);
+    const nmOk = d => d.apt === b0 || (d.al || []).includes(n0), BM = window.JDJ_BMISS, rw = d => ({ key: d.key, dong: d.dong, jibun: d.jibun, name: d.apt }), fd = BM ? BM.find(all.map(rw), { key: qd, dong: d0, jibun: j0 || '', name: n0 || '' }) : { hit: null, lot: [] };
+    /* 지번까지 알고 온 주소는 지번도 같은 단지만 바로 열고, 이름만 같은 다른 지번은 고르게 함(calc #654) */
+    const hit = (fd.hit && all.find(d => d.key === fd.hit)) || all.find(d => nmOk(d) && (!j0 || String(d.jibun) === j0));
     if (hit) showDanji(hit.key, q.get('b'));
-    else {
-      $('res').hidden = false;
-      $('res').innerHTML = `<div class="panel"><div class="miss-band" role="status"><b>요청하신 단지·평형 자료를 찾지 못했어요</b><span>최근 3년 매매 실거래가 없거나 단지명이 변경되었을 수 있어요. 위 단지 찾기에서 이름을 검색하거나 지도에서 주변 단지를 확인해 보세요.</span></div><div class="ckrow"><a class="btn primary" href="../map/">지도에서 찾기</a></div></div>`;
+    else if (BM) {
+      const byNm = all.filter(nmOk), lot = byNm.concat(all.filter(d => fd.lot.some(x => x.key === d.key) && !byNm.includes(d))), rest = all.filter(d => !lot.includes(d)).sort((a, b) => b.n - a.n), li = d => ({ key: d.key, label: d.apt, sub: `${d.dong} ${d.jibun} · 최근 3년 매매 ${d.n.toLocaleString('ko-KR')}건` }), sg = IX.sgg[c0] || {};
+      S.dkey = qd;
+      BM.mount($('res'), { kind: 'a', to: 'sale', name: n0 || '', region: [sg.sido, sg.name].filter(Boolean).join(' '), dong: d0, jibun: j0, lost: !!PART[sd], lotT: byNm.length ? '이름이나 지번이 비슷한 단지' : '', lot: lot.map(li), near: rest.map(li), nearN: rest.length,
+        back: `../jeonse/?k=a&g=${encodeURIComponent(c0)}&d=${encodeURIComponent(qd)}` }, k => showDanji(k, '', { scroll: true }));
     }
   }
 

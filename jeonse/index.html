@@ -33,6 +33,7 @@
 <script src="../assets/mine-core.js?v=29"></script>
 <script src="../assets/price-sheet.js?v=39"></script>
 <script src="../assets/rent-core.js?v=9"></script>
+<script src="../assets/bld-miss.js?v=1"></script>
 <script src="../assets/result.js?v=1"></script>
 <script src="../assets/hug-core.js?v=1"></script>
 <script src="../assets/jeonse-guar.js?v=1"></script>
@@ -317,7 +318,7 @@ const num = s => R.parseMan(s);
 const ym = v => M.ymLabel(v), won = v => M.won(v);
 const updown = v => v == null ? '' : v > 0.0005 ? 'up' : v < -0.0005 ? 'dn' : '';
 const C = {};
-const getJ = (u) => C[u] || (C[u] = fetch(DATA + u, {cache:'no-cache'}).then(r => { if (!r.ok) throw new Error(u); return r.json(); }).catch(e => { delete C[u]; throw e; }));
+const getJ = (u) => C[u] || (C[u] = fetch(DATA + u, {cache:'no-cache'}).then(r => { if (!r.ok) throw Object.assign(new Error(u), { status: r.status }); return r.json(); }).catch(e => { delete C[u]; throw e; }));
 let IX = null, RX = null, CUR = null;
 const S = { kind: 'a', sd: '', code: '', dong: '', key: '', band: '', span: 36 };
 const GA = {};                          // 아파트 시·도 묶음
@@ -406,7 +407,7 @@ async function pickSgg(keepKey){
   $('dong').disabled = true; $('danji').disabled = true;
   if (!g) return;
   $('loadMsg').textContent = '자료를 불러오는 중이에요…';
-  let j; try { j = await kindUnits(S.kind, g); $('loadMsg').textContent = ''; } catch (e) { $('loadMsg').textContent = '이 시·군·구 자료가 아직 없어요.'; return; }
+  let j; try { j = await kindUnits(S.kind, g); $('loadMsg').textContent = ''; } catch (e) { $('loadMsg').textContent = e && e.status === 404 ? '이 시·군·구 자료가 아직 없어요.' : '이 시·군·구 전월세 자료를 불러오지 못했어요. 계약이 없다는 뜻이 아니에요. 잠시 뒤 지역을 다시 골라 주세요.'; if (keepKey && S.code === g) missBld(keepKey, !(e && e.status === 404)); return; }   // 404(자료 파일 없음)만 '없어요'(1/2)
   if (S.code !== g) return;
   const units = j.units || [];
   const dongs = [...new Set(units.map(u => u[0]))].sort((a, b) => a.localeCompare(b, 'ko'));
@@ -414,7 +415,7 @@ async function pickSgg(keepKey){
   $('dong').disabled = !dongs.length;
   if (S.kind !== 'd') C['grp' + S.kind + g] = R.groupBld(units);
   const kd = keepKey ? String(keepKey).split('|')[0] : '';
-  if (kd && dongs.includes(kd)){ $('dong').value = kd; pickDong(keepKey); }
+  if (kd && dongs.includes(kd)){ $('dong').value = kd; pickDong(keepKey); } else if (kd) missBld(keepKey);
   if ($('q').value.trim()) runSearch();
 }
 function pickDong(keepKey){
@@ -424,9 +425,24 @@ function pickDong(keepKey){
   const list = [...grp.values()].filter(d => d.dong === dg).sort((a, b) => b.n - a.n);
   $('danji').innerHTML = `<option value="">건물 선택 (${list.length}곳)</option>` + list.map(d => `<option value="${esc(d.key)}">${esc(R.bldName(d))} · ${esc(d.jibun)}</option>`).join('');
   $('danji').disabled = !list.length;
-  /* 다른 화면(내 집 시세 오피스텔 탭)에서 넘어온 키는 건물 이름 표기가 다를 수 있어 동·지번이 같은 건물로 대신 */
-  if (keepKey && !grp.has(keepKey)){ const p = String(keepKey).split('|'), alt = p[1] ? [...grp.keys()].find(k => k.startsWith(p[0] + '|' + p[1] + '|')) : null; if (alt) keepKey = alt; }
-  if (keepKey && grp.has(keepKey)){ $('danji').value = keepKey; showUnit(keepKey); }
+  if (!keepKey) return;
+  /* 다른 화면에서 넘어온 건물: 이름까지 같은 건물만 열고, 같은 지번이라도 이름이 다르면 바꿔 보여 주지 않음(calc #654) */
+  const h = BM.find(list, missWant(keepKey));
+  if (h.hit){ $('danji').value = h.hit; showUnit(h.hit); } else missBld(keepKey);
+}
+/* 넘어온 집이 전월세 자료에 없거나 못 받았을 때 — 이름·지역을 지우지 않고 밝힘(공용 assets/bld-miss.js) */
+const BM = window.JDJ_BMISS;
+const missWant = k => { const p = String(k).split('|'); return S.kind === 'd' ? { key: k, dong: p[0], jibun: '', name: p[0] } : S.kind === 'a' ? { key: k, g: p[0], dong: p[1] || '', jibun: p[2] || '', name: p.slice(3).join('|') } : { key: k, g: S.code, dong: p[0], jibun: p[1] || '', name: p.slice(2).join('|') }; };
+function missBld(key, lost){
+  const w = missWant(key), kd = S.kind, g = w.g || S.code, en = encodeURIComponent; S.key = key;
+  const all = kd === 'a' ? [...(GA[S.sd] || new Map()).values()].filter(d => d.code === g).map(d => Object.assign({}, d, { name: d.apt })) : kd === 'd' ? [] : [...(C['grp' + kd + g] || new Map()).values()];
+  const list = all.filter(d => d.dong === w.dong).sort((a, b) => b.n - a.n), lot = BM.find(list, w).lot.map(x => x.key);
+  const li = d => ({ key: d.key, label: kd === 'a' ? d.apt : R.bldName(d), sub: `${d.dong} ${d.jibun} · 최근 3년 계약 ${d.n.toLocaleString('ko-KR')}건` }), rest = list.filter(d => !lot.includes(d.key));
+  const back = kd === 'a' ? `../mine/?sd=${en(S.sd)}&d=${en(key)}${S.band ? '&b=' + en(S.band) : ''}` : kd === 'v' ? `../mine/?t=v&vg=${en(g)}&vb=${en(key)}` : kd === 'o' ? `../mine/?t=o&og=${en(g)}&ob=${en(w.dong + '|' + (w.jibun || '#' + w.name))}${w.name ? '&on=' + en(w.name) : ''}` : '';
+  CUR = null;
+  BM.mount($('res'), { kind: kd, to: 'rent', name: w.name, region: `${sidoName(g)} ${sggName(g)}`.trim(), dong: w.dong, jibun: w.jibun, lost, back, came: new URLSearchParams(location.search).get('from') === 'mine', bar: djBar(),
+    lot: list.filter(d => lot.includes(d.key)).map(li), near: rest.map(li), nearN: rest.length }, k => { S.band = ''; showUnit(k, '', { scroll: true }); });
+  djOn();
 }
 let qt = null;
 function runSearch(){
@@ -556,8 +572,8 @@ function render(){
     <h2>이어서 알아보기</h2>
     <div class="links rf-next">
       <a class="main" href="../buy/?src=jeonse" data-track="jeonse_to_buy"><b>집을 사면 얼마가 필요할까? →</b><small>내 예산·대출로 살 수 있는 집과 필요한 돈</small></a>
-      ${kind === 'v' ? `<a href="../mine/?t=v&amp;vg=${encodeURIComponent(c.code)}&amp;vb=${encodeURIComponent([c.d.dong, c.d.jibun, c.d.name || ''].join('|'))}" data-track="jeonse_to_villa_price"><b>이 빌라 매매 시세 →</b><small>매매 시세 추이, 최근 거래, 대지권, 같은 동 빌라 숫자</small></a>` : ''}
-      ${kind === 'o' ? `<a href="../mine/?t=o&amp;og=${encodeURIComponent(c.code)}&amp;ob=${encodeURIComponent(c.d.dong + '|' + (c.d.jibun || '#' + c.d.name))}" data-track="jeonse_to_offi"><b>이 오피스텔 매매 시세·임대수익률 →</b><small>실제 월세 계약으로 계산한 수익률, 임대수요·공급</small></a>` : ''}
+      ${kind === 'v' ? `<a href="../mine/?t=v&amp;vg=${encodeURIComponent(c.code)}&amp;vb=${encodeURIComponent(String(c.key))}&amp;from=jeonse" data-track="jeonse_to_villa_price"><b>이 빌라 매매 시세 →</b><small>매매 시세 추이, 최근 거래, 대지권, 같은 동 빌라 숫자</small></a>` : ''}
+      ${kind === 'o' ? `<a href="../mine/?t=o&amp;og=${encodeURIComponent(c.code)}&amp;ob=${encodeURIComponent(c.d.dong + '|' + (c.d.jibun || '#' + c.d.name))}&amp;on=${encodeURIComponent(String(c.key).split('|').slice(2).join('|'))}&amp;from=jeonse" data-track="jeonse_to_offi"><b>이 오피스텔 매매 시세·임대수익률 →</b><small>실제 월세 계약으로 계산한 수익률, 임대수요·공급</small></a>` : ''}
       ${kind === 'a' && P ? P.btn({sd:S.sd, sgg:c.code, dong:c.d.dong, apt:c.d.name, band:S.band, jibun:c.d.jibun}, 'jeonse', {label:'이 단지 매매 시세 흐름 보기'}) : ''}
     </div>
   </div>
@@ -850,8 +866,8 @@ function wireSafety(u, sm){
       if (CUR !== c) return;
       const pu = P.findUnit(g.units || [], { sgg: c.code, dong: c.d.dong, apt: c.d.name, band: S.band, jibun: String(c.d.jibun) });
       const b = pu ? M.bandSummary(pu, IX.months) : null;
-      c.sale = b && b.price > 0 ? { price: b.price, at: b.at, n: b.recent3 } : { none: true }; c.kk = kk; runSafety();
-    }).catch(() => { if (CUR === c){ c.sale = { none: true }; runSafety(); } });
+      c.sale = b && b.price > 0 ? { price: b.price, at: b.at, n: b.recent3 } : { none: true, lost: g.price === false }; c.kk = kk; runSafety();
+    }).catch(() => { if (CUR === c){ c.sale = { none: true, lost: true }; runSafety(); } });
   }
   runSafety();
 }
@@ -868,7 +884,7 @@ function kkDraw(c, dep, sen){
   if (!c.sale){ box.innerHTML = '<p class="note">깡통전세 확률을 계산하는 중이에요…</p>'; return; }
   const head = ref => `<h3>깡통전세 확률 ${ref ? '<span class="tagr">참고</span>' : '<span class="tago">과거 결과로 확인됨</span>'}</h3>`;
   if (!KK || !c.kk){ box.innerHTML = head(true) + '<p class="note" style="font-size:15px">자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</p>'; return; }
-  if (c.sale.none){ box.innerHTML = head(c.kk.status !== 'ok') + `<p class="note" style="font-size:15px">이 평형은 최근 3개월 매매 거래가 없어 지금 시세를 알 수 없어요. 그래서 깡통전세 확률은 계산하지 않았어요.</p>`; return; }
+  if (c.sale.none){ box.innerHTML = head(c.kk.status !== 'ok') + `<p class="note" style="font-size:15px">${c.sale.lost ? '매매 시세 자료를 불러오지 못했어요. 거래가 없다는 뜻이 아니에요.' : '이 평형은 최근 3개월 매매 거래가 없어 지금 시세를 알 수 없어요.'} 그래서 깡통전세 확률은 계산하지 않았어요.</p>`; return; }
   const e = KK.estimate({ kk: c.kk, code: c.code, dep, senior: sen, price: c.sale.price });
   if (e.miss){ box.innerHTML = head(c.kk.status !== 'ok') + `<p class="note" style="font-size:15px">${e.miss === 'dep' ? '전세 보증금을 넣으면 계산해 드려요.' : '이 지역은 과거 거래가 적어 계산하지 않았어요.'}</p>`; return; }
   const bt = c.kk.bt || {}, gu = sggName(c.code), pct = Math.round(e.ratio * 100);
@@ -959,7 +975,10 @@ async function init(){
   $('q').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); runSearch(); } });
   $('sres').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b) return; $('sres').innerHTML = ''; $('q').value = ''; S.band = ''; showUnit(b.dataset.k, '', {scroll:true}); });
   await setKind(S.kind, true, qd);
-  if (S.sd === sd && S.kind === 'a' && qd && GA[sd] && GA[sd].has(qd)) showUnit(qd, S.band);
+  if (S.sd === sd && qd){
+    if (S.kind === 'a'){ if (!GA[sd]) missBld(qd, true); else { const w = missWant(qd), h = BM.find([...GA[sd].values()].filter(d => d.code === w.g).map(d => ({ key: d.key, dong: d.dong, jibun: d.jibun, name: d.apt })), w); if (h.hit) showUnit(h.hit, S.band); else missBld(qd); } }
+    else if (qg && !$('sgg').value){ S.code = qg; missBld(qd); }   // 이 종류 전월세 자료가 없는 시·군·구
+  }
   let rz = null, lw = innerWidth;
   addEventListener('resize', () => { if (Math.abs(innerWidth - lw) < 8) return; lw = innerWidth; clearTimeout(rz); rz = setTimeout(() => { drawCharts(); if (CUR && $('cG')) areaPanel(CUR.code, $('areaBox')); }, 200); });
 }
