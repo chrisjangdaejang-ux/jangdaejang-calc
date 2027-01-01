@@ -1274,6 +1274,8 @@
             body = String(body).replace(todayRe, (mm, p1, p2, p3, off, all) => /(세금|세율|세액|취득세|양도세|종부세|재산세|규정|법|금리|대출|공시)/.test(String(all).slice(Math.max(0, off - 40), off)) ? mm : `기준일${p1 || ''} ${ko}(자료에 들어온 가장 최근 계약일)${p3 || ''}`); } } }
       /* 지금까지 본 곳 전체를 물었는데 답에 빠진 곳이 있으면 본 목록을 그대로 덧붙임 */
       if (LEAN && ATB() && ATB().scopeSay) { const L = ATB().scopeSay(body, results); if (L.length) body = `${body}\n\n${L.join(' ')}`; }
+      /* 전세가율은 갱신 계약이 섞인 전세로 낸 값(같은 건물 짝) — 한 곳만 물어도, 순위여도 밝힘 */
+      if (LEAN && results.some(x => x && x.tool === 'region_lease' && x.r && x.r.ok) && /전세가율/.test(String(body)) && !/갱신/.test(String(body))) body = `${body}\n\n전세가율의 전세는 갱신 계약도 섞인 값이라, 새로 전세를 얻을 때의 비율과 다를 수 있어요.`;
       /* 아파트 순위: 어떤 평형만 견주었는지(거래가 적은 비싼 단지가 빠진 까닭)를 늘 밝힘 — 값과 순서는 순위 계산(asst-rank) 그대로 */
       if (LEAN && results.some(x => x && x.tool === 'region_rank' && x.r && x.r.ok && /2건 이상/.test(JSON.stringify([x.r.value, x.r.basis, x.r.tbl]))) && !/2건\s*이상/.test(String(body))) body = `${body}\n\n최근 6개월에 2건 이상 거래된 평형만 견준 순위예요. 1건만 거래된 더 비싸거나 싼 집은 빠져 있을 수 있어요.`;
       if (LEAN && ACON.seenAll(t) && HIST.length > 1) { const P = PTS(), bz = String(body).replace(/[\s,*]/g, ''), un = [...new Map(P.filter(p => p.ok && p.name).map(p => [p.place, p])).values()].filter(p => !p.names.some(w => String(body).indexOf(w) >= 0)).concat(HIST.filter(h => { const M = String(h.say).replace(/[\s,*]/g, '').match(/(?:\d+억(?:\d+만)?|\d+만)원/g) || []; return M.length && !M.some(m => bz.indexOf(m) >= 0); })) /* 같은 동네라도 종류·계산이 다르면 따로 본 것 — 값으로 봄 */; if (un.length) body = `${body}\n\n지금까지 본 값이에요.\n${HIST.map(h => `- ${h.label}: ${h.say}`).join('\n')}`; }

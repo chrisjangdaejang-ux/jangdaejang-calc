@@ -81,6 +81,11 @@ const U = S.filter(g => S.filter(z => sh(z) === sh(g)).length === 1 && sh(g).len
 
   setSec('J 순위 기준·시험 도구의 점수 가림(re2a 대구 순위, re2b 176)');
   for (const say of ['수성구 가나아파트가 가장 비싸요.', '대구에서는 가나아파트예요(1위).']) { r = last(await talk([{ q: '대구에서 가장 비싼 아파트는?', calls: [['region_rank', { region: '대구광역시', metric: 'hi', place_src: 'now', place_said: '대구' }]], say }], { fake: { region_rank: () => ({ ok: true, value: { head: '대구', rows: ['1. 가나아파트 18억'] }, basis: ['최근 6개월 2건 이상 거래된 평형만 · 튀는 거래 제외'] }) } })); t(/최근 6개월에 2건 이상 거래된 평형만/.test(r.text), '순위 기준을 늘 밝힘', r.text); }
+  /* 전세가율: 갱신 표시와 '비슷하다' 결론 */
+  for (let i = 3; i < U.length; i += ALL ? 1 : 15) { const a = U[i], b = U[(i + 29) % U.length], f = (x, y, n1, n2) => ({ region_lease: z => ({ ok: true, value: {}, tbl: { cap: z.region, head: ['항목', '값', '거래 수'], rows: [['전세가율(같은 건물 짝)', `${z.region === nm(a) ? x : y}%`, `짝 ${z.region === nm(a) ? n1 : n2}곳`]] } }) }), q = `${nm(a)}${jo(sh(a), '이랑', '랑')} ${nm(b)} 전세가율 어디가 높아?`, two = [['region_lease', nr(a, { kind: 'apt' })], ['region_lease', nr(b, { kind: 'apt' })]], say = `전세가율은 ${sh(a)}${jo(sh(a), '이', '가')} ${sh(b)}보다 더 높아요.`;
+    r = last(await talk([{ q, calls: two, say }], { fake: f(59.2, 58.7, 11, 56) })); t(r.text.indexOf(say) < 0 && /비슷해요/.test(r.text) && /갱신/.test(r.text), `전세가율 ${sh(a)} 59.2(11곳)·${sh(b)} 58.7(56곳): 비슷하다`, r.text);
+    r = last(await talk([{ q, calls: two, say }], { fake: f(58.4, 52.6, 212, 139) })); t(r.text.indexOf(say) >= 0 && /갱신/.test(r.text), `전세가율 차이가 크면 그대로, 갱신은 밝힘`, r.text);
+    r = last(await talk([{ q: `${nm(a)} 전세가율`, calls: [two[0]], say: '전세가율은 58.4%예요.' }], { fake: f(58.4, 0, 212, 0) })); t(/갱신 계약도 섞인/.test(r.text), `${sh(a)} 한 곳만 물어도 갱신을 밝힘`, r.text); }
   { const M = require('./ai-live/pii-mask.js'), f = M.mask || M, s = '1년마다 2점씩 올라 15년 이상이면 32점이에요. 6명 이상이면 35점이에요. 15년 이상이면 17점이에요.'; if (M.fresh) M.fresh(); if (typeof f === 'function') { const o = f('회진면 32번지 · 회진면 35-1'); t(f(s) === s, '176 점수는 번지가 아님', f(s)); t(!/32번지|35-1/.test(o), '진짜 번지는 가림', o); } else t(false, 'pii-mask 함수', Object.keys(M)); }
   K.finish('실제 AI 두 번째 시험의 원인');
 })();
