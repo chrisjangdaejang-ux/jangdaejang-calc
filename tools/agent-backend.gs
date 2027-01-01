@@ -15326,7 +15326,7 @@ function pushDailyTargetsPlan(rows, fixedId, ledger, mid, msha, o) {
   const skip = {}, grp = {}, acOf = {}, done = {}, isO = r => Number(r[8]) === 1 || (!!fixedId && String(r[0]) === 'k' + fixedId);
   const live = r => { try { const y = JSON.parse(String(r[7] || '') || 'null'); return Number(r[2]) === 1 && !!y && !!y.p && !!y.a && pushKeyUsable(y.p, y.a); } catch (e) { return false; } };
   (Array.isArray(rows) ? rows : []).forEach((r, i) => { const g = String(r[10] || ''); if (!key(r) || !/^g[0-9a-f]{24}$/.test(g)) return; lkOf[key(r)] = g; (same[g] = same[g] || []).push({ r: r, i: i }); });
-  (o && o.claims || []).forEach(c => { if (['released', 'gone', 'failed', 'rejected'].indexOf(c.st) < 0 && (c.lk || lkOf[c.k])) got[c.lk || lkOf[c.k]] = c.k; });   // 보낼 때 남긴 표시로 확인 — 받은 앱 줄이 그 뒤 지워져도 같은 휴대폰에 또 보내지 않게
+  (o && o.claims || []).forEach(c => { if (['released', 'gone', 'failed', 'rejected'].indexOf(c.st) < 0) [c.lk, lkOf[c.k]].forEach(g => { if (g) got[g] = c.k; }); });   // 보낼 때 남긴 표시로 확인 — 받은 앱 줄이 그 뒤 지워져도 같은 휴대폰에 또 보내지 않게
   Object.keys(same).forEach(g => { const L = same[g];
     const ap = L.filter(x => isApp(x.r) && live(x.r) && !rest(x.r) && (isO(x.r) || !held[key(x.r)] && (tries[key(x.r)] || 0) < DYC_TRY))[0], me = L.filter(x => o && o.mine && o.mine[key(x.r)])[0];
     const web = ap ? [] : L.filter(x => !isApp(x.r) && !isO(x.r) && live(x.r) && !held[key(x.r)] && (tries[key(x.r)] || 0) < DYC_TRY), lo = Math.min.apply(null, web.map(x => tries[key(x.r)] || 0)), wb = web.length ? pushAcctBest(web.filter(x => (tries[key(x.r)] || 0) === lo), o && o.lat, o && o.now || Date.now()) : null;   // 앱이 못 받을 때 대신 받을 브라우저도 한 곳만
