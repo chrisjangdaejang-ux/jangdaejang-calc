@@ -88,6 +88,7 @@
       if (m || r) return stop('twice', `${m ? koM(m) : `연 ${r}%`}은(는) 한 번 말한 숫자인데 '${wT(x)}'와 '${wT(y)}' 두 곳에 적었어요 — 하나에만 적으세요. 어느 쪽인지 분명하지 않으면 unsure 에 적으세요`); }
     /* 숫자의 출처: 사용자 말 → 앞 조회의 돈 칸 → 집값에서 셈한 값. 어디에도 없으면 쓰지 않음 */
     const homes = of('home').filter(x => x.amount > 0 || x.deposit > 0 || x.rent > 0), home = pick(homes), me = {}, old = of('old_loan'), nl = pick(of('new_loan')); of('me').forEach(x => ['amount', 'budget', 'income', 'per'].forEach(k => { if (x[k] && !me[k]) me[k] = x[k]; }));
+    if ((name === 'loan_limit' || name === 'comm_loan') && !home && nl && nl.pay > 0 && !a.apt) return stop('use_tool', `집값이 아니라 한 달에 갚을 수 있는 돈 ${koM(nl.pay)}을 말했어요 — 집값을 되묻지 말고 loan_payment 를 같은 things 로 부르세요(빌릴 수 있는 원금을 셈해요)`);
     const from = (v, role) => (cnt(v) ? 'said' : (o.seen && o.seen(v, role)) || ''), lack = (v, x) => stop('money_said', `${koM(v)}(${x})은(는) 사용자가 말한 금액도, 앞 조회에 그런 돈으로 나온 금액도 아니에요 — 말하지 않았으면 그 칸을 비우고 다시 부르세요`), year = x => (x.per === 'month' ? 12 : 1), pays = old.filter(x => x.pay > 0);
     for (const [x, k, w] of (S.indexOf('income') >= 0 ? [[me, 'income', '소득']] : []).concat(S.some(z => /^debt/.test(z)) ? pays.map(x => [x, 'pay', '갚는 돈']) : [])) if (x[k] > 0) { if (!cnt(x[k])) return lack(x[k], w); if (!x.per) return stop('money_unit', `${w} ${koM(x[k])}이 한 달치인지 1년치인지 per 에 적어 다시 부르세요`); }
     /* 첫 턴에도: 새 대출에 적은 숫자가 사용자의 말에서 다른 것(매매가·카드·할부) 바로 뒤에 붙어 있으면 한 번만 다시 보게 함. 다시 불러도 그대로면 그대로 계산(맞는 호출을 막지 않음) */
@@ -115,6 +116,7 @@
         if (o.cap && o.cap.v > 0 && fit) { a.principal = o.cap.v; if (rt !== 4) a.rate = rt; a.years = yr; if (!(Q && Q.years > 0)) a.years_free = 'y'; says.push(o.cap.prev ? `앞에서 계산한 대출 ${koM(o.cap.v)} 기준이에요.` : `빌릴 금액을 말씀하지 않아, 앞에서 본 한도 ${koM(o.cap.v)}을 빌린다고 보고 계산했어요.`); return { args: a, notes, says, last: null }; }
         if (home && home.amount > 0 && !o.capTried) return stop('cap_first', `빌릴 금액을 말하지 않았어요 — 매매가 ${koM(home.amount)}은 빌리는 돈이 아니에요. 먼저 한도를 구하고(주택 loan_limit · 상가·건물·땅·오피스텔 comm_loan) 그다음 new_loan 의 amount 를 비운 채 이 도구를 다시 부르면 그 한도로 월 상환액을 계산해요`);
         return ask('principal', '얼마를 빌리는 것으로 계산할까요?'); }
+      if (P.type === 'new_loan' && o.last && !home && cnt(P.amount) && o.money(U[0] || '').some(m => near(m.v, P.amount)) && !/(대출|빌|융자|주담대|모기지|원금|갚)/.test(U[0]) && !/(빌|대출|얼마)[^?]*\?/.test(o.lastBot || '')) return { stop: { ok: false, why: 'need', need: ['principal'], ask: { key: 'price', t: `${koM(+P.amount)}은 매매가인가요, 쓸 수 있는 예산인가요, 아니면 빌릴 돈인가요?`, why: `이걸 여쭤보는 이유: 앞에서는 ${o.last.what || '집'} 매매가를 ${koM(o.last.v)}으로 봤어요` }, value: { msg: '어느 쪽인지 짐작해 계산하지 말고 이 질문을 한 번만 하세요' } } };
       if (P.type === 'new_loan' && o.last && near(o.last.v, P.amount) && cnt(P.amount) === 1) return stop('twice', `${koM(P.amount)}은(는) 앞에서 '${o.last.what || '집'}'의 매매가로 쓴 숫자예요 — 빌릴 돈으로 쓰지 마세요. 빌릴 금액을 말하지 않았으면 new_loan 의 amount 를 비워 다시 부르세요`);
       const v = +P.amount, hm = home && home.amount > 0 && from(+home.amount, 'price') ? +home.amount : 0, cut = hm > 0 && me.amount > 0 && cnt(me.amount) > 0 && near(hm - me.amount, v), pct = hm ? PCT.find(z => near(hm * z / 100, v)) : 0, g = from(v, 'nloan');
       if (!g && !cut && !pct) return lack(v, wT(P)); a.principal = v;
@@ -245,6 +247,7 @@
     const T = (r.tradeTables || []).filter(g => g && Array.isArray(g.rows) && g.rows[0]), ci = g => (g.head || []).findIndex(h => /^(거래가|보증금|전세 보증금|매매가)/.test(String(h)) && !/3\.3/.test(String(h))), D = T.find(g => !Array.isArray(g.months) && /^(계약일|날짜)/.test(String((g.head || [])[0])) && ci(g) >= 0), S0 = T.find(g => Array.isArray(g.months) && ci(g) >= 0);
     if (x.tool === 'recent_trades' || x.tool === 'building_price') { const l = Array.isArray(v.last) ? v.last[0] : null, nm = (a.danji && a.danji.apt) || a.name || ''; return l && l.amt ? put(l.amt, 0, `${nm} 최근 거래`) : D ? put(M(D.rows[0][ci(D)]), 0, `${nm} 최근 거래`) : null; }
     if (x.tool !== 'area_trades') return null; const pl = [String(a.region || '').split(' ').pop(), a.dong].filter(Boolean).join(' ');
+    const tp = v.range && Array.isArray(v.range.top) ? v.range.top[0] : null; if (a.order && tp) return put(tp.amt || tp.dep, 0, `${[String(a.region || '').split(' ').pop(), a.dong || tp.dong].filter(Boolean).join(' ')}에서 가장 ${a.order === 'low' ? '싼' : '비싼'} 거래`);
     if (a.order && D) return put(M(D.rows[0][ci(D)]), 0, `${pl}에서 가장 ${a.order === 'low' ? '싼' : '비싼'} 거래`); return S0 ? put(M(String(S0.rows[0][ci(S0)]).split('\n')[0].split('·')[0]), 0, `${pl} 가운데값`) : null; }
   /** 조회 직전 맞춤. o = state 의 것 + { place: 글 → { codes:[…], sido, name, dong, amb } | null, here: 지금 있는 곳 글자, did: 이번 턴에 조회한 곳, hasDong, guName } → { args, scope } | { stop: 결과 } */
   function check(name, args0, o) {
@@ -321,9 +324,15 @@
         show = [show, `앞에서 이야기한 ${ko(okK)}${jo(ko(okK), '이', '가')} 아니라 ${ko(TK)} 자료예요.`].filter(Boolean).join(' '); scope = [scope, `${ko(okK)}이(가) 아니라 ${ko(TK)} 자료예요 — 첫 문장에 종류를 밝히세요`].filter(Boolean).join(' · '); } }
     /* 역을 묻지 않았는데 가까운 역을 찾음('지금 있는 데서 가까운 아파트' → '민락동이야'에 기준 단지를 되묻던 것) */
     if (name === 'near_station' && !a.station) { const ST = /지하철|전철|호선|역세권|환승|(?:^|\s)역(?=$|[\s까은이을에과?.,])|(?<!지|구|권|광|영|현|전)역\s*(?:까지|에서|이랑|근처|가까|거리|이름|어디)/, L = o.pending ? words.slice(0, 2) : words.slice(0, 1); if (!L.some(w => ST.test(w))) return stop('use_tool', "사용자가 역을 묻지 않았어요 — 물은 것(가까운 아파트·집 시세)에 답하세요. 동네 아파트는 area_trades(kind apt, 그 동)로 부르고, 기준 단지를 되묻지 마세요"); }
+    /* 꼬마빌딩 이야기인지: 이번 말에 건물을 가리키는 말이 있으면 그 말대로('건물은 얼마에 팔려?'는 통건물 전체), 없으면 앞 말을 이어받음 */
+    const KKM = /꼬마\s*빌딩|꼬빌/, kkomaQ = KKM.test(o.now) || (!/건물|빌딩|사옥|상가|땅|토지|공장|아파트|빌라|오피스텔/.test(o.now) && KKM.test((o.before || []).slice(-3).join(' ')));
+    if (name === 'area_trades' && a.kind === 'building' && /꼬마/.test(String(a.use || '')) && !kkomaQ) { delete a.use; scope = [scope, '꼬마빌딩이 아니라 통건물 전체를 물어 전체 통건물로 조회했어요'].filter(Boolean).join(' · '); }
+    if (name === 'nonres_rank' && a.kkoma === 'y' && !kkomaQ) delete a.kkoma;
+    /* 땅에는 임대수익률 자료가 없음 — 도구를 바꿔 부르며 헤매지 않고 그렇게 답하게 */
+    if (DATA.test(name) && a.kind === 'land' && /수익률|월세\s*수익|임대\s*수익/.test(o.now)) return stop('no_metric', '땅에는 임대수익률 자료가 없어요(땅 거래에는 월세가 없음) — 다른 지역과 견주거나 되묻지 말고, 앞에서 본 그 땅에는 수익률 자료가 없다고 바로 답하세요. 건물·상가·오피스텔의 수익률은 볼 수 있다고 한 문장으로 알려 주세요');
     /* 꼬마빌딩은 규모·금액 기준이 있는 말 — 통건물 전체 값(서초구 119억)을 꼬마빌딩 시세로 답하던 것. AI 가 기준 칸을 비웠으면 한 번 알림(값은 AI 가 넣은 칸으로만) */
-    if ((name === 'comm_price' && a.type !== 'shop' || name === 'market_lookup' && /꼬마|건물|빌딩/.test(String(a.q || ''))) && /꼬마\s*빌딩|꼬빌/.test([o.now].concat((o.before || []).slice(-3)).join(' '))) return stop('kkoma', "이 도구에는 꼬마빌딩 기준(금액·연면적)이 없어 통건물 전체 값이 나와요 — area_trades(kind building, use '꼬마빌딩')로 부르세요");
-    if (name === 'area_trades' && a.kind === 'building' && !/꼬마/.test(String(a.use || '') + String(a.other || '')) && !a.price_min && !a.price_max && !a.area_under && !a.area_max && /꼬마\s*빌딩|꼬빌/.test([o.now].concat((o.before || []).slice(-3)).join(' ')) && !/전체/.test(String(a.use || ''))) return stop('kkoma', "사용자가 꼬마빌딩을 물었어요 — use 에 '꼬마빌딩'을 넣어 다시 부르세요(지역에 맞는 금액·연면적 기준으로 걸러 가운데값을 내요). 통건물 전체를 물은 것이면 use 에 '통건물 전체'");
+    if ((name === 'comm_price' && a.type !== 'shop' || name === 'market_lookup' && /꼬마|건물|빌딩/.test(String(a.q || ''))) && kkomaQ) return stop('kkoma', "이 도구에는 꼬마빌딩 기준(금액·연면적)이 없어 통건물 전체 값이 나와요 — area_trades(kind building, use '꼬마빌딩')로 부르세요");
+    if (name === 'area_trades' && a.kind === 'building' && !/꼬마/.test(String(a.use || '') + String(a.other || '')) && !a.price_min && !a.price_max && !a.area_under && !a.area_max && kkomaQ && !/전체/.test(String(a.use || ''))) return stop('kkoma', "사용자가 꼬마빌딩을 물었어요 — use 에 '꼬마빌딩'을 넣어 다시 부르세요(지역에 맞는 금액·연면적 기준으로 걸러 가운데값을 내요). 통건물 전체를 물은 것이면 use 에 '통건물 전체'");
     if (name === 'nonres_rank' && args1.want === 'level' && !/^(rent|jeonse)$/.test(String(a.kind || ''))) return stop('use_tool', '얼마인지(가격 수준)를 물었어요 — 순위 표에는 가운데값이 없어요. area_trades 를 같은 지역·종류로 불러 가운데값·건수·기간으로 답하세요');
     if (name === 'oneroom_rent' && !quoted(String(args1.room_said || '').trim(), words)) return stop('use_tool', `사용자가 원룸·투룸이라고 말하지 않았어요 — 33㎡ 이하만 본 값을 전체 값처럼 쓰지 않게, area_trades(kind ${state(o, '').kind && state(o, '').kind.v.indexOf('offi') >= 0 ? 'offi' : 'villa'}, deal rent, lease wolse)로 같은 지역을 부르세요`);
     if (name === 'region_lease' && a.mode === 'rank') scope = [scope, '이 표는 전세가율이 높은 순서예요 — 수익률 순위가 아니므로 이 표에서 수익률 1위를 고르지 마세요'].filter(Boolean).join(' · ');

@@ -444,9 +444,12 @@
       const pct = x => `${Math.round(x * 100000) / 1000}%`;
       const calcView = { title: '취득세 계산', inputs: [cvRow('매매가', a.price * 1e4), cvRow('취득 뒤 주택 수', `${a.houses}채`), cvRow('조정대상지역', adj ? '예' : '아니요'), cvRow('전용 85㎡ 초과', a.over85 === 'y' ? '예' : '아니요(85㎡ 이하로 계산)')].concat(a.first === 'y' ? [cvRow('생애최초', '예')] : []),
         result: cvRow('취득세 합계(지방교육세·농어촌특별세 포함)', r.total), rows: [cvRow(`취득세(${pct(r.rate)})`, r.acq, r.why)].concat(r.relief ? [cvRow('생애최초 감면', '-' + wonW(r.relief), '한도 200만 원')] : [], [cvRow(`지방교육세(${pct(r.eduRate)})`, r.edu)], r.farm ? [cvRow(`농어촌특별세(${pct(r.farmRate)})`, r.farm)] : [], [cvRow('합계', r.total)]) };
-      return { ok: true, value: { total_won: r.total, total: man(r.total), rate: r.rate, heavy: !!r.heavy, why: r.why, calcView },
+      /* 새 구조: 면적을 모르면 85㎡ 이하·초과를 나눠 둘 다(농어촌특별세가 달라짐) */
+      const r85 = E.lean && a.over85 == null ? E.T.acqTax({ price: a.price * 1e4, houses: a.houses, adj, over85: true, temp: a.temp === 'y' && a.houses === 2, first: a.first === 'y' }) : null, two = r85 && r85.total !== r.total ? `전용 85㎡ 이하면 ${won(man(r.total))}, 85㎡를 넘으면 ${won(man(r85.total))}이에요.` : '';
+      if (two) { calcView.rows.push(cvRow('전용 85㎡를 넘는 집이면', r85.total, '농어촌특별세 추가')); }
+      return Object.assign(two ? { scope_show: `면적을 말씀하지 않아 두 경우로 나눴어요. ${two}` } : {}, { ok: true, value: Object.assign(two ? { by_area: two + ' 면적을 모르니 두 값을 모두 쓰세요' } : {}, { total_won: r.total, total: man(r.total), rate: r.rate, heavy: !!r.heavy, why: r.why, calcView }),
         basis: [`세율 ${Math.round(r.rate * 10000) / 100}% — ${r.why}`, a.over85 === 'y' ? '지방교육세·농어촌특별세(전용 85㎡ 초과 0.2%) 포함' : '지방교육세 포함 · 전용 85㎡ 이하로 계산(넘으면 농어촌특별세 0.2% 추가)'].concat(r.relief ? [`생애최초 감면 ${won(man(r.relief))}`] : []), asOf: `세법 기준일 ${E.T.AS_OF}`, assume: [a.houses === 1 ? '산 뒤 우리 세대 집이 이 집 하나라고 보고 계산했어요' : '', noFirst ? `산 뒤 ${a.houses}채가 되는 경우라 생애 첫 집 감면은 넣지 않았어요` : '', a.houses === 2 && adj && a.temp !== 'y' ? '예전 집을 계속 가진다고 보고 계산했어요 — 기한 안에 팔 예정(일시적 2주택)이면 1~3%로 줄어요' : ''].concat((r.notes || []).slice(0, 1)).filter(Boolean),
-        src: [{ t: '지방세법 제11조·제13조의2(국가법령정보센터)', url: 'https://www.law.go.kr/법령/지방세법' }] };
+        src: [{ t: '지방세법 제11조·제13조의2(국가법령정보센터)', url: 'https://www.law.go.kr/법령/지방세법' }] });
     } };
 
   /* 대출 한도·매달 갚을 돈: loan-core limit 그대로. 소득을 모르면 소득 심사 전 최대(담보 비율·가격대 한도)만 */
