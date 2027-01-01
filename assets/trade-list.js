@@ -297,13 +297,36 @@
   const WK_TX = 'https://jipyebo-ai.chrisjangdaejang.workers.dev';
   const txBase = () => { const u = String((typeof window !== 'undefined' && window.JDJ_SITE && window.JDJ_SITE.AI_WORKER_URL) || WK_TX).replace(/\/+$/, ''); return /^https:\/\/[a-z0-9.-]+\.workers\.dev$/.test(u) ? u : WK_TX; };
   const txUrl = (p, at) => at === 'r2' ? txBase() + '/' + p : dataBase() + 'data/' + p;
-  async function txYear(kind, g, y, getBin, at) {
-    const key = kind + '|' + g + '|' + y;
-    if (TXC[key]) return TXC[key];
+  /* ---------- 색인과 연도 파일의 판 맞추기(한 곳) ----------
+     색인은 10분, 연도 파일은 하루까지 옛것이 올 수 있어 색인은 새것·파일은 옛것이면 건수가 어긋남(2027.01.01 노원 7,847 ↔ 7,823, 의정부 5,475 ↔ 5,467).
+     색인 yd[연도][1] = 그 파일의 지문(md5 — engine tx_export), y[연도] = 건수. 받은 바이트의 지문이 다르면: ① 브라우저 캐시를 건너뛰고 다시 받음(주소 ?m=지문 — 서버도 옛 사본을 버림)
+     ② 그래도 다르면 색인이 옛것일 수 있어 색인을 새로 받아 견줌 ③ 그래도 다르면 받은 것을 쓰되 tx.stale 로 밝힘(완전한 자료처럼 말하지 않음) */
+  function md5(buf) {
+    const u = new Uint8Array(buf), n = u.length, N = ((n + 8) >> 6) + 1, w = new Int32Array(N * 16); for (let i = 0; i < n; i++) w[i >> 2] |= u[i] << ((i & 3) << 3);
+    w[n >> 2] |= 0x80 << ((n & 3) << 3); w[N * 16 - 2] = n << 3; w[N * 16 - 1] = Math.floor(n / 536870912);
+    const S = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21], T = new Int32Array(64); for (let i = 0; i < 64; i++) T[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296);
+    let a = 1732584193, b = -271733879, c = -1732584194, d = 271733878;
+    for (let o = 0; o < w.length; o += 16) { const A = a, B = b, C = c, D = d;
+      for (let i = 0; i < 64; i++) { const r = i >> 4, f = r === 0 ? (b & c) | (~b & d) : r === 1 ? (d & b) | (~d & c) : r === 2 ? b ^ c ^ d : c ^ (b | ~d), k = r === 0 ? i : r === 1 ? (5 * i + 1) & 15 : r === 2 ? (3 * i + 5) & 15 : (7 * i) & 15, x = (a + f + T[i] + w[o + k]) | 0, s = S[r * 4 + (i & 3)]; a = d; d = c; c = b; b = (b + ((x << s) | (x >>> (32 - s)))) | 0; }
+      a = (a + A) | 0; b = (b + B) | 0; c = (c + C) | 0; d = (d + D) | 0; }
+    return [a, b, c, d].map(v => [0, 8, 16, 24].map(s => ((v >>> s) & 255).toString(16).padStart(2, '0')).join('')).join('');
+  }
+  /** 색인에 적힌 그 해의 판 → { md5, n } (예전 색인은 건수만) */
+  const txWant = (idx, y) => { const d = idx && idx.yd && idx.yd[y], m = Array.isArray(d) && /^[0-9a-f]{32}$/.test(String(d[1])) ? String(d[1]) : '', n = idx && idx.y ? +idx.y[y] : NaN; return { md5: m, n: n >= 0 ? n : null }; };
+  /** 받은 파일이 그 판인지: 지문이 있으면 지문, 없으면 건수 · 견줄 것이 없으면 true */
+  const txSame = (want, sum, n) => (want.md5 ? sum === want.md5 : want.n != null ? n === want.n : true);
+  async function txYear(kind, g, y, getBin, at, idx, reIdx) {
+    let want = txWant(idx, y); const key = kind + '|' + g + '|' + y, hit = TXC[key];
+    if (hit && (!hit.ver || (!hit.stale && txSame(want, hit.ver.md5, hit.ver.n)))) return hit;   // 색인이 새로 바뀌었으면 외워 둔 옛 줄을 쓰지 않음
     const p = 'tx/' + kind + '/' + g + '/' + y + '.json.gz';
-    const buf = getBin ? await getBin(p, at) : await fetch(txUrl(p, at)).then(r => r.ok ? r.arrayBuffer() : null);
-    if (!buf) return null;
-    const j = await gunzipJson(buf), L = [];
+    const get = async again => { const m = want.md5, u = txUrl(p, at), b = getBin ? await getBin(again && m ? p + '?m=' + m : p, at) : await fetch(m ? u + '?m=' + m : u, again ? { cache: 'reload' } : undefined).then(r => r.ok ? r.arrayBuffer() : null);
+      if (!b) return null; const j0 = await gunzipJson(b), n = Array.isArray(j0 && j0.r) ? j0.r.length : 0; return { j: j0, ver: { md5: want.md5 ? md5(b) : '', n } }; };
+    let F = await get(false).catch(() => null), same = F && txSame(want, F.ver.md5, F.ver.n);
+    if (F && !same) { const F2 = await get(true).catch(() => null); if (F2) { F = F2; same = txSame(want, F.ver.md5, F.ver.n); } }
+    if (F && !same && reIdx) { const i2 = await reIdx(), w2 = txWant(i2, y); if (i2 && (w2.md5 || w2.n != null)) { if (txSame(w2, F.ver.md5, F.ver.n)) { want = w2; same = true; } else if (w2.md5 && w2.md5 !== want.md5) { want = w2; const F3 = await get(true).catch(() => null); if (F3) { F = F3; same = txSame(want, F.ver.md5, F.ver.n); } } } }
+    if (!F) return null;
+    const j = F.j, L = [];
+    L.ver = F.ver; if (!same) L.stale = { y: String(y), got: F.ver.n, want: want.n };
     for (const t of (j && Array.isArray(j.r) ? j.r : [])) { const r = txRow(kind, t); if (r && ymd(r.date) && (pos(r.amt) || r.dep != null)) { r.date = ymd(r.date); L.push(r); } }
     return (TXC[key] = L);
   }
@@ -318,10 +341,13 @@
     const f = ymd(o.from), t = ymd(o.to), all = ix.years.filter(y => y && (+y.n > 0));
     const ys = all.map(y => String(y.y)).filter(y => (!f || y >= f.slice(0, 4)) && (!t || y <= t.slice(0, 4))).sort().reverse();
     const parts = await Promise.all(ys.map(async y => {
-      const key = 'presale|' + g + '|' + y; if (TXC[key]) return TXC[key];
+      const key = 'presale|' + g + '|' + y; if (TXC[key] && !TXC[key].stale) return TXC[key];
       let j = null; try { j = o.getJ ? await o.getJ('silv/' + g + '/' + y) : await fetch(dataBase() + 'data/silv/' + g + '/' + y + '.json').then(r => r.ok ? r.json() : null); } catch (e) { j = null; }
+      /* 색인 건수(years[].n — 해제 뺀 수, raw — 해제 포함)와 다르면 옛 파일: 캐시를 건너뛰고 한 번 더 */
+      const yi = all.find(x => String(x.y) === y) || {}, wn = +yi.n, okN = x => !!x && Array.isArray(x.rows) && (x.rows.length === wn || x.rows.length === +yi.raw || x.rows.filter(r => r && r[6] !== 1).length === wn);
+      if (j && !okN(j) && typeof fetch === 'function') { const j2 = await fetch(dataBase() + 'data/silv/' + g + '/' + y + '.json', { cache: 'reload' }).then(r => r.ok ? r.json() : null).catch(() => null); if (j2 && Array.isArray(j2.rows)) j = j2; }
       if (!j || !Array.isArray(j.rows)) return null;
-      const L = [];
+      const L = []; if (!okN(j)) L.stale = { y, got: j.rows.length, want: wn };
       for (const r of j.rows) {
         if (!Array.isArray(r) || r[6] === 1) continue;       // 해제 거래 뺌
         const c = C[r[0]] || {}, d = ymd(r[1]); if (!d || !pos(r[4])) continue;
@@ -329,12 +355,12 @@
       }
       return (TXC[key] = L);
     }));
-    const out = [], fail = [];
+    const out = [], fail = [], stale = parts.filter(L => L && L.stale).map(L => L.stale);
     parts.forEach((L, i) => { if (L) for (const r of L) out.push(r); else fail.push(ys[i]); });
     out.sort((a, b) => b.date.localeCompare(a.date) || (b.amt || 0) - (a.amt || 0));
     const ds = (Array.isArray(ix.c) ? ix.c : []).map(c => [c.first, c.last]);
     const first = ds.map(x => ymd(x[0])).filter(Boolean).sort()[0] || '', last = ds.map(x => ymd(x[1])).filter(Boolean).sort().pop() || '';
-    out.tx = { idx: { from: first, to: last, y: Object.fromEntries(all.map(y => [String(y.y), +y.n])) }, years: ys.filter(y => fail.indexOf(y) < 0), fail, pub: null, first, last, older: 0 };
+    out.tx = { idx: { from: first, to: last, y: Object.fromEntries(all.map(y => [String(y.y), +y.n])) }, years: ys.filter(y => fail.indexOf(y) < 0), fail, stale, pub: null, first, last, older: 0 };
     return out;
   }
   async function loadTx(kind, g, o) {
@@ -345,11 +371,13 @@
     if (!idx) { try { idx = o.getJ ? await o.getJ('tx/' + K.tx + '/' + g) : await fetch(dataBase() + 'data/tx/' + K.tx + '/' + g + '.json').then(r => r.ok ? r.json() : null); } catch (e) { idx = null; } }
     if (!idx || !idx.y || typeof idx.y !== 'object') return null;
     const f = ymd(o.from), t = ymd(o.to), ys = Object.keys(idx.y).filter(y => /^\d{4}$/.test(y) && idx.y[y] > 0 && (!f || y >= f.slice(0, 4)) && (!t || y <= t.slice(0, 4))).sort().reverse();
-    const parts = await Promise.all(ys.map(y => txYear(K.tx, g, y, o.getBin, idx.at).catch(() => null)));
-    const out = [], fail = [];
-    parts.forEach((L, i) => { if (L) for (const r of L) out.push(r); else fail.push(ys[i]); });
+    /* 색인 새로 받기(한 번만) — 다시 받은 파일도 안 맞을 때만 */
+    let RI = null; const reIdx = o.getBin ? null : () => RI || (RI = fetch(dataBase() + 'data/tx/' + K.tx + '/' + g + '.json', { cache: 'reload' }).then(r => r.ok ? r.json() : null).then(i => { if (i && i.y && typeof i.y === 'object') idx = i; return i; }).catch(() => null));
+    const parts = await Promise.all(ys.map(y => txYear(K.tx, g, y, o.getBin, idx.at, idx, reIdx).catch(() => null)));
+    const out = [], fail = [], stale = [];
+    parts.forEach((L, i) => { if (L && L.stale) stale.push(L.stale); if (L) for (const r of L) out.push(r); else fail.push(ys[i]); });
     out.sort((a, b) => b.date.localeCompare(a.date) || (b.amt || b.dep || 0) - (a.amt || a.dep || 0));
-    out.tx = { idx, years: ys.filter(y => fail.indexOf(y) < 0), fail, pub: idx.pub || null, first: idx.from || '', last: idx.to || '',
+    out.tx = { idx, years: ys.filter(y => fail.indexOf(y) < 0), fail, stale, pub: idx.pub || null, first: idx.from || '', last: idx.to || '',
       older: Object.keys(idx.all || {}).filter(y => idx.pub && y < idx.pub).reduce((s, y) => s + (+idx.all[y] || 0), 0) };
     return out;
   }
@@ -362,6 +390,8 @@
     const d1 = o.d1 !== undefined ? o.d1 : o.getJ ? await o.getJ(K.file(g)) : null, d2 = o.d2 !== undefined ? o.d2 : K.file2 && o.getJ ? await o.getJ(K.file2(g)) : null;
     return rowsOf(kind, d1, d2, g);
   }
+  /** 판이 다른 파일 안내 */
+  const staleSay = L => (L && L.length ? L.map(x => `${x.y}년 거래 파일이 새 자료로 바뀌는 중이라 ${x.want != null && x.got != null && x.want !== x.got ? `${Math.abs(x.want - x.got).toLocaleString('ko-KR')}건이 다를 수 있어요` : '방금 들어온 거래가 빠져 있을 수 있어요'}`).join(' · ') : '');
   /** 물어본 기간(from~to, YYYYMMDD)의 자료를 모두 읽었는지 — '거래 없음(0건)'은 zero 가 참일 때만 말할 수 있음(2024년 해남군 답 1,768건을 읽지도 않고 '거래가 없었어요'라던 것).
       rows = loadTx·loadRows 결과. 돌려줌 { zero, fail 못 받은 해·달, before 자료 시작 전이 섞임(자료 첫 날), after 아직 신고가 안 들어온 기간(자료 끝 날), none 색인을 못 받음, say 쉬운 말 } */
   function coverage(rows, from, to) {
@@ -370,14 +400,15 @@
     const first = ymd(X.first || I.from), last = ymd(X.last || I.to), start = X.pub ? String(X.pub) + '0101' : first, inY = y => y >= f.slice(0, 4) && y <= t.slice(0, 4);
     const fail = (X.fail || []).map(String).filter(inY).sort().map(y => y + '년').concat((Array.isArray(I.miss) ? I.miss : []).map(String).filter(m => /^\d{6}$/.test(m) && m >= f.slice(0, 6) && m <= t.slice(0, 6)).map(m => `${m.slice(0, 4)}년 ${+m.slice(4)}월`));
     const before = start && f < start ? start : '', after = last && f > last ? last : '';
-    const say = [fail.length ? `${fail.join('·')} 자료를 지금 받지 못했어요` : '', before ? `공개 자료가 ${dateLong(before)}부터라 그 전 거래는 확인할 수 없어요` : '', after ? `${dateLong(after)} 계약까지만 신고가 들어와 있어 그 뒤 기간은 아직 알 수 없어요` : ''].filter(Boolean).join(' · ');
-    return { zero: !fail.length && !before && !after, none: 0, fail, before, after, say };
+    const old = (X.stale || []).filter(x => inY(x.y));   // 색인과 판이 다른 파일(새 자료로 바뀌는 중) — 완전한 건수로 말하지 않음
+    const say = [fail.length ? `${fail.join('·')} 자료를 지금 받지 못했어요` : '', staleSay(old), before ? `공개 자료가 ${dateLong(before)}부터라 그 전 거래는 확인할 수 없어요` : '', after ? `${dateLong(after)} 계약까지만 신고가 들어와 있어 그 뒤 기간은 아직 알 수 없어요` : ''].filter(Boolean).join(' · ');
+    return { zero: !fail.length && !before && !after && !old.length, none: 0, fail, before, after, stale: old, say };
   }
   /** 이 종류 공개 연도 안내(쉬운 말) — 공개 시작 연도 전 거래가 원자료에 있으면 알려 줌(숨기지 않음) */
   function txSay(kind, rows) {
     const X = rows && rows.tx; if (!X || !X.idx) return '';
     const I = X.idx, first = I.from ? dateLong(I.from) : '', last = I.to ? dateLong(I.to) : '';
-    return `${KINDS[kind].t} 개별 거래는 ${first}부터 ${last} 계약분까지 공개돼 있어요.` + (X.older ? ` 그 전(${X.pub}년 이전) 거래 ${X.older.toLocaleString('ko-KR')}건은 보관 자료로 옮기는 중이라 아직 목록에 없어요.` : '') + (X.fail.length ? ` ${X.fail.join('·')}년 자료를 받지 못했어요. 잠시 뒤 다시 시도해 주세요.` : '');
+    return `${KINDS[kind].t} 개별 거래는 ${first}부터 ${last} 계약분까지 공개돼 있어요.` + (X.older ? ` 그 전(${X.pub}년 이전) 거래 ${X.older.toLocaleString('ko-KR')}건은 보관 자료로 옮기는 중이라 아직 목록에 없어요.` : '') + (X.fail.length ? ` ${X.fail.join('·')}년 자료를 받지 못했어요. 잠시 뒤 다시 시도해 주세요.` : '') + (X.stale && X.stale.length ? ` ${staleSay(X.stale)}.` : '');
   }
 
   /* ---------- 표 ---------- */
@@ -665,7 +696,7 @@
   }
 
   const shareIn = (kind, field) => !!(SHARE_UNIT[kind] || {})[field];   // 이 칸의 면적당 값에 지분 거래를 넣는지
-  const API = { rangeOf, calKey, calRange, CAL_KEY, kstToday, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, coverage, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { rangeOf, calKey, calRange, CAL_KEY, md5, txWant, staleSay, kstToday, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, coverage, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);
