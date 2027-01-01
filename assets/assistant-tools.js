@@ -728,7 +728,7 @@
      아파트는 전국 합계도 되지만 나머지는 지역(시·도·시·군·구) 필수. 공장·빌라 등은 공개 자료에 1년 전이 다 없으면 yago null(비교 없음) */
   const VOLX = /^(apt|villa|off|shop|building|factory)$/;
   TOOLS.trade_volume = { t: '거래량(아파트·빌라·오피스텔·상가·건물·공장·토지·단독·다가구·분양권·입주권)', d: 'kind: apt 아파트 매매, villa 빌라(연립·다세대) 매매, off 오피스텔 매매, shop 구분상가·사무실 매매, building 통건물·꼬마빌딩 매매, factory 공장·창고 매매, land 토지·땅·임야·농지 매매(땅 종류는 jimok: farm 농지·임야·대·전 밭·답 논·잡종지), house 단독·다가구 매매, house_rent 단독·다가구 전월세, presale 분양권+입주권, bunyang 분양권, ipju 입주권(\'아파트 분양권\'은 bunyang). 말한 종류 그대로(토지 질문을 단독·다가구로 답하기 금지). region 에 구·시·군이나 시·도 이름(아파트·단독·분양권은 없으면 전국, 나머지는 지역 필수). yago 가 null 이면 1년 전 비교 없이 최근 건수만. assume 의 세는 범위(직거래 제외 등)도 알려 주세요. 거래가 늘고 줄었다는 사실만 말하고 값이 오른다·내린다는 말은 하지 마세요.',
-    args: { kind: { type: 'enum', opts: ['apt', 'villa', 'off', 'shop', 'building', 'factory', 'land', 'house', 'house_rent', 'presale', 'bunyang', 'ipju'], req: 1 }, jimok: { type: 'enum', opts: ['farm', '임야', '대', '전', '답', '과수원', '잡종지', '공장용지', '창고용지'] }, code: { type: 'code' }, region: { type: 'str' }, dong: { type: 'str' }, months: { type: 'int', min: 1, max: 12, clamp: 1 } },
+    args: { kind: { type: 'enum', opts: ['apt', 'villa', 'off', 'shop', 'building', 'factory', 'land', 'house', 'house_rent', 'presale', 'bunyang', 'ipju'], req: 1 }, jimok: { type: 'enum', opts: ['farm', '임야', '대', '전', '답', '과수원', '잡종지', '공장용지', '창고용지'] }, code: { type: 'code' }, region: { type: 'str' }, dong: { type: 'str' }, months: { type: 'int', min: 1, max: 12, clamp: 1 }, from: { type: 'when', desc: '달력 기간 시작 YYYY-MM("작년"은 그 해 1월~12월, "작년 상반기"·"지난 분기"·"올해"도). 답은 value.period' }, to: { type: 'when', desc: '끝 YYYY-MM(비우면 이번 달)' } },
     async run(a, E) {
       const V = (E && E.VOL) || root.JDJ_VOL || req('./volume-core.js'); if (!V) return { ok: false, why: 'nodata' };
       let code = a.code || '';
@@ -737,7 +737,7 @@
         code = ex && ex.region && ex.region.code ? ex.region.code : V.sidOf(a.region);
         if (!code && a.kind !== 'land' && !VOLX.test(a.kind) && !/전국|우리나라|대한민국/.test(a.region)) return { ok: false, why: 'need', need: ['region'], value: { said: a.region } };   // 토지·새 종류는 아래 query 가 시군구 목록 이름으로 한 번 더 찾고 못 찾으면 되물음
       }
-      const r = await V.query({ kind: a.kind, code: code || 'kr', dong: a.dong, months: a.months, jimok: a.kind === 'land' ? a.jimok : '', region: a.kind === 'land' ? a.region : (VOLX.test(a.kind) && !code ? a.region : '') });
+      const r = await V.query({ kind: a.kind, code: code || 'kr', dong: a.dong, months: a.months, from: a.from, to: a.to, jimok: a.kind === 'land' ? a.jimok : '', region: a.kind === 'land' ? a.region : (VOLX.test(a.kind) && !code ? a.region : '') });
       /* 토지 지목별 ㎡당 가운데 거래가는 시·군·구 전체 값 — 읍·면을 물었을 때 '애월읍 대지 평당 217만 원'처럼 읍 값으로 말하던 것(12/22 운영 재시험): 근거 줄에 지역을 붙임 */
       if (r && r.ok && r.value && r.value.kind === 'land' && (r.value.prices || []).length && Array.isArray(r.basis)) {
         const ar = `${r.value.area || ''} 전체${r.value.dong ? `(${r.value.dong}만의 값 아님)` : ''}`;

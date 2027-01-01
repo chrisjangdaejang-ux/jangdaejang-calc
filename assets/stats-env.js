@@ -19,7 +19,7 @@
     const AUX_RE = (ADT && ADT.AUX_RE) || /^(poi\/s\d\d|s\d\d_xy)$/;
     const E = {
       G: o.G || root.JDJ_GUIDE_CORE || req('./guide-core.js'), RSTAT: o.RSTAT || root.JDJ_RSTAT || req('./region-stats-core.js'),
-      today: o.today || new Date().toISOString().slice(0, 10), months: [], dataAt: '', ix: null, sggList: [], sidoList: [], SC: [],
+      today: o.today || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), months: [], dataAt: '', ix: null, sggList: [], sidoList: [], SC: [],
       sggName: c => ((E.ix && E.ix.sgg) || {})[c] ? E.ix.sgg[c].name : '',
       loadAux: p => AUX_RE.test(String(p)) ? get(p + '.json') : Promise.resolve(null),
       loadNR: (f, code) => NR_RE.test(String(f)) && /^(\d{5}|index)$/.test(String(code)) ? get(f + '/' + code + '.json') : Promise.resolve(null),

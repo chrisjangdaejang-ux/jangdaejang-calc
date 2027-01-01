@@ -32,7 +32,7 @@
     const asOf = `${C.SPECIAL_LAW.name} ${C.SPECIAL_LAW.from} 시행 · 조문 대조 ${C.SPECIAL_LAW.checked}`;
     const src = [{ t: '주택공급에 관한 규칙(국가법령정보센터)', url: C.RULE_SRC }].concat((C.RULE_LINKS || []).slice(1, 3).map(x => ({ t: x[0], url: x[1] })));
     const base = (head, extra) => Object.assign({ ok: true, value: Object.assign({ head }, extra.value || {}), basis: extra.basis || [head], asOf, src }, extra.tbl ? { tbl: extra.tbl } : {});
-    const today = (E && E.today) || new Date().toISOString().slice(0, 10), ref = new Date(today);
+    const today = (E && E.today) || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), ref = new Date(today);
     /* 재당첨 제한·전매제한·실거주의무: 청약 분양가·입지 화면(chungyak/price — assets/cy-plan.js rules, 2026-11-27 국가법령정보센터 원문 대조)과 같은 함수 */
     if (topic === 'rewin' || topic === 'resale' || topic === 'live') {
       const P = (E && E.CYPLAN) || root.JDJ_CYPLAN || (typeof require === 'function' ? (() => { try { return require('./cy-plan.js'); } catch (e) { return null; } })() : null);
@@ -152,7 +152,7 @@
       /* 단지·지역을 말하지 않으면 최근 공고(가장 최근 공고 달 — 오늘이 속한 달에 공고가 있으면 그 달)부터 — 되묻기만 하지 않기 */
       const all = Object.keys(J.rows).filter(no => /^\d{8}$/.test(pbOf(no))).sort((x, y) => pbOf(y).localeCompare(pbOf(x)));
       if (!all.length) return { ok: false, why: 'need', need: ['name'], ask: { key: 'name', t: '어느 단지(공고) 특별공급 경쟁률을 볼까요?', why: '이걸 여쭤보는 이유: 특별공급 경쟁률은 단지·주택형·유형마다 달라요' } };
-      const tm = String((E && E.today) || new Date().toISOString().slice(0, 10)).replace(/-/g, '').slice(0, 6), lm = pbOf(all[0]).slice(0, 6), m = all.some(no => pbOf(no).slice(0, 6) === tm) ? tm : lm;
+      const tm = String((E && E.today) || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)).replace(/-/g, '').slice(0, 6), lm = pbOf(all[0]).slice(0, 6), m = all.some(no => pbOf(no).slice(0, 6) === tm) ? tm : lm;
       ids = all.filter(no => pbOf(no).slice(0, 6) === m); recent = `${m.slice(0, 4)}년 ${+m.slice(4)}월 모집공고 ${ids.length}곳(공고일 최근 순${ids.length > 8 ? ' · 앞 8곳' : ''})${m !== tm ? ' — 이번 달 공고는 아직 신청 자료에 없어 가장 최근 달' : ''}`;
     }
     if (!ids.length) return { ok: false, why: 'notfound', value: { msg: conflict || '이 조건의 공고가 특별공급 신청 자료에 없어요' } };
