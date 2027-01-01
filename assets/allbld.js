@@ -23,7 +23,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     const MAP = H.MAP, $ = H.$, ROOT = C.base(root.JDJ_SITE, H.preview === true), phone = Math.min(root.innerWidth, root.innerHeight) < 600 || (root.navigator.deviceMemory || 8) <= 4;
     if (!ROOT || !MAP) return null;
     /* 지금 판(current.json)을 먼저 읽음 — 한 번 연 화면은 끝까지 같은 판만 씀(바뀌는 중에 새것과 옛것이 섞이지 않게) */
-    let BASE = '', boot = 'wait';
+    let BASE = '', boot = '';      // '' = 아직 묻지 않음 — 건물이 보일 만큼 확대했거나 찾기를 쓸 때 처음 물음(멀리서만 보는 사람은 서버 요청 0)
     const begin = () => { boot = 'wait'; fetch(ROOT + 'current.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(j => { BASE = C.verBase(ROOT, j); if (!BASE) throw new Error('판 이름'); boot = 'ok'; }).catch(() => { boot = 'err'; }).then(() => { refresh(); later(0); }); };
     const tidy = (root.JDJ_NMT && root.JDJ_NMT.tidyName) || null;
     { const st = D.createElement('style'); st.textContent = CSS; D.head.appendChild(st); }
@@ -50,6 +50,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     }
     function draw() {
       const s = SEL && H.sel() === SEL.o ? SEL : (SEL = null);
+      if (on() && !boot) begin();
       if (!on() || !BASE) { shown = []; ST.want(PIN ? [PIN] : []); cv.style.display = 'none'; if (on() && boot === 'err') foot(-1); else note.hidden = true; return; }
       const bb = MAP.bounds(), keys = C.tilesIn(bb).map(t => t.key); if (PIN && !keys.includes(PIN)) keys.push(PIN);
       ST.want(keys); ready().catch(() => {}); links(bb);
@@ -187,7 +188,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     async function append() {
       const out = $('sres'), v = $('q').value.trim(); if (!v || !out.children.length) return;
       try { await ready(); } catch (e) { return; } if ($('q').value.trim() !== v || !out.children.length) return;
-      if (!BASE) { if (boot === 'wait') return later(300); if (enter === v && (C.parse(v, NM).lot || C.road(v, NM)) && root.JDJ_PSEARCH) { enter = ''; root.JDJ_PSEARCH.tryGo(v); } return; }      // 건물 자료를 못 받으면 예전 찾기 그대로(지번 Enter 는 필지 상세로)
+      if (!BASE) { if (!boot) begin(); if (boot === 'wait') return later(300); if (enter === v && (C.parse(v, NM).lot || C.road(v, NM)) && root.JDJ_PSEARCH) { enter = ''; root.JDJ_PSEARCH.tryGo(v); } return; }      // 건물 자료를 못 받으면 예전 찾기 그대로(지번 Enter 는 필지 상세로)
       const q = C.parse(v, NM), busy = [...out.querySelectorAll('li.msg:not([data-ab-row])')].some(x => /중이에요|받고 있어요/.test(x.textContent)), own = out.querySelectorAll('li:not([data-ab-row]) button:not([data-parcel])').length;
       if (!q.lot && normLen(q.name) < 2) return;
       const rd = C.road(v, NM); if (rd) return roadRows(rd, out);
@@ -274,7 +275,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       else if (d.abNm != null && job && job.N) { const r = job.N.rows[+d.abNm]; go = NM.place(r.g) + ' ' + r.nm + '|' + r.g; H.search(NM.place(r.g) + ' ' + r.nm); } else if (d.abAll != null) { all = true; append(); } else if (d.abNearGo != null) { region = 1; go = $('q').value.trim() + '|' + H.here(); append(); } else if (d.abNames != null) { NX = null; NB.clear(); append(); } else if (d.abOnly != null && job && job.N) { only = job.N.rows[+d.abOnly].nm; more = 0; append(); } else if (d.abRoad) { $('q').value = d.abRoad; askRoad(C.road(d.abRoad, NM)); H.search(d.abRoad); } else if (d.abRoad != null) askRoad(job.rd); else if (d.abParcel != null) root.JDJ_PSEARCH.tryGo($('q').value);
       else if (d.abQ) H.search(d.abQ); else if (d.abGo) { go = d.abGo; append(); } else if (d.abMore != null) { more = more * 2 + 30; append(); } else if (d.abRe) { IX.delete(d.abRe); CNT = null; append(); }
     });
-    begin(); refresh();
+    refresh();
     return { refresh, tap, zoom: C.ZOOM, stat: () => Object.assign({}, perf, ST.stat(), { link: LINK.size, ix: [...IX.keys()], sel: SEL && SEL.b && SEL.b.id || '' }) };
   }
   root.JDJ_ALLBLD = { start };
