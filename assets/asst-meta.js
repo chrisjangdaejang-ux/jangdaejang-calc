@@ -16,18 +16,24 @@
   const RULE = '<답 맨 끝 기계용 한 줄 — 사용자에게 안 보임> 답을 다 쓴 뒤 마지막 줄에 @@{"show":["q1"],"attach":"n"} 꼴로 적으세요. show=붙일 표의 조회 번호(결과의 qid, 없으면 []) · attach=서류를 이 화면에 올려 달라고 부탁할 때만 "y" · drop=사용자가 빼 달라거나 원치 않는 종류 배열(apt villa offi house shop building factory land presale, 없으면 칸을 뺌) · months=사용자가 최종으로 원한 조회 기간(개월 배열, 말하지 않았으면 칸을 뺌). 답 글에서는 이 줄을 말하지 마세요.';
   const arr = (v, ok) => Array.isArray(v) && v.length <= 12 && v.every(ok);
   const CHECK = { show: v => arr(v, x => /^q\d{1,2}$/.test(x)), attach: v => v === 'y' || v === 'n', drop: v => arr(v, x => typeof x === 'string' && KINDS[x] === 1), months: v => arr(v, x => Number.isInteger(x) && x >= 1 && x <= 120) };
+  /** '@@ {…}' 를 어디에 있든(문장 끝·여러 줄·속에 {} 가 더 있는 꼴·쓰다 만 꼴) 괄호 짝을 세어 잘라 냄. 줄 맨 앞 '@@ 아무 말'은 그 줄 전체. 메일 주소처럼 글 속 '@@'는 그대로 */
+  function strip(raw) { let s = String(raw == null ? '' : raw), out = ''; const got = [];
+    for (;;) { const m = /[ \t`*]*@@[ \t]*(?=\s*\{)|(^|\n)[ \t`*]*@@[^\n]*/.exec(s); if (!m) { out += s; break; }
+      if (m[1] !== undefined && !/@@\s*\{/.test(m[0] + s.slice(m.index + m[0].length, m.index + m[0].length + 4))) { out += s.slice(0, m.index) + m[1]; got.push(m[0].replace(/^[\s`*]*@@\s*/, '')); s = s.slice(m.index + m[0].length); continue; }
+      const at = s.indexOf('@@', m.index), b = s.indexOf('{', at); let d = 0, q = false, e = -1; for (let i = b; i < s.length; i++) { const c = s[i]; if (q) { if (c === '\\') i++; else if (c === '"') q = false; } else if (c === '"') q = true; else if (c === '{') d++; else if (c === '}' && --d === 0) { e = i; break; } }
+      const pre = s.slice(0, at).replace(/[ \t`*]*$/, x => (/\n|^$/.test(x) ? '' : '')); out += pre; got.push(e < 0 ? s.slice(b) : s.slice(b, e + 1)); s = e < 0 ? '' : s.slice(e + 1).replace(/^[`*]+/, ''); }
+    return { text: out, got }; }
   /** 글 → { text 줄을 뺀 글, meta 또는 null } — 줄은 모양이 틀려도 언제나 뺌 */
   function parse(raw) {
-    const keep = [], got = []; String(raw == null ? '' : raw).split('\n').forEach(l => { const m = /^\s*(?:[`*]*\s*)@@\s*(.*?)[`*\s]*$/.exec(l); if (m) got.push(m[1]); else keep.push(l); });
-    if (!got.length) return { text: String(raw == null ? '' : raw), meta: null };
-    const text = keep.join('\n').replace(/\n*```[a-z]*\s*```\s*$/, '').replace(/\s+$/, ''); let o = null;
+    const C = strip(raw), got = C.got; if (!got.length) return { text: String(raw == null ? '' : raw), meta: null };
+    const text = C.text.replace(/\n*```[a-z]*\s*```\s*$/, '').replace(/\s+$/, ''); let o = null;
     try { o = got.length === 1 ? JSON.parse(got[0]) : null; } catch (e) { o = null; }
     if (!o || typeof o !== 'object' || Array.isArray(o) || !Object.keys(CHECK).some(k => o[k] !== undefined)) return { text, meta: null };
     const meta = {}; for (const k of Object.keys(CHECK)) { if (o[k] === undefined) continue; if (!CHECK[k](o[k])) return { text, meta: null }; meta[k] = Array.isArray(o[k]) ? [...new Set(o[k])] : o[k]; }
     return { text, meta };
   }
   /** 쓰는 중인 글에서 이 줄(쓰다 만 것도)을 숨김 */
-  const hide = raw => String(raw || '').replace(/(^|\n)[ \t`*]*@(?:@[^\n]*)?(?=\n|$)/g, '$1');
+  const hide = raw => strip(raw).text.replace(/(^|\n)[ \t`*]*@@?[ \t]*$/, '$1').replace(/([\s.!?요])[`*]*@@?[ \t]*$/, '$1');
   /** show → 조회 결과들. 번호가 하나라도 없으면 null(지금 규칙) */
   function shown(meta, results) { if (!meta || !meta.show) return null; const L = meta.show.map(q => (results || []).find(x => x && x.qid === q && x.r && x.r.ok)); return L.every(Boolean) ? L : null; }
   /** 말한 최종 기간(months)과 받은 기간을 통째로 대조 → null(같음·견줄 수 없음) | { want, got, miss, extra, none, retry, items }

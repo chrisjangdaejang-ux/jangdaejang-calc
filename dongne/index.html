@@ -122,11 +122,11 @@ label.l small{font-weight:500;color:var(--sub2)}
       + (cfg.listingTier ? '<tr><td>일반 등록 · \'이 동네 중개사\' 목록(자리 제한 없음, 한마디·플러스 없음)</td><td>30일 ' + won(R.listingPrice) + '</td></tr>' : '') + '</table>'
       + '<p>30일 이용권을 한 번에 결제해요(한 번에 최대 90일). 자동 결제(정기 결제)는 없고, 이용권이 끝나면 내 파트너 화면에서 직접 다시 결제해요.</p>'
       + (cfg.billing ? '<p>가입할 때 카드를 등록하고(0원 인증), 둘째 달부터 자동으로 결제돼요. 결제 7일 전에 메일로 알려 드리고, 해지는 버튼 하나로 바로 돼요. 해지해도 그달 말까지는 보여요.</p>' : '')   // #86: 자동 결제는 아직 열리지 않아(BILLING_OPEN=false) 열린 뒤에만 안내
-      + '<p><b>창립 파트너</b>(문을 연 날부터 3개월 안에 신청): 이용을 이어 가는 동안 \'창립 파트너\' 표시, 같은 동 안에서 먼저 보이기, 추가 동 20% 할인. 해지하거나 이용권이 끝난 지 30일이 지나면 혜택이 사라지고 다시 가입해도 돌려받지 못해요.</p>'
+      + '<p><b>창립 파트너</b>(문을 연 날부터 3개월 안에 신청): 이용을 이어 가는 동안 \'창립 파트너\' 표시, 같은 동에서 등급과 후기가 같을 때 먼저 보이기, 추가 동 20% 할인. 해지하거나 이용권이 끝난 지 30일이 지나면 혜택이 사라지고 다시 가입해도 돌려받지 못해요.</p>'
       + (bt ? '<p>' + esc(bt) + '</p>' : '')
       + (cfg.billing ? '' : '<p class="trial">지금은 시범 운영이에요. 카드 등록 없이 무료로 시작하고(사무소 동 포함 ' + R.incl + '개 동까지), 정식 결제가 열리면 미리 알려 드려요. 그때 이용권을 직접 결제한 경우에만 유료로 이어져요(자동 결제 없음).</p>')
       + '</section>'
-      + '<p class="hint" style="margin:-6px 0 18px">한 동에 ' + R.slots + '자리예요. 먼저 신청한 순서로 받고, 자리가 차면 대기 순서대로 자리가 날 때 메일로 알려 드려요. 가맹점·대리점이 아니고, 간판·상표는 쓸 수 없어요(온라인 \'동네 파트너\' 표시만). <a href="' + DP.link('dongne/terms/') + '">동네 파트너 약관 보기</a></p>';
+      + '<p class="hint" style="margin:-6px 0 18px">한 동에 여러 사무소가 함께할 수 있고, 자리 제한이 없어요. 보이는 순서는 이용 등급, 손님 후기 순이고, 같으면 날마다 바뀌어요. 가맹점·대리점이 아니고, 간판·상표는 쓸 수 없어요(온라인 \'동네 파트너\' 표시만). <a href="' + DP.link('dongne/terms/') + '">동네 파트너 약관 보기</a></p>';
   }
 
   function formHtml() {
@@ -173,19 +173,19 @@ label.l small{font-weight:500;color:var(--sub2)}
     DP.near(key).then(function (r) {
       st.rows = r.rows; st.near = r.list;
       var keys = [key].concat(r.list.map(function (x) { return x.key; }));
-      return DP.post({ action: 'dpSlots', keys: keys }).then(function (j) { st.used = {}; st.max = {}; Object.keys(j.slots || {}).forEach(function (k) { st.used[k] = j.slots[k].used; st.max[k] = j.slots[k].max || C.dpSlotsOf(k); }); }).catch(function () { st.used = {}; }).then(function () { paintNear(key); });
+      return DP.post({ action: 'dpSlots', keys: keys }).then(function (j) { st.used = {}; st.max = {}; Object.keys(j.slots || {}).forEach(function (k) { st.used[k] = j.slots[k].used; st.max[k] = j.slots[k].max || Infinity; }); }).catch(function () { st.used = {}; }).then(function () { paintNear(key); });
     });
   }
   function paintNear(key) {
     var box = document.getElementById('nearBox'), cap = st.cfg.billing ? R.max - 1 : R.incl - 1;
     st.picks = st.picks.filter(function (k) { return st.near.some(function (x) { return x.key === k; }); });
     if (!st.near.length) { box.innerHTML = '<p class="hint">이 동은 가까운 동 자료가 아직 없어요. 사무소 동만으로 신청할 수 있어요.</p>'; priceNow(); return; }
-    var mine = st.used[key] || 0, mx = function (k) { return (st.max && st.max[k]) || C.dpSlotsOf(k); }, lst = st.tier === 'listing';
+    var mine = st.used[key] || 0, mx = function (k) { return (st.max && st.max[k]) || Infinity; }, cnt = function (u) { return u ? '함께하는 사무소 ' + u + '곳' : '첫 사무소가 될 수 있어요'; }, lst = st.tier === 'listing';
     box.innerHTML = DP.miniMap(key, st.rows, st.near, st.picks, lst ? {} : st.used)
-      + '<p class="hint' + (!lst && mine >= mx(key) ? ' full' : '') + '" id="slotNote">사무소 동 ' + esc(st.dn) + ' 대표 파트너: ' + (mine >= mx(key) ? '자리가 다 찼어요. ' + (st.cfg.listingTier ? (lst ? '일반 등록으로 바로 시작하면 자리가 날 때 먼저 알려 드려요(48시간 안에 받기).' : '[일반 등록]으로 바로 시작하면 자리가 날 때 먼저 알려 드려요(48시간 안에 받기). 대표 파트너로 신청하면 대기 순서에 올라요.') : '신청하면 대기 순서에 올려 드려요.') : '남은 자리 ' + (mx(key) - mine) + '곳 / ' + mx(key) + '곳') + '</p>'
+      + '<p class="hint' + (!lst && mine >= mx(key) ? ' full' : '') + '" id="slotNote">사무소 동 ' + esc(st.dn) + ': ' + (mx(key) === Infinity ? cnt(mine) : mine >= mx(key) ? '자리가 다 찼어요. ' + (st.cfg.listingTier ? (lst ? '일반 등록으로 바로 시작하면 자리가 날 때 먼저 알려 드려요(48시간 안에 받기).' : '[일반 등록]으로 바로 시작하면 자리가 날 때 먼저 알려 드려요(48시간 안에 받기). 대표 파트너로 신청하면 대기 순서에 올라요.') : '신청하면 대기 순서에 올려 드려요.') : '남은 자리 ' + (mx(key) - mine) + '곳 / ' + mx(key) + '곳') + '</p>'
       + '<div class="picks">' + st.near.map(function (x) {
         var u = st.used[x.key] || 0, full = !lst && u >= mx(x.key), on = st.picks.indexOf(x.key) >= 0, dn = x.key.slice(6), gn = x.key.slice(0, 5) !== st.g ? ' (다른 구)' : '';
-        return '<label class="pk' + (full ? ' pkfull' : '') + '"><input type="checkbox" data-pk="' + esc(x.key) + '"' + (on ? ' checked' : '') + '><span>' + esc(dn) + esc(gn) + '</span><span class="s">' + x.km + 'km · ' + (lst ? '일반 등록' : full ? '마감(대기)' : '남은 자리 ' + (mx(x.key) - u)) + '</span></label>';
+        return '<label class="pk' + (full ? ' pkfull' : '') + '"><input type="checkbox" data-pk="' + esc(x.key) + '"' + (on ? ' checked' : '') + '><span>' + esc(dn) + esc(gn) + '</span><span class="s">' + x.km + 'km · ' + (lst ? '일반 등록' : mx(x.key) === Infinity ? cnt(u) : full ? '마감(대기)' : '남은 자리 ' + (mx(x.key) - u)) + '</span></label>';
       }).join('') + '</div>';
     box.querySelectorAll('[data-pk]').forEach(function (c) {
       c.onchange = function () {

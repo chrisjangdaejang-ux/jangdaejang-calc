@@ -187,6 +187,7 @@ async function main() {
   const { srv, port } = await serve(site);
   const { chromium } = require('playwright');
   const browser = await chromium.launch();
+  LIVE.browser = browser; LIVE.srv = srv;   // 1/2: 중간 오류 때 닫아서 실행기가 끝나게
   /* 홈 질문창 확인(대표 12/15 13:16) — only=home-check: 크롬·카카오 앱 안 브라우저·설치 앱·PC 네 환경 */
   if (o.homecheck) { const EPh = /^(gas|worker)$/.test(o.ep || '') ? o.ep : ''; const hc = await require('./home-check.js').runHomeCheck({ browser, port, TOKEN, EP: EPh, WK: '', log: console.log });
     fs.writeFileSync(path.join(out, 'home-check.json'), JSON.stringify(hc, null, 1)); const bad = hc.filter(x => !x.ok).length; console.log(`홈 질문창 확인: ${hc.length - bad}/${hc.length} 환경 통과`); if (bad) console.log('::error title=홈 질문창 확인 실패::' + hc.filter(x => !x.ok).map(x => x.ko + ': ' + x.fails.join(' | ')).join(' / '));
@@ -437,4 +438,10 @@ async function main() {
   TGT.exit();
 }
 module.exports = { maskRow, setFiles, QUEUE_DIR, args, loadSets, pick, serve, resBrief, warmProbe, speedOf, main, simDupCheck };
-if (require.main === module) main().catch(e => { console.log('실제 AI 시험 실행기 오류: ' + String(e && e.message || e).slice(0, 200)); process.exitCode = 1; });
+/* 1/2: 오류로 main 이 끝나도 브라우저·로컬 서버가 살아 있어 실행기가 90분 제한까지 안 끝나던 것(run 53084413742) — 닫고, 그래도 남으면 10초 뒤 끝냄 */
+const LIVE = {};
+async function closeLive() {
+  try { if (LIVE.browser) await Promise.race([LIVE.browser.close(), new Promise(z => setTimeout(z, 5000))]); } catch (e) { /* 이미 닫힘 */ }
+  try { if (LIVE.srv) LIVE.srv.close(); } catch (e) { /* 이미 닫힘 */ }
+}
+if (require.main === module) main().catch(async e => { console.log('실제 AI 시험 실행기 오류: ' + String(e && e.message || e).slice(0, 200)); process.exitCode = 1; await closeLive(); setTimeout(() => process.exit(1), 10000).unref(); });
