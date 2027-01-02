@@ -68,6 +68,7 @@ t('지역·종류가 없으면 잇지 않음', !PL.linkOf({ k: 'apt', n: '가' }
   t('거래 한 줄 → 상세: 매매는 내 집, 전월세는 전월세 화면, 면적대까지', /^mine\/\?d=50110\|연동\|1-2\|가나&b=84㎡대/.test(H('apt')) && /^jeonse\/\?k=a&g=50110&d=50110\|연동\|1-2\|가나&b=84㎡대$/.test(H('rent', { mon: 0 })) && /^jeonse\/\?k=o&.*d=연동\|1-2\|가나&b=40㎡ 이하$/.test(H('orent', { area: 30, mon: 50 })) && /^mine\/\?t=v/.test(H('villa')) && /^mine\/\?t=c/.test(H('comm')), [H('apt'), H('rent', { mon: 0 }), H('orent', { area: 30, mon: 50 })]);
   t('지번이 가려진 줄은 잇지 않음', !H('apt', { jibun: '' }) && !H('villa', { jibun: '5**' }) && !H('rent', { jibun: '' }) && !H('house', { jibun: '5**' }));
   const rd = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); for (const f of ['trades/index.html', 'oneroom/index.html', 'jeonse/index.html', 'switch/index.html']) { const s = rd(f); t(f + ': 이름 잇기 파일을 부르고 실제 이름(JDJ_PLINK)으로 씀', /assets\/place-link\.js/.test(s) && /JDJ_PLINK/.test(s) && !/JDJ_PLACE\b/.test(s)); } }
+{ const s = fs.readFileSync(path.join(__dirname, '../assets/villa-view.js'), 'utf8'); t('빌라 전월세: 자료 없는 곳(404, 울릉군)을 못 불러왔다고 하지 않음', /status === 404/.test(s) && /공개된 빌라 전월세 신고 자료가 없어요/.test(s)); }
 /* ② 도구가 준 표 */
 (async () => {
   const FX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'name-links-jeju.json'), 'utf8')), mo = FX.months, real = FX.units;

@@ -71,7 +71,7 @@ function judge(T, d, gu, masked) {
   /* '거래가 적어 못 그림'이라면서 거래가 있는 달이 셋 이상이면 거짓 까닭 */
   if (!d.g && new Set((d.rows || []).map(x => (/(\d{2,4})\.(\d{1,2})\.\d/.exec(x) || []).slice(1).join()).filter(Boolean)).size > 2) return bad('거래가 여러 달 있는데 그래프가 없음');
   if (masked) return { v: '확인 불가(가린 지번 → 동네 거래)', why };
-  const jo = T.j && !/^#/.test(T.j); if (jo && gu) { const w = `${gu.sido === '세종특별자치시' ? '' : gu.sido + ' '}${gu.name} ${T.d} ${T.j}`; if (d.doc == null) return bad('대장·토지 단추가 없음'); if (nj(d.doc) !== nj(w)) return bad(`대장 주소가 다름: ${d.doc}`); }
+  const jo = /^(산\s*)?\d+(-\d+)?$/.test(T.j || '');   /* 블록·롯트 번호(BL-113-11)는 대장 주소가 아니라 단추가 없어도 맞음 */ if (jo && gu) { const w = `${gu.sido === '세종특별자치시' ? '' : gu.sido + ' '}${gu.name} ${T.d} ${T.j}`; if (d.doc == null) return bad('대장·토지 단추가 없음'); if (nj(d.doc) !== nj(w)) return bad(`대장 주소가 다름: ${d.doc}`); }
   return d.g ? { v: '정상', why } : { v: '거래 적어 그래프 없음', why: [d.few.slice(0, 70)] };
 }
 /** 마지막 판정: 계획한 표(ids)마다 결과가 꼭 하나 있고, 모든 결과가 아래 목록에 있는 말이어야 합격. 모르는 말·계획에 없는 결과·겹친 결과는 합격이 아님.
