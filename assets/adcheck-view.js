@@ -198,7 +198,7 @@
       const IX = G.IX, sgOpts = G.many ? G.many : null;
       const fixBox = `<details class="adc-fix"${rep.items.some(i => i.ask) || sgOpts ? ' open' : ''}><summary>분양가·면적·지역 직접 넣기</summary>
         <p class="adc-msg">광고에 없거나 잘못 읽은 값만 넣어 주세요. 넣은 값도 이 기기 안에서만 써요.</p>
-        <div class="g"><div><label for="adcP">분양가(만원)</label><input id="adcP" inputmode="numeric" placeholder="예: 49800" value="${fix.price || ''}"></div>
+        <div class="g"><div><label for="adcP">분양가(만원)</label><input id="adcP" inputmode="numeric" data-num="dec" placeholder="예: 49800" value="${fix.price || ''}"></div>
         <div><label for="adcA">전용면적(㎡)</label><input id="adcA" inputmode="decimal" placeholder="예: 84" value="${fix.area || ''}"></div>
         <div style="grid-column:1/-1"><label for="adcG">시·군·구</label><select id="adcG"><option value="">${G.ctx.place ? esc(G.ctx.place.sido + ' ' + G.ctx.place.name) + ' (광고에서 찾음)' : '광고에서 찾지 못했어요 — 골라 주세요'}</option>${sgOpts ? sgOpts.map(s => `<option value="${esc(s.code)}">${esc(s.sido + ' ' + s.name)}</option>`).join('') : IX && IX.sgg ? Object.keys(IX.sgg).sort((a, b) => (IX.sgg[a].sido + IX.sgg[a].name).localeCompare(IX.sgg[b].sido + IX.sgg[b].name, 'ko')).map(c => `<option value="${c}"${fix.code === c ? ' selected' : ''}>${esc(IX.sgg[c].sido + ' ' + IX.sgg[c].name)}</option>`).join('') : ''}</select></div></div>
         <button type="button" class="adc-run" id="adcRe" data-track="${tr}_fix">이 값으로 다시 확인하기</button></details>`;
