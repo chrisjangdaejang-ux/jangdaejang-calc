@@ -372,6 +372,10 @@
   function periodEnd(L, E, today) { const l = dataEnd([L], today), e = dataEnd([E, L], today); return { to: l && l >= periodFrom(e, 3) ? l : e, last: l, all: e, stale: !!(l && l < periodFrom(e, 3)) }; }
   /** 그 종류 전국 자료의 마지막 계약일 — 공개 목록(tx/index 의 last · 분양권은 silv/index 의 가장 늦은 날). 못 받으면 '' (부르는 쪽이 자료 마지막 달의 말일로) */
   async function allEnd(txName, getJ) { const j = (await read1(txName === 'silv' ? 'silv/index' : 'tx/index', getJ)).j; if (!j) return ''; return txName === 'silv' ? dataEnd((Array.isArray(j.sgg) ? j.sgg : []).map(x => x && x.to)) : d8(((j.kinds || {})[txName] || {}).last); }
+  /** 지도·내 집처럼 그리는 중에 바로 물어야 하는 곳: 화면이 자료를 받기 전에 primeEnds() 를 한 번 부르고, endNow([종류]) 로 전국 마지막 계약일을 읽음(아직이면 '') */
+  let ENDS = null, ENDP = null;
+  function primeEnds() { if (typeof window === 'undefined') return Promise.resolve(null); return ENDP || (ENDP = read1('tx/index').then(X => { ENDS = (X.j && X.j.kinds) || null; if (!ENDS) ENDP = null; return ENDS; }).catch(() => { ENDP = null; return null; })); }
+  const endNow = ks => dataEnd((ks || []).map(k => ENDS && ENDS[k] && ENDS[k].last));
   const lastOfMonth = ym => mEnd(String(ym || '').slice(0, 6));
   /** 연도별 색인만 읽기 → {st, j, to 마지막 계약일} — 기간의 끝 날을 먼저 정할 때 */
   async function loadIdx(kind, g, o) { const K = KINDS[kind] || {}, X = await read1(K.silv ? 'silv/' + g + '/index' : 'tx/' + ((o && o.tx) || K.tx) + '/' + g, o && o.getJ); return { st: X.st, j: X.j, to: X.j ? ymd(X.j.to) : '' }; }
@@ -658,7 +662,7 @@
   }
 
   const shareIn = (kind, field) => !!(SHARE_UNIT[kind] || {})[field];   // 이 칸의 면적당 값에 지분 거래를 넣는지
-  const API = { ALL_LOST, loadSrc, loadAll, missYears, missSay, rangeOf, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, loadIdx, dataEnd, periodEnd, allEnd, lastOfMonth, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { ALL_LOST, loadSrc, loadAll, missYears, missSay, rangeOf, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, loadIdx, dataEnd, periodEnd, allEnd, primeEnds, endNow, lastOfMonth, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);

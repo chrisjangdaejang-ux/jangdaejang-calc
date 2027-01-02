@@ -29,7 +29,7 @@
   function lastDay(doc) {
     let m = /^\d{8}$/.test(String((doc && doc.toDay) || '')) ? +doc.toDay : 0;
     for (const u of (doc && doc.units) || []) for (const x of u.t || []) if (+x[0] > m) m = +x[0];
-    return m;
+    const TL = root.JDJ_TLIST || (typeof require === 'function' ? (() => { try { return require('./trade-list.js'); } catch (e) { return null; } })() : null); return TL && TL.periodEnd && m ? +TL.periodEnd(m, TL.endNow(['comm']) || (doc && doc.to ? TL.lastOfMonth(doc.to) : '')).to || 0 : m;   // 끝 날 규칙은 trade-list periodEnd 한 곳
   }
   /** 건물 한 곳 통계 — {n(최근 3년 전체), np(지분 뺀 일반 거래), um(전용 3.3㎡당 가운데, 3건부터 — 3년), tmed(총액 가운데 — 3년), last, first, lastAmt,
       rp(end 를 주면 기간 하나 규칙: {months, label, from, to, n, um, tmed, why} | null — 3개월 일반 거래 5건부터 3개월, 아니면 최근 1년(3건부터), 둘 다 없으면 null)} */

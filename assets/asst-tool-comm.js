@@ -54,6 +54,7 @@
     if (!code) return { ok: false, why: 'need', need: ['region'], ask: { key: 'region', t: '어느 시·군·구(동)의 상가·건물 시세를 볼까요?', why: '이걸 여쭤보는 이유: 상가 값은 구·동마다 몇 배씩 달라요' } };
     const doc0 = await Promise.resolve(E.loadNR('bmap', code)).catch(() => null);
     const TLX = (E && E.TL) || root.JDJ_TLIST;   // 이번 달 신고 거래까지(지도 동 말풍선과 같은 자료 — bldmap-core withRecent)
+    if (TLX && TLX.primeEnds) await TLX.primeEnds();
     const doc = doc0 && C.withRecent && TLX ? await C.withRecent(doc0, code, TLX).catch(() => doc0) : doc0;
     if (!doc) return { ok: false, why: 'nodata', value: { msg: '이 지역 상가·건물 거래 자료를 불러오지 못했어요' } };
     const to = String(doc.to || '');

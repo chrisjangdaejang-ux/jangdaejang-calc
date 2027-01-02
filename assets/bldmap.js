@@ -350,7 +350,7 @@ body.bm .mwrap{background:#EEF1F4}
     gs.slice(0, 40).forEach(g => {
       if (FILES[g]) { if (FILES[g].st === 'wait') wait++; return; }
       FILES[g] = { st: 'wait' }; wait++;
-      J(DATA + 'bmap/' + g + '.json').then(doc => {
+      Promise.all([J(DATA + 'bmap/' + g + '.json'), window.JDJ_TLIST && window.JDJ_TLIST.primeEnds ? window.JDJ_TLIST.primeEnds() : null]).then(([doc]) => {
         FILES[g] = doc ? { st: 'ok', doc, deals: BC.decode(doc) } : { st: 'err' };
         if (doc && LAND() && doc.l) controls();
         render(); if (CARD && CARD.g === g) openCard(CARD);

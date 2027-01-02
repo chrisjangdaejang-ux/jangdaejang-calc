@@ -44,7 +44,7 @@
   /* 이번 달(신고 중) 아파트 매매 계약 — 대표 반복 지시(12/20) '거래 목록은 실제 마지막 계약일까지'. 엔진 scripts/apt_recent.py 의 price_recent/{구}.json.
      시세(중간값)·점수에는 쓰지 않고 개별 거래 목록에만 더함. 규칙은 assets/trade-list.js recentOf 와 같음(시세 파일 끝 달 다음 날부터, 같은 평형 구간, 해제 제외) */
   const RECX = {}, PTO = {};
-  const recLoad = sgg => /^\d{5}$/.test(String(sgg || '')) ? get('pr' + sgg, DATA + 'price_recent/' + sgg + '.json', j => (RECX[sgg] = j && j.u ? j : { u: {} })).catch(() => null) : Promise.resolve(null);
+  const recLoad = sgg => /^\d{5}$/.test(String(sgg || '')) ? get('pr' + sgg, DATA + 'price_recent/' + sgg + '.json', j => (RECX[sgg] = j && j.u ? j : { u: {} })).catch(() => null).then(v => (root.JDJ_TLIST && root.JDJ_TLIST.primeEnds ? root.JDJ_TLIST.primeEnds().then(() => v) : v)) : Promise.resolve(null);
   const mEnd = ym => { ym = String(ym || ''); return /^\d{6}$/.test(ym) ? ym + String(new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(4, 6), 0)).getUTCDate()).padStart(2, '0') : ''; };
   function withRecent(u) {
     const base = Array.isArray(u && u[11]) ? u[11] : [], g = u && String(u[0]), rec = RECX[g], TL = root.JDJ_TLIST;
@@ -64,7 +64,7 @@
   function sggLast(g, units) {
     g = String(g || ''); const r = RECX[g]; let m = r && /^\d{8}$/.test(String(r.last)) ? String(r.last) : '';
     for (const u of units || []) { const L = Array.isArray(u && u[11]) ? u[11] : []; if (L.length && String(u[0]) === g) { const d = String(L[0][0]); if (/^\d{8}$/.test(d) && d > m) m = d; } }
-    const TL = (root && root.JDJ_TLIST) || (typeof window === 'undefined' && typeof require === 'function' ? require('./trade-list.js') : null); return TL && TL.periodEnd && m ? TL.periodEnd(m, r && r.to ? TL.lastOfMonth(r.to) : '').to : m;   // 끝 날 규칙은 trade-list periodEnd 한 곳(r.to = 자료 마지막 달)
+    const TL = (root && root.JDJ_TLIST) || (typeof window === 'undefined' && typeof require === 'function' ? require('./trade-list.js') : null); return TL && TL.periodEnd && m ? TL.periodEnd(m, TL.endNow(['apt']) || (r && r.to ? TL.lastOfMonth(r.to) : '')).to : m;   // 끝 날 규칙은 trade-list periodEnd 한 곳(r.to = 자료 마지막 달)
   }
   /** 단지·평형(u) 최근 months 개월 실거래(구 마지막 계약일 기준, 이번 달 신고분 포함) → {n, from, to, med(금액 가운데), ppy(전용 3.3㎡당 가운데)} | null */
   function bandRecent(u, months, units) {

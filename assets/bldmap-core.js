@@ -147,7 +147,7 @@
   function lastDay(doc, deals) {
     let m = /^\d{8}$/.test(String((doc && doc.toDay) || '')) ? +doc.toDay : 0;
     for (const d of deals || (doc ? decode(doc) : [])) if (d && +d.date > m) m = +d.date;
-    const TL = root.JDJ_TLIST || (typeof require === 'function' ? (() => { try { return require('./trade-list.js'); } catch (e) { return null; } })() : null); return TL && TL.periodEnd && m ? +TL.periodEnd(m, doc && doc.to ? TL.lastOfMonth(doc.to) : '').to || 0 : m;   // 끝 날 규칙은 trade-list periodEnd 한 곳(doc.to = 자료 마지막 달)
+    const TL = root.JDJ_TLIST || (typeof require === 'function' ? (() => { try { return require('./trade-list.js'); } catch (e) { return null; } })() : null); return TL && TL.periodEnd && m ? +TL.periodEnd(m, TL.endNow(['comm', 'bldg', 'indu']) || (doc && doc.to ? TL.lastOfMonth(doc.to) : '')).to || 0 : m;   // 끝 날 규칙은 trade-list periodEnd 한 곳(doc.to = 자료 마지막 달)
   }
   /** 한 기간 값 {months, from, to, n(가운데값에 쓴 건수), cnt(그 기간 전체 거래), v(가운데값 | null — 3건부터)} */
   function periodStat(list, end, months, mode, basis) {

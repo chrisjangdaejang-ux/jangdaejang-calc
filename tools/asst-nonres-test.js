@@ -148,7 +148,7 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
   }
   /* 대표 12/24 22:05: 최근 1년 거래가 없는 동도 숨기지 않음 — '없었다' + 최근 3년(없으면 전체 기간) 거래를 날짜와 함께 */
   { const r = await TL.run({ id: 'x', tool: 'nonres_rank', args: { kind: 'building', region: '대구 수성구', dong: '수성동4가' } }, Object.assign({}, E, { loadAux: async p => (p === 'tx/bldg/27260' ? { y: { 2025: 1, 2026: 1 }, at: 'r2', to: '20261120' } : null), getBin: async p => require('zlib').gzipSync(JSON.stringify({ r: [/2025/.test(p) ? [20250301, '수성동4가', '1**', '근린', '', 300, 200, null, 150000, 0, 2000] : [20261120, '수성동2가', '2**', '근린', '', 300, 200, null, 90000, 0, 2000]] })) }));
-    check('최근 1년 0건 동: 사실대로 + 최근 3년 거래(계약일 포함)', r.ok && /최근 3개월 안에는 계약이 없어 최근 3년으로/.test(r.value.head) && /최근 3년/.test(r.value.head) && r.value.rows.length >= 1 && r.value.rows.every(x => /\d{4}\.\d{2}\.\d{2} 계약/.test(x)), r.value); }
+    check('최근 1년 0건 동: 0건이라고 사실대로 + 구 전체 순위 + 그 동의 앞선 거래는 날짜와 함께 참고로', r.ok && /^수성동4가에는 최근 1년 계약이 0건이라/.test(r.value.head) && /2026\.11\.20/.test(r.value.rows[0]) && r.value.old && /^참고 — 수성동4가/.test(r.value.old.head) && /2025\.03\.01 계약/.test(r.value.old.rows[0]), r.value); }
   console.log(`비주거 순위(nonres_rank): ${pass}개 통과, ${fail}개 실패`);
   process.exit(fail ? 1 : 0);
 })();

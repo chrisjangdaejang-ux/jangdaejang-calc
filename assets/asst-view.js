@@ -162,6 +162,7 @@
        '최근 1년'이 화면과 달라지던 것(#654 값 일치 점검 C: 개포동 단독 AI 12건 · 검색 화면 11건) */
 /* to 는 위 periodEnd */
     const G = L.groups(hit.k, rows, Object.assign({ g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong, months: mo || undefined, loadedFrom, last: PE.last, to: /^\d{8}$/.test(to) ? to : undefined }, cutFrom && cutFrom > L.periodFrom(to, mo || 12) ? { from: cutFrom } : {}, amin ? { amin } : {}, amax ? { amax } : {}));
+    if (Array.isArray(G) && rows[0]) G.lastRow = L.dateKo(rows[0].date);
     if (Array.isArray(G) && PE.stale) { const t2k = G.find(g => g && !Array.isArray(g.months)); if (t2k) t2k.cap = `참고 — 마지막 거래(${L.dateKo(PE.last)}) 무렵 계약 · 최근 시세가 아니에요`;
       G.stale = `자료의 끝(${L.dateKo(PE.to)})에서 본 최근 3개월에는 거래가 없어요. 마지막 거래는 ${L.dateKo(PE.last)}이에요(그 무렵 거래는 참고로만 — 최근 시세·건수로 말하지 마세요). `; G.last = PE.last; }
     if (Array.isArray(G)) G.forEach(g => { if (g && Array.isArray(g.months)) { g.cn = colCounts(L, hit.k, rows, g, /^\d{8}$/.test(to) ? to : '');
