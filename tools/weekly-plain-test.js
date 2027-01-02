@@ -17,7 +17,7 @@ ok('변동률 칸 보조 글: "중간값" 대신 "한가운데 거래"', K.chgCe
 ok('방법 쉬운 이름', K.methodPlain({ method: { m: 2 } }) === '튀는 거래 뺀 평균' && K.methodPlain({ method: { m: 1 } }) === '한가운데 거래 기준');
 /* 홈 카드: home2.js plainWeek 를 꺼내 같은 자료로 */
 const H = rd('assets/home2.js'), m = /function plainWeek\(w\) \{[\s\S]*?\n  \}/.exec(H);
-ok('홈: plainWeek 함수 있음 + kr_line 보다 먼저', !!m && /\$\('h2WL'\)\.textContent = plainWeek\(w\) \|\| firstSentence/.test(H));
+ok('홈: plainWeek 함수 있음 + kr_line 보다 먼저', !!m && /line = plainWeek\(w\) \|\| \(w\.kr_line \? firstSentence/.test(H));
 if (m) {
   const ctx = {}; vm.runInNewContext(m[0] + '; this.f = plainWeek;', ctx);
   const w = { rows: { '00': { chg: -0.27, np: 1597, n: 2457, med: 0 } }, kr_line: '전국 지난주(12/14~12/20) 아파트 매매 2,457건(잠정), 같은 집 직전 거래 대비 −0.27%(가운데 50% 평균, 중간값 0.00%, 비교 1,597건 중 오른 거래 46%, 내린 거래 49%)' };

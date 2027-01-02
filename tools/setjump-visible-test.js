@@ -10,8 +10,8 @@ const srv = http.createServer((q, s) => { let p = decodeURIComponent(q.url.split
     const c = await b.newContext({ viewport: { width: w, height: 800 }, serviceWorkers: 'block' }), p = await c.newPage(); await c.route(u => !/^http:\/\/localhost/.test(u.href), r => r.abort());
     await p.goto('http://localhost:' + srv.address().port + '/assistant/', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(2500); let err = '';
     try { await p.click('#setJump', { timeout: 4000 }); await p.waitForTimeout(700); await p.click('#subOn', { trial: true, timeout: 4000 }); } catch (e) { err = String(e.message).slice(0, 200); }
-    const d = await p.evaluate(() => ({ over: (e => e.scrollWidth - e.clientWidth)(document.getElementById('setJump')), w: document.documentElement.scrollWidth, ic: getComputedStyle(document.querySelector('.jtab a.jt-c.on .jt-o svg')).stroke }));
-    if (!err && d.w === w && d.over <= 0 && /255, 255, 255/.test(d.ic)) ok++; else { bad++; console.log('  실패: 폭', w, err, JSON.stringify(d)); } await c.close();
+    const d = await p.evaluate(() => ({ over: (e => e.scrollWidth - e.clientWidth)(document.getElementById('setJump')), w: document.documentElement.scrollWidth, ic: getComputedStyle(document.querySelector('.jtab a.jt-c.on .jt-o svg')).stroke, bg: getComputedStyle(document.querySelector('.jtab a.jt-c.on .jt-o')).backgroundColor }));   /* 2027-01-02 합격 디자인: 동그라미 없이 민트 선 그림 — 그림 색이 바탕과 구별되는지(민트 그림 + 투명 바탕) */
+    if (!err && d.w === w && d.over <= 0 && d.ic === 'rgb(8, 127, 96)' && d.bg === 'rgba(0, 0, 0, 0)') ok++; else { bad++; console.log('  실패: 폭', w, err, JSON.stringify(d)); } await c.close();
   }
   /* PC: 대화가 아래로 내려가 있어도 오른쪽 설정 칸의 [맞춤 소식 받기]가 머리줄에 가리지 않고 바로 눌림(스크롤 없이) */
   for (const h of [700, 900]) {
