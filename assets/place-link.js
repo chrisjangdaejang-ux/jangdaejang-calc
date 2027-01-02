@@ -33,6 +33,14 @@
     const go = el => { const [g, d, b, n] = el.getAttribute('data-plq').split('|'); (PF[g] = PF[g] || fetch(data + 'price/' + g + '.json').then(r => (r.ok ? r.json() : Promise.reject(r.status))).catch(e => { delete PF[g]; throw e; })).then(j => { const k = oneJibun(j && j.units, d, n), u = k && j.units.find(x => x[1] === d && S(x[8]) === k), h = k ? (linkOf({ k: 'apt', g, d, j: k, n: u[2], b }).href || '').replace(/&from=asst$/, '') : ''; if (!h || !el.isConnected) return; const A = document.createElement('a'); A.className = 'plk'; A.href = (base || '') + h; A.setAttribute('data-track', 'name_fill'); while (el.firstChild) A.appendChild(el.firstChild); el.replaceWith(A); }).catch(() => { el.removeAttribute('data-pls'); }); };
     const io = root.IntersectionObserver ? new root.IntersectionObserver(Z => Z.forEach(z => { if (z.isIntersecting) { io.unobserve(z.target); go(z.target); } }), { rootMargin: '250px' }) : null; L.forEach(el => { el.setAttribute('data-pls', '1'); io ? io.observe(el) : go(el); });
   }
+  /** 글(요약 한 줄·추천 까닭) 속에 나오는 단지 이름을 잇기: rows = 그 화면이 이미 아는 단지들 [{g, d, n, j?, b?}]. 긴 이름부터, 글마다 한 번, 이미 눌리는 곳은 그대로. 같은 이름이 다른 동에 또 있으면 잇지 않음 */
+  function mark(box, rows, data, base) {
+    if (!box || typeof document === 'undefined') return; const by = new Map(); (rows || []).forEach(r => { const n = S(r && r.n); if (n.length < 2 || !r.g || !r.d) return; const k = r.g + '|' + r.d; if (!by.has(n)) by.set(n, { k, r }); else if (by.get(n).k !== k) by.get(n).r = null; else if (r.j && !by.get(n).r.j) by.get(n).r = r; });
+    const L = [...by.entries()].filter(x => x[1].r).sort((x, y) => y[0].length - x[0].length); if (!L.length) return;
+    const w = document.createTreeWalker(box, 4), T = []; let t; while ((t = w.nextNode())) if (t.parentElement && !t.parentElement.closest('a,button,[data-plq],script,style')) T.push(t);
+    T.forEach(t => { const s = t.nodeValue, h = L.find(([n]) => { const i = s.indexOf(n); return i >= 0 && !/[가-힣A-Za-z0-9]/.test(s[i - 1] || ' ') && !/[0-9A-Za-z]/.test(s[i + n.length] || ' '); }); if (!h) return; const n = h[0], i = s.indexOf(n), r = h[1].r, e = n.replace(/&/g, '&amp;').replace(/</g, '&lt;'), x = document.createElement('span'); x.innerHTML = r.j ? a({ k: 'apt', g: r.g, d: r.d, j: r.j, n, b: r.b }, e, base, 'name_in_text') : nameTag({ g: r.g, d: r.d, n, b: r.b }, e); const m = t.splitText(i); m.nodeValue = s.slice(i + n.length); m.parentNode.insertBefore(x, m); });
+    fill(box, data, base);
+  }
   /** 공식 목록 rows 에서 시·군·구 코드 g 와 이름이 똑같은 곳이 하나뿐이면 그 번호, 없거나 둘 이상이면 '' (비슷한 이름으로 짐작하지 않음) */
   function uniqueId(rows, g, name, key) { const nz = x => S(x).replace(/\s+/g, ''), n = nz(name), L = new Set(); if (!n) return ''; (Array.isArray(rows) ? rows : []).forEach(x => { if (x && S(x.g) === S(g) && nz(x.n) === n && x[key]) L.add(S(x[key])); }); return L.size === 1 ? [...L][0] : ''; }
   /** place → { href, paddr } · 이을 수 없으면 { href:'' } */
@@ -172,7 +180,7 @@
       W.setTimeout(go, 150); };
     go();
   }
-  const API = { nameTag, oneJibun, fill, a, rowHref, bandOf, uniqueId, clash, wrapText, backMount, nameCell, linkOf, wire, compact, match, wrap, masked };
+  const API = { mark, nameTag, oneJibun, fill, a, rowHref, bandOf, uniqueId, clash, wrapText, backMount, nameCell, linkOf, wire, compact, match, wrap, masked };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_PLINK = API;
 })(typeof window !== 'undefined' ? window : globalThis);
