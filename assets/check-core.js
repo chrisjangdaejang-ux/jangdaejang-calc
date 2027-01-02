@@ -287,7 +287,7 @@
     return (rows || []).map(function (r) {
       if (!Array.isArray(r)) return null;
       var o = fmt === 'villa' ? { d: String(r[0]), amt: +r[1], area: +r[2], floor: parseInt(r[4], 10) || null, direct: false }
-        : { d: String(r[0]), area: +r[1], floor: r[2] == null ? null : +r[2], amt: +r[3], direct: r[4] === 1 };
+        : { d: String(r[0]), area: +r[1], floor: r[2] == null ? null : +r[2], amt: +r[3], direct: r[4] === 1, broker: r[4] === 0 };   // broker: 원자료 0(중개)만 — 2(미기재)·1(직거래)은 아님(ChatGPT QA #1008)
       o.ym = o.d.slice(0, 6);
       return o.amt > 0 && o.area > 0 && /^\d{6}/.test(o.d) ? o : null;
     }).filter(Boolean);
@@ -717,7 +717,18 @@
     }
     if ((!r && !latest) || (r && r.n < 2)) {   // 같은 단지 거래가 2건이면 다른 단지 평균보다 같은 단지(12/17 함안 동신)
       var near = units.filter(function (x) { return x[0] === u[0] && x[1] === u[1] && x[3] === u[3] && !(x[2] === u[2] && x[8] === u[8]); }).reduce(function (a, x) { return a.concat(pick(x)); }, []);
-      if (near.length) { var r3 = evaluate({ trades: near, floorTrades: own, to: to, toD: toD, area: area, price: price, floor: fl }); if (r3 && (!r || r3.n > r.n)) { r = r3; scope = 'near'; } }
+      if (near.length) {
+        var r3 = evaluate({ trades: near, floorTrades: own, to: to, toD: toD, area: area, price: price, floor: fl });
+        /* 12/31 화면 실사용 시험: 대전 문화로얄 59㎡대 — 이 단지 최근 1년 거래 1건(1억 원)인데 같은 동 다른 단지 평균(1억 9,364만)으로 비교해
+           매물 9,400만 원을 '최근 거래보다 약 51% 낮은 편'이라 함. 같은 단지 거래가 1건이라도 있고 다른 단지 기준이 그 값과 30% 넘게 다르면
+           다른 단지가 이 단지와 값이 다른 곳이므로 같은 단지 거래(적어 참고용)로 비교해요. */
+        /* 경계는 정수로(13,000 ÷ 10,000 − 1 = 0.30000000000000004 같은 소수 오차로 '딱 30%'를 넘었다고 보지 않게 — ChatGPT QA #1008).
+           같은 단지 거래가 중개(원자료 0)로 적힌 것이 없으면(직거래·미기재뿐) 예전처럼 다른 단지로(한 건만으로 판정하지 않음 — ChatGPT QA #1008) */
+        var inR = function (t) { return String(r.from).length >= 8 ? t.d >= String(r.from) && t.d <= String(r.to) : t.ym >= String(r.from) && t.ym <= String(r.to); };
+        var ownBroker = r && own.some(function (t) { return t.broker && inR(t); });   // 중개(0)로 적힌 거래만 — 미기재(2)·직거래(1)는 예전처럼 다른 단지
+        var ownOff = r3 && r && r.n >= 1 && r.base > 0 && ownBroker && Math.abs(r3.base - r.base) * 100 > r.base * 30;
+        if (r3 && (!r || r3.n > r.n) && !ownOff) { r = r3; scope = 'near'; }
+      }
     }
     /* 사용자가 쓴 면적의 평형대(84㎡대)가 이 단지에 없어 다른 평형대(74㎡대) 거래로 어림했을 때 — 화면·AI 가 '단지·면적 확인' 안내를 붙이게 */
     var wantLab = o.area > 0 ? bandLabelOf(o.area) : '', bandMiss = wantLab && /㎡(대| 이하| 이상)$/.test(String(row[3])) && row[3] !== wantLab ? { want: wantLab, got: row[3], area: area } : null;

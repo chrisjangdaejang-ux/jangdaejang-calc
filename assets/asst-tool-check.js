@@ -70,6 +70,8 @@
         base: r ? r.base : null, n: r ? r.n : 0, from: r ? r.from : '', to: r ? r.to : '', lo: r ? r.lo : null, hi: r ? r.hi : null, rank: r ? CK.rankText(r, a.price) : '', scope: X.scope,
         floor_adj: r && r.ff && r.ff.ok ? r.ff.factor : null, latest: X.latest ? { date: X.latest.d, amt: X.latest.amt, area: X.latest.area, floor: X.latest.floor } : null, direct_n: X.directDeals.length,
         band: X.row ? X.row[3] : b0, band_miss: X.bandMiss || null,
+        /* 12/31 #1008: 비교 거래가 적으면(같은 단지 1건 등) 화면처럼 '거래가 적어 참고' 를 AI 에도 */
+        few: r && r.n < CK.MIN_DEALS ? `비교 거래가 ${r.n}건뿐이라 참고용이에요(${X.scope === 'near' ? '같은 동 같은 평형대 다른 단지 거래' : '이 단지 거래'}) — 답에 그대로 밝히세요(매물 가격 확인 화면과 같음)` : undefined,
         use: X.bandMiss ? `이 단지에는 말씀하신 ${X.bandMiss.want} 거래가 없어 ${X.bandMiss.got} 거래로 어림한 값이에요 — 답에 그대로 밝히고 '단지·면적을 확인해 주세요'를 붙이세요. ${X.bandMiss.got} 숫자를 ${X.bandMiss.want} 값처럼 말하지 마세요` : undefined },
       basis: r ? [`${CK.ymLabel(r.from)}~${CK.ymLabel(r.to)} 계약 ${r.n}건 전용 3.3㎡당 중간값 ${won(Math.round(r.ppm * UPY))} × 전용 ${X.area}㎡ = 비교 기준 ${won(r.base)}${r.ff && r.ff.ok ? `(층 보정 ${r.ff.factor.toFixed(3)}배)` : ''}`, X.scope === 'similar' ? '이 평형 거래가 적어 비슷한 평형(전용 ±15%)까지 합쳤어요' : X.scope === 'near' ? '이 단지 거래가 적어 같은 동 같은 평형대 다른 단지 거래로 비교했어요' : ''].filter(Boolean) : ['최근 12개월 이 평형 매매가 없어요'],
       asOf: r ? `${CK.ymLabel(r.from)}~${CK.ymLabel(r.to)} 실거래` : '', assume: ['직거래는 비교에서 빼요', '호가가 아닌 실거래와 비교해요'], src: [{ t: '국토교통부 아파트 매매 실거래가', url: 'https://rt.molit.go.kr/' }], screen: 'check/' };
