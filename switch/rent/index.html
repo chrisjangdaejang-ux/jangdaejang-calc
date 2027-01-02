@@ -499,7 +499,7 @@ function srcLine(r){
   return `<p class="src">${s.join(' · ')}</p>`;
 }
 function jeonseHref(r){
-  if (r.kind === 'a') { const sd = sidoOf(r.g); return `${BASE}jeonse/?sd=${encodeURIComponent(sd ? sd.id : '')}&d=${encodeURIComponent([r.g, r.d, r.j, r.a].join('|'))}&b=${encodeURIComponent(r.b)}`; }
+  if (r.kind === 'a') { const sd = sidoOf(r.g); return `${BASE}jeonse/?k=a&g=${encodeURIComponent(r.g)}&sd=${encodeURIComponent(sd ? sd.id : '')}&d=${encodeURIComponent([r.g, r.d, r.j, r.a].join('|'))}&b=${encodeURIComponent(r.b)}`; }
   return `${BASE}jeonse/?k=${r.kind}&g=${encodeURIComponent(r.g)}&d=${encodeURIComponent([r.d, r.j, r.a].join('|'))}&b=${encodeURIComponent(r.b)}`;
 }
 const nm = r => r.kind === 'v' && /^\(?[\d\-]+\)?$/.test(r.a) ? `${r.d} ${r.j} 건물` : r.a;

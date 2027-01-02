@@ -60,7 +60,8 @@
     if (k === 'villa' && d && open(j)) return { href: 'mine/?' + q({ t: 'v', vg: g, vb: [d, j, n].join('|'), from: 'asst' }) };
     if (/^(comm|shop)$/.test(k) && open(j) && d) return { href: 'mine/?' + q({ t: 'c', cg: g, cb: d + '|' + j, from: 'asst' }) };   // 상가 건물: 공개 자료로 그 건물 거래·그래프(대장·토지는 그 화면 단추로)
     const tk = k === 'villa' ? 'villa' : k === 'offi' ? 'offi' : k === 'apt' ? 'apt' : TLK[k], T = tl();
-    if (!tk || !T || !T.href || !T.KINDS[tk]) return no;
+    if (k === 'hrent') return { href: '', why: '지번 비공개', area: T && T.href && T.KINDS.hrent && d && T.href('hrent', { g, gu: S(p.gu).split(' ').pop(), dong: d }) || '' };   // 단독·다가구 전월세는 정부가 지번을 공개하지 않음(1/2 세종 반례: 이름도 까닭도 없는 줄)
+    if (!tk || !T || !T.href || !T.KINDS[tk]) return k ? { href: '', why: '단지 화면 없음' } : no;   // 아직 모르는 종류도 말없이 비우지 않음
     const gu = S(p.gu).split(' ').pop(), h = T.href(tk, { g, gu, dong: /^[가-힣0-9· ]{1,20}$/.test(d) ? d : '', name: k === 'presale' ? n : '', exact: k === 'presale' ? 1 : 0, from: p.from, to: p.to });
     if (open(j) && d && /^(house|bldg|indu|land)$/.test(tk)) { const hj = T.href(tk, { g, gu, dong: d, j }); if (hj) return { href: hj }; }   // 지번이 공개된 공장·창고 등: 그 지번 거래만 거른 목록·그래프(기간은 전체 — 거래가 드묾)
     if (k === 'presale' && n && d && h) return { href: h };   // 분양권: 그 단지 이름으로 거른 거래·그래프 화면(지번 자료 없음)
