@@ -9,6 +9,7 @@
    v2 는 assistant-hybrid.js 를 부르지 않음(시험 tools/v2-no-v1-test.js) */
 (function (root) {
   'use strict';
+  const dOf = r => { const T = TLS(); return T && T.rowDong ? T.rowDong(r) : r.dong; };   // 건물을 가르는 동 이름: 새 연도 파일은 읍·면과 리가 따로라 리까지(1/2 — 다른 리의 같은 지번·이름을 한 건물로 묶지 않게)
   const TLS = () => root.JDJ_TLIST || (typeof require === 'function' ? (() => { try { return require('./trade-list.js'); } catch (e) { return null; } })() : null);
   const ARK = () => root.JDJ_ARANK || (typeof require === 'function' ? (() => { try { return require('./asst-rank.js'); } catch (e) { return null; } })() : null);
   /** 도구 표와 AI 본문 표가 같은 대상을 두 번 보여 주는지(engine #333 처분 B8 · #489 대전 — 규칙 표 + AI 표가 같은 단지 목록): 도구 표 첫 칸 이름 중 2곳 이상(또는 전부)이 AI 본문 마크다운 표 줄에 있으면 true */
@@ -228,7 +229,7 @@
        · 후보가 여럿이면 조건을 볼 때 모두 맞으면 맞음 · 모두 아니면 아님 · 갈리면 모름(cut 쪽 agree)
      점수 파일 세대수에는 같은 지번 옆 단지 값이 들어간 곳이 있음(개포주공7단지 점수 1,060 · 시설 900 등 전국 31곳 — engine #610) */
   async function builtFill(k, rows, code, E, ix, wantHh, all, note) {
-    const src = [], miss = [], nms = new Map(), kr = r => ({ d: r.dong, j: String(r.jibun || ''), n: r.name }), key = r => [r.d, r.j, r.n].join('|'), lotK = r => r.d + '|' + r.j;
+    const src = [], miss = [], nms = new Map(), kr = r => ({ d: dOf(r), j: String(r.jibun || ''), n: r.name }), key = r => [r.d, r.j, r.n].join('|'), lotK = r => r.d + '|' + r.j;
     const addN = r => { const q = lotK(r); if (!nms.has(q)) nms.set(q, new Set()); if (r.n) nms.get(q).add(r.n); };
     const take = (R, p) => { const S = { full: R.full, by: new Map(), hh: new Map() }; if (!R.full) miss.push(p); R.rows.forEach(r => { addN(r); for (const f of ['by', 'hh']) if (r[f]) { const i = key(r); if (!S[f].has(i)) S[f].set(i, new Set()); S[f].get(i).add(r[f]); } }); src.push(S); return S; };
     const RF = { apt: 'rent/', rent: 'rent/', vrent: 'rent/v/', orent: 'rent/o/', villa: 'rent/v/', offi: 'rent/o/' }[k], R1 = RF ? take(await auxRows(E, 'rent', RF + code), RF + code) : null;
@@ -263,13 +264,13 @@
     if (!T || !Array.isArray(T.rows)) return { ok: false, why: 'nodata', value: { msg: '이 지역 거래 목록을 지금 받지 못했어요. 0건이라고 말하지 말고 자료를 받지 못했다고 밝히세요' } };
     N.ri = T.ri; const DP = T.dong ? L.dongPlan(T.all.map(L.rowDong), T.dong) : null, inD = r => !DP || DP.hit.has(L.rowDong(r)); let rows = T.rows, nm = '';
     if (T.dong && !rows.length && !T.all.some(r => inD(r) || String(r.dong || '').indexOf(T.dong.replace(/동$/, '')) === 0)) return { ok: false, why: 'nomatch', value: { msg: `${T.gu} ${T.dong} 거래가 이 자료에 한 건도 없어요 — 동 이름을 확인하고, 구 전체 값으로 대신하지 마세요` } };
-    if (a.name || a.jibun) { const pool = T.all.filter(inD), w = nmKey(a.name), jb = String(a.jibun || '').trim(), okN = r => (!w || (r.name && nmKey(r.name) === w)), who = r => [r.dong, r.jibun, w ? '' : r.name].filter(Boolean).join(' ');
-      const hitR = pool.filter(r => okN(r) && (!jb || String(r.jibun || '') === jb)), hit = [...new Set(hitR.map(r => `${r.dong}|${r.jibun || ''}`))];
+    if (a.name || a.jibun) { const pool = T.all.filter(inD), w = nmKey(a.name), jb = String(a.jibun || '').trim(), okN = r => (!w || (r.name && nmKey(r.name) === w)), who = r => [dOf(r), r.jibun, w ? '' : r.name].filter(Boolean).join(' ');
+      const hitR = pool.filter(r => okN(r) && (!jb || String(r.jibun || '') === jb)), hit = [...new Set(hitR.map(r => `${dOf(r)}|${r.jibun || ''}`))];
       if (!hit.length) { const o = w ? [...new Set(pool.filter(r => r.name && (nmKey(r.name).indexOf(w) >= 0 || (nmKey(r.name).length >= 2 && w.indexOf(nmKey(r.name)) >= 0))).map(r => `${r.dong} ${r.name}`))].slice(0, 8) : [];
         return { ok: false, why: 'need', need: ['name'], value: { options: o, msg: `'${[a.name, jb].filter(Boolean).join(' ')}'과(와) 정확히 맞는 곳을 찾지 못했어요. 다른 곳이나 동 전체 값으로 대신하지 말고 ${o.length ? '후보를 보여 주고 고르게 하세요' : '이름·동·지번을 다시 물어보세요'}` } }; }
       /* 같은 이름이 여러 동·여러 지번: 한 단지로 묶지 않고 물음(지번이 안 적힌 거래도 다른 곳일 수 있어 묶지 않음) */
-      if (hit.length > 1) return { ok: false, why: 'need', need: [new Set(hitR.map(r => r.dong)).size > 1 ? 'dong' : 'jibun'], value: { options: [...new Set(hitR.map(who))].slice(0, 8).map(x => [x, a.name].filter(Boolean).join(' ')), msg: '같은 이름이 여러 곳(동·지번)이에요 — 어느 곳인지 물어보고, 고르면 dong·jibun 을 넣어 다시 부르세요. 한 단지처럼 합쳐 말하지 마세요' } };
-      const [hd, hj] = hit[0].split('|'); rows = rows.filter(r => okN(r) && r.dong === hd && String(r.jibun || '') === hj); nm = String(a.name || '').trim() || hj; if (T.rows.capped) rows.capped = T.rows.capped; }
+      if (hit.length > 1) return { ok: false, why: 'need', need: [new Set(hitR.map(dOf)).size > 1 ? 'dong' : 'jibun'], value: { options: [...new Set(hitR.map(who))].slice(0, 8).map(x => [x, a.name].filter(Boolean).join(' ')), msg: '같은 이름이 여러 곳(동·지번)이에요 — 어느 곳인지 물어보고, 고르면 dong·jibun 을 넣어 다시 부르세요. 한 단지처럼 합쳐 말하지 마세요' } };
+      const [hd, hj] = hit[0].split('|'); rows = rows.filter(r => okN(r) && dOf(r) === hd && String(r.jibun || '') === hj); nm = String(a.name || '').trim() || hj; if (T.rows.capped) rows.capped = T.rows.capped; }
     /* 고객이 말한 나머지 조건(대표 12/31 17:16 '어떤 조건이든'): 가격·월세·층·직거래. 값이 안 적힌 거래는 조건에 맞는지 알 수 없어 빼고 그 수를 밝힘 */
     const C = [], num = v => v != null && isFinite(+v), W0 = v => L.won(+v); let unk = 0;
     /* 조건은 모아 두었다가 한꺼번에 봄: 하나라도 '아님'이면 뺌 → 그 밖에 하나라도 '모름'이면 모름으로 셈 → 모두 맞으면 남김. 순서대로 거르면 다른 조건에 이미 안 맞는 거래까지 '모름'으로 세게 됨 */
@@ -389,7 +390,7 @@
     /* 전세가율·수익률은 같은 건물(같은 동·같은 이름)의 매매와 전세·월세를 짝지어 ㎡당으로 — 지역 전체 중간값끼리 나누면 신축 전세와 오래된 매매가 섞여
        '전세가율 141%·231%'가 나오던 것(12/23 시험). 건물별 값의 가운데 값을 지역 값으로, 짝지은 건물 수를 함께 */
     const mdn = v => { if (!v.length) return null; const x = v.slice().sort((p, q) => p - q), n = x.length; return n % 2 ? x[(n - 1) / 2] : (x[n / 2 - 1] + x[n / 2]) / 2; };
-    const bk = r => `${r.dong}|${String(r.name || '').replace(/\s/g, '')}` + (kind === 'apt' ? '|' + Math.round(r.area) : '');   // 아파트는 같은 단지·같은 면적끼리
+    const bk = r => `${dOf(r)}|${String(r.name || '').replace(/\s/g, '')}` + (kind === 'apt' ? '|' + Math.round(r.area) : '');   // 아파트는 같은 단지·같은 면적끼리
     const pair = (sl, jl, wl) => { const B = new Map(); const add = (l, f) => l.forEach(r => { if (!(r.area > 0) || !String(r.name || '').trim()) return; (B.get(bk(r)) || B.set(bk(r), { s: [], j: [], w: [] }).get(bk(r)))[f].push(r); });
       add(sl, 's'); add(jl, 'j'); add(wl, 'w'); const rs = [], ys = [];
       B.forEach(b => { const sp = mdn(b.s.map(r => r.amt / r.area)); if (!sp) return; const jp = mdn(b.j.map(r => r.dep / r.area)); if (jp) rs.push(jp / sp);
@@ -401,7 +402,7 @@
     const basis = `${where} ${SK[2]} 최근 ${years > 1 ? years + '년' : '1년'}(매매 ${from.slice(0, 4)}.${from.slice(4, 6)}.${from.slice(6, 8)}~${today.slice(0, 4)}.${today.slice(4, 6)}.${today.slice(6, 8)}${rEnd !== today ? ` · 전월세 ${rFrom.slice(0, 4)}.${rFrom.slice(4, 6)}.${rFrom.slice(6, 8)}~${rEnd.slice(0, 4)}.${rEnd.slice(4, 6)}.${rEnd.slice(6, 8)}` : ''} 계약) 국토교통부 매매·전월세 실거래 중간값${band} — 전세가율·단순 수익률은 같은 건물(단지)의 매매와 전세·월세를 짝지어 전용 ㎡당으로 계산한 건물별 값의 가운데 값(짝 수를 함께 — 3곳 미만은 참고), 수익률 = 월세 × 12 ÷ (매매 − 월세 보증금), 세금·관리비·공실 빼기 전`;
     if (a.mode === 'rank' || a.mode === 'yield') {
       const byY = a.mode === 'yield', kw = kind === 'apt' ? '단지' : '동';
-      const key = r => kind === 'apt' ? `${r.dong} ${r.name}` : r.dong, G = new Map();
+      const key = r => kind === 'apt' ? `${dOf(r)} ${r.name}` : dOf(r), G = new Map();
       sale.forEach(r => { const k = key(r); if (!k.trim()) return; (G.get(k) || G.set(k, { s: [], j: [], w: [] }).get(k)).s.push(r); });
       jeon.forEach(r => { const g = G.get(key(r)); if (g) g.j.push(r); }); wol.forEach(r => { const g = G.get(key(r)); if (g) g.w.push(r); });
       const list = [...G.entries()].map(([k, g]) => Object.assign({ name: k, pl: { k: kind, g: String(S.g || S.code || g.s[0].g || ''), gu: String(S.gu || '').split(' ').pop(), d: g.s[0].dong, j: kind === 'apt' ? g.s[0].jibun || '' : '', n: kind === 'apt' ? g.s[0].name : '', a: kind === 'apt' ? g.s[0].area : 0 } }, one(g.s, g.j, g.w))).filter(x => (byY ? x.yld : x.ratio) != null).sort((x, y) => byY ? y.yld - x.yld : y.ratio - x.ratio).slice(0, 10);
