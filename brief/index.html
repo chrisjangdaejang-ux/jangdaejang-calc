@@ -395,7 +395,7 @@ function tradeLi(t){
     <div class="pr"><b>${esc(B.won(t.p))}</b><small>${B.md(t.dt)} 계약</small></div></li>`;
 }
 function rentLi(r){
-  const bits = [r.ty === '갱신' ? '갱신 계약' : r.ty === '신규' ? '신규 계약' : '', r.up != null ? `이전 ${B.won(r.pre)} → ${B.pct(r.up)}` : '', r.jr ? `최근 6개월 매매 중간값의 ${Math.round(r.jr)}%` : ''].filter(Boolean);
+  const bits = [r.ty === '갱신' ? '갱신 계약' : r.ty === '신규' ? '신규 계약' : '', r.up != null ? `이전 ${B.won(r.pre)} → ${B.pct(r.up)}` : '', r.jr ? `최근 6개월 매매 중간값의 ${Math.round(r.jr)}%` : '', B.unsure(r) ? '고쳐진 신고인지 새 계약인지 구분되지 않아요' : ''].filter(Boolean);
   return `<li><div class="nm"><b>${esc(r.a)}</b><small>${esc(r.d)} · ${esc(r.b)}(전용 ${r.ar}㎡) · ${r.f != null ? r.f + '층' : ''}</small>${bits.length ? `<small>${esc(bits.join(' · '))}</small>` : ''}</div>
     <div class="pr"><b>전세 ${esc(B.won(r.dep))}</b><small>${B.md(r.dt)} 계약</small></div></li>`;
 }
@@ -533,7 +533,7 @@ function render(S, M){
   h += `<section class="sec" aria-labelledby="h-k"><h2 id="h-k">이번 주 미래가치 순위가 크게 바뀐 단지</h2>
     ${!rk ? '<div class="empty">순위 기록을 모으는 중이에요. 일주일 뒤부터 보여 드려요.</div>' : rkl.length ? `<p class="sub">${esc(S.sd || '')} 안 등수, ${esc(rk.from.slice(5).replace('-', '/'))} → ${esc(rk.to.slice(5).replace('-', '/'))} 기록 비교(10계단 이상).</p><ul class="tl">${rkl.map(r => { const x = B.rankText(r); return `<li><div class="nm"><b>${esc(x.name)}</b><small>${esc(r.d)}</small></div><div class="pr"><b style="color:${x.up ? '#C2410C' : '#3730A3'}">${esc(x.mv)}</b><small>${esc(x.val)}</small></div></li>`; }).join('')}</ul>` : '<div class="empty">이번 주에는 10계단 넘게 바뀐 단지가 없어요.</div>'}</section>`;
   /* 전세 */
-  h += `<section class="sec" aria-labelledby="h-r"><h2 id="h-r">${esc(B.windowText(wr) || '새로 올라온')} 전세 <small>${v.jeonse.length}건${v.monthly != null ? ` · 월세 ${v.monthly}건` : ''}</small></h2>
+  h += `<section class="sec" aria-labelledby="h-r"><h2 id="h-r">${esc(B.windowText(wr) || '새로 올라온')} 전세 <small>${v.jeonseN}건${v.monthly != null ? ` · 월세 ${v.monthly}건` : ''}</small></h2>
     <p class="sub">${esc(B.windowDetail(wr))}. 갱신 계약은 이전 보증금과 비교해 보여 드려요.</p>
     ${v.jeonse.length ? list(v.jeonse, rentLi, 6, 'lr') : '<div class="empty">새로 올라온 전세 거래가 없어요.</div>'}</section>`;
   /* 가격 흐름 */

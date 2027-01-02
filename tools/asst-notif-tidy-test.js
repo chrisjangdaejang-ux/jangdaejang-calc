@@ -33,13 +33,13 @@ ok(order.indexOf('hello@' + TODAY) === 0 && order.indexOf('p:hot-zz') > 0 && L.f
 ok(/주말·오늘 눈여겨볼/.test(L.find(r => r.hello).t), '월요일 오후 인사 주말·오늘');
 ok(R.f.wkWord(Date.parse('2026-12-06T03:00:00Z')) === '주말에', '일요일은 주말에');
 ok(run(L).r === false, '두 번째엔 바꿀 것 없음');
-// ⑤ 예전 판이 7개를 다 펼쳐 저장 → 3개 + 더 보기 1개
+// ⑤ 대표 12/30 10:48: 소식은 숨기지 않고 모두 바로 — 7개면 7개(12/7 '3개 + 더 보기'를 대체)
 L = [{ who: 'bot', hello: 1, v: 2, n: 7, id: 'hello@' + TODAY, t: '좋은 아침이에요 오늘 눈여겨볼 소식 7가지 골라 왔어요', at: t0 }]
   .concat([1, 2, 3, 4, 5, 6, 7].map(i => ({ who: 'bot', id: 'p:k' + i, at: t0 + i, am: { kind: 'hot', head: '아파트 소식 H' + i, short: '아파트 소식 H' + i } })));
 run(L);
 const vis = L.filter(r => !r.gone && (r.am || r.more));
-ok(/소식 3가지 골라 왔어요 · 더 보기 4$/.test(L.find(r => r.hello).t), '첫인사 숫자 = 보이는 3 · 더 보기 4: ' + L.find(r => r.hello).t);
-ok(vis.length === 4 && vis[3].more && vis[3].more.length === 4 && vis[3].ids.length === 4, '3개 + 소식 4개 더 보기');
+ok(/소식 7가지 골라 왔어요$/.test(L.find(r => r.hello).t), '첫인사 숫자 = 보이는 7: ' + L.find(r => r.hello).t);
+ok(vis.length === 7 && vis.every(r => r.am), '일곱 개 모두 카드로');
 const L5 = L;
 // 같은 이야기 다른 기사('3만4천건'·'3.4만건', 같은 지역) → 하나
 L = [{ who: 'bot', hello: 1, v: 2, n: 2, id: 'hello@' + TODAY, t: '좋은 오후예요 오늘 눈여겨볼 소식 2가지 골라 왔어요', at: t0 },
@@ -47,7 +47,7 @@ L = [{ who: 'bot', hello: 1, v: 2, n: 2, id: 'hello@' + TODAY, t: '좋은 오후
   { who: 'bot', id: 'p:s2', at: t0 + 2, am: { kind: 'hot', head: '서울 전세 갱신 3.4만건', short: 'y', num: '3.4만건' } }];
 run(L);
 ok(L.find(r => r.id === 'p:s2').gone === 1 && !L.find(r => r.id === 'p:s1').gone && /소식 1가지 골라 왔어요$/.test(L[0].t), '같은 이야기 하나로: ' + L.find(r => r.hello).t);
-// 관심 단지 있음: ① 자체 분석 ② 비슷한 가격대 ③ 세금 → 더 보기(이슈·지난주) → 질문(관심 단지 기준), 나중에 온 소식도 묶음 안으로
+// 관심 단지 있음: 비슷한 가격대·내 단지 세금·자체 분석 → 이슈·지난주(모두 바로 보임) → 질문(관심 단지 기준), 나중에 온 소식도 묶음 안으로
 const mk = () => [{ who: 'bot', hello: 1, v: 2, n: 3, id: 'hello@' + TODAY, t: '좋은 오후예요 주말·오늘 눈여겨볼 소식 3가지 골라 왔어요', at: t0 },
   { who: 'bot', id: 'p:hot1', at: t0 + 1, am: { kind: 'hot', head: '서울 집값, 95주 만에 하락 전환', short: '서울 집값', tag: '서울' } },
   { who: 'bot', id: 'p:hot2', at: t0 + 2, am: { kind: 'hot', head: '경기 전세 33%', short: '경기 전세', num: '33%', tag: '경기' } },
@@ -59,15 +59,15 @@ const mk = () => [{ who: 'bot', hello: 1, v: 2, n: 3, id: 'hello@' + TODAY, t: '
   { who: 'bot', id: 'q@new', qrow: [['c', 'd']], qt: 'x', at: t0 + 9e5 + 50 }];
 L = mk(); run(L, { apt: '잠실엘스' });
 let V = L.filter(r => !r.gone).sort((a, b) => a.at - b.at);
-ok(V.map(r => r.id).slice(0, 4).join(',') === 'hello@' + TODAY + ',p:own,p:sim,p:tax', '관심 단지: 자체 분석·비슷한 가격대·세금 먼저: ' + V.map(r => r.id).join(','));
-ok(V[4].more && V[4].ids.join(',') === 'p:hot1,p:hot2,p:wk' && V[5].qrow && /엘스/.test(V[5].qrow[0][1]) && V.length === 6, '더 보기 3 → 질문(관심 단지 기준) 하나로 끝');
-ok(/소식 3가지 골라 왔어요 · 더 보기 3$/.test(V[0].t), '첫인사 3 · 더 보기 3');
+ok(V.map(r => r.id).slice(0, 4).join(',') === 'hello@' + TODAY + ',p:sim,p:tax,p:own', '관심 단지와 관련된 것 먼저: ' + V.map(r => r.id).join(','));
+ok(V.slice(4, 7).map(r => r.id).join(',') === 'p:hot1,p:hot2,p:wk' && V.every(r => !r.more) && V[7].qrow && /엘스/.test(V[7].qrow[0][1]) && V.length === 8, '나머지도 바로 → 질문(관심 단지 기준) 하나로 끝');
+ok(/소식 6가지 골라 왔어요$/.test(V[0].t), '첫인사 6');
 const te0 = new Function('dk', cut('  function todayEntries(', '  function updateTodayTalk(') + '\nreturn todayEntries;')(dk);
-ok(te0(L, TODAY).count === 6, '오늘 톡 6 = 3 + 더 보기 3');
+ok(te0(L, TODAY).count === 6, '오늘 톡 6');
 ok(run(L, { apt: '잠실엘스' }).r === false, '다시 돌려도 그대로');
 L = mk(); run(L, null);
 V = L.filter(r => !r.gone).sort((a, b) => a.at - b.at);
-ok(V.map(r => r.id).slice(1, 4).join(',') === 'p:hot1,p:own,p:wk', '관심 단지 없음: 1위 이슈·자체 분석·지난주: ' + V.map(r => r.id).join(','));
+ok(V.map(r => r.id).slice(1, 7).sort().join(',') === 'p:hot1,p:hot2,p:own,p:sim,p:tax,p:wk', '관심 단지가 없어도 여섯 개 모두: ' + V.map(r => r.id).join(','));
 // 오늘 톡 수: 숨긴 줄 빼고 같은 제목은 한 번
 const teSrc = cut('  function todayEntries(', '  function updateTodayTalk(');
 const te = new Function('dk', teSrc + '\nreturn todayEntries;')(dk);

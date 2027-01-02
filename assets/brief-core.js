@@ -164,6 +164,7 @@
       if (t.thin) out.push({ c: 'x', t: '비교 거래 적음' });
       return out;
     },
+    unsure(r) { return !!(r && Array.isArray(r.uq) && r.uq[0] > 0 && r.uq[1] > r.uq[0]); },
     /** 동으로 거른 보기 */
     scope(S, dn) {
       const f = a => (a || []).filter(t => !dn || t.d === dn);
@@ -179,6 +180,8 @@
         trades, rents, lines, pro, m30,
         his: trades.filter(t => t.hi), drops: trades.filter(t => !t.hi && t.dr != null && t.dr <= B.DROP).sort((a, b) => a.dr - b.dr),
         jeonse: rents.filter(r => !r.mo),
+        /* 고쳐진 신고와 새 신고를 가를 수 없는 줄(uq = [늘어난 수, 후보 수])은 실제로 늘어난 수만 건수로 셈 */
+        jeonseN: rents.filter(r => !r.mo).length - Math.round(rents.filter(r => !r.mo && B.unsure(r)).reduce((s, r) => s + 1 - r.uq[0] / r.uq[1], 0)),
         n, nhi,
         monthly: dn ? null : S.monthly,                    // 월세 건수는 구 전체만(동별 목록에는 전세만 싣음)
         more: Math.max(0, n - trades.length),
@@ -334,7 +337,7 @@
       const top = v.his.slice().sort((a, b) => b.p - a.p)[0] || v.drops[0] || v.trades.slice().sort((a, b) => b.p - a.p)[0] || null;
       const stats = [{ k: '새 매매', v: `${v.n}건` }, { k: '신고가', v: `${v.nhi}건` }];
       if (v.m30) stats.push({ k: '같은 단지 최근 30일', v: B.pct(v.m30.chg) });
-      else stats.push({ k: '새 전세', v: `${v.jeonse.length}건` });
+      else stats.push({ k: '새 전세', v: `${v.jeonseN}건` });
       return {
         area: S.name + (dn ? ' ' + dn : ''), sd: S.sd || '', date: B.dateLabel(S.date), win: B.windowText((S.win || {}).t),
         stats, top: top ? { name: `${top.a} ${top.b}`, price: B.won(top.p), tag: (B.tags(top)[0] || {}).t || '', when: `${B.md(top.dt)} 계약` } : null,
