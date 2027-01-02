@@ -8,7 +8,8 @@ const stem = n => { const w = n.split(' ').pop(), s = w.replace(/(시|군|구)$/
 (async () => {
   let n = 0, bad = []; const C = { 맞음: 0, '여러 곳이라 되물음': 0 };
   for (const [c, sd, nm] of N) for (const r of [stem(nm), short(sd) + ' ' + stem(nm), short(sd) + ' ' + nm, nm]) { if (r === '광주') continue;   // 광주시(경기)와 광주권 — 되묻는 규칙은 따로(engine #632)
-    n++; const q = await B.dongScope({ region: r }, E, ix, RK), g = q.rg; if (q.dong) bad.push([r, '동으로 좁힘', q.dong]); else if (q.need || (g && g.kind === 'amb')) C['여러 곳이라 되물음']++; else if (!g || !g.codes || g.codes.indexOf(c) < 0) bad.push([r, '다른 곳', g && g.name]); else C['맞음']++; }
+    n++; const q = await B.dongScope({ region: r }, E, ix, RK), g = q.rg; if (q.dong) bad.push([r, '동으로 좁힘', q.dong]); else if (q.need || (g && g.kind === 'amb')) C['여러 곳이라 되물음']++; else if (g && g.kind === 'sido' && g.name === sd && /^(제주|세종)/.test(r)) C['맞음']++;   /* '제주'·'세종'만 말하면 그 시·도 전체(#1069 — 서귀포가 빠지지 않게) */
+    else if (!g || !g.codes || g.codes.indexOf(c) < 0) bad.push([r, '다른 곳', g && g.name]); else C['맞음']++; }
   const say = []; for (const [r, name, dong] of [['서초동', '서초구', '서초동'], ['김해 강동', '김해시', '강동'], ['대구 수성구 성동', '수성구', '성동'], ['인천 송도', '인천 연수구', '송도동'], ['잠실', '서울 송파구', '잠실동'], ['분당동', '성남시 분당구', '분당동'], ['세종 세종동', '세종시', '세종동']]) { n++; const q = await B.dongScope({ region: r }, E, ix, RK); if (!q.rg || q.rg.name.split(' ').pop() !== name.split(' ').pop() || q.dong !== dong) say.push([r, q.rg && q.rg.name, q.dong]); }
   bad = bad.concat(say); console.log(`지역 이름 먼저: ${n}개 말 · 맞음 ${C['맞음']} · 여러 곳이라 되물음 ${C['여러 곳이라 되물음']} · 동 이름을 다 말한 것 ${7 - say.length}/7 · 실패 ${bad.length}`); bad.slice(0, 10).forEach(x => console.log('실패: ' + JSON.stringify(x))); if (bad.length) process.exitCode = 1;
 })();

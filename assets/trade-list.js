@@ -359,15 +359,16 @@
       return j && typeof j === 'object' ? { st: 'ok', j } : { st: 'lost' };
     } catch (e) { return { st: e && e.status === 404 ? 'none' : 'lost' }; }
   }
-  async function txYear(kind, g, y, getBin, at, keep) {   // keep === false: 기억해 두지 않음(시·도 전체처럼 많은 파일을 한 번 훑을 때)
-    const key = kind + '|' + g + '|' + y;
-    if (TXC[key]) return TXC[key];
-    const p = 'tx/' + kind + '/' + g + '/' + y + '.json.gz';
+  /** 연도 파일 자리(engine #647): 색인 yd[연도] = [원자료 지문, 내용 지문(md5), 해제 수, 첫 날, 끝 날, 자리]. 자리가 'b' 면 '<연도>-b', 없으면 '<연도>'. 내용 지문 앞 8자리를 주소 뒤에 붙여 브라우저에 남은 옛 내용을 쓰지 않음 */
+  function txPath(kind, g, y, yd) { const a = Array.isArray(yd) ? yd : [], s = /^[a-z]$/.test(String(a[5] || '')) ? '-' + a[5] : '', v = /^[0-9a-f]{8}/.exec(String(a[1] || '')); return 'tx/' + kind + '/' + g + '/' + y + s + '.json.gz' + (v ? '?v=' + v[0] : ''); }
+  async function txYear(kind, g, y, getBin, at, keep, yd) {   // keep === false: 기억해 두지 않음(시·도 전체처럼 많은 파일을 한 번 훑을 때)
+    const key = kind + '|' + g + '|' + y, p = txPath(kind, g, y, yd);
+    if (TXC[key] && (TXC[key].p == null || TXC[key].p === p)) return TXC[key];   // 색인이 새 판을 가리키면 외워 둔 옛 줄을 쓰지 않음
     const buf = getBin ? await getBin(p, at) : await fetch(txUrl(p, at)).then(r => r.ok ? r.arrayBuffer() : null);
     if (!buf) return null;
     const j = await gunzipJson(buf), L = []; if (!j || !Array.isArray(j.r)) return null;   // 모양이 깨진 파일은 '거래 0건'이 아니라 못 읽은 것
     for (const t of j.r) { const r = txRow(kind, t, j.f); if (r && ymd(r.date) && (pos(r.amt) || r.dep != null)) { r.date = ymd(r.date); L.push(r); } }
-    L.raw = j.r.length;   // 파일에 든 줄 수 — 색인의 건수와 다르면 서로 다른 날 만든 판
+    L.p = p; L.raw = j.r.length;   // 파일에 든 줄 수 — 색인의 건수와 다르면 서로 다른 날 만든 판
     return keep === false ? L : (TXC[key] = L);
   }
   /** 고른 기간(from·to YYYYMMDD, 비우면 처음·끝)의 거래 줄 — 색인이 없거나 이 종류에 연도 파일이 없으면 null(부르는 쪽이 옛 파일로)
@@ -447,7 +448,7 @@
     const X = o.idx ? { st: 'ok', j: o.idx } : await read1('tx/' + TX + '/' + g, o.getJ), idx = X.j;
     if (X.st !== 'ok' || !idx.y || typeof idx.y !== 'object') return { st: X.st === 'none' ? 'none' : 'lost', rows: null };
     const f = ymd(o.from), t = ymd(o.to), ys = Object.keys(idx.y).filter(y => /^\d{4}$/.test(y) && idx.y[y] > 0 && (!f || y >= f.slice(0, 4)) && (!t || y <= t.slice(0, 4))).sort().reverse();
-    const parts = await Promise.all(ys.map(y => txYear(TX, g, y, o.getBin, idx.at, o.keep).catch(() => null)));
+    const parts = await Promise.all(ys.map(y => txYear(TX, g, y, o.getBin, idx.at, o.keep, (idx.yd || {})[y]).catch(() => null)));
     const out = [], fail = [];
     const off = []; parts.forEach((L, i) => { if (L) { if (L.raw != null && L.raw !== +idx.y[ys[i]]) off.push(ys[i]); for (const r of L) out.push(r); } else fail.push(ys[i]); });
     out.sort((a, b) => b.date.localeCompare(a.date) || (b.amt || b.dep || 0) - (a.amt || a.dep || 0));
@@ -724,7 +725,7 @@
   }
 
   const shareIn = (kind, field) => !!(SHARE_UNIT[kind] || {})[field];   // 이 칸의 면적당 값에 지분 거래를 넣는지
-  const API = { ALL_LOST, loadSrc, loadAll, missYears, missSay, rangeOf, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, loadIdx, dongHit, dongPlan, dongIs, rowDong, dongSay, dongName, riMap, riFind, silvLast, dataEnd, periodEnd, allEnd, primeEnds, endNow, lastOfMonth, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { ALL_LOST, loadSrc, loadAll, missYears, missSay, rangeOf, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, loadIdx, dongHit, dongPlan, dongIs, rowDong, dongSay, dongName, riMap, riFind, silvLast, dataEnd, periodEnd, allEnd, primeEnds, endNow, lastOfMonth, txUrl, txPath, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);

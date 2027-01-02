@@ -50,6 +50,7 @@ button.more[hidden]{display:none}
 .pyw{display:inline-block;text-align:right}.pyw .pyh{display:block;font-size:15px;font-weight:800;white-space:nowrap}.pyw small{display:block;color:var(--text-sub,#4A5E63)}
 .gr{margin:0;position:relative}.gr figcaption{font-size:14px;font-weight:800;color:var(--text,#192D32);margin:10px 0 4px}.gr svg{display:block;width:100%;height:auto;overflow:visible}.gr text{font-size:12px;fill:var(--text-sub,#4A5E63);font-variant-numeric:tabular-nums}.gr .v{font-weight:800;fill:var(--text,#192D32)}
 .gr .hit{fill:transparent;cursor:pointer}.gr .hit:focus-visible{outline:2px solid var(--brand,#087F60)}.gr .hit:hover{fill:rgba(8,127,96,.08)}#grTip{min-height:22px;font-size:13.5px;font-weight:700;color:var(--text,#192D32);margin:6px 0 0}
+.plk{color:inherit;display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-decoration-color:#9DB8BD;text-underline-offset:3px}
 </style><script src="../assets/back.js?v=8" defer></script>
 </head>
 <body>
@@ -89,6 +90,7 @@ button.more[hidden]{display:none}
 </main>
 <script src="../assets/nm-tidy.js?v=2"></script>
 <script src="../assets/trade-list.js?v=11"></script>
+<script src="../assets/place-link.js?v=1"></script>
 <script src="../assets/parcel-search.js?v=7"></script>
 <script>
 (async function () {
@@ -241,8 +243,8 @@ button.more[hidden]{display:none}
   function more(n) {
     var H = T.head(k), lim = Math.min(cur.length, shown + n), fr = document.createDocumentFragment();
     for (; shown < lim; shown++) {
-      var tr = document.createElement('tr'), cs = T.cells(k, cur[shown]);
-      cs.forEach(function (v, i) { var td = document.createElement('td'), pm = /^평형/.test(H[i]) && /^(\d+평형) · (.+)$/.exec(v); if (pm) { var bb = document.createElement('b'), sm = document.createElement('small'); bb.className = 'pyh'; bb.textContent = pm[1]; sm.textContent = pm[2]; var wr = document.createElement('span'); wr.className = 'pyw'; wr.appendChild(bb); wr.appendChild(sm); td.appendChild(wr); } else td.textContent = v;   /* 평형 크게 · 공급·전용 작게(대표 12/20) */ td.setAttribute('data-l', H[i]); if (i >= 2) td.className = 'n'; if (/거래가|보증금/.test(H[i])) td.className = 'n p'; if (v.indexOf('직거래') >= 0) td.className += ' dir'; tr.appendChild(td); });
+      var tr = document.createElement('tr'), cs = T.cells(k, cur[shown]), lk = window.JDJ_PLINK ? JDJ_PLINK.rowHref(k, cur[shown], g, gu) : '';
+      cs.forEach(function (v, i) { var td = document.createElement('td'), pm = /^평형/.test(H[i]) && /^(\d+평형) · (.+)$/.exec(v); if (pm) { var bb = document.createElement('b'), sm = document.createElement('small'); bb.className = 'pyh'; bb.textContent = pm[1]; sm.textContent = pm[2]; var wr = document.createElement('span'); wr.className = 'pyw'; wr.appendChild(bb); wr.appendChild(sm); td.appendChild(wr); } else if (i === 1 && lk) { var aa = document.createElement('a'); aa.href = '../' + lk; aa.className = 'plk'; aa.textContent = v; aa.setAttribute('data-track', 'trades_row_name'); td.appendChild(aa); } else td.textContent = v;   /* 둘째 칸 = 단지·건물 이름 → 그 부동산 상세(대표 1/2, place-link 한 곳) · 평형 크게 · 공급·전용 작게(대표 12/20) */ td.setAttribute('data-l', H[i]); if (i >= 2) td.className = 'n'; if (/거래가|보증금/.test(H[i])) td.className = 'n p'; if (v.indexOf('직거래') >= 0) td.className += ' dir'; tr.appendChild(td); });
       fr.appendChild(tr);
     }
     $('rows').appendChild(fr);
