@@ -75,9 +75,10 @@ h1{font-size:clamp(26px,6vw,38px);margin:6px 0 8px}
 .bands button[aria-pressed=true],.fl button[aria-pressed=true]{background:var(--blue-l);border-color:var(--blue);color:var(--blue-d)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
 .chips button span{margin-left:4px;color:#8B95A1}
-.seg2{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--gray);border-radius:12px;padding:4px}
+/* 1/2: 큰 글씨(160%) 360px 에서 집 형태 '오피스텔'이 두 줄로 쪼개지던 것 — 칸 최소 폭을 글자 크기(em)로: 모자라면 칸이 다음 줄로 */
+.seg2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,4.6em),1fr));gap:4px;background:var(--gray);border-radius:12px;padding:4px}
 .seg2.c2{grid-template-columns:1fr 1fr}
-.seg2 button{font:inherit;font-size:15px;font-weight:700;border:0;background:transparent;color:var(--sub2);min-height:44px;padding:4px 8px;border-radius:9px;cursor:pointer;line-height:1.25}
+.seg2 button{font:inherit;font-size:15px;font-weight:700;border:0;background:transparent;color:var(--sub2);min-height:44px;padding:4px 8px;border-radius:9px;cursor:pointer;line-height:1.25;word-break:keep-all}
 .seg2 button[aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .seg2 button small{display:block;font-size:12.5px;font-weight:500;color:#6B7684}
 .seg2 button:disabled{color:#B0B8C1;cursor:default}
