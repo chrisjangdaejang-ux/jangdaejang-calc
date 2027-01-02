@@ -426,8 +426,9 @@ function pickDong(keepKey){
   const list = [...grp.values()].filter(d => d.dong === dg).sort((a, b) => b.n - a.n);
   $('danji').innerHTML = `<option value="">건물 선택 (${list.length}곳)</option>` + list.map(d => `<option value="${esc(d.key)}">${esc(R.bldName(d))} · ${esc(d.jibun)}</option>`).join('');
   $('danji').disabled = !list.length;
-  /* 다른 화면(내 집 시세 오피스텔 탭)에서 넘어온 키는 건물 이름 표기가 다를 수 있어 동·지번이 같은 건물로 대신 */
-  if (keepKey && !grp.has(keepKey)){ const p = String(keepKey).split('|'), alt = p[1] ? [...grp.keys()].find(k => k.startsWith(p[0] + '|' + p[1] + '|')) : null; if (alt) keepKey = alt; }
+  /* 다른 화면(내 집 시세 오피스텔 탭)에서 넘어온 키는 건물 이름 표기가 다를 수 있음 — 같은 지번에서 하나로 가려질 때만 대신하고, 여럿이면 고르게 함 */
+  if (keepKey && !grp.has(keepKey) && String(keepKey).split('|')[1]){ const LK = window.JDJ_LOTKEEP, r = LK.pick(keepKey, grp.keys()); if (r.key) keepKey = r.key;
+    else { $('res').hidden = false; $('res').innerHTML = `<div class="empty" role="status">${LK.noneHtml(r, '전월세', 0)}</div>`; $('res').querySelectorAll('[data-lk]').forEach(b => { b.onclick = () => { $('danji').value = b.dataset.lk; showUnit(b.dataset.lk, '', {scroll:true}); }; }); return; } }
   if (keepKey && grp.has(keepKey)){ $('danji').value = keepKey; showUnit(keepKey); }
 }
 let qt = null;

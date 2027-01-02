@@ -3221,13 +3221,13 @@ function jibunSearch(q){
     if (list.some(x => x[1].kind === '오피스텔') && okv && typeof okv === 'object' && okv[g]) out.wait += ensureK('o', [g]);
     const VF = list.some(x => x[1].kind === '연립·다세대') ? villaFile(g) : null;
     /* 지도 자료를 아직 못 받았거나 핀이 없어 전월세 화면으로 보낼 때도 고른 그 건물을 넘김(구 전체 화면으로 떨어지지 않게 — ChatGPT #1072) */
-    const keep = b => '&d=' + encodeURIComponent((b.kind === '아파트' ? [g] : []).concat([b.dong, b.jibun, b.name || '']).join('|'));
+    const X1 = window.JDJ_XLOT, keep = b => '&d=' + encodeURIComponent((b.kind === '아파트' ? g + '|' : '') + X1.rawKey(b)), pick1 = (L, nm, b) => X1.oneOf(L, nm, b);
     for (const [r, b] of list) {
       const sub = `${sdn(g)} ${gn(g)} · ${b.kind}${b.no_name ? ' · 건물 이름 없음' : ''}${b.sale && b.sale.last && b.sale.last.price ? ` · 최근 매매 ${wonM(b.sale.last.price)}${b.sale.last.date ? '(' + String(b.sale.last.date).slice(0, 4) + '.' + String(b.sale.last.date).slice(4, 6) + ')' : ''}` : ''}`;
       let btn = '';
-      if (b.kind === '아파트') { const S2 = SD[sd], d = S2 && S2.st === 'ok' ? S2.list.find(x => x.code === g && V.dongHit(x.dong, b.dong) && V.jibunHit(x.jibun, { jibun: b.jibun }) === 0) : null; if (d) btn = `data-sd="${d.sd}" data-k="${esc(d.key)}"`; }
-      else if (b.kind === '오피스텔') { const XO = KX.o[g], it = XO && XO.st === 'ok' ? XO.items.find(x => V.dongHit(x.dong, b.dong) && V.jibunHit(x.jibun, { jibun: b.jibun }) === 0) : null; if (it) btn = `data-kk="${esc(it.key)}"`; }
-      else { const vb = VF && VF.st === 'ok' ? VF.b.find(x => V.dongHit(x.d, b.dong) && V.jibunHit(x.j, { jibun: b.jibun }) === 0) : null;
+      if (b.kind === '아파트') { const S2 = SD[sd], d = S2 && S2.st === 'ok' ? pick1(S2.list.filter(x => x.code === g && V.dongHit(x.dong, b.dong) && V.jibunHit(x.jibun, { jibun: b.jibun }) === 0), x => x.apt, b) : null; if (d) btn = `data-sd="${d.sd}" data-k="${esc(d.key)}"`; }
+      else if (b.kind === '오피스텔') { const XO = KX.o[g], it = XO && XO.st === 'ok' ? pick1(XO.items.filter(x => V.dongHit(x.dong, b.dong) && V.jibunHit(x.jibun, { jibun: b.jibun }) === 0), x => x.bname, b) : null; if (it) btn = `data-kk="${esc(it.key)}"`; }
+      else { const vb = VF && VF.st === 'ok' ? pick1(VF.b.filter(x => V.dongHit(x.d, b.dong) && V.jibunHit(x.j, { jibun: b.jibun }) === 0), x => x.n, b) : null;
         btn = `data-href="${esc(JB.SITE + (vb ? 'mine/?t=v&vg=' + encodeURIComponent(g) + '&vb=' + encodeURIComponent(V.keyOf(vb)) : 'jeonse/?k=v&g=' + encodeURIComponent(g) + keep(b)))}"`; }
       if (!btn) btn = `data-href="${esc(JB.SITE + (b.kind === '아파트' ? 'jeonse/?k=a&g=' : 'jeonse/?k=o&g=') + encodeURIComponent(g) + keep(b))}"`;
       const t = KTAG(b.kind === '아파트' ? 'a' : b.kind === '오피스텔' ? 'o' : 'v');

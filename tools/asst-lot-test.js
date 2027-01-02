@@ -59,5 +59,11 @@ const E = { loadNR: async (f, c) => c !== '99999' ? null : f === 'rent/v' ? RV :
   const src = fs.readFileSync(path.join(__dirname, '..', 'assets', 'asst-lot.js'), 'utf8');
   const code0 = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   check('⑧ 실제 지번을 코드에 고정하지 않음(asst-lot.js 코드 안 숫자-숫자 지번 문자열 없음 — 설명 예시는 가상)', !/['"`]\d{2,5}-\d{1,4}['"`]/.test(code0));
+  /* ⑨ 고른 건물을 지킴: 넘기는 열쇠는 자료의 원문, 같은 지번에 여럿이면 이름으로 가려질 때만(ChatGPT #1072) */
+  { const rent = L2 => ({ to: '202612', units: L2.map(([j, n]) => ['가상동', n, '84', j, 84, 1, 0, 0, 0, 0, []]) }), f = async (o, a) => (await L.find({ loadNR: k => Promise.resolve(k === 'rent/o' ? rent(o) : k === 'rent' ? rent(a || []) : null) }, { code: '99999', dong: '', main: '33', sub: '5' })).exact;
+    const o = await f([['33-5', '가람'], ['33-5', '나래(33-5)'], ['33-5', '33-5']]); check('⑨ 열쇠는 원문 이름 그대로', JSON.stringify(o.map(L.rawKey).sort()) === JSON.stringify(['가상동|33-5|33-5', '가상동|33-5|가람', '가상동|33-5|나래(33-5)']), o.map(L.rawKey));
+    const a = (await f([], [['33-5', '현대(33-5)']]))[0]; check('⑨ 보이는 이름은 정리하고 넘기는 것은 원문', a.name === '현대' && L.rawKey(a) === '가상동|33-5|현대(33-5)', a);
+    const pick = (names, b) => { const x = L.oneOf(names.map(n => ({ n })), y => y.n, b); return x && x.n; }, B = x => o.find(y => y.raw[0][2] === x);
+    check('⑨ 같은 지번 여럿: 이름이 같은 것만, 못 가리면 고르지 않음', JSON.stringify([pick(['가람', '나래(33-5)'], B('나래(33-5)')), pick(['가람', '나래'], B('나래(33-5)')), pick(['가람', '다온'], B('나래(33-5)')), pick(['가람', '다온'], B('33-5')), pick(['다온'], B('나래(33-5)')), pick([''], B('나래(33-5)')), pick(['다온'], B('33-5'))]) === JSON.stringify(['나래(33-5)', '나래', null, null, null, '', '다온'])); }
   console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
