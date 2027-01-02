@@ -77,8 +77,16 @@ function look() {
     return r;
   }
   await Promise.all(Array.from({ length: +(process.env.NL_PAR || 4) }, async () => { while (Q.length && left() > 25000) { const r = await one(Q.shift()); r.why = r.why.filter(Boolean); out.push(r); console.log(`${r.v} | ${r.sd} ${r.k} ${r.dv} | 줄 ${r.rows || 0}·이음 ${r.linked || 0} | 거래 ${r.tr == null ? '-' : r.tr}·그래프 ${r.g == null ? '-' : r.g}·대장 ${r.doc ? 'O' : 'X'} | ${r.url || ''} | ${r.why.join(' / ')}`); } }));
+  /* 지번이 공개된 공장·창고 호실은 순위 맨 위에 잘 안 나와, 공개 자료에서 거래가 가장 많은 곳과 가장 적은 곳을 골라 그 줄의 주소를 바로 엶 */
+  if (sd0[0] === '제주' && KS.includes('factory')) for (const g of ['28200', '11530']) try {
+    const PL = require('../assets/place-link.js'), D = await (await fetch(base.replace('/jangdaejang-calc/', '/jangdaejang-data/') + `data/comm/${g}.json`)).json(), m = {}; (((D.ind || {}).tr || {}).c || []).forEach(x => { if (/^\d+(-\d+)?$/.test(x[2] || '')) { const z = x[1] + '|' + x[2]; m[z] = (m[z] || 0) + 1; } });
+    const L2 = Object.entries(m).sort((x, y) => y[1] - x[1]); for (const z of [L2[0], L2[L2.length - 1]]) { const [d, j] = z[0].split('|'), h = PL.linkOf({ k: 'indu', g, gu: ix.sgg[g].name, d, j }).href, r = { sd: ix.sgg[g].name, k: 'factory-jibun', dv: 'phone', why: [], rows: 1, linked: 1 };
+      const cx = await b.newContext(DEV.phone); await L.blockOutside(cx); await cx.route(/workers\.dev\/tx\//, async rt => { try { const q = await fetch(rt.request().url(), { signal: AbortSignal.timeout(20000) }); return rt.fulfill({ status: q.status, headers: { 'access-control-allow-origin': '*' }, body: Buffer.from(await q.arrayBuffer()) }); } catch (e) { return rt.abort(); } });
+      const pg = await cx.newPage(); await pg.goto(base + h, { waitUntil: 'domcontentloaded' }); let d1 = null; for (let i = 0; i < 40; i++) { await pg.waitForTimeout(500); d1 = await pg.evaluate(look).catch(() => null); if (d1 && d1.tr && (d1.g || d1.few) && d1.doc) break; }
+      const only = await pg.evaluate(w => document.getElementById('scope').textContent.includes(w), d + ' ' + j); Object.assign(r, { tr: d1 && d1.tr, g: d1 && d1.g, doc: d1 && d1.doc, url: decodeURIComponent(h) }); r.v = !d1 || !only || !d1.tr || !d1.doc ? '실패' : d1.g ? '정상' : d1.few ? '거래 적어 그래프 없음' : '실패'; await cx.close(); out.push(r); console.log(`${r.v} | ${r.sd} ${r.k} | 공개 거래 ${z[1]} | 거래 ${r.tr}·그래프 ${r.g}·대장 ${r.doc ? 'O' : 'X'} | ${r.url}`); }
+  } catch (e) { out.push({ v: '실패', k: 'factory-jibun' }); console.log('실패 | 공장 지번 ' + g + ' | ' + String(e.message).split('\n')[0]); }
   await b.close(); srv.close();
   const C = {}; out.forEach(r => { C[r.v] = (C[r.v] || 0) + 1; }); const bad = (C['실패'] || 0) + (arg('sd', '제주')[0] === 'all' ? 0 : C['표 없음'] && !out.filter(r => r.v === '표 없음').every(r => NOTRADE[r.k]) ? 1 : 0);
-  console.log(`이름 누르기: ${out.length}/${total}회 — ` + Object.keys(C).map(k => `${k} ${C[k]}`).join(' · ') + (Q.length ? ` · 시간이 모자라 못 한 것 ${Q.length}` : ''));
+  console.log(`이름 누르기: ${out.length}/${Math.max(total, out.length)}회 — ` + Object.keys(C).map(k => `${k} ${C[k]}`).join(' · ') + (Q.length ? ` · 시간이 모자라 못 한 것 ${Q.length}` : ''));
   process.exit(bad || !(C['정상'] > 0) ? 1 : 0);
 })().catch(e => { console.log('이름 누르기 화면 시험이 멈춤: ' + e.stack); process.exit(1); });
