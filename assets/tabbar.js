@@ -107,7 +107,7 @@
       '.jtab a.on{color:var(--brand,#087F60);font-weight:800}.jtab a.on svg{stroke:currentColor}' +
       /* 가운데 '내 비서': 합격 디자인 v5 2단계 — 다른 네 칸과 같은 높이·같은 선 그림(떠 있는 동그라미 없음) + 안 읽은 톡 수 배지 */
       '.jtab .jt-o{position:relative;display:flex;align-items:center;justify-content:center}' +
-      '.jtab .jt-b{position:absolute;top:-5px;right:-9px;box-sizing:border-box;min-width:21px;height:21px;padding:0 5px;border:2px solid #fff;border-radius:11px;background:#E5484D;background:var(--up,#C93B32);color:#fff;font-size:12px;font-style:normal;font-weight:800;line-height:17px;text-align:center;letter-spacing:-.2px}.jtab .jt-b[hidden]{display:none}' +
+      '.jtab .jt-b{position:absolute;top:-5px;right:-9px;box-sizing:border-box;min-width:21px;height:21px;padding:0 5px;border:2px solid #fff;border-radius:11px;background:#E5484D;background:var(--up,#C5382F);color:#fff;font-size:12px;font-style:normal;font-weight:800;line-height:17px;text-align:center;letter-spacing:-.2px}.jtab .jt-b[hidden]{display:none}' +
       'body.jtab-pad{padding-bottom:calc(58px + env(safe-area-inset-bottom))}' +
       '.jdjpwa{bottom:calc(70px + env(safe-area-inset-bottom))!important}' +
       '.jside-t{display:none}@media print{.jtab{display:none}}' +
