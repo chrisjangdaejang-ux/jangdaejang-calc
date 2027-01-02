@@ -10,7 +10,7 @@ const K = require('../assets/kcost-view.js'), O = require('../assets/onbid-view.
 let pass = 0, fail = 0;
 const check = (name, ok, got) => { if (ok) pass++; else { fail++; console.log('실패', name, got === undefined ? '' : JSON.stringify(got).slice(0, 300)); } };
 
-const KF = { ym: '202610', src: '국토교통부 공동주택관리정보시스템(K-apt) 관리비 공개', g: { '11710': [2600, 40], '11680': [3000, 3] },
+const KF = { ym: '202610', src: '국토교통부 공동주택관리정보시스템(K-apt) 관리비 공개', g: { '11710': { '202610': [2600, 40], '202611': [5000, 9] }, '11680': { '202610': [3000, 3] } },
   u: { '11710|가락동|913': [2750, 1900, 850, 300, '202610', 640000, [['인건비', 700], ['난방비', 400], ['청소비', 300]], '헬리오시티'],
        '11710|잠실동|19|잠실엘스': [2500, 1800, 700, null, '202610', 400000, [], '잠실엘스'] } };
 const LIFE = { at: { mart: '2026-12-07' }, r: { walk: 1000, mart: 3000 }, u: { '11710|가락동|913': { m: [2, '롯데마트 송파점(대형마트)', 640] }, '11710|잠실동|19': { m: [0, '롯데백화점 잠실점(백화점)', 1210] } } };
@@ -29,6 +29,10 @@ const fx = async u => /kcost\/s11\.json/.test(u) ? KF : /life\/s11\.json/.test(u
   check('면적 모르면 84㎡', K.est(o, null).a === 84 && K.est(o, 0).a === 84);
   check('카드 아래 줄: 3.3㎡당(㎡당 공식 괄호)·부과 달·단지 평균(대표 12/26 13:03)', /^3\.3㎡당 9,100원\(㎡당 2,750원\) · 2026년 10월 부과분 · 단지 평균/.test(K.line(o, 59).s), K.line(o, 59));
   check('구 가운데값 비교(6% 높음)', K.cmp(o, F, '송파구').p === 6 && /6% 높아요/.test(K.cmp(o, F, '송파구').t));
+  { const c = K.cmp(o, F, '송파구'), txt = [c.t, K.html(o, F, 84, '송파구'), K.say(o, F, 84, '헬리오시티', '송파구')]; check('비교마다 기준 달과 단지 수를 적음', c.n === 40 && c.ym === '202610' && txt.every(x => x.includes('2026년 10월') && x.includes('40곳') && !x.includes('9곳')), txt); }
+  check('다른 달 단지와는 비교하지 않음(그 달이 없으면 비교 칸도 없음)', K.cmp(Object.assign({}, o, { ym: '202609' }), F, '송파구') === null && !/같은 지역과 비교/.test(K.html(Object.assign({}, o, { ym: '202609' }), F, 84, '송파구')) && !/가운데값/.test(K.say(Object.assign({}, o, { ym: '202609' }), F, 84, 'x', '송파구')));
+  check('달을 구분하지 않은 예전 공개 파일([값, 수])로는 비교하지 않음', K.cmp(o, Object.assign({}, F, { g: { '11710': [2600, 40] } }), '송파구') === null);
+  check('비교 값이 깨졌으면 비교하지 않음', [null, 5, 'x', { '202610': null }, { '202610': [0, 40] }, { '202610': [2600, '많음'] }].every(g => K.cmp(o, Object.assign({}, F, { g: { '11710': g } }), '송파구') === null));
   check('비교 단지 5곳 미만이면 비교 안 함', K.cmp(Object.assign({}, o, { code: '11680' }), F, '강남구') === null);
   const h = K.html(o, F, 84, '송파구');
   check('더 보기: 공용·개별·장기수선·비교·큰 항목·출처', ['공용 관리비', '개별 사용료', '장기수선충당금', '같은 지역과 비교', '인건비 2,300원', 'K-apt'].every(w => h.indexOf(w) >= 0), h);
@@ -57,8 +61,15 @@ const fx = async u => /kcost\/s11\.json/.test(u) ? KF : /life\/s11\.json/.test(u
   const findDanji = async n => DJ[n] ? { pick: DJ[n] } : /주공/.test(n) ? { pick: null, cands: [DJ['헬리오시티'], DJ['잠실엘스']] } : null;
   const E = { G, ctx, A: AC, findDanji };
   const a1 = await A.answer('헬리오시티 관리비 얼마예요?', E);
-  check('관리비 답: ㎡당·84㎡ 어림·장기수선·구 비교', a1.card && /2,750원/.test(a1.say) && /23\.1만 원/.test(a1.say) && /장기수선충당금/.test(a1.say) && /송파구 단지 가운데값/.test(a1.say), a1);
+  check('관리비 답: ㎡당·84㎡ 어림·장기수선·구 비교', a1.card && /2,750원/.test(a1.say) && /23\.1만 원/.test(a1.say) && /장기수선충당금/.test(a1.say) && /2026년 10월에 부과된 송파구 단지 40곳의 가운데값/.test(a1.say) && a1.card.nums[3].s === '2026년 10월 부과분 · 단지 40곳', a1);
   check('관리비 답: 출처·기준 시점·단지 상세 링크', /K-apt/.test(a1.card.asOf) && /2026년 10월/.test(a1.card.asOf) && /^mine\/\?sd=s11&d=11710/.test(a1.links[0].href));
+  { const ar = (d, g, u) => K.around({ u: u || {}, d: { '11710|가락동': d }, g: { '11710': g } }, '11710', '가락동'), is = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+    check('자료 없는 단지: 같은 동 같은 달 5곳 이상이면 그 달로', is(ar({ '202610': [2002, 5] }, { '202611': [3100, 6] }), { per: 2002, n: 5, ym: '202610', dong: 1 }));
+    check('같은 동이 모자라면 같은 구의 가장 최근 달', is(ar({ '202611': [2000, 4] }, { '202610': [2600, 40], '202611': [3100, 6] }), { per: 3100, n: 6, ym: '202611', dong: 0 }));
+    check('둘 다 모자라거나 예전 파일이면 어림하지 않음', ar({}, { '202610': [2600, 4] }) === null && K.around({ u: {}, g: { '11710': [2600, 40] } }, '11710', '가락동') === null && K.around(null, '11710', 'x') === null);
+    const al = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`11710|가락동|${i}`, [2000, 1, 1, 1, '202610', 1, [], '한 단지']])); check('한 단지가 지번 여러 개로 실려 있어도 화면에서 단지 수로 세지 않음', K.around({ u: al, g: {} }, '11710', '가락동') === null);
+    for (const m of ['202600', '202613', '199912', '20261', '2026100']) check('기준 달이 아닌 값은 쓰지 않음 ' + m, ar({ [m]: [2000, 9] }, { [m]: [2000, 9] }) === null && K.cmp(Object.assign({}, o, { ym: m }), { g: { '11710': { [m]: [2000, 9] } } }, '송파구') === null);
+    DJ['없는단지'] = { sd: 's11', code: '11710', dong: '가락동', jibun: '5', apt: '없는단지' }; const z = await A.answer('없는단지 관리비 얼마예요?', E); check('어림 답에도 기준 달·단지 수·추정', z.est === 1 && /2026년 11월에 부과된 송파구 단지 9곳의 가운데값/.test(z.say) && /추정/.test(z.say) && /2026년 11월 부과분/.test(z.card.asOf), z); delete DJ['없는단지']; }
   const a1b = await A.answer('헬리오시티 34평 관리비', E);
   check('평형을 말하면 그 면적으로 어림', /전용 84㎡/.test(a1b.say) && a1b.card.nums[1].k === '전용 84㎡ 한 달 어림', a1b.card.nums);
   const a2 = await A.answer('관리비 얼마 나와요?', E);
