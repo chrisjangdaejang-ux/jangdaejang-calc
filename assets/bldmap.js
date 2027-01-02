@@ -563,7 +563,8 @@ body.bm .mwrap{background:#EEF1F4}
             <div class="p">${esc(BC.won(x.amt))}<small>${up != null ? `${esc(BC.modeName(um, S.bs, x.k))} ${esc(BC.won(Math.round(up)))}` : ''}</small></div></li>`; }).join('')}</ol>${d.length > show.length ? `<button type="button" class="bm-more" id="bmMore">거래 ${(d.length - show.length).toLocaleString()}건 더 보기</button>` : ''}`
         : '<p class="bm-empty">이 조건에 맞는 거래가 없어요. 기간·조건을 넓혀 보세요.</p>';
       const ck = d.filter(x => x.k === 'g').length > d.filter(x => x.k === 'c').length ? 'g' : 'c';
-      html += `<div class="bm-acts"><a href="${esc(SITE + 'mine/?t=c&cg=' + encodeURIComponent(o.g) + '&ck=' + ck)}" data-track="bmap_to_comm">${esc(sggName(o.g))} 상가·건물 시세 흐름 보기 ›</a>
+      const TLh = window.JDJ_TLIST, dh = TLh && TLh.href ? TLh.href(ck === 'g' ? 'bldg' : 'comm', { g: o.g, gu: String(sggName(o.g) || '').split(' ').pop(), dong: o.dong }) : '';   // 시·군·구 전체가 아니라 이 동의 같은 종류 거래로(대표 1/2)
+      html += `<div class="bm-acts">${dh ? `<a href="${esc(SITE + dh)}" data-track="bmap_to_dong">${esc(o.dong)} ${ck === 'g' ? '통건물' : '구분상가·사무실'} 거래·그래프 보기 ›</a>` : ''}
         ${landOn() ? `<a class="ghost" href="${esc(SITE + 'map/?k=land&g=' + encodeURIComponent(o.g))}" data-track="bmap_to_landmap">이 동네 땅 거래 보기 ›</a>` : ''}${share}</div>
         <p class="bm-src">자료: ${esc(IDX.src.trade)} · ${esc(ymL(f.doc.to))} 계약분까지 · 해제 신고 거래는 뺐어요.${S.yr === 0 ? ` 기간은 ${esc(sggName(o.g))} 마지막 계약일부터 최근 3개월이고, 가운데값을 낼 거래가 5건보다 적은 동은 최근 1년이에요(지도 동 말풍선·내 비서와 같은 기준).` : ''} 가운데값은 직거래까지 넣고 일부 지분만 사고판 지분 거래만 빼고 계산했어요. 단가 = 거래 금액 ÷ 면적(통건물 대지 기준은 건물값이 섞여 있어요).${x0est(d)}</p></div>`;
     }
