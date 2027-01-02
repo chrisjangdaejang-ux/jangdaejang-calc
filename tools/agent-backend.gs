@@ -15161,6 +15161,8 @@ function pushSheet() { return uSheet(SH_PUSH, PUSHH); }
 function pushRows(sh) { const n = sh.getLastRow(); return n < 2 ? [] : sh.getRange(2, 1, n - 1, PUSHH.length).getValues(); }
 function pushTok(b) { const t = PropertiesService.getScriptProperties().getProperty('PUSH_TOKEN') || ''; return t.length >= 24 && String(b.tok || '') === t; }
 function pushCodes(g) { return (Array.isArray(g) ? g : []).map(String).filter((c, i, a) => /^\d{5}$/.test(c) && a.indexOf(c) === i).slice(0, 3); }
+/** 오늘 소식이 있는 지역 목록(보내는 쪽이 줌) — 기기가 고르는 관심 지역(pushCodes, 3곳까지)과 달리 전국을 모두 봄. 여기에 3곳 제한이 걸려 네 번째 지역부터 웹 중요 알림이 안 갔음(1/2) */
+function pushWant(g) { return (Array.isArray(g) ? g : []).map(String).filter((c, i, a) => /^\d{5}$/.test(c) && a.indexOf(c) === i).slice(0, 300); }
 function pushDispatch(b) {
   try {
     if (b.action === 'pushList') return pushTok(b) ? pushList(b) : { ok: false, err: 'auth' };
@@ -16359,7 +16361,7 @@ function ownerSendWatch(nowD) {
 /** GitHub Actions 가 읽기: mode 'm'(아침 — 아침 알림 켠 기기 전부) | 'u'(중요 — g 코드와 겹치는 기기만). 한 번에 n개(최대 5000)씩 off 부터 */
 function pushList(b) {
   try { pushPrune(); } catch (e) {}
-  const rows = pushRows(pushSheet()), want = pushCodes(b.g), off = Math.max(0, Number(b.off) || 0), n = Math.min(5000, Math.max(1, Number(b.n) || 1000));
+  const rows = pushRows(pushSheet()), want = pushWant(b.g), off = Math.max(0, Number(b.off) || 0), n = Math.min(5000, Math.max(1, Number(b.n) || 1000));
   const pick = rows.filter(r => b.mode === 'u' ? String(r[3] || '').split(',').some(c => want.indexOf(c) >= 0) : Number(r[2]) === 1);
   const sent = pushSentMap()[b.mode === 'u' ? 'u' : 'm'] === ymd(new Date()) ? ymd(new Date()) : '';   // v86 오늘 이미 보냈으면 push-wake 가 건너뜀
   return { ok: true, total: pick.length, sent: sent, items: pick.slice(off, off + n).map(r => ({ id: String(r[0]).slice(1), e: String(r[1]).replace(/^'/, '') })) };

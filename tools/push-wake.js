@@ -77,7 +77,7 @@ async function main() {
   const webpush = require('web-push');
   const acc = { ok: [], gone: [], err: 0 }; let off = 0, total = 0, listed = false;
   for (;;) {
-    const L = await post(api, { action: 'pushList', tok, mode, g: codes.slice(0, 50), off, n: 1000 });
+    const L = await post(api, { action: 'pushList', tok, mode, g: codes.slice(0, 300), off, n: 1000 });
     if (!L || !L.ok) { console.log('목록 읽기 실패: ' + (L && L.err || '응답 없음')); break; }
     listed = true; total = L.total; const items = L.items || []; if (!items.length) break;
     for (let i = 0; i < items.length; i += 20) {
