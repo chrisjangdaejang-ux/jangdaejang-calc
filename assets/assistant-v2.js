@@ -1037,7 +1037,7 @@
       /* 핵심 숫자 보장(8회차 숫자 결합 10턴 — s120·s161 '적당한 가격이야?'·c0-1 '시세 어때?': 표에는 지역 대표값이 있는데 AI 글 첫 문단에 기간 가운데값·거래 수가 없음):
          가격 판단(price_check 지역 비교)·시세 질문 흐름(region_rep) 결과의 맨 위 기간 줄(거래 수·거래가 가운데값·실제 날짜)이 첫 문단에 없으면 그 줄을 한 문장으로 첫 문단 뒤에(값은 도구 표 그대로 — 지어낸 숫자 없음) */
       { const AF1 = root.JDJ_FACTS || (typeof require === 'function' ? (() => { try { return require('./asst-facts.js'); } catch (e) { return null; } })() : null);
-        let key = null;
+        let key = null, keyAuto = false;
         const presaleOnly = PK && PK.show.length === 1 && PK.show[0].args.kind === 'presale';   // AI 가 분양권 실거래로 답함
         if (AF1 && AF1.factsOf) for (const x of (r.results || used)) { if (!x || !x.r || !x.r.ok || !x.r.value || hidden(x)) continue;
           if (((x.tool === 'price_check' && x.r.value.fallback === 'area') || (x.tool === 'area_trades' && /(시세|얼마|가격|적당|싼\s*거|비싼|어때|나왔는데)/.test(String(t || '')) && !PERIOD_SAID.test(String(t || ''))) || (presaleOnly && x === PK.show[0])) && Array.isArray(x.r.tradeTables)) {   // 분양권 실거래 질문도(10회차 qa0110·qa0810 — 첫 문단이 '나눠 봤어요'뿐)   // 지역 실거래 표(area_trades)로 답한 시세·가격 판단도(8회차 LOCAL s161 — 같은 질문이 area_trades 경로로도 감)
@@ -1060,14 +1060,14 @@
           const sd1 = rg1 ? emdOf(rg1) : [], ai1 = results.find(x => x && !x.auto && x.r && x.r.ok && x.args && x.args.dong && typeof x.args.dong === 'string'), dg1 = sd1.length === 1 ? sd1[0].dong : !sd1.length && ai1 ? ai1.args.dong : '', many1 = sd1.length > 1;
           if (kd1 && rg1 && !many1) { let r4 = null; try { r4 = await T.run({ id: 'v2key', tool: 'area_trades', args: Object.assign({ kind: kd1, deal: RENTQ ? 'rent' : 'sale', region: rg1 }, dg1 ? { dong: dg1 } : {}) }, EV); } catch (e) { r4 = null; }
             const st = r4 && r4.ok && Array.isArray(r4.tradeTables) ? r4.tradeTables.find(g => g && Array.isArray(g.months) && Array.isArray(g.rows) && g.rows.length) : null;
-            if (st) { const lab = String(st.rows[0][0] || '').split('\n')[0].trim(); key = AF1.factsOf('area_trades', { ok: true, tradeTables: [Object.assign({}, st, { rows: [st.rows[0]] })] }).filter(f => f.t.indexOf(lab) === 0); } } }
+            if (st) { keyAuto = true; const lab = String(st.rows[0][0] || '').split('\n')[0].trim(); key = AF1.factsOf('area_trades', { ok: true, tradeTables: [Object.assign({}, st, { rows: [st.rows[0]] })] }).filter(f => f.t.indexOf(lab) === 0); } } }
         const nz = z => String(z || '').replace(/[\s,]/g, '');
         /* 말한 동·읍·면·리의 값이 아니면 덧붙이지 않음 — 덧붙는 문장이 모두 지나는 한 곳(1/2: '북구 금곡동 가장 비싼 상가'에 북구 전체 가운데값이 붙던 것) */
         const saidE = (() => { const L = new Map(); (r.results || used).forEach(x => { if (x && x.args && typeof x.args.region === 'string') emdOf(x.args.region).forEach(z => L.set(z.code + z.dong, z)); }); return [...L.values()]; })();
         const scopeOk = f => !saidE.length || saidE.some(z => AREQ.emdIn(z, { dong: String((f && f.kind) || '') }));
-        const senOf = ky => { const med = ky && ky.find(f => /거래가 가운데값$/.test(f.t)), cnt = ky && ky.find(f => /거래 수$/.test(f.t)); if (!med || !scopeOk(med)) return null;
+        const senOf = ky => { const med = ky && ky.find(f => /거래가 가운데값$/.test(f.t)), cnt = ky && ky.find(f => /거래 수$/.test(f.t)); if (!med) return null; const wideE = scopeOk(med) ? '' : saidE.map(z => z.dong).join('·'); if (wideE && keyAuto) return null;   // 화면이 덧붙인 조회의 넓은 값은 쓰지 않음. AI 가 그 동으로 불렀는데 자료가 구까지뿐이면 그 동만의 값이 아님을 밝힘
           const lab = med.t.replace(/\s*거래가 가운데값$/, ''), sp = (/(\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약)/.exec(med.s) || [])[1] || '', nb = (/([\d,]+건)/.exec(med.s) || [])[1] || '', kd = String(med.kind || '').replace(/\s+·\s+/g, ' ').trim();
-          return { v: med.v, sen: `${kd ? kd + ' ' : ''}${lab}${sp ? `(${sp})` : ''} 거래는 ${cnt ? cnt.v : nb}이고, 거래가 가운데값은 ${med.v}${nb && cnt && nz(nb) !== nz(cnt.v) ? `(${nb} 기준)` : ''}이에요.` }; };
+          return { v: med.v, sen: `${wideE ? `${wideE}만 따로 나온 값이 없어 더 넓은 지역으로 봤어요. ` : ''}${kd ? kd + ' ' : ''}${lab}${sp ? `(${sp})` : ''} 거래는 ${cnt ? cnt.v : nb}이고, 거래가 가운데값은 ${med.v}${nb && cnt && nz(nb) !== nz(cnt.v) ? `(${nb} 기준)` : ''}이에요.` }; };
         const topOf = x => { const st = AF1 && AF1.factsOf && x.r.tradeTables.find(g => g && Array.isArray(g.months) && Array.isArray(g.rows) && g.rows.length); if (!st) return null;
           const lab = String(st.rows[0][0] || '').split('\n')[0].trim(); return AF1.factsOf('area_trades', { ok: true, tradeTables: [Object.assign({}, st, { rows: [st.rows[0]] })] }).filter(f => f.t.indexOf(lab) === 0); };
         /* 분양권과 다른 종류 표를 나란히 붙이는 답: 종류마다 이름·지역·기간을 붙인 한 줄씩(본문에 그 가운데값이 없을 때만) — 한쪽 값만 말해 다른 쪽 값처럼 읽히지 않게(#919) */
