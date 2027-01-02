@@ -38,7 +38,8 @@
   function reduce(rows, src, g, o, W) {
     const K = KIND[o.kind], PY = TLX().PY, lease = K.lease, pp = /^pp/.test(o.metric), low = /lo$/.test(o.metric), dl = S(o.dong).split(',').map(x => x.trim()).filter(Boolean).concat(o.dongs ? Array.from(o.dongs) : []);
     const area = r => +r[K.ub] || 0, val = lease === 'w' ? r => r.mon : lease ? r => r.dep : r => r.amt, unit = r => area(r) > 0 ? val(r) * PY / area(r) : 0;
-    const gk = r => K.named && (r.name || r.jibun) && src !== 'hrent' ? [g, r.dong, r.jibun, r.name].join('|') : [g, r.dong].join('|');
+    const rd = r => TLX().rowDong(r);   // 건물을 가르는 이름: 새 연도 파일은 읍·면과 리가 따로라 리까지 넣음(같은 지번·이름이 다른 리에 있으면 다른 건물, 1/2 Codex)
+    const gk = r => K.named && (r.name || r.jibun) && src !== 'hrent' ? [g, rd(r), r.jibun, r.name].join('|') : [g, rd(r)].join('|');
     const DP = dl.length ? TLX().dongPlan(rows.map(r => TLX().rowDong(r)), dl) : null;   // 리를 물었는데 자료가 읍·면까지면 그 읍·면 전체(밝힘)
     const base = [];   // 종류·지역·면적 조건에 맞는 계약(기간은 아래에서)
     for (const r of rows) {
@@ -59,15 +60,15 @@
         const k = gk(r), v = V.get(k); if (v) { v.n++; if (r.date > v.last) v.last = r.date; } else V.set(k, { k, n: 1, last: r.date, r });
         if (pp && !(unit(r) > 0)) { out.noArea++; continue; }
         /* 같은 날·같은 집 크기·같은 금액이면 한 줄로 묶고 건수를 적음(새 아파트를 한꺼번에 계약한 경우) — 계약 건수(deals)는 모두 셈 */
-        const M = r.share && shOut ? SH : A, kk = [r.share ? 1 : 0, r.date, r.dong, r.jibun, r.name, r.sub, r.area, r.land, r.amt, r.dep, r.mon, r.direct].join('|'), q = M.get(kk);
+        const M = r.share && shOut ? SH : A, kk = [r.share ? 1 : 0, r.date, rd(r), r.jibun, r.name, r.sub, r.area, r.land, r.amt, r.dep, r.mon, r.direct].join('|'), q = M.get(kk);
         if (q) { q.same++; if (r.floor != null && q.floors.indexOf(r.floor) < 0) q.floors.push(r.floor); } else M.set(kk, { r, same: 1, floors: r.floor != null ? [r.floor] : [] });
       }
       const top = (M, n) => Array.from(M.values()).sort((a, b) => score(b.r) - score(a.r) || (a.r.date < b.r.date ? 1 : a.r.date > b.r.date ? -1 : 0)).slice(0, n).map(x => {
-        const r = x.r, same = base.filter(z => z !== r && z.name === r.name && z.dong === r.dong && z.jibun === r.jibun && r.name && z.date >= W.y.from && Math.abs(z.area - r.area) <= r.area * 0.03 && !z.share).map(val), sm = same.length >= 3 ? med(same) : 0, u = unit(r);
+        const r = x.r, same = base.filter(z => z !== r && z.name === r.name && rd(z) === rd(r) && z.jibun === r.jibun && r.name && z.date >= W.y.from && Math.abs(z.area - r.area) <= r.area * 0.03 && !z.share).map(val), sm = same.length >= 3 ? med(same) : 0, u = unit(r);
         const odd = r.share || lease ? '' : sm > 0 && (val(r) > sm * 1.6 || val(r) < sm * 0.6) ? `같은 집 크기 최근 거래 가운데값(${won(sm)})의 ${(Math.round(val(r) / sm * 10) / 10)}배` : !sm && un >= 10 && um > 0 && u > 0 && (u > um * 10 || u < um * 0.1) ? `${K.un} 3.3㎡당 값이 이 시·군·구 보통 값(${won(um)})의 ${u > um ? Math.round(u / um) + '배' : (u / um * 100 < 1 ? '1%도 안 됨' : Math.round(u / um * 100) + '%')}` : '';
         return Object.assign({}, r, r.ri ? { dong: TLX().rowDong(r) } : {}, { g, src, v: val(r), u, s: score(r), same: x.same, floors: x.floors, odd, key: gk(r) });
       });
-      out.top = top(A, KEEP); out.shareOut = Array.from(SH.values()).reduce((n, x) => n + x.same, 0); out.whole = top(new Map(Array.from(A).filter(x => !x[1].r.share)), 1);   /* 지분 거래도 순위에 넣고 표시(대표 12/19·12/21 — 빼지 않음). 다만 면적 칸이 '산 몫'이 아닌 종류의 3.3㎡당은 계산이 안 되므로 건수만 밝힘 */ out.vol = Array.from(V.values()).map(v => ({ key: v.k, g, src, n: v.n, last: v.last, dong: v.r.dong, jibun: K.named ? v.r.jibun || '' : '', name: K.named && src !== 'hrent' ? v.r.name || '' : '', area: v.r.area }));
+      out.top = top(A, KEEP); out.shareOut = Array.from(SH.values()).reduce((n, x) => n + x.same, 0); out.whole = top(new Map(Array.from(A).filter(x => !x[1].r.share)), 1);   /* 지분 거래도 순위에 넣고 표시(대표 12/19·12/21 — 빼지 않음). 다만 면적 칸이 '산 몫'이 아닌 종류의 3.3㎡당은 계산이 안 되므로 건수만 밝힘 */ out.vol = Array.from(V.values()).map(v => ({ key: v.k, g, src, n: v.n, last: v.last, dong: rd(v.r), jibun: K.named ? v.r.jibun || '' : '', name: K.named && src !== 'hrent' ? v.r.name || '' : '', area: v.r.area }));
       return out;
     };
     const res = { g, dp: DP && { wide: DP.wide, part: DP.part }, m: cut(W.m), y: W.y.from < W.m.from ? cut(W.y) : null, rep: [] };
@@ -77,7 +78,7 @@
         const nm = K.named && src !== 'hrent', k = nm ? gk(r) + '|' + Math.round(r.area || 0) : gk(r); if (!nm && !(unit(r) > 0)) continue; const q = M.get(k); if (q) q.push(r); else M.set(k, [r]); }
       for (const L of M.values()) { const nm = K.named && src !== 'hrent'; if (L.length < (nm ? 2 : 3)) continue; const r = L[0], v = med(L.map(val)), us = L.map(unit).filter(x => x > 0), u = us.length ? med(us) : 0;
         if (nm && ((o.pMin && v < o.pMin) || (o.pMax && v > o.pMax))) continue; if (pp && !(u > 0)) continue;
-        res.rep.push({ key: gk(r), g, src, dong: r.dong, jibun: nm ? r.jibun || '' : '', name: nm ? r.name || '' : '', area: nm ? r.area : 0, v: nm ? v : 0, u, n: L.length, last: L.reduce((m, x) => x.date > m ? x.date : m, ''), s: (low ? -1 : 1) * (pp || !nm ? u : v) }); }
+        res.rep.push({ key: gk(r), g, src, dong: rd(r), jibun: nm ? r.jibun || '' : '', name: nm ? r.name || '' : '', area: nm ? r.area : 0, v: nm ? v : 0, u, n: L.length, last: L.reduce((m, x) => x.date > m ? x.date : m, ''), s: (low ? -1 : 1) * (pp || !nm ? u : v) }); }
       res.rep.sort((a, b) => b.s - a.s); res.rep = res.rep.slice(0, 20);
     }
     return res;

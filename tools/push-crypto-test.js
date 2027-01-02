@@ -44,7 +44,7 @@ function device() {
 
   /* 실제 서비스 워커의 omPayload */
   const SW = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), ev = {};
-  const ctx = { console, URL, TextEncoder, crypto: crypto.webcrypto, AbortSignal, setTimeout, clearTimeout, location: new URL('https://chrisjangdaejang-ux.github.io/jangdaejang-calc/sw.js'), importScripts() {}, caches: {}, indexedDB: {}, fetch: async () => ({ ok: false }) };
+  const ctx = { console, URL, TextEncoder, crypto: crypto.webcrypto, AbortSignal, setTimeout, clearTimeout, location: new URL('https://chrisjangdaejang-ux.github.io/jangdaejang-calc/sw.js'), importScripts(u) { if (/ack-queue/.test(u)) vm.runInContext(fs.readFileSync(path.join(ROOT, 'assets/ack-queue.js'), 'utf8'), ctx); }, caches: {}, indexedDB: {}, fetch: async () => ({ ok: false }) };
   ctx.self = { location: ctx.location, addEventListener: (n, f) => { ev[n] = f; }, registration: {}, clients: {} };
   vm.createContext(ctx); vm.runInContext(SW + '\n;globalThis.__omPayload = omPayload;', ctx);
 

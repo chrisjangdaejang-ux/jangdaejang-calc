@@ -12,7 +12,7 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const C = {};
-  const getJ = u => C[u] || (C[u] = fetch(DATA + u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(u); return r.json(); }).catch(e => { delete C[u]; throw e; }));
+  const getJ = u => C[u] || (C[u] = fetch(DATA + u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw Object.assign(new Error(u), { status: r.status }); return r.json(); }).catch(e => { delete C[u]; throw e; }));
   let M, V, R, VX = null, DOC = null, H = null, RD = null, RH = null, CUR = null, inited = false;
   const S = { si: 0, g: '', d: '', key: '', span: 0 };
   const won = v => M.won(v), ymL = v => M.ymLabel(v), ymK = v => M.ymKo(v);
@@ -254,7 +254,7 @@
   function rentPanel(b) {
     const head = `<h2>전세·월세<small>국토교통부 전월세 신고 자료로 정리했어요. 원자료에는 동·호수 같은 개인정보가 없어요.</small></h2>`;
     let lists;
-    if (!RD) lists = `<p class="note" id="vlRentWait">${RD === false ? '전월세 계약 목록을 불러오지 못했어요. 아래 \'이 빌라 전월세 시세 자세히 보기\'에서 확인해 주세요.' : '이 건물 전월세 계약을 불러오는 중이에요…'}</p>`;
+    if (!RD || RD.none) lists = `<p class="note" id="vlRentWait">${RD && RD.none ? '이 시·군·구는 공개된 빌라 전월세 신고 자료가 없어요.' : RD === false ? '전월세 계약 목록을 불러오지 못했어요. 아래 \'이 빌라 전월세 시세 자세히 보기\'에서 확인해 주세요.' : '이 건물 전월세 계약을 불러오는 중이에요…'}</p>`;
     else {
       const c = V.contracts(CUR.rows);
       const jl = c.j.length ? c.j : (b.jl || []).map(t => { const s = String(t[0]); return { date: `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6, 8)}`, area: t[1], floor: t[2], dep: t[3], ct: ['신규', '갱신', ''][t[4]] || '' }; });
@@ -366,12 +366,14 @@
     $('vlLg').innerHTML = `<span><i></i>매매</span>${h.jl ? '<span><i class="j"></i>전세</span><span><i class="r"></i>전세가율(아래 작은 그래프)</span>' : ''}${gu ? `<span><i class="g"></i>${esc(gu.name)} 전체</span>` : ''}<span><i class="gap"></i>거래가 없던 기간</span>`;
     $('vlCB').innerHTML = `각 달 값 = 그 달까지 3개월 실거래 ㎡당 가격 중간값 × 전용 ${CUR.area}㎡.${h.jl ? ` 전세는 월세 없는 순수 전세만 써요. 이 건물 ${esc(h.jl.band)} 평형(전용 ${h.jl.area}㎡) 계약의 3개월 보증금 중간값을 전용 ${CUR.area}㎡로 환산했어요.` : ''}${gu ? ` 회색 점선은 ${esc(gu.name)} 전체의 3개월 매매 ㎡당 가격 중간값을 같은 전용으로 환산한 값이에요(거래가 충분한 달만).` : ''}`;
   }
+  /** 파일이 없다는 답(404)만으로는 잠깐의 장애인지 정말 자료가 없는 곳인지 모름 → 공개 색인(rent/index)에 그 시·군·구가 있고 빌라 건수(k.v)가 없을 때만 '자료 없음'(전국에서 울릉군 한 곳, 1/2 ChatGPT #1069). 색인을 못 받았거나 건수가 있으면 '못 불러옴'이라 다음에 다시 받음 */
+  const noRent = g => getJ('rent/index.json').then(I => { const x = I && I.sgg && I.sgg[g]; return !!(x && x.k && typeof x.k === 'object' && !(+x.k.v > 0)); }).catch(() => false);
   /** 전월세 자료(구 파일이 커서 건물을 고른 뒤 받음) → 전월세 칸·차트 전세 선 다시 그림 */
   async function loadRent(b) {
     if (RD) return;
     const g = S.g;
     try {
-      const [rd, rh] = await Promise.all([getJ('rent/v/' + g + '.json'), getJ('rent/v/h/' + g + '.json').catch(() => null)]);
+      const [rd, rh] = await Promise.all([getJ('rent/v/' + g + '.json').catch(async e => { if (e && e.status === 404 && await noRent(g)) return { none: 1, units: [], to: '' }; throw e; }), getJ('rent/v/h/' + g + '.json').catch(() => null)]);
       if (S.g !== g) return;
       RD = rd; RH = rh;
     } catch (e) { if (S.g === g) RD = false; }
