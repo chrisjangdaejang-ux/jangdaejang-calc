@@ -996,7 +996,7 @@
         return { msgs: [failMsg(why, text, t)], hst: hst || null, trace: { v2: 1, v2fail: why, v2try: tries, live: false, tools: [], won: (r && +r.won) || 0 } };
       }
       /* 한 길로 답한 질문: 코드가 만든 글만 내보냄(AI 글은 쓰지 않음) */
-      if (OP) { const z = used.filter(x => x && x.tool === 'question_frame' && x.r && x.r.ok && x.r.op).pop(); if (z) { const q = z.r.op; OPQ = q.q; return { msgs: [{ who: 'bot', hy: { kind: 'ai', v2: 1, op: 1, links: [], t: q.text, places: q.places, asOf: z.r.asOf ? [z.r.asOf + ' · 국토교통부 실거래(집예보 집계)'] : [], src: z.r.src || [] } }], hst: hst || null, trace: { v2: 1, op: 1, live: true, state: q.state, tools: used.map(x => x.tool), won: (r && +r.won) || 0 } }; } }
+      if (OP) { const z = used.filter(x => x && x.tool === 'question_frame' && x.r && x.r.ok && x.r.op).pop(); if (z) { const q = z.r.op; OPQ = q.q; return { msgs: [{ who: 'bot', hy: { kind: 'ai', v2: 1, op: 1, links: q.links || [], t: q.text, places: q.places, asOf: z.r.asOf ? [z.r.asOf + ' · 국토교통부 실거래(집예보 집계)'] : [], src: z.r.src || [] } }], hst: hst || null, trace: { v2: 1, op: 1, live: true, state: q.state, tools: used.map(x => x.tool), won: (r && +r.won) || 0 } }; } }
       if (r.results) r.results = asRun(r.results);
       const results = (r.results || used).filter(x => !(x && x.r && x.r.dup));   // 같은 호출 되풀이(dup)는 결과에서 뺌 — 표·근거·다음 턴 자료는 첫 결과로
       let rs = results.map(x => x && x.r).filter(Boolean);

@@ -46,6 +46,12 @@
     const why = p.avg || k === 'land' && !j ? '동네 평균' : masked(j) || !j ? '지번 비공개' : !p.gu ? '시·군·구 확인 중' : '단지 화면 없음';
     return { href: '', why, area: h && d ? h : '' };
   }
+  /** place → 답에 쓴 기간(from·to) 그대로의 거래 목록 { href, t } — trades/ 가 기간을 읽음. 이름 링크(linkOf = 그 부동산 상세)와 따로 둔 '이 기간 거래 보기'용.
+      지번이 확실할 때만 이름·지번까지(분양권은 지번 자료가 없어 이름까지), 아니면 동까지만 잇고 '동네 거래'라고 적음 — 이름이 같은 다른 지번이 섞이지 않게 */
+  const LEASE = { apt: 'rent', offi: 'orent', villa: 'vrent', house: 'hrent', hrent: 'hrent' };
+  function dealsOf(p) { const no = { href: '', t: '' }, T = tl(), D8 = /^\d{8}$/; if (!p || !T || !T.href || !D8.test(S(p.from)) || !D8.test(S(p.to)) || !G5.test(S(p.g))) return no; const rent = p.deal === 'j' || p.deal === 'w', k = rent ? LEASE[S(p.k)] : TLK[S(p.k)] || S(p.k); if (!k || !T.KINDS[k]) return no;
+    const d = S(p.d), own = !!d && (k === 'presale' ? !!S(p.n) : open(p.j) && k !== 'indu'), h = T.href(k, { g: S(p.g), gu: S(p.gu).split(' ').pop(), dong: d, name: own ? S(p.n) : '', exact: own && S(p.n) ? 1 : 0, j: own && k !== 'presale' ? S(p.j) : '', from: S(p.from), to: S(p.to) });
+    return { href: h, t: own ? `${[d, S(p.n)].filter(Boolean).join(' ')} 거래` : `${d || S(p.gu)} 동네 거래` }; }
   /** 도구 결과에 주소 붙이기: r.places(표 줄 순서) → r.tbl.hrefs·paddrs. 도구가 이미 준 주소는 그대로 */
   function wire(r) {
     const P = r && Array.isArray(r.places) ? r.places : null, T = r && r.tbl; if (!P || !T || !Array.isArray(T.rows)) return r;
@@ -159,7 +165,7 @@
       W.setTimeout(go, 150); };
     go();
   }
-  const API = { rowHref, bandOf, uniqueId, clash, wrapText, backMount, nameCell, linkOf, wire, compact, match, wrap, masked };
+  const API = { rowHref, bandOf, uniqueId, clash, wrapText, backMount, nameCell, linkOf, dealsOf, wire, compact, match, wrap, masked };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_PLINK = API;
 })(typeof window !== 'undefined' ? window : globalThis);

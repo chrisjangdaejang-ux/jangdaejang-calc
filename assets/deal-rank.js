@@ -46,6 +46,7 @@
       if (lease ? !(lease === 'j' ? r.mon === 0 && r.dep > 0 : r.mon > 0) : !(r.amt > 0)) continue;
       if ((DP && !DP.hit.has(TLX().rowDong(r))) || (o.jimok && r.sub !== o.jimok) || (o.keys && !o.keys.has([g, r.dong, r.jibun || ''].join('|')))) continue;
       if ((o.aMin && !(r.area >= o.aMin)) || (o.aMax && !(r.area <= o.aMax))) continue;
+      if ((o.lMin && !(r.land >= o.lMin)) || (o.lMax && !(r.land > 0 && r.land <= o.lMax))) continue;   // 대지 면적(단독·건물·공장)
       base.push(r);
     }
     if (o.small) { const n = new Map(), y = base.filter(r => r.date >= W.y.from && r.date <= W.y.to); y.forEach(r => n.set(gk(r), (n.get(gk(r)) || 0) + 1)); const ok = r => { const k = gk(r), h = o.small.get(k); return h > 0 ? h <= 30 : (n.get(k) || 0) <= 4; }; for (let i = base.length - 1; i >= 0; i--) if (!ok(base[i])) base.splice(i, 1); }
