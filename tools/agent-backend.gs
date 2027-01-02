@@ -16160,7 +16160,7 @@ function pushArrPlan(A, now) {
   const cut = pushKeepFrom(now), far = kDay(now - LAT_KEEP_DAYS * 864e5), G = {}, c = {}, one = {}, stay = [], row = r => [kCell(r[0]), r[1], r[2], Number(r[3]) || 0, r[4], r[5]].join('|');
   A.forEach(r => { const d = kCell(r[0]), q = [d, r[1], r[2], r[5]].join('|'), at = Number(r[3]) || 0; if (!r[1]) return; if (d >= cut) { const w = q + '|' + r[4]; if (!one[w]) stay.push(r); one[w] = 1; } else if (d >= far && at && (r[4] === 'rx' || r[4] === 'shown') && !(G[q] && G[q][3] <= at)) G[q] = [d, r[1], r[2], at, 'rx', r[5]]; });
   const arr = Object.keys(G).map(q => G[q]).sort((x, y) => y[3] - x[3]).filter(r => (c[r[1] + r[2]] = (c[r[1] + r[2]] || 0) + 1) <= 2).reverse(), ok = {}; arr.forEach(r => { ok[row(r)] = 1; });
-  const over = A.map(r => { if (!r[1] || kCell(r[0]) >= cut) return false; const k = row(r), y = ok[k] === 1; if (y) ok[k] = 2; return !y; });
+  const over = A.map(r => { if (!r.some(v => v !== '' && v != null) || kCell(r[0]) >= cut) return false; const k = row(r), y = ok[k] === 1; if (y) ok[k] = 2; return !y; });
   return { V: arr.concat(stay), arr: arr.filter(r => ok[row(r)] === 1), over: over };   // arr: 아직 옮겨 적지 않은 도착 줄
 }
 function pushArrRows() { const sh = book().getSheetByName(SH_ARR), n = sh ? sh.getLastRow() : 0; return n > 1 ? sh.getRange(2, 1, n - 1, ARRH.length).getValues() : []; }
@@ -16191,14 +16191,14 @@ function pushOverdue(P, now) {
   const o = { n: 0, k: {}, ac: {}, om: 0, all: 0 }, far = kDay(now - LAT_KEEP_DAYS * 864e5), of = {}, dev = k => /^k[a-f0-9]{32}$/.test(String(k));
   const acct = a => { a = String(a || ''); return PUSH_ACCT.test(a) ? a : !a || a === 'lost' || /^d[a-f0-9]{32}$/.test(a) ? '' : '?'; };   // ''= 로그인 안 함 · '?' = 깨짐
   const know = (k, a) => { if (dev(k)) { of[k] = of[k] || {}; if (acct(a)) of[k][acct(a)] = 1; } };
-  const left = (ks, a) => { const A = acct(a), V = ks.filter(dev); o.n++; V.forEach(k => { o.k[k] = 1; }); if (A && A !== '?') o.ac[A] = 1; else if (A || !V.length && ks.some(k => k)) o.all = 1; };
+  const left = (ks, a) => { const A = acct(a), me = /^d[a-f0-9]{32}$/.test(String(a)) ? ['k' + String(a).slice(1)] : [], V = me.concat(ks.filter(dev)); o.n++;   /* me: 로그인 안 한 사람은 'd+기기번호'로 적힘 */ V.forEach(k => { o.k[k] = 1; }); if (A && A !== '?') o.ac[A] = 1; else if (A || !V.length && ks.some(k => k)) o.all = 1; };
   try {
     SpreadsheetApp.flush(); const read = (nm, w) => { const sh = book().getSheetByName(nm), n = sh ? sh.getLastRow() : 0; return n > 1 ? sh.getRange(2, 1, n - 1, w).getValues() : []; }, cut = 'daily-' + far.replace(/-/g, ''), any = r => r.some(v => v !== '' && v != null);
     read(SH_2ND, S2H.length).forEach(r => { const ks = [String(r[2] || ''), String(r[8] || '')]; ks.forEach(k => know(k, r[1])); if (any(r) && kCell(r[0]) < far) left(ks, r[1]); });
     read(SH_DYC, DYCH.length).forEach(r => { know(r[1], r[5]); if (any(r) && String(r[0]).slice(0, 14) < cut) left([String(r[1] || '')], r[5]); });
     const L = ownerTestLedger(P), own = ownerAdminAccts(); if (!Array.isArray(L)) { o.n++; o.om = 1; } else L.forEach(e => { if (!e) return; const ks = (Array.isArray(e.to) ? e.to : e.to ? [e.to] : []).concat(e.dev || []).map(x => 'k' + x); ks.forEach(k => know(k, e.ac)); if (e.at < now - 7 * 864e5 && (ks.length || e.ac)) { o.n++; o.om = 1; ks.filter(dev).forEach(k => { o.k[k] = 1; }); own.concat(PUSH_ACCT.test(String(e.ac || '')) ? [e.ac] : []).forEach(a => { o.ac[a] = 1; }); } });   // 대표 장부의 주인은 언제나 대표(운영자)
     read(SH_PUSH, PUSHH.length).forEach(r => know(String(r[0]), r[9]));
-    const A = pushArrRows(); pushArrPlan(A, now).over.forEach((x, i) => { if (!x) return; const k = String(A[i][1]); o.n++; if (k === 'pv') o.om = 1; else if (!dev(k) || !of[k]) o.all = 1; else o.k[k] = 1; });
+    const A = pushArrRows(); pushArrPlan(A, now).over.forEach((x, i) => { if (!x) return; const k = String(A[i][1]); o.n++; if (!k) return; if (k === 'pv') o.om = 1; else if (!dev(k) || !of[k]) o.all = 1; else o.k[k] = 1; });
     Object.keys(o.k).forEach(k => { const a = Object.keys(of[k] || {}), ok = a.filter(x => x !== '?'); ok.forEach(x => { o.ac[x] = 1; }); if (a.length && !ok.length) o.all = 1; });
   } catch (e) { o.n++; o.all = 1; }
   return o;
