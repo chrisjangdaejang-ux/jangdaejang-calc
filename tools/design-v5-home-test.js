@@ -18,6 +18,7 @@ const KST = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), YMD = KS
 const WK = fs.readdirSync(path.join(ROOT, 'weekly')).filter(d => /^\d{4}-\d\d$/.test(d)).sort().pop();   // 저장소에 실제로 있는 마지막 주
 /* 시험용 자료(실제 아님, 화면에 공개되지 않음) — 모양만 공개 자료와 같음 */
 const AREA = { v: 1, g: '11710', name: '송파구', sido: '서울', sd: '서울', date: KST, n: 2, nhi: 1, ndrop: 0, win: { t: '지난 24시간에 새로 올라온' }, trades: [], rents: [] };
+const AREA0 = Object.assign({}, AREA, { n: 0, nhi: 0, win: { t: { from: KST, to: KST } } }), M0 = { v: 1, date: KST, at: KST + 'T07:00:00+09:00', kr: { n: 0, nhi: 0, ndrop: 0 } };
 const FAKE = {
   'brief/market.json': { v: 1, date: KST, at: KST + 'T07:00:00+09:00', kr: { n: 21327, nhi: 1097, ndrop: 7776 } },
   'brief/index.json': { v: 1, date: KST, areas: [{ g: '11710' }] }, 'brief/qa.json': { v: 1, date: KST, mode: 'ok' }, 'brief/11710.json': AREA,
@@ -55,7 +56,7 @@ const MEASURE = () => {
       const R = Math.max(...rs.map(r => r.right)), L = Math.min(...rs.map(r => r.left)), B = Math.max(...rs.map(r => r.bottom)), T = Math.min(...rs.map(r => r.top));
       if (R > innerWidth + 1 || L < -1) out.push('글자가 화면 밖 ' + nm(e));
       if (e.closest('label,.jt-b')) continue;   // 읽기 전용 글 · 그림 모서리에 걸친 안 읽은 수
-      const box = e.closest('.h2-item,.h2-state,.h2-card,.h2-cont,.h2-ask,.h2-int,.h2-go nav>a,.h2-strat nav>*,.h2-kind nav>a,.h2-nr>a,.h2-dg>div,.h2-ts,.h2-ex button,.h2-b1,.h2-b2,.h2-dmore,.h2-talk,.h2-send,.jtab a');
+      const box = e.closest('.h2-item,.jst,.jst-re,.h2-card,.h2-cont,.h2-ask,.h2-int,.h2-go nav>a,.h2-strat nav>*,.h2-kind nav>a,.h2-nr>a,.h2-dg>div,.h2-ts,.h2-ex button,.h2-b1,.h2-b2,.h2-dmore,.h2-talk,.h2-send,.jtab a');
       if (box) { const b = box.getBoundingClientRect(); if (R > b.right + 1 || L < b.left - 1 || B > b.bottom + 2 || T < b.top - 2) out.push('글자가 칸 밖 ' + nm(e) + ' ⊄ ' + nm(box)); }
       for (let x = e; x && x !== document.body; x = x.parentElement) { const o = getComputedStyle(x); if (/hidden|clip/.test(o.overflowX) && x.scrollWidth > x.clientWidth + 1 && x.clientWidth > 2) { out.push('글자 잘림 ' + nm(x)); break; } }
       if (/^[\d,.]{4,}$/.test(n.textContent.trim()) && new Set(rs.map(r => Math.round(r.top))).size > 1) out.push('숫자가 두 줄로 쪼개짐 ' + nm(e));
@@ -89,7 +90,7 @@ const SCALE = S => { document.querySelectorAll('body, body *').forEach(e => { if
     p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) p.errs.push(m.text()); });
     p.on('response', r => { if (r.status() === 404 && r.url().includes('/jangdaejang-calc/')) p.errs.push('없는 파일 ' + r.url()); });
     await p.goto(base, { waitUntil: 'load' });
-    await p.waitForFunction(() => { const t = document.getElementById('h2Today'); return t && !t.querySelector('.h2-sk') && !document.querySelector('#h2NB .h2-sk'); }, null, { timeout: REAL ? 30000 : 8000 }).catch(() => p.errs.push('소식 칸이 채워지지 않음'));
+    await p.waitForFunction(() => { const t = document.getElementById('h2Today'); return t && !document.querySelector('#home2 .jst-load'); }, null, { timeout: REAL ? 30000 : 8000 }).catch(() => p.errs.push('소식 칸이 채워지지 않음'));
     await p.waitForTimeout(250); return p;
   };
   for (const w of WIDTHS) for (const [name, seed, cut, want] of STATES) {
@@ -120,9 +121,32 @@ const SCALE = S => { document.querySelectorAll('body, body *').forEach(e => { if
   await p.click('#h2Nr'); check('상가·건물·토지: 눌러서 셋 중 고르기', await p.evaluate(() => document.getElementById('h2Nr').getAttribute('aria-expanded') === 'true' && [...document.querySelectorAll('#h2NrP a')].map(a => a.textContent).join() === '상가,건물,토지'));
   await p.fill('#h2Q', '전세 만기 준비'); await Promise.all([p.waitForURL(/\/assistant\//, { timeout: 15000 }).catch(() => {}), p.press('#h2Q', 'Enter')]); check('질문 → 내 비서로(질문 글은 주소에 남기지 않음)', /\/assistant\//.test(p.url()) && !/[?&]q=/.test(p.url()), p.url());
   await p.context().close();
-  const e = await open(390, AREAS, true); e.context().__cut = false; await e.click('#h2Re');
-  await e.waitForFunction(() => !/불러오지 못했어요/.test(document.querySelector('.h2-int').innerText) && !document.querySelector('#h2Re'), null, { timeout: 15000 }).catch(() => {});
+  const e = await open(390, AREAS, true); e.context().__cut = false; await e.click('#h2Today .jst-re');
+  await e.waitForFunction(() => !/불러오지 못했어요/.test(document.querySelector('.h2-int').innerText) && !document.querySelector('#h2Today .jst-re, #h2Today .jst-load'), null, { timeout: 15000 }).catch(() => {});
   check('못 받음 → 다시 불러오기 → 소식', /송파구/.test(await e.innerText('#h2Today')), (await e.innerText('#h2Today')).slice(0, 200)); await e.context().close();
+  /* 네 상태: '새 소식이 없어요'는 필요한 자료를 모두 오늘 것으로 받고 계산도 끝났을 때만(ChatGPT #1078 반례 2건 + 나머지 경우) */
+  if (!REAL) {
+    const Y = new Date(Date.parse(KST) - 864e5).toISOString().slice(0, 10), ok = { A: AREA0, M: M0, Q: { v: 1, date: KST, mode: 'ok' } }, X = {};
+    const one = { jdj_asst: AREAS.jdj_asst };
+    for (const real of [false, true]) for (const [n, ch, want] of [   // real=false: 비서가 낸 소식이 하나도 없는 날 · true: 비서가 낸 소식 그대로
+      ['모두 오늘 것 · 0건', {}, 'none'], ['지역 자료가 어제 것', { A: Object.assign({}, AREA0, { date: Y }) }, 'fail'], ['지역 파일 못 받음', { A: null }, 'fail'], ['지역 수집 실패', { A: Object.assign({}, AREA0, { win: { t: { none: 1, st: 'fail', to: Y } } }) }, 'fail'],
+      ['지역 확인 지연', { A: Object.assign({}, AREA0, { win: { t: { none: 1, to: Y } } }) }, 'fail'], ['전국 자료 못 받음', { M: null }, 'fail'], ['전국 자료가 어제 것', { M: Object.assign({}, M0, { date: Y }) }, 'fail'], ['품질 기록 못 받음', { Q: null }, 'fail'], ['품질 기록이 어제 것', { Q: { v: 1, date: Y, mode: 'ok' } }, 'fail'], ['목록 못 받음', { I: null }, 'fail'], ['계산이 멈춤', { boom: 1 }, 'calc'], ['계산 파일이 없음', { boom: 2 }, 'calc']]) {
+      const v = Object.assign({}, ok, ch), c = await b.newContext({ viewport: { width: 390, height: 800 }, serviceWorkers: 'block' }); await c.route(u => u.hostname !== '127.0.0.1', r => r.abort());
+      const js = j => r => j ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(j) }) : r.fulfill({ status: 503, body: '' });
+      await c.route(/data\/brief\/11710\.json/, js(v.A)); await c.route(/data\/brief\/market\.json/, js(v.M)); await c.route(/data\/brief\/qa\.json/, js(v.Q)); if (v.I === null) await c.route(/data\/brief\/index\.json/, js(null));
+      if (!v.boom && !real) v.boom = 3; if (v.boom) await c.route(/assets\/assistant-core\.js/, async r => { const t = await (await r.fetch()).text(); return r.fulfill({ status: 200, contentType: 'text/javascript', body: t + (v.boom === 1 ? ';JDJ_ASSIST.proactive=function(){throw Error("시험")}' : v.boom === 3 ? ';JDJ_ASSIST.proactive=function(){return []}' : ';delete JDJ_ASSIST.proactive') }); });
+      await c.addInitScript(s => { for (const k in s) localStorage.setItem(k, s[k]); }, one); const p = await c.newPage(); await p.goto(base); await p.waitForFunction(() => document.getElementById('h2Today') && !document.querySelector('#h2Today .jst-load'), null, { timeout: 8000 }).catch(() => {});
+      const g = await p.evaluate(() => { const e = document.querySelector('#h2Today > .jst'); return { k: e ? e.dataset.state : '카드', t: document.getElementById('h2Today').innerText, re: !!document.querySelector('#h2Today .jst-re') }; }); X[n] = g.k;
+      if (real && want !== 'calc') check(`상태(비서 소식 그대로) — ${n}: 못 받았으면 밝히고 다시 불러오기, '없어요'라고 하지 않음`, want === 'none' ? !g.re : g.re && !/새 소식이 없어요/.test(g.t) && /못|아니에요/.test(g.t), g);
+      else check(`상태 — ${n}: ${want}`, g.k === want && (want === 'none') === /새 소식이 없어요/.test(g.t) && (want === 'none' || g.re), g);
+      await c.close();
+    }
+    /* 나머지 칸: 모은 자료 · 주간 · 집값 소식을 못 받으면 숨기거나 없음이라 하지 않고 못 불러옴 + 다시 불러오기 */
+    const c = await b.newContext({ viewport: { width: 390, height: 800 }, serviceWorkers: 'block' }); let cut = true; await c.route(u => u.hostname !== '127.0.0.1', r => r.abort()); await c.route(/jangdaejang-data\//, r => cut ? r.fulfill({ status: 503, body: '' }) : r.continue());
+    const p = await c.newPage(); await p.goto(base); await p.waitForFunction(() => !document.querySelector('#home2 .jst-load'), null, { timeout: 8000 }).catch(() => {});
+    const q = ['#h2Dash', '#h2Wk', '#h2News', '#h2Today'], st = () => p.evaluate(q => q.map(x => [...document.querySelectorAll(x + ' .jst')].map(e => e.dataset.state).join('+')), q), s0 = await st(); check('자료를 하나도 못 받으면 네 칸 모두 못 불러옴', s0.slice(0, 3).every(x => x === 'fail') && /fail/.test(s0[3]), s0);
+    cut = false; for (const x of q.slice(0, 3)) { await p.click(x + ' .jst-re'); await p.waitForTimeout(500); } const s1 = await st(); check('다시 불러오기를 누르면 그 칸이 채워짐', s1.slice(0, 3).every(x => !x), s1); await c.close();
+  }
   await b.close(); stop();
   console.log(`design-v5-home: ${pass} 통과 · ${fail} 실패 — 폭 ${WIDTHS.length} × 글자 ${SCALES.length} × 상태 ${STATES.length} = ${cases}가지, 누르는 곳 ${taps}번 잼, 연결 전 주소 ${BEFORE.length}개${REAL ? ' · 실제 공개 자료' : ''}`);
   process.exit(fail ? 1 : 0);

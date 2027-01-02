@@ -21,6 +21,10 @@
   var T = function (n, p) { try { if (window.jdjStat) window.jdjStat('feature_use', Object.assign({ feature: n }, p || {})); } catch (e) {} };
   var $ = function (id) { return document.getElementById(id); };
 
+  var ST = window.JDJ_STATE;   // 네 상태 공통 부품(assets/load-state.js)
+  /** 칸 하나의 상태 그리기 + 다시 불러오기 */
+  function put(el, kind, o, again) { if (!el) return; el.innerHTML = ST.html(kind, o); if (again) ST.onRetry(el, again); }
+
   /* 미리 보기인지(일반 공개 전) — 미리 보기에서는 내 비서도 미리 보기로 열어요 */
   var PV = S.HOME2_ENABLED !== true;
   function asstOn() { return S.ASSISTANT_ENABLED === true || lget('jdj_assistant_preview') === '1'; }
@@ -155,7 +159,7 @@
   var KAKAO = 'https://pf.kakao.com/_UxnzuV';
 
   function svg(k, c) { return '<svg' + (c ? ' class="' + c + '"' : '') + ' viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + '</svg>'; }
-  function skel() { return '<div class="h2-sk w"></div><div class="h2-sk"></div>'; }
+  function skel() { return ST.html('load', { t: '맞춤 소식을 불러오는 중이에요…' }); }
 
   function build() {
     var m = document.createElement('main');
@@ -198,15 +202,15 @@
       + KORD.map(kindOf).map(function (k) { return '<a href="' + esc(SITE + k[0]) + '" data-track="home2_kind_' + k[1] + '">' + esc(k[2]) + '</a>'; }).join('')
       + '</nav></section>'
       /* ⑥ 모은 자료 */
-      + '<section class="h2-sec h2-dash" id="h2Dash" hidden aria-labelledby="h2DT"></section>'
+      + '<section class="h2-sec h2-dash" id="h2Dash" aria-labelledby="h2DT"><div class="h2-hd"><h2 id="h2DT">집예보가 모은 자료</h2></div><div id="h2DB">' + ST.html('load') + '</div></section>'
       /* ⑦ 주간 브리핑 */
       + '<section class="h2-sec h2-wk" id="h2Wk" aria-labelledby="h2WT"><div class="h2-hd"><h2 id="h2WT">주간 브리핑</h2><small id="h2WAt"></small></div>'
-      + '<div class="h2-card"><div class="tx"><b>주간 실거래 동향</b><p class="h2-one h2-wl" id="h2WL">불러오는 중…</p></div>'
+      + '<div class="h2-card"><div class="tx"><b>주간 실거래 동향</b><div class="h2-one h2-wl" id="h2WL">' + ST.html('load') + '</div></div>'
       + '<a class="h2-b2" id="h2WGo" href="' + esc(SITE + 'weekly/') + '" data-track="home2_weekly">주간 동향 보기</a></div></section>'
       /* 운영에만 있던 칸: 오늘의 집값 소식 */
       + '<section class="h2-sec h2-news" id="h2News" aria-labelledby="h2NT">'
       + '<div class="h2-hd"><h2 id="h2NT">오늘의 집값 소식</h2><small id="h2At"></small></div>'
-      + '<div class="h2-card"><div id="h2NB"><div class="h2-sk w"></div><div class="h2-sk"></div></div>'
+      + '<div class="h2-card"><div id="h2NB">' + ST.html('load') + '</div>'
       + '<button type="button" class="h2-more" id="h2More" aria-expanded="false" aria-controls="h2Pan">' + MORE_T + ' <span aria-hidden="true">▾</span></button>'
       + '<div class="h2-pan" id="h2Pan" hidden></div></div>'
       + '</section>'
@@ -297,14 +301,15 @@
   }
   /* ---------- 주간 브리핑(배치 5번) — 공개 자료 data/weekly/latest.json 의 한 줄 그대로(숫자를 새로 만들지 않음) ---------- */
   function drawWeekly() {
-    if (typeof fetch !== 'function') return;
-    fetch(DATA + 'weekly/latest.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (w) {
-      if (!w || !w.kr_line) { $('h2WL').textContent = WK_NO; return; }
+    return J(DATA + 'weekly/latest.json').then(function (w) {
+      if (!w) { put($('h2WL'), 'fail', { t: WK_NO }, drawWeekly); return; }
+      var line = ''; try { line = plainWeek(w) || (w.kr_line ? firstSentence(String(w.kr_line).replace(/^전국 지난주\([^)]*\) /, '전국 ')) : ''); } catch (e) {}
+      if (!line) { put($('h2WL'), 'calc', {}, drawWeekly); return; }
       var f = String(w.from || '').slice(5).replace('-', '/'), t = String(w.to || '').slice(5).replace('-', '/');
       $('h2WAt').textContent = f && t ? f + '~' + t + (w.status === 'prov' ? ' · 잠정' : '') : '';
-      $('h2WL').textContent = plainWeek(w) || firstSentence(String(w.kr_line).replace(/^전국 지난주\([^)]*\) /, '전국 '));
+      $('h2WL').textContent = line;
       if (w.w) $('h2WGo').href = SITE + 'weekly/' + encodeURIComponent(w.w) + '/';
-    }).catch(function () { $('h2WL').textContent = WK_NO; });
+    });
   }
 
   /** 주간 카드 쉬운 말(대표 12/23): '−0.27%(가운데 50% 평균, 중간값 0.00%, 비교 …)' 대신
@@ -348,17 +353,16 @@
     }).join('') + '</div>';
     if (n > 1) $('h2Talk').innerHTML = '비서톡 모두 보기 · ' + n + '개 <span aria-hidden="true">›</span>';
   }
-  /* 상태 안내(합격 디자인 v5): 등록 전 · 새 소식 없음 · 못 받음 */
-  function stateBox(t, p, btn, err) { return '<div class="h2-state' + (err ? ' err' : '') + '"><b>' + esc(t) + '</b>' + (p ? '<p>' + esc(p) + '</p>' : '') + (btn || '') + '</div>'; }
+  /* 관심 등록 전 안내 · 정말 새 소식 없음(필요한 자료를 모두 받았을 때만) */
   function setBtn() { var au = asstUrl(''); return '<a class="h2-b1" href="' + esc(au || SITE + 'my/watch/') + '" data-track="home2_today_set">' + (au ? SET_AREA : '관심 단지 보기') + '</a>'; }
-  function regBox() { return stateBox('아직 등록한 관심 부동산이 없어요', '내 동네나 관심 단지를 정하면 새 거래와 일정을 먼저 챙겨요.', setBtn()); }
-  function noneBox() { return stateBox('새 소식이 없어요', '관심 부동산에 변화가 생기면 여기에 알려 드려요.'); }
-  function drawErr(M) {
-    $('h2Today').innerHTML = stateBox('맞춤 소식을 불러오지 못했어요', '인터넷 연결을 확인하고 다시 눌러 주세요.', '<button type="button" class="h2-b1" id="h2Re">다시 불러오기</button>', 1);
-    $('h2Re').addEventListener('click', function () {
-      var b = this; b.disabled = true; b.textContent = '불러오는 중…';
-      (M ? Promise.resolve(M) : J(DATA + 'brief/market.json')).then(today).then(function () { var n = $('h2Re') || $('h2IT'); if (n) n.focus(); });
-    });
+  function regBox() { return ST.html('none', { t: '아직 등록한 관심 부동산이 없어요', p: '내 동네나 관심 단지를 정하면 새 거래와 일정을 먼저 챙겨요.', btn: setBtn() }); }
+  function noneBox() { return ST.html('none', { t: '새 소식이 없어요', p: '관심 부동산에 변화가 생기면 여기에 알려 드려요.' }); }
+  function reToday() { return J(DATA + 'brief/market.json').then(today); }
+  /** 관심 지역마다 자료 상태: ok · err(못 받음·수집 실패) · late(오늘 자료가 아직) — 비서와 같은 판단(assistant-core areaState) */
+  function areaSt(A, S, QA, M, td) {
+    if (!S) return 'err'; var a = A.areaState ? A.areaState(S, QA, M).st : '';
+    if (a === 'missing' || a === 'fail') return 'err'; if (a === 'delay') return 'late';
+    return S.date !== td ? 'late' : a ? 'ok' : 'err';
   }
   /* 관심 정보가 없으면: 내 동네(없으면 전국) 시장 온도 한 줄 */
   function myArea() {
@@ -377,23 +381,27 @@
     if (wd || lm) return [wd ? '부동산원 ' + wd + ' 주' : '', lm].filter(Boolean).join(' · ');
     return I && I.asof ? md(I.asof) + ' 계산' : '';
   }
-  /** 맞춤 소식이 없을 때: 상태 안내(등록 전·새 소식 없음) + 우리 동네(없으면 전국) 시장 온도 한 칸(실제 자료) */
+  /** 맞춤 소식이 없을 때: 상태 안내(등록 전·정말 없음) + 우리 동네(없으면 전국) 시장 온도 한 칸(실제 자료) */
   function drawTemp(none) {
-    var TP = window.JDJ_TEMP, code = myArea(), box = none ? noneBox() : regBox(), put = function (h) { $('h2Today').innerHTML = box + (h || ''); };
-    if (!TP) { put(); return Promise.resolve(); }
+    var TP = window.JDJ_TEMP, code = myArea(), box = none ? noneBox() : regBox(), T0 = '시장 온도를 ';
+    var show = function (h) { $('h2Today').innerHTML = box + h; }, miss = function (k) { show(ST.html(k, { t: T0 + (k === 'calc' ? '계산하지 못했어요' : '불러오지 못했어요') })); ST.onRetry($('h2Today'), function () { return drawTemp(none); }); };
+    if (!TP) { miss('calc'); return Promise.resolve(); }
     return J(TP.DATA + 'index.json').then(function (I) {
-      var r = TP.region(I, code) || TP.region(I, 'kr'), s = r && TP.summary(I, r);
-      if (!s || s.l == null) { put(); return; }
-      var tu = SITE + 'temp/' + (code !== 'kr' && TP.region(I, code) ? '?g=' + encodeURIComponent(code) : '');
-      var bars = ''; for (var i = 0; i < 5; i++) bars += '<i' + (i <= s.l ? ' style="background:' + s.color + '"' : '') + '></i>';
-      put('<div class="h2-items">' + item({ cat: '시장 온도', at: tempBasis(I, r), head: r.nm + ' 시장 온도', href: tu, track: 'home2_today_temp',
-        html: '<p class="h2-big"><b style="color:' + s.fg + '">' + esc(s.t) + '</b><small>5단계 중 ' + (s.l + 1) + '단계</small></p><div class="h2-meter" aria-hidden="true">' + bars + '</div>',
-        body: s.why ? firstSentence(s.why) : '' }) + '</div>');
+      if (!I) { miss('fail'); return; }
+      try {
+        var r = TP.region(I, code) || TP.region(I, 'kr'), s = r && TP.summary(I, r);
+        if (!s || s.l == null) { miss('calc'); return; }
+        var tu = SITE + 'temp/' + (code !== 'kr' && TP.region(I, code) ? '?g=' + encodeURIComponent(code) : '');
+        var bars = ''; for (var i = 0; i < 5; i++) bars += '<i' + (i <= s.l ? ' style="background:' + s.color + '"' : '') + '></i>';
+        show('<div class="h2-items">' + item({ cat: '시장 온도', at: tempBasis(I, r), head: r.nm + ' 시장 온도', href: tu, track: 'home2_today_temp',
+          html: '<p class="h2-big"><b style="color:' + s.fg + '">' + esc(s.t) + '</b><small>5단계 중 ' + (s.l + 1) + '단계</small></p><div class="h2-meter" aria-hidden="true">' + bars + '</div>',
+          body: s.why ? firstSentence(s.why) : '' }) + '</div>');
+      } catch (e) { miss('calc'); }
     });
   }
   function today(M) {
     var A = window.JDJ_ASSIST, MEM = window.JDJ_AMEM, WC = window.JDJ_WATCH_CORE;
-    if (!A || !A.proactive) return drawTemp();
+    if (!A || !A.proactive) { put($('h2Today'), 'calc', { t: '맞춤 소식을 계산하지 못했어요' }, reToday); return Promise.resolve(); }
     var st = A.store(LS), prefs = A.loadPrefs(st), plans = A.loadPlans(st);
     var on = false, sum = { danji: [], areas: [], cmps: [], qs: [] };
     try { on = !!(MEM && MEM.consent(LS) === 'on'); if (on) sum = MEM.summary(LS); } catch (e) {}
@@ -408,29 +416,46 @@
     if (!want.length && !plans.length) return drawTemp();
     var BD = DATA + 'brief/';
     return Promise.all([J(BD + 'index.json'), J(BD + 'qa.json')]).then(function (r) {
-      if (!r[0]) { drawErr(M); return; }   // 목록 자체를 못 받음 → '소식 없음'이 아니라 못 받음 + 다시 불러오기
-      var IX = r[0], QA = r[1], have = {}; ((IX && IX.areas) || []).forEach(function (a) { have[a.g] = 1; });
-      var codes = want.filter(function (g) { return have[g]; }), briefs = {};
-      return Promise.all(codes.map(function (g) { return J(BD + g + '.json').then(function (x) { briefs[g] = x && x.g === g ? x : null; }); })).then(function () {
-        var list = [];
-        try { list = A.proactive({ today: A.todayKST(), qa: QA, M: M, briefs: briefs, wks: {}, prefs: prefs, plans: plans, watch: on ? all : wl, homes: hm, mem: sum }) || []; } catch (e) { list = []; }
-        var good = list.filter(function (x) { return x.kind !== 'fail' && x.kind !== 'hold'; });
-        if (good.length) { drawMsgs(good, list.length); return; }
-        if (list.length) { drawMsgs(list, list.length); return; }
-        return drawTemp(true);
+      var IX = r[0], QA = r[1], td = A.todayKST(), briefs = {}, el = $('h2Today');
+      if (!IX) { put(el, 'fail', { t: '맞춤 소식을 불러오지 못했어요' }, reToday); return; }
+      var have = {}; (IX.areas || []).forEach(function (a) { have[a.g] = 1; });
+      return Promise.all(want.map(function (g) { return !have[g] ? null : J(BD + g + '.json').then(function (x) { briefs[g] = x && x.g === g ? x : null; }); })).then(function () {
+        var list, broke = false;
+        try { list = A.proactive({ today: td, qa: QA, M: M, briefs: briefs, wks: {}, prefs: prefs, plans: plans, watch: on ? all : wl, homes: hm, mem: sum }) || []; } catch (e) { list = []; broke = true; }
+        /* '새 소식이 없어요'는 전국 자료·품질 기록·관심 지역을 모두 오늘 것으로 받고 계산도 끝났을 때만 */
+        var sts = want.map(function (g) { return { st: areaSt(A, briefs[g], QA, M, td), g: g }; });
+        var parts = sts.concat([{ st: !M || !QA ? 'err' : M.date !== td || QA.date !== td ? 'late' : 'ok' }, { st: broke ? 'bad' : 'ok' }]);
+        var late = !parts.some(function (x) { return x.st === 'err'; }) && parts.some(function (x) { return x.st === 'late'; });
+        var good = list.filter(function (x) { return x.kind !== 'fail' && x.kind !== 'hold'; }), shown = good.length ? good : list;
+        if (shown.length) {
+          drawMsgs(shown, list.length);
+          /* 보여 준 소식과 별개로, 못 받은 자료가 있으면 그대로 밝히고 다시 불러오기 */
+          var nb = sts.filter(function (x) { return x.st !== 'ok'; }).length, any = parts.some(function (x) { return x.st !== 'ok'; });
+          if (any) { el.insertAdjacentHTML('beforeend', ST.html('fail', { t: nb ? '관심 지역 ' + nb + '곳은 오늘 자료를 아직 확인하지 못했어요' : '일부 자료는 오늘 것을 아직 확인하지 못했어요' })); ST.onRetry(el, reToday); }
+          return;
+        }
+        var k = ST.judge(parts, 0);
+        if (k === 'none') return drawTemp(true);
+        put(el, k, k === 'calc' ? { t: '맞춤 소식을 계산하지 못했어요' } : { t: late ? '오늘 자료를 아직 확인하지 못했어요' : '맞춤 소식을 불러오지 못했어요', p: late ? '새 자료가 올라오면 바로 보여 드려요. 소식이 없다는 뜻은 아니에요.' : null }, reToday);
       });
     });
   }
 
   /* ---------- 오늘의 집값 소식(요약 두세 줄) ---------- */
+  function loadNews(M) { return Promise.all([J(DATA + 'today/index.json'), J(DATA + 'today/quiz.json')]).then(function (r) { news(M, r[0], r[1]); }); }
+  function reNews() { return J(DATA + 'brief/market.json').then(loadNews); }
   function news(M, Tf, Q) {
     var TD = window.JDJ_TODAY, nb = $('h2NB'); if (!nb) return;
     var now = new Date(), td = TD ? TD.kst(now).date : '';
-    var c = TD && Tf && TD.dayOk(Tf.date, now) ? TD.scope(Tf, '', Q) : null, at = '', n, hi, dr, top = null, kind = '';
+    var c = null; try { c = TD && Tf && TD.dayOk(Tf.date, now) ? TD.scope(Tf, '', Q) : null; } catch (e) {}
+    var at = '', n, hi, dr, top = null, kind = '';
     if (c && c.n) { n = c.n; hi = c.nhi; dr = c.ndrop; top = (c.hi || [])[0] || null; kind = 'today'; at = TD.asOf(Tf.at, td); }
     else if (M && M.kr && M.kr.n) { var k = M.kr; n = k.n; hi = k.nhi || 0; dr = k.ndrop || 0; kind = 'brief'; at = TD ? TD.asOf(M.at || M.date, td) : ''; }
     $('h2At').textContent = at ? (kind === 'brief' ? '아침 브리핑 · ' : '') + at : '';
-    if (!kind) { nb.innerHTML = '<p class="h2-one" style="margin-top:12px">오늘 소식을 아직 받지 못했어요. 하루 4번 갱신돼요.</p>'; return; }
+    if (!kind) {   // 정말 0건 = 오늘 파일을 받았고 그 안의 건수가 0. 아니면 못 받음·계산 못 함
+      var zero = (c && c.n === 0) || (M && M.kr && M.kr.n === 0 && M.date === td), k0 = zero ? 'none' : Tf || M ? 'calc' : 'fail';
+      put(nb, k0, k0 === 'none' ? { t: '오늘 새로 신고된 거래가 없어요' } : k0 === 'fail' ? { t: '오늘 소식을 아직 받지 못했어요', p: '하루 4번 갱신돼요. 거래가 없다는 뜻은 아니에요.' } : {}, reNews); return;
+    }
     var row = '';
     if (top && TD) {
       /* 단지 상세: mine/ 은 시·도 없이도 찾아요(engine #176) */
@@ -442,7 +467,7 @@
 
   /* ---------- 자료 계기판 · 오늘의 통계(engine #381 대표 12/18 15:58·15:59) ----------
      공개 자료 data/site-stats.json(매일 여러 번 자동 집계 — tools/site-stats.js)의 글·숫자만 그대로 보여 줘요. 손으로 적은 숫자 없음.
-     갱신 시각은 자료마다 실제로 받은 시각('오늘 05:12 갱신') — '실시간'이라고 쓰지 않아요. 파일이 없거나 모양이 다르면 이 칸 전체를 숨겨요.
+     갱신 시각은 자료마다 실제로 받은 시각('오늘 05:12 갱신') — '실시간'이라고 쓰지 않아요. 파일을 못 받거나 모양이 다르면 숫자 대신 상태 안내(못 불러옴·계산 못 함)를 보여 줘요.
      고객 고민 해결 건수는 solved_show(1,000건 이상)일 때만. 미래가치 점수는 쓰지 않아요(2차). */
   /* 갱신 시각 글은 보는 시점 기준으로 다시 만들어요(자료 파일의 '오늘'이 다음 날 남아 있지 않게) — updated(한국 시각 ISO) → '오늘 05:12 갱신' */
   function agoK(x) {
@@ -460,8 +485,9 @@
   }
   function drawDash(d) {
     var el = $('h2Dash'); if (!el) return;
+    var box = $('h2DB');
     var ok = function (x) { return x && typeof x.text === 'string' && x.text && !/실시간|NaN|undefined/.test(x.text); };
-    if (!d || d.v !== 1 || !ok(d.trades)) { el.hidden = true; return; }
+    if (!d || d.v !== 1 || !ok(d.trades)) { put(box, d ? 'calc' : 'fail', {}, loadDash); return; }
     var cells = [d.trades, d.complexes, d.stat_kinds].filter(ok);
     if (d.solved_show === true && typeof d.solved_text === 'string' && d.solved_text && typeof d.solved === 'number' && d.solved >= 1000) cells.push({ text: d.solved_text, updated_text: '' });
     var cell = function (x) { var m = /^(.*?)\s*([\d,]+\s*\S*)$/.exec(x.text), k = m ? m[1] : '', v = m ? m[2] : x.text;
@@ -474,16 +500,18 @@
       + (d.note ? '<p class="h2-dn">' + esc(d.note) + '</p>' : '')
       /* 통계 모음 바로가기(대표 12/24 22:18 '집예보가 보유한 모든 통계를 고객들이 볼 수 있도록') — 모은 자료를 종류·주제별로 보는 화면 */
       + '<a class="h2-dmore" href="' + esc(SITE + 'stats/') + '" data-track="home2_stats_all">통계 모두 보기 <span aria-hidden="true">›</span></a></div>';
-    el.hidden = false;
+  }
+  function loadDash() {
+    var el = $('h2Dash'); if (el && !$('h2DB')) return Promise.resolve();
+    return J(DATA + 'site-stats.json').then(drawDash).catch(function () { put($('h2DB'), 'calc', {}, loadDash); });
   }
 
   function start() {
     watchGreeting();
     moveBiz(); drawCont(); drawWeekly();
-    J(DATA + 'site-stats.json').then(drawDash).catch(function () { var el = $('h2Dash'); if (el) el.hidden = true; });
+    loadDash();
     J(DATA + 'brief/market.json').then(function (M) {
-      today(M);
-      return Promise.all([J(DATA + 'today/index.json'), J(DATA + 'today/quiz.json')]).then(function (r) { news(M, r[0], r[1]); });
+      today(M); return loadNews(M);
     });
   }
 
