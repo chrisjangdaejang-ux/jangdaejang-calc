@@ -8,18 +8,31 @@
 (function (root) {
   'use strict';
   var BIG = 9007199254740991;   // 이보다 크면 컴퓨터가 정확히 셀 수 없음
-  var MINUS = /^[-\u2010-\u2015\u2212\uFF0D\u25B3\u25B2\u25BD\u25BC(]/, KR = /[억만천]/;
+  var MINUS = /^[-\u2010-\u2015\u2212\uFF0D\u25B3\u25B2\u25BD\u25BC(]/, KR = /[억만천백]/;
   var M = {
     neg: '0보다 작은 수는 넣을 수 없어요. 앞의 빼기(−) 표시를 지워 주세요.',
     dot: '이 칸은 소수점 없이 넣어 주세요.', dots: '소수점은 한 번만 찍어 주세요.', comma: '소수점은 쉼표(,)가 아니라 점(.)으로 찍어 주세요.',
     big: '숫자가 너무 커요. 자릿수를 확인해 주세요.', sep: '쉼표 자리를 확인해 주세요. 30,000처럼 세 자리마다 찍거나, 쉼표 없이 숫자만 넣어 주세요.', gap: '숫자 사이가 떨어져 있어요. 붙여서 넣어 주세요.',
-    range: '숫자 하나만 넣어 주세요. ‘30~40’처럼 두 숫자를 함께 넣을 수 없어요.', word: '숫자만 넣어 주세요.'
+    amt: '금액을 정확히 읽지 못했어요. 30000(만 원 단위)이나 ‘3억 5,000만’처럼 넣어 주세요.', range: '숫자 하나만 넣어 주세요. ‘30~40’처럼 두 숫자를 함께 넣을 수 없어요.', word: '숫자만 넣어 주세요.'
   };
-  /* '3억 5,000만'·'3억5천'·'3억 2천500만'·'1.5억' → 만 원 단위 수 | null. 숫자 덩어리마다 쉼표 자리를 봄 */
-  var N = '(\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?)', KM = new RegExp('^(?:' + N + '\\s*억\\s*)?(?:' + N + '\\s*천\\s*)?(?:' + N + '\\s*)?만?\\s*(?:원)?$');
+  /* 돈 글자 → 만 원 단위 수 | null. 화면의 금액 칸은 모두 이 함수 하나로 읽음(JDJ_NUM.money) — 관문과 화면이 서로 다르게 읽는 일이 없게(#1090)
+     '3억 5,000만'·'3억5천'·'3억 2천500만'·'3천5백'·'1.23456억'(1원까지 정확) · '300000원'은 30만 원 · 뜻이 둘인 글('5천원'·'3억 5000원')은 null */
+  var N = '(\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?)', KM = new RegExp('^(?:' + N + '\\s*억\\s*)?(?:' + N + '\\s*천\\s*)?(?:' + N + '\\s*백\\s*)?(?:' + N + '\\s*)?(만)?\\s*(원)?$'), PL = /^(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d*)?|\.\d+)$/;
+  /* 소수 글자 x 를 10의 p 제곱 배 한 정수(1원보다 잘면 NaN) — 글자로 옮겨 오차가 없음 */
+  function shift(x, p) { var a = x.replace(/,/g, '').split('.'), d = (a[1] || '').replace(/0+$/, ''); if (d.length > p) return NaN; var v = +(a[0] + d + '00000000'.slice(0, p - d.length)); return v <= BIG ? v : NaN; }
   function krMan(s) {
-    s = String(s).trim(); var m = KM.exec(s), f = function (x) { return x ? +x.replace(/,/g, '') : 0; }; if (!m || !(m[1] || m[2] || m[3]) || /^만/.test(s) || m[1] && /억\s*만/.test(s)) return null;
-    var v = f(m[1]) * 1e4 + f(m[2]) * 1e3 + f(m[3]); return isFinite(v) && v <= BIG && Math.abs(v - Math.round(v)) < 1e-6 ? Math.round(v) : null;
+    s = String(s).trim(); var m = KM.exec(s), w = 0, k; if (!m || !(m[1] || m[2] || m[3] || m[4]) || m[1] && !m[2] && !m[3] && !m[4] && m[5]) return null;
+    var unit = m[1] || m[2] || m[3]; if (m[6] && !m[5] && (m[2] || m[3] || m[1] && m[4])) return null;   // '5천원'·'3억 5000원'은 천 원인지 천만 원인지 알 수 없음
+    for (k = 1; k < 5; k++) if (m[k]) w += shift(m[k], k === 1 ? 8 : k === 2 ? 7 : k === 3 ? 6 : m[6] && !m[5] && !unit ? 0 : 4);
+    return w <= BIG ? w / 1e4 : null;
+  }
+  /* 컴퓨터가 그대로 셀 수 있는 수인가(끝자리가 반올림되면 아님) */
+  function exact(n) { var t = n.replace(/\.$/, '').replace(/^0+(?=\d)/, ''); if (t.indexOf('.') >= 0) t = t.replace(/\.?0+$/, ''); return t.charAt(0) === '.' ? String(+n) === '0' + t : String(+n) === (t || '0'); }
+  /** 금액 칸의 글 → 만 원 단위 수 | null(못 읽음). 단위가 없으면 만 원 */
+  function money(raw) {
+    if (typeof raw === 'number') return isFinite(raw) ? raw : null; var s = String(raw == null ? '' : raw).trim(), neg = /^[-\u2212]/.test(s), t = s.replace(/^[-+\u2212]\s*/, ''), v;
+    if (PL.test(t)) { v = t.replace(/,/g, ''); if (!exact(v) || +v > BIG) return null; v = +v; } else v = krMan(t);
+    return v == null ? null : neg ? -v : v;
   }
   /** raw 넣은 글자 · o = { dec 소수 가능, signed 음수 가능, kr 억·만 글 가능, unit 칸 옆 단위 글, min, max } → { ok, empty, v, msg } */
   function judge(raw, o) {
@@ -27,11 +40,12 @@
     if (!s) return { ok: true, empty: true, v: NaN, msg: '' };
     var neg = MINUS.test(s); if (neg && !(o.signed && /^[-\u2212]/.test(s))) return bad(M.neg);
     var t = neg ? s.slice(1).trim() : s.replace(/^\+\s*/, '');
-    var u = /\s*(%|％|개월|년|세|살|㎡|점|명|층|회|분|km|만\s*원|만|원)$/.exec(t);   // 그 칸의 단위를 함께 적은 것은 떼고 읽음(다른 단위면 아래에서 걸림)
+    var won = o.kr && /원$/.test(t) && /^[\d.,]+\s*원$/.test(t);   // 금액을 억·만으로 읽는 칸에서 '300000원'은 30만 원(단위 글자를 떼고 읽으면 만 배가 됨)
+    var u = !won && /\s*(%|％|개월|년|세|살|㎡|점|명|층|회|분|km|만\s*원|만|원)$/.exec(t);   // 그 칸의 단위를 함께 적은 것은 떼고 읽음(다른 단위면 아래에서 걸림)
     if (u && /\d/.test(t)) { var w = u[1].replace(/\s/g, '').replace('％', '%').replace('살', '세'), man = unit.indexOf('만') >= 0; if (!KR.test(t.slice(0, u.index)) && (w === '만원' || w === '만' ? man : w === '원' ? unit.indexOf('원') >= 0 && !man : unit.indexOf(w) >= 0)) t = t.slice(0, u.index); }
     if (KR.test(t) || /원$/.test(t)) {
       var k = krMan(t); if (o.kr && k != null) return { ok: true, empty: false, v: neg ? -k : k, msg: '' };
-      return bad(unit.indexOf('만') >= 0 && k != null && KR.test(t) ? '만 원 단위 숫자로 넣어 주세요. ‘' + s + '’은 ' + k.toLocaleString('ko-KR') + '이에요.' : M.word);
+      return bad(unit.indexOf('만') >= 0 && k != null && KR.test(t) ? '만 원 단위 숫자로 넣어 주세요. ‘' + s + '’은 ' + k.toLocaleString('ko-KR') + '이에요.' : o.kr ? M.amt : M.word);
     }
     if (o.dec && /^\d{1,3},\d{1,2}$/.test(t)) return bad(M.comma);
     var n = t.replace(/[\s,]/g, ''); t = t.trim();
@@ -41,11 +55,11 @@
     if (/\s/.test(t)) return bad(M.gap);
     if (/,/.test(t) && !/^\d{1,3}(,\d{3})+(\.\d*)?$/.test(t)) return bad(M.sep);
     if (!o.dec && /\.\d/.test(n)) return bad(M.dot);   // '60000.0' 도 정수만 읽는 화면에서는 열 배가 됨
-    var v = (neg ? -1 : 1) * parseFloat(n); if (!isFinite(v) || Math.abs(v) > BIG) return bad(M.big);
+    var v = (neg ? -1 : 1) * parseFloat(n); if (!isFinite(v) || Math.abs(v) > BIG || !exact(n)) return bad(M.big);
     if (o.min != null && v < o.min && !(o.min > 0)) return bad(v < 0 ? M.neg : o.min.toLocaleString('ko-KR') + ' 이상으로 넣어 주세요.');
     return { ok: true, empty: false, v: v, msg: '' };
   }
-  var API = { judge: judge, krMan: krMan, MSG: M, read: function (el) { var r = judge(el && nget(el), opts(el)); return r.ok && !r.empty ? r.v : NaN; } };
+  var API = { judge: judge, krMan: krMan, money: money, MSG: M, read: function (el) { var r = judge(el && nget(el), opts(el)); return r.ok && !r.empty ? r.v : NaN; } };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.JDJ_NUM = API;
   if (typeof document === 'undefined' || typeof HTMLInputElement === 'undefined') return;
 
