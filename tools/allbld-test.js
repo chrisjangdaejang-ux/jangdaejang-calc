@@ -110,6 +110,13 @@ t('다른 동의 같은 지번은 아님', C.dealsAt(Object.assign({}, EM, { vil
 for (const s of C.SRC) { const r = DA({ [s.f]: null }), x = C.dealText('err', r.list, r.miss), y = DA({ [s.f]: {} }); t(s.f + ' 을 못 받거나 모양이 다르면 없다고 하지 않음', r.miss.length === 1 && y.miss.length === 1 && !/찾지 못했/.test(x.t) && x.s.includes(s.t) && x.retry); }
 t('모두 정상 빈 문서 → 찾지 못했어요', DA({}).miss.length === 0 && /찾지 못했어요/.test(C.dealText('ok', [], []).t));
 { const R = { sgg: { 11680: { k: { a: 5, v: 0 } } } }, N = C.reallyNone; eq('404 는 공개 목록에 그 시·군·구가 없을 때만 빈 곳', [N('rent', R, '11680'), N('rent/v', R, '11680'), N('rent/o', R, '11680'), N('offi', { sgg: { 11380: {} } }, '11680'), N('offi', { sgg: { 11680: { n: 3 } }, status: { trade: 'ok' } }, '11680'), N('offi', { sgg: { 11680: { dem: {} } }, status: { trade: 'ok' } }, '11680'), N('offi', { sgg: { 11680: { dem: {} } }, status: { trade: 'fail' } }, '11680'), N('price', { sgg: { 11380: {} } }, '28720'), N('offi', null, '11680'), N('offi', { sgg: {} }, '11680'), N('villa', { sido: [{ g: [{ c: '11680', b: 3 }] }] }, '11680'), N('villa', { sido: [{ g: [{ c: '11380', b: 3 }] }] }, '11680'), N('villa', {}, '11680')], [false, true, true, true, false, true, false, true, false, false, false, true, false]); }
+/* 매매 신고가 모두 해제된 지번(총괄 2027-01-02): 살아 있는 거래가 하나도 없고 모든 갈래를 확인했을 때만 */
+{ const vd = (k, x) => ({ b: [], vd: { [k]: x || [2, 20261109] } }), g = DA({ villa: vd('청담동|9003') }), x = C.dealText('ok', g.list, g.miss, g.gone);
+  t('모두 해제된 지번은 해제됐다고 말함', x.t === '신고됐던 매매가 모두 해제됐어요' && /빌라.*2건 해제\(마지막 계약일 2026\.11\.09\)/.test(x.s) && !x.yes && !/만원|억/.test(x.s));
+  t('다른 동·다른 지번·모양이 다른 값은 잇지 않음', ['논현동|9003', '청담동|9003-1', '청담동|산9003'].every(k => !DA({ villa: vd(k) }).gone.length) && !DA({ villa: vd('청담동|9003', [0, 1]) }).gone.length);
+  const l = DA({ villa: Object.assign(V('9003'), { vd: { '청담동|9003': [1, 20261109] } }) }); t('살아 있는 거래가 있으면 해제 글을 쓰지 않음', l.list.length === 1 && !l.gone.length && /^이 지번에/.test(C.dealText('ok', l.list, l.miss, l.gone).t));
+  const m = DA({ villa: vd('청담동|9003'), offi: null }); t('못 받은 자료가 있으면 모두 해제됐다고 단정하지 않음', /다 확인하지 못했어요/.test(C.dealText('err', m.list, m.miss, m.gone).t));
+  t('새 칸이 없는 지금 자료에서는 예전과 같음', /찾지 못했어요/.test(C.dealText('ok', DA({}).list, [], DA({}).gone).t)); }
 { const a = C.dealText('ok', [], []), c = C.dealText('ok', [{ t: '아파트 가짜', s: '' }], []), d = C.dealText('old');
   t('거래 없음은 사실만', /지번을 가려/.test(a.s) && !/추정|예상|시세/.test(a.t + a.s)); t("있어도 '이 지번'까지만 말함(건물 특정 아님)", /^이 지번에/.test(c.t) && /다른 건물 거래일 수도/.test(c.s) && d.t === '확인 중'); }
 /* 같은 지번·같은 이름이 아주 많아도 전체 수가 맞고 끝까지 볼 수 있음 */

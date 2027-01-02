@@ -21,7 +21,7 @@ function Data(dirs) {
   function inBox(bb, gs) { const B = new Map(), G = new Set(gs), L = []; let lost = 0, gone = 0; const inb = (a, o) => a > bb.s && a < bb.n && o > bb.w && o < bb.e;
     for (let x = Math.floor(C.wx(bb.w)); x <= Math.floor(C.wx(bb.e)); x++) for (let y = Math.floor(C.wy(bb.n)); y <= Math.floor(C.wy(bb.s)); y++) for (const q of tile(x, y)) { B.set(q.id, q); if (/^\d{5}$/.test(q.g)) G.add(q.g); }
     const seen = new Set(); for (const g of G) for (const r of at(g).values()) { if (!inb(r[5], r[4])) continue; const q = B.get(r[0]); seen.add(r[0]); if (!q) { gone++; continue; }
-      const u = (C.wx(r[4]) - q.x) * C.EXT, v = (C.wy(r[5]) - q.y) * C.EXT, me = insideR(u, v, q.R), a = area(q.R), over = !me ? 'out' : tile(q.x, q.y).some(z => z !== q && u >= z.b[0] && u <= z.b[2] && v >= z.b[1] && v <= z.b[3] && insideR(u, v, z.R) && area(z.R) <= a) ? 'lap' : ''; L.push({ id: r[0], lat: r[5], lng: r[4], lot: C.sure(r[8]) ? String(r[2]) : '', over }); }
+      const u = (C.wx(r[4]) - q.x) * C.EXT, v = (C.wy(r[5]) - q.y) * C.EXT, me = insideR(u, v, q.R), a = area(q.R), over = !me ? 'out' : tile(q.x, q.y).some(z => z !== q && u >= z.b[0] && u <= z.b[2] && v >= z.b[1] && v <= z.b[3] && insideR(u, v, z.R) && area(z.R) <= a) ? 'lap' : ''; L.push({ id: r[0], lat: r[5], lng: r[4], lot: String(r[2] || ''), sure: r[8] === '1' || r[8] === '2', over }); }
     for (const q of B.values()) { if (seen.has(q.id)) continue; const a = C.toLL(q.x, q.y, (q.b[0] + q.b[2]) / 2, (q.b[1] + q.b[3]) / 2); if (inb(a.lat, a.lng) && ![...G].some(g => at(g).has(q.id))) lost++; } return { L, lost, gone }; }
   return { at, inBox };
 }
@@ -71,8 +71,8 @@ async function taps(p, dt, gs, at) {
       if (!ok) { /* 까닭 가르기: 화면 함수에 그 자리를 바로 주면 열리나 · 지금 그 점 위에 무엇이 있나 */
         const w = await p.evaluate(x => { const a = __H.MAP.project(x.lat, x.lng), m = document.getElementById('map').getBoundingClientRect(), e = document.elementFromPoint(a.x + m.left, a.y + m.top), cv = document.querySelector('.ab-cv'); const on = !!(e && document.getElementById('map').contains(e) && !e.closest('.jm-b, .leaflet-control')); return !on ? '누르는 사이 가려짐' : !cv || cv.style.display === 'none' ? '건물 그림이 감춰져 있음' : __AB.tap({ lat: x.lat, lng: x.lng }) ? '누름이 전해지지 않음' : '그 자리에서 건물을 못 찾음'; }, x); r.안열림++; why[w] = (why[w] || 0) + 1; }
       else { ms.push(Date.now() - t0); const v = await p.evaluate(() => { const a = document.getElementById('sheet'), b = document.getElementById('bmBody'), h = document.getElementById('bmHd'); return { id: __AB.stat().sel, t: [a && !a.hidden ? a.innerText : '', h ? h.innerText : '', b ? b.innerText : ''].join(' ').replace(/\u2060/g, '') }; });
-        /* 안쪽 번호만이 아니라 사람이 보는 카드에 그 건물의 지번이 적혀 있어야 맞음(주소가 확인된 건물) */
-        if (v.id !== x.id) r.다름++; else if (x.lot && !new RegExp('(^|[^0-9-])' + x.lot + '($|[^0-9-])').test(v.t)) r.글자다름++; else r.맞음++; }
+        /* 안쪽 번호만이 아니라 사람이 보는 카드에 그 건물의 지번이 적혀 있어야 맞음. 특수지·확인 중인 건물도 그 번지와 표시가, 번지가 없는 건물은 '확인 중'이 적혀 있어야 함 */
+        if (v.id !== x.id) r.다름++; else if (x.lot ? !new RegExp('(^|[^0-9-])' + x.lot.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^0-9-])').test(v.t) || (!x.sure && !/특수지|확인 중/.test(v.t)) : !/확인 중/.test(v.t)) r.글자다름++; else r.맞음++; }
       await p.evaluate(() => { const b = document.getElementById('bmBack'), c = document.querySelector('#sheet .x'), h = document.getElementById('sheet'); if (b && b.offsetParent) b.click(); else if (c && h && !h.hidden) c.click(); }); await p.waitForFunction(() => !__AB.stat().sel, null, { timeout: 2000, polling: 20 }).catch(() => {}); await sleep(60);
       const now = await p.evaluate(() => __H.MAP.bounds()); if (Math.abs(now.s - s.bb.s) > 1e-6 || Math.abs(now.w - s.bb.w) > 1e-6) { await p.evaluate(a => __H.MAP.setView(a[0], a[1], 18), [(s.bb.n + s.bb.s) / 2, (s.bb.e + s.bb.w) / 2]); await sleep(300); await calm(p); } } }
   return { r, ms, why };

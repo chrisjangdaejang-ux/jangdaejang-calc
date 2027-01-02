@@ -381,11 +381,13 @@
       for (const u of L) { const o = s.one(u); if (!o || !want || flat(o[0]) !== dn || normLot(o[1]) !== want || !o[3].length) continue;
         const nm = String(o[2] || '').replace(/\(\s*(산\s*)?\d+(-\d+)?\s*\)$/, '').trim(), k = s.t + '|' + (normLot(nm) ? '' : nm), b = B.get(k) || B.set(k, { t: (s.t + ' ' + (normLot(nm) ? '' : nm)).trim(), d: {} }).get(k); b.d[s.d] = Math.max(b.d[s.d] || 0, ...o[3]); }
     }
-    return { list: [...B.values()].map(b => ({ t: b.t, s: Object.keys(b.d).map(k => `${k}(마지막 ${dt(b.d[k])} 계약)`).join('·') })), miss };
+    /* 살아 있는 거래가 없을 때만: 이 지번의 매매 신고가 모두 해제된 갈래(엔진 void_lots.py 가 공개 파일에 붙인 vd {'동|지번': [해제 수, 늦은 계약일]}) — 금액은 자료에도 없음 */
+    const gone = []; if (!B.size && want) for (const s of SRC) { const v = obj(docs[s.f]) && obj(docs[s.f].vd) ? docs[s.f].vd : null; if (v) for (const k in v) { const i = k.lastIndexOf('|'), x = v[k]; if (flat(k.slice(0, i)) === dn && normLot(k.slice(i + 1)) === want && Array.isArray(x) && +x[0] > 0 && ymdOk(x[1])) gone.push({ t: s.t, n: +x[0], d: dt(x[1]) }); } }
+    return { gone, list: [...B.values()].map(b => ({ t: b.t, s: Object.keys(b.d).map(k => `${k}(마지막 ${dt(b.d[k])} 계약)`).join('·') })), miss };
   }
   /** 거래 유무 문장. st: 'wait' | 'err'(자료를 다 확인하지 못함 — miss 에 못 받은 갈래) | 'old'(예전 행정구역 코드라 견줄 수 없음) | 'ok' + list[{t, s}].
       지번이 같다고 이 건물 거래인 것은 아니어서 늘 '이 지번'으로 말함 */
-  function dealText(st, list, miss) {
+  function dealText(st, list, miss, gone) {
     const mask = '단독·다가구·통건물·공장 매매는 국토교통부가 지번을 가려 공개해서, 이 건물 거래인지 확인할 수 없어요.';
     if (st === 'wait') return { t: '확인하고 있어요…', s: '' };
     if (st === 'hold') return { t: '확인 중', s: '이 건물은 지번을 확인하는 중이라 거래와 잇지 않았어요. 번지 글자가 같은 다른 땅의 거래를 보여 드리지 않기 위해서예요.' };
@@ -395,6 +397,7 @@
     const no = miss && miss.length ? `아직 확인하지 못한 자료: ${miss.join(', ')}` : '';
     if (list && list.length) return { t: '이 지번에 신고된 거래가 있어요', s: list.slice(0, 6).map(x => x.t + (x.s ? ' ' + x.s : '')).join(' / ') + (list.length > 6 ? ` 외 ${list.length - 6}곳` : '') + '. 지번까지만 맞춰 본 것이라, 같은 지번의 다른 건물 거래일 수도 있어요.' + (no ? ' ' + no : ''), yes: true, retry: !!no };
     if (st === 'err') return { t: '거래를 다 확인하지 못했어요', s: no ? no + '. 그래서 거래가 없다고 말할 수 없어요.' : '', retry: true };
+    if (gone && gone.length) return { t: '신고됐던 매매가 모두 해제됐어요', s: gone.map(x => `${x.t} 매매 신고 ${x.n.toLocaleString('ko-KR')}건 해제(마지막 계약일 ${x.d})`).join(' / ') + '. 해제된 금액은 시세가 아니어서 보여 드리지 않아요. ' + mask };
     return { t: '이 지번으로 신고된 거래를 찾지 못했어요', s: '공개된 최근 실거래(아파트·오피스텔·빌라·구분상가) 기준이에요. ' + mask };
   }
 

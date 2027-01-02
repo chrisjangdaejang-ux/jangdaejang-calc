@@ -127,7 +127,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       if (!b.part) look(b);      // 찾기에서 고른 건물은 지도 칸의 주소와 같은지 본 뒤에(pend) 거래를 찾음
     }
     function show(b, d, first) {
-      const X = C.card(b, NM, b.g), pnu = b.pnu || C.rowKey(b.bjd, b.st, b.lot), near = (!b.part && !b.fail && pnu && LINK.get(pnu)) || [], T = C.dealText(d.st, d.list, d.miss);
+      const X = C.card(b, NM, b.g), pnu = b.pnu || C.rowKey(b.bjd, b.st, b.lot), near = (!b.part && !b.fail && pnu && LINK.get(pnu)) || [], T = C.dealText(d.st, d.list, d.miss, d.gone);
       const dd = (v, s) => `<b class="ab-v${/확인 중$|불러오는/.test(v) ? ' ab-w' : ''}">${esc(v)}</b>${s ? `<small>${esc(s)}</small>` : ''}`;
       const go = near.slice(0, 4).map((x, i) => `<button type="button" class="ab-go" data-ab-near="${i}">${esc(x.t)} 시세·거래 보기 ›</button>`).join('') || (T.yes && X.where.ok ? '<button type="button" class="ab-go" data-ab-find>이 지번의 거래 찾아보기 ›</button>' : '') + (T.retry ? '<button type="button" class="ab-go" data-ab-again>거래 자료 다시 불러오기</button>' : '');
       const html = `<p class="meta">${esc(b.nm ? X.where.short || X.where.full : C.KIND[b.k] || '건물 정보')}</p>
@@ -158,7 +158,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       return ready().then(async () => { if (!alive()) return; const dong = NM.dong(b.bjd), lot = C.normLot(b.lot), g = b.bjd.slice(0, 5), off = C.special(b.st) ? 'special' : C.sure(b.st) ? '' : 'hold'; if (!dong && !b.tried && b.loc !== 'no') { b.tried = true; const o = await oldName(b); if (!alive()) return; if (o) { b.g = o.g; b.dong = o.dong; b.bjd = o.bjd; if (NM.dong(b.bjd)) return look(b); } }
         if (off) return show(b, { st: off });
         if (!dong || !lot) return show(b, { st: 'old' });
-        const D1 = await Promise.all(C.SRC.map(s => one(s.f, g))); if (!alive()) return; const docs = {}; C.SRC.forEach((s, i) => { docs[s.f] = D1[i]; }); const r = C.dealsAt(docs, dong, lot); show(b, { st: r.miss.length ? 'err' : 'ok', list: r.list, miss: r.miss });
+        const D1 = await Promise.all(C.SRC.map(s => one(s.f, g))); if (!alive()) return; const docs = {}; C.SRC.forEach((s, i) => { docs[s.f] = D1[i]; }); const r = C.dealsAt(docs, dong, lot); show(b, { st: r.miss.length ? 'err' : 'ok', list: r.list, miss: r.miss, gone: r.gone });
       }).catch(() => { if (alive()) show(b, { st: 'err' }); });
     }
 
