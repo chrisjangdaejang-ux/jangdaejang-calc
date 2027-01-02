@@ -1719,17 +1719,41 @@
     const x = F[0], one = x.ri.length === 1, A = Object.assign({}, a, { region: rg.codes && rg.codes.length === 1 ? region : [(ix.sgg[x.code] || {}).sido, nmG(x.code)].filter(Boolean).join(' ') }); A.dong = one || RI_LIST[name] ? x.ri.map(r => `${x.emd} ${r}`).join(',') : x.emd;
     return { args: A, note: one ? '' : RI_LIST[name] ? `${q.split(' ').pop()}는 법정 이름이 ${x.ri.join('·')}라서 함께 봤어요` : `${q.split(' ').pop()}는 법정 이름이 ${x.ri.join('·')}로 나뉘어 있어 ${x.emd} 전체로 봤어요` };
   }
+  /** 지역 칸에 동을 뗀 말투('유성구 도룡')나 못 읽은 말이 남음(1/2 6번 채점 93문항 중 57 — 말없이 시·군·구 전체 값): 그 안에 하나뿐이면 그 동으로, 여럿이면 되묻고, 못 읽었으면 wide 로 넓혔다고 밝힘(모든 도구 공통) */
+  const jong = w => { const k = String(w).charCodeAt(String(w).length - 1) - 0xAC00; return k >= 0 && k < 11172 && k % 28 > 0; };
+  function restFix(name, a, E, step) {
+    const sp = (TOOLS[name] || {}).args || {}, PR = root.JDJ_PLACE || req('./place-read.js'); if (!sp.region || !a || !a.region || !PR || !PR.rest || /,/.test(String(a.dong || ''))) return null;
+    const dn = String(a.dong || '').trim(), R = PR.rest([a.region, dn && String(a.region).indexOf(dn) < 0 ? dn : ''].filter(Boolean).join(' '), E); if (!R || !(R.hit || R.many || R.left.length) || (step === 1 && !R.hit && !R.many)) return null;   // step 1 공식 이름으로 풀리는 것만 · 2 못 읽은 말까지
+    const sl = (E && E.sggList) || [], ix = (E && E.ix) || {}, SS = c => { const g = sl.find(x => x.code === c), q = (ix.sgg || {})[c], s = g || (q && Object.assign({ short: ((ix.sido || []).find(z => z.name === q.sido) || {}).short }, q)); return s ? (/^세종/.test(s.name) ? '세종특별자치시' : `${s.short || s.sido} ${s.name}`) : ''; };
+    if (R.many) { const opts = R.many.L.slice(0, 10).map(x => `${SS(x.code)} ${x.dong}`.trim()); return { ask: { ok: false, why: 'need', need: [sp.dong ? 'dong' : 'region'], value: { place: R.many.w, options: opts, msg: '같은 이름이 여러 곳이에요 — 숫자를 내지 말고 후보를 그대로 보여 주고 고르게 하세요' }, ask: { key: sp.dong ? 'dong' : 'region', t: `'${R.many.w}'은 ${R.wide} 안에 ${R.many.L.length}곳이 있어요. 어느 곳인가요? (${opts.join(' / ')})`, why: '이걸 여쭤보는 이유: 이름이 비슷해도 거래가 서로 달라, 어느 곳인지 알아야 맞는 값을 보여 드려요', opts } } }; }
+    const road = R.left.length && R.left.every(w => /(로|길)$/.test(w) && w.length > 2), L = R.left.map(w => `'${w}'`).join('·'), lost = R.left.length ? `${L}${road ? (jong(R.left[R.left.length - 1]) ? '은' : '는') : jong(R.left[R.left.length - 1] || '') ? '을' : '를'} ${road ? '도로 이름으로는 아직 찾을 수 없어' : '지역 이름에서 찾지 못해'} ${R.hit ? `${SS(R.hit.code)} ${R.hit.dong}` : [R.wide, R.emd && R.wide.indexOf(R.emd) < 0 ? R.emd : ''].filter(Boolean).join(' ')}${R.hit || R.emd ? '' : ' 전체'} 기준으로 봤어요` : '';
+    if (R.hit && SS(R.hit.code)) { const A = Object.assign({}, a, { region: SS(R.hit.code) }); if (sp.dong) { A.dong = R.hit.dong; return { args: A, note: [lost, `'${R.hit.w}'${jong(R.hit.w) ? '은' : '는'} ${SS(R.hit.code)} ${R.hit.dong}${/리$/.test(R.hit.dong) ? '로' : '으로'} 봤어요`].filter(Boolean).join(' · '), wide: 1 }; } return { args: A, note: [lost, `이 자료는 동별로 나누지 않아 ${R.hit.dong}이 아니라 ${SS(R.hit.code)} 전체 값이에요`].filter(Boolean).join(' · '), wide: 1 }; }
+    if (!lost || (dn && R.left.indexOf(dn) >= 0 && sp.dong)) return null;   // 동 칸에 적힌 모르는 이름은 도구가 '그 동을 찾지 못함'으로 답함
+    return { args: Object.assign({}, a), note: lost, wide: 1 };
+  }
+  /** 지역 칸을 푸는 차례 한 곳(모든 도구 공통): ① 여러 곳 ② 공식 법정동(시·군·구 안, 동을 뗀 말투까지) ③ 생활권 ④ 리 ⑤ 행정동(법정동에 없을 때만, 어떤 동을 묶었는지 밝힘) ⑥ 그래도 못 읽은 말이 남으면 넓혔다고 밝힘
+      '의정부시 가능'이 행정동(가능동·의정부동)으로, '가능동'은 법정동 하나로 읽혀 답이 다르던 것(1/2 6번 채점) → { args, note, wide } · { ask } · null */
+  async function resolve(name, a, E, raw) {
+    const S = f => { try { return f(); } catch (e) { return null; } }, sp = (TOOLS[name] || {}).args || {};
+    let pf = S(() => manyFix(name, a, E)) || S(() => cityFix(name, a, E)) || S(() => bareFix(name, a, E)); if (pf && pf.ask) return pf;
+    const now = () => (pf ? pf.args : a), put = x => { if (x) pf = x.ask ? x : { args: x.args, wide: x.wide || (pf && pf.wide), note: [pf && pf.note, x.note].filter(Boolean).join(' · ') }; return !!(pf && pf.ask); };
+    if (!pf) { const al = S(() => placeFix(name, a, E)); if (al) { if (put(al)) return pf; } else if (put(S(() => restFix(name, a, E, 1)))) return pf; }
+    try { if (put(await riFix(name, now(), E))) return pf; } catch (e) { /* 이름을 못 풀면 그대로 */ }
+    if (!pf) { try { if (put(await hmapFix(name, a, E))) return pf; } catch (e) { pf = null; } }
+    if (!pf || !pf.note) put(S(() => restFix(name, now(), E, 2)));
+    /* 동별로 나누지 않는 도구에 동을 함께 말함 — 도구가 그 칸을 받지 않아 말없이 시·군·구 값이 되던 것 */
+    const d0 = raw && !sp.dong && sp.region && typeof raw.dong === 'string' ? raw.dong.trim() : ''; if (d0 && a.region && String(a.region).indexOf(d0) < 0) put({ args: now(), wide: 1, note: `이 자료는 동별로 나누지 않아 ${d0}만의 값이 아니라 ${now().region} 전체 값이에요` });
+    return pf;
+  }
   /** 도구 실행(확인 뒤) → 결과. 엔진 오류는 {ok:false, why:'fail'} */
   async function run(call, E) {
     const ck = checkCall(call); if (!ck.ok) return Object.assign({ ok: false }, ck);
     try {
-      let pf = null; try { pf = manyFix(ck.call.tool, ck.call.args, E) || cityFix(ck.call.tool, ck.call.args, E) || bareFix(ck.call.tool, ck.call.args, E) || placeFix(ck.call.tool, ck.call.args, E); } catch (e) { pf = null; }
-      if (!pf || !pf.ask) { try { const rf = await riFix(ck.call.tool, pf ? pf.args : ck.call.args, E); if (rf) pf = rf.ask ? rf : { args: rf.args, note: [pf && pf.note, rf.note].filter(Boolean).join(' · ') }; } catch (e) { /* 이름을 못 풀면 그대로 */ } }
-      if (!pf) { try { pf = await hmapFix(ck.call.tool, ck.call.args, E); } catch (e) { pf = null; } }
-      if (pf && pf.ask) return Object.assign({ tool: ck.call.tool }, pf.ask);
+      const pf = await resolve(ck.call.tool, ck.call.args, E, call.args); if (pf && pf.ask) return Object.assign({ tool: ck.call.tool }, pf.ask);
       const r = await TOOLS[ck.call.tool].run(pf ? pf.args : ck.call.args, E);
       /* 마지막 확인: 리까지 물었는데 답 어디에도 그 리 이름이나 '읍·면 전체'라는 말이 없으면 그 리의 값이 아니라고 붙임(어느 도구든 말없이 넓히지 않게) */
       { const q = /^([가-힣0-9]+(?:읍|면)) ([^,]+)$/.exec(String((pf ? pf.args : ck.call.args).dong || '')), J = q && r && r.ok && r.value && typeof r.value === 'object' ? JSON.stringify(r.value) : ''; if (J && J.indexOf(q[2]) < 0) { const t = `${q[2]}만의 값이 아니에요 — 이 자료는 ${q[1]} 또는 그보다 넓은 지역까지만 나뉘어 있어요`; r.value = Object.assign({ scope_note: t }, r.value); r.basis = [t].concat(r.basis || []); } }
+      if (pf && pf.wide && r && r.ok && r.value && typeof r.value === 'object' && typeof r.value.head === 'string') r.value.head = `${pf.note}. ${r.value.head}`;   // 넓힌 것은 답 첫머리에서 밝힘
       if (pf && !pf.note && r && typeof r === 'object') r.place = { note: '', args: { region: pf.args.region, dong: pf.args.dong || '' } };
       if (pf && pf.note && r && typeof r === 'object') { if (r.value && typeof r.value === 'object' && !Array.isArray(r.value)) r.value = Object.assign({ place_note: pf.note }, r.value); r.basis = [pf.note].concat(r.basis || []).slice(0, 9); r.place = { note: pf.note, args: { region: pf.args.region, dong: pf.args.dong || '' } }; }
       /* 되묻는 결과(need)에는 언제나 '이걸 여쭤보는 이유' 한 줄 — 언어모델이 그대로 전하게(서버 v87 규칙, 대표 12/5 12:09) */
@@ -1821,7 +1845,7 @@
     return { hold: hold > 0 ? hold : null, rs };
   }
 
-  const API = { TOOLS, NAMES, bandDanji, HOLD_RS, RULE_KINDS, placeFix, bareFix, manyFix, cityFix, checkCall, argOk, normArg, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiTry, gongsiLine, ZONE_LIM, zoneLim, buildable };
+  const API = { TOOLS, NAMES, bandDanji, HOLD_RS, RULE_KINDS, placeFix, bareFix, manyFix, cityFix, restFix, resolve, checkCall, argOk, normArg, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiTry, gongsiLine, ZONE_LIM, zoneLim, buildable };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ATOOLS = API;
 })(typeof window !== 'undefined' ? window : globalThis);

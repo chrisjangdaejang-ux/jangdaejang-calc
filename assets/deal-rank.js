@@ -24,7 +24,8 @@
     jeonse: { t: '전세', lease: 'j', src: [['rent', 'rent'], ['vrent', 'vrent'], ['orent', 'orent'], ['hrent', 'hrent']], ub: 'area', un: '전용', gw: '단지·건물', named: 1 },
     wolse: { t: '월세', lease: 'w', src: [['rent', 'rent'], ['vrent', 'vrent'], ['orent', 'orent'], ['hrent', 'hrent']], ub: 'area', un: '전용', gw: '단지·건물', named: 1 }
   };
-  const OF = { apt: 'rent', villa: 'vrent', offi: 'orent', house: 'hrent' }, LT = { rent: '아파트', vrent: '빌라', orent: '오피스텔', hrent: '단독·다가구' }, LP = { rent: 'apt', vrent: 'villa', orent: 'offi', hrent: 'hrent' };
+  /* 전월세 종류의 짝·이름·건물 목록 파일은 trade-list KINDS 한 표에서(여기 따로 적지 않음 — 1/2 #1069) */
+  const TK = k => (TLX().KINDS[k] || {}), ofKind = of => (of && Object.keys(TLX().KINDS).find(k => TK(k).of === of)) || '', leaseT = k => TK(k).t.replace(/\(.*?\)/, '').replace(/ 전월세$/, ''), leaseP = k => (TK(k).ub ? TK(k).of : k);   // 단독 전월세는 지번이 없어 그 종류 그대로
   const KEEP = 90, S = x => String(x == null ? '' : x);
   const won = m => { m = Math.round(+m || 0); const e = Math.floor(m / 10000), r = m % 10000; return e && r ? `${e.toLocaleString('ko-KR')}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e.toLocaleString('ko-KR')}억 원` : `${r.toLocaleString('ko-KR')}만 원`; };
   const dot = d => { d = S(d); return d.length >= 8 ? `${d.slice(0, 4)}.${d.slice(4, 6)}.${d.slice(6, 8)}` : ''; };
@@ -91,7 +92,7 @@
       → { kind, metric, from, to, rows(실제 계약 n줄), more, year(기간이 1년보다 짧을 때 최근 1년의 1위), deals, groups, direct, share, whole(지분 아닌 1위), shareOut, vol, rep, st:{ok, zero, none, part, lost}, sure } */
   async function collect(o) {
     const TL = TLX(), K = KIND[o.kind]; if (!K || !TL) return null;
-    const src = K.lease && OF[o.of] ? K.src.filter(x => x[0] === OF[o.of]) : K.src, codes = Array.from(new Set((o.codes || []).map(S))), jobs = [];
+    const src = K.lease && ofKind(o.of) ? K.src.filter(x => x[0] === ofKind(o.of)) : K.src, codes = Array.from(new Set((o.codes || []).map(S))), jobs = [];
     codes.forEach(g => src.forEach(s => jobs.push({ g, k: s[0], tx: s[1] })));
     if (o.kind === 'apt' && (o.keys || o.small || /리$/.test(S(o.dong)))) jobs.forEach(x => { x.tx = ''; });   // 좌표·세대수·리 이름은 시세 파일의 단지 열쇠로만 맞춰짐(그 밖은 가벼운 연도별 원자료)
     const pool = async f => { let i = 0; await Promise.all(Array.from({ length: Math.min(10, jobs.length) }, async () => { while (i < jobs.length) await f(jobs[i++]); })); };
@@ -143,10 +144,10 @@
   /** 보여 줄 줄의 단지 열쇠를 상세 화면과 맞춤 — 연도별 원자료에는 '애월읍'까지만 있고 시세 파일은 '애월읍 하귀1리', 여러 지번 단지는 대표 지번.
       같은 계약(날짜·층·금액·면적)이나 같은 지번·이름이 시세 파일에 정확히 하나일 때만 바꾸고, 아니면 원자료 그대로 둠 */
   async function canon(R, getJ) {
-    if (!R || !getJ) return R; const FILE = { apt: 'price/', rent: 'rent/', villa: 'villa/', vrent: 'rent/v/', offi: 'offi/', orent: 'rent/o/', comm: 'comm/' }, C = {};
-    const L = [].concat(R.rows, R.vol, R.rep, R.year && R.year.top ? [R.year.top] : []).filter(d => FILE[d.src] && d.ri !== '' && (d.name || d.src === 'comm') && (/^(apt|rent)$/.test(d.src) || /(읍|면)$/.test(d.dong)));
-    await Promise.all(Array.from(new Set(L.map(d => FILE[d.src] + d.g))).map(async p => { C[p] = await Promise.resolve(getJ(p)).catch(() => null); }));
-    L.forEach(d => { const j = C[FILE[d.src] + d.g]; if (!j) return; const U = new Map(), put = (dg, jb, n, u) => { const k = [dg, S(jb), n].join('|'); if (!U.has(k)) U.set(k, { dg, jb: S(jb), n, t: [] }); if (u) U.get(k).t.push(u); };
+    if (!R || !getJ) return R; const C = {};
+    const L = [].concat(R.rows, R.vol, R.rep, R.year && R.year.top ? [R.year.top] : []).filter(d => TK(d.src).ub && d.ri !== '' && (d.name || d.src === 'comm') && (/^(apt|rent)$/.test(d.src) || /(읍|면)$/.test(d.dong)));
+    await Promise.all(Array.from(new Set(L.map(d => TK(d.src).ub + d.g))).map(async p => { C[p] = await Promise.resolve(getJ(p)).catch(() => null); }));
+    L.forEach(d => { const j = C[TK(d.src).ub + d.g]; if (!j) return; const U = new Map(), put = (dg, jb, n, u) => { const k = [dg, S(jb), n].join('|'); if (!U.has(k)) U.set(k, { dg, jb: S(jb), n, t: [] }); if (u) U.get(k).t.push(u); };
       const RT = /rent$/.test(d.src);   /* 전월세 줄은 전월세 화면(jeonse/)이 읽는 자료 rent/ 에 맞춤 — [동, 이름, 면적대, 지번, …, 10: 최근 계약] */
       if (d.src === 'comm') (j.units || []).forEach(u => put(u.d, u.j, '')); else if (RT) (j.units || []).forEach(u => put(u[0], u[3], u[1] || '', u[10])); else if (Array.isArray(j.b)) j.b.forEach(b => put(b.d, b.j, b.n || '')); else (j.units || []).forEach(u => (Array.isArray(u) ? put(u[1], u[8], u[2], u[11]) : put(u.d, u.j, u.n)));
       const A = Array.from(U.values()).filter(x => x.dg === d.dong || S(x.dg).indexOf(d.dong + ' ') === 0), one = f => { const H = A.filter(f); return H.length === 1 ? H[0] : null; };
@@ -162,8 +163,8 @@
   const priceT = (d, K) => K.lease === 'w' ? `보증금 ${won(d.dep)} / 월 ${won(d.mon)}` : K.lease ? `전세 ${won(d.dep)}` : won(d.amt);
   const tagT = d => [d.direct === 1 ? '직거래' : d.direct === 0 ? '중개거래' : '', d.renew || '', d.share ? '지분 거래' : '', d.same > 1 ? `같은 날 같은 조건 ${d.same}건` : ''].filter(Boolean).join(' · ');
   /** 실제 계약 한 줄 */
-  function line(d, i, kind, gu) { const K = KIND[kind], u = d.u > 0 && !K.lease ? ` · ${K.un} 3.3㎡당 ${won(d.u)}` : ''; return `${i ? i + '. ' : ''}${nameOf(d, gu)}${K.lease ? ` (${LT[d.src]})` : ''}${sizeT(d, K) ? ' · ' + sizeT(d, K) : ''} — ${priceT(d, K)}${u} (${dot(d.date)} 계약${floorT(d)}${tagT(d) ? ', ' + tagT(d) : ''})${d.odd ? ` — ${d.odd}: 신고 오류나 특수한 거래일 수 있어요` : ''}`; }
-  const placeOf = (d, kind, gu, R) => ({ k: KIND[kind].lease ? LP[d.src] : KIND[kind].pk, g: S(d.g), gu: gu(d.g) || '', d: d.dong || '', j: d.jibun || '', n: d.name || '', b: band(d), a: +d.area || 0, deal: KIND[kind].lease || 's', from: R.from, to: R.to });
+  function line(d, i, kind, gu) { const K = KIND[kind], u = d.u > 0 && !K.lease ? ` · ${K.un} 3.3㎡당 ${won(d.u)}` : ''; return `${i ? i + '. ' : ''}${nameOf(d, gu)}${K.lease ? ` (${leaseT(d.src)})` : ''}${sizeT(d, K) ? ' · ' + sizeT(d, K) : ''} — ${priceT(d, K)}${u} (${dot(d.date)} 계약${floorT(d)}${tagT(d) ? ', ' + tagT(d) : ''})${d.odd ? ` — ${d.odd}: 신고 오류나 특수한 거래일 수 있어요` : ''}`; }
+  const placeOf = (d, kind, gu, R) => ({ k: KIND[kind].lease ? leaseP(d.src) : KIND[kind].pk, g: S(d.g), gu: gu(d.g) || '', d: d.dong || '', j: d.jibun || '', n: d.name || '', b: band(d), a: +d.area || 0, deal: KIND[kind].lease || 's', from: R.from, to: R.to });
   const BE = [[45, '40㎡ 이하'], [55, '49㎡대'], [65, '59㎡대'], [80, '74㎡대'], [90, '84㎡대'], [105, '99㎡대'], [125, '114㎡대'], [150, '135㎡대'], [1e9, '150㎡ 이상']];
   const band = d => /^(apt|rent)$/.test(d.src) && d.area > 0 ? BE.find(x => d.area < x[0])[1] : '';
   const LAB = { hi: '실제 최고 계약', lo: '실제 최저 계약', pp: '3.3㎡당 가장 비싼 실제 계약', pplo: '3.3㎡당 가장 싼 실제 계약', vol: '거래량 순위' };
@@ -172,17 +173,17 @@
   /** 화면 표 */
   function table(R, where, per, gu) {
     const K = KIND[R.kind], o0 = R.off || 0, cap = `${title(R, where, per)} — ${countT(R)}`;
-    if (R.metric === 'vol') return { cap, sort_basis: '계약 건수 많은 순', head: [`순위·${K.gw}`, '계약 건수', '마지막 계약일'], rows: R.vol.map((d, i) => [`${o0 + i + 1}. ${nameOf(d, gu)}${K.lease ? ` (${LT[d.src]})` : ''}`, `${d.n.toLocaleString('ko-KR')}건`, dot(d.last)]) };
+    if (R.metric === 'vol') return { cap, sort_basis: '계약 건수 많은 순', head: [`순위·${K.gw}`, '계약 건수', '마지막 계약일'], rows: R.vol.map((d, i) => [`${o0 + i + 1}. ${nameOf(d, gu)}${K.lease ? ` (${leaseT(d.src)})` : ''}`, `${d.n.toLocaleString('ko-KR')}건`, dot(d.last)]) };
     return { cap, sort_basis: R.near ? '말한 금액에 가까운 순' : { hi: '실제 계약금액 높은 순', lo: '실제 계약금액 낮은 순', pp: `실제 계약의 ${K.un} 3.3㎡당 높은 순`, pplo: `실제 계약의 ${K.un} 3.3㎡당 낮은 순` }[R.metric],
       head: ['순위·이름', '면적', '실제 계약금액'].concat(K.lease ? [] : [`${K.un} 3.3㎡당`], ['계약']),
-      rows: R.rows.map((d, i) => [`${o0 + i + 1}. ${nameOf(d, gu)}${K.lease ? ` (${LT[d.src]})` : ''}`, sizeT(d, K) || '미기재', priceT(d, K)].concat(K.lease ? [] : [d.u > 0 ? won(d.u) : '면적 미기재'], [`${dot(d.date)}${floorT(d)}${tagT(d) ? '\n' + tagT(d) : ''}${d.odd ? '\n보통 값과 차이가 큼' : ''}`])) };
+      rows: R.rows.map((d, i) => [`${o0 + i + 1}. ${nameOf(d, gu)}${K.lease ? ` (${leaseT(d.src)})` : ''}`, sizeT(d, K) || '미기재', priceT(d, K)].concat(K.lease ? [] : [d.u > 0 ? won(d.u) : '면적 미기재'], [`${dot(d.date)}${floorT(d)}${tagT(d) ? '\n' + tagT(d) : ''}${d.odd ? '\n보통 값과 차이가 큼' : ''}`])) };
   }
   const repName = d => d.name || d.jibun ? 1 : 0;
   /** 대표 시세 표(아파트는 부르는 쪽이 asst-rank 값으로 만듦) */
   function repTable(R, where, gu) {
     const K = KIND[R.kind]; if (!R.rep.length) return null; const nm = repName(R.rep[0]);
     return { cap: `${where} ${K.t} 대표 시세 순위(최근 1년 거래 가운데값 · ${nm ? '2건 이상 거래된 곳' : '읍·면·동, 3건 이상'})`, sort_basis: /^pp/.test(R.metric) || !nm ? `${K.un} 3.3㎡당 가운데값 순` : '가운데값 순', head: [`순위·${K.gw}`, nm ? '면적' : '기준', '대표 시세(가운데값)', '근거 거래'],
-      rows: R.rep.map((d, i) => [`${i + 1}. ${nameOf(d, gu)}${K.lease ? ` (${LT[d.src]})` : ''}`, nm ? `${d.src === 'hrent' ? '연면적' : '전용'} ${sq(d.area)}㎡` : `${K.un} 3.3㎡당`, nm && !/^pp/.test(R.metric) ? (K.lease === 'w' ? `월 ${won(d.v)}` : won(d.v)) : won(d.u), `${d.n}건 · 마지막 ${dot(d.last)}`]) };
+      rows: R.rep.map((d, i) => [`${i + 1}. ${nameOf(d, gu)}${K.lease ? ` (${leaseT(d.src)})` : ''}`, nm ? `${d.src === 'hrent' ? '연면적' : '전용'} ${sq(d.area)}㎡` : `${K.un} 3.3㎡당`, nm && !/^pp/.test(R.metric) ? (K.lease === 'w' ? `월 ${won(d.v)}` : won(d.v)) : won(d.u), `${d.n}건 · 마지막 ${dot(d.last)}`]) };
   }
   /** 꼭 밝힐 것: 못 받은 지역, 1년으로 넓히면 더 비싼(싼) 계약, 지분 거래 */
   function notes(R, gu) {

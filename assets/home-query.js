@@ -98,7 +98,7 @@
     if (!O || !O.emd || !D.g[O.code]) { const R0 = region0(text, D, hint), W = D && PR && PR.where && !(hint && (hint.sido || (hint.gus || []).length)) ? PR.where(raw) : null; if (!W || !W.amb || !W.stem.length) return R0;
       /* '영동'처럼 꼬리 뗀 시·군·구와도 같은 동 이름: 정하지 않고 그 시·군·구를 첫 후보로 물음(1/2) */
       R0.gus = R0.gus.filter(x => W.amb.indexOf(x.code) < 0); R0.dongs = R0.dongs.filter(x => x.name !== W.name); R0.amb = [{ w: W.name, cands: W.amb.filter(c => D.g[c]).map(c => (W.stem.indexOf(c) >= 0 ? { t: 'g', code: c, name: D.g[c].name, sido: D.g[c].sido } : { t: 'd', code: c, gu: D.g[c].name, sido: D.g[c].sido, name: W.name, names: [W.name] })) }].concat(R0.amb.filter(x => x.w !== W.name)); return R0; }
-    const g = D.g[O.code], R = region0(raw.slice(0, O.a) + ' ' + raw.slice(O.b), D, Object.assign({}, hint, { gus: [O.code].concat((hint && hint.gus) || []) })), d = { code: O.code, gu: g.name, sido: g.sido, name: O.emd, names: [O.emd] };
+    const g = D.g[O.code], R = region0(raw.slice(0, O.a) + ' ' + raw.slice(O.b), D, Object.assign({}, hint, { gus: [O.code].concat((hint && hint.gus) || []) })), fam = PR.family ? PR.family(O.code, O.emd) : [O.emd], d = { code: O.code, gu: g.name, sido: g.sido, name: O.emd, names: fam };
     R.dongs = [d].concat(R.dongs.filter(x => !(x.code === d.code && x.name === d.name))); R.gus = R.gus.filter(x => x.code !== O.code); if (O.sido) R.sido = [...new Set([O.sido].concat(R.sido))]; R.words = O.words.concat(R.words); return R;
   }
   function region0(text, D, hint) {

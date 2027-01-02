@@ -12,21 +12,22 @@
   const HIDEJ = { house: 1, hrent: 1, bldg: 1, indu: 1, land: 1 };   // 지번을 보여 주지 않는 종류(가린 지번) — 구분상가(comm)는 국토교통부가 지번을 공개해서 보여 줘요(대표 12/26 05:02)
   const PY = 3.305785;
   const LATEST = 5;                  // 답에 바로 보이는 최근 계약 수(대표 12/20 10:0x 추가 지시 — 3건 → 5건)
-  /* 종류: 이름 · 면적 기준(쉬운 말) · 공개 파일 · 목록 길이 안내 */
+  /* 종류: 이름 · 면적 기준(쉬운 말) · 공개 파일 · 목록 길이 안내
+     종류마다 다른 것은 모두 이 표에만 적음(다른 곳에 종류를 늘어놓으면 하나가 빠져 샘 — 1/2 #1069): y 연도 파일 이름(tx/) · ub 리까지 적힌 건물 목록 파일 · of 전월세의 부동산 종류. 빠지면 tools/kind-table-test.js 가 실패 */
   const KINDS = {
-    apt: { t: '아파트', basis: '전용면적', sup: 1, file: g => 'price/' + g },
-    offi: { t: '오피스텔', basis: '전용면적', file: g => 'offi/' + g },
-    villa: { t: '빌라(연립·다세대)', basis: '전용면적', land: '대지권', file: g => 'villa/h/' + g, file2: g => 'villa/' + g, tx: 'villa' },   // villa/h 는 최근 3년 거래 건물만 → 원자료 전체 tx/villa(calc #454)
-    house: { t: '단독·다가구', basis: '연면적', land: '대지면적', landFirst: 1, file: g => 'house/' + g, cap: 30, tx: 'house' },
-    comm: { t: '상가·사무실(구분)', basis: '전용면적', file: g => 'comm/' + g, cap: 300, tx: 'comm' },
-    bldg: { t: '건물(통건물)', basis: '연면적', land: '대지면적', landFirst: 1, file: g => 'comm/' + g, cap: 300, tx: 'bldg' },
-    indu: { t: '공장·창고', basis: '연면적', land: '대지면적', landFirst: 1, file: g => 'tx/indu/' + g, tx: 'indu', txOnly: 1 },
-    land: { t: '토지', basis: '토지면적', file: g => 'tx/land/' + g, tx: 'land', txOnly: 1 },
-    presale: { t: '분양권·입주권', basis: '전용면적', file: g => 'presale/' + g, cap: 30, silv: 1 },   // 2007-06~ 전체: engine presale.py silv/{구}/ (calc #455 presale-core 와 같은 파일)
-    rent: { t: '아파트 전월세', basis: '전용면적', rent: 1, supA: 1, file: g => 'rent/' + g },
-    vrent: { t: '빌라 전월세', basis: '전용면적', rent: 1, file: g => 'rent/v/' + g },
-    orent: { t: '오피스텔 전월세', basis: '전용면적', rent: 1, file: g => 'rent/o/' + g },
-    hrent: { t: '단독·다가구 전월세', basis: '연면적', rent: 1, file: g => 'house/' + g, cap: 30, tx: 'hrent' }
+    apt: { t: '아파트', basis: '전용면적', sup: 1, y: 'apt', ub: 'price/', file: g => 'price/' + g },
+    offi: { t: '오피스텔', basis: '전용면적', y: 'offi', ub: 'offi/', file: g => 'offi/' + g },
+    villa: { t: '빌라(연립·다세대)', basis: '전용면적', land: '대지권', y: 'villa', ub: 'villa/', file: g => 'villa/h/' + g, file2: g => 'villa/' + g, tx: 'villa' },   // villa/h 는 최근 3년 거래 건물만 → 원자료 전체 tx/villa(calc #454)
+    house: { t: '단독·다가구', basis: '연면적', y: 'house', ub: '', land: '대지면적', landFirst: 1, file: g => 'house/' + g, cap: 30, tx: 'house' },
+    comm: { t: '상가·사무실(구분)', basis: '전용면적', y: 'comm', ub: 'comm/', file: g => 'comm/' + g, cap: 300, tx: 'comm' },
+    bldg: { t: '건물(통건물)', basis: '연면적', y: 'bldg', ub: '', land: '대지면적', landFirst: 1, file: g => 'comm/' + g, cap: 300, tx: 'bldg' },
+    indu: { t: '공장·창고', basis: '연면적', y: 'indu', ub: '', land: '대지면적', landFirst: 1, file: g => 'tx/indu/' + g, tx: 'indu', txOnly: 1 },
+    land: { t: '토지', basis: '토지면적', y: 'land', ub: '', file: g => 'tx/land/' + g, tx: 'land', txOnly: 1 },
+    presale: { t: '분양권·입주권', basis: '전용면적', y: 'silv', ub: '', file: g => 'presale/' + g, cap: 30, silv: 1 },   // 2007-06~ 전체: engine presale.py silv/{구}/ (calc #455 presale-core 와 같은 파일)
+    rent: { t: '아파트 전월세', basis: '전용면적', rent: 1, supA: 1, of: 'apt', y: 'rent', ub: 'rent/', file: g => 'rent/' + g },
+    vrent: { t: '빌라 전월세', basis: '전용면적', rent: 1, of: 'villa', y: 'vrent', ub: 'rent/v/', file: g => 'rent/v/' + g },
+    orent: { t: '오피스텔 전월세', basis: '전용면적', rent: 1, of: 'offi', y: 'orent', ub: 'rent/o/', file: g => 'rent/o/' + g },
+    hrent: { t: '단독·다가구 전월세', basis: '연면적', rent: 1, of: 'house', y: 'hrent', ub: '', file: g => 'house/' + g, cap: 30, tx: 'hrent' }
   };
   /* ---------- 평형(공급면적) — 대표 2026-12-20 13:12: "아파트·주택 평당가는 보통 평형(공급면적)으로 말하니 평형을 전용면적 앞에 쓰고,
      3.3㎡당 가격은 평형 기준·전용 기준 둘 다". 공급면적은 엔진이 건축물대장(전용 + 주거공용: 계단·복도·승강기·홀·벽체)에서 계산해 공개한
@@ -363,11 +364,10 @@
   }
   /** 읍·면까지만 적힌 거래 줄에 리 채우기(1/2 — 순위가 '리를 가를 수 없다'면서 결과에는 리를 보여 주던 것): 리까지 적힌 공개 건물 목록에서 읍·면+지번+이름이 모두 같은 곳이 한 리뿐일 때만. 가려진 지번·이름 없는 거래는 채우지 않음.
       물은 리의 거래를 찾았거나 그 읍·면의 줄을 모두 채웠을 때만 씀 — 일부만 채우고 '그 리는 0건'이라고 하지 않게. 못 채운 줄은 '리 미기재'로 남아 답에 밝혀짐 */
-  const RI_SRC = { apt: 'price/', rent: 'rent/', villa: 'villa/', vrent: 'rent/v/', offi: 'offi/', orent: 'rent/o/' };
   async function riFill(kind, g, rows, want, getJ) {
     const W = String(want || '').split(',').map(d1).filter(w => w.indexOf(' ') > 0 && EMD.test(w.split(' ')[0])), E = new Set(W.map(w => w.split(' ')[0])), need = r => r.ri == null && E.has(d1(r.dong));
-    if (!W.length || !RI_SRC[kind] || !Array.isArray(rows) || !rows.some(need)) return rows;
-    const F = (await read1(RI_SRC[kind] + g, getJ)).j, M = new Map(), put = (d, j, n) => { const p = d1(d).split(' '); if (p.length < 2 || !n || !j || /\*/.test(j)) return; const k = [p[0], j, n].join('|'); if (!M.has(k)) M.set(k, new Set()); M.get(k).add(p[1]); }; if (!F) return rows;
+    const UB = kind === 'comm' ? '' : (KINDS[kind] || {}).ub; if (!W.length || !UB || !Array.isArray(rows) || !rows.some(need)) return rows;
+    const F = (await read1(UB + g, getJ)).j, M = new Map(), put = (d, j, n) => { const p = d1(d).split(' '); if (p.length < 2 || !n || !j || /\*/.test(j)) return; const k = [p[0], j, n].join('|'); if (!M.has(k)) M.set(k, new Set()); M.get(k).add(p[1]); }; if (!F) return rows;
     if (/rent$/.test(kind)) (F.units || []).forEach(u => put(u[0], String(u[3] || ''), u[1])); else if (Array.isArray(F.b)) F.b.forEach(b => put(b.d, String(b.j || ''), b.n)); else (F.units || []).forEach(u => (Array.isArray(u) ? put(u[1], String(u[8] || ''), u[2]) : put(u.d, String(u.j || ''), u.n)));
     const top = rows.reduce((m, r) => (need(r) && String(r.date) > m ? String(r.date) : m), ''), y1 = top ? periodFrom(top, 12) : '';   // 쓸지 말지는 최근 1년 줄로만 정함 — 도구마다 읽은 해가 달라도 같은 답이 되게
     rows.forEach(r => { const p = d1(r.dong).split(' '); if (p.length > 1 && E.has(p[0])) put(r.dong, String(r.jibun || ''), r.name); });   // 거래 줄 자체에 같은 지번·이름이 다른 리로 적혀 있으면 가를 수 없음(ChatGPT #1069)
@@ -711,7 +711,7 @@
   /** 거래 한 줄 → 그 부동산 상세 화면(대표 12/26 09:38 '표의 이름·거래를 누르면 그 매물 페이지로'):
       아파트·오피스텔·빌라(지번 공개) → 내 집 화면(단지·건물 상세 — 지도 카드와 같은 거래 목록·그래프), 구분상가(지번 공개) → 개별 부동산 화면(주소는 이 탭 안에만 — paddr),
       지번이 가려진 단독·통건물·공장·토지와 전월세 동 줄 → 그 동의 거래 목록 */
-  const RENT_OF = { rent: 'apt', orent: 'offi', vrent: 'villa' };
+  const RENT_OF = Object.fromEntries(Object.keys(KINDS).filter(k => KINDS[k].of && KINDS[k].ub).map(k => [k, KINDS[k].of]));   // 지번이 공개되는 전월세(단독은 정부가 지번을 가림)
   function rowLink(kind, r, q) {
     const g = String((q && q.g) || ''), k0 = RENT_OF[kind] || kind, j = String(r.jibun || ''), open = j && !/\*/.test(j), enc = encodeURIComponent;
     if (!/^\d{5}$/.test(g) || !r) return { href: '' };

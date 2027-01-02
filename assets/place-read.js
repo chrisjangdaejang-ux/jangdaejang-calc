@@ -111,6 +111,33 @@
     if (!stem.length && cs.length === 1) return hit(cs[0]); if (!sd && F.length === 1 && cs.indexOf(SEOUL[name]) >= 0) return hit(SEOUL[name]);
     const f1 = sd || F.length > 1 ? '' : FIRST[name] || ''; return { amb: [...new Set([].concat(stem, f1 ? [f1] : [], cs))], stem, name, a: f.a, b: f.b };
   }
+  const COMMON = /^(토지|대지|임대|투자|공장|주택|상가|건물|원룸|전세|월세|매매)$/;   // 꼬리 뗀 동 이름과 같아도 부동산 말로 봄('구례군 토지' = 토지면이 아니라 땅)
+  const stems = D => D.at0 || (D.at0 = new Set([].concat(...D.gu.map(g => [].concat(g.bare, emds(D, g.c).map(x => x.e.replace(/\d+가$/, '').replace(/(동|읍|면|로)$/, '')))))));
+  /* 지역 칸에 섞여 와도 지역 이름이 아닌 말 — '찾지 못했다'고 하지 않음 */
+  const NOTP = new RegExp(`^(?:${LAND.slice(3, -1)}|전체|전부|모든|기준|일원|소재|위치|권역|권|시내|도심|외곽|투자|급매|급매물|추천|유망|저평가|신축|구축|준신축|대단지|소형|중형|대형|중소형|학군|초품아|역세권|갭|갭투자|실거주|임대|수익형|최고가|최저가|순위|평균|가격|금액|예산|평형|평|억|억대|이하|이상|미만|대|등|및|또는|와|과|의|에|도|시|군|구|동|대한민국|한국|전국|수도권|\\d[\\d.,~-]*(?:억|만|천|평|평대|㎡|평형|년|개월|대|원)*)+$`);
+  /** 지역 칸 글에서 공식 이름·시·군·구를 뺀 뒤 남은 낱말을 풂 → { codes(그 시·군·구 또는 시·도 안 전부), wide(지금 기준이 되는 곳 글자), hit:{ w, code, dong } | null, many:{ w, L:[{code, dong}] } | null, left:[못 읽은 낱말] } · 시·도, 시·군·구를 하나도 말하지 않았으면 null
+      '유성구 도룡'처럼 꼬리 뗀 읍·면·동(리)은 그 안에 하나뿐일 때만 hit, 여럿이면 many. left 가 있으면 부르는 쪽은 넓힌 것을 꼭 밝힘(말없이 넓히지 않음, 1/2) */
+  function rest(text, o) {
+    const D = dict(o), raw = String(text || ''); if (!D || !/[가-힣]/.test(raw)) return null; let H = scan(raw, Object.assign({}, o, { codes: null }));
+    H.forEach(h => { if (h.sido && h.emd && !h.gu && !h.codes.some(c => c.slice(0, 2) === h.sido)) { const n = D.sd.find(x => x[0] === h.sido)[1].find(x => raw.slice(h.a).startsWith(x)) || ''; Object.assign(h, { codes: [], emd: '', ri: '', stem: [], b: h.a + n.length }); } });   // 말한 시·도에 없는 동('부산 청담동'·'세종 연동')은 시·도만 읽힌 것 — 동은 아래에서 다시 풀거나 못 찾았다고 밝힘
+    { const s36 = H.find(h => h.sido === '36'), g0 = H.find(h => h.gu) || s36, gc = g0 ? (g0.codes.length ? g0.codes : g0 === s36 ? ['36110'] : []) : []; if (g0) H = H.filter(h => h === g0 || h.gu || (h.emd ? !gc.length || h.codes.some(c => gc.indexOf(c) >= 0) : h.a < g0.a)); }   // 시·군·구 뒤의 '대전·부산'은 시·도가 아니라 그 군의 면(담양군 대전면·장흥군 부산면)
+    const g1 = [...new Set([].concat(...H.filter(h => h.gu).map(h => h.codes)))], inG = b => g1.some(c => emds(D, c).some(x => x.e.replace(/(동|읍|면)$/, '') === b));   // '중앙로'의 '로'는 말한 시·군·구에 중앙동이 있을 때만 조사로 봄
+    const ws = raw.split('').map((c, i) => (H.some(h => i >= h.a && i < h.b) ? ' ' : c)).join('').split(SEP).filter(Boolean).map(w => w.replace(new RegExp(`(?<=[가-힣]{2})${JO}$`), (m, i) => { const b = w.slice(0, i); return !stems(D).has(w) && ((m === '로' ? inG(b) : stems(D).has(b)) || NOTP.test(b) || D.gu.some(g => g.names.indexOf(b) >= 0)) ? '' : m; })), G = H.filter(h => h.gu && h.codes.length), sd = (H.find(h => h.sido) || {}).sido || ''; let codes = G.length ? [...new Set([].concat(...G.map(h => h.codes)))] : [], wide = G.map(h => raw.slice(h.a, h.b)).join(' '); if (!codes.length && sd === '36') { codes = ['36110']; wide = '세종'; }
+    const left0 = [], inn = w => codes.length && codes.length < 20 && codes.some(c => emds(D, c).some(x => x.e.replace(/\d+가$/, '').replace(/(동|읍|면|로)$/, '') === w)); for (const w of ws) { if ((G.length || sd === '36') && inn(w) && !COMMON.test(w)) { left0.push(w); continue; } const g = D.gu.filter(x => x.bare.indexOf(w) >= 0 && (!sd || x.c.slice(0, 2) === sd)).map(x => x.c), both = codes.filter(c => g.indexOf(c) >= 0); if (g.length && (!codes.length || both.length)) { codes = both.length ? both : g; wide = (wide + ' ' + w).trim(); } else if (!NOTP.test(w)) left0.push(w); }
+    if (!codes.length && sd) { codes = D.gu.filter(x => x.c.slice(0, 2) === sd).map(x => x.c); wide = D.sd.find(x => x[0] === sd)[1].slice().sort((x, y) => x.length - y.length)[0]; } if (!codes.length) return null;
+    const emd = H.filter(h => h.emd), out = { codes, wide, emd: emd.length ? raw.slice(emd[0].a, emd[0].b) : '', hit: null, many: null, left: [] };
+    for (const w of left0) { const L = []; for (const c of codes) for (const x of emds(D, c)) { const e = x.e; if (emd.length) { if (x.e === emd[0].emd && !emd[0].ri) { const R = [...new Set(x.ri.filter(r => r.replace(/\d*리$/, '') === w).map(r => r.replace(/\d+리$/, '리')))]; R.forEach(r => L.push({ code: c, dong: `${e} ${r}` })); } continue; }
+        const m = /^(.+동)\d+가$/.exec(e), f = m ? m[1] : e; if (f.replace(/(동|읍|면)$/, '') === w || (/\d+가$/.test(e) && !m && e.replace(/(로)?\d+가$/, '') === w)) { if (!L.some(y => y.code === c && y.dong === f)) L.push({ code: c, dong: f }); } }
+      if (L.length === 1 && !out.hit && !out.many) out.hit = Object.assign({ w }, L[0]); else if (L.length > 1 && !out.hit && !out.many) out.many = { w, L }; else out.left.push(w); }
+    return out;
+  }
+  /** 문장에서 시·군·구 바로 뒤에 온 꼬리 뗀 읍·면·동('강남구 대치 아파트 시세 알려줘') → rest 의 hit·many 모양 | null. 문장의 나머지 말은 지역으로 보지 않음 */
+  function next(text, o) {
+    const raw = String(text || ''), h = scan(raw, o).filter(x => x.gu && !x.emd).pop(); if (!h) return null; const w = (raw.slice(h.b).replace(/^(?:의|에|에서)?\s+/, ' ').trim().split(SEP)[0] || ''); if (!/^[가-힣]{2,6}$/.test(w) || !/^(?:의|에|에서)?\s/.test(raw.slice(h.b))) return null;
+    const R = rest(raw.slice(h.a, h.b) + ' ' + w, o); return R && !R.left.length && (R.hit || R.many) ? { hit: R.hit, many: R.many, a: h.a, b: raw.indexOf(w, h.b) + w.length } : null;
+  }
+  /** '성수동' → 그 구의 ['성수동1가','성수동2가'] · 가로 나뉘지 않은 동은 그대로 */
+  function family(c, emd, o) { const D = dict(o), L = D ? emds(D, c).map(x => x.e).filter(e => e === emd || (/동$/.test(emd) && e.startsWith(emd) && /^\d+가$/.test(e.slice(emd.length)))).sort() : []; return L.length ? L : [emd]; }
   /** 별칭 표 T([{ w:[…], o:[{code}], no, old, map }])에서 글에 있는 것 하나 → { P, w } | null. ctx: map 별칭은 뒤 글이 이 꼴일 때만 */
   function alias(text, T, o, ctx) {
     const raw = String(text || ''), whole = (w, i) => { const pre = raw.slice(0, i), post = raw.slice(i + w.length); return (!pre || SEP.test(pre[pre.length - 1]) || /(^|[^가-힣])(광주|성남|분당|수원|용인|하남|송파|인천|화성|서구|서해구)$/.test(pre)) && (!post || SEP.test(post[0]) || TAIL.test((/^[가-힣A-Za-z0-9]+/.exec(post) || [''])[0])); };
@@ -123,6 +150,6 @@
       return { P, w }; }
     return null;
   }
-  const API = { official, one, areas, bare, scan, where, SEOUL, FIRST, GU1, alias }; root.JDJ_PLACE = API;
+  const API = { official, one, areas, bare, scan, where, rest, next, family, SEOUL, FIRST, GU1, alias }; root.JDJ_PLACE = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

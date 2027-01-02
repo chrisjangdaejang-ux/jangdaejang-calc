@@ -457,7 +457,7 @@
     /* 시·군·구 이름이 없으면 널리 쓰는 동네 이름(개체 사전 REGION_ALIAS)으로 — '목동'→양천구, '판교'→성남시 분당구 */
     /* 낱말 머리에서만('질문 정리'의 '문정'은 아님), 시·도를 함께 썼으면 그 시·도의 구만('부산 송도'는 인천 연수구가 아님) — Codex P2 */
     /* 공식 이름이 여러 곳인데 한 곳으로만 읽던 말('서면'·'금호동'): 널리 쓰는 곳을 첫 후보로 고르게(1/2) */
-    let AMB2 = false; if (!best && AMBL.length === 1) best = { code: AMBL[0].code, name: AMBL[0].name, sido: AMBL[0].sido, short: AMBL[0].short };
+    let AMB2 = false; if (!best && AMBL.length === 1) AMB2 = true;   // 여러 곳인데 이 화면의 지역표에 한 곳만 있음 — 그곳으로 정하지 않음(논현동: 서울 강남구·인천 남동구)
     else if (!best && AMBL.length) { AMB2 = true; out.cityChoice = { name: AMBP.name, amb: 1, place: 1, districts: AMBL.map(g => ({ code: g.code, name: g.name, sido: g.sido, short: g.short })), lab: AMBL.map(g => `${String(g.name).indexOf(' ') > 0 ? g.name : `${g.short || g.sido} ${g.name}`}${AMBP.stem.indexOf(String(g.code)) >= 0 ? '' : ' ' + (AMBP.name === '서면' && String(g.code) === '26230' ? '부전동·전포동' : AMBP.name)}`) }; }
     if (!best && !AMB2) {
       const said = ((ctx && ctx.sido) || []).filter(s => sdIn(flat, s.name, s.short)).map(s => s.name);

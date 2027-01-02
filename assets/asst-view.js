@@ -137,7 +137,7 @@
       const [d1, d2] = await Promise.all([E.loadAux(K.file(code)), K.file2 ? E.loadAux(K.file2(code)) : null, (K.sup || K.supA) && L.preSupply ? L.preSupply(code, p => Promise.resolve(E.loadAux(p))) : null]);
       /* 구 파일이 없거나 그 종류 거래가 안 담긴 곳(부여군 오피스텔 — 1년 48건)은 같은 종류의 연도별 원자료로 — '목록을 찾지 못했어요'로 끝나던 것 */
       all = d1 ? L.rowsOf(hit.k, d1, d2, code) : [];
-      if (!all.length) { const t = { apt: 'apt', offi: 'offi', rent: 'rent', vrent: 'vrent', orent: 'orent' }[hit.k], ix1 = t ? await getJ('tx/' + t + '/' + code) : null; if (ix1) from0 = loadFrom(L, K, ix1, mo, a.since, E.today); all = ix1 ? await L.loadTx(hit.k, code, { tx: t, idx: ix1, getJ, getBin: E.getBin, from: from0 }).catch(() => null) : null; if (!all || all.miss || !all.length) return null; }
+      if (!all.length) { const t = K.tx || K.silv ? '' : K.y, ix1 = t ? await getJ('tx/' + t + '/' + code) : null; if (ix1) from0 = loadFrom(L, K, ix1, mo, a.since, E.today); all = ix1 ? await L.loadTx(hit.k, code, { tx: t, idx: ix1, getJ, getBin: E.getBin, from: from0 }).catch(() => null) : null; if (!all || all.miss || !all.length) return null; }
     }
     let dong = /^(?:[가-힣0-9]{1,8}[읍면] )?[가-힣0-9]{1,10}[동리가로읍면](,(?:[가-힣0-9]{1,8}[읍면] )?[가-힣0-9]{1,10}[동리가로읍면]){0,11}$/.test(String(a.dong || '').trim()) ? String(a.dong).trim() : '';
     if (!dong && String(a.dong || '').trim()) return null;   // 읽지 못한 동 이름이면 말없이 시·군·구 전체로 답하지 않음(1/2 '애월읍 하귀1리'가 제주시 전체로 나가던 것)
@@ -153,7 +153,7 @@
     /* 거래 줄만 달라는 계산(상가 시세·전세가율·수익률)은 '최근 1년·3년'이라고 이름 붙이므로, 그 기간에 못 받은 해가 있으면 줄을 주지 않음(일부만으로 낸 값을 그 기간 값이라고 하지 않게) */
     if (a.raw && cutFrom) { const e0 = [endOfIdx(K, idx), String((all[0] && all[0].date) || '')].sort().pop(); if (cutFrom > L.periodFrom(e0, mo || 12)) return null; }
     /* 기간 끝 날(trade-list periodEnd 한 곳): 시·군·구 마지막 계약일, 그게 전국 자료의 끝보다 석 달 넘게 오래됐으면 전국 자료의 끝 */
-    const txK = K.silv ? 'silv' : K.tx || { apt: 'apt', offi: 'offi', rent: 'rent', vrent: 'vrent', orent: 'orent' }[hit.k], eAll = (await L.allEnd(txK, getJ).catch(() => '')) || L.lastOfMonth([ix.dataTo, (ix.months || []).slice(-1)[0]].map(x => String(x || '')).sort().pop());
+    const txK = K.silv ? 'silv' : K.tx || K.y, eAll = (await L.allEnd(txK, getJ).catch(() => '')) || L.lastOfMonth([ix.dataTo, (ix.months || []).slice(-1)[0]].map(x => String(x || '')).sort().pop());
     const PE = L.periodEnd(L.dataEnd([all.tx && all.tx.last, all[0] && all[0].date]), eAll), to = PE.to;
     if (a.raw) return { to, eAll, last: PE.last, stale: PE.stale, code, gu: ((ix.sgg || {})[code] || {}).name || '', sd: ((ix.sgg || {})[code] || {}).sido || '', all, rows, dong, want: dWant, ri: riSay };
     if (!rows.length) return null;
@@ -232,7 +232,7 @@
     const src = [], miss = [], nms = new Map(), kr = r => ({ d: dOf(r), j: String(r.jibun || ''), n: r.name }), key = r => [r.d, r.j, r.n].join('|'), lotK = r => r.d + '|' + r.j;
     const addN = r => { const q = lotK(r); if (!nms.has(q)) nms.set(q, new Set()); if (r.n) nms.get(q).add(r.n); };
     const take = (R, p) => { const S = { full: R.full, by: new Map(), hh: new Map() }; if (!R.full) miss.push(p); R.rows.forEach(r => { addN(r); for (const f of ['by', 'hh']) if (r[f]) { const i = key(r); if (!S[f].has(i)) S[f].set(i, new Set()); S[f].get(i).add(r[f]); } }); src.push(S); return S; };
-    const RF = { apt: 'rent/', rent: 'rent/', vrent: 'rent/v/', orent: 'rent/o/', villa: 'rent/v/', offi: 'rent/o/' }[k], R1 = RF ? take(await auxRows(E, 'rent', RF + code), RF + code) : null;
+    const KT = TLS().KINDS, of = (KT[k] || {}).of || k, rk = Object.keys(KT).find(x => KT[x].of === of), RF = rk ? KT[rk].ub : '', R1 = RF ? take(await auxRows(E, 'rent', RF + code), RF + code) : null;
     if (/^(offi|orent)$/.test(k)) take(await auxRows(E, 'offi', 'offi/' + code), 'offi/' + code);
     if (/^(villa|vrent)$/.test(k)) take(await auxRows(E, 'villa', 'villa/' + code), 'villa/' + code);
     let SC = null, F = null; const named = new Map(), multi = new Set(), lot = new Map();
