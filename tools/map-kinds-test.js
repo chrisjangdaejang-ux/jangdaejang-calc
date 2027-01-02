@@ -89,6 +89,12 @@ check('오피스텔: 3년보다 오래된 마지막 시세도 날짜와 함께 �
 { const D = { to: '202612', rto: '202612', ex: 1, pn: { '마동|999-8|': -1 } }, q = K.villaBld(['마동', '999-8', '', 127.1, 37.5, null, 0, [20261201, 20000, 40], null], D, '11111'), s0 = K.valueOf(q, 's'), n = K.villaBld(['마동', '999-7', '', 127.1, 37.5, null, 0, null, null], D, '11111');
   check('전월세만 거래된 빌라: 매매는 거래 없음(값을 만들지 않음) · 전세는 실제 계약', [s0.main, s0.old, s0.v, K.valueOf(q, 'j').main, K.valueOf(q, 'w').old, K.valueOf(n, 's').old], ['', '매매 거래 없음', 0, '전세 2억', '', '']);
   check('건물 모양이 없는 곳은 건물 자리라고 하지 않음', [/지번 위치예요/.test(K.posNote(q.pos)), /실제로 서 있는/.test(K.posNote(q.pos))], [true, false]); }
+{ /* 매매·전월세 파일이 어느 차례로 와도, 예전 자료와 섞여도 핀의 안내는 그 좌표를 준 문서 것(ChatGPT #1081) */
+  const C = require('../assets/map-core.js'), key = '11111|마동|999-9|가짜아파트', bd = [['84㎡대', 84.9, 3, [0, 1000], 1, 0, 1, 1000, [[20261116, 84.9, 90000]]]], rb = [['84㎡대', 84.9, 1, 0, [35, 30000], null, null, [20261116, 0]]];
+  const sale = (ex, lng, pn) => ({ g: '11111', ...(ex ? { ex: 1, pn: { '마동|999-9|가짜아파트': pn } } : {}), d: [['마동', '가짜아파트', '999-9', lng, 37.5, bd]] }), rent = (ex, lng, pn) => ({ m0: '202401', to: '202612', ...(ex ? { ex: 1, pn: { '마동|999-9|가짜아파트': pn } } : {}), d: [['마동', '가짜아파트', '999-9', lng, 37.5, rb]] });
+  const go = (first, S, R) => { const s = { units: [], list: [], byKey: new Map() }; const a = () => C.mergeGu(s, S, 's00', 36), b = () => K.mergeRent(s, R, 's00', '11111', 36); first === 's' ? (a(), b()) : (b(), a()); const d = s.byKey.get(key); return d && d.pos ? d.pos.many : null; };
+  check('핀 안내: 매매 먼저 = 전월세 먼저(같은 자리)', ['s', 'r'].map(f => go(f, sale(1, 127.1, 4), rent(1, 127.1, 4))), [4, 4]);
+  check('핀 안내: 예전 매매 + 새 전월세는 그 좌표를 준 문서만', [go('s', sale(0, 127.2), rent(1, 127.1, -1)), go('r', sale(0, 127.2), rent(1, 127.1, -1)), go('s', sale(1, 127.1, 4), rent(0, 127.2)), go('r', sale(1, 127.1, 4), rent(0, 127.2))], [null, -1, 4, null]); }
 const vb = K.villaBld(['마동', '999-9', '가짜빌라', 127.001, 37.501, [20260905, 35000, 40.1, '2'], 4, [20231001, 20000, 40.1], null], { to: '202612', rto: '202612' }, '11111');
 check('빌라 건물: 공공 좌표 건물별 항목 · 이름 · 주소(vb)', [vb.kind, vb.bld, vb.name, vb.jibun, /vb=%EB%A7%88%EB%8F%99%7C999-9%7C/.test(K.pageUrl(vb))], ['v', true, '가짜빌라', '999-9', true]);
 check('빌라 건물: 12개월 안 마지막 매매는 그 값 · 오래된 전세는 참고(날짜)', [K.valueOf(vb, 's').main, K.valueOf(vb, 'j').main, K.valueOf(vb, 'j').old, K.valueOf(vb, 'j').at, K.valueOf(vb, 'w').old], ['3.5억', '', '전세 2억', '23.10.01', '']);

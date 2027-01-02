@@ -998,7 +998,7 @@ function ensureGu(codes){
 function guApply(g){
   const G = GU[g]; if (!G || G.st !== 'ok' || G.done) return false;
   const id = sdOfCode(g), s = SD[id]; if (!s || s.st !== 'ok') return false;
-  G.done = true; G.pos = { ex: G.j.ex, pn: G.j.pn }; C.mergeGu(s, G.j, id, IX.months.length); delete G.j;
+  G.done = true; G.pos = { ex: G.j.ex }; C.mergeGu(s, G.j, id, IX.months.length); delete G.j;
   return true;
 }
 /** 화면(동·단지 단계)에 보이는 구 파일 받기 → 받는 중인 수 */
@@ -1040,7 +1040,7 @@ function ensureK(k, codes){
 function rentApply(g){
   const X = KX.r[g]; if (!X || X.st !== 'ok' || X.done) return false;
   const id = sdOfCode(g), s = SD[id]; if (!s || s.st !== 'ok') return false;
-  X.done = true; if (X.j.ex === 1 && GU[g] && GU[g].pos && GU[g].pos.ex === 1) GU[g].pos.pn = Object.assign({}, X.j.pn, GU[g].pos.pn); K.mergeRent(s, X.j, id, g, IX.months.length); delete X.j;
+  X.done = true; K.mergeRent(s, X.j, id, g, IX.months.length); delete X.j;
   return true;
 }
 /** 지금 보기에 필요한 종류 파일 받기 → 받는 중인 수 */
@@ -2679,7 +2679,7 @@ function openCard(d, band, keep){
       <dt class="lfr" hidden id="lfrK">학군·생활</dt><dd class="lfr" hidden id="lfrV"></dd>
       <dt class="fcr" hidden>단지 시설</dt><dd class="fcr" hidden id="fcrV"></dd>
     </dl>
-    ${(g0 => { const G = GU[g0], p = K && G && G.pos && K.posOf(G.pos, d.dong, d.jibun, d.apt); return p && p.many ? `<p class="note loc">${esc(K.posNote(p))}</p>` : ''; })(String(d.key).split('|')[0])}
+    ${d.pos && d.pos.many ? `<p class="note loc">${esc(K.posNote(d.pos))}</p>` : ''}
     ${isFoc(d) && f && f.rl && MJ && MJ.railText(f.rl) ? `<p class="note">가까운 신설역: ${esc(MJ.railText(f.rl))}${f.rl.pl ? ' — 아직 문을 열지 않은 역이라 지도에는 위치를 찍지 않았어요' : ''}</p>` : ''}
     ${isFoc(d) && FOC.keys.size > 1 ? `<p class="note"><button type="button" class="linkb" id="fxAll" style="font:inherit;font-weight:700;color:var(--blue);background:none;border:0;padding:0;min-height:40px;cursor:pointer">비교한 ${FOC.keys.size}곳 함께 보기 ›</button></p>` : ''}
     <p class="ckmap"><a href="${JB.SITE}check/?sd=${encodeURIComponent(d.sd)}&amp;d=${encodeURIComponent(d.key)}&amp;b=${encodeURIComponent(b.band)}" data-track="map_to_check">이 단지 매물 평가하기 ›</a><small>보고 있는 매물 가격을 최근 거래와 비교해요</small></p>

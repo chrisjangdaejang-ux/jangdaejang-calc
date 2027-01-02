@@ -18,9 +18,9 @@
 
   /** 같은 지번에 이미 공개된 건물 점 → Map('동|지번' → {lng, lat, name, src}) — 오피스텔(pmap/o b: [동, 지번, 이름, 준공, 면적, 경도, 위도…]) 먼저, 아파트(pmap/{구} d: [동, 이름, 지번, 경도, 위도…]) */
   function xyIndex(offi, apt) {
-    const m = new Map();
-    for (const r of (offi && offi.b) || []) if (Array.isArray(r) && r[5] && r[6]) { const k = keyOf(r[0], r[1]); if (!m.has(k)) m.set(k, { lng: near(offi, +r[5]), lat: near(offi, +r[6]), ex: offi.ex === 1, name: r[2] || '', src: 'o' }); }
-    for (const r of (apt && apt.d) || []) if (Array.isArray(r) && r[3] && r[4]) { const k = keyOf(r[0], r[2]); if (!m.has(k)) m.set(k, { lng: near(apt, +r[3]), lat: near(apt, +r[4]), ex: apt.ex === 1, name: r[1] || '', src: 'a' }); }
+    const m = new Map(), pn = (doc, d, j, n) => +((doc.pn || {})[`${d}|${j}|${n || ''}`]) || 0;      // 빌려 온 자리의 불확실함(여러 동·지번 위치)도 함께 가져옴
+    for (const r of (offi && offi.b) || []) if (Array.isArray(r) && r[5] && r[6]) { const k = keyOf(r[0], r[1]); if (!m.has(k)) m.set(k, { lng: near(offi, +r[5]), lat: near(offi, +r[6]), ex: offi.ex === 1, many: pn(offi, r[0], r[1], r[2]), name: r[2] || '', src: 'o' }); }
+    for (const r of (apt && apt.d) || []) if (Array.isArray(r) && r[3] && r[4]) { const k = keyOf(r[0], r[2]); if (!m.has(k)) m.set(k, { lng: near(apt, +r[3]), lat: near(apt, +r[4]), ex: apt.ex === 1, many: pn(apt, r[0], r[2], r[1]), name: r[1] || '', src: 'a' }); }
     return m;
   }
 
@@ -90,10 +90,10 @@
     const out = [], end = lastDay(doc);   // 기간 하나 규칙: 시·군·구(이 구 구분상가) 마지막 계약일 하나로 모든 건물을
     for (const u of (doc && doc.units) || []) {
       if (!u || !u.d || !u.j) continue;
-      const k = keyOf(u.d, u.j), own = Array.isArray(u.xy) && u.xy[0] && u.xy[1] ? { lng: near(doc, +u.xy[0]), lat: near(doc, +u.xy[1]), ex: doc.ex === 1, name: '', src: 'p' } : null, p = own || (xy && xy.get(k)) || null;
+      const k = keyOf(u.d, u.j), own = Array.isArray(u.xy) && u.xy[0] && u.xy[1] ? { lng: near(doc, +u.xy[0]), lat: near(doc, +u.xy[1]), ex: doc.ex === 1, many: +((doc.pn || {})[k + '|']) || 0, name: '', src: 'p' } : null, p = own || (xy && xy.get(k)) || null;
       const st = stat(u, end); if (!st.n) continue;
       out.push({ kind: 'bld', cb: true, zone: false, key: 'cb|' + g + '|' + k, code: g, dong: u.d, jibun: String(u.j), name: (p && p.name) || u.nm || '', lat: p ? p.lat : null, lng: p ? p.lng : null,
-        xySrc: p ? p.src : '', ex: !!(p && p.ex), many: +((doc.pn || {})[k + '|']) || 0, use: u.u || '', zone_t: u.lu || '', by: u.by || null, n: st.n, st, u });
+        xySrc: p ? p.src : '', ex: !!(p && p.ex), many: (p && p.many) || 0, use: u.u || '', zone_t: u.lu || '', by: u.by || null, n: st.n, st, u });
     }
     return out.sort((a, b) => b.n - a.n || (a.dong + a.jibun).localeCompare(b.dong + b.jibun, 'ko'));
   }

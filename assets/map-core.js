@@ -175,6 +175,7 @@
       d.x = !d.bands.some(u => u[9] !== 0);
       s.list.push(d); s.byKey.set(d.key, d); n++;
     }
+    if (j.ex === 1 && K.putPos) for (const r of j.d) { if (!Array.isArray(r)) continue; const d = s.byKey.get([code, r[0], r[2], r[1]].join('|')); if (d) K.putPos(d, j, r[3], r[4]); }
     return n;
   }
   /** 구 상자 색인(pmap/index.json g: {구: [서, 남, 동, 북, 단지 수]}) 에서 화면 상자 bb 와 겹치는 구 */
