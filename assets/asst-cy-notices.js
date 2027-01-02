@@ -96,6 +96,7 @@
       basis: [`청약홈 입주자모집공고(집예보 자료 ${upd}) — ${where}, 접수 시작 빠른 순`], asOf: [`청약홈 공고 ${upd} 갱신`],
       src: [{ t: '청약홈 입주자모집공고(한국부동산원)', url: 'https://www.applyhome.co.kr/' }],
       links: items.filter(x => x.url).slice(0, 2).map(x => ({ t: `${x.name} 공고 원문`, href: x.url, ext: 1 })).concat([{ t: '분양·청약 일정 모두 보기', href: 'bunyang/' }]),
+      places: items.map(x => ({ k: 'cy', id: x.no, n: x.name, gu: x.gu, d: '' })),
       tbl: { cap: `${where} 청약 진행·예정 공고 — 접수 시작 빠른 순 ${items.length}곳(청약홈 ${upd} 갱신)`, sort_basis: '접수 시작 빠른 순', head: ['단지', '단계', '1순위 접수', '당첨자 발표', '주택형(전용)', '분양가(최고)'],
         rows: items.map(x => [`${x.gu} ${x.name}`, x.phase, x.first || x.receipt || '-', x.winners ? dot(d8(L.find(l => l.r.no === x.no).r.pw)) : '-', x.areas.length ? x.areas.map(a2 => Math.round(a2)).filter((v, i, s) => s.indexOf(v) === i).join('·') + '㎡' : '-',
           (() => { const r = L.find(l => l.r.no === x.no).r, p = (r.ty || []).map(t => +t[4]).filter(v => v > 0); return p.length ? won(Math.max(...p)) : '-'; })()]) } };

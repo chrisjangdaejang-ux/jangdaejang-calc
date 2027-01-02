@@ -345,7 +345,7 @@
       const key = r => kind === 'apt' ? `${r.dong} ${r.name}` : r.dong, G = new Map();
       sale.forEach(r => { const k = key(r); if (!k.trim()) return; (G.get(k) || G.set(k, { s: [], j: [], w: [] }).get(k)).s.push(r); });
       jeon.forEach(r => { const g = G.get(key(r)); if (g) g.j.push(r); }); wol.forEach(r => { const g = G.get(key(r)); if (g) g.w.push(r); });
-      const list = [...G.entries()].map(([k, g]) => Object.assign({ name: k }, one(g.s, g.j, g.w))).filter(x => x.ratio != null).sort((x, y) => y.ratio - x.ratio).slice(0, 10);
+      const list = [...G.entries()].map(([k, g]) => Object.assign({ name: k, pl: { k: kind, g: String(S.g || S.code || g.s[0].g || ''), gu: String(S.gu || '').split(' ').pop(), d: g.s[0].dong, j: kind === 'apt' ? g.s[0].jibun || '' : '', n: kind === 'apt' ? g.s[0].name : '', a: kind === 'apt' ? g.s[0].area : 0 } }, one(g.s, g.j, g.w))).filter(x => x.ratio != null).sort((x, y) => y.ratio - x.ratio).slice(0, 10);
       if (!list.length) return { empty: true, basis };
       return { mode: 'rank', where, list, basis, tbl: { cap: `${where} ${SK[2]} 전세가율 높은 ${kind === 'apt' ? '단지' : '동'} — 전세가율 높은 순(같은 건물 매매·전세 짝 수 함께 — 3곳 미만은 참고)${band}`, sort_basis: '전세가율 높은 순',
         head: [kind === 'apt' ? '단지' : '동', '매매 중간값', '전세 중간값', '전세가율', '거래 수(매매·전세)'], rows: list.map((x, i) => [`${i + 1}. ${x.name}`, won(x.sale), won(x.jeonse), `${x.ratio}%`, `${x.n}·${x.jn}건 · 짝 ${x.rb}${kind === 'apt' ? '개 면적' : '곳'}`]) } };
@@ -624,7 +624,8 @@
         const zOf = apt => rz.find(z => key(z.name) === key(apt)) || rz.find(z => key(z.name).indexOf(key(apt)) === 0 || key(apt).indexOf(key(z.name)) === 0);
         const hit = v.head.map(zOf); if (hit.some(Boolean)) { rows.push(['재건축 진행 단계'].concat(hit.map(z => z ? String(z.stage).replace(/\(.*\)/, '') + (z.since ? ` (${z.since}~)` : '') : '-')));
           if (hit.some(z => z && z.startEst)) rows.push(['착공 예상(참고)'].concat(hit.map(z => { const m = z && /착공은\s*(\d{4}~\d{4}년)/.exec(z.startEst || ''); return m ? m[1] + ' 무렵' : '-'; }))); } }
-      msg.hy.tbl = { cap: '단지 비교 — 국토교통부 실거래(같은 평형 최근 3개월 중간값) 기준', head: ['항목'].concat(v.head.map(String)), rows }; }
+      msg.hy.tbl = { cap: '단지 비교 — 국토교통부 실거래(같은 평형 최근 3개월 중간값) 기준', head: ['항목'].concat(v.head.map(String)), rows };
+      const PL = root.JDJ_PLINK || (typeof require === 'function' ? (() => { try { return require('./place-link.js'); } catch (e) { return null; } })() : null); if (PL && Array.isArray(dcr.r.head_places)) msg.hy.tbl.hhrefs = [''].concat(dcr.r.head_places.map(p => PL.linkOf(p).href)); }
     /* 매도가별 양도세 표는 양도세·매도 정산 도구 결과만(운영 v2 12/26 구미 '취득세까지 포함하면?' — closing_costs 의 집 수 경우별 cases 를 매도가 표로 읽어 '0만 원 (산 값의 undefined배)' 줄 3개) */
     { const sc = (r.results || []).filter(x => x && /^(transfer_tax|sell_settle)$/.test(String(x.tool || ''))).map(x => x.r).filter(x => x && x.value && Array.isArray(x.value.cases) && x.value.cases.length && x.value.cases.some(c => c && +c.salep > 0)).pop();
       if (sc && !msg.hy.tbl) { const v = sc.value; msg.hy.tbl = { cap: `예상 매도가별 양도세 어림${v.acqp ? `(산 값 ${won(v.acqp)}` : ''}${v.hold_years ? ` · ${v.hold_years}년 보유` : ''}${v.acqp ? ')' : ''}${v.cases[0] && v.cases[0].est && v.cases[0].est.total > 0 ? ` — 필요경비 추정 ${won(v.cases[0].est.total)}(취득세 ${won(v.cases[0].est.tax)}·중개보수 ${won(v.cases[0].est.broker)})을 뺀 값` : ''}`, head: ['팔 값', '양도차익', v.cases.some(c => c.taxNb != null) ? '양도세 등 — 사업용 토지' : '양도세 등(지방소득세 포함)'].concat(v.cases.some(c => c.taxNb != null) ? ['비사업용 토지면(+10%p)'] : []), rows: v.cases.map(c => [`${won(c.salep)} (산 값의 ${c.times}배)`, c.gain != null ? won(c.gain) : '-', c.tax != null ? won(c.tax) : '-'].concat(v.cases.some(x => x.taxNb != null) ? [c.taxNb != null ? won(c.taxNb) : '-'] : [])) };

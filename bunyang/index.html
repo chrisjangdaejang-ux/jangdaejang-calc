@@ -755,6 +755,8 @@ async function init() {
   if (window.JDJ_ADS) JDJ_ADS.setRows(ROWS);
   fromUrl();
   fillSido(); fillSgg(); if (F.sgg) $('fSgg').value = F.sgg; render();
+  /* ?no=공고번호: 내 비서·소식에서 누른 그 공고를 바로 펼침(대표 1/2 — 끝난 공고도) */
+  try { const no = new URLSearchParams(location.search).get('no') || ''; if (/^\d{6,14}$/.test(no)) { const x = [...ROWS, ...((n && n.rows) || [])].find(r => String(r.no || '') === no); if (x) setTimeout(() => detail(x), 0); } } catch (e) {}
   /* 관심 지역(assets/area-watch.js): 공고 목록 위 상자 — 설정·새 공고 표시·알림 신청 */
   if (window.JDJ_AREA) { JDJ_AREA.mountPanel($('areaBox'), { rows: ROWS, onOpen: id => { const x = ROWS.find(y => y.id === id); if (x) detail(x); } });
     /* 관심 지역을 이미 정한 분은 펼친 채로(새 공고를 바로 보게), 처음이면 접어 둠 */
