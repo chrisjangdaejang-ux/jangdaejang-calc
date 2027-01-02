@@ -1,5 +1,6 @@
 /* 후보 이어 묻기(12/25 점검 #654-7): '전세가율 낮은 곳은?' 순위를 표 값(jr_pct)으로 · '거기 최근 실거래'는 후보 평형(59㎡) 그대로 — node tools/v2-cand-test.js */
 'use strict';
+require('./cond-obey.js').wire(require('../assets/llm-gateway.js'));   // 돌려준 호출은 안내대로 고쳐 다시 부르는 가짜 AI
 const V2 = require('../assets/assistant-v2.js'), LLM = require('../assets/llm-gateway.js'), AT = require('../assets/assistant-tools.js');
 let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 500) : ''); } };
 (async () => {

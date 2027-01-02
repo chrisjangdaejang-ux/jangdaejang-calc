@@ -27,9 +27,9 @@ const E = { L: require('../assets/loan-core.js'), T: require('../tax/tax-engine.
   const seen = []; const TLb = { NAMES: AT.NAMES, TOOLS: AT.TOOLS, run: async c => { seen.push(c.args); return { ok: true, value: { head: '후보', items: [] } }; } };
   const goB = async (q, args) => { seen.length = 0; await V2.create({ gw: { chat: async (req, run) => ({ ok: true, text: '네.', results: [{ tool: 'budget_search', args, r: await run('budget_search', args) }] }) }, E, TL: TLb }).handle(q, null, {}); return seen[0] || {}; };
   const b1 = await goB('전남 순천 아파트 1억대', { deal: 'sale', region: '전라남도 순천시', max: 19999 });
-  check('④ 1억대 + AI 상한만 → 하한 1억·상한 1억 9,999만', b1.min === 10000 && b1.max === 19999, b1);
+  check('④ 1억대 + AI 상한만 → 조회하지 않고 하한·상한을 알려 줌', b1.min == null && b1.max == null, b1);
   const b2 = await goB('구미 아파트 5천만 원대 매매', { deal: 'sale', region: '경상북도 구미시' });
-  check('④ 5천만 원대 → 5,000만~5,999만', b2.min === 5000 && b2.max === 5999, b2);
+  check('④ 5천만 원대를 빠뜨림 → 조회하지 않고 알려 줌', b2.min == null && b2.max == null, b2);
   const b3 = await goB('순천 아파트 1억대인데 3억까지도 볼게', { deal: 'sale', region: '전라남도 순천시', max: 30000 });
   check('④ AI 상한이 가격대 밖(3억)이면 건드리지 않음', b3.min == null && b3.max === 30000, b3);
   const b4 = await goB('순천 아파트 2억 이하', { deal: 'sale', region: '전라남도 순천시', max: 20000 });
