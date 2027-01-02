@@ -44,10 +44,11 @@ if (!W) {   // 판마다 따로(같은 이름의 화면 함수가 섞이지 않�
     const N = fixed ? rd('cells_' + g + '.json') : { offi: await get(`pmap/o/${g}.json`), villa: await get(`pmap/v/${g}.json`), house: await get(`pmap/d/${g}.json`) };
     const jb = x => String(x == null ? '' : x).trim().replace(/-0*$/, '').replace(/^0+(?=\d)/, '');
     for (const [t, dl, mk] of [['offi', 's', K.offiItem], ['villa', 's', K.villaDong], ['villa', 'j', K.villaDong], ['villa', 'w', K.villaDong], ['house', 's', K.houseDong], ['house', 'j', K.houseDong], ['house', 'w', K.houseDong]]) {
-      const deal = { s: 'sale', j: 'jeonse', w: 'wolse' }[dl], W0 = D.A[t + ' ' + deal] || {}, doc = N && N[t], H = new Map(); let ri = 0;
-      for (const r of doc ? (t === 'offi' ? (doc.b || []).concat(doc.nx || []) : doc.dn || []) : []) { if (t !== 'offi' && / /.test(r[0])) { ri++; continue; } const k = t === 'offi' ? String(r[0]).split(' ')[0] + '|' + (jb(r[1]) || '#' + String(r[2]).trim()) : r[0]; if (!H.has(k)) H.set(k, K.valueOf(mk(r, doc, g), dl)); }
+      const deal = { s: 'sale', j: 'jeonse', w: 'wolse' }[dl], W0 = D.A[t + ' ' + deal] || {}, doc = N && N[t], H = new Map(), seen = new Set(); let ri = 0;
+      for (const r of doc ? (t === 'offi' ? (doc.b || []).concat(doc.nx || []) : doc.dn || []) : []) { if (t !== 'offi' && / /.test(r[0])) { if (t === 'villa' && D.ri && D.ri[deal]) { const w = D.ri[deal][String(r[0]).trim().replace(/\s+/g, ' ')], v = K.valueOf(mk(r, doc, g), dl), m = v.main && !v.last ? v.v : 0; seen.add(String(r[0]).trim().replace(/\s+/g, ' ')); put(t, deal, '리 단위 대표값', ...(!w ? (m ? ['error', '1년 신규 거래가 없는데 값을 보임'] : ['missing', '1년 안 신규 거래 없음']) : m === w[0] ? ['pass'] : ['error', m ? '값이 다름' : '거래가 있는데 값이 없음'])); continue; } ri++; continue; } const k = t === 'offi' ? String(r[0]).split(' ')[0] + '|' + (jb(r[1]) || '#' + String(r[2]).trim()) : r[0]; if (!H.has(k)) H.set(k, K.valueOf(mk(r, doc, g), dl)); }
       for (const k in W0) { const v = H.get(k), w = W0[k][0]; if (!N) { put(t, deal, '지도 대표값', 'unknown', '고친 엔진 칸을 만들지 않음'); continue; } put(t, deal, '지도 대표값', ...(!v ? ['error', '지도에 줄이 없음'] : v.v === w ? ['pass'] : !(v.v > 0) ? ['error', '거래가 있는데 값이 없음'] : ['error', '값이 다름'])); }
       if (N) for (const [k, v] of H) if (!(k in W0)) put(t, deal, '지도 대표값', ...(v.main && !v.last ? ['error', '1년 신규 거래가 없는데 값을 보임'] : ['missing', '1년 안 신규 거래 없음']));
+      if (t === 'villa' && D.ri && D.ri[deal]) for (const k in D.ri[deal]) if (!seen.has(k)) put(t, deal, '리 단위 대표값', 'error', '지도에 줄이 없음');
       for (let i = 0; i < ri; i++) put(t, deal, '리 단위 대표값', 'unknown', '공개 거래 파일에 리가 없어 따로 셈하지 못함');
       if (t === 'house' && dl !== 's') for (const k of H.keys()) put(t, deal, dl === 'j' ? '전세가율·갭' : '월세 수익률', 'masked', '지번이 가려져 같은 건물끼리 견줄 수 없음');
     }
