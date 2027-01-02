@@ -1303,7 +1303,7 @@ html body.gchat-on .jtab{display:flex!important}
   function newsNum(title) { var t = String(title); if (/실손/.test(t) && /(^|[^\d,.])\d\s*세대/.test(t)) return ''; t = t.replace(/(^|[^\d,.])1\s*세대\s*(?:\d+\s*주택(?!\s*형)|다주택)/g, '$1 '); var m = t.match(/[\d][\d,.]*\s*(?:가구|세대|곳|건|억(?:\s*[\d,]+만)?\s*원?|만\s*원|%|%p|개|채)/g); return m ? m.slice(0, 2).join(' · ') : ''; }
   function omBody(m) {
     /* 원고에 places(어느 부동산인지 — assets/place-link.js 계약)가 있으면 본문 속 이름을 그 상세로. 없으면 글자 그대로(이름만 보고 짐작해 잇지 않음) */
-    var PLK = window.JDJ_PLINK, OPL = PLK && Array.isArray(m.places) && m.places.length ? PLK.compact([{ ok: true, places: m.places }]) : null;
+    var PLK = typeof window !== 'undefined' ? window.JDJ_PLINK : null, OPL = PLK && Array.isArray(m.places) && m.places.length ? PLK.compact([{ ok: true, places: m.places }]) : null;
     var H = function (t) { var h = OMX ? OMX.html(t) : esc(t); return OPL ? PLK.wrapText(h, OPL, esc, function (u) { return SITE + u; }) : h; }, t = String(m.t || '');
     if (!m.at || dk(m.at) !== TODAY) return H(t).replace(/(^|\n)(출처\s*[:：][^\n]*)/g, '$1<details class="om-src"><summary>출처 보기</summary>$2</details>');
     var i = t.indexOf('\n\n'), first = i > 0 ? t.slice(0, i) : t, rest = i > 0 ? t.slice(i + 2) : '', P = omSplit(rest), out = '<div class="omt-hi">' + H(first) + '</div>';
