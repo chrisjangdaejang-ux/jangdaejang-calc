@@ -1057,13 +1057,18 @@ const MLIVE = window.JDJ_MAPLIVE; let LGEO = null, LGTM = null;
 function lgRows(k, gus){
   const out = [], put = (code, dong, jibun, d, src, add) => { const key = MLIVE.keyOf(code, dong, jibun); if (key && !src._lg) out.push({ key, code, dong, jibun, d: +d || 0, src, add }); };
   for (const g of gus) {
-    if (k === 'v' && KX.v[g] && KX.v[g].nx) { const X = KX.v[g]; for (const r of X.nx) put(g, r[0], r[1], (r[5] || r[7] || r[8] || [])[0], r, p => { const q = r.slice(); q[3] = p.lng; q[4] = p.lat; X.items.push(Object.assign(K.villaBld(q, X.meta, g), { live: true })); }); }
-    if (k === 'o' && KX.o[g] && KX.o[g].nx) { const X = KX.o[g]; for (const r of X.nx) put(g, r[0], r[1], (r[10] || [])[0], r, p => { const q = r.slice(); q[5] = p.lng; q[6] = p.lat; X.items.push(Object.assign(K.offiItem(q, X.meta, g), { live: true })); }); }
-    if (k === 'a' && GU[g] && GU[g].done && GU[g].nx) for (const r of GU[g].nx) { const last = ((r[5] || []).map(b => (b[9] || (b[8] || [])[0] || [])[0]).sort().pop()); put(g, r[0], r[2], last, r, p => { const id = sdOfCode(g), q = r.slice(); q[3] = p.lng; q[4] = p.lat; if (SD[id] && SD[id].st === 'ok') C.mergeGu(SD[id], { g, d: [q], pr: GU[g].pr }, id, IX.months.length); }); }
-    if (k === 'c' && CF[g] && CF[g].st === 'ok') for (const it of CF[g].items) if (it.lat == null) put(g, it.dong, it.jibun, it.st && it.st.last, it, p => { it.lat = p.lat; it.lng = p.lng; it.xySrc = 'k'; if (!it.name) it.name = `${it.dong} ${it.jibun}`; });   // 이름 없는 건물은 지번으로(대표 12/25)
+    if (k === 'v' && KX.v[g] && KX.v[g].nx) { const X = KX.v[g]; for (const r of X.nx) put(g, r[0], r[1], (r[5] || r[7] || r[8] || [])[0], r, p => { const q = r.slice(); q[3] = p.lng; q[4] = p.lat; return lgPush(X.items, Object.assign(K.villaBld(q, X.meta, g), { live: true })); }); }
+    if (k === 'o' && KX.o[g] && KX.o[g].nx) { const X = KX.o[g]; for (const r of X.nx) put(g, r[0], r[1], (r[10] || [])[0], r, p => { const q = r.slice(); q[5] = p.lng; q[6] = p.lat; return lgPush(X.items, Object.assign(K.offiItem(q, X.meta, g), { live: true })); }); }
+    if (k === 'a' && GU[g] && GU[g].done && GU[g].nx) for (const r of GU[g].nx) { const last = ((r[5] || []).map(b => (b[9] || (b[8] || [])[0] || [])[0]).sort().pop()); put(g, r[0], r[2], last, r, p => { const id = sdOfCode(g), q = r.slice(); q[3] = p.lng; q[4] = p.lat; const s = SD[id]; if (!s || s.st !== 'ok') return; const n0 = s.list.length; C.mergeGu(s, { g, d: [q], pr: GU[g].pr }, id, IX.months.length);
+      const mine = s.list.slice(n0); return () => { for (const d of mine) { const i = s.list.indexOf(d); if (i >= 0) s.list.splice(i, 1); if (s.byKey.get(d.key) === d) s.byKey.delete(d.key); } }; }); }
+    if (k === 'c' && CF[g] && CF[g].st === 'ok') for (const it of CF[g].items) if (it.lat == null) put(g, it.dong, it.jibun, it.st && it.st.last, it, p => { const was = [it.lat, it.lng, it.xySrc, it.name]; it.lat = p.lat; it.lng = p.lng; it.xySrc = LGSRC === 'kakao' ? 'k' : 'b'; if (!it.name) it.name = `${it.dong} ${it.jibun}`; return () => { [it.lat, it.lng, it.xySrc, it.name] = was; }; });   // 이름 없는 건물은 지번으로(대표 12/25)
   }
   return out;
 }
+/* 찾은 위치를 넣을 때마다 되돌리는 법을 남김 — 찾는 길이 바뀌면(카카오 → 전국 건물 자리 자료) 앞 길로 넣은 점을 모두 빼고, '못 찾음'이던 곳도 새 길로 다시 찾음(ChatGPT #1085) */
+const lgPush = (L, x) => { L.push(x); return () => { const i = L.indexOf(x); if (i >= 0) L.splice(i, 1); }; };
+let LGUNDO = [];
+function lgReset(){ for (const f of LGUNDO.splice(0)) try { f(); } catch (e) {} }
 let LGMOVE = false;   // 지도를 끌거나 확대하는 중 — 멈출 때(idle)까지 새 물음 없음(12/28 독립 QA #940)
 /* 위치를 찾는 길: 전국 건물 자리 자료(전국 건물 층이 window.JDJ_LOTXY 로 내줌 — 약속은 assets/map-live.js lotAsk)가 있으면 배경지도와 상관없이 그것만, 없으면 예전처럼 카카오 지도일 때만 카카오 주소 찾기 */
 const liveSrc = () => typeof window.JDJ_LOTXY === 'function' ? window.JDJ_LOTXY : MAP && MAP.kind === 'kakao' ? 'kakao' : null; let LGSRC = null;
@@ -1073,7 +1078,7 @@ let LGSIG = '';
 function liveStop(){ clearTimeout(LGTM); LGTM = null; LGSIG = ''; if (LGEO) LGEO.stop(); }
 function liveGeo(bb){
   if (!liveOn()) { liveStop(); return; }
-  const src = liveSrc(); if (src !== LGSRC) { liveStop(); LGEO = null; LGSRC = src; }   // 건물 자리 자료가 나중에 켜지면 그때부터 그 길로
+  const src = liveSrc(); if (src !== LGSRC) { liveStop(); lgReset(); LGEO = null; LGSRC = src; }   // 건물 자리 자료가 나중에 켜지면 그때부터 그 길로
   if (!LGEO) { const own = src !== 'kakao', ask = own ? MLIVE.lotAsk(src) : MLIVE.kakaoAsk(); if (!ask) return; LGEO = MLIVE.make(Object.assign({ ask, found: () => render() }, own ? { cap: 5000 } : {})); }   // 우리 자료는 한 방문 500곳 제한을 둘 까닭이 없음
   const ks = ['v', 'o'].filter(k => K.shows(S.kd, k)); if (K.shows(S.kd, 'a')) ks.push('a'); if (bShow() && K.shows(S.kd, 'bld') && (!BTY || BTY === 'c')) ks.push('c');
   const gus = [...new Set([...Object.keys(KX.v), ...Object.keys(KX.o), ...Object.keys(GU), ...Object.keys(CF)])].filter(g => { const c = GEO && GEO.sgg && GEO.sgg[g]; return !c || (Math.abs(c[1] - bb.n) < 0.4 && Math.abs(c[0] - bb.e) < 0.5); });   // 시·군·구 가운데가 약 40km 안인 곳만
@@ -1081,7 +1086,7 @@ function liveGeo(bb){
   const sig = [ks.join(''), bb.s.toFixed(5), bb.w.toFixed(5), bb.n.toFixed(5), bb.e.toFixed(5)].join('|');
   if (sig !== LGSIG) { LGEO.stop(); LGSIG = sig; }
   const all = []; for (const k of ks) all.push(...lgRows(k, gus)); if (!all.length) { liveStop(); return; }
-  for (const x of all) { const p = LGEO.get(x.key); if (p === undefined) continue; x.src._lg = 1; if (p) try { x.add(p); } catch (e) {} }
+  for (const x of all) { const p = LGEO.get(x.key); if (p === undefined) continue; const s = x.src; s._lg = 1; LGUNDO.push(() => { s._lg = 0; }); if (p) try { const u = x.add(p); if (u) LGUNDO.push(u); } catch (e) {} }
   clearTimeout(LGTM);                                               // 지도를 움직이는 동안은 묻지 않고, 멈춘 뒤 0.5초
   LGTM = setTimeout(() => {
     if (!liveOn()) { liveStop(); return; }
@@ -2570,7 +2575,7 @@ function openCommBldgCard(b){
     ['건물', esc([b.use ? '주로 ' + b.use : '', b.zone_t, b.by ? b.by + '년 준공' : ''].filter(Boolean).join(' · '))]];
   $('sheet').innerHTML = `<div class="grab"></div><div class="hd"><h2><i class="ktag" style="background:${KTAG('bld').c}">${esc(KTAG('bld').tag)}</i> ${esc(CB.title(b))}</h2><button type="button" class="x" aria-label="닫기">×</button></div>
     <p class="meta">${esc([sdn, sggName(b.code), b.dong, b.jibun + '번지'].filter(Boolean).join(' '))} · 구분상가(집합건물) 매매</p>
-    <p class="note loc">구분상가(호실을 따로 사고파는 집합건물)는 국토교통부가 지번을 공개해서 건물 단위로 보여 드려요.${b.lat == null ? ' 지도 위치는 준비 중이에요(동 카드 목록에서 볼 수 있어요).' : b.xySrc === 'p' ? '' : ` 지도 위치는 같은 지번 ${b.xySrc === 'o' ? '오피스텔' : '아파트'} 건물 자리예요(약 100m).`} 통건물·공장은 지번이 가려져 동 요약으로만 보여 드려요.</p>
+    <p class="note loc">구분상가(호실을 따로 사고파는 집합건물)는 국토교통부가 지번을 공개해서 건물 단위로 보여 드려요.${b.lat == null ? ' 지도 위치는 준비 중이에요(동 카드 목록에서 볼 수 있어요).' : b.xySrc === 'p' ? '' : b.xySrc === 'k' || b.xySrc === 'b' ? ' 지도 위치는 같은 지번의 건물 자리예요.' : ` 지도 위치는 같은 지번 ${b.xySrc === 'o' ? '오피스텔' : '아파트'} 건물 자리예요(약 100m).`} 통건물·공장은 지번이 가려져 동 요약으로만 보여 드려요.</p>
     <dl class="kv">${kvRows(rows)}</dl>
     <p class="cb-go"><button type="button" class="cb-detail" data-track="map_comm_bldg_detail">건물 상세 보기 — 건축물대장·공시지가·전체 거래 ›</button></p>
     <div class="mc" id="cbChart"></div>
