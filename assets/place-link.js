@@ -1,7 +1,7 @@
 /* 나열된 부동산 → 그 부동산의 상세 화면(대표 2027-01-02 09:15 · engine #176) — 한 곳
    도구는 표·목록의 줄마다 '어느 부동산인지'(place)를 r.places 로 넘기고(줄 수·순서 = r.tbl.rows), 화면은 그 정보로만 이름을 이어요. 글자로 단지를 짐작하지 않음.
    place = { k 종류, g 시군구 코드, gu 시군구 이름, d 읍·면·동, j 지번(공개 자료 그대로 — 가린 지번은 별표째), n 이름, b 면적대, a 전용㎡, sd 시·도 id, deal 's'|'j'|'w', from·to 기간, id 구역·공고 번호 } 또는 null(부동산이 아닌 줄)
-   도착 화면: 아파트·오피스텔·빌라 → 내 집 시세(mine/ — 그래프·거래 목록), 전월세만 있는 줄 → 전월세 시세(jeonse/), 상가 한 칸(지번 공개) → 개별 부동산(parcel/),
+   도착 화면: 아파트·오피스텔·빌라 → 내 집 시세(mine/ — 그래프·거래 목록), 전월세만 있는 줄 → 전월세 시세(jeonse/), 상가 한 칸(지번 공개) → 내 집 시세 상가 탭의 그 건물(mine/?t=c), 공장·창고 호실(지번 공개) → 그 지번 거래(trades/?j=),
      청약 공고 → 분양 화면의 그 공고(bunyang/?no=), 정비구역 → 구역 화면(villa/z/)
    그 물건을 특정할 수 없으면(지번을 가린 거래·동네 평균) 이름을 잇지 않음(대표 1/2 09:42 '목록 화면으로 가는 것은 정상이 아님') — { href:'', why 까닭, area 동네 거래 화면 }. 동네 거래 보기는 이름과 따로 둠
    r.places 는 AI 에게 보내지 않음(llm-gateway slimJSON 은 value·basis·asOf·assume 만 보냄) — 비용이 늘지 않음 */
@@ -20,15 +20,17 @@
     if (k === 'cy') return p.past ? { href: '', why: '지난 청약 결과' } : /^\d{6,14}$/.test(S(p.id)) ? { href: 'bunyang/?' + q({ no: S(p.id), from: 'asst' }) } : no;
     if (!G5.test(g)) return no;
     if (k === 'apt' && n) {
-      if (rent && p.rentOnly) return { href: 'jeonse/?' + q({ k: 'a', g, d: [d, n].join('|'), from: 'asst' }) };
+      if (rent) return { href: 'jeonse/?' + q({ k: 'a', g, d: [g, d, j, n].join('|'), b: S(p.b), from: 'asst' }) };   // 전월세로 물은 줄은 전월세 거래·그래프 화면(매매가 없는 단지도 있음)
       return { href: 'mine/?' + q({ sd: /^s\d{2}$/.test(S(p.sd)) ? p.sd : '', d: [g, d, j, n].join('|'), b: S(p.b), a: +p.a > 0 ? Math.round(+p.a * 100) / 100 : '', from: 'asst' }) };
     }
+    if (rent && (k === 'offi' || k === 'villa') && d && open(j)) return { href: 'jeonse/?' + q({ k: k === 'offi' ? 'o' : 'v', g, d: [d, j, n].join('|'), b: S(p.b), from: 'asst' }) };   // 매매 없이 전월세만 있는 건물을 내 집 시세로 보내면 빈 화면(1/2 제주 포레팰리스)
     if (k === 'offi' && d && (open(j) || n)) return { href: 'mine/?' + q({ t: 'o', og: g, ob: d + '|' + (open(j) ? j : '#' + n), from: 'asst' }) };
     if (k === 'villa' && d && open(j)) return { href: 'mine/?' + q({ t: 'v', vg: g, vb: [d, j, n].join('|'), from: 'asst' }) };
-    if (/^(comm|shop|house|bldg|building|indu|factory|land)$/.test(k) && open(j) && d && p.gu) return { href: 'parcel/', paddr: `${S(p.gu)} ${d} ${j}` };
+    if (/^(comm|shop)$/.test(k) && open(j) && d) return { href: 'mine/?' + q({ t: 'c', cg: g, cb: d + '|' + j, from: 'asst' }) };   // 상가 건물: 공개 자료로 그 건물 거래·그래프(대장·토지는 그 화면 단추로)
     const tk = k === 'villa' ? 'villa' : k === 'offi' ? 'offi' : k === 'apt' ? 'apt' : TLK[k], T = tl();
     if (!tk || !T || !T.href || !T.KINDS[tk]) return no;
     const gu = S(p.gu).split(' ').pop(), h = T.href(tk, { g, gu, dong: /^[가-힣0-9· ]{1,20}$/.test(d) ? d : '', name: k === 'presale' ? n : '', from: p.from, to: p.to });
+    if (open(j) && d && /^(house|bldg|indu|land)$/.test(tk)) { const hj = T.href(tk, { g, gu, dong: d, j }); if (hj) return { href: hj }; }   // 지번이 공개된 공장·창고 등: 그 지번 거래만 거른 목록·그래프(기간은 전체 — 거래가 드묾)
     if (k === 'presale' && n && d && h) return { href: h };   // 분양권: 그 단지 이름으로 거른 거래·그래프 화면(지번 자료 없음)
     const why = p.avg || k === 'land' && !j ? '동네 평균' : masked(j) || !j ? '지번 비공개' : !p.gu ? '시·군·구 확인 중' : '단지 화면 없음';
     return { href: '', why, area: h && d ? h : '' };
