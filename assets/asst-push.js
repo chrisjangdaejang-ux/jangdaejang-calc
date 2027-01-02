@@ -103,12 +103,13 @@
     });
   }
   /** 서버에 신청. 서버가 '만료된 주소(gone)'라 하면 딱 한 번 새로 구독해 다시 */
-  function send(r, k, opt, pv, prev, a, renew, again) {
+  function send(r, k, opt, pv, prev, a, renew, again, auto) {
     return take(r, k, renew).then(function (t) {
       return Promise.all([dgOf(r), proof(a, t.sub.endpoint)]).then(function (v) {
         var b = subBody(t.sub.endpoint, opt, pv, prev, keysOf(t.sub), v[0]); if (b.prev && v[1]) b.pf = v[1];
+        if (auto) { b.au = 1; b.li = load().os ? 1 : 0; }   // 앱을 열 때 저절로 하는 확인 · li: 로그인한 채 이어진 알림 — 탈퇴로 지운 신청을 되살리지 않게(서버 pushSub)
         return post(b);
-      }).then(function (res) { return res && res.gone && !again ? send(r, k, opt, pv, prev, a, true, true) : { res: res, sub: t.sub, made: t.made || !!renew }; });
+      }).then(function (res) { return res && res.gone && !again ? send(r, k, opt, pv, prev, a, true, true, auto) : { res: res, sub: t.sub, made: t.made || !!renew }; });
     });
   }
   /** 알림 받기 → {ok, why:'support'|'ios'|'denied'|'nokey'|'server'} */
@@ -220,14 +221,15 @@
             if (!force && !moved && !needKeys && !needOwn && s.h === today()) return { ok: true, act: 'none' };
             if (!force && s.u && !(s.g && s.g.length) && !moved && !needKeys && !needOwn) { s.h = today(); ls.set(STORE, JSON.stringify(s)); return { ok: true, act: 'none', why: 'keep-urgent' }; }   // 예전 판 기기: 관심 지역을 몰라 '중요 알림' 지역이 지워지지 않게 주소가 그대로면 건너뜀
             if (sm) s.hs = Date.now();
-            return send(r, k, { morning: s.m !== 0, urgent: !!s.u, codes: s.g || [] }, !!s.pv, s.id, s.a, renew).then(function (z) {
+            return send(r, k, { morning: s.m !== 0, urgent: !!s.u, codes: s.g || [] }, !!s.pv, s.id, s.a, renew, false, true).then(function (z) {
               var res = z.res, ks = keysOf(z.sub);
+              if (res && res.code === 'left') return unsubscribe().then(function () { return { ok: true, act: 'left' }; });   // 탈퇴로 지워진 알림: 이 기기에서도 끔
               /* 서버가 거절했거나 열쇠를 못 받았으면 '받는 중'으로 두지 않음(ChatGPT #953) · 통신이 끊긴 것(net·noapi)이면 그대로 두고 다음에 다시 */
               var no = res && !/^(net|noapi)$/.test(String(res.err || '')) && (!res.ok || !res.id), nk = res && res.ok && (!ks || res.k === false || res.k === 0);
               if (no || nk) { s.bad = 1; if (nk) s.kv = 0; s.h = ''; ls.set(STORE, JSON.stringify(s)); return { ok: false, act: z.made ? 'resub' : 'sync', why: 'server', bad: 1 }; }
               if (!res || !res.ok || !res.id) { var nu = z.made || moved; if (nu) { s.bad = 1; s.h = ''; } if (sm || nu) ls.set(STORE, JSON.stringify(s)); return { ok: false, act: z.made ? 'resub' : 'sync', why: 'net' }; }   // 새 주소로 바꿨는데 서버에 아직 못 알림 = 받는 중이 아님(다음에 열 때 다시)
               s.bad = 0;
-              s.id = res.id; s.ep = String(z.sub.endpoint || '').slice(-24); s.h = today(); if (ks) { s.kv = 1; s.a = ks.a; keep(res.id, ks.a, k); } if (sm) s.os = sm; s.o = res.o ? 1 : 0; if (s.m == null) s.m = 1; if (!s.t) s.t = today(); ls.set(STORE, JSON.stringify(s));
+              s.id = res.id; s.ep = String(z.sub.endpoint || '').slice(-24); s.h = today(); if (ks) { s.kv = 1; s.a = ks.a; keep(res.id, ks.a, k); } s.os = sm || ''; s.o = res.o ? 1 : 0; if (s.m == null) s.m = 1; if (!s.t) s.t = today(); ls.set(STORE, JSON.stringify(s));
               return { ok: true, act: renew ? 'renew' : z.made ? 'resub' : 'sync', o: res.o ? 1 : 0, k: res.k ? 1 : 0, stale: res.stale ? 1 : 0 };
             });
           });
