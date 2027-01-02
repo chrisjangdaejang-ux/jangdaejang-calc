@@ -103,7 +103,7 @@
   }
   function gapCalc(u, units, jrows, eAll) {
     const R = REP(); if (!u || !R) return null; const K = jrows && !Array.isArray(jrows) && typeof jrows === 'object' ? jrows : { list: jrows, why: '' };
-    const v = gapFlat(R.gapOf({ sale: withRecent(u)[11] || [], rent: rentOf(K.list === undefined ? null : K.list), to: sggLast(u[0], units && units.length ? units : [u], eAll), same: openJ(u[8]) }), u[3]); if (K.why && openJ(u[8])) v.why = v.ywhy = K.why; return v;
+    const v = gapFlat(R.gapOf({ sale: Array.isArray(u[11]) ? withRecent(u)[11] || [] : null, rent: rentOf(K.list === undefined ? null : K.list), to: sggLast(u[0], units && units.length ? units : [u], eAll), same: openJ(u[8]) }), u[3]); if (K.why && openJ(u[8])) v.why = v.ywhy = K.why; return v;
   }
   const jrFrom = v => (v && v.ok ? Object.assign({}, v, { months: v.m }) : null);
   function jrCalc(u, units, jrows) { return jrFrom(gapCalc(u, units, jrows)); }
@@ -118,19 +118,22 @@
   const bnz = n => String(n || '').replace(/\s+/g, '').replace(/\((산)?[\d-]+\)$/, '').replace(/(아파트|오피스텔)$/, '');   // 건물 이름 견주기: 띄어쓰기·뒤에 붙은 (지번)·'아파트/오피스텔'만 무시
   /** kind 'o'|'v' · docs { offi | villa, vh, rent } · id { dong, jibun, name } → { to, bands: [gapOf 결과 — 매매나 전월세가 1년 안에 있는 면적대만] } */
   function gapBands(kind, docs, id) {
-    const R = REP(); if (!R) return null; let sale = [], to = ''; const up = d => { const t = String(d || ''); if (/^\d{8}$/.test(t) && t > to) to = t; }, jb = jbn(id.jibun), lot = []; let bn = bnz(id.name), other = 0;   // lot = 그 지번의 매매 건물들 · bn = 이 건물 이름(한 지번에 건물이 여럿이면 이름이 같은 것만)
-    if (kind === 'o') { for (const u of (docs.offi && docs.offi.units) || []) { for (const t of u.t || []) up(t[0]); if (u.d === id.dong && jb && jbn(u.j) === jb) lot.push(u); } const nm = new Set(lot.map(u => bnz(u.n))); if (lot.length) { if (nm.size === 1) bn = bnz(lot[0].n); for (const u of lot) if (bnz(u.n) === bn) sale = sale.concat((u.t || []).map(t => [t[0], t[1], t[2], t[3]])); } }
+    const R = REP(); if (!R) return null; let sale = [], to = ''; const up = d => { const t = String(d || ''); if (/^\d{8}$/.test(t) && t > to) to = t; }, jb = jbn(id.jibun), lot = []; let bn = bnz(id.name), other = 0, lotX = false;   // lot = 그 지번의 매매 건물들 · bn = 이 건물 이름(한 지번에 건물이 여럿이면 이름이 같은 것만)
+    if (kind === 'o') { for (const u of (docs.offi && docs.offi.units) || []) { for (const t of u.t || []) up(t[0]); if (u.d === id.dong && jb && jbn(u.j) === jb) lot.push(u); } const nm = new Set(lot.map(u => bnz(u.n))); if (lot.length) { if (nm.size === 1 && !bn) bn = bnz(lot[0].n); else if (!nm.has(bn)) lotX = true; for (const u of lot) if (bnz(u.n) === bn) sale = sale.concat((u.t || []).map(t => [t[0], t[1], t[2], t[3]])); } }
     else { const ta = docs.vh && docs.vh.ta;
       if (ta && Object.keys(ta).length) { for (const k in ta) { const q = k.split('|'), L = ta[k] || []; for (const t of L) up(t[0]); if (q[0] === id.dong && jbn(q[1]) === jb && q.slice(2).join('|') === (id.name || '')) sale = sale.concat(L.map(t => [t[0], t[1], t[2], t[3]])); } }
       else for (const b of (docs.villa && docs.villa.b) || []) { for (const t of b.tr || []) up(t[0]); if (b.d === id.dong && jbn(b.j) === jb && (b.n || '') === (id.name || '')) sale = sale.concat((b.tr || []).map(t => [String(t[0]), t[2], t[4], t[1]])); } }
     let rent = docs.rent && Array.isArray(docs.rent.units) ? [] : null, hit = 0; for (const u of (docs.rent && docs.rent.units) || []) if (Array.isArray(u) && u[0] === id.dong && jb && jbn(u[3]) === jb && (kind === 'o' || (u[1] || '') === (id.name || ''))) { if (kind === 'o' && bnz(u[1]) !== bn) { other++; continue; } hit++; const q = rentOf(rentList(u)); rent = q && rent ? rent.concat(q) : null; }
-    const mix = other > 0 && !hit; if (mix) rent = null;   // 같은 지번의 전월세가 모두 다른 이름으로 적힘 → 같은 건물인지 모름('계약 없음'이라고 하지 않음)
+    const mix = lotX || (other > 0 && !hit); if (mix) { rent = null; if (lotX) sale = []; }   // 같은 지번의 전월세가 모두 다른 이름으로 적힘 → 같은 건물인지 모름('계약 없음'이라고 하지 않음)
     /* 지번이 가려진 줄은 이름이 같아도 같은 건물인지 알 수 없음 → gapOf 가 계산하지 않고 까닭만. 끝 날 = trade-list periodEnd(그 시·군·구·종류의 마지막 계약일 · 그 종류 전국 마지막 계약일) */
     const open1 = /^(산\s*)?\d+(-\d+)?$/.test(jb), E = mEnd(docs.rent && docs.rent.to), T9 = TLS(), E9 = docs.end || E, end = to && T9 ? T9.periodEnd(to, E9).to : E9, Z = b => R.gapOf({ sale, rent, to: end, band: b, same: open1 }); if (!open1) return { to: end, bands: [], why: Z([0, 1e9]).gap.why };
-    return { to: end, bands: GAP_BANDS.map(b => gapFlat(Z([b[0], b[1]]), b[2])).filter(v => v.ns || v.nj || v.nw), why: mix ? '같은 지번의 전월세가 다른 건물 이름으로 적혀 있어, 같은 건물인지 확인하지 못해 계산하지 않았어요' : rent === null ? Z([0, 1e9]).gap.why : '' };
+    return { to: end, bands: GAP_BANDS.map(b => gapFlat(Z([b[0], b[1]]), b[2])).filter(v => v.ns || v.nj || v.nw), why: mix ? '같은 지번의 거래가 다른 건물 이름으로 적혀 있어, 같은 건물인지 확인하지 못해 계산하지 않았어요' : rent === null ? Z([0, 1e9]).gap.why : '' };
   }
   /** 공식 목록 x 에서 시·군·구 g 의 그 종류가 정말 0인지: z 'offi'(매매) | 'o'·'v'(전월세) */
-  function emptyIn(x, g, z) { const s = x && /^\d{6}$/.test(String(x.to || '')) && x.sgg && typeof x.sgg === 'object' ? x.sgg[g] : null; if (!s || typeof s !== 'object') return false; if (z === 'offi') return !(s.n > 0) && !(x.status && x.status.trade !== 'ok'); return !!s.k && typeof s.k === 'object' && !(s.k[z] > 0); }
+  function emptyIn(x, g, z) { const s = x && /^\d{6}$/.test(String(x.to || '')) && x.sgg && typeof x.sgg === 'object' ? x.sgg[g] : null; if (!s || typeof s !== 'object') return false;
+    if (z === 'offi') return s.n === 0 && !!x.status && x.status.trade === 'ok';   // 0 이라고 적힌 때만. 빠졌거나 이상한 값은 '거래 없음'이 아니라 '모름'
+    /* 전월세 목록은 0인 종류를 적지 않음: 그 종류를 세는 목록이고(kinds), 그 시·군·구의 다른 종류 수가 모두 제대로 적혀 있을 때만 0 */
+    const k = s.k, V = k && typeof k === 'object' && !Array.isArray(k) ? Object.keys(k) : []; return !!(x.kinds && x.kinds[z]) && V.length > 0 && V.every(q => Number.isInteger(k[q]) && k[q] >= 0) && (!(z in k) || k[z] === 0); }
   /** 건물 하나 → gapBands (Promise → 결과 | { lost: true }) */
   function gapBldg(kind, g, id) {
     const J0 = p => get('gp' + p, DATA + p, j => j), soft = p => J0(p).catch(() => null);
@@ -312,7 +315,7 @@
     if (C['rent' + id[0]]) return full();
     const p = rentQPath(id[0], id[1], id[2]);
     return get('rq' + p, DATA + p, j => { if (!j || !Array.isArray(j.units)) throw new Error('rq'); return j; })
-      .then(j => j.units.some(r => r && r[0] === id[1] && r[1] === id[2]) ? j : full())   // 조각에 이 단지가 아예 없을 때만 구 파일로
+      .then(j => j.units.some(r => r && r[0] === id[1] && r[1] === id[2] && (!id[4] || jbn(r[3]) === jbn(id[4]))) ? j : full())   // 조각에 이 단지(같은 지번까지)가 없을 때만 구 파일로
       .catch(() => full());
   }
   function tradesHtml(u,months,opts) {
