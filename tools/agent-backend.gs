@@ -15159,7 +15159,9 @@ PUSH_ACTIONS.opsAlertClaim = 1; PUSH_ACTIONS.opsAlertDone = 1;   // v101 운영 
 const PUSH_HOSTS = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)\//;
 function pushId(endpoint) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(endpoint), Utilities.Charset.UTF_8).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('').slice(0, 32); }
 function pushSheet() { return uSheet(SH_PUSH, PUSHH); }
-function pushRows(sh) { const n = sh.getLastRow(); return n < 2 ? [] : pushLeaving(sh.getRange(2, 1, n - 1, PUSHH.length).getValues()); }
+function pushRows(sh) { const n = sh.getLastRow(); return n < 2 ? [] : pushLeaving(pushRowsRaw(sh)); }
+/** 시트 그대로 — 본인이 자기 기기의 알림을 끄는 증명(pushUnsub)에만 씀. 보내는 일에는 pushRows */
+function pushRowsRaw(sh) { const n = sh.getLastRow(); return n < 2 ? [] : sh.getRange(2, 1, n - 1, PUSHH.length).getValues(); }
 /** 탈퇴를 누른 순간부터(신청 줄을 아직 못 지웠어도) 그 계정의 기기에는 아무것도 보내지 않음: 신청 줄을 읽는 곳이 이 함수 하나라 여기서 주소와 키를 비워 보냄 — 어느 길(아침·중요·대표·제보 답·앞으로 생길 것)도 주소 없이는 보낼 수 없음(시트는 그대로 — 줄과 계정은 지우기를 다시 할 때 필요).
     탈퇴처리 표를 못 읽으면 누가 탈퇴 중인지 모르므로 오류(아무에게도 보내지 않음) */
 function pushLeavers() { const o = {}; if (!book().getSheetByName(SH_WD)) return o; wdLive().forEach(x => { o[hashOf('push|' + String(x.r[WDC['카카오id']])).slice(0, 25)] = 1; }); return o; }
@@ -15779,7 +15781,7 @@ function pushUnsub(b) {
   /* 두 가지: {e: 알림 주소} 또는 {id, pd} — 휴대폰이 주소를 바꾸거나 잃어 예전 주소를 모를 때, pd = SHA-256(그 줄의 auth | 'off|' + id) 로 자기 줄임을 증명(번호만으로는 지우지 않음) */
   const e = String(b.e || '').slice(0, 800), byId = !e && /^[a-f0-9]{32}$/.test(String(b.id || '')), id = e ? pushId(e) : byId ? String(b.id) : '';
   if (!id) return { ok: true, n: 0 };
-  const sh = pushSheet(), rows = pushRows(sh), k = uKey(id), mine = rows.filter(r => String(r[0]) === k);
+  const sh = pushSheet(), rows = pushRowsRaw(sh), k = uKey(id), mine = rows.filter(r => String(r[0]) === k);
   if (byId && mine.length && !mine.some(r => pushProofOk(r, 'off|' + id, b.pd))) return { ok: false, code: 'unproven', err: '같은 기기인지 확인하지 못했어요.' };
   if (byId && !mine.length) return pushTraceHas(id) ? { ok: true, n: 0, left: 1 } : { ok: true, n: 0 };   // 줄이 이미 없음 — 증명할 수 없으니 기록은 건드리지 않고, 남아 있으면 남았다고 답함
   if (!pushTraceDrop(id)) return { ok: false, code: 'trace', err: '기록을 다 지우지 못했어요. 잠시 뒤 다시 해 주세요.' };   // 기록 먼저 — 못 지우면 줄이 남아 다시 할 수 있음
@@ -15812,7 +15814,7 @@ function pushStep(b) {
 function pushOpen(b) {
   const id = String(b.id || '').replace(/[^a-f0-9]/g, '').slice(0, 32); if (id.length !== 32) return { ok: true };
   const sh = pushSheet(), rows = pushRows(sh), i = rows.findIndex(r => String(r[0]) === uKey(id));
-  if (i >= 0) sh.getRange(i + 2, 7).setValue(ymd(new Date()));
+  if (i >= 0 && !rows[i].leaving) sh.getRange(i + 2, 7).setValue(ymd(new Date()));
   return { ok: true };
 }
 
@@ -16106,7 +16108,7 @@ function pushArrShape(day, fix) {
 function pushReport(P, r) {
   const mid = String(r.mid || ''), h = String(r.msha || ''), q = Math.floor(Number(r.req)), omt = r.kind === 'omt', md = /-(\d{4})(\d\d)(\d\d)-v/.exec(mid), day = !omt && md ? md.slice(1).join('-') : kDay(r.at);
   try {
-    let S; const psh = r.k === 'pv' ? null : book().getSheetByName(SH_PUSH), row = psh && pushRows(psh).find(x => String(x[0]) === r.k);
+    let S; const psh = r.k === 'pv' ? null : book().getSheetByName(SH_PUSH), row = psh && pushRows(psh).find(x => String(x[0]) === r.k); if (row && row.leaving) return 'no';   // 탈퇴 중인 사람의 기록을 새로 만들지 않음
     if (omt) S = [{ ref: 'omt:' + (q > 0 && q === Number(omTestGet(P).req) ? q : 0), at: 0 }];   // 지금 요청 번호가 아니면 0(묶이지 않은 것)으로
     else if (!(r.kind === 'om' ? OWNER_MID : r.kind === 'dy' ? DAILY_MID : /^$/).test(mid) && !(r.kind === 'dy' && !mid) || (h ? !/^[a-f0-9]{64}$/.test(h) : mid && r.step !== 'rx' && r.step !== 'clk')) return 'no';
     else S = pushSends(P, r.kind, day).filter(x => (r.k === 'pv' || x.k === r.k) && (!mid || (h ? x.ref === mid + ':' + h : x.ref.indexOf(mid + ':') === 0)));
@@ -16505,7 +16507,7 @@ function pushDone(b) {
     const k = String(rows[i][0]);
     if (gone[k] && !pushTraceDrop(k.slice(1))) continue;   // 기록을 못 지우면 줄을 남겨 다음에 다시
     if (gone[k]) { ownerGoneAlert(k, '푸시 중계가 만료(404·410)라고 알려 와 자동 삭제'); sh.deleteRow(i + 2); del++; }
-    else if (ok[k]) sh.getRange(i + 2, 6).setValue(today);
+    else if (ok[k] && !rows[i].leaving) sh.getRange(i + 2, 6).setValue(today);
   }
   if (Number(b.fin) === 1 || Number(b.fin) === 2) {            // v86 다 보낸 뒤 한 번: 발송 기록(숫자만) + fin 1 이면 오늘 보냄 표시(2 = 모두 실패, 기록만 — 감시가 다시 깨움)
     const P = PropertiesService.getScriptProperties(), mode = b.mode === 'u' ? 'u' : 'm', S = pushSentMap(P), num = v => Math.max(0, Math.round(Number(v) || 0));
