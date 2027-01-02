@@ -65,3 +65,19 @@ body.jm-full .sheet .note.loc { padding: 9px 12px; border: 1.2px solid #FCD34D; 
 body.jm-full .sheet .bl-list li { padding: 10px 0; }
 /* 휴대폰·태블릿: [필터]를 펼친 줄에 '전국 권역'만(상세 필터·전체보기는 PC 단추 그대로) */
 @media (max-width: 899px) { body.jm-full .mtools { display: flex; } body.jm-full .mtools > :not(#mapRegion) { display: none; } }
+
+/* 지도 위 상태 줄 — 못 받음·계산 못 함일 때만(다시 불러오기를 누를 수 있게) */
+body.jm-full .mstat .mbad{pointer-events:auto;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;max-width:100%;box-sizing:border-box;padding:4px 6px 4px 12px;border-radius:12px;background:var(--card,#fff);color:var(--ink,#16231d);border:1px solid var(--line,#dfe6e2);box-shadow:0 2px 8px rgba(0,0,0,.14);font-size:13px;font-weight:600;line-height:1.45}
+body.jm-full .mstat .mbad span{min-width:0;overflow-wrap:anywhere}
+body.jm-full .mstat .mbad button{min-height:44px;min-width:44px;padding:0 12px;border:0;border-radius:10px;background:var(--blue,#0b7a5b);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+
+/* PC 위쪽 줄 — 도구 단추를 찾기 칸 옆으로 올리고 평형·가격 단추는 제 줄에서 줄바꿈(단추가 '상세 필터' 밑에 깔리던 것) */
+@media (min-width: 900px) {
+  body.jm-full .mbar > .row1 { display: contents; }
+  body.jm-full .mbar > .row1 > .mtools { order: 1; margin-left: 0; flex: 0 1 auto; flex-wrap: wrap; }
+  body.jm-full .mbar > .row1 > .seg { order: 2; }
+  body.jm-full .mbar > .row1 > :not(.mtools):not(.seg) { order: 3; }
+  body.jm-full:not(.reg) .mbar > .row1 > .cr-box { flex: 0 1 auto; min-width: 0; }
+  body.jm-full:not(.reg) .mbar > .row1 > .cr-box > .cr-vp > .cr { flex-wrap: wrap !important; }
+}
+@media (max-width: 899px) { body.jm-full #mode { flex-wrap: wrap; max-width: 100%; } body.jm-full #mode .kdet { white-space: normal; min-width: 0; } }

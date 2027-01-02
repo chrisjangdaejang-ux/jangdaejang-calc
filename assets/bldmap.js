@@ -348,17 +348,18 @@ body.bm .mwrap{background:#EEF1F4}
   function ensure(gs) {
     let wait = 0;
     gs.slice(0, 40).forEach(g => {
+      const sd = g.slice(0, 2);
+      if (!(sd in DONG)) { DONG[sd] = 'wait'; J(SITE + 'assets/dong/' + sd + '.json').then(d => { DONG[sd] = d && d.rows ? d.rows : null; render(); }); }
       if (FILES[g]) { if (FILES[g].st === 'wait') wait++; return; }
       FILES[g] = { st: 'wait' }; wait++;
       J(DATA + 'bmap/' + g + '.json').then(doc => {
+        if (!window.JDJ_STATE.whole('bmap', doc)) doc = null;   // 필수 목록이 없는 응답은 '거래 0건'이 아니라 못 받은 것
         try { FILES[g] = doc ? { st: 'ok', doc, deals: BC.decode(doc) } : { st: 'err' }; } catch (e) { FILES[g] = { st: 'bad' }; doc = null; }   // 받았지만 풀지 못함 — 계속 '불러오는 중'으로 남지 않게
         if (doc && LAND() && doc.l) controls();
         render(); if (CARD && CARD.g === g) openCard(CARD);
         if (doc && BC.withRecent && window.JDJ_TLIST) BC.withRecent(doc, g, window.JDJ_TLIST).then(m => { if (!m || m === doc || !m.recent || !FILES[g] || FILES[g].doc !== doc) return;   // 이번 달 신고 거래까지(지도 동 요약·거래 목록과 같은 자료)
           FILES[g] = { st: 'ok', doc: m, deals: BC.decode(m) }; render(); if (CARD && CARD.g === g) openCard(CARD); }).catch(() => {});
       });
-      const sd = g.slice(0, 2);
-      if (!(sd in DONG)) { DONG[sd] = 'wait'; J(SITE + 'assets/dong/' + sd + '.json').then(d => { DONG[sd] = d && d.rows ? d.rows : null; render(); }); }
     });
     return wait;
   }
@@ -498,15 +499,15 @@ body.bm .mwrap{background:#EEF1F4}
     if (VIEW === 'list') drawList(lv, lv === 'sgg' ? null : gs);   // 구 단계는 이미 받은 색인으로 그림
     const loading = wait > 0;
     if (loading) status('거래 자료를 불러오고 있어요…');
-    else if (!rows.length && lv !== 'sgg' && gs.some(g => FILES[g] && FILES[g].st !== 'ok')) status('거래 자료를 불러오지 못했어요. 거래가 없다는 뜻이 아니에요.');
+    else if (!rows.length && lv !== 'sgg' && listSt(gs).some(x => x.st !== 'ok')) status('거래 자료를 불러오지 못했어요. 거래가 없다는 뜻이 아니에요.');
     else if (!rows.length) status(z < 10 ? '지도를 확대하면 동네 거래가 보여요' : (gs.length ? '이 화면에는 조건에 맞는 거래가 없어요' : '이 화면에는 거래 자료가 없어요'));
     else status(LAND() ? INFO_LAND : INFO_LOC);
   }
 
   /* ---------- 목록 ---------- */
   /** 목록이 비었을 때 판단할 자료 상태(보이는 구의 거래 파일·동 위치) */
-  const listSt = gs => gs.slice(0, 40).map(g => ({ st: !FILES[g] ? 'wait' : FILES[g].st === 'bad' ? 'bad' : FILES[g].st === 'ok' && DONG[g.slice(0, 2)] === 'wait' ? 'wait' : FILES[g].st }));
-  function listRetry() { for (const g in FILES) if (FILES[g].st === 'err' || FILES[g].st === 'bad') delete FILES[g]; render(); }
+  const listSt = gs => gs.slice(0, 40).map(g => ({ st: !FILES[g] ? 'wait' : FILES[g].st === 'bad' ? 'bad' : FILES[g].st === 'ok' && DONG[g.slice(0, 2)] === 'wait' ? 'wait' : FILES[g].st === 'ok' && DONG[g.slice(0, 2)] === null ? 'err' : FILES[g].st }));
+  function listRetry() { for (const g in FILES) if (FILES[g].st === 'err' || FILES[g].st === 'bad') delete FILES[g]; for (const sd in DONG) if (DONG[sd] === null) delete DONG[sd]; render(); }
   function drawList(lv, gs) {
     const hd = $('bmHd'), body = $('bmBody'); if (!hd || !body) return;
     const total = ROWS.reduce((s, r) => s + r.n, 0), what = LAND() ? '땅' : ['c', 'g'].filter(k => S.types[k]).map(k => T[k].short).join('·');

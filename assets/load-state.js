@@ -34,6 +34,10 @@
       });
     });
   }
-  var API = { html: html, judge: judge, onRetry: onRetry, KINDS: Object.keys(TXT) };
+  /** 받은 지도 자료가 제 모양인지 — 필수 목록이 없는 {} 같은 응답을 '거래 0건'으로 읽지 않게(빈 목록 [] 은 정상 0건).
+      필수 목록은 2027-01-02 공개 자료의 모든 구 파일 1,769개(a 255·o 235·v 256·d 256·r 255·bmap 256·comm 256)에 예외 없이 있는 것만 */
+  var NEED = { a: ['d'], r: ['d'], o: ['b'], v: ['dn'], d: ['dn'], bmap: ['d', 'u', 'z', 'c', 'b'], comm: ['units'] };
+  function whole(kind, j) { return !!(j && typeof j === 'object' && NEED[kind] && NEED[kind].every(function (k) { return Array.isArray(j[k]); }) && (kind !== 'bmap' || (j.l && typeof j.l === 'object'))); }
+  var API = { html: html, judge: judge, whole: whole, onRetry: onRetry, KINDS: Object.keys(TXT) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.JDJ_STATE = API;
 })(typeof window !== 'undefined' ? window : globalThis);
